@@ -1,0 +1,101 @@
+---
+// Animation: datum shift at MMB. The CMM holds the hole pattern to the actual axis of the pilot and rejects three holes.
+// The pilot is smaller than its MMB, so the part can move in the gauge ring, and the whole pattern moves into its zones.
+// State: shift() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { SHIFT, SHIFT_NAMED, shift, shiftResult, shiftRoom, attrs } from '../lib/explainers';
+import { CLOSURE_HOLES } from '../lib/datums';
+
+const S = shift([1, 1, 1, 1]);
+const { part, target, pilot, bore } = SHIFT;
+const res = shiftResult();
+const room = shiftRoom();
+const mmb = pilot.mmc + pilot.perp;
+const rRing = part.rp + ((mmb - pilot.actual) / 2) * part.k;
+const rBore = part.rp + ((bore - pilot.actual) / 2) * part.k;
+// the 30 holes on the bolt circle, hole 1 at the top and the rest clockwise
+const holes = CLOSURE_HOLES.map((_, i) => {
+  const a = Math.PI / 2 - (2 * Math.PI * i) / CLOSURE_HOLES.length;
+  return { x: part.cx + part.rb * Math.cos(a), y: part.cy - part.rb * Math.sin(a) };
+});
+// the room to move, on the target: the radius of the shift over a typical zone radius
+const rRoom = (room / 2 / 0.27) * target.R;
+const mv = res.shifted.s.map((v) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(3)}`);
+const steps = [
+  {
+    ms: SHIFT.ms[0],
+    html: `<b>The CMM holds the pattern to the axis of the pilot.</b> Each hole is checked against its own zone: ⌀${SHIFT.tol} at MMC, plus its bonus. Holes 8, 10 and 27 are just outside, the worst at ${Math.round(100 * res.worstFixed)} % of its zone. The CMM rejects the part.`,
+  },
+  {
+    ms: SHIFT.ms[1],
+    html: `<b>But datum B is at MMB.</b> The boundary of the pilot is ⌀${pilot.mmc.toFixed(2)} + ${pilot.perp} = ⌀${mmb.toFixed(2)}, and the pilot measures ⌀${pilot.actual.toFixed(2)}. In a gauge ring at that boundary, the part can move ⌀${room.toFixed(2)}: ${(room / 2).toFixed(3)} mm in any direction.`,
+  },
+  {
+    ms: SHIFT.ms[2],
+    html: `<b>Move the pattern as a whole.</b> All 30 holes move together, because the part moves in the ring. A shift of (${mv[0]}, ${mv[1]}) mm puts every hole inside its zone, and the worst uses ${Math.round(100 * res.shifted.worst)} %. The part conforms, and the functional gauge accepts it.`,
+  },
+  {
+    ms: SHIFT.ms[3],
+    html: `<b>Check that the assembly has the same room.</b> The case bore is ⌀${bore.toFixed(2)} or larger, so in service the pilot has at least ⌀${(bore - pilot.mmc).toFixed(2)} of clearance: more than the ⌀${room.toFixed(2)}. The part can move as far in the case as in the gauge. Correct the CMM program, not the part. If the pilot fitted tightly, refer to B at RMB.`,
+  },
+];
+---
+
+<Explainer name="shift" title="Animation · why the gauge accepts what the CMM rejects" steps={steps}>
+  <svg viewBox="0 0 860 358" role="img" aria-labelledby="ds-desc">
+    <desc id="ds-desc">
+      Left: the end view of the closure with its pilot, datum B, and 30 holes. Right: one target on which each hole is a
+      dot and its zone is the circle. When the CMM holds the pattern to the axis of the pilot, holes 8, 10 and 27 are just
+      outside their zones. The pilot measures ⌀{pilot.actual.toFixed(2)} against its boundary of ⌀{mmb.toFixed(2)}, so
+      in the gauge ring the part can move ⌀{room.toFixed(2)}. When the part moves, all the dots move together, and every
+      hole is inside its zone, the worst at {Math.round(100 * res.shifted.worst)} per cent. The case bore gives the same
+      room in service.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the closure, end view: it moves in the gauge -->
+    <g data-k="part" {...attrs(S.part)}>
+      <circle cx={part.cx} cy={part.cy} r={part.rf} fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="1.4"></circle>
+      <circle cx={part.cx} cy={part.cy} r={part.rp} fill="none" stroke="var(--rd-blue)" stroke-width="2"></circle>
+      <text x={part.cx} y={part.cy + 4} font-size="11.5" text-anchor="middle" fill="var(--rd-blue)">pilot, datum B</text>
+      {holes.map((h, i) => (
+        <g>
+          <circle cx={h.x} cy={h.y} r={part.rh} fill="none" stroke="var(--rd-ink)" stroke-width="1.2"></circle>
+          <circle data-k={`fh${i}`} cx={h.x} cy={h.y} r={part.rh + 3.5} fill="none" stroke="var(--rd-accent)" stroke-width="2" {...attrs(S[`fh${i}`])}></circle>
+        </g>
+      ))}
+    </g>
+    <g data-k="room" {...attrs(S.room)}>
+      <circle cx={part.cx} cy={part.cy} r={rRing} fill="none" stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="5 3"></circle>
+      <line x1="24" y1="330" x2="44" y2="330" stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="5 3"></line>
+      <text x="50" y="334" font-size="11.5" fill="var(--rd-ink)">gauge ring at MMB, ⌀{mmb.toFixed(2)}</text>
+    </g>
+    <g data-k="bore" {...attrs(S.bore)}>
+      <circle cx={part.cx} cy={part.cy} r={rBore} fill="none" stroke="var(--rd-ok)" stroke-width="1.6" stroke-dasharray="2 3"></circle>
+      <line x1="24" y1="346" x2="44" y2="346" stroke="var(--rd-ok)" stroke-width="1.6" stroke-dasharray="2 3"></line>
+      <text x="50" y="350" font-size="11.5" fill="var(--rd-ink)">case bore, ⌀{bore.toFixed(2)} or more</text>
+    </g>
+
+    <!-- every hole on one target: its deviation over the radius of its own zone -->
+    <circle cx={target.cx} cy={target.cy} r={target.R} fill="var(--rd-ok)" fill-opacity="0.07" stroke="var(--rd-ok)" stroke-width="1.6"></circle>
+    <path d={`M${target.cx - 8},${target.cy} L${target.cx + 8},${target.cy} M${target.cx},${target.cy - 8} L${target.cx},${target.cy + 8}`} stroke="var(--rd-muted)" stroke-width="1.2"></path>
+    <circle data-k="roomT" cx={target.cx} cy={target.cy} r={rRoom} fill="none" stroke="var(--rd-accent)" stroke-width="1.4" stroke-dasharray="4 3" {...attrs(S.roomT)}></circle>
+    <path data-k="trail" d={S.trail.d} fill="none" stroke="var(--rd-muted)" stroke-width="1" {...attrs(S.trail)}></path>
+    {CLOSURE_HOLES.map((_, i) => (
+      <circle data-k={`d${i}`} r="3.6" {...attrs(S[`d${i}`])}></circle>
+    ))}
+    {SHIFT_NAMED.map((i) => (
+      <text data-k={`lb${i}`} class="halo" font-size="11.5" fill="var(--rd-ink)" {...attrs(S[`lb${i}`])}>H{i + 1}</text>
+    ))}
+    <text x={target.cx} y={target.cy - target.R - 10} font-size="12" text-anchor="middle" fill="var(--rd-ink)">each hole against its zone, all at one size</text>
+    <text x={target.cx} y={target.cy + target.R + 22} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">circle: the zone of each hole, ⌀{SHIFT.tol} + its bonus · dot: the hole</text>
+  </svg>
+  <Fragment slot="caption">
+    The worked example of this page: 30 holes ⌀11.0–11.2 with position ⌀0.5 at MMC to A, B at MMB, C, and the
+    illustrative CMM data of the calculator. On the target, the deviation of each hole is divided by the radius of its
+    own zone, so that all the zones are the same circle. In the end view, the move of the part and the clearances are
+    drawn much larger.
+  </Fragment>
+</Explainer>

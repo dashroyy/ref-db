@@ -4,6 +4,8 @@
 
 import { attrs, clamp01, ease, lerp, r2, seg, type State } from './explainer.ts';
 import { decay, P_ATM } from './leak.ts';
+import { grainAt, webOf, type Grain } from './massprops.ts';
+import { CLOSURE_HOLES, datumShift, patternCheck } from './datums.ts';
 
 export { attrs };
 
@@ -3227,4 +3229,312 @@ export function harden(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden };
+// ---------------------------------------------------------------------------------------------------------------------
+// 29. Why a flat head puts its knuckle in compression (motor/case-sizing)
+// ---------------------------------------------------------------------------------------------------------------------
+// Membrane theory of an ellipsoidal head of semi-axes a (the radius of the cylinder) and b (the depth). At the angle φ of
+// the normal from the axis, Q = a²·sin²φ + b²·cos²φ, R2 = a²/√Q and R2/R1 = Q/b²: σφ = p·R2/2t and
+// σθ = (p·R2/t)·(1 − Q/2b²). The 300 mm case at MEOP, with the wall of the cylinder in the head too. The radial growth is
+// r·(σθ − ν·σφ)/E; the cylinder grows pa²/Et·(1 − ν/2).
+export const HEAD = {
+  ms: [3200, 4200, 4200, 4600],
+  a: 150, // mm
+  t: 1.37, // mm
+  p: 10, // MPa
+  E: 205000, // MPa
+  nu: 0.3,
+  k: [1, Math.SQRT2, 2], // a/b: a hemisphere, √2:1 and 2:1
+  draw: { xj: 250, ya: 276, s: 1.1, xEnd: 420, rib: 0.026, amp: 40 }, // px per mm; px of ribbon per MPa; px per mm of growth
+  plot: { x0: 506, x1: 756, xc: 836, y0: 172, k: 0.085 }, // crown to equator over x0–x1, then the cylinder to xc; px per MPa
+};
+/** The membrane stresses (MPa) of a head with a/b = k at the normal angle φ (rad), with the radius r of that point and
+ * its height z above the equator (mm). */
+export const headAt = (k: number, phi: number, p = HEAD.p) => {
+  const { a, t } = HEAD;
+  const b = a / k;
+  const sn = Math.sin(phi);
+  const cs = Math.cos(phi);
+  const Q = a * a * sn * sn + b * b * cs * cs;
+  const R2 = (a * a) / Math.sqrt(Q);
+  return { sphi: (p * R2) / (2 * t), sth: ((p * R2) / t) * (1 - Q / (2 * b * b)), r: R2 * sn, z: (b * b * cs) / Math.sqrt(Q) };
+};
+/** The radial growth (mm) of the head at φ, and of the cylinder. */
+export const headGrowth = (k: number, phi: number, p = HEAD.p) => {
+  const h = headAt(k, phi, p);
+  return (h.r * (h.sth - HEAD.nu * h.sphi)) / HEAD.E;
+};
+export const headCylGrowth = (p = HEAD.p) => ((p * HEAD.a ** 2) / (HEAD.E * HEAD.t)) * (1 - HEAD.nu / 2);
+export const headStage = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const e = ease(u);
+  const ks = HEAD.k;
+  return {
+    k,
+    u,
+    pr: k === 0 ? HEAD.p * e : HEAD.p,
+    kk: k === 0 ? ks[0] : k === 1 ? lerp(ks[0], ks[1], e) : k === 2 ? lerp(ks[1], ks[2], e) : ks[2],
+    grow: k === 3 ? e : 0,
+  };
+};
+const hhX = (phi: number) => HEAD.plot.x0 + (phi / (Math.PI / 2)) * (HEAD.plot.x1 - HEAD.plot.x0);
+const hhY = (s: number) => HEAD.plot.y0 - HEAD.plot.k * s;
+export const headPlot = { X: hhX, Y: hhY };
+const HH_TEXT = ['Pressurise a hemispherical head', 'Make the head flatter', 'A 2:1 head', 'How the two parts grow'];
+const hhSign = (v: number) => `${Math.round(v) < 0 ? '−' : Math.round(v) > 0 ? '+' : ''}${Math.abs(Math.round(v))}`;
+
+export function head(p: number[]): State {
+  const { k, pr, kk, grow } = headStage(p);
+  const { draw, plot, a, t, nu, E } = HEAD;
+  const n = 60;
+  const wall: string[] = [];
+  const pos: string[] = [];
+  const neg: string[] = [];
+  const hoop: string[] = [];
+  const mer: string[] = [];
+  const grown: string[] = [];
+  const sth: number[] = [];
+  for (let i = 0; i <= n; i++) {
+    const phi = (i / n) * (Math.PI / 2);
+    const h = headAt(kk, phi, pr);
+    const X = draw.xj - h.z * draw.s;
+    const Y = draw.ya - h.r * draw.s;
+    // the ribbon of hoop stress, out of the wall for tension and into it for compression
+    const nx = -Math.cos(phi);
+    const ny = -Math.sin(phi);
+    const tp = Math.max(0, h.sth) * draw.rib;
+    const tn = Math.min(0, h.sth) * draw.rib;
+    wall.push(`${r2(X)},${r2(Y)}`);
+    pos.push(`${r2(X + nx * tp)},${r2(Y + ny * tp)}`);
+    neg.push(`${r2(X + nx * tn)},${r2(Y + ny * tn)}`);
+    hoop.push(`${r2(hhX(phi))},${r2(hhY(h.sth))}`);
+    mer.push(`${r2(hhX(phi))},${r2(hhY(h.sphi))}`);
+    grown.push(`${r2(X)},${r2(Y - ((h.r * (h.sth - nu * h.sphi)) / E) * draw.amp * grow)}`);
+    sth.push(h.sth);
+  }
+  const sc = (pr * a) / t; // the hoop stress of the cylinder
+  const yCyl = draw.ya - a * draw.s;
+  const crown = sth[0];
+  const eq = sth[n];
+  // where the hoop stress of the head turns compressive, and the zone below zero in the plot
+  let zone = '';
+  const iNeg = sth.findIndex((v) => v < 0);
+  if (iNeg > 0) {
+    const f = sth[iNeg - 1] / (sth[iNeg - 1] - sth[iNeg]);
+    const phi0 = ((iNeg - 1 + f) / n) * (Math.PI / 2);
+    zone = `M${r2(hhX(phi0))},${plot.y0} L${hoop.slice(iNeg).join(' L')} L${r2(hhX(Math.PI / 2))},${plot.y0} Z`;
+  }
+  const wEq = headGrowth(kk, Math.PI / 2, pr);
+  const wCyl = headCylGrowth(pr);
+  const yEqG = yCyl - wEq * draw.amp * grow;
+  const yCylG = yCyl - wCyl * draw.amp * grow;
+  return {
+    stat: { text: HH_TEXT[k] },
+    rd: { text: `a/b = ${kk.toFixed(2)} · crown ${hhSign(crown)} MPa · equator ${hhSign(eq)} MPa` },
+    wall: { d: `M${wall.join(' L')}` },
+    ribP: { d: `M${wall.join(' L')} L${pos.reverse().join(' L')} Z` },
+    ribN: { d: `M${wall.join(' L')} L${neg.reverse().join(' L')} Z` },
+    cylRib: { y: r2(yCyl - sc * draw.rib), height: r2(sc * draw.rib) },
+    hoop: { d: `M${hoop.join(' L')} L${r2(hhX(Math.PI / 2))},${r2(hhY(sc))} L${plot.xc},${r2(hhY(sc))}` },
+    mer: { d: `M${mer.join(' L')} L${plot.xc},${r2(hhY(sc / 2))}` },
+    zone: { d: zone },
+    gHead: { d: `M${grown.join(' L')}`, opacity: r2(grow) },
+    gCyl: { y1: r2(yCylG), y2: r2(yCylG), opacity: r2(grow) },
+    gap: {
+      d: `M${draw.xj + 10},${r2(yEqG)} L${draw.xj + 16},${r2(yEqG)} L${draw.xj + 16},${r2(yCylG)} L${draw.xj + 10},${r2(yCylG)}`,
+      opacity: r2(seg(grow, 0.3, 1)),
+    },
+    gapLab: { y: r2((yEqG + yCylG) / 2 + 4), text: `gap ${(wCyl - wEq).toFixed(2)} mm`, opacity: r2(seg(grow, 0.3, 1)) },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 30. A bore off the axis: the lateral offset of the CG peaks at web burnout (motor/mass-properties)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the page: the 300 mm motor (26.61 kg inert), a 50 kg payload on the axis, and the tube grain
+// (R = 150 mm, bore 100 mm, L = 1000 mm, 1770 kg/m³) with its bore 0.5 mm off the axis (illustrative). grainAt() of
+// src/lib/massprops.ts gives the propellant and its centroid exactly, before and after the web burns through.
+export const SLIVER = {
+  ms: [3000, 4600, 4600, 4200],
+  grain: { kind: 'radial', R: 150, a0: 50, L: 1000, x0: 75, rho: 1770, e: 0.5 } as Grain,
+  inert: 26.61, // kg: the motor at burnout
+  payload: 50, // kg
+  limit: 1.0, // mm: the lateral offset allowed for the vehicle, for this example only
+  zoom: 95, // % burned: the plot zooms to the end of the burn from here
+  sec: { cx: 150, cy: 188, k: 0.733, ex: 20, cg: 9 }, // px per mm; the bore offset drawn ex times larger; px per mm of CG offset
+  plot: { x0: 352, x1: 826, y0: 282, y1: 74, yMax: 2.5 },
+};
+/** The propellant (kg) and its centroid (mm), and the lateral offsets (mm) of the motor and of the vehicle, after a web
+ * y (mm) has burned. */
+export const sliverAt = (y: number) => {
+  const g = grainAt(SLIVER.grain, y);
+  const gy = g.y ?? 0;
+  return { m: g.m, gy, motor: (g.m * gy) / (g.m + SLIVER.inert), vehicle: (g.m * gy) / (g.m + SLIVER.inert + SLIVER.payload) };
+};
+/** The web (mm) at which the given percentage of the propellant has burned, before the web burns through. */
+const slvWebAt = (pct: number) => {
+  const { R, a0 } = SLIVER.grain;
+  return Math.sqrt(R * R - (1 - pct / 100) * (R * R - a0 * a0)) - a0;
+};
+type SliverPt = { y: number; f: number; motor: number; vehicle: number };
+let slvCache: SliverPt[] | null = null;
+/** The offsets through the burn, with more points near the end, and the web-through point exactly. */
+export const sliverCurve = () => {
+  if (slvCache) return slvCache;
+  const { web, burnout } = webOf(SLIVER.grain);
+  const m0 = sliverAt(0).m;
+  const ys = new Set<number>([web, burnout]);
+  for (let i = 0; i <= 300; i++) ys.add((burnout * i) / 300);
+  for (let i = 0; i <= 300; i++) ys.add(slvWebAt(90) + ((burnout - slvWebAt(90)) * i) / 300);
+  slvCache = [...ys]
+    .sort((x, z) => x - z)
+    .map((y) => {
+      const s = sliverAt(y);
+      return { y, f: 100 * (1 - s.m / m0), motor: s.motor, vehicle: s.vehicle };
+    });
+  return slvCache;
+};
+export const sliverStage = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { web, burnout } = webOf(SLIVER.grain);
+  const yz = slvWebAt(SLIVER.zoom);
+  const y = k === 0 ? 0 : k === 1 ? lerp(0, yz, u) : k === 2 ? lerp(yz, web, u) : lerp(web, burnout, u);
+  const fMin = k < 2 ? 0 : k === 2 ? SLIVER.zoom * ease(seg(u, 0, 0.4)) : SLIVER.zoom;
+  return { k, u, y, fMin };
+};
+const slX = (f: number, fMin: number) => SLIVER.plot.x0 + ((f - fMin) / (100 - fMin)) * (SLIVER.plot.x1 - SLIVER.plot.x0);
+const slY = (v: number) => SLIVER.plot.y0 - ((SLIVER.plot.y0 - SLIVER.plot.y1) * Math.abs(v)) / SLIVER.plot.yMax;
+export const sliverPlot = { X: slX, Y: slY };
+export const SLIVER_TICKS = [0, 25, 50, 75, 100, 95, 96, 97, 98, 99];
+const SL_TEXT = ['A bore 0.5 mm off the axis', 'The bore burns open', 'The web burns through', 'The sliver burns away'];
+/** The bore as drawn: its offset is ex times larger, and its radius is mapped so that it touches the case at the web. */
+const slBore = (y: number) => {
+  const { R, a0, e } = SLIVER.grain;
+  const ed = e * SLIVER.sec.ex;
+  const a = a0 + y;
+  return a <= R - e ? R - ed - (R - e - a) * ((R - ed - a0) / (R - e - a0)) : R - ed + (a - (R - e)) * SLIVER.sec.ex;
+};
+
+export function sliver(p: number[]): State {
+  const { k, y, fMin } = sliverStage(p);
+  const { sec, plot, grain } = SLIVER;
+  const now = sliverAt(y);
+  const pts = sliverCurve().filter((q) => q.y <= y + 1e-9);
+  const m0 = sliverAt(0).m;
+  const f = 100 * (1 - now.m / m0);
+  const line = (sel: (q: SliverPt) => number, last: number) =>
+    `M${pts.map((q) => `${r2(slX(q.f, fMin))},${r2(slY(sel(q)))}`).join(' L')} L${r2(slX(f, fMin))},${r2(slY(last))}`;
+  const web = webOf(grain).web;
+  const atWeb = sliverAt(web);
+  const fWeb = 100 * (1 - atWeb.m / m0);
+  const s: State = {
+    stat: { text: SL_TEXT[k] },
+    rd: { text: `${f.toFixed(2)} % burned · motor ${Math.abs(now.motor).toFixed(3)} mm · vehicle ${Math.abs(now.vehicle).toFixed(3)} mm` },
+    bore: { cx: r2(sec.cx + grain.e * sec.ex * sec.k), r: r2(Math.max(0, slBore(y)) * sec.k) },
+    boreGas: { cx: r2(sec.cx + grain.e * sec.ex * sec.k), r: r2(Math.max(0, slBore(y)) * sec.k) },
+    cg: { transform: `translate(${r2(sec.cx + now.motor * sec.cg)} ${sec.cy})` },
+    cgLab: { x: r2(sec.cx + now.motor * sec.cg - 8), text: `${Math.abs(now.motor).toFixed(2)} mm` },
+    pc: { cx: r2(sec.cx + now.gy * sec.k), opacity: y >= web - 1e-9 && now.m > 0.005 ? 1 : 0 },
+    pcLab: { x: r2(sec.cx + now.gy * sec.k), text: `sliver ${now.m.toFixed(2)} kg`, opacity: y >= web - 1e-9 && now.m > 0.05 ? 1 : 0 },
+    offLab: { opacity: k === 0 ? 1 : 0 },
+    motor: { d: line((q) => q.motor, now.motor) },
+    vehicle: { d: line((q) => q.vehicle, now.vehicle) },
+    peak: { cx: r2(slX(fWeb, fMin)), cy: r2(slY(atWeb.motor)), opacity: y >= web - 1e-9 ? 1 : 0 },
+    peakLab: { x: r2(slX(fWeb, fMin) - 8), y: r2(slY(atWeb.motor) - 8), opacity: y >= web - 1e-9 ? 1 : 0 },
+  };
+  SLIVER_TICKS.forEach((v, j) => {
+    const x = slX(v, fMin);
+    const fine = v >= 95 && v < 100;
+    const show = x >= plot.x0 - 1 && x <= plot.x1 + 1 && (v === 100 || (fine ? fMin > 80 : fMin < 50));
+    // a hidden tick stays inside the plot, so that no text is ever outside the drawing
+    s[`tk${j}`] = { x: r2(show ? x : Math.min(plot.x1, Math.max(plot.x0, x))), opacity: show ? 1 : 0 };
+  });
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 31. Datum shift at MMB: the whole pattern moves (drawing/datums-and-position)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the page: 30 holes, ⌀11.0–11.2, with position ⌀0.5 at MMC to A, B at MMB, C. The pilot B
+// measures ⌀255.83 against its MMB of ⌀255.92, so the pattern may move ⌀0.09 as a whole. patternCheck() of
+// src/lib/datums.ts finds the best move. On the target, each hole's deviation is divided by the radius of its own zone,
+// so that every zone is the same circle.
+export const SHIFT = {
+  ms: [3600, 3800, 4400, 4400],
+  mmc: 11.0,
+  tol: 0.5,
+  pilot: { mmc: 255.9, perp: 0.02, actual: 255.83 },
+  bore: 256.0, // the smallest case bore, illustrative
+  part: { cx: 160, cy: 188, rf: 126, rb: 108, rh: 5, rp: 70, k: 250 }, // the end view, px; px per mm of shift
+  target: { cx: 620, cy: 190, R: 116 }, // the zone of each hole, as one circle
+};
+/** The room for the pattern to move: the diametral datum shift of the pilot at MMB. */
+export const shiftRoom = () => datumShift(SHIFT.pilot.mmc, SHIFT.pilot.perp, SHIFT.pilot.actual);
+let shCache: ReturnType<typeof patternCheck> | null = null;
+export const shiftResult = () => {
+  if (!shCache) shCache = patternCheck({ holes: CLOSURE_HOLES, mmc: SHIFT.mmc, tol: SHIFT.tol, bonus: true, shift: shiftRoom() });
+  return shCache;
+};
+/** The position of a hole on the target after the pattern moves by (sx, sy): its deviation over the radius of its zone. */
+export const shiftDot = (i: number, sx: number, sy: number) => {
+  const h = CLOSURE_HOLES[i];
+  const rz = (SHIFT.tol + Math.max(0, h.size - SHIFT.mmc)) / 2;
+  return { nx: (h.dx - sx) / rz, ny: (h.dy - sy) / rz };
+};
+export const shiftStage = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  return {
+    k,
+    u,
+    m: k < 2 ? 0 : k === 2 ? ease(seg(u, 0.1, 0.9)) : 1,
+    room: k === 0 ? 0 : k === 1 ? r2(seg(u, 0, 0.4)) : 1,
+    bore: k === 3 ? r2(seg(u, 0, 0.4)) : 0,
+  };
+};
+const DS_TEXT = ['The CMM holds the pattern to the pilot', 'Datum B is at MMB', 'Move the pattern as a whole', 'Check the assembly'];
+const shNum = (v: number) => `${v < -0.0005 ? '−' : ''}${Math.abs(v).toFixed(3)}`;
+export const SHIFT_NAMED = [7, 9, 26]; // holes 8, 10 and 27: outside their zones in the fixed frame
+
+export function shift(p: number[]): State {
+  const { k, m, room, bore } = shiftStage(p);
+  const res = shiftResult();
+  const sx = res.shifted.s[0] * m;
+  const sy = res.shifted.s[1] * m;
+  const { part, target } = SHIFT;
+  let worst = 0;
+  let out = 0;
+  const trail: string[] = [];
+  const s: State = {};
+  CLOSURE_HOLES.forEach((_, i) => {
+    const d = shiftDot(i, sx, sy);
+    const r = Math.hypot(d.nx, d.ny);
+    worst = Math.max(worst, r);
+    const bad = r > 1 + 1e-9;
+    if (bad) out++;
+    const x = target.cx + d.nx * target.R;
+    const y = target.cy - d.ny * target.R;
+    const d0 = shiftDot(i, 0, 0);
+    if (m > 0) trail.push(`M${r2(target.cx + d0.nx * target.R)},${r2(target.cy - d0.ny * target.R)} L${r2(x)},${r2(y)}`);
+    s[`d${i}`] = { cx: r2(x), cy: r2(y), fill: bad ? 'var(--rd-accent)' : 'var(--rd-ok)' };
+    s[`fh${i}`] = { opacity: bad ? 1 : 0 };
+    if (SHIFT_NAMED.includes(i)) s[`lb${i}`] = { x: r2(x + 8), y: r2(y + (i === 7 ? -6 : i === 9 ? 14 : 4)) };
+  });
+  s.stat = { text: DS_TEXT[k] };
+  s.rd = {
+    text:
+      m > 0
+        ? `shift (${shNum(sx)}, ${shNum(sy)}) mm · ${out} of 30 outside · worst ${Math.round(100 * worst)} %`
+        : `held to the axis of the pilot · ${out} of 30 outside · worst ${Math.round(100 * worst)} %`,
+  };
+  // the frame shifts by s on the part, so in the gauge the part moves by −s
+  s.part = { transform: `translate(${r2(-sx * part.k)} ${r2(sy * part.k)})` };
+  s.room = { opacity: room };
+  s.roomT = { opacity: room };
+  s.bore = { opacity: bore };
+  s.trail = { d: trail.join(' '), opacity: m > 0 ? 1 : 0 };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift };

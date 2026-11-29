@@ -12,8 +12,12 @@ import { PROOF, NET, WELD, proof, net, weld, critDepth, proofAt, proofCeil, proo
 import { QUENCH, RAIN, LAG, quench, rain, lag, quenchModel, quenchCut, quenchYield, rainModel, rainDamage, lagSolve, lagEnds, lagBeta } from '../src/lib/explainers.ts';
 import { EDGE, LEAK, HARDEN, edge, leak, harden, edgeRing, edgeDome, edgePeak, edgeStress, edgeGrowth, edgeDomeGrowth } from '../src/lib/explainers.ts';
 import { leakResult, leakP, leakGas, leakAllowDrop, hardenBar, hardenCct, hardenFrac } from '../src/lib/explainers.ts';
+import { HEAD, SLIVER, SHIFT, SHIFT_NAMED, head, sliver, shift, headAt, headGrowth, headCylGrowth } from '../src/lib/explainers.ts';
+import { sliverAt, sliverCurve, shiftResult, shiftRoom, shiftDot } from '../src/lib/explainers.ts';
 import { rainflow } from '../src/lib/duty.ts';
 import { bondedOverlap } from '../src/lib/expansion.ts';
+import { webOf } from '../src/lib/massprops.ts';
+import { CLOSURE_HOLES } from '../src/lib/datums.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -44,6 +48,9 @@ const MS = {
   edge: EDGE.ms,
   leak: LEAK.ms,
   harden: HARDEN.ms,
+  head: HEAD.ms,
+  sliver: SLIVER.ms,
+  shift: SHIFT.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -74,6 +81,9 @@ const FILES = {
   edge: 'EdgeBending',
   leak: 'LeakDecay',
   harden: 'HardenDepth',
+  head: 'DomeKnuckle',
+  sliver: 'BoreSliver',
+  shift: 'DatumShift',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -769,4 +779,67 @@ test('hardenability: carbon sets the hardness, alloying sets the depth, and each
   assert.ok(nose[0] > 0 && nose[1] < HARDEN.Tn);
   assert.equal(harden([1, 1, 1, 1]).hc.text, `centre ${Math.round(big.hrc[0])} HRC · surface ${Math.round(big.hrc[N])} HRC`);
   assert.equal(harden([1, 1, 0, 0]).hc.text, `centre ${Math.round(thick.hrc[0])} HRC · surface ${Math.round(thick.hrc[N])} HRC`);
+});
+
+test('head: a flatter head raises the crown stress, and past √2:1 its knuckle is in hoop compression', () => {
+  const { a, t, p } = HEAD;
+  const pat = (p * a) / t;
+  // a hemisphere: pa/2t in both directions at every point
+  for (const phi of [0, 0.4, 0.9, Math.PI / 2]) {
+    const h = headAt(1, phi);
+    assert.ok(Math.abs(h.sth - pat / 2) < 1e-9 && Math.abs(h.sphi - pat / 2) < 1e-9);
+  }
+  // the crown carries (a/b)·pa/2t; the equator carries pa/t·(1 − (a/b)²/2) in the hoop direction, zero at √2:1, and
+  // the meridional stress there meets the axial stress of the cylinder
+  for (const k of [Math.SQRT2, 2, 2.5]) {
+    assert.ok(Math.abs(headAt(k, 0).sth - (k * pat) / 2) < 1e-6);
+    assert.ok(Math.abs(headAt(k, Math.PI / 2).sth - pat * (1 - (k * k) / 2)) < 1e-6);
+    assert.ok(Math.abs(headAt(k, Math.PI / 2).sphi - pat / 2) < 1e-9);
+  }
+  assert.ok(Math.abs(headAt(Math.SQRT2, Math.PI / 2).sth) < 1e-6);
+  // the geometry: the equator at the radius of the cylinder, and the pole at the depth b on the axis
+  assert.ok(Math.abs(headAt(2, Math.PI / 2).r - a) < 1e-9 && Math.abs(headAt(2, 0).z - a / 2) < 1e-9);
+  // the growth: the knuckle of the 2:1 head moves in, and the gap at the junction is four times that of a hemisphere
+  const gap = (k: number) => headCylGrowth() - headGrowth(k, Math.PI / 2);
+  assert.ok(headGrowth(2, Math.PI / 2) < 0);
+  assert.ok(Math.abs(gap(2) / gap(1) - 4) < 1e-9);
+  assert.equal(head([1, 1, 1, 0]).rd.text, `a/b = 2.00 · crown +${Math.round(pat)} MPa · equator −${Math.round(pat)} MPa`);
+  assert.equal(head([1, 1, 1, 1]).gapLab.text, `gap ${gap(2).toFixed(2)} mm`);
+});
+
+test('sliver: the lateral offset of the CG grows as the bore burns open, peaks at web burnout and goes with the sliver', () => {
+  const { web, burnout } = webOf(SLIVER.grain);
+  const ig = sliverAt(0);
+  const wo = sliverAt(web);
+  // the worked example of the mass-properties page
+  assert.ok(Math.abs(ig.motor + 0.0504) < 1e-4 && Math.abs(wo.motor + 2.264) < 1e-3 && Math.abs(wo.vehicle + 0.802) < 1e-3);
+  assert.ok(Math.abs(wo.m - 0.833) < 1e-3 && Math.abs(wo.gy + 74.63) < 0.01);
+  assert.ok(Math.abs(sliverAt(burnout).motor) < 1e-9);
+  // the largest offset of the whole burn is at web burnout
+  const pk = sliverCurve().reduce((m, q) => (Math.abs(q.motor) > Math.abs(m.motor) ? q : m));
+  assert.equal(pk.y, web);
+  // before the web burns through, the propellant's first moment is the hole's, with the other sign: −ρ·L·π·a²·e
+  const { rho, L, a0, e } = SLIVER.grain;
+  const s = sliverAt(50);
+  assert.ok(Math.abs(s.m * s.gy + rho * 1e-9 * L * Math.PI * (a0 + 50) ** 2 * e) < 1e-9);
+  assert.ok(Math.abs(wo.vehicle) < SLIVER.limit);
+  assert.equal(sliver([1, 1, 1, 0]).rd.text, `${(100 * (1 - wo.m / ig.m)).toFixed(2)} % burned · motor 2.264 mm · vehicle 0.802 mm`);
+});
+
+test('datum shift: three holes fail in the fixed frame; the pattern moved within the room puts them all in their zones', () => {
+  const res = shiftResult();
+  assert.ok(Math.abs(shiftRoom() - 0.09) < 1e-9);
+  assert.equal(res.failsFixed, 3);
+  assert.deepEqual(res.fixed.map((h, i) => (h.pos > h.allowed ? i : -1)).filter((i) => i >= 0), SHIFT_NAMED);
+  assert.ok(Math.hypot(...res.shifted.s) <= shiftRoom() / 2 + 1e-9);
+  assert.ok(res.shifted.worst < 0.88);
+  // the target shows the deviation over the radius of the zone: the same ratio as the check
+  const d = shiftDot(9, 0, 0);
+  assert.ok(Math.abs(Math.hypot(d.nx, d.ny) - res.fixed[9].pos / res.fixed[9].allowed) < 1e-12);
+  // the shared data is the CMM report of the calculator and of the datums tests
+  assert.equal(CLOSURE_HOLES.length, 30);
+  assert.deepEqual(CLOSURE_HOLES[7], { dx: 0.261, dy: 0.042, size: 11.02 });
+  assert.deepEqual(CLOSURE_HOLES[29], { dx: 0.126, dy: -0.091, size: 11.02 });
+  assert.equal(shift([1, 1, 1, 1]).rd.text, 'shift (0.042, −0.015) mm · 0 of 30 outside · worst 87 %');
+  assert.equal(shift([1, 0, 0, 0]).rd.text, 'held to the axis of the pilot · 3 of 30 outside · worst 103 %');
 });

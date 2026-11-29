@@ -2,37 +2,9 @@
 // Datums and position in two tabs: a measured hole pattern checked in a fixed datum frame, with the datum shift a pilot at
 // MMB allows, and against a composite lower segment; and the sizes of a functional gauge. The gauge-tolerance policy is the
 // programme's and starts blank. Maths in src/lib/datums.ts (unit-tested); UI only here.
+import { CLOSURE_HOLES } from '../lib/datums';
 const TABS = [{ key: 'pattern', name: 'Measured pattern' }, { key: 'gauge', name: 'Functional gauge' }];
-const HOLES = `H1, 0.048, -0.008, 11.07
-H2, 0.131, -0.009, 11.08
-H3, 0.032, 0.043, 11.04
-H4, 0.074, -0.001, 11.02
-H5, -0.126, 0.109, 11.05
-H6, -0.054, -0.114, 11.06
-H7, 0.025, 0.033, 11.04
-H8, 0.261, 0.042, 11.02
-H9, 0.047, -0.081, 11.06
-H10, 0.262, 0.017, 11.01
-H11, 0.201, 0.116, 11.02
-H12, -0.048, -0.028, 11.03
-H13, 0.141, -0.119, 11.02
-H14, 0.108, -0.089, 11.03
-H15, 0.079, 0.166, 11.04
-H16, 0.125, 0.134, 11.04
-H17, -0.065, 0.071, 11.01
-H18, 0.125, -0.090, 11.08
-H19, -0.103, -0.176, 11.02
-H20, -0.023, -0.047, 11.09
-H21, 0.216, -0.052, 11.05
-H22, 0.118, 0.077, 11.07
-H23, -0.153, 0.096, 11.08
-H24, 0.160, 0.150, 11.03
-H25, -0.075, -0.060, 11.04
-H26, -0.056, 0.089, 11.07
-H27, 0.143, -0.218, 11.02
-H28, -0.124, 0.112, 11.04
-H29, 0.006, -0.219, 11.05
-H30, 0.126, -0.091, 11.02`;
+const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy.toFixed(3)}, ${h.size.toFixed(2)}`).join('\n');
 ---
 
 <div class="calc dmcalc" data-dmcalc>

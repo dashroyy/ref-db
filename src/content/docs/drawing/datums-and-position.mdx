@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import DatumDof from '../../../components/DatumDof.astro';
 import CompositeZones from '../../../components/CompositeZones.astro';
 import DatumCalc from '../../../components/DatumCalc.astro';
+import DatumShift from '../../../components/DatumShift.astro';
 
 <div class="glance">
   <div><b>In one line</b>Datums change a drawing into a measurement. Select them from how the part is held in use. Then the gauge and the CMM both check what the assembly needs.</div>
@@ -108,6 +109,8 @@ feature at MMC. The shift is diametral: the pattern can move half of it in any d
   that clearance, the assembled part can shift as far as the gauged part. If the fit is tight, refer to the pilot
   regardless of material boundary (RMB).
 - **A functional gauge applies the shift automatically.** A CMM applies it only if its program does so.
+
+<DatumShift />
 
 ## Checking it: functional gauges and CMMs
 

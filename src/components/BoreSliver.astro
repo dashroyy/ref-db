@@ -1,0 +1,116 @@
+---
+// Animation: a bore 0.5 mm off the axis. The lateral offset of the CG grows as the bore burns open and the motor gets
+// lighter, peaks when the web burns through on the thin side, and goes away as the sliver burns.
+// State: sliver() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { SLIVER, SLIVER_TICKS, sliver, sliverPlot, sliverAt, attrs } from '../lib/explainers';
+import { webOf } from '../lib/massprops';
+
+const S = sliver([1, 1, 1, 1]);
+const { Y } = sliverPlot;
+const { sec, plot, grain, limit, zoom } = SLIVER;
+const web = webOf(grain).web;
+const ig = sliverAt(0);
+const wo = sliverAt(web);
+const m0 = ig.m;
+const yZoom = Math.sqrt(grain.R ** 2 - (1 - zoom / 100) * (grain.R ** 2 - grain.a0 ** 2)) - grain.a0;
+const z = sliverAt(yZoom);
+const fWeb = 100 * (1 - wo.m / m0);
+const rCase = grain.R * sec.k;
+const steps = [
+  {
+    ms: SLIVER.ms[0],
+    html: `<b>A bore ${grain.e} mm off the axis.</b> The propellant is the disc of the case less the hole, so it is a little heavier on the far side of the hole. At ignition, the CG of the motor is only ${Math.abs(ig.motor).toFixed(3)} mm off the axis.`,
+  },
+  {
+    ms: SLIVER.ms[1],
+    html: `<b>The bore burns open.</b> The effect of the hole grows with its area, and the mass of the motor falls. At ${zoom} % burned, the CG is ${Math.abs(z.motor).toFixed(2)} mm off the axis.`,
+  },
+  {
+    ms: SLIVER.ms[2],
+    html: `<b>The web burns through on the thin side.</b> At ${fWeb.toFixed(2)} % burned, ${wo.m.toFixed(2)} kg of propellant is left, all on the thick side, with its CG ${Math.abs(wo.gy).toFixed(1)} mm off the axis. The CG of the motor is now ${Math.abs(wo.motor).toFixed(2)} mm off: ${Math.round(wo.motor / ig.motor)} times its value at ignition. The CG of the vehicle is ${Math.abs(wo.vehicle).toFixed(2)} mm off, ${Math.round((100 * Math.abs(wo.vehicle)) / limit)} % of its ${limit.toFixed(1)} mm limit.`,
+  },
+  {
+    ms: SLIVER.ms[3],
+    html: '<b>The sliver burns away.</b> The offset falls to zero at burnout. Thus the position tolerance of the bore sets the largest lateral offset of the flight, and it comes at web burnout, not at ignition.',
+  },
+];
+---
+
+<Explainer name="sliver" title="Animation · why a bore off the axis matters most at burnout" steps={steps}>
+  <svg viewBox="0 0 860 330" role="img" aria-labelledby="sv-desc">
+    <desc id="sv-desc">
+      An end view of the grain, with the bore {grain.e} millimetres off the axis of the case, and a plot of the lateral
+      offset of the centre of gravity against the propellant burned. At ignition the offset of the motor is
+      {Math.abs(ig.motor).toFixed(3)} millimetres. It grows as the bore burns open, and it is largest when the web burns
+      through on the thin side, at {Math.abs(wo.motor).toFixed(2)} millimetres for the motor and
+      {Math.abs(wo.vehicle).toFixed(2)} for the vehicle. Then a sliver of {wo.m.toFixed(2)} kilograms burns away and the
+      offset goes to zero.
+    </desc>
+    <defs>
+      <clipPath id="sv-case">
+        <circle cx={sec.cx} cy={sec.cy} r={rCase}></circle>
+      </clipPath>
+      <clipPath id="sv-plot">
+        <rect x={plot.x0} y={plot.y1 - 10} width={plot.x1 - plot.x0} height={plot.y0 - plot.y1 + 10}></rect>
+      </clipPath>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the end view of the grain -->
+    <circle cx={sec.cx} cy={sec.cy} r={rCase} fill="var(--rd-warn)" fill-opacity="0.55"></circle>
+    <g clip-path="url(#sv-case)">
+      <circle data-k="bore" cy={sec.cy} fill="var(--rd-panel)" {...attrs(S.bore)}></circle>
+      <circle data-k="boreGas" cy={sec.cy} fill="var(--rd-hot)" fill-opacity="0.1" {...attrs(S.boreGas)}></circle>
+    </g>
+    <circle cx={sec.cx} cy={sec.cy} r={rCase} fill="none" stroke="var(--rd-ink)" stroke-width="2.4"></circle>
+    <path d={`M${sec.cx - 6},${sec.cy} L${sec.cx + 6},${sec.cy} M${sec.cx},${sec.cy - 6} L${sec.cx},${sec.cy + 6}`} stroke="var(--rd-muted)" stroke-width="1.2"></path>
+    <g data-k="offLab" {...attrs(S.offLab)}>
+      <path d={`M${sec.cx},${sec.cy - 26} L${sec.cx + grain.e * sec.ex * sec.k},${sec.cy - 26}`} stroke="var(--rd-ink)" stroke-width="1.2"></path>
+      <text x={sec.cx + 4} y={sec.cy - 32} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">bore {grain.e} mm off</text>
+    </g>
+    <circle data-k="pc" cy={sec.cy} r="4" fill="var(--rd-warn)" stroke="var(--rd-ink)" stroke-width="1" {...attrs(S.pc)}></circle>
+    <text data-k="pcLab" class="halo" y={sec.cy + 22} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.pcLab)}>{S.pcLab.text}</text>
+    <g data-k="cg" {...attrs(S.cg)}>
+      <circle r="6" fill="none" stroke="var(--rd-accent)" stroke-width="2"></circle>
+      <path d="M-9,0 L9,0 M0,-9 L0,9" stroke="var(--rd-accent)" stroke-width="1.6"></path>
+    </g>
+    <text data-k="cgLab" class="halo" y={sec.cy - 14} font-size="11.5" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.cgLab)}>{S.cgLab.text}</text>
+    <text x={sec.cx} y="308" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">end view of the grain</text>
+    <text x={sec.cx} y="322" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">amber: propellant · ring: CG of the motor</text>
+
+    <!-- the lateral offset through the burn -->
+    <text x={plot.x0} y="52" font-size="12" fill="var(--rd-ink)">lateral offset of the CG, mm</text>
+    <line x1={plot.x0} y1={plot.y0} x2={plot.x1} y2={plot.y0} stroke="var(--rd-line)"></line>
+    <line x1={plot.x0} y1={plot.y1 - 10} x2={plot.x0} y2={plot.y0} stroke="var(--rd-line)"></line>
+    {[1, 2].map((v) => (
+      <line x1={plot.x0} y1={Y(v)} x2={plot.x1} y2={Y(v)} stroke="var(--rd-line)" stroke-opacity="0.6" stroke-dasharray="2 4"></line>
+    ))}
+    {[0, 1, 2].map((v) => (
+      <text x={plot.x0 - 6} y={Y(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+    ))}
+    {SLIVER_TICKS.map((v, j) => (
+      <text data-k={`tk${j}`} y={plot.y0 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S[`tk${j}`])}>{v}</text>
+    ))}
+    <text x={(plot.x0 + plot.x1) / 2} y={plot.y0 + 34} font-size="12" text-anchor="middle" fill="var(--rd-ink)">propellant burned, %</text>
+    <line x1={plot.x0} y1={Y(limit)} x2={plot.x1} y2={Y(limit)} stroke="var(--rd-blue)" stroke-width="1.2" stroke-dasharray="6 4"></line>
+    <text x={plot.x1} y={Y(limit) - 6} font-size="11.5" text-anchor="end" fill="var(--rd-blue)">vehicle limit {limit.toFixed(1)} mm</text>
+    <g clip-path="url(#sv-plot)">
+      <path data-k="vehicle" d={S.vehicle.d} fill="none" stroke="var(--rd-blue)" stroke-width="2"></path>
+      <path data-k="motor" d={S.motor.d} fill="none" stroke="var(--rd-accent)" stroke-width="2.2"></path>
+    </g>
+    <circle data-k="peak" r="4" fill="var(--rd-accent)" {...attrs(S.peak)}></circle>
+    <text data-k="peakLab" class="halo" font-size="11.5" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.peakLab)}>{Math.abs(wo.motor).toFixed(2)} mm when the web burns through</text>
+    <line x1={plot.x0 + 12} y1="86" x2={plot.x0 + 28} y2="86" stroke="var(--rd-accent)" stroke-width="2.2"></line>
+    <text x={plot.x0 + 34} y="90" font-size="11.5" fill="var(--rd-ink)">motor</text>
+    <line x1={plot.x0 + 12} y1="102" x2={plot.x0 + 28} y2="102" stroke="var(--rd-blue)" stroke-width="2"></line>
+    <text x={plot.x0 + 34} y="106" font-size="11.5" fill="var(--rd-ink)">vehicle, with its payload</text>
+  </svg>
+  <Fragment slot="caption">
+    The worked example of this page: the 300 mm motor (26.61 kg inert) and its 50 kg payload, with the bore of the
+    tube grain {grain.e} mm off the axis. The bore offset is illustrative and drawn {sec.ex} times larger; the offset of
+    the CG is drawn larger too. The plot zooms to the last {100 - zoom} % of the burn.
+  </Fragment>
+</Explainer>

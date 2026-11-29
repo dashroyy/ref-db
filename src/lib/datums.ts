@@ -4,6 +4,40 @@
 
 export interface Hole { dx: number; dy: number; size: number } // measured deviation from true position, and actual size
 
+/** The worked example of the datums page: the CMM report of the closure's 30 holes (illustrative inspection data). */
+export const CLOSURE_HOLES: Hole[] = [
+  { dx: 0.048, dy: -0.008, size: 11.07 }, // H1
+  { dx: 0.131, dy: -0.009, size: 11.08 }, // H2
+  { dx: 0.032, dy: 0.043, size: 11.04 }, // H3
+  { dx: 0.074, dy: -0.001, size: 11.02 }, // H4
+  { dx: -0.126, dy: 0.109, size: 11.05 }, // H5
+  { dx: -0.054, dy: -0.114, size: 11.06 }, // H6
+  { dx: 0.025, dy: 0.033, size: 11.04 }, // H7
+  { dx: 0.261, dy: 0.042, size: 11.02 }, // H8
+  { dx: 0.047, dy: -0.081, size: 11.06 }, // H9
+  { dx: 0.262, dy: 0.017, size: 11.01 }, // H10
+  { dx: 0.201, dy: 0.116, size: 11.02 }, // H11
+  { dx: -0.048, dy: -0.028, size: 11.03 }, // H12
+  { dx: 0.141, dy: -0.119, size: 11.02 }, // H13
+  { dx: 0.108, dy: -0.089, size: 11.03 }, // H14
+  { dx: 0.079, dy: 0.166, size: 11.04 }, // H15
+  { dx: 0.125, dy: 0.134, size: 11.04 }, // H16
+  { dx: -0.065, dy: 0.071, size: 11.01 }, // H17
+  { dx: 0.125, dy: -0.090, size: 11.08 }, // H18
+  { dx: -0.103, dy: -0.176, size: 11.02 }, // H19
+  { dx: -0.023, dy: -0.047, size: 11.09 }, // H20
+  { dx: 0.216, dy: -0.052, size: 11.05 }, // H21
+  { dx: 0.118, dy: 0.077, size: 11.07 }, // H22
+  { dx: -0.153, dy: 0.096, size: 11.08 }, // H23
+  { dx: 0.160, dy: 0.150, size: 11.03 }, // H24
+  { dx: -0.075, dy: -0.060, size: 11.04 }, // H25
+  { dx: -0.056, dy: 0.089, size: 11.07 }, // H26
+  { dx: 0.143, dy: -0.218, size: 11.02 }, // H27
+  { dx: -0.124, dy: 0.112, size: 11.04 }, // H28
+  { dx: 0.006, dy: -0.219, size: 11.05 }, // H29
+  { dx: 0.126, dy: -0.091, size: 11.02 }, // H30
+];
+
 /** True positions of n holes equally spaced on a circle of radius R, the first at `startDeg`. */
 export const boltCircle = (n: number, R: number, startDeg = 0) =>
   Array.from({ length: n }, (_, i) => { const a = ((startDeg + (360 * i) / n) * Math.PI) / 180; return { x: R * Math.cos(a), y: R * Math.sin(a), a }; });
