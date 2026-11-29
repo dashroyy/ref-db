@@ -10,6 +10,8 @@ import { PLUME, GOOD, LIFT, plume, goodman, lift, plumeAt, goodAt, goodmanAmp, l
 import { TAYLOR, MODES, COOL, taylor, modes, cool, taylorAt, ringStop, ringSpread, f1L, f1T, portPx, coolAt, coolStrain, ignStrain } from '../src/lib/explainers.ts';
 import { PROOF, NET, WELD, proof, net, weld, critDepth, proofAt, proofCeil, proofFail, netRatio, netSize, weldPeak, weldRadius, weldCross, t85en } from '../src/lib/explainers.ts';
 import { QUENCH, RAIN, LAG, quench, rain, lag, quenchModel, quenchCut, quenchYield, rainModel, rainDamage, lagSolve, lagEnds, lagBeta } from '../src/lib/explainers.ts';
+import { EDGE, LEAK, HARDEN, edge, leak, harden, edgeRing, edgeDome, edgePeak, edgeStress, edgeGrowth, edgeDomeGrowth } from '../src/lib/explainers.ts';
+import { leakResult, leakP, leakGas, leakAllowDrop, hardenBar, hardenCct, hardenFrac } from '../src/lib/explainers.ts';
 import { rainflow } from '../src/lib/duty.ts';
 import { bondedOverlap } from '../src/lib/expansion.ts';
 
@@ -39,6 +41,9 @@ const MS = {
   quench: QUENCH.ms,
   rain: RAIN.ms,
   lag: LAG.ms,
+  edge: EDGE.ms,
+  leak: LEAK.ms,
+  harden: HARDEN.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -66,6 +71,9 @@ const FILES = {
   quench: 'QuenchStress',
   rain: 'RainflowLoops',
   lag: 'BondShearLag',
+  edge: 'EdgeBending',
+  leak: 'LeakDecay',
+  harden: 'HardenDepth',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -674,4 +682,91 @@ test('shear lag: the solver matches the closed form, a longer overlap does not h
   assert.equal(end.tLab.text, 'joint at −40 °C');
   assert.equal(lag([0, 0, 0, 0]).tLab.text, 'joint at 20 °C');
   assert.equal(taper.len, 20);
+});
+
+test('edge: a stiff ring bends a thin wall past yield; a land and a dome bring it back near the membrane stress', () => {
+  const { t, r, p, nu, E, Fty, land } = EDGE;
+  const D = (tt: number) => (E * tt ** 3) / (12 * (1 - nu * nu));
+  // the free wall: the membrane growth and stresses
+  assert.ok(Math.abs(edgeGrowth(t) - ((p * r * r) / (E * t)) * (1 - nu / 2)) < 1e-12);
+  const memb = edgeStress(() => ({ w: [edgeGrowth(t), 0, 0, 0], t }), 50);
+  const sx = (p * r) / (2 * t);
+  const sth = (p * r) / t;
+  assert.ok(Math.abs(memb.inner - Math.sqrt(sx * sx - sx * sth + sth * sth)) < 1e-6);
+  // the clamped edge: no growth, no rotation, and the edge bending of the hand-calcs page, E·w/r·√(3/(1 − ν²))
+  const ring = edgeRing(t);
+  const at0 = ring(0);
+  assert.ok(Math.abs(at0.w[0]) < 1e-9 && Math.abs(at0.w[1]) < 1e-9);
+  const sb = (6 * D(t) * at0.w[2]) / (t * t);
+  assert.ok(Math.abs(sb / (((E * edgeGrowth(t)) / r) * Math.sqrt(3 / (1 - nu * nu))) - 1) < 1e-6);
+  const pkRing = edgePeak(ring).s;
+  assert.ok(pkRing > Fty && Math.round(pkRing) === 1988, `${pkRing}`);
+  // far from the ring the wall is free again
+  assert.ok(Math.abs(ring(EDGE.xMax).w[0] / edgeGrowth(t) - 1) < 1e-3);
+  // the land: growth, rotation, moment and shear are continuous at its end, and the peak is near the membrane stress
+  const lf = edgeRing(land.t);
+  const a = lf(land.L - 1e-9);
+  const b = lf(land.L + 1e-9);
+  assert.ok(Math.abs(a.w[0] - b.w[0]) < 1e-9 && Math.abs(a.w[1] - b.w[1]) < 1e-9);
+  assert.ok(Math.abs(D(land.t) * a.w[2] - D(t) * b.w[2]) < 1e-6 && Math.abs(D(land.t) * a.w[3] - D(t) * b.w[3]) < 1e-6);
+  assert.ok(edgePeak(lf).s < 1.05 * memb.inner, `${edgePeak(lf).s}`);
+  // the dome: it grows less, the two meet halfway with no edge moment, and the peak is near the membrane stress
+  const dm = edgeDome();
+  assert.ok(Math.abs(dm(0).w[0] - (edgeGrowth(t) + edgeDomeGrowth()) / 2) < 1e-9);
+  assert.ok(Math.abs(dm(0).w[2]) < 1e-12);
+  assert.ok(edgePeak(dm).s < 1.05 * memb.inner);
+  assert.equal(edge([1, 1, 0, 0]).rd.text, 'p = 10.0 MPa · peak 1988 MPa');
+  assert.equal(edge([1, 1, 1, 1]).rd.text, `p = 10.0 MPa · peak ${Math.round(edgePeak(dm).s)} MPa`);
+});
+
+test('leak: the decay test of the worked example, the temperature correction, and the hold that can pass the joint', () => {
+  const r10 = leakResult(LEAK.hold);
+  // the page: 150 Pa and 0.05 K in 600 s give 3.0e-5 without the correction, and 2.6e-6 ± 1.6e-5 with it
+  assert.ok(Math.abs(leakP(LEAK.hold).total + LEAK.drop) < 1e-9);
+  assert.ok(Math.abs(leakGas(LEAK.hold) + LEAK.cool) < 1e-12);
+  assert.ok(Math.abs(leakP(LEAK.hold).thermal + 136.7) < 0.1);
+  assert.equal(r10.raw.toExponential(1), '3.0e-5');
+  assert.equal(r10.q.toExponential(1), '2.6e-6');
+  assert.equal(r10.dq.toExponential(1), '1.6e-5');
+  assert.ok(r10.q + r10.dq > LEAK.allow && r10.q - r10.dq < LEAK.allow);
+  // the uncertainty falls as 1/t: half the allowable after 33 minutes, and the joint passes
+  const r33 = leakResult(LEAK.long);
+  assert.ok(Math.abs(r33.dq * LEAK.long - r10.dq * LEAK.hold) < 1e-15);
+  assert.ok(Math.abs(r33.dq / LEAK.allow - 0.5) < 0.02);
+  assert.ok(Math.abs(r33.q - r10.q) < 1e-12 && r33.q + r33.dq < LEAK.allow);
+  // the soak: a large fall with no leak, and none left at the start of the hold
+  assert.ok(leakP(-LEAK.soak).total > 10000);
+  assert.ok(Math.abs(leakP(0).total) < 1e-9);
+  assert.equal(leakAllowDrop(LEAK.hold).toFixed(1), '50.7');
+  const end = leak([1, 1, 1, 1]);
+  assert.equal(end.v1.text, 'inconclusive');
+  assert.equal(end.v2.text, 'pass');
+  assert.equal(end.l2.text, 'corrected, 33 min');
+  assert.equal(leak([1, 1, 1, 0]).v2.text, 'inconclusive');
+});
+
+test('hardenability: carbon sets the hardness, alloying sets the depth, and each steel has a largest section', () => {
+  const N = HARDEN.N;
+  const thin = hardenBar(16, 0, 0);
+  const thick = hardenBar(60, 0, 0);
+  const alloy = hardenBar(60, 1, 1);
+  const big = hardenBar(HARDEN.dMax, 1, 1);
+  // martensite of 0.4 % C is 35 + 50·C = 55 HRC, in both steels
+  assert.equal(HARDEN.hrcM, 35 + 50 * 0.4);
+  assert.ok(thin.f.every((f) => f < 0.01) && Math.round(thin.hrc[0]) === 55);
+  // the thick bar of the same steel: a soft core and a hard surface, and the hardness rises from the centre out
+  assert.ok(thick.hrc[0] < 30 && thick.hrc[N] > 50, `${thick.hrc[0]} ${thick.hrc[N]}`);
+  for (let i = 1; i <= N; i++) assert.ok(thick.hrc[i] >= thick.hrc[i - 1] - 1e-9);
+  // 4340 in oil: the same bar hardens through; a 160 mm bar does not
+  assert.ok(alloy.f[0] < 0.1 && Math.round(alloy.hrc[0]) >= 54);
+  assert.ok(big.f[0] > 0.3 && big.hrc[0] < 50);
+  assert.ok(thick.tEnd > thin.tEnd && big.tEnd > alloy.tEnd);
+  // the additivity rule: nothing changes below I = 1, all of it at I = 10
+  assert.equal(hardenFrac(0.99), 0);
+  assert.equal(hardenFrac(10), 1);
+  // on continuous cooling the change starts later and lower than at the nose of the isothermal curve
+  const nose = hardenCct().start.reduce((m, pt) => (pt[0] < m[0] ? pt : m));
+  assert.ok(nose[0] > 0 && nose[1] < HARDEN.Tn);
+  assert.equal(harden([1, 1, 1, 1]).hc.text, `centre ${Math.round(big.hrc[0])} HRC · surface ${Math.round(big.hrc[N])} HRC`);
+  assert.equal(harden([1, 1, 0, 0]).hc.text, `centre ${Math.round(thick.hrc[0])} HRC · surface ${Math.round(thick.hrc[N])} HRC`);
 });

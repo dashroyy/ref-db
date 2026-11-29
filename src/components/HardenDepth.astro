@@ -1,0 +1,144 @@
+---
+// Animation: hardenability. A thin bar of a carbon steel hardens through; a thick bar of the same steel has a soft core,
+// because its centre cools slowly. An alloy steel moves the curves to the right and hardens the thick bar too, up to
+// its own limiting section.
+// State: harden() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { HARDEN, harden, hardenPlot, hardenBar, attrs } from '../lib/explainers';
+
+const S = harden([1, 1, 1, 1]);
+const { X, Y, PX, PY } = hardenPlot;
+const { dia, prof, disc, N, A1, Ms, cases, dMax } = HARDEN;
+const b16 = hardenBar(cases[0].d, 0, 0);
+const b60 = hardenBar(cases[1].d, 0, 0);
+const a60 = hardenBar(cases[2].d, 1, 1);
+const aMax = hardenBar(dMax, 1, 1);
+// the largest 4340 bar that has 90 % martensite at its centre
+let thru = cases[2].d;
+while (thru < dMax && hardenBar(thru + 1, 1, 1).f[0] < 0.1) thru++;
+const h = (v: number) => Math.round(v);
+const steps = [
+  {
+    ms: HARDEN.ms[0],
+    html: `<b>Quench a ${cases[0].d} mm bar of a 0.4 % carbon steel in water.</b> The surface and the centre cool past the start of the change in a few seconds, before the austenite can change. Below Ms it becomes martensite: ${h(b16.hrc[0])} HRC all through.`,
+  },
+  {
+    ms: HARDEN.ms[1],
+    html: `<b>Quench a ${cases[1].d} mm bar of the same steel.</b> The heat of the core must come out through the bar, so the centre cools slowly. It crosses the start of the change, and the core becomes soft ferrite and pearlite: ${h(b60.hrc[0])} HRC at the centre, ${h(b60.hrc[N])} at the surface. The martensite is as hard as before; only the depth is less.`,
+  },
+  {
+    ms: HARDEN.ms[2],
+    html: `<b>Use 4340, quenched in oil.</b> It has the same carbon. Nickel, chromium and molybdenum move the curves to the right, so even the slower oil quench misses them, and the ${cases[2].d} mm bar hardens through: ${h(a60.hrc[0])} HRC at the centre. Carbon sets the hardness; alloying sets the depth.`,
+  },
+  {
+    ms: HARDEN.ms[3],
+    html: `<b>Make the 4340 bar larger.</b> Above about ${thru} mm, less than 90 % of the centre becomes martensite, and a ${dMax} mm bar has ${h(aMax.hrc[0])} HRC at its centre. This is the limiting ruling section. Specify the material for the section that you heat-treat, and test where it is thickest.`,
+  },
+];
+---
+
+<Explainer name="harden" title="Animation · why a thick bar does not harden through" steps={steps}>
+  <svg viewBox="0 0 860 346" role="img" aria-labelledby="hd-desc">
+    <desc id="hd-desc">
+      The end of a round bar that is quenched from 850 degrees, coloured by hot austenite, martensite and the softer
+      products; a diagram of temperature against the logarithm of time with the start and the end of the change on
+      cooling and the cooling curves of the surface and the centre; and the hardness from the centre to the surface. A
+      {cases[0].d} millimetre bar of a 0.4 per cent carbon steel hardens through in water. A {cases[1].d} millimetre bar of
+      the same steel has a soft core of {h(b60.hrc[0])} HRC. A 4340 bar of the same size, quenched in oil, hardens through,
+      because its curves are later. Above about {thru} millimetres the centre of the 4340 bar also becomes softer.
+    </desc>
+    <defs>
+      <radialGradient id="hd-hg">
+        {Array.from({ length: N + 1 }, (_, i) => (
+          <stop data-k={`hg${i}`} offset={(i / N).toFixed(3)} stop-color="var(--rd-hot)" {...attrs(S[`hg${i}`])}></stop>
+        ))}
+      </radialGradient>
+      <radialGradient id="hd-hs">
+        {Array.from({ length: N + 1 }, (_, i) => (
+          <stop data-k={`hs${i}`} offset={(i / N).toFixed(3)} stop-color="var(--rd-blue)" {...attrs(S[`hs${i}`])}></stop>
+        ))}
+      </radialGradient>
+      <radialGradient id="hd-hm">
+        {Array.from({ length: N + 1 }, (_, i) => (
+          <stop data-k={`hm${i}`} offset={(i / N).toFixed(3)} stop-color="var(--rd-accent)" {...attrs(S[`hm${i}`])}></stop>
+        ))}
+      </radialGradient>
+      <clipPath id="hd-clip">
+        <rect x={dia.x0} y={dia.y1} width={dia.x1 - dia.x0} height={dia.y0 - dia.y1}></rect>
+      </clipPath>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <rect x="20" y="37" width="10" height="10" fill="var(--rd-hot)" fill-opacity="0.85"></rect>
+    <text x="36" y="46" font-size="11.5" fill="var(--rd-ink)">hot austenite</text>
+    <rect x="128" y="37" width="10" height="10" fill="var(--rd-accent)" fill-opacity="0.8"></rect>
+    <text x="144" y="46" font-size="11.5" fill="var(--rd-ink)">martensite: hard</text>
+    <rect x="258" y="37" width="10" height="10" fill="var(--rd-blue)" fill-opacity="0.8"></rect>
+    <text x="274" y="46" font-size="11.5" fill="var(--rd-ink)">ferrite and pearlite, or bainite: softer</text>
+
+    <!-- the end of the bar -->
+    <g data-k="disc" {...attrs(S.disc)}>
+      <circle r="100" fill="var(--rd-panel)"></circle>
+      <circle r="100" fill="url(#hd-hg)"></circle>
+      <circle r="100" fill="url(#hd-hs)"></circle>
+      <circle r="100" fill="url(#hd-hm)"></circle>
+      <circle r="100" fill="none" stroke="var(--rd-ink)" stroke-width="1.2" vector-effect="non-scaling-stroke"></circle>
+    </g>
+    <text x={disc.cx} y="338" font-size="12" text-anchor="middle" fill="var(--rd-ink)">the end of the bar</text>
+
+    <!-- the cooling curves on the diagram of the change -->
+    <rect x={dia.x0} y={dia.y1} width={dia.x1 - dia.x0} height={dia.y0 - dia.y1} fill="none" stroke="var(--rd-line)"></rect>
+    {[-1, 0, 1, 2, 3].map((l) => (
+      <g>
+        <line x1={X(l)} y1={dia.y1} x2={X(l)} y2={dia.y0} stroke="var(--rd-line)" stroke-opacity="0.5" stroke-dasharray="2 4"></line>
+        <text x={X(l)} y={dia.y0 + 14} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{['0.1', '1', '10', '100', '1000 s'][l + 1]}</text>
+      </g>
+    ))}
+    {[300, 600, 900].map((T) => (
+      <text x={dia.x0 - 5} y={Y(T) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{T === 900 ? '900 °C' : T}</text>
+    ))}
+    <line x1={dia.x0} y1={Y(A1)} x2={dia.x1} y2={Y(A1)} stroke="var(--rd-muted)" stroke-dasharray="5 3"></line>
+    <text x={dia.x1 - 4} y={Y(A1) - 5} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">A1</text>
+    <line x1={dia.x0} y1={Y(Ms)} x2={dia.x1} y2={Y(Ms)} stroke="var(--rd-accent)" stroke-width="1.2"></line>
+    <text x={dia.x1 - 4} y={Y(Ms) - 5} font-size="11.5" text-anchor="end" fill="var(--rd-accent)">Ms</text>
+    <g clip-path="url(#hd-clip)">
+      <path data-k="cEnd" d={S.cEnd.d} fill="none" stroke="var(--rd-ink)" stroke-width="1.2" stroke-dasharray="4 3"></path>
+      <path data-k="cStart" d={S.cStart.d} fill="none" stroke="var(--rd-ink)" stroke-width="1.8"></path>
+      <path data-k="surf" d={S.surf.d} fill="none" stroke="var(--rd-blue)" stroke-width="2"></path>
+      <path data-k="cen" d={S.cen.d} fill="none" stroke="var(--rd-warn)" stroke-width="2"></path>
+    </g>
+    <circle data-k="surfDot" r="3.5" fill="var(--rd-blue)" {...attrs(S.surfDot)}></circle>
+    <circle data-k="cenDot" r="3.5" fill="var(--rd-warn)" {...attrs(S.cenDot)}></circle>
+    <line x1={dia.x0 + 6} y1="318" x2={dia.x0 + 22} y2="318" stroke="var(--rd-blue)" stroke-width="2"></line>
+    <text x={dia.x0 + 28} y="322" font-size="11.5" fill="var(--rd-ink)">surface</text>
+    <line x1={dia.x0 + 96} y1="318" x2={dia.x0 + 112} y2="318" stroke="var(--rd-warn)" stroke-width="2"></line>
+    <text x={dia.x0 + 118} y="322" font-size="11.5" fill="var(--rd-ink)">centre</text>
+    <line x1={dia.x0 + 6} y1="334" x2={dia.x0 + 22} y2="334" stroke="var(--rd-ink)" stroke-width="1.8"></line>
+    <text x={dia.x0 + 28} y="338" font-size="11.5" fill="var(--rd-ink)">start of the change</text>
+    <line x1={dia.x0 + 156} y1="334" x2={dia.x0 + 172} y2="334" stroke="var(--rd-ink)" stroke-width="1.2" stroke-dasharray="4 3"></line>
+    <text x={dia.x0 + 178} y="338" font-size="11.5" fill="var(--rd-ink)">end of the change</text>
+
+    <!-- the hardness from the centre to the surface -->
+    <text x={prof.x0} y={prof.y1 - 10} font-size="12" fill="var(--rd-ink)">hardness, HRC</text>
+    {[20, 40, 60].map((v) => (
+      <g>
+        <line x1={prof.x0} y1={PY(v)} x2={prof.x1} y2={PY(v)} stroke="var(--rd-line)" stroke-opacity="0.6" stroke-dasharray="2 4"></line>
+        <text x={prof.x0 - 5} y={PY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    <line x1={prof.x0} y1={prof.y0} x2={prof.x1} y2={prof.y0} stroke="var(--rd-line)"></line>
+    <line x1={prof.x0} y1={prof.y1} x2={prof.x0} y2={prof.y0} stroke="var(--rd-line)"></line>
+    <text x={prof.x0} y={prof.y0 + 14} font-size="11.5" fill="var(--rd-muted)">centre</text>
+    <text x={prof.x1} y={prof.y0 + 14} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">surface</text>
+    <path data-k="ghost" d={S.ghost.d} fill="none" stroke="var(--rd-muted)" stroke-width="1.5" stroke-dasharray="4 3" {...attrs(S.ghost)}></path>
+    <path data-k="prof" d={S.prof.d} fill="none" stroke="var(--rd-ink)" stroke-width="2.2"></path>
+    <text data-k="hc" x={(prof.x0 + prof.x1) / 2} y="330" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.hc)}>{S.hc.text}</text>
+  </svg>
+  <Fragment slot="caption">
+    Schematic. A long round bar quenched from 850 °C, with one-dimensional conduction, and one C-curve with the
+    additivity rule: the solid curve is the start of the change on continuous cooling, the dashed curve its end. The
+    dashed hardness line is the bar before. All the values are for illustration only. For a real steel, use the Jominy
+    test (ASTM A255) and the hardenability band of its specification.
+  </Fragment>
+</Explainer>

@@ -3,6 +3,7 @@
 // schematic. The random grain and atom positions use a fixed seed, so the server and the browser draw the same picture.
 
 import { attrs, clamp01, ease, lerp, r2, seg, type State } from './explainer.ts';
+import { decay, P_ATM } from './leak.ts';
 
 export { attrs };
 
@@ -2645,4 +2646,585 @@ export function lag(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag };
+// ---------------------------------------------------------------------------------------------------------------------
+// 26. Why a thin wall needs a land at a stiff ring, and why cases have domes (fundamentals/hand-calcs)
+// ---------------------------------------------------------------------------------------------------------------------
+// The 300 mm case wall at MEOP: r = 150 mm, t = 1.37 mm, D6AC. Thin-shell theory of an axisymmetric cylinder with closed
+// ends, D·w'''' + (E·t/r²)·w = p·(1 − ν/2): a free wall grows by pr²/(Et)·(1 − ν/2). A stiff ring is a clamped edge: no
+// growth and no rotation. A land is a thicker length next to the ring, solved with the wall as one 6 × 6 system. A
+// hemispherical dome of the same thickness meets the cylinder halfway (Geckeler), with no edge moment. The stresses are
+// the von Mises stresses at the inner and the outer surface.
+export const EDGE = {
+  ms: [3200, 4400, 4200, 4400],
+  E: 205000, // MPa
+  nu: 0.3,
+  p: 10, // MPa
+  r: 150, // mm
+  t: 1.37, // mm
+  Fty: 1450, // MPa
+  land: { t: 3.5, L: 35 }, // mm
+  xMax: 120, // mm of wall in the picture
+  wall: { x0: 150, k: 4, y0: 118, ty: 6, amp: 40 }, // px per mm along; the mid-surface; px per mm of thickness; px per mm of growth
+  plot: { y0: 300, k: 0.06 }, // the stress axis: px per MPa
+};
+export type EdgeField = (x: number) => { w: number[]; t: number };
+const egD = (t: number) => (EDGE.E * t ** 3) / (12 * (1 - EDGE.nu ** 2));
+const egB = (t: number) => (3 * (1 - EDGE.nu ** 2)) ** 0.25 / Math.sqrt(EDGE.r * t);
+/** The free radial growth (mm) of a closed cylinder of wall t (mm) at the pressure p (MPa). */
+export const edgeGrowth = (t: number, p = EDGE.p) => ((p * EDGE.r ** 2) / (EDGE.E * t)) * (1 - EDGE.nu / 2);
+/** e^(−b·s)·(cos b·s, sin b·s), or e^(b·(s − L))·(cos b·s, sin b·s), with their first three derivatives. */
+const egBasis = (b: number, s: number, grow: boolean, L = 0): [number[], number[]] => {
+  const e = grow ? Math.exp(b * (s - L)) : Math.exp(-b * s);
+  const c = Math.cos(b * s);
+  const sn = Math.sin(b * s);
+  const k = grow ? 1 : -1; // the exponent is (k + i)·b
+  const f1: number[] = [];
+  const f2: number[] = [];
+  let re = 1;
+  let im = 0;
+  for (let n = 0; n < 4; n++) {
+    f1.push(e * (re * c - im * sn));
+    f2.push(e * (re * sn + im * c));
+    [re, im] = [(re * k - im) * b, (re + im * k) * b];
+  }
+  return [f1, f2];
+};
+const egSolve = (A: number[][], b: number[]) => {
+  const n = b.length;
+  const M = A.map((row, i) => [...row, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let i = c + 1; i < n; i++) if (Math.abs(M[i][c]) > Math.abs(M[piv][c])) piv = i;
+    [M[c], M[piv]] = [M[piv], M[c]];
+    for (let i = c + 1; i < n; i++) {
+      const f = M[i][c] / M[c][c];
+      for (let j = c; j <= n; j++) M[i][j] -= f * M[c][j];
+    }
+  }
+  const x = new Array<number>(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let s = M[i][n];
+    for (let j = i + 1; j < n; j++) s -= M[i][j] * x[j];
+    x[i] = s / M[i][i];
+  }
+  return x;
+};
+/** The wall held by a rigid ring at x = 0, with a land of thickness t1 over the length L next to the ring. With
+ * t1 = t, it is the plain wall clamped at the ring. */
+export const edgeRing = (t1: number, L = EDGE.land.L, p = EDGE.p): EdgeField => {
+  const t2 = EDGE.t;
+  const [b1, b2, D1, D2, w1, w2] = [egB(t1), egB(t2), egD(t1), egD(t2), edgeGrowth(t1, p), edgeGrowth(t2, p)];
+  const rows: number[][] = [];
+  const rhs: number[] = [];
+  // at the ring: no growth, no rotation
+  const [d0a, d0b] = egBasis(b1, 0, false);
+  const [g0a, g0b] = egBasis(b1, 0, true, L);
+  for (const n of [0, 1]) {
+    rows.push([d0a[n], d0b[n], g0a[n], g0b[n], 0, 0]);
+    rhs.push(n === 0 ? -w1 : 0);
+  }
+  // at the end of the land: the same growth, rotation, moment and shear on the two sides
+  const [dLa, dLb] = egBasis(b1, L, false);
+  const [gLa, gLb] = egBasis(b1, L, true, L);
+  const [wa, wb] = egBasis(b2, 0, false);
+  for (const n of [0, 1, 2, 3]) {
+    const s1 = n >= 2 ? D1 : 1;
+    const s2 = n >= 2 ? D2 : 1;
+    rows.push([s1 * dLa[n], s1 * dLb[n], s1 * gLa[n], s1 * gLb[n], -s2 * wa[n], -s2 * wb[n]]);
+    rhs.push(n === 0 ? w2 - w1 : 0);
+  }
+  const c = egSolve(rows, rhs);
+  return (x) => {
+    if (x <= L) {
+      const [da, db] = egBasis(b1, x, false);
+      const [ga, gb] = egBasis(b1, x, true, L);
+      return { w: [0, 1, 2, 3].map((n) => (n === 0 ? w1 : 0) + c[0] * da[n] + c[1] * db[n] + c[2] * ga[n] + c[3] * gb[n]), t: t1 };
+    }
+    const [da, db] = egBasis(b2, x - L, false);
+    return { w: [0, 1, 2, 3].map((n) => (n === 0 ? w2 : 0) + c[4] * da[n] + c[5] * db[n]), t: t2 };
+  };
+};
+/** The cylinder closed by a hemispherical dome of the same wall: each takes half of the difference in growth. */
+export const edgeDome = (p = EDGE.p): EdgeField => {
+  const t = EDGE.t;
+  const b = egB(t);
+  const w0 = edgeGrowth(t, p);
+  const C = (p * EDGE.r ** 2) / (4 * EDGE.E * t);
+  return (x) => {
+    const [da] = egBasis(b, x, false);
+    return { w: [0, 1, 2, 3].map((n) => (n === 0 ? w0 : 0) - C * da[n]), t };
+  };
+};
+/** The free radial growth of a dome edge of the same wall: pr²(1 − ν)/(2Et). */
+export const edgeDomeGrowth = (p = EDGE.p) => ((p * EDGE.r ** 2) / (2 * EDGE.E * EDGE.t)) * (1 - EDGE.nu);
+/** The von Mises stress (MPa) at the inner and the outer surface at x (mm), the growth and the wall. */
+export const edgeStress = (f: EdgeField, x: number, p = EDGE.p) => {
+  const { w, t } = f(x);
+  const { E, nu, r } = EDGE;
+  const sx = (p * r) / (2 * t);
+  const sb = (6 * -egD(t) * w[2]) / (t * t);
+  const sth = (E * w[0]) / r + nu * sx;
+  const vm = (a: number, h: number) => Math.sqrt(a * a - a * h + h * h);
+  return { inner: vm(sx - sb, sth - nu * sb), outer: vm(sx + sb, sth + nu * sb), w: w[0], t };
+};
+/** The largest surface stress along the wall shown: its value and where. */
+export const edgePeak = (f: EdgeField, p = EDGE.p) => {
+  let best = { s: 0, x: 0 };
+  for (let x = 0; x <= EDGE.xMax + 1e-9; x += 0.25) {
+    const q = edgeStress(f, x, p);
+    const s = Math.max(q.inner, q.outer);
+    if (s > best.s + 1e-9) best = { s, x };
+  }
+  return best;
+};
+const egFree = (p: number): EdgeField => () => ({ w: [edgeGrowth(EDGE.t, p), 0, 0, 0], t: EDGE.t });
+const egBlend = (fa: EdgeField, fb: EdgeField, e: number): EdgeField => (x) => {
+  const a = fa(x);
+  const b = fb(x);
+  return { w: a.w.map((v, n) => v + (b.w[n] - v) * e), t: a.t + (b.t - a.t) * e };
+};
+export const edgeAt = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const e = ease(u);
+  const pr = k === 0 ? EDGE.p * e : EDGE.p;
+  const f =
+    k === 0
+      ? egFree(pr)
+      : k === 1
+        ? egBlend(egFree(pr), edgeRing(EDGE.t), e)
+        : k === 2
+          ? edgeRing(lerp(EDGE.t, EDGE.land.t, e))
+          : egBlend(edgeRing(EDGE.land.t), edgeDome(), e);
+  return { k, u, e, pr, f };
+};
+const egX = (x: number) => EDGE.wall.x0 + EDGE.wall.k * x;
+const egY = (s: number) => EDGE.plot.y0 - EDGE.plot.k * s;
+export const edgePlot = { X: egX, Y: egY };
+const EG_TEXT = ['Pressurise a free cylinder', 'A stiff ring holds the end', 'Thicken the wall at a land', 'Close it with a dome instead'];
+
+export function edge(p: number[]): State {
+  const { k, u, e, pr, f } = edgeAt(p);
+  const { wall, xMax } = EDGE;
+  const inn: string[] = [];
+  const out: string[] = [];
+  const top: string[] = [];
+  const bot: string[] = [];
+  let pk = { s: 0, x: 0 };
+  for (let x = 0; x <= xMax + 1e-9; x += 0.5) {
+    const q = edgeStress(f, x, pr);
+    inn.push(`${r2(egX(x))},${r2(egY(q.inner))}`);
+    out.push(`${r2(egX(x))},${r2(egY(q.outer))}`);
+    const ym = wall.y0 - q.w * wall.amp;
+    const th = (q.t * wall.ty) / 2;
+    top.push(`${r2(egX(x))},${r2(ym - th)}`);
+    bot.push(`${r2(egX(x))},${r2(ym + th)}`);
+    const s = Math.max(q.inner, q.outer);
+    if (s > pk.s + 1e-9) pk = { s, x };
+  }
+  const w0 = f(0).w[0];
+  return {
+    stat: { text: EG_TEXT[k] },
+    rd: { text: `p = ${pr.toFixed(1)} MPa · peak ${Math.round(pk.s)} MPa` },
+    wall: { d: `M${top.join(' L')} L${bot.reverse().join(' L')} Z` },
+    ring: { opacity: k === 0 ? 0 : k === 1 ? r2(seg(u, 0, 0.3)) : k === 2 ? 1 : r2(1 - e) },
+    dome: { opacity: k === 3 ? r2(e) : 0, transform: `translate(0 ${r2(-w0 * wall.amp)})` },
+    landLab: { opacity: k === 2 ? r2(seg(u, 0.3, 0.7)) : k === 3 ? r2(1 - e) : 0 },
+    zone: { opacity: k === 1 ? r2(seg(u, 0.5, 0.9)) : 0 },
+    sIn: { d: `M${inn.join(' L')}` },
+    sOut: { d: `M${out.join(' L')}` },
+    pkDot: { cx: r2(egX(pk.x)), cy: r2(egY(pk.s)) },
+    pkLab: { x: r2(egX(pk.x) + 8), y: r2(egY(pk.s) - 7), text: `${Math.round(pk.s)} MPa` },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 27. Pressure decay: most of the signal is temperature (make/leak-testing)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the page: 12 cm³ between the aft closure seals, nitrogen at 700 kPa gauge, a gauge resolution
+// of 20 Pa and a thermometer resolution of 0.02 K. After the fill the gas is 6 K warmer than the part and cools with a
+// time constant of 60 s (for illustration only). In the hold the gas cools 0.05 K in 600 s and keeps that drift, and
+// the seals leak so that the pressure falls 150 Pa in the first 600 s, as on the page. decay() of src/lib/leak.ts gives
+// the leak rate and its uncertainty.
+export const LEAK = {
+  ms: [3800, 3800, 4400, 4400],
+  V: 12e-6, // m³
+  pAbs: 700e3 + P_ATM, // Pa
+  T: 293.15, // K
+  hold: 600, // s
+  long: 1980, // s: 33 minutes
+  soak: 600, // s
+  heat: 6, // K, the gas just after the fill
+  tau: 60, // s
+  cool: 0.05, // K of cooling in the first 600 s of the hold
+  drop: 150, // Pa in the first 600 s of the hold
+  resP: 20, // Pa
+  resT: 0.02, // K
+  allow: 1e-5, // std cm³/s
+  plot: { x0: 76, x1: 556, y0: 66, y1: 286, pTop: 150, pBot: -250 },
+  bars: { x0: 624, w: 216, max: 3.5, y: 100, dy: 56 },
+};
+const lkPerK = () => LEAK.pAbs / LEAK.T; // Pa for each K of the gas
+const lkTail = (t: number) => LEAK.heat * Math.exp(-(t + LEAK.soak) / LEAK.tau);
+const lkDrift = () => (LEAK.cool - (lkTail(0) - lkTail(LEAK.hold))) / LEAK.hold; // K/s
+const lkStd = P_ATM * 1e-6; // Pa·m³/s for each std cm³/s
+/** The gas temperature (K) relative to the start of the hold, at t (s; negative during the soak). */
+export const leakGas = (t: number) => lkTail(t) - lkTail(0) - lkDrift() * t;
+/** The true leak, Pa·m³/s: the part of the 150 Pa that the cooling does not explain. */
+export const leakTrue = () => ((LEAK.drop - lkPerK() * LEAK.cool) * LEAK.V) / LEAK.hold;
+/** The pressure (Pa) relative to the start of the hold: from the gas temperature, from the leak, and the sum. */
+export const leakP = (t: number) => {
+  const thermal = lkPerK() * leakGas(t);
+  const leak = (-leakTrue() * t) / LEAK.V;
+  return { thermal, leak, total: thermal + leak };
+};
+/** The pressure (Pa) that a leak at the allowable rate takes away in the time t. */
+export const leakAllowDrop = (t: number) => (LEAK.allow * lkStd * t) / LEAK.V;
+/** The result after a hold of t (s), in std cm³/s: decay() with the readings of the gauge and the thermometer. */
+export const leakResult = (t: number) => {
+  const r = decay({ V: LEAK.V, pAbs: LEAK.pAbs, t, dp: -leakP(t).total, dT: -leakGas(t), T: LEAK.T, resP: LEAK.resP, resT: LEAK.resT });
+  return { raw: r.Qraw / lkStd, q: r.Q / lkStd, dq: r.dQ / lkStd, dpUnc: r.dpUnc };
+};
+export const leakAt = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { soak, hold, long } = LEAK;
+  const t = k === 0 ? lerp(-soak, 0, u) : k === 1 ? lerp(0, hold, u) : k === 2 ? hold : lerp(hold, long, ease(u));
+  return { k, u, t, tMax: Math.max(hold, t) };
+};
+const lkY = (dp: number) => {
+  const { y0, y1, pTop, pBot } = LEAK.plot;
+  return y0 + ((pTop - Math.max(-1000, Math.min(1000, dp))) / (pTop - pBot)) * (y1 - y0);
+};
+const lkX = (t: number, tMax: number) => LEAK.plot.x0 + ((t + LEAK.soak) / (tMax + LEAK.soak)) * (LEAK.plot.x1 - LEAK.plot.x0);
+const lkB = (q: number) => LEAK.bars.x0 + (Math.max(0, Math.min(LEAK.bars.max, q * 1e5)) * LEAK.bars.w) / LEAK.bars.max;
+export const leakPlot = { X: lkX, Y: lkY, B: lkB };
+export const LEAK_TICKS = [-10, -5, 0, 5, 10, 15, 20, 25, 30]; // minutes
+const LK_TEXT = ['Fill, then soak', 'Hold for 10 minutes', 'Correct for the gas temperature', 'Hold for 33 minutes'];
+const lkSign = (v: number, dp = 0) => `${v < 0 && Math.abs(v) >= 0.5 * 10 ** -dp ? '−' : v > 0 && Math.abs(v) >= 0.5 * 10 ** -dp ? '+' : ''}${Math.abs(v).toFixed(dp)}`;
+
+export function leak(p: number[]): State {
+  const { k, u, t, tMax } = leakAt(p);
+  const { soak, hold, bars } = LEAK;
+  const X = (tt: number) => lkX(tt, tMax);
+  const path = (f: (tt: number) => number, t0: number, t1: number) => {
+    if (t1 <= t0) return '';
+    const n = Math.max(2, Math.ceil((t1 - t0) / 5));
+    const pts: string[] = [];
+    for (let i = 0; i <= n; i++) {
+      const tt = t0 + ((t1 - t0) * i) / n;
+      pts.push(`${r2(X(tt))},${r2(lkY(f(tt)))}`);
+    }
+    return `M${pts.join(' L')}`;
+  };
+  const now = leakP(t);
+  const parts = k < 2 ? 0 : k === 2 ? r2(seg(u, 0, 0.5)) : 1;
+  const r10 = leakResult(hold);
+  const rNow = leakResult(Math.max(hold, t));
+  const eb = (q: number, dq: number, y: number) => `M${r2(lkB(q - dq))},${y - 5} L${r2(lkB(q - dq))},${y + 5} M${r2(lkB(q - dq))},${y} L${r2(lkB(q + dq))},${y} M${r2(lkB(q + dq))},${y - 5} L${r2(lkB(q + dq))},${y + 5}`;
+  const yRow = (j: number) => bars.y + j * bars.dy;
+  const verdict = (q: number, dq: number) => (q - dq > LEAK.allow ? ['reject', 'var(--rd-accent)'] : q + dq < LEAK.allow ? ['pass', 'var(--rd-ok)'] : ['inconclusive', 'var(--rd-warn)']);
+  const v1 = verdict(r10.q, r10.dq);
+  const v2 = verdict(rNow.q, rNow.dq);
+  const lkUnc = r10.dpUnc;
+  const s: State = {
+    stat: { text: LK_TEXT[k] },
+    rd: { text: `${lkSign(t / 60, 1)} min · Δp ${lkSign(now.total)} Pa · gas ${lkSign(leakGas(t), 3)} K` },
+    total: { d: path((tt) => leakP(tt).total, -soak, t) },
+    // the part of the measured fall that the gas temperature explains: the band between the measured curve and the leak
+    band: {
+      d: t > 0 ? `${path((tt) => leakP(tt).total, 0, t)} L${path((tt) => leakP(tt).leak, 0, t).slice(1).split(' L').reverse().join(' L')} Z` : '',
+      opacity: parts,
+    },
+    bandLab: {
+      x: r2(X(t) - 14),
+      y: r2(Math.min(LEAK.plot.y1 - 8, (lkY(now.total) + lkY(now.leak)) / 2 + 4)),
+      text: `gas cooling ${Math.round(-now.thermal)} Pa`,
+      opacity: parts,
+    },
+    leakL: { d: path((tt) => leakP(tt).leak, 0, Math.max(0, t)), opacity: parts },
+    allowL: { d: path((tt) => -leakAllowDrop(tt), 0, tMax), opacity: k === 0 ? 0 : k === 1 ? r2(seg(u, 0, 0.3)) : 1 },
+    err: {
+      d: `M${r2(X(t)) - 5},${r2(lkY(now.leak + lkUnc))} L${r2(X(t)) + 5},${r2(lkY(now.leak + lkUnc))} M${r2(X(t))},${r2(lkY(now.leak + lkUnc))} L${r2(X(t))},${r2(lkY(now.leak - lkUnc))} M${r2(X(t)) - 5},${r2(lkY(now.leak - lkUnc))} L${r2(X(t)) + 5},${r2(lkY(now.leak - lkUnc))}`,
+      opacity: k < 2 ? 0 : k === 2 ? r2(seg(u, 0.4, 0.8)) : 1,
+    },
+    dot: { cx: r2(X(t)), cy: r2(lkY(now.total)) },
+    hold0: { x1: r2(X(0)), x2: r2(X(0)) },
+    soakLab: { x: r2(X(-soak) + 6) },
+    holdLab: { x: r2((X(0) + X(tMax)) / 2) },
+    fill: { opacity: k === 0 ? r2(1 - seg(u, 0.6, 1)) : 0 },
+    // the results
+    row0: { opacity: k === 1 ? r2(seg(u, 0.85, 1)) : k > 1 ? 1 : 0 },
+    b0: { width: r2(lkB(r10.raw) - bars.x0) },
+    row1: { opacity: k === 2 ? r2(seg(u, 0.4, 0.8)) : k > 2 ? 1 : 0 },
+    b1: { width: r2(lkB(r10.q) - bars.x0) },
+    e1: { d: eb(r10.q, r10.dq, yRow(1)) },
+    v1: { text: v1[0], fill: v1[1] },
+    row2: { opacity: k === 3 ? r2(seg(u, 0, 0.15)) : 0 },
+    l2: { text: `corrected, ${Math.round(Math.max(hold, t) / 60)} min` },
+    b2: { width: r2(lkB(rNow.q) - bars.x0) },
+    e2: { d: eb(rNow.q, rNow.dq, yRow(2)) },
+    v2: { text: v2[0], fill: v2[1] },
+  };
+  LEAK_TICKS.forEach((m, j) => {
+    s[`tk${j}`] = { x: r2(X(m * 60)), opacity: m * 60 <= tMax + 1e-6 ? 1 : 0 };
+  });
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 28. Hardenability: carbon sets the hardness, alloying sets the depth (fundamentals/metallurgy)
+// ---------------------------------------------------------------------------------------------------------------------
+// A long round bar, quenched from 850 °C, with one-dimensional radial conduction. The change to ferrite and pearlite (or
+// bainite) follows the additivity rule on one isothermal C-curve, log τ = log τn + ((T − 550)/100)², between A1 and Ms:
+// it starts when ∫dt/τ = 1 and is complete one decade later. What has not changed at Ms becomes martensite,
+// 35 + 50·C = 55 HRC for 0.4 % C. 4340 has the same carbon and a C-curve 17 times later. Schematic values, for
+// illustration only.
+export const HARDEN = {
+  ms: [3800, 4800, 4800, 4400],
+  T0: 850, // °C
+  Tq: 40, // °C, the quench
+  A1: 727,
+  Ms: 300,
+  Tn: 550, // the nose of the C-curve
+  w: 100, // °C for one decade of the C-curve
+  k: 25, // W/(m·K)
+  rhoc: 4.68e6, // J/(m³·K)
+  N: 20, // nodes across the radius
+  hrcM: 55, // the martensite of 0.4 % C
+  steel: [
+    { name: '0.4 % carbon steel', tn: 1.5, soft: 20 }, // τ at the nose, s; HRC of ferrite and pearlite
+    { name: '4340', tn: 25, soft: 35 }, // HRC of bainite
+  ],
+  quench: [
+    { name: 'water', h: 4000 }, // W/(m²·K)
+    { name: 'oil', h: 800 },
+  ],
+  cases: [
+    { s: 0, q: 0, d: 16 },
+    { s: 0, q: 0, d: 60 },
+    { s: 1, q: 1, d: 60 },
+  ],
+  dMax: 160,
+  disc: { cx: 150, cy: 194, k: 0.72 }, // px of radius for each mm of diameter
+  dia: { x0: 334, x1: 610, y0: 292, y1: 64, lt0: -1, lt1: 3.3, TMax: 900 },
+  prof: { x0: 668, x1: 836, y0: 292, y1: 80, h0: 15, h1: 60 },
+};
+// t, Ts and Tc: the time steps and the surface and centre temperatures; T and I: all the nodes at each step, only for a
+// bar whose quench the animation plays (full); f and hrc: the final fraction and hardness at each node
+type HardenBar = { t: number[]; Ts: number[]; Tc: number[]; T: Float32Array[]; I: Float32Array[]; f: number[]; hrc: number[]; tEnd: number };
+const hdCache = new Map<string, HardenBar>();
+const hdTau = (T: number, tn: number) => (T >= HARDEN.A1 || T <= HARDEN.Ms ? Infinity : tn * 10 ** (((T - HARDEN.Tn) / HARDEN.w) ** 2));
+/** The fraction changed to the softer products for an additivity integral I: none below 1, all of it at 10. */
+export const hardenFrac = (I: number) => (I < 1 ? 0 : Math.min(1, Math.log10(I)));
+/** The quench of a bar of diameter d (mm), steel s, quench q: the temperatures and the additivity integrals from the
+ * centre (index 0) to the surface (index N) at each time step, and the final fraction and hardness at each node. */
+export const hardenBar = (d: number, s: number, q: number, full = false): HardenBar => {
+  const key = `${d}|${s}|${q}|${full}`;
+  const hit = hdCache.get(key);
+  if (hit) return hit;
+  const { N, T0, Tq, Ms, k, rhoc, hrcM } = HARDEN;
+  const { tn, soft } = HARDEN.steel[s];
+  const h = HARDEN.quench[q].h;
+  const a = k / rhoc;
+  const dr = d / 2000 / N;
+  const T = new Float64Array(N + 1).fill(T0);
+  const I = new Float64Array(N + 1);
+  const IMs = new Float64Array(N + 1).fill(-1);
+  const A = new Float64Array(N + 1);
+  const B = new Float64Array(N + 1);
+  const C = new Float64Array(N + 1);
+  const R = new Float64Array(N + 1);
+  const Tn = new Float64Array(N + 1);
+  const out: HardenBar = { t: [0], Ts: [T0], Tc: [T0], T: [], I: [], f: [], hrc: [], tEnd: 0 };
+  if (full) {
+    out.T.push(Float32Array.from(T));
+    out.I.push(new Float32Array(N + 1));
+  }
+  let t = 0;
+  let dt = 0.005;
+  while (t < 5000 && (T[0] > Ms - 60 || IMs.some((v) => v < 0))) {
+    // implicit radial conduction: the axis is a line of symmetry, the surface loses heat to the quench
+    for (let i = 0; i <= N; i++) {
+      const r = i * dr;
+      if (i === 0) {
+        const c = (4 * a * dt) / (dr * dr);
+        [A[i], B[i], C[i], R[i]] = [0, 1 + c, -c, T[i]];
+      } else if (i === N) {
+        const rm = r - dr / 2;
+        const vol = (r * r - rm * rm) / 2;
+        const c = (a * dt * rm) / (dr * vol);
+        const hb = (h * dt * r) / (rhoc * vol);
+        [A[i], B[i], C[i], R[i]] = [-c, 1 + c + hb, 0, T[i] + hb * Tq];
+      } else {
+        const cp = (a * dt * (r + dr / 2)) / (dr * r * dr);
+        const cm = (a * dt * (r - dr / 2)) / (dr * r * dr);
+        [A[i], B[i], C[i], R[i]] = [-cm, 1 + cp + cm, -cp, T[i]];
+      }
+    }
+    for (let i = 1; i <= N; i++) {
+      const m = A[i] / B[i - 1];
+      B[i] -= m * C[i - 1];
+      R[i] -= m * R[i - 1];
+    }
+    Tn[N] = R[N] / B[N];
+    for (let i = N - 1; i >= 0; i--) Tn[i] = (R[i] - C[i] * Tn[i + 1]) / B[i];
+    for (let i = 0; i <= N; i++) {
+      const ta = hdTau((T[i] + Tn[i]) / 2, tn);
+      if (Number.isFinite(ta)) I[i] += dt / ta;
+      if (IMs[i] < 0 && Tn[i] <= Ms) IMs[i] = I[i];
+    }
+    T.set(Tn);
+    t += dt;
+    out.t.push(t);
+    out.Ts.push(T[N]);
+    out.Tc.push(T[0]);
+    if (full) {
+      out.T.push(Float32Array.from(T));
+      out.I.push(Float32Array.from(I));
+    }
+    dt = Math.min(dt * 1.02, 1);
+  }
+  out.f = Array.from(IMs, (v, i) => hardenFrac(v < 0 ? I[i] : v));
+  out.hrc = out.f.map((x) => x * soft + (1 - x) * hrcM);
+  out.tEnd = t;
+  hdCache.set(key, out);
+  return out;
+};
+const hdAt = (bar: HardenBar, t: number) => {
+  const N = HARDEN.N;
+  // a bar without the full record is shown at its end: all of it is below Ms
+  if (!bar.T.length) return { T: Array.from({ length: N + 1 }, (_, i) => lerp(bar.Tc[bar.Tc.length - 1], bar.Ts[bar.Ts.length - 1], i / N)), I: [] as number[] };
+  if (t <= 0) return { T: Array.from(bar.T[0]), I: Array.from(bar.I[0]) };
+  let lo = 0;
+  let hi = bar.t.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (bar.t[mid] <= t) lo = mid;
+    else hi = mid;
+  }
+  const w = clamp01((t - bar.t[lo]) / (bar.t[hi] - bar.t[lo]));
+  const mix = (a: Float32Array, b: Float32Array) => Array.from(a, (x, j) => x + (b[j] - x) * w);
+  return { T: mix(bar.T[lo], bar.T[hi]), I: mix(bar.I[lo], bar.I[hi]) };
+};
+let hdCct: { start: [number, number][]; finish: [number, number][] } | null = null;
+/** The start (∫dt/τ = 1) and the end (= 10) of the change on continuous cooling, T = Tq + (T0 − Tq)·e^(−t/θ), for
+ * τn = 1 s, as (log10 t, T). A steel with τn has the same curves, moved by log10 τn. */
+export const hardenCct = () => {
+  if (hdCct) return hdCct;
+  const { T0, Tq, Ms } = HARDEN;
+  const start: [number, number][] = [];
+  const finish: [number, number][] = [];
+  for (let lt = -1.5; lt <= 4.5 + 1e-9; lt += 0.04) {
+    const th = 10 ** lt;
+    const dt = th / 400;
+    let I = 0;
+    let t = 0;
+    let T = T0;
+    let started = false;
+    while (T > Ms) {
+      t += dt;
+      const Tn = Tq + (T0 - Tq) * Math.exp(-t / th);
+      const ta = hdTau((T + Tn) / 2, 1);
+      if (Number.isFinite(ta)) I += dt / ta;
+      T = Tn;
+      if (!started && I >= 1) {
+        start.push([Math.log10(t), T]);
+        started = true;
+      }
+      if (I >= 10) {
+        finish.push([Math.log10(t), T]);
+        break;
+      }
+    }
+  }
+  hdCct = { start, finish };
+  return hdCct;
+};
+export const hardenAt = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { cases, steel, dMax } = HARDEN;
+  if (k < 3) {
+    const c = cases[k];
+    const prev = cases[Math.max(0, k - 1)];
+    const set = k === 0 ? 0 : 0.2; // the first part of stages 2 and 3 changes the bar or the steel
+    const g = k === 0 ? 1 : ease(seg(u, 0, set));
+    const qu = k === 0 ? u : seg(u, set, 1);
+    const bar = hardenBar(c.d, c.s, c.q, true);
+    const t = qu <= 0 ? 0 : 10 ** lerp(-1, Math.log10(bar.tEnd), qu);
+    const ltn = lerp(Math.log10(steel[prev.s].tn), Math.log10(steel[c.s].tn), g);
+    return { k, u, d: Math.round(lerp(prev.d, c.d, g)), ltn, s: c.s, q: c.q, t, bar };
+  }
+  const d = Math.round(lerp(cases[2].d, dMax, ease(u)));
+  const bar = hardenBar(d, 1, 1);
+  return { k, u, d, ltn: Math.log10(steel[1].tn), s: 1, q: 1, t: bar.tEnd, bar };
+};
+const hdX = (lt: number) => {
+  const { x0, x1, lt0, lt1 } = HARDEN.dia;
+  return x0 + ((lt - lt0) / (lt1 - lt0)) * (x1 - x0);
+};
+const hdY = (T: number) => HARDEN.dia.y0 - ((HARDEN.dia.y0 - HARDEN.dia.y1) * T) / HARDEN.dia.TMax;
+const hpX = (rr: number) => HARDEN.prof.x0 + rr * (HARDEN.prof.x1 - HARDEN.prof.x0);
+const hpY = (hrc: number) => HARDEN.prof.y0 - ((HARDEN.prof.y0 - HARDEN.prof.y1) * (hrc - HARDEN.prof.h0)) / (HARDEN.prof.h1 - HARDEN.prof.h0);
+export const hardenPlot = { X: hdX, Y: hdY, PX: hpX, PY: hpY };
+const hdCurve = (pts: [number, number][], shift: number) =>
+  pts.length ? `M${pts.map(([lt, T]) => `${r2(hdX(lt + shift))},${r2(hdY(T))}`).join(' L')}` : '';
+/** The final hardness through a bar as a path, from the centre to the surface. */
+export const hardenProfile = (bar: HardenBar) => `M${bar.hrc.map((h, i) => `${r2(hpX(i / HARDEN.N))},${r2(hpY(h))}`).join(' L')}`;
+const HD_TEXT = ['A thin bar of carbon steel', 'A thick bar of the same steel', '4340, quenched in oil', 'A larger 4340 bar'];
+
+export function harden(p: number[]): State {
+  const { k, d, ltn, s: si, q, t, bar } = hardenAt(p);
+  const { N, Ms, T0, steel, quench, cases, dia } = HARDEN;
+  const at = hdAt(bar, t);
+  const cct = hardenCct();
+  const done = t >= bar.tEnd - 1e-9;
+  // the cooling curves of the centre and the surface on the log time axis, up to t
+  const curve = (Tx: number[], now: number) => {
+    if (t < 0.1) return '';
+    const pts: string[] = [];
+    let last = -9;
+    for (let j = 1; j < bar.t.length && bar.t[j] <= t; j++) {
+      const lt = Math.log10(bar.t[j]);
+      if (lt >= dia.lt0 && lt - last >= 0.02) {
+        pts.push(`${r2(hdX(lt))},${r2(hdY(Tx[j]))}`);
+        last = lt;
+      }
+    }
+    pts.push(`${r2(hdX(Math.log10(t)))},${r2(hdY(now))}`);
+    return `M${pts.join(' L')}`;
+  };
+  // the hardness of the layers that have gone below Ms, from the surface in
+  let jMin = N + 1;
+  while (jMin > 0 && at.T[jMin - 1] <= Ms) jMin--;
+  const prof = jMin <= N ? `M${bar.hrc.slice(jMin).map((h, i) => `${r2(hpX((jMin + i) / N))},${r2(hpY(h))}`).reverse().join(' L')}` : '';
+  const prev = cases[Math.max(0, k - 1)];
+  const s: State = {
+    stat: { text: HD_TEXT[k] },
+    rd: { text: `${d} mm bar, ${steel[si].name}, ${quench[q].name}${t > 0 && !done ? ` · ${t < 10 ? t.toFixed(1) : Math.round(t)} s` : ''}` },
+    disc: { transform: `translate(${HARDEN.disc.cx} ${HARDEN.disc.cy}) scale(${r2((d * HARDEN.disc.k) / 100)})` },
+    cStart: { d: hdCurve(cct.start, ltn) },
+    cEnd: { d: hdCurve(cct.finish, ltn) },
+    surf: { d: curve(bar.Ts, at.T[N]) },
+    cen: { d: curve(bar.Tc, at.T[0]) },
+    surfDot: { cx: r2(hdX(Math.log10(Math.max(t, 0.1)))), cy: r2(hdY(at.T[N])), opacity: t >= 0.1 ? 1 : 0 },
+    cenDot: { cx: r2(hdX(Math.log10(Math.max(t, 0.1)))), cy: r2(hdY(at.T[0])), opacity: t >= 0.1 ? 1 : 0 },
+    prof: { d: prof },
+    ghost: { d: k > 0 ? hardenProfile(k < 3 ? hardenBar(prev.d, prev.s, prev.q) : hardenBar(cases[2].d, 1, 1)) : '', opacity: k > 0 ? 1 : 0 },
+    hc: { text: `centre ${Math.round(bar.hrc[0])} HRC · surface ${Math.round(bar.hrc[N])} HRC`, opacity: done ? 1 : 0 },
+  };
+  // the end view of the bar: hot austenite, martensite and the softer products at each radius
+  for (let i = 0; i <= N; i++) {
+    const T = at.T[i];
+    const below = T <= Ms;
+    const soft = below ? bar.f[i] : hardenFrac(at.I[i]);
+    const mart = below ? 1 - bar.f[i] : 0;
+    s[`hg${i}`] = { 'stop-opacity': below ? 0 : r2(0.85 * clamp01((T - 200) / (T0 - 200)) * (1 - soft)) };
+    s[`hm${i}`] = { 'stop-opacity': r2(0.8 * mart) };
+    s[`hs${i}`] = { 'stop-opacity': r2(0.8 * soft) };
+  }
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden };

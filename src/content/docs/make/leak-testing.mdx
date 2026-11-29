@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import LeakScale from '../../../components/LeakScale.astro';
 import LeakPort from '../../../components/LeakPort.astro';
 import LeakCalc from '../../../components/LeakCalc.astro';
+import LeakDecay from '../../../components/LeakDecay.astro';
 
 <div class="glance">
   <div><b>In one line</b>Every seal leaks at some rate. The requirement is a number with its gas and conditions, and the test must be able to see that number through the effect of temperature.</div>
@@ -99,6 +100,8 @@ than the leak. Thus:
   larger than the space between the seals. Measure the volume, for example by expansion from a known volume.
 - **A pass clears everything; a fail locates nothing.** Decay measures the sum of all leaks from the test volume. Use a
   tracer or a bubble test to find the leak.
+
+<LeakDecay />
 
 ## Helium tracer methods
 

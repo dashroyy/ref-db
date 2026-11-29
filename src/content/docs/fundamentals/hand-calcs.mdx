@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import HandCalcSketches from '../../../components/HandCalcSketches.astro';
 import HandCalc from '../../../components/HandCalc.astro';
+import EdgeBending from '../../../components/EdgeBending.astro';
 
 <div class="glance">
   <div><b>In one line</b>A hand calc is a model that is small enough to check in your head. It sizes the part before the finite-element model, finds the failure mode that governs, and tells you if the model is correct.</div>
@@ -143,6 +144,8 @@ before you add the axial membrane stress. Thus:
   that is too low. Use the Lamé solution ([Case sizing](../../motor/case-sizing/)).
 - **Compression is different.** Under external pressure or axial load, a thin shell buckles long before it yields. See
   [Shell buckling](../../verify/shell-buckling/).
+
+<EdgeBending />
 
 ## Lugs and pins
 
