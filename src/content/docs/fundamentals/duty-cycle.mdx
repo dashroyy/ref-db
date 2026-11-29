@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import LifeTimeline from '../../../components/LifeTimeline.astro';
 import HysteresisLoops from '../../../components/HysteresisLoops.astro';
 import DutyCalc from '../../../components/DutyCalc.astro';
+import RainflowLoops from '../../../components/RainflowLoops.astro';
 
 <div class="glance">
   <div><b>In one line</b>Count the real cycles. Single-use hardware sees proof, leak checks, environment tests, years of storage and handling before its one flight, and each is a load case.</div>
@@ -93,6 +94,8 @@ cycles. Rainflow counting (ASTM E1049) turns it into one.
 The three-point rule: take the peaks and valleys in order. When the latest range is at least as large as the range
 before it, that earlier range is a cycle; remove it and continue. Ranges left at the end are half cycles. The largest
 cycle always runs from the lowest to the highest value in the history, even when they are far apart in time.
+
+<RainflowLoops />
 
 The result is a list of ranges with their counts, which go into the equivalent-cycle sum or into Miner's rule with
 the S–N curve. Mean-stress correction, where it matters, is applied to each cycle ([Fatigue](../fatigue/#mean-stress)).

@@ -1,0 +1,135 @@
+---
+// Animation: rainflow counting is the memory of the metal. At the root of a notch, each reversal makes a loop in the
+// stress–strain response, and when the loop closes the metal continues on its earlier path. Rainflow counts exactly
+// these closed loops, so the largest cycle runs from the lowest to the highest load. Pairing neighbours loses it.
+// State: rain() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { RAIN, rain, rainModel, rainPlot, rainPath, rainHist, rainGhost, rainDamage, attrs } from '../lib/explainers';
+
+const S = rain([1, 1, 1, 1]);
+const { HX, HY, SX, SY } = rainPlot;
+const { hist, hp, ss, rows } = RAIN;
+const { cyc, times } = rainModel();
+const col = ['var(--rd-accent)', 'var(--rd-warn)', 'var(--rd-ok)'];
+const d3 = rainDamage(3);
+const d8 = rainDamage(8);
+const pct = (x: number) => Math.round(100 * x);
+const ghost = rainGhost();
+// simple range counting: the range of each rise and each fall, next to the middle of it
+const nbs = hist.slice(1).map((L, i) => {
+  const up = L > hist[i];
+  return {
+    x: HX((times[i] + times[i + 1]) / 2) + (up ? -8 : 8),
+    y: HY((L + hist[i]) / 2) + 4,
+    anchor: up ? 'end' : 'start',
+    text: String(Math.abs(L - hist[i])),
+  };
+});
+const yRf = rows.y + 3 * rows.dy + 4;
+const yNb = yRf + rows.dy;
+const steps = [
+  {
+    ms: RAIN.ms[0],
+    html: '<b>The load rises to its highest value, with a small reversal on the way.</b> At the root of a notch the metal yields, so its stress–strain path is a curve. The reversal makes a small loop. When the strain gets back to the point where the reversal started, the loop closes, and the metal continues on the dashed path as if the reversal had not occurred. Rainflow counts the small cycle at this moment.',
+  },
+  {
+    ms: RAIN.ms[1],
+    html: '<b>The load falls to its lowest value, with a second reversal.</b> The same occurs on the way down. At the lowest value the large loop closes: one cycle from the lowest to the highest value, although they are far apart in time. Each closed loop is one cycle that the metal felt, and the three-point rule of rainflow counting finds exactly these loops.',
+  },
+  {
+    ms: RAIN.ms[2],
+    html: `<b>The damage of a cycle increases steeply with its range.</b> With an S–N slope m = 3, as for the welds on this page, the large cycle gives ${pct(d3.share[2])} % of the damage. With m = 8 it gives ${(100 * d8.share[2]).toFixed(1)} %. Thus count the largest cycles correctly; the small ones add little.`,
+  },
+  {
+    ms: RAIN.ms[3],
+    html: `<b>Do not pair neighbours.</b> Simple range counting takes each rise and each fall as a half cycle. It never finds the range from 0 to 10, so it gives only ${pct(d3.ratio)} % of the damage with m = 3, and ${pct(d8.ratio)} % with m = 8. This error is not conservative.`,
+  },
+];
+---
+
+<Explainer name="rain" title="Animation · why rainflow counts closed loops" steps={steps}>
+  <svg viewBox="0 0 860 330" role="img" aria-labelledby="rf-desc">
+    <desc id="rf-desc">
+      Left: a load history that rises from 0 to 7, falls to 3, rises to 10, falls to 4, rises to 7.5 and falls to 0.
+      Right: the stress against the strain at the root of a notch. Each small reversal makes a small closed loop, and
+      after it the metal continues on the path of the large loop. The large loop closes when the load gets back to 0.
+      Rainflow counting finds the same three cycles: ranges of 4, 3.5 and 10. The cycle of range 10 gives
+      {pct(d3.share[2])} per cent of the damage with an S–N slope of 3. Simple range counting pairs neighbours, never
+      finds the range of 10, and gives only {pct(d3.ratio)} per cent of the damage.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+
+    <!-- the load history -->
+    <text x={hp.x0} y="46" font-size="12" fill="var(--rd-ink)">load against time</text>
+    <line x1={hp.x0} y1={hp.y0} x2={hp.x1} y2={hp.y0} stroke="var(--rd-line)"></line>
+    <line x1={hp.x0} y1={hp.y1 - 6} x2={hp.x0} y2={hp.y0} stroke="var(--rd-line)"></line>
+    {[0, 5, 10].map((v) => (
+      <text x={hp.x0 - 12} y={HY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+    ))}
+    <polyline points={hist.map((L, i) => `${HX(times[i]).toFixed(1)},${HY(L).toFixed(1)}`).join(' ')} fill="none" stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="2 4"></polyline>
+    {cyc.slice(0, 2).map((c, j) => (
+      <path data-k={`hc${j}`} d={rainHist(c.i0, c.i1)} fill="none" stroke={col[j]} stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.55" {...attrs(S[`hc${j}`])}></path>
+    ))}
+    <g data-k="hc2" fill="none" stroke={col[2]} stroke-width="2.2" {...attrs(S.hc2)}>
+      {[0, 3, 6].map((j) => <circle cx={HX(times[j])} cy={HY(hist[j])} r="6"></circle>)}
+    </g>
+    <path data-k="hTr" d={S.hTr.d} fill="none" stroke="var(--rd-blue)" stroke-width="2"></path>
+    <circle data-k="hDot" r="4.5" fill="var(--rd-ink)" {...attrs(S.hDot)}></circle>
+    <g data-k="nb" {...attrs(S.nb)}>
+      {nbs.map((q) => (
+        <text class="halo" x={q.x} y={q.y} font-size="11.5" text-anchor={q.anchor} fill="var(--rd-ink)">{q.text}</text>
+      ))}
+    </g>
+
+    <!-- the cycles that rainflow counts, and their damage -->
+    <text x="24" y="212" font-size="12" fill="var(--rd-ink)">the cycles that rainflow counts</text>
+    <text data-k="barH" x={rows.bar} y="212" font-size="11.5" fill="var(--rd-muted)" {...attrs(S.barH)}>share of the damage, m = 3</text>
+    {cyc.map((c, j) => {
+      const y = rows.y + j * rows.dy;
+      return (
+        <g>
+          <g data-k={`row${j}`} {...attrs(S[`row${j}`])}>
+            <rect x="24" y={y - 9} width="10" height="10" fill={col[j]}></rect>
+            <text x="40" y={y} font-size="11.5" fill="var(--rd-ink)">range {c.range}: from {Math.min(c.a, c.b)} to {Math.max(c.a, c.b)}</text>
+          </g>
+          <rect data-k={`bar${j}`} x={rows.bar} y={y - 9} height="10" fill={col[j]} {...attrs(S[`bar${j}`])}></rect>
+          <text data-k={`bv${j}`} y={y} font-size="11.5" fill="var(--rd-ink)" {...attrs(S[`bv${j}`])}>{S[`bv${j}`].text}</text>
+        </g>
+      );
+    })}
+    <g data-k="rfRow" {...attrs(S.rfRow)}>
+      <rect x="24" y={yRf - 9} width="10" height="10" fill="var(--rd-blue)"></rect>
+      <text x="40" y={yRf} font-size="11.5" fill="var(--rd-ink)">rainflow, all cycles</text>
+    </g>
+    <rect data-k="rfBar" x={rows.bar} y={yRf - 9} height="10" fill="var(--rd-blue)" {...attrs(S.rfBar)}></rect>
+    <text data-k="rfVal" y={yRf} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.rfVal)}>100 %</text>
+    <g data-k="nbRow" {...attrs(S.nbRow)}>
+      <rect x="24" y={yNb - 9} width="10" height="10" fill="var(--rd-muted)"></rect>
+      <text x="40" y={yNb} font-size="11.5" fill="var(--rd-ink)">pairing neighbours</text>
+    </g>
+    <rect data-k="nbBar" x={rows.bar} y={yNb - 9} height="10" fill="var(--rd-muted)" {...attrs(S.nbBar)}></rect>
+    <text data-k="nbVal" y={yNb} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.nbVal)}>{S.nbVal.text}</text>
+
+    <!-- the metal at the root of the notch -->
+    <text x={ss.cx} y="46" font-size="12" text-anchor="middle" fill="var(--rd-ink)">stress against strain at the root of a notch</text>
+    <line x1={SX(-2.3)} y1={ss.cy} x2={SX(2.3)} y2={ss.cy} stroke="var(--rd-line)"></line>
+    <line x1={ss.cx} y1={SY(1.05)} x2={ss.cx} y2={SY(-1.05)} stroke="var(--rd-line)"></line>
+    <text x={SX(2.3)} y={ss.cy + 16} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">strain</text>
+    <text x={ss.cx + 6} y={SY(1.05) + 10} font-size="11.5" fill="var(--rd-muted)">stress</text>
+    <path d={ghost} fill="none" stroke="var(--rd-muted)" stroke-width="1.3" stroke-dasharray="4 4"></path>
+    <path data-k="ssTr" d={S.ssTr.d} fill="none" stroke="var(--rd-blue)" stroke-width="2"></path>
+    <path data-k="lp2" d={ghost} fill="var(--rd-ok)" fill-opacity="0.07" stroke={col[2]} stroke-width="2.4" {...attrs(S.lp2)}></path>
+    {cyc.slice(0, 2).map((c, j) => (
+      <path data-k={`lp${j}`} d={rainPath(c.i0, c.i1)} fill={col[j]} fill-opacity="0.22" stroke={col[j]} stroke-width="2.4" stroke-linejoin="round" {...attrs(S[`lp${j}`])}></path>
+    ))}
+    <circle data-k="ssDot" r="4.5" fill="var(--rd-ink)" {...attrs(S.ssDot)}></circle>
+    <line x1={SX(-2.1)} y1="318" x2={SX(-1.75)} y2="318" stroke="var(--rd-muted)" stroke-width="1.3" stroke-dasharray="4 4"></line>
+    <text x={SX(-1.75) + 6} y="322" font-size="11.5" fill="var(--rd-muted)">the path with no small reversals</text>
+  </svg>
+  <Fragment slot="caption">
+    Schematic. The load history, the strain at the root of the notch (in proportion to the load) and the stress–strain
+    curve are for illustration only. The metal follows the Masing rule with memory, on its stable loop: the block of
+    load repeats. The calculator on this page counts your own history.
+  </Fragment>
+</Explainer>

@@ -1,0 +1,108 @@
+---
+// Animation: a quench leaves residual stress. The surfaces cool first and go into tension, then the core cools and the
+// stresses reverse: compression at the surfaces, tension in the core. Machining one face upsets the balance and the
+// plate bends; machining the other face by the same depth makes it flat again, with the stress still in it.
+// State: quench() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { QUENCH, quench, quenchPlot, quenchGhost, attrs } from '../lib/explainers';
+
+const S = quench([1, 1, 1, 1]);
+const { X, Y } = quenchPlot;
+const { plate, plot, h } = QUENCH;
+const y0 = Y(0);
+const y1 = Y(2 * h);
+const xm = (plate.x0 + plate.x1) / 2;
+const ticks = [-200, -100, 0, 100, 200];
+// small waves of water above and below the plate
+const waves = (y: number) => {
+  let d = `M${plate.x0},${y}`;
+  for (let x = plate.x0; x < plate.x1 - 1; x += 18) d += ` q4.5,-4 9,0 t9,0`;
+  return d;
+};
+const steps = [
+  {
+    ms: QUENCH.ms[0],
+    html: '<b>Quench the plate in water.</b> The surfaces cool first and try to shrink, but the hot core holds them. Thus the surfaces go into tension and the core goes into compression. Hot metal is soft, so the surfaces yield: they get permanently longer.',
+  },
+  {
+    ms: QUENCH.ms[1],
+    html: '<b>The core cools and shrinks.</b> The cold surfaces are now strong, and they are too long for the core. The stresses change sign. At room temperature the surfaces are in compression (−200 MPa) and the core is in tension (+162 MPa). The areas of tension and compression are equal, because there is no external force.',
+  },
+  {
+    ms: QUENCH.ms[2],
+    html: '<b>Machine 10 mm off the top face.</b> The layer that you remove takes its part of the balance with it. The stresses that stay balance again by bending: the plate bows 2.0 mm over 500 mm, and the machined face becomes concave.',
+  },
+  {
+    ms: QUENCH.ms[3],
+    html: '<b>Machine 10 mm off the bottom face.</b> The stresses are symmetric again, so the plate is flat. But the stress is still in the part. Remove equal stock from the two faces. A stretched temper such as T651 has much less stress before you start.',
+  },
+];
+---
+
+<Explainer name="quench" title="Animation · how a quench leaves stress in a plate" steps={steps}>
+  <svg viewBox="0 0 860 316" role="img" aria-labelledby="qs-desc">
+    <desc id="qs-desc">
+      A side view of a 50 millimetre aluminium plate, and a plot of the stress along the plate at each depth. In a water
+      quench from 480 degrees, the surfaces cool first and go into tension, and they yield because the hot metal is soft.
+      Then the core cools and the stresses reverse. At room temperature the surfaces are at minus 200 megapascals and the
+      middle is at plus 162. When 10 millimetres are machined off the top face, the plate bows 2 millimetres over 500,
+      and the machined face becomes concave. When 10 millimetres are also machined off the bottom face, the plate is flat
+      again, but the stress is still in it.
+    </desc>
+    <defs>
+      <linearGradient id="qs-temp" x1="0" y1="0" x2="0" y2="1">
+        {Array.from({ length: 41 }, (_, i) => (
+          <stop data-k={`gs${i}`} offset={(i / 40).toFixed(3)} stop-color="var(--rd-hot)" {...attrs(S[`gs${i}`])}></stop>
+        ))}
+      </linearGradient>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the plate, side view, coloured by its temperature -->
+    <rect data-k="orig" x={plate.x0} y={y0} width={plate.x1 - plate.x0} height={y1 - y0} fill="none" stroke="var(--rd-muted)" stroke-dasharray="4 4" {...attrs(S.orig)}></rect>
+    <path data-k="plate" d={S.plate.d} fill="var(--rd-panel)"></path>
+    <path data-k="heat" d={S.heat.d} fill="url(#qs-temp)"></path>
+    <path data-k="edge" d={S.plate.d} fill="none" stroke="var(--rd-ink)" stroke-width="1.2"></path>
+    <g data-k="water" fill="none" stroke="var(--rd-blue)" stroke-width="1.5" {...attrs(S.water)}>
+      <path d={waves(y0 - 8)}></path>
+      <path d={waves(y1 + 12)}></path>
+    </g>
+    <text data-k="pLab" x={xm} y="300" font-size="12" text-anchor="middle" fill="var(--rd-ink)">{S.pLab.text}</text>
+
+    <!-- the stress along the plate at each depth -->
+    <text x={X(0)} y="58" font-size="12" text-anchor="middle" fill="var(--rd-ink)">stress along the plate, through its thickness</text>
+    {ticks.map((v) => (
+      <g>
+        <line x1={X(v)} y1={y0} x2={X(v)} y2={y1} stroke="var(--rd-line)" stroke-opacity={v === 0 ? 1 : 0.6} stroke-dasharray={v === 0 ? undefined : '2 4'}></line>
+        <text x={X(v)} y={y1 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0'}</text>
+      </g>
+    ))}
+    <text x={X(-140)} y={y1 + 32} font-size="11.5" text-anchor="middle" fill="var(--rd-blue)">← compression</text>
+    <text x={X(0)} y={y1 + 32} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">MPa</text>
+    <text x={X(140)} y={y1 + 32} font-size="11.5" text-anchor="middle" fill="var(--rd-accent)">tension →</text>
+    <path data-k="sPos" d={S.sPos.d} fill="var(--rd-accent)" fill-opacity="0.2"></path>
+    <path data-k="sNeg" d={S.sNeg.d} fill="var(--rd-blue)" fill-opacity="0.2"></path>
+    <path data-k="yPos" d={S.yPos.d} fill="none" stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="5 4" {...attrs(S.yPos)}></path>
+    <path data-k="yNeg" d={S.yNeg.d} fill="none" stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="5 4" {...attrs(S.yNeg)}></path>
+    <path data-k="ghost" d={quenchGhost()} fill="none" stroke="var(--rd-muted)" stroke-width="1.4" stroke-dasharray="3 3" {...attrs(S.ghost)}></path>
+    <path data-k="ylT" d={S.ylT.d} fill="none" stroke="var(--rd-accent)" stroke-width="7" stroke-opacity="0.4"></path>
+    <path data-k="ylC" d={S.ylC.d} fill="none" stroke="var(--rd-blue)" stroke-width="7" stroke-opacity="0.4"></path>
+    <path data-k="sig" d={S.sig.d} fill="none" stroke="var(--rd-ink)" stroke-width="2"></path>
+    <text data-k="lA" x={plot.x1 + 10} y={S.lA.y} font-size="11.5" fill="var(--rd-ink)">{S.lA.text}</text>
+    <text data-k="lB" x={plot.x1 + 10} y={S.lB.y} font-size="11.5" fill="var(--rd-ink)">{S.lB.text}</text>
+    <g data-k="yKey" {...attrs(S.yKey)}>
+      <line x1={plot.x0} y1="296" x2={plot.x0 + 24} y2="296" stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="5 4"></line>
+      <text x={plot.x0 + 30} y="300" font-size="11.5" fill="var(--rd-muted)">yield strength at the local temperature</text>
+      <line x1={plot.x0 + 284} y1="296" x2={plot.x0 + 304} y2="296" stroke="var(--rd-accent)" stroke-width="7" stroke-opacity="0.4"></line>
+      <text x={plot.x0 + 310} y="300" font-size="11.5" fill="var(--rd-muted)">yields now</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    One-dimensional model: conduction through the thickness, and an alloy whose yield strength falls from 200 MPa at
+    20 °C to 10 MPa at 480 °C. Typical values for an aluminium alloy, for illustration only. The plate is machined after
+    it is aged, when it is strong, so the stresses balance again without yield. The plate is drawn thicker than it is,
+    and the bow 5 times larger.
+  </Fragment>
+</Explainer>

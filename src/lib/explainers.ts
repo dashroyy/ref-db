@@ -2040,4 +2040,609 @@ export function weld(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld };
+// ---------------------------------------------------------------------------------------------------------------------
+// 23. How a quench leaves residual stress, and why machining one face bends the part (materials/residual-stress)
+// ---------------------------------------------------------------------------------------------------------------------
+// A 50 mm plate of a heat-treatable aluminium alloy, quenched from 480 °C into water. One-dimensional conduction through
+// the thickness, and an elastic–plastic alloy whose yield strength falls with temperature, with a little kinematic
+// hardening. The plate stays flat, so the strain along it is the same at all depths, and the stresses balance. The
+// stress is the same in the two directions along the plate. Typical values, for illustration only. Solved once, on
+// first use. The machining is done after ageing, when the alloy is strong, so the stresses balance again elastically.
+export const QUENCH = {
+  ms: [3800, 5000, 3400, 3600],
+  h: 25, // half the thickness, mm
+  T0: 480, // the solution treatment, °C
+  Tw: 20, // the water, °C
+  k: 160, // W/(m·K)
+  rhoc: 2.69e6, // J/(m³·K)
+  htc: 15000, // W/(m²·K)
+  alpha: 24e-6, // 1/K
+  nu: 0.33,
+  H: 500, // the kinematic hardening, MPa
+  sy: [10, 200, 1.5], // the yield strength of the as-quenched alloy at 480 °C and at 20 °C (MPa), and the exponent
+  n: 40, // nodes across half the thickness
+  tEnd: 120, // s
+  t1: 0.6, // the end of stage 1, s
+  cut: 10, // mm machined off each face
+  len: 500, // the length of the plate, mm
+  bowX: 5, // the bow is drawn this many times larger
+  plate: { x0: 34, x1: 304, y0: 74, k: 3.2 }, // the side view: k px for each mm through the thickness
+  plot: { x0: 384, x1: 724, sMax: 250 }, // the stress axis, ±sMax MPa
+};
+type QuenchModel = { t: number[]; T: Float32Array[]; s: Float32Array[]; y: Int8Array[] };
+let qnCache: QuenchModel | null = null;
+/** The yield strength (MPa) of the as-quenched alloy at T (°C). */
+export const quenchYield = (T: number) => {
+  const [hot, rt, e] = QUENCH.sy;
+  return hot + (rt - hot) * Math.max(0, (QUENCH.T0 - T) / (QUENCH.T0 - QUENCH.Tw)) ** e;
+};
+/** The biaxial modulus E/(1 − ν), MPa, at T (°C). */
+const qnE = (T: number) => (72000 - 50 * (T - 20)) / (1 - QUENCH.nu);
+export const quenchModel = (): QuenchModel => {
+  if (qnCache) return qnCache;
+  const { n, h, T0, Tw, k, rhoc, htc, alpha, H, tEnd } = QUENCH;
+  const dy = h / 1000 / n;
+  const a = k / rhoc;
+  const Bi = (htc * dy) / k;
+  const T = new Float64Array(n + 1).fill(T0);
+  const ep = new Float64Array(n + 1); // the plastic strain along the plate
+  const X = new Float64Array(n + 1); // the back stress
+  const E = new Float64Array(n + 1);
+  const th = new Float64Array(n + 1);
+  const lim = new Float64Array(n + 1);
+  const A = new Float64Array(n + 1);
+  const B = new Float64Array(n + 1);
+  const C = new Float64Array(n + 1);
+  const R = new Float64Array(n + 1);
+  const w = Array.from({ length: n + 1 }, (_, i) => (i === 0 || i === n ? 0.5 : 1) / n);
+  const out: QuenchModel = { t: [0], T: [Float32Array.from(T)], s: [new Float32Array(n + 1)], y: [new Int8Array(n + 1)] };
+  // the stress at node i for the strain e along the plate: the stress, the plastic increment and the tangent
+  const node = (i: number, e: number): [number, number, number] => {
+    const tr = E[i] * (e - th[i] - ep[i]);
+    const f = Math.abs(tr - X[i]) - lim[i];
+    if (f <= 0) return [tr, 0, E[i]];
+    const d = (Math.sign(tr - X[i]) * f) / (E[i] + H);
+    return [tr - E[i] * d, d, (E[i] * H) / (E[i] + H)];
+  };
+  const force = (e: number): [number, number] => {
+    let F = 0;
+    let dF = 0;
+    for (let i = 0; i <= n; i++) {
+      const [s, , tg] = node(i, e);
+      F += w[i] * s;
+      dF += w[i] * tg;
+    }
+    return [F, dF];
+  };
+  let t = 0;
+  let e0 = 0;
+  while (t < tEnd - 1e-9) {
+    const dt = t < 2 ? 0.01 : t < 10 ? 0.02 : t < 40 ? 0.05 : 0.2;
+    const Fo = (a * dt) / (dy * dy);
+    // implicit conduction: the mid-plane is a plane of symmetry, and the surface loses heat to the water
+    for (let i = 0; i <= n; i++) {
+      A[i] = i === 0 ? 0 : i === n ? -2 * Fo : -Fo;
+      C[i] = i === 0 ? -2 * Fo : i === n ? 0 : -Fo;
+      B[i] = 1 + 2 * Fo + (i === n ? 2 * Fo * Bi : 0);
+      R[i] = T[i] + (i === n ? 2 * Fo * Bi * Tw : 0);
+    }
+    for (let i = 1; i <= n; i++) {
+      const m = A[i] / B[i - 1];
+      B[i] -= m * C[i - 1];
+      R[i] -= m * R[i - 1];
+    }
+    T[n] = R[n] / B[n];
+    for (let i = n - 1; i >= 0; i--) T[i] = (R[i] - C[i] * T[i + 1]) / B[i];
+    t += dt;
+    for (let i = 0; i <= n; i++) {
+      E[i] = qnE(T[i]);
+      th[i] = alpha * (T[i] - T0);
+      lim[i] = quenchYield(T[i]);
+    }
+    // the strain along the plate that makes the net force zero: Newton, and bisection if Newton does not converge
+    let ok = false;
+    for (let it = 0; it < 30 && !ok; it++) {
+      const [F, dF] = force(e0);
+      if (Math.abs(F) < 1e-9) ok = true;
+      else e0 -= F / dF;
+    }
+    if (!ok) {
+      let lo = -0.05;
+      let hi = 0.05;
+      for (let it = 0; it < 80; it++) {
+        const mid = (lo + hi) / 2;
+        if (force(mid)[0] > 0) hi = mid;
+        else lo = mid;
+      }
+      e0 = (lo + hi) / 2;
+    }
+    const s = new Float32Array(n + 1);
+    const y = new Int8Array(n + 1);
+    for (let i = 0; i <= n; i++) {
+      const [si, d] = node(i, e0);
+      ep[i] += d;
+      X[i] += H * d;
+      s[i] = si;
+      y[i] = d > 0 ? 1 : d < 0 ? -1 : 0;
+    }
+    out.t.push(t);
+    out.T.push(Float32Array.from(T));
+    out.s.push(s);
+    out.y.push(y);
+  }
+  qnCache = out;
+  return out;
+};
+/** The temperatures (°C), the stresses (MPa) and the layers that yield now (+1 tension, −1 compression), from the
+ * mid-plane (index 0) to the surface (index n), at the time t (s). */
+export const quenchAt = (t: number) => {
+  const m = quenchModel();
+  let lo = 0;
+  let hi = m.t.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (m.t[mid] <= t) lo = mid;
+    else hi = mid;
+  }
+  const w = clamp01((t - m.t[lo]) / (m.t[hi] - m.t[lo]));
+  const mix = (a: Float32Array, b: Float32Array) => Array.from(a, (x, j) => x + (b[j] - x) * w);
+  return { T: mix(m.T[lo], m.T[hi]), s: mix(m.s[lo], m.s[hi]), y: Array.from(m.y[w < 0.5 ? lo : hi]) };
+};
+/** The plate after dTop and dBot (mm) are machined off its faces: the stresses balance again, with a bend. z is the
+ * depth from the original top face (mm), kz the change of strain with depth (1/mm) and bow the sag at the middle (mm,
+ * positive when the top face becomes concave). */
+export const quenchCut = (dTop: number, dBot: number) => {
+  const { n, h, len } = QUENCH;
+  const m = quenchModel();
+  const last = m.s[m.s.length - 1];
+  const sAt = (z: number) => {
+    const u = (Math.abs(z - h) / h) * n;
+    const i = Math.min(n - 1, Math.floor(u));
+    return last[i] + (last[i + 1] - last[i]) * (u - i);
+  };
+  const z0 = dTop;
+  const z1 = 2 * h - dBot;
+  const tr = z1 - z0;
+  const zc = (z0 + z1) / 2;
+  const N = 200;
+  let F = 0;
+  let M = 0;
+  for (let j = 0; j <= N; j++) {
+    const z = z0 + (tr * j) / N;
+    const wt = ((j === 0 || j === N ? 0.5 : 1) * tr) / N;
+    F += wt * sAt(z);
+    M += wt * sAt(z) * (z - zc);
+  }
+  const Er = qnE(QUENCH.Tw);
+  const e = -F / (Er * tr);
+  const kz = (-12 * M) / (Er * tr ** 3);
+  return { z0, z1, kz, bow: (kz * len * len) / 8, s: (z: number) => sAt(z) + Er * (e + kz * (z - zc)) };
+};
+export const quenchStage = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { t1, tEnd, cut } = QUENCH;
+  const t = k === 0 ? t1 * u : k === 1 ? t1 * (tEnd / t1) ** u : tEnd;
+  const dTop = k < 2 ? 0 : k === 2 ? cut * ease(u) : cut;
+  const dBot = k < 3 ? 0 : cut * ease(u);
+  return { k, u, t, dTop, dBot };
+};
+type QnRow = { z: number; s: number; lim: number; y: number };
+/** The stress profile from the top face to the bottom face at the moment of the animation, the bow and the
+ * temperatures from the mid-plane to the surface. */
+export const quenchProfile = (p: number[]) => {
+  const { k, t, dTop, dBot } = quenchStage(p);
+  const { n, h, Tw } = QUENCH;
+  const rows: QnRow[] = [];
+  let bow = 0;
+  let T: number[];
+  if (k < 2) {
+    const at = quenchAt(t);
+    T = at.T;
+    for (let i = 0; i <= 2 * n; i++) {
+      const j = Math.abs(n - i);
+      rows.push({ z: (i * h) / n, s: at.s[j], lim: quenchYield(at.T[j]), y: at.y[j] });
+    }
+  } else {
+    const c = quenchCut(dTop, dBot);
+    bow = c.bow;
+    T = new Array(n + 1).fill(Tw);
+    for (let i = 0; i <= 2 * n; i++) {
+      const z = c.z0 + ((c.z1 - c.z0) * i) / (2 * n);
+      rows.push({ z, s: c.s(z), lim: quenchYield(Tw), y: 0 });
+    }
+  }
+  return { rows, bow, T };
+};
+const qnX = (s: number) => {
+  const { x0, x1, sMax } = QUENCH.plot;
+  return (x0 + x1) / 2 + ((x1 - x0) / 2) * (s / sMax);
+};
+const qnY = (z: number) => QUENCH.plate.y0 + QUENCH.plate.k * z;
+export const quenchPlot = { X: qnX, Y: qnY };
+/** The profile at the end of the quench, through the full thickness, as a path. */
+export const quenchGhost = () => {
+  const { n, h } = QUENCH;
+  const m = quenchModel();
+  const last = m.s[m.s.length - 1];
+  const pts: string[] = [];
+  for (let i = 0; i <= 2 * n; i++) pts.push(`${r2(qnX(last[Math.abs(n - i)]))},${r2(qnY((i * h) / n))}`);
+  return `M${pts.join(' L')}`;
+};
+const QN_TEXT = ['Quench: the surfaces cool first', 'The core cools: the stresses reverse', 'Machine the top face', 'Machine the bottom face'];
+const QN_PLATE = ['50 mm plate, from 480 °C into water', '50 mm plate, from 480 °C into water', '10 mm machined off the top face', '10 mm machined off each face'];
+const qnSign = (v: number) => {
+  const r = Math.round(v);
+  return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}`;
+};
+const qnTime = (t: number) => (t < 1 ? t.toFixed(2) : t < 10 ? t.toFixed(1) : t.toFixed(0));
+
+export function quench(p: number[]): State {
+  const { k, u, t } = quenchStage(p);
+  const { n, h, plate, bowX, len, Tw, T0 } = QUENCH;
+  const { rows, bow, T } = quenchProfile(p);
+  const P = (s: number, z: number) => `${r2(qnX(s))},${r2(qnY(z))}`;
+  const line = (f: (q: QnRow) => number) => rows.map((q) => P(f(q), q.z)).join(' L');
+  const z0 = rows[0].z;
+  const z1 = rows[rows.length - 1].z;
+  const fill = (f: (q: QnRow) => number) => `M${P(0, z0)} L${line(f)} L${P(0, z1)} Z`;
+  // the layers that yield now, as runs along the profile
+  const runs = (sign: number) => {
+    const out: string[] = [];
+    let cur: string[] = [];
+    for (const q of rows) {
+      if (q.y === sign) cur.push(P(q.s, q.z));
+      else {
+        if (cur.length > 1) out.push(`M${cur.join(' L')}`);
+        cur = [];
+      }
+    }
+    if (cur.length > 1) out.push(`M${cur.join(' L')}`);
+    return out.join(' ');
+  };
+  // the side view: the plate that is left, bent by the bow (the ends stay, the middle sags)
+  const xc = (plate.x0 + plate.x1) / 2;
+  const half = (plate.x1 - plate.x0) / 2;
+  const sag = bow * plate.k * bowX;
+  const edge = (z: number, back: boolean) => {
+    const xs = Array.from({ length: 21 }, (_, i) => plate.x0 + ((plate.x1 - plate.x0) * i) / 20);
+    return (back ? xs.reverse() : xs).map((x) => `${r2(x)},${r2(qnY(z) + sag * (1 - ((x - xc) / half) ** 2))}`).join(' L');
+  };
+  const shape = `M${edge(z0, false)} L${edge(z1, true)} Z`;
+  const env = k < 2 ? 1 : 0;
+  const last = rows[rows.length - 1];
+  const s: State = {
+    stat: { text: QN_TEXT[k] },
+    rd: { text: k < 2 ? `t = ${qnTime(t)} s · surface ${Math.round(T[n])} °C · middle ${Math.round(T[0])} °C` : `bow ${(Math.round(bow * 10) / 10 + 0).toFixed(1)} mm over ${len} mm` },
+    pLab: { text: QN_PLATE[k] },
+    plate: { d: shape },
+    heat: { d: shape },
+    edge: { d: shape },
+    orig: { opacity: k >= 2 ? 1 : 0 },
+    water: { opacity: k === 0 ? 1 : k === 1 ? r2(1 - seg(u, 0.8, 1)) : 0 },
+    sig: { d: `M${line((q) => q.s)}` },
+    sPos: { d: fill((q) => Math.max(0, q.s)) },
+    sNeg: { d: fill((q) => Math.min(0, q.s)) },
+    yPos: { d: `M${line((q) => q.lim)}`, opacity: env },
+    yNeg: { d: `M${line((q) => -q.lim)}`, opacity: env },
+    yKey: { opacity: env },
+    ylT: { d: runs(1) },
+    ylC: { d: runs(-1) },
+    ghost: { opacity: k >= 2 ? 1 : 0 },
+    lA: { y: r2(qnY(z0) + 4), text: `${k < 2 ? 'surface' : 'top'} ${qnSign(rows[0].s)} MPa` },
+    lB: k < 2 ? { y: r2(qnY(h) + 4), text: `middle ${qnSign(rows[n].s)} MPa` } : { y: r2(qnY(z1) + 4), text: `bottom ${qnSign(last.s)} MPa` },
+  };
+  // the temperature through the thickness: the stops of a gradient from the top face (0) to the bottom face (40)
+  for (let i = 0; i <= 40; i++) {
+    const Ti = T[(Math.abs(20 - i) * n) / 20];
+    s[`gs${i}`] = { 'stop-opacity': r2(0.85 * clamp01((Ti - Tw) / (T0 - Tw))) };
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 24. Rainflow counting is the memory of the metal (fundamentals/duty-cycle)
+// ---------------------------------------------------------------------------------------------------------------------
+// A schematic load history. The strain at the root of a notch follows the load, and the metal follows the Masing rule
+// with memory: each branch starts at the last reversal and doubles the cyclic curve (here tanh, with an elastic slope
+// and a saturation stress of 1). When the strain gets back to the reversal before the last one, that loop closes and the
+// metal continues on the earlier branch. The block repeats, so the history starts at the lowest point of its stable
+// loop.
+export const RAIN = {
+  ms: [5600, 5600, 3400, 4200],
+  hist: [0, 7, 3, 10, 4, 7.5, 0],
+  e0: -2, // the strain at load 0
+  ek: 0.4, // the strain for each unit of load
+  m: [3, 8],
+  hp: { x0: 60, x1: 400, y0: 168, y1: 58 }, // load against time: load 0 at y0, load 10 at y1
+  ss: { cx: 646, cy: 176, kx: 66, ky: 116 }, // stress against strain
+  rows: { y: 228, dy: 22, bar: 252, w: 150 },
+};
+type RainPt = { tau: number; L: number; e: number; s: number };
+type RainCyc = { tau: number; a: number; b: number; range: number; i0: number; i1: number };
+type RainModel = { pts: RainPt[]; cyc: RainCyc[]; times: number[] };
+let rnCache: RainModel | null = null;
+const rnE = (L: number) => RAIN.e0 + RAIN.ek * L;
+/** The stress at the lowest point of the stable loop of the block. */
+const rnStart = () => -Math.tanh((rnE(Math.max(...RAIN.hist)) - rnE(Math.min(...RAIN.hist))) / 2);
+/** The stress–strain path along the history (ten samples for each unit of load), and the cycles in the order that
+ * their loops close: the load range, the two reversals, and the samples from the first reversal to the closure. */
+export const rainModel = (): RainModel => {
+  if (rnCache) return rnCache;
+  const { hist } = RAIN;
+  const pts: RainPt[] = [];
+  const cyc: RainCyc[] = [];
+  const times = [0];
+  const st: { e: number; s: number; L: number; i: number }[] = [];
+  const s0 = rnStart();
+  st.push({ e: rnE(hist[0]), s: s0, L: hist[0], i: 0 });
+  pts.push({ tau: 0, L: hist[0], e: rnE(hist[0]), s: s0 });
+  let tau = 0;
+  for (let b = 0; b < hist.length - 1; b++) {
+    const L0 = hist[b];
+    const L1 = hist[b + 1];
+    const dir = Math.sign(L1 - L0);
+    if (b > 0) {
+      const q = pts[pts.length - 1];
+      st.push({ e: q.e, s: q.s, L: L0, i: pts.length - 1 });
+    }
+    const N = Math.round(Math.abs(L1 - L0) * 10);
+    for (let j = 1; j <= N; j++) {
+      const L = L0 + ((L1 - L0) * j) / N;
+      const e = rnE(L);
+      const at = tau + Math.abs(L - L0);
+      let closed = 0;
+      while (st.length >= 2) {
+        const prev = st[st.length - 2];
+        if (dir > 0 ? e < prev.e - 1e-9 : e > prev.e + 1e-9) break;
+        const top = st[st.length - 1];
+        st.length -= 2;
+        cyc.push({ tau: at, a: prev.L, b: top.L, range: Math.abs(top.L - prev.L), i0: prev.i, i1: pts.length });
+        closed = prev.s;
+      }
+      const r = st[st.length - 1];
+      pts.push({ tau: at, L, e, s: r ? r.s + dir * 2 * Math.tanh(Math.abs(e - r.e) / 2) : closed });
+    }
+    tau += Math.abs(L1 - L0);
+    times.push(tau);
+  }
+  rnCache = { pts, cyc, times };
+  return rnCache;
+};
+/** The share of the damage of each rainflow cycle for an S–N slope m, and the damage of simple range counting (each
+ * rise and fall a half cycle) as a fraction of the rainflow damage. */
+export const rainDamage = (m: number) => {
+  const { cyc } = rainModel();
+  const d = cyc.map((c) => c.range ** m);
+  const total = d.reduce((a, b) => a + b, 0);
+  const h = RAIN.hist;
+  let simple = 0;
+  for (let i = 0; i < h.length - 1; i++) simple += 0.5 * Math.abs(h[i + 1] - h[i]) ** m;
+  return { share: d.map((x) => x / total), ratio: simple / total };
+};
+const rnHX = (tau: number) => {
+  const { times } = rainModel();
+  return RAIN.hp.x0 + ((RAIN.hp.x1 - RAIN.hp.x0) * tau) / times[times.length - 1];
+};
+const rnHY = (L: number) => RAIN.hp.y0 - ((RAIN.hp.y0 - RAIN.hp.y1) * L) / 10;
+const rnSX = (e: number) => RAIN.ss.cx + RAIN.ss.kx * e;
+const rnSY = (s: number) => RAIN.ss.cy - RAIN.ss.ky * s;
+export const rainPlot = { HX: rnHX, HY: rnHY, SX: rnSX, SY: rnSY };
+/** The stress–strain path of the samples i0 to i1, and the same samples on the history. */
+export const rainPath = (i0: number, i1: number) =>
+  `M${rainModel().pts.slice(i0, i1 + 1).map((q) => `${r2(rnSX(q.e))},${r2(rnSY(q.s))}`).join(' L')}`;
+export const rainHist = (i0: number, i1: number) =>
+  `M${rainModel().pts.slice(i0, i1 + 1).map((q) => `${r2(rnHX(q.tau))},${r2(rnHY(q.L))}`).join(' L')}`;
+/** The large loop without the small reversals: up from the lowest point, then down from the highest point. */
+export const rainGhost = () => {
+  const lo = rnE(Math.min(...RAIN.hist));
+  const hi = rnE(Math.max(...RAIN.hist));
+  const s0 = rnStart();
+  const up: string[] = [];
+  const dn: string[] = [];
+  for (let i = 0; i <= 60; i++) {
+    const e = lo + ((hi - lo) * i) / 60;
+    up.push(`${r2(rnSX(e))},${r2(rnSY(s0 + 2 * Math.tanh((e - lo) / 2)))}`);
+    dn.push(`${r2(rnSX(e))},${r2(rnSY(-s0 - 2 * Math.tanh((hi - e) / 2)))}`);
+  }
+  return `M${up.join(' L')} L${dn.reverse().join(' L')} Z`;
+};
+export const rainAt = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { times } = rainModel();
+  const end = times[times.length - 1];
+  const tau = k === 0 ? lerp(0, times[3], u) : k === 1 ? lerp(times[3], end, u) : end;
+  return { k, u, tau };
+};
+const RN_TEXT = ['Up, with a small reversal', 'Down, with a second reversal', 'The damage of each cycle', 'Pairing neighbours loses the large cycle'];
+
+export function rain(p: number[]): State {
+  const { k, u, tau } = rainAt(p);
+  const { pts, cyc, times } = rainModel();
+  const { hist, rows } = RAIN;
+  // the samples up to tau, and the point at tau
+  let i = 0;
+  while (i < pts.length - 1 && pts[i + 1].tau <= tau + 1e-9) i++;
+  const q0 = pts[i];
+  const q1 = pts[Math.min(i + 1, pts.length - 1)];
+  const w = q1.tau > q0.tau ? clamp01((tau - q0.tau) / (q1.tau - q0.tau)) : 0;
+  const L = lerp(q0.L, q1.L, w);
+  const e = lerp(q0.e, q1.e, w);
+  const sv = lerp(q0.s, q1.s, w);
+  const ss = pts.slice(0, i + 1).map((q) => `${r2(rnSX(q.e))},${r2(rnSY(q.s))}`);
+  ss.push(`${r2(rnSX(e))},${r2(rnSY(sv))}`);
+  const hs = [`${r2(rnHX(0))},${r2(rnHY(hist[0]))}`];
+  for (let j = 1; j < hist.length && times[j] <= tau + 1e-9; j++) hs.push(`${r2(rnHX(times[j]))},${r2(rnHY(hist[j]))}`);
+  hs.push(`${r2(rnHX(tau))},${r2(rnHY(L))}`);
+  const d3 = rainDamage(RAIN.m[0]);
+  const bars = k === 2 ? ease(seg(u, 0.1, 0.7)) : k === 3 ? 1 : 0;
+  const nb = k === 3 ? ease(seg(u, 0, 0.5)) : 0;
+  const nbW = rows.w * d3.ratio * nb;
+  const s: State = {
+    stat: { text: RN_TEXT[k] },
+    hTr: { d: `M${hs.join(' L')}` },
+    hDot: { cx: r2(rnHX(tau)), cy: r2(rnHY(L)) },
+    ssTr: { d: `M${ss.join(' L')}` },
+    ssDot: { cx: r2(rnSX(e)), cy: r2(rnSY(sv)) },
+    barH: { opacity: r2(bars) },
+    nb: { opacity: r2(nb) },
+    nbRow: { opacity: r2(nb) },
+    rfRow: { opacity: r2(nb) },
+    rfBar: { width: r2(rows.w * nb) },
+    rfVal: { x: r2(rows.bar + rows.w * nb + 6), opacity: r2(nb) },
+    nbBar: { width: r2(nbW) },
+    nbVal: { x: r2(rows.bar + nbW + 6), text: `${Math.round(100 * d3.ratio)} %`, opacity: r2(nb) },
+  };
+  cyc.forEach((c, j) => {
+    const on = tau >= c.tau - 1e-9 ? 1 : 0;
+    const wb = rows.w * d3.share[j] * bars;
+    s[`lp${j}`] = { opacity: on };
+    s[`hc${j}`] = { opacity: on };
+    s[`row${j}`] = { opacity: on };
+    s[`bar${j}`] = { width: r2(wb) };
+    s[`bv${j}`] = { x: r2(rows.bar + wb + 6), text: `${Math.round(100 * d3.share[j])} %`, opacity: r2(bars) };
+  });
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 25. Shear lag: why a longer bond does not help (joints/differential-expansion)
+// ---------------------------------------------------------------------------------------------------------------------
+// The bonded overlap of the page's worked example: a carbon/epoxy skirt on the steel case wall, cooled from 20 to
+// −40 °C. One-dimensional shear lag (Volkersen), solved along the overlap so that the skirt can taper:
+// N'' = (G/ta)·(S(x)·N + Δα·ΔT), with S = 1/(E1·t1(x)) + 1/(E2·t2) and N = 0 at the two ends. N is the force in the
+// skirt for each mm of width, and the shear in the adhesive is τ = N'.
+export const LAG = {
+  ms: [3600, 3800, 3400, 3800],
+  E1: 50000, // the carbon/epoxy skirt, quasi-isotropic, MPa
+  t1: 3, // mm
+  E2: 205000, // the D6AC case wall, MPa
+  t2: 1.37, // mm
+  dAlpha: (2 - 12.3) * 1e-6, // the skirt less the case, 1/K
+  dT: -60, // from 20 to −40 °C
+  G: 800, // the epoxy, MPa
+  ta: [0.2, 0.4], // the bondline, mm
+  L: [50, 100], // the overlap, mm
+  taper: { len: 20, tip: 0.5 }, // mm: a 1:8 taper
+  n: 800,
+  jt: { cx: 330, k: 5, top: 140, ks: 10, ka: 70 }, // px per mm along; the top of the steel; px per mm through the parts, and through the adhesive
+  plot: { y0: 270, k: 5 }, // the zero line of the shear, and px per MPa
+  bars: { x0: 690, w: 120, y: 84, dy: 46 },
+  amp: 50, // the shear of the adhesive is drawn this many times larger
+  hatch: 2.5, // mm between the lines in the adhesive
+};
+/** The skirt thickness (mm) at x (mm from the middle), for an overlap L and a taper to tip at the two ends. */
+export const lagThick = (x: number, L: number, tip: number) => {
+  const d = L / 2 - Math.abs(x);
+  return d < LAG.taper.len ? tip + ((LAG.t1 - tip) * Math.max(0, d)) / LAG.taper.len : LAG.t1;
+};
+/** The shear in the adhesive (MPa) along the overlap, x in mm from the middle. */
+export const lagSolve = (L: number, ta: number, tip: number, dT: number = LAG.dT) => {
+  const { E1, E2, t2, G, n, dAlpha } = LAG;
+  const h = L / n;
+  const kk = G / ta;
+  const x = Array.from({ length: n + 1 }, (_, i) => -L / 2 + i * h);
+  const S = x.map((xi) => 1 / (E1 * lagThick(xi, L, tip)) + 1 / (E2 * t2));
+  // the nodes 1 to n − 1: (N[i−1] − 2N[i] + N[i+1])/h² − k·S·N[i] = k·Δα·ΔT, with N[0] = N[n] = 0
+  const m = n - 1;
+  const b = new Float64Array(m);
+  const r = new Float64Array(m);
+  const c = 1 / (h * h);
+  for (let j = 0; j < m; j++) {
+    b[j] = -2 * c - kk * S[j + 1];
+    r[j] = kk * dAlpha * dT;
+  }
+  for (let j = 1; j < m; j++) {
+    const f = c / b[j - 1];
+    b[j] -= f * c;
+    r[j] -= f * r[j - 1];
+  }
+  const N = new Float64Array(n + 1);
+  N[m] = r[m - 1] / b[m - 1];
+  for (let j = m - 2; j >= 0; j--) N[j + 1] = (r[j] - c * N[j + 2]) / b[j];
+  const tau = x.map((_, i) =>
+    i === 0 ? (-3 * N[0] + 4 * N[1] - N[2]) / (2 * h) : i === n ? (3 * N[n] - 4 * N[n - 1] + N[n - 2]) / (2 * h) : (N[i + 1] - N[i - 1]) / (2 * h),
+  );
+  let peak = 0;
+  for (const v of tau) peak = Math.max(peak, Math.abs(v));
+  return { x, tau, peak };
+};
+/** The shear-lag parameter β (1/mm) of the uniform overlap; most of the shear is within 3/β of each end. */
+export const lagBeta = (ta: number) => Math.sqrt((LAG.G / ta) * (1 / (LAG.E1 * LAG.t1) + 1 / (LAG.E2 * LAG.t2)));
+export const lagAt = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const e = ease(u);
+  const dT = k === 0 ? LAG.dT * e : LAG.dT;
+  const L = k === 0 ? LAG.L[0] : k === 1 ? lerp(LAG.L[0], LAG.L[1], e) : LAG.L[1];
+  const ta = k < 2 ? LAG.ta[0] : k === 2 ? lerp(LAG.ta[0], LAG.ta[1], e) : LAG.ta[1];
+  const tip = k < 3 ? LAG.t1 : lerp(LAG.t1, LAG.taper.tip, e);
+  return { k, u, dT, L, ta, tip };
+};
+const lgX = (x: number) => LAG.jt.cx + LAG.jt.k * x;
+const lgY = (tau: number) => LAG.plot.y0 - LAG.plot.k * tau;
+export const lagPlot = { X: lgX, Y: lgY };
+const lgCurve = (sol: ReturnType<typeof lagSolve>) =>
+  `M${sol.x.filter((_, i) => i % 4 === 0).map((x, j) => `${r2(lgX(x))},${r2(lgY(sol.tau[4 * j]))}`).join(' L')}`;
+let lgCache: { peaks: number[]; curves: string[] } | null = null;
+/** The peaks and the shear curves at the end of each stage. */
+export const lagEnds = () => {
+  if (lgCache) return lgCache;
+  const sols = ([[50, 0.2, LAG.t1], [100, 0.2, LAG.t1], [100, 0.4, LAG.t1], [100, 0.4, LAG.taper.tip]] as const).map(([L, ta, tip]) => lagSolve(L, ta, tip));
+  lgCache = { peaks: sols.map((s) => s.peak), curves: sols.map(lgCurve) };
+  return lgCache;
+};
+const LG_TEXT = ['Cool the joint', 'A longer overlap', 'A thicker bondline', 'Tapered ends'];
+
+export function lag(p: number[]): State {
+  const { k, u, dT, L, ta, tip } = lagAt(p);
+  const { jt, bars, amp, hatch, G, taper, n } = LAG;
+  const sol = lagSolve(L, ta, tip, dT);
+  const ends = lagEnds();
+  const taPx = ta * jt.ka;
+  const yA = jt.top - taPx; // the top of the adhesive, where the skirt sits
+  const xl = -L / 2;
+  const xr = L / 2;
+  const top = (x: number) => yA - lagThick(x, L, tip) * jt.ks;
+  const skirt = [xl, xl + taper.len, xr - taper.len, xr].map((x) => `${r2(lgX(x))},${r2(top(x))}`);
+  const tauAt = (x: number) => {
+    const f = ((x - xl) / L) * n;
+    const i = Math.min(n - 1, Math.max(0, Math.floor(f)));
+    return sol.tau[i] + (sol.tau[i + 1] - sol.tau[i]) * (f - i);
+  };
+  const zone = 3 / lagBeta(ta);
+  const zoneOn = k === 0 ? 0 : k === 1 ? r2(seg(u, 0.3, 0.8)) : 1;
+  const T = Math.round(20 + dT);
+  const s: State = {
+    stat: { text: LG_TEXT[k] },
+    tLab: { text: `joint at ${T < 0 ? '−' : ''}${Math.abs(T)} °C` },
+    steel: { x: r2(lgX(xl)), width: r2(L * jt.k) },
+    skirt: { d: `M${r2(lgX(xl))},${r2(yA)} L${skirt.join(' L')} L${r2(lgX(xr))},${r2(yA)} Z` },
+    adh: { x: r2(lgX(xl)), width: r2(L * jt.k), y: r2(yA), height: r2(taPx) },
+    adhLab: { x: r2(lgX(xr) + 8), y: r2(yA + taPx / 2 + 4), text: `epoxy, ${ta.toFixed(1)} mm` },
+    tau: { d: lgCurve(sol) },
+    ghost: { d: k > 0 ? ends.curves[k - 1] : '', opacity: k > 0 ? 1 : 0 },
+    pkR: { x: r2(lgX(xr) - 6), y: r2(lgY(sol.peak) - 6), text: `${sol.peak.toFixed(1)} MPa`, opacity: r2(clamp01(sol.peak / 3)) },
+    pkL: { x: r2(lgX(xl) + 6), y: r2(lgY(-sol.peak) + 14), text: `${sol.peak.toFixed(1)} MPa`, opacity: r2(clamp01(sol.peak / 3)) },
+    zL: { x: r2(lgX(xl)), width: r2(zone * jt.k), opacity: zoneOn },
+    zR: { x: r2(lgX(xr - zone)), width: r2(zone * jt.k), opacity: zoneOn },
+    zLab: { x: r2(lgX(xr - zone / 2)), text: `${Math.round(zone)} mm`, opacity: zoneOn },
+  };
+  for (let j = 0; j <= 40; j++) {
+    const x = -50 + j * hatch;
+    const inside = Math.abs(x) < L / 2 - 0.3;
+    const g = inside ? tauAt(x) / G : 0;
+    s[`h${j}`] = { x1: r2(lgX(x)), x2: r2(lgX(x) + g * taPx * amp), y1: jt.top, y2: r2(yA), opacity: inside ? 1 : 0 };
+  }
+  ends.peaks.forEach((pk, j) => {
+    const v = k > j ? pk : k === j ? sol.peak : 0;
+    const w = (bars.w * v) / ends.peaks[0];
+    s[`row${j}`] = { opacity: k > j ? 1 : k === j ? r2(seg(u, 0, 0.12)) : 0 };
+    s[`bar${j}`] = { width: r2(w) };
+    s[`bv${j}`] = { x: r2(bars.x0 + w + 6), text: v.toFixed(1) };
+  });
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag };

@@ -9,6 +9,9 @@ import { LOOSE, SHELL, REC, loose, shell, recov, looseAt, preloadLeft, knockdown
 import { PLUME, GOOD, LIFT, plume, goodman, lift, plumeAt, goodAt, goodmanAmp, liftAt } from '../src/lib/explainers.ts';
 import { TAYLOR, MODES, COOL, taylor, modes, cool, taylorAt, ringStop, ringSpread, f1L, f1T, portPx, coolAt, coolStrain, ignStrain } from '../src/lib/explainers.ts';
 import { PROOF, NET, WELD, proof, net, weld, critDepth, proofAt, proofCeil, proofFail, netRatio, netSize, weldPeak, weldRadius, weldCross, t85en } from '../src/lib/explainers.ts';
+import { QUENCH, RAIN, LAG, quench, rain, lag, quenchModel, quenchCut, quenchYield, rainModel, rainDamage, lagSolve, lagEnds, lagBeta } from '../src/lib/explainers.ts';
+import { rainflow } from '../src/lib/duty.ts';
+import { bondedOverlap } from '../src/lib/expansion.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -33,6 +36,9 @@ const MS = {
   proof: PROOF.ms,
   net: NET.ms,
   weld: WELD.ms,
+  quench: QUENCH.ms,
+  rain: RAIN.ms,
+  lag: LAG.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -57,6 +63,9 @@ const FILES = {
   proof: 'ProofCeiling',
   net: 'NetAngle',
   weld: 'WeldCycle',
+  quench: 'QuenchStress',
+  rain: 'RainflowLoops',
+  lag: 'BondShearLag',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -560,4 +569,109 @@ test('weld: the peaks set the bands, t8/5 agrees with EN 1011-2, and preheat slo
   assert.equal(end.bLab.text, 't8/5 = 14.5 s');
   assert.equal(weld([1, 1, 1, 0]).bLab.text, 't8/5 = 8.2 s');
   assert.equal(end.pLab.text, 'plate at 200 °C');
+});
+
+test('quench: the surfaces yield in tension first, then the stresses reverse and balance, and one machined face bends the plate', () => {
+  const m = quenchModel();
+  const n = QUENCH.n;
+  const w = (i: number) => (i === 0 || i === n ? 0.5 : 1) / n;
+  // early: the surface in tension and yielding, the core in compression
+  const early = m.t.findIndex((t) => t >= 0.3);
+  assert.ok(m.s[early][n] > 30 && m.s[early][0] < 0, `${m.s[early][n]} ${m.s[early][0]}`);
+  assert.ok(m.t.some((t, i) => t < QUENCH.t1 && m.y[i][n] === 1), 'the surface yields in tension during the quench');
+  // the reversal: the surface stress goes through zero after about 3 s
+  const zero = m.t.find((t, i) => i > 0 && m.s[i - 1][n] > 0 && m.s[i][n] <= 0) ?? NaN;
+  assert.ok(zero > 2 && zero < 4, `${zero}`);
+  // at the end: cold, the surfaces in compression at the yield, the core in tension, and no net force at any time
+  const last = m.s.length - 1;
+  assert.ok(Math.abs(m.T[last][0] - QUENCH.Tw) < 1);
+  assert.ok(Math.abs(m.s[last][n] + quenchYield(QUENCH.Tw)) < 2);
+  assert.ok(m.s[last][0] > 150 && m.s[last][0] < 175);
+  for (const i of [early, Math.floor(last / 2), last]) {
+    const F = Array.from(m.s[i]).reduce((a, s, j) => a + w(j) * s, 0);
+    assert.ok(Math.abs(F) < 1e-3, `net force ${F} at ${m.t[i]}`);
+  }
+  // machining: one face bends the plate (the machined face concave), the two faces leave it flat, and the stresses that
+  // stay still balance, in force and in moment
+  const one = quenchCut(QUENCH.cut, 0);
+  const two = quenchCut(QUENCH.cut, QUENCH.cut);
+  assert.ok(Math.abs(one.bow - 2.0) < 0.05 && one.kz > 0, `${one.bow}`);
+  assert.ok(Math.abs(two.bow) < 1e-6);
+  for (const c of [one, two]) {
+    const N = 300;
+    const tr = c.z1 - c.z0;
+    const zc = (c.z0 + c.z1) / 2;
+    let F = 0;
+    let M = 0;
+    for (let j = 0; j <= N; j++) {
+      const z = c.z0 + (tr * j) / N;
+      const wt = ((j === 0 || j === N ? 0.5 : 1) * tr) / N;
+      F += wt * c.s(z);
+      M += wt * c.s(z) * (z - zc);
+    }
+    assert.ok(Math.abs(F) < 2 && Math.abs(M) < 50, `${F} ${M}`);
+  }
+  assert.equal(quench([1, 1, 1, 0]).rd.text, 'bow 2.0 mm over 500 mm');
+  assert.equal(quench([1, 1, 1, 1]).rd.text, 'bow 0.0 mm over 500 mm');
+  assert.equal(quench([1, 1, 0, 0]).lA.text, 'surface −200 MPa');
+  assert.equal(quench([1, 1, 0, 0]).lB.text, 'middle +162 MPa');
+});
+
+test('rainflow: the closed loops of the metal are the cycles that rainflow counts, and pairing neighbours loses the large one', () => {
+  const { pts, cyc } = rainModel();
+  // the same cycles as the counter of the duty-cycle calculator (ASTM E1049), where two half cycles of 10 make one
+  const astm = rainflow(RAIN.hist);
+  const byRange = (r: number) => astm.filter((c) => Math.abs(c.range - r) < 1e-9).reduce((a, c) => a + c.count, 0);
+  assert.deepEqual(cyc.map((c) => c.range), [4, 3.5, 10]);
+  for (const c of cyc) assert.equal(byRange(c.range), 1, `range ${c.range}`);
+  assert.equal(astm.reduce((a, c) => a + c.count, 0), 3);
+  // memory: each small loop closes at its first reversal, and the path has no jumps
+  for (const c of cyc.slice(0, 2)) {
+    const a = pts[c.i0];
+    const b = pts[c.i1];
+    assert.ok(Math.abs(a.e - b.e) < 1e-9 && Math.abs(a.s - b.s) < 1e-9, `the loop of ${c.range} closes`);
+  }
+  for (let i = 1; i < pts.length; i++) assert.ok(Math.abs(pts[i].s - pts[i - 1].s) < 0.12, `a jump at ${i}`);
+  // the large loop closes where the history started
+  assert.ok(Math.abs(pts[pts.length - 1].s - pts[0].s) < 1e-9);
+  // the damage: the large cycle, and simple range counting
+  const d3 = rainDamage(3);
+  const d8 = rainDamage(8);
+  assert.ok(Math.abs(d3.share.reduce((a, b) => a + b, 0) - 1) < 1e-12);
+  assert.equal(Math.round(100 * d3.share[2]), 90);
+  assert.ok(d8.share[2] > 0.999);
+  assert.equal(Math.round(100 * d3.ratio), 65);
+  assert.equal(Math.round(100 * d8.ratio), 12);
+  const end = rain([1, 1, 1, 1]);
+  assert.equal(end.nbVal.text, '65 %');
+  assert.equal(end.bv2.text, '90 %');
+  assert.equal(rain([1, 0.5, 0, 0]).row2.opacity, 0);
+  assert.equal(rain([1, 0, 0, 0]).row0.opacity, 1);
+});
+
+test('shear lag: the solver matches the closed form, a longer overlap does not help, a thicker bondline and a taper do', () => {
+  const { E1, t1, E2, t2, G, dAlpha, dT, ta, L, taper } = LAG;
+  for (const [l, a] of [[L[0], ta[0]], [L[1], ta[0]], [L[1], ta[1]]]) {
+    const cf = Math.abs(bondedOverlap(E1, t1, E2, t2, G, a, l, dAlpha, dT).tauMax);
+    assert.ok(Math.abs(lagSolve(l, a, t1).peak / cf - 1) < 0.003, `${l} ${a}`);
+  }
+  const [p50, p100, pThick, pTaper] = lagEnds().peaks;
+  // the worked example of the page: 12.2 MPa, the same for two times the overlap, √2 less for two times the bondline
+  assert.equal(p50.toFixed(1), '12.2');
+  assert.ok(Math.abs(p100 / p50 - 1) < 0.002);
+  assert.ok(Math.abs(p50 / pThick - Math.SQRT2) < 0.01);
+  assert.equal(pTaper.toFixed(1), '6.3');
+  // the middle of a long overlap carries no shear, and 3/β from an end the shear is small
+  const s = lagSolve(L[1], ta[0], t1);
+  const at = (x: number) => s.tau[Math.round(((x + L[1] / 2) / L[1]) * LAG.n)];
+  assert.ok(Math.abs(at(0)) < 0.01);
+  assert.ok(Math.abs(at(L[1] / 2 - 3 / lagBeta(ta[0]))) < 0.06 * p100);
+  // the two ends shear in opposite directions
+  assert.ok(s.tau[0] < 0 && s.tau[LAG.n] > 0);
+  assert.equal(Math.round(3 / lagBeta(ta[0])), 15);
+  const end = lag([1, 1, 1, 1]);
+  assert.equal(end.bv3.text, '6.3');
+  assert.equal(end.tLab.text, 'joint at −40 °C');
+  assert.equal(lag([0, 0, 0, 0]).tLab.text, 'joint at 20 °C');
+  assert.equal(taper.len, 20);
 });
