@@ -7,6 +7,7 @@ import { BOLT, OR, GALV, bolt, oring, galv, boltForces, boltLoad, oringShape, or
 import { MMC, INS, VIB, mmc, insul, vib, mmcAt, insulModel, insulAt, insulLimit, charDepth, transmissibility, vibAt } from '../src/lib/explainers.ts';
 import { LOOSE, SHELL, REC, loose, shell, recov, looseAt, preloadLeft, knockdown, shellAt, recovery, recoveryTime, recAt } from '../src/lib/explainers.ts';
 import { PLUME, GOOD, LIFT, plume, goodman, lift, plumeAt, goodAt, goodmanAmp, liftAt } from '../src/lib/explainers.ts';
+import { TAYLOR, MODES, COOL, taylor, modes, cool, taylorAt, ringStop, ringSpread, f1L, f1T, portPx, coolAt, coolStrain, ignStrain } from '../src/lib/explainers.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -25,6 +26,9 @@ const MS = {
   plume: PLUME.ms,
   goodman: GOOD.ms,
   lift: LIFT.ms,
+  taylor: TAYLOR.ms,
+  modes: MODES.ms,
+  cool: COOL.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -43,6 +47,9 @@ const FILES = {
   plume: 'NozzlePlume',
   goodman: 'GoodmanMean',
   lift: 'LiftSlings',
+  taylor: 'TaylorPrinciple',
+  modes: 'ChamberModes',
+  cool: 'BoreCrack',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -425,4 +432,40 @@ test('lifting: T = Q / sin β, the push is Q / tan β, and the motor tilts until
   assert.equal(num(lift([1, 0, 0, 0]).beam.opacity), 1);
   assert.equal(num(lift([1, 1, 1, 1]).beam.opacity), 0);
   assert.equal(lift([1, 1, 1, 0]).tLab.text, 'leg tension T = 2.00 Q');
+});
+
+test("Taylor: good local sizes pass the two-point check, but only a straight shaft takes the GO ring", () => {
+  // the GO ring jams on the bent shaft early, and goes the full length on a straight one
+  const bent = ringStop(TAYLOR.bow);
+  const straight = ringStop(0);
+  assert.ok(bent < TAYLOR.x0 + 0.3 * (TAYLOR.x1 - TAYLOR.x0), `bent stop ${bent}`);
+  assert.ok(straight >= TAYLOR.x1 - TAYLOR.ringL, `straight stop ${straight}`);
+  assert.ok(ringSpread(bent, TAYLOR.bow).spread > 2 * TAYLOR.clear);
+  assert.equal(ringSpread(straight, 0).spread, 0);
+  assert.ok(taylorAt([1, 1, 0, 0]).jam);
+  assert.equal(taylor([1, 1, 0, 0]).verdict.text, 'REJECT');
+  assert.equal(taylor([1, 1, 1, 1]).verdict.text, 'ACCEPT');
+  assert.equal(taylorAt([1, 1, 1, 1]).bow, 0);
+});
+
+test('acoustic modes: 1L = a/2L, 1T = 1.84 a/(pi D), and 1T falls into the band as the port burns out', () => {
+  assert.ok(Math.abs(f1L() - MODES.a / (2 * MODES.L)) < 1e-9);
+  const start = f1T(portPx([1, 0, 0, 0]));
+  const end = f1T(portPx([1, 1, 1, 1]));
+  assert.ok(start > MODES.band[1] && end < MODES.band[1] && end > MODES.band[0], `${start} ${end}`);
+  // the frequency is inversely proportional to the port diameter
+  assert.ok(Math.abs(f1T(60) / f1T(120) - 2) < 1e-12);
+  assert.equal(num(modes([1, 1, 1, 1]).grow.opacity), 1);
+  assert.equal(num(modes([1, 1, 0, 0]).grow.opacity), 0);
+});
+
+test('bore strain: the formulas of the page, m squared, and the cold firing over the allowable', () => {
+  // 1.5 (ap - ac) |dT| (m^2 - 1)
+  assert.ok(Math.abs(coolStrain(2, -80) - 1.5 * (1e-4 - 1.2e-5) * 80 * 3) < 1e-15);
+  assert.ok(Math.abs(coolStrain(3, -80) / coolStrain(2, -80) - 8 / 3) < 1e-12);
+  assert.ok(Math.abs(ignStrain(3) - (9 * COOL.eCase + 4 * (COOL.eZ + COOL.pK))) < 1e-15);
+  assert.ok(!coolAt([1, 1, 1, 0]).crack, 'cold storage alone stays under the allowable');
+  assert.ok(coolAt([1, 1, 1, 1]).crack, 'the cold firing goes over it');
+  assert.equal(coolAt([1, 0, 0, 0]).total, 0);
+  assert.equal(num(cool([1, 1, 1, 1]).crack.opacity), 1);
 });

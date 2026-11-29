@@ -11,6 +11,7 @@ import GrainProfiles from '../../../components/GrainProfiles.astro';
 import BurnbackSim from '../../../components/BurnbackSim.astro';
 import GrainCooldown from '../../../components/GrainCooldown.astro';
 import GrainStructCalc from '../../../components/GrainStructCalc.astro';
+import BoreCrack from '../../../components/BoreCrack.astro';
 
 <div class="glance">
   <div><b>In one line</b>The shape of the grain sets the thrust curve. Its rubber-like mechanics decide if it survives when it is cold.</div>
@@ -274,6 +275,8 @@ $$
 This connects the grain directly to [case sizing](../case-sizing/). A lighter case with more stress stretches more, and
 the bore of the grain gets more strain. The worst case is usually a **cold firing**, where the cool-down strain is
 already present when ignition adds its share.
+
+<BoreCrack />
 
 ### Calculator
 

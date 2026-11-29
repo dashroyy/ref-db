@@ -1380,4 +1380,217 @@ const arcPath = (x: number, y: number, r: number, a: number) => {
   return `M${r2(x + r)},${y} A${r},${r} 0 0 0 ${r2(x + r * Math.cos(t))},${r2(y - r * Math.sin(t))}`;
 };
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift };
+// ---------------------------------------------------------------------------------------------------------------------
+// 17. Taylor's principle (drawing/gauging): a bent shaft with good local sizes
+// ---------------------------------------------------------------------------------------------------------------------
+export const TAYLOR = {
+  ms: [3200, 3000, 2800, 3200],
+  x0: 120,
+  x1: 620,
+  cy: 168,
+  r: 30, // the shaft radius as drawn: every local size is the same, and in the limits
+  bow: 12, // the bend at mid-length, exaggerated
+  ringL: 110, // the GO ring: the full length of the mating part
+  clear: 2.5, // the radial clearance of the GO ring on the shaft
+  mic: [190, 300, 410, 520], // the two-point measurement positions
+  snap: [250, 400, 540], // the NOGO positions
+};
+/** The centreline of the shaft (down is positive) for a bend of `bow` px. */
+const tyC = (x: number, bow: number) => TAYLOR.cy + bow * Math.sin(Math.PI * clamp01((x - TAYLOR.x0) / (TAYLOR.x1 - TAYLOR.x0)));
+/** The spread of the centreline under a GO ring whose left end is at xr: what its bore must take up. */
+export const ringSpread = (xr: number, bow: number) => {
+  const a = Math.max(TAYLOR.x0, xr);
+  const b = Math.min(TAYLOR.x1, xr + TAYLOR.ringL);
+  if (b <= a) return { spread: 0, mid: TAYLOR.cy };
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let x = a; x <= b; x += 1) {
+    const c = tyC(x, bow);
+    lo = Math.min(lo, c);
+    hi = Math.max(hi, c);
+  }
+  return { spread: hi - lo, mid: (hi + lo) / 2 };
+};
+const stopCache = new Map<number, number>();
+/** The furthest left-end position that the GO ring gets to on a shaft with the bend `bow` (kept, as it is searched). */
+export const ringStop = (bow: number) => {
+  const key = Math.round(bow * 100);
+  const known = stopCache.get(key);
+  if (known !== undefined) return known;
+  const end = TAYLOR.x1 - TAYLOR.ringL + 8;
+  let stop = end;
+  for (let xr = TAYLOR.x0 - TAYLOR.ringL; xr <= end; xr += 0.5) {
+    if (ringSpread(xr, key / 100).spread > 2 * TAYLOR.clear) {
+      stop = xr;
+      break;
+    }
+  }
+  stopCache.set(key, stop);
+  return stop;
+};
+export const taylorAt = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const bow = k === 3 ? TAYLOR.bow * (1 - ease(seg(u, 0, 0.3))) : TAYLOR.bow;
+  const start = TAYLOR.x0 - TAYLOR.ringL - 20;
+  let xr = start;
+  let ring = 0;
+  if (k === 1) {
+    ring = 1;
+    xr = lerp(start, ringStop(bow), ease(seg(u, 0, 0.55)));
+  } else if (k === 3) {
+    ring = ease(seg(u, 0.3, 0.4));
+    xr = lerp(start, ringStop(bow), ease(seg(u, 0.35, 1)));
+  }
+  const jam = k === 1 && u > 0.55;
+  // the micrometer stops at four places in stage 1; the snap gauge at three in stage 3
+  const mi = Math.min(3, Math.floor(4 * u));
+  const si = Math.min(2, Math.floor(3 * u));
+  return { k, u, bow, xr, ring, jam, xm: TAYLOR.mic[k === 0 ? mi : 3], xs: TAYLOR.snap[k === 2 ? si : 2] };
+};
+const TY_TEXT = ['Two-point sizes: all in the limits', 'GO ring: does not go over', 'NOGO: does not pass', 'Straight shaft: accept'];
+
+export function taylor(p: number[]): State {
+  const { k, bow, xr, ring, jam, xm, xs } = taylorAt(p);
+  const { x0, x1, r, ringL } = TAYLOR;
+  const top: string[] = [];
+  const bot: string[] = [];
+  for (let x = x0; x <= x1; x += 10) {
+    top.push(`${x},${r2(tyC(x, bow) - r)}`);
+    bot.push(`${x},${r2(tyC(x, bow) + r)}`);
+  }
+  const { mid } = ringSpread(xr, bow);
+  const ringY = xr + ringL < x0 ? TAYLOR.cy : mid;
+  const verdict = k === 1 ? (jam ? 'REJECT' : '') : k === 3 ? (p[3] > 0.9 ? 'ACCEPT' : '') : '';
+  return {
+    shaft: { points: [...top, ...bot.reverse()].join(' ') },
+    env: { opacity: k === 1 ? r2(seg(p[1] ?? 0, 0.5, 0.8)) : 0 },
+    mic: { transform: `translate(${xm} ${r2(tyC(xm, bow))})`, opacity: k === 0 ? 1 : 0 },
+    snap: { transform: `translate(${xs} ${r2(tyC(xs, bow))})`, opacity: k === 2 ? 1 : 0 },
+    ring: { transform: `translate(${r2(xr)} ${r2(ringY)})`, opacity: r2(ring), stroke: jam ? 'var(--rd-accent)' : 'var(--rd-ink)' },
+    stat: { text: TY_TEXT[k] },
+    verdict: { text: verdict, fill: verdict === 'REJECT' ? 'var(--rd-accent)' : 'var(--rd-ok)' },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 18. Acoustic modes of a motor (motor/combustion-instability)
+// ---------------------------------------------------------------------------------------------------------------------
+export const MODES = {
+  ms: [3000, 3000, 2800, 3600],
+  a: 1100, // the speed of sound, m/s
+  L: 1.5, // the acoustic length, m
+  pxPerM: 600, // the port diameter as drawn in the end view
+  band: [1200, 2500], // where the propellant responds most, Hz (illustration)
+  side: { x0: 40, x1: 420, cy: 176, grain: 62 },
+  cross: { cx: 640, cy: 150, R: 100 },
+  fax: { x0: 480, x1: 830, y: 284 },
+  strips: 30,
+  sectors: 24,
+};
+/** The port diameter as drawn (px) at each moment: it grows as the grain burns. */
+export const portPx = ([, , u3 = 1, u4 = 1]: number[]) => (u4 > 0 ? lerp(140, 175, ease(u4)) : u3 > 0 ? lerp(60, 140, ease(u3)) : 60);
+export const f1L = () => MODES.a / (2 * MODES.L);
+export const f1T = (dPx: number) => (1.84 * MODES.a) / (Math.PI * (dPx / MODES.pxPerM));
+const fX = (f: number) => MODES.fax.x0 + ((MODES.fax.x1 - MODES.fax.x0) * (Math.log10(f) - 2)) / (Math.log10(20000) - 2);
+export const modesPlot = { X: fX };
+const fmtF = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(1)} kHz` : `${Math.round(f)} Hz`);
+const MD_TEXT = ['1L: along the chamber', '1T: around the port', 'The port burns out', '1T in the response band'];
+
+export function modes(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const elapsed = MODES.ms.reduce((s, m, i) => s + m * (p[i] ?? 0), 0) / 1000;
+  const psiL = 2 * Math.PI * 1.0 * elapsed;
+  const psiT = 2 * Math.PI * 0.6 * elapsed;
+  const D = portPx(p);
+  const fT = f1T(D);
+  const inBand = fT <= MODES.band[1];
+  const ampL = k === 0 ? ease(seg(u, 0, 0.2)) : 0.25;
+  let ampT = 0;
+  if (k === 1) ampT = 0.6 * ease(seg(u, 0, 0.3));
+  else if (k === 2) ampT = 0.6;
+  else if (k === 3) ampT = inBand ? 0.6 + 0.4 * clamp01((MODES.band[1] - fT) / 300) : 0.6;
+  const { side, cross } = MODES;
+  const H = 0.55 * D; // the port height in the side view
+  const s: State = {
+    portSide: { y: r2(side.cy - H / 2), height: r2(H) },
+    portEnd: { r: r2(D / 2) },
+    tMark: { transform: `translate(${r2(fX(fT))} 0)` },
+    tLab: { text: `1T ${fmtF(fT)}` },
+    dLab: { text: `port ⌀ ${(D / MODES.pxPerM).toFixed(2)} m` },
+    stat: { text: MD_TEXT[k] },
+    grow: { opacity: k === 3 && inBand ? 1 : 0 },
+  };
+  for (let i = 0; i < MODES.strips; i++) {
+    const v = Math.cos((Math.PI * (i + 0.5)) / MODES.strips) * Math.cos(psiL) * ampL;
+    s[`ls${i}`] = { fill: v >= 0 ? 'var(--rd-hot)' : 'var(--rd-blue)', 'fill-opacity': r2(Math.abs(v) * 0.85), y: r2(side.cy - H / 2), height: r2(H) };
+  }
+  for (let j = 0; j < MODES.sectors; j++) {
+    const th = ((j + 0.5) / MODES.sectors) * 2 * Math.PI;
+    const v = Math.cos(th - psiT) * ampT;
+    const a0 = (j / MODES.sectors) * 2 * Math.PI;
+    const a1 = ((j + 1) / MODES.sectors) * 2 * Math.PI;
+    const R = D / 2;
+    s[`ts${j}`] = {
+      d: `M${cross.cx},${cross.cy} L${r2(cross.cx + R * Math.cos(a0))},${r2(cross.cy + R * Math.sin(a0))} A${r2(R)},${r2(R)} 0 0 1 ${r2(cross.cx + R * Math.cos(a1))},${r2(cross.cy + R * Math.sin(a1))} Z`,
+      fill: v >= 0 ? 'var(--rd-hot)' : 'var(--rd-blue)',
+      'fill-opacity': r2(Math.abs(v) * 0.85),
+    };
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 19. Why a cold grain cracks at the bore (motor/propellant-grain)
+// ---------------------------------------------------------------------------------------------------------------------
+// The two formulas of the page. The inputs are for this example only; the allowable comes from the propellant data.
+export const COOL = {
+  ms: [2000, 3000, 2800, 3400],
+  ap: 1e-4,
+  ac: 1.2e-5,
+  tCure: 50,
+  tCold: -30,
+  eCase: 0.0042, // the hoop strain of the case at the firing pressure
+  eZ: 0.001,
+  pK: 0.0023, // p / K of the propellant
+  allow: 0.11,
+  cross: { cx: 210, cy: 160, b: 116, case: 124 },
+  bars: { x0: 500, w: 300, max: 0.16 },
+};
+export const coolStrain = (m: number, dT: number) => 1.5 * (COOL.ap - COOL.ac) * Math.abs(dT) * (m * m - 1);
+export const ignStrain = (m: number) => m * m * COOL.eCase + ((m * m - 1) / 2) * (COOL.eZ + COOL.pK);
+export const coolAt = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const T = k === 0 ? COOL.tCure : k === 1 ? lerp(COOL.tCure, COOL.tCold, ease(u)) : COOL.tCold;
+  const m = k <= 1 ? 2 : k === 2 ? lerp(2, 3, ease(u)) : 3;
+  const cool = coolStrain(m, T - COOL.tCure);
+  const ign = k === 3 ? ignStrain(m) * ease(seg(u, 0, 0.5)) : 0;
+  return { k, T, m, cool, ign, total: cool + ign, crack: cool + ign > COOL.allow };
+};
+const CL_TEXT = ['Cure: no strain', 'Cool to storage', 'A smaller bore', 'Cold firing'];
+
+export function cool(p: number[]): State {
+  const { k, T, m, cool: ec, ign, total, crack } = coolAt(p);
+  const { cross, bars } = COOL;
+  const a = (cross.b / m) * (1 + 2.5 * total);
+  const ratio = total / COOL.allow;
+  const col = ratio >= 1 ? 'var(--rd-accent)' : ratio > 0.6 ? 'var(--rd-warn)' : 'var(--rd-ok)';
+  const bw = (e: number) => r2((bars.w * e) / bars.max);
+  return {
+    bore: { r: r2(a), stroke: col },
+    crack: { opacity: crack ? 1 : 0, transform: `translate(${cross.cx} ${cross.cy}) scale(${r2(a / 40)})` },
+    therm: { y: r2(250 - ((T + 40) / 100) * 150), height: r2(((T + 40) / 100) * 150) },
+    tLab: { text: `${Math.round(T)} °C` },
+    mLab: { text: `m = b/a = ${m.toFixed(1)}` },
+    bCool: { width: bw(ec) },
+    bIgn: { x: r2(bars.x0 + (bars.w * ec) / bars.max), width: bw(ign) },
+    vCool: { text: `cool-down ${(100 * ec).toFixed(1)} %` },
+    vIgn: { text: `ignition ${(100 * ign).toFixed(1)} %` },
+    vTot: { text: `total ${(100 * total).toFixed(1)} %`, fill: col },
+    stat: { text: crack ? 'Cold firing: the bore cracks' : CL_TEXT[k] },
+  };
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool };

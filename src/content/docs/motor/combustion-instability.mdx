@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import AcousticModes from '../../../components/AcousticModes.astro';
 import InstabilityCalc from '../../../components/InstabilityCalc.astro';
+import ChamberModes from '../../../components/ChamberModes.astro';
 
 <div class="glance">
   <div><b>In one line</b>The chamber is an organ pipe and the burning surface can amplify its notes: check every mode against the propellant's response through the burn, and design in enough damping to win.</div>
@@ -64,6 +65,8 @@ $$
 
 Thus a mode can sweep into the range where the propellant responds most, part of the way through the burn. Many
 instabilities start at a definite time in the burn, for this reason.
+
+<ChamberModes />
 
 ## What drives the oscillation, and what damps it
 

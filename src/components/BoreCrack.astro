@@ -1,0 +1,81 @@
+---
+// Animation: a case-bonded grain cools from its cure temperature, the bore opens, a smaller bore stretches more, and a
+// cold firing adds the ignition strain until the bore cracks. State: cool() in src/lib/explainers.ts (the two bore
+// strain formulas of the page).
+import Explainer from './Explainer.astro';
+import { COOL, cool, attrs } from '../lib/explainers';
+
+const S = cool([1, 1, 1, 1]);
+const { cross, bars, allow } = COOL;
+const allowX = bars.x0 + (bars.w * allow) / bars.max;
+const cracks = [-30, 90, 210].map((d) => {
+  const t = (d * Math.PI) / 180;
+  return { x1: 40 * Math.cos(t), y1: 40 * Math.sin(t), x2: 60 * Math.cos(t), y2: 60 * Math.sin(t) };
+});
+const steps = [
+  {
+    ms: COOL.ms[0],
+    html: '<b>Cure.</b> The grain bonds to the case while it is warm, at its stress-free temperature. There is no strain.',
+  },
+  {
+    ms: COOL.ms[1],
+    html: '<b>Cool to storage.</b> The propellant tries to shrink about eight times more than the steel. Its outside is bonded and it cannot change its volume, so the bore opens and its surface stretches.',
+  },
+  {
+    ms: COOL.ms[2],
+    html: '<b>A smaller bore stretches more.</b> The bore strain grows with m² − 1, where m = b/a is the outer-to-bore ratio. From m = 2 to m = 3, it grows by 8/3.',
+  },
+  {
+    ms: COOL.ms[3],
+    html: '<b>A cold firing adds the ignition strain.</b> The case stretches, and the bore stretches more. With the cool-down strain already there, the total goes over the allowable and the bore cracks.',
+  },
+];
+---
+
+<Explainer name="cool" title="Animation · why a cold grain cracks at the bore" steps={steps}>
+  <svg viewBox="0 0 860 300" role="img" aria-labelledby="cg-desc">
+    <desc id="cg-desc">
+      An end section of a case-bonded grain with a small bore, cold, at the moment of a firing. The bore has opened and
+      cracked. A bar shows the bore hoop strain from the cool-down and from the ignition, together over the allowable.
+    </desc>
+
+    <text data-k="stat" x="40" y="30" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="mLab" x="40" y="290" font-size="13" fill="var(--rd-ink)">{S.mLab.text}</text>
+
+    <!-- left: the end section -->
+    <circle cx={cross.cx} cy={cross.cy} r={cross.case} fill="none" stroke="var(--rd-steel)" stroke-width="8"></circle>
+    <circle cx={cross.cx} cy={cross.cy} r={cross.b} fill="var(--rd-propellant)" fill-opacity="0.55"></circle>
+    <circle data-k="bore" cx={cross.cx} cy={cross.cy} {...attrs(S.bore)} fill="var(--rd-panel)" stroke-width="3"></circle>
+    <g data-k="crack" {...attrs(S.crack)} stroke="var(--rd-accent)" stroke-width="1" stroke-linecap="round">
+      {cracks.map((c) => <line {...c}></line>)}
+    </g>
+    <text x={cross.cx} y={cross.cy + 4} font-size="12" text-anchor="middle" fill="var(--rd-muted)">bore</text>
+    <text x={cross.cx} y={cross.cy + 92} font-size="12" text-anchor="middle" fill="var(--rd-ink)" class="halo">propellant</text>
+    <text x={cross.cx + 96} y={cross.cy - 96} font-size="12" fill="var(--rd-ink)">steel case</text>
+
+    <!-- the thermometer -->
+    <rect x="395" y="100" width="10" height="150" rx="5" fill="none" stroke="var(--rd-muted)"></rect>
+    <rect data-k="therm" x="397" width="6" {...attrs(S.therm)} fill="var(--rd-blue)"></rect>
+    <circle cx="400" cy="258" r="9" fill="var(--rd-blue)"></circle>
+    <text data-k="tLab" x="414" y="262" font-size="13" fill="var(--rd-ink)">{S.tLab.text}</text>
+
+    <line x1="470" y1="12" x2="470" y2="292" stroke="var(--rd-line)"></line>
+
+    <!-- right: the bore hoop strain -->
+    <text x={bars.x0} y="70" font-size="13" fill="var(--rd-muted)" letter-spacing="1">BORE HOOP STRAIN</text>
+    <rect x={bars.x0} y="110" width={bars.w} height="18" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
+    <rect data-k="bCool" x={bars.x0} y="110" height="18" {...attrs(S.bCool)} fill="var(--rd-blue)"></rect>
+    <rect data-k="bIgn" y="110" height="18" {...attrs(S.bIgn)} fill="var(--rd-accent)"></rect>
+    <line x1={allowX} y1="96" x2={allowX} y2="142" stroke="var(--rd-ink)" stroke-width="2" stroke-dasharray="5 4"></line>
+    <text x={allowX} y="90" font-size="12" text-anchor="middle" fill="var(--rd-ink)">allowable</text>
+    <text data-k="vCool" x={bars.x0} y="172" font-size="13" fill="var(--rd-blue)">{S.vCool.text}</text>
+    <text data-k="vIgn" x={bars.x0} y="194" font-size="13" fill="var(--rd-accent)">{S.vIgn.text}</text>
+    <text data-k="vTot" x={bars.x0} y="220" font-size="14" font-weight="600" {...attrs(S.vTot)}>{S.vTot.text}</text>
+    <text x={bars.x0} y="256" font-size="12" fill="var(--rd-muted)">allowable: from your propellant data,</text>
+    <text x={bars.x0} y="272" font-size="12" fill="var(--rd-muted)">with the factor of your programme</text>
+  </svg>
+  <Fragment slot="caption">
+    Schematic: the bore movement is exaggerated. α = 10⁻⁴/K for the propellant, a steel case, a cure at 50 °C, storage at
+    −30 °C and the case strain at firing are for this example only.
+  </Fragment>
+</Explainer>

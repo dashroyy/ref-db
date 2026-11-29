@@ -1,0 +1,79 @@
+---
+// Animation: the 1L and 1T acoustic modes of a motor, and the 1T frequency falling into the response band of the
+// propellant as the port burns out. State: modes() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { MODES, modes, modesPlot, f1L, attrs } from '../lib/explainers';
+
+const S = modes([1, 1, 1, 1]);
+const { side, cross, fax, strips, sectors, band } = MODES;
+const { X } = modesPlot;
+const sw = (side.x1 - side.x0) / strips;
+const steps = [
+  {
+    ms: MODES.ms[0],
+    html: '<b>1L, the first longitudinal mode.</b> Gas moves along the chamber. The pressure at the two ends rises and falls in turn, and the middle is a node. f = a/2L, here about 370 Hz.',
+  },
+  {
+    ms: MODES.ms[1],
+    html: '<b>1T, the first tangential mode.</b> Across the port, a high pressure goes around the circumference. f = 1.84 a/πD, here several kilohertz for the small port at the start.',
+  },
+  {
+    ms: MODES.ms[2],
+    html: '<b>The port burns out.</b> D gets larger, so the transverse frequencies fall. The longitudinal frequency almost does not change.',
+  },
+  {
+    ms: MODES.ms[3],
+    html: '<b>The 1T frequency sweeps into the band where the propellant responds most.</b> Now the mode can grow. This is why many instabilities start at a definite time in the burn.',
+  },
+];
+---
+
+<Explainer name="modes" title="Animation · the acoustic modes of a motor" steps={steps}>
+  <svg viewBox="0 0 860 322" role="img" aria-labelledby="md-desc">
+    <desc id="md-desc">
+      Left: a side section of a motor with the pressure of the first longitudinal mode along the port. Right: an end
+      section of the port, which has burned out, with the first tangential mode going around it, and a frequency axis on
+      which the 1T frequency has fallen into the band where the propellant responds most.
+    </desc>
+
+    <text data-k="stat" x="40" y="30" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="dLab" x="840" y="30" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.dLab.text}</text>
+    <text data-k="grow" x="840" y="50" font-size="13" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.grow)}>the mode can grow</text>
+
+    <!-- left: the side section with the 1L mode -->
+    <rect x={side.x0 - 10} y={side.cy - side.grain - 8} width={side.x1 - side.x0 + 20} height="8" fill="var(--rd-steel)"></rect>
+    <rect x={side.x0 - 10} y={side.cy + side.grain} width={side.x1 - side.x0 + 20} height="8" fill="var(--rd-steel)"></rect>
+    <rect x={side.x0} y={side.cy - side.grain} width={side.x1 - side.x0} height={2 * side.grain} fill="var(--rd-propellant)" fill-opacity="0.5"></rect>
+    <rect data-k="portSide" x={side.x0} width={side.x1 - side.x0} {...attrs(S.portSide)} fill="var(--rd-panel)"></rect>
+    {Array.from({ length: strips }, (_, i) => (
+      <rect data-k={`ls${i}`} x={side.x0 + i * sw} width={sw + 0.6} {...attrs(S[`ls${i}`])}></rect>
+    ))}
+    <text x={side.x0} y={side.cy + side.grain + 26} font-size="12" fill="var(--rd-muted)">head end</text>
+    <text x={side.x1} y={side.cy + side.grain + 26} font-size="12" text-anchor="end" fill="var(--rd-muted)">aft end</text>
+    <text x={(side.x0 + side.x1) / 2} y={side.cy + side.grain + 26} font-size="12" text-anchor="middle" fill="var(--rd-muted)">node</text>
+    <text x={side.x0} y={side.cy - side.grain - 18} font-size="12" fill="var(--rd-muted)">propellant</text>
+
+    <line x1="460" y1="12" x2="460" y2="312" stroke="var(--rd-line)"></line>
+
+    <!-- right: the end section with the 1T mode -->
+    <circle cx={cross.cx} cy={cross.cy} r={cross.R} fill="var(--rd-propellant)" fill-opacity="0.5" stroke="var(--rd-steel)" stroke-width="6"></circle>
+    <circle data-k="portEnd" cx={cross.cx} cy={cross.cy} {...attrs(S.portEnd)} fill="var(--rd-panel)"></circle>
+    {Array.from({ length: sectors }, (_, j) => <path data-k={`ts${j}`} {...attrs(S[`ts${j}`])}></path>)}
+
+    <!-- the frequency axis -->
+    <rect x={X(band[0])} y={fax.y - 14} width={X(band[1]) - X(band[0])} height="14" fill="var(--rd-ok)" fill-opacity="0.25"></rect>
+    <text x={(X(band[0]) + X(band[1])) / 2} y={fax.y + 32} font-size="11.5" text-anchor="middle" fill="var(--rd-ok)">response band</text>
+    <line x1={fax.x0} y1={fax.y} x2={fax.x1} y2={fax.y} stroke="var(--rd-muted)"></line>
+    {[100, 1000, 10000].map((f) => <text x={X(f)} y={fax.y + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{f >= 1000 ? `${f / 1000} kHz` : `${f} Hz`}</text>)}
+    <line x1={X(f1L())} y1={fax.y - 16} x2={X(f1L())} y2={fax.y} stroke="var(--rd-ink)" stroke-width="2"></line>
+    <text x={X(f1L())} y={fax.y - 20} font-size="12" text-anchor="middle" fill="var(--rd-ink)">1L</text>
+    <g data-k="tMark" {...attrs(S.tMark)}>
+      <line x1="0" y1={fax.y - 16} x2="0" y2={fax.y} stroke="var(--rd-accent)" stroke-width="2.5"></line>
+      <text data-k="tLab" x="0" y={fax.y - 20} font-size="12" text-anchor="middle" fill="var(--rd-accent)">{S.tLab.text}</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Schematic. a = 1100 m/s, L = 1.5 m, the port diameters and the response band are for this example only. The
+    calculator on this page finds the modes of your motor.
+  </Fragment>
+</Explainer>

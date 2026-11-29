@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import GuardBand from '../../../components/GuardBand.astro';
 import TaylorGauges from '../../../components/TaylorGauges.astro';
 import GaugeCalc from '../../../components/GaugeCalc.astro';
+import TaylorPrinciple from '../../../components/TaylorPrinciple.astro';
 
 <div class="glance">
   <div><b>In one line</b>Each measurement has an uncertainty. Know how large it is, compare it with the tolerance, and agree before you measure who carries the risk at the limits.</div>
@@ -143,6 +144,8 @@ tell how near to a limit the part is.
 **Taylor's principle.** The GO gauge represents the mating part. It has the full form and the full length of the
 feature, so it checks the envelope: size and form together. The NOGO gauge checks one local size at a time, so it
 must be a two-point gauge (a flat pin or a snap gauge), and it is used in more than one direction.
+
+<TaylorPrinciple />
 
 **The gauge tolerances use part of the work tolerance.** The gauge-maker needs a tolerance, and a GO gauge wears, so it
 needs a wear allowance. If both are inside the work tolerance, a gauge in tolerance never accepts a bad part. But a

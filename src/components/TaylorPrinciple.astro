@@ -1,0 +1,77 @@
+---
+// Animation: Taylor's principle on a bent shaft whose local sizes are all good. Two-point measurements pass; the GO
+// ring (full form and length) does not; the NOGO two-point gauge does not pass; a straight shaft is accepted.
+// State: taylor() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { TAYLOR, taylor, attrs } from '../lib/explainers';
+
+const S = taylor([1, 1, 1, 1]);
+const { x0, x1, cy, r, clear, ringL } = TAYLOR;
+const steps = [
+  {
+    ms: TAYLOR.ms[0],
+    html: '<b>Measure two-point sizes.</b> A micrometer across the shaft reads a size within the limits at each place. But the shaft is bent.',
+  },
+  {
+    ms: TAYLOR.ms[1],
+    html: '<b>The GO ring gauge</b> has the full form and the full length of the mating part, so it checks size and form together: the envelope at MMC. It does not go over the bent shaft. Reject.',
+  },
+  {
+    ms: TAYLOR.ms[2],
+    html: '<b>The NOGO gauge</b> checks one local size at a time, so it is a two-point gauge, used in more than one direction. No local size is under the low limit, so it does not pass anywhere.',
+  },
+  {
+    ms: TAYLOR.ms[3],
+    html: '<b>A straight shaft</b> with the same sizes takes the GO ring over its full length, and the NOGO does not pass. Accept. This is Taylor\'s principle.',
+  },
+];
+---
+
+<Explainer name="taylor" title="Animation · Taylor's principle for limit gauges" steps={steps}>
+  <svg viewBox="0 0 860 300" role="img" aria-labelledby="ty-desc">
+    <desc id="ty-desc">
+      A straight shaft with a GO ring gauge that has passed over its full length. Earlier frames show the same shaft bent:
+      a micrometer reads good local sizes, but the GO ring jams after a short distance, and a NOGO two-point gauge does not
+      pass.
+    </desc>
+
+    <text data-k="stat" x="40" y="30" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="verdict" x="820" y="30" font-size="15" font-weight="600" text-anchor="end" {...attrs(S.verdict)}>{S.verdict.text}</text>
+
+    <polygon data-k="shaft" {...attrs(S.shaft)} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-steel)"></polygon>
+    <g data-k="env" {...attrs(S.env)} stroke="var(--rd-accent)" stroke-dasharray="6 4">
+      <line x1={x0} y1={cy - r - clear} x2={x1} y2={cy - r - clear}></line>
+      <line x1={x0} y1={cy + r + clear} x2={x1} y2={cy + r + clear}></line>
+      <text x={x1 + 8} y={cy + r + clear + 4} font-size="12" fill="var(--rd-accent)" stroke="none">envelope at MMC</text>
+    </g>
+    <text x={x0} y="262" font-size="12" fill="var(--rd-muted)">every local size of the shaft is in the limits</text>
+
+    <!-- the micrometer (two-point) -->
+    <g data-k="mic" {...attrs(S.mic)}>
+      <path d="M0,-39 V-62 H52 V62 H0 V39" fill="none" stroke="var(--rd-ink)" stroke-width="3"></path>
+      <rect x="-5" y="-39" width="10" height="9" fill="var(--rd-ink)"></rect>
+      <rect x="-5" y="30" width="10" height="9" fill="var(--rd-ink)"></rect>
+      <text x="58" y="4" font-size="12" fill="var(--rd-ok)" class="halo">in the limits</text>
+    </g>
+
+    <!-- the NOGO snap gauge (two-point, set at the low limit) -->
+    <g data-k="snap" {...attrs(S.snap)}>
+      <path d="M0,-38 V-60 H52 V60 H0 V38" fill="none" stroke="var(--rd-ink)" stroke-width="3"></path>
+      <rect x="-6" y="-38" width="12" height="8" fill="var(--rd-accent)"></rect>
+      <rect x="-6" y="30" width="12" height="8" fill="var(--rd-accent)"></rect>
+      <text x="58" y="-8" font-size="12" fill="var(--rd-ink)" class="halo">NOGO</text>
+      <text x="58" y="8" font-size="12" fill="var(--rd-ok)" class="halo">does not pass</text>
+    </g>
+
+    <!-- the GO ring gauge (full form, full length) -->
+    <g data-k="ring" {...attrs(S.ring)} stroke-width="2">
+      <rect x="0" y={-r - clear - 16} width={ringL} height="16" fill="var(--rd-steel)" fill-opacity="0.9"></rect>
+      <rect x="0" y={r + clear} width={ringL} height="16" fill="var(--rd-steel)" fill-opacity="0.9"></rect>
+      <text x={ringL / 2} y={-r - clear - 22} font-size="12" text-anchor="middle" fill="var(--rd-ink)" stroke="none">GO ring</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Schematic: the bend and the clearance are exaggerated. The GO gauge stands for the mating part; the NOGO gauge for
+    one local size.
+  </Fragment>
+</Explainer>
