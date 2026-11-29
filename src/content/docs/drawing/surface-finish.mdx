@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import SurfaceProfile from '../../../components/SurfaceProfile.astro';
 import SurfaceSymbol from '../../../components/SurfaceSymbol.astro';
 import SurfaceCalc from '../../../components/SurfaceCalc.astro';
+import SealLay from '../../../components/SealLay.astro';
 
 <div class="glance">
   <div><b>In one line</b>Specify the finish that the function needs, with a parameter that describes that function. Then make sure that the drawing tells the inspector how to measure it and how to accept it.</div>
@@ -144,6 +145,8 @@ A static O-ring fills the small valleys of the surface. Thus the typical limit i
 for gases. The **lay** is as important as the Ra. A circular lay on a face seal, or a lay around the bore of a radial
 seal, makes no path across the seal. A radial scratch is a leak path that Ra does not show, because one scratch has
 almost no effect on an average. Specify the lay, specify "no radial scratches", and inspect the face visually.
+
+<SealLay />
 
 ### Bearing seats and fits
 

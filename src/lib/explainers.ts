@@ -6,6 +6,8 @@ import { attrs, clamp01, ease, lerp, r2, seg, type State } from './explainer.ts'
 import { decay, P_ATM } from './leak.ts';
 import { grainAt, webOf, type Grain } from './massprops.ts';
 import { CLOSURE_HOLES, datumShift, patternCheck } from './datums.ts';
+import { arrheniusFit, kelvin, meanKineticTemperature } from './ageing.ts';
+import { gaussianFilter, makeProfile, roughnessParams } from './surface.ts';
 
 export { attrs };
 
@@ -3537,4 +3539,415 @@ export function shift(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift };
+// ---------------------------------------------------------------------------------------------------------------------
+// 32. The average temperature is the wrong average: the mean kinetic temperature (verify/storage-ageing)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the page: the illustrative seal tests give E_a with arrheniusFit() of src/lib/ageing.ts, and the
+// hot store is read each 3 hours over a typical day. Each reading holds for its 3 hours, as in the MKT formula. The rate
+// of ageing is exp[(E_a/R)(1/T_mean − 1/T)]: the rate against a store held at the mean of the readings.
+export const MKT = {
+  ms: [3600, 4400, 4600, 4600],
+  log: [12, 18, 24, 31, 38, 29, 21, 15], // °C, for the 3 hours from 00:00, 03:00, ...
+  tests: [
+    { t: 80, life: 1400 },
+    { t: 100, life: 330 },
+    { t: 120, life: 90 },
+  ],
+  temp: { x0: 64, x1: 504, y0: 160, y1: 50, tMin: 10, tMax: 40 }, // px; °C
+  rate: { y0: 296, k: 21 }, // px; px per unit of rate
+  cum: { x0: 640, x1: 830, y0: 296, y1: 80, max: 2 }, // px; days held at the mean
+};
+export type MktModel = {
+  ea: number;
+  mean: number;
+  mkt: number;
+  rates: number[];
+  total: number;
+  hotCold: number;
+  lifeMean: number;
+  lifeMkt: number;
+};
+let mkCache: MktModel | null = null;
+/** E_a from the tests; the mean and the MKT of the log; the rate of each reading against the rate at the mean; the
+ * ageing of one day, in days held at the mean; the rate at the hottest reading over the rate at the coldest; and the
+ * life (years) at the mean and at the MKT. */
+export const mktModel = (): MktModel => {
+  if (mkCache) return mkCache;
+  const fit = arrheniusFit(MKT.tests);
+  const { log } = MKT;
+  const mean = log.reduce((a, b) => a + b, 0) / log.length;
+  const rel = (c: number) => Math.exp(fit.B * (1 / kelvin(mean) - 1 / kelvin(c)));
+  const rates = log.map(rel);
+  const year = 24 * 365.25;
+  const tMkt = meanKineticTemperature(fit.eaKJ, log);
+  mkCache = {
+    ea: fit.eaKJ,
+    mean,
+    mkt: tMkt,
+    rates,
+    total: rates.reduce((a, b) => a + b, 0) / rates.length,
+    hotCold: rel(Math.max(...log)) / rel(Math.min(...log)),
+    lifeMean: fit.lifeAt(mean) / year,
+    lifeMkt: fit.lifeAt(tMkt) / year,
+  };
+  return mkCache;
+};
+/** The ageing (in days held at the mean) from 00:00 to the hour h. */
+export const mktAgeing = (h: number) =>
+  mktModel().rates.reduce((a, r, i) => a + (r * Math.max(0, Math.min(3, h - 3 * i))) / 24, 0);
+const mkX = (h: number) => MKT.temp.x0 + (h / 24) * (MKT.temp.x1 - MKT.temp.x0);
+const mkTY = (c: number) =>
+  MKT.temp.y0 - ((c - MKT.temp.tMin) / (MKT.temp.tMax - MKT.temp.tMin)) * (MKT.temp.y0 - MKT.temp.y1);
+const mkRY = (v: number) => MKT.rate.y0 - v * MKT.rate.k;
+const mkCX = (h: number) => MKT.cum.x0 + (h / 24) * (MKT.cum.x1 - MKT.cum.x0);
+const mkCY = (a: number) => MKT.cum.y0 - (a / MKT.cum.max) * (MKT.cum.y0 - MKT.cum.y1);
+export const mktPlot = { X: mkX, TY: mkTY, RY: mkRY, CX: mkCX, CY: mkCY };
+/** The temperature as drawn: each reading at the middle of its 3 hours, joined by straight lines. */
+const mkPts = (): [number, number][] => {
+  const { log } = MKT;
+  const wrap = (log[log.length - 1] + log[0]) / 2;
+  return [[0, wrap], ...log.map((c, i): [number, number] => [3 * i + 1.5, c]), [24, wrap]];
+};
+const mkTempAt = (h: number) => {
+  const pts = mkPts();
+  for (let i = 1; i < pts.length; i++) {
+    if (h <= pts[i][0]) {
+      const [h0, c0] = pts[i - 1];
+      const [h1, c1] = pts[i];
+      return c0 + ((c1 - c0) * (h - h0)) / (h1 - h0);
+    }
+  }
+  return pts[pts.length - 1][1];
+};
+const mkTempPath = (tau: number) => {
+  const pts = mkPts().filter(([h]) => h < tau);
+  return `M${[...pts, [tau, mkTempAt(tau)]].map(([h, c]) => `${r2(mkX(h))},${r2(mkTY(c))}`).join(' L')}`;
+};
+const mkCumPath = (tau: number, f: (h: number) => number) => {
+  const hs = [0, 3, 6, 9, 12, 15, 18, 21].filter((h) => h < tau);
+  return `M${[...hs, tau].map((h) => `${r2(mkCX(h))},${r2(mkCY(f(h)))}`).join(' L')}`;
+};
+const MK_TEXT = [
+  'A store that changes each day',
+  'The rate of ageing is exponential',
+  'The same mean, held constant, ages less',
+  'The MKT ages as much as the real store',
+];
+
+export function mkt(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const m = mktModel();
+  const { temp, rate, log } = MKT;
+  const tau0 = k === 0 ? 24 * seg(u, 0, 0.85) : 24;
+  const tau2 = k < 2 ? 0 : k === 2 ? 24 * seg(u, 0.05, 0.9) : 24;
+  const lift = k < 3 ? 0 : ease(seg(u, 0.05, 0.55)); // the constant store goes from the mean to the MKT
+  const cMkt = lerp(m.mean, m.mkt, lift);
+  const rMkt = lerp(1, m.total, lift);
+  const showMean = k === 0 ? r2(seg(u, 0.85, 1)) : 1;
+  const done3 = k === 3 ? r2(seg(u, 0.55, 0.7)) : 0;
+  const hotI = log.indexOf(Math.max(...log));
+  const coldI = log.indexOf(Math.min(...log));
+  let rd = '';
+  if (k === 0) rd = tau0 < 24 ? `${tau0.toFixed(1)} h · ${mkTempAt(tau0).toFixed(1)} °C` : `mean of the readings ${m.mean.toFixed(1)} °C`;
+  else if (k === 1) rd = `1 h at ${log[hotI]} °C ages as much as ${Math.round(m.hotCold)} h at ${log[coldI]} °C`;
+  else if (k === 2)
+    rd = tau2 < 24
+      ? `real store ${mktAgeing(tau2).toFixed(2)} · held at ${m.mean.toFixed(1)} °C ${(tau2 / 24).toFixed(2)}`
+      : `one day: ${m.total.toFixed(2)} days of the mean store, ${Math.round(100 * (m.total - 1))} % more`;
+  else rd = `MKT ${m.mkt.toFixed(1)} °C · life ${m.lifeMkt.toFixed(1)} years, not ${m.lifeMean.toFixed(1)}`;
+  const curOn = (k === 0 && tau0 > 0 && tau0 < 24) || (k === 2 && tau2 > 0 && tau2 < 24);
+  const curX = mkX(k === 2 ? tau2 : tau0);
+  const s: State = {
+    stat: { text: MK_TEXT[k] },
+    rd: { text: rd },
+    tLine: { d: mkTempPath(tau0) },
+    meanLine: { opacity: showMean },
+    meanLab: { opacity: showMean },
+    mktLine: { y1: r2(mkTY(cMkt)), y2: r2(mkTY(cMkt)), opacity: k === 3 ? 1 : 0 },
+    mktLab: { y: r2(mkTY(m.mkt) - 5), opacity: done3 },
+    cur: { x1: r2(curX), x2: r2(curX), y1: k === 2 ? r2(mkRY(4.6)) : temp.y1, y2: k === 2 ? rate.y0 : temp.y0, opacity: curOn ? 1 : 0 },
+    r1Line: { opacity: k >= 1 ? 1 : 0 },
+    r1Lab: { opacity: k >= 1 ? 1 : 0 },
+    rMLine: { y1: r2(mkRY(rMkt)), y2: r2(mkRY(rMkt)), opacity: k === 3 ? 1 : 0 },
+    rMLab: { y: r2(mkRY(m.total) - 5), opacity: done3 },
+    cumReal: { d: mkCumPath(tau2, mktAgeing) },
+    cumMean: { d: mkCumPath(tau2, (h) => h / 24) },
+    cumMkt: { d: `M${mkCX(0)},${mkCY(0)} L${mkCX(24)},${r2(mkCY(rMkt))}`, opacity: k === 3 ? 1 : 0 },
+    headR: { cx: r2(mkCX(tau2)), cy: r2(mkCY(mktAgeing(tau2))), opacity: k === 2 && tau2 > 0 && tau2 < 24 ? 1 : 0 },
+    headM: { cx: r2(mkCX(tau2)), cy: r2(mkCY(tau2 / 24)), opacity: k === 2 && tau2 > 0 && tau2 < 24 ? 1 : 0 },
+    endR: { opacity: tau2 >= 24 ? 1 : 0 },
+    endM: { opacity: tau2 >= 24 ? 1 : 0 },
+    lgMkt: { opacity: k === 3 ? 1 : 0 },
+  };
+  log.forEach((c, i) => {
+    s[`td${i}`] = { opacity: r2(clamp01((tau0 - (3 * i + 1.5)) / 0.6)) };
+    const grow = k === 0 ? 0 : k === 1 ? ease(seg(u, 0.07 * i, 0.07 * i + 0.4)) : 1;
+    const h = m.rates[i] * grow * rate.k;
+    s[`rb${i}`] = { y: r2(rate.y0 - h), height: r2(h) };
+  });
+  const lab = (i: number) => (k === 0 ? 0 : k === 1 ? r2(seg(u, 0.07 * i + 0.4, 0.07 * i + 0.5)) : 1);
+  s.hotLab = { opacity: lab(hotI) };
+  s.coldLab = { opacity: lab(coldI) };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 33. Ra does not see a radial scratch on a seal face (drawing/surface-finish)
+// ---------------------------------------------------------------------------------------------------------------------
+// A 5 mm square of a face-seal land, finish-faced with the feed (0.08 mm/rev) and the 0.8 mm nose radius of the worked
+// example, so the lay is circular. makeProfile(), gaussianFilter() and roughnessParams() of src/lib/surface.ts give the
+// roughness profiles over 4 mm with a 0.8 mm cutoff: across the lay (the radial trace), and along the lay across a
+// radial scratch, 5 µm deep and 0.06 mm wide (illustrative). In the square, up is radially outward.
+export const LAY = {
+  ms: [4400, 4000, 4600, 4600],
+  feed: 0.08, // mm/rev
+  nose: 0.8, // mm
+  lc: 0.8, // mm: the cutoff
+  dx: 0.0005, // mm
+  len: 4, // mm: the evaluation length
+  limit: 0.4, // µm: Ra max on the drawing
+  scratch: { depth: 5, width: 0.06, at: 3.0 }, // µm; mm; mm from the left edge of the square
+  along: { rq: 0.04, corr: 0.02, at: 2.5 }, // µm; mm; mm from the inner edge: the trace along the lay
+  radialAt: 1.6, // mm from the left edge: the radial trace
+  band: [1.6, 3.4] as [number, number], // mm from the inner edge: the contact of the O-ring
+  sq: { x0: 40, y0: 296, k: 46, mm: 5 }, // px: the left edge and the inner edge of the square; px per mm
+  tr: { x0: 340, x1: 830, yA: 124, yB: 202, kz: 18 }, // px: the traces; px per µm of height
+};
+export type LayTrace = { z: number[]; Ra: number; Rt: number };
+let lyCache: { across: LayTrace; along: LayTrace; scratched: LayTrace } | null = null;
+const lyTrace = (raw: Float64Array): LayTrace => {
+  const { dx, lc } = LAY;
+  const r = gaussianFilter(raw, dx, lc).roughness;
+  const q = roughnessParams(r, dx, lc);
+  const n = 800;
+  return { z: Array.from({ length: n + 1 }, (_, i) => r[Math.round((i / n) * (r.length - 1))]), Ra: q.Ra, Rt: q.Rt };
+};
+/** The three roughness profiles, each sampled at 801 points over the evaluation length, with their Ra and Rt (µm). */
+export const layModel = () => {
+  if (lyCache) return lyCache;
+  const { dx, lc, len, feed, nose, along, scratch, sq } = LAY;
+  const length = len + 2 * lc;
+  const across = makeProfile({ kind: 'turned', feed, nose, length, dx, seed: 1 });
+  const base = makeProfile({ kind: 'ground', rq: along.rq, corr: along.corr, length, dx, seed: 4 });
+  // the trace along the lay starts (sq.mm − len)/2 from the left edge, after one cutoff of run-up
+  const xs = lc + scratch.at - (sq.mm - len) / 2;
+  const cut = Float64Array.from(base, (v, i) => {
+    const w = Math.abs(i * dx - xs) / (scratch.width / 2);
+    return v - (w < 1 ? scratch.depth * (1 - w * w) : 0);
+  });
+  lyCache = { across: lyTrace(across), along: lyTrace(base), scratched: lyTrace(cut) };
+  return lyCache;
+};
+const lyX = (mm: number) => LAY.sq.x0 + mm * LAY.sq.k;
+const lyY = (mm: number) => LAY.sq.y0 - mm * LAY.sq.k;
+const lyTX = (f: number) => LAY.tr.x0 + f * (LAY.tr.x1 - LAY.tr.x0);
+export const layPlot = { X: lyX, Y: lyY, TX: lyTX };
+/** The trace drawn up to the fraction f of its length. */
+const lyPath = (z: number[], y0: number, f: number) => {
+  const n = z.length - 1;
+  const j = Math.floor(f * n);
+  const pts: string[] = [];
+  for (let i = 0; i <= j; i++) pts.push(`${r2(lyTX(i / n))},${r2(y0 - z[i] * LAY.tr.kz)}`);
+  if (j < n && f * n > j) {
+    const t = f * n - j;
+    pts.push(`${r2(lyTX(f))},${r2(y0 - lerp(z[j], z[j + 1], t) * LAY.tr.kz)}`);
+  }
+  return `M${pts.join(' L')}`;
+};
+const LY_TEXT = ['Across the lay', 'The lay runs around the seal', 'A radial scratch', 'Only a trace along the lay crosses it'];
+export const LAY_DOTS = 8;
+
+export function lay(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const md = layModel();
+  const { tr, band, scratch, along, radialAt, sq, limit, len } = LAY;
+  const fA = k === 0 ? seg(u, 0, 0.85) : 1;
+  const fB = k < 3 ? 0 : seg(u, 0, 0.75);
+  const off = (sq.mm - len) / 2;
+  const grow = k < 2 ? 0 : k === 2 ? ease(seg(u, 0, 0.35)) : 1;
+  const ra = md.across.Ra.toFixed(2);
+  const rt = md.across.Rt.toFixed(1);
+  let rd = '';
+  if (k === 0) rd = fA < 1 ? `radial trace · ${(len * fA).toFixed(1)} mm` : `Ra ${ra} µm · Rt ${rt} µm · limit Ra ${limit}: pass`;
+  else if (k === 1) rd = 'no valley crosses the O-ring: no path to the outside';
+  else if (k === 2) rd = `radial trace: Ra ${ra} µm, pass · the scratch is a path across the seal`;
+  else
+    rd = fB < 1
+      ? `trace along the lay · ${(len * fB).toFixed(1)} mm`
+      : `along the lay: Ra ${md.scratched.Ra.toFixed(2)} µm · Rt ${md.scratched.Rt.toFixed(1)} µm`;
+  const styOn = (k === 0 && fA < 1) || (k === 3 && fB > 0 && fB < 1);
+  const sty = k === 3 ? [lyX(off + len * fB), lyY(along.at)] : [lyX(radialAt), lyY(off + len * fA)];
+  const s: State = {
+    stat: { text: LY_TEXT[k] },
+    rd: { text: rd },
+    trA: { d: lyPath(md.across.z, tr.yA, fA) },
+    trALab: { opacity: fA >= 1 ? 1 : 0 },
+    trB: { d: lyPath(md.scratched.z, tr.yB, fB), opacity: k === 3 ? 1 : 0 },
+    trBName: { opacity: k === 3 ? 1 : 0 },
+    trBLab: { opacity: fB >= 1 ? 1 : 0 },
+    rTrace: { y2: r2(lyY(off + len * fA)) },
+    aTrace: { x2: r2(lyX(off + len * fB)), opacity: k === 3 ? 1 : 0 },
+    aName: { opacity: k === 3 ? 1 : 0 },
+    stylus: { transform: `translate(${r2(sty[0])} ${r2(sty[1])})`, opacity: styOn ? 1 : 0 },
+    scr: { y2: r2(lyY(sq.mm * grow)), opacity: k >= 2 ? 1 : 0 },
+    scrLab: { opacity: k >= 2 ? r2(seg(grow, 0.8, 1)) : 0 },
+  };
+  for (let i = 0; i < LAY_DOTS; i++) {
+    let x = lyX(0.3 + 0.62 * i);
+    let y = lyY(0.1);
+    let o = 0;
+    if (k === 1) {
+      // into the valleys inside the O-ring, then along them: the ridges under the O-ring stop the gas
+      const rise = ease(seg(u, 0.04 * i, 0.04 * i + 0.45));
+      y = lyY(lerp(0.1, band[0] - 0.14, rise));
+      x += (i % 2 ? 1 : -1) * 12 * ease(seg(u, 0.55, 1));
+      o = r2(seg(u, 0.04 * i, 0.04 * i + 0.1));
+    } else if (k >= 2) {
+      const flow = k === 2 ? 1.2 * seg(u, 0.38, 1) : 1.2 + 1.2 * u;
+      if (k === 2 && u < 0.38) {
+        // still in the valleys until the scratch is there
+        x += (i % 2 ? 1 : -1) * 12;
+        y = lyY(band[0] - 0.14);
+        o = r2(1 - seg(u, 0.28, 0.36));
+      } else {
+        const ph = frac(i / LAY_DOTS + flow);
+        x = lyX(scratch.at);
+        y = lyY(0.05 + (sq.mm - 0.1) * ph);
+        o = r2(Math.min(1, ph / 0.08, (1 - ph) / 0.08) * (k === 2 ? seg(u, 0.38, 0.48) : 1));
+      }
+    }
+    s[`gd${i}`] = { cx: r2(x), cy: r2(y), opacity: clamp01(o) };
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 34. A strain gauge reads the mean over its grid (verify/test-correlation)
+// ---------------------------------------------------------------------------------------------------------------------
+// The land of the 300 mm case next to a stiff ring (section 26: a 3.5 mm land over 35 mm, then the 1.37 mm wall), per
+// MPa of pressure. edgeRing() gives the growth and its derivatives. The axial strain on the outer surface is the
+// membrane strain plus the bending strain. A gauge reads the mean of that strain over its grid (Simpson's rule); the
+// test is taken to have no other errors.
+export const GRID = {
+  ms: [3600, 4200, 5200, 4600],
+  xMax: 30, // mm of the land in the picture
+  gap: 1.0, // mm from the ring to the start of the grid: the fillet and the carrier
+  long: 6.4, // mm
+  short: 3.2, // mm
+  move: 2.0, // mm
+  plan: { x0: 120, x1: 800, y0: 66, y1: 122 }, // px: the outer surface, seen from outside
+  plot: { y0: 300, y1: 160, vMin: -260, vMax: 40 }, // px; µε per MPa
+};
+let ggField: EdgeField | null = null;
+const ggF = () => (ggField ??= edgeRing(EDGE.land.t, EDGE.land.L, 1));
+/** The axial strain (µε per MPa of pressure) on the outer surface, x mm from the ring. */
+export const gridStrain = (x: number) => {
+  const { w, t } = ggF()(x);
+  const { E, nu, r } = EDGE;
+  const sx = r / (2 * t);
+  const sb = (6 * -egD(t) * w[2]) / (t * t);
+  const sth = (E * w[0]) / r + nu * sx;
+  return ((sx + sb - nu * (sth + nu * sb)) / E) * 1e6;
+};
+/** The reading of a gauge with its grid from a to b (mm): the mean of the strain over the grid. */
+export const gridRead = (a: number, b: number) => {
+  const n = 200;
+  let s = 0;
+  for (let i = 0; i <= n; i++) s += (i === 0 || i === n ? 1 : i % 2 ? 4 : 2) * gridStrain(a + ((b - a) * i) / n);
+  return s / (3 * n);
+};
+const ggX = (x: number) => GRID.plan.x0 + (x / GRID.xMax) * (GRID.plan.x1 - GRID.plan.x0);
+const ggY = (v: number) =>
+  GRID.plot.y0 - ((v - GRID.plot.vMin) / (GRID.plot.vMax - GRID.plot.vMin)) * (GRID.plot.y0 - GRID.plot.y1);
+export const gridPlot = { X: ggX, Y: ggY };
+/** A strain as drawn: a whole number with a true minus sign. */
+export const ggNum = (v: number) => {
+  const n = Math.round(v);
+  return n < 0 ? `−${-n}` : `${n}`;
+};
+/** Where the grid is: its start (mm from the ring) and its length. */
+export const gridStage = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { gap, long, short, move } = GRID;
+  let a = gap;
+  let L = long;
+  if (k === 2) {
+    const m1 = ease(seg(u, 0, 0.4));
+    const m2 = ease(seg(u, 0.55, 0.95));
+    a = lerp(gap + move * m1, gap, m2);
+    L = lerp(long, short, m2);
+  } else if (k === 3) {
+    L = lerp(short, long, ease(seg(u, 0, 0.3)));
+  }
+  return { k, u, a, L };
+};
+const GG_TEXT = ['The strain next to a stiff ring', 'A gauge reads its mean', 'In a gradient, the place and the size count', 'Read the model in the same way'];
+
+export function grid(p: number[]): State {
+  const { k, u, a, L } = gridStage(p);
+  const { xMax } = GRID;
+  const b = a + L;
+  const xs = k === 0 ? xMax * seg(u, 0, 0.85) : xMax;
+  const n = Math.max(1, Math.round(xs / 0.2));
+  const curve = `M${Array.from({ length: n + 1 }, (_, i) => {
+    const x = (xs * i) / n;
+    return `${r2(ggX(x))},${r2(ggY(gridStrain(x)))}`;
+  }).join(' L')}`;
+  const peak = gridStrain(0);
+  const read = gridRead(a, b);
+  const area = `M${r2(ggX(a))},${r2(ggY(0))} L${Array.from({ length: 41 }, (_, i) => {
+    const x = a + (L * i) / 40;
+    return `${r2(ggX(x))},${r2(ggY(gridStrain(x)))}`;
+  }).join(' L')} L${r2(ggX(b))},${r2(ggY(0))} Z`;
+  const gOn = k >= 1 ? (k === 1 ? r2(seg(u, 0, 0.2)) : 1) : 0;
+  const aOn = k >= 1 ? (k === 1 ? r2(seg(u, 0.25, 0.5)) : 1) : 0;
+  const slide = k === 3 ? ease(seg(u, 0.35, 0.8)) : 0;
+  const mx = lerp(0, (a + b) / 2, slide);
+  const mv = lerp(peak, read, slide);
+  // the serpentine grid along the axis
+  const rows = 6;
+  const ys = Array.from({ length: rows }, (_, j) => 82 + j * 4.8);
+  const serp = ys
+    .map((y, j) => (j % 2 ? `${r2(ggX(b))},${r2(y)} L${r2(ggX(a))},${r2(y)}` : `${r2(ggX(a))},${r2(y)} L${r2(ggX(b))},${r2(y)}`))
+    .join(' L');
+  let rd = '';
+  if (k === 0) rd = `model peak ${ggNum(peak)} µε per MPa, at the ring`;
+  else if (k < 3)
+    rd = `${L.toFixed(1)} mm grid at ${a.toFixed(1)}–${b.toFixed(1)} mm · reads ${ggNum(read)} · test/model ${(read / peak).toFixed(2)}`;
+  else
+    rd = slide < 1
+      ? `gauge ${ggNum(read)} · model ${ggNum(mv)} · test/model ${(read / mv).toFixed(2)}`
+      : `gauge ${ggNum(read)} · model over the grid ${ggNum(read)} · test/model 1.00`;
+  return {
+    stat: { text: GG_TEXT[k] },
+    rd: { text: rd },
+    curve: { d: curve },
+    pk: { cx: r2(ggX(mx)), cy: r2(ggY(mv)), opacity: k === 0 ? r2(seg(u, 0, 0.1)) : 1 },
+    pkLab: {
+      x: r2(ggX(0) + 8),
+      y: r2(ggY(peak) + 16),
+      text: `model peak ${ggNum(peak)}`,
+      opacity: k === 0 ? r2(seg(u, 0, 0.1)) : k === 3 ? r2(1 - seg(slide, 0, 0.3)) : 1,
+    },
+    modLab: {
+      x: r2(ggX(b) + 6),
+      y: r2(ggY(read) + 18),
+      text: `model over the grid ${ggNum(read)}`,
+      opacity: k === 3 ? r2(seg(slide, 0.7, 1)) : 0,
+    },
+    car: { x: r2(ggX(a - 0.7)), width: r2(ggX(b + 0.7) - ggX(a - 0.7)), opacity: gOn },
+    serp: { d: `M${serp}`, opacity: gOn },
+    gLab: { x: r2(ggX((a + b) / 2)), text: `${L.toFixed(1)} mm grid`, opacity: gOn },
+    // the ends of the grid, down to the curve
+    gL: { x1: r2(ggX(a)), x2: r2(ggX(a)), y2: r2(ggY(gridStrain(a))), opacity: aOn },
+    gR: { x1: r2(ggX(b)), x2: r2(ggX(b)), y2: r2(ggY(gridStrain(b))), opacity: aOn },
+    area: { d: area, opacity: aOn },
+    avg: { x1: r2(ggX(a)), x2: r2(ggX(b)), y1: r2(ggY(read)), y2: r2(ggY(read)), opacity: aOn },
+    avgLab: { x: r2(ggX(b) + 6), y: r2(ggY(read) + 4), text: `gauge reads ${ggNum(read)}`, opacity: aOn },
+  };
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid };

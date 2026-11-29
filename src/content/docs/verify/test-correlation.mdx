@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import CorrelationFigure from '../../../components/CorrelationFigure.astro';
 import CorrelCalc from '../../../components/CorrelCalc.astro';
+import GaugeGrid from '../../../components/GaugeGrid.astro';
 
 <div class="glance">
   <div><b>In one line</b>Correlation asks if the errors of the model are small, and if they are small for the correct reason. Only then can you use the model where there were no gauges.</div>
@@ -57,7 +58,7 @@ Compare each gauge as a ratio, $\varepsilon_{test}/\varepsilon_{model}$, and the
 
 The acceptance criterion comes from your programme. It must be wider than the resolution of the gauges. A reading has
 errors from the gauge-factor tolerance, transverse sensitivity, misalignment, position in a gradient and the
-instrumentation. Two of these errors need care:
+instrumentation. Three of these errors need care:
 
 - **Transverse sensitivity** is important where the strain across the gauge is large. An axial gauge on a pressurised
   case has four times its own strain across it. The error is systematic, and you can correct it with the other readings
@@ -65,6 +66,10 @@ instrumentation. Two of these errors need care:
 - **Misalignment** is almost not important along a principal direction (the error is second order). It is very
   important at 45° to a principal direction (first order). Hoop and axial gauges on a cylinder are tolerant of
   misalignment. Shear gauges are not.
+- **Position in a gradient** is important near rings, joints, bosses and welds. The gauge reads the mean of the strain
+  over its grid, and a small change of position changes the reading. Read the model over the same grid.
+
+<GaugeGrid />
 
 ## Modal correlation: frequencies and shapes
 

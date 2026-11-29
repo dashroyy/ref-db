@@ -1,0 +1,124 @@
+---
+// Animation: why the mean temperature of a store is the wrong average. The hot store of the worked example, read each
+// 3 hours; the rate of ageing of each reading against a store held at the mean; the ageing added up through the day;
+// and the mean kinetic temperature, the constant temperature that ages as much. State: mkt() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { MKT, mkt, mktModel, mktPlot, attrs } from '../lib/explainers';
+
+const S = mkt([1, 1, 1, 1]);
+const m = mktModel();
+const { X, TY, RY, CX, CY } = mktPlot;
+const { temp, rate, cum, log } = MKT;
+const hot = log.indexOf(Math.max(...log));
+const cold = log.indexOf(Math.min(...log));
+const bw = X(3) - X(0);
+const steps = [
+  {
+    ms: MKT.ms[0],
+    html: `<b>A store that changes between ${log[cold]} °C and ${log[hot]} °C each day.</b> This is the hot store of the worked example, read each 3 hours. The mean of the readings is ${m.mean.toFixed(1)} °C. A store held at ${m.mean.toFixed(1)} °C has the same mean, but it does not age the hardware at the same rate.`,
+  },
+  {
+    ms: MKT.ms[1],
+    html: `<b>The rate of ageing is exponential.</b> With E<sub>a</sub> = ${m.ea.toFixed(1)} kJ/mol, the 3 hours at ${log[hot]} °C age the seal ${m.rates[hot].toFixed(2)} times as fast as a store at ${m.mean.toFixed(1)} °C. The 3 hours at ${log[cold]} °C age it ${m.rates[cold].toFixed(2)} times as fast. The hot hours add much more than the cold hours save: one hour at ${log[hot]} °C ages as much as ${Math.round(m.hotCold)} hours at ${log[cold]} °C.`,
+  },
+  {
+    ms: MKT.ms[2],
+    html: `<b>The same mean, held constant, ages less.</b> Add up the ageing through the day. One day in the real store ages the seal as much as ${m.total.toFixed(2)} days in a store held at ${m.mean.toFixed(1)} °C: ${Math.round(100 * (m.total - 1))} % more. A life calculated at the mean is too long.`,
+  },
+  {
+    ms: MKT.ms[3],
+    html: `<b>The MKT ages as much as the real store.</b> Its rate is the mean height of the bars, which is the rate at ${m.mkt.toFixed(1)} °C. The life of the seal in this store is ${m.lifeMkt.toFixed(1)} years, not the ${m.lifeMean.toFixed(1)} years of the mean. You cannot calculate the MKT without a temperature log, so require a log in the storage specification.`,
+  },
+];
+---
+
+<Explainer name="mkt" title="Animation · why the mean temperature is the wrong average" steps={steps}>
+  <svg viewBox="0 0 860 340" role="img" aria-labelledby="mk-desc">
+    <desc id="mk-desc">
+      The temperature of a store through one day, read each 3 hours, from {log[cold]} to {log[hot]} degrees Celsius,
+      with a mean of {m.mean.toFixed(1)}. Below it, the rate of ageing of each 3 hours against a store held at the mean:
+      {m.rates[hot].toFixed(2)} times at {log[hot]} degrees and {m.rates[cold].toFixed(2)} times at {log[cold]} degrees.
+      At the right, the ageing added up through the day: the real store ages {m.total.toFixed(2)} days for each day of
+      the store held at the mean. The mean kinetic temperature, {m.mkt.toFixed(1)} degrees, ages as much as the real
+      store, and gives a life of {m.lifeMkt.toFixed(1)} years, not {m.lifeMean.toFixed(1)}.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the temperature through the day -->
+    <text x={temp.x0} y="42" font-size="12" fill="var(--rd-ink)">store temperature, °C</text>
+    {[20, 30, 40].map((v) => (
+      <line x1={temp.x0} y1={TY(v)} x2={temp.x1} y2={TY(v)} stroke="var(--rd-line)" stroke-opacity="0.6" stroke-dasharray="2 4"></line>
+    ))}
+    {[10, 20, 30, 40].map((v) => (
+      <text x={temp.x0 - 6} y={TY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+    ))}
+    <line x1={temp.x0} y1={temp.y0} x2={temp.x1} y2={temp.y0} stroke="var(--rd-line)"></line>
+    <line x1={temp.x0} y1={temp.y1} x2={temp.x0} y2={temp.y0} stroke="var(--rd-line)"></line>
+    <line data-k="meanLine" x1={temp.x0} y1={TY(m.mean)} x2={temp.x1} y2={TY(m.mean)} stroke="var(--rd-muted)" stroke-width="1.4" stroke-dasharray="6 4" {...attrs(S.meanLine)}></line>
+    <text data-k="meanLab" x={temp.x1 + 6} y={TY(m.mean) + 12} font-size="11.5" fill="var(--rd-muted)" {...attrs(S.meanLab)}>mean {m.mean.toFixed(1)} °C</text>
+    <line data-k="mktLine" x1={temp.x0} x2={temp.x1} stroke="var(--rd-blue)" stroke-width="1.8" {...attrs(S.mktLine)}></line>
+    <text data-k="mktLab" x={temp.x1 + 6} font-size="11.5" fill="var(--rd-blue)" {...attrs(S.mktLab)}>MKT {m.mkt.toFixed(1)} °C</text>
+    <path data-k="tLine" d={S.tLine.d} fill="none" stroke="var(--rd-accent)" stroke-width="2.2" stroke-linejoin="round"></path>
+    {log.map((c, i) => (
+      <circle data-k={`td${i}`} cx={X(3 * i + 1.5)} cy={TY(c)} r="3.5" fill="var(--rd-accent)" {...attrs(S[`td${i}`])}></circle>
+    ))}
+
+    <!-- the rate of ageing of each 3 hours -->
+    <text x={temp.x0} y="180" font-size="12" fill="var(--rd-ink)">rate of ageing, against a store held at {m.mean.toFixed(1)} °C</text>
+    {[0, 1, 2, 3, 4].map((v) => (
+      <text x={temp.x0 - 6} y={RY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+    ))}
+    {log.map((_, i) => (
+      <rect data-k={`rb${i}`} x={X(3 * i) + 3} width={bw - 6} fill="var(--rd-warn)" fill-opacity="0.75" {...attrs(S[`rb${i}`])}></rect>
+    ))}
+    <line x1={temp.x0} y1={rate.y0} x2={temp.x1} y2={rate.y0} stroke="var(--rd-line)"></line>
+    <line x1={temp.x0} y1={RY(4.6)} x2={temp.x0} y2={rate.y0} stroke="var(--rd-line)"></line>
+    <text data-k="hotLab" x={X(3 * hot + 1.5)} y={RY(m.rates[hot]) - 5} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.hotLab)}>{m.rates[hot].toFixed(2)}</text>
+    <text data-k="coldLab" x={X(3 * cold + 1.5)} y={RY(m.rates[cold]) - 5} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.coldLab)}>{m.rates[cold].toFixed(2)}</text>
+    <line data-k="r1Line" x1={temp.x0} y1={RY(1)} x2={temp.x1} y2={RY(1)} stroke="var(--rd-muted)" stroke-width="1.4" stroke-dasharray="6 4" {...attrs(S.r1Line)}></line>
+    <text data-k="r1Lab" x={temp.x1 + 6} y={RY(1) + 13} font-size="11.5" fill="var(--rd-muted)" {...attrs(S.r1Lab)}>{m.mean.toFixed(1)} °C</text>
+    <line data-k="rMLine" x1={temp.x0} x2={temp.x1} stroke="var(--rd-blue)" stroke-width="1.8" {...attrs(S.rMLine)}></line>
+    <text data-k="rMLab" x={temp.x1 + 6} font-size="11.5" fill="var(--rd-blue)" {...attrs(S.rMLab)}>{m.mkt.toFixed(1)} °C (MKT)</text>
+    <line data-k="cur" stroke="var(--rd-ink)" stroke-width="1" stroke-dasharray="3 3" {...attrs(S.cur)}></line>
+    {[0, 6, 12, 18, 24].map((h) => (
+      <text x={X(h)} y={rate.y0 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{h}</text>
+    ))}
+    <text x={(temp.x0 + temp.x1) / 2} y={rate.y0 + 32} font-size="12" text-anchor="middle" fill="var(--rd-ink)">time of day, h</text>
+
+    <!-- the ageing added up through the day -->
+    <text x={cum.x0} y="42" font-size="12" fill="var(--rd-ink)">ageing from 00:00, in days</text>
+    <text x={cum.x0} y="56" font-size="12" fill="var(--rd-ink)">of the store at {m.mean.toFixed(1)} °C</text>
+    <line x1={cum.x0} y1={CY(1)} x2={cum.x1} y2={CY(1)} stroke="var(--rd-line)" stroke-opacity="0.6" stroke-dasharray="2 4"></line>
+    {[0, 0.5, 1, 1.5, 2].map((v) => (
+      <text x={cum.x0 - 6} y={CY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v.toFixed(1)}</text>
+    ))}
+    <line x1={cum.x0} y1={cum.y0} x2={cum.x1} y2={cum.y0} stroke="var(--rd-line)"></line>
+    <line x1={cum.x0} y1={cum.y1} x2={cum.x0} y2={cum.y0} stroke="var(--rd-line)"></line>
+    {[0, 12, 24].map((h) => (
+      <text x={CX(h)} y={cum.y0 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{h}</text>
+    ))}
+    <text x={(cum.x0 + cum.x1) / 2} y={cum.y0 + 32} font-size="12" text-anchor="middle" fill="var(--rd-ink)">time of day, h</text>
+    <path data-k="cumMean" d={S.cumMean.d} fill="none" stroke="var(--rd-muted)" stroke-width="1.8" stroke-dasharray="6 4"></path>
+    <path data-k="cumMkt" d={S.cumMkt.d} fill="none" stroke="var(--rd-blue)" stroke-width="1.8" {...attrs(S.cumMkt)}></path>
+    <path data-k="cumReal" d={S.cumReal.d} fill="none" stroke="var(--rd-accent)" stroke-width="2.2" stroke-linejoin="round"></path>
+    <circle data-k="headM" r="3.5" fill="var(--rd-muted)" {...attrs(S.headM)}></circle>
+    <circle data-k="headR" r="3.5" fill="var(--rd-accent)" {...attrs(S.headR)}></circle>
+    <text data-k="endR" class="halo" x={cum.x1 - 2} y={CY(m.total) - 8} font-size="11.5" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.endR)}>{m.total.toFixed(2)}</text>
+    <text data-k="endM" class="halo" x={cum.x1 - 2} y={CY(1) - 8} font-size="11.5" text-anchor="end" fill="var(--rd-muted)" {...attrs(S.endM)}>1.00</text>
+    <line x1={cum.x0 + 8} y1="88" x2={cum.x0 + 24} y2="88" stroke="var(--rd-accent)" stroke-width="2.2"></line>
+    <text x={cum.x0 + 30} y="92" font-size="11.5" fill="var(--rd-ink)">the real store</text>
+    <line x1={cum.x0 + 8} y1="104" x2={cum.x0 + 24} y2="104" stroke="var(--rd-muted)" stroke-width="1.8" stroke-dasharray="6 4"></line>
+    <text x={cum.x0 + 30} y="108" font-size="11.5" fill="var(--rd-ink)">held at the mean</text>
+    <g data-k="lgMkt" {...attrs(S.lgMkt)}>
+      <line x1={cum.x0 + 8} y1="120" x2={cum.x0 + 24} y2="120" stroke="var(--rd-blue)" stroke-width="1.8"></line>
+      <text x={cum.x0 + 30} y="124" font-size="11.5" fill="var(--rd-ink)">held at the MKT</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The worked example of this page: the illustrative seal tests (E<sub>a</sub> = {m.ea.toFixed(1)} kJ/mol from the
+    fit) and the hot store, read each 3 hours over a typical day. Each bar is the rate of ageing during its 3 hours,
+    against a store held at the mean of {m.mean.toFixed(1)} °C.
+  </Fragment>
+</Explainer>

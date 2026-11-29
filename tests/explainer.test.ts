@@ -14,6 +14,9 @@ import { EDGE, LEAK, HARDEN, edge, leak, harden, edgeRing, edgeDome, edgePeak, e
 import { leakResult, leakP, leakGas, leakAllowDrop, hardenBar, hardenCct, hardenFrac } from '../src/lib/explainers.ts';
 import { HEAD, SLIVER, SHIFT, SHIFT_NAMED, head, sliver, shift, headAt, headGrowth, headCylGrowth } from '../src/lib/explainers.ts';
 import { sliverAt, sliverCurve, shiftResult, shiftRoom, shiftDot } from '../src/lib/explainers.ts';
+import { MKT, LAY, LAY_DOTS, GRID, mkt, lay, grid, mktModel, mktAgeing, layModel, gridStrain, gridRead, ggNum } from '../src/lib/explainers.ts';
+import { R, kelvin } from '../src/lib/ageing.ts';
+import { turnedRoughness } from '../src/lib/surface.ts';
 import { rainflow } from '../src/lib/duty.ts';
 import { bondedOverlap } from '../src/lib/expansion.ts';
 import { webOf } from '../src/lib/massprops.ts';
@@ -51,6 +54,9 @@ const MS = {
   head: HEAD.ms,
   sliver: SLIVER.ms,
   shift: SHIFT.ms,
+  mkt: MKT.ms,
+  lay: LAY.ms,
+  grid: GRID.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -84,6 +90,9 @@ const FILES = {
   head: 'DomeKnuckle',
   sliver: 'BoreSliver',
   shift: 'DatumShift',
+  mkt: 'MktAgeing',
+  lay: 'SealLay',
+  grid: 'GaugeGrid',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -842,4 +851,71 @@ test('datum shift: three holes fail in the fixed frame; the pattern moved within
   assert.deepEqual(CLOSURE_HOLES[29], { dx: 0.126, dy: -0.091, size: 11.02 });
   assert.equal(shift([1, 1, 1, 1]).rd.text, 'shift (0.042, −0.015) mm · 0 of 30 outside · worst 87 %');
   assert.equal(shift([1, 0, 0, 0]).rd.text, 'held to the axis of the pilot · 3 of 30 outside · worst 103 %');
+});
+
+test('mkt: the hot store ages 44 % faster than its mean; the MKT and the lives of the worked example', () => {
+  const m = mktModel();
+  assert.ok(Math.abs(m.ea - 79.2) < 0.05);
+  assert.equal(m.mean, 23.5);
+  assert.equal(m.mkt.toFixed(1), '26.9');
+  assert.ok(m.mkt >= m.mean);
+  // the MKT is the constant temperature with the same total ageing: its rate is the mean of the rates
+  const B = (m.ea * 1000) / R;
+  assert.ok(Math.abs(Math.exp(B * (1 / kelvin(m.mean) - 1 / kelvin(m.mkt))) - m.total) < 1e-9);
+  assert.equal(Math.round(m.hotCold), 16);
+  assert.equal(m.lifeMkt.toFixed(1), '18.9');
+  assert.equal(m.lifeMean.toFixed(1), '27.2');
+  assert.equal(Math.round(100 * (m.lifeMean / m.lifeMkt - 1)), 44);
+  // the ageing of one day, added up reading by reading
+  assert.ok(Math.abs(mktAgeing(24) - m.total) < 1e-12);
+  assert.ok(Math.abs(mktAgeing(12) - (m.rates[0] + m.rates[1] + m.rates[2] + m.rates[3]) / 8) < 1e-12);
+  assert.equal(mkt([1, 1, 1, 1]).rd.text, 'MKT 26.9 °C · life 18.9 years, not 27.2');
+  assert.equal(mkt([1, 1, 1, 0]).rd.text, 'one day: 1.44 days of the mean store, 44 % more');
+  assert.equal(mkt([1, 1, 0, 0]).rd.text, '1 h at 38 °C ages as much as 16 h at 12 °C');
+});
+
+test('lay: the radial trace passes the face; a radial scratch moves Rt, not Ra, and it lets the gas through', () => {
+  const md = layModel();
+  // the worked example: a feed of 0.08 mm/rev and a 0.8 mm nose give the kinematic Ra 0.0321 f²/r
+  assert.equal(md.across.Ra.toFixed(2), '0.26');
+  assert.ok(Math.abs(md.across.Ra - turnedRoughness(LAY.feed, LAY.nose).Ra) < 0.01);
+  assert.ok(md.across.Ra < LAY.limit);
+  // along the lay, the trace reads much too low
+  assert.ok(md.along.Ra < md.across.Ra / 5);
+  // the scratch: Rt shows it, and Ra stays far below the limit
+  assert.ok(md.scratched.Rt > 4 * md.across.Rt);
+  assert.ok(md.scratched.Ra < LAY.limit / 2);
+  assert.ok(Math.min(...md.scratched.z) < -0.8 * LAY.scratch.depth);
+  const s = lay([1, 1, 1, 1]);
+  assert.equal(s.rd.text, `along the lay: Ra ${md.scratched.Ra.toFixed(2)} µm · Rt ${md.scratched.Rt.toFixed(1)} µm`);
+  assert.equal(lay([1, 0, 0, 0]).rd.text, 'Ra 0.26 µm · Rt 1.2 µm · limit Ra 0.4: pass');
+  // the gas stays inside the O-ring in step 2, and goes along the scratch in steps 3 and 4
+  const inner = LAY.sq.y0 - LAY.band[0] * LAY.sq.k;
+  const s2 = lay([1, 1, 0, 0]);
+  for (let i = 0; i < LAY_DOTS; i++) {
+    assert.ok(num(s2[`gd${i}`].cy) > inner, `dot ${i} stays inside the O-ring`);
+    assert.equal(num(s[`gd${i}`].cx), LAY.sq.x0 + LAY.scratch.at * LAY.sq.k);
+  }
+});
+
+test('grid: a gauge in the gradient at a stiff ring reads the mean over its grid, well below the model peak', () => {
+  const peak = gridStrain(0);
+  assert.ok(Math.abs(peak + 203.3) < 0.1);
+  // far from the ring and the land, the membrane strain of the 1.37 mm wall: (pr/t)(1/2 − ν)/E
+  const { r, t, nu, E } = EDGE;
+  assert.ok(Math.abs(gridStrain(150) - ((r / t) * (0.5 - nu) * 1e6) / E) < 1);
+  // Simpson's rule agrees with a fine trapezoid sum
+  let tz = 0;
+  for (let i = 0; i <= 4000; i++) tz += (i === 0 || i === 4000 ? 0.5 : 1) * gridStrain(1 + (6.4 * i) / 4000);
+  assert.ok(Math.abs(gridRead(1, 7.4) - tz / 4000) < 1e-3);
+  const r1 = gridRead(GRID.gap, GRID.gap + GRID.long);
+  const r2 = gridRead(GRID.gap + GRID.move, GRID.gap + GRID.move + GRID.long);
+  const r3 = gridRead(GRID.gap, GRID.gap + GRID.short);
+  assert.ok(Math.abs(r1) < Math.abs(r3) && Math.abs(r3) < Math.abs(peak) && Math.abs(r2) < Math.abs(r1));
+  assert.equal((r1 / peak).toFixed(2), '0.51');
+  assert.equal(grid([1, 1, 0, 0]).rd.text, '6.4 mm grid at 1.0–7.4 mm · reads −104 · test/model 0.51');
+  assert.equal(grid([1, 1, 1, 0]).rd.text, '3.2 mm grid at 1.0–4.2 mm · reads −137 · test/model 0.67');
+  assert.equal(grid([1, 1, 1, 1]).rd.text, 'gauge −104 · model over the grid −104 · test/model 1.00');
+  assert.equal(ggNum(-0.4), '0');
+  assert.equal(ggNum(-3.6), '−4');
 });
