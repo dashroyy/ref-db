@@ -8,6 +8,7 @@ import { MMC, INS, VIB, mmc, insul, vib, mmcAt, insulModel, insulAt, insulLimit,
 import { LOOSE, SHELL, REC, loose, shell, recov, looseAt, preloadLeft, knockdown, shellAt, recovery, recoveryTime, recAt } from '../src/lib/explainers.ts';
 import { PLUME, GOOD, LIFT, plume, goodman, lift, plumeAt, goodAt, goodmanAmp, liftAt } from '../src/lib/explainers.ts';
 import { TAYLOR, MODES, COOL, taylor, modes, cool, taylorAt, ringStop, ringSpread, f1L, f1T, portPx, coolAt, coolStrain, ignStrain } from '../src/lib/explainers.ts';
+import { PROOF, NET, WELD, proof, net, weld, critDepth, proofAt, proofCeil, proofFail, netRatio, netSize, weldPeak, weldRadius, weldCross, t85en } from '../src/lib/explainers.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -29,6 +30,9 @@ const MS = {
   taylor: TAYLOR.ms,
   modes: MODES.ms,
   cool: COOL.ms,
+  proof: PROOF.ms,
+  net: NET.ms,
+  weld: WELD.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -50,6 +54,9 @@ const FILES = {
   taylor: 'TaylorPrinciple',
   modes: 'ChamberModes',
   cool: 'BoreCrack',
+  proof: 'ProofCeiling',
+  net: 'NetAngle',
+  weld: 'WeldCycle',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -468,4 +475,89 @@ test('bore strain: the formulas of the page, m squared, and the cold firing over
   assert.ok(coolAt([1, 1, 1, 1]).crack, 'the cold firing goes over it');
   assert.equal(coolAt([1, 0, 0, 0]).total, 0);
   assert.equal(num(cool([1, 1, 1, 1]).crack.opacity), 1);
+});
+
+test('proof: the screen is MEOP / R², the deep cracks fail in the test, and a cold day takes away the margin', () => {
+  const aM = critDepth(PROOF.K, PROOF.sMeop);
+  const aS = critDepth(PROOF.K, PROOF.R * PROOF.sMeop);
+  // the numbers of the worked example on the page
+  assert.ok(Math.abs(aM - 1.04) < 0.005 && Math.abs(aS - 0.86) < 0.005, `${aM} ${aS}`);
+  assert.ok(Math.abs(aM / aS - PROOF.R ** 2) < 1e-12);
+  // the critical depth along the plot: the screened depth at the proof hold, the MEOP depth in service
+  assert.ok(Math.abs(proofCeil(0.36) - aS) < 1e-12);
+  assert.ok(Math.abs(proofCeil(0.9) - aM) < 1e-12);
+  assert.ok(Math.abs(proofCeil(0.9, PROOF.cold) - aM * PROOF.cold ** 2) < 1e-12);
+  // each crack deeper than the screen fails in the proof ramp, and each other one passes
+  for (const a of PROOF.cases) {
+    const f = proofFail(a);
+    if (a > aS) assert.ok(f > 0 && f < PROOF.tl.ramp, `${a} fails at ${f}`);
+    else assert.equal(f, Infinity, `${a} passes`);
+    // where it fails, the critical depth is the depth of the crack
+    if (Number.isFinite(f)) assert.ok(Math.abs(proofCeil(f) - a) < 1e-9);
+  }
+  // on a cold day, the critical depth at MEOP is less than the screen: two cases that passed fail in service
+  assert.ok(aM * PROOF.cold ** 2 < aS);
+  const cold = PROOF.cases.filter((a) => a <= aS && Number.isFinite(proofFail(a, PROOF.cold)));
+  assert.deepEqual(cold, [0.72, 0.81]);
+  for (const a of cold) assert.ok(Math.abs(proofCeil(proofFail(a, PROOF.cold), PROOF.cold) - a) < 1e-9);
+  const end = proofAt([1, 1, 1, 1]);
+  assert.equal(end.nProof, 3);
+  assert.equal(end.nCold, 2);
+  assert.equal(proof([1, 1, 1, 0]).count.text, 'failed in the proof test: 3 of 9');
+  assert.equal(proof([1, 1, 1, 1]).count.text, 'passed proof, failed cold: 2 of 6');
+  assert.equal(num(proof([1, 1, 1, 0]).room.opacity), 1);
+});
+
+test('net: tan²α = 2 at 54.7°, the fibres keep their length, and the volume is largest there', () => {
+  assert.ok(Math.abs(netRatio(NET.magic) - 2) < 1e-12);
+  assert.ok(Math.abs(netRatio(30) - 1 / 3) < 1e-12);
+  const vol = (a: number) => {
+    const { L, D } = netSize(a);
+    return D * D * L;
+  };
+  for (const a of [20, 30, 45, NET.magic, 65]) {
+    const { L, D } = netSize(a);
+    const r = (a * Math.PI) / 180;
+    // the fibre length: the axial length and the circumference that one fibre covers stay the same
+    assert.ok(Math.abs(L / Math.cos(r) - NET.L0 / Math.cos(Math.PI / 6)) < 1e-9);
+    assert.ok(Math.abs(D / Math.sin(r) - NET.D0 / Math.sin(Math.PI / 6)) < 1e-9);
+  }
+  // pressure opens the net to the angle of the largest volume
+  assert.ok(vol(NET.magic) > vol(NET.magic - 1) && vol(NET.magic) > vol(NET.magic + 1));
+  const end = net([1, 1, 1, 1]);
+  assert.equal(num(end.barA.width), 2 * NET.bar.k);
+  assert.equal(end.valC.text, '0.33 + 1.67');
+  assert.equal(end.subC.text, 'pressurised: no change');
+  // the case does not move: tube C keeps its 30° geometry
+  assert.equal(net([1, 1, 1, 0]).netCp.d, end.netCp.d);
+});
+
+test('weld: the peaks set the bands, t8/5 agrees with EN 1011-2, and preheat slows the cooling', () => {
+  const T0 = WELD.T0;
+  const T1 = WELD.Tpre;
+  // on the weld line, the cooling of the model is the thick-plate equation of the page
+  for (const t of [T0, T1]) {
+    const c = weldCross(0.05, 500, t) - weldCross(0.05, 800, t);
+    assert.ok(Math.abs(c / t85en(1.5, t) - 1) < 0.005, `${c} vs ${t85en(1.5, t)}`);
+  }
+  // at point 1, within 4 %
+  const t85 = (t: number) => weldCross(WELD.pts[0], 500, t) - weldCross(WELD.pts[0], 800, t);
+  assert.ok(Math.abs(t85(T0) / t85en(1.5, T0) - 1) < 0.04);
+  assert.ok(Math.abs(t85(T1) / t85en(1.5, T1) - 1) < 0.04);
+  assert.ok(t85(T1) > 1.7 * t85(T0));
+  // the band edges are where the peak is the transformation temperature
+  for (const Tp of [WELD.Tm, WELD.Tcg, WELD.Ac3, WELD.Ac1]) assert.ok(Math.abs(weldPeak(weldRadius(Tp, T0), T0).T - Tp) < 0.5);
+  const band = (r: number, t: number) => {
+    const T = weldPeak(r, t).T;
+    return T >= WELD.Tm ? 'melted' : T >= WELD.Tcg ? 'coarse' : T >= WELD.Ac3 ? 'fine' : T >= WELD.Ac1 ? 'intercritical' : 'below Ac1';
+  };
+  assert.deepEqual(WELD.pts.map((r) => band(r, T0)), ['coarse', 'fine', 'intercritical']);
+  assert.deepEqual(WELD.pts.map((r) => band(r, T1)), ['coarse', 'coarse', 'fine']);
+  // the peaks fall with distance and come later
+  const [a, b, c] = WELD.pts.map((r) => weldPeak(r, T0));
+  assert.ok(a.T > b.T && b.T > c.T && a.t < b.t && b.t < c.t);
+  const end = weld([1, 1, 1, 1]);
+  assert.equal(end.bLab.text, 't8/5 = 14.5 s');
+  assert.equal(weld([1, 1, 1, 0]).bLab.text, 't8/5 = 8.2 s');
+  assert.equal(end.pLab.text, 'plate at 200 °C');
 });

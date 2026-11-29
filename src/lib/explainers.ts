@@ -1593,4 +1593,451 @@ export function cool(p: number[]): State {
   };
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool };
+// ---------------------------------------------------------------------------------------------------------------------
+// 20. The proof test as a sieve (verify/proof-testing): the critical depth falls as the pressure rises
+// ---------------------------------------------------------------------------------------------------------------------
+// The stresses, the toughness, the proof factor and the life are the worked example of the page (for this example
+// only). The crack depths of the nine cases are for illustration only.
+export const PROOF = {
+  ms: [4400, 2800, 4000, 4400],
+  K: 70, // MPa√m, warm
+  Y: 1.12,
+  sMeop: 1094, // the hoop stress at MEOP, MPa
+  R: 1.1, // the proof factor of the worked example
+  cold: 0.8, // the toughness on a cold day, as a fraction of the warm toughness
+  ndt: 1.27, // mm: the smallest crack that NDT finds reliably, in the example
+  cases: [0.18, 0.32, 0.47, 0.6, 0.72, 0.81, 0.95, 1.12, 1.38], // mm: the deepest crack in each case
+  x0: 80,
+  x1: 700,
+  y0: 316, // the depth axis: 0 mm
+  ky: 120, // px per mm
+  aMax: 1.6,
+  qy0: 108, // the pressure strip: no pressure
+  kq: 50, // px per MEOP
+  tl: { ramp: 0.3, hold: 0.42, rel: 0.5, sv0: 0.56, sv1: 0.7 },
+};
+/** The critical crack depth (mm) at the stress s (MPa), for the toughness K (MPa√m): (1/π)(K/Yσ)². */
+export const critDepth = (K: number, s: number) => (1000 / Math.PI) * (K / (PROOF.Y * s)) ** 2;
+/** The pressure, as a fraction of MEOP, along the time axis of the plot (tau from 0 to 1). */
+export const proofQ = (tau: number) => {
+  const { ramp, hold, rel, sv0, sv1 } = PROOF.tl;
+  if (tau <= 0) return 0;
+  if (tau < ramp) return PROOF.R * (1 - (1 - tau / ramp) ** 2);
+  if (tau < hold) return PROOF.R;
+  if (tau < rel) return PROOF.R * (1 - (tau - hold) / (rel - hold));
+  if (tau < sv0) return 0;
+  if (tau < sv1) return 1 - (1 - (tau - sv0) / (sv1 - sv0)) ** 2;
+  return 1;
+};
+/** The critical depth (mm) along the time axis. The proof test is warm; kS is the toughness ratio in service. */
+export const proofCeil = (tau: number, kS = 1) => {
+  const q = proofQ(tau);
+  if (q <= 0) return Infinity;
+  return critDepth(PROOF.K * (tau >= PROOF.tl.rel ? kS : 1), PROOF.sMeop * q);
+};
+/** Where on the time axis a crack of depth a (mm) fails: in the proof ramp, in the service ramp, or never. */
+export const proofFail = (a: number, kS = 1) => {
+  const { ramp, sv0, sv1 } = PROOF.tl;
+  const qf = Math.sqrt(critDepth(PROOF.K, PROOF.sMeop) / a); // the pressure (× MEOP) at which it fails, warm
+  if (qf <= PROOF.R) return ramp * (1 - Math.sqrt(1 - qf / PROOF.R));
+  if (kS * qf <= 1) return sv0 + (sv1 - sv0) * (1 - Math.sqrt(1 - kS * qf));
+  return Infinity;
+};
+export const proofAt = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { rel } = PROOF.tl;
+  let tau = 1;
+  let kS = 1;
+  if (k === 0) tau = 0.36 * u;
+  else if (k === 1) tau = lerp(0.36, rel, u);
+  else if (k === 2) tau = lerp(rel, 1, u);
+  else if (u < 0.15) tau = lerp(1, rel, ease(u / 0.15)); // go back to the end of the proof test
+  else {
+    tau = lerp(rel, 1, (u - 0.15) / 0.85); // and put the same cases into service on a cold day
+    kS = PROOF.cold;
+  }
+  const fails = PROOF.cases.map((a) => proofFail(a, kS));
+  const nProof = fails.filter((f) => f <= Math.min(tau, rel)).length;
+  const nCold = fails.filter((f) => f > rel && f <= tau).length;
+  return { k, u, tau, kS, fails, nProof, nCold };
+};
+const prX = (tau: number) => PROOF.x0 + (PROOF.x1 - PROOF.x0) * tau;
+const prY = (a: number) => PROOF.y0 - PROOF.ky * a;
+const prQY = (q: number) => PROOF.qy0 - PROOF.kq * q;
+export const proofPlot = { X: prX, Y: prY, QY: prQY };
+// the time samples of the curves: close together where the pressure or the critical depth changes quickly
+const PR_TAUS = (() => {
+  const out: number[] = [];
+  const run = (a: number, b: number, d: number) => {
+    for (let i = 0; a + i * d < b - 1e-9; i++) out.push(a + i * d);
+  };
+  run(0, 0.14, 0.01);
+  run(0.14, 0.3, 0.0016);
+  run(0.3, 0.42, 0.06);
+  run(0.42, 0.45, 0.002);
+  run(0.45, 0.56, 0.0275);
+  run(0.56, 0.7, 0.0014);
+  run(0.7, 1, 0.1);
+  out.push(1);
+  return out;
+})();
+const PR_TEXT = ['Proof test: the pressure rises', 'At proof: the screen', 'In service at MEOP', 'A cold day: lower toughness'];
+
+export function proof(p: number[]): State {
+  const { k, u, tau, kS, fails, nProof, nCold } = proofAt(p);
+  const { aMax, cases } = PROOF;
+  const top = prY(aMax);
+  const taus = PR_TAUS.filter((t) => t < tau);
+  taus.push(tau);
+  const pres: string[] = [];
+  const fill: string[] = [`M${prX(0)},${top}`];
+  const line: string[] = [];
+  let open = false;
+  for (const t of taus) {
+    const x = r2(prX(t));
+    pres.push(`${x},${r2(prQY(proofQ(t)))}`);
+    const c = proofCeil(t, kS);
+    if (c < aMax) {
+      if (!open) fill.push(`L${x},${top}`);
+      fill.push(`L${x},${r2(prY(c))}`);
+      line.push(`${open ? 'L' : 'M'}${x},${r2(prY(c))}`);
+      open = true;
+    } else if (open) {
+      fill.push(`L${x},${top}`);
+      open = false;
+    }
+  }
+  fill.push(`L${r2(prX(tau))},${top} Z`);
+  const warm = k === 3 ? r2(seg(u, 0.15, 0.3)) : 0;
+  const s: State = {
+    pres: { d: `M${pres.join(' L')}` },
+    ceilFill: { d: fill.join(' ') },
+    ceilLine: { d: line.length ? line.join(' ') : 'M0,0' },
+    proofLab: { opacity: r2(clamp01((tau - 0.26) / 0.04)) },
+    meopLab: { opacity: r2(clamp01((tau - 0.66) / 0.04)) },
+    screen: { opacity: k === 0 ? 0 : k === 1 ? r2(seg(u, 0.1, 0.4)) : 1 },
+    critLab: { opacity: k === 2 ? r2(clamp01((tau - 0.66) / 0.04)) : warm, text: k === 3 ? '1.04 warm' : '1.04 critical' },
+    warm: { opacity: warm },
+    coldLab: { opacity: k === 3 && kS < 1 ? r2(clamp01((tau - 0.64) / 0.06)) : 0 },
+    room: { opacity: k === 2 ? r2(seg(u, 0.75, 0.95)) : 0 },
+    stat: { text: PR_TEXT[k] },
+    count: { text: k === 3 ? `passed proof, failed cold: ${nCold} of ${cases.length - nProof}` : `failed in the proof test: ${nProof} of ${cases.length}` },
+  };
+  cases.forEach((a, i) => {
+    const bad = fails[i] <= tau;
+    s[`cl${i}`] = { x2: r2(prX(Math.min(tau, fails[i]))), stroke: bad ? 'var(--rd-accent)' : 'var(--rd-ink)' };
+    s[`cx${i}`] = { transform: `translate(${r2(prX(Math.min(1, fails[i])))} ${r2(prY(a))})`, opacity: bad ? 1 : 0 };
+  });
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 21. Why a net of fibres goes to 54.7° (motor/composite-cases): netting analysis
+// ---------------------------------------------------------------------------------------------------------------------
+// Ideal nets: the fibres do not stretch and there is no resin. The 30° angle is for illustration only.
+export const NET = {
+  ms: [3800, 2800, 3400, 3000],
+  a0: 30,
+  magic: (Math.atan(Math.SQRT2) * 180) / Math.PI, // 54.74°: tan²α = 2
+  cx: 205,
+  rows: [92, 184, 272],
+  L0: 300, // a 30° net as drawn: its length and diameter
+  D0: 44,
+  starts: 6, // the fibre starts in each direction
+  bar: { x0: 560, k: 88, h: 14 },
+  hoopT: 3, // the thickness of the hoop layer as drawn, px
+  stripe: 6, // the spacing of the hoop windings as drawn, px
+};
+/** The hoop load that a net of helicals at α carries, as a multiple of the axial load: tan²α. A cylinder needs 2. */
+export const netRatio = (aDeg: number) => Math.tan((aDeg * Math.PI) / 180) ** 2;
+/** The length and the diameter of the 30° net when its angle is α. The fibres do not stretch: L ∝ cos α, D ∝ sin α. */
+export const netSize = (aDeg: number) => {
+  const a = (aDeg * Math.PI) / 180;
+  const a0 = (NET.a0 * Math.PI) / 180;
+  return { L: (NET.L0 * Math.cos(a)) / Math.cos(a0), D: (NET.D0 * Math.sin(a)) / Math.sin(a0) };
+};
+/** The front half of the helicals of a tube in side view: one path for +α and one for −α. */
+export const netPaths = (cy: number, L: number, D: number, aDeg: number) => {
+  const a = (aDeg * Math.PI) / 180;
+  const R = D / 2;
+  const pitch = (Math.PI * D) / Math.tan(a); // the axial advance of one turn
+  const xl = NET.cx - L / 2;
+  const xr = NET.cx + L / 2;
+  const step = pitch / NET.starts;
+  return [1, -1].map((dir) => {
+    const segs: string[] = [];
+    for (let m = -2; xl + m * step <= xr + pitch / 4; m++) {
+      const xc = xl + m * step; // where this fibre crosses the centreline of the front face
+      const tA = (dir * 2 * Math.PI * (xl - xc)) / pitch;
+      const tB = (dir * 2 * Math.PI * (xr - xc)) / pitch;
+      const lo = Math.max(-Math.PI / 2, Math.min(tA, tB));
+      const hi = Math.min(Math.PI / 2, Math.max(tA, tB));
+      if (hi - lo < 1e-6) continue;
+      const pts: string[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const th = lo + ((hi - lo) * i) / 8;
+        pts.push(`${r2(xc + (dir * pitch * th) / (2 * Math.PI))},${r2(cy - R * Math.sin(th))}`);
+      }
+      segs.push(`M${pts.join(' L')}`);
+    }
+    return segs.join(' ');
+  });
+};
+export const netAt = (p: number[]) => {
+  const k = stageOf(p);
+  const [u1 = 0, u2 = 0, u3 = 0, u4 = 0] = p;
+  return {
+    k,
+    aA: lerp(NET.a0, NET.magic, ease(seg(u1, 0.15, 1))),
+    pA: ease(seg(u1, 0, 0.25)),
+    pB: ease(seg(u2, 0, 0.35)),
+    hoop: ease(seg(u3, 0.1, 1)), // the hoop layer wound on tube C, in two passes
+    pC: ease(seg(u4, 0, 0.35)),
+  };
+};
+const NT_TEXT = ['The 30° net gets shorter and fatter', 'The 54.7° net does not move', 'The boss sets 30°: add hoops', 'With hoops, the case keeps its shape'];
+const ntTube = (cy: number, L: number, D: number) => ({ x: r2(NET.cx - L / 2), y: r2(cy - D / 2), width: r2(L), height: r2(D) });
+
+export function net(p: number[]): State {
+  const { k, aA, pA, pB, hoop, pC } = netAt(p);
+  const { rows, bar, cx, L0, D0, hoopT, stripe } = NET;
+  const A = netSize(aA);
+  const B = netSize(NET.magic);
+  const [aP, aM] = netPaths(rows[0], A.L, A.D, aA);
+  const [bP, bM] = netPaths(rows[1], B.L, B.D, NET.magic);
+  const [cP, cM] = netPaths(rows[2], L0, D0, NET.a0);
+  // the α mark on tube A, at a crossing on the centreline near the middle
+  const pitchA = (Math.PI * A.D) / Math.tan((aA * Math.PI) / 180);
+  const xa = cx - A.L / 2 + (4 * pitchA) / NET.starts;
+  const ta = (aA * Math.PI) / 360;
+  // the hoop layer of tube C: two passes of the carriage, the second between the windings of the first
+  const xl = cx - L0 / 2;
+  const xr = cx + L0 / 2;
+  const car = hoop < 0.5 ? lerp(xl, xr, hoop / 0.5) : lerp(xr, xl, (hoop - 0.5) / 0.5);
+  const t = hoopT * hoop;
+  const yT = r2(rows[2] - D0 / 2 - t);
+  const yB = r2(rows[2] + D0 / 2 + t);
+  const pass1: string[] = [];
+  const pass2: string[] = [];
+  for (let x = xl + stripe / 4; x < xr; x += stripe) {
+    if (hoop > 0 && (hoop >= 0.5 || x <= car)) pass1.push(`M${r2(x)},${yT} V${yB}`);
+    const x2 = x + stripe / 2;
+    if (hoop > 0.5 && x2 < xr && x2 >= car) pass2.push(`M${r2(x2)},${yT} V${yB}`);
+  }
+  const hel = netRatio(NET.a0);
+  const rA = netRatio(aA);
+  const hoopPart = (2 - hel) * hoop;
+  const tint = (q: number) => ({ 'fill-opacity': r2(0.03 + 0.13 * q) });
+  return {
+    stat: { text: NT_TEXT[k] },
+    ghostA: { opacity: pA > 0 ? 1 : 0 },
+    bodyA: ntTube(rows[0], A.L, A.D),
+    tintA: { ...ntTube(rows[0], A.L, A.D), ...tint(pA) },
+    netAp: { d: aP },
+    netAm: { d: aM },
+    outA: ntTube(rows[0], A.L, A.D),
+    axA: { x1: r2(cx - A.L / 2 - 10), x2: r2(cx + A.L / 2 + 10) },
+    angA: { d: `M${r2(xa + 18)},${rows[0]} A18,18 0 0 0 ${r2(xa + 18 * Math.cos(2 * ta))},${r2(rows[0] - 18 * Math.sin(2 * ta))}` },
+    angLab: { x: r2(xa + 25 * Math.cos(ta)), y: r2(rows[0] - 25 * Math.sin(ta) + 4) },
+    tintB: { ...ntTube(rows[1], B.L, B.D), ...tint(pB) },
+    netBp: { d: bP },
+    netBm: { d: bM },
+    tintC: { ...ntTube(rows[2], L0, D0), ...tint(pC) },
+    netCp: { d: cP },
+    netCm: { d: cM },
+    hoop1: { d: pass1.length ? pass1.join(' ') : 'M0,0' },
+    hoop2: { d: pass2.length ? pass2.join(' ') : 'M0,0' },
+    outC: { x: r2(xl), y: yT, width: L0, height: r2(D0 + 2 * t) },
+    carriage: { transform: `translate(${r2(car)} ${r2(yT)})`, opacity: k === 2 && hoop > 0 && hoop < 1 ? 1 : 0 },
+    barA: { width: r2(Math.min(3, rA) * bar.k) },
+    valA: { x: r2(bar.x0 + Math.min(3, rA) * bar.k + 6), text: rA.toFixed(2) },
+    subA: { text: `α = ${aA.toFixed(1)}°${aA > NET.magic - 0.05 ? ': shorter, fatter' : ''}` },
+    subB: { text: pB > 0.95 ? 'pressurised: no change' : 'α = 54.7°' },
+    barC2: { width: r2(hoopPart * bar.k) },
+    valC: { x: r2(bar.x0 + (hel + hoopPart) * bar.k + 6), text: hoop > 0 ? `${hel.toFixed(2)} + ${hoopPart.toFixed(2)}` : hel.toFixed(2) },
+    subC: { text: hoop === 0 ? 'helicals only' : pC > 0.95 ? 'pressurised: no change' : '+ hoops at 90°' },
+  };
+}
+/** The outline of tube A before the pressure, drawn dashed. */
+export const netGhost = { x: NET.cx - NET.L0 / 2, y: NET.rows[0] - NET.D0 / 2, width: NET.L0, height: NET.D0 };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 22. The thermal cycle of a weld and its heat-affected zone (make/welding)
+// ---------------------------------------------------------------------------------------------------------------------
+// A point heat source that moves over a thick plate (Rosenthal). The conductivity follows the (6700 − 5 T0) term of the
+// EN 1011-2 thick-plate equation, so the cooling times agree with that equation. The inputs are for illustration only.
+export const WELD = {
+  ms: [4400, 4200, 2800, 3800],
+  Q: 1.5e6, // the heat input, J/m (1.5 kJ/mm)
+  v: 0.004, // the travel speed, m/s
+  rc: 5e6, // the heat capacity of steel per volume, J/(m³·K)
+  Tm: 1500,
+  Tcg: 1100,
+  Ac3: 850,
+  Ac1: 720,
+  T0: 20,
+  Tpre: 200,
+  pts: [7.1, 8.3, 9.35], // mm from the weld line
+  ang: 60, // the points sit on a ray at this angle below the surface, degrees
+  plan: { x0: 30, x1: 390, cy: 94, h: 46, xMin: -45, k: 4.6 },
+  sec: { cx: 210, cy: 188, k: 12, rMax: 12, rings: 40 },
+  plot: { x0: 480, x1: 830, y0: 290, y1: 50, tMin: -4, tMax: 30, TMax: 1700 },
+};
+const wdK = (T0: number) => 1e6 / (2 * Math.PI * (6700 - 5 * T0));
+const wdLam = (T0: number) => (WELD.v * WELD.rc) / (2 * wdK(T0)); // v / 2a
+/** The temperature (°C) on the surface at r (m) from the weld line, where the arc has gone xi (m) past the point (xi < 0). */
+export const weldT = (xi: number, r: number, T0: number) => {
+  const R = Math.max(Math.hypot(xi, r), 1e-6);
+  return T0 + ((WELD.Q * WELD.v) / (2 * Math.PI * wdK(T0) * R)) * Math.exp(-wdLam(T0) * (xi + R));
+};
+/** The thermal cycle at section A–A, rMm from the weld line, t seconds after the arc passes it. */
+export const weldCycle = (t: number, rMm: number, T0: number) => weldT(-WELD.v * t, rMm / 1000, T0);
+/** The curve of the peaks, parametrised by the distance R from the arc at the peak. */
+const wdPeakR = (R: number, T0: number) => {
+  const lam = wdLam(T0);
+  const s = (lam * R * R) / (1 + lam * R); // how far the arc is past the point at the peak
+  return {
+    r: Math.sqrt(Math.max(0, R * R - s * s)),
+    T: T0 + ((WELD.Q * WELD.v) / (2 * Math.PI * wdK(T0) * R)) * Math.exp(-lam * (R - s)),
+    t: s / WELD.v,
+  };
+};
+/** The peak temperature (°C) at rMm from the weld line, and when it occurs (s after the arc passes). */
+export const weldPeak = (rMm: number, T0: number) => {
+  const r = rMm / 1000;
+  let lo = r;
+  let hi = 1;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    if (wdPeakR(m, T0).r < r) lo = m;
+    else hi = m;
+  }
+  return wdPeakR((lo + hi) / 2, T0);
+};
+/** The distance (mm) from the weld line at which the peak temperature is Tp: the edge of a band. */
+export const weldRadius = (Tp: number, T0: number) => {
+  let lo = 1e-6;
+  let hi = 1;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    if (wdPeakR(m, T0).T > Tp) lo = m;
+    else hi = m;
+  }
+  return wdPeakR((lo + hi) / 2, T0).r * 1000;
+};
+/** When the cycle at rMm falls through T after its peak (s), or NaN if it never gets to T. */
+export const weldCross = (rMm: number, T: number, T0: number) => {
+  const pk = weldPeak(rMm, T0);
+  if (pk.T <= T) return NaN;
+  let lo = pk.t;
+  let hi = 400;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    if (weldCycle(m, rMm, T0) > T) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) / 2;
+};
+/** The EN 1011-2 cooling time for thick plate (F3 = 1), s: the equation on the page. */
+export const t85en = (Qkj: number, T0: number) => (6700 - 5 * T0) * Qkj * (1 / (500 - T0) - 1 / (800 - T0));
+/** The outline of the isotherm Ti on the surface, in px about the arc, in the top view (the plate starts at 20 °C). */
+export const weldIso = (Ti: number) => {
+  const T0 = WELD.T0;
+  const lam = wdLam(T0);
+  const c = ((Ti - T0) * 2 * Math.PI * wdK(T0)) / (WELD.Q * WELD.v);
+  let lo = 1e-7;
+  let hi = 1 / c;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2; // the front tip: 2 lam R + ln(cR) = 0
+    if (2 * lam * m + Math.log(c * m) < 0) lo = m;
+    else hi = m;
+  }
+  const Rf = (lo + hi) / 2;
+  const k = WELD.plan.k * 1000;
+  const up: string[] = [];
+  const dn: string[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const R = Rf + (1 / c - Rf) * ((1 - Math.cos((Math.PI * i) / 40)) / 2);
+    const xi = -R - Math.log(c * R) / lam;
+    const y = Math.sqrt(Math.max(0, R * R - xi * xi));
+    up.push(`${r2(xi * k)},${r2(-y * k)}`);
+    dn.push(`${r2(xi * k)},${r2(y * k)}`);
+  }
+  return `M${up.join(' L')} L${dn.reverse().join(' L')} Z`;
+};
+/** A half ring below the surface of the section, between r0 and r1 (px). */
+export const halfRing = (r0: number, r1: number) => {
+  const { cx, cy } = WELD.sec;
+  const a = `M${r2(cx - r1)},${cy} A${r2(r1)},${r2(r1)} 0 0 0 ${r2(cx + r1)},${cy}`;
+  return r0 <= 0 ? `${a} Z` : `${a} L${r2(cx + r0)},${cy} A${r2(r0)},${r2(r0)} 0 0 1 ${r2(cx - r0)},${cy} Z`;
+};
+const wdX = (t: number) => WELD.plot.x0 + ((WELD.plot.x1 - WELD.plot.x0) * (t - WELD.plot.tMin)) / (WELD.plot.tMax - WELD.plot.tMin);
+const wdY = (T: number) => WELD.plot.y0 - ((WELD.plot.y0 - WELD.plot.y1) * T) / WELD.plot.TMax;
+const wdPX = (xMm: number) => WELD.plan.x0 + (xMm - WELD.plan.xMin) * WELD.plan.k;
+export const weldPlot = { X: wdX, Y: wdY, PX: wdPX };
+/** The thermal cycles of the three points, drawn up to the time tEnd. */
+export const weldCurve = (rMm: number, T0: number, tEnd: number) => {
+  const pts: string[] = [];
+  for (let t = WELD.plot.tMin; t < tEnd; t += 0.2) pts.push(`${r2(wdX(t))},${r2(wdY(weldCycle(t, rMm, T0)))}`);
+  pts.push(`${r2(wdX(tEnd))},${r2(wdY(weldCycle(tEnd, rMm, T0)))}`);
+  return `M${pts.join(' L')}`;
+};
+export const weldAt = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const t = k === 0 ? lerp(WELD.plot.tMin, 6, u) : k === 1 ? lerp(6, WELD.plot.tMax, u) : WELD.plot.tMax;
+  const T0 = k === 3 ? lerp(WELD.T0, WELD.Tpre, ease(seg(u, 0, 0.8))) : WELD.T0;
+  const bands = k >= 2 ? (k === 2 ? ease(seg(u, 0, 0.5)) : 1) : 0;
+  return { k, u, t, T0, bands };
+};
+const WD_TEXT = ['The arc moves along the joint', 'Each point gets one thermal cycle', 'The peak sets the band', 'Preheat: slower cooling'];
+
+export function weld(p: number[]): State {
+  const { k, u, t, T0, bands } = weldAt(p);
+  const { plan, sec, pts } = WELD;
+  const xArc = wdPX(WELD.v * t * 1000);
+  const rf = weldRadius(WELD.Tm, T0);
+  const ring = (rMm: number) => rMm * sec.k;
+  const r1100 = weldRadius(WELD.Tcg, T0);
+  const r3 = weldRadius(WELD.Ac3, T0);
+  const r1 = weldRadius(WELD.Ac1, T0);
+  const solid = clamp01((t - 2) / 3); // the weld metal has frozen behind the arc
+  const t8 = weldCross(pts[0], 800, T0);
+  const t5 = weldCross(pts[0], 500, T0);
+  const s: State = {
+    stat: { text: WD_TEXT[k] },
+    bead: { width: r2(Math.max(0, Math.min(plan.x1, xArc) - plan.x0)), y: r2(plan.cy - rf * plan.k), height: r2(2 * rf * plan.k) },
+    iso: { transform: `translate(${r2(xArc)} ${plan.cy})` },
+    arc: { transform: `translate(${r2(xArc)} ${plan.cy})`, opacity: xArc < plan.x1 - 2 ? 1 : 0 },
+    preTint: { 'fill-opacity': r2((0.85 * (T0 - WELD.T0)) / (WELD.Tm - WELD.T0)) },
+    secTint: { 'fill-opacity': r2((0.85 * (T0 - WELD.T0)) / (WELD.Tm - WELD.T0)) },
+    cap: { opacity: r2(clamp01(t / 1.5)), d: `M${r2(sec.cx - ring(rf))},${sec.cy} Q${sec.cx},${sec.cy - 30} ${r2(sec.cx + ring(rf))},${sec.cy} Z` },
+    fz: { d: halfRing(0, ring(rf)), 'fill-opacity': r2(0.28 * solid) },
+    wmLab: { opacity: r2(solid) },
+    bCG: { d: halfRing(ring(rf), ring(r1100)), opacity: r2(bands) },
+    bFG: { d: halfRing(ring(r1100), ring(r3)), opacity: r2(bands) },
+    bIC: { d: halfRing(ring(r3), ring(r1)), opacity: r2(bands) },
+    thr: { opacity: r2(bands) },
+    pLab: { text: `plate at ${Math.round(T0)} °C` },
+    bG: { opacity: r2(Number.isFinite(t5) ? clamp01((t - t5) / 1.2) : 0) },
+    b8: { x1: r2(wdX(t8)), x2: r2(wdX(t8)), y1: r2(wdY(800)) },
+    b5: { x1: r2(wdX(t5)), x2: r2(wdX(t5)), y1: r2(wdY(500)) },
+    bh: { x1: r2(wdX(t8)), x2: r2(wdX(t5)) },
+    bLab: { x: r2((wdX(t8) + wdX(t5)) / 2), text: `t8/5 = ${(t5 - t8).toFixed(1)} s` },
+  };
+  // the glow of the section: the stops of a radial gradient, one for each step of the distance from the weld line
+  for (let i = 0; i <= sec.rings; i++) {
+    const T = weldCycle(t, (i * sec.rMax) / sec.rings, T0);
+    s[`gs${i}`] = { 'stop-opacity': r2(0.85 * clamp01((T - T0) / (WELD.Tm - T0))) };
+  }
+  pts.forEach((r, i) => {
+    const pk = weldPeak(r, T0);
+    s[`c${i}`] = { d: weldCurve(r, T0, t) };
+    s[`g${i}`] = { opacity: k === 3 ? r2(seg(u, 0, 0.2)) : 0 };
+    s[`k${i}`] = { transform: `translate(${r2(wdX(pk.t))} ${r2(wdY(pk.T))})`, opacity: t >= pk.t ? 1 : 0 };
+  });
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld };

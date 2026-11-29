@@ -1,0 +1,101 @@
+---
+// Animation: a proof test is a sieve for cracks. The critical depth falls as the pressure rises, so the cases with deep
+// cracks fail in the test. The survivors have room to grow at MEOP, unless the toughness is lower in service.
+// State: proof() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { PROOF, proof, proofPlot, critDepth, attrs } from '../lib/explainers';
+
+const S = proof([1, 1, 1, 1]);
+const { X, Y, QY } = proofPlot;
+const { x0, x1, cases, tl } = PROOF;
+const aM = critDepth(PROOF.K, PROOF.sMeop);
+const aS = aM / PROOF.R ** 2;
+const aC = aM * PROOF.cold ** 2;
+const steps = [
+  {
+    ms: PROOF.ms[0],
+    html: '<b>Raise the pressure to proof.</b> A crack fails when the critical depth, (1/π)(K<sub>IC</sub>/Yσ)², falls to the depth of the crack. As the stress increases, the critical depth decreases, and the cases with deep cracks fail in the test. NDT finds only the cracks deeper than about 1.3 mm.',
+  },
+  {
+    ms: PROOF.ms[1],
+    html: '<b>At the proof pressure, the critical depth is 0.86 mm.</b> No case that passes the test has a crack deeper than this. This is also true for the cracks that NDT cannot find.',
+  },
+  {
+    ms: PROOF.ms[2],
+    html: '<b>In service, the pressure is lower, so the critical depth at MEOP is 1.04 mm.</b> The cracks can grow from 0.86 to 1.04 mm before they fail. Here that takes about 105 pressurisations. Your life factor divides this number.',
+  },
+  {
+    ms: PROOF.ms[3],
+    html: '<b>On a cold day, the toughness is 20 % lower.</b> The critical depth at MEOP falls to 0.66 mm, which is less than the screened depth. Two cases that passed the proof test fail. Do the proof test cold, or show that the toughness does not decrease.',
+  },
+];
+---
+
+<Explainer name="proof" title="Animation · how a proof test screens cracks" steps={steps}>
+  <svg viewBox="0 0 860 342" role="img" aria-labelledby="pf-desc">
+    <desc id="pf-desc">
+      A plot of crack depth against time, with the pressure above it. The proof test raises the pressure to 1.10 times
+      MEOP. A red region shows the depths at which a crack fails at the pressure at that time. It comes down as the
+      pressure rises, and three of nine cases, which have deep cracks, fail in the test. The six cases that pass have no
+      crack deeper than the screened depth of 0.86 millimetres. In service at MEOP, the critical depth is 1.04
+      millimetres, which gives the cracks room to grow. On a cold day the toughness is lower, the critical depth at MEOP
+      falls to 0.66 millimetres, and two of the cases that passed the proof test fail.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="count" x="850" y="24" font-size="12.5" text-anchor="end" fill="var(--rd-ink)">{S.count.text}</text>
+
+    <!-- the pressure -->
+    <text x="72" y="88" font-size="12" text-anchor="end" fill="var(--rd-muted)">pressure</text>
+    <line x1={x0} y1={QY(0)} x2={x1} y2={QY(0)} stroke="var(--rd-line)"></line>
+    <path data-k="pres" d={S.pres.d} fill="none" stroke="var(--rd-ink)" stroke-width="2"></path>
+    <text data-k="proofLab" x={X(0.36)} y={QY(PROOF.R) - 7} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.proofLab)}>proof = {PROOF.R.toFixed(2)} × MEOP</text>
+    <text data-k="meopLab" x={X(0.85)} y={QY(1) - 7} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.meopLab)}>MEOP</text>
+    <line x1={X(0.53)} y1="44" x2={X(0.53)} y2={Y(0)} stroke="var(--rd-line)" stroke-dasharray="2 4"></line>
+
+    <!-- the crack depths -->
+    <path data-k="ceilFill" d={S.ceilFill.d} fill="var(--rd-accent)" fill-opacity="0.16"></path>
+    {[0, 0.5, 1, 1.5].map((a) => (
+      <g>
+        <line x1={x0} y1={Y(a)} x2={x1} y2={Y(a)} stroke="var(--rd-line)" stroke-opacity="0.6"></line>
+        <text x="72" y={Y(a) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{a.toFixed(1)}</text>
+      </g>
+    ))}
+    <text x="26" y={Y(0.8)} font-size="12" text-anchor="middle" fill="var(--rd-muted)" transform={`rotate(-90 26 ${Y(0.8)})`}>crack depth, mm</text>
+    <line x1={x0} y1={Y(PROOF.ndt)} x2={x1} y2={Y(PROOF.ndt)} stroke="var(--rd-blue)" stroke-dasharray="6 4"></line>
+    <text x="708" y={Y(PROOF.ndt) + 4} font-size="11.5" fill="var(--rd-blue)">NDT limit</text>
+    <g data-k="screen" {...attrs(S.screen)}>
+      <line x1={x0} y1={Y(aS)} x2={x1} y2={Y(aS)} stroke="var(--rd-ok)" stroke-width="1.5" stroke-dasharray="6 4"></line>
+      <text x="708" y={Y(aS) + 4} font-size="11.5" fill="var(--rd-ok)">{aS.toFixed(2)} screened</text>
+    </g>
+    <line data-k="warm" x1={X(tl.sv1)} y1={Y(aM)} x2={x1} y2={Y(aM)} stroke="var(--rd-accent)" stroke-width="1.5" stroke-dasharray="3 3" {...attrs(S.warm)}></line>
+    <text data-k="critLab" x="708" y={Y(aM) + 4} font-size="11.5" fill="var(--rd-accent)" {...attrs(S.critLab)}>{S.critLab.text}</text>
+    <text data-k="coldLab" x="708" y={Y(aC) + 4} font-size="11.5" fill="var(--rd-accent)" {...attrs(S.coldLab)}>{aC.toFixed(2)} cold</text>
+    <path data-k="ceilLine" d={S.ceilLine.d} fill="none" stroke="var(--rd-accent)" stroke-width="2"></path>
+    {cases.map((a, i) => (
+      <g>
+        <circle cx={x0} cy={Y(a)} r="3" fill="var(--rd-ink)"></circle>
+        <line data-k={`cl${i}`} x1={x0} y1={Y(a)} y2={Y(a)} stroke-width="2.2" stroke-linecap="round" {...attrs(S[`cl${i}`])}></line>
+        <path data-k={`cx${i}`} d="M-5,-5 L5,5 M-5,5 L5,-5" stroke="var(--rd-accent)" stroke-width="2.4" {...attrs(S[`cx${i}`])}></path>
+      </g>
+    ))}
+    <g data-k="room" {...attrs(S.room)}>
+      <line x1="690" y1={Y(aS)} x2="690" y2={Y(aM)} stroke="var(--rd-ok)" stroke-width="1.6"></line>
+      <line x1="685" y1={Y(aS)} x2="695" y2={Y(aS)} stroke="var(--rd-ok)" stroke-width="1.6"></line>
+      <line x1="685" y1={Y(aM)} x2="695" y2={Y(aM)} stroke="var(--rd-ok)" stroke-width="1.6"></line>
+      <text x="680" y={(Y(aS) + Y(aM)) / 2 + 4} font-size="11.5" text-anchor="end" fill="var(--rd-ok)">≈ 105 pressurisations</text>
+    </g>
+
+    <!-- the key -->
+    <rect x="708" y="118" width="10" height="10" fill="var(--rd-accent)" fill-opacity="0.3" stroke="var(--rd-accent)"></rect>
+    <text x="724" y="127" font-size="11.5" fill="var(--rd-ink)">a crack this deep</text>
+    <text x="708" y="142" font-size="11.5" fill="var(--rd-ink)">fails at this pressure</text>
+    <text x={X(0.25)} y="334" font-size="12" text-anchor="middle" fill="var(--rd-muted)">proof test</text>
+    <text x={X(0.78)} y="334" font-size="12" text-anchor="middle" fill="var(--rd-muted)">service</text>
+  </svg>
+  <Fragment slot="caption">
+    Schematic. The stresses, the toughness, the proof factor and the life come from the worked example on this page and
+    are for this example only. The crack depths of the nine cases are for illustration only. The calculator on this
+    page does the screen for your case.
+  </Fragment>
+</Explainer>

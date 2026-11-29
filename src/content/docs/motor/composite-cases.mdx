@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import NettingChart from '../../../components/NettingChart.astro';
+import NetAngle from '../../../components/NetAngle.astro';
 import WindingFigure from '../../../components/WindingFigure.astro';
 import CaseEndAnatomy from '../../../components/CaseEndAnatomy.astro';
 import CompositeCaseCalc from '../../../components/CompositeCaseCalc.astro';
@@ -64,6 +65,8 @@ These are thicknesses of fibre alone. The wound wall is thicker, by the fibre vo
 - **The hoops carry the remainder of the hoop load.** The helicals already carry part of it.
 - **The total does not change with the angle.** It is $1.5\,pR/\sigma$ at all angles up to 54.7°. At that angle,
   $\tan^2\alpha = 2$ and the helicals carry the full hoop load: the hose angle.
+
+<NetAngle />
 
 <NettingChart />
 

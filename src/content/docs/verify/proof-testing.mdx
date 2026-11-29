@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import ProofSieve from '../../../components/ProofSieve.astro';
+import ProofCeiling from '../../../components/ProofCeiling.astro';
 import ProofScreenCalc from '../../../components/ProofScreenCalc.astro';
 import ProofProfile from '../../../components/ProofProfile.astro';
 import ProofRig from '../../../components/ProofRig.astro';
@@ -95,6 +96,8 @@ $$
 Here $R$ is the proof factor. In the worked example below, $R = 1.10$ lets the remaining cracks grow by 21% before they
 become critical at MEOP. A larger $R$ helps as $R^2$. A loss of toughness in service has an effect as the square of
 the toughness ratio.
+
+<ProofCeiling />
 
 The crack-growth life between the two sizes comes from the Paris law, $da/dN = C\,(\Delta K)^m$. With a constant $Y$,
 the integral has a closed form:
