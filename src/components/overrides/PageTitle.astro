@@ -1,9 +1,10 @@
 ---
-// Zone banner + title. Derived entirely from the zone plan (src/data/zones.mjs): phase planet, where the page sits,
-// a dot per zone in the phase, and prev/next. With ADVANCED off the banner counts the key topics (KEY TOPIC x OF y),
-// shows their dots only, and prev/next go through them; with ADVANCED on it shows PHASE x OF 8 · STEP y OF z, every
-// dot, and prev/next go through all the v2 pages. The home page gets the mission-control hero instead.
+// Topic banner + title. Derived entirely from the topic plan (src/data/zones.mjs): phase planet, where the page sits,
+// a dot per topic in the phase, and prev/next. With ADVANCED off the banner counts the key topics (KEY TOPIC x OF y),
+// shows their dots only, and prev/next go through them; with ADVANCED on it shows PHASE x OF n · STEP y OF z, every
+// dot, and prev/next go through all the pages. The home page gets the mission-control hero instead.
 const PAGE_TITLE_ID = '_top'; // Starlight's title anchor (the table of contents links to it)
+import Ico from '../hud/Ico.astro';
 import { PHASES, BRIEFING, route, around, hrefOf, toSlug } from '../../data/zones.mjs';
 
 const base = import.meta.env.BASE_URL;
@@ -16,7 +17,6 @@ const briefing = BRIEFING.find((b) => b.slug === slug);
 
 const ph = here ? PHASES.find((p) => p.k === here.phase)! : null;
 const inPhase = here ? items.filter((z) => z.phase === here.phase) : [];
-const step = here ? inPhase.filter((z) => !z.primer).findIndex((z) => z.key === here.key) + 1 : 0;
 const core = items.filter((z) => z.core);
 const coreAt = here ? core.findIndex((z) => z.key === here.key) + 1 : 0;
 const navs = here
@@ -60,25 +60,25 @@ const rev = new Date().toISOString().slice(0, 10);
         </svg>
         <div class="zb-txt">
           <span class="zb-phase core-only">
-            {ph.n} · {here.tag} · {here.core ? `KEY TOPIC ${coreAt} OF ${core.length}` : 'ADVANCED TOPIC'}
+            {ph.n} · {here.core ? `KEY TOPIC ${coreAt} OF ${core.length}` : 'ADVANCED TOPIC'}
           </span>
           <span class="zb-phase adv-only">
-            PHASE {PHASES.indexOf(ph) + 1} OF {PHASES.length} · {ph.n} · {here.primer ? 'PRIMER' : `STEP ${step} OF ${inPhase.filter((z) => !z.primer).length}`} · {here.tag}
+            PHASE {PHASES.indexOf(ph) + 1} OF {PHASES.length} · {ph.n} · STEP {here.step} OF {here.of}
           </span>
           <span class="zb-sub">{ph.sub}: {ph.d}</span>
           <span class="zb-steps">
             {inPhase.map((z) => (
-              <a href={hrefOf(z, base)} class:list={[z.slug !== null ? 'v2' : 'v1', { here: z.key === here.key, primer: z.primer, 'adv-only': !z.core && z.key !== here.key }]}
-                title={`${z.tag} ${z.label}${z.slug === null ? ' (v1 archive)' : ''}`}
-                aria-label={`${z.tag} ${z.label}${z.key === here.key ? ' (this page)' : ''}${z.slug === null ? ', v1 archive' : ''}`}></a>
+              <a href={hrefOf(z, base)} class:list={[z.slug !== null ? 'v2' : 'v1', { here: z.key === here.key, 'adv-only': !z.core && z.key !== here.key }]}
+                title={`${z.label}${z.slug === null ? ' (v1 archive)' : ''}`}
+                aria-label={`${z.label}${z.key === here.key ? ' (this page)' : ''}${z.slug === null ? ', v1 archive' : ''}`}></a>
             ))}
           </span>
         </div>
         {navs.map(({ cls, prev, next }) => (
           <div class={`zb-nav ${cls}`}>
-            {prev ? <a href={hrefOf(prev, base)} title={`${prev.tag} ${prev.label}`}><span>‹ PREV</span><small>{prev.tag}</small></a>
+            {prev ? <a href={hrefOf(prev, base)} title={`Previous: ${prev.label}`}><span>‹ PREV</span><Ico name={prev.ico} /></a>
                   : <span class="off">‹ PREV</span>}
-            {next ? <a href={hrefOf(next, base)} title={`${next.tag} ${next.label}`}><span>NEXT ›</span><small>{next.tag}</small></a>
+            {next ? <a href={hrefOf(next, base)} title={`Next: ${next.label}`}><span>NEXT ›</span><Ico name={next.ico} /></a>
                   : <span class="off">NEXT ›</span>}
           </div>
         ))}

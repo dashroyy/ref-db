@@ -1,5 +1,5 @@
 ---
-title: Propellant mechanical tests
+title: Propellant tests
 description: The tests that give a grain analysis its numbers, and how they become a strain allowable. Tensile tests over rates and temperatures, relaxation, bulk modulus, expansion, biaxial and pressurised tests, bond and fracture tests; the shift of the results onto one master curve, its fit and its statistical lower bound, and the corrections for the stress state, the pressure and the age, with a calculator and a worked example.
 sidebar:
   order: 1
@@ -21,7 +21,7 @@ import PropTestCalc from '../../../components/PropTestCalc.astro';
 - **Every structural check of a grain compares an analysis with a test.** The bore at a cold ignition, the bond at a
   termination and a crack at the bore are each compared with a capability from tests
   ([Propellant grain](../propellant-grain/#part-2-structural-integrity), [Bondlines](../bondlines/),
-  [Flaws in the grain](../../make/grain-flaws/)).
+  [Grain flaws](../../make/grain-flaws/)).
 - **There is no single capability.** It changes with the rate, the temperature, the stress state, the pressure and the
   age of the propellant.
 - **The margins of a grain are often small,** so the steps from a test result to the number in the margin decide the
@@ -51,8 +51,8 @@ import PropTestCalc from '../../../components/PropTestCalc.astro';
 | Poker chip: a thin disc bonded between two plates | Failure under triaxial tension | The grain near the bond and at terminations |
 | Dilatometer | The bulk modulus and the thermal expansion | The pressure and cool-down strains |
 | Bond tests: tension, peel and shear | Bond strength and the failure mode | [Bondlines](../bondlines/#how-a-bond-is-tested) |
-| Fracture tests | The fracture energy and the rate of crack growth | [Flaws in the grain](../../make/grain-flaws/#a-crack-at-the-bore-grows) |
-| Cyclic and constant-strain tests | Damage, and the time to failure under a held strain | [Thermal cycles and cumulative damage](../../verify/thermal-cycles/) |
+| Fracture tests | The fracture energy and the rate of crack growth | [Grain flaws](../../make/grain-flaws/#a-crack-at-the-bore-grows) |
+| Cyclic and constant-strain tests | Damage, and the time to failure under a held strain | [Thermal cycles & damage](../../verify/thermal-cycles/) |
 | Aged specimens | The change of each property with time | End-of-life margins ([Storage & ageing](../../verify/storage-ageing/)) |
 | Hardness and density | Quick checks of a batch | Batch acceptance |
 
@@ -163,7 +163,7 @@ credit, a factor of safety of 1.5, and the B-basis bound. Push **Load worked exa
 - **The WLF constants.** Fit them to your relaxation tests: the general constants are only a start, and ageing can
   move them.
 - **Strain criteria only.** Stress criteria and the failure envelope are not included. For the cumulative damage of
-  temperature cycles and long storage, see [Thermal cycles and cumulative damage](../../verify/thermal-cycles/).
+  temperature cycles and long storage, see [Thermal cycles & damage](../../verify/thermal-cycles/).
 - **A specimen is not the grain.** The cure, the residual stress and the size of a specimen from a block differ from
   those in a grain. Correlate with motors that are taken apart.
 - **The form of the fit.** A quadratic is a convenient fit, not a law: use the form that your data supports.

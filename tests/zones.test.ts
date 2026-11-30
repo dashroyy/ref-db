@@ -3,30 +3,33 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PHASES, ZONE_PLAN, REBUILT, PRIMERS, BRIEFING, CORE, route, around, hrefOf } from '../src/data/zones.mjs';
+import { PHASES, ZONE_PLAN, REBUILT, BRIEFING, CORE, route, around, hrefOf } from '../src/data/zones.mjs';
 
 const DOCS = fileURLToPath(new URL('../src/content/docs/', import.meta.url));
-const pageExists = (slug: string) =>
-  ['.md', '.mdx'].some((ext) => existsSync(join(DOCS, (slug || 'index') + ext)));
+const fileOf = (slug: string) => ['.md', '.mdx'].map((ext) => join(DOCS, (slug || 'index') + ext)).find((f) => existsSync(f));
+const titleOf = (slug: string) => {
+  const src = readFileSync(fileOf(slug)!, 'utf8');
+  return src.match(/^title:\s*(.+?)\s*$/m)![1].replace(/^(['"])(.*)\1$/, '$2');
+};
+const TABLER = JSON.parse(readFileSync(fileURLToPath(new URL('../node_modules/@tabler/icons/tabler-nodes-outline.json', import.meta.url)), 'utf8'));
 
-test('64 zones, 8 phases, phases contiguous and in PHASES order (as v1)', () => {
-  assert.equal(ZONE_PLAN.length, 64);
-  assert.equal(PHASES.length, 8);
+test('80 topics in 9 phases: each phase in one block, in the order of PHASES, and every key unique', () => {
+  assert.equal(ZONE_PLAN.length, 80);
+  assert.equal(PHASES.length, 9);
   const order = ZONE_PLAN.map((z) => z[0]).filter((p, i, a) => i === 0 || a[i - 1] !== p);
   assert.deepEqual(order, PHASES.map((p) => p.k));
-  assert.equal(new Set(ZONE_PLAN.map((z) => z[1])).size, 64, 'zone keys unique');
+  assert.equal(new Set(ZONE_PLAN.map((z) => z[1])).size, ZONE_PLAN.length, 'topic keys unique');
+  assert.equal(new Set(PHASES.map((p) => p.n)).size, PHASES.length, 'phase names unique');
 });
 
-test('every rebuilt zone, primer and briefing page exists', () => {
+test('every topic has its page, and every docs page is on the route or in the briefing', () => {
+  for (const [, key] of ZONE_PLAN) assert.ok(key in REBUILT, `${key} has a page`);
   for (const [key, slug] of Object.entries(REBUILT)) {
-    assert.ok(ZONE_PLAN.some((z) => z[1] === key), `${key} is a zone`);
-    assert.ok(pageExists(slug), `page for ${key}: ${slug}`);
+    assert.ok(ZONE_PLAN.some((z) => z[1] === key), `${key} is a topic`);
+    assert.ok(fileOf(slug), `page for ${key}: ${slug}`);
   }
-  for (const p of [...PRIMERS, ...BRIEFING]) assert.ok(pageExists(p.slug), p.slug);
-});
-
-test('every docs page is reachable from the route or the briefing', () => {
-  const known = new Set(['', ...Object.values(REBUILT), ...PRIMERS.map((p) => p.slug), ...BRIEFING.map((b) => b.slug)]);
+  for (const b of BRIEFING) assert.ok(fileOf(b.slug), b.slug);
+  const known = new Set(['', ...Object.values(REBUILT), ...BRIEFING.map((b) => b.slug)]);
   const walk = (dir: string, pre = ''): string[] =>
     readdirSync(dir).flatMap((f) => {
       const full = join(dir, f);
@@ -36,60 +39,74 @@ test('every docs page is reachable from the route or the briefing', () => {
   for (const slug of walk(DOCS)) assert.ok(known.has(slug), `orphan page: ${slug}`);
 });
 
+test('one name per topic: the label in the rail is the title of its page, short enough for one line', () => {
+  for (const z of route()) {
+    if (z.key === 'home') continue; // the home page is titled REF·DB; the rail calls it the overview
+    assert.equal(z.label, titleOf(z.slug!), `${z.key}: rail label and page title`);
+    assert.ok(z.label.length <= 24, `${z.key}: "${z.label}" is too long for one line of the rail`);
+  }
+  assert.equal(new Set(ZONE_PLAN.map((z) => z[2].toLowerCase())).size, ZONE_PLAN.length, 'labels unique');
+});
+
+test('every icon is a Tabler outline icon, and no two topics or phases share one', () => {
+  const icons = [...PHASES.map((p) => p.ico), ...ZONE_PLAN.map((z) => z[3])];
+  for (const i of icons) assert.ok(TABLER[i], `no Tabler outline icon "${i}"`);
+  const dup = icons.filter((i, k) => icons.indexOf(i) !== k);
+  assert.deepEqual(dup, [], 'icons used twice');
+});
+
 test('the key topics: real route items, not the whole route, with their own previous and next', () => {
   const r = route();
   assert.equal(new Set(CORE).size, CORE.length, 'no key topic listed twice');
+  assert.equal(CORE.length, 42);
   for (const k of CORE) assert.ok(r.some((z) => z.key === k), `${k} is on the route`);
   assert.deepEqual(r.filter((z) => z.core).map((z) => z.key).sort(), [...CORE].sort());
   assert.ok(r.find((z) => z.key === 'home')!.core && r.find((z) => z.key === 'primer-srm')!.core, 'the home page and How a solid motor works are key topics');
   assert.ok(CORE.length < r.length, 'ADVANCED still adds topics');
   const key = (z: { core: boolean }) => z.core;
   assert.deepEqual([around('home', key).prev, around('home', key).next?.key], [null, 'primer-srm']);
-  assert.deepEqual([around('pv', key).prev?.key, around('pv', key).next?.key], ['propellant', 'primer-composite']);
+  assert.deepEqual([around('pv', key).prev?.key, around('pv', key).next?.key], ['primer-nozzle', 'primer-composite']);
   // from a specialised page: the nearest key topics on each side, or the next pages on the route
-  assert.deepEqual([around('thermal', key).prev?.key, around('thermal', key).next?.key], ['primer-nozzle', 'margins']);
-  assert.deepEqual([around('thermal').prev?.key, around('thermal').next?.key], ['primer-mass', 'primer-heating']);
+  assert.deepEqual([around('thermal', key).prev?.key, around('thermal', key).next?.key], ['primer-closures', 'threads']);
+  assert.deepEqual([around('thermal').prev?.key, around('thermal').next?.key], ['handcalc', 'diffexp']);
   assert.equal(around(r.filter((z) => z.core).at(-1)!.key, key).next, null, 'the last key topic has no next key topic');
   assert.deepEqual(around('not-a-zone'), { prev: null, next: null });
 });
 
-test('the How to use guide gives the current key-topic numbers', () => {
-  const core = route().filter((z) => z.core);
+test('the How to use guide gives the current banner numbers', () => {
+  const r = route();
+  const core = r.filter((z) => z.core);
   const md = readFileSync(join(DOCS, 'start/how-to-use.md'), 'utf8');
-  const ex = [...md.matchAll(/\*([A-Z]+) \u00b7 ([ZP]\d+) \u00b7 KEY TOPIC (\d+) OF (\d+)\*/g)];
-  assert.ok(ex.length > 0, 'the guide has an example of the key-topic banner');
-  for (const [, phase, tag, at, of] of ex) {
-    const z = core.find((x) => x.tag === tag);
-    assert.ok(z, `${tag} in the guide is a key topic`);
-    assert.equal(PHASES.find((p) => p.k === z.phase)!.n, phase);
-    assert.deepEqual([Number(at), Number(of)], [core.indexOf(z) + 1, core.length], `update the banner example of ${tag} in how-to-use.md`);
+  const keyEx = [...md.matchAll(/\*([A-Z]+) · KEY TOPIC (\d+) OF (\d+)\*/g)];
+  assert.ok(keyEx.length > 0, 'the guide has an example of the key-topic banner');
+  for (const [, phase, at, of] of keyEx) {
+    const z = core[Number(at) - 1];
+    assert.equal(PHASES.find((p) => p.k === z.phase)!.n, phase, `update the key-topic example in how-to-use.md`);
+    assert.equal(Number(of), core.length);
   }
+  const stepEx = [...md.matchAll(/\*PHASE (\d+) OF (\d+) · ([A-Z]+) · STEP (\d+) OF (\d+)\*/g)];
+  assert.ok(stepEx.length > 0, 'the guide has an example of the ADVANCED banner');
+  for (const [, at, of, name, step, steps] of stepEx) {
+    const ph = PHASES[Number(at) - 1];
+    assert.deepEqual([ph.n, Number(of)], [name, PHASES.length]);
+    assert.equal(Number(steps), r.filter((z) => z.phase === ph.k).length);
+    assert.ok(Number(step) >= 1 && Number(step) <= Number(steps));
+  }
+  assert.match(md, new RegExp(`in ${['', '', '', '', '', '', '', '', '', 'nine'][PHASES.length]} phases`), 'the number of phases in the guide');
 });
 
-test('route numbering derives from the plan; primers are unnumbered', () => {
+test('the place of each topic in its phase derives from the plan', () => {
   const r = route();
-  assert.equal(r.filter((x) => !x.primer).length, 64);
-  assert.equal(r.find((x) => x.key === 'pv')!.tag, 'Z25');
-  assert.equal(r.find((x) => x.key === 'oring')!.tag, 'Z51');
-  assert.equal(r.find((x) => x.primer)!.num, null);
-  assert.deepEqual(r.filter((x) => x.primer).map((x) => x.tag), PRIMERS.map((_, i) => `P${i + 1}`), 'primers numbered once, in route order');
-  assert.equal(r[r.findIndex((x) => x.key === 'propellant') + 1].key, 'primer-proptests', 'the propellant-tests primer follows the propellant');
-  assert.equal(r[r.findIndex((x) => x.key === 'pv') + 1].key, 'primer-composite', 'the composite primer follows case sizing');
-  assert.equal(r[r.findIndex((x) => x.key === 'pv') + 2].key, 'primer-closures', 'then the closures primer');
-  assert.equal(r[r.findIndex((x) => x.key === 'grain') + 1].key, 'primer-bond', 'the bondline primer follows the grain');
-  assert.equal(r[r.findIndex((x) => x.key === 'grain') + 2].key, 'primer-erosive', 'then the erosive-burning primer');
-  assert.equal(r[r.findIndex((x) => x.key === 'grain') + 3].key, 'primer-instability', 'then the instability primer');
-  assert.equal(r[r.findIndex((x) => x.key === 'ablative') + 1].key, 'primer-nozzle', 'the nozzle primer follows the ablative liners');
-  assert.equal(r[r.findIndex((x) => x.key === 'ablative') + 2].key, 'primer-tvc', 'then the thrust-vector-control primer');
-  assert.equal(r[r.findIndex((x) => x.key === 'ablative') + 3].key, 'primer-mass', 'then the mass-properties primer');
-  assert.equal(r[r.findIndex((x) => x.key === 'vibration') + 1].key, 'primer-handling', 'the handling primer follows random vibration');
-  assert.equal(r[r.findIndex((x) => x.key === 'proof') + 1].key, 'primer-firing', 'the static-firing primer follows proof testing');
-  assert.equal(r[r.findIndex((x) => x.key === 'proof') + 2].key, 'primer-reliability', 'then the reliability primer');
-  assert.equal(r[r.findIndex((x) => x.key === 'ndt') + 1].key, 'primer-flaws', 'the grain-flaws primer follows NDT');
-  assert.equal(r[r.findIndex((x) => x.key === 'ageing') + 1].key, 'primer-cycles', 'the thermal-cycles primer follows storage and ageing');
-  assert.equal(r[r.findIndex((x) => x.key === 'thermal') + 1].key, 'primer-heating', 'the external-heating primer follows transient thermal');
-  assert.equal(r.filter((x) => x.slug === null).length, 0, 'every zone is rebuilt');
-  assert.equal(hrefOf({ ...r.find((x) => x.key === 'read')!, slug: null }, '/'), '/legacy/?z=read', 'a zone without a page opens the v1 archive');
+  for (const p of PHASES) {
+    const zs = r.filter((z) => z.phase === p.k);
+    assert.deepEqual(zs.map((z) => z.step), zs.map((_, i) => i + 1), `${p.n}: steps 1, 2, …`);
+    assert.ok(zs.every((z) => z.of === zs.length));
+  }
+  assert.deepEqual([r.find((z) => z.key === 'pv')!.phase, r.find((z) => z.key === 'pv')!.step], ['size', 1]);
+  assert.equal(r.find((z) => z.key === 'residual')!.phase, 'make', 'residual stress comes from making the part');
+  assert.equal(r.find((z) => z.key === 'matspec')!.phase, 'spec', 'the material specification is a release document');
+  assert.equal(r.filter((x) => x.slug === null).length, 0, 'every topic has its page');
+  assert.equal(hrefOf({ key: 'read', slug: null }, '/'), '/legacy/?z=read', 'a topic without a page opens the v1 archive');
   assert.equal(hrefOf(r.find((x) => x.key === 'pv')!, '/ref-db/'), '/ref-db/motor/case-sizing/');
   assert.equal(hrefOf(r.find((x) => x.key === 'home')!, '/'), '/');
 });

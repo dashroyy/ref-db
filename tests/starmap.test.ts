@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildMap, MOTIFS, motifOf, EMBLEMS, TASKS } from '../src/lib/starmap.ts';
-import { PHASES, ZONE_PLAN, PRIMERS, route } from '../src/data/zones.mjs';
+import { PHASES, ZONE_PLAN, route } from '../src/data/zones.mjs';
 
 test('the map: the overview is the sun, each phase a planet, every other zone a moon', () => {
   const m = buildMap('/', { '': 'Home.', 'materials/cryogenic': 'Cryogenic design.' });
-  assert.equal(m.sun.tag, 'Z1'); assert.equal(m.sun.href, '/'); assert.equal(m.sun.desc, 'Home.');
+  assert.equal(m.sun.label, 'Overview'); assert.equal(m.sun.ico, 'planet'); assert.equal(m.sprite, '/topic-icons.svg'); assert.equal(m.sun.href, '/'); assert.equal(m.sun.desc, 'Home.');
   assert.deepEqual(m.planets.map((p) => p.k), PHASES.map((p) => p.k), 'planets in route order');
   const moons = m.planets.flatMap((p) => p.moons);
-  assert.equal(moons.length, ZONE_PLAN.length - 1 + PRIMERS.length, 'every zone but the overview, and the primers');
+  assert.equal(moons.length, ZONE_PLAN.length - 1, 'every topic but the overview');
   assert.ok(!moons.some((x) => x.key === 'home'));
   assert.equal(m.keyOnly, false);
   assert.equal(m.all, route().length); assert.equal(m.shown, route().length, 'ADVANCED on: every topic is on the map');
@@ -36,7 +36,7 @@ test('ADVANCED off: the key topics only, the page you are on kept, only the phas
 
 test('a site under a base path links inside it', () => {
   const m = buildMap('/ref-db/', {});
-  assert.equal(m.sun.href, '/ref-db/');
+  assert.equal(m.sun.href, '/ref-db/'); assert.equal(m.sprite, '/ref-db/topic-icons.svg');
   assert.ok(m.planets.flatMap((p) => p.moons).every((x) => x.href.startsWith('/ref-db/')));
 });
 

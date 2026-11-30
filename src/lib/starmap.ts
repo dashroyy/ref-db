@@ -1,5 +1,5 @@
-// The star map: the route through REF·DB drawn as a solar system. The sun is the overview (Z1). Each phase is a
-// planet, in route order from the sun outwards. Each zone of the phase is a moon, and its surface shows its topic.
+// The star map: the route through REF·DB drawn as a solar system. The sun is the overview. Each phase is a planet,
+// in route order from the sun outwards. Each topic of the phase is a moon, and its surface shows its subject.
 // With ADVANCED off the map shows the key topics only, as the rail does.
 // Pure data, derived from the zone plan: the 3D scene is in src/scripts/starmap-scene.ts.
 import { PHASES, route, hrefOf } from '../data/zones.mjs';
@@ -25,18 +25,22 @@ const MOON_MOTIF: Record<string, Motif> = {
   process: 'molten', cost: 'rock', weld: 'molten', ndt: 'scan', leak: 'haze', matspec: 'grid', certs: 'grid',
   standards: 'grid', guides: 'grid', drawing: 'grid', release: 'grid', export: 'grid',
 };
+/** An icon of the navigation sprite, as markup for the map's labels and lists. Decorative: the label carries the meaning. */
+export const icoSvg = (sprite: string, name: string) =>
+  `<svg class="ico" aria-hidden="true" focusable="false"><use href="${sprite}#${name}"></use></svg>`;
 export const motifOf = (key: string): Motif => MOON_MOTIF[key] ?? 'rock';
 
 /** The small 3D model that orbits each planet: a picture of what the phase is about. */
 export const EMBLEMS: Record<string, { model: string; what: string }> = {
   orient: { model: 'gyro', what: 'A gyroscope beacon: find your bearings' },
   select: { model: 'crystal', what: 'Crystal shards: the material and its structure' },
-  size: { model: 'motor', what: 'A solid rocket motor: the hardware being sized' },
+  motor: { model: 'motor', what: 'A solid rocket motor: the hardware being designed' },
+  size: { model: 'vessel', what: 'A pressure vessel with its hoop rings: the structure being sized' },
   verify: { model: 'probe', what: 'A survey probe that scans the planet: test and analysis' },
   detail: { model: 'gauge', what: 'A GO / NO-GO plug gauge: tolerances made real' },
   feature: { model: 'bolt', what: 'A bolt and nut, with an O-ring for a planetary ring' },
   make: { model: 'gear', what: 'A gear: production' },
-  spec: { model: 'sheet', what: 'A drawing sheet with its frame and title block' },
+  spec: { model: 'sheet', what: 'A drawing sheet with its frame and title block: the release' },
 };
 
 /** The home page's task list (concept copy of MissionHome's; share one list when the map becomes the home page). */
@@ -56,12 +60,14 @@ export const TASKS = [
 ];
 
 export interface MapMoon {
-  key: string; tag: string; label: string; ico: string; href: string;
-  v2: boolean; primer: boolean; desc: string; motif: number;
+  key: string; label: string; ico: string; href: string;
+  v2: boolean; desc: string; motif: number; step: number; of: number;
 }
 export interface MapPlanet { k: string; n: string; sub: string; d: string; color: string; index: number; emblem: string; moons: MapMoon[] }
 export interface MapData {
-  sun: { tag: string; label: string; href: string; desc: string };
+  sun: { label: string; ico: string; href: string; desc: string };
+  /** the icon sprite of the navigation (src/pages/topic-icons.svg.ts) */
+  sprite: string;
   planets: MapPlanet[];
   /** key topics only (ADVANCED off); the topics on the map (the sun and the moons); all the topics of the route */
   keyOnly: boolean; shown: number; all: number;
@@ -82,14 +88,15 @@ export function buildMap(base: string, descs: Record<string, string>, opts: { ke
     .map(({ p, zs }, index) => ({
       k: p.k, n: p.n, sub: p.sub, d: p.d, color: p.dark, index, emblem: EMBLEMS[p.k]?.model ?? 'gyro',
       moons: zs.map((i) => ({
-        key: i.key, tag: i.primer ? 'PRIMER' : i.tag, label: i.label, ico: i.ico, href: hrefOf(i, base),
-        v2: i.slug !== null, primer: i.primer,
+        key: i.key, label: i.label, ico: i.ico, href: hrefOf(i, base),
+        v2: i.slug !== null, step: i.step, of: i.of,
         desc: i.slug !== null ? descs[i.slug] ?? '' : 'Opens the v1 reference at this zone while v2 is rebuilt.',
         motif: MOTIFS.indexOf(motifOf(i.key)),
       })),
     }));
   return {
-    sun: { tag: home.tag, label: home.label, href: hrefOf(home, base), desc: descs[''] ?? '' },
+    sun: { label: home.label, ico: home.ico, href: hrefOf(home, base), desc: descs[''] ?? '' },
+    sprite: `${base.replace(/\/?$/, '/')}topic-icons.svg`,
     planets,
     keyOnly: !!opts.keyOnly,
     shown: 1 + planets.reduce((n, p) => n + p.moons.length, 0),

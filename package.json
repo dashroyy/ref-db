@@ -22,5 +22,8 @@
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
     "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@tabler/icons": "3.51.0"
   }
 }

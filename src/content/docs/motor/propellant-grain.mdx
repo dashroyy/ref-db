@@ -15,7 +15,7 @@ import BoreCrack from '../../../components/BoreCrack.astro';
 
 <div class="glance">
   <div><b>In one line</b>The shape of the grain sets the thrust curve. Its rubber-like mechanics decide if it survives when it is cold.</div>
-  <div><b>Before this</b><a href="../../fundamentals/how-a-solid-motor-works/">How a solid rocket motor works</a> · <a href="../case-sizing/">Case sizing</a></div>
+  <div><b>Before this</b><a href="../../fundamentals/how-a-solid-motor-works/">How a solid motor works</a> · <a href="../case-sizing/">Case sizing</a></div>
 </div>
 
 ## Why this matters
@@ -28,7 +28,7 @@ be sized for this peak.
 Its **structural integrity** is a safety subject, not a performance subject. A crack is new burning surface. More
 surface gives more gas and a higher pressure. Because pressure amplifies changes by $1/(1-n)$, this can cause a case
 failure. This is why cold-soak cracking and debonding are very important, and why the inspection of every grain has
-acceptance criteria by zone ([Flaws in the grain](../../make/grain-flaws/)).
+acceptance criteria by zone ([Grain flaws](../../make/grain-flaws/)).
 
 This page has two parts: [geometry and burn-back](#part-1-geometry-and-burn-back), then
 [structural integrity](#part-2-structural-integrity).
@@ -170,7 +170,7 @@ The tube preset of the simulator gives these numbers within approximately 1%. Th
 <Aside type="caution" title="Where the burn-back model stops">
   Real motors have effects that this model does not include. **Erosive burning:** fast gas along the bore increases
   the local burn rate. This is why a low port-to-throat ratio gives an ignition spike
-  ([Erosive burning and port flow](../erosive-burning/)). Also: the **ignition
+  ([Erosive burning](../erosive-burning/)). Also: the **ignition
   transient**; **throat erosion** (the pressure decreases during the burn); the **burn-rate scale factor and "hump"**
   between small test motors and full-scale grains; **3-D geometry** (finocyl fins, conical ports, domed ends); and grain
   **deformation** under pressure, which changes the port. Production ballistics use full internal-ballistics codes,
@@ -316,7 +316,7 @@ why star points get large fillet radii and their own detailed analysis.
 - **Decrease the stress-free temperature.** A cooler cure, or a cure under pressure, decreases the cool-down
   $\Delta T$.
 - **Stress-relief flaps and boots** at the grain ends. Where the bond stops, the stresses are much higher than the
-  long-cylinder values above. See [Bondlines and grain terminations](../bondlines/).
+  long-cylinder values above. See [Bondlines](../bondlines/).
 - **Cartridge-loaded grains** (made separately and put into the case) do not have the bonded cool-down problem. But
   their support and inhibition are more complex. They are usual for double-base grains, which become glassy at low
   temperature.
@@ -337,7 +337,7 @@ why star points get large fillet radii and their own detailed analysis.
 - **Dewetting.** At high strains, the binder separates from the solid particles and voids open. The material is then
   not incompressible, and its response changes.
 - **Cumulative damage.** Each thermal cycle uses some capability. Programmes monitor this with cumulative damage models
-  and with surveillance tests of aged motors ([Thermal cycles and cumulative damage](../../verify/thermal-cycles/)).
+  and with surveillance tests of aged motors ([Thermal cycles & damage](../../verify/thermal-cycles/)).
 
 ### Differences from REF·DB v1
 

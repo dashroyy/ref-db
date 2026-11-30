@@ -1,0 +1,65 @@
+---
+// The site map: every topic, phase by phase, with its icon and the description of its page. Derived from the topic
+// plan (src/data/zones.mjs) and the front matter of the pages, so it is always current. Key topics carry a mark.
+import { getCollection } from 'astro:content';
+import Ico from './Ico.astro';
+import { PHASES, route, hrefOf } from '../../data/zones.mjs';
+
+const base = import.meta.env.BASE_URL;
+const items = route();
+const docs = await getCollection('docs');
+const descs = new Map(docs.map((d) => [d.id === 'index' ? '' : d.id, d.data.description ?? '']));
+---
+
+<div class="smap">
+  {PHASES.map((p, i) => {
+    const zs = items.filter((z) => z.phase === p.k);
+    return (
+      <section class="smap-phase" style={`--pc: var(--ph-${p.k})`} aria-labelledby={`smap-${p.k}`}>
+        <p class="smap-head" id={`smap-${p.k}`}>
+          <Ico name={p.ico} />
+          <span class="n">PHASE {i + 1} · {p.n}</span>
+          <span class="s">{p.sub}</span>
+        </p>
+        <p class="smap-d">{p.d}</p>
+        <ol>
+          {zs.map((z) => (
+            <li>
+              <a href={hrefOf(z, base)}>
+                <Ico name={z.ico} />
+                <span class="t">{z.label}</span>
+                {z.core && <span class="key" title="A key topic: the rail shows it when ADVANCED is off">KEY</span>}
+              </a>
+              {z.slug !== null && descs.get(z.slug) && <span class="dd">{descs.get(z.slug)}</span>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  })}
+</div>
+
+<style>
+  .smap { display: grid; gap: 1.6rem; margin-top: 1.2rem; }
+  .smap-phase { border-left: 3px solid var(--pc); padding: 0.2rem 0 0.2rem 1rem; }
+  .smap-head {
+    display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0 !important;
+    font-family: var(--sl-font-mono); letter-spacing: 0.12em; color: var(--pc);
+  }
+  .smap-head :global(.ico) { width: 1.15rem; height: 1.15rem; }
+  .smap-head .n { font-size: 0.85rem; font-weight: 600; }
+  .smap-head .s { font-family: var(--sl-font); font-size: var(--sl-text-sm); letter-spacing: 0; color: var(--sl-color-gray-2); }
+  .smap-d { margin: 0.3rem 0 0.6rem !important; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  .smap ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+  .smap li { margin: 0; display: grid; gap: 0.1rem; }
+  .smap li a {
+    display: inline-flex; align-items: center; gap: 0.5rem; width: fit-content; text-decoration: none;
+    font-family: var(--sl-font-mono); font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sl-color-white);
+  }
+  .smap li a :global(.ico) { color: var(--pc); }
+  .smap li a:hover .t { text-decoration: underline; }
+  .smap .key {
+    font-size: 0.6rem; letter-spacing: 0.1em; color: var(--pc); border: 1px solid var(--pc); border-radius: 2px; padding: 0 0.3rem;
+  }
+  .smap .dd { padding-left: 1.6rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); line-height: 1.45; }
+</style>

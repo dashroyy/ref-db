@@ -5,13 +5,13 @@ import MaterialSelect from './MaterialSelect.astro';
 import { CASE_MATERIALS, STEPS } from '../lib/chain';
 import { PROPELLANT_CLASSES } from '../lib/grain';
 import { DEFAULTS as D } from '../lib/materials';
-import { route, hrefOf } from '../data/zones.mjs';
+import { route, hrefOf, phaseOf } from '../data/zones.mjs';
 
 const base = import.meta.env.BASE_URL;
 const items = route();
 const ZONES = Object.fromEntries(STEPS.map((s) => {
   const z = items.find((x) => x.key === s.zone)!;
-  return [s.key, { tag: z.tag, label: z.label, phase: z.phase, href: hrefOf(z, base) }];
+  return [s.key, { tag: phaseOf(z.phase)!.n, label: z.label, phase: z.phase, href: hrefOf(z, base) }];
 }));
 ---
 

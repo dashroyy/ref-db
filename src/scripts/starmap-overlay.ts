@@ -4,7 +4,7 @@
 // backdrop. The map opens on the planet of the page you are on, with that zone marked. It shows the same topics as
 // the rail: the key topics with ADVANCED off, every zone with it on. A change of ADVANCED builds the map again.
 import '../styles/starmap.css';
-import { buildMap, EMBLEMS, TASKS, type MapData } from '../lib/starmap';
+import { buildMap, EMBLEMS, TASKS, icoSvg, type MapData } from '../lib/starmap';
 import { route, hrefOf, BRIEFING } from '../data/zones.mjs';
 import { initStarMap } from './starmap-scene';
 
@@ -25,6 +25,7 @@ function hud(map: MapData) {
   const tasks = TASKS.map((t) => ({ ...t, item: items.find((i) => i.key === t.z) })).filter((t) => t.item && (!map.keyOnly || t.item.core));
   const brief = (slug: string) => `${base.replace(/\/$/, '')}/${slug}/`;
   const shown = map.keyOnly ? `${map.shown} KEY TOPICS` : `ALL ${map.shown} TOPICS`;
+  const ico = (n: string) => icoSvg(map.sprite, n);
   return `
   <canvas class="sm-canvas" data-gl aria-hidden="true"></canvas>
   <div class="sm-vignette" aria-hidden="true"></div>
@@ -55,11 +56,11 @@ function hud(map: MapData) {
       <p class="s">${esc(p.sub)}</p>
       <p class="d">${esc(p.d)}</p>
       <p class="em">${esc(EMBLEMS[p.k]?.what ?? '')}</p>
-      <ul>${p.moons.map((m) => `<li><a href="${m.href}" data-moon="${m.key}" class="${m.v2 ? '' : 'v1'}${m.primer ? ' primer' : ''}"><b>${m.primer ? '✦' : m.tag}</b><span>${esc(m.label)}</span>${m.v2 ? '' : '<em>v1</em>'}</a></li>`).join('')}</ul>
+      <ul>${p.moons.map((m) => `<li><a href="${m.href}" data-moon="${m.key}" class="${m.v2 ? '' : 'v1'}"><b>${ico(m.ico)}</b><span>${esc(m.label)}</span>${m.v2 ? '' : '<em>v1</em>'}</a></li>`).join('')}</ul>
     </section>`).join('')}
   </aside>
   <aside class="sm-brief sm-plate" data-brief hidden aria-label="Overview briefing">
-    <p class="k">${map.sun.tag} · ${esc(map.sun.label)} · THE SUN</p>
+    <p class="k">${esc(map.sun.label.toUpperCase())} · THE SUN</p>
     <h2>REF<span>·</span>DB</h2>
     <p class="lead">Learn the concept, see it, then run the numbers. A working reference for solid rocket motor hardware (cases, grains, insulation, seals and materials). A newcomer can learn from it and an engineer can use it.</p>
     <div class="ways">
@@ -68,7 +69,7 @@ function hud(map: MapData) {
       <button type="button" data-route-start><b>03 · FOLLOW THE ROUTE</b><span>Fly to phase 1 and work outwards.</span></button>
     </div>
     <h3 id="sm-tasks">Start a task</h3>
-    <ul class="tasks">${tasks.map((t) => `<li style="--pc: var(--ph-${t.item!.phase})"><a href="${hrefOf(t.item!, base)}"><b>${t.item!.tag}</b>${esc(t.q)}</a></li>`).join('')}</ul>
+    <ul class="tasks">${tasks.map((t) => `<li style="--pc: var(--ph-${t.item!.phase})"><a href="${hrefOf(t.item!, base)}"><b>${ico(t.item!.ico)}</b>${esc(t.q)}</a></li>`).join('')}</ul>
     <h3>How every page works</h3>
     <p class="seq">Intuition → analogy → diagram → equations → interactive tool → worked example → where it stops → on the drawing → references.</p>
     <p class="note">${map.keyOnly ? `The map shows the key topics. SHOW ALL turns on ADVANCED and shows all ${map.all}.` : `The map shows all ${map.all} topics. KEY ONLY turns off ADVANCED and shows the key topics.`}</p>
@@ -90,9 +91,9 @@ function hud(map: MapData) {
   <canvas class="sm-warp" data-warp hidden aria-hidden="true"></canvas>
   <div class="sm-index">
     <p class="sm-index-head">THE ROUTE · ${shown} <button type="button" class="sm-close" data-close>✕ CLOSE</button></p>
-    <a class="sun" href="${map.sun.href}"><b>${map.sun.tag}</b> ${esc(map.sun.label)}</a>
+    <a class="sun" href="${map.sun.href}"><b>${ico(map.sun.ico)}</b> ${esc(map.sun.label)}</a>
     ${map.planets.map((p) => `<div style="--pc:${p.color}"><p class="ph"><b>${two(p.index + 1)}</b> ${esc(p.n)} <span>${esc(p.sub)}</span></p>
-      <ul>${p.moons.map((m) => `<li><a href="${m.href}" class="${m.v2 ? '' : 'v1'}"><b>${m.primer ? '✦' : m.tag}</b> ${esc(m.label)}</a></li>`).join('')}</ul></div>`).join('')}
+      <ul>${p.moons.map((m) => `<li><a href="${m.href}" class="${m.v2 ? '' : 'v1'}"><b>${ico(m.ico)}</b> ${esc(m.label)}</a></li>`).join('')}</ul></div>`).join('')}
   </div>`;
 }
 

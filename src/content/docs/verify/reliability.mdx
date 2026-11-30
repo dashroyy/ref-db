@@ -1,5 +1,5 @@
 ---
-title: Reliability and qualification
+title: Reliability
 description: What a set of firings can prove about the reliability of a motor that fires once, and what it cannot. The binomial bound and the firings that a requirement needs, margin and scatter as a reliability index, the motor as a chain of failure modes, and what qualification and lot acceptance tests show, with a calculator and a worked example.
 sidebar:
   order: 0
@@ -12,7 +12,7 @@ import ReliabilityCalc from '../../../components/ReliabilityCalc.astro';
 
 <div class="glance">
   <div><b>In one line</b>A motor fires once, and no programme can fire enough motors to prove 0.99. A few firings show that no failure mode is missing; the margins and their scatter, process control and inspection carry the number.</div>
-  <div><b>Before this</b><a href="../static-firing/">Static test firing</a> · <a href="../margin-policy/">Margin policy</a></div>
+  <div><b>Before this</b><a href="../static-firing/">Static firing</a> · <a href="../margin-policy/">Margin policy</a></div>
   <div><b>Leads to</b><a href="../storage-ageing/">Storage &amp; ageing</a>, for a reliability that lasts the service life</div>
 </div>
 
@@ -117,7 +117,7 @@ $$
 - **Share the requirement among the modes.** With equal shares, each of $m$ modes needs $R^{1/m}$. For 0.99 over 8
   critical modes, each needs 99.874%: a β of 3.0.
 - **The list of modes comes from the DFMEA**
-  ([Criticality and DFMEA](../../fundamentals/criticality/#a-design-fmea-that-is-useful)): the case, the closures and
+  ([Criticality & DFMEA](../../fundamentals/criticality/#a-design-fmea-that-is-useful)): the case, the closures and
   their seals, the insulation, the nozzle, the grain and its bonds. The igniter and the safe-and-arm device are
   outside the scope of this site; your energetics specialists give their share.
 - **Common causes break the chain rule.** One bad lot of material, one process change or one cold season can make
@@ -128,7 +128,7 @@ $$
 
 - **Development:** firings and tests that find the failure modes and fix them. Then the design is frozen.
 - **Qualification:** motors of the frozen design, built by the production process, tested at the limits. They are
-  fired hot and cold ([Static test firing](../static-firing/)) after the environment sequence of transport, vibration,
+  fired hot and cold ([Static firing](../static-firing/)) after the environment sequence of transport, vibration,
   shock and thermal cycles ([Duty cycle](../../fundamentals/duty-cycle/), [Random vibration](../random-vibration/),
   [Thermal cycles](../thermal-cycles/)). Parts are also tested beyond the limits to measure the margin: a case to
   burst, a closure to failure.

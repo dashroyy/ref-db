@@ -7,14 +7,14 @@ import rehypeKatex from 'rehype-katex';
 import { PHASES, BRIEFING, route } from './src/data/zones.mjs';
 
 // The visible rail is rendered by src/components/overrides/Sidebar.astro from the
-// zone plan; this config mirrors the same plan (v2 pages only) as Starlight's fallback.
+// topic plan; this config mirrors the same plan as Starlight's fallback.
 const sidebar = [
   { label: 'Briefing', items: BRIEFING.map((b) => ({ label: b.label, slug: b.slug })) },
   ...PHASES.map((p) => ({
     label: p.n,
     items: route()
       .filter((z) => z.phase === p.k && z.slug)
-      .map((z) => ({ label: `${z.tag} ${z.label}`, slug: /** @type {string} */ (z.slug) })),
+      .map((z) => ({ label: z.label, slug: /** @type {string} */ (z.slug) })),
   })).filter((g) => g.items.length > 0),
 ];
 
@@ -26,6 +26,8 @@ export default defineConfig({
   markdown: {
     processor: unified({ remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex] }),
   },
+  // the migration roadmap became the site map
+  redirects: { '/start/roadmap/': '/start/site-map/' },
   integrations: [
     starlight({
       title: 'REF·DB',

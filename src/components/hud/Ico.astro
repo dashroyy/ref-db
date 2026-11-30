@@ -1,0 +1,12 @@
+---
+// One topic or phase icon from the navigation sprite (src/lib/icons.ts, served as /topic-icons.svg). Decorative: the
+// label beside it carries the meaning, so screen readers skip it. It takes the colour of the text around it.
+interface Props {
+  name: string;
+  class?: string;
+}
+const { name, class: cls } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<svg class:list={['ico', cls]} aria-hidden="true" focusable="false"><use href={`${base}topic-icons.svg#${name}`}></use></svg>

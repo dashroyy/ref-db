@@ -4,7 +4,7 @@
 // stops while the tab is hidden or the map is off screen; any failure leaves the plain index of phases and zones.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { MapData, MapMoon, MapPlanet } from '../lib/starmap';
+import { icoSvg, type MapData, type MapMoon, type MapPlanet } from '../lib/starmap';
 
 THREE.ColorManagement.enabled = false;
 const PI = Math.PI, TAU = 2 * PI;
@@ -388,6 +388,15 @@ function emblem(model: string, accent: THREE.Color, hex: string): { g: THREE.Gro
     m.rotation.x = -PI / 2; // nose first: the model's orbit carries it towards local −z
     g.add(m);
     tick = (t) => { m.rotation.y = t * 0.25; };
+  } else if (model === 'vessel') {
+    // a pressure vessel: a cylinder with domed ends, two glowing hoop rings and a boss
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.24, 12, 40), steel);
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.007, 8, 56), glow); hoop.rotation.x = PI / 2; hoop.position.y = 0.07;
+    const hoop2 = hoop.clone(); hoop2.position.y = -0.07;
+    const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 24), darkSteel); boss.position.y = 0.205;
+    const m = new THREE.Group(); m.add(body, hoop, hoop2, boss); m.rotation.set(0.5, 0, 0.7);
+    g.add(m);
+    tick = (t) => { m.rotation.y = t * 0.45; };
   } else if (model === 'probe') {
     const foil = new THREE.MeshStandardMaterial({ color: 0xc9a64a, metalness: 0.9, roughness: 0.4 });
     const panel = new THREE.MeshStandardMaterial({ color: 0x1b2a4a, emissive: 0x0a1630, metalness: 0.6, roughness: 0.3 });
@@ -571,7 +580,7 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
       const d = o.userData as { R: number; count: number };
       for (let j = 0; j < d.count; j++, k++) {
         const md = pd.moons[k];
-        const mr = md.primer ? 0.24 : md.v2 ? 0.28 : 0.22;
+        const mr = md.v2 ? 0.28 : 0.22;
         const a = (j / d.count) * TAU + ri * 0.4;
         const holder = new THREE.Object3D(); holder.position.set(Math.cos(a) * d.R, 0, Math.sin(a) * d.R);
         o.userData.spin.add(holder);
@@ -585,10 +594,10 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
         const hit = new THREE.Mesh(new THREE.SphereGeometry(Math.max(mr * 2.2, 0.42), 8, 6), new THREE.MeshBasicMaterial());
         hit.visible = false; holder.add(hit);
         const lab = document.createElement('a');
-        lab.className = 'sm-mlabel off' + (md.v2 ? '' : ' v1') + (md.primer ? ' primer' : '');
+        lab.className = 'sm-mlabel off' + (md.v2 ? '' : ' v1');
         lab.href = md.href; lab.tabIndex = -1;
         lab.style.setProperty('--pc', pd.color);
-        lab.innerHTML = `<b>${md.primer ? '✦' : md.tag}</b><span>${md.label}</span>`;
+        lab.innerHTML = `<b>${icoSvg(data.sprite, md.ico)}</b><span>${md.label}</span>`;
         labels.appendChild(lab);
         const mObj: MoonObj = { data: md, planet: pObj, mesh: mesh2, hit, label: lab, r: mr, ring: o };
         hit.userData.body = { kind: 'moon', m: mObj } satisfies Body;
@@ -602,7 +611,7 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
 
   const sunLabel = document.createElement('button');
   sunLabel.type = 'button'; sunLabel.className = 'sm-plabel sun off'; sunLabel.tabIndex = -1;
-  sunLabel.innerHTML = `<b>${data.sun.tag}</b> ${data.sun.label}`;
+  sunLabel.innerHTML = `<b>${icoSvg(data.sprite, data.sun.ico)}</b> ${data.sun.label}`;
   labels.appendChild(sunLabel);
 
   // --- layout: the route spirals out from the sun, phase 1 closest. On a tall screen the orbits are ellipses, long
@@ -781,7 +790,7 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
     card.hidden = false;
     if (b.kind === 'sun') {
       card.style.setProperty('--pc', '#ffb35c');
-      card.innerHTML = `<span class="k">${data.sun.tag} · THE SUN</span><span class="t">${data.sun.label}</span><span class="d">Three ways in, the tasks, and how every page works.</span><span class="go">SELECT TO OPEN THE BRIEFING</span>`;
+      card.innerHTML = `<span class="k">THE SUN</span><span class="t">${data.sun.label}</span><span class="d">Three ways in, the tasks, and how every page works.</span><span class="go">SELECT TO OPEN THE BRIEFING</span>`;
     } else if (b.kind === 'planet') {
       const p = b.p.data, n = p.moons.length;
       card.style.setProperty('--pc', p.color);
@@ -789,7 +798,7 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
     } else {
       const m = b.m.data;
       card.style.setProperty('--pc', b.m.planet.data.color);
-      card.innerHTML = `<span class="k">${m.primer ? 'PRIMER' : m.tag} · ${b.m.planet.data.n}${m.v2 ? '' : ' · v1 ARCHIVE'}</span><span class="t">${fmt(m.label)}</span><span class="d">${fmt(m.desc)}</span>`
+      card.innerHTML = `<span class="k">${b.m.planet.data.n} · STEP ${m.step} OF ${m.of}${m.v2 ? '' : ' · v1 ARCHIVE'}</span><span class="t">${fmt(m.label)}</span><span class="d">${fmt(m.desc)}</span>`
         + (touchMode ? `<button type="button" class="engage" data-engage>ENGAGE WARP ▸</button>` : `<span class="go">CLICK TO WARP</span>`);
     }
   }
@@ -843,7 +852,7 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
     warpFrom = s ? { x: s.x, y: s.y } : { x: W / 2, y: H / 2 };
     warpCol = m.planet.data.color; warpHref = m.data.href; warpT0 = last; // the frame clock
     mode = 'warp'; root.dataset.mode = 'warp'; card.hidden = true; reticle.classList.add('lock');
-    crumb.textContent = `WARP › ${m.data.primer ? 'PRIMER' : m.data.tag} ${m.data.label}`;
+    crumb.textContent = `WARP › ${m.data.label}`;
     m.mesh.getWorldPosition(want.target); want.dist = m.r * pScale * 1.4;
     warpCv.hidden = false;
   }

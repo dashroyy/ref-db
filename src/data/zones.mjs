@@ -1,61 +1,129 @@
-// REF·DB zone plan — the single source of truth for navigation, numbering,
-// banners, the orbit map, the route footer and the home page.
-// PHASES and ZONE_PLAN are copied verbatim from REF·DB v1 so zone numbers match
-// the legacy reference. Never hard-code a zone number anywhere else: derive it.
+// REF·DB topic plan — the single source of truth for navigation, numbering, banners, the orbit map, the route footer,
+// the star map, the site map and the home page. Never hard-code a phase, a position or a label anywhere else: derive
+// it from here. Each label is the title of its page (tests/zones.test.ts checks this). Icons are names of Tabler
+// outline icons (src/lib/icons.ts makes them into one SVG sprite).
 
 /** @typedef {{ k: string, n: string, sub: string, ico: string, d: string, dark: string, light: string }} Phase */
 
+/** The phases, in the order a part is designed: from the basics to the release. */
 /** @type {Phase[]} */
 export const PHASES = [
-  { k: 'orient', n: 'ORIENT', sub: 'Understand the problem', ico: '◎', dark: '#7BA7C7', light: '#3E6F94',
-    d: 'Fundamentals and where to read further. Start here if the material behaviour is what you are unsure about.' },
-  { k: 'select', n: 'SELECT', sub: 'Choose the material', ico: '◈', dark: '#5BC48A', light: '#1E7A46',
-    d: 'Screening, comparison and the property data behind the choice.' },
-  { k: 'size', n: 'SIZE', sub: 'Structural design', ico: '▲', dark: '#FC3D21', light: '#C2261A',
-    d: 'Turn the concept into dimensions, and check they survive the loads.' },
-  { k: 'verify', n: 'VERIFY', sub: 'Prove it survives', ico: '✓', dark: '#3EC5D3', light: '#13808C',
+  { k: 'orient', n: 'ORIENT', sub: 'Learn the basics', ico: 'compass', dark: '#7BA7C7', light: '#3E6F94',
+    d: 'How a solid motor works, the requirements, and the material behaviour behind every later decision. Start here.' },
+  { k: 'select', n: 'SELECT', sub: 'Choose the materials', ico: 'packages', dark: '#5BC48A', light: '#1E7A46',
+    d: 'Screen and compare materials, read their data, and find the allowables.' },
+  { k: 'motor', n: 'DESIGN', sub: 'Design the motor', ico: 'rocket', dark: '#FC3D21', light: '#C2261A',
+    d: 'The propellant, the grain and its bond, the internal ballistics, the insulation, the nozzle and the motor as a whole.' },
+  { k: 'size', n: 'SIZE', sub: 'Size the structure', ico: 'ruler-2', dark: '#8C93F2', light: '#4048B0',
+    d: 'The case, its closures and its interfaces: wall thicknesses, load paths, envelopes and thermal growth.' },
+  { k: 'feature', n: 'JOIN', sub: 'Joints and seals', ico: 'puzzle', dark: '#C77BAA', light: '#8F3F72',
+    d: 'Threads, bolted joints, locking, seals and O-rings, and the pairs of metals that corrode.' },
+  { k: 'verify', n: 'VERIFY', sub: 'Prove it survives', ico: 'checklist', dark: '#3EC5D3', light: '#13808C',
     d: 'Substantiation: show that it does not buckle, burst, crack or leak, and that the analysis behind that claim is sound.' },
-  { k: 'detail', n: 'DETAIL', sub: 'Define the drawing', ico: '⊞', dark: '#E0A94E', light: '#9A6A10',
-    d: 'Tolerances, fits, features and joints: everything that turns a shape into a specification.' },
-  { k: 'feature', n: 'FEATURES', sub: 'Specify the details', ico: '⊕', dark: '#C77BAA', light: '#8F3F72',
-    d: 'Threads, fasteners, seals, and the pairs of materials that corrode.' },
-  { k: 'make', n: 'MAKE', sub: 'Produce and inspect', ico: '⚙', dark: '#B98BD9', light: '#6E44A0',
-    d: 'Cost, process, joining and the inspection that proves it.' },
-  { k: 'spec', n: 'SPECIFY', sub: 'Standards & release', ico: '§', dark: '#8CA0AC', light: '#4F616B',
-    d: 'The documents your drawing has to invoke.' },
+  { k: 'detail', n: 'DETAIL', sub: 'Define the drawing', ico: 'pencil', dark: '#E0A94E', light: '#9A6A10',
+    d: 'Tolerances, datums, fits, stacks, surface finish and gauging: everything that turns a shape into a specification.' },
+  { k: 'make', n: 'MAKE', sub: 'Produce and inspect', ico: 'settings', dark: '#B98BD9', light: '#6E44A0',
+    d: 'Processes, cost, welding and residual stress, and the inspection, leak tests and records that prove the part.' },
+  { k: 'spec', n: 'RELEASE', sub: 'Specify and release', ico: 'file-check', dark: '#8CA0AC', light: '#4F616B',
+    d: 'The material specifications, standards, guides, notes and records that release the drawing.' },
 ];
 
-/** [phase, key, LABEL, icon] — order is numbering, exactly as REF·DB v1. */
+/** [phase, key, label, icon], in route order. The label is the title of the page. */
 export const ZONE_PLAN = [
-  ['orient', 'home', 'OVERVIEW', '⌂'], ['orient', 'reqs', 'REQUIREMENTS & ICD', '☰'], ['orient', 'duty', 'DUTY CYCLE', '⟳'],
-  ['orient', 'risk', 'CRITICALITY', '⚑'], ['orient', 'metal', 'METALLURGY', '◈'], ['orient', 'fatigue', 'FATIGUE', '⌇'],
-  ['orient', 'visco', 'VISCOELASTICITY', '∿'], ['orient', 'sandbox', 'SANDBOX', '◍'], ['orient', 'worked', 'WORKED EXAMPLE', '▶'],
-  ['orient', 'read', 'READING', '❑'],
-  ['select', 'materials', 'MATERIALS', '◆'], ['select', 'trade', 'TRADE STUDY', '⚖'], ['select', 'sheet', 'DATASHEET', '▤'],
-  ['select', 'allow', 'ALLOWABLES', '∑'], ['select', 'cryo', 'CRYOGENIC', '❄'], ['select', 'xref', 'DESIGNATIONS', '⇄'],
-  ['select', 'density', 'DENSITY', '⚖'], ['select', 'plastics', 'PLASTICS', '◍'], ['select', 'elast', 'SILICONE & PU', '◍'],
-  ['select', 'coat', 'COATINGS', '▧'],
-  ['size', 'loadpath', 'LOAD PATHS & JOINTS', '⇢'], ['size', 'access', 'ENVELOPE & ACCESS', '⬚'], ['size', 'rocket', 'ROCKET MOTOR', '▲'],
-  ['size', 'propellant', 'PROPELLANT', '◭'], ['size', 'pv', 'CASE SIZING', '⬭'], ['size', 'grain', 'PROPELLANT GRAIN', '◭'],
-  ['size', 'ablative', 'ABLATIVE LINERS', '◈'], ['size', 'thermal', 'TRANSIENT THERMAL', '◕'], ['size', 'handcalc', 'HAND CALCS', '∫'],
-  ['size', 'diffexp', 'DIFF. EXPANSION', '↔'],
-  ['verify', 'margins', 'MARGIN POLICY', '±'], ['verify', 'buckling', 'SHELL BUCKLING', '◫'], ['verify', 'lbb', 'LEAK BEFORE BREAK', '◔'],
-  ['verify', 'vibration', 'RANDOM VIBRATION', '≋'], ['verify', 'proof', 'PROOF TESTING', '◉'], ['verify', 'feamat', 'FEA CARDS', '▦'],
-  ['verify', 'fea', 'FEA & TEST', '◱'], ['verify', 'correl', 'TEST CORRELATION', '≍'], ['verify', 'ageing', 'STORAGE & AGEING', '⧗'],
-  ['detail', 'gdt', 'GD&T', '⌖'], ['detail', 'gdtprac', 'DATUMS & POSITION', '⊕'], ['detail', 'fits', 'FITS & LIMITS', '◎'],
-  ['detail', 'stack', 'TOL STACK', '≡'], ['detail', 'surf', 'SURFACE FINISH', '≈'], ['detail', 'gauge', 'GAUGING', '⌀'],
-  ['feature', 'residual', 'RESIDUAL STRESS', '◑'], ['feature', 'threads', 'THREADS', '⟐'], ['feature', 'bolts', 'BOLTED JOINTS', '⬢'],
-  ['feature', 'locking', 'LOCKING & RETENTION', '⊗'], ['feature', 'sealstrat', 'SEALING STRATEGY', '◎'], ['feature', 'oring', 'O-RING DESIGN', '◯'],
-  ['feature', 'galvanic', 'GALVANIC', '⚡'],
-  ['make', 'process', 'PROCESS & AM', '⚙'], ['make', 'cost', 'COST', '£'], ['make', 'weld', 'WELDING', '⌁'], ['make', 'ndt', 'NDT', '◉'],
-  ['make', 'leak', 'LEAK TESTING', '◌'], ['make', 'matspec', 'MATERIAL SPECS', '▣'], ['make', 'certs', 'CERTS & TRACE', '✓'],
-  ['spec', 'standards', 'STANDARDS', '§'], ['spec', 'guides', 'DESIGN GUIDES', '❋'], ['spec', 'drawing', 'DRAWING FRAME & NOTES', '▭'],
-  ['spec', 'release', 'REVISION & SIGN-OFF', '✎'], ['spec', 'export', 'ARCHIVE & EXPORT', '⛨'],
+  ['orient', 'home', 'Overview', 'planet'],
+  ['orient', 'primer-srm', 'How a solid motor works', 'bulb'],
+  ['orient', 'reqs', 'Requirements & ICD', 'clipboard-list'],
+  ['orient', 'duty', 'Duty cycle & environment', 'chart-line'],
+  ['orient', 'risk', 'Criticality & DFMEA', 'alert-triangle'],
+  ['orient', 'metal', 'Metallurgy', 'grid-dots'],
+  ['orient', 'fatigue', 'Fatigue', 'wave-sine'],
+  ['orient', 'visco', 'Viscoelasticity', 'ripple'],
+  ['orient', 'sandbox', 'Molecular sandbox', 'atom-2'],
+  ['orient', 'worked', 'Worked example', 'notebook'],
+  ['orient', 'read', 'Further reading', 'books'],
+
+  ['select', 'materials', 'Material selection', 'filter'],
+  ['select', 'trade', 'Trade study', 'scale'],
+  ['select', 'sheet', 'Material datasheet', 'table'],
+  ['select', 'allow', 'Allowables', 'chart-histogram'],
+  ['select', 'cryo', 'Cryogenic design', 'snowflake'],
+  ['select', 'xref', 'Material designations', 'arrows-exchange'],
+  ['select', 'density', 'Density', 'weight'],
+  ['select', 'plastics', 'Plastics', 'bottle'],
+  ['select', 'elast', 'Silicone & PU', 'droplet'],
+  ['select', 'coat', 'Coatings', 'paint'],
+
+  ['motor', 'rocket', 'Motor hardware', 'components'],
+  ['motor', 'propellant', 'Propellant properties', 'flame'],
+  ['motor', 'primer-proptests', 'Propellant tests', 'test-pipe'],
+  ['motor', 'grain', 'Propellant grain', 'star'],
+  ['motor', 'primer-bond', 'Bondlines', 'link'],
+  ['motor', 'primer-erosive', 'Erosive burning', 'wind'],
+  ['motor', 'primer-instability', 'Combustion instability', 'wave-square'],
+  ['motor', 'ablative', 'Insulation & liners', 'shield'],
+  ['motor', 'primer-nozzle', 'Nozzle design', 'cone'],
+  ['motor', 'primer-tvc', 'Thrust vector control', 'arrows-move'],
+  ['motor', 'primer-mass', 'Mass properties', 'circle-dot'],
+  ['motor', 'primer-heating', 'External heating', 'sun'],
+
+  ['size', 'pv', 'Case sizing', 'cylinder'],
+  ['size', 'primer-composite', 'Composite cases', 'texture'],
+  ['size', 'primer-closures', 'Case closures', 'circle-dotted'],
+  ['size', 'loadpath', 'Load paths & joints', 'route'],
+  ['size', 'access', 'Envelope & access', 'box-margin'],
+  ['size', 'handcalc', 'Hand calculations', 'calculator'],
+  ['size', 'thermal', 'Transient thermal', 'temperature'],
+  ['size', 'diffexp', 'Differential expansion', 'arrows-horizontal'],
+
+  ['feature', 'threads', 'Threads', 'spiral'],
+  ['feature', 'bolts', 'Bolted joints', 'nut'],
+  ['feature', 'locking', 'Locking & retention', 'lock'],
+  ['feature', 'sealstrat', 'Sealing strategy', 'shield-check'],
+  ['feature', 'oring', 'O-ring design', 'lifebuoy'],
+  ['feature', 'galvanic', 'Galvanic corrosion', 'battery'],
+
+  ['verify', 'margins', 'Margin policy', 'plus-minus'],
+  ['verify', 'buckling', 'Shell buckling', 'fold'],
+  ['verify', 'lbb', 'Leak before break', 'droplet-half'],
+  ['verify', 'vibration', 'Random vibration', 'activity'],
+  ['verify', 'primer-handling', 'Handling & transport', 'forklift'],
+  ['verify', 'proof', 'Proof testing', 'gauge'],
+  ['verify', 'primer-firing', 'Static firing', 'chart-area-line'],
+  ['verify', 'primer-reliability', 'Reliability', 'circle-check'],
+  ['verify', 'feamat', 'FEA material cards', 'cards'],
+  ['verify', 'fea', 'FEA & test', 'grid-3x3'],
+  ['verify', 'correl', 'Test correlation', 'chart-dots'],
+  ['verify', 'ageing', 'Storage & ageing', 'hourglass'],
+  ['verify', 'primer-cycles', 'Thermal cycles & damage', 'repeat'],
+
+  ['detail', 'gdt', 'GD&T', 'focus-2'],
+  ['detail', 'gdtprac', 'Datums & position', 'crosshair'],
+  ['detail', 'fits', 'Fits & limits', 'circles-relation'],
+  ['detail', 'stack', 'Tolerance stack', 'stack-2'],
+  ['detail', 'surf', 'Surface finish', 'wave-saw-tool'],
+  ['detail', 'gauge', 'Gauging', 'ruler-measure'],
+
+  ['make', 'process', 'Process & AM', 'tool'],
+  ['make', 'cost', 'Cost', 'coin'],
+  ['make', 'weld', 'Welding', 'sparkles'],
+  ['make', 'residual', 'Residual stress', 'arrows-minimize'],
+  ['make', 'ndt', 'NDT', 'scan'],
+  ['make', 'primer-flaws', 'Grain flaws', 'zoom-exclamation'],
+  ['make', 'leak', 'Leak testing', 'bubble'],
+  ['make', 'certs', 'Certs & traceability', 'certificate'],
+
+  ['spec', 'matspec', 'Material specifications', 'file-text'],
+  ['spec', 'standards', 'Standards', 'license'],
+  ['spec', 'guides', 'Design guides', 'directions'],
+  ['spec', 'drawing', 'Drawing frame & notes', 'layout'],
+  ['spec', 'release', 'Revision & sign-off', 'signature'],
+  ['spec', 'export', 'Archive & export', 'archive'],
 ];
 
-/** Zones rebuilt as v2 pages: zone key → page slug ('' is the home page). */
+/** Topic key → page slug ('' is the home page). A topic without a page opens the v1 archive at that zone. */
 export const REBUILT = {
   home: '',
+  'primer-srm': 'fundamentals/how-a-solid-motor-works',
   reqs: 'fundamentals/requirements',
   duty: 'fundamentals/duty-cycle',
   risk: 'fundamentals/criticality',
@@ -66,85 +134,80 @@ export const REBUILT = {
   worked: 'fundamentals/worked-example',
   read: 'fundamentals/reading',
   materials: 'materials/selection',
+  trade: 'materials/trade-study',
   sheet: 'materials/datasheet',
-  density: 'materials/density',
+  allow: 'materials/allowables',
   cryo: 'materials/cryogenic',
+  xref: 'materials/designations',
+  density: 'materials/density',
   plastics: 'materials/plastics',
   elast: 'materials/silicone-and-pu',
-  trade: 'materials/trade-study',
-  xref: 'materials/designations',
+  coat: 'materials/coatings',
   rocket: 'motor/hardware',
   propellant: 'motor/propellant',
-  pv: 'motor/case-sizing',
+  'primer-proptests': 'motor/propellant-tests',
   grain: 'motor/propellant-grain',
+  'primer-bond': 'motor/bondlines',
+  'primer-erosive': 'motor/erosive-burning',
+  'primer-instability': 'motor/combustion-instability',
   ablative: 'motor/insulation',
-  thermal: 'motor/transient-thermal',
-  diffexp: 'joints/differential-expansion',
+  'primer-nozzle': 'motor/nozzle',
+  'primer-tvc': 'motor/thrust-vector-control',
+  'primer-mass': 'motor/mass-properties',
+  'primer-heating': 'motor/external-heating',
+  pv: 'motor/case-sizing',
+  'primer-composite': 'motor/composite-cases',
+  'primer-closures': 'motor/closures',
   loadpath: 'joints/load-paths',
   access: 'joints/envelope-and-access',
   handcalc: 'fundamentals/hand-calcs',
-  residual: 'materials/residual-stress',
+  thermal: 'motor/transient-thermal',
+  diffexp: 'joints/differential-expansion',
+  threads: 'joints/threads',
+  bolts: 'joints/bolted-joints',
+  locking: 'joints/locking-and-retention',
+  sealstrat: 'seals/sealing-strategy',
+  oring: 'seals/o-ring-design',
+  galvanic: 'materials/galvanic',
+  margins: 'verify/margin-policy',
+  buckling: 'verify/shell-buckling',
+  lbb: 'verify/leak-before-break',
+  vibration: 'verify/random-vibration',
+  'primer-handling': 'verify/handling-and-transport',
+  proof: 'verify/proof-testing',
+  'primer-firing': 'verify/static-firing',
+  'primer-reliability': 'verify/reliability',
   feamat: 'verify/fea-cards',
   fea: 'verify/fea-and-test',
   correl: 'verify/test-correlation',
+  ageing: 'verify/storage-ageing',
+  'primer-cycles': 'verify/thermal-cycles',
   gdt: 'drawing/gdt',
   gdtprac: 'drawing/datums-and-position',
   fits: 'drawing/fits-and-limits',
   stack: 'drawing/tolerance-stack',
-  drawing: 'drawing/drawing-frame',
-  standards: 'drawing/standards',
-  guides: 'drawing/design-guides',
-  release: 'drawing/revision-and-sign-off',
-  export: 'drawing/archive-and-export',
   surf: 'drawing/surface-finish',
   gauge: 'drawing/gauging',
-  galvanic: 'materials/galvanic',
-  coat: 'materials/coatings',
   process: 'make/process-and-am',
   cost: 'make/cost',
   weld: 'make/welding',
+  residual: 'materials/residual-stress',
   ndt: 'make/ndt',
+  'primer-flaws': 'make/grain-flaws',
   leak: 'make/leak-testing',
   certs: 'make/certs',
-  margins: 'verify/margin-policy',
-  vibration: 'verify/random-vibration',
-  buckling: 'verify/shell-buckling',
-  lbb: 'verify/leak-before-break',
-  proof: 'verify/proof-testing',
-  ageing: 'verify/storage-ageing',
-  oring: 'seals/o-ring-design',
-  sealstrat: 'seals/sealing-strategy',
-  threads: 'joints/threads',
-  bolts: 'joints/bolted-joints',
-  locking: 'joints/locking-and-retention',
   matspec: 'materials/specification',
-  allow: 'materials/allowables',
+  standards: 'drawing/standards',
+  guides: 'drawing/design-guides',
+  drawing: 'drawing/drawing-frame',
+  release: 'drawing/revision-and-sign-off',
+  export: 'drawing/archive-and-export',
 };
 
-/** Primers: v2-only learning pages that sit in a phase without taking a zone number. */
-export const PRIMERS = [
-  { key: 'primer-srm', phase: 'orient', after: 'home', slug: 'fundamentals/how-a-solid-motor-works', label: 'HOW A SOLID MOTOR WORKS', ico: '✦' },
-  { key: 'primer-proptests', phase: 'size', after: 'propellant', slug: 'motor/propellant-tests', label: 'PROPELLANT TESTS', ico: '✦' },
-  { key: 'primer-composite', phase: 'size', after: 'pv', slug: 'motor/composite-cases', label: 'COMPOSITE CASES', ico: '✦' },
-  { key: 'primer-closures', phase: 'size', after: 'pv', slug: 'motor/closures', label: 'CASE CLOSURES', ico: '✦' },
-  { key: 'primer-bond', phase: 'size', after: 'grain', slug: 'motor/bondlines', label: 'BONDLINES', ico: '✦' },
-  { key: 'primer-erosive', phase: 'size', after: 'grain', slug: 'motor/erosive-burning', label: 'EROSIVE BURNING', ico: '✦' },
-  { key: 'primer-instability', phase: 'size', after: 'grain', slug: 'motor/combustion-instability', label: 'COMBUSTION INSTABILITY', ico: '✦' },
-  { key: 'primer-nozzle', phase: 'size', after: 'ablative', slug: 'motor/nozzle', label: 'NOZZLE DESIGN', ico: '✦' },
-  { key: 'primer-tvc', phase: 'size', after: 'ablative', slug: 'motor/thrust-vector-control', label: 'THRUST VECTOR CONTROL', ico: '✦' },
-  { key: 'primer-mass', phase: 'size', after: 'ablative', slug: 'motor/mass-properties', label: 'MASS PROPERTIES', ico: '✦' },
-  { key: 'primer-heating', phase: 'size', after: 'thermal', slug: 'motor/external-heating', label: 'EXTERNAL HEATING', ico: '✦' },
-  { key: 'primer-handling', phase: 'verify', after: 'vibration', slug: 'verify/handling-and-transport', label: 'HANDLING & TRANSPORT', ico: '✦' },
-  { key: 'primer-firing', phase: 'verify', after: 'proof', slug: 'verify/static-firing', label: 'STATIC FIRING', ico: '✦' },
-  { key: 'primer-reliability', phase: 'verify', after: 'proof', slug: 'verify/reliability', label: 'RELIABILITY', ico: '✦' },
-  { key: 'primer-cycles', phase: 'verify', after: 'ageing', slug: 'verify/thermal-cycles', label: 'THERMAL CYCLES & DAMAGE', ico: '✦' },
-  { key: 'primer-flaws', phase: 'make', after: 'ndt', slug: 'make/grain-flaws', label: 'GRAIN FLAWS', ico: '✦' },
-];
-
 /**
- * The key topics: the zones and primers that the site shows first, for learning and for everyday design work on a
- * solid motor and its hardware, from the motor itself to the drawing and the release. ADVANCED shows the specialised
- * ones too. The route order still sets their order.
+ * The key topics: the topics that the site shows first, for learning and for everyday design work on a solid motor
+ * and its hardware, from the motor itself to the drawing and the release. ADVANCED shows the specialised ones too.
+ * The route order still sets their order.
  */
 export const CORE = [
   'home', 'primer-srm', 'duty', 'metal', 'fatigue', 'worked', 'read',
@@ -160,26 +223,24 @@ export const CORE = [
 /** Briefing pages outside the route. */
 export const BRIEFING = [
   { slug: 'start/how-to-use', label: 'How to use' },
-  { slug: 'start/roadmap', label: 'Roadmap' },
+  { slug: 'start/site-map', label: 'Site map' },
 ];
 
 /**
- * @typedef {{ key: string, phase: string, label: string, ico: string, num: number | null, tag: string,
- *   slug: string | null, primer: boolean, core: boolean }} RouteItem
+ * @typedef {{ key: string, phase: string, label: string, ico: string, step: number, of: number,
+ *   slug: string | null, core: boolean }} RouteItem
  */
 
-/** The full route in order: every zone (numbered as v1) with primers slotted in after their anchor, numbered P1, P2… in route order. */
+/** The full route in order. `step` is the place of the topic in its phase (1, 2, …) and `of` the number in the phase. */
 export function route() {
   /** @type {RouteItem[]} */
   const out = [];
-  let primers = 0;
-  ZONE_PLAN.forEach(([phase, key, label, ico], i) => {
+  ZONE_PLAN.forEach(([phase, key, label, ico]) => {
     const slug = key in REBUILT ? REBUILT[/** @type {keyof typeof REBUILT} */ (key)] : null;
-    out.push({ key, phase, label, ico, num: i + 1, tag: `Z${i + 1}`, slug, primer: false, core: CORE.includes(key) });
-    PRIMERS.filter((p) => p.after === key).forEach((p) => {
-      out.push({ key: p.key, phase: p.phase, label: p.label, ico: p.ico, num: null, tag: `P${++primers}`, slug: p.slug, primer: true, core: CORE.includes(p.key) });
-    });
+    const step = out.filter((z) => z.phase === phase).length + 1;
+    out.push({ key, phase, label, ico, step, of: 0, slug, core: CORE.includes(key) });
   });
+  for (const z of out) z.of = out.filter((x) => x.phase === z.phase).length;
   return out;
 }
 
@@ -200,8 +261,8 @@ export const phaseOf = (/** @type {string} */ k) => PHASES.find((p) => p.k === k
 export const toSlug = (/** @type {string} */ path, base = '/') =>
   path.replace(new RegExp('^' + base.replace(/\/$/, '')), '').replace(/^\/+|\/+$/g, '');
 
-/** Where a route item opens: its v2 page, or the v1 archive at that zone. */
-export const hrefOf = (/** @type {RouteItem} */ item, base = '/') => {
+/** Where a route item opens: its page, or the v1 archive at that zone. */
+export const hrefOf = (/** @type {{ key: string, slug: string | null }} */ item, base = '/') => {
   const b = base.endsWith('/') ? base : base + '/';
   return item.slug !== null ? `${b}${item.slug}${item.slug ? '/' : ''}` : `${b}legacy/?z=${item.key}`;
 };

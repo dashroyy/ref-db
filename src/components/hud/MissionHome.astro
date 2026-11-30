@@ -3,6 +3,7 @@
 // counts from the zone plan), and the v1 task cards. All derived — no zone
 // numbers are written here. With ADVANCED off, the board and the tasks show the
 // key topics only (CORE in src/data/zones.mjs).
+import Ico from './Ico.astro';
 import { PHASES, route, hrefOf } from '../../data/zones.mjs';
 
 const base = import.meta.env.BASE_URL;
@@ -30,7 +31,7 @@ const firstOf = (k: string) => inPhase(k).find((i) => i.core) ?? inPhase(k)[0];
 const start = items.find((i) => i.key === 'primer-srm')!;
 const core = items.filter((i) => i.core);
 const corePhases = PHASES.filter((p) => core.some((z) => z.phase === p.k));
-const words = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'];
+const words = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN'];
 ---
 
 <section class="mh-ways" aria-label="Three ways in">
@@ -73,12 +74,12 @@ const words = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIG
           <ellipse cx="24" cy="24" rx="22" ry="7" fill="none" stroke={`var(--ph-${p.k})`} stroke-width="1" opacity=".5" transform="rotate(-18 24 24)"></ellipse>
           <circle cx="24" cy="24" r="13" fill={`url(#mhP_${p.k})`}></circle>
         </svg>
-        <span class="mh-st-k">{ci >= 0 && <span class="core-only">PHASE {ci + 1}</span>}<span class="adv-only">PHASE {i + 1}</span> · {p.ico}</span>
+        <span class="mh-st-k">{ci >= 0 && <span class="core-only">PHASE {ci + 1}</span>}<span class="adv-only">PHASE {i + 1}</span><Ico name={p.ico} /></span>
         <span class="mh-st-n">{p.n}</span>
         <span class="mh-st-s">{p.sub}</span>
         <span class="mh-st-c"><span class="core-only">{key.length} key {key.length === 1 ? 'topic' : 'topics'} of {zs.length}</span><span class="adv-only">{zs.length} topics</span></span>
         <span class="mh-st-list">
-          {zs.map((z) => <span class={z.core ? undefined : 'adv-only'}>{z.tag} {z.label}</span>)}
+          {zs.map((z) => <span class={z.core ? undefined : 'adv-only'}><Ico name={z.ico} />{z.label}</span>)}
         </span>
       </a>
     );
@@ -89,7 +90,7 @@ const words = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIG
 <div class="mh-tasks">
   {TASKS.map((t) => (
     <a class:list={['mh-task', t.item.slug !== null ? 'v2' : 'v1', { 'adv-only': !t.item.core }]} href={hrefOf(t.item, base)} style={`--pc: var(--ph-${t.item.phase})`}>
-      <span class="mh-task-k">{t.item.tag} · {t.item.label}{t.item.slug === null ? ' · v1' : ''}</span>
+      <span class="mh-task-k"><Ico name={t.item.ico} />{t.item.label}{t.item.slug === null ? ' · v1' : ''}</span>
       <span class="mh-task-q">{t.q}</span>
       <span class="mh-task-d">{t.d}</span>
     </a>
@@ -126,6 +127,8 @@ const words = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIG
   .mh-station:hover .mh-planet { transform: scale(1.08); }
   .mh-planet { width: 44px; height: 44px; transition: transform 0.25s; }
   .mh-st-k { font-family: var(--sl-font-mono); font-size: 0.62rem; letter-spacing: 0.14em; color: var(--sl-color-gray-3); }
+  .mh-st-k :global(.ico) { margin-left: 0.5em; width: 1.05em; height: 1.05em; color: var(--pc); }
+  .mh-st-list :global(.ico), .mh-task-k :global(.ico) { margin-right: 0.45em; color: var(--pc); }
   .mh-st-n { font-family: var(--sl-font-mono); font-size: 1rem; font-weight: 600; letter-spacing: 0.1em; color: var(--pc); }
   .mh-st-s { font-size: var(--sl-text-sm); color: var(--sl-color-white); }
   .mh-st-c { margin-top: 0.35rem; font-family: var(--sl-font-mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--sl-color-gray-3); }
