@@ -11,6 +11,7 @@ import GuardBand from '../../../components/GuardBand.astro';
 import TaylorGauges from '../../../components/TaylorGauges.astro';
 import GaugeCalc from '../../../components/GaugeCalc.astro';
 import TaylorPrinciple from '../../../components/TaylorPrinciple.astro';
+import GuardDecision from '../../../components/GuardDecision.astro';
 
 <div class="glance">
   <div><b>In one line</b>Each measurement has an uncertainty. Know how large it is, compare it with the tolerance, and agree before you measure who carries the risk at the limits.</div>
@@ -106,6 +107,8 @@ Agree the rule in the contract or the inspection plan (ISO/TR 14253-6, ASME B89.
 probabilities follow from the process capability and the uncertainty. A capable process (small spread, centred) has
 few parts near the limits, so the decision rule has a small effect. A process that is not capable puts many parts
 near the limits, and the rule decides how many bad parts go to the customer and how many good parts go to scrap.
+
+<GuardDecision />
 
 ## Gauge repeatability and reproducibility
 

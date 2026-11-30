@@ -17,6 +17,8 @@ import { sliverAt, sliverCurve, shiftResult, shiftRoom, shiftDot } from '../src/
 import { MKT, LAY, LAY_DOTS, GRID, mkt, lay, grid, mktModel, mktAgeing, layModel, gridStrain, gridRead, ggNum } from '../src/lib/explainers.ts';
 import { R, kelvin } from '../src/lib/ageing.ts';
 import { turnedRoughness } from '../src/lib/surface.ts';
+import { ALLOW, OVER, GUARD, allow, overage, guard, allowModel, alC4, overModel, overAt, overParticles, guardCount, guardParts, gbRisk } from '../src/lib/explainers.ts';
+import { sampleStats, toleranceFactor } from '../src/lib/allowables.ts';
 import { rainflow } from '../src/lib/duty.ts';
 import { bondedOverlap } from '../src/lib/expansion.ts';
 import { webOf } from '../src/lib/massprops.ts';
@@ -57,6 +59,9 @@ const MS = {
   mkt: MKT.ms,
   lay: LAY.ms,
   grid: GRID.ms,
+  allow: ALLOW.ms,
+  overage: OVER.ms,
+  guard: GUARD.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -93,6 +98,9 @@ const FILES = {
   mkt: 'MktAgeing',
   lay: 'SealLay',
   grid: 'GaugeGrid',
+  allow: 'BasisSampling',
+  overage: 'OverAgeing',
+  guard: 'GuardDecision',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -918,4 +926,88 @@ test('grid: a gauge in the gradient at a stiff ring reads the mean over its grid
   assert.equal(grid([1, 1, 1, 1]).rd.text, 'gauge −104 · model over the grid −104 · test/model 1.00');
   assert.equal(ggNum(-0.4), '0');
   assert.equal(ggNum(-3.6), '−4');
+});
+
+test('allow: about one programme in twenty overstates the B-basis, and thirty tests raise it by about 13 MPa', () => {
+  const { p10, sets } = allowModel();
+  const [s5, s30] = sets;
+  assert.ok(Math.abs(p10 - 448.47) < 0.01);
+  // the factors of the table on the page
+  assert.ok(Math.abs(s5.k - 3.407) < 0.003 && Math.abs(s30.k - 1.778) < 0.003);
+  assert.ok(s5.runs.length === ALLOW.runs && s5.runs.every((q) => q.xs.length === 5) && s30.runs.every((q) => q.xs.length === 30));
+  // each basis value is x̄ − k·s of its own coupons
+  const q = s5.runs[3];
+  const st = sampleStats(q.xs);
+  assert.ok(Math.abs(q.basis - (st.mean - s5.k * st.sd)) < 1e-9);
+  assert.equal(s5.above, 1);
+  assert.equal(s30.above, 1);
+  // the expected basis value is μ − k·c4·σ
+  assert.ok(Math.abs(alC4(5) - 0.94) < 1e-4 && Math.abs(alC4(30) - 0.99142) < 1e-4);
+  assert.ok(Math.abs(s30.expect - s5.expect - 13) < 0.1);
+  assert.ok(Math.abs(s5.meanBasis - s5.expect) < 1 && Math.abs(s30.meanBasis - s30.expect) < 0.5);
+  // many programmes of 5: the share above the true 10th percentile is the 5 % of the confidence
+  let seed = 7;
+  const uni = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const nrm = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, uni()))) * Math.cos(2 * Math.PI * uni());
+  const k5 = toleranceFactor(5, 0.9);
+  let over = 0;
+  for (let i = 0; i < 4000; i++) {
+    const s = sampleStats(Array.from({ length: 5 }, () => ALLOW.mu + ALLOW.sd * nrm()));
+    if (s.mean - k5 * s.sd > p10) over++;
+  }
+  assert.ok(Math.abs(over / 4000 - 0.05) < 0.012, `share above ${over / 4000}`);
+  assert.equal(allow([1, 0, 0, 0]).rd.text, `B-basis = x̄ − 3.41 s = ${s5.runs[0].basis.toFixed(1)} MPa`);
+  assert.equal(allow([1, 1, 1, 1]).rd.text, `mean basis ${s5.meanBasis.toFixed(1)} → ${s30.meanBasis.toFixed(1)} MPa with 25 more tests`);
+});
+
+test('over-ageing: the strength rises while the precipitates are cut, peaks, and falls when they are bowed round', () => {
+  const { tPeak, t73 } = overModel();
+  assert.ok(tPeak > 20 && tPeak < 28);
+  const pk = overAt(tPeak);
+  assert.ok(Math.abs(pk.s - 100) < 1e-6);
+  assert.ok(overAt(3).s < overAt(10).s && overAt(10).s < pk.s && overAt(200).s < pk.s && overAt(1000).s < overAt(200).s);
+  // before the peak the smaller stress is to cut; past T73 it is to bow round
+  const a3 = overAt(3);
+  const a73 = overAt(t73);
+  assert.ok(a3.dCut < a3.dOro && a73.dOro < a73.dCut);
+  assert.ok(Math.abs(a73.s - OVER.s73) < 1e-6 && t73 > 3 * tPeak);
+  // at full fraction, the stress to bow round falls as 1/r
+  const b1 = overAt(500);
+  const b2 = overAt(1000);
+  assert.ok(Math.abs(b1.dOro / b2.dOro - (b2.r / b1.r) * Math.sqrt(b1.f / b2.f)) < 1e-9);
+  // coarsening: fewer precipitates in the row
+  const count = (t: number) => overParticles(t).filter((q) => q.v > 0.5).length;
+  assert.ok(count(0.01) === 0 && count(3) > count(tPeak) && count(tPeak) > count(t73));
+  // the dislocation cuts in step 2 and leaves loops in step 4
+  const on = (s: Record<string, Record<string, unknown>>, pre: string) => Object.keys(s).filter((k) => k.startsWith(pre) && s[k].opacity === 1).length;
+  const s2 = overage([1, 1, 0, 0]);
+  const s4 = overage([1, 1, 1, 1]);
+  assert.ok(on(s2, 'sh') > 0 && on(s2, 'lp') === 0 && on(s4, 'lp') > 0 && on(s4, 'sh') === 0);
+  assert.equal(overage([1, 0, 0, 0]).rd.text, 'quenched · strength 33 % of the peak');
+});
+
+test('guard: simple acceptance passes bad bores, guarded acceptance stops them at the cost of good ones', () => {
+  const U = 2 * GUARD.uc;
+  // the worked example of the page, centred at 31.5 µm
+  const cs = guardCount(GUARD.centre, 0, 63);
+  const cg = guardCount(GUARD.centre, U, 63 - U);
+  assert.equal(Math.round(cs.risk.pfa * 1e6), 119);
+  assert.equal(Math.round(cg.risk.pfa * 1e6), 3);
+  assert.equal((100 * cg.risk.pfr).toFixed(2), '0.47');
+  // the drifted process
+  const s = guardCount(GUARD.drift, 0, 63);
+  const g = guardCount(GUARD.drift, U, 63 - U);
+  assert.ok(s.fa > 0 && g.fa === 0 && g.fr > s.fr && g.risk.pfa < s.risk.pfa / 10 && g.risk.pfr > s.risk.pfr);
+  assert.equal(s.okA + s.fr + s.fa + s.badR, GUARD.n);
+  assert.ok(Math.abs(s.fa / GUARD.n - s.risk.pfa) < 0.01 && Math.abs(g.fr / GUARD.n - g.risk.pfr) < 0.03);
+  // the gauge error does not depend on where the process is
+  const a = guardParts(GUARD.drift);
+  const b = guardParts(GUARD.centre);
+  assert.ok(Math.abs(a[17].y - a[17].x - (b[17].y - b[17].x)) < 1e-12);
+  assert.equal(gbRisk(0.0001191), '119 ppm');
+  assert.equal(gbRisk(0.0472), '4.72 %');
+  assert.equal(guard([1, 1, 1, 1]).rd.text, 'process at 31.5 µm · false accept 3 ppm · false reject 0.47 %');
 });

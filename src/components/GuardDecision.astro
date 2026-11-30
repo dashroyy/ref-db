@@ -1,0 +1,115 @@
+---
+// Animation: what a decision rule does to the bores that are shipped. Four hundred bores, each with a true size and a
+// measured size; simple acceptance lets some bad bores through, guarded acceptance stops them at the cost of good
+// bores, and a centred process makes both risks small. State: guard() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { GUARD, guard, guardCount, guardPlot, gbRisk, attrs } from '../lib/explainers';
+
+const S = guard([1, 1, 1, 1]);
+const { X, Y } = guardPlot;
+const { plot, cell, lsl, usl, uc, drift, centre, sd, n } = GUARD;
+const U = 2 * uc;
+const simple = guardCount(drift, lsl, usl);
+const guarded = guardCount(drift, lsl + U, usl - U);
+const cSimple = guardCount(centre, lsl, usl);
+const cGuard = guardCount(centre, lsl + U, usl - U);
+const [cx0, cx1, cx2] = cell.xs;
+const [cy0, cy1, cy2] = cell.ys;
+const mid = (a: number, b: number) => (a + b) / 2;
+const steps = [
+  {
+    ms: GUARD.ms[0],
+    html: `<b>Each bore has a true size and a measured size.</b> This is the ⌀150 H8 seal bore of the worked example: ${lsl} to ${usl} µm over 150.000 mm, measured with U = ${U.toFixed(1)} µm. Here the process has drifted to ${drift} µm, near the upper limit (for illustration only). ${simple.bad} of the ${n} bores are out of tolerance. The gauge error moves each point up or down from the diagonal, and the inspector sees only the measured size.`,
+  },
+  {
+    ms: GUARD.ms[1],
+    html: `<b>Simple acceptance.</b> Accept each bore that measures inside the tolerance. ${simple.fa} bad bores measure inside and are accepted, and ${simple.fr} good bores are rejected. For this process, the risk of a false accept is ${gbRisk(simple.risk.pfa)} of all bores.`,
+  },
+  {
+    ms: GUARD.ms[2],
+    html: `<b>Guarded acceptance.</b> Move each acceptance limit inside the tolerance by U. No bad bore is accepted here, and the risk falls to ${gbRisk(guarded.risk.pfa)}. The cost is the good bores between the limits: ${guarded.fr} are rejected, a risk of ${gbRisk(guarded.risk.pfr)}. For a gas seal, this is the correct rule.`,
+  },
+  {
+    ms: GUARD.ms[3],
+    html: `<b>A centred process makes the rule cheap.</b> Centred at ${centre} µm, as in the worked example, few bores are near the limits. Guarded acceptance then gives ${gbRisk(cGuard.risk.pfa)} of false accepts and ${gbRisk(cGuard.risk.pfr)} of false rejects; simple acceptance would give ${gbRisk(cSimple.risk.pfa)} of false accepts. Agree the decision rule in the contract, keep the process centred, and decrease U (soak the part next to the ring) to reduce the false rejects.`,
+  },
+];
+---
+
+<Explainer name="guard" title="Animation · what a guard band does to the parts that you ship" steps={steps}>
+  <svg viewBox="0 0 860 340" role="img" aria-labelledby="gb-desc">
+    <desc id="gb-desc">
+      A plot of measured size against true size for {n} seal bores, with the tolerance of {lsl} to {usl} micrometres
+      and the acceptance limits, and a decision table. With the process drifted to {drift} micrometres, simple
+      acceptance accepts {simple.fa} bad bores and rejects {simple.fr} good ones. Guarded acceptance accepts
+      {guarded.fa} bad bores and rejects {guarded.fr} good ones. With the process centred at {centre}, guarded
+      acceptance gives {gbRisk(cGuard.risk.pfa)} of false accepts and {gbRisk(cGuard.risk.pfr)} of false rejects.
+    </desc>
+    <defs>
+      <clipPath id="gb-plot">
+        <rect x={plot.x0} y={plot.y1} width={plot.x1 - plot.x0} height={plot.y0 - plot.y1}></rect>
+      </clipPath>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- measured size against true size -->
+    <text x={plot.x0} y="52" font-size="12" fill="var(--rd-ink)">measured size, µm</text>
+    <rect x={X(lsl)} y={plot.y1} width={X(usl) - X(lsl)} height={plot.y0 - plot.y1} fill="var(--rd-ok)" fill-opacity="0.07"></rect>
+    <text x={X((lsl + usl) / 2)} y={plot.y1 + 14} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">in tolerance</text>
+    {[0, 20, 40, 60, 80].map((v) => (
+      <text x={plot.x0 - 6} y={Y(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+    ))}
+    {[0, 20, 40, 60, 80].map((v) => (
+      <text x={X(v)} y={plot.y0 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+    ))}
+    <text x={(plot.x0 + plot.x1) / 2} y={plot.y0 + 32} font-size="12" text-anchor="middle" fill="var(--rd-ink)">true size, µm over ⌀150.000 mm</text>
+    <line x1={plot.x0} y1={plot.y0} x2={plot.x1} y2={plot.y0} stroke="var(--rd-line)"></line>
+    <line x1={plot.x0} y1={plot.y1} x2={plot.x0} y2={plot.y0} stroke="var(--rd-line)"></line>
+    <line x1={X(plot.v0)} y1={Y(plot.v0)} x2={X(plot.v1)} y2={Y(plot.v1)} stroke="var(--rd-line)" stroke-dasharray="2 4"></line>
+    <line x1={X(lsl)} y1={plot.y1} x2={X(lsl)} y2={plot.y0} stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="5 4"></line>
+    <line x1={X(usl)} y1={plot.y1} x2={X(usl)} y2={plot.y0} stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="5 4"></line>
+    <text x={X(usl) + 4} y={plot.y0 - 6} font-size="11.5" fill="var(--rd-muted)">USL</text>
+    <g clip-path="url(#gb-plot)">
+      <path data-k="dNew" d={S.dNew.d} fill="var(--rd-muted)" {...attrs(S.dNew)}></path>
+      <path data-k="dRej" d={S.dRej.d} fill="var(--rd-muted)" fill-opacity="0.7" {...attrs(S.dRej)}></path>
+      <path data-k="dOk" d={S.dOk.d} fill="var(--rd-ok)" fill-opacity="0.8" {...attrs(S.dOk)}></path>
+      <path data-k="dFr" d={S.dFr.d} fill="var(--rd-warn)" stroke="var(--rd-ink)" stroke-width="0.5" {...attrs(S.dFr)}></path>
+      <path data-k="dFa" d={S.dFa.d} fill="var(--rd-accent)" stroke="var(--rd-ink)" stroke-width="0.6" {...attrs(S.dFa)}></path>
+    </g>
+    <line data-k="accHi" x1={plot.x0} x2={plot.x1} stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.accHi)}></line>
+    <line data-k="accLo" x1={plot.x0} x2={plot.x1} stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.accLo)}></line>
+    <text data-k="hiLab" x={plot.x1 + 6} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.hiLab)}>{S.hiLab.text}</text>
+    <text data-k="loLab" x={plot.x1 + 6} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.loLab)}>{S.loLab.text}</text>
+
+    <!-- the decision table -->
+    <g data-k="tbl" {...attrs(S.tbl)}>
+      <text x={mid(cx0, cx1)} y={cy0 - 10} font-size="12" text-anchor="middle" fill="var(--rd-ink)">accepted</text>
+      <text x={mid(cx1, cx2)} y={cy0 - 10} font-size="12" text-anchor="middle" fill="var(--rd-ink)">rejected</text>
+      <text x="436" y={mid(cy0, cy1) + 4} font-size="12" fill="var(--rd-ink)">in tolerance</text>
+      <text x="436" y={mid(cy1, cy2) + 4} font-size="12" fill="var(--rd-ink)">out of tolerance</text>
+      <rect x={cx0} y={cy0} width={cx1 - cx0} height={cy1 - cy0} fill="var(--rd-ok)" fill-opacity="0.12" stroke="var(--rd-line)"></rect>
+      <rect x={cx1} y={cy0} width={cx2 - cx1} height={cy1 - cy0} fill="var(--rd-warn)" fill-opacity="0.18" stroke="var(--rd-line)"></rect>
+      <rect x={cx0} y={cy1} width={cx1 - cx0} height={cy2 - cy1} fill="var(--rd-accent)" fill-opacity="0.18" stroke="var(--rd-line)"></rect>
+      <rect x={cx1} y={cy1} width={cx2 - cx1} height={cy2 - cy1} fill="var(--rd-muted)" fill-opacity="0.1" stroke="var(--rd-line)"></rect>
+      <text x={mid(cx1, cx2)} y={cy0 + 18} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">false reject</text>
+      <text x={mid(cx0, cx1)} y={cy1 + 18} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">false accept</text>
+      <text x={cx0} y={cy2 + 20} font-size="11.5" fill="var(--rd-muted)">large: bores of these {n}</text>
+      <text x={cx0} y={cy2 + 35} font-size="11.5" fill="var(--rd-muted)">small: the risk for the process</text>
+    </g>
+    <text data-k="nOk" x={mid(cx0, cx1)} y={cy0 + 46} font-size="22" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.nOk)}>{S.nOk.text}</text>
+    <text data-k="nFr" x={mid(cx1, cx2)} y={cy0 + 46} font-size="22" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.nFr)}>{S.nFr.text}</text>
+    <text data-k="nFa" x={mid(cx0, cx1)} y={cy1 + 46} font-size="22" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.nFa)}>{S.nFa.text}</text>
+    <text data-k="nRej" x={mid(cx1, cx2)} y={cy1 + 46} font-size="22" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.nRej)}>{S.nRej.text}</text>
+    <text data-k="qOk" x={mid(cx0, cx1)} y={cy0 + 70} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.qOk)}>{S.qOk.text}</text>
+    <text data-k="qFr" x={mid(cx1, cx2)} y={cy0 + 70} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.qFr)}>{S.qFr.text}</text>
+    <text data-k="qFa" x={mid(cx0, cx1)} y={cy1 + 70} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.qFa)}>{S.qFa.text}</text>
+    <text data-k="qRej" x={mid(cx1, cx2)} y={cy1 + 70} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.qRej)}>{S.qRej.text}</text>
+  </svg>
+  <Fragment slot="caption">
+    The ⌀150 H8 seal bore of the worked example, measured with u<sub>c</sub> = {uc} µm. The drifted process (mean
+    {drift} µm, standard deviation {sd} µm) is for illustration only. The {n} bores are one random draw; the small
+    numbers are the exact risks for the process, from the same calculation as the calculator.
+  </Fragment>
+</Explainer>

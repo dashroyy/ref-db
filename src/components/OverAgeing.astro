@@ -1,0 +1,122 @@
+---
+// Animation: why ageing past the peak makes an alloy weaker. A slip plane with a row of precipitates and a dislocation
+// that meets them: it glides through the solid solution, cuts the fine precipitates, and bows round the coarse ones
+// and leaves loops. Beside it, the strength against the ageing time. Schematic. State: overage() in
+// src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { OVER, overage, overAt, overCurve, overModel, overPlot, overSites, attrs } from '../lib/explainers';
+
+const S = overage([1, 1, 1, 1]);
+const { X, Y } = overPlot;
+const { tPeak, t73 } = overModel();
+const { win, plot, tUnder, t0 } = OVER;
+const sites = overSites();
+const q0 = overAt(t0);
+const qU = overAt(tUnder);
+const q73 = overAt(t73);
+const cutPath = overCurve((t) => overAt(t).cut);
+const oroPath = overCurve((t) => overAt(t).oro, 1);
+const fullPath = overCurve((t) => overAt(t).s);
+const hours = (t: number) => (t < 10 ? t.toFixed(0) : (Math.round(t / 2) * 2).toFixed(0));
+const steps = [
+  {
+    ms: OVER.ms[0],
+    html: `<b>Quenched.</b> After the solution treatment and the quench, the alloying atoms are in solution. Nothing in the slip plane holds a dislocation, so it moves through freely. The alloy is soft: about a third of the peak strength.`,
+  },
+  {
+    ms: OVER.ms[1],
+    html: `<b>Fine precipitates are cut.</b> At the ageing temperature, fine precipitates form and grow. A dislocation bows a little between them, then cuts through them. The larger they grow, the more stress it takes to cut them: after ${hours(tUnder)} h the strength is ${Math.round(qU.s)} % of the peak.`,
+  },
+  {
+    ms: OVER.ms[2],
+    html: `<b>The peak: T6.</b> At about ${hours(tPeak)} h, the stress to cut a precipitate comes near the stress to bow round it. The dislocation bows further before it cuts through. This is the peak strength.`,
+  },
+  {
+    ms: OVER.ms[3],
+    html: `<b>Over-aged: the precipitates are bowed round.</b> With more time or more heat, the precipitates coarsen: fewer, larger and further apart. A dislocation bows round them and leaves a loop round each, and the strength falls. T73 gives up ${Math.round(100 - q73.s)} % of the peak for resistance to stress-corrosion cracking. Service heat, a cure cycle or the heat of a weld moves a T6 part down the curve in the same way, so check each later heat against the ageing curve of the alloy.`,
+  },
+];
+---
+
+<Explainer name="overage" title="Animation · why ageing past the peak makes an alloy weaker" steps={steps}>
+  <svg viewBox="0 0 860 340" role="img" aria-labelledby="ov-desc">
+    <desc id="ov-desc">
+      A slip plane seen from above, with a row of precipitates, and a plot of strength against the logarithm of ageing
+      time. Quenched, there are no precipitates and a dislocation moves through freely, at about {Math.round(q0.s)}
+      percent of the peak strength. Fine precipitates form and the dislocation cuts them; the strength rises to the peak
+      at about {hours(tPeak)} hours. Then the precipitates coarsen and the dislocation bows round them and leaves loops,
+      and the strength falls to {Math.round(q73.s)} percent at T73. Schematic.
+    </desc>
+    <defs>
+      <clipPath id="ov-win">
+        <rect x={win.x0} y={win.top} width={win.x1 - win.x0} height={win.bot - win.top}></rect>
+      </clipPath>
+      <clipPath id="ov-plot">
+        <rect x={plot.x0} y={plot.y1} width={plot.x1 - plot.x0} height={plot.y0 - plot.y1}></rect>
+      </clipPath>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the slip plane -->
+    <text x={win.x0} y={win.top - 10} font-size="12" fill="var(--rd-ink)">a slip plane, seen from above (schematic)</text>
+    <rect x={win.x0} y={win.top} width={win.x1 - win.x0} height={win.bot - win.top} fill="var(--rd-steel)" fill-opacity="0.12" stroke="var(--rd-line)"></rect>
+    {sites.map((q, j) => (
+      <circle data-k={`pt${j}`} cx={q.x.toFixed(2)} cy={win.row} fill="var(--rd-warn)" stroke="var(--rd-ink)" stroke-width="0.6" {...attrs(S[`pt${j}`])}></circle>
+    ))}
+    {sites.map((_, j) => (
+      <line data-k={`sh${j}`} stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S[`sh${j}`])}></line>
+    ))}
+    <g clip-path="url(#ov-win)">
+      {sites.map((q, j) => (
+        <circle data-k={`lp${j}`} cx={q.x.toFixed(2)} cy={win.row} fill="none" stroke="var(--rd-blue)" stroke-width="1.4" {...attrs(S[`lp${j}`])}></circle>
+      ))}
+      <path data-k="disl" d={S.disl.d} fill="none" stroke="var(--rd-blue)" stroke-width="2.4" stroke-linejoin="round" {...attrs(S.disl)}></path>
+    </g>
+    <text x={win.x0} y={win.bot + 18} font-size="11.5" fill="var(--rd-muted)">blue: a dislocation · amber: precipitates</text>
+
+    <!-- the strength against the ageing time -->
+    <text x={plot.x0} y="60" font-size="12" fill="var(--rd-ink)">strength, % of the peak</text>
+    {[50, 100].map((v) => (
+      <line x1={plot.x0} y1={Y(v)} x2={plot.x1} y2={Y(v)} stroke="var(--rd-line)" stroke-opacity="0.6" stroke-dasharray="2 4"></line>
+    ))}
+    {[50, 100].map((v) => (
+      <text x={plot.x0 - 6} y={Y(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+    ))}
+    <line x1={plot.x0} y1={plot.y0} x2={plot.x1} y2={plot.y0} stroke="var(--rd-line)"></line>
+    <line x1={plot.x0} y1={plot.y1} x2={plot.x0} y2={plot.y0} stroke="var(--rd-line)"></line>
+    {[0.01, 0.1, 1, 10, 100, 1000].map((t) => (
+      <text x={X(t)} y={plot.y0 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{t}</text>
+    ))}
+    <text x={(plot.x0 + plot.x1) / 2} y={plot.y0 + 32} font-size="12" text-anchor="middle" fill="var(--rd-ink)">ageing time at temperature, h (log, schematic)</text>
+    <g clip-path="url(#ov-plot)">
+      <path d={fullPath} fill="none" stroke="var(--rd-accent)" stroke-opacity="0.18" stroke-width="2.2"></path>
+      <path data-k="cutC" d={cutPath} fill="none" stroke="var(--rd-ink)" stroke-width="1.4" stroke-dasharray="5 4" {...attrs(S.cutC)}></path>
+      <path data-k="oroC" d={oroPath} fill="none" stroke="var(--rd-blue)" stroke-width="1.6" stroke-dasharray="5 4" {...attrs(S.oroC)}></path>
+      <path data-k="curve" d={S.curve.d} fill="none" stroke="var(--rd-accent)" stroke-width="2.4" stroke-linejoin="round"></path>
+    </g>
+    <line data-k="cur" y1={plot.y1} stroke="var(--rd-muted)" stroke-dasharray="3 3" {...attrs(S.cur)}></line>
+    <circle data-k="dot" r="5" fill="var(--rd-accent)" stroke="var(--rd-ink)" stroke-width="1" {...attrs(S.dot)}></circle>
+    <text class="halo" x={X(t0) + 8} y={Y(q0.s) + 18} font-size="11.5" fill="var(--rd-ink)">quenched</text>
+    <text data-k="labU" class="halo" x={X(tUnder) + 8} y={Y(qU.s) + 16} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.labU)}>under-aged</text>
+    <text data-k="labP" x={X(tPeak)} y={plot.y1 - 6} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.labP)}>T6: peak</text>
+    <text data-k="lab73" class="halo" x={X(t73) + 9} y={Y(q73.s) - 7} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.lab73)}>T73: over-aged</text>
+    <line x1="604" y1="244" x2="626" y2="244" stroke="var(--rd-accent)" stroke-width="2.4"></line>
+    <text x="632" y="248" font-size="11.5" fill="var(--rd-ink)">strength</text>
+    <g data-k="lgCut" {...attrs(S.lgCut)}>
+      <line x1="604" y1="260" x2="626" y2="260" stroke="var(--rd-ink)" stroke-width="1.4" stroke-dasharray="5 4"></line>
+      <text x="632" y="264" font-size="11.5" fill="var(--rd-ink)">stress to cut the precipitates</text>
+    </g>
+    <g data-k="lgOro" {...attrs(S.lgOro)}>
+      <line x1="604" y1="276" x2="626" y2="276" stroke="var(--rd-blue)" stroke-width="1.6" stroke-dasharray="5 4"></line>
+      <text x="632" y="280" font-size="11.5" fill="var(--rd-ink)">stress to bow round them</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Schematic. The precipitates form and then coarsen as r³ = r₀³ + k·t. The stress to cut them grows as √(f·r), and
+    the stress to bow round them falls as √f / r. The strength is the smaller of the two, with the change-over rounded.
+    The times are for one ageing temperature and set only the shape. The precipitates are drawn much larger than they
+    are, and the bows of the dislocation deeper.
+  </Fragment>
+</Explainer>

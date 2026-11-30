@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import AllowablesCalc from '../../../components/AllowablesCalc.astro';
+import BasisSampling from '../../../components/BasisSampling.astro';
 
 <div class="glance">
   <div><b>In one line</b>An allowable is a statistical statement with a basis, a temperature, a direction and a product form. You cannot trace a number without these data.</div>
@@ -65,6 +66,8 @@ closed-form approximations, which agree within 1% for ten or more tests.
   allowance. The fewer people you measure, the larger the allowance must be. A basis value is the same idea in the
   opposite direction: a strength that almost all of the material that you did not test will still be above.
 </Analogy>
+
+<BasisSampling />
 
 The statistics have assumptions, and these can be incorrect:
 

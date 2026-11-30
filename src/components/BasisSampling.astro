@@ -1,0 +1,116 @@
+---
+// Animation: what "95 % confidence" means for a B-basis value. The worked example of the page is taken as the true
+// population; twenty test programmes of 5 coupons and twenty of 30 each get their own basis value. About one in twenty
+// is above the true 10th percentile, and more tests raise the basis value. State: allow() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { ALLOW, allow, allowModel, allowPlot, allowDots, attrs } from '../lib/explainers';
+
+const S = allow([1, 1, 1, 1]);
+const md = allowModel();
+const { X, rowY } = allowPlot;
+const { ax, bell, mu, sd, runs } = ALLOW;
+const [s5, s30] = md.sets;
+const r0 = s5.runs[0];
+const lo5 = Math.min(...s5.runs.map((q) => q.basis));
+const hi5 = Math.max(...s5.runs.map((q) => q.basis));
+const lo30 = Math.min(...s30.runs.map((q) => q.basis));
+const hi30 = Math.max(...s30.runs.map((q) => q.basis));
+const bellPts = Array.from({ length: 201 }, (_, i) => ax.v0 + ((ax.v1 - ax.v0) * i) / 200).map((v) => [X(v), bell.y0 - bell.h * Math.exp(-0.5 * ((v - mu) / sd) ** 2)]);
+const bellPath = `M${bellPts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L')}`;
+const tailPts = bellPts.filter(([x]) => x <= X(md.p10));
+const tailPath = `M${X(ax.v0).toFixed(1)},${bell.y0} L${tailPts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L')} L${X(md.p10).toFixed(1)},${(bell.y0 - bell.h * Math.exp(-0.5 * ((md.p10 - mu) / sd) ** 2)).toFixed(1)} L${X(md.p10).toFixed(1)},${bell.y0} Z`;
+const gain = s30.meanBasis - s5.meanBasis;
+const steps = [
+  {
+    ms: ALLOW.ms[0],
+    html: `<b>One programme of five tests.</b> Take the worked example of this page as the true population: mean ${mu} MPa, s ${sd} MPa. Then 90 % of the material is above ${md.p10.toFixed(1)} MPa, but a test programme never knows this. Five coupons give x̄ = ${r0.mean.toFixed(1)} MPa and s = ${r0.sd.toFixed(1)} MPa. With k = ${s5.k.toFixed(2)}, the B-basis value is ${r0.basis.toFixed(1)} MPa.`,
+  },
+  {
+    ms: ALLOW.ms[1],
+    html: `<b>Twenty programmes of five tests.</b> Each programme gets its own coupons and its own basis value, from ${Math.round(lo5)} to ${Math.round(hi5)} MPa. ${runs - s5.above} of the ${runs} are below the true 10th percentile. ${s5.above} is above it: this is the 5 % that "95 % confidence" permits.`,
+  },
+  {
+    ms: ALLOW.ms[2],
+    html: `<b>Twenty programmes of thirty tests.</b> With 30 coupons, x̄ and s are better estimates, so k falls to ${s30.k.toFixed(2)}. The basis values move up and come closer together, from ${Math.round(lo30)} to ${Math.round(hi30)} MPa. Again ${s30.above} in ${runs} is above the true value.`,
+  },
+  {
+    ms: ALLOW.ms[3],
+    html: `<b>More tests buy allowable.</b> The mean basis value goes from ${s5.meanBasis.toFixed(1)} to ${s30.meanBasis.toFixed(1)} MPa with 25 more tests: ${(s30.expect - s5.expect).toFixed(1)} MPa on average, about ${Math.round((100 * (s30.expect - s5.expect)) / mu)} % of the strength. Plan the number of tests from the value of the allowable, and test several lots: one lot gives a scatter that is too small.`,
+  },
+];
+---
+
+<Explainer name="allow" title="Animation · what 95 % confidence means for a B-basis value" steps={steps}>
+  <svg viewBox="0 0 860 340" role="img" aria-labelledby="al-desc">
+    <desc id="al-desc">
+      A normal population of strength with a mean of {mu} megapascals and a standard deviation of {sd}, and its 10th
+      percentile at {md.p10.toFixed(1)}. Below it, twenty test programmes of five coupons, each with its B-basis value,
+      from {Math.round(lo5)} to {Math.round(hi5)} megapascals; {s5.above} is above the 10th percentile. Then twenty
+      programmes of thirty coupons, with basis values from {Math.round(lo30)} to {Math.round(hi30)}; {s30.above} is above
+      it. The mean basis value rises from {s5.meanBasis.toFixed(1)} to {s30.meanBasis.toFixed(1)} megapascals.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the population, which no programme sees -->
+    <text x={ax.x0} y="44" font-size="11.5" fill="var(--rd-muted)">population, for illustration: mean {mu}, s {sd} MPa</text>
+    <path d={tailPath} fill="var(--rd-blue)" fill-opacity="0.22"></path>
+    <path d={bellPath} fill="none" stroke="var(--rd-muted)" stroke-width="1.4"></path>
+    <line x1={X(md.p10)} y1="52" x2={X(md.p10)} y2="300" stroke="var(--rd-ink)" stroke-width="1.2" stroke-dasharray="5 4"></line>
+    <text x={X(md.p10) - 5} y="62" font-size="11.5" text-anchor="end" fill="var(--rd-ink)">true 10th percentile {md.p10.toFixed(1)}</text>
+
+    <!-- the programmes, one row each -->
+    {s5.runs.map((_, i) => (
+      <line data-k={`gh${i}`} x1={X(s5.runs[i].basis)} y1={rowY(i) - 4} x2={X(s5.runs[i].basis)} y2={rowY(i) + 4} stroke="var(--rd-muted)" stroke-width="2.2" {...attrs(S[`gh${i}`])}></line>
+    ))}
+    {s5.runs.map((_, i) => (
+      <path data-k={`cA${i}`} d={S[`cA${i}`].d} fill="var(--rd-muted)" {...attrs(S[`cA${i}`])}></path>
+    ))}
+    {s30.runs.map((q, i) => (
+      <path data-k={`cB${i}`} d={allowDots(q.xs, i)} fill="var(--rd-muted)" fill-opacity="0.8" {...attrs(S[`cB${i}`])}></path>
+    ))}
+    {s5.runs.map((_, i) => (
+      <line data-k={`mk${i}`} y1={rowY(i) - 4} y2={rowY(i) + 4} stroke-width="2.6" {...attrs(S[`mk${i}`])}></line>
+    ))}
+    <line data-k="xb" x1={X(r0.mean)} y1={rowY(0) - 6} x2={X(r0.mean)} y2={rowY(0) + 6} stroke="var(--rd-ink)" stroke-width="1.6" {...attrs(S.xb)}></line>
+    <line data-k="ks" x1={X(r0.mean)} y1={rowY(0) - 8} y2={rowY(0) - 8} stroke="var(--rd-ink)" stroke-width="1.2" {...attrs(S.ks)}></line>
+    <text data-k="ksLab" class="halo" x={(X(r0.mean) + X(r0.basis)) / 2} y={rowY(0) - 13} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.ksLab)}>x̄ − {s5.k.toFixed(2)} s</text>
+    <g data-k="mn5" {...attrs(S.mn5)}>
+      <line x1={X(s5.meanBasis)} y1={rowY(0) - 8} x2={X(s5.meanBasis)} y2="300" stroke="var(--rd-muted)" stroke-width="1.4" stroke-dasharray="3 3"></line>
+      <text class="halo" x={X(s5.meanBasis) - 4} y={rowY(0) - 12} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">mean {s5.meanBasis.toFixed(1)}</text>
+    </g>
+    <g data-k="mn30" {...attrs(S.mn30)}>
+      <line x1={X(s30.meanBasis)} y1={rowY(0) - 8} x2={X(s30.meanBasis)} y2="300" stroke="var(--rd-blue)" stroke-width="1.6"></line>
+      <text class="halo" x={X(s30.meanBasis) - 4} y={rowY(0) - 12} font-size="11.5" text-anchor="end" fill="var(--rd-blue)">mean {s30.meanBasis.toFixed(1)}</text>
+    </g>
+    <line x1={ax.x0} y1="302" x2={ax.x1} y2="302" stroke="var(--rd-line)"></line>
+    {[400, 420, 440, 460, 480].map((v) => (
+      <text x={X(v)} y="318" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+    ))}
+    <text x={(ax.x0 + ax.x1) / 2} y="334" font-size="12" text-anchor="middle" fill="var(--rd-ink)">strength, MPa · one row for each programme · bar: its B-basis value</text>
+
+    <!-- the summary of each set -->
+    <g data-k="p5" {...attrs(S.p5)}>
+      <text x="650" y="122" font-size="12" fill="var(--rd-ink)">5 tests per programme</text>
+      <text x="650" y="138" font-size="11.5" fill="var(--rd-muted)">k = {s5.k.toFixed(2)}</text>
+      <text x="650" y="154" font-size="11.5" fill="var(--rd-ink)">mean basis {s5.meanBasis.toFixed(1)} MPa</text>
+      <text x="650" y="170" font-size="11.5" fill="var(--rd-hot)">{s5.above} of {runs} above {md.p10.toFixed(1)}</text>
+    </g>
+    <g data-k="p30" {...attrs(S.p30)}>
+      <text x="650" y="200" font-size="12" fill="var(--rd-ink)">30 tests per programme</text>
+      <text x="650" y="216" font-size="11.5" fill="var(--rd-muted)">k = {s30.k.toFixed(2)}</text>
+      <text x="650" y="232" font-size="11.5" fill="var(--rd-blue)">mean basis {s30.meanBasis.toFixed(1)} MPa</text>
+      <text x="650" y="248" font-size="11.5" fill="var(--rd-hot)">{s30.above} of {runs} above {md.p10.toFixed(1)}</text>
+    </g>
+    <g data-k="pGain" {...attrs(S.pGain)}>
+      <text x="650" y="280" font-size="12" fill="var(--rd-accent)">+{gain.toFixed(1)} MPa in this draw</text>
+      <text x="650" y="296" font-size="11.5" fill="var(--rd-muted)">+{(s30.expect - s5.expect).toFixed(1)} MPa on average</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The worked example of this page (mean {mu} MPa, s {sd} MPa) is taken as the true population, for illustration only.
+    The 40 programmes are one random draw. Each bar is the B-basis value x̄ − k·s of one programme: blue when it is below
+    the true 10th percentile, red when it is above.
+  </Fragment>
+</Explainer>

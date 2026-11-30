@@ -8,6 +8,8 @@ import { grainAt, webOf, type Grain } from './massprops.ts';
 import { CLOSURE_HOLES, datumShift, patternCheck } from './datums.ts';
 import { arrheniusFit, kelvin, meanKineticTemperature } from './ageing.ts';
 import { gaussianFilter, makeProfile, roughnessParams } from './surface.ts';
+import { normalQuantile, sampleStats, toleranceFactor } from './allowables.ts';
+import { decisionRisk } from './gauging.ts';
 
 export { attrs };
 
@@ -3950,4 +3952,463 @@ export function grid(p: number[]): State {
   };
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid };
+// ---------------------------------------------------------------------------------------------------------------------
+// Shared by sections 35 and 37: normal random numbers and dots drawn as one path.
+// ---------------------------------------------------------------------------------------------------------------------
+/** A standard normal number from two uniform ones (Box–Muller). */
+const boxMuller = (r: () => number) => {
+  const u = Math.max(1e-12, r());
+  const v = r();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+};
+/** Many small circles as one path, so that a set of dots is one element. */
+const circlesPath = (pts: [number, number][], rad: number) =>
+  pts.map(([x, y]) => `M${r2(x - rad)},${r2(y)} a${rad},${rad} 0 1,0 ${2 * rad},0 a${rad},${rad} 0 1,0 ${-2 * rad},0`).join(' ');
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 35. What 95 % confidence means: B-basis values from 5 and from 30 tests (materials/allowables)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the page, taken as the true population for illustration only: normal, mean 460 MPa, standard
+// deviation 9 MPa, so 90 % of it is above 448.5 MPa. Twenty programmes of 5 tests and twenty of 30, drawn with a fixed
+// seed. Each gives a B-basis value x̄ − k·s, with k from toleranceFactor() and x̄ and s from sampleStats() of
+// src/lib/allowables.ts.
+export const ALLOW = {
+  ms: [4600, 5000, 5200, 4400],
+  mu: 460, // MPa
+  sd: 9, // MPa
+  n: [5, 30],
+  runs: 20,
+  seeds: [1029, 2029],
+  ax: { x0: 70, x1: 630, v0: 395, v1: 495 }, // px; MPa
+  bell: { y0: 92, h: 46 }, // px: the base line and the height of the population curve
+  rows: { y0: 118, dy: 9.3 }, // px
+  dot: 1.7, // px
+};
+export type AllowRun = { xs: number[]; mean: number; sd: number; basis: number };
+export type AllowSet = { n: number; k: number; runs: AllowRun[]; meanBasis: number; above: number; expect: number };
+/** Γ(x) for x = 1/2, 1, 3/2, 2, ... */
+const halfGamma = (x: number): number => (x === 1 ? 1 : x === 0.5 ? Math.sqrt(Math.PI) : (x - 1) * halfGamma(x - 1));
+/** The mean of s over σ for samples of n from a normal population (c4). */
+export const alC4 = (n: number) => Math.sqrt(2 / (n - 1)) * (halfGamma(n / 2) / halfGamma((n - 1) / 2));
+let alCache: { p10: number; sets: AllowSet[] } | null = null;
+/** The true 10th percentile, and for 5 and 30 tests: k, the programmes, the mean of their basis values, how many are
+ * above the true value, and the expected basis value μ − k·c4·σ. */
+export const allowModel = () => {
+  if (alCache) return alCache;
+  const { mu, sd, n, runs, seeds } = ALLOW;
+  const p10 = mu + normalQuantile(0.1) * sd;
+  const sets = n.map((nn, j) => {
+    const r = rng(seeds[j]);
+    const k = toleranceFactor(nn, 0.9);
+    const rs = Array.from({ length: runs }, () => {
+      const xs = Array.from({ length: nn }, () => mu + sd * boxMuller(r));
+      const st = sampleStats(xs);
+      return { xs, mean: st.mean, sd: st.sd, basis: st.mean - k * st.sd };
+    });
+    return {
+      n: nn,
+      k,
+      runs: rs,
+      meanBasis: rs.reduce((a, q) => a + q.basis, 0) / runs,
+      above: rs.filter((q) => q.basis > p10).length,
+      expect: mu - k * alC4(nn) * sd,
+    };
+  });
+  alCache = { p10, sets };
+  return alCache;
+};
+const alX = (v: number) => ALLOW.ax.x0 + ((v - ALLOW.ax.v0) / (ALLOW.ax.v1 - ALLOW.ax.v0)) * (ALLOW.ax.x1 - ALLOW.ax.x0);
+const alRowY = (i: number) => ALLOW.rows.y0 + i * ALLOW.rows.dy;
+export const allowPlot = { X: alX, rowY: alRowY };
+/** The coupons of one programme as dots on its row. */
+export const allowDots = (xs: number[], i: number) => circlesPath(xs.map((x): [number, number] => [alX(x), alRowY(i)]), ALLOW.dot);
+const AL_TEXT = ['One programme of five tests', 'Twenty programmes of five tests', 'Twenty programmes of thirty tests', 'More tests buy allowable'];
+
+export function allow(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { p10, sets } = allowModel();
+  const [s5, s30] = sets;
+  const a0 = s5.runs[0];
+  const s: State = { stat: { text: AL_TEXT[k] } };
+  let shown = 0;
+  let above = 0;
+  let sum = 0;
+  for (let i = 0; i < ALLOW.runs; i++) {
+    const a = s5.runs[i];
+    const b = s30.runs[i];
+    const first = i === 0 && k === 0;
+    const vis5 = i === 0 ? 1 : k === 0 ? 0 : k === 1 ? (u >= 0.03 + 0.045 * (i - 1) ? 1 : 0) : 1;
+    const m = k < 2 ? 0 : k === 2 ? ease(seg(u, 0.03 * i, 0.03 * i + 0.3)) : 1; // from 5 tests to 30
+    const nShow = first ? a.xs.filter((_, j) => u >= 0.06 + 0.09 * j).length : a.xs.length;
+    s[`cA${i}`] = { d: allowDots(a.xs.slice(0, nShow), i), opacity: r2(vis5 * (1 - m)) };
+    s[`cB${i}`] = { opacity: r2(m) };
+    const pos = first ? lerp(a.mean, a.basis, ease(seg(u, 0.5, 0.85))) : lerp(a.basis, b.basis, m);
+    const on = first ? (u >= 0.5 ? 1 : 0) : vis5;
+    const hot = pos > p10;
+    s[`mk${i}`] = { x1: r2(alX(pos)), x2: r2(alX(pos)), stroke: hot ? 'var(--rd-hot)' : 'var(--rd-blue)', opacity: on };
+    s[`gh${i}`] = { opacity: r2(0.6 * m) };
+    if (on && !(first && u < 0.85)) {
+      shown++;
+      if (hot) above++;
+      sum += pos;
+    }
+  }
+  const ks0 = lerp(a0.mean, a0.basis, k === 0 ? ease(seg(u, 0.5, 0.85)) : 1);
+  const ksOn = k === 0 && u >= 0.5 ? 1 : 0;
+  s.xb = { opacity: k === 0 && u >= 0.45 ? 1 : 0 };
+  s.ks = { x2: r2(alX(ks0)), opacity: ksOn };
+  s.ksLab = { opacity: ksOn };
+  const end5 = k > 1 || (k === 1 && u >= 0.9) ? 1 : 0;
+  const end30 = k > 2 || (k === 2 && u >= 0.9) ? 1 : 0;
+  s.p5 = { opacity: end5 };
+  s.p30 = { opacity: end30 };
+  const gain = k === 3 ? r2(seg(u, 0.05, 0.4)) : 0;
+  s.mn5 = { opacity: gain };
+  s.mn30 = { opacity: gain };
+  s.pGain = { opacity: k === 3 ? r2(seg(u, 0.35, 0.6)) : 0 };
+  let rd = '';
+  if (k === 0) {
+    if (u < 0.45) rd = `programme 1: ${a0.xs.filter((_, j) => u >= 0.06 + 0.09 * j).length} of 5 tests`;
+    else if (u < 0.85) rd = `x̄ ${a0.mean.toFixed(1)} MPa · s ${a0.sd.toFixed(1)} MPa`;
+    else rd = `B-basis = x̄ − ${s5.k.toFixed(2)} s = ${a0.basis.toFixed(1)} MPa`;
+  } else if (k < 3) {
+    rd = `${shown} programmes · ${above} above ${p10.toFixed(1)} · mean basis ${(sum / Math.max(1, shown)).toFixed(1)} MPa`;
+  } else {
+    rd = `mean basis ${s5.meanBasis.toFixed(1)} → ${s30.meanBasis.toFixed(1)} MPa with 25 more tests`;
+  }
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 36. Over-ageing: the precipitates are cut, then bowed round (fundamentals/metallurgy)
+// ---------------------------------------------------------------------------------------------------------------------
+// A schematic model of an age-hardening aluminium alloy. The precipitates form with a time constant tau and coarsen as
+// r³ = r0³ + kc·t. The stress to cut them grows as √(f·r); the stress to bow round them (Orowan) falls as √f / r. The
+// strength is σ0 plus the smaller of the two, with the change-over rounded. Strength in % of the peak; time in hours at
+// the ageing temperature. The numbers only set the shape.
+export const OVER = {
+  ms: [3400, 4800, 4600, 5400],
+  tau: 2, // h
+  r0: 1, // nm
+  kc: 0.756, // nm³/h: puts the peak near 24 h
+  rc: 3, // nm: the size where cutting and bowing need the same stress
+  q: 4, // the rounding of the change-over
+  s0: 30, // % of the peak: the strength of the solid solution
+  t0: 0.01, // h: the start of the time axis, just after the quench
+  tUnder: 3, // h
+  s73: 87, // % of the peak: where T73 sits on the curve
+  win: { x0: 30, x1: 290, top: 64, bot: 300, row: 186 }, // px: the slip plane and the row of precipitates
+  sites: 48,
+  plot: { x0: 380, x1: 830, y0: 290, y1: 70, l0: -2, l1: 3, vMax: 110 }, // px; log10 h; %
+};
+const ovF = (t: number) => 1 - Math.exp(-t / OVER.tau);
+const ovR = (t: number) => Math.cbrt(OVER.r0 ** 3 + OVER.kc * t);
+const ovRaw = (t: number) => {
+  const f = ovF(t);
+  const r = ovR(t);
+  return { cut: Math.sqrt(f * r), oro: (OVER.rc ** 1.5 * Math.sqrt(f)) / r };
+};
+const ovComb = (a: number, b: number) => (a > 0 && b > 0 ? (a ** -OVER.q + b ** -OVER.q) ** (-1 / OVER.q) : 0);
+let ovCache: { A: number; tPeak: number; t73: number; K: number } | null = null;
+/** The scale of the strength, the time of the peak, the time of T73, and the scale of the number of particles drawn. */
+export const overModel = () => {
+  if (ovCache) return ovCache;
+  let best = 0;
+  let tPeak = 1;
+  for (let l = -2; l <= 3.5; l += 0.0005) {
+    const w = ovRaw(10 ** l);
+    const d = ovComb(w.cut, w.oro);
+    if (d > best) {
+      best = d;
+      tPeak = 10 ** l;
+    }
+  }
+  const A = (100 - OVER.s0) / best;
+  const S = (t: number) => {
+    const w = ovRaw(t);
+    return OVER.s0 + A * ovComb(w.cut, w.oro);
+  };
+  let lo = Math.log10(tPeak);
+  let hi = 4;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (S(10 ** mid) > OVER.s73) lo = mid;
+    else hi = mid;
+  }
+  ovCache = { A, tPeak, t73: 10 ** lo, K: (9 * ovR(tPeak)) / ovF(tPeak) };
+  return ovCache;
+};
+/** The state of the alloy after t hours: precipitate fraction and radius, and the strength (% of the peak) with the
+ * stress to cut and the stress to bow round, each as σ0 plus its own part. */
+export const overAt = (t: number) => {
+  const { A } = overModel();
+  const w = ovRaw(t);
+  const d = A * ovComb(w.cut, w.oro);
+  return { f: ovF(t), r: ovR(t), s: OVER.s0 + d, cut: OVER.s0 + A * w.cut, oro: OVER.s0 + A * w.oro, d, dCut: A * w.cut, dOro: A * w.oro };
+};
+type OvSite = { x: number; sz: number; rank: number };
+let ovSites: OvSite[] | null = null;
+/** The places for precipitates along the row. Each new rank goes far from the ones before, so that the first N are
+ * spread along the row for any N; the large ones have the low ranks, so the small ones go first as they coarsen. */
+export const overSites = () => {
+  if (ovSites) return ovSites;
+  const r = rng(121);
+  const { x0, x1 } = OVER.win;
+  const n = OVER.sites;
+  const w = (x1 - x0) / n;
+  const xs = Array.from({ length: n }, (_, j) => x0 + (j + 0.5 + 0.6 * (r() - 0.5)) * w);
+  const order: number[] = [Math.floor(n * (0.3 + 0.4 * r()))];
+  while (order.length < n) {
+    let bj = -1;
+    let bd = -1;
+    for (let j = 0; j < n; j++) {
+      if (order.includes(j)) continue;
+      const dist = Math.min(xs[j] - x0, x1 - xs[j], ...order.map((o) => Math.abs(xs[o] - xs[j]))) * (0.92 + 0.16 * r());
+      if (dist > bd) {
+        bd = dist;
+        bj = j;
+      }
+    }
+    order.push(bj);
+  }
+  ovSites = xs.map((x, j) => {
+    const rank = order.indexOf(j);
+    return { x, rank, sz: 1.2 - (0.4 * rank) / (n - 1) + 0.08 * (r() - 0.5) };
+  });
+  return ovSites;
+};
+/** The time and the sweep of the dislocation (0 to 1, or −1 when there is none) in each stage. */
+export const overStage = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { tPeak, t73 } = overModel();
+  const lt = (a: number, b: number, v: number) => 10 ** lerp(Math.log10(a), Math.log10(b), v);
+  if (k === 0) return { k, u, t: OVER.t0, sweep: seg(u, 0.15, 0.95) };
+  if (k === 1) return { k, u, t: lt(OVER.t0, OVER.tUnder, ease(seg(u, 0, 0.45))), sweep: u >= 0.5 ? seg(u, 0.5, 1) : -1 };
+  if (k === 2) return { k, u, t: lt(OVER.tUnder, tPeak, ease(seg(u, 0, 0.4))), sweep: u >= 0.45 ? seg(u, 0.45, 1) : -1 };
+  return { k, u, t: lt(tPeak, t73, ease(seg(u, 0, 0.35))), sweep: u >= 0.4 ? seg(u, 0.4, 0.9) : -1 };
+};
+const ovX = (t: number) =>
+  OVER.plot.x0 + ((Math.log10(t) - OVER.plot.l0) / (OVER.plot.l1 - OVER.plot.l0)) * (OVER.plot.x1 - OVER.plot.x0);
+const ovY = (v: number) => OVER.plot.y0 - (v / OVER.plot.vMax) * (OVER.plot.y0 - OVER.plot.y1);
+export const overPlot = { X: ovX, Y: ovY };
+/** A curve against log time, from t0 to tb. */
+export const overCurve = (sel: (t: number) => number, ta = OVER.t0, tb = 10 ** OVER.plot.l1) => {
+  const n = Math.max(2, Math.round(160 * (Math.log10(tb) - Math.log10(ta)) / (OVER.plot.l1 - OVER.plot.l0)));
+  return `M${Array.from({ length: n + 1 }, (_, i) => {
+    const t = 10 ** lerp(Math.log10(ta), Math.log10(tb), i / n);
+    return `${r2(ovX(t))},${r2(ovY(Math.min(OVER.plot.vMax + 5, sel(t))))}`;
+  }).join(' L')}`;
+};
+/** The precipitates seen at time t: radius in px and how much each is there (0 to 1). */
+export const overParticles = (t: number) => {
+  const { K } = overModel();
+  const a = overAt(t);
+  const nVis = (K * a.f) / a.r;
+  return overSites().map((q) => {
+    const v = clamp01(nVis - q.rank);
+    return { x: q.x, v, rp: (1.4 + 1.25 * a.r) * q.sz * Math.min(1, 2 * v) };
+  });
+};
+const OV_TEXT = ['Quenched', 'Fine precipitates are cut', 'The peak: T6', 'Over-aged: they are bowed round'];
+
+export function overage(p: number[]): State {
+  const { k, t, sweep } = overStage(p);
+  const { x0, x1, top, bot, row } = OVER.win;
+  const a = overAt(t);
+  const parts = overParticles(t);
+  const pins = parts.filter((q) => q.v > 0.5);
+  const lbar = (x1 - x0) / Math.max(1, pins.length);
+  const rho = a.dOro > 0 ? clamp01(a.d / a.dOro) : 0; // the passing stress over the bowing stress
+  const bypass = a.dCut > a.dOro;
+  const R = lbar / (2 * Math.max(rho, 0.05));
+  // the bow is drawn 2.5 times deeper than it is, up to a half circle, so that the shallow bows of the cut stage show
+  const hMax = (c: number) => Math.min(c / 2, 2.5 * (c >= 2 * R ? c / 2 : R - Math.sqrt(R * R - (c * c) / 4)));
+  let line = '';
+  let lineOn = 1;
+  let released = false;
+  if (sweep < 0) {
+    line = `M${x0},${bot - 6} L${x1},${bot - 6}`;
+    lineOn = 0;
+  } else if (pins.length === 0) {
+    const y = lerp(bot - 6, top + 6, ease(sweep));
+    line = `M${x0},${r2(y)} L${x1},${r2(y)}`;
+  } else if (sweep < 0.3) {
+    const y = lerp(bot - 6, row, ease(sweep / 0.3));
+    line = `M${x0},${r2(y)} L${x1},${r2(y)}`;
+  } else if (sweep < 0.65) {
+    const beta = ease((sweep - 0.3) / 0.35);
+    const xs = [x0, ...pins.map((q) => q.x), x1];
+    line = `M${x0},${row}`;
+    for (let i = 1; i < xs.length; i++) {
+      const c = xs[i] - xs[i - 1];
+      const h = beta * hMax(c);
+      if (h < 0.3) line += ` L${r2(xs[i])},${row}`;
+      else {
+        const ra = (c * c) / 4 / (2 * h) + h / 2;
+        line += ` A${r2(ra)},${r2(ra)} 0 0 1 ${r2(xs[i])},${row}`;
+      }
+    }
+  } else {
+    released = true;
+    const y = lerp(row - Math.min(hMax(lbar), lbar / 2), top + 6, ease((sweep - 0.65) / 0.35));
+    line = `M${x0},${r2(y)} L${x1},${r2(y)}`;
+  }
+  const s: State = {
+    stat: { text: OV_TEXT[k] },
+    disl: { d: line, opacity: lineOn },
+    curve: { d: overCurve((tt) => overAt(tt).s, OVER.t0, Math.max(OVER.t0 * 1.0001, t)) },
+    cutC: { opacity: k >= 1 ? (k === 1 ? r2(seg(p[1] ?? 0, 0.5, 0.7)) : 1) : 0 },
+    oroC: { opacity: k >= 2 ? (k === 2 ? r2(seg(p[2] ?? 0, 0.45, 0.65)) : 1) : 0 },
+    lgCut: { opacity: k >= 1 ? (k === 1 ? r2(seg(p[1] ?? 0, 0.5, 0.7)) : 1) : 0 },
+    lgOro: { opacity: k >= 2 ? (k === 2 ? r2(seg(p[2] ?? 0, 0.45, 0.65)) : 1) : 0 },
+    dot: { cx: r2(ovX(t)), cy: r2(ovY(a.s)) },
+    cur: { x1: r2(ovX(t)), x2: r2(ovX(t)), y2: r2(ovY(a.s)) },
+    labU: { opacity: k >= 1 && (k > 1 || (p[1] ?? 0) >= 0.45) ? 1 : 0 },
+    labP: { opacity: k >= 2 && (k > 2 || (p[2] ?? 0) >= 0.4) ? 1 : 0 },
+    lab73: { opacity: k === 3 && (p[3] ?? 0) >= 0.35 ? 1 : 0 },
+  };
+  const tText = t < 1 ? t.toFixed(2) : t < 10 ? t.toFixed(1) : t.toFixed(0);
+  const mech = sweep < 0 || pins.length === 0 ? '' : bypass ? ' · bowed round' : ' · cut';
+  s.rd = { text: k === 0 ? `quenched · strength ${Math.round(a.s)} % of the peak` : `${tText} h · strength ${Math.round(a.s)} % of the peak${mech}` };
+  parts.forEach((q, j) => {
+    const mark = released && q.v > 0.5;
+    const e = 0.75 * q.rp;
+    s[`pt${j}`] = { r: r2(Math.max(0, q.rp)), opacity: r2(clamp01(2 * q.v)) };
+    s[`sh${j}`] = { x1: r2(q.x - e), y1: r2(row + e), x2: r2(q.x + e), y2: r2(row - e), opacity: mark && !bypass ? 1 : 0 };
+    s[`lp${j}`] = { r: r2(q.rp + 3.5), opacity: mark && bypass ? 1 : 0 };
+  });
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 37. Guard bands: which bores are accepted, and which should have been (drawing/gauging)
+// ---------------------------------------------------------------------------------------------------------------------
+// The ⌀150 H8 seal bore of the worked example: 0 to 63 µm over 150.000 mm, measured with u_c = 2.64 µm (U = 5.3 µm).
+// The process (standard deviation 9 µm) has drifted to 50 µm, for illustration only; at the end it is centred at
+// 31.5 µm, the value of the example. Four hundred bores drawn with a fixed seed: each has a true size and a measured
+// size. decisionRisk() of src/lib/gauging.ts gives the exact risks.
+export const GUARD = {
+  ms: [4600, 4400, 4600, 5000],
+  lsl: 0, // µm
+  usl: 63, // µm
+  uc: 2.64, // µm
+  sd: 9, // µm
+  drift: 50, // µm
+  centre: 31.5, // µm
+  n: 400,
+  seed: 13,
+  plot: { x0: 70, x1: 310, y0: 300, y1: 60, v0: -5, v1: 85 }, // px; µm
+  cell: { xs: [560, 700, 840], ys: [92, 176, 260] }, // px: the edges of the decision table
+};
+let gbCache: { z: number[]; e: number[] } | null = null;
+const gbDraws = () => {
+  if (gbCache) return gbCache;
+  const r = rng(GUARD.seed);
+  const z = Array.from({ length: GUARD.n }, () => boxMuller(r));
+  const e = Array.from({ length: GUARD.n }, () => boxMuller(r));
+  gbCache = { z, e };
+  return gbCache;
+};
+/** The bores of a process with this mean: true and measured sizes (µm). */
+export const guardParts = (mean: number) => {
+  const { z, e } = gbDraws();
+  return z.map((zi, i) => {
+    const x = mean + GUARD.sd * zi;
+    return { x, y: x + GUARD.uc * e[i] };
+  });
+};
+/** The counts of the four outcomes for the first `shown` bores, and the exact risks. */
+export const guardCount = (mean: number, lo: number, hi: number, shown = GUARD.n) => {
+  const c = { okA: 0, fr: 0, fa: 0, badR: 0, bad: 0 };
+  guardParts(mean)
+    .slice(0, shown)
+    .forEach(({ x, y }) => {
+      const good = x >= GUARD.lsl && x <= GUARD.usl;
+      const acc = y >= lo && y <= hi;
+      if (!good) c.bad++;
+      if (good && acc) c.okA++;
+      else if (good) c.fr++;
+      else if (acc) c.fa++;
+      else c.badR++;
+    });
+  const risk = decisionRisk({ lsl: GUARD.lsl, usl: GUARD.usl, lo, hi, mean, sd: GUARD.sd, uc: GUARD.uc });
+  return { ...c, risk };
+};
+const gbX = (v: number) => GUARD.plot.x0 + ((v - GUARD.plot.v0) / (GUARD.plot.v1 - GUARD.plot.v0)) * (GUARD.plot.x1 - GUARD.plot.x0);
+const gbY = (v: number) => GUARD.plot.y0 - ((v - GUARD.plot.v0) / (GUARD.plot.v1 - GUARD.plot.v0)) * (GUARD.plot.y0 - GUARD.plot.y1);
+export const guardPlot = { X: gbX, Y: gbY };
+/** A probability as text: ppm when it is small. */
+export const gbRisk = (q: number) => (q < 0.001 ? `${Math.round(q * 1e6)} ppm` : `${(100 * q).toFixed(2)} %`);
+export const guardStage = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const U = 2 * GUARD.uc;
+  let mean = GUARD.drift;
+  let g = 0;
+  let shown = GUARD.n;
+  let cls = 1;
+  if (k === 0) {
+    shown = Math.round(GUARD.n * seg(u, 0.05, 0.85));
+    cls = 0;
+  } else if (k === 1) cls = r2(seg(u, 0.15, 0.4));
+  else if (k === 2) g = ease(seg(u, 0.1, 0.6));
+  else {
+    g = 1;
+    mean = lerp(GUARD.drift, GUARD.centre, ease(seg(u, 0.1, 0.7)));
+  }
+  return { k, u, mean, g, lo: GUARD.lsl + g * U, hi: GUARD.usl - g * U, shown, cls };
+};
+const GB_TEXT = ['Each bore has a true and a measured size', 'Simple acceptance', 'Guarded acceptance', 'A centred process makes the rule cheap'];
+
+export function guard(p: number[]): State {
+  const { k, u, mean, lo, hi, shown, cls } = guardStage(p);
+  const parts = guardParts(mean).slice(0, shown);
+  const groups: Record<string, [number, number][]> = { dNew: [], dOk: [], dRej: [], dFa: [], dFr: [] };
+  parts.forEach(({ x, y }) => {
+    const pt: [number, number] = [gbX(x), gbY(y)];
+    if (cls === 0) {
+      groups.dNew.push(pt);
+      return;
+    }
+    const good = x >= GUARD.lsl && x <= GUARD.usl;
+    const acc = y >= lo && y <= hi;
+    (good ? (acc ? groups.dOk : groups.dFr) : acc ? groups.dFa : groups.dRej).push(pt);
+  });
+  const c = guardCount(mean, lo, hi, shown);
+  const lines = k === 0 ? 0 : k === 1 ? r2(seg(u, 0, 0.15)) : 1;
+  const table = k === 0 ? 0 : k === 1 ? r2(seg(u, 0.35, 0.5)) : 1;
+  const { pfa, pfr, pOut } = c.risk;
+  const s: State = {
+    stat: { text: GB_TEXT[k] },
+    dNew: { d: circlesPath(groups.dNew, 1.6), opacity: r2(1 - cls) },
+    dOk: { d: circlesPath(groups.dOk, 1.6), opacity: cls },
+    dRej: { d: circlesPath(groups.dRej, 1.6), opacity: cls },
+    dFa: { d: circlesPath(groups.dFa, 2.8), opacity: cls },
+    dFr: { d: circlesPath(groups.dFr, 2.6), opacity: cls },
+    accHi: { y1: r2(gbY(hi)), y2: r2(gbY(hi)), opacity: lines },
+    accLo: { y1: r2(gbY(lo)), y2: r2(gbY(lo)), opacity: lines },
+    hiLab: { y: r2(gbY(hi) + 4), text: `accept up to ${hi.toFixed(1)}`, opacity: lines },
+    loLab: { y: r2(gbY(lo) + 4), text: `from ${lo.toFixed(1)}`, opacity: lines },
+    tbl: { opacity: table },
+    nOk: { text: String(c.okA), opacity: table },
+    nFr: { text: String(c.fr), opacity: table },
+    nFa: { text: String(c.fa), opacity: table },
+    nRej: { text: String(c.badR), opacity: table },
+    qOk: { text: gbRisk(1 - pOut - pfr), opacity: table },
+    qFr: { text: gbRisk(pfr), opacity: table },
+    qFa: { text: gbRisk(pfa), opacity: table },
+    qRej: { text: gbRisk(Math.max(0, pOut - pfa)), opacity: table },
+  };
+  let rd = '';
+  if (k === 0) rd = `${shown} bores · ${c.bad} out of tolerance`;
+  else if (k === 1) rd = `simple acceptance · ${c.fa} bad bores accepted · ${c.fr} good bores rejected`;
+  else if (k === 2) rd = `guarded by ${(GUARD.usl - hi).toFixed(1)} µm · ${c.fa} bad accepted · ${c.fr} good rejected`;
+  else rd = `process at ${mean.toFixed(1)} µm · false accept ${gbRisk(pfa)} · false reject ${gbRisk(pfr)}`;
+  s.rd = { text: rd };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard };
