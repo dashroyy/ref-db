@@ -19,6 +19,7 @@ import { R, kelvin } from '../src/lib/ageing.ts';
 import { turnedRoughness } from '../src/lib/surface.ts';
 import { ALLOW, OVER, GUARD, allow, overage, guard, allowModel, alC4, overModel, overAt, overParticles, guardCount, guardParts, gbRisk } from '../src/lib/explainers.ts';
 import { sampleStats, toleranceFactor } from '../src/lib/allowables.ts';
+import { HOTCOLD, FEL, PORT, hotcold, felicity, port, hotColdModel, hcBurn, hcPressure, felHits, felRatio, felLoad, portStage, portRing } from '../src/lib/explainers.ts';
 import { rainflow } from '../src/lib/duty.ts';
 import { bondedOverlap } from '../src/lib/expansion.ts';
 import { webOf } from '../src/lib/massprops.ts';
@@ -62,6 +63,9 @@ const MS = {
   allow: ALLOW.ms,
   overage: OVER.ms,
   guard: GUARD.ms,
+  hotcold: HOTCOLD.ms,
+  felicity: FEL.ms,
+  port: PORT.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -101,6 +105,9 @@ const FILES = {
   allow: 'BasisSampling',
   overage: 'OverAgeing',
   guard: 'GuardDecision',
+  hotcold: 'HotColdMotors',
+  felicity: 'FelicityRatio',
+  port: 'SealDirection',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1009,4 +1016,61 @@ test('guard: simple acceptance passes bad bores, guarded acceptance stops them a
   assert.equal(gbRisk(0.0001191), '119 ppm');
   assert.equal(gbRisk(0.0472), '4.72 %');
   assert.equal(guard([1, 1, 1, 1]).rd.text, 'process at 31.5 µm · false accept 3 ppm · false reject 0.47 %');
+});
+
+test('hot and cold motors: the MEOP worked example, the same impulse, and MEOP from the hot peak', () => {
+  const m = hotColdModel();
+  const { inp } = HOTCOLD;
+  // the worked example of the propellant page
+  assert.equal(m.pHot.toFixed(2), '9.53');
+  assert.equal(m.pCold.toFixed(2), '7.80');
+  assert.equal(m.meop.toFixed(2), '10.02');
+  assert.equal(m.pMin.toFixed(2), '7.41');
+  assert.equal((100 * (1 - m.burnTimeHot)).toFixed(1), '7.7');
+  assert.equal((100 * (m.burnTimeCold - 1)).toFixed(1), '12.7');
+  assert.equal(Math.round((100 * (m.pHot - inp.pNom)) / (m.meop - inp.pNom)), 60);
+  // the traces: the nominal peak is the nominal pressure; every trace has the same area
+  const [cold, nom, hot] = [inp.tCold, inp.tRef, inp.tHot].map(hcBurn);
+  assert.ok(Math.abs(nom.peak - inp.pNom) < 1e-9 && Math.abs(hot.peak - m.pHot) < 1e-9);
+  assert.ok(Math.abs(hot.impulse - nom.impulse) < 1e-9 && Math.abs(cold.impulse - nom.impulse) < 1e-9);
+  assert.ok(Math.abs(hot.time / nom.time - m.burnTimeHot) < 1e-12);
+  // pressure and time scale together: the hot trace at its own time is the nominal one, scaled
+  const f = m.pHot / inp.pNom;
+  assert.ok(Math.abs(hcPressure(inp.tHot, 3 / f) - f * hcPressure(inp.tRef, 3)) < 1e-9);
+  assert.equal(hotcold([1, 1, 1, 1]).rd.text, 'MEOP 10.02 MPa · the hot day is 60 % of the margin');
+});
+
+test('felicity: a sound case is quiet to its previous maximum, a damaged one makes noise from 80 % and in the hold', () => {
+  const { good, bad } = felHits();
+  const { tl } = FEL;
+  // the first load makes noise from the onset, in both cases
+  const first = (h: { tau: number }[]) => h.filter((x) => x.tau < tl.up1)[0].tau;
+  assert.ok(Math.abs(felLoad(first(good)) - FEL.onset1) < 0.01);
+  // Kaiser: no hit from the sound case on the second load or in its hold
+  assert.equal(good.filter((x) => x.tau > tl.up2).length, 0);
+  assert.equal(felRatio(false), 1);
+  // Felicity: the damaged case starts at 80 % of the previous maximum, and keeps making noise in the hold
+  assert.ok(Math.abs(felRatio(true) - FEL.felicity) < 0.005);
+  assert.ok(bad.filter((x) => x.tau > tl.top2).length > 20);
+  assert.ok(good.every((x) => x.amp > 0 && x.amp <= 1) && bad.every((x) => x.amp > 0 && x.amp <= 1));
+  assert.equal(felicity([1, 1, 1, 0]).rd.text, 'noise from 80 %: Felicity ratio 0.80');
+});
+
+test('port: the leak check puts the primary on the chamber-side wall, the plug keeps it there, ignition moves it across', () => {
+  const { a, g1, g2 } = PORT;
+  const at = (p: number[]) => portStage(p);
+  assert.deepEqual([at([1, 0, 0, 0]).pos1, at([1, 0, 0, 0]).pos2], [0, 0]);
+  const test = at([1, 1, 0, 0]);
+  assert.deepEqual([test.pos1, test.pos2], [-1, 1]);
+  // on the chamber-side wall: the ring touches the wall nearest the chamber
+  assert.equal(portRing(g1, -1).cx - a, g1[0]);
+  assert.equal(portRing(g2, 1).cx + a, g2[1]);
+  // plugged: still on the wrong wall, the test gas gone
+  const plugged = at([1, 1, 1, 0]);
+  assert.deepEqual([plugged.pos1, plugged.test, plugged.plug], [-1, 0, 1]);
+  // ignition: across the groove, and the blow-by only while it travels
+  const end = at([1, 1, 1, 1]);
+  assert.deepEqual([end.pos1, end.blow], [1, 0]);
+  assert.ok(at([1, 1, 1, 0.4]).blow > 0);
+  assert.equal(port([1, 1, 1, 1]).rd.text, 'the primary is pressed into the gap: it seals');
 });

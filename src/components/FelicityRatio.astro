@@ -1,0 +1,90 @@
+---
+// Animation: what acoustic emission hears in a wound case during its proof test. Two loads; the hits of a sound case
+// (quiet on the second load until the previous maximum: the Kaiser effect) and of a damaged case (noise from 80 % of
+// it, the Felicity effect, and noise in the hold). Schematic. State: felicity() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { FEL, felicity, felPlot, felRatio, attrs } from '../lib/explainers';
+
+const S = felicity([1, 1, 1, 1]);
+const { X, QY } = felPlot;
+const { plot, tl, onset1 } = FEL;
+const ratio = felRatio(true);
+const tOn = tl.up2 + ratio * (tl.top2 - tl.up2);
+const steps = [
+  {
+    ms: FEL.ms[0],
+    html: `<b>The first load makes noise.</b> Acoustic-emission sensors on the wound case hear fibre breaks and matrix cracks. Above about ${Math.round(100 * onset1)} % of the proof pressure the hits start, and they increase with the load. In the hold, a sound case becomes quiet.`,
+  },
+  {
+    ms: FEL.ms[1],
+    html: '<b>Load it again: the Kaiser effect.</b> The sound case stays quiet until the load gets back to its previous maximum. The case remembers that load: nothing new breaks below it.',
+  },
+  {
+    ms: FEL.ms[2],
+    html: `<b>A damaged case: the Felicity effect.</b> A case with damage, from the first load or from an impact, starts to make noise at ${Math.round(100 * ratio)} % of its previous maximum. The Felicity ratio is the load at which the noise starts over the previous maximum: here ${ratio.toFixed(2)}. A ratio well below 1 shows damage.`,
+  },
+  {
+    ms: FEL.ms[3],
+    html: '<b>Noise in the hold.</b> At constant pressure, the damaged case keeps making noise: its damage grows under a steady load. The acceptance criteria (the Felicity ratio, the noise in the hold, the counts) come from the programme and its qualified AE procedure, not from this figure.',
+  },
+];
+---
+
+<Explainer name="felicity" title="Animation · what acoustic emission hears in a composite case" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="fe-desc">
+    <desc id="fe-desc">
+      The load on a wound case through two proof cycles, and below it the acoustic-emission hits of a sound case and of a
+      damaged case. On the first load both cases make noise above about {Math.round(100 * onset1)} percent of proof. On
+      the second load the sound case is quiet until its previous maximum. The damaged case starts to make noise at
+      {Math.round(100 * ratio)} percent, a Felicity ratio of {ratio.toFixed(2)}, and it keeps making noise in the hold.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the load -->
+    <text x={plot.x0} y="42" font-size="12" fill="var(--rd-ink)">load, % of proof</text>
+    <text x={plot.x0 - 6} y={QY(1) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">100</text>
+    <text x={plot.x0 - 6} y={QY(0) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">0</text>
+    <line x1={plot.x0} y1={QY(0)} x2={plot.x1} y2={QY(0)} stroke="var(--rd-line)"></line>
+    <line x1={X(tl.up2)} y1={QY(1)} x2={plot.x1} y2={QY(1)} stroke="var(--rd-muted)" stroke-dasharray="3 4"></line>
+    <text x={plot.x1 + 8} y={QY(1) + 4} font-size="11.5" fill="var(--rd-muted)">previous maximum</text>
+    <path data-k="pres" d={S.pres.d} fill="none" stroke="var(--rd-ink)" stroke-width="2" stroke-linejoin="round"></path>
+    {[
+      [(0 + tl.up1) / 2, 'load 1'],
+      [(tl.up1 + tl.hold1) / 2, 'hold'],
+      [(tl.up2 + tl.top2) / 2, 'load 2'],
+      [(tl.top2 + tl.end) / 2, 'hold'],
+    ].map(([t, s]) => (
+      <text x={X(t as number)} y={QY(0) + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{s}</text>
+    ))}
+
+    <!-- the Felicity onset -->
+    <g data-k="fel" {...attrs(S.fel)}>
+      <line x1={X(tOn)} y1={QY(ratio)} x2={X(tOn)} y2={plot.bad} stroke="var(--rd-accent)" stroke-dasharray="4 3"></line>
+      <line x1={X(tOn) - 8} y1={QY(ratio)} x2={X(tOn) + 8} y2={QY(ratio)} stroke="var(--rd-accent)" stroke-width="1.6"></line>
+    </g>
+    <text data-k="felLab" x={plot.x1 + 8} y={QY(ratio) + 8} font-size="11.5" fill="var(--rd-accent)" {...attrs(S.felLab)}>Felicity ratio {ratio.toFixed(2)}</text>
+
+    <!-- the hits -->
+    <text x={plot.x0 - 6} y={plot.good - 4} font-size="11.5" text-anchor="end" fill="var(--rd-blue)">sound case</text>
+    <line x1={plot.x0} y1={plot.good} x2={plot.x1} y2={plot.good} stroke="var(--rd-line)"></line>
+    <path data-k="goodHits" d={S.goodHits.d} fill="none" stroke="var(--rd-blue)" stroke-width="1.6"></path>
+    <text data-k="kaiser" class="halo" x={X(0.62)} y={plot.good - 14} font-size="11.5" text-anchor="middle" fill="var(--rd-blue)" {...attrs(S.kaiser)}>quiet up to the previous maximum: Kaiser</text>
+    <g data-k="badRow" {...attrs(S.badRow)}>
+      <text x={plot.x0 - 6} y={plot.bad - 4} font-size="11.5" text-anchor="end" fill="var(--rd-accent)">damaged</text>
+      <line x1={plot.x0} y1={plot.bad} x2={plot.x1} y2={plot.bad} stroke="var(--rd-line)"></line>
+    </g>
+    <path data-k="badHits" d={S.badHits.d} fill="none" stroke="var(--rd-accent)" stroke-width="1.6"></path>
+    <g data-k="hold" {...attrs(S.hold)}>
+      <text x={plot.x1 + 8} y={plot.bad - 22} font-size="11.5" fill="var(--rd-accent)">keeps making</text>
+      <text x={plot.x1 + 8} y={plot.bad - 8} font-size="11.5" fill="var(--rd-accent)">noise in the hold</text>
+    </g>
+    <line data-k="cur" y1="44" y2={plot.bad + 6} stroke="var(--rd-ink)" stroke-dasharray="3 3" {...attrs(S.cur)}></line>
+    <text x={plot.x0} y={plot.bad + 24} font-size="11.5" fill="var(--rd-muted)">each line is one hit; its height is its amplitude</text>
+  </svg>
+  <Fragment slot="caption">
+    Schematic. The loads, the hit rates and the Felicity ratio are for illustration only. The acceptance criteria come
+    from the AE procedure of the programme, qualified on the same design.
+  </Fragment>
+</Explainer>

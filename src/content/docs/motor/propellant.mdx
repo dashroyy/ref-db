@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import MeopBuildUp from '../../../components/MeopBuildUp.astro';
 import MasterCurve from '../../../components/MasterCurve.astro';
 import DbFamily from '../../../components/DbFamily.astro';
+import HotColdMotors from '../../../components/HotColdMotors.astro';
 
 <div class="glance">
   <div><b>In one line</b>You do not select the propellant, but you must use its numbers. All of these numbers change with temperature.</div>
@@ -68,6 +69,8 @@ $$
 At constant $K_n$, the burn rate increases by the same factor. Thus the **burn time decreases** as
 $e^{-\pi_K (T-T_0)}$. A hot motor pushes harder for a shorter time. The total impulse almost does not change, because
 the same propellant burns with almost the same $c^*$. Thus the hot and cold pressure traces have almost the same area.
+
+<HotColdMotors />
 
 <Analogy title="Kindling from a sunny windowsill">
   Kindling that was in the sun catches fire and burns faster than kindling from a cold shed. The flame uses less of its

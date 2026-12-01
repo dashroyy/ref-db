@@ -10,6 +10,7 @@ import { arrheniusFit, kelvin, meanKineticTemperature } from './ageing.ts';
 import { gaussianFilter, makeProfile, roughnessParams } from './surface.ts';
 import { normalQuantile, sampleStats, toleranceFactor } from './allowables.ts';
 import { decisionRisk } from './gauging.ts';
+import { meopBuildUp, type MeopInputs } from './propellant.ts';
 
 export { attrs };
 
@@ -4420,4 +4421,325 @@ export function guard(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard };
+// ---------------------------------------------------------------------------------------------------------------------
+// 38. A hot motor pushes harder for a shorter time (motor/propellant)
+// ---------------------------------------------------------------------------------------------------------------------
+// The MEOP worked example of the page, with meopBuildUp() of src/lib/propellant.ts: 8.8 MPa nominal peak at 20 °C,
+// n = 0.35, σp = 0.13 %/K, a firing range of −40 to +60 °C, and the variations of the example. At constant Kn, a change
+// of temperature scales the pressure by exp(πK ΔT) and the time by its inverse, so every trace has the same ∫p dt.
+// The shape of the trace and the 10 s burn are for illustration only.
+export const HOTCOLD = {
+  ms: [3600, 4000, 4400, 4400],
+  inp: { pNom: 8.8, tRef: 20, tHot: 60, tCold: -40, n: 0.35, sigmaP: 0.0013, rateVar: 0.03, abVar: 0.01, atVar: 0.01, other: 0 } as MeopInputs,
+  tb: 10, // s: the nominal action time, for illustration only
+  plot: { x0: 70, x1: 690, y0: 290, y1: 56, tMax: 12, pMax: 11 },
+};
+let hcCache: ReturnType<typeof meopBuildUp> | null = null;
+/** The MEOP build-up of the worked example (the page's calculator does the same). */
+export const hotColdModel = () => (hcCache ??= meopBuildUp(HOTCOLD.inp));
+/** The nominal trace, a fraction of the nominal peak, at the fraction tau of the nominal action time. */
+export const hcShape = (tau: number) => {
+  if (tau <= 0 || tau >= 1) return 0;
+  const base = 8.2 / 8.8;
+  if (tau < 0.02) return base * (tau / 0.02) ** 0.6;
+  if (tau < 0.92) return base + (0.6 / 8.8) * Math.sin((Math.PI * (tau - 0.02)) / 0.9);
+  return base * (1 - (tau - 0.92) / 0.08) ** 1.6;
+};
+/** The pressure (MPa) of a motor at the temperature T at the time t (s). */
+export const hcPressure = (T: number, t: number) => {
+  const { inp, tb } = HOTCOLD;
+  const f = Math.exp(hotColdModel().piK * (T - inp.tRef));
+  return inp.pNom * f * hcShape((t * f) / tb);
+};
+/** The burn of a motor at T: its peak pressure, its action time and its ∫p dt (MPa·s). */
+export const hcBurn = (T: number) => {
+  const { inp, tb } = HOTCOLD;
+  const f = Math.exp(hotColdModel().piK * (T - inp.tRef));
+  let area = 0;
+  const n = 2000;
+  for (let i = 0; i < n; i++) area += hcShape((i + 0.5) / n) / n;
+  return { peak: inp.pNom * f * hcShape(0.47), time: tb / f, impulse: inp.pNom * tb * area };
+};
+const hcX = (t: number) => HOTCOLD.plot.x0 + (t / HOTCOLD.plot.tMax) * (HOTCOLD.plot.x1 - HOTCOLD.plot.x0);
+const hcY = (p: number) => HOTCOLD.plot.y0 - (p / HOTCOLD.plot.pMax) * (HOTCOLD.plot.y0 - HOTCOLD.plot.y1);
+export const hotColdPlot = { X: hcX, Y: hcY };
+/** A trace drawn up to the time t (scaled in pressure by k), as a path, and its area to the axis. */
+const hcTrace = (T: number, t: number, k = 1) => {
+  const pts: string[] = [];
+  const n = 240;
+  for (let i = 0; i <= n; i++) {
+    const ti = (t * i) / n;
+    pts.push(`${r2(hcX(ti))},${r2(hcY(k * hcPressure(T, ti)))}`);
+  }
+  return { line: `M${pts.join(' L')}`, area: `M${r2(hcX(0))},${r2(hcY(0))} L${pts.join(' L')} L${r2(hcX(t))},${r2(hcY(0))} Z` };
+};
+const HC_TEXT = ['The nominal motor, 20 °C', 'A hot motor, +60 °C', 'A cold motor, −40 °C', 'MEOP comes from the hot motor'];
+
+export function hotcold(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const m = hotColdModel();
+  const { inp, plot } = HOTCOLD;
+  const hot = hcBurn(inp.tHot);
+  const cold = hcBurn(inp.tCold);
+  const nom = hcBurn(inp.tRef);
+  const run = (on: boolean, frac: number) => (on ? plot.tMax * frac : 0);
+  const tN = k === 0 ? run(true, seg(u, 0, 0.9)) : plot.tMax;
+  const tH = k < 1 ? 0 : k === 1 ? run(true, seg(u, 0, 0.9)) : plot.tMax;
+  const tC = k < 2 ? 0 : k === 2 ? run(true, seg(u, 0, 0.9)) : plot.tMax;
+  const trN = hcTrace(inp.tRef, tN);
+  const trH = hcTrace(inp.tHot, tH);
+  const trC = hcTrace(inp.tCold, tC);
+  const meopOn = k === 3 ? r2(seg(u, 0.1, 0.4)) : 0;
+  const minOn = k === 3 ? r2(seg(u, 0.5, 0.8)) : 0;
+  const hotShare = (m.pHot - inp.pNom) / (m.meop - inp.pNom);
+  let rd = '';
+  if (k === 0) rd = tN < nom.time ? `${tN.toFixed(1)} s · ${hcPressure(inp.tRef, tN).toFixed(2)} MPa` : `peak ${nom.peak.toFixed(2)} MPa · ${nom.time.toFixed(1)} s`;
+  else if (k === 1) rd = `hot: peak ${m.pHot.toFixed(2)} MPa, ${(100 * (1 - m.burnTimeHot)).toFixed(1)} % shorter`;
+  else if (k === 2) rd = `cold: peak ${m.pCold.toFixed(2)} MPa, ${(100 * (m.burnTimeCold - 1)).toFixed(1)} % longer · same ∫p dt`;
+  else rd = `MEOP ${m.meop.toFixed(2)} MPa · the hot day is ${Math.round(100 * hotShare)} % of the margin`;
+  return {
+    stat: { text: HC_TEXT[k] },
+    rd: { text: rd },
+    nomLine: { d: trN.line },
+    hotLine: { d: trH.line, opacity: k >= 1 ? 1 : 0 },
+    coldLine: { d: trC.line, opacity: k >= 2 ? 1 : 0 },
+    hotArea: { d: trH.area, opacity: k === 2 ? r2(0.5 * seg(u, 0.85, 1)) : 0 },
+    coldArea: { d: trC.area, opacity: k === 2 ? r2(0.5 * seg(u, 0.85, 1)) : 0 },
+    nomEnd: { opacity: tN >= nom.time ? 1 : 0 },
+    hotEnd: { opacity: tH >= hot.time ? 1 : 0 },
+    coldEnd: { opacity: tC >= cold.time ? 1 : 0 },
+    sameLab: { opacity: k === 2 ? r2(seg(u, 0.9, 1)) : 0 },
+    meop: { opacity: meopOn },
+    meopLab: { opacity: meopOn },
+    band: { opacity: meopOn },
+    // the cold motor on the low side of the variations: its peak is the lowest of the range
+    minLine: { d: hcTrace(inp.tCold, plot.tMax, 1 - m.rssLo).line, opacity: minOn },
+    minLab: { opacity: minOn },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 39. The Kaiser and the Felicity effects: what acoustic emission hears in a composite case (motor/composite-cases)
+// ---------------------------------------------------------------------------------------------------------------------
+// Two proof cycles of a wound case, with the acoustic emission of a sound case and of a damaged one. The sound case is
+// quiet on the second load until the previous maximum (Kaiser). The damaged case starts to emit at 80 % of it (a
+// Felicity ratio of 0.80), and it keeps emitting in the hold. The loads, the hit rates and the ratio are for
+// illustration only: the criteria come from the programme and its qualified AE procedure.
+export const FEL = {
+  ms: [4200, 3800, 4200, 3800],
+  onset1: 0.55, // the load (fraction of proof) at which the first load starts to make noise
+  felicity: 0.8, // the Felicity ratio of the damaged case
+  tl: { up1: 0.25, hold1: 0.33, down1: 0.42, up2: 0.5, top2: 0.75, end: 1 }, // the load sequence along the time axis
+  plot: { x0: 110, x1: 690, qy0: 118, qy1: 50, good: 200, bad: 286, amp: 46 },
+};
+/** The load, as a fraction of the proof pressure, along the time axis (tau from 0 to 1). */
+export const felLoad = (tau: number) => {
+  const { up1, hold1, down1, up2, top2 } = FEL.tl;
+  if (tau <= 0) return 0;
+  if (tau < up1) return tau / up1;
+  if (tau < hold1) return 1;
+  if (tau < down1) return 1 - (tau - hold1) / (down1 - hold1);
+  if (tau < up2) return 0;
+  if (tau < top2) return (tau - up2) / (top2 - up2);
+  return 1;
+};
+/** The rate of hits (per unit of tau) of a case: sound or damaged. Load rising above the onset makes noise; a sound
+ * case falls quiet in a hold, and on a second load until its previous maximum (Kaiser). */
+export const felRate = (tau: number, damaged: boolean) => {
+  const { up1, hold1, up2, top2 } = FEL.tl;
+  const q = felLoad(tau);
+  if (tau < up1) return q > FEL.onset1 ? 900 * (q - FEL.onset1) : 0;
+  if (tau < hold1) return 400 * Math.exp(-(tau - up1) / 0.015) + (damaged ? 90 : 0);
+  if (tau < up2) return 0;
+  if (tau < top2) {
+    const start = damaged ? FEL.felicity : 1;
+    return q > start ? 1400 * (q - start) : 0;
+  }
+  return damaged ? 220 : 0;
+};
+type Hit = { tau: number; amp: number };
+let felCache: { good: Hit[]; bad: Hit[] } | null = null;
+/** The hits of each case: the times where the integral of the rate passes a whole number, with a random amplitude. */
+export const felHits = () => {
+  if (felCache) return felCache;
+  const make = (damaged: boolean, seed: number) => {
+    const rnd = rng(seed);
+    const out: Hit[] = [];
+    let acc = 0;
+    let was = 0;
+    const n = 4000;
+    for (let i = 0; i < n; i++) {
+      const tau = (i + 0.5) / n;
+      const rate = felRate(tau, damaged);
+      // the first hit comes when the noise starts, so the onset of the noise is the onset of the hits
+      if (was === 0 && rate > 0) acc = Math.max(acc, 0.9999);
+      was = rate;
+      acc += rate / n;
+      while (acc >= 1) {
+        acc -= 1;
+        out.push({ tau, amp: 0.35 + 0.65 * rnd() ** 1.7 });
+      }
+    }
+    return out;
+  };
+  felCache = { good: make(false, 21), bad: make(true, 22) };
+  return felCache;
+};
+/** The first hit of the second load, as a fraction of the previous maximum: the Felicity ratio (1 = Kaiser). */
+export const felRatio = (damaged: boolean) => {
+  const hits = (damaged ? felHits().bad : felHits().good).filter((h) => h.tau > FEL.tl.up2);
+  return hits.length ? felLoad(hits[0].tau) : 1;
+};
+const feX = (tau: number) => FEL.plot.x0 + tau * (FEL.plot.x1 - FEL.plot.x0);
+const feQY = (q: number) => FEL.plot.qy0 - q * (FEL.plot.qy0 - FEL.plot.qy1);
+export const felPlot = { X: feX, QY: feQY };
+const feHitsPath = (hits: Hit[], row: number, upTo: number) =>
+  hits
+    .filter((h) => h.tau <= upTo)
+    .map((h) => `M${r2(feX(h.tau))},${row} V${r2(row - h.amp * FEL.plot.amp)}`)
+    .join(' ') || `M${feX(0)},${row}`;
+const FE_TEXT = ['The first load makes noise', 'Load it again: the Kaiser effect', 'A damaged case: the Felicity effect', 'Noise in the hold'];
+
+export function felicity(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { tl } = FEL;
+  const hits = felHits();
+  // the sound case plays through the two loads; then the damaged case plays through them again
+  const tG = k === 0 ? tl.hold1 * u : k === 1 ? lerp(tl.hold1, tl.end, u) : tl.end;
+  const tB = k < 2 ? 0 : k === 2 ? lerp(0, tl.top2, u) : lerp(tl.top2, tl.end, u);
+  const cursor = k < 2 ? tG : tB;
+  const pres: string[] = [];
+  for (let i = 0; i <= 200; i++) {
+    const t = (cursor * i) / 200;
+    pres.push(`${r2(feX(t))},${r2(feQY(felLoad(t)))}`);
+  }
+  const ratio = felRatio(true);
+  const nG = hits.good.filter((h) => h.tau <= tG).length;
+  const nB = hits.bad.filter((h) => h.tau <= tB).length;
+  const holdB = hits.bad.filter((h) => h.tau > tl.top2 && h.tau <= tB).length;
+  let rd = '';
+  if (k === 0) rd = `load ${Math.round(100 * felLoad(tG))} % of proof · ${nG} hits`;
+  else if (k === 1) rd = tG < tl.top2 ? `reload ${Math.round(100 * felLoad(tG))} % · quiet` : `quiet to the previous maximum: Felicity ratio ≥ 1.00`;
+  else if (k === 2) rd = tB < tl.up2 + ratio * (tl.top2 - tl.up2) ? `damaged case · ${nB} hits` : `noise from ${Math.round(100 * ratio)} %: Felicity ratio ${ratio.toFixed(2)}`;
+  else rd = `hold at proof: ${holdB} more hits from the damaged case, none from the sound one`;
+  const fOn = k >= 2 && tB >= tl.up2 + ratio * (tl.top2 - tl.up2) ? 1 : 0;
+  return {
+    stat: { text: FE_TEXT[k] },
+    rd: { text: rd },
+    pres: { d: `M${pres.join(' L')}` },
+    cur: { x1: r2(feX(cursor)), x2: r2(feX(cursor)), opacity: (k < 2 ? tG : tB) > 0 && (k < 2 ? tG : tB) < tl.end ? 1 : 0 },
+    goodHits: { d: feHitsPath(hits.good, FEL.plot.good, tG) },
+    badHits: { d: feHitsPath(hits.bad, FEL.plot.bad, tB) },
+    badRow: { opacity: k >= 2 ? 1 : 0.35 },
+    kaiser: { opacity: k === 1 ? r2(seg(u, 0.85, 1)) : k > 1 ? 1 : 0 },
+    fel: { opacity: fOn },
+    felLab: { opacity: fOn },
+    hold: { opacity: k === 3 ? r2(seg(u, 0.5, 0.8)) : 0 },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 40. A leak check between two seals pushes the primary seal the wrong way (seals/sealing-strategy)
+// ---------------------------------------------------------------------------------------------------------------------
+// A radial joint with two O-rings and a leak-check port between them, in section; schematic. The test pressure in the
+// space between the seals pushes the primary ring away from the chamber, onto the incorrect wall of its groove. After the
+// port is plugged, the ring stays there. At ignition, the chamber pressure must move it across the groove before it can
+// press it into the gap on the far side.
+export const PORT = {
+  ms: [2600, 4200, 3200, 5000],
+  gapY: 150, // the bore of the outer part (the top of the gap)
+  spigotY: 157, // the top of the spigot (the bottom of the gap)
+  depth: 44, // px: the groove depth below the spigot surface
+  g1: [176, 256] as [number, number], // the primary groove (x of its walls)
+  g2: [344, 424] as [number, number], // the secondary groove
+  port: 300, // x of the port
+  r: 21, // px: half the height of the squeezed section
+  a: 27, // px: half its width
+  x0: 40,
+  x1: 600,
+};
+/** The section of a squeezed ring: a superellipse, flatter on the side that is pressed against a wall. */
+const ptRing = (cx: number, cy: number, a: number, b: number, flatL: number, flatR: number) => {
+  const pts: string[] = [];
+  for (let i = 0; i < 64; i++) {
+    const th = (2 * Math.PI * i) / 64;
+    const c = Math.cos(th);
+    const s = Math.sin(th);
+    const n = 2.4 + 2.6 * (c >= 0 ? flatR : flatL);
+    pts.push(`${r2(cx + a * Math.sign(c) * Math.abs(c) ** (2 / n))},${r2(cy + b * Math.sign(s) * Math.abs(s) ** (2 / n))}`);
+  }
+  return `M${pts.join(' L')} Z`;
+};
+/** The place of a ring in its groove: −1 against the chamber-side wall, 0 in the middle, +1 against the far wall. */
+export const portRing = (g: [number, number], pos: number) => {
+  const { a } = PORT;
+  const mid = (g[0] + g[1]) / 2;
+  const room = (g[1] - g[0]) / 2 - a;
+  return { cx: mid + pos * room, flatL: clamp01(-pos), flatR: clamp01(pos) };
+};
+export const portStage = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  // the place of each ring, the test gas between the seals, the plug, and the chamber gas
+  let pos1 = 0;
+  let pos2 = 0;
+  let test = 0;
+  let plug = 0;
+  let hot = 0;
+  let blow = 0;
+  if (k === 1) {
+    test = ease(seg(u, 0, 0.35));
+    pos1 = -ease(seg(u, 0.3, 0.7));
+    pos2 = ease(seg(u, 0.3, 0.7));
+  } else if (k === 2) {
+    test = 1 - ease(seg(u, 0, 0.4));
+    plug = ease(seg(u, 0.4, 0.7));
+    pos1 = -1;
+    pos2 = lerp(1, 0.6, ease(seg(u, 0, 0.5)));
+  } else if (k === 3) {
+    plug = 1;
+    hot = ease(seg(u, 0, 0.2));
+    pos1 = lerp(-1, 1, ease(seg(u, 0.2, 0.75)));
+    pos2 = 0.6;
+    blow = seg(u, 0.22, 0.32) * (1 - seg(u, 0.6, 0.75));
+  }
+  return { k, u, pos1, pos2, test, plug, hot, blow };
+};
+const PT_TEXT = ['Assembled', 'Leak check from the port', 'Port vented and plugged', 'Ignition'];
+
+export function port(p: number[]): State {
+  const { k, u, pos1, pos2, test, plug, hot, blow } = portStage(p);
+  const { gapY, depth, g1, g2, r, a } = PORT;
+  const cy = gapY + r;
+  const r1 = portRing(g1, pos1);
+  const r2_ = portRing(g2, pos2);
+  const cavL = r1.cx + a * 0.6;
+  const cavR = r2_.cx - a * 0.6;
+  let rd = '';
+  if (k === 0) rd = 'each ring squeezed, near the middle of its groove';
+  else if (k === 1) rd = 'the test gas pushes the primary toward the chamber: the wrong wall';
+  else if (k === 2) rd = 'the primary stays on the wrong wall';
+  else rd = u < 0.75 ? 'the chamber pressure pushes the primary across its groove' : 'the primary is pressed into the gap: it seals';
+  return {
+    stat: { text: PT_TEXT[k] },
+    rd: { text: rd },
+    ring1: { d: ptRing(r1.cx, cy, a, r, r1.flatL, r1.flatR) },
+    ring2: { d: ptRing(r2_.cx, cy, a, r, r2_.flatL, r2_.flatR) },
+    // the test gas: the gap between the rings, and the part of each groove on the side of the space between them
+    testGas: {
+      d: `M${r2(cavL)},${gapY} H${r2(cavR)} V${PORT.spigotY} H${r2(cavL)} Z M${r2(r1.cx + a * 0.7)},${PORT.spigotY} H${g1[1]} V${gapY + depth} H${r2(r1.cx + a * 0.7)} Z M${g2[0]},${PORT.spigotY} H${r2(r2_.cx - a * 0.7)} V${gapY + depth} H${g2[0]} Z`,
+      opacity: r2(0.55 * test),
+    },
+    portGas: { opacity: r2(0.55 * test) },
+    plug: { opacity: r2(plug) },
+    hotGas: { opacity: r2(0.6 * hot) },
+    hotFront: { d: `M${PORT.x0},${gapY} L${r2(r1.cx - a * 0.7)},${gapY} L${r2(r1.cx - a * 0.7)},${gapY + depth} L${g1[0]},${gapY + depth} L${g1[0]},${PORT.spigotY} L${PORT.x0},${PORT.spigotY} Z`, opacity: r2(0.6 * hot) },
+    blow: { opacity: r2(blow), transform: `translate(${r2(r1.cx + a + 6 + 30 * blow)} ${gapY + 3})` },
+    wrong: { opacity: k === 2 ? r2(seg(u, 0.5, 0.8)) : k === 3 ? r2(1 - seg(u, 0.2, 0.35)) : 0 },
+    arrows: { opacity: k === 1 ? r2(seg(u, 0.3, 0.5) * (1 - seg(u, 0.9, 1))) : 0 },
+  };
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port };
