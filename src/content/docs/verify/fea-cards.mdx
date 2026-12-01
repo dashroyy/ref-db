@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import CardTraps from '../../../components/CardTraps.astro';
 import CardCalc from '../../../components/CardCalc.astro';
+import NeckingStress from '../../../components/NeckingStress.astro';
 
 <div class="glance">
   <div><b>In one line</b>A material card is an engineering input, like a drawing. An incorrect card runs, converges and gives smooth contours. Check it before you trust its results.</div>
@@ -73,6 +74,8 @@ $$
 - **After the last row,** many solvers keep the stress constant (Abaqus does this). The true curve continues to
   increase after necking. Thus a table that stops at the ultimate is conservative for load, but it tells nothing about
   failure.
+
+<NeckingStress />
 
 **Temperature.** Each property that changes over the range of the model needs a table against temperature. The table
 must cover the full range. Outside the range, most solvers keep the end values. They do not extrapolate.

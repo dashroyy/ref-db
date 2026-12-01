@@ -20,6 +20,9 @@ import { turnedRoughness } from '../src/lib/surface.ts';
 import { ALLOW, OVER, GUARD, allow, overage, guard, allowModel, alC4, overModel, overAt, overParticles, guardCount, guardParts, gbRisk } from '../src/lib/explainers.ts';
 import { sampleStats, toleranceFactor } from '../src/lib/allowables.ts';
 import { HOTCOLD, FEL, PORT, hotcold, felicity, port, hotColdModel, hcBurn, hcPressure, felHits, felRatio, felLoad, portStage, portRing } from '../src/lib/explainers.ts';
+import { TRUESS, STAND, FLAWS, truess, stand, flaws, trueModel, tsEng, tsTrue, standFiring, standFn, standK, standRing } from '../src/lib/explainers.ts';
+import { flawsModel, flawsWeb, flawsVoids } from '../src/lib/explainers.ts';
+import { rampOvershoot } from '../src/lib/firing.ts';
 import { rainflow } from '../src/lib/duty.ts';
 import { bondedOverlap } from '../src/lib/expansion.ts';
 import { webOf } from '../src/lib/massprops.ts';
@@ -66,6 +69,9 @@ const MS = {
   hotcold: HOTCOLD.ms,
   felicity: FEL.ms,
   port: PORT.ms,
+  truess: TRUESS.ms,
+  stand: STAND.ms,
+  flaws: FLAWS.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -108,6 +114,9 @@ const FILES = {
   hotcold: 'HotColdMotors',
   felicity: 'FelicityRatio',
   port: 'SealDirection',
+  truess: 'NeckingStress',
+  stand: 'StandReading',
+  flaws: 'FlawBurn',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1073,4 +1082,84 @@ test('port: the leak check puts the primary on the chamber-side wall, the plug k
   assert.deepEqual([end.pos1, end.blow], [1, 0]);
   assert.ok(at([1, 1, 1, 0.4]).blow > 0);
   assert.equal(port([1, 1, 1, 1]).rd.text, 'the primary is pressed into the gap: it seals');
+});
+
+test('truess: true stress is σ(1 + ε) to necking, the card runs from 1394 to 1596 MPa, and the curves part after it', () => {
+  const { E, Fty, Ftu, eu, ef } = TRUESS;
+  const m = trueModel();
+  assert.ok(Math.abs(m.n - 64.87) < 0.01);
+  // the fit goes through the 0.2 % yield and the ultimate at the uniform elongation
+  assert.ok(Math.abs(tsEng(Fty / E + 0.002) - Fty) < 0.5);
+  assert.ok(Math.abs(tsEng(eu) - Ftu) < 0.5);
+  for (const e of [0.002, 0.01, 0.03, eu]) assert.ok(Math.abs(tsTrue(e) - tsEng(e) * (1 + e)) < 1e-9);
+  const first = m.table[0];
+  const last = m.table[m.table.length - 1];
+  assert.deepEqual([first.trueStress.toFixed(0), first.truePlastic, last.trueStress.toFixed(0), (100 * last.truePlastic).toFixed(2)], ['1394', 0, '1596', '4.10']);
+  // the curves agree at the necking point, then the load falls while the true stress in the neck rises (schematic)
+  assert.ok(Math.abs(tsTrue(eu + 1e-9) - Ftu * (1 + eu)) < 0.01);
+  assert.ok(tsEng(ef) < tsEng(0.06) && tsEng(0.06) < tsEng(eu));
+  assert.ok(tsTrue(ef) > tsTrue(0.06) && tsTrue(0.06) > tsTrue(eu));
+  assert.equal(truess([1, 1, 1, 1]).rd.text, 'card: 1394 MPa at 0 to 1596 MPa at 4.10 % plastic');
+  assert.equal(truess([1, 0.5, 0, 0]).trueDot.opacity, 1);
+  assert.equal(truess([1, 1, 1, 0.5]).trueDot.opacity, 0);
+});
+
+test('stand: 187.5 kN/mm, 171 Hz to 319 Hz, the ringing of the page formula, and 1.13 kN of weight', () => {
+  const fir = standFiring();
+  assert.ok(Math.abs(standK() - 187.5) < 1e-9);
+  assert.equal(standFn(0).toFixed(0), '171');
+  assert.equal(standFn(fir.mass).toFixed(0), '319');
+  assert.ok(Math.abs(fir.mass - 115.2) < 0.05);
+  // the undamped response after the rise rings about the step by the amount of the formula of the page
+  const fn = standFn(0);
+  for (const [tr, pct] of [[STAND.tr, '1.5'], [STAND.trFast, '14.6']] as const) {
+    let peak = 0;
+    for (let i = 0; i <= 2000; i++) {
+      const t = tr + (2 / fn) * (i / 2000);
+      peak = Math.max(peak, Math.abs(standRing(t, tr, 1) - 1));
+    }
+    assert.ok(Math.abs(peak - rampOvershoot(fn, tr)) < 1e-4, `tr ${tr}: ${peak}`);
+    assert.equal((100 * peak).toFixed(1), pct);
+  }
+  // before the rise there is no force, and during it the force follows the ramp on average
+  assert.equal(standRing(0, STAND.tr, 1), 0);
+  const w = fir.mass * 9.80665e-3;
+  assert.equal(w.toFixed(2), '1.13');
+  assert.equal(((100 * w) / fir.Fmax).toFixed(1), '5.1');
+  // the burned mass rises from zero to the propellant mass
+  assert.equal(fir.burned[0], 0);
+  assert.ok(Math.abs(fir.burned[fir.burned.length - 1] - fir.mass) < 1e-9);
+  assert.equal(stand([1, 1, 1, 0]).rd.text, 'the weight falls by 1.13 kN: 5.1 % of the peak thrust');
+  assert.equal(stand([1, 0, 0, 0]).rd.text, '187.5 kN/mm · 161.8 kg · fn 171 Hz, 319 Hz at burnout');
+});
+
+test('flaws: the worked example of the page, and the three columns burn to their own stops', () => {
+  const m = flawsModel();
+  const v = flawsVoids();
+  assert.equal(v.dA.toFixed(0), '785');
+  assert.equal((100 * v.share).toFixed(2), '0.16');
+  assert.equal((100 * v.rise).toFixed(2), '0.25');
+  assert.equal(m.voids.exposure[0].toFixed(2), '0.58');
+  assert.equal((100 * (m.crack.ign / m.crack.ign0 - 1)).toFixed(2), '0.49');
+  assert.equal(FLAWS.crackMS.toFixed(2), '-0.69');
+  assert.deepEqual([m.unbond.ign0.toFixed(2), m.unbond.ign.toFixed(2), m.unbond.peak.toFixed(2), m.unbond.exposure[0].toFixed(1)], ['1.62', '2.01', '8.13', '14.7']);
+  assert.deepEqual(flawsWeb([1, 0, 0, 0]), [95, 0, 0]);
+  assert.deepEqual(flawsWeb([1, 1, 1, 1]), [95, 40, 60]);
+  // the web only grows: no column burns backwards
+  let prev = [0, 0, 0];
+  for (let i = 0; i <= 400; i++) {
+    const x = (4 * i) / 400;
+    const p = [0, 1, 2, 3].map((k) => Math.max(0, Math.min(1, x - k)));
+    const now = flawsWeb(p);
+    now.forEach((wv, j) => assert.ok(wv >= prev[j] - 1e-9));
+    prev = now;
+  }
+  const end = flaws([1, 1, 1, 1]);
+  // the voids are open, their bumps touch the insulation; the crack has not reached it; the unbond slice has gone
+  assert.deepEqual([end.void0.opacity, end.vIns.opacity, end.cIns.opacity, end.uIns.opacity, end.slice.opacity, end.uFront.opacity], [0, 1, 0, 1, 1, 0]);
+  // a void stays closed until the front reaches it, then opens
+  assert.ok(flawsWeb([0.1, 0, 0, 0])[0] < v.open && flaws([0.1, 0, 0, 0]).void1.opacity === 1);
+  assert.equal(flaws([1, 0, 0, 0]).void1.opacity, 0);
+  assert.ok(flaws([1, 1, 0, 0]).rd.text.endsWith('MS −0.69'));
+  assert.equal(end.rd.text, 'voids: accept · crack: reject (structure) · unbond: reject (insulation)');
 });

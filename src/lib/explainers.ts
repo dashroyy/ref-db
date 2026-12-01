@@ -11,6 +11,9 @@ import { gaussianFilter, makeProfile, roughnessParams } from './surface.ts';
 import { normalQuantile, sampleStats, toleranceFactor } from './allowables.ts';
 import { decisionRisk } from './gauging.ts';
 import { meopBuildUp, type MeopInputs } from './propellant.ts';
+import { plasticTable, rambergOsgoodStress } from './feacards.ts';
+import { EXAMPLE_FIRING, rampOvershoot, series, standFrequency, syntheticFiring } from './firing.ts';
+import { areaPressureRatio, burnWithFlaws, crackMargin, criticalCrack, openingStress, type Flaw, type FlawBurn } from './grainflaws.ts';
 
 export { attrs };
 
@@ -4742,4 +4745,327 @@ export function port(p: number[]): State {
   };
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port };
+// ---------------------------------------------------------------------------------------------------------------------
+// 41. True stress: the section shrinks, so the material card needs true values (verify/fea-cards)
+// ---------------------------------------------------------------------------------------------------------------------
+// The D6AC example of the page: E = 205 GPa, Fty = 1450, Ftu = 1520 MPa and 5 % uniform elongation, with the
+// Ramberg–Osgood fit and the plastic table of plasticTable() in src/lib/feacards.ts. Up to necking, σt = σ(1 + ε). After
+// necking the load falls; the curve after it and the true stress in the neck are schematic.
+export const TRUESS = {
+  ms: [3400, 4200, 4200, 4400],
+  E: 205000,
+  Fty: 1450,
+  Ftu: 1520,
+  eu: 0.05,
+  ef: 0.085, // engineering strain at fracture, for illustration only
+  sF: 1380, // engineering stress at fracture, for illustration only
+  neckTop: 1720, // true stress in the neck at fracture, for illustration only
+  plot: { x0: 300, x1: 690, y0: 290, y1: 60, eMax: 0.09, sMin: 1150, sMax: 1750 },
+  bar: { cx: 150, cy: 175, len: 150, w: 34, k: 6 }, // the specimen: gauge length and width (px); strain drawn k times larger
+};
+let tsCache: ReturnType<typeof plasticTable> | null = null;
+/** The fit and the table of the page: n, the uniform plastic strain, and the rows of true stress and true plastic strain. */
+export const trueModel = () => (tsCache ??= plasticTable(TRUESS.E, TRUESS.Fty, TRUESS.Ftu, TRUESS.eu, 8)!);
+/** The engineering stress at an engineering strain e: the fit to necking, then a schematic fall to fracture. */
+export const tsEng = (e: number) => {
+  const { E, Fty, Ftu, eu, ef, sF } = TRUESS;
+  if (e <= eu) return rambergOsgoodStress(E, Fty, trueModel().n, e);
+  return Ftu - (Ftu - sF) * clamp01((e - eu) / (ef - eu)) ** 1.6;
+};
+/** The true stress: σ(1 + ε) to necking (exact); in the neck after it, schematic. */
+export const tsTrue = (e: number) => {
+  const { eu, ef, Ftu, neckTop } = TRUESS;
+  if (e <= eu) return tsEng(e) * (1 + e);
+  return Ftu * (1 + eu) + (neckTop - Ftu * (1 + eu)) * clamp01((e - eu) / (ef - eu)) ** 0.8;
+};
+const tsX = (e: number) => TRUESS.plot.x0 + (e / TRUESS.plot.eMax) * (TRUESS.plot.x1 - TRUESS.plot.x0);
+const tsY = (s: number) =>
+  TRUESS.plot.y0 - ((s - TRUESS.plot.sMin) / (TRUESS.plot.sMax - TRUESS.plot.sMin)) * (TRUESS.plot.y0 - TRUESS.plot.y1);
+export const truePlot = { X: tsX, Y: tsY };
+/** A curve up to the strain e, as a path; only the part above the bottom of the plot. */
+const tsCurve = (f: (e: number) => number, e: number, from = 0) => {
+  const pts: string[] = [];
+  const n = 160;
+  for (let i = 0; i <= n; i++) {
+    const ei = from + ((e - from) * i) / n;
+    const s = f(ei);
+    if (s >= TRUESS.plot.sMin) pts.push(`${r2(tsX(ei))},${r2(tsY(s))}`);
+  }
+  return pts.length > 1 ? `M${pts.join(' L')}` : `M${tsX(0)},${TRUESS.plot.y0}`;
+};
+/** The outline of the specimen at the strain e: longer, thinner, and after necking a local neck at its middle. */
+const tsBar = (e: number) => {
+  const { cx, cy, len, w, k } = TRUESS.bar;
+  const L = len * (1 + k * e);
+  const neck = e > TRUESS.eu ? clamp01((e - TRUESS.eu) / (TRUESS.ef - TRUESS.eu)) : 0;
+  const half = (x: number) => {
+    // uniform thinning (constant volume, round bar), and a neck that deepens at the middle
+    const u = (w / 2) / Math.sqrt(1 + Math.min(e, TRUESS.eu) * k / 2);
+    return u * (1 - 0.42 * neck * Math.exp(-((x / (0.12 * L)) ** 2)));
+  };
+  const xs = Array.from({ length: 41 }, (_, i) => -L / 2 + (L * i) / 40);
+  const top = xs.map((x) => `${r2(cx + x)},${r2(cy - half(x))}`);
+  const bot = xs.reverse().map((x) => `${r2(cx + x)},${r2(cy + half(x))}`);
+  return { d: `M${top.join(' L')} L${bot.join(' L')} Z`, L };
+};
+const TS_TEXT = ['Elastic, then yield', 'Uniform plastic strain: the section shrinks', 'Necking: the load falls', 'The material card'];
+
+export function truess(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const m = trueModel();
+  const { eu, ef, E, Fty } = TRUESS;
+  const eYield = Fty / E + 0.002;
+  const e = k === 0 ? eYield * ease(u) : k === 1 ? lerp(eYield, eu, ease(u)) : k === 2 ? lerp(eu, ef, ease(u)) : ef;
+  const bar = tsBar(e);
+  const last = m.table[m.table.length - 1];
+  const first = m.table[0];
+  let rd = '';
+  if (k < 2) rd = `ε ${(100 * e).toFixed(2)} % · engineering ${tsEng(e).toFixed(0)} · true ${tsTrue(e).toFixed(0)} MPa`;
+  else if (k === 2) rd = e < eu + 1e-6 ? `necking at ${(100 * eu).toFixed(0)} %: ${TRUESS.Ftu} against ${last.trueStress.toFixed(0)} MPa` : `the load falls; the true stress in the neck still rises`;
+  else rd = `card: ${first.trueStress.toFixed(0)} MPa at 0 to ${last.trueStress.toFixed(0)} MPa at ${(100 * last.truePlastic).toFixed(2)} % plastic`;
+  const s: State = {
+    stat: { text: TS_TEXT[k] },
+    rd: { text: rd },
+    bar: { d: bar.d },
+    engCurve: { d: tsCurve(tsEng, e) },
+    trueCurve: { d: tsCurve(tsTrue, Math.min(e, eu)) },
+    neckCurve: { d: e > eu ? tsCurve(tsTrue, e, eu) : `M${r2(tsX(eu))},${r2(tsY(tsTrue(eu)))}`, opacity: e > eu ? 1 : 0 },
+    // the dots show only inside the plotted range of stress (the elastic line starts below it)
+    engDot: { cx: r2(tsX(e)), cy: r2(tsY(tsEng(e))), opacity: tsEng(e) >= TRUESS.plot.sMin ? 1 : 0 },
+    trueDot: { cx: r2(tsX(e)), cy: r2(tsY(tsTrue(e))), opacity: (k < 2 || e <= eu) && tsTrue(e) >= TRUESS.plot.sMin ? 1 : 0 },
+    gapLab: { opacity: k === 1 ? r2(seg(u, 0.85, 1)) : k > 1 ? 1 : 0 },
+    neckLab: { opacity: k === 2 ? r2(seg(u, 0.3, 0.6)) : k > 2 ? 1 : 0 },
+    solver: { opacity: k === 3 ? r2(seg(u, 0.1, 0.4)) : 0 },
+    card: { opacity: k === 3 ? r2(seg(u, 0.4, 0.7)) : 0 },
+    lenLab: { text: `gauge length +${(100 * e).toFixed(1)} %` },
+  };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 42. What the load cell reads: the stand rings, and a vertical stand weighs the motor (verify/static-firing)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the page: a 500 kN/mm load cell and a 300 kN/mm structure in series, 141.8 kg of motor and a
+// 20 kg mount, 115.2 kg of propellant, and the synthetic firing of syntheticFiring() in src/lib/firing.ts. The ringing
+// after a linear rise of duration tr is |sin(π fn tr)|/(π fn tr) of the step; the response drawn here is the exact one of
+// an undamped mass on a spring, as that formula assumes. A real stand has some damping, so its ringing decays.
+export const STAND = {
+  ms: [3200, 4600, 4400, 4200],
+  kCell: 500,
+  kStruct: 300, // kN/mm
+  mMotor: 141.8,
+  mMount: 20,
+  tr: 0.12, // s: the rise of the motor
+  trFast: 0.01, // s: a fast rise, for comparison
+  zeta: 0, // undamped, as the formula of the page
+  zoom: { x0: 250, x1: 520, y0: 290, y1: 70, tMax: 0.2, fMax: 26 }, // the ignition, zoomed
+  burn: { x0: 580, x1: 840, y0: 290, y1: 70, tMax: 16, fMin: -3, fMax: 26 }, // the whole firing; below zero after burnout
+};
+let stCache: { t: number[]; F: number[]; burned: number[]; mass: number; Fmax: number; step: number } | null = null;
+/** The synthetic firing without noise: thrust (kN) and the propellant burned (kg) at each sample, from the pressure. */
+export const standFiring = () => {
+  if (stCache) return stCache;
+  const sf = syntheticFiring({ ...EXAMPLE_FIRING, noise: 0 });
+  const { t, p, F } = sf.trace;
+  // the mass burned follows the integral of the pressure (the throat changes a little; illustration)
+  const cum: number[] = [0];
+  for (let i = 1; i < t.length; i++) cum.push(cum[i - 1] + ((p[i] + p[i - 1]) / 2) * (t[i] - t[i - 1]));
+  const tot = cum[cum.length - 1];
+  const step = F[t.findIndex((x) => x >= 0.12)];
+  stCache = { t, F, burned: cum.map((c) => (sf.mass * c) / tot), mass: sf.mass, Fmax: Math.max(...F), step };
+  return stCache;
+};
+export const standK = () => series(STAND.kCell, STAND.kStruct);
+export const standFn = (burned = 0) => standFrequency(standK(), STAND.mMotor + STAND.mMount - burned);
+/** The force in the load cell during and after a linear rise of duration tr to the force F1, at the time t: the exact
+ * response of a mass on a spring (damping ζ), at the natural frequency of ignition. */
+export const standRing = (t: number, tr: number, F1: number) => {
+  const w = 2 * Math.PI * standFn(0);
+  const z = STAND.zeta;
+  const wd = w * Math.sqrt(1 - z * z);
+  // the response to a ramp of slope F1/tr, minus the same ramp delayed by tr
+  const ramp = (x: number) => {
+    if (x <= 0) return 0;
+    const e = Math.exp(-z * w * x);
+    return x - (2 * z) / w + e * (((2 * z) / w) * Math.cos(wd * x) - ((1 - 2 * z * z) / wd) * Math.sin(wd * x));
+  };
+  return (F1 / tr) * (ramp(t) - ramp(t - tr));
+};
+const srZX = (t: number) => STAND.zoom.x0 + (t / STAND.zoom.tMax) * (STAND.zoom.x1 - STAND.zoom.x0);
+const srZY = (f: number) => STAND.zoom.y0 - (f / STAND.zoom.fMax) * (STAND.zoom.y0 - STAND.zoom.y1);
+const srBX = (t: number) => STAND.burn.x0 + (t / STAND.burn.tMax) * (STAND.burn.x1 - STAND.burn.x0);
+const srBY = (f: number) =>
+  STAND.burn.y0 - ((f - STAND.burn.fMin) / (STAND.burn.fMax - STAND.burn.fMin)) * (STAND.burn.y0 - STAND.burn.y1);
+export const standPlot = { ZX: srZX, ZY: srZY, BX: srBX, BY: srBY };
+const ST_TEXT = ['The stand is a mass on a spring', 'A fast rise makes it ring', 'A vertical stand weighs the motor', 'Correct it, and calibrate in place'];
+
+export function stand(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const fir = standFiring();
+  const { zoom, tr, trFast } = STAND;
+  const g = 9.80665e-3; // kN per kg
+  // the ignition panel: the two rises, drawn up to the time tz
+  const tz = k === 0 ? 0 : k === 1 ? zoom.tMax * seg(u, 0, 0.9) : zoom.tMax;
+  const ring = (rise: number) => {
+    const pts: string[] = [];
+    const n = 400;
+    for (let i = 0; i <= n; i++) {
+      const t = (tz * i) / n;
+      pts.push(`${r2(srZX(t))},${r2(srZY(standRing(t, rise, fir.step)))}`);
+    }
+    return `M${pts.join(' L')}`;
+  };
+  // the whole firing: thrust, the vertical reading (thrust less the weight burned), and the corrected reading
+  const tb = k < 2 ? 0 : k === 2 ? STAND.burn.tMax * seg(u, 0, 0.9) : STAND.burn.tMax;
+  const thrust: string[] = [];
+  const vert: string[] = [];
+  for (let i = 0; i < fir.t.length; i += 4) {
+    if (fir.t[i] > tb) break;
+    thrust.push(`${r2(srBX(fir.t[i]))},${r2(srBY(fir.F[i]))}`);
+    vert.push(`${r2(srBX(fir.t[i]))},${r2(srBY(fir.F[i] - fir.burned[i] * g))}`);
+  }
+  const ok = thrust.length > 1;
+  const wEnd = fir.mass * g;
+  const fast = rampOvershoot(standFn(0), trFast);
+  const slow = rampOvershoot(standFn(0), tr);
+  let rd = '';
+  if (k === 0) rd = `${(standK()).toFixed(1)} kN/mm · ${(STAND.mMotor + STAND.mMount).toFixed(1)} kg · fn ${standFn(0).toFixed(0)} Hz, ${standFn(fir.mass).toFixed(0)} Hz at burnout`;
+  else if (k === 1) rd = `ringing: ${(100 * fast).toFixed(1)} % of the step for a ${trFast * 1000} ms rise, ${(100 * slow).toFixed(1)} % for ${tr * 1000} ms`;
+  else if (k === 2) rd = `the weight falls by ${wEnd.toFixed(2)} kN: ${((100 * wEnd) / fir.Fmax).toFixed(1)} % of the peak thrust`;
+  else rd = 'corrected reading = thrust, as accurate as the mass history';
+  return {
+    stat: { text: ST_TEXT[k] },
+    rd: { text: rd },
+    spring: { opacity: k === 0 ? r2(seg(u, 0, 0.3)) : 1 },
+    fastLine: { d: ring(trFast), opacity: k >= 1 ? 1 : 0 },
+    slowLine: { d: ring(tr), opacity: k >= 1 ? 1 : 0 },
+    fastLab: { opacity: k >= 1 && tz >= 0.05 ? 1 : 0 },
+    slowLab: { opacity: k >= 1 && tz >= 0.15 ? 1 : 0 },
+    thrustLine: { d: ok ? `M${thrust.join(' L')}` : `M${srBX(0)},${srBY(0)}`, opacity: k >= 2 ? 1 : 0 },
+    vertLine: { d: ok ? `M${vert.join(' L')}` : `M${srBX(0)},${srBY(0)}`, opacity: k === 2 ? 1 : k === 3 ? r2(1 - 0.75 * seg(u, 0.2, 0.6)) : 0 },
+    wLab: { opacity: k === 2 ? r2(seg(u, 0.85, 1)) : k === 3 ? 1 : 0 },
+    corrLab: { opacity: k === 3 ? r2(seg(u, 0.5, 0.8)) : 0 },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 43. Voids, a crack and an unbond: the flaw that looks worst is not the one that matters (make/grain-flaws)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the page: the 300 mm tube grain (bore 100, OD 300, length 1000 mm) with the propellant of the
+// grain page, and its three radiographic findings (illustrative): ten 5 mm voids 30 mm below the bore, a crack at the
+// bore 5 mm deep and 100 mm long, and an unbond at the aft end, 50 mm long all round and open to the aft end face.
+// burnWithFlaws() of src/lib/grainflaws.ts gives the pressures and the exposures. Each column is a piece of the cross
+// section, opened flat: the bore at the top, the case at the bottom.
+export const FLAWS = {
+  ms: [4600, 4200, 4600, 4000],
+  tube: { a0: 50, b: 150, L: 1000 },
+  prop: { rhoP: 1770, a: 4.05, n: 0.35, cStar: 1540 },
+  pk: 8.8,
+  voids: { kind: 'void', d: 5, depth: 30, count: 10 } as Flaw,
+  crack: { kind: 'crack', c: 5, l: 100 } as Flaw,
+  unbond: { kind: 'unbond', l: 50, arc: 360, open: true } as Flaw,
+  crackMS: crackMargin(5, criticalCrack(openingStress(3.6, 0.104, 40, 0.057), 40, 1000), 1.5),
+  allowExposure: 1, // s, for this example only
+  cols: [80, 345, 610], // the left of each column
+  w: 180, // px
+  top: 92, // the bore
+  k: 1.8, // px per mm of web
+  hold: [95, 40, 60], // the web (mm) at which each column stops: the bumps at the case, the slot ahead, the slice gone
+};
+let fwCache: { none: FlawBurn; voids: FlawBurn; crack: FlawBurn; unbond: FlawBurn } | null = null;
+export const flawsModel = () => {
+  if (fwCache) return fwCache;
+  const { tube, prop, pk, voids, crack, unbond } = FLAWS;
+  fwCache = {
+    none: burnWithFlaws(tube, prop, pk, []),
+    voids: burnWithFlaws(tube, prop, pk, [voids]),
+    crack: burnWithFlaws(tube, prop, pk, [crack]),
+    unbond: burnWithFlaws(tube, prop, pk, [unbond]),
+  };
+  return fwCache;
+};
+const fwY = (mm: number) => FLAWS.top + FLAWS.k * mm;
+/** The web burned in each column at this moment: its own step burns it from 0 to its stop, and it stays there. */
+export const flawsWeb = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  return FLAWS.hold.map((h, i) => (k < i ? 0 : k === i ? h * ease(Math.min(1, u / 0.85)) : h));
+};
+const webOfTube = (t: { a0: number; b: number }) => t.b - t.a0;
+/** The voids of the example: their number, and the rise in pressure when the front opens them. */
+export const flawsVoids = () => {
+  const v = FLAWS.voids.kind === 'void' ? FLAWS.voids : { d: 5, depth: 30, count: 1 };
+  const n = v.count ?? 1;
+  const open = v.depth - v.d / 2;
+  const dA = n * Math.PI * v.d * v.d;
+  const A = 2 * Math.PI * (FLAWS.tube.a0 + open) * FLAWS.tube.L;
+  return { n, d: v.d, depth: v.depth, open, dA, share: dA / A, rise: areaPressureRatio(dA, A, FLAWS.prop.n) - 1 };
+};
+const FW_TEXT = ['Voids: a bump that rides on the front', 'A crack at the bore: little area', 'An unbond at the aft end: open to the port', 'Set the limits by zone and by effect'];
+
+export function flaws(p: number[]): State {
+  const k = stageOf(p);
+  const m = flawsModel();
+  const [wv, wc, wu] = flawsWeb(p);
+  const { cols, w, top, k: kk, crack } = FLAWS;
+  const vd = flawsVoids();
+  const web = webOfTube(FLAWS.tube);
+  const bottom = fwY(web);
+  const cc = crack.kind === 'crack' ? crack.c : 5;
+  // the void column: the burned region down to the front, with the bump of each void once the front has reached it
+  const vx = [0.25, 0.5, 0.75].map((f) => cols[0] + f * w);
+  const bump = (x0: number) => {
+    if (wv < vd.open) return '';
+    const R = vd.d / 2 + (wv - vd.open); // the radius of the burning sphere, mm
+    const deep = Math.min(fwY(wv + vd.d), bottom); // the bump is d ahead of the front, until the case
+    // the half-width of the bump where the sphere cuts the front, kept below half the spacing of the voids drawn
+    const hx = Math.max(2, Math.min(w / 9, Math.sqrt(Math.max(0, R * R - (wv - vd.depth) ** 2)) * kk));
+    return ` L${r2(x0 - hx)},${r2(fwY(wv))} Q${r2(x0)},${r2(2 * deep - fwY(wv))} ${r2(x0 + hx)},${r2(fwY(wv))}`;
+  };
+  const front = (x0: number, y: number, extra: string) => `M${x0},${r2(y)}${extra} L${x0 + w},${r2(y)}`;
+  const vFront = front(cols[0], Math.min(fwY(wv), bottom), vx.map(bump).join(''));
+  const burned = (x0: number, line: string) => `M${x0},${top} L${x0 + w},${top} L${line.replace(/^M/, '').split(' L').reverse().join(' L')} Z`;
+  // the crack column: a slot that leads the front by c
+  const cx0 = cols[1] + w / 2;
+  const slotHalf = Math.max(1.2, wc * kk);
+  const cDeep = Math.min(fwY(wc + cc), bottom);
+  const cFront =
+    wc > 0 || k >= 1
+      ? `M${cols[1]},${r2(fwY(wc))} L${r2(cx0 - slotHalf)},${r2(fwY(wc))} L${r2(cx0 - slotHalf)},${r2(cDeep)} L${r2(cx0 + slotHalf)},${r2(cDeep)} L${r2(cx0 + slotHalf)},${r2(fwY(wc))} L${cols[1] + w},${r2(fwY(wc))}`
+      : `M${cols[1]},${top} L${cols[1] + w},${top}`;
+  // the unbond column: a second front that burns up from the case, from ignition, until the slice has gone
+  const uLowMm = Math.min(web / 2, wu); // how far each surface has burned in; they meet at half the web
+  const uMeet = wu >= web / 2;
+  const uLine = front(cols[2], fwY(uLowMm), '');
+  const pct = (a: number, b: number) => 100 * (a / b - 1);
+  let rd = '';
+  if (k === 0) rd = `${vd.n} voids of ${vd.d} mm: +${(100 * vd.rise).toFixed(2)} % · insulation behind them exposed ${m.voids.exposure[0].toFixed(2)} s`;
+  else if (k === 1) rd = `+${pct(m.crack.ign, m.crack.ign0).toFixed(2)} % at ignition, but it grows at the cold ignition: MS ${lkSign(FLAWS.crackMS, 2)}`;
+  else if (k === 2) rd = `${m.unbond.ign0.toFixed(2)} → ${m.unbond.ign.toFixed(2)} MPa at ignition · insulation exposed ${m.unbond.exposure[0].toFixed(1)} s, sized for ${FLAWS.allowExposure} s`;
+  else rd = 'voids: accept · crack: reject (structure) · unbond: reject (insulation)';
+  const s: State = {
+    stat: { text: FW_TEXT[k] },
+    rd: { text: rd },
+    vFront: { d: vFront },
+    vBurn: { d: burned(cols[0], vFront) },
+    cFront: { d: cFront, opacity: k >= 1 ? 1 : 0 },
+    cBurn: { d: burned(cols[1], cFront), opacity: k >= 1 ? 1 : 0 },
+    uFront: { d: uLine, opacity: k >= 2 && !uMeet ? 1 : 0 },
+    uBurn: { d: burned(cols[2], uLine), opacity: k >= 2 ? 1 : 0 },
+    uLow: { y: r2(fwY(web - uLowMm)), height: r2(uLowMm * kk), opacity: k >= 2 ? 1 : 0 },
+    uLowFront: { y1: r2(fwY(web - uLowMm)), y2: r2(fwY(web - uLowMm)), opacity: k >= 2 && !uMeet ? 1 : 0 },
+    uIns: { opacity: k >= 2 ? 1 : 0 },
+    vIns: { opacity: wv >= web - vd.d ? 1 : 0 },
+    cIns: { opacity: wc >= web - cc ? 1 : 0 },
+    slice: { opacity: k >= 2 && uMeet ? 1 : 0 },
+    verdicts: { opacity: k === 3 ? r2(seg(p[3] ?? 0, 0.2, 0.5)) : 0 },
+  };
+  vx.forEach((_, i) => {
+    s[`void${i}`] = { opacity: wv < vd.open ? 1 : 0 };
+  });
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws };

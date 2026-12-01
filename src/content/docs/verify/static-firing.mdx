@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import TestStandFigure from '../../../components/TestStandFigure.astro';
 import FiringCalc from '../../../components/FiringCalc.astro';
+import StandReading from '../../../components/StandReading.astro';
 
 <div class="glance">
   <div><b>In one line</b>A static firing records pressure and thrust against time; the data reduction turns the two traces into the burn rate, c*, C<sub>F</sub> and specific impulse that the predictions must match.</div>
@@ -116,6 +117,9 @@ $$
   linear rise of duration $t_r$, the ringing is $|\sin(\pi f_n t_r)|/(\pi f_n t_r)$ of the step.
 - **Vertical stands** read the thrust plus or minus the weight, and the weight falls as the propellant burns. Correct
   for the mass history.
+
+<StandReading />
+
 - **The case grows** under pressure: 1 mm along a 1 m steel case, and 14 mm along a carbon case
   ([Composite cases](../../motor/composite-cases/#the-case-grows-and-the-grain-follows)). The aft cradle must slide, and
   the thrust adapter must not hold the dome.

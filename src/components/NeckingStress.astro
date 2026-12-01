@@ -1,0 +1,104 @@
+---
+// Animation: why a material card needs true stress. A D6AC tensile bar stretches; the engineering stress F/A0 and the
+// true stress F/A part as the section shrinks; at necking the load falls but the material does not soften; the card
+// takes true stress against true plastic strain to necking. State: truess() in src/lib/explainers.ts (plasticTable()
+// of src/lib/feacards.ts).
+import Explainer from './Explainer.astro';
+import { TRUESS, truess, trueModel, truePlot, attrs } from '../lib/explainers';
+
+const S = truess([1, 1, 1, 1]);
+const m = trueModel();
+const { X, Y } = truePlot;
+const { plot, Fty, Ftu, eu, E } = TRUESS;
+const last = m.table[m.table.length - 1];
+const rows = [0, 4, 6, 7].map((i) => m.table[i]);
+const steps = [
+  {
+    ms: TRUESS.ms[0],
+    html: `<b>Elastic, then yield.</b> The D6AC bar of the page stretches. Up to the 0.2 % yield of ${Fty} MPa the section hardly changes, so the engineering stress F/A<sub>0</sub> and the true stress F/A are almost the same.`,
+  },
+  {
+    ms: TRUESS.ms[1],
+    html: `<b>Uniform plastic strain: the section shrinks.</b> The volume stays the same, so the area falls as the bar gets longer: A = A<sub>0</sub>/(1 + ε). The true stress σ(1 + ε) moves above the engineering curve. At the ${(100 * eu).toFixed(0)} % uniform elongation it is ${last.trueStress.toFixed(0)} MPa, against the ${Ftu} MPa ultimate.`,
+  },
+  {
+    ms: TRUESS.ms[2],
+    html: '<b>Necking: the load falls, but the material does not soften.</b> The bar starts to thin at one place. The load falls, so the engineering curve falls. In the neck, the true stress still rises. The formulas σ(1 + ε) and ln(1 + ε) are valid only up to necking. The curve after it is schematic.',
+  },
+  {
+    ms: TRUESS.ms[3],
+    html: `<b>The material card.</b> The solver needs true stress against true plastic strain, from zero plastic strain to necking: ${m.table[0].trueStress.toFixed(0)} MPa at 0 to ${last.trueStress.toFixed(0)} MPa at ${(100 * last.truePlastic).toFixed(2)} %. After the last row, many solvers keep the stress constant: conservative for load, but it tells nothing about failure. An engineering curve entered as true values is ${(100 * (last.trueStress / Ftu - 1)).toFixed(0)} % low at necking here, and more for an alloy with a larger uniform elongation.`,
+  },
+];
+---
+
+<Explainer name="truess" title="Animation · why a material card needs true stress" steps={steps}>
+  <svg viewBox="0 0 860 334" role="img" aria-labelledby="ts-desc">
+    <desc id="ts-desc">
+      A tensile bar of D6AC stretches, and its section shrinks. Beside it, the engineering stress and the true stress
+      against the elongation. They are almost the same to the {Fty} megapascal yield, then the true stress moves above.
+      At necking, at {(100 * eu).toFixed(0)} percent, the engineering stress is the {Ftu} megapascal ultimate and the true
+      stress is {last.trueStress.toFixed(0)}. After necking, the engineering stress falls while the true stress in the neck
+      rises. The material card uses true stress against true plastic strain, up to necking.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the bar -->
+    <text x={TRUESS.bar.cx} y="112" font-size="12" text-anchor="middle" fill="var(--rd-ink)">the gauge section</text>
+    <text x={TRUESS.bar.cx} y="127" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">strain drawn {TRUESS.bar.k} times larger</text>
+    <path data-k="bar" d={S.bar.d} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-ink)" stroke-width="1.2"></path>
+    <text data-k="lenLab" x={TRUESS.bar.cx} y="222" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{S.lenLab.text}</text>
+    <g data-k="card" {...attrs(S.card)}>
+      <text x="40" y="252" font-size="11.5" fill="var(--rd-ink)">the card: true plastic strain, true stress</text>
+      {rows.map((r, i) => (
+        <text x="40" y={270 + 15 * i} font-size="11.5" fill="var(--rd-accent)">{(100 * r.truePlastic).toFixed(2)} % · {r.trueStress.toFixed(0)} MPa</text>
+      ))}
+    </g>
+
+    <!-- the stresses -->
+    <text x={plot.x0} y="50" font-size="12" fill="var(--rd-ink)">stress, MPa</text>
+    {[1200, 1300, 1400, 1500, 1600, 1700].map((v) => (
+      <g>
+        <line x1={plot.x0} y1={Y(v)} x2={plot.x1} y2={Y(v)} stroke="var(--rd-line)" stroke-opacity="0.5" stroke-dasharray="2 4"></line>
+        <text x={plot.x0 - 6} y={Y(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    {[0, 2, 4, 6, 8].map((v) => (
+      <text x={X(v / 100)} y={plot.y0 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+    ))}
+    <text x={(plot.x0 + plot.x1) / 2} y={plot.y0 + 32} font-size="12" text-anchor="middle" fill="var(--rd-ink)">elongation of the gauge length, %</text>
+    <line x1={plot.x0} y1={plot.y0} x2={plot.x1} y2={plot.y0} stroke="var(--rd-line)"></line>
+    <line x1={plot.x0} y1={plot.y1} x2={plot.x0} y2={plot.y0} stroke="var(--rd-line)"></line>
+    <line x1={X(eu)} y1={plot.y1} x2={X(eu)} y2={plot.y0} stroke="var(--rd-muted)" stroke-dasharray="3 4"></line>
+    <text x={X(eu) + 4} y={plot.y0 - 6} font-size="11" fill="var(--rd-muted)">necking</text>
+
+    <g data-k="solver" {...attrs(S.solver)}>
+      <line x1={X(eu)} y1={Y(last.trueStress)} x2={plot.x1} y2={Y(last.trueStress)} stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="8 3 2 3"></line>
+      <text x={plot.x1 - 4} y={Y(last.trueStress) + 15} font-size="11.5" text-anchor="end" fill="var(--rd-ink)" class="halo">solver after the last row</text>
+    </g>
+    <path data-k="engCurve" d={S.engCurve.d} fill="none" stroke="var(--rd-blue)" stroke-width="2.2" stroke-linejoin="round"></path>
+    <path data-k="trueCurve" d={S.trueCurve.d} fill="none" stroke="var(--rd-accent)" stroke-width="2.2" stroke-linejoin="round"></path>
+    <path data-k="neckCurve" d={S.neckCurve.d} fill="none" stroke="var(--rd-accent)" stroke-width="2" stroke-dasharray="5 4" {...attrs(S.neckCurve)}></path>
+    <circle data-k="engDot" r="4" fill="var(--rd-blue)" {...attrs(S.engDot)}></circle>
+    <circle data-k="trueDot" r="4" fill="var(--rd-accent)" {...attrs(S.trueDot)}></circle>
+    <g data-k="gapLab" {...attrs(S.gapLab)}>
+      <text x={X(eu) - 8} y={Y(last.trueStress) - 8} font-size="11.5" text-anchor="end" fill="var(--rd-accent)" class="halo">true {last.trueStress.toFixed(0)}</text>
+      <text x={X(eu) - 8} y={Y(Ftu) + 24} font-size="11.5" text-anchor="end" fill="var(--rd-blue)" class="halo">engineering {Ftu}</text>
+    </g>
+    <g data-k="neckLab" {...attrs(S.neckLab)}>
+      <text x={X(TRUESS.ef) + 6} y={Y(TRUESS.neckTop) + 4} font-size="11.5" fill="var(--rd-accent)">in the neck (schematic)</text>
+      <text x={X(TRUESS.ef) + 6} y={Y(TRUESS.sF) + 4} font-size="11.5" fill="var(--rd-blue)">the load falls</text>
+    </g>
+    <line x1={plot.x0 + 12} y1="78" x2={plot.x0 + 30} y2="78" stroke="var(--rd-blue)" stroke-width="2.2"></line>
+    <text x={plot.x0 + 36} y="82" font-size="11.5" fill="var(--rd-ink)">engineering, F/A<tspan baseline-shift="sub" font-size="9">0</tspan></text>
+    <line x1={plot.x0 + 12} y1="96" x2={plot.x0 + 30} y2="96" stroke="var(--rd-accent)" stroke-width="2.2"></line>
+    <text x={plot.x0 + 36} y="100" font-size="11.5" fill="var(--rd-ink)">true, F/A</text>
+  </svg>
+  <Fragment slot="caption">
+    The D6AC example of this page: E = {E / 1000} GPa, F<sub>ty</sub> = {Fty} MPa, F<sub>tu</sub> = {Ftu} MPa and
+    {(100 * eu).toFixed(0)} % uniform elongation, with the Ramberg–Osgood fit of the page (n = {m.n.toFixed(1)}). The
+    curves after necking, and the elongation at fracture, are schematic.
+  </Fragment>
+</Explainer>
