@@ -67,7 +67,7 @@ export const LOOPS: { from: StepKey; to: StepKey; why: string }[] = [
   { from: 'buckling', to: 'case', why: 'A negative buckling margin adds a ring or a thicker wall, and that changes the case mass.' },
   { from: 'lbb', to: 'material', why: 'Break before leak puts the fracture case on the proof test and NDT, or asks for a tougher alloy.' },
   { from: 'ageing', to: 'grain', why: 'A negative aged margin changes the bore, the propellant or the firing range.' },
-  { from: 'ndt', to: 'material', why: 'If no method finds the critical flaw, only the proof test carries the fracture case, or the alloy changes.' },
+  { from: 'ndt', to: 'material', why: 'If no method finds the critical flaw, the design changes (a better method, a lower stress or another alloy), unless the fracture-control plan accepts the proof limit.' },
 ];
 
 // ---------------------------------------------------------------------------

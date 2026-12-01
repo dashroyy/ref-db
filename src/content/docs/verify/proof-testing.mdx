@@ -1,6 +1,6 @@
 ---
 title: Proof testing
-description: What a proof test proves and what it does not prove, how to select the proof factor, flaw screening by proof, test media and stored energy, rig safety, and acceptance criteria.
+description: The acceptance test of each motor case. What a proof test proves and what it does not, how to select the proof factor, what a pass says about cracks, test media and stored energy, rig safety, and acceptance criteria.
 sidebar:
   order: 1
 ---
@@ -15,39 +15,40 @@ import ProofRig from '../../../components/ProofRig.astro';
 import ProofRigCalc from '../../../components/ProofRigCalc.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A proof test does not show that a vessel is perfect. It makes sure that the flaws in each vessel that passes are smaller than a size that you can calculate.</div>
+  <div><b>In one line</b>Each case gets one proof test before it is loaded. It shows the workmanship and the material quality. A pass also limits the size of any crack, but the life analysis of a motor case takes its crack size from NDE.</div>
   <div><b>Before this</b><a href="../../motor/case-sizing/">Case sizing</a> (MEOP, proof and burst; leak before break)</div>
 </div>
 
 ## Why this matters
 
-Usually, each solid motor case has a proof test before it gets its insulation and propellant. It is the last check
-between manufacture and a vessel that will hold an energetic load for years. A proof test finds:
+Each flight motor case gets a hydrostatic proof test, empty, before it gets its insulation and propellant. It is the
+**acceptance test** of the case, with NDE before and after it and a leak check. The Air Force standard for the cases of
+launch-vehicle motors (SMC-S-006) requires this sequence for each case. It is the last check between manufacture and a
+vessel that will hold an energetic load for years. A proof test finds:
 
 - **Workmanship and material errors:** an incorrect heat treatment, a weak weld, a wall machined too thin, or a bad
-  batch of material.
-- **Cracks that nobody found.** This is the less obvious result. It is the reason why proof is part of the
-  fracture-control case, and not only a quality check.
+  batch of material. This is its main purpose. SMC-S-006 says that proof pressure demonstrates "satisfactory
+  workmanship and material quality".
 - **Leaks** at welds, bosses and seals.
+- **A large defect that inspection missed.** This is rare, but it occurs. The 260-inch SL-1 case broke during its
+  hydrotest, at about 56% of its proof pressure, at a weld defect that the inspection had not found (NASA TM X-1194).
+
+**Nobody puts cracks into a flight case.** Most cases have no crack that matters, and they pass. Cracks are machined
+only into test specimens and into damage-tolerance test articles.
 
 ## What a proof test proves, and what it does not
 
-<Analogy title="A sieve">
-  Pour a bag of gravel through a sieve. You never look at one stone, but you know that each stone that went through is
-  smaller than the mesh. A proof test is a sieve for cracks. Each case with a crack that is sufficiently large to fail at
-  proof pressure fails on the test stand, safely. Each case that survives has only cracks smaller than the "mesh size".
-  This is also true for cracks that no inspection could find.
-</Analogy>
-
-<ProofSieve />
+A pass proves that the case held the proof pressure without a leak, a burst or a detrimental deformation (and, for a
+composite case, without visible fibre breakage). Thus the workmanship and the material quality are correct at a
+pressure above MEOP. A pass also puts a limit on the cracks that can be in the case (see below).
 
 It does **not** prove:
 
 - **That the case has margin to burst.** The proof pressure is below burst on purpose. Analysis, and tests to failure
   of qualification articles, show the burst capability
   ([Reliability](../reliability/#what-a-qualification-programme-shows)).
-- **That flaws stay small.** Cracks grow with each pressurisation and, in some environments, under sustained load. The
-  proof screen gives the *starting* size for a life analysis. It is not the end of the analysis.
+- **That flaws stay small.** Cracks grow with each pressurisation and, in some environments, under sustained load. A
+  life analysis must start from an assumed crack. It does not end at the test.
 - **That the case survives loads other than pressure:** thrust, bending, handling and external pressure.
 - **That the test caused no damage.** Proof is the highest stress that the part has before flight. It can grow
   sub-critical cracks. In a susceptible material and environment, it can leave the case in a worse condition than
@@ -75,7 +76,25 @@ are usually added:
   high-strength steels usually decreases with temperature. Thus a warm proof test can screen *nothing* for a cold-day
   firing. The calculator below shows how quickly this occurs.
 
-## The flaw-screening argument
+## What a pass says about cracks
+
+<Analogy title="A sieve">
+  Pour a bag of gravel through a sieve. You never look at one stone, but you know that each stone that went through is
+  smaller than the mesh. A pass of the proof test is the same for cracks. A case with a crack deep enough to run at
+  proof pressure fails on the test stand, safely. A case that passes can only have cracks smaller than the "mesh
+  size". This is also true for cracks that no inspection could find.
+</Analogy>
+
+<ProofSieve />
+
+A life analysis of a metal case (a damage-tolerance or safe-life analysis) needs a starting crack. Two methods give it:
+
+- **NDE.** The crack that the inspection finds with 90% probability at 95% confidence, at the worst location and in
+  the worst orientation. SMC-S-006 uses this for metal motor cases and for the metal joints of composite cases, with a
+  life factor of 4. It is the usual basis for a motor case. See [NDT](../../make/ndt/#damage-tolerance-the-life-from-the-flaw-that-ndt-can-miss).
+- **Proof-test logic.** The deepest crack that can survive the proof test. Some fracture-control plans for pressure
+  vessels accept it where NDE cannot find the critical crack. Use it only where your standard and your fracture-control
+  plan accept it.
 
 For a crack of depth $a$ in a wall at a stress $\sigma$, linear-elastic fracture mechanics gives the stress intensity
 $K = Y\sigma\sqrt{\pi a}$. $Y$ is a geometry factor (approximately 1.12 for a long, shallow surface crack). The crack
@@ -93,9 +112,10 @@ $$
 \frac{a_\text{crit}}{a_\text{screen}} = R^2 \left(\frac{K_{IC,\text{service}}}{K_{IC,\text{proof}}}\right)^2
 $$
 
-Here $R$ is the proof factor. In the worked example below, $R = 1.10$ lets the remaining cracks grow by 21% before they
-become critical at MEOP. A larger $R$ helps as $R^2$. A loss of toughness in service has an effect as the square of
-the toughness ratio.
+Here $R$ is the proof factor. In the worked example below, $R = 1.10$ lets a crack at the proof limit grow by 21%
+before it becomes critical at MEOP. A larger $R$ helps as $R^2$. A loss of toughness in service has an effect as the
+square of the toughness ratio. Compare the critical depth at MEOP with the NDE crack too: if the NDE crack is deeper,
+an NDE-based life analysis fails before it starts.
 
 <ProofCeiling />
 
@@ -121,22 +141,27 @@ the 10 MPa MEOP, a 1.377 mm wall, $K_{IC} \approx 70$ MPa√m, a proof factor of
 calculator to load these inputs.
 
 1. **Proof stress.** $1.10 \times 1094 = 1204$ MPa, which is 83% of the 1450 MPa yield.
-2. **Screened flaw.** $\frac{1}{\pi}\left(\frac{70}{1.12 \times 1204}\right)^2 = 0.86$ mm. No case that passes proof
+2. **Proof limit.** $\frac{1}{\pi}\left(\frac{70}{1.12 \times 1204}\right)^2 = 0.86$ mm. No case that passes proof
    has a crack deeper than this.
 3. **Critical flaw at MEOP.** $\frac{1}{\pi}\left(\frac{70}{1.12 \times 1094}\right)^2 = 1.04$ mm. The ratio is
    $1.10^2 = 1.21$.
-4. **Life.** For martensitic steel, the upper limit of Barsom is $da/dN = 1.35 \times 10^{-10}\,\Delta K^{2.25}$. With
-   full cycles from zero to MEOP, the crack takes approximately **105 pressurisations** to grow from 0.86 to 1.04 mm.
-   For one firing plus one leak check, with a life factor of 4, the requirement is 8. The margin is approximately 13.
-5. **NDT.** If inspection can only find cracks deeper than approximately 1.3 mm, it cannot support this case alone,
-   because the critical size is smaller than the size that NDT can find. The proof test carries the fracture case. The [NDT page](../../make/ndt/#worked-example-can-ndt-clear-the-d6ac-case)
-   checks each method against this case.
+4. **Life from the proof limit.** For martensitic steel, the upper limit of Barsom is
+   $da/dN = 1.35 \times 10^{-10}\,\Delta K^{2.25}$. With full cycles from zero to MEOP, a crack takes approximately
+   **105 pressurisations** to grow from 0.86 to 1.04 mm. For one firing plus one leak check, with a life factor of 4,
+   the requirement is 8. The margin is approximately 13, if your fracture-control plan accepts proof-test logic.
+5. **Life from NDE.** SMC-S-006 starts from the NDE crack. A method that finds cracks reliably only above
+   approximately 1.3 mm cannot clear this case: its crack is already deeper than the 1.04 mm critical depth. The
+   [NDT page](../../make/ndt/#worked-example-can-ndt-clear-the-d6ac-case) shows that eddy current, penetrant and
+   ultrasonic can clear it, each with its limits. Thus the inspection method is part of the design of a thin,
+   high-strength case. The proof limit is a second, independent check.
 
 The same numbers give two warnings:
 
 - **Cold service.** If the toughness at −40 °C is 20% lower (56 MPa√m), the ratio becomes $1.21 \times 0.8^2 = 0.77$.
-  Cases that passed a room-temperature proof can then have cracks that fail on a cold day. The proof screen has no
-  value unless the test is done cold, or unless you show that the toughness does not decrease.
+  A case that passed a room-temperature proof can then have a crack that fails on a cold day. The proof limit has no
+  value for a cold firing unless the test is done cold, or unless you show that the toughness does not decrease.
+  SMC-S-006 also requires that a proof test at another temperature accounts for the change in the material
+  properties.
 - **Deep cracks.** The critical crack is 75% of the wall. At that depth, a constant $Y$ gives a value of $K$ that is
   too low. Thus the real sizes are smaller. This is also the [break-before-leak](../../motor/case-sizing/#leak-before-break)
   case that the case-sizing page identified. A released analysis uses a correct surface-crack solution.
@@ -246,7 +271,8 @@ temperature explains 0.12 MPa of it. The remaining 0.03 MPa is not explained, an
 - **Thin, tough walls** can tear in a ductile way before linear-elastic fracture mechanics applies. Then you need
   elastic-plastic methods.
 - **Composite cases** are not screened in this way. Their proof logic is about damage, stress rupture and acoustic
-  emission, not one crack. See [Composite cases](../../motor/composite-cases/).
+  emission, not one crack. SMC-S-006 also puts an upper limit on the proof pressure of a composite case, because a high
+  proof can break fibres that NDE cannot see. See [Composite cases](../../motor/composite-cases/).
 
 ### Differences from REF·DB v1
 
@@ -259,6 +285,10 @@ temperature explains 0.12 MPa of it. The remaining 0.03 MPa is not explained, an
 
 ## References and further reading
 
+- SMC-S-006, *Solid Rocket Motor Case Design and Test*, US Air Force Space and Missile Systems Center (2008) (the
+  acceptance sequence of NDE, proof and leak check for each case, and the NDE crack size for the safe-life analysis).
+- J. B. Esgar & J. E. Srawley, *Investigation of hydrotest failure of Thiokol Chemical Corporation 260-inch-diameter
+  SL-1 motor case*, NASA TM X-1194 (1966).
 - C. F. Tiffany & J. N. Masters, "Applied Fracture Mechanics", in *Fracture Toughness Testing and its Applications*,
   ASTM STP 381 (1965) (the origin of proof-test logic for pressure vessels).
 - J. M. Barsom & S. T. Rolfe, *Fracture and Fatigue Control in Structures*, 3rd ed., ASTM (1999) (crack-growth

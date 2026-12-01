@@ -1,45 +1,46 @@
 ---
-// Animation: a proof test is a sieve for cracks. The critical depth falls as the pressure rises, so the cases with deep
-// cracks fail in the test. The survivors have room to grow at MEOP, unless the toughness is lower in service.
-// State: proof() in src/lib/explainers.ts.
+// Animation: what a pass of the proof test says about cracks. The proof test is the acceptance test of each case. As
+// the pressure rises, the depth at which a crack would run falls, so a pass rules out every crack deeper than that
+// depth at proof. The life analysis of a motor case starts from the crack that NDE can miss (SMC-S-006); a cold day
+// lowers the toughness. State: proof() in src/lib/explainers.ts.
 import Explainer from './Explainer.astro';
 import { PROOF, proof, proofPlot, critDepth, attrs } from '../lib/explainers';
 
 const S = proof([1, 1, 1, 1]);
 const { X, Y, QY } = proofPlot;
-const { x0, x1, cases, tl } = PROOF;
+const { x0, x1, tl, ndt, life } = PROOF;
 const aM = critDepth(PROOF.K, PROOF.sMeop);
 const aS = aM / PROOF.R ** 2;
 const aC = aM * PROOF.cold ** 2;
 const steps = [
   {
     ms: PROOF.ms[0],
-    html: '<b>Raise the pressure to proof.</b> A crack fails when the critical depth, (1/π)(K<sub>IC</sub>/Yσ)², falls to the depth of the crack. As the stress increases, the critical depth decreases, and the cases with deep cracks fail in the test. NDT finds only the cracks deeper than about 1.3 mm.',
+    html: `<b>Each case gets a proof test.</b> It is the acceptance test of the case, with NDE before and after it and a leak check (SMC-S-006). The case must not leak or deform: this shows the workmanship and the material quality. The red region is where a crack would run at the pressure of the moment. It comes down as the pressure rises.`,
   },
   {
     ms: PROOF.ms[1],
-    html: '<b>At the proof pressure, the critical depth is 0.86 mm.</b> No case that passes the test has a crack deeper than this. This is also true for the cracks that NDT cannot find.',
+    html: `<b>A pass also limits the cracks.</b> At the proof pressure, a crack deeper than ${aS.toFixed(2)} mm would run. The case held, so it has no crack deeper than this, also where NDE sees nothing. Nobody puts a crack into the case: this is only what the pass proves. A real defect can fail the test. The 260-inch SL-1 case broke in its hydrotest at a weld defect that the inspection had missed.`,
   },
   {
     ms: PROOF.ms[2],
-    html: '<b>In service, the pressure is lower, so the critical depth at MEOP is 1.04 mm.</b> The cracks can grow from 0.86 to 1.04 mm before they fail. Here that takes about 105 pressurisations. Your life factor divides this number.',
+    html: `<b>In service, the life analysis needs a starting crack.</b> The standard for motor cases (SMC-S-006) takes the crack that NDE can miss. For the method of this example, that is ${ndt.toFixed(2)} mm: deeper than the ${aM.toFixed(2)} mm critical depth at MEOP, so it shows no safe life. Use a better method or a lower stress. From the proof limit, a crack takes about ${life} pressurisations, but that counts only where your fracture-control plan accepts proof-test logic.`,
   },
   {
     ms: PROOF.ms[3],
-    html: '<b>On a cold day, the toughness is 20 % lower.</b> The critical depth at MEOP falls to 0.66 mm, which is less than the screened depth. Two cases that passed the proof test fail. Do the proof test cold, or show that the toughness does not decrease.',
+    html: `<b>On a cold day, the toughness is ${Math.round(100 * (1 - PROOF.cold))} % lower.</b> The critical depth at MEOP falls to ${aC.toFixed(2)} mm, below even the proof limit. Thus a warm proof test says nothing about a cold firing. Do the proof test cold, or show that the toughness does not decrease.`,
   },
 ];
 ---
 
-<Explainer name="proof" title="Animation · how a proof test screens cracks" steps={steps}>
+<Explainer name="proof" title="Animation · what a pass of the proof test says about cracks" steps={steps}>
   <svg viewBox="0 0 860 342" role="img" aria-labelledby="pf-desc">
     <desc id="pf-desc">
-      A plot of crack depth against time, with the pressure above it. The proof test raises the pressure to 1.10 times
-      MEOP. A red region shows the depths at which a crack fails at the pressure at that time. It comes down as the
-      pressure rises, and three of nine cases, which have deep cracks, fail in the test. The six cases that pass have no
-      crack deeper than the screened depth of 0.86 millimetres. In service at MEOP, the critical depth is 1.04
-      millimetres, which gives the cracks room to grow. On a cold day the toughness is lower, the critical depth at MEOP
-      falls to 0.66 millimetres, and two of the cases that passed the proof test fail.
+      A plot of crack depth against time, with the pressure above it. The proof test raises the pressure to
+      {PROOF.R.toFixed(2)} times MEOP and the case holds. A red region shows the depths at which a crack would run at the
+      pressure of the moment. It comes down to {aS.toFixed(2)} millimetres at proof, so a pass rules out any deeper
+      crack. In service at MEOP, the critical depth is {aM.toFixed(2)} millimetres. The crack that the NDE method can
+      miss, {ndt.toFixed(2)} millimetres, is deeper than that, so a life analysis from NDE shows no safe life. On a cold
+      day, the critical depth at MEOP falls to {aC.toFixed(2)} millimetres, below the proof limit.
     </desc>
 
     <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
@@ -62,40 +63,37 @@ const steps = [
       </g>
     ))}
     <text x="26" y={Y(0.8)} font-size="12" text-anchor="middle" fill="var(--rd-muted)" transform={`rotate(-90 26 ${Y(0.8)})`}>crack depth, mm</text>
-    <line x1={x0} y1={Y(PROOF.ndt)} x2={x1} y2={Y(PROOF.ndt)} stroke="var(--rd-blue)" stroke-dasharray="6 4"></line>
-    <text x="708" y={Y(PROOF.ndt) + 4} font-size="11.5" fill="var(--rd-blue)">NDT limit</text>
+    <line x1={x0} y1={Y(ndt)} x2={x1} y2={Y(ndt)} stroke="var(--rd-blue)" stroke-dasharray="6 4"></line>
+    <text x="708" y={Y(ndt) + 4} font-size="11.5" fill="var(--rd-blue)">{ndt.toFixed(2)} NDE crack</text>
     <g data-k="screen" {...attrs(S.screen)}>
       <line x1={x0} y1={Y(aS)} x2={x1} y2={Y(aS)} stroke="var(--rd-ok)" stroke-width="1.5" stroke-dasharray="6 4"></line>
-      <text x="708" y={Y(aS) + 4} font-size="11.5" fill="var(--rd-ok)">{aS.toFixed(2)} screened</text>
+      <text x="708" y={Y(aS) + 4} font-size="11.5" fill="var(--rd-ok)">{aS.toFixed(2)} proof limit</text>
     </g>
     <line data-k="warm" x1={X(tl.sv1)} y1={Y(aM)} x2={x1} y2={Y(aM)} stroke="var(--rd-accent)" stroke-width="1.5" stroke-dasharray="3 3" {...attrs(S.warm)}></line>
     <text data-k="critLab" x="708" y={Y(aM) + 4} font-size="11.5" fill="var(--rd-accent)" {...attrs(S.critLab)}>{S.critLab.text}</text>
     <text data-k="coldLab" x="708" y={Y(aC) + 4} font-size="11.5" fill="var(--rd-accent)" {...attrs(S.coldLab)}>{aC.toFixed(2)} cold</text>
     <path data-k="ceilLine" d={S.ceilLine.d} fill="none" stroke="var(--rd-accent)" stroke-width="2"></path>
-    {cases.map((a, i) => (
-      <g>
-        <circle cx={x0} cy={Y(a)} r="3" fill="var(--rd-ink)"></circle>
-        <line data-k={`cl${i}`} x1={x0} y1={Y(a)} y2={Y(a)} stroke-width="2.2" stroke-linecap="round" {...attrs(S[`cl${i}`])}></line>
-        <path data-k={`cx${i}`} d="M-5,-5 L5,5 M-5,5 L5,-5" stroke="var(--rd-accent)" stroke-width="2.4" {...attrs(S[`cx${i}`])}></path>
-      </g>
-    ))}
     <g data-k="room" {...attrs(S.room)}>
       <line x1="690" y1={Y(aS)} x2="690" y2={Y(aM)} stroke="var(--rd-ok)" stroke-width="1.6"></line>
       <line x1="685" y1={Y(aS)} x2="695" y2={Y(aS)} stroke="var(--rd-ok)" stroke-width="1.6"></line>
       <line x1="685" y1={Y(aM)} x2="695" y2={Y(aM)} stroke="var(--rd-ok)" stroke-width="1.6"></line>
-      <text x="680" y={(Y(aS) + Y(aM)) / 2 + 4} font-size="11.5" text-anchor="end" fill="var(--rd-ok)">≈ 105 pressurisations</text>
+      <text class="halo" x="680" y={(Y(aS) + Y(aM)) / 2 + 4} font-size="11.5" text-anchor="end" fill="var(--rd-ok)">from the proof limit: ≈ {life} pressurisations</text>
+    </g>
+    <g data-k="ndeMark" {...attrs(S.ndeMark)}>
+      <circle cx={X(0.8)} cy={Y(ndt)} r="6" fill="none" stroke="var(--rd-accent)" stroke-width="2"></circle>
+      <text class="halo" x={X(0.72)} y={Y(ndt) + 17} font-size="11.5" fill="var(--rd-accent)">no safe life from NDE</text>
     </g>
 
     <!-- the key -->
     <rect x="708" y="118" width="10" height="10" fill="var(--rd-accent)" fill-opacity="0.3" stroke="var(--rd-accent)"></rect>
     <text x="724" y="127" font-size="11.5" fill="var(--rd-ink)">a crack this deep</text>
-    <text x="708" y="142" font-size="11.5" fill="var(--rd-ink)">fails at this pressure</text>
-    <text x={X(0.25)} y="334" font-size="12" text-anchor="middle" fill="var(--rd-muted)">proof test</text>
+    <text x="708" y="142" font-size="11.5" fill="var(--rd-ink)">runs at this pressure</text>
+    <text x={X(0.25)} y="334" font-size="12" text-anchor="middle" fill="var(--rd-muted)">proof test (acceptance)</text>
     <text x={X(0.78)} y="334" font-size="12" text-anchor="middle" fill="var(--rd-muted)">service</text>
   </svg>
   <Fragment slot="caption">
-    Schematic. The stresses, the toughness, the proof factor and the life come from the worked example on this page and
-    are for this example only. The crack depths of the nine cases are for illustration only. The calculator on this
-    page does the screen for your case.
+    Schematic. The stresses, the toughness, the proof factor, the NDE depth and the life come from the worked example on
+    this page and are for this example only. Nobody puts cracks into a flight case: the depths are the cracks that a pass
+    rules out, or that a life analysis must assume. The calculator on this page does the numbers for your case.
   </Fragment>
 </Explainer>

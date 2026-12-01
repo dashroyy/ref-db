@@ -521,35 +521,34 @@ test('bore strain: the formulas of the page, m squared, and the cold firing over
   assert.equal(num(cool([1, 1, 1, 1]).crack.opacity), 1);
 });
 
-test('proof: the screen is MEOP / R², the deep cracks fail in the test, and a cold day takes away the margin', () => {
+test('proof: a pass rules out cracks deeper than the depth at proof; NDE sets the starting crack; a cold day takes the margin', () => {
   const aM = critDepth(PROOF.K, PROOF.sMeop);
   const aS = critDepth(PROOF.K, PROOF.R * PROOF.sMeop);
+  const aC = critDepth(PROOF.K * PROOF.cold, PROOF.sMeop);
   // the numbers of the worked example on the page
   assert.ok(Math.abs(aM - 1.04) < 0.005 && Math.abs(aS - 0.86) < 0.005, `${aM} ${aS}`);
   assert.ok(Math.abs(aM / aS - PROOF.R ** 2) < 1e-12);
-  // the critical depth along the plot: the screened depth at the proof hold, the MEOP depth in service
+  // the critical depth along the plot: the proof limit at the hold, the MEOP depth in service
   assert.ok(Math.abs(proofCeil(0.36) - aS) < 1e-12);
   assert.ok(Math.abs(proofCeil(0.9) - aM) < 1e-12);
-  assert.ok(Math.abs(proofCeil(0.9, PROOF.cold) - aM * PROOF.cold ** 2) < 1e-12);
-  // each crack deeper than the screen fails in the proof ramp, and each other one passes
-  for (const a of PROOF.cases) {
-    const f = proofFail(a);
-    if (a > aS) assert.ok(f > 0 && f < PROOF.tl.ramp, `${a} fails at ${f}`);
-    else assert.equal(f, Infinity, `${a} passes`);
-    // where it fails, the critical depth is the depth of the crack
-    if (Number.isFinite(f)) assert.ok(Math.abs(proofCeil(f) - a) < 1e-9);
+  assert.ok(Math.abs(proofCeil(0.9, PROOF.cold) - aC) < 1e-12);
+  // a crack deeper than the proof limit would run in the proof ramp, at the depth where the red region meets it
+  for (const d of [0.9, 1.2, 1.5]) {
+    const t = proofFail(d);
+    assert.ok(t > 0 && t < PROOF.tl.ramp && Math.abs(proofCeil(t) - d) < 1e-9, `${d}`);
   }
-  // on a cold day, the critical depth at MEOP is less than the screen: two cases that passed fail in service
-  assert.ok(aM * PROOF.cold ** 2 < aS);
-  const cold = PROOF.cases.filter((a) => a <= aS && Number.isFinite(proofFail(a, PROOF.cold)));
-  assert.deepEqual(cold, [0.72, 0.81]);
-  for (const a of cold) assert.ok(Math.abs(proofCeil(proofFail(a, PROOF.cold), PROOF.cold) - a) < 1e-9);
-  const end = proofAt([1, 1, 1, 1]);
-  assert.equal(end.nProof, 3);
-  assert.equal(end.nCold, 2);
-  assert.equal(proof([1, 1, 1, 0]).count.text, 'failed in the proof test: 3 of 9');
-  assert.equal(proof([1, 1, 1, 1]).count.text, 'passed proof, failed cold: 2 of 6');
+  assert.equal(proofFail(0.8), Infinity, 'a shallower crack passes');
+  // the NDE crack of the example is deeper than the critical depth at MEOP: no safe life from NDE
+  assert.ok(PROOF.ndt > aM);
+  // on a cold day, the critical depth at MEOP is less than even the proof limit
+  assert.ok(aC < aS && Math.abs(aC - 0.66) < 0.005);
+  assert.equal(proof([1, 0, 0, 0]).count.text, 'the case held proof: no leak, no deformation');
+  assert.equal(proof([1, 1, 0, 0]).count.text, 'a pass rules out any crack deeper than 0.86 mm');
+  assert.equal(proof([1, 1, 1, 0]).count.text, 'from NDE (1.27 mm): no life · from the proof limit: ≈ 105');
+  assert.equal(proof([1, 1, 1, 1]).count.text, 'cold: 0.66 mm critical, below the 0.86 mm proof limit');
   assert.equal(num(proof([1, 1, 1, 0]).room.opacity), 1);
+  assert.equal(num(proof([1, 1, 1, 0]).ndeMark.opacity), 1);
+  assert.equal(proofAt([1, 1, 1, 1]).kS, PROOF.cold);
 });
 
 test('net: tan²α = 2 at 54.7°, the fibres keep their length, and the volume is largest there', () => {

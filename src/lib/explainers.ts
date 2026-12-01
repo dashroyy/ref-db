@@ -1601,10 +1601,13 @@ export function cool(p: number[]): State {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// 20. The proof test as a sieve (verify/proof-testing): the critical depth falls as the pressure rises
+// 20. What a pass of the proof test says about cracks (verify/proof-testing): the critical depth falls as the pressure
+// rises
 // ---------------------------------------------------------------------------------------------------------------------
-// The stresses, the toughness, the proof factor and the life are the worked example of the page (for this example
-// only). The crack depths of the nine cases are for illustration only.
+// The proof test is the acceptance test of each case (SMC-S-006: NDE, proof and leak check). A pass also rules out any
+// crack deeper than the critical depth at proof. The life analysis of a motor case starts from the crack that NDE can
+// miss. The stresses, the toughness, the proof factor, the NDE depth and the life are the worked example of the page
+// (for this example only).
 export const PROOF = {
   ms: [4400, 2800, 4000, 4400],
   K: 70, // MPa√m, warm
@@ -1612,8 +1615,8 @@ export const PROOF = {
   sMeop: 1094, // the hoop stress at MEOP, MPa
   R: 1.1, // the proof factor of the worked example
   cold: 0.8, // the toughness on a cold day, as a fraction of the warm toughness
-  ndt: 1.27, // mm: the smallest crack that NDT finds reliably, in the example
-  cases: [0.18, 0.32, 0.47, 0.6, 0.72, 0.81, 0.95, 1.12, 1.38], // mm: the deepest crack in each case
+  ndt: 1.27, // mm: the crack that the NDE method of the example finds with 90 % probability at 95 % confidence
+  life: 105, // pressurisations from the proof limit to the critical depth at MEOP (the worked example of the page)
   x0: 80,
   x1: 700,
   y0: 316, // the depth axis: 0 mm
@@ -1664,10 +1667,7 @@ export const proofAt = (p: number[]) => {
     tau = lerp(rel, 1, (u - 0.15) / 0.85); // and put the same cases into service on a cold day
     kS = PROOF.cold;
   }
-  const fails = PROOF.cases.map((a) => proofFail(a, kS));
-  const nProof = fails.filter((f) => f <= Math.min(tau, rel)).length;
-  const nCold = fails.filter((f) => f > rel && f <= tau).length;
-  return { k, u, tau, kS, fails, nProof, nCold };
+  return { k, u, tau, kS };
 };
 const prX = (tau: number) => PROOF.x0 + (PROOF.x1 - PROOF.x0) * tau;
 const prY = (a: number) => PROOF.y0 - PROOF.ky * a;
@@ -1689,11 +1689,13 @@ const PR_TAUS = (() => {
   out.push(1);
   return out;
 })();
-const PR_TEXT = ['Proof test: the pressure rises', 'At proof: the screen', 'In service at MEOP', 'A cold day: lower toughness'];
+const PR_TEXT = ['The acceptance test of the case', 'What a pass rules out', 'In service: the starting crack', 'A cold day: lower toughness'];
 
 export function proof(p: number[]): State {
-  const { k, u, tau, kS, fails, nProof, nCold } = proofAt(p);
-  const { aMax, cases } = PROOF;
+  const { k, u, tau, kS } = proofAt(p);
+  const { aMax, ndt, life } = PROOF;
+  const aS = critDepth(PROOF.K, PROOF.R * PROOF.sMeop);
+  const aC = critDepth(PROOF.K * PROOF.cold, PROOF.sMeop);
   const top = prY(aMax);
   const taus = PR_TAUS.filter((t) => t < tau);
   taus.push(tau);
@@ -1728,14 +1730,21 @@ export function proof(p: number[]): State {
     warm: { opacity: warm },
     coldLab: { opacity: k === 3 && kS < 1 ? r2(clamp01((tau - 0.64) / 0.06)) : 0 },
     room: { opacity: k === 2 ? r2(seg(u, 0.75, 0.95)) : 0 },
+    ndeMark: { opacity: k === 2 ? r2(seg(u, 0.75, 0.95)) : 0 },
     stat: { text: PR_TEXT[k] },
-    count: { text: k === 3 ? `passed proof, failed cold: ${nCold} of ${cases.length - nProof}` : `failed in the proof test: ${nProof} of ${cases.length}` },
+    count: {
+      text:
+        k === 0
+          ? tau < 0.3
+            ? `proof test: ${proofQ(tau).toFixed(2)} × MEOP`
+            : 'the case held proof: no leak, no deformation'
+          : k === 1
+            ? `a pass rules out any crack deeper than ${aS.toFixed(2)} mm`
+            : k === 2
+              ? `from NDE (${ndt.toFixed(2)} mm): no life · from the proof limit: ≈ ${life}`
+              : `cold: ${aC.toFixed(2)} mm critical, below the ${aS.toFixed(2)} mm proof limit`,
+    },
   };
-  cases.forEach((a, i) => {
-    const bad = fails[i] <= tau;
-    s[`cl${i}`] = { x2: r2(prX(Math.min(tau, fails[i]))), stroke: bad ? 'var(--rd-accent)' : 'var(--rd-ink)' };
-    s[`cx${i}`] = { transform: `translate(${r2(prX(Math.min(1, fails[i])))} ${r2(prY(a))})`, opacity: bad ? 1 : 0 };
-  });
   return s;
 }
 
