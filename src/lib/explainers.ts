@@ -14,6 +14,7 @@ import { meopBuildUp, type MeopInputs } from './propellant.ts';
 import { plasticTable, rambergOsgoodStress } from './feacards.ts';
 import { EXAMPLE_FIRING, rampOvershoot, series, standFrequency, syntheticFiring } from './firing.ts';
 import { areaPressureRatio, burnWithFlaws, crackMargin, criticalCrack, openingStress, type Flaw, type FlawBurn } from './grainflaws.ts';
+import { transverseShrinkage, vGrooveArea } from './weld.ts';
 
 export { attrs };
 
@@ -5068,4 +5069,342 @@ export function flaws(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws };
+// ---------------------------------------------------------------------------------------------------------------------
+// 47. One torque, a band of preloads (joints/bolted-joints)
+// ---------------------------------------------------------------------------------------------------------------------
+// The aft closure of the worked example: 30 M10 class 12.9 bolts through a 24 mm steel grip (16 mm of shank), 60 N·m,
+// a lubricant with μ = 0.12, a 15 mm bearing face and an 11 mm hole. The torque formula is the one of torquePreload() in
+// src/lib/bolts.ts, written out here so that this bundle does not load the material and thread data; the M10 sizes and
+// the load factor Φ (boltStiffness and memberStiffness, 205 GPa) are copied, and tests/explainer.test.ts checks them
+// against that library. For illustration, the friction of each bolt (thread and head) and the torque of the wrench
+// scatter, drawn with a fixed seed: μ = 0.12 ± 0.01 and ±2 % (one standard deviation). The ±25 % band, the load and the
+// factors are the page's, for this example only.
+export const TORQ = {
+  ms: [3800, 4200, 4600, 4600],
+  n: 30,
+  T: 60, // N·m
+  mu: 0.12,
+  muSd: 0.01,
+  tSd: 0.02,
+  muDry: 0.14, // dry steel, from the friction values of the page
+  dw: 15, // mm
+  dh: 11, // mm
+  thread: { d: 10, P: 1.5, d2: 9.0257215, As: 57.9895969 }, // M10 × 1.5, mm and mm²
+  phi: 0.1471, // the load factor of the joint: 24 mm grip, 16 mm shank, steel
+  meop: 10, // MPa
+  seal: 260, // mm
+  yieldS: 1100, // MPa: 12.9
+  band: 0.25,
+  factors: { sep: 1.2, yld: 1.1, fit: 1.15 },
+  seed: 3,
+  plot: { x0: 70, x1: 560, y0: 300, k: 3.5 }, // px; px per kN
+  split: { x: 668, y0: 286, h: 190, w: 40 }, // px: the bar of the torque split, full at 60 N·m
+};
+export type TorqModel = {
+  nom: number;
+  split: { pitch: number; thread: number; head: number };
+  bolts: { mt: number; mh: number; tf: number }[];
+  phi: number;
+  P: number;
+  lo: number;
+  hi: number;
+  sepMin: number;
+  yldMax: number;
+  msSep: number;
+  msYld: number;
+};
+let tqCache: TorqModel | null = null;
+/** Torque (N·mm) to preload (N): T = F·[P/2π + μt·d2/(2 cos 30°) + μb·(dw + dh)/4], and how the torque divides. */
+export const tqPreload = (T: number, mt: number, mh: number) => {
+  const { thread: t, dw, dh } = TORQ;
+  const pitch = t.P / (2 * Math.PI);
+  const thr = (mt * t.d2) / (2 * Math.cos(Math.PI / 6));
+  const head = (mh * (dw + dh)) / 4;
+  const sum = pitch + thr + head;
+  return { F: T / sum, split: { pitch: pitch / sum, thread: thr / sum, head: head / sum } };
+};
+export const torqModel = (): TorqModel => {
+  if (tqCache) return tqCache;
+  const t = TORQ.thread;
+  const { T, mu, muSd, tSd, phi, meop, seal, yieldS, band, factors } = TORQ;
+  const nominal = tqPreload(T * 1000, mu, mu);
+  const r = rng(TORQ.seed);
+  const clip = (v: number) => Math.min(mu + 3 * muSd, Math.max(mu - 3 * muSd, v));
+  // bolt 1 is the nominal bolt of the worked example; the other 29 scatter
+  const bolts = Array.from({ length: TORQ.n }, (_, i) => {
+    const mt = clip(mu + muSd * boxMuller(r));
+    const mh = clip(mu + muSd * boxMuller(r));
+    const tf = 1 + tSd * boxMuller(r);
+    return i === 0 ? { mt: mu, mh: mu, tf: 1 } : { mt, mh, tf };
+  });
+  const P = (meop * Math.PI * (seal / 2) ** 2) / TORQ.n / 1000; // kN for each bolt
+  const nom = nominal.F / 1000;
+  const lo = nom * (1 - band);
+  const hi = nom * (1 + band);
+  const fy = (yieldS * t.As) / 1000;
+  const fLoad = factors.yld * factors.fit * P;
+  tqCache = {
+    nom,
+    split: nominal.split,
+    bolts,
+    phi,
+    P,
+    lo,
+    hi,
+    sepMin: factors.sep * P * (1 - phi),
+    yldMax: fy - phi * fLoad,
+    msSep: lo / (1 - phi) / (factors.sep * P) - 1,
+    msYld: fy / (hi + phi * fLoad) - 1,
+  };
+  return tqCache;
+};
+/** The preload (kN) of bolt i at the fraction f of the torque, with the friction raised by dmu. */
+export const torqF = (i: number, f = 1, dmu = 0) => {
+  const b = torqModel().bolts[i];
+  return tqPreload(TORQ.T * 1000 * f * b.tf, b.mt + dmu, b.mh + dmu).F / 1000;
+};
+const tqX = (i: number) => TORQ.plot.x0 + ((i + 0.5) * (TORQ.plot.x1 - TORQ.plot.x0)) / TORQ.n;
+const tqY = (v: number) => TORQ.plot.y0 - v * TORQ.plot.k;
+export const torqPlot = { X: tqX, Y: tqY };
+const TQ_TEXT = ['One bolt, 60 N·m', 'Thirty bolts, thirty frictions', 'The design uses both ends of the band', 'Change the friction and every bolt moves'];
+
+export function torq(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const md = torqModel();
+  const { split, plot } = TORQ;
+  const f0 = k === 0 ? ease(seg(u, 0.05, 0.8)) : 1; // the torque on bolt 1
+  const fAll = k === 0 ? 0 : k === 1 ? ease(seg(u, 0.05, 0.75)) : 1; // the torque on the others
+  const dmu = k === 3 ? (TORQ.muDry - TORQ.mu) * ease(seg(u, 0.1, 0.6)) : 0;
+  const s: State = { stat: { text: TQ_TEXT[k] } };
+  const Fs: number[] = [];
+  for (let i = 0; i < TORQ.n; i++) {
+    const f = i === 0 ? f0 : fAll;
+    const F = torqF(i, f, dmu);
+    if (f > 0) Fs.push(F);
+    const h = f > 0 ? F * plot.k : 0;
+    s[`b${i}`] = { y: r2(plot.y0 - h), height: r2(h), fill: F < md.lo && f >= 1 ? 'var(--rd-hot)' : i === 0 ? 'var(--rd-accent)' : 'var(--rd-blue)' };
+  }
+  const tNow = TORQ.T * f0;
+  const hs = split.h * f0;
+  s.spP = { y: r2(split.y0 - hs * md.split.pitch), height: r2(hs * md.split.pitch) };
+  s.spT = { y: r2(split.y0 - hs * (md.split.pitch + md.split.thread)), height: r2(hs * md.split.thread) };
+  s.spH = { y: r2(split.y0 - hs), height: r2(hs * md.split.head) };
+  s.spLab = { opacity: k === 0 ? r2(seg(u, 0.8, 0.95)) : 1 };
+  s.tqLab = { text: `${tNow.toFixed(0)} N·m` };
+  const bandOn = k >= 2 ? (k === 2 ? r2(seg(u, 0.05, 0.3)) : 1) : 0;
+  s.band = { opacity: bandOn };
+  s.bandLab = { opacity: bandOn };
+  s.sepLine = { opacity: k >= 2 ? (k === 2 ? r2(seg(u, 0.3, 0.55)) : 1) : 0 };
+  s.yldLine = { opacity: k >= 2 ? (k === 2 ? r2(seg(u, 0.55, 0.8)) : 1) : 0 };
+  s.nomLine = { opacity: k >= 1 ? 1 : r2(seg(u, 0.8, 0.95)) };
+  s.wasTops = { opacity: k === 3 ? r2(seg(u, 0.05, 0.2)) : 0 };
+  const lo = Fs.length ? Math.min(...Fs) : 0;
+  const hi = Fs.length ? Math.max(...Fs) : 0;
+  let rd = '';
+  if (k === 0) rd = `bolt 1 · ${tNow.toFixed(0)} N·m · ${torqF(0, f0).toFixed(1)} kN`;
+  else if (k === 1) rd = `30 bolts at ${(TORQ.T * fAll).toFixed(0)} N·m · ${lo.toFixed(1)} to ${hi.toFixed(1)} kN`;
+  else if (k === 2) rd = `band ${md.lo.toFixed(1)} to ${md.hi.toFixed(1)} kN · separation MS +${md.msSep.toFixed(2)} · yield MS +${md.msYld.toFixed(2)}`;
+  else rd = `μ ${(TORQ.mu + dmu).toFixed(3)} · ${lo.toFixed(1)} to ${hi.toFixed(1)} kN at the same 60 N·m`;
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 48. A girth weld shortens the case (make/welding)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the page: the heavyweight test case, a 15CDV6 tube with a 12 mm wall, joined to each forged
+// weld-neck flange by a single-V girth weld from the outside: 60°, a 2 mm gap and a 1.5 mm root face. vGrooveArea() and
+// transverseShrinkage() (Blodgett) of src/lib/weld.ts give the weld area and the shrinkage. The section is to scale
+// (8 px per mm), so the shrinkage is drawn as it is.
+export const GIRTH = {
+  ms: [3400, 4600, 4800, 4400],
+  t: 12, // mm
+  angle: 60, // °
+  gap: 2, // mm
+  rootFace: 1.5, // mm
+  welds: 2,
+  passes: 6,
+  k: 8, // px per mm
+  sec: { xc: 290, yIn: 252, x0: 30, x1: 556 }, // px: the groove centre, the inner surface, the ends of the section
+  whole: { x0: 620, x1: 840, y: 150, h: 26 }, // px: the whole case, drawn small
+};
+let gwCache: { aw: number; s: number } | null = null;
+export const girthModel = () => {
+  if (gwCache) return gwCache;
+  const { t, angle, gap, rootFace } = GIRTH;
+  const aw = vGrooveArea(t, angle, gap, rootFace);
+  gwCache = { aw, s: transverseShrinkage(aw, t, gap) };
+  return gwCache;
+};
+/** The x of the left and the right bevel at the height y (px), with the right part moved left by dx (px). */
+const gwEdges = (y: number, dx = 0) => {
+  const { xc, yIn } = GIRTH.sec;
+  const { k, gap, rootFace, angle } = GIRTH;
+  const yRoot = yIn - rootFace * k;
+  const half = (gap / 2) * k + Math.max(0, yRoot - y) * Math.tan((angle * Math.PI) / 360);
+  return [xc - half, xc + half - dx];
+};
+export const girthEdges = gwEdges;
+/** The weld metal up to the height yTop (px), with the right side moved by dx (px). */
+const gwFill = (yTop: number, dx: number) => {
+  const { yIn } = GIRTH.sec;
+  const yRoot = yIn - GIRTH.rootFace * GIRTH.k;
+  const ys = [yIn, ...(yTop < yRoot ? [yRoot] : []), yTop];
+  const left = ys.map((y) => `${r2(gwEdges(y, dx)[0])},${r2(y)}`);
+  const right = [...ys].reverse().map((y) => `${r2(gwEdges(y, dx)[1])},${r2(y)}`);
+  return `M${[...left, ...right].join(' L')} Z`;
+};
+/** The flange side of the joint, moved left by dx (px). */
+export const girthHub = (dx: number) => {
+  const { yIn, x1 } = GIRTH.sec;
+  const { k, t, rootFace } = GIRTH;
+  const yOut = yIn - t * k;
+  const yRoot = yIn - rootFace * k;
+  const fl = x1 - 34; // the flange rises here
+  return `M${r2(gwEdges(yOut, dx)[1])},${yOut} L${r2(fl - dx)},${yOut} L${r2(fl - dx)},${yOut - 46} L${r2(x1 - dx)},${yOut - 46} L${r2(x1 - dx)},${yIn} L${r2(gwEdges(yIn, dx)[1])},${yIn} L${r2(gwEdges(yRoot, dx)[1])},${yRoot} Z`;
+};
+const GW_TEXT = ['Fit-up', 'Welding', 'The weld shrinks as it cools', 'Plan the length before you cut'];
+
+export function girth(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { aw, s } = girthModel();
+  const { yIn } = GIRTH.sec;
+  const yOut = yIn - GIRTH.t * GIRTH.k;
+  const fillF = k === 0 ? 0 : k === 1 ? seg(u, 0.05, 0.9) : 1; // the fraction of the groove that is full
+  const cool = k < 2 ? 0 : k === 2 ? ease(seg(u, 0.1, 0.8)) : 1;
+  const dx = s * GIRTH.k * cool;
+  const yTop = lerp(yIn, yOut, fillF);
+  const pass = Math.min(GIRTH.passes, Math.ceil(fillF * GIRTH.passes - 1e-9));
+  const heat = k === 1 ? 1 : k === 2 ? 1 - cool : 0;
+  const st: State = {
+    stat: { text: GW_TEXT[k] },
+    hub: { d: girthHub(dx) },
+    fill: { d: fillF > 0 ? gwFill(yTop, dx) : `M${GIRTH.sec.xc},${yIn} Z`, opacity: fillF > 0 ? 1 : 0 },
+    hot: { d: fillF > 0 ? gwFill(yTop, dx) : `M${GIRTH.sec.xc},${yIn} Z`, opacity: r2(fillF > 0 ? heat : 0) },
+    cap: {
+      d: `M${r2(gwEdges(yOut, dx)[0])},${yOut} Q${r2((gwEdges(yOut, dx)[0] + gwEdges(yOut, dx)[1]) / 2)},${yOut - 2.5 * GIRTH.k} ${r2(gwEdges(yOut, dx)[1])},${yOut} Z`,
+      opacity: fillF >= 1 ? 1 : 0,
+    },
+    capHot: {
+      d: `M${r2(gwEdges(yOut, dx)[0])},${yOut} Q${r2((gwEdges(yOut, dx)[0] + gwEdges(yOut, dx)[1]) / 2)},${yOut - 2.5 * GIRTH.k} ${r2(gwEdges(yOut, dx)[1])},${yOut} Z`,
+      opacity: r2(fillF >= 1 ? heat : 0),
+    },
+    gapDim: { opacity: k === 0 ? 1 : 0 },
+    ghost: { opacity: k >= 2 ? r2(seg(k === 2 ? u : 1, 0.05, 0.2)) : 0 },
+    arrows: { opacity: k === 2 ? r2(seg(u, 0.05, 0.2) * (1 - seg(u, 0.85, 1))) : 0 },
+    sDim: { opacity: k >= 2 ? r2(seg(k === 2 ? u : 1, 0.75, 0.9)) : 0 },
+    wholeR: { transform: `translate(${r2(-4 * cool)} 0)` },
+    wholeL: { transform: `translate(${r2(4 * cool)} 0)` },
+    lenLab: { text: cool > 0 ? `${(GIRTH.welds * s * cool).toFixed(1)} mm shorter` : 'the length as cut', opacity: 1 },
+    faces: { opacity: k === 3 ? r2(seg(u, 0.2, 0.45)) : 0 },
+    plan: { opacity: k === 3 ? r2(seg(u, 0.45, 0.7)) : 0 },
+  };
+  let rd = '';
+  if (k === 0) rd = `${GIRTH.angle}° single-V · gap ${GIRTH.gap} mm · A_w ${aw.toFixed(0)} mm²`;
+  else if (k === 1) rd = fillF < 1 ? `pass ${Math.max(1, pass)} of ${GIRTH.passes}` : `${GIRTH.passes} passes · A_w ${aw.toFixed(0)} mm²`;
+  else if (k === 2) rd = `shrinkage ${(s * cool).toFixed(2)} mm · 0.2 A_w / t + 0.05 g = ${s.toFixed(1)} mm`;
+  else rd = `two girth welds: ${(GIRTH.welds * s).toFixed(1)} mm shorter · cut the tube long`;
+  st.rd = { text: rd };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 49. Radiography sees a planar flaw only along the beam (make/ndt)
+// ---------------------------------------------------------------------------------------------------------------------
+// The girth weld of the welding page: a 12 mm wall and a 60° single-V, so each side wall is 30° from the normal. A lack
+// of fusion lies on the side wall: 3 mm high and open by 0.1 mm (for illustration only). A ray that crosses the flaw
+// goes through min(a / cos φ, w / sin φ) of gap, where φ is the angle between the beam and the flaw. The page gives the
+// sensitivity of radiography as about 2 % of the thickness; a flaw shows when its gap is at least that. A simple
+// contrast criterion: real detection also depends on the unsharpness and the width of the image.
+export const RAYS = {
+  ms: [3600, 4800, 4600, 4600],
+  t: 12, // mm
+  bevel: 30, // ° from the normal
+  gap: 2, // mm
+  rootFace: 1.5, // mm
+  a: 3, // mm: the height of the lack of fusion
+  w: 0.1, // mm: its opening
+  wTight: 0.01, // mm: a tight crack
+  sens: 0.02, // of the wall
+  sec: { xc: 230, yTop: 112, k: 12, x0: 40, x1: 420 }, // px: the groove centre, the outer surface, px per mm
+  film: { y: 292, h: 12 },
+  plot: { x0: 492, x1: 832, y0: 292, y1: 76, phiMax: 40, cMax: 28 }, // px; °; % of the wall
+};
+/** The gap (mm) that a ray crosses in a planar flaw of height a and opening w, at φ (°) to the beam. */
+export const raysPath = (phi: number, w = RAYS.w, a = RAYS.a) => {
+  const ph = (Math.abs(phi) * Math.PI) / 180;
+  return Math.min(a / Math.cos(ph), w / Math.max(1e-9, Math.sin(ph)));
+};
+/** The contrast as % of the wall. */
+export const raysContrast = (phi: number, w = RAYS.w) => (100 * raysPath(phi, w)) / RAYS.t;
+/** The angle (°) at which a flaw of opening w falls to the sensitivity. */
+export const raysLimit = (w = RAYS.w) => (Math.asin(Math.min(1, w / (RAYS.sens * RAYS.t))) * 180) / Math.PI;
+const ryPX = (phi: number) => RAYS.plot.x0 + (phi / RAYS.plot.phiMax) * (RAYS.plot.x1 - RAYS.plot.x0);
+const ryPY = (c: number) => RAYS.plot.y0 - (Math.min(c, RAYS.plot.cMax) / RAYS.plot.cMax) * (RAYS.plot.y0 - RAYS.plot.y1);
+export const raysPlot = { X: ryPX, Y: ryPY };
+/** A contrast curve from 0 to φmax for the opening w. */
+export const raysCurve = (w: number) =>
+  `M${Array.from({ length: 161 }, (_, i) => {
+    const phi = (RAYS.plot.phiMax * i) / 160;
+    return `${r2(ryPX(phi))},${r2(ryPY(raysContrast(phi, w)))}`;
+  }).join(' L')}`;
+/** The flaw on the left (side −1) or the right (side +1) side wall: its centre and its two ends (px). */
+export const raysFlaw = (side: -1 | 1) => {
+  const { xc, yTop, k } = RAYS.sec;
+  const yIn = yTop + RAYS.t * k;
+  const yRoot = yIn - RAYS.rootFace * k;
+  const tan = Math.tan((RAYS.bevel * Math.PI) / 180);
+  const bevelX = (y: number) => xc + side * ((RAYS.gap / 2) * k + (yRoot - y) * tan);
+  const yc = yTop + 0.55 * (yRoot - yTop);
+  const dy = ((RAYS.a / 2) * Math.cos((RAYS.bevel * Math.PI) / 180)) * k;
+  return { cx: bevelX(yc), cy: yc, x1: bevelX(yc - dy), y1: yc - dy, x2: bevelX(yc + dy), y2: yc + dy };
+};
+export const raysStage = (p: number[]) => {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const b = RAYS.bevel;
+  if (k === 0) return { k, u, beta: b, w: RAYS.w, side: -1 as const };
+  if (k === 1) return { k, u, beta: lerp(b, 0, ease(seg(u, 0.05, 0.85))), w: RAYS.w, side: -1 as const };
+  // a tight crack on the same side wall: the beam swings across it, and it shows only near the side wall
+  if (k === 2) return { k, u, beta: lerp(0, b + 3, ease(seg(u, 0.05, 0.9))), w: RAYS.wTight, side: -1 as const };
+  // a second exposure along the other side wall finds the lack of fusion there
+  const beta = lerp(b + 3, -b, ease(seg(u, 0.1, 0.7)));
+  return beta < 0 ? { k, u, beta, w: RAYS.w, side: 1 as const } : { k, u, beta, w: RAYS.wTight, side: -1 as const };
+};
+const RY_TEXT = ['The beam along the flaw', 'Turn the beam to the normal', 'A tight crack has a smaller window', 'Aim the method at the flaw'];
+
+export function rays(p: number[]): State {
+  const { k, u, beta, w, side } = raysStage(p);
+  const { sec, film, bevel } = RAYS;
+  const fl = raysFlaw(side);
+  const phi = Math.abs(beta + side * bevel); // the left side wall runs along a beam at +30°, the right at −30°
+  const c = raysContrast(phi, w);
+  const seen = c >= 100 * RAYS.sens;
+  const tb = Math.tan((beta * Math.PI) / 180);
+  const yA = sec.yTop - 46;
+  const yB = film.y;
+  const s: State = { stat: { text: RY_TEXT[k] } };
+  for (let j = 0; j < 9; j++) {
+    const x = fl.cx + (j - 4) * 18;
+    s[`ray${j}`] = { x1: r2(x + (yA - fl.cy) * tb), y1: yA, x2: r2(x + (yB - fl.cy) * tb), y2: yB };
+  }
+  // the image of the flaw on the film: where the rays through it land, and how dark it is
+  const fx1 = fl.x1 + (yB - fl.y1) * tb;
+  const fx2 = fl.x2 + (yB - fl.y2) * tb;
+  const mid = (fx1 + fx2) / 2;
+  const wpx = Math.max(2, Math.abs(fx2 - fx1));
+  s.shadow = { x: r2(mid - wpx / 2), width: r2(wpx), opacity: r2(seen ? Math.min(1, 0.25 + c / 25) : 0.12 * Math.min(1, c / 2)) };
+  s.flawL = { opacity: side === -1 ? 1 : 0.35, 'stroke-width': k === 2 || (k === 3 && side === -1) ? 1.2 : 2.4 };
+  s.flawR = { opacity: k === 3 ? (side === 1 ? 1 : r2(seg(u, 0.05, 0.3))) : 0 };
+  s.seen = { text: seen ? 'seen' : 'not seen', x: r2(Math.min(RAYS.sec.x1 - 30, Math.max(RAYS.sec.x0 + 30, mid))), fill: seen ? 'var(--rd-ok)' : 'var(--rd-hot)' };
+  s.pt = { cx: r2(ryPX(Math.min(phi, RAYS.plot.phiMax))), cy: r2(ryPY(c)) };
+  s.tight = { opacity: k >= 2 ? (k === 2 ? r2(seg(u, 0, 0.15)) : 1) : 0 };
+  s.tightLab = { opacity: s.tight.opacity };
+  s.lim = { x1: r2(ryPX(raysLimit(w))), x2: r2(ryPX(raysLimit(w))) };
+  s.rd = { text: `beam ${Math.abs(beta).toFixed(0)}° from the normal · ${phi.toFixed(1)}° to the flaw · ${c.toFixed(1)} % of the wall: ${seen ? 'seen' : 'not seen'}` };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays };

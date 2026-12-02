@@ -11,6 +11,7 @@ import WeldZones from '../../../components/WeldZones.astro';
 import WeldCycle from '../../../components/WeldCycle.astro';
 import WeldDefects from '../../../components/WeldDefects.astro';
 import WeldCalc from '../../../components/WeldCalc.astro';
+import GirthShrink from '../../../components/GirthShrink.astro';
 
 <div class="glance">
   <div><b>In one line</b>A weld is a small casting made inside your part and quenched by it. Design for the metal it makes: control hydrogen and cooling, inspect for the flaws it leaves, and keep it out of the highest stress.</div>
@@ -227,6 +228,8 @@ and pulls its diameter in at the weld. Thus:
 - **Add the shrinkage to the cut length,** and take it into the length stack ([Tolerance stack](../../drawing/tolerance-stack/)).
 - **Machine the datums after welding** and after the heat treatment, where the tolerances are tight.
 - **Weld in a balanced sequence,** in a fixture, and control the interpass temperature.
+
+<GirthShrink />
 
 ## Weldability by material
 

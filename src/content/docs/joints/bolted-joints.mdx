@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import TorqueSplit from '../../../components/TorqueSplit.astro';
 import BoltCalc from '../../../components/BoltCalc.astro';
 import BoltPreload from '../../../components/BoltPreload.astro';
+import PreloadBand from '../../../components/PreloadBand.astro';
 
 <div class="glance">
   <div><b>In one line</b>A bolted joint works by clamping. The preload keeps it tight. An external load mostly decreases the clamp before it adds to the bolt load, until the parts separate.</div>
@@ -53,6 +54,8 @@ Friction changes from bolt to bolt. Thus one torque gives a band of preloads, no
 accurate method. Turn-of-nut, measurement of bolt stretch (for example with ultrasound) and direct tension indicators
 are each more accurate. The scatter for your method, and how much preload you can use, come from your applicable
 standard.
+
+<PreloadBand />
 
 ## Stiffness and the joint diagram
 

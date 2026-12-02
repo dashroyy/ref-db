@@ -27,6 +27,8 @@ import { rainflow } from '../src/lib/duty.ts';
 import { bondedOverlap } from '../src/lib/expansion.ts';
 import { webOf } from '../src/lib/massprops.ts';
 import { CLOSURE_HOLES } from '../src/lib/datums.ts';
+import { TORQ, GIRTH, RAYS, torq, girth, rays, torqModel, torqF, tqPreload, girthModel, girthHub, raysContrast, raysLimit, raysFlaw } from '../src/lib/explainers.ts';
+import { THREADS, torquePreload, boltStiffness, memberStiffness } from '../src/lib/bolts.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -72,6 +74,9 @@ const MS = {
   truess: TRUESS.ms,
   stand: STAND.ms,
   flaws: FLAWS.ms,
+  torq: TORQ.ms,
+  girth: GIRTH.ms,
+  rays: RAYS.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -117,6 +122,9 @@ const FILES = {
   truess: 'NeckingStress',
   stand: 'StandReading',
   flaws: 'FlawBurn',
+  torq: 'PreloadBand',
+  girth: 'GirthShrink',
+  rays: 'RayAngle',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1162,4 +1170,63 @@ test('flaws: the worked example of the page, and the three columns burn to their
   assert.equal(flaws([1, 0, 0, 0]).void1.opacity, 0);
   assert.ok(flaws([1, 1, 0, 0]).rd.text.endsWith('MS −0.69'));
   assert.equal(end.rd.text, 'voids: accept · crack: reject (structure) · unbond: reject (insulation)');
+});
+
+test('torq: one torque gives a band of preloads, and the copied sizes match the bolts library', () => {
+  const M10 = THREADS.find((q) => q.name === 'M10')!;
+  assert.ok(TORQ.thread.d === M10.d && TORQ.thread.P === M10.P && Math.abs(TORQ.thread.d2 - M10.d2) < 1e-6 && Math.abs(TORQ.thread.As - M10.As) < 1e-6);
+  const kb = boltStiffness(M10, 205000, 24, 16);
+  const km = memberStiffness(10, 15, 24, 205000);
+  assert.ok(Math.abs(TORQ.phi - kb / (kb + km)) < 1e-4);
+  for (const [mt, mh] of [[0.12, 0.12], [0.1, 0.14], [0.16, 0.09]]) {
+    assert.ok(Math.abs(tqPreload(60000, mt, mh).F - torquePreload(60000, M10, mt, mh, 15, 11).F) < 1e-9);
+  }
+  // the worked example of the page
+  const md = torqModel();
+  assert.equal(md.nom.toFixed(1), '36.5');
+  assert.equal(Math.round(100 * md.split.pitch), 15);
+  assert.equal(md.lo.toFixed(1), '27.4');
+  assert.equal(md.hi.toFixed(1), '45.6');
+  assert.equal(md.msSep.toFixed(2), '0.51');
+  assert.equal(md.msYld.toFixed(2), '0.30');
+  // bolt 1 is nominal, every bolt of the draw is inside the band, and more friction gives less preload
+  const Fs = Array.from({ length: TORQ.n }, (_, i) => torqF(i));
+  assert.ok(Math.abs(Fs[0] - md.nom) < 1e-9);
+  assert.ok(Fs.every((F) => F > md.lo && F < md.hi));
+  assert.ok(Fs.every((F, i) => torqF(i, 1, TORQ.muDry - TORQ.mu) < F));
+  assert.equal(torq([1, 1, 1, 0]).rd.text, 'band 27.4 to 45.6 kN · separation MS +0.51 · yield MS +0.30');
+});
+
+test('girth: the worked example shrinks 1.6 mm per weld, and the drawing moves the flange by that much', () => {
+  const { aw, s } = girthModel();
+  assert.equal(aw.toFixed(0), '88');
+  assert.equal(s.toFixed(1), '1.6');
+  assert.equal((GIRTH.welds * s).toFixed(1), '3.1');
+  // the hub after cooling is the hub before, moved toward the tube by s at the scale of the section
+  const pts = (d: string) => [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const a = pts(girthHub(0));
+  const b = pts(girthHub(s * GIRTH.k));
+  assert.equal(a.length, b.length);
+  a.forEach(([x, y], i) => assert.ok(Math.abs(b[i][0] - (x - s * GIRTH.k)) < 0.011 && b[i][1] === y));
+  assert.equal(girth([1, 1, 1, 1]).rd.text, 'two girth welds: 3.1 mm shorter · cut the tube long');
+});
+
+test('rays: a planar flaw shows only when the beam runs near it, and the side wall of a 60° groove is 30° off', () => {
+  assert.equal(raysContrast(0).toFixed(0), '25');
+  assert.ok(raysContrast(RAYS.bevel) < 100 * RAYS.sens);
+  assert.ok(Math.abs(raysContrast(raysLimit()) - 100 * RAYS.sens) < 1e-9);
+  assert.equal(raysLimit().toFixed(1), '24.6');
+  assert.equal(raysLimit(RAYS.wTight).toFixed(1), '2.4');
+  // the flaws lie on the side walls: a beam at +30° runs along the left one, at −30° along the right one
+  const L = raysFlaw(-1);
+  const R = raysFlaw(1);
+  assert.ok(Math.abs((Math.atan2(L.x2 - L.x1, L.y2 - L.y1) * 180) / Math.PI - 30) < 1e-9);
+  assert.ok(Math.abs((Math.atan2(R.x2 - R.x1, R.y2 - R.y1) * 180) / Math.PI + 30) < 1e-9);
+  assert.equal(rays([1, 0, 0, 0]).seen.text, 'seen');
+  assert.equal(rays([1, 1, 0, 0]).seen.text, 'not seen');
+  assert.equal(rays([1, 1, 1, 1]).seen.text, 'seen');
+  // as the beam swings across the side wall, the tight crack shows only for a moment
+  let shown = 0;
+  for (let i = 0; i <= 100; i++) if (rays([1, 1, i / 100, 0]).seen.text === 'seen') shown++;
+  assert.ok(shown > 0 && shown < 25, `shown ${shown}`);
 });

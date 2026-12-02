@@ -1,0 +1,108 @@
+---
+// Animation: a girth weld makes the case shorter. The joint between the tube and the weld-neck flange of the heavyweight
+// test case, in section and to scale: the groove is filled, the weld cools and contracts, and the flange is pulled
+// toward the tube by Blodgett's shrinkage. Beside it, the whole case. State: girth() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { GIRTH, girth, girthModel, girthEdges, attrs } from '../lib/explainers';
+
+const S = girth([1, 1, 1, 1]);
+const { aw, s } = girthModel();
+const { sec, k, t, angle, gap, rootFace, whole, welds } = GIRTH;
+const yIn = sec.yIn;
+const yOut = yIn - t * k;
+const yRoot = yIn - rootFace * k;
+const [lOut] = girthEdges(yOut);
+const [lRoot] = girthEdges(yRoot);
+const [lIn, rIn] = girthEdges(yIn);
+const tube = `M${sec.x0},${yOut} L${lOut.toFixed(2)},${yOut} L${lRoot.toFixed(2)},${yRoot} L${lIn.toFixed(2)},${yIn} L${sec.x0},${yIn} Z`;
+// where the end face of the flange was before the weld cooled
+const ghost = `M${sec.x1},${yOut - 46} L${sec.x1},${yIn}`;
+const sPx = s * k;
+const fl = sec.x1 - 34;
+const wy = whole.y;
+const steps = [
+  {
+    ms: GIRTH.ms[0],
+    html: `<b>Fit-up.</b> The tube of the heavyweight test case meets its weld-neck flange in a ${angle}° single-V groove, welded from the outside: a ${t} mm wall, a ${gap} mm gap and a ${rootFace} mm root face. The groove takes ${aw.toFixed(0)} mm² of weld metal.`,
+  },
+  {
+    ms: GIRTH.ms[1],
+    html: '<b>Welding.</b> The root pass, then the fill passes and the cap, put hot metal into the groove. While it is hot, the metal is soft and takes the shape of the groove.',
+  },
+  {
+    ms: GIRTH.ms[2],
+    html: `<b>The weld shrinks as it cools.</b> The metal contracts across the joint and pulls the flange toward the tube. Blodgett's rule gives 0.2 × ${aw.toFixed(0)} / ${t} + 0.05 × ${gap} = ${s.toFixed(1)} mm for each weld. A single-V welded from the outside also pulls the diameter in at the weld.`,
+  },
+  {
+    ms: GIRTH.ms[3],
+    html: `<b>Plan the length before you cut.</b> The ${welds} girth welds make the case ${(welds * s).toFixed(1)} mm shorter, so cut the tube ${(welds * s).toFixed(1)} mm long. Machine the flange faces and the seal grooves after welding and the stress relief. A smaller groove, a double-V or a beam process shrinks less.`,
+  },
+];
+---
+
+<Explainer name="girth" title="Animation · why a girth weld makes the case shorter" steps={steps}>
+  <svg viewBox="0 0 860 340" role="img" aria-labelledby="gw-desc">
+    <desc id="gw-desc">
+      A section through the girth weld between a tube with a {t} millimetre wall and a weld-neck flange, to scale: a
+      {angle} degree single-V groove with a {gap} millimetre gap. The groove is filled with weld metal, which then
+      cools and contracts and pulls the flange {s.toFixed(1)} millimetres toward the tube. The two welds of the case make
+      it {(welds * s).toFixed(1)} millimetres shorter, so the tube is cut that much longer.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the joint in section, to scale -->
+    <text x={sec.x0} y="54" font-size="12" fill="var(--rd-ink)">the joint in section, to scale</text>
+    <text x={sec.x0} y={yOut - 8} font-size="11.5" fill="var(--rd-muted)">outside</text>
+    <text x={sec.x0} y={yIn + 18} font-size="11.5" fill="var(--rd-muted)">inside</text>
+    <path d={tube} fill="var(--rd-steel)" fill-opacity="0.45" stroke="var(--rd-ink)" stroke-width="1.2"></path>
+    <text x={sec.x0 + 40} y={(yIn + yOut) / 2 + 4} font-size="12" fill="var(--rd-ink)">tube, {t} mm wall</text>
+    <path data-k="ghost" d={ghost} fill="none" stroke="var(--rd-muted)" stroke-width="1" stroke-dasharray="3 3" {...attrs(S.ghost)}></path>
+    <path data-k="hub" d={S.hub.d} fill="var(--rd-steel)" fill-opacity="0.45" stroke="var(--rd-ink)" stroke-width="1.2"></path>
+    <text x={fl - 150} y={(yIn + yOut) / 2 + 4} font-size="12" fill="var(--rd-ink)">weld-neck flange</text>
+    <path data-k="fill" d={S.fill.d} fill="var(--rd-steel)" fill-opacity="0.85" stroke="var(--rd-ink)" stroke-width="0.8" {...attrs(S.fill)}></path>
+    <path data-k="hot" d={S.hot.d} fill="var(--rd-hot)" {...attrs(S.hot)}></path>
+    <path data-k="cap" d={S.cap.d} fill="var(--rd-steel)" fill-opacity="0.85" stroke="var(--rd-ink)" stroke-width="0.8" {...attrs(S.cap)}></path>
+    <path data-k="capHot" d={S.capHot.d} fill="var(--rd-hot)" {...attrs(S.capHot)}></path>
+    <g data-k="gapDim" {...attrs(S.gapDim)}>
+      <text x={sec.xc} y={yOut - 30} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">{angle}°</text>
+      <path d={`M${lIn.toFixed(2)},${yIn + 10} L${rIn.toFixed(2)},${yIn + 10}`} stroke="var(--rd-ink)" stroke-width="1"></path>
+      <text x={sec.xc} y={yIn + 26} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">gap {gap} mm</text>
+    </g>
+    <g data-k="arrows" {...attrs(S.arrows)}>
+      <path d={`M${sec.xc + 120},${yOut - 22} L${sec.xc + 70},${yOut - 22} M${sec.xc + 78},${yOut - 27} L${sec.xc + 70},${yOut - 22} L${sec.xc + 78},${yOut - 17}`} fill="none" stroke="var(--rd-accent)" stroke-width="2"></path>
+      <text x={sec.xc + 126} y={yOut - 18} font-size="11.5" fill="var(--rd-accent)">the weld pulls</text>
+    </g>
+    <g data-k="sDim" {...attrs(S.sDim)}>
+      <path d={`M${sec.x1},${yOut - 54} L${sec.x1},${yOut - 74} M${(sec.x1 - sPx).toFixed(2)},${yOut - 54} L${(sec.x1 - sPx).toFixed(2)},${yOut - 74}`} stroke="var(--rd-ink)" stroke-width="1"></path>
+      <text x={sec.x1 - sPx - 6} y={yOut - 62} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">{s.toFixed(1)} mm</text>
+    </g>
+
+    <!-- the whole case, not to scale -->
+    <text x={whole.x0} y="54" font-size="12" fill="var(--rd-ink)">the whole case</text>
+    <rect x={whole.x0 + 14} y={wy - whole.h / 2} width={whole.x1 - whole.x0 - 28} height={whole.h} fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-ink)"></rect>
+    <g data-k="wholeL" {...attrs(S.wholeL)}>
+      <rect x={whole.x0} y={wy - whole.h / 2 - 12} width="14" height={whole.h + 24} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-ink)"></rect>
+    </g>
+    <g data-k="wholeR" {...attrs(S.wholeR)}>
+      <rect x={whole.x1 - 14} y={wy - whole.h / 2 - 12} width="14" height={whole.h + 24} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-ink)"></rect>
+    </g>
+    <g data-k="faces" {...attrs(S.faces)}>
+      <line x1={whole.x0 + 6} y1={wy - whole.h / 2 - 12} x2={whole.x0 + 6} y2={wy + whole.h / 2 + 12} stroke="var(--rd-accent)" stroke-width="4"></line>
+      <line x1={whole.x1 - 6} y1={wy - whole.h / 2 - 12} x2={whole.x1 - 6} y2={wy + whole.h / 2 + 12} stroke="var(--rd-accent)" stroke-width="4"></line>
+    </g>
+    <path d={`M${whole.x0},${wy + 36} L${whole.x1},${wy + 36}`} stroke="var(--rd-ink)" stroke-width="1"></path>
+    <text data-k="lenLab" x={(whole.x0 + whole.x1) / 2} y={wy + 52} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.lenLab)}>{S.lenLab.text}</text>
+    <g data-k="plan" {...attrs(S.plan)}>
+      <text x={whole.x0} y={wy + 86} font-size="11.5" fill="var(--rd-accent)">cut the tube {(welds * s).toFixed(1)} mm long</text>
+      <text x={whole.x0} y={wy + 102} font-size="11.5" fill="var(--rd-ink)">machine the faces and the seal</text>
+      <text x={whole.x0} y={wy + 118} font-size="11.5" fill="var(--rd-ink)">grooves after welding</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The worked example of this page: the heavyweight test case of the 300 mm motor, with a {t} mm wall and a {angle}°
+    single-V girth weld at each flange. The section is to scale, so the {s.toFixed(1)} mm of shrinkage is drawn as it is;
+    in the whole case the movement is drawn larger. The shrinkage is Blodgett's empirical rule for steel butt welds.
+  </Fragment>
+</Explainer>
