@@ -5203,7 +5203,14 @@ export function torq(p: number[]): State {
   const hi = Fs.length ? Math.max(...Fs) : 0;
   let rd = '';
   if (k === 0) rd = `bolt 1 · ${tNow.toFixed(0)} N·m · ${torqF(0, f0).toFixed(1)} kN`;
-  else if (k === 1) rd = `30 bolts at ${(TORQ.T * fAll).toFixed(0)} N·m · ${lo.toFixed(1)} to ${hi.toFixed(1)} kN`;
+  else if (k === 1) {
+    // while the others are tightened, bolt 1 is already at full torque: give the range of the others
+    const rest = Fs.slice(1);
+    rd =
+      fAll < 1
+        ? `bolts 2 to 30 at ${(TORQ.T * fAll).toFixed(0)} N·m · ${(rest.length ? Math.min(...rest) : 0).toFixed(1)} to ${(rest.length ? Math.max(...rest) : 0).toFixed(1)} kN`
+        : `30 bolts at ${TORQ.T} N·m · ${lo.toFixed(1)} to ${hi.toFixed(1)} kN`;
+  }
   else if (k === 2) rd = `band ${md.lo.toFixed(1)} to ${md.hi.toFixed(1)} kN · separation MS +${md.msSep.toFixed(2)} · yield MS +${md.msYld.toFixed(2)}`;
   else rd = `μ ${(TORQ.mu + dmu).toFixed(3)} · ${lo.toFixed(1)} to ${hi.toFixed(1)} kN at the same 60 N·m`;
   s.rd = { text: rd };
