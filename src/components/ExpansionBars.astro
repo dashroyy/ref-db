@@ -16,8 +16,8 @@ const W = 320, L = 6, BW = 308, ROW = 30, MAX = 0.8; // bars to 0.8 mm; propella
   <p class="viz-title">Growth of a 300 mm diameter over 100 °C</p>
   <svg viewBox={`0 0 ${W} ${rows.length * ROW + 30}`} role="img" aria-labelledby="eb-desc" style="max-width: 400px; margin: 0 auto;">
     <desc id="eb-desc">
-      Bar chart of how much a 300 millimetre diameter grows over 100 degrees. Propellant is off the scale:
-      {rows.map((r) => `${r.name} ${growth(r.alpha).toFixed(2)} mm`).join('; ')}.
+      Bar chart of how much a 300 millimetre diameter grows over 100 degrees. Propellant is off the
+      scale: {rows.map((r) => `${r.name} ${growth(r.alpha).toFixed(2)} mm`).join('; ')}.
     </desc>
     {rows.map((r, i) => {
       const y = 8 + i * ROW, g = growth(r.alpha), off = g > MAX, w = (Math.min(g, MAX) / MAX) * BW;

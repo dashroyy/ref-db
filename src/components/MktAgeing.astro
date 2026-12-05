@@ -36,8 +36,8 @@ const steps = [
   <svg viewBox="0 0 860 340" role="img" aria-labelledby="mk-desc">
     <desc id="mk-desc">
       The temperature of a store through one day, read each 3 hours, from {log[cold]} to {log[hot]} degrees Celsius,
-      with a mean of {m.mean.toFixed(1)}. Below it, the rate of ageing of each 3 hours against a store held at the mean:
-      {m.rates[hot].toFixed(2)} times at {log[hot]} degrees and {m.rates[cold].toFixed(2)} times at {log[cold]} degrees.
+      with a mean of {m.mean.toFixed(1)}. Below it, the rate of ageing of each 3 hours against a store held at the
+      mean: {m.rates[hot].toFixed(2)} times at {log[hot]} degrees and {m.rates[cold].toFixed(2)} times at {log[cold]} degrees.
       At the right, the ageing added up through the day: the real store ages {m.total.toFixed(2)} days for each day of
       the store held at the mean. The mean kinetic temperature, {m.mkt.toFixed(1)} degrees, ages as much as the real
       store, and gives a life of {m.lifeMkt.toFixed(1)} years, not {m.lifeMean.toFixed(1)}.

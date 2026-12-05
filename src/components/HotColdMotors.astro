@@ -36,10 +36,10 @@ const steps = [
 <Explainer name="hotcold" title="Animation · why a hot motor sets MEOP" steps={steps}>
   <svg viewBox="0 0 860 334" role="img" aria-labelledby="hc-desc">
     <desc id="hc-desc">
-      Three chamber-pressure traces of the same motor. At {inp.tRef} degrees Celsius the peak is {nom.peak.toFixed(2)}
-      megapascals and the burn lasts {nom.time.toFixed(0)} seconds. At +{inp.tHot} degrees the peak is
-      {m.pHot.toFixed(2)} and the burn is {(100 * (1 - m.burnTimeHot)).toFixed(1)} percent shorter. At {inp.tCold}
-      degrees the peak is {m.pCold.toFixed(2)} and the burn is {(100 * (m.burnTimeCold - 1)).toFixed(1)} percent longer.
+      Three chamber-pressure traces of the same motor. At {inp.tRef} degrees Celsius the peak
+      is {nom.peak.toFixed(2)} megapascals and the burn lasts {nom.time.toFixed(0)} seconds. At +{inp.tHot} degrees the peak
+      is {m.pHot.toFixed(2)} and the burn is {(100 * (1 - m.burnTimeHot)).toFixed(1)} percent shorter.
+      At {inp.tCold} degrees the peak is {m.pCold.toFixed(2)} and the burn is {(100 * (m.burnTimeCold - 1)).toFixed(1)} percent longer.
       The area under each trace is the same. MEOP, {m.meop.toFixed(2)} megapascals, is the hot peak plus the
       manufacturing variations. On the low side, the cold motor peaks at only {m.pMin.toFixed(2)}.
     </desc>

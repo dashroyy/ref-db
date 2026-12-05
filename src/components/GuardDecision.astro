@@ -41,8 +41,8 @@ const steps = [
     <desc id="gb-desc">
       A plot of measured size against true size for {n} seal bores, with the tolerance of {lsl} to {usl} micrometres
       and the acceptance limits, and a decision table. With the process drifted to {drift} micrometres, simple
-      acceptance accepts {simple.fa} bad bores and rejects {simple.fr} good ones. Guarded acceptance accepts
-      {guarded.fa} bad bores and rejects {guarded.fr} good ones. With the process centred at {centre}, guarded
+      acceptance accepts {simple.fa} bad bores and rejects {simple.fr} good ones. Guarded acceptance
+      accepts {guarded.fa} bad bores and rejects {guarded.fr} good ones. With the process centred at {centre}, guarded
       acceptance gives {gbRisk(cGuard.risk.pfa)} of false accepts and {gbRisk(cGuard.risk.pfr)} of false rejects.
     </desc>
     <defs>
@@ -108,8 +108,8 @@ const steps = [
     <text data-k="qRej" x={mid(cx1, cx2)} y={cy1 + 70} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.qRej)}>{S.qRej.text}</text>
   </svg>
   <Fragment slot="caption">
-    The ⌀150 H8 seal bore of the worked example, measured with u<sub>c</sub> = {uc} µm. The drifted process (mean
-    {drift} µm, standard deviation {sd} µm) is for illustration only. The {n} bores are one random draw; the small
+    The ⌀150 H8 seal bore of the worked example, measured with u<sub>c</sub> = {uc} µm. The drifted process
+    (mean {drift} µm, standard deviation {sd} µm) is for illustration only. The {n} bores are one random draw; the small
     numbers are the exact risks for the process, from the same calculation as the calculator.
   </Fragment>
 </Explainer>
