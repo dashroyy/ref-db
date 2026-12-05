@@ -1,0 +1,111 @@
+---
+// Animation: how the threads of a nut share the load of a bolt. A spring model of the kind that Sopwith solved, set so
+// that the first of seven threads carries 38 %, as in the tests on a steel bolt and nut that Shigley gives. The first
+// thread carries the most, a longer nut does not change that, and only yielding spreads the load to all the threads.
+// State: share() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { SHARE, share, sharePlot, threadLoads, attrs } from '../lib/explainers';
+
+const S = share([1, 1, 1, 1]);
+const { n0, n1, nx, pitch, by, h, bw } = SHARE;
+const X = sharePlot.X;
+const s7 = threadLoads(n0, 1).f;
+const s12 = threadLoads(n1, 1).f;
+const more = s12.slice(n0).reduce((a, b) => a + b, 0);
+const firstYield = 1 / s12[0] / n1; // the part of the stripping load at which the first thread yields
+const pc = (x: number, dp = 0) => (100 * x).toFixed(dp);
+const steps = [
+  {
+    ms: SHARE.ms[0],
+    html: `<b>The first thread carries the most.</b> Under load, the bolt stretches and the nut is compressed. They move most against each other at the first engaged thread, next to the joint face, so that thread takes the most load. In tests on a steel bolt and nut, the first thread carried 38 % of the load, the second 25 % and the third 18 %, and the seventh none (Shigley). The bars are a spring model set to the 38 %: it gives ${pc(s7[1])} % and ${pc(s7[2])} % on the next two threads, and ${pc(s7[6], 1)} % on the seventh.`,
+  },
+  {
+    ms: SHARE.ms[1],
+    html: `<b>Each load cycle goes through the first thread.</b> In service, the threads stay elastic, so each cycle divides in the same way: ${pc(s7[0])} % of it goes to the first thread. The root of that thread has the highest stress in the bolt, and bolts usually break there in fatigue.`,
+  },
+  {
+    ms: SHARE.ms[2],
+    html: `<b>A longer nut does not unload it.</b> Five more threads take only ${pc(more, 1)} % of the load together, and the first thread still carries ${pc(s12[0], 1)} %. The load goes into the nut over the first few threads, before it gets to the new ones.`,
+  },
+  {
+    ms: SHARE.ms[3],
+    html: `<b>At stripping, all the threads share.</b> As the load increases, the first thread yields at ${pc(firstYield)} % of the stripping load and passes load to the next. The others follow, and at the stripping load all twelve carry the same. This is what the stripping formula assumes. Thus a longer engagement adds static strength until the bolt is the weak link, but it does not help fatigue: for that, use rolled threads.`,
+  },
+];
+// the half section: the joint and the nut above the bolt, with the axis of the bolt at the bottom
+const top = 200, nRoot = 230, nCrest = 242, bCrest = 234, bRoot = 246, axis = 300;
+const tooth = (c: number, base: number, tip: number) => `M${c - 15},${base} L${c - 4},${tip} L${c + 4},${tip} L${c + 15},${base} Z`;
+const nutA = Array.from({ length: n0 }, (_, i) => tooth(X(i), nRoot, nCrest)).join(' ');
+const nutB = Array.from({ length: n1 - n0 }, (_, i) => tooth(X(n0 + i), nRoot, nCrest)).join(' ');
+const boltTeeth = Array.from({ length: 16 }, (_, i) => tooth(nx + (i - 1) * pitch, bRoot, bCrest)).join(' ');
+const thread0 = nx - pitch - 15; // where the thread of the bolt starts
+const nutEnd = nx + n1 * pitch;
+const boltEnd = nutEnd + 2 * pitch + 16; // two pitches past the nut
+---
+
+<Explainer name="share" title="Animation · how the threads of a nut share the load" steps={steps}>
+  <svg viewBox="0 0 860 334" role="img" aria-labelledby="ts-desc">
+    <desc id="ts-desc">
+      A nut on a bolt in half section, with a bar above each engaged thread for the load that it carries. Under load,
+      the first thread, next to the joint face, carries {pc(s7[0])} percent of the load and the seventh {pc(s7[6], 1)}
+      percent. A load cycle goes mostly through the first thread, and its root is where fatigue cracks start. Five more
+      threads take only {pc(more, 1)} percent together. As the load increases to the stripping load, the threads yield
+      one after the other, until all twelve carry the same load.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the joint, the bolt and the nut -->
+    <rect x="40" y="140" width={nx - 40} height={nRoot - 140} fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-muted)"></rect>
+    <text x={(40 + nx) / 2} y="190" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">joint</text>
+    <rect x="24" y={bCrest} width={thread0 - 24} height={axis - bCrest} fill="var(--rd-steel)" fill-opacity="0.75"></rect>
+    <rect x={thread0} y={bRoot} width={boltEnd - thread0} height={axis - bRoot} fill="var(--rd-steel)" fill-opacity="0.75"></rect>
+    <path d={boltTeeth} fill="var(--rd-steel)" fill-opacity="0.75"></path>
+    <rect shape-rendering="crispEdges" x={nx} y={top} width={n0 * pitch} height={nRoot - top} fill="var(--rd-steel)" fill-opacity="0.5"></rect>
+    <path d={nutA} fill="var(--rd-steel)" fill-opacity="0.5"></path>
+    <g data-k="nutB" {...attrs(S.nutB)}>
+      <rect shape-rendering="crispEdges" x={nx + n0 * pitch} y={top} width={(n1 - n0) * pitch} height={nRoot - top} fill="var(--rd-steel)" fill-opacity="0.5"></rect>
+      <path d={nutB} fill="var(--rd-steel)" fill-opacity="0.5"></path>
+    </g>
+    <line x1="16" x2="846" y1={axis} y2={axis} stroke="var(--rd-muted)" stroke-dasharray="10 3 2 3"></line>
+    <text x={nx + 3 * pitch} y="220" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">nut</text>
+    <text x={nx + 3 * pitch} y="288" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">bolt</text>
+    <defs>
+      <marker id="ts-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-ink)"></path></marker>
+    </defs>
+    <line x1="150" x2="40" y1="282" y2="282" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#ts-a)"></line>
+    <text x="96" y="270" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">bolt load</text>
+
+    <!-- how far the bolt moves against the nut at each thread, drawn much larger -->
+    {Array.from({ length: n1 }, (_, i) => (
+      <line data-k={`rung${i}`} x1={X(i)} y1="210" y2="262" stroke-width="2" stroke-linecap="round" {...attrs(S[`rung${i}`])}></line>
+    ))}
+
+    <!-- the root of the first engaged thread -->
+    <circle data-k="glow" cx={X(0)} cy="247" r="9" fill="var(--rd-accent)" {...attrs(S.glow)}></circle>
+    <g data-k="glowLab" {...attrs(S.glowLab)}>
+      <line x1={X(0)} x2={X(0)} y1="258" y2="312" stroke="var(--rd-muted)"></line>
+      <text x="40" y="326" font-size="11.5" fill="var(--rd-accent)">the root of the first engaged thread: fatigue cracks start here</text>
+    </g>
+
+    <!-- the load on each thread -->
+    {Array.from({ length: n1 }, (_, i) => (
+      <rect data-k={`bar${i}`} x={X(i) - bw / 2} width={bw} {...attrs(S[`bar${i}`])}></rect>
+    ))}
+    {Array.from({ length: n1 }, (_, i) => (
+      <text data-k={`lab${i}`} x={X(i)} font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S[`lab${i}`])}>{S[`lab${i}`].text}</text>
+    ))}
+    <line x1={nx} x2={nutEnd} y1={by} y2={by} stroke="var(--rd-line)"></line>
+    <g data-k="cap" {...attrs(S.cap)}>
+      <line x1={nx + 4} x2={nutEnd - 4} y1={by - h} y2={by - h} stroke="var(--rd-accent)" stroke-dasharray="5 4"></line>
+      <text x={nx - 6} y={by - h + 4} font-size="11.5" text-anchor="end" fill="var(--rd-accent)">a thread yields</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    A spring model of a bolt in a nut: equal threads and linear springs, and each thread yields at one twelfth of the
+    stripping load. It is set so that the first of seven threads carries 38 %, as in the tests on a steel bolt and nut
+    that Shigley gives. The shares are for illustration only: an aluminium part or an insert shares the load differently.
+    The tilted lines show how far the bolt moves against the nut at each thread, drawn much larger.
+  </Fragment>
+</Explainer>

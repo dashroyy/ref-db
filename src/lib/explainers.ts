@@ -15,6 +15,8 @@ import { plasticTable, rambergOsgoodStress } from './feacards.ts';
 import { EXAMPLE_FIRING, rampOvershoot, series, standFrequency, syntheticFiring } from './firing.ts';
 import { areaPressureRatio, burnWithFlaws, crackMargin, criticalCrack, openingStress, type Flaw, type FlawBurn } from './grainflaws.ts';
 import { transverseShrinkage, vGrooveArea } from './weld.ts';
+import { bondMargin, grainEnd } from './bondline.ts';
+import { radialGrowth, seatWallFor, squeezeAtPressure } from './sealing.ts';
 
 export { attrs };
 
@@ -5414,4 +5416,352 @@ export function rays(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays };
+// ---------------------------------------------------------------------------------------------------------------------
+// 50. The first thread carries the most, and a longer nut does not change that (joints/threads)
+// ---------------------------------------------------------------------------------------------------------------------
+// A spring model of a bolt in a nut, of the kind that Sopwith (1948) solved: the bolt and the nut are elastic bars,
+// joined at each thread by a spring. Between threads i and i + 1 the bolt carries F − S(i) in tension and the nut carries
+// it in compression, with S(i) the load on threads 1 to i, so the deflection of the threads falls away from the joint
+// face: δ(i + 1) = δ(i) − β²·(F − S(i)). The loads are in units of c, the load at which one thread yields, and the
+// deflections in units of c/k, with k the stiffness of one thread. β² is set so that the first of seven threads carries
+// 38 %, as in the tests on a steel bolt and nut that Shigley gives (38, 25 and 18 % on the first three threads, and none
+// on the seventh). Each thread is elastic, then perfectly plastic at c, so the threads strip together at N·c: the uniform
+// shear of the stripping formula of the page. For illustration only.
+export const SHARE = {
+  ms: [4200, 4800, 4400, 5200],
+  n0: 7,
+  n1: 12,
+  b2: 0.2309, // β²: 38.0 % on the first of seven threads
+  Fs: 2, // the load in service, c
+  dF: 0.5, // the load cycle in service, c
+  cycles: 3,
+  nx: 170, // px: the joint face of the nut
+  pitch: 46, // px
+  by: 192, // px: the base of the bars
+  h: 110, // px for a load of c
+  bw: 24, // px: the width of a bar
+  tick: 14, // px of drawn movement for each c/k of thread deflection
+  tickMax: 2.2, // c/k: the largest movement drawn
+};
+export type ThreadLoads = { f: number[]; d: number[] };
+/** The loads (units of c) and the deflections (units of c/k) of n threads under the bolt load F, each yielding at cap. */
+export function threadLoads(n: number, F: number, cap = Infinity): ThreadLoads {
+  const Fc = Math.min(F, n * cap * (1 - 1e-5));
+  const run = (d1: number) => {
+    const f: number[] = [];
+    const d: number[] = [];
+    let di = d1;
+    let S = 0;
+    for (let i = 0; i < n; i++) {
+      const fi = Math.min(Math.max(di, 0), cap);
+      f.push(fi);
+      d.push(Math.max(di, 0));
+      S += fi;
+      di -= SHARE.b2 * (Fc - S);
+    }
+    return { f, d, S };
+  };
+  let lo = 0;
+  let hi = (1 + SHARE.b2 * n) * Fc + 1;
+  for (let it = 0; it < 60; it++) {
+    const m = (lo + hi) / 2;
+    if (run(m).S > Fc) hi = m;
+    else lo = m;
+  }
+  const { f, d } = run((lo + hi) / 2);
+  return { f, d };
+}
+const thrX = (i: number) => SHARE.nx + (i + 0.5) * SHARE.pitch;
+export const sharePlot = { X: thrX };
+const THS_TEXT = ['The first thread carries the most', 'Each load cycle goes through the first thread', 'A longer nut does not unload it', 'At stripping, all the threads share'];
+const shPct = (x: number) => (x >= 0.0995 ? (100 * x).toFixed(0) : (100 * x).toFixed(1));
+
+export function share(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { n0, n1, Fs, dF, cycles, by, h, tick, tickMax } = SHARE;
+  let F = Fs; // the bolt load, c
+  if (k === 0) F = Fs * ease(seg(u, 0.05, 0.6));
+  else if (k === 1) F = Fs + (dF * (1 - Math.cos(2 * Math.PI * cycles * seg(u, 0.05, 0.95)))) / 2;
+  else if (k === 3) F = lerp(Fs, n1, ease(seg(u, 0.08, 0.92)));
+  const v = k < 2 ? 0 : k === 2 ? ease(seg(u, 0.1, 0.6)) : 1; // 0: seven threads, 1: twelve
+  const yielding = k === 3;
+  const a = threadLoads(n0, F);
+  const b = threadLoads(n1, F, yielding ? 1 : Infinity);
+  const s: State = { stat: { text: THS_TEXT[k] } };
+  let ny = 0;
+  let f0 = 0;
+  for (let i = 0; i < n1; i++) {
+    const f = lerp(i < n0 ? a.f[i] : 0, b.f[i], v);
+    const d = lerp(i < n0 ? a.d[i] : 0, b.d[i], v);
+    if (i === 0) f0 = f;
+    const yld = yielding && b.f[i] >= 0.999;
+    if (yld) ny++;
+    const on = i < n0 ? 1 : v;
+    const H = f * h;
+    s[`bar${i}`] = { y: r2(by - H), height: r2(H), fill: yld ? 'var(--rd-accent)' : 'var(--rd-blue)', opacity: r2(on) };
+    s[`lab${i}`] = { text: F > 0 ? `${shPct(f / F)} %` : '', y: r2(by - H - 6), opacity: r2(F > 0.05 ? on : 0) };
+    s[`rung${i}`] = { x2: r2(thrX(i) - Math.min(d, tickMax) * tick), stroke: yld ? 'var(--rd-accent)' : 'var(--rd-ink)', opacity: r2(on) };
+  }
+  s.nutB = { opacity: r2(v) };
+  const w = k === 1 ? (F - Fs) / dF : 0;
+  s.glow = { opacity: r2(k === 0 ? 0 : k === 1 ? 0.25 + 0.75 * w : 0.5) };
+  s.glowLab = { opacity: r2(k === 0 ? 0 : k === 1 ? seg(u, 0.05, 0.25) : 1) };
+  s.cap = { opacity: r2(k === 3 ? seg(u, 0, 0.12) : 0) };
+  const u7 = threadLoads(n0, 1).f;
+  let rd = '';
+  if (k === 0) rd = `thread 1: ${(100 * u7[0]).toFixed(1)} % of the load · thread 7: ${(100 * u7[6]).toFixed(1)} %`;
+  else if (k === 1) rd = `each cycle: ${(100 * u7[0]).toFixed(0)} % to thread 1, ${(100 * u7[6]).toFixed(1)} % to thread 7`;
+  else if (k === 2) rd = `${Math.round(lerp(n0, n1, v))} threads · thread 1: ${((100 * f0) / F).toFixed(1)} % of the load`;
+  else rd = `load ${((100 * F) / n1).toFixed(0)} % of the stripping load · ${ny} of ${n1} threads yielded`;
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 51. A stress-relief flap lets the end of the grain move (motor/bondlines)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the page: the 300 mm HTPB grain (bore 100 mm, 980 mm long), stress-free at 60 °C and cooled to
+// −40 °C, with grainEnd() and bondMargin() of src/lib/bondline.ts. The criteria are the example's, for this example only:
+// a bond strength of 0.6 MPa in tension and 0.5 MPa in shear, a factor of 1.5, and a concentration of 3 where the bond
+// ends at the edge of the grain. Two half sections of the aft end, in the shapes of BondFlap.astro: on the left the bond
+// runs to the end of the grain, on the right the propellant is bonded to a flap. The movement of the end is linear in the
+// temperature drop, as in the model of the page. The movement and the gap are drawn about three times larger.
+export const FLAP = {
+  ms: [4400, 3800, 4400, 4600],
+  T0: 60, // °C: stress-free
+  T1: -40, // °C: the coldest
+  grain: { a: 50, b: 150, L: 980, E: 3.6, alphaP: 100e-6, alphaC: 12.3e-6, h: 3, Gb: 1.5 },
+  kt: 3,
+  st: 0.6, // MPa
+  ss: 0.5, // MPa
+  sf: 1.5,
+  U: 14, // local px: the end movement at −40 °C (3.55 mm at 1.35 px/mm, three times larger)
+  G: 12, // local px: the gap at the tip of the flap at −40 °C
+  s: 1.2, // the scale of the half sections
+  left: [-104, -6.4], // px: the translation of each half section
+  right: [316, -6.4],
+  t0: 0.05, // the root and the tip of the flap, on the curve of the dome
+  t1: 0.62,
+  TH: 6, // local px: the thickness of the flap
+  N: 20,
+  XL: 120, // local px: the left edge of a half section
+  bore: 204,
+  ramp: 196,
+};
+// the inner surface of the dome insulation, as in BondFlap.astro: a quadratic from the end of the cylinder to the boss
+const FQ = [
+  [236, 76],
+  [324, 80],
+  [372, 192],
+];
+const fqb = (t: number) => [0, 1].map((j) => (1 - t) ** 2 * FQ[0][j] + 2 * (1 - t) * t * FQ[1][j] + t * t * FQ[2][j]);
+/** A point at the distance d inside the dome insulation, at the parameter t of its curve (local px). */
+const foff = (t: number, d: number) => {
+  const dx = 2 * (1 - t) * (FQ[1][0] - FQ[0][0]) + 2 * t * (FQ[2][0] - FQ[1][0]);
+  const dy = 2 * (1 - t) * (FQ[1][1] - FQ[0][1]) + 2 * t * (FQ[2][1] - FQ[1][1]);
+  const l = Math.hypot(dx, dy);
+  const b = fqb(t);
+  return [b[0] - (dy / l) * d, b[1] + (dx / l) * d];
+};
+export const flapPoint = foff;
+const fpt = (q: number[]) => `${r2(q[0])},${r2(q[1])}`;
+const flTs = (a: number, b: number) => Array.from({ length: FLAP.N + 1 }, (_, i) => a + ((b - a) * i) / FLAP.N);
+/** The paths that do not move: the case, the insulation, the root of the flap, and the liner of the left section. */
+export const flapStatic = {
+  caseUp: `M${FLAP.XL},60 L236,60 Q338,62 392,188 L404,188 L404,234 L386,234 L386,196 Q330,68 236,67 L${FLAP.XL},67 Z`,
+  insul: `M${FLAP.XL},67 L236,67 Q330,68 386,196 L372,196 Q324,80 236,76 L${FLAP.XL},76 Z`,
+  ramp: `M${FLAP.ramp},76 L${fpt(fqb(FLAP.t0))} L${fpt(foff(FLAP.t0, FLAP.TH))} L${FLAP.ramp},77 Z`,
+  linerL: `M${FLAP.XL},77 L236,77 L${flTs(0, FLAP.t1)
+    .map((t) => fpt(foff(t, 1)))
+    .join(' L')}`,
+};
+export type FlapModel = { eps: number; uEnd: number; len: number; sigma: number; tau: number; msCyl: number; msT: number; msS: number };
+let flCache: FlapModel | null = null;
+export const flapModel = (): FlapModel => {
+  if (flCache) return flCache;
+  const g = grainEnd({ ...FLAP.grain, dT: FLAP.T1 - FLAP.T0 });
+  flCache = {
+    eps: Math.abs(g.eps),
+    uEnd: g.uEnd,
+    len: g.len,
+    sigma: g.sigmaR,
+    tau: g.tauEnd,
+    msCyl: bondMargin(g.sigmaR, 1, FLAP.st, FLAP.sf),
+    msT: bondMargin(g.sigmaR, FLAP.kt, FLAP.st, FLAP.sf),
+    msS: bondMargin(g.tauEnd, FLAP.kt, FLAP.ss, FLAP.sf),
+  };
+  return flCache;
+};
+const degC = (T: number) => {
+  const r = Math.round(T);
+  return `${r < 0 ? '−' : ''}${Math.abs(r)} °C`;
+};
+const FL_TEXT = ['Cooled, the grain shrinks more than the case', 'It passes in the cylinder, fails at the end', 'A flap lets the end of the grain move', 'Size the flap, and check it cold'];
+
+export function flap(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const m = flapModel();
+  const { t0, t1, TH, N, XL, bore, ramp } = FLAP;
+  const cool = (w: number) => ease(seg(w, 0.1, 0.85));
+  const fL = k === 0 ? cool(u) : 1; // the left motor: 0 at 60 °C, 1 at −40 °C
+  const fR = k < 2 ? 0 : k === 2 ? cool(u) : 1;
+  const foot0 = foff(t1, TH)[0] - 46; // where the end face meets the bore, free of stress
+  // left: the bond runs to the end of the grain, so the end face turns about the edge of the bond
+  const term = foff(t1, 2);
+  const footL = [foot0 - FLAP.U * fL, bore];
+  const propL = `M${XL},78 L${flTs(0, t1)
+    .map((t) => fpt(foff(t, 2)))
+    .join(' L')} L${fpt(footL)} L${XL},${bore} Z`;
+  // right: the flap opens about its root, and the end of the grain moves with it
+  const G = FLAP.G * fR;
+  const ts = flTs(t0, t1);
+  const gapAt = (t: number) => (G * (t - t0)) / (t1 - t0);
+  const out = ts.map((t) => foff(t, gapAt(t)));
+  const inn = ts.map((t) => foff(t, gapAt(t) + TH));
+  const footR = [foot0 - FLAP.U * fR, bore];
+  const gapD = `M${ts.map((t) => fpt(fqb(t))).join(' L')} L${[...out].reverse().map(fpt).join(' L')} Z`;
+  const gasOn = k === 3 ? ease(seg(u, 0.05, 0.35)) : 0;
+  const s: State = {
+    stat: { text: FL_TEXT[k] },
+    panelL: { opacity: r2(k === 3 ? 1 - 0.55 * ease(seg(u, 0, 0.3)) : 1) },
+    panelR: { opacity: r2(k < 2 ? 0.4 : k === 2 ? 0.4 + 0.6 * ease(seg(u, 0, 0.12)) : 1) },
+    tL: { text: degC(lerp(FLAP.T0, FLAP.T1, fL)) },
+    tR: { text: degC(lerp(FLAP.T0, FLAP.T1, fR)) },
+    propL: { d: propL },
+    endL: { d: `M${fpt(term)} L${fpt(footL)}` },
+    glowL: { r: r2(3 + 7 * fL), opacity: r2(0.15 + 0.7 * fL) },
+    shrinkL: { opacity: r2(k === 0 ? seg(u, 0.15, 0.35) : 1) },
+    cylLab: { opacity: r2(k === 1 ? seg(u, 0.05, 0.25) : k > 1 ? 1 : 0) },
+    endLab: { opacity: r2(k === 1 ? seg(u, 0.3, 0.5) : k > 1 ? 1 : 0) },
+    propR: { d: `M${XL},78 L${ramp},78 L${inn.map(fpt).join(' L')} L${fpt(footR)} L${XL},${bore} Z` },
+    flapR: { d: `M${out.map(fpt).join(' L')} L${[...inn].reverse().map(fpt).join(' L')} Z` },
+    gapR: { d: gapD, opacity: fR > 0.02 ? 1 : 0 },
+    gasR: { d: gapD, opacity: r2(0.85 * gasOn) },
+    linerR: { d: `M${XL},77 L${ramp},77 L${inn.map(fpt).join(' L')}` },
+    endR: { d: `M${fpt(inn[N])} L${fpt(footR)}` },
+    shrinkR: { opacity: r2(k === 2 ? seg(u, 0.15, 0.35) : k > 2 ? 1 : 0) },
+    root: { opacity: r2(k === 2 ? seg(u, 0.6, 0.8) : k > 2 ? 1 : 0) },
+    rootLab: { opacity: r2(k === 2 ? seg(u, 0.65, 0.85) : k > 2 ? 1 : 0) },
+    gasLab: { opacity: r2(gasOn) },
+  };
+  let rd = '';
+  if (k === 0) rd = `${degC(lerp(FLAP.T0, FLAP.T1, fL))} · the end of the grain moves ${(m.uEnd * fL).toFixed(2)} mm`;
+  else if (k === 1) rd = `−40 °C · end of the bond: MS ${lkSign(m.msT, 2)} tension, ${lkSign(m.msS, 2)} shear`;
+  else if (k === 2) rd = `${degC(lerp(FLAP.T0, FLAP.T1, fR))} · the flap opens, and the bond ends in rubber`;
+  else rd = 'ignition: gas fills the gap';
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 52. The seal sets the thickness of the joint ring, not the strength (motor/closures)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of seals/sealing-strategy: the aft closure of the 300 mm D6AC case seals on a radial O-ring with a
+// 5.33 mm section and a minimum squeeze of 10.7 % (cold, after compression set). MEOP is 10 MPa, and the spigot grows by
+// 0.02 mm. The case grows by radialGrowth() of src/lib/sealing.ts, the squeeze is squeezeAtPressure(), and the wall that
+// keeps the 10 % minimum of the example is seatWallFor(). The gland and the walls are drawn to scale, at 9 px/mm; the
+// width of the groove and the clearance at the land are illustrative.
+export const SEAT = {
+  ms: [4800, 4800, 4800, 4400],
+  meop: 10, // MPa
+  r: 150, // mm
+  E: 205000, // MPa
+  nu: 0.3,
+  cs: 5.33, // mm: the section of the ring
+  smin: 0.107,
+  mate: 0.02, // mm: the growth of the spigot at MEOP
+  floor: 0.1,
+  membrane: 1.37, // mm
+  mid: 10, // mm
+  ring: 16.5, // mm: the forging
+  px: 9, // px per mm
+  gx: [190, 253.9], // px: the walls of the groove, 7.1 mm apart
+  yg: 296, // px: the bottom of the groove
+  clear: 0.25, // mm: the clearance at the land
+  plot: { x0: 480, x1: 830, y0: 290, y1: 78, sMax: 12 },
+};
+/** The walls of the first three steps: the membrane, a 10 mm joint ring, and the wall that keeps the minimum squeeze. */
+export const seatWalls = () => [SEAT.membrane, SEAT.mid, seatWallFor(SEAT.meop, SEAT.r, SEAT.E, SEAT.nu, SEAT.cs, SEAT.smin, SEAT.floor, SEAT.mate)];
+/** How far the gland opens (mm) at the pressure p (MPa) with the wall t (mm): the case grows, and the spigot a little. */
+export const seatGap = (p: number, t: number) => radialGrowth(p, SEAT.r, t, SEAT.E, SEAT.nu) - (SEAT.mate * p) / SEAT.meop;
+export const seatSqueeze = (p: number, t: number) => squeezeAtPressure(SEAT.cs, SEAT.smin, seatGap(p, t));
+/** The pressure (MPa) at which the squeeze is gone. */
+export const seatZero = (t: number) => (SEAT.cs * SEAT.smin * SEAT.meop) / seatGap(SEAT.meop, t);
+const seX = (pr: number) => SEAT.plot.x0 + (pr / SEAT.meop) * (SEAT.plot.x1 - SEAT.plot.x0);
+const seY = (pc: number) => SEAT.plot.y0 - (pc / SEAT.plot.sMax) * (SEAT.plot.y0 - SEAT.plot.y1);
+export const seatPlot = { X: seX, Y: seY };
+const SE_TEXT = ['A bore seal in the membrane leaks', 'A 10 mm joint ring: not enough', 'The wall that keeps 10 % at MEOP', 'The seal sets the thickness, not the strength'];
+const seHoop = (t: number) => (SEAT.meop * SEAT.r) / t;
+const seWall = (t: number) => (t < 2 ? t.toFixed(2) : Math.abs(t - Math.round(t)) < 1e-9 ? String(Math.round(t)) : t.toFixed(1));
+
+export function seat(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const walls = seatWalls();
+  const { meop, px, gx, yg, cs, smin, floor } = SEAT;
+  let t = walls[0];
+  let P = 0;
+  let up = 0; // the pressure on the line of this step
+  if (k === 0) {
+    up = meop * ease(seg(u, 0.1, 0.9));
+    P = up;
+  } else if (k < 3) {
+    up = meop * ease(seg(u, 0.34, 0.92));
+    P = meop * (1 - ease(seg(u, 0, 0.12))) + up;
+    t = lerp(walls[k - 1], walls[k], ease(seg(u, 0.14, 0.32)));
+  } else {
+    P = meop;
+    t = lerp(walls[2], SEAT.ring, ease(seg(u, 0.05, 0.3)));
+  }
+  const gap = seatGap(P, t);
+  const sq = seatSqueeze(P, t);
+  const Yb0 = yg - cs * (1 - smin) * px;
+  const Yb = Yb0 - gap * px; // the bore of the case moves out
+  const Yland = Yb0 + SEAT.clear * px;
+  const hm = Math.min(cs, cs * (1 - smin) + gap); // mm: the height of the ring section
+  const ry = (hm * px) / 2;
+  const rx = ((cs * cs) / hm) * (px / 2);
+  const cx = gx[1] - rx - 0.6;
+  const leakOn = clamp01(-sq * 200);
+  const leakY = (Yb + yg - 2 * ry) / 2;
+  const s: State = {
+    stat: { text: SE_TEXT[k] },
+    wall: { y: r2(Yb - t * px), height: r2(t * px) },
+    wallLab: { text: k < 3 ? `case wall ${seWall(t)} mm` : `joint ring ${t.toFixed(1)} mm: ${seHoop(t).toFixed(0)} MPa at MEOP`, y: r2(Yb - t * px - 7) },
+    ring: { cx: r2(cx), cy: r2(yg - ry), rx: r2(rx), ry: r2(ry) },
+    gas: {
+      d: `M30,${r2(Yb)} L${r2(cx)},${r2(Yb)} L${r2(cx)},${yg} L${gx[0]},${yg} L${gx[0]},${r2(Yland)} L30,${r2(Yland)} Z`,
+      opacity: r2(P > 0.01 ? 0.25 + (0.45 * P) / meop : 0),
+    },
+    leak: { x1: r2(cx - rx), y1: r2(leakY), y2: r2(leakY), opacity: r2(leakOn) },
+    leakLab: { y: r2(leakY + 4), opacity: r2(leakOn) },
+    sqLab: { text: sq > 0 ? `squeeze ${(100 * sq).toFixed(1)} %` : 'no squeeze: it leaks', fill: sq >= floor - 1e-6 ? 'var(--rd-ink)' : 'var(--rd-accent)' },
+    dot: {
+      cx: r2(seX(P)),
+      cy: r2(seY(100 * Math.max(sq, 0))),
+      fill: sq <= 0 ? 'var(--rd-hot)' : sq >= floor - 1e-6 ? 'var(--rd-ok)' : 'var(--rd-accent)',
+    },
+  };
+  const ends = [seatZero(walls[0]), meop, meop];
+  const pc = (pr: number, j: number) => 100 * seatSqueeze(pr, walls[j]);
+  for (let j = 0; j < 3; j++) {
+    const to = j < k || k === 3 ? ends[j] : j === k ? Math.min(up, ends[j]) : 0;
+    s[`line${j}`] = { d: `M${r2(seX(0))},${r2(seY(pc(0, j)))} L${r2(seX(to))},${r2(seY(pc(to, j)))}` };
+    s[`lab${j}`] = { opacity: r2(j < k || k === 3 ? 1 : j === k ? clamp01((up - (ends[j] - 0.6)) / 0.6) : 0) };
+  }
+  s.zero = { opacity: k > 0 || up >= ends[0] ? 1 : 0 };
+  s.lab0a = { text: k < 3 ? `${seWall(walls[0])} mm wall:` : `${seWall(walls[0])} mm: ${seHoop(walls[0]).toFixed(0)} MPa` };
+  s.lab1.text = k < 3 ? `${seWall(walls[1])} mm: ${pc(meop, 1).toFixed(1)} %` : `${seWall(walls[1])} mm: ${pc(meop, 1).toFixed(1)} % · ${seHoop(walls[1]).toFixed(0)} MPa`;
+  s.lab2.text = k < 3 ? `${seWall(walls[2])} mm: ${pc(meop, 2).toFixed(1)} %` : `${seWall(walls[2])} mm: ${pc(meop, 2).toFixed(1)} % · ${seHoop(walls[2]).toFixed(0)} MPa`;
+  s.rd = {
+    text:
+      k < 3
+        ? `${seWall(t)} mm wall · ${P.toFixed(1)} MPa · the gland opens ${gap.toFixed(3)} mm · ${sq > 0 ? `squeeze ${(100 * sq).toFixed(1)} %` : 'no squeeze'}`
+        : `at MEOP: membrane ${seHoop(walls[0]).toFixed(0)} MPa · joint ring ${seHoop(SEAT.ring).toFixed(0)} MPa`,
+  };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat };

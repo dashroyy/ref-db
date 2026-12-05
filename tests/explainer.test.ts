@@ -29,6 +29,7 @@ import { webOf } from '../src/lib/massprops.ts';
 import { CLOSURE_HOLES } from '../src/lib/datums.ts';
 import { TORQ, GIRTH, RAYS, torq, girth, rays, torqModel, torqF, tqPreload, girthModel, girthHub, raysContrast, raysLimit, raysFlaw } from '../src/lib/explainers.ts';
 import { THREADS, torquePreload, boltStiffness, memberStiffness } from '../src/lib/bolts.ts';
+import { SHARE, FLAP, SEAT, share, flap, seat, threadLoads, flapModel, seatWalls, seatGap, seatSqueeze, seatZero } from '../src/lib/explainers.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -77,6 +78,9 @@ const MS = {
   torq: TORQ.ms,
   girth: GIRTH.ms,
   rays: RAYS.ms,
+  share: SHARE.ms,
+  flap: FLAP.ms,
+  seat: SEAT.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -125,6 +129,9 @@ const FILES = {
   torq: 'PreloadBand',
   girth: 'GirthShrink',
   rays: 'RayAngle',
+  share: 'ThreadShare',
+  flap: 'ReliefFlap',
+  seat: 'SealSeat',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1229,4 +1236,72 @@ test('rays: a planar flaw shows only when the beam runs near it, and the side wa
   let shown = 0;
   for (let i = 0; i <= 100; i++) if (rays([1, 1, i / 100, 0]).seen.text === 'seen') shown++;
   assert.ok(shown > 0 && shown < 25, `shown ${shown}`);
+});
+
+test('share: the first of seven threads carries 38 %, a longer nut does not change that, and at stripping all share', () => {
+  const s7 = threadLoads(7, 1).f;
+  assert.equal((100 * s7[0]).toFixed(1), '38.0');
+  assert.ok(s7[6] < 0.05, 'the seventh thread carries almost nothing');
+  assert.ok(Math.abs(s7.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  // elastic: the shares do not depend on the load
+  threadLoads(7, 3.7).f.forEach((f, i) => assert.ok(Math.abs(f / 3.7 - s7[i]) < 1e-9));
+  const s12 = threadLoads(12, 1).f;
+  assert.equal((100 * s12[0]).toFixed(1), '37.9');
+  assert.equal((100 * s12.slice(7).reduce((a, b) => a + b, 0)).toFixed(1), '3.5');
+  // the first thread yields at 22 % of the stripping load of twelve threads
+  assert.equal((100 / s12[0] / 12).toFixed(0), '22');
+  // at the stripping load every thread carries the same load: the uniform shear of the formula of the page
+  threadLoads(12, 12, 1).f.forEach((f) => assert.ok(f > 0.999));
+  const end = share([1, 1, 1, 1]);
+  assert.equal(end.rd.text, 'load 100 % of the stripping load · 12 of 12 threads yielded');
+  assert.equal(end.lab0.text, '8.3 %');
+  assert.equal(share([1, 1, 1, 0]).lab0.text, '38 %');
+  assert.equal(share([1, 1, 1, 0]).rd.text, '12 threads · thread 1: 37.9 % of the load');
+});
+
+test('flap: the worked example of the bondlines page, and an end face that turns about the edge of the bond', () => {
+  const m = flapModel();
+  assert.equal((100 * m.eps).toFixed(2), '2.19');
+  assert.equal(m.uEnd.toFixed(2), '3.55');
+  assert.equal(m.len.toFixed(0), '163');
+  assert.equal(m.tau.toFixed(3), '0.129');
+  assert.equal(m.sigma.toFixed(2), '0.25');
+  assert.equal((FLAP.kt * m.sigma).toFixed(2), '0.76');
+  assert.equal((FLAP.kt * m.tau).toFixed(2), '0.39');
+  assert.equal(m.msCyl.toFixed(2), '0.58');
+  assert.equal(m.msT.toFixed(2), '-0.47');
+  assert.equal(m.msS.toFixed(2), '-0.14');
+  assert.equal(flap([1, 0.5, 0, 0]).rd.text, '−40 °C · end of the bond: MS −0.47 tension, −0.14 shear');
+  // on the left the end face turns about the edge of the bond; on the right the flap opens and the whole end moves
+  const pts = (d: string) => [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((x) => [Number(x[1]), Number(x[2])]);
+  const warm = flap([0, 0, 0, 0]);
+  const cold = flap([1, 1, 1, 1]);
+  const [a0, b0] = pts(warm.endL.d as string);
+  const [a1, b1] = pts(cold.endL.d as string);
+  assert.deepEqual(a0, a1);
+  assert.ok(Math.abs(b0[0] - b1[0] - FLAP.U) < 0.011);
+  const [c0, d0] = pts(warm.endR.d as string);
+  const [c1, d1] = pts(cold.endR.d as string);
+  assert.ok(Math.abs(Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) - FLAP.G) < 0.02, 'the tip of the flap moves out by the gap');
+  assert.ok(Math.abs(d0[0] - d1[0] - FLAP.U) < 0.011);
+});
+
+test('seat: the worked example of the sealing page, and a joint ring that the seal sets', () => {
+  const W = seatWalls();
+  assert.equal(W[2].toFixed(1), '16.3');
+  assert.ok(seatSqueeze(SEAT.meop, W[0]) < 0);
+  assert.equal(seatZero(W[0]).toFixed(1), '8.6');
+  assert.equal(seatGap(SEAT.meop, W[0]).toFixed(2), '0.66');
+  assert.equal(seatGap(SEAT.meop, W[1]).toFixed(3), '0.073');
+  assert.equal((100 * seatSqueeze(SEAT.meop, W[1])).toFixed(1), '9.3');
+  assert.ok(Math.abs(seatSqueeze(SEAT.meop, W[2]) - SEAT.floor) < 1e-9);
+  assert.ok(seatSqueeze(SEAT.meop, SEAT.ring) > SEAT.floor);
+  // to scale: at MEOP in the membrane the ring is round again, and the gas gets past it
+  const m = seat([1, 0, 0, 0]);
+  assert.ok(Math.abs(num(m.ring.ry) - (SEAT.cs * SEAT.px) / 2) < 0.011);
+  assert.equal(m.sqLab.text, 'no squeeze: it leaks');
+  assert.equal(num(m.leak.opacity), 1);
+  assert.equal(seat([1, 1, 0, 0]).sqLab.text, 'squeeze 9.3 %');
+  assert.equal(seat([1, 1, 1, 0]).sqLab.text, 'squeeze 10.0 %');
+  assert.equal(seat([1, 1, 1, 1]).rd.text, 'at MEOP: membrane 1095 MPa · joint ring 91 MPa');
 });

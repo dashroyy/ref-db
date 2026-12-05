@@ -1,0 +1,117 @@
+---
+// Animation: a case-bonded grain cooled from 60 °C to −40 °C, with the bond running to the end of the grain and with a
+// stress-relief flap. The worked example of this page. State: flap() in src/lib/explainers.ts (grainEnd() and
+// bondMargin() of src/lib/bondline.ts); the shapes are those of BondFlap.astro.
+import Explainer from './Explainer.astro';
+import { FLAP, flap, flapModel, flapPoint, flapStatic, attrs } from '../lib/explainers';
+
+const S = flap([1, 1, 1, 1]);
+const m = flapModel();
+const { s, left, right, t0, t1, TH, G } = FLAP;
+const tf = (o: number[]) => `translate(${o[0]} ${o[1]}) scale(${s})`;
+const at = (o: number[], q: number[]) => [o[0] + s * q[0], o[1] + s * q[1]];
+const ms = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}`;
+const term = flapPoint(t1, 2); // local: where the bond ends on the left
+const termS = at(left, term);
+const root = flapPoint(t0, TH / 2); // local: the root of the flap
+const rootS = at(right, root);
+const gapMid = at(right, flapPoint(0.5, (G * (0.5 - t0)) / (t1 - t0) / 2));
+const axisL = 262;
+const steps = [
+  {
+    ms: FLAP.ms[0],
+    html: `<b>Cooled, the grain shrinks more than the case.</b> Both motors cool from 60 °C, where the grain is free of stress, to −40 °C. Free to slide, the grain would shorten by ${(100 * m.eps).toFixed(2)} % against the case. The bond holds it, so the end of the grain moves only ${m.uEnd.toFixed(2)} mm, and the bond near the end takes the load. On the left, the bond runs to the end of the grain.`,
+  },
+  {
+    ms: FLAP.ms[1],
+    html: `<b>It passes in the cylinder, fails at the end.</b> In the cylinder, the bond carries ${m.sigma.toFixed(2)} MPa of radial tension: MS ${ms(m.msCyl)}. Where the bond ends, at the edge of the grain, the stress concentrates (by ${FLAP.kt} in this example): ${(FLAP.kt * m.sigma).toFixed(2)} MPa in tension and ${(FLAP.kt * m.tau).toFixed(2)} MPa in shear, MS ${ms(m.msT)} and ${ms(m.msS)}. The same bond fails at the end, by the concentration alone.`,
+  },
+  {
+    ms: FLAP.ms[2],
+    html: '<b>A flap lets the end of the grain move.</b> On the right, the propellant is bonded to a flap of insulation. A release layer keeps the flap off the dome, so the flap opens as the grain shrinks. The propellant takes the shrinkage as a movement, not as a stress, and the bond now ends at the root of the flap, in rubber.',
+  },
+  {
+    ms: FLAP.ms[3],
+    html: `<b>Size the flap, and check it cold.</b> At −40 °C the flap must open by ${m.uEnd.toFixed(2)} mm, plus the shrinkage of the propellant along the flap, without tearing at its root: give the root a large radius. At ignition, gas fills the gap, so the flap and the dome insulation must stand the heat. Radiography of the motor at a cold temperature shows whether each flap opened.`,
+  },
+];
+---
+
+<Explainer name="flap" title="Animation · the end of a cold grain, with and without a flap" steps={steps}>
+  <svg viewBox="0 0 860 334" role="img" aria-labelledby="rf-desc">
+    <desc id="rf-desc">
+      Two half sections through the aft end of a case-bonded motor, cooled from 60 to −40 degrees Celsius. On the left,
+      the bond runs to the end of the grain: the end face turns about the edge of the bond, and the stress there grows.
+      The bond passes in the cylinder, with a margin of {ms(m.msCyl)}, and fails at its end, with {ms(m.msT)}. On the
+      right, the propellant is bonded to a flap of insulation that is free of the dome: the flap opens, the end of the
+      grain moves, and the bond ends at the root of the flap, in rubber. At ignition, gas fills the gap behind the flap.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <defs>
+      <marker id="rf-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-ink)"></path></marker>
+    </defs>
+
+    <!-- left: the bond runs to the end of the grain -->
+    <g data-k="panelL" {...attrs(S.panelL)}>
+      <text x="40" y="46" font-size="12" fill="var(--rd-ink)">the bond runs to the end of the grain</text>
+      <text data-k="tL" x="388" y="46" font-size="12" text-anchor="end" fill="var(--rd-blue)">{S.tL.text}</text>
+      <g transform={tf(left)}>
+        <path d={flapStatic.caseUp} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-muted)"></path>
+        <path d={flapStatic.insul} fill="var(--rd-insul)" fill-opacity="0.9"></path>
+        <path data-k="propL" d={S.propL.d} fill="var(--rd-propellant)" fill-opacity="0.55"></path>
+        <path d={flapStatic.linerL} fill="none" stroke="var(--rd-ink)" stroke-width="1.6"></path>
+        <path data-k="endL" d={S.endL.d} fill="none" stroke="var(--rd-hot)" stroke-width="2.5"></path>
+        <circle data-k="glowL" cx={term[0]} cy={term[1]} fill="var(--rd-accent)" {...attrs(S.glowL)}></circle>
+        <line x1={FLAP.XL} x2="412" y1={axisL} y2={axisL} stroke="var(--rd-muted)" stroke-dasharray="10 3 2 3"></line>
+      </g>
+      <text x="70" y="214" font-size="11.5" fill="var(--rd-muted)">propellant</text>
+      <line data-k="shrinkL" x1="172" x2="112" y1="152" y2="152" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#rf-a)" {...attrs(S.shrinkL)}></line>
+      <g data-k="cylLab" {...attrs(S.cylLab)}>
+        <text x="48" y="112" font-size="11.5" fill="var(--rd-ink)" class="halo">in the cylinder: {m.sigma.toFixed(2)} MPa</text>
+        <text x="48" y="126" font-size="11.5" fill="var(--rd-ok)" class="halo">MS {ms(m.msCyl)}</text>
+      </g>
+      <g data-k="endLab" {...attrs(S.endLab)}>
+        <line x1="236" y1="170" x2={termS[0] - 7} y2={termS[1] + 6} stroke="var(--rd-muted)"></line>
+        <text x="232" y="182" font-size="11.5" text-anchor="end" fill="var(--rd-ink)" class="halo">end of the bond: {(FLAP.kt * m.sigma).toFixed(2)} MPa</text>
+        <text x="232" y="196" font-size="11.5" text-anchor="end" fill="var(--rd-accent)" class="halo">MS {ms(m.msT)}</text>
+      </g>
+    </g>
+
+    <!-- right: a stress-relief flap -->
+    <g data-k="panelR" {...attrs(S.panelR)}>
+      <text x="460" y="46" font-size="12" fill="var(--rd-ink)">a stress-relief flap</text>
+      <text data-k="tR" x="808" y="46" font-size="12" text-anchor="end" fill="var(--rd-blue)">{S.tR.text}</text>
+      <g transform={tf(right)}>
+        <path d={flapStatic.caseUp} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-muted)"></path>
+        <path d={flapStatic.insul} fill="var(--rd-insul)" fill-opacity="0.9"></path>
+        <path d={flapStatic.ramp} fill="var(--rd-insul)" fill-opacity="0.9"></path>
+        <path data-k="propR" d={S.propR.d} fill="var(--rd-propellant)" fill-opacity="0.55"></path>
+        <path data-k="gapR" d={S.gapR.d} fill="var(--rd-panel)" stroke="var(--rd-accent)" stroke-width="0.8" stroke-dasharray="3 2" {...attrs(S.gapR)}></path>
+        <path data-k="gasR" d={S.gasR.d} fill="var(--rd-hot)" {...attrs(S.gasR)}></path>
+        <path data-k="flapR" d={S.flapR.d} fill="var(--rd-insul)" stroke="var(--rd-ink)" stroke-width="0.7"></path>
+        <path data-k="linerR" d={S.linerR.d} fill="none" stroke="var(--rd-ink)" stroke-width="1.6"></path>
+        <path data-k="endR" d={S.endR.d} fill="none" stroke="var(--rd-hot)" stroke-width="2.5"></path>
+        <circle data-k="root" cx={root[0]} cy={root[1]} r="6" fill="none" stroke="var(--rd-ok)" stroke-width="2" {...attrs(S.root)}></circle>
+        <line x1={FLAP.XL} x2="412" y1={axisL} y2={axisL} stroke="var(--rd-muted)" stroke-dasharray="10 3 2 3"></line>
+      </g>
+      <text x="490" y="214" font-size="11.5" fill="var(--rd-muted)">propellant</text>
+      <line data-k="shrinkR" x1="592" x2="532" y1="152" y2="152" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#rf-a)" {...attrs(S.shrinkR)}></line>
+      <g data-k="rootLab" {...attrs(S.rootLab)}>
+        <line x1="600" y1="116" x2={rootS[0] - 4} y2={rootS[1] + 7} stroke="var(--rd-muted)"></line>
+        <text x="598" y="126" font-size="11.5" text-anchor="end" fill="var(--rd-ok)" class="halo">the bond ends here, in rubber</text>
+      </g>
+      <g data-k="gasLab" {...attrs(S.gasLab)}>
+        <line x1="724" y1="208" x2={gapMid[0] + 3} y2={gapMid[1] + 4} stroke="var(--rd-muted)"></line>
+        <text x="758" y="222" font-size="11.5" text-anchor="end" fill="var(--rd-hot)" class="halo">gas fills the gap</text>
+      </g>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The worked example of this page: the 300 mm HTPB grain, stress-free at 60 °C, with a bond strength of 0.6 MPa in
+    tension and 0.5 MPa in shear, a factor of 1.5, and a concentration of 3 where the bond ends at the edge of the grain,
+    for this example only. Half sections of the aft end; the movement of the grain and the gap are drawn about three
+    times larger.
+  </Fragment>
+</Explainer>

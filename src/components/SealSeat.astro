@@ -1,0 +1,102 @@
+---
+// Animation: why a bore seal sets the thickness of the joint ring. The case grows under pressure and opens the gland; a
+// seal in the membrane unloads, and a joint ring keeps the squeeze only when it is thick enough. The worked example of
+// seals/sealing-strategy. State: seat() in src/lib/explainers.ts (radialGrowth(), squeezeAtPressure() and seatWallFor()
+// of src/lib/sealing.ts).
+import Explainer from './Explainer.astro';
+import { SEAT, seat, seatGap, seatPlot, seatSqueeze, seatWalls, seatZero, attrs } from '../lib/explainers';
+import { radialGrowth } from '../lib/sealing';
+
+const S = seat([1, 1, 1, 1]);
+const W = seatWalls();
+const { meop, px, gx, yg, cs, smin, plot } = SEAT;
+const { X, Y } = seatPlot;
+const Yb0 = yg - cs * (1 - smin) * px;
+const Yland = Yb0 + SEAT.clear * px;
+const grow = (t: number) => radialGrowth(meop, SEAT.r, t, SEAT.E, SEAT.nu);
+const sqAt = (t: number) => 100 * seatSqueeze(meop, t);
+const hoop = (t: number) => (meop * SEAT.r) / t;
+const p0 = seatZero(W[0]);
+const steps = [
+  {
+    ms: SEAT.ms[0],
+    html: `<b>A bore seal in the membrane leaks.</b> The case wall is ${W[0]} mm, which is enough for the pressure. Under pressure, the case grows: at ${meop} MPa its radius is ${grow(W[0]).toFixed(2)} mm larger. The gland opens by ${seatGap(meop, W[0]).toFixed(2)} mm, but the ring is compressed by only ${(cs * smin).toFixed(2)} mm. At ${p0.toFixed(1)} MPa the squeeze is gone, and the seal leaks.`,
+  },
+  {
+    ms: SEAT.ms[1],
+    html: `<b>A 10 mm joint ring: close, but not enough.</b> A thick wall grows much less: ${grow(W[1]).toFixed(3)} mm at MEOP. The gland opens by ${seatGap(meop, W[1]).toFixed(3)} mm, and the squeeze falls from ${(100 * smin).toFixed(1)} % to ${sqAt(W[1]).toFixed(1)} %, which is less than the 10 % minimum.`,
+  },
+  {
+    ms: SEAT.ms[2],
+    html: `<b>The wall that keeps 10 % at MEOP is ${W[2].toFixed(1)} mm.</b> The growth falls as the wall gets thicker. At ${W[2].toFixed(1)} mm the gland opens by only ${seatGap(meop, W[2]).toFixed(3)} mm, and the squeeze stays at ${sqAt(W[2]).toFixed(1)} %. Thus the joint ring is a ${SEAT.ring} mm forging.`,
+  },
+  {
+    ms: SEAT.ms[3],
+    html: `<b>The seal sets the thickness, not the strength.</b> At MEOP, the ${W[0]} mm membrane works at ${hoop(W[0]).toFixed(0)} MPa, and the ${SEAT.ring} mm joint ring at only ${hoop(SEAT.ring).toFixed(0)} MPa. Some hundred grams of ring make the seal work, and the same ring carries the lock-ring groove with a large margin. Size the seat of a bore seal for the squeeze at MEOP, with the ring cold and after compression set.`,
+  },
+];
+const spigot = `M30,${Yland} L${gx[0]},${Yland} L${gx[0]},${yg} L${gx[1]},${yg} L${gx[1]},${Yland} L400,${Yland} L400,326 L30,326 Z`;
+---
+
+<Explainer name="seat" title="Animation · why the seal sets the thickness of the joint ring" steps={steps}>
+  <svg viewBox="0 0 860 334" role="img" aria-labelledby="ss-desc">
+    <desc id="ss-desc">
+      A radial O-ring in the groove of a closure spigot, under the wall of the case, drawn to scale, beside a plot of the
+      squeeze against the pressure. As the pressure rises to {meop} megapascals, the case grows and the gland opens. In
+      the {W[0]} millimetre membrane the squeeze is gone at {p0.toFixed(1)} megapascals and the seal leaks. A 10
+      millimetre joint ring keeps {sqAt(W[1]).toFixed(1)} percent, less than the 10 percent minimum, and a
+      {W[2].toFixed(1)} millimetre ring keeps 10 percent. The membrane works at {hoop(W[0]).toFixed(0)} megapascals and
+      the {SEAT.ring} millimetre joint ring at only {hoop(SEAT.ring).toFixed(0)}: the seal sets its thickness.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <defs>
+      <marker id="ss-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-hot)"></path></marker>
+    </defs>
+
+    <!-- the gland, to scale -->
+    <path d={spigot} fill="var(--rd-steel)" fill-opacity="0.4" stroke="var(--rd-muted)"></path>
+    <path data-k="gas" d={S.gas.d} fill="var(--rd-hot)" {...attrs(S.gas)}></path>
+    <rect data-k="wall" x="30" width="370" fill="var(--rd-steel)" fill-opacity="0.65" stroke="var(--rd-muted)" {...attrs(S.wall)}></rect>
+    <ellipse data-k="ring" fill="var(--rd-ink)" {...attrs(S.ring)}></ellipse>
+    <line data-k="leak" x2="404" stroke="var(--rd-hot)" stroke-width="2" marker-end="url(#ss-a)" {...attrs(S.leak)}></line>
+    <text data-k="leakLab" x="410" font-size="11.5" fill="var(--rd-hot)" {...attrs(S.leakLab)}>leak</text>
+    <text data-k="wallLab" x="36" font-size="11.5" fill="var(--rd-ink)" {...attrs(S.wallLab)}>{S.wallLab.text}</text>
+    <text data-k="sqLab" x={gx[1] + 10} y="282" font-size="11.5" class="halo" {...attrs(S.sqLab)}>{S.sqLab.text}</text>
+    <text x="330" y="314" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">closure spigot</text>
+
+    <!-- the squeeze against the pressure -->
+    <text x={plot.x0} y="66" font-size="12" fill="var(--rd-ink)">squeeze, %</text>
+    {[0, 5, 10].map((v) => (
+      <text x={plot.x0 - 6} y={Y(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+    ))}
+    {[0, 2, 4, 6, 8, 10].map((v) => (
+      <text x={X(v)} y={plot.y0 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+    ))}
+    <text x={(plot.x0 + plot.x1) / 2} y={plot.y0 + 32} font-size="12" text-anchor="middle" fill="var(--rd-ink)">pressure, MPa</text>
+    <line x1={plot.x0} x2={plot.x1} y1={plot.y0} y2={plot.y0} stroke="var(--rd-line)"></line>
+    <line x1={plot.x0} x2={plot.x0} y1={plot.y1} y2={plot.y0} stroke="var(--rd-line)"></line>
+    <line x1={X(meop)} x2={X(meop)} y1={plot.y1} y2={plot.y0} stroke="var(--rd-muted)" stroke-dasharray="3 4"></line>
+    <text x={X(meop)} y="66" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">MEOP</text>
+    <line x1={plot.x0} x2={plot.x1} y1={Y(100 * SEAT.floor)} y2={Y(100 * SEAT.floor)} stroke="var(--rd-accent)" stroke-dasharray="5 4"></line>
+    <text x="560" y={Y(100 * SEAT.floor) + 20} font-size="11.5" fill="var(--rd-accent)">10 % minimum</text>
+    <path data-k="line0" d={S.line0.d} fill="none" stroke="var(--rd-accent)" stroke-width="2.2"></path>
+    <path data-k="line1" d={S.line1.d} fill="none" stroke="var(--rd-warn)" stroke-width="2.2"></path>
+    <path data-k="line2" d={S.line2.d} fill="none" stroke="var(--rd-ok)" stroke-width="2.2"></path>
+    <circle data-k="zero" cx={X(p0)} cy={Y(0)} r="4.5" fill="var(--rd-hot)" {...attrs(S.zero)}></circle>
+    <circle data-k="dot" r="4.5" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.dot)}></circle>
+    <g data-k="lab0" {...attrs(S.lab0)}>
+      <text data-k="lab0a" x="700" y="262" font-size="11.5" text-anchor="end" fill="var(--rd-accent)">{S.lab0a.text}</text>
+      <text x="700" y="276" font-size="11.5" text-anchor="end" fill="var(--rd-accent)">no squeeze at {p0.toFixed(1)} MPa</text>
+    </g>
+    <text data-k="lab1" x="824" y="141" font-size="11.5" text-anchor="end" fill="var(--rd-warn)" {...attrs(S.lab1)}>{S.lab1.text}</text>
+    <text data-k="lab2" x="824" y="100" font-size="11.5" text-anchor="end" fill="var(--rd-ok)" {...attrs(S.lab2)}>{S.lab2.text}</text>
+  </svg>
+  <Fragment slot="caption">
+    The worked example of <a href="../../seals/sealing-strategy/#worked-example-the-aft-closure-seal">Sealing strategy</a>:
+    a 5.33 mm O-ring with a minimum squeeze of 10.7 % (cold, after compression set), the 300 mm D6AC case, MEOP 10 MPa,
+    and a spigot that grows by 0.02 mm. The growth is the thin-wall value, p·r²/(E·t)·(1 − ν/2). The gland and the
+    walls are drawn to scale; the width of the groove is illustrative.
+  </Fragment>
+</Explainer>
