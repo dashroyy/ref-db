@@ -38,8 +38,8 @@ const steps = [
 ---
 
 <Explainer name="flap" title="Animation · the end of a cold grain, with and without a flap" steps={steps}>
-  <svg viewBox="0 0 860 334" role="img" aria-labelledby="rf-desc">
-    <desc id="rf-desc">
+  <svg viewBox="0 0 860 334" role="img" aria-labelledby="rlf-desc">
+    <desc id="rlf-desc">
       Two half sections through the aft end of a case-bonded motor, cooled from 60 to −40 degrees Celsius. On the left,
       the bond runs to the end of the grain: the end face turns about the edge of the bond, and the stress there grows.
       The bond passes in the cylinder, with a margin of {ms(m.msCyl)}, and fails at its end, with {ms(m.msT)}. On the
@@ -50,7 +50,7 @@ const steps = [
     <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
     <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
     <defs>
-      <marker id="rf-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-ink)"></path></marker>
+      <marker id="rlf-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-ink)"></path></marker>
     </defs>
 
     <!-- left: the bond runs to the end of the grain -->
@@ -67,7 +67,7 @@ const steps = [
         <line x1={FLAP.XL} x2="412" y1={axisL} y2={axisL} stroke="var(--rd-muted)" stroke-dasharray="10 3 2 3"></line>
       </g>
       <text x="70" y="214" font-size="11.5" fill="var(--rd-muted)">propellant</text>
-      <line data-k="shrinkL" x1="172" x2="112" y1="152" y2="152" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#rf-a)" {...attrs(S.shrinkL)}></line>
+      <line data-k="shrinkL" x1="172" x2="112" y1="152" y2="152" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#rlf-a)" {...attrs(S.shrinkL)}></line>
       <g data-k="cylLab" {...attrs(S.cylLab)}>
         <text x="48" y="112" font-size="11.5" fill="var(--rd-ink)" class="halo">in the cylinder: {m.sigma.toFixed(2)} MPa</text>
         <text x="48" y="126" font-size="11.5" fill="var(--rd-ok)" class="halo">MS {ms(m.msCyl)}</text>
@@ -97,7 +97,7 @@ const steps = [
         <line x1={FLAP.XL} x2="412" y1={axisL} y2={axisL} stroke="var(--rd-muted)" stroke-dasharray="10 3 2 3"></line>
       </g>
       <text x="490" y="214" font-size="11.5" fill="var(--rd-muted)">propellant</text>
-      <line data-k="shrinkR" x1="592" x2="532" y1="152" y2="152" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#rf-a)" {...attrs(S.shrinkR)}></line>
+      <line data-k="shrinkR" x1="592" x2="532" y1="152" y2="152" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#rlf-a)" {...attrs(S.shrinkR)}></line>
       <g data-k="rootLab" {...attrs(S.rootLab)}>
         <line x1="600" y1="116" x2={rootS[0] - 4} y2={rootS[1] + 7} stroke="var(--rd-muted)"></line>
         <text x="598" y="126" font-size="11.5" text-anchor="end" fill="var(--rd-ok)" class="halo">the bond ends here, in rubber</text>

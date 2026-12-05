@@ -44,13 +44,13 @@ const boltEnd = nutEnd + 2 * pitch + 16; // two pitches past the nut
 ---
 
 <Explainer name="share" title="Animation · how the threads of a nut share the load" steps={steps}>
-  <svg viewBox="0 0 860 334" role="img" aria-labelledby="ts-desc">
-    <desc id="ts-desc">
+  <svg viewBox="0 0 860 334" role="img" aria-labelledby="thr-desc">
+    <desc id="thr-desc">
       A nut on a bolt in half section, with a bar above each engaged thread for the load that it carries. Under load,
-      the first thread, next to the joint face, carries {pc(s7[0])} percent of the load and the seventh {pc(s7[6], 1)}
-      percent. A load cycle goes mostly through the first thread, and its root is where fatigue cracks start. Five more
-      threads take only {pc(more, 1)} percent together. As the load increases to the stripping load, the threads yield
-      one after the other, until all twelve carry the same load.
+      the first thread, next to the joint face, carries {pc(s7[0])} percent of the load and the
+      seventh {pc(s7[6], 1)} percent. A load cycle goes mostly through the first thread, and its root is where fatigue
+      cracks start. Five more threads take only {pc(more, 1)} percent together. As the load increases to the stripping
+      load, the threads yield one after the other, until all twelve carry the same load.
     </desc>
 
     <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
@@ -72,9 +72,9 @@ const boltEnd = nutEnd + 2 * pitch + 16; // two pitches past the nut
     <text x={nx + 3 * pitch} y="220" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">nut</text>
     <text x={nx + 3 * pitch} y="288" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">bolt</text>
     <defs>
-      <marker id="ts-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-ink)"></path></marker>
+      <marker id="thr-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-ink)"></path></marker>
     </defs>
-    <line x1="150" x2="40" y1="282" y2="282" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#ts-a)"></line>
+    <line x1="150" x2="40" y1="282" y2="282" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#thr-a)"></line>
     <text x="96" y="270" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">bolt load</text>
 
     <!-- how far the bolt moves against the nut at each thread, drawn much larger -->
