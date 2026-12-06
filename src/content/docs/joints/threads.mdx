@@ -12,6 +12,7 @@ import ThreadShare from '../../../components/ThreadShare.astro';
 import ThreadCalc from '../../../components/ThreadCalc.astro';
 import ThreadLimitsCalc from '../../../components/ThreadLimitsCalc.astro';
 import PipeThreadCalc from '../../../components/PipeThreadCalc.astro';
+import RolledThread from '../../../components/RolledThread.astro';
 
 <div class="glance">
   <div><b>In one line</b>Engage sufficient thread so that the bolt breaks before the threads strip: the height of a nut in steel, approximately 1.5–2 d in aluminium, or an insert.</div>
@@ -119,6 +120,23 @@ compression. Rolled threads are much better in fatigue than cut threads, especia
 treatment, so that the heat treatment does not relieve the compressive layer
 ([Residual stress](../../materials/residual-stress/)). Aerospace bolts are rolled. A thread cut on a lathe is a weaker
 and rougher feature, and the root of a cut thread is a sharp notch for [fatigue](../../fundamentals/fatigue/).
+
+<RolledThread />
+
+- **How much.** VDI 2230 gives the endurance limit of the stress amplitude of a bolt rolled before heat treatment as
+  $\sigma_{ASV} = 0.85\,(150/d + 45)$ MPa, with $d$ in mm: 51 MPa for an M10. For a bolt rolled after heat treatment
+  it is $\sigma_{ASG} = (2 - F_{Sm}/F_{0.2min})\,\sigma_{ASV}$, where $F_{Sm}$ is the mean bolt load and $F_{0.2min}$
+  is the minimum yield load. At a mean load of 30% of the yield load, this is 1.7 times $\sigma_{ASV}$. At the yield
+  load, the gain is zero.
+- **Use the gain at the real mean load.** The preload is most of the mean load. A bolt tightened near its yield load
+  keeps little of the gain. A high preload is still good for fatigue, because only a small part of the load gets to
+  the bolt ([Bolted joints](../bolted-joints/#fatigue)).
+- **Write the order on the drawing.** The order does not show on the part. Write "threads rolled after heat treatment"
+  on the drawing, or use a bolt standard that requires it. ECSS-E-HB-32-23A says to make thread rolling, and the cold
+  work of the under-head radius, the last operation.
+- **NASA-STD-5020B, Appendix C** lets you verify an A-286 bolt for fatigue by similarity when its UNJ or MJ threads are
+  rolled after heat treatment and the factored limit load is not more than 50% of its allowable ultimate load (40% for
+  UNR threads). Other conditions also apply, for example on the load spectrum and on the modulus of the clamped parts.
 
 ## Thread stripping
 
@@ -246,12 +264,16 @@ the strongest bolt is the conservative case for "the bolt breaks first".
 ## References and further reading
 
 - NASA-STD-5020B, *Requirements for Threaded Fastening Systems in Spaceflight Hardware*: §4.4.1 (procured nuts and
-  inserts), §4.7.2 (thread form compatibility), §4.7.4 (engagement), Appendix B (inserts).
+  inserts), §4.7.2 (thread form compatibility), §4.7.4 (engagement), Appendix B (inserts), Appendix C (threads rolled
+  after heat treatment).
 - FED-STD-H28, *Screw-Thread Standards for Federal Services* (thread shear areas).
 - ISO 68-1 (basic profile), ISO 261 and ISO 262 (metric sizes), ISO 965-1 (tolerances), ISO 5855 (MJ threads).
 - ASME B1.1 (Unified inch threads); SAE AS8879 (UNJ threads).
 - NASM 8846 (helical-coil inserts); MIL-I-45914 (key-locked inserts).
-- VDI 2230 Part 1 (2015) (minimum engagement length with dilation and thread bending).
+- VDI 2230 Part 1 (2015) (minimum engagement length with dilation and thread bending; the endurance limits of threads
+  rolled before and after heat treatment).
+- R. T. Barrett, *Fastener Design Manual*, NASA RP-1228 (1990) (cold rolling and fatigue).
+- ECSS-E-HB-32-23A, *Threaded fasteners handbook*: §11.2.3.3 (rolling as the last operation).
 - *Machinery's Handbook*, Industrial Press (screw thread systems and thread stripping).
 - R. G. Budynas and J. K. Nisbett, *Shigley's Mechanical Engineering Design*, McGraw-Hill: §8-2 (the share of the load
   on each engaged thread).

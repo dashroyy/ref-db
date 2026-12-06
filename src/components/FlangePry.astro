@@ -1,0 +1,151 @@
+---
+// Animation: a thin flange on the aft closure opens at the wall side at less than half of MEOP. Past the bolt it turns
+// on its outer edge, and the bolt load grows faster than the concentric model says. A thick flange stays shut.
+// State: prying() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { FLANGE, attrs, flangeB, flangeModel, flangePlot, flangeRun, prying } from '../lib/explainers';
+
+const S = prying([1, 1, 1, 1]);
+const { b, a, meop, ult, sep, phi, Fp, draw } = FLANGE;
+const [tThin, tThick] = FLANGE.t;
+const { X, Y } = flangePlot;
+const thin = flangeRun(tThin);
+const thick = flangeRun(tThick);
+const kN = (x: number) => x.toFixed(1);
+const fp = Fp / 1000; // kN
+const sepConc = fp / (1 - phi); // kN: the concentric model: the face opens
+const atMeop = flangeModel(tThin).at(meop * 1000);
+const atUlt = flangeModel(tThin).at(ult * 1000);
+const thickUlt = flangeModel(tThick).at(ult * 1000);
+const gapMeop = (1000 * atMeop.v[0]).toFixed(0); // µm
+const concUlt = fp + phi * ult;
+const rise = (flangeB(thin, ult) - flangeB(thin, thin.past)) / (ult - thin.past); // kN on the bolt for each kN of load, past the bolt
+const xe = draw.x0 + (a + b) * draw.s; // px: the edge of the flange
+const xb = draw.x0 + b * draw.s; // px: the bolt
+const { yc } = draw;
+const steps = [
+  {
+    ms: FLANGE.ms[0],
+    html: `<b>The load lifts the wall side first.</b> This is one bolt of the aft closure on this page, with the minimum preload of ${kN(fp)} kN, on an ${tThin} mm steel flange. The case wall pulls on the flange ${b} mm from the bolt. The concentric model says that the face stays shut to ${kN(sepConc)} kN. But the flange bends, and the face opens at the wall at ${kN(thin.heel)} kN: ${((100 * thin.heel) / meop).toFixed(0)} % of the load at MEOP.`,
+  },
+  {
+    ms: FLANGE.ms[1],
+    html: `<b>At MEOP the wall side is open.</b> At ${meop} kN the gap at the wall is ${gapMeop} µm, and it goes ${kN(atMeop.open)} mm of the ${b} mm to the bolt. A face seal between the wall and the bolts is in this gap. The separation check of the concentric model (MS = +0.51) does not see it.`,
+  },
+  {
+    ms: FLANGE.ms[2],
+    html: `<b>Past the bolt, the flange is a lever.</b> At ${kN(thin.past)} kN the gap gets past the bolt. The flange now turns on its outer edge, and the edge pushes on the closure with a force Q. The bolt carries the load and Q. Each added kN now adds ${rise.toFixed(2)} kN to the bolt, against ${phi} kN in the concentric model. At the ultimate load of ${ult} kN the bolt load is ${kN(atUlt.B / 1000)} kN, and Q is ${kN(atUlt.Q / 1000)} kN. The concentric model gives ${kN(concUlt)} kN.`,
+  },
+  {
+    ms: FLANGE.ms[3],
+    html: `<b>A thick flange stays shut.</b> A ${tThick} mm flange stays shut to ${kN(thick.heel)} kN, above the ${sep} kN of the separation check, and its bolt load at ${ult} kN is ${kN(thickUlt.B / 1000)} kN, on the concentric line. Make the flange stiff and put the bolts near the wall. Analyse the gap at the seal with the minimum preload, and add the prying force to the bolt load (NASA-STD-5020B). Use a finite-element model or a test where the flange is thin.`,
+  },
+];
+const ref = [
+  { T: meop, label: 'MEOP' },
+  { T: ult, label: 'ultimate' },
+];
+---
+
+<Explainer name="prying" title="Animation · prying: a thin flange opens and levers" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="fp-desc">
+    <desc id="fp-desc">
+      Left: a section through one bolt of a bolted closure. The case wall pulls up on a steel flange, the bolt holds
+      the flange down on the closure, and the deflections are drawn larger. Right: the bolt load against the load from
+      the wall. With an {tThin} millimetre flange and the minimum preload of {kN(fp)} kilonewtons, the face opens at the
+      wall at {kN(thin.heel)} kilonewtons, less than half of the {meop} kilonewtons at MEOP. The concentric model says
+      that it stays shut to {kN(sepConc)} kilonewtons. At {kN(thin.past)} kilonewtons the gap gets past the bolt, and
+      the flange turns on its outer edge. At the ultimate load of {ult} kilonewtons the bolt
+      carries {kN(atUlt.B / 1000)} kilonewtons, against {kN(concUlt)} in the concentric model. A {tThick} millimetre
+      flange stays shut to {kN(thick.heel)} kilonewtons, and its bolt load stays on the concentric line.
+    </desc>
+    <defs>
+      <marker id="fp-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-accent)"></path>
+      </marker>
+      <marker id="fp-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
+      </marker>
+      <marker id="fp-ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-muted)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the closure, taken as rigid, and the contact pressure on its face -->
+    <rect x="40" y={yc} width={xe + 18 - 40} height="44" fill="var(--rd-panel2)" stroke="var(--rd-steel)" stroke-width="1.5"></rect>
+    <text x="40" y="310" font-size="11.5" fill="var(--rd-muted)">closure, taken as rigid</text>
+    <path data-k="press" fill="var(--rd-accent)" fill-opacity="0.45" {...attrs(S.press)}></path>
+    <line data-k="gapLine" x1={draw.x0} y1={yc} y2={yc} stroke="var(--rd-accent)" stroke-width="3" {...attrs(S.gapLine)}></line>
+    <text data-k="gapT" x={draw.x0 - 8} y={yc - 6} font-size="11.5" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.gapT)}>{S.gapT.text}</text>
+
+    <!-- the case wall, the flange and the bolt -->
+    <path data-k="flange" fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-steel)" stroke-width="1.5" {...attrs(S.flange)}></path>
+    <path data-k="wall" fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-steel)" stroke-width="1.5" {...attrs(S.wall)}></path>
+    <text x={draw.x0 - 8} y="60" font-size="11.5" text-anchor="end" fill="var(--rd-ink)">case wall</text>
+    <line x1={draw.x0 - 22} y1="160" x2={draw.x0 - 22} y2="86" stroke="var(--rd-ink)" stroke-width="1.5" marker-end="url(#fp-ink)"></line>
+    <text x={draw.x0 - 30} y="128" font-size="12" text-anchor="end" fill="var(--rd-ink)">T</text>
+    <path data-k="shank" fill="none" stroke="var(--rd-ink)" stroke-dasharray="4 3" {...attrs(S.shank)}></path>
+    <g data-k="head" {...attrs(S.head)}>
+      <rect x="-48" y="-36" width="96" height="36" fill="var(--rd-panel2)" stroke="var(--rd-ink)" stroke-width="1.5"></rect>
+    </g>
+    <text data-k="boltT" x={xb} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.boltT)}>{S.boltT.text}</text>
+    <text data-k="flT" x={xe + 8} font-size="11.5" fill="var(--rd-muted)" {...attrs(S.flT)}>{S.flT.text}</text>
+    <line data-k="qArrow" x1={xe - 4} y1={yc + 42} x2={xe - 4} y2={yc + 5} stroke="var(--rd-accent)" stroke-width="2" marker-end="url(#fp-ar)" {...attrs(S.qArrow)}></line>
+    <text data-k="qT" x={xe + 8} y={yc + 30} font-size="12" fill="var(--rd-accent)" {...attrs(S.qT)}>{S.qT.text}</text>
+
+    <!-- the chart: the bolt load against the load from the wall -->
+    <line x1={X(0)} y1={Y(26)} x2={X(30) + 10} y2={Y(26)} stroke="var(--rd-muted)" marker-end="url(#fp-ax)"></line>
+    <line x1={X(0)} y1={Y(26)} x2={X(0)} y2={Y(40) - 10} stroke="var(--rd-muted)" marker-end="url(#fp-ax)"></line>
+    <text x={X(0)} y="52" font-size="11.5" fill="var(--rd-muted)">bolt load, kN</text>
+    <text x={X(30)} y="306" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">load on each bolt T, kN</text>
+    {[26, 30, 34, 38].map((v) => (
+      <g>
+        <line x1={X(0) - 4} x2={X(0)} y1={Y(v)} y2={Y(v)} stroke="var(--rd-muted)"></line>
+        <text x={X(0) - 7} y={Y(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    {[0, 5, 10, 15, 20, 25, 30].map((v) => (
+      <g>
+        <line x1={X(v)} x2={X(v)} y1={Y(26)} y2={Y(26) + 4} stroke="var(--rd-muted)"></line>
+        <text x={X(v)} y={Y(26) + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    {ref.map((r) => (
+      <g>
+        <line x1={X(r.T)} x2={X(r.T)} y1={Y(26)} y2={Y(40)} stroke="var(--rd-line)" stroke-dasharray="3 3"></line>
+        <text x={X(r.T)} y="66" font-size="11" text-anchor="middle" fill="var(--rd-muted)">{r.label}</text>
+      </g>
+    ))}
+    <line x1={X(0)} y1={Y(fp)} x2={X(30)} y2={Y(fp + phi * 30)} stroke="var(--rd-muted)" stroke-width="1.5" stroke-dasharray="5 4"></line>
+    <path data-k="cThick" fill="none" stroke="var(--rd-blue)" stroke-width="2.2" {...attrs(S.cThick)}></path>
+    <path data-k="cThin" fill="none" stroke="var(--rd-accent)" stroke-width="2.2" {...attrs(S.cThin)}></path>
+    <g data-k="heelThin" {...attrs(S.heelThin)}>
+      <line x1={X(thin.heel)} x2={X(thin.heel)} y1="206" y2={Y(flangeB(thin, thin.heel)) - 6} stroke="var(--rd-muted)"></line>
+      <circle cx={X(thin.heel)} cy={Y(flangeB(thin, thin.heel))} r="3.5" fill="var(--rd-accent)"></circle>
+      <text x="530" y="200" font-size="11.5" fill="var(--rd-accent)">wall side opens</text>
+    </g>
+    <g data-k="pastThin" {...attrs(S.pastThin)}>
+      <circle cx={X(thin.past)} cy={Y(flangeB(thin, thin.past))} r="3.5" fill="var(--rd-accent)"></circle>
+      <text x={X(thin.past) - 10} y={Y(flangeB(thin, thin.past)) - 8} font-size="11.5" text-anchor="end" fill="var(--rd-accent)">gap past the bolt</text>
+    </g>
+    <circle data-k="heelThick" cx={X(thick.heel)} cy={Y(flangeB(thick, thick.heel))} r="3.5" fill="var(--rd-blue)" {...attrs(S.heelThick)}></circle>
+    <circle data-k="dot" r="4.5" stroke="var(--rd-panel)" {...attrs(S.dot)}></circle>
+    <!-- the legend -->
+    <line x1="528" x2="550" y1="82" y2="82" stroke="var(--rd-accent)" stroke-width="2.2"></line>
+    <text x="556" y="86" font-size="11.5" fill="var(--rd-ink)">{tThin} mm flange</text>
+    <g data-k="lgThick" {...attrs(S.lgThick)}>
+      <line x1="528" x2="550" y1="100" y2="100" stroke="var(--rd-blue)" stroke-width="2.2"></line>
+      <text x="556" y="104" font-size="11.5" fill="var(--rd-ink)">{tThick} mm flange</text>
+    </g>
+    <line x1="528" x2="550" y1="118" y2="118" stroke="var(--rd-muted)" stroke-width="1.5" stroke-dasharray="5 4"></line>
+    <text x="556" y="122" font-size="11.5" fill="var(--rd-ink)">concentric model of this page</text>
+  </svg>
+  <Fragment slot="caption">
+    The beam model, the two flanges and the rigid closure are for illustration only. The strip is one bolt
+    pitch ({FLANGE.w} mm) wide, and the case wall keeps the flange square to it. The deflections are drawn {draw.mag} times
+    larger. With a rigid flange the model gives the concentric result of this page.
+  </Fragment>
+</Explainer>

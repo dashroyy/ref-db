@@ -12,6 +12,7 @@ import BoltCalc from '../../../components/BoltCalc.astro';
 import BoltPreload from '../../../components/BoltPreload.astro';
 import PreloadBand from '../../../components/PreloadBand.astro';
 import BoltSettle from '../../../components/BoltSettle.astro';
+import FlangePry from '../../../components/FlangePry.astro';
 
 <div class="glance">
   <div><b>In one line</b>A bolted joint works by clamping. The preload keeps it tight. An external load mostly decreases the clamp before it adds to the bolt load, until the parts separate.</div>
@@ -155,8 +156,8 @@ separation and slip checks.
 
 Only $\Phi P$ gets to the bolt. Thus preload protects it. A load cycle from zero to $P$ changes the bolt stress by only
 $\pm\Phi P / 2A_s$. But bolts have a low fatigue strength, because the first engaged thread is a sharp notch. Thus
-rolled threads (rolled after heat treatment where possible) and a high, reliable preload are important. Assess the
-stress change on the [Fatigue](../../fundamentals/fatigue/) page. A joint that separates under load loses this
+rolled threads (rolled after heat treatment where possible, see [Threads](../threads/#rolled-or-cut)) and a high,
+reliable preload are important. Assess the stress change on the [Fatigue](../../fundamentals/fatigue/) page. A joint that separates under load loses this
 protection fully.
 
 ## Pressure closures on a motor
@@ -169,12 +170,37 @@ $$
 
 - **The seal gland must stay closed:** at proof pressure as well as at MEOP, at the cold condition, and with the
   minimum preload. If the parts lift, the O-ring must follow the gap. See [O-ring design](../../seals/o-ring-design/).
-- **Flanges turn and pry.** A flange that bends adds a prying force, which the concentric model on this page does not
-  include. Keep the bolts near the shell wall and the flange stiff. Analyse prying where the flange is thin.
+- **Flanges turn and pry.** A flange that bends opens at the wall side and adds a prying force, which the concentric
+  model on this page does not include. Keep the bolts near the shell wall and the flange stiff. See
+  [Prying](#prying-the-flange-opens-and-levers).
 - **Many smaller bolts** spread the clamp more evenly than a few large bolts, and they keep the gland closed between
   the bolts.
 
 For closures held by a lock ring, radial pins or a thread instead of bolts, see [Case closures](../../motor/closures/).
+
+### Prying: the flange opens and levers
+
+The concentric model assumes that the clamped parts stay flat. A thin flange bends. The load from the case wall lifts
+the wall side of the face first, long before the concentric model says that the joint opens. When the gap gets past the
+bolt, the flange turns on its outer edge, and the edge pushes on the closure. This edge force is the prying force $Q$,
+and the bolt carries it as well as the load. ECSS-E-HB-32-23A defines prying as the change in the bolt load that the
+lever action of a flexible flange causes. NASA-STD-5020B tells the analyst to include load increases such as prying
+in the loads, so that the margins are not unconservative.
+
+<FlangePry />
+
+The animation uses one bolt of the [worked example](#worked-example-the-aft-closure), with the minimum preload. The two
+flanges are for illustration only.
+
+- **Know where the seal is.** A face seal between the case wall and the bolts is in the gap. Check the gap at the seal
+  at MEOP and at proof pressure, with the minimum preload. The separation check of the concentric model does not see
+  this gap. A seal on the other side of the bolts stays closed to a higher load, until the gap gets past the bolt.
+- **Add Q to the bolt load** for the yield, ultimate and fatigue checks. A higher preload keeps the face shut to a
+  higher load, so the minimum preload is usually the worst case for the gap.
+- **Stiffness is the cure.** A thicker flange and bolts nearer the wall keep the face shut. More bolts on the same
+  circle decrease the load on each bolt.
+- **Analyse it.** The eccentric method of VDI 2230 (also in ECSS-E-HB-32-23A, Section 8) or a finite-element model with
+  contact gives the gap and $Q$. A pressure test with strain-gauged bolts confirms them.
 
 ## Calculator
 
@@ -239,7 +265,7 @@ all the margins that depend on it.
 - VDI 2230 Part 1, *Systematic calculation of highly stressed bolted joints — Joints with one cylindrical bolt* (2015).
 - NASA-STD-5020, *Requirements for Threaded Fastening Systems in Spaceflight Hardware*.
 - R. T. Barrett, *Fastener Design Manual*, NASA RP-1228 (1990).
-- ECSS-E-HB-32-23A, *Threaded fasteners handbook*.
+- ECSS-E-HB-32-23A, *Threaded fasteners handbook*: §3.2.12 and §8.1.2 (prying).
 - J. H. Bickford, *An Introduction to the Design and Behavior of Bolted Joints*, CRC Press.
 - R. G. Budynas and J. K. Nisbett, *Shigley's Mechanical Engineering Design*, McGraw-Hill (chapter on screws and
   fasteners).

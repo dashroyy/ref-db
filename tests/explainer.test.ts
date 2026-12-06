@@ -40,6 +40,8 @@ import { SETTLE, ALMEN, FLIM, settle, almen, flimit, settleModel, settleKb, sett
 import { almenArc, almenCover, almenDentCount, almenStrip, flimModel, flimC2, flimT } from '../src/lib/explainers.ts';
 import { CROOK, SCC, HOTFIT, crook, scc, hotfit, crookStress, crookLoadAt, crookMS, crookStressMS, crookBow, crookEuler, crookRod } from '../src/lib/explainers.ts';
 import { sccFit, sccHoopRatio, sccCrack, hotfitRun, hotfitAt, hotfitGap } from '../src/lib/explainers.ts';
+import { FLANGE, POE, ROLL, prying, impact, rolled, flangeModel, flangeRun, flangeB } from '../src/lib/explainers.ts';
+import { hitTau, hitPeak, hitContact, hitPc, hitBand, hitStart, rollSV, rollSG, rollClosure, rollProfile, rollDie } from '../src/lib/explainers.ts';
 import { column, section, secantLoadAt } from '../src/lib/handcalc.ts';
 import { isoFit } from '../src/lib/fits.ts';
 import { metricThread } from '../src/lib/bolts.ts';
@@ -107,6 +109,9 @@ const MS = {
   crook: CROOK.ms,
   scc: SCC.ms,
   hotfit: HOTFIT.ms,
+  prying: FLANGE.ms,
+  impact: POE.ms,
+  rolled: ROLL.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -170,6 +175,9 @@ const FILES = {
   crook: 'CrookedRod',
   scc: 'StressCorrosion',
   hotfit: 'ShrinkWindow',
+  prying: 'FlangePry',
+  impact: 'HiddenImpact',
+  rolled: 'RolledThread',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1793,4 +1801,146 @@ test('hotfit: at 35 K the ring grips 4.4 mm short of the shoulder; at 75 K it is
   assert.equal(hotfit([0.05, 0, 0, 0]).gapT.text, '101 µm too small a side');
   assert.equal(hotfit([1, 1, 1, 1]).gapT.text, 'gripped: no gap');
   assert.equal(num(hotfit([1, 1, 1, 1]).note.opacity), 1);
+});
+
+test('prying: a rigid flange gives the concentric model of the bolted-joints page', () => {
+  const { Fp, phi } = FLANGE;
+  const rigid = flangeModel(400);
+  for (const T of [0, 10, 25.4]) assert.ok(Math.abs(rigid.at(T * 1000).B / 1000 - (Fp / 1000 + phi * T)) < 0.02, `${T} kN`);
+  // the face opens all at once, at Fp/(1 − Φ) = 32.1 kN
+  assert.ok(Math.abs(flangeRun(400).heel - Fp / 1000 / (1 - phi)) < 0.1);
+});
+
+test('prying: the contact is in balance, it only pushes, and an open face is not in the closure', () => {
+  for (const t of FLANGE.t) {
+    const mdl = flangeModel(t);
+    for (let T = 0; T <= 26000; T += 1000) {
+      const st = mdl.at(T);
+      const n = st.v.length - 1;
+      const sum = st.p.reduce((acc, p, i) => acc + p * (i === 0 || i === n ? mdl.h / 2 : mdl.h), 0);
+      assert.ok(Math.abs(sum - st.Q) < 0.5, `${t} mm at ${T} N: ${sum} against ${st.Q}`);
+      st.p.forEach((p, i) => {
+        assert.ok(p >= 0, `${t} mm at ${T} N, node ${i}: pulls`);
+        if (p > 0) assert.ok(st.v[i] <= 1e-9, `${t} mm at ${T} N, node ${i}: pushes but is open`);
+        else assert.ok(st.v[i] >= -1e-9, `${t} mm at ${T} N, node ${i}: in the closure but no force`);
+      });
+    }
+  }
+});
+
+test('prying: the 8 mm flange opens at the wall at 7.7 kN; past the bolt it levers on its edge', () => {
+  const { meop, ult, sep, Fp, phi } = FLANGE;
+  const thin = flangeRun(8);
+  const thick = flangeRun(24);
+  assert.equal(thin.heel.toFixed(1), '7.7');
+  assert.equal(((100 * thin.heel) / meop).toFixed(0), '44');
+  const m = flangeModel(8).at(meop * 1000);
+  assert.equal((1000 * m.v[0]).toFixed(0), '32');
+  assert.equal(m.open.toFixed(1), '13.0');
+  assert.equal(thin.past.toFixed(1), '20.6');
+  const u = flangeModel(8).at(ult * 1000);
+  assert.equal((u.B / 1000).toFixed(1), '37.5');
+  assert.equal((u.Q / 1000).toFixed(1), '12.1');
+  assert.equal((Fp / 1000 + phi * ult).toFixed(1), '31.1');
+  // past the bolt each kN of load adds 0.85 kN to the bolt: almost six times the concentric 0.147
+  const rise = (flangeB(thin, ult) - flangeB(thin, thin.past)) / (ult - thin.past);
+  assert.equal(rise.toFixed(2), '0.85');
+  assert.ok(rise > 5 * phi);
+  // the thick flange stays shut past the separation load of the page, and stays on the concentric line
+  assert.equal(thick.heel.toFixed(1), '24.3');
+  assert.ok(thick.heel > sep);
+  assert.ok(Math.abs(flangeModel(24).at(ult * 1000).B / 1000 - (Fp / 1000 + phi * ult)) < 0.1);
+  // the thinner the flange, the sooner the wall side opens
+  assert.ok(flangeRun(8).heel < flangeRun(24).heel && flangeRun(24).heel < flangeRun(400).heel);
+  assert.equal(prying([1, 0, 0, 0]).rd.text, '7.7 kN: the wall side opens · bolt 28.2 kN');
+  assert.equal(prying([1, 1, 0, 0]).rd.text, 'T 17.7 kN · gap 32 µm, 13.0 of 15 mm to the bolt');
+  assert.equal(prying([1, 1, 1, 0]).rd.text, 'T 25.4 kN · bolt 37.5 kN, concentric 31.1 · Q 12.1 kN');
+  assert.equal(prying([1, 1, 1, 1]).rd.text, '24 mm flange: shut to 24.3 kN · bolt 31.1 kN');
+  assert.equal(num(prying([1, 1, 0, 0]).qArrow.opacity), 0);
+  assert.equal(num(prying([1, 1, 1, 0]).qArrow.opacity), 1);
+  assert.equal(num(prying([1, 1, 1, 1]).lgThick.opacity), 1);
+});
+
+test('impact: Hertz contact and Love give Poe\'s 490 MPa at 0.48 of the contact radius', () => {
+  assert.equal(hitPeak.z.toFixed(2), '0.48');
+  assert.equal(hitPeak.tau.toFixed(3), '0.310');
+  assert.equal(hitStart().toFixed(0), '490');
+  // on the axis at the surface σr = −0.8 p0 and σz = −p0, so the shear is 0.1 p0; deep down it goes to zero
+  assert.ok(Math.abs(hitTau(0) - 0.1) < 1e-6);
+  assert.ok(hitTau(20) < 0.01);
+  assert.equal(hitBand(hitStart() - 1), null);
+});
+
+test('impact: the energies of Poe\'s thresholds for the two hemispheres', () => {
+  const [big, small] = POE.D.map((d) => d / 2);
+  assert.equal(hitContact(big, hitStart()).E.toFixed(1), '17.0');
+  assert.equal((hitContact(big, hitStart()).F / 1000).toFixed(1), '28.8');
+  assert.equal(hitContact(big, POE.pVis).E.toFixed(1), '104.6');
+  assert.equal((hitContact(big, POE.pVis).F / 1000).toFixed(1), '85.8');
+  assert.equal(hitContact(small, hitStart()).E.toFixed(1), '2.1');
+  assert.equal(hitContact(small, POE.pVis).E.toFixed(1), '13.1');
+  // the energy goes as pc⁵ and as R³
+  assert.ok(Math.abs(hitPc(big, hitContact(big, 600).E) - 600) < 1e-6);
+  assert.ok(Math.abs(hitContact(big, 600).E / hitContact(small, 600).E - 8) < 1e-9);
+  // Poe's limit is above the energies at which the larger hemisphere hides its damage
+  assert.ok(POE.protect > hitContact(big, POE.pVis).E);
+});
+
+test('impact: at the same energy both hemispheres damage as deep, but only the smaller one leaves a mark', () => {
+  const e = hitContact(POE.D[0] / 2, POE.pVis).E;
+  const depth = (d: number) => {
+    const pc = hitPc(d / 2, e);
+    return hitBand(pc)![1] * hitContact(d / 2, pc).rc;
+  };
+  assert.equal(depth(25.4).toFixed(1), '6.9');
+  assert.equal(depth(12.7).toFixed(1), '7.5');
+  assert.equal(impact([1, 0, 0, 0]).rd.text, '17 J · 28.8 kN · pc 490 MPa · damage starts 2.1 mm deep');
+  assert.equal(impact([1, 1, 0, 0]).rd.text, '⌀25.4 mm, 105 J: damage 0.9–6.9 mm deep · no mark');
+  assert.equal(impact([1, 1, 1, 0]).rd.text, '⌀12.7 mm, 105 J: damage 0.2–7.5 mm deep · a dent');
+  assert.equal(impact([1, 1, 0, 0]).surfT.text, 'no mark on the surface');
+  assert.equal(impact([1, 1, 1, 0]).surfT.text, 'a dent: you can see it');
+  assert.equal(num(impact([0.5, 0, 0, 0]).dmg.opacity), 0, 'below 17 J: no damage');
+  assert.equal(num(impact([1, 1, 1, 1]).note.opacity), 1);
+  assert.equal(num(impact([1, 1, 1, 1]).wallT.opacity), 0, 'the name of the wall goes before the note comes');
+});
+
+test('rolled: VDI 2230 endurance limits for the M10 bolt of the aft closure', () => {
+  assert.equal(metricThread('M10', 10, 1.5).As.toFixed(1), String(ROLL.As.toFixed(1)));
+  assert.equal(rollSV(10).toFixed(1), '51.0');
+  assert.equal(rollSG(10, 0).toFixed(1), '102.0'); // up to twice at a low mean load
+  assert.equal(rollSG(10, 0.3).toFixed(1), '86.7');
+  assert.equal(rollSG(10, 1).toFixed(1), '51.0'); // no gain at yield
+  const steel = rollClosure(0);
+  const alu = rollClosure(1);
+  assert.equal(steel.amp.toFixed(1), '22.4'); // the ±22 MPa of the bolted-joints page
+  assert.equal(alu.amp.toFixed(1), '50.4'); // the ±50 MPa of the aluminium closure
+  assert.equal((100 * steel.x).toFixed(0), '59');
+  assert.equal((2 - steel.x).toFixed(2), '1.41');
+  assert.equal((rollSV(10) / alu.amp).toFixed(2), '1.01');
+  assert.equal((rollSG(10, alu.x) / alu.amp).toFixed(2), '1.40');
+  assert.equal(rolled([1, 1, 1, 1]).rd.text, 'aluminium closure ±50 MPa: A 1.01 ×, B 1.40 ×');
+  // A loses the layer in the furnace, B keeps it, and the preload takes it at yield
+  assert.equal(num(rolled([1, 0, 0, 0]).layA.opacity), 0);
+  assert.equal(rolled([1, 0, 0, 0]).layAT.text, 'no compression');
+  assert.ok(num(rolled([1, 0, 0, 0]).layB.opacity) > 0.5);
+  assert.equal(num(rolled([1, 1, 1, 0]).layB.opacity), 0);
+});
+
+test('rolled: the root is an arc tangent to the 60° flanks, and the die fits it', () => {
+  const { cx, yr, r, depth } = ROLL.draw;
+  const path = rollProfile(cx[0]);
+  const pts = [...path.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const [t1, t2] = [pts[3], pts[5]]; // the ends of the root arc (pts[4] is the radius of the arc)
+  const c = [cx[0], yr - r];
+  for (const t of [t1, t2]) assert.ok(Math.abs(Math.hypot(t[0] - c[0], t[1] - c[1]) - r) < 0.02);
+  // the flank is at 30° to the axis of the thread and square to the radius at the tangent point
+  const crest = pts[6];
+  const fl = [crest[0] - t2[0], crest[1] - t2[1]];
+  assert.ok(Math.abs(Math.atan2(fl[0], -fl[1]) - Math.PI / 6) < 1e-3);
+  assert.ok(Math.abs(fl[0] * (t2[0] - c[0]) + fl[1] * (t2[1] - c[1])) < 0.5);
+  assert.ok(Math.abs(crest[1] - (yr - depth)) < 0.01);
+  // the crest is flat, and the die has the same root
+  assert.ok(pts[7][0] > crest[0]);
+  const arc = path.slice(path.indexOf(' A'), path.indexOf(' L', path.indexOf(' A')));
+  assert.ok(rollDie(cx[0]).includes(arc));
 });

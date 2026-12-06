@@ -1,0 +1,137 @@
+---
+// Animation: rolling leaves the root of a thread in compression. Heat treatment after rolling takes it away, and rolling
+// after heat treatment keeps it. VDI 2230 then gives up to twice the endurance limit, but the preload takes the gain
+// back as it goes up to yield.
+// State: rolled() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { ROLL, attrs, rollClosure, rollDie, rollPlot, rollProfile, rollSG, rollSV, rolled } from '../lib/explainers';
+
+const S = rolled([1, 1, 1, 1]);
+const { d, draw } = ROLL;
+const { X, Y } = rollPlot;
+const sv = rollSV(d);
+const steel = rollClosure(0);
+const alu = rollClosure(1);
+const pct = (x: number) => (100 * x).toFixed(0);
+const parts = draw.cx.map((cx, i) => {
+  const key = i === 0 ? 'A' : 'B';
+  const surface = rollProfile(cx);
+  return {
+    key,
+    cx,
+    surface,
+    solid: `${surface} L${cx + draw.half},300 L${cx - draw.half},300 Z`,
+    die: rollDie(cx),
+    title: i === 0 ? 'A: rolled, then heat treated' : 'B: heat treated, then rolled',
+  };
+});
+const yCrest = draw.yr - draw.depth;
+const steps = [
+  {
+    ms: ROLL.ms[0],
+    html: `<b>Rolling leaves the root in compression.</b> Dies press a rolled thread into shape. The root is cold worked, and it stays in compression, as a shot-peened surface does (NASA RP-1228). Bolt A is rolled, then heat treated: the heat treatment takes the compression away. Bolt B is heat treated first and rolled last, so the compression stays. The two bolts look the same.`,
+  },
+  {
+    ms: ROLL.ms[1],
+    html: `<b>The compression raises the endurance limit.</b> VDI 2230 gives the endurance limit of the stress amplitude. For bolt A it is 0.85 × (150/d + 45) = ${sv.toFixed(0)} MPa for an M${d}. For bolt B it is (2 − F<sub>Sm</sub>/F<sub>0.2min</sub>) × ${sv.toFixed(0)} MPa, where F<sub>Sm</sub> is the mean bolt load and F<sub>0.2min</sub> is the minimum yield load. At a mean load of ${pct(ROLL.x[0])} % of the yield load, B can take ${rollSG(d, ROLL.x[0]).toFixed(0)} MPa.`,
+  },
+  {
+    ms: ROLL.ms[2],
+    html: `<b>The preload takes the gain back.</b> The preload is most of the mean load. It adds tension at the root, and near the yield load the root yields and the compression goes. The gain is ${(2 - steel.x).toFixed(2)} times at ${pct(steel.x)} % of the yield load (the steel aft closure on the bolted-joints page), 1.1 times at 90 %, and zero at yield. A high preload still protects the bolt, because only a small part of the load gets to it. But do not use the full gain at a high preload.`,
+  },
+  {
+    ms: ROLL.ms[3],
+    html: `<b>Write the order on the drawing.</b> You cannot see the order on the part. Write "threads rolled after heat treatment" on the drawing, or use a bolt standard that requires it. ECSS-E-HB-32-23A says to make thread rolling the last operation. The aluminium closure on the bolted-joints page gives the bolt a stress amplitude of ±${alu.amp.toFixed(0)} MPa. Bolt A has an endurance limit only ${(sv / alu.amp).toFixed(2)} times this, and bolt B ${(rollSG(d, alu.x) / alu.amp).toFixed(2)} times.`,
+  },
+];
+const xt = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+---
+
+<Explainer name="rolled" title="Animation · threads rolled after heat treatment" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="rt-desc">
+    <desc id="rt-desc">
+      Left: the root of a thread on two bolts, drawn much larger. Bolt A is rolled and then heat treated. Bolt B is heat
+      treated and then rolled. Rolling leaves a layer in compression at the root. The heat treatment of bolt A takes it
+      away, and bolt B keeps it. Right: the endurance limit of the stress amplitude from VDI 2230 against the mean bolt
+      load as a percentage of the yield load, for an M{d} bolt. Bolt A has {sv.toFixed(0)} megapascals at all mean loads.
+      Bolt B has {rollSG(d, ROLL.x[0]).toFixed(0)} megapascals at {pct(ROLL.x[0])} percent of the yield load, and the
+      gain falls to zero at the yield load, because the root yields and the compression goes. The aluminium closure of
+      the bolted-joints page has a stress amplitude of {alu.amp.toFixed(0)} megapascals, just below the limit of bolt A.
+    </desc>
+    <defs>
+      {parts.map((pt) => (
+        <clipPath id={`rt-clip${pt.key}`}>
+          <path d={pt.solid}></path>
+        </clipPath>
+      ))}
+      <marker id="rt-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
+      </marker>
+      <marker id="rt-ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-muted)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the two threads: the root, the layer in compression, the furnace and the die -->
+    {parts.map((pt) => (
+      <g>
+        <path d={pt.solid} fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-steel)" stroke-width="1.5"></path>
+        <path data-k={`lay${pt.key}`} d={pt.surface} fill="none" stroke="var(--rd-blue)" stroke-width={2 * draw.layer} clip-path={`url(#rt-clip${pt.key})`} {...attrs(S[`lay${pt.key}`])}></path>
+        <rect data-k={`hot${pt.key}`} x={pt.cx - draw.half} y={yCrest - 6} width={2 * draw.half} height={300 - yCrest + 6} fill="var(--rd-hot)" {...attrs(S[`hot${pt.key}`])}></rect>
+        <text data-k={`hot${pt.key}T`} x={pt.cx} y={yCrest - 16} font-size="11.5" text-anchor="middle" fill="var(--rd-hot)" {...attrs(S[`hot${pt.key}T`])}>heat treatment</text>
+        <g data-k={`die${pt.key}`} {...attrs(S[`die${pt.key}`])}>
+          <path d={pt.die} fill="var(--rd-muted)" fill-opacity="0.35" stroke="var(--rd-ink)" stroke-width="1.2"></path>
+          <text x={pt.cx} y={yCrest - 15} font-size="11" text-anchor="middle" fill="var(--rd-ink)">rolling die</text>
+        </g>
+        <text data-k={`lay${pt.key}T`} x={pt.cx} y="272" font-size="11.5" text-anchor="middle" fill="var(--rd-blue)" {...attrs(S[`lay${pt.key}T`])}>{S[`lay${pt.key}T`].text}</text>
+        <path data-k={`ld${pt.key}`} fill="none" stroke="var(--rd-ink)" stroke-width="1.5" marker-start="url(#rt-ink)" marker-end="url(#rt-ink)" {...attrs(S[`ld${pt.key}`])}></path>
+        <text data-k={`ld${pt.key}T`} x={pt.cx} y="294" font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S[`ld${pt.key}T`])}>mean load</text>
+        <text x={pt.cx} y="314" font-size="11" text-anchor="middle" fill="var(--rd-ink)">{pt.title}</text>
+      </g>
+    ))}
+    <g data-k="note" {...attrs(S.note)}>
+      <rect x="30" y="38" width="400" height="60" rx="4" fill="var(--rd-panel)" stroke="var(--rd-ink)"></rect>
+      <text x="42" y="57" font-size="11" fill="var(--rd-muted)" letter-spacing="1">ON THE DRAWING</text>
+      <text x="42" y="80" font-size="12" fill="var(--rd-ink)">Threads rolled after heat treatment</text>
+    </g>
+
+    <!-- the chart: the endurance limit of the stress amplitude against the mean load -->
+    <line x1={X(0.3)} y1={Y(0)} x2={X(1) + 10} y2={Y(0)} stroke="var(--rd-muted)" marker-end="url(#rt-ax)"></line>
+    <line x1={X(0.3)} y1={Y(0)} x2={X(0.3)} y2={Y(100) - 10} stroke="var(--rd-muted)" marker-end="url(#rt-ax)"></line>
+    <text x={X(0.3)} y="48" font-size="11.5" fill="var(--rd-muted)">stress amplitude, MPa</text>
+    <text x={X(1)} y="306" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">mean bolt load, % of the yield load</text>
+    {[0, 25, 50, 75, 100].map((v) => (
+      <g>
+        <line x1={X(0.3) - 4} x2={X(0.3)} y1={Y(v)} y2={Y(v)} stroke="var(--rd-muted)"></line>
+        <text x={X(0.3) - 7} y={Y(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    {xt.map((x) => (
+      <g>
+        <line x1={X(x)} x2={X(x)} y1={Y(0)} y2={Y(0) + 4} stroke="var(--rd-muted)"></line>
+        <text x={X(x)} y={Y(0) + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{pct(x)}</text>
+      </g>
+    ))}
+    <line data-k="sv" x1={X(0.3)} x2={X(1)} y1={Y(sv)} y2={Y(sv)} stroke="var(--rd-muted)" stroke-width="2.2" {...attrs(S.sv)}></line>
+    <line data-k="sg" x1={X(0.3)} x2={X(1)} y1={Y(rollSG(d, 0.3))} y2={Y(rollSG(d, 1))} stroke="var(--rd-accent)" stroke-width="2.2" {...attrs(S.sg)}></line>
+    <text data-k="svT" x={X(1)} y={Y(sv) + 16} font-size="11" text-anchor="end" fill="var(--rd-muted)" {...attrs(S.svT)}>A: rolled, then heat treated</text>
+    <text data-k="sgT" x={X(0.3) + 6} y={Y(rollSG(d, 0.3)) - 11} font-size="11" fill="var(--rd-accent)" {...attrs(S.sgT)}>B: heat treated, then rolled</text>
+    <line data-k="mkGain" stroke="var(--rd-accent)" stroke-width="1.5" stroke-dasharray="3 3" {...attrs(S.mkGain)}></line>
+    <circle data-k="mkSV" r="4" fill="var(--rd-muted)" stroke="var(--rd-panel)" {...attrs(S.mkSV)}></circle>
+    <circle data-k="mkSG" r="4.5" fill="var(--rd-accent)" stroke="var(--rd-panel)" {...attrs(S.mkSG)}></circle>
+    <g data-k="pts" {...attrs(S.pts)}>
+      <rect x={X(steel.x) - 4} y={Y(steel.amp) - 4} width="8" height="8" fill="var(--rd-ink)"></rect>
+      <text x={X(steel.x) + 9} y={Y(steel.amp) + 4} font-size="11" fill="var(--rd-ink)">steel ±{steel.amp.toFixed(0)} MPa</text>
+      <rect x={X(alu.x) - 4} y={Y(alu.amp) - 4} width="8" height="8" fill="var(--rd-ink)"></rect>
+      <text x={X(alu.x) - 8} y={Y(alu.amp) - 9} font-size="11" text-anchor="end" fill="var(--rd-ink)">aluminium ±{alu.amp.toFixed(0)} MPa</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The endurance limits are from VDI 2230 Part 1 (2015), for an M{d} bolt, with the stress amplitude on the stress
+    area. The mean loads and the stress amplitudes are those of the aft closure on the bolted-joints page, for this
+    example only. The thread profile and the layer in compression are drawn for illustration only.
+  </Fragment>
+</Explainer>

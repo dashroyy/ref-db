@@ -1,0 +1,134 @@
+---
+// Animation: a 25.4 mm hemisphere starts damage below the surface of a thick composite wall at 17 J, and the damage is
+// out of sight up to 105 J. A 12.7 mm hemisphere makes damage as deep at the same energy, but it leaves a dent.
+// State: impact() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { POE, attrs, hitBand, hitContact, hitPc, hitPeak, hitPlot, hitStart, impact } from '../lib/explainers';
+
+const S = impact([1, 1, 1, 1]);
+const { D, pVis, protect, loss, draw, tau, map } = POE;
+const { X } = hitPlot;
+const { xc, ys, s: sc, deep, half } = draw;
+const p0 = hitStart(); // MPa
+const at = D.map((d) => ({ start: hitContact(d / 2, p0), vis: hitContact(d / 2, pVis) }));
+const J = (e: number) => (e < 10 ? e.toFixed(1) : e.toFixed(0));
+const deepAt = (d: number, e: number) => {
+  const pc = hitPc(d / 2, e);
+  const band = hitBand(pc)!;
+  const rc = hitContact(d / 2, pc).rc;
+  return `${(band[0] * rc).toFixed(1)}–${(band[1] * rc).toFixed(1)}`;
+};
+const eVis = at[0].vis.E;
+const ticks = [1, 3, 10, 30, 100, 300];
+const yAxis = map.axis;
+const steps = [
+  {
+    ms: POE.ms[0],
+    html: `<b>The largest shear is below the surface.</b> Poe (NASA, 1990) dropped impacters on 36 mm thick graphite/epoxy cylinders that represented the filament-wound cases of the Space Shuttle boosters. Under a hard hemisphere, the contact stresses put the largest shear on the axis, ${hitPeak.z.toFixed(2)} of the contact radius below the surface. With Poe's shear strength of ${POE.tu} MPa through the wall, damage starts there when the average contact pressure is ${p0.toFixed(0)} MPa. For a ⌀${D[0]} mm hemisphere that is ${J(at[0].start.E)} J and ${(at[0].start.F / 1000).toFixed(1)} kN.`,
+  },
+  {
+    ms: POE.ms[1],
+    html: `<b>Damage that you cannot see.</b> From ${J(at[0].start.E)} to ${J(eVis)} J the damage grows below a clean surface. In Poe's tests the surface showed damage only above an average contact pressure of ${pVis} MPa. At ${J(eVis)} J the model puts damage ${deepAt(D[0], eVis)} mm below the surface, as an upper bound. Poe found damage 4.0 mm deep under surfaces with no mark, and damage with no mark took up to ${loss[0]} % of the tension strength.`,
+  },
+  {
+    ms: POE.ms[2],
+    html: `<b>A smaller hemisphere leaves a mark.</b> A ⌀${D[1]} mm hemisphere starts damage at ${J(at[1].start.E)} J, and it leaves a mark from ${J(at[1].vis.E)} J. At ${J(eVis)} J its damage is just as deep (${deepAt(D[1], eVis)} mm), but the surface shows it. At the same energy, Poe found damage of nearly the same depth from the two hemispheres: only the mark changed. Damage with no mark took up to ${loss[1]} % of the strength with this hemisphere, and up to ${loss[0]} % with the larger one. The blunt object is the more dangerous one.`,
+  },
+  {
+    ms: POE.ms[3],
+    html: `<b>Protect the case, and record each knock.</b> Poe: if the factor of safety of 1.4 must cover damage that you cannot see, protect the case from impacts above ${protect} J. A case has a large mass, and a fall or a knock while it moves can be far above this. Record each event: the object, its mass and the height. Inspect by NDI, not by eye. Show by test (impact, then burst) that the case keeps its strength with the damage that inspection can miss.`,
+  },
+];
+const rows = D.map((d, i) => ({
+  d,
+  y: map.rows[i],
+  start: at[i].start.E,
+  vis: at[i].vis.E,
+  none: i === 0 ? 'no damage' : 'none',
+  loss: i === 0 ? `no mark: up to ${loss[0]} % of the strength lost` : `no mark: up to ${loss[1]} % lost`,
+}));
+---
+
+<Explainer name="impact" title="Animation · impact damage that you cannot see" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="hi-desc">
+    <desc id="hi-desc">
+      Left: a section through the top of a thick graphite/epoxy wall, a hard hemisphere that hits it, and the shear on
+      the axis against the depth. Right: the impact energy on a log scale, with the ranges of no damage, damage that you
+      cannot see, and damage that shows, for two hemispheres. With a {D[0]} millimetre hemisphere, damage starts below
+      the surface at {J(at[0].start.E)} joules, and the surface shows nothing up to {J(eVis)} joules. Damage with no
+      mark took up to {loss[0]} percent of the strength in Poe's tests. A {D[1]} millimetre hemisphere starts damage
+      at {J(at[1].start.E)} joules and leaves a dent from {J(at[1].vis.E)} joules. At {J(eVis)} joules its damage is as
+      deep, but you can see it. Poe's limit: protect the case above {protect} joules.
+    </desc>
+    <defs>
+      <clipPath id="hi-clip">
+        <rect x="0" y="34" width="460" height="290"></rect>
+      </clipPath>
+      <marker id="hi-ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-muted)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the wall, cut 16 mm below the surface, its damage and the hemisphere -->
+    <path data-k="wall" fill="var(--rd-panel2)" stroke="var(--rd-steel)" stroke-width="1.5" {...attrs(S.wall)}></path>
+    <line x1={xc - half * sc} x2={xc + half * sc} y1={ys + deep * sc} y2={ys + deep * sc} stroke="var(--rd-panel)" stroke-width="3" stroke-dasharray="10 6"></line>
+    <text data-k="wallT" x={xc - half * sc + 6} y="272" font-size="11.5" fill="var(--rd-muted)" {...attrs(S.wallT)}>graphite/epoxy wall, 36 mm</text>
+    <ellipse data-k="dmg" fill="var(--rd-accent)" fill-opacity="0.35" stroke="var(--rd-accent)" stroke-width="1.5" {...attrs(S.dmg)}></ellipse>
+    <text data-k="dmgT" x={xc} font-size="11.5" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.dmgT)}>damage</text>
+    <g clip-path="url(#hi-clip)">
+      <path data-k="tup" fill="var(--rd-steel)" fill-opacity="0.5" stroke="var(--rd-ink)" stroke-width="1.5" {...attrs(S.tup)}></path>
+    </g>
+    <text data-k="surfT" x={xc} y={ys - 10} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.surfT)}>{S.surfT.text}</text>
+
+    <!-- the shear on the axis ÷ the strength, against the depth -->
+    <text x={tau.x0} y={ys - 10} font-size="11" fill="var(--rd-muted)">shear on the axis</text>
+    <line x1={tau.x0} x2={tau.x0} y1={ys} y2={ys + deep * sc} stroke="var(--rd-muted)"></line>
+    <line x1={tau.x0 + tau.sx} x2={tau.x0 + tau.sx} y1={ys} y2={ys + deep * sc} stroke="var(--rd-accent)" stroke-dasharray="4 3"></line>
+    <text x={tau.x0 + tau.sx} y={ys + deep * sc + 14} font-size="11" text-anchor="middle" fill="var(--rd-accent)">strength</text>
+    <path data-k="tauC" fill="none" stroke="var(--rd-ink)" stroke-width="2" {...attrs(S.tauC)}></path>
+
+    <!-- the energy map: no damage, damage with no mark, and damage that shows -->
+    {rows.map((r) => (
+      <g>
+        <text x={map.x0} y={r.y - 8} font-size="11.5" fill="var(--rd-ink)">⌀{r.d} mm hemisphere</text>
+        <rect x={X(1)} y={r.y} width={X(r.start) - X(1)} height={map.h} fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
+        <rect x={X(r.start)} y={r.y} width={X(r.vis) - X(r.start)} height={map.h} fill="var(--rd-accent)" fill-opacity="0.28" stroke="var(--rd-accent)"></rect>
+        <rect x={X(r.vis)} y={r.y} width={X(map.eMax) - X(r.vis)} height={map.h} fill="var(--rd-muted)" fill-opacity="0.45" stroke="var(--rd-line)"></rect>
+        <text x={(X(1) + X(r.start)) / 2} y={r.y + 15} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{r.none}</text>
+        <text x={(X(r.start) + X(r.vis)) / 2} y={r.y + 15} font-size="11" text-anchor="middle" fill="var(--rd-accent)">hidden</text>
+        <text x={(X(r.vis) + X(map.eMax)) / 2} y={r.y + 15} font-size="11" text-anchor="middle" fill="var(--rd-ink)">visible</text>
+        <text x={map.x0} y={r.y + map.h + 16} font-size="11" fill="var(--rd-muted)">{r.loss}</text>
+      </g>
+    ))}
+    <line x1={X(1)} y1={yAxis} x2={X(map.eMax) + 10} y2={yAxis} stroke="var(--rd-muted)" marker-end="url(#hi-ax)"></line>
+    {ticks.map((e) => (
+      <g>
+        <line x1={X(e)} x2={X(e)} y1={yAxis} y2={yAxis + 4} stroke="var(--rd-muted)"></line>
+        <text x={X(e)} y={yAxis + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{e}</text>
+      </g>
+    ))}
+    <text x={X(map.eMax)} y="298" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">impact energy, J (log scale)</text>
+    <g data-k="prot" {...attrs(S.prot)}>
+      <line x1={X(protect)} x2={X(protect)} y1="104" y2={yAxis} stroke="var(--rd-ink)" stroke-width="1.5" stroke-dasharray="5 4"></line>
+      <text x={X(protect) - 6} y="98" font-size="11.5" text-anchor="end" fill="var(--rd-ink)">Poe: protect above {protect} J</text>
+    </g>
+    <line data-k="mk" stroke="var(--rd-accent)" stroke-width="3" {...attrs(S.mk)}></line>
+
+    <g data-k="note" {...attrs(S.note)}>
+      <rect x="24" y="232" width="320" height="82" rx="4" fill="var(--rd-panel)" stroke="var(--rd-ink)"></rect>
+      <text x="36" y="249" font-size="11" fill="var(--rd-muted)" letter-spacing="1">AFTER A DROP OR A KNOCK</text>
+      <text x="36" y="268" font-size="12" fill="var(--rd-ink)">Record the object, its mass, the height</text>
+      <text x="36" y="286" font-size="12" fill="var(--rd-ink)">Inspect by NDI, not by eye</text>
+      <text x="36" y="304" font-size="12" fill="var(--rd-ink)">Move and store it on cradles and covers</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Hertz contact and the stresses on the axis (Love), with Poe's constants: n<sub>0</sub> = 4.52 GPa and a shear
+    strength of {POE.tu} MPa, which gives an upper bound to the depth. The damage is drawn 1.6 times as wide as it is
+    deep, as in Poe's calculations. The dent is for illustration only. Poe's wall is 36 mm thick, and a thin case wall
+    can behave differently.
+  </Fragment>
+</Explainer>

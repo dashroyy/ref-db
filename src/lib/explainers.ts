@@ -7836,4 +7836,617 @@ export function hotfit(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit };
+// ---------------------------------------------------------------------------------------------------------------------
+// FlangePry (prying). One M10 bolt of the aft closure on the bolted-joints page, on a 30 mm strip of steel flange (one
+// bolt pitch). The case wall pulls the flange at x = 0 with the load T for each bolt, and keeps the flange square to it
+// (slope zero there). The bolt is b = 15 mm from the wall, and the edge is a = 12 mm further out. The flange is an Euler
+// beam on springs that push but do not pull: the clamped material, with the km of the page spread along the face. The
+// closure is taken as rigid. The bolt is a spring of the kb of the page, tightened to the minimum preload of the page.
+// With a rigid flange the model gives the concentric result of the page: Φ = 0.147, and the face opens at 32.1 kN. The
+// two flanges are for illustration only.
+export const FLANGE = {
+  ms: [7000, 8000, 8500, 8500],
+  b: 15, // mm: wall to bolt
+  a: 12, // mm: bolt to edge
+  w: 30, // mm: the strip, one bolt pitch
+  E: 200000, // MPa: steel
+  kb: 362000, // N/mm: the bolt (the page)
+  km: 2097000, // N/mm: the clamped parts (the page)
+  phi: 0.147, // the concentric load factor of the page
+  Fp: 27400, // N: the minimum preload of the page
+  t: [8, 24], // mm: the thin and the thick flange
+  meop: 17.7, // kN for each bolt at MEOP
+  sep: 21.2, // kN: 1.2 × MEOP, the separation load of the page
+  ult: 25.4, // kN: the factored ultimate load of the page
+  n: 54, // beam elements of 0.5 mm
+  // px: the inner face of the wall, the face of the closure, px for each mm, the deflections drawn mag times larger,
+  // and the wall
+  draw: { x0: 120, yc: 250, s: 6, mag: 50, wall: 18 },
+  chart: { x0: 520, sx: 10, y0: 270, sy: 14, b0: 26 }, // px for each kN; the bolt-load axis starts at b0 kN
+};
+/** Solves a banded system in place (half-bandwidth m, each row stored as 2m + 1 values), with no pivoting. */
+const bandSolve = (A: Float64Array, F: Float64Array, N: number, m: number) => {
+  const W = 2 * m + 1;
+  for (let c = 0; c < N; c++) {
+    const piv = A[c * W + m];
+    const last = Math.min(N - 1, c + m);
+    for (let r = c + 1; r <= last; r++) {
+      const f = A[r * W + c - r + m] / piv;
+      if (f === 0) continue;
+      for (let k = c; k <= last; k++) A[r * W + k - r + m] -= f * A[c * W + k - c + m];
+      F[r] -= f * F[c];
+    }
+  }
+  const x = new Float64Array(N);
+  for (let r = N - 1; r >= 0; r--) {
+    let s = F[r];
+    const last = Math.min(N - 1, r + m);
+    for (let k = r + 1; k <= last; k++) s -= A[r * W + k - r + m] * x[k];
+    x[r] = s / A[r * W + m];
+  }
+  return x;
+};
+export type PryAt = {
+  T: number; // N: the load from the wall
+  B: number; // N: the bolt load
+  Q: number; // N: all the contact force on the face (B − T)
+  v: number[]; // mm: the lift of the face at each node; below zero, the face presses into the clamped material
+  p: number[]; // N/mm: the contact pressure at each node
+  open: number; // mm: the length of the face that is open from the wall
+};
+type FlangeModel = { t: number; h: number; j: number; at: (T: number) => PryAt };
+const flangeModels = new Map<number, FlangeModel>();
+/** The flange of thickness t (mm), with the bolt tightened to the minimum preload. at(T) gives the state at T newtons. */
+export const flangeModel = (t: number): FlangeModel => {
+  const hit = flangeModels.get(t);
+  if (hit) return hit;
+  const { a, b, w, E, kb, km, Fp, n } = FLANGE;
+  const L = a + b;
+  const h = L / n;
+  const j = Math.round(b / h);
+  const N = 2 * (n + 1); // the lift and the slope at each node
+  const m = 3;
+  const W = 2 * m + 1;
+  const kf = km / L; // N/mm for each mm of face
+  const c = (E * w * t ** 3) / 12 / h ** 3;
+  const ke = [
+    [12, 6 * h, -12, 6 * h],
+    [6 * h, 4 * h * h, -6 * h, 2 * h * h],
+    [-12, -6 * h, 12, -6 * h],
+    [6 * h, 2 * h * h, -6 * h, 4 * h * h],
+  ];
+  const base = new Float64Array(N * W);
+  for (let e = 0; e < n; e++) for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) base[(2 * e + r) * W + q - r + m] += c * ke[r][q];
+  base[2 * j * W + m] += kb;
+  const trib = (i: number) => (i === 0 || i === n ? h / 2 : h);
+  const solve = (T: number, dp: number, act: boolean[]) => {
+    const A = base.slice();
+    const F = new Float64Array(N);
+    for (let i = 0; i <= n; i++) if (act[i]) A[2 * i * W + m] += kf * trib(i);
+    F[0] = T;
+    F[2 * j] = -kb * dp;
+    for (let d = -m; d <= m; d++) {
+      const q = 1 + d;
+      if (q < 0 || q >= N) continue;
+      A[W + d + m] = 0; // row 1
+      A[q * W + 1 - q + m] = 0; // column 1
+    }
+    A[W + m] = 1; // the slope at the wall is zero
+    return bandSolve(A, F, N, m);
+  };
+  // the springs that pull let go, and the face that goes into the closure touches; again until nothing changes
+  const contact = (T: number, dp: number) => {
+    const act = new Array<boolean>(n + 1).fill(true);
+    let u = solve(T, dp, act);
+    for (let it = 0; it < 80; it++) {
+      let changed = false;
+      for (let i = 0; i <= n; i++) {
+        const v = u[2 * i];
+        if (act[i] && v > 1e-12) {
+          act[i] = false;
+          changed = true;
+        } else if (!act[i] && v < -1e-12) {
+          act[i] = true;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+      u = solve(T, dp, act);
+    }
+    return { u, act };
+  };
+  const dp = Fp / (kb * (contact(0, 1).u[2 * j] + 1)); // mm: the stretch in the bolt that gives the preload
+  const at = (T: number): PryAt => {
+    const { u, act } = contact(T, dp);
+    const v = Array.from({ length: n + 1 }, (_, i) => u[2 * i]);
+    const p = v.map((x, i) => (act[i] ? -kf * x : 0));
+    const first = act.indexOf(true);
+    const B = kb * (u[2 * j] + dp);
+    return { T, B, Q: B - T, v, p, open: first < 0 ? L : first * h };
+  };
+  const model = { t, h, j, at };
+  flangeModels.set(t, model);
+  return model;
+};
+export type FlangeRun = { T: number[]; B: number[]; heel: number; past: number };
+const flangeRuns = new Map<number, FlangeRun>();
+/**
+ * The bolt load (kN) against the load T (kN), every 0.2 kN from 0 to 26 kN. Also the loads (kN) at which the face opens
+ * at the wall (heel) and at which the gap gets past the bolt (past).
+ */
+export const flangeRun = (t: number): FlangeRun => {
+  const hit = flangeRuns.get(t);
+  if (hit) return hit;
+  const mdl = flangeModel(t);
+  const T: number[] = [];
+  const B: number[] = [];
+  for (let i = 0; i <= 130; i++) {
+    T.push(i / 5);
+    B.push(mdl.at(i * 200).B / 1000);
+  }
+  const find = (test: (s: PryAt) => boolean) => {
+    let lo = 0;
+    let hi = 60000; // N
+    if (!test(mdl.at(hi))) return Infinity;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (test(mdl.at(mid))) hi = mid;
+      else lo = mid;
+    }
+    return hi / 1000;
+  };
+  const run = { T, B, heel: find((s) => s.open > 0), past: find((s) => s.open > FLANGE.b + 1e-9) };
+  flangeRuns.set(t, run);
+  return run;
+};
+/** The bolt load (kN) of a run at the load T (kN), between its samples. */
+export const flangeB = (r: FlangeRun, T: number) => {
+  const i = Math.max(0, Math.min(r.T.length - 2, Math.floor(T * 5)));
+  return lerp(r.B[i], r.B[i + 1], clamp01((T - r.T[i]) * 5));
+};
+const pfX = (T: number) => FLANGE.chart.x0 + FLANGE.chart.sx * T;
+const pfY = (B: number) => FLANGE.chart.y0 - FLANGE.chart.sy * (B - FLANGE.chart.b0);
+export const flangePlot = { X: pfX, Y: pfY };
+/** The bolt load of a run against the load, from 0 to T1 kN, as a path. */
+export const flangeCurve = (r: FlangeRun, T1: number) => {
+  const pts: string[] = [];
+  for (let i = 0; i < r.T.length && r.T[i] < T1; i++) pts.push(`${r2(pfX(r.T[i]))},${r2(pfY(r.B[i]))}`);
+  pts.push(`${r2(pfX(T1))},${r2(pfY(flangeB(r, T1)))}`);
+  return `M${pts.join(' L')}`;
+};
+const PF_TEXT = ['The load lifts the wall side first', 'At MEOP the wall side is open', 'Past the bolt, the flange is a lever', 'A thick flange stays shut'];
+
+export function prying(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { meop, ult, b, draw, phi, Fp } = FLANGE;
+  const [tThin, tThick] = FLANGE.t;
+  const thin = flangeRun(tThin);
+  const thick = flangeRun(tThick);
+  const s: State = { stat: { text: PF_TEXT[k] } };
+  let t = tThin;
+  let T = 0; // kN
+  let show = 1; // the flange that is drawn
+  let thinEnd = 0; // kN: how far the curves are drawn
+  let thickEnd = 0;
+  let thickOn = 0;
+  if (k === 0) {
+    T = thin.heel * ease(seg(u, 0.1, 0.85));
+    thinEnd = T;
+  } else if (k === 1) {
+    T = lerp(thin.heel, meop, ease(seg(u, 0.05, 0.85)));
+    thinEnd = T;
+  } else if (k === 2) {
+    T = lerp(meop, ult, ease(seg(u, 0.05, 0.85)));
+    thinEnd = T;
+  } else {
+    thinEnd = ult;
+    thickOn = ease(seg(u, 0.12, 0.2));
+    if (u < 0.12) {
+      T = ult;
+      show = 1 - ease(seg(u, 0.02, 0.12));
+    } else {
+      t = tThick;
+      show = thickOn;
+      T = ult * ease(seg(u, 0.2, 0.85));
+      thickEnd = T;
+    }
+  }
+  const mdl = flangeModel(t);
+  const st = mdl.at(T * 1000);
+  const B = st.B / 1000;
+  const Q = st.Q / 1000;
+  const { x0, yc, s: sc, mag, wall } = draw;
+  const n = st.v.length - 1;
+  const xs = st.v.map((_, i) => x0 + i * mdl.h * sc);
+  const bot = st.v.map((v) => yc - mag * sc * Math.max(0, v)); // px: the face
+  const top = bot.map((y) => y - t * sc);
+  const pts = (ys: number[]) => xs.map((x, i) => `${r2(x)},${r2(ys[i])}`);
+  s.flange = { d: `M${pts(top).join(' L')} L${pts(bot).reverse().join(' L')} Z`, opacity: r2(show) };
+  const iw = Math.round(3 / mdl.h); // the node under the outer face of the wall
+  s.wall = { d: `M${x0},40 H${x0 + wall} V${r2(top[iw])} L${x0},${r2(top[0])} Z`, opacity: r2(show) };
+  // the bolt: the head turns with the flange under it
+  const xb = x0 + b * sc;
+  const yb = top[mdl.j];
+  const slope = (top[mdl.j + 1] - top[mdl.j - 1]) / (2 * mdl.h * sc);
+  s.head = { transform: `translate(${r2(xb)} ${r2(yb)}) rotate(${r2((Math.atan(slope) * 180) / Math.PI)})`, opacity: r2(show) };
+  s.shank = { d: `M${r2(xb - 30)},${r2(yb)} V${yc + 30} H${r2(xb + 30)} V${r2(yb)}`, opacity: r2(show) };
+  s.boltT = { y: r2(yb - 44), text: `bolt ${B.toFixed(1)} kN`, opacity: r2(show) };
+  const kp = 0.012; // px for each N/mm of contact pressure
+  const pr = xs.map((x, i) => `${r2(x)},${r2(yc + Math.min(44, kp * st.p[i]))}`);
+  s.press = { d: `M${r2(xs[0])},${yc} L${pr.join(' L')} L${r2(xs[n])},${yc} Z`, opacity: r2(show) };
+  const gapOn = st.open > 0 ? 1 : 0;
+  s.gapLine = { x2: r2(x0 + st.open * sc), opacity: r2(show * gapOn) };
+  s.gapT = { text: `gap ${(1000 * Math.max(0, st.v[0])).toFixed(0)} µm`, opacity: r2(show * gapOn) };
+  const lever = st.open > b ? 1 : 0;
+  s.qArrow = { opacity: r2(show * lever) };
+  s.qT = { text: `Q ${Q.toFixed(1)} kN`, opacity: r2(show * lever) };
+  s.flT = { y: r2(top[n] + 14), text: `${t} mm flange`, opacity: r2(show) };
+  // the chart
+  s.cThin = { d: flangeCurve(thin, thinEnd), opacity: thinEnd > 0 ? 1 : 0 };
+  s.cThick = { d: flangeCurve(thick, thickEnd), opacity: thickEnd > 0 ? 1 : 0 };
+  s.dot = { cx: r2(pfX(T)), cy: r2(pfY(B)), fill: t === tThin ? 'var(--rd-accent)' : 'var(--rd-blue)', opacity: r2(show) };
+  s.heelThin = { opacity: thinEnd >= thin.heel ? 1 : 0 };
+  s.pastThin = { opacity: thinEnd >= thin.past ? 1 : 0 };
+  s.heelThick = { opacity: thickEnd >= thick.heel ? 1 : 0 };
+  s.lgThick = { opacity: r2(thickOn) };
+  const conc = (Fp / 1000 + phi * T).toFixed(1);
+  const gap = `gap ${(1000 * Math.max(0, st.v[0])).toFixed(0)} µm`;
+  let rd: string;
+  if (k === 0) rd = T >= thin.heel - 1e-6 ? `${T.toFixed(1)} kN: the wall side opens · bolt ${B.toFixed(1)} kN` : `T ${T.toFixed(1)} kN · bolt ${B.toFixed(1)} kN`;
+  else if (k === 1) rd = `T ${T.toFixed(1)} kN · ${gap}, ${st.open.toFixed(1)} of ${b} mm to the bolt`;
+  else if (k === 2) rd = lever ? `T ${T.toFixed(1)} kN · bolt ${B.toFixed(1)} kN, concentric ${conc} · Q ${Q.toFixed(1)} kN` : `T ${T.toFixed(1)} kN · bolt ${B.toFixed(1)} kN · ${gap}`;
+  else if (t === tThin) rd = `${ult} kN · ${tThin} mm flange: bolt ${B.toFixed(1)} kN`;
+  else rd = T >= thick.heel ? `${tThick} mm flange: shut to ${thick.heel.toFixed(1)} kN · bolt ${B.toFixed(1)} kN` : `${tThick} mm flange · T ${T.toFixed(1)} kN · bolt ${B.toFixed(1)} kN · shut`;
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// HiddenImpact. C. C. Poe, NASA-TM-102678 (1990): impacts on 36 mm thick graphite/epoxy cylinders that represent the
+// filament-wound case of the Space Shuttle. A hard hemisphere of radius R in Hertz contact: the contact radius is
+// rc = π·R·pc/n0 with n0 = 4.52 GPa, the force F = π·rc²·pc, the approach δ = rc²/R and the energy (2/5)·F·δ, where pc
+// is the average contact pressure. Love's solution gives the stresses on the axis (ν = 0.3), and the damage is where the
+// shear is above 228 MPa (Poe's value, which gives an upper bound to the depth). Damage starts below the surface at
+// pc = 490 MPa, and it shows on the surface above pc = 705 MPa (Poe's tests). The width of the damage is drawn as 1.6
+// times its depth, as in Poe's calculations. The dent is drawn for illustration only.
+export const POE = {
+  ms: [7500, 9000, 9500, 7500],
+  n0: 4520, // MPa
+  tu: 228, // MPa: the shear strength through the wall
+  nu: 0.3,
+  pVis: 705, // MPa: above this, the damage shows on the surface
+  D: [25.4, 12.7], // mm: the two hemispheres
+  protect: 123, // J: Poe's limit for a factor of safety of 1.4
+  loss: [30, 10], // %: the most strength that damage with no mark took in Poe's tests, for each hemisphere
+  // px: the axis, the surface, px for each mm, the mm of wall shown below the surface and on each side
+  draw: { xc: 180, ys: 150, s: 8, deep: 16, half: 20, lift: 60 },
+  tau: { x0: 360, sx: 32 }, // px: the axis of the shear plot, and px for each unit of shear ÷ strength
+  map: { x0: 500, x1: 830, eMax: 300, rows: [122, 198], h: 22, axis: 262 },
+};
+/** The largest shear on the axis under a Hertz contact, ÷ the peak pressure, at the depth z × the contact radius. */
+export const hitTau = (z: number) => {
+  const zz = Math.max(z, 1e-9);
+  const sz = -1 / (1 + zz * zz);
+  const sr = -(1 + POE.nu) * (1 - zz * Math.atan(1 / zz)) + 1 / (2 * (1 + zz * zz));
+  return (sr - sz) / 2;
+};
+export const hitPeak = (() => {
+  let z0 = 0;
+  let t0 = 0;
+  for (let z = 0; z <= 2; z += 0.0005) {
+    const t = hitTau(z);
+    if (t > t0) {
+      t0 = t;
+      z0 = z;
+    }
+  }
+  return { z: z0, tau: t0 };
+})();
+/** Hertz contact of a hard hemisphere of radius R (mm) at the average pressure pc (MPa): mm, N, mm and J. */
+export const hitContact = (R: number, pc: number) => {
+  const rc = (Math.PI * R * pc) / POE.n0;
+  const F = Math.PI * rc * rc * pc;
+  const d = (rc * rc) / R;
+  return { rc, F, d, E: (0.4 * F * d) / 1000 };
+};
+/** The average contact pressure (MPa) for the energy E (J): the energy goes as pc⁵. */
+export const hitPc = (R: number, E: number) => (E > 0 ? Math.pow(E / hitContact(R, 1).E, 1 / 5) : 0);
+/** The pressure (MPa) at which damage starts below the surface. */
+export const hitStart = () => POE.tu / (1.5 * hitPeak.tau);
+/** The damage on the axis, as the depths ÷ the contact radius where the shear is above the strength; or null. */
+export const hitBand = (pc: number): [number, number] | null => {
+  if (!(pc > 0)) return null;
+  const r = POE.tu / (1.5 * pc);
+  if (r > hitPeak.tau) return null;
+  const root = (lo: number, hi: number, rising: boolean) => {
+    for (let i = 0; i < 50; i++) {
+      const mid = (lo + hi) / 2;
+      if (hitTau(mid) >= r === rising) hi = mid;
+      else lo = mid;
+    }
+    return (lo + hi) / 2;
+  };
+  return [root(0, hitPeak.z, true), root(hitPeak.z, 20, false)];
+};
+const hiX = (E: number) => POE.map.x0 + ((POE.map.x1 - POE.map.x0) * Math.log10(Math.max(E, 1))) / Math.log10(POE.map.eMax);
+export const hitPlot = { X: hiX };
+/** The hemisphere: its outline with its lowest point at y (px). */
+const tupPath = (R: number, y: number) => {
+  const r = R * POE.draw.s;
+  const { xc } = POE.draw;
+  const cy = y - r;
+  const up = Math.min(cy, 30);
+  return `M${r2(xc - r)},${r2(up)} L${r2(xc - r)},${r2(cy)} A${r2(r)},${r2(r)} 0 0 0 ${r2(xc + r)},${r2(cy)} L${r2(xc + r)},${r2(up)} Z`;
+};
+const HI_TEXT = ['The largest shear is below the surface', 'Damage that you cannot see', 'A smaller hemisphere leaves a mark', 'Protect the case and record each knock'];
+
+export function impact(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { D, pVis, draw, tau, map, protect } = POE;
+  const R0 = D[0] / 2;
+  const R1 = D[1] / 2;
+  const e0 = hitContact(R0, hitStart()).E; // J: damage starts, 25.4 mm
+  const eVis = hitContact(R0, pVis).E; // J: the damage shows, 25.4 mm
+  const s: State = { stat: { text: HI_TEXT[k] } };
+  let R = R0;
+  let E = 0; // J
+  let down = 0; // 0: the hemisphere is up, 1: it touches
+  let elastic = 1; // the elastic dent goes when the hemisphere comes off
+  let tupOp = 1;
+  let dmgOp = 1;
+  let row = 0;
+  let note = 0;
+  let prot = 0;
+  let after = 0; // the hemisphere is off, and the surface is shown
+  let wallT = 1; // the name of the wall goes before the note comes
+  if (k === 0) {
+    down = ease(seg(u, 0.02, 0.12));
+    E = e0 * ease(seg(u, 0.12, 0.85));
+  } else if (k === 1) {
+    E = lerp(e0, eVis, ease(seg(u, 0.04, 0.68)));
+    elastic = 1 - ease(seg(u, 0.72, 0.84));
+    down = 1 - ease(seg(u, 0.74, 0.9));
+    after = ease(seg(u, 0.86, 0.94));
+  } else {
+    R = R1;
+    row = 1;
+    if (k === 2 && u < 0.1) {
+      // the first hemisphere and its damage go
+      R = R0;
+      row = 0;
+      E = eVis;
+      elastic = 0;
+      tupOp = 1 - ease(seg(u, 0, 0.08));
+      dmgOp = tupOp;
+      after = tupOp;
+    } else if (k === 2) {
+      tupOp = ease(seg(u, 0.1, 0.14));
+      down = ease(seg(u, 0.14, 0.22));
+      E = eVis * ease(seg(u, 0.22, 0.75));
+      elastic = 1 - ease(seg(u, 0.78, 0.88));
+      down *= 1 - ease(seg(u, 0.8, 0.92));
+      after = ease(seg(u, 0.9, 0.96));
+    } else {
+      E = eVis;
+      elastic = 0;
+      after = 1;
+      wallT = 1 - ease(seg(u, 0.02, 0.09));
+      note = ease(seg(u, 0.1, 0.3));
+      prot = ease(seg(u, 0.35, 0.5));
+    }
+  }
+  const pc = hitPc(R, E);
+  const c = hitContact(R, pc);
+  const band = hitBand(pc);
+  const { xc, ys, s: sc, deep, half, lift } = draw;
+  // the dent that stays: only above the pressure at which the damage shows (drawn for illustration only)
+  const dent = pc > pVis + 1 ? Math.min(1.2, (1.5 * (pc - pVis)) / pVis) : 0; // mm
+  const rDent = Math.max(c.rc, 0.01);
+  const sink = (r: number) => {
+    let w = 0;
+    if (c.rc > 0 && elastic > 0) {
+      const a = c.rc;
+      w += elastic * (r <= a ? c.d - (r * r) / (2 * R) : (c.d / Math.PI) * ((2 - (r * r) / (a * a)) * Math.asin(a / r) + Math.sqrt((r * r) / (a * a) - 1)));
+    }
+    if (dent > 0 && r < rDent) w += dent * (1 - (r * r) / (rDent * rDent));
+    return w;
+  };
+  const surf: string[] = [];
+  for (let i = 0; i <= 80; i++) {
+    const x = -half + (2 * half * i) / 80; // mm
+    surf.push(`${r2(xc + x * sc)},${r2(ys + sc * sink(Math.abs(x)))}`);
+  }
+  const yBot = ys + deep * sc;
+  s.wall = { d: `M${surf.join(' L')} L${r2(xc + half * sc)},${r2(yBot)} L${r2(xc - half * sc)},${r2(yBot)} Z` };
+  const yTup = down > 0 ? lerp(ys - lift, ys + sc * elastic * c.d, down) : ys - lift;
+  s.tup = { d: tupPath(R, yTup), opacity: r2(tupOp) };
+  // the damage: on the axis from z1 to z2 below the surface, 1.6 times as wide as it is deep
+  if (band) {
+    const z1 = band[0] * c.rc;
+    const z2 = band[1] * c.rc;
+    s.dmg = { cx: xc, cy: r2(ys + (sc * (z1 + z2)) / 2), rx: r2(0.8 * z2 * sc), ry: r2((sc * (z2 - z1)) / 2), opacity: r2(dmgOp) };
+    s.dmgT = { y: r2(ys + z2 * sc + 14), opacity: r2(dmgOp) };
+  } else {
+    s.dmg = { cx: xc, cy: ys, rx: 0, ry: 0, opacity: 0 };
+    s.dmgT = { y: ys + 14, opacity: 0 };
+  }
+  // the shear on the axis ÷ the strength, against the depth
+  const tp: string[] = [];
+  for (let i = 0; i <= 64; i++) {
+    const z = (deep * i) / 64; // mm
+    const v = c.rc > 0 ? (hitTau(z / c.rc) * 1.5 * pc) / POE.tu : 0;
+    tp.push(`${r2(tau.x0 + Math.min(2.7, v) * tau.sx)},${r2(ys + z * sc)}`);
+  }
+  s.tauC = { d: `M${tp.join(' L')}`, opacity: r2(tupOp) };
+  s.surfT = { text: dent > 0 ? 'a dent: you can see it' : 'no mark on the surface', opacity: r2(after * (band ? 1 : 0) * dmgOp) };
+  // the energy map
+  const yRow = map.rows[row];
+  s.mk = { x1: r2(hiX(E)), x2: r2(hiX(E)), y1: yRow - 6, y2: yRow + map.h + 6, opacity: E > 0 ? r2(tupOp) : 0 };
+  s.prot = { opacity: r2(prot) };
+  s.note = { opacity: r2(note) };
+  s.wallT = { opacity: r2(wallT) };
+  const z = !band ? 'no damage' : (band[1] - band[0]) * c.rc < 0.05 ? `damage starts ${(band[0] * c.rc).toFixed(1)} mm deep` : `damage ${(band[0] * c.rc).toFixed(1)}–${(band[1] * c.rc).toFixed(1)} mm deep`;
+  let rd: string;
+  if (k === 3) rd = `Poe: protect the case above ${protect} J`;
+  else if (k === 2 && u < 0.1) rd = `next: a ⌀${D[1]} mm hemisphere`;
+  else if (E <= 0) rd = `⌀${D[row]} mm hemisphere`;
+  else if (after > 0.5) rd = `⌀${D[row]} mm, ${E.toFixed(0)} J: ${z} · ${dent > 0 ? 'a dent' : 'no mark'}`;
+  else rd = `${E < 10 ? E.toFixed(1) : E.toFixed(0)} J · ${(c.F / 1000).toFixed(1)} kN · pc ${pc.toFixed(0)} MPa · ${z}`;
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// RolledThread. VDI 2230 Part 1 (2015), as given in the FVA-Workbench documentation: the endurance limit of the stress
+// amplitude (on the stress area) of a bolt rolled before heat treatment is σASV = 0.85·(150/d + 45) MPa, with d in mm.
+// For a bolt rolled after heat treatment it is σASG = (2 − FSm/F0.2min)·σASV, where FSm is the mean bolt load and
+// F0.2min is the minimum yield load. The bolt is the M10 class 12.9 bolt of the aft closure on the bolted-joints page:
+// 36.5 kN of preload, Φ = 0.147 in the steel closure and 0.33 in the aluminium closure, and P = 17.7 kN at each
+// pressurisation. The thread profile and the compressive layer are drawn for illustration only.
+export const ROLL = {
+  ms: [9000, 7000, 8500, 7500],
+  d: 10, // mm
+  As: 58.0, // mm²: the stress area
+  Fy: 63.8, // kN: the minimum yield load, 1100 MPa × 58.0 mm²
+  Fp: 36.5, // kN: the nominal preload
+  P: 17.7, // kN: the load on each bolt at MEOP
+  phi: [0.147, 0.33], // the steel and the aluminium closure
+  x: [0.3, 1], // the mean load ÷ the yield load, on the chart
+  // px: the axes of the two threads, the bottom of the root, half the width shown, the depth of the thread, the root
+  // radius, the pitch, the depth of the layer in compression and the lift of the die
+  draw: { cx: [125, 335], yr: 232, half: 95, depth: 92, r: 25, pitch: 150, layer: 22, lift: 60 },
+  chart: { x0: 520, x1: 820, y0: 270, sy: 2 }, // px; px for each MPa
+};
+/** VDI 2230: the endurance limit (MPa) of a bolt rolled before heat treatment. */
+export const rollSV = (d: number) => 0.85 * (150 / d + 45);
+/** VDI 2230: the endurance limit (MPa) of a bolt rolled after heat treatment, at the mean load x × the yield load. */
+export const rollSG = (d: number, x: number) => (2 - x) * rollSV(d);
+/** The closure (0: steel, 1: aluminium): the stress amplitude (MPa), and the mean load ÷ the yield load. */
+export const rollClosure = (i: number) => {
+  const dF = ROLL.phi[i] * ROLL.P; // kN
+  return { amp: (1000 * dF) / (2 * ROLL.As), x: (ROLL.Fp + dF / 2) / ROLL.Fy };
+};
+const rtX = (x: number) => ROLL.chart.x0 + ((ROLL.chart.x1 - ROLL.chart.x0) * (x - ROLL.x[0])) / (ROLL.x[1] - ROLL.x[0]);
+const rtY = (sa: number) => ROLL.chart.y0 - ROLL.chart.sy * sa;
+export const rollPlot = { X: rtX, Y: rtY };
+/** The thread surface (an open path, left to right) of the thread on the axis cx: flank, crest, flank, root, and back. */
+export const rollProfile = (cx: number) => {
+  const { yr, half, depth, r, pitch } = ROLL.draw;
+  const tx = r * Math.cos(Math.PI / 6);
+  const ty = r * Math.sin(Math.PI / 6);
+  const run = (depth - ty) * Math.tan(Math.PI / 6); // px: the flank, across
+  const c1 = tx + run; // the crest starts
+  const c2 = pitch - c1; // the crest ends
+  const yc = yr - depth;
+  const ye = yc + (half - c2) / Math.tan(Math.PI / 6);
+  const P = (x: number, y: number) => `${r2(x)},${r2(y)}`;
+  return `M${P(cx - half, ye)} L${P(cx - c2, yc)} L${P(cx - c1, yc)} L${P(cx - tx, yr - ty)} A${r},${r} 0 0 0 ${P(cx + tx, yr - ty)} L${P(cx + c1, yc)} L${P(cx + c2, yc)} L${P(cx + half, ye)}`;
+};
+/** The die: a tooth that fills the root, on a block over the crests (for the thread on the axis cx, seated). */
+export const rollDie = (cx: number) => {
+  const { yr, depth, r } = ROLL.draw;
+  const tx = r * Math.cos(Math.PI / 6);
+  const ty = r * Math.sin(Math.PI / 6);
+  const c1 = tx + (depth - ty) * Math.tan(Math.PI / 6);
+  const yc = yr - depth;
+  const P = (x: number, y: number) => `${r2(x)},${r2(y)}`;
+  return `M${P(cx - c1, yc)} L${P(cx - tx, yr - ty)} A${r},${r} 0 0 0 ${P(cx + tx, yr - ty)} L${P(cx + c1, yc)} L${P(cx + 88, yc)} L${P(cx + 88, yc - 38)} L${P(cx - 88, yc - 38)} L${P(cx - 88, yc)} Z`;
+};
+const RT_TEXT = ['Rolling leaves the root in compression', 'The compression raises the endurance limit', 'The preload takes the gain back', 'Write the order on the drawing'];
+
+export function rolled(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { d, draw } = ROLL;
+  const sv = rollSV(d);
+  const alu = rollClosure(1);
+  const s: State = { stat: { text: RT_TEXT[k] } };
+  let dieA = 0; // 1: the die is in the root
+  let dieB = 0;
+  let dieOp = 0;
+  let hotA = 0;
+  let hotB = 0;
+  let layA = 0;
+  let layB = 0;
+  let svOn = 0;
+  let sgOn = 0;
+  let x = ROLL.x[0]; // the mean load ÷ the yield load
+  let load = 0;
+  let mk = 0;
+  let pts = 0;
+  let note = 0;
+  let rd: string;
+  if (k === 0) {
+    dieOp = 1 - ease(seg(u, 0.9, 0.98));
+    // A: rolled, then heat treated
+    dieA = ease(seg(u, 0.08, 0.2)) * (1 - ease(seg(u, 0.28, 0.38)));
+    hotA = ease(seg(u, 0.45, 0.55)) * (1 - ease(seg(u, 0.68, 0.78)));
+    layA = ease(seg(u, 0.18, 0.28)) * (1 - ease(seg(u, 0.55, 0.7)));
+    // B: heat treated, then rolled
+    hotB = ease(seg(u, 0.08, 0.18)) * (1 - ease(seg(u, 0.28, 0.38)));
+    dieB = ease(seg(u, 0.45, 0.57)) * (1 - ease(seg(u, 0.65, 0.75)));
+    layB = ease(seg(u, 0.55, 0.65));
+    if (u < 0.4) rd = 'A: rolling · B: heat treatment';
+    else if (u < 0.8) rd = 'A: heat treatment · B: rolling';
+    else rd = 'A: no compression left · B: compression at the root';
+  } else if (k === 1) {
+    layB = 1;
+    svOn = ease(seg(u, 0.1, 0.35));
+    sgOn = ease(seg(u, 0.45, 0.7));
+    mk = ease(seg(u, 0.75, 0.85));
+    rd = u < 0.45 ? `M${d}, A: ${sv.toFixed(0)} MPa` : `M${d}, A: ${sv.toFixed(0)} MPa · B: ${rollSG(d, x).toFixed(0)} MPa at ${(100 * x).toFixed(0)} % of yield`;
+  } else if (k === 2) {
+    svOn = 1;
+    sgOn = 1;
+    mk = 1;
+    x = lerp(ROLL.x[0], ROLL.x[1], ease(seg(u, 0.08, 0.85)));
+    load = ease(seg(u, 0, 0.08));
+    layB = (1 - x) / (1 - ROLL.x[0]);
+    rd = `mean load ${(100 * x).toFixed(0)} % of yield · B ${rollSG(d, x).toFixed(0)} MPa, ${(2 - x).toFixed(2)} × A`;
+  } else {
+    svOn = 1;
+    sgOn = 1;
+    mk = 1;
+    load = 1;
+    x = alu.x;
+    layB = (1 - x) / (1 - ROLL.x[0]);
+    pts = ease(seg(u, 0.1, 0.25));
+    note = ease(seg(u, 0.35, 0.5));
+    rd = `aluminium closure ±${alu.amp.toFixed(0)} MPa: A ${(sv / alu.amp).toFixed(2)} ×, B ${(rollSG(d, x) / alu.amp).toFixed(2)} ×`;
+  }
+  const { lift } = draw;
+  // each die shows only while its bolt is rolled, so that it does not hang over the furnace of that bolt
+  const opA = k === 0 ? dieOp * (1 - ease(seg(u, 0.4, 0.47))) : 0;
+  const opB = k === 0 ? dieOp * ease(seg(u, 0.36, 0.44)) : 0;
+  s.dieA = { transform: `translate(0 ${r2(-lift * (1 - dieA))})`, opacity: r2(opA) };
+  s.dieB = { transform: `translate(0 ${r2(-lift * (1 - dieB))})`, opacity: r2(opB) };
+  s.hotA = { opacity: r2(0.55 * hotA) };
+  s.hotB = { opacity: r2(0.55 * hotB) };
+  s.hotAT = { opacity: r2(hotA) };
+  s.hotBT = { opacity: r2(hotB) };
+  s.layA = { opacity: r2(0.6 * clamp01(layA)) };
+  s.layB = { opacity: r2(0.6 * clamp01(layB)) };
+  s.layAT = { text: layA > 0.05 ? 'in compression' : 'no compression', opacity: k === 0 && u < 0.2 ? 0 : 1 };
+  s.layBT = { text: layB > 0.05 ? 'in compression' : 'no compression', opacity: k === 0 && u < 0.6 ? 0 : 1 };
+  const len = 20 + 30 * x; // px: the arrows of the mean load
+  for (const [key, cx] of [['A', draw.cx[0]], ['B', draw.cx[1]]] as const) {
+    s[`ld${key}`] = { d: `M${r2(cx - 36 - len)},290 H${cx - 36} M${cx + 36},290 H${r2(cx + 36 + len)}`, opacity: r2(load) };
+  }
+  s.ldAT = { opacity: r2(load) };
+  s.ldBT = { opacity: r2(load) };
+  s.sv = { opacity: r2(svOn) };
+  s.sg = { opacity: r2(sgOn) };
+  s.svT = { opacity: r2(svOn) };
+  s.sgT = { opacity: r2(sgOn) };
+  s.mkSG = { cx: r2(rtX(x)), cy: r2(rtY(rollSG(d, x))), opacity: r2(mk) };
+  s.mkSV = { cx: r2(rtX(x)), cy: r2(rtY(sv)), opacity: k === 3 ? 0 : r2(mk) }; // in the last step the aluminium closure is there
+  s.mkGain = { x1: r2(rtX(x)), x2: r2(rtX(x)), y1: r2(rtY(rollSG(d, x)) + 5), y2: r2(rtY(sv) - 5), opacity: r2(mk) };
+  s.pts = { opacity: r2(pts) };
+  s.note = { opacity: r2(note) };
+  s.rd = { text: rd };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled };

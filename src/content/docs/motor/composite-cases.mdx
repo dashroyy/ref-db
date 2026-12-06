@@ -13,6 +13,7 @@ import WindingFigure from '../../../components/WindingFigure.astro';
 import CaseEndAnatomy from '../../../components/CaseEndAnatomy.astro';
 import CompositeCaseCalc from '../../../components/CompositeCaseCalc.astro';
 import FelicityRatio from '../../../components/FelicityRatio.astro';
+import HiddenImpact from '../../../components/HiddenImpact.astro';
 
 <div class="glance">
   <div><b>In one line</b>Wind the fibre so that every strand carries the same stress: helicals at the angle that the boss sets, hoops for the rest of the hoop load, and isotensoid domes.</div>
@@ -196,6 +197,24 @@ programme usually has:
 - **handling and inspection rules,** with a record of each event.
 
 AIAA S-081 and NASA-STD-5019 have damage-control requirements for composite pressure hardware.
+
+Poe (NASA-TM-102678, 1990) measured this on 36 mm thick graphite/epoxy cylinders that represented the filament-wound
+cases of the Space Shuttle boosters. Under a blunt object, the largest shear is below the surface, so the damage starts
+inside the wall. The surface shows it only at a much higher contact pressure.
+
+<HiddenImpact />
+
+- **The blunt object is the dangerous one.** At the same energy, Poe's two hemispheres made damage of nearly the same
+  depth. But the ⌀12.7 mm hemisphere left a mark sooner. Damage with no mark took up to 10% of the tension strength
+  with the ⌀12.7 mm hemisphere, and up to 30% with the ⌀25.4 mm hemisphere.
+- **Set the protection from the factor of safety.** Poe: if the factor of safety of 1.4 must cover damage that you
+  cannot see, protect the case from impacts above 123 J. A case is heavy. If it falls or hits something while it moves,
+  the energy can be far above this. Do not put a case down on a hard point.
+- **Test the case with the damage.** In Poe's full-scale test, a case with cuts, delaminations and barely visible
+  impacts of 13 to 110 J burst at a factor of safety of 1.54, above the required 1.4. A test like this shows how much
+  strength the case keeps with damage at the limit of your inspection.
+- **Thin walls are different.** Poe's wall is 36 mm thick. A thin case wall bends under the impact, and the damage and
+  the energies are different. Test your own lay-up.
 
 ### Temperature, moisture and the resin
 
@@ -381,6 +400,8 @@ The process defines a wound case as much as the geometry does. The drawing and t
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017).
 - AIAA S-081 (composite overwrapped pressure vessels) and NASA-STD-5019 (fracture control, with damage control for
   composite hardware).
+- C. C. Poe, Jr., *Summary of a Study to Determine Low-Velocity Impact Damage and Residual Tension Strength for a Thick
+  Graphite/Epoxy Motor Case*, NASA-TM-102678 (1990) (hidden impact damage, the 123 J limit and the full-scale burst).
 - Fibre data sheets: Toray (T700S, T800S, T1000G), Hexcel (IM7), AGY (S-2 glass). Use the values for your own fibre
   lot and resin.
 
