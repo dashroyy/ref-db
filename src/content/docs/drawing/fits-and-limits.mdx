@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import FitZones from '../../../components/FitZones.astro';
 import FitsCalc from '../../../components/FitsCalc.astro';
 import GeneralTolCalc from '../../../components/GeneralTolCalc.astro';
+import ShrinkWindow from '../../../components/ShrinkWindow.astro';
 
 <div class="glance">
   <div><b>In one line</b>A fit is the clearance or interference between two toleranced parts. ISO 286 gives each part a letter for position and a grade for width. Together they decide if the parts slide, locate or grip, at all the temperatures that they will see.</div>
@@ -113,8 +114,17 @@ $$
   solution. See [Differential expansion](../../joints/differential-expansion/#fits-that-change-with-temperature).
   Check the stress at the tightest condition and the grip at the loosest condition.
 - **Shrink fitting** heats the outer part (or cools the inner part) by
-  $\Delta T = (\delta_{max} + c_{assembly})/(\alpha\,d)$, so that it slides on. It then grips when the temperatures
-  become equal.
+  $\Delta T = (\delta_{max} + c_{assembly})/(\alpha\,d)$, so that it slides on. It grips as soon as the gap closes,
+  which is long before the temperatures become equal.
+
+### A shrink fit needs time
+
+With $c_{assembly} = 0$ the formula gives the temperature at which the part only just slides on. Through the thin air
+gap, the hot part gives its heat to the cold part in seconds. The gap closes, and a part that is not home stops where it
+is. Use a temperature that gives sufficient assembly clearance to push the part home in one movement, and to correct it
+if it goes on at an angle. Give the temperature and the method on the drawing.
+
+<ShrinkWindow />
 
 ## Calculator
 
@@ -143,7 +153,9 @@ The starting values of the calculator are the first and the last of these fits.
    now as an **H7/s6** fit. At 20 °C the interference is 0.118–0.202 mm. At −40 °C it is 0.324–0.408 mm, which gives
    4.4 MPa of contact pressure and 73 MPa in the aluminium (15% of its yield). At +60 °C it is −0.020 to +0.064 mm:
    **the fit can become loose**. That page had the same conclusion: the fit only centres the ring, and pins or bolts
-   must carry the load. To assemble it, heat the ring to approximately 35 K above the steel.
+   must carry the load. To assemble it, heat the ring to approximately 75 K above the steel. The 28 K that the
+   tightest fit needs, or 35 K, leaves too little clearance. The ring grips after a few seconds, which can be before it
+   is home ([A shrink fit needs time](#a-shrink-fit-needs-time)).
 
 ## General tolerances (ISO 2768)
 
@@ -191,6 +203,8 @@ classes: H, K and L. The note "ISO 2768-mK" applies class m of part 1 and class 
   specifications and tolerance values*.
 - DIN 7190, *Interference fits — Calculation and design rules*.
 - R. G. Budynas and J. K. Nisbett, *Shigley's Mechanical Engineering Design*, McGraw-Hill (press fits and shrink fits).
+- SKF, *TWIM 15 portable bearing induction heater* (product information): for hot mounting, a bearing is typically
+  heated to 90 °C above the shaft.
 
 <Aside type="note">
   This is guidance on method from general practice. The tabulated limits are given for convenience. Check critical

@@ -7,6 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
+import CrookedRod from '../../../components/CrookedRod.astro';
 import LoadLevels from '../../../components/LoadLevels.astro';
 import MarginCalc from '../../../components/MarginCalc.astro';
 
@@ -62,6 +63,17 @@ stresses and preloads get a factor, and which factor. Give this rule in the repo
   incorrect. A margin is the same. The allowable, the factor and the load can each be correct, but they must be in the
   same "units": yield with yield, ultimate with ultimate, the same temperature and the same direction.
 </Analogy>
+
+### When the stress is not in proportion to the load
+
+In a crooked strut, the bow adds moment and the moment adds bow, so the stress increases faster than the load. Thus a
+margin on the stress is larger than the margin on the load. The thrust rod of the
+[hand-calcs worked example](../../fundamentals/hand-calcs/#worked-example-hand-checks-for-the-300-mm-motors-test-campaign)
+gets +0.56 when the factor goes on the stress, and +0.53 from the stress ratio at the factored load. But the load can
+increase by only 35% before the rod yields, so the margin is +0.35. Find the load that gives the allowable, and divide
+it by the factored load.
+
+<CrookedRod />
 
 ### Pairing: the most common finding
 

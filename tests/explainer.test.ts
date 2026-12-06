@@ -38,6 +38,10 @@ import { elastomer, pottingStress } from '../src/lib/elastomers.ts';
 import { material } from '../src/lib/materials.ts';
 import { SETTLE, ALMEN, FLIM, settle, almen, flimit, settleModel, settleKb, settleKm, settlePreload, settleTri } from '../src/lib/explainers.ts';
 import { almenArc, almenCover, almenDentCount, almenStrip, flimModel, flimC2, flimT } from '../src/lib/explainers.ts';
+import { CROOK, SCC, HOTFIT, crook, scc, hotfit, crookStress, crookLoadAt, crookMS, crookStressMS, crookBow, crookEuler, crookRod } from '../src/lib/explainers.ts';
+import { sccFit, sccHoopRatio, sccCrack, hotfitRun, hotfitAt, hotfitGap } from '../src/lib/explainers.ts';
+import { column, section, secantLoadAt } from '../src/lib/handcalc.ts';
+import { isoFit } from '../src/lib/fits.ts';
 import { metricThread } from '../src/lib/bolts.ts';
 import { grms, sdofResponse, trans2 } from '../src/lib/vibration.ts';
 
@@ -100,6 +104,9 @@ const MS = {
   settle: SETTLE.ms,
   almen: ALMEN.ms,
   flimit: FLIM.ms,
+  crook: CROOK.ms,
+  scc: SCC.ms,
+  hotfit: HOTFIT.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -160,6 +167,9 @@ const FILES = {
   settle: 'BoltSettle',
   almen: 'AlmenStrip',
   flimit: 'ForceLimit',
+  crook: 'CrookedRod',
+  scc: 'StressCorrosion',
+  hotfit: 'ShrinkWindow',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1660,4 +1670,127 @@ test('flimit: the hard mount puts 13.5 dB more force on the unit than flight, an
   assert.equal(end.tUnit.transform, 'translate(0 0)');
   assert.deepEqual([end.c1w, end.c2w, end.c4w].map((q) => num(q.width)), [FLIM.px.w, FLIM.px.w, FLIM.px.w]);
   assert.equal(num(flimit([1, 0, 0, 0]).c2w.width), 0);
+});
+
+test('crook: the factor on the stress gives +0.56, the margin on the load is +0.35, and L/250 does not pass', () => {
+  const { P, fy, Fty, e, L, E, rod } = CROOK;
+  // the thrust rod of the hand-calcs page: the same tube, Euler load and secant stress
+  const s = section('tube', 25, 2.5)!;
+  assert.ok(Math.abs(crookEuler() - column(s, L, 1, E, Fty).PcrEuler) < 1e-6);
+  assert.equal(crookStress(P, e[0]).toFixed(1), '207.2');
+  assert.equal(crookStress(fy * P, e[0]).toFixed(1), '232.7');
+  // the factor on the stress, and the stress ratio at the factored load
+  assert.equal(crookStressMS(e[0]).toFixed(2), '0.56');
+  assert.equal((Fty / crookStress(fy * P, e[0]) - 1).toFixed(2), '0.53');
+  // first yield and the margin on the load, for L/1000, L/500 and L/250
+  assert.deepEqual(e.map((x) => (crookLoadAt(x) / 1000).toFixed(1)), ['43.6', '37.7', '31.0']);
+  assert.deepEqual(e.map((x) => crookMS(x).toFixed(2)), ['0.35', '0.16', '-0.04']);
+  e.forEach((x) => assert.ok(Math.abs(crookStress(crookLoadAt(x), x) - Fty) < 1e-6, `first yield at ${x} mm`));
+  assert.equal(crookLoadAt(e[0]), secantLoadAt(s, L, 1, E, e[0], Fty), 'the same load as the calculator');
+  // the stress grows faster than the load, so the margin on the load is the smallest of the three
+  assert.ok(crookMS(e[0]) < Fty / crookStress(fy * P, e[0]) - 1 && Fty / crookStress(fy * P, e[0]) - 1 < crookStressMS(e[0]));
+  // the bow: e with no load, e·sec(kL/2) at the limit load; the middle of the rod is b px from the line of the thrust
+  assert.equal(crookBow(0, e[0]), e[0]);
+  assert.equal(crookBow(P, e[0]).toFixed(2), '1.25');
+  const [p0, pc, p1] = [...crookRod(20).matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.equal(0.25 * p0[1] + 0.5 * pc[1] + 0.25 * p1[1], rod.y + 20);
+  // the readouts of the four stages
+  const rd = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].map((p) => crook(p).rd.text);
+  assert.equal(rd[0], 'limit load 29.5 kN · peak stress 207.2 MPa');
+  assert.equal(rd[1], '1.10 × 207.2 = 227.9 MPa · 355/227.9 − 1 = +0.56');
+  assert.equal(rd[2], 'first yield at 43.6 kN · 43.6/32.4 − 1 = +0.35');
+  assert.equal(rd[3], 'straightness ⌀0.6 on the drawing · MS +0.35');
+  assert.equal(crook([1, 1, 0.3, 0]).rd.text, '32.4 kN: 232.7 MPa · 355/232.7 − 1 = +0.53');
+  assert.equal(crook([1, 1, 1, 0.7]).rd.text, 'L/250 (2.4 mm): first yield at 31.0 kN · MS −0.04');
+  assert.deepEqual([crook([1, 1, 0, 0]).stat.text, crook([1, 1, 1, 0]).stat.text], ['Multiply the stress by the factor: MS +0.56', 'Multiply the load instead: MS +0.35']);
+  // at L/250 the rod yields below the factored load; at the end it is back at L/1000 and does not yield
+  assert.equal(num(crook([1, 1, 1, 0.7]).yld.opacity), 1);
+  assert.equal(num(crook([1, 1, 1, 0]).yld.opacity), 1, 'first yield at the end of step 3');
+  const end = crook([1, 1, 1, 1]);
+  assert.equal(num(end.yld.opacity), 0);
+  assert.deepEqual([end.note, end.row0, end.row1, end.row2, end.c1, end.c2].map((q) => num(q.opacity)), [1, 1, 1, 1, 1, 1]);
+  assert.deepEqual([end.lin, end.brS, end.brL, end.ptB, end.sect].map((q) => num(q.opacity)), [0, 0, 0, 0, 0]);
+  assert.equal(num(crook([0, 0, 0, 0]).c0.opacity), 0);
+});
+
+test('scc: the fit puts 28 to 98 MPa across the grains, all T651 rings crack at 69 MPa, and no T7351 ring cracks', () => {
+  const { fit, t651, t7351, ksi, R, Ro, lug } = SCC;
+  // ⌀20 H7/s6, and the hoop stress of the fit at the bore (Lamé)
+  const iso = isoFit(20, 'H', 7, 's', 6);
+  assert.deepEqual(fit, [-iso.cMax, -iso.cMin]);
+  assert.deepEqual(fit.map((d) => sccFit(d).hoop.toFixed(0)), ['28', '98']);
+  assert.ok(Math.abs(sccFit(fit[1]).hoop / sccFit(fit[1]).p - (Ro * Ro + R * R) / (Ro * Ro - R * R)) < 1e-12);
+  assert.ok(Math.abs(sccHoopRatio(R) - 1) < 1e-12);
+  assert.ok(Math.abs(sccHoopRatio(Ro) - 0.4) < 1e-12);
+  // the T651 threshold is between 5 and 10 ksi (Helfrich 1967), and the tolerance of the fit spans it
+  assert.deepEqual(t651.map((q) => q[1]), [9, 9, 9, 9, 9, 9, 0]);
+  assert.ok(sccFit(fit[0]).hoop < t651[6][0] * ksi && sccFit(fit[1]).hoop > t651[5][0] * ksi);
+  assert.deepEqual(t7351.map((q) => q[1]), [3, 0, 0, 0, 0]);
+  // the cracks: none at the start; at the end the 3 o'clock crack goes from the bore to the outside of the lug
+  const pts = (d: string) => [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const start = pts(sccCrack(0));
+  assert.ok(start.every(([x]) => x === start[0][0] || x === start[start.length - 1][0]));
+  const full = pts(sccCrack(1));
+  const three = full.filter(([x]) => x > lug.cx);
+  assert.equal(Math.min(...three.map(([x]) => x)), lug.cx + R * lug.k);
+  assert.equal(Math.max(...three.map(([x]) => x)), lug.cx + Ro * lug.k);
+  assert.ok(full.every(([, y]) => Math.abs(y - lug.cy) <= 2), 'along the grain boundary at the middle');
+  // the readouts
+  const rd = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].map((p) => scc(p).rd.text);
+  assert.deepEqual(rd, [
+    'hoop stress at the bore: 28 to 98 MPa, in ST',
+    'no load: the crack has gone through the lug',
+    'T651: 9 of 9 cracked at 69 MPa, none at 34 MPa',
+    'T7351: none of 9 cracked at 207 to 310 MPa',
+  ]);
+  const end = scc([1, 1, 1, 1]);
+  assert.deepEqual([end.crack, end.mat0, end.damp].map((q) => num(q.opacity)), [0, 0, 0]);
+  assert.deepEqual([end.mat1, end.note, end.pa6, end.pb4, end.colB].map((q) => num(q.opacity)), [1, 1, 1, 1, 1]);
+  assert.equal(num(scc([1, 1, 0, 0]).pa0.opacity), 0, 'no test points before step 3');
+});
+
+test('hotfit: at 35 K the ring grips 4.4 mm short of the shoulder; at 75 K it is home in 7.5 s and grips at 61 s', () => {
+  const { heat, len, v, D, aAl, dMax } = HOTFIT;
+  // the tight end of ⌀310 H7/s6, and the heat that only just lets the ring slide on
+  assert.equal(-isoFit(310, 'H', 7, 's', 6).cMin, dMax);
+  assert.equal((dMax / (D * aAl)).toFixed(1), '27.8');
+  assert.equal(hotfitGap(0).toFixed(0), '-101');
+  assert.equal(hotfitGap(heat[0]).toFixed(1), '25.9');
+  const r35 = hotfitRun(heat[0]);
+  const r75 = hotfitRun(heat[1]);
+  assert.equal(r35.g0, hotfitGap(heat[0]));
+  assert.equal(r75.g0.toFixed(0), '171');
+  assert.deepEqual([r35.tGrip.toFixed(1), r35.xGrip.toFixed(1), (len - r35.xGrip).toFixed(1)], ['6.4', '25.6', '4.4']);
+  assert.deepEqual([r75.xGrip, r75.tGrip.toFixed(0)], [len, '61']);
+  assert.ok(r75.tGrip - len / v > 50, 'home, with more than 50 s to spare');
+  // at the grip the gap is zero, but the temperatures are far from equal
+  const at = hotfitAt(r35, r35.tGrip);
+  assert.equal(at.g, 0);
+  assert.ok(at.ta - at.ts > 15);
+  // and the temperatures at the grip give a closed gap: the last step does not overshoot
+  for (const r of [r35, r75]) {
+    const end = hotfitAt(r, r.tGrip);
+    assert.ok(Math.abs((1000 * (D * (aAl * end.ta - HOTFIT.aSt * end.ts) - dMax)) / 2) < 0.5);
+  }
+  // the gap only closes, and the ring only moves on
+  for (let i = 1; i < r75.g.length; i++) assert.ok(r75.g[i] <= r75.g[i - 1] + 1e-9 && r75.x[i] >= r75.x[i - 1]);
+  // pushed at 10 mm/s, the ring at 35 K is home only 1.3 s before it grips
+  const fast = hotfitRun(heat[0], 10);
+  assert.deepEqual([fast.xGrip, (fast.tGrip - len / 10).toFixed(1)], [len, '1.3']);
+  // the readouts
+  const rd = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].map((p) => hotfit(p).rd.text);
+  assert.deepEqual(rd, [
+    '+35 K: the bore grows 0.254 mm · gap 26 µm a side',
+    'gripped at 6.4 s, 25.6 of 30 mm on: 4.4 mm short',
+    'home at 7.5 s · grips at 61.1 s',
+    '35 K: grips at 6.4 s · 75 K: grips at 61 s',
+  ]);
+  // the ring that grips short stops 4.4 mm (22 px) before the shoulder; the 75 K ring is home
+  const ringX = (p: number[]) => Number(/translate\(([-\d.]+) /.exec(String(hotfit(p).ring.transform))![1]);
+  assert.ok(Math.abs(ringX([1, 1, 0, 0]) + len * HOTFIT.draw.k - (HOTFIT.draw.seat + r35.xGrip * HOTFIT.draw.k)) < 0.01);
+  assert.equal(ringX([1, 1, 1, 1]), HOTFIT.draw.seat);
+  assert.equal(hotfit([1, 0.2, 0, 0]).gapT.text.startsWith('gap '), true);
+  assert.equal(hotfit([0.05, 0, 0, 0]).gapT.text, '101 µm too small a side');
+  assert.equal(hotfit([1, 1, 1, 1]).gapT.text, 'gripped: no gap');
+  assert.equal(num(hotfit([1, 1, 1, 1]).note.opacity), 1);
 });

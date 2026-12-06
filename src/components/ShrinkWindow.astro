@@ -1,0 +1,128 @@
+---
+// Animation: an aluminium ring heated 35 K above the steel ring has 26 µm of gap a side, gives its heat to the steel
+// through the thin gap and grips before it is home. At 75 K it is home after 7.5 s and grips after about a minute.
+// State: hotfit() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { HOTFIT, attrs, hotfit, hotfitGap, hotfitPlot, hotfitRun } from '../lib/explainers';
+
+const S = hotfit([1, 1, 1, 1]);
+const { heat, draw, len, D, aAl, dMax, v } = HOTFIT;
+const { X, Y } = hotfitPlot;
+const r35 = hotfitRun(heat[0]);
+const r75 = hotfitRun(heat[1]);
+const fast = hotfitRun(heat[0], 10);
+const tHome = len / v;
+const sec = (t: number) => String(+t.toFixed(1)); // 7.5, not 7.50 or 8
+const grow = (dT: number) => (D * aAl * dT).toFixed(3); // mm: the bore of a ring dT above a cold steel ring
+const steel = `M${draw.seat},${draw.y + 4} L${draw.seat + 4},${draw.y} H350 V110 H392 V220 H${draw.seat} Z`;
+const wide = len * draw.k; // px: the ring
+const xs = draw.seat + r35.xGrip * draw.k; // px: the face of the ring that gripped short
+const steps = [
+  {
+    ms: HOTFIT.ms[0],
+    html: `<b>Heat the ring ${heat[0]} K above the steel ring.</b> The aluminium skirt ring of the differential-expansion page goes on the steel attach ring with ⌀310 H7/s6: up to ${dMax} mm of interference. Cold, the bore is ${(-hotfitGap(0)).toFixed(0)} µm too small on each side. At ${heat[0]} K above the steel ring the bore grows ${grow(heat[0])} mm. That leaves only ${r35.g0.toFixed(0)} µm a side.`,
+  },
+  {
+    ms: HOTFIT.ms[1],
+    html: `<b>Push it on: it grips before it is home.</b> The air gap is thin, so the ring gives its heat to the steel quickly. The ring shrinks, the steel ring grows, and the gap closes after ${r35.tGrip.toFixed(1)} s. At ${v} mm/s the ring has gone ${r35.xGrip.toFixed(1)} of its ${len} mm, and it is stuck ${(len - r35.xGrip).toFixed(1)} mm short of the shoulder. Even at 10 mm/s it is home only ${(fast.tGrip - len / 10).toFixed(1)} s before it grips, with no time to correct a ring that goes on at an angle.`,
+  },
+  {
+    ms: HOTFIT.ms[2],
+    html: `<b>Heat it ${heat[1]} K: a minute before it grips.</b> The bore grows ${grow(heat[1])} mm, which leaves ${r75.g0.toFixed(0)} µm a side. The ring is home against the shoulder after ${sec(tHome)} s, and it grips after about ${r75.tGrip.toFixed(0)} s. ${heat[1]} K above a steel ring at 20 °C is ${20 + heat[1]} °C. Make sure that this is well below the ageing temperature of the alloy.`,
+  },
+  {
+    ms: HOTFIT.ms[3],
+    html: `<b>Give the temperature and the method.</b> The fit alone does not tell the fitter how hot the ring must be. Give the temperature difference. Push the ring home against the shoulder in one movement, and hold it there until it grips. Bearing makers use a similar rule: SKF heats a bearing to about 90 °C above the shaft.`,
+  },
+];
+---
+
+<Explainer name="hotfit" title="Animation · a shrink fit: hot enough to get home" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="hf-desc">
+    <desc id="hf-desc">
+      Left: a half section of an aluminium ring that goes on to a steel attach ring and stops at a shoulder. The radial
+      gap is drawn larger. Right: the radial gap against the time from the start of the push. Heated {heat[0]} kelvin above
+      the steel ring, the ring has a gap of {r35.g0.toFixed(0)} micrometres on each side. It gives its heat to the steel
+      ring through the thin gap, and the gap closes after {r35.tGrip.toFixed(1)} seconds. The ring has gone
+      only {r35.xGrip.toFixed(1)} of its {len} millimetres, and it is stuck short of the shoulder. Heated {heat[1]} kelvin,
+      the ring has a gap of {r75.g0.toFixed(0)} micrometres. It is home after {sec(tHome)} seconds, and it grips
+      only after {r75.tGrip.toFixed(0)} seconds. A note on the drawing gives the temperature and the method.
+    </desc>
+    <defs>
+      <marker id="hf-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-accent)"></path>
+      </marker>
+      <marker id="hf-ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-muted)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the steel attach ring, its seat and its shoulder (half section) -->
+    <line x1="20" y1={draw.y} x2={draw.seat} y2={draw.y} stroke="var(--rd-muted)" stroke-dasharray="4 3"></line>
+    <path d={steel} fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-steel)" stroke-width="1.5"></path>
+    <path data-k="steelHot" d={steel} fill="var(--rd-hot)" {...attrs(S.steelHot)}></path>
+    <text x="265" y="194" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">steel attach ring</text>
+    <text x="265" y="210" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">seat ⌀310 s6</text>
+    <text x="397" y="128" font-size="11.5" fill="var(--rd-muted)">shoulder</text>
+
+    <!-- the aluminium ring -->
+    <g data-k="ring" {...attrs(S.ring)}>
+      <rect width={wide} height={draw.h} fill="var(--rd-panel2)" stroke="var(--rd-steel)" stroke-width="1.5"></rect>
+      <rect data-k="ringHot" width={wide} height={draw.h} fill="var(--rd-hot)" {...attrs(S.ringHot)}></rect>
+      <text data-k="ringT" x={wide / 2} y="21" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">{S.ringT.text}</text>
+      <text data-k="gapT" x={wide / 2} y="38" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">{S.gapT.text}</text>
+    </g>
+    <line data-k="grip" x1={draw.seat} y1={draw.y} y2={draw.y} stroke="var(--rd-accent)" stroke-width="3" {...attrs(S.grip)}></line>
+    <g data-k="short" {...attrs(S.short)}>
+      <line x1={xs + 2} y1="145" x2="348" y2="145" stroke="var(--rd-accent)" stroke-width="1.5" marker-start="url(#hf-ar)" marker-end="url(#hf-ar)"></line>
+      <text x={(xs + 350) / 2} y="104" font-size="12" text-anchor="middle" fill="var(--rd-accent)">{(len - r35.xGrip).toFixed(1)} mm short</text>
+    </g>
+    <g data-k="note" {...attrs(S.note)}>
+      <rect x="30" y="232" width="391" height="80" rx="4" fill="var(--rd-panel)" stroke="var(--rd-ink)"></rect>
+      <text x="42" y="250" font-size="11" fill="var(--rd-muted)" letter-spacing="1">ON THE DRAWING</text>
+      <text x="42" y="269" font-size="12" fill="var(--rd-ink)">Shrink fit: heat the ring {heat[1]} K above the steel ring</text>
+      <text x="42" y="287" font-size="12" fill="var(--rd-ink)">Push it home against the shoulder in one movement</text>
+      <text x="42" y="305" font-size="12" fill="var(--rd-ink)">Hold it against the shoulder until it grips</text>
+    </g>
+
+    <!-- the chart: the radial gap against the time from the start of the push -->
+    <rect x={X(0) + 1} y={Y(180)} width={X(tHome) - X(0) - 1} height={Y(0) - Y(180)} fill="var(--rd-panel2)"></rect>
+    <text transform={`translate(${X(tHome / 2) + 4} 170) rotate(-90)`} font-size="11" text-anchor="middle" fill="var(--rd-muted)">push, {sec(tHome)} s</text>
+    <line x1={X(0)} y1={Y(0)} x2={X(70) + 10} y2={Y(0)} stroke="var(--rd-muted)" marker-end="url(#hf-ax)"></line>
+    <line x1={X(0)} y1={Y(0)} x2={X(0)} y2={Y(180) - 10} stroke="var(--rd-muted)" marker-end="url(#hf-ax)"></line>
+    <text x={X(0)} y="50" font-size="11.5" fill="var(--rd-muted)">radial gap, µm</text>
+    <text x={X(70)} y="306" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">time from the start of the push, s</text>
+    {[0, 50, 100, 150].map((g) => (
+      <g>
+        <line x1={X(0) - 4} x2={X(0)} y1={Y(g)} y2={Y(g)} stroke="var(--rd-muted)"></line>
+        <text x={X(0) - 7} y={Y(g) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{g}</text>
+      </g>
+    ))}
+    {[0, 10, 20, 30, 40, 50, 60, 70].map((t) => (
+      <g>
+        <line x1={X(t)} x2={X(t)} y1={Y(0)} y2={Y(0) + 4} stroke="var(--rd-muted)"></line>
+        <text x={X(t)} y={Y(0) + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{t}</text>
+      </g>
+    ))}
+    <path data-k="c35" fill="none" stroke="var(--rd-blue)" stroke-width="2.2" {...attrs(S.c35)}></path>
+    <path data-k="c75" fill="none" stroke="var(--rd-accent)" stroke-width="2.2" {...attrs(S.c75)}></path>
+    <text data-k="lb35" x={X(0) + 6} y="232" font-size="11.5" fill="var(--rd-blue)" {...attrs(S.lb35)}>{heat[0]} K</text>
+    <text data-k="lb75" x="544" y="90" font-size="11.5" fill="var(--rd-accent)" {...attrs(S.lb75)}>{heat[1]} K</text>
+    <g data-k="g35" {...attrs(S.g35)}>
+      <circle cx={X(r35.tGrip)} cy={Y(0)} r="4.5" fill="var(--rd-blue)" stroke="var(--rd-panel)"></circle>
+      <text x="514" y="260" font-size="11.5" fill="var(--rd-blue)">{heat[0]} K grips at {r35.tGrip.toFixed(1)} s</text>
+    </g>
+    <g data-k="g75" {...attrs(S.g75)}>
+      <circle cx={X(r75.tGrip)} cy={Y(0)} r="4.5" fill="var(--rd-accent)" stroke="var(--rd-panel)"></circle>
+      <text x={X(r75.tGrip) - 34} y="246" font-size="11.5" text-anchor="end" fill="var(--rd-accent)">{heat[1]} K grips at {r75.tGrip.toFixed(0)} s</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The two-lump heat model, the push at {v} mm/s and the times are for illustration only. In the model the heat goes
+    through the air in the gap, plus 4 µm of air for the roughness of the faces. The gap is drawn 40 times larger than
+    the parts.
+  </Fragment>
+</Explainer>

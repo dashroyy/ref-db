@@ -152,7 +152,7 @@ const SECTIONS = [
 </style>
 
 <script>
-  import { BEAM_CASES, section, shearStress, beam, circularPlate, rectPlate, rectCoefficients, shell, lugChecks, column, secantStress, type SectionKind, type BeamCase } from '../lib/handcalc';
+  import { BEAM_CASES, section, shearStress, beam, circularPlate, rectPlate, rectCoefficients, shell, lugChecks, column, secantStress, secantLoadAt, type SectionKind, type BeamCase } from '../lib/handcalc';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -384,7 +384,7 @@ const SECTIONS = [
       else { const ms = c.Pcr / (fu * P) - 1; rows.push({ dt: 'Buckling margin', dd: `MS ${sgn(ms)} <small>${g3(c.Pcr / 1000)} kN against ${f(fu, 2)} × ${g3(P / 1000)} kN</small>`, cls: ms < 0 ? 'bad' : 'ok' }); }
       if (e > 0) {
         if (fy === null) rows.push({ dt: 'First yield', dd: `${g3(secantStress(P, s, L, K, E, e))} MPa <small>peak at the applied load, secant formula · ${awaitingMessage(['yield factor'], 'the margin', false)}</small>` });
-        else { const sm = secantStress(fy * P, s, L, K, E, e), ms = Fty / sm - 1; rows.push({ dt: 'First yield', dd: `MS ${Number.isFinite(sm) ? sgn(ms) : '< −1'} <small>${Number.isFinite(sm) ? `${g3(sm)} MPa` : 'beyond the Euler load'} at ${f(fy, 2)} × load with ${g3(e)} mm eccentricity</small>`, cls: ms < 0 ? 'bad' : 'ok' }); }
+        else { const sm = secantStress(fy * P, s, L, K, E, e), Py = secantLoadAt(s, L, K, E, e, Fty), ms = Py / (fy * P) - 1; rows.push({ dt: 'First yield', dd: `MS ${sgn(ms)} <small>on the load: first yield at ${g3(Py / 1000)} kN against ${f(fy, 2)} × ${g3(P / 1000)} kN, with ${g3(e)} mm eccentricity · ${Number.isFinite(sm) ? `${g3(sm)} MPa` : 'beyond the Euler load'} at ${f(fy, 2)} × load</small>`, cls: ms < 0 ? 'bad' : 'ok' }); }
       }
       if (c.mode === 'Johnson') notes.push(['warn', `A short column (KL/r ${f(c.slender, 0)} below ${f(c.transition, 0)}): it yields as it buckles, and the Euler load of ${g3(c.PcrEuler / 1000)} kN would be ${f(100 * (c.PcrEuler / c.Pcr - 1), 0)}% unconservative.`]);
       if (field('c_kind').value === 'tube' && num('c_d1') / num('c_d2') > 40) notes.push(['', 'A thin-walled tube can also fail by local buckling of its wall before the column buckles. See Shell buckling.']);

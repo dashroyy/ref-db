@@ -257,8 +257,10 @@ factor of 1.25 are **for this example only**. Push **Load worked example** and u
    ([Load paths](../../joints/load-paths/#worked-example-the-300-mm-motors-load-path)) goes to the load cell through a
    25 × 2.5 mm S355 tube, 600 mm from pin to pin. $r = 8.0$ mm, so $KL/r = 75$, which is below the transition at 107.
    Johnson gives **47.3 kN**, MS +0.28 at 1.25 × the thrust. Euler would give 63.6 kN and +0.73, which is 35%
-   unconservative. With 0.6 mm (L/1000) of crookedness, the secant formula gives 233 MPa at 1.10 × the thrust: +0.53 to
-   first yield.
+   unconservative. With 0.6 mm (L/1000) of crookedness, the secant formula gives 233 MPa at 1.10 × the thrust. As a
+   stress ratio this is +0.53, but the stress is not linear in the load. The stress gets to 355 MPa at 43.6 kN, so the
+   margin to first yield is **+0.35** on the load
+   ([Margin policy](../../verify/margin-policy/#when-the-stress-is-not-in-proportion-to-the-load)).
 5. **The clevis ends of the rod.** Each end is a 10 mm S355 lug, 36 mm wide, with a 12.2 mm hole 18 mm from the end. It
    is on a 12 mm alloy-steel pin between two 6 mm clevis plates, with 0.5 mm gaps. Typical allowables: lug
    $F_{tu} = 470$, $F_{su} = 282$, $F_{bru} = 705$ MPa; pin $F_{tu} = 1000$, $F_{su} = 600$ MPa. At 1.25 × 29.5 =

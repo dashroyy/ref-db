@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { section, shearStress, beam, BEAM_CASES, circularPlate, rectCoefficients, rectPlate, flexuralRigidity, shell, lugChecks, column, secantStress } from '../src/lib/handcalc.ts';
+import { section, shearStress, beam, BEAM_CASES, circularPlate, rectCoefficients, rectPlate, flexuralRigidity, shell, lugChecks, column, secantStress, secantLoadAt } from '../src/lib/handcalc.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -102,4 +102,11 @@ test('columns: Johnson meets Euler at the transition; the thrust rod is short', 
   close(secantStress(10000, s, 600, 1, 205000, 0), 10000 / s.A, 1e-9);
   close(secantStress(1.1 * 29452, s, 600, 1, 205000, 0.6), 232.7, 0.1);
   assert.equal(secantStress(c.PcrEuler * 1.01, s, 600, 1, 205000, 0.6), Infinity);
+  // first yield on the load: 43.6 kN, so the margin is +0.35 on the load and not the +0.53 of the stress ratio
+  const Py = secantLoadAt(s, 600, 1, 205000, 0.6, 355);
+  close(Py, 43612, 1);
+  close(secantStress(Py, s, 600, 1, 205000, 0.6), 355, 1e-6);
+  close(Py / (1.1 * 29452) - 1, 0.346, 1e-3);
+  close(355 / secantStress(1.1 * 29452, s, 600, 1, 205000, 0.6) - 1, 0.526, 1e-3);
+  assert.ok(secantLoadAt(s, 600, 1, 205000, 0.6, 1e9) < c.PcrEuler);
 });

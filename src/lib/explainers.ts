@@ -20,6 +20,7 @@ import { radialGrowth, seatWallFor, squeezeAtPressure } from './sealing.ts';
 import { halfSineResponse, shockSpectrum } from './handling.ts';
 import { axialGrowth, mismatchForce, thrust, tubeStiffness } from './loadpath.ts';
 import { G0, asdAt, resolveProfile, trans2 } from './vibration.ts';
+import { secantLoadAt, section, secantStress, type Section } from './handcalc.ts';
 
 export { attrs };
 
@@ -7322,4 +7323,517 @@ export function flimit(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit };
+// ---------------------------------------------------------------------------------------------------------------------
+// 62. The stress in a crooked rod grows faster than the load, so the factor goes on the load (verify/margin-policy)
+// ---------------------------------------------------------------------------------------------------------------------
+// The thrust rod of the hand-calcs page: a ⌀25 × 2.5 mm S355 tube, 600 mm from pin to pin (E = 205 GPa, yield
+// 355 MPa). It carries 29 452 N at limit, and the yield factor of safety is 1.10. As on that page, the secant formula
+// gives the peak stress, with the crookedness e as the eccentricity of the thrust: σ = P/A·(1 + e·c/r²·sec(kL/2)),
+// k = √(P/EI). The middle of the rod is e·sec(kL/2) from the line of the thrust. More bow gives more moment, and more
+// moment gives more bow, so the stress grows faster than the load.
+const CR_S = section('tube', 25, 2.5) as Section;
+export const CROOK = {
+  ms: [5200, 6000, 8800, 10400],
+  P: 29452, // N: the limit load
+  fy: 1.1, // the yield factor of safety
+  L: 600, // mm
+  E: 205000, // MPa
+  Fty: 355, // MPa
+  e: [0.6, 1.2, 2.4], // mm: L/1000, L/500 and L/250
+  rod: { x0: 50, x1: 330, y: 100, k: 12 }, // px, and px of bow for each mm
+  chart: { x0: 430, sx: 6.6, y0: 280, sy: 0.55, top: 400 }, // px for each kN and each MPa, and the top of the chart in MPa
+};
+/** The peak stress (MPa) in the middle of the rod, for the thrust P (N) and the crookedness e (mm). */
+export const crookStress = (P: number, e: number) => secantStress(P, CR_S, CROOK.L, 1, CROOK.E, e);
+/** How far (mm) the middle of the rod is from the line of the thrust. */
+export const crookBow = (P: number, e: number) => e / Math.cos((CROOK.L / 2) * Math.sqrt(P / (CROOK.E * CR_S.I)));
+/** The Euler load (N) of the rod. */
+export const crookEuler = () => (Math.PI * Math.PI * CROOK.E * CR_S.I) / (CROOK.L * CROOK.L);
+const crLoads = new Map<string, number>();
+/** The thrust (N) that puts the peak stress at sig (MPa). */
+export const crookLoadAt = (e: number, sig = CROOK.Fty) => {
+  const key = `${e}|${sig}`;
+  const hit = crLoads.get(key);
+  if (hit !== undefined) return hit;
+  const P = secantLoadAt(CR_S, CROOK.L, 1, CROOK.E, e, sig);
+  crLoads.set(key, P);
+  return P;
+};
+/** The margin of safety on the load: the thrust at first yield over the factored limit load, less 1. */
+export const crookMS = (e: number) => crookLoadAt(e) / (CROOK.fy * CROOK.P) - 1;
+/** The margin with the factor on the stress at the limit load. It is correct only if the stress is linear in the load. */
+export const crookStressMS = (e: number) => CROOK.Fty / (CROOK.fy * crookStress(CROOK.P, e)) - 1;
+const crX = (P: number) => CROOK.chart.x0 + (CROOK.chart.sx * P) / 1000;
+const crY = (sig: number) => CROOK.chart.y0 - CROOK.chart.sy * sig;
+export const crookPlot = { X: crX, Y: crY };
+/** The peak stress against the thrust for the crookedness e, from 0 to P1 (N), and no higher than the top of the chart. */
+export const crookCurve = (e: number, P1: number) => {
+  const end = Math.max(0, Math.min(P1, crookLoadAt(e, CROOK.chart.top)));
+  const n = Math.max(2, Math.ceil(end / 400));
+  const pts = Array.from({ length: n + 1 }, (_, i) => `${r2(crX((end * i) / n))},${r2(crY(crookStress((end * i) / n, e)))}`);
+  return `M${pts.join(' L')}`;
+};
+/** The rod, with its middle b px from the line of the thrust: a parabola through the two pins. */
+export const crookRod = (b: number) => {
+  const { x0, x1, y } = CROOK.rod;
+  return `M${x0},${y} Q${r2((x0 + x1) / 2)},${r2(y + 2 * b)} ${x1},${y}`;
+};
+/** A margin of safety with its sign, to two decimals. */
+export const crookSigned = (v: number) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(2)}`;
+const crKN = (P: number) => (P / 1000).toFixed(1);
+const CR_TEXT = [
+  'Load the crooked rod to its limit load',
+  `Multiply the stress by the factor: MS ${crookSigned(crookStressMS(CROOK.e[0]))}`,
+  `Multiply the load instead: MS ${crookSigned(crookMS(CROOK.e[0]))}`,
+  'The margin depends on how straight the rod is',
+];
+
+export function crook(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { P, fy, Fty, e: es, rod, chart } = CROOK;
+  const Pf = fy * P;
+  const Py = crookLoadAt(es[0]);
+  const top = (e: number) => crookLoadAt(e, chart.top);
+  const sA = crookStress(P, es[0]);
+  const s: State = { stat: { text: CR_TEXT[k] } };
+  let load = P; // N: the thrust on the rod
+  let e = es[0]; // mm
+  let c0 = P; // N: how far the curve for L/1000 is drawn
+  let ptA = 1;
+  let linLen = 0;
+  let late = 1; // the marks of steps 1 to 3, which go in step 4
+  let ptB = 0;
+  let brS = 0;
+  let brL = 0;
+  let ptD = 0;
+  let fl = 0;
+  let c1 = 0;
+  let c2 = 0;
+  const rows = [0, 0, 0];
+  let sect = 1;
+  let note = 0;
+  let rd: string;
+  if (k === 0) {
+    load = P * ease(seg(u, 0.08, 0.8));
+    c0 = load;
+    ptA = ease(seg(u, 0.8, 0.92));
+    rd = ptA > 0 ? `limit load ${crKN(P)} kN · peak stress ${sA.toFixed(1)} MPa` : `${crKN(load)} kN · peak stress ${crookStress(load, e).toFixed(0)} MPa`;
+  } else if (k === 1) {
+    linLen = ease(seg(u, 0.05, 0.4));
+    ptB = ease(seg(u, 0.4, 0.52));
+    brS = ease(seg(u, 0.6, 0.76));
+    const sB = fy * sA;
+    rd = ptB > 0 ? `${fy.toFixed(2)} × ${sA.toFixed(1)} = ${sB.toFixed(1)} MPa · ${Fty}/${sB.toFixed(1)} − 1 = ${crookSigned(Fty / sB - 1)}` : 'dashed: the stress in proportion to the load';
+  } else if (k === 2) {
+    linLen = 1;
+    ptB = 1;
+    brS = 1;
+    const a = ease(seg(u, 0.04, 0.2));
+    const b = ease(seg(u, 0.34, 0.72));
+    load = b > 0 ? lerp(Pf, Py, b) : lerp(P, Pf, a);
+    c0 = u < 0.86 ? load : lerp(Py, top(es[0]), ease(seg(u, 0.86, 0.97)));
+    ptD = ease(seg(u, 0.72, 0.8));
+    brL = ease(seg(u, 0.76, 0.88));
+    const sF = crookStress(Pf, e);
+    if (b >= 1) rd = `first yield at ${crKN(Py)} kN · ${crKN(Py)}/${crKN(Pf)} − 1 = ${crookSigned(crookMS(e))}`;
+    else if (b > 0 || a < 1) rd = `${crKN(load)} kN · peak stress ${crookStress(load, e).toFixed(0)} MPa`;
+    else rd = `${crKN(Pf)} kN: ${sF.toFixed(1)} MPa · ${Fty}/${sF.toFixed(1)} − 1 = ${crookSigned(Fty / sF - 1)}`;
+  } else {
+    load = Pf;
+    c0 = top(es[0]);
+    linLen = 1;
+    late = 1 - ease(seg(u, 0, 0.08));
+    ptB = late;
+    brS = late;
+    brL = late;
+    ptD = 1;
+    fl = ease(seg(u, 0.04, 0.12));
+    rows[0] = ease(seg(u, 0.06, 0.14));
+    // the rod gets less straight, L/500 and then L/250, and goes back to L/1000 with the note on the drawing
+    const g1 = ease(seg(u, 0.14, 0.28));
+    const g2 = ease(seg(u, 0.42, 0.56));
+    const g3 = ease(seg(u, 0.78, 0.88));
+    e = g3 > 0 ? lerp(es[2], es[0], g3) : g2 > 0 ? lerp(es[1], es[2], g2) : lerp(es[0], es[1], g1);
+    c1 = seg(u, 0.14, 0.34);
+    c2 = seg(u, 0.42, 0.62);
+    rows[1] = ease(seg(u, 0.34, 0.4));
+    rows[2] = ease(seg(u, 0.62, 0.68));
+    sect = 1 - ease(seg(u, 0.7, 0.78));
+    note = ease(seg(u, 0.78, 0.9));
+    const row = (i: number) => `L/${Math.round(CROOK.L / es[i])} (${es[i]} mm): first yield at ${crKN(crookLoadAt(es[i]))} kN · MS ${crookSigned(crookMS(es[i]))}`;
+    const moving = (g1 > 0 && g1 < 1) || (g2 > 0 && g2 < 1) || (g3 > 0 && g3 < 1);
+    if (moving) rd = `${e.toFixed(2)} mm out of straight · ${crookStress(load, e).toFixed(0)} MPa at ${crKN(load)} kN`;
+    else if (g3 >= 1) rd = `straightness ⌀${es[0]} on the drawing · MS ${crookSigned(crookMS(es[0]))}`;
+    else rd = row(g2 >= 1 ? 2 : g1 >= 1 ? 1 : 0);
+  }
+  // the rod
+  const sig = crookStress(load, e);
+  const bow = crookBow(load, e);
+  const bp = bow * rod.k;
+  s.rod = { d: crookRod(bp) };
+  s.dim = { y2: r2(rod.y + bp) };
+  s.dimT = { y: r2(rod.y + bp + 22), text: `bow ${bow.toFixed(2)} mm` };
+  s.pk = { cy: r2(rod.y + bp - 3.5) };
+  const yl = ease(seg(sig, Fty - 6, Fty));
+  s.yld = { cy: r2(rod.y + bp - 3.5), opacity: r2(yl) };
+  s.yldT = { y: r2(rod.y + bp - 9), opacity: r2(yl) };
+  s.pT = { text: `P = ${crKN(load)} kN` };
+  s.sect = { opacity: r2(sect) };
+  s.note = { opacity: r2(note) };
+  // the chart
+  s.cur = { cx: r2(crX(load)), cy: r2(crY(Math.min(sig, chart.top))) };
+  s.c0 = { d: crookCurve(es[0], c0), opacity: c0 > 0 ? 1 : 0 };
+  s.c1 = { d: crookCurve(es[1], c1 * top(es[1])), opacity: c1 > 0 ? 1 : 0 };
+  s.c2 = { d: crookCurve(es[2], c2 * top(es[2])), opacity: c2 > 0 ? 1 : 0 };
+  const Pl = (chart.top / sA) * P * linLen; // N: the end of the dashed line
+  s.lin = { x2: r2(crX(Pl)), y2: r2(crY((sA * Pl) / P)), opacity: r2(linLen > 0 ? late : 0) };
+  s.ptA = { opacity: r2(ptA) };
+  s.ptAT = { opacity: r2(Math.min(ptA, late)) };
+  s.ptB = { opacity: r2(ptB) };
+  s.brS = { opacity: r2(brS) };
+  s.brL = { opacity: r2(brL) };
+  s.ptD = { opacity: r2(ptD) };
+  s.fl = { opacity: r2(fl) };
+  rows.forEach((v, i) => (s[`row${i}`] = { opacity: r2(v) }));
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 63. A pressed-in bush cracks a 7075-T651 lug in damp air, with no load (materials/specification)
+// ---------------------------------------------------------------------------------------------------------------------
+// A lug machined from thick 7075-T651 plate, with its bore across the plate, so that at 3 and 9 o'clock the hoop
+// stress of the fit acts through the thickness: the short-transverse (ST) direction. A steel bush (⌀20 × ⌀14) goes into
+// the ⌀20 bore with an H7/s6 fit, 0.014 to 0.048 mm of interference. The thick-cylinder (Lamé) equations, with the lug
+// taken as a ring of 40 mm OD, give the hoop stress at the bore. The test points are the short-transverse C-rings of
+// Helfrich (Kaiser Aluminum for NASA MSFC, 1967): 3.5 % NaCl by alternate immersion for 90 days, nine rings at each
+// stress. The three 7075-T7351 rings that cracked at 50 ksi were found only with a microscope after the test.
+export const SCC = {
+  ms: [6000, 6200, 7800, 9000],
+  fit: [0.014, 0.048], // mm: the interference of ⌀20 H7/s6
+  R: 10, // mm: the bore of the lug
+  Ro: 20, // mm: the outside of the lug, as a ring
+  Ri: 7, // mm: the bore of the bush
+  Eal: 71700, // MPa
+  nuAl: 0.33,
+  Est: 200000, // MPa
+  nuSt: 0.29,
+  ksi: 6.894757, // MPa
+  t651: [[50, 9], [40, 9], [30, 9], [20, 9], [15, 9], [10, 9], [5, 0]] as [number, number][], // ksi, and the rings of 9 that cracked
+  t7351: [[50, 3], [45, 0], [40, 0], [35, 0], [30, 0]] as [number, number][],
+  lug: { cx: 215, cy: 150, k: 3.2 }, // px, and px for each mm
+  chart: { x0: 480, x1: 830, y0: 280, sy: 0.6, top: 360, a: 600, b: 740 }, // px, px for each MPa, and the two columns
+};
+/** The fit pressure and the hoop stress at the bore of the lug (MPa), for a diametral interference d (mm). */
+export const sccFit = (d: number) => {
+  const { R, Ro, Ri, Eal, nuAl, Est, nuSt } = SCC;
+  const ao = (Ro * Ro + R * R) / (Ro * Ro - R * R);
+  const ai = (R * R + Ri * Ri) / (R * R - Ri * Ri);
+  const p = d / 2 / (R * ((ao + nuAl) / Eal + (ai - nuSt) / Est));
+  return { p, hoop: p * ao };
+};
+/** The hoop stress at the radius r (mm), as a fraction of the stress at the bore. */
+export const sccHoopRatio = (r: number) => (1 + (SCC.Ro * SCC.Ro) / (r * r)) / (1 + (SCC.Ro * SCC.Ro) / (SCC.R * SCC.R));
+const sccY = (mpa: number) => SCC.chart.y0 - SCC.chart.sy * mpa;
+export const sccPlot = { Y: sccY };
+// the cracks, in px from the bore along the grain boundary: at 3 o'clock through to the edge, at 9 o'clock into the lug
+const SC_CRACK: [number, number][][] = [
+  [[0, 0], [5, 0], [6, 1.6], [12, 1.6], [13, 0.2], [19, 0.2], [20, -1.4], [26, -1.4], [27, 0], [32, 0]],
+  [[0, 0], [-6, 0], [-7, -1.5], [-13, -1.5], [-14, 0.3], [-20, 0.3]],
+];
+/** The two cracks, grown to the fraction f of their length, as one path. */
+export const sccCrack = (f: number) => {
+  const { cx, cy, k } = SCC.lug;
+  return SC_CRACK.map((pts, j) => {
+    const x0 = cx + (j === 0 ? 1 : -1) * SCC.R * k;
+    const end = Math.abs(pts[pts.length - 1][0]) * clamp01(f);
+    const out: string[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      if (Math.abs(x) <= end) {
+        out.push(`${r2(x0 + x)},${r2(cy + y)}`);
+        continue;
+      }
+      const [xp, yp] = pts[i - 1];
+      const t = (end - Math.abs(xp)) / (Math.abs(x) - Math.abs(xp));
+      out.push(`${r2(x0 + xp + (x - xp) * t)},${r2(cy + yp + (y - yp) * t)}`);
+      break;
+    }
+    return `M${out.join(' L')}`;
+  }).join(' ');
+};
+const SC_TEXT = ['Press a steel bush into a 7075-T651 lug', 'Damp air and no load: a crack grows', 'The test data: the fit stress is enough', 'Use 7075-T7351, and say so on the drawing'];
+
+export function scc(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { fit, t651, t7351, ksi } = SCC;
+  const lo = sccFit(fit[0]).hoop;
+  const hi = sccFit(fit[1]).hoop;
+  const s: State = { stat: { text: SC_TEXT[k] } };
+  let bush = 1;
+  let halo = 1;
+  let band = 1;
+  let crack = 0;
+  let crackOp = 1;
+  let damp = 0;
+  let a = 0; // the T651 points shown, 0 to 7
+  let b = 0; // the T7351 points shown, 0 to 5
+  let colB = 0;
+  let mat = 0; // 0: T651, 1: T7351. The old label goes out before the new one comes in, so that they do not overlap.
+  let note = 0;
+  let rd: string;
+  const pt = (temper: string, q: [number, number]) => `${temper} at ${(q[0] * ksi).toFixed(0)} MPa: ${q[1] === 0 ? 'none' : q[1]} of 9 cracked`;
+  if (k === 0) {
+    bush = ease(seg(u, 0.05, 0.3));
+    halo = ease(seg(u, 0.35, 0.6));
+    band = ease(seg(u, 0.62, 0.8));
+    rd = halo > 0 ? `hoop stress at the bore: ${lo.toFixed(0)} to ${hi.toFixed(0)} MPa, in ST` : `⌀20 H7/s6: ${fit[0]} to ${fit[1]} mm of interference`;
+  } else if (k === 1) {
+    damp = ease(seg(u, 0.02, 0.14));
+    crack = ease(seg(u, 0.18, 0.9));
+    rd = crack >= 1 ? 'no load: the crack has gone through the lug' : 'no load · the crack grows along the grain boundaries';
+  } else if (k === 2) {
+    damp = 1;
+    crack = 1;
+    a = t651.length * seg(u, 0.06, 0.8);
+    const i = Math.min(t651.length - 1, Math.floor(a));
+    rd = u >= 0.86 ? `T651: 9 of 9 cracked at ${(t651[5][0] * ksi).toFixed(0)} MPa, none at ${(t651[6][0] * ksi).toFixed(0)} MPa` : a > 0 ? pt('T651', t651[i]) : 'C-rings of 7075-T651, stressed in ST';
+  } else {
+    damp = 1 - ease(seg(u, 0.52, 0.62));
+    crack = 1;
+    crackOp = 1 - ease(seg(u, 0.52, 0.62));
+    a = t651.length;
+    colB = ease(seg(u, 0, 0.08));
+    b = t7351.length * seg(u, 0.06, 0.46);
+    mat = seg(u, 0.52, 0.62);
+    note = ease(seg(u, 0.7, 0.86));
+    const i = Math.min(t7351.length - 1, Math.floor(b));
+    const lo7 = t7351[t7351.length - 1][0] * ksi;
+    const hi7 = t7351[1][0] * ksi;
+    rd = b >= t7351.length ? `T7351: none of 9 cracked at ${lo7.toFixed(0)} to ${hi7.toFixed(0)} MPa` : b > 0 ? pt('T7351', t7351[i]) : 'C-rings of 7075-T7351, in the same test';
+  }
+  s.bush = { opacity: r2(bush) };
+  s.halo = { opacity: r2(halo) };
+  s.hoop = { opacity: r2(halo) };
+  s.band = { opacity: r2(band) };
+  s.crack = { d: sccCrack(crack), opacity: r2(crack > 0 ? crackOp : 0) };
+  s.damp = { opacity: r2(damp) };
+  t651.forEach((_, i) => (s[`pa${i}`] = { opacity: r2(ease(seg(a, i, i + 0.6))) }));
+  t7351.forEach((_, i) => (s[`pb${i}`] = { opacity: r2(ease(seg(b, i, i + 0.6))) }));
+  s.colB = { opacity: r2(colB) };
+  s.mat0 = { opacity: r2(1 - ease(clamp01(2 * mat))) };
+  s.mat1 = { opacity: r2(ease(clamp01(2 * mat - 1))) };
+  s.note = { opacity: r2(note) };
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 64. A shrink-fitted ring that is not hot enough grips before it is home (drawing/fits-and-limits)
+// ---------------------------------------------------------------------------------------------------------------------
+// The aluminium skirt ring of the differential-expansion page (⌀310 bore, 330 OD, 30 mm long) on the steel attach ring
+// (⌀310 seat, 290 bore), with an H7/s6 fit: up to 0.202 mm of interference. The ring is heated and pushed on at
+// 6 mm/s. Two lumps, the ring and the seat of the steel ring, each at one temperature. On the length that is on the
+// seat, the heat crosses the air gap g with a conductance of k_air/g + 2 W/m²K, and the ring also loses 10 W/m²K to
+// the air. The radial gap is (D·(α_Al·ΔT_ring − α_St·ΔT_steel) − 0.202 mm)/2, and the ring grips when it gets to zero.
+// The model and its times are for illustration only.
+export const HOTFIT = {
+  ms: [6000, 7400, 9600, 7000],
+  D: 310, // mm
+  len: 30, // mm: the length of the ring
+  od: 330, // mm: the outside of the ring
+  id: 290, // mm: the bore of the steel ring
+  aAl: 23.4e-6, // 1/K
+  aSt: 12.3e-6, // 1/K
+  dMax: 0.202, // mm: the interference at the tight end of ⌀310 H7/s6
+  heat: [35, 75], // K above the steel ring
+  v: 4, // mm/s: the push, by hand
+  rough: 0.004, // mm: the roughness of the two faces, as more air in the gap. It keeps the conductance finite when the gap closes
+  // px: the start of the seat, the leading face of the ring before the push, the seat line, px for each mm of the
+  // parts, px for each µm of the gap, and the wall of the ring
+  draw: { seat: 180, start: 170, y: 170, k: 5, g: 0.2, h: 50 },
+  chart: { x0: 480, sx: 5, y0: 270, sy: 1.1 }, // px for each s and each µm
+};
+export type HotRun = { g0: number; tGrip: number; xGrip: number; t: number[]; g: number[]; x: number[]; ta: number[]; ts: number[] };
+const hfRuns = new Map<string, HotRun>();
+/**
+ * Heats the ring dT above the steel ring and pushes it on at v (mm/s). Every 0.05 s until the ring grips: the radial
+ * gap (µm), the length on the seat (mm), and the two temperatures (K above the room).
+ */
+export const hotfitRun = (dT: number, v = HOTFIT.v): HotRun => {
+  const key = `${dT}|${v}`;
+  const hit = hfRuns.get(key);
+  if (hit) return hit;
+  const { D, len, od, id, aAl, aSt, dMax, rough } = HOTFIT;
+  const m = 1e-3; // m for each mm
+  const cAl = 2810 * 960 * (Math.PI / 4) * (od * od - D * D) * len * m * m * m; // J/K
+  const cSt = 7850 * 460 * (Math.PI / 4) * (D * D - id * id) * len * m * m * m;
+  const area = Math.PI * D * len * m * m; // m²: the bore of the ring
+  const air = (Math.PI * od * len + (Math.PI / 2) * (od * od - D * D)) * m * m; // m²: the ring in the air
+  const gap = (ta: number, ts: number) => (D * (aAl * ta - aSt * ts) - dMax) / 2; // mm
+  const dt = 0.002;
+  let ta = dT;
+  let ts = 0;
+  let x = 0;
+  let t = 0;
+  const r: HotRun = { g0: 1000 * gap(ta, ts), tGrip: 0, xGrip: 0, t: [], g: [], x: [], ta: [], ts: [] };
+  for (let i = 0; ; i++) {
+    const g = gap(ta, ts);
+    if (i % 25 === 0 || g <= 0) {
+      r.t.push(t);
+      r.g.push(1000 * Math.max(g, 0));
+      r.x.push(x);
+      r.ta.push(ta);
+      r.ts.push(ts);
+    }
+    if (g <= 0 || t > 300) break;
+    const q = (0.027 / ((g + rough) * m) + 2) * area * Math.min(1, x / len) * (ta - ts); // W: through the air in the gap
+    ta -= ((q + 10 * air * ta) * dt) / cAl;
+    ts += (q * dt) / cSt;
+    x = Math.min(len, x + v * dt);
+    t += dt;
+  }
+  r.tGrip = t;
+  r.xGrip = x;
+  hfRuns.set(key, r);
+  return r;
+};
+/** A run at the time t (s), between its samples. After the grip, the ring stays where it is. */
+export const hotfitAt = (r: HotRun, t: number) => {
+  const n = r.t.length;
+  const j = Math.max(0, Math.min(n - 2, Math.floor(t / 0.05)));
+  const f = clamp01((t - r.t[j]) / (r.t[j + 1] - r.t[j]));
+  const at = (a: number[]) => (t >= r.tGrip ? a[n - 1] : lerp(a[j], a[j + 1], f));
+  return { g: at(r.g), x: at(r.x), ta: at(r.ta), ts: at(r.ts) };
+};
+const hfX = (t: number) => HOTFIT.chart.x0 + HOTFIT.chart.sx * t;
+const hfY = (g: number) => HOTFIT.chart.y0 - HOTFIT.chart.sy * g;
+export const hotfitPlot = { X: hfX, Y: hfY };
+/** The radial gap of a run against the time, from 0 to t1 s, as a path. */
+export const hotfitCurve = (r: HotRun, t1: number) => {
+  const end = Math.max(0, Math.min(t1, r.tGrip));
+  const n = Math.max(2, Math.ceil(end / 0.25));
+  const pts = Array.from({ length: n + 1 }, (_, i) => `${r2(hfX((end * i) / n))},${r2(hfY(hotfitAt(r, (end * i) / n).g))}`);
+  return `M${pts.join(' L')}`;
+};
+/** The radial gap (µm) of a ring dT above a cold steel ring. Below zero, the bore is too small. */
+export const hotfitGap = (dT: number) => (1000 * (HOTFIT.D * HOTFIT.aAl * dT - HOTFIT.dMax)) / 2;
+const HF_TEXT = ['Heat the ring 35 K above the steel ring', 'Push it on: it grips before it is home', 'Heat it 75 K: a minute before it grips', 'Give the temperature and the method'];
+const hfGapText = (g: number) => (g >= 0 ? `gap ${g.toFixed(0)} µm a side` : `${(-g).toFixed(0)} µm too small a side`);
+
+export function hotfit(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { heat, draw, len, D, aAl } = HOTFIT;
+  const r35 = hotfitRun(heat[0]);
+  const r75 = hotfitRun(heat[1]);
+  const tHome = len / HOTFIT.v;
+  const s: State = { stat: { text: HF_TEXT[k] } };
+  let ta = 0; // K: the ring
+  let ts = 0; // K: the steel ring
+  let g = 0; // µm: the radial gap
+  let x = 0; // mm: the ring on the seat
+  let face = draw.start; // px: the leading face of the ring
+  let ringOp = 1;
+  let t35 = 0; // s: how far the curves are drawn
+  let t75 = 0;
+  let grip = 0;
+  let short = 0;
+  let g35 = 0;
+  let g75 = 0;
+  let lb35 = 0;
+  let lb75 = 0;
+  let note = 0;
+  let rd: string;
+  if (k === 0) {
+    ta = heat[0] * ease(seg(u, 0.1, 0.75));
+    g = hotfitGap(ta);
+    rd = u >= 0.75 ? `+${heat[0]} K: the bore grows ${(D * aAl * heat[0]).toFixed(3)} mm · ${hfGapText(g)}` : `ring +${ta.toFixed(0)} K · ${hfGapText(g)}`;
+  } else if (k === 1) {
+    t35 = r35.tGrip * seg(u, 0.1, 0.74);
+    const st = hotfitAt(r35, t35);
+    ta = st.ta;
+    ts = st.ts;
+    g = st.g;
+    x = st.x;
+    face = lerp(draw.start, draw.seat, ease(seg(u, 0.02, 0.1))) + x * draw.k;
+    grip = t35 >= r35.tGrip ? 1 : 0;
+    g35 = ease(seg(u, 0.74, 0.8));
+    lb35 = ease(seg(u, 0.1, 0.16));
+    short = ease(seg(u, 0.8, 0.9));
+    rd = grip ? `gripped at ${r35.tGrip.toFixed(1)} s, ${r35.xGrip.toFixed(1)} of ${len} mm on: ${(len - r35.xGrip).toFixed(1)} mm short` : t35 > 0 ? `${t35.toFixed(1)} s · ${x.toFixed(1)} mm on · gap ${g.toFixed(0)} µm` : `+${heat[0]} K · ${hfGapText(g)}`;
+  } else if (k === 2) {
+    t35 = r35.tGrip;
+    g35 = 1;
+    lb35 = 1;
+    if (u < 0.05) {
+      // the ring that gripped short goes
+      const st = hotfitAt(r35, r35.tGrip);
+      ta = st.ta;
+      ts = st.ts;
+      x = st.x;
+      face = draw.seat + x * draw.k;
+      ringOp = 1 - ease(seg(u, 0, 0.05));
+      grip = 1;
+      short = ringOp;
+      rd = 'the next ring';
+    } else if (u < 0.3) {
+      // a new ring at room temperature, heated to 75 K and brought to the seat
+      ringOp = ease(seg(u, 0.05, 0.1));
+      ta = heat[1] * ease(seg(u, 0.1, 0.26));
+      g = hotfitGap(ta);
+      face = lerp(draw.start, draw.seat, ease(seg(u, 0.27, 0.3)));
+      rd = `the next ring +${ta.toFixed(0)} K · ${hfGapText(g)}`;
+    } else {
+      t75 = u < 0.48 ? tHome * seg(u, 0.3, 0.48) : lerp(tHome, r75.tGrip, seg(u, 0.48, 0.9));
+      const st = hotfitAt(r75, t75);
+      ta = st.ta;
+      ts = st.ts;
+      g = st.g;
+      x = st.x;
+      face = draw.seat + x * draw.k;
+      grip = t75 >= r75.tGrip ? 1 : 0;
+      lb75 = ease(seg(u, 0.3, 0.36));
+      g75 = ease(seg(u, 0.9, 0.96));
+      if (grip) rd = `home at ${tHome.toFixed(1)} s · grips at ${r75.tGrip.toFixed(1)} s`;
+      else if (x >= len) rd = `home · ${t75.toFixed(0)} s · gap ${g.toFixed(0)} µm`;
+      else rd = `${t75.toFixed(1)} s · ${x.toFixed(1)} mm on · gap ${g.toFixed(0)} µm`;
+    }
+  } else {
+    t35 = r35.tGrip;
+    t75 = r75.tGrip;
+    g35 = 1;
+    g75 = 1;
+    lb35 = 1;
+    lb75 = 1;
+    const st = hotfitAt(r75, r75.tGrip);
+    ta = st.ta;
+    ts = st.ts;
+    x = st.x;
+    face = draw.seat + x * draw.k;
+    grip = 1;
+    note = ease(seg(u, 0.1, 0.3));
+    rd = `${heat[0]} K: grips at ${r35.tGrip.toFixed(1)} s · ${heat[1]} K: grips at ${r75.tGrip.toFixed(0)} s`;
+  }
+  const gp = g * draw.g; // px
+  s.ring = { transform: `translate(${r2(face - len * draw.k)} ${r2(draw.y - gp - draw.h)})`, opacity: r2(ringOp) };
+  s.ringHot = { opacity: r2(0.6 * clamp01(ta / heat[1])) };
+  s.ringT = { text: `aluminium ring +${ta.toFixed(0)} K` };
+  s.gapT = { text: grip ? 'gripped: no gap' : hfGapText(g) };
+  s.steelHot = { opacity: r2(0.6 * clamp01(ts / heat[1])) };
+  s.grip = { x2: r2(Math.max(draw.seat, face)), opacity: r2(grip * ringOp) };
+  s.short = { opacity: r2(short) };
+  s.c35 = { d: hotfitCurve(r35, t35), opacity: t35 > 0 ? 1 : 0 };
+  s.c75 = { d: hotfitCurve(r75, t75), opacity: t75 > 0 ? 1 : 0 };
+  s.g35 = { opacity: r2(g35) };
+  s.g75 = { opacity: r2(g75) };
+  s.lb35 = { opacity: r2(lb35) };
+  s.lb75 = { opacity: r2(lb75) };
+  s.note = { opacity: r2(note) };
+  s.rd = { text: rd };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit };

@@ -1,0 +1,171 @@
+---
+// Animation: the stress in a crooked rod grows faster than the load. The factor on the stress gives MS +0.56, but
+// the load can go up only 35 % before first yield, and the straightness sets the margin.
+// State: crook() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { CROOK, attrs, crook, crookBow, crookLoadAt, crookMS, crookPlot, crookSigned, crookStress, crookStressMS } from '../lib/explainers';
+
+const S = crook([1, 1, 1, 1]);
+const { P, fy, Fty, e: es, rod, chart, L } = CROOK;
+const { Y } = crookPlot;
+const X = (k: number) => crookPlot.X(1000 * k); // crookPlot takes the thrust in N; this figure gives it in kN
+const kN = (n: number) => (n / 1000).toFixed(1);
+const ms = crookSigned;
+const Pf = fy * P;
+const sA = crookStress(P, es[0]);
+const sB = fy * sA;
+const sF = crookStress(Pf, es[0]);
+const Py = es.map((e) => crookLoadAt(e));
+const top = es.map((e) => crookLoadAt(e, chart.top));
+const xm = (rod.x0 + rod.x1) / 2;
+const cols = ['var(--rd-accent)', 'var(--rd-blue)', 'var(--rd-warn)'];
+const names = es.map((e) => `L/${Math.round(L / e)}`);
+const kMax = 60; // kN: the end of the axis
+const steps = [
+  {
+    ms: CROOK.ms[0],
+    html: `<b>Load the crooked rod to its limit load.</b> The thrust rod of the test stand on the hand-calcs page is a ⌀25 × 2.5 mm S355 tube, ${L} mm from pin to pin, with ${kN(P)} kN at limit. It is ${es[0]} mm out of straight (L/1000), so the thrust is off its axis and bends it. The bow grows from ${es[0]} to ${crookBow(P, es[0]).toFixed(2)} mm, and the peak stress at mid-length is ${sA.toFixed(1)} MPa.`,
+  },
+  {
+    ms: CROOK.ms[1],
+    html: `<b>Multiply the stress by the factor: MS ${ms(crookStressMS(es[0]))}.</b> The yield factor of safety is ${fy.toFixed(2)}: ${fy.toFixed(2)} × ${sA.toFixed(1)} = ${sB.toFixed(1)} MPa, and ${Fty}/${sB.toFixed(1)} − 1 = ${ms(crookStressMS(es[0]))}. This is correct only if the stress stays in proportion to the load, on the dashed line. In this rod it does not: more bow gives more moment, and more moment gives more bow.`,
+  },
+  {
+    ms: CROOK.ms[2],
+    html: `<b>Multiply the load instead: MS ${ms(crookMS(es[0]))}.</b> At ${fy.toFixed(2)} × the limit load, ${kN(Pf)} kN, the peak stress is ${sF.toFixed(1)} MPa. The ratio ${Fty}/${sF.toFixed(1)} − 1 = ${ms(Fty / sF - 1)} still looks large, but the load cannot go up that much. The stress gets to ${Fty} MPa at ${kN(Py[0])} kN, so the margin on the load is ${kN(Py[0])}/${kN(Pf)} − 1 = ${ms(crookMS(es[0]))}.`,
+  },
+  {
+    ms: CROOK.ms[3],
+    html: `<b>The margin depends on how straight the rod is.</b> At ${es[1]} mm (L/500), first yield is at ${kN(Py[1])} kN: MS ${ms(crookMS(es[1]))}. At ${es[2]} mm (L/250), it is at ${kN(Py[2])} kN, below the factored load: MS ${ms(crookMS(es[2]))}. Put the straightness on the drawing. When the stress is not in proportion to the load, find the load that gives the allowable stress, and give the margin on the load. ECSS-E-ST-32-10 and NASA-STD-5001 apply the factor of safety to the limit load.`,
+  },
+];
+const brX = X(Pf / 1000);
+const brY = Y(Fty) - 9;
+---
+
+<Explainer name="crook" title="Animation · a crooked rod: put the factor on the load" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="cr-desc">
+    <desc id="cr-desc">
+      Left: a steel tube with pinned ends, in compression along the line of the thrust. It is {es[0]} millimetres out of
+      straight, and the bow grows with the load. Right: the peak stress against the thrust. The curve bends up, away
+      from a dashed line that keeps the stress in proportion to the load. At the limit load of {kN(P)} kilonewtons the
+      stress is {sA.toFixed(1)} megapascals. {fy.toFixed(2)} times this stress is {sB.toFixed(1)} megapascals, a margin
+      of {ms(crookStressMS(es[0]))} on the stress. The stress gets to the yield stress of {Fty} megapascals when the
+      thrust is {kN(Py[0])} kilonewtons, a margin of {ms(crookMS(es[0]))} on the load. At {es[1]} millimetres out of
+      straight the margin is {ms(crookMS(es[1]))}, and at {es[2]} millimetres it is {ms(crookMS(es[2]))}. A note gives
+      the straightness on the drawing, and the margin on the load in the stress report.
+    </desc>
+    <defs>
+      <marker id="cr-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
+      </marker>
+      <marker id="cr-ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-muted)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the rod between its pins, and the thrust -->
+    <line x1={rod.x0} y1={rod.y} x2={rod.x1} y2={rod.y} stroke="var(--rd-muted)" stroke-dasharray="5 4"></line>
+    <text x={rod.x1 - 8} y={rod.y - 8} font-size="11" text-anchor="end" fill="var(--rd-muted)">line of the thrust</text>
+    <path data-k="rod" fill="none" stroke="var(--rd-steel)" stroke-width="7" stroke-linecap="round" {...attrs(S.rod)}></path>
+    <circle cx={rod.x0} cy={rod.y} r="5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="1.5"></circle>
+    <circle cx={rod.x1} cy={rod.y} r="5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="1.5"></circle>
+    <line x1="12" y1={rod.y} x2={rod.x0 - 8} y2={rod.y} stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#cr-ar)"></line>
+    <line x1="368" y1={rod.y} x2={rod.x1 + 8} y2={rod.y} stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#cr-ar)"></line>
+    <text x="22" y={rod.y - 9} font-size="12" fill="var(--rd-ink)">P</text>
+    <text x="352" y={rod.y - 9} font-size="12" fill="var(--rd-ink)">P</text>
+    <text data-k="pT" x={xm} y="78" font-size="12" text-anchor="middle" fill="var(--rd-ink)">{S.pT.text}</text>
+    <line data-k="dim" x1={xm} y1={rod.y} x2={xm} stroke="var(--rd-ink)" {...attrs(S.dim)}></line>
+    <text data-k="dimT" x={xm} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.dimT)}>{S.dimT.text}</text>
+    <circle data-k="pk" cx={xm} r="2.6" fill="var(--rd-accent)" {...attrs(S.pk)}></circle>
+    <circle data-k="yld" cx={xm} r="7" fill="none" stroke="var(--rd-accent)" stroke-width="2" {...attrs(S.yld)}></circle>
+    <text data-k="yldT" x={xm - 10} font-size="11.5" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.yldT)}>yield</text>
+
+    <g data-k="sect" {...attrs(S.sect)}>
+      <circle cx="58" cy="252" r="18" fill="none" stroke="var(--rd-steel)" stroke-width="4"></circle>
+      <text x="92" y="234" font-size="11.5" fill="var(--rd-ink)">⌀25 × 2.5 S355 tube, {L} mm, pinned ends</text>
+      <text x="92" y="252" font-size="11.5" fill="var(--rd-muted)">E 205 GPa · yield {Fty} MPa</text>
+      <text x="92" y="270" font-size="11.5" fill="var(--rd-muted)">limit load {kN(P)} kN · yield factor {fy.toFixed(2)}</text>
+      <text x="92" y="288" font-size="11.5" fill="var(--rd-muted)">{es[0]} mm out of straight (L/1000)</text>
+    </g>
+    <g data-k="note" {...attrs(S.note)}>
+      <rect x="30" y="208" width="350" height="104" rx="4" fill="var(--rd-panel)" stroke="var(--rd-ink)"></rect>
+      <text x="42" y="226" font-size="11" fill="var(--rd-muted)" letter-spacing="1">ON THE DRAWING</text>
+      <text x="42" y="245" font-size="12" fill="var(--rd-ink)">Straightness of the axis ⌀{es[0]} (L/1000)</text>
+      <text x="42" y="268" font-size="11" fill="var(--rd-muted)" letter-spacing="1">IN THE STRESS REPORT</text>
+      <text x="42" y="287" font-size="12" fill="var(--rd-ink)">MS = load at first yield / ({fy.toFixed(2)} × limit) − 1</text>
+      <text x="42" y="304" font-size="12" fill="var(--rd-ink)">= {kN(Py[0])}/{kN(Pf)} − 1 = {ms(crookMS(es[0]))}, on the load</text>
+    </g>
+
+    <!-- the chart: the peak stress against the thrust -->
+    <line x1={X(0)} y1={Y(0)} x2={X(kMax) + 10} y2={Y(0)} stroke="var(--rd-muted)" marker-end="url(#cr-ax)"></line>
+    <line x1={X(0)} y1={Y(0)} x2={X(0)} y2={Y(chart.top) - 10} stroke="var(--rd-muted)" marker-end="url(#cr-ax)"></line>
+    <text x={X(0)} y="46" font-size="11.5" fill="var(--rd-muted)">peak stress, MPa</text>
+    <text x={X(kMax)} y={Y(0) - 8} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">thrust, kN</text>
+    {[0, 100, 200, 300, 400].map((v) => (
+      <g>
+        <line x1={X(0) - 4} x2={X(0)} y1={Y(v)} y2={Y(v)} stroke="var(--rd-muted)"></line>
+        <text x={X(0) - 7} y={Y(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    {[0, 10, 20, 30, 40, 50, 60].map((v) => (
+      <g>
+        <line x1={X(v)} x2={X(v)} y1={Y(0)} y2={Y(0) + 4} stroke="var(--rd-muted)"></line>
+        <text x={X(v)} y={Y(0) + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    <line x1={X(0)} x2={X(kMax)} y1={Y(Fty)} y2={Y(Fty)} stroke="var(--rd-ink)" stroke-dasharray="2 3"></line>
+    <text x={X(0) + 6} y={Y(Fty) - 6} font-size="11.5" fill="var(--rd-ink)">yield, {Fty} MPa</text>
+    <line data-k="lin" x1={X(0)} y1={Y(0)} stroke="var(--rd-muted)" stroke-width="1.5" stroke-dasharray="6 4" {...attrs(S.lin)}></line>
+    <g data-k="fl" {...attrs(S.fl)}>
+      <line x1={brX} x2={brX} y1={Y(0)} y2={Y(chart.top)} stroke="var(--rd-muted)" stroke-dasharray="4 3"></line>
+      <text x={brX + 4} y={Y(0) - 8} font-size="11" fill="var(--rd-muted)">{fy.toFixed(2)} × limit</text>
+    </g>
+    <path data-k="c2" fill="none" stroke={cols[2]} stroke-width="2" {...attrs(S.c2)}></path>
+    <path data-k="c1" fill="none" stroke={cols[1]} stroke-width="2" {...attrs(S.c1)}></path>
+    <path data-k="c0" fill="none" stroke={cols[0]} stroke-width="2.4" {...attrs(S.c0)}></path>
+
+    <g data-k="ptA" {...attrs(S.ptA)}>
+      <circle cx={X(P / 1000)} cy={Y(sA)} r="4.5" fill={cols[0]} stroke="var(--rd-panel)"></circle>
+    </g>
+    <text data-k="ptAT" x={X(P / 1000) - 8} y={Y(sA) - 6} font-size="11.5" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.ptAT)}>{sA.toFixed(1)} MPa at limit</text>
+    <g data-k="ptB" {...attrs(S.ptB)}>
+      <circle cx={brX} cy={Y(sB)} r="4.5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="1.5"></circle>
+      <text x={brX + 9} y={Y(sB) + 16} font-size="11.5" fill="var(--rd-ink)">{fy.toFixed(2)} × {sA.toFixed(1)} = {sB.toFixed(1)} MPa</text>
+    </g>
+    <g data-k="brS" {...attrs(S.brS)}>
+      <path d={`M${brX - 5},${Y(sB)} H${brX} V${Y(Fty)} H${brX - 5}`} fill="none" stroke="var(--rd-ink)" stroke-width="1.5"></path>
+      <text x={brX - 10} y={(Y(sB) + Y(Fty)) / 2} font-size="12.5" text-anchor="end" fill="var(--rd-ink)">+{Math.round(100 * crookStressMS(es[0]))} %</text>
+      <text x={brX - 10} y={(Y(sB) + Y(Fty)) / 2 + 14} font-size="11" text-anchor="end" fill="var(--rd-muted)">on the stress</text>
+    </g>
+    <g data-k="brL" {...attrs(S.brL)}>
+      <path d={`M${brX},${brY + 8} V${brY} H${X(Py[0] / 1000)} V${brY + 8}`} fill="none" stroke={cols[0]} stroke-width="1.5"></path>
+      <text x={X(Py[0] / 1000) - 8} y={brY - 5} font-size="12.5" text-anchor="end" fill={cols[0]}>+{Math.round(100 * crookMS(es[0]))} % on the load</text>
+    </g>
+    <circle data-k="ptD" cx={X(Py[0] / 1000)} cy={Y(Fty)} r="4.5" fill={cols[0]} stroke="var(--rd-panel)" {...attrs(S.ptD)}></circle>
+    <circle data-k="cur" r="5" fill="var(--rd-ink)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.cur)}></circle>
+
+    <!-- step 4: the straightness and the margin on the load -->
+    {es.map((_, i) => (
+      <g data-k={`row${i}`} {...attrs(S[`row${i}`])}>
+        {i === 0 && (
+          <g>
+            <text x="652" y="196" font-size="11" fill="var(--rd-muted)">out of straight</text>
+            <text x="846" y="196" font-size="11" text-anchor="end" fill="var(--rd-muted)">MS</text>
+          </g>
+        )}
+        {i > 0 && <circle cx={X(Py[i] / 1000)} cy={Y(Fty)} r="4" fill={cols[i]} stroke="var(--rd-panel)"></circle>}
+        <text x={X(top[i] / 1000)} y={Y(chart.top) - 6} font-size="11" text-anchor="middle" fill={cols[i]}>{names[i]}</text>
+        <text x="652" y={214 + 18 * i} font-size="11.5" fill={cols[i]}>{es[i]} mm, {names[i]}</text>
+        <text x="846" y={214 + 18 * i} font-size="11.5" text-anchor="end" fill={cols[i]}>{ms(crookMS(es[i]))}</text>
+      </g>
+    ))}
+  </svg>
+  <Fragment slot="caption">
+    The rod and its numbers are those of the hand-calcs page, for this example only. The secant formula takes the
+    crookedness as an eccentricity of the thrust. The bow is drawn about 25 times larger than the length.
+  </Fragment>
+</Explainer>

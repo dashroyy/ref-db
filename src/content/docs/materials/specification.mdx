@@ -11,6 +11,7 @@ import CalloutAnatomy from '../../../components/CalloutAnatomy.astro';
 import GrainFlow from '../../../components/GrainFlow.astro';
 import PcgGrowth from '../../../components/PcgGrowth.astro';
 import SpecBuilder from '../../../components/SpecBuilder.astro';
+import StressCorrosion from '../../../components/StressCorrosion.astro';
 
 <div class="glance">
   <div><b>In one line</b>A complete callout gives the alloy <em>and</em> its condition, the product-form standard, and the finish with its own specification.</div>
@@ -56,6 +57,17 @@ two results for the drawing:
   usually forged, so that the grain follows the shape. It is not machined from bar or plate.
 - **Give the grain direction** when it is important. A grain-direction note on the drawing and on the forging drawing
   removes the uncertainty.
+
+### Stress corrosion from a fit
+
+Stress corrosion cracking needs a susceptible material, a sustained tensile stress and a corrosive environment. The
+stress does not have to come from a service load. MSFC-STD-3029 says that assembly stresses, from press fits,
+overtorque and poor fit-up, have often been the main cause of stress corrosion failures. It puts each alloy and temper
+in one of three tables. Table I (high resistance) needs no approval. Table II (moderate) and Table III (low) need NASA
+approval, and in a Table III material the sustained stress in the critical grain direction, from any cause, must be
+much lower than the stress corrosion threshold.
+
+<StressCorrosion />
 
 ## Peripheral coarse grain
 
@@ -148,6 +160,10 @@ The default of the builder is the D6AC sheet, one of the two case-steel sheets a
 - SAE AMS specifications for aerospace materials and processes (AMS 6431, AMS 6439, AMS 2759 series, AMS 2750).
 - BS EN 10204 (types of inspection documents for metallic products).
 - ASM Handbook, Vol. 4 (*Heat Treating*) and Vol. 14 (*Forming and Forging*).
+- NASA MSFC-STD-3029A, *Guidelines for the Selection of Metallic Materials for Stress Corrosion Cracking Resistance in
+  Sodium Chloride Environments* (2005): the three tables, assembly stresses and grain direction.
+- W. J. Helfrich, *Development of a Rapid Stress Corrosion Test for Aluminum Alloys*, Kaiser Aluminum for NASA MSFC,
+  contract NAS8-20285 (1967): short-transverse C-rings of 7075-T651 and 7075-T7351.
 
 <Aside type="note">
   This is screening and educational material. Drawing callouts are approved under the drawing and materials procedures

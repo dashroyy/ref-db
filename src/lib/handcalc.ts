@@ -193,3 +193,18 @@ export function secantStress(P: number, s: Section, L: number, K: number, E: num
   if (arg >= Math.PI / 2) return Infinity;
   return (P / s.A) * (1 + ((e * s.c) / (s.r * s.r)) / Math.cos(arg));
 }
+
+/**
+ * The load at which the secant formula gives the peak stress sigma: first yield when sigma = Fty. The stress is not
+ * linear in the load, so the margin to first yield is this load / (factor × load) − 1, which is smaller than
+ * Fty / σ(factor × load) − 1. Bisection below the Euler load.
+ */
+export function secantLoadAt(s: Section, L: number, K: number, E: number, e: number, sigma: number) {
+  let lo = 0, hi = (Math.PI ** 2 * E * s.A) / ((K * L) / s.r) ** 2;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    if (secantStress(m, s, L, K, E, e) < sigma) lo = m;
+    else hi = m;
+  }
+  return lo;
+}
