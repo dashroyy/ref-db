@@ -12,6 +12,7 @@ import GdtFrame from '../../../components/GdtFrame.astro';
 import FrameBuilder from '../../../components/FrameBuilder.astro';
 import GdtCalc from '../../../components/GdtCalc.astro';
 import MmcBonus from '../../../components/MmcBonus.astro';
+import ProjectedZone from '../../../components/ProjectedZone.astro';
 
 <div class="glance">
   <div><b>In one line</b>GD&T tells what each feature must do relative to the features that it mates with. Where the function permits, it gives more tolerance.</div>
@@ -177,6 +178,9 @@ The starting values in each tab of the calculator are the values of this example
    **with a projected tolerance zone 24 mm high**. Without this zone and with 15 mm of thread engagement, the threaded
    holes can have only ⌀0.12. Alternatively, the closure holes must increase to ⌀12.6, and the bolt heads and the seal
    land do not have space for this.
+
+<ProjectedZone />
+
 4. **The nozzle seal groove.** This is the radial seal of the [O-ring page](../../seals/o-ring-design/#worked-example-a-nozzle-to-case-radial-seal):
    a 150 mm bore, a pilot of ⌀149.860–149.900 and a groove root of ⌀141.45–141.55. That page assumed that the groove is
    coaxial with its pilot. It found a minimum squeeze of 10.7% at the end of life, which is just above its 10% minimum.

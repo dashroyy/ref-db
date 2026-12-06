@@ -1,0 +1,131 @@
+---
+// Animation: a part on its mount can feel more than the motor. The drop pulse of the duty-cycle example, and three
+// parts on the motor, each a mass on a spring: a stiff part, the part of the worked example at 80 Hz, and a part on a
+// soft mount. The last step joins the peaks into the shock response spectrum. State: pshock() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { PSHOCK, pshock, pshockModel, pshockPlot, psCurve, attrs } from '../lib/explainers';
+
+const S = pshock([1, 1, 1, 1]);
+const M = pshockModel();
+const { A, tau, limit, zeta, fn, px, blk, caseY, tMax, nT, tp, sp } = PSHOCK;
+const { TX, GY, FX } = pshockPlot;
+const col = ['var(--rd-blue)', 'var(--rd-accent)', 'var(--rd-ok)'];
+const note = ['stiff', `limit ${limit} g`, 'soft mount'];
+const pk = M.peaks.map((r) => A * r);
+const tpk = M.traces.map((t) => 1000 * t.tPeak);
+const ring = A * Math.max(...M.traces[1].a.filter((_, q) => (q * tMax) / nT > tau).map(Math.abs));
+const travel = M.traces[2].travel;
+const damped = A * M.damped;
+const sgn = (v: number) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(2)}`;
+const msU = sgn(limit / pk[1] - 1);
+const msD = sgn(limit / damped - 1);
+const ms = 1000 * tau;
+const steps = [
+  {
+    ms: PSHOCK.ms[0],
+    html: `<b>A stiff part feels the pulse of the motor.</b> A drop gives the motor a half-sine pulse of ${A} g for ${ms} ms. Each part on the motor sits on its own mount, and every mount is a spring. A stiff part at ${fn[0]} Hz follows the case. Its peak is ${pk[0].toFixed(0)} g at ${tpk[0].toFixed(1)} ms, ${(pk[0] / A).toFixed(2)} times the pulse.`,
+  },
+  {
+    ms: PSHOCK.ms[1],
+    html: `<b>A part at ${fn[1]} Hz feels ${(pk[1] / A).toFixed(2)} times the pulse.</b> The part of the worked example has a natural frequency of ${fn[1]} Hz, so the pulse lasts ${(fn[1] * tau).toFixed(1)} of its period. The mount compresses as the pulse increases. Then the mount pushes the part, and the part accelerates more than the case. The peak is ${pk[1].toFixed(0)} g at ${tpk[1].toFixed(1)} ms, before the pulse ends. This is more than the ${limit} g limit of the part: MS = ${msU}. With no damping, the part continues to ring at ±${ring.toFixed(0)} g after the pulse.`,
+  },
+  {
+    ms: PSHOCK.ms[2],
+    html: `<b>A soft mount isolates, but the part moves.</b> A part on a soft mount at ${fn[2]} Hz has a period of ${(1000 / fn[2]).toFixed(0)} ms, ${(1 / (fn[2] * tau)).toFixed(0)} times the pulse. The mount gives the part the same change of speed as the case, but over a longer time. Thus the part feels only ${pk[2].toFixed(0)} g, at ${tpk[2].toFixed(1)} ms, after the pulse. But the part moves ${travel.toFixed(0)} mm on its mount. Give the mount the room for this travel. A part that hits a stop gets a new, sharper shock.`,
+  },
+  {
+    ms: PSHOCK.ms[3],
+    html: `<b>Check each part at its own frequency.</b> The peaks of all possible parts, against their frequencies, are the shock response spectrum of the pulse. Below ${M.iso.toFixed(0)} Hz a mount isolates. Near ${fn[1]} Hz it amplifies up to ${(pk[1] / A).toFixed(2)} times. Stiff parts feel the pulse. Find the frequency of each part by test or analysis, then read its peak from the spectrum. With ${(100 * zeta).toFixed(0)} % damping in its mount, the part at ${fn[1]} Hz feels ${damped.toFixed(0)} g: MS = ${msD}. A cushion that makes the pulse longer also moves the worst frequency, 0.8/τ, down.`,
+  },
+];
+const gTicks = [-100, -50, 0, 50];
+const tTicks = [0, 10, 20, 30, 40];
+const fTicks = [10, 100, 1000];
+---
+
+<Explainer name="pshock" title="Animation · a part on its mount can feel more than the motor" steps={steps}>
+  <svg viewBox="0 0 860 334" role="img" aria-labelledby="psk-desc">
+    <desc id="psk-desc">
+      Three parts sit on a motor case, each on its own spring mount: a stiff part at {fn[0]} hertz, the part of the
+      worked example at {fn[1]} hertz, and a part on a soft mount at {fn[2]} hertz. A drop gives the case a half-sine
+      pulse of {A} g for {ms} milliseconds. A plot of acceleration against time shows the pulse and the response of each
+      part. The stiff part feels {pk[0].toFixed(0)} g. The part at {fn[1]} hertz feels {pk[1].toFixed(0)} g, more than
+      its limit of {limit} g. The part on the soft mount feels {pk[2].toFixed(0)} g, but it moves {travel.toFixed(0)} millimetres
+      on its mount. A second plot joins the peaks against the frequency of the part, which is the shock response
+      spectrum. With {(100 * zeta).toFixed(0)} percent damping, the part at {fn[1]} hertz feels {damped.toFixed(0)} g.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the parts on their mounts, on the motor case -->
+    <text x="20" y="52" font-size="11.5" fill="var(--rd-muted)">three parts on mounts, and the peak of each</text>
+    <rect data-k="kick" x="30" y={caseY} width="270" height="34" rx="3" fill="var(--rd-steel)" stroke="var(--rd-muted)" {...attrs(S.kick)}></rect>
+    <text x="165" y={caseY + 22} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">motor case · {A} g for {ms} ms</text>
+    {fn.map((f, j) => (
+      <g>
+        <path data-k={`spr${j}`} fill="none" stroke="var(--rd-muted)" stroke-width="1.6" stroke-linejoin="round" {...attrs(S[`spr${j}`])}></path>
+        <rect data-k={`blk${j}`} x={px[j] - blk.w / 2} width={blk.w} height={blk.h} rx="3" fill={col[j]} fill-opacity="0.55" stroke={col[j]} {...attrs(S[`blk${j}`])}></rect>
+        <text data-k={`pk${j}`} x={px[j]} y="88" font-size="12.5" text-anchor="middle" {...attrs(S[`pk${j}`])}>{S[`pk${j}`].text}</text>
+        <text x={px[j]} y="314" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">{f} Hz</text>
+        <text x={px[j]} y="328" font-size="11" text-anchor="middle" fill="var(--rd-muted)">{note[j]}</text>
+      </g>
+    ))}
+
+    <!-- one scale of g for the two plots -->
+    <text x={tp.x0} y="52" font-size="11.5" fill="var(--rd-muted)">the motor (dashed) and the part</text>
+    <text x={sp.x0} y="52" font-size="11.5" fill="var(--rd-muted)">peak against frequency</text>
+    {gTicks.map((g) => (
+      <g>
+        <line x1={tp.x0} x2={sp.x1} y1={GY(g)} y2={GY(g)} stroke="var(--rd-line)" stroke-dasharray={g === 0 ? undefined : '3 4'}></line>
+        <text x={tp.x0 - 6} y={GY(g) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{g < 0 ? `−${-g}` : g}</text>
+      </g>
+    ))}
+    <line x1={tp.x0} x2={sp.x1} y1={GY(limit)} y2={GY(limit)} stroke="var(--rd-accent)" stroke-width="1.4" stroke-dasharray="6 4"></line>
+    <text x={tp.x0 - 6} y={GY(limit) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{limit} g</text>
+    <text x={(tp.x1 + sp.x0) / 2} y={GY(limit) - 5} font-size="11" text-anchor="middle" fill="var(--rd-accent)" class="halo">limit</text>
+    <line x1={tp.x0} x2={tp.x0} y1={tp.y1} y2={tp.y0} stroke="var(--rd-muted)"></line>
+    <line x1={sp.x0} x2={sp.x0} y1={tp.y1} y2={tp.y0} stroke="var(--rd-muted)"></line>
+
+    <!-- acceleration against time -->
+    {tTicks.map((t) => (
+      <text x={TX(t / 1000)} y="314" font-size="11" text-anchor="middle" fill="var(--rd-muted)">{t === 40 ? '40 ms' : t}</text>
+    ))}
+    <path data-k="pulse" fill="none" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="5 3" {...attrs(S.pulse)}></path>
+    {fn.map((f, j) => (
+      <path data-k={`tr${j}`} fill="none" stroke={col[j]} stroke-width={j === 0 ? 1.3 : 1.8} stroke-linejoin="round" {...attrs(S[`tr${j}`])}></path>
+    ))}
+    <line data-k="cur" y1={tp.y1} y2={tp.y0} stroke="var(--rd-muted)" stroke-dasharray="2 3" {...attrs(S.cur)}></line>
+    <circle data-k="dot" r="4" fill="var(--rd-ink)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.dot)}></circle>
+
+    <!-- the peaks against frequency: the shock response spectrum -->
+    {fTicks.map((f) => (
+      <g>
+        <line x1={FX(f)} x2={FX(f)} y1={tp.y1} y2={tp.y0} stroke="var(--rd-line)" stroke-dasharray="3 4"></line>
+        <text x={FX(f)} y="314" font-size="11" text-anchor="middle" fill="var(--rd-muted)">{f === 1000 ? '1000 Hz' : f}</text>
+      </g>
+    ))}
+    <line x1={sp.x0} x2={sp.x1} y1={GY(A)} y2={GY(A)} stroke="var(--rd-ink)" stroke-dasharray="1 3"></line>
+    <text x={sp.x1} y={GY(A) + 15} font-size="11" text-anchor="end" fill="var(--rd-muted)">the pulse, {A} g</text>
+    <line data-k="iso" x1={FX(M.iso)} x2={FX(M.iso)} y1={tp.y1} y2={tp.y0} stroke="var(--rd-ok)" stroke-width="1.4" stroke-dasharray="4 3" {...attrs(S.iso)}></line>
+    <text data-k="isoLab" x={FX(M.iso) + 6} y="290" font-size="11.5" fill="var(--rd-ok)" class="halo" {...attrs(S.isoLab)}>← isolates below {M.iso.toFixed(0)} Hz</text>
+    <path data-k="srs5" d={psCurve(M.srs5)} fill="none" stroke="var(--rd-ok)" stroke-width="1.6" stroke-dasharray="5 3" {...attrs(S.srs5)}></path>
+    <path data-k="srs0" fill="none" stroke="var(--rd-ink)" stroke-width="1.8" stroke-linejoin="round" {...attrs(S.srs0)}></path>
+    {fn.map((f, j) => (
+      <circle data-k={`sp${j}`} cx={FX(f)} cy={GY(pk[j])} r="4.5" fill={col[j]} stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S[`sp${j}`])}></circle>
+    ))}
+    <circle data-k="dmp" cx={FX(fn[1])} cy={GY(damped)} r="3.6" fill="var(--rd-panel)" stroke="var(--rd-ok)" stroke-width="2" {...attrs(S.dmp)}></circle>
+    <g data-k="dmpLab" {...attrs(S.dmpLab)}>
+      <line x1={FX(M.iso) + 8} x2={FX(M.iso) + 26} y1="222" y2="222" stroke="var(--rd-ink)" stroke-width="1.8"></line>
+      <text x={FX(M.iso) + 31} y="226" font-size="11.5" fill="var(--rd-ink)">no damping</text>
+      <line x1={FX(M.iso) + 8} x2={FX(M.iso) + 26} y1="244" y2="244" stroke="var(--rd-ok)" stroke-width="1.6" stroke-dasharray="5 3"></line>
+      <text x={FX(M.iso) + 31} y="248" font-size="11.5" fill="var(--rd-ok)">{(100 * zeta).toFixed(0)} % damping: {damped.toFixed(0)} g</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The drop of the duty-cycle example and the part of the worked example of this page. The pulse, the three
+    frequencies, the {limit} g limit and the {(100 * zeta).toFixed(0)} % damping are for this example only. Each part is
+    a mass on a spring, with no damping in steps 1 to 3. The parts move on their mounts at one scale for all three, so
+    the stiff part does not appear to move. The spectrum is the calculation of the Shock response tab of the calculator.
+  </Fragment>
+</Explainer>

@@ -17,6 +17,7 @@ import { areaPressureRatio, burnWithFlaws, crackMargin, criticalCrack, openingSt
 import { transverseShrinkage, vGrooveArea } from './weld.ts';
 import { bondMargin, grainEnd } from './bondline.ts';
 import { radialGrowth, seatWallFor, squeezeAtPressure } from './sealing.ts';
+import { halfSineResponse, shockSpectrum } from './handling.ts';
 
 export { attrs };
 
@@ -5764,4 +5765,557 @@ export function seat(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat };
+// ---------------------------------------------------------------------------------------------------------------------
+// 53. A throat insert goes into tension on its cold side (motor/nozzle)
+// ---------------------------------------------------------------------------------------------------------------------
+// The throat insert of the illustrative 50 mm throat of the 300 mm motor's nozzle, as a long cylinder of bulk graphite
+// with a 20 mm wall. The gas heats the bore at 2800 °C with h = 20 kW/m²·K, for illustration only, for the 8.7 s burn of
+// the nozzle example. The outside is adiabatic, against an insulating backup. The properties are constant: those of
+// "Bulk graphite (ATJ / POCO)" in src/data/materials.json (tests/explainer.test.ts checks them), with ν = 0.2. Implicit
+// finite volumes in r. The stresses are those of a long cylinder with free ends (Timoshenko and Goodier): at a surface,
+// the hoop stress is Eα/(1 − ν) times the mean temperature less the temperature there.
+export const INSERT = {
+  ms: [4400, 5400, 5000, 4800],
+  a: 25, // mm: the bore
+  b: 45, // mm: the outside
+  k: 95, // W/m·K
+  rho: 1750, // kg/m³
+  cp: 1000, // J/kg·K
+  E: 11000, // MPa
+  alpha: 4.5e-6, // 1/K
+  nu: 0.2,
+  ft: 30, // MPa: the tensile strength
+  h: 20000, // W/m²·K
+  Tg: 2800, // °C
+  T0: 20, // °C
+  tb: 8.7, // s
+  dt: 0.01, // s
+  n: 41, // nodes through the wall
+  t1: 0.3, // s: the end of the first step
+  ring: { cx: 168, cy: 190, s: 2.2, back: 55 }, // px, px, px per mm, mm (the outside of the backup)
+  stops: 11,
+  X: { p0: 362, p1: 570, h0: 634, h1: 836 }, // px: across the wall (bore to outside), and against time (0 to 8.7 s)
+  YT: { y0: 160, y1: 64, max: 3000 }, // px: the temperature row, 0 to 3000 °C
+  YS: { y0: 300, y1: 196, min: -90, max: 40 }, // px: the stress row, −90 to +40 MPa
+};
+export interface InsertRun {
+  r: number[]; // m
+  T: number[][]; // °C through the wall, at each step of dt
+  sa: number[]; // MPa: the hoop stress at the bore
+  sb: number[]; // MPa: the hoop stress at the outside
+  mean: number[]; // °C: the mean temperature of the section
+  peak: { i: number; t: number; s: number }; // the highest tension at the outside
+}
+let insertCache: InsertRun | null = null;
+const insertMean = (T: number[], r: number[]) => {
+  let I = 0;
+  for (let i = 1; i < r.length; i++) I += 0.5 * (T[i] * r[i] + T[i - 1] * r[i - 1]) * (r[i] - r[i - 1]);
+  return (2 * I) / (r[r.length - 1] ** 2 - r[0] ** 2);
+};
+/** The hoop stress (MPa) through the wall of a long cylinder with free ends, for the temperatures T (°C) at the radii r (m). */
+export function insertHoop(T: number[], r: number[]) {
+  const n = r.length;
+  const A = r[0];
+  const B = r[n - 1];
+  const K = (INSERT.E * INSERT.alpha) / (1 - INSERT.nu);
+  const I = [0];
+  for (let i = 1; i < n; i++) I.push(I[i - 1] + 0.5 * (T[i] * r[i] + T[i - 1] * r[i - 1]) * (r[i] - r[i - 1]));
+  return r.map((x, i) => (K / (x * x)) * (((x * x + A * A) / (B * B - A * A)) * I[n - 1] + I[i] - T[i] * x * x));
+}
+/** The heat-up of the insert in the burn (cached): implicit finite volumes, the gas at the bore, an adiabatic outside. */
+export function insertModel(): InsertRun {
+  if (insertCache) return insertCache;
+  const { a, b, k, rho, cp, h, Tg, T0, tb, dt, n } = INSERT;
+  const A = a / 1000;
+  const B = b / 1000;
+  const dr = (B - A) / (n - 1);
+  const r = Array.from({ length: n }, (_, i) => A + i * dr);
+  const fl = r.map((x, i) => (i === 0 ? A : x - dr / 2));
+  const fr = r.map((x, i) => (i === n - 1 ? B : x + dr / 2));
+  const C = r.map((_, i) => (rho * cp * (fr[i] ** 2 - fl[i] ** 2)) / 2 / dt);
+  const gl = fl.map((x, i) => (i > 0 ? (k * x) / dr : 0));
+  const gr = fr.map((x, i) => (i < n - 1 ? (k * x) / dr : 0));
+  let T = r.map(() => T0);
+  const run: InsertRun = { r, T: [T], sa: [0], sb: [0], mean: [T0], peak: { i: 0, t: 0, s: 0 } };
+  const c = new Array<number>(n);
+  const d = new Array<number>(n);
+  const steps = Math.round(tb / dt);
+  for (let s = 1; s <= steps; s++) {
+    // −gl·T[i−1] + (C + gl + gr)·T[i] − gr·T[i+1] = C·T_old, with h·A·(Tg − T) into the bore: the Thomas algorithm
+    for (let i = 0; i < n; i++) {
+      const bi = C[i] + gl[i] + gr[i] + (i === 0 ? h * A : 0);
+      const di = C[i] * T[i] + (i === 0 ? h * A * Tg : 0);
+      const m = i === 0 ? bi : bi + gl[i] * c[i - 1];
+      c[i] = -gr[i] / m;
+      d[i] = i === 0 ? di / m : (di + gl[i] * d[i - 1]) / m;
+    }
+    const Tn = new Array<number>(n);
+    Tn[n - 1] = d[n - 1];
+    for (let i = n - 2; i >= 0; i--) Tn[i] = d[i] - c[i] * Tn[i + 1];
+    T = Tn;
+    const sg = insertHoop(T, r);
+    run.T.push(T);
+    run.sa.push(sg[0]);
+    run.sb.push(sg[n - 1]);
+    run.mean.push(insertMean(T, r));
+    if (sg[n - 1] > run.peak.s) run.peak = { i: s, t: s * dt, s: sg[n - 1] };
+  }
+  return (insertCache = run);
+}
+/** The insert at the time t (s): the temperatures and the hoop stresses through the wall, between two steps. */
+export function insertAt(t: number) {
+  const m = insertModel();
+  const f = Math.min(Math.max(t / INSERT.dt, 0), m.T.length - 1);
+  const i = Math.floor(f);
+  const j = Math.min(i + 1, m.T.length - 1);
+  const w = f - i;
+  const T = m.T[i].map((v, q) => v + (m.T[j][q] - v) * w);
+  return { T, sg: insertHoop(T, m.r), mean: insertMean(T, m.r) };
+}
+/** The radius (mm) at which the hoop stress changes from compression to tension. */
+export function insertZero(sg: number[], r: number[]) {
+  const j = sg.findIndex((v) => v > 0);
+  if (j < 0) return 1000 * r[r.length - 1];
+  if (j === 0) return 1000 * r[0];
+  return 1000 * (r[j - 1] + ((r[j] - r[j - 1]) * -sg[j - 1]) / (sg[j] - sg[j - 1]));
+}
+const tiPX = (rmm: number) => INSERT.X.p0 + ((rmm - INSERT.a) / (INSERT.b - INSERT.a)) * (INSERT.X.p1 - INSERT.X.p0);
+const tiHX = (t: number) => INSERT.X.h0 + (t / INSERT.tb) * (INSERT.X.h1 - INSERT.X.h0);
+const tiTY = (T: number) => INSERT.YT.y0 - (T / INSERT.YT.max) * (INSERT.YT.y0 - INSERT.YT.y1);
+const tiSY = (sg: number) => INSERT.YS.y0 - ((sg - INSERT.YS.min) / (INSERT.YS.max - INSERT.YS.min)) * (INSERT.YS.y0 - INSERT.YS.y1);
+export const insertPlot = { PX: tiPX, HX: tiHX, TY: tiTY, SY: tiSY };
+/** An annulus between the radii r0 and r1 (px) about (cx, cy), drawn with fill-rule evenodd. */
+export const tiAnnulus = (cx: number, cy: number, r0: number, r1: number) => {
+  if (r1 - r0 < 0.05) return 'M0,0';
+  const c = (r: number) => `M${r2(cx + r)},${cy} A${r2(r)},${r2(r)} 0 1 0 ${r2(cx - r)},${cy} A${r2(r)},${r2(r)} 0 1 0 ${r2(cx + r)},${cy} Z`;
+  return `${c(r1)} ${c(r0)}`;
+};
+const tiHist = (arr: number[], t: number, Y: (v: number) => number, now: number) => {
+  const iEnd = Math.floor(t / INSERT.dt + 1e-9);
+  const pts: string[] = [];
+  for (let i = 0; i <= iEnd; i += 5) pts.push(`${r2(tiHX(i * INSERT.dt))},${r2(Y(arr[i]))}`);
+  pts.push(`${r2(tiHX(t))},${r2(Y(now))}`);
+  return `M${pts.join(' L')}`;
+};
+const TI_TEXT = ['At ignition, the bore heats first', 'The cold outside goes into tension', 'The peak passes in seconds', 'Hold the insert, so that a crack does not matter'];
+
+export function insert(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const m = insertModel();
+  const { t1, tb, Tg, T0, ft, ring, stops, b } = INSERT;
+  const tp = m.peak.t;
+  const t = k === 0 ? t1 * seg(u, 0.04, 0.96) : k === 1 ? lerp(t1, tp, seg(u, 0.04, 0.9)) : k === 2 ? lerp(tp, tb, seg(u, 0.04, 0.9)) : tb;
+  const now = insertAt(t);
+  const n = m.r.length;
+  const Ta = now.T[0];
+  const Tb = now.T[n - 1];
+  const sa = now.sg[0];
+  const sb = now.sg[n - 1];
+  const worst = t < tp ? sb : m.peak.s; // the most tension that the outside has had so far
+  const r0 = insertZero(now.sg, m.r);
+  const hold = k === 3 ? ease(seg(u, 0.1, 0.45)) : 0;
+  const crack = clamp01((worst / ft - 0.7) / 0.15);
+  const s: State = {
+    stat: { text: TI_TEXT[k] },
+    gas: { opacity: r2(0.7 * clamp01(t / 0.05)) },
+    tz: { d: tiAnnulus(ring.cx, ring.cy, r0 * ring.s, b * ring.s), opacity: r2(0.45 * clamp01(sb / ft)) },
+    tzLab: { x: r2(ring.cx + ((r0 + b) / 2) * ring.s), opacity: r2(clamp01((sb - 4) / 4)) },
+    crack: { opacity: r2(crack) },
+    crackLab: { opacity: r2(crack) },
+    hold: { opacity: r2(hold) },
+    holdLab: { opacity: r2(hold) },
+    tLine: { d: `M${m.r.map((x, i) => `${r2(tiPX(1000 * x))},${r2(tiTY(now.T[i]))}`).join(' L')}` },
+    tMean: { y1: r2(tiTY(now.mean)), y2: r2(tiTY(now.mean)) },
+    tMeanLab: { y: r2(tiTY(now.mean) - 5) },
+    gapT: { y1: r2(tiTY(Tb)), y2: r2(tiTY(now.mean)) },
+    tLabA: { text: `${Ta.toFixed(0)} °C`, y: r2(tiTY(Ta) - 8) },
+    tLabB: { text: `${Tb.toFixed(0)} °C`, y: r2(tiTY(Tb) + 15) },
+    sLine: { d: `M${m.r.map((x, i) => `${r2(tiPX(1000 * x))},${r2(tiSY(now.sg[i]))}`).join(' L')}` },
+    dA: { cy: r2(tiSY(sa)) },
+    dB: { cy: r2(tiSY(sb)) },
+    // below its dot, but not into the labels under the plot
+    labA: { text: `${lkSign(sa, 0)} MPa`, y: r2(Math.min(tiSY(sa) + 16, INSERT.YS.y0)) },
+    labB: { text: `${lkSign(sb, 1)} MPa`, y: r2(tiSY(sb) - 9) },
+    hTa: { d: tiHist(m.T.map((T) => T[0]), t, tiTY, Ta) },
+    hTb: { d: tiHist(m.T.map((T) => T[n - 1]), t, tiTY, Tb) },
+    hSa: { d: tiHist(m.sa, t, tiSY, sa) },
+    hSb: { d: tiHist(m.sb, t, tiSY, sb) },
+    hdTa: { cx: r2(tiHX(t)), cy: r2(tiTY(Ta)) },
+    hdTb: { cx: r2(tiHX(t)), cy: r2(tiTY(Tb)) },
+    hdSa: { cx: r2(tiHX(t)), cy: r2(tiSY(sa)) },
+    hdSb: { cx: r2(tiHX(t)), cy: r2(tiSY(sb)) },
+    hCur: { x1: r2(tiHX(t)), x2: r2(tiHX(t)) },
+    hPk: { opacity: t >= tp - 1e-9 ? 1 : 0 },
+    hPkLab: { opacity: t >= tp - 1e-9 ? 1 : 0 },
+    rd: {
+      text:
+        k < 3
+          ? `${t.toFixed(2)} s · bore ${Ta.toFixed(0)} °C, ${lkSign(sa, 0)} MPa · outside ${Tb.toFixed(0)} °C, ${lkSign(sb, 1)} MPa`
+          : `the outside: ${m.peak.s.toFixed(1)} MPa at ${tp.toFixed(2)} s, ${((100 * m.peak.s) / ft).toFixed(0)} % of the strength`,
+    },
+  };
+  for (let i = 0; i < stops; i++) {
+    const T = now.T[Math.round((i * (n - 1)) / (stops - 1))];
+    s[`ti${i}`] = { 'stop-opacity': r2(0.9 * clamp01((T - T0) / (Tg - T0))) };
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 54. A projected tolerance zone puts the zone where the bolt is (drawing/gdt)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of drawing/gdt: M10 bolts (F) through ⌀11.0 holes at MMC (H) in the 24 mm closure (P), into threads
+// in the case flange with 15 mm of engagement (D). Each part gets a position zone of ⌀0.5 (T). A threaded hole that
+// tilts across its zone over D moves the bolt by T(1 + 2P/D)/2 at the top of the closure, so without a projected zone
+// the threaded holes get only (H − F − T)/(1 + 2P/D). The section is to scale at 5 px/mm, with the sideways errors and
+// the clearance drawn 5 times larger. The plot of the axis is at 100 px/mm sideways, at the same heights.
+export const PTZ = {
+  ms: [4400, 5600, 6400, 4800],
+  F: 10, // mm: the bolt
+  H: 11, // mm: the clearance hole at MMC
+  T: 0.5, // mm: each position zone
+  P: 24, // mm: the closure, and the height of the projected zone
+  D: 15, // mm: the thread engagement
+  s: 5, // px per mm
+  k: 5, // the sideways errors and the clearance are drawn k times larger
+  xc: 196, // px: true position in the section
+  face: 205, // px: the joint face
+  head: 6.4, // mm
+  af: 16, // mm: across the flats of the head
+  left: 40, // px
+  right: 352, // px
+  below: 4, // mm of flange below the thread
+  plot: { xc: 672, kx: 100 }, // px, px per mm
+};
+/** The tolerance of the threaded holes without a projected zone: (H − F − T1)/(1 + 2P/D). */
+export const ptzNoP = () => (PTZ.H - PTZ.F - PTZ.T) / (1 + (2 * PTZ.P) / PTZ.D);
+/** How far (mm) the bolt axis is off at the top of the closure, for a threaded hole that tilts across a zone of ⌀t. */
+export const ptzTop = (t: number) => (t / 2) * (1 + (2 * PTZ.P) / PTZ.D);
+/** The height (mm) above the joint face at which that bolt touches a closure hole at true position. */
+export const ptzTouch = () => ((PTZ.H - PTZ.F) / 2 - PTZ.T / 2) / (PTZ.T / PTZ.D);
+const pzY = (Y: number) => PTZ.face - PTZ.s * Y;
+const pzSX = (X: number) => PTZ.xc + PTZ.k * PTZ.s * X;
+const pzPX = (X: number) => PTZ.plot.xc + PTZ.plot.kx * X;
+export const ptzPlot = { Y: pzY, SX: pzSX, PX: pzPX };
+const PZ_TEXT = ['The threaded hole passes at its own depth', 'The bolt carries the tilt up through the closure', 'A projected zone controls the axis where the bolt is', 'Put Ⓟ and the height of the mating part on the drawing'];
+
+/** The parts of the line X = X0 + slope·Y, for Y from y0 to y1, that are more than lim from c (as [Ya, Yb] pairs). */
+const pzOut = (X0: number, slope: number, c: number, lim: number, y0: number, y1: number) => {
+  const res: [number, number][] = [];
+  for (const sgn of [1, -1]) {
+    // sgn·(X0 + slope·Y − c) > lim
+    const g0 = sgn * (X0 + slope * y0 - c) - lim;
+    const g1 = sgn * (X0 + slope * y1 - c) - lim;
+    if (g0 <= 0 && g1 <= 0) continue;
+    if (g0 > 0 && g1 > 0) res.push([y0, y1]);
+    else {
+      const yc = y0 + ((y1 - y0) * -g0) / (g1 - g0);
+      res.push(g0 > 0 ? [y0, yc] : [yc, y1]);
+    }
+  }
+  return res.filter(([ya, yb]) => yb - ya > 1e-6);
+};
+
+export function ptz(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { T, P, D, F, H, s: sc, k: kk, head, af, left, right, below } = PTZ;
+  const half = (H - F) / 2; // mm: the room on each side of the bolt in a closure hole at MMC
+  const m1 = T / D; // the tilt across the zone over the thread
+  const T2 = ptzNoP();
+  let X0 = T / 2;
+  let slope = m1;
+  let Xh = 0;
+  let clos = 1;
+  let top = P;
+  let zT = 1;
+  let zP = 0;
+  let band = 1;
+  let noP = 0;
+  let fcf = 0;
+  let pass = 0;
+  let boltOn = 1;
+  let headOn = 1;
+  if (k === 0) {
+    const v = ease(seg(u, 0.12, 0.55));
+    X0 = (T / 2) * v;
+    slope = m1 * v;
+    clos = 0;
+    top = 0;
+    zT = ease(seg(u, 0, 0.12));
+    band = 0;
+    pass = ease(seg(u, 0.6, 0.72));
+    boltOn = 0;
+    headOn = 0;
+  } else if (k === 1) {
+    clos = ease(seg(u, 0, 0.16));
+    boltOn = ease(seg(u, 0.12, 0.2));
+    top = P * ease(seg(u, 0.2, 0.72));
+    headOn = ease(seg(u, 0.72, 0.8));
+    band = ease(seg(u, 0.1, 0.2));
+  } else if (k === 2) {
+    zT = 1 - ease(seg(u, 0, 0.2));
+    zP = ease(seg(u, 0.05, 0.25));
+    slope = m1 * (1 - ease(seg(u, 0.36, 0.64)));
+    Xh = -(T / 2) * ease(seg(u, 0.72, 0.94));
+  } else {
+    zT = 0;
+    zP = 1;
+    slope = 0;
+    Xh = -T / 2;
+    fcf = ease(seg(u, 0, 0.25));
+    noP = ease(seg(u, 0.35, 0.6));
+  }
+  const X = (Y: number) => X0 + slope * Y;
+  const Ye = k === 0 ? 0 : Math.max(0, top);
+  const Yd = -D;
+  // the section: the closure with its hole, the flange with the thread, and the bolt along the axis of the thread
+  const hw = (kk * sc * (H - F)) / 2 + (sc * F) / 2; // px: the drawn half width of the clearance hole
+  const bw = (sc * F) / 2; // px: the half width of the bolt
+  const wl = pzSX(Xh) - hw;
+  const wr = pzSX(Xh) + hw;
+  const cl = `M${left},${pzY(P)} L${r2(wl)},${pzY(P)} L${r2(wl)},${pzY(0)} L${left},${pzY(0)} Z M${r2(wr)},${pzY(P)} L${right},${pzY(P)} L${right},${pzY(0)} L${r2(wr)},${pzY(0)} Z`;
+  const fl = `M${left},${pzY(0)} L${right},${pzY(0)} L${right},${pzY(Yd - below)} L${left},${pzY(Yd - below)} Z M${r2(pzSX(X(0)) - bw)},${pzY(0)} L${r2(pzSX(X(Yd)) - bw)},${pzY(Yd)} L${r2(pzSX(X(Yd)) + bw)},${pzY(Yd)} L${r2(pzSX(X(0)) + bw)},${pzY(0)} Z`;
+  const yTopB = Math.max(Yd, Ye);
+  const bolt = `M${r2(pzSX(X(Yd)) - bw)},${pzY(Yd)} L${r2(pzSX(X(yTopB)) - bw)},${r2(pzY(yTopB))} L${r2(pzSX(X(yTopB)) + bw)},${r2(pzY(yTopB))} L${r2(pzSX(X(Yd)) + bw)},${pzY(Yd)} Z`;
+  const hx = (Y: number) => pzSX(X(Y));
+  const ha = (sc * af) / 2;
+  const boltHead = `M${r2(hx(P) - ha)},${pzY(P)} L${r2(hx(P + head) - ha)},${r2(pzY(P + head))} L${r2(hx(P + head) + ha)},${r2(pzY(P + head))} L${r2(hx(P) + ha)},${pzY(P)} Z`;
+  // where the bolt overlaps the wall of the closure hole
+  const yc = Math.min(Ye, P);
+  const parts = k === 0 ? [] : pzOut(X0, slope, Xh, half, 0, yc);
+  const clash = parts
+    .map(([ya, yb]) => {
+      const onRight = X0 + slope * ((ya + yb) / 2) > Xh;
+      const w = onRight ? wr : wl;
+      const e = (Y: number) => pzSX(X(Y)) + (onRight ? bw : -bw);
+      return `M${r2(w)},${r2(pzY(ya))} L${r2(e(ya))},${r2(pzY(ya))} L${r2(e(yb))},${r2(pzY(yb))} L${r2(w)},${r2(pzY(yb))} Z`;
+    })
+    .join(' ');
+  const clashOn = parts.length ? clos : 0;
+  // the plot of the axis: the parts outside the room in the hole (step 2) or outside the projected zone (steps 3, 4)
+  const outs = k === 0 ? [] : k === 1 ? pzOut(X0, slope, Xh, half, 0, Ye) : pzOut(X0, slope, 0, T / 2, 0, Ye);
+  const o = outs[0];
+  const topX = X(Ye);
+  const s: State = {
+    stat: { text: PZ_TEXT[k] },
+    cl: { d: cl, opacity: r2(clos) },
+    clLab: { opacity: r2(clos) },
+    fl: { d: fl },
+    bolt: { d: bolt, opacity: r2(boltOn) },
+    boltHead: { d: boltHead, opacity: r2(headOn) },
+    axS: { x1: r2(pzSX(X(Yd))), y1: pzY(Yd), x2: r2(pzSX(X(Ye))), y2: r2(pzY(Ye)) },
+    zST: { opacity: r2(0.4 * zT) },
+    zSP: { opacity: r2(0.4 * zP) },
+    clash: { d: clash || 'M0,0', opacity: r2(clashOn) },
+    clashLab: { opacity: r2(clashOn * clamp01(k === 1 ? (top - 12) / 4 : 1)) },
+    passLab: { opacity: r2(k === 0 ? pass : 0) },
+    pzT: { opacity: r2(0.35 * zT) },
+    pzP: { opacity: r2(0.35 * zP) },
+    pzN: { opacity: r2(0.55 * noP) },
+    pzNLab: { opacity: r2(noP) },
+    zLabT: { opacity: r2(zT) },
+    zLabP: { opacity: r2(zP) },
+    bandL: { x1: r2(pzPX(Xh - half)), x2: r2(pzPX(Xh - half)), opacity: r2(band) },
+    bandR: { x1: r2(pzPX(Xh + half)), x2: r2(pzPX(Xh + half)), opacity: r2(band) },
+    bandLab: { opacity: r2(band) },
+    axP: { x1: r2(pzPX(X(Yd))), y1: pzY(Yd), x2: r2(pzPX(topX)), y2: r2(pzY(Ye)) },
+    axOut: o ? { x1: r2(pzPX(X(o[0]))), y1: r2(pzY(o[0])), x2: r2(pzPX(X(o[1]))), y2: r2(pzY(o[1])), opacity: 1 } : { x1: 0, y1: 0, x2: 0, y2: 0, opacity: 0 },
+    topDot: { cx: r2(pzPX(topX)), cy: r2(pzY(Ye)), opacity: k === 0 ? 0 : r2(clamp01(top / 2)) },
+    topLab: { text: `${topX.toFixed(2)} mm`, x: r2(pzPX(topX) - 8), y: r2(pzY(Ye) - 8), opacity: k === 0 ? 0 : r2(clamp01(top / 2)) },
+    fcf: { opacity: r2(fcf) },
+    rd: {
+      text:
+        k === 0
+          ? `axis at the thread end ${lkSign(X(Yd), 2)} mm, at the face ${lkSign(X(0), 2)} mm · zone ±${(T / 2).toFixed(2)}`
+          : k === 1
+            ? `at ${Ye.toFixed(1)} mm: axis ${X(Ye).toFixed(2)} mm off · room in the hole ±${half.toFixed(2)}`
+            : k === 2
+              ? `at the top: axis ${X(P).toFixed(2)} mm, hole ${lkSign(Xh, 2)} mm · zone ±${(T / 2).toFixed(2)}`
+              : `⌀${T.toFixed(1)} Ⓜ Ⓟ ${P} · without Ⓟ: ⌀${T2.toFixed(2)} or ⌀${(F + T + T * (1 + (2 * P) / D)).toFixed(1)} holes`,
+    },
+  };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 55. A part on a mount feels more than the motor (verify/handling-and-transport)
+// ---------------------------------------------------------------------------------------------------------------------
+// The drop of fundamentals/duty-cycle: a half-sine pulse of 58.3 g for 10 ms. Three parts on the motor, each a mass on a
+// spring with no damping: a stiff part at 1000 Hz, the part of the worked example at 80 Hz (100 g limit) and a part on a
+// soft mount at 20 Hz. Their motion is integrated by RK4, as in halfSineResponse() of src/lib/handling.ts, which gives
+// the peaks; the spectrum is shockSpectrum(). The travel of each part on its mount is drawn at 2 px/mm.
+export const PSHOCK = {
+  ms: [4600, 5600, 5600, 5800],
+  A: 58.3, // g
+  tau: 0.01, // s
+  limit: 100, // g: the part at 80 Hz
+  zeta: 0.05,
+  fn: [1000, 80, 20], // Hz
+  px: [86, 170, 254], // px: the parts
+  rest: [22, 44, 80], // px: the mounts at rest
+  coils: [2, 4, 7],
+  blk: { w: 44, h: 26 },
+  caseY: 262, // px: the top of the motor case
+  disp: 2, // px per mm of travel
+  tMax: 0.04, // s
+  nT: 400,
+  tp: { x0: 356, x1: 584, y0: 300, y1: 66, gMin: -100, gMax: 120 },
+  sp: { x0: 640, x1: 836, f0: 10, f1: 2000 },
+};
+export interface ShockTrace {
+  a: number[]; // the absolute acceleration of the part, in pulses (multiply by A for g), at nT + 1 times
+  z: number[]; // the travel on the mount for a pulse of 1 m/s² (multiply by A·g for m), at the same times
+  tPeak: number; // s
+  travel: number; // mm: the largest travel on the mount in the window
+}
+let pshockCache: {
+  traces: ShockTrace[];
+  peaks: number[];
+  damped: number;
+  iso: number;
+  srs0: { f: number; r: number }[];
+  srs5: { f: number; r: number }[];
+} | null = null;
+function pshockTrace(fn: number): ShockTrace {
+  const { A, tau, tMax, nT } = PSHOCK;
+  const w = 2 * Math.PI * fn;
+  const sub = Math.ceil(tMax / nT / Math.min(tau / 400, 1 / (fn * 200)));
+  const dt = tMax / nT / sub;
+  const base = (t: number) => (t < tau ? Math.sin((Math.PI * t) / tau) : 0);
+  const f = (t: number, z: number) => -base(t) - w * w * z;
+  let z = 0;
+  let v = 0;
+  const a = [0];
+  const zs = [0];
+  let peak = 0;
+  let tPeak = 0;
+  let travel = 0;
+  for (let i = 1; i <= nT; i++) {
+    for (let j = 0; j < sub; j++) {
+      const t = ((i - 1) * sub + j) * dt;
+      const k1z = v, k1v = f(t, z);
+      const k2z = v + 0.5 * dt * k1v, k2v = f(t + 0.5 * dt, z + 0.5 * dt * k1z);
+      const k3z = v + 0.5 * dt * k2v, k3v = f(t + 0.5 * dt, z + 0.5 * dt * k2z);
+      const k4z = v + dt * k3v, k4v = f(t + dt, z + dt * k3z);
+      z += (dt / 6) * (k1z + 2 * k2z + 2 * k3z + k4z);
+      v += (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+      travel = Math.max(travel, Math.abs(z));
+    }
+    const acc = -w * w * z;
+    a.push(acc);
+    zs.push(z);
+    if (Math.abs(acc) > peak) {
+      peak = Math.abs(acc);
+      tPeak = (i * tMax) / nT;
+    }
+  }
+  return { a, z: zs, tPeak, travel: travel * A * 9.80665 * 1000 };
+}
+/** The three parts, their peaks, the 80 Hz part with damping, where the mount starts to isolate, and the spectrum. */
+export function pshockModel() {
+  if (pshockCache) return pshockCache;
+  const { fn, tau, zeta, sp } = PSHOCK;
+  let lo = 1;
+  let hi = 80;
+  for (let i = 0; i < 50; i++) {
+    const mid = Math.sqrt(lo * hi);
+    if (halfSineResponse(mid, tau, 0) < 1) lo = mid;
+    else hi = mid;
+  }
+  return (pshockCache = {
+    traces: fn.map(pshockTrace),
+    peaks: fn.map((f) => halfSineResponse(f, tau, 0)),
+    damped: halfSineResponse(fn[1], tau, zeta),
+    iso: Math.sqrt(lo * hi),
+    srs0: shockSpectrum(tau, 0, sp.f0, sp.f1, 48),
+    srs5: shockSpectrum(tau, zeta, sp.f0, sp.f1, 48),
+  });
+}
+const psTX = (t: number) => PSHOCK.tp.x0 + (t / PSHOCK.tMax) * (PSHOCK.tp.x1 - PSHOCK.tp.x0);
+const psGY = (g: number) => PSHOCK.tp.y0 - ((g - PSHOCK.tp.gMin) / (PSHOCK.tp.gMax - PSHOCK.tp.gMin)) * (PSHOCK.tp.y0 - PSHOCK.tp.y1);
+const psFX = (f: number) => PSHOCK.sp.x0 + (Math.log10(f / PSHOCK.sp.f0) / Math.log10(PSHOCK.sp.f1 / PSHOCK.sp.f0)) * (PSHOCK.sp.x1 - PSHOCK.sp.x0);
+export const pshockPlot = { TX: psTX, GY: psGY, FX: psFX };
+/** A coil spring from the case at y0 up to the block at y1, as a zigzag of the given number of coils. */
+export const psSpring = (x: number, y0: number, y1: number, coils: number, w = 9) => {
+  const lead = 4;
+  const n = coils * 2;
+  const h = (y0 - y1 - 2 * lead) / n;
+  let d = `M${x},${r2(y0)} L${x},${r2(y0 - lead)}`;
+  for (let i = 0; i < n; i++) d += ` L${r2(x + (i % 2 === 0 ? w : -w))},${r2(y0 - lead - h * (i + 0.5))}`;
+  return `${d} L${x},${r2(y1 + lead)} L${x},${r2(y1)}`;
+};
+/** The spectrum as a path, drawn up to the fraction u of its points from the low frequencies. */
+export const psCurve = (pts: { f: number; r: number }[], u = 1) => {
+  const nUp = Math.max(1, Math.round(u * pts.length));
+  return `M${pts
+    .slice(0, nUp)
+    .map((q) => `${r2(psFX(q.f))},${r2(psGY(PSHOCK.A * q.r))}`)
+    .join(' L')}`;
+};
+const PS_TEXT = ['A stiff part feels the pulse of the motor', 'A part at 80 Hz feels 1.77 times the pulse', 'A soft mount isolates, but the part moves', 'Check each part at its own frequency'];
+
+export function pshock(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const M = pshockModel();
+  const { A, tau, tMax, nT, fn, px, rest, coils, blk, caseY, disp, limit } = PSHOCK;
+  const i = k < 3 ? Math.round(seg(u, 0.05, 0.9) * nT) : nT;
+  const t = (i * tMax) / nT;
+  const base = t < tau ? Math.sin((Math.PI * t) / tau) : 0;
+  const s: State = { stat: { text: PS_TEXT[k] }, kick: { 'fill-opacity': r2(k < 3 ? 0.35 + 0.5 * base : 0.35) } };
+  // at the start of each step the parts come back to rest, from where the drop of the step before left them
+  const back = k === 0 ? 0 : 1 - ease(seg(u, 0, k < 3 ? 0.05 : 0.15));
+  for (let j = 0; j < 3; j++) {
+    const tr = M.traces[j];
+    // every part moves in every drop; in the last step they come to rest
+    const zz = k < 3 && u >= 0.05 ? tr.z[i] : tr.z[nT] * back;
+    const dz = -zz * A * 9.80665 * 1000 * disp;
+    const yb = caseY - rest[j] - blk.h + dz;
+    s[`blk${j}`] = { y: r2(yb) };
+    s[`spr${j}`] = { d: psSpring(px[j], caseY, yb + blk.h, coils[j]) };
+    let pk = 0;
+    if (j < k || k === 3 || (j === k && t >= tr.tPeak)) pk = M.peaks[j];
+    else if (j === k) for (let q = 0; q <= i; q++) pk = Math.max(pk, Math.abs(tr.a[q]));
+    s[`pk${j}`] = { text: `${(A * pk).toFixed(0)} g`, opacity: j <= k ? 1 : 0, fill: j === 1 && A * pk > limit ? 'var(--rd-accent)' : 'var(--rd-ink)' };
+    const upto = j < k || k === 3 ? nT : j === k ? i : -1;
+    const step = j === 0 ? 1 : 2;
+    let d = 'M0,0';
+    if (upto >= 0) {
+      const pts: string[] = [];
+      for (let q = 0; q <= upto; q += step) pts.push(`${r2(psTX((q * tMax) / nT))},${r2(psGY(A * tr.a[q]))}`);
+      if (upto % step) pts.push(`${r2(psTX((upto * tMax) / nT))},${r2(psGY(A * tr.a[upto]))}`);
+      d = `M${pts.join(' L')}`;
+    }
+    s[`tr${j}`] = { d, opacity: upto < 0 ? 0 : j === k || k === 3 ? 1 : 0.35 };
+    s[`sp${j}`] = { opacity: j < k || k === 3 || (j === k && t >= tr.tPeak) ? 1 : 0 };
+  }
+  const tp = Math.min(k < 3 ? t : tMax, tau);
+  const pulse: string[] = [];
+  for (let q = 0; q <= 40; q++) {
+    const tq = (q / 40) * tp;
+    pulse.push(`${r2(psTX(tq))},${r2(psGY(A * Math.sin((Math.PI * tq) / tau)))}`);
+  }
+  if (k === 3 || t > tau) pulse.push(`${r2(psTX(k < 3 ? t : tMax))},${r2(psGY(0))}`);
+  s.pulse = { d: `M${pulse.join(' L')}` };
+  const act = Math.min(k, 2);
+  s.cur = { x1: r2(psTX(t)), x2: r2(psTX(t)), opacity: k < 3 ? 1 : 0 };
+  s.dot = { cx: r2(psTX(t)), cy: r2(psGY(A * M.traces[act].a[i])), opacity: k < 3 ? 1 : 0 };
+  const late = k === 3 ? ease(seg(u, 0.5, 0.7)) : 0;
+  s.srs0 = { d: psCurve(M.srs0, k === 3 ? ease(seg(u, 0.05, 0.5)) : 0), opacity: k === 3 ? 1 : 0 };
+  s.srs5 = { opacity: r2(late) };
+  s.dmp = { opacity: r2(late) };
+  s.dmpLab = { opacity: r2(late) };
+  s.iso = { opacity: r2(k === 3 ? ease(seg(u, 0.7, 0.88)) : 0) };
+  s.isoLab = { opacity: r2(k === 3 ? ease(seg(u, 0.7, 0.88)) : 0) };
+  s.rd = {
+    text:
+      k < 3
+        ? `${(1000 * t).toFixed(1)} ms · motor ${(A * base).toFixed(1)} g · part at ${fn[k]} Hz: ${lkSign(A * M.traces[k].a[i], 1)} g`
+        : `part at ${fn[1]} Hz: ${(A * M.peaks[1]).toFixed(0)} g with no damping, ${(A * M.damped).toFixed(0)} g with ${(100 * PSHOCK.zeta).toFixed(0)} %`,
+  };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock };

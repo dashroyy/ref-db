@@ -1,0 +1,132 @@
+---
+// Animation: why a threaded hole needs a projected tolerance zone. A threaded hole that passes position over its own
+// depth can tilt, and the bolt carries the tilt up through the mating part. The numbers are those of the worked example
+// on the GD&T page. State: ptz() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { PTZ, ptz, ptzNoP, ptzPlot, ptzTop, ptzTouch, attrs } from '../lib/explainers';
+
+const S = ptz([1, 1, 1, 1]);
+const { T, P, D, F, H, xc, face, left, right, plot } = PTZ;
+const { Y, SX, PX } = ptzPlot;
+const T2 = ptzNoP();
+const top = ptzTop(T);
+const touch = ptzTouch();
+const Halt = F + T + ptzTop(T) * 2;
+const half = (H - F) / 2;
+const fcf = [
+  { w: 24, t: '⌖' },
+  { w: 106, t: `⌀${T} Ⓜ Ⓟ ${P}` },
+  { w: 24, t: 'A' },
+  { w: 24, t: 'B' },
+  { w: 24, t: 'C' },
+];
+let fx = 604;
+const boxes = fcf.map((bx) => {
+  const box = { ...bx, x: fx };
+  fx += bx.w;
+  return box;
+});
+const steps = [
+  {
+    ms: PTZ.ms[0],
+    html: `<b>The threaded hole passes at its own depth.</b> The threaded holes in the case flange get position ⌀${T}, like the holes in the closure. A hole drilled with a small tilt can have its axis ${(T / 2).toFixed(2)} mm off at the end of the ${D} mm thread, and ${(T / 2).toFixed(2)} mm off the other way at the face. The axis stays inside the ⌀${T} zone over the full thread, so the hole passes.`,
+  },
+  {
+    ms: PTZ.ms[1],
+    html: `<b>The bolt carries the tilt up through the closure.</b> The bolt follows the thread. Over the ${P} mm of the closure, the tilt moves it ${((T / D) * P).toFixed(2)} mm more, so its axis is ${top.toFixed(2)} mm off at the top: T(1 + 2P/D)/2. A ⌀${H.toFixed(1)} hole gives the M${F} bolt only ${half.toFixed(1)} mm on each side. Even with the closure hole at true position, the bolt touches its wall ${touch.toFixed(1)} mm above the joint face, and it does not go in.`,
+  },
+  {
+    ms: PTZ.ms[2],
+    html: `<b>A projected zone controls the axis where the bolt is.</b> With Ⓟ ${P}, the ⌀${T} zone is above the face, over the height of the closure. The same hole is now rejected. A hole that passes keeps the bolt within ${(T / 2).toFixed(2)} mm of true position over the ${P} mm. The closure hole can then be ${(T / 2).toFixed(2)} mm off the other way, and the bolt still goes in: the two zones share the clearance, ${T} + ${T} = ${H.toFixed(1)} − ${F.toFixed(1)}.`,
+  },
+  {
+    ms: PTZ.ms[3],
+    html: `<b>Put Ⓟ and the height of the mating part on the drawing.</b> The threaded holes get position ⌀${T} at MMC with a projected zone ${P} mm high, the thickness of the closure. Without Ⓟ, the threaded holes can have only ⌀${T2.toFixed(2)}, or the closure holes must increase to ⌀${Halt.toFixed(1)}, and the bolt heads and the seal land do not have space for that. Use Ⓟ on threaded holes and on holes for press-fit pins.`,
+  },
+];
+const guides = [
+  { Y: P, t: 'top of the closure' },
+  { Y: 0, t: 'joint face' },
+  { Y: -D, t: 'end of the thread' },
+];
+const ticks = [-1, -0.5, 0, 0.5, 1];
+const zw = PX(T / 2) - PX(-T / 2);
+const zs = SX(T / 2) - SX(-T / 2);
+---
+
+<Explainer name="ptz" title="Animation · why a threaded hole needs a projected tolerance zone" steps={steps}>
+  <svg viewBox="0 0 860 334" role="img" aria-labelledby="ptz-desc">
+    <desc id="ptz-desc">
+      A section through the bolted joint of the aft closure, beside a plot of the bolt axis against the height. A
+      threaded hole in the case flange tilts inside its zone of diameter {T} over its {D} millimetre thread and passes.
+      The bolt follows the thread, and at the top of the {P} millimetre closure its axis is {top.toFixed(2)} millimetres
+      off, so it touches the wall of the clearance hole. With a projected tolerance zone {P} millimetres high, the zone is
+      over the closure. The tilted hole is rejected, and a hole that passes lets the bolt in, even with the closure hole
+      at the edge of its own zone. Without the projected zone, the threaded holes could have only
+      diameter {T2.toFixed(2)}.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the heights, across the section and the plot -->
+    {guides.map((g) => (
+      <g>
+        <line x1={right + 8} x2={plot.xc + 140} y1={Y(g.Y)} y2={Y(g.Y)} stroke="var(--rd-line)" stroke-dasharray="4 4"></line>
+        <text x={right + 12} y={Y(g.Y) - 5} font-size="11" fill="var(--rd-muted)">{g.t}</text>
+      </g>
+    ))}
+
+    <!-- the section: the closure, the case flange, the bolt -->
+    <path data-k="cl" fill="var(--rd-steel)" fill-opacity="0.45" stroke="var(--rd-muted)" fill-rule="evenodd" {...attrs(S.cl)}></path>
+    <path data-k="fl" d={S.fl.d} fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-muted)" fill-rule="evenodd"></path>
+    <text data-k="clLab" x={left + 10} y={Y(P / 2) + 4} font-size="11.5" fill="var(--rd-ink)" class="halo" {...attrs(S.clLab)}>closure, {P} mm</text>
+    <text x={left + 10} y={Y(-D / 2) + 4} font-size="11.5" fill="var(--rd-ink)" class="halo">case flange</text>
+    <line x1={xc} x2={xc} y1="40" y2={Y(-D) + 22} stroke="var(--rd-muted)" stroke-dasharray="10 3 2 3"></line>
+    <text x={xc} y={Y(-D) + 34} font-size="11" text-anchor="middle" fill="var(--rd-muted)">true position</text>
+    <rect data-k="zST" x={xc - zs / 2} y={Y(0)} width={zs} height={Y(-D) - Y(0)} fill="var(--rd-ok)" {...attrs(S.zST)}></rect>
+    <rect data-k="zSP" x={xc - zs / 2} y={Y(P)} width={zs} height={Y(0) - Y(P)} fill="var(--rd-ok)" {...attrs(S.zSP)}></rect>
+    <path data-k="bolt" fill="var(--rd-blue)" fill-opacity="0.4" stroke="var(--rd-blue)" {...attrs(S.bolt)}></path>
+    <path data-k="boltHead" fill="var(--rd-blue)" fill-opacity="0.4" stroke="var(--rd-blue)" {...attrs(S.boltHead)}></path>
+    <line data-k="axS" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="8 3 2 3" {...attrs(S.axS)}></line>
+    <path data-k="clash" fill="var(--rd-accent)" {...attrs(S.clash)}></path>
+    <text data-k="clashLab" x={SX(0) + 62} y={Y(19)} font-size="11.5" fill="var(--rd-accent)" class="halo" {...attrs(S.clashLab)}><tspan>the bolt hits</tspan><tspan x={SX(0) + 62} dy="14">the hole</tspan></text>
+    <text data-k="passLab" x={SX(0) + 40} y={Y(-D / 2) + 4} font-size="11.5" fill="var(--rd-ok)" class="halo" {...attrs(S.passLab)}>inside ⌀{T}: it passes</text>
+
+    <!-- the axis of the bolt, sideways at 100 px/mm -->
+    <line x1={PX(0)} x2={PX(0)} y1={Y(P) - 10} y2={Y(-D) + 6} stroke="var(--rd-muted)" stroke-dasharray="10 3 2 3"></line>
+    {ticks.map((v) => (
+      <text x={PX(v)} y={Y(-D) + 18} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v < 0 ? `−${-v}` : v}</text>
+    ))}
+    <text x={PX(0)} y={Y(-D) + 34} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">offset of the axis from true position, mm</text>
+    <rect data-k="pzT" x={PX(-T / 2)} y={Y(0)} width={zw} height={Y(-D) - Y(0)} fill="var(--rd-ok)" {...attrs(S.pzT)}></rect>
+    <rect data-k="pzP" x={PX(-T / 2)} y={Y(P)} width={zw} height={Y(0) - Y(P)} fill="var(--rd-ok)" {...attrs(S.pzP)}></rect>
+    <rect data-k="pzN" x={PX(-T2 / 2)} y={Y(0)} width={PX(T2 / 2) - PX(-T2 / 2)} height={Y(-D) - Y(0)} fill="var(--rd-warn)" {...attrs(S.pzN)}></rect>
+    <text data-k="zLabT" x={PX(-T / 2) - 8} y={Y(-D / 2) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-ok)" class="halo" {...attrs(S.zLabT)}>⌀{T} zone, over the thread</text>
+    <text data-k="zLabP" x={PX(-T / 2 - half) - 8} y={Y(P / 3) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-ok)" class="halo" {...attrs(S.zLabP)}>⌀{T} zone, projected {P} mm</text>
+    <text data-k="pzNLab" x={PX(-T / 2) - 8} y={Y(-D / 2) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-warn)" class="halo" {...attrs(S.pzNLab)}>without Ⓟ: ⌀{T2.toFixed(2)}</text>
+    <line data-k="bandL" y1={Y(P)} y2={Y(0)} stroke="var(--rd-warn)" stroke-width="1.6" stroke-dasharray="5 3" {...attrs(S.bandL)}></line>
+    <line data-k="bandR" y1={Y(P)} y2={Y(0)} stroke="var(--rd-warn)" stroke-width="1.6" stroke-dasharray="5 3" {...attrs(S.bandR)}></line>
+    <text data-k="bandLab" x={PX(-half) - 32} y={Y(P * 0.72) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-warn)" class="halo" {...attrs(S.bandLab)}>room in the closure hole</text>
+    <line data-k="axP" stroke="var(--rd-ink)" stroke-width="2" {...attrs(S.axP)}></line>
+    <line data-k="axOut" stroke="var(--rd-accent)" stroke-width="3.2" {...attrs(S.axOut)}></line>
+    <circle data-k="topDot" r="4" fill="var(--rd-ink)" {...attrs(S.topDot)}></circle>
+    <text data-k="topLab" font-size="11.5" text-anchor="end" fill="var(--rd-ink)" class="halo" {...attrs(S.topLab)}>{S.topLab.text}</text>
+
+    <!-- the frame on the drawing -->
+    <g data-k="fcf" {...attrs(S.fcf)}>
+      {boxes.map((bx) => (
+        <g>
+          <rect x={bx.x} y="36" width={bx.w} height="22" fill="var(--rd-panel)" stroke="var(--rd-ink)"></rect>
+          <text x={bx.x + bx.w / 2} y="51" font-size="13" text-anchor="middle" fill="var(--rd-ink)">{bx.t}</text>
+        </g>
+      ))}
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The worked example of this page: M{F} bolts through ⌀{H.toFixed(1)} holes in the {P} mm closure, into threads in
+    the case flange with {D} mm of engagement. These sizes and tolerances are for this example only. The parts are to
+    scale, with the sideways errors and the clearance drawn 5 times larger. The plot on the right shows the axis of the bolt at the same heights, with the offsets drawn 20 times
+    larger.
+  </Fragment>
+</Explainer>

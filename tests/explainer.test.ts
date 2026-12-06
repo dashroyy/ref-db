@@ -30,6 +30,8 @@ import { CLOSURE_HOLES } from '../src/lib/datums.ts';
 import { TORQ, GIRTH, RAYS, torq, girth, rays, torqModel, torqF, tqPreload, girthModel, girthHub, raysContrast, raysLimit, raysFlaw } from '../src/lib/explainers.ts';
 import { THREADS, torquePreload, boltStiffness, memberStiffness } from '../src/lib/bolts.ts';
 import { SHARE, FLAP, SEAT, share, flap, seat, threadLoads, flapModel, seatWalls, seatGap, seatSqueeze, seatZero } from '../src/lib/explainers.ts';
+import { INSERT, PTZ, PSHOCK, insert, ptz, pshock, insertModel, insertAt, insertZero, ptzNoP, ptzTop, ptzTouch, ptzPlot, pshockModel } from '../src/lib/explainers.ts';
+import { halfSineResponse } from '../src/lib/handling.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -81,6 +83,9 @@ const MS = {
   share: SHARE.ms,
   flap: FLAP.ms,
   seat: SEAT.ms,
+  insert: INSERT.ms,
+  ptz: PTZ.ms,
+  pshock: PSHOCK.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -132,6 +137,9 @@ const FILES = {
   share: 'ThreadShare',
   flap: 'ReliefFlap',
   seat: 'SealSeat',
+  insert: 'ThroatShock',
+  ptz: 'ProjectedZone',
+  pshock: 'PartShock',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1304,4 +1312,105 @@ test('seat: the worked example of the sealing page, and a joint ring that the se
   assert.equal(seat([1, 1, 0, 0]).sqLab.text, 'squeeze 9.3 %');
   assert.equal(seat([1, 1, 1, 0]).sqLab.text, 'squeeze 10.0 %');
   assert.equal(seat([1, 1, 1, 1]).rd.text, 'at MEOP: membrane 1095 MPa · joint ring 91 MPa');
+});
+
+test('insert: the graphite of the materials library, 27.4 MPa on the cold outside at 1.44 s, and a bore in compression', () => {
+  const lib = JSON.parse(readFileSync(new URL('../src/data/materials.json', import.meta.url), 'utf8'));
+  const g = lib.materials.find((x: { name: string }) => x.name === 'Bulk graphite (ATJ / POCO)');
+  assert.equal(INSERT.k, g.k);
+  assert.equal(INSERT.rho, 1000 * g.density);
+  assert.equal(INSERT.cp, g.cp);
+  assert.equal(INSERT.E, 1000 * g.E);
+  assert.ok(Math.abs(INSERT.alpha - g.cte * 1e-6) < 1e-15);
+  assert.equal(INSERT.ft, g.uts);
+  const m = insertModel();
+  const n = m.r.length;
+  assert.equal(m.peak.s.toFixed(1), '27.4');
+  assert.equal(m.peak.t.toFixed(2), '1.44');
+  assert.equal(((100 * m.peak.s) / INSERT.ft).toFixed(0), '91');
+  assert.equal(Math.max(...m.sb), m.peak.s);
+  assert.ok(m.sa.every((s) => s <= 0), 'the bore stays in compression');
+  assert.equal(Math.min(...m.sa).toFixed(0), '-80');
+  // at a surface the hoop stress is Eα/(1 − ν) times the mean temperature less the temperature there
+  const K = (INSERT.E * INSERT.alpha) / (1 - INSERT.nu);
+  const q = insertAt(m.peak.t);
+  assert.ok(Math.abs(q.sg[n - 1] - K * (q.mean - q.T[n - 1])) < 0.05);
+  assert.ok(Math.abs(q.sg[0] - K * (q.mean - q.T[0])) < 0.05);
+  assert.equal(insertZero(q.sg, m.r).toFixed(0), '33');
+  // the stresses balance across the wall: no net hoop force
+  let f = 0;
+  for (let i = 1; i < n; i++) f += ((q.sg[i] + q.sg[i - 1]) / 2) * (m.r[i] - m.r[i - 1]);
+  assert.ok(Math.abs(f) < 0.5, `net ${f}`);
+  assert.equal(insert([1, 0, 0, 0]).rd.text, '0.30 s · bore 1419 °C, −74 MPa · outside 21 °C, +12.8 MPa');
+  assert.equal(insert([1, 1, 0, 0]).rd.text, '1.44 s · bore 1929 °C, −75 MPa · outside 273 °C, +27.4 MPa');
+  assert.equal(insert([1, 1, 1, 1]).rd.text, 'the outside: 27.4 MPa at 1.44 s, 91 % of the strength');
+});
+
+test('ptz: the fixed fasteners of the GD&T page, a bolt that touches the hole 7.5 mm above the face, and Ⓟ 24', () => {
+  assert.equal((PTZ.F + PTZ.T + PTZ.T * (1 + (2 * PTZ.P) / PTZ.D)).toFixed(1), '12.6');
+  assert.equal(ptzNoP().toFixed(2), '0.12');
+  assert.equal(ptzTop(PTZ.T).toFixed(2), '1.05');
+  assert.equal(ptzTouch().toFixed(1), '7.5');
+  // with a projected zone the two zones share the clearance: T1 + T2 = H − F
+  assert.ok(Math.abs(2 * PTZ.T - (PTZ.H - PTZ.F)) < 1e-12);
+  const page = readFileSync(new URL('../src/content/docs/drawing/gdt.mdx', import.meta.url), 'utf8');
+  for (const t of ['M10 bolts go in ⌀11.0', 'the 24 mm closure', 'projected tolerance zone 24 mm high', '15 mm of thread engagement', '⌀0.12', '⌀12.6']) assert.ok(page.includes(t), t);
+  const s1 = ptz([1, 0, 0, 0]);
+  assert.equal(s1.rd.text, 'axis at the thread end −0.25 mm, at the face +0.25 mm · zone ±0.25');
+  assert.equal(num(s1.passLab.opacity), 1);
+  assert.equal(num(s1.clash.opacity), 0);
+  const s2 = ptz([1, 1, 0, 0]);
+  assert.equal(s2.rd.text, 'at 24.0 mm: axis 1.05 mm off · room in the hole ±0.50');
+  assert.equal(num(s2.clash.opacity), 1);
+  assert.equal(num(s2.axOut.opacity), 1);
+  assert.equal(num(s2.axOut.y1), ptzPlot.Y(ptzTouch()));
+  assert.equal(num(s2.axOut.y2), ptzPlot.Y(PTZ.P));
+  // the same hole fails the projected zone; a hole that passes it lets the bolt in, with the closure hole off the other way
+  const s3 = ptz([1, 1, 0.3, 0]);
+  assert.equal(num(s3.axOut.opacity), 1);
+  const s4 = ptz([1, 1, 1, 1]);
+  assert.equal(num(s4.clash.opacity), 0);
+  assert.equal(num(s4.axOut.opacity), 0);
+  assert.equal(s4.topLab.text, '0.25 mm');
+  assert.equal(s4.rd.text, '⌀0.5 Ⓜ Ⓟ 24 · without Ⓟ: ⌀0.12 or ⌀12.6 holes');
+});
+
+test('pshock: the drop of the handling page, 103 g on the part at 80 Hz, and a soft mount that moves 28 mm', () => {
+  const M = pshockModel();
+  const { A, tau, fn, limit } = PSHOCK;
+  // the calculation of the Shock response tab
+  M.peaks.forEach((r, j) => assert.equal(r, halfSineResponse(fn[j], tau, 0)));
+  assert.deepEqual(M.peaks.map((r) => (A * r).toFixed(0)), ['61', '103', '45']);
+  assert.equal(M.peaks[1].toFixed(2), '1.77');
+  assert.equal((A * M.damped).toFixed(0), '96');
+  assert.equal((limit / (A * M.peaks[1]) - 1).toFixed(2), '-0.03');
+  assert.equal((limit / (A * M.damped) - 1).toFixed(2), '0.04');
+  assert.equal(M.iso.toFixed(0), '27');
+  assert.ok(Math.abs(halfSineResponse(M.iso, tau, 0) - 1) < 1e-6);
+  // the traces of the animation agree with the library, and peak where the text says
+  M.traces.forEach((t, j) => assert.ok(Math.abs(Math.max(...t.a.map(Math.abs)) / M.peaks[j] - 1) < 0.01, `part ${j}`));
+  assert.deepEqual(M.traces.map((t) => (1000 * t.tPeak).toFixed(1)), ['4.8', '7.7', '17.5']);
+  assert.ok(M.traces[1].tPeak < tau && M.traces[2].tPeak > tau);
+  // the soft mount: the travel of an impulse is ΔV/ω, with ΔV = 2Aτ/π
+  assert.equal(M.traces[2].travel.toFixed(0), '28');
+  const dv = (2 * A * 9.80665 * tau) / Math.PI;
+  assert.ok(Math.abs(M.traces[2].travel / ((1000 * dv) / (2 * Math.PI * fn[2])) - 1) < 0.1);
+  const page = readFileSync(new URL('../src/content/docs/verify/handling-and-transport.mdx', import.meta.url), 'utf8');
+  for (const t of ['58.3 g for 10 ms', 'a part at 80 Hz', '**103 g**', 'over its 100 g limit (MS = −0.03)', '96 g (MS = +0.04)', 'below 27 Hz']) assert.ok(page.includes(t), t);
+  // at the start of each step the parts come back to rest from where the drop before left them, with no jump
+  const steps: number[][][] = [
+    [[1, 0, 0, 0], [1, 1e-6, 0, 0]],
+    [[1, 1, 0, 0], [1, 1, 1e-6, 0]],
+    [[1, 1, 1, 0], [1, 1, 1, 1e-6]],
+  ];
+  for (const [a, b] of steps) {
+    const sa = pshock(a);
+    const sb = pshock(b);
+    [0, 1, 2].forEach((j) => assert.ok(Math.abs(num(sb[`blk${j}`].y) - num(sa[`blk${j}`].y)) < 0.01, `part ${j}`));
+  }
+  const end = pshock([1, 1, 1, 1]);
+  assert.equal(end.rd.text, 'part at 80 Hz: 103 g with no damping, 96 g with 5 %');
+  assert.equal(end.pk1.fill, 'var(--rd-accent)');
+  assert.equal(end.pk0.fill, 'var(--rd-ink)');
+  assert.equal(pshock([1, 0.3, 0, 0]).pk1.text, '103 g');
 });
