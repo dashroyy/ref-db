@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import ProcessGrain from '../../../components/ProcessGrain.astro';
 import ProcessCalc from '../../../components/ProcessCalc.astro';
+import HipPores from '../../../components/HipPores.astro';
 
 <div class="glance">
   <div><b>In one line</b>Select the process from the quantity, the material and the tightest feature. Then design the rest of the part to what that process does naturally.</div>
@@ -114,6 +115,15 @@ qualification.
 internal features. The as-built surface (Ra 6–15 µm) has a large effect on fatigue: machine or polish the critical
 surfaces.
 
+**What HIP closes, and what it does not.** Tammas-Williams et al. (2016) followed the pores of electron-beam-melted
+Ti-6Al-4V by CT through a standard HIP cycle. The internal pores shrank below the resolution of the CT, approximately
+5 µm. Flaws connected to the surface stayed open: the argon goes into them, so it cannot push them shut. A gas pore does
+not close fully, because its argon stays in it. A β-anneal at 1035 °C after the HIP grew the largest pore back to
+18.6 µm (53.3 µm as built). Thus do a heat treatment that is hotter than the HIP before the HIP, machine the as-built
+surface off after it, and do the CT after the last hot step.
+
+<HipPores />
+
 <Aside type="caution" title="Allowables belong to the process, not to the alloy">
   AM properties depend on the machine, the powder and the qualified parameter set. A different supplier or a change to
   the parameters needs new data. For spaceflight hardware, NASA-STD-6030 and MSFC-STD-3716 define the classification,
@@ -176,7 +186,7 @@ The starting values in each tab of the calculator are the values of this example
   macro-etch acceptance where it matters.
 - **Machining allowances** and the condition of the surfaces that stay as forged, cast or built.
 - **For AM parts:** the classification, the qualified process specification, the build orientation where it matters,
-  HIP and heat treatment, the surfaces to machine, and the inspection (CT, witness coupons).
+  HIP and heat treatment in their order, the surfaces to machine, and the inspection (CT, witness coupons).
 - **For cast parts:** the casting quality class, the radiographic acceptance and the casting factor in the analysis.
 - **Only the precision that the function needs,** with the general tolerance for the rest.
 
@@ -189,6 +199,13 @@ The starting values in each tab of the calculator are the values of this example
 - NASA-STD-6030, *Additive Manufacturing Requirements for Spaceflight Systems*; MSFC-STD-3716, *Standard for Additively
   Manufactured Spaceflight Hardware by Laser Powder Bed Fusion in Metals*.
 - ASTM F3301 (post-processing of powder bed fusion parts) and ISO/ASTM 52900 (AM terminology).
+- S. Tammas-Williams, P. J. Withers, I. Todd and P. B. Prangnell, "The effectiveness of hot isostatic pressing for
+  closing porosity in titanium parts manufactured by selective electron beam melting", *Metallurgical and Materials
+  Transactions A* 47 (2016) 1939–1946.
+- S. Tammas-Williams, P. J. Withers, I. Todd and P. B. Prangnell, "Porosity regrowth during heat treatment of hot
+  isostatically pressed additively manufactured titanium components", *Scripta Materialia* 122 (2016) 72–76.
+- A. du Plessis and E. Macdonald, "Hot isostatic pressing in metal additive manufacturing: X-ray tomography reveals
+  details of pore closure", *Additive Manufacturing* 34 (2020) 101191.
 
 <Aside type="note">
   This is guidance on method from general practice, with typical values. The process, the qualification and the

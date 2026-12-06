@@ -18,6 +18,7 @@ import { transverseShrinkage, vGrooveArea } from './weld.ts';
 import { bondMargin, grainEnd } from './bondline.ts';
 import { radialGrowth, seatWallFor, squeezeAtPressure } from './sealing.ts';
 import { halfSineResponse, shockSpectrum } from './handling.ts';
+import { axialGrowth, mismatchForce, thrust, tubeStiffness } from './loadpath.ts';
 
 export { attrs };
 
@@ -6318,4 +6319,447 @@ export function pshock(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock };
+// ---------------------------------------------------------------------------------------------------------------------
+// 56. A motor fixed at both skirts fights its airframe (joints/load-paths)
+// ---------------------------------------------------------------------------------------------------------------------
+// Item 7 of the worked example of the load-paths page: the 300 mm D6AC case, 1000 mm between its skirts, also fixed at
+// its aft skirt to an aluminium airframe tube. At MEOP the case grows 1.12 mm; at −40 °C the aluminium has also shrunk
+// 0.68 mm more than the steel. The case and the tube are two springs in series against the mismatch, as in
+// mismatchForce() of src/lib/loadpath.ts. The drawing is schematic: the axial movements are drawn at 24 px/mm, 60 times
+// the 0.4 px/mm of the drawing.
+export const SLIP = {
+  ms: [4400, 5600, 6800, 6400],
+  p: 10, // MPa: MEOP
+  steel: { E: 205000, nu: 0.29, D: 301.377, r: 150, t: 1.377 }, // the case: the mean diameter for the stiffness, 150 mm for the growth
+  alu: { E: 71700, D: 330, t: 2 }, // the airframe tube: 148.7 kN/mm, as in the calculator
+  L: 1000, // mm between the skirts
+  cold: 0.684, // mm: at −40 °C the aluminium has shrunk this much more than the steel
+  tAsm: 20,
+  tCold: -40,
+  cf: 1.5, // the thrust coefficient and the throat (mm) of the page
+  dt: 50,
+  cap: 120000, // N: the capacity of the aft attachment, for this example only
+  fu: 1.25, // the ultimate factor, for this example only
+  travel: 2, // mm: the slip joint
+  cy: 178,
+  xF: 118, // px: the forward ring
+  xA: 518, // px: the aft ring, 1000 mm at 0.4 px/mm
+  rc: 56, // px: the case
+  ra: 84, // px: the inside of the airframe
+  wa: 7, // px: the wall of the airframe
+  ax0: 36,
+  ax1: 604,
+  D: 24, // px per mm of axial movement
+  bar: { x: 690, w: 48, y0: 296, y1: 96, fMax: 200000 },
+};
+/** The stiffnesses, the growth and the forces of the worked example, with the functions of the calculator. */
+export function slipModel() {
+  const { p, L, cold, steel: s, alu: a } = SLIP;
+  const kC = tubeStiffness(s.E, s.D, s.t, L);
+  const kA = tubeStiffness(a.E, a.D, a.t, L);
+  const grow = axialGrowth(p, s.r, s.t, s.E, s.nu, L);
+  const F = (d: number) => mismatchForce(d, { k: kC }, { k: kA });
+  return { kC, kA, kS: (kC * kA) / (kC + kA), grow, warm: F(grow), coldOnly: F(cold), coldMeop: F(grow + cold), thrust: thrust(SLIP.cf, p, SLIP.dt) };
+}
+/** The margin of the aft attachment against the factored force. */
+export const slipMS = (f: number) => SLIP.cap / (SLIP.fu * f) - 1;
+/** Two joined ends: the case end, free to grow gc, and the tube end, free to move ga, meet at u (mm, aft positive). */
+export const slipJoin = (gc: number, ga: number) => {
+  const { kC, kA } = slipModel();
+  const u = (kC * gc + kA * ga) / (kC + kA);
+  return { u, f: kC * (gc - u) };
+};
+const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+/** Stretches a group along x about the forward ring, so that the aft ring moves by m mm. */
+const slStretch = (m: number) => {
+  const e = (m * SLIP.D) / (SLIP.xA - SLIP.xF);
+  return `matrix(${r4(1 + e)} 0 0 1 ${r4(-SLIP.xF * e)} 0)`;
+};
+const slFy = (f: number) => SLIP.bar.y0 - (f / SLIP.bar.fMax) * (SLIP.bar.y0 - SLIP.bar.y1);
+export const slipPlot = { Fy: slFy, stretch: slStretch };
+const SLP_TEXT = ['One attachment: the case grows freely', 'Two attachments: the growth becomes a force', 'Cold: the airframe shrinks, the force grows', 'Fix one end and let the other slide'];
+
+export function slip(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const M = slipModel();
+  const { p: pMax, cold, tAsm, tCold, D, travel, bar, fu, cap } = SLIP;
+  let pp = 0; // the pressure, as a fraction of MEOP
+  let cc = 0; // the cold, as a fraction of the 60 °C
+  let fixed = false; // the aft skirt is bolted to the airframe
+  let brk = 0; // the bolted bracket, drawn
+  let slot = 0; // the slip joint, drawn
+  if (k === 0) pp = ease(seg(u, 0.12, 0.8));
+  else if (k === 1) {
+    pp = u < 0.25 ? 1 - ease(seg(u, 0, 0.14)) : ease(seg(u, 0.36, 0.86));
+    brk = ease(seg(u, 0.16, 0.3));
+    fixed = u >= 0.16;
+  } else if (k === 2) {
+    pp = u < 0.25 ? 1 - ease(seg(u, 0, 0.12)) : ease(seg(u, 0.52, 0.9));
+    cc = ease(seg(u, 0.16, 0.46));
+    brk = 1;
+    fixed = true;
+  } else {
+    const back = 1 - ease(seg(u, 0, 0.14));
+    pp = u < 0.25 ? back : ease(seg(u, 0.62, 0.92));
+    cc = u < 0.25 ? back : ease(seg(u, 0.36, 0.58));
+    slot = ease(seg(u, 0.16, 0.3));
+    brk = 1 - slot;
+    fixed = u < 0.16;
+  }
+  const gc = M.grow * pp;
+  const ga = -cold * cc;
+  const j = fixed ? slipJoin(gc, ga) : { u: 0, f: 0 };
+  const uc = fixed ? j.u : gc; // the aft end of the case
+  const ua = fixed ? j.u : ga; // the aft bracket of the airframe
+  const f = Math.max(0, j.f);
+  const T = tAsm + (tCold - tAsm) * cc;
+  const pr = pMax * pp;
+  const kN = (x: number) => `${(x / 1000).toFixed(0)} kN`;
+  let rd: string;
+  if (k === 0) rd = `${pr.toFixed(1)} MPa · the aft skirt moves ${lkSign(gc, 2)} mm · no force`;
+  else if (k === 1) rd = u >= 0.86 ? `MEOP: ${kN(f)} in each attachment · MS ${lkSign(slipMS(f), 2)}` : `${pr.toFixed(1)} MPa · ${fixed ? `${kN(f)} in each attachment` : 'no force'}`;
+  else if (k === 2)
+    rd = u >= 0.9 ? `${degC(tCold)}, MEOP: mismatch ${(M.grow + cold).toFixed(2)} mm · ${kN(f)} · MS ${lkSign(slipMS(f), 2)}` : `${degC(T)} · ${pr.toFixed(1)} MPa · ${kN(f)}`;
+  else rd = fixed ? `${degC(T)} · ${pr.toFixed(1)} MPa · ${kN(f)}` : `${degC(T)} · ${pr.toFixed(1)} MPa · it slides ${(uc - ua).toFixed(2)} of ${travel} mm · no force`;
+  const aft = k === 0 || (k === 1 && !fixed) ? 'aft skirt: free' : k === 3 && !fixed ? 'aft skirt: slides' : 'aft skirt: fixed';
+  return {
+    stat: { text: SLP_TEXT[k] },
+    rd: { text: rd },
+    caseG: { transform: slStretch(uc) },
+    gas: { 'fill-opacity': r2(0.06 + 0.24 * pp) },
+    airG: { transform: slStretch(ua) },
+    walls: { 'fill-opacity': r2(0.26 + 0.4 * cc) },
+    brk: { opacity: r2(brk) },
+    slot: { opacity: r2(slot) },
+    aftLab: { text: aft },
+    mkC: { transform: `translate(${r2(uc * D)} 0)` },
+    mkA: { transform: `translate(${r2(ua * D)} 0)` },
+    fb: { y: r2(slFy(f)), height: r2(bar.y0 - slFy(f)), fill: f > cap / fu ? 'var(--rd-accent)' : 'var(--rd-ok)' },
+    fv: { text: kN(f), y: r2(slFy(f) - 6) },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 57. A soft potting that cannot shrink is not soft (materials/silicone-and-pu)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked example of the silicone-and-pu page: a 6061-T6 junction box potted at 25 °C and cooled to −40 °C. With a
+// free surface the stress is biaxial, E/(1 − ν)·Δα·ΔT; filled to the lid it is hydrostatic, 3K·Δα·ΔT, as in
+// pottingStress() of src/lib/elastomers.ts. That module brings the material library with it, so the two classes are
+// copied here and tested against it.
+export const POTBOX = {
+  ms: [4800, 5200, 6800, 5600],
+  tCure: 25,
+  tCold: -40,
+  aHousing: 23.6e-6, // 6061-T6 of the material library
+  si: { E: 2, K: 1000, nu: 0.49, cte: 280e-6 }, // the addition-cure silicone
+  ep: { E: 3000, K: 3300, nu: 0.35, cte: 60e-6 }, // the epoxy
+  strength: [3, 10], // MPa: what the silicone can carry
+  box: { x0: 96, x1: 400, yLid: 92, yFloor: 294, wall: 12 },
+  level: 150, // px: the free surface at 25 °C
+  sink: 18, // px: how far the middle of the silicone surface sinks at −40 °C, drawn larger
+  chart: { x0: 520, x1: 846, sMin: 0.01, sMax: 300, rows: [116, 176, 236], h: 16 },
+  thermo: { x: 423, y0: 262, y1: 118, tLo: -50, tHi: 30 },
+};
+type Potting = { E: number; K: number; nu: number; cte: number };
+/** The stress on the parts with a free surface (biaxial), tension positive when the potting is colder than its cure. */
+export const potFree = (m: Potting, t: number) => (m.E / (1 - m.nu)) * (POTBOX.aHousing - m.cte) * (t - POTBOX.tCure);
+/** The hydrostatic tension in a potting that fills the box to the lid. */
+export const potConfined = (m: Potting, t: number) => -3 * m.K * (m.cte - POTBOX.aHousing) * (t - POTBOX.tCure);
+/** The temperature at which the confined silicone gets to the stress s. */
+export const potTempAt = (s: number) => POTBOX.tCure - s / (3 * POTBOX.si.K * (POTBOX.si.cte - POTBOX.aHousing));
+const pbX = (s: number) => {
+  const { x0, x1, sMin, sMax } = POTBOX.chart;
+  return x0 + (Math.log10(Math.max(s, sMin) / sMin) / Math.log10(sMax / sMin)) * (x1 - x0);
+};
+const pbTy = (t: number) => {
+  const { y0, y1, tLo, tHi } = POTBOX.thermo;
+  return y0 - ((t - tLo) / (tHi - tLo)) * (y0 - y1);
+};
+export const potPlot = { X: pbX, Ty: pbTy };
+const pbFmt = (s: number) => (s < 0.0005 ? '0' : s < 0.1 ? s.toFixed(3) : s < 1 ? s.toFixed(2) : s < 20 ? s.toFixed(1) : s.toFixed(0));
+/** The potting up to the level L, with the middle of a free surface s px lower. */
+export const pbPot = (L: number, s: number) => {
+  const { x0, x1, yFloor, wall } = POTBOX.box;
+  const a = x0 + wall;
+  const b = x1 - wall;
+  return `M${a},${yFloor - wall} L${a},${r2(L)} Q${(a + b) / 2},${r2(L + 2 * s)} ${b},${r2(L)} L${b},${yFloor - wall} Z`;
+};
+const PB_TEXT = ['A soft potting with a free surface: almost no stress', 'A rigid potting loads the parts', 'Filled to the lid, the silicone cannot shrink', 'Give the potting room to shrink'];
+
+export function potbox(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { tCure, tCold, si, ep, strength, level, sink, box, chart } = POTBOX;
+  const lidY = box.yLid + box.wall;
+  let cool = 0; // the cooling, from 25 to −40 °C
+  let mat = 'si';
+  let fill = 0; // 0: a free surface; 1: filled to the lid
+  let dip = 1; // the potting fades while one unit is changed for the next
+  let gone = 0; // the tears of step 3 fade when the next unit comes in
+  const swap = (at: number) => (Math.abs(u - at) < 0.04 ? Math.abs(u - at) / 0.04 : 1);
+  if (k === 0) cool = ease(seg(u, 0.12, 0.85));
+  else if (k === 1) {
+    cool = u < 0.15 ? 1 - ease(seg(u, 0, 0.08)) : ease(seg(u, 0.2, 0.85));
+    mat = u < 0.11 ? 'si' : 'ep';
+    dip = swap(0.11);
+  } else if (k === 2) {
+    cool = u < 0.25 ? 1 - ease(seg(u, 0, 0.08)) : ease(seg(u, 0.28, 0.9));
+    mat = u < 0.11 ? 'ep' : 'si';
+    dip = swap(0.11);
+    fill = ease(seg(u, 0.14, 0.24));
+  } else {
+    cool = u < 0.25 ? 1 - ease(seg(u, 0, 0.08)) : ease(seg(u, 0.3, 0.88));
+    dip = swap(0.11);
+    fill = u < 0.11 ? 1 : 1 - ease(seg(u, 0.12, 0.24));
+    gone = ease(seg(u, 0.04, 0.11));
+  }
+  const T = tCure + (tCold - tCure) * cool;
+  const m = mat === 'si' ? si : ep;
+  const confined = (k === 2 && u >= 0.24) || (k === 3 && u < 0.11);
+  const sFree = potFree(m, T);
+  const sConf = potConfined(si, T);
+  // the three bars: silicone free, epoxy free, silicone filled to the lid
+  const fin = [potFree(si, tCold), potFree(ep, tCold), potConfined(si, tCold)];
+  const val = [k === 0 ? sFree : fin[0], k < 1 ? 0 : k === 1 ? (mat === 'ep' ? sFree : 0) : fin[1], k < 2 ? 0 : k === 2 ? (confined ? sConf : 0) : fin[2]];
+  const tear = k === 2 && confined ? clamp01((sConf - strength[0]) / (strength[1] - strength[0])) : k === 3 ? 1 - gone : 0;
+  const tint = k === 2 && confined ? 0.32 * clamp01(sConf / strength[1]) : k === 3 ? 0.32 * (1 - gone) : 0;
+  const glow = k === 1 && mat === 'ep' ? 0.55 * clamp01(sFree / fin[1]) : k === 2 ? 0.55 * (1 - ease(seg(u, 0, 0.1))) : 0;
+  const crack = k === 1 ? ease(seg(u, 0.86, 0.95)) : k === 2 ? 1 - ease(seg(u, 0, 0.08)) : 0;
+  const L = level + (lidY - level) * fill;
+  const s = sink * cool * ((m.cte - POTBOX.aHousing) / (si.cte - POTBOX.aHousing)) * (1 - fill);
+  let rd: string;
+  if (k === 0) rd = `${degC(T)} · silicone, free surface: ${pbFmt(sFree)} MPa`;
+  else if (k === 1) rd = mat === 'si' ? `${degC(T)} · the next unit: epoxy` : `${degC(T)} · epoxy, free surface: ${pbFmt(sFree)} MPa on the parts`;
+  else if (k === 2) rd = confined ? `${degC(T)} · filled to the lid: ${pbFmt(sConf)} MPa of tension` : `${degC(T)} · the next unit: silicone, filled to the lid`;
+  else rd = confined ? `${degC(T)} · the next unit: an air space under the lid` : `${degC(T)} · silicone with an air space: ${pbFmt(potFree(si, T))} MPa`;
+  const s0: State = {
+    stat: { text: PB_TEXT[k] },
+    rd: { text: rd },
+    pot: { d: pbPot(L, s), fill: mat === 'si' ? 'var(--rd-blue)' : 'var(--rd-warn)', 'fill-opacity': r2((mat === 'si' ? 0.3 : 0.42) * dip) },
+    potLab: { text: mat === 'si' ? 'silicone' : 'epoxy', opacity: r2(dip) },
+    airLab: { text: k === 3 ? 'air space: room to shrink' : 'air space', opacity: r2(clamp01(1 - fill * 3)) },
+    lvl: { opacity: r2(0.6 * clamp01(1 - fill * 3)) }, // the level at the cure, while there is a free surface
+    tens: { opacity: r2(tint) },
+    peel: { height: r2(4 * tear) },
+    v0: { rx: r2(10 * tear), ry: r2(6 * tear), opacity: tear > 0 ? 1 : 0 },
+    v1: { rx: r2(7 * tear), ry: r2(4.5 * tear), opacity: tear > 0 ? 1 : 0 },
+    tearLab: { opacity: r2(ease(clamp01(tear * 4))) },
+    glow: { opacity: r2(glow) },
+    crk: { opacity: r2(crack) },
+    merc: { y: r2(pbTy(T)), height: r2(POTBOX.thermo.y0 + 4 - pbTy(T)) },
+  };
+  const active = k === 3 ? 0 : k;
+  for (let i = 0; i < 3; i++) {
+    const w = val[i] > chart.sMin ? pbX(val[i]) - chart.x0 : 0;
+    s0[`b${i}`] = { width: r2(w) };
+    s0[`bv${i}`] = { text: `${pbFmt(Math.max(val[i], 0))} MPa`, x: r2(chart.x0 + w + 6), opacity: w > 0 ? 1 : 0 };
+    s0[`rl${i}`] = { fill: i === active ? 'var(--rd-ink)' : 'var(--rd-muted)' };
+  }
+  return s0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 58. What HIP closes in a powder-bed part, and what it does not (make/process-and-am)
+// ---------------------------------------------------------------------------------------------------------------------
+// A section 1.2 mm wide under the as-built surface of a powder-bed part. The HIP cycle (2 h at 920 °C and 100 MPa of
+// argon), the CT limit (5.2 µm), the β-anneal (10 min at 1035 °C in a vacuum) and the largest pore (53.3 µm as built,
+// 18.6 µm after the anneal) are those of Tammas-Williams et al., Scripta Materialia 122 (2016) 72–76. A gas pore
+// shrinks in the HIP until its argon is at the HIP pressure (the ideal gas law, with the argon trapped at 1 bar in the
+// melt), and grows back to 0.35 of its as-built size. The other pores and these two assumptions are for illustration.
+export const HIP = {
+  ms: [4800, 6800, 6400, 7000],
+  pHip: 100, // MPa
+  tHip: 920, // °C
+  p0: 0.1, // MPa: the argon trapped in the melt
+  tMelt: 1650, // °C
+  ct: 5.2, // µm: the smallest pore that the CT sees
+  back: 0.35, // the diameter after the anneal, over the as-built diameter
+  S: 0.4, // px per µm
+  x0: 24, // px: the left edge of the section
+  y0: 84, // px: the nominal surface
+  w: 1200, // µm
+  h: 470, // µm
+  gas: [
+    { x: 290, y: 230, d: 53 },
+    { x: 790, y: 330, d: 38 },
+    { x: 520, y: 400, d: 26 },
+    { x: 1040, y: 200, d: 12 },
+    { x: 140, y: 390, d: 9 },
+  ],
+  lof: [
+    { x: 600, y: 165, w: 150, h: 30 },
+    { x: 1010, y: 410, w: 110, h: 22 },
+  ],
+  open: { x: 905, y: 75, d: 45 }, // the pore with a crack to the surface
+  cut: 130, // µm: the machining stock of the last step
+  chart: { x0: 588, x1: 824, y0: 268, y1: 70, tMax: 1400, pMax: 140 },
+  // the process as [time from 0 to 1, °C, MPa]: the HIP and then the anneal (A), or the anneal and then the HIP (B)
+  A: [
+    [0, 20, 0],
+    [0.12, 920, 100],
+    [0.32, 920, 100],
+    [0.44, 20, 0],
+    [0.56, 20, 0],
+    [0.78, 1035, 0],
+    [0.81, 1035, 0],
+    [0.95, 20, 0],
+  ],
+  B: [
+    [0, 20, 0],
+    [0.22, 1035, 0],
+    [0.25, 1035, 0],
+    [0.39, 20, 0],
+    [0.56, 20, 0],
+    [0.68, 920, 100],
+    [0.88, 920, 100],
+    [1, 20, 0],
+  ],
+};
+/** The diameter ratio of a gas pore after the HIP: its argon goes from 1 bar in the melt to the HIP pressure. */
+export const hipRatio = () => Math.cbrt((HIP.p0 * (HIP.tHip + 273.15)) / (HIP.pHip * (HIP.tMelt + 273.15)));
+/** The diameter of a gas pore: squeezed by the HIP (fraction sq), then grown back by the anneal (fraction gb). */
+export const hipGasD = (d0: number, sq: number, gb: number) => d0 + (d0 * hipRatio() - d0) * sq + (d0 * HIP.back - d0 * hipRatio()) * gb;
+/** The temperature and the pressure of a process at the time t (0 to 1). */
+export const hipAt = (path: number[][], t: number) => {
+  for (let i = 1; i < path.length; i++) {
+    if (t <= path[i][0]) {
+      const [t0, T0, p0] = path[i - 1];
+      const [t1, T1, p1] = path[i];
+      const w = t1 > t0 ? (t - t0) / (t1 - t0) : 1;
+      return { T: T0 + (T1 - T0) * w, p: p0 + (p1 - p0) * w };
+    }
+  }
+  const l = path[path.length - 1];
+  return { T: l[1], p: l[2] };
+};
+const hipX = (t: number) => HIP.chart.x0 + t * (HIP.chart.x1 - HIP.chart.x0);
+const hpTy = (T: number) => HIP.chart.y0 - (T / HIP.chart.tMax) * (HIP.chart.y0 - HIP.chart.y1);
+const hpPy = (p: number) => HIP.chart.y0 - (p / HIP.chart.pMax) * (HIP.chart.y0 - HIP.chart.y1);
+const hpPx = (x: number) => HIP.x0 + x * HIP.S;
+const hpPyS = (y: number) => HIP.y0 + y * HIP.S;
+/** A process as two paths, temperature and pressure, with a gap between its two operations. */
+export const hipTrace = (path: number[][]) => {
+  const run = (pts: number[][], v: (q: number[]) => number) => `M${pts.map((q) => `${r2(hipX(q[0]))},${r2(v(q))}`).join(' L')}`;
+  const a = path.slice(0, 4);
+  const b = path.slice(4);
+  const T = `${run(a, (q) => hpTy(q[1]))} ${run(b, (q) => hpTy(q[1]))}`;
+  const hipPart = a.some((q) => q[2] > 0) ? a : b;
+  return { T, p: run(hipPart, (q) => hpPy(q[2])) };
+};
+/** A lack-of-fusion flaw as a flat, uneven outline, closed to the fraction c. */
+export const hipFlaw = (f: { x: number; y: number; w: number; h: number }, c: number) => {
+  const cx = hpPx(f.x);
+  const cy = hpPyS(f.y);
+  const hw = (f.w * HIP.S) / 2;
+  const hh = ((f.h * HIP.S) / 2) * (1 - c);
+  const up = [0.55, 1, 0.7, 0.9, 0.5];
+  const dn = [0.6, 0.85, 1, 0.65, 0.45];
+  const pts: string[] = [`${r2(cx - hw)},${r2(cy)}`];
+  for (let i = 0; i < 5; i++) pts.push(`${r2(cx - hw + ((i + 0.5) * 2 * hw) / 5)},${r2(cy - hh * up[i])}`);
+  pts.push(`${r2(cx + hw)},${r2(cy)}`);
+  for (let i = 4; i >= 0; i--) pts.push(`${r2(cx - hw + ((i + 0.5) * 2 * hw) / 5)},${r2(cy + hh * dn[i])}`);
+  return `M${pts.join(' L')} Z`;
+};
+export const hipPlot = { X: hipX, Ty: hpTy, Py: hpPy, px: hpPx, py: hpPyS };
+const HP_TEXT = ['As built: gas pores, flaws and a pore open to the surface', 'HIP closes the pores inside', 'A hotter anneal brings the gas pores back', 'Heat treat before the HIP, and machine after it'];
+const hpUm = (d: number) => `${d < 10 ? d.toFixed(1) : d.toFixed(0)} µm`;
+
+export function hip(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { gas, lof, open, ct, S, cut, A, B } = HIP;
+  let sq = 0; // the HIP squeeze of the gas pores
+  let gb = 0; // the anneal growth of the gas pores
+  let cl = 0; // the closure of the flaws
+  let scan = 1; // how far the CT scan has gone, as a fraction of the width
+  let path = A;
+  let t = -1; // the time on the process chart, while it runs
+  let mach = 0; // how far the machining has gone
+  let dip = 1; // the pores fade while one part is changed for the next
+  if (k === 0) scan = ease(seg(u, 0.08, 0.78));
+  else if (k === 1) {
+    t = 0.44 * seg(u, 0.05, 0.9);
+    sq = ease(seg(t, 0.06, 0.3));
+    cl = ease(seg(t, 0.06, 0.26));
+  } else if (k === 2) {
+    t = 0.56 + 0.39 * seg(u, 0.05, 0.9);
+    sq = 1;
+    cl = 1;
+    gb = ease(seg(t, 0.75, 0.82)); // while the part is hotter than about 900 °C
+  } else {
+    dip = u < 0.12 ? Math.abs(u - 0.06) / 0.06 : 1;
+    if (u < 0.06) {
+      sq = 1;
+      cl = 1;
+      gb = 1;
+    } else {
+      path = B;
+      t = seg(u, 0.14, 0.6);
+      sq = ease(seg(t, 0.62, 0.86));
+      cl = ease(seg(t, 0.62, 0.84));
+    }
+    mach = ease(seg(u, 0.64, 0.92));
+  }
+  const now = t >= 0 ? hipAt(path, t) : { T: 20, p: 0 };
+  const scanX = HIP.x0 + scan * HIP.w * S;
+  const cutX = HIP.x0 + mach * HIP.w * S;
+  const seen = (x: number) => k > 0 || hpPx(x) <= scanX + 0.01;
+  let n = 0;
+  const s: State = { stat: { text: HP_TEXT[k] } };
+  gas.forEach((g, i) => {
+    const d = hipGasD(g.d, sq, gb);
+    const vis = d >= ct && seen(g.x);
+    if (vis) n++;
+    s[`g${i}`] = { r: r2(Math.max((d * S) / 2, 0.9)), stroke: vis ? 'var(--rd-accent)' : 'var(--rd-muted)' };
+  });
+  lof.forEach((f, i) => {
+    const vis = cl < 0.5 && seen(f.x);
+    if (vis) n++;
+    s[`l${i}`] = { d: hipFlaw(f, cl), stroke: vis ? 'var(--rd-accent)' : 'var(--rd-muted)' };
+  });
+  const openCut = cutX > hpPx(open.x + open.d / 2);
+  const openVis = seen(open.x) && !openCut;
+  if (openVis) n++;
+  s.ps = { stroke: openVis ? 'var(--rd-accent)' : 'var(--rd-muted)' };
+  s.pores = { opacity: r2(dip) };
+  const g0 = gas[0];
+  const d0 = hipGasD(g0.d, sq, gb);
+  s.gLab = { text: hpUm(d0), x: r2(hpPx(g0.x) + Math.max((d0 * S) / 2, 0.9) + 4), opacity: r2(k === 0 ? (seen(g0.x) ? 1 : 0) : dip) };
+  s.scan = { x1: r2(scanX), x2: r2(scanX), opacity: k === 0 && u > 0.08 && u < 0.8 ? 1 : 0 };
+  s.arIn = { opacity: r2(clamp01(now.p / 40) * (1 - mach)) };
+  s.cutOff = { width: r2(cutX - HIP.x0 + 4 * mach) };
+  s.cutLine = { x2: r2(cutX), opacity: mach > 0 ? 1 : 0 };
+  s.tool = { transform: `translate(${r2(cutX - HIP.x0)} 0)`, opacity: mach > 0 && mach < 1 ? 1 : 0 };
+  const hide = (x: number) => r2(1 - clamp01((cutX - x) / 40));
+  s.surfLab = { opacity: hide(HIP.x0) };
+  s.openLab = { opacity: hide(hpPx(open.x) - 40) };
+  s.openLead = { opacity: hide(hpPx(open.x) - 40) };
+  s.machLab = { opacity: r2(ease(seg(u, 0.92, 1)) * (k === 3 ? 1 : 0)) };
+  // the process of the first part goes, then that of the new part comes: their labels never show together
+  const showA = k === 3 ? 1 - ease(seg(u, 0, 0.06)) : 1;
+  const showB = k === 3 ? ease(seg(u, 0.06, 0.12)) : 0;
+  s.tA = { opacity: r2(showA) };
+  s.pA = { opacity: r2(showA) };
+  s.lbA = { opacity: r2(showA) };
+  s.tB = { opacity: r2(showB) };
+  s.pB = { opacity: r2(showB) };
+  s.lbB = { opacity: r2(showB) };
+  const running = t >= 0 && (k < 3 || (u > 0.12 && u < 0.62));
+  // the cursor stops at the temperature, under the labels of the chart
+  s.cur = { x1: r2(hipX(Math.max(t, 0))), x2: r2(hipX(Math.max(t, 0))), y1: r2(hpTy(now.T)), opacity: running ? 1 : 0 };
+  s.dot = { cx: r2(hipX(Math.max(t, 0))), cy: r2(hpTy(now.T)), opacity: running ? 1 : 0 };
+  let rd: string;
+  const T = `${Math.round(now.T)} °C`;
+  const env = now.p > 0.5 ? ` · ${now.p.toFixed(0)} MPa argon` : now.T > 25 ? ' · vacuum' : '';
+  const pores = (c: number) => `${c} ${c === 1 ? 'pore' : 'pores'}`;
+  if (k === 0) rd = scan < 1 ? `CT scan: ${pores(n)} of ${ct} µm or more` : `CT sees ${pores(n)} · the largest is ${g0.d} µm`;
+  else if (k < 3) rd = `${T}${env} · CT sees ${n} · the ${g0.d} µm pore: ${hpUm(d0)}`;
+  else if (mach >= 1) rd = `${cut} µm machined off · CT sees ${pores(n)}`;
+  else if (mach > 0) rd = `machining ${cut} µm off the surface · CT sees ${pores(n)}`;
+  else rd = u < 0.12 ? 'a new part: anneal, HIP, then machine' : `${T}${env} · CT sees ${n}`;
+  s.rd = { text: rd };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip };

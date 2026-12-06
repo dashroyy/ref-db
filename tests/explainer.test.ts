@@ -32,6 +32,10 @@ import { THREADS, torquePreload, boltStiffness, memberStiffness } from '../src/l
 import { SHARE, FLAP, SEAT, share, flap, seat, threadLoads, flapModel, seatWalls, seatGap, seatSqueeze, seatZero } from '../src/lib/explainers.ts';
 import { INSERT, PTZ, PSHOCK, insert, ptz, pshock, insertModel, insertAt, insertZero, ptzNoP, ptzTop, ptzTouch, ptzPlot, pshockModel } from '../src/lib/explainers.ts';
 import { halfSineResponse } from '../src/lib/handling.ts';
+import { SLIP, POTBOX, HIP, slip, potbox, hip, slipModel, slipMS, slipJoin, potFree, potConfined, potTempAt, hipRatio, hipGasD, hipAt } from '../src/lib/explainers.ts';
+import { tubeStiffness, axialGrowth, mismatchForce } from '../src/lib/loadpath.ts';
+import { elastomer, pottingStress } from '../src/lib/elastomers.ts';
+import { material } from '../src/lib/materials.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -86,6 +90,9 @@ const MS = {
   insert: INSERT.ms,
   ptz: PTZ.ms,
   pshock: PSHOCK.ms,
+  slip: SLIP.ms,
+  potbox: POTBOX.ms,
+  hip: HIP.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -140,6 +147,9 @@ const FILES = {
   insert: 'ThroatShock',
   ptz: 'ProjectedZone',
   pshock: 'PartShock',
+  slip: 'SkirtSlip',
+  potbox: 'PottingBox',
+  hip: 'HipPores',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1413,4 +1423,116 @@ test('pshock: the drop of the handling page, 103 g on the part at 80 Hz, and a s
   assert.equal(end.pk1.fill, 'var(--rd-accent)');
   assert.equal(end.pk0.fill, 'var(--rd-ink)');
   assert.equal(pshock([1, 0.3, 0, 0]).pk1.text, '103 g');
+});
+
+test('slip: the redundant attachment of the load-paths example, 107 kN warm, 172 kN cold, and none with a slip joint', () => {
+  const M = slipModel();
+  // the stiffnesses, the growth and the forces of the calculator
+  assert.equal(M.kC, tubeStiffness(205000, 301.377, 1.377, 1000));
+  assert.equal(M.grow, axialGrowth(10, 150, 1.377, 205000, 0.29, 1000));
+  assert.deepEqual([M.kC, M.kA, M.kS].map((k) => (k / 1000).toFixed(1)), ['267.3', '148.7', '95.5']);
+  assert.equal(M.grow.toFixed(4), '1.1159');
+  assert.equal(M.coldMeop, mismatchForce(M.grow + SLIP.cold, { k: M.kC }, { k: M.kA }));
+  assert.deepEqual([M.warm, M.coldOnly, M.coldMeop].map((f) => (f / 1000).toFixed(1)), ['106.6', '65.3', '171.9']);
+  assert.deepEqual([slipMS(M.warm), slipMS(M.coldMeop)].map((v) => v.toFixed(2)), ['-0.10', '-0.44']);
+  assert.equal((M.thrust / 1000).toFixed(1), '29.5');
+  // the two joined ends: the case gives 0.40 mm and the tube stretches 0.72 mm, with one force in both
+  const j = slipJoin(M.grow, 0);
+  assert.deepEqual([M.grow - j.u, j.u].map((v) => v.toFixed(2)), ['0.40', '0.72']);
+  assert.ok(Math.abs(j.f - M.warm) < 1e-6 && Math.abs(slipJoin(M.grow, -SLIP.cold).f - M.coldMeop) < 1e-6);
+  // the slip joint takes the whole mismatch inside its travel
+  assert.ok(M.grow + SLIP.cold < SLIP.travel);
+  const page = readFileSync(new URL('../src/content/docs/joints/load-paths.mdx', import.meta.url), 'utf8');
+  for (const t of ['**107 kN**', '0.68 mm more than the steel', 'total is 1.80 mm', '**172 kN**', '**MS = −0.44**', 'with 2 mm of travel', '<SkirtSlip />']) assert.ok(page.includes(t), t);
+  const rd = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].map((p) => slip(p).rd.text);
+  assert.deepEqual(rd, [
+    '10.0 MPa · the aft skirt moves +1.12 mm · no force',
+    'MEOP: 107 kN in each attachment · MS −0.10',
+    '−40 °C, MEOP: mismatch 1.80 mm · 172 kN · MS −0.44',
+    '−40 °C · 10.0 MPa · it slides 1.80 of 2 mm · no force',
+  ]);
+  const cold = slip([1, 1, 1, 0]);
+  assert.equal(cold.fb.fill, 'var(--rd-accent)');
+  assert.equal(num(cold.mkC.transform.split(/[( ]/)[1]), num(cold.mkA.transform.split(/[( ]/)[1]), 'the two ends are joined');
+  const end = slip([1, 1, 1, 1]);
+  assert.equal(num(end.fb.height), 0);
+  assert.equal(num(end.slot.opacity), 1);
+  assert.equal(num(end.brk.opacity), 0);
+});
+
+test('potbox: the junction box of the silicone page, 0.065 MPa free, 10.9 MPa in epoxy, 50 MPa filled to the lid', () => {
+  const si = elastomer('si-add');
+  const ep = elastomer('epoxy');
+  for (const k of ['E', 'K', 'nu', 'cte'] as const) {
+    assert.equal(POTBOX.si[k], si[k], `silicone ${k}`);
+    assert.equal(POTBOX.ep[k], ep[k], `epoxy ${k}`);
+  }
+  assert.deepEqual(POTBOX.strength, si.tensile);
+  assert.ok(Math.abs(material('Al 6061-T6')!.alpha! - POTBOX.aHousing) < 1e-12);
+  // the copies agree with the calculator
+  const { aHousing, tCure, tCold } = POTBOX;
+  const ps = pottingStress(si, aHousing, tCure, tCold);
+  const pe = pottingStress(ep, aHousing, tCure, tCold);
+  assert.ok(Math.abs(potFree(POTBOX.si, tCold) - Math.abs(ps.free)) < 1e-9);
+  assert.ok(Math.abs(potFree(POTBOX.ep, tCold) - Math.abs(pe.free)) < 1e-9);
+  assert.ok(Math.abs(potConfined(POTBOX.si, tCold) - ps.confined) < 1e-9);
+  assert.deepEqual([potFree(POTBOX.si, tCold).toFixed(3), potFree(POTBOX.ep, tCold).toFixed(1), potConfined(POTBOX.si, tCold).toFixed(0)], ['0.065', '10.9', '50']);
+  // the confined silicone gets to 3 MPa only 3.9 °C below its cure, and to 10 MPa at 12 °C
+  assert.deepEqual([potTempAt(3), potTempAt(10)].map((t) => t.toFixed(1)), ['21.1', '12.0']);
+  assert.ok(Math.abs(potConfined(POTBOX.si, potTempAt(3)) - 3) < 1e-9);
+  const page = readFileSync(new URL('../src/content/docs/materials/silicone-and-pu.mdx', import.meta.url), 'utf8');
+  for (const t of ['0.065 MPa', '**50 MPa**', '3–10 MPa', '**10.9 MPa**', 'A confined rubber is not soft.', '<PottingBox />']) assert.ok(page.includes(t), t);
+  const rd = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].map((p) => potbox(p).rd.text);
+  assert.deepEqual(rd, [
+    '−40 °C · silicone, free surface: 0.065 MPa',
+    '−40 °C · epoxy, free surface: 10.9 MPa on the parts',
+    '−40 °C · filled to the lid: 50 MPa of tension',
+    '−40 °C · silicone with an air space: 0.065 MPa',
+  ]);
+  const torn = potbox([1, 1, 1, 0]);
+  assert.equal(num(torn.v0.opacity), 1);
+  assert.equal(num(torn.peel.height), 4);
+  assert.equal(num(potbox([1, 1, 0, 0]).crk.opacity), 1, 'the epoxy cracks the glass diode');
+  const end = potbox([1, 1, 1, 1]);
+  assert.equal(num(end.peel.height), 0);
+  assert.equal(num(end.crk.opacity), 0);
+  assert.ok(num(end.b0.width) < num(end.b1.width) && num(end.b1.width) < num(end.b2.width));
+  assert.deepEqual([end.bv0.text, end.bv1.text, end.bv2.text], ['0.065 MPa', '10.9 MPa', '50 MPa']);
+});
+
+test('hip: HIP shrinks the 53 µm pore to 4.5 µm, a hotter anneal grows it to 19 µm, and the better order leaves none', () => {
+  // the ideal gas law: 1 bar at the melt to 100 MPa at the HIP
+  assert.equal(hipRatio().toFixed(4), '0.0853');
+  assert.equal(hipGasD(53, 1, 0).toFixed(1), '4.5');
+  assert.ok(hipGasD(53, 1, 0) < HIP.ct, 'below the CT limit after the HIP');
+  assert.equal(hipGasD(53, 1, 1).toFixed(2), '18.55');
+  // the growth back is that of Tammas-Williams et al.: 53.3 to 18.6 µm
+  assert.ok(Math.abs(53.3 * HIP.back - 18.6) < 0.1);
+  HIP.gas.forEach((g) => assert.ok(hipGasD(g.d, 1, 1) < g.d && hipGasD(g.d, 1, 0) < HIP.ct, `pore ${g.d}`));
+  // the processes: the HIP at 920 °C and 100 MPa, the anneal at 1035 °C with no pressure
+  assert.deepEqual(hipAt(HIP.A, 0.2), { T: 920, p: 100 });
+  assert.deepEqual(hipAt(HIP.A, 0.8), { T: 1035, p: 0 });
+  assert.deepEqual(hipAt(HIP.B, 0.23), { T: 1035, p: 0 });
+  assert.deepEqual(hipAt(HIP.B, 0.8), { T: 920, p: 100 });
+  // the machining takes the open pore off and leaves the other flaws inside
+  assert.ok(HIP.open.y + HIP.open.d / 2 < HIP.cut);
+  HIP.gas.forEach((g) => assert.ok(g.y - g.d / 2 > HIP.cut));
+  HIP.lof.forEach((f) => assert.ok(f.y - f.h / 2 > HIP.cut));
+  const page = readFileSync(new URL('../src/content/docs/make/process-and-am.mdx', import.meta.url), 'utf8');
+  for (const t of ['18.6 µm (53.3 µm as built)', 'Flaws connected to the surface stayed open', 'Scripta Materialia* 122 (2016) 72–76', '<HipPores />']) assert.ok(page.includes(t), t);
+  const rd = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].map((p) => hip(p).rd.text);
+  assert.deepEqual(rd, [
+    'CT sees 8 pores · the largest is 53 µm',
+    '20 °C · CT sees 1 · the 53 µm pore: 4.5 µm',
+    '20 °C · CT sees 4 · the 53 µm pore: 19 µm',
+    '130 µm machined off · CT sees 0 pores',
+  ]);
+  // the open pore does not change in the HIP, and it is gone at the end
+  const hot = hip([1, 1, 0, 0]);
+  assert.equal(hot.ps.stroke, 'var(--rd-accent)');
+  assert.equal(hot.l0.stroke, 'var(--rd-muted)');
+  const end = hip([1, 1, 1, 1]);
+  assert.equal(end.ps.stroke, 'var(--rd-muted)');
+  assert.equal(num(end.tB.opacity), 1);
+  assert.equal(num(end.tA.opacity), 0);
 });

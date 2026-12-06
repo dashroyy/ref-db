@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import LoadPathDiagram from '../../../components/LoadPathDiagram.astro';
 import LoadPathCalc from '../../../components/LoadPathCalc.astro';
 import LoadShareCalc from '../../../components/LoadShareCalc.astro';
+import SkirtSlip from '../../../components/SkirtSlip.astro';
 
 <div class="glance">
   <div><b>In one line</b>The pressure loads are very large, but they stay inside the case. Thrust, inertia and bending go out through the skirts. Between two attachments, the load goes to the stiffer path.</div>
@@ -155,6 +156,8 @@ shear ply, which lets the case grow under the skirt.
   table. They share load by stiffness and fit, not by design intent. A small misfit can put more load on a leg than the
   weight does.
 </Analogy>
+
+<SkirtSlip />
 
 ## Joint types
 

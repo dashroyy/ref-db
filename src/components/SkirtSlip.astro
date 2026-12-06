@@ -1,0 +1,121 @@
+---
+// Animation: a motor fixed at both skirts fights its airframe. Item 7 of the worked example of the load-paths page:
+// the case grows under pressure, the aluminium tube shrinks in the cold, and a slip joint lets the aft skirt move.
+// State: slip() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { SLIP, slip, slipModel, slipMS, slipPlot, attrs } from '../lib/explainers';
+
+const S = slip([1, 1, 1, 1]);
+const M = slipModel();
+const { cy, xF, xA, rc, ra, wa, ax0, ax1, D, bar, cap, fu, travel, cold } = SLIP;
+const { Fy } = slipPlot;
+const kN = (f: number) => (f / 1000).toFixed(0);
+const ms = (v: number) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(2)}`;
+const mis = M.grow + cold;
+const steps = [
+  {
+    ms: SLIP.ms[0],
+    html: `<b>With one attachment, the case grows freely.</b> The motor is fixed to the airframe at its forward skirt only. At MEOP the case grows ${M.grow.toFixed(2)} mm over the ${SLIP.L} mm between its skirts: p·r·L(1 − 2ν)/(2E·t). The aft skirt moves aft, and nothing stops it.`,
+  },
+  {
+    ms: SLIP.ms[1],
+    html: `<b>Fix the aft skirt too, and the growth becomes a force.</b> The case and the airframe tube are now two springs in series against the ${M.grow.toFixed(2)} mm: ${kN(M.kC)} and ${kN(M.kA)} kN/mm, together ${(M.kS / 1000).toFixed(1)} kN/mm. The aft skirt moves only ${(M.warm / M.kA).toFixed(2)} mm: the tube stretches ${(M.warm / M.kA).toFixed(2)} mm, and the case is compressed ${(M.warm / M.kC).toFixed(2)} mm. Each attachment carries ${kN(M.warm)} kN with no applied load.`,
+  },
+  {
+    ms: SLIP.ms[2],
+    html: `<b>In the cold, the force gets larger.</b> At −40 °C, 60 °C below the assembly temperature, the aluminium has shrunk ${cold.toFixed(2)} mm more than the steel: ${kN(M.coldOnly)} kN before any pressure. At MEOP the mismatch is ${mis.toFixed(2)} mm and the force is ${kN(M.coldMeop)} kN, ${(M.coldMeop / M.thrust).toFixed(1)} times the ${(M.thrust / 1000).toFixed(1)} kN thrust. Against ${cap / 1000} kN with an ultimate factor of ${fu}, MS = ${ms(slipMS(M.coldMeop))}.`,
+  },
+  {
+    ms: SLIP.ms[3],
+    html: `<b>Fix one end and let the other slide.</b> A slip joint at the aft skirt with ${travel} mm of axial travel takes the ${mis.toFixed(2)} mm, and the force stays at zero. The forward skirt alone carries the thrust. A flexure does the same and still carries the radial and shear loads. Size the travel for both ends of the temperature range.`,
+  },
+];
+// the drawing: the airframe walls, the brackets, the case with its skirts and domes, the nozzle and the skirt rings
+const walls = `M${ax0},${cy - ra - wa} H${ax1} V${cy - ra} H${ax0} Z M${ax0},${cy + ra} H${ax1} V${cy + ra + wa} H${ax0} Z`;
+const block = (x: number, w: number) => `M${x - w},${cy - ra} h${2 * w} v12 h${-2 * w} Z M${x - w},${cy + ra - 12} h${2 * w} v12 h${-2 * w} Z`;
+const bolts = (x: number) => [x - 6, x + 6].flatMap((bx) => [{ x: bx, y: cy - ra + 6 }, { x: bx, y: cy + ra - 6 }]);
+const s0 = xA - 0.3 * D - 6;
+const s1 = xA + travel * D + 6;
+const slotPath = `M${s0},${cy - ra} H${s1} V${cy - ra + 12} H${s0} Z M${s0 + 4},${cy - ra + 4} H${s1 - 4} V${cy - ra + 8} H${s0 + 4} Z M${s0},${cy + ra - 12} H${s1} V${cy + ra} H${s0} Z M${s0 + 4},${cy + ra - 8} H${s1 - 4} V${cy + ra - 4} H${s0 + 4} Z`;
+const casePath = `M${xF},${cy - rc} H${xA} M${xF},${cy + rc} H${xA} M150,${cy - rc} A26,${rc} 0 0 0 150,${cy + rc} M486,${cy - rc} A26,${rc} 0 0 1 486,${cy + rc}`;
+const gasPath = `M150,${cy - rc} H486 A26,${rc} 0 0 1 486,${cy + rc} H150 A26,${rc} 0 0 1 150,${cy - rc} Z`;
+const nozzle = `M504,${cy - 15} L516,${cy - 7} L568,${cy - 24} L568,${cy + 24} L516,${cy + 7} L504,${cy + 15} Z`;
+const ring = (x: number) => `M${x - 3},${cy - ra + 1} h6 V${cy - rc} h-6 Z M${x - 3},${cy + rc} h6 V${cy + ra - 1} h-6 Z`;
+const ticks = [-1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5];
+const fTicks = [0, 50, 100, 150, 200];
+const limit = cap / fu;
+---
+
+<Explainer name="slip" title="Animation · a motor fixed at both skirts" steps={steps}>
+  <svg viewBox="0 0 860 330" role="img" aria-labelledby="ssl-desc">
+    <desc id="ssl-desc">
+      A motor case inside an aluminium airframe tube, beside a bar of the force in the aft attachment. Fixed at the
+      forward skirt only, the case grows {M.grow.toFixed(2)} millimetres at MEOP and nothing resists it. With the aft
+      skirt also fixed, the case and the tube meet in between, and each attachment carries {kN(M.warm)} kilonewtons
+      with no applied load. At minus 40 degrees the tube is also {cold.toFixed(2)} millimetres shorter, and the force is
+      {' '}{kN(M.coldMeop)} kilonewtons, almost six times the thrust. A slip joint with {travel} millimetres of travel at
+      the aft skirt takes the movement with no force.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the airframe tube with its brackets: it stretches or shrinks about the forward bracket -->
+    <g data-k="airG" {...attrs(S.airG)}>
+      <path data-k="walls" d={walls} fill="var(--rd-blue)" stroke="var(--rd-blue)" {...attrs(S.walls)}></path>
+      <path d={block(xF, 9)} fill="var(--rd-steel)" stroke="var(--rd-muted)"></path>
+      {bolts(xF).map((b) => <circle cx={b.x} cy={b.y} r="2.2" fill="var(--rd-ink)"></circle>)}
+      <g data-k="brk" {...attrs(S.brk)}>
+        <path d={block(xA, 9)} fill="var(--rd-steel)" stroke="var(--rd-muted)"></path>
+        {bolts(xA).map((b) => <circle cx={b.x} cy={b.y} r="2.2" fill="var(--rd-ink)"></circle>)}
+      </g>
+      <path data-k="slot" d={slotPath} fill="var(--rd-steel)" fill-rule="evenodd" stroke="var(--rd-muted)" {...attrs(S.slot)}></path>
+    </g>
+
+    <!-- the case: it grows about the forward ring -->
+    <g data-k="caseG" {...attrs(S.caseG)}>
+      <path data-k="gas" d={gasPath} fill="var(--rd-accent)" {...attrs(S.gas)}></path>
+      <path d={casePath} fill="none" stroke="var(--rd-steel)" stroke-width="3"></path>
+      <path d={nozzle} fill="var(--rd-steel)" fill-opacity="0.5" stroke="var(--rd-muted)"></path>
+      <path d={`${ring(xF)} ${ring(xA)}`} fill="var(--rd-steel)" stroke="var(--rd-muted)"></path>
+    </g>
+    <text x="318" y={cy + 4} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">case, D6AC steel</text>
+    <text x="40" y="76" font-size="11.5" fill="var(--rd-ink)">forward skirt: fixed</text>
+    <text data-k="aftLab" x={xA} y="76" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">{S.aftLab.text}</text>
+    <text x="300" y={cy + ra + wa + 17} font-size="11.5" text-anchor="middle" fill="var(--rd-blue)">airframe tube, aluminium</text>
+
+    <!-- where the aft end of the case and the aft bracket of the tube are, in mm from assembly -->
+    <line x1={xA - D} x2={xA + 2.5 * D} y1="300" y2="300" stroke="var(--rd-muted)"></line>
+    {ticks.map((v) => (
+      <line x1={xA + v * D} x2={xA + v * D} y1={Number.isInteger(v) ? 295 : 297} y2={Number.isInteger(v) ? 305 : 303} stroke="var(--rd-muted)"></line>
+    ))}
+    {ticks.filter((v) => Number.isInteger(v)).map((v) => (
+      <text x={xA + v * D} y="324" font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v < 0 ? `−${-v}` : v}</text>
+    ))}
+    <text x={xA - D - 8} y="304" font-size="11" text-anchor="end" fill="var(--rd-muted)">aft end, mm</text>
+    <path data-k="mkC" d={`M${xA - 5},287 h10 l-5,8 Z`} fill="var(--rd-steel)" {...attrs(S.mkC)}></path>
+    <path data-k="mkA" d={`M${xA - 5},313 h10 l-5,-8 Z`} fill="var(--rd-blue)" {...attrs(S.mkA)}></path>
+    <text x={xA + 2.5 * D + 8} y="294" font-size="11" fill="var(--rd-steel)">case</text>
+    <text x={xA + 2.5 * D + 8} y="316" font-size="11" fill="var(--rd-blue)">tube</text>
+
+    <!-- the force in the aft attachment -->
+    <text x={bar.x + bar.w / 2} y="80" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">aft attachment, kN</text>
+    <line x1={bar.x - 10} x2={bar.x - 10} y1={bar.y1} y2={bar.y0} stroke="var(--rd-muted)"></line>
+    {fTicks.map((f) => (
+      <g>
+        <line x1={bar.x - 14} x2={bar.x - 10} y1={Fy(f * 1000)} y2={Fy(f * 1000)} stroke="var(--rd-muted)"></line>
+        <text x={bar.x - 18} y={Fy(f * 1000) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{f}</text>
+      </g>
+    ))}
+    <rect data-k="fb" x={bar.x} width={bar.w} {...attrs(S.fb)}></rect>
+    <line x1={bar.x - 10} x2={bar.x + bar.w + 6} y1={Fy(M.thrust)} y2={Fy(M.thrust)} stroke="var(--rd-muted)" stroke-dasharray="4 3"></line>
+    <text x={bar.x + bar.w + 10} y={Fy(M.thrust) + 4} font-size="11" fill="var(--rd-muted)">thrust {(M.thrust / 1000).toFixed(1)}</text>
+    <line x1={bar.x - 10} x2={bar.x + bar.w + 6} y1={Fy(limit)} y2={Fy(limit)} stroke="var(--rd-warn)" stroke-width="1.6"></line>
+    <text x={bar.x + bar.w + 10} y={Fy(limit) + 4} font-size="11" fill="var(--rd-warn)">{cap / 1000} ÷ {fu} = {kN(limit)}</text>
+    <text data-k="fv" x={bar.x + bar.w / 2} font-size="12" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.fv)}>{S.fv.text}</text>
+  </svg>
+  <Fragment slot="caption">
+    Item 7 of the worked example of this page. The capacity of {cap / 1000} kN and the ultimate factor of {fu} are for
+    this example only. The drawing is schematic, and the axial movements are drawn 60 times larger.
+  </Fragment>
+</Explainer>

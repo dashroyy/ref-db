@@ -1,0 +1,191 @@
+---
+// Animation: what HIP closes in a powder-bed part, and what it does not. A section under the as-built surface with gas
+// pores, lack-of-fusion flaws and a pore open to the surface; the HIP, a hotter anneal after it, and the better order.
+// State: hip() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { HIP, hip, hipGasD, hipRatio, hipTrace, hipPlot, attrs } from '../lib/explainers';
+
+const S = hip([1, 1, 1, 1]);
+const { gas, lof, open, ct, S: sc, x0, y0, w, h, cut, A, B, pHip, tHip, chart } = HIP;
+const { X, Ty, Py, px, py } = hipPlot;
+const tAnneal = A[5][1];
+const pAnneal = (pHip * (tAnneal + 273.15)) / (tHip + 273.15);
+const count = (sq: number, gb: number, cl: number, openPore = true) =>
+  gas.filter((g) => hipGasD(g.d, sq, gb) >= ct).length + (cl < 0.5 ? lof.length : 0) + (openPore ? 1 : 0);
+const nBuilt = count(0, 0, 0);
+const nHip = count(1, 0, 1);
+const nAnneal = count(1, 1, 1);
+const nEnd = count(1, 0, 1, false);
+const big = gas[0].d;
+const um = (d: number) => (d < 10 ? d.toFixed(1) : d.toFixed(0));
+const dHip = um(hipGasD(big, 1, 0));
+const dBack = um(hipGasD(big, 1, 1));
+const steps = [
+  {
+    ms: HIP.ms[0],
+    html: `<b>As built, the part has three kinds of flaw.</b> A powder-bed part has gas pores: round, with argon trapped in them. It has lack-of-fusion flaws: flat gaps where the layers did not fuse fully. Under its rough surface, some pores are open to the surface through a crack. A CT scan finds the pores of ${ct} µm and more: here it finds ${nBuilt}, and the largest gas pore is ${big} µm.`,
+  },
+  {
+    ms: HIP.ms[1],
+    html: `<b>HIP closes the pores inside.</b> Hot isostatic pressing holds the part for 2 h at ${tHip} °C in argon at ${pHip} MPa. The hot metal creeps, and the pressure pushes the pores shut. The flat flaws close. A gas pore cannot close fully: its argon compresses until it is at ${pHip} MPa too. The ${big} µm pore shrinks to ${dHip} µm, too small for the CT. The pore that is open to the surface does not change: the argon goes into it, so the pressure is the same on both sides. The CT now sees ${nHip}.`,
+  },
+  {
+    ms: HIP.ms[2],
+    html: `<b>A hotter heat treatment brings the gas pores back.</b> After the HIP, the part gets a β-anneal for 10 min at ${tAnneal} °C, in a vacuum. Each gas pore still holds its argon, now at about ${pAnneal.toFixed(0)} MPa, and there is no pressure outside. The metal is hotter and softer than in the HIP, so the pores grow again. The ${big} µm pore comes back at ${dBack} µm, and the CT sees ${nAnneal}. Tammas-Williams et al. found this in electron-beam-melted Ti-6Al-4V.`,
+  },
+  {
+    ms: HIP.ms[3],
+    html: `<b>Heat treat before the HIP, and machine after it.</b> Do a heat treatment that is hotter than the HIP before the HIP, not after it. Then the HIP is the last hot step, and the gas pores stay small. The HIP cannot close a pore that is open to the surface, so machine the as-built surface off after the HIP: here ${cut} µm. The CT then sees ${nEnd === 0 ? 'no pores' : nEnd}. Write the order of these steps in the process specification.`,
+  },
+];
+const desc = `A section under the rough surface of a powder-bed part, beside a chart of the temperature and the pressure against time. As built, a CT scan finds ${nBuilt} flaws: round gas pores with argon in them, two flat lack-of-fusion flaws, and a pore with a crack to the surface. Hot isostatic pressing at ${tHip} degrees and ${pHip} megapascals closes the flat flaws and shrinks the gas pores below what the CT can see, but the pore that is open to the surface does not change. A later anneal at ${tAnneal} degrees grows the gas pores again, the largest to ${dBack} micrometres. A new part is annealed first and then pressed, and its surface is machined off: the CT finds no pores.`;
+const caption = `A schematic section under the as-built surface of a powder-bed part. The HIP cycle, the β-anneal, the largest pore (53.3 µm as built, 18.6 µm after the anneal) and the CT limit are from Tammas-Williams et al. (2016), for electron-beam-melted Ti-6Al-4V. The other pores, the argon trapped at 1 bar and the growth back to ${HIP.back} of the size as built are for illustration only. The time axis of the chart is not to scale.`;
+
+// the section: a rough top of part-fused powder, as bumps on the nominal surface
+const W = w * sc;
+const H = h * sc;
+const bw = [14, 10, 16, 12, 9, 13, 11, 15, 10, 12];
+const bh = [5, 3, 7, 4, 6, 3, 5, 8, 4, 6];
+const nB = 40;
+const k = W / Array.from({ length: nB }, (_, i) => bw[i % bw.length]).reduce((s, v) => s + v, 0);
+const edges: number[] = [x0];
+let top = '';
+for (let i = 0; i < nB; i++) {
+  const x = edges[i] + bw[i % bw.length] * k;
+  edges.push(x);
+  top += ` A${((bw[i % bw.length] * k) / 2).toFixed(2)},${bh[i % bh.length]} 0 0 1 ${x.toFixed(2)},${y0}`;
+}
+const section = `M${x0},${y0 + H} V${y0}${top} V${y0 + H} Z`;
+const ox = px(open.x);
+const oy = py(open.y);
+const or = (open.d * sc) / 2;
+const valley = edges.reduce((m, e) => (Math.abs(e - ox - 4) < Math.abs(m - ox - 4) ? e : m), edges[0]);
+const crack = `M${ox},${oy - or} L${ox + 3},${oy - or - 6} L${ox},${oy - or - 12} L${(valley - 1).toFixed(2)},${y0 + 4} L${valley.toFixed(2)},${y0}`;
+const cutY = y0 + cut * sc;
+// the argon pressure: arrows on all four sides
+const arrow = (xa: number, ya: number, xb: number, yb: number) => {
+  const L = Math.hypot(xb - xa, yb - ya);
+  const ux = (xb - xa) / L;
+  const uy = (yb - ya) / L;
+  const hx = xb - ux * 5;
+  const hy = yb - uy * 5;
+  return `M${xa},${ya} L${hx},${hy} M${xb},${yb} L${hx - uy * 3},${hy + ux * 3} L${hx + uy * 3},${hy - ux * 3} Z`;
+};
+const arrows = [
+  ...[74, 174, 274, 474].map((x) => arrow(x, 58, x, 72)),
+  ...[130, 200, 250].map((y) => arrow(4, y, 18, y)),
+  ...[130, 200, 250].map((y) => arrow(x0 + W + 20, y, x0 + W + 6, y)),
+  ...[74, 174, 274, 374, 474].map((x) => arrow(x, y0 + H + 20, x, y0 + H + 7)),
+].join(' ');
+// the process chart
+const trA = hipTrace(A);
+const trB = hipTrace(B);
+const mid = (path: number[][], i: number) => Math.min(X((path[i][0] + path[i + 1][0]) / 2), chart.x1 - 56);
+const labs = (path: number[][], title: string) => {
+  const iH = path.findIndex((q, i) => i > 0 && q[2] > 0 && path[i + 1]?.[2] > 0);
+  const iA = path.findIndex((q, i) => i > 0 && q[1] > tHip && path[i + 1]?.[1] > tHip);
+  return { hx: mid(path, iH), ax: mid(path, iA), title };
+};
+const LA = labs(A, 'this part: HIP, then anneal');
+const LB = labs(B, 'the new part: anneal, then HIP');
+const yHip = Py(pHip);
+const yAnn = Ty(tAnneal);
+const tT = [0, 400, 800, 1200];
+const tP = [0, 40, 80, 120];
+const xc = (chart.x0 + chart.x1) / 2;
+const yLeg = y0 + H + 42;
+---
+
+<Explainer name="hip" title="Animation · what HIP closes, and what it does not" steps={steps}>
+  <svg viewBox="0 0 860 324" role="img" aria-labelledby="hip-desc">
+    <desc id="hip-desc">{desc}</desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the section and the argon around it -->
+    <path d={arrows} data-k="arIn" fill="var(--rd-blue)" stroke="var(--rd-blue)" stroke-width="1.4" {...attrs(S.arIn)}></path>
+    <path d={section} fill="var(--rd-steel)" fill-opacity="0.28" stroke="var(--rd-muted)"></path>
+    <text data-k="surfLab" x={x0} y="50" font-size="11.5" fill="var(--rd-muted)" {...attrs(S.surfLab)}>as-built surface</text>
+    <text data-k="openLab" x={x0 + W} y="50" font-size="11.5" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.openLab)}>pore open to the surface</text>
+    <line data-k="openLead" x1={ox + 52} y1="55" x2={ox + or + 2} y2={oy - or + 2} stroke="var(--rd-muted)" stroke-width="0.8" {...attrs(S.openLead)}></line>
+
+    <!-- the pores -->
+    <g data-k="pores" {...attrs(S.pores)}>
+      {gas.map((g, i) => (
+        <circle data-k={`g${i}`} cx={px(g.x)} cy={py(g.y)} fill="var(--rd-panel)" stroke-width="1.5" {...attrs(S[`g${i}`])}></circle>
+      ))}
+      {lof.map((_, i) => (
+        <path data-k={`l${i}`} fill="var(--rd-panel)" stroke-width="1.5" stroke-linejoin="round" {...attrs(S[`l${i}`])}></path>
+      ))}
+      <g data-k="ps" stroke-width="1.5" {...attrs(S.ps)}>
+        <circle cx={ox} cy={oy} r={or} fill="var(--rd-panel)"></circle>
+        <path d={crack} fill="none"></path>
+      </g>
+    </g>
+    <text data-k="gLab" y={py(gas[0].y) + 4} font-size="11.5" fill="var(--rd-ink)" class="halo" {...attrs(S.gLab)}>{S.gLab.text}</text>
+    <text x={px(gas[0].x)} y={py(gas[0].y) + 30} font-size="11" text-anchor="middle" fill="var(--rd-muted)">gas pore, argon</text>
+    <text x={px(lof[0].x)} y={py(lof[0].y) + 22} font-size="11" text-anchor="middle" fill="var(--rd-muted)">lack of fusion</text>
+
+    <!-- the CT scan, and the machining of the last step -->
+    <line data-k="scan" y1="62" y2={y0 + H + 4} stroke="var(--rd-ok)" stroke-width="2" {...attrs(S.scan)}></line>
+    <rect data-k="cutOff" x={x0 - 2} y="60" height={cutY - 60} fill="var(--rd-panel)" {...attrs(S.cutOff)}></rect>
+    <line data-k="cutLine" x1={x0} y1={cutY} y2={cutY} stroke="var(--rd-ink)" stroke-width="1.5" {...attrs(S.cutLine)}></line>
+    <g data-k="tool" {...attrs(S.tool)}>
+      <rect x={x0 - 6} y="66" width="12" height={cutY - 66} rx="2" fill="var(--rd-muted)" fill-opacity="0.85"></rect>
+      <path d={`M${x0 - 6},${cutY - 30} l12,-6 M${x0 - 6},${cutY - 16} l12,-6`} stroke="var(--rd-panel)" stroke-width="1.2"></path>
+    </g>
+    <text data-k="machLab" x={x0 + 6} y={cutY - 10} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.machLab)}>machined: the open pore is gone</text>
+
+    <!-- the scale, and what the CT sees -->
+    <path d={`M${x0},${yLeg - 4} v4 h40 v-4`} fill="none" stroke="var(--rd-ink)"></path>
+    <text x={x0 + 46} y={yLeg + 2} font-size="11" fill="var(--rd-muted)">100 µm</text>
+    <circle cx={x0 + 120} cy={yLeg - 2} r="4.5" fill="var(--rd-panel)" stroke="var(--rd-accent)" stroke-width="1.5"></circle>
+    <text x={x0 + 129} y={yLeg + 2} font-size="11" fill="var(--rd-muted)">seen by CT</text>
+    <circle cx={x0 + 216} cy={yLeg - 2} r="4.5" fill="var(--rd-panel)" stroke="var(--rd-muted)" stroke-width="1.5"></circle>
+    <text x={x0 + 225} y={yLeg + 2} font-size="11" fill="var(--rd-muted)">below the CT limit, {ct} µm</text>
+    <path d={arrow(x0 + 412, yLeg - 2, x0 + 428, yLeg - 2)} fill="var(--rd-blue)" stroke="var(--rd-blue)" stroke-width="1.4"></path>
+    <text x={x0 + 434} y={yLeg + 2} font-size="11" fill="var(--rd-muted)">argon</text>
+
+    <!-- the process: the temperature (solid) and the argon pressure (dashed) against time -->
+    <line x1={chart.x0} x2={chart.x0} y1={chart.y1} y2={chart.y0} stroke="var(--rd-muted)"></line>
+    <line x1={chart.x1} x2={chart.x1} y1={chart.y1} y2={chart.y0} stroke="var(--rd-muted)"></line>
+    <line x1={chart.x0} x2={chart.x1} y1={chart.y0} y2={chart.y0} stroke="var(--rd-muted)"></line>
+    {tT.map((t) => (
+      <g>
+        <line x1={chart.x0 - 4} x2={chart.x0} y1={Ty(t)} y2={Ty(t)} stroke="var(--rd-muted)"></line>
+        <text x={chart.x0 - 6} y={Ty(t) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{t}</text>
+      </g>
+    ))}
+    {tP.map((p) => (
+      <g>
+        <line x1={chart.x1} x2={chart.x1 + 4} y1={Py(p)} y2={Py(p)} stroke="var(--rd-muted)"></line>
+        <text x={chart.x1 + 6} y={Py(p) + 4} font-size="11" fill="var(--rd-muted)">{p}</text>
+      </g>
+    ))}
+    <text x={chart.x0} y={chart.y1 - 10} font-size="11" text-anchor="middle" fill="var(--rd-hot)">°C</text>
+    <text x={chart.x1} y={chart.y1 - 10} font-size="11" text-anchor="middle" fill="var(--rd-blue)">MPa</text>
+    <text x={xc} y={chart.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">time, not to scale</text>
+    <path data-k="tA" d={trA.T} fill="none" stroke="var(--rd-hot)" stroke-width="2" {...attrs(S.tA)}></path>
+    <path data-k="pA" d={trA.p} fill="none" stroke="var(--rd-blue)" stroke-width="2" stroke-dasharray="5 3" {...attrs(S.pA)}></path>
+    <path data-k="tB" d={trB.T} fill="none" stroke="var(--rd-hot)" stroke-width="2" {...attrs(S.tB)}></path>
+    <path data-k="pB" d={trB.p} fill="none" stroke="var(--rd-blue)" stroke-width="2" stroke-dasharray="5 3" {...attrs(S.pB)}></path>
+    <g data-k="lbA" font-size="11" text-anchor="middle" {...attrs(S.lbA)}>
+      <text x={LA.hx} y={yHip - 26} fill="var(--rd-ink)">HIP</text>
+      <text x={LA.hx} y={yHip - 14} fill="var(--rd-muted)">{tHip} °C, {pHip} MPa</text>
+      <text x={LA.ax} y={yAnn - 30} fill="var(--rd-ink)">anneal</text>
+      <text x={LA.ax} y={yAnn - 18} fill="var(--rd-muted)">{tAnneal} °C, vacuum</text>
+      <text x={xc} y={chart.y0 + 34} fill="var(--rd-ink)">{LA.title}</text>
+    </g>
+    <g data-k="lbB" font-size="11" text-anchor="middle" {...attrs(S.lbB)}>
+      <text x={LB.hx} y={yHip - 26} fill="var(--rd-ink)">HIP</text>
+      <text x={LB.hx} y={yHip - 14} fill="var(--rd-muted)">{tHip} °C, {pHip} MPa</text>
+      <text x={LB.ax} y={yAnn - 30} fill="var(--rd-ink)">anneal</text>
+      <text x={LB.ax} y={yAnn - 18} fill="var(--rd-muted)">{tAnneal} °C, vacuum</text>
+      <text x={xc} y={chart.y0 + 34} fill="var(--rd-ink)">{LB.title}</text>
+    </g>
+    <line data-k="cur" y2={chart.y0} stroke="var(--rd-muted)" stroke-dasharray="2 3" {...attrs(S.cur)}></line>
+    <circle data-k="dot" r="4" fill="var(--rd-hot)" {...attrs(S.dot)}></circle>
+  </svg>
+  <Fragment slot="caption">{caption}</Fragment>
+</Explainer>

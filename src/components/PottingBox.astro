@@ -1,0 +1,126 @@
+---
+// Animation: a soft potting that cannot shrink is not soft. The worked example of the silicone-and-pu page: a 6061-T6
+// junction box potted at 25 °C and cooled to −40 °C, with a silicone, an epoxy, the silicone filled to the lid, and the
+// silicone with an air space. State: potbox() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { POTBOX, potbox, potFree, potConfined, potTempAt, potPlot, pbPot, attrs } from '../lib/explainers';
+
+const S = potbox([1, 1, 1, 1]);
+const { tCure, tCold, aHousing, si, ep, strength, box, level, chart, thermo } = POTBOX;
+const { X, Ty } = potPlot;
+const f = (s: number) => (s < 0.1 ? s.toFixed(3) : s < 1 ? s.toFixed(2) : s < 20 ? s.toFixed(1) : s.toFixed(0));
+const deg = (t: number) => `${t < 0 ? '−' : ''}${Math.abs(t)} °C`;
+const fin = [potFree(si, tCold), potFree(ep, tCold), potConfined(si, tCold)];
+const t3 = potTempAt(strength[0]);
+const t10 = potTempAt(strength[1]);
+const e6 = (a: number) => +(a * 1e6).toFixed(1);
+const steps = [
+  {
+    ms: POTBOX.ms[0],
+    html: `<b>A soft potting with a free surface puts almost no load on the parts.</b> The junction box of the worked example is potted at ${tCure} °C in a 6061-T6 housing, then cooled to ${deg(tCold)}. The silicone shrinks much more than the aluminium: ${e6(si.cte)} against ${e6(aHousing)} × 10⁻⁶/K. Its top surface is free, so it sinks in the middle. The stress on the parts is E/(1 − ν)·Δα·ΔT, and E is only ${si.E} MPa: the stress is ${f(fin[0])} MPa.`,
+  },
+  {
+    ms: POTBOX.ms[1],
+    html: `<b>A rigid potting loads the parts.</b> The next unit is potted in an epoxy, with E of about ${ep.E} MPa and ${e6(ep.cte)} × 10⁻⁶/K. It shrinks less than the silicone, but it is ${ep.E / si.E} times stiffer. At ${deg(tCold)} it puts ${f(fin[1])} MPa on the parts, ${(fin[1] / fin[0]).toFixed(0)} times the load of the silicone. This can crack a glass diode or a solder joint. Use an epoxy only with stress-relief buffers on the parts.`,
+  },
+  {
+    ms: POTBOX.ms[2],
+    html: `<b>Filled to the lid, the silicone cannot shrink.</b> The same silicone fills the next box to the lid and bonds to all its walls. With no free surface it cannot change its volume, and the stress depends on the bulk modulus K, not on E: 3K·Δα·ΔT. Rubber is nearly incompressible: K is about ${si.K} MPa, ${si.K / si.E} times E. The tension gets to ${strength[0]} MPa at ${t3.toFixed(1)} °C, only ${(tCure - t3).toFixed(1)} °C below the cure. At ${t10.toFixed(1)} °C it is ${strength[1]} MPa, the top of the ${strength[0]}–${strength[1]} MPa that the silicone can carry. At ${deg(tCold)} it is ${f(fin[2])} MPa. The silicone tears inside and pulls away from the lid. <b>A confined rubber is not soft.</b>`,
+  },
+  {
+    ms: POTBOX.ms[3],
+    html: `<b>Give the potting room to shrink.</b> Fill the box to a level below the lid, and leave an air space. The silicone has a free surface again: at ${deg(tCold)} it sinks, and the stress on the parts is ${f(fin[0])} MPa. The air space also takes the expansion of the potting at the hot limit. Make sure that the potting still covers the parts at the cold limit.`,
+  },
+];
+const { x0, x1, yLid, yFloor, wall } = box;
+const a = x0 + wall;
+const b = x1 - wall;
+const lidY = yLid + wall;
+const housing = `M${x0},${lidY} V${yFloor} H${x1} V${lidY} H${b} V${yFloor - wall} H${a} V${lidY} Z`;
+const rowLab = ['silicone, free surface', 'epoxy, free surface', 'silicone, filled to the lid'];
+const rowCol = ['var(--rd-blue)', 'var(--rd-warn)', 'var(--rd-accent)'];
+const axisY = chart.rows[2] + chart.h + 10;
+const decades = [0.01, 0.1, 1, 10, 100];
+---
+
+<Explainer name="potbox" title="Animation · a confined rubber is not soft" steps={steps}>
+  <svg viewBox="0 0 860 306" role="img" aria-labelledby="pbx-desc">
+    <desc id="pbx-desc">
+      A section of an aluminium junction box with a lid, a circuit board, a glass diode and a chip, potted at
+      {' '}{tCure} degrees and cooled to minus 40 degrees, beside a bar chart of the stress on a log scale. A silicone
+      with a free surface sinks in the middle and puts {f(fin[0])} megapascals on the parts. An epoxy puts
+      {' '}{f(fin[1])} megapascals on the parts, and the glass diode cracks. The same silicone filled to the lid cannot
+      shrink: {f(fin[2])} megapascals of tension tears it and pulls it away from the lid. With an air space under the
+      lid, the silicone shrinks freely again.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the potting, the tension in it, and the parts -->
+    <path data-k="pot" {...attrs(S.pot)}></path>
+    <rect data-k="tens" x={a} y={lidY} width={b - a} height={yFloor - wall - lidY} fill="var(--rd-accent)" {...attrs(S.tens)}></rect>
+    <text data-k="airLab" x={(a + b) / 2} y="132" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.airLab)}>{S.airLab.text}</text>
+    <text data-k="potLab" x="350" y="214" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo" {...attrs(S.potLab)}>{S.potLab.text}</text>
+    <ellipse data-k="glow" cx="182" cy="236" rx="36" ry="17" fill="var(--rd-accent)" {...attrs(S.glow)}></ellipse>
+    <rect x="122" y="246" width="252" height="8" fill="var(--rd-ok)" fill-opacity="0.55" stroke="var(--rd-ok)"></rect>
+    <path d="M128,254 h6 V282 h-6 Z M362,254 h6 V282 h-6 Z" fill="var(--rd-steel)"></path>
+    <path d="M160,236 H152 V246 M204,236 H212 V246" fill="none" stroke="var(--rd-steel)" stroke-width="1.6"></path>
+    <path d="M148,246 a4,3.5 0 0 1 8,0 Z M208,246 a4,3.5 0 0 1 8,0 Z" fill="var(--rd-steel)"></path>
+    <rect x="160" y="230" width="44" height="12" rx="5" fill="var(--rd-panel2)" stroke="var(--rd-ink)"></rect>
+    <rect x="193" y="230" width="4" height="12" fill="var(--rd-ink)"></rect>
+    <path data-k="crk" d="M176,230 L181,234 L177,237 L183,242" fill="none" stroke="var(--rd-accent)" stroke-width="1.6" {...attrs(S.crk)}></path>
+    <path d="M268,242 v4 M280,242 v4 M292,242 v4 M304,242 v4 M316,242 v4" stroke="var(--rd-steel)" stroke-width="2"></path>
+    <rect x="262" y="228" width="60" height="14" rx="1.5" fill="var(--rd-ink)" fill-opacity="0.75"></rect>
+
+    <!-- the tears of the confined silicone: voids inside, and a gap under the lid -->
+    <ellipse data-k="v0" cx="306" cy="164" fill="var(--rd-panel)" stroke="var(--rd-accent)" {...attrs(S.v0)}></ellipse>
+    <ellipse data-k="v1" cx="204" cy="188" fill="var(--rd-panel)" stroke="var(--rd-accent)" {...attrs(S.v1)}></ellipse>
+    <rect data-k="peel" x={a} y={lidY} width={b - a} fill="var(--rd-panel)" {...attrs(S.peel)}></rect>
+    <text data-k="tearLab" x={(a + b) / 2} y="134" font-size="11.5" text-anchor="middle" fill="var(--rd-accent)" class="halo" {...attrs(S.tearLab)}>it tears: voids, and a gap at the lid</text>
+
+    <!-- the housing and its lid -->
+    <path d={housing} fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-muted)"></path>
+    <rect x={x0 - 6} y={yLid} width={x1 - x0 + 12} height={wall} fill="var(--rd-steel)" fill-opacity="0.5" stroke="var(--rd-muted)"></rect>
+    <path d={`M${x0 + 2},${yLid - 6} h10 v6 h-10 Z M${x1 - 12},${yLid - 6} h10 v6 h-10 Z`} fill="var(--rd-ink)"></path>
+    <text x={x0 - 12} y={yLid + 10} font-size="11" text-anchor="end" fill="var(--rd-muted)">lid</text>
+    <text x={x0 - 12} y="240" font-size="11" text-anchor="end" fill="var(--rd-muted)">glass diode</text>
+    <line x1={x0 - 8} x2="156" y1="236" y2="236" stroke="var(--rd-muted)" stroke-width="0.8" stroke-dasharray="2 2"></line>
+    <text x={x0 - 12} y={yFloor - 2} font-size="11" text-anchor="end" fill="var(--rd-muted)">6061 housing</text>
+    <line data-k="lvl" x1={a} x2={b} y1={level} y2={level} stroke="var(--rd-muted)" stroke-width="0.8" stroke-dasharray="3 3" {...attrs(S.lvl)}></line>
+
+    <!-- the thermometer -->
+    <rect x={thermo.x - 4} y={thermo.y1 - 4} width="8" height={thermo.y0 - thermo.y1 + 8} rx="4" fill="none" stroke="var(--rd-muted)"></rect>
+    <circle cx={thermo.x} cy={thermo.y0 + 8} r="7" fill="var(--rd-accent)"></circle>
+    <rect data-k="merc" x={thermo.x - 2} width="4" fill="var(--rd-accent)" {...attrs(S.merc)}></rect>
+    {[tCure, tCold].map((t) => (
+      <g>
+        <line x1={thermo.x + 5} x2={thermo.x + 9} y1={Ty(t)} y2={Ty(t)} stroke="var(--rd-muted)"></line>
+        <text x={thermo.x + 12} y={Ty(t) + 4} font-size="11" fill="var(--rd-muted)">{deg(t)}</text>
+      </g>
+    ))}
+
+    <!-- the stress, on a log scale -->
+    <rect x={X(strength[0])} y={chart.rows[0] - 18} width={X(strength[1]) - X(strength[0])} height={axisY - chart.rows[0] + 18} fill="var(--rd-ok)" fill-opacity="0.14"></rect>
+    <text x={(X(strength[0]) + X(strength[1])) / 2} y={chart.rows[0] - 24} font-size="11" text-anchor="middle" fill="var(--rd-ok)">silicone can carry {strength[0]}–{strength[1]} MPa</text>
+    {rowLab.map((l, i) => (
+      <g>
+        <text data-k={`rl${i}`} x={chart.x0} y={chart.rows[i] - 7} font-size="11.5" {...attrs(S[`rl${i}`])}>{l}</text>
+        <rect data-k={`b${i}`} x={chart.x0} y={chart.rows[i]} height={chart.h} fill={rowCol[i]} fill-opacity="0.75" {...attrs(S[`b${i}`])}></rect>
+        <text data-k={`bv${i}`} y={chart.rows[i] + 12} font-size="11.5" fill="var(--rd-ink)" {...attrs(S[`bv${i}`])}>{S[`bv${i}`].text}</text>
+      </g>
+    ))}
+    <line x1={chart.x0} x2={chart.x1} y1={axisY} y2={axisY} stroke="var(--rd-muted)"></line>
+    {decades.map((v) => (
+      <g>
+        <line x1={X(v)} x2={X(v)} y1={axisY} y2={axisY + 4} stroke="var(--rd-muted)"></line>
+        <text x={X(v)} y={axisY + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    <text x={(chart.x0 + chart.x1) / 2} y={axisY + 32} font-size="11" text-anchor="middle" fill="var(--rd-muted)">stress, MPa (log scale)</text>
+  </svg>
+  <Fragment slot="caption">
+    The worked example of this page. The cold limit of {deg(tCold)} is for this example only. As in the calculator, the
+    housing is taken as rigid and the bond as perfect. The shrinkage and the voids are drawn larger.
+  </Fragment>
+</Explainer>
