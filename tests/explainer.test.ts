@@ -36,6 +36,10 @@ import { SLIP, POTBOX, HIP, slip, potbox, hip, slipModel, slipMS, slipJoin, potF
 import { tubeStiffness, axialGrowth, mismatchForce } from '../src/lib/loadpath.ts';
 import { elastomer, pottingStress } from '../src/lib/elastomers.ts';
 import { material } from '../src/lib/materials.ts';
+import { SETTLE, ALMEN, FLIM, settle, almen, flimit, settleModel, settleKb, settleKm, settlePreload, settleTri } from '../src/lib/explainers.ts';
+import { almenArc, almenCover, almenDentCount, almenStrip, flimModel, flimC2, flimT } from '../src/lib/explainers.ts';
+import { metricThread } from '../src/lib/bolts.ts';
+import { grms, sdofResponse, trans2 } from '../src/lib/vibration.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -93,6 +97,9 @@ const MS = {
   slip: SLIP.ms,
   potbox: POTBOX.ms,
   hip: HIP.ms,
+  settle: SETTLE.ms,
+  almen: ALMEN.ms,
+  flimit: FLIM.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -150,6 +157,9 @@ const FILES = {
   slip: 'SkirtSlip',
   potbox: 'PottingBox',
   hip: 'HipPores',
+  settle: 'BoltSettle',
+  almen: 'AlmenStrip',
+  flimit: 'ForceLimit',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1535,4 +1545,119 @@ test('hip: HIP shrinks the 53 µm pore to 4.5 µm, a hotter anneal grows it to 1
   assert.equal(end.ps.stroke, 'var(--rd-muted)');
   assert.equal(num(end.tB.opacity), 1);
   assert.equal(num(end.tA.opacity), 0);
+});
+
+test('settle: 11 µm of embedding takes 3.4 kN from the closure, 21.6 % from a short M6, and the margin to +0.32', () => {
+  // the copied formulas are those of the bolts library
+  SETTLE.joints.forEach((j) => {
+    const t = metricThread(`M${j.d}`, j.d, j.P);
+    assert.ok(Math.abs(settleKb(j) - boltStiffness(t, SETTLE.E, j.grip, j.shank)) < 1e-6);
+    assert.ok(Math.abs(settleKm(j) - memberStiffness(j.d, j.dw, j.grip, SETTLE.E)) < 1e-6);
+    assert.ok(Math.abs(settlePreload(j) - torquePreload(1000 * j.T, t, SETTLE.mu, SETTLE.mu, j.dw, j.dh).F) < 1e-6);
+  });
+  // VDI 2230 table 5, Rz 10 to 40 µm, axial load: 3 µm in the thread, under the head and under the nut, 2 µm inside
+  const M = settleModel();
+  assert.equal(M.fz, 11);
+  const [lng, c, m6] = M.joints;
+  // the closure is that of the worked example and of the torque animation
+  assert.equal((c.F / 1000).toFixed(1), '36.5');
+  assert.deepEqual([c.kb, c.km].map((k) => (k / 1000).toFixed(0)), ['362', '2097']);
+  assert.ok(Math.abs(M.phi - TORQ.phi) < 1e-4);
+  assert.equal(M.msBefore.toFixed(2), torqModel().msSep.toFixed(2));
+  // the loss is a length: the same 11 µm takes a larger share of a shorter joint
+  assert.ok(Math.abs(c.loss - ((M.fz / 1000) * c.kb * c.km) / (c.kb + c.km)) < 1e-9);
+  assert.deepEqual([lng, c, m6].map((j) => (100 * j.share).toFixed(1)), ['4.7', '9.3', '21.6']);
+  assert.deepEqual([lng, c, m6].map((j) => j.stretch.toFixed(0)), ['234', '118', '51']);
+  assert.deepEqual([(c.loss / 1000).toFixed(1), ((M.lo - c.loss) / 1000).toFixed(1), M.msAfter.toFixed(2)], ['3.4', '24.0', '0.32']);
+  // the joint diagram: the foot of the line of the parts moves back by the settling
+  const before = settleTri(1, c.F);
+  const after = settleTri(1, c.F - c.loss);
+  assert.ok(Math.abs(before.fx - after.fx - M.fz * SETTLE.dia.sx) < 1e-9);
+  // the magnified face: apart at the start, then more and more high points cut flat on the contact line
+  const flat = (d: string) => [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].filter((m) => Number(m[2]) === SETTLE.rough.yc).length;
+  assert.deepEqual([settle([0, 0, 0, 0]), settle([1, 0, 0, 0]), settle([1, 1, 1, 1])].map((q) => flat(q.rU.d)), [0, 4, 8]);
+  const page = readFileSync(new URL('../src/content/docs/joints/bolted-joints.mdx', import.meta.url), 'utf8');
+  for (const t of ['## Embedding', '$F_Z = 3.4$ kN', '**+0.32**', '21.6%', '<BoltSettle />']) assert.ok(page.includes(t), t);
+  const rd = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].map((p) => settle(p).rd.text);
+  assert.deepEqual(rd, [
+    '60 N·m · 36.5 kN · stretch 101 + 17 µm',
+    '11 µm settled · 33.1 kN · −3.4 kN, 9.3 %',
+    'M6, 8 mm grip: 11 of 51 µm · −2.6 kN, 21.6 %',
+    'closure: minimum preload 24.0 kN · separation MS +0.32',
+  ]);
+  const end = settle([1, 1, 1, 1]);
+  assert.equal(num(end.bud.opacity), 1);
+  assert.ok(Math.abs(num(end.budC.width) - (c.loss * SETTLE.bud.s) / 1000) < 0.01);
+  assert.equal(num(settle([1, 1, 0.5, 0]).pull.opacity), 0, 'the load pulses only in step 2');
+});
+
+test('almen: the strip saturates at T = 8 s, twice the time adds 10 %, and the part is only 79 % covered at T', () => {
+  const { T, times, c98, strip, span, bow } = ALMEN;
+  // SAE J443: T is the earliest time at which twice the time adds no more than 10 %
+  assert.equal(almenArc(T).toFixed(3), '0.250');
+  assert.ok(Math.abs(almenArc(2 * T) / almenArc(T) - 1.1) < 1e-12);
+  assert.ok(almenArc(1.8 * T) / almenArc(0.9 * T) > 1.1);
+  assert.deepEqual(times.map((t) => almenArc(t).toFixed(3)), ['0.122', '0.190', '0.250', '0.275', '0.278']);
+  // the bowed strip is a parabola that touches the line of the balls 31.75 mm apart, and rises h at the centre
+  const h = almenArc(times[1]);
+  const [p0, pc, p1] = [...almenStrip(h).matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const yAt = (tt: number) => (1 - tt) ** 2 * p0[1] + 2 * tt * (1 - tt) * pc[1] + tt ** 2 * p1[1];
+  assert.ok(Math.abs(yAt(0.5 - span / strip.len / 2) - strip.y) < 0.02 && Math.abs(yAt(0.5 + span / strip.len / 2) - strip.y) < 0.02);
+  assert.ok(Math.abs(yAt(0.5) - (strip.y - h * bow)) < 0.02);
+  // the coverage of the part, and the dents of the patch that follow it
+  assert.deepEqual([4, T, c98].map((t) => (100 * almenCover(t)).toFixed(0)), ['54', '79', '98']);
+  assert.deepEqual([4, T, c98].map(almenDentCount), [24, 48, ALMEN.patch.n]);
+  const page = readFileSync(new URL('../src/content/docs/materials/residual-stress.mdx', import.meta.url), 'utf8');
+  for (const t of ['## Shot peening: intensity and coverage', '0.25 mm A', 'approximately 98% dented', 'Saturation is not coverage.', 'SAE J2277', '<AlmenStrip />']) assert.ok(page.includes(t), t);
+  const rd = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].map((p) => almen(p).rd.text);
+  assert.deepEqual(rd, [
+    '4 s of shot · the strip is held flat',
+    'arc height 0.190 mm after 4 s',
+    'T = 8 s: 0.25 mm A · twice the time: 0.275 mm (+10 %)',
+    'the part: 79 % covered at 8 s, 98 % at 20 s',
+  ]);
+  // the strip is flat while it is held, and the screws go before it bows
+  assert.equal(almen([1, 0, 0, 0]).strip.d, almenStrip(0));
+  const end = almen([1, 1, 1, 1]);
+  assert.equal(num(end.left.opacity), 0);
+  assert.deepEqual([end.patch, end.note, end.tline, end.cv8, end.cv20].map((q) => num(q.opacity)), [1, 1, 1, 1, 1]);
+  assert.ok([0, 1, 2, 3, 4].every((i) => num(end[`pt${i}`].opacity) === 1));
+});
+
+test('flimit: the hard mount puts 13.5 dB more force on the unit than flight, and force limiting notches 13.5 dB', () => {
+  const M = flimModel();
+  // the unit and the profile of the worked example: the calculator's exact integral, 9.66 g and 1137 N at 3σ
+  for (const f of [60, 120, 149.6, 150, 205, 400]) {
+    const t = flimT(f);
+    assert.ok(Math.abs(t[0] ** 2 + t[1] ** 2 - trans2(f, FLIM.f0, FLIM.Q)) < 1e-9);
+  }
+  assert.equal(grms(FLIM.spec).toFixed(2), '6.79');
+  assert.ok(Math.abs(M.g.test - sdofResponse(FLIM.spec, FLIM.f0, FLIM.Q).grms) < 0.002);
+  assert.deepEqual([M.g.test.toFixed(2), (3 * M.rms.test).toFixed(0), M.ms.test.toFixed(2)], ['9.66', '1137', '0.41']);
+  // NASA-HDBK-7004C appendix B: C² for m2/m1 = 0.4 and Q = 10, against the force at the lower coupled mode
+  assert.equal(M.c2.toFixed(2), '4.57');
+  assert.ok(flimC2(0.1, 10) > flimC2(0.4, 10) && flimC2(0.4, 10) > flimC2(1, 10), 'a heavier unit on its mount gets a lower C²');
+  assert.ok(Math.abs(M.fn.limit(M.peakFlight.f) / M.peakFlight.F - 1) < 0.02, 'the limit is at the flight peak');
+  // in flight the skirt dips 31 dB at the resonance of the unit, with two coupled modes in its place
+  assert.deepEqual([M.dip.db.toFixed(0), M.modes.map((f) => f.toFixed(0)).join(' ')], ['31', '110 205']);
+  assert.ok(Math.abs(Math.max(M.fn.acc(M.modes[0]), M.fn.acc(M.modes[1])) - 0.04) < 1e-4, 'the specification envelopes the flight peaks');
+  // the over-test, the notch and the result
+  assert.equal((10 * Math.log10(M.peakTest.F / M.peakFlight.F)).toFixed(1), '13.5');
+  assert.deepEqual([M.notch.db.toFixed(1), M.g.lim.toFixed(2), (3 * M.rms.lim).toFixed(0), (3 * M.rms.flight).toFixed(0), M.ms.lim.toFixed(2)], ['13.5', '4.67', '550', '184', '1.91']);
+  // NASA-HDBK-7004C 6.3: at least 6 dB of resonance after the notch, and no counsel needed below 14 dB
+  assert.ok(10 * Math.log10(FLIM.Q ** 2 + 1) - M.notch.db >= 6 && M.notch.db <= 14);
+  const page = readFileSync(new URL('../src/content/docs/verify/random-vibration.mdx', import.meta.url), 'utf8');
+  for (const t of ['## Force-limited testing', '$C^2 = 4.57$', 'from 9.66 to 4.67 g rms', 'Flight gives 184 N', 'NASA-HDBK-7004C', '<ForceLimit />']) assert.ok(page.includes(t), t);
+  const rd = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].map((p) => flimit(p).rd.text);
+  assert.deepEqual(rd, [
+    'hard mount: unit 9.66 g rms · 3σ force 1137 N',
+    'flight: the skirt dips 31 dB at 150 Hz · unit 1.57 g rms',
+    'peak force PSD: 6232 against 279 N²/Hz · ×22',
+    'force limited: 13.5 dB notch · unit 4.67 g rms · 3σ 550 N',
+  ]);
+  // the drawings stand still at the end of each step, and the curves of each step are shown in full
+  const end = flimit([1, 1, 1, 1]);
+  assert.equal(end.tUnit.transform, 'translate(0 0)');
+  assert.deepEqual([end.c1w, end.c2w, end.c4w].map((q) => num(q.width)), [FLIM.px.w, FLIM.px.w, FLIM.px.w]);
+  assert.equal(num(flimit([1, 0, 0, 0]).c2w.width), 0);
 });

@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import ResidualProfiles from '../../../components/ResidualProfiles.astro';
 import ResidualCalc from '../../../components/ResidualCalc.astro';
 import QuenchStress from '../../../components/QuenchStress.astro';
+import AlmenStrip from '../../../components/AlmenStrip.astro';
 
 <div class="glance">
   <div><b>In one line</b>Residual stress is the stress in a part that has no load on it. The drawing does not show it, it can be as large as yield, and it adds to each service stress.</div>
@@ -151,7 +152,8 @@ at zero pressure.
 | Slitting, ring-core, deep-hole drilling | Through thickness | Partly or no | Strain released by a cut or core |
 | Barkhausen noise, temper etch | Surface | Yes | Screening for grinding burns, not values |
 
-Almen strips control the shot-peening intensity (SAE J442 and J443). They measure the process, not the part. Each
+Almen strips control the shot-peening intensity (SAE J442 and J443). They measure the process, not the part (see
+[Shot peening: intensity and coverage](#shot-peening-intensity-and-coverage)). Each
 measurement gives an average over its own gauge volume. Steep gradients near the surface or a weld need a method that
 is applicable to them.
 
@@ -173,6 +175,27 @@ is applicable to them.
 - **Put compression where cracks start.** Use shot peening, laser peening, deep rolling, threads rolled after heat
   treatment, and cold-expanded holes. Peen after the last machining operation. Check at temperature, because peened
   layers relax when hot.
+
+## Shot peening: intensity and coverage
+
+A peened layer needs two numbers, and each one has its own check.
+
+- **Intensity** is how hard the shot stream hits. It is measured on an Almen strip, not on the part. The A strip
+  (SAE J442) is hardened SAE 1070 steel, 76.2 × 19.05 × 1.29 mm. It is held flat on a holder and peened on one face.
+  When it is released, the peened face has stretched, so the strip bows. A gauge measures the arc height over four
+  balls. Strips peened for longer and longer times give the saturation curve. The saturation time T is the first time
+  at which twice the time adds no more than 10% to the arc height (SAE J443, and SAE J2597 for the curve fit by
+  computer). The arc height at T is the intensity, for example 0.25 mm A. The letter is the strip type.
+- **Coverage** is the fraction of the part surface that has dents. It is measured on the part, with a magnifier or a
+  tracer dye (SAE J2277). The dents fall at random, so the last bare areas take the longest time to cover. Thus full
+  (100%) coverage is approximately 98% dented, and 200% is twice the time to 100%.
+
+Saturation is not coverage. Saturation is a property of the strip at that intensity. Coverage is a property of the
+part: a part harder than the strip dents less and takes longer to cover, and a softer part covers faster. In the
+animation (for illustration only), the strip is saturated at 8 s, but the part is only 79% covered at 8 s and needs
+20 s. Thus the drawing gives the intensity and the coverage, and the coverage is checked on the part.
+
+<AlmenStrip />
 
 ## Calculator
 
@@ -230,7 +253,8 @@ The starting values in each tab of the calculator are the values of this example
 - **Stress relief.** Heat treatment after welding, forming or straightening, with the temperature and time of the
   material specification. Also tell if straightening or repair welding is permitted.
 - **Shot peening.** Areas and masking, intensity (Almen), coverage and media to the applicable specification (for
-  example SAE AMS 2430). Peening must follow the last machining operation.
+  example SAE AMS 2430). Peening must follow the last machining operation. Coverage is checked on the part, not on the
+  strip.
 - **Grinding.** Inspection for grinding burns on high-strength steel, and limits on stock removal.
 - **Thread rolling after heat treatment** for fatigue-critical fasteners. See [Threads](../../joints/threads/).
 - **Stress-relieved tempers** (T651, T7351) for aluminium parts machined from thick stock.
@@ -248,7 +272,10 @@ The starting values in each tab of the calculator are the values of this example
 - BS 7910, *Guide to methods for assessing the acceptability of flaws in metallic structures*; API 579-1/ASME FFS-1,
   *Fitness-For-Service*.
 - ASTM E837 (hole drilling); EN 15305 (X-ray diffraction); ISO 21432 (neutron diffraction).
-- SAE AMS 2430, *Shot peening*; SAE J442 and J443, Almen strips.
+- SAE AMS 2430, *Shot peening*.
+- SAE J442, *Test Strip, Holder, and Gage for Shot Peening*; SAE J443, *Procedures for Using Standard Shot Peening
+  Almen Test Strip*; SAE J2597, *Computer Generated Shot Peening Saturation Curves*; SAE J2277, *Shot Peening Coverage
+  Determination*.
 - ANSI/AIAA S-081, *Space Systems — Composite Overwrapped Pressure Vessels* (liner autofrettage).
 
 <Aside type="note">

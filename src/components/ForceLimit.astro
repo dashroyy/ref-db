@@ -1,0 +1,207 @@
+---
+// Animation: a hard-mounted unit is over-tested at its resonance, and force limiting takes that out. The 4 kg unit of
+// the worked example on a shaker and on a flexible skirt in flight, with the acceleration at the interface and the
+// force on the unit (NASA-HDBK-7004C). State: flimit() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { FLIM, flimit, flimModel, flimPath, flimPlot, attrs } from '../lib/explainers';
+
+const S = flimit([1, 1, 1, 1]);
+const M = flimModel();
+const { m1, m2, f0, f1, Q, Q1, px, pa, pf, test: TS, flight: FS } = FLIM;
+const { X, Ya, Yf } = flimPlot;
+const { fn } = M;
+const db = (v: number) => (10 * Math.log10(v)).toFixed(1);
+const ratio = M.peakTest.F / M.peakFlight.F;
+const F3 = (3 * M.rms.test).toFixed(0);
+const F3lim = (3 * M.rms.lim).toFixed(0);
+const steps = [
+  {
+    ms: FLIM.ms[0],
+    html: `<b>On a shaker, the unit cannot push the base back.</b> The shaker holds the acceleration at the interface to the specification at every frequency: here the ${M.grms.spec.toFixed(2)} Grms profile of this page. At ${f0} Hz the unit resonates on its bracket (Q = ${Q}), and the force PSD at its base is Q² + 1 = ${Q * Q + 1} times that of a rigid ${m2} kg mass. The unit gets ${M.g.test.toFixed(2)} g rms, and the 3σ force on the bracket is ${F3} N.`,
+  },
+  {
+    ms: FLIM.ms[1],
+    html: `<b>In flight, the unit pushes the skirt back.</b> The skirt that carries the unit is not rigid: here ${m1} kg at ${f1} Hz, for illustration only. At the resonance of the unit, the force of the unit moves the skirt against the input, as in a vibration absorber. The acceleration at the interface falls ${M.dip.db.toFixed(0)} dB below the specification at ${f0} Hz, and two coupled modes, at ${M.modes[0].toFixed(0)} and ${M.modes[1].toFixed(0)} Hz, take the place of the resonance. The specification envelopes their peaks, so it does not have the dip. The unit gets ${M.g.flight.toFixed(2)} g rms.`,
+  },
+  {
+    ms: FLIM.ms[2],
+    html: `<b>At the resonance, the test is ${db(ratio)} dB over flight.</b> The peak force PSD is ${M.peakTest.F.toFixed(0)} N²/Hz on the shaker and ${M.peakFlight.F.toFixed(0)} N²/Hz in flight: ${ratio.toFixed(0)} times. A hard-mounted test loads the bracket and the unit at their resonance with a force that flight does not make. This over-test is not a margin: it can fail a good unit, or make a bracket heavier than it needs to be.`,
+  },
+  {
+    ms: FLIM.ms[3],
+    html: `<b>Measure the force at the base, and limit it.</b> Piezoelectric force gauges between the unit and the shaker measure the force. The limit is C²M<sub>0</sub>² times the specification up to ${f0} Hz, and it falls as (${f0}/f)² above (NASA-HDBK-7004C). C² = ${M.c2.toFixed(2)} comes from the mass ratio of the unit and the skirt, ${m2 / m1}. The controller notches the input ${M.notch.db.toFixed(1)} dB at ${f0} Hz: the unit gets ${M.g.lim.toFixed(2)} g rms, and the 3σ force falls from ${F3} to ${F3lim} N. Agree the limit and C² with the programme before the test.`,
+  },
+];
+// the charts
+const xR = px.x0 + px.w;
+const yA0 = pa.y0 + 4 * pa.dec; // the bottom of the acceleration chart
+const yF0 = pf.y0 + 5 * pf.dec; // the bottom of the force chart
+const grid = [100, 200].map((f) => X(f));
+const fTicks = [50, 100, 150, 200, 500];
+const aTicks = [
+  { v: 0.1, t: '0.1' },
+  { v: 1e-3, t: '10⁻³' },
+  { v: 1e-5, t: '10⁻⁵' },
+];
+const fTicksY = [
+  { v: 1e4, t: '10⁴' },
+  { v: 100, t: '100' },
+  { v: 1, t: '1' },
+];
+const paths = {
+  spec: flimPath(fn.spec, Ya),
+  acc: flimPath(fn.acc, Ya),
+  notched: flimPath(fn.notched, Ya),
+  test: flimPath(fn.test, Yf),
+  flight: flimPath(fn.flight, Yf),
+  limit: flimPath(fn.limit, Yf),
+  lim: flimPath(fn.lim, Yf),
+};
+// the comparison at the resonance
+const xb = X(f0) + 12;
+const yT = Yf(M.peakTest.F);
+const yFl = Yf(M.peakFlight.F);
+const yS = Ya(fn.spec(M.dip.f));
+const yD = Ya(fn.acc(M.dip.f));
+// the drawings
+const unit = (x: number, y: number) => `M${x - 30},${y} h60 v40 h-60 Z`;
+---
+
+<Explainer name="flimit" title="Animation · force limiting: the shaker over-tests at the resonance" steps={steps}>
+  <svg viewBox="0 0 860 340" role="img" aria-labelledby="flt-desc">
+    <desc id="flt-desc">
+      Left: a {m2} kilogram unit on a spring bracket on a shaker table, and the same unit on a flexible skirt in flight.
+      Right: the acceleration at the interface and the force on the unit, against frequency from 50 to 500 hertz. On the
+      shaker the interface follows the specification, and the force on the unit peaks at {M.peakTest.F.toFixed(0)} newtons
+      squared per hertz at {f0} hertz, the resonance of the unit. In flight the interface acceleration dips
+      {' '}{M.dip.db.toFixed(0)} decibels at {f0} hertz, and the force peaks at only {M.peakFlight.F.toFixed(0)} at {M.peakFlight.f.toFixed(0)} hertz.
+      With force gauges and a force limit with C squared of {M.c2.toFixed(2)}, the input is notched
+      {' '}{M.notch.db.toFixed(1)} decibels, and the response of the unit falls from {M.g.test.toFixed(2)} to {M.g.lim.toFixed(2)} g rms.
+    </desc>
+    <defs>
+      <clipPath id="flt-c1"><rect data-k="c1w" x={px.x0} y="40" height="290" {...attrs(S.c1w)}></rect></clipPath>
+      <clipPath id="flt-c2"><rect data-k="c2w" x={px.x0} y="40" height="290" {...attrs(S.c2w)}></rect></clipPath>
+      <clipPath id="flt-c4"><rect data-k="c4w" x={px.x0} y="40" height="290" {...attrs(S.c4w)}></rect></clipPath>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the legend -->
+    <g data-k="lgT" {...attrs(S.lgT)}>
+      <line x1="24" x2="46" y1="52" y2="52" stroke="var(--rd-accent)" stroke-width="2.5"></line>
+      <text x="52" y="56" font-size="11.5" fill="var(--rd-ink)">hard-mounted test</text>
+    </g>
+    <g data-k="lgF" {...attrs(S.lgF)}>
+      <line x1="24" x2="46" y1="70" y2="70" stroke="var(--rd-blue)" stroke-width="2.5"></line>
+      <text x="52" y="74" font-size="11.5" fill="var(--rd-ink)">flight, on the skirt</text>
+    </g>
+    <g data-k="lgL" {...attrs(S.lgL)}>
+      <line x1="24" x2="46" y1="88" y2="88" stroke="var(--rd-warn)" stroke-width="2" stroke-dasharray="5 3"></line>
+      <text x="52" y="92" font-size="11.5" fill="var(--rd-ink)">force limit, C² = {M.c2.toFixed(2)}</text>
+      <line x1="24" x2="46" y1="106" y2="106" stroke="var(--rd-ok)" stroke-width="2.5"></line>
+      <text x="52" y="110" font-size="11.5" fill="var(--rd-ink)">force-limited test</text>
+    </g>
+
+    <!-- the shaker test -->
+    <text x={TS.x} y="146" font-size="12" text-anchor="middle" fill="var(--rd-ink)">shaker test</text>
+    <rect x={TS.x - 50} y="284" width="100" height="32" fill="var(--rd-panel2)" stroke="var(--rd-muted)"></rect>
+    <text x={TS.x} y="304" font-size="11" text-anchor="middle" fill="var(--rd-muted)">shaker</text>
+    <g data-k="tTbl" {...attrs(S.tTbl)}>
+      <rect x={TS.x - 45} y="274" width="90" height="10" fill="var(--rd-steel)" stroke="var(--rd-muted)"></rect>
+      <rect x={TS.x - 25} y="262" width="50" height="12" fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-muted)"></rect>
+      <g data-k="gaugeF" fill="var(--rd-ok)" {...attrs(S.gaugeF)}>
+        <rect x={TS.x - 23} y="263" width="16" height="10" rx="2"></rect>
+        <rect x={TS.x + 7} y="263" width="16" height="10" rx="2"></rect>
+      </g>
+      <rect x={TS.x - 20} y={TS.base} width="40" height="10" fill="var(--rd-steel)" stroke="var(--rd-muted)"></rect>
+    </g>
+    <path data-k="tSpr" fill="none" stroke="var(--rd-ink)" stroke-width="1.5" {...attrs(S.tSpr)}></path>
+    <g data-k="tUnit" {...attrs(S.tUnit)}>
+      <path d={unit(TS.x, TS.unit)} fill="var(--rd-panel2)" stroke="var(--rd-ink)"></path>
+      <text x={TS.x} y={TS.unit + 25} font-size="12" text-anchor="middle" fill="var(--rd-ink)">{m2} kg</text>
+    </g>
+    <g data-k="gaugeL" {...attrs(S.gaugeL)}>
+      <text x="20" y="262" font-size="11" fill="var(--rd-ok)">force</text>
+      <text x="20" y="275" font-size="11" fill="var(--rd-ok)">gauges</text>
+      <line x1="58" x2={TS.x - 25} y1="268" y2="268" stroke="var(--rd-ok)"></line>
+    </g>
+
+    <!-- the flight -->
+    <text x={FS.x} y="146" font-size="12" text-anchor="middle" fill="var(--rd-ink)">flight</text>
+    <rect x={FS.x - 60} y={FS.base} width="120" height="20" fill="var(--rd-panel2)" stroke="var(--rd-muted)"></rect>
+    <text x={FS.x} y={FS.base + 14} font-size="11" text-anchor="middle" fill="var(--rd-muted)">vehicle</text>
+    <path data-k="fSpr1" fill="none" stroke="var(--rd-ink)" stroke-width="1.5" {...attrs(S.fSpr1)}></path>
+    <g data-k="fSk" {...attrs(S.fSk)}>
+      <rect x={FS.x - 45} y={FS.skirt} width="90" height="16" fill="var(--rd-panel2)" stroke="var(--rd-blue)"></rect>
+      <text x={FS.x} y={FS.skirt + 12} font-size="10.5" text-anchor="middle" fill="var(--rd-blue)">skirt, {m1} kg</text>
+    </g>
+    <path data-k="fSpr2" fill="none" stroke="var(--rd-ink)" stroke-width="1.5" {...attrs(S.fSpr2)}></path>
+    <g data-k="fUnit" {...attrs(S.fUnit)}>
+      <path d={unit(FS.x, FS.unit)} fill="var(--rd-panel2)" stroke="var(--rd-ink)"></path>
+      <text x={FS.x} y={FS.unit + 25} font-size="12" text-anchor="middle" fill="var(--rd-ink)">{m2} kg</text>
+    </g>
+
+    <!-- the charts: acceleration at the interface (top) and force on the unit (bottom) -->
+    <text x={px.x0} y="48" font-size="11.5" fill="var(--rd-muted)">acceleration at the interface, g²/Hz</text>
+    <text x={px.x0} y={pf.y0 - 10} font-size="11.5" fill="var(--rd-muted)">force on the unit, N²/Hz</text>
+    {[0, 1, 2, 3, 4].map((i) => (
+      <line x1={px.x0} x2={xR} y1={pa.y0 + i * pa.dec} y2={pa.y0 + i * pa.dec} stroke="var(--rd-line)"></line>
+    ))}
+    {[0, 1, 2, 3, 4, 5].map((i) => (
+      <line x1={px.x0} x2={xR} y1={pf.y0 + i * pf.dec} y2={pf.y0 + i * pf.dec} stroke="var(--rd-line)"></line>
+    ))}
+    {grid.map((x) => (
+      <g>
+        <line x1={x} x2={x} y1={pa.y0} y2={yA0} stroke="var(--rd-line)"></line>
+        <line x1={x} x2={x} y1={pf.y0} y2={yF0} stroke="var(--rd-line)"></line>
+      </g>
+    ))}
+    <line x1={X(f0)} x2={X(f0)} y1={pa.y0} y2={yA0} stroke="var(--rd-muted)" stroke-dasharray="3 3"></line>
+    <line x1={X(f0)} x2={X(f0)} y1={pf.y0} y2={yF0} stroke="var(--rd-muted)" stroke-dasharray="3 3"></line>
+    <path d={`M${px.x0},${pa.y0} V${yA0} H${xR}`} fill="none" stroke="var(--rd-muted)"></path>
+    <path d={`M${px.x0},${pf.y0} V${yF0} H${xR}`} fill="none" stroke="var(--rd-muted)"></path>
+    {aTicks.map((t) => (
+      <text x={px.x0 - 6} y={Ya(t.v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{t.t}</text>
+    ))}
+    {fTicksY.map((t) => (
+      <text x={px.x0 - 6} y={Yf(t.v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{t.t}</text>
+    ))}
+    {fTicks.map((f) => (
+      <text x={X(f)} y={yF0 + 14} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{f === 500 ? '500 Hz' : f}</text>
+    ))}
+
+    <g clip-path="url(#flt-c1)" fill="none" stroke="var(--rd-accent)" stroke-width="2">
+      <path d={paths.spec}></path>
+      <path d={paths.test}></path>
+    </g>
+    <g clip-path="url(#flt-c2)" fill="none" stroke="var(--rd-blue)" stroke-width="2">
+      <path d={paths.acc}></path>
+      <path d={paths.flight}></path>
+    </g>
+    <g clip-path="url(#flt-c4)" fill="none" stroke-width="2">
+      <path d={paths.limit} stroke="var(--rd-warn)" stroke-dasharray="6 4"></path>
+      <path d={paths.notched} stroke="var(--rd-ok)"></path>
+      <path d={paths.lim} stroke="var(--rd-ok)"></path>
+    </g>
+
+    <!-- the comparison at the resonance -->
+    <g data-k="cmp" {...attrs(S.cmp)}>
+      <line x1={X(M.peakFlight.f)} x2={xb + 5} y1={yFl} y2={yFl} stroke="var(--rd-blue)" stroke-dasharray="3 3"></line>
+      <path d={`M${xb},${yFl} h5 V${yT} h-5`} fill="none" stroke="var(--rd-ink)" stroke-width="1.5"></path>
+      <text x={xb + 10} y={(yFl + yT) / 2 + 4} font-size="12" fill="var(--rd-ink)" class="halo">×{ratio.toFixed(0)}, {db(ratio)} dB</text>
+      <path d={`M${xb},${yD} h5 V${yS} h-5`} fill="none" stroke="var(--rd-ink)" stroke-width="1.5"></path>
+      <text x={xb + 10} y={yS + 18} font-size="12" fill="var(--rd-ink)" class="halo">{M.dip.db.toFixed(0)} dB</text>
+    </g>
+
+    <!-- the cursor -->
+    <line data-k="cur" y1={pa.y0} y2={yF0} stroke="var(--rd-ink)" stroke-opacity="0.45" {...attrs(S.cur)}></line>
+    <circle data-k="cdT" r="4" fill="var(--rd-ink)" {...attrs(S.cdT)}></circle>
+    <circle data-k="cdB" r="4" fill="var(--rd-ink)" {...attrs(S.cdB)}></circle>
+  </svg>
+  <Fragment slot="caption">
+    The unit, the bracket and the profile are those of the worked example on this page. The skirt ({m1} kg at {f1} Hz,
+    Q = {Q1}) is for illustration only, and its base noise is set so that the interface peaks at the specification. The
+    drawings move at the frequency of the cursor, slowed down and not to scale.
+  </Fragment>
+</Explainer>

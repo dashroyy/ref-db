@@ -1,0 +1,163 @@
+---
+// Animation: an Almen strip gives the intensity of the shot, and the part needs its own coverage. The strip bows when
+// it is released, the arc height levels off (twice the time adds 10 % at T), and the part takes longer to cover.
+// State: almen() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { ALMEN, AL_SHOT, almen, almenArc, almenCover, almenPlot, attrs } from '../lib/explainers';
+
+const S = almen([1, 1, 1, 1]);
+const { T, times, c98, strip, span, dial, chart, patch } = ALMEN;
+const { X, Y, C } = almenPlot;
+const hT = almenArc(T);
+const h2 = almenArc(2 * T);
+const pc = (t: number) => Math.round(100 * almenCover(t));
+const xc = (strip.x0 + strip.x1) / 2;
+const ball = ((span / strip.len) * (strip.x1 - strip.x0)) / 2; // px: from the centre to a ball of the gauge
+const tEnd = chart.tMax;
+const steps = [
+  {
+    ms: ALMEN.ms[0],
+    html: `<b>Peen an Almen strip held flat on its holder.</b> The A strip of SAE J442 is hardened spring steel, ${strip.len} × 19.05 × 1.29 mm. Four screws hold it flat on a block while the shot dents one face for ${times[1]} s. Each dent stretches the face a little, but the strip cannot bend yet.`,
+  },
+  {
+    ms: ALMEN.ms[1],
+    html: `<b>Release it: the peened face has stretched, so it bows.</b> The dented layer is longer than the rest of the strip, and it stays in compression. On the gauge, a dial reads the arc height over four balls ${span} mm apart: ${almenArc(times[1]).toFixed(3)} mm after ${times[1]} s.`,
+  },
+  {
+    ms: ALMEN.ms[2],
+    html: `<b>Twice the time adds only 10 %: the strip is saturated.</b> Strips peened for ${times[0]}, ${times[2]}, ${times[3]} and ${times[4]} s give the saturation curve. The saturation time T is the earliest time at which twice the time adds no more than 10 % (SAE J443). Here T = ${T} s, and the arc height at T, ${hT.toFixed(2)} mm, is the intensity: ${hT.toFixed(2)} mm A. More time does not give more intensity.`,
+  },
+  {
+    ms: ALMEN.ms[3],
+    html: `<b>The strip gives the intensity; the part needs coverage.</b> Coverage is the fraction of the surface of the part that the shot has dented, and it depends on the part: a part harder than the strip dents less. This part is only ${pc(T)} % covered at T = ${T} s. It is ${pc(c98)} % covered, which SAE J2277 calls full coverage, at ${c98} s. Put both on the drawing, and check the coverage on the part.`,
+  },
+];
+const nozzle = `M${xc - 11},52 H${xc + 11} L${xc + 5},86 H${xc - 5} Z`;
+const screws = [strip.x0 + 13, strip.x1 - 13];
+---
+
+<Explainer name="almen" title="Animation · the Almen strip: intensity is not coverage" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="alm-desc">
+    <desc id="alm-desc">
+      Left: an Almen strip on its holder under a stream of shot, and then on its gauge, where a dial reads the arc height
+      over four balls. Right: the arc height of strips peened for {times[0]} to {times[4]} seconds, and the coverage of
+      the part. The strip peened for {times[1]} seconds bows to an arc height of {almenArc(times[1]).toFixed(3)} millimetres.
+      The curve levels off: at {T} seconds the arc height is {hT.toFixed(2)} millimetres, and twice the time adds only 10
+      percent. This is the intensity. On the part, the same {T} seconds dents only {pc(T)} percent of the surface, and
+      full coverage takes {c98} seconds. A note on the drawing gives the intensity and the coverage.
+    </desc>
+    <defs>
+      <clipPath id="alm-patch">
+        <rect x="0" y="0" width={patch.w} height={patch.h}></rect>
+      </clipPath>
+      <marker id="alm-ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-muted)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the strip, the shot, the holder and the gauge -->
+    <g data-k="left" {...attrs(S.left)}>
+      <path d={nozzle} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-muted)"></path>
+      <text x={xc + 18} y="70" font-size="11.5" fill="var(--rd-muted)">shot</text>
+      <g data-k="shot" fill="var(--rd-steel)" {...attrs(S.shot)}>
+        {AL_SHOT.map((_, i) => <circle data-k={`sd${i}`} r="2.2" {...attrs(S[`sd${i}`])}></circle>)}
+      </g>
+      <g data-k="blk" {...attrs(S.blk)}>
+        <rect x={strip.x0} y={strip.y + 3} width={strip.x1 - strip.x0} height="34" fill="var(--rd-panel2)" stroke="var(--rd-muted)"></rect>
+        <text x={xc} y={strip.y + 25} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">holder</text>
+      </g>
+      <g data-k="gau" {...attrs(S.gau)}>
+        <rect x={xc - 62} y={strip.y + 9} width="124" height="44" rx="3" fill="var(--rd-panel2)" stroke="var(--rd-muted)"></rect>
+        <circle cx={xc - ball} cy={strip.y + 6.5} r="3.5" fill="var(--rd-steel)"></circle>
+        <circle cx={xc + ball} cy={strip.y + 6.5} r="3.5" fill="var(--rd-steel)"></circle>
+        <rect data-k="plg" x={xc - 2} width="4" fill="var(--rd-ink)" {...attrs(S.plg)}></rect>
+        <circle cx={dial.x} cy={dial.y} r={dial.r} fill="var(--rd-panel)" stroke="var(--rd-ink)"></circle>
+        <line data-k="needle" x1={dial.x} y1={dial.y} x2={dial.x} y2={dial.y - dial.r + 3} stroke="var(--rd-accent)" stroke-width="2" {...attrs(S.needle)}></line>
+        <text data-k="dialT" x={xc} y={strip.y + 69} font-size="12" text-anchor="middle" fill="var(--rd-ink)">{S.dialT.text}</text>
+        <text x={xc + 70} y={dial.y + 4} font-size="11.5" fill="var(--rd-muted)">gauge</text>
+      </g>
+      <path data-k="strip" fill="none" stroke="var(--rd-steel)" stroke-width="6" {...attrs(S.strip)}></path>
+      <path data-k="skin" fill="none" stroke="var(--rd-accent)" stroke-width="1.6" transform="translate(0 -2.4)" {...attrs(S.skin)}></path>
+      <g data-k="scr" fill="var(--rd-ink)" {...attrs(S.scr)}>
+        {screws.map((x) => <rect x={x - 7} y={strip.y - 10} width="14" height="6" rx="2"></rect>)}
+      </g>
+      <text x={strip.x1 + 6} y={strip.y + 5} font-size="11.5" fill="var(--rd-ink)">A strip</text>
+    </g>
+
+    <!-- a patch of the part, and the note on the drawing -->
+    <g data-k="patch" {...attrs(S.patch)}>
+      <text x={patch.x} y={patch.y - 8} font-size="11.5" fill="var(--rd-ink)">the part, magnified: the dents</text>
+      <g transform={`translate(${patch.x} ${patch.y}) scale(${patch.k})`}>
+        <rect width={patch.w} height={patch.h} fill="var(--rd-panel2)" stroke="var(--rd-muted)" stroke-width="0.6"></rect>
+        <path data-k="dents" clip-path="url(#alm-patch)" fill="var(--rd-blue)" fill-opacity="0.35" stroke="var(--rd-blue)" stroke-width="0.6" {...attrs(S.dents)}></path>
+      </g>
+    </g>
+    <g data-k="note" {...attrs(S.note)}>
+      <rect x="40" y="204" width="300" height="100" rx="4" fill="var(--rd-panel)" stroke="var(--rd-ink)"></rect>
+      <text x="52" y="222" font-size="11" fill="var(--rd-muted)" letter-spacing="1">ON THE DRAWING</text>
+      <text x="52" y="241" font-size="12" fill="var(--rd-ink)">Shot peen to AMS 2430</text>
+      <text x="52" y="260" font-size="12" fill="var(--rd-ink)">Intensity 0.20–0.30 mm A (Almen strips)</text>
+      <text x="52" y="279" font-size="12" fill="var(--rd-ink)">Coverage 100 %, checked on the part</text>
+      <text x="52" y="297" font-size="12" fill="var(--rd-ink)">After the last machining</text>
+    </g>
+
+    <!-- the chart: the arc height of the strips, and the coverage of the part -->
+    <line x1={X(0)} y1={Y(0)} x2={X(tEnd) + 10} y2={Y(0)} stroke="var(--rd-muted)" marker-end="url(#alm-ax)"></line>
+    <line x1={X(0)} y1={Y(0)} x2={X(0)} y2={Y(0.3) - 10} stroke="var(--rd-muted)" marker-end="url(#alm-ax)"></line>
+    <text x={X(0)} y="52" font-size="11.5" fill="var(--rd-muted)">arc height of the strip, mm</text>
+    <text x={X(tEnd)} y="300" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">exposure time, s</text>
+    {[0, 0.1, 0.2, 0.3].map((h) => (
+      <g>
+        <line x1={X(0) - 4} x2={X(0)} y1={Y(h)} y2={Y(h)} stroke="var(--rd-muted)"></line>
+        <text x={X(0) - 7} y={Y(h) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{h}</text>
+      </g>
+    ))}
+    {[0, 8, 16, 24, 32].map((t) => (
+      <g>
+        <line x1={X(t)} x2={X(t)} y1={Y(0)} y2={Y(0) + 4} stroke="var(--rd-muted)"></line>
+        <text x={X(t)} y={Y(0) + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{t}</text>
+      </g>
+    ))}
+    <g data-k="tline" {...attrs(S.tline)}>
+      <line x1={X(T)} x2={X(T)} y1={Y(0)} y2={Y(hT)} stroke="var(--rd-muted)" stroke-dasharray="4 3"></line>
+      <line x1={X(2 * T)} x2={X(2 * T)} y1={Y(0)} y2={Y(h2)} stroke="var(--rd-muted)" stroke-dasharray="4 3"></line>
+      <line x1={X(0)} x2={X(2 * T) + 6} y1={Y(hT)} y2={Y(hT)} stroke="var(--rd-muted)" stroke-dasharray="4 3"></line>
+      <path d={`M${X(2 * T) + 6},${Y(hT)} h5 V${Y(h2)} h-5`} fill="none" stroke="var(--rd-ink)" stroke-width="1.5"></path>
+      <text x={X(2 * T) + 16} y={(Y(hT) + Y(h2)) / 2 + 4} font-size="12" fill="var(--rd-ink)">+10 %</text>
+      <text x={X(T) + 5} y={Y(0) - 6} font-size="12" fill="var(--rd-ink)">T</text>
+      <text x={X(2 * T) + 5} y={Y(0) - 6} font-size="12" fill="var(--rd-ink)">2T</text>
+    </g>
+    <path data-k="curve" fill="none" stroke="var(--rd-accent)" stroke-width="2" {...attrs(S.curve)}></path>
+    {times.map((t, i) => (
+      <circle data-k={`pt${i}`} cx={X(t)} cy={Y(almenArc(t))} r="4.5" fill="var(--rd-accent)" stroke="var(--rd-panel)" {...attrs(S[`pt${i}`])}></circle>
+    ))}
+    <text data-k="iLab" x={X(0) + 6} y={Y(hT) - 6} font-size="12" fill="var(--rd-accent)" {...attrs(S.iLab)}>{hT.toFixed(2)} mm A</text>
+    <g data-k="covG" {...attrs(S.covG)}>
+      <line x1={X(tEnd)} x2={X(tEnd)} y1={C(0)} y2={C(1)} stroke="var(--rd-blue)"></line>
+      {[0.5, 1].map((v) => (
+        <g>
+          <line x1={X(tEnd)} x2={X(tEnd) + 4} y1={C(v)} y2={C(v)} stroke="var(--rd-blue)"></line>
+          <text x={X(tEnd) + 7} y={C(v) + 4} font-size="11" fill="var(--rd-blue)">{v === 1 ? '100 %' : 100 * v}</text>
+        </g>
+      ))}
+      <text x={X(tEnd)} y="52" font-size="11.5" text-anchor="end" fill="var(--rd-blue)">coverage of the part</text>
+      <path data-k="cov" fill="none" stroke="var(--rd-blue)" stroke-width="2" {...attrs(S.cov)}></path>
+      <g data-k="cv8" {...attrs(S.cv8)}>
+        <circle cx={X(T)} cy={C(almenCover(T))} r="4" fill="var(--rd-blue)"></circle>
+        <text x={X(T) + 8} y={C(almenCover(T)) + 16} font-size="12" fill="var(--rd-blue)">{pc(T)} %</text>
+      </g>
+      <g data-k="cv20" {...attrs(S.cv20)}>
+        <circle cx={X(c98)} cy={C(almenCover(c98))} r="4" fill="var(--rd-blue)"></circle>
+        <text x={X(c98) - 6} y={C(almenCover(c98)) - 8} font-size="12" text-anchor="end" fill="var(--rd-blue)">{pc(c98)} %</text>
+      </g>
+      <circle data-k="cvDot" r="4" fill="var(--rd-blue)" {...attrs(S.cvDot)}></circle>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The saturation curve, the times and the coverage of the part are for illustration only. The bow of the strip is drawn
+    much larger, and the dents are schematic.
+  </Fragment>
+</Explainer>

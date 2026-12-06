@@ -1,0 +1,179 @@
+---
+// Animation: micrometres of settling take preload, and a short bolt loses the most. The aft closure of the worked
+// example: after assembly the contact faces flatten 11 µm more (VDI 2230, table 5), and the preload falls by
+// f_Z·k_b·k_m/(k_b + k_m). State: settle() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { SETTLE, settle, settleModel, settleFaces, settleTri, settlePlot, attrs } from '../lib/explainers';
+
+const S = settle([1, 1, 1, 1]);
+const M = settleModel();
+const c = M.joints[1];
+const [lng, , m6] = M.joints;
+const [jL, jC, j6] = SETTLE.joints;
+const { bx, sj, yTop, dia, bars, bud } = SETTLE;
+const { X, Y } = settlePlot;
+const { yH, yJ, yN, yNut } = settleFaces();
+const kN = (f: number) => (f / 1000).toFixed(1);
+const pct = (v: number) => `${(100 * v).toFixed(1)} %`;
+const um = (v: number) => v.toFixed(0);
+const ms = (v: number) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(2)}`;
+const old = settleTri(1, c.F);
+const end = settleTri(1, c.F - c.loss);
+const [fH, fJ, fN, fT] = SETTLE.fz;
+const steps = [
+  {
+    ms: SETTLE.ms[0],
+    html: `<b>Tighten: the wrench makes up for the first flattening.</b> No contact face is flat at the scale of micrometres, and the clamp load flattens the high points. Some flatten while the bolt turns, and the wrench turns farther to make up for them. ${jC.T} N·m gives ${kN(c.F)} kN: the bolt stretches ${um(c.sb)} µm and the clamped parts shorten ${um(c.sp)} µm.`,
+  },
+  {
+    ms: SETTLE.ms[1],
+    html: `<b>After assembly, the high points flatten ${M.fz} µm more.</b> Most of this occurs in the first load cycles. For machined steel faces under an axial load, VDI 2230 gives ${fH} µm under the head, ${fN} µm under the nut, ${fT} µm in the thread and ${fJ} µm at the joint face. The bolt and the parts lose ${M.fz} µm of their ${um(c.stretch)} µm, and the preload falls by F<sub>Z</sub> = f<sub>Z</sub>·k<sub>b</sub>k<sub>m</sub>/(k<sub>b</sub> + k<sub>m</sub>) = ${kN(c.loss)} kN: ${pct(c.share)}.`,
+  },
+  {
+    ms: SETTLE.ms[2],
+    html: `<b>The loss is a length, so a short bolt loses the most.</b> The same ${M.fz} µm takes ${pct(lng.share)} of the preload of an M10 with a ${jL.grip} mm grip, which stretches ${um(lng.stretch)} µm. It takes ${pct(m6.share)} of the preload of an M6 cover bolt with an ${j6.grip} mm grip, which stretches only ${um(m6.stretch)} µm. A short, stiff joint needs the most care.`,
+  },
+  {
+    ms: SETTLE.ms[3],
+    html: `<b>Count the faces, and put the loss in the margin.</b> Subtract F<sub>Z</sub> from the minimum preload of the separation check. For the closure, the minimum preload falls from ${kN(M.lo)} to ${kN(M.lo - c.loss)} kN, and the separation margin from ${ms(M.msBefore)} to ${ms(M.msAfter)}. Fewer interfaces, finer faces and a longer bolt (with a sleeve) make the loss smaller. If you tighten the bolt again after the first load cycles, most of the preload comes back.`,
+  },
+];
+// the section: the head and the shank, the nut, the flanges, the compression cone and the thread
+const hw = 36; // px: half the width across flats of the head and the nut
+const rb = (jC.d / 2) * sj; // px: the radius of the bolt
+const rw = (jC.dw / 2) * sj; // px: the radius of the bearing face
+const rc = rw + (jC.grip / 2) * Math.tan(Math.PI / 6) * sj; // px: the radius of the cone at the joint face
+const yEnd = yNut + 2.5 * sj;
+const yThr = yH + jC.shank * sj; // where the thread starts
+const head = `M${bx - hw},${yTop} H${bx + hw} V${yH} H${bx - hw} Z`;
+const shank = `M${bx - rb},${yH} H${bx + rb} V${yEnd} H${bx - rb} Z`;
+const nut = `M${bx - hw},${yN} H${bx - rb} V${yNut} H${bx - hw} Z M${bx + rb},${yN} H${bx + hw} V${yNut} H${bx + rb} Z`;
+const flanges = `M${bx - 68},${yH} H${bx - rb} V${yN} H${bx - 68} Z M${bx + rb},${yH} H${bx + 68} V${yN} H${bx + rb} Z`;
+const cone = `M${bx - rw},${yH} H${bx - rb} V${yN} H${bx - rw} L${bx - rc},${yJ} Z M${bx + rb},${yH} H${bx + rw} L${bx + rc},${yJ} L${bx + rw},${yN} H${bx + rb} Z`;
+const nThr = Math.floor((yEnd - 3 - yThr) / (jC.P * sj));
+const thread = Array.from({ length: nThr }, (_, i) => yThr + 3 + i * jC.P * sj)
+  .map((y) => `M${bx - rb},${y} h3 M${bx + rb},${y} h-3`)
+  .join(' ');
+const faces = `M${bx - hw},${yH} H${bx - rb} M${bx + rb},${yH} H${bx + hw} M${bx - 68},${yJ} H${bx - rb} M${bx + rb},${yJ} H${bx + 68} M${bx - hw},${yN} H${bx - rb} M${bx + rb},${yN} H${bx + hw} M${bx - rb},${yN} V${yNut} M${bx + rb},${yN} V${yNut}`;
+const arrows = [bx - 56, bx + 56].flatMap((x) => [
+  { x, y1: yH - 4, y2: yH - 24 },
+  { x, y1: yN + 4, y2: yN + 24 },
+]);
+// the labels of the four faces, with their leaders
+const lab = [
+  { t: `head ${fH} µm`, x: 168, y: yH + 14, lx: bx + hw + 2, ly: yH + 1 },
+  { t: `joint face ${fJ} µm`, x: 168, y: yJ + 4, lx: 0, ly: 0 },
+  { t: `nut ${fN} µm`, x: 168, y: yN - 8, lx: bx + hw + 2, ly: yN - 1 },
+  { t: `thread ${fT} µm`, x: 168, y: yEnd - 6, lx: bx + rb + 1, ly: yNut - 12 },
+];
+const rowLab = [`M10, ${jL.grip} mm grip: ${um(lng.sb)} + ${um(lng.sp)} µm`, `M10, ${jC.grip} mm grip, the closure: ${um(c.sb)} + ${um(c.sp)} µm`, `M6, ${j6.grip} mm grip: ${um(m6.sb)} + ${um(m6.sp)} µm`];
+const needX = bud.x0 + (M.need * bud.s) / 1000;
+---
+
+<Explainer name="settle" title="Animation · embedding: micrometres that take preload" steps={steps}>
+  <svg viewBox="0 0 860 330" role="img" aria-labelledby="bst-desc">
+    <desc id="bst-desc">
+      Left: a section through the bolted aft closure, an M10 bolt that clamps two steel flanges, with a magnified view of
+      the joint face below it. Middle: the joint diagram of the closure. Right: bars of the stretch of three joints, and
+      a bar of the minimum preload. Tightened to {jC.T} newton metres, the bolt stretches {um(c.sb)} micrometres and the
+      flanges shorten {um(c.sp)} micrometres, with a preload of {kN(c.F)} kilonewtons. After assembly the high points of
+      the contact faces flatten {M.fz} micrometres more, and the preload falls to {kN(c.F - c.loss)} kilonewtons. The
+      same {M.fz} micrometres takes {pct(lng.share)} of the preload of a long M10 bolt and {pct(m6.share)} of a short M6
+      bolt. With the loss, the separation margin of the closure falls from {ms(M.msBefore)} to {ms(M.msAfter)}.
+    </desc>
+    <defs>
+      <marker id="bst-ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-muted)"></path>
+      </marker>
+      <marker id="bst-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the section of the closure joint -->
+    <path d={flanges} fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-steel)"></path>
+    <line x1={bx - 68} x2={bx + 68} y1={yJ} y2={yJ} stroke="var(--rd-steel)"></line>
+    <path data-k="cone" d={cone} fill="var(--rd-blue)" {...attrs(S.cone)}></path>
+    <path d={`${head} ${shank}`} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-muted)"></path>
+    <rect data-k="bolt" x={bx - rb} y={yH} width={2 * rb} height={yN - yH} fill="var(--rd-accent)" {...attrs(S.bolt)}></rect>
+    <path d={thread} stroke="var(--rd-muted)"></path>
+    <path d={nut} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-muted)"></path>
+    <path data-k="hf" d={faces} fill="none" stroke="var(--rd-accent)" stroke-width="2.5" {...attrs(S.hf)}></path>
+    <g data-k="pull" stroke="var(--rd-ink)" stroke-width="2" {...attrs(S.pull)}>
+      {arrows.map((a) => <line x1={a.x} x2={a.x} y1={a.y1} y2={a.y2} marker-end="url(#bst-ah)"></line>)}
+      <text x={bx - 50} y={yH - 14} font-size="12" fill="var(--rd-ink)" stroke="none">P</text>
+    </g>
+    {lab.map((l, i) => (
+      <g data-k={`lb${i}`} {...attrs(S[`lb${i}`])}>
+        {l.lx > 0 && <line x1={l.x - 3} y1={l.y - 4} x2={l.lx} y2={l.ly} stroke="var(--rd-muted)"></line>}
+        <text x={l.x} y={l.y} font-size="11.5" fill="var(--rd-accent)">{l.t}</text>
+      </g>
+    ))}
+
+    <!-- the joint face, magnified -->
+    <rect x="20" y="262" width="230" height="62" rx="4" fill="none" stroke="var(--rd-line)"></rect>
+    <text x="28" y="285" font-size="11" fill="var(--rd-muted)">joint face,</text>
+    <text x="28" y="299" font-size="11" fill="var(--rd-muted)">magnified</text>
+    <path data-k="rU" fill="var(--rd-steel)" fill-opacity="0.55" {...attrs(S.rU)}></path>
+    <path data-k="rL" fill="var(--rd-steel)" fill-opacity="0.55" {...attrs(S.rL)}></path>
+
+    <!-- the joint diagram of the closure -->
+    <line x1={dia.x0} y1={dia.y0} x2="548" y2={dia.y0} stroke="var(--rd-muted)" marker-end="url(#bst-ax)"></line>
+    <line x1={dia.x0} y1={dia.y0} x2={dia.x0} y2="56" stroke="var(--rd-muted)" marker-end="url(#bst-ax)"></line>
+    <text x={dia.x0 + 7} y="64" font-size="11.5" fill="var(--rd-muted)">preload</text>
+    <text x="548" y="318" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">stretch, µm</text>
+    {[0, 50].map((v) => (
+      <g>
+        <line x1={X(v)} x2={X(v)} y1={dia.y0} y2={dia.y0 + 4} stroke="var(--rd-muted)"></line>
+        <text x={X(v)} y={dia.y0 + 15} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    <g data-k="ghost" {...attrs(S.ghost)}>
+      <line x1={dia.x0} y1={dia.y0} x2={old.ax} y2={old.ay} stroke="var(--rd-accent)" stroke-dasharray="4 3"></line>
+      <line x1={old.ax} y1={old.ay} x2={old.fx} y2={dia.y0} stroke="var(--rd-blue)" stroke-dasharray="4 3"></line>
+      <circle cx={old.ax} cy={old.ay} r="3.5" fill="none" stroke="var(--rd-ink)"></circle>
+    </g>
+    <line data-k="dB" x1={dia.x0} y1={dia.y0} stroke="var(--rd-accent)" stroke-width="2.5" {...attrs(S.dB)}></line>
+    <line data-k="dM" y2={dia.y0} stroke="var(--rd-blue)" stroke-width="2.5" {...attrs(S.dM)}></line>
+    <circle data-k="apex" r="4" fill="var(--rd-ink)" {...attrs(S.apex)}></circle>
+    <text data-k="fv" font-size="12" text-anchor="end" fill="var(--rd-ink)" class="halo" {...attrs(S.fv)}>{S.fv.text}</text>
+    <g data-k="lbD" {...attrs(S.lbD)}>
+      <text x={X(42)} y={Y(18)} font-size="12" text-anchor="end" fill="var(--rd-accent)">bolt</text>
+      <text x={end.fx + 16} y={Y(16)} font-size="12" fill="var(--rd-blue)">parts</text>
+    </g>
+    <path data-k="gap" fill="none" stroke="var(--rd-warn)" stroke-width="1.5" {...attrs(S.gap)}></path>
+    <text data-k="gapT" x={end.fx - 5} y={dia.y0 + 15} font-size="11.5" text-anchor="end" fill="var(--rd-warn)" {...attrs(S.gapT)}>{S.gapT.text}</text>
+
+    <!-- the same settling in three joints -->
+    <g data-k="bars" {...attrs(S.bars)}>
+      <text x={bars.x0} y="80" font-size="11.5" fill="var(--rd-muted)">stretch at the preload, µm: <tspan fill="var(--rd-accent)">bolt</tspan> + <tspan fill="var(--rd-blue)">parts</tspan></text>
+      {M.joints.map((j, i) => (
+        <g>
+          <text x={bars.x0} y={bars.y[i] - 5} font-size="11.5" fill="var(--rd-ink)">{rowLab[i]}</text>
+          <rect data-k={`bw${i}`} x={bars.x0} y={bars.y[i]} height={bars.h} fill="var(--rd-accent)" fill-opacity="0.8" {...attrs(S[`bw${i}`])}></rect>
+          <rect data-k={`bm${i}`} y={bars.y[i]} height={bars.h} fill="var(--rd-blue)" fill-opacity="0.8" {...attrs(S[`bm${i}`])}></rect>
+          <rect data-k={`bc${i}`} y={bars.y[i] - 2} height={bars.h + 4} fill="var(--rd-warn)" {...attrs(S[`bc${i}`])}></rect>
+          <text data-k={`bt${i}`} x={bars.x0 + j.stretch * bars.s + 6} y={bars.y[i] + 11} font-size="12" fill="var(--rd-warn)" {...attrs(S[`bt${i}`])}>−{pct(j.share)}</text>
+        </g>
+      ))}
+    </g>
+
+    <!-- the minimum preload of the closure in the separation check -->
+    <g data-k="bud" {...attrs(S.bud)}>
+      <text x={bud.x0} y={bud.y - 7} font-size="11.5" fill="var(--rd-ink)">the closure: minimum preload, kN</text>
+      <rect data-k="budB" x={bud.x0} y={bud.y} height={bud.h} fill="var(--rd-blue)" fill-opacity="0.8" {...attrs(S.budB)}></rect>
+      <rect data-k="budC" y={bud.y} height={bud.h} fill="var(--rd-warn)" fill-opacity="0.7" {...attrs(S.budC)}></rect>
+      <line x1={needX} x2={needX} y1={bud.y - 4} y2={bud.y + bud.h + 4} stroke="var(--rd-ink)" stroke-width="1.5" stroke-dasharray="3 2"></line>
+      <text x={needX} y={bud.y + bud.h + 17} font-size="11" text-anchor="middle" fill="var(--rd-ink)">needed: 1.2(1 − Φ)P = {kN(M.need)}</text>
+      <text data-k="budT" x={bud.x0 + (M.lo * bud.s) / 1000 + 6} y={bud.y + 11} font-size="12" fill="var(--rd-ink)">{S.budT.text}</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The aft closure of the worked example on this page. The embedding values are those of VDI 2230 Part 1 (2015), table
+    5, for machined steel faces (R<sub>z</sub> 10 to 40 µm) under an axial load. The long M10 and the M6 joints are for
+    illustration only. The drawing is schematic, and the high points of the joint face are drawn much larger.
+  </Fragment>
+</Explainer>

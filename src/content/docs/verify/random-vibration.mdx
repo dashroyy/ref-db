@@ -1,6 +1,6 @@
 ---
 title: Random vibration
-description: Random vibration for hardware designers. PSDs and Grms, Miles' equation and the exact single-mode response, 3σ loads and displacements, Steinberg's three-band fatigue, stress-based and strain-based failure, Miner's rule, and what these mean for a solid rocket motor and the parts installed on it.
+description: Random vibration for hardware designers. PSDs and Grms, Miles' equation and the exact single-mode response, 3σ loads and displacements, Steinberg's three-band fatigue, stress-based and strain-based failure, Miner's rule, force-limited testing, and what these mean for a solid rocket motor and the parts installed on it.
 sidebar:
   order: 0
 ---
@@ -11,6 +11,7 @@ import RandomSignal from '../../../components/RandomSignal.astro';
 import StrainLife from '../../../components/StrainLife.astro';
 import VibCalc from '../../../components/VibCalc.astro';
 import VibSweep from '../../../components/VibSweep.astro';
+import ForceLimit from '../../../components/ForceLimit.astro';
 
 <div class="glance">
   <div><b>In one line</b>A random environment is power spread over frequency. Each part responds mostly to the band around its own natural frequency, and you design it for three times its rms response.</div>
@@ -252,11 +253,51 @@ In this test, strength limits the bracket, not fatigue. Two changes show the tra
 - **Make the bracket softer,** to $f_n = 75$ Hz. The response decreases to 6.5 g rms, but the motion increases by 2.7
   times, to 0.85 mm at 3σ. Also, a mode near the mode of the skirt would not obey the octave rule.
 
+## Force-limited testing
+
+A shaker and its fixture are much stiffer and heavier than the unit on them. Thus the shaker holds the interface to the
+specification at every frequency, also at the resonance of the unit. In flight, the unit is installed on a structure
+that is not much heavier than the unit, here the skirt. At the resonance of the unit, the unit pushes back on the
+skirt, and the skirt moves less, as a vibration absorber does (NASA-HDBK-7004C). The specification is an envelope of
+the flight acceleration at the interface, so it does not keep this dip. Thus a hard-mounted test applies much more
+force at the resonance than flight does.
+
+Force limiting puts force gauges between the fixture and the unit. The controller decreases the input where the
+measured force goes above a force specification. The semi-empirical force specification of the handbook is:
+
+$$
+S_{FF} = C^2 M_0^2 S_{AA} \quad (f < f_0), \qquad S_{FF} = C^2 M_0^2 S_{AA} \left(\frac{f_0}{f}\right)^2 \quad (f \ge f_0)
+$$
+
+$S_{AA}$ is the acceleration specification in (m/s²)²/Hz, $M_0$ is the mass of the unit and $f_0$ is its first main
+resonance on the shaker. At the resonance, $C^2$ takes the place of $Q^2$: the limit clips the force PSD at
+$C^2 M_0^2 S_{AA}$, not at $Q^2 M_0^2 S_{AA}$. $C^2$ comes from the flight mounting. For the unit of the worked
+example on a skirt mode of 10 kg, also at 150 Hz (the worst case, for illustration only), the simple
+two-degree-of-freedom method of the handbook gives $C^2 = 4.57$.
+
+The peak force PSD of the hard-mounted test is 22 times (13.5 dB) the peak of flight. With the force limit, the
+controller notches the input by up to 13.5 dB, between 110 and 188 Hz. The input decreases only from 6.79 to
+6.65 Grms, but the response of the unit decreases from 9.66 to 4.67 g rms, and the 3σ force at the mount from 1137 to
+550 N. Flight gives 184 N, so the limited test is still more severe than flight.
+
+- **Use it only for resonant items.** Do not use it for an item with $Q < 2$ (a resonance of less than 6 dB), for
+  example a stiff box that is hard-mounted.
+- **Justify $C^2$ from the flight mounting:** a two-degree-of-freedom method, a finite-element model of the mounting,
+  or values measured on similar mountings. Do not select it to get a wanted response.
+- **Do not notch too much.** Keep at least 6 dB of the resonance after the notch, and get a review if the notch is
+  deeper than 14 dB. A 14 dB notch only halves the rms response of one mode. Here, 13.5 dB leaves 6.6 dB.
+- **It does not correct a specification that is too high.** The acceleration specification also sets the response
+  away from the resonance. If it is too high, change the specification.
+- **Agree it with the programme** before the test. The test procedure gives the force gauges, the force limit and the
+  expected notches.
+
+<ForceLimit />
+
 ## Where this stops
 
 - **One mode on a rigid base.** Real parts have several modes. Use the modal effective masses and a finite-element
-  random response. On a shaker, the rigid fixture over-tests heavy items, compared with a flexible flight mount. Force
-  limiting and notching (NASA-HDBK-7004) must be agreed with the programme.
+  random response. On a shaker, the rigid fixture over-tests resonant items, compared with a flexible flight mount.
+  See [Force-limited testing](#force-limited-testing), which must be agreed with the programme.
 - **Gaussian, steady input.** Transport has shocks and non-Gaussian peaks. Pyroshock and other transients use a shock
   response spectrum. Sine vibration is a separate test.
 - **Linear.** Gaps, friction and preload loss change Q with level.
@@ -282,7 +323,7 @@ In this test, strength limits the bracket, not fatigue. Two changes show the tra
 - S. H. Crandall and W. D. Mark, *Random Vibration in Mechanical Systems*, Academic Press (1963).
 - P. H. Wirsching, T. L. Paez and K. Ortiz, *Random Vibrations: Theory and Practice*, Wiley (1995).
 - NASA-HDBK-7005, *Dynamic Environmental Criteria*.
-- NASA-HDBK-7004, *Force Limited Vibration Testing*.
+- NASA-HDBK-7004C, *Force Limited Vibration Testing* (2012).
 - GSFC-STD-7000, *General Environmental Verification Standard (GEVS)*.
 - MIL-STD-810H, Method 514.8, *Vibration* (includes transport environments).
 - SMC-S-016, *Test Requirements for Launch, Upper-Stage and Space Vehicles*.

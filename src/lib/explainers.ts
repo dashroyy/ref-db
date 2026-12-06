@@ -19,6 +19,7 @@ import { bondMargin, grainEnd } from './bondline.ts';
 import { radialGrowth, seatWallFor, squeezeAtPressure } from './sealing.ts';
 import { halfSineResponse, shockSpectrum } from './handling.ts';
 import { axialGrowth, mismatchForce, thrust, tubeStiffness } from './loadpath.ts';
+import { G0, asdAt, resolveProfile, trans2 } from './vibration.ts';
 
 export { attrs };
 
@@ -6762,4 +6763,563 @@ export function hip(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip };
+// ---------------------------------------------------------------------------------------------------------------------
+// 59. Micrometres of settling take preload, and a short bolt loses the most (joints/bolted-joints)
+// ---------------------------------------------------------------------------------------------------------------------
+// The aft closure of the bolted-joints page: M10 class 12.9 bolts through a 24 mm steel grip with 16 mm of plain shank,
+// tightened to 60 N·m with μ = 0.12. After assembly the high points of the contact faces flatten more. VDI 2230 Part 1
+// (2015), table 5, gives for machined faces (Rz 10 to 40 µm) under an axial load 3 µm in the thread, 3 µm under the
+// head and under the nut, and 2 µm at each inner interface. The preload falls by F_Z = f_Z·k_b·k_m/(k_b + k_m). The
+// torque and stiffness formulas are those of torquePreload(), boltStiffness() and memberStiffness() in src/lib/bolts.ts,
+// written out so that this bundle does not load the thread and material data; tests/explainer.test.ts checks them
+// against that library. The long M10 (72 mm grip) and the M6 cover bolt (8 mm grip, 12.5 N·m) are for illustration.
+export const SETTLE = {
+  ms: [4400, 6000, 5600, 5600],
+  E: 205000, // MPa: steel bolts and parts
+  mu: 0.12, // in the thread and under the head
+  fz: [3, 2, 3, 3], // µm: under the head, at the joint face, under the nut, in the thread
+  joints: [
+    { d: 10, P: 1.5, grip: 72, shank: 64, dw: 15, dh: 11, T: 60 },
+    { d: 10, P: 1.5, grip: 24, shank: 16, dw: 15, dh: 11, T: 60 },
+    { d: 6, P: 1, grip: 8, shank: 2, dw: 10, dh: 6.6, T: 12.5 },
+  ],
+  load: (10 * Math.PI * 130 ** 2) / 30, // N: MEOP on the seal diameter, shared by the 30 bolts
+  band: 0.25, // the preload scatter of the worked example
+  kSep: 1.2, // the separation factor of the worked example
+  // the first load cycles: start, end, and the share of the settling that each one causes
+  cycles: [
+    [0.08, 0.3, 0.6],
+    [0.36, 0.58, 0.28],
+    [0.64, 0.86, 0.12],
+  ],
+  // the drawing: the section at 4.5 px per mm, the magnified joint face (px), the joint diagram (px per µm and per kN),
+  // the bars of stretch (px per µm) and the bar of the minimum preload (px per kN)
+  bx: 90,
+  sj: 4.5,
+  yTop: 70,
+  rough: { x0: 112, x1: 244, yc: 293, A: 9, gap: 3, tight: 5, set: 3 },
+  dia: { x0: 300, y0: 286, sx: 1.75, sy: 5.6 },
+  bars: { x0: 566, s: 0.95, y: [104, 152, 200], h: 13 },
+  bud: { x0: 566, s: 7, y: 268, h: 13 },
+};
+type SettleJoint = (typeof SETTLE.joints)[number];
+const embD2 = (j: SettleJoint) => j.d - 0.649519 * j.P;
+const embD3 = (j: SettleJoint) => j.d - 1.226869 * j.P;
+/** Bolt stiffness (N/mm): head, shank, threaded length in the grip, engaged thread and nut, as boltStiffness(). */
+export const settleKb = (j: SettleJoint) => {
+  const Ad = (Math.PI / 4) * j.d ** 2;
+  const A3 = (Math.PI / 4) * embD3(j) ** 2;
+  const ls = Math.min(Math.max(j.shank, 0), j.grip);
+  const lt = j.grip - ls;
+  return SETTLE.E / ((0.5 * j.d) / Ad + ls / Ad + lt / A3 + (0.5 * j.d) / A3 + (0.4 * j.d) / Ad);
+};
+/** Stiffness of the clamped parts (N/mm): two 30° cones from the bearing faces, as memberStiffness(). */
+export const settleKm = (j: SettleJoint) => {
+  const ta = Math.tan(Math.PI / 6);
+  const ratio = ((j.grip * ta + j.dw - j.d) * (j.dw + j.d)) / ((j.grip * ta + j.dw + j.d) * (j.dw - j.d));
+  return (Math.PI * SETTLE.E * j.d * ta) / (2 * Math.log(ratio));
+};
+/** Preload (N) for the torque, as torquePreload() with the same friction in the thread and under the head. */
+export const settlePreload = (j: SettleJoint) => {
+  const sum = j.P / (2 * Math.PI) + (SETTLE.mu * embD2(j)) / (2 * Math.cos(Math.PI / 6)) + (SETTLE.mu * (j.dw + j.dh)) / 4;
+  return (j.T * 1000) / sum;
+};
+export type SettleModel = {
+  fz: number;
+  joints: { kb: number; km: number; ks: number; F: number; sb: number; sp: number; stretch: number; loss: number; share: number }[];
+  phi: number;
+  lo: number;
+  need: number;
+  msBefore: number;
+  msAfter: number;
+};
+let embCache: SettleModel | null = null;
+/** The three joints with the same settling, and the separation margin of the closure before and after it. */
+export const settleModel = (): SettleModel => {
+  if (embCache) return embCache;
+  const fz = SETTLE.fz.reduce((a, b) => a + b, 0);
+  const joints = SETTLE.joints.map((j) => {
+    const kb = settleKb(j);
+    const km = settleKm(j);
+    const ks = (kb * km) / (kb + km);
+    const F = settlePreload(j);
+    const loss = (fz / 1000) * ks;
+    return { kb, km, ks, F, sb: (1000 * F) / kb, sp: (1000 * F) / km, stretch: (1000 * F) / ks, loss, share: loss / F };
+  });
+  const c = joints[1];
+  const phi = c.kb / (c.kb + c.km);
+  const lo = c.F * (1 - SETTLE.band);
+  const need = SETTLE.kSep * (1 - phi) * SETTLE.load;
+  embCache = { fz, joints, phi, lo, need, msBefore: lo / need - 1, msAfter: (lo - c.loss) / need - 1 };
+  return embCache;
+};
+/** The faces of the closure section in px: under the head, the joint face, under the nut, and the end of the nut. */
+export const settleFaces = () => {
+  const { yTop, sj } = SETTLE;
+  const yH = yTop + 6.4 * sj; // an M10 hexagon head is 6.4 mm high
+  const yJ = yH + 12 * sj;
+  const yN = yJ + 12 * sj;
+  return { yH, yJ, yN, yNut: yN + 8.4 * sj }; // an M10 nut is 8.4 mm high
+};
+// the high points of the two faces, as fractions of their height
+const EMB_UP = [0.15, 0.9, 0.2, 0.55, 0.1, 1, 0.3, 0.7, 0.05, 0.6, 0.25, 0.95, 0.15, 0.5, 0.3, 0.8, 0.1];
+const EMB_DN = [0.3, 0.6, 0.1, 1, 0.2, 0.5, 0.15, 0.85, 0.3, 0.4, 0.05, 0.75, 0.2, 0.95, 0.1, 0.55, 0.25];
+/** The magnified joint face: the upper and the lower part h px from the contact line, high points cut flat on it. */
+export const settleRough = (h: number) => {
+  const { x0, x1, yc, A } = SETTLE.rough;
+  const n = EMB_UP.length - 1;
+  const xs = EMB_UP.map((_, i) => r2(x0 + ((x1 - x0) * i) / n));
+  const up = EMB_UP.map((r, i) => `${xs[i]},${r2(Math.min(yc - h + A * r, yc))}`).reverse();
+  const dn = EMB_DN.map((r, i) => `${xs[i]},${r2(Math.max(yc + h - A * r, yc))}`).reverse();
+  return { u: `M${x0},${yc - 26} H${x1} L${up.join(' L')} Z`, l: `M${x0},${yc + 26} H${x1} L${dn.join(' L')} Z` };
+};
+const embX = (um: number) => SETTLE.dia.x0 + um * SETTLE.dia.sx;
+const embY = (kN: number) => SETTLE.dia.y0 - kN * SETTLE.dia.sy;
+/** The joint diagram of joint i at the preload F (N): the apex on the bolt line, and the foot of the line of the parts. */
+export const settleTri = (i: number, F: number) => {
+  const j = settleModel().joints[i];
+  return { ax: embX((1000 * F) / j.kb), ay: embY(F / 1000), fx: embX((1000 * F) / j.ks) };
+};
+export const settlePlot = { X: embX, Y: embY };
+const embPct = (v: number) => `${(100 * v).toFixed(1)} %`;
+const embKN = (n: number) => (n / 1000).toFixed(1);
+const EMB_TEXT = ['Tighten: the wrench makes up for the first flattening', 'After assembly, the high points flatten 11 µm more', 'The loss is a length: a short bolt loses the most', 'Count the faces, and put the loss in the margin'];
+
+export function settle(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const M = settleModel();
+  const c = M.joints[1];
+  const m6 = M.joints[2];
+  const tight = k === 0 ? ease(seg(u, 0.08, 0.72)) : 1;
+  let set = k === 0 ? 0 : 1;
+  let pull = 0;
+  if (k === 1) {
+    set = SETTLE.cycles.reduce((a, [t0, t1, w]) => a + w * ease(seg(u, t0, t1)), 0);
+    pull = Math.min(1, SETTLE.cycles.reduce((a, [t0, t1]) => a + Math.sin(Math.PI * seg(u, t0, t1)), 0));
+  }
+  const F = c.F * tight - c.loss * set;
+  const now = settleTri(1, F);
+  const old = settleTri(1, c.F);
+  const lab = k === 0 ? 0 : k === 1 ? ease(seg(u, 0, 0.08)) : 1;
+  const grow = k < 2 ? 0 : k === 2 ? ease(seg(u, 0.06, 0.4)) : 1;
+  const cut = k < 2 ? 0 : k === 2 ? ease(seg(u, 0.48, 0.78)) : 1;
+  const bcut = k < 3 ? 0 : ease(seg(u, 0.36, 0.7));
+  const R = SETTLE.rough;
+  const rough = settleRough(R.A + R.gap - R.tight * tight - R.set * set);
+  const s: State = { stat: { text: EMB_TEXT[k] } };
+  s.rU = { d: rough.u };
+  s.rL = { d: rough.l };
+  s.hf = { opacity: r2(lab) };
+  for (let i = 0; i < 4; i++) s[`lb${i}`] = { opacity: r2(lab) };
+  s.bolt = { 'fill-opacity': r2((0.55 * Math.max(F, 0)) / c.F) };
+  s.cone = { 'fill-opacity': r2((0.45 * Math.max(F, 0)) / c.F) };
+  s.pull = { opacity: r2(pull) };
+  // the joint diagram: the bolt line up to the apex, and the line of the parts down to its foot
+  const on = tight > 0.01 ? 1 : 0;
+  s.dB = { x2: r2(now.ax), y2: r2(now.ay), opacity: on };
+  s.dM = { x1: r2(now.ax), y1: r2(now.ay), x2: r2(now.fx), opacity: on };
+  s.apex = { cx: r2(now.ax), cy: r2(now.ay), opacity: on };
+  s.fv = { x: r2(now.ax - 8), y: r2(now.ay - 6), opacity: r2(clamp01(4 * tight)), text: `${embKN(F)} kN` };
+  s.lbD = { opacity: r2(k === 0 ? ease(seg(u, 0.72, 0.82)) : 1) }; // the names of the lines, once the apex has passed them
+  const shown = r2(clamp01(3 * set));
+  s.ghost = { opacity: r2(0.7 * shown) };
+  const y0 = SETTLE.dia.y0;
+  s.gap = { d: `M${r2(now.fx)},${y0 + 5} v5 H${r2(old.fx)} v-5`, opacity: shown };
+  s.gapT = { opacity: shown, text: `${(M.fz * set).toFixed(0)} µm` };
+  // the bars: the stretch of each joint at its preload, and the same settling cut off its end
+  s.bars = { opacity: r2(k < 2 ? 0 : k === 2 ? ease(seg(u, 0, 0.08)) : 1) };
+  const B = SETTLE.bars;
+  M.joints.forEach((j, i) => {
+    const wb = j.sb * B.s * grow;
+    s[`bw${i}`] = { width: r2(wb) };
+    s[`bm${i}`] = { x: r2(B.x0 + wb), width: r2(j.sp * B.s * grow) };
+    s[`bc${i}`] = { x: r2(B.x0 + (j.stretch - M.fz * cut) * B.s), width: r2(M.fz * B.s * cut) };
+    s[`bt${i}`] = { opacity: r2(cut) };
+  });
+  // the minimum preload of the closure, before and after the settling
+  const D = SETTLE.bud;
+  const lo = M.lo - c.loss * bcut;
+  s.bud = { opacity: r2(k < 3 ? 0 : ease(seg(u, 0.04, 0.24))) };
+  s.budB = { width: r2((lo * D.s) / 1000) };
+  s.budC = { x: r2(D.x0 + (lo * D.s) / 1000), width: r2((c.loss * bcut * D.s) / 1000) };
+  s.budT = { text: `${embKN(lo)} kN` };
+  const T = SETTLE.joints[1].T;
+  let rd: string;
+  if (k === 0) rd = u >= 0.72 ? `${T} N·m · ${embKN(c.F)} kN · stretch ${c.sb.toFixed(0)} + ${c.sp.toFixed(0)} µm` : `${(T * tight).toFixed(0)} N·m · ${embKN(F)} kN`;
+  else if (k === 1) rd = u >= 0.86 ? `${M.fz} µm settled · ${embKN(F)} kN · −${embKN(c.loss)} kN, ${embPct(c.share)}` : `${(M.fz * set).toFixed(1)} µm settled · ${embKN(F)} kN`;
+  else if (k === 2) rd = cut >= 1 ? `M6, ${SETTLE.joints[2].grip} mm grip: ${M.fz} of ${m6.stretch.toFixed(0)} µm · −${embKN(m6.loss)} kN, ${embPct(m6.share)}` : `the same ${M.fz} µm in three joints`;
+  else rd = `closure: minimum preload ${embKN(lo)} kN · separation MS ${lkSign(lo / M.need - 1, 2)}`;
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 60. An Almen strip gives the intensity, and the part needs its own coverage (materials/residual-stress)
+// ---------------------------------------------------------------------------------------------------------------------
+// An Almen A strip (SAE J442: 76.2 × 19.05 × 1.29 mm of SAE 1070 at 44–50 HRC) is peened on one face while it is held
+// flat on its holder. Released, it bows, and the gauge reads the arc height over its four balls, 31.75 mm apart. Strips
+// peened for 2 to 32 s give the saturation curve. The saturation time T is the earliest time at which twice the time
+// adds no more than 10 % of arc height (SAE J443), and the arc height at T is the intensity. The curve
+// h = a·(1 − 10^(−t/T)) adds exactly 10 % from T to 2T. The coverage of the part follows the Avrami law
+// C = 1 − exp(−k·t), and SAE J2277 calls about 98 % full coverage. The curve, the times and the coverage of the part
+// are for illustration only: a part harder than the strip dents less and takes longer to cover.
+export const ALMEN = {
+  ms: [4800, 6000, 8400, 7400],
+  T: 8, // s: the saturation time of this example
+  a: 0.25 / 0.9, // mm: the arc height that the curve approaches, so that the intensity at T is 0.25 mm
+  times: [2, 4, 8, 16, 32], // s: the exposure of each strip
+  c98: 20, // s: the time to 98 % coverage of the part
+  strip: { x0: 50, x1: 301, y: 199, len: 76.2 }, // px, and the length of the strip in mm
+  span: 31.75, // mm: between the balls of the gauge
+  bow: 25, // px for each mm of arc height
+  dial: { x: 175.5, y: 231, r: 15 },
+  chart: { x0: 420, sx: 11.5, y0: 270, sy: 666.7, cy: 200, tMax: 34 }, // px per s, per mm and per unit of coverage
+  patch: { x: 60, y: 72, k: 1.6, w: 120, h: 72, r: 12, n: 120 }, // a patch of the part, drawn 1.6 times larger
+};
+/** The arc height (mm) of a strip peened for t s. */
+export const almenArc = (t: number) => ALMEN.a * (1 - 10 ** (-t / ALMEN.T));
+/** The coverage of the part after t s: 98 % at c98. */
+export const almenCover = (t: number) => 1 - 50 ** (-t / ALMEN.c98);
+/** The strip bowed to the arc height h (mm): a parabola that is h·bow px above the line of the balls at the centre. */
+export const almenStrip = (h: number) => {
+  const { x0, x1, y, len } = ALMEN.strip;
+  const rise = h * ALMEN.bow;
+  const end = rise * (len / ALMEN.span) ** 2; // the ends drop (L/s)² times the rise below the centre
+  const yc = y - rise;
+  return `M${x0},${r2(yc + end)} Q${r2((x0 + x1) / 2)},${r2(yc - end)} ${x1},${r2(yc + end)}`;
+};
+const almX = (t: number) => ALMEN.chart.x0 + t * ALMEN.chart.sx;
+const almY = (h: number) => ALMEN.chart.y0 - h * ALMEN.chart.sy;
+const almC = (c: number) => ALMEN.chart.y0 - c * ALMEN.chart.cy;
+export const almenPlot = { X: almX, Y: almY, C: almC };
+/** A curve of the chart from 0 to t1 s; y(t) gives its height in px. */
+export const almenCurve = (y: (t: number) => number, t1: number) => {
+  const n = Math.max(2, Math.ceil(t1 * 3));
+  const pts = Array.from({ length: n + 1 }, (_, i) => `${r2(almX((t1 * i) / n))},${r2(y((t1 * i) / n))}`);
+  return `M${pts.join(' L')}`;
+};
+let alDents: { x: number; y: number }[] | null = null;
+/** The dents on the patch of the part, in random places (a fixed seed), in the order that the shot makes them. */
+const almenDents = () => {
+  if (alDents) return alDents;
+  const r = rng(2277);
+  const { w, h, r: d, n } = ALMEN.patch;
+  alDents = Array.from({ length: n }, () => ({ x: r2(-d + r() * (w + 2 * d)), y: r2(-d + r() * (h + 2 * d)) }));
+  return alDents;
+};
+/** The dents after t s. Random dents of area a cover 1 − exp(−n·a/A) of an area A, so n follows the coverage. */
+export const almenDentCount = (t: number) => {
+  const { w, h, r, n } = ALMEN.patch;
+  const per = (Math.PI * r * r) / ((w + 2 * r) * (h + 2 * r));
+  return Math.min(n, Math.round(-Math.log(1 - almenCover(t)) / per));
+};
+/** The first m dents as one path of circles. */
+export const almenDentPath = (m: number) => {
+  const r = ALMEN.patch.r;
+  const d = almenDents().slice(0, m).map((q) => `M${r2(q.x - r)},${q.y} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0`);
+  return d.length ? d.join(' ') : 'M0,0';
+};
+// the shot: where each ball spreads to at the strip, and its phase in the stream
+export const AL_SHOT = Array.from({ length: 12 }, (_, i) => ({ ph: frac(i * 0.618034), dx: -110 + (220 * ((i * 5) % 12)) / 11 }));
+const ALM_TEXT = ['Peen an Almen strip held flat on its holder', 'Release it: the peened face has stretched, so it bows', 'Twice the time adds only 10 %: the strip is saturated', 'The strip gives the intensity; the part needs coverage'];
+const alMm = (h: number) => `${h.toFixed(3)} mm`;
+
+export function almen(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { times, T, c98, dial, strip } = ALMEN;
+  const s: State = { stat: { text: ALM_TEXT[k] } };
+  const expo = k === 0 ? ease(seg(u, 0.05, 0.92)) : 1; // the shot on the first strip
+  let hStrip = 0; // mm: the bow of the strip on the drawing
+  let hDial = 0; // mm: what the dial reads
+  let stripOp = 1;
+  let held = k === 0 ? 1 : 0;
+  let block = k === 0 ? 1 : 0;
+  let gauge = k === 0 ? 0 : 1;
+  let left = 1;
+  const pts = [0, 0, 0, 0, 0];
+  let tCurve = 0;
+  let con = 0;
+  let tc = 0; // s: the time on the part
+  let rd: string;
+  if (k === 0) rd = expo >= 1 ? `${times[1]} s of shot · the strip is held flat` : `${(times[1] * expo).toFixed(1)} s of shot · the strip is held flat`;
+  else if (k === 1) {
+    held = 1 - ease(seg(u, 0.04, 0.18));
+    hStrip = almenArc(times[1]) * ease(seg(u, 0.2, 0.42));
+    block = 1 - ease(seg(u, 0.22, 0.4));
+    gauge = ease(seg(u, 0.4, 0.54));
+    hDial = almenArc(times[1]) * ease(seg(u, 0.52, 0.64));
+    pts[1] = ease(seg(u, 0.66, 0.8));
+    rd = u < 0.52 ? 'released: the strip bows' : `arc height ${alMm(hDial)} after ${times[1]} s`;
+  } else if (k === 2) {
+    // a new strip for each time: 2, 8, 16 and 32 s; each one goes on the gauge in place of the last
+    const order = [0, 2, 3, 4];
+    pts[1] = 1;
+    hStrip = almenArc(times[1]);
+    hDial = hStrip;
+    let cur = -1;
+    order.forEach((ix, j) => {
+      const w = seg(u, 0.02 + 0.13 * j, 0.14 + 0.13 * j);
+      if (w <= 0) return;
+      cur = ix;
+      const prev = almenArc(times[j === 0 ? 1 : order[j - 1]]);
+      const next = almenArc(times[ix]);
+      hStrip = w < 0.25 ? prev : next;
+      stripOp = 1 - 0.9 * Math.sin(Math.PI * seg(w, 0, 0.5));
+      hDial = lerp(prev, next, ease(seg(w, 0.25, 0.6)));
+      pts[ix] = ease(seg(w, 0.65, 0.95));
+    });
+    tCurve = ALMEN.chart.tMax * ease(seg(u, 0.56, 0.72));
+    con = ease(seg(u, 0.74, 0.88));
+    const hT = almenArc(T);
+    const h2 = almenArc(2 * T);
+    if (con >= 1) rd = `T = ${T} s: ${hT.toFixed(2)} mm A · twice the time: ${h2.toFixed(3)} mm (+${(100 * (h2 / hT - 1)).toFixed(0)} %)`;
+    else if (tCurve > 0) rd = 'the arc height levels off';
+    else rd = `strip at ${times[cur < 0 ? 1 : cur]} s: arc height ${alMm(hDial)}`;
+  } else {
+    pts.fill(1);
+    tCurve = ALMEN.chart.tMax;
+    con = 1;
+    hStrip = almenArc(times[4]);
+    hDial = hStrip;
+    left = 1 - ease(seg(u, 0, 0.08)); // out before the part comes in
+    tc = c98 * seg(u, 0.16, 0.72);
+    const pc = (t: number) => Math.round(100 * almenCover(t));
+    rd = tc >= c98 ? `the part: ${pc(T)} % covered at ${T} s, ${pc(c98)} % at ${c98} s` : `the part after ${tc.toFixed(0)} s: ${pc(tc)} % covered`;
+  }
+  // the strip, the shot and the gauge
+  s.left = { opacity: r2(left) };
+  s.shot = { opacity: r2(k === 0 ? Math.min(seg(u, 0.02, 0.08), 1 - seg(u, 0.9, 0.96)) : 0) };
+  AL_SHOT.forEach((q, i) => {
+    const f = k === 0 ? frac(u * 9 + q.ph) : q.ph;
+    s[`sd${i}`] = { cx: r2(dial.x + q.dx * f), cy: r2(88 + f * 106) };
+  });
+  const path = almenStrip(hStrip);
+  s.strip = { d: path, opacity: r2(stripOp) };
+  s.skin = { d: path, opacity: r2(0.9 * expo * stripOp) };
+  s.scr = { opacity: r2(held) };
+  s.blk = { opacity: r2(block) };
+  s.gau = { opacity: r2(gauge) };
+  const rise = hStrip * ALMEN.bow;
+  s.plg = { y: r2(strip.y + 3 - rise), height: r2(6 + rise) };
+  s.needle = { transform: `rotate(${r2(-120 + 800 * hDial)} ${dial.x} ${dial.y})` };
+  s.dialT = { text: alMm(hDial) };
+  // the chart
+  pts.forEach((v, i) => (s[`pt${i}`] = { opacity: r2(v) }));
+  s.curve = { d: almenCurve((t) => almY(almenArc(t)), tCurve), opacity: tCurve > 0 ? 1 : 0 };
+  s.tline = { opacity: r2(con) };
+  s.iLab = { opacity: r2(con) };
+  const cov = k === 3 ? ease(seg(u, 0.1, 0.2)) : 0;
+  s.covG = { opacity: r2(cov) };
+  s.cov = { d: almenCurve((t) => almC(almenCover(t)), tc) };
+  s.cv8 = { opacity: r2(ease(seg(tc, T, T + 1.5))) };
+  s.cv20 = { opacity: r2(ease(seg(tc, c98 - 0.01, c98))) };
+  s.cvDot = { cx: r2(almX(tc)), cy: r2(almC(almenCover(tc))), opacity: k === 3 && tc > 0 && tc < c98 ? 1 : 0 };
+  // the part, and the note on the drawing
+  s.patch = { opacity: r2(cov) };
+  s.dents = { d: almenDentPath(almenDentCount(tc)) };
+  s.note = { opacity: r2(k === 3 ? ease(seg(u, 0.76, 0.92)) : 0) };
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 61. A hard-mounted unit is over-tested at its resonance, and force limiting takes that out (verify/random-vibration)
+// ---------------------------------------------------------------------------------------------------------------------
+// The 4 kg unit of the random-vibration page on its bracket (150 Hz, Q = 10), with the 6.79 Grms profile of that page.
+// On a shaker the interface follows the specification at every frequency. In flight the unit sits on a skirt that can
+// move: here 10 kg at 150 Hz with Q = 10, for illustration only. At the resonance of the unit the skirt moves less, as
+// a vibration absorber does (NASA-HDBK-7004C, 1.3). The flight noise at the base of the skirt is set so that the
+// interface peaks at the specification, which envelopes them. The force limit is the semi-empirical one of
+// NASA-HDBK-7004C (5.3), S_FF = C²·M0²·S_AA up to f0 and ×(f0/f)² above it, with C² from the simple
+// two-degree-of-freedom method of its appendix B for m2/m1 = 0.4. The controller notches the input where the force
+// would go above the limit.
+export const FLIM = {
+  ms: [6400, 6400, 5600, 7400],
+  m2: 4, // kg: the unit
+  f0: 150, // Hz: the unit on its bracket
+  Q: 10,
+  m1: 10, // kg: the skirt that carries it in flight, for illustration only
+  f1: 150, // Hz
+  Q1: 10,
+  // the profile of the page as its calculator reads it: +3 dB/oct from 20 Hz, 0.04 g²/Hz from 80 to 500 Hz, −3 dB/oct
+  spec: resolveProfile([
+    { f: 20, value: 3, kind: 'slope' },
+    { f: 80, value: 0.04, kind: 'asd' },
+    { f: 500, value: 0.04, kind: 'asd' },
+    { f: 2000, value: -3, kind: 'slope' },
+  ]).points,
+  allow: 2000, // N: the mount allowable of the page
+  fs: 1.25, // the factor of safety of the page
+  // the charts: log frequency from 50 to 500 Hz; acceleration from 10⁻⁵ to 0.1 g²/Hz; force from 0.1 to 10⁴ N²/Hz
+  px: { x0: 360, w: 470, f0: 50, f1: 500 },
+  pa: { y0: 58, dec: 25, top: -1, min: 1e-5 },
+  pf: { y0: 198, dec: 24, top: 4, min: 0.1 },
+  // the drawings: px of motion for 0.04 g²/Hz at the frequency of the cursor, and the largest motion drawn
+  amp: 3,
+  cap: 14,
+  test: { x: 105, unit: 165, base: 252 },
+  flight: { x: 265, unit: 165, skirt: 240, base: 296 },
+};
+type FlC = [number, number];
+const flMul = (a: FlC, b: FlC): FlC => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+const flDiv = (a: FlC, b: FlC): FlC => {
+  const d = b[0] * b[0] + b[1] * b[1];
+  return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d];
+};
+const flAbs2 = (a: FlC) => a[0] * a[0] + a[1] * a[1];
+const flArg = (a: FlC) => Math.atan2(a[1], a[0]);
+/** The unit on its bracket: its acceleration over that of the interface, as a complex number. */
+export const flimT = (f: number): FlC => {
+  const r = f / FLIM.f0;
+  return flDiv([1, r / FLIM.Q], [1 - r * r, r / FLIM.Q]);
+};
+/** In flight: the acceleration of the interface over that of the base of the skirt, with the unit on the skirt. */
+export const flimA = (f: number): FlC => {
+  const { m1, m2, f1, Q1 } = FLIM;
+  const w = 2 * Math.PI * f;
+  const w1 = 2 * Math.PI * f1;
+  const k1 = m1 * w1 * w1;
+  const c1 = (m1 * w1) / Q1;
+  const mt = flMul([m2, 0], flimT(f));
+  return flDiv([k1, w * c1], [k1 - w * w * (m1 + mt[0]), w * c1 - w * w * mt[1]]);
+};
+/** C² of the simple two-degree-of-freedom method (NASA-HDBK-7004C, appendix B): the force at the lower coupled mode. */
+export const flimC2 = (mr: number, Q: number) => {
+  const q = 1 + mr / 2 - Math.sqrt(mr + (mr * mr) / 4); // (ω/ω0)² of the lower coupled mode
+  return (1 + q / (Q * Q)) / ((1 - q) ** 2 + q / (Q * Q));
+};
+type FlFn = (f: number) => number;
+export type FlimModel = {
+  W: number;
+  c2: number;
+  fn: { spec: FlFn; acc: FlFn; notched: FlFn; test: FlFn; flight: FlFn; limit: FlFn; lim: FlFn };
+  dip: { f: number; db: number };
+  modes: number[];
+  peakTest: { f: number; F: number };
+  peakFlight: { f: number; F: number };
+  notch: { f: number; db: number; lo: number; hi: number };
+  rms: { test: number; flight: number; lim: number };
+  g: { test: number; flight: number; lim: number };
+  grms: { spec: number; notched: number; acc: number };
+  ms: { test: number; lim: number };
+};
+let fmCache: FlimModel | null = null;
+/** The hard-mounted test, the flight and the force-limited test, from 20 to 2000 Hz on 4000 log steps. */
+export const flimModel = (): FlimModel => {
+  if (fmCache) return fmCache;
+  const { m1, m2, f0, Q, allow, fs } = FLIM;
+  const fq = Array.from({ length: 4001 }, (_, i) => 20 * 100 ** (i / 4000));
+  const W = 0.04 / Math.max(...fq.map((f) => flAbs2(flimA(f))));
+  const c2 = flimC2(m2 / m1, Q);
+  const mg2 = (m2 * G0) ** 2;
+  const spec = (f: number) => asdAt(FLIM.spec, f);
+  const acc = (f: number) => flAbs2(flimA(f)) * W;
+  const test = (f: number) => mg2 * trans2(f, f0, Q) * spec(f);
+  const flight = (f: number) => mg2 * trans2(f, f0, Q) * acc(f);
+  const limit = (f: number) => c2 * mg2 * spec(f) * (f < f0 ? 1 : (f0 / f) ** 2);
+  const notched = (f: number) => Math.min(spec(f), limit(f) / (mg2 * trans2(f, f0, Q)));
+  const lim = (f: number) => mg2 * trans2(f, f0, Q) * notched(f);
+  const area = (g: FlFn) => fq.slice(1).reduce((a, f, i) => a + 0.5 * (g(f) + g(fq[i])) * (f - fq[i]), 0);
+  // the frequency where g is largest (or smallest, with sign −1) between lo and hi
+  const best = (g: FlFn, lo = 20, hi = 2000, sign = 1) => fq.filter((f) => f >= lo && f <= hi).reduce((b, f) => (sign * g(f) > sign * g(b) ? f : b));
+  const fDip = best(acc, 100, 200, -1);
+  const fT = best(test);
+  const fF = best(flight);
+  const depth = (f: number) => spec(f) / notched(f);
+  const fN = best(depth);
+  const cut = fq.filter((f) => notched(f) < spec(f) * (1 - 1e-9));
+  const rms = { test: Math.sqrt(area(test)), flight: Math.sqrt(area(flight)), lim: Math.sqrt(area(lim)) };
+  const g = { test: rms.test / (m2 * G0), flight: rms.flight / (m2 * G0), lim: rms.lim / (m2 * G0) };
+  fmCache = {
+    W,
+    c2,
+    fn: { spec, acc, notched, test, flight, limit, lim },
+    dip: { f: fDip, db: 10 * Math.log10(spec(fDip) / acc(fDip)) },
+    modes: [best(acc, 60, 140), best(acc, 160, 300)],
+    peakTest: { f: fT, F: test(fT) },
+    peakFlight: { f: fF, F: flight(fF) },
+    notch: { f: fN, db: 10 * Math.log10(depth(fN)), lo: cut[0], hi: cut[cut.length - 1] },
+    rms,
+    g,
+    grms: { spec: Math.sqrt(area(spec)), notched: Math.sqrt(area(notched)), acc: Math.sqrt(area(acc)) },
+    ms: { test: allow / (fs * 3 * rms.test) - 1, lim: allow / (fs * 3 * rms.lim) - 1 },
+  };
+  return fmCache;
+};
+const flX = (f: number) => FLIM.px.x0 + (FLIM.px.w * Math.log10(f / FLIM.px.f0)) / Math.log10(FLIM.px.f1 / FLIM.px.f0);
+const flYa = (a: number) => FLIM.pa.y0 + FLIM.pa.dec * (FLIM.pa.top - Math.log10(Math.max(a, FLIM.pa.min)));
+const flYf = (F: number) => FLIM.pf.y0 + FLIM.pf.dec * (FLIM.pf.top - Math.log10(Math.max(F, FLIM.pf.min)));
+/** The frequency at a fraction of the axis, from 50 to 500 Hz. */
+const flF = (x: number) => FLIM.px.f0 * (FLIM.px.f1 / FLIM.px.f0) ** clamp01(x);
+export const flimPlot = { X: flX, Ya: flYa, Yf: flYf };
+/** A curve of a chart from 50 to 500 Hz, as a path. */
+export const flimPath = (g: FlFn, y: (v: number) => number, n = 240) => `M${Array.from({ length: n + 1 }, (_, i) => `${r2(flX(flF(i / n)))},${r2(y(g(flF(i / n))))}`).join(' L')}`;
+/** A spring from the height yb up to the height yt, as a zigzag. */
+export const flimSpring = (x: number, yb: number, yt: number) => {
+  const a = yb - 5;
+  const b = yt + 5;
+  const z = Array.from({ length: 6 }, (_, i) => `L${r2(x + (i % 2 ? -8 : 8))},${r2(a + ((b - a) * (i + 0.5)) / 6)}`);
+  return `M${x},${r2(yb)} L${x},${r2(a)} ${z.join(' ')} L${x},${r2(b)} L${x},${r2(yt)}`;
+};
+const FLM_TEXT = ['On a shaker, the unit cannot push the base back', 'In flight, the unit pushes the skirt back', 'At the resonance, the test is 13.5 dB over flight', 'Measure the force at the base, and limit it'];
+const flNum = (v: number) => (v >= 100 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toPrecision(2));
+
+export function flimit(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const M = flimModel();
+  const { f0, amp, cap, px, test: TS, flight: FS } = FLIM;
+  const s: State = { stat: { text: FLM_TEXT[k] } };
+  // the cursor sweeps 50 to 500 Hz in steps 1 and 2, comes back to f0 in step 3, and stays there
+  const sw = k < 2 ? clamp01((u - 0.06) / 0.8) : 1;
+  const x0 = Math.log10(f0 / px.f0) / Math.log10(px.f1 / px.f0);
+  const f = k < 2 ? flF(sw) : k === 2 ? flF(lerp(1, x0, ease(seg(u, 0, 0.2)))) : f0;
+  const c4 = k < 3 ? 0 : clamp01((u - 0.16) / 0.5);
+  s.c1w = { width: r2(k === 0 ? sw * px.w : px.w) };
+  s.c2w = { width: r2(k < 1 ? 0 : k === 1 ? sw * px.w : px.w) };
+  s.c4w = { width: r2(c4 * px.w) };
+  s.lgT = { opacity: r2(k === 0 ? ease(seg(u, 0, 0.08)) : 1) };
+  s.lgF = { opacity: r2(k < 1 ? 0 : k === 1 ? ease(seg(u, 0, 0.08)) : 1) };
+  s.lgL = { opacity: r2(k < 3 ? 0 : ease(seg(u, 0.1, 0.2))) };
+  const { fn } = M;
+  const top = k === 1 ? fn.acc : k === 3 ? fn.notched : fn.spec;
+  const bot = k === 1 ? fn.flight : k === 3 ? fn.lim : fn.test;
+  s.cur = { x1: r2(flX(f)), x2: r2(flX(f)) };
+  s.cdT = { cx: r2(flX(f)), cy: r2(flYa(top(f))) };
+  s.cdB = { cx: r2(flX(f)), cy: r2(flYf(bot(f))) };
+  s.cmp = { opacity: r2(k === 2 ? ease(seg(u, 0.24, 0.4)) : k === 3 ? 1 - ease(seg(u, 0, 0.12)) : 0) };
+  s.gaugeF = { opacity: r2(k < 3 ? 0 : ease(seg(u, 0, 0.12))) };
+  s.gaugeL = { opacity: r2(k < 3 ? 0 : ease(seg(u, 0, 0.12))) };
+  // the two drawings move at the frequency of the cursor, slowed down: px of motion from the PSD at that frequency
+  const env = Math.min(1, 10 * u, 10 * (1 - u));
+  const ph = 2 * Math.PI * 12 * u;
+  const mv = (psd: number) => Math.min(cap, amp * Math.sqrt(psd / 0.04));
+  const t2 = flimT(f);
+  const a1 = flimA(f);
+  const gain = Math.sqrt(flAbs2(t2));
+  const input = k === 3 ? lerp(fn.spec(f), fn.notched(f), ease(seg(u, 0.16, 0.66))) : fn.spec(f);
+  const tb = mv(input);
+  const sk = mv(fn.acc(f));
+  const dt = env * tb * Math.sin(ph);
+  const du = env * Math.min(cap, tb * gain) * Math.sin(ph + flArg(t2));
+  const ds = env * sk * Math.sin(ph + flArg(a1));
+  const dv = env * Math.min(cap, sk * gain) * Math.sin(ph + flArg(a1) + flArg(t2));
+  s.tTbl = { transform: `translate(0 ${r2(dt)})` };
+  s.tUnit = { transform: `translate(0 ${r2(du)})` };
+  s.tSpr = { d: flimSpring(TS.x, TS.base + dt, TS.unit + 40 + du) };
+  s.fSk = { transform: `translate(0 ${r2(ds)})` };
+  s.fUnit = { transform: `translate(0 ${r2(dv)})` };
+  s.fSpr1 = { d: flimSpring(FS.x, FS.base, FS.skirt + 16 + ds) };
+  s.fSpr2 = { d: flimSpring(FS.x, FS.skirt + ds, FS.unit + 40 + dv) };
+  let rd: string;
+  if (k === 0) rd = sw < 1 ? `${f.toFixed(0)} Hz · force on the unit ${flNum(fn.test(f))} N²/Hz` : `hard mount: unit ${M.g.test.toFixed(2)} g rms · 3σ force ${(3 * M.rms.test).toFixed(0)} N`;
+  else if (k === 1) rd = sw < 1 ? `${f.toFixed(0)} Hz · force on the unit ${flNum(fn.flight(f))} N²/Hz` : `flight: the skirt dips ${M.dip.db.toFixed(0)} dB at ${f0} Hz · unit ${M.g.flight.toFixed(2)} g rms`;
+  else if (k === 2) rd = `peak force PSD: ${M.peakTest.F.toFixed(0)} against ${M.peakFlight.F.toFixed(0)} N²/Hz · ×${(M.peakTest.F / M.peakFlight.F).toFixed(0)}`;
+  else rd = c4 < 1 ? `force gauges · C² = ${M.c2.toFixed(2)} for m2/m1 = ${FLIM.m2 / FLIM.m1}` : `force limited: ${M.notch.db.toFixed(1)} dB notch · unit ${M.g.lim.toFixed(2)} g rms · 3σ ${(3 * M.rms.lim).toFixed(0)} N`;
+  s.rd = { text: rd };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit };

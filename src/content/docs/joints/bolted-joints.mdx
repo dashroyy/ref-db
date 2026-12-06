@@ -1,6 +1,6 @@
 ---
 title: Bolted joints
-description: How a preloaded bolted joint carries load. Torque and preload with its scatter, bolt and member stiffness, the joint diagram and load factor, separation, yield and ultimate margins, tightening stress, temperature, fatigue, and pressure closures on a motor.
+description: How a preloaded bolted joint carries load. Torque and preload with its scatter, bolt and member stiffness, the joint diagram and load factor, separation, yield and ultimate margins, tightening stress, temperature, embedding, fatigue, and pressure closures on a motor.
 sidebar:
   order: 0
 ---
@@ -11,6 +11,7 @@ import TorqueSplit from '../../../components/TorqueSplit.astro';
 import BoltCalc from '../../../components/BoltCalc.astro';
 import BoltPreload from '../../../components/BoltPreload.astro';
 import PreloadBand from '../../../components/PreloadBand.astro';
+import BoltSettle from '../../../components/BoltSettle.astro';
 
 <div class="glance">
   <div><b>In one line</b>A bolted joint works by clamping. The preload keeps it tight. An external load mostly decreases the clamp before it adds to the bolt load, until the parts separate.</div>
@@ -125,6 +126,31 @@ have the opposite sign. A motor is assembled at room temperature, and it is stor
 its qualified range. Thus check the two ends of the range. Plates of different materials also slide against each other
 across the bolt pattern. See [Differential expansion](../differential-expansion/).
 
+## Embedding
+
+No contact face is flat at the scale of micrometres. Under the clamp load, the high points of each face flatten. Some
+flatten while the bolt is tightened, and the wrench makes up for them. The rest flatten after assembly, mostly in the
+first load cycles, and the bolt and the parts lose that length of their stretch. This is embedding (settling), and the
+preload decreases by:
+
+$$
+F_Z = f_Z\,\frac{k_b k_m}{k_b + k_m}
+$$
+
+VDI 2230 gives guide values of $f_Z$ for solid steel parts. For machined faces ($R_z$ 10 to 40 µm) under an axial
+load, they are 3 µm in the thread, 3 µm under the head, 3 µm under the nut and 2 µm at each inner interface. The aft
+closure of the worked example below has one inner interface, so $f_Z = 11$ µm. Its bolt stretches 101 µm and its
+parts shorten 17 µm, so $F_Z = 3.4$ kN, 9.3% of the preload. The minimum preload decreases from 27.4 to 24.0 kN, and
+the separation margin from +0.51 to **+0.32**.
+
+The loss is a length, so its share of the preload depends on how far the joint stretches. For illustration only, the
+same 11 µm takes 4.7% of the preload of an M10 with a 72 mm grip, and 21.6% of an M6 with an 8 mm grip. More plates,
+rougher faces and coatings add more embedding. Where the loss is large, use fewer and finer faces or a longer bolt
+(with a sleeve), or tighten again after the first load cycles. Then use the minimum preload after embedding in the
+separation and slip checks.
+
+<BoltSettle />
+
 ## Fatigue
 
 Only $\Phi P$ gets to the bolt. Thus preload protects it. A load cycle from zero to $P$ changes the bolt stress by only
@@ -190,8 +216,9 @@ all the margins that depend on it.
 - **No gaskets.** A soft gasket in the grip makes $k_m$ small and $\Phi$ large.
 - **Shear joints** need a different check: friction grip from the clamp force, or bearing and bolt shear after they
   slip.
-- [Thread stripping](../threads/) and [locking](../locking-and-retention/) have their own pages. Here, embedding and
-  relaxation are entered as a percentage loss.
+- [Thread stripping](../threads/) and [locking](../locking-and-retention/) have their own pages. The calculator takes
+  embedding and relaxation as a percentage loss. Get the embedding from [Embedding](#embedding). Relaxation from soft
+  coatings, gaskets or creep at temperature needs data.
 - **Basic stress area.** The thread list is the site's [thread library](../threads/#limits-of-size): ISO metric coarse
   and fine, MJ, UNC, UNF, UNJC and UNJF. The margins use the basic stress area $A_s$, as ISO 898-1 and the bolt
   specifications do. At the 6g minimum-material limits, the M10 stress area is 55.4 mm², 4.4% below 58.0 mm²: with it,
