@@ -14,6 +14,7 @@ import CaseEndAnatomy from '../../../components/CaseEndAnatomy.astro';
 import CompositeCaseCalc from '../../../components/CompositeCaseCalc.astro';
 import FelicityRatio from '../../../components/FelicityRatio.astro';
 import HiddenImpact from '../../../components/HiddenImpact.astro';
+import WetFace from '../../../components/WetFace.astro';
 
 <div class="glance">
   <div><b>In one line</b>Wind the fibre so that every strand carries the same stress: helicals at the angle that the boss sets, hoops for the rest of the hoop load, and isotensoid domes.</div>
@@ -228,6 +229,27 @@ transition temperature, and absorbed moisture decreases that temperature. Thus:
 - specify a minimum glass transition temperature for the cured case, with its test method, and a margin above the
   maximum service temperature.
 
+**The outer plies get wet first.** Water diffuses into the resin from the outer face, and the internal insulation
+seals the inner face. The time to saturate goes with the square of the thickness. NASA CR-3189 gives approximately
+0.67 L²/D for a plate of thickness L that is wet on both faces: nearly three years for 2.5 mm of epoxy at 20 °C. Thus
+a thick case wall is far from saturated after years in humid air, but its outer plies are not. The FAA measured a
+glass transition temperature (Tg) of 321 °F (161 °C) dry on a carbon fabric epoxy, and approximately 228 °F (109 °C)
+at saturation in 85% RH, with 1.31% water. The aerodynamic heat goes into the outer plies, and they are the wettest.
+
+<WetFace />
+
+- **Use the saturated wet Tg for the outer plies.** The mean moisture of a thick wall, or a short soak of a thick
+  coupon, gives a Tg that is too high where the case is hottest.
+- **Condition the coupons to saturation.** The FAA called a coupon saturated when its moisture changed by less than
+  0.05% between two readings 7 days apart. A higher temperature makes the water go in faster, but do not condition near
+  or above the wet Tg: CR-3189 found a permanent loss of shear strength in a laminate conditioned there.
+- **The humidity is a programme decision.** 85% RH is the usual design value. The FAA report cites worldwide
+  observations of moisture content that agree with saturation at 68% RH. A case that stays in a controlled store has
+  a different life from a case that waits on a tropical launch site.
+- **Keep the hottest face below the wet Tg minus 28 °C (50 °F),** the usual margin for aircraft structure, or show by
+  test that the resin properties at that temperature are sufficient. For the carbon fabric in the FAA report, this
+  limit was very close to 180 °F (82 °C), a typical maximum operating temperature.
+
 The low softening temperature is also an advantage. In a fire, a wound case loses strength early and vents before the
 propellant reacts violently. See [Designing the case to fail gently](../hardware/#designing-the-case-to-fail-gently).
 
@@ -402,6 +424,12 @@ The process defines a wound case as much as the geometry does. The drawing and t
   composite hardware).
 - C. C. Poe, Jr., *Summary of a Study to Determine Low-Velocity Impact Damage and Residual Tension Strength for a Thick
   Graphite/Epoxy Motor Case*, NASA-TM-102678 (1990) (hidden impact damage, the 123 J limit and the full-scale burst).
+- J. S. Tomblin, L. Salah and Y. C. Ng, *Determination of Temperature/Moisture Sensitive Composite Properties*,
+  DOT/FAA/AR-01/40, FAA (2001) (dry and wet Tg, conditioning to equilibrium, the 50 °F margin, 85% and 68% RH).
+- F. W. Crossman, R. E. Mauri and W. J. Warren, *Hygrothermal Damage Mechanisms in Graphite-Epoxy Composites*,
+  NASA CR-3189 (1979) (the time to saturate, and conditioning above the wet Tg).
+- E. R. Long, Jr., *Moisture Diffusion Parameter Characteristics for Epoxy Composites and Neat Resins*, NASA TP-1474
+  (1979).
 - Fibre data sheets: Toray (T700S, T800S, T1000G), Hexcel (IM7), AGY (S-2 glass). Use the values for your own fibre
   lot and resin.
 

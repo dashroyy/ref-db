@@ -1,0 +1,145 @@
+---
+// Animation: water diffuses into a composite case wall from the outer face. The mean moisture of the wall rises over
+// decades, but the outer ply is nearly saturated in the first year, and that ply is at the hot face. Its wet glass
+// transition temperature sets the limit.
+// State: wetface() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { WETF, attrs, wetMean, wetPly, wetTg, wetface } from '../lib/explainers';
+
+const S = wetface([1, 1, 1, 1]);
+const { h, sat, margin, face, year, plies, draw, prof, temp, cols, bar } = WETF;
+const tgDry = wetTg(0);
+const tgWet = wetTg(sat);
+const mAvg = sat * wetMean(year);
+const fOut = wetPly(0, year);
+const mOut = sat * fOut;
+// the time for the outer ply to be half saturated (bisection)
+let lo = 0;
+let hi = year;
+for (let i = 0; i < 60; i++) {
+  const mid = (lo + hi) / 2;
+  if (wetPly(0, mid) < 0.5) lo = mid;
+  else hi = mid;
+}
+const halfDays = Math.round(hi / 86400);
+const steps = [
+  {
+    ms: WETF.ms[0],
+    html: `<b>Dry: the hot face is far below the limit.</b> A carbon-epoxy case wall, ${h} mm thick, with the glass transition temperature (Tg) that the FAA measured on a carbon fabric epoxy: ${tgDry.toFixed(0)} °C dry (the onset of the storage modulus by DMA). The usual limit for aircraft structure is 28 °C (50 °F) below the Tg: here ${(tgDry - margin).toFixed(0)} °C. In flight, aerodynamic heating takes the outer face to ${face[0]} °C (for this example only).`,
+  },
+  {
+    ms: WETF.ms[1],
+    html: `<b>A year in humid air: a quarter of the water.</b> Water diffuses into the resin from the outer face, and the insulation seals the inner face. The time goes with the square of the thickness: NASA CR-3189 gives approximately 0.67 L²/D to saturate a plate L thick that is wet on both faces. With D = 5 × 10⁻⁸ mm²/s, its value at 20 °C, this wall takes decades. After a year at 85 % RH it holds only ${((100 * mAvg) / sat).toFixed(0)} % of its saturated water, ${mAvg.toFixed(2)} % by mass. On the mean, the wall is nearly dry.`,
+  },
+  {
+    ms: WETF.ms[2],
+    html: `<b>The hot face is the wet face.</b> The outer ply was half wet after approximately ${halfDays} days. After a year it holds ${mOut.toFixed(2)} %, which is ${(100 * fOut).toFixed(0)} % of saturation. Its Tg is ${wetTg(mOut).toFixed(0)} °C and its limit ${(wetTg(mOut) - margin).toFixed(0)} °C: below the ${face[0]} °C face. The aerodynamic heat goes into this ply. A mean moisture, or a short soak, gives the wrong Tg where it matters.`,
+  },
+  {
+    ms: WETF.ms[3],
+    html: `<b>Design to the saturated ply.</b> Condition the test coupons to saturation, then measure the wet Tg. The FAA called a coupon saturated when its mass changed by less than 0.05 % between two readings 7 days apart. At ${sat} % this laminate has a Tg of ${tgWet.toFixed(0)} °C and a limit of ${(tgWet - margin).toFixed(0)} °C. Keep the hottest face below that, here with external insulation (${face[1]} °C), or select a resin with a higher wet Tg.`,
+  },
+];
+const dy = (draw.y1 - draw.y0) / plies;
+const Y = (T: number) => temp.y0 - temp.sy * (T - temp.t0);
+const xSat = prof.x0 + prof.sx * sat;
+const colTitles = [
+  { key: 'A', x: cols[0] + bar / 2, title: 'wall average' },
+  { key: 'B', x: cols[1] + bar / 2, title: 'outer ply' },
+];
+---
+
+<Explainer name="wetface" title="Animation · the hot face of a composite case is the wet face" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="wf-desc">
+    <desc id="wf-desc">
+      Left: a composite case wall, {h} millimetres thick, in section, with the outer face at the top and the insulation
+      at the bottom. Water from humid air diffuses in from the outer face. Middle: the moisture through the thickness,
+      in percent by mass, with the mean of the wall. Right: the glass transition temperature and the limit, which is
+      28 degrees below it, for the wall average and for the outer ply, against the temperature of the hot outer face.
+      After a year the wall holds only {((100 * mAvg) / sat).toFixed(0)} percent of its saturated water, but the outer
+      ply holds {(100 * fOut).toFixed(0)} percent, and its limit of {(wetTg(mOut) - margin).toFixed(0)} degrees
+      Celsius is below the {face[0]} degree face. Saturated, the limit is {(tgWet - margin).toFixed(0)} degrees, so the
+      face must stay below that.
+    </desc>
+    <defs>
+      <marker id="wf-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-blue)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the humid air -->
+    <g data-k="water" {...attrs(S.water)}>
+      <text x={(draw.x0 + draw.x1) / 2} y="52" font-size="11.5" text-anchor="middle" fill="var(--rd-blue)">humid air, 85 % RH</text>
+      {[80, 140, 200].map((x) => (
+        <path d={`M${x},60 V82`} stroke="var(--rd-blue)" stroke-width="1.5" marker-end="url(#wf-blue)"></path>
+      ))}
+    </g>
+
+    <!-- the wall: each ply turns blue as it takes water -->
+    {Array.from({ length: plies }, (_, i) => (
+      <g>
+        <rect x={draw.x0} y={draw.y0 + i * dy} width={draw.x1 - draw.x0} height={dy} fill="var(--rd-steel)" fill-opacity="0.15" stroke="var(--rd-muted)" stroke-width="0.5"></rect>
+        <rect data-k={`ply${i}`} x={draw.x0} y={draw.y0 + i * dy} width={draw.x1 - draw.x0} height={dy} fill="var(--rd-blue)" {...attrs(S[`ply${i}`])}></rect>
+      </g>
+    ))}
+    <rect x={draw.x0} y={draw.y1} width={draw.x1 - draw.x0} height="18" fill="var(--rd-insul)" fill-opacity="0.6"></rect>
+    <text x={(draw.x0 + draw.x1) / 2} y={draw.y1 + 13} font-size="10.5" text-anchor="middle" fill="var(--rd-ink)">insulation</text>
+    <text x={(draw.x0 + draw.x1) / 2} y="290" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">case wall, {h} mm</text>
+
+    <!-- the moisture through the thickness -->
+    <line x1={prof.x0} x2={prof.x0} y1={draw.y0} y2={draw.y1} stroke="var(--rd-muted)"></line>
+    <line x1={prof.x0} x2={prof.x0 + 1.45 * prof.sx} y1={draw.y1} y2={draw.y1} stroke="var(--rd-muted)"></line>
+    {[0, 3, 6].map((d) => (
+      <text x={prof.x0 - 6} y={draw.y0 + ((draw.y1 - draw.y0) * d) / h + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{d === 6 ? '6 mm' : d}</text>
+    ))}
+    {[0, 0.5, 1].map((m) => (
+      <g>
+        <line x1={prof.x0 + prof.sx * m} x2={prof.x0 + prof.sx * m} y1={draw.y1} y2={draw.y1 + 4} stroke="var(--rd-muted)"></line>
+        <text x={prof.x0 + prof.sx * m} y={draw.y1 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{m.toFixed(1)}</text>
+      </g>
+    ))}
+    <text x={prof.x0 + 0.7 * prof.sx} y="290" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">moisture, % by mass</text>
+    <line x1={xSat} x2={xSat} y1={draw.y0} y2={draw.y1} stroke="var(--rd-muted)" stroke-dasharray="3 3"></line>
+    <text x={xSat} y={draw.y0 - 6} font-size="11" text-anchor="middle" fill="var(--rd-muted)">saturated</text>
+    <path data-k="curve" fill="none" stroke="var(--rd-blue)" stroke-width="2.2" {...attrs(S.curve)}></path>
+    <line data-k="avg" y1={draw.y0} y2={draw.y1} stroke="var(--rd-ink)" stroke-width="1.2" stroke-dasharray="5 3" {...attrs(S.avg)}></line>
+    <text data-k="avgT" y={draw.y1 - 8} font-size="11" fill="var(--rd-ink)" {...attrs(S.avgT)}>wall average</text>
+
+    <!-- the glass transition temperature and the limit -->
+    <line x1={temp.x} x2={temp.x} y1={temp.y0} y2={Y(180) - 4} stroke="var(--rd-muted)"></line>
+    <text x={temp.x} y={Y(180) - 12} font-size="11" text-anchor="middle" fill="var(--rd-muted)">°C</text>
+    {[40, 80, 120, 160].map((T) => (
+      <g>
+        <line x1={temp.x - 4} x2={temp.x} y1={Y(T)} y2={Y(T)} stroke="var(--rd-muted)"></line>
+        <text x={temp.x - 7} y={Y(T) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{T}</text>
+      </g>
+    ))}
+    {colTitles.map((c, i) => (
+      <g>
+        <rect data-k={`bar${c.key}`} x={cols[i]} width={bar} fill-opacity="0.55" {...attrs(S[`bar${c.key}`])}></rect>
+        <line data-k={`tg${c.key}`} x1={cols[i] - 4} x2={cols[i] + bar + 4} stroke="var(--rd-ink)" stroke-width="2" {...attrs(S[`tg${c.key}`])}></line>
+        <text data-k={`tg${c.key}T`} x={cols[i] + bar + 6} font-size="11" fill="var(--rd-ink)" {...attrs(S[`tg${c.key}T`])}>{S[`tg${c.key}T`].text}</text>
+        <text data-k={`lim${c.key}T`} x={cols[i] + bar + 6} font-size="11" fill="var(--rd-ink)" {...attrs(S[`lim${c.key}T`])}>{S[`lim${c.key}T`].text}</text>
+      </g>
+    ))}
+    <text x={colTitles[0].x} y="288" font-size="11" text-anchor="middle" fill="var(--rd-ink)">{colTitles[0].title}</text>
+    <text data-k="colBT" x={colTitles[1].x} y="288" font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.colBT)}>{colTitles[1].title}</text>
+    <line data-k="face" x1={temp.x + 4} x2="845" stroke="var(--rd-hot)" stroke-width="2" stroke-dasharray="6 3" {...attrs(S.face)}></line>
+    <line x1={temp.x} x2={temp.x + 20} y1="303" y2="303" stroke="var(--rd-hot)" stroke-width="2" stroke-dasharray="6 3"></line>
+    <text data-k="faceT" x={temp.x + 26} y="307" font-size="11" fill="var(--rd-hot)">{S.faceT.text}</text>
+
+    <g data-k="note" {...attrs(S.note)}>
+      <rect x="296" y="30" width="304" height="40" rx="4" fill="var(--rd-panel)" stroke="var(--rd-ink)"></rect>
+      <text x="308" y="43" font-size="11" fill="var(--rd-muted)" letter-spacing="1">THE LIMIT</text>
+      <text x="308" y="61" font-size="12" fill="var(--rd-ink)">wet Tg − 28 °C (50 °F), at saturation</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Moisture by Fick's law with D = 5 × 10⁻⁸ mm²/s, the value at 20 °C in NASA CR-3189. The saturated moisture and
+    the Tg are the FAA measurements on a carbon fabric epoxy (DOT/FAA/AR-01/40), with straight lines between the
+    measured points for illustration only. The wall, the humidity and the face temperatures are for this example only.
+  </Fragment>
+</Explainer>

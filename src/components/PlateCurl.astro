@@ -1,0 +1,104 @@
+---
+// Animation: each layer of a powder-bed part shrinks on the colder part below it, so the top of the part ends in
+// tension and the plate in compression. The bolted plate holds the part flat. Cut free, the part curls up. Stress
+// relieved on the plate first, it stays nearly flat.
+// State: curl() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { CURL, attrs, curl } from '../lib/explainers';
+
+const S = curl([1, 1, 1, 1]);
+const { n, nist, len, draw } = CURL;
+const { x0, x1, yb, hp, px0, px1, hb, sx } = draw;
+const lh = hp / n;
+const steps = [
+  {
+    ms: CURL.ms[0],
+    html: `<b>Each layer shrinks on a colder base.</b> The laser melts a layer on top of the part. As the layer cools, it shrinks, but it is joined to the colder part below it. So it stays stretched, in tension, and it pushes the part below it and the plate into compression. Each new layer does the same, so the last layers have the most tension. Each layer in the drawing stands for many real layers.`,
+  },
+  {
+    ms: CURL.ms[1],
+    html: `<b>The plate holds the part flat.</b> The part is welded to the plate, and the plate is bolted to the machine. Together they keep the part straight, so the part can look correct while it is on the plate. The stress is still in it: the top in tension, the plate in compression.`,
+  },
+  {
+    ms: CURL.ms[2],
+    html: `<b>Cut free, the part curls up.</b> Cut the part off the plate and nothing holds it. The top, in tension, gets shorter, and the free end rises. NIST built a ${len} mm bridge in IN625 and in 15-5 PH, cut it from the plate by EDM except at one end, and measured the free part. At the first ridge it rose ${nist[0].toFixed(2)} mm (IN625) and ${nist[1].toFixed(2)} mm (15-5 PH). Those parts were not stress relieved. The curl here is drawn ten times larger.`,
+  },
+  {
+    ms: CURL.ms[3],
+    html: `<b>Stress relieve on the plate, then cut.</b> Put the part in the furnace while it is still on the plate. At temperature the stress relaxes, and the plate holds the shape while it does. Then cut. MSFC-SPEC-3717 says that the stress relief cycle is most often done before the part comes off the build platform, while the platform and the supports hold it, and that this helps the part keep its shape when they are removed.`,
+  },
+];
+const bolts = [px0 + 8, px1 - 8];
+---
+
+<Explainer name="curl" title="Animation · a powder-bed part curls when it comes off the plate" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="cu-desc">
+    <desc id="cu-desc">
+      Left: a part made by laser powder bed fusion on a build plate that is bolted to the machine, seen from the side.
+      Ten layers are added one at a time. Each one is hot, then it cools and shrinks. Right: the residual stress through
+      the height of the part and the plate. The top of the part is in tension and the plate is in compression. The plate
+      holds the part flat. When the part is cut off the plate except at one end, the free end curls up. The curl is
+      drawn ten times larger than the {nist[1]} to {nist[0]} millimetres that NIST measured on its {len} millimetre
+      AM-Bench bridge. A part that is stress relieved on the plate first stays nearly flat when it is cut.
+    </desc>
+    <defs>
+      <marker id="cu-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the furnace, behind the part -->
+    <g data-k="furnace" {...attrs(S.furnace)}>
+      <rect x="18" y="122" width="484" height="172" rx="8" fill="var(--rd-hot)" fill-opacity="0.12" stroke="var(--rd-hot)" stroke-width="1.5"></rect>
+      <text x="260" y="114" font-size="11.5" text-anchor="middle" fill="var(--rd-hot)">stress relief, still on the plate</text>
+    </g>
+
+    <!-- the machine, the plate and its bolts -->
+    <line x1="20" x2="500" y1={yb + hb + 8} y2={yb + hb + 8} stroke="var(--rd-ink)" stroke-width="2"></line>
+    <rect x={px0} y={yb} width={px1 - px0} height={hb} fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-steel)" stroke-width="1.5"></rect>
+    {bolts.map((bx) => (
+      <g>
+        <line x1={bx} x2={bx} y1={yb} y2={yb + hb + 8} stroke="var(--rd-ink)" stroke-width="1.2" stroke-dasharray="3 2"></line>
+        <rect x={bx - 7} y={yb - 8} width="14" height="8" fill="var(--rd-ink)" fill-opacity="0.6"></rect>
+      </g>
+    ))}
+    <text x="260" y="308" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">build plate, bolted to the machine</text>
+
+    <!-- the part, the layer that is being made, and the laser -->
+    <path data-k="part" fill="var(--rd-steel)" fill-opacity="0.45" stroke="var(--rd-steel)" stroke-width="1.5" {...attrs(S.part)}></path>
+    <path data-k="plies" fill="none" stroke="var(--rd-muted)" stroke-width="0.6" {...attrs(S.plies)}></path>
+    <rect data-k="hot" x={x0} height={lh} fill="var(--rd-hot)" {...attrs(S.hot)}></rect>
+    <path data-k="laser" stroke="var(--rd-accent)" stroke-width="2" {...attrs(S.laser)}></path>
+    <circle data-k="spot" r="4" fill="var(--rd-accent)" {...attrs(S.spot)}></circle>
+    <text data-k="laserT" y="52" font-size="11" fill="var(--rd-accent)" {...attrs(S.laserT)}>laser</text>
+    <path data-k="shrL" fill="none" stroke="var(--rd-ink)" stroke-width="1.5" marker-end="url(#cu-ink)" {...attrs(S.shrL)}></path>
+    <path data-k="shrR" fill="none" stroke="var(--rd-ink)" stroke-width="1.5" marker-end="url(#cu-ink)" {...attrs(S.shrR)}></path>
+    <line data-k="flat" x1={x0} x2={x1} y1={yb - hp - 7} y2={yb - hp - 7} stroke="var(--rd-ok)" stroke-width="1.5" stroke-dasharray="5 3" {...attrs(S.flat)}></line>
+    <text data-k="flatT" x="260" y={yb - hp - 14} font-size="11.5" text-anchor="middle" fill="var(--rd-ok)" {...attrs(S.flatT)}>flat while it is on the plate</text>
+    <circle data-k="wire" cy={yb} r="4" fill="var(--rd-accent)" {...attrs(S.wire)}></circle>
+    <text data-k="wireT" y={yb + 20} font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.wireT)}>EDM cut</text>
+    <g data-k="note" {...attrs(S.note)}>
+      <rect x="30" y="38" width="400" height="60" rx="4" fill="var(--rd-panel)" stroke="var(--rd-ink)"></rect>
+      <text x="42" y="57" font-size="11" fill="var(--rd-muted)" letter-spacing="1">IN THE BUILD PROCESS</text>
+      <text x="42" y="80" font-size="12" fill="var(--rd-ink)">Stress relief before removal from the plate</text>
+    </g>
+
+    <!-- the stress through the height of the part and the plate -->
+    <text x={sx} y="132" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">residual stress (schematic)</text>
+    <line x1={sx} x2={sx} y1="140" y2={yb + hb + 6} stroke="var(--rd-muted)"></line>
+    <line x1="556" x2="845" y1={yb} y2={yb} stroke="var(--rd-muted)" stroke-dasharray="3 3"></line>
+    <text x="845" y={yb - 6} font-size="11" text-anchor="end" fill="var(--rd-muted)">part</text>
+    <text x="845" y={yb + 16} font-size="11" text-anchor="end" fill="var(--rd-muted)">plate</text>
+    <path data-k="prof" fill="var(--rd-accent)" fill-opacity="0.2" stroke="var(--rd-accent)" stroke-width="1.8" {...attrs(S.prof)}></path>
+    <text x={sx - 8} y="308" font-size="11" text-anchor="end" fill="var(--rd-muted)">← compression</text>
+    <text x={sx + 8} y="308" font-size="11" fill="var(--rd-muted)">tension →</text>
+  </svg>
+  <Fragment slot="caption">
+    The stress model is for illustration only. Each drawn layer stands for many real layers, and the model leaves out
+    that the heat of each new layer also yields the layers below it. The curl is drawn ten times larger than the NIST
+    measurement (AM-Bench 2018, as built). The stress that the stress relief leaves is for illustration only.
+  </Fragment>
+</Explainer>

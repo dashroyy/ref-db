@@ -42,6 +42,8 @@ import { CROOK, SCC, HOTFIT, crook, scc, hotfit, crookStress, crookLoadAt, crook
 import { sccFit, sccHoopRatio, sccCrack, hotfitRun, hotfitAt, hotfitGap } from '../src/lib/explainers.ts';
 import { FLANGE, POE, ROLL, prying, impact, rolled, flangeModel, flangeRun, flangeB } from '../src/lib/explainers.ts';
 import { hitTau, hitPeak, hitContact, hitPc, hitBand, hitStart, rollSV, rollSG, rollClosure, rollProfile, rollDie } from '../src/lib/explainers.ts';
+import { CURL, WETF, FRET, curl, wetface, fretting, curlBuild, curlFree, curlScale, wetAt, wetMean, wetPly, wetTg } from '../src/lib/explainers.ts';
+import { fretHertz, fretStick, fretDelta, fretLoop, fretShear, fretWidth } from '../src/lib/explainers.ts';
 import { column, section, secantLoadAt } from '../src/lib/handcalc.ts';
 import { isoFit } from '../src/lib/fits.ts';
 import { metricThread } from '../src/lib/bolts.ts';
@@ -112,6 +114,9 @@ const MS = {
   prying: FLANGE.ms,
   impact: POE.ms,
   rolled: ROLL.ms,
+  curl: CURL.ms,
+  wetface: WETF.ms,
+  fretting: FRET.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -178,6 +183,9 @@ const FILES = {
   prying: 'FlangePry',
   impact: 'HiddenImpact',
   rolled: 'RolledThread',
+  curl: 'PlateCurl',
+  wetface: 'WetFace',
+  fretting: 'FrettingEdge',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -1943,4 +1951,113 @@ test('rolled: the root is an arc tangent to the 60° flanks, and the die fits it
   assert.ok(pts[7][0] > crest[0]);
   const arc = path.slice(path.indexOf(' A'), path.indexOf(' L', path.indexOf(' A')));
   assert.ok(rollDie(cx[0]).includes(arc));
+});
+
+test('curl: the layer stresses balance the plate, and the free part keeps no force or moment', () => {
+  const { n, hb, relief, nist, len, draw } = CURL;
+  for (const [done, f] of [[3, 0.4], [7, 0], [n, 0]] as const) {
+    const { layers, plate } = curlBuild(done, f);
+    const net = layers.reduce((a, s) => a + s / n, 0) + plate * hb;
+    assert.ok(Math.abs(net) < 1e-12, `force balance at ${done} layers`);
+  }
+  const { layers, plate } = curlBuild(n);
+  // the top has the most tension, each layer more than the one below it, and the plate is in compression
+  for (let i = 1; i < n; i++) assert.ok(layers[i] > layers[i - 1]);
+  assert.ok(layers[n - 1] > 0.9 && plate < -0.8);
+  const fr = curlFree(layers);
+  let N = 0;
+  let M = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < 20; j++) {
+      const z = (i + (j + 0.5) / 20) / n;
+      N += fr.at(z, i) / (20 * n);
+      M += (fr.at(z, i) * (z - 0.5)) / (20 * n);
+    }
+  }
+  assert.ok(Math.abs(N) < 1e-9 && Math.abs(M) < 1e-5); // the midpoint rule is exact for N, nearly so for M
+  assert.ok(fr.kappa > 0); // the top shortens: the free end rises
+  // cut free, the free end rises ten times the mean NIST deflection, drawn to the scale of the 75 mm bridge
+  const rise = 10 * ((nist[0] + nist[1]) / 2) * ((draw.x1 - draw.x0) / len);
+  const end = (s: ReturnType<typeof curl>) => Number(s.part.d.split(' L')[38].split(',')[1]);
+  assert.ok(Math.abs(draw.yb - end(curl([1, 1, 1, 0])) - rise) < 0.02);
+  assert.ok(Math.abs(curlScale() * fr.kappa * 0.5 * (draw.x1 - draw.xa) ** 2 - rise) < 1e-9);
+  // stress relieved first, it rises by the stress that is left
+  assert.ok(Math.abs(draw.yb - end(curl([1, 1, 1, 1])) - relief * rise) < 0.02);
+  assert.equal(curl([1, 1, 1, 0]).rd.text, 'drawn 10 × larger · NIST: 1.17 to 1.28 mm');
+  assert.equal(curl([1, 1, 1, 1]).rd.text, 'then cut: it stays nearly flat');
+  assert.equal(curl([0.5, 0, 0, 0]).rd.text, 'layer 6 of 10: the laser melts it');
+});
+
+test('wetface: Fick in a wall wet on one face, and the Tg that the FAA measured', () => {
+  const { h, D, sat, year } = WETF;
+  // the surface is saturated at once, and the series for the mean is the integral of the profile
+  assert.equal(wetAt(0, 1000), 1);
+  assert.ok(wetAt(h, 0.1 * year) < 1e-6);
+  for (const t of [0.02 * year, year, 10 * year]) {
+    let sum = 0;
+    const m = 600;
+    for (let j = 0; j <= m; j++) sum += (j === 0 || j === m ? 1 : j % 2 ? 4 : 2) * wetAt((h * j) / m, t);
+    assert.ok(Math.abs(sum / (3 * m) - wetMean(t)) < 2e-4, `mean at ${t / year} years`);
+  }
+  // after a year: a quarter of the water on the mean, and the outer ply nearly saturated
+  assert.equal(wetMean(year).toFixed(3), '0.236');
+  assert.equal(wetPly(0, year).toFixed(3), '0.888');
+  // NASA CR-3189: 0.67 L²/D to 99.9 % for a plate L thick wet on both faces (here L = 2h)
+  assert.ok(Math.abs(wetMean((0.67 * (2 * h) ** 2) / D) - 0.999) < 2e-4);
+  // the FAA points: 321 °F dry, 243.5 °F at 0.85 %, 227.75 °F at 1.31 %
+  assert.equal(wetTg(0).toFixed(2), '160.56');
+  assert.equal(wetTg(0.85).toFixed(2), '117.50');
+  assert.equal(wetTg(sat).toFixed(2), '108.75');
+  assert.equal(wetface([1, 0, 0, 0]).rd.text, 'dry: Tg 161 °C, limit 133 °C, face 90 °C');
+  assert.equal(wetface([1, 1, 0, 0]).rd.text, '1 year · wall average 0.31 % · limit 117 °C');
+  assert.equal(wetface([1, 1, 1, 0]).rd.text, 'outer ply 1.16 %: Tg 112 °C, limit 84 °C');
+  assert.equal(wetface([1, 1, 1, 0]).barB.fill, 'var(--rd-accent)');
+  assert.equal(wetface([1, 1, 1, 0]).barA.fill, 'var(--rd-ok)');
+  assert.equal(wetface([1, 1, 1, 1]).rd.text, 'face 75 °C, limit 81 °C');
+  assert.equal(wetface([1, 1, 1, 1]).barB.fill, 'var(--rd-ok)');
+});
+
+test('fretting: Hertz and Mindlin, the shear carries Q, and the loop closes', () => {
+  const { P, mu, Qa } = FRET;
+  const h1 = fretHertz(P[0]);
+  assert.equal(h1.a.toFixed(3), '0.699');
+  assert.equal(h1.p0.toFixed(0), '978');
+  // the pressure carries P
+  let F = 0;
+  const N = 4000;
+  for (let i = 0; i < N; i++) {
+    const r = ((i + 0.5) * h1.a) / N;
+    F += h1.p0 * Math.sqrt(1 - (r / h1.a) ** 2) * 2 * Math.PI * r * (h1.a / N);
+  }
+  assert.ok(Math.abs(F - P[0]) < 0.5);
+  // the shear carries Q, rising and on the way down, and it is never more than μp
+  const shearSum = (q: (r: number) => number, a: number) => {
+    let S = 0;
+    for (let i = 0; i < N; i++) {
+      const r = ((i + 0.5) * a) / N;
+      S += q(r) * 2 * Math.PI * r * (a / N);
+    }
+    return S;
+  };
+  assert.ok(Math.abs(shearSum((r) => fretShear(r, Qa, P[0]), h1.a) - Qa) < 0.5);
+  const down = (r: number) => fretShear(r, Qa, P[0]) - 2 * fretShear(r, (Qa - 100) / 2, P[0]);
+  assert.ok(Math.abs(shearSum(down, h1.a) - 100) < 0.5);
+  for (let i = 0; i < 200; i++) {
+    const r = ((i + 0.5) * h1.a) / 200;
+    assert.ok(Math.abs(down(r)) <= mu * h1.p0 * Math.sqrt(1 - (r / h1.a) ** 2) + 1e-6);
+  }
+  // the stick radius and the area that slips
+  assert.equal(fretStick(Qa, P[0]).toFixed(3), '0.794');
+  assert.equal((100 * (1 - fretStick(Qa, P[0]) ** 2)).toFixed(0), '37');
+  assert.equal((100 * (1 - fretStick(Qa, P[1]) ** 2)).toFixed(0), '17');
+  // the loop closes at both ends
+  const d = fretDelta(Qa, P[0]);
+  assert.equal(d.toFixed(2), '2.63');
+  assert.ok(Math.abs(fretLoop(-Qa, Qa, P[0], -1) + d) < 1e-9 && Math.abs(fretLoop(-Qa, Qa, P[0], 1) + d) < 1e-9);
+  assert.ok(Math.abs(fretLoop(Qa, Qa, P[0], 1) - d) < 1e-9);
+  assert.equal(fretWidth(Qa, P[0]).toFixed(2), '0.30');
+  assert.equal((fretWidth(Qa, P[0]) / fretWidth(Qa, P[1])).toFixed(1), '3.2');
+  assert.equal(fretting([1, 1, 0, 0]).rd.text, 'Q 300 N = 0.50 μP: 37 % of the area slips');
+  assert.equal(fretting([1, 1, 1, 0]).rd.text, 'Q ±300 N: δ ±2.63 µm, open by 0.30 µm');
+  assert.equal(fretting([1, 1, 1, 1]).rd.text, '2 × clamp: 17 % slips, open by 0.09 µm, p0 1232 MPa');
 });

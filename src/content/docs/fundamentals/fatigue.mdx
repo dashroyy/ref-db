@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import FatigueStages from '../../../components/FatigueStages.astro';
 import FatigueCalc from '../../../components/FatigueCalc.astro';
 import GoodmanMean from '../../../components/GoodmanMean.astro';
+import FrettingEdge from '../../../components/FrettingEdge.astro';
 
 <div class="glance">
   <div><b>In one line</b>Fatigue is damage from repetition, not from magnitude. A part can pass all static checks and still crack at a fraction of the load that it survived on the first day.</div>
@@ -175,10 +176,32 @@ damage.
 | --- | --- |
 | Tensile residual stress: welds, abusive grinding | Compressive residual stress: shot peening, cold rolling |
 | Corrosion and corrosion pits; corrosive environments remove the endurance limit | Protective finishes selected for fatigue as well as corrosion |
-| Fretting at clamped and bolted interfaces | Preloaded bolts: the bolt then gets only part of the alternating load |
+| [Fretting](#fretting-the-edge-of-a-clamped-contact-slips) at clamped and bolted interfaces | Preloaded bolts: the bolt then gets only part of the alternating load |
 | Hard chromium plating on steel; hard anodising on aluminium | Large radii, notches kept apart |
 | Handling damage, transverse tool marks, stamped markings | Fine finish along the load direction; etched marks, not stamped marks |
 | High temperature, hydrogen embrittlement | Welds kept out of the regions with the highest stress |
+
+### Fretting: the edge of a clamped contact slips
+
+A clamped joint that does not slide can still fret. Under a side load below the friction limit, the centre of each
+contact sticks, but a ring at its edge slips (Mindlin). When the load cycles, the ring rubs back and forth by a few
+micrometres. The rubbing damages the surface at the edge of the contact, where the friction stress adds to the bulk
+stress, and fatigue cracks start there. The FAA review of fretting fatigue (DOT/FAA/CT-93/2) reports fretting damage at
+slip amplitudes as small as 0.025 µm, and cracks that grow to failure from the outside edge of the contact.
+
+<FrettingEdge />
+
+- **"No slip" is not "no fretting".** A joint calculation that shows no slip shows that the joint as a whole does not
+  slide. The edge of each contact can still slip.
+- **More clamp helps only if it stops the motion.** A higher clamp makes the slip ring smaller, but the contact
+  pressure increases, and the ring does not close while there is a side load. The FAA review says that a joint can
+  still fail with 99% of the movement stopped.
+- **Put the surface in compression.** The FAA review cites shot and roll peening as the only reliable methods to
+  improve the fretting fatigue strength.
+- **Move the edge of the contact away from the highest stress.** Remove material at the edge of the contact, or round
+  the edge. In one study in the FAA review, notches 0.4 mm deep in the contact area stopped the fretting fatigue. The
+  notches lowered the plain fatigue strength, but the net improvement was 100%.
+- **Get the fatigue strength from a fretting test of the real joint,** with its materials, finish, clamp and load.
 
 ## Where this stops
 
@@ -212,6 +235,11 @@ damage.
 - M. A. Miner, "Cumulative damage in fatigue", *Journal of Applied Mechanics* 12 (1945) A159–A164.
 - ASTM E1049, *Standard Practices for Cycle Counting in Fatigue Analysis*; BS 7608, *Guide to fatigue design and
   assessment of steel products*; MMPDS for aerospace S-N data.
+- D. W. Hoeppner, S. Adibnazari and M. W. Moesser, *Literature Review and Preliminary Studies of Fretting and Fretting
+  Fatigue Including Special Applications to Aircraft Joints*, DOT/FAA/CT-93/2, FAA Technical Center (1994).
+- R. D. Mindlin, "Compliance of elastic bodies in contact", *Journal of Applied Mechanics* 16 (1949) 259–268.
+- K. L. Johnson, *Contact Mechanics*, Cambridge University Press (1985) (Hertz contact, partial slip and the
+  hysteresis loop).
 
 <Aside type="note">
   This is teaching and screening material. Fatigue substantiation uses S-N or strain-life data for the specific

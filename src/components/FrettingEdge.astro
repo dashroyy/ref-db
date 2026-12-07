@@ -1,0 +1,123 @@
+---
+// Animation: a steel ball clamped on a steel flat (Hertz). A side load below the friction limit does not slide the
+// ball, but a ring at the edge of the contact slips (Mindlin). When the load cycles, the ring slips back and forth and
+// the loop opens: that is fretting, and the cracks start at the edge. Twice the clamp shrinks the ring, but it never
+// closes, and the pressure goes up.
+// State: fretting() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { FRET, attrs, fretDelta, fretHertz, fretStick, fretWidth, fretting } from '../lib/explainers';
+
+const S = fretting([1, 1, 1, 1]);
+const { R, P, mu, Qa, plan, side, trac, loop } = FRET;
+const h1 = fretHertz(P[0]);
+const h2 = fretHertz(P[1]);
+const slip1 = 100 * (1 - fretStick(Qa, P[0]) ** 2);
+const slip2 = 100 * (1 - fretStick(Qa, P[1]) ** 2);
+const w1 = fretWidth(Qa, P[0]);
+const w2 = fretWidth(Qa, P[1]);
+const steps = [
+  {
+    ms: FRET.ms[0],
+    html: `<b>Clamp a pad on a plate.</b> A steel ball of ${R} mm radius is pressed onto a flat steel plate with ${P[0] / 1000} kN. The contact is a circle ${(2 * h1.a).toFixed(1)} mm across, with a peak pressure of ${h1.p0.toFixed(0)} MPa (Hertz). The faces under bolt heads, the faces of a flange and the pin of a clevis all have contacts like this one, though most are not round. For this example only, the friction coefficient μ is ${mu}.`,
+  },
+  {
+    ms: FRET.ms[1],
+    html: `<b>A side load slips the edge first.</b> A side load Q pulls the pad, below the friction limit μP. The pad does not slide. But at the edge of the contact the shear would be infinite, so the edge slips to relieve it (Mindlin). At Q = ${(Qa / (mu * P[0])).toFixed(1)} μP the centre sticks, and a ring at the edge slips: ${slip1.toFixed(0)} % of the contact area. The ring grows inwards as Q increases: c/a = (1 − Q/μP)<sup>1/3</sup>.`,
+  },
+  {
+    ms: FRET.ms[2],
+    html: `<b>Each cycle, the edge rubs.</b> When the load cycles, the ring slips one way and then the other, and the loop of Q against the displacement opens. The work goes into heat, wear and damage at the edge. Here the pad moves ±${fretDelta(Qa, P[0]).toFixed(1)} µm, and the loop is ${w1.toFixed(2)} µm wide. The FAA review of fretting fatigue (DOT/FAA/CT-93/2) reports fretting damage at slip amplitudes as small as 0.025 µm, and cracks that grow to failure from the outside edge of the contact.`,
+  },
+  {
+    ms: FRET.ms[3],
+    html: `<b>Shrink the slip, peen and test the joint.</b> Twice the clamp makes the ring ${slip2.toFixed(0)} % of the area and the loop ${(w1 / w2).toFixed(1)} times narrower, but the peak pressure goes up to ${h2.p0.toFixed(0)} MPa. The ring never closes while there is a side load. The FAA review says that more pressure helps only if it greatly reduces the motion, and that a failure can still come with 99 % of the movement stopped. Shot peening was one of the few treatments that it found reliable in many tests. Get the fatigue strength from a fretting test of the real joint.`,
+  },
+];
+const qTicks = [-300, 0, 300];
+const dTicks = [-2, 0, 2];
+const yQ = (q: number) => loop.cy - loop.sy * q;
+const xD = (d: number) => loop.cx + loop.sx * d;
+---
+
+<Explainer name="fretting" title="Animation · the edge of a clamped contact slips" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="fr-desc">
+    <desc id="fr-desc">
+      Left: the contact circle of a steel ball clamped on a steel plate, seen from above. Middle: the ball and the
+      plate along a diameter, with the contact pressure and the shear below them. Right: the side load against the
+      displacement of the ball. A side load of half the friction limit does not slide the ball, but a ring at the edge
+      of the contact slips, {slip1.toFixed(0)} percent of the area. When the side load cycles, the ring slips back and
+      forth and the loop opens by {w1.toFixed(2)} micrometres. Cracks start at the edge of the contact. Twice the clamp
+      shrinks the ring to {slip2.toFixed(0)} percent of the area, but it does not close, and the peak pressure
+      rises to {h2.p0.toFixed(0)} megapascals.
+    </desc>
+    <defs>
+      <marker id="fr-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
+      </marker>
+      <marker id="fr-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-accent)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the contact, seen from above -->
+    <circle data-k="cont" cx={plan.cx} cy={plan.cy} fill="var(--rd-ok)" fill-opacity="0.22" stroke="var(--rd-ink)" stroke-width="1.2" {...attrs(S.cont)}></circle>
+    <circle data-k="ring" cx={plan.cx} cy={plan.cy} fill="none" stroke="var(--rd-accent)" {...attrs(S.ring)}></circle>
+    <circle data-k="ringNow" cx={plan.cx} cy={plan.cy} fill="none" stroke="var(--rd-accent)" {...attrs(S.ringNow)}></circle>
+    <path data-k="arrT" fill="none" stroke="var(--rd-ink)" stroke-width="1.5" marker-end="url(#fr-ink)" {...attrs(S.arrT)}></path>
+    <path data-k="arrB" fill="none" stroke="var(--rd-ink)" stroke-width="1.5" marker-end="url(#fr-ink)" {...attrs(S.arrB)}></path>
+    <text data-k="stickT" x={plan.cx} y={plan.cy + 4} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.stickT)}>sticks</text>
+    <text data-k="ringT" x={plan.cx} font-size="11" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.ringT)}>slip ring</text>
+    <text x={plan.cx} y="306" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">the contact, seen from above</text>
+
+    <!-- along a diameter: the ball, the plate, the stick and slip zones -->
+    <path data-k="pad" fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-steel)" stroke-width="1.5" {...attrs(S.pad)}></path>
+    <rect x={side.x0} y={side.y} width={side.x1 - side.x0} height={side.plate} fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-steel)" stroke-width="1.5"></rect>
+    <rect data-k="peen" x={side.x0} y={side.y} width={side.x1 - side.x0} height="5" fill="var(--rd-blue)" {...attrs(S.peen)}></rect>
+    <text data-k="peenT" x={side.x0 + 6} y={side.y + 20} font-size="11" fill="var(--rd-blue)" {...attrs(S.peenT)}>shot-peened surface</text>
+    <line data-k="stickL" y1={side.y} y2={side.y} stroke="var(--rd-ok)" stroke-width="4" {...attrs(S.stickL)}></line>
+    <path data-k="slipL" fill="none" stroke="var(--rd-accent)" stroke-width="4" {...attrs(S.slipL)}></path>
+    <path data-k="parr" fill="none" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#fr-ink)" {...attrs(S.parr)}></path>
+    <text data-k="parrT" x={side.cx - 8} y="40" font-size="11.5" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.parrT)}>{S.parrT.text}</text>
+    <path data-k="qarr" fill="none" stroke="var(--rd-accent)" stroke-width="2" marker-end="url(#fr-acc)" {...attrs(S.qarr)}></path>
+    <text data-k="qarrT" y="92" font-size="11.5" fill="var(--rd-accent)" {...attrs(S.qarrT)}>Q</text>
+    <path data-k="crack" fill="none" stroke="var(--rd-accent)" stroke-width="2" {...attrs(S.crack)}></path>
+    <text data-k="crackT" x={side.x1} y="162" font-size="11" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.crackT)}>cracks start at the edge</text>
+    <line x1={side.x0 + 10} x2={side.x1 - 10} y1={trac.y} y2={trac.y} stroke="var(--rd-muted)"></line>
+    <path data-k="pres" fill="none" stroke="var(--rd-ink)" stroke-width="1.6" {...attrs(S.pres)}></path>
+    <path data-k="shear" fill="none" stroke="var(--rd-accent)" stroke-width="1.8" {...attrs(S.shear)}></path>
+    <text x={side.cx - 8} y="290" font-size="11" text-anchor="end" fill="var(--rd-ink)">pressure</text>
+    <text x={side.cx + 8} y="290" font-size="11" fill="var(--rd-accent)">shear</text>
+    <text x={side.cx} y="306" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">along a diameter, not to scale</text>
+
+    <!-- the loop: the side load against the displacement -->
+    <line x1={xD(-3)} x2={xD(3)} y1={yQ(0)} y2={yQ(0)} stroke="var(--rd-line)"></line>
+    <line x1={xD(0)} x2={xD(0)} y1={yQ(420)} y2={yQ(-420)} stroke="var(--rd-line)"></line>
+    <line x1={xD(-3)} x2={xD(-3)} y1={yQ(420)} y2={yQ(-420)} stroke="var(--rd-muted)"></line>
+    <line x1={xD(-3)} x2={xD(3)} y1={yQ(-420)} y2={yQ(-420)} stroke="var(--rd-muted)"></line>
+    {qTicks.map((q) => (
+      <g>
+        <line x1={xD(-3) - 4} x2={xD(-3)} y1={yQ(q)} y2={yQ(q)} stroke="var(--rd-muted)"></line>
+        <text x={xD(-3) - 7} y={yQ(q) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{q < 0 ? `−${-q}` : q > 0 ? `+${q}` : '0'}</text>
+      </g>
+    ))}
+    {dTicks.map((d) => (
+      <g>
+        <line x1={xD(d)} x2={xD(d)} y1={yQ(-420)} y2={yQ(-420) + 4} stroke="var(--rd-muted)"></line>
+        <text x={xD(d)} y={yQ(-420) + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{d < 0 ? `−${-d}` : d > 0 ? `+${d}` : '0'}</text>
+      </g>
+    ))}
+    <text x={xD(-3)} y={yQ(420) - 8} font-size="11.5" fill="var(--rd-muted)">side load Q, N</text>
+    <text x={xD(3)} y="306" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">displacement δ, µm</text>
+    <path data-k="virgin" fill="none" stroke="var(--rd-ink)" stroke-width="1.5" {...attrs(S.virgin)}></path>
+    <path data-k="loopA" fill="none" stroke-width="2" {...attrs(S.loopA)}></path>
+    <path data-k="loopB" fill="none" stroke="var(--rd-accent)" stroke-width="2" {...attrs(S.loopB)}></path>
+    <circle data-k="dot" r="4.5" fill="var(--rd-accent)" stroke="var(--rd-panel)" {...attrs(S.dot)}></circle>
+  </svg>
+  <Fragment slot="caption">
+    Hertz and Mindlin for a steel ball on a steel flat, as in Johnson, Contact Mechanics. The ball, the clamp, the
+    friction coefficient and the side load are for this example only. The contact is drawn larger, not to scale.
+  </Fragment>
+</Explainer>

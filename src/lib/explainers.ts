@@ -8449,4 +8449,540 @@ export function rolled(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled };
+// ---------------------------------------------------------------------------------------------------------------------
+// 68. A powder-bed part is flat on its plate, and it curls when it is cut off (make/process-and-am)
+// ---------------------------------------------------------------------------------------------------------------------
+// PlateCurl. A model for illustration only. Each layer joins the part at the strain of the part below it, and then it
+// shrinks by the same misfit ε* as it cools. The bolts hold the plate and the part flat, but let them shorten. Layer j,
+// as it cools by the fraction f, adds the strain −f·t/(Hb + (j + 1)·t) to all the material below it and takes the
+// stress f plus that strain (stresses ÷ E·ε*, heights ÷ the height of the part). Cut free, the part keeps only the
+// stress that is not a force or a moment, and it bends with κ = 12·M (÷ ε*/H). In the real process the heat of each
+// new layer also yields the layers below it (the temperature-gradient mechanism), and the top is near the yield
+// strength. The curl is drawn so that the free end rises ten times what NIST measured on its AM-Bench 2018 bridge, as
+// built: 75 mm long, cut from the plate by EDM except at one end, 1.276 mm in IN625 and 1.168 mm in 15-5 PH at the
+// first ridge.
+export const CURL = {
+  ms: [10500, 6500, 9000, 10000],
+  n: 10, // layers drawn: each one stands for many real layers
+  hb: 0.625, // the thickness of the plate ÷ the height of the part, as drawn
+  relief: 0.15, // the stress that the stress relief leaves: for illustration only
+  nist: [1.276, 1.168], // mm
+  len: 75, // mm: the NIST bridge
+  // px: the part from x0 to x1 with its end block to xa, the bottom of the part, its height, the plate from px0 to px1
+  // and its thickness, and the stress plot: its zero line and px for E·ε*
+  draw: { x0: 70, x1: 450, xa: 110, yb: 232, hp: 80, px0: 30, px1: 490, hb: 50, sx: 690, ss: 130 },
+};
+/** The stress (÷ E·ε*) in each layer and in the plate, with `done` layers cooled and layer `done` cooled by f. */
+export function curlBuild(done: number, f = 0) {
+  const { n, hb } = CURL;
+  const t = 1 / n;
+  const layers: number[] = new Array(n).fill(0);
+  let plate = 0;
+  const cool = (j: number, g: number) => {
+    if (g <= 0 || j >= n) return;
+    const de = (-g * t) / (hb + (j + 1) * t);
+    for (let i = 0; i < j; i++) layers[i] += de;
+    plate += de;
+    layers[j] += g + de;
+  };
+  for (let j = 0; j < Math.min(done, n); j++) cool(j, 1);
+  cool(done, f);
+  return { layers, plate };
+}
+/** Cut free: the part loses the force N and the moment M of its stress (÷ E·ε*·H and E·ε*·H²), and it bends with
+ *  κ = 12·M, in units of ε* ÷ H. at(z, i) is the stress that is left at the height z (÷ H), in layer i. */
+export function curlFree(layers: number[]) {
+  const t = 1 / layers.length;
+  let N = 0;
+  let M = 0;
+  layers.forEach((sg, i) => {
+    N += sg * t;
+    M += sg * t * ((i + 0.5) * t - 0.5);
+  });
+  return { N, M, kappa: 12 * M, at: (z: number, i: number) => layers[i] - N - 12 * M * (z - 0.5) };
+}
+/** The curvature in px⁻¹ for each unit of κ: the full stress lifts the free end ten times the NIST deflection. */
+export const curlScale = () => {
+  const { n, nist, len, draw } = CURL;
+  const rise = 10 * ((nist[0] + nist[1]) / 2) * ((draw.x1 - draw.x0) / len); // px
+  return (2 * rise) / ((draw.x1 - draw.xa) ** 2 * curlFree(curlBuild(n).layers).kappa);
+};
+const CU_TEXT = ['Each layer shrinks on a colder base', 'The plate holds the part flat', 'Cut free, the part curls up', 'Stress relieve on the plate, then cut'];
+
+export function curl(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { n, relief, nist, draw } = CURL;
+  const { x0, x1, xa, yb, hp, hb, sx, ss } = draw;
+  const s: State = { stat: { text: CU_TEXT[k] } };
+  const lh = hp / n; // px: one layer
+  let done = n; // the layers that have cooled
+  let f = 0; // how far the next layer has cooled
+  let scan = 1; // how far the laser is across the next layer
+  let making = false; // a layer is being made
+  let hot = 0;
+  let shr = 0;
+  let flat = 0;
+  let cut = 0; // the cut, from the free end (0) to the end block (1)
+  let wire = 0;
+  let r = 1; // the stress that is left
+  let furnace = 0;
+  let partOp = 1;
+  let note = 0;
+  let rd: string;
+  if (k === 0) {
+    const v = seg(u, 0.02, 0.94) * n;
+    const j = Math.floor(v);
+    if (j < n) {
+      const w = v - j;
+      making = true;
+      done = j;
+      scan = clamp01(w / 0.45);
+      f = ease(seg(w, 0.5, 0.95));
+      hot = w < 0.45 ? 1 : 1 - f;
+      shr = ease(seg(w, 0.47, 0.57)) * (1 - ease(seg(w, 0.9, 1)));
+      rd = `layer ${j + 1} of ${n}: ${w < 0.45 ? 'the laser melts it' : 'it cools and shrinks'}`;
+    } else rd = 'the top in tension, the plate in compression';
+  } else if (k === 1) {
+    flat = ease(seg(u, 0.1, 0.3));
+    rd = 'on the plate: flat, and the stress is still in it';
+  } else if (k === 2) {
+    flat = 1 - ease(seg(u, 0, 0.08));
+    wire = ease(seg(u, 0.06, 0.12)) * (1 - ease(seg(u, 0.86, 0.94)));
+    cut = ease(seg(u, 0.12, 0.84));
+    rd = u < 0.86 ? 'EDM cut: the free end rises' : `drawn 10 × larger · NIST: ${nist[1].toFixed(2)} to ${nist[0].toFixed(2)} mm`;
+  } else if (u < 0.035) {
+    // the curled part goes, and the next part comes, as built
+    cut = 1;
+    partOp = 1 - ease(seg(u, 0, 0.035));
+    rd = 'the next part, as built';
+  } else {
+    partOp = ease(seg(u, 0.035, 0.07));
+    furnace = ease(seg(u, 0.1, 0.18)) * (1 - ease(seg(u, 0.44, 0.52)));
+    r = lerp(1, relief, ease(seg(u, 0.18, 0.44)));
+    wire = ease(seg(u, 0.52, 0.56)) * (1 - ease(seg(u, 0.84, 0.9)));
+    cut = ease(seg(u, 0.56, 0.84));
+    note = ease(seg(u, 0.88, 0.97));
+    rd = u < 0.1 ? 'the next part, as built' : u < 0.5 ? 'stress relief on the plate: the stress relaxes' : 'then cut: it stays nearly flat';
+  }
+  const built = making ? done + (scan >= 1 ? 1 : 0) : n;
+  const { layers, plate } = curlBuild(done, f);
+  const free = curlFree(layers);
+  const kp = curlScale() * free.kappa * r; // px⁻¹
+  const xc = x1 - cut * (x1 - xa); // the cut front
+  const lift = (x: number) => (x > xc ? 0.5 * kp * (x - xc) ** 2 : 0);
+  const xs: number[] = [];
+  for (let x = x0; x <= x1 + 0.01; x += 10) xs.push(x);
+  const P = (x: number, y: number) => `${r2(x)},${r2(y)}`;
+  const line = (m: number) => xs.map((x) => P(x, yb - lift(x) - m * lh));
+  s.part = built > 0 ? { d: `M${line(0).join(' L')} L${line(built).reverse().join(' L')} Z`, opacity: r2(partOp) } : { d: 'M0,0', opacity: 0 };
+  const pl: string[] = [];
+  for (let m = 1; m < built; m++) pl.push(`M${line(m).join(' L')}`);
+  s.plies = { d: pl.length ? pl.join(' ') : 'M0,0', opacity: r2(partOp) };
+  // the layer that is being made: hot, then it cools and shrinks
+  const yNew = yb - (done + 1) * lh;
+  s.hot = { y: r2(yNew), width: r2((x1 - x0) * scan), opacity: r2(0.9 * hot) };
+  const xL = x0 + (x1 - x0) * scan;
+  const las = making && scan < 1 ? 1 : 0;
+  s.laser = { d: `M${r2(xL)},40 L${r2(xL)},${r2(yNew)}`, opacity: las };
+  s.spot = { cx: r2(xL), cy: r2(yNew), opacity: las };
+  s.laserT = { x: r2(xL + 6), opacity: las };
+  const yS = r2(yb - (done + 0.5) * lh);
+  s.shrL = { d: `M${x0 - 22},${yS} H${x0 - 5}`, opacity: r2(shr) };
+  s.shrR = { d: `M${x1 + 22},${yS} H${x1 + 5}`, opacity: r2(shr) };
+  s.flat = { opacity: r2(flat) };
+  s.flatT = { opacity: r2(flat) };
+  s.wire = { cx: r2(xc), opacity: r2(wire) };
+  s.wireT = { x: r2(xc), opacity: r2(wire) };
+  s.furnace = { opacity: r2(furnace) };
+  s.note = { opacity: r2(note) };
+  // the stress through the height: each layer, then the plate; cut free, the part keeps only its own small stress
+  const X = (v: number) => r2(sx + ss * v * r);
+  const Yz = (z: number) => r2(yb - z * hp);
+  const shown = making ? done + (f > 0 ? 1 : 0) : n;
+  const pts: string[] = [];
+  for (let i = shown - 1; i >= 0; i--) {
+    const z1 = (i + 1) / n;
+    const z0 = i / n;
+    pts.push(`${X(lerp(layers[i], free.at(z1, i), cut))},${Yz(z1)}`, `${X(lerp(layers[i], free.at(z0, i), cut))},${Yz(z0)}`);
+  }
+  const pv = plate * (1 - cut);
+  pts.push(`${X(pv)},${yb}`, `${X(pv)},${yb + hb}`);
+  s.prof = { d: `M${sx},${shown > 0 ? Yz(shown / n) : yb} L${pts.join(' L')} L${sx},${yb + hb} Z`, opacity: r2(partOp) };
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 69. A composite case wall takes decades to get wet, but its outer plies are wet in months (motor/composite-cases)
+// ---------------------------------------------------------------------------------------------------------------------
+// WetFace. Fick's law in a wall of thickness h, wet at the outer face and sealed at the inner face by the insulation
+// (the same as a plate 2h thick, wet on both faces): c/c∞ = Σ (−1)^n·[erfc((2nh + x)/2√(Dt)) + erfc((2(n + 1)h − x)/
+// 2√(Dt))]. The mean is 2·√(Dt/π)/h while Dt/h² is small, then 1 − (8/π²)·Σ exp(−(2n + 1)²·π²·Dt/4h²)/(2n + 1)².
+// D = 5 × 10⁻⁸ mm²/s (5 × 10⁻¹⁰ cm²/s) is the value at 20 °C in NASA CR-3189 (Crossman, Mauri and Warren, 1979). The
+// saturated content and the Tg are those that FAA DOT/FAA/AR-01/40 (Tomblin, Salah and Ng, 2001) measured on the
+// carbon fabric epoxy FiberCote E765/T300 3KPW: 0.85 % at 68 % RH and 1.31 % at 85 % RH, and the onset of the storage
+// modulus by DMA (the mean of four tests) 321 °F dry, 243.5 °F at 0.85 % and 227.75 °F at 1.31 %. Between those points
+// the Tg is a straight line, for illustration only. The limit is Tg − 28 °C (50 °F). The 6 mm wall, the 85 % RH and
+// the temperatures of the face are for this example only.
+export const WETF = {
+  ms: [7000, 9500, 8500, 9500],
+  h: 6, // mm
+  D: 5e-8, // mm²/s
+  sat: 1.31, // % by mass, at 85 % RH
+  tgF: [[0, 321], [0.85, 243.5], [1.31, 227.75]] as [number, number][], // % by mass, °F
+  margin: 28, // °C (50 °F)
+  face: [90, 75], // °C: the outer face in flight, then with external insulation
+  year: 365.25 * 86400, // s
+  plies: 12,
+  draw: { x0: 30, x1: 250, y0: 90, y1: 250 }, // px: the wall, with the outer face at y0
+  prof: { x0: 300, sx: 130 }, // px: zero moisture, and px for each %
+  temp: { x: 620, y0: 270, t0: 40, sy: 200 / 140 }, // px: the temperature axis, 40 °C at y0, and px for each °C
+  cols: [646, 752], // px: the left of the bars, for the wall average and the outer ply
+  bar: 26, // px: the width of a bar
+};
+/** The complementary error function (Numerical Recipes erfcc, relative error below 1.2 × 10⁻⁷). */
+const wfErfc = (x: number) => {
+  const z = Math.abs(x);
+  const t = 1 / (1 + 0.5 * z);
+  const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return x >= 0 ? r : 2 - r;
+};
+/** The moisture ÷ the saturated moisture at the depth x (mm) below the outer face, after t (s). */
+export function wetAt(x: number, t: number) {
+  const { h, D } = WETF;
+  if (t <= 0) return 0;
+  const s = 2 * Math.sqrt(D * t);
+  let c = 0;
+  for (let n = 0; n < 60; n++) {
+    const term = wfErfc((2 * n * h + x) / s) + wfErfc((2 * (n + 1) * h - x) / s);
+    c += n % 2 === 0 ? term : -term;
+    if (term < 1e-12) break;
+  }
+  return clamp01(c);
+}
+/** The mean moisture of the wall ÷ the saturated moisture, after t (s). */
+export function wetMean(t: number) {
+  const { h, D } = WETF;
+  if (t <= 0) return 0;
+  const tau = (D * t) / (h * h);
+  if (tau < 0.05) return (2 / Math.sqrt(Math.PI)) * Math.sqrt(tau);
+  let m = 0;
+  for (let n = 0; n < 50; n++) {
+    const k = 2 * n + 1;
+    m += Math.exp((-k * k * Math.PI * Math.PI * tau) / 4) / (k * k);
+  }
+  return clamp01(1 - (8 / (Math.PI * Math.PI)) * m);
+}
+/** The mean moisture ÷ the saturated moisture of ply i (0: the outer ply), after t (s): Simpson's rule. */
+export function wetPly(i: number, t: number) {
+  const { h, plies } = WETF;
+  const a = (i * h) / plies;
+  const b = ((i + 1) * h) / plies;
+  const m = 16;
+  let sum = 0;
+  for (let j = 0; j <= m; j++) sum += (j === 0 || j === m ? 1 : j % 2 ? 4 : 2) * wetAt(a + ((b - a) * j) / m, t);
+  return sum / (3 * m);
+}
+/** The glass transition temperature (°C) at the moisture m (% by mass): straight lines between the FAA points. */
+export function wetTg(m: number) {
+  const pts = WETF.tgF;
+  let F = pts[pts.length - 1][1];
+  for (let i = 1; i < pts.length; i++) {
+    if (m <= pts[i][0]) {
+      const [m0, f0] = pts[i - 1];
+      const [m1, f1] = pts[i];
+      F = f0 + ((f1 - f0) * (Math.max(0, m) - m0)) / (m1 - m0);
+      break;
+    }
+  }
+  return (F - 32) / 1.8;
+}
+const WF_TEXT = ['Dry: the hot face is far below the limit', 'A year in humid air: a quarter of the water', 'The hot face is the wet face', 'Design to the saturated ply'];
+
+export function wetface(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { h, sat, margin, face, year, plies, draw, prof, temp, cols } = WETF;
+  const s: State = { stat: { text: WF_TEXT[k] } };
+  let t = 0; // s
+  let full = 0; // on the way to saturation, the state to design to
+  let water = 0;
+  let colB = 0;
+  let faceT = face[0];
+  let note = 0;
+  if (k === 1) {
+    t = year * ease(seg(u, 0.04, 0.9)) ** 2;
+    water = ease(seg(u, 0, 0.06));
+  } else if (k === 2) {
+    t = year;
+    water = 1;
+    colB = ease(seg(u, 0.08, 0.3));
+  } else if (k === 3) {
+    t = year;
+    water = 1;
+    colB = 1;
+    full = ease(seg(u, 0.05, 0.45));
+    faceT = lerp(face[0], face[1], ease(seg(u, 0.55, 0.78)));
+    note = ease(seg(u, 0.82, 0.95));
+  }
+  const sw = (c: number) => lerp(c, 1, full);
+  for (let i = 0; i < plies; i++) s[`ply${i}`] = { opacity: r2(0.85 * sw(wetPly(i, t))) };
+  const cp: string[] = [];
+  for (let i = 0; i <= 60; i++) {
+    const x = (h * i) / 60;
+    cp.push(`${r2(prof.x0 + prof.sx * sat * sw(wetAt(x, t)))},${r2(draw.y0 + ((draw.y1 - draw.y0) * i) / 60)}`);
+  }
+  s.curve = { d: `M${cp.join(' L')}` };
+  const mAvg = sat * sw(wetMean(t));
+  const mOut = sat * sw(wetPly(0, t));
+  const xAvg = r2(prof.x0 + prof.sx * mAvg);
+  s.avg = { x1: xAvg, x2: xAvg, opacity: k === 0 ? 0 : 1 };
+  s.avgT = { x: r2(xAvg + 5), opacity: k === 0 ? 0 : 1 };
+  s.water = { opacity: r2(water) };
+  const Y = (T: number) => r2(temp.y0 - temp.sy * (T - temp.t0));
+  const column = (key: string, m: number, op: number) => {
+    const tg = wetTg(m);
+    const lim = tg - margin;
+    s[`bar${key}`] = { y: Y(lim), height: r2(temp.y0 - Y(lim)), fill: lim > faceT ? 'var(--rd-ok)' : 'var(--rd-accent)', opacity: r2(op) };
+    s[`tg${key}`] = { y1: Y(tg), y2: Y(tg), opacity: r2(op) };
+    s[`tg${key}T`] = { text: `Tg ${tg.toFixed(0)}`, y: r2(Y(tg) + 4), opacity: r2(op) };
+    // Keep the label clear of the dashed face line: within 11 px it sits 11 px from the line, on its own side, and it
+    // crosses the line on a steep ramp when the bar top passes it.
+    const d = Y(lim) - Y(faceT);
+    const off = Math.abs(d) >= 11 ? d : Math.abs(d) < 1 ? 11 * d : Math.sign(d) * 11;
+    s[`lim${key}T`] = { text: `limit ${lim.toFixed(0)}`, y: r2(Y(faceT) + off + 4), opacity: r2(op) };
+    return { tg, lim };
+  };
+  const A = column('A', mAvg, 1);
+  const B = column('B', mOut, colB);
+  s.colBT = { opacity: r2(colB) };
+  s.face = { y1: Y(faceT), y2: Y(faceT) };
+  s.faceT = { text: faceT > face[1] + 0.5 ? `hot face, ${faceT.toFixed(0)} °C` : `insulated face, ${face[1]} °C` };
+  s.note = { opacity: r2(note) };
+  const days = t / 86400;
+  const tl = days < 45 ? `${Math.round(days)} days` : t < year * 0.999 ? `${Math.round(days / 30.44)} months` : '1 year';
+  let rd: string;
+  if (k === 0) rd = `dry: Tg ${A.tg.toFixed(0)} °C, limit ${A.lim.toFixed(0)} °C, face ${face[0]} °C`;
+  else if (k === 1) rd = `${tl} · wall average ${mAvg.toFixed(2)} % · limit ${A.lim.toFixed(0)} °C`;
+  else if (k === 2) rd = `outer ply ${mOut.toFixed(2)} %: Tg ${B.tg.toFixed(0)} °C, limit ${B.lim.toFixed(0)} °C`;
+  else if (u < 0.5) rd = `${full < 0.999 ? 'to saturation' : 'saturated'}, ${mOut.toFixed(2)} %: Tg ${B.tg.toFixed(0)} °C, limit ${B.lim.toFixed(0)} °C`;
+  else rd = `face ${faceT.toFixed(0)} °C, limit ${B.lim.toFixed(0)} °C`;
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 70. A clamped contact that does not slide still slips at its edge, where fretting cracks start (fundamentals/fatigue)
+// ---------------------------------------------------------------------------------------------------------------------
+// FrettingEdge. Hertz and Cattaneo–Mindlin for a sphere on a flat of the same steel (Johnson, Contact Mechanics,
+// sections 4.2 and 7.2): a = (3PR/4E*)^(1/3) with E* = E/2(1 − ν²), p0 = 3P/(2πa²), the stick radius
+// c = a·(1 − Q/μP)^(1/3), the shear μp0·[√(1 − r²/a²) − (c/a)·√(1 − r²/c²)] inside c and μp outside it, and the
+// tangential displacement δ = (3μP/16a)·(2(2 − ν)/G)·[1 − (1 − Q/μP)^(2/3)]. Unloading and reloading follow Masing:
+// δ(Q) = δ* − 2·δ((Q* − Q)/2), and the shear the same way. Steel, R = 50 mm, P = 1 kN, μ = 0.6 and the ±300 N side
+// load are for this example only.
+export const FRET = {
+  ms: [6500, 8500, 10000, 10500],
+  E: 200e3, // MPa
+  nu: 0.3,
+  R: 50, // mm
+  P: [1000, 2000], // N: the clamp, and twice the clamp
+  mu: 0.6,
+  Qa: 300, // N: the amplitude of the side load
+  plan: { cx: 140, cy: 172, r: 86 }, // px: the contact seen from above, with r = a at the first clamp
+  side: { cx: 425, y: 120, a: 95, R: 250, x0: 290, x1: 560, top: 58, plate: 26 }, // px: the view along a diameter
+  trac: { y: 232, s: 0.05 }, // px: the baseline of the pressure and the shear, and px for each MPa
+  loop: { cx: 728, cy: 172, sx: 36, sy: 0.22 }, // px: the origin, and px for each µm and for each N
+};
+/** The contact radius a (mm) and the peak pressure p0 (MPa) at the clamp P (N). */
+export function fretHertz(P: number) {
+  const { E, nu, R } = FRET;
+  const Es = E / (2 * (1 - nu * nu));
+  const a = Math.cbrt((3 * P * R) / (4 * Es));
+  return { a, p0: (3 * P) / (2 * Math.PI * a * a) };
+}
+/** The stick radius ÷ a at the side load Q (N), rising from zero, at the clamp P (N). */
+export const fretStick = (Q: number, P: number) => Math.cbrt(Math.max(0, 1 - Math.abs(Q) / (FRET.mu * P)));
+/** The tangential displacement (µm) at the side load Q (N), rising from zero, at the clamp P (N). */
+export function fretDelta(Q: number, P: number) {
+  const { E, nu, mu } = FRET;
+  const G = E / (2 * (1 + nu));
+  const { a } = fretHertz(P);
+  const K = ((3 * mu * P) / (16 * a)) * ((2 * (2 - nu)) / G) * 1000;
+  return Math.sign(Q) * K * (1 - fretStick(Q, P) ** 2);
+}
+/** On the loop of amplitude Qa: the displacement (µm) at Q, going down from +Qa (dir −1) or up from −Qa (dir 1). */
+export const fretLoop = (Q: number, Qa: number, P: number, dir: number) =>
+  dir < 0 ? fretDelta(Qa, P) - 2 * fretDelta((Qa - Q) / 2, P) : -fretDelta(Qa, P) + 2 * fretDelta((Qa + Q) / 2, P);
+/** The shear (MPa) at r (mm) at the side load Q (N), rising from zero, with the sign of Q. */
+export function fretShear(r: number, Q: number, P: number) {
+  const { a, p0 } = fretHertz(P);
+  if (Math.abs(r) >= a || Q === 0) return 0;
+  const c = a * fretStick(Q, P);
+  let q = FRET.mu * p0 * Math.sqrt(1 - (r * r) / (a * a));
+  if (Math.abs(r) < c) q -= FRET.mu * p0 * (c / a) * Math.sqrt(1 - (r * r) / (c * c));
+  return Math.sign(Q) * q;
+}
+/** How far the loop is open at Q = 0 (µm): the slip that each cycle leaves. */
+export const fretWidth = (Qa: number, P: number) => fretLoop(0, Qa, P, -1) - fretLoop(0, Qa, P, 1);
+/** The loop of amplitude Qa at the clamp P, from +Qa, for the fraction g of one cycle (Q = Qa·cos 2πg). */
+const fretTrace = (Qa: number, P: number, g: number) => {
+  const { loop } = FRET;
+  const m = Math.max(1, Math.ceil(80 * g));
+  const pts: string[] = [];
+  for (let i = 0; i <= m; i++) {
+    const ph = 2 * Math.PI * ((g * i) / m);
+    const Q = Qa * Math.cos(ph);
+    const d = fretLoop(Q, Qa, P, Math.sin(ph) > 1e-9 || ph < 1e-9 ? -1 : 1);
+    pts.push(`${r2(loop.cx + loop.sx * d)},${r2(loop.cy - loop.sy * Q)}`);
+  }
+  return `M${pts.join(' L')}`;
+};
+const FR_TEXT = ['Clamp a pad on a plate', 'A side load slips the edge first', 'Each cycle, the edge rubs', 'Shrink the slip, peen and test the joint'];
+
+export function fretting(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { P: PP, mu, Qa, plan, side, trac, loop } = FRET;
+  const s: State = { stat: { text: FR_TEXT[k] } };
+  let P = PP[0];
+  let Q = 0;
+  let dir = 0; // 0: rising from zero; −1: going down from +Qa; 1: going up from −Qa
+  let moving = false; // the side load is changing, so the ring slips now
+  let ringAll = 0; // the ring that slips in a cycle is known
+  let traceA = 0; // how much of the loop at the first clamp is drawn
+  let traceB = 0; // and at twice the clamp
+  let virgin = 0; // how far up the first loading curve is drawn (0..1 of Qa)
+  let crack = 0;
+  let peen = 0;
+  let shearOp = 1;
+  let rd: string;
+  if (k === 0) {
+    P = Math.max(1, PP[0] * ease(seg(u, 0.05, 0.5)));
+  } else if (k === 1) {
+    Q = Qa * ease(seg(u, 0.08, 0.8));
+    moving = u > 0.08 && u < 0.8;
+    virgin = Q / Qa;
+  } else if (k === 2) {
+    const v = seg(u, 0.04, 0.94);
+    const ph = 4 * Math.PI * v;
+    Q = Qa * Math.cos(ph);
+    dir = Math.sin(ph) >= 0 ? -1 : 1;
+    moving = v > 0 && v < 1;
+    ringAll = 1;
+    virgin = 1;
+    traceA = Math.min(1, 2 * v);
+    crack = ease(seg(u, 0.55, 0.7));
+  } else {
+    traceA = 1;
+    crack = 1 - ease(seg(u, 0.1, 0.3)); // the redesigned joint is a new joint: the crack of step 3 goes
+    if (u < 0.08) {
+      // back to no side load, along the loop
+      Q = Qa * (1 - ease(seg(u, 0, 0.08)));
+      dir = -1;
+      moving = true;
+      ringAll = 1;
+      virgin = 1;
+      shearOp = 1 - ease(seg(u, 0.04, 0.08));
+    } else {
+      P = lerp(PP[0], PP[1], ease(seg(u, 0.1, 0.35)));
+      shearOp = ease(seg(u, 0.36, 0.4));
+      if (u >= 0.38 && u < 0.5) {
+        Q = Qa * ease(seg(u, 0.38, 0.5));
+        moving = true;
+        virgin = Q / Qa;
+      } else if (u >= 0.5) {
+        const v = seg(u, 0.5, 0.86);
+        const ph = 2 * Math.PI * v;
+        Q = Qa * Math.cos(ph);
+        dir = Math.sin(ph) >= 0 ? -1 : 1;
+        moving = v > 0 && v < 1;
+        ringAll = 1;
+        virgin = 1;
+        traceB = v;
+      }
+      peen = ease(seg(u, 0.86, 0.96));
+    }
+  }
+  const { a, p0 } = fretHertz(P);
+  const a0 = fretHertz(PP[0]).a;
+  // the stick radius ÷ a now, and at the ends of the cycle
+  const cNow = dir === 0 ? fretStick(Q, P) : fretStick(dir < 0 ? (Qa - Q) / 2 : (Qa + Q) / 2, P);
+  const cMin = ringAll ? fretStick(Qa, P) : cNow;
+  const sg = dir === 0 ? 1 : -dir; // the direction of the slip now: + while the load rises
+  // seen from above
+  const ap = plan.r * (a / a0);
+  s.cont = { r: r2(ap) };
+  s.ring = { r: r2((ap * (1 + cMin)) / 2), 'stroke-width': r2(ap * (1 - cMin)), opacity: k === 0 ? 0 : 0.3 };
+  const wNow = ap * (1 - cNow);
+  s.ringNow = { r: r2((ap * (1 + cNow)) / 2), 'stroke-width': r2(wNow), opacity: moving ? 0.8 : 0 };
+  const rm = (ap * (1 + cNow)) / 2;
+  const arrOp = moving && wNow > 3 ? 1 : 0;
+  s.arrT = { d: `M${r2(plan.cx - 9 * sg)},${r2(plan.cy - rm)} H${r2(plan.cx + 9 * sg)}`, opacity: arrOp };
+  s.arrB = { d: `M${r2(plan.cx - 9 * sg)},${r2(plan.cy + rm)} H${r2(plan.cx + 9 * sg)}`, opacity: arrOp };
+  s.stickT = { opacity: k === 0 ? 0 : 1 };
+  s.ringT = { y: r2(plan.cy - ap - 10), opacity: k === 0 || ap * (1 - cMin) < 2 ? 0 : 1 };
+  // along a diameter
+  const as = side.a * (a / a0);
+  const sc = as / a; // px for each mm
+  const bot: string[] = [];
+  for (let i = 0; i <= 54; i++) {
+    const x = side.x0 + ((side.x1 - side.x0) * i) / 54;
+    const d2 = (x - side.cx) ** 2;
+    bot.push(`${r2(x)},${r2(side.y - (d2 > as * as ? (d2 - as * as) / (2 * side.R) : 0))}`);
+  }
+  s.pad = { d: `M${side.x0},${side.top} L${bot.join(' L')} L${side.x1},${side.top} Z` };
+  s.stickL = { x1: r2(side.cx - as * cNow), x2: r2(side.cx + as * cNow) };
+  s.slipL = { d: `M${r2(side.cx - as)},${side.y} H${r2(side.cx - as * cNow)} M${r2(side.cx + as * cNow)},${side.y} H${r2(side.cx + as)}`, opacity: moving ? 1 : 0.35 };
+  const pl = 22 * (P / PP[0]);
+  s.parr = { d: `M${side.cx},${r2(side.top - 4 - pl)} V${side.top - 4}`, opacity: P > 20 ? 1 : 0 };
+  s.parrT = { text: `P ${(P / 1000).toFixed(1)} kN`, opacity: P > 20 ? 1 : 0 };
+  s.qarr = { d: `M${side.cx},88 H${r2(side.cx + 0.15 * Q)}`, opacity: Math.abs(Q) > 8 ? 1 : 0 };
+  s.qarrT = { x: r2(side.cx + 0.15 * Q + (Q >= 0 ? 6 : -14)), opacity: Math.abs(Q) > 8 ? 1 : 0 };
+  s.crack = { d: `M${r2(side.cx + as)},${side.y} l-6,16`, opacity: r2(crack) };
+  s.crackT = { opacity: r2(crack) };
+  s.peen = { opacity: r2(0.6 * peen) };
+  s.peenT = { opacity: r2(peen) };
+  // the pressure and the shear along the diameter
+  const pp: string[] = [];
+  const qq: string[] = [];
+  for (let i = 0; i <= 60; i++) {
+    const x = -a + (2 * a * i) / 60; // mm
+    const X = r2(side.cx + x * sc);
+    pp.push(`${X},${r2(trac.y - trac.s * p0 * Math.sqrt(Math.max(0, 1 - (x * x) / (a * a))))}`);
+    let q: number;
+    if (dir === 0) q = fretShear(x, Q, P);
+    else if (dir < 0) q = fretShear(x, Qa, P) - 2 * fretShear(x, (Qa - Q) / 2, P);
+    else q = -fretShear(x, Qa, P) + 2 * fretShear(x, (Qa + Q) / 2, P);
+    qq.push(`${X},${r2(trac.y - trac.s * q)}`);
+  }
+  s.pres = { d: `M${pp.join(' L')}` };
+  s.shear = { d: `M${qq.join(' L')}`, opacity: r2(shearOp) };
+  // the loop: the side load against the displacement
+  const vp: string[] = [];
+  const Pv = traceB > 0 || (k === 3 && u >= 0.38) ? PP[1] : PP[0];
+  for (let i = 0; i <= 30; i++) {
+    const q = (Qa * virgin * i) / 30;
+    vp.push(`${r2(loop.cx + loop.sx * fretDelta(q, Pv))},${r2(loop.cy - loop.sy * q)}`);
+  }
+  s.virgin = { d: `M${vp.join(' L')}`, opacity: virgin > 0 && !(k === 3 && u >= 0.08 && u < 0.38) ? 1 : 0 };
+  s.loopA = {
+    d: fretTrace(Qa, PP[0], traceA),
+    opacity: traceA > 0 ? 1 : 0,
+    stroke: k === 3 ? 'var(--rd-muted)' : 'var(--rd-accent)',
+    'stroke-dasharray': k === 3 ? '4 3' : 'none',
+  };
+  s.loopB = { d: fretTrace(Qa, PP[1], traceB), opacity: traceB > 0 ? 1 : 0 };
+  const dNow = dir === 0 ? fretDelta(Q, P) : fretLoop(Q, Qa, P, dir);
+  s.dot = { cx: r2(loop.cx + loop.sx * dNow), cy: r2(loop.cy - loop.sy * Q), opacity: k === 0 ? 0 : 1 };
+  const slipPct = (100 * (1 - fretStick(ringAll ? Qa : Q, P) ** 2)).toFixed(0);
+  if (k === 0) rd = `P ${(P / 1000).toFixed(2)} kN: a ${a.toFixed(2)} mm, p0 ${p0.toFixed(0)} MPa`;
+  else if (k === 1) rd = `Q ${Q.toFixed(0)} N = ${(Q / (mu * P)).toFixed(2)} μP: ${slipPct} % of the area slips`;
+  else if (k === 2) rd = `Q ±${Qa} N: δ ±${fretDelta(Qa, P).toFixed(2)} µm, open by ${fretWidth(Qa, P).toFixed(2)} µm`;
+  else if (u < 0.36) rd = `P ${(P / 1000).toFixed(2)} kN: a ${a.toFixed(2)} mm, p0 ${p0.toFixed(0)} MPa`;
+  else rd = `2 × clamp: ${slipPct} % slips, open by ${fretWidth(Qa, P).toFixed(2)} µm, p0 ${p0.toFixed(0)} MPa`;
+  s.rd = { text: rd };
+  return s;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting };

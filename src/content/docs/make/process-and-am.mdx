@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import ProcessGrain from '../../../components/ProcessGrain.astro';
 import ProcessCalc from '../../../components/ProcessCalc.astro';
 import HipPores from '../../../components/HipPores.astro';
+import PlateCurl from '../../../components/PlateCurl.astro';
 
 <div class="glance">
   <div><b>In one line</b>Select the process from the quantity, the material and the tightest feature. Then design the rest of the part to what that process does naturally.</div>
@@ -115,6 +116,26 @@ qualification.
 internal features. The as-built surface (Ra 6–15 µm) has a large effect on fatigue: machine or polish the critical
 surfaces.
 
+**Stress relieve the part before it comes off the plate.** Each layer shrinks as it cools, but it is joined to the
+colder material below it. Thus the top of the part stays in tension, and the base and the plate go into compression.
+The plate is bolted to the machine, so the part stays flat while it is on the plate, and a dimension measured there
+can look correct. Cut the part free and it curls. For AM Bench 2018, NIST built 75 mm bridges in IN625 and in 15-5 PH,
+cut them from the plate by EDM except at one end, and measured the free part. The parts were not stress relieved. At
+the first ridge the free end rose 1.28 mm (IN625) and 1.17 mm (15-5 PH). MSFC-SPEC-3717 (A4.1.3) says that the stress
+relief cycle is most commonly done before the parts come off the platform, while the platform and the supports hold
+them, and that this helps the parts keep their shape when the platform and the supports are removed.
+
+<PlateCurl />
+
+- **Put the stress relief in the qualified process, before the cut.** Its temperature, its time and its place in the
+  sequence are part of the process. MSFC-SPEC-3717 does not make stress relief mandatory, but it makes HIP mandatory
+  for Class A parts. It also says that without some stress relief, the grain can grow unevenly in the heat treatment
+  that recrystallizes the part, usually the HIP.
+- **Do not accept a dimension measured on the plate.** Measure the part after it is cut free and after the last heat
+  treatment.
+- **Leave machining stock on faces that must be flat,** and machine them after the stress relief and the cut. For the
+  same curvature, the rise of a free end increases with the square of its length, so long parts need the most stock.
+
 **What HIP closes, and what it does not.** Tammas-Williams et al. (2016) followed the pores of electron-beam-melted
 Ti-6Al-4V by CT through a standard HIP cycle. The internal pores shrank below the resolution of the CT, approximately
 5 µm. Flaws connected to the surface stayed open: the argon goes into them, so it cannot push them shut. A gas pore does
@@ -206,6 +227,10 @@ The starting values in each tab of the calculator are the values of this example
   isostatically pressed additively manufactured titanium components", *Scripta Materialia* 122 (2016) 72–76.
 - A. du Plessis and E. Macdonald, "Hot isostatic pressing in metal additive manufacturing: X-ray tomography reveals
   details of pore closure", *Additive Manufacturing* 34 (2020) 101191.
+- NIST, AM Bench 2018, test AMB2018-01: bridge structures in IN625 and 15-5 PH, with the residual stress and the
+  deflection of the part after a partial cut from the build plate.
+- NASA MSFC-SPEC-3717, *Specification for Control and Qualification of Laser Powder Bed Fusion Metallurgical
+  Processes* (2017), Appendix A4.1.3 (thermal processing).
 
 <Aside type="note">
   This is guidance on method from general practice, with typical values. The process, the qualification and the
