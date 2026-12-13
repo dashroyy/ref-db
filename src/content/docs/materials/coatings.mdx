@@ -11,6 +11,7 @@ import CoatingCosts from '../../../components/CoatingCosts.astro';
 import CoatingGrowth from '../../../components/CoatingGrowth.astro';
 import CoatCalc from '../../../components/CoatCalc.astro';
 import HydrogenBake from '../../../components/HydrogenBake.astro';
+import AnodiseFatigue from '../../../components/AnodiseFatigue.astro';
 
 <div class="glance">
   <div><b>In one line</b>Every coating changes the size, the friction, the fatigue strength or the conductivity of the part. Choose the coating for its function, and write on the drawing which of these effects you accept.</div>
@@ -56,7 +57,8 @@ does. The drawing must say both.
 ## Size: where the thickness goes
 
 A plating sits on top of the surface. An anodise converts the aluminium into oxide, so part of it grows into the
-metal: approximately one third grows outward for Type II and one half for Type III (MIL-A-8625).
+metal. MIL-A-8625 expects a growth of one half of the coating thickness on each surface, especially for Type III. For
+Type II, finishers often use about one third outward; ask your finisher for the value of their process.
 
 <CoatingGrowth />
 
@@ -86,6 +88,8 @@ the metal:
   ([Residual stress](../residual-stress/)). Specify the intensity (Almen) and the coverage.
 
 Use fatigue data for the coated condition where the part is fatigue-critical ([Fatigue](../../fundamentals/fatigue/)).
+
+<AnodiseFatigue />
 
 ## Hydrogen embrittlement
 
@@ -205,7 +209,8 @@ The finish changed the thread tolerance, the torque and the storage requirement.
   differs from later ones.
 - **Constant zinc corrosion rates.** ISO 9223 gives first-year rates; the long-term rate is often lower. Chlorides,
   wetness and contact with other metals change it.
-- **No fatigue debit values.** These depend on the alloy, the coating, the thickness and the process. Use test data.
+- **No fatigue debit values for design.** The animation shows one published test series as an example. The debit
+  depends on the alloy, the product form, the etch, the coating, the thickness and the sealing. Use test data.
 
 ## On the drawing
 
@@ -229,6 +234,14 @@ The finish changed the thread tolerance, the torque and the storage requirement.
 - ISO 9223 (corrosivity of atmospheres), ISO 965-1 (metric thread tolerances), ISO 16047 (torque–clamp force
   testing), VDI 2230 Part 1 (friction classes).
 - ASM Handbook, Vol. 5, *Surface Engineering*, ASM International (1994).
+- C.-H. Su et al., "Effects of micro-shot peening on the fatigue strength of anodized 7075-T6 alloy", *Materials* 16
+  (2023) 1160 ([open access](https://pmc.ncbi.nlm.nih.gov/articles/PMC9920401/)).
+- L. Winter & T. Lampke, "Influence of hydrothermal sealing on the high cycle fatigue behavior of the anodized 6082
+  aluminum alloy", *Coatings* 12 (2022) 1070 ([open access](https://www.mdpi.com/2079-6412/12/8/1070)).
+- T. P. Savas & J. C. Earthman, "Fatigue crack nucleation studies on sulfuric acid anodized 7075-T73 aluminum",
+  *J. Mater. Eng. Perform.* (2014) ([author copy](https://escholarship.org/uc/item/3s17t3pn)).
+- V. C. McMillan, *Corrosion Fatigue of 2219-T87 Aluminum Alloy*, NASA TM-86537 (1986)
+  ([NTRS](https://ntrs.nasa.gov/citations/19860013218)).
 
 <Aside type="note">
   This is guidance on method from public standards and general practice, with typical values. The finishes,

@@ -11,6 +11,7 @@ import GalvanicCell from '../../../components/GalvanicCell.astro';
 import GalvanicProtect from '../../../components/GalvanicProtect.astro';
 import GalvanicCalc from '../../../components/GalvanicCalc.astro';
 import GalvanicJoint from '../../../components/GalvanicJoint.astro';
+import CreviceCell from '../../../components/CreviceCell.astro';
 
 <div class="glance">
   <div><b>In one line</b>Two different metals, an electrical contact and water make a battery, and the more anodic metal is consumed. Keep the potential difference small, keep the water out, or break the contact.</div>
@@ -88,6 +89,8 @@ specific protection for each couple.
 **The table is not exact.** Potentials depend on the electrolyte, the temperature and the surface. Stainless steel is
 noble while its passive film is intact. In a crevice without oxygen, the film breaks down, and the same steel becomes
 active and much more anodic.
+
+<CreviceCell />
 
 ## The area ratio
 
@@ -211,7 +214,22 @@ only.
   Performance*.
 - ASTM G71, *Standard Guide for Conducting and Evaluating Galvanic Corrosion Tests in Electrolytes*.
 - ASTM B117, *Standard Practice for Operating Salt Spray (Fog) Apparatus*.
-- NASA-STD-6012, *Corrosion Protection for Space Flight Hardware*.
+- NASA-STD-6012A, *Corrosion Protection for Space Flight Hardware* (2022) (sealed faying surfaces, wet installation,
+  drain holes).
+- R. M. Kain, T. S. Lee & J. R. Scully, "Crevice corrosion resistance of Type 316 stainless steel in marine
+  environments", 9th International Congress on Metallic Corrosion, Toronto (1984), in the Sea Grant final report on
+  marine corrosion, Vol. 4 ([NOAA repository](https://repository.library.noaa.gov/view/noaa/35456)). The same volume
+  has R. M. Kain & T. S. Lee, "The effect of crevice solution pH on corrosion behavior of stainless alloys" (1984).
+- ATI, *AL-6XN Alloy* technical data book, Table 2 (critical crevice temperatures to ASTM G48 Method B)
+  ([PDF](https://www.atimaterials.com/Products/Documents/datasheets/stainless-specialty-steel/superaustenitic/al-6xn_tds_en_V2.pdf)).
+- ASTM G48, *Standard Test Methods for Pitting and Crevice Corrosion Resistance of Stainless Steels and Related Alloys
+  by Use of Ferric Chloride Solution*.
+- KSC-SPEC-P-0027, *Tubing, Superaustenitic Steel, Corrosion Resistant, UNS N08367 and UNS S31254*, NASA KSC (Rev A,
+  2023, with the ASTM G48 lot tests; Rev B, 2024, without them).
+- Y. Shorrab & R. S. Lillard, "Potential and chloride concentration as thresholds for crevice corrosion initiation in
+  SS 316L", *J. Electrochem. Soc.* 173 (2026) 051504 (open access; reviews the Oldfield and Sutton model).
+- E. L. Montgomery & M. Pierre, "Evaluation of corrosion-resistant alloys for use in acidic and marine launch
+  environments at NASA KSC: 20-year study" (2023) ([NTRS](https://ntrs.nasa.gov/citations/20230012827)).
 - ECSS-Q-ST-70-71, *Materials, processes and their data selection* (galvanic compatibility data).
 - D. A. Jones, *Principles and Prevention of Corrosion*, 2nd ed., Prentice Hall (1996).
 - M. G. Fontana, *Corrosion Engineering*, 3rd ed., McGraw-Hill (1986).

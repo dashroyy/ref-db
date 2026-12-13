@@ -44,6 +44,9 @@ import { FLANGE, POE, ROLL, prying, impact, rolled, flangeModel, flangeRun, flan
 import { hitTau, hitPeak, hitContact, hitPc, hitBand, hitStart, rollSV, rollSG, rollClosure, rollProfile, rollDie } from '../src/lib/explainers.ts';
 import { CURL, WETF, FRET, curl, wetface, fretting, curlBuild, curlFree, curlScale, wetAt, wetMean, wetPly, wetTg } from '../src/lib/explainers.ts';
 import { fretHertz, fretStick, fretDelta, fretLoop, fretShear, fretWidth } from '../src/lib/explainers.ts';
+import { PINS, pins, pinK, pinYield, pinEnd, pinGaps, pinLoads, pinFirstYield, pinPeak } from '../src/lib/explainers.ts';
+import { ANOD, anod, anodDebit, anodFaces } from '../src/lib/explainers.ts';
+import { CREV, crev, crevO2, crevPH, crevInit } from '../src/lib/explainers.ts';
 import { column, section, secantLoadAt } from '../src/lib/handcalc.ts';
 import { isoFit } from '../src/lib/fits.ts';
 import { metricThread } from '../src/lib/bolts.ts';
@@ -117,6 +120,9 @@ const MS = {
   curl: CURL.ms,
   wetface: WETF.ms,
   fretting: FRET.ms,
+  pins: PINS.ms,
+  anod: ANOD.ms,
+  crev: CREV.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -186,6 +192,9 @@ const FILES = {
   curl: 'PlateCurl',
   wetface: 'WetFace',
   fretting: 'FrettingEdge',
+  pins: 'PinShare',
+  anod: 'AnodiseFatigue',
+  crev: 'CreviceCell',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -2060,4 +2069,135 @@ test('fretting: Hertz and Mindlin, the shear carries Q, and the loop closes', ()
   assert.equal(fretting([1, 1, 0, 0]).rd.text, 'Q 300 N = 0.50 μP: 37 % of the area slips');
   assert.equal(fretting([1, 1, 1, 0]).rd.text, 'Q ±300 N: δ ±2.63 µm, open by 0.30 µm');
   assert.equal(fretting([1, 1, 1, 1]).rd.text, '2 × clamp: 17 % slips, open by 0.09 µm, p0 1232 MPa');
+});
+
+test('radial pins: each pin carries load only after its gap closes, and the first pin yields before the F/n check', async () => {
+  const { radialPins } = await import('../src/lib/closures.ts');
+  // the constants are the materials of the closure calculator's default joint
+  const d6ac = material('D6AC (AMS 6431)')!;
+  const al = material('Al 7075-T73')!;
+  const pin = material('4340 / EN24T')!;
+  assert.equal(PINS.E1, d6ac.E);
+  assert.equal(PINS.E2, al.E);
+  assert.equal(PINS.Ef, pin.E);
+  assert.equal(PINS.fty, pin.Fty);
+  // Hart-Smith (NASA CR-3710, p. 10), single shear, β = 1 for a simple shear pin
+  const Gb = 205000 / (2 * 1.29);
+  const Ab = (Math.PI * 100) / 4;
+  const C = (2 * 26.5) / (3 * Gb * Ab) + ((2 * 26.5) / (16.5 * 10 * 205000) + 1 / (16.5 * 205000) + 1 / (10 * 72000)) * 4;
+  assert.ok(Math.abs(pinK() - 1 / C) < 1e-6);
+  assert.equal((pinK() / 1000).toFixed(0), '63');
+  assert.equal(PINS.nuF, pin.nu);
+  // the shear yield of a pin and the F/n pressure agree with the calculator's pin shear check
+  const jm = (m: { Ftu: number; Fty: number }) => ({ uts: m.Ftu, yield: m.Fty });
+  const j = radialPins({ ds: 300, D: 300, t: 16.5, caseMat: jm(d6ac), closureMat: jm(al), n: 24, d: 10, e: 20, t2: 10, e2: 20, pinMat: jm(pin) });
+  const pinCheck = j.checks.find((c) => c.key === 'pin')!;
+  const pAll = (PINS.n * pinYield()) / pinEnd(PINS.p);
+  assert.ok(Math.abs(pinCheck.allow.y / pinCheck.s / PINS.p - pAll) < 1e-9);
+  assert.equal(pAll.toFixed(2), '1.82');
+  // the gaps: within the tolerances, and match drilling keeps only the clearances
+  const gA = pinGaps(false);
+  const gM = pinGaps(true);
+  assert.equal(Math.min(...gA), 0);
+  // every pin goes in: the floating fastener formula T = H - F
+  assert.ok(PINS.hole[0] - PINS.pin[1] >= PINS.pos);
+  // a gap is at most R + the axial offset; the smallest is at least sqrt(Rmin² - pos²) - pos
+  const Rmax = PINS.hole[1] - PINS.pin[0];
+  const Rmin = PINS.hole[0] - PINS.pin[1];
+  assert.ok(Math.max(...gA) <= Rmax + PINS.pos - (Math.sqrt(Rmin ** 2 - PINS.pos ** 2) - PINS.pos));
+  // match drilled: only the H7/g6 clearance
+  assert.ok(Math.max(...gM) <= PINS.holeM[1] - PINS.pin[0] - (PINS.holeM[0] - PINS.pin[1]));
+  assert.equal((1000 * Math.max(...gA)).toFixed(0), '137');
+  assert.equal((1000 * Math.max(...gM)).toFixed(0), '15');
+  // equilibrium, the gaps and the cap
+  for (const pr of [0.05, 0.4, 1, 1.6]) {
+    const F = pinEnd(PINS.p) * pr;
+    const L = pinLoads(gA, F);
+    assert.ok(Math.abs(L.f.reduce((a, b) => a + b, 0) - F) < 1e-3 * F, `sum at ${pr}`);
+    L.f.forEach((f, i) => {
+      assert.ok(f <= pinYield() + 1e-6);
+      if (gA[i] >= L.u) assert.equal(f, 0);
+      else if (f < pinYield()) assert.ok(Math.abs(f - pinK() * (L.u - gA[i])) < 1e-6);
+    });
+  }
+  // the numbers of the steps
+  assert.equal(pinLoads(gA, 0.1 * pinEnd(PINS.p)).f.filter((f) => f > 0).length, 22);
+  assert.equal(pinPeak(gA, 0.1).toFixed(1), '2.4');
+  assert.equal(pinPeak(gA, 1).toFixed(2), '1.14');
+  assert.equal(pinFirstYield(gA).toFixed(2), '1.67');
+  assert.equal(pinPeak(gM, 1).toFixed(2), '1.02');
+  assert.equal(pinFirstYield(gM).toFixed(2), '1.80');
+  assert.ok(pinFirstYield(gA) < pinFirstYield(gM) && pinFirstYield(gM) < pAll);
+  // the readouts
+  assert.match(pins([1, 0, 0, 0]).rd.text, /gaps 0 to 137 µm/);
+  assert.match(pins([1, 1, 0, 0]).rd.text, /1\.00 × MEOP · 24 of 24 pins touch · the most loaded pin: 1\.14 × F\/n/);
+  assert.match(pins([1, 1, 1, 0]).rd.text, /the first pin yields at 1\.67 × MEOP · the F\/n check: 1\.82/);
+  const end = pins([1, 1, 1, 1]);
+  assert.match(end.rd.text, /match drilled: 1\.02 × F\/n at MEOP · first yield at 1\.80/);
+  assert.equal(end.fyMT.opacity, 1);
+  assert.equal(Object.keys(end).filter((k) => /^pb\d+$/.test(k) && end[k].fill === 'var(--rd-accent)').length >= 1, true);
+});
+
+test('anodise: the coat grows half outward, cracks under load, and the endurance limits are those of Su et al.', () => {
+  // a 30 µm hard coat, about half outward (MIL-A-8625 Type III)
+  const f = anodFaces(20, 1, 1);
+  assert.ok(Math.abs((f.inner - f.outer) / ANOD.s - 30) < 1e-9);
+  assert.ok(Math.abs((ANOD.y0 - f.outer) / ANOD.s - 15) < 1e-9);
+  // the pits are under the coat: the interface is deepest over the deepest pit
+  const deepest = ANOD.pits.reduce((a, b) => (b.d > a.d ? b : a));
+  assert.ok(anodFaces(deepest.x, 1, 1).inner > anodFaces(20, 1, 1).inner + ANOD.s * 19);
+  // Su et al. (2023), 7075-T6, rotating bending, 10^7 cycles
+  assert.deepEqual(ANOD.end, { bare: 275, anod: 180, lowPeen: 300, highPeen: 400 });
+  assert.equal((100 * anodDebit()).toFixed(0), '35');
+  // the steps
+  assert.equal(anod([0, 0, 0, 0]).coat.opacity, 0);
+  const s1 = anod([1, 0, 0, 0]);
+  assert.match(s1.rd.text, /30 µm of oxide, about half outward/);
+  for (let i = 0; i < ANOD.cracks.length; i++) assert.equal(s1[`fc${i}`].opacity, 0);
+  const s2 = anod([1, 1, 0, 0]);
+  for (let i = 0; i < ANOD.cracks.length; i++) assert.equal(s2[`fc${i}`].opacity, 1);
+  assert.equal(s2.deep.opacity, 0);
+  const s3 = anod([1, 1, 1, 0]);
+  assert.match(s3.rd.text, /a crack 104 µm into the metal · endurance 275 → 180 MPa/);
+  assert.equal(s3.bAT.text, '180');
+  const s4 = anod([1, 1, 1, 1]);
+  assert.match(s4.rd.text, /about 300 and 400 MPa/);
+  assert.equal(s4.peen.opacity, 0.9);
+  // the crack in the peened part is short
+  assert.ok(s4.deep.d.split(' L').length < s3.deep.d.split(' L').length);
+});
+
+test('crevice: the tight gap reaches the critical pH of 316 after its oxygen is gone; the wider gap levels off above it', () => {
+  // Kain, Lee and Scully (1984): critical pH about 1.7 for 316; ATI AL-6XN data book Table 2 (ASTM G48 B)
+  assert.equal(CREV.ccs, 1.7);
+  assert.deepEqual(CREV.cct.map((c) => [c.a, c.t]), [['316', -3], ['317', 2], ['904L', 15], ['2205', 20], ['625', 38], ['AL-6XN', 43]]);
+  assert.equal(CREV.ksc, 35);
+  const tI = crevInit(CREV.tight) as number;
+  assert.ok(tI > CREV.t2 && tI < 1);
+  assert.ok(Math.abs(crevPH(CREV.tight, tI) - CREV.ccs) < 1e-9);
+  assert.equal(crevInit(CREV.wide), null);
+  assert.ok(crevPH(CREV.wide, 1) > CREV.ccs + 0.5);
+  // the pH stays at that of seawater until the oxygen is nearly gone (stage I, then stage II)
+  assert.equal(crevPH(CREV.tight, CREV.t2), CREV.pH0);
+  assert.ok(crevO2(CREV.tight, CREV.t2) < 0.05);
+  assert.ok(crevO2(CREV.wide, CREV.t2) > crevO2(CREV.tight, CREV.t2));
+  // only the alloys at or above the KSC test temperature pass
+  assert.deepEqual(CREV.cct.filter((c) => c.t >= CREV.ksc).map((c) => c.a), ['625', 'AL-6XN']);
+  // the steps
+  const s1 = crev([1, 0, 0, 0]);
+  assert.match(s1.rd.text, /about 7 ppm oxygen, pH about 8/);
+  assert.equal(s1.oi7.opacity, 1);
+  const s2 = crev([1, 1, 0, 0]);
+  assert.match(s2.rd.text, /the open surface is the cathode/);
+  assert.ok(s2.oi7.opacity < 0.01 && s2.oi0.opacity > 0.3);
+  assert.equal(s2.active.opacity, 0);
+  const s3 = crev([1, 1, 1, 0]);
+  assert.match(s3.rd.text, /pH 1.7 reached: the film on 316 breaks/);
+  assert.equal(s3.active.opacity, 1);
+  assert.equal(s3.film.opacity, 0);
+  const s4 = crev([1, 1, 1, 1]);
+  assert.match(s4.rd.text, /316 about −3 °C, AL-6XN about 43 °C/);
+  assert.equal(s4.seal.opacity, 1);
+  assert.equal(s4.active.opacity, 0);
+  assert.equal(s4.ksc.opacity, 1);
 });

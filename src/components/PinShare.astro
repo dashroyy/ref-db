@@ -1,0 +1,125 @@
+---
+// Animation: the 24 radial pins of a closure joint, each with its own gap from the position tolerance and the hole
+// clearance. As the pressure rises, each pin starts to carry load only when the closure has moved through its gap, so
+// the first pins carry much more than F/n, and the first pin yields well below the pressure of the F/n hand check.
+// Match drilling leaves only the clearances, and the pins share almost evenly.
+// State: pins() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { PINS, attrs, pinEnd, pinFirstYield, pinGaps, pinK, pinPeak, pinPlot, pinYield, pins } from '../lib/explainers';
+
+const S = pins([1, 1, 1, 1]);
+const { n, d, p: meop, ds, bars, plot } = PINS;
+const { X, Y, bx } = pinPlot;
+const gA = pinGaps(false);
+const gM = pinGaps(true);
+const Py = pinYield();
+const F1 = pinEnd(meop);
+const pAll = (n * Py) / F1;
+const fyA = pinFirstYield(gA);
+const fyM = pinFirstYield(gM);
+const um = (x: number) => (1000 * x).toFixed(0);
+const k = pinK();
+const peak = (pr: number) => pinPeak(gA, pr).toFixed(1);
+const steps = [
+  {
+    ms: PINS.ms[0],
+    html: `<b>Each pin has its own gap.</b> For this example only, ${n} radial pins of ${d} mm 4340 steel hold a 7075-T73 closure in the D6AC joint ring of the 300 mm case: the default joint of the calculator. The holes are drilled separately in each part: 10.10 to 10.14 mm, with a position tolerance of Ø0.1 mm at MMC on each part, and the pins are 10 g6. By the floating fastener formula T = H − F, every pin goes in. Before a pin carries load, the closure must move until the pin touches both holes. In one random draw, these gaps go from 0 to ${um(Math.max(...gA))} µm.`,
+  },
+  {
+    ms: PINS.ms[1],
+    html: `<b>The pins touch one by one.</b> MEOP puts ${(F1 / 1000).toFixed(0)} kN on the closure: ${(F1 / n / 1000).toFixed(1)} kN for each pin if they share it evenly (F/n). Each pin is a spring of about ${(k / 1000).toFixed(0)} kN/mm (the single-shear formula of Hart-Smith in NASA CR-3710, for a simple shear pin). The first pins to touch carry the load alone: at 10 % of MEOP, the most loaded pin carries ${peak(0.1)} times F/n. The share gets better as the load increases, because the pins deflect more and the gaps stay the same. At MEOP the most loaded pin still carries ${pinPeak(gA, 1).toFixed(2)} times F/n.`,
+  },
+  {
+    ms: PINS.ms[2],
+    html: `<b>The first pin yields early.</b> A pin yields in shear at ${(Py / 1000).toFixed(1)} kN. The F/n hand check says that this occurs at ${pAll.toFixed(2)} times MEOP. The most loaded pin gets there at ${fyA.toFixed(2)} times MEOP. What occurs next depends on the ductility of the joint. If the holes yield in bearing, the other pins catch up. A pin that fails in shear has little plastic deformation, and it can break before the others carry their share (NASA-STD-5020B, 4.2.2). For clearance holes, the standard calls the equal share non-conservative.`,
+  },
+  {
+    ms: PINS.ms[3],
+    html: `<b>Drill the case and the skirt together.</b> Drill and line ream the holes through the case and the skirt together, to 10 H7, and mark the clocking. The position error goes, and only the H7/g6 clearance stays: the gaps go from 0 to ${um(Math.max(...gM))} µm. The most loaded pin carries ${pinPeak(gM, 1).toFixed(2)} times F/n at MEOP, and it yields at ${fyM.toFixed(2)} times MEOP, almost at the F/n value. If the parts must be interchangeable, put the gaps into the analysis. NASA-STD-5020B asks for a fitting factor that reflects the expected clearances, and it recommends close-tolerance fasteners in precision holes, or close-fit pins.`,
+  },
+];
+const prTicks = [0, 0.5, 1, 1.5, 2];
+const fTicks = [0, 20, 40, 60];
+const yPy = Y(Py);
+const bx1 = bx(n - 1) + bars.w + 6;
+---
+
+<Explainer name="pins" title="Animation · radial pins share the load only when their gaps close" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="pn-desc">
+    <desc id="pn-desc">
+      Left: the load on the most loaded pin of a closure joint against the pressure, beside the even share F over n.
+      Right: the load and the open gap of each of 24 radial pins. Each pin carries load only after its gap closes. At
+      MEOP the most loaded pin carries {pinPeak(gA, 1).toFixed(2)} times the even share, and it yields at
+      {fyA.toFixed(2)} times MEOP, where the even-share hand check gives {pAll.toFixed(2)}. With the case and the
+      closure drilled together, the most loaded pin carries {pinPeak(gM, 1).toFixed(2)} times the even share and
+      yields at {fyM.toFixed(2)} times MEOP.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the most loaded pin against the pressure -->
+    <line x1={plot.x0} x2={plot.x1 + 6} y1={plot.y0} y2={plot.y0} stroke="var(--rd-muted)"></line>
+    <line x1={plot.x0} x2={plot.x0} y1={plot.y0} y2={plot.y1 - 4} stroke="var(--rd-muted)"></line>
+    {prTicks.map((q) => (
+      <g>
+        <line x1={X(q)} x2={X(q)} y1={plot.y0} y2={plot.y0 + 4} stroke="var(--rd-muted)"></line>
+        <text x={X(q)} y={plot.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{q}</text>
+      </g>
+    ))}
+    {fTicks.map((q) => (
+      <g>
+        <line x1={plot.x0 - 4} x2={plot.x0} y1={Y(q * 1000)} y2={Y(q * 1000)} stroke="var(--rd-muted)"></line>
+        <text x={plot.x0 - 7} y={Y(q * 1000) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{q}</text>
+      </g>
+    ))}
+    <text x={plot.x0} y="52" font-size="11.5" fill="var(--rd-muted)">pin load, kN</text>
+    <text x={X(1)} y="306" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">pressure ÷ MEOP</text>
+    <line x1={plot.x0} x2={plot.x1} y1={yPy} y2={yPy} stroke="var(--rd-accent)" stroke-dasharray="5 3"></line>
+    <text x={plot.x0 + 6} y={yPy - 7} font-size="11" fill="var(--rd-accent)">pin shear yield</text>
+    <path data-k="cAvg" fill="none" stroke="var(--rd-blue)" stroke-width="1.6" stroke-dasharray="6 4" {...attrs(S.cAvg)}></path>
+    <path data-k="cM" fill="none" stroke="var(--rd-ok)" stroke-width="2" {...attrs(S.cM)}></path>
+    <path data-k="cA" fill="none" stroke="var(--rd-ink)" stroke-width="2" {...attrs(S.cA)}></path>
+    <circle data-k="dotAvg" r="3.5" fill="var(--rd-blue)" {...attrs(S.dotAvg)}></circle>
+    <circle data-k="dotA" r="4.5" fill="var(--rd-ink)" stroke="var(--rd-panel)" {...attrs(S.dotA)}></circle>
+    <circle data-k="dotM" r="4.5" fill="var(--rd-ok)" stroke="var(--rd-panel)" {...attrs(S.dotM)}></circle>
+    <circle data-k="fyA" cy={yPy} r="4" fill="var(--rd-accent)" {...attrs(S.fyA)}></circle>
+    <circle data-k="fyE" cy={yPy} r="4" fill="none" stroke="var(--rd-blue)" stroke-width="1.5" {...attrs(S.fyE)}></circle>
+    <circle data-k="fyM" cy={yPy} r="4" fill="var(--rd-ok)" {...attrs(S.fyM)}></circle>
+    <text data-k="fyAT" y={yPy - 8} font-size="11" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.fyAT)}>{S.fyAT.text}</text>
+    <text data-k="fyET" y={yPy - 8} font-size="11" text-anchor="start" fill="var(--rd-blue)" {...attrs(S.fyET)}>{S.fyET.text}</text>
+    <text data-k="fyMT" y={yPy - 8} font-size="11" text-anchor="start" fill="var(--rd-ok)" {...attrs(S.fyMT)}>{S.fyMT.text}</text>
+    <!-- the legend -->
+    <line x1="206" x2="224" y1="214" y2="214" stroke="var(--rd-ink)" stroke-width="2"></line>
+    <text x="230" y="218" font-size="11" fill="var(--rd-ink)">most loaded pin</text>
+    <line x1="206" x2="224" y1="230" y2="230" stroke="var(--rd-blue)" stroke-width="1.6" stroke-dasharray="6 4"></line>
+    <text x="230" y="234" font-size="11" fill="var(--rd-blue)">F/n, all equal</text>
+    <g data-k="legM" {...attrs(S.legM)}>
+      <line x1="206" x2="224" y1="246" y2="246" stroke="var(--rd-ok)" stroke-width="2"></line>
+      <text x="230" y="250" font-size="11" fill="var(--rd-ok)">match drilled</text>
+    </g>
+
+    <!-- the 24 pins: the load above the line, the gap that is still open below it -->
+    <text x={bars.x0} y="68" font-size="11.5" fill="var(--rd-muted)">the load on each pin</text>
+    <line x1={bars.x0 - 6} x2={bx1} y1={bars.y0 - bars.h} y2={bars.y0 - bars.h} stroke="var(--rd-accent)" stroke-dasharray="5 3"></line>
+    <text x={bars.x0 - 10} y={bars.y0 - bars.h - 5} font-size="11" text-anchor="end" fill="var(--rd-accent)">yield</text>
+    {Array.from({ length: n }, (_, i) => (
+      <rect data-k={`pg${i}`} x={bx(i)} y={bars.y0 + 2} width={bars.w} fill="var(--rd-muted)" fill-opacity="0.55" {...attrs(S[`pg${i}`])}></rect>
+    ))}
+    {Array.from({ length: n }, (_, i) => (
+      <rect data-k={`pb${i}`} x={bx(i)} width={bars.w} {...attrs(S[`pb${i}`])}></rect>
+    ))}
+    <line x1={bars.x0 - 6} x2={bx1} y1={bars.y0} y2={bars.y0} stroke="var(--rd-ink)"></line>
+    <line data-k="avgL" x1={bars.x0 - 6} x2={bx1} stroke="var(--rd-blue)" stroke-width="1.5" stroke-dasharray="6 4" {...attrs(S.avgL)}></line>
+    <text data-k="avgT" x={bars.x0 - 10} font-size="11" text-anchor="end" fill="var(--rd-blue)" {...attrs(S.avgT)}>F/n</text>
+    <text x={bars.x0 - 10} y={bars.y0 + 30} font-size="11" text-anchor="end" fill="var(--rd-muted)">open gap</text>
+    <text x={(bars.x0 + bx1) / 2} y="306" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">the {n} pins, in order round the case</text>
+  </svg>
+  <Fragment slot="caption">
+    One random draw of the gaps. Each pin is a spring with the single-shear flexibility of Hart-Smith (NASA CR-3710,
+    1983) for a simple shear pin, elastic up to its shear yield. The joint, the tolerances and the draw are for this
+    example only. The case and the closure are rigid in this model, and the gaps are drawn 200 times larger. Published
+    stiffness values for pin and bolt joints differ by a factor of up to about 6, and a stiffer pin makes the first pin
+    carry more.
+  </Fragment>
+</Explainer>

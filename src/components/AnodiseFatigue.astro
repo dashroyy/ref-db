@@ -1,0 +1,121 @@
+---
+// Animation: a section of the surface of a 7075-T6 part. The etch leaves pits where particles dissolve, a hard anodic
+// coat grows, the brittle oxide cracks under a cyclic load, and a crack grows into the metal. Beside it, the endurance
+// limits that Su et al. (2023) measured: bare, hard anodised, and peened before the anodise.
+// State: anod() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { ANOD, anod, anodDebit, anodPlot, attrs } from '../lib/explainers';
+
+const S = anod([1, 1, 1, 1]);
+const { y0, x0, x1, bot, pits, cracks, chart, end } = ANOD;
+const { barY } = anodPlot;
+const debit = (100 * anodDebit()).toFixed(0);
+const steps = [
+  {
+    ms: ANOD.ms[0],
+    html: `<b>The etch opens pits, then the oxide grows.</b> For this example only, the part is 7075-T6. The cleaning and the etch before the anodise dissolve intermetallic particles at the surface, and they leave pits. Then a hard anodic coat (MIL-A-8625 Type III) grows ${ANOD.film} µm: about half of it grows outward and half goes into the metal. MIL-A-8625F says that all anodic coatings are brittle.`,
+  },
+  {
+    ms: ANOD.ms[1],
+    html: `<b>Under load, the brittle oxide cracks.</b> The bending load cycles. The oxide breaks at a much smaller strain than the metal, so it cracks through its thickness. A thick hard coat can be cracked before any load: Su et al. found a network of cracks on their 30 µm coat as anodised. In the tests of Winter and Lampke (2022) on a 26 µm sulphuric coat, the fatigue cracks in the coat stopped at the metal. The metal is still elastic, and the part looks the same.`,
+  },
+  {
+    ms: ANOD.ms[2],
+    html: `<b>A crack grows into the metal.</b> Each crack in the coat is a sharp notch on the surface of the metal. Su et al. (2023) found that these cracks grew straight into the metal, with no time needed to start a crack. Pits from the etch are the other start points (Savas and Earthman, 2014). With a 30 µm hard anodise, the endurance limit of 7075-T6 fell from about ${end.bare} to about ${end.anod} MPa: ${debit} % less. In NASA TM-86537, a thin sulphuric anodise took 25 % from the fatigue strength of 2219-T87 in air.`,
+  },
+  {
+    ms: ANOD.ms[3],
+    html: `<b>Peen first, keep the coat thin.</b> MIL-A-8625F says that the thicker the coat, the larger the loss, and it gives the thin Types I and IB for fatigue-critical parts. Su et al. shot-peened the parts before the anodise: the endurance limit went to about ${end.lowPeen} and ${end.highPeen} MPa, more than the bare metal. Keep the etch light: in the same tests, the etch removed part of the peened layer. Where the part is fatigue-critical, think about masking the stressed faces, or a conversion coat in place of the anodise (in NASA TM-86537 it caused no loss in air). Use fatigue data for the coated condition.`,
+  },
+];
+const decor = [
+  [60, 214, 5, 3],
+  [150, 262, 6, 4],
+  [318, 222, 5, 3],
+  [430, 262, 7, 4],
+  [470, 200, 4, 3],
+  [204, 270, 4, 3],
+];
+const yTicks = [0, 100, 200, 300, 400];
+const bars = chart.bx;
+---
+
+<Explainer name="anod" title="Animation · an anodic coat cracks, and the cracks grow into the metal" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="an-desc">
+    <desc id="an-desc">
+      Left: a section through the surface of a 7075-T6 part, about 400 micrometres wide. The etch leaves pits where
+      particles dissolve, and a hard anodic coat 30 micrometres thick grows, half of it outward. Under a cyclic bending
+      load the brittle coat cracks, the cracks stop at the metal, and one crack over a pit grows into the metal. Right:
+      the endurance limit at ten million cycles, about {end.bare} megapascals bare, about {end.anod} with the hard
+      anodise, and about {end.lowPeen} and {end.highPeen} when the part is shot-peened before the anodise.
+    </desc>
+    <defs>
+      <marker id="an-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the section through the surface -->
+    <path data-k="metal" fill="var(--rd-steel)" fill-opacity="0.28" stroke="var(--rd-steel)" stroke-width="1.2" {...attrs(S.metal)}></path>
+    {decor.map(([x, y, rx, ry]) => (
+      <ellipse cx={x} cy={y} rx={rx} ry={ry} fill="var(--rd-ink)" fill-opacity="0.45"></ellipse>
+    ))}
+    {pits.map((pt, i) => (
+      <ellipse data-k={`part${i}`} cx={pt.x} cy={y0 + 5} rx={pt.w * 0.8} ry="5" fill="var(--rd-ink)" fill-opacity="0.6" {...attrs(S[`part${i}`])}></ellipse>
+    ))}
+    <rect data-k="peen" x={x0} width={x1 - x0} fill="var(--rd-blue)" fill-opacity="0.22" {...attrs(S.peen)}></rect>
+    <path data-k="coat" fill="var(--rd-warn)" fill-opacity="0.35" stroke="var(--rd-warn)" stroke-width="1" {...attrs(S.coat)}></path>
+    {cracks.map((c, i) => (
+      <line data-k={`fc${i}`} x1={c.x} x2={c.x} stroke="var(--rd-ink)" {...attrs(S[`fc${i}`])}></line>
+    ))}
+    <path data-k="deep" fill="none" stroke="var(--rd-accent)" stroke-width="2" stroke-linejoin="round" {...attrs(S.deep)}></path>
+    <path data-k="arrL" fill="none" stroke="var(--rd-ink)" stroke-width="1.6" marker-end="url(#an-ink)" {...attrs(S.arrL)}></path>
+    <path data-k="arrR" fill="none" stroke="var(--rd-ink)" stroke-width="1.6" marker-end="url(#an-ink)" {...attrs(S.arrR)}></path>
+    <text data-k="loadT" x="250" y="74" font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.loadT)}>the bending load cycles</text>
+    <text data-k="coatT" x={x1} y="102" font-size="11" text-anchor="end" fill="var(--rd-warn)" {...attrs(S.coatT)}>hard anodic coat, {ANOD.film} µm</text>
+    <text data-k="pitT" x={pits[0].x} y="176" font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.pitT)}>pit from the etch</text>
+    <text data-k="stopT" x="352" y="180" font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.stopT)}>the cracks stop at the metal</text>
+    <text data-k="deepT" x="248" y="252" font-size="11" fill="var(--rd-accent)" {...attrs(S.deepT)}>a crack grows into the metal</text>
+    <text data-k="peenT" x={x0 + 10} y="234" font-size="11" fill="var(--rd-blue)" {...attrs(S.peenT)}>compressive layer from the peening</text>
+    <text x={x0 + 10} y={bot - 8} font-size="11.5" fill="var(--rd-muted)">7075-T6</text>
+    <text x={(x0 + x1) / 2} y="306" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">a section through the surface, 400 µm wide</text>
+
+    <!-- the endurance limits -->
+    <text x={chart.x0} y="58" font-size="11.5" fill="var(--rd-muted)">endurance at 10⁷ cycles, MPa</text>
+    <line x1={chart.x0} x2={chart.x0} y1={chart.y0} y2={barY(450)} stroke="var(--rd-muted)"></line>
+    <line x1={chart.x0} x2="842" y1={chart.y0} y2={chart.y0} stroke="var(--rd-muted)"></line>
+    {yTicks.map((v) => (
+      <g>
+        <line x1={chart.x0 - 4} x2={chart.x0} y1={barY(v)} y2={barY(v)} stroke="var(--rd-muted)"></line>
+        <text x={chart.x0 - 7} y={barY(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    <rect x={bars[0] - chart.bw / 2} y={barY(end.bare)} width={chart.bw} height={chart.sy * end.bare} fill="var(--rd-steel)" fill-opacity="0.75"></rect>
+    <text x={bars[0]} y={barY(end.bare) - 6} font-size="11" text-anchor="middle" fill="var(--rd-ink)">{end.bare}</text>
+    <text x={bars[0]} y={chart.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-ink)">bare</text>
+    <rect data-k="bA" x={bars[1] - chart.bw / 2} width={chart.bw} fill="var(--rd-accent)" {...attrs(S.bA)}></rect>
+    <text data-k="bAT" x={bars[1]} font-size="11" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.bAT)}>{S.bAT.text}</text>
+    <g data-k="bAG" {...attrs(S.bAG)}>
+      <text x={bars[1]} y={chart.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-accent)">anodised</text>
+    </g>
+    <rect data-k="bL" x={bars[2] - chart.bw / 2} width={chart.bw} fill="var(--rd-ok)" {...attrs(S.bL)}></rect>
+    <text data-k="bLT" x={bars[2]} font-size="11" text-anchor="middle" fill="var(--rd-ok)" {...attrs(S.bLT)}>{end.lowPeen}</text>
+    <rect data-k="bH" x={bars[3] - chart.bw / 2} width={chart.bw} fill="var(--rd-ok)" {...attrs(S.bH)}></rect>
+    <text data-k="bHT" x={bars[3]} font-size="11" text-anchor="middle" fill="var(--rd-ok)" {...attrs(S.bHT)}>{end.highPeen}</text>
+    <g data-k="peenG" {...attrs(S.peenG)}>
+      <text x={bars[2]} y={chart.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-ok)">low</text>
+      <text x={bars[3]} y={chart.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-ok)">high</text>
+      <text x={(bars[2] + bars[3]) / 2} y={chart.y0 + 31} font-size="11" text-anchor="middle" fill="var(--rd-ok)">peened first</text>
+    </g>
+    <text x={(chart.x0 + 842) / 2} y="306" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">7075-T6, Su et al. 2023</text>
+  </svg>
+  <Fragment slot="caption">
+    The endurance limits are those of Su et al., Materials 16 (2023) 1160: 7075-T6 in rotating bending at 10<sup>7</sup>
+    cycles, approximate values from the paper (its results give about 275 MPa for the bare metal, its abstract about 300).
+    Other tests give other losses, because the loss depends on the alloy, the product form, the etch, the coat and its
+    thickness. The section of the surface is schematic, for illustration only.
+  </Fragment>
+</Explainer>

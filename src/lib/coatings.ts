@@ -5,7 +5,8 @@ import { torquePreload, type Thread } from './bolts.ts';
 
 /**
  * Finishes and the fraction of their thickness that builds up above the original surface. Anodising converts the
- * metal, so part of it grows inward (MIL-A-8625: about one third outward for Type II, one half for Type III).
+ * metal, so part of it grows inward: one half outward for Type III (MIL-A-8625F 6.10.1), and about one third for Type
+ * II (a common finisher's value; MIL-A-8625F gives only the one-half rule).
  */
 export const FINISHES = [
   { key: 'plate', name: 'Electroplate (Zn-Ni, Cd, Ni, Cr)', out: 1 },

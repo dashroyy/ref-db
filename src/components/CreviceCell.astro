@@ -1,0 +1,165 @@
+---
+// Animation: crevice corrosion of stainless steel under a washer in seawater. The gap fills, its oxygen is used up, the
+// pH falls while chloride moves in, and the passive film breaks. A wider gap levels off above the critical pH. Then the
+// two fixes: seal the gap, or choose an alloy by its critical crevice temperature.
+// State: crev() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { CREV, CV_O2_IN, CV_O2_OUT, crev, crevPlot, attrs } from '../lib/explainers';
+
+const S = crev([1, 1, 1, 1]);
+const { x0, x1, mouth, top, gap, bot, n, plot, cct, bars, ccs, ksc } = CREV;
+const { oy, py, barY } = crevPlot;
+const L = x1 - mouth;
+const cw = L / n;
+const steps = [
+  {
+    ms: CREV.ms[0],
+    html: `<b>Salt water fills the gap.</b> A washer, a gasket, a lap joint or a deposit makes a narrow gap on the steel. In the LaQue Center tests for the Sea Grant programme, the gaps under crevice formers were from about 0.1 µm to 2 or 3 µm. Seawater fills the gap. It has about ${CREV.o2} ppm of oxygen, and the stainless steel has its passive film, only a few nanometres thick, everywhere.`,
+  },
+  {
+    ms: CREV.ms[1],
+    html: `<b>The gap runs out of oxygen.</b> Passive steel still corrodes very slowly, and the current it makes uses oxygen. On the open surface the water brings new oxygen. In the gap, oxygen can only diffuse in through the narrow mouth, so it is used up near the mouth. Now the open surface is the cathode and the steel in the gap is the anode. A tighter or deeper gap runs out of oxygen sooner.`,
+  },
+  {
+    ms: CREV.ms[2],
+    html: `<b>The gap turns acid, and the film breaks.</b> The metal ions in the gap react with water and release hydrogen ions, so the pH falls. Chloride ions move in to balance the charge. At a critical pH and chloride level the film breaks, and then the attack feeds itself. The LaQue Center work gives a critical solution of about pH ${ccs} and 4 M chloride for 316, seven times the chloride of seawater, and a critical pH of about 2.0 for 304. In a wider gap the acid diffuses out, and the pH stops above the critical value. In the LaQue model, a fraction of a micrometre in the gap can make the difference. In one LaQue test, 316 in seawater at 30 °C started to corrode in its crevice after about 2 days.`,
+  },
+  {
+    ms: CREV.ms[3],
+    html: `<b>Seal the gap, or choose more margin.</b> NASA-STD-6012A requires sealed faying surfaces in exposed environments, fasteners installed wet with sealant or primer, and drain holes so that water cannot collect. Where a gap remains, compare alloys by their critical crevice temperature (CCT): the lowest temperature at which a standard crevice test in ferric chloride shows attack. After 304L and 316L tubing at the launch pads pitted, partly from the acid in solid rocket motor exhaust, NASA KSC chose AL-6XN. Its tubing specification, KSC-SPEC-P-0027, covers AL-6XN and 254 SMO; Rev A asked each lot to pass a crevice test at ${ksc} °C.`,
+  },
+];
+const pTicks = [8, 6, 4, 2];
+const cctLabel = (t: number) => (t < 0 ? `−${-t}` : `${t}`);
+---
+
+<Explainer name="crev" title="Animation · a crevice runs out of oxygen, turns acid, and the stainless steel corrodes" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="cv-desc">
+    <desc id="cv-desc">
+      Left: a washer on a stainless steel plate in seawater, with the gap under the washer drawn many thousand times
+      wider. Oxygen in the gap is used up, the water in the gap turns acid as chloride moves in, and the steel under the
+      washer starts to corrode. Then a new joint is installed with sealant in the gap. Right: oxygen and pH in the gap
+      against time, for a tight and a wider gap; the tight gap reaches the critical pH of about {ccs} for 316, the wider
+      gap levels off above it. Then a bar chart of the critical crevice temperature in ferric chloride, from about minus
+      3 degrees Celsius for 316 to 43 for AL-6XN, against the 35 degree test for launch-pad tubing.
+    </desc>
+    <defs>
+      <marker id="cv-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
+      </marker>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the seawater, the washer and the plate -->
+    <rect x={x0} y="50" width={x1 - x0} height={top - 50} fill="var(--rd-blue)" fill-opacity="0.1"></rect>
+    <text x={x0 + 8} y="66" font-size="11.5" fill="var(--rd-blue)">seawater</text>
+    <rect x={mouth} y="118" width={x1 - mouth} height={top - gap - 118} fill="var(--rd-steel)" fill-opacity="0.5" stroke="var(--rd-steel)"></rect>
+    <text x={(mouth + x1) / 2} y="152" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">washer or gasket</text>
+    {Array.from({ length: n }, (_, i) => (
+      <rect data-k={`cw${i}`} x={mouth + i * cw} y={top - gap} width={cw + 0.5} height={gap} fill="var(--rd-blue)" {...attrs(S[`cw${i}`])}></rect>
+    ))}
+    {Array.from({ length: n }, (_, i) => (
+      <rect data-k={`ca${i}`} x={mouth + i * cw} y={top - gap} width={cw + 0.5} height={gap} fill="var(--rd-accent)" {...attrs(S[`ca${i}`])}></rect>
+    ))}
+    <g data-k="seal" {...attrs(S.seal)}>
+      <rect x={mouth} y={top - gap} width={L} height={gap} fill="var(--rd-warn)" fill-opacity="0.8"></rect>
+      <path d={`M${mouth},${top - gap - 10} L${mouth},${top} L${mouth - 16},${top} Z`} fill="var(--rd-warn)" fill-opacity="0.8"></path>
+    </g>
+    <path data-k="pit" fill="var(--rd-accent)" fill-opacity="0.8" {...attrs(S.pit)}></path>
+    <path data-k="plate" fill="var(--rd-steel)" fill-opacity="0.28" stroke="var(--rd-steel)" stroke-width="1.2" {...attrs(S.plate)}></path>
+    <line data-k="film" x1={x0} x2={x1} y1={top} y2={top} stroke="var(--rd-ok)" stroke-width="2" {...attrs(S.film)}></line>
+    <path data-k="active" fill="none" stroke="var(--rd-accent)" stroke-width="2.4" {...attrs(S.active)}></path>
+    {CV_O2_OUT.map(([x, y]) => (
+      <circle cx={x} cy={y} r="3.2" fill="var(--rd-blue)"></circle>
+    ))}
+    {CV_O2_IN.map((xi, i) => (
+      <circle data-k={`oi${i}`} cx={mouth + L * xi} cy={top - gap / 2} r="3.2" fill="var(--rd-blue)" {...attrs(S[`oi${i}`])}></circle>
+    ))}
+    <g data-k="clG" {...attrs(S.clG)}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <circle data-k={`cl${i}`} r="2.6" fill="var(--rd-ink)" {...attrs(S[`cl${i}`])}></circle>
+      ))}
+    </g>
+    <!-- the legend -->
+    <circle cx="300" cy="72" r="3.2" fill="var(--rd-blue)"></circle>
+    <text x="309" y="76" font-size="11" fill="var(--rd-muted)">oxygen</text>
+    <circle cx="380" cy="72" r="2.6" fill="var(--rd-ink)"></circle>
+    <text x="389" y="76" font-size="11" fill="var(--rd-muted)">chloride</text>
+    <rect x="300" y="86" width="10" height="8" fill="var(--rd-accent)" fill-opacity="0.7"></rect>
+    <text x="316" y="94" font-size="11" fill="var(--rd-muted)">acid</text>
+    <line x1="372" x2="384" y1="90" y2="90" stroke="var(--rd-ok)" stroke-width="2"></line>
+    <text x="389" y="94" font-size="11" fill="var(--rd-muted)">passive film</text>
+    <!-- anode and cathode -->
+    <g data-k="cellG" {...attrs(S.cellG)}>
+      <text x="100" y="226" font-size="11" text-anchor="middle" fill="var(--rd-ink)">cathode</text>
+      <text x="420" y="240" font-size="11" text-anchor="middle" fill="var(--rd-ink)">anode</text>
+      <path d="M392,236 C300,252 200,250 136,226" fill="none" stroke="var(--rd-ink)" stroke-width="1.2" marker-end="url(#cv-ink)"></path>
+      <text x="262" y="236" font-size="11" text-anchor="middle" fill="var(--rd-muted)">electrons</text>
+    </g>
+    <text data-k="breakT" x="300" y="112" font-size="11" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.breakT)}>the film breaks under the washer</text>
+    <text data-k="sealT" x="300" y="112" font-size="11" text-anchor="middle" fill="var(--rd-warn)" {...attrs(S.sealT)}>a new joint, installed wet with sealant</text>
+    <text x={x0 + 8} y={bot - 8} font-size="11.5" fill="var(--rd-muted)">stainless steel</text>
+    <text x={(x0 + x1) / 2} y="300" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">a crevice under a washer, the gap drawn far wider</text>
+
+    <!-- the chemistry in the gap -->
+    <g data-k="chartG" {...attrs(S.chartG)}>
+      <text x={plot.x0} y="64" font-size="11.5" fill="var(--rd-muted)">oxygen in the gap</text>
+      <line x1={plot.x0} x2={plot.x0} y1={oy(1.05)} y2={plot.oy0} stroke="var(--rd-muted)"></line>
+      <line x1={plot.x0} x2={plot.x1} y1={plot.oy0} y2={plot.oy0} stroke="var(--rd-muted)"></line>
+      <text x={plot.x0 - 6} y={oy(1) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{CREV.o2} ppm</text>
+      <text x={plot.x0 - 6} y={oy(0) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">0</text>
+      <path data-k="oT" fill="none" stroke="var(--rd-blue)" stroke-width="2" {...attrs(S.oT)}></path>
+      <path data-k="oW" fill="none" stroke="var(--rd-blue)" stroke-width="1.6" stroke-dasharray="5 4" {...attrs(S.oW)}></path>
+      <text x={plot.x0} y="144" font-size="11.5" fill="var(--rd-muted)">pH in the gap</text>
+      <line x1={plot.x0} x2={plot.x0} y1={py(8)} y2={py(1)} stroke="var(--rd-muted)"></line>
+      <line x1={plot.x0} x2={plot.x1} y1={py(1)} y2={py(1)} stroke="var(--rd-muted)"></line>
+      {pTicks.map((v) => (
+        <g>
+          <line x1={plot.x0 - 4} x2={plot.x0} y1={py(v)} y2={py(v)} stroke="var(--rd-muted)"></line>
+          <text x={plot.x0 - 7} y={py(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      <line x1={plot.x0} x2={plot.x1} y1={py(ccs)} y2={py(ccs)} stroke="var(--rd-accent)" stroke-dasharray="4 3"></line>
+      <text x={plot.x0 + 6} y={py(ccs) - 5} font-size="11" fill="var(--rd-accent)">critical pH for 316</text>
+      <path data-k="pT" fill="none" stroke="var(--rd-ink)" stroke-width="2" {...attrs(S.pT)}></path>
+      <path data-k="pW" fill="none" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="5 4" {...attrs(S.pW)}></path>
+      <circle data-k="initDot" r="4" fill="var(--rd-accent)" {...attrs(S.initDot)}></circle>
+      <line data-k="cur" y1={oy(1.05)} y2={py(1)} stroke="var(--rd-muted)" stroke-dasharray="2 3" {...attrs(S.cur)}></line>
+      <line x1="716" x2="740" y1="164" y2="164" stroke="var(--rd-ink)" stroke-width="2"></line>
+      <text x="746" y="168" font-size="11" fill="var(--rd-ink)">tight gap</text>
+      <line x1="716" x2="740" y1="180" y2="180" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="5 4"></line>
+      <text x="746" y="184" font-size="11" fill="var(--rd-ink)">wider gap</text>
+      <text x={(plot.x0 + plot.x1) / 2} y="300" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">time, schematic</text>
+    </g>
+
+    <!-- the critical crevice temperatures -->
+    <g data-k="barsG" {...attrs(S.barsG)}>
+      <text x={bars.x0 - 22} y="64" font-size="11.5" fill="var(--rd-muted)">critical crevice temperature (CCT), °C</text>
+      <line x1={bars.x0 - 22} x2="842" y1={bars.y0} y2={bars.y0} stroke="var(--rd-muted)"></line>
+      <g>
+        {cct.map((c, i) => (
+          <rect data-k={`b${i}`} x={bars.x0 + i * bars.pitch - bars.w / 2} width={bars.w} fill={c.t >= ksc ? 'var(--rd-ok)' : 'var(--rd-steel)'} fill-opacity="0.85" {...attrs(S[`b${i}`])}></rect>
+        ))}
+      </g>
+      {cct.map((c, i) => (
+        <text data-k={`bt${i}`} x={bars.x0 + i * bars.pitch} font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S[`bt${i}`])}>{cctLabel(c.t)}</text>
+      ))}
+      {cct.map((c, i) => (
+        <text x={bars.x0 + i * bars.pitch} y={bars.y0 + 30} font-size="11" text-anchor="middle" fill="var(--rd-ink)">{c.a}</text>
+      ))}
+      <g data-k="ksc" {...attrs(S.ksc)}>
+        <line x1={bars.x0 - 22} x2="842" y1={barY(ksc)} y2={barY(ksc)} stroke="var(--rd-accent)" stroke-dasharray="4 3"></line>
+        <text x={bars.x0 - 18} y={barY(ksc) + 14} font-size="11" fill="var(--rd-accent)">KSC tubing test, {ksc} °C</text>
+      </g>
+      <text x="716" y="300" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">ASTM G48 Method B, ATI data</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The chemistry curves are schematic, for illustration only: the real times depend on the alloy, the gap, its depth,
+    the chloride and the temperature. The critical pH values are from Kain, Lee and Scully (1984) and Kain and Lee (1984). The critical crevice
+    temperatures are typical values in 10 % ferric chloride from the ATI AL-6XN data book. Results vary with the test
+    practice (other data give about −10 °C for 316L), and they rank alloys but do not predict a service life.
+  </Fragment>
+</Explainer>

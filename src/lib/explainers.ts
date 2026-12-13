@@ -8986,4 +8986,597 @@ export function fretting(p: number[]): State {
   return s;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting };
+// ---------------------------------------------------------------------------------------------------------------------
+// 71. Radial pins share the end load only when their gaps close (motor/closures)
+// ---------------------------------------------------------------------------------------------------------------------
+// The radial-pin joint of the closure calculator, for this example only: 24 pins of 10 mm 4340 steel in single shear
+// through the 16.5 mm D6AC joint ring and a 10 mm 7075-T73 closure skirt, with the end load of 10 MPa on a 300 mm seal
+// (707 kN, 29.5 kN for each pin). Each pin is a spring with the single-shear flexibility of Hart-Smith in NASA CR-3710
+// (1983, p. 10), with β = 1 for a simple shear pin. A pin carries load only after the closure has moved through its
+// gap, and it yields in shear at 0.577·Fty·πd²/4, the shear yield of the calculator (elastic, then perfectly plastic).
+// The gaps come from one random draw. Drilled separately, the holes are 10.10 to 10.14 mm, each anywhere in a position
+// zone of Ø0.1 mm at MMC on its part, and the pins are 10 g6: by T = H - F every pin goes in. The axial gap of a pin is
+// sqrt(R² - dx²) - dz (R: half the sum of its two clearances; dx, dz: the offset of the skirt hole from the case hole).
+// The draw is typical: over 1500 draws the median of the most loaded pin at MEOP is 1.15 × F/n (5 to 95 %: 1.11 to
+// 1.19), and this draw gives 1.14. Match drilled and line reamed to 10 H7, only the H7/g6 clearance stays. The case and the closure are rigid. The properties are those of materials.json, written
+// out so that the figure does not load the materials file. For illustration only.
+export const PINS = {
+  ms: [3600, 5400, 5000, 5800],
+  n: 24,
+  d: 10, // mm
+  t1: 16.5, // mm: the joint ring of the case
+  t2: 10, // mm: the closure skirt
+  E1: 205000, // MPa: D6AC
+  E2: 72000, // MPa: 7075-T73
+  Ef: 205000, // MPa: 4340
+  nuF: 0.29, // 4340
+  fty: 1180, // MPa: 4340
+  beta: 1, // the share of the pin moment taken by uneven bearing: 1 for a simple shear pin (CR-3710)
+  p: 10, // MPa: MEOP
+  ds: 300, // mm: the seal diameter
+  // drilled separately in each part: pins 10 g6, holes 10.10 to 10.14, position Ø0.1 at MMC on each part. By the
+  // floating fastener formula T = H - F = 10.100 - 9.995 = 0.105 ≥ 0.1, so every pin goes in.
+  pin: [9.986, 9.995], // mm: 10 g6
+  hole: [10.1, 10.14], // mm
+  pos: 0.1, // mm: the diameter of the position zone of each hole
+  holeM: [10.0, 10.015], // mm: 10 H7, drilled and line reamed through the case and the skirt together
+  seed: 1046,
+  plot: { x0: 62, x1: 330, y0: 262, y1: 66, pMax: 2, fMax: 60 },
+  bars: { x0: 436, pitch: 16.6, w: 10, y0: 196, h: 116, gs: 200 }, // h: px for the yield load; gs: px for each mm of gap
+};
+/**
+ * The stiffness of one pin joint in single shear, N/mm: Hart-Smith (NASA CR-3710, p. 10),
+ * δ/P = 2(t1 + t2)/(3·Gb·Ab) + [2(t1 + t2)/(t1·t2·Eb) + 1/(t1·E1) + 1/(t2·E2)]·(1 + 3β).
+ */
+export const pinK = () => {
+  const { d, t1, t2, E1, E2, Ef, nuF, beta } = PINS;
+  const Ab = (Math.PI * d * d) / 4;
+  const Gb = Ef / (2 * (1 + nuF));
+  const c = (2 * (t1 + t2)) / (3 * Gb * Ab) + ((2 * (t1 + t2)) / (t1 * t2 * Ef) + 1 / (t1 * E1) + 1 / (t2 * E2)) * (1 + 3 * beta);
+  return 1 / c;
+};
+/** The shear yield load of one pin, N. */
+export const pinYield = () => (0.577 * PINS.fty * Math.PI * PINS.d ** 2) / 4;
+/** The end load at the pressure p (MPa), N. */
+export const pinEnd = (p: number) => (p * Math.PI * PINS.ds ** 2) / 4;
+const pinGapCache: Record<string, number[]> = {};
+/** The gap of each pin in the direction of the load (mm; the smallest is zero), drilled apart or match drilled. */
+export function pinGaps(match: boolean): number[] {
+  const key = match ? 'm' : 'a';
+  if (pinGapCache[key]) return pinGapCache[key];
+  const r = rng(PINS.seed);
+  const u = ([a, b]: number[]) => a + (b - a) * r();
+  // the offset of a hole that is anywhere in its position zone: [circumferential, axial]
+  const off = () => {
+    let x: number;
+    let y: number;
+    let it = 0;
+    do {
+      x = 2 * r() - 1;
+      y = 2 * r() - 1;
+    } while (x * x + y * y > 1 && ++it < 100);
+    return [(PINS.pos / 2) * x, (PINS.pos / 2) * y];
+  };
+  // the axial travel before a pin bears on both holes: g = sqrt(R² - dx²) - dz, with R = half the sum of the two
+  // clearances and (dx, dz) the offset of the skirt hole from the case hole (pins.md, from US 6,148,494 eq. 2)
+  const g0 = Array.from({ length: PINS.n }, () => {
+    const d = u(PINS.pin);
+    const hs = match ? PINS.holeM : PINS.hole;
+    const R = (u(hs) - d + (u(hs) - d)) / 2;
+    const [ax, az] = off();
+    const [bx, bz] = off();
+    const dx = match ? 0 : bx - ax;
+    const dz = match ? 0 : bz - az;
+    return Math.sqrt(Math.max(0, R * R - dx * dx)) - dz;
+  });
+  const m = Math.min(...g0);
+  pinGapCache[key] = g0.map((x) => x - m);
+  return pinGapCache[key];
+}
+export type PinLoads = { f: number[]; u: number };
+/** The load on each pin (N) and the movement of the closure (mm) under the end load F (N). */
+export function pinLoads(g: number[], F: number): PinLoads {
+  const k = pinK();
+  const Py = pinYield();
+  const Fc = Math.min(Math.max(F, 0), g.length * Py * (1 - 1e-6));
+  let lo = 0;
+  let hi = Math.max(...g) + Fc / k + 1;
+  for (let it = 0; it < 70; it++) {
+    const u = (lo + hi) / 2;
+    const S = g.reduce((s, gi) => s + Math.min(Py, k * Math.max(0, u - gi)), 0);
+    if (S > Fc) hi = u;
+    else lo = u;
+  }
+  const u = (lo + hi) / 2;
+  return { f: g.map((gi) => Math.min(Py, k * Math.max(0, u - gi))), u };
+}
+/** The pressure, as a fraction of MEOP, at which the first pin yields. */
+export function pinFirstYield(g: number[]): number {
+  const Py = pinYield();
+  let lo = 0;
+  let hi = g.length * Py;
+  for (let it = 0; it < 60; it++) {
+    const F = (lo + hi) / 2;
+    if (Math.max(...pinLoads(g, F).f) >= Py * (1 - 1e-9)) hi = F;
+    else lo = F;
+  }
+  return hi / pinEnd(PINS.p);
+}
+/** The load on the most loaded pin ÷ F/n at the pressure pr (a fraction of MEOP). */
+export const pinPeak = (g: number[], pr: number) => {
+  const F = pinEnd(PINS.p) * pr;
+  return Math.max(...pinLoads(g, F).f) / (F / g.length);
+};
+type PinCurve = { pr: number; f: number }[];
+const pinCurveCache: Record<string, PinCurve> = {};
+/** The load on the most loaded pin (N) against the pressure (a fraction of MEOP), up to the first yield. */
+export function pinCurve(match: boolean): PinCurve {
+  const key = match ? 'm' : 'a';
+  if (pinCurveCache[key]) return pinCurveCache[key];
+  const g = pinGaps(match);
+  const fy = pinFirstYield(g);
+  // closer points at low pressure, where the curve bends
+  const prs = Array.from({ length: 81 }, (_, i) => fy * (i / 80) ** 1.6);
+  pinCurveCache[key] = prs.map((pr) => ({ pr, f: Math.max(...pinLoads(g, pinEnd(PINS.p) * pr).f) }));
+  return pinCurveCache[key];
+}
+const pnX = (pr: number) => PINS.plot.x0 + ((PINS.plot.x1 - PINS.plot.x0) * pr) / PINS.plot.pMax;
+const pnY = (fN: number) => PINS.plot.y0 - ((PINS.plot.y0 - PINS.plot.y1) * fN) / 1000 / PINS.plot.fMax;
+export const pinPlot = { X: pnX, Y: pnY, bx: (i: number) => PINS.bars.x0 + i * PINS.bars.pitch };
+/** The path of a curve up to the pressure pr. */
+const pnPath = (c: PinCurve, pr: number) => {
+  if (pr <= 0) return 'M0,0';
+  const pts = c.filter((q) => q.pr < pr).map((q) => `${r2(pnX(q.pr))},${r2(pnY(q.f))}`);
+  const j = c.findIndex((q) => q.pr >= pr);
+  const end = j < 0 ? c[c.length - 1] : j === 0 ? c[0] : { pr, f: lerp(c[j - 1].f, c[j].f, (pr - c[j - 1].pr) / (c[j].pr - c[j - 1].pr || 1)) };
+  pts.push(`${r2(pnX(Math.min(pr, end.pr)))},${r2(pnY(end.f))}`);
+  return `M${pts.join(' L')}`;
+};
+const PN_TEXT = ['Each pin has its own gap', 'The pins touch one by one', 'The first pin yields early', 'Drill the case and skirt together'];
+
+export function pins(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { n, bars } = PINS;
+  const Py = pinYield();
+  const F1 = pinEnd(PINS.p);
+  const pAll = (n * Py) / F1; // the F/n hand check: every pin at its yield
+  const gA = pinGaps(false);
+  const gM = pinGaps(true);
+  const fyA = pinFirstYield(gA);
+  const fyM = pinFirstYield(gM);
+  let pr = 0; // the pressure ÷ MEOP
+  let mix = 0; // the gaps: 0 drilled apart, 1 match drilled
+  let gapIn = 1; // the gap bars grow in during step 1
+  let loadOp = 1; // the load bars
+  let drawA = 0; // the pressure up to which each curve is drawn
+  let drawM = 0;
+  let drawE = 0; // and the F/n line
+  let old = false; // step 4: the old joint, unloading
+  let back = 0;
+  if (k === 0) gapIn = ease(seg(u, 0.1, 0.6));
+  else if (k === 1) {
+    pr = ease(seg(u, 0.05, 0.9));
+    drawA = pr;
+    drawE = pr;
+  } else if (k === 2) {
+    const v = ease(seg(u, 0.05, 0.85));
+    pr = lerp(1, fyA, v);
+    drawA = pr;
+    drawE = lerp(1, pAll, v); // the hand check runs on to its yield
+  } else {
+    drawA = fyA;
+    drawE = pAll;
+    // a new joint, match drilled: the loads of the old joint go and its gaps come back, the gaps shrink to the
+    // clearances, then the pressure comes on again, up to the first yield
+    old = u < 0.12;
+    loadOp = old ? 1 - ease(seg(u, 0, 0.1)) : 1;
+    back = ease(seg(u, 0.02, 0.12));
+    pr = old ? fyA : lerp(0, fyM, ease(seg(u, 0.36, 0.92)));
+    mix = ease(seg(u, 0.14, 0.34));
+    drawM = old ? 0 : pr;
+  }
+  const g = gA.map((x, i) => lerp(x, gM[i], mix));
+  const F = F1 * pr;
+  const L = pinLoads(g, F);
+  const s: State = { stat: { text: PN_TEXT[k] } };
+  let nTouch = 0;
+  for (let i = 0; i < n; i++) {
+    const f = L.f[i];
+    if (f > 0) nTouch++;
+    const yld = f >= Py * 0.999;
+    const H = (bars.h * f) / Py;
+    s[`pb${i}`] = { y: r2(bars.y0 - H), height: r2(H), fill: yld ? 'var(--rd-accent)' : 'var(--rd-blue)', opacity: r2(loadOp) };
+    const open = old ? lerp(0, gA[i], back) : Math.max(0, g[i] - L.u);
+    s[`pg${i}`] = { height: r2(bars.gs * open * gapIn) };
+  }
+  const avg = F / n;
+  const yAvg = bars.y0 - (bars.h * avg) / Py;
+  s.avgL = { y1: r2(yAvg), y2: r2(yAvg), opacity: pr > 0.02 ? 1 : 0 };
+  s.avgT = { y: r2(yAvg + 14), opacity: pr > 0.02 ? 1 : 0 };
+  // the plot
+  s.cA = { d: pnPath(pinCurve(false), drawA), opacity: drawA > 0 ? 1 : 0 };
+  s.cAvg = { d: drawE > 0 ? `M${pnX(0)},${pnY(0)} L${r2(pnX(drawE))},${r2(pnY((F1 * drawE) / n))}` : 'M0,0', opacity: drawE > 0 ? 1 : 0 };
+  s.cM = { d: pnPath(pinCurve(true), drawM), opacity: drawM > 0 ? 1 : 0 };
+  const fNow = Math.max(...L.f);
+  s.dotA = { cx: r2(pnX(pr)), cy: r2(pnY(fNow)), opacity: (k === 1 || k === 2) && pr > 0 ? 1 : 0 };
+  s.dotM = { cx: r2(pnX(pr)), cy: r2(pnY(fNow)), opacity: k === 3 && drawM > 0 ? 1 : 0 };
+  s.dotAvg = { cx: r2(pnX(pr)), cy: r2(pnY(avg)), opacity: (k === 1 || k === 2 || (k === 3 && drawM > 0)) && pr > 0 ? 1 : 0 };
+  const showA = k === 3 || (k === 2 && pr >= fyA * 0.999);
+  s.fyA = { cx: r2(pnX(fyA)), opacity: showA ? 1 : 0 };
+  s.fyAT = { x: r2(pnX(fyA) - 7), text: fyA.toFixed(2), opacity: showA ? 1 : 0 };
+  const showE = k === 3 || (k === 2 && drawE >= pAll * 0.999);
+  const showM = k === 3 && !old && pr >= fyM * 0.999;
+  s.fyE = { cx: r2(pnX(pAll)), opacity: showE ? 1 : 0 };
+  s.fyET = { x: r2(pnX(pAll) + 7), text: pAll.toFixed(2), opacity: showE && !showM ? 1 : 0 };
+  s.fyM = { cx: r2(pnX(fyM)), opacity: showM ? 1 : 0 };
+  s.fyMT = { x: r2(pnX(fyM) + 7), text: fyM.toFixed(2), opacity: showM ? 1 : 0 };
+  s.legM = { opacity: k === 3 && !old ? r2(ease(seg(u, 0.14, 0.3))) : 0 };
+  const um = (x: number) => (1000 * x).toFixed(0);
+  let rd: string;
+  if (k === 0) rd = `24 pins · gaps 0 to ${um(Math.max(...gA))} µm: holes 10.10 to 10.14, position Ø0.1 on each part`;
+  else if (k === 1) rd = pr < 0.02 ? 'no pressure yet' : `${pr.toFixed(2)} × MEOP · ${nTouch} of 24 pins touch · the most loaded pin: ${(fNow / avg).toFixed(2)} × F/n`;
+  else if (k === 2) rd = pr < fyA * 0.999 ? `${pr.toFixed(2)} × MEOP · the most loaded pin: ${(fNow / avg).toFixed(2)} × F/n` : `the first pin yields at ${fyA.toFixed(2)} × MEOP · the F/n check: ${pAll.toFixed(2)}`;
+  else rd = u < 0.36 ? `match drilled: gaps 0 to ${um(Math.max(...gM))} µm` : `match drilled: ${pinPeak(gM, 1).toFixed(2)} × F/n at MEOP · first yield at ${fyM.toFixed(2)}`;
+  s.rd = { text: rd };
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 72. An anodic coat cracks, and the cracks grow into the metal (materials/coatings)
+// ---------------------------------------------------------------------------------------------------------------------
+// A section of the surface of a 7075-T6 part, about 400 µm wide. The etch before the anodise dissolves the
+// intermetallic particles at the surface and leaves pits; then a hard (Type III) anodic coat grows 30 µm, about half of it
+// outward (MIL-A-8625). Under a cyclic bending load, the hard, brittle oxide cracks and the cracks stop at the metal
+// (Winter and Lampke, Coatings 2022). A crack over a pit grows into the metal with no time spent to start a crack (Su et
+// al., Materials 2023). The endurance limits at 10^7 cycles in rotating bending are those of Su et al. for 7075-T6: about
+// 275 MPa bare, about 180 MPa with a 30 µm hard anodise, and about 300 and 400 MPa when micro-shot peened at a low and a
+// high intensity before the anodise. The geometry of the pits, the cracks and the peened layer is schematic. For
+// illustration only.
+export const ANOD = {
+  ms: [4400, 4600, 4800, 5400],
+  y0: 128, // px: the surface before the anodise
+  s: 1.2, // px for each µm
+  film: 30, // µm
+  out: 0.5, // the part of the coat that grows outward
+  x0: 20,
+  x1: 500,
+  bot: 290,
+  pits: [
+    { x: 95, d: 12, w: 9 },
+    { x: 230, d: 20, w: 10 },
+    { x: 370, d: 9, w: 8 },
+  ], // µm deep, px wide
+  cracks: [
+    { x: 58, th: 0.62 },
+    { x: 124, th: 0.78 },
+    { x: 178, th: 0.5 },
+    { x: 230, th: 0.36 },
+    { x: 286, th: 0.86 },
+    { x: 334, th: 0.56 },
+    { x: 410, th: 0.7 },
+    { x: 462, th: 0.92 },
+  ], // th: the fraction of the peak load at which each crack opens
+  deep: 104, // µm: the depth of the crack in the metal at the end of step 3
+  stuck: 12, // µm: the crack in the peened part
+  peen: 80, // µm: the depth of the compressive layer, schematic
+  end: { bare: 275, anod: 180, lowPeen: 300, highPeen: 400 }, // MPa at 10^7 cycles, Su et al. (2023)
+  chart: { x0: 600, y0: 250, sy: 0.4044, bx: [640, 698, 756, 814], bw: 36 },
+};
+/** The debit of the hard anodise on the endurance limit, as a fraction. */
+export const anodDebit = () => 1 - ANOD.end.anod / ANOD.end.bare;
+const anPit = (x: number, etch: number) =>
+  ANOD.pits.reduce((s, p) => s + ANOD.s * p.d * etch * Math.exp(-(((x - p.x) / p.w) ** 2)), 0);
+/** The interface between the metal and the coat (px), and the outer face of the coat, at x. */
+export const anodFaces = (x: number, etch: number, g: number) => {
+  const { y0, s, film, out } = ANOD;
+  const pit = anPit(x, etch);
+  return { inner: y0 + s * film * (1 - out) * g + pit, outer: y0 - s * film * out * g + 0.5 * pit };
+};
+const anXs = Array.from({ length: 97 }, (_, i) => ANOD.x0 + ((ANOD.x1 - ANOD.x0) * i) / 96);
+// the zigzag of the crack in the metal, px from its root
+const AN_ZIG = [0, 3, -2, 4, -1, 3, -3, 2, 0, 3, -2];
+const anCrack = (x: number, y: number, depth: number) => {
+  const pts = [`${r2(x)},${r2(y)}`];
+  const step = 12;
+  for (let i = 1; i * step <= depth + step; i++) {
+    const dy = Math.min(i * step, depth);
+    pts.push(`${r2(x + AN_ZIG[i % AN_ZIG.length])},${r2(y + dy)}`);
+    if (dy >= depth) break;
+  }
+  return `M${pts.join(' L')}`;
+};
+const anBarY = (v: number) => ANOD.chart.y0 - ANOD.chart.sy * v;
+export const anodPlot = { barY: anBarY, faces: anodFaces };
+const AN_TEXT = ['The etch opens pits, then the oxide grows', 'Under load, the brittle oxide cracks', 'A crack grows into the metal', 'Peen first, keep the coat thin'];
+
+export function anod(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { y0, s, film, cracks, chart, end } = ANOD;
+  let etch = 1; // the pits open
+  let g = 1; // the coat grows
+  let L = 0; // the bending load ÷ its peak
+  let seen = 1; // the largest load so far ÷ the peak: the cracks open
+  let deep = 0; // µm of crack in the metal
+  let deepOp = 1;
+  let peen = 0;
+  let cyc = 0; // the load cycle
+  let vAnod = end.bare; // the bar of the anodised part
+  let anodOp = 0;
+  let peenBars = 0;
+  if (k === 0) {
+    etch = ease(seg(u, 0.05, 0.4));
+    g = ease(seg(u, 0.45, 0.95));
+    seen = 0;
+  } else if (k === 1) {
+    const rise = seg(u, 0.05, 0.3);
+    if (u < 0.3) {
+      L = ease(rise);
+      seen = L;
+      cyc = rise > 0 ? 1 : 0;
+    } else {
+      const v = seg(u, 0.3, 0.95);
+      L = 0.6 + 0.4 * Math.cos(2 * Math.PI * 3 * v);
+      cyc = 1 + Math.min(3, Math.floor(3 * v + 0.5));
+    }
+  } else if (k === 2) {
+    const v = seg(u, 0.04, 0.94);
+    L = 0.6 + 0.4 * Math.cos(2 * Math.PI * 5 * v);
+    deep = ANOD.deep * ease(seg(u, 0.08, 0.9));
+    anodOp = ease(seg(u, 0.4, 0.5));
+    vAnod = lerp(end.bare, end.anod, ease(seg(u, 0.5, 0.9)));
+  } else {
+    // a new part, peened before the etch and the anodise: the crack of step 3 goes
+    deep = ANOD.deep;
+    deepOp = 1 - ease(seg(u, 0, 0.12));
+    peen = ease(seg(u, 0.12, 0.36));
+    if (u > 0.4) {
+      const v = seg(u, 0.4, 0.94);
+      L = 0.6 + 0.4 * Math.cos(2 * Math.PI * 3 * v);
+    }
+    anodOp = 1;
+    vAnod = end.anod;
+    peenBars = ease(seg(u, 0.36, 0.8));
+  }
+  const st: State = { stat: { text: AN_TEXT[k] } };
+  // the metal, the coat and the particles that the etch dissolves
+  const inner = anXs.map((x) => `${r2(x)},${r2(anodFaces(x, etch, g).inner)}`);
+  const outer = anXs.map((x) => `${r2(x)},${r2(anodFaces(x, etch, g).outer)}`);
+  st.metal = { d: `M${inner.join(' L')} L${ANOD.x1},${ANOD.bot} L${ANOD.x0},${ANOD.bot} Z` };
+  st.coat = { d: `M${outer.join(' L')} L${[...inner].reverse().join(' L')} Z`, opacity: g > 0.01 ? 1 : 0 };
+  ANOD.pits.forEach((pt, i) => {
+    st[`part${i}`] = { opacity: r2(1 - etch) };
+  });
+  st.pitT = { opacity: k <= 1 && etch > 0.5 ? 1 : 0 };
+  st.coatT = { opacity: r2(g) };
+  // the cracks in the coat
+  let nc = 0;
+  cracks.forEach((c, i) => {
+    const f = anodFaces(c.x, 1, 1);
+    const open = k >= 1 && seen >= c.th;
+    if (open) nc++;
+    st[`fc${i}`] = { y1: r2(f.outer), y2: r2(f.inner), opacity: open ? 1 : 0, 'stroke-width': r2(1 + 1.6 * L) };
+  });
+  st.stopT = { opacity: k === 1 && nc > 2 ? 1 : 0 };
+  // the crack in the metal, over the deepest pit
+  const root = anodFaces(ANOD.pits[1].x, 1, 1).inner;
+  const dNow = k === 3 && u >= 0.12 ? ANOD.stuck * peen : deep;
+  st.deep = { d: dNow > 0.5 ? anCrack(ANOD.pits[1].x, root, s * dNow) : 'M0,0', opacity: k === 3 ? (u < 0.12 ? r2(deepOp) : r2(peen)) : dNow > 0.5 ? 1 : 0 };
+  st.deepT = { opacity: k === 2 && deep > 30 ? 1 : 0 };
+  st.peen = { y: r2(y0 + s * film * (1 - ANOD.out)), height: r2(s * ANOD.peen), opacity: r2(0.9 * peen) };
+  st.peenT = { opacity: r2(peen) };
+  // the load
+  const a = 22 + 50 * L;
+  st.arrL = { d: `M200,88 H${r2(200 - a)}`, opacity: L > 0.02 ? 1 : 0 };
+  st.arrR = { d: `M300,88 H${r2(300 + a)}`, opacity: L > 0.02 ? 1 : 0 };
+  st.loadT = { opacity: k >= 1 && !(k === 3 && u < 0.4) ? 1 : 0 };
+  // the endurance limits
+  const bar = (v: number) => ({ y: r2(anBarY(v)), height: r2(chart.sy * v) });
+  st.bA = { ...bar(vAnod), opacity: r2(anodOp) };
+  st.bAT = { y: r2(anBarY(vAnod) - 6), text: `${Math.round(vAnod)}`, opacity: r2(anodOp) };
+  st.bL = { ...bar(end.lowPeen * peenBars), opacity: peenBars > 0 ? 1 : 0 };
+  st.bLT = { y: r2(anBarY(end.lowPeen * peenBars) - 6), opacity: peenBars > 0.95 ? 1 : 0 };
+  st.bH = { ...bar(end.highPeen * peenBars), opacity: peenBars > 0 ? 1 : 0 };
+  st.bHT = { y: r2(anBarY(end.highPeen * peenBars) - 6), opacity: peenBars > 0.95 ? 1 : 0 };
+  st.peenG = { opacity: peenBars > 0 ? 1 : 0 };
+  st.bAG = { opacity: r2(anodOp) };
+  let rd: string;
+  if (k === 0) rd = g <= 0 ? `etch: pits up to ${Math.round(20 * etch)} µm deep where particles dissolve` : `anodise: ${Math.round(film * g)} µm of oxide, about half outward`;
+  else if (k === 1) rd = cyc === 0 ? 'no load yet' : `load cycle ${cyc} · ${nc} cracks in the oxide · they stop at the metal`;
+  else if (k === 2) rd = `a crack ${Math.round(deep)} µm into the metal · endurance ${end.bare} → ${Math.round(vAnod)} MPa`;
+  else rd = `peened, then anodised: endurance about ${end.lowPeen} and ${end.highPeen} MPa`;
+  st.rd = { text: rd };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 73. Crevice corrosion: a stainless steel gap runs out of oxygen, turns acid, and its film breaks (materials/galvanic)
+// ---------------------------------------------------------------------------------------------------------------------
+// A washer on a stainless steel plate in seawater, the gap drawn many thousand times wider. The stages are those of the
+// critical crevice solution model (Oldfield and Sutton; Kain, Lee and Scully, 1984): the oxygen in the gap is used up,
+// metal ions hydrolyse and the pH falls while chloride moves in, then the passive film breaks. The critical pH for 316 is
+// about 1.7 (Kain et al., Table II: 1.65 to 1.70 for three heats). In a wider gap the acid diffuses out and the pH levels
+// off above the critical value. The time curves are schematic, for illustration only. Step 4: the critical crevice
+// temperatures in 10 % ferric chloride (ASTM G48 Method B) from the ATI AL-6XN data book, Table 2, and the 35 °C lot test
+// of KSC-SPEC-P-0027 for launch-pad tubing.
+export const CREV = {
+  ms: [4200, 5000, 6000, 5600],
+  pH0: 8, // seawater, about 8
+  o2: 7, // ppm of oxygen in seawater at equilibrium with air (Costa et al. 2023: 7 to 8)
+  ccs: 1.7, // the critical pH for 316 (Kain et al. 1984)
+  tight: { tauO: 0.1, t0: 0.35, tauH: 0.12, floor: 1.3 },
+  wide: { tauO: 0.25, t0: 0.4, tauH: 0.16, floor: 2.6 },
+  t2: 0.35, // the time at the end of step 2 (schematic)
+  // the gap and the plate
+  x0: 20,
+  x1: 500,
+  mouth: 190,
+  top: 200, // the top of the plate
+  gap: 12,
+  bot: 262,
+  n: 16, // cells in the gap
+  attack: { x: 300, w: 70, d: 16 },
+  // the chemistry plot
+  plot: { x0: 562, x1: 842, oy0: 122, oy1: 76, py0: 158, sp: 15 },
+  // ATI AL-6XN data book, Table 2, ASTM G48 B, 10 % FeCl3·6H2O, °C
+  cct: [
+    { a: '316', t: -3 },
+    { a: '317', t: 2 },
+    { a: '904L', t: 15 },
+    { a: '2205', t: 20 },
+    { a: '625', t: 38 },
+    { a: 'AL-6XN', t: 43 },
+  ],
+  ksc: 35, // °C: the crevice test on each lot of AL-6XN and 254 SMO tubing (KSC-SPEC-P-0027)
+  bars: { x0: 590, pitch: 42, w: 26, y0: 214, s: 2.6 },
+};
+type CrevGap = typeof CREV.tight;
+/** Oxygen in the gap ÷ the seawater value, at the schematic time t (0 to 1). */
+export const crevO2 = (g: CrevGap, t: number) => Math.exp(-t / g.tauO);
+/** The pH in the gap at the schematic time t. */
+export const crevPH = (g: CrevGap, t: number) =>
+  t <= g.t0 ? CREV.pH0 : g.floor + (CREV.pH0 - g.floor) * Math.exp(-(t - g.t0) / g.tauH);
+/** The time at which the pH in the gap reaches the critical value, or null if it never does. */
+export const crevInit = (g: CrevGap) => {
+  if (g.floor >= CREV.ccs) return null;
+  return g.t0 + g.tauH * Math.log((CREV.pH0 - g.floor) / (CREV.ccs - g.floor));
+};
+const cvX = (t: number) => CREV.plot.x0 + (CREV.plot.x1 - CREV.plot.x0) * t;
+const cvOY = (o: number) => CREV.plot.oy0 + (CREV.plot.oy1 - CREV.plot.oy0) * o;
+const cvPY = (ph: number) => CREV.plot.py0 + CREV.plot.sp * (CREV.pH0 - ph);
+const cvCurve = (f: (t: number) => number, y: (v: number) => number, t1: number) => {
+  if (t1 <= 0) return 'M0,0';
+  const pts: string[] = [];
+  const n = Math.max(2, Math.ceil(80 * t1));
+  for (let i = 0; i <= n; i++) {
+    const t = (t1 * i) / n;
+    pts.push(`${r2(cvX(t))},${r2(y(f(t)))}`);
+  }
+  return `M${pts.join(' L')}`;
+};
+const cvBarY = (t: number) => CREV.bars.y0 - CREV.bars.s * t;
+export const crevPlot = { x: cvX, oy: cvOY, py: cvPY, barY: cvBarY };
+// the plate top, with the attack under the washer
+const cvXs = Array.from({ length: 61 }, (_, i) => CREV.x0 + ((CREV.x1 - CREV.x0) * i) / 60);
+const cvTop = (x: number, a: number) => {
+  const { attack, top } = CREV;
+  const z = (x - attack.x) / attack.w;
+  return top + attack.d * a * Math.exp(-(z * z) * (z < 0 ? 2.2 : 1));
+};
+// the oxygen dots: outside (fixed) and in the gap (at a fraction of the depth of the gap)
+export const CV_O2_OUT: [number, number][] = [
+  [48, 96], [96, 132], [62, 172], [140, 108], [128, 160], [226, 84], [262, 90], [484, 66], [482, 104], [168, 186], [36, 140],
+];
+export const CV_O2_IN = [0.04, 0.16, 0.29, 0.42, 0.55, 0.68, 0.81, 0.94];
+// the chloride ions: from the water into the gap
+const CV_CL: [number, number, number][] = [
+  [70, 186, 0.2],
+  [112, 176, 0.36],
+  [150, 190, 0.5],
+  [84, 154, 0.64],
+  [128, 142, 0.78],
+  [58, 120, 0.9],
+];
+const CV_TEXT = ['Salt water fills the gap', 'The gap runs out of oxygen', 'The gap turns acid, and the film breaks', 'Seal the gap, or choose more margin'];
+
+export function crev(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const { tight, wide, mouth, x1, top, gap, n, plot, cct, bars, ccs, t2 } = CREV;
+  const L = x1 - mouth;
+  const tInit = crevInit(tight) as number;
+  let fill = 1; // the water front in the gap
+  let t = 0; // the schematic time
+  let cells = 1; // the opacity of the water in the gap
+  let seal = 0; // step 4: a new joint, installed wet with sealant
+  let chart = 1;
+  let barsG = 0;
+  let kscOp = 0;
+  if (k === 0) fill = ease(seg(u, 0.1, 0.8));
+  else if (k === 1) t = t2 * seg(u, 0.05, 0.9);
+  else if (k === 2) t = lerp(t2, 1, seg(u, 0.03, 0.92));
+  else {
+    t = 1;
+    seal = ease(seg(u, 0.05, 0.3));
+    cells = 1 - seal;
+    chart = 1 - ease(seg(u, 0.05, 0.22));
+    barsG = ease(seg(u, 0.25, 0.75));
+    kscOp = ease(seg(u, 0.78, 0.9));
+  }
+  const o2 = crevO2(tight, t);
+  const pH = crevPH(tight, t);
+  const acid = (CREV.pH0 - pH) / (CREV.pH0 - tight.floor);
+  const att = t > tInit ? ease(seg(t, tInit, 1)) * (1 - seal) : 0;
+  const st: State = { stat: { text: CV_TEXT[k] } };
+  // the water in the gap, cell by cell: blue water, red as it turns acid
+  for (let i = 0; i < n; i++) {
+    const xi = (i + 0.5) / n;
+    const wet = fill * L >= xi * L ? 1 : 0;
+    const local = acid * Math.min(1, 0.25 + 1.2 * xi);
+    st[`cw${i}`] = { opacity: r2(wet * cells * 0.35) };
+    st[`ca${i}`] = { opacity: r2(Math.min(0.85, local) * cells) };
+  }
+  st.seal = { opacity: r2(seal) };
+  // the oxygen in the gap: used up from the deep end; the mouth keeps a little
+  CV_O2_IN.forEach((xi, i) => {
+    const wet = fill >= xi ? 1 : 0;
+    st[`oi${i}`] = { opacity: r2(wet * Math.pow(o2, 4 * xi) * cells) };
+  });
+  // the chloride moves in during step 3
+  const cl = k === 2 ? ease(seg(u, 0.05, 0.85)) : k === 3 ? 1 : 0;
+  // each ion goes to the mouth of the gap, then along the gap
+  CV_CL.forEach(([x, y, xi], i) => {
+    const ty = top - gap / 2;
+    const tx = mouth + 14 + (L - 28) * xi;
+    const c = seg(cl, 0.07 * i, 0.6 + 0.07 * i);
+    const a1 = ease(seg(c, 0, 0.4));
+    const a2 = ease(seg(c, 0.4, 1));
+    const cx = c < 0.4 ? lerp(x, mouth - 6, a1) : lerp(mouth - 6, tx, a2);
+    const cy = c < 0.4 ? lerp(y, ty, a1) : ty;
+    st[`cl${i}`] = { cx: r2(cx), cy: r2(cy), opacity: k >= 2 ? r2(1 - seal) : 0 };
+  });
+  st.clG = { opacity: k >= 2 ? r2(1 - seal) : 0 };
+  // the plate, the attack, the passive film
+  const topPts = cvXs.map((x) => `${r2(x)},${r2(cvTop(x, att))}`);
+  st.plate = { d: `M${topPts.join(' L')} L${CREV.x1},${CREV.bot} L${CREV.x0},${CREV.bot} Z` };
+  const ax = cvXs.filter((x) => x >= CREV.attack.x - 1.6 * CREV.attack.w && x <= Math.min(x1, CREV.attack.x + 2.4 * CREV.attack.w));
+  st.film = { opacity: r2(1 - att) };
+  st.pit = { d: `M${CREV.x0},${top} L${topPts.join(' L')} L${CREV.x1},${top} Z`, opacity: att > 0.02 ? 1 : 0 };
+  st.active = {
+    d: `M${ax.map((x) => `${r2(x)},${r2(cvTop(x, att))}`).join(' L')}`,
+    opacity: att > 0.02 ? 1 : 0,
+  };
+  // anode and cathode
+  const cell = k === 1 ? ease(seg(u, 0.6, 0.8)) : k === 2 ? 1 : 0;
+  st.cellG = { opacity: r2(cell) };
+  st.breakT = { opacity: k === 2 && att > 0.15 ? 1 : 0 };
+  st.sealT = { opacity: r2(seal) };
+  // the chemistry plot
+  const tw = k === 0 ? 0 : t;
+  st.chartG = { opacity: r2(chart) };
+  st.oT = { d: cvCurve((x) => crevO2(tight, x), cvOY, tw) };
+  st.oW = { d: cvCurve((x) => crevO2(wide, x), cvOY, tw) };
+  st.pT = { d: cvCurve((x) => crevPH(tight, x), cvPY, k >= 2 ? tw : 0) };
+  st.pW = { d: cvCurve((x) => crevPH(wide, x), cvPY, k >= 2 ? tw : 0) };
+  st.cur = { x1: r2(cvX(tw)), x2: r2(cvX(tw)), opacity: k >= 1 && k <= 2 ? 1 : 0 };
+  st.initDot = { cx: r2(cvX(tInit)), cy: r2(cvPY(ccs)), opacity: k >= 2 && t >= tInit ? 1 : 0 };
+  // the critical crevice temperatures
+  st.barsG = { opacity: barsG > 0 ? 1 : 0 };
+  cct.forEach((c, i) => {
+    const v = c.t * barsG;
+    const y = Math.min(cvBarY(v), bars.y0);
+    st[`b${i}`] = { y: r2(y), height: r2(Math.abs(bars.s * v)) };
+    st[`bt${i}`] = { y: r2(c.t >= 0 ? cvBarY(v) - 5 : bars.y0 - 5), opacity: barsG > 0.95 ? 1 : 0 };
+  });
+  st.ksc = { opacity: r2(kscOp) };
+  let rd: string;
+  if (k === 0) rd = `seawater in the gap: about ${CREV.o2} ppm oxygen, pH about ${CREV.pH0}`;
+  else if (k === 1) rd = o2 > 0.1 ? 'the steel uses oxygen faster than it diffuses into the gap' : 'no oxygen deep in the gap · the open surface is the cathode';
+  else if (k === 2) rd = t < tInit ? `pH in the gap: ${pH.toFixed(1)} · chloride moves in` : `pH ${ccs} reached: the film on 316 breaks · a wider gap levels off`;
+  else rd = `CCT in ferric chloride: 316 about ${cct[0].t} °C, AL-6XN about ${cct[5].t} °C`.replace('-', '−');
+  st.rd = { text: rd };
+  return st;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev };

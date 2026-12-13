@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import ClosureTypes from '../../../components/ClosureTypes.astro';
 import SealSeat from '../../../components/SealSeat.astro';
+import PinShare from '../../../components/PinShare.astro';
 import ClosureCalc from '../../../components/ClosureCalc.astro';
 
 <div class="glance">
@@ -99,8 +100,12 @@ $$
 $$
 
 with the bearing allowable for the edge distance (MMPDS gives bearing values at $e/d$ = 1.5 and 2), and the same checks
-on the closure skirt. These are the lug checks of [Hand calculations](../../fundamentals/hand-calcs/#lugs-and-pins). All the
-pins share the load only if they all touch together: drill the case and the skirt together.
+on the closure skirt. These are the lug checks of [Hand calculations](../../fundamentals/hand-calcs/#lugs-and-pins). The
+check divides the load evenly, but each pin has its own gap. Every pin touches long before MEOP, and the first pins to
+touch keep a larger share: the pin stiffness times their head start in gap. Drill the case and the skirt together, or
+put the gaps into the analysis (NASA-STD-5020B calls the equal share non-conservative for clearance holes).
+
+<PinShare />
 
 **Threaded closure,** with the stripping areas of [Threads](../../joints/threads/#thread-stripping): the internal thread
 of the case shears on approximately $\tfrac{7}{8}\pi d L_e$ and the external thread of the closure on
@@ -243,6 +248,12 @@ The factors (proof 1.10, burst 1.25, fitting 1.15) are **for this example only**
   distance).
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017).
 - A. Davenas (ed.), *Solid Rocket Propulsion Technology*, Pergamon (1993).
+- NASA-STD-5020B, *Requirements for Threaded Fastening Systems in Spaceflight Hardware* (2021) (fitting factors and the
+  load share in clearance-hole joints).
+- H. M. Lee, *Shear Joint Capability Versus Bolt Clearance*, NASA TM-108378 (1992)
+  ([NTRS](https://ntrs.nasa.gov/citations/19930003231)).
+- W. D. Nelson, B. L. Bunin & L. J. Hart-Smith, *Critical Joints in Large Composite Aircraft Structure*, NASA CR-3710
+  (1983) (fastener flexibility; [NTRS](https://ntrs.nasa.gov/citations/19870001540)).
 
 <Aside type="note">
   These are screening values for early design. The requirements of your programme and the approval of the responsible
