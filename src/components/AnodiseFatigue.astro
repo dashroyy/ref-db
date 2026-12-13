@@ -21,11 +21,11 @@ const steps = [
   },
   {
     ms: ANOD.ms[2],
-    html: `<b>A crack grows into the metal.</b> Each crack in the coat is a sharp notch on the surface of the metal. Su et al. (2023) found that these cracks grew straight into the metal, with no time needed to start a crack. Pits from the etch are the other start points (Savas and Earthman, 2014). With a 30 µm hard anodise, the endurance limit of 7075-T6 fell from about ${end.bare} to about ${end.anod} MPa: ${debit} % less. In NASA TM-86537, a thin sulphuric anodise took 25 % from the fatigue strength of 2219-T87 in air.`,
+    html: `<b>A crack grows into the metal.</b> Each crack in the coat is a sharp notch on the surface of the metal. Su et al. (2023) found that these cracks grew straight into the metal, with no time needed to start a crack. After an etch, pits are the other start points: under a sulphuric coat they were the main ones, several at a time (Savas and Earthman, 2014). With a 30 µm hard anodise, the endurance limit of 7075-T6 fell from about ${end.bare} to about ${end.anod} MPa: ${debit} % less. In NASA TM-86537, a thin sulphuric anodise took 25 % from the fatigue strength of 2219-T87 in air.`,
   },
   {
     ms: ANOD.ms[3],
-    html: `<b>Peen first, keep the coat thin.</b> MIL-A-8625F says that the thicker the coat, the larger the loss, and it gives the thin Types I and IB for fatigue-critical parts. Su et al. shot-peened the parts before the anodise: the endurance limit went to about ${end.lowPeen} and ${end.highPeen} MPa: as good as the bare metal at the low intensity, and about 100 MPa better at the high one. Keep the etch light: in the same tests, the etch removed part of the peened layer. Where the part is fatigue-critical, think about masking the stressed faces, or a conversion coat in place of the anodise (in NASA TM-86537 it caused no loss in air). Use fatigue data for the coated condition.`,
+    html: `<b>Peen first, keep the coat thin.</b> MIL-A-8625F says that the thicker the coat, the larger the loss, and it gives the thin Types I and IB for fatigue-critical parts. In NASA-published tests by Rocketdyne, a thin sulphuric anodise of 5 µm or less was as good in fatigue as chromic anodise. Su et al. shot-peened the parts before the anodise: the endurance limit went to about ${end.lowPeen} and ${end.highPeen} MPa: as good as the bare metal at the low intensity, and about 100 MPa better at the high one. Keep the etch light: in the same tests, the etch removed part of the peened layer. Where the part is fatigue-critical, think about masking the stressed faces, or a conversion coat in place of the anodise (in NASA TM-86537 it caused no loss in air). Use fatigue data for the coated condition.`,
   },
 ];
 const decor = [
