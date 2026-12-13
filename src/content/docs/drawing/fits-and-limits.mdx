@@ -155,7 +155,9 @@ The starting values of the calculator are the first and the last of these fits.
    **the fit can become loose**. That page had the same conclusion: the fit only centres the ring, and pins or bolts
    must carry the load. To assemble it, heat the ring to approximately 75 K above the steel. The 28 K that the
    tightest fit needs, or 35 K, leaves too little clearance. The ring grips after a few seconds, which can be before it
-   is home ([A shrink fit needs time](#a-shrink-fit-needs-time)).
+   is home ([A shrink fit needs time](#a-shrink-fit-needs-time)). If you enter Rz 6.3 µm for the two parts (turned to
+   Ra 1.6 µm, for this example only), the DIN 7190-1 smoothing loss is 10 µm. At +60 °C the range then becomes −0.030
+   to +0.054 mm ([Surface finish](../surface-finish/#bearing-seats-and-fits)).
 
 ## General tolerances (ISO 2768)
 
@@ -172,6 +174,8 @@ classes: H, K and L. The note "ISO 2768-mK" applies class m of part 1 and class 
   classes. Many drawings still use ISO 2768, so check which standard your programme uses.
 - **It is not a reason to stop tolerancing.** Give each functional dimension its own tolerance. Make sure that the shop
   can hold the general class on all the other dimensions, because each one is a requirement.
+- **Compare it with a fit.** The calculator shows the ISO 286 grade that the linear band is nearest to. Class m at
+  150 mm is ±0.5, a 1.0 mm band, which is IT14. A fit at IT7 needs its own tolerance.
 
 <GeneralTolCalc />
 
@@ -181,7 +185,8 @@ classes: H, K and L. The note "ISO 2768-mK" applies class m of part 1 and class 
   and J holes are in the standard.
 - **Uniform temperature.** Firing transients heat parts unevenly. Get the temperatures from
   [Transient thermal](../../motor/transient-thermal/).
-- **Elastic interference fits,** with no smoothing of the surfaces, no centrifugal loosening and no creep.
+- **Elastic interference fits,** with no centrifugal loosening and no creep. The calculator subtracts the smoothing
+  loss of the surfaces only when you enter the Rz of the two parts.
 - **Form is separate.** Under ISO 8015, a size tolerance does not control form. Apply the envelope requirement Ⓔ to
   fitting features, or use the ASME Rule #1 ([GD&T](../gdt/#size-and-form)).
 

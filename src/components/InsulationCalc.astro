@@ -182,8 +182,14 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
     function run() {
       const s = inputs();
       const notes: [string, string][] = [];
-      if (!(s.ins.k > 0 && s.ins.rho > 0 && s.ins.cp > 0 && s.exposure > 0 && s.caseT > 0)) {
-        root.querySelector('[data-notes]')!.innerHTML = '<li class="bad">Check the inputs: properties, exposure and wall must be positive.</li>';
+      const badF = ([['k', s.ins.k], ['density', s.ins.rho], ['cp', s.ins.cp], ['exposure time', s.exposure], ['wall', s.caseT]] as [string, number][])
+        .filter(([, v]) => !(v > 0)).map(([n]) => n);
+      if (badF.length) {
+        // invalid input: no stale results
+        root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => { if (e.dataset.r !== 'reqLabel') e.textContent = '—'; });
+        root.querySelector('[data-peak]')!.className = 'readout';
+        root.querySelectorAll<SVGSVGElement>('[data-wall], [data-chart]').forEach((svg) => svg.replaceChildren());
+        root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">Check the inputs: ${badF.join(', ')}. Properties, exposure and wall must be positive.</li>`;
         return;
       }
       const ad = sizeInsulation({ ...s, afterBurnout: 'adiabatic' });
@@ -208,9 +214,23 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
       r('tbR').innerHTML = Number.isFinite(ra.tBond) ? `${f(ra.tBond, 2)} <small>mm</small>` : 'none';
       if (resA && resR) {
         r('peak').innerHTML = `${f(resR.bondPeak, 0)}–${f(resA.bondPeak, 0)} <small>°C · at ${f(resA.tBondPeak / 60, 1)} min</small>`;
-        const ok = resA.bondPeak <= s.bondLimit + 0.5 && !resA.burnThrough && L >= s.safetyFactor * ad.mad - 1e-6;
+        const ok = resA.bondPeak <= s.bondLimit + 0.5 && !resA.burnThrough && L >= s.safetyFactor * ad.mad - 1e-6 && L >= s.minGauge - 1e-6;
         root.querySelector('[data-peak]')!.className = `readout ${resA.bondPeak > s.bondLimit + 0.5 ? (resR.bondPeak > s.bondLimit + 0.5 ? 'bad' : 'warn') : 'ok'}`;
         if (chk > 0 && !ok && sf !== null) notes.push(['bad', `${f(chk, 2)} mm does not meet the requirement of ${f(ad.required, 2)} mm (${ad.governs}).`]);
+        if (chk > 0) {
+          // each requirement of the sizing rule, with pass or fail and the margin in thickness
+          const mm = (v: number) => `${f(v, 2)} mm`, sgn = (v: number) => `${v >= 0 ? '+' : '−'}${f(Math.abs(v), 2)} mm`;
+          const pf = (pass: boolean) => (pass ? 'pass' : '<strong>fail</strong>');
+          const bond = (res: WallResult, t: number) => `peak ${f(res.bondPeak, 0)} °C against ${f(s.bondLimit, 0)} °C, ${pf(res.bondPeak <= s.bondLimit + 0.5)}`
+            + (Number.isFinite(t) ? ` (needs ${mm(t)}, margin ${sgn(chk - t)})` : ' (no thickness meets it)');
+          const rows = [
+            sf !== null ? `SF × MAD ${mm(ad.tMad)}: ${pf(chk >= ad.tMad - 1e-6)}, margin ${sgn(chk - ad.tMad)}` : 'SF × MAD: needs the safety factor',
+            `Bondline, insulated face: ${bond(resA, ad.tBond)}`,
+            `Bondline, radiating face: ${bond(resR, ra.tBond)}`,
+            `Minimum gauge ${mm(s.minGauge)}: ${pf(chk >= s.minGauge - 1e-6)}, margin ${sgn(chk - s.minGauge)}`,
+          ];
+          notes.push(['', `${mm(chk)} against each requirement:<ul>${rows.map((x) => `<li>${x}</li>`).join('')}</ul>`]);
+        }
         if (resA.burnThrough) notes.push(['bad', 'Burn-through: the affected depth reaches the case.']);
         if (resA.tBondPeak > s.exposure * 1.5)
           notes.push(['', `The bondline peaks ${f((resA.tBondPeak - s.exposure) / 60, 1)} minutes after burnout. That is soak-back: heat stored in the hot char and insulation keeps flowing inward once the gas has gone.`]);
@@ -266,7 +286,7 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
         svg.append(el('text', { x: X(t), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: t === te ? 'var(--rd-accent)' : 'var(--rd-muted)' }, t === te ? 'burnout' : t >= 60 ? `${t / 60} min` : `${t}`));
       }
       const step = (yMax - yMin) > 200 ? 50 : 25;
-      for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) {
+      for (let v = Math.ceil(yMin / step) * step, _k = 0; (v <= yMax) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: Lm, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: Lm - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${v}`));
       }

@@ -40,6 +40,19 @@ export function section(kind: SectionKind, d1: number, d2 = 0, d3 = 0): Section 
   return { A, I, c, Z: I / c, Q, b, r: Math.sqrt(I / A) };
 }
 
+/**
+ * The section about its weaker axis, for a column: a column buckles about the axis with the smaller I (Roark, ch. 12;
+ * Bruhn C2). A rectangle or a rectangular tube is checked both ways round (width and depth swapped); a round section is
+ * the same about every axis. `weak` is true when the weaker axis is not the one across the depth.
+ */
+export function weakAxisSection(kind: SectionKind, d1: number, d2 = 0, d3 = 0): (Section & { weak: boolean }) | null {
+  const s = section(kind, d1, d2, d3);
+  if (!s) return null;
+  if (kind !== 'rect' && kind !== 'rhs') return { ...s, weak: false };
+  const t = section(kind, d2, d1, d3)!;
+  return t.I < s.I ? { ...t, weak: true } : { ...s, weak: false };
+}
+
 /** Peak shear stress at the neutral axis, VQ/(Ib). */
 export const shearStress = (V: number, s: Section) => (V * s.Q) / (s.I * s.b);
 

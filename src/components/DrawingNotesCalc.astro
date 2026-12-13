@@ -21,7 +21,7 @@ const BAD = `1. Break all sharp edges.
 ---
 
 <div class="calc dncalc" data-dncalc>
-  <div class="calc-head"><span>Drawing frame and general notes</span><span class="head-btns"><button type="button" class="chip" data-load-example data-mat={DEFAULTS.caseSteel}>Load worked example</button><button type="button" class="chip" data-copy>Copy notes</button></span></div>
+  <div class="calc-head"><span>Drawing frame and general notes</span><span class="head-btns"><button type="button" class="chip" data-load-example data-mat={DEFAULTS.caseSteel}>Load worked example</button><button type="button" class="chip" data-send>Check these notes</button><button type="button" class="chip" data-copy>Copy notes</button></span></div>
   <div class="hc-tabs" role="tablist" aria-label="Tool">
     {TABS.map((t, i) => <button type="button" role="tab" class="chip" data-tab={t.key} aria-selected={i === 0 ? 'true' : 'false'}>{t.name}</button>)}
   </div>
@@ -117,7 +117,7 @@ const BAD = `1. Break all sharp edges.
 </style>
 
 <script>
-  import { titleBlock, generalNotes, needsBake, checkNotes, hasBlanks, type FrameInputs, type Std, type GenTol, type Treatment, type Crit, type Ndt } from '../lib/drawingnotes';
+  import { titleBlock, generalNotes, needsBake, checkNotes, hasBlanks, envelopeAll, type FrameInputs, type Std, type GenTol, type Treatment, type Crit, type Ndt } from '../lib/drawingnotes';
   import { wireWorkedExample } from '../lib/factors';
 
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -136,7 +136,7 @@ const BAD = `1. Break all sharp edges.
     const val = (n: string) => field(n).value;
     const on = (n: string) => (field(n) as HTMLInputElement).checked;
     const MATS: Record<string, { name: string; spec: string; ftu?: number }> = JSON.parse(root.querySelector('[data-mats]')!.textContent!);
-    let mode = 'build', copyText = '';
+    let mode = 'build', copyText = '', built: string[] = [];
 
     function inputs(): FrameInputs {
       const m = MATS[val('mat')];
@@ -152,18 +152,19 @@ const BAD = `1. Break all sharp edges.
 
     function runBuild() {
       root.querySelectorAll<HTMLElement>('[data-g2768]').forEach((e) => (e.hidden = val('gt') !== 'iso2768'));
-      const i = inputs(), tb = titleBlock(i), notes = generalNotes(i);
+      const i = inputs(), tb = titleBlock(i), notes = generalNotes(i), envAll = envelopeAll(i);
+      built = notes.map((n, k) => `${k + 1}. ${n.text}`);
       const nBlanks = [...tb.map((r) => r.value), ...notes.map((n) => n.text)].reduce((a, t) => a + (t.match(/\[[^\]]*\]/g)?.length ?? 0), 0);
       root.querySelector('[data-out]')!.innerHTML = `
         <div class="readout primary"><dt>General notes</dt><dd>${notes.length} notes <small>${nBlanks} blanks for your programme to fill, shown in amber</small></dd></div>
-        <div class="readout ${i.std === 'iso' ? 'warn' : ''}"><dt>Size and form</dt><dd>${i.std === 'iso' ? 'Independency' : 'Envelope (Rule #1)'} <small>${i.std === 'iso' ? 'ISO 8015: a size tolerance does not control form. Use Ⓔ where form must stay inside size.' : 'ASME Y14.5: size controls form at MMC, unless the drawing says otherwise.'}</small></dd></div>
+        <div class="readout ${i.std === 'iso' && !envAll ? 'warn' : ''}"><dt>Size and form</dt><dd>${i.std === 'iso' ? (envAll ? 'Envelope Ⓔ on all sizes' : 'Independency') : 'Envelope (Rule #1)'} <small>${i.std === 'iso' ? (envAll ? 'A general note applies Ⓔ to every feature of size: form stays inside size.' : 'ISO 8015: a size tolerance does not control form. Use Ⓔ where form must stay inside size.') : 'ASME Y14.5: size controls form at MMC, unless the drawing says otherwise.'}</small></dd></div>
         <div class="readout ${needsBake(i.ftuMPa, i.treatment) ? 'warn' : ''}"><dt>Hydrogen embrittlement</dt><dd>${needsBake(i.ftuMPa, i.treatment) ? 'Bake required' : 'No bake'} <small>${i.ftuMPa ? `${i.ftuMPa} MPa ultimate` : 'no material selected'} · ${i.treatment === 'none' ? 'no treatment' : 'treatment selected'}</small></dd></div>`;
       root.querySelector('[data-tb]')!.innerHTML = `<p class="dn-h">Title block</p><div class="dn-tb"><div class="dn-tb-grid">${tb.map((r) => `<div class="dn-tb-cell" title="${esc(r.why)}"><small>${esc(r.field)}</small><span>${blanks(r.value)}</span></div>`).join('')}</div><div class="dn-tb-proj"><div>${projSvg(i.projection === 'first')}<small>${i.projection === 'first' ? 'first angle' : 'third angle'}</small></div></div></div>`;
       root.querySelector('[data-list]')!.innerHTML = `<p class="dn-h">General notes</p><ol class="dn-notes">${notes.map((n) => `<li>${blanks(n.text)}<small>${esc(n.why)}</small></li>`).join('')}</ol>`;
-      copyText = ['TITLE BLOCK', ...tb.map((r) => `${r.field}: ${r.value}`), '', 'GENERAL NOTES', ...notes.map((n, k) => `${k + 1}. ${n.text}`)].join('\n');
+      copyText = ['TITLE BLOCK', ...tb.map((r) => `${r.field}: ${r.value}`), '', 'GENERAL NOTES', ...built].join('\n');
       const out: [string, string][] = [];
       if (i.genTol === 'iso2768') out.push(['warn', 'ISO 2768 suits features without a function. Tolerance every functional feature explicitly: seal grooves, pilots, bores, hole patterns. ISO 2768-2 has been replaced by ISO 22081; check which your programme uses.']);
-      if (i.std === 'iso' && !i.envelope) out.push(['', 'Under ISO, a pilot or a seal bore that must be round inside its size needs Ⓔ on the feature, or a form tolerance.']);
+      if (i.std === 'iso' && !envAll) out.push(['', 'Under ISO, a pilot or a seal bore that must be round inside its size needs Ⓔ on the feature, or a form tolerance.']);
       if (i.criticality !== 'none' && i.marking === 'dotpeen') out.push(['warn', 'Dot peen makes an impression. On a critical part, use etch or laser marking, or show where dot peen is permitted.']);
       if (i.criticality !== 'none' && i.ndt === 'none') out.push(['warn', 'A critical part usually needs an NDT method and acceptance class on the drawing.']);
       if (needsBake(i.ftuMPa, i.treatment)) out.push(['warn', `Plated steel at ${i.ftuMPa} MPa ultimate can crack from hydrogen. The relief bake must follow plating quickly, usually within 4 hours.`]);
@@ -190,9 +191,12 @@ const BAD = `1. Break all sharp edges.
       tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === key)));
       root.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== key));
       root.querySelector<HTMLElement>('[data-copy]')!.textContent = key === 'build' ? 'Copy notes' : 'Copy report';
+      root.querySelector<HTMLElement>('[data-send]')!.hidden = key !== 'build';
       run();
     };
     tabs.forEach((b) => b.addEventListener('click', () => select(b.dataset.tab!)));
+    // send the built notes to the checker: fill the [brackets] there, and the checker reads them again as you type
+    root.querySelector('[data-send]')!.addEventListener('click', () => { field('notes').value = built.join('\n'); select('check'); });
     root.querySelector('[data-copy]')!.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget as HTMLButtonElement, label = btn.textContent;
       try { await navigator.clipboard.writeText(copyText); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }

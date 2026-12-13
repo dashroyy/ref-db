@@ -89,13 +89,19 @@ export function nozzlePoint(i: NozzleInputs) {
  * Throat erosion with a neutral grain (constant burning area). The throat grows at a radial rate ė = e0·(p/p0)^m, the
  * pressure falls as p = p0·(d0/d)^(2/(1−n)), and the burn rate as (p/p0)^n. In web fraction w, the throat diameter has a
  * closed form, d(w)^(k+1) = d0^(k+1) + (k+1)·2·e0·tb0·d0^k·w with k = 2(m − n)/(1 − n), where tb0 is the burn time
- * without erosion. Time comes from dt/dw = tb0·(p0/p)^n. A neutral grain discharges the same mass for each part of
- * the web, so the impulse is c*·m_p times the mean C_F over the web.
+ * without erosion. It is computed as d = d0·(1 + (k+1)·X)^(1/(k+1)), X = 2·e0·tb0·w/d0, which goes to d0·exp(X) as
+ * k + 1 → 0 (m = (3n − 1)/2). For k + 1 < 0 the erosion grows faster than the pressure falls; if 1 + (k+1)·X reaches
+ * zero inside the web, the throat runs away and the result is { ok: false }. Time comes from dt/dw = tb0·(p0/p)^n.
+ * A neutral grain discharges the same mass for each part of the web, so the impulse is c*·m_p times the mean C_F
+ * over the web.
  */
 export function erodingThroat(i: NozzleInputs & { n: number; tb0: number; e0: number; m?: number; steps?: number }) {
   const m = i.m ?? 0.8, k = (2 * (m - i.n)) / (1 - i.n), N = i.steps ?? 200;
   const lambda = divergence(i.thetaDeg ?? 0);
-  const dOf = (w: number) => (i.dt ** (k + 1) + (k + 1) * 2 * i.e0 * i.tb0 * i.dt ** k * w) ** (1 / (k + 1));
+  const k1 = k + 1, X1 = (2 * i.e0 * i.tb0) / i.dt; // X at the end of the web
+  if (k1 < 0 && 1 + k1 * X1 <= 0)
+    return { ok: false as const, why: 'The throat runs away: the erosion grows faster than the pressure falls, so the closed form has no end of burn. Check the erosion rate and the two exponents.' };
+  const dOf = (w: number) => (Math.abs(k1) < 1e-9 ? i.dt * Math.exp(X1 * w) : i.dt * Math.exp(Math.log1p(k1 * X1 * w) / k1));
   const at0 = (Math.PI * i.dt * i.dt) / 4, ae = at0 * i.eps;
   const cf0 = thrustCoefficient(i.g, i.eps, i.pc, i.pa, lambda).cf;
   const trace: { w: number; t: number; d: number; p: number; F: number; F0: number; cf: number; eps: number }[] = [];
@@ -111,7 +117,7 @@ export function erodingThroat(i: NozzleInputs & { n: number; tb0: number; e0: nu
   }
   const end = trace[trace.length - 1];
   return {
-    trace, cf0,
+    ok: true as const, trace, cf0,
     dEnd: end.d, pEnd: end.p, epsEnd: end.eps, tb: end.t, // final throat, pressure and area ratio; burn time, s
     pDrop: 1 - end.p / i.pc, stretch: end.t / i.tb0 - 1,
     fStart: trace[0].F, fEnd: end.F,
@@ -125,9 +131,10 @@ export function erodingThroat(i: NozzleInputs & { n: number; tb0: number; e0: nu
  * - convergent: on the entrance and throat region up to the throat: pc·A_s − I_t − pa·(A_s − A_t), aft.
  * - exitCone: on the divergent cone, forward: F_vac − I_t − pa·(A_e − A_t). I_t = p_t·A_t·(1 + γ) is the
  *   momentum flux and pressure force at the throat.
- * - test: on the attachment in a static pressure test with the throat plugged: (pc − pa)·A_s.
+ * - test: on the attachment in a static pressure test with the throat plugged: (p_test − pa)·A_s. p_test is the proof
+ *   pressure when it is given (pTest), else the chamber pressure pc.
  */
-export function nozzleLoads(i: NozzleInputs & { ds: number }) {
+export function nozzleLoads(i: NozzleInputs & { ds: number; pTest?: number }) {
   const pt = nozzlePoint(i);
   const as = (Math.PI * i.ds * i.ds) / 4, at = pt.at, ae = at * i.eps;
   const It = i.pc * throatPressureRatio(i.g) * at * (1 + i.g);
@@ -136,7 +143,7 @@ export function nozzleLoads(i: NozzleInputs & { ds: number }) {
     joint: (i.pc - i.pa) * as - pt.thrust,
     convergent: i.pc * as - It - i.pa * (as - at),
     exitCone: pt.thrustVac - It - i.pa * (ae - at),
-    test: (i.pc - i.pa) * as,
+    test: ((i.pTest ?? i.pc) - i.pa) * as,
   };
 }
 

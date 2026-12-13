@@ -205,11 +205,18 @@ const TABS = [{ key: 'chain', name: 'Chains' }, { key: 'cmp', name: 'Compare' },
 
     function runPoison() {
       svg.classList.remove('drag');
-      const pz = POISONS.find((p) => p.key === val('pz'))!, ppm = num('ppm'), r = poisoning(num('pt'), ppm, pz.mw);
+      const pz = POISONS.find((p) => p.key === val('pz'))!, ppm = num('ppm'), pt = num('pt');
       (root.querySelector('[data-ppm]') as HTMLOutputElement).textContent = String(ppm);
+      if (!(pt > 0) || !Number.isFinite(pt) || !(ppm >= 0)) {
+        $('[data-out]').innerHTML = '<div class="readout primary"><dt>Platinum still active</dt><dd>— <small>enter the platinum content of the silicone</small></dd></div><div class="readout"><dt>Poison per platinum atom</dt><dd>—</dd></div><div class="readout"><dt>Enough to stop the cure</dt><dd>—</dd></div>';
+        svg.replaceChildren(); $('[data-cap]').textContent = ''; $('[data-table]').innerHTML = '';
+        $('[data-notes]').innerHTML = '<li class="bad">Platinum in the silicone: enter a value above zero, in ppm (the datasheet or the supplier gives it).</li>';
+        return;
+      }
+      const r = poisoning(pt, ppm, pz.mw);
       $('[data-out]').innerHTML = `
         <div class="readout primary ${r.active >= 0.6 ? 'ok' : r.active >= 0.2 ? 'warn' : 'bad'}"><dt>Platinum still active</dt><dd>${(r.active * 100).toFixed(0)}% <small>the silicone ${r.verdict}</small></dd></div>
-        <div class="readout"><dt>Poison per platinum atom</dt><dd>${Number.isFinite(r.ratio) ? r.ratio.toFixed(2) : '—'} <small>${ppm} ppm of ${pz.name.split(' (')[0].toLowerCase()} against ${num('pt')} ppm platinum</small></dd></div>
+        <div class="readout"><dt>Poison per platinum atom</dt><dd>${Number.isFinite(r.ratio) ? r.ratio.toFixed(2) : '—'} <small>${ppm} ppm of ${pz.name.split(' (')[0].toLowerCase()} against ${pt} ppm platinum</small></dd></div>
         <div class="readout warn"><dt>Enough to stop the cure</dt><dd>${r.matchPpm.toFixed(1)} ppm <small>of this poison matches all the platinum</small></dd></div>`;
       // 100 platinum sites: green while active, amber once a poison molecule holds them.
       const W = width(), cols = 20, rows = 5, cell = Math.min(26, (W - 20) / cols), H = rows * cell + 34, off = (W - cols * cell) / 2;
@@ -228,14 +235,16 @@ const TABS = [{ key: 'chain', name: 'Chains' }, { key: 'cmp', name: 'Compare' },
 
     function runPot() {
       svg.classList.remove('drag');
-      const m = MATS[val('mp')], tc = num('tc'), tlo = num('tlo');
-      const cand = ['si-add', 'pu-pot', 'epoxy'].map((k) => ({ e: elastomer(k), s: Number.isFinite(tlo) ? pottingStress(elastomer(k), m.alpha, tc, tlo) : null }));
-      const sel = elastomer(val('pc')), r = Number.isFinite(tlo) ? pottingStress(sel, m.alpha, tc, tlo) : null;
+      const m = MATS[val('mp')], tc = num('tc'), tlo = num('tlo'), go = Number.isFinite(tlo) && Number.isFinite(tc);
+      const cand = ['si-add', 'pu-pot', 'epoxy'].map((k) => ({ e: elastomer(k), s: go ? pottingStress(elastomer(k), m.alpha, tc, tlo) : null }));
+      const sel = elastomer(val('pc')), r = go ? pottingStress(sel, m.alpha, tc, tlo) : null;
+      // the advice depends on the class: only silicone crystallises, and only silicone has phenyl grades
+      const rated = `below the rated minimum of this class (${sel.tmin} °C): ${sel.family === 'si' ? 'standard grades stiffen and can crystallise. Use a low-temperature (phenyl) grade, or test.' : sel.family === 'pu' ? 'the grade stiffens as it nears its glass transition. Use a grade rated for the cold limit, or test.' : 'the potting and the parts in it can crack. Use a grade rated for the cold limit, or test.'}`;
       $('[data-out]').innerHTML = r ? `
         <div class="readout primary ${r.free > 5 ? 'warn' : 'ok'}"><dt>Free surface, at ${tlo} °C</dt><dd>${r.free.toFixed(r.free < 0.1 ? 3 : r.free < 1 ? 2 : 1)} MPa <small>${esc(sel.name.split(' (')[0])} on ${esc(m.name)}: biaxial ${r.free >= 0 ? 'tension' : 'compression'} on the parts' faces</small></dd></div>
         <div class="readout ${r.confined > 2 * sel.tensile[0] ? 'bad' : 'warn'}"><dt>Fully confined, at ${tlo} °C</dt><dd>${r.confined.toFixed(0)} MPa <small>hydrostatic ${r.confined >= 0 ? 'tension' : 'compression'}: the bulk modulus, not E, sets it</small></dd></div>
-        <div class="readout ${r.belowTg ? 'bad' : 'ok'}"><dt>Glass transition</dt><dd>${sel.tg} °C <small>${sel.family === 'ep' ? 'a rigid potting at all service temperatures: the stress above is already the glassy value' : r.belowTg ? 'the coldest point is below Tg: the potting becomes rigid and the stress is far higher' : 'above Tg at the cold limit: the potting stays rubbery'}</small></dd></div>`
-        : '<div class="readout warn"><dt>Stress</dt><dd>— <small>enter the coldest temperature</small></dd></div>';
+        <div class="readout ${r.belowTg || r.belowRated ? 'bad' : 'ok'}"><dt>Glass transition</dt><dd>${sel.tg} °C <small>${sel.family === 'ep' ? `a rigid potting at all service temperatures: the stress above is already the glassy value${r.belowRated ? `. The cold limit is ${rated}` : ''}` : r.belowTg ? 'the coldest point is below Tg: the potting becomes rigid and the stress is far higher' : r.belowRated ? `above Tg, but the cold limit is ${rated}` : 'above Tg and the rated minimum at the cold limit: the potting stays rubbery'}</small></dd></div>`
+        : `<div class="readout warn"><dt>Stress</dt><dd>— <small>enter the ${Number.isFinite(tc) ? 'coldest temperature' : 'cure temperature'}</small></dd></div>`;
       // Log-scale bars: free and confined stress of the three pottings.
       const W = width(), H = 190, L = 120, R = 14, T = 16, rowH = 46;
       const X = (v: number) => L + (Math.log10(Math.max(0.01, Math.abs(v))) + 2) / 5 * (W - L - R); // 0.01 to 1000 MPa
@@ -252,10 +261,12 @@ const TABS = [{ key: 'chain', name: 'Chains' }, { key: 'cmp', name: 'Compare' },
       p.push(`<text x="${W - R}" y="${T - 6}" text-anchor="end" font-size="10" fill="var(--rd-muted)">MPa, log scale</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = p.join('');
-      $('[data-cap]').textContent = Number.isFinite(tlo) ? `Stress in the potting at ${tlo} °C after a cure at ${tc} °C, in ${m.name}. Green: with a free surface. Red: fully confined.` : 'Enter the coldest temperature.';
+      $('[data-cap]').textContent = go ? `Stress in the potting at ${tlo} °C after a cure at ${tc} °C, in ${m.name}. Green: with a free surface. Red: fully confined.` : Number.isFinite(tc) ? 'Enter the coldest temperature.' : 'Enter the cure temperature.';
       $('[data-table]').innerHTML = '';
       const notes: [string, string][] = [];
       if (r && r.confined > 2 * sel.tensile[0]) notes.push(['bad', 'Fully confined, the potting cannot shrink: it pulls away from a wall, tears or forms voids. Leave a free surface, a small air space or a compliant layer, and do not fill a closed box to the lid.']);
+      if (!Number.isFinite(tc)) notes.push(['bad', 'Cure temperature: enter the temperature at which the potting cures. The stress starts from zero there.']);
+      if (r && r.belowRated && !r.belowTg) notes.push(['bad', `${sel.name}: ${tlo} °C is ${rated}`]);
       if (r && r.belowTg) notes.push(['bad', 'Below its glass transition the potting is many times stiffer: the free-surface stress on components rises by the same factor. Choose a grade whose Tg is below the coldest temperature.']);
       notes.push(['', 'Silicone puts the least stress on soldered parts and glass-bodied components when it can shrink freely. Epoxy is the stiffest: it cracks fragile parts and joints when cold, and needs stress-relief buffers around them.']);
       $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');

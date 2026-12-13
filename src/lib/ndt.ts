@@ -46,6 +46,8 @@ export interface ScreenInputs {
   rangeFraction: number; C: number; m: number; // stress range per cycle ÷ σ; Paris constants
   mat: MatClass; embedded: boolean;
   serviceCycles: number; lifeFactor: number | null;
+  /** The surface that holds the flaw: outer, inner with access (through the openings), or inner with no access. */
+  access?: 'outer' | 'inner' | 'blind';
 }
 
 /**
@@ -61,18 +63,23 @@ export function growthCycles(a0: number, a1: number, ac: number, t: number, dSig
   return (s * h) / 3;
 }
 
-/** The critical depth, and for each method: can it be used, what it can miss, and the life from that flaw. */
+/**
+ * The critical depth, and for each method: can it be used, what it can miss, and the life from that flaw. A fibre
+ * composite has no single critical crack, so its critical depth is NaN and no method row passes.
+ */
 export function screen(i: ScreenInputs) {
-  const aCrit = surfaceCriticalDepth(i.sigma, i.ac, i.t, i.kic);
+  const aCrit = i.mat === 'comp' ? NaN : surfaceCriticalDepth(i.sigma, i.ac, i.t, i.kic);
   const through = aCrit >= i.t; // the flaw reaches the back face before it is critical: leak before break
   const required = i.lifeFactor === null ? null : i.serviceCycles * i.lifeFactor;
   const rows = METHODS.map((mth) => {
     const aNde = mth.depth(i.t);
-    const usable = mth.mats.includes(i.mat) && !(i.embedded && (mth.reach === 'surface' || mth.reach === 'near-surface')) && aNde !== null && mth.key !== 'lt';
+    // Surface methods need to reach the surface of the flaw: not for an embedded flaw or an inner surface with no access.
+    const reachOk = !((i.embedded || i.access === 'blind') && (mth.reach === 'surface' || mth.reach === 'near-surface'));
+    const usable = mth.mats.includes(i.mat) && reachOk && aNde !== null && mth.key !== 'lt';
     const life = aNde !== null && aNde < aCrit ? growthCycles(aNde, aCrit, i.ac, i.t, i.sigma * i.rangeFraction, i.C, i.m) : 0;
     const ratio = aNde ? aCrit / aNde : NaN;
     const ok = usable && aNde! < aCrit && (required === null || life >= required);
-    return { key: mth.key, name: mth.name, short: mth.short, aNde, usable, ratio, life, ok, matOk: mth.mats.includes(i.mat) };
+    return { key: mth.key, name: mth.name, short: mth.short, aNde, usable, ratio, life, ok, matOk: mth.mats.includes(i.mat), reachOk };
   });
   return { aCrit, through, required, rows };
 }

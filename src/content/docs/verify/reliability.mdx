@@ -161,8 +161,9 @@ of 0.99 at 90% confidence, and the DFMEA lists 8 critical failure modes. Push **
 3. **The case at burst.** At the hot limit, the peak pressure has a mean of 9.53 MPa and a scatter of 1.7%: the 5.14%
    of the [MEOP build-up](../../motor/propellant/#worked-example-building-the-10-mpa-meop), taken as three standard
    deviations. The design burst of 12.5 MPa ([Case sizing](../../motor/case-sizing/#worked-example)) is a minimum.
-   With a scatter of 3%, the mean burst is about 8% higher: 13.5 MPa. Then β = 10.1, and the case does not fail by
-   burst.
+   For this example only, take it as 2.5 standard deviations below the mean, with a scatter of 3%. Enter 12.5 as the
+   capability and 2.5 as k: the mean burst is about 8% higher, 13.5 MPa. Then β is approximately 10, and the case
+   does not fail by burst.
 4. **A bond.** An illustrative bond has a mean capability 1.5 times its mean load, with a scatter of 10% on the load
    and 20% on the capability. β = 1.76: about one bond in 26 fails, far short of its share.
 5. **Two ways out.** A central factor of 1.98 meets the share with these scatters. Or make the capability scatter

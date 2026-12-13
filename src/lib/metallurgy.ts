@@ -28,12 +28,17 @@ export const ms = (s: Steel) => 539 - 423 * s.C - 30.4 * (s.Mn ?? 0) - 17.7 * (s
 /** Approximate hardness of fully martensitic steel, HRC = 35 + 50·C, for 0.1 to 0.6% C. Alloying does not change it. */
 export const martensiteHrc = (c: number) => 35 + 50 * c;
 
-/** Transformation summary for a steel: phases, critical temperatures and the as-quenched hardness. */
+/**
+ * Transformation summary for a steel: phases, critical temperatures and the as-quenched hardness. `valid` is true only
+ * inside the range of Andrews' data (low-alloy steels: 0.1 to 0.6% C, Mn up to 4.9%, Ni up to 5%, Cr up to 5%, Mo up to
+ * 5.4%) and when Ac1 comes out below Ac3; a 13% Cr stainless, for example, is outside it.
+ */
 export function steelSummary(s: Steel) {
   const A1 = ac1(s), A3 = ac3(s), M = ms(s);
+  const inRange = s.C >= 0.1 && s.C <= 0.6 && (s.Mn ?? 0) <= 4.9 && (s.Ni ?? 0) <= 5 && (s.Cr ?? 0) <= 5 && (s.Mo ?? 0) <= 5.4;
   return {
     phases: slowCooled(s.C), ac1: A1, ac3: A3, ms: M, hrc: martensiteHrc(Math.min(s.C, 0.6)),
-    austenitise: [A3 + 30, A3 + 60] as [number, number], valid: s.C >= 0.1 && s.C <= 0.6,
+    austenitise: [A3 + 30, A3 + 60] as [number, number], valid: inRange && A1 < A3,
   };
 }
 

@@ -12,12 +12,24 @@ export const CATS: { key: string; name: string }[] = [
   { key: 'wood', name: 'Wood' }, { key: 'tool', name: 'Tooling and other' },
 ];
 
-export interface Row { name: string; cat: string; rho: number; use: string; src: 'register' | 'library'; key?: string }
+/** A register or library row. fty (MPa) is the library yield strength (for a composite, its strength), if any. */
+export interface Row { name: string; cat: string; rho: number; use: string; src: 'register' | 'library'; key?: string; fty?: number }
 
 // Library families onto register categories (the propellant is left out).
 const FAM: Record<string, string> = { al: 'al', mg: 'mg', ti: 'ti', steel: 'steel', ss: 'ss', ni: 'ni', cu: 'cu', refract: 'refract', comp: 'comp', cc: 'glass', poly: 'plastic', elast: 'elast' };
+/**
+ * The register category of a library material. Most follow the family; the exceptions are put where the register puts
+ * the same materials: the carbons, ablatives and ceramic-matrix composites of family cc are composites (only the
+ * monolithic ceramics and the alumina tile stay under glass and ceramic), and beryllium and AlBeMet (family al) are
+ * other metals.
+ */
+export function catOf(m: { name: string; family: string }) {
+  if (m.family === 'cc') return /UHTC|^Silicon carbide|^Silicon nitride|^Zirconia|^Alumina/.test(m.name) ? 'glass' : 'comp';
+  if (m.family === 'al' && /^Beryllium \(|AlBeMet/.test(m.name)) return 'other';
+  return FAM[m.family];
+}
 export const REGISTER: Row[] = data.rows.map((r) => ({ ...r, src: 'register' as const }));
-export const LIBRARY: Row[] = MATERIALS.filter((m) => m.rho && FAM[m.family]).map((m) => ({ name: m.name, cat: FAM[m.family], rho: m.rho! / 1000, use: m.summary, src: 'library' as const, key: m.key }));
+export const LIBRARY: Row[] = MATERIALS.filter((m) => m.rho && FAM[m.family]).map((m) => ({ name: m.name, cat: catOf(m), rho: m.rho! / 1000, use: m.summary, src: 'library' as const, key: m.key, fty: m.Fty }));
 export const ROWS: Row[] = [...REGISTER, ...LIBRARY];
 export const FILLERS = data.fillers;
 
@@ -57,7 +69,7 @@ export function volume(shape: Shape, a: number, b: number, c: number) {
     case 'rod': return (Math.PI / 4) * a * a * c; // diameter, -, length
     case 'plate': return a * b * c; // length, width, thickness
     case 'disc': return (Math.PI / 4) * a * a * c; // diameter, -, thickness
-    case 'shell': return (Math.PI / 6) * (a ** 3 - (a - 2 * b) ** 3); // sphere OD, wall
+    case 'shell': return b > 0 && 2 * b <= a ? (Math.PI / 6) * (a ** 3 - (a - 2 * b) ** 3) : NaN; // sphere OD, wall (at most the radius)
     default: return a * 1000; // a volume in cm³
   }
 }
@@ -71,3 +83,10 @@ export const SHAPES: { key: Shape; name: string; dims: [string, string, string] 
 ];
 /** Mass in kg of a volume in mm³ at a density in g/cm³. */
 export const massKg = (vMm3: number, rho: number) => vMm3 * rho * 1e-6;
+
+/**
+ * The mass of material B for the same strength as material A: a thin pressure wall or a tension member needs a wall or
+ * an area in proportion to 1/strength, so the mass scales with density ÷ strength. massA in any unit; strengths in MPa.
+ */
+export const equalStrengthMass = (massA: number, rhoA: number, ftyA: number, rhoB: number, ftyB: number) =>
+  ftyA > 0 && ftyB > 0 && rhoA > 0 && rhoB > 0 ? (massA * (rhoB / ftyB)) / (rhoA / ftyA) : NaN;

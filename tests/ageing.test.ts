@@ -44,3 +44,17 @@ test('worked example: Ea 79 kJ/mol, life 18.9 years at the MKT, 27.2 years at th
   close(fit.lifeAt(23.5) / hours, 27.2, 0.05);
   close(accelerationFactor(fit.eaKJ, mkt, 80), 118.6, 0.5);
 });
+
+// Page steps 5 and 6: against a required life of 20 years. By hand, AF = exp((Ea/R)(1/T_MKT − 1/T_test)) with
+// Ea/R = 9526 K, T_MKT = 300.03 K and T_test = 353.15 K: exp(9526 × 5.013e-4) = 118.6. The oven time that represents
+// 20 years is 20 × 8766 h / 118.6 = 1479 h, about 62 days. The predicted 18.9 years is 0.95 of the requirement: it fails.
+// A blank test temperature read as 0 °C (the old defect) gives AF < 1, so the "equivalent time" would be shorter than
+// the test: the calculator now treats a blank as missing.
+test('worked example against a 20-year requirement: 62 days at 80 °C, and the seal does not meet it', () => {
+  const ea = arrheniusFit([{ t: 80, life: 1400 }, { t: 100, life: 330 }, { t: 120, life: 90 }]).eaKJ;
+  const mkt = meanKineticTemperature(ea, [12, 18, 24, 31, 38, 29, 21, 15]);
+  const af = accelerationFactor(ea, mkt, 80);
+  close(af, Math.exp(9526 * (1 / kelvin(mkt) - 1 / kelvin(80))), 0.5, 'by hand');
+  close((20 * 8766) / af / 24, 62, 0.6, 'days of oven ageing for 20 years');
+  assert.ok(accelerationFactor(ea, mkt, 0) < 1, 'a test at 0 °C is not accelerated');
+});

@@ -37,6 +37,19 @@ test('other sizes, and hole letters by the Δ rule', () => {
   const s = shaftDeviations(10, 'k', 8); assert.equal(s.ei, 0, 'k beyond IT7 starts at zero');
 });
 
+test('ISO 286-1 Table 3 special cases: N above IT8 up to 3 mm, and M6 over 250 to 315 mm', () => {
+  const hd = (d: number, l: string, g: number) => { const h = holeDeviations(d, l, g); return [h.ES, h.EI]; };
+  // DIN 6885-1 keyway width N9 for b = 2 and 3 mm: −0.004 / −0.029 (ISO 286-2 N9 up to 3 mm)
+  assert.deepEqual(hd(2, 'N', 9), [-4, -29]); assert.deepEqual(hd(3, 'N', 9), [-4, -29]);
+  assert.deepEqual(hd(2, 'N', 10), [-4, -44]); assert.deepEqual(hd(2, 'N', 11), [-4, -64]);
+  assert.deepEqual(hd(6, 'N', 9), [0, -30], 'over 3 mm, N above IT8 starts at zero');
+  assert.deepEqual(hd(2, 'N', 7), [-4, -14], 'N7 up to 3 mm is unchanged');
+  // ISO 286-2 M6 over 250 to 315 mm: −9 / −41 (the general rule would give −11 / −43)
+  assert.deepEqual(hd(280, 'M', 6), [-9, -41]);
+  assert.deepEqual(hd(240, 'M', 6), [-8, -37], 'M6 over 225 to 250 follows the general rule');
+  assert.deepEqual(hd(280, 'M', 7), [0, -52], 'M7 over 250 to 315 follows the general rule');
+});
+
 test('worked example: the O-ring page bore is an H8, and the fits that could go with it', () => {
   const h8 = isoFit(150, 'H', 8, 'f', 7);
   close(h8.hole.min, 150.0, 1e-9); close(h8.hole.max, 150.063, 1e-9);

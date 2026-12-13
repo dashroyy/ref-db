@@ -23,6 +23,7 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
         <legend>Requirements, one for each line</legend>
         <textarea name="rq" rows="8" spellcheck="false">{REQS}</textarea>
         <p class="hint">The check looks for words that make a requirement unverifiable. It cannot tell if the number is the right one: that is the review.</p>
+        <button type="button" class="chip" data-copy-cm>Copy as compliance matrix</button>
       </fieldset>
 
       <fieldset data-panel="load" hidden>
@@ -98,7 +99,7 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
 </style>
 
 <script>
-  import { lintAll, transfer, boltPattern, budget, type V3 } from '../lib/reqs';
+  import { lintAll, complianceTsv, transfer, boltPattern, budget, type V3 } from '../lib/reqs';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -160,6 +161,14 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
         bars(W, y1 + 28, [...counts.entries()].map(([m, n]) => [m, n, 'var(--rd-blue)']), '');
       };
     }
+
+    // one tab-separated row for each requirement: the first columns of the compliance matrix
+    root.querySelector<HTMLButtonElement>('[data-copy-cm]')!.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement, label = btn.textContent, r = lintAll(field('rq').value);
+      if (!r.length) btn.textContent = 'Enter at least one requirement';
+      else try { await navigator.clipboard.writeText(complianceTsv(r)); btn.textContent = 'Copied'; } catch { btn.textContent = 'The browser blocked the copy'; }
+      setTimeout(() => (btn.textContent = label), 2500);
+    });
 
     // ---- interface loads ----
     function runLoad(rows: Row[], notes: [string, string][]) {

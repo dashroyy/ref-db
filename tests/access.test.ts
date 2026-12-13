@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HEADS, corners, socketOd, headRadius, minWall, minPitch, maxOnCircle, pitchOnCircle, handForce, swingArc, ratchetSwing, insertion, thermalGap } from '../src/lib/access.ts';
+import { HEADS, corners, socketOd, headRadius, minWall, minPitch, maxOnCircle, pitchOnCircle, handForce, swingArc, ratchetSwing, insertion, thermalGap, minAssemblyGap } from '../src/lib/access.ts';
 
 const near = (a: number, b: number, tol: number) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
 
@@ -30,4 +30,24 @@ test('wrench, insertion and thermal gap', () => {
   // aluminium part 200 mm inside a steel housing 200 mm, 0.2 mm gap at 20 °C, at +60 °C
   near(thermalGap(0.2, 200, 23.4e-6, 200, 11.7e-6, 40), 0.2 - 200 * 11.7e-6 * 40, 1e-12);
   assert.ok(thermalGap(0.2, 200, 23.4e-6, 200, 11.7e-6, 40) > 0 && thermalGap(0.05, 200, 23.4e-6, 200, 11.7e-6, 40) < 0);
+});
+
+test('a pitch larger than the circle leaves room for one fastener only', () => {
+  // two fasteners on ⌀20 sit opposite, 20 mm apart: a 22.4 mm pitch does not fit two
+  assert.equal(pitchOnCircle(20, 2), 20);
+  assert.equal(maxOnCircle(20, 22.4), 1);
+  assert.equal(maxOnCircle(20, 20), 2);
+  assert.equal(maxOnCircle(20, 17.3), 3); // 3 on ⌀20: chord 20·sin 60° = 17.32
+  for (const [D, p] of [[20, 5], [100, 30], [285, 22.4]]) {
+    const n = maxOnCircle(D, p);
+    assert.ok(pitchOnCircle(D, n) >= p && pitchOnCircle(D, n + 1) < p, `${D} ${p}`);
+  }
+});
+
+test('minimum gap at assembly closes the gap exactly at the worse end', () => {
+  // hand calculation: aluminium 200 mm (23.4e-6) in steel 200 mm (12.3e-6), 20 °C assembly, −40 to +60 °C:
+  // hot end (+40 °C): (12.3e-6 − 23.4e-6)·200·40 = −0.0888 mm, cold end opens the gap, so the minimum is 0.0888 mm
+  near(minAssemblyGap(200, 23.4e-6, 200, 12.3e-6, -60, 40), 0.0888, 1e-12);
+  near(thermalGap(minAssemblyGap(200, 23.4e-6, 200, 12.3e-6, -60, 40), 200, 23.4e-6, 200, 12.3e-6, 40), 0, 1e-12);
+  assert.equal(minAssemblyGap(200, 12e-6, 200, 12e-6, -60, 40), 0, 'matched expansion needs no gap');
 });

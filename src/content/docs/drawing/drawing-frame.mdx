@@ -50,7 +50,8 @@ inspected, so it gives a dispute instead of a requirement.
 
 - **ISO 8015: independency.** A size tolerance controls only the local sizes, not the form. A shaft can be in size and
   still be bent. Where form must stay inside the size, add the envelope requirement Ⓔ to the feature, or to all
-  features with "ISO 2768-mK-E".
+  features with "ISO 2768-mK-E". The -E needs a geometric class. Without one, write "Linear size ISO 14405 Ⓔ"
+  (ISO 14405-1).
 - **ASME Y14.5: Rule #1.** Size controls form: a feature at maximum material condition must have perfect form (the
   envelope). A note can remove this where it is not needed.
 
@@ -103,7 +104,8 @@ the projection, the general tolerances, the defaults, the material, the surface 
 the marking and the cleanliness. It draws the projection symbol, and it adds a hydrogen-embrittlement bake when you
 plate a steel of 1000 MPa or more. It never supplies a specification, a value or a class: those stay in amber
 [brackets] for your programme. **Check your notes** reads your notes, one on each line, and finds the ones that an
-inspector cannot verify, and values that are stated twice.
+inspector cannot verify, and values that are stated twice. **Check these notes** sends the built notes to the checker.
+Fill the brackets there, and the checker reads the notes again.
 
 <DrawingNotesCalc />
 
@@ -150,7 +152,7 @@ notes that do not work: the checker rejects 8 of the 9, and finds the two differ
 - ISO 7200, *Technical product documentation: Data fields in title blocks and document headers*.
 - ISO 128 (series), *Technical product documentation: General principles of representation* (projection methods).
 - ISO 2768-1 and -2, *General tolerances*; ISO 22081, *General geometrical specifications and general size
-  specifications*.
+  specifications*; ISO 14405-1, *Dimensional tolerancing: Linear sizes*.
 - ASME Y14.5-2018, *Dimensioning and Tolerancing*; ASME Y14.1, *Decimal Inch Drawing Sheet Size and Format*;
   ASME Y14.100, *Engineering Drawing Practices*.
 - ISO 4042 and ISO 9587 (hydrogen embrittlement of electroplated steel).

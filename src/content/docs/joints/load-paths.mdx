@@ -215,6 +215,7 @@ payload on the forward skirt. The thrust stays at its MEOP value until burnout, 
 5. **Bending.** With 3 kN·m at the forward skirt (the flight load that the
    [shell-buckling](../../verify/shell-buckling/#worked-example-the-300-mm-case-unpressurised) example used), the
    running load of the skirt is $20.3 + 42.0 = 62.3$ N/mm in compression at burnout. This is 31 MPa in a 2 mm wall.
+   The tension side is worst with no thrust: 42.0 N/mm.
 6. **Attach ring.** Sixteen bolts on a 280 mm circle each take $4M/(nD_b) = 2.68$ kN from the bending. The thrust
    decreases this: 2.19 kN at ignition and 1.48 kN at burnout. The worst case is bending **without** thrust, 2.68 kN.
    This is the external load for each bolt in [Bolted joints](../bolted-joints/).
@@ -226,7 +227,8 @@ payload on the forward skirt. The thrust stays at its MEOP value until burnout, 
      1.12$ mm. This causes **107 kN** in the two attachments.
    - **At −40 °C,** 60 °C below the assembly temperature, the aluminium has also shrunk 0.68 mm more than the steel. The
      total is 1.80 mm, which gives **172 kN**. This is almost six times the thrust, and nine times the force that the
-     forward skirt passes to the payload.
+     forward skirt passes to the payload. In the second calculator, **Build the mismatch** gives the same sum:
+     1.116 mm + 0.678 mm = 1.794 mm, with expansions of 12.3 and 23.6 × 10⁻⁶/K (for this example only).
    - The aft attachment has a capacity of 120 kN, and the ultimate factor is 1.25. These two values are **for this
      example only**. Push **Load worked example** in the second calculator. The result is **MS = −0.44**.
    - **The solution:** let the aft skirt slide axially, with 2 mm of travel. The mismatch never closes the gap, and the

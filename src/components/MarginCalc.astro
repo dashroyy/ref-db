@@ -4,7 +4,7 @@
 const ROWS = [
   { item: 'Case cylinder', lc: 'MEOP', fail: 'Hoop yield at proof', mode: 'yield', app: 1094, all: 1305, basis: 'A-basis yield × weld 0.9, 20 °C', extra: '', ref: 'Case sizing' },
   { item: 'Case cylinder', lc: 'MEOP', fail: 'Hoop burst', mode: 'ultimate', app: 1094, all: 1368, basis: 'A-basis ultimate × weld 0.9, 20 °C', extra: '', ref: 'Case sizing' },
-  { item: 'Case cylinder (empty)', lc: 'Vacuum check', fail: 'Buckling, external pressure', mode: 'other', app: 0.101, all: 0.1262, basis: 'SP-8007 knocked-down buckling pressure', extra: '', ref: 'Shell buckling' },
+  { item: 'Case cylinder (empty)', lc: 'Vacuum check', fail: 'Buckling, external pressure', mode: 'other', app: 0.101, all: 0.1147, basis: 'SP-8007 knocked-down buckling pressure, UG-28 length 1100 mm', extra: '', ref: 'Shell buckling' },
   { item: '', lc: '', fail: '', mode: 'ultimate', app: '', all: '', basis: '', extra: '', ref: '' },
 ];
 ---
@@ -25,7 +25,8 @@ const ROWS = [
       </fieldset>
       <fieldset>
         <legend>Report rows</legend>
-        <p class="hint">Open a row to edit it; the report below lists them all. Leave applied or allowable blank to drop a row.</p>
+        <p class="hint">Open a row to edit it; the report below lists them all. Leave applied or allowable blank to drop a row. Push Add row to add a row.</p>
+      <div class="mg-rows" data-rows>
       {ROWS.map((r, k) => (
         <details class="mg-row">
           <summary><b>Row {k + 1}</b> <span data-sum={k}>{r.item ? `${r.item} · ${r.fail}` : 'empty: add your own'}</span></summary>
@@ -52,6 +53,8 @@ const ROWS = [
           </div>
         </details>
       ))}
+      </div>
+      <button type="button" class="chip" data-add-row>Add row</button>
       </fieldset>
       <fieldset>
         <legend>Combined loading</legend>
@@ -70,9 +73,9 @@ const ROWS = [
             </select>
           </label>
           <label>Exponents a · b<span class="mg-pair"><input name="e1" type="number" min="0.5" step="0.1" value="2" aria-label="exponent a" /><input name="e2" type="number" min="0.5" step="0.1" value="2" aria-label="exponent b" /></span></label>
-          <label>Special factor(s)<input name="cx" type="number" min="1" step="0.01" value="1.15" autocomplete="off" /></label>
+          <label>Special factor(s)<input name="cx" type="number" min="1" step="0.01" placeholder="your value, 1 if none" autocomplete="off" /></label>
         </div>
-        <p class="hint">Uses the ultimate factor × the special factor. The interaction form and exponents come from your governing standard (for spaceflight fasteners, NASA-STD-5020).</p>
+        <p class="hint">Uses the ultimate factor × the special factor (for example a fitting factor on the bolts). Enter 1 if your programme gives no special factor here. The interaction form and exponents come from your governing standard (for spaceflight fasteners, NASA-STD-5020).</p>
       </fieldset>
     </form>
     <div>
@@ -101,6 +104,8 @@ const ROWS = [
 </div>
 
 <style is:global>
+  .mgcalc .mg-rows { display: grid; gap: 0.65rem; }
+  .mgcalc [data-add-row] { justify-self: start; }
   .mgcalc .mg-row { border: 1px solid var(--rd-line); border-radius: 6px; margin: 0 !important; }
   .mgcalc .mg-row > summary { cursor: pointer; padding: 0.45rem 0.6rem; font-size: var(--sl-text-sm); color: var(--rd-muted); }
   .mgcalc .mg-row > summary b { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-accent); margin-right: 0.4rem; }
@@ -162,30 +167,56 @@ const ROWS = [
     };
     let lastRows: MarginRow[] = [], lastRes: ReturnType<typeof evaluateRow>[] = [];
 
+    // "Add row": a copy of row 1 with blank fields and the next index in each field name
+    const rowsBox = root.querySelector<HTMLElement>('[data-rows]')!;
+    const nRows = () => rowsBox.querySelectorAll('.mg-row').length;
+    root.querySelector('[data-add-row]')!.addEventListener('click', () => {
+      const n = nRows(), row = rowsBox.querySelector<HTMLDetailsElement>('.mg-row')!.cloneNode(true) as HTMLDetailsElement;
+      row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select').forEach((e) => {
+        e.name = e.name.replace(/\d+$/, String(n));
+        e.value = e instanceof HTMLSelectElement ? 'ultimate' : '';
+      });
+      row.querySelector('summary b')!.textContent = `Row ${n + 1}`;
+      row.querySelector<HTMLElement>('[data-sum]')!.dataset.sum = String(n);
+      row.open = true;
+      rowsBox.append(row);
+      run();
+    });
+
     function run() {
-      [0, 1, 2, 3].forEach((k) => {
+      const idx = Array.from({ length: nRows() }, (_, k) => k);
+      idx.forEach((k) => {
         const it = txt(`it${k}`), fm = txt(`fm${k}`);
         r2(k).textContent = it || fm ? [it, fm].filter(Boolean).join(' · ') : 'empty: add your own';
       });
+      const out: [string, string][] = [];
       const factors = { yield: readFactor(field('fy').value), ultimate: readFactor(field('fu').value), other: readFactor(field('fo').value) };
-      const rows: MarginRow[] = [0, 1, 2, 3].map((k) => ({
+      // a special factor below 1 is not a factor: say so, and do not give that row a margin
+      const badExtra = (k: number) => field(`ex${k}`).value.trim() !== '' && readFactor(field(`ex${k}`).value) === null;
+      const rowsK = idx.map((k) => ({ k, row: {
         item: txt(`it${k}`), loadCase: txt(`lc${k}`), failure: txt(`fm${k}`), mode: field(`md${k}`).value as Mode,
         applied: num(`ap${k}`), allowable: num(`al${k}`), allowableBasis: txt(`ba${k}`),
         extra: readFactor(field(`ex${k}`).value), ref: txt(`rf${k}`),
-      })).filter((x) => x.applied > 0 && x.allowable > 0);
+      } as MarginRow })).filter(({ row: x }) => x.applied > 0 && x.allowable > 0);
+      const rows = rowsK.map((x) => x.row);
+      for (const { k } of rowsK) if (badExtra(k)) out.push(['warn', `Row ${k + 1}: the special factor must be 1 or more. Put an efficiency or a knockdown on the allowable. This row has no margin until you correct it.`]);
 
       // the combined-loading check becomes a report row of its own
       const custom = field('ix').value === 'custom';
       if (!custom) { const [a, b] = field('ix').value.split(','); field('e1').value = a; field('e2').value = b; }
       (field('e1') as HTMLInputElement).disabled = !custom; (field('e2') as HTMLInputElement).disabled = !custom;
-      const cx = readFactor(field('cx').value) ?? 1;
+      const expOk = num('e1') > 0 && num('e2') > 0;
+      if (!expOk) out.push(['warn', 'Combined loading: enter both exponents of the interaction (a and b, more than 0).']);
+      const cxRaw = field('cx').value, cx = readFactor(cxRaw);
+      if (cxRaw.trim() !== '' && cx === null) out.push(['warn', 'Combined loading: the special factor must be 1 or more. Enter 1 if no special factor applies.']);
       const kU = factors.ultimate;
-      const comb = kU !== null && num('u1') > 0 && num('u2') > 0
-        ? interaction([(kU * cx * num('a1')) / num('u1'), (kU * cx * num('a2')) / num('u2')], [num('e1'), num('e2')]) : null;
-      const results = rows.map((x) => evaluateRow(x, factors));
+      const kC = kU !== null && cx !== null ? kU * cx : null;
+      const comb = kC !== null && expOk && num('u1') > 0 && num('u2') > 0
+        ? interaction([(kC * num('a1')) / num('u1'), (kC * num('a2')) / num('u2')], [num('e1'), num('e2')]) : null;
+      const results = rowsK.map(({ k, row: x }) => (badExtra(k) ? { ...evaluateRow(x, factors), factor: null, ms: NaN, rf: NaN } : evaluateRow(x, factors)));
       const combRow: MarginRow = { item: txt('ci'), loadCase: txt('cl'), failure: `${txt('n1')} + ${txt('n2')} interaction (${num('e1')}, ${num('e2')})`, mode: 'ultimate',
-        applied: NaN, allowable: NaN, allowableBasis: `${num('a1')} of ${num('u1')} and ${num('a2')} of ${num('u2')}, ultimate allowables`, extra: cx === 1 ? null : cx, ref: 'Combined loading' };
-      const combRes = { factor: kU === null ? null : kU * cx, ms: comb ? comb.ms : NaN, rf: comb ? comb.lambda : NaN, mismatch: null };
+        applied: NaN, allowable: NaN, allowableBasis: `${num('a1')} of ${num('u1')} and ${num('a2')} of ${num('u2')}, ultimate allowables`, extra: cx === null || cx === 1 ? null : cx, ref: 'Combined loading' };
+      const combRes = { factor: kC, ms: comb ? comb.ms : NaN, rf: comb ? comb.lambda : NaN, mismatch: null };
       lastRows = [...rows, combRow]; lastRes = [...results, combRes];
 
       const all = lastRes.map((x, i) => ({ x, row: lastRows[i] }));
@@ -207,14 +238,14 @@ const ROWS = [
           + `<td><span class="nw">${pair}</span><br><small>${esc(row.allowableBasis)}</small></td><td class="num ${c}">${msTxt(ms)}</td></tr>`;
       }).join('')}</tbody></table>`;
 
-      const missing = (['yield', 'ultimate', 'other'] as const).filter((m) => factors[m] === null && lastRows.some((x) => x.mode === m));
-      const out: [string, string][] = [];
-      if (missing.length) out.push(['warn', awaitingMessage(missing.map((m) => `${m} factor`), 'the margins')]);
+      const missing = (['yield', 'ultimate', 'other'] as const).filter((m) => factors[m] === null && lastRows.some((x) => x.mode === m)).map((m) => `${m} factor`);
+      if (cxRaw.trim() === '') missing.push('special factor for the combined loading (1 if none applies)');
+      if (missing.length) out.unshift(['warn', awaitingMessage(missing, 'the margins')]);
       for (const a of all) if (a.x.mismatch) out.push(['warn', `${esc(a.row.item)}, ${esc(a.row.failure)}: ${a.x.mismatch}. Pair yield with yield and ultimate with ultimate.`]);
       for (const a of evald) if (a.x.ms > 0.5) out.push(['', `${esc(a.row.item)}, ${esc(a.row.failure)}: MS ${msTxt(a.x.ms)}. On a mass-driven part a large margin is a finding, not a success: either the part is heavy or another failure mode governs.`]);
       if (low && low.x.ms < 0) out.push(['bad', `${esc(low.row.item)}, ${esc(low.row.failure)} fails with MS ${msTxt(low.x.ms)}.`]);
       root.querySelector('[data-notes]')!.innerHTML = out.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
-      intChart(comb, kU === null ? null : kU * cx);
+      intChart(comb, kC);
     }
 
     function intChart(comb: ReturnType<typeof interaction> | null, k: number | null) {
@@ -224,9 +255,10 @@ const ROWS = [
       const e1 = num('e1'), e2 = num('e2');
       const r1 = k === null ? (num('a1') / num('u1')) : (k * num('a1')) / num('u1');
       const r2 = k === null ? (num('a2') / num('u2')) : (k * num('a2')) / num('u2');
+      if (!(e1 > 0 && e2 > 0) || !(r1 >= 0) || !(r2 >= 0) || !Number.isFinite(r1 + r2)) return; // bad input: leave the chart clear
       const m = Math.max(1.15, r1 * 1.1, r2 * 1.1);
       const X = (v: number) => L + (v / m) * (W - L - R), Y = (v: number) => H - B - (v / m) * (H - T - B);
-      for (let v = 0; v <= m + 1e-9; v += 0.25) {
+      for (let v = 0, _k = 0; (v <= m + 1e-9) && _k < 2000; v += 0.25, _k++) {
         svg.append(el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(v), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, v.toFixed(2)));
@@ -263,9 +295,9 @@ const ROWS = [
       setTimeout(() => (btn.textContent = label), 2500);
     }));
     wireWorkedExample({
-      root, onLoad: run, factorFields: ['fy', 'fu', 'fo'],
-      note: 'Worked-example factors loaded: yield 1.10, ultimate 1.25, other 1.25',
-      values: { fy: '1.10', fu: '1.25', fo: '1.25' },
+      root, onLoad: run, factorFields: ['fy', 'fu', 'fo', 'cx'],
+      note: 'Worked-example factors loaded: yield 1.10, ultimate 1.25, other 1.25, and a fitting factor of 1.15 on the bolts. These are example values only',
+      values: { fy: '1.10', fu: '1.25', fo: '1.25', cx: '1.15' },
     });
     let timer = 0;
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 120); });

@@ -48,16 +48,48 @@ export function bucklingCheck(i: BucklingInputs) {
   const pYield = (i.yieldStrength * i.t) / i.r; // hoop yield
   const pA = Math.min(i.gammaP * lat.p, pYield);
   const axialLoad = i.P + (i.endPressure ? i.q * Math.PI * i.r * i.r : 0);
-  const Ra = axialLoad / area / sA, Rb = i.M / Z / sB, Rp = i.q / pA;
+  // Bending buckles the compression side for either sign of the moment.
+  const Mabs = Math.abs(i.M);
+  const Ra = axialLoad / area / sA, Rb = Mabs / Z / sB, Rp = i.q / pA;
   const sum = Ra + Rb + Rp;
   return {
     rt: i.r / i.t, phi: phi(i.r, i.t), sClassical: sCl, gammaA: gA, gammaB: gB,
     axial: { stress: axialLoad / area, allow: sA, capacity: sA * area, load: axialLoad, R: Ra,
       governs: sA === sColumn ? 'column' : sA === i.yieldStrength ? 'yield' : 'shell' },
-    bending: { stress: i.M / Z, allow: sB, capacity: sB * Z, R: Rb, governs: sB === i.yieldStrength ? 'yield' : 'shell' },
+    bending: { stress: Mabs / Z, allow: sB, capacity: sB * Z, R: Rb, governs: sB === i.yieldStrength ? 'yield' : 'shell' },
     pressure: { ...lat, allow: pA, R: Rp, governs: pA === pYield ? 'yield' : 'shell' },
     elasticToYield: (gA * sCl) / i.yieldStrength,
     sum, // linear interaction (SP-8007 for axial + bending and axial + lateral pressure)
     reserve: sum > 0 ? 1 / sum : Infinity, // the factor the loads could be multiplied by before buckling
   };
+}
+
+/**
+ * The least wall that brings the interaction sum down to `target` (1/FS for a margin of zero), with the internal
+ * radius ri held and the mean radius ri + t/2. The sum falls as the wall grows, so a bisection finds it. Infinity: no
+ * wall up to t = ri is enough. Every other input is held.
+ */
+export function wallForSum(i: BucklingInputs, ri: number, target: number) {
+  const s = (t: number) => bucklingCheck({ ...i, t, r: ri + t / 2 }).sum;
+  let lo = ri * 1e-5, hi = ri;
+  if (!(target > 0 && ri > 0)) return NaN;
+  if (s(hi) > target) return Infinity;
+  if (s(lo) <= target) return lo;
+  for (let k = 0; k < 100; k++) { const mid = Math.sqrt(lo * hi); if (s(mid) > target) lo = mid; else hi = mid; }
+  return hi;
+}
+
+/**
+ * The longest unsupported length (ring spacing) for an interaction sum of `target`. The sum grows with the length
+ * (lateral pressure and column buckling), so a bisection finds it. Infinity: any length up to 1000 r passes. 0: the
+ * shell fails at any length.
+ */
+export function lengthForSum(i: BucklingInputs, target: number) {
+  const s = (L: number) => bucklingCheck({ ...i, L }).sum;
+  let lo = i.r * 1e-3, hi = i.r * 1e3;
+  if (!(target > 0 && i.r > 0)) return NaN;
+  if (s(hi) <= target) return Infinity;
+  if (s(lo) > target) return 0;
+  for (let k = 0; k < 100; k++) { const mid = Math.sqrt(lo * hi); if (s(mid) > target) hi = mid; else lo = mid; }
+  return lo;
 }

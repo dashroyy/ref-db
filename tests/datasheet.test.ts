@@ -67,3 +67,25 @@ test('every brass has the properties the tools use, its ratings and a row in the
   // the leaded free-machining brasses dezincify: they are not rated with the DZR and aluminium brasses
   assert.equal(material('Brass CZ121 (CW614N)')!.corrosion, 3);
 });
+
+test('audit: galvanic rows for beryllium and the iron-nickel alloys, and metal-only figures', () => {
+  // MIL-STD-889 anodic index: beryllium 1.85 V; AlBeMet takes its more anodic phase
+  const be = galvanicFor(material('beryllium-s-200f')!)!;
+  assert.equal(be.key, 'be'); assert.equal(be.index, 1.85);
+  const abm = galvanicFor(material('albemet-am162-al-62be')!)!;
+  assert.equal(abm.key, 'be'); assert.match(abm.name, /more anodic phase of AlBeMet/);
+  assert.equal(galvanicFor(material('a286-fe-ni-cr')!)!.key, 'ss18');
+  assert.equal(galvanicFor(material('ma956-ods-fecral')!)!.key, 'ss18');
+  assert.equal(galvanicFor(material('invar-36-feni36')!), null, 'no published index for Invar');
+  assert.equal(galvanicFor(material('kovar-feni29co17')!), null);
+  // a composite ply has no yield ratio, LEFM crack or shock parameter
+  const ud = derived(material('carbon-epoxy-ud-ply-fibre-direction')!);
+  assert.equal(ud.yieldRatio, undefined); assert.equal(ud.critCrack, undefined); assert.equal(ud.shockR, undefined);
+  // the plate formula EαΔT/(1−ν) is for an isotropic plate: not for a ply or a wound laminate
+  assert.equal(ud.thermalStressPlate, undefined); assert.ok(ud.thermalStress! > 0, 'the bar value stays');
+  // thermal stress: bar EαΔT, plate EαΔT/(1−ν), ΔT = 100 K. D6AC: 205 GPa, 12.3e-6 /K, ν 0.29
+  const d = derived(material(DEFAULTS.caseSteel)!);
+  close(d.thermalStress!, 252.15, 0.01);
+  close(d.thermalStressPlate!, (205000 * 12.3e-6 * 100) / (1 - 0.29), 1e-6);
+  close(d.thermalStressPlate!, 355.1, 0.05);
+});

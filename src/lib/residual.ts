@@ -16,6 +16,7 @@ export interface FatigueInput {
   sa: number; sm: number; // local alternating and mean service stress at the surface
   sr: number; // residual stress at the same point, tension positive
   Fty: number; uts: number; se: number; nE: number; limit: boolean; // the S-N line, as on the fatigue page
+  f3?: number; // strength at 10³ cycles as a fraction of uts (fatigueFraction of fatigue.ts); 0.9 if not given
 }
 
 /**
@@ -23,7 +24,7 @@ export interface FatigueInput {
  * as a mean stress (Goodman; compressive mean gets no credit, as on the fatigue page).
  */
 export function fatigueWithResidual(i: FatigueInput) {
-  const curve = snCurve(i.uts, i.se, i.nE, i.limit);
+  const curve = snCurve(i.uts, i.se, i.nE, i.limit, i.f3 ?? 0.9);
   const srEff = relax(i.sr, i.sm + i.sa, i.sm - i.sa, i.Fty);
   const smEff = i.sm + srEff;
   const sar = equivalentReversed(i.sa, smEff, i.uts, i.Fty, 'goodman'), sar0 = equivalentReversed(i.sa, i.sm, i.uts, i.Fty, 'goodman');
@@ -56,6 +57,9 @@ export function fractureWithResidual(i: FractureInput) {
     aCrit: depthForK(i.KIC, total, i.Y), aCrit0: depthForK(i.KIC, i.sigma, i.Y),
     // the deepest flaw that does not grow by stress corrosion in storage, under the residual stress alone
     aScc: i.KISCC !== undefined && i.KISCC > 0 ? depthForK(i.KISCC, srEff, i.Y) : NaN,
+    // the flaw that the proof test screens: any flaw that survives the proof is shallower than the critical depth at
+    // the proof stress plus the residual stress that is left during the proof
+    aProof: i.proof !== undefined && i.proof > 0 ? depthForK(i.KIC, i.proof + relax(i.sr, i.proof, 0, i.Fty), i.Y) : NaN,
   };
 }
 

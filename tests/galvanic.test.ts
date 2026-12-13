@@ -40,3 +40,21 @@ test('worked example: area ratio decides the attack', () => {
   close(rivet.rate / bolt.rate, 1e4, 1e-6, 'reversing the areas changes the rate by the square of the ratio');
   assert.equal(galvanicAttack({ anode: 'al', cathodeArea: 1, anodeArea: 0, ic: 10, wet: 1, years: 1 }), null);
 });
+
+test('audit: beryllium in the table, and the fastener in the hole of each part', () => {
+  const be = METALS[METALS.length - 1];
+  assert.equal(be.key, 'be'); assert.equal(be.index, 1.85, 'MIL-STD-889: beryllium, hot pressed');
+  close(couple('be', 'ti')!.dV, 1.55, 1e-9);
+  // worked example: titanium bolt, 300-series stainless washer, aluminium closure, steel case flange; the shank sits in both holes
+  const j = checkJoint(['ti', 'ss18', 'al', 'steel'], 0.25, ['al', 'steel', '']);
+  const holes = j.pairs.filter((p) => p.hole);
+  assert.deepEqual(holes.map((p) => [p.hole, +p.dV.toFixed(2), p.ok]), [[1, 0.6, false], [2, 0.55, false]]);
+  assert.equal(j.worst!.a, 'ti'); assert.equal(j.worst!.b, 'al'); assert.equal(j.worst!.hole, 1);
+  // cadmium-plated bolt and washer: the stack gives 0, 0.05, 0.05 V and the holes add Cd/Al 0.05 V and Cd/steel 0.10 V
+  // (with no washer, the bolt bears on part 1: that hole contact is the first stack pair and is not counted twice)
+  assert.equal(checkJoint(['cd', 'al', 'steel'], 0.15, ['al', 'steel', '']).pairs.length, 3);
+  const cd = checkJoint(['cd', 'cd', 'al', 'steel'], 0.15, ['al', 'steel', '']);
+  assert.equal(cd.ok, true);
+  assert.deepEqual(cd.pairs.map((p) => +p.dV.toFixed(2)), [0, 0.05, 0.05, 0.05, 0.1]);
+  assert.equal(checkJoint(['ti', 'ss18', 'al', 'steel'], 0.25).pairs.length, 3, 'no hole parts: the stack only');
+});

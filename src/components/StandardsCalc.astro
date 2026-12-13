@@ -87,6 +87,9 @@ const SAMPLE = ['BS 8888', 'ISO 2768', 'ASME Y14.5', 'AMS 6431', 'MIL-HDBK-5', '
   .sr-check b { font-family: var(--sl-font-mono); }
   .sr-check small { display: block; color: var(--rd-muted); margin-top: 0.1rem; }
   .sr-check li.bad small.bad { color: var(--rd-accent); }
+  .sr-check .sr-reg { margin-top: 0.25rem !important; font-size: var(--sl-text-xs); }
+  .sr-check .sr-reg summary { cursor: pointer; color: var(--rd-muted); }
+  .sr-check .sr-reg a { white-space: nowrap; }
 </style>
 
 <script>
@@ -145,8 +148,15 @@ const SAMPLE = ['BS 8888', 'ISO 2768', 'ASME Y14.5', 'AMS 6431', 'MIL-HDBK-5', '
         <div class="readout primary ${r.bad || r.mix ? 'bad' : r.warn ? 'warn' : 'ok'}"><dt>References</dt><dd>${r.lines.length} <small>${r.bad} withdrawn, ${r.warn} to correct${r.mix ? ', and the tolerancing system is mixed' : ''}</small></dd></div>
         <div class="readout ${r.mix ? 'bad' : 'ok'}"><dt>Tolerancing system</dt><dd>${r.mix ? 'Mixed' : 'One system'} <small>${r.mix ? 'ISO GPS and ASME Y14.5 on one document' : 'no ISO and ASME conflict found'}</small></dd></div>`;
       const worst = (l: (typeof r.lines)[number]) => (l.issues.some((i) => i.level === 'bad') ? 'bad' : l.issues.some((i) => i.level === 'warn') ? 'warn' : l.issues.some((i) => i.level === 'info') ? 'info' : 'ok');
+      // the register card of each recognised line: why, where to get it, and the pages that cite it
+      const regCard = (ref: string) => {
+        const s = DATA.find((x) => x.ref === ref);
+        if (!s) return '';
+        const pages = s.pages.length ? s.pages.map((p) => `<a href="${href(p.path)}">${esc(p.title)}</a>`).join(' · ') : 'not cited on a page of this site yet';
+        return `<details class="sr-reg"><summary>Register card</summary><small>${esc(s.why)}</small><small><b>Where to get it:</b> ${esc(s.access)}</small><small><b>Cited on:</b> ${pages}</small></details>`;
+      };
       $('[data-notes]').innerHTML = (r.mix ? '<li class="bad">The list invokes ISO GPS (BS 8888, ISO 8015, ISO 1101) and ASME Y14.5. The same frame means different things under ISO independency and ASME Rule #1: the drawing must say which system governs, and use only that one.</li>' : '')
-        + `<li><ul class="sr-check">${r.lines.map((l) => `<li class="${worst(l)}"><b>${esc(l.line)}</b>${l.std ? ` <span style="color:var(--rd-muted)">· ${esc(l.std.ref)}</span>` : ''}${l.issues.map((i) => `<small class="${i.level}">${esc(i.text)}</small>`).join('')}</li>`).join('')}</ul></li>`;
+        + `<li><ul class="sr-check">${r.lines.map((l) => `<li class="${worst(l)}"><b>${esc(l.line)}</b>${l.std ? ` <span style="color:var(--rd-muted)">· ${esc(l.std.ref)}</span>` : ''}${l.issues.map((i) => `<small class="${i.level}">${esc(i.text)}</small>`).join('')}${l.std ? regCard(l.std.ref) : ''}</li>`).join('')}</ul></li>`;
     }
 
     const run = () => (mode === 'find' ? runFind() : runCheck());

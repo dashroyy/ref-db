@@ -33,3 +33,18 @@ test('the send check stops until every decision is recorded', () => {
   assert.ok(checkSend({ ...ok, usOrigin: 'yes' }).checks.some((c) => /ITAR/.test(c)));
   assert.equal(checkSend({ ...ok, marked: 'no' }).status, 'stop');
 });
+
+test('a manifest made over a folder matches files chosen without their folders', async () => {
+  const pdf = { name: 'drawing.pdf', hash: await sha256Hex('drawing') }, stp = { name: 'model.step', hash: await sha256Hex('model') };
+  // "find . -exec sha256sum" writes "./name"; "sha256sum release/*" writes "release/name"; Windows tools can write "\"
+  const m = parseManifest(`${pdf.hash}  ./drawing.pdf\n${stp.hash}  release/model.step\n${'b'.repeat(64)}  release\\notes.txt`);
+  const c = compareManifest(m, [pdf, { ...stp, hash: await sha256Hex('model changed') }]);
+  assert.deepEqual(c.results.map((r) => r.verdict), ['match', 'changed']);
+  assert.deepEqual(c.results.map((r) => r.listedAs), ['./drawing.pdf', 'release/model.step']);
+  assert.deepEqual(c.missing, ['release\\notes.txt']);
+  // the same base name in two folders: only an exact name matches
+  const two = parseManifest(`${pdf.hash}  a/drawing.pdf\n${'c'.repeat(64)}  b/drawing.pdf`);
+  const d = compareManifest(two, [pdf]);
+  assert.equal(d.results[0].verdict, 'new'); assert.equal(d.missing.length, 2);
+  assert.equal(compareManifest(two, [{ ...pdf, name: 'a/drawing.pdf' }]).results[0].verdict, 'match');
+});

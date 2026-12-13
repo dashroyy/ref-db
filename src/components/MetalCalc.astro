@@ -85,7 +85,7 @@ const TABS = [{ key: 'fec', name: 'Iron and carbon' }, { key: 'temp', name: 'Tem
 </style>
 
 <script>
-  import { FE_C, a3Binary, acmBinary, steelSummary, hjTemp, tempering, diffusant, diffusivity, diffusionDepth, diffusionTime, erfc } from '../lib/metallurgy';
+  import { FE_C, a3Binary, acmBinary, steelSummary, ac1, hjTemp, hjTime, tempering, diffusant, diffusivity, diffusionDepth, diffusionTime, erfc } from '../lib/metallurgy';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -132,16 +132,17 @@ const TABS = [{ key: 'fec', name: 'Iron and carbon' }, { key: 'temp', name: 'Tem
       if (!(s.C > 0 && s.C <= 2)) { notes.push(['bad', 'Enter a carbon content between 0 and 2%.']); return null; }
       const r = steelSummary(s), p = r.phases;
       rows.push({ dt: 'As-quenched hardness', dd: `${f(r.hrc)} HRC <small>fully martensitic; carbon alone sets it${s.C > 0.6 ? ' (limited at 0.6% C)' : ''}</small>`, primary: true, cls: r.valid ? '' : 'warn' });
-      rows.push({ dt: 'Ac1 and Ac3', dd: `${f(r.ac1)} and ${f(r.ac3)} °C <small>austenitise at approximately ${f(Math.round(r.austenitise[0] / 5) * 5)} to ${f(Math.round(r.austenitise[1] / 5) * 5)} °C</small>` });
+      const crMoV = s.Mo >= 0.5 || s.V >= 0.05;
+      rows.push({ dt: 'Ac1 and Ac3', dd: `${f(r.ac1)} and ${f(r.ac3)} °C <small>Ac3 + 30 to 60 °C is ${f(Math.round(r.austenitise[0] / 5) * 5)} to ${f(Math.round(r.austenitise[1] / 5) * 5)} °C${crMoV ? '. Cr-Mo-V steels are austenitised hotter to dissolve their carbides: use the specification value' : ''}</small>` });
       rows.push({ dt: 'Martensite start, Ms', dd: `${f(r.ms)} °C <small>${r.ms < 250 ? 'low: more risk of quench cracking and retained austenite' : 'the quench must reach well below this'}</small>`, cls: r.ms < 250 ? 'warn' : '' });
       rows.push({ dt: 'Slowly cooled', dd: p.kind === 'hypereutectoid' ? `${f(p.pearlite * 100)}% pearlite, ${f(p.cementite * 100, 1)}% cementite <small>hypereutectoid</small>` : `${f(p.ferrite * 100)}% ferrite, ${f(p.pearlite * 100)}% pearlite <small>${p.kind === 'ferrite' ? 'all ferrite' : 'hypoeutectoid: lever rule below 727 °C'}</small>` });
-      if (!r.valid) notes.push(['warn', 'The Andrews formulas and the hardness fit are for 0.1 to 0.6% carbon. Use the steel maker’s data outside this range.']);
+      if (!r.valid) notes.push(['warn', `The Andrews formulas and the hardness fit are for low-alloy steels with 0.1 to 0.6% carbon and less than about 5% of each alloying element${r.ac1 >= r.ac3 ? ' (here Ac1 comes out above Ac3)' : ''}. Use the steel maker’s data outside this range.`]);
       notes.push(['', 'Alloying elements change the transformation temperatures and the hardenability (how deep the steel hardens), not the hardness of the martensite.']);
       return () => {
         const H = 260, W = frame(H), L = 46, R = 12, T = 14, B = 32, x1 = 1.4, y0 = 200, y1 = 1000;
         const X = (c: number) => L + (c / x1) * (W - L - R), Y = (t: number) => H - B - ((t - y0) / (y1 - y0)) * (H - T - B);
-        for (let c = 0; c <= x1 + 1e-9; c += 0.2) { el('line', { x1: X(c), x2: X(c), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(c), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+c.toFixed(1))); }
-        for (let t = y0; t <= y1; t += 200) { el('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t), stroke: 'var(--rd-line)' }); if (Y(t) < H - B - 6) el('text', { x: L - 4, y: Y(t) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(t)); }
+        for (let c = 0, _k = 0; (c <= x1 + 1e-9) && _k < 2000; c += 0.2, _k++) { el('line', { x1: X(c), x2: X(c), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(c), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+c.toFixed(1))); }
+        for (let t = y0, _k = 0; (t <= y1) && _k < 2000; t += 200, _k++) { el('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t), stroke: 'var(--rd-line)' }); if (Y(t) < H - B - 6) el('text', { x: L - 4, y: Y(t) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(t)); }
         axisTitles(W, H, L, R, T, B, 'carbon, mass %', 'temperature, °C');
         const cs = Array.from({ length: 40 }, (_, k) => (FE_C.eutectoid * k) / 39), ch = Array.from({ length: 20 }, (_, k) => FE_C.eutectoid + ((x1 - FE_C.eutectoid) * k) / 19);
         el('polygon', { points: [...cs.map((c) => `${X(c)},${Y(a3Binary(c))}`), ...ch.map((c) => `${X(c)},${Y(Math.min(acmBinary(c), y1))}`), `${X(x1)},${Y(y1)}`, `${X(0)},${Y(y1)}`].join(' '), fill: 'var(--rd-warn)', 'fill-opacity': 0.12 });
@@ -175,23 +176,30 @@ const TABS = [{ key: 'fec', name: 'Iron and carbon' }, { key: 'temp', name: 'Tem
       const margin = readFactor(field('mT').value, 0);
       const r = tempering({ T, t, C, exposures, margin: margin ?? undefined });
       const over = margin !== null && exposures.length > 0 && r.worst > r.limit;
-      rows.push({ dt: 'Temper after the exposures', dd: `P = ${f(r.P)} <small>was ${f(r.P0)} · equivalent to ${hrs(r.tTotal)} at ${f(T)} °C, ${r.dP < 1 ? 'no change' : `+${f(r.dP)}`}</small>`, primary: true, cls: margin === null || !exposures.length ? '' : over ? 'bad' : 'ok' });
-      r.ex.forEach((e, k) => rows.push({ dt: `Exposure ${k + 1}: ${f(e.T)} °C for ${hrs(e.t)}`, dd: `P = ${f(e.P)} <small>${e.tEq < 1 / 3600 ? 'no effect on the temper' : `the same as ${hrs(e.tEq)} at ${f(T)} °C`}</small>`, cls: margin !== null && e.P > r.limit ? 'bad' : '' }));
+      // physical, with no programme criterion: an exposure with a higher parameter than the temper tempers the steel further
+      const overTemper = r.ex.filter((e) => e.P > r.P0);
+      rows.push({ dt: 'Temper after the exposures', dd: `P = ${f(r.P)} <small>was ${f(r.P0)} · equivalent to ${hrs(r.tTotal)} at ${f(T)} °C, ${r.dP < 1 ? 'no change' : `+${f(r.dP)}`}</small>`, primary: true, cls: overTemper.length ? 'bad' : margin === null || !exposures.length ? '' : over ? 'bad' : 'ok' });
+      r.ex.forEach((e, k) => rows.push({ dt: `Exposure ${k + 1}: ${f(e.T)} °C for ${hrs(e.t)}`, dd: `P = ${f(e.P)} <small>${e.tEq < 1 / 3600 ? 'no effect on the temper' : `the same as ${hrs(e.tEq)} at ${f(T)} °C`}${e.P > r.P0 ? ' · above the temper' : ''}</small>`, cls: e.P > r.P0 || (margin !== null && e.P > r.limit) ? 'bad' : '' }));
+      overTemper.forEach((e) => notes.push(['bad', `The exposure at ${f(e.T)} °C for ${hrs(e.t)} has a higher parameter than the temper: it tempers the steel further (the same as ${hrs(e.tEq)} more at ${f(T)} °C). The hardness and strength fall below what the temper gave.`]));
+      // Ac1 from the composition of the first tab: above it the steel starts to re-austenitise
+      const A1 = ac1({ C: num('C') || 0, Mn: num('Mn') || 0, Si: num('Si') || 0, Ni: num('Ni') || 0, Cr: num('Cr') || 0 });
+      const hot = [{ T, what: 'The temper' }, ...exposures.map((e, k) => ({ T: e.T, what: `Exposure ${k + 1}` }))].filter((x) => x.T >= A1);
+      if (hot.length) notes.push(['bad', `${hot.map((x) => x.what).join(' and ')} ${hot.length > 1 ? 'are' : 'is'} at or above Ac1 (${f(A1)} °C, from the composition in the first tab). The steel starts to re-austenitise there: the tempering parameter does not apply.`]);
       if (margin === null) { rows.push({ dt: 'Hottest allowed exposure', dd: '<small>needs margin below the temper</small>' }); notes.push(['warn', awaitingMessage(['margin below the temper'], 'whether the later heat stays clear of the temper')]); }
       else {
         const tRef = r.ex.length ? r.ex.reduce((a, e) => (e.P > a.P ? e : a)).t : t;
         rows.push({ dt: 'Hottest allowed exposure', dd: `${f(hjTemp(r.limit, tRef, C))} °C for ${hrs(tRef)} <small>the temper made ${f(margin)} °C colder: P ${f(r.limit)}</small>` });
       }
-      if (over) notes.push(['bad', 'An exposure has a higher parameter than the limit. It tempers the steel further: the hardness and strength fall below what the temper gave. Change the exposure, or temper and test again.']);
-      notes.push(['', 'Below approximately 0.6 of the temper parameter, an exposure has no measurable effect. Near and above it, the effect is the same as more time at the temper temperature.']);
+      if (over && r.ex.some((e) => e.P > r.limit && e.P <= r.P0)) notes.push(['bad', 'An exposure has a higher parameter than the limit. It tempers the steel further: the hardness and strength fall below what the temper gave. Change the exposure, or temper and test again.']);
+      notes.push(['', `Each exposure is shown as the same time at the temper temperature. The effect is small until the exposure's parameter comes within a few percent of the temper's: for this temper, an exposure with 90% of its parameter adds about ${hrs(hjTime(0.9 * r.P0, T, C))}, and one with 96% about ${hrs(hjTime(0.96 * r.P0, T, C))}.`]);
       return () => {
         const H = 250, W = frame(H), L = 46, R = 12, T0 = 14, B = 32, x0 = -2, x1 = 3;
         const all = [T, ...exposures.map((e) => e.T)];
         const yMin = Math.max(0, Math.floor((Math.min(...all) - 50) / 100) * 100), yMax = Math.min(800, Math.ceil((Math.max(...all, hjTemp(r.P0, 10 ** x0, C)) + 20) / 100) * 100);
         const X = (h: number) => L + ((Math.log10(h) - x0) / (x1 - x0)) * (W - L - R), Y = (c: number) => H - B - ((c - yMin) / (yMax - yMin)) * (H - T0 - B);
-        for (let e = x0; e <= x1; e++) { el('line', { x1: X(10 ** e), x2: X(10 ** e), y1: T0, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(10 ** e), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, e >= 0 ? String(10 ** e) : pow(e)); }
+        for (let e = x0, _k = 0; e <= x1 && _k < 2000; e++, _k++) { el('line', { x1: X(10 ** e), x2: X(10 ** e), y1: T0, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(10 ** e), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, e >= 0 ? String(10 ** e) : pow(e)); }
         const sy = nice(yMax - yMin);
-        for (let c = yMin; c <= yMax; c += sy) { el('line', { x1: L, x2: W - R, y1: Y(c), y2: Y(c), stroke: 'var(--rd-line)' }); if (Y(c) < H - B - 6) el('text', { x: L - 4, y: Y(c) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(c)); }
+        for (let c = yMin, _k = 0; (c <= yMax) && _k < 2000; c += sy, _k++) { el('line', { x1: L, x2: W - R, y1: Y(c), y2: Y(c), stroke: 'var(--rd-line)' }); if (Y(c) < H - B - 6) el('text', { x: L - 4, y: Y(c) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(c)); }
         axisTitles(W, H, L, R, T0, B, 'time, h', 'temperature, °C');
         const hs = Array.from({ length: 50 }, (_, k) => 10 ** (x0 + ((x1 - x0) * k) / 49));
         const iso = (P: number) => hs.map((h): [number, number] => [X(h), Y(Math.min(Math.max(hjTemp(P, h, C), yMin), yMax))]);
@@ -223,7 +231,7 @@ const TABS = [{ key: 'fec', name: 'Iron and carbon' }, { key: 'temp', name: 'Tem
         const xMax = Math.max(r.depth * 2.2, xa ? xa * 1.3e-3 : 0) * 1e3;
         const X = (x: number) => L + (x / xMax) * (W - L - R), Y = (v: number) => H - B - v * (H - T - B);
         const sx = nice(xMax);
-        for (let x = 0; x <= xMax + 1e-12; x += sx) { el('line', { x1: X(x), x2: X(x), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(x), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+x.toPrecision(3))); }
+        for (let x = 0, _k = 0; (x <= xMax + 1e-12) && _k < 2000; x += sx, _k++) { el('line', { x1: X(x), x2: X(x), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(x), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+x.toPrecision(3))); }
         for (let v = 0; v <= 1.0001; v += 0.25) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }); if (Y(v) < H - B - 6) el('text', { x: L - 4, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${v * 100}%`); }
         axisTitles(W, H, L, R, T, B, 'depth, mm', 'change left');
         const xs = Array.from({ length: 60 }, (_, k) => (xMax * k) / 59);

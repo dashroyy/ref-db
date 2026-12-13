@@ -272,6 +272,11 @@ $$
 \varepsilon_{z,\text{case}} = \frac{p\,b}{E_c\,h}\left(\frac{1}{2} - \nu_c\right)
 $$
 
+These two formulas are for an isotropic metal case. A filament-wound case does not have one modulus and one Poisson's
+ratio for the hoop and axial directions, so do not use them for it. For a wound case, the calculator takes the hoop and
+axial strains of the case at MEOP as inputs. Get them from the [Composite cases](../composite-cases/#calculator)
+calculator. In netting, the two strains are equal.
+
 This connects the grain directly to [case sizing](../case-sizing/). A lighter case with more stress stretches more, and
 the bore of the grain gets more strain. The worst case is usually a **cold firing**, where the cool-down strain is
 already present when ignition adds its share.
@@ -299,6 +304,9 @@ below is for this example only. Push **Load worked example** in the structural c
    [propellant tests example](../propellant-tests/#worked-example-an-allowable-for-the-300-mm-grain) shows what the
    statistics, the biaxial bore and ageing do to it.
 5. **Bond tension.** $3.6 \times 8 \times 88 \times 10^{-6} \times 100 = 0.25$ MPa.
+6. **Web limit.** Each strain is linear in $m^2$. The cold-ignition strain is $1.97\% \times m^2 - 1.64\%$, and it
+   reaches $39.6 / 1.5 = 26.4\%$ at $m^2 = 14.2$. Thus the largest web fraction with a margin of zero or more is
+   $1 - 1/3.77 = 0.74$, which is a bore of 79 mm. The calculator shows this limit when you enter a safety factor.
 
 Now set the **concentration factor to 2.5**. This is approximately the effect of a star point. The cold-ignition strain
 becomes 40%, and the margin becomes negative. The same grain passes with a circular bore and fails with a star. This is

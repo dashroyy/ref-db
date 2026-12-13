@@ -54,6 +54,7 @@ import ThreadSelect from './ThreadSelect.astro';
 
 <script>
   import { threadSpec, extLimits, intLimits, defaultClasses, stressAreaMin, type ExtLimits, type IntLimits } from '../lib/threaddb';
+  import { internalShearArea, externalShearArea } from '../lib/threads';
 
   const IN = 25.4;
 
@@ -88,7 +89,7 @@ import ThreadSelect from './ThreadSelect.astro';
       const rowH = (H - T - B) / rows.length;
       const parts: string[] = [`<line x1="${X(0)}" x2="${X(0)}" y1="${T - 6}" y2="${H - B + 4}" stroke="var(--rd-ink)" stroke-width="1.5"/><text x="${X(0)}" y="${T - 8}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">basic</text>`];
       const span = hi - lo, step = span > 600 ? 200 : span > 300 ? 100 : span > 120 ? 50 : 20;
-      for (let v = Math.ceil((lo - pad) / step) * step; v <= hi + pad; v += step) parts.push(`<text x="${X(v)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v > 0 ? '+' : ''}${v}</text>`);
+      for (let v = Math.ceil((lo - pad) / step) * step, _k = 0; (v <= hi + pad) && _k < 2000; v += step, _k++) parts.push(`<text x="${X(v)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v > 0 ? '+' : ''}${v}</text>`);
       rows.forEach((r, k) => {
         const y = T + k * rowH, h = rowH * 0.3;
         parts.push(`<text x="${L - 8}" y="${y + rowH / 2 + 4}" text-anchor="end" font-size="11" fill="var(--rd-ink)">${r.name}</text>`);
@@ -109,11 +110,16 @@ import ThreadSelect from './ThreadSelect.astro';
       const inch = field('u').value === 'in', k = inch ? 1 / IN : 1, dp = inch ? 4 : 3, u = inch ? 'in' : 'mm';
       const v = (x: number) => (x * k).toFixed(dp);
       const asMin = stressAreaMin(e), allowance = i.D2min - e.d2max;
+      // thread shear areas for 1 mm of engagement (FED-STD-H28 / VDI 2230 form), at basic and at these classes' minimum material
+      const tt = { name: s.key, d: s.d, P: s.P, d2: s.d2, d3: s.d3, As: s.As }, mm = { dMin: e.dmin, d2Min: e.d2min, D1Max: i.D1max, D2Max: i.D2max };
+      const aI = [internalShearArea(tt, 1), internalShearArea(tt, 1, mm)], aE = [externalShearArea(tt, 1), externalShearArea(tt, 1, mm)];
+      const ap = (x: number) => (inch ? (x / IN).toFixed(4) : x.toFixed(2));
       const src = (x: string) => `<span class="tl-src ${x}">${x === 'table' ? 'standard table' : x === 'formula' ? 'standard formula' : 'computed'}</span>`;
       $('[data-out]').innerHTML = `
         <div class="readout primary"><dt>Stress area</dt><dd>${(s.As * (inch ? 1 / 645.16 : 1)).toFixed(inch ? 4 : 1)} ${inch ? 'in²' : 'mm²'} <small>basic · ${(asMin * (inch ? 1 / 645.16 : 1)).toFixed(inch ? 4 : 1)} at minimum material (${((asMin / s.As - 1) * 100).toFixed(1)}%)</small></dd></div>
         <div class="readout"><dt>Allowance at pitch ⌀</dt><dd>${(allowance * 1000).toFixed(0)} µm <small>${allowance > 0 ? `a coating up to ${(allowance * 250).toFixed(0)} µm thick fits (¼ of the allowance)` : 'no allowance: a plated bolt will not assemble'}</small></dd></div>
-        <div class="readout"><dt>Pitch-diameter clearance</dt><dd>${(allowance * 1000).toFixed(0)} to ${((i.D2max - e.d2min) * 1000).toFixed(0)} µm <small>least to most material</small></dd></div>`;
+        <div class="readout"><dt>Pitch-diameter clearance</dt><dd>${(allowance * 1000).toFixed(0)} to ${((i.D2max - e.d2min) * 1000).toFixed(0)} µm <small>least to most material</small></dd></div>
+        <div class="readout"><dt>Thread shear area per ${u} engaged</dt><dd>${ap(aI[1])} / ${ap(aE[1])} ${inch ? 'in²' : 'mm²'} <small>internal / external threads at ${e.cls}/${i.cls} minimum material · basic ${ap(aI[0])} / ${ap(aE[0])} (${((aI[1] / aI[0] - 1) * 100).toFixed(1)}% / ${((aE[1] / aE[0] - 1) * 100).toFixed(1)}%) · times the engagement length</small></dd></div>`;
       const row = (n: string, a: number | null, b: number | null, c: number | null, d: number | null) =>
         `<tr><td>${n}</td><td>${a === null ? '—' : v(a)}</td><td>${b === null ? '—' : v(b)}</td><td>${c === null ? '—' : v(c)}</td><td>${d === null ? '—' : v(d)}</td></tr>`;
       $('[data-table]').innerHTML = `<table class="tl-table"><thead><tr><th>${s.label} (${u})</th><th>Ext ${e.cls} max</th><th>Ext min</th><th>Int ${i.cls} min</th><th>Int max</th></tr></thead><tbody>
@@ -129,7 +135,7 @@ import ThreadSelect from './ThreadSelect.astro';
       if (s.family === 'MJ' || s.family.startsWith('UNJ')) notes.push(['', 'The controlled root radius (0.15011P to 0.18042P) is mandatory on the external thread. A J bolt goes into a J nut or insert: its larger root does not clear a standard internal minor diameter.']);
       notes.push(['', 'For stress analysis use the minimum-material limits: the stress area, the thread shear areas and the root minor diameter all fall from basic size. For the fit and the coating, use the allowance at the pitch diameter.']);
       $('[data-notes]').innerHTML = notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
-      copyText = [`${s.label} ${e.cls}/${i.cls} (${u})`, 'diameter,ext max,ext min,int min,int max', `major,${v(e.dmax)},${v(e.dmin)},${v(i.Dmin)},`, `pitch,${v(e.d2max)},${v(e.d2min)},${v(i.D2min)},${v(i.D2max)}`, `minor,${v(e.d3max)},${v(e.d3min)},${v(i.D1min)},${v(i.D1max)}`, `stress area basic ${s.As.toFixed(2)} mm2, minimum material ${asMin.toFixed(2)} mm2`].join('\n');
+      copyText = [`${s.label} ${e.cls}/${i.cls} (${u})`, 'diameter,ext max,ext min,int min,int max', `major,${v(e.dmax)},${v(e.dmin)},${v(i.Dmin)},`, `pitch,${v(e.d2max)},${v(e.d2min)},${v(i.D2min)},${v(i.D2max)}`, `minor,${v(e.d3max)},${v(e.d3min)},${v(i.D1min)},${v(i.D1max)}`, `stress area basic ${s.As.toFixed(2)} mm2, minimum material ${asMin.toFixed(2)} mm2`, `shear area per mm engaged, internal / external: basic ${aI[0].toFixed(2)} / ${aE[0].toFixed(2)} mm2, minimum material ${aI[1].toFixed(2)} / ${aE[1].toFixed(2)} mm2`].join('\n');
     }
 
     field('th').addEventListener('change', fillClasses);

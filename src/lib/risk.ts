@@ -71,3 +71,17 @@ export function sealPair(i: { q: number; d: number; c: number; beta: number; por
   const indep = ((1 - i.beta) * Q) ** 2, ccf = i.beta * Q, pair = indep + ccf;
   return { single, Q, indep, ccf, pair, gain: single / pair };
 }
+
+/**
+ * The share of assembly defects that the test of each seal must find (with a port) for the pair to meet the allowed
+ * probability. The pair model ((1 − β)Q)² + βQ = allowed is solved for the failure Q of each seal (the stable root of the
+ * quadratic), then Q = q + d(1 − c) for c. 0: the pair meets it with no test. Infinity: random failures alone exceed it,
+ * so no test is enough. NaN for invalid input.
+ */
+export function coverageForPair(i: { q: number; d: number; beta: number }, allowed: number) {
+  if (!(allowed > 0 && allowed < 1 && i.q >= 0 && i.d >= 0 && i.beta >= 0 && i.beta <= 1)) return NaN;
+  const Q = (2 * allowed) / (i.beta + Math.sqrt(i.beta ** 2 + 4 * (1 - i.beta) ** 2 * allowed));
+  if (Q < i.q) return Infinity;
+  if (i.d <= 0) return 0;
+  return Math.max(0, 1 - (Q - i.q) / i.d);
+}

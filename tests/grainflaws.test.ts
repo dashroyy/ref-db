@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   flawArea, reachesCase, burnWithFlaws, areaPressureRatio, strainAt, voidFreeDepth, goodier, voidConcentration,
-  openingStress, crackG, criticalCrack, crackMargin, type Flaw,
+  openingStress, mechanicalBoreStrain, crackG, criticalCrack, crackMargin, type Flaw,
 } from '../src/lib/grainflaws.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -68,4 +68,23 @@ test('where a flaw is acceptable', () => {
   const cc = criticalCrack(s, 40, 1000);
   close(cc, 1.078, 0.001); close(crackG(s, cc, 40), 1000, 1e-9, 'G reaches the fracture energy at the critical depth');
   close(crackMargin(cc / 2.25, cc, 1.5), 0, 1e-12); close(crackMargin(5, cc, 1.5), -0.691, 0.001);
+});
+
+test('the crack opens with the mechanical bore strain C/a², not the total bore strain', () => {
+  // u = A·r + C/r: ε_bore = A + C/a², ε_case = A + C/b². A = −0.02, C/a² = 0.10, b = 3a gives ε_case = −0.02 + 0.10/9.
+  close(mechanicalBoreStrain(0.08, -0.02 + 0.1 / 9, 50, 150), 0.1, 1e-12);
+  // cool-down of the grain page (α_p 100e-6, α_c 12.3e-6, ΔT −100 K, m = 3): ε_bore from the generalised plane strain
+  // solution, ε_case = α_c·ΔT, and the closed form C/a² = (3/2)·m²·ΔT·(α_c − α_p) = 0.1184
+  const ap = 100e-6, ac = 12.3e-6, dT = -100, m2 = 9;
+  const eBore = dT * (((3 * ap - ac) / 2) * (1 - m2) + m2 * ac);
+  close(eBore, 0.104, 0.0005, 'the 10.4% of the grain page');
+  close(mechanicalBoreStrain(eBore, ac * dT, 50, 150), 1.5 * m2 * dT * (ac - ap), 1e-12);
+  // the worked example of the grain-flaws page: case −0.12% cool-down, 0.45% at MEOP
+  const th = mechanicalBoreStrain(0.104, -0.0012, 50, 150), ig = mechanicalBoreStrain(0.057, 0.0045, 50, 150);
+  close(th, 0.1184, 0.0001); close(ig, 0.0591, 0.0001);
+  const s = openingStress(3.6, th, 40, ig);
+  close(s, 3.72, 0.005, 'was 3.54 MPa with the total strains');
+  const cc = criticalCrack(s, 40, 1000);
+  close(cc, 0.976, 0.001, 'was 1.078 mm: 9% smaller');
+  close(cc / 2.25, 0.434, 0.001); close(crackMargin(5, cc, 1.5), -0.705, 0.001);
 });

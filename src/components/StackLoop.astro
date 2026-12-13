@@ -7,7 +7,7 @@ const TOP = 18, BOT = 118, G0 = 32, G1 = 102; // section and groove extents
 const BL = 30, BR = 330, PL = 40, RL = 74, RR = 289, AP = 185, AG = 199; // bore walls, pilot, roots, axes
 const zig = (x: number, dir: 1 | -1) => {
   const pts: string[] = [];
-  for (let y = TOP, k = 0; y <= BOT; y += 10, k++) pts.push(`${x + (k % 2 ? 4 : -4) * dir},${y}`);
+  for (let y = TOP, k = 0, _k = 0; (y <= BOT) && _k < 2000; y += 10, k++, _k++) pts.push(`${x + (k % 2 ? 4 : -4) * dir},${y}`);
   return pts;
 };
 const left = [`${PL},${BOT}`, `${PL},${G1}`, `${RL},${G1}`, `${RL},${G0}`, `${PL},${G0}`, `${PL},${TOP}`, ...zig(104, 1)].join(' ');

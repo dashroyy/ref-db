@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STEPS, LOOPS, CANDIDATES, CASE_MATERIALS, runChain, baseInputs, verdicts, drawingNotes, stepIndex, type Factors } from '../src/lib/chain.ts';
+import { STEPS, LOOPS, CANDIDATES, CASE_MATERIALS, runChain, baseInputs, verdicts, drawingNotes, stepIndex, designLength, type Factors } from '../src/lib/chain.ts';
+import { bucklingCheck } from '../src/lib/buckling.ts';
 import { ZONE_PLAN } from '../src/data/zones.mjs';
 
 // The factors of the page's worked example. For the example only: the tool starts with them blank.
@@ -26,7 +27,10 @@ test('the worked example reproduces the numbers of the zone pages', () => {
   const c = runChain(baseInputs(F));
   near(c.duty!.all, 2.332, 0.002, 'equivalent MEOP cycles');
   near(c.duty!.after, 1.001, 0.002, 'cycles after proof');
-  near(c.duty!.reqAll, 9.33, 0.01, 'life to show from NDT');
+  // the fracture steps count the events with the Paris exponent of D6AC (m 2.25): 1.1^2.25 + 4 × 0.07^2.25 + 1 = 2.249
+  near(c.duty!.allP, 1.1 ** 2.25 + 4 * 0.07 ** 2.25 + 1, 1e-9, 'MEOP cycles for crack growth');
+  near(c.duty!.reqAll, 9.00, 0.01, 'life to show from NDT');
+  near(c.duty!.reqAfter, 4.04, 0.005, 'life to show after proof');
   near(c.meop.value, 10.02, 0.005, 'MEOP');
   near(c.case!.t, 1.380, 0.001, 'wall');
   assert.equal(c.case!.governs, 'burst');
@@ -39,7 +43,8 @@ test('the worked example reproduces the numbers of the zone pages', () => {
   assert.equal(c.insulation!.governs, 'bondline temperature');
   near(c.mass!.dv, 2071, 1, 'Δv');
   near(c.mass!.fraction, 0.807, 0.001, 'mass fraction');
-  near(c.buckling!.reserve, 1.243, 0.003, 'buckling reserve');
+  near(c.buckling!.length, 1100, 1e-9, 'ASME UG-28 design length: 1000 + 2 × 150/3');
+  near(c.buckling!.reserve, 1.131, 0.003, 'buckling reserve');
   assert.ok(c.buckling!.ms! < 0, 'the empty case fails the vacuum check with a factor of 1.25');
   assert.equal(c.lbb!.outcome, 'runs');
   near(c.lbb!.through, 3.29, 0.02, 'crack length when it runs');
@@ -78,7 +83,7 @@ test('changing the alloy moves the chain as the Leak before break page says', ()
   const cdv = runChain({ ...baseInputs(F), mat: mat('15cdv6-1-7734') });
   near(cdv.case!.t, 2.23, 0.005, '15CDV6 wall');
   assert.equal(cdv.lbb!.outcome, 'leak');
-  near(cdv.lbb!.ratio, 1.79, 0.02, '15CDV6 margin on length');
+  near(cdv.lbb!.ratio, 1.86, 0.02, '15CDV6 margin on length (martensitic growth law, as the LBB tool)');
   assert.ok(cdv.buckling!.ms! > 0);
   assert.ok(cdv.mass!.dv < 2071 - 100, 'the heavier case costs Δv');
   const mar = runChain({ ...baseInputs(F), mat: mat('maraging-18ni-250') });
@@ -90,4 +95,61 @@ test('changing the alloy moves the chain as the Leak before break page says', ()
   assert.equal(weak.sized, false);
   assert.equal(verdicts(weak).case, 'bad');
   assert.equal(weak.grain, null);
+});
+
+test('a blank stress-free temperature gives no grain, bond or ageing margin (not an infinite one)', () => {
+  const c = runChain({ ...baseInputs(F), tSf: NaN });
+  assert.equal(c.grain!.msStrain, null);
+  assert.equal(c.grain!.msBond, null);
+  assert.equal(c.ageing!.ms, null);
+  const v = verdicts(c);
+  assert.equal(v.grain, 'wait');
+  assert.equal(v.ageing, 'wait');
+  // a stress-free temperature below the cold day is valid: the bore is in compression and nothing is in tension
+  const warm = runChain({ ...baseInputs(F), tSf: -60 });
+  assert.ok(warm.grain!.thermal < 0);
+});
+
+test('the drawing note never states a proof pressure below the proof factor times MEOP', () => {
+  const c = runChain(baseInputs(F));
+  const note = drawingNotes(c).find((s) => s.includes('PROOF TEST'))!;
+  const proof = +note.match(/PROOF TEST ([\d.]+) MPa/)![1];
+  assert.equal(proof, 11.03); // 1.10 × 10.0232 = 11.0256, rounded up (it read 11.0, which is 1.0975 × MEOP)
+  assert.ok(proof >= 1.1 * c.meop.value);
+});
+
+test('the fracture steps use the Paris exponent of the alloy for the life to show', () => {
+  const ti = runChain({ ...baseInputs(F), mat: mat('ti-6al-4v-gr-5') });
+  assert.equal(ti.duty!.mP, 3.5);
+  near(ti.duty!.reqAll, 4 * (1.1 ** 3.5 + 4 * 0.07 ** 3.5 + 1), 1e-9, 'titanium life to show from NDT');
+  assert.ok(ti.duty!.reqAll! > 4 * ti.duty!.all, 'm 3.5 needs more cycles than the weld count m = 3');
+  near(ti.ndt!.required, ti.duty!.reqAll!, 1e-9, 'the NDT step uses it');
+  near(ti.proof!.required, ti.duty!.reqAfter!, 1e-9, 'the proof step uses it');
+});
+
+test('a wall thinner than the 0.25 mm starting flaw says so, and does not wait', () => {
+  const c = runChain({ ...baseInputs(F), mat: mat('aermet-100'), pNom: 1 });
+  assert.ok(c.case!.t < 0.25);
+  assert.equal(c.thinWall, true);
+  assert.equal(c.lbb, null);
+  assert.equal(verdicts(c).lbb, 'warn');
+});
+
+test('vacuum buckling over the ASME VIII-1 UG-28 design length, and a ring at mid-length', () => {
+  // the line of support on a hemispherical dome is at 1/3 of its depth (the radius) from the tangent line
+  assert.equal(designLength(1000, 300), 1100);
+  const c = runChain(baseInputs(F)), b = c.buckling!;
+  // the same check by hand: SP-8007 at L = 1100 mm on the sized wall
+  const t = c.case!.t, R = 150 + t / 2, mat = baseInputs(F).mat;
+  const h = bucklingCheck({ E: mat.E, nu: mat.nu, yieldStrength: mat.yld, r: R, t, L: 1100, P: 0, M: 0, q: 0.101, endPressure: true, gammaP: 0.56 });
+  near(b.reserve, h.reserve, 1e-12, 'reserve at the design length');
+  near(b.ms!, h.reserve / 1.25 - 1, 1e-12, 'margin');
+  // a longer length is weaker: the old cylinder-only length gave 1.243, the design length 1.131
+  assert.ok(b.reserve < 1.243);
+  // one ring: two bays of 500 + 50 mm; the D6AC case then passes, AerMet 100 still fails
+  const rg = runChain({ ...baseInputs(F), ring: true }).buckling!;
+  assert.equal(rg.length, 550); assert.equal(rg.ring, true);
+  assert.ok(rg.ms! > 0.75 && rg.ms! < 0.85, `ring margin ${rg.ms}`);
+  const aer = CASE_MATERIALS.find((m) => m.name === 'AerMet 100')!;
+  assert.ok(runChain({ ...baseInputs(F), mat: aer, ring: true }).buckling!.ms! < 0);
 });

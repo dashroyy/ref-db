@@ -48,6 +48,17 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
           <label>Required TUR<input name="u_req" type="number" min="1" step="any" placeholder="your programme" autocomplete="off" /></label>
         </div>
         <p class="hint">Give each contribution in µm, in the form that you have: 1σ (a standard deviation), U at k = 2 (a calibration certificate), ± limit (rectangular: a temperature range or an instrument specification) or a display resolution. A temperature limit is L × α × ΔT.</p>
+        <details class="ga-th">
+          <summary>Temperature helper: ΔL = L [α<sub>part</sub>(T<sub>part</sub> − 20) − α<sub>ref</sub>(T<sub>ref</sub> − 20)]</summary>
+          <div class="row2">
+            <label>Length L (mm)<input name="t_L" type="number" min="0" step="any" value="150" /></label>
+            <label>α of the part (10⁻⁶/K)<input name="t_ap" type="number" step="any" value="12.3" /></label>
+            <label>Part temperature (°C)<input name="t_tp" type="number" step="any" value="22" /></label>
+            <label>α of the reference (10⁻⁶/K)<input name="t_ar" type="number" step="any" value="12.3" /></label>
+            <label>Reference temperature (°C)<input name="t_tr" type="number" step="any" value="20" /></label>
+          </div>
+          <p class="hint"><span data-th-out></span> <button type="button" class="chip" data-th-use>Put in the temperature row</button></p>
+        </details>
       </fieldset>
 
       <fieldset data-panel="grr" hidden>
@@ -57,7 +68,7 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
           <label>Tolerance width (µm)<input name="r_tol" type="number" min="0" step="any" value="63" /></label>
           <label>Your %GRR limit (of tolerance)<input name="r_lim" type="number" min="0" step="any" placeholder="your programme" autocomplete="off" /></label>
         </div>
-        <p class="hint">One line for each operator and trial: the operator letter, then one reading for each part, in the same part order on each line. Two or three operators, two or three trials, two to ten parts. Select parts that cover the process range.</p>
+        <p class="hint">One line for each operator and trial: the operator letter (with the trial number if you like, as A1:), then one reading for each part, in the same part order on each line. Two or three operators, two or three trials, two to ten parts. Select parts that cover the process range.</p>
       </fieldset>
 
       <fieldset data-panel="gauge" hidden>
@@ -100,6 +111,8 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
   .ga-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0.3rem; padding: 0.35rem 0; border-top: 1px solid var(--rd-line); margin: 0 !important; }
   .ga-row > * { margin: 0 !important; min-width: 0; }
   .ga-row > input[type='text'] { grid-column: 1 / -1; }
+  .ga-th { margin: 0.4rem 0 0.6rem !important; font-size: var(--sl-text-sm); }
+  .ga-th summary { cursor: pointer; color: var(--rd-muted); }
   .hc-fig { margin: 0.9rem 0 0 !important; }
   .hc-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .hc-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
@@ -107,7 +120,7 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
 </style>
 
 <script>
-  import { budget, tur, acceptanceLimits, decisionRisk, gaugeRR, grrBand, parseStudy, limitGauges, functionalPin, type Contribution, type Rule } from '../lib/gauging';
+  import { budget, tur, acceptanceLimits, decisionRisk, gaugeRR, grrBand, parseStudy, limitGauges, functionalPin, thermalError, type Contribution, type Rule } from '../lib/gauging';
   import { readFactor, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -139,6 +152,10 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
       const lsl = num('u_lsl'), usl = num('u_usl'), k = num('u_k') || 2, rule = field('u_rule').value as Rule, mean = num('u_mean'), sd = Math.max(0, num('u_sd') || 0);
       const req = readFactor(field('u_req').value, 1);
       const list = Array.from({ length: 6 }, (_, i) => ({ name: field(`b_n${i}`).value.trim() || `item ${i + 1}`, value: num(`b_v${i}`), kind: field(`b_k${i}`).value as Contribution }));
+      // the temperature helper (ISO 1: both lengths referred to 20 °C); L in mm gives ΔL in µm
+      const dL = thermalError(num('t_L') * 1000, num('t_ap') * 1e-6, num('t_tp'), num('t_ar') * 1e-6, num('t_tr'));
+      root.querySelector('[data-th-out]')!.textContent = Number.isFinite(dL) ? `ΔL = ${g3(dL)} µm. Use it as a ± limit when the temperatures are the extremes.` : 'Enter all five values to get ΔL.';
+      (root.querySelector('[data-th-use]') as HTMLButtonElement).disabled = !Number.isFinite(dL);
       if (!(usl > lsl)) { notes.push(['bad', 'Enter an upper limit above the lower limit.']); return null; }
       const b = budget(list, k);
       if (!(b.uc > 0)) { notes.push(['bad', 'Enter at least one contribution.']); return null; }
@@ -162,7 +179,8 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
         if (sd > 0) rows.push({ dt: 'Process capability', dd: `C<sub>p</sub> ${f((usl - lsl) / (6 * sd), 2)} <small>C<sub>pk</sub> ${f(Math.min(usl - mean, mean - lsl) / (3 * sd), 2)}</small>` });
       }
       if (big.share > 0.5) notes.push(['warn', `One contribution (${big.name}) is ${f(100 * big.share, 0)}% of the variance. Improve that one first: a smaller change to the others has almost no effect.`]);
-      if (t < 4) notes.push(['warn', `A TUR of ${f(t, 1)} is low. Guard bands then take a large part of the tolerance, or the risk at the limits is high. Use a better instrument, control the temperature, or measure the part in a different way.`]);
+      if (req && t < req) notes.push(['warn', `A TUR of ${f(t, 1)} is below your ${f(req, 1)}. Guard bands then take a large part of the tolerance, or the risk at the limits is high. Use a better instrument, control the temperature, or measure the part in a different way.`]);
+      else if (!req) notes.push(['', `A guard band of U at each of the two limits takes ${f((100 * 2 * b.U) / (usl - lsl), 0)}% of the tolerance (2U divided by the tolerance width).`]);
       notes.push(['', 'ISO 14253-1: the supplier proves conformance with the limits moved in by U, and the customer proves non-conformance with the limits moved out by U. Write the decision rule in the contract or on the drawing (ISO/TR 14253-6, ASME B89.7.3.1).']);
       return () => {
         svg.replaceChildren();
@@ -241,8 +259,9 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
         { dt: 'Gauge tolerance', dd: `${f(g.T * 1000, 1)} µm <small>wear allowance ${f(g.W * 1000, 1)} µm · work tolerance ${f(g.tol * 1000, 1)} µm</small>` },
       );
       if (hole && pos > 0) {
-        const p = functionalPin(lsl, pos, (gt / 100) * pos);
-        rows.push({ dt: 'Functional gauge pin', dd: `${mm(p.lo)} to ${mm(p.hi)} mm <small>virtual condition ${mm(lsl)} − ${mm(pos)} at MMC, gauge tolerance on the product side</small>` });
+        // ASME Y14.43: the gauge tolerance is a share of the size tolerance plus the position tolerance (as on Datums & position)
+        const p = functionalPin(lsl, pos, (gt / 100) * (usl - lsl + pos));
+        rows.push({ dt: 'Functional gauge pin', dd: `${mm(p.lo)} to ${mm(p.hi)} mm <small>virtual condition ${mm(lsl)} − ${mm(pos)} at MMC, gauge tolerance ${f(gt, 0)}% of the size tolerance plus the position tolerance (ASME Y14.43), on the product side</small>` });
         notes.push(['', 'A functional gauge checks the position of the holes at MMC and their form together. It does not check the size: use the GO and NOGO plugs for that.']);
       }
       if (g.usablePct < 60) notes.push(['warn', 'The gauges use a large part of the tolerance. For a fine tolerance, measure with a variable gauge and an uncertainty budget instead.']);
@@ -303,6 +322,17 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
       let w = 0;
       new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (draw && Math.abs(nw - w) > 8) { w = nw; draw(); } }).observe(svg);
     }
+    // put the helper value in the budget row named for temperature, else in the first empty row, as a ± limit
+    root.querySelector('[data-th-use]')!.addEventListener('click', () => {
+      const dL = thermalError(num('t_L') * 1000, num('t_ap') * 1e-6, num('t_tp'), num('t_ar') * 1e-6, num('t_tr'));
+      if (!Number.isFinite(dL)) return;
+      let i = [0, 1, 2, 3, 4, 5].find((k) => /temperature/i.test(field(`b_n${k}`).value));
+      if (i === undefined) i = [0, 1, 2, 3, 4, 5].find((k) => !field(`b_n${k}`).value.trim() && field(`b_v${k}`).value.trim() === '') ?? 5;
+      if (!field(`b_n${i}`).value.trim()) field(`b_n${i}`).value = 'Temperature, part to reference';
+      field(`b_v${i}`).value = String(+Math.abs(dL).toFixed(2));
+      field(`b_k${i}`).value = 'rect';
+      run();
+    });
     wireWorkedExample({
       root, onLoad: run, factorFields: ['u_req', 'r_lim'],
       note: 'Worked-example criteria loaded: TUR at least 4, %GRR at most 20% of the tolerance',

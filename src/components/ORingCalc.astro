@@ -116,6 +116,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
             <label>Hardness (Shore A)<input name="hard" type="number" min="50" max="95" step="5" value="70" /></label>
             <label>Joint opening under pressure (mm)<input name="open" type="number" min="0" step="any" value="0" /></label>
           </div>
+          <p class="hint">Extrusion limits: 70 to 90 Shore A. The minimum squeeze check gives the allowable joint opening.</p>
         </div>
       </details>
 
@@ -237,7 +238,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
     const val = (n: string) => { const f = form.elements.namedItem(n) as any; return f instanceof RadioNodeList ? f.value : f.value; };
-    const num = (n: string) => +val(n);
+    const num = (n: string) => (String(val(n)).trim() === '' ? NaN : +val(n)); // a blank field is missing, not 0
     const ctl = (n: string) => root.querySelector<HTMLInputElement>(`[name="${n}"]`)!;
     const custom = () => val('cs') === 'other';
     const arr = () => val('arr') as Arrangement;
@@ -292,24 +293,55 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
         eccentric: (field('ecc') as HTMLInputElement).checked && arr() !== 'face',
         tMin: num('tMin'), tMax: num('tMax'), tAssembly: 20,
         alphaE: num('ae') * 1e-6, alphaM: ALPHA[val('am')] ?? 12e-6, swell: num('sw') / 100, compressionSet: num('cset') / 100,
-        pressure: num('p'), hardness: num('hard'), opening: num('open'),
+        pressure: num('p'), hardness: num('hard'), opening: Math.max(0, num('open') || 0),
       };
+    }
+
+    // The required inputs for this seal type, with the names the message uses.
+    const required = (): [string, string][] => [
+      ...(custom() ? [['csX', 'section'], ['idX', 'inside diameter']] as [string, string][] : []),
+      ['csTol', 'section tolerance'], ['idTol', 'ID tolerance'],
+      ...(arr() === 'face'
+        ? [['grooveMin', 'groove depth min'], ['grooveMax', 'groove depth max'], ['gapMin', 'flange gap min'], ['gapMax', 'flange gap max']] as [string, string][]
+        : [['boreMin', 'bore min'], ['boreMax', 'bore max'], ['shaftMin', arr() === 'piston' ? 'plug min' : 'rod min'], ['shaftMax', arr() === 'piston' ? 'plug max' : 'rod max'], ['grooveMin', 'groove min'], ['grooveMax', 'groove max']] as [string, string][]),
+      ['wMin', 'groove width min'], ['wMax', 'groove width max'], ['p', 'pressure'], ['tMin', 'coldest'], ['tMax', 'hottest'], ['hard', 'hardness'],
+      ['ae', 'elastomer CTE'], ['sw', 'volume swell'], ['cset', 'compression set'],
+    ];
+    // Invalid input: name the fields, no numbers, no colours, no drawings.
+    function invalid(missing: string[]) {
+      last = null;
+      const head = root.querySelector<HTMLElement>('[data-head]')!;
+      head.className = 'or-head';
+      head.innerHTML = '<p class="v">No result: an input is missing</p><div><b>—</b><span>nominal squeeze</span></div><div><b>—</b><span>worst-case range</span></div><div><b>—</b><span>worst fill</span></div>';
+      root.querySelector('[data-chips]')!.innerHTML = '';
+      const p = root.querySelector<HTMLElement>('[data-chiptext]')!;
+      p.className = 'or-checktext bad'; p.textContent = `Fill in the ${missing.join(', ')}.`;
+      root.querySelector<SVGSVGElement>('[data-gland]')!.replaceChildren();
+      root.querySelector<SVGSVGElement>('[data-vsvg]')!.replaceChildren();
+      root.querySelector('[data-vhtml]')!.innerHTML = '';
+      root.querySelector('[data-gcap]')!.textContent = '';
+      root.querySelector('[data-vcap]')!.textContent = '';
     }
 
     function run() {
       labels();
+      const missing = required().filter(([n]) => !Number.isFinite(num(n))).map(([, l]) => l);
+      if (missing.length) { invalid(missing); return; }
       const i = inputs(), g = analyseGland(i);
       const cmp = data.compounds.find((c: any) => c.code === val('cmp')), med = val('med');
       const checks: [string, Status, string][] = [];
       const [nLo, nHi] = g.bands.nom, [wLo, wHi] = g.bands.wc, sqWorstMin = Math.min(g.sqMinEol, g.sqMinPressurised);
       checks.push(['Nominal squeeze', g.sqNom * 100 >= nLo && g.sqNom * 100 <= nHi ? 'ok' : 'warn', `${pct(g.sqNom)} against a ${nLo}–${nHi}% target for this duty.`]);
       checks.push(['Maximum squeeze', g.sqMax * 100 <= wHi ? 'ok' : 'bad', `${pct(g.sqMax)} with the largest ring in the tightest gland, hot and swollen. Above approximately ${wHi}% the ring is overstressed and the assembly force increases.`]);
-      checks.push(['Minimum squeeze', sqWorstMin * 100 >= wLo ? 'ok' : sqWorstMin > 0.05 ? 'warn' : 'bad', `${pct(g.sqMinCold)} with the smallest ring in the deepest gland at ${i.tMin} °C; ${pct(g.sqMinEol)} after ${num('cset')}% compression set${i.opening > 0 ? `; ${pct(g.sqMinPressurised)} when the joint opens ${i.opening} mm` : ''}. The minimum is ${wLo}%.`]);
+      // below the floor is a failure, the same as above the maximum
+      const allow = g.openingAllowable > 0 ? ` The joint can open ${g.openingAllowable.toFixed(3)} mm (${i.arrangement === 'face' ? 'axial' : 'radial'}) before the cold minimum after compression set reaches ${wLo}%.` : ` With the joint closed, the gland is already below ${wLo}%: it has no allowable opening.`;
+      checks.push(['Minimum squeeze', sqWorstMin * 100 >= wLo ? 'ok' : 'bad', `${pct(g.sqMinCold)} with the smallest ring in the deepest gland at ${i.tMin} °C; ${pct(g.sqMinEol)} after ${num('cset')}% compression set${i.opening > 0 ? `; ${pct(g.sqMinPressurised)} when the joint opens ${i.opening} mm` : ''}. The minimum is ${wLo}%.${allow}`]);
       checks.push(['Fill', g.fillMax <= 0.9 && g.fillNom >= 0.6 ? 'ok' : g.fillMax > 0.9 ? 'bad' : 'warn', `${pct(g.fillNom, 0)} nominal, ${pct(g.fillMax, 0)} worst case (hot, swollen, smallest groove). Over approximately 90% risks hydraulic lock; under approximately 60% the ring can roll.`]);
       if (i.arrangement === 'piston') checks.push(['Stretch', g.stretchMax <= 0.05 && g.rawStretchMin >= 0 ? 'ok' : g.rawStretchMin < 0 ? 'warn' : 'bad', `${pct(g.stretchMin)} to ${pct(g.stretchMax)} onto the groove root. Keep it between 0 and approximately 5% at every tolerance corner; stretch thins the section.`]);
       if (i.arrangement === 'rod') checks.push(['Ring OD', g.circCompression <= 0.03 ? 'ok' : 'warn', `Circumferential compression up to ${pct(Math.max(0, g.circCompression))}. Above approximately 3% the ring can buckle in the groove.`]);
       const buN = num('buN');
       if (buN > 0) checks.push(['Extrusion', 'ok', `${buN === 1 ? 'One back-up ring' : 'Two back-up rings'} fitted (the fill uses the width left for the O-ring). Diametral clearance up to ${g.clearancePressurised.toFixed(3)} mm: confirm it against the back-up ring maker's limit (ISO 3601-4).${buN === 1 ? ' Put it on the low-pressure side; use two if the pressure can reverse.' : ''}`]);
+      else if (i.hardness < 70) checks.push(['Extrusion', g.backupNeeded ? 'bad' : 'warn', `The extrusion table covers 70 to 90 Shore A. A ${i.hardness} Shore ring extrudes at a smaller gap than the 70 Shore value${g.extrusionLimit > 0 ? ` (approximately ${g.extrusionLimit.toFixed(2)} mm at ${i.pressure} MPa)` : ''}, and the diametral clearance is up to ${g.clearancePressurised.toFixed(3)} mm. Fit a back-up ring or use the maker's data.`]);
       else checks.push(['Extrusion', !g.backupNeeded ? 'ok' : 'bad', g.extrusionLimit === 0 ? `At ${i.pressure} MPa a ${i.hardness} Shore ring needs a back-up ring at any gap.` : `Diametral clearance up to ${g.clearancePressurised.toFixed(3)} mm against approximately ${g.extrusionLimit.toFixed(2)} mm for ${i.hardness} Shore at ${i.pressure} MPa. Make the fit tighter, use a harder ring, or fit a back-up ring on the low-pressure side.`]);
       const tOk = i.tMin >= cmp.tMin && i.tMax <= cmp.tMax;
       checks.push(['Temperature', tOk ? 'ok' : 'bad', `${cmp.code} is usually good for ${cmp.tMin} to ${cmp.tMax} °C; the service is ${i.tMin} to ${i.tMax} °C.`]);
@@ -440,9 +472,9 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
         const ymax = Math.max(0.4, ...pts.map((p) => p.hi)) * 1.05, ymin = Math.min(0, ...pts.map((p) => p.lo));
         const X = (v: number) => L + ((v - t0) / (t1 - t0)) * (W - L - Rr), Y = (v: number) => T + ((ymax - v) / (ymax - ymin)) * (H - T - B);
         el(svg, 'rect', { x: L, y: Y(g.bands.wc[1] / 100), width: W - L - Rr, height: Y(g.bands.wc[0] / 100) - Y(g.bands.wc[1] / 100), fill: 'var(--rd-ok)', 'fill-opacity': 0.12 });
-        for (let v = 0; v <= ymax + 1e-9; v += 0.1) { el(svg, 'line', { x1: L, x2: W - Rr, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }); el(svg, 'text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--rd-muted)' }, `${Math.round(v * 100)}%`); }
+        for (let v = 0, _k = 0; (v <= ymax + 1e-9) && _k < 2000; v += 0.1, _k++) { el(svg, 'line', { x1: L, x2: W - Rr, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }); el(svg, 'text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--rd-muted)' }, `${Math.round(v * 100)}%`); }
         const step = t1 - t0 > 120 ? 40 : 20;
-        for (let v = Math.ceil(t0 / step) * step; v <= t1; v += step) el(svg, 'text', { x: X(v), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, `${v}`);
+        for (let v = Math.ceil(t0 / step) * step, _k = 0; (v <= t1) && _k < 2000; v += step, _k++) el(svg, 'text', { x: X(v), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, `${v}`);
         const line = (key: 'lo' | 'hi', c: string) => el(svg, 'polyline', { points: pts.map((p) => `${X(p.T).toFixed(1)},${Y(p[key]).toFixed(1)}`).join(' '), fill: 'none', stroke: c, 'stroke-width': 2.2 });
         line('hi', 'var(--rd-accent)'); line('lo', 'var(--rd-blue)');
         const Tl = +ctl('liveT').value;
@@ -463,7 +495,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
         el(svg, 'line', { x1: X(floor), x2: X(floor), y1: T, y2: H - B, stroke: 'var(--rd-accent)', 'stroke-width': 2 });
         el(svg, 'line', { x1: X(g.sqMinEol), x2: X(g.sqMinEol), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-dasharray': '4 3' });
         const sp = (x1 - x0) > 0.2 ? 0.05 : 0.02;
-        for (let v = Math.ceil(x0 / sp) * sp; v <= x1; v += sp) el(svg, 'text', { x: X(v), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, `${Math.round(v * 100)}%`);
+        for (let v = Math.ceil(x0 / sp) * sp, _k = 0; (v <= x1) && _k < 2000; v += sp, _k++) el(svg, 'text', { x: X(v), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, `${Math.round(v * 100)}%`);
         el(svg, 'text', { x: L, y: 14, 'font-size': 11, fill: 'var(--rd-accent)' }, `limit ${g.bands.wc[0]}%`); el(svg, 'text', { x: L + 90, y: 14, 'font-size': 11, fill: 'var(--rd-ink)' }, `dashed: worst case ${pct(g.sqMinEol)}`);
         el(svg, 'text', { x: (L + W - Rr) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, `squeeze at ${i.tMin} °C after compression set`);
         cap.innerHTML = `${N.toLocaleString('en-GB')} simulated assemblies, each dimension normal across its limits: <b>${below > 0 ? `${pct(below, 2)} below ${g.bands.wc[0]}%` : `none below ${g.bands.wc[0]}%`}</b>, 3σ value ${pct(mc.quantile(0.00135))}. The worst case needs every dimension at its limit at once.`;
@@ -534,11 +566,16 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
     root.querySelector('[data-design]')!.addEventListener('click', () => {
       const i = inputs(), a = i.arrangement;
       const mating = a === 'piston' ? (i.bore.min + i.bore.max) / 2 : a === 'rod' ? (i.shaft.min + i.shaft.max) / 2 : num('dFaceD');
+      const clr = a === 'face' ? 2 * i.faceGap.max : i.bore.max - i.shaft.min;
+      if (![mating, clr, i.pressure, i.hardness].every(Number.isFinite) || !(num('dSq') > 0) || !(num('dFill') > 0)) {
+        root.querySelector('[data-design-hint]')!.textContent = `Fill in the target squeeze and fill, the pressure, the hardness and ${a === 'face' ? 'the groove OD or ID and the flange gap' : 'the bore and the plug or rod'} first.`;
+        return;
+      }
       const csSel = val('dCs'), csUse = csSel === 'auto' ? (mating < 20 ? 1.78 : mating < 50 ? 2.62 : mating < 120 ? 3.53 : mating < 300 ? 5.33 : 6.99) : +csSel;
       const bu = val('dBu');
       const d = designGland({
         arrangement: a, duty: i.duty, mating, pressureInside: val('dSide') !== 'out', pressure: i.pressure, hardness: i.hardness,
-        clearance: a === 'face' ? 2 * i.faceGap.max : i.bore.max - i.shaft.min, squeeze: num('dSq') / 100, fill: num('dFill') / 100,
+        clearance: clr, squeeze: num('dSq') / 100, fill: num('dFill') / 100,
         cs: csUse, ids: idsFor(csUse), backups: bu === 'auto' ? undefined : +bu,
       });
       field('cs').value = String(d.cs);

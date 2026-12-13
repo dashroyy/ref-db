@@ -85,8 +85,12 @@ export function holeDeviations(d: number, letter: string, grade: number) {
   const delta = d <= 3 || grade < 2 ? 0 : t - itValue(d, grade - 1);
   let ES: number;
   if (letter === 'K') ES = grade <= 8 ? -(EI_SHAFT.k[step(MAIN, d)]) + delta : 0;
-  else if (letter === 'M') ES = -EI_SHAFT.m[step(MAIN, d)] + (grade <= 8 ? delta : 0);
-  else if (letter === 'N') ES = grade <= 8 ? -EI_SHAFT.n[step(MAIN, d)] + delta : 0;
+  else if (letter === 'M') {
+    ES = -EI_SHAFT.m[step(MAIN, d)] + (grade <= 8 ? delta : 0);
+    if (grade === 6 && d > 250 && d <= 315) ES = -9; // ISO 286-1 Table 3 special case: M6 over 250 to 315 mm, ES = −9 µm
+  }
+  // N above IT8: ES = 0, except up to 3 mm, where ISO 286-1 Table 3 gives −4 µm for every grade
+  else if (letter === 'N') ES = grade <= 8 ? -EI_SHAFT.n[step(MAIN, d)] + delta : d <= 3 ? -4 : 0;
   else if (letter === 'P') ES = -EI_SHAFT.p[step(MAIN, d)] + (grade <= 7 ? delta : 0);
   else if (letter === 'R' || letter === 'S') ES = -EI_FINE[lower][step(FINE, d)] + (grade <= 7 ? delta : 0);
   else throw new RangeError(`hole letter ${letter} not tabulated`);

@@ -55,6 +55,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
       <dl class="readouts">
         <div class="readout primary" data-cls="v"><dt>Verdict</dt><dd data-r="v">—</dd></div>
         <div class="readout" data-cls="ratio"><dt>Stable length ÷ breakthrough length</dt><dd data-r="ratio">—</dd></div>
+        <div class="readout"><dt>Least K<sub>IC</sub> for leak before break</dt><dd data-r="kmin">—</dd></div>
       </dl>
       <p class="pv-sub">The through crack</p>
       <dl class="readouts">
@@ -86,7 +87,8 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
   <div class="calc-foot">
     Linear-elastic screening with a plastic-collapse check on flow stress = (yield + UTS)/2. Newman–Raju surface-crack
     solution (fitted to a/t ≤ 0.8 and a/c ≤ 1; extrapolated beyond), Paris growth at the deepest and surface points,
-    Folias bulging for the through crack. A released leak-before-break case uses tearing resistance, measured toughness
+    Folias bulging for the through crack. The least K<sub>IC</sub> holds the wall, the stress, the flaw and the growth
+    law, and changes only the toughness. A released leak-before-break case uses tearing resistance, measured toughness
     at temperature and orientation, and a demonstrated way of detecting the leak.
   </div>
   <script type="application/json" data-mats set:html={JSON.stringify(MATS)}></script>
@@ -110,8 +112,8 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
 </style>
 
 <script>
-  import { growToBreakthrough, throughFailStress } from '../lib/lbb';
-  import { PARIS_CLASSES } from '../lib/proof';
+  import { growToBreakthrough, throughFailStress, minToughnessForLeak } from '../lib/lbb';
+  import { PARIS_CLASSES, parisClassFor } from '../lib/proof';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -130,7 +132,8 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
       if (text !== undefined) e.textContent = text;
       return e;
     };
-    const parisFor = (m: { fam: string; u: number }) => (m.fam === 'steel' ? (m.u > 1100 ? 'mart' : 'fp') : m.fam === 'ss' ? (m.u > 900 ? 'mart' : 'aus') : m.fam === 'ni' ? 'aus' : m.fam);
+    // Growth class by microstructure (quenched-and-tempered steels are martensitic at any strength), not by UTS.
+    const parisFor = (m: { fam: string; name: string }) => parisClassFor({ family: m.fam, name: m.name });
     const applyMat = () => {
       const m = MATS[field('m').value];
       field('k').value = String(m.kic); field('y').value = String(m.y); field('u').value = String(m.u);
@@ -144,8 +147,27 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
       const p = PARIS_CLASSES.find((x) => x.key === field('paris').value)!;
       const notes = root.querySelector('[data-notes]')!;
       const i = { sigma: (num('p') * R) / t, rangeFraction: num('rf'), a0: num('a0'), ac0: num('ac'), t, R, kic, flow, C: p.C, m: p.m };
-      if (!(t > 0 && R > t && kic > 0 && flow > 0 && i.sigma > 0 && i.a0 > 0 && i.a0 < t && i.ac0 > 0 && i.ac0 <= 1)) {
-        notes.innerHTML = '<li class="bad">Check the inputs: the starting flaw must be shallower than the wall, and a/c between 0.1 and 1.</li>';
+      // Invalid input, or a wall that yields without a crack: blank every result and badge, and clear the charts.
+      const clearAll = (msg: string) => {
+        root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => (e.textContent = '—'));
+        cls('v', ''); cls('ratio', '');
+        root.querySelectorAll<SVGSVGElement>('[data-wall], [data-fail]').forEach((s) => s.replaceChildren());
+        notes.innerHTML = `<li class="bad">${msg}</li>`;
+      };
+      const yld = num('y');
+      const bad = !(t > 0 && R > t && num('p') > 0 && kic > 0 && yld > 0 && num('u') > 0) ? 'Enter the diameter, the wall, the MEOP, the toughness, the yield and the UTS.'
+        : !(i.a0 > 0 && i.a0 < t) ? 'The starting flaw must be deeper than zero and shallower than the wall.'
+        : !(i.ac0 >= 0.1 && i.ac0 <= 1) ? 'The flaw shape a/c must be between 0.1 and 1.'
+        : !(i.rangeFraction > 0 && i.rangeFraction <= 1) ? 'Enter the stress range per cycle (0.05 to 1 times MEOP).'
+        : null;
+      // Cancel a comparison that a valid input before this one scheduled, so that it cannot write over the hint.
+      if (bad) { clearTimeout(cmpTimer); clearAll(bad); root.querySelector('[data-cmp]')!.innerHTML = `<p class="hint">${bad}</p>`; return; }
+      if (i.sigma >= yld) {
+        clearAll(`The hoop stress at MEOP (${f(i.sigma, 0)} MPa) is above yield (${f(yld, 0)} MPa). The wall fails without a crack. Size the wall on the case-sizing page first.`);
+        r('v').textContent = 'Wall yields at MEOP'; cls('v', 'bad');
+        r('s').innerHTML = `${f(i.sigma, 0)} <small>MPa</small>`;
+        clearTimeout(cmpTimer);
+        cmpTimer = window.setTimeout(() => compare(i), 250);
         return;
       }
       const g = growToBreakthrough(i);
@@ -161,6 +183,9 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
       r('s').innerHTML = `${f(i.sigma, 0)} <small>MPa</small>`;
       r('lig').innerHTML = g.outcome === 'runs' ? 'runs along the wall' : `${g.ligament === 'growth' ? 'grows through' : g.ligament === 'fracture' ? 'fractures' : 'collapses'} <small>at a/t ${f(g.a / t, 2)}</small>`;
       r('n').textContent = cyc(g.N);
+      // The toughness to specify on the drawing for a leak first, with everything else held.
+      const kMin = minToughnessForLeak(i);
+      r('kmin').innerHTML = Number.isFinite(kMin) ? `${f(kMin, 0)} <small>MPa√m · this alloy ${f(kic, 0)}</small>` : '<small>none up to 1000 MPa√m: plastic collapse limits the through crack</small>';
 
       const out: [string, string][] = [];
       if (g.outcome === 'runs')
@@ -238,13 +263,13 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
       const X = (c: number) => L + (c / cMax) * (W - L - R);
       const Y = (s: number) => H - B - (Math.min(s, yMax) / yMax) * (H - T - B);
       const sy = yMax > 1500 ? 500 : yMax > 600 ? 200 : 100;
-      for (let s = 0; s <= yMax; s += sy) {
+      for (let s = 0, _k = 0; (s <= yMax) && _k < 2000; s += sy, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(s), y2: Y(s), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(s) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(s)));
       }
       const nice = (m: number) => { const e = 10 ** Math.floor(Math.log10(m)); return [1, 2, 5, 10].map((k) => k * e).find((s) => m / s <= 6)!; };
       const sx = nice(2 * cMax);
-      for (let L2 = 0; L2 <= 2 * cMax + 1e-9; L2 += sx) {
+      for (let L2 = 0, _k = 0; (L2 <= 2 * cMax + 1e-9) && _k < 2000; L2 += sx, _k++) {
         svg.append(el('line', { x1: X(L2 / 2), x2: X(L2 / 2), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(L2 / 2), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+L2.toFixed(2))));
       }

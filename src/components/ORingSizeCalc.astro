@@ -23,9 +23,10 @@ import { SERIES } from '../lib/oringdb';
         <div class="row2">
           <label>Arrangement<select name="arr"><option value="piston">Piston: ring stretched onto a groove root</option><option value="rod">Rod: ring at or under the rod</option></select></label>
           <label data-dlab>Groove root ⌀ (mm)<input name="d" type="number" min="1" step="any" value="141.5" /></label>
+          <label>Gland depth (mm)<input name="gd" type="number" min="0" step="any" placeholder="optional" /></label>
           <label>Section (mm)<select name="cs"><option value="1.78">1.78</option><option value="2.62">2.62</option><option value="3.53">3.53</option><option value="5.33" selected>5.33</option><option value="6.99">6.99</option><option value="1.6">1.6 (BS 4518)</option><option value="2.4">2.4 (BS 4518)</option><option value="3">3.0 (BS 4518)</option><option value="5.7">5.7 (BS 4518)</option><option value="8.4">8.4 (BS 4518)</option></select></label>
         </div>
-        <p class="hint">Piston: stretch 0–8% at nominal size. Rod: the ID 0–5% under the rod. The table gives the stretch at the tolerance limits of the ring.</p>
+        <p class="hint">Piston: stretch 0–8% at nominal size. Rod: the ID 0–5% under the rod. The table gives the stretch at the tolerance limits of the ring. Enter the radial gland depth to add the nominal squeeze of each ring after stretch; the O-ring calculator gives the worst case.</p>
       </fieldset>
     </form>
     <div class="os-out">
@@ -64,6 +65,7 @@ import { SERIES } from '../lib/oringdb';
 
 <script>
   import { AS568, BS4518, ORINGS, SERIES, ring, ringsForGroove, ringLimits, type Ring } from '../lib/oringdb';
+  import { stretchedCs, squeezeBands } from '../lib/oring';
 
   const COL: Record<string, string> = { '1.78': 'var(--rd-blue)', '2.62': 'var(--rd-ok)', '3.53': 'var(--rd-warn)', '5.33': 'var(--rd-accent)', '6.99': 'var(--rd-ink)' };
 
@@ -122,17 +124,23 @@ import { SERIES } from '../lib/oringdb';
       const fits = d > 0 ? ringsForGroove(cs, arr, d) : [];
       if (fits.length && !fits.some((x) => x.r.dash === picked)) picked = (arr === 'piston' ? fits.reduce((b, x) => (Math.abs(x.stretch - 0.03) < Math.abs(b.stretch - 0.03) ? x : b)) : fits[fits.length - 1]).r.dash;
       const pc = (v: number) => `${(v * 100).toFixed(1)}%`;
-      $('[data-table]').innerHTML = fits.length ? `<table class="os-table"><thead><tr><th>Size</th><th>ID mm</th><th>± mm</th><th>${arr === 'piston' ? 'Stretch' : 'ID under rod'}, nominal</th><th>at ID min</th><th>at ID max</th></tr></thead><tbody>${fits.map(({ r, stretch }) => {
+      // optional gland depth: nominal squeeze of each ring after its stretch thins the section (constant volume)
+      const gdRaw = val('gd').trim(), gd = gdRaw === '' ? NaN : +gdRaw, sqOn = gd > 0, band = squeezeBands(arr, 'static');
+      const sqCl = (v: number) => (v * 100 >= band.nom[0] && v * 100 <= band.nom[1] ? 'ok' : v * 100 < band.wc[0] || v * 100 > band.wc[1] ? 'bad' : '');
+      $('[data-table]').innerHTML = fits.length ? `<table class="os-table"><thead><tr><th>Size</th><th>ID mm</th><th>± mm</th><th>${arr === 'piston' ? 'Stretch' : 'ID under rod'}, nominal</th><th>at ID min</th><th>at ID max</th>${sqOn ? `<th>Squeeze at ${gd} mm</th>` : ''}</tr></thead><tbody>${fits.map(({ r, stretch }) => {
         const lo = (d - (r.id + r.idTol)) / (r.id + r.idTol), hi = (d - (r.id - r.idTol)) / (r.id - r.idTol);
         const cl = (v: number) => (arr === 'piston' ? (v < 0 ? 'bad' : v > 0.05 ? 'bad' : 'ok') : v < 0 ? 'bad' : 'ok');
-        return `<tr data-dash="${r.dash}" class="${r.dash === picked ? 'sel' : ''}"><td>${r.dash}</td><td>${r.id.toFixed(2)}</td><td>${r.idTol.toFixed(2)}</td><td class="${cl(stretch)}">${pc(stretch)}</td><td class="${cl(lo)}">${pc(lo)}</td><td class="${cl(hi)}">${pc(hi)}</td></tr>`;
+        const c = stretchedCs(r.cs, stretch), sq = (c - gd) / c;
+        return `<tr data-dash="${r.dash}" class="${r.dash === picked ? 'sel' : ''}"><td>${r.dash}</td><td>${r.id.toFixed(2)}</td><td>${r.idTol.toFixed(2)}</td><td class="${cl(stretch)}">${pc(stretch)}</td><td class="${cl(lo)}">${pc(lo)}</td><td class="${cl(hi)}">${pc(hi)}</td>${sqOn ? `<td class="${sqCl(sq)}">${pc(sq)}</td>` : ''}</tr>`;
       }).join('')}</tbody></table>` : '<p class="hint" style="padding:0.6rem">No stock ring of this section fits. Change the section or the diameter, or use a non-standard ring.</p>';
       const r = ring(picked);
       if (r && fits.some((x) => x.r.dash === picked)) card(r); else $('[data-out]').innerHTML = '';
       chart(fits.some((x) => x.r.dash === picked) ? r : undefined);
-      $('[data-notes]').innerHTML = arr === 'piston'
+      const gdNote = gdRaw !== '' && !sqOn ? '<li class="bad">Enter the gland depth as more than zero, or clear it.</li>'
+        : sqOn ? `<li>Squeeze: the section after stretch against the ${gd} mm gland depth, at nominal sizes. Green is the ${band.nom[0]}–${band.nom[1]}% static target; red is outside ${band.wc[0]}–${band.wc[1]}%.</li>` : '';
+      $('[data-notes]').innerHTML = gdNote + (arr === 'piston'
         ? '<li>Aim for 1–5% stretch at nominal. A ring that can be loose at its largest ID (negative stretch) can roll or be pinched on assembly; above about 5%, the section thins and the life falls.</li><li>The O-ring calculator above uses the same library: its ID list and ID tolerance come from here.</li>'
-        : '<li>A rod ring sits at or slightly under the rod: its ID up to about 5% smaller. A ring larger than the rod is loose in its groove.</li>';
+        : '<li>A rod ring sits at or slightly under the rod: its ID up to about 5% smaller. A ring larger than the rod is loose in its groove.</li>');
     }
 
     const run = () => (mode === 'find' ? runFind() : runGroove());

@@ -45,3 +45,19 @@ test('demonstration: 29 of 29, 45 of 46, 59 of 61', () => {
   assert.equal(minTrials(0.9, 0.95, 0), 29); assert.equal(minTrials(0.9, 0.95, 1), 46); assert.equal(minTrials(0.9, 0.95, 2), 61);
   close(binomTail(46, 45, podLowerBound(46, 45, 0.95)), 0.05, 1e-6, 'the bound is where the tail equals 1 − confidence');
 });
+
+test('a fibre composite gets no metal crack screen and no method passes', () => {
+  const c = screen({ ...d6ac, mat: 'comp' });
+  assert.ok(Number.isNaN(c.aCrit), 'no single critical crack in a composite');
+  assert.ok(c.rows.every((r) => !r.ok), 'no OK badge from an LEFM screen on a composite');
+  assert.deepEqual(c.rows.filter((r) => r.usable).map((r) => r.key), ['ut', 'rt']);
+});
+
+test('surface inspected: an inner surface with no access leaves only the volume methods (page step 3)', () => {
+  const blind = screen({ ...d6ac, access: 'blind' });
+  assert.deepEqual(blind.rows.filter((r) => r.usable).map((r) => r.key), ['ut', 'rt']);
+  assert.ok(blind.rows.filter((r) => ['pt', 'mt', 'et'].includes(r.key)).every((r) => !r.reachOk && !r.ok));
+  close(blind.rows.find((r) => r.key === 'ut')!.ratio, 1.15, 0.005); // only UT clears it, 1.15 times smaller than critical
+  const inner = screen({ ...d6ac, access: 'inner' });
+  assert.deepEqual(inner.rows.filter((r) => r.ok).map((r) => r.key), screen(d6ac).rows.filter((r) => r.ok).map((r) => r.key));
+});

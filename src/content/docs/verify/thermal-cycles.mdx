@@ -67,8 +67,8 @@ $$
   With one $\Delta T$ for both, this is the cool-down strain of the
   [grain page](../../motor/propellant-grain/#cool-down-why-the-bore-cracks).
 - **A small grain feels the day; a large one feels only the season.** The area weighting puts most of the web near the
-  case, where the daily cycle is strongest. The bore of the 300 mm grain feels 71% of a daily cycle; that of a 3 m
-  grain only 12%, and 10 hours late. Both feel almost all of the seasonal cycle.
+  case, where the daily cycle is strongest. The bore of the 300 mm grain feels 71% of a daily cycle; that of a 3 m grain
+  (1 m bore, 6 mm of insulation) only 12%, and 10 hours late. Both feel almost all of the seasonal cycle.
 - **The bond feels the day in full.** The propellant next to the case follows the air, so the bond and the grain ends
   see the daily cycle even in a large motor.
 - **A fast cycle still moves the case.** When the case warms before the grain, it stretches the grain: the case term
@@ -130,7 +130,8 @@ $$
 **Into the grain** solves the periodic conduction through the insulation and the propellant for a daily and a seasonal
 cycle, and gives the strains at the bore. **Damage over the years** counts the days by Miner's rule, adds other events,
 and gives the life and the strength left for the ignition. The cyclic data and the allowed damage start blank: enter
-your own, or push **Load worked example**.
+your own, or push **Load worked example**. For a cold soak, enter its temperature: the tool calculates the strain at
+the bore of this grain. For an event that is not a soak, enter its strain.
 
 ## Worked example: the 300 mm grain in a cold depot
 
@@ -154,8 +155,8 @@ cool-down), an exponent of 8, and an allowed damage of 0.5. Push **Load worked e
    5.5% lower after the ten years.
 6. **A temperate depot** (15 °C, ±10 K and ±6 K) peaks at 6.17%, 31% lower. In ten years its cycles use 0.0185 of the
    life: 19 times less. With the same cold soaks, the total is 0.036, and the soaks do half of it.
-7. **A 3 m grain** in the same cold depot feels only 12% of the daily cycle at its bore. Its cycles use 0.0205 of the
-   life each year, against 0.0345 for the 300 mm grain.
+7. **A 3 m grain** (1 m bore, 6 mm of insulation) in the same cold depot feels only 12% of the daily cycle at its bore.
+   Its cycles use 0.0205 of the life each year, against 0.0345 for the 300 mm grain.
 
 <Aside type="tip" title="What the example shows">
   The cycles of a cold depot use a third of this grain's life in ten years, most of it in the cold months. The strain,

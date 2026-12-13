@@ -23,8 +23,9 @@ const TABS = [{ key: 'bonus', name: 'Bonus tolerance' }, { key: 'fast', name: 'F
           <label>Actual size (mm)<input name="b_act" type="number" step="any" value="11.15" /></label>
           <label>Measured Δx (mm)<input name="b_dx" type="number" step="any" value="0.18" /></label>
           <label>Measured Δy (mm)<input name="b_dy" type="number" step="any" value="0.21" /></label>
+          <label>Mating part boundary ⌀ (mm)<input name="b_mate" type="number" min="0" step="any" value="" placeholder="optional" autocomplete="off" /></label>
         </div>
-        <p class="hint">Δx and Δy: the measured axis from its true position, in the datum reference frame.</p>
+        <p class="hint">Δx and Δy: the measured axis from its true position, in the datum reference frame. Mating part: for a hole, the largest bolt that floats, or the virtual condition of a located pin. For a pin, the virtual condition of the mating hole.</p>
       </fieldset>
 
       <fieldset data-panel="fast" hidden>
@@ -66,7 +67,8 @@ const TABS = [{ key: 'bonus', name: 'Bonus tolerance' }, { key: 'fast', name: 'F
     </div>
   </div>
   <div class="calc-foot">
-    ASME Y14.5 conventions. Bonus tolerance and virtual condition for an MMC- or LMC-modified feature of size; fastener
+    ASME Y14.5 conventions. Bonus tolerance and virtual condition for an MMC- or LMC-modified feature of size, and the
+    worst-case assembly margin when you enter a mating part; fastener
     formulas from the standard's appendix; gland depth over every combination of limits, with squeeze from the ring section
     alone.
   </div>
@@ -115,14 +117,14 @@ const TABS = [{ key: 'bonus', name: 'Bonus tolerance' }, { key: 'fast', name: 'F
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (v: number) => L + ((v - o.x0) / (o.x1 - o.x0)) * (W - L - R), Y = (v: number) => T + ((o.y1 - v) / (o.y1 - o.y0)) * (H - T - B);
       let sx = nice(o.x1 - o.x0);
-      while ((o.x1 - o.x0) / sx > (W - L - R) / 46) sx *= 2; // keep tick labels apart on narrow charts
+      while (sx > 0 && (o.x1 - o.x0) / sx > (W - L - R) / 46) sx *= 2; // keep tick labels apart on narrow charts
       const sy = nice(o.y1 - o.y0), dp = (s: number) => (s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : 3);
       const z = (v: number) => (Math.abs(v) < 1e-12 ? 0 : v), xFirst = Math.ceil(o.x0 / sx - 1e-9) * sx;
-      for (let v = xFirst; v <= o.x1 + 1e-9; v += sx) {
+      for (let v = xFirst, _k = 0; (v <= o.x1 + 1e-9) && _k < 2000; v += sx, _k++) {
         el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' });
         el('text', { x: X(v), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, f(z(v), dp(sx)));
       }
-      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy; v <= o.y1 + 1e-9; v += sy) {
+      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy, _k = 0; (v <= o.y1 + 1e-9) && _k < 2000; v += sy, _k++) {
         if (o.noY || (Math.abs(v - o.y0) < 1e-9 && Math.abs(xFirst - o.x0) < 1e-9)) continue;
         el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(z(v), dp(sy)));
       }
@@ -145,8 +147,12 @@ const TABS = [{ key: 'bonus', name: 'Bonus tolerance' }, { key: 'fast', name: 'F
     // ---- bonus tolerance ----
     function runBonus(rows: Row[], notes: [string, string][]) {
       const kind = field('b_kind').value as FeatureKind, mod = field('b_mod').value as Modifier;
-      const lo = num('b_min'), hi = num('b_max'), tol = num('b_tol'), act = num('b_act'), dx = num('b_dx'), dy = num('b_dy');
-      if (!(hi > lo && tol >= 0 && Number.isFinite(act))) { notes.push(['bad', 'Enter size limits (largest above smallest), a tolerance and the actual size.']); return null; }
+      const lo = num('b_min'), hi = num('b_max'), tol = num('b_tol'), act = num('b_act'), dx = num('b_dx'), dy = num('b_dy'), mate = num('b_mate');
+      if (!(hi > lo && tol >= 0 && Number.isFinite(act))) {
+        notes.push(['bad', 'Enter size limits (largest above smallest), a tolerance and the actual size.']);
+        rows.push(...['Allowed position tolerance', 'Virtual condition', 'Resultant condition'].map((dt) => ({ dt, dd: '—' })));
+        return null;
+      }
       const r = featureOfSize(kind, lo, hi, tol, mod, act);
       const measured = Number.isFinite(dx) && Number.isFinite(dy) ? positionFromXY(dx, dy) : NaN;
       rows.push({ dt: 'Allowed position tolerance', dd: `⌀${f(r.allowed)} <small>${r.inLimits ? `stated ⌀${f(tol)} + bonus ${f(r.bonus)} at ⌀${f(act)}` : `the size ⌀${f(act)} is outside its limits: the feature is rejected on size`}</small>`, primary: true, cls: r.inLimits ? '' : 'bad' });
@@ -154,10 +160,25 @@ const TABS = [{ key: 'bonus', name: 'Bonus tolerance' }, { key: 'fast', name: 'F
         const ok = r.inLimits && measured <= r.allowed + 1e-12;
         rows.push({ dt: 'Measured position', dd: `⌀${f(measured)} <small>2√(Δx² + Δy²) · ${ok ? 'conforms' : 'does not conform'}${ok && measured > tol ? ': only because of the bonus' : ''}</small>`, cls: ok ? 'ok' : 'bad' });
       }
+      // at LMC the virtual condition is the boundary on the wall side (outside a hole, inside a pin): it is measured, not
+      // gauged, and the resultant condition is then the boundary that a mating part must clear (ASME Y14.5)
+      const vcText = mod === 'RFS' ? 'the boundary at MMC; without a modifier no fixed gauge can check it'
+        : mod === 'LMC' ? `the worst-case boundary that protects the wall or edge distance (${kind === 'hole' ? 'outside the hole' : 'inside the pin'}). Check it by measurement, not with a functional gauge`
+        : `the worst-case boundary: a functional gauge ${kind === 'hole' ? 'pin' : 'ring'} of this size`;
+      const rcText = mod === 'LMC' ? `the opposite extreme: the ${kind === 'hole' ? 'smallest free space in the hole' : 'largest envelope of the pin'}, which a mating part must clear`
+        : 'the opposite extreme: what wall thickness and edge distance must allow for';
       rows.push(
-        { dt: 'Virtual condition', dd: `⌀${f(r.virtual)} <small>${mod === 'RFS' ? 'the boundary at MMC; without a modifier no fixed gauge can check it' : `the worst-case boundary: a functional gauge ${kind === 'hole' ? 'pin' : 'ring'} of this size`}</small>` },
-        { dt: 'Resultant condition', dd: `⌀${f(r.resultant)} <small>the opposite extreme: what wall thickness and edge distance must allow for</small>` },
+        { dt: 'Virtual condition', dd: `⌀${f(r.virtual)} <small>${vcText}</small>` },
+        { dt: 'Resultant condition', dd: `⌀${f(r.resultant)} <small>${rcText}</small>` },
       );
+      if (Number.isFinite(mate)) {
+        if (!(mate > 0)) { notes.push(['bad', 'Enter a Mating part boundary above zero, or leave it blank.']); rows.push({ dt: 'Assembly margin', dd: '—' }); }
+        else {
+          // the boundary that the mating part meets: inside a hole (outside a pin) at the worst case
+          const bound = mod === 'LMC' ? r.resultant : r.virtual, margin = kind === 'hole' ? bound - mate : mate - bound, fits = margin >= -1e-12;
+          rows.push({ dt: 'Assembly margin', dd: `${f(margin)} mm <small>${kind === 'hole' ? `boundary ⌀${f(bound)} − mating part ⌀${f(mate)}` : `mating hole ⌀${f(mate)} − boundary ⌀${f(bound)}`} · ${fits ? 'assembles at the worst case' : 'can fail to assemble'}</small>`, cls: fits ? 'ok' : 'bad' });
+        }
+      }
       if (mod === 'MMC') notes.push(['', `At MMC the feature fits with the least clearance, so it gets the least tolerance. As it departs towards LMC the clearance grows, and so may the position error: up to ⌀${f(r.maxAllowed)} at LMC, with the mating part still assembling.`]);
       if (mod === 'RFS') notes.push(['', 'Regardless of feature size: the tolerance never grows. Use it where the feature locates something precisely, not just clears it.']);
       if (mod === 'LMC') notes.push(['', 'LMC protects a minimum wall or edge distance: the bonus grows as the feature moves towards MMC, where there is more material.']);
@@ -179,8 +200,14 @@ const TABS = [{ key: 'bonus', name: 'Bonus tolerance' }, { key: 'fast', name: 'F
 
     // ---- fasteners ----
     function runFast(rows: Row[], notes: [string, string][]) {
-      const type = field('f_type').value, F = num('f_F'), H = num('f_H'), t1 = num('f_t1'), P = num('f_P') || 0, D = num('f_D');
-      if (!(H > F && F > 0)) { notes.push(['bad', 'The clearance hole at MMC must be larger than the fastener.']); return null; }
+      const type = field('f_type').value, F = num('f_F'), H = num('f_H'), t1 = num('f_t1'), P = num('f_P'), D = num('f_D');
+      if (!(H > F && F > 0)) { notes.push(['bad', 'The clearance hole at MMC must be larger than the fastener.']); rows.push({ dt: type === 'floating' ? 'Each part' : 'Shared between the parts', dd: '—' }); return null; }
+      if (type !== 'floating' && !(P > 0 && D > 0)) {
+        const miss = [!(P > 0) && 'Projection: clamped part', !(D > 0) && 'Thread engagement, least'].filter(Boolean).join(' and ');
+        notes.push(['bad', `Enter a value above zero in ${miss}.`]);
+        rows.push(...['Shared between the parts', 'Threaded holes, projected zone', 'Without a projected zone'].map((dt) => ({ dt, dd: '—' })));
+        return null;
+      }
       let segs: { name: string; parts: [string, number, string][] }[] = [];
       if (type === 'floating') {
         const T = floatingTolerance(H, F);

@@ -39,3 +39,10 @@ test('the thrust stand and the uncertainty', () => {
   assert.ok(rampOvershoot(160, 0.12) < 0.01);
   close(rss(0.3, 0.4), 0.5, 1e-12);
 });
+
+test('the synthetic firing refuses a throat that runs away', () => {
+  // n 0.9 with the erosion exponent 0.8: k = 2(0.8 − 0.9)/0.1 = −2, so k + 1 = −1 and the closed form ends when
+  // 1 − 2·e0·tb0/d0 reaches zero (tb0 = 3.49 s here, so at e0 above 6.5 mm/s). At 20 mm/s it is −2.06: no numbers.
+  assert.throws(() => syntheticFiring({ ...EXAMPLE_FIRING, n: 0.9, erosion: 20 }), /runs away/);
+  assert.doesNotThrow(() => syntheticFiring(EXAMPLE_FIRING));
+});

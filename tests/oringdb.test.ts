@@ -43,3 +43,13 @@ test('BS 4518 metric sizes: ID tolerance by size range, section tolerance by sec
   assert.equal(tol(53, 3.0), 0.4, 'a non-stock metric ID takes the BS 4518 range value');
   assert.equal(tol(139.07, 5.33), 0.94, 'a stock AS568 ID takes its own value');
 });
+
+test('AS568-102 ID tolerance is ±0.005 in, like the rest of the small 2.62 mm sizes', () => {
+  // SAE AS568 (and Parker ORD 5700 size table): -102 is 0.049 ± 0.005 in ID × 0.103 ± 0.003 in section.
+  const r = ring('-102')!;
+  assert.deepEqual([r.idIn, r.idTolIn, r.csIn, r.csTolIn], [0.049, 0.005, 0.103, 0.003]);
+  assert.equal(r.idTol, 0.13);
+  // only -001 to -003 carry ±0.004 in
+  for (const d of ['-001', '-002', '-003']) assert.equal(ring(d)!.idTolIn, 0.004, d);
+  for (const r2 of ringsFor(2.62).slice(0, 10)) assert.ok(r2.idTolIn >= 0.005, r2.dash);
+});

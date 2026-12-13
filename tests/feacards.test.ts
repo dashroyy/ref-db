@@ -65,9 +65,13 @@ test('thermal expansion: secant from instantaneous, and re-referencing', () => {
 });
 
 import { estimatedSN } from '../src/lib/feacards.ts';
-test('estimated S-N curve: through 0.9 Rm at 10³ and the Marin-corrected endurance at the knee', () => {
+test('estimated S-N curve: through f·Rm at 10³ and the Marin-corrected endurance at the knee', () => {
   const s = estimatedSN('steel', 1000, { surface: 'ground', load: 'bending', dMm: 7.62, reliability: '50' });
-  assert.ok(Math.abs(s.S(1e3) - 900) < 1e-9);
+  // Shigley 10th ed. Fig. 6-18 fit at 1000 MPa = 145.04 kpsi: f = 1.06 − 2.8e-3·145.04 + 6.9e-6·145.04² = 0.7990
+  assert.ok(Math.abs(s.S(1e3) - 799.0) < 0.1, `${s.S(1e3)}`);
+  assert.ok(Math.abs(s.f3 - 0.799) < 0.001);
+  // axial loading starts the line at 0.75 Rm (Juvinall; Norton)
+  assert.ok(Math.abs(estimatedSN('steel', 1000, { surface: 'ground', load: 'axial', dMm: 7.62, reliability: '50' }).S(1e3) - 750) < 1e-9);
   assert.ok(Math.abs(s.S(1e6) - s.se) < 1e-9);
   assert.ok(Math.abs(s.se - 500 * s.factors.ka * s.factors.kb) < 1e-9, 'Se = Se′ × ka × kb (kc, kd, ke = 1)');
   assert.equal(s.S(1e8), s.se, 'steel has an endurance limit');

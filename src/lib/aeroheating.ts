@@ -34,6 +34,9 @@ export function aeroHeating(i: { mach: number; hKm: number; x: number; Tw: numbe
   const atm = atmosphere(i.hKm), lam = !!i.laminar;
   const u = i.mach * atm.a;
   const r = recoveryFactor(lam);
+  // No flow (Mach 0 or less): no forced convection. h = 0 makes the surface adiabatic in the conduction solver, which
+  // is the upper bound for soak-back. Without this, Re = 0 gives St = ∞ and h = NaN.
+  if (!(u > 0)) return { ...atm, u: 0, Tr: atm.T, T0: atm.T, Ts: atm.T + 0.5 * (i.Tw - atm.T), Re: 0, St: 0, h: 0, q: 0, r };
   const Tr = atm.T * (1 + r * ((GAMMA - 1) / 2) * i.mach * i.mach);
   const T0 = atm.T * (1 + ((GAMMA - 1) / 2) * i.mach * i.mach);
   const Ts = atm.T + 0.5 * (i.Tw - atm.T) + 0.22 * (Tr - atm.T);

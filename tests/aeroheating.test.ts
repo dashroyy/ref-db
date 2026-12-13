@@ -45,3 +45,25 @@ test('a bare carbon case overheats; the insulation that is needed holds it at th
   close(w.maxCase, 120, 0.5);
   assert.ok(tpsNeeded({ phases, x: 1.5, wall: { mat: cfrp, thickness: 1.196e-3 }, t0: 50, tpsMat: cork, limit: 120 })! > t, 'a hot start needs more');
 });
+
+// Mach 0 (a still after-phase): there is no forced convection. Before the fix, Re = 0 gave St = ∞ and h = NaN, and the
+// phase dropped out of the peak and the sizing. With h = 0 the surface is insulated, so the stack keeps its heat
+// (energy balance: the heat-capacity mean does not change) and the case soaks up to that mean.
+test('Mach 0 gives no convection, and a still after-phase keeps the heat in the stack', () => {
+  const s = aeroHeating({ mach: 0, hKm: 0, x: 1.5, Tw: 293.15 });
+  assert.equal(s.h, 0); assert.equal(s.q, 0); assert.equal(s.Re, 0);
+  const cfrp = { k: 0.8, rho: 1570, cp: 1000 }, cork = { k: 0.09, rho: 470, cp: 1700 };
+  const flight = [{ duration: 9, mach: 2.5, hKm: 6 }, { duration: 20, mach: 3, hKm: 12 }];
+  const phases = [...flight, { duration: 120, mach: 0, hKm: 0 }];
+  const base = { x: 1.5, wall: { mat: cfrp, thickness: 1.196e-3 }, t0: 20, limit: 120 };
+  const w = caseHeating({ ...base, phases, tps: { mat: cork, thickness: 0.002 } });
+  assert.ok(w.caseHot.every(Number.isFinite) && w.surface.every(Number.isFinite), 'no NaN');
+  const kEnd2 = w.t.findIndex((t) => t >= 29 - 1e-9);
+  const mean2 = w.r.mean[kEnd2];
+  close(w.r.mean[w.r.mean.length - 1], mean2, 1e-6, 'energy kept in the still phase');
+  close(w.maxCase, mean2, 0.5, 'the case soaks up to the mean of the stack');
+  const flown = caseHeating({ ...base, phases: flight, tps: { mat: cork, thickness: 0.002 } });
+  assert.ok(w.maxCase > flown.maxCase + 20, 'soak-back after the flight raises the peak');
+  const need = tpsNeeded({ ...base, phases, tpsMat: cork })!;
+  assert.ok(need > tpsNeeded({ ...base, phases: flight, tpsMat: cork })! && need < 0.03, 'and the sizing sees it');
+});

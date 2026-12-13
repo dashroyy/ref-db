@@ -61,8 +61,10 @@ export const springRate = (s: Spring) => (s.G * s.d ** 4) / (8 * s.D ** 3 * s.n)
 export const springIndex = (s: Spring) => s.D / s.d;
 /** Stress correction factor k = (w + 0.5)/(w − 0.75) (Bergsträsser, as EN 13906-1). */
 export const stressFactor = (w: number) => (w + 0.5) / (w - 0.75);
-/** Corrected shear stress at force F, k·8·F·D / (π·d³). */
+/** Corrected shear stress at force F, k·8·F·D / (π·d³): EN 13906-1 uses it for dynamic loading. */
 export const shearStress = (s: Spring, F: number) => (stressFactor(springIndex(s)) * 8 * F * s.D) / (Math.PI * s.d ** 3);
+/** Uncorrected shear stress at force F, 8·F·D / (π·d³): EN 13906-1 uses it for static and quasi-static loading. */
+export const shearStressUnc = (s: Spring, F: number) => (8 * F * s.D) / (Math.PI * s.d ** 3);
 /** Solid length: n_t·d with ground ends, (n_t + 1.5)·d with closed unground ends. */
 export const solidLength = (s: Spring) => (totalCoils(s) + (s.ends === 'ground' ? 0 : 1.5)) * s.d;
 /** The minimum sum of the gaps between active coils at the shortest working length, (0.0015·D²/d + 0.1·d)·n. */
@@ -84,13 +86,19 @@ export function bucklingDeflection(s: Spring, nu: number) {
   return s.L0 * (0.5 / (1 - g)) * (1 - Math.sqrt(arg));
 }
 
-/** A spring between its installed length L1 and its shortest working length L2. */
+/**
+ * A spring between its installed length L1 and its shortest working length L2. tau1, tau2 and tauSolid are corrected
+ * with k (dynamic loading, for the fatigue diagram); tauU1, tauU2 and tauSolidU are uncorrected (static loading, against
+ * the permissible stress). tauStroke = k(τ2 − τ1), the corrected stroke stress.
+ */
 export function springCheck(s: Spring, L1: number, L2: number, nu: number) {
   const R = springRate(s), w = springIndex(s), Lc = solidLength(s), Ln = Lc + minGaps(s);
-  const F1 = R * (s.L0 - L1), F2 = R * (s.L0 - L2), sK = bucklingDeflection(s, nu);
+  const F1 = R * (s.L0 - L1), F2 = R * (s.L0 - L2), sK = bucklingDeflection(s, nu), Fc = R * (s.L0 - Lc);
+  const tau1 = shearStress(s, F1), tau2 = shearStress(s, F2);
   return {
-    R, w, k: stressFactor(w), F1, F2, tau1: shearStress(s, F1), tau2: shearStress(s, F2), Lc, Ln, sK,
-    nt: totalCoils(s), solidForce: R * (s.L0 - Lc), tauSolid: shearStress(s, R * (s.L0 - Lc)),
+    R, w, k: stressFactor(w), F1, F2, tau1, tau2, tauStroke: tau2 - tau1, Lc, Ln, sK,
+    tauU1: shearStressUnc(s, F1), tauU2: shearStressUnc(s, F2),
+    nt: totalCoils(s), solidForce: Fc, tauSolid: shearStress(s, Fc), tauSolidU: shearStressUnc(s, Fc),
     clear: L2 >= Ln, buckles: s.L0 - L2 >= sK, indexOk: w >= 4 && w <= 20,
   };
 }

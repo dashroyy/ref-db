@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, fluidEnergy, fmea, sealPair, PV_ENERGY } from '../src/lib/risk.ts';
+import { classify, fluidEnergy, fmea, sealPair, coverageForPair, PV_ENERGY } from '../src/lib/risk.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const rel = (a: number, b: number, r: number, msg?: string) => assert.ok(Math.abs(a / b - 1) <= r, `${msg ?? ''} ${a} vs ${b}`);
@@ -39,4 +39,17 @@ test('worked example: two seals with and without a port', () => {
   assert.ok(p.ccf > 100 * p.indep, 'common cause controls a tested pair');
   const n = sealPair({ q: 1e-4, d: 1e-2, c: 0.99, beta: 0.05, port: false });
   rel(n.pair, 5.97e-4, 0.001); close(n.gain, 0.335, 0.001, 'an untested pair is worse than one tested seal');
+});
+
+test('test coverage that the seal pair needs for the allowed probability', () => {
+  const pair = { q: 1e-4, d: 1e-2, beta: 0.05 };
+  // hand calculation: 0.9025 Q² + 0.05 Q = 1e-4 gives Q = 1.9326e-3, so c = 1 − (Q − q)/d = 0.8167 (page step 5: 81.7%)
+  const Q = (-0.05 + Math.sqrt(0.05 ** 2 + 4 * 0.9025 * 1e-4)) / (2 * 0.9025);
+  const c = coverageForPair(pair, 1e-4);
+  close(c, 1 - (Q - 1e-4) / 1e-2, 1e-9);
+  close(c, 0.8167, 0.0005);
+  rel(sealPair({ ...pair, c, port: true }).pair, 1e-4, 1e-9); // that coverage gives exactly the allowed value
+  assert.equal(coverageForPair(pair, 3e-6), Infinity); // common cause alone is above 3e-6: no test is enough
+  assert.equal(coverageForPair(pair, 0.5), 0); // a loose allowance needs no test
+  assert.ok(Number.isNaN(coverageForPair(pair, 0)));
 });

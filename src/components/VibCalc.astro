@@ -150,6 +150,7 @@ const BP = [
     };
     const clear = () => {
       for (const k of ['in', 'resp', 'load', 'ms', 'disp', 'fat']) r(k).textContent = '—';
+      root.querySelectorAll<HTMLElement>('[data-cls]').forEach((el) => el.classList.remove('ok', 'warn', 'bad'));
       root.querySelector('[data-table]')!.innerHTML = '';
       root.querySelector<SVGSVGElement>('[data-chart]')!.replaceChildren();
     };
@@ -306,8 +307,12 @@ const BP = [
     }
     wireWorkedExample({
       root, onLoad: run, factorFields: ['fs'],
-      note: 'Worked-example factor loaded: factor of safety 1.25',
-      values: { fs: '1.25' },
+      note: 'Worked-example values loaded: factor of safety 1.25 for this example only',
+      // every input of the page's worked example, so that the button restores it after the reader's own changes
+      values: {
+        f0: '20', v0: '+3 dB', f1: '80', v1: '0.04', f2: '500', v2: '0.04', f3: '2000', v3: '-3 dB', f4: '', v4: '', f5: '', v5: '',
+        fn: '150', q: '10', m: '4', t: '120', cl: '2', al: '2000', spg: '4', uts: '310', se: '96', ne: '500000000', lim: 'no', fs: '1.25',
+      },
     });
     let timer = 0;
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 150); });

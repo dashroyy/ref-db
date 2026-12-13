@@ -13,6 +13,8 @@ const PRESETS = {
     p1: { te: 40, h: 8, d: 1, u: 3600, hold: false }, p2: { te: 40, h: 8, d: 0, u: 60 }, lim: 39 },
   grain: { label: 'Conditioning a grain', geo: 'cylinder', m1: D.propellant, t1: 150, m2: '', t2: 0, t0: 20,
     p1: { te: 60, h: 10, d: 3, u: 86400, hold: false }, p2: { te: 60, h: 10, d: 0, u: 3600 }, lim: 58 },
+  cold: { label: 'Cold-soaking a grain', geo: 'cylinder', m1: D.propellant, t1: 150, m2: '', t2: 0, t0: 20,
+    p1: { te: -40, h: 10, d: 3, u: 86400, hold: false }, p2: { te: -40, h: 10, d: 0, u: 3600 }, lim: -38 },
   soak: { label: 'Soak-back into a boss', geo: 'slab', m1: D.epdm, t1: 6, m2: D.caseSteel, t2: 20, t0: 20,
     p1: { te: 1200, h: 1e7, d: 20, u: 1, hold: true }, p2: { te: 20, h: 10, d: 60, u: 60 }, lim: 150 },
 };
@@ -46,7 +48,7 @@ const PRESETS = {
         </div>
       </fieldset>
       <fieldset>
-        <legend>1 · Heating</legend>
+        <legend>1 · Heating or cooling</legend>
         <div class="row2">
           <label>Surroundings (°C)<input name="te1" type="number" step="any" /></label>
           <label>Film coefficient h (W/m²K)<input name="h1" type="number" min="0.01" step="any" /></label>
@@ -67,7 +69,7 @@ const PRESETS = {
     </form>
     <div>
       <dl class="readouts">
-        <div class="readout primary" data-cls="peak"><dt><span data-r="backName">Back face</span> peak</dt><dd data-r="peak">—</dd></div>
+        <div class="readout primary" data-cls="peak"><dt><span data-r="backName">Back face</span> <span data-r="extName">peak</span></dt><dd data-r="peak">—</dd></div>
         <div class="readout" data-cls="bi"><dt>Biot number</dt><dd data-r="bi">—</dd></div>
         <div class="readout"><dt>Lumped time constant <span class="nc">τ</span></dt><dd data-r="tau">—</dd></div>
       </dl>
@@ -75,7 +77,7 @@ const PRESETS = {
       <dl class="readouts">
         <div class="readout"><dt>Conduction model</dt><dd data-r="tlim">—</dd></div>
         <div class="readout"><dt>Lumped model</dt><dd data-r="tlimL">—</dd></div>
-        <div class="readout"><dt>Rise after heating ends</dt><dd data-r="soak">—</dd></div>
+        <div class="readout"><dt data-r="soakName">Rise after heating ends</dt><dd data-r="soak">—</dd></div>
       </dl>
       <figure class="th-fig">
         <svg viewBox="0 0 480 250" data-hist role="img" aria-label="Temperature history at the surface, back face or centre, and on average"></svg>
@@ -83,7 +85,7 @@ const PRESETS = {
       </figure>
       <figure class="th-fig">
         <svg viewBox="0 0 480 220" data-prof role="img" aria-label="Temperature profiles through the part"></svg>
-        <figcaption>Through the part, from the heated surface. Heating only: three moments as it warms through. With an after-phase: the end of heating, the back face or centre at its peak, and the end.</figcaption>
+        <figcaption>Through the part, from the heated or cooled surface. First phase only: three moments as it warms or cools through. With an after-phase: the end of the first phase, the back face or centre at its peak (its lowest when the part cools), and the end.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -123,9 +125,15 @@ const PRESETS = {
     const { MATS, PRESETS } = JSON.parse(root.querySelector('[data-data]')!.textContent!);
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
-    const num = (n: string) => +field(n).value;
+    const num = (n: string) => { const v = field(n).value.trim(); return v === '' ? NaN : +v; }; // blank is NaN, not 0
     const r = (k: string) => root.querySelector<HTMLElement>(`[data-r="${k}"]`)!;
     const cls = (k: string, c: string) => (root.querySelector(`[data-cls="${k}"]`)!.className = `readout${k === 'peak' ? ' primary' : ''} ${c}`);
+    const LABELS = ['t1label', 'backName', 'extName', 'soakName'];
+    const clear = () => { // invalid input: no stale results
+      root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => { if (!LABELS.includes(e.dataset.r!)) e.textContent = '—'; });
+      cls('peak', ''); cls('bi', '');
+      root.querySelector('[data-hist]')!.replaceChildren(); root.querySelector('[data-prof]')!.replaceChildren();
+    };
     const el = (tag: string, a: Record<string, string | number>, text?: string) => {
       const e = document.createElementNS(NS, tag);
       for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v));
@@ -156,13 +164,26 @@ const PRESETS = {
       if (slab && field('m2').value && num('t2') > 0) layers.push({ mat: MATS[field('m2').value], thickness: num('t2') / 1000 });
       const h1 = hold ? 1e7 : num('h1'), d1 = num('d1') * num('u1'), d2 = num('d2') * num('u2');
       const lim = field('lim').value.trim() === '' ? undefined : num('lim');
-      if (!(m1.k > 0 && m1.rho > 0 && m1.cp > 0 && layers[0].thickness > 0 && h1 > 0 && d1 > 0)) {
-        notes.innerHTML = '<li class="bad">Check the inputs: properties, size, film coefficient and heating time must be positive.</li>';
+      const t0 = num('t0'), te1 = num('te1'), te2 = num('te2'), h2 = num('h2');
+      const bad: string[] = [];
+      if (!(m1.k > 0)) bad.push('k'); if (!(m1.rho > 0)) bad.push('density'); if (!(m1.cp > 0)) bad.push('specific heat');
+      if (!(layers[0].thickness > 0)) bad.push(slab ? 'thickness' : 'radius');
+      if (!(h1 > 0)) bad.push('film coefficient (phase 1)'); if (!(d1 > 0)) bad.push('lasting (phase 1)');
+      if (!Number.isFinite(te1)) bad.push('surroundings (phase 1)'); if (!Number.isFinite(t0)) bad.push('start temperature');
+      if (d2 > 0 && !Number.isFinite(te2)) bad.push('surroundings (afterwards)'); if (d2 > 0 && !(h2 >= 0)) bad.push('film coefficient (afterwards)');
+      if (lim !== undefined && !Number.isFinite(lim)) bad.push('threshold');
+      if (bad.length) {
+        clear();
+        notes.innerHTML = `<li class="bad">Check the inputs: ${bad.join(', ')}. Properties, size, film coefficient and time must be positive. Temperatures must be numbers.</li>`;
         return;
       }
-      const phases = [{ duration: d1, h: h1, tEnv: num('te1') }];
-      if (d2 > 0) phases.push({ duration: d2, h: Math.max(num('h2'), 1e-9), tEnv: num('te2') });
-      const res = solve({ geometry: geo, layers, t0: num('t0'), phases, limit: lim, stepsPerPhase: 600, snapshotTimes: [d1 / 16, d1 / 4] });
+      const phases = [{ duration: d1, h: h1, tEnv: te1 }];
+      if (d2 > 0) phases.push({ duration: d2, h: Math.max(h2, 1e-9), tEnv: te2 });
+      const res = solve({ geometry: geo, layers, t0, phases, limit: lim, stepsPerPhase: 600, snapshotTimes: [d1 / 16, d1 / 4] });
+      // The first phase heats the part (dir +1) or cools it (dir −1): the extreme is then the peak or the lowest value.
+      const cool = res.dir < 0, word = cool ? 'cooling' : 'heating', backName = slab ? 'back face' : 'centre';
+      r('extName').textContent = cool ? 'lowest' : 'peak';
+      r('soakName').textContent = cool ? 'Fall after cooling ends' : 'Rise after heating ends';
 
       const bi = res.biot, lumpedOk = bi < 0.1;
       r('peak').innerHTML = `${deg(res.peakBack, 1)} <small>at ${dur(res.tPeakBack)}</small>`;
@@ -174,20 +195,26 @@ const PRESETS = {
       }
       r('tau').textContent = hold ? '— (surface held)' : dur(res.tau);
       r('tlim').textContent = lim === undefined ? '—' : res.tLimit === null ? 'not reached' : dur(res.tLimit);
-      const tl = lim === undefined || hold ? null : lumpedTimeTo(res.tau, num('t0'), num('te1'), lim);
-      r('tlimL').textContent = lim === undefined || hold ? '—' : tl === null || tl > d1 ? 'not in heating' : dur(tl);
-      const rise = res.peakBack - res.endHeat.back;
-      r('soak').innerHTML = d2 > 0 && res.tPeakBack > d1 * 1.0001 ? `+${f(rise, 1)} K <small>peak ${dur(res.tPeakBack - d1)} after</small>` : 'none';
+      const tl = lim === undefined || hold ? null : lumpedTimeTo(res.tau, t0, te1, lim);
+      r('tlimL').textContent = lim === undefined || hold ? '—' : tl === null || tl > d1 ? `not in ${word}` : dur(tl);
+      const rise = res.dir * (res.peakBack - res.endHeat.back); // further change after the first phase, in its direction
+      r('soak').innerHTML = d2 > 0 && res.tPeakBack > d1 * 1.0001 ? `${cool ? '−' : '+'}${f(rise, 1)} K <small>${cool ? 'lowest' : 'peak'} ${dur(res.tPeakBack - d1)} after</small>` : 'none';
 
       const out: [string, string][] = [];
-      if (hold) out.push(['', 'The heated surface is held at a fixed temperature, so there is no surface resistance and no lumped model: only conduction.']);
-      else if (lumpedOk) out.push(['', `Bi = ${bi < 0.01 ? bi.toExponential(1) : f(bi, 2)}: heat spreads through the part far faster than it arrives, so one temperature describes it. The lumped curve and the conduction curves lie on top of each other.`]);
+      if (hold) out.push(['', `The ${cool ? 'cooled' : 'heated'} surface is held at a fixed temperature, so there is no surface resistance and no lumped model: only conduction.`]);
+      else if (lumpedOk) out.push(['', `Bi = ${bi < 0.01 ? bi.toExponential(1) : f(bi, 2)}: heat moves through the part far faster than it crosses the surface, so one temperature describes it. The lumped curve and the conduction curves lie on top of each other.`]);
       else out.push(['warn', `Bi = ${f(bi, 2)}: the inside cannot keep up with the surface. The lumped model ${res.tLimit !== null && tl !== null ? `says the limit is reached in ${dur(tl)}; conduction says ${dur(res.tLimit)}` : 'is not a fair description here'}. Use the conduction curves.`]);
       if (d2 > 0 && res.tPeakBack > d1 * 1.0001 && rise > 1)
-        out.push(['', `Soak-back: when heating stops, the heat stored near the surface keeps flowing inward. The ${slab ? 'back face' : 'centre'} rises another ${f(rise, 1)} K and peaks ${dur(res.tPeakBack - d1)} after heating ends.`]);
-      if (lim !== undefined) out.push(['', res.peakBack >= lim
-        ? `The ${slab ? 'back face' : 'centre'} reaches ${deg(lim)}${res.tLimit !== null ? ` at ${dur(res.tLimit)}` : ''}.`
-        : `The ${slab ? 'back face' : 'centre'} stays below ${deg(lim)}: it peaks at ${deg(res.peakBack, 1)}.`]);
+        out.push(['', cool
+          ? `Cold soak: when cooling stops, the outer layers are colder than the inside, so heat keeps flowing out of the inside. The ${backName} falls another ${f(rise, 1)} K and is lowest ${dur(res.tPeakBack - d1)} after cooling ends.`
+          : `Soak-back: when heating stops, the heat stored near the surface keeps flowing inward. The ${backName} rises another ${f(rise, 1)} K and peaks ${dur(res.tPeakBack - d1)} after heating ends.`]);
+      if (lim !== undefined) {
+        const up = lim >= t0; // a threshold above the start is reached by rising to it, one below by falling to it
+        out.push(['', res.tLimit !== null
+          ? `The ${backName} ${up ? 'reaches' : 'falls to'} ${deg(lim)} at ${dur(res.tLimit)}.`
+          : up ? `The ${backName} stays below ${deg(lim)}${cool ? '' : `: it peaks at ${deg(res.peakBack, 1)}`}.`
+            : `The ${backName} stays above ${deg(lim)}${cool ? `: its lowest is ${deg(res.peakBack, 1)}` : ''}.`]);
+      }
       if (!hold && !lumpedOk && res.tau > 0) out.push(['', `Characteristic length V/A = ${f(res.lc * 1000, 1)} mm. The lumped τ = ρc·(V/A)/h = ${dur(res.tau)} is a fair first guess only when Bi < 0.1.`]);
       notes.innerHTML = out.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');
       hist(res, d1, lim, hold);
@@ -200,11 +227,14 @@ const PRESETS = {
       const W = 480, H = 250, L = 46, R = 12, T = 26, B = 34;
       const tMax = res.t[res.t.length - 1];
       const all = [...res.surface, ...res.back, ...(hold ? [] : res.lumped), ...(lim !== undefined ? [lim] : [])];
-      const lo = Math.min(...all);
-      // When the surface runs far hotter than everything else, scale to the back face and let the surface go off the top.
-      const focus = Math.max(...res.back, ...res.mean, lim ?? -Infinity), surfMax = Math.max(...res.surface);
-      const offScale = surfMax - lo > 3 * (focus - lo) && focus > lo;
-      const hi = offScale ? focus + 0.3 * (focus - lo) : Math.max(...all), pad = (hi - lo) * 0.06 || 1;
+      // When the surface runs far hotter (cooling: far colder) than everything else, scale to the back face and let
+      // the surface go off the top (cooling: the bottom).
+      const cool = res.dir < 0, inner = [...res.back, ...res.mean, ...(lim !== undefined ? [lim] : [])];
+      let lo = Math.min(...all), hi = Math.max(...all), offScale = false;
+      const surfExt = cool ? Math.min(...res.surface) : Math.max(...res.surface);
+      if (!cool) { const focus = Math.max(...inner); offScale = surfExt - lo > 3 * (focus - lo) && focus > lo; if (offScale) hi = focus + 0.3 * (focus - lo); }
+      else { const focus = Math.min(...inner); offScale = hi - surfExt > 3 * (hi - focus) && focus < hi; if (offScale) lo = focus - 0.3 * (hi - focus); }
+      const pad = (hi - lo) * 0.06 || 1;
       const clip = `th-clip-${Math.random().toString(36).slice(2)}`;
       const cp = el('clipPath', { id: clip });
       cp.append(el('rect', { x: L, y: T, width: W - L - R, height: H - T - B }));
@@ -212,7 +242,7 @@ const PRESETS = {
       const X = (t: number) => L + Math.sqrt(t / tMax) * (W - L - R);
       const Y = (v: number) => H - B - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * (H - T - B);
       const span = hi - lo, step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((s) => span / s <= 6) ?? 1000;
-      for (let v = Math.ceil((lo - pad) / step) * step; v <= hi + pad; v += step) {
+      for (let v = Math.ceil((lo - pad) / step) * step, _k = 0; (v <= hi + pad) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)));
       }
@@ -225,7 +255,7 @@ const PRESETS = {
       svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, '°C'));
       if (d1 < tMax) {
         svg.append(el('line', { x1: X(d1), x2: X(d1), y1: T, y2: H - B, stroke: 'var(--rd-muted)', 'stroke-dasharray': '3 3' }));
-        svg.append(el('text', { x: X(d1) + 4, y: T + 12, 'font-size': 10, fill: 'var(--rd-muted)' }, 'heating ends'));
+        svg.append(el('text', { x: X(d1) + 4, y: T + 12, 'font-size': 10, fill: 'var(--rd-muted)' }, cool ? 'cooling ends' : 'heating ends'));
       }
       if (lim !== undefined) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(lim), y2: Y(lim), stroke: 'var(--rd-accent)', 'stroke-dasharray': '6 4' }));
@@ -233,7 +263,7 @@ const PRESETS = {
       }
       const path = (ys: number[]) => res.t.map((t, i) => `${i ? 'L' : 'M'}${X(t).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join('');
       const series: [number[], string, string, string?][] = [
-        [res.surface, 'var(--rd-hot)', offScale ? `surface (to ${f(surfMax, 0)})` : 'surface'], [res.mean, 'var(--rd-ok)', 'average'], [res.back, 'var(--rd-blue)', root.querySelector('[data-r="backName"]')!.textContent!.toLowerCase()],
+        [res.surface, 'var(--rd-hot)', offScale ? `surface (to ${f(surfExt, 0).replace('-', '−')})` : 'surface'], [res.mean, 'var(--rd-ok)', 'average'], [res.back, 'var(--rd-blue)', root.querySelector('[data-r="backName"]')!.textContent!.toLowerCase()],
         ...(hold ? [] : [[res.lumped, 'var(--rd-ink)', 'lumped', '5 4'] as [number[], string, string, string]]),
       ];
       let lx = L; // legend above the plot, spaced by label length
@@ -256,13 +286,13 @@ const PRESETS = {
       const X = (s: number) => L + (s / res.total) * (W - L - R);
       const Y = (v: number) => H - B - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * (H - T - B);
       const span = hi - lo, step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((s) => span / s <= 5) ?? 1000;
-      for (let v = Math.ceil((lo - pad) / step) * step; v <= hi + pad; v += step) {
+      for (let v = Math.ceil((lo - pad) / step) * step, _k = 0; (v <= hi + pad) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)));
       }
       const mm = res.total * 1000, sx = [0.25, 0.5, 0.75, 1].map((q) => q * mm);
       for (const v of [0, ...sx]) svg.append(el('text', { x: X(v / 1000), y: H - B + 14, 'text-anchor': v === 0 ? 'start' : v === mm ? 'end' : 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, f(v, v < 10 ? 1 : 0)));
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, slab ? 'depth from heated face, mm' : 'depth from surface to centre, mm'));
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, slab ? `depth from ${res.dir < 0 ? 'cooled' : 'heated'} face, mm` : 'depth from surface to centre, mm'));
       for (const s of res.interfaces) {
         svg.append(el('line', { x1: X(s), x2: X(s), y1: T, y2: H - B, stroke: 'var(--rd-steel)', 'stroke-width': 2 }));
         svg.append(el('text', { x: X(s) + 4, y: T + 12, 'font-size': 10, fill: 'var(--rd-steel)' }, 'interface'));

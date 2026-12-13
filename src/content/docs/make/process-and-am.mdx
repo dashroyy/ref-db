@@ -58,7 +58,9 @@ machinable part more expensively.
 ## What each process can hold
 
 The calculator plots these values. They are typical for a good shop on a 25–100 mm dimension. "Best" needs extra
-care, time or an extra operation.
+care, time or an extra operation. A larger feature is harder to hold. The calculator scales the tolerances by the
+ISO 286-1 standard tolerance factor $i = 0.45\sqrt[3]{D} + 0.001D$ (µm, $D$ in mm, up to 500 mm), relative to a
+50 mm feature. A ⌀150 mm bore gives 1.49, so a process that holds ±0.025 mm at 50 mm holds approximately ±0.037 mm.
 
 | Process | Tolerance ± (mm), best / usual | Ra (µm), best / usual | Economic quantity | Use on a motor |
 | --- | --- | --- | --- | --- |
@@ -175,12 +177,13 @@ The starting values in each tab of the calculator are the values of this example
 
 1. **The tightest feature of the closure** is the nozzle seal bore: ⌀150 H8 (±0.0315 mm) and Ra 0.4 µm
    ([Surface finish](../../drawing/surface-finish/#worked-example-the-surfaces-of-the-300-mm-motor)). In the **Process
-   screen**, grinding and honing hold this as usual; turning, milling and EDM hold it only with care. Forging, casting
-   and AM hold it only after machining. Thus the route is a forging or bar, turned, with the seal bore finish-turned
-   under tool control or honed.
+   screen**, the feature size of 150 mm makes the table tolerances 1.49 times wider. Grinding and honing hold the bore
+   as usual; turning, milling and EDM hold it only with care. Flow forming, forging, casting and AM hold it only after
+   machining. Thus the route is a forging or bar, turned, with the seal bore finish-turned under tool control or
+   honed.
 2. **The cost.** The closure is D6AC, 6 kg finished, at £12/kg from the material library and £90/h. At 20 closures,
    **bar** costs approximately **£1,476** each, an investment casting £1,533, a forging £2,190 and LPBF £2,819. The
-   casting is cheaper than bar above 23 parts, and the forging above 47 parts. At 200 parts, the forging costs £1,065.
+   casting is cheaper than bar above 22 parts, and the forging above 46 parts. At 200 parts, the forging costs £1,065.
 3. **The decision.** A cast pressure closure needs a casting factor, more inspection and a qualification of the
    foundry, so the cost of the casting route is higher than the table shows. For a development batch of 20, buy bar
    and machine it. For production, forge it: the grain then follows the boss, and the short-transverse properties at
@@ -231,6 +234,8 @@ The starting values in each tab of the calculator are the values of this example
   deflection of the part after a partial cut from the build plate.
 - NASA MSFC-SPEC-3717, *Specification for Control and Qualification of Laser Powder Bed Fusion Metallurgical
   Processes* (2017), Appendix A4.1.3 (thermal processing).
+- ISO 286-1:2010, *Geometrical product specifications (GPS) — ISO code system for tolerances on linear sizes — Part 1*
+  (the standard tolerance factor and the IT grades).
 
 <Aside type="note">
   This is guidance on method from general practice, with typical values. The process, the qualification and the

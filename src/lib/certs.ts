@@ -62,7 +62,9 @@ export function reviewCert(i: CertInputs) {
   const specOk = !!norm(i.specDrawing) && norm(i.specDrawing) === norm(i.specCert);
   add('Specification', specOk ? 'ok' : 'bad', specOk ? 'The certificate gives the specification on the drawing.' : !norm(i.specDrawing) ? 'Enter the specification on the drawing.' : 'The specification on the certificate is not the one on the drawing.');
   if (norm(i.issueDrawing) || norm(i.issueCert)) add('Issue', norm(i.issueDrawing) === norm(i.issueCert) ? 'ok' : 'warn', norm(i.issueDrawing) === norm(i.issueCert) ? 'Same issue of the specification.' : 'A different issue: check that the purchase order permits it, or get a concession.');
-  add('Condition', norm(i.condDrawing) === norm(i.condCert) ? 'ok' : 'bad', norm(i.condDrawing) === norm(i.condCert) ? 'Same condition (temper or heat treatment).' : 'The condition on the certificate is not the one ordered.');
+  // two blank fields are equal, but they show nothing: the drawing must give the condition first
+  if (!norm(i.condDrawing)) add('Condition', 'bad', 'Enter the condition on the drawing.');
+  else add('Condition', norm(i.condDrawing) === norm(i.condCert) ? 'ok' : 'bad', norm(i.condDrawing) === norm(i.condCert) ? 'Same condition (temper or heat treatment).' : 'The condition on the certificate is not the one ordered.');
   add('Heat or lot', norm(i.heatPart) && norm(i.heatPart) === norm(i.heatCert) ? 'ok' : 'bad', norm(i.heatPart) && norm(i.heatPart) === norm(i.heatCert) ? 'The marking on the material agrees with the certificate.' : 'The marking on the material does not agree with the certificate. Quarantine the material: the certificate is not evidence for it.');
   const res: [string, number, number, string][] = [['UTS', i.uts, i.minUts, 'MPa'], ['Yield', i.ys, i.minYs, 'MPa'], ['Elongation', i.el, i.minEl, '%']];
   for (const [n, v, min, u] of res) {
@@ -107,3 +109,35 @@ export function rateAt(n: number, c: number, pa: number) {
 
 /** Sample size for a zero-acceptance plan that rejects a lot with defect rate p, with the stated confidence. */
 export const zeroAcceptN = (p: number, confidence: number) => Math.ceil(Math.log(1 - confidence) / Math.log(1 - p) - 1e-9);
+
+// ---------- A lot of known size: sampling without replacement (hypergeometric) ----------
+
+const LF: number[] = [0]; // ln(m!), extended as needed
+const lnFact = (m: number) => { for (let i = LF.length; i <= m; i++) LF[i] = LF[i - 1] + Math.log(i); return LF[m]; };
+const lnC = (a: number, b: number) => (b < 0 || b > a ? -Infinity : lnFact(a) - lnFact(b) - lnFact(a - b));
+
+/** Probability of acceptance, P(defectives in the sample ≤ c), for a sample of n from a lot of N parts with D defective. */
+export function acceptLot(N: number, n: number, c: number, D: number) {
+  if (D <= 0) return 1;
+  const t = lnC(N, n);
+  let s = 0;
+  for (let k = 0; k <= Math.min(c, n, D); k++) s += Math.exp(lnC(D, k) + lnC(N - D, n - k) - t);
+  return Math.min(1, s);
+}
+
+/** Defect rates (D/N) of a lot of N at which the plan accepts 95% of lots (AQL, largest D) and 10% of lots (LTPD, smallest D). */
+export function lotRates(N: number, n: number, c: number) {
+  // the acceptance falls as D grows, so each limit is found by bisection on the whole number D
+  const last = (ok: (D: number) => boolean) => { let lo = 0, hi = N; while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (ok(m)) lo = m; else hi = m - 1; } return lo; };
+  const aqlD = last((D) => acceptLot(N, n, c, D) >= 0.95); // largest D accepted 95% of the time
+  const ltpdD = Math.min(N, last((D) => acceptLot(N, n, c, D) > 0.1) + 1); // smallest D accepted 10% of the time or less
+  return { aql: aqlD / N, ltpd: ltpdD / N };
+}
+
+/** Zero-acceptance sample size for a lot of N: catch at least the fraction p defective (D = ⌈pN⌉, at least 1) with the stated confidence. */
+export function zeroAcceptLot(N: number, p: number, confidence: number) {
+  const D = Math.max(1, Math.ceil(p * N - 1e-9));
+  let p0 = 1; // P(no defective in a sample of n) = C(N − D, n) / C(N, n)
+  for (let n = 1; n <= N; n++) { p0 *= (N - D - n + 1) / (N - n + 1); if (p0 <= 1 - confidence + 1e-12) return n; }
+  return N;
+}

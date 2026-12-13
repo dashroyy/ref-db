@@ -98,11 +98,13 @@ actual feature moves away from the boundary, the part can move on the simulator.
 move with it, as a group:
 
 $$
-\text{shift available} = MMB - d_{actual}
+\text{shift available} = MMB - d_{AME}
 $$
 
 This is for an external feature such as a pilot, where $MMB = MMC +$ the orientation or position tolerance of the
-feature at MMC. The shift is diametral: the pattern can move half of it in any direction.
+feature at MMC. $d_{AME}$ is the related actual mating envelope of the pilot: the smallest cylinder, perpendicular to
+A, that contains it. A 2-point size ignores the orientation error and gives too much shift. The shift is diametral:
+the pattern can move half of it in any direction.
 
 - **The shift moves the whole pattern, not each hole.** Do not add it to the tolerance of each hole as a bonus.
 - **The shift is only free tolerance if the assembly also has it.** If the pilot sits in its mating bore with at least
@@ -135,6 +137,11 @@ A **CMM** measures points and calculates. Two things decide if it agrees with th
 | Two CMMs disagree | Different datum fits, probing methods or point densities. Put the method in the report |
 
 ## Calculator
+
+**Measured pattern** checks the holes in the fixed frame, with the datum shift, and against a composite lower segment.
+Its table gives each hole as on a CMM report: the size, the zone allowed with the bonus, and the use of the zone in the
+fixed frame and after the shift. A hole outside its size limits is rejected on size, and its bonus stops at LMC.
+**Functional gauge** gives the pin and ring sizes.
 
 <DatumCalc />
 

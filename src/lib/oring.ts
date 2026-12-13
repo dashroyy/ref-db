@@ -41,7 +41,9 @@ export function squeezeBands(arrangement: Arrangement, duty: Duty) {
 
 /**
  * Screening diametral extrusion-gap limit (mm) vs pressure and hardness, from REF·DB v1's table
- * (70 and 90 Shore A, interpolated between). 0 means "use a back-up ring".
+ * (70 and 90 Shore A, interpolated between). 0 means "use a back-up ring". The table covers 70 to 90 Shore A only:
+ * below 70 it returns the 70 Shore value, which is not conservative (a softer ring extrudes at a smaller gap).
+ * Callers must treat a ring softer than 70 Shore A as outside the table.
  */
 export function extrusionLimit(pressure: number, hardness: number) {
   const row = pressure <= 5 ? [0.15, 0.25] : pressure <= 10 ? [0.08, 0.15] : [0, 0.08];
@@ -109,10 +111,15 @@ export function analyseGland(i: ORingInputs) {
 
   const limit = extrusionLimit(i.pressure, i.hardness);
   const bands = squeezeBands(i.arrangement, i.duty);
+  // Allowable joint opening: the opening at which the cold minimum squeeze after compression set reaches the
+  // worst-case floor. From (csCold − (gMax + o)·k)/csCold · (1 − set) = floor, with k = 1 + αM·ΔTcold.
+  // Negative: the gland is already below the floor with the joint closed.
+  const floor = bands.wc[0] / 100, kCold = 1 + i.alphaM * dTc;
+  const openingAllowable = i.compressionSet < 1 ? (csCold * (1 - floor / (1 - i.compressionSet))) / kCold - gMax : -Infinity;
   return {
     gNom, gMin, gMax, gMaxPressurised,
     stretchNom, stretchMin, stretchMax, rawStretchMin, circCompression,
-    sqNom, sqMax, sqMinCold, sqMinEol, sqMinPressurised,
+    sqNom, sqMax, sqMinCold, sqMinEol, sqMinPressurised, openingAllowable,
     fillNom, fillMax,
     clearanceMax, clearancePressurised, extrusionLimit: limit,
     backupNeeded: limit === 0 || clearancePressurised > limit,
@@ -177,7 +184,8 @@ export interface DesignInputs {
 export function designGland(o: DesignInputs) {
   const cs = o.cs ?? sectionFor(o.mating);
   const limit = extrusionLimit(o.pressure, o.hardness);
-  const backups = o.backups ?? (limit === 0 || o.clearance > limit ? (o.pressure > 10 ? 2 : 1) : 0);
+  // below 70 Shore A the extrusion table does not apply: fit a back-up ring unless the user chose otherwise
+  const backups = o.backups ?? (limit === 0 || o.clearance > limit || o.hardness < 70 ? (o.pressure > 10 ? 2 : 1) : 0);
   let id: number, stretch = 0, groove: number, depth: number;
   if (o.arrangement === 'piston') {
     const target = o.mating - 2 * cs * (1 - o.squeeze); // approximate root, to pick the ID

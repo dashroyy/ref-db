@@ -128,7 +128,16 @@ $$
 
 - **At ignition the gas fills the crack and the bore stretches.** The stress that opens the crack is the hoop stress net
   of the gas pressure on its faces. For an incompressible grain it is
-  $\sigma = \tfrac43\,(E_\text{relaxed}\,\varepsilon_\text{cool-down} + E_\text{ignition}\,\varepsilon_\text{ignition})$.
+  $\sigma = \tfrac43\,(E_\text{relaxed}\,\varepsilon_\text{cool-down} + E_\text{ignition}\,\varepsilon_\text{ignition})$,
+  where each $\varepsilon$ is the mechanical strain at the bore, not the total bore strain. The part of the bore strain
+  that the case shares does not stress the grain:
+
+$$
+\varepsilon = \frac{\varepsilon_\text{bore} - \varepsilon_\text{case}}{1 - a^2/b^2}
+$$
+
+  Here $\varepsilon_\text{case}$ is the free shrinkage of the case in the cool-down, and its hoop strain at MEOP for
+  ignition. $a$ is the bore radius and $b$ the outer radius of the grain.
 - **A shallow crack of depth $c$ then has an energy release rate**
 
 $$
@@ -180,7 +189,8 @@ radiographs show three findings (illustrative): ten voids of 5 mm, 30 mm below t
 and 100 mm long; and an unbond at the aft end, 50 mm long all round, open to the aft end face. The criteria and the test
 values are **for this example only**: a 2% allowed pressure rise, 1 s of exposure for the cylinder insulation, the
 illustrative capability of 39.6% from the grain page, a factor of 1.5, a modulus at the cold ignition of 40 MPa, and a
-fracture energy of 1000 J/m². Push **Load worked example**.
+fracture energy of 1000 J/m². The case strains are those of the grain page: −0.12% in the cool-down and 0.45% at MEOP.
+Push **Load worked example**.
 
 1. **The voids, for the pressure:** $10 \times \pi \times 5^2 = 785$ mm² when the flame reaches them at 27.5 mm of web,
    0.16% of the area there. The pressure rises by 0.25%. Their bumps reach the case 5 mm early, so the insulation behind
@@ -190,9 +200,10 @@ fracture energy of 1000 J/m². Push **Load worked example**.
    MS = +1.10. **Accept.**
 3. **The crack, for the pressure:** its faces add 1000 mm², 0.32% of the area at ignition. The pressure rises by 0.49%:
    small.
-4. **The crack, for the structure:** the opening stress at the cold ignition is
-   $\tfrac43(3.6 \times 0.104 + 40 \times 0.057) = 3.54$ MPa. The critical depth is 1.08 mm, and 0.48 mm with the factor
-   on the stress. The 5 mm crack has MS = −0.69: it grows at the cold ignition. **Reject.** No crack at the bore that
+4. **The crack, for the structure:** the mechanical strains are $(0.104 + 0.0012)/0.889 = 0.118$ in the cool-down and
+   $(0.057 - 0.0045)/0.889 = 0.059$ at ignition. The opening stress at the cold ignition is
+   $\tfrac43(3.6 \times 0.118 + 40 \times 0.059) = 3.72$ MPa. The critical depth is 0.98 mm, and 0.43 mm with the factor
+   on the stress. The 5 mm crack has MS = −0.71: it grows at the cold ignition. **Reject.** No crack at the bore that
    radiography can find is acceptable.
 5. **The unbond:** the gas gets in at ignition. The extra area is $2\pi \times 150 \times 50 = 47\,100$ mm², 15% of the
    area at ignition, so the pressure at ignition goes from 1.62 to 2.01 MPa: +24% (2.02 MPa with the crack as well,

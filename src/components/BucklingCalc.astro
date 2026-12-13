@@ -29,19 +29,19 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
         <div class="row2">
           <label>Internal diameter (mm)<input name="id" type="number" min="1" step="any" value="300" /></label>
           <label>Wall (mm)<input name="t" type="number" min="0.01" step="any" value="1.377" /></label>
-          <label>Unsupported length (mm)<input name="L" type="number" min="1" step="any" value="1000" /></label>
+          <label>Unsupported length (mm)<input name="L" type="number" min="1" step="any" value="1100" /></label>
         </div>
-        <p class="hint">Unsupported length: between the features that hold the shell round (domes, rings, skirt attachments).</p>
+        <p class="hint">Unsupported length: between the features that hold the shell round (rings, skirt attachments, domes). For a cylinder closed by formed domes, ASME VIII-1 UG-28 puts the line of support at one third of each dome depth: 1000 mm of cylinder with hemispherical domes on a 300 mm bore gives 1100 mm.</p>
       </fieldset>
       <fieldset>
         <legend>Loads, case not pressurised</legend>
         <div class="row2">
           <label>Axial compression (kN)<input name="P" type="number" min="0" step="any" value="0" /></label>
-          <label>Bending moment (kN·m)<input name="M" type="number" min="0" step="any" value="0" /></label>
+          <label>Bending moment (kN·m)<input name="M" type="number" step="any" value="0" /></label>
           <label>External pressure (MPa)<input name="q" type="number" min="0" step="any" value="0.101" /></label>
         </div>
         <label class="inline"><input type="checkbox" name="ends" checked /> Pressure also acts on the end closures (a sealed case)</label>
-        <p class="hint">0.101 MPa is one atmosphere: a case evacuated inside, or sealed and cooled.</p>
+        <p class="hint">0.101 MPa is one atmosphere: a case evacuated inside, or sealed and cooled. The moment can have either sign: bending buckles the compression side.</p>
       </fieldset>
       <fieldset>
         <legend>Knockdown and factor</legend>
@@ -59,6 +59,11 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
         <div class="readout primary" data-cls="sum"><dt>Interaction R<sub>a</sub> + R<sub>b</sub> + R<sub>p</sub></dt><dd data-r="sum">—</dd></div>
         <div class="readout"><dt>Loads × this to buckle</dt><dd data-r="res">—</dd></div>
         <div class="readout" data-cls="ms"><dt>Margin of safety</dt><dd data-r="ms">—</dd></div>
+      </dl>
+      <p class="pv-sub">For a margin of zero</p>
+      <dl class="readouts">
+        <div class="readout"><dt>Least wall</dt><dd data-r="tmin">—</dd></div>
+        <div class="readout"><dt>Longest unsupported length</dt><dd data-r="lmax">—</dd></div>
       </dl>
       <p class="pv-sub">Capacity in each mode</p>
       <dl class="readouts">
@@ -102,7 +107,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
 </style>
 
 <script>
-  import { bucklingCheck, kdAxial, kdBending } from '../lib/buckling';
+  import { bucklingCheck, kdAxial, kdBending, wallForSum, lengthForSum } from '../lib/buckling';
   import { readFactor, awaitingMessage } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -136,20 +141,43 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
         P: num('P') * 1000, M: num('M') * 1e6, q: num('q'), endPressure: field('ends').checked,
         gammaP: num('gp'), gammaA: opt('ga'), gammaB: opt('gb'),
       };
-      if (!(i.E > 0 && i.t > 0 && i.r > i.t && i.L > 0 && i.yieldStrength > 0 && i.gammaP > 0 && i.nu >= 0 && i.nu < 0.5)) {
-        notes.innerHTML = '<li class="bad">Check the inputs: E, wall, diameter, length, yield and knockdown must be positive.</li>';
+      const kdOk = (g: number | undefined) => g === undefined || (g > 0 && g <= 1);
+      const bad = !(i.E > 0 && i.t > 0 && i.r > i.t && i.L > 0 && i.yieldStrength > 0 && i.nu >= 0 && i.nu < 0.5)
+        ? 'Check the inputs: E, wall, diameter, length and yield must be positive, and Poisson\'s ratio from 0 to 0.49.'
+        : !(i.P >= 0 && i.q >= 0 && Number.isFinite(i.M)) ? 'Enter compression and external pressure as positive values. Tension and internal pressure are not modelled.'
+        : !(kdOk(i.gammaA) && kdOk(i.gammaB) && i.gammaP > 0 && i.gammaP <= 1) ? 'Knockdowns must be above 0 and not more than 1.'
+        : null;
+      if (bad) {
+        // Blank every result and its badge, and clear the charts.
+        root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => (e.textContent = '—'));
+        cls('sum', ''); cls('ms', '');
+        root.querySelectorAll<SVGSVGElement>('[data-kd], [data-int]').forEach((s) => s.replaceChildren());
+        notes.innerHTML = `<li class="bad">${bad}</li>`;
         return;
       }
       const b = bucklingCheck(i);
       const fs = readFactor(field('fs').value);
+      const out0: [string, string][] = [];
       r('sum').textContent = f(b.sum, 3);
       r('res').textContent = Number.isFinite(b.reserve) ? `${f(b.reserve, 2)}×` : 'no load';
       cls('sum', b.sum >= 1 ? 'bad' : '');
-      if (fs === null) { r('ms').innerHTML = '<small>needs your factor</small>'; cls('ms', ''); }
-      else {
-        const ms = b.sum > 0 ? 1 / (fs * b.sum) - 1 : Infinity;
-        r('ms').textContent = Number.isFinite(ms) ? `${ms >= 0 ? '+' : ''}${f(ms, 2)}` : '—';
+      if (fs === null) {
+        r('ms').innerHTML = '<small>needs your factor</small>'; cls('ms', '');
+        for (const k of ['tmin', 'lmax']) r(k).innerHTML = '<small>needs your factor</small>';
+      } else if (!(b.sum > 0) || !Number.isFinite(b.sum)) {
+        // No load (or an overflow): no margin to show, and never an OK badge.
+        r('ms').innerHTML = b.sum > 0 ? '—' : '<small>no load</small>'; cls('ms', '');
+        for (const k of ['tmin', 'lmax']) r(k).textContent = '—';
+      } else {
+        const ms = 1 / (fs * b.sum) - 1;
+        r('ms').textContent = `${ms >= 0 ? '+' : ''}${f(ms, 2)}`;
         cls('ms', ms < 0 ? 'bad' : ms < 0.1 ? 'warn' : 'ok');
+        // The wall (diameter held) and the ring spacing that give FS × sum = 1, each with every other input held.
+        const tMin = wallForSum(i, num('id') / 2, 1 / fs), lMax = lengthForSum(i, 1 / fs);
+        r('tmin').innerHTML = Number.isFinite(tMin) ? `${f(tMin, 3)} <small>mm · this wall ${f(t, 3)} mm</small>` : 'none <small>no wall works</small>';
+        r('lmax').innerHTML = lMax === Infinity ? '<small>any length</small>' : lMax > 0 ? `${big(lMax)} <small>mm · now ${big(i.L)} mm</small>` : 'none <small>fails at any length</small>';
+        if (lMax > 0 && Number.isFinite(lMax) && bucklingCheck({ ...i, L: lMax }).pressure.Z < 100)
+          out0.push(['warn', 'At the longest unsupported length, Batdorf Z is below 100. The pressure formula over-predicts for short panels, so treat that length as an upper limit.']);
       }
       const mode = (g: string) => (g === 'shell' ? '' : ` · ${g} governs`);
       r('ax').innerHTML = `${big(b.axial.capacity / 1000)} <small>kN${mode(b.axial.governs)}</small>`;
@@ -171,6 +199,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
       if (b.axial.governs === 'column') out.push(['warn', `The whole tube buckles as a column (pinned ends over ${f(i.L, 0)} mm) before the wall wrinkles. Shorten the unsupported length or treat it as a column problem.`]);
       if (b.pressure.Z < 100) out.push(['warn', 'Short between supports (Batdorf Z < 100): the moderate-length pressure formula over-predicts for short, plate-like panels.']);
       if (b.pressure.R > 0.5) out.push(['', `External pressure is the weak spot. Buckling pressure grows as t^2.5 for this length (a 10% thicker wall gives ${f((1.1 ** 2.5 - 1) * 100, 0)}% more) and doubles if a ring halves the unsupported length.`]);
+      out.push(...out0);
       notes.innerHTML = out.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');
       kdChart(b.rt, b.gammaA, b.gammaB, i.gammaP);
       intChart(b.axial.R + b.bending.R, b.pressure.R, fs);
@@ -215,7 +244,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
       const X = (v: number) => L + (v / m) * (W - L - R);
       const Y = (v: number) => H - B - (v / m) * (H - T - B);
       const step = m > 3 ? 1 : m > 1.5 ? 0.5 : 0.2;
-      for (let v = 0; v <= m + 1e-9; v += step) {
+      for (let v = 0, _k = 0; (v <= m + 1e-9) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
         svg.append(el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, v.toFixed(1)));

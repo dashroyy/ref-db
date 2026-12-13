@@ -33,6 +33,15 @@ test('Richardson: exact for a power-law sequence; fine meshes trusted, coarse on
   close(coarse.p, 0.87, 0.01); close(coarse.ext / exact - 1, 0.101, 0.002, 'extrapolates 10% high');
   assert.equal(richardson(s(16), s(32), s(64), 16, 32, 64).kind, 'divergent');
   assert.equal(richardson(10, 12, 9, 1, 2, 4).kind, 'oscillatory');
+  // the two finest meshes agree to the digits given (R = 0, the limit of monotonic convergence, Celik et al. 2008):
+  // converged, not divergent, either way the coarse mesh differs
+  for (const f3 of [0.801, 0.807]) {
+    const eq = richardson(0.804, 0.804, f3, 1, 2, 4);
+    assert.equal(eq.kind, 'finest-equal'); assert.equal(eq.ext, 0.804); assert.ok(Number.isNaN(eq.gci));
+  }
+  assert.equal(richardson(0.804, 0.804, 0.804, 1, 2, 4).kind, 'converged');
+  // the coarse pair agrees but the fine pair does not (R = ∞): still divergent
+  assert.equal(richardson(0.810, 0.804, 0.804, 1, 2, 4).kind, 'divergent');
 });
 
 test('singularities: Williams exponents, and a sharp corner never converges', () => {

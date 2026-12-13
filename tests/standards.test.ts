@@ -47,10 +47,15 @@ test('the reference checker', () => {
   assert.ok(by('ISO 4287').issues.some((i) => /21920-2/.test(i.text)));
   assert.ok(by('AS9102C').issues.every((i) => i.level === 'ok'), 'a revision letter dates it');
   assert.equal(by('Widget').issues[0].level, 'info');
-  assert.ok(checkRefs('ISO 2768-mK:1989').lines[0].issues.every((i) => i.level === 'ok'));
+  assert.ok(checkRefs('ISO 2768-m:1989').lines[0].issues.every((i) => i.level === 'ok'), 'part 1 class, dated');
+  // class K comes from ISO 2768-2, which ISO 22081 replaced: the checker must not let it pass silently
+  const k = checkRefs('ISO 2768-mK:1989').lines[0].issues;
+  assert.deepEqual(k.map((i) => i.level), ['warn']); assert.match(k[0].text, /ISO 22081/);
+  assert.equal(checkRefs('ISO 2768-2').lines[0].issues.filter((i) => /22081/.test(i.text)).length, 1, 'one message for the withdrawn part');
 });
 
-test('the corrected list passes', () => {
+test('the corrected list passes, apart from the ISO 2768-2 class to confirm', () => {
   const r = checkRefs('BS 8888:2020\nISO 2768-mK:1989\nAMS 6431 rev K\nMMPDS-17\nISO 21920-2:2021 Ra 1.6\nBS EN 10204:2004 type 3.1\nASTM E1444/E1444M-22\nAS9102C');
-  assert.equal(r.mix, false); assert.equal(r.bad, 0); assert.equal(r.warn, 0);
+  assert.equal(r.mix, false); assert.equal(r.bad, 0); assert.equal(r.warn, 1);
+  assert.equal(checkRefs('BS 8888:2020\nISO 2768-m:1989\nAMS 6431 rev K').warn, 0);
 });

@@ -51,9 +51,18 @@ test('worked example: fatigue of the flange girth weld', () => {
   const hub = fatigue({ cls: 'root', ds: 105, e: 1, t: 12, gamma: 1.25, nReq: 1000 });
   close(hub.kmExtra, 1, 0, 'offset of 1 mm is inside the class'); rel(hub.life, 316600, 1e-3);
   const worst = fatigue({ cls: 'noroot', ds: 265.6, e: 1, t: 12, gamma: 1.25, nReq: 1000 });
-  rel(worst.life, 2550, 1e-3); close(worst.damage, 0.392, 0.001); close(worst.margin, 0.366, 0.001);
+  rel(worst.life, 2550, 1e-3); close(worst.damage, 0.392, 0.001);
+  // 1000 required cycles is below the S–N data: the allowable range is taken at 10^4, not extrapolated to 1000
+  // hand check: 28.8 x (2e6 / 1e4)^(1/3) = 168.4 MPa, 168.4 / 265.6 - 1 = -0.366
+  assert.equal(worst.nAllow, 1e4); close(worst.allowRange, 168.4, 0.1); close(worst.margin, -0.366, 0.001);
+  close(hub.allowRange, 56.8 * Math.cbrt(200), 1e-9); close(hub.margin, 2.164, 0.001);
+  close(fatigue({ cls: 'root', ds: 105, e: 1, t: 12, gamma: 1.25, nReq: 1e5 }).allowRange, 56.8 * Math.cbrt(20), 1e-9, 'inside the data: unchanged');
+  // largest offset in the class: (kmCov - 1) t / 3 = 0.3 x 12 / 3 = 1.2 mm for FAT 71; 0.6 mm for a 1.15 class
+  close(hub.eMax, 1.2, 1e-12); close(fatigue({ cls: 'shop', ds: 50, e: 0, t: 12, gamma: 1 }).eMax, 0.6, 1e-12);
+  close(kmAxial(hub.eMax, 12), 1.3, 1e-12);
   rel(hub.life / worst.life, 124, 0.01);
   const off = fatigue({ cls: 'noroot', ds: 265.6, e: 2, t: 12, gamma: 1.25, nReq: 1000 });
   close(off.km, 1.5, 1e-12); close(off.kmExtra, 1.5 / 1.3, 1e-12); rel(off.life, 1660, 1e-3);
   close(fatigue({ cls: 'attach', ds: 50, e: 5, t: 12, gamma: 1 }).kmExtra, 1, 0, 'offset does not apply to attachments');
+  assert.equal(fatigue({ cls: 'attach', ds: 50, e: 5, t: 12, gamma: 1 }).eMax, Infinity);
 });

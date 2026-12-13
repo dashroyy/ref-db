@@ -89,7 +89,7 @@ import { GRADES } from '../lib/bolts';
 <script>
   import { THREADS, GRADES } from '../lib/bolts';
   import { stripping, balancedEngagement, helicalTapMajor, platingPitchGrowth, type Limits } from '../lib/threads';
-  import { threadSpec, extLimits, intLimits } from '../lib/threaddb';
+  import { threadSpec, extLimits, intLimits, defaultClasses } from '../lib/threaddb';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -136,6 +136,9 @@ import { GRADES } from '../lib/bolts';
       const t = THREADS.find((x) => x.name === field('th').value)!;
       const Rm = num('rm'), tb = num('tb'), tp = num('tp'), Le = num('le'), kind = field('kind').value;
       if (![Rm, tb, Le].every((v) => v > 0) || (kind !== 'nut' && !(tp > 0))) {
+        for (const k of ['first', 'ratio', 'bal', 'bolt', 'ext', 'int']) r(k).textContent = '—';
+        cls('first', ''); cls('ratio', '');
+        root.querySelector<SVGSVGElement>('[data-chart]')!.replaceChildren(); last = null;
         root.querySelector('[data-notes]')!.innerHTML = '<li class="bad">Fill in the bolt strength, thread shear strength, engagement and part shear strength.</li>'; return;
       }
       const lim: Limits = {};
@@ -154,9 +157,17 @@ import { GRADES } from '../lib/bolts';
       cls('ratio', ratio >= 1 ? 'ok' : 'bad');
       r('bolt').innerHTML = `${kN(s.bolt)} kN <small>R<sub>m</sub> × A<sub>s</sub> = ${f(Rm, 0)} × ${f(t.As, 1)} mm²</small>`;
       r('ext').innerHTML = `${kN(s.ext)} kN <small>at ${f(Le, 1)} mm, ${f(Le / t.P, 1)} threads</small>`;
-      r('int').innerHTML = kind === 'nut' ? (rate > 0 ? `${kN(rate)} kN <small>rated</small>` : '<small>enter the rated strength</small>') : `${kN(s.int)} kN <small>${kind === 'insert' ? `part sheared at ⌀${f(helicalTapMajor(t), 1)}` : `part sheared at ⌀${f(lim.dMin ?? t.d, 2)}`}</small>`;
-      const bal = kind === 'nut' ? (s.bolt * Le) / s.ext : balancedEngagement(base); // with a rated nut only the bolt threads can strip
-      r('bal').innerHTML = `${f(bal, 1)} mm <small>${f(bal / t.d, 2)} d · ${f(bal / t.P, 1)} threads, ${Object.keys(lim).length ? 'minimum material' : 'basic size'}</small>`;
+      r('int').innerHTML = kind === 'nut' ? (rate > 0 ? `${kN(rate)} kN <small>rated</small>` : '<small>enter the rated strength</small>') : `${kN(s.int)} kN <small>${kind === 'insert' ? `part sheared at ⌀${f(helicalTapMajor(t), 1)}, basic STI size` : `part sheared at ⌀${f(lim.dMin ?? t.d, 2)}`}</small>`;
+      // with a rated nut only the bolt threads can strip
+      const balAt = (l: Limits) => (kind === 'nut' ? (s.bolt * Le) / stripping({ ...base, lim: l, Le }).ext : balancedEngagement({ ...base, lim: l }));
+      const bal = balAt(lim), hasLim = Object.keys(lim).length > 0;
+      // an insert's parent thread is always at basic STI size: only the bolt threads take the limits
+      const basis = kind === 'insert' ? (hasLim ? 'bolt threads at minimum material, parent at basic STI size' : 'basic size, parent at basic STI size') : hasLim ? 'minimum material' : 'basic size';
+      // the tolerance penalty: the same length at basic size and at the family's usual classes
+      const spec = threadSpec(field('th').value), dc = spec ? defaultClasses(spec) : null;
+      const e0 = spec && dc ? extLimits(spec, dc[0]) : undefined, i0 = spec && dc ? intLimits(spec, dc[1]) : undefined;
+      const balDef = e0 && i0 ? balAt({ dMin: e0.dmin, d2Min: e0.d2min, D1Max: i0.D1max, D2Max: i0.D2max }) : NaN;
+      r('bal').innerHTML = `${f(bal, 1)} mm <small>${f(bal / t.d, 2)} d · ${f(bal / t.P, 1)} threads, ${basis}${dc && Number.isFinite(balDef) ? ` · basic ${f(balAt({}), 1)} mm, ${dc[0]}/${dc[1]} ${f(balDef, 1)} mm` : ''}</small>`;
 
       if (first !== 'bolt') notes.push(['bad', `${names[first][0].toUpperCase() + names[first].slice(1)} before the bolt breaks. NASA-STD-5020B §4.7.4 asks for enough complete threads that the bolt fails in tension first: engage more thread, fit an insert, or use a bolt no stronger than the threads need.`]);
       if (!Object.keys(lim).length && kind !== 'nut') notes.push(['', 'Basic-size shear areas are an upper bound: real threads at their tolerance limits have less, nuts dilate and threads bend. That is why practice engages about 1.5–2 d in aluminium alloys; enter minimum-material diameters, or use VDI 2230\'s full method, for a design value.']);
@@ -177,12 +188,12 @@ import { GRADES } from '../lib/bolts';
       const xmax = Math.max(2.5 * d, Le * 1.2), ymax = bolt * 2.2;
       const X = (x: number) => L + (x / xmax) * (W - L - R), Y = (y: number) => H - B - (Math.min(y, ymax) / ymax) * (H - T - B);
       const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
-      for (let k = 0; k <= 2.5 + 1e-9; k += 0.5) {
+      for (let k = 0, _k = 0; (k <= 2.5 + 1e-9) && _k < 2000; k += 0.5, _k++) {
         svg.append(el('line', { x1: X(k * d), x2: X(k * d), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         if (k > 0) svg.append(el('text', { x: X(k * d), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, `${k}d`)); // the corner keeps the y-axis 0
       }
       const step = ymax > 40000 ? 20000 : ymax > 20000 ? 10000 : ymax > 8000 ? 4000 : 2000;
-      for (let v = 0; v <= ymax; v += step) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v / 1000, 0)));
+      for (let v = 0, _k = 0; (v <= ymax) && _k < 2000; v += step, _k++) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v / 1000, 0)));
       svg.append(el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'engagement length'));
       svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'load (kN)'));
       const curve = (fn: (x: number) => number, color: string, label: string) => {

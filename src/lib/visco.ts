@@ -68,6 +68,34 @@ export function lookAt(p: Prony, w: { tRef: number; c1: number; c2: number }, T:
   return { valid: true, aT, tau, De: tau / tObs, E, mobility };
 }
 
+/**
+ * The temperature (°C) at which the Deborah number is 1 for a look of tObs seconds: below it the segments cannot
+ * follow a load of that duration. De = τ_mid·a_T/tObs = 1 gives log a_T = L = log10(tObs/τ_mid), and the WLF equation
+ * inverted gives T − Tref = −L·c2/(c1 + L). Returns +Infinity when no temperature is hot enough (a_T would have to be
+ * below the WLF limit 10^−c1), and −Infinity when the answer is more than 46 K below Tg (outside the range lookAt uses).
+ */
+export function deborahOneTemp(p: Prony, w: { tRef: number; c1: number; c2: number }, tObs: number) {
+  const L = Math.log10(tObs / transitionTime(p));
+  if (!(w.c1 + L > 0)) return Infinity;
+  const x = (-L * w.c2) / (w.c1 + L);
+  return w.c2 + x > 5 ? w.tRef + x : -Infinity;
+}
+
+/**
+ * The lowest release temperature (°C) at which a seal held for a reduced time xiHold (seconds at tRef) gives back the
+ * fraction `need` of its squeeze within `win` seconds. Recovery rises with temperature, so bisection on the WLF shift
+ * between the bottom of the WLF range (46 K below Tg) and tTop. Returns null when tTop does not give it, and
+ * −Infinity when even the bottom of the range gives it.
+ */
+export function lowestReleaseTemp(p: Prony, w: { tRef: number; c1: number; c2: number }, xiHold: number, win: number, need: number, tTop: number) {
+  const rec = (T: number) => recoveryAfterHold(p, xiHold, [win / 10 ** logShift(T, w.tRef, w.c1, w.c2)]).at[0];
+  let lo = w.tRef - w.c2 + 5 + 1e-6, hi = tTop;
+  if (!(hi > lo) || !(rec(hi) >= need)) return null;
+  if (rec(lo) >= need) return -Infinity;
+  for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (rec(m) >= need) hi = m; else lo = m; }
+  return hi;
+}
+
 /** A word for the state, from the mobility: glassy below 15%, rubbery above 65%, the transition between. */
 export const stateOf = (mobility: number) => (mobility < 0.15 ? 'glassy' : mobility < 0.65 ? 'transition' : 'rubbery');
 

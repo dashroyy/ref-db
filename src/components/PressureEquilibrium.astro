@@ -110,7 +110,7 @@
       const grid = g('grid');
       grid.replaceChildren();
       const step = pMax > 24 ? 5 : pMax > 12 ? 2 : 1;
-      for (let p = 0; p <= pMax + 1e-9; p += step) {
+      for (let p = 0, _k = 0; (p <= pMax + 1e-9) && _k < 2000; p += step, _k++) {
         grid.append(el('line', { x1: X(p), x2: X(p), y1: T, y2: H - B, stroke: 'var(--rd-line)', 'stroke-width': 1 }));
         grid.append(el('text', { x: X(p), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, String(p)));
       }

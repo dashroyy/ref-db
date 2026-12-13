@@ -8,7 +8,9 @@ import { PROPELLANT_CLASSES } from '../lib/grain';
 // Propellant classes carried over from REF·DB v1 (src/lib/grain.ts). Illustrative, not measured data.
 const PROPS = PROPELLANT_CLASSES;
 // Case materials: the metals and composites of the material library with E, ν and α (α in µm/m·K, E in GPa here).
-const CASES = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) => ({ key: m.key, name: m.name, family: m.family, alpha: +(m.alpha! * 1e6).toPrecision(4), E: m.E! / 1000, nu: m.nu! }));
+// A wound (composite) case has no single E and ν for the hoop and axial directions, so for it the tool takes the
+// case strains at MEOP as inputs (from the Composite cases tool) and does not use the thin isotropic wall.
+const CASES = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) => ({ key: m.key, name: m.name, family: m.family, wound: m.kind === 'composite', alpha: +(m.alpha! * 1e6).toPrecision(4), E: m.E! / 1000, nu: m.nu! }));
 const steel = CASES.find((c) => c.key === D.caseSteel)!;
 ---
 
@@ -31,10 +33,13 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
         </label>
         <div class="row2">
           <label>CTE α<sub>c</sub> (µm/m·K)<input name="ac" type="number" step="any" value={steel.alpha} /></label>
-          <label>Modulus (GPa)<input name="Ec" type="number" step="any" value={steel.E} /></label>
-          <label>Poisson's ratio<input name="nu" type="number" step="any" value={steel.nu} /></label>
-          <label>Case wall (mm)<input name="h" type="number" step="any" value="1.377" /></label>
+          <label data-iso>Modulus (GPa)<input name="Ec" type="number" step="any" value={steel.E} /></label>
+          <label data-iso>Poisson's ratio<input name="nu" type="number" step="any" value={steel.nu} /></label>
+          <label data-iso>Case wall (mm)<input name="h" type="number" step="any" value="1.377" /></label>
+          <label data-wound hidden>Case hoop strain at MEOP (%)<input name="ehc" type="number" step="any" placeholder="from Composite cases" autocomplete="off" /></label>
+          <label data-wound hidden>Case axial strain at MEOP (%)<input name="eac" type="number" step="any" placeholder="from Composite cases" autocomplete="off" /></label>
         </div>
+        <p class="hint" data-wound hidden>A wound case is not a thin isotropic wall. Enter its hoop and axial strains at MEOP from the <a href="../composite-cases/#calculator">Composite cases</a> calculator. In netting, the two strains are equal.</p>
       </fieldset>
       <fieldset>
         <legend>Geometry &amp; loads</legend>
@@ -66,6 +71,7 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
         <div class="readout"><dt><span class="nc">m = b / a</span></dt><dd data-r="m">—</dd></div>
         <div class="readout"><dt>Web fraction</dt><dd data-r="wf">—</dd></div>
         <div class="readout"><dt>Case hoop strain at MEOP</dt><dd data-r="ch">—</dd></div>
+        <div class="readout"><dt>Largest web fraction at MS ≥ 0</dt><dd data-r="wl">—</dd></div>
       </dl>
       <p class="pv-sub">Bore hoop strain and margin</p>
       <dl class="readouts">
@@ -88,6 +94,8 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
     Closed-form screening (generalised plane strain, elastic, incompressible except for the bulk-modulus term in
     pressurisation). Ignores grain ends, stress-relief flaps, gravity slump, acceleration, thermal gradients, ageing and
     cumulative damage. Default capabilities are an illustrative curve from REF·DB v1, not data for any real propellant.
+    The web-fraction limit is the web at which the first margin (cool-down, pressurisation, cold ignition or bond) is
+    zero, with the same propellant, case, temperatures and factor.
   </div>
   <script type="application/json" data-presets set:html={JSON.stringify({ PROPS, CASES, STEEL: steel })}></script>
 </div>
@@ -110,7 +118,7 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
 </style>
 
 <script>
-  import { grainStructure, strainCapability, type GrainStructInputs } from '../lib/grain';
+  import { grainStructure, strainCapability, webLimit, type GrainStructInputs } from '../lib/grain';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -123,7 +131,11 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
     const num = (n: string) => +field(n).value;
+    // A blank field reads NaN (not 0), so the input check can name it.
+    const val = (n: string) => { const v = field(n).value.trim(); return v === '' ? NaN : +v; };
     const r = (k: string) => root.querySelector<HTMLElement>(`[data-r="${k}"]`)!;
+    const caseOf = () => CASES.find((x: any) => x.key === field('case').value);
+    const wound = () => !!caseOf()?.wound;
     const el = (tag: string, a: Record<string, string | number>, text?: string) => {
       const e = document.createElementNS(NS, tag);
       for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v));
@@ -136,11 +148,18 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
       field('ap').value = p.alpha; field('E').value = p.E;
       applyCap();
     };
+    const showCaseFields = () => {
+      root.querySelectorAll<HTMLElement>('[data-iso]').forEach((e) => (e.hidden = wound()));
+      root.querySelectorAll<HTMLElement>('[data-wound]').forEach((e) => (e.hidden = !wound()));
+    };
     const applyCase = () => {
-      const c = CASES.find((x: any) => x.key === field('case').value);
-      field('ac').value = c.alpha; field('Ec').value = c.E; field('nu').value = c.nu;
+      const c = caseOf();
+      field('ac').value = c.alpha;
+      if (!c.wound) { field('Ec').value = c.E; field('nu').value = c.nu; }
+      showCaseFields();
     };
     const applyCap = () => {
+      if (!Number.isFinite(val('tlow'))) return;
       const p = PROPS.find((x: any) => x.key === field('prop').value);
       const cap = capCurve(num('tlow'), p.capWarm, p.capCold, p.tg);
       field('capS').value = cap.toFixed(1);
@@ -156,19 +175,64 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
         dT: num('tlow') - num('tsf'),
         eRelaxed: num('E'), bulkK: num('K'), pressure: num('p'),
         caseE: num('Ec') * 1000, caseNu: num('nu'), caseT: num('h'), kt: num('kt'),
+        ...(wound() ? { caseHoop: val('ehc') / 100, caseAxial: val('eac') / 100 } : {}),
       };
+    }
+
+    // The inputs that fail their check, by name. Blank reads NaN and fails every test below.
+    function badInputs(): string[] {
+      const bad: string[] = [];
+      const need = (ok: boolean, name: string) => { if (!ok) bad.push(name); };
+      need(Number.isFinite(val('ap')), 'propellant CTE');
+      need(val('E') > 0, 'relaxed modulus');
+      need(val('K') > 0, 'bulk modulus');
+      need(Number.isFinite(val('ac')), 'case CTE');
+      if (wound()) {
+        need(val('ehc') >= 0, 'case hoop strain at MEOP');
+        need(Number.isFinite(val('eac')), 'case axial strain at MEOP');
+      } else {
+        need(val('Ec') > 0, 'case modulus');
+        need(val('nu') >= 0 && val('nu') < 0.5, "Poisson's ratio (0 to below 0.5)");
+        need(val('h') > 0, 'case wall');
+      }
+      need(Number.isFinite(val('tsf')), 'stress-free temperature');
+      need(Number.isFinite(val('tlow')), 'coldest service temperature');
+      need(val('p') >= 0, 'MEOP');
+      need(val('kt') >= 1, 'concentration factor (1 or more)');
+      need(val('capS') > 0, 'slow strain capability');
+      need(val('capF') > 0, 'ignition strain capability');
+      need(val('bond') > 0, 'bond strength');
+      return bad;
+    }
+
+    // Invalid input: one note that names the problem, no values, no ok/warn/bad colours, no chart.
+    function clear(msg: string) {
+      root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => (e.textContent = '—'));
+      for (const k of ['th', 'pr', 'co', 'bd']) root.querySelector(`[data-ms="${k}"]`)!.className = `readout${k === 'co' ? ' primary' : ''}`;
+      root.querySelector<SVGSVGElement>('[data-chart]')!.replaceChildren();
+      root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">${msg}</li>`;
     }
 
     function run() {
       const notes: [string, string][] = [];
-      if (!(num('bore') > 0 && num('od') > num('bore'))) {
-        root.querySelector('[data-notes]')!.innerHTML = '<li class="bad">Bore diameter must be smaller than the grain OD.</li>';
-        return;
+      if (!(val('bore') > 0 && val('od') > val('bore'))) return clear('Bore diameter must be above zero and smaller than the grain OD.');
+      const bad = badInputs();
+      if (bad.length) {
+        const blankStrain = wound() && bad.some((b) => b.startsWith('case hoop') || b.startsWith('case axial'));
+        return clear(`Check these inputs: ${bad.join(', ')}.${blankStrain ? ' For a wound case, take the strains at MEOP from the Composite cases calculator.' : ''}`);
       }
       const s = grainStructure(inputs());
       // Without a safety factor the strains still show; margins read NaN ("needs SF").
       const sf = readFactor(field('sf').value);
       const capS = num('capS') / 100, capF = num('capF') / 100;
+      if (sf === null) r('wl').textContent = 'needs SF';
+      else {
+        const lim = webLimit(inputs(), { thermal: capS / sf, pressure: capF / sf, combined: capF / sf, bond: num('bond') / sf });
+        const LOAD = { thermal: 'cool-down', pressure: 'pressurisation', combined: 'cold ignition', bond: 'bond' } as const;
+        r('wl').innerHTML = lim.governs === null ? 'no limit <small>nothing in tension</small>'
+          : lim.wf <= 0 ? `none <small>${LOAD[lim.governs]} fails at any web</small>`
+          : `${f(lim.wf, 2)} <small>bore ${f(num('od') * (1 - lim.wf), 0)} mm · ${LOAD[lim.governs]}</small>`;
+      }
       const ms = (cap: number, e: number) => (e > 0 ? (sf === null ? NaN : cap / (sf * e) - 1) : Infinity);
       const msTh = ms(capS, s.thermal), msPr = ms(capF, s.pressure), msCo = ms(capF, s.combined);
       const msBd = ms(num('bond'), s.bond);
@@ -207,7 +271,7 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
       const X = (w: number) => L + ((w - 0.2) / 0.65) * (W - L - R);
       const Y = (e: number) => H - B - (Math.min(e, yMax) / yMax) * (H - T - B);
       const step = yMax > 0.6 ? 0.2 : yMax > 0.3 ? 0.1 : 0.05;
-      for (let e = 0; e <= yMax + 1e-9; e += step) {
+      for (let e = 0, _k = 0; (e <= yMax + 1e-9) && _k < 2000; e += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(e), y2: Y(e), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${Math.round(e * 100)}%`));
       }
@@ -234,12 +298,13 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
     form.addEventListener('input', run);
     wireWorkedExample({
       root, onLoad: () => { applyCap(); run(); }, factorFields: ['sf'],
-      note: 'Worked-example safety factor loaded: 1.5',
+      note: 'Worked-example safety factor loaded: 1.5, for this example only',
       values: {
         prop: 'comp', case: STEEL.key, ap: '100', E: '3.6', K: '3500', ac: String(STEEL.alpha), Ec: String(STEEL.E), nu: String(STEEL.nu), h: '1.377',
         od: '300', bore: '100', tsf: '60', tlow: '-40', p: '10', kt: '1', bond: '0.7', sf: '1.5',
       },
     });
+    showCaseFields();
     applyCap();
     run();
   });

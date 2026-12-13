@@ -57,3 +57,17 @@ test('the worked example: the 300 mm grain in a cold depot', () => {
   const ydT = yearDamage(temperate.mean, temperate.epsS, temperate.epsD, 0.25, 8);
   assert.ok(yd.D / ydT.D > 10, 'the cold depot does more than ten times the damage');
 });
+
+// Event strain from the soak temperature (the calculator multiplies perK by Tsf − T). By hand, with m = OD/bore:
+// perK = (3αp/2)(m² − 1) − (αc/2)(3m² − 1). m = 3: 1.2e-3 − 1.599e-4 = 1.040e-3, so a soak from 60 °C to −40 °C gives
+// 10.4% (the page). m = 2 (OD 200): 4.5e-4 − 6.765e-5 = 3.824e-4, so the same soak gives only 3.82%, and with k = 8 a
+// fixed 10.4% would overstate the event damage (10.4/3.82)^8, about 3000 times.
+test('a cold soak gives perK × (Tsf − T) at the bore, so the event strain follows the geometry', () => {
+  const cl = { Tmean: -5, As: 15, Ad: 8 };
+  const big = boreCycles(SEC, 100e-6, 12.3e-6, 60, cl), small = boreCycles({ ...SEC, b: 0.1 }, 100e-6, 12.3e-6, 60, cl);
+  close(big.perK, 1.2e-3 - 1.599e-4, 1e-9, 'm = 3');
+  close(small.perK, 4.5e-4 - 6.765e-5, 1e-9, 'm = 2');
+  close(big.perK * (60 + 40) * 100, 10.4, 0.01, '10.4% for the worked example');
+  close(small.perK * (60 + 40) * 100, 3.82, 0.01, '3.82% for OD 200');
+  close(eventDamage(2, big.perK * 100, 0.25, 8), 0.0018, 0.00005, 'the two soaks of the page add 0.0018 a year');
+});

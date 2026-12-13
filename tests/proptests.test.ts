@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { strainRate, logReducedRate, fitCapability, regressionK, capabilityAt, allowable } from '../src/lib/proptests.ts';
+import { strainRate, logReducedRate, fitCapability, regressionK, capabilityAt, allowable, loadStrains } from '../src/lib/proptests.ts';
 import { toleranceFactor } from '../src/lib/allowables.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -49,4 +49,16 @@ test('the worked example: the capability of the 300 mm grain at a cold ignition'
   const cool = capabilityAt(FIT, logReducedRate(0.104 / 28800, -40, SHIFT), 0.9);
   close(allowable(cool.lower, { biaxial: 0.85, ageing: 0.75, pressure: 1 }, 10.4, 1.5).ms, 0.581, 0.001);
   assert.equal(capabilityAt(FIT, 6, 0.9).inside, false, 'past the fastest test');
+});
+
+test('the load-case strains: the cool-down part follows the firing temperature', () => {
+  // the grain page: 10.4% from the cool-down 60 → −40 °C, 5.7% from ignition pressure, 16.1% at a −40 °C ignition
+  const s = loadStrains({ coolStorage: 10.4, Tstorage: -40, pressure: 5.7, Tign: -40, Tsf: 60 });
+  close(s.ignition, 16.1, 1e-12); close(s.storage, 10.4, 1e-12);
+  // the thermal strain of the grain page is linear in ΔT: at −20 °C the drop is 80 K of 100 K
+  const warm = loadStrains({ coolStorage: 10.4, Tstorage: -40, pressure: 5.7, Tign: -20, Tsf: 60 });
+  close(warm.coolIgnition, 10.4 * 0.8, 1e-12); close(warm.ignition, 8.32 + 5.7, 1e-12);
+  // against the generalised plane strain formula of the grain page (α_p 100e-6, α_c 12.3e-6, m = 3)
+  const th = (dT: number) => dT * (((3 * 100e-6 - 12.3e-6) / 2) * (1 - 9) + 9 * 12.3e-6) * 100;
+  close(warm.coolIgnition / s.coolIgnition, th(-80) / th(-100), 1e-12);
 });

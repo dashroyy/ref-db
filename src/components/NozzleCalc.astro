@@ -61,8 +61,11 @@ const AMBIENTS = [
         <div class="row2">
           <label>Seal diameter of the nozzle joint (mm)<input name="ds" type="number" min="1" step="any" value="110" /></label>
           <label>Number of bolts<input name="nb" type="number" min="0" step="1" value="12" placeholder="optional" /></label>
+          <label>Proof test pressure (MPa)<input name="pp" type="number" min="0" step="any" placeholder="your programme's value" autocomplete="off" /></label>
         </div>
         <p class="hint">The pressure acts over the area inside the seal that closes the nozzle joint. Loads are at the chamber pressure above, without factors: enter MEOP for the design load.</p>
+        <p class="hint">The proof test pressure is your programme's proof factor times MEOP. It comes from your governing requirement, not from this site. Without it, the plugged-throat load is at the chamber pressure above.</p>
+        <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
     </form>
 
@@ -97,7 +100,7 @@ const AMBIENTS = [
       <div data-out="loads" hidden>
         <dl class="readouts">
           <div class="readout primary"><dt>Load on the nozzle joint, firing</dt><dd data-r="lJ">—</dd></div>
-          <div class="readout" data-ltest><dt>Pressure test, throat plugged</dt><dd data-r="lT">—</dd></div>
+          <div class="readout" data-ltest><dt data-r="lTLab">Pressure test, throat plugged</dt><dd data-r="lT">—</dd></div>
           <div class="readout"><dt>Entrance and throat (aft)</dt><dd data-r="lC">—</dd></div>
           <div class="readout"><dt>Exit cone (forward)</dt><dd data-r="lE">—</dd></div>
           <div class="readout"><dt>Thrust</dt><dd data-r="lF">—</dd></div>
@@ -122,17 +125,27 @@ const AMBIENTS = [
 
 <script>
   import { nozzlePoint, thrustCoefficient, divergence, erodingThroat, nozzleLoads, SEPARATION_RATIO, pressureRatio, machFromArea } from '../lib/nozzle';
+  import { wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
-  const EXAMPLE: Record<string, string> = { pc: '10', dt: '50', eps: '8', g: '1.2', pa: '0.101325', th: '15', cs: '1540', n: '0.35', tb: '8.7', er: '0.10', em: '0.8', ds: '110', nb: '12' };
+  // pp (proof test pressure) is a programme value: blank by default, 11.0 MPa = 1.10 × MEOP for this example only.
+  const EXAMPLE: Record<string, string> = { pc: '10', dt: '50', eps: '8', g: '1.2', pa: '0.101325', th: '15', cs: '1540', n: '0.35', tb: '8.7', er: '0.10', em: '0.8', ds: '110', nb: '12', pp: '11' };
 
   document.querySelectorAll<HTMLElement>('[data-nzcalc]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
     const num = (n: string) => +field(n).value;
+    // A blank field reads NaN (not 0), so the input check catches it.
+    const val = (n: string) => { const v = field(n).value.trim(); return v === '' ? NaN : +v; };
     const r = (k: string) => root.querySelector<HTMLElement>(`[data-r="${k}"]`)!;
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
     let mode = 'perf';
+    // Invalid input in one tab: no values, no ok/warn/bad colours and no chart in that tab.
+    const clearTab = (tab: string) => {
+      root.querySelectorAll<HTMLElement>(`[data-out="${tab}"] [data-r]`).forEach((el) => { if (!el.dataset.r!.endsWith('Lab')) el.textContent = '—'; });
+      root.querySelectorAll<SVGSVGElement>(`[data-out="${tab}"] svg`).forEach((s) => (s.innerHTML = ''));
+      root.querySelectorAll<HTMLElement>(`[data-out="${tab}"] [data-state], [data-out="${tab}"] [data-ltest]`).forEach((el) => (el.className = 'readout'));
+    };
 
     try { for (const [k, v] of new URLSearchParams(location.search)) { const el = field(k); if (el) el.value = v; } } catch {}
 
@@ -146,8 +159,7 @@ const AMBIENTS = [
     function run() {
       const notes: [string, string][] = [];
       if (!valid()) {
-        root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => { if (!el.dataset.r!.endsWith('Lab')) el.textContent = '—'; });
-        root.querySelectorAll<SVGSVGElement>('svg').forEach((s) => (s.innerHTML = ''));
+        for (const tab of ['perf', 'erosion', 'loads']) clearTab(tab);
         $('[data-notes]').innerHTML = '<li class="bad">Check the inputs: the area ratio must be at least 1, γ between 1.01 and 1.7, the cone half-angle below 45°, and the ambient pressure below the chamber pressure.</li>';
         return;
       }
@@ -176,9 +188,14 @@ const AMBIENTS = [
     }
 
     function runErosion(notes: [string, string][]) {
-      const b = base(), n = num('n'), tb0 = num('tb'), e0 = num('er'), m = num('em');
-      if (!(n >= 0 && n < 0.9 && tb0 > 0 && e0 >= 0)) { notes.push(['bad', 'Check the inputs: n between 0 and 0.9, a burn time above zero and an erosion rate of zero or more.']); return; }
+      const b = base(), n = val('n'), tb0 = val('tb'), e0 = val('er'), m = val('em');
+      if (!(n >= 0 && n < 0.9 && tb0 > 0 && e0 >= 0 && m >= 0 && m <= 2)) {
+        clearTab('erosion');
+        notes.push(['bad', 'Check the inputs: n from 0 to below 0.9, a burn time above zero, an erosion rate of zero or more and an erosion pressure exponent from 0 to 2.']);
+        return;
+      }
       const e = erodingThroat({ ...b, n, tb0, e0, m });
+      if (!e.ok) { clearTab('erosion'); notes.push(['bad', e.why]); return; }
       // no −0.0 from rounding when there is no erosion
       const z = (v: number) => (Math.abs(v) < 5e-7 ? 0 : v);
       e.pDrop = z(e.pDrop); e.stretch = z(e.stretch); e.impulseRatio = 1 + z(e.impulseRatio - 1);
@@ -195,16 +212,21 @@ const AMBIENTS = [
 
     function runLoads(notes: [string, string][]) {
       const b = base(), ds = num('ds'), nb = Math.round(num('nb'));
-      if (!(ds > num('dt'))) { notes.push(['bad', 'The seal diameter must be larger than the throat.']); return; }
-      const L = nozzleLoads({ ...b, ds });
+      const ppRaw = field('pp').value.trim(), pp = ppRaw === '' ? null : +ppRaw;
+      if (!(ds > num('dt'))) { clearTab('loads'); notes.push(['bad', 'The seal diameter must be larger than the throat.']); return; }
+      if (pp !== null && !(Number.isFinite(pp) && pp > b.pa)) { clearTab('loads'); notes.push(['bad', 'Check the proof test pressure: it must be above the ambient pressure. Or leave it blank.']); return; }
+      const L = nozzleLoads({ ...b, ds, pTest: pp ?? undefined });
       const per = (x: number) => (nb > 0 ? ` · ${f(x / nb / 1000, 2)} kN for each of ${nb} bolts` : '');
       r('lJ').innerHTML = `${kN(L.joint)} <small>aft: (p<sub>c</sub> − p<sub>a</sub>)·A<sub>seal</sub> − F${per(L.joint)}</small>`;
-      r('lT').innerHTML = `${kN(L.test)} <small>+${f((L.test / L.joint - 1) * 100, 0)}%: no flow, so no thrust to take off${per(L.test)}</small>`;
+      r('lTLab').textContent = pp !== null ? 'Proof test, throat plugged' : 'Pressure test at the chamber pressure, throat plugged (not at proof)';
+      r('lT').innerHTML = `${kN(L.test)} <small>+${f((L.test / L.joint - 1) * 100, 0)}% on the firing load: no flow, so no thrust to take off; at ${f(pp ?? b.pc, 2)} MPa${per(L.test)}</small>`;
       $('[data-ltest]').className = 'readout warn';
       r('lC').innerHTML = `${kN(L.convergent)} <small>pressure on the entrance to the throat, less the throat momentum I<sub>t</sub> = ${kN(L.It)}</small>`;
       r('lE').innerHTML = `${kN(L.exitCone)} <small>the exit cone is pushed forward: its share of the thrust</small>`;
       r('lF').innerHTML = `${kN(L.point.thrust)} <small>C<sub>F</sub> ${f(L.point.cf, 3)} at this ambient</small>`;
-      notes.push(['warn', `Size the nozzle joint for the pressure test as well as for the firing: with the throat plugged, it carries ${kN(L.test)}, not ${kN(L.joint)}. These loads have no factors: apply your programme's factors in the <a href="../../joints/bolted-joints/#calculator">bolted-joint calculator</a>.`]);
+      if (pp === null) notes.push(['warn', `The plugged-throat load is at the chamber pressure above, not at proof. The proof test runs at your proof factor times MEOP, so its load is higher by the ratio of the proof pressure to MEOP. Enter your programme's proof test pressure to get it.`]);
+      else if (pp < b.pc) notes.push(['warn', `The proof test pressure is below the chamber pressure above. Check that the chamber pressure is MEOP and that the proof pressure is your programme's value.`]);
+      notes.push(['warn', `Size the nozzle joint for the ${pp !== null ? 'proof' : 'pressure'} test as well as for the firing: with the throat plugged, it carries ${kN(L.test)}, not ${kN(L.joint)}. These loads have no factors: apply your programme's factors in the <a href="../../joints/bolted-joints/#calculator">bolted-joint calculator</a>.`]);
       notes.push(['', `The joint load is ${f(L.joint / L.point.thrust, 1)} times the thrust. Most of the pressure load on the nozzle closes back into the case; only the thrust goes to the vehicle (see <a href="../../joints/load-paths/#follow-the-pressure">Load paths</a>).`]);
       notes.push(['', 'The exit cone attachment carries the forward load above, plus the side loads of separation at ignition and tail-off, and the TVC loads on a movable nozzle. The model does not include them.']);
     }
@@ -228,7 +250,7 @@ const AMBIENTS = [
         if (eSep) out.push(`<rect x="${X(eSep).toFixed(1)}" y="${T}" width="${(W - R - X(eSep)).toFixed(1)}" height="${H - T - B}" fill="var(--rd-accent)" fill-opacity="0.09"/><text x="${(W - R - 4).toFixed(1)}" y="${H - B - 6}" text-anchor="end" font-size="10" fill="var(--rd-accent)">separation likely</text>`);
       }
       const step = yMax - yMin > 0.8 ? 0.2 : 0.1;
-      for (let v = yMin; v <= yMax + 1e-9; v += step) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(1)}</text>`);
+      for (let v = yMin, _k = 0; (v <= yMax + 1e-9) && _k < 2000; v += step, _k++) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(1)}</text>`);
       for (const e of [2, 5, 10, 20, 50, 100, 200, 500].filter((e) => e >= e0 && e <= e1)) out.push(`<line x1="${X(e).toFixed(1)}" x2="${X(e).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-line)"/><text x="${X(e).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${e}</text>`);
       out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">area ratio A<tspan dy="2" font-size="8">e</tspan><tspan dy="-2">/A</tspan><tspan dy="2" font-size="8">t</tspan><tspan dy="-2"> (log scale)</tspan></text>`);
       out.push(`<text x="4" y="${T - 2}" font-size="10" fill="var(--rd-ink)">C<tspan dy="2" font-size="8">F</tspan></text>`);
@@ -243,7 +265,7 @@ const AMBIENTS = [
     }
 
     // pressure through the burn, with and without erosion
-    function drawErosion(e: ReturnType<typeof erodingThroat>, pc: number, tb0: number) {
+    function drawErosion(e: Extract<ReturnType<typeof erodingThroat>, { ok: true }>, pc: number, tb0: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-erchart]')!;
       const W = Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560))), H = 216, L = 44, R = 14, T = 26, B = 36;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -254,9 +276,9 @@ const AMBIENTS = [
       const X = (t: number) => L + (t / tMax) * (W - L - R), Y = (p: number) => T + (H - T - B) * (1 - (p - pMin) / (pMax - pMin));
       const out: string[] = [];
       const dp = pStep < 1 ? 1 : 0;
-      for (let v = pMin; v <= pMax + 1e-9; v += pStep) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(dp)}</text>`);
+      for (let v = pMin, _k = 0; (v <= pMax + 1e-9) && _k < 2000; v += pStep, _k++) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(dp)}</text>`);
       const tStep = tMax > 40 ? 10 : tMax > 16 ? 5 : tMax > 6 ? 2 : 1;
-      for (let v = 0; v <= tMax; v += tStep) out.push(`<text x="${X(v).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = 0, _k = 0; (v <= tMax) && _k < 2000; v += tStep, _k++) out.push(`<text x="${X(v).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
       out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">time, s</text><text x="4" y="12" font-size="10" fill="var(--rd-ink)">p, MPa</text>`);
       out.push(`<path d="M${X(0)},${Y(pc)} L${X(tb0).toFixed(1)},${Y(pc).toFixed(1)}" fill="none" stroke="var(--rd-muted)" stroke-width="2" stroke-dasharray="6 4"/>`);
       out.push(`<path d="${e.trace.map((s, k) => `${k ? 'L' : 'M'}${X(s.t).toFixed(1)},${Y(s.p).toFixed(1)}`).join('')}" fill="none" stroke="var(--rd-accent)" stroke-width="2.4"/>`);
@@ -275,9 +297,10 @@ const AMBIENTS = [
     }));
     form.addEventListener('input', run);
     form.addEventListener('change', run);
-    root.querySelector('[data-load-example]')!.addEventListener('click', () => {
-      for (const [k, v] of Object.entries(EXAMPLE)) { const el = field(k); if (el) el.value = v; }
-      run();
+    wireWorkedExample({
+      root, values: EXAMPLE, factorFields: ['pp'],
+      note: 'Worked-example proof test pressure: 11 MPa (1.10 × MEOP), for this example only',
+      onLoad: run,
     });
     root.querySelector('[data-share]')!.addEventListener('click', async (ev) => {
       const q = new URLSearchParams();

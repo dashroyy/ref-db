@@ -60,15 +60,16 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
       </fieldset>
 
       <fieldset data-panel="samp" hidden>
-        <legend>Attribute sample from a large lot</legend>
+        <legend>Attribute sample from a lot</legend>
         <div class="row2">
           <label>Sample size n<input name="n" type="number" min="1" step="1" value="13" /></label>
           <label>Accept with up to c defective<input name="c" type="number" min="0" step="1" value="0" /></label>
           <label>Defect rate in the lot (%)<input name="p" type="number" min="0" max="100" step="any" value="1" /></label>
           <label>Defect rate to catch (%)<input name="pc" type="number" min="0.01" max="99" step="any" value="5" /></label>
           <label>Confidence (%)<input name="conf" type="number" min="50" max="99.9" step="any" placeholder="your value" autocomplete="off" /></label>
+          <label>Lot size<input name="lot" type="number" min="1" max="100000" step="1" placeholder="blank: a large lot" autocomplete="off" /></label>
         </div>
-        <p class="hint">For a lot at least ten times larger than the sample. The confidence comes from your quality plan, not from this site.</p>
+        <p class="hint">Leave the lot size blank for a lot at least ten times larger than the sample (binomial). For a smaller lot, enter its size: the calculator then samples without replacement (hypergeometric). The confidence comes from your quality plan, not from this site.</p>
       </fieldset>
       <p class="hint example-note" data-example-note hidden></p>
     </form>
@@ -83,8 +84,8 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
   </div>
   <div class="calc-foot">
     A review aid, not an acceptance: the inspection plan and the quality procedures of your organisation decide. The
-    hardness conversion is approximate (about ±10%) and for steels only. Sampling assumes a lot much larger than the
-    sample and defects found without error.
+    hardness conversion is approximate (about ±10%) and for steels only. Sampling is binomial for a large lot and
+    hypergeometric for a lot of the size you enter, with defects found without error.
   </div>
 </div>
 
@@ -98,7 +99,7 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
 </style>
 
 <script>
-  import { reviewCert, hrcToHv, hvToHrc, hrcToHb, hbToHrc, utsFromHrc, HRC_RANGE, accept, rateAt, zeroAcceptN, type Dir } from '../lib/certs';
+  import { reviewCert, hrcToHv, hvToHrc, hrcToHb, hbToHrc, utsFromHrc, HRC_RANGE, accept, rateAt, zeroAcceptN, acceptLot, lotRates, zeroAcceptLot, type Dir } from '../lib/certs';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -207,17 +208,27 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
 
     // ---- receiving sample ----
     function runSamp(rows: Row[], notes: [string, string][]) {
-      const n = Math.round(num('n')), c = Math.round(num('c')), p = num('p') / 100, pc = num('pc') / 100, conf = readFactor(field('conf').value, 50);
-      if (!(n >= 1 && c >= 0 && c < n && p >= 0 && p <= 1)) { notes.push(['bad', 'Enter a sample size, an acceptance number smaller than it, and a defect rate.']); return null; }
-      const pa = accept(n, c, p), aql = rateAt(n, c, 0.95), ltpd = rateAt(n, c, 0.1);
-      rows.push({ dt: `Chance to accept a lot with ${f(100 * p, 2)}% defective`, dd: `${pct(pa)} <small>sample ${n}, accept with ${c} or fewer defective</small>`, primary: true });
-      rows.push({ dt: 'The plan', dd: `<small>accepts 95% of lots at ${pct(aql, 2)} defective (AQL) · rejects 90% of lots at ${pct(ltpd, 1)} defective (LTPD)</small>` });
+      const n = Math.round(num('n')), c = Math.round(num('c')), p = num('p') / 100, pc = num('pc') / 100;
+      // a confidence of 100% or more has no finite sample size: say so instead of showing Infinity or NaN
+      const confRaw = field('conf').value.trim(), confIn = readFactor(confRaw, 50), conf = confIn !== null && confIn < 100 ? confIn : null;
+      const lotRaw = field('lot').value.trim(), N = lotRaw === '' ? NaN : Math.round(num('lot')), lot = Number.isFinite(N);
+      const bad: string[] = [];
+      if (!(n >= 1 && c >= 0 && c < n && p >= 0 && p <= 1)) bad.push('a sample size, an acceptance number smaller than it, and a defect rate');
+      if (lotRaw !== '' && !(N >= n && N <= 1e5)) bad.push('a lot size from the sample size to 100,000, or leave it blank for a large lot');
+      if (confRaw !== '' && conf === null) bad.push('a confidence from 50% to below 100%');
+      if (bad.length) { rows.push({ dt: 'Chance to accept the lot', dd: '—', primary: true }); notes.push(['bad', `Enter ${bad.join('; ')}.`]); return null; }
+      const D = lot ? Math.round(p * N) : NaN, oc = (q: number) => (lot ? acceptLot(N, n, c, Math.round(q * N)) : accept(n, c, q));
+      const pa = oc(p), { aql, ltpd } = lot ? lotRates(N, n, c) : { aql: rateAt(n, c, 0.95), ltpd: rateAt(n, c, 0.1) };
+      rows.push({ dt: lot ? `Chance to accept a lot of ${N} with ${D} defective` : `Chance to accept a lot with ${f(100 * p, 2)}% defective`, dd: `${pct(pa)} <small>sample ${n}, accept with ${c} or fewer defective${lot ? ', without replacement' : ''}</small>`, primary: true });
+      rows.push({ dt: 'The plan', dd: lot
+        ? `<small>accepts 95% of lots with up to ${Math.round(aql * N)} defective in ${N} (AQL ${pct(aql, 1)}) · rejects 90% of lots with ${Math.round(ltpd * N)} or more (LTPD ${pct(ltpd, 1)})</small>`
+        : `<small>accepts 95% of lots at ${pct(aql, 2)} defective (AQL) · rejects 90% of lots at ${pct(ltpd, 1)} defective (LTPD)</small>` });
       if (conf === null) {
         rows.push({ dt: `Sample to catch ${f(100 * pc, 1)}% defective`, dd: '<small>needs confidence</small>' });
         notes.push(['warn', awaitingMessage(['confidence'], 'the sample size that catches that defect rate')]);
       } else if (pc > 0 && pc < 1) {
-        const nz = zeroAcceptN(pc, conf / 100);
-        rows.push({ dt: `Sample to catch ${f(100 * pc, 1)}% defective`, dd: `${nz} <small>parts, zero defective accepted, ${f(conf, 0)}% confidence</small>`, cls: n >= nz && c === 0 ? 'ok' : '' });
+        const nz = lot ? zeroAcceptLot(N, pc, conf / 100) : zeroAcceptN(pc, conf / 100);
+        rows.push({ dt: `Sample to catch ${f(100 * pc, 1)}% defective`, dd: `${nz} <small>parts${lot ? ` of ${N}` : ''}, zero defective accepted, ${f(conf, 0)}% confidence${lot ? ` (${zeroAcceptN(pc, conf / 100)} for a large lot)` : ''}</small>`, cls: n >= nz && c === 0 ? 'ok' : '' });
       }
       notes.push(['', 'A sample that finds no defect does not show that the lot has none. It shows only that the lot is unlikely to have more than the LTPD.']);
       if (c > 0) notes.push(['', 'For critical characteristics, use plans that accept only with zero defective (c = 0). A defect found in the sample rejects the lot, or starts 100% inspection.']);
@@ -226,10 +237,10 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
         const pMax = Math.min(1, Math.max(ltpd * 1.6, p * 1.3, 0.02));
         const X = (q: number) => L + (q / pMax) * (W - L - R), Y = (a: number) => H - B - a * (H - T - B);
         const st = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2].find((s) => pMax / s <= 6)!;
-        for (let q = 0; q <= pMax + 1e-9; q += st) { el('line', { x1: X(q), x2: X(q), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); if (q > 0) el('text', { x: X(q), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, `${+(q * 100).toFixed(1)}%`); }
+        for (let q = 0, _k = 0; (q <= pMax + 1e-9) && _k < 2000; q += st, _k++) { el('line', { x1: X(q), x2: X(q), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); if (q > 0) el('text', { x: X(q), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, `${+(q * 100).toFixed(1)}%`); }
         for (const a of [0, 0.1, 0.5, 0.95, 1]) { el('line', { x1: L, x2: W - R, y1: Y(a), y2: Y(a), stroke: 'var(--rd-line)', 'stroke-dasharray': a === 0.1 || a === 0.95 ? '4 3' : '' }); if (a < 1) el('text', { x: L - 4, y: Y(a) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${Math.round(a * 100)}%`); }
         const qs = Array.from({ length: 120 }, (_, k) => (pMax * k) / 119);
-        el('polyline', { points: qs.map((q) => `${X(q).toFixed(1)},${Y(accept(n, c, q)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.4 });
+        el('polyline', { points: qs.map((q) => `${X(q).toFixed(1)},${Y(oc(q)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.4 });
         el('circle', { cx: X(aql), cy: Y(0.95), r: 4, fill: 'var(--rd-ok)' });
         el('circle', { cx: X(ltpd), cy: Y(0.1), r: 4, fill: 'var(--rd-accent)' });
         txt(X(aql) + 6, Y(0.95) + 14, 'AQL', 'var(--rd-ok)');
@@ -280,7 +291,7 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
       note: 'Worked-example requirements loaded: certificate type 3.1, 95% confidence',
       values: { req: '3.1', sup: '3.1', sd: 'AMS 6431', sc: 'AMS6431', id: '', ic: '', cd: 'Hardened and double tempered', cc: 'hardened and double-tempered', hp: 'H 41872', hc: 'H41872',
         mu: '1520', u: '1586', my: '1450', y: '1475', me: '8', e: '9', h: '43', st: '1', td: 'L', ld: 'ST', sg: '1', src: 'distributor-with-mill',
-        hv: '43', hs: 'hrc', hu: '1586', n: '13', c: '0', p: '1', pc: '5', conf: '95' },
+        hv: '43', hs: 'hrc', hu: '1586', n: '13', c: '0', p: '1', pc: '5', conf: '95', lot: '' },
     });
     run();
   });

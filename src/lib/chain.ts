@@ -12,7 +12,7 @@ import { sizeInsulation, LINER_MATERIALS, BACKUP_MATERIALS } from './insulation.
 import { motorPerformance, G0 } from './massfraction.ts';
 import { bucklingCheck } from './buckling.ts';
 import { growToBreakthrough } from './lbb.ts';
-import { proofScreen, PARIS_CLASSES } from './proof.ts';
+import { proofScreen, PARIS_CLASSES, parisClassFor, martensiticStainless } from './proof.ts';
 import { screen as ndtScreen, type MatClass } from './ndt.ts';
 import { lifeCycle } from './duty.ts';
 import { THREADS, GRADES, MATERIALS as BOLT_METALS, torquePreload, boltStiffness, memberStiffness, loadFactor, thermalPreload, boltMargins } from './bolts.ts';
@@ -124,6 +124,7 @@ export const STEP_FACTORS: Record<StepKey, (keyof Factors)[]> = {
 export interface ChainInputs {
   mat: CaseMat;
   idMm: number; lengthMm: number; boreMm: number; weldEff: number;
+  ring?: boolean; // one stiffening ring at mid-length of the cylinder (its stiffness and mass are not checked here)
   prop: PropellantClass;
   pNom: number; n: number; sigmaP: number; // nominal peak pressure at 20 °C (MPa), pressure exponent, 1/K
   rateVar: number; abVar: number; atVar: number; // fractions
@@ -149,6 +150,11 @@ export const EXAMPLE = {
   sealD: 260, bolts: 30, thread: M10, grade: G129, boltMat: BOLT, torque: 60, mu: 0.12, grip: 24, shank: 16, dw: 15, dh: 11, tAssembly: 20,
 } as const;
 
+/** The depth of a hemispherical dome from its tangent line, mm: the internal radius. */
+export const domeDepth = (idMm: number) => idMm / 2;
+/** The ASME VIII-1 UG-28 design length of a cylinder closed by two domes: the cylinder plus 1/3 of each dome depth, mm. */
+export const designLength = (lengthMm: number, idMm: number) => lengthMm + (2 * domeDepth(idMm)) / 3;
+
 /** The example motor without its factors: the starting values of the tool. */
 export function baseInputs(f: Factors): ChainInputs {
   return {
@@ -163,14 +169,14 @@ export function baseInputs(f: Factors): ChainInputs {
 // Material classes for the crack-growth law and the NDT methods (as the LBB and NDT tools)
 // ---------------------------------------------------------------------------
 
-export function parisFor(m: { family: string; uts: number }) {
-  const key = m.family === 'steel' ? (m.uts > 1100 ? 'mart' : 'fp') : m.family === 'ss' ? (m.uts > 900 ? 'mart' : 'aus') : m.family === 'ni' ? 'aus' : m.family;
+/** The Barsom & Rolfe growth class by microstructure, as the LBB, proof and NDT tools choose it. */
+export function parisFor(m: { family: string; name: string }) {
+  const key = parisClassFor(m);
   return PARIS_CLASSES.find((p) => p.key === key) ?? PARIS_CLASSES[0];
 }
 
 export function ndtClassFor(m: { family: string; name: string }): MatClass {
-  const ph = /17-4|15-5|PH|FV520|maraging|Custom 4/i.test(m.name);
-  return m.family === 'steel' || (m.family === 'ss' && ph) ? 'ferro' : m.family === 'ss' || m.family === 'ni' ? 'aus' : (m.family as MatClass);
+  return m.family === 'steel' || (m.family === 'ss' && martensiticStainless(m.name)) ? 'ferro' : m.family === 'ss' || m.family === 'ni' ? 'aus' : (m.family as MatClass);
 }
 
 // ---------------------------------------------------------------------------
@@ -203,13 +209,18 @@ export type Verdict = 'ok' | 'warn' | 'bad' | 'info' | 'wait';
 export interface Check { step: StepKey; label: string; ms: number | null; sized?: boolean }
 
 const clean = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
-const msOf = (allow: number, applied: number, sf: number | null) => (sf === null ? null : applied > 0 ? clean(allow / (sf * applied) - 1) : Infinity);
+// No margin (null) without the factor, or when the applied value is not a number (an input error is never a pass).
+const msOf = (allow: number, applied: number, sf: number | null) =>
+  sf === null || !Number.isFinite(applied) ? null : applied > 0 ? clean(allow / (sf * applied) - 1) : Infinity;
 
 export function runChain(i: ChainInputs, insulate: Insulate = domeInsulation) {
   const f = i.f, ri = i.idMm / 2;
 
   // ORIENT: the duty cycle, in MEOP cycles (proof once, leak checks, firing). The proof test is part of the life that a
-  // flaw missed by NDT must survive; a flaw left by the proof test only has to survive what comes after it.
+  // flaw missed by NDT must survive; a flaw left by the proof test only has to survive what comes after it. The weld
+  // S-N count uses m = 3. Crack growth goes as Δσ^m with the Paris exponent of the alloy, so the life that the fracture
+  // steps (proof and NDT) must show is counted with that exponent.
+  const mP = parisFor(i.mat).m;
   const duty = f.proof === null ? null : (() => {
     const ev = [
       { name: 'Proof test', level: f.proof, n: 1 },
@@ -217,9 +228,11 @@ export function runChain(i: ChainInputs, insulate: Insulate = domeInsulation) {
       { name: 'Firing', level: 1, n: EXAMPLE.firings },
     ];
     const all = lifeCycle(ev, 1, EXAMPLE.slope), after = lifeCycle(ev.slice(1), 1, EXAMPLE.slope);
+    const allP = lifeCycle(ev, 1, mP).total, afterP = lifeCycle(ev.slice(1), 1, mP).total;
     return {
       events: all.rows, all: all.total, after: after.total, count: all.count, proofShare: all.rows[0].share,
-      reqAll: f.life === null ? null : all.total * f.life, reqAfter: f.life === null ? null : after.total * f.life,
+      mP, allP, afterP, // the same events counted with the Paris exponent, for the fracture steps
+      reqAll: f.life === null ? null : allP * f.life, reqAfter: f.life === null ? null : afterP * f.life,
     };
   })();
 
@@ -268,10 +281,13 @@ export function runChain(i: ChainInputs, insulate: Insulate = domeInsulation) {
       ...motorPerformance({ propellant, inert, payload: EXAMPLE.payload, isp }) };
   })() : null;
 
-  // VERIFY: the empty case under vacuum (a leak check before the grain is cast), pressure on the closures too
-  const bk = sized ? bucklingCheck({ E: i.mat.E, nu: i.mat.nu, yieldStrength: i.mat.yld, r: R, t, L: i.lengthMm, P: 0, M: 0,
+  // VERIFY: the empty case under vacuum (a leak check before the grain is cast), pressure on the closures too.
+  // The design length is the cylinder plus one third of the depth of each dome (ASME BPVC VIII-1 UG-28: the line of
+  // support on a head is at 1/3 of its depth); a ring at mid-length makes two bays of half the cylinder plus one third.
+  const ring = !!i.ring, buckL = ring ? i.lengthMm / 2 + domeDepth(i.idMm) / 3 : designLength(i.lengthMm, i.idMm);
+  const bk = sized ? bucklingCheck({ E: i.mat.E, nu: i.mat.nu, yieldStrength: i.mat.yld, r: R, t, L: buckL, P: 0, M: 0,
     q: EXAMPLE.vacuum, endPressure: true, gammaP: EXAMPLE.gammaP }) : null;
-  const buckling = bk && { ...bk, ms: f.buck === null ? null : clean(bk.reserve / f.buck - 1) };
+  const buckling = bk && { ...bk, length: buckL, ring, ms: f.buck === null ? null : clean(bk.reserve / f.buck - 1) };
 
   // VERIFY: leak before break: grow a small surface flaw at MEOP until it breaks through
   const paris = material.paris;
@@ -279,12 +295,13 @@ export function runChain(i: ChainInputs, insulate: Insulate = domeInsulation) {
   const yields = sized && sigmaMean >= i.mat.yld;
   const g = sized && !yields && EXAMPLE.lbbA0 < t ? growToBreakthrough({ sigma: sigmaMean, rangeFraction: 1, a0: EXAMPLE.lbbA0,
     ac0: EXAMPLE.lbbAc, t, R, kic: i.mat.kic, flow: (i.mat.yld + i.mat.uts) / 2, C: paris.C, m: paris.m }) : null;
+  const thinWall = sized && !yields && EXAMPLE.lbbA0 >= t; // the wall is thinner than the starting flaw: no LBB case
   const lbb = g && { outcome: g.outcome, ligament: g.ligament, sigma: sigmaMean, through: 2 * g.c, critical: 2 * g.cCrit, ratio: g.cCrit / g.c,
     depth: g.a / t, cycles: g.N, critMode: g.critMode, irwin: g.irwin / t };
 
   // VERIFY: proof test as a flaw screen, and the life after it
   const ps = sized && duty ? proofScreen({ sigmaOp: cs!.hoopMeop, proofFactor: f.proof!, Y: EXAMPLE.proofY, kProof: i.mat.kic,
-    kService: i.mat.kic, wall: t, yieldStrength: i.mat.yld, C: paris.C, m: paris.m, rangeFraction: 1, serviceCycles: duty.after,
+    kService: i.mat.kic, wall: t, yieldStrength: i.mat.yld, C: paris.C, m: paris.m, rangeFraction: 1, serviceCycles: duty.afterP,
     lifeFactor: 1, ndtDepth: 0 }) : null;
   const proof = ps && { ...ps, required: duty!.reqAfter, margin: duty!.reqAfter === null ? null : ps.cyclesFromProof / duty!.reqAfter - 1 };
 
@@ -308,7 +325,7 @@ export function runChain(i: ChainInputs, insulate: Insulate = domeInsulation) {
 
   // MAKE: NDT before proof: can a method find a flaw smaller than critical, with the whole life still to come?
   const nd = sized && duty ? ndtScreen({ sigma: cs!.hoopMeop, t, kic: i.mat.kic, ac: EXAMPLE.ndtAc, rangeFraction: 1, C: paris.C, m: paris.m,
-    mat: material.ndtClass, embedded: false, serviceCycles: duty.all, lifeFactor: f.life }) : null;
+    mat: material.ndtClass, embedded: false, serviceCycles: duty.allP, lifeFactor: f.life }) : null;
   const ndt = nd && (() => {
     const clear = nd.rows.filter((r) => r.ok);
     const best = clear.length ? clear.reduce((a, b) => (b.life > a.life ? b : a)) : null;
@@ -332,7 +349,7 @@ export function runChain(i: ChainInputs, insulate: Insulate = domeInsulation) {
   const lowest = known.length ? known.reduce((a, b) => (b.ms! < a.ms! ? b : a)) : null;
 
   return { inputs: i, duty, material, meop: { ...mb, value: meop }, case: caseStep, sized, grain, insulation: ins, mass, buckling,
-    lbb, yields, proof, ageing, closure, ndt, checks, lowest };
+    lbb, yields, thinWall, proof, ageing, closure, ndt, checks, lowest };
 }
 
 export type Chain = ReturnType<typeof runChain>;
@@ -351,7 +368,7 @@ export function verdicts(c: Chain): Record<StepKey, Verdict> {
     insulation: !c.insulation ? 'wait' : c.insulation.required === null ? 'wait' : 'info',
     mass: c.mass ? 'info' : 'wait',
     buckling: c.buckling ? by(c.buckling.ms) : 'wait',
-    lbb: c.yields ? 'bad' : !c.lbb ? 'wait' : c.lbb.outcome === 'leak' ? 'ok' : 'warn',
+    lbb: c.yields ? 'bad' : c.thinWall ? 'warn' : !c.lbb ? 'wait' : c.lbb.outcome === 'leak' ? 'ok' : 'warn',
     proof: !c.proof ? 'wait' : c.proof.proofToYield > 1 ? 'bad' : by(c.proof.margin),
     ageing: c.ageing ? by(c.ageing.ms) : 'wait',
     closure: by(c.closure.ms),
@@ -374,7 +391,7 @@ export function drawingNotes(c: Chain): string[] {
   out.push(`MATERIAL: ${up(m.name)} TO [MATERIAL SPECIFICATION]. HEAT TREAT TO Ftu ${m.uts} MPa MIN, Fty ${m.yld} MPa MIN, VERIFIED ON TEST COUPONS FROM EACH HEAT TREATMENT BATCH.`);
   out.push(`CYLINDER WALL ${n1(Math.ceil(cs.t * 100) / 100)} MIN, DOME WALL ${n1(Math.ceil(cs.domeT * 100) / 100)} MIN, AFTER ALL MACHINING AND HEAT TREATMENT.`);
   if (weld) out.push(`WELDS: FULL PENETRATION, 100% RADIOGRAPHY TO [STANDARD AND ACCEPTANCE CLASS]. SIZED WITH JOINT EFFICIENCY ${n1(c.inputs.weldEff)}.`);
-  out.push(`MEOP ${n1(c.meop.value, 1)} MPa. PROOF TEST ${n1(cs.pProof, 1)} MPa HYDROSTATIC AT [TEMPERATURE], HOLD [TIME]. NO LEAKAGE. NO PERMANENT DEFORMATION ABOVE [LIMIT].`);
+  out.push(`MEOP ${n1(c.meop.value, 2)} MPa. PROOF TEST ${n1(Math.ceil(cs.pProof * 100) / 100)} MPa MIN HYDROSTATIC AT [TEMPERATURE], HOLD [TIME]. NO LEAKAGE. NO PERMANENT DEFORMATION ABOVE [LIMIT].`);
   if (c.ndt && c.ndt.best) out.push(`NDT BEFORE PROOF: ${up(c.ndt.best.name)} OF ALL ACCESSIBLE SURFACES TO [PROCEDURE], DEMONSTRATED 90/95 POD FOR ${n1(c.ndt.best.aNde!)} mm DEEP SURFACE CRACKS. NO CRACK INDICATIONS ALLOWED.`);
   else out.push('NDT BEFORE PROOF: [METHOD AND PROCEDURE]. THE PROOF TEST IS THE FRACTURE CONTROL FOR THE MEMBRANE.');
   out.push(`LEAK TEST AFTER PROOF AT ${n1(EXAMPLE.leakFraction * c.meop.value, 1)} MPa, [METHOD], [ACCEPTANCE RATE].`);

@@ -53,11 +53,12 @@
           <label>Capability at the rate of the cycles (%)<input name="cap" type="number" min="0" step="any" placeholder="your test value" autocomplete="off" /></label>
           <label>Exponent of the cyclic life, <span class="nc">k</span><input name="k" type="number" min="1" step="any" placeholder="your test value" autocomplete="off" /></label>
           <label>Other events each year<input name="en" type="number" min="0" step="1" value="2" /></label>
-          <label>Their peak bore strain (%)<input name="ee" type="number" min="0" step="any" value="10.4" /></label>
+          <label>Their temperature, for a soak (°C)<input name="et" type="number" step="any" placeholder="for example −40" autocomplete="off" /></label>
+          <label>Or their peak bore strain (%)<input name="ee" type="number" min="0" step="any" placeholder="overrides the temperature" autocomplete="off" /></label>
           <label>Years<input name="yr" type="number" min="0" step="any" value="10" /></label>
           <label>Allowed damage<input name="dal" type="number" min="0" max="1" step="any" placeholder="your value" autocomplete="off" /></label>
         </div>
-        <p class="hint">Cycles to failure at a peak strain ε: N = (ε<sub>cap</sub>/ε)<sup>k</sup>, from cyclic tests of your propellant at the slow rate and the temperatures of the cycles. Other events: cold soaks, transport and the like. The allowed damage comes from your programme.</p>
+        <p class="hint">Cycles to failure at a peak strain ε: N = (ε<sub>cap</sub>/ε)<sup>k</sup>, from cyclic tests of your propellant at the slow rate and the temperatures of the cycles. Other events: cold soaks, transport and the like. A soak to a temperature gives the slow-cooling strain at this bore. For an event that is not a soak, enter its strain. The allowed damage comes from your programme.</p>
         <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
     </form>
@@ -128,6 +129,7 @@
 
     function clear(msg: string) {
       root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => (el.textContent = '—'));
+      root.querySelectorAll<HTMLElement>('.readout').forEach((el) => el.classList.remove('ok', 'warn', 'bad'));
       root.querySelectorAll<SVGSVGElement>('.tc-fig svg').forEach((s) => (s.innerHTML = ''));
       $('[data-notes]').innerHTML = `<li class="bad">${msg}</li>`;
     }
@@ -194,8 +196,18 @@
 
     function runDmg(notes: [string, string][], bc: BC, cl: { Tmean: number; As: number; Ad: number }) {
       const cap = readFactor(field('cap').value, 1e-9), k = readFactor(field('k').value), dal = readFactor(field('dal').value, 1e-9);
-      const yrs = num('yr'), en = num('en') || 0, ee = num('ee') / 100;
+      const yrs = num('yr'), en = num('en') || 0;
+      // Event strain: a soak to the event temperature gives the slow-cooling strain perK·(Tsf − T) at this bore, so it
+      // follows the geometry. A strain typed in overrides it (for events that are not a soak).
+      const eeIn = num('ee') / 100, et = num('et');
+      const eeT = Number.isFinite(et) ? Math.max(0, bc.perK * (num('tsf') - et)) : NaN;
+      const ee = Number.isFinite(eeIn) ? eeIn : eeT;
       if (!(yrs >= 0)) { clear('Enter the number of years (zero or more).'); return; }
+      if (en > 0) {
+        if (!Number.isFinite(ee)) notes.push(['warn', 'Enter the temperature of the other events (for a soak) or their peak bore strain. Until then they are not counted.']);
+        else if (Number.isFinite(eeIn) && Number.isFinite(eeT)) notes.push(['', `The events use the strain you entered, ${f(eeIn * 100, 2)}%. A soak to ${f(et, 0)} °C would give ${f(eeT * 100, 2)}% at this bore.`]);
+        else if (Number.isFinite(eeT)) notes.push(['', `A soak to ${f(et, 0)} °C gives ${f(eeT * 100, 2)}% at this bore: ${f(bc.perK * 100, 3)}% for each kelvin below the stress-free temperature.`]);
+      }
       if (cap === null || k === null) {
         ['dt', 'dy', 'life', 'rs'].forEach((x) => (r(x).innerHTML = '<small>needs your cyclic test data</small>'));
         $('[data-dbox]').className = 'readout primary';
@@ -261,7 +273,7 @@
     wireWorkedExample({
       root, onLoad: run, factorFields: ['cap', 'k', 'dal'],
       note: 'Worked-example values loaded: a capability of 25% at the rate of the cycles, a cyclic exponent of 8 and an allowed damage of 0.5, all for this example only',
-      values: { bore: '100', od: '300', ti: '2', tsf: '60', tm: '-5', as: '15', ad: '8', kp: '0.45', rp: '1770', cp: '1250', ki: '0.25', ri: '1100', ci: '2000', ap: '100', ac: '12.3', cap: '25', k: '8', en: '2', ee: '10.4', yr: '10', dal: '0.5' },
+      values: { bore: '100', od: '300', ti: '2', tsf: '60', tm: '-5', as: '15', ad: '8', kp: '0.45', rp: '1770', cp: '1250', ki: '0.25', ri: '1100', ci: '2000', ap: '100', ac: '12.3', cap: '25', k: '8', en: '2', et: '-40', ee: '', yr: '10', dal: '0.5' },
     });
     if ('ResizeObserver' in window) {
       let w = 0;

@@ -40,6 +40,7 @@ const t700 = FIBRES[0];
           <label>Fibre modulus (GPa)<input name="fe" type="number" min="1" step="any" value={t700.E} /></label>
           <label>Delivered strength ratio η<input name="eta" type="number" min="0.3" max="1" step="0.01" value="0.80" /></label>
           <label>Fibre volume fraction<input name="vf" type="number" min="0.3" max="0.8" step="0.01" value="0.60" /></label>
+          <label>Cured ply thickness (mm, optional)<input name="ply" type="number" min="0.01" step="any" placeholder="your process" autocomplete="off" /></label>
         </div>
         <p class="hint">η is the fibre stress at burst in a real vessel divided by the published strength. Get it from burst tests of your own development vessels. Replace the strength with your own strand data when you have it.</p>
       </fieldset>
@@ -92,6 +93,7 @@ const t700 = FIBRES[0];
       <div data-out="size">
         <dl class="readouts">
           <div class="readout primary"><dt>Composite wall, cylinder</dt><dd data-r="wall">—</dd></div>
+          <div class="readout"><dt>As wound, in whole plies</dt><dd data-r="ply">—</dd></div>
           <div class="readout"><dt>Wind angle at the cylinder</dt><dd data-r="alpha">—</dd></div>
           <div class="readout"><dt>Fibre stress</dt><dd data-r="sig">—</dd></div>
           <div class="readout"><dt>Case mass (netting)</dt><dd data-r="mass">—</dd></div>
@@ -165,7 +167,7 @@ const t700 = FIBRES[0];
 </style>
 
 <script>
-  import { FIBRES, compositeCase, metalCase, isotensoid, angleAt, idealPvw, RESIN_RHO } from '../lib/composite';
+  import { FIBRES, compositeCase, metalCase, asWound, isotensoid, angleAt, idealPvw, RESIN_RHO } from '../lib/composite';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
   import { DEFAULTS } from '../lib/materials';
 
@@ -195,8 +197,19 @@ const t700 = FIBRES[0];
 
     function inputs() {
       const id = num('id'), R = id / 2, r0 = num('r0');
-      const ok = id > 0 && num('L') >= 0 && r0 > 0 && r0 / R <= 0.7 && num('eta') >= 0.3 && num('eta') <= 1 && num('vf') >= 0.3 && num('vf') <= 0.8 && num('p') > 0 && num('fs') > 0 && num('fe') > 0;
-      return { ok, id, R, r0, L: num('L'), p: num('p'), bore: num('bore') > 0 && num('bore') < id ? num('bore') : 0, K: num('K') > 0 ? num('K') : Infinity };
+      const plyRaw = field('ply').value.trim();
+      // The first failing check names its field.
+      const why = !(id > 0) ? 'Enter an internal diameter.'
+        : !(r0 > 0) ? 'Enter the polar opening radius.'
+        : r0 / R > 0.7 ? `The polar opening is ${(r0 / R).toFixed(2)} of the radius. This tool takes openings up to 0.7 R: above that the helicals are steeper than 44°, the dome is nearly a cylinder, and the case is better closed in another way.`
+        : !(num('L') >= 0) ? 'The cylinder length must be zero or more.'
+        : !(num('eta') >= 0.3 && num('eta') <= 1) ? 'η must be between 0.3 and 1.'
+        : !(num('vf') >= 0.3 && num('vf') <= 0.8) ? 'The fibre volume fraction must be between 0.3 and 0.8.'
+        : !(num('p') > 0 && num('fs') > 0 && num('fe') > 0) ? 'The MEOP, the fibre strength and the fibre modulus must be above zero.'
+        : plyRaw !== '' && !(+plyRaw > 0) ? 'The cured ply thickness must be above zero, or blank.'
+        : null;
+      const ok = why === null;
+      return { ok, why, ply: plyRaw === '' ? 0 : +plyRaw, id, R, r0, L: num('L'), p: num('p'), bore: num('bore') > 0 && num('bore') < id ? num('bore') : 0, K: num('K') > 0 ? num('K') : Infinity };
     }
 
     function caseFor(fib: { strength: number; E: number; rho: number }, bf: number) {
@@ -225,9 +238,7 @@ const t700 = FIBRES[0];
         clear();
         root.querySelector<SVGSVGElement>('[data-case]')!.innerHTML = '';
         $('[data-casecap]').textContent = '';
-        const why = !(i.id > 0) ? 'Enter an internal diameter.' : i.r0 / i.R > 0.7 ? `The polar opening is ${f(i.r0 / i.R, 2)} of the radius. This tool takes openings up to 0.7 R: above that the helicals are steeper than 44°, the dome is nearly a cylinder, and the case is better closed in another way.`
-          : 'Check the inputs: η and the fibre volume fraction must be between 0.3 and 1, and the strength, modulus and MEOP above zero.';
-        $('[data-notes]').innerHTML = `<li class="bad">${why}</li>`;
+        $('[data-notes]').innerHTML = `<li class="bad">${i.why}</li>`;
         return;
       }
       const fib = { strength: num('fs'), E: num('fe'), rho: fibre().rho };
@@ -247,7 +258,7 @@ const t700 = FIBRES[0];
         r('sig').innerHTML = `${f(sigma, 0)} MPa <small>delivered at burst: η × strength</small>`;
         r('pvw').innerHTML = `${f(idealPvw(sigma, num('vf'), rhoC) / 1000, 1)} <small>km, netting ideal σV<sub>f</sub>/3ρg: the same for any size, shape or burst factor</small>`;
         const need = '<small>needs the burst factor</small>';
-        for (const k of ['wall', 'mass', 'grow', 'bore']) r(k).innerHTML = need;
+        for (const k of ['wall', 'ply', 'mass', 'grow', 'bore']) r(k).innerHTML = need;
         drawCase(i, null, null, dome);
         $('[data-notes]').innerHTML = `<li class="warn">${awaitingMessage(['burst factor'], 'the walls, the mass, the growth and the comparison')}</li>` +
           '<li>Without it, the tool still shows what the burst factor does not change: the wind angle, the dome, the volume and the ideal p<sub>b</sub>V/W of the fibre.</li>';
@@ -255,8 +266,18 @@ const t700 = FIBRES[0];
       }
 
       const c = caseFor(fib, bf);
-      const s = m ? metalCase({ idMm: i.id, lengthMm: i.L, meop: i.p, burstFactor: bf, weldEff: num('e'), boreMm: i.bore || undefined, bulkK: i.K }, m) : null;
+      const sAll = m ? metalCase({ idMm: i.id, lengthMm: i.L, meop: i.p, burstFactor: bf, weldEff: num('e'), boreMm: i.bore || undefined, bulkK: i.K }, m) : null;
+      // A metal that cannot carry the design burst pressure has no wall and no strains: nothing to compare.
+      const s = sAll && sAll.carries ? sAll : null;
+      if (sAll && !sAll.carries) notes.push(['warn', `${esc(m.name)} cannot carry the design burst pressure at this diameter. There is no metal case to compare.`]);
       r('wall').innerHTML = `${f(c.wall, 3)} <small>mm: helical ±${f(c.alpha, 1)}° ${f(c.helical, 3)} + hoop ${f(c.hoop, 3)} (fibre ${f(c.net.total, 3)} mm at V<sub>f</sub> ${f(num('vf'), 2)})</small>`;
+      // Whole plies of the process: the wall that is really wound, its mass and its real fibre stress.
+      const w = asWound(c, i.ply, i.p, i.L, num('vf'));
+      if (!w) r('ply').innerHTML = '<small>enter the cured ply thickness of your process</small>';
+      else {
+        r('ply').innerHTML = `${f(w.wall, 3)} mm <small>${w.helPlies} helical plies (±α pairs) + ${w.hoopPlies} hoop plies · ${f(w.mass, 2)} kg · fibre stress ${f(w.sigmaMeop, 0)} MPa at MEOP, ${f(w.sigmaBurst, 0)} MPa at design burst</small>`;
+        if (w.wall > c.wall * 1.05) notes.push(['', `Whole plies of ${f(i.ply, 3)} mm make the wall ${f(w.wall, 3)} mm, ${f((w.wall / c.wall - 1) * 100, 0)}% more than netting needs, and the case ${f(w.mass, 2)} kg. The fibre stress at design burst falls to ${f(w.sigmaBurst, 0)} MPa, so the case would reach the delivered strength at about ${f(w.burstAtStrength, 1)} MPa. The minimum ply count, not the burst pressure, then sets the wall.`]);
+      }
       r('sig').innerHTML = `${f(c.sigma, 0)} MPa <small>at design burst ${f(c.pB, 2)} MPa; ${f(c.sigmaMeop, 0)} MPa at MEOP</small>`;
       r('mass').innerHTML = `${f(c.mass, 2)} kg <small>cylinder ${f(c.cylMass, 2)} + domes 2 × ${f(c.domeMass, 3)}${s && Number.isFinite(s.mass) ? ` · ${m.name.split(' (')[0]}: ${f(s.mass, 2)} kg` : ''}</small>`;
       r('vol').innerHTML = `${f(c.volume / 1e6, 1)} L <small>overall ${f(c.overall, 0)} mm (domes ${f(c.domeHeight, 1)} mm high)</small>`;
@@ -450,7 +471,7 @@ const t700 = FIBRES[0];
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (rho: number) => L + rho * (W - L - R), Y = (v: number) => T + (H - T - B) * (1 - Math.min(v, yMax) / yMax);
       const p: string[] = [];
-      for (let v = 0; v <= yMax; v++) p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}×</text>`);
+      for (let v = 0, _k = 0; v <= yMax && _k < 2000; v++, _k++) p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}×</text>`);
       for (const v of [0, 0.25, 0.5, 0.75, 1]) p.push(`<text x="${X(v)}" y="${H - B + 14}" text-anchor="${v === 0 ? 'start' : v === 1 ? 'end' : 'middle'}" font-size="10" fill="var(--rd-muted)">${v}</text>`);
       p.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">radius on the dome, r / R</text>`);
       p.push(`<line x1="${X(q)}" x2="${X(q)}" y1="${T}" y2="${H - B}" stroke="var(--rd-accent)" stroke-dasharray="4 3"/><text x="${X(q) + 4}" y="${T + 8}" font-size="10" fill="var(--rd-accent)">opening</text>`);
@@ -508,7 +529,7 @@ const t700 = FIBRES[0];
     wireWorkedExample({
       root, onLoad: run, factorFields: ['bf'],
       note: 'Worked-example burst factor loaded: 1.25',
-      values: { fib: 't700', fs: '4900', fe: '230', eta: '0.80', vf: '0.60', id: '300', L: '1000', r0: '50', p: '10', bf: '1.25', m: DEFAULTS.caseSteel, e: '0.9', bore: '100', K: '3500' },
+      values: { fib: 't700', fs: '4900', fe: '230', eta: '0.80', vf: '0.60', ply: '', id: '300', L: '1000', r0: '50', p: '10', bf: '1.25', m: DEFAULTS.caseSteel, e: '0.9', bore: '100', K: '3500' },
     });
     if ('ResizeObserver' in window) {
       let w = 0;

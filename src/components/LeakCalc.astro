@@ -92,7 +92,7 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
 </style>
 
 <script>
-  import { UNITS, toSI, fromSI, decay, holdFor, accumulation, accumulateFor, convert, gas, viscousQ, molecularQ, timeToLoseCc, P_ATM, type Unit } from '../lib/leak';
+  import { UNITS, toSI, fromSI, decay, holdFor, resTFor, accumulation, accumulateFor, convert, gas, viscousQ, molecularQ, timeToLoseCc, P_ATM, type Unit } from '../lib/leak';
   import { awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -133,9 +133,9 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
       const L = 50, R = 16, T = 14, B = 32;
       const X = (v: number) => L + ((Math.log10(v) - x0) / (x1 - x0)) * (W - L - R), Y = (v: number) => H - B - ((Math.log10(v) - y0) / (y1 - y0)) * (H - T - B);
       const xs = Math.max(1, Math.ceil((x1 - x0) / 6));
-      for (let e = Math.ceil(x0); e <= x1; e += xs) { el('line', { x1: X(10 ** e), x2: X(10 ** e), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(10 ** e), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, xfmt(10 ** e)); }
+      for (let e = Math.ceil(x0), _k = 0; (e <= x1) && _k < 2000; e += xs, _k++) { el('line', { x1: X(10 ** e), x2: X(10 ** e), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(10 ** e), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, xfmt(10 ** e)); }
       const ys = Math.max(1, Math.ceil((y1 - y0) / 6));
-      for (let e = Math.ceil(y0); e <= y1; e += ys) { el('line', { x1: L, x2: W - R, y1: Y(10 ** e), y2: Y(10 ** e), stroke: 'var(--rd-line)' }); if (Y(10 ** e) < H - B - 6) el('text', { x: L - 4, y: Y(10 ** e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, pow(e)); }
+      for (let e = Math.ceil(y0), _k = 0; (e <= y1) && _k < 2000; e += ys, _k++) { el('line', { x1: L, x2: W - R, y1: Y(10 ** e), y2: Y(10 ** e), stroke: 'var(--rd-line)' }); if (Y(10 ** e) < H - B - 6) el('text', { x: L - 4, y: Y(10 ** e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, pow(e)); }
       el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, xl);
       el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, yl);
       return { X, Y, L, R, T, B };
@@ -158,10 +158,19 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
       rows.push({ dt: 'Without the correction', dd: `${show(d.Qraw)}`, cls: a !== null && d.Qraw > a && d.Q <= a ? 'warn' : '' });
       rows.push({ dt: 'Pressure change from temperature', dd: `${f(d.thermal, 1)} Pa <small>of the ${f(dp, 1)} Pa measured · uncertainty of the drop ± ${f(d.dpUnc, 1)} Pa</small>` });
       if (a === null) { rows.push({ dt: 'Hold for the allowable', dd: '<small>needs allowable leak rate</small>' }); notes.push(['warn', awaitingMessage(['allowable leak rate'], 'whether the test passes and the hold time it needs')]); }
-      else rows.push({ dt: 'Hold for the allowable', dd: `${dur(holdFor(a, V, d.dpUnc))} <small>uncertainty equal to the allowable; twice as long for half</small>` });
+      else {
+        rows.push({ dt: 'Hold for the allowable', dd: `${dur(holdFor(a, V, d.dpUnc))} <small>uncertainty equal to the allowable; twice as long for half</small>` });
+        // the temperature resolution that makes the uncertainty equal to the allowable at this hold
+        const rtNeed = resTFor(a, { V, t, pAbs, T, resP });
+        rows.push({ dt: 'Temperature resolution for the allowable', dd: Number.isFinite(rtNeed)
+          ? `${f(rtNeed, 3)} K <small>uncertainty equal to the allowable at the ${dur(t)} hold · now ${f(resT, 3)} K</small>`
+          : '<small>no temperature resolution is enough: the pressure resolution alone gives more uncertainty than the allowable at this hold. Hold longer, use a finer gauge or make the volume smaller.</small>',
+          cls: Number.isFinite(rtNeed) ? '' : 'warn' });
+      }
       if (Math.abs(d.thermal) > Math.abs(d.dpLeak)) notes.push(['warn', `The temperature change gives more of the pressure drop (${f(d.thermal, 0)} Pa) than the leak does (${f(d.dpLeak, 0)} Pa). Soak until the temperature is stable, and record it.`]);
       if (d.dpLeak < 0) notes.push(['warn', 'The corrected drop is negative: the temperature correction is larger than the measured drop. The temperature measurement may not represent the gas.']);
       notes.push(['', 'A decay test measures the sum of all leaks from the test volume: both seals, the port plug, the fittings and the gauge. A pass clears all of them; a fail does not say which one.']);
+      notes.push(['', 'The allowable must be for the test gas and the test pressure. If it is for another gas or pressure, convert it on the Test to service tab first.']);
       return () => {
         const H = 250, W = frame(H);
         const ts = Array.from({ length: 60 }, (_, k) => 10 ** (1 + (4 * k) / 59));
@@ -189,7 +198,9 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
       const r = accumulation({ V, t, dC, resC, frac }), a = allowSI();
       const seen = dC >= resC;
       rows.push({ dt: seen ? 'Total leak rate' : 'Total leak rate, below resolution', dd: seen ? show(r.total) : `< ${show(r.minTotal)}`, primary: true, cls: a === null ? '' : (seen ? r.total : r.minTotal) <= a ? 'ok' : 'bad' });
-      rows.push({ dt: 'Smallest leak this test can show', dd: `${show(r.minTotal)} <small>${a !== null ? `${f(a / r.minTotal, 1)} times below the allowable` : `helium alone ${sci(fromSI(r.minTotal * frac, unit()))}`}</small>`, cls: a !== null && r.minTotal > a ? 'bad' : '' });
+      const sens = a === null ? `helium alone ${sci(fromSI(r.minTotal * frac, unit()))}`
+        : r.minTotal <= a ? `${f(a / r.minTotal, 1)} times below the allowable` : `${f(r.minTotal / a, 1)} times above the allowable: this test cannot show it`;
+      rows.push({ dt: 'Smallest leak this test can show', dd: `${show(r.minTotal)} <small>${sens}</small>`, cls: a !== null && r.minTotal > a ? 'bad' : '' });
       if (a === null) { rows.push({ dt: 'Time to see the allowable', dd: '<small>needs allowable leak rate</small>' }); notes.push(['warn', awaitingMessage(['allowable leak rate'], 'whether the test can show it, and how long it takes')]); }
       else rows.push({ dt: 'Time to see the allowable', dd: `${dur(accumulateFor(a, { V, resC, frac }))} <small>for the rise to equal the detector resolution</small>` });
       if (frac < 1) notes.push(['', `The part holds ${f(frac * 100, 0)}% helium, so the hood sees only that fraction of the leak. The total is the helium rate divided by ${f(frac, 2)}.`]);
@@ -205,8 +216,8 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
         const X = (x: number) => L + (x / tMax) * (W - L - R), Y = (c: number) => H - B - (Math.min(c, cMax) / cMax) * (H - T - B);
         const nice = (m: number) => { const e = 10 ** Math.floor(Math.log10(m)); return [1, 2, 2.5, 5, 10].map((k) => k * e).find((s) => m / s <= 6)!; };
         const sx = nice(tMax), sy = nice(cMax);
-        for (let x = 0; x <= tMax; x += sx) { el('line', { x1: X(x), x2: X(x), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); if (x > 0) el('text', { x: X(x), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+x.toFixed(0))); }
-        for (let c = 0; c <= cMax; c += sy) { el('line', { x1: L, x2: W - R, y1: Y(c), y2: Y(c), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(c) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+c.toPrecision(3))); }
+        for (let x = 0, _k = 0; (x <= tMax) && _k < 2000; x += sx, _k++) { el('line', { x1: X(x), x2: X(x), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); if (x > 0) el('text', { x: X(x), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+x.toFixed(0))); }
+        for (let c = 0, _k = 0; (c <= cMax) && _k < 2000; c += sy, _k++) { el('line', { x1: L, x2: W - R, y1: Y(c), y2: Y(c), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(c) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+c.toPrecision(3))); }
         el('rect', { x: L, y: Y(resC * 1e6), width: W - L - R, height: H - B - Y(resC * 1e6), fill: 'var(--rd-muted)', 'fill-opacity': 0.12 });
         // inside the band when it is tall enough; otherwise just above it, clear of the axis numbers
         const yRes = Y(resC * 1e6);

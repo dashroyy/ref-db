@@ -212,22 +212,26 @@ The starting values in each tab of the calculator are the values of this example
    that 290 MPa of residual stress (20% of yield) stays across the weld after the final heat treatment. The critical
    depth decreases to **0.65 mm**. The 11 MPa proof test helps. The proof stress plus the residual stress,
    $1204 + 290$, is more than the 1450 MPa yield. Thus the residual stress relaxes to $1450 - 1204 = 246$ MPa, and the
-   critical depth increases again to **0.69 mm**. A repair weld after heat treatment would cause near-yield tension
-   again, in an untempered heat-affected zone.
+   critical depth increases again to **0.69 mm**. The proof test also screens the flaws: at proof, the stress in the
+   wall reaches the 1450 MPa yield, so any flaw that survives it is shallower than **0.59 mm**. The readout **Flaw
+   screened by the proof test** shows this beside the 0.69 mm service critical depth: the difference is the margin for
+   growth in service. A repair weld after heat treatment would cause near-yield tension again, in an untempered
+   heat-affected zone.
 2. **The case in storage.** When the case has no pressure, the 246 MPa still acts. At a 0.5 mm flaw, it gives
    $K = 1.12 \times 246 \times \sqrt{\pi \times 0.0005} = 10.9$ MPa√m, permanently. For high-strength steels in moist or
    salty air, $K_{ISCC}$ can be a small fraction of $K_{IC}$. If it is less than 10.9 MPa√m for this steel, heat
    treatment and storage environment, that flaw grows with no pressure in the case. Enter your $K_{ISCC}$ in the
    **Fracture & SCC** tab to see the deepest flaw that is safe in storage.
 3. **The actuator bracket.** The 4340 bracket from the [Fatigue](../../fundamentals/fatigue/#worked-example-an-actuator-bracket)
-   page lasts 6.2 service lives as machined. Its fillet has local cycles of 444 on 444 MPa in handling, and 320 on
-   107 MPa in firings.
+   page lasts 4.0 service lives as machined. Its fillet has local cycles of 444 on 444 MPa in handling, and 320 on
+   107 MPa in firings. The S-N line is the one of the fatigue page: 996 MPa at $10^3$ cycles (Shigley's $f = 0.778$)
+   to 310 MPa at $10^6$.
    - **Shot peened,** with −400 MPa at the surface. The handling mean decreases to 44 MPa, the equivalent amplitude
-     decreases from 680 to 460 MPa, and the handling life increases from 16,000 to 126,000 cycles. Firings get less
-     benefit, because their mean becomes compressive and compression gets no credit. The bracket lasts **25 service
-     lives, 4.1 times longer**.
+     decreases from 680 to 460 MPa, and the handling life increases from 9,600 to 97,000 cycles. Firings get less
+     benefit, because their mean becomes compressive and compression gets no credit. The bracket lasts **22 service
+     lives, 5.6 times longer**.
    - **Abusively ground,** with +300 MPa. The first handling cycle takes the surface to yield, so the residual stress
-     relaxes to 292 MPa and stays there. The handling life decreases to 1,670 cycles, and the bracket lasts **0.73
+     relaxes to 292 MPa and stays there. The handling life decreases to 750 cycles, and the bracket lasts **0.35
      service lives**. It fails in service, because of a surface treatment that no drawing shows.
 4. **Autofrettage.** Motor cases at 10 MPa never need it, but high-pressure test equipment does. A steel tube has a
    10 mm bore and a 25 mm outside diameter, with $F_{ty} = 1000$ MPa. It operates at 300 MPa. Without autofrettage, its

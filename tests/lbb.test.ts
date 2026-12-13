@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shapeQ, nrF, surfaceK, folias, throughFailStress, throughCritical, irwinCritical, growToBreakthrough } from '../src/lib/lbb.ts';
+import { shapeQ, nrF, surfaceK, folias, throughFailStress, throughCritical, irwinCritical, growToBreakthrough, minToughnessForLeak } from '../src/lib/lbb.ts';
+import { parisClassFor, PARIS_CLASSES } from '../src/lib/proof.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -40,11 +41,28 @@ test('worked example 1: the D6AC case breaks before it leaks', () => {
 });
 
 test('worked example 2: the 15CDV6 case leaks first', () => {
-  const t = 2.225, R = 150 + t / 2;
-  const r = growToBreakthrough({ ...d6ac, sigma: 10 * R / t, t, R, kic: 90, flow: (830 + 980) / 2, C: 6.9e-12, m: 3.0 });
+  // 15CDV6 is quenched and tempered (tempered martensite), so it takes Barsom's martensitic law, not ferrite-pearlite
+  const law = PARIS_CLASSES.find((p) => p.key === parisClassFor({ family: 'steel', name: '15CDV6 (1.7734)' }))!;
+  assert.equal(law.key, 'mart');
+  const t = 2.23, R = 150 + t / 2;
+  const r = growToBreakthrough({ ...d6ac, sigma: 10 * R / t, t, R, kic: 90, flow: (830 + 980) / 2, C: law.C, m: law.m });
   assert.equal(r.outcome, 'leak');
-  close(r.cCrit, 5.10, 0.02);
-  close(r.c, 2.84, 0.02);
+  close(2 * r.cCrit, 10.23, 0.03); // page: longest stable through crack 10.2 mm
+  close(2 * r.c, 5.49, 0.03); // page: 5.5 mm at breakthrough (5.69 mm with the ferrite-pearlite law)
+  close(r.cCrit / r.c, 1.86, 0.01); // page: margin 1.9
+  // the ferrite-pearlite law over-predicts the life at this ΔK (the laws cross at 52.7 MPa√m)
+  const fp = growToBreakthrough({ ...d6ac, sigma: 10 * R / t, t, R, kic: 90, flow: (830 + 980) / 2, C: 6.9e-12, m: 3.0 });
+  assert.ok(fp.N > 1.7 * r.N);
+});
+
+test('least toughness for leak before break: the change from break to leak', () => {
+  const k = minToughnessForLeak(d6ac);
+  close(k, 81.9, 0.2); // page step 1: approximately 82 MPa√m for the D6AC case
+  assert.equal(growToBreakthrough({ ...d6ac, kic: k }).outcome, 'leak');
+  assert.notEqual(growToBreakthrough({ ...d6ac, kic: k * 0.995 }).outcome, 'leak');
+  close(growToBreakthrough({ ...d6ac, kic: k }).cCrit / growToBreakthrough({ ...d6ac, kic: k }).c, 1, 0.005);
+  assert.ok(Number.isNaN(minToughnessForLeak({ ...d6ac, a0: 2 }))); // flaw deeper than the wall
+  assert.equal(minToughnessForLeak({ ...d6ac, flow: d6ac.sigma * 0.9 }), Infinity); // above the flow stress
 });
 
 test('the crack path does not depend on the stress range; only the cycles do', () => {

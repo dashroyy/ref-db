@@ -16,7 +16,7 @@ const ticks = [-200, -100, 0, 100, 200];
 // small waves of water above and below the plate
 const waves = (y: number) => {
   let d = `M${plate.x0},${y}`;
-  for (let x = plate.x0; x < plate.x1 - 1; x += 18) d += ` q4.5,-4 9,0 t9,0`;
+  for (let x = plate.x0, _k = 0; (x < plate.x1 - 1) && _k < 2000; x += 18, _k++) d += ` q4.5,-4 9,0 t9,0`;
   return d;
 };
 const steps = [

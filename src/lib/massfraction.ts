@@ -28,3 +28,13 @@ export function motorPerformance(b: MassBudget) {
 
 /** Inert mass that gives motor mass fraction ζ for a given propellant mass. */
 export const inertForFraction = (propellant: number, zeta: number) => (propellant * (1 - zeta)) / zeta;
+
+/**
+ * The inert mass a motor may have for a required Δv (the hardware budget that the case, insulation and nozzle share):
+ * the rocket equation solved for m_f, m_f = m_p / (e^(Δv/c) − 1), less the payload. Negative: the payload alone is
+ * too heavy for this Δv with this propellant load.
+ */
+export function inertForDv(propellant: number, payload: number, isp: number, dv: number) {
+  const c = isp * G0;
+  return propellant / Math.expm1(dv / c) - payload;
+}

@@ -144,7 +144,9 @@ they use their part of the target first. Then share the remainder among the othe
 | Equal effect | $1/|s_i|$ | Each row must have the same effect on the result |
 
 With weights $w_i$, the worst-case allocation is $t_i = k\,w_i$ with $k = T_\text{free} / \sum |s_i| w_i$. The RSS
-allocation uses $k = T_\text{free} / \sqrt{\sum (s_i w_i)^2}$. Then compare each new tolerance with the IT grades: IT6 and
+allocation uses $k = T_\text{free} / \sqrt{\sum (s_i w_i)^2}$. The calculator adds the rows of a correlation group first,
+as in the linear stack. Its Cpk-based basis multiplies each $|s_i| w_i$ by $1/C_{pk}$, or by $\sqrt{3}$ for a uniform
+part, so that the new rows meet the Cpk-based band. Then compare each new tolerance with the IT grades: IT6 and
 finer needs grinding or honing, IT7 to IT8 needs fine turning or boring, and IT9 to IT11 is normal machining.
 
 ## Radial stacks

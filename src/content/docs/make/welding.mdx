@@ -202,8 +202,9 @@ $$
 Aluminium classes are approximately 0.4 of the steel values. Three effects change the stress range at the weld:
 
 - **Misalignment.** An axial offset $e$ between two plates of thickness $t$ adds bending. For equal thicknesses, the
-  stress increases by $k_m = 1 + 3e/t$. The class already includes 1.15 to 1.3; more than that adds to the stress
-  range.
+  stress increases by $k_m = 1 + 3e/t$. The class already includes 1.15 to 1.3, which is an offset of up to
+  $(k_m - 1)\,t/3$; more than that adds to the stress range. The calculator gives this offset, so that you can put it
+  on the drawing as the misalignment limit.
 - **Shell bending.** Near a flange, a closure or a change of thickness, the wall bends
   ([Hand calculations](../../fundamentals/hand-calcs/#thin-shells)). Include this bending in the stress range at the weld.
 - **Thickness.** Above 25 mm, the class decreases by $(25/t)^n$.
@@ -296,7 +297,8 @@ a $t_{8/5}$ window of 8 to 20 s, a partial factor $\gamma_{Mf} = 1.25$, and 1000
    rigid flange, the edge bending is 201 MPa at the flange and falls to zero 26 mm away. The weld sits at the end of
    the hub, 60 mm from the flange, where the bending is −40 MPa: the range at the outer surface is **105 MPa**. The
    root is checked by RT, so the detail is FAT 71. The drawing allows 1 mm of offset: $k_m = 1.25$, which the class
-   includes. The design life is **317 000 cycles**, against 1000 required (damage 0.003).
+   includes (the class covers up to 1.2 mm at 12 mm). The design life is **317 000 cycles**, against 1000 required
+   (damage 0.003).
 7. **Fatigue, the wrong way.** Put the same weld at the root of the flange, and do not check the root. The range is
    now $65 + 201 = 266$ MPa on FAT 36. The life is **2550 cycles**, 124 times less, and below the $10^4$ cycles where
    the S–N data starts. With 2 mm of offset, it is 1660 cycles. The cure costs nothing on the drawing: a weld-neck

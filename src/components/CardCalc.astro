@@ -196,11 +196,11 @@ const TABS = [
       const X = (v: number) => L + ((v - o.x0) / (o.x1 - o.x0)) * (W - L - R), Y = (v: number) => T + ((o.y1 - v) / (o.y1 - o.y0)) * (H - T - B);
       const sx = o.sx ?? nice(o.x1 - o.x0), sy = o.sy ?? nice(o.y1 - o.y0), dp = (s: number) => (s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : 3);
       const z = (v: number) => (Math.abs(v) < 1e-12 ? 0 : v), xFirst = Math.ceil(o.x0 / sx - 1e-9) * sx;
-      for (let v = xFirst; v <= o.x1 + 1e-9; v += sx) {
+      for (let v = xFirst, _k = 0; (v <= o.x1 + 1e-9) && _k < 2000; v += sx, _k++) {
         el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' });
         el('text', { x: X(v), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, o.fx ? o.fx(z(v)) : f(z(v), dp(sx)));
       }
-      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy; v <= o.y1 + 1e-9; v += sy) {
+      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy, _k = 0; (v <= o.y1 + 1e-9) && _k < 2000; v += sy, _k++) {
         if (Math.abs(v - o.y0) < 1e-9 && Math.abs(xFirst - o.x0) < 1e-9) continue;
         el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, o.fy ? o.fy(z(v)) : f(z(v), dp(sy)));
       }
@@ -223,7 +223,7 @@ const TABS = [
       const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 250, Lx = 98, R = 20, T = 30, B = 34;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const top = Math.max(1.2, ...items.map((i) => (Number.isFinite(i.u) ? i.u : 0))) * 1.05, X = (u: number) => Lx + (Math.min(u, top) / top) * (W - Lx - R), row = (H - T - B) / items.length;
-      for (let u = 0; u <= top + 1e-9; u += top > 2.5 ? 0.5 : 0.25) {
+      for (let u = 0, _k = 0; (u <= top + 1e-9) && _k < 2000; u += top > 2.5 ? 0.5 : 0.25, _k++) {
         el('line', { x1: X(u), x2: X(u), y1: T, y2: H - B, stroke: u === 1 ? 'var(--rd-ink)' : 'var(--rd-line)', 'stroke-opacity': u === 1 ? 0.7 : 1 });
         el('text', { x: X(u), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, `${f(100 * u, 0)}%`);
       }
@@ -295,7 +295,7 @@ const TABS = [
         el('circle', { cx: c.X(3), cy: c.Y(sn.s3), r: 4, fill: 'var(--rd-accent)' });
         el('circle', { cx: c.X(Math.log10(sn.nE)), cy: c.Y(sn.se), r: 4, fill: 'var(--rd-accent)' });
         el('text', { x: c.X(Math.log10(sn.nE)) + 6, y: c.Y(sn.se) - 8, 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, `Se ${g3(sn.se)}`);
-        el('text', { x: c.X(3) + 8, y: c.Y(sn.s3) + 4, 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, `0.9·Rm ${g3(sn.s3)}`);
+        el('text', { x: c.X(3) + 8, y: c.Y(sn.s3) + 4, 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, `${f(sn.f3, 2)}·Rm ${g3(sn.s3)}`);
         el('text', { x: c.W - c.R, y: 16, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-warn)', ...halo }, 'ESTIMATED: mean curve');
       };
     }
@@ -478,7 +478,7 @@ const TABS = [
 
     const RUN: Record<string, typeof runUnits> = { gen: runGen, units: runUnits, ortho: runOrtho, incomp: runIncomp, plastic: runPlastic, cte: runCte };
     const CAPS: Record<string, string> = {
-      gen: 'Estimated S-N curve of the selected metal: a Basquin line from 0.9·Rm at 10³ cycles to the Marin-corrected endurance strength at its knee. A mean curve for screening.',
+      gen: 'Estimated S-N curve of the selected metal: a Basquin line from f·Rm at 10³ cycles to the Marin-corrected endurance strength at its knee. In bending f is 0.90 to 0.78 for steels (Shigley) and 0.9 for other metals; in axial loading f is 0.75. A mean curve for screening.',
       units: 'Bar wave speed √(E/ρ) on a log scale, with typical bands. A density in the wrong units moves the line by orders of magnitude.',
       ortho: 'Each Poisson\'s ratio as a share of its bound; the det bar fills only if the compliance determinant is not positive. Any full bar means the constants are not a material.',
       incomp: 'Bulk-to-shear modulus ratio against Poisson\'s ratio. Near 0.5 a tiny change in ν changes K many times over.',

@@ -69,10 +69,11 @@
           <div class="readout primary"><dt>Particle size that damps best</dt><dd data-r="dopt">—</dd></div>
           <div class="readout"><dt>Damping at that size</dt><dd data-r="peak">—</dd></div>
           <div class="readout"><dt>Sizes that give at least half</dt><dd data-r="span">—</dd></div>
+          <div class="readout"><dt>Mode in the response band</dt><dd data-r="win">—</dd></div>
         </dl>
         <figure class="is-fig">
           <svg data-damp role="img" aria-label="Particle damping per unit mass loading against particle diameter for three frequencies"></svg>
-          <figcaption>Damping rate per unit particle mass loading against the particle diameter (log scale), for the frequency above (red) and for the first longitudinal and first tangential modes of the mode map. Each frequency has its own best size.</figcaption>
+          <figcaption>Damping rate per unit particle mass loading against the particle diameter (log scale), for the frequency above (red), for the first longitudinal mode, and for the transverse mode that the mode map finds in the response band, where it enters the band (1T at ignition if no mode is in the band). Each frequency has its own best size.</figcaption>
         </figure>
       </div>
       <ul class="pv-notes" data-notes></ul>
@@ -121,7 +122,7 @@
         $('[data-notes]').innerHTML = '<li class="bad">Enter the speed of sound and the chamber length, and a port that grows: the diameter at burnout must be larger than at ignition.</li>';
         return;
       }
-      if (mode === 'map') runMap(notes, a, L, D0, D1); else runDamp(notes, a, L, D0);
+      if (mode === 'map') runMap(notes, a, L, D0, D1); else runDamp(notes, a, L, D0, D1);
       $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
     }
 
@@ -146,17 +147,31 @@
       notes.push(['', 'Transverse modes in a small port are kilohertz; longitudinal modes of a long chamber are hundreds of hertz. The transverse frequencies fall as the port burns out, so a mode can enter the response band part of the way through the burn and the instability starts then.']);
     }
 
-    function runDamp(notes: [string, string][], a: number, L: number, D0: number) {
+    function runDamp(notes: [string, string][], a: number, L: number, D0: number, D1: number) {
       const P = { rhoP: num('rp'), mu: num('mu'), g: num('g'), cmCp: num('cr'), Pr: num('pr') };
       const fr = num('f');
-      if (!(fr > 0 && P.rhoP > 0 && P.mu > 0)) { notes.push(['bad', 'Enter the frequency, the gas viscosity and the particle density.']); return; }
+      if (!(fr > 0 && P.rhoP > 0 && P.mu > 0 && P.g > 1 && P.cmCp >= 0 && P.Pr > 0)) {
+        for (const k of ['dopt', 'peak', 'span', 'win']) r(k).textContent = '—';
+        root.querySelector<SVGSVGElement>('[data-damp]')!.innerHTML = '';
+        notes.push(['bad', 'Enter the frequency, the gas viscosity and the particle density above zero, γ above 1, c<sub>m</sub>/c<sub>p</sub> of zero or more and a Prandtl number above zero.']);
+        return;
+      }
+      // the transverse mode that the map finds in the response band, over its window in the burn
+      const band: [number, number] | undefined = num('fh') > num('fl') && num('fl') > 0 ? [num('fl'), num('fh')] : undefined;
+      const mm = modeMap({ a, L, D0, D1, band }), hit = mm.trans.find((t) => t.w);
+      const win = hit ? { key: hit.key, w0: hit.w![0], w1: hit.w![1], fIn: mm.freq(hit.alpha, hit.w![0]), fOut: mm.freq(hit.alpha, hit.w![1]) } : null;
+      const at = (w: number) => (w >= 1 ? 'burnout' : w <= 0 ? 'ignition' : `${f(w * 100, 0)}% of the web`);
+      r('win').innerHTML = win
+        ? `${win.key}: ${f(optimumDiameter(win.fIn, P.rhoP, P.mu), 1)}–${f(optimumDiameter(win.fOut, P.rhoP, P.mu), 1)} µm <small>best sizes over its window in the band, ${hz(win.fIn)} at ${at(win.w0)} to ${hz(win.fOut)} at ${at(win.w1)}</small>`
+        : `none <small>${band ? 'no transverse mode is inside the response band of the mode map' : 'enter a response band on the mode map'}</small>`;
       const dOpt = optimumDiameter(fr, P.rhoP, P.mu);
       const peak = particleDamping({ ...P, f: fr, dUm: dOpt });
       r('dopt').innerHTML = `${f(dOpt, 1)} µm <small>where ωτ<sub>v</sub> = 1 at ${hz(fr)}: d = √(18μ/ρ<sub>p</sub>ω)</small>`;
       r('peak').innerHTML = `${f(peak.alphaPerCm, 0)} 1/s <small>per unit mass loading: ${f(peak.viscous, 0)} from drag and ${f(peak.thermal, 0)} from heat exchange</small>`;
       r('span').innerHTML = `${f(dOpt * Math.sqrt(2 - Math.sqrt(3)), 1)}–${f(dOpt * Math.sqrt(2 + Math.sqrt(3)), 1)} µm <small>for the drag part: a factor of about 2 either side of the best size</small>`;
-      drawDamp(P, [longitudinal(1, a, L), fr, transverse(1.8412, a, D0)]);
-      notes.push(['', `Each frequency has its own best particle size, and it scales as 1/√f: ${f(optimumDiameter(longitudinal(1, a, L), P.rhoP, P.mu), 0)} µm for the 1L mode at ${hz(longitudinal(1, a, L))}, ${f(optimumDiameter(transverse(1.8412, a, D0), P.rhoP, P.mu), 1)} µm for the 1T mode at ignition. Particles far from the best size do little.`]);
+      const third = win ? { f: win.fIn, name: `${win.key} enters the band, ${hz(win.fIn)}` } : { f: transverse(1.8412, a, D0), name: `1T at ignition, ${hz(transverse(1.8412, a, D0))}` };
+      drawDamp(P, [longitudinal(1, a, L), fr, third.f], third.name);
+      notes.push(['', `Each frequency has its own best particle size, and it scales as 1/√f: ${f(optimumDiameter(longitudinal(1, a, L), P.rhoP, P.mu), 0)} µm for the 1L mode at ${hz(longitudinal(1, a, L))}, ${win ? `${f(optimumDiameter(win.fIn, P.rhoP, P.mu), 1)} to ${f(optimumDiameter(win.fOut, P.rhoP, P.mu), 1)} µm for the ${win.key} mode while it is in the band` : `${f(optimumDiameter(transverse(1.8412, a, D0), P.rhoP, P.mu), 1)} µm for the 1T mode at ignition`}. Particles far from the best size do little.`]);
       notes.push(['', 'A double-base or smokeless propellant has almost no particles in its gas, so this damping is close to zero: that is why these motors are prone to high-frequency instability. A metallised propellant has a large mass loading of oxide particles, of many sizes, and much more damping.']);
     }
 
@@ -200,7 +215,7 @@
       svg.innerHTML = out.join('');
     }
 
-    function drawDamp(P: { rhoP: number; mu: number; g: number; cmCp: number; Pr: number }, freqs: number[]) {
+    function drawDamp(P: { rhoP: number; mu: number; g: number; cmCp: number; Pr: number }, freqs: number[], thirdName: string) {
       const svg = root.querySelector<SVGSVGElement>('[data-damp]')!;
       // on a narrow chart the legend goes under the plot, where it cannot cover a peak
       const W = width(svg), narrow = W < 460, H = narrow ? 280 : 230, Lm = 52, Rm = 14, T = 16, B = narrow ? 86 : 36;
@@ -212,15 +227,15 @@
       const X = (d: number) => Lm + (Math.log(d / d0) / Math.log(d1 / d0)) * (W - Lm - Rm), Y = (v: number) => T + (H - T - B) * (1 - v / yMax);
       const out: string[] = [];
       const step = [100, 200, 500, 1000, 2000, 5000, 10000].find((s) => yMax / s <= 6) ?? 20000;
-      for (let v = 0; v <= yMax; v += step) out.push(`<line x1="${Lm}" x2="${W - Rm}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, 0)}</text>`);
+      for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += step, _k++) out.push(`<line x1="${Lm}" x2="${W - Rm}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, 0)}</text>`);
       for (const d of [0.3, 1, 3, 10, 30, 100]) out.push(`<text x="${X(d).toFixed(1)}" y="${H - B + 14}" text-anchor="${d === d0 ? 'start' : d === d1 ? 'end' : 'middle'}" font-size="10" fill="var(--rd-muted)">${d}</text>`);
       out.push(`<text x="${(Lm + W - Rm) / 2}" y="${H - B + 30}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">particle diameter, µm (log scale)</text><text x="4" y="11" font-size="10" fill="var(--rd-ink)">α/C<tspan dy="2" font-size="8">m</tspan><tspan dy="-2">, 1/s</tspan></text>`);
       const cols = ['var(--rd-blue)', 'var(--rd-accent)', 'var(--rd-warn)'];
-      const names = [`1L, ${hz(freqs[0])}`, `your frequency, ${hz(freqs[1])}`, `1T at ignition, ${hz(freqs[2])}`];
+      const names = [`1L, ${hz(freqs[0])}`, `your frequency, ${hz(freqs[1])}`, thirdName];
       curves.forEach((c, j) => {
         out.push(`<path d="M${ds.map((d, k) => `${X(d).toFixed(1)},${Y(c[k]).toFixed(1)}`).join(' L')}" fill="none" stroke="${cols[j]}" stroke-width="${j === 1 ? 2.6 : 1.6}"/>`);
         // legend at the top right, where the curves are low
-        const ly = narrow ? H - B + 48 + j * 15 : T + 10 + j * 15, lx = narrow ? Lm : W - Rm - 172;
+        const ly = narrow ? H - B + 48 + j * 15 : T + 10 + j * 15, lx = narrow ? Lm : W - Rm - 186;
         out.push(`<line x1="${lx}" x2="${lx + 16}" y1="${ly - 3}" y2="${ly - 3}" stroke="${cols[j]}" stroke-width="${j === 1 ? 2.6 : 1.6}"/><text x="${lx + 21}" y="${ly}" font-size="10" fill="var(--rd-muted)">${names[j]}</text>`);
       });
       const dOpt = optimumDiameter(freqs[1], P.rhoP, P.mu);

@@ -87,7 +87,9 @@ classes:
 **Which limit for which job?** For strength, use the **minimum-material** limits: the smallest pitch and minor
 diameters of the bolt and the largest of the nut. The stress area, the shear areas of both sets of threads and the root
 minor diameter all fall from their basic values. For the fit and the coating, use the **allowance** at the pitch
-diameter. For an FE model of the threads, model both limits.
+diameter. For an FE model of the threads, model both limits. The calculator gives the thread shear areas for each
+millimetre of engagement. For M10 at 6g/6H they are 21.5 mm² (internal) and 15.6 mm² (external), against 27.5 and
+19.7 mm² at basic size.
 
 <ThreadLimitsCalc />
 
@@ -104,7 +106,8 @@ programme meets most:
 
 - **A taper thread has no fixed diameter.** Its diameter changes by 1 in 16 along the axis, and the tolerance is on
   where the gauge plane falls. For a stress check or a fit, take the diameter at the section from the gauge-plane
-  diameter and the distance: $d(x) = d_\text{gauge} - x/16$, at both limit positions of the gauge plane.
+  diameter and the distance: $d(x) = d_\text{gauge} - x/16$, at both limit positions of the gauge plane. In the
+  calculator below, enter the distance of the section to get these diameters for R, Rc and NPT.
 - **Taper threads wedge.** Tightening a taper thread into a boss puts the boss in hoop tension. Thin aluminium bosses
   split. On flight hardware, prefer a straight-thread port that seals on an O-ring (AS5202 or ISO 6149 with an AS568
   900-series or metric ring).
@@ -227,7 +230,8 @@ The four M6 class 10.9 screws that hold the electronics unit on the aft skirt (f
 2. **Tapped 6 mm deep (1 d):** the threads of the bracket shear on $\tfrac78 \pi \times 6 \times 6 = 99$ mm², at
    $186 \times 99 = 18.4$ kN. **The threads strip first**: the strength ratio is 0.88.
 3. **Tapped 9 mm deep (1.5 d):** 27.6 kN, with a ratio of 1.32. **The bolt breaks first**, at basic size. Equal strength
-   occurs at 6.8 mm. The 1.5 d rule leaves space for tolerance, dilation and thread bending.
+   occurs at 6.8 mm. The 1.5 d rule leaves space for tolerance, dilation and thread bending. The readout also gives the
+   equal-strength length at the usual classes of the family (6g/6H for ISO metric): 9.2 mm.
 4. **A 6 mm helical-coil insert:** the bracket shears at ⌀7.3 mm, which gives 22.4 kN and a ratio of 1.07. The bolt
    breaks first in a shorter hole. You must also check the rating of the insert.
 5. **In service:** the 9.5 kN preload loads the 9 mm tapped threads to approximately a third of their strength.

@@ -72,13 +72,19 @@ export function titleBlock(i: FrameInputs) {
   ];
 }
 
+/** True when an ISO drawing applies the envelope requirement to all features of size (the "Envelope Ⓔ for all sizes" choice). */
+export const envelopeAll = (i: FrameInputs) => i.std === 'iso' && !!i.envelope && i.genTol === 'iso2768';
+
 /** The general notes, in the usual order. [Brackets] are for the programme's own values. */
 export function generalNotes(i: FrameInputs) {
   const n: { text: string; why: string }[] = [];
   const add = (text: string, why: string) => n.push({ text, why });
-  add(i.std === 'iso' ? `Interpret drawing per ISO 8015 and ISO 1101${i.stdIssue ? ` (${i.stdIssue})` : ''}.${i.envelope && i.genTol === 'iso2768' ? '' : ' Envelope requirement Ⓔ applies only where shown.'}`
+  const envAll = envelopeAll(i);
+  add(i.std === 'iso' ? `Interpret drawing per ISO 8015 and ISO 1101${i.stdIssue ? ` (${i.stdIssue})` : ''}.${envAll ? '' : ' Envelope requirement Ⓔ applies only where shown.'}`
     : `Interpret drawing per ASME Y14.5-${i.stdIssue || '[issue]'}.`, i.std === 'iso' ? 'Under ISO 8015 a size tolerance does not control form (independency).' : 'Under ASME Y14.5 Rule #1, size controls form (the envelope).');
   if (i.genTol !== 'none') add(`Dimensions without a tolerance: ${genTolText(i)}.`, 'For features that have no function. Tolerance every functional feature explicitly.');
+  // the -E suffix of ISO 2768 needs a part 2 class; without one, state the envelope with the ISO 14405-1 general size specification
+  if (envAll && !i.geoClass) add('Linear size ISO 14405 Ⓔ: envelope requirement on all features of size.', 'ISO 2768-E needs a geometric class. Without one, the ISO 14405-1 general specification applies Ⓔ to all features of size.');
   add(`Remove burrs. Break sharp edges ${i.edgeBreak ? `${i.edgeBreak} mm` : '[range] mm'} unless otherwise specified.`, 'A size makes the note verifiable.');
   add(`Surface texture Ra ${i.finishRa ?? '[ ]'} µm unless otherwise specified.`, 'The default for all surfaces without a symbol.');
   if (i.material) add(`Material: ${i.material}${i.materialSpec ? ` per ${i.materialSpec}` : ''}, [condition], [product form].`, 'Give more than the alloy.');

@@ -61,11 +61,13 @@
         <div class="row2">
           <label>Bore strain, cool-down (%)<input name="eth" type="number" min="0" step="any" value="10.4" /></label>
           <label>Bore strain, ignition (%)<input name="eig" type="number" min="0" step="any" value="5.7" /></label>
+          <label>Case hoop strain, cool-down (%)<input name="ecc" type="number" step="any" value="-0.12" /></label>
+          <label>Case hoop strain at MEOP (%)<input name="ecp" type="number" step="any" value="0.45" /></label>
           <label>Relaxed modulus (MPa)<input name="er" type="number" min="0" step="any" value="3.6" /></label>
           <label>Modulus at ignition, cold (MPa)<input name="ef" type="number" min="0" step="any" placeholder="your test value" autocomplete="off" /></label>
           <label>Strain concentration at a void<input name="kv" type="number" min="1" step="any" value="2.0" /></label>
         </div>
-        <p class="hint">The bore strains of the cold ignition, from the Propellant grain page. A spherical void in an incompressible solid concentrates the strain by 1.7 to 1.9 (Goodier); a void near a surface, or a long one, by more. Get it for your flaw shapes from FEA.</p>
+        <p class="hint">The bore strains of the cold ignition, from the Propellant grain page. The case strains are its free shrinkage in the cool-down (α<sub>c</sub>·ΔT) and its hoop strain at MEOP: the crack sees only the part of the bore strain that the case does not share. A spherical void in an incompressible solid concentrates the strain by 1.7 to 1.9 (Goodier); a void near a surface, or a long one, by more. Get it for your flaw shapes from FEA.</p>
       </fieldset>
       <fieldset>
         <legend>Your criteria</legend>
@@ -75,6 +77,7 @@
           <label data-panel="zone" hidden>Strain capability (%)<input name="cap" type="number" min="0" step="any" placeholder="your test value" autocomplete="off" /></label>
           <label data-panel="zone" hidden>Factor of safety<input name="sf" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
           <label data-panel="zone" hidden>Fracture energy (J/m²)<input name="gc" type="number" min="0" step="any" placeholder="your test value" autocomplete="off" /></label>
+          <label data-panel="zone" hidden>Smallest crack your inspection finds at 90/95 (mm)<input name="pod" type="number" min="0" step="any" placeholder="optional" autocomplete="off" /></label>
         </div>
         <p class="hint">The allowed rise and the factor come from your programme; the exposure from the insulation design; the capability and the fracture energy from tests of your propellant at the rate and the temperature of the load.</p>
         <p class="hint example-note" data-example-note hidden></p>
@@ -127,7 +130,7 @@
 </style>
 
 <script>
-  import { burnWithFlaws, strainAt, voidFreeDepth, openingStress, criticalCrack, crackMargin, type Flaw } from '../lib/grainflaws';
+  import { burnWithFlaws, strainAt, voidFreeDepth, openingStress, mechanicalBoreStrain, criticalCrack, crackMargin, type Flaw } from '../lib/grainflaws';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-/, '−') : '—');
@@ -155,6 +158,7 @@
 
     function clear(msg: string) {
       root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => (el.textContent = '—'));
+      for (const [sel, base] of [['[data-risebox]', 'readout primary'], ['[data-voidbox]', 'readout primary'], ['[data-expbox]', 'readout'], ['[data-vbox]', 'readout'], ['[data-cbox]', 'readout']]) $(sel).className = base;
       root.querySelectorAll<SVGSVGElement>('.fl-fig svg').forEach((s) => (s.innerHTML = ''));
       $('[data-notes]').innerHTML = `<li class="bad">${msg}</li>`;
     }
@@ -224,8 +228,8 @@
       const tMax = Math.max(bw.end, bw.t0[bw.t0.length - 1]) * 1.03, pMax = Math.max(bw.peak, bw.peak0) * 1.12;
       const X = (t: number) => Lm + (t / tMax) * (W - Lm - R), Y = (p: number) => T + (1 - p / pMax) * (H - T - B);
       const ps = ticks(pMax, 4), ts = ticks(tMax, W < 420 ? 4 : 6);
-      for (let v = 0; v <= pMax + 1e-9; v += ps) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${tick(v, ps)}</text>`);
-      for (let t = 0; t <= tMax + 1e-9; t += ts) out.push(`<text x="${X(t).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${tick(t, ts)}</text>`);
+      for (let v = 0, _k = 0; (v <= pMax + 1e-9) && _k < 2000; v += ps, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${tick(v, ps)}</text>`);
+      for (let t = 0, _k = 0; (t <= tMax + 1e-9) && _k < 2000; t += ts, _k++) out.push(`<text x="${X(t).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${tick(t, ts)}</text>`);
       out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">time, s</text><text x="4" y="${T - 8}" font-size="10" fill="var(--rd-ink)">MPa</text>`);
       const line = (ts2: number[], ps2: number[], col: string, w: number, dash = '') => `<polyline points="${ts2.map((t, i) => `${X(t).toFixed(1)},${Y(ps2[i]).toFixed(1)}`).join(' ')} ${X(ts2[ts2.length - 1]).toFixed(1)},${Y(0).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
       out.push(line(bw.t0, bw.p0, 'var(--rd-muted)', 1.8, '6 4'));
@@ -235,8 +239,9 @@
     }
 
     function runZone(notes: [string, string][], a0: number, b: number) {
-      const eth = num('eth') / 100, eig = num('eig') / 100, K = num('kv');
+      const eth = num('eth') / 100, eig = num('eig') / 100, K = num('kv'), ecc = num('ecc') / 100, ecp = num('ecp') / 100;
       if (!(eth >= 0 && eig >= 0 && K >= 1)) { clear('Enter the two bore strains (zero or more) and a concentration of 1 or more.'); return; }
+      if (!(Number.isFinite(ecc) && Number.isFinite(ecp) && ecc < eth && ecp < eig)) { clear('Enter the two case hoop strains: the free shrinkage of the case in the cool-down and its strain at MEOP, each below the bore strain of the same load.'); return; }
       const eps = eth + eig, web = b - a0;
       const cap = readFactor(field('cap').value, 1e-9), sf = readFactor(field('sf').value), Ef = readFactor(field('ef').value, 1e-9), Gc = readFactor(field('gc').value, 1e-9);
       const vd = num('vd'), vy = num('vy');
@@ -260,15 +265,19 @@
         if (Number.isFinite(m) && m < 0) notes.push(['bad', `A void ${f(vy, 0)} mm below the bore is inside the zone where no void is acceptable. Reject the grain, or show by FEA and tests that this void does not crack.`]);
       } else { r('v').innerHTML = '— <small>no void entered</small>'; $('[data-vbox]').className = 'readout'; }
       if (Ef !== null) {
-        const s = openingStress(num('er'), eth, Ef, eig);
-        r('sig').innerHTML = `${f(s, 2)} MPa <small>(4/3)(E<sub>relaxed</sub>·ε<sub>cool-down</sub> + E<sub>ignition</sub>·ε<sub>ignition</sub>), net of the gas on the crack faces</small>`;
+        // the crack opens with the mechanical strain C/a², not with the total bore strain
+        const mTh = mechanicalBoreStrain(eth, ecc, a0, b), mIg = mechanicalBoreStrain(eig, ecp, a0, b);
+        const s = openingStress(num('er'), mTh, Ef, mIg);
+        r('sig').innerHTML = `${f(s, 2)} MPa <small>(4/3)(E<sub>relaxed</sub>·${f(mTh * 100, 2)}% + E<sub>ignition</sub>·${f(mIg * 100, 2)}%), the strains C/a² = (ε<sub>bore</sub> − ε<sub>case</sub>)/(1 − a²/b²), net of the gas on the crack faces</small>`;
         if (Gc !== null) {
           const cc = criticalCrack(s, Ef, Gc), c = num('cc');
           const allow = sf !== null ? cc / (sf * sf) : NaN, m = sf !== null && c > 0 ? crackMargin(c, cc, sf) : NaN;
           r('cr').innerHTML = `${f(cc, 2)} mm <small>deep: there the energy release rate reaches ${f(Gc, 0)} J/m²${Number.isFinite(allow) ? ` · allowable ${f(allow, 2)} mm with the factor on the stress` : ''}${Number.isFinite(m) ? ` · the ${f(c, 1)} mm crack: MS ${ms(m)}` : ''}</small>`;
           $('[data-cbox]').className = `readout${Number.isFinite(m) ? ` ${msClass(m)}` : ''}`;
           if (Number.isFinite(m) && m < 0) notes.push(['bad', `The ${f(c, 1)} mm crack at the bore grows at the cold ignition. Reject it: a crack that grows becomes new burning surface, and the pressure follows.`]);
-          if (Number.isFinite(allow) && allow < 1) notes.push(['warn', `The allowable crack at the bore is ${f(allow, 2)} mm: below what radiography finds with confidence. In practice, accept no crack at the bore, and inspect the bore surface directly.`]);
+          const pod = readFactor(field('pod').value, 1e-9);
+          if (Number.isFinite(allow) && pod !== null && allow < pod) notes.push(['warn', `The allowable crack at the bore is ${f(allow, 2)} mm: below the ${f(pod, 2)} mm that your inspection finds at 90/95. Inspection cannot enforce this limit. Accept no crack at the bore, and inspect the bore surface directly.`]);
+          else if (Number.isFinite(allow) && pod === null) notes.push(['warn', `The allowable crack at the bore is ${f(allow, 2)} mm. Compare it with the crack that your inspection finds at 90/95: a crack this small at the bore is hard to find by radiography.`]);
         } else { r('cr').innerHTML = '<small>needs your fracture energy</small>'; $('[data-cbox]').className = 'readout'; }
       } else {
         r('sig').innerHTML = '<small>needs the modulus at ignition</small>'; r('cr').innerHTML = '<small>needs the modulus at ignition and the fracture energy</small>'; $('[data-cbox]').className = 'readout';
@@ -296,8 +305,8 @@
       const X = (y: number) => Lm + (y / web) * (W - Lm - R), Y = (s: number) => T + (1 - s / sMax) * (H - T - B);
       if (Number.isFinite(yFree) && yFree > 0) out.push(`<rect x="${Lm}" y="${T}" width="${(X(Math.min(yFree, web)) - Lm).toFixed(1)}" height="${H - T - B}" fill="var(--rd-accent)" fill-opacity="0.12"/>`);
       const ss = ticks(sMax, 4), ys = ticks(web, W < 420 ? 4 : 5);
-      for (let v = 0; v <= sMax + 1e-9; v += ss) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, 0)}</text>`);
-      for (let y = 0; y <= web + 1e-9; y += ys) out.push(`<text x="${X(y).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${f(y, 0)}</text>`);
+      for (let v = 0, _k = 0; (v <= sMax + 1e-9) && _k < 2000; v += ss, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, 0)}</text>`);
+      for (let y = 0, _k = 0; (y <= web + 1e-9) && _k < 2000; y += ys, _k++) out.push(`<text x="${X(y).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${f(y, 0)}</text>`);
       out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">depth below the bore, mm</text><text x="4" y="${T - 8}" font-size="10" fill="var(--rd-ink)">hoop strain, %</text>`);
       const N = 120, pts = (k: number) => Array.from({ length: N + 1 }, (_, i) => (web * i) / N).map((y) => `${X(y).toFixed(1)},${Y(k * strainAt(eps, a0, y) * 100).toFixed(1)}`).join(' ');
       if (Number.isFinite(allow)) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(allow * 100).toFixed(1)}" y2="${Y(allow * 100).toFixed(1)}" stroke="var(--rd-ok)" stroke-width="1.6" stroke-dasharray="6 4"/>`);
@@ -336,7 +345,7 @@
       values: {
         bore: '100', od: '300', L: '1000', a: '4.05', n: '0.35', rho: '1770', cstar: '1540', pk: '8.8',
         vd: '5', vy: '30', vn: '10', cc: '5', cl: '100', ul: '50', ua: '360', uo: 'yes',
-        eth: '10.4', eig: '5.7', er: '3.6', ef: '40', kv: '2.0', dp: '2', ex: '1', cap: '39.6', sf: '1.5', gc: '1000',
+        eth: '10.4', eig: '5.7', ecc: '-0.12', ecp: '0.45', er: '3.6', ef: '40', kv: '2.0', dp: '2', ex: '1', cap: '39.6', sf: '1.5', gc: '1000',
       },
     });
     if ('ResizeObserver' in window) {

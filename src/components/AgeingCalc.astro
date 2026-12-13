@@ -12,7 +12,7 @@ const PRESETS = {
 ---
 
 <div class="calc agcalc" data-agcalc>
-  <div class="calc-head"><span>Service life from accelerated ageing</span><span>single-mechanism Arrhenius · mean kinetic temperature</span></div>
+  <div class="calc-head"><span>Service life from accelerated ageing</span><span class="head-btns"><span>single-mechanism Arrhenius · mean kinetic temperature</span><button type="button" class="chip" data-load-example>Load worked example</button></span></div>
   <div class="calc-body">
     <form data-form onsubmit="return false">
       <fieldset>
@@ -43,7 +43,9 @@ const PRESETS = {
         <div class="row2">
           <label>Test temperature (°C)<input name="tt" type="number" step="any" value="80" /></label>
           <label>Test duration (days)<input name="td" type="number" min="0" step="any" value="30" /></label>
+          <label>Required service life (years)<input name="req" type="number" min="0" step="any" value="" placeholder="your requirement" autocomplete="off" /></label>
         </div>
+        <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
       <script type="application/json" data-presets set:html={JSON.stringify(PRESETS)}></script>
     </form>
@@ -51,6 +53,7 @@ const PRESETS = {
       <dl class="readouts">
         <div class="readout primary"><dt>Predicted life in this store</dt><dd data-r="life">—</dd></div>
         <div class="readout"><dt>Using the plain average instead</dt><dd data-r="lifeMean">—</dd></div>
+        <div class="readout" data-reqbox><dt>Against the required life</dt><dd data-r="req">—</dd></div>
       </dl>
       <p class="pv-sub">The chemistry</p>
       <dl class="readouts">
@@ -67,6 +70,7 @@ const PRESETS = {
       <dl class="readouts">
         <div class="readout"><dt>Acceleration factor</dt><dd data-r="af">—</dd></div>
         <div class="readout"><dt>Equivalent time in this store</dt><dd data-r="eq">—</dd></div>
+        <div class="readout"><dt>Oven time that represents the required life</dt><dd data-r="oven">—</dd></div>
       </dl>
       <figure class="ag-fig">
         <svg viewBox="0 0 480 250" data-arr role="img" aria-label="Arrhenius plot of life against temperature"></svg>
@@ -102,6 +106,7 @@ const PRESETS = {
 
 <script>
   import { arrheniusFit, meanKineticTemperature, accelerationFactor, doublingInterval, kelvin } from '../lib/ageing';
+  import { wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
   const HOURS_PER_YEAR = 8766;
@@ -121,6 +126,14 @@ const PRESETS = {
       return e;
     };
 
+    const num = (n: string) => { const v = field(n).value.trim(); return v === '' ? NaN : +v; }; // blank is NaN, not 0
+    const stop = (msg: string) => { // invalid input: a note, and no stale results
+      root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => (e.textContent = '—'));
+      root.querySelector('[data-reqbox]')!.className = 'readout';
+      root.querySelector('[data-arr]')!.replaceChildren(); root.querySelector('[data-log]')!.replaceChildren();
+      root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">${msg}</li>`;
+    };
+
     function run() {
       const notes = root.querySelector('[data-notes]')!;
       const pts = [0, 1, 2, 3, 4].map((k) => ({ t: field(`t${k}`).value, life: field(`l${k}`).value }))
@@ -128,13 +141,14 @@ const PRESETS = {
         .filter((p) => Number.isFinite(p.t) && p.life > 0 && p.t > -273);
       const readings = field('log').value.split(/[\s,;]+/).filter((s) => s.trim() !== '').map(Number).filter(Number.isFinite);
       if (pts.length < 2 || new Set(pts.map((p) => p.t)).size < 2 || readings.length < 1) {
-        notes.innerHTML = '<li class="bad">Enter at least two test temperatures (three or more for a credible fit) and at least one storage reading.</li>';
+        stop('Enter at least two test temperatures (three or more for a credible fit) and at least one storage reading.');
         return;
       }
       const fit = arrheniusFit(pts);
       const eaIn = field('ea').value.trim();
-      const ea = eaIn !== '' && +eaIn > 0 ? +eaIn : fit.eaKJ;
-      if (!(ea > 0)) { notes.innerHTML = '<li class="bad">Life gets longer as temperature rises in these results, so they cannot be one thermally activated mechanism. Check the data.</li>'; return; }
+      const useOverride = eaIn !== '' && +eaIn > 0; // an override of zero, below zero or not a number is not used
+      const ea = useOverride ? +eaIn : fit.eaKJ;
+      if (!(ea > 0)) { stop('Life gets longer as temperature rises in these results, so they cannot be one thermally activated mechanism. Check the data.'); return; }
       // With an override, keep the fit's line through the test data's centroid but use the given slope.
       const B = (ea * 1000) / 8.314462618;
       const xs = pts.map((p) => 1 / kelvin(p.t)), ys = pts.map((p) => Math.log(p.life));
@@ -143,27 +157,41 @@ const PRESETS = {
       const mean = readings.reduce((s, v) => s + v, 0) / readings.length;
       const mkt = meanKineticTemperature(ea, readings);
       const tLow = Math.min(...pts.map((p) => p.t));
-      const tt = +field('tt').value, td = +field('td').value;
-      const af = accelerationFactor(ea, mkt, tt);
+      const tt = num('tt'), td = num('td'), req = num('req');
+      const af = Number.isFinite(tt) ? accelerationFactor(ea, mkt, tt) : NaN;
+      const life = lifeAt(mkt);
 
-      r('life').innerHTML = span(lifeAt(mkt));
-      r('lifeMean').innerHTML = `${span(lifeAt(mean))} <small>${lifeAt(mean) > lifeAt(mkt) ? '+' : ''}${f((lifeAt(mean) / lifeAt(mkt) - 1) * 100, 0)}%</small>`;
-      r('ea').innerHTML = `${f(ea, 1)} <small>kJ/mol${eaIn !== '' ? ' · override' : ` · r² ${f(fit.r2, 3)}`}</small>`;
+      r('life').innerHTML = span(life);
+      r('lifeMean').innerHTML = `${span(lifeAt(mean))} <small>${lifeAt(mean) > life ? '+' : ''}${f((lifeAt(mean) / life - 1) * 100, 0)}%</small>`;
+      r('ea').innerHTML = `${f(ea, 1)} <small>kJ/mol${useOverride ? ' · override' : ` · r² ${f(fit.r2, 3)}`}</small>`;
       r('dbl').innerHTML = `${f(doublingInterval(ea, mkt), 1)} <small>K at ${deg(mkt, 0)}</small>`;
       r('gap').innerHTML = `${f(tLow - mkt, 0)} <small>K</small>`;
       r('mkt').textContent = deg(mkt);
       r('mean').textContent = deg(mean);
-      r('af').textContent = `${f(af, af < 10 ? 2 : af < 100 ? 1 : 0)}×`;
-      r('eq').innerHTML = span(td * 24 * af);
+      r('af').textContent = Number.isFinite(af) ? `${f(af, af < 10 ? 2 : af < 100 ? 1 : 0)}×` : '—';
+      r('eq').innerHTML = Number.isFinite(af) && td >= 0 ? span(td * 24 * af) : '—';
+      // The required life (a programme requirement, blank until entered): pass or fail, and the oven time that represents it.
+      const reqOk = req > 0, reqH = req * HOURS_PER_YEAR;
+      r('req').innerHTML = !Number.isFinite(req) ? '— <small>enter the required service life</small>'
+        : !reqOk ? '— <small>the required life must be more than zero</small>'
+        : `${life >= reqH ? 'meets it' : 'does not meet it'} <small>${span(life)} predicted against ${f(req, req < 10 ? 1 : 0)} years required: ${f(life / reqH, 2)} times the requirement</small>`;
+      root.querySelector('[data-reqbox]')!.className = `readout${reqOk ? (life >= reqH ? ' ok' : ' bad') : ''}`;
+      const ovenH = reqH / af, days = (h: number) => (h < 48 ? `${f(h, 0)} h` : h < 2 * HOURS_PER_YEAR ? `${f(h / 24, 0)} days` : span(h));
+      r('oven').innerHTML = reqOk && Number.isFinite(af) && af > 0 ? `${days(ovenH)} <small>at ${deg(tt, 0)}: the required life ÷ the acceleration factor</small>` : '—';
 
       const out: [string, string][] = [];
+      if (eaIn !== '' && !useOverride) out.push(['warn', 'The E<sub>a</sub> override must be positive: the fitted value is used.']);
+      if (!Number.isFinite(tt)) out.push(['bad', 'Enter the test temperature.']);
+      else if (tt <= mkt) out.push(['warn', `The test at ${deg(tt, 0)} is not hotter than the store (MKT ${deg(mkt, 1)}), so it does not accelerate the ageing.`]);
+      if (!Number.isFinite(td)) out.push(['bad', 'Enter the test duration.']);
+      if (reqOk && life < reqH) out.push(['bad', `The predicted life, ${span(life)}, is shorter than the ${f(req, req < 10 ? 1 : 0)} years required in this store.`]);
       out.push(['', `The store ages hardware like a constant ${deg(mkt)}, not its ${deg(mean)} average. Judging life by the average would overstate it by ${f((lifeAt(mean) / lifeAt(mkt) - 1) * 100, 0)}%.`]);
       const errFactor = Math.exp(0.1 * B * Math.abs(1 / kelvin(mkt) - 1 / kelvin(tLow)));
       out.push(['', `A 10% error in E<sub>a</sub> changes the predicted life by a factor of ${f(errFactor, 2)} over this ${f(tLow - mkt, 0)} K extrapolation. The further the coolest test is from the store, the more the answer rests on E<sub>a</sub>.`]);
       if (pts.length < 3) out.push(['warn', 'Two temperatures always fit a straight line. Three or more show whether one mechanism really governs.']);
       else if (fit.r2 < 0.95) out.push(['warn', `The points do not line up well (r² = ${f(fit.r2, 3)}). The mechanism may change between test temperatures: the highest-temperature result is the usual suspect.`]);
       if (tt > Math.max(...pts.map((p) => p.t))) out.push(['warn', `The planned test at ${deg(tt, 0)} is hotter than any temperature the activation energy was measured at. Above that range a different mechanism may take over.`]);
-      if (td > 0) out.push(['', `${f(td, 0)} days at ${deg(tt, 0)} ≈ ${span(td * 24 * af)} in this store, if, and only if, the same mechanism governs at both temperatures.`]);
+      if (td > 0 && Number.isFinite(af)) out.push(['', `${f(td, 0)} days at ${deg(tt, 0)} ≈ ${span(td * 24 * af)} in this store, if, and only if, the same mechanism governs at both temperatures.`]);
       notes.innerHTML = out.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');
       arrPlot(pts, lifeAt, mkt, mean);
       logPlot(readings, mean, mkt);
@@ -179,7 +207,7 @@ const PRESETS = {
       const y1 = Math.floor(Math.log10(lifeMin)), y2 = Math.ceil(Math.log10(lifeMax));
       const X = (c: number) => L + ((1000 / kelvin(c) - x1) / (x2 - x1)) * (W - L - R);
       const Y = (h: number) => H - B - ((Math.log10(h) - y1) / (y2 - y1)) * (H - T - B);
-      for (let e = y1; e <= y2; e++) {
+      for (let e = y1, _k = 0; e <= y2 && _k < 2000; e++, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(10 ** e), y2: Y(10 ** e), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(10 ** e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, e < 4 ? `${10 ** e} h` : `10${String(e).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d])} h`));
       }
@@ -190,7 +218,7 @@ const PRESETS = {
         svg.append(el('text', { x: L + 4, y: Y(h) - 3, 'font-size': 9.5, fill: 'var(--rd-blue)' }, `${yr} yr`));
       }
       const step = tHot - tCold > 120 ? 40 : 20;
-      for (let c = Math.ceil(tCold / step) * step; c <= tHot; c += step) {
+      for (let c = Math.ceil(tCold / step) * step, _k = 0; (c <= tHot) && _k < 2000; c += step, _k++) {
         svg.append(el('line', { x1: X(c), x2: X(c), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(c), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, `${c}`));
       }
@@ -215,7 +243,7 @@ const PRESETS = {
       const X = (k: number) => L + (readings.length > 1 ? k / (readings.length - 1) : 0.5) * (W - L - R);
       const Y = (c: number) => H - B - ((c - lo) / (hi - lo)) * (H - T - B);
       const step = hi - lo > 40 ? 10 : 5;
-      for (let c = Math.ceil(lo / step) * step; c <= hi; c += step) {
+      for (let c = Math.ceil(lo / step) * step, _k = 0; (c <= hi) && _k < 2000; c += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(c), y2: Y(c), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(c) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${c}`));
       }
@@ -235,6 +263,11 @@ const PRESETS = {
       field('log').value = PRESETS[b.dataset.preset!].log.join('\n');
       run();
     }));
+    wireWorkedExample({
+      root, onLoad: run, factorFields: ['req'],
+      note: 'Worked example: the illustrative seal data, the hot store and a required life of 20 years, for this example only',
+      values: { t0: '80', l0: '1400', t1: '100', l1: '330', t2: '120', l2: '90', t3: '', l3: '', t4: '', l4: '', ea: '', log: PRESETS.hot.log.join('\n'), tt: '80', td: '30', req: '20' },
+    });
     form.addEventListener('input', run);
     run();
   });

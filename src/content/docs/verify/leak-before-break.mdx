@@ -142,10 +142,12 @@ the same factors. Each starts from a surface flaw 0.25 mm deep and 1 mm long ($a
    ($c_\text{crit} = 1.29$ mm; $M = 1.005$, so bulging is almost not important at this length; fracture governs). With
    the upper-limit growth law for martensitic steel, the flaw grows for approximately 1800 cycles. It is then 92%
    through the wall and 3.3 mm long, and its surface points get to $K_{IC}$. It runs along the case. **Break before
-   leak.** The screen of Irwin agrees: $c_\text{crit}/t = 0.95 < 1$.
+   leak.** The screen of Irwin agrees: $c_\text{crit}/t = 0.95 < 1$. The calculator gives the least toughness for a
+   leak first in this case: approximately 82 MPa√m.
 2. **15CDV6:** a steel with lower strength and higher toughness. When sized to the same MEOP, its wall is 2.23 mm and
-   the hoop stress is 679 MPa, with $K_{IC} = 90$ MPa√m. The longest stable through crack is 10.2 mm. The flaw goes
-   through the wall with a length of 5.7 mm. **Leak before break,** with a margin of 1.8 on length. The cost is a wall
+   the hoop stress is 679 MPa, with $K_{IC} = 90$ MPa√m. It is quenched and tempered, so it also uses the growth law
+   for martensitic steel. The longest stable through crack is 10.2 mm. The flaw goes through the wall with a length of
+   5.5 mm. **Leak before break,** with a margin of 1.9 on length. The cost is a wall
    that is 62% thicker, thus a case that is approximately 60% heavier.
 3. **Maraging 18Ni-250:** stronger *and* tougher ($K_{IC} = 100$ MPa√m). A 1.21 mm wall at 1242 MPa still leaks first,
    with a margin of 1.29. The case is also lighter than the D6AC case (10.6 kg against 11.8 kg). Toughness, not low
@@ -180,7 +182,8 @@ alloy can get it back without the mass, but the material costs more.
 - **Record the fracture-control approach** (leak before break or safe life) in the drawing notes or the fracture
   control plan, so that inspection and test know what they protect.
 - **Specify the minimum toughness** in the material specification, at the important temperature and orientation. The
-  result depends on it, and a typical datasheet value is not a requirement.
+  result depends on it, and a typical datasheet value is not a requirement. The calculator readout "Least $K_{IC}$
+  for leak before break" is the lowest value that keeps the leak first. Add a margin to it.
 - **Relate the NDT acceptance to the initial flaw** that the analysis assumed. If the analysis starts from 0.25 mm, the
   inspection must find 0.25 mm reliably, or the proof test must screen it.
 - **Make proof testing an acceptance requirement,** with the pressure, the hold and the leak criteria. See

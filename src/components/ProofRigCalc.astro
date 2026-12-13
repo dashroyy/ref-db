@@ -4,11 +4,14 @@ import { MEDIA } from '../lib/proof';
 import MaterialSelect from './MaterialSelect.astro';
 import { withProps, DEFAULTS as D } from '../lib/materials';
 // Vessel materials: the metals and composites of the material library with E, ν and α (α in µm/m·K here).
-const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) => ({ key: m.key, name: m.name, family: m.family, E: m.E!, nu: m.nu!, alpha: +(m.alpha! * 1e6).toPrecision(4) }));
+// The fibre-direction (UD) carbon/epoxy entry is left out: a wound case does not have that modulus in the hoop direction.
+// Both keys are listed because the library entry was renamed ("Carbon/epoxy (filament wound)" → "…UD ply, fibre direction").
+const UD_KEYS = ['carbon-epoxy-filament-wound', 'carbon-epoxy-ud-ply-fibre-direction'];
+const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).filter((m) => !UD_KEYS.includes(m.key)).map((m) => ({ key: m.key, name: m.name, family: m.family, E: m.E!, nu: m.nu!, alpha: +(m.alpha! * 1e6).toPrecision(4) }));
 ---
 
 <div class="calc prcalc" data-prcalc>
-  <div class="calc-head"><span>Test rig: energy, expansion, hold drift</span><span>thin cylinder with hemispherical ends</span></div>
+  <div class="calc-head"><span>Test rig: energy, expansion, hold drift</span><span class="head-btns"><span>thin cylinder with hemispherical ends</span><button type="button" class="chip" data-load-example>Load worked example</button></span></div>
   <div class="calc-body">
     <form data-form onsubmit="return false">
       <fieldset>
@@ -39,9 +42,11 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) 
           <label>Liquid temp change in hold (K)<input name="dT" type="number" step="any" value="-1.0" /></label>
           <label>Total expansion at proof (mL)<input name="vt" type="number" min="0" step="any" placeholder="from water jacket" /></label>
           <label>Permanent expansion (mL)<input name="vp" type="number" min="0" step="any" placeholder="after release" /></label>
-          <label>Permanent-set limit (% of total)<input name="lim" type="number" min="0" step="any" value="10" /></label>
-          <label>Allowed unexplained drop (MPa)<input name="tol" type="number" min="0" step="any" value="0.05" /></label>
+          <label>Permanent-set limit (% of total)<input name="lim" type="number" min="0" step="any" placeholder="your limit" autocomplete="off" /></label>
+          <label>Allowed unexplained drop (MPa)<input name="tol" type="number" min="0" step="any" placeholder="your limit" autocomplete="off" /></label>
         </div>
+        <p class="hint">Acceptance limits come from your test specification, not from this site.</p>
+        <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
     </form>
     <div>
@@ -54,6 +59,8 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) 
       <p class="pv-sub">Expansion and hold</p>
       <dl class="readouts">
         <div class="readout"><dt>Elastic expansion at proof</dt><dd data-r="dv">—</dd></div>
+        <div class="readout"><dt>Hoop strain at proof</dt><dd data-r="eh">—</dd></div>
+        <div class="readout"><dt>Axial strain at proof</dt><dd data-r="ea">—</dd></div>
         <div class="readout"><dt>Liquid to pump in</dt><dd data-r="pump">—</dd></div>
         <div class="readout"><dt>Hold drift per kelvin</dt><dd data-r="drift">—</dd></div>
         <div class="readout" data-cls="hold"><dt>Unexplained pressure change</dt><dd data-r="hold">—</dd></div>
@@ -64,8 +71,9 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) 
   </div>
   <div class="calc-foot">
     Stored energy: liquid compression p²V/2K, isentropic gas expansion to atmosphere, and elastic strain energy in the
-    wall (½p·ΔV). Membrane compliance of the cylinder only: domes, bosses and fittings add a little. Exclusion
-    distances come from your site safety rules, not from this number.
+    wall (½p·ΔV). Membrane compliance and strains of the cylinder only: domes, bosses and fittings add a little. The
+    strains are linear in pressure, so at half the proof pressure expect half the strain. Exclusion distances come from
+    your site safety rules, not from this number.
   </div>
   <script type="application/json" data-data set:html={JSON.stringify({ VESSELS })}></script>
 </div>
@@ -79,7 +87,9 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) 
 </style>
 
 <script>
-  import { MEDIA, vesselCompliance, storedEnergy, holdDrift, expansion } from '../lib/proof';
+  import { MEDIA, vesselCompliance, membraneStrains, storedEnergy, holdDrift, expansion } from '../lib/proof';
+  import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
+  import { DEFAULTS } from '../lib/materials';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -101,7 +111,21 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) 
     function run() {
       const v = VESSELS.find((x: any) => x.key === field('mat').value);
       const ri = num('d') / 2, L = num('L'), t = num('t'), p = num('p');
-      if (!(ri > 0 && t > 0 && p > 0)) return;
+      const setCls = (k: string, c: string) => (root.querySelector(`[data-cls="${k}"]`)!.className = `readout ${c}`);
+      const bad = !(ri > 0 && t > 0 && p > 0) ? 'Enter the diameter, the wall and the proof pressure.'
+        : !(L >= 0) ? 'The cylinder length must be zero or more.'
+        : !(num('air') >= 0 && num('air') < 100) ? 'The trapped air must be from 0 to below 100% of the volume.'
+        : null;
+      if (bad) {
+        // Blank every result and its badge, and clear the chart.
+        root.querySelectorAll<HTMLElement>('[data-r]').forEach((x) => (x.textContent = '—'));
+        setCls('hold', ''); setCls('perm', '');
+        root.querySelector<SVGSVGElement>('[data-bars]')!.replaceChildren();
+        root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">${bad}</li>`;
+        return;
+      }
+      const tol = readFactor(field('tol').value, 0), lim = readFactor(field('lim').value, 0);
+      const needLim = '<small>needs your acceptance limit</small>';
       const V = (Math.PI * ri * ri * L + (4 / 3) * Math.PI * ri ** 3) / 1e6; // litres
       const C = vesselCompliance(ri, t, v.E, v.nu);
       const med = MEDIA.find((m) => m.key === field('med').value)!;
@@ -118,7 +142,7 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) 
       if (med.kind === 'liquid' && air > 0) rows.push({ name: `${med.name} + ${f(air * 100, 1)}% air`, e: e.total, sel: true });
       const lo = Math.floor(Math.log10(Math.min(...rows.map((x) => x.e)))), hi = Math.ceil(Math.log10(Math.max(...rows.map((x) => x.e))));
       const X = (en: number) => 170 + ((Math.log10(en) - lo) / Math.max(1, hi - lo)) * 290;
-      for (let k = lo; k <= hi; k++) {
+      for (let k = lo, _k = 0; k <= hi && _k < 2000; k++, _k++) {
         svg.append(el('line', { x1: X(10 ** k), x2: X(10 ** k), y1: 4, y2: 30 * rows.length + 4, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(10 ** k), y: 30 * rows.length + 18, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, k >= 6 ? `${10 ** (k - 6)} MJ` : k >= 3 ? `${10 ** (k - 3)} kJ` : `${10 ** k} J`));
       }
@@ -130,6 +154,15 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) 
       svg.setAttribute('viewBox', `0 0 480 ${30 * rows.length + 26}`);
 
       const notes: [string, string][] = [];
+      // Predicted membrane strains for the strain gauges (isotropic wall). A wound composite case strains differently.
+      if (v.family === 'comp') {
+        for (const k of ['eh', 'ea']) r(k).innerHTML = '<small>see Composite cases</small>';
+        notes.push(['warn', 'Composite case: the expansion is an estimate. A netting case strains about the same in the hoop and axial directions, so ΔV/V is about 3 times the fibre strain. Use the strain from Composite cases.']);
+      } else {
+        const st = membraneStrains(p, ri, t, v.E, v.nu);
+        r('eh').innerHTML = `${f(st.hoop * 1e6, 0)} <small>µε · ${f((st.hoop * 1e6) / p, 0)} µε/MPa</small>`;
+        r('ea').innerHTML = `${f(st.axial * 1e6, 0)} <small>µε · ${f((st.axial * 1e6) / p, 0)} µε/MPa</small>`;
+      }
       const waterE = storedEnergy(p, V, C, MEDIA[0]).total, gasE = storedEnergy(p, V, C, MEDIA[2]).total;
       notes.push(['', `Nitrogen at this pressure stores about ${f(gasE / waterE, 0)}× the energy of the same test with water. A liquid barely compresses, so most of its stored energy is the vessel's own elastic strain.`]);
       if (med.kind === 'gas') notes.push(['bad', 'Pneumatic proof testing stores blast-level energy. It is used only where liquid is genuinely unacceptable, and then with larger exclusion zones, remote operation and specific approval.']);
@@ -141,28 +174,44 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).map((m) 
         r('pump').innerHTML = `${f(ex.pumpIn * 1000, 0)} <small>mL</small>`;
         const drift = holdDrift(med.beta, v.alpha * 1e-6, med.bulk, C);
         r('drift').innerHTML = `${f(drift, 3)} <small>MPa/K</small>`;
-        const unexplained = num('dp') - drift * num('dT');
-        r('hold').innerHTML = `${unexplained >= 0 ? '+' : ''}${f(unexplained, 3)} <small>MPa</small>`;
-        const holdOk = unexplained >= -num('tol');
-        root.querySelector('[data-cls="hold"]')!.className = `readout ${holdOk ? 'ok' : 'bad'}`;
         notes.push(['', `A 1 K change in liquid temperature moves the hold pressure by ${f(drift, 3)} MPa (${f((drift / p) * 100, 1)}% of proof). Most hold-pressure drift is temperature, not leakage: record the liquid temperature and correct for it.`]);
-        if (!holdOk) notes.push(['bad', `After temperature correction, ${f(-unexplained, 3)} MPa of the pressure drop is unexplained. Look for a leak at fittings, seals or the vessel before accepting.`]);
+        if (field('dp').value.trim() === '' || field('dT').value.trim() === '') { r('hold').textContent = 'enter measurements'; setCls('hold', ''); }
+        else {
+          const unexplained = num('dp') - drift * num('dT');
+          r('hold').innerHTML = `${unexplained >= 0 ? '+' : ''}${f(unexplained, 3)} <small>MPa</small>${tol === null ? ` ${needLim}` : ''}`;
+          if (tol === null) setCls('hold', '');
+          else {
+            const holdOk = unexplained >= -tol;
+            setCls('hold', holdOk ? 'ok' : 'bad');
+            if (!holdOk) notes.push(['bad', `After temperature correction, ${f(-unexplained, 3)} MPa of the pressure drop is unexplained. Look for a leak at fittings, seals or the vessel before accepting.`]);
+          }
+        }
         const vt = num('vt'), vp = num('vp');
         if (vt > 0 && field('vp').value !== '') {
           const ratio = (vp / vt) * 100;
-          r('perm').textContent = `${f(ratio, 1)} %`;
-          root.querySelector('[data-cls="perm"]')!.className = `readout ${ratio <= num('lim') ? 'ok' : 'bad'}`;
+          r('perm').innerHTML = `${f(ratio, 1)} %${lim === null ? ` ${needLim}` : ''}`;
+          setCls('perm', lim === null ? '' : ratio <= lim ? 'ok' : 'bad');
           if (Math.abs(vt / (ex.vessel * 1000) - 1) > 0.2) notes.push(['warn', `Measured total expansion (${f(vt, 0)} mL) differs from the membrane estimate (${f(ex.vessel * 1000, 0)} mL) by more than 20%. Check the wall thickness, modulus and instrumentation before trusting either.`]);
-          if (ratio > num('lim')) notes.push(['bad', `Permanent expansion is ${f(ratio, 1)}% of total: above the ${f(num('lim'), 0)}% limit. The vessel yielded during proof.`]);
-        } else r('perm').textContent = 'enter measurements';
+          if (lim !== null && ratio > lim) notes.push(['bad', `Permanent expansion is ${f(ratio, 1)}% of total: above the ${f(lim, 0)}% limit. The vessel yielded during proof.`]);
+        } else { r('perm').textContent = 'enter measurements'; setCls('perm', ''); }
+        if (tol === null || lim === null) {
+          const missing = [...(lim === null ? ['permanent-set limit'] : []), ...(tol === null ? ['allowed unexplained drop'] : [])];
+          notes.push(['warn', `The measured values are shown. ${awaitingMessage(missing, 'whether the case passes')}`]);
+        }
       } else {
         for (const k of ['dv', 'pump', 'drift', 'hold', 'perm']) r(k).textContent = '—';
+        setCls('hold', ''); setCls('perm', '');
       }
       root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, tx]) => `<li class="${c}">${tx}</li>`).join('');
     }
 
     form.addEventListener('input', run);
     form.addEventListener('change', run);
+    wireWorkedExample({
+      root, onLoad: run, factorFields: ['lim', 'tol'],
+      note: 'Worked-example limits loaded: 10% permanent set and 0.05 MPa unexplained drop. These are example values only',
+      values: { d: '300', L: '1000', t: '1.377', mat: DEFAULTS.caseSteel, p: '11', med: 'water', air: '0', dp: '-0.15', dT: '-1.0', vt: '', vp: '', lim: '10', tol: '0.05' },
+    });
     run();
   });
 </script>

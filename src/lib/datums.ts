@@ -72,6 +72,7 @@ export function minimize(f: (x: number[]) => number, x0: number[], step: number[
 export interface PatternInput {
   holes: Hole[];
   mmc: number; // hole MMC (smallest size)
+  lmc?: number; // hole LMC (largest size): caps the bonus and finds holes rejected on size
   tol: number; // position tolerance at MMC (diametral)
   bonus: boolean; // MMC modifier on the holes
   shift: number; // diametral datum shift available from datum features at MMB (0 if RFS)
@@ -84,10 +85,13 @@ export interface PatternInput {
  * The measured pattern in three ways. Fixed frame: each hole's position against its own tolerance with bonus. With datum
  * shift: the whole pattern may move up to half the available shift — the best such move. Composite lower segment: the
  * pattern may translate and rotate freely, holes held to the feature-relating tolerance. Results as the worst ratio of
- * position to allowed tolerance (≤ 1 conforms).
+ * position to allowed tolerance (≤ 1 conforms). The bonus stops at LMC − MMC; sizeRejects lists the holes smaller than
+ * MMC or (with lmc) larger than LMC, which are rejected on size whatever their position. perHole gives each hole's use
+ * of its zone in the fixed frame and after the best shift.
  */
 export function patternCheck(p: PatternInput) {
-  const allowed = (t: number) => p.holes.map((h) => t + (p.bonus ? Math.max(0, h.size - p.mmc) : 0));
+  const maxBonus = p.lmc !== undefined && Number.isFinite(p.lmc) ? Math.max(0, p.lmc - p.mmc) : Infinity;
+  const allowed = (t: number) => p.holes.map((h) => t + (p.bonus ? Math.min(maxBonus, Math.max(0, h.size - p.mmc)) : 0));
   const up = allowed(p.tol);
   const fixed = p.holes.map((h, i) => ({ pos: 2 * Math.hypot(h.dx, h.dy), allowed: up[i] }));
   const worstFixed = Math.max(...fixed.map((h) => h.pos / h.allowed));
@@ -108,7 +112,9 @@ export function patternCheck(p: PatternInput) {
     const r = minimize(f, [cx, cy, 0], [0.1, 0.1, R > 0 ? 0.1 / R : 0]);
     lower = { s: [r.x[0], r.x[1]], theta: r.x[2], worst: r.f };
   }
-  return { fixed, worstFixed, shifted, lower, failsFixed: fixed.filter((h) => h.pos > h.allowed + 1e-12).length };
+  const sizeRejects = p.holes.map((h, i) => (h.size < p.mmc - 1e-12 || h.size > p.mmc + maxBonus + 1e-12 ? i : -1)).filter((i) => i >= 0);
+  const perHole = p.holes.map((h, i) => ({ fixed: fixed[i].pos / up[i], shiftedPos: 2 * Math.hypot(h.dx - shifted.s[0], h.dy - shifted.s[1]), shifted: (2 * Math.hypot(h.dx - shifted.s[0], h.dy - shifted.s[1])) / up[i] }));
+  return { fixed, worstFixed, shifted, lower, sizeRejects, perHole, failsFixed: fixed.filter((h) => h.pos > h.allowed + 1e-12).length };
 }
 
 /** Datum shift available from an external datum feature (a pilot) at MMB: MMB = MMC + its own orientation tolerance at MMC. */

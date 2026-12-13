@@ -93,10 +93,14 @@ const ROWS = [
   .riskcalc select, .riskcalc input[type='text'] { width: 100%; }
   .riskcalc .fmgrid { display: grid; grid-template-columns: minmax(0, 1fr) 3.2rem 3.2rem 3.2rem; gap: 0.35rem 0.4rem; align-items: center; margin: 0.4rem 0 0.6rem; }
   .riskcalc .fmgrid input { width: 100%; min-width: 0; }
+  /* A class is a classification, not a pass or fail: colour the edge only, with no badge. */
+  .sl-markdown-content .calc.riskcalc .readout.cls-a { border-left-color: var(--rd-accent); }
+  .sl-markdown-content .calc.riskcalc .readout.cls-b { border-left-color: var(--rd-warn); }
+  .sl-markdown-content .calc.riskcalc .readout.cls-c { border-left-color: var(--rd-ok); }
 </style>
 
 <script>
-  import { classify, fluidEnergy, fmea, sealPair, PV_ENERGY, CLASSES } from '../lib/risk';
+  import { classify, fluidEnergy, fmea, sealPair, coverageForPair, PV_ENERGY, CLASSES } from '../lib/risk';
   import { MEDIA } from '../lib/proof';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
@@ -138,7 +142,7 @@ const ROWS = [
       const X = (v: number) => L + ((Math.log10(Math.max(v, 10 ** e0)) - e0) / (e1 - e0)) * (W - L - R);
       const bottom = top + bars.length * rh;
       const step = Math.max(1, Math.ceil((e1 - e0) / 6));
-      for (let e = e0; e <= e1; e += step) { el('line', { x1: X(10 ** e), x2: X(10 ** e), y1: top, y2: bottom, stroke: 'var(--rd-line)' }); el('text', { x: X(10 ** e), y: bottom + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, pow(e)); }
+      for (let e = e0, _k = 0; (e <= e1) && _k < 2000; e += step, _k++) { el('line', { x1: X(10 ** e), x2: X(10 ** e), y1: top, y2: bottom, stroke: 'var(--rd-line)' }); el('text', { x: X(10 ** e), y: bottom + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, pow(e)); }
       bars.forEach(([n, v, c], k) => {
         const y = top + k * rh;
         el('text', { x: L - 6, y: y + 16, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-ink)' }, n);
@@ -156,7 +160,7 @@ const ROWS = [
       const pz = checked('pz'), p = num('p'), V = num('V');
       if (pz && !(p >= 0 && V > 0)) { notes.push(['bad', 'Enter the pressure and the volume, or clear "Holds pressure".']); return null; }
       const r = classify({ cons: field('cons').value, failSafe: checked('fs'), pressurised: pz, p, V, medium: field('med').value, hazardous: checked('hz') });
-      rows.push({ dt: 'Classification', dd: `${r.info.name} <small>${r.fracture ? 'fracture-critical: damage tolerance and NDT of every part' : r.c.rank >= 3 ? 'not fracture-critical: fail-safe shown' : 'by the consequence of failure'}</small>`, primary: true, cls: r.cls === 'A' ? 'bad' : r.cls === 'B' ? 'warn' : 'ok' });
+      rows.push({ dt: 'Classification', dd: `${r.info.name} <small>${r.fracture ? 'fracture-critical: damage tolerance and NDT of every part' : r.c.rank >= 3 ? 'not fracture-critical: fail-safe shown' : 'by the consequence of failure'}</small>`, primary: true, cls: `cls-${r.cls.toLowerCase()}` });
       if (pz && r.energy) rows.push({ dt: 'Stored energy', dd: `${energy(r.energy.E)} <small>approximately ${f(r.energy.tnt * 1000, r.energy.tnt < 0.01 ? 1 : 0)} g of TNT in ${r.energy.medium.name.toLowerCase()} · ${r.pv ? `a pressure vessel by its ${r.pvWhy.join(' and ')}` : 'below the pressure-vessel limits'}</small>`, cls: r.pv ? 'warn' : '' });
       rows.push({ dt: 'Allowable basis', dd: `<small>${r.info.basis}</small>` });
       rows.push({ dt: 'Inspection and approval', dd: `<small>${r.info.inspect}. ${r.info.approve}.</small>` });
@@ -225,6 +229,20 @@ const ROWS = [
       rows.push({ dt: 'Against one tested seal', dd: `${r.gain >= 1 ? `${f(r.gain, r.gain < 10 ? 1 : 0)} times better` : `${f(1 / r.gain, 1)} times worse`} <small>one seal: ${sci(r.single)}</small>`, cls: r.gain < 1 ? 'bad' : '' });
       rows.push({ dt: 'Common cause', dd: `${f((r.ccf / r.pair) * 100, r.ccf / r.pair > 0.99 ? 1 : 0)}% of the pair failure <small>β = ${f(beta, 2)}: the same groove, compound, technician or temperature</small>` });
       rows.push({ dt: port ? 'Without the port' : 'With a port', dd: `${sci(other.pair)} <small>${port ? 'only the pair tested' : 'each seal tested'}</small>` });
+      // The requirement for the test-port procedure: the share of defects its test must find.
+      if (!have) rows.push({ dt: 'Test must find, with a port', dd: '<small>needs the allowed failure probability</small>' });
+      else {
+        const cn = coverageForPair({ q, d, beta }, qa);
+        if (cn === Infinity) {
+          rows.push({ dt: 'Test must find, with a port', dd: 'none <small>random failures alone exceed the allowed probability</small>', cls: 'bad' });
+          notes.push(['bad', `Even a test that finds every defect leaves the pair above ${sci(qa)}: the random failures and the common cause are too large. Reduce β with a different second barrier, or improve the seal.`]);
+        } else if (cn === 0) rows.push({ dt: 'Test must find, with a port', dd: '<small>any share: the pair meets the allowed probability with no test</small>' });
+        else {
+          const okC = port && c >= cn;
+          rows.push({ dt: 'Test must find, with a port', dd: `${f(cn * 100, 1)}% of defects <small>${port ? `this test finds ${f(c * 100, 1)}%` : 'needs the port: without it, no test finds a defect in one seal'}</small>`, cls: okC ? 'ok' : 'bad' });
+          notes.push(['', `Write this into the test-port procedure: the leak test of each seal must find at least ${f(cn * 100, 1)}% of assembly defects. Show it with seeded defects, as for any NDE method.`]);
+        }
+      }
       if (!have) notes.push(['warn', awaitingMessage(['allowed failure probability'], 'whether the pair meets it', true)]);
       if (r.gain < 1) notes.push(['bad', 'Two seals with no way to test the inner one: one seal plus a placebo. A defect in either is never found, so the pair is worse than a single seal that the test can see.']);
       notes.push(['', 'Common cause limits what redundancy can give: two identical seals in the same groove design fail together more often than two independent ones. Use a different design for the second barrier where it matters (Sealing strategy).']);

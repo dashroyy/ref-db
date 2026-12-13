@@ -71,11 +71,28 @@ export function notchSensitivity(rMm: number, uts: number, family: string) {
 export const fatigueNotchFactor = (kt: number, q: number) => 1 + q * (kt - 1);
 
 /**
- * Basquin S-N line through (10³, 0.9·Sut) and (N_e, S_e). Below S_e, a material with an endurance limit lasts
- * indefinitely; one without keeps following the line.
+ * Fraction f of Sut that the S-N line reaches at 10³ cycles.
+ * - Axial loading: 0.75 (Juvinall; Norton, Machine Design).
+ * - Bending, steels: the fit to Shigley's fatigue strength fraction (Shigley 10th ed., sec. 6-7, Fig. 6-18),
+ *   f = 1.06 − 2.8×10⁻³·Sut + 6.9×10⁻⁶·Sut² with Sut in kpsi, for 70 to 200 kpsi (483 to 1379 MPa): 0.90 at
+ *   483 MPa, 0.78 at 1280 MPa. Shigley takes f = 0.9 below 70 kpsi; above 200 kpsi f is held at its 200 kpsi value.
+ * - Bending, other alloys: 0.9 (Norton; Bannantine). Shigley's figure is for steels.
  */
-export function snCurve(uts: number, se: number, nE: number, limit: boolean) {
-  const s3 = 0.9 * uts;
+export function fatigueFraction(family: string, uts: number, load: string) {
+  if (load === 'axial') return 0.75;
+  if (family !== 'steel' && family !== 'ss') return 0.9;
+  const k = uts / 6.894757; // kpsi
+  if (!(k >= 70)) return 0.9;
+  const kk = Math.min(k, 200);
+  return 1.06 - 2.8e-3 * kk + 6.9e-6 * kk * kk;
+}
+
+/**
+ * Basquin S-N line through (10³, f·Sut) and (N_e, S_e), with f from fatigueFraction (0.9 if not given). Below S_e,
+ * a material with an endurance limit lasts indefinitely; one without keeps following the line.
+ */
+export function snCurve(uts: number, se: number, nE: number, limit: boolean, f3 = 0.9) {
+  const s3 = f3 * uts;
   const b = Math.log10(se / s3) / Math.log10(nE / 1e3); // negative slope in log-log
   return {
     s3, b,
@@ -93,6 +110,22 @@ export function equivalentReversed(sa: number, sm: number, uts: number, sy: numb
   if (c === 'goodman') return sm >= uts ? Infinity : sa / (1 - sm / uts);
   if (c === 'gerber') return sm >= uts ? Infinity : sa / (1 - (sm / uts) ** 2);
   return sm >= sy ? Infinity : sa / (1 - sm / sy); // Soderberg
+}
+
+/**
+ * Factor of safety on stress for infinite life with the amplitude and the mean scaled together (a load line through
+ * the origin of the Haigh diagram, as for a load that goes from zero to its peak): the k at which
+ * equivalentReversed(k·sa, k·sm) = Se. Shigley 10th ed., sec. 6-12 (Goodman n = 1/(σa/Se + σm/Sut); Gerber from the
+ * quadratic). Se/σar is the other factor, with the mean held constant: it is larger whenever the part passes.
+ * Compressive mean gets no credit (k = Se/σa), as in equivalentReversed; SWT is linear in the scale (k = Se/σar).
+ */
+export function proportionalFactor(sa: number, sm: number, se: number, uts: number, sy: number, c: Criterion) {
+  if (!(sa > 0) && !(sm > 0)) return Infinity;
+  if (c === 'swt') { const sar = equivalentReversed(sa, sm, uts, sy, c); return sar > 0 ? se / sar : Infinity; }
+  const a = sa / se;
+  if (sm <= 0) return a > 0 ? 1 / a : Infinity;
+  if (c === 'gerber') { const m = sm / uts; return (-a + Math.sqrt(a * a + 4 * m * m)) / (2 * m * m); }
+  return 1 / (a + sm / (c === 'soderberg' ? sy : uts));
 }
 
 export interface Block { sa: number; sm: number; n: number } // nominal amplitude and mean (MPa), cycles

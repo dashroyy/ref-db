@@ -82,3 +82,9 @@ test('Steinberg damage: a pure power-law S-N gives the closed form; the 3σ band
   close(w.D, 1.65e-5, 0.02e-5);
   assert.ok(w.bands[2].d / w.D > 0.95);
 });
+
+test('a breakpoint at zero or a negative frequency is an error, not a silently dropped row', () => {
+  const r = resolveProfile([{ f: -1, value: 0.04, kind: 'asd' }, { f: 20, value: 0.04, kind: 'asd' }, { f: 2000, value: 0.04, kind: 'asd' }]);
+  assert.equal(r.points.length, 0);
+  assert.match(r.error ?? '', /above zero/);
+});

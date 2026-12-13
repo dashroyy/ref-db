@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   bendAllowance, outsideSetback, bendDeduction, flatLength, bendChecks, BEND_CLASSES,
-  springRate, springIndex, stressFactor, shearStress, solidLength, minGaps, bucklingDeflection, springCheck, SPRING_MATERIALS,
+  springRate, springIndex, stressFactor, shearStress, shearStressUnc, solidLength, minGaps, bucklingDeflection, springCheck, SPRING_MATERIALS,
   lapOmega, lapShear, lapCapacity, usefulOverlap, ADHESIVES,
 } from '../src/lib/guides.ts';
 
@@ -39,6 +39,11 @@ test('springs: EN 13906-1 rate, stress, solid length and gaps', () => {
   assert.ok(bucklingDeflection(tall, 0.5) > bucklingDeflection(tall, 2), 'a free end buckles sooner');
   assert.equal(springCheck(tall, 50, 30, 2).buckles, true);
   assert.equal(springCheck(s, 20, 11, 0.5).clear, false, 'too close to solid');
+  // EN 13906-1: static loading uses the uncorrected stress 8FD/(πd³); k only for dynamic loading
+  near(shearStressUnc(s, 24.87), 8 * 24.87 * 8 / Math.PI, 1e-9); near(r.tauU2, 506.7, 0.5, 'worked example: 507 MPa at 15 mm');
+  near(r.tau2 / r.tauU2, 8.5 / 7.25, 1e-12, 'corrected = k × uncorrected');
+  near(r.tauStroke, r.tau2 - r.tau1, 1e-12); near(r.tauStroke, 297, 0.5, 'stroke from 20 to 15 mm');
+  near(r.solidForce, 2.4872 * 15, 0.01); near(r.tauSolidU, 760, 1, 'uncorrected at solid length');
   for (const m of SPRING_MATERIALS) assert.ok(m.G > 0 && m.E > m.G, m.key);
 });
 

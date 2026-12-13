@@ -36,12 +36,20 @@ export interface PartInputs {
   qty: number; cycleMin: number; rate: number; setupHours: number;
   tol: number; ra: number; complexity: number; // complexity factor
   treatment: number; inspection: number; margin: number; // £/part, £/part, fraction
+  precise?: number; // fraction of the cycle spent on the features that carry the tolerance and finish (0–1, default 1)
 }
+
+/**
+ * Cycle-time factor: complexity × (1 + share × (kTol × kFinish − 1)). Only the share of the cycle spent on the
+ * precise features is slowed by their tolerance and finish; a share of 1 applies them to the full cycle.
+ */
+export const cycleFactor = (kTol: number, kFinish: number, complexity: number, precise = 1) =>
+  complexity * (1 + Math.min(1, Math.max(0, precise)) * (kTol * kFinish - 1));
 
 /** Cost of one part in a batch of qty: material, setup shared over the batch, cycle × factors, treatment, inspection, margin. */
 export function partCost(i: PartInputs) {
   const mass = stockMass(i.stock, i.rho), material = mass * i.pricePerKg;
-  const k = tolFactor(i.tol) * finishFactor(i.ra) * i.complexity;
+  const k = cycleFactor(tolFactor(i.tol), finishFactor(i.ra), i.complexity, i.precise ?? 1);
   const machining = (i.cycleMin / 60) * i.rate * k, setup = (i.setupHours * i.rate) / Math.max(1, i.qty);
   const base = material + machining + setup + i.treatment + i.inspection, margin = base * i.margin;
   return { mass, material, machining, setup, treatment: i.treatment, inspection: i.inspection, margin, total: base + margin, k, kTol: tolFactor(i.tol), kFinish: finishFactor(i.ra) };
@@ -49,10 +57,16 @@ export function partCost(i: PartInputs) {
 
 // ---------- Programme cost and the learning curve ----------
 
-/** Wright learning curve: the cost of unit n is T1 · n^b, b = log2(learning rate). Each doubling multiplies it by the rate. */
+// Two conventions use the same T1 · n^b, b = log2(learning rate):
+// - unit theory (Crawford): T1 · n^b is the cost of unit n;
+// - cumulative-average theory (Wright, 1936): T1 · n^b is the average cost of the first n units.
+// For the same rate the totals differ, so the rate must be used in the convention it was measured in.
+export type LearningForm = 'unit' | 'cumavg';
+
+/** Unit learning curve (Crawford): the cost of unit n is T1 · n^b, b = log2(learning rate). Each doubling multiplies it by the rate. */
 export const unitCost = (t1: number, n: number, lr: number) => t1 * Math.pow(n, Math.log2(lr));
 
-/** Sum of the first n units (exact up to 10 000, then the integral approximation). */
+/** Unit theory: sum of the first n units (exact up to 10 000, then the integral approximation). */
 export function cumulativeCost(t1: number, n: number, lr: number) {
   if (n <= 0) return 0;
   const b = Math.log2(lr);
@@ -60,8 +74,16 @@ export function cumulativeCost(t1: number, n: number, lr: number) {
   return t1 * ((Math.pow(n + 0.5, b + 1) - Math.pow(0.5, b + 1)) / (b + 1));
 }
 
+/** Cumulative-average theory (Wright): the first n units cost T1 · n^(b+1) in total. */
+export const cumulativeCostWright = (t1: number, n: number, lr: number) => (n <= 0 ? 0 : t1 * Math.pow(n, Math.log2(lr) + 1));
+
+/** Cumulative-average theory (Wright): the cost of unit n is the difference of two totals. */
+export const unitCostWright = (t1: number, n: number, lr: number) => cumulativeCostWright(t1, n, lr) - cumulativeCostWright(t1, n - 1, lr);
+
 /** A programme: non-recurring cost (design, qualification, tooling) plus the recurring cost of n units. */
-export function programme(o: { nre: number; t1: number; lr: number; n: number }) {
-  const total = cumulativeCost(o.t1, o.n, o.lr);
-  return { unitN: unitCost(o.t1, o.n, o.lr), avgUnit: total / o.n, recurring: total, total: total + o.nre, avgWithNre: (total + o.nre) / o.n, nreShare: o.nre / (total + o.nre) };
+export function programme(o: { nre: number; t1: number; lr: number; n: number; form?: LearningForm }) {
+  const wright = o.form === 'cumavg';
+  const total = wright ? cumulativeCostWright(o.t1, o.n, o.lr) : cumulativeCost(o.t1, o.n, o.lr);
+  const unitN = wright ? unitCostWright(o.t1, o.n, o.lr) : unitCost(o.t1, o.n, o.lr);
+  return { unitN, avgUnit: total / o.n, recurring: total, total: total + o.nre, avgWithNre: (total + o.nre) / o.n, nreShare: o.nre / (total + o.nre) };
 }

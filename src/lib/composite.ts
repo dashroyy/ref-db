@@ -170,15 +170,40 @@ export interface MetalAlloy { uts: number; yield: number; density: number; E: nu
 
 /**
  * The same case in metal, for comparison: Lamé wall for the same burst factor (no yield at MEOP), hemispherical domes,
- * and its strains at MEOP from the thin-wall closed cylinder (as the grain screen). E in MPa.
+ * and its strains at MEOP from the thin-wall closed cylinder (as the grain screen). E in MPa. carries is false when the
+ * alloy cannot carry the design burst pressure at this diameter: then there is no wall and every strain is NaN.
  */
 export function metalCase(i: { idMm: number; lengthMm: number; meop: number; burstFactor: number; weldEff: number; boreMm?: number; bulkK?: number }, m: MetalAlloy) {
   const s = sizeCase({ idMm: i.idMm, lengthMm: i.lengthMm, meop: i.meop, proofFactor: 1, burstFactor: i.burstFactor, weldEff: i.weldEff, dome: 'hemi', material: m });
+  if (!(Number.isFinite(s.t) && s.t > 0))
+    return { carries: false, wall: s.t, mass: s.mass, volume: s.volume, pvw: s.pvw, governs: s.governs, hoopStrain: NaN, axialStrain: NaN,
+      growthRadial: NaN, growthAxial: NaN, overall: i.lengthMm + i.idMm, boreStrain: NaN };
   const c = caseStrains({ pressure: i.meop, od: i.idMm, caseE: m.E, caseNu: m.nu, caseT: s.t } as GrainStructInputs);
   const m2 = i.boreMm && i.boreMm > 0 && i.boreMm < i.idMm ? (i.idMm / i.boreMm) ** 2 : NaN;
   return {
-    wall: s.t, mass: s.mass, volume: s.volume, pvw: s.pvw, governs: s.governs, hoopStrain: c.hoop, axialStrain: c.axial,
+    carries: true, wall: s.t, mass: s.mass, volume: s.volume, pvw: s.pvw, governs: s.governs, hoopStrain: c.hoop, axialStrain: c.axial,
     growthRadial: c.hoop * i.idMm / 2, growthAxial: c.axial * i.lengthMm, overall: i.lengthMm + i.idMm,
     boreStrain: boreStrainFromCase(m2, c.hoop, c.axial, i.meop, i.bulkK ?? Infinity),
+  };
+}
+
+/**
+ * The netting case wound in whole plies of a cured ply thickness (mm). A helical layer is a ±α pair, so the helicals
+ * round up to an even number of plies; the hoops round up to whole plies. The netting equilibrium of the cylinder then
+ * gives the fibre stress in each layer type at pressure p: helical pR/(2 V_f t_hel cos²α), hoop pR(1 − tan²α/2)/(V_f t_hoop).
+ * Returns the as-wound walls and mass, the fibre stress (the higher of the two) at MEOP and at design burst, and the
+ * pressure at which the fibres reach the delivered strength.
+ */
+export function asWound(c: ReturnType<typeof compositeCase>, plyMm: number, meop: number, lengthMm: number, vf: number) {
+  if (!(plyMm > 0 && vf > 0)) return null;
+  const a = rad(c.alpha), t2 = Math.tan(a) ** 2;
+  const helPlies = 2 * Math.ceil(c.helical / (2 * plyMm) - 1e-9), hoopPlies = c.hoop > 0 ? Math.ceil(c.hoop / plyMm - 1e-9) : 0;
+  const helical = helPlies * plyMm, hoop = hoopPlies * plyMm, wall = helical + hoop;
+  const perP = Math.max(c.R / (2 * vf * helical * Math.cos(a) ** 2), hoop > 0 ? (c.R * (1 - t2 / 2)) / (vf * hoop) : 0); // MPa per MPa
+  const cylMass = c.rhoC * 1e-6 * 2 * Math.PI * (c.R + wall / 2) * lengthMm * wall;
+  const domeMass = (c.domeMass * helical) / c.helical; // each: the dome carries only the helicals
+  return {
+    helPlies, hoopPlies, helical, hoop, wall, cylMass, domeMass, mass: cylMass + 2 * domeMass,
+    sigmaMeop: perP * meop, sigmaBurst: perP * c.pB, burstAtStrength: c.sigma / perP,
   };
 }

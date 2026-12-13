@@ -173,7 +173,9 @@ check to refine.
 
 ## Columns
 
-A slender column buckles at the Euler load. $K$ is the effective-length factor and $r = \sqrt{I/A}$:
+A slender column buckles at the Euler load. $K$ is the effective-length factor and $r = \sqrt{I/A}$. A column
+buckles about the axis with the smaller $I$. For a rectangle or a rectangular tube, the calculator checks both axes
+and uses the weaker one:
 
 $$
 P_{cr} = \frac{\pi^2 EI}{(KL)^2}

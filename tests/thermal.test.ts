@@ -67,3 +67,35 @@ test('worked example 3: soak-back peaks minutes after burnout, much lower behind
   assert.ok(boss.tPeakBack > 20 && wall.tPeakBack > 20); // both after burnout
   assert.ok(boss.endHeat.back < 25 && wall.endHeat.back < 25); // barely warm at burnout itself
 });
+
+// Cold conditioning: the same grain taken from 20 °C into a −40 °C room. The first phase cools the part, so the extreme
+// is the lowest centre temperature and the threshold (−38 °C) is reached by falling to it. Exact answer: the series
+// solution of the infinite cylinder with convection (Incropera & DeWitt, ch. 5.6), Bi = hR/k = 3.75, with the
+// eigenvalues ζ·J1(ζ)/J0(ζ) = Bi found here from the Bessel power series.
+test('cold conditioning: cooling gives the lowest centre temperature and the time it falls to the threshold', () => {
+  const J = (nu: number, x: number) => { let s = 0, f = 1; for (let m = 0; m < 40; m++) { if (m > 0) f *= m; let g = 1; for (let i = 1; i <= m + nu; i++) g *= i; s += ((-1) ** m / (f * g)) * (x / 2) ** (2 * m + nu); } return s; };
+  const Bi = (10 * 0.15) / 0.4;
+  const root = (a: number, b: number) => { let lo = a, hi = b; for (let k = 0; k < 100; k++) { const m = (lo + hi) / 2; if (m * J(1, m) / J(0, m) > Bi) hi = m; else lo = m; } return (lo + hi) / 2; };
+  const zs = [root(1e-9, 2.4048), root(3.8318, 5.52), root(7.0157, 8.6537)];
+  const alpha = 0.4 / (1770 * 1300), R = 0.15;
+  const theta = (t: number) => zs.reduce((s, z) => s + ((2 * J(1, z)) / (z * (J(0, z) ** 2 + J(1, z) ** 2))) * Math.exp((-z * z * alpha * t) / (R * R)), 0);
+  let lo = 0, hi = 6 * 86400;
+  for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (theta(m) > 2 / 60) lo = m; else hi = m; }
+  close(zs[0], 1.8826, 0.001, 'first eigenvalue'); // between Incropera Table 5.1 values for Bi 3 (1.7887) and Bi 4 (1.9081)
+
+  const prop = { k: 0.4, rho: 1770, cp: 1300 };
+  const run = (limit: number) => solve({ geometry: 'cylinder', layers: [{ mat: prop, thickness: 0.15 }], t0: 20, phases: [{ duration: 6 * 86400, h: 10, tEnv: -40 }], limit, stepsPerPhase: 1500 });
+  const r = run(-38);
+  assert.equal(r.dir, -1);
+  close(r.tLimit! / 3600, lo / 3600, 0.4, 'centre reaches −38 °C'); // exact 38.3 h
+  assert.ok(r.tLimit! > 30 * 3600, 'not the first time step');
+  close(r.peakBack, -40, 0.01, 'lowest centre temperature');
+  close(lumpedTimeTo(r.tau, 20, -40, -38)! / 3600, 16.3, 0.05); // τ ln 30, τ = ρc(R/2)/h = 4.79 h
+  assert.equal(r.profiles[1].label, 'centre at its lowest');
+  assert.equal(run(25).tLimit, null); // a limit above the start is never reached while the part cools
+  assert.equal(run(20).tLimit, 0); // a limit at the start temperature is met at once
+  // heating and cooling by the same step are mirror images
+  const warm = solve({ geometry: 'cylinder', layers: [{ mat: prop, thickness: 0.15 }], t0: 20, phases: [{ duration: 6 * 86400, h: 10, tEnv: 80 }], limit: 78, stepsPerPhase: 1500 });
+  close(warm.tLimit!, r.tLimit!, 1e-6);
+  assert.equal(warm.dir, 1);
+});

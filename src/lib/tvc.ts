@@ -31,11 +31,15 @@ export const blowOff = (pc: number, pa: number, rs: number, F: number) => (pc - 
 export const padStiffness = (G: number, R: number, te: number, c1: number, c2: number) =>
   ((Math.PI * G * R ** 4) / te) * (c1 - c2 + (c1 ** 3 - c2 ** 3) / 3);
 
-/** The geometry of the stack: the polar angles of the band, its height and the middle radius of each pad. */
+/**
+ * The geometry of the stack: the polar angles of the band, its height and the middle radius of each pad. More than one
+ * pad needs shims: without them the pads are one bonded layer of the full rubber thickness, with a much lower shape
+ * factor, so a stack of n > 1 pads with no shim thickness is not valid.
+ */
 export function bearingGeometry(b: Bearing) {
   const n = Math.round(b.n);
   const H = n * b.te + (n - 1) * b.ts;
-  const valid = n >= 1 && b.te > 0 && b.ts >= 0 && b.ri > 0 && b.ro > b.ri && b.R > b.ro && H < b.R;
+  const valid = n >= 1 && b.te > 0 && b.ts >= 0 && (n === 1 || b.ts > 0) && b.ri > 0 && b.ro > b.ri && b.R > b.ro && H < b.R;
   const t1 = Math.asin(Math.min(1, b.ri / b.R)), t2 = Math.asin(Math.min(1, b.ro / b.R));
   const radii = valid ? Array.from({ length: n }, (_, k) => b.R - H / 2 + b.te / 2 + k * (b.te + b.ts)) : [];
   return { n, H, valid, t1, t2, c1: Math.cos(t1), c2: Math.cos(t2), radii, rm: (b.ri + b.ro) / 2, width: b.R * (t2 - t1) };
@@ -84,6 +88,22 @@ export function bearing(b: Bearing, L: BearingLoad) {
     sigmaMax: max('sigma'), gammaC: max('gammaC'), gammaR: max('gammaR'), gamma: max('gamma'),
     shimMax: shims.length ? Math.max(...shims) : 0, Smin: Math.min(...pads.map((p) => p.S)),
   };
+}
+
+/**
+ * The fewest pads that keep the largest shear strain at or below the allowable, with the same total rubber thickness
+ * (n·te), the same shims and the same load. Thinner pads raise the shape factor and cut the bulge strain; the rotation
+ * strain stays about the same. Null if no stack of up to nMax pads meets the allowable.
+ */
+export function padsForStrain(b: Bearing, L: BearingLoad, allow: number, nMax = 60) {
+  const rubber = Math.round(b.n) * b.te;
+  for (let n = 1; n <= nMax; n++) {
+    const t = { ...b, n, te: rubber / n };
+    if (!bearingGeometry(t).valid) continue;
+    const gamma = bearing(t, L).gamma;
+    if (gamma <= allow) return { n, te: t.te, gamma };
+  }
+  return null;
 }
 
 export interface Actuation {

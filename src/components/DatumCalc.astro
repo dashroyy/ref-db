@@ -19,16 +19,17 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
         <label>Holes: name, Δx, Δy, actual size (mm)<textarea name="p_rows" rows="8" spellcheck="false">{HOLES}</textarea></label>
         <div class="row2">
           <label>Hole MMC ⌀ (mm)<input name="p_mmc" type="number" step="any" value="11.0" /></label>
+          <label>Hole LMC ⌀ (mm)<input name="p_lmc" type="number" step="any" value="11.2" /></label>
           <label>Position tolerance ⌀ (mm)<input name="p_tol" type="number" min="0" step="any" value="0.5" /></label>
           <label class="check"><input name="p_bonus" type="checkbox" checked /> Holes at MMC (bonus)</label>
           <label class="check"><input name="p_mmb" type="checkbox" checked /> Pilot datum at MMB</label>
           <label>Pilot MMC ⌀ (mm)<input name="p_pmmc" type="number" step="any" value="255.90" /></label>
           <label>Pilot's own tolerance at MMC (mm)<input name="p_ptol" type="number" min="0" step="any" value="0.02" /></label>
-          <label>Pilot actual ⌀ (mm)<input name="p_pact" type="number" step="any" value="255.83" /></label>
+          <label>Pilot actual mating envelope ⌀, related to A (mm)<input name="p_pact" type="number" step="any" value="255.83" /></label>
           <label>Composite lower ⌀ (mm)<input name="p_low" type="number" min="0" step="any" placeholder="none" /></label>
           <label>Bolt circle radius (mm)<input name="p_R" type="number" min="0" step="any" value="142.5" /></label>
         </div>
-        <p class="hint">Δx, Δy: each hole's measured axis from its true position, in the frame of A and C with the pilot's actual axis as origin. Holes are taken as equally spaced from the +x axis.</p>
+        <p class="hint">Δx, Δy: each hole's measured axis from its true position, in the frame of A and C with the pilot's actual axis as origin. Holes are taken as equally spaced from the +x axis. Pilot envelope: the smallest cylinder perpendicular to A that contains the pilot, not a 2-point size.</p>
       </fieldset>
 
       <fieldset data-panel="gauge" hidden>
@@ -50,6 +51,7 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
     </form>
     <div>
       <dl class="readouts" data-out></dl>
+      <div class="dm-scroll" data-table></div>
       <figure class="hc-fig">
         <svg viewBox="0 0 420 300" data-chart role="img" aria-label="Chart for the selected datum check"></svg>
         <figcaption data-cap></figcaption>
@@ -75,6 +77,13 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
   .hc-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .hc-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .dmcalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
+  .dm-scroll { overflow: auto; max-height: 16rem; margin-top: 0.75rem !important; border: 1px solid var(--rd-line); border-radius: 6px; }
+  .dm-scroll:empty { display: none; }
+  .dm-scroll table { width: 100%; border-collapse: collapse; font-size: var(--sl-text-xs); font-family: var(--sl-font-mono); margin: 0 !important; display: table; }
+  .dm-scroll th { position: sticky; top: 0; background: var(--rd-panel); text-align: right; font-weight: 400; color: var(--rd-muted); }
+  .dm-scroll th, .dm-scroll td { padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--rd-line); text-align: right; white-space: nowrap; }
+  .dm-scroll th:first-child, .dm-scroll td:first-child { text-align: left; }
+  .dm-scroll td.bad { color: var(--rd-accent); font-weight: 700; }
 </style>
 
 <script>
@@ -108,22 +117,40 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
       const lines = field('p_rows').value.split(/\r?\n/).map((l) => l.split(/[,;\t]/).map((s) => s.trim())).filter((p) => p.length >= 4 && p.slice(-3).every((v) => v !== '' && Number.isFinite(+v)));
       const names = lines.map((p) => p.slice(0, -3).join(', ') || '?');
       const holes: Hole[] = lines.map((p) => ({ dx: +p.at(-3)!, dy: +p.at(-2)!, size: +p.at(-1)! }));
-      const mmc = num('p_mmc'), tol = num('p_tol'), bonus = (field('p_bonus') as HTMLInputElement).checked, mmb = (field('p_mmb') as HTMLInputElement).checked;
+      const mmc = num('p_mmc'), lmc = num('p_lmc'), tol = num('p_tol'), bonus = (field('p_bonus') as HTMLInputElement).checked, mmb = (field('p_mmb') as HTMLInputElement).checked;
       const shift = mmb ? datumShift(num('p_pmmc'), num('p_ptol') || 0, num('p_pact')) : 0;
       const low = num('p_low'), R = num('p_R') || 0;
-      if (holes.length < 1 || !(tol > 0) || !Number.isFinite(mmc)) { notes.push(['bad', 'Enter at least one hole as "name, Δx, Δy, size", the hole MMC and the position tolerance.']); return null; }
-      const r = patternCheck({ holes, mmc, tol, bonus, shift: Number.isFinite(shift) ? shift : 0, lowerTol: low > 0 ? low : undefined, R, n: holes.length });
+      if (holes.length < 1 || !(tol > 0) || !Number.isFinite(mmc) || !(lmc > mmc)) {
+        notes.push(['bad', 'Enter at least one hole as "name, Δx, Δy, size", the Hole MMC, a Hole LMC above it and the Position tolerance.']);
+        rows.push(...['Fixed frame', mmb ? 'With the datum shift' : 'Datum shift'].map((dt) => ({ dt, dd: '—' })));
+        root.querySelector('[data-table]')!.innerHTML = '';
+        return null;
+      }
+      const r = patternCheck({ holes, mmc, lmc, tol, bonus, shift: Number.isFinite(shift) ? shift : 0, lowerTol: low > 0 ? low : undefined, R, n: holes.length });
       const badNames = r.fixed.map((h, i) => (h.pos > h.allowed + 1e-12 ? esc(names[i]) : '')).filter(Boolean);
-      rows.push({ dt: 'Fixed frame', dd: `${r.failsFixed ? `${r.failsFixed} of ${holes.length} outside` : 'all inside'} <small>worst ${f(r.worstFixed, 3)} of allowed${badNames.length ? ` · ${badNames.join(', ')}` : ''}: holes held to the pilot's actual axis</small>`, cls: r.failsFixed ? 'bad' : 'ok' });
-      if (mmb) {
-        rows.push({ dt: 'Datum shift available', dd: `⌀${f(shift)} <small>MMB ⌀${f(num('p_pmmc') + (num('p_ptol') || 0))} minus the actual pilot: up to ${f(shift / 2)} mm in any direction</small>` });
+      const sizeNames = r.sizeRejects.map((i) => esc(names[i])), sizeBad = sizeNames.length > 0;
+      rows.push({ dt: 'Fixed frame', dd: `${r.failsFixed ? `${r.failsFixed} of ${holes.length} outside` : 'all inside'} <small>worst ${f(r.worstFixed, 3)} of allowed${badNames.length ? ` · ${badNames.join(', ')}` : ''}: holes held to the pilot's actual axis${sizeBad ? ` · rejected on size: ${sizeNames.join(', ')}` : ''}</small>`, cls: r.failsFixed || sizeBad ? 'bad' : 'ok' });
+      const shiftBad = mmb && !Number.isFinite(shift), showShift = mmb && !shiftBad;
+      if (shiftBad) notes.push(['bad', 'Enter the Pilot MMC and the Pilot actual mating envelope, or clear Pilot datum at MMB.']);
+      if (sizeBad) notes.push(['bad', `${sizeNames.join(', ')} ${sizeNames.length > 1 ? 'are' : 'is'} outside the size limits ⌀${f(mmc)} to ⌀${f(lmc)}: the part is rejected on size, whatever the position. The bonus stops at LMC.`]);
+      if (shiftBad) {
+        rows.push({ dt: 'Datum shift available', dd: '—' }, { dt: 'With the datum shift', dd: '—', primary: true });
+      } else if (mmb) {
+        const mmbSize = num('p_pmmc') + (num('p_ptol') || 0), outside = num('p_pact') > mmbSize + 1e-12;
+        rows.push({ dt: 'Datum shift available', dd: outside ? `none <small>the pilot envelope ⌀${f(num('p_pact'))} is outside its MMB ⌀${f(mmbSize)}: rejected on size or orientation</small>` : `⌀${f(shift)} <small>MMB ⌀${f(mmbSize)} minus the related actual mating envelope of the pilot: up to ${f(shift / 2)} mm in any direction</small>`, cls: outside ? 'bad' : '' });
         const ok = r.shifted.worst <= 1 + 1e-9;
-        rows.push({ dt: 'With the datum shift', dd: `${ok ? 'all inside' : 'still outside'} <small>worst ${f(r.shifted.worst, 3)} of allowed · pattern moved (${f(r.shifted.s[0])}, ${f(r.shifted.s[1])}) mm</small>`, primary: true, cls: ok ? 'ok' : 'bad' });
-        if (r.failsFixed && ok) notes.push(['ok', 'The part conforms: the drawing lets the pattern move with the pilot\'s departure from MMB, and a functional gauge would accept it. A CMM program that holds the pattern to the pilot\'s actual axis rejects it wrongly.']);
+        rows.push({ dt: 'With the datum shift', dd: `${ok ? 'all inside' : 'still outside'} <small>worst ${f(r.shifted.worst, 3)} of allowed · pattern moved (${f(r.shifted.s[0])}, ${f(r.shifted.s[1])}) mm</small>`, primary: true, cls: ok && !sizeBad && !outside ? 'ok' : 'bad' });
+        if (r.failsFixed && ok && !sizeBad && !outside) notes.push(['ok', 'The part conforms: the drawing lets the pattern move with the pilot\'s departure from MMB, and a functional gauge would accept it. A CMM program that holds the pattern to the pilot\'s actual axis rejects it wrongly.']);
         if (!ok) notes.push(['bad', 'No move within the datum shift brings every hole into its zone: the part does not conform.']);
       } else {
-        rows.push({ dt: 'Datum shift', dd: 'none <small>pilot referenced regardless of material boundary: the pattern is held to its actual axis</small>', primary: true, cls: r.failsFixed ? 'bad' : 'ok' });
+        rows.push({ dt: 'Datum shift', dd: 'none <small>pilot referenced regardless of material boundary: the pattern is held to its actual axis</small>', primary: true, cls: r.failsFixed || sizeBad ? 'bad' : 'ok' });
       }
+      // one line for each hole, as on the CMM report: size, allowed zone, and the use of it fixed and shifted
+      const pc = (u: number) => `${f(100 * u, 0)}%`;
+      root.querySelector('[data-table]')!.innerHTML = `<table><thead><tr><th>Hole</th><th>Size ⌀</th><th>Allowed ⌀</th><th>Fixed ⌀</th><th>Use</th>${showShift ? '<th>Shifted ⌀</th><th>Use</th>' : ''}</tr></thead><tbody>${holes.map((h, i) => {
+        const ph = r.perHole[i], sz = r.sizeRejects.includes(i);
+        return `<tr><td>${esc(names[i])}</td><td class="${sz ? 'bad' : ''}">${f(h.size, 3)}</td><td>${f(r.fixed[i].allowed, 3)}</td><td>${f(r.fixed[i].pos, 3)}</td><td class="${ph.fixed > 1 + 1e-12 ? 'bad' : ''}">${pc(ph.fixed)}</td>${showShift ? `<td>${f(ph.shiftedPos, 3)}</td><td class="${ph.shifted > 1 + 1e-9 ? 'bad' : ''}">${pc(ph.shifted)}</td>` : ''}</tr>`;
+      }).join('')}</tbody></table>`;
       if (r.lower) rows.push({ dt: 'Composite lower segment', dd: `${r.lower.worst <= 1 + 1e-9 ? 'inside' : 'outside'} <small>worst ${f(r.lower.worst, 3)} of allowed · holes to each other, free to shift and turn (${f(r.lower.theta * 1000, 3)} mrad)</small>`, cls: r.lower.worst <= 1 + 1e-9 ? 'ok' : 'bad' });
       notes.push(['', 'The shift is free tolerance only if the assembly has the same freedom: the pilot\'s clearance in its mating bore at least as large as the shift. Otherwise reference the pilot regardless of material boundary.']);
       return () => {
@@ -149,6 +176,7 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
     function runGauge(rows: Row[], notes: [string, string][]) {
       const hole = { mmc: num('g_hmmc'), lmc: num('g_hlmc'), tol: num('g_htol') }, pilot = { mmc: num('g_pmmc'), lmc: num('g_plmc'), tol: num('g_ptol') || 0 };
       const n = Math.round(num('g_n')) || 1, bc = num('g_bc'), gt = num('g_gt');
+      root.querySelector('[data-table]')!.innerHTML = '';
       if (!(hole.lmc > hole.mmc && hole.tol >= 0 && pilot.mmc > pilot.lmc)) { notes.push(['bad', 'Check the limits: hole LMC above its MMC, pilot MMC above its LMC.']); return null; }
       const g = gaugeSizes(hole, pilot, gt > 0 ? gt / 100 : 0);
       rows.push(

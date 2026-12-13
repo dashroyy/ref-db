@@ -52,9 +52,10 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
           </div>
           <label class="sk-check"><input type="checkbox" name="l_th" /> Thermal growth (select a material on the rows)</label>
           <div class="row2" data-thermal hidden>
-            <label>Assembly temperature (°C)<input name="l_t0" type="number" step="any" value="20" /></label>
+            <label>Reference temperature of the dimensions (°C)<input name="l_t0" type="number" step="any" value="20" /></label>
             <label>Coldest (°C)<input name="l_tc" type="number" step="any" value="-40" /></label>
             <label>Hottest (°C)<input name="l_th2" type="number" step="any" value="60" /></label>
+            <p class="hint">ISO 1: drawing sizes are at 20 °C. Use another value only for a dimension that is set or adjusted at assembly.</p>
           </div>
         </div>
       </fieldset>
@@ -63,7 +64,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
         <legend>Share a target among the rows of the linear stack</legend>
         <div class="row2">
           <label>Target on the result, ± (mm)<input name="a_t" type="number" min="0" step="any" placeholder="your requirement" autocomplete="off" /></label>
-          <label>Basis<select name="a_b"><option value="wc">Worst case</option><option value="rss">RSS</option></select></label>
+          <label>Basis<select name="a_b"><option value="wc">Worst case</option><option value="rss">RSS</option><option value="cpk">Cpk-based band (part Cpk, uniform parts)</option></select></label>
           <label>Method<select name="a_m">
             <option value="scale">Scale: keep the proportions</option>
             <option value="size">By size: same IT grade</option>
@@ -385,14 +386,14 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (v: number) => L + ((v - o.x0) / (o.x1 - o.x0)) * (W - L - R), Y = (v: number) => T + ((o.y1 - v) / (o.y1 - o.y0)) * (H - T - B);
       let sx = nice(o.x1 - o.x0);
-      while ((o.x1 - o.x0) / sx > (W - L - R) / 46) sx *= 2;
+      while (sx > 0 && (o.x1 - o.x0) / sx > (W - L - R) / 46) sx *= 2;
       const sy = nice(o.y1 - o.y0), dp = (s: number) => (s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : 3);
       const z = (v: number) => (Math.abs(v) < 1e-12 ? 0 : v), xFirst = Math.ceil(o.x0 / sx - 1e-9) * sx;
-      for (let v = xFirst; v <= o.x1 + 1e-9; v += sx) {
+      for (let v = xFirst, _k = 0; (v <= o.x1 + 1e-9) && _k < 2000; v += sx, _k++) {
         el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' });
         el('text', { x: X(v), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, f(z(v), dp(sx)));
       }
-      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy; v <= o.y1 + 1e-9; v += sy) {
+      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy, _k = 0; (v <= o.y1 + 1e-9) && _k < 2000; v += sy, _k++) {
         if (Math.abs(v - o.y0) < 1e-9 && Math.abs(xFirst - o.x0) < 1e-9) continue;
         el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(z(v), dp(sy)));
       }
@@ -459,9 +460,9 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
       geo = { X, rowY, resY, histTop, histBot, nb: 50, d0, d1 };
       // grid in result units
       let step = nice(2 * D);
-      while ((2 * D) / step > (W - Lx - R) / 52) step *= 2;
+      while (step > 0 && (2 * D) / step > (W - Lx - R) / 52) step *= 2;
       const dp = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
-      for (let v = Math.ceil(d0 / step) * step; v <= d1 + 1e-9; v += step) {
+      for (let v = Math.ceil(d0 / step) * step, _k = 0; (v <= d1 + 1e-9) && _k < 2000; v += step, _k++) {
         el('line', { x1: X(v), x2: X(v), y1: T - 4, y2: histBot, stroke: 'var(--rd-line)', 'stroke-opacity': Math.abs(v) < 1e-12 ? 1 : 0.6 });
         el('text', { x: X(v), y: histBot + 14, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, f(st.nominal + v, dp + 1));
       }
@@ -574,9 +575,9 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
       trs.push(`<tr><td>Bender 1.5 × RSS</td><td>${f(st.nominal - st.bender)} to ${f(st.nominal + st.bender)}</td><td>± ${f(st.bender)}</td>${mark(st.nominal - st.bender, st.nominal + st.bender)}</tr>`);
       if (hasCpk || uniform) {
         const c = capability(st.nominal, st.sigma, lsl, usl);
-        trs.push(`<tr><td>${hasCpk ? `Parts at Cpk ${f(cpk, 2)}` : 'With uniform parts'}</td><td>${f(st.cpkMin)} to ${f(st.cpkMax)}</td><td>± ${f(st.cpkBand)}</td>${hasLim ? `<td class="${c.below + c.above > 0.0027 ? 'bad' : 'ok'}">Cpk ${f(c.cpk, 2)}</td>` : '<td>—</td>'}</tr>`);
+        trs.push(`<tr><td>${hasCpk ? `Parts at Cpk ${f(cpk, 2)}` : 'With uniform parts'}</td><td>${f(st.cpkMin)} to ${f(st.cpkMax)}</td><td>± ${f(st.cpkBand)}</td>${hasLim ? `<td class="${inside(st.cpkMin, st.cpkMax) ? 'ok' : 'bad'}">Cpk ${f(c.cpk, 2)}</td>` : '<td>—</td>'}</tr>`);
       }
-      trs.push(`<tr><td>Monte Carlo, 99.73%</td><td>${f(mc.quantile(0.00135))} to ${f(mc.quantile(0.99865))}</td><td>${N.toLocaleString('en-GB')}</td>${hasLim ? `<td class="${outside > 0 ? 'warn' : 'ok'}">${outside > 0 ? pct(outside) + ' out' : 'none out'}</td>` : '<td>—</td>'}</tr>`);
+      trs.push(`<tr><td>Monte Carlo, ${N.toLocaleString('en-GB')} assemblies, 99.73%</td><td>${f(mc.quantile(0.00135))} to ${f(mc.quantile(0.99865))}</td><td>± ${f((mc.quantile(0.99865) - mc.quantile(0.00135)) / 2)}</td>${hasLim ? `<td class="${outside > 0 ? 'warn' : 'ok'}">${outside > 0 ? pct(outside) + ' out' : 'none out'}</td>` : '<td>—</td>'}</tr>`);
       table.innerHTML = `<table><thead><tr><th>Method</th><th>Range</th><th>Band</th><th>Limit</th></tr></thead><tbody>${trs.join('')}</tbody></table>`;
       if (!hasLim) out.push({ dt: 'Requirement', dd: criterion('limits on the result', 'check each method against them') });
       if (!hasCpk && !uniform) out.push({ dt: 'Cpk-based', dd: '<small>Enter the parts’ process Cpk (from measured process data) to base the statistics on it.</small>' });
@@ -610,27 +611,31 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
     // ---- allocation ----
     let lastAlloc: ReturnType<typeof allocate> | null = null;
     function allocInputs() {
-      const { cs, st } = stackState();
+      const { cs, st, cpk } = stackState();
       if (!st) return null;
+      const cpkBasis = field('a_b').value === 'cpk';
       let target = num('a_t'), src = 'your target';
       if (!(target > 0)) {
         const lsl = num('l_lsl'), usl = num('l_usl'), d = [Number.isFinite(lsl) ? st.nominal - lsl : Infinity, Number.isFinite(usl) ? usl - st.nominal : Infinity];
         target = Math.min(...d); src = 'the limits on the linear tab';
       }
       const active = rows.filter((r) => r.on !== false);
-      const ar = active.map((r, i) => { const l = rowLimits(r); return { name: r.name, sens: cs[i].sens, half: l.half, mean: l.mean, locked: r.locked, gdt: r.format === 'gdt', unsized: r.format === 'gdt' }; });
-      return { st, target, src, ar, active };
+      // the group as on the linear tab; on the Cpk basis each row's |s|·t carries 1/Cpk (normal) or √3 (uniform), as in its 3σ
+      const ar = active.map((r, i) => { const l = rowLimits(r); return { name: r.name, sens: cs[i].sens, half: l.half, mean: l.mean, locked: r.locked, gdt: r.format === 'gdt', unsized: r.format === 'gdt', group: cs[i].group, coef: cpkBasis ? (cs[i].dist === 'uniform' ? Math.sqrt(3) : 1 / cpk) : 1 }; });
+      return { st, target, src, ar, active, cs };
     }
     function runAlloc(out: Row[], notes: [string, string][]) {
       const a = allocInputs();
       if (!a) { notes.push(['bad', 'Add rows on the linear tab first.']); return null; }
       if (!(a.target > 0) || !Number.isFinite(a.target)) { out.push({ dt: 'Target', dd: criterion('target on the result', 'share it among the rows') }); lastAlloc = null; return null; }
-      const basis = field('a_b').value as 'wc' | 'rss', method = field('a_m').value as AllocMethod;
-      const r = allocate(a.ar, a.target, basis, method);
+      const basis = field('a_b').value as 'wc' | 'rss' | 'cpk', method = field('a_m').value as AllocMethod;
+      const r = allocate(a.ar, a.target, basis === 'wc' ? 'wc' : 'rss', method);
       lastAlloc = r;
-      const now = basis === 'wc' ? a.st.wc : a.st.rss;
+      const now = basis === 'wc' ? a.st.wc : basis === 'rss' ? a.st.rss : a.st.cpkBand;
       head.className = `sk-head ${now <= a.target + 1e-12 ? 'ok' : 'bad'}`;
-      head.innerHTML = `<b>± ${f(a.target, 4)}</b><span>target from ${a.src} · ${basis === 'wc' ? 'worst case' : 'RSS'} now ± ${f(now, 4)}</span>`;
+      head.innerHTML = `<b>± ${f(a.target, 4)}</b><span>target from ${a.src} · ${basis === 'wc' ? 'worst case' : basis === 'rss' ? 'RSS' : 'Cpk-based band'} now ± ${f(now, 4)}</span>`;
+      if (basis !== 'wc' && a.st.groups.length) notes.push(['', `Rows in one group (${a.st.groups.map(esc).join(', ')}) add worst case first, as on the linear tab.`]);
+      if (basis === 'cpk' && !(num('l_cpk') > 0) && !a.cs.some((c) => c.dist === 'uniform')) notes.push(['', 'No part Cpk on the linear tab and no uniform part: the Cpk-based band is the plain RSS here.']);
       if (!r.ok) { notes.push(['bad', `The fixed rows alone use ± ${f(r.used, 4)}, which is the full target or more. Change a fixed part, or the design.`]); return null; }
       out.push({ dt: method === 'scale' ? 'Scale factor' : 'Factor', dd: `${f(r.k, method === 'scale' ? 3 : 4)} <small>${method === 'scale' ? (r.k >= 1 ? 'the tolerances can open by this factor' : 'every free tolerance must close by this factor') : 'applied to the weight of each row'} · fixed rows use ± ${f(r.used, 4)}</small>`, cls: method === 'scale' ? (r.k >= 1 ? 'ok' : 'warn') : '' });
       table.innerHTML = `<table><thead><tr><th>Row</th><th>Now ±</th><th>New ±</th><th>Change</th><th>Grade</th></tr></thead><tbody>${r.rows.map((x, i) => {

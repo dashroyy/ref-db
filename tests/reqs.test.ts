@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lint, lintAll, method, cross, transfer, boltPattern, budget } from '../src/lib/reqs.ts';
+import { lint, lintAll, complianceTsv, method, cross, transfer, boltPattern, budget } from '../src/lib/reqs.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const problems = (s: string) => lint(s).issues.map((i) => i.problem);
@@ -35,6 +35,22 @@ test('worked example: nozzle loads at the interface plane', () => {
   const b = boltPattern(t.F, t.M, 12, 150);
   close(b.axial, 5.467, 0.001); close(b.bend, 0.2355, 0.0001); close(b.max, 5.702, 0.001); close(b.increase, 0.043, 0.001);
   close(boltPattern([0, 0, 0], [0, 100, 0], 8, 100).bend, 0.5, 1e-12);
+  // no axial force: the bending is not a percentage of 1 kN (it was 23.5% before the fix)
+  const lat = boltPattern(transfer([0, 0.883, 0], [0, 0, 0], [120, 0, 0], [0, 0, 0]).F, transfer([0, 0.883, 0], [0, 0, 0], [120, 0, 0], [0, 0, 0]).M, 12, 150);
+  close(lat.bend, 0.2355, 0.0001); assert.equal(lat.increase, Infinity);
+  assert.equal(boltPattern([0, 0, 0], [0, 0, 0], 8, 100).increase, 0);
+  close(boltPattern([-10, 0, 0], [0, 100, 0], 8, 100).increase, 0.5 / 1.25, 1e-12, 'compression: relative to the size of the axial share');
+});
+
+test('compliance matrix: one tab-separated row for each requirement', () => {
+  const r = lintAll('1. The nozzle shall have a mass of 6.0 kg or less.\n2. The seal shall be adequate.');
+  const rows = complianceTsv(r).split('\n');
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0], 'No.\tRequirement\tIssues\tVerification method\tEvidence\tOwner\tStatus');
+  assert.deepEqual(rows[1].split('\t'), ['1', 'The nozzle shall have a mass of 6.0 kg or less.', 'none found', 'Test', '', '', '']);
+  const c2 = rows[2].split('\t');
+  assert.equal(c2.length, 7); assert.match(c2[2], /No threshold \(adequate\)/); assert.equal(c2[3], 'Analysis');
+  assert.equal(complianceTsv([lint('The part\tshall weigh 2 kg.')]).split('\n')[1].split('\t').length, 7, 'a tab inside a requirement does not add a column');
 });
 
 test('worked example: the inert mass budget', () => {

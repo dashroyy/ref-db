@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toSI, fromSI, timeToLoseCc, decay, holdFor, accumulation, accumulateFor, convert, gas, viscousQ, molecularQ, viscousDiameter, meanFreePath } from '../src/lib/leak.ts';
+import { toSI, fromSI, timeToLoseCc, decay, holdFor, resTFor, accumulation, accumulateFor, convert, gas, viscousQ, molecularQ, viscousDiameter, meanFreePath } from '../src/lib/leak.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const rel = (a: number, b: number, r: number, msg?: string) => assert.ok(Math.abs(a / b - 1) <= r, `${msg ?? ''} ${a} vs ${b}`);
@@ -22,6 +22,16 @@ test('worked example: pressure decay between the closure seals', () => {
   assert.ok(d.Qraw > allow && d.Q + d.dQ > allow && d.Q < allow, 'uncorrected fails, corrected is inconclusive');
   rel(holdFor(allow, port.V, d.dpUnc), 975, 0.001);
   close(decay({ ...port, dT: 0, resT: 0 }).dpUnc, 20 * Math.SQRT2, 1e-9);
+});
+
+test('temperature resolution that makes the decay test resolve the allowable', () => {
+  const allow = toSI(1e-5, 'atmccs');
+  // hand check: q t / V = 1.01325e-6 x 600 / 12e-6 = 50.66 Pa; sqrt(50.66^2 / 2 - 20^2) = 29.72 Pa; x 293.15 / 801325 = 0.0109 K
+  const rt = resTFor(allow, port);
+  close(rt, 0.01087, 0.00001); close(rt, (293.15 / 801325) * Math.sqrt((allow * 600 / 12e-6) ** 2 / 2 - 400), 1e-12);
+  rel(decay({ ...port, resT: rt }).dQ, allow, 1e-9, 'the inverse of the uncertainty in decay()');
+  assert.ok(Number.isNaN(resTFor(allow, { ...port, resP: 40 })), 'a 40 Pa gauge alone gives more than the allowable at 600 s');
+  assert.ok(resTFor(allow, { ...port, t: 1200 }) > rt, 'a longer hold permits a coarser thermometer');
 });
 
 test('worked example: helium accumulation hood', () => {

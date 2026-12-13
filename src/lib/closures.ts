@@ -110,5 +110,18 @@ export function threadedClosure(j: Omit<CaseJoint, 'D'> & { dT: number; pitch: n
     { key: 'tk', label: 'Thread shear, closure (external)', part: 'closure', s: P / aExt, allow: shearAllow(j.closureMat) },
     { key: 'net', label: 'Case net section at the thread', part: 'case', s: vonMises(sA, sH), allow: { u: j.caseMat.uts, y: j.caseMat.yield } },
   ];
-  return { P, aInt, aExt, checks, sFlank, valid: j.pitch > 0 && j.Le > 0 && j.t > 0, threads: j.Le / j.pitch };
+  // The internal minor diameter dT − 1.082532·P must be positive, or the stripping areas have no meaning.
+  return { P, aInt, aExt, checks, sFlank, valid: j.pitch > 0 && j.Le > 0 && j.t > 0 && j.dT - 1.082532 * j.pitch > 0, threads: j.Le / j.pitch };
+}
+
+/**
+ * A flat closure plate of the seal diameter under the chamber pressure, uniform load over the whole plate (Roark's
+ * Formulas for Stress and Strain, Table 11.2, cases 10a and 10b). Simply supported: the peak stress is at the centre,
+ * 3(3 + ν)·p·a²/(8t²). Clamped: at the edge, 3·p·a²/(4t²). a = ds/2. The bending stress is checked against Fty and Ftu,
+ * with no credit for plastic bending.
+ */
+export function closurePlate(ds: number, tp: number, nu: number, edge: 'ss' | 'fixed', m: JointMaterial): Check {
+  const a = ds / 2;
+  const s = edge === 'fixed' ? (3 * a * a) / (4 * tp * tp) : (3 * (3 + nu) * a * a) / (8 * tp * tp);
+  return { key: 'plate', label: `Closure plate bending, ${edge === 'fixed' ? 'clamped edge' : 'simply supported'}`, part: 'closure', s, allow: { u: m.uts, y: m.yield } };
 }

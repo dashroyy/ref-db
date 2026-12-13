@@ -18,7 +18,9 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
           <label>Size<select name="size" data-size></select></label>
           <label data-gcls>External class<select name="cls"><option value="A">A (closer)</option><option value="B">B</option></select></label>
           <label>Units<select name="u"><option value="mm">mm</option><option value="in">inch</option></select></label>
+          <label data-xsec hidden>Section from the end (<span data-xu>mm</span>)<input name="xs" type="number" min="0" step="any" placeholder="optional" /></label>
         </div>
+        <p class="hint" data-xhint hidden>Section: the distance from the pipe end for the external thread, and the depth into the port for the internal thread. The tool gives the diameters there at both limit positions of the gauge plane.</p>
       </fieldset>
     </form>
     <div class="pt-out">
@@ -50,7 +52,7 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
 </style>
 
 <script>
-  import { gLimits, rLimits, nptLimits, type PipeForm } from '../lib/pipethreads';
+  import { gLimits, rLimits, nptLimits, taperAt, type PipeForm } from '../lib/pipethreads';
 
   const IN = 25.4;
 
@@ -59,7 +61,16 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
     const field = (n: string) => form.elements.namedItem(n) as HTMLSelectElement;
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
     const SIZES: Record<string, string[]> = JSON.parse($('[data-sizes]').textContent!);
-    let pf: PipeForm = 'G', copyText = '';
+    let pf: PipeForm = 'G', copyText = '', xsUnit = 'mm';
+    const xsField = form.elements.namedItem('xs') as HTMLInputElement;
+    // the section distance, in the units shown; converted when the units change so that the section stays put
+    const section = (u: string) => {
+      const raw = xsField.value.trim();
+      if (raw !== '' && Number.isFinite(+raw) && xsUnit !== u) xsField.value = String(+(u === 'in' ? +raw / IN : +raw * IN).toFixed(u === 'in' ? 4 : 2));
+      xsUnit = u;
+      const t = xsField.value.trim();
+      return t === '' ? null : +t;
+    };
 
     const fillSizes = () => {
       const keep = field('size').value;
@@ -79,7 +90,7 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
       const yTop = (x: number) => (H - B) / 2 + T / 2 - half(x), yBot = (x: number) => (H - B) / 2 + T / 2 + half(x);
       const p: string[] = [];
       p.push(`<polygon points="${X(0)},${yTop(0)} ${X(len)},${yTop(len)} ${X(len)},${yBot(len)} ${X(0)},${yBot(0)}" fill="var(--rd-steel, var(--rd-muted))" fill-opacity="0.18" stroke="var(--rd-ink)" stroke-width="1.5"/>`);
-      for (let x = 0; x <= len; x += len / 14) p.push(`<line x1="${X(x)}" x2="${X(x)}" y1="${yTop(x)}" y2="${yTop(x) + 7}" stroke="var(--rd-ink)" stroke-opacity="0.5"/><line x1="${X(x)}" x2="${X(x)}" y1="${yBot(x) - 7}" y2="${yBot(x)}" stroke="var(--rd-ink)" stroke-opacity="0.5"/>`);
+      for (let x = 0, _k = 0; (x <= len) && _k < 2000; x += len / 14, _k++) p.push(`<line x1="${X(x)}" x2="${X(x)}" y1="${yTop(x)}" y2="${yTop(x) + 7}" stroke="var(--rd-ink)" stroke-opacity="0.5"/><line x1="${X(x)}" x2="${X(x)}" y1="${yBot(x) - 7}" y2="${yBot(x)}" stroke="var(--rd-ink)" stroke-opacity="0.5"/>`);
       p.push(`<rect x="${X(Math.max(0, gauge - tol))}" y="${T - 4}" width="${X(gauge + tol) - X(Math.max(0, gauge - tol))}" height="${H - B - T + 8}" fill="var(--rd-ok)" fill-opacity="0.14"/>`);
       p.push(`<line x1="${X(gauge)}" x2="${X(gauge)}" y1="${T - 6}" y2="${H - B + 4}" stroke="var(--rd-ok)" stroke-width="2" stroke-dasharray="5 3"/><text x="${X(gauge)}" y="${T - 8}" text-anchor="middle" font-size="10.5" fill="var(--rd-ok)">${labels.gauge}</text>`);
       p.push(`<text x="${X(0)}" y="${H - 12}" font-size="10.5" fill="var(--rd-muted)">${labels.end}</text><text x="${X(len)}" y="${H - 12}" text-anchor="end" font-size="10.5" fill="var(--rd-muted)">taper 1:16, exaggerated</text>`);
@@ -91,6 +102,10 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
       const size = field('size').value, inch = field('u').value === 'in', k = inch ? 1 / IN : 1, dp = inch ? 4 : 3, u = inch ? 'in' : 'mm';
       const v = (x: number) => (x * k).toFixed(dp);
       const notes: [string, string][] = [];
+      const xs = section(u), xsOk = xs !== null && Number.isFinite(xs) && xs >= 0;
+      const xsBadRow = '<div class="readout"><dt>At the section</dt><dd>—</dd></div>';
+      $('[data-xsec]').hidden = pf === 'G'; $('[data-xhint]').hidden = pf === 'G'; $('[data-xu]').textContent = u;
+      if (pf !== 'G' && xs !== null && !xsOk) notes.push(['bad', 'Enter the section distance as zero or more, or clear it.']);
       if (pf === 'G') {
         const g = gLimits(size, field('cls').value as 'A' | 'B')!;
         $('[data-figwrap]').hidden = true;
@@ -110,12 +125,22 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
           <div class="readout primary"><dt>R ${size}</dt><dd>${r.tpi} tpi <small>pitch ${v(r.P)} ${u} · 55° · taper 1:16</small></dd></div>
           <div class="readout"><dt>Gauge length (external)</dt><dd>${v(r.a)} ${u} <small>${v(r.aMin)} to ${v(r.aMax)}: ±${v(r.t1)} (±T1/2)</small></dd></div>
           <div class="readout"><dt>Gauge plane (internal Rc)</dt><dd>± ${v(r.t2)} ${u} <small>±${r.t2turns} turns of the gauge-plane position</small></dd></div>`;
+        if (xs !== null) {
+          // d(x) = d_gauge − x/16 at both limit positions of the gauge plane: a ± T1/2 from the pipe end (external),
+          // the port face ± T2/2 (internal)
+          const s = xs * (inch ? IN : 1);
+          const ext = (dRef: number) => `${v(taperAt(dRef, r.a + r.t1 - s))} to ${v(taperAt(dRef, r.a - r.t1 - s))}`;
+          const int = (dRef: number) => `${v(taperAt(dRef, s + r.t2))} to ${v(taperAt(dRef, s - r.t2))}`;
+          $('[data-out]').insertAdjacentHTML('beforeend', !xsOk ? xsBadRow : `
+            <div class="readout"><dt>R at ${v(s)} ${u} from the pipe end</dt><dd>major ${ext(r.d)} ${u} <small>minor ${ext(r.d1)} · gauge plane ${v(r.aMin)} to ${v(r.aMax)} from the end</small></dd></div>
+            <div class="readout"><dt>Rc at ${v(s)} ${u} into the port</dt><dd>major ${int(r.d)} ${u} <small>minor ${int(r.d1)} · gauge plane at the face ±${v(r.t2)}</small></dd></div>`);
+        }
         const row = (n: string, a: number) => `<tr><td>${n}</td><td>${v(a)}</td></tr>`;
         $('[data-table]').innerHTML = `<table class="pt-table"><thead><tr><th>R ${size} at the gauge plane (${u})</th><th>Basic</th></tr></thead><tbody>
           ${row('Major diameter (gauge diameter)', r.d)}${row('Pitch diameter', r.d2)}${row('Minor diameter', r.d1)}${row('Major diameter at the pipe end (basic)', r.smallEnd)}
           <tr><td>Rp (parallel internal) pitch diameter</td><td>${v(r.rp.D2min)} to ${v(r.rp.D2max)}</td></tr></tbody></table>`;
         taper(r.a + r.t1 + 4, r.a, r.t1, { gauge: 'gauge plane', end: 'pipe end' });
-        $('[data-cap]').textContent = `The external thread's gauge plane is ${r.a} mm from the pipe end, ±${r.t1} mm. A diameter at any other position: d − x/16 for a distance x towards the small end.`;
+        $('[data-cap]').textContent = `The external thread's gauge plane is ${r.a} mm from the pipe end, ±${r.t1} mm. A diameter at any other position: d − x/16 for a distance x towards the small end. Enter a section to get it.`;
         notes.push(['', 'R (external taper) seals in Rc (internal taper) or in Rp (internal parallel), with a sealant or PTFE tape on the thread. Rc and Rp are not interchangeable with G.']);
         notes.push(['', 'For stress and fit, the diameter that matters is at the gauge plane, and the gauge plane can move by its tolerance: compute the diameter at a section with d − x/16 from the limit positions.']);
         copyText = `R ${size} (${u})\ngauge diameter ${v(r.d)}, pitch ${v(r.d2)}, minor ${v(r.d1)}\ngauge length ${v(r.a)} +/- ${v(r.t1)}; internal gauge plane +/- ${v(r.t2)}`;
@@ -127,6 +152,12 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
           <div class="readout primary"><dt>${size} NPT</dt><dd>${n.tpi} tpi <small>pipe OD ${f(x.D)} ${u} · 60° · taper 1:16</small></dd></div>
           <div class="readout"><dt>Hand-tight engagement L1</dt><dd>${f(x.L1)} ${u} <small>pitch ⌀ there E1 = ${f(x.E1)}</small></dd></div>
           <div class="readout"><dt>Gauge tolerance</dt><dd>± 1 turn <small>±${f(x.tolAxial)} ${u} axially, ±${f(x.tolDia)} ${u} on the pitch diameter</small></dd></div>`;
+        if (xs !== null) {
+          // pitch diameter at the section with the hand-tight plane at L1 ± 1 turn; basic minor = pitch − h
+          const e = (gPos: number) => taperAt(x.E1, gPos - xs), lo = e(x.L1 + x.tolAxial), hi = e(x.L1 - x.tolAxial);
+          $('[data-out]').insertAdjacentHTML('beforeend', !xsOk ? xsBadRow : `
+            <div class="readout"><dt>At ${f(xs)} ${u} from the pipe end</dt><dd>pitch ⌀ ${f(lo)} to ${f(hi)} ${u} <small>minor ${f(lo - x.h)} to ${f(hi - x.h)} · gauge ±1 turn at L1</small></dd></div>`);
+        }
         const row = (nm: string, a: number) => `<tr><td>${nm}</td><td>${f(a)}</td></tr>`;
         $('[data-table]').innerHTML = `<table class="pt-table"><thead><tr><th>${size} NPT (${u})</th><th>Basic</th></tr></thead><tbody>
           ${row('E0: pitch diameter at the small end', x.E0)}${row('E1: pitch diameter at L1', x.E1)}${row('L1: hand-tight engagement', x.L1)}${row('L2: effective thread length', x.L2)}${row('E2: pitch diameter at L2', x.E2)}${row('K0: minor diameter at the small end', x.K0)}${row('Thread height (0.8p)', x.h)}</tbody></table>`;
@@ -146,6 +177,7 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
       fillSizes(); run();
     }));
     form.addEventListener('change', run);
+    xsField.addEventListener('input', run);
     root.querySelector('[data-copy]')!.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget as HTMLButtonElement, label = btn.textContent;
       try { await navigator.clipboard.writeText(copyText); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }

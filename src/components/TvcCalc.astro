@@ -45,7 +45,7 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
           <label>Pivot to the middle of the stack (mm)<input name="R" type="number" min="1" step="any" value="130" /></label>
           <label>Number of pads<input name="n" type="number" min="1" max="60" step="1" value="12" /></label>
           <label>Pad thickness (mm)<input name="te" type="number" min="0.1" step="any" value="1.4" /></label>
-          <label>Shim thickness (mm)<input name="ts" type="number" min="0" step="any" value="1.0" /></label>
+          <label>Shim thickness (mm)<input name="ts" type="number" min="0.1" step="any" value="1.0" /></label>
           <label>Rubber G, warm (MPa)<input name="G" type="number" min="0.01" step="any" value="0.6" /></label>
           <label>Rubber G, cold end (MPa)<input name="Gc" type="number" min="0.01" step="any" value="1.2" /></label>
           <label>Rubber bulk modulus (MPa)<input name="Kb" type="number" min="1" step="any" value="2000" /></label>
@@ -100,6 +100,7 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
           <div class="readout" data-shimbox><dt>Shim stress</dt><dd data-r="shim">—</dd></div>
           <div class="readout"><dt>Spring stiffness</dt><dd data-r="k">—</dd></div>
           <div class="readout"><dt>Stack</dt><dd data-r="stack">—</dd></div>
+          <div class="readout" data-padsbox><dt>Pads for the allowable, same rubber</dt><dd data-r="pads">—</dd></div>
         </dl>
         <figure class="tv-fig">
           <svg data-bchart role="img" aria-label="Half section of the flexible bearing, to scale, with the pads shaded by their shear strain"></svg>
@@ -140,7 +141,9 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
     in a shim from each of its faces. The pads are on concentric spheres and span the same angles, and the pressure acts
     inside the middle radius of the band. The torque terms follow NASA SP-8114. Not included: the change of the spring
     torque with pressure, the pivot shift, the end rings, buckling of the shims, the thermal boot, fatigue of the rubber,
-    flow torques other than the centre-of-pressure offset, and the dynamics of the servo.
+    flow torques other than the centre-of-pressure offset, and the dynamics of the servo. More than one pad needs shims.
+    The pads-for-the-allowable readout keeps the total rubber thickness and the shims, and finds the fewest pads that
+    meet your allowable shear strain, warm, in firing.
   </div>
   <script type="application/json" data-mats set:html={JSON.stringify(Object.fromEntries(metals.map((m) => [m.key, m])))}></script>
 </div>
@@ -152,7 +155,7 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
 </style>
 
 <script>
-  import { bearing, torqueBudget, authority, type Bearing } from '../lib/tvc';
+  import { bearing, torqueBudget, authority, padsForStrain, type Bearing } from '../lib/tvc';
   import { readFactor, wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -187,7 +190,7 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
         const b = geo();
         if (!(num('G') > 0 && num('Gc') > 0 && num('Kb') > 0)) { clear('Enter the shear modulus of the rubber, warm and cold, and its bulk modulus.'); return; }
         const warm = bearing(b, load(num('G'))), cold = bearing(b, load(num('Gc'))), test = bearing(b, load(num('G'), 0));
-        if (!warm.g.valid) { clear('These dimensions do not make a bearing: the inner radius must be below the outer radius, the outer radius below the pivot radius, and the stack lower than the pivot radius.'); return; }
+        if (!warm.g.valid) { clear('These dimensions do not make a bearing: the inner radius must be below the outer radius, the outer radius below the pivot radius, and the stack lower than the pivot radius. A bearing of more than one pad needs shims: enter a shim thickness above zero, or one pad of the full rubber thickness.'); return; }
         if (!(warm.Fax > 0)) { clear('The thrust is larger than the pressure load, so the bearing would be pulled, not pushed. A flexible bearing must stay in compression. Check the thrust and the radii.'); return; }
         if (mode === 'bearing') runBearing(notes, b, warm, cold, test);
         else runAct(notes, warm, cold);
@@ -198,6 +201,8 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
     function clear(msg: string) {
       root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => (el.textContent = '—'));
       root.querySelectorAll<SVGSVGElement>('svg').forEach((s) => (s.innerHTML = ''));
+      // no ok/warn/bad colour next to an input error
+      for (const [sel, base] of [['[data-gam]', 'readout primary'], ['[data-forcebox]', 'readout primary'], ['[data-shimbox]', 'readout'], ['[data-stab]', 'readout'], ['[data-padsbox]', 'readout']]) $(sel).className = base;
       $('[data-notes]').innerHTML = `<li class="bad">${msg}</li>`;
     }
 
@@ -217,6 +222,13 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
       } else { r('shim').innerHTML = '— <small>no shims</small>'; $('[data-shimbox]').className = 'readout'; }
       r('k').innerHTML = `${f(w.Kdeg, 1)} N·m/° <small>warm · ${f(c.Kdeg, 1)} N·m/° at the cold end · spring torque at ${f(dl, 1)}°: ${f(w.spring, 0)} and ${f(c.spring, 0)} N·m</small>`;
       r('stack').innerHTML = `${f(w.g.H, 1)} mm <small>${w.g.n} pads of ${f(b.te, 2)} mm and ${Math.max(0, w.g.n - 1)} shims of ${f(b.ts, 2)} mm · ${f(w.g.n * b.te, 1)} mm of rubber</small>`;
+      // the fewest pads of the same total rubber that meet the allowable, warm, in firing
+      const need = ga !== null && b.ts > 0 ? padsForStrain(b, load(num('G')), ga) : null;
+      r('pads').innerHTML = ga === null ? '— <small>enter your allowable shear strain</small>'
+        : !(b.ts > 0) ? '— <small>more pads need shims: enter a shim thickness</small>'
+        : need === null ? `none up to 60 pads <small>the rotation strain governs: add rubber, use a larger pivot radius or reduce the angle</small>`
+        : `${need.n} <small>pads of ${f(need.te, 2)} mm with ${f(b.ts, 2)} mm shims: ${f(w.g.n * b.te, 1)} mm of rubber, strain ${f(need.gamma, 2)}</small>`;
+      $('[data-padsbox]').className = `readout ${ga === null || !(b.ts > 0) ? '' : need === null ? 'bad' : need.n > w.g.n ? 'warn' : 'ok'}`;
       drawBearing(b, w, ga);
       if (strainMs !== null && strainMs < 0) {
         notes.push(['bad', p0.gammaC > p0.gammaR
@@ -344,7 +356,7 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
       const yAxis = T + 2 * pitch - 4;
       const step = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000].find((s) => top / s <= 5) ?? 100000;
       out.push(`<line x1="${L}" x2="${W - R}" y1="${yAxis}" y2="${yAxis}" stroke="var(--rd-line)"/>`);
-      for (let v = 0; v <= top; v += step) out.push(`<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${yAxis}" y2="${yAxis + 4}" stroke="var(--rd-muted)"/><text x="${X(v).toFixed(1)}" y="${yAxis + 15}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = 0, _k = 0; (v <= top) && _k < 2000; v += step, _k++) out.push(`<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${yAxis}" y2="${yAxis + 4}" stroke="var(--rd-muted)"/><text x="${X(v).toFixed(1)}" y="${yAxis + 15}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
       if (capT > 0) out.push(`<line x1="${X(capT).toFixed(1)}" x2="${X(capT).toFixed(1)}" y1="${T + 14}" y2="${yAxis}" stroke="var(--rd-ok)" stroke-width="2" stroke-dasharray="5 3"/>`);
       out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">torque at the largest angle, N·m</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -363,7 +375,7 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
       out.push(`<rect x="${X(0)}" y="${T}" width="${(X(dl) - X(0)).toFixed(1)}" height="${bh}" fill="var(--rd-ok)" fill-opacity="0.35"/>`);
       out.push(`<rect x="${X(0)}" y="${T}" width="${Math.max(1.5, X(tr) - X(0)).toFixed(1)}" height="${bh}" fill="var(--rd-accent)"/>`);
       const step = dl > 8 ? 2 : dl > 3 ? 1 : dl > 1 ? 0.5 : 0.1;
-      for (let v = 0; v <= dl + 1e-9; v += step) out.push(`<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${T + bh}" y2="${T + bh + 4}" stroke="var(--rd-muted)"/><text x="${X(v).toFixed(1)}" y="${T + bh + 16}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${+v.toFixed(1)}</text>`);
+      for (let v = 0, _k = 0; (v <= dl + 1e-9) && _k < 2000; v += step, _k++) out.push(`<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${T + bh}" y2="${T + bh + 4}" stroke="var(--rd-muted)"/><text x="${X(v).toFixed(1)}" y="${T + bh + 16}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${+v.toFixed(1)}</text>`);
       out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">vector angle, °</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');

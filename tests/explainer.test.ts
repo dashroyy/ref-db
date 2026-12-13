@@ -1210,7 +1210,7 @@ test('flaws: the worked example of the page, and the three columns burn to their
   assert.equal((100 * v.rise).toFixed(2), '0.25');
   assert.equal(m.voids.exposure[0].toFixed(2), '0.58');
   assert.equal((100 * (m.crack.ign / m.crack.ign0 - 1)).toFixed(2), '0.49');
-  assert.equal(FLAWS.crackMS.toFixed(2), '-0.69');
+  assert.equal(FLAWS.crackMS.toFixed(2), '-0.71');
   assert.deepEqual([m.unbond.ign0.toFixed(2), m.unbond.ign.toFixed(2), m.unbond.peak.toFixed(2), m.unbond.exposure[0].toFixed(1)], ['1.62', '2.01', '8.13', '14.7']);
   assert.deepEqual(flawsWeb([1, 0, 0, 0]), [95, 0, 0]);
   assert.deepEqual(flawsWeb([1, 1, 1, 1]), [95, 40, 60]);
@@ -1229,7 +1229,7 @@ test('flaws: the worked example of the page, and the three columns burn to their
   // a void stays closed until the front reaches it, then opens
   assert.ok(flawsWeb([0.1, 0, 0, 0])[0] < v.open && flaws([0.1, 0, 0, 0]).void1.opacity === 1);
   assert.equal(flaws([1, 0, 0, 0]).void1.opacity, 0);
-  assert.ok(flaws([1, 1, 0, 0]).rd.text.endsWith('MS −0.69'));
+  assert.ok(flaws([1, 1, 0, 0]).rd.text.endsWith('MS −0.71'));
   assert.equal(end.rd.text, 'voids: accept · crack: reject (structure) · unbond: reject (insulation)');
 });
 

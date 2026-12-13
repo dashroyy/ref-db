@@ -95,12 +95,28 @@ export function revFromIndex(n: number) {
   return s;
 }
 
-/** The next release revision. A blank, a dash or "NC" (the initial release on some drawings) goes to A. An excluded
- * letter is not a valid revision, so the next one is found from the letter before it. */
-export function nextRev(r: string) {
+export type RevStatus = 'initial' | 'prerelease' | 'valid' | 'excluded' | 'invalid';
+/**
+ * What a current-revision entry is: the initial release (blank, a dash or "NC"), a pre-release number (01, 02), a valid
+ * revision, letters that include an excluded letter, or not a revision at all (digits mixed with letters, other
+ * characters, more than three letters).
+ */
+export function revStatus(r: string): RevStatus {
   const s = r.trim().toUpperCase();
-  if (s === '' || s === '-' || s === 'NC' || /^\d+$/.test(s)) return 'A';
-  if (isValidRev(s)) return revFromIndex(revIndex(s) + 1);
+  if (s === '' || s === '-' || s === 'NC') return 'initial';
+  if (/^\d+$/.test(s)) return 'prerelease';
+  if (!/^[A-Z]{1,3}$/.test(s)) return 'invalid';
+  return isValidRev(s) ? 'valid' : 'excluded';
+}
+
+/** The next release revision. A blank, a dash or "NC" (the initial release on some drawings) goes to A. An excluded
+ * letter is not a valid revision, so the next one is found from the letter before it. An entry that is not a revision
+ * (for example A1) gives an empty string. */
+export function nextRev(r: string) {
+  const s = r.trim().toUpperCase(), st = revStatus(s);
+  if (st === 'initial' || st === 'prerelease') return 'A';
+  if (st === 'invalid') return '';
+  if (st === 'valid') return revFromIndex(revIndex(s) + 1);
   // Step to the next valid letter after an excluded one (for example O goes to P).
   const n = s.split('').reduce((m, c) => m * 26 + c.charCodeAt(0) - 64, 0);
   for (let k = n + 1; k < n + 30; k++) {

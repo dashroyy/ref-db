@@ -24,6 +24,7 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
           <label>Ultimate F<sub>tu</sub> (MPa)<input name="f_uts" type="number" min="1" step="any" value="1280" /></label>
           <label>Endurance strength S<sub>e</sub> (MPa)<input name="f_se" type="number" min="1" step="any" value="310" /></label>
           <label>at cycles<input name="f_ne" type="number" min="1001" step="any" value="1000000" /></label>
+          <label>S-N line at 10³ cycles<select name="f_f3"><option value="steel|bending" selected>Steel in bending (Shigley f)</option><option value="other|bending">Other alloy in bending (0.9 F<sub>tu</sub>)</option><option value="steel|axial">Axial load (0.75 F<sub>tu</sub>)</option></select></label>
           <label class="check"><input name="f_lim" type="checkbox" checked /> Endurance limit</label>
         </div>
         <p class="hint">Local stresses at the surface, notch factor included, as on the <a href="../../fundamentals/fatigue/">Fatigue</a> page, whose S-N line this uses. Residual stress: tension positive, measured or assumed.</p>
@@ -87,6 +88,7 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
 
 <script>
   import { fatigueWithResidual, fractureWithResidual, flawK, autofrettage, serviceStress, lame } from '../lib/residual';
+  import { fatigueFraction } from '../lib/fatigue';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -120,11 +122,11 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
       const X = (v: number) => L + ((v - o.x0) / (o.x1 - o.x0)) * (W - L - R), Y = (v: number) => T + ((o.y1 - v) / (o.y1 - o.y0)) * (H - T - B);
       const sx = nice(o.x1 - o.x0), sy = nice(o.y1 - o.y0), dp = (s: number) => (s >= 1 ? 0 : s >= 0.1 ? 1 : 2);
       const z = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v), xFirst = Math.ceil(o.x0 / sx - 1e-9) * sx;
-      for (let v = xFirst; v <= o.x1 + 1e-9; v += sx) {
+      for (let v = xFirst, _k = 0; (v <= o.x1 + 1e-9) && _k < 2000; v += sx, _k++) {
         el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' });
         el('text', { x: X(v), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, f(z(v), dp(sx)));
       }
-      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy; v <= o.y1 + 1e-9; v += sy) {
+      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy, _k = 0; (v <= o.y1 + 1e-9) && _k < 2000; v += sy, _k++) {
         if (Math.abs(v - o.y0) < 1e-9 && Math.abs(xFirst - o.x0) < 1e-9) continue;
         el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(z(v), dp(sy)));
       }
@@ -147,8 +149,10 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
 
     // ---- fatigue ----
     function runFatigue(rows: Row[], notes: [string, string][]) {
-      const i = { sa: num('f_sa'), sm: num('f_sm'), sr: num('f_sr') || 0, Fty: num('f_fty'), uts: num('f_uts'), se: num('f_se'), nE: num('f_ne'), limit: field('f_lim').checked };
-      if (!(i.sa >= 0 && Number.isFinite(i.sm) && i.Fty > 0 && i.uts >= i.Fty * 0.5 && i.se > 0 && i.se < 0.9 * i.uts && i.nE > 1e3)) { notes.push(['bad', 'Check the stresses and the S-N data: S<sub>e</sub> below 0.9 F<sub>tu</sub>, at more than 1000 cycles.']); return null; }
+      const [fam, load] = field('f_f3').value.split('|');
+      const f3 = fatigueFraction(fam === 'steel' ? 'steel' : 'al', num('f_uts'), load);
+      const i = { sa: num('f_sa'), sm: num('f_sm'), sr: num('f_sr') || 0, Fty: num('f_fty'), uts: num('f_uts'), se: num('f_se'), nE: num('f_ne'), limit: field('f_lim').checked, f3 };
+      if (!(i.sa >= 0 && Number.isFinite(i.sm) && i.Fty > 0 && i.uts >= i.Fty * 0.5 && i.se > 0 && i.se < f3 * i.uts && i.nE > 1e3)) { notes.push(['bad', `Check the stresses and the S-N data: S<sub>e</sub> below ${f(f3, 2)} F<sub>tu</sub> (the S-N line at 10³ cycles), at more than 1000 cycles.`]); return null; }
       const r = fatigueWithResidual(i);
       const ratio = r.N / r.N0;
       rows.push(
@@ -156,6 +160,7 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
         { dt: 'Residual after first cycle', dd: `${sg(r.srEff)} MPa <small>${r.srEff !== i.sr ? `relaxed from ${sg(i.sr)} MPa: the total reached yield` : 'unchanged: the total stays below yield'}</small>` },
         { dt: 'Effective mean', dd: `${sg(r.smEff)} MPa <small>service ${sg(i.sm)} plus residual ${sg(r.srEff)}</small>` },
         { dt: 'Equivalent reversed', dd: `${g3(r.sar)} MPa <small>Goodman · ${g3(r.sar0)} MPa without the residual stress</small>` },
+        { dt: 'S-N line', dd: `${g3(f3 * i.uts)} MPa at 10³ cycles <small>f = ${f(f3, 3)} · ${g3(i.se)} MPa at ${cyc(i.nE)} cycles</small>` },
       );
       if (r.srEff !== i.sr) notes.push(['warn', `The residual stress relaxes from ${sg(i.sr)} to ${sg(r.srEff)} MPa on the first cycle: service plus residual cannot pass yield. Large cycles wash residual stress out, so it does most for high-cycle fatigue.`]);
       if (i.sr < 0 && r.smEff < 0) notes.push(['', 'The residual compression more than cancels the mean stress. Compressive mean stress gets no credit here, as on the Fatigue page: some methods allow it, with test evidence.']);
@@ -184,12 +189,15 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
       const i = { sigma: num('k_s'), sr: num('k_sr') || 0, Fty: num('k_fty'), proof: proof > 0 ? proof : undefined, KIC: num('k_kic'), a: num('k_a'), Y: num('k_y'), KISCC: kscc > 0 ? kscc : undefined };
       if (!(i.sigma >= 0 && i.Fty > 0 && i.KIC > 0 && i.a > 0 && i.Y > 0)) { notes.push(['bad', 'Check the stresses, toughness, flaw depth and geometry factor.']); return null; }
       const r = fractureWithResidual(i);
+      // a total at or below zero holds the flaw closed: no critical depth, and K is zero, not negative
+      const closed = !(r.total > 0), noSigma = !(i.sigma > 0);
       rows.push(
-        { dt: 'Critical flaw depth', dd: `${g3(r.aCrit)} mm <small>${g3(r.aCrit0)} mm without the residual stress</small>`, primary: true, cls: r.aCrit < i.a ? 'bad' : '' },
+        { dt: 'Critical flaw depth', dd: closed ? `none <small>the flaw is held closed at this stress · ${noSigma ? 'no service stress' : `${g3(r.aCrit0)} mm without the residual stress`}</small>` : `${g3(r.aCrit)} mm <small>${noSigma ? 'no service stress' : `${g3(r.aCrit0)} mm without the residual stress`}</small>`, primary: true, cls: !closed && r.aCrit < i.a ? 'bad' : '' },
         { dt: 'Residual in service', dd: `${sg(r.srEff)} MPa <small>${r.srEff !== i.sr ? `relaxed from ${sg(i.sr)} MPa by the ${i.proof ? 'proof test' : 'service stress'}` : 'as entered'}</small>` },
-        { dt: `K at ${g3(i.a)} mm`, dd: `${g3(r.K)} MPa√m <small>${f((100 * r.K) / i.KIC, 0)}% of K<sub>IC</sub> · ${g3(r.K0)} without the residual stress</small>`, cls: r.K >= i.KIC ? 'bad' : '' },
-        { dt: 'From the residual alone', dd: `${g3(r.Kres)} MPa√m <small>sustained, with no load on the part${i.KISCC ? ` · K<sub>ISCC</sub> ${g3(i.KISCC)}` : ''}</small>`, cls: i.KISCC ? (r.Kres >= i.KISCC ? 'bad' : 'ok') : '' },
+        { dt: `K at ${g3(i.a)} mm`, dd: closed ? `0 <small>closed: the residual compression is larger than the service stress · ${g3(r.K0)} without the residual stress</small>` : `${g3(r.K)} MPa√m <small>${f((100 * r.K) / i.KIC, 0)}% of K<sub>IC</sub> · ${g3(r.K0)} without the residual stress</small>`, cls: !closed && r.K >= i.KIC ? 'bad' : '' },
+        { dt: 'From the residual alone', dd: r.Kres > 0 ? `${g3(r.Kres)} MPa√m <small>sustained, with no load on the part${i.KISCC ? ` · K<sub>ISCC</sub> ${g3(i.KISCC)}` : ''}</small>` : `0 <small>compressive residual: it holds the flaw closed with no load on the part</small>`, cls: i.KISCC && r.Kres > 0 ? (r.Kres >= i.KISCC ? 'bad' : 'ok') : '' },
       );
+      if (i.proof) rows.push({ dt: 'Flaw screened by the proof test', dd: `${g3(r.aProof)} mm <small>a flaw that survives the proof is shallower than this · ${closed ? 'the flaw is closed in service' : r.aProof < r.aCrit ? `below the ${g3(r.aCrit)} mm critical depth in service: the margin for growth` : `not below the ${g3(r.aCrit)} mm critical depth in service: the proof does not screen the service flaw`}</small>`, cls: !closed && !(r.aProof < r.aCrit) ? 'warn' : '' });
       if (i.KISCC) rows.push({ dt: 'Deepest flaw safe in storage', dd: `${Number.isFinite(r.aScc) ? `${g3(r.aScc)} mm` : 'any'} <small>before the residual stress alone reaches K<sub>ISCC</sub></small>` });
       else rows.push({ dt: 'Stress corrosion', dd: '<small>Enter K<sub>ISCC</sub> for your material, heat treatment and environment to see which flaws grow in storage.</small>' });
       if (r.srEff < i.sr && i.proof) notes.push(['ok', `The proof test relaxed the residual stress from ${sg(i.sr)} to ${sg(r.srEff)} MPa: where proof plus residual reached yield, the excess yielded away: a mechanical stress relief.`]);
@@ -199,7 +207,7 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
         const amax = Math.max(3 * i.a, 1.3 * Math.min(r.aCrit0, 10 * i.a)), as = Array.from({ length: 121 }, (_, k) => (amax * (k + 0.5)) / 121);
         const top = Math.max(i.KIC * 1.25, (i.KISCC ?? 0) * 1.3);
         const c = frame({ x0: 0, x1: amax, y0: 0, y1: top, xl: 'flaw depth (mm)', yl: 'K (MPa√m)' });
-        const cap = (v: number) => Math.min(top, v);
+        const cap = (v: number) => Math.max(0, Math.min(top, v)); // a closed flaw (negative K) sits on the axis
         poly(as.map((a) => [c.X(a), c.Y(cap(flawK(i.sigma, a, i.Y)))]), 'var(--rd-blue)', 1.8, '5 3');
         poly(as.map((a) => [c.X(a), c.Y(cap(flawK(r.total, a, i.Y)))]), 'var(--rd-accent)');
         poly(as.map((a) => [c.X(a), c.Y(cap(flawK(r.srEff, a, i.Y)))]), 'var(--rd-warn)', 1.8);

@@ -38,9 +38,11 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
               <label>Friction μ<input name="p_mu" type="number" min="0" step="0.01" value="0.15" /></label>
               <label>Hub yield (MPa)<input name="p_fy" type="number" min="0" step="any" value="500" /></label>
               <label>Assembly clearance (mm)<input name="p_ac" type="number" min="0" step="any" value="0.05" /></label>
+              <label>Hub bore Rz (µm)<input name="p_rzA" type="number" min="0" step="any" value="" /></label>
+              <label>Inner part Rz (µm)<input name="p_rzI" type="number" min="0" step="any" value="" /></label>
             </>}
           </div>
-          <p class="hint">{c.panel === 'press' ? 'Shrink fit: the hub is heated (or the inner part cooled) until the largest interference becomes the assembly clearance. Yield is typical: use your allowable at temperature.' : 'Limits are at 20 °C, the ISO 1 reference temperature. Sizes to 500 mm; letters and grades as tabulated in ISO 286-2: check critical values against the standard.'}</p>
+          <p class="hint">{c.panel === 'press' ? 'Shrink fit: the hub is heated (or the inner part cooled) until the largest interference becomes the assembly clearance. Yield is typical: use your allowable at temperature. Enter the Rz of both parts to subtract the DIN 7190-1 smoothing loss; leave them blank for none.' :'Limits are at 20 °C, the ISO 1 reference temperature. Sizes to 500 mm; letters and grades as tabulated in ISO 286-2: check critical values against the standard.'}</p>
         </fieldset>
       ))}
     </form>
@@ -55,7 +57,8 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
   </div>
   <div class="calc-foot">
     ISO 286-1 and -2 limits for sizes to 500 mm. Uniform temperature, linear expansion from 20 °C. Interference fits: Lamé
-    thick cylinders, no surface smoothing, elastic, holding force μ·p·π·d·L.
+    thick cylinders, elastic, holding force μ·p·π·d·L. Smoothing loss 0.8 (Rz hub + Rz inner part) to DIN 7190-1 only
+    when both Rz values are entered.
   </div>
 </div>
 
@@ -73,11 +76,15 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
 <script>
   import { isoFit, clearanceShift } from '../lib/fits';
   import { EXP_MATERIALS, fitPressure, fitStresses, fitHolding } from '../lib/expansion';
+  import { smoothingLoss } from '../lib/surface';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 3) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
-  const um = (v: number) => { const n = Math.round(v * 1000); return n === 0 ? '0' : `${n > 0 ? '+' : '−'}${Math.abs(n)}`; };
-  const range = (a: number, b: number) => `${f(a)} to ${f(b)} mm`;
+  // deviations to the half micrometre: js and JS zones of odd IT values (js6 at 6–10 mm is ±4.5 µm)
+  const um = (v: number) => { const n = Math.round(v * 2000) / 2; return n === 0 ? '0' : `${n > 0 ? '+' : '−'}${Math.abs(n) % 1 ? Math.abs(n).toFixed(1) : Math.abs(n)}`; };
+  /** Decimals for limits in mm: 4 when a deviation (µm) is not a whole micrometre, else 3. */
+  const dpOf = (...v: number[]) => (v.some((x) => Math.abs(x - Math.round(x)) > 1e-9) ? 4 : 3);
+  const range = (a: number, b: number, d = 3) => `${f(a, d)} to ${f(b, d)} mm`;
   const M = (k: string) => EXP_MATERIALS.find((m) => m.key === k)!;
   type Row = { dt: string; dd: string; cls?: string; primary?: boolean };
   const kindOf = (a: number, b: number) => (a >= 0 ? 'clearance' : b <= 0 ? 'interference' : 'transition');
@@ -106,14 +113,14 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (v: number) => L + ((v - o.x0) / (o.x1 - o.x0)) * (W - L - R), Y = (v: number) => T + ((o.y1 - v) / (o.y1 - o.y0)) * (H - T - B);
       let sx = nice(o.x1 - o.x0);
-      while ((o.x1 - o.x0) / sx > (W - L - R) / 46) sx *= 2;
+      while (sx > 0 && (o.x1 - o.x0) / sx > (W - L - R) / 46) sx *= 2;
       const sy = nice(o.y1 - o.y0), dp = (s: number) => (s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : 3);
       const z = (v: number) => (Math.abs(v) < 1e-12 ? 0 : v), xFirst = Math.ceil(o.x0 / sx - 1e-9) * sx;
-      for (let v = xFirst; v <= o.x1 + 1e-9; v += sx) {
+      for (let v = xFirst, _k = 0; (v <= o.x1 + 1e-9) && _k < 2000; v += sx, _k++) {
         el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' });
         el('text', { x: X(v), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, f(z(v), dp(sx)));
       }
-      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy; v <= o.y1 + 1e-9; v += sy) {
+      for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy, _k = 0; (v <= o.y1 + 1e-9) && _k < 2000; v += sy, _k++) {
         if (Math.abs(v - o.y0) < 1e-9 && Math.abs(xFirst - o.x0) < 1e-9) continue;
         el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(z(v), dp(sy)));
       }
@@ -150,13 +157,22 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
       if (!r) return null;
       const { d, fit } = r, hm = M(field('f_hm').value), sm = M(field('f_sm').value), tc = num('f_tc'), th = num('f_th');
       const at = (T: number) => { const s = clearanceShift(d, sm.alpha, hm.alpha, T); return [fit.cMin + s, fit.cMax + s]; };
+      const dh = dpOf(fit.hole.ES, fit.hole.EI), ds = dpOf(fit.shaft.es, fit.shaft.ei), dc = Math.max(dh, ds);
+      rows.push(
+        { dt: 'Hole', dd: `⌀${f(fit.hole.min, dh)} – ${f(fit.hole.max, dh)} <small>${field('f_hl').value}${field('f_hg').value}: ${um(fit.hole.EI / 1000)} / ${um(fit.hole.ES / 1000)} µm</small>` },
+        { dt: 'Shaft', dd: `⌀${f(fit.shaft.min, ds)} – ${f(fit.shaft.max, ds)} <small>${field('f_sl').value}${field('f_sg').value}: ${um(fit.shaft.ei / 1000)} / ${um(fit.shaft.es / 1000)} µm</small>` },
+        { dt: 'At 20 °C', dd: `${fit.kind} <small>clearance ${range(fit.cMin, fit.cMax, dc)}: negative is interference</small>`, primary: true },
+      );
+      const missing = [!Number.isFinite(tc) && 'Coldest', !Number.isFinite(th) && 'Hottest'].filter(Boolean);
+      if (missing.length) {
+        rows.push({ dt: 'At the coldest', dd: '—' }, { dt: 'At the hottest', dd: '—' });
+        notes.push(['bad', `Enter a temperature in ${missing.join(' and ')} (°C).`]);
+        return null;
+      }
       const [cc0, cc1] = at(tc), [ch0, ch1] = at(th);
       rows.push(
-        { dt: 'Hole', dd: `⌀${f(fit.hole.min)} – ${f(fit.hole.max)} <small>${field('f_hl').value}${field('f_hg').value}: ${um(fit.hole.EI / 1000)} / ${um(fit.hole.ES / 1000)} µm</small>` },
-        { dt: 'Shaft', dd: `⌀${f(fit.shaft.min)} – ${f(fit.shaft.max)} <small>${field('f_sl').value}${field('f_sg').value}: ${um(fit.shaft.ei / 1000)} / ${um(fit.shaft.es / 1000)} µm</small>` },
-        { dt: 'At 20 °C', dd: `${fit.kind} <small>clearance ${range(fit.cMin, fit.cMax)}: negative is interference</small>`, primary: true },
-        { dt: `At ${f(tc, 0)} °C`, dd: `${kindOf(cc0, cc1)} <small>${range(cc0, cc1)}</small>`, cls: kindOf(cc0, cc1) !== fit.kind ? 'warn' : '' },
-        { dt: `At ${f(th, 0)} °C`, dd: `${kindOf(ch0, ch1)} <small>${range(ch0, ch1)}</small>`, cls: kindOf(ch0, ch1) !== fit.kind ? 'warn' : '' },
+        { dt: `At ${f(tc, 0)} °C`, dd: `${kindOf(cc0, cc1)} <small>${range(cc0, cc1, dc)}</small>`, cls: kindOf(cc0, cc1) !== fit.kind ? 'warn' : '' },
+        { dt: `At ${f(th, 0)} °C`, dd: `${kindOf(ch0, ch1)} <small>${range(ch0, ch1, dc)}</small>`, cls: kindOf(ch0, ch1) !== fit.kind ? 'warn' : '' },
       );
       if (hm.alpha !== sm.alpha) {
         const tighter = sm.alpha > hm.alpha ? 'hot' : 'cold';
@@ -183,25 +199,45 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
       const r = readFit('p', notes);
       if (!r) return null;
       const { d, fit } = r, hub = M(field('p_hm').value), inner = M(field('p_sm').value), tc = num('p_tc'), th = num('p_th');
-      const D = num('p_D'), di = num('p_di') || 0, L = num('p_L') || 0, mu = num('p_mu') || 0, fy = num('p_fy'), ac = num('p_ac') || 0;
+      const D = num('p_D'), di = num('p_di') || 0, L = num('p_L'), mu = num('p_mu'), fy = num('p_fy'), ac = num('p_ac') || 0;
+      const rzA = num('p_rzA'), rzI = num('p_rzI');
       if (!(D > d && di < d)) { notes.push(['bad', 'The hub\'s outside diameter must exceed the fit diameter, and the inner part\'s bore be smaller than it.']); return null; }
+      const bad: string[] = [];
+      if (!Number.isFinite(tc)) bad.push('Coldest');
+      if (!Number.isFinite(th)) bad.push('Hottest');
+      if (Number.isFinite(rzA) !== Number.isFinite(rzI)) bad.push(Number.isFinite(rzA) ? 'Inner part Rz' : 'Hub bore Rz');
+      if (rzA < 0) bad.push('Hub bore Rz');
+      if (rzI < 0) bad.push('Inner part Rz');
+      if (bad.length) {
+        notes.push(['bad', `Enter a valid value in ${bad.join(' and ')}. Leave both Rz fields blank for no smoothing loss.`]);
+        rows.push(...['Interference at 20 °C', 'Hub stress, worst', 'Holding, least', 'Shrink-fit temperature'].map((dt) => ({ dt, dd: '—' })));
+        return null;
+      }
+      // DIN 7190-1 smoothing: the roughness peaks flatten on assembly and take 0.8 (RzA + RzI) off the diametral interference
+      const loss = Number.isFinite(rzA) ? smoothingLoss(rzI, rzA) / 1000 : 0;
       const geo = { d, D, di, Eo: hub.E, nuo: hub.nu, Ei: inner.E, nui: inner.nu };
-      const inter = (T: number) => { const s = clearanceShift(d, inner.alpha, hub.alpha, T); return [-(fit.cMax + s), -(fit.cMin + s)]; }; // [least, most]
+      const inter = (T: number) => { const s = clearanceShift(d, inner.alpha, hub.alpha, T); return [-(fit.cMax + s) - loss, -(fit.cMin + s) - loss]; }; // [least, most]
       const temps = [tc, 20, th];
       const pr = temps.map((T) => inter(T).map((x) => fitPressure(x, geo)));
       const pMax = Math.max(...pr.map((p) => p[1])), tWorst = temps[pr.map((p) => p[1]).indexOf(pMax)];
       const loosest = temps.reduce((a, T) => (inter(T)[0] < inter(a)[0] ? T : a), temps[0]), dLoose = inter(loosest)[0];
       const st = fitStresses(pMax, geo), hold = fitHolding(fitPressure(dLoose, geo), d, L, mu);
       const shrink = (-fit.cMin + ac) / (hub.alpha * d);
-      temps.forEach((T, i) => { const [a, b] = inter(T); rows.push({ dt: `Interference at ${f(T, 0)} °C`, dd: `${range(a, b)} <small>${a <= 0 ? 'can be loose' : 'always gripping'} · pressure ${f(pr[i][0], 2)}–${f(pr[i][1], 2)} MPa</small>`, cls: a <= 0 ? 'bad' : '', primary: T === 20 }); });
+      const dc = dpOf(fit.hole.ES, fit.hole.EI, fit.shaft.es, fit.shaft.ei), holdOk = L > 0 && mu > 0;
+      temps.forEach((T, i) => { const [a, b] = inter(T); rows.push({ dt: `Interference at ${f(T, 0)} °C`, dd: `${range(a, b, dc)} <small>${a <= 0 ? 'can be loose' : 'always gripping'} · pressure ${f(pr[i][0], 2)}–${f(pr[i][1], 2)} MPa</small>`, cls: a <= 0 ? 'bad' : '', primary: T === 20 }); });
+      if (loss > 0) rows.push({ dt: 'Smoothing loss', dd: `${f(loss * 1000, 1)} µm <small>DIN 7190-1: 0.8 (Rz hub + Rz inner part), taken off each interference above</small>` });
       rows.push(
         { dt: 'Hub stress, worst', dd: `${f(st.vmOuter, 0)} MPa <small>von Mises at the bore, at ${f(tWorst, 0)} °C${fy > 0 ? ` · ${f((100 * st.vmOuter) / fy, 0)}% of yield` : ''}</small>`, cls: fy > 0 && st.vmOuter > fy ? 'bad' : '' },
-        { dt: 'Holding, least', dd: `${f(hold.force / 1000, 2)} kN <small>axial, at ${f(loosest, 0)} °C with the least interference · torque ${f(hold.torque / 1e6, 2)} kN·m</small>`, cls: hold.force <= 0 ? 'bad' : '' },
+        holdOk
+          ? { dt: 'Holding, least', dd: `${f(hold.force / 1000, 2)} kN <small>axial, at ${f(loosest, 0)} °C with the least interference · torque ${f(hold.torque / 1e6, 2)} kN·m</small>`, cls: hold.force <= 0 ? 'bad' : '' }
+          : { dt: 'Holding, least', dd: '—' },
         { dt: 'Shrink-fit temperature', dd: `+${f(shrink, 0)} K <small>heat the hub this much above the inner part to open ${f(ac, 2)} mm of assembly clearance</small>` },
       );
-      if (dLoose <= 0) notes.push(['bad', `At ${f(loosest, 0)} °C the least interference is ${f(dLoose)} mm: the fit can go loose. Pin, key or bolt the parts, or choose materials and a fit that grip across the whole range.`]);
-      if (fy > 0 && st.vmOuter > 0.67 * fy) notes.push(['warn', 'The hub runs above two-thirds of yield at the tightest corner: a heavier hub, a lighter fit, or a stronger material.']);
-      notes.push(['', 'Part of the interference is lost as surface peaks flatten on assembly: methods such as DIN 7190 subtract a share of the roughness. Specify the finish on both parts.']);
+      if (!holdOk) notes.push(['bad', `Enter a value above zero in ${[!(L > 0) && 'Fit length', !(mu > 0) && 'Friction μ'].filter(Boolean).join(' and ')} to get the holding force.`]);
+      if (dLoose <= 0) notes.push(['bad', `At ${f(loosest, 0)} °C the least interference is ${f(dLoose, dc)} mm: the fit can go loose. Pin, key or bolt the parts, or choose materials and a fit that grip across the whole range.`]);
+      notes.push(['', loss > 0
+        ? 'The interferences, pressures, stress and holding include the smoothing loss. The shrink-fit temperature uses the full interference, because the peaks are still there when the hub goes on.'
+        : 'Part of the interference is lost as surface peaks flatten on assembly. Enter the Rz of both parts to subtract the DIN 7190-1 loss. Specify the finish on both parts.']);
       return () => {
         const t0 = Math.min(tc, 20) - 10, t1 = Math.max(th, 20) + 10, N = 40, Ts = Array.from({ length: N + 1 }, (_, i) => t0 + ((t1 - t0) * i) / N);
         const pl = Ts.map((T) => fitPressure(inter(T)[0], geo)), ph = Ts.map((T) => fitPressure(inter(T)[1], geo));

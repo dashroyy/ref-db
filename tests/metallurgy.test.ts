@@ -41,3 +41,18 @@ test('worked example: diffusion', () => {
   close(harrisCase(927, 4), 1.27, 0.005, 'Harris: 0.025 in per root hour at 1700 °F');
   const h = diffusant('h')!; rel(diffusivity(h.D0, h.Q, 25), 7.28e-9, 0.002);
 });
+
+test('audit: the Andrews range of validity and exposures above the temper', () => {
+  assert.ok(steelSummary(d6ac).valid);
+  // a 13% Cr martensitic stainless is outside the data: Cr above 5%
+  assert.equal(steelSummary({ C: 0.3, Mn: 0.5, Si: 0.5, Cr: 13 }).valid, false);
+  assert.equal(steelSummary({ C: 0.3, Ni: 9 }).valid, false, 'Ni above 5%');
+  assert.equal(steelSummary({ C: 0.3, Mn: 6 }).valid, false, 'Mn above 4.9%');
+  assert.equal(steelSummary({ C: 0.3, Mo: 6 }).valid, false, 'Mo above 5.4%');
+  // the worked example's wrong stress relief, 600 °C for 2 h, has a higher parameter than the temper (17 726 > 17 268)
+  const r = tempering({ T: 565, t: 4, exposures: [{ T: 600, t: 2 }, { T: 540, t: 2 }] });
+  assert.ok(r.ex[0].P > r.P0); assert.ok(r.ex[1].P < r.P0);
+  close(r.ex[0].tEq, 14.09, 0.01);
+  // 90% and 96% of the temper parameter: about 2 min and 36 min at 565 °C
+  close(hjTime(0.9 * r.P0, 565) * 60, 2.09, 0.01); close(hjTime(0.96 * r.P0, 565) * 60, 35.99, 0.05);
+});

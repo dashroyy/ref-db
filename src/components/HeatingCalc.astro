@@ -9,8 +9,12 @@ import { MATERIALS, DEFAULTS as D } from '../lib/materials';
 const CASES = MATERIALS.filter((m) => (['steel', 'ss', 'ti', 'al'].includes(m.family) || m.key === D.cfrpCase) && m.k && m.rho && m.cp)
   .map((m) => ({ key: m.key, name: m.name, family: m.family, k: m.kz ?? m.k!, rho: m.rho!, cp: m.cp!, maxT: m.maxT ?? 120 }));
 // External insulation: the library's materials, with an illustrative specific heat where the library has none.
-const TPS = ([['cork-phenolic-norcoat-type', 1700], ['sla-561v-cork-silicone', 1200], ['silicone-insulation-silica-filled', 0]] as const)
-  .map(([key, cpIll]) => { const m = MATERIALS.find((x) => x.key === key); return m && m.k && m.rho ? { key, name: m.name, k: m.kz ?? m.k, rho: m.rho, cp: m.cp ?? cpIll, cpIll: m.cp === undefined, maxT: m.maxT ?? 300 } : null; })
+// tPyro: the temperature at which the material starts to decompose (char onset), well below its ablative service limit.
+// For the cork-based materials it is the onset for cork itself: "starting above 200 °C" by TGA (A. Şen et al., Thermal
+// behaviour of cork and cork components, Thermochimica Acta 582 (2014) 94–100, doi:10.1016/j.tca.2014.03.007).
+// No public value is used for the filled silicone, so it has none.
+const TPS = ([['cork-phenolic-norcoat-type', 1700, 200], ['sla-561v-cork-silicone', 1200, 200], ['silicone-insulation-silica-filled', 0, null]] as const)
+  .map(([key, cpIll, tPyro]) => { const m = MATERIALS.find((x) => x.key === key); return m && m.k && m.rho ? { key, name: m.name, k: m.kz ?? m.k, rho: m.rho, cp: m.cp ?? cpIll, cpIll: m.cp === undefined, maxT: m.maxT ?? 300, tPyro } : null; })
   .filter((x): x is NonNullable<typeof x> => x !== null);
 ---
 
@@ -93,6 +97,7 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700], ['sla-561v-cork-silicone', 1
       <div data-out="case" hidden>
         <dl class="readouts">
           <div class="readout primary" data-peak><dt>Peak case temperature</dt><dd data-r="peak">—</dd></div>
+          <div class="readout"><dt>Case at the end of phase 1</dt><dd data-r="p1">—</dd></div>
           <div class="readout"><dt>Outer surface</dt><dd data-r="surf">—</dd></div>
           <div class="readout"><dt>Heating in each phase</dt><dd data-r="ph">—</dd></div>
           <div class="readout"><dt>Insulation that keeps the case at its limit</dt><dd data-r="need">—</dd></div>
@@ -146,7 +151,13 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700], ['sla-561v-cork-silicone', 1
 
     function run() {
       const notes: [string, string][] = [];
-      if (!(num('x') > 0)) { $('[data-notes]').innerHTML = '<li class="bad">Enter the distance from the nose.</li>'; return; }
+      if (!(num('x') > 0)) { // invalid input: no stale results
+        root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => (el.textContent = '—'));
+        root.querySelectorAll<SVGSVGElement>('[data-qchart], [data-tchart]').forEach((svg) => (svg.innerHTML = ''));
+        $('[data-peak]').className = 'readout primary';
+        $('[data-notes]').innerHTML = '<li class="bad">Enter the distance from the nose.</li>';
+        return;
+      }
       if (mode === 'aero') runAero(notes); else runCase(notes);
       $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
     }
@@ -155,10 +166,13 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700], ['sla-561v-cork-silicone', 1
       const lam = field('bl').value === 'l', Tw = num('tw') + 273.15;
       const e = aeroHeating({ mach: num('M'), hKm: num('hk'), x: num('x'), Tw, laminar: lam });
       r('tr').innerHTML = `${f(e.Tr - 273.15, 0)} °C <small>the temperature of an insulated wall; stagnation ${f(e.T0 - 273.15, 0)} °C, recovery factor ${f(e.r, 3)}</small>`;
-      r('h').innerHTML = `${f(e.h, 0)} W/m²K <small>${lam ? 'laminar' : 'turbulent'}, Re<sub>x</sub> = ${e.Re.toExponential(2)} at ${f(num('x'), 2)} m; reference temperature ${f(e.Ts - 273.15, 0)} °C</small>`;
-      r('q').innerHTML = `${f(e.q / 1000, 1)} kW/m² <small>h·(T<sub>r</sub> − T<sub>w</sub>) at a ${f(num('tw'), 0)} °C wall</small>`;
+      const still = !(e.u > 0); // Mach 0: no flow, so no forced convection
+      r('h').innerHTML = still ? '0 W/m²K <small>no flow: no forced convection</small>'
+        : `${f(e.h, 0)} W/m²K <small>${lam ? 'laminar' : 'turbulent'}, Re<sub>x</sub> = ${e.Re.toExponential(2)} at ${f(num('x'), 2)} m; reference temperature ${f(e.Ts - 273.15, 0)} °C</small>`;
+      r('q').innerHTML = still ? '0 kW/m² <small>no flow</small>' : `${f(e.q / 1000, 1)} kW/m² <small>h·(T<sub>r</sub> − T<sub>w</sub>) at a ${f(num('tw'), 0)} °C wall</small>`;
       r('fs').innerHTML = `${f(e.u, 0)} m/s <small>air at ${f(e.T - 273.15, 0)} °C, ${f(e.p / 1000, 1)} kPa, ${f(e.rho, 3)} kg/m³</small>`;
       drawQ(lam, Tw, num('M'), num('hk'), e.q);
+      if (still) notes.push(['warn', 'Mach 0 has no flow, so there is no forced convection. For natural convection on the ground, use the <a href="../transient-thermal/">transient thermal tool</a>.']);
       if (lam && e.Re > 1e6) notes.push(['warn', `Re<sub>x</sub> = ${e.Re.toExponential(1)}: a boundary layer this far from the nose is usually turbulent, and turbulent heating is several times higher. Use turbulent unless you have evidence.`]);
       if (e.Tr - 273.15 > 120) notes.push(['warn', `The recovery temperature (${f(e.Tr - 273.15, 0)} °C) is above the limit of a composite case resin. A thin case approaches it within seconds: check the case on the second tab.`]);
       notes.push(['', 'The nose, fin leading edges and places where shocks hit the body heat far more than this flat-plate value. The aft end also gets radiation from the plume. Treat those separately.']);
@@ -167,7 +181,7 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700], ['sla-561v-cork-silicone', 1
     function runCase(notes: [string, string][]) {
       const cm = caseMat(), tm = tpsMat(), lam = field('bl').value === 'l';
       const phases = [1, 2, 3].map((k) => ({ duration: num(`d${k}`), mach: num(`m${k}`), hKm: num(`a${k}`) })).filter((p) => p.duration > 0);
-      $('[data-matinfo]').innerHTML = `Case: k ${f(cm.k, 2)} W/m·K through the wall, ρ ${f(cm.rho, 0)} kg/m³, c<sub>p</sub> ${f(cm.cp, 0)} J/kg·K, library service limit ${f(cm.maxT, 0)} °C.${tm ? ` Insulation: k ${f(tm.k, 2)}, ρ ${f(tm.rho, 0)}, c<sub>p</sub> ${f(tm.cp, 0)}${tm.cpIll ? ' (illustrative)' : ''}, service limit ${f(tm.maxT, 0)} °C.` : ''}`;
+      $('[data-matinfo]').innerHTML = `Case: k ${f(cm.k, 2)} W/m·K through the wall, ρ ${f(cm.rho, 0)} kg/m³, c<sub>p</sub> ${f(cm.cp, 0)} J/kg·K, library service limit ${f(cm.maxT, 0)} °C.${tm ? ` Insulation: k ${f(tm.k, 2)}, ρ ${f(tm.rho, 0)}, c<sub>p</sub> ${f(tm.cp, 0)}${tm.cpIll ? ' (illustrative)' : ''}, service limit ${f(tm.maxT, 0)} °C${tm.tPyro !== null ? `; its cork starts to decompose at about ${f(tm.tPyro, 0)} °C` : ''}.` : ''}`;
       if (!phases.length || !(num('cw') > 0)) {
         root.querySelectorAll<HTMLElement>('[data-out="case"] [data-r]').forEach((el) => (el.textContent = '—'));
         root.querySelector<SVGSVGElement>('[data-tchart]')!.innerHTML = '';
@@ -180,6 +194,10 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700], ['sla-561v-cork-silicone', 1
       const res = caseHeating({ phases, x: num('x'), laminar: lam, tps, wall, t0, limit: lim });
       r('peak').innerHTML = `${f(res.maxCase, 0)} °C <small>at ${f(res.tMax, 1)} s${res.tCross !== null ? `; it passes the ${f(lim, 0)} °C limit at ${f(res.tCross, 1)} s` : `; limit ${f(lim, 0)} °C`}</small>`;
       $('[data-peak]').className = `readout primary ${res.maxCase > lim ? 'bad' : res.maxCase > lim - 15 ? 'warn' : 'ok'}`;
+      // End of phase 1 (burnout): the case still carries pressure up to here, so this temperature sets its allowables.
+      const d1 = phases[0].duration, k1 = res.t.findIndex((t) => t >= d1 * (1 - 1e-9));
+      const tP1 = res.caseHot[k1 < 0 ? res.caseHot.length - 1 : k1];
+      r('p1').innerHTML = `${f(tP1, 0)} °C <small>at ${f(d1, 1)} s. If phase 1 is the burn, the case carries pressure at this temperature: use its allowables here.</small>`;
       r('surf').innerHTML = `${f(res.maxSurface, 0)} °C <small>${tps ? `insulation surface; its service limit is ${f(tm!.maxT, 0)} °C` : 'the bare case is the surface'}</small>`;
       r('ph').innerHTML = res.phases.map((p, k) => `${k + 1}: h ${f(p.h, 0)} W/m²K, T<sub>r</sub> ${f(p.tEnv, 0)} °C`).join('<br>');
       const needMat = tm ?? TPS[0];
@@ -189,8 +207,12 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700], ['sla-561v-cork-silicone', 1
         : need === 0 ? `none <small>the bare case stays below ${f(lim, 0)} °C</small>`
         : `${f(need * 1000, 2)} mm <small>of ${needMat.name}: ${f(need * needMat.rho, 2)} kg/m², ${f(need * needMat.rho * Math.PI * 0.3 * 1.0, 2)} kg on a 300 × 1000 mm cylinder</small>`;
       drawT(res, lim, !!tps);
+      [1, 2, 3].forEach((k) => {
+        if (num(`d${k}`) > 0 && !(num(`m${k}`) > 0)) notes.push(['warn', `Phase ${k} has no flow. The tool takes its surface as insulated (no heat in or out). For natural convection on the ground, use the <a href="../transient-thermal/">transient thermal tool</a>.`]);
+      });
       if (res.maxCase > lim) notes.push(['bad', `The case passes its limit${res.tCross !== null ? ` after ${f(res.tCross, 1)} s` : ''}. ${need ? `About ${f(need * 1000, 1)} mm of ${needMat.name} keeps it there; add margin for the bond, thickness tolerance and the hot-day start.` : 'Add external insulation.'}`]);
       if (tm && res.maxSurface > tm.maxT) notes.push(['warn', 'The insulation surface goes above its service limit: it will char or ablate, which this conduction model does not include.']);
+      else if (tm && tm.tPyro !== null && res.maxSurface > tm.tPyro) notes.push(['warn', `The insulation surface passes the temperature at which the cork in it starts to decompose (about ${f(tm.tPyro, 0)} °C). The conduction model does not include the char, the gas it gives off or any recession: check the thickness that is left.`]);
       notes.push(['', 'The hot face of the case is also the bond line of the insulation, so the adhesive needs the same limit. A metal case is strong when cold but loses strength as it heats: use its allowables at the temperature it reaches while it carries pressure (<a href="../../materials/allowables/">Allowables</a>).']);
     }
 
@@ -204,7 +226,7 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700], ['sla-561v-cork-silicone', 1
       const X = (m: number) => L + ((m - 0.5) / 4.5) * (W - L - R), Y = (v: number) => T + (H - T - B) * (1 - v / yMax);
       const out: string[] = [];
       const step = [10, 20, 50, 100, 200, 500, 1000, 2000].find((s) => yMax / s <= 6) ?? 5000;
-      for (let v = 0; v <= yMax; v += step) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += step, _k++) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
       for (const m of [1, 2, 3, 4, 5]) out.push(`<text x="${X(m).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${m}</text>`);
       out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">Mach number</text><text x="4" y="11" font-size="10" fill="var(--rd-ink)">kW/m²</text>`);
       const cols = ['var(--rd-accent)', 'var(--rd-warn)', 'var(--rd-blue)', 'var(--rd-ok)'];
@@ -225,9 +247,9 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700], ['sla-561v-cork-silicone', 1
       const X = (t: number) => L + (t / tMax) * (W - L - R), Y = (v: number) => T + (H - T - B) * (1 - (v - yBot) / (yTop - yBot));
       const out: string[] = [];
       const step = [10, 20, 50, 100, 200].find((s) => (yTop - yBot) / s <= 6) ?? 500;
-      for (let v = Math.ceil(yBot / step) * step; v <= yTop; v += step) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = Math.ceil(yBot / step) * step, _k = 0; (v <= yTop) && _k < 2000; v += step, _k++) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
       const ts = [1, 2, 5, 10, 20, 50].find((s) => tMax / s <= 7) ?? 100;
-      for (let v = 0; v <= tMax + 1e-9; v += ts) out.push(`<text x="${X(v).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = 0, _k = 0; (v <= tMax + 1e-9) && _k < 2000; v += ts, _k++) out.push(`<text x="${X(v).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
       out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">time, s</text><text x="4" y="11" font-size="10" fill="var(--rd-ink)">°C</text>`);
       let acc = 0;
       for (const p of res.phases.slice(0, -1)) { acc += p.duration; out.push(`<line x1="${X(acc).toFixed(1)}" x2="${X(acc).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-muted)" stroke-dasharray="2 3"/>`); }

@@ -32,6 +32,7 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
           <label>Wall (mm)<input name="t" type="number" min="0.1" step="any" value="1.377" /></label>
           <label>Flaw shape a/c<input name="ac" type="number" min="0.1" max="1" step="0.05" value="0.4" /></label>
           <label>Flaw location<select name="loc"><option value="surface">Open to the surface</option><option value="embedded">Inside the material</option></select></label>
+          <label>Surface inspected<select name="acc"><option value="outer">Outer surface</option><option value="inner">Inner surface, with access</option><option value="blind">Inner surface, no access</option></select></label>
           <label>Range per cycle (× MEOP stress)<input name="rf" type="number" min="0.05" max="1" step="0.05" value="1" /></label>
           <label>Pressurisations after inspection<input name="n" type="number" min="1" step="1" value="2" /></label>
           <label>Life factor<input name="lf" type="number" min="1" step="0.5" placeholder="your value" autocomplete="off" /></label>
@@ -92,7 +93,7 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
 
 <script>
   import { screen, pod, a50, missChance, podLowerBound, minTrials, METHODS, type MatClass } from '../lib/ndt';
-  import { PARIS_CLASSES } from '../lib/proof';
+  import { PARIS_CLASSES, parisClassFor, martensiticStainless } from '../lib/proof';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
   import { DEFAULTS } from '../lib/materials';
 
@@ -125,9 +126,9 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
       const m = mats[field('m').value];
       if (!m) return;
       field('kic').value = m.kic;
-      const ph = /17-4|15-5|PH|FV520|maraging/i.test(m.name);
-      field('mc').value = m.family === 'steel' || (m.family === 'ss' && ph) ? 'ferro' : m.family === 'ss' || m.family === 'ni' ? 'aus' : m.family;
-      field('paris').value = m.family === 'steel' ? (m.uts > 1100 ? 'mart' : 'fp') : m.family === 'ss' ? (ph ? 'mart' : 'aus') : m.family === 'ni' ? 'aus' : m.family;
+      // Martensitic and PH stainless steels are ferromagnetic (MT works); austenitic and duplex grades are classed 'aus'.
+      field('mc').value = m.family === 'steel' || (m.family === 'ss' && martensiticStainless(m.name)) ? 'ferro' : m.family === 'ss' || m.family === 'ni' ? 'aus' : m.family;
+      field('paris').value = parisClassFor(m);
       root.querySelector('[data-kichint]')!.textContent =
         `Database K_IC ${m.kic} MPa√m${m.kicIsFamilyDefault ? ' (family default)' : ''}: indicative. Use the value at the coldest service temperature.`;
       fillA90();
@@ -137,20 +138,35 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
     const screenInputs = () => {
       const p = PARIS_CLASSES.find((x) => x.key === field('paris').value)!;
       const i = { sigma: num('s'), t: num('t'), kic: num('kic'), ac: num('ac'), rangeFraction: num('rf'), C: p.C, m: p.m,
-        mat: field('mc').value as MatClass, embedded: field('loc').value === 'embedded', serviceCycles: Math.max(1, Math.round(num('n')) || 1), lifeFactor: readFactor(field('lf').value) };
+        mat: field('mc').value as MatClass, embedded: field('loc').value === 'embedded', serviceCycles: Math.max(1, Math.round(num('n')) || 1), lifeFactor: readFactor(field('lf').value),
+        access: field('acc').value as 'outer' | 'inner' | 'blind' };
       return i.sigma > 0 && i.t > 0 && i.kic > 0 && i.ac >= 0.1 && i.ac <= 1 && i.rangeFraction > 0 ? i : null;
     };
     const critical = () => { const i = screenInputs(); return i ? screen(i).aCrit : NaN; };
 
     // ---- method screen ----
+    // What each method finds in a wound composite case (no depth, no life, no badge).
+    const COMP_USE: Record<string, string> = {
+      vt: 'impact marks, surface damage, wrong lay-up features',
+      ut: 'C-scan: delaminations, voids, disbonds at the insulation',
+      rt: 'voids, resin-rich zones, fibre waviness (CT)',
+    };
     function runScreen(rows: Row[], notes: [string, string][]) {
+      if (field('mc').value === 'comp') {
+        rows.push({ dt: 'Critical flaw depth', dd: '<small>no single critical crack in a fibre composite</small>', primary: true });
+        const blind = field('acc').value === 'blind';
+        for (const m of METHODS.filter((x) => x.key !== 'lt'))
+          rows.push({ dt: m.name, dd: `<small>${!m.mats.includes('comp') ? 'not usable on this material' : blind && m.reach === 'surface' ? 'cannot reach the inner surface' : COMP_USE[m.key] ?? 'usable'}</small>` });
+        notes.push(['', 'Fibre composite: there is no single critical crack. Use impact-damage and delamination criteria, and acoustic emission during the proof test (see Composite cases).']);
+        return null;
+      }
       const i = screenInputs();
       if (!i) { notes.push(['bad', 'Enter the toughness, the stress, the wall, a flaw shape a/c between 0.1 and 1 and the stress range.']); return null; }
       const s = screen(i);
       rows.push({ dt: 'Critical flaw depth', dd: `${f(s.aCrit, 2)} mm <small>${s.through ? 'the flaw reaches the back face first: see Leak before break' : `${f((100 * s.aCrit) / i.t, 0)}% of the wall`}</small>`, primary: true });
       rows.push({ dt: 'Required life', dd: s.required === null ? '<small>needs life factor</small>' : `${f(s.required, 0)} <small>cycles: ${i.serviceCycles} × life factor ${i.lifeFactor}</small>` });
       for (const r of s.rows.filter((x) => x.key !== 'vt' && x.key !== 'lt')) {
-        const why = !r.matOk ? 'not usable on this material' : !r.usable ? 'cannot see a flaw inside the material' : r.aNde! >= s.aCrit ? 'misses flaws larger than critical' : `life ${cyc(r.life)} cycles · critical ÷ missed ${f(r.ratio, 2)}`;
+        const why = !r.matOk ? 'not usable on this material' : !r.usable ? (i.embedded ? 'cannot see a flaw inside the material' : 'cannot reach the inner surface') : r.aNde! >= s.aCrit ? 'misses flaws larger than critical' : `life ${cyc(r.life)} cycles · critical ÷ missed ${f(r.ratio, 2)}`;
         const cls = !r.usable ? '' : r.aNde! >= s.aCrit ? 'bad' : s.required === null ? '' : r.ok ? 'ok' : 'bad';
         rows.push({ dt: r.name, dd: `${f(r.aNde!, 2)} mm <small>${why}</small>`, cls });
       }
@@ -159,7 +175,9 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
       if (!good.length) notes.push(['bad', 'No usable method reliably finds a flaw smaller than the critical flaw. Inspection cannot carry this part: lower the stress, use a tougher material, or rely on a proof test (see Proof testing).']);
       else if (good.every((r) => r.ratio < 1.5)) notes.push(['warn', `The best usable method finds flaws only ${f(Math.max(...good.map((r) => r.ratio)), 2)} times smaller than critical. A small error in stress or toughness removes that margin.`]);
       if (s.through) notes.push(['', 'The flaw goes through the wall before it is critical, so the part leaks before it breaks. A leak test then finds what the other methods miss.']);
-      notes.push(['', 'Each method sees only the surfaces it can reach. Penetrant and eddy current on the inside of a closed case need access through the openings.']);
+      if (i.access === 'blind') notes.push(['warn', 'No access to the inner surface: penetrant, magnetic particle and eddy current cannot be used there. Only the volume methods (UT, RT) can find a crack on that surface.']);
+      else if (i.access === 'inner') notes.push(['', 'Inner surface: penetrant, magnetic particle and eddy current need access through the openings. Make sure that the probe, the light and the cleaning reach every area.']);
+      else notes.push(['', 'Each method sees only the surfaces it can reach. Penetrant and eddy current on the inside of a closed case need access through the openings: set the surface inspected to see the effect.']);
       return () => {
         svg.replaceChildren();
         const list = s.rows.filter((x) => x.key !== 'vt' && x.key !== 'lt');
@@ -168,7 +186,7 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
         const xMax = Math.max(i.t, s.aCrit, ...list.map((r) => r.aNde!)) * 1.12;
         const X = (a: number) => L + (a / xMax) * (W - L - R);
         const step = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20].find((st) => xMax / st <= 6)!;
-        for (let a = 0; a <= xMax; a += step) { el('line', { x1: X(a), x2: X(a), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(a), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+a.toFixed(2))); }
+        for (let a = 0, _k = 0; (a <= xMax) && _k < 2000; a += step, _k++) { el('line', { x1: X(a), x2: X(a), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(a), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+a.toFixed(2))); }
         list.forEach((r, k) => {
           const y = T + 8 + k * 34, col = !r.usable ? 'var(--rd-muted)' : r.aNde! >= s.aCrit ? 'var(--rd-accent)' : 'var(--rd-ok)';
           el('rect', { x: L, y, width: X(r.aNde!) - L, height: 16, fill: col, 'fill-opacity': r.usable ? 0.75 : 0.25 });
@@ -201,7 +219,7 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const lo = Math.log10(Math.min(a, a90) / 5), hi = Math.log10(Math.max(a, a90) * 3);
         const X = (v: number) => L + ((Math.log10(v) - lo) / (hi - lo)) * (W - L - R), Y = (q: number) => H - B - q * (H - T - B);
-        for (let d = Math.floor(lo); d <= hi; d++) for (const mm of [1, 2, 5]) { const v = mm * 10 ** d; if (Math.log10(v) < lo || Math.log10(v) > hi) continue; el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(v), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+v.toPrecision(2))); }
+        for (let d = Math.floor(lo), _k = 0; d <= hi && _k < 2000; d++, _k++) for (const mm of [1, 2, 5]) { const v = mm * 10 ** d; if (Math.log10(v) < lo || Math.log10(v) > hi) continue; el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(v), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+v.toPrecision(2))); }
         for (const q of [0, 0.5, 0.9, 1]) { el('line', { x1: L, x2: W - R, y1: Y(q), y2: Y(q), stroke: 'var(--rd-line)', 'stroke-dasharray': q === 0.9 ? '4 3' : '' }); el('text', { x: L - 4, y: Y(q) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${q * 100}%`); }
         const pts = Array.from({ length: 120 }, (_, j) => 10 ** (lo + ((hi - lo) * j) / 119));
         el('polyline', { points: pts.map((v) => `${X(v).toFixed(1)},${Y(pod(v, a90, sg)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.4 });
@@ -241,14 +259,14 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const nMax = Math.max(100, n + 10), y0 = 0.6;
         const X = (v: number) => L + (v / nMax) * (W - L - R), Y = (q: number) => H - B - ((Math.max(q, y0) - y0) / (1 - y0)) * (H - Tp - B);
-        for (let v = 0; v <= nMax; v += nMax > 150 ? 50 : 20) { el('line', { x1: X(v), x2: X(v), y1: Tp, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(v), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)); }
+        for (let v = 0, _k = 0; (v <= nMax) && _k < 2000; v += nMax > 150 ? 50 : 20, _k++) { el('line', { x1: X(v), x2: X(v), y1: Tp, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(v), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)); }
         for (const q of [0.6, 0.7, 0.8, 0.9, 1]) { el('line', { x1: L, x2: W - R, y1: Y(q), y2: Y(q), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(q) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${Math.round(q * 100)}%`); }
         if (C === null) { txt((L + W - R) / 2, (Tp + H - B) / 2, 'enter the confidence', 'var(--rd-muted)', 'middle', 11); }
         else {
           const cols = ['var(--rd-ok)', 'var(--rd-blue)', '#9b7fd4'];
           [0, 1, 2].forEach((m) => {
             const pts: string[] = [];
-            for (let v = m + 1; v <= nMax; v++) pts.push(`${X(v).toFixed(1)},${Y(podLowerBound(v, v - m, C)).toFixed(1)}`);
+            for (let v = m + 1, _k = 0; v <= nMax && _k < 2000; v++, _k++) pts.push(`${X(v).toFixed(1)},${Y(podLowerBound(v, v - m, C)).toFixed(1)}`);
             el('polyline', { points: pts.join(' '), fill: 'none', stroke: cols[m], 'stroke-width': 2 });
           });
           txt(W - R - 4, Y(podLowerBound(nMax, nMax, C)) - 6, '0 missed', cols[0], 'end');
@@ -302,7 +320,7 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
     wireWorkedExample({
       root, onLoad: run, factorFields: ['lf', 'tgt', 'conf'],
       note: 'Worked-example criteria loaded: life factor 4, POD 90% at 95% confidence',
-      values: { m: DEFAULTS.caseSteel, mc: 'ferro', paris: 'mart', kic: '70', s: '1094', t: '1.377', ac: '0.4', loc: 'surface', rf: '1', n: '2', lf: '4',
+      values: { m: DEFAULTS.caseSteel, mc: 'ferro', paris: 'mart', kic: '70', s: '1094', t: '1.377', ac: '0.4', loc: 'surface', acc: 'outer', rf: '1', n: '2', lf: '4',
         pm: 'ut', a90: '0.76', sg: '0.4', af: '', nf: '20', ni: '1', dn: '29', dh: '29', tgt: '90', conf: '95' },
     });
     applyMat();

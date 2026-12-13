@@ -40,8 +40,9 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
           <label>Friction the joint was sized with<input name="mu0" type="number" min="0.02" max="0.6" step="any" value="0.12" /></label>
           <label>Coated, minimum friction<input name="mu1" type="number" min="0.02" max="0.6" step="any" value="0.09" /></label>
           <label>Coated, maximum friction<input name="mu2" type="number" min="0.02" max="0.6" step="any" value="0.14" /></label>
+          <label>Preload checked for yield (kN)<input name="Fchk" type="number" min="0" step="any" placeholder="from your joint analysis" autocomplete="off" /></label>
         </div>
-        <p class="hint">One friction coefficient on the thread and under the head. Get the range of the coated parts from the coating maker or a torque–tension test (ISO 16047).</p>
+        <p class="hint">One friction coefficient on the thread and under the head. Get the range of the coated parts from the coating maker or a torque–tension test (ISO 16047). Preload checked for yield: the highest preload that the yield margin of the joint was calculated with (<a href="../../joints/bolted-joints/">Bolted joints</a>).</p>
       </fieldset>
 
       <fieldset data-panel="life" hidden>
@@ -140,7 +141,7 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
         else txt(L, 112, 'no size before coating works', 'var(--rd-accent)');
         el('line', { x1: L, x2: W - R, y1: 160, y2: 160, stroke: 'var(--rd-muted)' });
         const sx = nice(hi - lo);
-        for (let v = Math.ceil(lo / sx) * sx; v <= hi + 1e-12; v += sx) { el('line', { x1: X(v), x2: X(v), y1: 156, y2: 164, stroke: 'var(--rd-muted)' }); el('text', { x: X(v), y: 178, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+v.toFixed(4))); }
+        for (let v = Math.ceil(lo / sx) * sx, _k = 0; (v <= hi + 1e-12) && _k < 2000; v += sx, _k++) { el('line', { x1: X(v), x2: X(v), y1: 156, y2: 164, stroke: 'var(--rd-muted)' }); el('text', { x: X(v), y: 178, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+v.toFixed(4))); }
         el('text', { x: (L + W - R) / 2, y: 196, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'dimension, mm');
       };
     }
@@ -154,7 +155,13 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
       rows.push({ dt: 'Preload as designed', dd: `${f(c.F0, 1)} kN <small>${t.name} at ${f(T)} N·m with μ = ${f(mu0, 2)}</small>` });
       rows.push({ dt: 'Torque for the design preload', dd: `${f(c.Tnew, 1)} N·m <small>at the mean coated friction of ${f((mu1 + mu2) / 2, 3)}</small>` });
       rows.push({ dt: 'Scatter from friction alone', dd: `± ${f(c.scatter * 100)}% <small>add the scatter of the tightening tool</small>` });
-      if (c.dHi > 0.1) notes.push(['warn', `At the low end of the friction, the bolt gets ${pct(c.dHi)} more preload than designed. Check the tightening stress and the yield margin at that preload (Bolted joints).`]);
+      // the top of the coated range against the preload the yield margin was checked at (an analysis value, blank until entered)
+      const chkRaw = field('Fchk').value.trim(), Fchk = num('Fchk'), chkOk = Number.isFinite(Fchk) && Fchk > 0, over = chkOk && c.Fhi > Fchk;
+      if (chkOk) rows.push({ dt: 'Top of the range against the checked preload', dd: `${f(c.Fhi, 1)} kN against ${f(Fchk, 1)} kN <small>${over ? `${f((c.Fhi / Fchk - 1) * 100)}% above the preload the yield margin was checked at` : 'inside the preload the yield margin was checked at'}</small>`, cls: over ? 'bad' : 'ok' });
+      else rows.push({ dt: 'Top of the range against the checked preload', dd: `— <small>${chkRaw === '' ? 'enter the preload the yield margin was checked at' : 'enter a preload above zero'}</small>` });
+      if (chkRaw !== '' && !chkOk) notes.push(['bad', 'Preload checked for yield: enter a value above zero, in kN.']);
+      if (over) notes.push(['bad', `At the low end of the coated friction, the preload (${f(c.Fhi, 1)} kN) is above the ${f(Fchk, 1)} kN that the yield margin was checked at. Check the yield margin again at the top of the range, or reduce the torque.`]);
+      if (c.dHi > 0.1 && !chkOk) notes.push(['warn', `At the low end of the friction, the bolt gets ${pct(c.dHi)} more preload than designed. Check the tightening stress and the yield margin at that preload (Bolted joints).`]);
       if (c.dLo < -0.1) notes.push(['warn', `At the high end of the friction, the preload is ${pct(c.dLo)}. Check the separation and slip margins at that preload.`]);
       notes.push(['', 'A coating changes the friction under the head too. Set the torque from a torque–tension test of the coated parts, and write it on the drawing with the finish.']);
       return () => {
@@ -162,13 +169,14 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
         const ms = Array.from({ length: 50 }, (_, k) => x0 + ((x1 - x0) * k) / 49), Fs = ms.map((m) => preloadAt(T, t, m, dw, dh));
         const yMax = Math.max(...Fs) * 1.05;
         const X = (m: number) => L + ((m - x0) / (x1 - x0)) * (W - L - R), Y = (F: number) => H - B - (F / yMax) * (H - T0 - B);
-        for (let m = 0.05; m <= x1 + 1e-9; m += 0.05) { el('line', { x1: X(m), x2: X(m), y1: T0, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(m), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, m.toFixed(2)); }
+        for (let m = 0.05, _k = 0; (m <= x1 + 1e-9) && _k < 2000; m += 0.05, _k++) { el('line', { x1: X(m), x2: X(m), y1: T0, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(m), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, m.toFixed(2)); }
         const sy = nice(yMax);
-        for (let F = 0; F <= yMax; F += sy) { el('line', { x1: L, x2: W - R, y1: Y(F), y2: Y(F), stroke: 'var(--rd-line)' }); if (Y(F) < H - B - 6) el('text', { x: L - 4, y: Y(F) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+F.toFixed(1))); }
+        for (let F = 0, _k = 0; (F <= yMax) && _k < 2000; F += sy, _k++) { el('line', { x1: L, x2: W - R, y1: Y(F), y2: Y(F), stroke: 'var(--rd-line)' }); if (Y(F) < H - B - 6) el('text', { x: L - 4, y: Y(F) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+F.toFixed(1))); }
         el('rect', { x: X(Math.max(mu1, x0)), y: T0, width: Math.max(0, X(Math.min(mu2, x1)) - X(Math.max(mu1, x0))), height: H - B - T0, fill: 'var(--rd-blue)', 'fill-opacity': 0.12 });
         line(ms.map((m, k) => [X(m), Y(Fs[k])]), 'var(--rd-accent)', 2.4);
         line([[L, Y(c.F0)], [W - R, Y(c.F0)]], 'var(--rd-ok)', 1.4, '5 3');
         txt(W - R - 4, Y(c.F0) - 5, 'design preload', 'var(--rd-ok)', 'end');
+        if (chkOk && Fchk <= yMax) { line([[L, Y(Fchk)], [W - R, Y(Fchk)]], over ? 'var(--rd-accent)' : 'var(--rd-warn)', 1.4, '2 3'); txt(W - R - 4, Y(Fchk) - 5, 'checked for yield', over ? 'var(--rd-accent)' : 'var(--rd-warn)', 'end'); }
         if (mu0 >= x0 && mu0 <= x1) el('circle', { cx: X(mu0), cy: Y(c.F0), r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2 });
         txt(X(Math.max(mu1, x0)) + 4, T0 + 10, 'coated', 'var(--rd-blue)');
         el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'friction coefficient');
@@ -190,7 +198,7 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
         const H = 234, W = frame(H), L = 30, R = 12, T = 22, B = 36;
         const rowH = (H - T - B) / CATEGORIES.length;
         const cap = 60, X = (y: number) => L + (Math.min(y, cap) / cap) * (W - L - R);
-        for (let y = 0; y <= cap; y += 10) { el('line', { x1: X(y), x2: X(y), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(y), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, y === cap ? `${cap}+` : String(y)); }
+        for (let y = 0, _k = 0; (y <= cap) && _k < 2000; y += 10, _k++) { el('line', { x1: X(y), x2: X(y), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(y), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, y === cap ? `${cap}+` : String(y)); }
         CATEGORIES.forEach((c, k) => {
           const z = zincLife({ t, cat: c.key, rel }), y = T + k * rowH + 4;
           const on = c.key === cat;
@@ -241,10 +249,10 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 150); });
     form.addEventListener('change', run);
     wireWorkedExample({
-      root, onLoad: run, factorFields: ['req'],
-      note: 'Worked-example requirement loaded: 10 years of storage',
+      root, onLoad: run, factorFields: ['req', 'Fchk'],
+      note: 'Worked-example values loaded: 10 years of storage, and 45.6 kN as the preload checked for yield',
       values: { ft: 'te', fin: 'flake', out: '1', tmin: '8', tmax: '12', lmin: '8.862', lmax: '9.026',
-        th: 'M10', T: '60', dw: '15', dh: '11', mu0: '0.12', mu1: '0.09', mu2: '0.14', zt: '10', rel: '1', cat: 'C3', req: '10' },
+        th: 'M10', T: '60', dw: '15', dh: '11', mu0: '0.12', mu1: '0.09', mu2: '0.14', Fchk: '45.6', zt: '10', rel: '1', cat: 'C3', req: '10' },
     });
     run();
   });

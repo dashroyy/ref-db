@@ -41,3 +41,13 @@ test('worked example: Monte Carlo and the effect of adding an option', () => {
   const t5 = totals(scoreMatrix(c5), w);
   assert.deepEqual(ranking(t5), [4, 0, 3, 1, 2]); close(t5[4], 61.67, 0.01); close(t5[0], 47.92, 0.01); close(t5[3], 43.96, 0.01);
 });
+
+test('audit: sensitivity with one criterion and with a weight of zero', () => {
+  // one criterion: at a weight of zero all totals are 0/0, which is not a tie
+  const one = sensitivity(scoreMatrix([crit[0]]), [30]);
+  assert.equal(one[0].tie, null); assert.equal(one[0].change, null);
+  // cost weight 0: the tie weight is still found (D6AC at 21), but a fractional change of zero has no meaning
+  const s = scoreMatrix(crit), z = sensitivity(s, [30, 25, 0, 15, 10]);
+  assert.equal(z[2].change, null); assert.equal(z[2].tie!.other, 0); close(z[2].tie!.at, 21, 1e-9);
+  assert.ok(z.filter((x) => x.c !== 2).every((x) => x.change !== null && Number.isFinite(x.change)));
+});

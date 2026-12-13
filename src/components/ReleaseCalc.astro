@@ -141,9 +141,11 @@ const ANS = [{ v: 'yes', t: 'Yes' }, { v: 'no', t: 'No' }, { v: 'unsure', t: 'Un
 </style>
 
 <script>
-  import { QUESTIONS, CHANGES, CHECKLIST, classifyChange, nextRev, isValidRev, revIndex, revFromIndex, signoff, REV_EXCLUDED, type Ans, type ChangeAnswers, type Crit } from '../lib/release';
+  import { QUESTIONS, CHANGES, CHECKLIST, classifyChange, nextRev, revStatus, revIndex, revFromIndex, signoff, REV_EXCLUDED, type Ans, type RevStatus, type ChangeAnswers, type Crit } from '../lib/release';
 
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  // why a current revision is not valid, for the readouts, the notes and the copied summary
+  const REV_WHY: Partial<Record<RevStatus, string>> = { excluded: 'it contains an excluded letter (I, O, Q, S, X or Z)', invalid: 'it is not a revision letter. Use letters only: A to Y, without I, O, Q, S, X and Z' };
 
   document.querySelectorAll<HTMLElement>('[data-relcalc]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
@@ -160,14 +162,16 @@ const ANS = [{ v: 'yes', t: 'Yes' }, { v: 'no', t: 'No' }, { v: 'unsure', t: 'Un
     function runChange() {
       const t = type(), a = answers(), c = classifyChange(a, t), rev = val('rev').trim().toUpperCase();
       $('[data-parentq]').hidden = c.action === 'revision';
-      const revText = c.action === 'revision' ? `${rev || '-'} → ${nextRev(rev)}` : 'new part number';
+      const st = revStatus(rev), revWhy = REV_WHY[st], nx = nextRev(rev) || '—';
+      const revText = c.action === 'revision' ? `${rev || '-'} → ${nx}` : 'new part number';
       $('[data-out]').innerHTML = `
         <div class="readout primary ${c.action === 'revision' ? 'ok' : 'bad'}"><dt>Action</dt><dd>${c.action === 'revision' ? 'Revision' : 'New part number'} <small>${c.action === 'revision' ? `revision ${revText}` : `not interchangeable: ${[...c.failed, ...c.unsure.map((u) => `${u}?`)].join(', ')}`}</small></dd></div>
+        ${revWhy ? `<div class="readout bad"><dt>Current revision</dt><dd>Not valid <small>${revWhy}. Correct it before you copy the summary.</small></dd></div>` : ''}
         <div class="readout ${c.changeClass === 'I' ? 'warn' : ''}"><dt>Change class</dt><dd>Class ${c.changeClass} <small>${c.changeClass === 'I' ? 'major: change board approval' : 'minor: design authority approval'}</small></dd></div>
         <div class="readout ${c.parent === 'newPN' ? 'bad' : c.parent === 'ask' ? 'warn' : ''}"><dt>Next assembly</dt><dd>${c.parent === undefined ? 'No change' : c.parent === 'revise' ? 'Revise' : c.parent === 'newPN' ? 'New part number' : 'Answer the question'} <small>${c.parent === undefined ? 'same part number, so the parts list is unchanged' : c.parent === 'revise' ? 'update its parts list' : c.parent === 'newPN' ? 'repeat the check one level up' : 'is it still interchangeable at its own interfaces?'}</small></dd></div>`;
       const gate = (k: string) => { const q = QUESTIONS.find((x) => x.key === k)!, v = a[k as keyof ChangeAnswers]; return `<div class="rl-gate ${v}"><b>${v === 'yes' ? '✓' : v === 'no' ? '✗' : '?'} ${q.short}</b>${v === 'yes' ? 'interchangeable' : v === 'no' ? 'not interchangeable' : 'not shown yet'}</div>`; };
       const nodes: [string, string, string][] = [
-        [c.action === 'revision' ? 'ok' : 'newpn', 'This part', c.action === 'revision' ? `revision ${nextRev(rev)}, same part number` : 'new part number. The old number stays for old parts'],
+        [c.action === 'revision' ? 'ok' : 'newpn', 'This part', c.action === 'revision' ? `revision ${nx}, same part number` : 'new part number. The old number stays for old parts'],
         c.parent === undefined ? ['idle', 'Next assembly', 'no change: its parts list calls up the same number']
           : c.parent === 'revise' ? ['ok', 'Next assembly', 'revision: its parts list calls up the new number']
           : c.parent === 'newPN' ? ['newpn', 'Next assembly', 'new part number too. Ask the same questions one level up']
@@ -178,25 +182,28 @@ const ANS = [{ v: 'yes', t: 'Yes' }, { v: 'no', t: 'No' }, { v: 'unsure', t: 'Un
         <p class="rl-h" style="margin-top:0.9rem !important">Where-used</p><div class="rl-tree">${nodes.map(([k, h, d], i) => `${i ? '<div class="rl-link"></div>' : ''}<div class="rl-node ${k}"><b>${h}</b>: ${esc(d)}</div>`).join('')}</div>`;
       $('[data-list]').innerHTML = `<p class="rl-h">Also update</p><ul class="pv-notes">${c.updates.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>`;
       const notes: [string, string][] = [];
+      if (revWhy) notes.push(['bad', `The current revision ${esc(rev)} is not valid: ${revWhy}. Check the drawing, and enter the revision that it shows.`]);
       if (c.unsure.length) notes.push(['warn', `${c.unsure.join(', ')}: unsure counts as not interchangeable. A test or an analysis that shows interchangeability can change the answer.`]);
       if (c.action === 'newPN') notes.push(['', 'Keep the old part number for the old parts. Do not reuse a part number for a part that is not interchangeable with it.']);
       if (a.func === 'no' && a.fit === 'yes') notes.push(['warn', 'Old parts still assemble but do not work. This is the dangerous case: nothing at assembly stops an old part going in.']);
       if (c.action === 'revision') notes.push(['', 'Release the drawing and the model together. If only one changes, the shop builds whichever one it has.']);
       $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
-      copyText = [`Change: ${t.name}`, `Action: ${c.action === 'revision' ? `revision ${revText}` : 'new part number'}`, `Class ${c.changeClass}`, ...QUESTIONS.map((q) => `${q.short}: ${a[q.key]}`), 'Also update:', ...c.updates.map((u) => `- ${u}`), `Approvals: ${c.approvals.join('; ')}`].join('\n');
+      copyText = [`Change: ${t.name}`, ...(revWhy ? [`Current revision ${rev}: NOT VALID (${revWhy})`] : []), `Action: ${c.action === 'revision' ? `revision ${revText}` : 'new part number'}`, `Class ${c.changeClass}`, ...QUESTIONS.map((q) => `${q.short}: ${a[q.key]}`), 'Also update:', ...c.updates.map((u) => `- ${u}`), `Approvals: ${c.approvals.join('; ')}`].join('\n');
     }
 
     function runLetter() {
-      const r = val('rev2').trim().toUpperCase(), n = nextRev(r), ok = r === '' || r === '-' || r === 'NC' || isValidRev(r);
-      const seq = [n]; for (let k = 0; k < 5; k++) seq.push(nextRev(seq[seq.length - 1]));
+      const r = val('rev2').trim().toUpperCase(), n = nextRev(r), st = revStatus(r), ok = !REV_WHY[st];
+      // an entry that is not a revision has no next letter and no sequence
+      const seq = n ? [n] : []; for (let k = 0; n && k < 5; k++) seq.push(nextRev(seq[seq.length - 1]));
+      const stText = st === 'valid' ? `number ${revIndex(r)} in the sequence` : st === 'prerelease' ? 'pre-release number: the first release is A' : st === 'initial' ? 'initial release' : REV_WHY[st]!;
       $('[data-out]').innerHTML = `
-        <div class="readout primary ok"><dt>Next revision</dt><dd>${n} <small>after ${esc(r || '-')}</small></dd></div>
-        <div class="readout ${ok ? 'ok' : 'bad'}"><dt>Current revision</dt><dd>${ok ? 'Valid' : 'Not valid'} <small>${ok ? (r && isValidRev(r) ? `number ${revIndex(r)} in the sequence` : 'initial release') : 'contains an excluded letter'}</small></dd></div>`;
+        <div class="readout primary ${n ? 'ok' : ''}"><dt>Next revision</dt><dd>${n || '—'} <small>${n ? `after ${esc(r || '-')}` : 'not a revision letter'}</small></dd></div>
+        <div class="readout ${ok ? 'ok' : 'bad'}"><dt>Current revision</dt><dd>${ok ? 'Valid' : 'Not valid'} <small>${stText}</small></dd></div>`;
       const last = r.slice(-1), nextLast = n.slice(-1), sameLen = n.length === r.length || !r;
-      $('[data-vis]').innerHTML = `<p class="rl-h">The letters${n.length > 1 ? ` (last letter of ${n})` : ''}</p><div class="rl-strip">${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => `<span class="${REV_EXCLUDED.includes(c) ? 'x' : ''} ${c === last && sameLen ? 'cur' : ''} ${c === nextLast ? 'next' : ''}">${c}</span>`).join('')}</div><p class="rl-seq">Next six: ${seq.join(' · ')}</p>`;
+      $('[data-vis]').innerHTML = `<p class="rl-h">The letters${n.length > 1 ? ` (last letter of ${n})` : ''}</p><div class="rl-strip">${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => `<span class="${REV_EXCLUDED.includes(c) ? 'x' : ''} ${c === last && sameLen ? 'cur' : ''} ${c === nextLast ? 'next' : ''}">${c}</span>`).join('')}</div>${seq.length ? `<p class="rl-seq">Next six: ${seq.join(' · ')}</p>` : ''}`;
       $('[data-list]').innerHTML = '';
       $('[data-notes]').innerHTML = `<li>Revision ${revFromIndex(20)} is followed by ${revFromIndex(21)}. Some drawings use numbers (01, 02) before the first release; the first release is then A.</li><li>Every revision references its change record and lists the zones it affects.</li>`;
-      copyText = `Revision ${r || '-'} → ${n}`;
+      copyText = n ? `Revision ${r || '-'} → ${n}${ok ? '' : ` (current revision not valid: ${REV_WHY[st]})`}` : `Revision ${r}: not valid (${REV_WHY[st]})`;
     }
 
     function runRoute() {

@@ -53,6 +53,7 @@ const ROWS = [
           <label>Notch K<sub>t</sub><input name="kt" type="number" min="1" step="0.05" value="1.8" /></label>
           <label>Notch radius (mm)<input name="r" type="number" min="0.01" step="any" value="2" /></label>
         </div>
+        <p class="hint">Section size is the diameter of a rotating round bar. For a round bar that does not rotate, use 0.37 d. For a rectangle h × b in bending, use 0.808 √(hb) (Shigley, Table 6-3).</p>
         <p class="hint">For combined loading, enter von Mises equivalent stresses and choose bending. Stresses below are nominal; the notch factor is applied to both amplitude and mean.</p>
       </fieldset>
       <fieldset>
@@ -108,7 +109,8 @@ const ROWS = [
   </div>
   <div class="calc-foot">
     Stress-life screening: Marin factors and Peterson notch sensitivity are correlations; the S-N curve is a Basquin
-    estimate between 0.9·S<sub>ut</sub> at 10³ cycles and S<sub>e</sub>; Miner's rule ignores load sequence. Fatigue
+    estimate between f·S<sub>ut</sub> at 10³ cycles and S<sub>e</sub>. In bending f is Shigley's fraction for steels
+    (0.90 to 0.78) and 0.9 for other alloys; in axial loading f is 0.75. Miner's rule ignores load sequence. Fatigue
     scatter is a factor of ten in life: a fatigue-critical part is qualified by test.
   </div>
   <script type="application/json" data-mats set:html={JSON.stringify(MATS)}></script>
@@ -136,7 +138,7 @@ const ROWS = [
 </style>
 
 <script>
-  import { baseFatigueStrength, marin, notchSensitivity, fatigueNotchFactor, snCurve, miner, type Criterion } from '../lib/fatigue';
+  import { baseFatigueStrength, marin, notchSensitivity, fatigueNotchFactor, snCurve, fatigueFraction, proportionalFactor, miner, type Criterion } from '../lib/fatigue';
   import { readFactor, awaitingMessage } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -159,29 +161,57 @@ const ROWS = [
       return e;
     };
     const fam = () => MATS[field('m').value]?.fam ?? 'steel';
+    // S′e follows the UTS until the user types their own value; a new alloy resets it
+    let seEdited = false;
     const applyMat = () => {
       const m = MATS[field('m').value];
       field('u').value = String(m.uts); field('y').value = String(m.y);
       const b = baseFatigueStrength(m.fam, m.uts);
       field('se').value = String(Math.round(b.se));
+      seEdited = false;
+    };
+    // invalid input: every readout to a dash, no ok/warn/bad state, no table and no charts
+    const clear = () => {
+      for (const k of ['d', 'lives', 'ms', 'se', 'kf', 'worst']) r(k).textContent = '—';
+      cls('d', ''); cls('ms', '');
+      root.querySelector('[data-table]')!.innerHTML = '';
+      for (const k of ['marin', 'sn', 'haigh']) root.querySelector<SVGSVGElement>(`[data-${k}]`)!.replaceChildren();
     };
 
     function run() {
       const notes = root.querySelector('[data-notes]')!;
       const uts = num('u'), sy = num('y'), sePrime = num('se');
       const base = baseFatigueStrength(fam(), uts);
-      root.querySelector('[data-sehint]')!.textContent = base.limit
-        ? `Estimate from UTS for this family, with an endurance limit at about ${sup(Math.log10(base.nE))} cycles. Replace with test data where you have it.`
-        : `Estimate from UTS. This family has no true endurance limit: the value is the strength at ${base.nE === 5e8 ? '5×10⁸' : sup(Math.log10(base.nE))} cycles and the curve keeps falling.`;
-      if (!(uts > 0 && sy > 0 && sePrime > 0 && sePrime < uts)) {
-        notes.innerHTML = '<li class="bad">Check the material values: S′e must be positive and below the UTS.</li>';
+      const est = Number.isFinite(base.se) && uts > 0 ? `Estimate from this UTS: ${Math.round(base.se)} MPa. The value entered is used. ` : '';
+      root.querySelector('[data-sehint]')!.textContent = seEdited
+        ? `${est}${base.limit ? `This family has an endurance limit at about ${sup(Math.log10(base.nE))} cycles.` : `This family has no true endurance limit: the curve keeps falling after ${base.nE === 5e8 ? '5×10⁸' : sup(Math.log10(base.nE))} cycles.`}`
+        : base.limit
+          ? `Estimate from UTS for this family, with an endurance limit at about ${sup(Math.log10(base.nE))} cycles. Replace with test data where you have it.`
+          : `Estimate from UTS. This family has no true endurance limit: the value is the strength at ${base.nE === 5e8 ? '5×10⁸' : sup(Math.log10(base.nE))} cycles and the curve keeps falling.`;
+      // the S-N line starts at f·Sut at 10³ cycles: f for the loading of the part, and for bending on the coupon
+      const load = field('load').value, f3 = fatigueFraction(fam(), uts, load), fBend = fatigueFraction(fam(), uts, 'bending');
+      if (!(uts > 0 && sy > 0 && sePrime > 0 && sePrime < fBend * uts)) {
+        clear();
+        notes.innerHTML = `<li class="bad">Check the material values: UTS, yield and S′e must be above zero, and S′e must be below ${uts > 0 ? `${f(fBend, 2)} × UTS (${f(fBend * uts, 0)} MPa), the start of the S-N line` : 'the UTS'}.</li>`;
         return;
       }
-      const m = marin({ uts, sePrime, surface: field('surf').value, load: field('load').value, dMm: num('d'), kd: num('kd'), reliability: field('rel').value });
+      const d = num('d'), kd = num('kd'), kt = num('kt');
+      if (!(field('d').value.trim() !== '' && d > 0 && kd >= 0.1 && kd <= 1.2 && kt >= 1)) {
+        clear();
+        notes.innerHTML = '<li class="bad">Check the part values: section size above zero, temperature factor k<sub>d</sub> from 0.1 to 1.2, notch K<sub>t</sub> of 1 or more.</li>';
+        return;
+      }
+      const m = marin({ uts, sePrime, surface: field('surf').value, load, dMm: d, kd, reliability: field('rel').value });
+      // the S-N line must fall from f·Sut at 10³ cycles to Se at the knee
+      if (!(m.se > 0 && m.se < f3 * uts)) {
+        clear();
+        notes.innerHTML = `<li class="bad">Check S′e and k<sub>d</sub>: the corrected S<sub>e</sub> (${f(m.se, 0)} MPa) must be below ${f(f3, 2)} × UTS (${f(f3 * uts, 0)} MPa), the start of the S-N line for this loading.</li>`;
+        return;
+      }
       const ns = notchSensitivity(num('r'), uts, fam());
-      const kf = fatigueNotchFactor(Math.max(1, num('kt')), ns.q);
-      const curve = snCurve(uts, m.se, base.nE, base.limit);
-      const coupon = snCurve(uts, sePrime, base.nE, base.limit);
+      const kf = fatigueNotchFactor(kt, ns.q);
+      const curve = snCurve(uts, m.se, base.nE, base.limit, f3);
+      const coupon = snCurve(uts, sePrime, base.nE, base.limit, fBend);
       const crit = field('crit').value as Criterion;
       const blocks = [0, 1, 2, 3, 4].map((k) => ({ label: field(`b${k}`).value.trim() || `Block ${k + 1}`, sa: num(`a${k}`), sm: num(`s${k}`), n: num(`n${k}`), raw: field(`a${k}`).value.trim() }))
         .filter((b) => b.raw !== '' && b.sa > 0 && b.n > 0);
@@ -194,11 +224,15 @@ const ROWS = [
       r('se').innerHTML = `${f(m.se, 0)} <small>MPa · ${f((m.se / sePrime) * 100, 0)}% of S′e</small>`;
       r('kf').innerHTML = `${f(ns.q, 2)} · ${f(kf, 2)} <small>K<sub>t</sub> ${f(num('kt'), 2)}</small>`;
       const worst = Math.max(0, ...rows.map((x) => x.sar));
-      const achieved = worst > 0 ? m.se / worst : Infinity;
-      r('worst').innerHTML = worst > 0 ? `${f(worst, 0)} <small>MPa · S<sub>e</sub>/σ = ${f(achieved, 2)}</small>` : '—';
+      // factor on stress: amplitude and mean of each block scaled together (a factor on the load), smallest over the
+      // blocks (Shigley sec. 6-12). Se/σar holds the mean constant and is larger whenever the part passes.
+      const achieved = rows.length ? Math.min(...rows.map((x) => proportionalFactor(x.la, x.lm, m.se, uts, sy, crit))) : Infinity;
+      const heldMean = worst > 0 ? m.se / worst : Infinity;
+      r('worst').innerHTML = worst > 0 ? `${f(worst, 0)} <small>MPa · factor on stress ${f(achieved, 2)} · S<sub>e</sub>/σ = ${f(heldMean, 2)} with the mean held</small>` : '—';
       const fs = readFactor(field('fs').value), fl = readFactor(field('fl').value);
+      const sgn = (v: number) => (v >= 0 ? '+' : '');
       const parts: string[] = [];
-      if (fs !== null && Number.isFinite(achieved)) parts.push(`stress, infinite life ${achieved / fs - 1 >= 0 ? '+' : ''}${f(achieved / fs - 1, 2)}`);
+      if (fs !== null && Number.isFinite(achieved)) parts.push(`stress (amplitude and mean × factor), infinite life ${sgn(achieved / fs - 1)}${f(achieved / fs - 1, 2)}${Number.isFinite(heldMean) ? ` <small>mean held constant ${sgn(heldMean / fs - 1)}${f(heldMean / fs - 1, 2)}</small>` : ''}`);
       if (fl !== null) parts.push(`life ${res.lives / fl - 1 >= 0 ? '+' : ''}${Number.isFinite(res.lives) ? f(res.lives / fl - 1, 2) : '∞'}`);
       r('ms').innerHTML = parts.length ? parts.join('<br>') : '<small>needs your factors</small>';
       const bad = (fs !== null && achieved < fs) || (fl !== null && res.lives < fl);
@@ -219,7 +253,7 @@ const ROWS = [
         if (rows.some((x) => x.yields)) out.push(['warn', 'At least one block yields the notch on its first cycle (local σa + σm above yield). Local yielding redistributes the mean stress; a strain-life analysis is the right tool there.']);
       }
       out.push(['', `The part keeps ${f((m.se / sePrime) * 100, 0)}% of the coupon's fatigue strength: surface ${f(m.ka, 2)}, size ${f(m.kb, 2)}, loading ${f(m.kc, 2)}, temperature ${f(m.kd, 2)}, reliability ${f(m.ke, 2)}. The notch then multiplies the stress by ${f(kf, 2)}.`]);
-      if (fs !== null) out.push(['', 'The stress margin checks the worst block against the endurance limit: the right test only for a part that must never accumulate damage. For a finite-life design, the life margin is the one that counts.']);
+      if (fs !== null) out.push(['', 'The stress margin multiplies the amplitude and the mean of each block by the factor, as a factor on the load does. It then checks the worst block against the endurance limit. If the part passes, the margin with the mean held constant is larger. This is the right test only for a part that must never accumulate damage. For a finite-life design, the life margin is the one that counts.']);
       if (fs === null || fl === null) out.push(['warn', awaitingMessage([fs === null ? 'factor on stress' : '', fl === null ? 'factor on life' : ''].filter(Boolean), 'the margins', false)]);
       out.push(['', 'Miner\'s rule ignores sequence: high loads early can shorten life further. Test results scatter by about ten times in life, which is why programmes apply a factor on life.']);
       notes.innerHTML = out.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');
@@ -253,7 +287,7 @@ const ROWS = [
       const y1 = Math.log10(sMin), y2 = Math.log10(sMax * 1.1);
       const X = (lx: number) => L + ((lx - x1) / (x2 - x1)) * (W - L - R);
       const Y = (s: number) => H - B - ((Math.log10(s) - y1) / (y2 - y1)) * (H - T - B);
-      for (let e = x1; e <= x2; e++) {
+      for (let e = x1, _k = 0; e <= x2 && _k < 2000; e++, _k++) {
         svg.append(el('line', { x1: X(e), x2: X(e), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(e), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, sup(e)));
       }
@@ -287,12 +321,12 @@ const ROWS = [
       const X = (v: number) => L + (v / xMax) * (W - L - R);
       const Y = (v: number) => H - B - (v / yMax) * (H - T - B);
       const step = xMax > 1500 ? 500 : xMax > 600 ? 200 : 100;
-      for (let v = 0; v <= xMax; v += step) {
+      for (let v = 0, _k = 0; (v <= xMax) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(v), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)));
       }
       const ys = yMax > 1000 ? 500 : yMax > 400 ? 200 : 100;
-      for (let v = 0; v <= yMax; v += ys) {
+      for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += ys, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)));
       }
@@ -321,6 +355,13 @@ const ROWS = [
     }
 
     field('m').addEventListener('change', () => { applyMat(); run(); });
+    // a typed S′e is kept; until then S′e follows the UTS (another heat treatment of the same alloy)
+    field('se').addEventListener('input', () => { seEdited = true; });
+    field('u').addEventListener('input', () => {
+      if (seEdited) return;
+      const u = num('u'), b = baseFatigueStrength(fam(), u);
+      if (u > 0 && Number.isFinite(b.se)) field('se').value = String(Math.round(b.se));
+    });
     let timer = 0;
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 100); });
     form.addEventListener('change', run);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { titleBlock, generalNotes, genTolText, needsBake, checkNote, checkNotes, type FrameInputs } from '../src/lib/drawingnotes.ts';
+import { titleBlock, generalNotes, genTolText, needsBake, checkNote, checkNotes, envelopeAll, type FrameInputs } from '../src/lib/drawingnotes.ts';
 
 const base: FrameInputs = {
   std: 'iso', projection: 'first', units: 'mm', genTol: 'iso2768', linClass: 'm', geoClass: 'K', envelope: false,
@@ -33,6 +33,21 @@ test('the builder writes the notes the choices need, and leaves the values to th
 
 test('the built notes pass the checker, apart from their brackets', () => {
   for (const x of generalNotes(base)) assert.deepEqual(checkNote(x.text), [], x.text);
+  for (const x of generalNotes({ ...base, geoClass: '', envelope: true })) assert.deepEqual(checkNote(x.text), [], x.text);
+});
+
+test('the envelope for all sizes is stated with or without a geometric class', () => {
+  const t = (i: FrameInputs) => generalNotes(i).map((x) => x.text).join('\n');
+  // with class K: ISO 2768-mK-E carries the envelope (ISO 2768-2 designation)
+  assert.match(t({ ...base, envelope: true }), /ISO 2768-mK-E/);
+  assert.doesNotMatch(t({ ...base, envelope: true }), /ISO 14405/);
+  // without a class, -E cannot be written: the ISO 14405-1 general size specification states it
+  const noClass = t({ ...base, geoClass: '', envelope: true });
+  assert.match(noClass, /ISO 2768-m\./); assert.match(noClass, /Linear size ISO 14405 Ⓔ/);
+  assert.doesNotMatch(noClass, /applies only where shown/);
+  // no envelope: independency, with Ⓔ only where shown
+  assert.match(t({ ...base, geoClass: '' }), /applies only where shown/);
+  assert.equal(envelopeAll({ ...base, envelope: true, genTol: 'iso22081' }), false, 'the choice is part of the ISO 2768 group');
 });
 
 test('the checker finds the notes that cannot be verified', () => {

@@ -26,8 +26,9 @@ import { FEATURES } from '../lib/locking';
           <label>Head friction μ<sub>b</sub><input name="muh" type="number" min="0.02" max="0.5" step="0.01" value="0.12" /></label>
           <label>Hole ⌀ (mm)<input name="dh" type="number" min="1" step="any" value="6.6" /></label>
           <label>Preload scatter ± (%)<input name="gam" type="number" min="0" max="80" step="any" placeholder="your value" autocomplete="off" /></label>
+          <label>Preload loss (%)<input name="loss" type="number" min="0" max="50" step="any" value="0" /></label>
         </div>
-        <p class="hint">Running torque and breakaway come from the locking feature's part standard, measured at installation. Preload scatter for your tightening method comes from your programme's standard.</p>
+        <p class="hint">Running torque and breakaway come from the locking feature's part standard, measured at installation. Preload scatter for your tightening method comes from your programme's standard. Preload loss is embedding, relaxation and temperature, from <a href="../bolted-joints/">Bolted joints</a>.</p>
       </fieldset>
       <fieldset>
         <legend>Loads per bolt</legend>
@@ -109,18 +110,28 @@ import { FEATURES } from '../lib/locking';
       const say = () => (root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, x]) => `<li class="${c}">${x}</li>`).join(''));
       const t = THREADS.find((x) => x.name === field('th').value)!;
       const dw = num('dw'), dh = num('dh'), mut = num('mut'), muh = num('muh');
-      if (![dw, dh, mut, muh, num('tmin'), num('tmax')].every((v) => v > 0) || dw <= t.d || num('tmax') < num('tmin')) {
-        notes.push(['bad', 'Fill in the torque range, friction and bearing face (larger than the thread).']); say(); return;
+      // invalid input: no stale numbers, no colours, no chart
+      const clear = (keep: string[] = []) => {
+        for (const k of ['pre', 'eff', 'cap', 'slip', 'hold', 'feat']) if (!keep.includes(k)) r(k).textContent = '—';
+        cls('slip', ''); cls('feat', '');
+        root.querySelector<SVGSVGElement>('[data-chart]')!.replaceChildren();
+        last = null;
+      };
+      if (![dw, dh, mut, muh, num('mui'), num('tmin'), num('tmax')].every((v) => v > 0) || dw <= t.d || num('tmax') < num('tmin')) {
+        notes.push(['bad', 'Fill in the torque range, friction (thread, head and interface) and bearing face (larger than the thread).']); clear(); say(); return;
       }
       const above = checked('above'), run = Math.max(0, num('run') || 0), brk = Math.max(0, num('brk') || 0);
       const eff = effectiveTorque(num('tmin') * 1000, num('tmax') * 1000, above, run * 1000, brk * 1000);
       r('eff').innerHTML = `${f(eff.min / 1000, 1)}–${f(eff.max / 1000, 1)} N·m <small>${above ? 'specified above running torque' : `running torque ${f(run, 1)} N·m comes off the minimum`}</small>`;
-      if (eff.min <= 0) { notes.push(['bad', 'The running torque uses up all of the minimum torque: no preload is guaranteed.']); say(); return; }
+      if (eff.min <= 0) { notes.push(['bad', 'The running torque uses up all of the minimum torque: no preload is guaranteed.']); clear(['eff']); say(); return; }
 
       const P = (T: number) => torquePreload(T, t, mut, muh, dw, dh).F;
       const gamRaw = field('gam').value.trim(), gam = gamRaw === '' ? null : Math.min(0.8, Math.max(0, +gamRaw / 100));
-      const Fnom = P((eff.min + eff.max) / 2), Fmin = P(eff.min) * (1 - (gam ?? 0)), Fmax = P(eff.max) * (1 + (gam ?? 0));
-      r('pre').innerHTML = `${f(Fnom / 1000, 2)} kN <small>${gam === null ? 'nominal: enter the scatter for the range' : `${f(Fmin / 1000, 2)}–${f(Fmax / 1000, 2)} kN with scatter`}</small>`;
+      // embedding, relaxation and temperature come off the minimum preload (Bolted joints)
+      const loss = Math.min(0.5, Math.max(0, num('loss') || 0) / 100);
+      const Fnom = P((eff.min + eff.max) / 2), Fmin = P(eff.min) * (1 - (gam ?? 0)) * (1 - loss), Fmax = P(eff.max) * (1 + (gam ?? 0));
+      const lossTxt = loss > 0 ? ` and ${f(100 * loss, 0)}% loss` : '';
+      r('pre').innerHTML = `${f(Fnom / 1000, 2)} kN <small>${gam === null ? `nominal: enter the scatter for the range${loss > 0 ? ` (minimum after ${f(100 * loss, 0)}% loss ${f(P(eff.min) * (1 - loss) / 1000, 2)} kN)` : ''}` : `${f(Fmin / 1000, 2)}–${f(Fmax / 1000, 2)} kN with scatter${lossTxt}`}</small>`;
 
       // slip
       const phi = Math.min(1, Math.max(0, num('phi') || 0)), clamp = Fmin - (1 - phi) * Math.max(0, num('pa') || 0);
@@ -130,6 +141,7 @@ import { FEATURES } from '../lib/locking';
       const fs = readFactor(field('fs').value);
       const ms = gam === null ? null : slipMargin(Math.max(0, clamp), mui, q, FQ, fs);
       if (ms === null) { r('slip').innerHTML = FQ > 0 ? '<small>needs your factor and scatter</small>' : '<small>no sideways load</small>'; cls('slip', ''); }
+      else if (!Number.isFinite(ms)) { r('slip').innerHTML = '— <small>enter the interface friction</small>'; cls('slip', ''); }
       else { r('slip').innerHTML = `${sgn(ms)} <small>against ${f((fs ?? 1) * FQ, 0)} N factored</small>`; cls('slip', ms < 0 ? 'bad' : 'ok'); }
       const missing = [gam === null && 'preload scatter', FQ > 0 && fs === null && 'slip factor'].filter(Boolean) as string[];
       if (missing.length) notes.push(['warn', awaitingMessage(missing, 'the slip margin')]);

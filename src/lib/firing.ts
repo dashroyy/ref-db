@@ -33,6 +33,7 @@ export interface SyntheticInputs {
 export function syntheticFiring(s: SyntheticInputs) {
   const r0 = s.a * s.p0 ** s.n, tb0 = s.web / r0;
   const e = erodingThroat({ pc: s.p0, dt: s.d0, eps: s.eps, g: s.g, pa: s.pa, thetaDeg: s.thetaDeg, n: s.n, tb0, e0: s.erosion, steps: 400 });
+  if (!e.ok) throw new Error(e.why);
   const tIg = 0.12, tau = 0.42, tTail = 3.2, rate = s.rate ?? 100, noise = s.noise ?? 0.003, rnd = rng(s.seed ?? 7);
   const main = (tt: number) => { // pressure and throat diameter during the main burn, by interpolation in time
     const tr = e.trace;

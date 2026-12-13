@@ -154,7 +154,7 @@ is too high, and a plasticity correction is necessary. The calculator tells you 
 ## Worked example: the 300 mm case, unpressurised
 
 This is the D6AC case from [case sizing](../../motor/case-sizing/#worked-example): 300 mm internal diameter, 1.377 mm
-wall, and 1000 mm of cylinder between the domes that hold it round. $E = 205$ GPa, $\nu = 0.29$ (from the [material library](../../materials/selection/)) and the
+wall, and 1000 mm of cylinder between two hemispherical domes. $E = 205$ GPa, $\nu = 0.29$ (from the [material library](../../materials/selection/)) and the
 yield is 1450 MPa. The mean radius is $r = 150 + 1.377/2 = 150.69$ mm.
 
 1. **Slenderness.** $r/t = 150.69 / 1.377 = 109.4$.
@@ -168,19 +168,26 @@ yield is 1450 MPa. The mean radius is $r = 150 + 1.377/2 = 150.69$ mm.
 6. **Flight loads.** Assume 20 kN axial and 3 kN·m bending (from [Load paths & joints](../../joints/load-paths/)):
    $R = 20/836 + 3/72.1 = 0.024 + 0.042 = 0.066$. The loads could increase by 15 times before the case buckles.
 7. **Empty case with a vacuum inside,** for example for a vacuum leak check before the propellant is loaded. There is
-   one atmosphere outside, 0.101 MPa. $Z = \frac{1000^2}{150.69 \times 1.377}\sqrt{0.916} = 4612$ (moderate length), so
-   $p_\text{cl} = 0.225$ MPa. With the 0.56 correlation factor, $p_\text{allow} = 0.126$ MPa. Thus
-   $R_p = 0.101 / 0.126 = 0.80$. The pressure on the closures adds 7.2 kN of axial load ($R_a = 0.009$). The total is
-   0.81. The loads could increase only **1.24 times** before the case buckles.
+   one atmosphere outside, 0.101 MPa. The domes hold the cylinder round, but they are not rigid. ASME VIII-1 UG-28
+   puts the line of support at one third of the depth of each dome, so the design length is
+   $L = 1000 + 2 \times 150/3 = 1100$ mm. $Z = \frac{1100^2}{150.69 \times 1.377}\sqrt{0.916} = 5581$ (moderate
+   length), so $p_\text{cl} = 0.205$ MPa. With the 0.56 correlation factor, $p_\text{allow} = 0.115$ MPa. Thus
+   $R_p = 0.101 / 0.115 = 0.88$. The pressure on the closures adds 7.2 kN of axial load ($R_a = 0.009$). The total is
+   0.89. The loads could increase only **1.13 times** before the case buckles. With the cylinder length of 1000 mm
+   alone, the reserve would be 1.24: 9% too high.
 
-The case that holds 12.5 MPa from inside has a reserve of only 1.24 against 0.1 MPa from outside. If this passes
-depends on the buckling factor of safety of your programme. Any factor above 1.24 fails. The solutions, in the
+The case that holds 12.5 MPa from inside has a reserve of only 1.13 against 0.1 MPa from outside. If this passes
+depends on the buckling factor of safety of your programme. Any factor above 1.13 fails. The solutions, in the
 calculator:
 
 - **Vent the case.** Never put a vacuum in, or seal and cool, a thin empty case before you check this load case.
-- **Add a ring at mid-length.** $L = 500$ mm doubles the buckling pressure: the reserve becomes 2.45.
-- **Make the wall 10% thicker.** The buckling pressure increases by 27%, and the reserve becomes 1.57. But this adds
+- **Add a ring at mid-length.** Each bay is then 500 mm of cylinder plus one third of a dome depth, $L = 550$ mm.
+  This doubles the buckling pressure, and the reserve becomes 2.23.
+- **Make the wall 10% thicker.** The buckling pressure increases by 27%, and the reserve becomes 1.43. But this adds
   mass everywhere.
+
+When you enter your factor of safety, the calculator also gives the least wall and the longest unsupported length
+for a margin of zero. Each one holds all the other inputs. The longest length is the ring spacing that you need.
 
 ## Where this stops
 

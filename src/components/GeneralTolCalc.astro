@@ -33,6 +33,7 @@ import { LIN_CLASSES, GEO_CLASSES } from '../lib/generaltol';
   <div class="calc-foot">
     ISO 2768-1 tables 1 to 3 (linear dimensions, broken edges, angles) and ISO 2768-2 tables 1 to 4 (straightness and
     flatness, perpendicularity, symmetry, circular runout). The column of the size and the row of the class are marked.
+    The ISO 286-1 grade nearest to the linear band is shown for sizes to 500 mm.
   </div>
 </div>
 
@@ -57,7 +58,7 @@ import { LIN_CLASSES, GEO_CLASSES } from '../lib/generaltol';
 </style>
 
 <script>
-  import { LINEAR, EDGES, ANGULAR, FLATNESS, PERPENDICULARITY, SYMMETRY, RUNOUT, lookup, dms, note, type LinClass, type GeoClass } from '../lib/generaltol';
+  import { LINEAR, EDGES, ANGULAR, FLATNESS, PERPENDICULARITY, SYMMETRY, RUNOUT, lookup, dms, note, equivalentIT, type LinClass, type GeoClass } from '../lib/generaltol';
 
   type Row = { dt: string; dd: string; cls?: string; primary?: boolean };
   const pm = (v: number | null) => (v === null ? '—' : `± ${v}`);
@@ -85,11 +86,16 @@ import { LIN_CLASSES, GEO_CLASSES } from '../lib/generaltol';
       root.querySelector('[data-note]')!.textContent = n;
       const rows: Row[] = [], notes: [string, string][] = [];
       if (!(d > 0)) {
-        root.querySelector('[data-out]')!.innerHTML = '<div class="readout bad"><dt>Size</dt><dd>Enter a size above zero.</dd></div>';
+        root.querySelector('[data-out]')!.innerHTML = '<div class="readout bad"><dt>Size</dt><dd>Enter a size above zero in Nominal size or length.</dd></div>';
+        root.querySelector('[data-notes]')!.innerHTML = '';
+        root.querySelector('[data-tables]')!.innerHTML = '';
         return;
       }
-      const l = lookup(d, lin, geo);
+      const l = lookup(d, lin, geo), it = equivalentIT(d, lin);
       rows.push({ dt: 'Linear dimension', dd: `${pm(l.linear.value)} mm <small>${l.linear.value === null ? (d < 0.5 ? 'below 0.5 mm: give the tolerance next to the dimension' : `no value in class ${lin} for this size`) : `class ${lin}, ${l.linear.range} mm`}</small>`, primary: true, cls: l.linear.value === null ? 'warn' : '' });
+      // grades step by about 1.6, so a band more than √1.6 × IT16 is coarser than every grade in the table
+      const coarse = it !== null && it.grade === 16 && it.band > Math.sqrt(1.6) * it.it;
+      if (l.linear.value !== null) rows.push({ dt: 'Same band as', dd: !it ? '— <small>the ISO 286 table here stops at 500 mm</small>' : coarse ? `coarser than IT16 <small>the band is ${it.band} µm; IT16 is ${it.it} µm at this size (ISO 286-1).</small>` : `IT${it.grade} <small>the band is ${it.band} µm; IT${it.grade} is ${it.it} µm at this size (ISO 286-1, nearest grade). A fit finer than this needs its own tolerance.</small>` });
       rows.push({ dt: 'Broken edge', dd: `${pm(l.edge.value)} mm <small>external radius or chamfer height, ${l.edge.range || 'below 0.5'} mm</small>` });
       rows.push({ dt: 'Angle', dd: `${l.angular.value === null ? '—' : `± ${dms(l.angular.value)}`} <small>shorter side ${l.angular.range} mm · ${l.angular.value === null ? '' : `${(Math.tan((l.angular.value / 60) * Math.PI / 180) * 100).toFixed(2)} mm per 100 mm`}</small>` });
       if (geo) {
@@ -100,7 +106,8 @@ import { LIN_CLASSES, GEO_CLASSES } from '../lib/generaltol';
         notes.push(['', 'Part 2 does not give roundness or cylindricity: the size tolerance limits them. Parallelism is the larger of the size tolerance and the straightness or flatness value.']);
         notes.push(['warn', 'ISO 22081 replaced ISO 2768-2. Many drawings and organisations still use ISO 2768. Check which standard your programme uses before you put the note in the title block.']);
       } else notes.push(['', 'With no geometric class, part 2 does not apply. Form and orientation are then limited only by the size tolerances and the envelope, if it applies.']);
-      if (env) notes.push(['', 'The -E suffix applies the envelope requirement (Ⓔ) to all single features of size: perfect form at maximum material. ISO 8015 does not apply it by default.']);
+      if (env && geo) notes.push(['', 'The -E suffix applies the envelope requirement (Ⓔ) to all single features of size: perfect form at maximum material. ISO 8015 does not apply it by default.']);
+      if (env && !geo) notes.push(['warn', 'The -E suffix follows the part 2 class, so the note above has no -E. Select H, K or L. Or put Ⓔ on each feature of size, or write the general note “Linear size ISO 14405 Ⓔ”.']);
       notes.push(['', 'A general tolerance is for dimensions where the function accepts it. Give each functional dimension its own tolerance, and make sure the shop can hold the general class on all the others.']);
       root.querySelector('[data-out]')!.innerHTML = rows.map((r) => `<div class="readout${r.primary ? ' primary' : ''}${r.cls ? ` ${r.cls}` : ''}"><dt>${r.dt}</dt><dd>${r.dd}</dd></div>`).join('');
       root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');

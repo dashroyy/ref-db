@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalCdf, normalQuantile, noncentralTCdf, toleranceFactor, kAApprox, kBApprox, sampleStats, basisValues, retention } from '../src/lib/allowables.ts';
+import { normalCdf, normalQuantile, noncentralTCdf, toleranceFactor, kAApprox, kBApprox, sampleStats, basisValues, retention, tQuantile, maxNormedResidual, andersonDarling } from '../src/lib/allowables.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -55,4 +55,40 @@ test('retention curves interpolate and refuse to extrapolate', () => {
   close(retention('al', 125), 0.79, 1e-12);
   close(retention('steel', 20), 1, 1e-12);
   assert.ok(Number.isNaN(retention('al', 400)));
+});
+
+// the calculator's default data: 20 coupon results, MPa
+const COUPONS = [471, 458, 463, 449, 467, 455, 476, 452, 461, 444, 468, 459, 457, 472, 450, 464, 446, 462, 456, 469];
+
+test('Student t quantiles', () => {
+  close(tQuantile(0.975, 10), 2.228, 0.002); // published tables
+  close(tQuantile(0.975, 30), 2.042, 0.002);
+});
+
+test('maximum normed residual: critical values and an outlier (CMH-17, two-sided α = 0.05)', () => {
+  // the published table (CMH-17 Vol 1 and ASTM E178): n 10 2.290, 20 2.709, 30 2.908, 50 3.128
+  const spread = (n: number) => Array.from({ length: n }, (_, i) => normalQuantile((i + 0.5) / n));
+  for (const [n, C] of [[10, 2.29], [20, 2.709], [30, 2.908], [50, 3.128]] as const) close(maxNormedResidual(spread(n)).critical, C, 0.002, `n = ${n}`);
+  const r = maxNormedResidual(COUPONS);
+  close(r.mnr, 1.7845, 1e-3); assert.equal(r.outlier, false);
+  const bad = maxNormedResidual([...COUPONS.slice(0, 19), 400]);
+  assert.equal(bad.outlier, true); assert.equal(bad.value, 400);
+});
+
+test('Anderson–Darling: the coupons pass, an exponential sample fails', () => {
+  // independent evaluation of AD and the CMH-17 observed significance level
+  const ad = (xs: number[]) => {
+    const n = xs.length, m = xs.reduce((a, b) => a + b, 0) / n, s = Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1));
+    const F = [...xs].sort((a, b) => a - b).map((x) => normalCdf((x - m) / s));
+    let sum = 0;
+    for (let i = 1; i <= n; i++) sum += (2 * i - 1) * (Math.log(F[i - 1]) + Math.log(1 - F[n - i]));
+    const A = -n - sum / n, As = (1 + 4 / n - 25 / (n * n)) * A;
+    return { A, osl: 1 / (1 + Math.exp(-0.48 + 0.78 * Math.log(As) + 4.58 * As)) };
+  };
+  const r = andersonDarling(COUPONS), ref = ad(COUPONS);
+  close(r.ad, ref.A, 1e-9); close(r.osl, ref.osl, 1e-9);
+  close(r.osl, 0.797, 0.002); assert.equal(r.normal, true);
+  const expo = Array.from({ length: 20 }, (_, i) => -Math.log(1 - (i + 0.5) / 20));
+  const e = andersonDarling(expo);
+  assert.ok(e.osl < 0.05, `OSL ${e.osl}`); assert.equal(e.normal, false);
 });

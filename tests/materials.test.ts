@@ -77,10 +77,35 @@ test('solver cards: content, plastic table and missing values', () => {
 test('domain notes: each names a library material and one of the four domains', () => {
   const names = new Set(MATERIALS.map((m) => m.name));
   const entries = Object.entries(domains.materials as Record<string, [string, string]>);
-  assert.ok(entries.length >= 51);
+  assert.ok(entries.length >= 50); // 50 after the duplicate iridium-coated rhenium entry was removed
   for (const [n, [d, note]] of entries) {
     assert.ok(names.has(n), `${n}: not in the material library`);
     assert.ok(d in domains.domains, `${n}: unknown domain ${d}`);
     assert.ok(note.length > 20 && !note.includes('—'), `${n}: note`);
   }
+});
+
+test('audited entries: published Poisson ratio, specific heat, density and strength', () => {
+  const m = (k: string) => material(k)!;
+  // Materion S-200F and AlBeMet AM162 datasheets
+  assert.equal(m('beryllium-s-200f').nu, 0.03); assert.equal(m('beryllium-s-200f').cp, 1925);
+  assert.equal(m('albemet-am162-al-62be').nu, 0.17); assert.equal(m('albemet-am162-al-62be').cp, 1465);
+  // supplier datasheets (High Temp Metals, Allegheny Ludlum, Special Metals copies)
+  assert.equal(m('invar-36-feni36').cp, 515); assert.equal(m('invar-36-feni36').k, 10.5);
+  assert.equal(m('kovar-feni29co17').nu, 0.317); assert.equal(m('kovar-feni29co17').cp, 460);
+  assert.equal(m('a286-fe-ni-cr').nu, 0.3); assert.equal(m('a286-fe-ni-cr').cp, 461);
+  assert.equal(m('ma956-ods-fecral').rho, 7250); assert.equal(m('ma956-ods-fecral').cp, 469);
+  assert.equal(m('haynes-188-co-base').cp, 403); assert.equal(m('l-605-haynes-25').cp, 385);
+  assert.equal(m('tzm-molybdenum').rho, 10220);
+  assert.equal(m('gamma-tial-ti-48al-2cr-2nb').nu, 0.24);
+  for (const k of ['beryllium-s-200f', 'albemet-am162-al-62be', 'kovar-feni29co17', 'a286-fe-ni-cr']) assert.ok(!m(k).defaults.includes('nu'), `${k}: own nu`);
+  // one rhenium entry, rolled-sheet strength from NASA TM-107043
+  const re = MATERIALS.filter((x) => /rhenium/i.test(x.name));
+  assert.equal(re.length, 1); assert.equal(re[0].Ftu, 943); assert.equal(re[0].Fty, 590);
+  assert.ok(!MATERIALS.some((x) => x.name === 'Iridium-coated rhenium'));
+  // the UD ply is named as a ply, and the case defaults point to the hoop laminate and the aramid-filled EPDM
+  assert.ok(material('carbon-epoxy-ud-ply-fibre-direction'));
+  assert.equal(m(DEFAULTS.cfrpCase).name, 'Carbon/epoxy, filament-wound case (hoop)');
+  assert.equal(m(DEFAULTS.epdm).name, 'EPDM insulation (aramid filled)');
+  assert.equal(MATERIALS.filter((x) => x.name === 'EPDM insulation').length, 0);
 });

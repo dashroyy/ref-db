@@ -24,6 +24,17 @@ test('R (BSPT): gauge plane and its tolerances, ISO 7-1', () => {
   near(taperAt(20.955, 16), 19.955, 1e-12);
 });
 
+test('R (BSPT): internal gauge-plane tolerance ±T2/2 follows ISO 7-1 Table 1 by size', () => {
+  // ISO 7-1 Table 1: ±1 1/4 turns for 1/16 to 2, ±1 1/2 turns (3.5 mm) for 2 1/2 and 3
+  for (const s of ['1/16', '1/8', '1/4', '3/8', '1/2', '3/4', '1', '1 1/4', '1 1/2', '2']) assert.equal(rLimits(s)!.t2turns, 1.25, s);
+  for (const s of ['2 1/2', '3']) {
+    const r = rLimits(s)!;
+    assert.equal(r.t2turns, 1.5, s);
+    near(r.t2, 3.5, 0.05); // 1.5 × 2.309 = 3.46 mm against the published 3.5 mm
+  }
+  near(rLimits('2')!.t2, 2.9, 0.05); // published ±2.9 mm
+});
+
 test('NPT: ASME B1.20.1 formulas reproduce the published E1 and L2', () => {
   near(nptLimits('1/8')!.inch.E1, 0.3736, 0.00005);
   near(nptLimits('1/4')!.inch.E1, 0.49163, 0.00002);

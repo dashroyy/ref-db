@@ -124,3 +124,28 @@ test('the contraction table on the page', () => {
   const rows: [string, number, number][] = [['aus', 0.280, 0.300], ['al', 0.389, 0.415], ['cu', 0.304, 0.325], ['in718', 0.224, 0.239], ['fe', 0.191, 0.210], ['ti64', 0.162, 0.174], ['invar', 0.040, 0.040], ['ptfe', 1.940, 2.115], ['g10w', 0.210, 0.238]];
   for (const [k, a, b] of rows) { assert.equal(pct(k, 77).toFixed(3), a.toFixed(3), `${k} 77 K`); assert.equal(pct(k, 20).toFixed(3), b.toFixed(3), `${k} 20 K`); }
 });
+
+// The Contraction tab compares a constant room-temperature α with the curve. For Invar 36 the library α (1.2 µm/m·K)
+// gives 1.2e-6 × 202.8 K = 0.0243% at 90.2 K against 0.0382% from the curve: too little, not too much. The tool used to
+// print "−36% too much". (1 − 0.0243/0.0382) = 36% too little.
+test('a constant α under-predicts Invar: the tool must say "too little"', () => {
+  const inv = material('Invar 36 (FeNi36)')!;
+  const naive = naiveContraction(inv.alpha!, 90.2), real = materialContraction(inv, 90.2)!.value;
+  assert.ok(naive < real, 'too little');
+  near(Math.round((1 - naive / real) * 100), 36, 0.5);
+  assert.ok(naiveContraction(inv.alpha!, 4) < materialContraction(inv, 4)!.value, 'and at the cold end');
+});
+
+// Fit tab, worked example: the H7/p6 fit (1 to 42 µm at 20 °C) tightens by 42.5 µm at 90.2 K, to 43.5 to 84.5 µm.
+// Lamé, by hand: p = δ / [d/Eo·((D² + d²)/(D² − d²) + νo) + d/Ei·((d² + di²)/(d² − di²) − νi)], with d 40, D 60, di 30,
+// Eo 69 GPa, Ei 193 GPa. The pressure is linear in δ, so the smallest interference gives 35.53 × 43.5/84.5 = 18.29 MPa.
+test('worked example fit: contact pressure 18.3 MPa at the smallest cold interference, 35.5 MPa at the largest', async () => {
+  const { fitPressure } = await import('../src/lib/expansion.ts');
+  const ss = material('stainless-316l')!, al = material('al-6061-t6')!;
+  const s = fitShift(40, materialContraction(ss, 90.2)!.value, materialContraction(al, 90.2)!.value) * 1000;
+  const g = { d: 40, D: 60, di: 30, Eo: al.E!, nuo: al.nu!, Ei: ss.E!, nui: ss.nu! };
+  const hand = (dl: number) => dl / ((40 / al.E!) * ((3600 + 1600) / (3600 - 1600) + al.nu!) + (40 / ss.E!) * ((1600 + 900) / (1600 - 900) - ss.nu!));
+  near(fitPressure((42 + s) / 1000, g), 35.5, 0.1);
+  near(fitPressure((1 + s) / 1000, g), hand((1 + s) / 1000), 1e-9);
+  near(fitPressure((1 + s) / 1000, g), 18.3, 0.05);
+});

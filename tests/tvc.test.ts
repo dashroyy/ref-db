@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compressionModulus, blowOff, padStiffness, bearingGeometry, bearing, torqueBudget, authority } from '../src/lib/tvc.ts';
+import { compressionModulus, blowOff, padStiffness, bearingGeometry, bearing, torqueBudget, authority, padsForStrain } from '../src/lib/tvc.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const RAD = Math.PI / 180;
@@ -106,4 +106,29 @@ test('steering authority and the trim for misalignment', () => {
   close(a.trim, Math.asin(1.45 / 700) / RAD, 1e-12); close(a.trim, 0.1187, 1e-4);
   close(a.disturb, 31.5 * 1.45, 1e-9, 'N·m');
   assert.ok(Number.isNaN(authority({ F: 1, delta: 5, L: 10, dm: 20, ycg: 0 }).trim), 'an offset beyond the lever arm');
+});
+
+test('more than one pad needs shims: a zero shim thickness is not a valid stack', () => {
+  // n 12, te 1.4, ts 0 used to keep S 12.1 per pad and gave a passing strain; without shims it is one 16.8 mm layer
+  assert.equal(bearingGeometry({ ...FIRST, ts: 0 }).valid, false);
+  assert.equal(bearingGeometry({ ...SECOND, ts: 0 }).valid, false);
+  const one = { ...FIRST, n: 1, te: 16.8, ts: 0 };
+  assert.equal(bearingGeometry(one).valid, true, 'one pad of the full rubber thickness');
+  const b = bearing(one, LOAD);
+  // one thick layer: low shape factor, large bulge strain, as the verifier found (S 1.07, strain 12.1)
+  close(b.pads[0].S, 1.07, 0.01); close(b.gamma, 12.1, 0.05);
+  close(b.pads[0].gammaC, (1.5 * b.pads[0].S * b.pads[0].sigma) / (0.6 * (1 + b.pads[0].S ** 2)), 1e-9, 'Gent bulge strain');
+});
+
+test('pads for the allowable: the fewest pads of the same rubber thickness', () => {
+  const need = padsForStrain(FIRST, LOAD, 3.0)!;
+  assert.ok(need);
+  assert.equal(need.n, 15);
+  close(need.te, 16.8 / 15, 1e-12);
+  assert.ok(need.gamma <= 3.0);
+  assert.ok(bearing({ ...FIRST, n: 14, te: 16.8 / 14 }, LOAD).gamma > 3.0, '14 pads do not meet it');
+  // the first try already meets a looser allowable
+  assert.ok(padsForStrain(FIRST, LOAD, 3.4)!.n <= 12);
+  // the rotation strain alone is about 0.9: an allowable below it cannot be met by thinner pads
+  assert.equal(padsForStrain(FIRST, LOAD, 0.8), null);
 });

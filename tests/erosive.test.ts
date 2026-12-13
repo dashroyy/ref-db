@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   gammaFn, rt0, areaRatio, subsonicMach, constantPort, aftFlux, phi, machOfPhi, mukundaPaul, thresholdFlux,
-  lenoirRobillard, lrAlpha, portFlow, section, gradientLoad, burn1D, MUKUNDA_PAUL, type Cell,
+  lenoirRobillard, lrAlpha, portFlow, section, gradientLoad, burn1D, taperedBurnBack, MUKUNDA_PAUL, type Cell,
 } from '../src/lib/erosive.ts';
 import { equilibriumPressure } from '../src/lib/ballistics.ts';
 import { burnBack, throatForPeak } from '../src/lib/grain.ts';
@@ -137,4 +137,30 @@ test('the worked example: the long tube and the star of the grain page', () => {
   close(b.peak.p, 7.94, 0.02, 'the erosive peak at ignition');
   assert.equal(b.peak.t, 0);
   close(b.peak.p / b.peak0.p - 1, 0.134, 0.005, 'the allowance for the MEOP build-up');
+});
+
+test('a port that opens toward the nozzle end (taper)', () => {
+  const base = { od: 150, length: 1800, port: { kind: 'circular', d: 80 } as const, prop: PROP, gas: GAS, law: MUKUNDA_PAUL, throatD: 58 };
+  const N = 48;
+  // a taper of zero is the prismatic grain
+  const flat = burn1D(base), zero = burn1D({ ...base, y0: new Array(N).fill(0) });
+  close(zero.peak.p, flat.peak.p, 1e-12); close(zero.touch.aft, flat.touch.aft, 1e-12); close(zero.propMass, flat.propMass, 1e-9);
+  // 80 mm at the head end to 100 mm at the nozzle end: each cell starts at y0 = (d_j − 80)/2
+  const y0 = Array.from({ length: N }, (_, j) => (20 * j) / (N - 1) / 2);
+  const sec = section(150, 1800, { kind: 'circular', d: 80 });
+  const bb = taperedBurnBack(sec, y0, 1800);
+  // by hand for a round port: the mean perimeter is 2π(a0 + mean y0), the mean port area the mean of π(a0 + y0)²
+  const yBar = y0.reduce((a, v) => a + v, 0) / N, aBar = y0.reduce((a, v) => a + Math.PI * (40 + v) ** 2, 0) / N;
+  close(bb.steps[0].burnArea, 2 * Math.PI * (40 + yBar) * 1800, 1e-6 * bb.steps[0].burnArea);
+  close(bb.propVolume / ((Math.PI * 75 * 75 - aBar) * 1800), 1, 1e-5, 'the section table interpolates the area');
+  close(bb.web, 35 - 10, 1e-9, 'the nozzle end reaches the case after 25 mm of web');
+  const t = burn1D({ ...base, y0 });
+  assert.ok(t.ok);
+  close(t.mass / t.propMass, 1, 0.005, 'the nozzle passes all the propellant of the tapered grain');
+  close(t.propMass, (bb.propVolume * 1770) / 1e9, 1e-9);
+  assert.ok(t.propMass < flat.propMass, 'the taper removes propellant');
+  assert.ok(t.peak.p < flat.peak.p, 'a larger port at the nozzle end lowers the erosive peak');
+  assert.ok(t.touch.aft < flat.touch.aft, 'and the nozzle end reaches the case sooner, with less web there');
+  // a starting web at or past the web is refused
+  assert.equal(burn1D({ ...base, y0: new Array(N).fill(35) }).ok, false);
 });

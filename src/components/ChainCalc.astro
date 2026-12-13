@@ -42,6 +42,12 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
                 <option value="0.7">0.70 no radiography</option>
               </select>
             </label>
+            <label>Stiffening ring
+              <select name="ring">
+                <option value="" selected>none</option>
+                <option value="1">one, at mid-length</option>
+              </select>
+            </label>
           </div>
           <p class="hint" data-matnote></p>
         </fieldset>
@@ -101,7 +107,8 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
   </div>
   <div class="calc-foot">
     Each step calls the function of its zone's tool: MEOP build-up, Lamé case sizing, the case-bonded grain screen, the
-    1-D insulation transient, the rocket equation, SP-8007 buckling, Newman–Raju crack growth to breakthrough, the proof
+    1-D insulation transient, the rocket equation, SP-8007 buckling over the ASME VIII-1 UG-28 design length (the cylinder
+    plus 1/3 of each dome depth, or half of it with a ring at mid-length), Newman–Raju crack growth to breakthrough, the proof
     flaw screen, NDT against the critical flaw, the bolted-joint diagram and equivalent cycles for the duty. Values that
     come from the other worked examples (the insulation exposure, the closure, the events of the life) are fixed and
     named in each step. Screening values throughout: each step has the limits of its zone page.
@@ -234,6 +241,7 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
       if (!(pn > 0)) return 'Enter the nominal peak pressure.';
       if (!(n >= 0 && n < 0.9)) return 'The pressure exponent must be between 0 and 0.9.';
       if (!(num('tc') < num('th'))) return 'The coldest firing temperature must be below the hottest.';
+      if (field('tsf').value.trim() === '' || !Number.isFinite(num('tsf'))) return 'Enter the stress-free temperature of the grain.';
       const ret = num('ret');
       const gam = field('gam').value.trim() === '' ? null : Math.min(80, Math.max(0, num('gam'))) / 100;
       const f: Factors = {
@@ -241,7 +249,7 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
         scatter: gam !== null && Number.isFinite(gam) ? gam : null, sep: factorOf('sep'),
       };
       return {
-        mat, idMm: id, lengthMm: L, boreMm: bore, weldEff: +field('e').value,
+        mat, idMm: id, lengthMm: L, boreMm: bore, weldEff: +field('e').value, ring: field('ring').value === '1',
         prop: PROPELLANT_CLASSES.find((p) => p.key === field('prop').value) ?? PROPELLANT_CLASSES[0],
         pNom: pn, n, sigmaP: (num('sp') || 0) / 100, rateVar: (num('vr') || 0) / 100, abVar: (num('va') || 0) / 100, atVar: (num('vt') || 0) / 100,
         tCold: num('tc'), tHot: num('th'), tSf: num('tsf'), retained: Math.min(1, Math.max(0.01, (Number.isFinite(ret) ? ret : 100) / 100)), f,
@@ -283,13 +291,14 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
           if (!d) return { kv: [['Events', 'proof, 4 leak checks, 1 firing']], say: 'Each event is a cycle from zero to its pressure. Written as cycles at MEOP with the slope m = 3 of a weld, they add up to one number.' };
           return {
             kv: [
-              ['MEOP cycles, whole life', `${fx(d.all, 2)} <small>m = ${EXAMPLE.slope}</small>`],
+              ['MEOP cycles, whole life', `${fx(d.all, 2)} <small>weld S-N, m = ${EXAMPLE.slope}</small>`],
               ['Proof test share', `${fx(d.proofShare * 100, 0)}%`],
               ['After the proof test', fx(d.after, 2)],
-              ['Life to show, from NDT', d.reqAll === null ? '—' : `${fx(d.reqAll, 1)} <small>cycles</small>`],
-              ['Life to show, after proof', d.reqAfter === null ? '—' : `${fx(d.reqAfter, 1)} <small>cycles</small>`],
+              ['Crack growth, Paris m', `${fx(d.allP, 2)} · ${fx(d.afterP, 2)} <small>whole life · after proof, m = ${fx(d.mP, 2)}</small>`],
+              ['Life to show, from NDT', d.reqAll === null ? '—' : `${fx(d.reqAll, 2)} <small>cycles</small>`],
+              ['Life to show, after proof', d.reqAfter === null ? '—' : `${fx(d.reqAfter, 2)} <small>cycles</small>`],
             ],
-            say: `The proof test is the largest cycle in the life: ${fx(d.proofShare * 100, 0)}% of the damage. A flaw that inspection misses must survive it. A flaw that the proof test leaves must survive only the events after it.`,
+            say: `The proof test is the largest cycle in the life: ${fx(d.proofShare * 100, 0)}% of the weld damage. A flaw that inspection misses must survive it. A flaw that the proof test leaves must survive only the events after it. Crack growth goes as Δσ<sup>m</sup> with the Paris exponent of the alloy, so the life to show for the fracture steps (${number('proof')}, ${number('ndt')}) is counted with m = ${fx(d.mP, 2)}.`,
           };
         }
         case 'material': {
@@ -386,17 +395,20 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
           return {
             kv: [
               ['<span class="lc">r / t</span>', fx(b.rt, 0)],
+              [b.ring ? 'Bay length' : 'Design length', `${fx(b.length, 0)} <small>mm, ${b.ring ? 'half the cylinder' : 'the cylinder'} + 1/3 of the dome depth${b.ring ? '' : ' at each end'} (ASME VIII-1 UG-28)</small>`],
               ['Allowable outside pressure', `${fx(b.pressure.allow, 3)} <small>MPa, γ ${EXAMPLE.gammaP}</small>`],
               ['Reserve', `${fx(b.reserve, 2)} <small>pressure and the load on the closures</small>`],
               ['MS', sg(b.ms), msCls(b.ms)],
             ],
-            say: b.ms !== null && b.ms < 0
+            say: (b.ms !== null && b.ms < 0
               ? `A vacuum leak check puts ${EXAMPLE.vacuum} MPa on the outside of the empty case. The case that holds ${fx(cs!.pBurst, 1)} MPa from inside does not hold one atmosphere from outside. Vent it, support it on a mandrel, or add a ring.`
-              : `A vacuum leak check puts ${EXAMPLE.vacuum} MPa on the outside of the empty case. A thin case is strong under internal pressure and weak under external pressure.`,
+              : `A vacuum leak check puts ${EXAMPLE.vacuum} MPa on the outside of the empty case. A thin case is strong under internal pressure and weak under external pressure.`)
+              + (b.ring ? ' The ring must be stiff enough to keep the case round (ASME VIII-1 UG-29). This tool does not size the ring, and its mass is not in the mass step.' : ''),
           };
         }
         case 'lbb': {
           if (c.yields) return { kv: [['Hoop stress', `${fx((c.meop.value * (i.idMm / 2 + cs!.t / 2)) / cs!.t, 0)} MPa`, 'bad']], say: 'The hoop stress at MEOP is above yield.' };
+          if (c.thinWall) return { kv: [['Wall', `${fx(cs!.t, 3)} mm`, 'warn']], say: `The wall is thinner than the ${EXAMPLE.lbbA0} mm starting flaw, so there is no leak-before-break case to show. The proof test (step ${number('proof')}) and NDT (step ${number('ndt')}) carry the fracture case.` };
           const l = c.lbb;
           if (!l) return { kv: [] };
           const word = l.outcome === 'leak' ? 'Leaks first' : l.outcome === 'runs' ? 'Runs along the wall' : 'Bursts at breakthrough';
@@ -642,8 +654,8 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
       const X = (v: number) => L + (v / xMax) * (W - L - R), Y = (v: number) => H - B - (v / yMax) * (H - T - B);
       let s = '';
       const step = xMax > 40 ? 10 : 5;
-      for (let v = 0; v <= xMax; v += step) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--rd-line)"/><text x="${X(v)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`;
-      for (let v = 0; v <= yMax; v += 0.5) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${fx(v, 1)}</text>`;
+      for (let v = 0, _k = 0; (v <= xMax) && _k < 2000; v += step, _k++) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--rd-line)"/><text x="${X(v)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`;
+      for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += 0.5, _k++) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${fx(v, 1)}</text>`;
       s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${Y(1) - T}" fill="var(--rd-ok)" opacity="0.06"/>`;
       s += `<line x1="${L}" x2="${W - R}" y1="${Y(1)}" y2="${Y(1)}" stroke="var(--rd-ok)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
       s += `<text x="${W - R - 4}" y="${Y(1) - 5}" text-anchor="end" font-size="10" fill="var(--rd-ok)">leaks before it breaks ↑</text>`;
@@ -706,7 +718,7 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
     // The worked example: the 300 mm motor of the page. Its factors are for this example only.
     root.querySelector('[data-load-example]')!.addEventListener('click', () => {
       const v: Record<string, string> = {
-        m: 'd6ac-ams-6431', id: '300', L: '1000', bore: '100', e: '0.9', prop: 'comp', pn: '8.8', tsf: '60', tc: '-40', th: '60',
+        m: 'd6ac-ams-6431', id: '300', L: '1000', bore: '100', e: '0.9', ring: '', prop: 'comp', pn: '8.8', tsf: '60', tc: '-40', th: '60',
         n: '0.35', sp: '0.13', vr: '3', va: '1', vt: '1', ret: '75',
         pf: '1.10', bf: '1.25', gsf: '1.5', isf: '1.5', kf: '1.25', lf: '4', gam: '25', sep: '1.2',
       };

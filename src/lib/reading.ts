@@ -195,7 +195,7 @@ export const SOURCES: Source[] = [
     get: 'NTRS: free.', url: NTRS('SP-8019'),
     what: 'The approach of SP-8007, for cones and for doubly curved shells such as domes.',
     why: 'Read them for the skirts, cones and domes of a motor case.', find: ['SP-8019', 'SP-8032'] },
-  { id: 'peterson', cat: 'struct', kind: 'hdbk', free: false, title: "Peterson's Stress Concentration Factors", who: 'W. D. Pilkey & D. F. Pilkey', pub: '3rd ed., Wiley (2008)',
+  { id: 'peterson', cat: 'struct', kind: 'hdbk', free: false, title: "Peterson's Stress Concentration Factors", who: 'W. D. Pilkey, D. F. Pilkey & Z. Bi', pub: '4th ed., Wiley (2020)',
     get: 'Wiley.',
     what: 'Stress concentration factors for notches, holes, fillets and shoulders, as charts and formulas.',
     why: 'Where a K_t comes from. Check each fillet of a part that carries cyclic load against it.', find: ['Peterson'] },
@@ -553,6 +553,8 @@ export const sourceById = (id: string) => SOURCES.find((s) => s.id === id);
 
 /** A reference-list entry: "who, title, edition and year." */
 export const citation = (s: Source) => `${s.who}, ${s.title}${s.pub ? `, ${s.pub}` : ''}.`.replace(/, \(/, ' (');
+/** The reference to copy: a free source also gets its official address, so the link is not lost when the list is pasted. */
+export const citationToCopy = (s: Source) => `${citation(s)}${s.free && s.url ? ` ${s.url}` : ''}`;
 
 export interface Doc { path: string; title: string; text: string }
 /** The pages whose text cites the source. */

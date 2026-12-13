@@ -40,3 +40,20 @@ test('a steel nut needs little engagement; plating grows the pitch diameter by f
   close(balancedEngagement({ t: M6, Rm: 1040, tauBolt: 624, tauInt: 624 }), 2.89, 0.01);
   close(platingPitchGrowth(0.008), 0.032, 1e-12);
 });
+
+test('shear areas per mm at the 6g/6H limits of ISO 965-2 (thread-limits readout and threads page)', async () => {
+  const { threadSpec, extLimits, intLimits } = await import('../src/lib/threaddb.ts');
+  const s = threadSpec('M10')!, e = extLimits(s, '6g')!, i = intLimits(s, '6H')!;
+  const lim = { dMin: e.dmin, d2Min: e.d2min, D1Max: i.D1max, D2Max: i.D2max };
+  // hand calculation with ISO 965-2 M10 limits: d min 9.732, D2 max 9.206, D1 max 8.676, d2 min 8.862, P 1.5
+  close(internalShearArea(M10, 1, lim), (Math.PI * 9.732 * (0.75 + Math.tan(Math.PI / 6) * (9.732 - 9.206))) / 1.5, 1e-9);
+  close(internalShearArea(M10, 1, lim), 21.48, 0.01);
+  close(externalShearArea(M10, 1, lim), (Math.PI * 8.676 * (0.75 + Math.tan(Math.PI / 6) * (8.862 - 8.676))) / 1.5, 1e-9);
+  close(externalShearArea(M10, 1, lim), 15.58, 0.01);
+  // equal-strength length of the worked example at 6g/6H (M6 into 6061-T6): 9.2 mm against 6.8 mm at basic size
+  const s6 = threadSpec('M6')!, e6 = extLimits(s6, '6g')!, i6 = intLimits(s6, '6H')!;
+  const base = { t: M6, Rm: 1040, tauBolt: 624, tauInt: 186 };
+  close(balancedEngagement({ ...base, lim: { dMin: e6.dmin, d2Min: e6.d2min, D1Max: i6.D1max, D2Max: i6.D2max } }), 9.23, 0.01);
+  // an insert's parent thread stays at basic STI size: the limits do not change its pull-out
+  close(stripping({ ...base, Le: 6, insert: true, lim: { dMin: e6.dmin, d2Min: e6.d2min, D1Max: i6.D1max, D2Max: i6.D2max } }).int, stripping({ ...base, Le: 6, insert: true }).int, 1e-9);
+});

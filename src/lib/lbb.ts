@@ -118,3 +118,18 @@ export function growToBreakthrough(i: LbbInputs) {
     foliasAtCrit: folias(crit.c, i.R, i.t),
   };
 }
+
+/**
+ * The least K_IC that gives leak before break for this case, flaw and growth law: a bisection on K_IC (in log space,
+ * 60 fixed steps) for the change from break (or runs) to leak. NaN for invalid input. Infinity: no toughness up to
+ * kMax gives a leak (plastic collapse limits the through crack, or the stress is above the flow stress).
+ */
+export function minToughnessForLeak(i: Omit<LbbInputs, 'kic'>, kMax = 1000) {
+  if (!(i.sigma > 0 && i.t > 0 && i.R > i.t && i.flow > 0 && i.a0 > 0 && i.a0 < i.t && i.ac0 > 0)) return NaN;
+  const leaks = (kic: number) => growToBreakthrough({ ...i, kic }).outcome === 'leak';
+  if (!leaks(kMax)) return Infinity;
+  let lo = 1, hi = kMax;
+  if (leaks(lo)) return lo;
+  for (let k = 0; k < 60; k++) { const mid = Math.sqrt(lo * hi); if (leaks(mid)) hi = mid; else lo = mid; }
+  return hi;
+}

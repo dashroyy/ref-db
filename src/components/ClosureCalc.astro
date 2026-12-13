@@ -8,7 +8,7 @@ import { MATERIALS, DEFAULTS as D, type Material } from '../lib/materials';
 const FAMILIES = ['steel', 'ss', 'ti', 'al', 'ni'];
 const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0 && m.Fty! > 0)
   .sort((a, b) => b.Ftu! - a.Ftu!)
-  .map((m: Material) => ({ key: m.key, name: m.name, family: m.family, uts: m.Ftu!, yield: m.Fty! }));
+  .map((m: Material) => ({ key: m.key, name: m.name, family: m.family, uts: m.Ftu!, yield: m.Fty!, nu: m.nu ?? 0.3 }));
 const key = (name: string, fallback: string) => metals.find((m) => m.name === name)?.key ?? fallback;
 const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)', D.caseSteel), pin: D.boltSteel, case: D.caseSteel };
 ---
@@ -39,6 +39,16 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
         <label>Case material<MaterialSelect name="cm" list={metals} selected={K.case} /></label>
         <label>Closure material<MaterialSelect name="km" list={metals} selected={K.closure} /></label>
         <p class="hint">The pressure acts inside the seal: the end load is p·πd<sub>s</sub>²/4. The joint ring is the thick part of the case that carries the groove, the holes or the thread.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Closure plate (optional)</legend>
+        <div class="row2">
+          <label>Plate thickness (mm)<input name="tp" type="number" min="0.1" step="any" placeholder="blank = not checked" autocomplete="off" /></label>
+          <label>Plate edge
+            <select name="edge"><option value="ss">Simply supported (conservative)</option><option value="fixed">Clamped</option></select>
+          </label>
+        </div>
+        <p class="hint">A flat plate of the seal diameter under the full pressure, in the closure material. A plug held by a ring or by pins can turn at its edge: use simply supported unless the edge is truly built in.</p>
       </fieldset>
       <fieldset>
         <legend>Factors</legend>
@@ -98,8 +108,9 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
     Hand checks for early sizing. Shear allowables are 0.6·F<sub>tu</sub> and 0.577·F<sub>ty</sub>; pin bearing uses the
     usual ratios of MMPDS bearing to tensile values for the edge distance; flat bearing of a ring uses F<sub>ty</sub> and
     F<sub>tu</sub>. The net section takes the gas pressure at the joint, which is conservative. It does not include
-    stress concentration, fatigue, the uneven load share between pins or threads, pin bending, ring rolling, the
-    closure plate itself, or temperature. Use your programme's allowables and a detailed analysis for the design.
+    stress concentration, fatigue, the uneven load share between pins or threads, pin bending, ring rolling, or
+    temperature. The closure plate is checked only as a flat plate, when you enter its thickness. Use your programme's
+    allowables and a detailed analysis for the design.
   </div>
   <script type="application/json" data-mats set:html={JSON.stringify(Object.fromEntries(metals.map((m) => [m.key, m])))}></script>
 </div>
@@ -118,7 +129,7 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
 </style>
 
 <script>
-  import { lockRing, radialPins, threadedClosure, margins, type Check } from '../lib/closures';
+  import { lockRing, radialPins, threadedClosure, closurePlate, margins, type Check } from '../lib/closures';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -146,9 +157,16 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
       const p = num('p'), ds = num('ds'), D = num('D'), t = num('t');
       const base = { ds, D, t, caseMat: mat('cm'), closureMat: mat('km') };
       const fac = { proof: readFactor(field('pf').value), burst: readFactor(field('bf').value), fitting: readFactor(field('ff').value) };
+      const blank = () => { $('[data-table]').innerHTML = ''; r('gov').textContent = '—'; r('load').textContent = '—'; $('[data-gov]').className = 'readout primary'; };
       if (!(p > 0 && ds > 0 && t > 0 && (mode === 'thread' || D > 0))) {
-        $('[data-table]').innerHTML = ''; r('gov').textContent = '—'; r('load').textContent = '—'; r('x').textContent = '—';
+        blank(); r('x').textContent = '—';
         $('[data-notes]').innerHTML = '<li class="bad">Enter the MEOP, the seal diameter and the joint ring wall.</li>';
+        return;
+      }
+      const tpRaw = field('tp').value.trim(), tp = +tpRaw;
+      if (tpRaw !== '' && !(tp > 0)) {
+        blank(); r('x').textContent = '—';
+        $('[data-notes]').innerHTML = '<li class="bad">The closure plate thickness must be above zero, or blank.</li>';
         return;
       }
       let res: { P: number; checks: Check[]; valid: boolean };
@@ -174,16 +192,21 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
         r('xLab').textContent = 'Thread';
         r('x').innerHTML = `${f(x.threads, 1)} threads <small>engaged; ${f(num('pt'), 2)} mm pitch over ${f(num('Le'), 1)} mm. The flanks push the case out: ${f(x.sFlank * p, 0)} MPa of hoop stress at MEOP</small>`;
         if (x.threads < 6) notes.push(['warn', `Only ${f(x.threads, 1)} threads are engaged. Short engagements are sensitive to tolerances and to damage of the first threads.`]);
+        if (num('dT') > 0 && ds > num('dT')) notes.push(['warn', 'The seal diameter is larger than the thread. Put the seal inside the thread, on the pressure side.']);
         notes.push(['', 'The first threads carry most of the load, so a long engagement adds less than it seems. The 30° flanks push the case outward, which adds hoop stress at the thread. Large threads in the same material gall: use an anti-galling coating or a dry-film lubricant compatible with the propellant, and protect the threads during the cast.']);
       }
       if (!res.valid) {
-        $('[data-table]').innerHTML = ''; r('gov').textContent = '—';
-        notes.unshift(['bad', 'These dimensions do not make a joint: check that the grooves are shallower than the walls, the edge distances larger than half the pin, and the holes apart.']);
+        blank();
+        notes.unshift(['bad', mode === 'thread' && !(num('dT') > 0) ? 'Enter the thread major diameter.'
+          : 'These dimensions do not make a joint: check that the grooves are shallower than the walls, the edge distances larger than half the pin, the holes apart, and the thread larger than its pitch.']);
         $('[data-notes]').innerHTML = notes.map(([k, s]) => `<li class="${k}">${s}</li>`).join('');
         return;
       }
       r('load').innerHTML = `${f((res.P * p) / 1000, 1)} kN <small>${f(p, 2)} MPa on a ${f(ds, 1)} mm seal${fac.proof !== null && fac.fitting !== null ? ` · ${f((res.P * p * fac.proof * fac.fitting) / 1000, 0)} kN at proof × fitting` : ''}${fac.burst !== null && fac.fitting !== null ? ` · ${f((res.P * p * fac.burst * fac.fitting) / 1000, 0)} kN at burst × fitting` : ''}</small>`;
-      const m = margins(res.checks, p, fac);
+      // The closure plate, when its thickness is entered: one more check in the closure material.
+      const checks = tpRaw === '' ? res.checks : [...res.checks, closurePlate(ds, tp, mat('km').nu ?? 0.3, field('edge').value === 'fixed' ? 'fixed' : 'ss', mat('km'))];
+      if (tpRaw !== '') notes.push(['', `The plate check is a flat plate of ${f(tp, 1)} mm (Roark, Table 11.2). A domed or ribbed closure, a boss, a port or the nozzle opening needs its own analysis. The fitting factor is also applied to the plate, which is conservative.`]);
+      const m = margins(checks, p, fac);
       if (m.governing) {
         r('gov').innerHTML = `MS ${msText(m.ms)} <small>${esc(m.governing.label)}</small>`;
         $('[data-gov]').className = `readout primary ${msClass(m.ms)}`;
@@ -223,7 +246,7 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
       values: {
         p: '10', ds: '300', D: '300', t: '16.5', cm: K.case, km: K.closure, pf: '1.10', bf: '1.25', ff: '1.15',
         rm: K.ring, h: '5', g1: '2.5', g2: '2.5', L: '12', L2: '20',
-        pm: K.pin, n: '24', d: '10', e: '20', t2: '10', e2: '20', dT: '300', pt: '2', Le: '20',
+        pm: K.pin, n: '24', d: '10', e: '20', t2: '10', e2: '20', dT: '300', pt: '2', Le: '20', tp: '', edge: 'ss',
       },
     });
     run();

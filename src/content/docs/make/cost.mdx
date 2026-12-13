@@ -79,7 +79,7 @@ wider tolerance in the same grade.
 ## Quantity and the learning curve
 
 The cost of the first unit of a new part is high. Later units cost less, because the shop learns: fixtures improve,
-programs are optimised and fewer parts are scrapped. The Wright learning curve gives the cost of unit $n$:
+programs are optimised and fewer parts are scrapped. The unit learning curve (Crawford) gives the cost of unit $n$:
 
 $$
 T_n = T_1\, n^{\,b}
@@ -90,6 +90,11 @@ $$
 With an 85% learning rate, each doubling of the quantity multiplies the unit cost by 0.85. Typical rates are 80–85% for
 assembly, and 90–95% for machining, which is already automated. A change of design, of supplier, or a long gap in
 production loses part of the learning.
+
+The original curve of Wright (1936) applies $T_1 n^{\,b}$ to the average cost of the first $n$ units, not to unit $n$.
+For the same rate, the two forms give different totals: for the programme in the worked example below, the recurring
+cost is £306,157 with the unit form and £239,774 with the cumulative-average form. Find out which form your learning
+rate uses. The calculator has both.
 
 On a motor programme, the **non-recurring cost** (design, analysis, qualification tests, tooling) is often larger than
 the cost of all the hardware. This is why a qualified design, a qualified process and a qualified supplier are worth so
@@ -109,20 +114,21 @@ The starting values in each tab of the calculator are the values of this example
    material £606, machining £739, setup £27, heat treatment £150, inspection £120 and margin £246. One closure alone
    costs £2,479, because it carries all of the setup.
 2. **What the precision costs.** In the **Tolerance & finish** tab, the same part at ±0.1 mm and Ra 1.6 µm costs £1,494:
-   21% less. This is the upper end of the saving, because the factor in this model applies to the full cycle. The seal
-   bore must keep its tolerance and finish. But if a drawing gives ±0.03 mm and Ra 0.4 µm to faces that do not need it,
-   this is the order of the cost.
+   21% less. This is the upper end of the saving, because **Cycle on those features** is 100%: the factor applies to the
+   full cycle. The seal bore must keep its tolerance and finish. But if a drawing gives ±0.03 mm and Ra 0.4 µm to faces
+   that do not need it, this is the order of the cost. If the seal bore takes only 25% of the cycle (for illustration
+   only), enter 25%: the closure then costs £1,562, and the saving falls to £99 per part (6%).
 3. **Compare with Process & AM.** The bar route on [Process & AM](../process-and-am/#worked-example-the-aft-closure-and-a-port-manifold)
    gave £1,476 without treatment, inspection and margin. The two estimates agree within the accuracy of the inputs.
 4. **The programme.** Design and analysis £250,000, qualification tests £150,000 and tooling £50,000; the first motor
-   case set costs £12,000; learning rate 85%; 50 units. The 50th unit costs **£4,795**, and the average of the
-   recurring cost is £6,123. With the non-recurring cost, the average is **£15,123** per unit, and the non-recurring
+   case set costs £12,000; learning rate 85% in the unit form; 50 units. The 50th unit costs **£4,795**, and the
+   average of the recurring cost is £6,123. With the non-recurring cost, the average is **£15,123** per unit, and the non-recurring
    cost is 60% of the total. At this quantity, the qualification of the design costs more than all the hardware.
 
 ## Where this stops
 
-- **Rough order of magnitude.** The factors for tolerance, finish and complexity are typical, and they apply to the
-  full cycle time. Use quotes for decisions.
+- **Rough order of magnitude.** The factors for tolerance, finish and complexity are typical. The tolerance and finish
+  factors apply to the share of the cycle time that you enter. Use quotes for decisions.
 - **No overhead structure, scrap, lead time or currency.** These can change the result a lot.
 - **One learning rate** for all the recurring cost. Material does not learn; labour does.
 - **Cost is not the only criterion.** Properties, qualification, risk and lead time often decide.
@@ -139,6 +145,8 @@ The starting values in each tab of the calculator are the values of this example
 
 - G. Boothroyd, P. Dewhurst and W. Knight, *Product Design for Manufacture and Assembly*, 3rd ed., CRC Press (2011).
 - T. P. Wright, "Factors affecting the cost of airplanes", *Journal of the Aeronautical Sciences* 3 (1936) 122–128.
+- US Government Accountability Office, *Cost Estimating and Assessment Guide*, GAO-20-195G (2020), learning curves
+  (unit theory and cumulative-average theory).
 - NASA, *Cost Estimating Handbook* (current edition), learning curves and parametric estimating.
 - M. F. Ashby, *Materials Selection in Mechanical Design*, 5th ed., Butterworth-Heinemann (2017) (cost of materials and
   processes).

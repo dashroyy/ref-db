@@ -104,6 +104,8 @@ test('parsing contributor and offset tables', () => {
   const o = parseOffsets('Face, squareness, 0.05/300, zone\nPilot, 0.125, shift\nNope, 0.1, sideways', 700);
   assert.equal(o.rows.length, 2); close(o.rows[0].r, 0.11667, 1e-5); assert.equal(o.rows[0].name, 'Face, squareness'); assert.equal(o.bad.length, 1);
   assert.equal(parseOffsets('Face, 0.05/300, zone', NaN).bad.length, 1, 'a tilt needs a lever arm');
+  const z = parseOffsets('c, 0.1/0, zone\nd, Infinity, zone', 700);
+  assert.equal(z.rows.length, 0, 'a tilt over zero length and an infinite offset are not read'); assert.equal(z.bad.length, 2);
 });
 
 test('drawing formats convert to a mean and an equal half tolerance', () => {
@@ -167,4 +169,28 @@ test('allocation meets the target and keeps locked rows', () => {
   close(sc.k, 1.2951, 1e-4); assert.equal(itGrade(150, 2 * sc.rows[1].newHalf, itValue), 8);
   assert.equal(allocate(ar, 0.1, 'wc', 'scale').ok, false, 'the locked ring alone uses more than the target');
   close(toleranceFactor(150), 0.45 * Math.cbrt(150) + 0.15, 1e-12);
+});
+
+test('RSS allocation honours correlation groups, Cpk and uniform parts', () => {
+  // four rows ±0.1, two in group A: grouped RSS √(0.2² + 0.1² + 0.1²) = 0.2449; a target of 0.2 needs k = 0.2/0.2449 = 0.8165
+  const four = ['a', 'b', 'c', 'd'].map((name, i) => ({ name, sens: 1, half: 0.1, mean: 10, group: i < 2 ? 'A' : undefined }));
+  const a = allocate(four, 0.2, 'rss', 'scale');
+  close(a.k, 0.2 / Math.sqrt(0.06), 1e-9);
+  const back = groupedStack(a.rows.map((r) => ({ name: r.name, sens: 1, lo: -r.newHalf, hi: r.newHalf, group: r.group })));
+  close(back.rss, 0.2, 1e-12, 'the allocated rows meet the grouped RSS that the linear tab shows');
+  // a fixed and a free row in one group: (0.1 + 0.1k)² + (0.1k)² = 0.04, so k² + k − 1.5 = 0, k = (−1 + √7)/2 = 0.8229
+  const mix = [
+    { name: 'fixed', sens: 1, half: 0.1, mean: 10, group: 'G', locked: true },
+    { name: 'free', sens: -1, half: 0.1, mean: 10, group: 'G' },
+    { name: 'single', sens: 1, half: 0.1, mean: 10 },
+  ];
+  close(allocate(mix, 0.2, 'rss', 'scale').k, (-1 + Math.sqrt(7)) / 2, 1e-12);
+  // Cpk 1.33 parts: coefficient 1/1.33 on each row, so the Cpk-based band 3σ meets the target
+  const cpk = four.map((r) => ({ ...r, group: undefined, coef: 1 / 1.33 }));
+  const c = allocate(cpk, 0.2, 'rss', 'scale');
+  const g = groupedStack(c.rows.map((r) => ({ name: r.name, sens: 1, lo: -r.newHalf, hi: r.newHalf })), 1.33);
+  close(g.cpkBand, 0.2, 1e-12);
+  // a uniform part: coefficient √3 (σ = t/√3)
+  const u = allocate([{ name: 'u', sens: 1, half: 0.1, mean: 10, coef: Math.sqrt(3) }], 0.2, 'rss', 'scale');
+  close(u.rows[0].newHalf, 0.2 / Math.sqrt(3), 1e-12);
 });

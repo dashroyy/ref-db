@@ -24,6 +24,7 @@ export const METALS = [
   { key: 'galv', name: 'Hot-dip zinc (galvanized steel)', short: 'Galvanized steel', index: 1.2 },
   { key: 'zn', name: 'Zinc, plated or wrought', short: 'Zinc', index: 1.25 },
   { key: 'mg', name: 'Magnesium alloys', short: 'Magnesium', index: 1.75 },
+  { key: 'be', name: 'Beryllium, hot pressed', short: 'Beryllium', index: 1.85 },
 ] as const;
 export type MetalKey = (typeof METALS)[number]['key'];
 export const metal = (k: string) => METALS.find((m) => m.key === k);
@@ -45,12 +46,27 @@ export function couple(a: string, b: string) {
   return { dV, anode, cathode: anode === ma ? mb : anode === mb ? ma : null };
 }
 
-/** Check each contact of a joint, in the order of the stack (bolt, washer, part, part …): adjacent items touch. */
-export function checkJoint(stack: string[], limit: number) {
+/**
+ * Check each contact of a joint, in the order of the stack (bolt, washer, part, part …): adjacent items touch. The
+ * fastener (the first item) also touches each part that its shank goes through: give those parts in `holeParts`, in
+ * order (part 1 first; a blank entry is a part that is not there). The hole of the first part is left out when that part
+ * is also the next item of the stack (a bolt with no washer bears on part 1: the same couple). Leave `holeParts` empty
+ * when the fastener is sleeved or isolated in its holes.
+ */
+export function checkJoint(stack: string[], limit: number, holeParts: string[] = []) {
   const items = stack.filter((k) => metal(k));
-  const pairs = items.slice(1).map((k, i) => {
-    const c = couple(items[i], k)!;
-    return { a: items[i], b: k, ...c, ok: c.dV <= limit + 1e-9 };
+  const pair = (a: string, b: string, hole?: number) => {
+    const c = couple(a, b)!;
+    return { a, b, ...c, ok: c.dV <= limit + 1e-9, hole };
+  };
+  const pairs = items.slice(1).map((k, i) => pair(items[i], k));
+  const fastener = items[0];
+  let first = true;
+  if (fastener) holeParts.forEach((k, i) => {
+    if (!metal(k)) return;
+    const head = first && items[1] === k;
+    first = false;
+    if (!head) pairs.push(pair(fastener, k, i + 1));
   });
   const worst = pairs.reduce<(typeof pairs)[number] | null>((w, p) => (!w || p.dV > w.dV ? p : w), null);
   return { pairs, worst, ok: pairs.every((p) => p.ok) };

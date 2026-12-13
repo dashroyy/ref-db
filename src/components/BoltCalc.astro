@@ -40,8 +40,9 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
           <label>Thread friction μ<sub>t</sub><input name="mut" type="number" min="0.02" max="0.5" step="0.01" value="0.12" /></label>
           <label>Head friction μ<sub>b</sub><input name="muh" type="number" min="0.02" max="0.5" step="0.01" value="0.12" /></label>
           <label>Preload loss (%)<input name="loss" type="number" min="0" max="50" step="any" value="0" /></label>
+          <label>Embedding f<sub>Z</sub> (µm)<input name="fz" type="number" min="0" max="100" step="any" value="0" /></label>
         </div>
-        <p class="hint">The surface condition fills both frictions with typical values: measure them for your lubricant and coating when the preload matters. The scatter of preload for your tightening method comes from your programme's standard. Loss covers embedding and relaxation.</p>
+        <p class="hint">The surface condition fills both frictions with typical values: measure them for your lubricant and coating when the preload matters. The scatter of preload for your tightening method comes from your programme's standard. Embedding f<sub>Z</sub> is the length that the contact faces settle; the tool changes it to a force with k<sub>b</sub>k<sub>m</sub>/(k<sub>b</sub> + k<sub>m</sub>). Loss covers relaxation.</p>
       </fieldset>
       <fieldset>
         <legend>Load and temperature</legend>
@@ -50,10 +51,10 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
           <label>Seal ⌀ (mm)<input name="sd" type="number" min="0" step="any" value="260" /></label>
           <label>Number of bolts<input name="nb" type="number" min="1" step="1" value="30" /></label>
           <label>Extra load per bolt (kN)<input name="px" type="number" step="any" value="0" /></label>
-          <label>Coldest, from assembly (°C)<input name="tmin" type="number" step="any" value="-60" /></label>
-          <label>Hottest, from assembly (°C)<input name="tmax" type="number" step="any" value="40" /></label>
+          <label>Cold change from assembly, ΔT (°C)<input name="tmin" type="number" step="any" value="-60" /></label>
+          <label>Hot change from assembly, ΔT (°C)<input name="tmax" type="number" step="any" value="40" /></label>
         </div>
-        <p class="hint">The pressure acts over the seal diameter and is shared equally; use the extra load for bending, prying or side loads per bolt.</p>
+        <p class="hint">The pressure acts over the seal diameter and is shared equally; use the extra load for bending, prying or side loads per bolt. Extra load is a tension per bolt; a compressive load cannot open the joint. Enter the temperatures as changes from assembly: assembly at 20 °C and coldest −40 °C is −60.</p>
       </fieldset>
       <fieldset>
         <legend>Your programme's factors</legend>
@@ -137,17 +138,26 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
       const bm = MATERIALS.find((m) => m.key === field('bm').value)!, mm = MATERIALS.find((m) => m.key === field('mm').value)!;
       const Rp = num('rp'), Rm = num('rm'), lg = num('lg'), dw = num('dw'), dh = num('dh');
       const ok = [Rp, Rm, lg, dw, dh, num('tq'), num('mut'), num('muh')].every((v) => v > 0) && dw > t.d;
-      if (!ok) { root.querySelector('[data-notes]')!.innerHTML = '<li class="bad">Fill in the bolt, joint and tightening values; the bearing face must be larger than the thread.</li>'; return; }
+      if (!ok) {
+        for (const k of ['pre', 'phi', 'load', 'sep', 'yld', 'ult', 'tight', 'fat', 'therm']) r(k).textContent = '—';
+        for (const k of ['sep', 'yld', 'ult', 'tight', 'therm']) cls(k, '');
+        root.querySelector<SVGSVGElement>('[data-chart]')!.replaceChildren();
+        last = null;
+        root.querySelector('[data-notes]')!.innerHTML = '<li class="bad">Fill in the bolt, joint and tightening values; the bearing face must be larger than the thread.</li>';
+        return;
+      }
 
       // preload and its range
       const tp = torquePreload(num('tq') * 1000, t, num('mut'), num('muh'), dw, dh);
       const gamRaw = field('gam').value.trim(), gam = gamRaw === '' ? null : Math.min(0.8, Math.max(0, +gamRaw / 100));
       const loss = Math.max(0, num('loss') || 0) / 100;
       const kb = boltStiffness(t, bm.E, lg, num('ls') || 0), km = memberStiffness(t.d, dw, lg, mm.E), phi = loadFactor(kb, km);
+      // embedding: a settled length f_Z (µm) taken out of the bolt stretch and the member squeeze (VDI 2230)
+      const FZ = (Math.max(0, num('fz') || 0) / 1000) * ((kb * km) / (kb + km));
       const dCold = thermalPreload(num('tmin') || 0, mm.alpha, bm.alpha, lg, kb, km), dHot = thermalPreload(num('tmax') || 0, mm.alpha, bm.alpha, lg, kb, km);
       const g = gam ?? 0;
-      const Fmin = tp.F * (1 - g) * (1 - loss) + Math.min(0, dCold, dHot), Fmax = tp.F * (1 + g) + Math.max(0, dCold, dHot);
-      r('pre').innerHTML = `${kN(tp.F)} kN <small>nominal · K = ${f(tp.K, 3)}${gam !== null ? ` · ${kN(Fmin)}–${kN(Fmax)} kN with scatter and temperature` : ''}</small>`;
+      const Fmin = tp.F * (1 - g) * (1 - loss) - FZ + Math.min(0, dCold, dHot), Fmax = tp.F * (1 + g) + Math.max(0, dCold, dHot);
+      r('pre').innerHTML = `${kN(tp.F)} kN <small>nominal · K = ${f(tp.K, 3)}${FZ > 0 ? ` · embedding −${kN(FZ)} kN (${f((100 * FZ) / tp.F, 1)}%)` : ''}${gam !== null ? ` · ${kN(Fmin)}–${kN(Fmax)} kN with scatter, losses and temperature` : ''}</small>`;
       r('phi').innerHTML = `${f(phi, 3)} <small>k<sub>b</sub> ${f(kb / 1000, 0)} · k<sub>m</sub> ${f(km / 1000, 0)} kN/mm</small>`;
 
       // load per bolt
@@ -165,9 +175,11 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
       show('sep', m.sep, `opens at ${kN(Fmin / (1 - phi))} kN, minimum preload`);
       show('yld', m.yield && m.yield.ms, m.yield ? `bolt ${kN(m.yield.load)} kN vs ${kN(Rp * t.As)} kN` : '');
       show('ult', m.ult && m.ult.ms, m.ult ? `bolt ${kN(m.ult.load)} kN vs ${kN(Rm * t.As)} kN` : '');
+      // only a tensile external load can open the joint
+      if (!(P > 0)) { r('sep').innerHTML = '<small>no opening load</small>'; cls('sep', ''); }
       const missing = [gam === null && 'preload scatter', fsSep === null && 'separation factor', fy === null && 'yield factor', fu === null && 'ultimate factor'].filter(Boolean) as string[];
       if (missing.length) notes.push(['warn', awaitingMessage(missing, 'the margins')]);
-      if (m.sep !== null && m.sep < 0) notes.push(['bad', `The joint opens below the factored load (separation MS ${sgn(m.sep)}). On a pressure closure that is a leak path: the seal gland opens; see <a href="../../seals/o-ring-design/">O-ring design</a>.`]);
+      if (P > 0 && m.sep !== null && m.sep < 0) notes.push(['bad', `The joint opens below the factored load (separation MS ${sgn(m.sep)}). On a pressure closure that is a leak path: the seal gland opens; see <a href="../../seals/o-ring-design/">O-ring design</a>.`]);
       for (const [name, x] of [['yield', m.yield], ['ultimate', m.ult]] as const) {
         if (x && x.separated) notes.push(['warn', `At the factored ${name} load the joint has opened: the bolt carries the whole load, not ΦP.`]);
         if (x && x.ms < 0) notes.push(['bad', `The bolt fails the ${name} check (MS ${sgn(x.ms)}).`]);
@@ -180,12 +192,18 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
       cls('tight', nu > 1 ? 'bad' : nu > 0.9 ? 'warn' : 'ok');
       if (nu > 1) notes.push(['bad', `The bolt yields while tightening${gam === null ? '' : ' at the top of the scatter'} (tension plus thread torsion ${f(ts.vm, 0)} MPa). Lower the torque, control the friction, or use a stronger bolt.`]);
       else if (nu > 0.9) notes.push(['warn', `Tightening uses ${f(100 * nu, 0)}% of yield: little room for friction lower than assumed.`]);
-      const sa = (phi * P) / (2 * t.As);
-      r('fat').innerHTML = `${f(sa, 1)} MPa <small>for each 0 → load cycle, ΦP/2A<sub>s</sub>. See <a href="../../fundamentals/fatigue/">Fatigue</a></small>`;
-      const dWorst = Math.abs(dCold) > Math.abs(dHot) ? dCold : dHot;
-      r('therm').innerHTML = mm.alpha === bm.alpha ? '0 kN <small>same expansion: no change</small>' : `${dWorst >= 0 ? '+' : ''}${kN(dWorst)} kN <small>cold ${kN(dCold)} · hot ${kN(dHot)} kN</small>`;
-      cls('therm', dWorst < -0.1 * tp.F ? 'warn' : '');
-      if (dWorst < -0.1 * tp.F) notes.push(['warn', `The ${mm.name.toLowerCase()} members shrink more than the ${bm.name.toLowerCase()} bolt when cold: ${kN(-dCold)} kN of preload is lost at the coldest case.`]);
+      // bolt-force range for a 0 → P cycle at the nominal preload; after the joint opens the bolt carries all of P
+      const sj = jointState(tp.F, P, phi), sa = Math.abs(sj.bolt - tp.F) / (2 * t.As);
+      r('fat').innerHTML = `${f(sa, 1)} MPa <small>${sj.separated ? 'joint opens at the nominal preload: (P − F)/2A<sub>s</sub>' : 'for each 0 → load cycle, ΦP/2A<sub>s</sub>'}. See <a href="../../fundamentals/fatigue/">Fatigue</a></small>`;
+      if (sj.separated) notes.push(['bad', 'The joint opens at the nominal preload: the bolt carries the full load change, not ΦP. Raise the preload or reduce the load.']);
+      // a preload loss at either end of the range is the concern, whichever change is larger
+      const dWorst = Math.abs(dCold) > Math.abs(dHot) ? dCold : dHot, dLoss = Math.min(dCold, dHot), lossWarn = dLoss < -0.1 * tp.F;
+      const dShow = lossWarn ? dLoss : dWorst;
+      r('therm').innerHTML = mm.alpha === bm.alpha ? '0 kN <small>same expansion: no change</small>' : `${dShow >= 0 ? '+' : ''}${kN(dShow)} kN <small>cold ${kN(dCold)} · hot ${kN(dHot)} kN</small>`;
+      cls('therm', lossWarn ? 'warn' : '');
+      if (lossWarn) notes.push(['warn', dLoss === dCold
+        ? `The ${mm.name.toLowerCase()} members shrink more than the ${bm.name.toLowerCase()} bolt when cold: ${kN(-dCold)} kN of preload is lost at the coldest case.`
+        : `The ${mm.name.toLowerCase()} members expand less than the ${bm.name.toLowerCase()} bolt when hot: ${kN(-dHot)} kN of preload is lost at the hottest case.`]);
       if (phi > 0.35) notes.push(['', `A soft joint: the bolt sees ${f(100 * phi, 0)}% of every load change, so fatigue and separation both suffer. Stiffer clamped parts, or a longer, slimmer bolt, bring Φ down.`]);
 
       root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');
@@ -202,7 +220,7 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
       const xmax = (db + dm) * 1.12, fmax = Math.max(F, s.bolt, range ? range[1] : 0) * 1.25;
       const X = (x: number) => L + (x / xmax) * (W - L - R), Y = (y: number) => H - B - (y / fmax) * (H - T - B);
       const raw = fmax / 4000, mag = 10 ** Math.floor(Math.log10(raw)), step = ([1, 2, 5, 10].find((k) => k * mag >= raw) ?? 10) * mag * 1000;
-      for (let v = 0; v <= fmax; v += step) {
+      for (let v = 0, _k = 0; (v <= fmax) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v / 1000, 0)));
       }

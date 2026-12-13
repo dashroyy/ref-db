@@ -116,10 +116,14 @@ export const fatClass = (k: string) => FAT_CLASSES.find((c) => c.key === k) ?? F
 
 /** Stress magnification of an axial offset e in a butt weld of equal thicknesses t (plate or girth weld): 1 + 3e/t. */
 export const kmAxial = (e: number, t: number) => 1 + (3 * e) / t;
+/** Largest axial offset that the class already covers: km = kmCov gives e = (kmCov − 1) t / 3. Infinity if offset does not apply. */
+export const offsetCovered = (kmCov: number, t: number) => (Number.isFinite(kmCov) ? ((kmCov - 1) * t) / 3 : Infinity);
 /** Thickness correction (25/t)^n above 25 mm. */
 export const thicknessFactor = (t: number, n: number) => (t > 25 ? (25 / t) ** n : 1);
 
 export const N_FAT = 2e6, N_KNEE = 1e7, M1 = 3, M2 = 22;
+/** Lower end of the S–N data (IIW): below this the curve is an extrapolation into low-cycle fatigue. */
+export const N_LOW = 1e4;
 /** Cycles to failure on the IIW S–N curve for a design class `fat` (MPa) at stress range ds. */
 export function cycles(fat: number, ds: number) {
   const knee = fat * (N_FAT / N_KNEE) ** (1 / M1);
@@ -140,6 +144,9 @@ export function fatigue(i: { cls: string; ds: number; e: number; t: number; gamm
   const fatD = (c.fat * ft) / i.gamma, dsEff = i.ds * kmExtra;
   const life = cycles(fatD, dsEff);
   const nReq = i.nReq ?? NaN;
-  const allowRange = Number.isFinite(nReq) ? rangeFor(fatD, nReq) : NaN;
-  return { c, km, kmExtra, ft, fatD, dsEff, life, damage: nReq / life, allowRange, margin: allowRange / dsEff - 1 };
+  // the allowable range is not extrapolated below the data: under 10^4 required cycles it is taken at 10^4
+  const nAllow = Number.isFinite(nReq) ? Math.max(nReq, N_LOW) : NaN;
+  const allowRange = Number.isFinite(nAllow) ? rangeFor(fatD, nAllow) : NaN;
+  const eMax = offsetCovered(c.kmCov, i.t);
+  return { c, km, kmExtra, ft, fatD, dsEff, life, damage: nReq / life, nAllow, allowRange, margin: allowRange / dsEff - 1, eMax };
 }

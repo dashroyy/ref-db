@@ -63,12 +63,16 @@ export function edgeExact(p: number, r: number, t: number, E: number, nu: number
 
 /**
  * Richardson extrapolation and the grid convergence index from three meshes (Celik et al., 2008): f1 on the finest
- * mesh (element size h1), f3 on the coarsest. Works for any refinement ratios. `kind` is monotonic, oscillatory or
- * divergent; the order, extrapolated value and GCI mean something only when it is monotonic.
+ * mesh (element size h1), f3 on the coarsest. Works for any refinement ratios. `kind` is monotonic, oscillatory,
+ * divergent, converged (all three equal) or finest-equal (the two finest meshes agree to the digits given and the
+ * coarse one differs: R = 0, the limit of monotonic convergence in Celik et al.). The order, extrapolated value and GCI
+ * mean something only when it is monotonic; for finest-equal the extrapolated value is f1.
  */
 export function richardson(f1: number, f2: number, f3: number, h1: number, h2: number, h3: number) {
   const r21 = h2 / h1, r32 = h3 / h2, e21 = f2 - f1, e32 = f3 - f2;
   const R = e32 === 0 ? (e21 === 0 ? 0 : Infinity) : e21 / e32;
+  const same = Math.abs(e21) <= 1e-12 * Math.max(1, Math.abs(f1));
+  if (same && e32 !== 0) return { r21, r32, R: 0, kind: 'finest-equal', p: NaN, ext: f1, gci: NaN, asymptotic: NaN };
   const kind = e21 === 0 && e32 === 0 ? 'converged' : R > 0 && R < 1 ? 'monotonic' : R < 0 ? 'oscillatory' : 'divergent';
   let p = NaN, ext = NaN, gci = NaN, gci32 = NaN;
   if (kind === 'monotonic') {

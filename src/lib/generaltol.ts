@@ -1,5 +1,6 @@
 // General tolerances to ISO 2768: part 1 for linear and angular dimensions (classes f, m, c, v) and part 2 for geometry
 // (classes H, K, L). They apply to every dimension and feature that has no tolerance of its own. Units: mm, degrees.
+import { itValue } from './fits.ts';
 
 export type LinClass = 'f' | 'm' | 'c' | 'v';
 export type GeoClass = 'H' | 'K' | 'L';
@@ -72,6 +73,20 @@ export const dms = (min: number) => {
 
 /** The title-block note, for example "ISO 2768-mK" or "ISO 2768-mK-E" with the envelope requirement. */
 export const note = (lin: LinClass, geo: GeoClass | '', envelope = false) => `ISO 2768-${lin}${geo}${geo && envelope ? '-E' : ''}`;
+
+/**
+ * The ISO 286-1 standard tolerance grade nearest (on a log scale) to the band of the general linear tolerance, 2 × the
+ * deviation, for sizes to 500 mm. Null where the class gives no value or the size is outside the IT table.
+ * Example: class m at 150 mm is ±0.5, a 1.0 mm band, which is IT14 (1.00 mm for over 120 to 180 mm).
+ */
+export function equivalentIT(size: number, c: LinClass) {
+  const v = linear(size, c).value;
+  if (v === null || !(size > 0 && size <= 500)) return null;
+  const band = Math.round(2 * v * 1000), dist = (g: number) => Math.abs(Math.log(itValue(size, g) / band));
+  let grade = 1;
+  for (let g = 2; g <= 16; g++) if (dist(g) < dist(grade)) grade = g;
+  return { grade, it: itValue(size, grade), band };
+}
 
 /** All the general tolerances for one size, as the tool shows them. */
 export function lookup(size: number, lin: LinClass, geo: GeoClass | '') {

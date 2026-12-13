@@ -124,14 +124,37 @@ export function cutoffFor(value: number, param: 'Ra' | 'Rz' = 'Ra') {
 }
 
 /**
- * Acceptance against an upper limit. Max rule: no value may exceed the limit. 16% rule (ISO 4288): accept on a first
- * value at or below 70% of the limit; otherwise no more than 16% of the values may exceed it.
+ * ISO 4288 Table 3 cutoff λc (mm) for a periodic profile, from the mean spacing RSm (mm) of its marks; for a turned
+ * surface RSm is about the feed. NaN outside the table (RSm up to 0.013 mm, or above 4 mm).
  */
-export function acceptance(values: number[], limit: number, rule: '16%' | 'max') {
-  const over = values.filter((v) => v > limit).length, frac = values.length ? over / values.length : 0;
-  if (rule === 'max') return { over, frac, pass: over === 0, reason: over ? `${over} value${over > 1 ? 's' : ''} above the limit` : 'no value above the limit' };
-  if (values.length && values[0] <= 0.7 * limit) return { over, frac, pass: true, reason: 'first value at or below 70% of the limit' };
-  return { over, frac, pass: frac <= 0.16, reason: `${over} of ${values.length} above the limit (${Math.round(frac * 100)}%)` };
+export function cutoffForRSm(rsm: number) {
+  const t = [[0.013, NaN], [0.04, 0.08], [0.13, 0.25], [0.4, 0.8], [1.3, 2.5], [4, 8]];
+  const row = t.find(([lim]) => rsm <= lim);
+  return row && rsm > 0 ? row[1] : NaN;
+}
+
+/**
+ * Acceptance against a limit: an upper limit (Ra, Rz) or, with lower = true, a lower limit (Rmr). Max rule: no value
+ * may be outside the limit. 16% rule, upper limit, by the ISO 4288 sequence: accept on a first value at or below 70% of
+ * the limit (when no other value entered is outside it); else accept on three values all inside the limit; else take twelve
+ * values, of which not more than two may be outside. Above twelve values, not more than 16% (and not fewer than two).
+ * A lower limit uses the same count, without the 70% shortcut. 'pending' means that more readings are necessary.
+ * 'over' counts the values outside the limit.
+ */
+export function acceptance(values: number[], limit: number, rule: '16%' | 'max', lower = false) {
+  const n = values.length, out = (v: number) => (lower ? v < limit : v > limit);
+  const over = values.filter(out).length, frac = n ? over / n : 0, side = lower ? 'below' : 'above';
+  const r = (pass: boolean, reason: string, pending = false) => ({ over, frac, pass, pending, reason });
+  if (rule === 'max') return r(over === 0, over ? `${over} value${over > 1 ? 's' : ''} ${side} the limit` : `no value ${side} the limit`);
+  if (!n) return r(false, 'no values', true);
+  // the 70% test stops the sequence at the first reading; a later reading outside the limit brings back the count rule
+  if (!lower && over === 0 && values[0] <= 0.7 * limit) return r(true, 'first value at or below 70% of the limit');
+  if (n < 3) return r(false, `take ${3 - n} more reading${3 - n > 1 ? 's' : ''} (three in all, ISO 4288)`, true);
+  if (over === 0) return r(true, `no value of ${n} ${side} the limit`);
+  const allowed = n >= 12 ? Math.max(2, Math.floor(0.16 * n + 1e-9)) : 2;
+  if (over > allowed) return r(false, `${over} of ${n} ${side} the limit: not more than ${allowed} of ${Math.max(n, 12)} can be`);
+  if (n < 12) return r(false, `${over} of ${n} ${side} the limit: take ${12 - n} more readings (twelve in all, ISO 4288), of which not more than two can be ${side} it`, true);
+  return r(true, `${over} of ${n} ${side} the limit (${Math.round(frac * 100)}%): not more than ${allowed} can be`);
 }
 
 /** Loss of interference when the roughness peaks flatten on assembly (DIN 7190-1): 0.8 (Rz shaft + Rz hub), µm. */

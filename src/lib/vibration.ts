@@ -21,6 +21,7 @@ export const dbToRatio = (db: number) => Math.pow(10, db / 10);
  * a trailing row takes its ASD from the row before, a leading row from the row after.
  */
 export function resolveProfile(rows: RawRow[]): { points: Point[]; error: string | null } {
+  if (rows.some((x) => !(x.f > 0))) return { points: [], error: 'a breakpoint frequency must be above zero' };
   const r = rows.filter((x) => x.f > 0 && Number.isFinite(x.value)).sort((a, b) => a.f - b.f);
   if (r.length < 2) return { points: [], error: 'enter at least two breakpoints' };
   if (r.some((x, i) => i > 0 && x.f === r[i - 1].f)) return { points: [], error: 'two breakpoints share a frequency' };

@@ -73,5 +73,16 @@ export function axialLoad(a: number, b: number, rho: number, n: number, G: numbe
   return { q, tau: (q * (b * b - a * a)) / (2 * b), perG: (rho * G0 * 1e-9 * (b * b - a * a)) / (2 * b), slump: w(a), w };
 }
 
+/**
+ * Cold flight: the end shear of the cool-down and the shear of a forward acceleration on the same bond, by
+ * superposition (both linear). Cool-down pulls each end of the grain toward its middle, so the bond pulls the forward
+ * end forward and the aft end aft. The acceleration is carried by a forward pull of the bond everywhere. The two add at
+ * the forward end and subtract at the aft end. Above the stress-free temperature (cooling = false) the ends change over.
+ */
+export function coldFlightShear(tauEnd: number, tauFlight: number, cooling = true) {
+  const add = Math.abs(tauEnd) + Math.abs(tauFlight), sub = Math.abs(Math.abs(tauEnd) - Math.abs(tauFlight));
+  return { tau: add, end: cooling ? 'forward' : 'aft', other: sub } as const;
+}
+
 /** Margin of safety of a bond: its strength over the stress times the concentration at the termination and the factor. */
 export const bondMargin = (stress: number, kt: number, strength: number, sf: number) => strength / (stress * kt * sf) - 1;

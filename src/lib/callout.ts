@@ -109,7 +109,8 @@ export function buildCallout(c: CalloutChoice) {
   if (c.heatTreat && temper) lines.push(`${CONT}HEAT TREAT TO ${temperCode(temper.code).toUpperCase()} PER <PROCESS SPEC>`, `${CONT}FURNACE PYROMETRY TO AMS 2750`);
   if (finish) lines.push(`${pad('FINISH')}${finish.name.toUpperCase()} TO ${finishSpec(finish.spec)}`);
   if (finish && c.hydrogenBake) lines.push(`${CONT}HYDROGEN EMBRITTLEMENT RELIEF BAKE TO AMS 2759/9 OR BS EN ISO 9588`, `${CONT}START THE BAKE WITHIN <TIME> OF PLATING`);
-  if (c.ndt) lines.push(`${pad('NDT')}PENETRANT INSPECTION TO BS EN ISO 3452-1, SENSITIVITY LEVEL 3`, `${CONT}ACCEPTANCE TO <PROGRAMME SPEC>`);
+  // the type, method and sensitivity level come from the programme NDT specification (ISO 3452-2 levels 1 to 4)
+  if (c.ndt) lines.push(`${pad('NDT')}PENETRANT INSPECTION TO BS EN ISO 3452-1, TYPE <TYPE>, METHOD <METHOD>, SENSITIVITY LEVEL <LEVEL>`, `${CONT}ACCEPTANCE TO <PROGRAMME SPEC>`);
   if (c.certificate) lines.push(`${pad('CERTS')}SUPPLY WITH BS EN 10204 TYPE 3.1 INSPECTION CERTIFICATE`);
   if (c.traceability) lines.push(`${pad('MARK')}BATCH / HEAT NO. BY <METHOD> AT <LOCATION>`, `${CONT}NO STAMPING ON FRACTURE-CRITICAL SURFACES`);
   if (c.pcg) {

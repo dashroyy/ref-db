@@ -196,8 +196,9 @@ $$
   pressure included.
 - **The exit cone is pushed forward.** The pressure on the divergent wall is the part of the thrust that the exit cone
   makes. Its attachment to the throat housing carries it.
-- **A pressure test has no thrust.** With the throat plugged, the joint carries the full $(p_c - p_a)\,\pi d_s^2/4$.
-  Size the joint for the test as well as for the firing.
+- **A pressure test has no thrust.** With the throat plugged, the joint carries the full
+  $(p_{\text{test}} - p_a)\,\pi d_s^2/4$. The proof test runs above MEOP, at your proof factor times MEOP. Size the
+  joint for the test as well as for the firing.
 
 Thermal loads, the side loads of separation, steering loads on a movable nozzle and vibration come on top of these.
 
@@ -208,7 +209,8 @@ Thermal loads, the side loads of separation, steering loads on a movable nozzle 
 The calculator has three tabs. **Performance** gives the exit conditions, $C_F$, the thrust and the separation check,
 with $C_F$ against the area ratio. **Throat erosion** runs a neutral burn with an eroding throat. **Loads** gives the
 axial loads on the joint and the exit cone at the chamber pressure that you enter. No factors are applied: apply your
-programme's factors in the [bolted-joint calculator](../../joints/bolted-joints/#calculator).
+programme's factors in the [bolted-joint calculator](../../joints/bolted-joints/#calculator). Enter your programme's
+proof test pressure to get the plugged-throat load in the proof test. Without it, that load is at the chamber pressure.
 
 ## Worked example: the 300 mm motor's nozzle
 
@@ -216,7 +218,8 @@ This is the nozzle of the 300 mm motor at its MEOP of 10 MPa, with the illustrat
 nozzle seal of the [load-path example](../../joints/load-paths/#worked-example-the-300-mm-motors-load-path). The exit
 cone is a 15° cone with an area ratio of 8. $\gamma = 1.2$ and $c^* = 1540$ m/s are illustrative values for a
 metallised composite propellant. The grain is taken as neutral, and it burns its 111.2 kg in 8.7 s. The throat erodes
-at an illustrative 0.10 mm/s. Push **Load worked example** to load these inputs.
+at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP), for this example only. Push
+**Load worked example** to load these inputs.
 
 1. **Exit.** $\varepsilon = 8$ gives $M_e = 3.12$ and $p_e/p_c = 0.0169$, so $p_e = 169$ kPa. This is 1.66 times the
    sea-level pressure: the nozzle is **underexpanded** at sea level.
@@ -232,8 +235,9 @@ at an illustrative 0.10 mm/s. Push **Load worked example** to load these inputs.
    9.02 MPa (9.8% lower) and the thrust is 30.2 kN (4.3% lower). The burn takes 8.86 s instead of 8.70 s. The impulse
    is only 0.37% lower.
 7. **Loads.** The seal area is 9503 mm². The joint carries $(10 - 0.101) \times 9503 - 31\,520 = 62.5$ kN in firing,
-   and **94.1 kN** in a pressure test with the throat plugged. That is 50% more. The exit cone is pushed forward with
-   7.3 kN. The load-path page estimated 65.6 kN for the firing, with the delivered $C_F$ of 1.5 and without the ambient
+   and 94.1 kN in a pressure test at MEOP with the throat plugged. That is 50% more. The proof test at 11.0 MPa gives
+   $(11.0 - 0.101) \times 9503 =$ **103.6 kN**, 66% more than in firing. The exit cone is pushed forward with 7.3 kN.
+   The load-path page estimated 65.6 kN for the firing, with the delivered $C_F$ of 1.5 and without the ambient
    pressure.
 
 <Aside type="tip" title="What the example shows">

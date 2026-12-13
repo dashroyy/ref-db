@@ -136,7 +136,9 @@ A few millimetres of a material with a low conductivity and a low density take m
 The **Aeroheating** tab gives the recovery temperature, the heat transfer coefficient and the heat flux at one flight
 condition, and the heat flux against the Mach number at four altitudes. The **Case and insulation** tab heats the case
 through up to three flight phases, with or without external insulation, and finds the insulation thickness that keeps
-the case at its limit.
+the case at its limit. It also gives the case temperature at the end of phase 1. When phase 1 is the burn, the case
+still carries pressure at that temperature, so use the allowables at that temperature. A phase at Mach 0 has no flow:
+the tool takes its surface as insulated, which gives the upper bound of the soak-back.
 
 ## Worked example: the 300 mm motor as a booster
 
@@ -153,7 +155,8 @@ is turbulent. The case starts at 20 °C, and its inner face is taken as adiabati
 4. **Cork phenolic:** 1.62 mm keeps the case at 120 °C. It is 0.76 kg/m², or 0.72 kg on the 300 × 1000 mm cylinder.
    From a hot-day start at 50 °C it needs 1.96 mm. A cork/silicone ablator does it with 1.65 mm and 0.43 kg/m².
 5. **With 2 mm of cork phenolic,** the case is at 35 °C at burnout, and reaches 98 °C at the end of the coast. The cork
-   surface gets to 258 °C.
+   surface gets to 258 °C. That is above the approximately 200 °C at which cork starts to decompose (Şen et al.),
+   so the surface starts to char. The conduction model does not include the char: check the thickness that is left.
 
 <Aside type="tip" title="What the example shows">
   The wound case saves 9.8 kg on this motor ([Composite cases](../composite-cases/#worked-example)). A bare wound
@@ -199,6 +202,8 @@ is turbulent. The case starts at 20 °C, and its inner face is taken as adiabati
 - MIL-HDBK-310, *Global Climatic Data for Developing Military Products*.
 - F. P. Incropera, D. P. DeWitt, T. L. Bergman & A. S. Lavine, *Fundamentals of Heat and Mass Transfer*, 7th ed.,
   Wiley (2011).
+- A. Şen, J. Van den Bulcke, N. Defoirdt, J. Van Acker & H. Pereira, "Thermal behaviour of cork and cork components",
+  *Thermochimica Acta* 582, 94–100 (2014): thermal decomposition of cork starts above 200 °C.
 
 <Aside type="note">
   These are screening values for early design. The thermal requirements of your programme and the qualification of

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linear, edge, angular, flatness, perpendicularity, symmetry, RUNOUT, dms, note, lookup } from '../src/lib/generaltol.ts';
+import { linear, edge, angular, flatness, perpendicularity, symmetry, RUNOUT, dms, note, lookup, equivalentIT } from '../src/lib/generaltol.ts';
 import { checkFrame, frameText, CHARS, type Frame } from '../src/lib/fcf.ts';
 
 test('ISO 2768-1: linear, broken edges and angles', () => {
@@ -20,6 +20,17 @@ test('ISO 2768-2: geometry', () => {
   const l = lookup(150, 'm', 'K');
   assert.equal(l.linear.value, 0.5); assert.equal(l.linear.range, 'over 120 to 400'); assert.equal(l.runout, 0.2);
   assert.equal(lookup(150, 'm', '').flatness, null);
+});
+
+test('the ISO 286 grade that the general linear tolerance equals', () => {
+  // ISO 2768-1 m at 150 mm is ±0.5, a 1.0 mm band; ISO 286-1 Table 1 IT14 over 120 to 180 mm is 1.00 mm
+  assert.deepEqual(equivalentIT(150, 'm'), { grade: 14, it: 1000, band: 1000 });
+  // f at 150 mm is ±0.2, 0.4 mm: IT12 over 120 to 180 mm is 0.40 mm
+  assert.equal(equivalentIT(150, 'f')!.grade, 12);
+  // m at 25 mm is ±0.2, 0.4 mm: IT13 (0.33 mm) is nearer than IT14 (0.52 mm) over 18 to 30 mm
+  assert.equal(equivalentIT(25, 'm')!.grade, 13);
+  assert.equal(equivalentIT(600, 'm'), null, 'the IT table stops at 500 mm');
+  assert.equal(equivalentIT(2, 'v'), null, 'class v has no value below 3 mm');
 });
 
 const f = (o: Partial<Frame>): Frame => ({ char: 'position', dia: true, value: 0.2, mod: 'M', datums: [{ letter: 'A', mod: '' }, { letter: 'B', mod: '' }, { letter: 'C', mod: '' }], featureOfSize: true, ...o });

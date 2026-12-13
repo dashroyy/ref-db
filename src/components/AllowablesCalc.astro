@@ -57,6 +57,7 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
         <div class="readout"><dt><span class="nc">n</span> · mean · <span class="nc">s</span></dt><dd data-r="stats">—</dd></div>
         <div class="readout"><dt>B-basis (<span class="nc">k</span>)</dt><dd data-r="b">—</dd></div>
         <div class="readout"><dt>A-basis (<span class="nc">k</span>)</dt><dd data-r="a">—</dd></div>
+        <div class="readout" data-cls="fit"><dt>Normality (AD) · outlier (MNR)</dt><dd data-r="fit">—</dd></div>
       </dl>
       <div class="al-table" data-table></div>
       <figure class="al-fig">
@@ -96,7 +97,7 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
 </style>
 
 <script>
-  import { basisValues, toleranceFactor, retention } from '../lib/allowables';
+  import { basisValues, toleranceFactor, retention, andersonDarling, maxNormedResidual } from '../lib/allowables';
   import { readFactor, awaitingMessage } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -108,6 +109,8 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     const num = (n: string) => +field(n).value;
+    // a blank field is NaN, not 0: a blank knockdown or stress must not become a zero allowable or a green margin
+    const numB = (n: string) => (field(n).value.trim() === '' ? NaN : +field(n).value);
     const r = (k: string) => root.querySelector<HTMLElement>(`[data-r="${k}"]`)!;
     const cls = (k: string, c: string) => (root.querySelector(`[data-cls="${k}"]`)!.className = `readout${k === 'allow' ? ' primary' : ''} ${c}`);
     const el = (tag: string, a: Record<string, string | number>, text?: string) => {
@@ -117,19 +120,31 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
       return e;
     };
 
+    // every result to "—", no classes, no table, no charts
+    function clearAll(msg: string) {
+      root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">${msg}</li>`;
+      for (const k of ['allow', 'res', 'ms', 'stats', 'b', 'a', 'fit']) r(k).textContent = '—';
+      cls('allow', ''); cls('ms', ''); cls('fit', '');
+      r('a').parentElement!.className = 'readout'; r('b').parentElement!.className = 'readout';
+      root.querySelector('[data-table]')!.innerHTML = '';
+      for (const s of ['[data-dist]', '[data-k]', '[data-chain]']) root.querySelector(s)!.replaceChildren();
+    }
+
     function run() {
       const notes = root.querySelector('[data-notes]')!;
       const xs = field('data').value.split(/[\s,;]+/).filter(Boolean).map(Number).filter((v) => Number.isFinite(v) && v > 0);
-      if (xs.length < 3) { notes.innerHTML = '<li class="bad">Enter at least three test results (A- and B-basis need many more to be credible).</li>'; return; }
+      if (xs.length < 3) { clearAll('Enter at least three test results (A- and B-basis need many more to be credible).'); return; }
       const b = basisValues(xs);
+      if (!(b.sd > 0)) { clearAll('Test results: all the values are the same, so the scatter cannot be estimated. Check the data.'); return; }
       const smin = field('smin').value.trim() === '' ? null : num('smin');
-      const tempCurve = retention(field('fam').value, num('temp'));
+      const temp = numB('temp'), tempCurve = Number.isFinite(temp) ? retention(field('fam').value, temp) : NaN;
       const ktIn = field('kt').value.trim();
       const kT = ktIn !== '' ? num('kt') : tempCurve;
-      const kn = [['temperature', kT], ['direction', num('kdir')], ['thickness', num('kth')], ['environment', num('kenv')], ['joint', num('kj')]] as [string, number][];
-      const kProd = kn.reduce((p, [, k]) => p * k, 1);
+      const kn = [['temperature', kT], ['direction', numB('kdir')], ['thickness', numB('kth')], ['environment', numB('kenv')], ['joint', numB('kj')]] as [string, number][];
+      const missing = kn.filter(([lab, k]) => lab !== 'temperature' && !(k > 0)).map(([lab]) => lab);
+      const kProd = kn.reduce((p, [, k]) => p * (k > 0 ? k : NaN), 1);
       const path = field('path').value as 'A' | 'B';
-      const sapp = num('sapp');
+      const sapp = numB('sapp');
       const fs = readFactor(field('fs').value);
 
       const rows = [
@@ -139,26 +154,45 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
         ...(smin !== null ? [{ key: 'S', label: 'S-basis (spec min)', v: smin }] : []),
       ];
       const chosen = rows.find((x) => x.key === path)!;
-      const allow = chosen.v * kProd;
+      const positive = chosen.v > 0, allow = positive ? chosen.v * kProd : NaN;
       r('allowLabel').textContent = `Design allowable: ${path}-basis`;
-      r('allow').innerHTML = Number.isFinite(allow) ? `${f(allow, 1)} <small>MPa</small>` : '<small>no temperature estimate: enter a factor</small>';
-      r('res').textContent = sapp > 0 && Number.isFinite(allow) ? `${f(allow / sapp, 3)}×` : '—';
-      if (fs === null) { r('ms').innerHTML = '<small>needs your factor</small>'; cls('ms', ''); }
+      r('allow').innerHTML = Number.isFinite(allow) ? `${f(allow, 1)} <small>MPa</small>`
+        : !positive ? '— <small>the basis value is below zero</small>'
+        : missing.length ? '<small>enter every knockdown (1 where none applies)</small>'
+        : ktIn === '' && !Number.isFinite(temp) ? '<small>enter the design temperature or a temperature factor</small>'
+        : '<small>no temperature estimate: enter a factor</small>';
+      cls('allow', positive ? '' : 'bad');
+      const sOk = sapp > 0 && Number.isFinite(sapp);
+      r('res').textContent = sOk && Number.isFinite(allow) ? `${f(allow / sapp, 3)}×` : '—';
+      if (!sOk) { r('ms').innerHTML = '<small>enter the applied stress</small>'; cls('ms', ''); }
+      else if (fs === null) { r('ms').innerHTML = '<small>needs your factor</small>'; cls('ms', ''); }
+      else if (!Number.isFinite(allow)) { r('ms').textContent = '—'; cls('ms', ''); }
       else { const ms = allow / (fs * sapp) - 1; r('ms').textContent = `${ms >= 0 ? '+' : ''}${f(ms, 2)}`; cls('ms', ms < 0 ? 'bad' : ms < 0.05 ? 'warn' : 'ok'); }
-      cls('allow', '');
       r('stats').innerHTML = `${b.n} · ${f(b.mean, 1)} · ${f(b.sd, 1)} <small>CV ${f(b.cv * 100, 1)}%</small>`;
-      r('b').innerHTML = `${f(b.B, 1)} <small>k ${f(b.kB, 3)}</small>`;
-      r('a').innerHTML = `${f(b.A, 1)} <small>k ${f(b.kA, 3)}</small>`;
+      r('b').innerHTML = b.B > 0 ? `${f(b.B, 1)} <small>k ${f(b.kB, 3)}</small>` : `— <small>below zero · k ${f(b.kB, 3)}</small>`;
+      r('a').innerHTML = b.A > 0 ? `${f(b.A, 1)} <small>k ${f(b.kA, 3)}</small>` : `— <small>below zero · k ${f(b.kA, 3)}</small>`;
+      r('b').parentElement!.className = `readout${b.B > 0 ? '' : ' bad'}`;
+      r('a').parentElement!.className = `readout${b.A > 0 ? '' : ' bad'}`;
+      // normality and outlier screens of CMH-17 and MMPDS, before the normal basis values are trusted
+      const ad = andersonDarling(xs), mn = maxNormedResidual(xs);
+      r('fit').innerHTML = ad && mn ? `OSL ${f(ad.osl, 3)} · MNR ${f(mn.mnr, 2)} <small>${ad.normal ? 'normal not rejected' : 'normal rejected'} (OSL > 0.05 passes) · ${mn.outlier ? `outlier ${f(mn.value, 1)}` : 'no outlier'} (limit ${f(mn.critical, 2)})</small>` : '—';
+      cls('fit', ad && mn && (!ad.normal || mn.outlier) ? 'warn' : '');
       root.querySelector('[data-table]')!.innerHTML = `<table><thead><tr><th>Basis</th><th>Value</th><th>× knockdowns</th><th>÷ applied</th>${fs !== null ? '<th>MS</th>' : ''}</tr></thead><tbody>${rows.map((x) => {
-        const a = x.v * kProd, ms = fs !== null ? a / (fs * sapp) - 1 : NaN;
-        return `<tr class="${x.key === path ? 'on' : ''}"><td>${x.label}</td><td>${f(x.v, 1)}</td><td>${f(a, 1)}</td><td>${sapp > 0 ? f(a / sapp, 3) : '—'}</td>${fs !== null ? `<td>${ms >= 0 ? '+' : ''}${f(ms, 2)}</td>` : ''}</tr>`;
+        const a = x.v > 0 ? x.v * kProd : NaN, ms = fs !== null && sOk ? a / (fs * sapp) - 1 : NaN;
+        return `<tr class="${x.key === path ? 'on' : ''}"><td>${x.label}</td><td>${x.v > 0 ? f(x.v, 1) : 'below zero'}</td><td>${f(a, 1)}</td><td>${sOk ? f(a / sapp, 3) : '—'}</td>${fs !== null ? `<td>${Number.isFinite(ms) ? `${ms >= 0 ? '+' : ''}${f(ms, 2)}` : '—'}</td>` : ''}</tr>`;
       }).join('')}</tbody></table>`;
 
       const out: [string, string][] = [];
-      out.push(['', `The ${path}-basis value is ${f(chosen.v, 1)} MPa: ${f(((b.mean - chosen.v) / b.mean) * 100, 1)}% below the mean and ${f(b.min - chosen.v, 1)} MPa below the lowest test. It bounds ${path === 'A' ? '99%' : '90%'} of the population with 95% confidence, not this sample.`]);
+      if (!positive || b.A <= 0) out.push(['bad', `The scatter is too large for this number of tests: the ${!positive ? path : 'A'}-basis value is below zero. Test more specimens or check the data.`]);
+      if (missing.length) out.push(['bad', `Knockdown (${missing.join(', ')}): enter a value above zero, or 1 where none applies.`]);
+      if (ktIn === '' && !Number.isFinite(temp)) out.push(['bad', 'Design temperature: enter it, or enter a temperature factor.']);
+      if (!sOk) out.push(['bad', 'Applied stress: enter a value above zero for the reserve and the margin.']);
+      if (ad && !ad.normal) out.push(['warn', `The Anderson–Darling test rejects a normal distribution (OSL ${f(ad.osl, 3)}, not above 0.05). The normal A- and B-basis values do not apply: try a Weibull or lognormal fit, or the non-parametric method of CMH-17 Volume 1 Chapter 8.`]);
+      if (mn && mn.outlier) out.push(['warn', `The result ${f(mn.value, 1)} MPa is an outlier by the maximum normed residual test (MNR ${f(mn.mnr, 2)}, limit ${f(mn.critical, 2)}). Find the cause before you remove it: keep an outlier unless there is a physical reason, such as a bad specimen or a test fault.`]);
+      if (positive) out.push(['', `The ${path}-basis value is ${f(chosen.v, 1)} MPa: ${f(((b.mean - chosen.v) / b.mean) * 100, 1)}% below the mean and ${f(b.min - chosen.v, 1)} MPa below the lowest test. It bounds ${path === 'A' ? '99%' : '90%'} of the population with 95% confidence, not this sample.`]);
       const typA = (b.mean * kProd) / sapp, chA = allow / sapp;
       if (sapp > 0 && Number.isFinite(chA)) out.push(['', `Against ${f(sapp, 0)} MPa: the typical value gives a reserve of ${f(typA, 2)}, the ${path}-basis value ${f(chA, 2)}. Any factor of safety between the two would pass on the typical value and fail on the real allowable: the error a typical value hides.`]);
-      if (!Number.isFinite(tempCurve) && ktIn === '') out.push(['warn', 'The design temperature is beyond the family curve. Enter a temperature factor from data.']);
+      if (Number.isFinite(temp) && !Number.isFinite(tempCurve) && ktIn === '') out.push(['warn', 'The design temperature is beyond the family curve. Enter a temperature factor from data.']);
       if (b.n < 10) out.push(['warn', `With ${b.n} tests, k is large (A-basis ${f(b.kA, 2)}). Handbook A- and B-basis values come from many tests across several material lots.`]);
       if (b.cv > 0.08) out.push(['warn', `Scatter is high (CV ${f(b.cv * 100, 1)}%). Check for mixed lots, orientations or test problems before computing an allowable.`]);
       if (smin !== null && smin > b.A) out.push(['warn', `The specification minimum (${f(smin, 0)} MPa) is above the A-basis value from these tests: this material may not reliably meet its specification.`]);
@@ -167,7 +201,7 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
 
       dist(xs, b, smin);
       kChart(b.n);
-      chain(chosen.v, path, kn, sapp, fs);
+      if (positive) chain(chosen.v, path, kn, sOk ? sapp : 0, fs); else root.querySelector('[data-chain]')!.replaceChildren();
     }
 
     function dist(xs: number[], b: ReturnType<typeof basisValues>, smin: number | null) {
@@ -199,7 +233,7 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
       const W = 480, H = 220, L = 44, R = 14, T = 12, B = 34, n1 = 3, n2 = 100, kMax = 8;
       const X = (v: number) => L + (Math.log10(v / n1) / Math.log10(n2 / n1)) * (W - L - R);
       const Y = (k: number) => H - B - (Math.min(k, kMax) / kMax) * (H - T - B);
-      for (let k = 0; k <= kMax; k += 2) {
+      for (let k = 0, _k = 0; (k <= kMax) && _k < 2000; k += 2, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(k), y2: Y(k), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(k) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(k)));
       }

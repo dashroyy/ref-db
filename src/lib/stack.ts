@@ -142,8 +142,9 @@ export function parseOffsets(text: string, lever: number) {
     const kind = f.length >= 3 ? f[f.length - 1].toLowerCase() : '';
     const val = f[f.length - 2] ?? '', name = f.slice(0, -2).join(', ');
     const m = /^([\d.]+)\s*\/\s*([\d.]+)$/.exec(val);
-    const r = m ? (Number.isFinite(lever) && lever > 0 ? tiltOffset(+m[1], +m[2], lever) : NaN) : Number(val);
-    if (!['zone', 'shift', 'fixed'].includes(kind) || !(r >= 0) || val === '') { bad.push(line); continue; }
+    // a tilt needs a lever arm and a length above zero ("0.1/0" would be an infinite offset)
+    const r = m ? (Number.isFinite(lever) && lever > 0 && +m[2] > 0 ? tiltOffset(+m[1], +m[2], lever) : NaN) : Number(val);
+    if (!['zone', 'shift', 'fixed'].includes(kind) || !Number.isFinite(r) || r < 0 || val === '') { bad.push(line); continue; }
     out.push({ name: name || `Row ${out.length + 1}`, r, kind: kind as RadialKind });
   }
   return { rows: out, bad };
@@ -291,19 +292,37 @@ export type AllocMethod = 'scale' | 'equal' | 'size';
  * equal gives each row the same effect on the result; size makes each tolerance proportional to the ISO tolerance
  * factor of its size, so every row gets about the same IT grade (a row without a size, such as a geometric control,
  * changes in the same proportion as the sized rows on average).
+ * On the RSS basis the rows of one correlation group add worst case first, as in groupedStack, and each row's |s|·t
+ * can carry a coefficient (1/Cpk for a normal part at that Cpk, √3 for a uniform part) so that the result meets the
+ * Cpk-based band. A group with fixed and free rows makes the condition a quadratic in k, solved exactly.
  */
-export function allocate(rows: { name: string; sens: number; half: number; mean: number; locked?: boolean; unsized?: boolean }[], target: number, basis: 'wc' | 'rss', method: AllocMethod) {
+export function allocate(rows: { name: string; sens: number; half: number; mean: number; locked?: boolean; unsized?: boolean; group?: string; coef?: number }[], target: number, basis: 'wc' | 'rss', method: AllocMethod) {
   const free = rows.filter((r) => !r.locked), fixed = rows.filter((r) => r.locked);
   // a row without a size (a geometric control) keeps the average ratio of tolerance factor to tolerance of the sized rows
   const sized = free.filter((r) => !r.unsized && r.half > 0);
   const ratio = sized.length ? sized.reduce((a, r) => a + toleranceFactor(r.mean) / r.half, 0) / sized.length : 1;
-  const used = basis === 'wc' ? fixed.reduce((a, r) => a + Math.abs(r.sens) * r.half, 0) : Math.sqrt(fixed.reduce((a, r) => a + (r.sens * r.half) ** 2, 0));
-  const ok = target > used;
-  const left = basis === 'wc' ? target - used : ok ? Math.sqrt(target * target - used * used) : 0;
   const weight = (r: (typeof rows)[number]) =>
     method === 'scale' ? r.half : method === 'size' ? (r.unsized ? r.half * ratio : toleranceFactor(r.mean)) : 1 / Math.max(Math.abs(r.sens), 1e-12);
-  const sum = basis === 'wc' ? free.reduce((a, r) => a + Math.abs(r.sens) * weight(r), 0) : Math.sqrt(free.reduce((a, r) => a + (r.sens * weight(r)) ** 2, 0));
-  const k = ok && sum > 0 ? left / sum : NaN;
+  let used: number, left: number, sum: number, k: number, ok: boolean;
+  if (basis === 'wc') {
+    used = fixed.reduce((a, r) => a + Math.abs(r.sens) * r.half, 0);
+    ok = target > used; left = target - used;
+    sum = free.reduce((a, r) => a + Math.abs(r.sens) * weight(r), 0);
+    k = ok && sum > 0 ? left / sum : NaN;
+  } else {
+    // per group (or single row): A = fixed part, B = free part per unit k; the band is √Σ(A + kB)²
+    const A = new Map<unknown, number>(), B = new Map<unknown, number>();
+    rows.forEach((r, i) => {
+      const key = r.group?.trim() ? `g:${r.group.trim()}` : i, c = (r.coef ?? 1) * Math.abs(r.sens);
+      if (r.locked) A.set(key, (A.get(key) ?? 0) + c * r.half); else B.set(key, (B.get(key) ?? 0) + c * weight(r));
+    });
+    const keys = new Set([...A.keys(), ...B.keys()]);
+    let aa = 0, ab = 0, bb = 0;
+    for (const g of keys) { const a = A.get(g) ?? 0, b = B.get(g) ?? 0; aa += a * a; ab += a * b; bb += b * b; }
+    used = Math.sqrt(aa); sum = Math.sqrt(bb);
+    ok = target > used; left = ok ? Math.sqrt(target * target - aa) : 0;
+    k = ok && bb > 0 ? (-ab + Math.sqrt(ab * ab + bb * (target * target - aa))) / bb : NaN;
+  }
   return { used, left, k, ok, rows: rows.map((r) => ({ ...r, newHalf: r.locked ? r.half : k * weight(r) })) };
 }
 

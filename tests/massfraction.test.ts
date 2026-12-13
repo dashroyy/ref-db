@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { motorPerformance, inertForFraction } from '../src/lib/massfraction.ts';
+import { motorPerformance, inertForFraction, inertForDv, G0 } from '../src/lib/massfraction.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -32,4 +32,15 @@ test('adding exchange × δ propellant per δ inert holds Δv exactly', () => {
 test('inertForFraction inverts the mass fraction', () => {
   const mi = inertForFraction(111.2, 0.9);
   close(motorPerformance({ propellant: 111.2, inert: mi, payload: 0, isp: 250 }).fraction, 0.9, 1e-12);
+});
+
+test('inert mass allowed for a required Δv inverts the rocket equation', () => {
+  // the page example gives 2071 m/s with 26.61 kg of inert mass: asking for that Δv returns that inert mass
+  const p = motorPerformance({ propellant: 111.2, inert: 26.61, payload: 50, isp: 235.55 });
+  close(inertForDv(111.2, 50, 235.55, p.dv), 26.61, 1e-9);
+  // hand calculation, example requirement 2000 m/s: m_f = 111.2 / (e^(2000/2309.95) − 1) = 80.76 kg, less 50 kg payload
+  const c = 235.55 * G0;
+  close(inertForDv(111.2, 50, 235.55, 2000), 111.2 / (Math.exp(2000 / c) - 1) - 50, 1e-9);
+  close(inertForDv(111.2, 50, 235.55, 2000), 30.76, 0.01);
+  assert.ok(inertForDv(111.2, 50, 235.55, 4000) < 0, 'the payload alone is too heavy for 4000 m/s');
 });

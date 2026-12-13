@@ -116,13 +116,16 @@ $$
 **Master curve** shifts each test to its reduced rate, fits the curve, and reads it at a cold ignition and in cold
 storage, with a lower bound from the tolerance factor of the fit. **Allowable and margin** applies the corrections and
 the factor, and shows each step down from the curve to the allowable. The tests are illustrative, not a real
-propellant. The corrections and the factor start blank: enter your own, or push **Load worked example**.
+propellant. The strain of the cold ignition is the cool-down strain, scaled from the storage temperature to the
+ignition temperature, plus the pressure strain: a warmer ignition temperature lowers the strain as well as the
+reduced rate. The corrections and the factor start blank: enter your own, or push **Load worked example**.
 
 ## Worked example: an allowable for the 300 mm grain
 
 The tests are the eight illustrative tensile tests of the calculator, from 74 °C to −54 °C and from 0.5 to 500 mm/min.
 The shift uses $T_s = -20$ °C and the general WLF constants, as on the Propellant page. The loads are those of the
-[grain example](../propellant-grain/#worked-example-htpb-grain-in-the-d6ac-case): 16.1% at a cold ignition at −40 °C,
+[grain example](../propellant-grain/#worked-example-htpb-grain-in-the-d6ac-case): 16.1% at a cold ignition at −40 °C
+(10.4% from the cool-down from the stress-free 60 °C and 5.7% from the pressure),
 with a strain rate of about 2 per second, and 10.4% from the cool-down to −40 °C in storage over eight hours,
 $3.6 \times 10^{-6}$ per second. The values are **for this example only**: a biaxial ratio of 0.85, 75% of the
 capability left at the end of life (as on the [Storage & ageing](../../verify/storage-ageing/) page), no pressure

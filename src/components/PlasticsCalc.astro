@@ -115,7 +115,7 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
 </style>
 
 <script>
-  import { POLYMERS, FAMS, polymer, screen, tgInWindow, fitAt, fitSweep, type Req, type FitInput, type Polymer } from '../lib/plastics';
+  import { POLYMERS, FAMS, polymer, screen, tgInWindow, fitAt, fitSweep, minFit, type Req, type FitInput, type Polymer } from '../lib/plastics';
   import { wireWorkedExample } from '../lib/factors';
 
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -161,8 +161,17 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
       return `<svg class="pl-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Service temperature ranges">${s.join('')}</svg>`;
     }
 
+    // a window with the coldest at or above the hottest: say so, and show no result
+    const badWindow = (r: Req) => r.tmin !== undefined && r.tmax !== undefined && !(r.tmin < r.tmax);
+    function windowError() {
+      $('[data-out]').innerHTML = '<div class="readout primary bad"><dt>Service window</dt><dd>— <small>the coldest temperature must be below the hottest</small></dd></div>';
+      $('[data-vis]').innerHTML = ''; $('[data-detail]').innerHTML = '';
+      $('[data-notes]').innerHTML = '<li class="bad">Service window: the coldest temperature must be below the hottest.</li>';
+    }
+
     function runSelect() {
       const r = req(), fam = val('fam'), q = val('q').trim().toLowerCase();
+      if (badWindow(r)) { windowError(); return; }
       const shown = POLYMERS.filter((p) => (fam === 'all' || p.fam === fam) && (!q || `${p.a} ${p.name} ${p.alt} ${p.app}`.toLowerCase().includes(q)))
         .map((p) => ({ p, fails: screen(p, r) }))
         .sort((a, b) => (a.fails.length ? 1 : 0) - (b.fails.length ? 1 : 0) || b.p.tmax - a.p.tmax);
@@ -191,9 +200,9 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
         `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--rd-muted)"/>`];
       if (r.tmin !== undefined && r.tmax !== undefined) s.push(`<rect x="${X(r.tmin)}" y="${T}" width="${X(r.tmax) - X(r.tmin)}" height="${H - T - B}" fill="var(--rd-ink)" fill-opacity="0.05" stroke="var(--rd-line)" stroke-dasharray="4 3"/>`);
       const step = (hi - lo) > 200 ? 50 : 20;
-      for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) s.push(`<text x="${X(t)}" y="${H - 18}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${t}</text>`);
+      for (let t = Math.ceil(lo / step) * step, _k = 0; (t <= hi) && _k < 2000; t += step, _k++) s.push(`<text x="${X(t)}" y="${H - 18}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${t}</text>`);
       const yStep = (ymax - ymin) > 300 ? 100 : (ymax - ymin) > 120 ? 50 : 20;
-      for (let v = Math.ceil(ymin / yStep) * yStep; v <= ymax; v += yStep) s.push(`<line x1="${L - 4}" x2="${L}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-muted)"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = Math.ceil(ymin / yStep) * yStep, _k = 0; (v <= ymax) && _k < 2000; v += yStep, _k++) s.push(`<line x1="${L - 4}" x2="${L}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-muted)"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
       s.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">temperature (°C)</text><text x="4" y="${T + 4}" font-size="10" fill="var(--rd-muted)">µm</text>`);
       s.push(`<polyline fill="none" stroke="var(--rd-ink)" stroke-width="2.2" points="${pts.map((x) => `${X(x.T).toFixed(1)},${Y(x.delta * 1000).toFixed(1)}`).join(' ')}"/>`);
       for (const t of [lo, 20, hi]) {
@@ -208,6 +217,7 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
       const p = polymer(val('poly'))!, m = METALS[val('metal')], r = req(), bush = val('arr') === 'bush';
       $('[data-dlabel]').firstChild!.textContent = bush ? 'Outer diameter of the housing D (mm)' : 'Outer diameter of the ring D (mm)';
       $('[data-dilabel]').firstChild!.textContent = bush ? 'Bore of the bush (mm)' : 'Bore of the shaft (mm, 0 if solid)';
+      if (badWindow(r)) { windowError(); return; }
       const f: FitInput = { arrangement: bush ? 'bush' : 'ring', d: +val('d'), D: +val('D'), di: +val('di') || 0, fit0: +val('fit0'), Ep: p.E! * 1000, nuP: 0.4, alphaP: p.cte! * 1e-6, Em: m.E, nuM: m.nu, alphaM: m.alpha };
       const geomOk = f.d > 0 && f.D > f.d && f.di >= 0 && f.di < f.d && Number.isFinite(f.fit0);
       if (!geomOk) { $('[data-out]').innerHTML = '<div class="readout bad"><dt>Geometry</dt><dd>Check the diameters <small>d &gt; bore, and D &gt; d</small></dd></div>'; $('[data-vis]').innerHTML = ''; $('[data-detail]').innerHTML = ''; $('[data-notes]').innerHTML = ''; return; }
@@ -217,11 +227,13 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
       const fitTxt = (x: { delta: number }) => `${x.delta >= 0 ? 'interference' : 'clearance'} ${f3(Math.abs(x.delta))} mm`;
       const worst = cold.delta < hot.delta ? cold : hot, loose = worst.delta < 0;
       const maxHoop = Math.max(Math.abs(cold.hoopPlastic), Math.abs(hot.hoopPlastic), Math.abs(room.hoopPlastic));
+      const need = minFit(f, lo, hi);
       $('[data-out]').innerHTML = `
         <div class="readout primary ${loose ? 'bad' : 'ok'}"><dt>Loosest, at ${worst.T} °C</dt><dd>${f3(worst.delta)} mm <small>${fitTxt(worst)}${loose ? `: the ${bush ? 'bush' : 'ring'} is loose` : ''}</small></dd></div>
         <div class="readout"><dt>Tightest, at ${(cold.delta > hot.delta ? cold : hot).T} °C</dt><dd>${f3(Math.max(cold.delta, hot.delta))} mm <small>contact pressure ${Math.max(cold.p, hot.p).toFixed(1)} MPa</small></dd></div>
         ${bush && f.di > 0 ? `<div class="readout warn"><dt>Bore closure</dt><dd>${f3(room.closure)} mm <small>at 20 °C · ${f3(Math.max(cold.closure, hot.closure))} mm at the tight end</small></dd></div>` : ''}
-        <div class="readout"><dt>Hoop stress in the plastic</dt><dd>${maxHoop.toFixed(1)} MPa <small>${bush ? 'compression' : 'tension'}, before creep and relaxation</small></dd></div>`;
+        <div class="readout"><dt>Hoop stress in the plastic${bush ? ', at the bore' : ''}</dt><dd>${maxHoop.toFixed(1)} MPa <small>${bush ? 'compression' : 'tension'}, the largest in the window, before creep and relaxation</small></dd></div>
+        <div class="readout"><dt>Least fit at 20 °C to stay tight</dt><dd>${f3(need.fit0)} mm <small>${need.fit0 > 0 ? 'interference' : 'clearance is enough'}: zero fit at ${need.Tloose} °C; at ${need.tight.T} °C it gives ${f3(need.tight.delta)} mm, ${need.tight.p.toFixed(1)} MPa and ${Math.abs(need.tight.hoopPlastic).toFixed(1)} MPa hoop ${bush ? 'compression at the bore' : 'tension'}</small></dd></div>`;
       const others = POLYMERS.filter((x) => x.E && x.cte && (!win || !screen(x, { tmin: lo, tmax: hi }).length))
         .map((x) => { const g = { ...f, Ep: x.E! * 1000, alphaP: x.cte! * 1e-6 }; return { a: x.a, worst: Math.min(fitAt(g, lo).delta, fitAt(g, hi).delta) }; })
         .sort((a, b) => b.worst - a.worst);

@@ -66,3 +66,32 @@ test('autofrettage: Hill pressures, equilibrium of the residual stresses, and th
   // too much overstrain on a thick wall yields the bore in reverse on unloading
   assert.equal(autofrettage(5, 20, 1000, 1e9).reverse, true);
 });
+
+test('audit: the flaw a proof test screens, and a flaw held closed', () => {
+  const base = { sigma: 1094, Fty: 1450, KIC: 70, a: 0.5, Y: 1.12 };
+  // at proof, 1204 MPa plus the 246 MPa residual left = 1450 MPa: a = (1/π)(70/(1.12 × 1450))² = 0.591 mm
+  const p = fractureWithResidual({ ...base, sr: 290, proof: 1204 });
+  close(p.aProof, (1000 / Math.PI) * (70 / (1.12 * 1450)) ** 2, 1e-9); close(p.aProof, 0.591, 0.001);
+  assert.ok(p.aProof < p.aCrit, 'the proof screens below the service critical depth');
+  assert.ok(Number.isNaN(fractureWithResidual({ ...base, sr: 290 }).aProof), 'no proof, no screen');
+  // compressive residual larger than the service stress: total below zero, no critical depth
+  const c = fractureWithResidual({ ...base, sigma: 100, sr: -300 });
+  assert.ok(c.total < 0); assert.equal(c.aCrit, Infinity); assert.ok(c.Kres < 0);
+});
+
+test('the bracket of the fatigue page with Shigley f: shot peened and abusively ground (residual-stress page step 3)', async () => {
+  const { fatigueFraction } = await import('../src/lib/fatigue.ts');
+  const f3 = fatigueFraction('steel', 1280, 'bending');
+  const base = { Fty: 1180, uts: 1280, se: 310, nE: 1e6, limit: true, f3 };
+  const lives = (sr: number) => {
+    const h = fatigueWithResidual({ ...base, sa: 444, sm: 444, sr }), fi = fatigueWithResidual({ ...base, sa: 320, sm: 107, sr });
+    return { h, life: 1 / (2000 / h.N + 20000 / fi.N), life0: 1 / (2000 / h.N0 + 20000 / fi.N0) };
+  };
+  const peened = lives(-400);
+  assert.ok(Math.abs(peened.life0 - 4.0) < 0.05, `machined ${peened.life0}`);
+  assert.ok(Math.abs(peened.h.sar - 460) < 1 && Math.abs(peened.h.N - 97000) < 500);
+  assert.ok(Math.abs(peened.life - 22.3) < 0.1);
+  const ground = lives(300);
+  assert.equal(ground.h.srEff, 292);
+  assert.ok(Math.abs(ground.h.N - 753) < 5 && Math.abs(ground.life - 0.35) < 0.01);
+});

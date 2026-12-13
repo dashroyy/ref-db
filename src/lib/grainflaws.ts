@@ -133,9 +133,18 @@ export function voidConcentration(nu: number) {
 }
 
 /**
+ * The mechanical part of the bore hoop strain, C/a², of an incompressible case-bonded tube (a = bore radius, b = outer
+ * radius). With u = A·r + C/r, the isotropic free strain drops out of σθ − σr = 4G·C/r², and u(b)/b = ε_case gives
+ * C/a² = (ε_bore − ε_case)/(1 − a²/b²). In cool-down ε_case is the free shrinkage of the case (negative); at ignition
+ * it is the case hoop strain at the pressure.
+ */
+export const mechanicalBoreStrain = (epsBore: number, epsCase: number, a: number, b: number) => (epsBore - epsCase) / (1 - (a / b) ** 2);
+
+/**
  * The stress that opens a crack at the bore: the hoop stress of the cool-down (on the relaxed modulus) and of ignition
- * (on the fast modulus), net of the gas pressure on the crack faces. For an incompressible solid in plane strain it is
- * 4G·ε = (4/3)E·ε. MPa.
+ * (on the fast modulus), net of the gas pressure on the crack faces. For an incompressible solid it is
+ * σθ − σr = 4G·C/a² = (4/3)E·C/a², so the strains here are the mechanical strains C/a² (mechanicalBoreStrain), not the
+ * total bore strains. MPa.
  */
 export const openingStress = (Erel: number, epsTh: number, Efast: number, epsIgn: number) => (4 / 3) * (Erel * epsTh + Efast * epsIgn);
 

@@ -42,10 +42,12 @@
           <label>Critical failure modes in the motor<input name="m" type="number" min="1" step="1" value="1" /></label>
           <label>Mean load<input name="muL" type="number" min="0" step="any" placeholder="your value" autocomplete="off" /></label>
           <label>Scatter of the load (%)<input name="cvL" type="number" min="0" step="any" placeholder="your value" autocomplete="off" /></label>
-          <label>Mean capability<input name="muS" type="number" min="0" step="any" placeholder="your test value" autocomplete="off" /></label>
+          <label>Mean capability (or minimum, with k)<input name="muS" type="number" min="0" step="any" placeholder="your test value" autocomplete="off" /></label>
           <label>Scatter of the capability (%)<input name="cvS" type="number" min="0" step="any" placeholder="your test value" autocomplete="off" /></label>
+          <label>Capability is a minimum at k std. dev.<input name="kS" type="number" min="0" step="any" placeholder="blank: a mean" autocomplete="off" /></label>
         </div>
         <p class="hint">Use one unit for the load and the capability (MPa, kN, % strain). The scatter is the coefficient of variation: the standard deviation divided by the mean. The load scatter comes from the analysis and the firings; the capability scatter from tests of parts or of the material.</p>
+        <p class="hint">If the capability is a minimum (a design burst pressure, an allowable), enter k: the number of standard deviations from the mean down to that minimum, from your programme. The calculator then finds the mean with the capability scatter and the distribution.</p>
       </fieldset>
       <fieldset data-panel="lot" hidden>
         <legend>Lot acceptance plan</legend>
@@ -113,7 +115,7 @@
 </style>
 
 <script>
-  import { lowerBound, trialsNeeded, interference, factorForBeta, betaFor, allocate, acceptance, defectiveAt, type Dist } from '../lib/reliability';
+  import { lowerBound, trialsNeeded, interference, factorForBeta, betaFor, allocate, acceptance, defectiveAt, meanFromMinimum, type Dist } from '../lib/reliability';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-/, '−') : '—');
@@ -241,26 +243,36 @@
     // ---------- margin and scatter ----------
     function runMarg(notes: [string, string][]) {
       const dist = (field('dist') as unknown as HTMLSelectElement).value as Dist;
-      const muL = readFactor(field('muL').value, 1e-12), muS = readFactor(field('muS').value, 1e-12);
+      const muL = readFactor(field('muL').value, 1e-12), muSin = readFactor(field('muS').value, 1e-12);
       const cvL = readFactor(field('cvL').value, 0), cvS = readFactor(field('cvS').value, 0);
       const m = Math.max(1, Math.round(num('m') || 1)), R = percent('req');
       const box = $('[data-box="marg"]');
       box.className = 'readout primary';
       const target = R === null ? null : allocate(R, m), betaT = target === null ? null : betaFor(1 - target);
-      if (muL === null || muS === null || cvL === null || cvS === null) {
+      // a capability given as a minimum k standard deviations below its mean
+      const kRaw = field('kS').value.trim(), kS = kRaw === '' ? 0 : readFactor(kRaw, 0);
+      const muSmean = muSin === null || cvS === null || kS === null ? null : kS > 0 ? meanFromMinimum(muSin, cvS / 100, kS, dist) : muSin;
+      if (kS === null || (muSmean !== null && !(muSmean > 0 && Number.isFinite(muSmean)))) {
+        ['pf', 'beta', 'cf', 'alloc'].forEach((k) => (r(k).innerHTML = '—'));
+        notes.push(['bad', kS === null ? 'Check k: zero or more, or blank when the capability is a mean.' : 'Check k and the capability scatter: for a normal capability, k × scatter must be below 1.']);
+        drawMarg(null, target, dist);
+        return;
+      }
+      if (muL === null || muSmean === null || cvL === null || cvS === null) {
         ['pf', 'beta', 'cf', 'alloc'].forEach((k) => (r(k).innerHTML = '<small>needs your load and capability</small>'));
         if (target !== null) r('alloc').innerHTML = `${pct(target)} <small>for each of ${m} failure mode${m === 1 ? '' : 's'}: a reliability index of ${f(betaT!, 2)}</small>`;
         notes.push(['warn', 'Enter the mean and the scatter of the load and of the capability of one failure mode, from your analysis and your tests. Or press “Load worked example”.']);
         drawMarg(null, target, dist);
         return;
       }
-      const vL = cvL / 100, vS = cvS / 100;
+      const vL = cvL / 100, vS = cvS / 100, muS = muSmean;
       const it = vL === 0 && vS === 0 ? { beta: muS > muL ? Infinity : -Infinity, pf: muS > muL ? 0 : 1, R: muS > muL ? 1 : 0, central: muS / muL } : interference(muL, vL, muS, vS, dist);
       const tiny = it.pf < 1e-12;
       r('pf').innerHTML = tiny ? `below 10<sup>−12</sup> <small>no measurable chance: the tails of the distributions decide, and no test reaches them</small>`
         : `${sci(it.pf)} <small>about 1 in ${oneIn(it.pf)} fails · a reliability of ${pct(1 - it.pf)}</small>`;
       r('beta').innerHTML = `${Number.isFinite(it.beta) ? f(it.beta, 2) : '∞'} <small>standard deviations of the combined scatter between the load and the capability</small>`;
-      r('cf').innerHTML = `${f(it.central, 2)} <small>mean capability ÷ mean load</small>`;
+      const g3 = (v: number) => Number(v.toPrecision(3)).toLocaleString('en-GB');
+      r('cf').innerHTML = `${f(it.central, 2)} <small>mean capability ÷ mean load${kS > 0 ? ` · mean capability ${g3(muS)} from the minimum ${g3(muSin!)} at ${f(kS, kS % 1 ? 1 : 0)} standard deviations (${dist})` : ''}</small>`;
       if (target !== null) {
         const k = factorForBeta(betaT!, vL, vS, dist);
         const ok = it.pf <= 1 - target;
@@ -370,9 +382,9 @@
       setTimeout(() => (btn.textContent = 'Copy link to these inputs'), 2000);
     });
     wireWorkedExample({
-      root, onLoad: run, factorFields: ['req', 'conf', 'muL', 'cvL', 'muS', 'cvS', 'ln', 'lc'],
+      root, onLoad: run, factorFields: ['req', 'conf', 'muL', 'cvL', 'muS', 'cvS', 'kS', 'ln', 'lc'],
       note: 'Worked-example values loaded: a required reliability of 99% at 90% confidence, an illustrative bond (the capability 1.5 times the load, with a scatter of 10% on the load and 20% on the capability) and two motors fired from each lot with no failure allowed, all for this example only',
-      values: { req: '99', n: '12', f: '0', conf: '90', dist: 'lognormal', m: '8', muL: '1', cvL: '10', muS: '1.5', cvS: '20', ln: '2', lc: '0', lp: '5' },
+      values: { req: '99', n: '12', f: '0', conf: '90', dist: 'lognormal', m: '8', muL: '1', cvL: '10', muS: '1.5', cvS: '20', kS: '', ln: '2', lc: '0', lp: '5' },
     });
     if ('ResizeObserver' in window) {
       let w = 0;

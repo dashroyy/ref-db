@@ -52,6 +52,20 @@ export function histogram(c: Cycle[], step = 1e-9) {
   return [...m.entries()].map(([range, count]) => ({ range, count })).sort((a, b) => b.range - a.range);
 }
 
+/** Rainflow table: cycles grouped by range and by mean (each rounded to `step`), largest range first, then lowest mean. */
+export function rainflowTable(c: Cycle[], step = 1e-9) {
+  const m = new Map<string, Cycle>(), q = (v: number) => Math.round(v / step) * step + 0; // + 0 turns -0 into 0
+  for (const k of c) {
+    const range = q(k.range), mean = q(k.mean), key = `${range}|${mean}`, e = m.get(key);
+    if (e) e.count += k.count; else m.set(key, { range, mean, count: k.count });
+  }
+  return [...m.values()].sort((a, b) => b.range - a.range || a.mean - b.mean);
+}
+
+/** The rainflow table as tab-separated text with a header, for a spreadsheet. */
+export const rainflowTsv = (t: Cycle[]) =>
+  ['Range\tMean\tCycles', ...t.map((k) => `${+k.range.toPrecision(6)}\t${+k.mean.toPrecision(6)}\t${k.count}`)].join('\n');
+
 /** Equivalent full cycles at reference range `ref` for slope m: Σ count·(range/ref)^m. */
 export const equivalent = (c: Cycle[], ref: number, m: number) => c.reduce((a, k) => a + k.count * (k.range / ref) ** m, 0);
 

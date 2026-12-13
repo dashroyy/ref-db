@@ -40,8 +40,11 @@ export const minWall = (toolOd: number, c: number) => toolOd / 2 + c;
 /** Minimum pitch to the next fastener: the tool on one fastener must clear the head of its neighbour. */
 export const minPitch = (toolOd: number, neighbourR: number, c: number) => toolOd / 2 + neighbourR + c;
 
-/** How many fasteners fit on a circle of diameter D at a minimum pitch (chord). */
-export const maxOnCircle = (D: number, pitch: number) => Math.floor(Math.PI / Math.asin(Math.min(1, pitch / D)));
+/**
+ * How many fasteners fit on a circle of diameter D at a minimum pitch (chord). Two fit only if the pitch is at most the
+ * diameter (they sit opposite); a larger pitch leaves room for one.
+ */
+export const maxOnCircle = (D: number, pitch: number) => (pitch > D ? 1 : Math.floor(Math.PI / Math.asin(pitch / D)));
 
 /** Chord pitch of n equally spaced fasteners on a circle of diameter D. */
 export const pitchOnCircle = (D: number, n: number) => D * Math.sin(Math.PI / n);
@@ -63,3 +66,10 @@ export const insertion = (length: number, headHeight: number, c: number) => leng
  * assembly temperature: g = g0 + (α2·L2 − α1·L1)·ΔT. Negative means the parts touch.
  */
 export const thermalGap = (g0: number, L1: number, a1: number, L2: number, a2: number, dT: number) => g0 + (a2 * L2 - a1 * L1) * dT;
+
+/**
+ * Smallest gap at assembly that keeps the gap at zero or more at both temperature changes:
+ * max(0, −(α2·L2 − α1·L1)·ΔT) over the two ends.
+ */
+export const minAssemblyGap = (L1: number, a1: number, L2: number, a2: number, dTlo: number, dThi: number) =>
+  Math.max(0, -thermalGap(0, L1, a1, L2, a2, dTlo), -thermalGap(0, L1, a1, L2, a2, dThi));

@@ -39,6 +39,22 @@ test('worked example: the CMM rejects three holes in a fixed frame; the datum sh
   assert.ok(Math.hypot(...r.shifted.s) <= 0.045 + 1e-9, 'within the shift the pilot allows');
   // without the bonus as well, the same three holes fail by more
   close(patternCheck({ holes: HOLES, mmc: 11.0, tol: 0.5, bonus: false, shift: 0 }).worstFixed, 1.057, 0.001);
+  // with the LMC given, every example hole is within size, and the per-hole table agrees with the summary
+  const l = patternCheck({ holes: HOLES, mmc: 11.0, lmc: 11.2, tol: 0.5, bonus: true, shift });
+  assert.deepEqual(l.sizeRejects, []); assert.equal(l.failsFixed, 3);
+  close(Math.max(...l.perHole.map((h) => h.fixed)), l.worstFixed, 1e-12); close(Math.max(...l.perHole.map((h) => h.shifted)), l.shifted.worst, 1e-12);
+});
+
+test('hole LMC: the bonus stops at LMC and an oversize hole is rejected on size', () => {
+  // hole ⌀11.5 (0.3 above its 11.2 LMC) at 0.4 mm: position ⌀0.8; without the LMC it gets bonus 0.5 (allowed 1.0) and passes
+  const big = [{ dx: 0.4, dy: 0, size: 11.5 }];
+  const open = patternCheck({ holes: big, mmc: 11, tol: 0.5, bonus: true, shift: 0 });
+  close(open.fixed[0].allowed, 1.0, 1e-12); assert.equal(open.failsFixed, 0);
+  const capped = patternCheck({ holes: big, mmc: 11, lmc: 11.2, tol: 0.5, bonus: true, shift: 0 });
+  close(capped.fixed[0].allowed, 0.7, 1e-12, 'bonus capped at LMC − MMC = 0.2'); assert.equal(capped.failsFixed, 1);
+  assert.deepEqual(capped.sizeRejects, [0]);
+  assert.deepEqual(patternCheck({ holes: [{ dx: 0, dy: 0, size: 10.9 }], mmc: 11, tol: 0.5, bonus: true, shift: 0 }).sizeRejects, [0], 'below MMC');
+  assert.deepEqual(patternCheck({ holes: [{ dx: 0, dy: 0, size: 11.2 }], mmc: 11, lmc: 11.2, tol: 0.5, bonus: true, shift: 0 }).sizeRejects, [], 'at LMC is in size');
 });
 
 test('composite lower segment: a rotated pattern with tight hole spacing passes when free to rotate', () => {

@@ -45,6 +45,16 @@ export function decay(i: DecayInputs) {
 /** Hold time at which the uncertainty of the decay test equals the leak rate q. */
 export const holdFor = (q: number, V: number, dpUnc: number) => (V * dpUnc) / q;
 
+/**
+ * Temperature resolution (K) at which the uncertainty of the decay test equals the leak rate q at hold time t: the
+ * inverse of the uncertainty in decay(), resT = (T/p)·√((q·t/V)²/2 − resP²). NaN if the pressure resolution alone
+ * already gives more uncertainty than q.
+ */
+export function resTFor(q: number, o: { V: number; t: number; pAbs: number; T: number; resP: number }) {
+  const s = ((q * o.t) / o.V) ** 2 / 2 - o.resP ** 2;
+  return s >= 0 ? (o.T / o.pAbs) * Math.sqrt(s) : NaN;
+}
+
 // ---------- Helium accumulation ----------
 
 /**

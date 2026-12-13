@@ -37,6 +37,12 @@ test('line load and ring bolt loads under axial compression and bending', () => 
   close(r.each.reduce((s, x) => s + x, 0), -7841, 1e-6);
   const moment = r.each.reduce((s, x, i) => s + x * 140 * Math.cos((2 * Math.PI * i) / 16), 0);
   close(moment, 3e6, 1e-3);
+  // with no thrust the bending alone loads the worst bolt: 4M/(n·Db) = 2.68 kN, more than at ignition (2.19 kN);
+  // the attach-bolt readout and the page take this case as the external load per bolt
+  const none = ringBoltLoads(0, 3e6, 16, 280);
+  close(none.maxTension, (4 * 3e6) / (16 * 280), 1e-9);
+  assert.ok(none.maxTension > r.maxTension);
+  close(lineLoad(0, 3e6, 301.377).maxTens, 42.05, 0.01); // tension side of the skirt with no thrust
 });
 
 test('stiffness and pressure growth of the 300 mm case', () => {

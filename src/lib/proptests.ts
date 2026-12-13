@@ -104,3 +104,14 @@ export function allowable(lower: number, c: Corrections, strain: number, sf: num
   const allow = steps[steps.length - 1].v;
   return { steps, allow, required: sf * strain, ms: allow / (sf * strain) - 1 };
 }
+
+/**
+ * The strains of the two load cases from one grain analysis. The cool-down strain is elastic and in proportion to the
+ * drop from the stress-free temperature, so the cool-down strain in cold storage (at Tstorage) scales to the ignition
+ * temperature; the pressure strain of ignition adds to it. A warmer firing temperature lowers the strain of the
+ * ignition as well as its reduced rate. % strain, °C.
+ */
+export function loadStrains(i: { coolStorage: number; Tstorage: number; pressure: number; Tign: number; Tsf: number }) {
+  const coolIgnition = (i.coolStorage * (i.Tsf - i.Tign)) / (i.Tsf - i.Tstorage);
+  return { coolIgnition, ignition: coolIgnition + i.pressure, storage: i.coolStorage };
+}

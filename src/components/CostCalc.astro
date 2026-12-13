@@ -35,12 +35,13 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
           <label>Setup (h/batch)<input name="setup" type="number" min="0" step="any" value="6" /></label>
           <label>Tightest tolerance ± (mm)<input name="tol" type="number" min="0.001" step="any" value="0.0315" /></label>
           <label>Finest finish Ra (µm)<input name="ra" type="number" min="0.05" step="any" value="0.4" /></label>
+          <label>Cycle on those features (%)<input name="pr" type="number" min="0" max="100" step="any" value="100" /></label>
           <label>Treatment (£/part)<input name="tr" type="number" min="0" step="any" value="150" /></label>
           <label>Inspection, NDT (£/part)<input name="ins" type="number" min="0" step="any" value="120" /></label>
           <label>Margin (%)<input name="mg" type="number" min="0" step="any" value="15" /></label>
         </div>
         <label>Complexity<select name="cx">{COMPLEXITY.map((c) => <option value={c.k} selected={c.key === 'moderate'}>{c.name}</option>)}</select></label>
-        <p class="hint">The cycle time is for a part at ±0.1 mm and Ra 3.2 µm; the tolerance, finish and complexity scale it. Illustrative values: use quotes for decisions.</p>
+        <p class="hint">The cycle time is for a part at ±0.1 mm and Ra 3.2 µm; the tolerance, finish and complexity scale it. The tolerance and finish slow only the share of the cycle on the features that carry them (100% applies them to the full cycle). Illustrative values: use quotes for decisions.</p>
       </fieldset>
 
       <fieldset data-panel="tol" hidden>
@@ -62,7 +63,8 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
           <label>Learning rate (%)<input name="lr" type="number" min="50" max="100" step="any" value="85" /></label>
           <label>Units<input name="n" type="number" min="1" step="1" value="50" /></label>
         </div>
-        <p class="hint">Learning rate: the cost after each doubling of the quantity, as a percentage of the cost before. Typical values are 80–85% for assembly and 90–95% for machining.</p>
+        <label>Learning-curve form<select name="lf"><option value="unit">Unit (Crawford): rate on the cost of each unit</option><option value="cumavg">Cumulative average (Wright): rate on the average cost</option></select></label>
+        <p class="hint">Learning rate: the cost after each doubling of the quantity, as a percentage of the cost before. Typical values are 80–85% for assembly and 90–95% for machining. Use the form in which your rate was measured.</p>
       </fieldset>
     </form>
     <div>
@@ -77,8 +79,8 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
   <script type="application/json" data-mat set:html={JSON.stringify(MAT)}></script>
   <div class="calc-foot">
     Rough order of magnitude for design decisions, not a quote: stock material, setup shared over the batch, cycle time
-    scaled by typical factors for tolerance, finish and complexity, treatment, inspection and margin. Programme: Wright
-    learning curve on the recurring cost.
+    scaled by typical factors for tolerance, finish and complexity, treatment, inspection and margin. Programme: unit
+    (Crawford) or cumulative-average (Wright) learning curve on the recurring cost.
   </div>
 </div>
 
@@ -94,7 +96,7 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
 </style>
 
 <script>
-  import { partCost, tolFactor, finishFactor, unitCost, programme, type PartInputs } from '../lib/cost';
+  import { partCost, tolFactor, finishFactor, unitCost, unitCostWright, programme, type PartInputs, type LearningForm } from '../lib/cost';
   import { PROCESSES } from '../lib/process';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -133,24 +135,35 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
         stock: shape === 'bar' ? { shape, d: num('d'), l: num('l') } : { shape, l: num('l'), w: num('w'), h: num('h') },
         rho: num('rho'), pricePerKg: num('price'), qty: Math.max(1, Math.round(num('q')) || 1), cycleMin: num('cy'), rate: num('rate'), setupHours: num('setup') || 0,
         tol: num('tol'), ra: num('ra'), complexity: +field('cx').value, treatment: num('tr') || 0, inspection: num('ins') || 0, margin: (num('mg') || 0) / 100,
+        precise: num('pr') / 100,
       };
-      return [i.rho, i.pricePerKg, i.cycleMin, i.rate, i.tol, i.ra].every((v) => Number.isFinite(v) && v >= 0) && i.tol > 0 && i.ra > 0 ? i : null;
+      // each check names its field, so that the note can say which input is wrong
+      const pos = (v: number) => Number.isFinite(v) && v > 0, nonNeg = (v: number) => Number.isFinite(v) && v >= 0;
+      const checks: [string, boolean][] = [['price', nonNeg(i.pricePerKg)], ['density', pos(i.rho)],
+        ...(shape === 'bar' ? [['diameter', pos(num('d'))]] as [string, boolean][] : []), ['length', pos(num('l'))],
+        ...(shape === 'block' ? [['width', pos(num('w'))], ['height', pos(num('h'))]] as [string, boolean][] : []),
+        ['cycle time', nonNeg(i.cycleMin)], ['shop rate', nonNeg(i.rate)], ['tightest tolerance', pos(i.tol)], ['finest finish', pos(i.ra)],
+        ['setup', nonNeg(i.setupHours)], ['treatment', nonNeg(i.treatment)], ['inspection', nonNeg(i.inspection)], ['margin', nonNeg(i.margin)],
+        ['cycle on those features (0 to 100%)', nonNeg(i.precise!) && i.precise! <= 1]];
+      badIn = checks.filter(([, ok]) => !ok).map(([n]) => n);
+      return badIn.length ? null : i;
     };
+    let badIn: string[] = [];
 
     // ---- machined part ----
     function runPart(rows: Row[], notes: [string, string][]) {
       const i = inputs();
-      if (!i) { notes.push(['bad', 'Enter the material price and density, the stock size, the cycle time, the rate, the tolerance and the finish.']); return null; }
+      if (!i) { rows.push({ dt: 'Each, in a batch', dd: '—', primary: true }); notes.push(['bad', `Enter a valid value: ${badIn.join(', ')}.`]); return null; }
       const r = partCost(i);
       rows.push({ dt: `Each, in a batch of ${i.qty}`, dd: `${money(r.total)} <small>batch ${money(r.total * i.qty)}</small>`, primary: true });
       rows.push({ dt: 'Breakdown', dd: `<small>${PARTS.map(([k, n]) => `${n} ${money((r as any)[k])}`).join(' · ')}</small>` });
-      rows.push({ dt: 'Cycle-time factor', dd: `× ${f(r.k, 2)} <small>tolerance × ${f(r.kTol, 2)} · finish × ${f(r.kFinish, 2)} · complexity × ${f(i.complexity, 2)}</small>`, cls: r.k > 2 ? 'warn' : '' });
+      rows.push({ dt: 'Cycle-time factor', dd: `× ${f(r.k, 2)} <small>tolerance × ${f(r.kTol, 2)} · finish × ${f(r.kFinish, 2)}${i.precise! < 1 ? ` on ${f(100 * i.precise!, 0)}% of the cycle` : ''} · complexity × ${f(i.complexity, 2)}</small>`, cls: r.k > 2 ? 'warn' : '' });
       rows.push({ dt: 'Stock', dd: `${f(r.mass, 1)} kg <small>${money(r.material)} at £${f(i.pricePerKg, 2)}/kg</small>` });
       const one = partCost({ ...i, qty: 1 }), many = partCost({ ...i, qty: Math.max(100, i.qty * 5) });
       rows.push({ dt: 'Quantity', dd: `<small>one part ${money(one.total)} · ${Math.max(100, i.qty * 5)} parts ${money(many.total)} each</small>` });
       const big = PARTS.map(([k, n]) => ({ n, v: (r as any)[k] as number })).sort((a, b) => b.v - a.v)[0];
       notes.push(['', `The largest item is ${big.n} (${f((100 * big.v) / r.total, 0)}%). Work on that one first.`]);
-      if (r.kTol * r.kFinish > 1.8) notes.push(['warn', 'The tolerance and the finish nearly double the machining. Check that every tight feature needs it: see the Tolerance & finish tab.']);
+      if (r.k / i.complexity > 1.8) notes.push(['warn', 'The tolerance and the finish nearly double the machining. Check that every tight feature needs it: see the Tolerance & finish tab.']);
       if (r.material > r.machining) notes.push(['', 'Material costs more than machining: buy stock nearer to the final size, or forge it (see Process & AM).']);
       return () => {
         svg.replaceChildren();
@@ -161,7 +174,7 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
         const data = qs.map((q) => ({ q, r: partCost({ ...i, qty: q }) })), max = Math.max(...data.map((d) => d.r.total)) * 1.08;
         const bw = Math.min(40, ((W - L - R) / data.length) * 0.6), X = (k: number) => L + ((k + 0.5) * (W - L - R)) / data.length, Y = (v: number) => H - B - (v / max) * (H - T - B);
         const step = 10 ** Math.floor(Math.log10(max / 4)), tick = [1, 2, 5].map((m) => m * step).find((s) => max / s <= 6)!;
-        for (let v = 0; v <= max; v += tick) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, short(v)); }
+        for (let v = 0, _k = 0; (v <= max) && _k < 2000; v += tick, _k++) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, short(v)); }
         data.forEach((d, k) => {
           let y = H - B;
           for (const [key] of PARTS) { const v = (d.r as any)[key] as number, h = (v / max) * (H - T - B); if (h > 0) el('rect', { x: X(k) - bw / 2, y: y - h, width: bw, height: h, fill: COL[key], 'fill-opacity': d.q === i.qty ? 0.95 : 0.6 }); y -= h; }
@@ -177,13 +190,19 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
     // ---- tolerance & finish ----
     function runTol(rows: Row[], notes: [string, string][]) {
       const i = inputs(), t2 = num('tol2'), ra2 = num('ra2');
-      if (!i || !(t2 > 0 && ra2 > 0)) { notes.push(['bad', 'Complete the first tab, and enter the relaxed tolerance and finish.']); return null; }
+      if (!i || !(t2 > 0 && ra2 > 0)) {
+        rows.push({ dt: 'Saving', dd: '—', primary: true });
+        notes.push(['bad', !i ? `Correct the first tab: ${badIn.join(', ')}.` : 'Enter a relaxed tolerance and a relaxed finish more than 0.']);
+        return null;
+      }
       const a = partCost(i), b = partCost({ ...i, tol: t2, ra: ra2 }), save = a.total - b.total;
       const proc = (t: number, ra: number) => PROCESSES.filter((p) => p.family === 'machining').sort((x, y) => y.tol[1] - x.tol[1]).find((p) => t >= p.tol[1] && ra >= Math.sqrt(p.ra[1] * p.ra[2]))?.name ?? 'grinding or honing with care';
       rows.push({ dt: 'Saving', dd: `${money(save)} per part <small>${f((100 * save) / a.total, 0)}% · ${money(save * i.qty)} on the batch of ${i.qty}</small>`, primary: true, cls: save > 0 ? 'ok' : '' });
       rows.push({ dt: `As drawn, ±${i.tol} and Ra ${i.ra}`, dd: `${money(a.total)} <small>cycle × ${f(a.k, 2)} · usual process: ${proc(i.tol, i.ra)}</small>` });
       rows.push({ dt: `Relaxed, ±${t2} and Ra ${ra2}`, dd: `${money(b.total)} <small>cycle × ${f(b.k, 2)} · usual process: ${proc(t2, ra2)}</small>` });
-      notes.push(['', 'Only the features that need precision should have it. One tight bore does not make the part a precision part: the factor applies to the operations on that feature, so this estimate is the upper end of the saving.']);
+      notes.push(['', i.precise! < 1
+        ? `Only the features that need precision should have it. The tolerance and finish factors apply to ${f(100 * i.precise!, 0)}% of the cycle, the share on the first tab.`
+        : 'Only the features that need precision should have it. One tight bore does not make the part a precision part. The factors apply to the full cycle here, so this estimate is the upper end of the saving. Enter the share of the cycle on those features on the first tab.']);
       notes.push(['warn', 'Relax a tolerance only after the tolerance stack, the fit and the function permit it (Tolerance stack, Fits & limits, Surface finish).']);
       return () => {
         svg.replaceChildren();
@@ -210,24 +229,33 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
     // ---- programme ----
     function runProg(rows: Row[], notes: [string, string][]) {
       const nre = (num('nd') || 0) + (num('nq') || 0) + (num('nt') || 0), t1 = num('t1'), lr = num('lr') / 100, n = Math.max(1, Math.round(num('n')) || 1);
-      if (!(t1 > 0 && lr > 0.5 && lr <= 1)) { notes.push(['bad', 'Enter the first-unit cost and a learning rate between 50% and 100%.']); return null; }
-      const p = programme({ nre, t1, lr, n });
+      const form = field('lf').value as LearningForm;
+      if (!(t1 > 0 && Number.isFinite(t1) && lr > 0.5 && lr <= 1 && Number.isFinite(n) && n <= 1e9 && nre >= 0)) {
+        rows.push({ dt: 'Average per unit', dd: '—', primary: true });
+        notes.push(['bad', 'Enter the first-unit cost, a learning rate between 50% and 100%, non-recurring costs of 0 or more, and a number of units up to 1,000,000,000.']);
+        return null;
+      }
+      const p = programme({ nre, t1, lr, n, form });
+      const each = (m: number) => (form === 'cumavg' ? unitCostWright(t1, m, lr) : unitCost(t1, m, lr));
       rows.push({ dt: `Average per unit, ${n} units`, dd: `${money(p.avgWithNre)} <small>with the non-recurring cost · ${money(p.avgUnit)} recurring only</small>`, primary: true });
       rows.push({ dt: 'Programme total', dd: `${money(p.total)} <small>non-recurring ${money(nre)} (${f(100 * p.nreShare, 0)}%) · recurring ${money(p.recurring)}</small>` });
       rows.push({ dt: `Unit ${n}`, dd: `${money(p.unitN)} <small>${f((100 * p.unitN) / t1, 0)}% of the first unit</small>` });
       if (p.nreShare > 0.5) notes.push(['warn', 'More than half the cost is non-recurring. At this quantity, design and qualification cost more than the hardware: reuse qualified designs and parts where you can.']);
+      notes.push(['', form === 'cumavg'
+        ? 'Cumulative-average form (Wright): the rate applies to the average cost of the first n units. For the same rate, it gives a lower total than the unit form.'
+        : 'Unit form (Crawford): the rate applies to the cost of each unit. If your rate is a cumulative-average (Wright) rate, select that form.']);
       notes.push(['', 'The learning curve assumes a stable design and process. A design change, a new supplier or a gap in production loses part of the learning.']);
       return () => {
         svg.replaceChildren();
         const W = width(), H = 270, L = 50, R = 10, T = 26, B = 32;
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const nMax = Math.max(10, n * 4), ns = Array.from({ length: 60 }, (_, k) => Math.max(1, Math.round(10 ** ((Math.log10(nMax) * k) / 59))));
-        const avgN = (m: number) => programme({ nre, t1, lr, n: m }).avgWithNre;
-        const vals = ns.flatMap((m) => [unitCost(t1, m, lr), avgN(m)]), y0 = Math.log10(Math.min(...vals) * 0.8), y1 = Math.log10(Math.max(...vals) * 1.2);
+        const avgN = (m: number) => programme({ nre, t1, lr, n: m, form }).avgWithNre;
+        const vals = ns.flatMap((m) => [each(m), avgN(m)]), y0 = Math.log10(Math.min(...vals) * 0.8), y1 = Math.log10(Math.max(...vals) * 1.2);
         const X = (m: number) => L + (Math.log10(m) / Math.log10(nMax)) * (W - L - R), Y = (v: number) => H - B - ((Math.log10(v) - y0) / (y1 - y0)) * (H - T - B);
-        for (let d = 0; d <= Math.log10(nMax); d++) { const m = 10 ** d; el('line', { x1: X(m), x2: X(m), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(m), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(m)); }
-        for (let d = Math.ceil(y0); d <= y1; d++) { el('line', { x1: L, x2: W - R, y1: Y(10 ** d), y2: Y(10 ** d), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(10 ** d) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, short(10 ** d)); }
-        el('polyline', { points: ns.map((m) => `${X(m).toFixed(1)},${Y(unitCost(t1, m, lr)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.2 });
+        for (let d = 0, _k = 0; d <= Math.log10(nMax) && _k < 2000; d++, _k++) { const m = 10 ** d; el('line', { x1: X(m), x2: X(m), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(m), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(m)); }
+        for (let d = Math.ceil(y0), _k = 0; d <= y1 && _k < 2000; d++, _k++) { el('line', { x1: L, x2: W - R, y1: Y(10 ** d), y2: Y(10 ** d), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(10 ** d) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, short(10 ** d)); }
+        el('polyline', { points: ns.map((m) => `${X(m).toFixed(1)},${Y(each(m)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.2 });
         el('polyline', { points: ns.map((m) => `${X(m).toFixed(1)},${Y(avgN(m)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 2.2 });
         el('line', { x1: X(n), x2: X(n), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-dasharray': '4 3' });
         txt(L + 4, 14, 'blue: each unit · red: average, all costs', 'var(--rd-muted)', 'start', 9.5);

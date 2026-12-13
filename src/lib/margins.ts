@@ -15,7 +15,7 @@ export function interaction(ratios: number[], exponents: number[]) {
   const sum = (l: number) => ratios.reduce((s, r, i) => s + Math.pow(l * Math.max(r, 0), exponents[i]), 0);
   if (ratios.every((r) => !(r > 0))) return { value: 0, lambda: Infinity, ms: Infinity };
   let lo = 0, hi = 1;
-  while (sum(hi) < 1) hi *= 2;
+  while (sum(hi) < 1 && hi < 1e15) hi *= 2; // bounded: a negative exponent would never reach 1
   for (let k = 0; k < 100; k++) { const mid = (lo + hi) / 2; if (sum(mid) < 1) lo = mid; else hi = mid; }
   const lambda = (lo + hi) / 2;
   return { value: sum(1), lambda, ms: lambda - 1 };

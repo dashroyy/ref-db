@@ -464,6 +464,10 @@ export interface GrainStructInputs {
   caseNu: number;
   caseT: number; // case wall, mm
   kt: number; // strain concentration factor at the bore (1 for a circular port)
+  // Case strains at MEOP given directly (a filament-wound case, from netting or a laminate analysis). When both are
+  // given they replace the thin isotropic wall: a wound case has no single E and ν for the hoop and axial directions.
+  caseHoop?: number;
+  caseAxial?: number;
 }
 
 /** Bore hoop strain from cooling (positive = tensile). */
@@ -472,8 +476,9 @@ export function thermalBoreStrain(i: GrainStructInputs) {
   return i.dT * (((3 * i.alphaP - i.alphaC) / 2) * (1 - m2) + m2 * i.alphaC);
 }
 
-/** Case strains at the bond under internal pressure (thin closed cylinder). */
+/** Case strains at the bond under internal pressure: the given strains of a wound case, or a thin closed isotropic cylinder. */
 export function caseStrains(i: GrainStructInputs) {
+  if (i.caseHoop !== undefined && i.caseAxial !== undefined) return { hoop: i.caseHoop, axial: i.caseAxial };
   const s = (i.pressure * (i.od / 2)) / (i.caseE * i.caseT);
   return { hoop: s * (1 - i.caseNu / 2), axial: s * (0.5 - i.caseNu) };
 }
@@ -507,4 +512,25 @@ export function grainStructure(i: GrainStructInputs) {
     bond: thermalBondStress(i),
     caseHoop: caseStrains(i).hoop,
   };
+}
+
+export type GrainLoad = 'thermal' | 'pressure' | 'combined' | 'bond';
+
+/**
+ * Largest web fraction (b − a)/b at which each screened strain and the bond stress stay at or below its allowable
+ * (capability ÷ SF). Each result of grainStructure is linear in m², so two evaluations give it exactly.
+ * wf 0: no web passes; wf 1: no limit from this screen (for example a warm case, where nothing is in tension).
+ */
+export function webLimit(i: GrainStructInputs, allow: Record<GrainLoad, number>): { wf: number; governs: GrainLoad | null } {
+  const at = (m2: number) => grainStructure({ ...i, boreD: i.od / Math.sqrt(m2) });
+  const g1 = at(1), g4 = at(4);
+  let m2lim = Infinity, governs: GrainLoad | null = null;
+  for (const k of ['thermal', 'pressure', 'combined', 'bond'] as const) {
+    const B = (g4[k] - g1[k]) / 3, A = g1[k] - B;
+    if (!(B > 0)) continue; // this load does not grow with the web
+    const m2 = (allow[k] - A) / B;
+    if (m2 < m2lim) { m2lim = m2; governs = k; }
+  }
+  if (!Number.isFinite(m2lim)) return { wf: 1, governs: null };
+  return { wf: m2lim <= 1 ? 0 : 1 - 1 / Math.sqrt(m2lim), governs };
 }

@@ -63,8 +63,10 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
   <div class="calc-foot">
     Typical room-temperature values from the material library, for screening and comparison: not allowables. Family
     defaults are marked. Derived figures: specific strength F<sub>ty</sub>/ρ, specific stiffness E/ρ, diffusivity
-    k/ρc<sub>p</sub>, constrained thermal stress EαΔT, thermal-shock parameter F<sub>ty</sub>(1−ν)/Eα, critical surface crack
-    at 60% of yield with Y = 1.12, and the unnotched fatigue estimate of the Fatigue page. The profile ranks each property
+    k/ρc<sub>p</sub>, thermal stress for 100 K in a bar fixed at both ends EαΔT (uniaxial) and in a plate fixed in its
+    plane EαΔT/(1−ν) (isotropic materials, not composites), thermal-shock parameter F<sub>ty</sub>(1−ν)/Eα, critical surface crack at 60% of yield with
+    Y = 1.12, and the unnotched fatigue estimate of the Fatigue page at the cycle count shown. Aluminium and nickel alloys
+    have no true endurance limit. Yield ratio, crack and fatigue are for metals only. The profile ranks each property
     among the library materials that have it.
   </div>
 </div>
@@ -117,7 +119,8 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
   const DERIVED: [string, string, string][] = [
     ['specStrength', 'Specific strength, F<sub>ty</sub>/ρ', 'kN·m/kg'], ['specStiffness', 'Specific stiffness, E/ρ', 'MJ/kg'],
     ['yieldRatio', 'Yield ÷ ultimate', ''], ['diffusivity', 'Thermal diffusivity', 'mm²/s'],
-    ['thermalStress', 'Stress, 100 K fully constrained', 'MPa'], ['shockR', 'Thermal-shock parameter', 'K'],
+    ['thermalStress', 'Stress, 100 K, bar fixed at both ends (EαΔT)', 'MPa'], ['thermalStressPlate', 'Stress, 100 K, plate fixed in its plane', 'MPa'],
+    ['shockR', 'Thermal-shock parameter', 'K'],
     ['critCrack', 'Critical surface crack at 60% of yield', 'mm'], ['endurance', 'Unnotched fatigue estimate', 'MPa'],
   ];
   const GROUPS: [string, string[]][] = [
@@ -170,13 +173,20 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
         const tag = src === 'p' && ((key === 'nu' && m.defaults.includes('nu')) || (key === 'cp' && m.defaults.includes('cp')) || (key === 'kic' && m.kicDefault)) ? '<span class="tag">family</span>' : '';
         return { v, html: `${sig(v === undefined ? undefined : v * scale)}${tag}` };
       };
+      // the cycle count of the fatigue estimate: 5e8 → "5×10⁸"; aluminium and nickel alloys have no true endurance limit
+      const cycles = (m: M, key: string, html: boolean) => {
+        const n = key === 'endurance' ? m.d.enduranceCycles : undefined;
+        if (!n) return '';
+        const e = Math.floor(Math.log10(n) + 1e-9), c = Math.round(n / 10 ** e);
+        return html ? ` <small>at ${c === 1 ? '' : `${c}×`}10<sup>${e}</sup> cycles</small>` : ` at ${c === 1 ? '' : `${c}×`}10^${e} cycles`;
+      };
       const table = (rows: [string, string, string, number, 'p' | 'd'][]) => {
         const body = rows.map(([key, label, unit, scale, src]) => {
           const ca = cell(a, key, scale, src), cb = b ? cell(b, key, scale, src) : null;
           if (ca.v === undefined && (!cb || cb.v === undefined)) return '';
           const ratio = cb && ca.v && cb.v !== undefined ? cb.v / ca.v : undefined;
-          T.push(`  ${label.replace(/<[^>]+>/g, '')}: ${ca.html.replace(/<[^>]+>.*$/, '')} ${unit}${cb ? ` | ${cb.html.replace(/<[^>]+>.*$/, '')}` : ''}${ca.html.includes('family') ? ' (family default)' : ''}`);
-          return `<tr><td>${label}</td><td>${ca.html}</td>${cb ? `<td class="b">${cb.html}</td><td>${ratio !== undefined ? `×${sig(ratio, 2)}` : '—'}</td>` : ''}<td class="u">${unit}</td></tr>`;
+          T.push(`  ${label.replace(/<[^>]+>/g, '')}: ${ca.html.replace(/<[^>]+>.*$/, '')} ${unit}${ca.v !== undefined ? cycles(a, key, false) : ''}${cb ? ` | ${cb.html.replace(/<[^>]+>.*$/, '')}${cb.v !== undefined ? cycles(b!, key, false) : ''}` : ''}${ca.html.includes('family') ? ' (family default)' : ''}`);
+          return `<tr><td>${label}</td><td>${ca.html}${ca.v !== undefined ? cycles(a, key, true) : ''}</td>${cb ? `<td class="b">${cb.html}${cb.v !== undefined ? cycles(b!, key, true) : ''}</td><td>${ratio !== undefined ? `×${sig(ratio, 2)}` : '—'}</td>` : ''}<td class="u">${unit}</td></tr>`;
         }).join('');
         return body ? `<div class="ds-tw"><table>${head}<tbody>${body}</tbody></table></div>` : '';
       };

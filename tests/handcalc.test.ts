@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { section, shearStress, beam, BEAM_CASES, circularPlate, rectCoefficients, rectPlate, flexuralRigidity, shell, lugChecks, column, secantStress, secantLoadAt } from '../src/lib/handcalc.ts';
+import { section, weakAxisSection, shearStress, beam, BEAM_CASES, circularPlate, rectCoefficients, rectPlate, flexuralRigidity, shell, lugChecks, column, secantStress, secantLoadAt } from '../src/lib/handcalc.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -109,4 +109,28 @@ test('columns: Johnson meets Euler at the transition; the thrust rod is short', 
   close(Py / (1.1 * 29452) - 1, 0.346, 1e-3);
   close(355 / secantStress(1.1 * 29452, s, 600, 1, 205000, 0.6) - 1, 0.526, 1e-3);
   assert.ok(secantLoadAt(s, 600, 1, 205000, 0.6, 1e9) < c.PcrEuler);
+});
+
+test('columns buckle about the weaker axis: a flat bar is the same capacity either way round', () => {
+  // 10 × 30 mm S355 bar, 600 mm pinned-pinned: I about the weak axis is 30 × 10³/12 = 2500 mm⁴, r = 2.887 mm,
+  // KL/r = 207.8 (Euler, above the transition at 106.7), P = π²EI/L² = 14.05 kN by hand
+  const hand = (Math.PI ** 2 * 205000 * 2500) / 600 ** 2;
+  for (const [w, d] of [[10, 30], [30, 10]]) {
+    const s = weakAxisSection('rect', w, d)!;
+    close(s.I, 2500, 1e-9); close(s.c, 5, 1e-12);
+    const c = column(s, 600, 1, 205000, 355);
+    assert.equal(c.mode, 'Euler'); close(c.slender, 207.85, 0.01); close(c.Pcr, hand, 1e-6); close(c.Pcr, 14050, 1);
+  }
+  assert.equal(weakAxisSection('rect', 10, 30)!.weak, true); assert.equal(weakAxisSection('rect', 30, 10)!.weak, false);
+  // the old depth-axis check gave 84.1 kN for the bar entered 10 wide × 30 deep, six times too high
+  assert.ok(column(section('rect', 10, 30)!, 600, 1, 205000, 355).Pcr > 5.9 * hand);
+  // rectangular tube 20 × 60 × 2, 1500 mm: I = (60·20³ − 56·16³)/12 = 20 885 mm⁴ about the weak axis, 18.8 kN
+  const h = weakAxisSection('rhs', 20, 60, 2)!;
+  close(h.I, (60 * 20 ** 3 - 56 * 16 ** 3) / 12, 1e-6); close(h.c, 10, 1e-12);
+  close(column(h, 1500, 1, 205000, 355).Pcr, (Math.PI ** 2 * 205000 * h.I) / 1500 ** 2, 1e-6);
+  close(column(h, 1500, 1, 205000, 355).Pcr, 18781, 1);
+  // round sections are the same about every axis: the thrust rod is unchanged
+  const t = weakAxisSection('tube', 25, 2.5)!;
+  assert.equal(t.weak, false); close(column(t, 600, 1, 205000, 355).Pcr, 47270, 1);
+  assert.equal(weakAxisSection('rhs', 20, 60, 12), null);
 });

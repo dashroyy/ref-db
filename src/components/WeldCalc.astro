@@ -94,7 +94,7 @@ const TABS = [{ key: 'pre', name: 'Preheat' }, { key: 'cool', name: 'Cooling and
 </style>
 
 <script>
-  import { proc, heatInput, arcEnergy, cet, cev, hydrogenScale, preheat, PREHEAT_RANGE, t85, heatForT85, joint, vGrooveArea, transverseShrinkage, fatigue, rangeFor, N_FAT } from '../lib/weld';
+  import { proc, heatInput, arcEnergy, cet, cev, hydrogenScale, preheat, PREHEAT_RANGE, t85, heatForT85, joint, vGrooveArea, transverseShrinkage, fatigue, rangeFor, N_FAT, N_LOW } from '../lib/weld';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -125,8 +125,8 @@ const TABS = [{ key: 'pre', name: 'Preheat' }, { key: 'cool', name: 'Cooling and
       const L = 46, R = 12, T = 14, B = 32;
       const X = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - R), Y = (v: number) => H - B - ((v - y0) / (y1 - y0)) * (H - T - B);
       const sx = nice(x1 - x0), sy = nice(y1 - y0);
-      for (let x = Math.ceil(x0 / sx) * sx; x <= x1 + 1e-9; x += sx) { el('line', { x1: X(x), x2: X(x), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(x), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+x.toFixed(2))); }
-      for (let y = Math.ceil(y0 / sy) * sy; y <= y1 + 1e-9; y += sy) { el('line', { x1: L, x2: W - R, y1: Y(y), y2: Y(y), stroke: 'var(--rd-line)' }); if (Y(y) < H - B - 6) el('text', { x: L - 4, y: Y(y) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+y.toFixed(2))); }
+      for (let x = Math.ceil(x0 / sx) * sx, _k = 0; (x <= x1 + 1e-9) && _k < 2000; x += sx, _k++) { el('line', { x1: X(x), x2: X(x), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(x), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+x.toFixed(2))); }
+      for (let y = Math.ceil(y0 / sy) * sy, _k = 0; (y <= y1 + 1e-9) && _k < 2000; y += sy, _k++) { el('line', { x1: L, x2: W - R, y1: Y(y), y2: Y(y), stroke: 'var(--rd-line)' }); if (Y(y) < H - B - 6) el('text', { x: L - 4, y: Y(y) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+y.toFixed(2))); }
       el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, xl);
       el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, yl);
       return { X, Y, L, R, T, B };
@@ -226,18 +226,23 @@ const TABS = [{ key: 'pre', name: 'Preheat' }, { key: 'cool', name: 'Cooling and
       const gam = readFactor(field('gam').value, 1), nReq = readFactor(field('nreq').value, 1);
       const r = fatigue({ cls: field('cls').value, ds, e, t: w.d, gamma: gam ?? 1, nReq: nReq ?? undefined });
       const ok = gam !== null && nReq !== null;
-      rows.push({ dt: gam === null ? 'Life, no partial factor' : 'Design life', dd: `${big(r.life)} cycles <small>FAT ${r.c.fat}${r.ft < 1 ? ` × ${f(r.ft, 3)} for thickness` : ''}${gam !== null ? ` ÷ ${f(gam, 2)}` : ''} = ${f(r.fatD, 1)} MPa</small>`, primary: true, cls: ok ? (r.damage <= 1 ? 'ok' : 'bad') : '' });
-      if (ok) rows.push({ dt: 'Damage at the required cycles', dd: `${f(r.damage, 3)} <small>${big(nReq!)} required · allowable range ${f(r.allowRange)} MPa: margin ${r.margin >= 0 ? '+' : ''}${f(r.margin * 100)}%</small>`, cls: r.damage <= 1 ? 'ok' : 'bad' });
+      // a life below 10^4 cycles is outside the S–N data: never show it as a plain pass
+      const dCls = r.damage > 1 ? 'bad' : r.life < N_LOW ? 'warn' : 'ok';
+      rows.push({ dt: gam === null ? 'Life, no partial factor' : 'Design life', dd: `${big(r.life)} cycles <small>FAT ${r.c.fat}${r.ft < 1 ? ` × ${f(r.ft, 3)} for thickness` : ''}${gam !== null ? ` ÷ ${f(gam, 2)}` : ''} = ${f(r.fatD, 1)} MPa</small>`, primary: true, cls: ok ? dCls : '' });
+      const atN = nReq !== null && nReq < N_LOW ? ' at 10⁴ cycles' : '';
+      if (ok) rows.push({ dt: 'Damage at the required cycles', dd: `${f(r.damage, 3)} <small>${big(nReq!)} required · allowable range${atN} ${f(r.allowRange)} MPa: margin ${r.margin >= 0 ? '+' : ''}${f(r.margin * 100)}%</small>`, cls: dCls });
       else { rows.push({ dt: 'Damage at the required cycles', dd: '<small>needs partial factor and required cycles</small>' }); notes.push(['warn', awaitingMessage([...(gam === null ? ['partial factor γMf'] : []), ...(nReq === null ? ['required cycles'] : [])], 'the design life and the damage')]); }
       rows.push({ dt: 'Stress range used', dd: `${f(r.dsEff, 1)} MPa <small>${Number.isFinite(r.c.kmCov) ? `offset k<sub>m</sub> = ${f(r.km, 2)}; ${f(r.c.kmCov, 2)} is in the class, so × ${f(r.kmExtra, 3)}` : 'axial offset does not apply to this detail'}</small>`, cls: r.kmExtra > 1 ? 'warn' : '' });
-      if (r.life < 1e4) notes.push(['warn', 'Below 10⁴ cycles the S–N curve is outside its data, and the stress may be near yield. For a few cycles at high stress, check the largest flaw that NDT can miss with fracture mechanics instead.']);
+      if (Number.isFinite(r.eMax)) rows.push({ dt: 'Largest offset in the class', dd: `${f(r.eMax, 2)} mm <small>k<sub>m</sub> = ${f(r.c.kmCov, 2)} at ${f(w.d, 1)} mm: put this on the drawing as the misalignment limit, or analyse a larger one</small>`, cls: e > r.eMax ? 'warn' : '' });
+      if (ok && nReq! < N_LOW) notes.push(['warn', 'The required cycles are below 10⁴, where the S–N curve has no data. The allowable range and the margin are given at 10⁴ cycles. Check the static strength for the few high-stress cycles.']);
+      if (r.life < N_LOW) notes.push(['warn', 'Below 10⁴ cycles the S–N curve is outside its data, and the stress may be near yield. For a few cycles at high stress, check the largest flaw that NDT can miss with fracture mechanics instead.']);
       if (r.c.key === 'noroot') notes.push(['bad', 'A one-sided weld whose root nobody checks is FAT 36: half the class of the same weld with the root checked. Specify the root inspection or a backing.']);
       notes.push(['', 'The class includes the residual stress of an as-welded joint, so the life depends on the stress range, not on the mean stress.']);
       return () => {
         const H = 250, W = frame(H), L = 50, R = 12, T = 14, B = 32;
         const x0 = 3, x1 = 8, y0 = 1, y1 = 3;
         const X = (n: number) => L + ((Math.log10(n) - x0) / (x1 - x0)) * (W - L - R), Y = (s: number) => H - B - ((Math.log10(s) - y0) / (y1 - y0)) * (H - T - B);
-        for (let e = x0; e <= x1; e++) { el('line', { x1: X(10 ** e), x2: X(10 ** e), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(10 ** e), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, pow(e)); }
+        for (let e = x0, _k = 0; e <= x1 && _k < 2000; e++, _k++) { el('line', { x1: X(10 ** e), x2: X(10 ** e), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(10 ** e), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, pow(e)); }
         for (const s of [10, 20, 50, 100, 200, 500, 1000]) { el('line', { x1: L, x2: W - R, y1: Y(s), y2: Y(s), stroke: 'var(--rd-line)' }); if (Y(s) < H - B - 6) el('text', { x: L - 4, y: Y(s) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(s)); }
         el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'cycles');
         el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'stress range, MPa');

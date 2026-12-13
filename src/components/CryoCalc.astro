@@ -116,7 +116,7 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
     const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
     const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => span / s <= n + 0.5) ?? 10 * mag;
     const out: number[] = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toFixed(10));
+    for (let v = Math.ceil(lo / step) * step, _k = 0; (v <= hi + step * 1e-6) && _k < 2000; v += step, _k++) out.push(+v.toFixed(10));
     return out;
   }
 
@@ -177,7 +177,7 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
         + (L > 0 ? ro('', 'On the length', `${(L * c).toFixed(2)} mm`, `${L} mm becomes ${(L * (1 - c)).toFixed(2)} mm`) : '')
         + (D > 0 ? ro('', 'On the diameter', `${(D * c * 1000).toFixed(0)} µm`, `${D} mm becomes ${(D * (1 - c)).toFixed(3)} mm`) : '')
         + ro('', 'Of the total to 4 K', `${c4 > 0 ? Math.round((c / c4) * 100) : 0} %`, 'most of the movement happens above 77 K')
-        + (Number.isFinite(naive) && c > 0 ? ro('warn', 'A constant α would say', `${pc(naive)} %`, `${Math.round((naive / c - 1) * 100)}% too much: the library α (${(m.alpha! * 1e6).toFixed(1)} µm/m·K) is a room-temperature value`) : '')
+        + (Number.isFinite(naive) && c > 0 ? ro('warn', 'A constant α would say', `${pc(naive)} %`, `${naive >= c ? `${Math.round((naive / c - 1) * 100)}% too much` : `${Math.round((1 - naive / c) * 100)}% too little`}: the library α (${(m.alpha! * 1e6).toFixed(1)} µm/m·K) is a room-temperature value`) : '')
         + (Number.isFinite(sig) ? ro(m.Fty && sig > m.Fty ? 'bad' : '', 'Held at both ends', `${sig.toFixed(0)} MPa`, m.Fty ? `elastic, against ${m.Fty} MPa yield at room temperature${sig > m.Fty ? ': let it move (bellows, loop or sliding support)' : ''}` : 'elastic') : ''));
       const n: [string, string][] = [['', `Curve: ${esc(CURVES[r.curve].name)}, ${esc(r.basis)}${r.exact ? '' : '. This is the curve of its class, not of this alloy'}${r.held ? `. The data start at ${CURVES[r.curve].range[0]} K and the value is held below that` : ''}.`]];
       if (sf && toughness(sf.s, T) === 'bad') n.push(['bad', `${esc(m.name)} is too brittle at ${T} K: see Screen.`]);
@@ -190,7 +190,9 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
       if (Number.isFinite(naive)) lines.unshift({ pts: [[4, naiveContraction(m.alpha!, 4) * 100], [293, 0]], color: 'var(--rd-muted)', dash: '5 4', width: 1.5 });
       const yHi = Math.max(c4, Number.isFinite(naive) ? naiveContraction(m.alpha!, 4) : 0) * 100 * 1.08;
       const ch = tChart({ lines, yLo: 0, yHi, fmt: (v) => v.toFixed(yHi < 0.5 ? 2 : 1), T, point: [T, c * 100, `${pc(c)} %`] });
-      draw(ch.W, ch.H, ch.body, 'Contraction from 293 K, %. Solid: the measured curve. Dashed: a constant room-temperature α, which over-predicts the cold end.');
+      // Most metals: a constant room-temperature α over-predicts the cold end. Invar contracts more than its RT α says.
+      const overCold = Number.isFinite(naive) && naiveContraction(m.alpha!, 4) >= c4;
+      draw(ch.W, ch.H, ch.body, `Contraction from 293 K, %. Solid: the measured curve.${Number.isFinite(naive) ? ` Dashed: a constant room-temperature α, which ${overCold ? 'over-predicts' : 'under-predicts'} the cold end.` : ''}`);
       copyText = `${m.name}, 293 K to ${T} K: contraction ${pc(c)} %` + (L > 0 ? `; ${L} mm shrinks ${(L * c).toFixed(2)} mm` : '') + (D > 0 ? `; ${D} mm diameter shrinks ${(D * c * 1000).toFixed(0)} um` : '');
     }
 
@@ -202,12 +204,15 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
       const lt = lo + s, ht = hi + s;
       const kind = (x: number, y: number) => (x > 0 ? 'interference' : y < 0 ? 'clearance' : 'transition: clearance to interference');
       const geo = D > d && d > di;
-      const p = geo && ht > 0 ? fitPressure(ht / 1000, { d, D, di, Eo: mo.E!, nuo: mo.nu!, Ei: mi.E!, nui: mi.nu! }) : 0;
-      const hoop = p > 0 ? fitStresses(p, { d, D, di, Eo: mo.E!, nuo: mo.nu!, Ei: mi.E!, nui: mi.nu! }).hoopOuter : 0;
+      const parts = { d, D, di, Eo: mo.E!, nuo: mo.nu!, Ei: mi.E!, nui: mi.nu! };
+      const p = geo && ht > 0 ? fitPressure(ht / 1000, parts) : 0;
+      // The smallest cold interference gives the lowest contact pressure: it sets the holding force and the sealing.
+      const pLo = geo && lt > 0 ? fitPressure(lt / 1000, parts) : 0;
+      const hoop = p > 0 ? fitStresses(p, parts).hoopOuter : 0;
       const lost = lo > 0 && lt <= 0, seize = hi < 0 && ht > 0;
       out(ro(lost ? 'bad' : seize ? 'warn' : 'primary', `Fit at ${T} K`, `${sg(lt, 0)} to ${sg(ht, 0)} µm`, `${kind(lt, ht)}; ${sg(lo, 0)} to ${sg(hi, 0)} µm at 20 °C (${kind(lo, hi)})`)
         + ro('', 'Change on cooldown', `${sg(s, 1, true)} µm`, `the outer part shrinks ${pc(co.value)} % and the inner ${pc(ci.value)} %: ${s > 0 ? 'tighter' : s < 0 ? 'looser' : 'no change'}`)
-        + (p > 0 ? ro(mo.Fty && hoop >= mo.Fty ? 'bad' : '', 'Contact pressure', `${p.toFixed(1)} MPa`, `at the largest interference; hoop stress in the outer part ${hoop.toFixed(0)} MPa${mo.Fty ? `, against ${mo.Fty} MPa yield at room temperature` : ''}`) : ''));
+        + (p > 0 ? ro(mo.Fty && hoop >= mo.Fty ? 'bad' : '', 'Contact pressure', `${pLo.toFixed(1)} to ${p.toFixed(1)} MPa`, `${pLo > 0 ? 'from the smallest interference, which sets the holding force and the sealing, to the largest' : 'the smallest fit has clearance, so it gives no pressure and no holding force'}; hoop stress in the outer part ${hoop.toFixed(0)} MPa at the largest${mo.Fty ? `, against ${mo.Fty} MPa yield at room temperature` : ''}`) : ''));
       const n: [string, string][] = [];
       if (lost) n.push(['bad', 'The interference is lost on cooldown: the parts can move or leak cold. Use a larger interference, or a material pair that tightens.']);
       if (seize) n.push(['warn', 'A clearance fit closes on cooldown: the parts can seize, and a sliding fit stops sliding.']);
@@ -219,7 +224,7 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
       const ys = [...band.lo, ...band.hi].map(([, v]) => v).concat(0), yLo = Math.min(...ys), yHi = Math.max(...ys), pad = (yHi - yLo) * 0.12 || 5;
       const ch = tChart({ band, lines: [{ pts: band.lo, color: 'var(--rd-blue)', width: 1.6 }, { pts: band.hi, color: 'var(--rd-blue)', width: 1.6 }], yLo: yLo - pad, yHi: yHi + pad, fmt: (v) => sg(v, 0), hl: [{ y: 0, color: 'var(--rd-muted)', label: 'interference above, clearance below' }], point: [T, ht, `${sg(ht, 0)} µm`], T });
       draw(ch.W, ch.H, ch.body, 'The fit band against temperature, µm: interference positive. The band moves as one: both limits change by the same amount.');
-      copyText = `${mi.name} in ${mo.name}, d ${d} mm: fit ${lo} to ${hi} um at 20 C becomes ${lt.toFixed(0)} to ${ht.toFixed(0)} um at ${T} K` + (p > 0 ? `; contact pressure ${p.toFixed(1)} MPa, hoop ${hoop.toFixed(0)} MPa` : '');
+      copyText = `${mi.name} in ${mo.name}, d ${d} mm: fit ${lo} to ${hi} um at 20 C becomes ${lt.toFixed(0)} to ${ht.toFixed(0)} um at ${T} K` + (p > 0 ? `; contact pressure ${pLo.toFixed(1)} to ${p.toFixed(1)} MPa, hoop ${hoop.toFixed(0)} MPa` : '');
     }
 
     function runJoint(T: number) {

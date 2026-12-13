@@ -112,8 +112,13 @@ is approximately 1.1 to 1.25 × Ra. Rz cannot be converted exactly: approximatel
 | over 2 to 10 | over 10 to 50 | 2.5 | 12.5 |
 | over 10 to 80 | over 50 to 200 | 8 | 40 |
 
+- **A periodic profile,** such as a turned surface, gets its cutoff from the mean spacing RSm of the marks, which is
+  approximately the feed (ISO 4288 Table 3). RSm over 0.04 to 0.13 mm gives 0.25 mm, over 0.13 to 0.4 mm gives
+  0.8 mm, and over 0.4 to 1.3 mm gives 2.5 mm.
 - **The comparison rule.** ISO 1302 and ISO 4288 use the **16% rule** as the default: the surface passes if no more
-  than 16% of the measured values are above the upper limit. The **max rule** ("Ra max 0.4") accepts no value above the
+  than 16% of the measured values are above the upper limit. ISO 4288 gives the sequence. A first value at or below
+  70% of the limit accepts. Three values below the limit accept. Otherwise, take twelve values: not more than two can
+  be above the limit. For a lower limit, such as Rmr, count the values below it. The **max rule** ("Ra max 0.4") accepts no value above the
   limit. ISO 21920, which replaced ISO 1302, ISO 4287 and ISO 4288, changed some defaults. It also selects the default
   cutoff from the tolerance value. Thus write the rule, and the cutoff where it is important, on the drawing. Do not
   depend on a default that the supplier can read differently.
@@ -231,8 +236,9 @@ example only**. Push **Load worked example** to apply it.
    (Rt 1.0 µm). The simulated surface gives Ra 0.26 µm and Rz 1.24 µm. Real tool wear can increase this to
    approximately Ra 0.4 µm. Thus the supplier must control the tool, or hone the bore. The callout is
    "MRR turned · Ra max 0.4 · lay C", plus the note "no radial scratches in the seal path".
-2. **The cutoff.** The bore also has 2 µm of waviness with a 3 mm wavelength. With the correct 0.8 mm cutoff, the
-   instrument gives Ra 0.26 µm. If the inspector uses a 2.5 mm cutoff, the filter keeps part of the waviness, and the
+2. **The cutoff.** The bore also has 2 µm of waviness with a 3 mm wavelength. With a 0.8 mm cutoff, the instrument
+   gives Ra 0.26 µm. The turned profile is periodic, and ISO 4288 gives 0.25 mm for these 0.08 mm feed marks. That
+   cutoff gives Ra 0.25 µm, so the two values agree here. If the inspector uses a 2.5 mm cutoff, the filter keeps part of the waviness, and the
    result is **Ra 0.52 µm**. A good part fails a 0.4 µm limit. Write the cutoff on the drawing or in the inspection
    plan.
 3. **The acceptance rule.** Twelve readings around the bore are 0.28 to 0.42 µm, and one reading is above 0.4 µm. The
@@ -240,9 +246,9 @@ example only**. Push **Load worked example** to apply it.
    8%. The **16% rule accepts** the bore, and the **max rule rejects** it. Both decisions are correct for their rule.
    For a gas seal, a local rough area can leak. Thus this example uses the max rule, and writes it on the drawing.
 4. **The actuator bracket fillet.** The 4340 bracket of the
-   [Fatigue page](../../fundamentals/fatigue/#worked-example-an-actuator-bracket) lasts 6.2 service lives as machined.
+   [Fatigue page](../../fundamentals/fatigue/#worked-example-an-actuator-bracket) lasts 4.0 service lives as machined.
    If the fillet is ground to Ra 0.4 µm, the surface factor increases from 0.68 to 0.86, and the life increases to
-   **14.8 service lives**. The callout is "MRR ground · Ra 0.4 · lay =", with the lay along the bracket, parallel to the
+   **8.5 service lives**. The callout is "MRR ground · Ra 0.4 · lay =", with the lay along the bracket, parallel to the
    bending stress.
 5. **The aluminium ring on the steel attach ring.** This is the ⌀310 H7/s6 fit of the
    [Fits page](../fits-and-limits/#worked-example-four-fits-on-the-motor), with an interference of 118–202 µm at 20 °C.

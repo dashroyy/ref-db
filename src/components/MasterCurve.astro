@@ -137,11 +137,11 @@ const PRESETS = [
       const W = 480, H = 250, L = 50, R = 12, T = 12, B = 36, x1 = -10, x2 = 12, y1 = 0, y2 = Math.log10(curve.eGlass) + 0.2;
       const X = (lx: number) => L + ((lx - x1) / (x2 - x1)) * (W - L - R);
       const Y = (ly: number) => H - B - ((ly - y1) / (y2 - y1)) * (H - T - B);
-      for (let e = Math.ceil(y1); e <= y2; e++) {
+      for (let e = Math.ceil(y1), _k = 0; e <= y2 && _k < 2000; e++, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(e), y2: Y(e), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(10 ** e)));
       }
-      for (let e = x1; e <= x2; e += 2) {
+      for (let e = x1, _k = 0; (e <= x2) && _k < 2000; e += 2, _k++) {
         svg.append(el('line', { x1: X(e), x2: X(e), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(e), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, `10${String(e).replace(/-/, '⁻').replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d])}`));
       }

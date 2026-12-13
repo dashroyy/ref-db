@@ -10,7 +10,7 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
 ---
 
 <div class="calc vecalc" data-vecalc>
-  <div class="calc-head"><span>Viscoelastic workbench</span><span>Prony series · WLF from T<sub>g</sub></span></div>
+  <div class="calc-head"><span>Viscoelastic workbench</span><span class="head-btns"><span>Prony series · WLF from T<sub>g</sub></span><button type="button" class="chip" data-load-example>Load worked example</button></span></div>
   <div class="calc-body">
     <form data-form onsubmit="return false">
       <fieldset>
@@ -38,8 +38,10 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
           </label>
           <label>Released at (°C)<input name="tc" type="number" step="any" value="0" /></label>
           <label>Recovery window (s)<input name="win" type="number" min="0.0001" step="any" value="0.1" /></label>
+          <label>Recovery you need in the window (%)<input name="need" type="number" min="0" max="100" step="any" value="" placeholder="your requirement" /></label>
         </div>
         <p class="hint">Held at constant squeeze (relaxation), then the gap opens and the stress comes off (recovery). Compared with releasing it at the storage temperature.</p>
+        <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
     </form>
     <div>
@@ -47,6 +49,7 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
         <div class="readout primary"><dt>Squeeze recovered in the window: released cold</dt><dd data-r="recC">—</dd></div>
         <div class="readout"><dt>…released at storage temperature</dt><dd data-r="recS">—</dd></div>
         <div class="readout"><dt>Sealing force left after storage</dt><dd data-r="ret">—</dd></div>
+        <div class="readout" data-cls="tmin"><dt>Lowest release temperature for the recovery you need</dt><dd data-r="tmin">—</dd></div>
       </dl>
       <p class="pv-sub">The material</p>
       <dl class="readouts">
@@ -99,7 +102,8 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
 </style>
 
 <script>
-  import { instantaneous, relaxation, dynamic, wlfFromTg, logShift, creepCompliance, recoveryAfterHold, abaqusCard, type Prony } from '../lib/visco';
+  import { instantaneous, relaxation, dynamic, wlfFromTg, logShift, creepCompliance, recoveryAfterHold, abaqusCard, lowestReleaseTemp, type Prony } from '../lib/visco';
+  import { wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 1) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -111,8 +115,16 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
     const PRESETS: Record<string, { eInf: number; tg: number; tRef: number; arms: number[][] }> = JSON.parse(root.querySelector('[data-presets]')!.textContent!);
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
-    const num = (n: string) => +field(n).value;
+    const num = (n: string) => { const v = field(n).value.trim(); return v === '' ? NaN : +v; }; // blank is NaN, not 0
     const r = (k: string) => root.querySelector<HTMLElement>(`[data-r="${k}"]`)!;
+    const tminBox = root.querySelector<HTMLElement>('[data-cls="tmin"]')!;
+    const stop = (msg: string) => { // invalid input: a note that names the field, and no stale results
+      root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => (e.textContent = '—'));
+      tminBox.className = 'readout';
+      root.querySelectorAll<SVGSVGElement>('[data-rc], [data-rec], [data-dma]').forEach((s) => s.replaceChildren());
+      root.querySelector('[data-card]')!.textContent = '';
+      root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">${msg}</li>`;
+    };
     const el = (tag: string, a: Record<string, string | number>, text?: string) => {
       const e = document.createElementNS(NS, tag);
       for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v));
@@ -129,13 +141,17 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
       const tg = num('tg'), tRef = num('tref'), ts = num('ts'), tc = num('tc'), win = num('win');
       const hold = num('hold') * num('unit');
       if (!terms.length || !(p.eInf > 0) || !(win > 0)) {
-        notes.innerHTML = '<li class="bad">Enter at least one Prony arm (E<sub>i</sub>, τ<sub>i</sub> both positive), a positive long-term modulus and a recovery window.</li>';
+        stop('Enter at least one Prony arm (E<sub>i</sub>, τ<sub>i</sub> both positive), a positive long-term modulus and a recovery window.');
         return;
       }
+      const missing = ([['glass transition', tg], ['data temperature', tRef], ['storage temperature', ts], ['release temperature', tc]] as [string, number][])
+        .filter(([, v]) => !Number.isFinite(v)).map(([n]) => n);
+      if (!(hold >= 0)) missing.push('storage time');
+      if (missing.length) { stop(`Enter the ${missing.join(', ')}.`); return; }
       const { c1, c2 } = wlfFromTg(tg, tRef);
       const okT = (T: number) => c2 + T - tRef > 5;
       if (!okT(ts) || !okT(tc)) {
-        notes.innerHTML = `<li class="bad">Too far below T<sub>g</sub> for the WLF shift (it is only used from about T<sub>g</sub> upward). Raise the temperatures or check T<sub>g</sub>.</li>`;
+        stop('Too far below T<sub>g</sub> for the WLF shift (it is only used from about T<sub>g</sub> upward). Raise the temperatures or check T<sub>g</sub>.');
         return;
       }
       const aT = (T: number) => 10 ** logShift(T, tRef, c1, c2);
@@ -151,12 +167,33 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
       r('e0').innerHTML = `${f(instantaneous(p), 0)} · ${f(p.eInf, 2)} <small>MPa</small>`;
       r('at').textContent = `${sci(aC / aS)}× slower`;
       let peak = { tan: 0, T: NaN };
-      for (let T = Math.ceil(tRef - c2 + 6); T <= tg + 150; T += 0.5) { const d = dynamic(p, 2 * Math.PI * aT(T)); if (d.tanDelta > peak.tan) peak = { tan: d.tanDelta, T }; }
+      for (let T = Math.ceil(tRef - c2 + 6), _k = 0; (T <= tg + 150) && _k < 2000; T += 0.5, _k++) { const d = dynamic(p, 2 * Math.PI * aT(T)); if (d.tanDelta > peak.tan) peak = { tan: d.tanDelta, T }; }
       r('tp').innerHTML = `${deg(peak.T)} <small>tan δ ${f(peak.tan, 2)}</small>`;
-      root.querySelector('[data-card]')!.textContent = abaqusCard(p, num('nu'), tRef, c1, c2);
+      // Isotropic *ELASTIC needs 0 ≤ ν < 0.5 (ν = 0.5 is fully incompressible, which the solver does not accept).
+      const nu = num('nu');
+      root.querySelector('[data-card]')!.textContent = nu >= 0 && nu < 0.5 ? abaqusCard(p, nu, tRef, c1, c2) : "Enter a Poisson's ratio from 0 to below 0.5 for the card.";
+
+      // The lowest release temperature that gives the recovery you need (a programme requirement: blank until entered).
+      const needPct = num('need'), needOk = needPct > 0 && needPct < 100;
+      let tMinTxt = '', meets = false;
+      tminBox.className = 'readout';
+      if (!Number.isFinite(needPct)) r('tmin').innerHTML = '— <small>enter the recovery you need</small>';
+      else if (!needOk) r('tmin').innerHTML = '— <small>the recovery you need must be between 0 and 100%</small>';
+      else {
+        const tTop = tg + 100, tMin = lowestReleaseTemp(p, { tRef, c1, c2 }, xiHold, win, needPct / 100, tTop);
+        tMinTxt = tMin === null ? `above ${deg(tTop)}` : tMin === -Infinity ? `below ${deg(tRef - c2 + 5)}` : deg(tMin);
+        r('tmin').innerHTML = `${tMinTxt} <small>${tMin === null ? 'not reached in the WLF range (T<sub>g</sub> + 100 K)'
+          : tMin === -Infinity ? 'any temperature in the WLF range gives it'
+          : `${f(needPct, 0)}% in ${f(win, win < 1 ? 2 : 0)} s after this storage${tMin < tg ? '; below T<sub>g</sub>, only an indication' : ''}`}</small>`;
+        meets = tMin !== null && tc >= tMin; // recovery rises with temperature, so this is recC ≥ need
+        tminBox.className = `readout ${meets ? 'ok' : 'bad'}`;
+      }
 
       const out: [string, string][] = [];
+      if (Math.min(ts, tc) < tg) out.push(['warn', `Below T<sub>g</sub> (${deg(tg)}) the WLF shift is only an indication: the real shift is smaller. The result only says that the seal is glassy.`]);
+      if (!(nu >= 0 && nu < 0.5)) out.push(['warn', "The solver card needs a Poisson's ratio from 0 to below 0.5."]);
       out.push(['', `At ${deg(tc)} every relaxation process runs ${sci(aC / aS)} times slower than at ${deg(ts)}. Released cold, the seal gives back ${f(recC * 100, 1)}% of its squeeze in ${f(win, win < 1 ? 2 : 0)} s, against ${f(recS * 100, 1)}% warm.`]);
+      if (needOk) out.push([meets ? '' : 'bad', `You need ${f(needPct, 0)}% in the window. Released at ${deg(tc)}, the seal gives ${f(recC * 100, 1)}%. The lowest release temperature that gives ${f(needPct, 0)}% is ${tMinTxt}. Use it as the lowest temperature at which the seal must follow movement.`]);
       if (recC < 0.25) out.push(['warn', 'A seal that cannot spring back as fast as the gap opens loses contact, and hot gas finds the path. That was the Challenger mechanism: cold O-rings that had lost their resilience. See the O-ring page.']);
       out.push(['', `Stored squeezed for ${f(num('hold'), 0)} ${field('unit').selectedOptions[0].text} at ${deg(ts)}, it keeps ${f(ret * 100, 0)}% of its initial sealing force: the rest has relaxed away. Real compounds also take a chemical set as they age, which this linear model does not include.`]);
       const g = 1 - p.eInf / instantaneous(p);
@@ -172,7 +209,7 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
       const X = (lx: number) => a.L + ((lx - x1) / (x2 - x1)) * a.pw;
       const Y = (v: number) => a.H - a.B - (((yLog ? v : v) - y1) / (y2 - y1)) * a.ph;
       const xStep = x2 - x1 > 10 ? 2 : 1;
-      for (let e = Math.ceil(x1); e <= x2; e += xStep) {
+      for (let e = Math.ceil(x1), _k = 0; (e <= x2) && _k < 2000; e += xStep, _k++) {
         svg.append(el('line', { x1: X(e), x2: X(e), y1: a.T, y2: a.H - a.B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(e), y: a.H - a.B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, sup(e)));
       }
@@ -189,7 +226,7 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
       const x1 = Math.max(-12, Math.floor(Math.log10(Math.min(...p.terms.map((a) => a.tau)) * aS)) - 1), x2 = 9;
       const y1 = Math.floor(Math.log10(p.eInf)) , y2 = Math.ceil(Math.log10(instantaneous(p)));
       const { X, Y } = logAxes(svg, a, x1, x2, y1, y2, 'time at the storage temperature, s', 'MPa');
-      for (let e = y1; e <= y2; e++) {
+      for (let e = y1, _k = 0; e <= y2 && _k < 2000; e++, _k++) {
         svg.append(el('line', { x1: a.L, x2: a.W - a.R, y1: Y(e), y2: Y(e), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: a.L - 6, y: Y(e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(10 ** e)));
       }
@@ -244,13 +281,13 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
       const X = (T: number) => a.L + ((T - T1) / (T2 - T1)) * a.pw;
       const YE = (e: number) => a.H - a.B - ((Math.log10(e) - ly1) / (ly2 - ly1)) * a.ph;
       const YT = (v: number) => a.H - a.B - (v / tMax) * a.ph;
-      for (let e = ly1; e <= ly2; e++) {
+      for (let e = ly1, _k = 0; e <= ly2 && _k < 2000; e++, _k++) {
         svg.append(el('line', { x1: a.L, x2: a.W - a.R, y1: YE(10 ** e), y2: YE(10 ** e), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: a.L - 6, y: YE(10 ** e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-hot)' }, String(10 ** e)));
       }
-      for (let v = 0; v <= tMax + 1e-9; v += tMax / 4) svg.append(el('text', { x: a.W - a.R + 6, y: YT(v) + 3, 'font-size': 10, fill: 'var(--rd-blue)' }, v.toFixed(2)));
+      for (let v = 0, _k = 0; (v <= tMax + 1e-9) && _k < 2000; v += tMax / 4, _k++) svg.append(el('text', { x: a.W - a.R + 6, y: YT(v) + 3, 'font-size': 10, fill: 'var(--rd-blue)' }, v.toFixed(2)));
       const step = T2 - T1 > 120 ? 40 : 20;
-      for (let T = Math.ceil(T1 / step) * step; T <= T2; T += step) {
+      for (let T = Math.ceil(T1 / step) * step, _k = 0; (T <= T2) && _k < 2000; T += step, _k++) {
         svg.append(el('line', { x1: X(T), x2: X(T), y1: a.T, y2: a.H - a.B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(T), y: a.H - a.B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, `${T}`));
       }
@@ -280,6 +317,14 @@ const UNITS: [string, number][] = [['s', 1], ['min', 60], ['h', 3600], ['days', 
       try { await navigator.clipboard.writeText(root.querySelector('[data-card]')!.textContent!); btn.textContent = 'Copied'; }
       catch { btn.textContent = 'Select and copy'; }
       setTimeout(() => (btn.textContent = 'Copy'), 2000);
+    });
+    const seal = PRESETS.seal;
+    wireWorkedExample({
+      root,
+      values: { einf: String(seal.eInf), tg: String(seal.tg), tref: String(seal.tRef), nu: '0.495', arms: seal.arms.map(([e, t]) => `${e}, ${t}`).join('\n'), ts: '40', hold: '1', unit: String(3.156e7), tc: '0', win: '0.1', need: '50' },
+      factorFields: ['need'],
+      note: 'Worked example: the seal compound of the page, and a needed recovery of 50%, for this example only',
+      onLoad: run,
     });
     let timer = 0;
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 120); });

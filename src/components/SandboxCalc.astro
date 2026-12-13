@@ -138,7 +138,7 @@ import { VISCO_PRESETS } from '../lib/visco';
     PRESETS, build, step, gaussian, mulberry32, kineticTemperature, rmsDisplacement, dewetting,
     beginStretch, setStrain, endStretch, BEAD, PLAST, FILLER, CRYST, type System, type Preset,
   } from '../lib/sandbox';
-  import { VISCO_PRESETS, pronyOf, wlfFromTg, lookAt, stateOf, relaxation, instantaneous } from '../lib/visco';
+  import { VISCO_PRESETS, pronyOf, wlfFromTg, lookAt, stateOf, relaxation, instantaneous, deborahOneTemp } from '../lib/visco';
 
   type V3 = [number, number, number];
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-/, '−') : '—');
@@ -557,22 +557,33 @@ import { VISCO_PRESETS } from '../lib/visco';
     function tempsRun() {
       const pr = VISCO_PRESETS[field('vm').value as keyof typeof VISCO_PRESETS] ?? VISCO_PRESETS.seal;
       const p = pronyOf(pr), w = { tRef: pr.tRef, ...wlfFromTg(pr.tg, pr.tRef) };
-      const ta = +field('ta').value, tb = +field('tb').value, tObs = 10 ** +field('obs').value;
+      // A blank field is NaN, not 0 °C. "Cold" is always the lower of the two values, so the ratio is at least 1.
+      const rd = (n: string) => { const v = field(n).value.trim(); return v === '' ? NaN : +v; };
+      const t1 = rd('ta'), t2 = rd('tb'), both = Number.isFinite(t1) && Number.isFinite(t2);
+      const ta = both ? Math.min(t1, t2) : t1, tb = both ? Math.max(t1, t2) : t2, tObs = 10 ** +field('obs').value;
       $('[data-oval]').textContent = when(tObs);
       const A = lookAt(p, w, ta, tObs), B = lookAt(p, w, tb, tObs);
       const out: [string, string][] = [];
       const ro = (cls: string, dt: string, dd: string, small = '') => `<div class="readout ${cls}"><dt>${dt}</dt><dd>${dd}${small ? ` <small>${small}</small>` : ''}</dd></div>`;
-      const card = (lab: string, T: number, r: typeof A) => r.valid
+      const card = (lab: string, T: number, r: typeof A) => !Number.isFinite(T) ? ro('sb-x', lab, '—', 'enter a temperature')
+        : r.valid
         ? ro(stateOf(r.mobility) === 'glassy' ? 'sb-g' : stateOf(r.mobility) === 'transition' ? 'sb-t' : 'sb-r', `${lab}, ${deg(T)}`, stateOf(r.mobility), `E = ${sci(r.E)} MPa at ${when(tObs)} · Deborah number ${r.De > 1e6 ? 'more than 10⁶' : sci(r.De)} · ${f(r.mobility * 100, 0)}% of the way to rubbery`)
         : ro('sb-x', `${lab}, ${deg(T)}`, '—', `more than 46 K below T<sub>g</sub> (${deg(pr.tg)}): the WLF shift is not used there`);
       let h = card('Cold', ta, A) + card('Warm', tb, B);
       if (A.valid && B.valid) {
-        const ratio = A.aT / B.aT;
-        h += ro('', 'Cold is slower by', ratio > 1e6 ? 'more than 10⁶×' : `${sci(ratio)}×`, ratio > 1e6 ? 'below T<sub>g</sub> the WLF number has no meaning: the cold material is glassy' : `every relaxation at ${deg(ta)} takes this many times as long as at ${deg(tb)}`);
+        // The glassy caveat follows the temperature, not the size of the ratio: WLF holds from Tg to about Tg + 100 K.
+        const ratio = A.aT / B.aT, below = ta < pr.tg;
+        h += ro('', 'Cold is slower by', below && ratio > 1e6 ? 'more than 10⁶×' : `${sci(ratio)}×`, below ? 'below T<sub>g</sub> the WLF number is only an indication: the cold material is glassy' : `every relaxation at ${deg(ta)} takes this many times as long as at ${deg(tb)}`);
       }
+      // The temperature at which the Deborah number is 1 for this look: the lowest at which the segments still follow.
+      const tDe = deborahOneTemp(p, w, tObs);
+      h += ro('', 'Deborah number 1 at', Number.isFinite(tDe) ? deg(tDe) : '—', tDe === Infinity ? `no temperature in the WLF range: the segments cannot follow a ${when(tObs)} load`
+        : tDe === -Infinity ? 'more than 46 K below T<sub>g</sub>: outside the WLF range'
+        : `below this the segments cannot follow a ${when(tObs)} load${tDe < pr.tg ? '. It is below T<sub>g</sub>, so only an indication' : ''}`);
       $('[data-temps]').innerHTML = h;
       mob = { a: A.valid ? A.mobility : 0, b: B.valid ? B.mobility : 0 };
-      const cap = (T: number, r: typeof A) => (r.valid ? `<b>${deg(T)}</b> · ${stateOf(r.mobility)} · E ${sci(r.E)} MPa` : `<b>${deg(T)}</b> · outside the WLF range`);
+      if (!both) out.push(['bad', `Enter the ${!Number.isFinite(t1) && !Number.isFinite(t2) ? 'cold and warm temperatures' : !Number.isFinite(t1) ? 'cold temperature' : 'warm temperature'}.`]);
+      const cap = (T: number, r: typeof A) => (!Number.isFinite(T) ? '<b>—</b> · enter a temperature' : r.valid ? `<b>${deg(T)}</b> · ${stateOf(r.mobility)} · E ${sci(r.E)} MPa` : `<b>${deg(T)}</b> · outside the WLF range`);
       $('[data-twincap="a"]').innerHTML = cap(ta, A);
       $('[data-twincap="b"]').innerHTML = cap(tb, B);
       out.push(['', 'The Deborah number is the relaxation time divided by the time you look. Much more than 1: the segments cannot follow, and the material acts as a glass. Much less than 1: they follow, and it acts as a rubber. Near 1 it is in its transition, where the stiffness changes fast with time and temperature.']);
@@ -596,7 +607,7 @@ import { VISCO_PRESETS } from '../lib/visco';
         s += `<rect x="${L}" y="${top}" width="${W - L - R}" height="${bot - top}" fill="${col}" opacity="0.07"/><text x="${W - R - 4}" y="${top + 12}" text-anchor="end" font-size="10" fill="${col}">${label}</text>`;
       };
       band(-0.3, 0.15, 'glassy', 'var(--rd-blue)'); band(0.65, 1.15, 'rubbery', 'var(--rd-ok)');
-      for (let k = Math.ceil(y0); k <= y1; k++) s += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--rd-line)"/><text x="${L - 5}" y="${Y(k) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${k >= 0 && k <= 3 ? 10 ** k : `10${supx(k)}`}</text>`;
+      for (let k = Math.ceil(y0), _k = 0; k <= y1 && _k < 2000; k++, _k++) s += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--rd-line)"/><text x="${L - 5}" y="${Y(k) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${k >= 0 && k <= 3 ? 10 ** k : `10${supx(k)}`}</text>`;
       const ticks: [number, string][] = [[-6, '1 µs'], [-3, '1 ms'], [0, '1 s'], [Math.log10(3600), '1 h'], [Math.log10(86400 * 30), '1 mo'], [Math.log10(3.156e8), '10 y']];
       for (const [lt, lab] of ticks) s += `<line x1="${X(lt)}" x2="${X(lt)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--rd-line)"/><text x="${X(lt)}" y="${H - Bt + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${lab}</text>`;
       s += `<text x="${L}" y="10" font-size="10" fill="var(--rd-ink)">E (MPa)</text><text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10.5" fill="var(--rd-ink)">time you look</text>`;

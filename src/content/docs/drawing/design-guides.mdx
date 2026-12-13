@@ -356,8 +356,9 @@ SOLID LENGTH [10.0] MAX. SET REMOVED. TOLERANCES TO EN 15800 GRADE [2].
 
 **Sheet metal** draws a bent part to scale with its flat pattern, gives the bend allowance, the bend deduction and the
 flat length, and checks the radius, the shortest flange and the hole distance. **Spring** checks a helical
-compression spring to EN 13906-1: rate, the forces and corrected stress at two lengths, the solid length with its
-minimum gaps, and buckling for the way the ends are seated. **Bonded lap** gives the shear along a bonded overlap
+compression spring to EN 13906-1: rate, the forces and the stress at two lengths, the solid length with its minimum
+gaps, and buckling for the way the ends are seated. Select the loading. For static loading, the stress is uncorrected
+and the tool compares it with τzul. For dynamic loading, the stress is corrected with k, for the fatigue diagram. **Bonded lap** gives the shear along a bonded overlap
 under load, the elastic capacity, and how little a longer overlap adds. Each tab writes its callout; **Copy callout**
 copies it. The K-factor and the permissible spring stress start blank: they are your shop's and your programme's
 values.
@@ -376,10 +377,12 @@ example** sets all three tabs.
    above 4t + R = 8 mm; holes stay at least 5.75 mm from each bend.
 2. **The latch spring** is EN 10270-1 wire, d = 1.0 mm, D = 8 mm (index 8), 8 active coils, closed and ground ends
    (10 in total), free length 25 mm, installed at 20 mm and opened to 15 mm. Rate
-   81 500 × 1⁴ / (8 × 8³ × 8) = 2.49 N/mm, so 12.4 N installed and 24.9 N open. With k = 1.17 the stress at 15 mm is
-   594 MPa. Against a permissible stress of 1000 MPa (half of an Rm of 2000 MPa from the wire certificate, for this
-   example only) that is 59%. The solid length is 10.0 mm and the minimum gaps add 1.57 mm, so 15 mm is clear. With
-   L0/D = 3.1 and both ends seated, it cannot buckle.
+   81 500 × 1⁴ / (8 × 8³ × 8) = 2.49 N/mm, so 12.4 N installed and 24.9 N open. The latch loads slowly, so EN 13906-1
+   uses the uncorrected stress: 8 × 24.9 × 8 / (π × 1³) = 507 MPa at 15 mm. Against a permissible stress of 1000 MPa
+   (half of an Rm of 2000 MPa from the wire certificate, for this example only) that is 51%. Pressed solid, the stress
+   is 760 MPa, 76%. For dynamic loading, the stress with k = 1.17 is 594 MPa at 15 mm and 297 MPa at 20 mm: read them
+   on the fatigue diagram of the wire. The solid length is 10.0 mm and the minimum gaps add 1.57 mm, so 15 mm is clear.
+   With L0/D = 3.1 and both ends seated, it cannot buckle.
 3. **The doubler** bonds two 2 mm 2024-T3 sheets with an epoxy film: 25 mm wide, 25 mm overlap, bondline 0.15 mm,
    Ga = 800 MPa, lap-shear strength 35 MPa. The average-stress estimate b·L·τu gives 21.9 kN. The elastic shear lag
    gives 6.46 kN: the peak at the ends is 3.4 times the average. The useful overlap is 13.5 mm, so doubling the
@@ -391,8 +394,8 @@ example** sets all three tabs.
 
 - **The rules of thumb are typical.** K-factors, the smallest radii, flange and hole distances depend on the press
   brake and its tooling; the shop's values govern.
-- **The spring check is static.** Fatigue (the EN 13906-1 fatigue diagrams), surge and relaxation at temperature are
-  not included.
+- **The spring check has no fatigue diagrams.** For dynamic loading it gives the corrected stresses to read on the
+  EN 13906-1 or the wire maker's diagram. Surge and relaxation at temperature are not included.
 - **The bonded lap is elastic and in shear only.** A single lap also bends and peels; heat and moisture weaken the
   adhesive. Test the joint as it will be made and used.
 - **The guides are summaries.** Where a zone covers the subject, the zone governs.

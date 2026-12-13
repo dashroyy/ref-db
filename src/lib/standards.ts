@@ -108,7 +108,9 @@ export function checkRefs(text: string) {
     if (sup) issues.push({ level: 'bad', text: `${sup.old} is withdrawn or replaced: use ${sup.now}. ${sup.note}` });
     if (!sup && !std) issues.push({ level: 'info', text: 'Not in the register: check its title and issue against the published list.' });
     if (std && !sup && !dated(line)) issues.push({ level: 'warn', text: 'Undated: an undated reference follows whatever was published last. Cite the issue (year or revision letter).' });
-    if (/\bISO\s?2768\b(?!-[12])/.test(line) && !/2768-?[fmcv][HKL]?\b/i.test(line)) issues.push({ level: 'warn', text: 'ISO 2768 without a tolerance class: write the class, for example ISO 2768-mK.' });
+    if (/\bISO\s?2768\b(?!-[12])/.test(line) && !/2768-?[fmcv][HKL]?\b/i.test(line)) issues.push({ level: 'warn', text: 'ISO 2768 without a tolerance class: write the class, for example ISO 2768-m (part 1), or ISO 2768-mK where the programme still uses part 2.' });
+    // the H, K or L class invokes ISO 2768-2, which is withdrawn (the SUPERSEDED row catches "ISO 2768-2" itself)
+    if (!sup && /2768-?[fmcv][HKL]\b/i.test(line)) issues.push({ level: 'warn', text: 'The H, K or L class is ISO 2768-2, which ISO 22081 replaced. Confirm that your programme still accepts it.' });
     if (!issues.length) issues.push({ level: 'ok', text: std ? `${std.title}.` : 'Recognised.' });
     return { line, std, issues };
   });

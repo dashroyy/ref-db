@@ -78,6 +78,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: m.E!, nu: m.nu!, 
           <div class="readout"><dt>Shear at the cradle</dt><dd data-r="sh">—</dd></div>
           <div class="readout"><dt>Ring stress at the horn</dt><dd data-r="horn">—</dd></div>
           <div class="readout"><dt>Lift on slings</dt><dd data-r="lift">—</dd></div>
+          <div class="readout" data-dropbox><dt>Drop case at the cradles</dt><dd data-r="dropc">—</dd></div>
         </dl>
         <figure class="hd-fig">
           <svg data-bchart role="img" aria-label="The motor on its two supports, and the bending moment along it"></svg>
@@ -149,6 +150,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: m.E!, nu: m.nu!, 
     function clear(msg: string) {
       root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => (el.textContent = '—'));
       root.querySelectorAll<SVGSVGElement>('svg').forEach((s) => (s.innerHTML = ''));
+      root.querySelectorAll<HTMLElement>('.readout').forEach((el) => el.classList.remove('ok', 'warn', 'bad'));
       $('[data-notes]').innerHTML = `<li class="bad">${msg}</li>`;
     }
 
@@ -169,23 +171,44 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: m.E!, nu: m.nu!, 
       r('horn').innerHTML = `${f(s.horn, 0)} MPa <small>compression: ${f(s.direct, 1)} direct over ${f(s.eff, 0)} mm + ${f(s.ring, 0)} ring bending (K6 = ${f(s.K6, 4)}, ${L >= 8 * R ? 'L ≥ 8R' : 'L < 8R'})</small>`;
       const sl = slings((num('m') * G * (df ?? 1)) / 2, sa);
       r('lift').innerHTML = `${f(sl.tension / 1000, 2)} kN per leg <small>at 1 g${df !== null ? ` × ${f(df, 2)}` : ', no dynamic factor'}, slings at ${f(sa, 0)}° · the slings push ${f(sl.axial / 1000, 2)} kN along the motor${sa >= 89.5 ? ' (none: vertical slings or a spreader beam)' : ''}</small>`;
-      if (yf !== null) {
-        const y = mat.y / yf;
+      // the governing margin of a set of cradle stresses against yield ÷ factor (and bending buckling)
+      const govern = (st: typeof s, k: number): [string, number] => {
+        const y = mat.y / k;
         const rows: [string, number][] = [
-          ['ring bending at the horn', y / s.horn - 1],
-          ['longitudinal stress over the cradle', Math.min(y, s.buckle / yf) / s.saddle - 1],
-          ['longitudinal stress at midspan', Math.min(y, s.buckle / yf) / s.mid - 1],
-          ['shear at the cradle', (0.577 * y) / s.shear - 1],
+          ['ring bending at the horn', y / st.horn - 1],
+          ['longitudinal stress over the cradle', Math.min(y, st.buckle / k) / st.saddle - 1],
+          ['longitudinal stress at midspan', Math.min(y, st.buckle / k) / st.mid - 1],
+          ['shear at the cradle', (0.577 * y) / st.shear - 1],
         ];
-        const g = rows.reduce((a, c) => (c[1] < a[1] ? c : a));
+        return rows.reduce((a, c) => (c[1] < a[1] ? c : a));
+      };
+      // the drop pulse of the Shock response tab as the load factor: Zick's stresses at that peak
+      const dh = num('h'), dtau = num('tau') / 1000, de = num('e'), dbox = $('[data-dropbox]');
+      dbox.className = 'readout';
+      if (dh > 0 && dtau > 0 && de >= 0 && de <= 1) {
+        const dp = drop({ h: dh, tau: dtau, e: de, mass: num('m') });
+        const sd = cradleStresses(beamOnSupports({ mass: num('m'), L, A, n: dp.g }), { R, t, theta: th, b, E: mat.E, nu: mat.nu }, L, A);
+        const src = `${f(dp.g, 1)} g for ${f(num('tau'), 1)} ms, the pulse of the Shock response tab`;
+        if (yf !== null) {
+          const gd = govern(sd, yf), dc = msClass(gd[1]);
+          r('dropc').innerHTML = `MS ${ms(gd[1])} <small>${gd[0]} · ${f(sd.horn, 0)} MPa at the horn · ${src}</small>`;
+          dbox.className = `readout ${th < 120 && dc === 'ok' ? 'warn' : dc}`;
+          if (gd[1] < 0) notes.push(['bad', `The drop of ${f(dh, 2)} m takes the case over its allowable at the cradles. A wider cradle, a wider contact angle or a cushion that lengthens the pulse lowers the stress.`]);
+        } else r('dropc').innerHTML = `${f(sd.horn, 0)} MPa <small>ring stress at the horn · ${src}</small>`;
+      } else r('dropc').innerHTML = '— <small>enter a drop height above zero on the Shock response tab</small>';
+      if (yf !== null) {
+        const g = govern(s, yf);
         r('gov').innerHTML = `MS ${ms(g[1])} <small>${g[0]}, against the yield of ${f(mat.y, 0)} MPa ÷ ${f(yf, 2)}${s.buckle < mat.y ? ` and bending buckling at ${f(s.buckle, 0)} MPa` : ''}</small>`;
-        $('[data-govbox]').className = `readout primary ${msClass(g[1])}`;
+        // below 120° Zick's method is out of its range: never show a green state there
+        const gc = msClass(g[1]);
+        $('[data-govbox]').className = `readout primary ${th < 120 && gc === 'ok' ? 'warn' : gc}`;
         if (g[1] < 0) notes.push(['bad', 'The case is over its allowable at the cradles. A wider contact angle, a wider cradle, a ring or a wear plate at the cradle, or cradles near the domes lower the local stresses. A sprung cradle or a cushion lowers the load factor.']);
       } else {
         r('gov').innerHTML = `${f(s.horn, 0)} MPa <small>ring bending at the horn, the largest stress · ${f((s.horn / mat.y) * 100, 0)}% of the yield</small>`;
-        $('[data-govbox]').className = 'readout primary';
+        $('[data-govbox]').className = `readout primary${th < 120 ? ' warn' : ''}`;
         notes.push(['warn', `The stresses are shown. ${awaitingMessage(['factor on yield'], 'the margins')}`]);
       }
+      if (th < 120) notes.push(['warn', 'Zick\'s method is for contact angles from 120° to 180°. Below 120° these stresses are outside the method. Use them as a rough guide only, and check the cradle with a finite-element model.']);
       notes.push(['', `The case as a beam is not the problem: ${f(s.mid, 1)} MPa at midspan. The local ring bending at the horn of the cradle is ${f(s.horn / Math.max(1e-9, s.mid), 0)} times larger. A thin case designed for pressure is weak against a load on a small area.`]);
       if (s.nearEnd) notes.push(['', `The cradle is less than one radius from the end, where the dome stiffens the shell. Zick then gives lower stresses than these, so the values here are conservative.`]);
       notes.push(['', 'For a loaded motor, the bonded grain resists the ovalisation of the case, so the ring bending is lower than this empty-shell value. The load then goes through the grain and its bond. Give the cradle a rubber pad, a wide angle and a smooth edge.']);

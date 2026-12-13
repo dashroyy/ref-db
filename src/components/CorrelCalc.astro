@@ -161,6 +161,15 @@ Root joint stiffness, 0.35, 50`;
           : { dt: 'Acceptance', dd: criterion('acceptance band', 'mark the gauges outside it') },
         { dt: 'Furthest from the model', dd: (() => { const w = s.each.reduce((a, b) => (Math.abs(b.ratio - 1) > Math.abs(a.ratio - 1) ? b : a)); return `${pc(w.ratio - 1)} <small>${esc(w.name)}</small>`; })() },
       );
+      // the band against what one gauge can resolve, from the Gauge uncertainty tab
+      if (band !== undefined) {
+        const u = uncertInputs();
+        if (Number.isFinite(u.e1) && Number.isFinite(u.e2) && strainOk(u)) {
+          const gu = gaugeUncertainty(u), okBand = band > gu.fraction;
+          rows.push({ dt: 'Band against gauge uncertainty', dd: `±${f(bandPct, Number.isInteger(bandPct) ? 0 : 1)}% against ±${f(100 * gu.fraction, 1)}% <small>one reading of ${f(gu.reading, 0)} µε, ±${f(gu.total, 0)} µε, from the Gauge uncertainty tab: ${okBand ? 'the gauges can resolve this band' : 'the gauges cannot resolve this band'}</small>`, cls: okBand ? 'ok' : 'bad' });
+          if (!okBand) notes.push(['bad', 'The acceptance band is not wider than the uncertainty of one gauge reading. No model can meet it with these gauges. Widen the band, or reduce the largest error on the Gauge uncertainty tab.']);
+        } else rows.push({ dt: 'Band against gauge uncertainty', dd: '— <small>enter the strains at the gauge site on the Gauge uncertainty tab</small>' });
+      }
       // patterns that point to causes
       // outliers against the median, which a couple of bad gauges cannot drag the way they drag the mean
       const med = (v: number[]) => { const a = [...v].sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
@@ -177,7 +186,7 @@ Root joint stiffness, 0.35, 50`;
         const X = (i: number) => L + 10 + (i / Math.max(1, s.n - 1)) * (W - L - R - 20), Y = (d: number) => T + ((lim - d) / (2 * lim)) * (H - T - B);
         if (band !== undefined) el('rect', { x: L, y: Y(band), width: W - L - R, height: Y(-band) - Y(band), fill: 'var(--rd-ok)', 'fill-opacity': 0.1 });
         const step = lim > 0.2 ? 0.1 : 0.05;
-        for (let d = -Math.floor(lim / step) * step; d <= lim + 1e-9; d += step) {
+        for (let d = -Math.floor(lim / step) * step, _k = 0; (d <= lim + 1e-9) && _k < 2000; d += step, _k++) {
           el('line', { x1: L, x2: W - R, y1: Y(d), y2: Y(d), stroke: Math.abs(d) < 1e-9 ? 'var(--rd-ink)' : 'var(--rd-line)', 'stroke-opacity': Math.abs(d) < 1e-9 ? 0.6 : 1 });
           el('text', { x: L - 6, y: Y(d) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, `${d > 1e-9 ? '+' : ''}${f(100 * d, 0)}`);
         }
@@ -191,8 +200,11 @@ Root joint stiffness, 0.35, 50`;
     }
 
     // ---- gauge uncertainty ----
+    const uncertInputs = () => ({ e1: num('u_e1'), e2: num('u_e2'), angle: num('u_ang') || 0, gfTol: (num('u_gf') || 0) / 100, kt: (num('u_kt') || 0) / 100, nu0: num('u_nu0') || 0.285, misalign: num('u_mis') || 0, posErr: num('u_pos') || 0, gradient: num('u_grad') || 0, instr: num('u_ins') || 0 });
+    // a reading of zero has no relative uncertainty
+    const strainOk = (u: ReturnType<typeof uncertInputs>) => Math.abs(gaugeUncertainty(u).reading) > 1e-9;
     function runUncert(rows: Row[], notes: [string, string][]) {
-      const u = { e1: num('u_e1'), e2: num('u_e2'), angle: num('u_ang') || 0, gfTol: (num('u_gf') || 0) / 100, kt: (num('u_kt') || 0) / 100, nu0: num('u_nu0') || 0.285, misalign: num('u_mis') || 0, posErr: num('u_pos') || 0, gradient: num('u_grad') || 0, instr: num('u_ins') || 0 };
+      const u = uncertInputs();
       if (!Number.isFinite(u.e1) || !Number.isFinite(u.e2)) { notes.push(['bad', 'Enter the two principal strains at the gauge site.']); return null; }
       const r = gaugeUncertainty(u);
       const names: Record<string, string> = { gaugeFactor: 'Gauge factor', transverse: 'Transverse sensitivity', misalignment: 'Misalignment', position: 'Position × gradient', instrument: 'Instrumentation' };
@@ -255,9 +267,18 @@ Root joint stiffness, 0.35, 50`;
     // ---- what could explain it ----
     function runExplain(rows: Row[], notes: [string, string][]) {
       const ft = num('e_ft'), fm = num('e_fm');
-      const params = field('e_rows').value.split(/\r?\n/).map((l) => l.split(',').map((s) => s.trim())).filter((p) => p.length >= 3 && Number.isFinite(+p[1]) && +p[1] !== 0 && Number.isFinite(+p[2]))
-        .map(([name, S, pl]) => ({ name, S: +S, plaus: +pl / 100 }));
+      // the last two fields are the numbers, so that a name can hold commas (as parseGauges does)
+      const params: { name: string; S: number; plaus: number }[] = [];
+      let unread = 0;
+      for (const line of field('e_rows').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+        const p = line.split(',').map((s) => s.trim());
+        const sS = p.length >= 3 ? p[p.length - 2] : '', sP = p.length >= 3 ? p[p.length - 1] : '';
+        const S = sS !== '' ? +sS : NaN, pl = sP !== '' ? +sP : NaN;
+        if (Number.isFinite(S) && S !== 0 && Number.isFinite(pl) && pl >= 0) params.push({ name: p.slice(0, -2).join(', ') || `Parameter ${params.length + 1}`, S, plaus: pl / 100 });
+        else unread++;
+      }
       if (!(ft > 0 && fm > 0) || !params.length) { notes.push(['bad', 'Enter both frequencies and at least one parameter as "name, sensitivity, plausible ±%".']); return null; }
+      if (unread) notes.push(['warn', `${unread} line${unread > 1 ? 's' : ''} could not be read: use name, sensitivity, plausible ±%. The sensitivity must not be zero.`]);
       const res = params.map((p) => ({ ...p, need: requiredChange(ft, fm, p.S) })).map((p) => ({ ...p, ok: Math.abs(p.need) <= p.plaus }));
       rows.push({ dt: 'Gap', dd: `${pc(fm / ft - 1)} <small>model ${g3(fm)} Hz against test ${g3(ft)} Hz</small>`, primary: true });
       res.forEach((p) => rows.push({ dt: esc(p.name), dd: `${pc(p.need)} <small>needed alone, against ±${f(100 * p.plaus, 0)}% plausible: ${p.ok ? 'could explain it' : 'cannot, on its own'}</small>`, cls: p.ok ? 'ok' : 'bad' }));

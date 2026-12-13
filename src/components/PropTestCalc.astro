@@ -52,10 +52,12 @@ const tests = [
           <label>Cold ignition: strain rate (1/s)<input name="ri" type="number" min="0" step="any" value="2" /></label>
           <label>Cold storage: temperature (°C)<input name="Tc" type="number" step="any" value="-40" /></label>
           <label>Cold storage: strain rate (1/s)<input name="rc" type="number" min="0" step="any" value="3.6e-6" /></label>
-          <label data-panel="allow" hidden>Strain at the cold ignition (%)<input name="si" type="number" min="0" step="any" value="16.1" /></label>
-          <label data-panel="allow" hidden>Strain in cold storage (%)<input name="sc" type="number" min="0" step="any" value="10.4" /></label>
+          <label data-panel="allow" hidden>Cool-down strain in cold storage (%)<input name="sc" type="number" min="0" step="any" value="10.4" /></label>
+          <label data-panel="allow" hidden>Pressure strain at ignition (%)<input name="sp" type="number" min="0" step="any" value="5.7" /></label>
+          <label data-panel="allow" hidden>Stress-free temperature (°C)<input name="tsf" type="number" step="any" value="60" /></label>
         </div>
         <p class="hint">The rate of each load: a pressure rise over tens of milliseconds at ignition, and a cool-down over hours in storage. The strains are those of your grain analysis at the bore.</p>
+        <p class="hint" data-panel="allow" hidden>The cool-down strain is in proportion to the drop from the stress-free temperature. The cold ignition takes it at the ignition temperature, plus the pressure strain. Change the ignition temperature and its strain changes too.</p>
       </fieldset>
       <fieldset>
         <legend>Basis and your criteria</legend>
@@ -124,7 +126,7 @@ const tests = [
 </style>
 
 <script>
-  import { strainRate, logReducedRate, fitCapability, capabilityAt, allowable, type Fit } from '../lib/proptests';
+  import { strainRate, logReducedRate, fitCapability, capabilityAt, allowable, loadStrains, type Fit } from '../lib/proptests';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
   import { toleranceFactor } from '../lib/allowables';
 
@@ -146,13 +148,17 @@ const tests = [
 
     const width = (svg: SVGSVGElement) => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
 
+    let cleared = false; // set by clear(), so that run() does not write over its message
     function clear(msg: string) {
+      cleared = true;
       root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => (el.textContent = '—'));
+      $('[data-ibox]').className = 'readout primary'; $('[data-cbox]').className = 'readout';
       root.querySelectorAll<SVGSVGElement>('.pt-fig svg').forEach((s) => (s.innerHTML = ''));
       $('[data-notes]').innerHTML = `<li class="bad">${msg}</li>`;
     }
 
     function run() {
+      cleared = false;
       const shift = { Ts: num('Ts'), C1: num('C1'), C2: num('C2'), Leff: num('Leff') };
       if (!(Number.isFinite(shift.Ts) && shift.C1 > 0 && shift.C2 > 0 && shift.Leff > 0)) { clear('Enter the reference temperature, positive WLF constants and the effective gauge length.'); return; }
       const pts: { L: number; em: number; i: number }[] = [];
@@ -171,6 +177,7 @@ const tests = [
       const notes: [string, string][] = [];
       if (mode === 'curve') runCurve(notes, fit, pts, { Li, Lc, ci, cc, bas, p });
       else runAllow(notes, { ci, cc, bas });
+      if (cleared) return;
       for (const [name, c, L] of [['cold ignition', ci, Li], ['cold storage', cc, Lc]] as const) {
         if (!c.inside) notes.push(['warn', `The ${name} is outside the reduced rates of the tests (${f(fit.range[0], 1)} to ${f(fit.range[1], 1)}); it is at ${f(L, 1)}. The curve is extrapolated there, and the bound grows fast: add tests at that rate or temperature.`]);
       }
@@ -210,9 +217,9 @@ const tests = [
       const y0 = Math.max(0, Math.floor(Math.min(...ys) / 5) * 5), y1 = Math.ceil(Math.max(...ys) / 5) * 5 + 2;
       const X = (L: number) => Lm + ((L - x0) / (x1 - x0)) * (W - Lm - R), Y = (e: number) => T + (1 - (e - y0) / (y1 - y0)) * (H - T - B);
       const ys2 = y1 - y0 > 30 ? 10 : 5;
-      for (let v = Math.ceil(y0 / ys2) * ys2; v <= y1; v += ys2) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = Math.ceil(y0 / ys2) * ys2, _k = 0; (v <= y1) && _k < 2000; v += ys2, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
       const xs2 = x1 - x0 > 10 ? 2 : 1;
-      for (let L = Math.ceil(x0 / xs2) * xs2; L <= x1; L += xs2) out.push(`<text x="${X(L).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${L}</text>`);
+      for (let L = Math.ceil(x0 / xs2) * xs2, _k = 0; (L <= x1) && _k < 2000; L += xs2, _k++) out.push(`<text x="${X(L).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${L}</text>`);
       out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">log₁₀ reduced strain rate, 1/s</text><text x="4" y="${T - 10}" font-size="10" fill="var(--rd-ink)">strain at maximum stress, %</text>`);
       out.push(`<rect x="${X(fit.range[0]).toFixed(1)}" y="${T}" width="${(X(fit.range[1]) - X(fit.range[0])).toFixed(1)}" height="${H - T - B}" fill="var(--rd-blue)" fill-opacity="0.06"/>`);
       out.push(`<polyline points="${grid.map((L) => `${X(L).toFixed(1)},${Y(fit.predict(L)).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--rd-accent)" stroke-width="2.4"/>`);
@@ -231,8 +238,9 @@ const tests = [
 
     function runAllow(notes: [string, string][], o: { ci: Cap; cc: Cap; bas: string }) {
       const bx = readFactor(field('bx').value, 1e-9), ag = readFactor(field('ag').value, 1e-9), pcIn = readFactor(field('pc').value, 1e-9), sf = readFactor(field('sf').value);
-      const si = num('si'), sc = num('sc');
-      if (!(si > 0 && sc > 0)) { clear('Enter the strains of the two load cases from your grain analysis.'); return; }
+      const sc = num('sc'), sp = num('sp'), Tsf = num('tsf'), Ti = num('Ti'), Tc = num('Tc');
+      if (!(sc > 0 && sp >= 0 && Tsf > Tc && Tsf > Ti)) { clear('Enter the cool-down strain in cold storage (above zero), the pressure strain at ignition (zero or more), and a stress-free temperature above both load temperatures.'); return; }
+      const ls = loadStrains({ coolStorage: sc, Tstorage: Tc, pressure: sp, Tign: Ti, Tsf }), si = ls.ignition;
       const pc = pcIn ?? 1;
       if (bx === null || ag === null || sf === null) {
         r('mi').innerHTML = '<small>needs your criteria</small>'; r('mc').innerHTML = '<small>needs your criteria</small>';
@@ -244,7 +252,7 @@ const tests = [
       }
       const c = { biaxial: bx, ageing: ag, pressure: pc };
       const ai = allowable(o.ci.lower, c, si, sf), ac = allowable(o.cc.lower, c, sc, sf);
-      r('mi').innerHTML = `MS ${ms(ai.ms)} <small>allowable ${f(ai.allow, 1)}% against ${f(si, 1)}% × ${f(sf, 2)} = ${f(ai.required, 1)}%</small>`;
+      r('mi').innerHTML = `MS ${ms(ai.ms)} <small>allowable ${f(ai.allow, 1)}% against (${f(ls.coolIgnition, 1)}% cool-down + ${f(sp, 1)}% pressure) × ${f(sf, 2)} = ${f(ai.required, 1)}%</small>`;
       $('[data-ibox]').className = `readout primary ${msClass(ai.ms)}`;
       r('mc').innerHTML = `MS ${ms(ac.ms)} <small>allowable ${f(ac.allow, 1)}% against ${f(sc, 1)}% × ${f(sf, 2)} = ${f(ac.required, 1)}%</small>`;
       $('[data-cbox]').className = `readout ${msClass(ac.ms)}`;
@@ -301,7 +309,7 @@ const tests = [
       try { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied'; } catch { btn.textContent = 'Link in address bar'; }
       setTimeout(() => (btn.textContent = 'Copy link to these inputs'), 2000);
     });
-    const ex: Record<string, string> = { Ts: '-20', C1: '8.86', C2: '101.6', Leff: '68.5', Ti: '-40', ri: '2', Tc: '-40', rc: '3.6e-6', si: '16.1', sc: '10.4', basis: '0.9', bx: '0.85', ag: '0.75', pc: '', sf: '1.5' };
+    const ex: Record<string, string> = { Ts: '-20', C1: '8.86', C2: '101.6', Leff: '68.5', Ti: '-40', ri: '2', Tc: '-40', rc: '3.6e-6', sc: '10.4', sp: '5.7', tsf: '60', basis: '0.9', bx: '0.85', ag: '0.75', pc: '', sf: '1.5' };
     [[74, 0.5, 27.2], [49, 5, 32.6], [21, 50, 40.3], [21, 500, 40.8], [-18, 50, 44.5], [-40, 50, 42.9], [-40, 500, 43.2], [-54, 500, 35.5]].forEach(([t, rr, e], i) => { ex[`t${i}`] = String(t); ex[`r${i}`] = String(rr); ex[`e${i}`] = String(e); });
     wireWorkedExample({
       root, onLoad: run, factorFields: ['bx', 'ag', 'pc', 'sf'],

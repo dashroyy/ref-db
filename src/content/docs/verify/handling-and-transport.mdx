@@ -88,6 +88,10 @@ The last term is $12K_6\,Q\,R/(L\,t^2)$ when $L < 8R$. $V$ is the shear force ju
 | 120° | 0.107 | 1.171 | 0.0528 |
 | 150° | 0.161 | 0.799 | 0.0317 |
 
+Zick gives the coefficients for contact angles from 120° to 180°. The pressure-vessel codes that use his method set
+120° as the minimum. Below 120°, the calculator still shows the stresses, but it gives a warning: use them as a rough
+guide only, and check the cradle with a finite-element model.
+
 - **The ring bending at the horn governs a thin case.** It grows as $1/t^2$, and the wall that the pressure sizes is
   thin. Over the saddle, the case also flattens, and only an arc at the top still carries the beam bending.
 - **The levers:** a wider contact angle (150° or more), a wider cradle, a wear plate or a ring at the cradle, and
@@ -143,9 +147,9 @@ peak, but it also moves $0.8/\tau$ down. Check the parts whose frequencies are n
 
 <HandlingCalc />
 
-The first tab checks the case as a beam and at the cradles, and the slings of a lift. The second tab gives the shock
-response of a part to the drop pulse. The criteria start blank: enter the values of your programme, or push **Load
-worked example**.
+The first tab checks the case as a beam and at the cradles, and the slings of a lift. It also checks the cradles at
+the peak of the drop pulse from the second tab. The second tab gives the shock response of a part to the drop pulse.
+The criteria start blank: enter the values of your programme, or push **Load worked example**.
 
 ## Worked example: the 300 mm motor in its cradles, in a lift and in a drop
 
@@ -163,8 +167,9 @@ of 100 g for a part on the motor) are **for this example only**. Push **Load wor
 3. **The lift.** Slings at 60° from the horizontal, at the cradle positions, with the dynamic factor of 1.3: each leg
    carries 1.01 kN, and the slings push the lift points together with 0.51 kN.
 4. **The drop.** The [duty-cycle drop](../../fundamentals/duty-cycle/#worked-example-the-life-of-the-300-mm-motors-case) gives
-   58.3 g for 10 ms. Set the load factor to 58.3: the ring stress at the horn is **1825 MPa**, more than the yield.
-   MS = −0.28. The narrow cradle dents the empty-shell model of the case.
+   58.3 g for 10 ms. The **Drop case at the cradles** readout applies the pulse of the **Shock response** tab as the
+   load factor: the ring stress at the horn is **1825 MPa**, more than the yield. MS = −0.28. The narrow cradle dents
+   the empty-shell model of the case.
 5. **A better cradle.** Make it 150° and 100 mm wide: 1093 MPa at the horn, MS = +0.21. A cushion that lengthens the
    pulse to 19.4 ms also works: it halves the peak (see the duty-cycle example).
 6. **A part on the motor.** On the **Shock response** tab, a part at 80 Hz sits at $f_n\tau = 0.8$. It sees 1.77 times

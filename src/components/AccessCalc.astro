@@ -93,7 +93,7 @@ const TABS = [{ key: 'socket', name: 'Socket' }, { key: 'wrench', name: 'Wrench'
 </style>
 
 <script>
-  import { HEADS, corners, socketOd, headRadius, minWall, minPitch, maxOnCircle, pitchOnCircle, handForce, swingArc, ratchetSwing, insertion, thermalGap, type Head } from '../lib/access';
+  import { HEADS, corners, socketOd, headRadius, minWall, minPitch, maxOnCircle, pitchOnCircle, handForce, swingArc, ratchetSwing, insertion, thermalGap, minAssemblyGap, type Head } from '../lib/access';
   import { wireWorkedExample } from '../lib/factors';
 
   document.querySelectorAll<HTMLElement>('[data-accalc]').forEach((root) => {
@@ -180,12 +180,17 @@ const TABS = [{ key: 'socket', name: 'Socket' }, { key: 'wrench', name: 'Wrench'
       const d = +val('d'), head = val('head') as Head, h = HEADS[d], k = head === 'hex' ? h.hexK : d;
       const need = insertion(num('bl'), k, 2), appr = num('appr'), iOk = !Number.isFinite(appr) || appr >= need;
       const a1 = MATS[val('m1')].alpha, a2 = MATS[val('m2')].alpha, L1 = num('L1'), L2 = num('L2'), g0 = num('g0'), T0 = num('T0'), lo = num('Tlo'), hi = num('Thi');
-      const win = Number.isFinite(lo) && Number.isFinite(hi);
+      // the gap needs every value; blank service temperatures are awaited programme values (amber), other blanks are errors
+      const temps = Number.isFinite(lo) && Number.isFinite(hi), geom = [g0, L1, L2, T0].every(Number.isFinite), win = temps && geom;
       const gLo = win ? thermalGap(g0, L1, a1, L2, a2, lo - T0) : NaN, gHi = win ? thermalGap(g0, L1, a1, L2, a2, hi - T0) : NaN;
       const touch = win && Math.min(gLo, gHi) < 0;
+      const gMin = win ? minAssemblyGap(L1, a1, L2, a2, lo - T0, hi - T0) : NaN;
+      const blOk = Number.isFinite(need);
+      const missing = ([['gap at assembly', g0], ['part length', L1], ['housing length', L2], ['assembly temperature', T0]] as [string, number][]).filter(([, v]) => !Number.isFinite(v)).map(([n]) => n);
       $('[data-out]').innerHTML = `
-        <div class="readout ${Number.isFinite(appr) ? (iOk ? 'ok' : 'bad') : ''}"><dt>Straight approach needed</dt><dd>${f1(need)} mm <small>${num('bl')} mm bolt + ${k} mm head + 2 mm${Number.isFinite(appr) ? ` · ${appr} mm available: ${iOk ? 'fits' : 'does not fit'}` : ''}</small></dd></div>
-        <div class="readout primary ${win ? (touch ? 'bad' : 'ok') : 'warn'}"><dt>Gap across the range</dt><dd>${win ? `${gLo.toFixed(3)} to ${gHi.toFixed(3)} mm` : '—'} <small>${win ? `at ${lo} and ${hi} °C, from ${g0} mm at ${T0} °C${touch ? ': the parts touch' : ''}` : 'enter the service temperatures'}</small></dd></div>`;
+        <div class="readout ${blOk && Number.isFinite(appr) ? (iOk ? 'ok' : 'bad') : ''}"><dt>Straight approach needed</dt><dd>${blOk ? `${f1(need)} mm <small>${num('bl')} mm bolt + ${k} mm head + 2 mm${Number.isFinite(appr) ? ` · ${appr} mm available: ${iOk ? 'fits' : 'does not fit'}` : ''}</small>` : '— <small>enter the bolt length</small>'}</dd></div>
+        <div class="readout primary ${win ? (touch ? 'bad' : 'ok') : geom ? 'warn' : ''}"><dt>Gap across the range</dt><dd>${win ? `${gLo.toFixed(3)} to ${gHi.toFixed(3)} mm` : '—'} <small>${win ? `at ${lo} and ${hi} °C, from ${g0} mm at ${T0} °C${touch ? ': the parts touch' : ''}` : geom ? 'enter the service temperatures' : 'enter the gap, lengths and temperatures'}</small></dd></div>
+        <div class="readout ${win ? (g0 >= gMin ? 'ok' : 'bad') : ''}"><dt>Minimum gap at assembly</dt><dd>${win ? `${gMin.toFixed(3)} mm <small>${gMin > 0 ? `the parts just touch at ${gLo <= gHi ? lo : hi} °C` : 'the gap does not close across the range'} · ${g0} mm chosen</small>` : '—'}</dd></div>`;
       const W = width(), H = 170, Lp = 40, Rp = 14, Tp = 14, Bp = 30;
       const p: string[] = [];
       if (win) {
@@ -203,8 +208,10 @@ const TABS = [{ key: 'socket', name: 'Socket' }, { key: 'wrench', name: 'Wrench'
       svgEl().innerHTML = p.join('');
       $('[data-cap]').textContent = win ? `Gap against temperature: ${MATS[val('m1')].name} (${L1} mm) inside ${MATS[val('m2')].name} (${L2} mm).` : 'Enter the coldest and hottest temperatures to see the gap.';
       const notes: [string, string][] = [];
-      if (!iOk) notes.push(['bad', 'The bolt cannot go in on a straight path. Fit it before the part that blocks it, use a shorter bolt with a stud, or make the fastener captive in the part.']);
-      if (touch) notes.push(['bad', 'The parts touch at one end of the range: the contact loads both parts and the fasteners. Increase the gap, or let the part slide (a slotted hole or a flexure).']);
+      if (missing.length) notes.push(['bad', `Fill in the ${missing.join(', ')}.`]);
+      if (!blOk) notes.push(['bad', 'Fill in the bolt length under the head.']);
+      if (blOk && !iOk) notes.push(['bad', 'The bolt cannot go in on a straight path. Fit it before the part that blocks it, use a shorter bolt with a stud, or make the fastener captive in the part.']);
+      if (touch) notes.push(['bad', `The parts touch at one end of the range: the contact loads both parts and the fasteners. Increase the gap to at least ${gMin.toFixed(3)} mm, or let the part slide (a slotted hole or a flexure).`]);
       notes.push(['', 'Parts that fit at 20 °C can touch at the operating limit. Check every close clearance at both ends of the range (Differential expansion).']);
       $('[data-notes]').innerHTML = notes.map(([c2, t]) => `<li class="${c2}">${t}</li>`).join('');
     }

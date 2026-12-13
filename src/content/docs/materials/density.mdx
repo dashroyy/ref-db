@@ -59,7 +59,7 @@ times too high.
 
 ## Calculator
 
-**Register** lists the 290 materials of the v1 density register and the metals, polymers and composites of the
+**Register** lists the 289 materials of the v1 density register and the metals, polymers and composites of the
 [material library](../datasheet/) (◆), with the density in the units of the FE system you select. Select a row to send
 its density to the other tabs. **FE units** gives the value for your model's unit system and the error of the wrong
 one. **Filled** gives the density of a filled polymer. **Part mass** gives the mass of a simple shape, or of a volume
@@ -74,7 +74,10 @@ Select **Load worked example**.
 1. **The mass of the case.** One metre of the 300 mm D6AC case with its 1.377 mm wall
    ([Case sizing](../../motor/case-sizing/)) is 1.304 litres of steel: **10.23 kg**. The same dimensions in
    filament-wound carbon/epoxy are 2.05 kg. That is not the mass of a composite case: its wall must be thicker for the
-   same burst pressure. Compare at equal strength ([Material selection](../selection/)).
+   same burst pressure. Compare at equal strength ([Material selection](../selection/)). Select Ti-6Al-4V (Gr 5) as
+   material B: the readout **B at the strength of A** scales the wall by 1450/880 MPa, and the titanium case is
+   **9.52 kg**, 7% lighter than the steel. The library has no strength for the hoop laminate, so this readout needs a
+   metal or a composite with a strength.
 2. **The density in the FE model.** The case model is in mm, N and MPa, so D6AC goes in as **7.85 × 10⁻⁹ t/mm³**. If the
    kg/mm³ value (7.85 × 10⁻⁶) is typed instead, the model is 1000 times too heavy. Its stresses under pressure stay
    correct, but its first mode falls to 3.16% of the true frequency, and its gravity and acceleration loads rise

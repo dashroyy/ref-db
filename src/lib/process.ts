@@ -33,8 +33,20 @@ export const PROCESSES: Process[] = [
 ];
 export const process = (k: string) => PROCESSES.find((p) => p.key === k);
 
-export interface Requirement { tol: number; ra: number; qty: number; size: number; internal: boolean }
+/** Size of the toleranced feature (mm); blank or 0 keeps the table basis of a 25–100 mm dimension. */
+export interface Requirement { tol: number; ra: number; qty: number; size: number; internal: boolean; feature?: number }
 export type Fit = 'usual' | 'care' | 'no';
+
+/**
+ * ISO 286-1 standard tolerance factor (µm) at a size D (mm): i = 0.45 ∛D + 0.001 D up to 500 mm, and
+ * I = 0.004 D + 2.1 from 500 to 3150 mm. Every IT grade is a fixed multiple of it, so it gives how a tolerance that a
+ * process holds grows with the size of the feature.
+ */
+export const isoFactor = (d: number) => (d <= 500 ? 0.45 * Math.cbrt(d) + 0.001 * d : 0.004 * d + 2.1);
+/** The table is for a 25–100 mm dimension: its geometric mean, 50 mm, is the basis. */
+export const TOL_BASIS = 50;
+/** Multiplier on the tolerance a process holds, for a feature of size d (1 at 50 mm; 1 for a blank or bad size). */
+export const sizeScale = (d?: number) => (d !== undefined && Number.isFinite(d) && d > 0 ? isoFactor(Math.max(1, d)) / isoFactor(TOL_BASIS) : 1);
 
 /**
  * Screen each process against a requirement. Tolerance and finish are 'usual' when the usual capability meets them,
@@ -42,8 +54,9 @@ export type Fit = 'usual' | 'care' | 'no';
  * the route if finish machining follows (netShape).
  */
 export function screen(r: Requirement) {
+  const k = sizeScale(r.feature); // a larger feature is harder to hold: the capability widens with the ISO 286 factor
   return PROCESSES.map((p) => {
-    const tol: Fit = r.tol >= p.tol[1] ? 'usual' : r.tol >= p.tol[0] ? 'care' : 'no';
+    const tol: Fit = r.tol >= p.tol[1] * k ? 'usual' : r.tol >= p.tol[0] * k ? 'care' : 'no';
     const ra: Fit = r.ra >= Math.sqrt(p.ra[1] * p.ra[2]) ? 'usual' : r.ra >= p.ra[0] ? 'care' : 'no'; // usual: at or above the middle of the usual range
     const qty = r.qty >= p.qty[0] && r.qty <= p.qty[1];
     const size = r.size <= p.maxSize;
@@ -72,12 +85,22 @@ export function routeCost(r: Route, o: { qty: number; mass: number; pricePerKg: 
   return { total: tooling + material + r.processPerPart + machining, tooling, material, process: r.processPerPart, machining };
 }
 
-/** The quantity above which route b costs less per part than route a (Infinity if never, 0 if always). */
+/**
+ * The quantity above which route b costs less per part than route a (Infinity if never, 0 if always). When b has the
+ * higher unit cost but less tooling, it is cheaper only below a quantity: see cheaperBelow.
+ */
 export function breakEven(a: Route, b: Route, o: { mass: number; pricePerKg: number; rate: number }) {
   const unit = (r: Route) => routeCost({ ...r, tooling: 0 }, { ...o, qty: 1 }).total;
   const du = unit(a) - unit(b), dt = b.tooling - a.tooling; // b saves du per part and costs dt more tooling
   if (du <= 0) return dt <= 0 && du === 0 ? 0 : Infinity;
   return Math.max(0, dt / du);
+}
+
+/** The quantity below which route b costs less per part than route a: b has less tooling but a higher unit cost. NaN otherwise. */
+export function cheaperBelow(a: Route, b: Route, o: { mass: number; pricePerKg: number; rate: number }) {
+  const unit = (r: Route) => routeCost({ ...r, tooling: 0 }, { ...o, qty: 1 }).total;
+  const du = unit(a) - unit(b), dt = b.tooling - a.tooling;
+  return du < 0 && dt < 0 ? dt / du : NaN;
 }
 
 // ---------- LPBF design checks ----------

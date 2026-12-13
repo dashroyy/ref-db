@@ -59,6 +59,11 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
         </div>
         <p class="hint">Enter your programme's factors: they come from the governing requirement, not from this site.</p>
         <p class="hint example-note" data-example-note hidden></p>
+        <div class="row2">
+          <label>UTS at case temperature (% of room temp.)<input name="ku" type="number" min="1" max="100" step="any" placeholder="100" autocomplete="off" /></label>
+          <label>Yield at case temperature (% of room temp.)<input name="ky" type="number" min="1" max="100" step="any" placeholder="100" autocomplete="off" /></label>
+        </div>
+        <p class="hint">Use the hottest wall during the burn and the soak-back. Read the ratios from MMPDS or the maker's elevated-temperature curves. Blank: room-temperature allowables. The proof check compares the proof pressure with yield. If your proof test is at room temperature, leave the yield blank.</p>
         <label>Weld / joint efficiency
           <select name="e">
             <option value="1">1.00: seamless, no weld in the pressure boundary</option>
@@ -189,15 +194,37 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
       const P = (mpa: number) => `${f(mpa / toMPa, u === 'psi' ? 0 : u === 'bar' ? 1 : 2)} <small>${u}</small>`;
       const pf = readFactor(field('pf').value), bf = readFactor(field('bf').value);
       const haveFactors = pf !== null && bf !== null;
-      const checking = !!(+field('t').value);
+      const tIn = +field('t').value, tBlank = field('t').value.trim() === '';
+      const checking = tIn > 0;
+      // Strength at the case temperature, as a fraction of room temperature (blank = 1).
+      const pctIn = (n: string) => (field(n).value.trim() === '' ? 1 : +field(n).value / 100);
+      const ku = pctIn('ku'), ky = pctIn('ky'), derated = ku < 1 || ky < 1;
 
       root.querySelector('[data-matinfo]')!.textContent =
         `UTS ${m.uts} MPa · yield ${m.yield} MPa · ρ ${m.density} g/cm³ · K_IC ≈ ${m.kic ?? '—'} MPa√m` +
         (m.kicIsFamilyDefault ? ' (family default)' : '') + ` · max service ~${m.maxServiceTemp} °C. ${m.spec}`;
 
+      // Invalid input: name the field, blank every result and badge, clear the drawings and the table.
+      const idv = +field('id').value, pv = +field('p').value, Lv = +field('L').value;
+      const bad = !(idv > 0 && pv > 0 && Lv >= 0) ? 'Enter a positive internal diameter and MEOP, and a cylinder length of zero or more.'
+        : !tBlank && !checking ? 'The as-designed wall must be above zero. Leave it blank for the minimum wall.'
+        : !(ku > 0 && ku <= 1 && ky > 0 && ky <= 1) ? 'The strength at case temperature must be above 0% and not more than 100% of the room-temperature value.'
+        : null;
+      if (bad) {
+        root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => { if (el.dataset.r !== 'tLabel') el.textContent = '—'; });
+        r('tLabel').textContent = 'Minimum wall';
+        r('ringNote').textContent = '';
+        root.querySelectorAll('[data-ms], [data-lbb]').forEach((el) => (el.className = 'readout'));
+        root.querySelector<SVGSVGElement>('[data-bar]')!.replaceChildren();
+        root.querySelector<SVGSVGElement>('[data-ring]')!.replaceChildren();
+        root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">${bad}</li>`;
+        root.querySelector('[data-cmp]')!.innerHTML = `<p class="hint">${bad}</p>`;
+        return;
+      }
+
       // Without the programme's factors there is no required wall and no margins. With an
       // as-designed wall we can still show everything that doesn't depend on a factor.
-      compare(pf, bf, toMPa);
+      compare(pf, bf, toMPa, derated);
       if (!haveFactors && !checking) {
         root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => { if (el.dataset.r !== 'tLabel') el.textContent = '—'; });
         r('tLabel').textContent = 'Minimum wall';
@@ -210,18 +237,30 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
         return;
       }
       const res = sizeCase({
-        idMm: +field('id').value,
-        lengthMm: +field('L').value,
-        meop: +field('p').value * toMPa,
+        idMm: idv,
+        lengthMm: Lv,
+        meop: pv * toMPa,
         proofFactor: pf ?? 1,
         burstFactor: bf ?? 1,
         weldEff: +field('e').value,
         dome: field('dome').value as DomeType,
-        tMm: +field('t').value || undefined,
-        material: m,
+        tMm: checking ? tIn : undefined,
+        material: { ...m, uts: m.uts * ku, yield: m.yield * ky },
       });
+      const hot = derated ? `Allowables at case temperature: UTS ${f(m.uts * ku, 0)} MPa and yield ${f(m.yield * ky, 0)} MPa (${f(ku * 100, 0)}% and ${f(ky * 100, 0)}% of room temperature).` : '';
+      // The Irwin screen needs a real wall.
+      const lbbShow = (res: ReturnType<typeof sizeCase>) => {
+        if (Number.isFinite(res.t) && res.t > 0) {
+          r('lbb').textContent = res.leakBeforeBreak === null ? '—' : res.leakBeforeBreak ? 'Likely' : 'No';
+          root.querySelector('[data-lbb]')!.className = `readout ${res.leakBeforeBreak === null ? '' : res.leakBeforeBreak ? 'ok' : 'bad'}`;
+          return true;
+        }
+        for (const k of ['lbb', 'cm', 'cp']) r(k).textContent = '—';
+        root.querySelector('[data-lbb]')!.className = 'readout';
+        return false;
+      };
 
-      if (!haveFactors) return showUnfactored(res, P);
+      if (!haveFactors) return showUnfactored(res, P, lbbShow, hot);
       r('tLabel').textContent = checking ? 'Wall checked' : 'Minimum wall';
       r('t').innerHTML = Number.isFinite(res.t) ? `${f(res.t, 3)} <small>mm</small>` : 'none';
       r('gov').textContent = checking ? `min ${f(res.tReq, 3)} mm (${res.governs})` : res.governs === 'burst' ? 'Burst (UTS)' : 'Proof (yield)';
@@ -238,13 +277,14 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
       r('msp').textContent = ms(res.msProof);
       for (const k of ['msb', 'msp']) {
         const v = k === 'msb' ? res.msBurst : res.msProof;
-        root.querySelector(`[data-ms="${k}"]`)!.className = `readout ${v < -1e-9 ? 'bad' : 'ok'}`;
+        // No wall works: FAIL. A margin that is not a number gets no badge, never OK.
+        const c = !Number.isFinite(res.t) ? 'bad' : !Number.isFinite(v) ? '' : v < -1e-9 ? 'bad' : 'ok';
+        root.querySelector(`[data-ms="${k}"]`)!.className = `readout ${c}`;
       }
 
       r('cm').innerHTML = `${f(res.cMeop, 2)} <small>mm</small>`;
       r('cp').innerHTML = `${f(res.cProof, 2)} <small>mm</small>`;
-      r('lbb').textContent = res.leakBeforeBreak === null ? '—' : res.leakBeforeBreak ? 'Likely' : 'No';
-      root.querySelector('[data-lbb]')!.className = `readout ${res.leakBeforeBreak ? 'ok' : 'bad'}`;
+      const lbbOk = lbbShow(res);
 
       r('mass').innerHTML = `${f(res.mass, 2)} <small>kg</small>`;
       r('vol').innerHTML = `${f(res.volume / 1e6, 1)} <small>L</small>`;
@@ -256,7 +296,8 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
       const notes: [string, string][] = [];
       if (!Number.isFinite(res.t)) notes.push(['bad', 'Design pressure exceeds the allowable stress: no wall thickness works. Pick a stronger material or lower MEOP.']);
       if (!res.thinWallOk) notes.push(['warn', `t/r = ${f(res.tOverR, 3)} ≥ 0.1: thin-wall theory is unconservative here. The sizing above already uses Lamé, which is exact for the cylinder away from its ends.`]);
-      if (res.leakBeforeBreak === false) notes.push(['bad', `A crack that has just broken through the wall would run unstably at MEOP (critical ½-length ${f(res.cMeop, 2)} mm < wall ${f(res.t, 2)} mm). Expect burst without a warning leak. Safety then rests on NDT finding cracks reliably, and on the proof test, which fails any through-crack longer than about ${f(2 * res.cProof, 1)} mm on the test stand instead of in service.`]);
+      if (hot) notes.push(['', hot]);
+      if (lbbOk && res.leakBeforeBreak === false) notes.push(['bad', `A crack that has just broken through the wall would run unstably at MEOP (critical ½-length ${f(res.cMeop, 2)} mm < wall ${f(res.t, 2)} mm). Expect burst without a warning leak. Safety then rests on NDT finding cracks reliably, and on the proof test, which fails any through-crack longer than about ${f(2 * res.cProof, 1)} mm on the test stand instead of in service.`]);
       if (m.kicIsFamilyDefault) notes.push(['warn', 'Fracture toughness for this alloy is a family default: treat the fracture result as a rough indication only.']);
       if (m.maxServiceTemp < 150) notes.push(['warn', `Maximum service temperature ~${m.maxServiceTemp} °C. Confirm the insulation keeps the case below this for the whole burn and soak-back.`]);
       if (!m.weldable && +field('e').value < 1) notes.push(['warn', `${m.name} is not normally fusion-welded. A weld efficiency below 1.0 implies a weld that this alloy may not tolerate.`]);
@@ -264,7 +305,7 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
     }
 
     // The same case sized in every material of the list, ranked by mass (the minimum wall, not an as-designed one).
-    function compare(pf: number | null, bf: number | null, toMPa: number) {
+    function compare(pf: number | null, bf: number | null, toMPa: number, derated = false) {
       const box = root.querySelector<HTMLElement>('[data-cmp]')!;
       if (pf === null || bf === null) {
         box.innerHTML = `<p class="hint">${awaitingMessage(['proof factor', 'burst factor'], 'every material sized for this duty')}</p>`;
@@ -282,11 +323,11 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
       box.innerHTML = `<div class="wrap"><table><thead><tr><th>Material</th><th>Wall (mm)</th><th>Case mass (kg)</th><th>Governed by</th><th>Leak before break</th><th>Max service (°C)</th></tr></thead><tbody>${top.map((x) => {
         const rank = all.indexOf(x) + 1, weld = e < 1 && !x.m.weldable;
         return `<tr class="${x.key === sel ? 'sel' : ''}"><td>${rank}. ${x.m.name}${weld ? ' <span class="w">†</span>' : ''}</td><td>${f(x.r.t, 3)}</td><td><span class="bar" style="width:${(3 * x.r.mass / max).toFixed(2)}rem"></span>${f(x.r.mass, 2)}</td><td>${x.r.governs === 'burst' ? 'burst' : 'proof'}</td><td>${x.r.leakBeforeBreak === null ? '—' : x.r.leakBeforeBreak ? `yes${x.m.kicIsFamilyDefault ? '*' : ''}` : 'no'}</td><td>${x.m.maxServiceTemp ?? '—'}</td></tr>`;
-      }).join('')}</tbody></table></div><p class="hint">${all.length} materials can carry this duty. The lightest twelve${i >= 12 ? ' and your selection' : ''}, with the minimum wall for each. * fracture toughness is a family default. † not usually fusion-welded, and this case has a weld efficiency below 1. Mass is only one criterion: check the temperature, the weldability, the fracture result and the cost of each candidate.</p>`;
+      }).join('')}</tbody></table></div><p class="hint">${all.length} materials can carry this duty. The lightest twelve${i >= 12 ? ' and your selection' : ''}, with the minimum wall for each. * fracture toughness is a family default. † not usually fusion-welded, and this case has a weld efficiency below 1. Mass is only one criterion: check the temperature, the weldability, the fracture result and the cost of each candidate.${derated ? ' The table uses room-temperature allowables. Each alloy loses strength at a different rate, so the derating above applies only to the selected alloy.' : ''}</p>`;
     }
 
     // As-designed wall, no factors entered: factor-independent results only.
-    function showUnfactored(res: ReturnType<typeof sizeCase>, P: (mpa: number) => string) {
+    function showUnfactored(res: ReturnType<typeof sizeCase>, P: (mpa: number) => string, lbbShow: (res: ReturnType<typeof sizeCase>) => boolean, hot: string) {
       const need = '<small>needs factors</small>';
       r('tLabel').textContent = 'Wall checked';
       r('t').innerHTML = `${f(res.t, 3)} <small>mm</small>`;
@@ -299,15 +340,15 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
       r('pred').innerHTML = P(res.predictedBurst);
       root.querySelectorAll('[data-ms]').forEach((el) => (el.className = 'readout'));
       r('cm').innerHTML = `${f(res.cMeop, 2)} <small>mm</small>`;
-      r('lbb').textContent = res.leakBeforeBreak === null ? '—' : res.leakBeforeBreak ? 'Likely' : 'No';
-      root.querySelector('[data-lbb]')!.className = `readout ${res.leakBeforeBreak ? 'ok' : 'bad'}`;
+      if (lbbShow(res)) r('cp').innerHTML = need;
       r('mass').innerHTML = `${f(res.mass, 2)} <small>kg</small>`;
       r('vol').innerHTML = `${f(res.volume / 1e6, 1)} <small>L</small>`;
       r('pvw').innerHTML = `${f(res.pvw / 1000, 1)} <small>km · ${f(res.pvw / 0.0254 / 1e6, 2)}×10⁶ in</small>`;
       root.querySelector<SVGSVGElement>('[data-bar]')!.replaceChildren();
       drawRing(res);
       root.querySelector('[data-notes]')!.innerHTML =
-        `<li class="warn">Showing the as-designed wall without factors. ${awaitingMessage(['proof factor', 'burst factor'], 'its test pressures and margins')}</li>`;
+        `<li class="warn">Showing the as-designed wall without factors. ${awaitingMessage(['proof factor', 'burst factor'], 'its test pressures and margins')}</li>` +
+        (hot ? `<li>${hot}</li>` : '');
     }
 
     function drawBar(res: ReturnType<typeof sizeCase>, toMPa: number, u: string) {
@@ -343,7 +384,7 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
     function drawRing(res: ReturnType<typeof sizeCase>) {
       const svg = root.querySelector<SVGSVGElement>('[data-ring]')!;
       svg.replaceChildren();
-      if (!Number.isFinite(res.t)) return;
+      if (!Number.isFinite(res.t)) { r('ringNote').textContent = ''; return; }
       const Ro = 110, Ri = Math.max(0, (Ro * res.ri) / res.ro);
       svg.append(svgEl('path', {
         d: `M120,${120 - Ro} a${Ro},${Ro} 0 1,0 0.01,0 Z M120,${120 - Ri} a${Ri},${Ri} 0 1,0 0.01,0 Z`,
@@ -377,7 +418,7 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
     wireWorkedExample({
       root, onLoad: run, factorFields: ['pf', 'bf'],
       note: 'Worked-example factors loaded: proof 1.10, burst 1.25',
-      values: { m: DEFAULTS.caseSteel, id: '300', L: '1000', dome: 'hemi', p: '10', u: 'MPa', pf: '1.10', bf: '1.25', e: '0.9', t: '' },
+      values: { m: DEFAULTS.caseSteel, id: '300', L: '1000', dome: 'hemi', p: '10', u: 'MPa', pf: '1.10', bf: '1.25', e: '0.9', t: '', ku: '', ky: '' },
     });
     run();
   });

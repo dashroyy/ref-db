@@ -89,7 +89,9 @@ test('callout: the peripheral coarse grain, heat-treatment, NDT and note lines',
   const lines = out.split('\n');
   assert.ok(lines.includes('          FURNACE PYROMETRY TO AMS 2750'));
   assert.ok(lines.some((l) => /^ {10}HEAT TREAT TO T\d+ PER <PROCESS SPEC>$/.test(l)));
-  assert.ok(lines.includes('NDT:      PENETRANT INSPECTION TO BS EN ISO 3452-1, SENSITIVITY LEVEL 3'));
+  // the sensitivity level is the programme's: the callout leaves it, with the type and method, as a blank
+  assert.ok(lines.includes('NDT:      PENETRANT INSPECTION TO BS EN ISO 3452-1, TYPE <TYPE>, METHOD <METHOD>, SENSITIVITY LEVEL <LEVEL>'));
+  assert.ok(!/LEVEL \d/.test(lines.join('\n')), 'no built-in sensitivity level');
   const g = lines.indexOf('GRAIN:    NO PERIPHERAL COARSE GRAIN ON THE FINISHED PART');
   assert.ok(g > 0);
   assert.equal(lines[g + 1], '          REMOVE MIN 1.5 mm FROM ALL AS-SUPPLIED SURFACES');

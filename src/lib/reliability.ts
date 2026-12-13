@@ -108,6 +108,17 @@ export function factorForBeta(beta: number, covL: number, covS: number, dist: Di
   return (1 + Math.sqrt(Math.max(0, 1 - A * Cq))) / A;
 }
 
+/**
+ * The mean of a capability that is given as a minimum k standard deviations below the mean (a design burst pressure,
+ * an allowable), with the coefficient of variation V. Normal: min = μ(1 − kV), so μ = min/(1 − kV), which needs kV < 1.
+ * Lognormal: min = S̃·exp(−k·σln), with σln = √ln(1 + V²) and the mean μ = S̃·√(1 + V²). NaN if there is no such mean.
+ */
+export function meanFromMinimum(min: number, cov: number, k: number, dist: Dist = 'lognormal') {
+  if (!(min > 0 && cov >= 0 && k >= 0)) return NaN;
+  if (dist === 'normal') return k * cov < 1 ? min / (1 - k * cov) : NaN;
+  return min * Math.exp(k * Math.sqrt(Math.log(1 + cov * cov))) * Math.sqrt(1 + cov * cov);
+}
+
 /** The reliability index that a probability of failure needs: β = −Φ⁻¹(pf). */
 export const betaFor = (pf: number) => -phiInv(pf);
 

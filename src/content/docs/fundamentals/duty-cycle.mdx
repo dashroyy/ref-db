@@ -99,6 +99,8 @@ cycle always runs from the lowest to the highest value in the history, even when
 
 The result is a list of ranges with their counts, which go into the equivalent-cycle sum or into Miner's rule with
 the S–N curve. Mean-stress correction, where it matters, is applied to each cycle ([Fatigue](../fatigue/#mean-stress)).
+The **Rainflow** tab of the calculator gives the range, the mean and the count of each group of cycles, and copies
+them as a table for a spreadsheet.
 
 ## Temperature
 
@@ -171,7 +173,8 @@ against it.
 - **Miner's rule** sums damage linearly. The order of the loads matters in reality: a large cycle first can make
   later small cycles more damaging, or an overload can slow crack growth.
 - **One S–N slope** and no endurance limit. Real curves bend, and the slope changes with the detail.
-- **Rainflow without mean stress.** Apply a mean-stress correction to each cycle where it matters.
+- **Rainflow without mean stress.** Apply a mean-stress correction to each cycle where it matters. The rainflow table
+  gives the mean of each cycle for this.
 - **A rigid body on a half-sine pulse** for the drop. A part on a flexible mount can amplify the shock; use a shock
   response spectrum for components ([Handling & transport](../../verify/handling-and-transport/#drops-and-the-shock-response)).
 - **Fatigue is not fracture.** For few cycles at high stress, the life comes from crack growth from the largest flaw

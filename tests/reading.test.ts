@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SOURCES, CATS, KINDS, PATHS, citation, citedBy, filterSources, sourceById, type Doc } from '../src/lib/reading.ts';
+import { SOURCES, CATS, KINDS, PATHS, citation, citationToCopy, citedBy, filterSources, sourceById, type Doc } from '../src/lib/reading.ts';
 
 const DOCS = fileURLToPath(new URL('../src/content/docs/', import.meta.url));
 const walk = (dir: string, pre = ''): Doc[] => readdirSync(dir).flatMap((f) => {
@@ -84,6 +84,12 @@ test('the numbers that the page states', () => {
 test('a reference-list entry, and the filters', () => {
   assert.equal(citation(sourceById('sutton')!), 'G. P. Sutton & O. Biblarz, Rocket Propulsion Elements, 9th ed., Wiley (2017).');
   assert.equal(citation(sourceById('sp8025')!), 'NASA SP-8025, Solid Rocket Motor Metal Cases (1970).');
+  // the copied reference of a free source keeps its official address; a paid one is unchanged
+  assert.equal(citationToCopy(sourceById('sp8025')!), 'NASA SP-8025, Solid Rocket Motor Metal Cases (1970). https://ntrs.nasa.gov/search?q=SP-8025');
+  assert.equal(citationToCopy(sourceById('sutton')!), citation(sourceById('sutton')!));
+  for (const s of SOURCES) if (s.free && s.url) assert.ok(citationToCopy(s).endsWith(s.url), s.id);
+  // Peterson: the current edition is the 4th (Wiley, 2020, ISBN 978-1-119-53251-4)
+  assert.equal(citation(sourceById('peterson')!), "W. D. Pilkey, D. F. Pilkey & Z. Bi, Peterson's Stress Concentration Factors, 4th ed., Wiley (2020).");
   const knock = filterSources(SOURCES, { q: 'knockdown' }).map((s) => s.id);
   assert.ok(knock.includes('sp8007') && knock.includes('timogere'));
   assert.ok(filterSources(SOURCES, { free: true }).every((s) => s.free));

@@ -122,14 +122,17 @@
       r('skirt').innerHTML = `${kN(bo.skirt)} kN <small>at burnout · ${kN(ig.skirt)} kN at ignition · the motor's own inertia takes the rest: ${kN(bo.motor)} and ${kN(ig.motor)} kN</small>`;
 
       const lI = lineLoad(ig.skirt, M, dk), lB = lineLoad(bo.skirt, M, dk), l0 = lineLoad(0, M, dk);
-      const comp = Math.max(lI.maxComp, lB.maxComp), tens = Math.max(lI.maxTens, lB.maxTens);
-      r('line').innerHTML = `${f(comp, 1)} N/mm <small>peak compression · ${f(comp / tk, 0)} MPa in the wall · tension side ${tens > 0 ? `${f(tens, 1)} N/mm` : 'stays in compression'}</small>`;
+      // the tension side is worst with no thrust: bending alone, with no axial compression to offset it
+      const comp = Math.max(lI.maxComp, lB.maxComp);
+      const [tWhen, tens] = ([['at ignition', lI.maxTens], ['at burnout', lB.maxTens], ['with no thrust', l0.maxTens]] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
+      r('line').innerHTML = `${f(comp, 1)} N/mm <small>peak compression · ${f(comp / tk, 0)} MPa in the wall · tension side ${tens > 0 ? `${f(tens, 1)} N/mm ${tWhen}` : 'stays in compression'}</small>`;
 
       const bI = ringBoltLoads(ig.skirt, M, nb, db), bB = ringBoltLoads(bo.skirt, M, nb, db), b0 = ringBoltLoads(0, M, nb, db);
-      const peakT = Math.max(bI.maxTension, bB.maxTension), when = bI.maxTension >= bB.maxTension ? 'ignition' : 'burnout';
+      // the headline is the worst of the three cases: it is the external load per bolt for Bolted joints
+      const [when, peakT] = ([['at ignition', bI.maxTension], ['at burnout', bB.maxTension], ['with no thrust', b0.maxTension]] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
       r('bolt').innerHTML = peakT > 0
-        ? `${kN(peakT)} kN <small>peak tension, at ${when} · ${kN(b0.maxTension)} kN with no thrust · ${kN(Math.max(bI.maxCompression, bB.maxCompression))} kN peak compression</small>`
-        : `in compression <small>the thrust holds every bolt's share in compression · ${kN(b0.maxTension)} kN with no thrust</small>`;
+        ? `${kN(peakT)} kN <small>peak tension, ${when} · ignition ${kN(bI.maxTension)} · burnout ${kN(bB.maxTension)} · no thrust ${kN(b0.maxTension)} kN · ${kN(Math.max(bI.maxCompression, bB.maxCompression))} kN peak compression</small>`
+        : `no tension <small>no bolt goes into tension at ignition, at burnout or with no thrust</small>`;
 
       const tau = bondInertiaShear(m0 - m1, ig.a, D, lg);
       r('bond').innerHTML = `${f(tau * 1000, 1)} kPa <small>mean, from the grain's inertia at ignition</small>`;
@@ -164,7 +167,7 @@
         svg.append(el('text', { x: X(deg), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, `${deg}°`));
       }
       const step = span > 6 ? 2 : span > 3 ? 1 : span > 1.2 ? 0.5 : 0.2;
-      for (let v = -Math.floor(span / step) * step; v <= span; v += step) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v, step < 1 ? 1 : 0)));
+      for (let v = -Math.floor(span / step) * step, _k = 0; (v <= span) && _k < 2000; v += step, _k++) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v, step < 1 ? 1 : 0)));
       svg.append(el('line', { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: 'var(--rd-ink)', 'stroke-opacity': 0.6 }));
       svg.append(el('text', { x: W - R - 4, y: T + 14, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-accent)', ...halo }, 'tension'));
       svg.append(el('text', { x: W - R - 4, y: H - B - 6, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-blue)', ...halo }, 'compression'));

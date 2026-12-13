@@ -72,6 +72,7 @@ A higher value is more anodic. The difference between two values is the driving 
 | Cadmium plate, chromated | 0.95 |
 | Zinc plate | 1.25 |
 | Magnesium alloys | 1.75 |
+| Beryllium, hot pressed | 1.85 |
 
 The calculator has the full table. The usual design guidance on the difference is:
 
@@ -166,9 +167,12 @@ only.
    the design needs titanium or stainless fasteners (for strength at temperature, or for no magnetism), isolate them
    and install them wet.
 2. **The joint stack.** A titanium bolt, a 300-series stainless washer, the aluminium closure and the steel case flange.
-   In the **Joint stack** tab, the contacts are 0.20 V, **0.40 V** and 0.05 V. The washer on the aluminium is the
-   failed contact. A titanium bolt directly on the aluminium (0.60 V) is worse, so removing the washer does not help.
-   With a cadmium-plated steel bolt and washer, every contact is 0.05 V, and the joint passes even the harsh limit.
+   In the **Joint stack** tab, the contacts of the stack are 0.20 V, **0.40 V** and 0.05 V. The washer on the
+   aluminium fails. The bolt shank also touches each part in its hole: titanium in the aluminium is **0.60 V** and
+   titanium in the steel flange is **0.55 V**. Both fail, so removing the washer does not help. With a cadmium-plated
+   steel bolt and washer, the stack contacts are 0, 0.05 and 0.05 V and the hole contacts are 0.05 and 0.10 V. The
+   joint passes even the harsh limit. A sleeve that isolates the bolt in its holes removes the hole contacts: tick
+   **Fastener sleeved or isolated in its holes** only when the drawing calls for that sleeve.
 3. **The carbon-fibre skirt on the steel case.** The skirt of [Load paths](../../joints/load-paths/) is bonded to the
    D6AC case. Steel against carbon fibre is 0.85 V, which fails every environment. The design puts a glass-fibre ply
    between the two, and a fillet of sealant over the edge of the bond. If the edge seal is damaged, the **Area &

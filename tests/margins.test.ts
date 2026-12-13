@@ -59,3 +59,12 @@ test('report text has a header and one line per row', () => {
   const comb = reportTsv([row({ applied: NaN, allowable: NaN })], [{ factor: 1.4, ms: 0.2, rf: 1.2, mismatch: null }]);
   assert.doesNotMatch(comb, /NaN/);
 });
+
+test('interaction: exponents that never reach 1 stop, and give no false fail', () => {
+  // two negative exponents: the sum falls as lambda grows, so the bracket search must stop (bounded loop)
+  const r = interaction([0.5, 0.5], [-1, -1]);
+  assert.ok(Number.isFinite(r.lambda));
+  // worked example without the special factor: lambda = 1 / hypot(1.25 x 18/60, 1.25 x 4/40) = 2.53 (hand check)
+  close(interaction([(1.25 * 18) / 60, (1.25 * 4) / 40], [2, 2]).lambda, 1 / Math.hypot(0.375, 0.125), 1e-9);
+  close(1 / Math.hypot(0.375, 0.125), 2.53, 0.005);
+});

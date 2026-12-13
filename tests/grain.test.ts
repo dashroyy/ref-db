@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  inPort, burnBack, performance, throatForPeak, grainStructure,
+  inPort, burnBack, performance, throatForPeak, grainStructure, webLimit,
   type GrainGeometry, type GrainStructInputs,
 } from '../src/lib/grain.ts';
 
@@ -81,4 +81,31 @@ test('worked example on the grain page: tube grain against the closed-form integ
   close(p.burnTime, 5.114, 0.01); // ∫ dy / (a pⁿ) done by hand
   close(p.propMass, 13.43, 5e-3);
   close(p.impulse, 1.5 * 1540 * 13.43, 0.01);
+});
+
+test('wound case: the given case strains replace the thin isotropic wall (composite-cases worked example)', () => {
+  // Netting at MEOP: 3920 / (1.25 × 230,000) in both directions. Hand: 9 ε + 4 (ε + 10/3500) = 18.9 %.
+  const e = 3920 / (1.25 * 230000);
+  const wound = { ...base, alphaC: 0.5e-6, caseE: 135000, caseNu: 0.3, caseT: 1.196, caseHoop: e, caseAxial: e };
+  const r = grainStructure(wound);
+  close(r.pressure, 9 * e + 4 * (e + 10 / 3500), 1e-9);
+  close(r.pressure, 0.1887, 2e-3);
+  close(r.caseHoop, e, 1e-12);
+  // The isotropic wall with the fibre-direction modulus gives less than half of that: the defect the inputs remove.
+  const iso = grainStructure({ ...wound, caseHoop: undefined, caseAxial: undefined });
+  assert.ok(iso.pressure < 0.5 * r.pressure);
+});
+
+test('web limit: worked example on the grain page (SF 1.5, capability 39.6 %)', () => {
+  const ex = { ...base, alphaC: 12.3e-6, caseNu: 0.29 };
+  const allow = { thermal: 0.396 / 1.5, pressure: 0.396 / 1.5, combined: 0.396 / 1.5, bond: 0.7 / 1.5 };
+  const lim = webLimit(ex, allow);
+  // Hand: combined = 1.9688 % m² − 1.6375 % = 26.4 % at m² = 14.241, so wf = 1 − 1/3.7737 = 0.7350.
+  close(lim.wf, 0.7350, 1e-3);
+  assert.equal(lim.governs, 'combined');
+  close(grainStructure({ ...ex, boreD: 300 * (1 - lim.wf) }).combined, 0.264, 1e-9);
+  // A warm grain with no pressure has nothing in tension: no limit.
+  assert.deepEqual(webLimit({ ...ex, dT: 10, pressure: 0 }, allow), { wf: 1, governs: null });
+  // An allowable below the strain at m = 1 leaves no web that passes.
+  assert.equal(webLimit(ex, { ...allow, combined: 0.001 }).wf, 0);
 });

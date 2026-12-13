@@ -69,7 +69,20 @@ export function fitAt(f: FitInput, T: number) {
   const p = fitPressure(delta, parts), s = fitStresses(p, parts);
   // Bore closure of a pressed-in bush (Lamé, external pressure on the inner part): 2·p·d²·di / (E·(d² − di²)).
   const closure = bush && f.di > 0 ? (2 * p * f.d ** 2 * f.di) / (f.Ep * (f.d ** 2 - f.di ** 2)) : 0;
-  return { T, delta, p, closure, hoopPlastic: bush ? s.hoopInner : s.hoopOuter };
+  // The largest hoop stress in the plastic. A bush is a cylinder under external pressure: the compression peaks at its
+  // bore, −2·p·d²/(d² − di²) (Lamé), or is −p throughout a solid plug. A ring on a shaft peaks at the interface.
+  const hoopPlastic = bush ? (f.di > 0 ? (-2 * p * f.d ** 2) / (f.d ** 2 - f.di ** 2) : -p) : s.hoopOuter;
+  return { T, delta, p, closure, hoopPlastic };
+}
+
+/**
+ * The least fit at the reference temperature that keeps the part tight across tmin to tmax, and the fit, pressure and
+ * stresses that it gives at the tight end. The change of fit is linear in temperature, so the extremes are at the ends.
+ */
+export function minFit(f: FitInput, tmin: number, tmax: number) {
+  const a = fitAt({ ...f, fit0: 0 }, tmin), b = fitAt({ ...f, fit0: 0 }, tmax);
+  const fit0 = -Math.min(a.delta, b.delta), Ttight = a.delta > b.delta ? tmin : tmax;
+  return { fit0, Tloose: Ttight === tmin ? tmax : tmin, tight: fitAt({ ...f, fit0 }, Ttight) };
 }
 
 /** The fit across the service window, at n + 1 temperatures. */

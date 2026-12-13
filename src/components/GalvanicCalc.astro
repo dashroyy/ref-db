@@ -39,7 +39,8 @@ const opts = (sel: string, blank = false) => [
           <label>Environment<select name="j_env">{ENVIRONMENTS.map((e) => <option value={e.key} selected={e.key === 'normal'}>{e.name} ({e.limit.toFixed(2)} V)</option>)}</select></label>
           <label>Programme limit (V)<input name="j_lim" type="number" min="0" step="0.01" placeholder="optional" autocomplete="off" /></label>
         </div>
-        <p class="hint">Each item touches the next one. Leave an item as "(none)" to remove it. An isolating washer or sleeve breaks the contact: leave it out of the stack and check the two sides apart.</p>
+        <label class="inline"><input name="j_iso" type="checkbox" /> Fastener sleeved or isolated in its holes</label>
+        <p class="hint">Each item touches the next one. The fastener shank also touches each part in its hole: the tool checks those contacts too, unless the fastener is sleeved or isolated in its holes. Leave an item as "(none)" to remove it. An isolating washer or sleeve breaks the contact: leave it out of the stack and check the two sides apart.</p>
       </fieldset>
 
       <fieldset data-panel="rate" hidden>
@@ -120,12 +121,12 @@ const opts = (sel: string, blank = false) => [
       svg.replaceChildren();
       const W = size(), H = 250, L = 40, R = 12, T = 24, B = 34;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const X = (v: number) => L + (v / 1.8) * (W - L - R), y0 = H - B;
+      const X = (v: number) => L + (v / 1.9) * (W - L - R), y0 = H - B;
       for (const v of [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75]) {
         el('line', { x1: X(v), x2: X(v), y1: T, y2: y0, stroke: 'var(--rd-line)' });
         el('text', { x: X(v), y: y0 + 14, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, f(v, 2));
       }
-      if (cathode !== undefined) el('rect', { x: X(cathode), y: T, width: Math.max(1, X(Math.min(1.8, cathode + limit)) - X(cathode)), height: y0 - T, fill: 'var(--rd-ok)', 'fill-opacity': 0.14 });
+      if (cathode !== undefined) el('rect', { x: X(cathode), y: T, width: Math.max(1, X(Math.min(1.9, cathode + limit)) - X(cathode)), height: y0 - T, fill: 'var(--rd-ok)', 'fill-opacity': 0.14 });
       METALS.forEach((m, i) => el('circle', { cx: X(m.index), cy: T + 8 + (i % 4) * 6, r: 2.5, fill: 'var(--rd-muted)' }));
       const seen = new Map<number, number>();
       marks.forEach((k, i) => {
@@ -155,22 +156,28 @@ const opts = (sel: string, blank = false) => [
 
     function runJoint(rows: Row[], notes: [string, string][]) {
       const stack = Array.from({ length: 5 }, (_, i) => field(`j_${i}`).value).filter(Boolean), lim = limitOf('j_env', 'j_lim');
-      const j = checkJoint(stack, lim.v);
+      // the fastener (form position 0) goes through parts 1 to 3 (positions 2 to 4); a sleeve or isolation removes those contacts
+      const iso = (field('j_iso') as HTMLInputElement).checked, fastener = field('j_0').value;
+      const holes = !iso && fastener ? [2, 3, 4].map((i) => field(`j_${i}`).value) : [];
+      const j = checkJoint(stack, lim.v, holes);
       if (!j.pairs.length) { notes.push(['bad', 'Select at least two items in contact.']); return null; }
+      const label = (p: (typeof j.pairs)[number]) => (p.hole ? `${short(p.a)} in the hole of part ${p.hole} (${short(p.b)})` : `${short(p.a)} / ${short(p.b)}`);
       rows.push({ dt: 'Joint', dd: `${j.ok ? 'every contact passes' : 'a contact fails'} <small>limit ${f(lim.v, 2)} V: ${lim.src}</small>`, primary: true, cls: j.ok ? 'ok' : 'bad' });
-      j.pairs.forEach((p) => rows.push({ dt: `${short(p.a)} / ${short(p.b)}`, dd: `${f(p.dV, 2)} V <small>${p.anode ? `${short(p.anode.key)} is the anode` : 'no drive'}</small>`, cls: p.ok ? '' : 'bad' }));
-      if (!j.ok) notes.push(['bad', `The worst contact is ${short(j.worst!.a)} / ${short(j.worst!.b)}. Change that item, isolate that contact, or keep the water out of it.`]);
+      j.pairs.forEach((p) => rows.push({ dt: label(p), dd: `${f(p.dV, 2)} V <small>${p.anode ? `${short(p.anode.key)} is the anode` : 'no drive'}</small>`, cls: p.ok ? '' : 'bad' }));
+      if (!j.ok) notes.push(['bad', `The worst contact is ${label(j.worst!)}. Change that item, isolate that contact, or keep the water out of it.`]);
+      if (iso) notes.push(['', 'The fastener is sleeved or isolated in its holes: the contacts of the shank with the parts are not checked. The sleeve must stay intact for the life of the joint.']);
       notes.push(['', 'The fastener is in the faying surfaces, the hole and the head. Install it wet with sealant, and seal the edges of the joint, so that no electrolyte can bridge two metals.']);
       return () => ladder(stack, lim.v, Math.min(...stack.map((k) => metal(k)!.index)));
     }
 
     function runRate(rows: Row[], notes: [string, string][]) {
-      const an = field('r_an').value, wet = (num('r_wet') || 0) / 100, t = num('r_t');
-      const r = galvanicAttack({ anode: an, cathodeArea: num('r_ac'), anodeArea: num('r_aa'), ic: num('r_ic'), wet, years: num('r_y') || 0 });
-      if (!r || !Number.isFinite(r.rate)) { notes.push(['bad', 'Enter the two wetted areas, the current density and the time of wetness.']); return null; }
+      const an = field('r_an').value, wet = num('r_wet') / 100, years = num('r_y'), t = num('r_t');
+      if (!(wet >= 0 && wet <= 1) || !(years >= 0)) { notes.push(['bad', 'Enter the two wetted areas, the current density, the time of wetness (0 to 100%) and the exposure.']); return null; }
+      const r = galvanicAttack({ anode: an, cathodeArea: num('r_ac'), anodeArea: num('r_aa'), ic: num('r_ic'), wet, years });
+      if (!r || !Number.isFinite(r.rate)) { notes.push(['bad', 'Enter the two wetted areas, the current density, the time of wetness (0 to 100%) and the exposure.']); return null; }
       const share = t > 0 ? r.depth / t : NaN;
       rows.push(
-        { dt: 'Attack on the anode', dd: `${g3(r.depth)} mm <small>in ${f(num('r_y') || 0, 0)} years · ${g3(r.rate)} mm/year</small>`, primary: true, cls: share >= 0.5 ? 'bad' : share >= 0.1 ? 'warn' : 'ok' },
+        { dt: 'Attack on the anode', dd: `${g3(r.depth)} mm <small>in ${f(years, 0)} years · ${g3(r.rate)} mm/year</small>`, primary: true, cls: !(t > 0) ? '' : share >= 0.5 ? 'bad' : share >= 0.1 ? 'warn' : 'ok' },
         { dt: 'Area ratio', dd: `${g3(r.ratio)} <small>cathode ÷ anode · anode current ${g3(r.ia)} µA/cm² while wet</small>` },
         { dt: 'Faraday', dd: `${f(r.perUnit, 4)} mm/year <small>for each µA/cm² on ${ANODES.find((a) => a.key === an)!.name.toLowerCase()}</small>` },
       );
@@ -186,7 +193,7 @@ const opts = (sel: string, blank = false) => [
         const per = r.rate / Math.max(r.ratio, 1e-12), dmax = Math.max(r.depth * 2, t || 0, 1e-6) * 1.1;
         const Y = (d: number) => H - B - (Math.min(d, dmax) / dmax) * (H - B - T);
         for (const v of [0.01, 0.1, 1, 10, 100, 1000]) { el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(v), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, String(v)); }
-        const pts = Array.from({ length: 101 }, (_, i) => 10 ** (lo + ((hi - lo) * i) / 100)).map((q) => `${X(q).toFixed(1)},${Y(per * q * (num('r_y') || 0)).toFixed(1)}`);
+        const pts = Array.from({ length: 101 }, (_, i) => 10 ** (lo + ((hi - lo) * i) / 100)).map((q) => `${X(q).toFixed(1)},${Y(per * q * years).toFixed(1)}`);
         el('polyline', { points: pts.join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.2 });
         if (t > 0) { el('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t), stroke: 'var(--rd-accent)', 'stroke-dasharray': '5 3' }); txt(L + 4, Y(t) - 5, `${g3(t)} mm to protect`, 'var(--rd-accent)'); }
         el('circle', { cx: X(Math.max(0.01, Math.min(1000, r.ratio))), cy: Y(r.depth), r: 5, fill: 'var(--rd-accent)', stroke: 'var(--rd-panel)', 'stroke-width': 1.5 });

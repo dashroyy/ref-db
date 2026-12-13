@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { POLYMERS, polymer, screen, tgInWindow, fitAt, fitSweep, type FitInput } from '../src/lib/plastics.ts';
+import { POLYMERS, polymer, screen, tgInWindow, fitAt, fitSweep, minFit, type FitInput } from '../src/lib/plastics.ts';
 
 test('the v1 data is complete', () => {
   assert.equal(POLYMERS.length, 37);
@@ -44,4 +44,20 @@ test('a ring on a shaft loosens hot; a thin bush in a rigid housing closes by ab
   const ratio = thin.closure / 0.05; // 2·d·di / (d² + di² − ν(d² − di²)) = 1.013
   assert.ok(Math.abs(ratio - 1740 / (1741 - 0.4 * 59)) < 1e-3, String(ratio));
   assert.ok(thin.hoopPlastic < 0, 'hoop compression in the bush');
+});
+
+test('audit: the hoop stress of a bush peaks at its bore, and the least fit that stays tight', () => {
+  const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
+  // Lamé, external pressure p on a cylinder d 30 / di 25: σθ at the bore = −2p·d²/(d² − di²) = −6.545 p
+  const hot = fitAt(peekIn6061, 71);
+  close(hot.hoopPlastic, (-2 * hot.p * 900) / (900 - 625), 1e-12);
+  assert.ok(hot.hoopPlastic < -6.5 * hot.p, 'larger than the contact pressure');
+  const plug = fitAt({ ...peekIn6061, di: 0 }, 71);
+  close(plug.hoopPlastic, -plug.p, 1e-12, 'a solid plug: −p throughout');
+  // the fit changes by d·Δα·ΔT = 30 × 23.4e-6 × ΔT: it is loosest at −54 °C, so the least fit at 20 °C is 0.05195 mm
+  const m = minFit(peekIn6061, -54, 71);
+  close(m.fit0, 30 * 23.4e-6 * 74, 1e-12); close(m.fit0, 0.0519, 1e-4);
+  assert.equal(m.Tloose, -54); assert.equal(m.tight.T, 71);
+  close(m.tight.delta, 30 * 23.4e-6 * 125, 1e-12); // 0.0878 mm at +71 °C
+  close(fitAt({ ...peekIn6061, fit0: m.fit0 }, -54).delta, 0, 1e-12, 'just tight at the cold end');
 });

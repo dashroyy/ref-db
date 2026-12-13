@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   gaussianFilter, roughnessParams, materialRatio, abbottCurve, makeProfile, turnedRoughness, feedForRa, cutoffFor,
-  acceptance, smoothingLoss, processesFor, parseValues,
+  acceptance, smoothingLoss, processesFor, parseValues, cutoffForRSm,
 } from '../src/lib/surface.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -61,8 +61,38 @@ test('worked example: acceptance by the 16% rule and the max rule', () => {
   const v = parseValues('0.31, 0.29 0.36\n0.42 0.33 0.30 0.34 0.28 0.32 0.35 0.30 0.33');
   assert.equal(v.length, 12);
   assert.equal(acceptance(v, 0.4, '16%').pass, true); assert.equal(acceptance(v, 0.4, 'max').pass, false);
-  assert.equal(acceptance(v.slice(0, 6), 0.4, '16%').pass, false, '1 of 6 is 17%');
-  assert.equal(acceptance([0.25, 0.9], 0.4, '16%').pass, true, 'first value below 70% accepts');
+  const six = acceptance(v.slice(0, 6), 0.4, '16%');
+  assert.equal(six.pass, false); assert.equal(six.pending, true, '1 of 6 above: take readings to twelve');
+  assert.equal(acceptance([0.25], 0.4, '16%').pass, true, 'a first value at or below 70% accepts');
+});
+
+test('ISO 4288 16% rule sequence: 70% shortcut, three values, two of twelve', () => {
+  // ISO 4288 simplified procedure (as in the Mitutoyo quick guide to surface roughness): not more than 2 of 12 above
+  const twelve = [0.35, 0.45, 0.42, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3];
+  const a = acceptance(twelve, 0.4, '16%');
+  assert.equal(a.over, 2); assert.equal(a.pass, true, '2 of 12 (16.7%) is accepted');
+  assert.equal(acceptance([...twelve.slice(0, 11), 0.5], 0.4, '16%').pass, false, '3 of 12 is rejected');
+  // the 70% shortcut is a stopping rule for the first reading: with more readings known, the count governs
+  const late = acceptance([0.25, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3], 0.4, '16%');
+  assert.equal(late.pass, false); assert.equal(late.over, 5);
+  assert.equal(acceptance([0.25, 0.9], 0.4, '16%').pending, true, 'a value above the limit needs three readings');
+  assert.equal(acceptance([0.25, 0.3], 0.4, '16%').pass, true, 'a low first value accepts when no later value is above the limit');
+  assert.equal(acceptance([0.3, 0.35, 0.38], 0.4, '16%').pass, true, 'three values inside the limit accept');
+  const one = acceptance([0.3, 0.45, 0.38], 0.4, '16%');
+  assert.equal(one.pass, false); assert.equal(one.pending, true, 'one of three above: take nine more');
+  assert.equal(acceptance([0.5, 0.45, 0.48], 0.4, '16%').pending, false, '3 of 3 above cannot pass at twelve');
+  // a lower limit (Rmr): values below it count, no 70% shortcut
+  const rmr = acceptance([62, 55, 48, 66, 70, 58, 61, 64, 47, 59, 60, 63], 50, '16%', true);
+  assert.equal(rmr.over, 2); assert.equal(rmr.pass, true);
+  assert.equal(acceptance([62, 55, 48], 50, 'max', true).pass, false);
+  assert.equal(acceptance([10], 50, '16%', true).pending, true);
+});
+
+test('ISO 4288 Table 3: cutoff for a periodic profile from RSm', () => {
+  assert.equal(cutoffForRSm(0.08), 0.25, 'turned at 0.08 mm/rev');
+  assert.equal(cutoffForRSm(0.02), 0.08); assert.equal(cutoffForRSm(0.13), 0.25); assert.equal(cutoffForRSm(0.2), 0.8);
+  assert.equal(cutoffForRSm(1), 2.5); assert.equal(cutoffForRSm(3), 8);
+  assert.ok(Number.isNaN(cutoffForRSm(0.01))); assert.ok(Number.isNaN(cutoffForRSm(5)));
 });
 
 test('worked example: press-fit smoothing and process selection', () => {

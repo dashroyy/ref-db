@@ -4,12 +4,12 @@
 // (two-support weighing, the 180° reversal, a filar pendulum with its uncertainty). The calculations live in
 // src/lib/massprops.ts (unit-tested); this file is UI only.
 const rows = [
-  { key: 'case', label: 'Case and insulation', m: '16.61', x: '575', kr: '141.9', kp: '384.4' },
-  { key: 'noz', label: 'Nozzle', m: '6', x: '1170', kr: '45', kp: '70' },
-  { key: 'fwd', label: 'Forward boss, igniter, skirt', m: '2', x: '60', kr: '100', kp: '60' },
-  { key: 'aft', label: 'Aft boss and skirt', m: '2', x: '1110', kr: '120', kp: '60' },
-  { key: 'oth', label: 'Other', m: '0', x: '0', kr: '0', kp: '0' },
-  { key: 'pay', label: 'Payload (the vehicle)', m: '50', x: '-120', kr: '106', kp: '138' },
+  { key: 'case', label: 'Case and insulation', m: '16.61', x: '575', y: '0', kr: '141.9', kp: '384.4' },
+  { key: 'noz', label: 'Nozzle', m: '6', x: '1170', y: '0', kr: '45', kp: '70' },
+  { key: 'fwd', label: 'Forward boss, igniter, skirt', m: '2', x: '60', y: '0', kr: '100', kp: '60' },
+  { key: 'aft', label: 'Aft boss and skirt', m: '2', x: '1110', y: '0', kr: '120', kp: '60' },
+  { key: 'oth', label: 'Other', m: '0', x: '0', y: '0', kr: '0', kp: '0' },
+  { key: 'pay', label: 'Payload (the vehicle)', m: '50', x: '-120', y: '0', kr: '106', kp: '138' },
 ];
 ---
 
@@ -30,19 +30,20 @@ const rows = [
     <form data-form onsubmit="return false">
       <fieldset data-panel="burn">
         <legend>Inert parts</legend>
-        <div class="mp-head" aria-hidden="true"><span>kg</span><span>CG x, mm</span><span><span class="nc">k</span> roll, mm</span><span><span class="nc">k</span> pitch, mm</span></div>
+        <div class="mp-head" aria-hidden="true"><span>kg</span><span>CG x, mm</span><span>CG y, mm</span><span><span class="nc">k</span> roll, mm</span><span><span class="nc">k</span> pitch, mm</span></div>
         {rows.map((r) => (
           <div class="mp-row">
             <span class="mp-name">{r.label}</span>
             <div class="mp-cells">
               <input name={`${r.key}_m`} type="number" step="any" min="0" value={r.m} aria-label={`${r.label}: mass, kg`} />
               <input name={`${r.key}_x`} type="number" step="any" value={r.x} aria-label={`${r.label}: CG from the forward reference, mm`} />
+              <input name={`${r.key}_y`} type="number" step="any" value={r.y} aria-label={`${r.label}: lateral offset of the CG, mm`} />
               <input name={`${r.key}_kr`} type="number" step="any" min="0" value={r.kr} aria-label={`${r.label}: radius of gyration in roll, mm`} />
               <input name={`${r.key}_kp`} type="number" step="any" min="0" value={r.kp} aria-label={`${r.label}: radius of gyration in pitch, mm`} />
             </div>
           </div>
         ))}
-        <p class="hint">x from the forward reference of your drawing, aft positive. The radii of gyration are about the part's own CG: I = m·k². A mass of 0 removes a line; a payload of 0 gives the motor alone.</p>
+        <p class="hint">x from the forward reference of your drawing, aft positive. y is the lateral offset of the part's CG from the motor axis, in the plane of the bore offset: positive toward the side to which the bore is offset (the propellant is heavier on the other side). Enter measured or toleranced offsets to combine them with the bore offset. The radii of gyration are about the part's own CG: I = m·k². A mass of 0 removes a line; a payload of 0 gives the motor alone.</p>
       </fieldset>
       <fieldset data-panel="burn">
         <legend>Propellant grain</legend>
@@ -149,7 +150,7 @@ const rows = [
   .mp-out { min-width: 0; }
   .mp-out > div > * { min-width: 0; }
   .mp-fig svg { width: 100%; height: auto; display: block; font-family: var(--sl-font-mono); }
-  .mp-head, .mp-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
+  .mp-head, .mp-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
   .mp-head { margin: 0 0 0.2rem !important; font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .mp-row { margin: 0 0 0.45rem !important; }
   .mp-name { display: block; font-size: var(--sl-text-xs); color: var(--rd-ink); margin-bottom: 0.15rem; }
@@ -179,6 +180,7 @@ const rows = [
 
     function clear(msg: string) {
       root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => (el.textContent = '—'));
+      root.querySelectorAll<HTMLElement>('.readout').forEach((el) => el.classList.remove('ok', 'warn', 'bad'));
       root.querySelectorAll<SVGSVGElement>('.mp-fig svg').forEach((s) => (s.innerHTML = ''));
       $('[data-notes]').innerHTML = `<li class="bad">${msg}</li>`;
     }
@@ -190,9 +192,9 @@ const rows = [
     }
 
     const part = (k: string): Part | string => {
-      const m = num(`${k}_m`), x = num(`${k}_x`), kr = num(`${k}_kr`), kp = num(`${k}_kp`);
-      if (!(m >= 0 && Number.isFinite(x) && kr >= 0 && kp >= 0)) return 'Enter a mass, a CG position and two radii of gyration (zero or more) on each line.';
-      return { m, x, kr, kp };
+      const m = num(`${k}_m`), x = num(`${k}_x`), y = num(`${k}_y`), kr = num(`${k}_kr`), kp = num(`${k}_kp`);
+      if (!(m >= 0 && Number.isFinite(x) && Number.isFinite(y) && kr >= 0 && kp >= 0)) return 'Enter a mass, a CG position x and y, and two radii of gyration (zero or more) on each line.';
+      return { m, x, y, kr, kp };
     };
 
     function runBurn(notes: [string, string][]) {
@@ -224,15 +226,22 @@ const rows = [
         : '— <small>the pivot must be aft of the CG</small>';
       const lim = readFactor(field('lim').value, 1e-9);
       const yPk = Math.abs(pk.y), y0 = Math.abs(i0.y);
+      // When the largest offset comes: the web burn-through only when the peak is that point (a large bore offset or
+      // offsets of the parts move it into the sliver, or to ignition or burnout).
+      const atWeb = Math.abs(b.peak.y - b.web) < 1e-6;
+      const whenPk = b.peak === b.ignition ? 'at ignition' : b.peak === b.end ? 'at burnout' : atWeb ? `at ${f(b.peak.burned * 100, 2)}% burned, when the web first burns through`
+        : `at ${f(b.peak.burned * 100, 1)}% burned, ${b.peak.y > b.web ? 'after' : 'before'} the web burns through at ${f(b.webOut.burned * 100, 1)}%${b.peak.y > b.web ? ' (the sliver)' : ''}`;
       r('lat').innerHTML = yPk < 1e-9
         ? `0 mm <small>the bore is on the axis and the parts have no lateral offsets${lim !== null ? ` · within your ${f(lim, 2)} mm limit` : ''}</small>`
-        : `${f(yPk, yPk < 0.1 ? 3 : 2)} mm <small>${b.peak === b.ignition ? 'at ignition' : `at ${f(b.peak.burned * 100, 2)}% burned, when the web first burns through`} · ${f(y0, y0 < 0.1 ? 3 : 2)} mm at ignition${veh ? ` · the motor alone: ${f(Math.abs(b.peak.motor.y), 2)} mm` : ''}${lim !== null ? ` · ${f((yPk / lim) * 100, 0)}% of your ${f(lim, 2)} mm limit` : ''}</small>`;
+        : `${f(yPk, yPk < 0.1 ? 3 : 2)} mm <small>${whenPk} · ${f(y0, y0 < 0.1 ? 3 : 2)} mm at ignition${veh ? ` · the motor alone: ${f(Math.abs(b.peak.motor.y), 2)} mm` : ''}${lim !== null ? ` · ${f((yPk / lim) * 100, 0)}% of your ${f(lim, 2)} mm limit` : ''}</small>`;
       $('[data-latbox]').className = `readout${lim !== null ? (yPk > lim ? ' bad' : yPk > 0.9 * lim ? ' warn' : ' ok') : ''}`;
       const t0 = trimAngle(d, i0.y, arm0), tPk = trimAngle(d, pk.y, piv - pk.x);
       r('trim').innerHTML = `${f(Math.max(t0, tPk), 3)}° <small>${f(t0, 3)}° at ignition, ${f(tPk, 3)}° at the largest offset · the disturbing moment is ${f(F * (d + y0), 1)} → ${f(F * (d + yPk), 1)} N·m</small>`;
       if (lim === null) notes.push(['warn', `The offsets are shown. ${awaitingMessage(['limit on the lateral offset of the CG'], 'the check')}`]);
-      else if (yPk > lim) notes.push(['bad', `The lateral offset of the ${who} CG, ${f(yPk, 2)} mm, is over your ${f(lim, 2)} mm limit at web burnout. Tighten the position of the bore, add a balance mass, or ask for the limit to apply to the burnout CG.`]);
-      if (kind === 'radial' && e > 0) notes.push(['', `The bore is ${f(e, 2)} mm off the axis. The hole grows and the mass falls, so the lateral offset of the ${who} grows from ${f(y0, 3)} mm at ignition to ${f(yPk, 2)} mm when the web first burns through: ${f(yPk / Math.max(y0, 1e-12), 0)} times. The position tolerance of the bore sets the offset at burnout, not at ignition.`]);
+      else if (yPk > lim) notes.push(['bad', `The lateral offset of the ${who} CG, ${f(yPk, 2)} mm, is over your ${f(lim, 2)} mm limit at its largest (${whenPk}). Tighten the position of the bore, add a balance mass, or ask for the limit to apply to the burnout CG.`]);
+      if (kind === 'radial' && e > 0) notes.push(['', `The bore is ${f(e, 2)} mm off the axis. The hole grows and the mass falls, so the lateral offset of the ${who} grows from ${f(y0, 3)} mm at ignition to ${f(yPk, 2)} mm ${whenPk}: ${f(yPk / Math.max(y0, 1e-12), 0)} times. The position tolerance of the bore sets the offset at burnout, not at ignition.`]);
+      const partY = [...inert, ...payload].some((p) => Math.abs(p.y ?? 0) > 0);
+      if (partY) notes.push(['', `The parts' lateral offsets combine with the offset of the bore by their moments: Σm·y / Σm. Their share grows as the propellant burns away, because the mass falls. Enter the sign of each offset with care: offsets on the same side as the propellant's add to it.`]);
       if (veh && Math.sign(dx) !== Math.sign(b.end.motor.x - b.ignition.motor.x)) notes.push(['', `The motor's own CG moves ${b.end.motor.x > b.ignition.motor.x ? 'aft, toward its nozzle' : 'forward'}, but the vehicle's moves ${dx < 0 ? 'forward, toward the payload' : 'aft'}: the propellant was ${dx < 0 ? 'aft' : 'forward'} of the vehicle CG. Use the vehicle values for the steering, and the motor values for handling and the test stand.`]);
       if (kind === 'end') notes.push(['', 'An end burner burns from its aft face toward the head end, so the CG of the propellant moves forward through the whole burn. Its CG travel is the largest of any grain.']);
       notes.push(['', `The pitch inertia falls to ${f((i1.Ip / i0.Ip) * 100, 0)}% of its value at ignition, and the arm grows. The same nozzle angle turns the ${who} ${f(alpha(i1) / alpha(i0), 1)} times faster at burnout: the steering gains must follow the burn.`]);
@@ -265,8 +274,8 @@ const rows = [
       const yHi = (yMax > 1e-9 ? yMax : 1) * 1.12; // nothing off the axis: show 0 to 1 mm, not a scale of zeros
       const Y2 = (v: number) => T2 + (1 - v / yHi) * H2;
       const s1 = ticks(hi1 - lo1, 4), s2 = ticks(yHi, 3);
-      for (let v = Math.ceil(lo1 / s1) * s1; v <= hi1 + 1e-9; v += s1) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y1(v).toFixed(1)}" y2="${Y1(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y1(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, 0)}</text>`);
-      for (let v = 0; v <= yHi + 1e-12; v += s2) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y2(v).toFixed(1)}" y2="${Y2(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y2(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, s2 < 0.01 ? 3 : s2 < 0.1 ? 2 : 1)}</text>`);
+      for (let v = Math.ceil(lo1 / s1) * s1, _k = 0; (v <= hi1 + 1e-9) && _k < 2000; v += s1, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y1(v).toFixed(1)}" y2="${Y1(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y1(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, 0)}</text>`);
+      for (let v = 0, _k = 0; (v <= yHi + 1e-12) && _k < 2000; v += s2, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y2(v).toFixed(1)}" y2="${Y2(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y2(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, s2 < 0.01 ? 3 : s2 < 0.1 ? 2 : 1)}</text>`);
       for (let k = 0; k <= 4; k++) out.push(`<text x="${X(k / 4).toFixed(1)}" y="${T2 + H2 + 15}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${k * 25}</text>`);
       out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 5}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">propellant burned, %</text>`);
       out.push(`<text x="4" y="${T1 - 10}" font-size="10" fill="var(--rd-ink)">CG from the forward reference, mm (forward up)</text><text x="4" y="${T2 - 10}" font-size="10" fill="var(--rd-ink)">lateral offset of the CG, mm</text>`);
@@ -291,7 +300,7 @@ const rows = [
         m: num('pm'), mf: num('pmf'), r: num('pr') / 1000, h: num('ph') / 1000, T: num('pT'), Tf: num('pTf'),
         uT: num('uT') / 1000, uTf: num('uT') / 1000, ur: num('ur') / 1000, uh: num('uh') / 1000, um: num('um'),
       };
-      if (!(run.m > 0 && run.mf >= 0 && run.r > 0 && run.h > 0 && run.T > 0 && run.Tf >= 0 && run.uT >= 0 && run.ur >= 0 && run.uh >= 0 && run.um >= 0)) { r('I').textContent = '—'; r('sw').textContent = '—'; notes.push(['bad', 'Enter the pendulum: the masses, r, h, the two periods and the uncertainties.']); $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join(''); root.querySelector<SVGSVGElement>('[data-uchart]')!.innerHTML = ''; return; }
+      if (!(run.m > 0 && run.mf >= 0 && run.r > 0 && run.h > 0 && run.T > 0 && run.Tf >= 0 && run.uT >= 0 && run.ur >= 0 && run.uh >= 0 && run.um >= 0)) { r('I').textContent = '—'; r('sw').textContent = '—'; $('[data-ibox]').classList.remove('ok', 'warn', 'bad'); notes.push(['bad', 'Enter the pendulum: the masses, r, h, the two periods and the uncertainties.']); $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join(''); root.querySelector<SVGSVGElement>('[data-uchart]')!.innerHTML = ''; return; }
       const fm = filarMotor(run);
       const req = readFactor(field('req').value, 1e-9);
       const U = 2 * fm.u, Urel = 2 * fm.rel * 100;
@@ -347,6 +356,7 @@ const rows = [
         case_m: '16.61', case_x: '575', case_kr: '141.9', case_kp: '384.4', noz_m: '6', noz_x: '1170', noz_kr: '45', noz_kp: '70',
         fwd_m: '2', fwd_x: '60', fwd_kr: '100', fwd_kp: '60', aft_m: '2', aft_x: '1110', aft_kr: '120', aft_kp: '60',
         oth_m: '0', oth_x: '0', oth_kr: '0', oth_kp: '0', pay_m: '50', pay_x: '-120', pay_kr: '106', pay_kp: '138',
+        case_y: '0', noz_y: '0', fwd_y: '0', aft_y: '0', oth_y: '0', pay_y: '0',
         kind: 'radial', od: '300', bore: '100', L: '1000', x0: '75', rho: '1770', e: '0.5', piv: '1110', F: '29.5', d: '0.45', lim: '1.0',
         x1: '200', x2: '1000', r1: '78.71', r2: '79.12', t1: '10', t2: '10', y0: '0.42', y180: '0.32',
         pm: '137.82', pmf: '20', pr: '400', ph: '2500', pT: '2.5871', pTf: '1.9427', uT: '2', ur: '0.5', uh: '2', um: '0.05', req: '1',

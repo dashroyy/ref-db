@@ -2,7 +2,7 @@
 // The reading list: find a source by subject, page or keyword, see why it is worth your time, where to get it and the
 // pages of this site that cite it (found in the page text at build time); and reading paths that put a few sources in
 // order for one kind of work. Logic and data in src/lib/reading.ts (unit-tested); UI only here.
-import { SOURCES, CATS, KINDS, PATHS, citation, citedBy, type Doc } from '../lib/reading';
+import { SOURCES, CATS, KINDS, PATHS, citation, citationToCopy, citedBy, type Doc } from '../lib/reading';
 
 const raw = import.meta.glob('../content/docs/**/*.mdx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const docs: Doc[] = Object.entries(raw)
@@ -12,7 +12,7 @@ const docs: Doc[] = Object.entries(raw)
     return { path, title, text };
   })
   .filter((d) => d.path !== 'fundamentals/reading');
-const DATA = SOURCES.map((s) => ({ ...s, cite: citation(s), pages: citedBy(s, docs) }));
+const DATA = SOURCES.map((s) => ({ ...s, cite: citation(s), citeCopy: citationToCopy(s), pages: citedBy(s, docs) }));
 const PAGES = [...new Map(DATA.flatMap((s) => s.pages).map((p) => [p.path, p])).values()].sort((a, b) => a.title.localeCompare(b.title));
 ---
 
@@ -110,7 +110,7 @@ const PAGES = [...new Map(DATA.flatMap((s) => s.pages).map((p) => [p.path, p])).
 </style>
 
 <script>
-  type Src = { id: string; cat: string; kind: string; title: string; who: string; pub: string; free: boolean; start?: boolean; get: string; url?: string; what: string; why: string; cite: string; pages: { path: string; title: string }[] };
+  type Src = { id: string; cat: string; kind: string; title: string; who: string; pub: string; free: boolean; start?: boolean; get: string; url?: string; what: string; why: string; cite: string; citeCopy: string; pages: { path: string; title: string }[] };
   type Path = { key: string; name: string; d: string; ids: string[] };
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const href = (p: string) => `../../${p ? `${p}/` : ''}`;
@@ -186,7 +186,7 @@ const PAGES = [...new Map(DATA.flatMap((s) => s.pages).map((p) => [p.path, p])).
       shown = p.ids.map((id) => DATA.find((s) => s.id === id)!).filter(Boolean);
       $('[data-path]').innerHTML = shown.map((s) => `<li class="${s.free ? 'free' : ''}"><div class="rd-card ${s.free ? 'free' : ''}"><h4>${esc(s.title)}</h4><p class="w">${esc(s.who)}${s.pub ? ` · ${esc(pubText(s.pub))}` : ''}</p><p class="b">${badges(s)}</p><p class="y"><b>Why read it</b>${esc(s.why)}</p><p class="a"><b>Where to get it</b>${esc(s.get)}${s.url ? ` <a href="${esc(s.url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}</p></div></li>`).join('');
       const nf = shown.filter((s) => s.free).length;
-      $('[data-notes]').innerHTML = `<li>${shown.length} sources in the order to read them. ${nf} of them are free. <b>Copy the list</b> gives them as a numbered reference list.</li>`;
+      $('[data-notes]').innerHTML = `<li>${shown.length} sources in the order to read them. ${nf} of them are free. <b>Copy the list</b> gives them as a numbered reference list, with the address of each free source that has one.</li>`;
     }
 
     const run = () => (mode === 'find' ? runFind() : runPaths());
@@ -209,13 +209,13 @@ const PAGES = [...new Map(DATA.flatMap((s) => s.pages).map((p) => [p.path, p])).
       const cite = t.closest<HTMLButtonElement>('[data-cite]');
       if (cite) {
         const s = DATA.find((x) => x.id === cite.dataset.cite);
-        try { await navigator.clipboard.writeText(s ? s.cite : ''); cite.textContent = 'Copied'; } catch { cite.textContent = 'Copy failed'; }
+        try { await navigator.clipboard.writeText(s ? s.citeCopy : ''); cite.textContent = 'Copied'; } catch { cite.textContent = 'Copy failed'; }
         window.setTimeout(() => (cite.textContent = 'Copy reference'), 1500);
       }
     });
     $('[data-copy]').addEventListener('click', async (ev) => {
       const btn = ev.currentTarget as HTMLButtonElement, label = btn.textContent;
-      const text = shown.map((s, k) => `${k + 1}. ${s.cite}`).join('\n');
+      const text = shown.map((s, k) => `${k + 1}. ${s.citeCopy}`).join('\n');
       try { await navigator.clipboard.writeText(text); btn.textContent = `Copied ${shown.length}`; } catch { btn.textContent = 'Copy failed'; }
       window.setTimeout(() => (btn.textContent = label), 1500);
     });

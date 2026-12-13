@@ -39,18 +39,23 @@ export function tieWeight(s: number[][], w: number[], c: number, a: number, b: n
   return wc >= 0 ? wc : null;
 }
 
-/** For each criterion, the weight that makes the runner-up tie with the leader. */
+/**
+ * For each criterion, the weight that makes the runner-up tie with the leader. `change` is the fractional change of the
+ * weight; it is null when there is no tie, or when the weight is now zero (a fraction of zero has no meaning: use `tie.at`).
+ */
 export function sensitivity(s: number[][], w: number[]) {
   const r = ranking(totals(s, w)), lead = r[0];
   return w.map((wc, c) => {
+    // with no weight on the other criteria, the totals at a weight of zero are 0/0: that is not a tie
+    const others = w.reduce((acc, wk, k) => (k === c ? acc : acc + wk), 0);
     // the first option to catch the leader as this weight moves away from its value
     let best: { other: number; at: number } | null = null;
     for (const o of r.slice(1)) {
       const at = tieWeight(s, w, c, lead, o);
-      if (at === null) continue;
+      if (at === null || (others === 0 && at === 0)) continue;
       if (!best || Math.abs(at - wc) < Math.abs(best.at - wc)) best = { other: o, at };
     }
-    return { c, w: wc, tie: best, change: best ? best.at / wc - 1 : null };
+    return { c, w: wc, tie: best, change: best && wc > 0 ? best.at / wc - 1 : null };
   });
 }
 

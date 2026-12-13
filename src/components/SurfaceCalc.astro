@@ -44,14 +44,15 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
           <label>Function<select name="s_fn">
             {FUNCTIONS.map((f, i) => <option value={f.key} selected={i === 0}>{f.name}</option>)}
           </select></label>
-          <label>Drawing limit, Ra max (µm)<input name="s_lim" type="number" min="0" step="any" placeholder="your requirement" autocomplete="off" /></label>
+          <label>Parameter<select name="s_par"><option value="Ra" selected>Ra, upper limit</option><option value="Rz">Rz, upper limit</option><option value="Rmr">Rmr(c), lower limit</option></select></label>
+          <label>Drawing limit, <span data-par-lim>Ra max (µm)</span><input name="s_lim" type="number" min="0" step="any" placeholder="your requirement" autocomplete="off" /></label>
           <label>Comparison rule<select name="s_rule"><option value="16%">16% rule</option><option value="max">Max rule</option></select></label>
           <label>Process for the callout<select name="s_proc">
             <option value="">(not stated)</option>
             {PROCESSES.map((p) => <option value={p.key} selected={p.key === 'turn'}>{p.name}</option>)}
           </select></label>
         </div>
-        <label>Measured Ra values (µm)<textarea name="s_vals" rows="3" spellcheck="false">{READINGS}</textarea></label>
+        <label>Measured <span data-par-vals>Ra values (µm)</span><textarea name="s_vals" rows="3" spellcheck="false">{READINGS}</textarea></label>
         <p class="hint">Measure in the direction that crosses the lay, at the positions that the inspection plan gives. Typical ranges below are screening guidance. The seal maker, the bearing maker or your programme sets the real limit.</p>
       </fieldset>
 
@@ -78,8 +79,9 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
   </div>
   <div class="calc-foot">
     Gaussian profile filter (ISO 16610-21) with a kernel to ±λc. Parameters to the ISO 4287 definitions, Rz as the mean of
-    five sampling lengths. Cutoff table and the 16% rule from ISO 4288. Simulated profiles, not measurements. Smoothing
-    loss after DIN 7190-1.
+    five sampling lengths. Cutoff tables for non-periodic and periodic profiles, and the 16% rule sequence, from ISO 4288.
+    The requirement takes Ra or Rz as an upper limit and Rmr(c) as a lower limit. Simulated profiles, not measurements.
+    Smoothing loss after DIN 7190-1.
   </div>
 </div>
 
@@ -96,7 +98,7 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
 </style>
 
 <script>
-  import { makeProfile, gaussianFilter, roughnessParams, materialRatio, turnedRoughness, feedForRa, cutoffFor, acceptance, smoothingLoss, processesFor, parseValues, FUNCTIONS, PROCESSES } from '../lib/surface';
+  import { makeProfile, gaussianFilter, roughnessParams, materialRatio, turnedRoughness, feedForRa, cutoffFor, cutoffForRSm, acceptance, smoothingLoss, processesFor, parseValues, FUNCTIONS, PROCESSES } from '../lib/surface';
   import { wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -132,13 +134,18 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
       const dx = lc / 1600;
       const z = makeProfile({ kind, length: 7 * lc, dx, feed: fd, nose: nr, rq: 1.25 * ra0, corr: kind === 'blasted' ? 0.03 : 0.01, plateau: 0.3, wavAmp: wa, wavLen: wl, seed: 3 });
       const flt = gaussianFilter(z, dx, lc), p = roughnessParams(flt.roughness, dx, lc), mr = materialRatio(flt.roughness, (cPct / 100) * p.Rz);
-      const rec = cutoffFor(p.Ra);
+      // ISO 4288: a turned profile is periodic, so its cutoff comes from RSm (about the feed), Table 3; the Ra table is for
+      // non-periodic profiles. Either value is accepted for a turned profile.
+      const rec = cutoffFor(p.Ra), recP = turned ? cutoffForRSm(fd) : NaN;
+      const good = [...new Set([rec, recP].filter(Number.isFinite))].sort((a, b) => a - b), lcLo = Math.min(...good), lcHi = Math.max(...good), lcOk = good.includes(lc);
       rows.push(
         { dt: '<span class="nc">Ra</span>', dd: `${g3(p.Ra)} µm <small>Rq ${g3(p.Rq)} µm · over ${p.segments} sampling lengths</small>`, primary: true },
         { dt: '<span class="nc">Rz</span>', dd: `${g3(p.Rz)} µm <small>Rt ${g3(p.Rt)} µm · Rp ${g3(p.Rp)} · Rv ${g3(p.Rv)} · Rz/Ra ${f(p.Rz / p.Ra, 1)}</small>` },
         { dt: 'Shape', dd: `Rsk ${f(p.Rsk, 2)} <small>Rku ${f(p.Rku, 2)} · ${p.Rsk < -0.4 ? 'plateaus with deep valleys: good bearing' : p.Rsk > 0.4 ? 'sharp peaks' : 'approximately symmetric'}</small>` },
         { dt: `<span class="nc">Rmr</span> at <span class="nc">c</span> = ${f(cPct, 0)}% of <span class="nc">Rz</span>`, dd: `${f(100 * mr, 0)}% <small>c = ${g3((cPct / 100) * p.Rz)} µm below the highest peak</small>` },
-        { dt: 'Cutoff for this <span class="nc">Ra</span>', dd: `${rec} mm <small>ISO 4288, non-periodic profile${rec !== lc ? ` · you selected ${lc} mm` : ''}</small>`, cls: rec === lc ? 'ok' : 'warn' },
+        Number.isFinite(recP)
+          ? { dt: 'Cutoff for this profile', dd: `${recP} mm <small>ISO 4288, periodic profile, RSm = feed ${fd} mm · ${rec} mm from the non-periodic Ra table${lcOk ? '' : ` · you selected ${lc} mm`}</small>`, cls: lcOk ? 'ok' : 'warn' }
+          : { dt: 'Cutoff for this <span class="nc">Ra</span>', dd: `${rec} mm <small>ISO 4288, non-periodic profile${rec !== lc ? ` · you selected ${lc} mm` : ''}</small>`, cls: rec === lc ? 'ok' : 'warn' },
       );
       if (turned) {
         const th = turnedRoughness(fd, nr);
@@ -146,8 +153,8 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
         notes.push(['', 'The kinematic value is the best that the tool geometry can give. Tool wear, vibration and built-up edge make real surfaces rougher, usually by 1.5 to 3 times at fine feeds.']);
         if (fd * 2 > lc) notes.push(['warn', 'The feed marks are longer than half the cutoff: the filter removes part of the roughness. Use a longer cutoff for a periodic profile with this spacing.']);
       }
-      if (rec !== lc && wa > 0 && lc > rec) notes.push(['warn', `With a ${lc} mm cutoff, part of the waviness is counted as roughness, and Ra is too high. For Ra near ${g3(p.Ra)} µm, ISO 4288 uses ${rec} mm.`]);
-      if (rec !== lc && lc < rec) notes.push(['warn', `A ${lc} mm cutoff is too short for this roughness: the filter removes some of it, and Ra is too low.`]);
+      if (!lcOk && wa > 0 && lc > lcHi) notes.push(['warn', `With a ${lc} mm cutoff, part of the waviness is counted as roughness, and Ra is too high. For this profile, ISO 4288 uses ${good.join(' or ')} mm.`]);
+      if (!lcOk && lc < lcLo) notes.push(['warn', `A ${lc} mm cutoff is too short for this roughness: the filter removes some of it, and Ra is too low.`]);
       if (kind === 'honed') notes.push(['', 'Plateau honing cuts the peaks and keeps the valleys for oil or grease. The material ratio near the top is high for the same Ra. Specify it with Rmr, or with Rpk, Rk and Rvk (ISO 13565-2).']);
       notes.push(['', 'Ra does not show the shape. Two surfaces with the same Ra can seal or wear very differently. Add Rz, Rmr or Rsk where the function depends on the peaks.']);
       return () => {
@@ -180,23 +187,33 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
     function runSpec(rows: Row[], notes: [string, string][]) {
       const fn = FUNCTIONS.find((x) => x.key === field('s_fn').value)!, lim = num('s_lim'), rule = field('s_rule').value as '16%' | 'max';
       const vals = parseValues(field('s_vals').value), proc = PROCESSES.find((x) => x.key === field('s_proc').value);
-      rows.push({ dt: 'Typical finish', dd: `Ra ${fn.ra[0]} to ${fn.ra[1]} µm <small>${fn.note}</small>`, primary: true });
-      const target = lim > 0 ? lim : fn.ra[1];
+      // Ra and Rz are upper limits in µm; Rmr(c) is a lower limit in % (ISO 4288 counts the values below it)
+      const par = field('s_par').value as 'Ra' | 'Rz' | 'Rmr', lower = par === 'Rmr', unit = lower ? '%' : 'µm', side = lower ? 'below' : 'above';
+      root.querySelector('[data-par-lim]')!.textContent = lower ? 'Rmr(c) min (%)' : `${par} max (µm)`;
+      root.querySelector('[data-par-vals]')!.textContent = `${par} values (${unit})`;
+      rows.push({ dt: 'Typical finish', dd: `Ra ${fn.ra[0]} to ${fn.ra[1]} µm <small>${fn.note}${par === 'Rz' ? ' Rz is approximately 4 to 7 × Ra on machined surfaces, with no exact conversion.' : ''}</small>`, primary: true });
+      const target = par === 'Ra' && lim > 0 ? lim : fn.ra[1];
       const pf = processesFor(target), usual = pf.filter((x) => x.fit === 'usual').map((x) => x.name), poss = pf.filter((x) => x.fit === 'possible').map((x) => x.name);
       rows.push({ dt: `Processes for <span class="nc">Ra</span> ${num2(target)}`, dd: `<small><b>usually:</b> ${usual.join(', ') || 'none'}${poss.length ? `<br><b>with care:</b> ${poss.join(', ')}` : ''}</small>` });
-      if (lim > 0) {
+      if (lower && lim > 100) {
+        notes.push(['bad', 'Rmr is a percentage: enter a Drawing limit of 100 or less.']);
+        rows.push({ dt: 'Acceptance', dd: '—' }, { dt: 'Callout', dd: '—' });
+      } else if (lim > 0) {
         if (vals.length) {
-          const a = acceptance(vals, lim, rule);
-          rows.push({ dt: `Acceptance, ${rule} rule`, dd: `${a.pass ? 'accept' : 'reject'} <small>${a.reason} · largest ${g3(Math.max(...vals))} µm, mean ${g3(vals.reduce((s, v) => s + v, 0) / vals.length)} µm</small>`, cls: a.pass ? 'ok' : 'bad' });
-          const other = acceptance(vals, lim, rule === 'max' ? '16%' : 'max');
-          if (other.pass !== a.pass) notes.push(['warn', `The same values ${other.pass ? 'pass' : 'fail'} under the ${rule === 'max' ? '16%' : 'max'} rule. The rule decides the result. Write it on the drawing.`]);
+          const a = acceptance(vals, lim, rule, lower), mean = vals.reduce((s, v) => s + v, 0) / vals.length;
+          const worst = lower ? `smallest ${g3(Math.min(...vals))}` : `largest ${g3(Math.max(...vals))}`;
+          rows.push({ dt: `Acceptance, ${rule} rule`, dd: `${a.pending ? 'more readings' : a.pass ? 'accept' : 'reject'} <small>${a.reason} · ${worst} ${unit}, mean ${g3(mean)} ${unit}</small>`, cls: a.pending ? 'warn' : a.pass ? 'ok' : 'bad' });
+          const other = acceptance(vals, lim, rule === 'max' ? '16%' : 'max', lower);
+          if (!a.pending && !other.pending && other.pass !== a.pass) notes.push(['warn', `The same values ${other.pass ? 'pass' : 'fail'} under the ${rule === 'max' ? '16%' : 'max'} rule. The rule decides the result. Write it on the drawing.`]);
         } else rows.push({ dt: 'Acceptance', dd: '<small>Enter the measured values.</small>' });
-        if (lim > fn.ra[1]) notes.push(['warn', `The limit is rougher than the typical upper value for this function (Ra ${fn.ra[1]} µm).`]);
-        if (lim < fn.ra[0]) notes.push(['', `The limit is finer than the typical range. It costs more, and for seals a very smooth face can let the ring slide.`]);
-        const call = [proc ? DONE[proc.key] : '', `Ra${rule === 'max' ? ' max' : ''} ${num2(lim)}`, fn.lay ? `lay ${fn.lay}` : ''].filter(Boolean);
-        rows.push({ dt: 'Callout', dd: `<code>MRR ${call.join(' · ')}</code> <small>${fn.lay ? `lay ${LAY[fn.lay] ?? fn.lay}` : 'no lay requirement'}; add the cutoff ${cutoffFor(lim)} mm if the standard on the drawing does not set it</small>` });
+        if (par === 'Ra' && lim > fn.ra[1]) notes.push(['warn', `The limit is rougher than the typical upper value for this function (Ra ${fn.ra[1]} µm).`]);
+        if (par === 'Ra' && lim < fn.ra[0]) notes.push(['', `The limit is finer than the typical range. It costs more, and for seals a very smooth face can let the ring slide.`]);
+        const spec = lower ? `L Rmr(c) ${num2(lim)}%` : `${par}${rule === 'max' ? ' max' : ''} ${num2(lim)}`;
+        const call = [proc ? DONE[proc.key] : '', spec, fn.lay ? `lay ${fn.lay}` : ''].filter(Boolean);
+        const tail = lower ? 'write the cut depth c and its reference level in place of (c), in the form of the standard on the drawing' : `add the cutoff ${cutoffFor(lim, par as 'Ra' | 'Rz')} mm if the standard on the drawing does not set it`;
+        rows.push({ dt: 'Callout', dd: `<code>MRR ${call.join(' · ')}</code> <small>${fn.lay ? `lay ${LAY[fn.lay] ?? fn.lay}` : 'no lay requirement'}; ${tail}</small>` });
       } else rows.push({ dt: 'Acceptance', dd: '<small>Enter the drawing limit: your requirement, from the seal maker, the bearing maker or your programme. Or push “Load worked example”.</small>' });
-      notes.push(['', 'The 16% rule accepts a surface if no more than 16% of the measured values are above the limit (ISO 4288 gives the sequence of measurements). The max rule accepts no value above the limit. Check which default the standard on your drawing uses, because ISO 21920 changed some defaults of ISO 1302 and ISO 4288.']);
+      notes.push(['', `The 16% rule follows the ISO 4288 sequence. A first value at or below 70% of an upper limit accepts. Three values inside the limit accept. Otherwise take twelve values: not more than two can be ${side} the limit. The max rule accepts no value ${side} the limit. Check which default the standard on your drawing uses, because ISO 21920 changed some defaults of ISO 1302 and ISO 4288.`]);
       return () => {
         svg.replaceChildren();
         const W = size(), H = 252, Lx = 128, R = 12, T = 22, B = 32, list = PROCESSES.slice().sort((a, b) => a.ra[1] - b.ra[1]);
@@ -286,7 +303,7 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
     wireWorkedExample({
       root, onLoad: run, factorFields: ['s_lim'],
       note: 'Worked-example limit loaded: Ra 0.4 µm for the nozzle seal bore',
-      values: { s_lim: '0.4', s_fn: 'sealGas' },
+      values: { s_lim: '0.4', s_fn: 'sealGas', s_par: 'Ra', s_rule: 'max', s_proc: 'turn' },
     });
     let timer = 0;
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 200); });

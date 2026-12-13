@@ -60,6 +60,11 @@ test('worked example: the synthetic bore study is repeatable and marginal', () =
   const text = d.map((o, i) => o.map((t) => `${'ABC'[i]}: ${t.join(' ')}`).join('\n')).join('\n');
   assert.deepEqual(parseStudy(text).data, d);
   assert.deepEqual(parseStudy(text).labels, ['A', 'B', 'C']);
+  // operator letters with a trial number: "A1:", "A2:" (and "B1 …" with a space) are the trials of operator A and B
+  const numbered = d.map((o, i) => o.map((t, k) => `${'ABC'[i]}${k + 1}${i === 1 ? '' : ':'} ${t.join(' ')}`).join('\n')).join('\n');
+  assert.deepEqual(parseStudy(numbered).labels, ['A', 'B', 'C']); assert.deepEqual(parseStudy(numbered).data, d);
+  assert.deepEqual(parseStudy('A1: 1 2 3\nA2: 1 2 3\nB1: 2 3 4\nB2: 2 3 4').labels, ['A', 'B']);
+  assert.deepEqual(parseStudy('a: 31 33').data, [[[31, 33]]], 'a plain operator letter still reads');
 });
 
 test('limit gauges sit inside the work tolerance', () => {
@@ -71,4 +76,7 @@ test('limit gauges sit inside the work tolerance', () => {
   close(s.sure.lo, -136, 1e-9); close(s.sure.hi, -106, 1e-9);
   const p = functionalPin(8.0, 0.2, 0.01);
   close(p.lo, 7.8, 1e-12); close(p.hi, 7.81, 1e-12);
+  // the GaugeCalc basis, as Datums & position (ASME Y14.43): 10% of (size tolerance 0.2 + position 0.5) = 0.07
+  const q = functionalPin(11.0, 0.5, 0.1 * (11.2 - 11.0 + 0.5));
+  close(q.lo, 10.5, 1e-12); close(q.hi, 10.57, 1e-12);
 });

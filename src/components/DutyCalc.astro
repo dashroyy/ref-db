@@ -49,6 +49,7 @@ const EVENTS = [
           <label>S–N slope m<input name="rm" type="number" min="1" max="30" step="any" value="3" /></label>
         </div>
         <p class="hint">Any unit: pressure, stress, strain or temperature. Separate the values with commas, spaces or new lines.</p>
+        <button type="button" class="chip" data-copy-rf>Copy rainflow table</button>
       </fieldset>
 
       <fieldset data-panel="drop" hidden>
@@ -75,7 +76,8 @@ const EVENTS = [
   </div>
   <div class="calc-foot">
     Screening only: Miner's rule with one S–N slope and no endurance limit, rainflow counting without mean-stress
-    correction, and a half-sine shock pulse on a rigid body. The governing values come from your environment
+    correction (the rainflow table gives the mean of each cycle, so that you can apply one), and a half-sine shock pulse
+    on a rigid body. The governing values come from your environment
     specification and your fatigue and handling analyses.
   </div>
 </div>
@@ -90,10 +92,14 @@ const EVENTS = [
   .dutycalc .evgrid input { width: 100%; min-width: 0; }
   .dutycalc .evname { font-size: var(--sl-text-sm); }
   .dutycalc textarea { width: 100%; font-family: var(--sl-font-mono, monospace); font-size: var(--sl-text-sm); }
+  .dutycalc [data-copy-rf] { margin-top: 0.5rem !important; }
+  .dutycalc .rf-table { display: table; width: auto; border-collapse: collapse; margin: 0.2rem 0 0 !important; font: var(--sl-text-xs)/1.4 var(--sl-font-mono, monospace); }
+  .dutycalc .rf-table th, .dutycalc .rf-table td { border: 0; padding: 0.05rem 0.9rem 0.05rem 0; text-align: right; background: none; }
+  .dutycalc .rf-table th { color: var(--rd-muted); font-weight: 400; }
 </style>
 
 <script>
-  import { lifeCycle, rainflow, histogram, equivalent, reversals, parseSeries, drop, tauFor } from '../lib/duty';
+  import { lifeCycle, rainflow, rainflowTable, rainflowTsv, histogram, equivalent, reversals, parseSeries, drop, tauFor, type Cycle } from '../lib/duty';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -155,14 +161,23 @@ const EVENTS = [
     }
 
     // ---- rainflow ----
+    let lastTable: Cycle[] = [];
     function runRf(rows: Row[], notes: [string, string][]) {
+      lastTable = [];
       const x = parseSeries(field('hs').value), ref = num('rr'), m = num('rm');
-      if (x.length < 2 || !(ref > 0 && m >= 1)) { notes.push(['bad', 'Enter at least two values, a reference range and an S–N slope of 1 or more.']); return null; }
-      const c = rainflow(x), span = Math.max(...x) - Math.min(...x), h = histogram(c, Math.max(span, 1e-9) / 1000);
+      if (x.length < 2 || !(ref > 0 && m >= 1)) { rows.push({ dt: 'Equivalent cycles', dd: '—', primary: true }); notes.push(['bad', 'Enter at least two values, a reference range and an S–N slope of 1 or more.']); return null; }
+      const c = rainflow(x);
+      // a flat history has no reversal, so there is nothing to count
+      if (!c.length) { rows.push({ dt: 'Equivalent cycles', dd: '—', primary: true }); notes.push(['bad', 'The history has no load reversal. Enter values that change.']); return null; }
+      const span = Math.max(...x) - Math.min(...x), h = histogram(c, Math.max(span, 1e-9) / 1000);
       const n = c.reduce((a, k) => a + k.count, 0), eq = equivalent(c, ref, m);
       rows.push({ dt: 'Equivalent cycles', dd: `${sig(eq)} <small>at a range of ${sig(ref)}, slope ${f(m, 1)}</small>`, primary: true });
       rows.push({ dt: 'Cycles counted', dd: `${f(n, 1)} <small>${c.filter((k) => k.count === 0.5).length} half cycles · ${reversals(x).length} reversals</small>` });
       rows.push({ dt: 'Largest range', dd: `${sig(h[0].range)} <small>${f(h[0].count, 1)} cycles</small>` });
+      // range, mean and count of each group: the input to a mean-stress correction
+      lastTable = rainflowTable(c, 10 ** (Math.floor(Math.log10(Math.max(span, 1e-9))) - 3));
+      const shown = lastTable.slice(0, 12);
+      rows.push({ dt: 'Rainflow table', dd: `<table class="rf-table"><thead><tr><th>Range</th><th>Mean</th><th>Cycles</th></tr></thead><tbody>${shown.map((k) => `<tr><td>${sig(k.range)}</td><td>${sig(k.mean)}</td><td>${f(k.count, k.count % 1 ? 1 : 0)}</td></tr>`).join('')}</tbody></table>${lastTable.length > shown.length ? `<small>${lastTable.length - shown.length} more rows: copy the table to see all of them</small>` : ''}` });
       const small = c.filter((k) => k.range < 0.2 * ref).reduce((a, k) => a + k.count * (k.range / ref) ** m, 0);
       notes.push(['', `Ranges below 20% of the reference give ${f((small / eq) * 100, 1)}% of the damage. The largest cycles control it; an extra small cycle hardly matters, an extra large one does.`]);
       notes.push(['', 'Rainflow counts the closed loops of the stress–strain response. The largest cycle runs from the lowest to the highest value in the history, even if they are far apart in time.']);
@@ -209,8 +224,8 @@ const EVENTS = [
         const gMax = Math.max(d.g, gl || 0) * 1.15;
         const X = (ms: number) => L + (ms / tMax) * (W - L - R), Y = (g: number) => H - B - (g / gMax) * (H - T - B);
         const sx = nice(tMax), sy = nice(gMax);
-        for (let t = 0; t <= tMax + 1e-9; t += sx) { el('line', { x1: X(t), x2: X(t), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(t), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+t.toFixed(1))); }
-        for (let g = 0; g <= gMax; g += sy) { el('line', { x1: L, x2: W - R, y1: Y(g), y2: Y(g), stroke: 'var(--rd-line)' }); if (Y(g) < H - B - 6) el('text', { x: L - 4, y: Y(g) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+g.toFixed(1))); }
+        for (let t = 0, _k = 0; (t <= tMax + 1e-9) && _k < 2000; t += sx, _k++) { el('line', { x1: X(t), x2: X(t), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(t), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+t.toFixed(1))); }
+        for (let g = 0, _k = 0; (g <= gMax) && _k < 2000; g += sy, _k++) { el('line', { x1: L, x2: W - R, y1: Y(g), y2: Y(g), stroke: 'var(--rd-line)' }); if (Y(g) < H - B - 6) el('text', { x: L - 4, y: Y(g) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+g.toFixed(1))); }
         const pulse = (tt: number, A: number, c: string, w: number, dash = '') => line(Array.from({ length: 41 }, (_, k): [number, number] => { const t = (tt * k) / 40; return [X(t * 1000), Y(A * Math.sin((Math.PI * t) / tt))]; }), c, w, dash);
         pulse(tau, d.g, 'var(--rd-accent)', 2.4);
         if (Number.isFinite(t2)) { pulse(t2, gl!, 'var(--rd-ok)', 1.8, '5 3'); line([[L, Y(gl!)], [W - R, Y(gl!)]], 'var(--rd-ok)', 1, '2 3'); txt(W - R - 4, Y(gl!) - 5, 'allowed', 'var(--rd-ok)', 'end'); }
@@ -218,6 +233,13 @@ const EVENTS = [
         el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'acceleration, g');
       };
     }
+
+    root.querySelector<HTMLButtonElement>('[data-copy-rf]')!.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement, label = btn.textContent;
+      if (!lastTable.length) { btn.textContent = 'No table: correct the inputs'; setTimeout(() => (btn.textContent = label), 2500); return; }
+      try { await navigator.clipboard.writeText(rainflowTsv(lastTable)); btn.textContent = 'Copied'; } catch { btn.textContent = 'The browser blocked the copy'; }
+      setTimeout(() => (btn.textContent = label), 2500);
+    });
 
     const RUN: Record<string, typeof runLife> = { life: runLife, rf: runRf, drop: runDrop };
     const CAPS: Record<string, string> = {

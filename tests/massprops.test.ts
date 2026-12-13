@@ -110,3 +110,20 @@ test('measurement: two supports, the reversal, and the pendulums', () => {
   const dI = filarMotor({ ...run, T: run.T + 1e-6 }).I - f.I;
   close(f.terms.T, (dI / 1e-6) * run.uT, 1e-6, 'the period term');
 });
+
+// The CG y column of the calculator: part offsets combine with the bore offset by moments. By hand at web burnout:
+// the motor is 26.61 + 0.833 = 27.44 kg at −2.264 mm (−62.13 kg·mm); a 50 kg payload at −0.5 mm adds −25 kg·mm, so the
+// vehicle (77.44 kg) is at −87.13/77.44 = −1.125 mm: over the 1.0 mm limit of the example. Offset on the other side, the
+// payload takes −0.802 mm to (−62.13 + 25)/77.44 = −0.479 mm.
+test('part offsets combine with the bore offset: a payload 0.5 mm off the axis on the sliver side', () => {
+  const same = throughBurn(INERT, GRAIN, { payload: [{ ...PAYLOAD[0], y: -0.5 }] });
+  const other = throughBurn(INERT, GRAIN, { payload: [{ ...PAYLOAD[0], y: 0.5 }] });
+  const mW = same.webOut.motor.m, yW = same.webOut.motor.y;
+  close(same.webOut.vehicle!.y, (mW * yW - 25) / (mW + 50), 1e-9, 'moments');
+  close(same.webOut.vehicle!.y, -1.125, 0.002);
+  close(other.webOut.vehicle!.y, -0.479, 0.002);
+  // a large bore offset puts the peak in the sliver, after the web burns through (the calculator now says so)
+  const big = throughBurn(INERT, { ...GRAIN, e: 20 }, { payload: PAYLOAD });
+  assert.ok(big.peak.y > big.web && big.peak.burned > big.webOut.burned);
+  close(big.peak.burned * 100, 77.1, 0.1); close(big.webOut.burned * 100, 72.0, 0.1);
+});

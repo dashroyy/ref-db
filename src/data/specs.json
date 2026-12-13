@@ -337,7 +337,7 @@
           "note": "Used for weight reduction on tank walls; state the etch allowance."
         }
       ],
-      "callout": "MATERIAL: EN AW-2219-T87 PLATE TO ASTM B209\nWELD:     PER [WPS] TO BS EN ISO 15614-2. QUALITY LEVEL B TO BS EN ISO 10042\nNDT:      100% RT OF WELDS TO BS EN ISO 17636. PT TO BS EN ISO 3452 LEVEL 3\nNOTE:     PROOF TEST PER [TEST SPEC]. DIMENSIONS APPLY AT 20 °C.",
+      "callout": "MATERIAL: EN AW-2219-T87 PLATE TO ASTM B209\nWELD:     PER [WPS] TO BS EN ISO 15614-2. QUALITY LEVEL B TO BS EN ISO 10042\nNDT:      100% RT OF WELDS TO BS EN ISO 17636. PT TO BS EN ISO 3452, SENSITIVITY LEVEL [PER NDT SPEC]\nNOTE:     PROOF TEST PER [TEST SPEC]. DIMENSIONS APPLY AT 20 °C.",
       "tips": [
         "2219 is the go-to when you need a weldable aluminium that also works cryogenically: it keeps toughness where 6082 and 7075 can't go.",
         "Weld strength is well below parent strength; design the joint, don't assume parent properties across it.",
@@ -427,7 +427,7 @@
           "note": "Anti-galling on threads and sliding faces."
         }
       ],
-      "callout": "MATERIAL: Ti-6Al-4V BAR TO AMS 4928, MILL ANNEALED\nNDT:      PT TO BS EN ISO 3452, SENSITIVITY LEVEL 3\nNOTE:     ALPHA CASE TO BE REMOVED FROM ALL SURFACES AFTER HOT FORMING\n          ANTI-SEIZE ON ALL THREADS PER [SPEC] (TITANIUM GALLS)\n          DIMENSIONS APPLY AFTER TREATMENT",
+      "callout": "MATERIAL: Ti-6Al-4V BAR TO AMS 4928, MILL ANNEALED\nNDT:      PT TO BS EN ISO 3452, SENSITIVITY LEVEL [PER NDT SPEC]\nNOTE:     ALPHA CASE TO BE REMOVED FROM ALL SURFACES AFTER HOT FORMING\n          ANTI-SEIZE ON ALL THREADS PER [SPEC] (TITANIUM GALLS)\n          DIMENSIONS APPLY AFTER TREATMENT",
       "tips": [
         "Titanium galls against itself and against stainless. Never run Ti on Ti unlubricated: specify anti-seize or a dry film lubricant on threads and sliding faces.",
         "Alpha case (a hard, brittle oxygen-enriched surface layer) forms during hot working. It must be removed by chemical milling or machining, and the drawing should say so.",
@@ -682,7 +682,7 @@
           "note": "Where the service temperature justifies it."
         }
       ],
-      "callout": "MATERIAL: INCONEL 718 BAR TO AMS 5662 (SOLUTION TREATED AND AGED)\nNDT:      PT TO BS EN ISO 3452 LEVEL 3; UT TO AMS-STD-2154 CLASS A\nNOTE:     ANTI-SEIZE ON ALL THREADS PER [SPEC]\n          MACHINE WITH RIGID SETUP. SEE PROCESS SHEET\n          DIMENSIONS APPLY AFTER HEAT TREATMENT",
+      "callout": "MATERIAL: INCONEL 718 BAR TO AMS 5662 (SOLUTION TREATED AND AGED)\nNDT:      PT TO BS EN ISO 3452, SENSITIVITY LEVEL [PER NDT SPEC]; UT TO AMS-STD-2154 CLASS A\nNOTE:     ANTI-SEIZE ON ALL THREADS PER [SPEC]\n          MACHINE WITH RIGID SETUP. SEE PROCESS SHEET\n          DIMENSIONS APPLY AFTER HEAT TREATMENT",
       "tips": [
         "718 is one of the hardest common alloys to machine: low surface speed, heavy positive feed, rigid setup, sharp carbide, and never let the tool rub (it work-hardens instantly).",
         "Budget the cycle time honestly. A part that takes 45 minutes in 17-4PH can take several hours in 718, and that dominates the cost, not the £/kg.",
@@ -759,7 +759,7 @@
           "note": "Fatigue-critical areas."
         }
       ],
-      "callout": "MATERIAL: 15CDV6 BAR TO AIR 9160C, QUENCHED AND TEMPERED\n          UTS 980 MPa MIN\nWELD:     PER [WPS] TO BS EN ISO 15614-1. NO POST-WELD HEAT TREATMENT REQUIRED\nNDT:      100% MPI TO BS EN ISO 9934 + PT TO BS EN ISO 3452 LEVEL 3\nFINISH:   ZINC-NICKEL TO BS EN ISO 19598 + EPOXY PRIMER\nNOTE:     BAKE FOR HYDROGEN EMBRITTLEMENT RELIEF WITHIN 4 HRS OF PLATING\n          PER BS EN ISO 4042 (200 °C, 8 HRS MIN)",
+      "callout": "MATERIAL: 15CDV6 BAR TO AIR 9160C, QUENCHED AND TEMPERED\n          UTS 980 MPa MIN\nWELD:     PER [WPS] TO BS EN ISO 15614-1. NO POST-WELD HEAT TREATMENT REQUIRED\nNDT:      100% MPI TO BS EN ISO 9934 + PT TO BS EN ISO 3452, SENSITIVITY LEVEL [PER NDT SPEC]\nFINISH:   ZINC-NICKEL TO BS EN ISO 19598 + EPOXY PRIMER\nNOTE:     BAKE FOR HYDROGEN EMBRITTLEMENT RELIEF WITHIN 4 HRS OF PLATING\n          PER BS EN ISO 4042 (200 °C, 8 HRS MIN)",
       "tips": [
         "The whole reason 15CDV6 exists is that it welds at full strength without post-weld heat treatment. If your design doesn't exploit that, a cheaper steel may do.",
         "Still a high-strength steel: the hydrogen embrittlement bake after plating is mandatory, not advisory. Put the time limit and temperature on the drawing.",

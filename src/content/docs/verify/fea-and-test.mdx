@@ -107,7 +107,8 @@ The **grid convergence index**, $\text{GCI} = 1.25\,|(f_2 - f_1)/f_1|\,/\,(r^p -
 (Roache). The method is valid only with three conditions:
 
 - **Monotonic convergence.** The changes decrease and keep their sign. If they oscillate or increase, refine more, or
-  look for a singularity.
+  look for a singularity. If the two finest meshes give the same result to the digits that you read, the result has
+  converged to those digits, but the method cannot give $p$ or the GCI.
 - **The asymptotic range.** The observed order $p$ is near the theoretical order of the element, and
   $\text{GCI}_{32}/(r^p\,\text{GCI}_{21})$ is near 1. Meshes that are too coarse for the feature give results that
   look precise but are incorrect.

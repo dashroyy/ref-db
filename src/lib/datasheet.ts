@@ -44,9 +44,12 @@ export function galvanicKey(m: { name: string; family: string }) {
   switch (m.family) {
     case 'steel': return 'steel';
     case 'ss': return /\b(410|440|416|420)\b|440c/.test(n) ? 'ss12' : 'ss18';
-    case 'al': return /\b2\d{3}\b/.test(n) ? 'al2' : 'al';
+    // beryllium and AlBeMet sit in the aluminium family of the library, but beryllium is far more anodic (1.85 V)
+    case 'al': return /^beryllium \(|albemet/.test(n) ? 'be' : /\b2\d{3}\b/.test(n) ? 'al2' : 'al';
     case 'ti': return 'ti';
-    case 'ni': return /monel/.test(n) ? 'silver' : 'cu';
+    // the iron-base alloys of the family: A286 is an austenitic stainless (15% Cr), MA956 a ferritic FeCrAl (20% Cr);
+    // Invar and Kovar (Fe-Ni without chromium) are not in the table
+    case 'ni': return /a286|ma956/.test(n) ? 'ss18' : /invar|kovar/.test(n) ? null : /monel/.test(n) ? 'silver' : 'cu';
     case 'mg': return 'mg';
     case 'cu': return /brass|bronze/.test(n) ? 'brass' : 'cu';
     case 'comp': return /carbon|cfrp|graphite/.test(n) ? 'cfrp' : null;
@@ -61,15 +64,19 @@ export function derived(m: Material) {
   const out: Record<string, number | undefined> = {};
   if (has(m.Fty, m.rho)) out.specStrength = (m.Fty! * 1e6) / m.rho! / 1000; // kN·m/kg
   if (has(m.E, m.rho)) out.specStiffness = m.E! / m.rho!; // MJ/kg (MPa per kg/m³ = MJ/kg)
-  if (has(m.Fty, m.Ftu)) out.yieldRatio = m.Fty! / m.Ftu!;
+  const isMetal = m.kind === 'metal';
+  // yield ratio and LEFM crack size mean something only for metals; the shock parameter for metals and ceramics
+  if (isMetal && has(m.Fty, m.Ftu)) out.yieldRatio = m.Fty! / m.Ftu!;
   if (has(m.k, m.rho, m.cp)) out.diffusivity = (m.k! / (m.rho! * m.cp!)) * 1e6; // mm²/s
-  if (has(m.E, m.alpha)) out.thermalStress = m.E! * m.alpha! * 100; // MPa for 100 K fully constrained
-  if (has(m.Fty, m.E, m.alpha)) out.shockR = (m.Fty! * (1 - (m.nu ?? 0.3))) / (m.E! * m.alpha!); // K
-  if (has(m.kic, m.Fty)) {
+  if (has(m.E, m.alpha)) out.thermalStress = m.E! * m.alpha! * 100; // MPa for 100 K, a bar fixed at both ends (uniaxial)
+  // MPa, a plate fixed in its plane: an isotropic plate only, so not for a composite ply or a wound laminate
+  if (m.kind !== 'composite' && has(m.E, m.alpha, m.nu)) out.thermalStressPlate = (m.E! * m.alpha! * 100) / (1 - m.nu!);
+  if ((isMetal || m.kind === 'ceramic') && has(m.Fty, m.E, m.alpha)) out.shockR = (m.Fty! * (1 - (m.nu ?? 0.3))) / (m.E! * m.alpha!); // K
+  if (isMetal && has(m.kic, m.Fty)) {
     const s = 0.6 * m.Fty!;
     out.critCrack = (1 / Math.PI) * (m.kic! / (1.12 * s)) ** 2 * 1000; // mm, surface crack at 60% of yield
   }
-  if (m.kind === 'metal' && has(m.Ftu)) {
+  if (isMetal && has(m.Ftu)) {
     const b = baseFatigueStrength(m.family, m.Ftu!);
     out.endurance = b.se; out.enduranceCycles = b.nE;
   }
@@ -79,5 +86,8 @@ export function derived(m: Material) {
 /** The anodic index (V) and its row name, or null. */
 export function galvanicFor(m: { name: string; family: string }) {
   const k = galvanicKey(m), row = k ? metal(k) : null;
-  return row ? { key: row.key, name: row.name, index: row.index } : null;
+  if (!row) return null;
+  // AlBeMet has no published index of its own: its beryllium phase is the more anodic one
+  const name = /albemet/i.test(m.name) ? `${row.name}: the more anodic phase of AlBeMet (no published index for the alloy)` : row.name;
+  return { key: row.key, name, index: row.index };
 }

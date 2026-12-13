@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   phi, phiInv, cdfFailures, lowerBound, trialsNeeded, interference, factorForBeta, betaFor, series, allocate,
-  acceptance, defectiveAt,
+  acceptance, defectiveAt, meanFromMinimum,
 } from '../src/lib/reliability.ts';
 import { podLowerBound, minTrials } from '../src/lib/ndt.ts';
 
@@ -66,4 +66,22 @@ test('the worked example: the 300 mm motor programme', () => {
   close(factorForBeta(betaFor(1 - each), 0.1, 0.2), 1.98, 0.005, 'the factor that the allocation needs');
   close(factorForBeta(betaFor(1 - each), 0.1, 0.1), 1.53, 0.005, 'or half the scatter');
   close(defectiveAt(2, 0, 0.95), 0.0253, 0.0001); close(defectiveAt(2, 0, 0.1), 0.6838, 0.0001);
+});
+
+test('a capability given as a minimum k standard deviations below the mean', () => {
+  // normal: min = μ(1 − kV); 12.5 MPa at 2.5σ with 3% scatter → 12.5/0.925 = 13.51 MPa (hand calculation)
+  close(meanFromMinimum(12.5, 0.03, 2.5, 'normal'), 13.5135, 0.0001);
+  // lognormal: min = S̃·exp(−kσln), σln = √ln(1.0009) = 0.029993, μ = S̃·√1.0009 → 12.5 × 1.07778 × 1.00045 = 13.479
+  const m = meanFromMinimum(12.5, 0.03, 2.5, 'lognormal');
+  close(m, 13.479, 0.001);
+  // round trip: the k-sigma lower fractile of a lognormal with that mean is the minimum again
+  const sl = Math.sqrt(Math.log(1 + 0.03 ** 2));
+  close((m / Math.sqrt(1 + 0.03 ** 2)) * Math.exp(-2.5 * sl), 12.5, 1e-9);
+  // the page's burst case: about 8% above the minimum, β about 10
+  close(m / 12.5 - 1, 0.08, 0.005);
+  close(interference(9.53, 0.017, m, 0.03).beta, 10.05, 0.01);
+  // k = 0: the value is the median (lognormal) or the mean (normal); no normal mean exists once kV ≥ 1
+  close(meanFromMinimum(12.5, 0.03, 0, 'lognormal'), 12.5 * Math.sqrt(1 + 0.03 ** 2), 1e-12);
+  assert.equal(meanFromMinimum(12.5, 0.03, 0, 'normal'), 12.5);
+  assert.ok(Number.isNaN(meanFromMinimum(1, 0.5, 2, 'normal')));
 });

@@ -56,5 +56,6 @@ export function pottingStress(p: Elastomer, alphaPart: number, tCure: number, t:
   const free = thinLayerStress(p.E, p.nu, alphaPart, p.cte, dT); // MPa
   const confined = -3 * p.K * dAlpha * dT; // hydrostatic, tension positive when cooling
   // A rigid potting (epoxy) always works below its Tg: the warning is for the rubbers, which stiffen there.
-  return { dT, dAlpha, free, confined, belowTg: p.family !== 'ep' && t < p.tg };
+  // Below the rated minimum of the class, standard grades stiffen (dimethyl silicone can crystallise) even above Tg.
+  return { dT, dAlpha, free, confined, belowTg: p.family !== 'ep' && t < p.tg, belowRated: t < p.tmin };
 }

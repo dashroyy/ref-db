@@ -55,7 +55,9 @@ plotted as stress against cycles to failure, on log scales.
 - **Aluminium alloys have no endurance limit.** Their fatigue strength is given at $5 \times 10^8$ cycles. It is
   approximately $0.4\,S_{ut}$, but not more than approximately 130 MPa, and the curve continues to decrease.
 - **Between $10^3$ cycles and the endurance limit,** the curve is almost a straight line on log scales (Basquin's law).
-  It goes from approximately $0.9\,S_{ut}$ at $10^3$ down to $S_e$.
+  It goes from $f\,S_{ut}$ at $10^3$ down to $S_e$. In bending, $f$ is approximately 0.9 for a steel of 500 MPa and
+  decreases to 0.78 at 1300 MPa (Shigley, 10th ed., Fig. 6-18). For other alloys in bending, $f$ is approximately
+  0.9. In axial loading, $f$ is approximately 0.75 (Juvinall; Norton).
 - **A life is a distribution, not a number.** At one stress, coupon lives usually have a scatter of a factor of ten.
 
 ## From a laboratory coupon to your part
@@ -107,6 +109,11 @@ with an amplitude $\sigma_a$ and a mean $\sigma_m$ into an equivalent fully reve
 | Soderberg | $\sigma_a / (1 - \sigma_m/S_y)$ | To yield; the most conservative |
 | Smith–Watson–Topper | $\sqrt{\sigma_\text{max}\,\sigma_a}$ | Frequently used with strain-life methods and for aluminium |
 
+A factor on stress for infinite life depends on the load line. A factor on the load multiplies the amplitude and the
+mean together. For Goodman, this gives $n = 1/(\sigma_a/S_e + \sigma_m/S_{ut})$. The ratio $S_e/\sigma_{ar}$ holds
+the mean constant, and it is larger whenever the part passes. The calculator uses the first one, and shows the second
+one in small text.
+
 Usual practice gives **no credit for compressive mean stress**. **Residual stress acts as a mean stress.** Shot peening
 and rolling put the surface in compression and increase the life. Welding puts it in tension and decreases the life.
 See [Residual stress](../../materials/residual-stress/).
@@ -151,19 +158,21 @@ amplitude on a 50 MPa mean, 5 million cycles), handling (zero to 500 MPa, thus 2
    strength of the coupon.
 3. **The notch.** $a = 0.0254 \times (2070/1280)^{1.8} = 0.060$ mm, so $q = 1/(1 + 0.060/2) = 0.971$ and
    $K_f = 1 + 0.971 \times 0.8 = 1.78$.
-4. **The S-N line** goes from $0.9 \times 1280 = 1152$ MPa at $10^3$ cycles to 310 MPa at $10^6$. The slope is
-   $b = \log(310/1152)/3 = -0.190$.
+4. **The S-N line.** At 1280 MPa (186 kpsi), Shigley's fraction is
+   $f = 1.06 - 2.8 \times 10^{-3} \times 186 + 6.9 \times 10^{-6} \times 186^2 = 0.778$. The line goes from
+   $0.778 \times 1280 = 996$ MPa at $10^3$ cycles to 310 MPa at $10^6$. The slope is
+   $b = \log(310/996)/3 = -0.169$.
 5. **Each block** (Goodman, with $K_f$ on the amplitude and on the mean):
    - Transport: local 160 on 89 MPa → $\sigma_{ar} = 172$ MPa, below $S_e$: **no damage**.
    - Handling: local 444 on 444 → $\sigma_{ar} = 444/(1 - 444/1280) = 680$ MPa →
-     $N = 10^3 (680/1152)^{-1/0.190} = 16{,}000$ → $D = 0.125$.
-   - Firings: local 320 on 107 → $\sigma_{ar} = 349$ MPa → $N = 538{,}000$ → $D = 0.037$.
-6. **Total** $D = 0.162$. The median life of the bracket is approximately **6.2 service lives**, before the factor on
+     $N = 10^3 (680/996)^{-1/0.169} = 9{,}560$ → $D = 0.209$.
+   - Firings: local 320 on 107 → $\sigma_{ar} = 349$ MPa → $N = 498{,}000$ → $D = 0.040$.
+6. **Total** $D = 0.250$. The median life of the bracket is approximately **4.0 service lives**, before the factor on
    life of your programme.
 
-This example has two lessons. First, the 2,000 handling cycles cause **77%** of the damage, and the 5 million vibration
+This example has two lessons. First, the 2,000 handling cycles cause **84%** of the damage, and the 5 million vibration
 cycles cause no damage. Second, if you **grind the fillet**, $k_a$ increases to 0.86 and $S_e$ to 394 MPa. The firing
-loads are then below the endurance limit, and the life increases to **14.8 service lives**. This is 2.4 times longer,
+loads are then below the endurance limit, and the life increases to **8.5 service lives**. This is 2.1 times longer,
 only from the surface.
 
 For a different case, try 7075-T6 with all stresses divided by three (an aluminium bracket would be sized for lower
@@ -229,8 +238,11 @@ slip amplitudes as small as 0.025 µm, and cracks that grow to failure from the 
 
 - R. G. Budynas & J. K. Nisbett, *Shigley's Mechanical Engineering Design*, 11th ed., McGraw-Hill (2019) (Marin
   factors, S-N estimates, mean-stress criteria).
-- R. L. Norton, *Machine Design: An Integrated Approach*, Pearson (fatigue strength estimates for aluminium).
-- W. D. Pilkey & D. F. Pilkey, *Peterson's Stress Concentration Factors*, 3rd ed., Wiley (2008).
+- R. L. Norton, *Machine Design: An Integrated Approach*, Pearson (fatigue strength estimates for aluminium; the
+  strength at $10^3$ cycles, 0.9 $S_{ut}$ in bending and 0.75 $S_{ut}$ in axial loading).
+- R. C. Juvinall & K. M. Marshek, *Fundamentals of Machine Component Design*, Wiley (S-N estimates for bending and
+  axial loading).
+- W. D. Pilkey, D. F. Pilkey & Z. Bi, *Peterson's Stress Concentration Factors*, 4th ed., Wiley (2020).
 - J. A. Bannantine, J. J. Comer & J. L. Handrock, *Fundamentals of Metal Fatigue Analysis*, Prentice Hall (1990).
 - M. A. Miner, "Cumulative damage in fatigue", *Journal of Applied Mechanics* 12 (1945) A159–A164.
 - ASTM E1049, *Standard Practices for Cycle Counting in Fatigue Analysis*; BS 7608, *Guide to fatigue design and

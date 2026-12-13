@@ -1,5 +1,5 @@
 // Transient heat conduction for hardware: lumped capacitance and 1-D conduction (slab, solid cylinder, solid sphere)
-// through one or two layers, with a heating phase and an after-phase so soak-back shows up. Implicit finite volume,
+// through one or two layers, with a heating (or cooling) phase and an after-phase so soak-back shows up. Implicit finite volume,
 // unconditionally stable. Units: SI inside (m, s, W, J, kg); °C for temperatures.
 
 export interface Mat { k: number; rho: number; cp: number } // W/m·K, kg/m³, J/kg·K
@@ -107,7 +107,13 @@ export function solve(inp: ThermalInputs) {
     const ga = ca.mat.k / (ca.s1 - ca.c), gb = cb.mat.k / (cb.c - cb.s0);
     return (ga * x[iA] + gb * x[iA + 1]) / (ga + gb);
   };
-  let time = 0, lumpedT = inp.t0, peak = { T: inp.t0, t: 0 }, tLimit: number | null = null;
+  // Direction of the first phase: +1 when it heats the part, −1 when it cools it. The extreme of the back face or
+  // centre is its highest value when heating and its lowest when cooling. The threshold is crossed from the side
+  // the start temperature is on: a limit above t0 is reached by rising to it, a limit below t0 by falling to it.
+  const dir = Math.sign(inp.phases[0].tEnv - inp.t0) || 1;
+  const dirL = inp.limit === undefined ? 1 : Math.sign(inp.limit - inp.t0) || 1;
+  const crossed = (v: number) => inp.limit !== undefined && dirL * (v - inp.limit) >= 0;
+  let time = 0, lumpedT = inp.t0, peak = { T: inp.t0, t: 0 }, tLimit: number | null = crossed(inp.t0) ? 0 : null;
   const profiles: { label: string; t: number; s: number[]; T: number[] }[] = [];
   const snap = (label: string) => profiles.push({ label, t: time, s: cells.map((c) => c.c), T: [...T] });
   let peakProfile: number[] = [...T], endHeat = { surface: inp.t0, back: inp.t0, mean: inp.t0 };
@@ -135,20 +141,21 @@ export function solve(inp: ThermalInputs) {
       lumpedT = ph.tEnv + (lumpedT - ph.tEnv) * Math.exp(-dt / tauPh);
       const tb = backT(T);
       out.t.push(time); out.surface.push(surfaceT(T, ph)); out.back.push(tb); out.mean.push(meanT(T)); out.lumped.push(lumpedT); out.ifc.push(ifcT(T));
-      if (tb > peak.T) { peak = { T: tb, t: time }; peakProfile = [...T]; }
-      if (tLimit === null && inp.limit !== undefined && tb >= inp.limit) tLimit = time;
+      if (dir * (tb - peak.T) > 0) { peak = { T: tb, t: time }; peakProfile = [...T]; }
+      if (tLimit === null && crossed(tb)) tLimit = time;
       while (pending.length && time >= pending[0] * (1 - 1e-9)) { pending.shift(); extra.push({ label: 'snapshot', t: time, s: cells.map((c) => c.c), T: [...T] }); }
     }
-    if (pi === 0) { endHeat = { surface: surfaceT(T, ph), back: backT(T), mean: meanT(T) }; snap('end of heating'); }
+    if (pi === 0) { endHeat = { surface: surfaceT(T, ph), back: backT(T), mean: meanT(T) }; snap(dir > 0 ? 'end of heating' : 'end of cooling'); }
   });
-  profiles.push({ label: 'back face at its peak', t: peak.t, s: cells.map((c) => c.c), T: peakProfile });
+  profiles.push({ label: `${backArea ? 'back face' : 'centre'} at its ${dir > 0 ? 'peak' : 'lowest'}`, t: peak.t, s: cells.map((c) => c.c), T: peakProfile });
   snap('end');
 
   return {
     ...out, profiles, snapshots: extra, endHeat, tau,
     biot: biot(g, inp.layers.filter((l) => l.thickness > 0), inp.phases[0].h),
     lc: characteristicLength(g, total),
-    peakBack: peak.T, tPeakBack: peak.t, tLimit, total,
+    /** dir: +1 when the first phase heats the part, −1 when it cools it. peakBack is the extreme in that direction. */
+    dir, peakBack: peak.T, tPeakBack: peak.t, tLimit, total,
     interfaces: layers.slice(0, -1).map((_, i) => layers.slice(0, i + 1).reduce((s, l) => s + l.thickness, 0)),
   };
 }

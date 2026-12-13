@@ -114,3 +114,22 @@ test('the gland at a corner agrees with the worst-case analysis', () => {
   close(opened.squeezeEol, analyseGland({ ...base, opening: 0.25 }).sqMinPressurised, 1e-9);
   assert.ok(glandAt(base, 'max', 20).gap === 0, 'the tight side of an off-centre fit has no gap');
 });
+
+test('allowable joint opening: the cold minimum squeeze after set reaches the floor', () => {
+  // Hand calculation for the worked example: smallest ring 5.20 mm stretched 2.476% onto Ø141.55 from 138.13,
+  // cooled 60 °C: 5.20/√1.02476 × (1 − 160e-6 × 60) = 5.0875 mm. Deepest gland (off-centre) 150.063 − (149.86 + 141.45)/2
+  // = 4.408 mm. (5.0875 × (1 − 0.10/0.80))/(1 − 12e-6 × 60) − 4.408 = 0.0468 mm.
+  const g = analyseGland(base);
+  close(g.openingAllowable, 0.0468, 1e-2);
+  close(analyseGland({ ...base, opening: g.openingAllowable }).sqMinPressurised, 0.10, 1e-9);
+  // already below the floor with the joint closed: negative
+  assert.ok(analyseGland({ ...base, compressionSet: 0.3 }).openingAllowable < 0);
+});
+
+test('rings softer than 70 Shore A are outside the extrusion table: design fits a back-up ring', () => {
+  const ids = idsFor(5.33);
+  const at = (hardness: number) => designGland({ arrangement: 'piston', duty: 'static', mating: 150, pressure: 3, hardness, clearance: 0.05, squeeze: 0.2, fill: 0.75, ids }).backups;
+  assert.equal(at(70), 0, '0.05 mm is inside the 0.15 mm limit at 70 Shore, 3 MPa');
+  assert.equal(at(60), 1, 'a 60 Shore ring is below the table: one back-up ring');
+  assert.equal(designGland({ arrangement: 'piston', duty: 'static', mating: 150, pressure: 3, hardness: 60, clearance: 0.05, squeeze: 0.2, fill: 0.75, ids, backups: 0 }).backups, 0, 'a user choice stays');
+});

@@ -170,15 +170,16 @@ slip factor of 1.25 are **for this example only**. Push **Load worked example**.
 3. **Preload:** 9.5 kN at mid-range torque, and 6.6 kN at the minimum torque with −25% scatter.
 4. **Slip:** with an interface friction of 0.15, the joint grips $0.15 \times 6.6 = 1.0$ kN for each screw, against
    $1.25 \times 284 = 355$ N. **MS = +1.81**. The joint does not slip, so it does not self-loosen. The preload does the
-   locking.
+   locking. The preload loss input takes embedding, relaxation and temperature off the minimum preload. A 20% loss
+   (for this example only) decreases the margin to MS = +1.24.
 5. **The insert:** it does not depend on preload, so it meets §4.6.1. Measure the running torque at installation to
    verify it. But its 0.4 N·m is much less than the 1.5 N·m ramp torque (4.8 N·m with the estimate of the standard). It
    keeps the screws captive. It would not hold their preload if the joint slipped.
 
-**Snug-tight at 2 N·m** is a frequent shortcut on a "light" bracket. It gives only 1.5 kN of minimum preload and a grip
-of 219 N, which is less than the factored 355 N: **MS = −0.38**. The joint slips on each large cycle of the
-qualification test. The screws turn back to the running torque of the inserts, and the unit rattles. This is a test
-failure, but no screw falls out.
+**Snug-tight at 2 N·m** is a frequent shortcut on a "light" bracket. It gives only 1.2 kN of minimum preload after the
+0.4 N·m running torque comes off, and a grip of 175 N, which is less than the factored 355 N: **MS = −0.51**. The joint
+slips on each large cycle of the qualification test. The screws turn back to the running torque of the inserts, and
+the unit rattles. This is a test failure, but no screw falls out.
 
 ## Where this stops
 

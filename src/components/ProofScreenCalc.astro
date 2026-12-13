@@ -55,8 +55,9 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
     </form>
     <div>
       <dl class="readouts">
-        <div class="readout primary" data-cls="life"><dt>Cycles to failure from initial flaw</dt><dd data-r="life">—</dd></div>
+        <div class="readout primary" data-cls="life"><dt data-lifelabel>Cycles to failure from initial flaw</dt><dd data-r="life">—</dd></div>
         <div class="readout" data-cls="lm"><dt>Life ÷ required</dt><dd data-r="lm">—</dd></div>
+        <div class="readout" data-cls="nde"><dt>Life from the NDE crack</dt><dd data-r="nde">—</dd></div>
       </dl>
       <p class="pv-sub">Flaw sizes</p>
       <dl class="readouts">
@@ -67,6 +68,7 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
       </dl>
       <p class="pv-sub">Test severity</p>
       <dl class="readouts">
+        <div class="readout" data-cls="rmin"><dt>Least proof factor for the required life</dt><dd data-r="rmin">—</dd></div>
         <div class="readout"><dt>Proof stress</dt><dd data-r="sp">—</dd></div>
         <div class="readout" data-cls="py"><dt>Proof stress ÷ yield</dt><dd data-r="py">—</dd></div>
         <div class="readout"><dt>Critical depth ÷ wall</dt><dd data-r="at">—</dd></div>
@@ -101,7 +103,7 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
 </style>
 
 <script>
-  import { proofScreen, PARIS_CLASSES, stressIntensity, type ScreenInputs } from '../lib/proof';
+  import { proofScreen, minProofFactor, parisClassFor, PARIS_CLASSES, stressIntensity, type ScreenInputs } from '../lib/proof';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
   import { DEFAULTS } from '../lib/materials';
 
@@ -126,7 +128,7 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
     const applyMat = () => {
       const m = mats[field('m').value];
       field('kp').value = m.kic; field('ks').value = m.kic; field('ys').value = m.yield;
-      field('paris').value = m.family === 'steel' ? (m.uts > 1100 ? 'mart' : 'fp') : m.family === 'ss' ? (/17-4|15-5|PH|FV520|maraging/i.test(m.name) ? 'mart' : 'aus') : m.family === 'ni' ? 'aus' : m.family;
+      field('paris').value = parisClassFor(m);
       root.querySelector('[data-kichint]')!.textContent =
         `Database K_IC ${m.kic} MPa√m${m.kicIsFamilyDefault ? ' (family default)' : ''}: indicative. Toughness usually falls at low temperature: enter the cold value for service if you have it.`;
     };
@@ -141,27 +143,72 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
       };
     }
 
+    // Invalid input: name the field, blank every result and its badge, and clear the charts.
+    function invalid(i: ScreenInputs) {
+      return !(i.sigmaOp > 0) ? 'Enter the stress at MEOP.'
+        : !(i.kProof > 0 && i.kService > 0) ? 'Enter the toughness at proof and in service.'
+        : !(i.yieldStrength > 0) ? 'Enter the yield strength.'
+        : !(i.wall > 0) ? 'Enter the wall.'
+        : !(i.Y > 0) ? 'Enter the geometry factor Y.'
+        : !(i.rangeFraction > 0 && i.rangeFraction <= 1) ? 'Enter the stress range per cycle (0.05 to 1 times the MEOP stress).'
+        : !(i.serviceCycles >= 1) ? 'Enter the pressurisations after proof (1 or more).'
+        : !(i.ndtDepth >= 0) ? 'The NDT reliable depth must be zero (no NDT) or more.'
+        : null;
+    }
+    function clearAll(msg: string) {
+      root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => (e.textContent = '—'));
+      root.querySelector('[data-lifelabel]')!.textContent = 'Cycles to failure from initial flaw';
+      cls('life', '', true); for (const k of ['lm', 'nde', 'ratio', 'py', 'rmin']) cls(k, '');
+      root.querySelectorAll<SVGSVGElement>('[data-chart]').forEach((c) => c.replaceChildren());
+      root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">${msg}</li>`;
+    }
+
     function run() {
       const i = inputs();
-      if (!(i.sigmaOp > 0 && i.proofFactor >= 1 && i.kProof > 0 && i.kService > 0)) return;
+      const bad = invalid(i);
+      if (bad) return clearAll(bad);
       const s = proofScreen(i);
       const R = readFactor(field('R').value), lf = readFactor(field('lf').value);
       const need = (what: string) => `<small>needs ${what}</small>`;
       r('ac').innerHTML = `${f(s.aCrit, 3)} <small>mm</small>`;
       r('at').textContent = f(s.deepCrack, 2);
       const notes: [string, string][] = [];
+      // Factor-free except for the pass/fail: the life from the NDE crack, and the least proof factor for the life.
+      const reqN = lf === null ? null : i.serviceCycles * lf;
+      if (!(i.ndtDepth > 0)) { r('nde').innerHTML = '<small>enter the NDT reliable depth</small>'; cls('nde', ''); }
+      else if (!s.ndeClears) { r('nde').innerHTML = `none <small>the NDE crack is deeper than the critical crack</small>`; cls('nde', 'bad'); }
+      else {
+        r('nde').innerHTML = `${cyc(s.cyclesFromNde)} <small>cycles from ${f(i.ndtDepth, 2)} mm to critical</small>`;
+        cls('nde', reqN === null ? '' : s.cyclesFromNde >= reqN ? 'ok' : 'bad');
+      }
+      const ndeFails = i.ndtDepth > 0 && !s.ndeClears;
+      const ndeNote = `The NDE crack (${f(i.ndtDepth, 2)} mm) is deeper than the critical crack at MEOP (${f(s.aCrit, 2)} mm). A life analysis from the NDE crack (SMC-S-006) cannot clear this case.`;
+      if (reqN === null) { r('rmin').innerHTML = need('life factor'); cls('rmin', ''); }
+      else {
+        const Rm = minProofFactor(i, reqN), py = (Rm * i.sigmaOp) / i.yieldStrength;
+        if (!Number.isFinite(Rm)) { r('rmin').innerHTML = 'none <small>no proof factor gives this life</small>'; cls('rmin', 'bad'); }
+        else {
+          r('rmin').innerHTML = `${f(Rm, 2)} <small>${Rm <= 1 ? 'a proof at MEOP already gives the life · ' : ''}proof stress ÷ yield ${f(py, 2)}</small>`;
+          cls('rmin', py >= 1 ? 'bad' : py > 0.9 ? 'warn' : '');
+          if (py >= 1) notes.push(['bad', `By proof-test logic, the required life needs a proof factor of at least ${f(Rm, 2)}. That proof stress is above yield, so no proof test can give this life here.`]);
+        }
+      }
       if (R === null) {
-        // Only the critical flaw at MEOP is factor-free.
+        // The critical flaw at MEOP, the NDE life and the least proof factor are free of the proof factor.
         for (const k of ['life', 'lm', 'as', 'ratio', 'init', 'sp', 'py']) r(k).innerHTML = need('proof factor');
+        root.querySelector('[data-lifelabel]')!.textContent = 'Cycles to failure from initial flaw';
         cls('life', '', true); cls('lm', ''); cls('ratio', ''); cls('py', '');
         const missing = lf === null ? ['proof factor', 'life factor'] : ['proof factor'];
-        notes.push(['warn', `The critical flaw at MEOP is shown. ${awaitingMessage(missing, 'what the proof test screens and the life it buys')}`]);
+        notes.unshift(['warn', `The critical flaw at MEOP and the life from the NDE crack are shown. ${awaitingMessage(missing, 'what the proof test screens and the life it buys')}`]);
+        if (ndeFails) notes.push(['bad', `${ndeNote} Only proof-test logic can then give a life, and only if your fracture-control plan accepts it.`]);
+        else if (reqN !== null && s.ndeClears && s.cyclesFromNde < reqN) notes.push(['bad', `The life from the NDE crack (${cyc(s.cyclesFromNde)} cycles) is less than the ${f(reqN, 0)} required.`]);
         if (s.deepCrack > 0.5) notes.push(['warn', `The critical crack is ${f(s.deepCrack * 100, 0)}% of the wall. A constant Y underestimates K for deep cracks (the back face matters), so these sizes are optimistic. Use a surface-crack solution such as Newman–Raju, and check leak-before-break on the case-sizing page.`]);
         root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
         chartK(i, s, false);
         chartR(lf);
         return;
       }
+      root.querySelector('[data-lifelabel]')!.textContent = s.governsInitial === 'proof' ? 'Cycles to failure from the proof limit (proof-test logic)' : 'Cycles to failure from the NDE crack';
       r('life').innerHTML = s.cycles > 0 ? `${cyc(s.cycles)} <small>cycles</small>` : 'none';
       if (lf === null) {
         r('lm').innerHTML = need('life factor');
@@ -186,6 +233,8 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
       else if (s.proofToYield > 0.9) notes.push(['warn', 'Proof stress is within 10% of yield: little room for local stress raisers, weld peaking or a low-strength heat.']);
       if (s.deepCrack > 0.5) notes.push(['warn', `The critical crack is ${f(s.deepCrack * 100, 0)}% of the wall. A constant Y underestimates K for deep cracks (the back face matters), so these sizes are optimistic. Use a surface-crack solution such as Newman–Raju, and check leak-before-break on the case-sizing page.`]);
       if (s.governsInitial === 'NDT') notes.push(['', 'NDT reliably finds smaller flaws than the proof screen here, so inspection sets the initial flaw. Proof still covers anything the inspection missed.']);
+      if (ndeFails) notes.push(['bad', `${ndeNote} The life above uses proof-test logic. Use it only if your fracture-control plan accepts it.`]);
+      else if (reqN !== null && s.ndeClears && s.governsInitial === 'proof' && s.cyclesFromNde < reqN) notes.push(['bad', `The life from the NDE crack (${cyc(s.cyclesFromNde)} cycles) is less than the ${f(reqN, 0)} required. The life above uses proof-test logic. Use it only if your fracture-control plan accepts it.`]);
       if (lf !== null && s.cycles > 0 && s.cycles < s.required) notes.push(['bad', `Only ${cyc(s.cycles)} cycles from initial flaw to failure, against ${f(s.required, 0)} required (${f(num('n'), 0)} × life factor ${f(lf!, 1)}). Raise the proof factor (if yield allows), lower the operating stress, or improve NDT.`]);
       root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
       chartK(i, s, true);
@@ -200,15 +249,15 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
       const Y = yLog ? (y: number) => H - B - ((Math.log10(Math.max(y, 1)) - lmin) / (lmax - lmin)) * (H - T - B) : (y: number) => H - B - (y / yMax) * (H - T - B);
       const nice = (m: number) => { const e = Math.pow(10, Math.floor(Math.log10(m))); return [1, 2, 2.5, 5, 10].map((k) => k * e).find((s) => m / s <= 6)!; };
       const sx = nice(xMax - xMin);
-      for (let x = Math.ceil(xMin / sx) * sx; x <= xMax + 1e-9; x += sx) {
+      for (let x = Math.ceil(xMin / sx) * sx, _k = 0; (x <= xMax + 1e-9) && _k < 2000; x += sx, _k++) {
         svg.append(el('line', { x1: X(x), x2: X(x), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(x), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+x.toFixed(2))));
       }
-      if (yLog) for (let e = lmin; e <= lmax; e++) {
+      if (yLog) for (let e = lmin, _k = 0; e <= lmax && _k < 2000; e++, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(10 ** e), y2: Y(10 ** e), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(10 ** e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, e >= 6 ? `${10 ** (e - 6)}M` : e >= 3 ? `${10 ** (e - 3)}k` : String(10 ** e)));
       }
-      else { const sy = nice(yMax); for (let y = 0; y <= yMax + 1e-9; y += sy) {
+      else { const sy = nice(yMax); for (let y = 0, _k = 0; (y <= yMax + 1e-9) && _k < 2000; y += sy, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(y), y2: Y(y), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(y) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+y.toFixed(1))));
       } }

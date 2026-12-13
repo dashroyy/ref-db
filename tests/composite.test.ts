@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIBRES, netting, geodesicAngle, angleAt, isotensoid, idealPvw, compositeCase, metalCase } from '../src/lib/composite.ts';
+import { FIBRES, netting, geodesicAngle, angleAt, isotensoid, idealPvw, compositeCase, metalCase, asWound } from '../src/lib/composite.ts';
 import { pressureBoreStrain } from '../src/lib/grain.ts';
 import { MATERIALS, DEFAULTS } from '../src/lib/materials.ts';
 
@@ -77,4 +77,37 @@ test('fibre data are in sane ranges', () => {
     assert.ok(f.rho > 1.4 && f.rho < 2.6, f.name);
     assert.ok(f.strength / (f.E * 1000) < 0.05, `${f.name}: failure strain`);
   }
+});
+
+test('a metal that cannot carry the duty has no wall and no strains (not 0 %)', () => {
+  // Al 1050A class: UTS 100 MPa. MEOP 76.5 MPa × 1.25 is above the allowable, so no Lamé wall exists
+  const weak = { uts: 100, yield: 50, density: 2.7, E: 69000, nu: 0.33 };
+  const s = metalCase({ idMm: 300, lengthMm: 1000, meop: 76.5, burstFactor: 1.25, weldEff: 1, boreMm: 100, bulkK: 3500 }, weak);
+  assert.equal(s.carries, false);
+  assert.equal(s.wall, Infinity);
+  for (const v of [s.hoopStrain, s.axialStrain, s.boreStrain, s.growthRadial]) assert.ok(Number.isNaN(v));
+  assert.equal(metalCase({ idMm: 300, lengthMm: 1000, meop: 10, burstFactor: 1.25, weldEff: 1 }, weak).carries, true);
+});
+
+test('as wound in whole plies: the page example netting wall rounded up', () => {
+  const t700 = FIBRES.find((f) => f.key === 't700')!;
+  const c = compositeCase({ idMm: 300, lengthMm: 1000, meop: 10, burstFactor: 1.25, r0Mm: 50, fibre: t700, efficiency: 0.8, vf: 0.6 });
+  // a ply of exactly half the helical layer and a third of the hoop layer gives the netting wall and stress back
+  const fit = asWound({ ...c, helical: 0.5, hoop: 0.75 }, 0.25, 10, 1000, 0.6)!;
+  assert.equal(fit.helPlies, 2); assert.equal(fit.hoopPlies, 3);
+  // hand calculation, 0.1 mm plies: helicals 0.448 mm → 6 plies (0.6 mm), hoops 0.747 mm → 8 plies (0.8 mm)
+  const w = asWound(c, 0.1, 10, 1000, 0.6)!;
+  assert.equal(w.helPlies, 6); assert.equal(w.hoopPlies, 8);
+  close(w.wall, 1.4, 1e-9);
+  // netting equilibrium: helical σ = pR/(2 V_f t cos²α), hoop σ = pR(1 − tan²α/2)/(V_f t); hoop governs here
+  const cos2 = 8 / 9, tan2 = 1 / 8;
+  close(w.sigmaMeop, Math.max((10 * 150) / (2 * 0.6 * 0.6 * cos2), (10 * 150 * (1 - tan2 / 2)) / (0.6 * 0.8)), 1e-6);
+  close(w.sigmaMeop, 2929.7, 0.1);
+  close(w.sigmaBurst, 1.25 * w.sigmaMeop, 1e-9);
+  close(w.burstAtStrength, 3920 / (w.sigmaMeop / 10), 1e-9);
+  // at the netting thickness the fibre stress at burst is the delivered strength
+  const n = asWound(c, c.helical / 2, 10, 1000, 0.6)!;
+  close((150 / (2 * 0.6 * n.helical * cos2)) * 12.5, 3920 * (c.helical / n.helical), 1e-6);
+  assert.equal(asWound(c, 0, 10, 1000, 0.6), null);
+  assert.ok(w.mass > c.mass);
 });

@@ -634,7 +634,7 @@
   {
    "name": "MA956 (ODS FeCrAl)",
    "cat": "ni",
-   "rho": 7.1,
+   "rho": 7.25,
    "use": "Oxide dispersion strengthened ferritic"
   },
   {
@@ -702,12 +702,6 @@
    "cat": "comp",
    "rho": 0.19,
    "use": "Reusable spacecraft thermal protection"
-  },
-  {
-   "name": "Iridium-coated rhenium",
-   "cat": "refract",
-   "rho": 20.9,
-   "use": "Radiation-cooled thruster chamber"
   },
   {
    "name": "Brass CZ121 (CW614N)",

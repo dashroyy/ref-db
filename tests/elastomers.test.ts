@@ -34,3 +34,13 @@ test('potting stress: soft when free, stiff when confined', () => {
   assert.ok(e.free > 50 * s.free, 'epoxy loads the parts far more when free');
   assert.equal(pottingStress(elastomer('pu-pot'), 23.6e-6, 25, -60).belowTg, true);
 });
+
+test('audit: below the rated minimum of the class, even above Tg', () => {
+  // silicone: Tg −120 °C, rated to −55 °C. At −60 °C it is above Tg but below its rating: standard grades stiffen
+  const si = pottingStress(elastomer('si-add'), 23.6e-6, 25, -60);
+  assert.equal(si.belowTg, false); assert.equal(si.belowRated, true);
+  assert.equal(pottingStress(elastomer('si-add'), 23.6e-6, 25, -40).belowRated, false);
+  assert.equal(pottingStress(elastomer('si-add'), 23.6e-6, 25, -55).belowRated, false, 'at the rating is inside it');
+  // ester polyurethane: rated to −30 °C
+  assert.equal(pottingStress(elastomer('pu-ester'), 23.6e-6, 25, -35).belowRated, true);
+});

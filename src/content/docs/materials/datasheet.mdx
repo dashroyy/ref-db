@@ -45,12 +45,13 @@ give one, for example Poisson's ratio of 0.29 for steels. Use alloy data for a d
 | --- | --- | --- |
 | Specific strength | $F_{ty}/\rho$ | Strength for each kilogram: the index for a minimum-mass part loaded in tension |
 | Specific stiffness | $E/\rho$ | Stiffness for each kilogram. Almost all structural metals are near 25 MJ/kg |
-| Yield ÷ ultimate | $F_{ty}/F_{tu}$ | Near 1: little hardening after yield, so little warning before failure |
+| Yield ÷ ultimate | $F_{ty}/F_{tu}$ | Near 1: little hardening after yield, so little warning before failure. Metals only |
 | Thermal diffusivity | $k/\rho c_p$ | How fast heat spreads into the part ([Transient thermal](../../motor/transient-thermal/)) |
-| Constrained thermal stress | $E\alpha\,\Delta T$, for 100 K | The stress when a part cannot grow at all |
+| Thermal stress, bar fixed at both ends | $E\alpha\,\Delta T$, for 100 K | The stress when a bar cannot grow along its length (uniaxial) |
+| Thermal stress, plate fixed in its plane | $E\alpha\,\Delta T/(1-\nu)$, for 100 K | The stress when a plate or shell wall cannot grow in either direction of its plane. Isotropic materials only: not shown for composites |
 | Thermal-shock parameter | $F_{ty}(1-\nu)/E\alpha$ | The temperature difference that a constrained surface can take before it yields |
-| Critical surface crack | $\frac{1}{\pi}\left(\frac{K_{IC}}{1.12\,\sigma}\right)^2$ at $\sigma = 0.6\,F_{ty}$ | The crack size that is critical at a typical working stress ([Leak before break](../../verify/leak-before-break/)) |
-| Unnotched fatigue estimate | from $F_{tu}$, by family | The estimate of the [Fatigue page](../../fundamentals/fatigue/), before the Marin factors |
+| Critical surface crack | $\frac{1}{\pi}\left(\frac{K_{IC}}{1.12\,\sigma}\right)^2$ at $\sigma = 0.6\,F_{ty}$ | The crack size that is critical at a typical working stress ([Leak before break](../../verify/leak-before-break/)). Metals only: composites are checked for impact damage, not for a crack size |
+| Unnotched fatigue estimate | from $F_{tu}$, by family | The estimate of the [Fatigue page](../../fundamentals/fatigue/), before the Marin factors, at the cycle count shown. Aluminium and nickel alloys have no true endurance limit |
 
 **The profile chart** ranks each property among all the library materials that have it: the left end is the lowest
 value in the library, and the right end is the highest. It shows at a glance where a material is strong or weak. It
@@ -75,8 +76,8 @@ then with 7075-T6.
    A 1.6 mm crack is near the limit of routine NDT, which is why the D6AC case needs a proof test
    ([Proof testing](../../verify/proof-testing/)). Titanium is much more tolerant of damage.
 3. **Heat.** The thermal diffusivity is 11.4 mm²/s for D6AC and 2.7 mm²/s for titanium. Heat stays near the surface of a
-   titanium part, so its surface gets hotter during a burn, and its soak-back is slower. A fully constrained part gets
-   252 MPa per 100 K in D6AC and 98 MPa in titanium.
+   titanium part, so its surface gets hotter during a burn, and its soak-back is slower. A bar fixed at both ends gets
+   252 MPa per 100 K in D6AC and 98 MPa in titanium. A plate fixed in its plane gets 355 MPa and 149 MPa.
 4. **Galvanic.** The anodic indices are 0.85 V and 0.30 V: 0.55 V apart. A titanium closure on a steel case needs
    isolation and sealant ([Galvanic corrosion](../galvanic/)).
 5. **Price.** The indicative price is £12/kg for D6AC and £48/kg for titanium, before the machining cost, which is

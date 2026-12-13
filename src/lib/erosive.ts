@@ -339,6 +339,26 @@ export interface Burn1DInputs {
   cells?: number;
   steps?: number;
   sec?: Section; // reuse a section already computed
+  y0?: number[]; // web already burned in each cell as cast (a port that opens toward the nozzle end), mm; one per cell
+}
+
+/**
+ * The burn-back of a grain whose cells start at different webs y0 (a tapered port), for the uniform-pressure model:
+ * at a web y the burning area is the sum of P(y0_j + y) over the cells. First contact with the case is at the cell
+ * with the largest y0.
+ */
+export function taperedBurnBack(sec: Section, y0: number[], length: number): BurnBack {
+  const N = y0.length, lo = Math.min(...y0), hi = Math.max(...y0), span = sec.burnout - lo, steps = 400;
+  const mean = (f: (y: number) => number, y: number) => y0.reduce((a, v) => a + f(v + y), 0) / N;
+  const out = Array.from({ length: steps + 1 }, (_, k) => {
+    const y = (span * k) / steps, perimeter = mean(sec.P, y);
+    return { y, perimeter, portArea: mean(sec.A, y), burnArea: perimeter * length };
+  });
+  const A0 = mean(sec.A, 0);
+  return {
+    ...sec.bb, steps: out, web: Math.max(0, sec.web - hi), burnout: span, portArea0: A0,
+    propVolume: (sec.caseArea - A0) * length, volumetricLoading: 1 - A0 / sec.caseArea, map: null,
+  };
 }
 
 export interface Burn1DPoint {
@@ -383,11 +403,12 @@ export function burn1D(i: Burn1DInputs): Burn1D {
     propMass: NaN, sec,
   });
   if (!(sec.burnout > 0)) return empty('nothing to burn');
+  if (i.y0 && !(i.y0.length === N && i.y0.every((v) => v >= 0 && v < sec.web))) return empty('the taper needs one starting web per cell, each below the web');
   const cellsAt = (y: number[]): Cell[] => y.map((v) => ({ A: sec.A(v), P: sec.P(v), dh: sec.dh(v) }));
   const flowAt = (y: number[], guess?: number) =>
     portFlow({ cells: cellsAt(y), length: i.length, prop, gas: gas, law: i.law, At }, guess);
 
-  const y = new Array(N).fill(0);
+  const y = i.y0 ? i.y0.slice() : new Array(N).fill(0);
   const trace: Burn1DPoint[] = [], profiles: { t: number; r: number[] }[] = [];
   const touch = { head: NaN, aft: NaN };
   let t = 0, mass = 0, guess: number | undefined, prevM = 0, end = NaN;
@@ -429,7 +450,8 @@ export function burn1D(i: Burn1DInputs): Burn1D {
   mass += (prevM / 2) * (end - trace[trace.length - 1].t);
   profiles.push({ t: end, r: y.map((v) => Math.sqrt(sec.A(v) / Math.PI)) });
 
-  const perf = performance(sec.bb, prop, i.throatD, 1);
+  const bb0 = i.y0 ? taperedBurnBack(sec, i.y0, i.length) : sec.bb; // the same grain in the uniform-pressure model
+  const perf = performance(bb0, prop, i.throatD, 1);
   const zeroD = perf.trace.map((q) => ({ t: q.t, p: q.p }));
   const pk = trace.reduce((a, b) => (b.pHead > a.pHead ? b : a), trace[0]);
   const pk0 = zeroD.reduce((a, b) => (b.p > a.p ? b : a), zeroD[0]);
@@ -438,6 +460,6 @@ export function burn1D(i: Burn1DInputs): Burn1D {
     peak: { p: pk.pHead, t: pk.t }, peak0: { p: pk0.p, t: pk0.t },
     start: { pHead: trace[0].pHead, p0D: zeroD[0].p },
     touch, end, end0: perf.burnTime, web0: perf.mainBurnTime, profiles, mass,
-    propMass: (sec.bb.propVolume * prop.rhoP) / 1e9, sec,
+    propMass: (bb0.propVolume * prop.rhoP) / 1e9, sec,
   };
 }

@@ -25,9 +25,10 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
           <label>Surface finish, Ra max (µm)<input name="s_ra" type="number" min="0.01" step="any" value="0.4" /></label>
           <label>Quantity<input name="s_q" type="number" min="1" step="1" value="20" /></label>
           <label>Largest dimension (mm)<input name="s_d" type="number" min="1" step="any" value="310" /></label>
+          <label>Size of that feature (mm)<input name="s_f" type="number" min="1" step="any" value="150" placeholder="25–100 if blank" /></label>
         </div>
         <label class="pc-check"><input type="checkbox" name="s_int" /> Closed internal passages (no line of sight for a tool)</label>
-        <p class="hint">Enter the tightest tolerance and the finest finish that the part needs, not the general tolerance. Only the features that need precision should get it.</p>
+        <p class="hint">Enter the tightest tolerance and the finest finish that the part needs, not the general tolerance. Only the features that need precision should get it. The table is for a 25–100 mm feature. A larger feature is harder to hold, so the tolerances of the table grow with the ISO 286 tolerance factor.</p>
       </fieldset>
 
       <fieldset data-panel="cost" hidden>
@@ -113,7 +114,7 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
 </style>
 
 <script>
-  import { PROCESSES, screen, ROUTES, routeCost, breakEven, amChecks, type Route } from '../lib/process';
+  import { PROCESSES, screen, sizeScale, TOL_BASIS, ROUTES, routeCost, breakEven, cheaperBelow, amChecks, type Route } from '../lib/process';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -143,17 +144,30 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
 
     // ---- screen ----
     function runScreen(rows: Row[], notes: [string, string][]) {
-      const r = { tol: num('s_tol'), ra: num('s_ra'), qty: num('s_q'), size: num('s_d'), internal: (field('s_int') as HTMLInputElement).checked };
-      if (!(r.tol > 0 && r.ra > 0 && r.qty >= 1 && r.size > 0)) { notes.push(['bad', 'Enter the tolerance, the finish, the quantity and the size.']); return null; }
-      const s = screen(r);
-      const asMade = s.filter((x) => x.ok && x.asMade !== 'no'), finish = s.filter((x) => x.ok && x.asMade === 'no' && x.p.netShape);
+      const fBlank = field('s_f').value.trim() === '';
+      const r = { tol: num('s_tol'), ra: num('s_ra'), qty: num('s_q'), size: num('s_d'), internal: (field('s_int') as HTMLInputElement).checked, feature: fBlank ? undefined : num('s_f') };
+      const checks: [string, boolean][] = [['tolerance', r.tol > 0], ['finish', r.ra > 0], ['quantity', r.qty >= 1], ['largest dimension', r.size > 0], ['size of the feature', fBlank || r.feature! > 0]];
+      const bad = checks.filter(([, ok]) => !ok).map(([n]) => n);
+      if (bad.length) { rows.push({ dt: 'Makes it as made', dd: '—', primary: true }); notes.push(['bad', `Enter a valid value: ${bad.join(', ')}.`]); return null; }
+      const s = screen(r), k = sizeScale(r.feature);
+      // finish machining is a route only if a machining process that fits the part holds the tolerance and the finish
+      const canFinish = s.some((x) => x.p.family === 'machining' && x.size && x.tol !== 'no' && x.ra !== 'no');
+      const asMade = s.filter((x) => x.ok && x.asMade !== 'no'), finish = canFinish ? s.filter((x) => x.ok && x.asMade === 'no' && x.p.netShape) : [];
       const name = (x: (typeof s)[number]) => `${x.p.name}${x.asMade === 'care' ? ' (with care)' : ''}${x.qty ? '' : ' (quantity outside its usual range)'}`;
       rows.push({ dt: 'Makes it as made', dd: asMade.length ? `${name(asMade[0])} <small>${asMade.slice(1, 5).map(name).join(' · ') || 'no other process'}</small>` : 'none <small>no process holds this as made: add a finishing operation, or open the requirement</small>', primary: true, cls: asMade.length ? 'ok' : 'warn' });
       if (finish.length) rows.push({ dt: 'Then finish machining', dd: `<small>${finish.map((x) => x.p.name).join(' · ')}: near-net shape, then machine the precise features</small>` });
+      else if (!canFinish && !asMade.length) rows.push({ dt: 'Then finish machining', dd: '<small>no machining process in this table holds this tolerance, finish or size: open the requirement</small>', cls: 'warn' });
+      rows.push({ dt: 'Size of the feature', dd: r.feature === undefined ? `<small>blank: the table values, for a 25–100 mm feature</small>` : `${f(r.feature, 0)} mm <small>process tolerances × ${f(k, 2)} (ISO 286 tolerance factor against ${TOL_BASIS} mm)</small>` });
       const out = s.filter((x) => !x.ok);
       if (out.length) rows.push({ dt: 'Cannot be used', dd: `<small>${out.map((x) => `${x.p.name} (${!x.size ? 'too large' : 'no internal passages'})`).join(' · ')}</small>` });
       if (r.internal) notes.push(['', 'Closed internal passages need a powder bed process or a casting core. Plan how the powder or the core comes out, and how you inspect the inside (CT).']);
-      if (r.tol < 0.01) notes.push(['warn', `±${r.tol} mm needs grinding, honing or EDM, temperature control and a gauge with a TUR of at least 4 (see Gauging). Check that the function needs it.`]);
+      if (r.tol < 0.01) {
+        // name the processes that the screen accepts, so that the note and the readout agree
+        const fine = s.filter((x) => x.p.family === 'machining' && x.size && x.tol !== 'no').map((x) => `${x.p.name.charAt(0).toLowerCase()}${x.p.name.slice(1)}${x.tol === 'care' ? ' with care' : ''}`);
+        notes.push(['warn', fine.length
+          ? `±${r.tol} mm needs one of these processes: ${fine.join(', ')}. It also needs temperature control and a gauge with a TUR of at least 4 (see Gauging). Check that the function needs it.`
+          : `No process in this table holds ±${r.tol} mm at this size. Check that the function needs it.`]);
+      }
       notes.push(['', 'Each step to a tighter tolerance or a finer finish usually adds an operation and doubles the cost of the feature. Give precision only to the features that need it.']);
       return () => {
         svg.replaceChildren();
@@ -166,9 +180,10 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
         // the region that meets the requirement: a tighter tolerance (left) and a finer finish (below)
         el('rect', { x: L, y: Y(r.ra), width: Math.max(0, X(r.tol) - L), height: Math.max(0, H - B - Y(r.ra)), fill: 'var(--rd-ok)', 'fill-opacity': 0.1 });
         const order = [...s].reverse();
+        const Xk = (v: number) => Math.max(L, Math.min(W - R, X(v * k))); // process tolerances at the size of the feature, kept inside the plot
         for (const x of order) {
           const p = x.p, good = x.ok && x.asMade !== 'no';
-          el('rect', { x: X(p.tol[0]), y: Y(p.ra[2]), width: Math.max(2, X(p.tol[1]) - X(p.tol[0])), height: Math.max(2, Y(p.ra[0]) - Y(p.ra[2])), rx: 3,
+          el('rect', { x: Xk(p.tol[0]), y: Y(p.ra[2]), width: Math.max(2, Xk(p.tol[1]) - Xk(p.tol[0])), height: Math.max(2, Y(p.ra[0]) - Y(p.ra[2])), rx: 3,
             fill: FAMC[p.family], 'fill-opacity': good ? 0.35 : 0.08, stroke: FAMC[p.family], 'stroke-opacity': good ? 1 : 0.35, 'stroke-width': good ? 1.6 : 1 });
         }
         el('line', { x1: X(r.tol), x2: X(r.tol), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-dasharray': '4 3' });
@@ -185,7 +200,7 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
         const fx = X(r.tol), fy = Y(r.ra);
         [[fx + 8, fy - 8, 'start'], [fx + 8, fy + 16, 'start'], [fx - 8, fy - 8, 'end'], [fx - 8, fy + 16, 'end']]
           .some(([x, y, a]) => tryLabel(x as number, y as number, 'your feature', 'var(--rd-accent)', a as 'start' | 'end', 11));
-        for (const x of order) if (x.ok && x.asMade !== 'no') tryLabel(X(Math.sqrt(x.p.tol[0] * x.p.tol[1])), Y(Math.sqrt(x.p.ra[0] * x.p.ra[2])) + 4, x.p.name.split(/[ ,(]/)[0], 'var(--rd-ink)', 'middle', 10);
+        for (const x of order) if (x.ok && x.asMade !== 'no') tryLabel(Xk(Math.sqrt(x.p.tol[0] * x.p.tol[1])), Y(Math.sqrt(x.p.ra[0] * x.p.ra[2])) + 4, x.p.name.split(/[ ,(]/)[0], 'var(--rd-ink)', 'middle', 10);
         el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'tolerance ± (mm), log');
         el('text', { x: 11, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 11 ${(T + H - B) / 2})` }, 'Ra (µm), log');
       };
@@ -201,8 +216,15 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
       const best = costs[0];
       rows.push({ dt: `Lowest cost at ${q}`, dd: `${best.r.name} <small>${money(best.c.total)} each: tooling ${money(best.c.tooling)}, material ${money(best.c.material)}, process ${money(best.c.process)}, machining ${money(best.c.machining)}</small>`, primary: true });
       costs.slice(1).forEach((x) => rows.push({ dt: x.r.name, dd: `${money(x.c.total)} <small>${f(x.c.total / best.c.total, 2)} × the lowest</small>` }));
-      const be = rs.slice(1).map((r) => ({ r, n: breakEven(rs[0], r, o) }));
-      rows.push({ dt: 'Break-even against bar', dd: `<small>${be.map((x) => `${x.r.name.split(',')[0]}: ${Number.isFinite(x.n) ? (x.n < 1 ? 'always cheaper' : `above ${Math.ceil(x.n)} parts`) : 'never'}`).join(' · ')}</small>` });
+      // above floor(n): the first whole quantity where the route is cheaper; below n: less tooling but a higher unit cost
+      const be = rs.slice(1).map((r) => ({ r, n: breakEven(rs[0], r, o), lo: cheaperBelow(rs[0], r, o) }));
+      const beTxt = (x: (typeof be)[number]) => {
+        if (Number.isFinite(x.lo)) { const m = Math.ceil(x.lo) - 1; return m < 1 ? 'never' : `cheaper up to ${m} part${m === 1 ? '' : 's'}`; }
+        if (!Number.isFinite(x.n)) return 'never';
+        const m = Math.floor(x.n);
+        return x.n < 1 ? 'always cheaper' : `above ${m} part${m === 1 ? '' : 's'}`;
+      };
+      rows.push({ dt: 'Break-even against bar', dd: `<small>${be.map((x) => `${x.r.name.split(',')[0]}: ${beTxt(x)}`).join(' · ')}</small>` });
       notes.push(['', 'Cost is only one criterion. A forging gives grain flow and better short-transverse properties; a casting usually needs a casting factor and more inspection; an AM part needs its own qualification. Compare the routes that give the properties you need.']);
       notes.push(['warn', 'The route values are illustrative. Use quotes for your part, material and quantity, and include inspection, scrap and lead time.']);
       return () => {
@@ -214,7 +236,7 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
         const y0 = Math.log10(Math.min(...all) * 0.8), y1 = Math.log10(Math.max(...all.filter((v) => v < 1e9)) * 1.2);
         const X = (n: number) => L + (Math.log10(n) / 3) * (W - L - R), Y = (v: number) => H - B - ((Math.log10(v) - y0) / (y1 - y0)) * (H - T - B);
         for (const n of [1, 10, 100, 1000]) { el('line', { x1: X(n), x2: X(n), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(n), y: H - B + 13, 'text-anchor': n === 1000 ? 'end' : 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(n)); }
-        for (let d = Math.ceil(y0); d <= y1; d++) { el('line', { x1: L, x2: W - R, y1: Y(10 ** d), y2: Y(10 ** d), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(10 ** d) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, money(10 ** d)); }
+        for (let d = Math.ceil(y0), _k = 0; d <= y1 && _k < 2000; d++, _k++) { el('line', { x1: L, x2: W - R, y1: Y(10 ** d), y2: Y(10 ** d), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(10 ** d) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, money(10 ** d)); }
         rs.forEach((r, i) => el('polyline', { points: qs.map((n) => `${X(n).toFixed(1)},${Y(routeCost(r, { ...o, qty: n }).total).toFixed(1)}`).join(' '), fill: 'none', stroke: ROUTEC[i], 'stroke-width': 2.2 }));
         el('line', { x1: X(Math.min(1000, q)), x2: X(Math.min(1000, q)), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-dasharray': '4 3' });
         rs.forEach((r, i) => { const c = routeCost(r, { ...o, qty: Math.min(1000, q) }).total; el('circle', { cx: X(Math.min(1000, q)), cy: Y(c), r: 4, fill: ROUTEC[i] }); });

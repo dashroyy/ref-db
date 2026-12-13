@@ -122,15 +122,18 @@ export function gaugeRR(data: number[][][], tolerance?: number) {
 /** The usual AIAG guidance on %GRR (of TV or of the tolerance). Programmes and customers can set other limits. */
 export const grrBand = (pct: number) => (pct < 10 ? 'acceptable' : pct <= 30 ? 'marginal' : 'not acceptable');
 
-/** Read a study from text: one line per operator and trial, "A: v1 v2 …", the same operator label on its trials. */
+/**
+ * Read a study from text: one line per operator and trial, "A: v1 v2 …", the same operator label on its trials. A trial
+ * number after the letters ("A1:", "A2 …") is allowed when a separator follows it.
+ */
 export function parseStudy(text: string) {
   const byOp = new Map<string, number[][]>();
   for (const line of text.split(/\n/)) {
-    const m = line.trim().match(/^([A-Za-z]+)\s*[:,]?\s*(.*)$/);
+    const m = line.trim().match(/^([A-Za-z]+)(?:\d+(?=[\s:,]))?\s*[:,]?\s*(.*)$/);
     if (!m) continue;
     const vals = m[2].split(/[\s,;]+/).filter(Boolean).map(Number);
     if (!vals.length || vals.some((v) => !Number.isFinite(v))) continue;
-    const key = m[1].toUpperCase().replace(/\d+$/, '');
+    const key = m[1].toUpperCase();
     byOp.set(key, [...(byOp.get(key) ?? []), vals]);
   }
   return { labels: [...byOp.keys()], data: [...byOp.values()] };

@@ -32,6 +32,23 @@
           <label>Path 1 longer by (mm)<input name="d" type="number" step="any" value="1.80" /></label>
         </div>
         <p class="hint">The mismatch is how much longer path 1 would be than path 2 with nothing joining them: pressure growth, thermal expansion, a tolerance.</p>
+        <details class="ls-build">
+          <summary>Build the mismatch from pressure and temperature</summary>
+          <div class="row2">
+            <label>Pressure (MPa)<input name="bp" type="number" min="0" step="any" placeholder="optional" /></label>
+            <label>Path 1 mean radius (mm)<input name="br" type="number" min="0" step="any" /></label>
+            <label>Path 1 wall (mm)<input name="bt" type="number" min="0" step="any" /></label>
+            <label>Path 1 modulus (MPa)<input name="bE" type="number" min="0" step="any" /></label>
+            <label>Path 1 Poisson's ratio<input name="bnu" type="number" min="0" max="0.5" step="any" /></label>
+            <label>Length between the joints (mm)<input name="bL" type="number" min="0" step="any" /></label>
+            <label>Path 1 expansion (×10⁻⁶/K)<input name="ba1" type="number" step="any" placeholder="optional" /></label>
+            <label>Path 2 expansion (×10⁻⁶/K)<input name="ba2" type="number" step="any" /></label>
+            <label>Change from assembly, ΔT (°C)<input name="bdT" type="number" step="any" /></label>
+          </div>
+          <p class="hint">Path 1 is a closed-end cylinder under pressure: it grows p·r·L(1 − 2ν)/(2E·t). Thermal: (α<sub>1</sub> − α<sub>2</sub>)·ΔT·L. Leave a part blank to leave it out.</p>
+          <p class="ls-build-out" data-build>—</p>
+          <button type="button" class="chip" data-use-build disabled>Use as the mismatch</button>
+        </details>
       </fieldset>
       <fieldset>
         <legend>Your programme's factor</legend>
@@ -70,11 +87,15 @@
   .ls-fig { margin: 0.9rem 0 0 !important; }
   .ls-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .ls-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
+  .lscalc .ls-build { margin: 0.4rem 0 0 !important; }
+  .lscalc .ls-build summary { cursor: pointer; font-size: var(--sl-text-sm); color: var(--rd-muted); }
+  .lscalc .ls-build .row2 { margin-top: 0.5rem; }
+  .lscalc .ls-build-out { font-size: var(--sl-text-sm); font-family: var(--sl-font-mono); margin: 0.3rem 0 !important; }
   .lscalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
 </style>
 
 <script>
-  import { shareLoad, mismatchForce, firstFailure, type Path } from '../lib/loadpath';
+  import { shareLoad, mismatchForce, firstFailure, axialGrowth, type Path } from '../lib/loadpath';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -97,7 +118,31 @@
     let last: Parameters<typeof chart> | null = null;
     const sense = (v: number) => (Math.abs(v) < 0.5 ? 'carries nothing' : v > 0 ? 'tension' : 'compression');
 
+    // mismatch builder: closed-end pressure growth of path 1 (axialGrowth) plus (α1 − α2)·ΔT·L; a blank group is left out
+    let built = NaN;
+    const useBtn = root.querySelector<HTMLButtonElement>('[data-use-build]')!;
+    function buildMismatch() {
+      const len = num('bL'), pr = ['bp', 'br', 'bt', 'bE', 'bnu'].map(num), th = ['ba1', 'ba2', 'bdT'].map(num);
+      const anyP = pr.some(Number.isFinite), anyT = th.some(Number.isFinite);
+      const okP = pr.every(Number.isFinite) && pr[1] > 0 && pr[2] > 0 && pr[3] > 0, okT = th.every(Number.isFinite);
+      let text: string;
+      built = NaN;
+      if (!anyP && !anyT) text = '—';
+      else if (!(len > 0)) text = 'Enter the length between the joints.';
+      else if (anyP && !okP) text = "Fill in the pressure, radius, wall, modulus and Poisson's ratio, or clear them.";
+      else if (anyT && !okT) text = 'Fill in both expansions and the temperature change, or clear them.';
+      else {
+        const dp = okP ? axialGrowth(pr[0], pr[1], pr[2], pr[3], pr[4], len) : 0, dt = okT ? (th[0] - th[1]) * 1e-6 * th[2] * len : 0;
+        built = dp + dt;
+        text = `pressure ${f(dp, 3)} mm + thermal ${f(dt, 3)} mm = <b>${f(built, 3)} mm</b>`;
+      }
+      root.querySelector('[data-build]')!.innerHTML = text;
+      useBtn.disabled = !Number.isFinite(built);
+    }
+    useBtn.addEventListener('click', () => { if (Number.isFinite(built)) { field('d').value = built.toFixed(3); run(); } });
+
     function run() {
+      buildMismatch();
       const notes: [string, string][] = [];
       const k1 = num('k1') * 1000, k2 = num('k2') * 1000, P = (num('P') || 0) * 1000, d = num('d') || 0;
       const c1 = num('c1') * 1000, c2 = num('c2') * 1000, fu = readFactor(field('fu').value);
@@ -183,11 +228,11 @@
       const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
       const nice = (span: number) => { const m = 10 ** Math.floor(Math.log10(span / 4)); return [1, 2, 5, 10].map((x) => x * m).find((x) => span / x <= 6)!; };
       const ux = nice(u1 - u0), vy = nice(hi - lo);
-      for (let u = Math.ceil(u0 / ux) * ux; u <= u1; u += ux) {
+      for (let u = Math.ceil(u0 / ux) * ux, _k = 0; (u <= u1) && _k < 2000; u += ux, _k++) {
         svg.append(el('line', { x1: X(u), x2: X(u), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(u), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, f(u, ux < 0.1 ? 2 : ux < 1 ? 1 : 0)));
       }
-      for (let v = Math.ceil(lo / vy) * vy; v <= hi; v += vy) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v, vy < 1 ? 1 : 0)));
+      for (let v = Math.ceil(lo / vy) * vy, _k = 0; (v <= hi) && _k < 2000; v += vy, _k++) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v, vy < 1 ? 1 : 0)));
       if (lo < 0 && hi > 0) svg.append(el('line', { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: 'var(--rd-ink)', 'stroke-opacity': 0.6 }));
       for (const [cap, color] of [[p1.cap, 'var(--rd-blue)'], [p2.cap, 'var(--rd-accent)']] as const) {
         if (!cap) continue;

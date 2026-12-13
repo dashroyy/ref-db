@@ -94,3 +94,46 @@ export function retention(family: string, t: number) {
   for (let i = 1; i < c.length; i++) if (t <= c[i][0]) { const [t0, f0] = c[i - 1], [t1, f1] = c[i]; return f0 + ((f1 - f0) * (t - t0)) / (t1 - t0); }
   return NaN; // beyond the curve: no estimate
 }
+
+/** Student t quantile: bisection on the central t CDF (the noncentral CDF with δ = 0). Use for ν ≥ 2. */
+export function tQuantile(p: number, nu: number) {
+  let lo = 0, hi = 1000;
+  for (let k = 0; k < 80; k++) {
+    const mid = (lo + hi) / 2;
+    if (noncentralTCdf(mid, nu, 0) < p) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * Maximum normed residual, the outlier screen of CMH-17 and MMPDS (the two-sided Grubbs test): MNR = max|x − x̄|/s.
+ * The result furthest from the mean is an outlier when MNR exceeds C = (n − 1)/√n · √(t²/(n − 2 + t²)), with t the
+ * (1 − α/2n) quantile of Student's t for n − 2 degrees of freedom. α = 0.05.
+ */
+export function maxNormedResidual(xs: number[], alpha = 0.05) {
+  const st = sampleStats(xs), n = st.n;
+  if (n < 3 || !(st.sd > 0)) return null;
+  const value = xs.reduce((w, x) => (Math.abs(x - st.mean) > Math.abs(w - st.mean) ? x : w), xs[0]);
+  const mnr = Math.abs(value - st.mean) / st.sd;
+  // for n = 3 (one degree of freedom) t is less accurate, but C is then within 0.01% of its limit (n − 1)/√n
+  const t = tQuantile(1 - alpha / (2 * n), n - 2);
+  const critical = ((n - 1) / Math.sqrt(n)) * Math.sqrt((t * t) / (n - 2 + t * t));
+  return { value, mnr, critical, outlier: mnr > critical };
+}
+
+/**
+ * Anderson–Darling test of normality, as CMH-17 Vol. 1 (section 8.3.6.5.2): on the sorted results, z = (x − x̄)/s and
+ * AD = −n − (1/n) Σ (2i − 1)[ln F(z_i) + ln(1 − F(z_(n+1−i)))]. The observed significance level is
+ * OSL = 1/(1 + exp(−0.48 + 0.78 ln AD* + 4.58 AD*)), with AD* = (1 + 4/n − 25/n²) AD. OSL ≤ 0.05 rejects a normal
+ * population, and the normal A- and B-basis values do not apply.
+ */
+export function andersonDarling(xs: number[]) {
+  const st = sampleStats(xs), n = st.n;
+  if (n < 3 || !(st.sd > 0)) return null;
+  const F = [...xs].sort((a, b) => a - b).map((x) => Math.min(1 - 1e-15, Math.max(1e-15, normalCdf((x - st.mean) / st.sd))));
+  let s = 0;
+  for (let i = 1; i <= n; i++) s += (2 * i - 1) * (Math.log(F[i - 1]) + Math.log(1 - F[n - i]));
+  const ad = -n - s / n, adStar = (1 + 4 / n - 25 / (n * n)) * ad;
+  const osl = 1 / (1 + Math.exp(-0.48 + 0.78 * Math.log(adStar) + 4.58 * adStar));
+  return { ad, adStar, osl, normal: osl > 0.05 };
+}

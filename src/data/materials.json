@@ -417,7 +417,8 @@
       "k": 10.8,
       "cte": 12.8,
       "kic": 80,
-      "kicIsFamilyDefault": false
+      "kicIsFamilyDefault": false,
+      "cp": 403
     },
     {
       "name": "Hastelloy X",
@@ -474,7 +475,9 @@
       "k": 14,
       "cte": 16.5,
       "kic": 105,
-      "kicIsFamilyDefault": false
+      "kicIsFamilyDefault": false,
+      "nu": 0.3,
+      "cp": 461
     },
     {
       "name": "17-4PH (H1025)",
@@ -955,7 +958,7 @@
       "name": "TZM Molybdenum",
       "summary": "Creep-resistant refractory",
       "family": "refract",
-      "density": 10.2,
+      "density": 10.22,
       "uts": 900,
       "yield": 750,
       "maxServiceTemp": 1400,
@@ -1010,17 +1013,17 @@
     },
     {
       "name": "Rhenium (with Ir coating)",
-      "summary": "Ultimate high-temp thruster material",
+      "summary": "Radiation-cooled thruster chamber metal",
       "family": "refract",
       "density": 21,
-      "uts": 1100,
-      "yield": 900,
+      "uts": 943,
+      "yield": 590,
       "maxServiceTemp": 2200,
       "weldable": true,
       "corrosion": 2,
       "machinability": 1,
       "pricePerKg": 4000,
-      "spec": "Iridium-coated rhenium chambers for high-performance apogee/station-keeping thrusters. Cost and supply are the limiting factors, not performance.",
+      "spec": "Iridium-coated rhenium chambers for long-life apogee and station-keeping thrusters: the rhenium gives the strength at temperature and the iridium liner gives the oxidation protection. Strengths are room-temperature values for rolled sheet (NASA TM-107043). CVD rhenium is weaker (UTS about 663 MPa), and the strength falls steeply at chamber temperature. Cost and supply are the limiting factors, not performance.",
       "E": 463,
       "k": 48,
       "cte": 6.2,
@@ -1137,27 +1140,8 @@
       "role": "nozzle"
     },
     {
-      "name": "EPDM insulation",
-      "summary": "Elastomeric internal insulation",
-      "family": "cc",
-      "density": 1.1,
-      "uts": 10,
-      "yield": 10,
-      "maxServiceTemp": 2000,
-      "weldable": false,
-      "corrosion": 5,
-      "machinability": 3,
-      "pricePerKg": 15,
-      "spec": "Filled elastomer bonded to the case interior: insulates the case structure during burn. Bond integrity (and its NDT) is the design-critical item, not the rubber's strength.",
-      "E": 0.01,
-      "k": 0.3,
-      "cte": 150,
-      "kic": 1,
-      "kicIsFamilyDefault": false
-    },
-    {
-      "name": "Carbon/epoxy (filament wound)",
-      "summary": "Composite pressure-vessel structure",
+      "name": "Carbon/epoxy UD ply, fibre direction",
+      "summary": "Unidirectional ply, fibre-direction values",
       "family": "comp",
       "density": 1.57,
       "uts": 2200,
@@ -1167,7 +1151,7 @@
       "corrosion": 5,
       "machinability": 2,
       "pricePerKg": 80,
-      "spec": "IM7/8552-class prepreg or wet wound. Highest structural efficiency available for cases and COPVs, but strength quoted is fibre-direction only. Winding pattern, fibre volume fraction and cure cycle ARE the material: define them, not just 'carbon fibre'.",
+      "spec": "IM7/8552-class unidirectional ply. E and strength are fibre-direction values of one ply, not the values of a wound case wall: for a case, use Carbon/epoxy, filament-wound case (hoop). The winding pattern, fibre volume fraction and cure cycle define the material: specify them, not only 'carbon fibre'.",
       "E": 135,
       "k": 5,
       "cte": 0.5,
@@ -1498,7 +1482,8 @@
       "k": 9.4,
       "cte": 12.3,
       "kic": 90,
-      "kicIsFamilyDefault": false
+      "kicIsFamilyDefault": false,
+      "cp": 385
     },
     {
       "name": "Hastelloy C-276",
@@ -1628,10 +1613,11 @@
       "pricePerKg": 60,
       "spec": "CTE about 1.2 um/m/K near ambient. Composite layup tooling, optical benches and metering structures where thermal stability beats mass.",
       "E": 141,
-      "k": 13,
+      "k": 10.5,
       "cte": 1.2,
       "kic": 120,
-      "kicIsFamilyDefault": false
+      "kicIsFamilyDefault": false,
+      "cp": 515
     },
     {
       "name": "SiC/SiC CMC",
@@ -1688,25 +1674,6 @@
       "k": 0.05,
       "cte": 0.5,
       "kic": 0.1,
-      "kicIsFamilyDefault": false
-    },
-    {
-      "name": "Iridium-coated rhenium",
-      "summary": "radiation-cooled thruster chamber",
-      "family": "refract",
-      "density": 20.9,
-      "uts": 170,
-      "yield": 100,
-      "maxServiceTemp": 2200,
-      "weldable": false,
-      "corrosion": 1,
-      "machinability": 1,
-      "pricePerKg": 60000,
-      "spec": "The classic long-life apogee and station-keeping thruster chamber. Rhenium substrate for strength at temperature, iridium liner for oxidation protection. Extraordinarily expensive and slow to fabricate.",
-      "E": 460,
-      "k": 48,
-      "cte": 6.5,
-      "kic": 20,
       "kicIsFamilyDefault": false
     },
     {
@@ -1901,7 +1868,9 @@
       "k": 200,
       "cte": 11.3,
       "kic": 12,
-      "kicIsFamilyDefault": false
+      "kicIsFamilyDefault": false,
+      "nu": 0.03,
+      "cp": 1925
     },
     {
       "name": "AlBeMet AM162 (Al-62Be)",
@@ -1920,7 +1889,9 @@
       "k": 210,
       "cte": 13.9,
       "kic": 20,
-      "kicIsFamilyDefault": false
+      "kicIsFamilyDefault": false,
+      "nu": 0.17,
+      "cp": 1465
     },
     {
       "name": "Mg AZ80A-T5",
@@ -2040,7 +2011,7 @@
       "name": "MA956 (ODS FeCrAl)",
       "summary": "oxide dispersion strengthened ferritic",
       "family": "ni",
-      "density": 7.1,
+      "density": 7.25,
       "uts": 650,
       "yield": 520,
       "maxServiceTemp": 1300,
@@ -2053,7 +2024,8 @@
       "k": 11,
       "cte": 12,
       "kic": 35,
-      "kicIsFamilyDefault": false
+      "kicIsFamilyDefault": false,
+      "cp": 469
     },
     {
       "name": "Nimonic 105",
@@ -2091,7 +2063,8 @@
       "k": 22,
       "cte": 11,
       "kic": 20,
-      "kicIsFamilyDefault": false
+      "kicIsFamilyDefault": false,
+      "nu": 0.24
     },
     {
       "name": "IMI 550 (Ti-4Al-4Mo-2Sn-0.5Si)",
@@ -3174,7 +3147,9 @@
       "k": 17,
       "cte": 5.5,
       "kic": 60,
-      "kicIsFamilyDefault": false
+      "kicIsFamilyDefault": false,
+      "nu": 0.317,
+      "cp": 460
     },
     {
       "name": "Nimonic 75",

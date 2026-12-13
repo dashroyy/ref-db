@@ -7,7 +7,8 @@ import { ROWS, CATS, FILLERS, UNITS, SHAPES } from '../lib/density';
 const TABS = [{ key: 'reg', name: 'Register' }, { key: 'fe', name: 'FE units' }, { key: 'fill', name: 'Filled' }, { key: 'mass', name: 'Part mass' }];
 const PLASTICS = ROWS.map((r, i) => ({ r, i })).filter((x) => x.r.cat === 'plastic' && x.r.src === 'register');
 const byCat = CATS.map((c) => ({ c, items: ROWS.map((r, i) => ({ r, i })).filter((x) => x.r.cat === c.key) }));
-const idx = (name: string) => ROWS.findIndex((r) => r.name === name);
+// the library row first (it has the yield strength for the equal-strength readout), else the register row
+const idx = (name: string) => { const i = ROWS.findIndex((r) => r.name === name && r.src === 'library'); return i >= 0 ? i : ROWS.findIndex((r) => r.name === name); };
 const D6AC = idx('D6AC (AMS 6431)'), TI = idx('Ti-6Al-4V (Gr 5)'), PEEK = PLASTICS.find((x) => x.r.name === 'PEEK')?.i ?? PLASTICS[0].i;
 ---
 
@@ -87,7 +88,7 @@ const D6AC = idx('D6AC (AMS 6431)'), TI = idx('Ti-6Al-4V (Gr 5)'), PEEK = PLASTI
 </style>
 
 <script>
-  import { ROWS, CATS, FILLERS, UNITS, SHAPES, toUnit, lbPerIn3, unitMistake, filled, volume, massKg, type Shape } from '../lib/density';
+  import { ROWS, CATS, FILLERS, UNITS, SHAPES, toUnit, lbPerIn3, unitMistake, filled, volume, massKg, equalStrengthMass, type Shape } from '../lib/density';
 
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const sci = (v: number) => (v === 0 ? '0' : Math.abs(Math.log10(Math.abs(v))) < 4 ? Number(v.toPrecision(4)).toString() : v.toExponential(3).replace('e', ' × 10^').replace(/\^\+?(-?\d+)/, (_, e) => `<sup>${e}</sup>`));
@@ -123,6 +124,13 @@ const D6AC = idx('D6AC (AMS 6431)'), TI = idx('Ti-6Al-4V (Gr 5)'), PEEK = PLASTI
     function runFe() {
       fig(false);
       const rho = num('rho'), m = unitMistake(rho, val('typed'), val('model')), mu = UNITS.find((x) => x.key === val('model'))!, tu = UNITS.find((x) => x.key === val('typed'))!;
+      if (!(rho > 0) || !Number.isFinite(rho)) {
+        $('[data-out]').innerHTML = '<div class="readout primary"><dt>Enter in the model</dt><dd>— <small>enter a density above zero, in g/cm³</small></dd></div><div class="readout"><dt>If you type the wrong value</dt><dd>—</dd></div>';
+        $('[data-table]').innerHTML = '';
+        $('[data-notes]').innerHTML = '<li class="bad">Density: enter a value above zero, in g/cm³.</li>';
+        copyText = '';
+        return;
+      }
       const ok = Math.abs(m.factor - 1) < 1e-9;
       $('[data-out]').innerHTML = `
         <div class="readout primary"><dt>Enter in the model</dt><dd>${sci(m.correct)} <small>${esc(mu.unit)}, for ${esc(mu.name)}</small></dd></div>
@@ -163,11 +171,14 @@ const D6AC = idx('D6AC (AMS 6431)'), TI = idx('Ti-6Al-4V (Gr 5)'), PEEK = PLASTI
       root.querySelectorAll<HTMLElement>('[data-dim]').forEach((l) => { const k = +l.dataset.dim!; l.hidden = !sh.dims[k]; if (sh.dims[k]) l.firstChild!.textContent = shape === 'volume' ? sh.dims[k] : `${sh.dims[k]} (mm)`; });
       const v = volume(shape, num('a'), num('b'), num('c')), A = ROWS[+val('ma')], B = ROWS[+val('mb')];
       const mA = massKg(v, A.rho), mB = massKg(v, B.rho), ok = v > 0 && Number.isFinite(v);
+      // equal strength: for a thin pressure wall (tube, shell) or a tension member (bar), wall or area ∝ 1/yield
+      const thin = shape === 'tube' || shape === 'shell' || shape === 'rod', mEq = thin ? equalStrengthMass(mA, A.rho, A.fty ?? NaN, B.rho, B.fty ?? NaN) : NaN;
       $('[data-out]').innerHTML = ok ? `
         <div class="readout"><dt>Volume</dt><dd>${(v / 1000).toFixed(v < 1e4 ? 3 : 1)} cm³ <small>${sci(v)} mm³</small></dd></div>
         <div class="readout primary"><dt>${esc(A.name)}</dt><dd>${mA.toFixed(mA < 1 ? 4 : 3)} kg <small>${(mA * 2.20462).toFixed(3)} lb at ${A.rho} g/cm³</small></dd></div>
-        <div class="readout"><dt>${esc(B.name)}</dt><dd>${mB.toFixed(mB < 1 ? 4 : 3)} kg <small>${((mB / mA - 1) * 100).toFixed(0)}% against A, at ${B.rho} g/cm³</small></dd></div>`
-        : '<div class="readout bad"><dt>Volume</dt><dd>— <small>check the dimensions</small></dd></div>';
+        <div class="readout"><dt>${esc(B.name)}</dt><dd>${mB.toFixed(mB < 1 ? 4 : 3)} kg <small>${((mB / mA - 1) * 100).toFixed(0)}% against A, at ${B.rho} g/cm³</small></dd></div>
+        ${thin ? `<div class="readout"><dt>B at the strength of A</dt><dd>${Number.isFinite(mEq) ? `${mEq.toFixed(mEq < 1 ? 4 : 3)} kg <small>${((mEq / mA - 1) * 100).toFixed(0)}% against A: wall or area × ${(A.fty! / B.fty!).toFixed(3)}, from the yield strengths ${A.fty} and ${B.fty} MPa</small>` : `— <small>${A.fty && B.fty ? 'check the inputs' : `no yield strength for ${esc(!A.fty ? A.name : B.name)}: use library rows (◆) that have one`}</small>`}</dd></div>` : ''}`
+        : '<div class="readout bad"><dt>Volume</dt><dd>— <small>check the dimensions (a shell wall is at most the radius)</small></dd></div>';
       // Bars: the same shape in A, B and four reference materials from the library.
       const refs = ['Al 7075-T6', 'Ti-6Al-4V (Gr 5)', '4340 / EN24T', 'Carbon/epoxy, filament-wound case (hoop)'].map((n) => ROWS.find((r) => r.name === n)).filter(Boolean) as typeof ROWS;
       const set = [A, B, ...refs.filter((r) => r !== A && r !== B)];
@@ -180,8 +191,8 @@ const D6AC = idx('D6AC (AMS 6431)'), TI = idx('Ti-6Al-4V (Gr 5)'), PEEK = PLASTI
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = ok ? p.join('') : '';
       $('[data-cap]').textContent = 'The same shape in A, B and four reference materials. The same dimensions: a real design in each material has a different wall.';
       $('[data-table]').innerHTML = '';
-      $('[data-notes]').innerHTML = '<li>Equal dimensions are not an equal design. For a pressure case, compare the mass at equal strength: wall ∝ 1/strength, so mass ∝ density/strength (Case sizing and Material selection).</li>';
-      copyText = ok ? `${sh.name}, volume ${(v / 1000).toFixed(3)} cm3: ${A.name} ${mA.toFixed(3)} kg, ${B.name} ${mB.toFixed(3)} kg` : '';
+      $('[data-notes]').innerHTML = '<li>Equal dimensions are not an equal design. For a pressure case, compare the mass at equal strength: wall ∝ 1/strength, so mass ∝ density/strength (Case sizing and Material selection). The readout "B at the strength of A" does this for a tube, a shell or a bar with the library yield strengths. Use it for a thin wall or a tension member only: stiffness, buckling and minimum gauge can set the wall instead.</li>';
+      copyText = ok ? `${sh.name}, volume ${(v / 1000).toFixed(3)} cm3: ${A.name} ${mA.toFixed(3)} kg, ${B.name} ${mB.toFixed(3)} kg${Number.isFinite(mEq) ? `; ${B.name} at the strength of A ${mEq.toFixed(3)} kg` : ''}` : '';
     }
 
     const run = () => (mode === 'reg' ? runReg() : mode === 'fe' ? runFe() : mode === 'fill' ? runFill() : runMass());
@@ -209,7 +220,8 @@ const D6AC = idx('D6AC (AMS 6431)'), TI = idx('Ti-6Al-4V (Gr 5)'), PEEK = PLASTI
       window.setTimeout(() => (btn.textContent = label), 1500);
     });
     // The worked example: a 1 m length of the 300 mm D6AC case (1.377 mm wall), and its density in a mm–tonne model.
-    const D6 = ROWS.findIndex((r) => r.name === 'D6AC (AMS 6431)'), CF = ROWS.findIndex((r) => r.name === 'Carbon/epoxy, filament-wound case (hoop)');
+    // the library row of D6AC: it has the yield strength that "B at the strength of A" needs
+    const D6 = ROWS.findIndex((r) => r.name === 'D6AC (AMS 6431)' && r.src === 'library'), CF = ROWS.findIndex((r) => r.name === 'Carbon/epoxy, filament-wound case (hoop)');
     root.querySelector('[data-load-example]')!.addEventListener('click', () => {
       const v: Record<string, string> = { shape: 'tube', a: '302.754', b: '300', c: '1000', ma: String(D6), mb: String(CF), rho: '7.85', model: 'mmt', typed: 'mmkg' };
       for (const [k, x] of Object.entries(v)) field(k).value = x;

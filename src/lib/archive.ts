@@ -45,11 +45,24 @@ export function parseManifest(text: string) {
 }
 
 export type Verdict = 'match' | 'changed' | 'new';
-/** Compare files against a manifest: each file matches, has changed, or is not in the manifest; and which listed files are missing. */
+/** The file name without its folders ("./release/a.pdf" or "release\\a.pdf" gives "a.pdf"). */
+export const baseName = (n: string) => n.replace(/^.*[\\/]/, '');
+/**
+ * Compare files against a manifest: each file matches, has changed, or is not in the manifest; and which listed files
+ * are missing. A file is matched on its exact name first, then on its base name, so that a manifest made over a folder
+ * ("sha256sum release/*", "find . -exec sha256sum") checks against files chosen without their folders. A base name
+ * that occurs more than once in the manifest is matched on the exact name only.
+ */
 export function compareManifest(manifest: Map<string, string>, files: Entry[]) {
-  const results = files.map((f) => ({ ...f, verdict: (!manifest.has(f.name) ? 'new' : manifest.get(f.name) === f.hash ? 'match' : 'changed') as Verdict }));
-  const names = new Set(files.map((f) => f.name));
-  const missing = [...manifest.keys()].filter((n) => !names.has(n));
+  const byBase = new Map<string, string | null>(); // base name -> manifest key, or null when the base name is not unique
+  for (const k of manifest.keys()) { const b = baseName(k); byBase.set(b, byBase.has(b) ? null : k); }
+  const used = new Set<string>();
+  const results = files.map((f) => {
+    const key = manifest.has(f.name) ? f.name : byBase.get(baseName(f.name)) ?? undefined;
+    if (key !== undefined) used.add(key);
+    return { ...f, listedAs: key, verdict: (key === undefined ? 'new' : manifest.get(key) === f.hash ? 'match' : 'changed') as Verdict };
+  });
+  const missing = [...manifest.keys()].filter((n) => !used.has(n));
   return { results, missing };
 }
 

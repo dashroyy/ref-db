@@ -10,7 +10,7 @@ const ITEMS = [
 ---
 
 <div class="calc mbcalc" data-mbcalc>
-  <div class="calc-head"><span>Motor mass budget</span><span>ideal rocket equation · single stage</span></div>
+  <div class="calc-head"><span>Motor mass budget</span><span class="head-btns"><span>ideal rocket equation · single stage</span><button type="button" class="chip" data-load-example>Load worked example</button></span></div>
   <div class="calc-body">
     <form data-form onsubmit="return false">
       <fieldset>
@@ -30,6 +30,9 @@ const ITEMS = [
       <fieldset>
         <legend>What it pushes</legend>
         <label>Payload and everything above the motor (kg)<input name="ml" type="number" min="0" step="any" value="50" /></label>
+        <label>Required Δv (m/s, optional)<input name="dvT" type="number" min="1" step="any" placeholder="your requirement" autocomplete="off" /></label>
+        <p class="hint">The required Δv comes from your vehicle or programme, not from this site. It gives the inert mass that the motor may have.</p>
+        <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
     </form>
     <div>
@@ -43,6 +46,10 @@ const ITEMS = [
       <dl class="readouts">
         <div class="readout"><dt>Δv lost</dt><dd data-r="cost">—</dd></div>
         <div class="readout"><dt>Or extra propellant to keep Δv</dt><dd data-r="ex">—</dd></div>
+      </dl>
+      <p class="pv-sub">Hardware budget for the required Δv</p>
+      <dl class="readouts">
+        <div class="readout" data-cls="ia"><dt>Inert mass allowed</dt><dd data-r="ia">—</dd></div>
       </dl>
       <figure class="mb-fig">
         <svg viewBox="0 0 480 92" data-bar role="img" aria-label="Mass budget at ignition"></svg>
@@ -71,7 +78,8 @@ const ITEMS = [
 </style>
 
 <script>
-  import { motorPerformance, inertForFraction } from '../lib/massfraction';
+  import { motorPerformance, inertForFraction, inertForDv } from '../lib/massfraction';
+  import { wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 1) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -93,7 +101,12 @@ const ITEMS = [
       const parts = ITEMS.map((it) => ({ ...it, m: num(it.key) }));
       const mi = parts.reduce((s, p) => s + p.m, 0);
       const notes = root.querySelector('[data-notes]')!;
+      const iaCls = (c: string) => (root.querySelector('[data-cls="ia"]')!.className = `readout ${c}`);
       if (!(mp > 0 && isp > 0 && mi + ml > 0)) {
+        // Blank every result and its badge, and clear the charts.
+        root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => (e.textContent = '—'));
+        iaCls('');
+        root.querySelectorAll<SVGSVGElement>('[data-bar], [data-chart]').forEach((s) => s.replaceChildren());
         notes.innerHTML = '<li class="bad">Enter a propellant mass, a specific impulse, and some inert or payload mass.</li>';
         return;
       }
@@ -112,6 +125,21 @@ const ITEMS = [
 
       const big = [...gains].sort((a, b) => b.gain - a.gain)[0];
       const out: string[] = [];
+      // The inert mass that still gives the required Δv: the budget the case, insulation and nozzle share.
+      const dvRaw = (form.elements.namedItem('dvT') as HTMLInputElement).value.trim(), dvT = +dvRaw;
+      if (dvRaw === '') { r('ia').innerHTML = '<small>enter the required Δv</small>'; iaCls(''); }
+      else if (!(dvT > 0) || !Number.isFinite(dvT)) { r('ia').textContent = '—'; iaCls(''); out.push('The required Δv must be above zero.'); }
+      else {
+        const allow = inertForDv(mp, ml, isp, dvT), spare = allow - mi;
+        if (!(allow > 0)) {
+          r('ia').innerHTML = 'none <small>the payload alone is too heavy</small>'; iaCls('bad');
+          out.push(`With ${f(mp, 1)} kg of propellant, even a motor with no hardware cannot give ${f(dvT, 0)} m/s to this payload. Add propellant or reduce the payload.`);
+        } else {
+          r('ia').innerHTML = `${f(allow, 2)} <small>kg · ${spare >= 0 ? `${f(spare, 2)} kg spare` : `${f(-spare, 2)} kg over`}</small>`;
+          iaCls(spare >= 0 ? 'ok' : 'bad');
+          out.push(`For ${f(dvT, 0)} m/s the motor may have ${f(allow, 2)} kg of inert mass. This budget has ${spare >= 0 ? `${f(spare, 2)} kg spare` : `${f(-spare, 2)} kg too much`}, at ζ = ${f(mp / (mp + allow), 3)} or more.`);
+        }
+      }
       out.push(`Every kilogram of hardware removed is worth ${f(p.dvPerKgInert, 1)} m/s, or lets you carry ${f(p.exchange, 2)} kg less propellant for the same Δv. That exchange ratio is just m₀/m<sub>f</sub> − 1.`);
       if (big.m > 0) out.push(`The heaviest lever here is the ${big.short.toLowerCase()}: ${f(big.m, 1)} kg, costing ${f(big.gain, 0)} m/s.`);
       if (ml > mp) out.push('The payload outweighs the propellant, so the motor’s own mass fraction matters less than usual: Δv is limited by the propellant load.');
@@ -150,7 +178,7 @@ const ITEMS = [
       const X = (z: number) => L + ((z - z1) / (z2 - z1)) * (W - L - R);
       const Y = (v: number) => H - B - (v / yMax) * (H - T - B);
       const step = [250, 500, 1000, 2000, 2500, 5000].find((s) => yMax / s <= 6)!;
-      for (let v = 0; v <= yMax; v += step) {
+      for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)));
       }
@@ -168,6 +196,11 @@ const ITEMS = [
     }
 
     form.addEventListener('input', run);
+    wireWorkedExample({
+      root, onLoad: run, factorFields: ['dvT'],
+      note: 'Worked-example requirement loaded: Δv 2000 m/s. This is an example value only',
+      values: { mp: '111.2', isp: '235.55', case: '11.77', ins: '4.84', noz: '6', oth: '4', ml: '50', dvT: '2000' },
+    });
     run();
   });
 </script>

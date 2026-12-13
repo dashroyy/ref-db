@@ -13,7 +13,7 @@ import { decisionRisk } from './gauging.ts';
 import { meopBuildUp, type MeopInputs } from './propellant.ts';
 import { plasticTable, rambergOsgoodStress } from './feacards.ts';
 import { EXAMPLE_FIRING, rampOvershoot, series, standFrequency, syntheticFiring } from './firing.ts';
-import { areaPressureRatio, burnWithFlaws, crackMargin, criticalCrack, openingStress, type Flaw, type FlawBurn } from './grainflaws.ts';
+import { areaPressureRatio, burnWithFlaws, crackMargin, criticalCrack, openingStress, mechanicalBoreStrain, type Flaw, type FlawBurn } from './grainflaws.ts';
 import { transverseShrinkage, vGrooveArea } from './weld.ts';
 import { bondMargin, grainEnd } from './bondline.ts';
 import { radialGrowth, seatWallFor, squeezeAtPressure } from './sealing.ts';
@@ -4973,7 +4973,8 @@ export const FLAWS = {
   voids: { kind: 'void', d: 5, depth: 30, count: 10 } as Flaw,
   crack: { kind: 'crack', c: 5, l: 100 } as Flaw,
   unbond: { kind: 'unbond', l: 50, arc: 360, open: true } as Flaw,
-  crackMS: crackMargin(5, criticalCrack(openingStress(3.6, 0.104, 40, 0.057), 40, 1000), 1.5),
+  // the crack opens with the mechanical strains C/a² (bore strain less case strain), as the Grain flaws tool computes them
+  crackMS: crackMargin(5, criticalCrack(openingStress(3.6, mechanicalBoreStrain(0.104, -0.0012, 50, 150), 40, mechanicalBoreStrain(0.057, 0.0045, 50, 150)), 40, 1000), 1.5),
   allowExposure: 1, // s, for this example only
   cols: [80, 345, 610], // the left of each column
   w: 180, // px

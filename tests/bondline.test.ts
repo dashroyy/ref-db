@@ -84,3 +84,22 @@ test('bond margin', () => {
   close(bondMargin(0.25, 1, 0.6, 1.5), 0.6 / 0.375 - 1, 1e-12);
   assert.ok(bondMargin(0.25, 3, 0.6, 1.5) < 0, 'the same stress at a termination three times higher fails');
 });
+
+// Cold flight (page worked example): τ_end = 0.129 MPa from the cool-down (step 4) and, at 15 g,
+// τ_flight = ρ·g·n·(b² − a²)/(2b) = 1800 × 9.80665e-9 × 15 × 20000/300 = 0.01765 MPa (step 7). They add at the forward
+// end: 0.1466 MPa. With the example's concentration 3, factor 1.5 and shear strength 0.5 MPa:
+// MS = 0.5/(0.1466 × 3 × 1.5) − 1 = −0.24, worse than the −0.14 of the cool-down alone.
+test('cold flight: the cool-down end shear and the flight shear add at the forward end', async () => {
+  const { coldFlightShear } = await import('../src/lib/bondline.ts');
+  const g = grainEnd(GRAIN), fl = axialLoad(50, 150, 1800, 15, 1.2);
+  close(fl.tau, 1800 * 9.80665e-9 * 15 * 20000 / 300, 1e-12);
+  const cf = coldFlightShear(g.tauEnd, fl.tau, true);
+  assert.equal(cf.end, 'forward');
+  close(cf.tau, 0.129 + 0.01765, 0.001);
+  close(cf.other, 0.129 - 0.01765, 0.001, 'they subtract at the aft end');
+  close(bondMargin(cf.tau, 3, 0.5, 1.5), -0.24, 0.01);
+  assert.equal(coldFlightShear(g.tauEnd, fl.tau, false).end, 'aft', 'above the stress-free temperature the ends change over');
+  // the slump note follows the inputs: 3.7 m grain, 1 m bore, ρ 1800, 1 g, G = E/3
+  close(axialLoad(500, 1850, 1800, 1, 1.2).slump, 9.26, 0.02, 'the page: 9.3 mm');
+  close(axialLoad(500, 1850, 1800, 1, 0.6).slump, 18.5, 0.05, 'half the modulus, twice the slump');
+});

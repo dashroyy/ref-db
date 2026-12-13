@@ -42,6 +42,7 @@ const AL = slug('Al 2024-T3');
           <label>Installed length L1 (mm)<input name="p1" type="number" min="0" step="any" value="20" /></label>
           <label>Shortest length L2 (mm)<input name="p2" type="number" min="0" step="any" value="15" /></label>
           <label>End seating<select name="ps">{SEATING.map((s) => <option value={s.nu}>{s.name} (ν = {s.nu})</option>)}</select></label>
+          <label>Loading<select name="pl"><option value="static">Static or quasi-static</option><option value="dynamic">Dynamic (fatigue)</option></select></label>
           <label>Permissible stress τzul (MPa)<input name="pz" type="number" min="0" step="any" placeholder="from EN 13906-1" data-factor /></label>
           <label>Tolerance grade (EN 15800)<select name="pg"><option value="1">Grade 1 (fine)</option><option value="2" selected>Grade 2 (medium)</option><option value="3">Grade 3 (coarse)</option></select></label>
         </div>
@@ -73,10 +74,10 @@ const AL = slug('Al 2024-T3');
   </div>
   <div class="calc-foot">
     Sheet metal: bend allowance θ·(R + K·t), bend deduction 2·tan(θ/2)·(R + t) − BA, makeability rules of thumb from
-    shop practice. Springs: EN 13906-1 (rate, stress with the Bergsträsser factor, solid length, the minimum gaps and
-    buckling). Bonded laps: Volkersen shear lag, elastic, without the bending and peel of a single lap. The K-factor
-    and the permissible stress are not supplied: take them from your press-brake shop and from EN 13906-1 with your
-    wire's tensile strength.
+    shop practice. Springs: EN 13906-1 (rate, solid length, the minimum gaps and buckling; the stress uncorrected for
+    static loading, and with the Bergsträsser factor for dynamic loading). Bonded laps: Volkersen shear lag, elastic,
+    without the bending and peel of a single lap. The K-factor and the permissible stress are not supplied: take them
+    from your press-brake shop and from EN 13906-1 with your wire's tensile strength.
   </div>
 </div>
 
@@ -100,7 +101,7 @@ const AL = slug('Al 2024-T3');
   const ticks = (lo: number, hi: number, n = 4) => {
     const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
     const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => span / s <= n + 0.5) ?? 10 * mag;
-    const out: number[] = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toFixed(10)); return out;
+    const out: number[] = []; for (let v = Math.ceil(lo / step) * step, _k = 0; (v <= hi + step * 1e-6) && _k < 2000; v += step, _k++) out.push(+v.toFixed(10)); return out;
   };
 
   document.querySelectorAll<HTMLElement>('[data-guidescalc]').forEach((root) => {
@@ -183,18 +184,26 @@ const AL = slug('Al 2024-T3');
       const s = { d: num('pd'), D: num('pD'), n: num('pn'), L0: num('p0'), G: num('pG'), E: num('pE'), ends: val('pe') as 'ground' | 'closed' };
       const L1 = num('p1'), L2 = num('p2'), nu = num('ps'), tz = num('pz'), name = SPRING_MATERIALS.find((m) => m.key === val('pm'))?.name ?? '';
       if (![s.d, s.D, s.n, s.L0, s.G, s.E, L1, L2].every((v) => v > 0) || s.D <= s.d || L1 > s.L0 || L2 > L1) { out(ro('bad', 'Spring', '—', 'enter d < D, coils, moduli, and lengths with L2 ≤ L1 ≤ L0')); notes([]); callout(''); draw(width(), 10, '', ''); return; }
-      const r = springCheck(s, L1, L2, nu), util = tz > 0 ? r.tau2 / tz : NaN;
+      // EN 13906-1: static loading checks the uncorrected stress against τzul; dynamic loading uses the corrected
+      // stresses k·τ on the fatigue diagram of the wire. The solid-length stress is static in both cases.
+      const r = springCheck(s, L1, L2, nu), dyn = val('pl') === 'dynamic';
+      const util = !dyn && tz > 0 ? r.tauU2 / tz : NaN, utilC = tz > 0 ? r.tauSolidU / tz : NaN;
       out(ro('primary', 'Rate', `${f(r.R, 3)} N/mm`, `G·d⁴ / (8·D³·n), index w = ${f(r.w, 1)}`)
         + ro('', 'Forces', `${f(r.F1, 1)} / ${f(r.F2, 1)} N`, `at L1 ${L1} and L2 ${L2} mm`)
-        + ro(Number.isFinite(util) ? (util <= 1 ? 'ok' : 'bad') : '', 'Stress at L2', `${f(r.tau2, 0)} MPa`, Number.isFinite(util) ? `${f(util * 100, 0)}% of τzul ${tz} MPa (k = ${f(r.k, 3)})` : `corrected with k = ${f(r.k, 3)}; enter τzul to check it`)
+        + (dyn
+          ? ro('', 'Stress at L2', `${f(r.tau2, 0)} MPa`, `corrected with k = ${f(r.k, 3)} · ${f(r.tau1, 0)} MPa at L1`)
+            + ro('', 'Stroke stress', `${f(r.tauStroke, 0)} MPa`, 'k(τ2 − τ1): read it with τ at L1 and L2 on the fatigue diagram of the wire')
+          : ro(Number.isFinite(util) ? (util <= 1 ? 'ok' : 'bad') : '', 'Stress at L2', `${f(r.tauU2, 0)} MPa`, Number.isFinite(util) ? `${f(util * 100, 0)}% of τzul ${tz} MPa · uncorrected, static loading` : 'uncorrected 8FD/(πd³), static loading; enter τzul to check it'))
         + ro(r.clear ? 'ok' : 'bad', 'Clear of solid', `L2 ≥ ${f(r.Ln, 2)} mm`, `solid length ${f(r.Lc, 2)} + minimum gaps ${f(r.Ln - r.Lc, 2)}`)
         + ro(r.buckles ? 'bad' : 'ok', 'Buckling', r.sK === Infinity ? 'Cannot buckle' : `at ${f(r.sK, 1)} mm deflection`, r.buckles ? 'guide it on a rod or in a bore, or shorten L0/D' : `L0/D = ${f(s.L0 / s.D, 2)}, ν = ${nu}`)
-        + ro(r.indexOk ? '' : 'warn', 'At solid', `${f(r.tauSolid, 0)} MPa`, `${f(r.solidForce, 1)} N if it is ever pressed solid`));
+        + ro(Number.isFinite(utilC) ? (utilC <= 1 ? 'ok' : 'warn') : '', 'At solid', `${f(r.tauSolidU, 0)} MPa`, `uncorrected, ${f(r.solidForce, 1)} N if it is ever pressed solid${Number.isFinite(utilC) ? ` · ${f(utilC * 100, 0)}% of τzul` : ''}`));
       notes([
         ['', 'Rate is what the design depends on: specify it with a tolerance, and the load at one or two stated lengths. Free length follows from them.'],
         ['', 'Springs relax, faster when hot. Ask for the set to be removed (pre-set) when the load must hold, and use X-750, A-286 or Nimonic 90 for hot service.'],
         ...(!r.indexOk ? [['warn', `Spring index ${f(r.w, 1)} is outside 4 to 20: hard to coil (low) or unstable and tangling (high).`] as [string, string]] : []),
-        ...(!Number.isFinite(util) ? [['', 'Permissible stress: EN 13906-1 gives it from the minimum tensile strength of the wire, which depends on its diameter. Take it from the standard and the wire certificate.'] as [string, string]] : []),
+        ...(!(tz > 0) ? [['', 'Permissible stress: EN 13906-1 gives it from the minimum tensile strength of the wire, which depends on its diameter. Take it from the standard and the wire certificate.'] as [string, string]] : []),
+        ...(dyn ? [['', 'Dynamic loading: EN 13906-1 compares the corrected stresses at L1 and L2 with the fatigue strength diagram for the wire and the number of cycles. This tool does not include the diagrams: use the standard or the wire maker\'s data.'] as [string, string]] : []),
+        ...(Number.isFinite(utilC) && utilC > 1 ? [['warn', 'Pressed solid, the spring is above τzul and can take a set. Prevent solid in assembly, or check it against the permissible stress at solid length of EN 13906-1.'] as [string, string]] : []),
       ]);
       callout(`COMPRESSION SPRING TO EN 13906-1\nMATERIAL: ${name.toUpperCase()}\nWIRE Ø${s.d}, MEAN Ø${s.D} (OD ${f(s.D + s.d, 2)}), FREE LENGTH ${s.L0}\nACTIVE COILS ${s.n}, TOTAL ${r.nt}, ENDS ${s.ends === 'ground' ? 'CLOSED AND GROUND' : 'CLOSED, NOT GROUND'}, WIND [RH]\nRATE ${f(r.R, 2)} N/mm. F1 ${f(r.F1, 1)} N AT ${L1}, F2 ${f(r.F2, 1)} N AT ${L2}\nSOLID LENGTH ${f(r.Lc, 2)} MAX. SET REMOVED.\nTOLERANCES TO EN 15800 GRADE ${val('pg')}. FINISH [SPEC].`);
       // chart: force against length, from free length to solid
@@ -278,7 +287,7 @@ const AL = slug('Al 2024-T3');
     root.querySelector('[data-load-example]')!.addEventListener('click', () => {
       const v: Record<string, string> = {
         sc: '0', st: '1.5', sr: '2', sa: '90', sk: '0.38', sl: '25, 40, 25',
-        pm: 'sh', pG: '81500', pE: '206000', pd: '1', pD: '8', pn: '8', pe: 'ground', p0: '25', p1: '20', p2: '15', ps: '0.5', pz: '1000', pg: '2',
+        pm: 'sh', pG: '81500', pE: '206000', pd: '1', pD: '8', pn: '8', pe: 'ground', p0: '25', p1: '20', p2: '15', ps: '0.5', pl: 'static', pz: '1000', pg: '2',
         la: 'al-2024-t3', lt1: '2', lb: 'al-2024-t3', lt2: '2', lw: '25', lL: '25', lad: 'film', lG: '800', lta: '0.15', lu: '35', lP: '',
       };
       for (const [k, x] of Object.entries(v)) field(k).value = x;

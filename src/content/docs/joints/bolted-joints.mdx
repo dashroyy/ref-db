@@ -142,7 +142,8 @@ VDI 2230 gives guide values of $f_Z$ for solid steel parts. For machined faces (
 load, they are 3 µm in the thread, 3 µm under the head, 3 µm under the nut and 2 µm at each inner interface. The aft
 closure of the worked example below has one inner interface, so $f_Z = 11$ µm. Its bolt stretches 101 µm and its
 parts shorten 17 µm, so $F_Z = 3.4$ kN, 9.3% of the preload. The minimum preload decreases from 27.4 to 24.0 kN, and
-the separation margin from +0.51 to **+0.32**.
+the separation margin from +0.51 to **+0.32**. To see this in the calculator, load the worked example and set
+embedding $f_Z$ to 11 µm.
 
 The loss is a length, so its share of the preload depends on how far the joint stretches. For illustration only, the
 same 11 µm takes 4.7% of the preload of an M10 with a 72 mm grip, and 21.6% of an M6 with an 8 mm grip. More plates,
@@ -243,8 +244,8 @@ all the margins that depend on it.
 - **Shear joints** need a different check: friction grip from the clamp force, or bearing and bolt shear after they
   slip.
 - [Thread stripping](../threads/) and [locking](../locking-and-retention/) have their own pages. The calculator takes
-  embedding and relaxation as a percentage loss. Get the embedding from [Embedding](#embedding). Relaxation from soft
-  coatings, gaskets or creep at temperature needs data.
+  the embedding as a length $f_Z$ (see [Embedding](#embedding)) and relaxation as a percentage loss. Relaxation from
+  soft coatings, gaskets or creep at temperature needs data.
 - **Basic stress area.** The thread list is the site's [thread library](../threads/#limits-of-size): ISO metric coarse
   and fine, MJ, UNC, UNF, UNJC and UNJF. The margins use the basic stress area $A_s$, as ISO 898-1 and the bolt
   specifications do. At the 6g minimum-material limits, the M10 stress area is 55.4 mm², 4.4% below 58.0 mm²: with it,

@@ -41,6 +41,17 @@ export function method(t: string) {
 /** Check a list of requirements, one for each line. */
 export const lintAll = (s: string) => s.split(/\r?\n/).map((l) => l.replace(/^\s*(\d+[.)]|[-•*])\s*/, '')).filter((l) => l.trim()).map(lint);
 
+/**
+ * The checked requirements as the first columns of a compliance matrix, tab-separated for a spreadsheet: number,
+ * requirement, issues found and the suggested verification method, with empty columns for the evidence, the owner and
+ * the status. Tabs and line ends inside a requirement become spaces, so each requirement stays on one row.
+ */
+export function complianceTsv(r: ReturnType<typeof lint>[]) {
+  const cell = (s: string) => s.replace(/[\t\r\n]+/g, ' ');
+  const issues = (x: ReturnType<typeof lint>) => (x.issues.length ? x.issues.map((i) => `${i.problem}${i.word ? ` (${i.word})` : ''}`).join('; ') : 'none found');
+  return ['No.\tRequirement\tIssues\tVerification method\tEvidence\tOwner\tStatus', ...r.map((x, k) => [k + 1, x.text, issues(x), x.method, '', '', ''].map((v) => cell(String(v))).join('\t'))].join('\n');
+}
+
 export type V3 = [number, number, number];
 export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -57,7 +68,8 @@ export function transfer(F: V3, M: V3, A: V3, B: V3) {
 export function boltPattern(F: V3, M: V3, n: number, D: number) {
   const Mb = Math.hypot(M[1], M[2]), axial = F[0] / n, bend = (4 * Mb) / (n * D);
   const shear = Math.hypot(F[1], F[2]) / n + (2 * Math.abs(M[0])) / (n * D);
-  return { axial, bend, max: axial + bend, min: axial - bend, shear, Mb, increase: bend / Math.abs(axial || 1) };
+  // bending as a fraction of the axial share; with no axial force any bending dominates (no ratio to 1 kN)
+  return { axial, bend, max: axial + bend, min: axial - bend, shear, Mb, increase: axial === 0 ? (bend > 0 ? Infinity : 0) : bend / Math.abs(axial) };
 }
 
 /** A budget: items with a current value and a growth allowance (fraction); the system holds a reserve. */

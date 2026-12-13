@@ -10,7 +10,7 @@ const { X, Y } = recPlot;
 const { plot, base, logs } = REC;
 const full = (tau: number) => {
   const pts: string[] = [];
-  for (let lt = logs[0]; lt <= logs[3] + 1e-9; lt += 0.05) pts.push(`${X(lt).toFixed(2)},${Y(recovery(10 ** lt, tau)).toFixed(2)}`);
+  for (let lt = logs[0], _k = 0; (lt <= logs[3] + 1e-9) && _k < 2000; lt += 0.05, _k++) pts.push(`${X(lt).toFixed(2)},${Y(recovery(10 ** lt, tau)).toFixed(2)}`);
   return pts.join(' ');
 };
 const fmt = (t: number) => (t < 1 ? `${Math.round(t * 1000)} ms` : t < 120 ? `${Math.round(t)} s` : `${Math.round(t / 60)} min`);

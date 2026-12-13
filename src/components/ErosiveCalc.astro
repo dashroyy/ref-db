@@ -37,7 +37,10 @@ const presets = [
             <option value="slots">Core + radial slots</option>
           </select>
         </label>
-        <div data-show="circular"><label>Port diameter (mm)<input name="d" type="number" min="1" step="any" value="80" /></label></div>
+        <div data-show="circular" class="row2">
+          <label>Port diameter (mm)<input name="d" type="number" min="1" step="any" value="80" /></label>
+          <label>Port Ø at the nozzle end (mm)<input name="dAft" type="number" min="1" step="any" placeholder="blank: no taper" autocomplete="off" /></label>
+        </div>
         <div data-show="star" class="row2" hidden>
           <label>Points<input name="points" type="number" min="3" max="16" step="1" value="7" /></label>
           <label>Tip Ø (mm)<input name="tipD" type="number" min="1" step="any" value="110" /></label>
@@ -54,7 +57,7 @@ const presets = [
           <label>Grain length (mm)<input name="L" type="number" min="10" step="any" value="600" /></label>
           <label>Throat diameter (mm)<input name="dt" type="number" min="1" step="any" value="33.5" /></label>
         </div>
-        <p class="hint">A prismatic grain: the same section for its full length, with inhibited ends. The section burns back as on the Propellant grain page. The head end is closed; the nozzle is at the other end.</p>
+        <p class="hint">A prismatic grain: the same section for its full length, with inhibited ends. A round port can open linearly to a larger diameter at the nozzle end (a taper). The section burns back as on the Propellant grain page. The head end is closed; the nozzle is at the other end.</p>
       </fieldset>
       <fieldset>
         <legend>Propellant and gas</legend>
@@ -167,9 +170,9 @@ const presets = [
   const N = 48;
 
   const PRESETS: Record<string, Record<string, string>> = {
-    tube600: { kind: 'circular', d: '80', od: '150', L: '600', dt: '33.5' },
-    tube1800: { kind: 'circular', d: '80', od: '150', L: '1800', dt: '58' },
-    star600: { kind: 'star', points: '7', tipD: '110', valleyD: '40', od: '150', L: '600', dt: '36.5' },
+    tube600: { kind: 'circular', d: '80', dAft: '', od: '150', L: '600', dt: '33.5' },
+    tube1800: { kind: 'circular', d: '80', dAft: '', od: '150', L: '1800', dt: '58' },
+    star600: { kind: 'star', points: '7', tipD: '110', valleyD: '40', dAft: '', od: '150', L: '600', dt: '36.5' },
   };
 
   document.querySelectorAll<HTMLElement>('[data-ercalc]').forEach((root) => {
@@ -210,16 +213,28 @@ const presets = [
       return s;
     }
 
+    /** The web already burned in each cell as cast, for a round port that opens to dAft at the nozzle end; null: prismatic. */
+    function readTaper(port: Port, od: number): number[] | null | string {
+      if (port.kind !== 'circular' || field('dAft').value.trim() === '') return null;
+      const dA = num('dAft');
+      if (!(dA >= port.d && dA < od)) return 'Enter a port Ø at the nozzle end from the head-end port Ø up to below the grain OD, or leave it blank.';
+      return dA > port.d ? Array.from({ length: N }, (_, j) => ((dA - port.d) * j) / (N - 1) / 2) : null;
+    }
+
     const crit = () => ({ ss: readFactor(field('ss').value, 1e-6), sf: readFactor(field('sf').value), kt: readFactor(field('kt').value) });
 
+    let cleared = false; // set by clear(), so that run() does not write over its message
     function clear(msg: string) {
+      cleared = true;
       root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => (el.textContent = '—'));
       root.querySelectorAll<SVGSVGElement>('.er-fig svg').forEach((s) => (s.innerHTML = ''));
+      $('[data-bondbox]').className = 'readout'; $('[data-peakbox]').className = 'readout primary';
       $('[data-notes]').innerHTML = `<li class="bad">${msg}</li>`;
     }
 
     function run() {
       showKind();
+      cleared = false;
       const od = num('od'), L = num('L'), Dt = num('dt');
       const prop = { rhoP: num('rho'), a: num('a'), n: num('n'), cStar: num('cstar') };
       const gas = { gamma: num('gam'), cStar: prop.cStar, mu: num('mu') * 1e-5 };
@@ -228,6 +243,8 @@ const presets = [
       if (!(gas.gamma > 1 && gas.mu > 0)) { clear('Enter γ above 1 and the gas viscosity.'); return; }
       const port = readPort(od);
       if (typeof port === 'string') { clear(port); return; }
+      const y0 = readTaper(port, od);
+      if (typeof y0 === 'string') { clear(y0); return; }
       const lawOn = field('law').value === 'mp';
       const law = lawOn ? { K1: num('K1'), gth: num('gth') } : null;
       if (law && !(law.K1 >= 0 && law.gth >= 0)) { clear('Enter K₁ and g_th: zero or more.'); return; }
@@ -235,25 +252,27 @@ const presets = [
       const At = (Math.PI * Dt * Dt) / 4;
       if (!(sec.A0 > At)) { clear(`The port (${f(sec.A0, 0)} mm²) is not larger than the throat (${f(At, 0)} mm²). Then the port, not the throat, chokes, and this model does not apply. Open the port or make the throat smaller.`); return; }
       const notes: [string, string][] = [];
-      if (mode === 'now') runNow(notes, { od, L, At, prop, gas, law, sec });
-      else runBurn(notes, { od, L, Dt, port, prop, gas, law, sec });
-      $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
+      if (y0) notes.push(['', `The port opens from ${f(num('d'), 1)} mm at the head end to ${f(num('dAft'), 1)} mm at the nozzle end. Each length of the port starts at its own web, and the uniform-pressure model burns the same tapered grain.`]);
+      if (mode === 'now') runNow(notes, { od, L, At, prop, gas, law, sec, y0 });
+      else runBurn(notes, { od, L, Dt, port, prop, gas, law, sec, y0 });
+      if (!cleared) $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
     }
 
-    type Ctx = { od: number; L: number; prop: { rhoP: number; a: number; n: number; cStar: number }; gas: { gamma: number; cStar: number; mu: number }; law: { K1: number; gth: number } | null; sec: Section };
+    type Ctx = { od: number; L: number; prop: { rhoP: number; a: number; n: number; cStar: number }; gas: { gamma: number; cStar: number; mu: number }; law: { K1: number; gth: number } | null; sec: Section; y0: number[] | null };
 
     function runNow(notes: [string, string][], c: Ctx & { At: number }) {
       const { sec, prop, gas, law, L, At } = c;
-      const cells = Array.from({ length: N }, () => ({ A: sec.A(0), P: sec.P(0), dh: sec.dh(0) }));
+      const y0 = c.y0 ?? new Array(N).fill(0), yAft = y0[N - 1];
+      const cells = y0.map((v) => ({ A: sec.A(v), P: sec.P(v), dh: sec.dh(v) }));
       const fl = portFlow({ cells, length: L, prop, gas, law, At });
       if (!fl.ok) { clear(fl.why ?? 'No solution for this port.'); return; }
-      const p0D = equilibriumPressure({ ...prop, kn: (sec.P(0) * L) / At });
-      const ratio = sec.A0 / At, dh = sec.dh(0);
+      const p0D = equilibriumPressure({ ...prop, kn: (cells.reduce((a, q) => a + q.P, 0) * (L / N)) / At });
+      const Aaft = sec.A(yAft), ratio = Aaft / At, dh = sec.dh(yAft);
       const end = fl.points[N - 1];
       const r0aft = (prop.a * Math.pow(fl.pAft, prop.n)) / 1000;
       const Gth = law ? thresholdFlux(prop.rhoP, r0aft, dh / 1000, gas.mu, law.gth) : NaN;
       const first = fl.points.find((q) => q.eta > 1 + 1e-9);
-      const gl = gradientLoad(fl, { caseArea: sec.caseArea, portArea: sec.A0, length: L, rhoP: prop.rhoP, od: c.od })!;
+      const gl = gradientLoad(fl, { caseArea: sec.caseArea, portArea: Aaft, length: L, rhoP: prop.rhoP, od: c.od })!;
       r('ph').innerHTML = `${f(fl.pHead, 2)} MPa <small>${pct(fl.pHead / p0D - 1)} on the uniform-pressure model (${f(p0D, 2)} MPa) · the nozzle sees ${f(fl.p0, 2)} MPa</small>`;
       r('drop').innerHTML = `${f(gl.drop, gl.drop < 0.1 ? 3 : 2)} MPa <small>the static pressure falls ${f((gl.drop / fl.pHead) * 100, 1)}% from the head end · M ${f(fl.M, 2)} at the nozzle end · port ÷ throat ${f(ratio, 2)}</small>`;
       r('flux').innerHTML = `${f(end.G, 0)} kg/m²·s <small>${law ? `the threshold there is ${f(Gth, 0)} kg/m²·s: ${f(end.G / Gth, 2)} times` : 'no erosive law selected: the port flow only'} · hydraulic diameter ${f(dh, 1)} mm</small>`;
@@ -264,8 +283,9 @@ const presets = [
       const k = crit(), kt = k.kt ?? 1;
       if (k.ss !== null && k.sf !== null) {
         const m = k.ss / (k.sf * kt * gl.tauAft) - 1;
-        r('bond').innerHTML = `${g3(gl.tauAft)} MPa <small>${k.kt !== null ? `${g3(gl.tauAft * kt)} MPa at the termination · ` : ''}against ${f(k.ss, 2)} MPa ÷ ${f(k.sf, 2)}: MS ${ms(m)}</small>`;
-        $('[data-bondbox]').className = `readout ${msClass(m)}`;
+        r('bond').innerHTML = `${g3(gl.tauAft)} MPa <small>${k.kt !== null ? `${g3(gl.tauAft * kt)} MPa at the termination · ` : ''}against ${f(k.ss, 2)} MPa ÷ ${f(k.sf, 2)}: MS ${ms(m)}${k.kt === null ? ' · no concentration applied at the termination (k<sub>t</sub> = 1): enter it from your FEA' : ''}</small>`;
+        $('[data-bondbox]').className = `readout ${k.kt === null && m >= 0 ? 'warn' : msClass(m)}`;
+        if (k.kt === null) notes.push(['warn', 'The bond margin has no concentration at the termination (k<sub>t</sub> = 1). The shear peaks where the bond ends. Enter the concentration from FEA of the aft end of your grain.']);
         if (m < 0) notes.push(['bad', 'The bond shear at the aft termination is over its allowable. Open the port at the nozzle end, or end the bond with a stress-relief flap at the aft end of the grain.']);
       } else {
         r('bond').innerHTML = `${g3(gl.tauAft)} MPa <small>(A<sub>case</sub> − A<sub>port</sub>)/2πb · |dp/dx| · enter your criteria to see the margin</small>`;
@@ -283,7 +303,7 @@ const presets = [
 
     let pending = 0;
     function runBurn(notes: [string, string][], c: Ctx & { Dt: number; port: Port }) {
-      const b = burn1D({ od: c.od, length: c.L, port: c.port, prop: c.prop, gas: c.gas, law: c.law, throatD: c.Dt, sec: c.sec, cells: N });
+      const b = burn1D({ od: c.od, length: c.L, port: c.port, prop: c.prop, gas: c.gas, law: c.law, throatD: c.Dt, sec: c.sec, cells: N, y0: c.y0 ?? undefined });
       if (!b.ok) { clear(b.why ?? 'No solution for this grain.'); return; }
       const allow = b.peak.p / b.peak0.p - 1, web0 = b.web0;
       r('pk').innerHTML = `${f(b.peak.p, 2)} MPa <small>at ${f(b.peak.t, 2)} s · the uniform-pressure model peaks at ${f(b.peak0.p, 2)} MPa at ${f(b.peak0.t, 2)} s</small>`;
@@ -325,11 +345,11 @@ const presets = [
       const Y2 = (e: number) => T2 + ((eMax - e) / (eMax - 1)) * H2;
       const out: string[] = [];
       const ps = ticks(hi - lo, 4), dp = Math.max(1, dec(ps));
-      for (let v = Math.ceil(lo / ps) * ps; v <= hi + 1e-12; v += ps) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y1(v).toFixed(1)}" y2="${Y1(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y1(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(dp)}</text>`);
+      for (let v = Math.ceil(lo / ps) * ps, _k = 0; (v <= hi + 1e-12) && _k < 2000; v += ps, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y1(v).toFixed(1)}" y2="${Y1(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y1(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(dp)}</text>`);
       const es = ticks(eMax - 1, 3);
-      for (let v = 1; v <= eMax + 1e-12; v += es) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y2(v).toFixed(1)}" y2="${Y2(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y2(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(Math.max(1, dec(es)))}</text>`);
+      for (let v = 1, _k = 0; (v <= eMax + 1e-12) && _k < 2000; v += es, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y2(v).toFixed(1)}" y2="${Y2(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y2(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(Math.max(1, dec(es)))}</text>`);
       const xs = ticks(L, W < 420 ? 3 : 5);
-      for (let x = 0; x <= L + 1e-9; x += xs) out.push(`<line x1="${X(x).toFixed(1)}" x2="${X(x).toFixed(1)}" y1="${T2 + H2}" y2="${T2 + H2 + 4}" stroke="var(--rd-muted)"/><text x="${X(x).toFixed(1)}" y="${T2 + H2 + 15}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${f(x, 0)}</text>`);
+      for (let x = 0, _k = 0; (x <= L + 1e-9) && _k < 2000; x += xs, _k++) out.push(`<line x1="${X(x).toFixed(1)}" x2="${X(x).toFixed(1)}" y1="${T2 + H2}" y2="${T2 + H2 + 4}" stroke="var(--rd-muted)"/><text x="${X(x).toFixed(1)}" y="${T2 + H2 + 15}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${f(x, 0)}</text>`);
       out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 5}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">distance from the head end, mm</text>`);
       out.push(`<text x="4" y="12" font-size="10" fill="var(--rd-ink)">static pressure, MPa</text><text x="4" y="${T2 - 10}" font-size="10" fill="var(--rd-ink)">burn rate ÷ rate with no flow</text>`);
       out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y1(p0D).toFixed(1)}" y2="${Y1(p0D).toFixed(1)}" stroke="var(--rd-muted)" stroke-width="1.6" stroke-dasharray="6 4"/>`);
@@ -369,9 +389,9 @@ const presets = [
       const pMax = Math.max(b.peak.p, b.peak0.p) * 1.12;
       const X = (t: number) => Lm + (t / tMax) * (W - Lm - R), Y = (p: number) => T + (1 - p / pMax) * (H - T - B);
       const ps = ticks(pMax, 4);
-      for (let v = 0; v <= pMax + 1e-12; v += ps) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${tick(v, ps)}</text>`);
+      for (let v = 0, _k = 0; (v <= pMax + 1e-12) && _k < 2000; v += ps, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${tick(v, ps)}</text>`);
       const ts = ticks(tMax, W < 420 ? 4 : 6);
-      for (let t = 0; t <= tMax + 1e-9; t += ts) out.push(`<text x="${X(t).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${tick(t, ts)}</text>`);
+      for (let t = 0, _k = 0; (t <= tMax + 1e-9) && _k < 2000; t += ts, _k++) out.push(`<text x="${X(t).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${tick(t, ts)}</text>`);
       out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">time, s</text><text x="4" y="${T - 8}" font-size="10" fill="var(--rd-ink)">MPa</text>`);
       const line = (pts: { t: number; p: number }[], col: string, w: number, dash = '') => `<polyline points="${pts.map((q) => `${X(q.t).toFixed(1)},${Y(q.p).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
       const endPt = { t: b.end, p: 0 };
@@ -395,9 +415,9 @@ const presets = [
       const X = (x: number) => Lm + (x / L) * (W - Lm - R), Y = (rr: number) => T + ((hi - rr) / (hi - lo)) * (H - T - B);
       const out: string[] = [];
       const rs = ticks(hi - lo, 4);
-      for (let v = Math.ceil(lo / rs) * rs; v <= hi + 1e-9; v += rs) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${tick(v, rs)}</text>`);
+      for (let v = Math.ceil(lo / rs) * rs, _k = 0; (v <= hi + 1e-9) && _k < 2000; v += rs, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${tick(v, rs)}</text>`);
       const xs = ticks(L, W < 420 ? 3 : 5);
-      for (let x = 0; x <= L + 1e-9; x += xs) out.push(`<text x="${X(x).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${f(x, 0)}</text>`);
+      for (let x = 0, _k = 0; (x <= L + 1e-9) && _k < 2000; x += xs, _k++) out.push(`<text x="${X(x).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${f(x, 0)}</text>`);
       out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">distance from the head end, mm</text><text x="4" y="12" font-size="10" fill="var(--rd-ink)">port radius, mm</text>`);
       out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(Rc).toFixed(1)}" y2="${Y(Rc).toFixed(1)}" stroke="var(--rd-ink)" stroke-width="2"/><text x="${W - R - 4}" y="${(Y(Rc) - 5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-ink)" ${halo}>case</text>`);
       // profiles at equal steps of time, up to the first contact with the case
