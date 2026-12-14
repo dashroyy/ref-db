@@ -50,8 +50,10 @@ Fatigue strength is measured on polished coupons, cycled at constant amplitude a
 plotted as stress against cycles to failure, on log scales.
 
 - **Steels and titanium have an endurance limit** at approximately $10^6$–$10^7$ cycles. Below this limit, clean coupons
-  at room temperature do not fail. For steels, a usual estimate is $S'_e \approx 0.5\,S_{ut}$. Above
-  $S_{ut} = 1400$ MPa, it stays at approximately 700 MPa.
+  at room temperature do not fail. For steels, a usual estimate is $S'_e \approx 0.5\,S_{ut}$. Above $S_{ut} = 1400$
+  MPa, it stays at approximately 700 MPa. Above about 1200 MPa, fatigue cracks can start inside the metal at an
+  inclusion, and the endurance limit can disappear (Furuya). In Furuya's tests of an SCM440 steel at about HV 610, there
+  was no endurance limit up to $10^{10}$ cycles. The estimate here keeps an endurance limit for all steels.
 - **Aluminium alloys have no endurance limit.** Their fatigue strength is given at $5 \times 10^8$ cycles. It is
   approximately $0.4\,S_{ut}$, but not more than approximately 130 MPa, and the curve continues to decrease.
 - **Between $10^3$ cycles and the endurance limit,** the curve is almost a straight line on log scales (Basquin's law).
@@ -79,6 +81,12 @@ $$
 
 The surface factor decreases fastest for **high-strength steels**. The stronger the steel, the more a rough surface
 decreases its fatigue strength. This is why fatigue-critical features on strong parts are ground, polished or peened.
+
+The size factor does not include the melt. Above about HV 400, the largest inclusion in the stressed metal, with the
+hardness, sets the fatigue strength of a steel (Murakami). A larger stressed volume is more likely to hold a larger
+inclusion. This is also true in axial loading, where $k_b = 1$ in this estimate. Thus two melts of one alloy can test
+almost equal as small coupons, but not as larger specimens (Furuya). See
+[Same row, different melt](../../materials/designations/#same-row-different-melt).
 
 ## Notches
 
@@ -190,6 +198,7 @@ damage.
 | Hard chromium plating on steel; hard anodising on aluminium | Large radii, notches kept apart |
 | Handling damage, transverse tool marks, stamped markings | Fine finish along the load direction; etched marks, not stamped marks |
 | High temperature, hydrogen embrittlement | Welds kept out of the regions with the highest stress |
+| Large inclusions in high-strength steel, in a large stressed volume | Remelted steel (VAR), with the melt and the cleanliness class in the callout |
 
 ### Fretting: the edge of a clamped contact slips
 
@@ -234,6 +243,8 @@ slip amplitudes as small as 0.025 µm, and cracks that grow to failure from the 
 - **Bolt preload,** specified as a tension or a controlled torque. Do not leave it to the fitter.
 - **Identification of fatigue-critical features,** with their inspection (penetrant or magnetic particle), and with no
   marking or stamping on them.
+- **Melt practice and cleanliness** for high-strength steel, through the material specification, for example 4340 to
+  AMS 6414 (VAR). Check the cleanliness class that the specification invokes (AMS 2300 or AMS 2301).
 
 ## References and further reading
 
@@ -253,6 +264,11 @@ slip amplitudes as small as 0.025 µm, and cracks that grow to failure from the 
 - R. D. Mindlin, "Compliance of elastic bodies in contact", *Journal of Applied Mechanics* 16 (1949) 259–268.
 - K. L. Johnson, *Contact Mechanics*, Cambridge University Press (1985) (Hertz contact, partial slip and the
   hysteresis loop).
+- Y. Murakami, "Inclusion rating by statistics of extreme values and its application to fatigue strength prediction
+  and quality control of materials", *Journal of Research of the National Institute of Standards and Technology*
+  99(4) (1994) 345–351.
+- Y. Furuya, "Gigacycle fatigue properties of double-melted SCM440 steel and size effects", *ISIJ International* 54(6)
+  (2014) 1436–1442.
 
 <Aside type="note">
   This is teaching and screening material. Fatigue substantiation uses S-N or strain-life data for the specific

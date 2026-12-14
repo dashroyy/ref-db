@@ -12,6 +12,7 @@ import JunkerCurves from '../../../components/JunkerCurves.astro';
 import LockCalc from '../../../components/LockCalc.astro';
 import LooseNut from '../../../components/LooseNut.astro';
 import RingDish from '../../../components/RingDish.astro';
+import ThreadCure from '../../../components/ThreadCure.astro';
 
 <div class="glance">
   <div><b>In one line</b>Preloaded fasteners become loose because the joint slips sideways. A clamp force that is sufficient to stop the slip is the real lock. The locking feature is the backup that keeps the parts from coming off.</div>
@@ -82,7 +83,7 @@ feature**. If the slip check fails, a locking feature only limits the damage. To
 | Feature | What it does | Without preload? | Verify by (NASA-STD-5020B Table 4) |
 | --- | --- | --- | --- |
 | Safety wire, cable, cotter pin | Positive: the part turns only until the wire is tight, then it cannot come off | Yes, mechanical | Visual inspection after installation |
-| Adhesive thread locker, cured | Holds preload better than the other features, also in severe vibration | Yes | Torque test on witness samples |
+| Adhesive thread locker, cured | Holds preload better than the other features, also in severe vibration, if it cured in that joint | Yes | Torque test on witness specimens of the same materials and processes, made at the same time |
 | Prevailing torque: deformed thread, insert, patch | Keeps the fastener captive; does not hold preload after the joint slips | Yes | Running torque measured during installation |
 | Serrated bearing face | Works well, but only while preload stays; can damage the bearing surface | No | (none) |
 | Jam nut | Uses its own preload | No | (none) |
@@ -100,12 +101,17 @@ fastener from falling out.
   other, not to the structure.
 - **Cotter pins.** These go through a castellated nut and a drilled bolt. They are the usual choice for clevis bolts
   and pivot bolts.
-- **Adhesive thread lockers.** These are anaerobic adhesives that cure between the threads. They work only if the
+- **Adhesive thread lockers.** These are anaerobic adhesives that cure between the threads. They cure only where the
+  liquid is confined between metal surfaces with no air, so the fillet and the squeeze-out stay wet. On inactive
+  metals such as stainless steel, A-286 and MP35N, they need a primer, or they do not cure properly or consistently.
+  A blind hole traps air: in NESC tests, the liquid stayed wet in some blind inserts after 72 h. They work only if the
   process is correct: clean parts, primer where necessary, the correct gap, and a full cure. NASA-STD-5020B requires
   that the process is developed and validated first. Pre-applied coatings that dry without bonding the threads are not
   adhesives. Do not use them for critical joints.
 - **Epoxy staking.** A fillet of epoxy connects the fastener head and the part. It is mostly used on small fasteners, up
   to approximately M4 or #8, and on electronics, where NASA-STD-8739.1 applies.
+
+<ThreadCure />
 
 ## Retaining rings
 
@@ -158,9 +164,13 @@ NASA-STD-5020B §4.6 gives the rules for NASA spaceflight hardware. Other progra
   can be advisable for some joints (FAA AC 20-71).
 - **A mechanical locking feature** (safety wire or a cotter pin) on each bolt that is an axis of rotation in operation
   (§4.6.2).
-- **A validated process** for adhesive lockers and staking (§4.6.3).
+- **A validated process** for adhesive lockers and staking (§4.6.3). The process is developed and validated before use,
+  so that the adhesive cures, adheres and works as expected.
 - **Verification of presence and performance** (§4.6.4): inspection for mechanical features, running-torque measurement
-  at installation for prevailing torque, and witness samples for adhesives.
+  at installation for prevailing torque, and torque tests on witness specimens for adhesives. The witness specimens use
+  the same materials and processes as the hardware, and are made at the same time. Table 4, note 2 allows plain cure
+  samples for adhesives that are not sensitive to the fastener materials or configuration. The NESC tests show that an
+  anaerobic thread locker is sensitive to both.
 - **Running torque and preload.** If the torque is not specified as "above running torque", subtract the maximum
   running torque from the minimum specified torque, and the minimum breakaway torque from the maximum specified torque,
   before you calculate the preload (Appendix A.2, Eqs. 27–30).
@@ -207,18 +217,25 @@ the unit rattles. This is a test failure, but no screw falls out.
 
 ## On the drawing
 
-- **The locking feature, by specification:** insert or nut part number, adhesive and its cure, or safety wire to
-  NASM 33540 with wire material and diameter.
+- **The locking feature, by specification:** insert or nut part number, or safety wire to NASM 33540 with wire material
+  and diameter. For an adhesive, give the grade, primer, quantity, method of application, hole type, and minimum
+  cure time and temperature.
 - **The torque, and how to use the running torque:** "above running torque", or a measured running-torque range to
   subtract.
-- **Verification:** running torque recorded at installation, witness samples for adhesive, and inspection of wire and
-  pins.
+- **Verification:** running torque recorded at installation, break-loose torque in the loosening direction on witness
+  specimens for adhesive, and inspection of wire and pins. The NASA-STD-5020B best practice is five witness specimens
+  per configuration, for each batch and technician (Appendix B.5.7).
 - **Reuse limits.** Prevailing-torque features lose torque with each use. Tell if fasteners can be used again.
 
 ## References and further reading
 
 - NASA-STD-5020B, *Requirements for Threaded Fastening Systems in Spaceflight Hardware* (2021, revalidated 2026),
   §4.6 and Appendix B, *Best practices for locking features*.
+- J. L. Golden, M. D. Leatherwood, M. D. Montoya, K. A. Kato and E. Akers, *Process Sensitivity, Performance, and
+  Direct Verification Testing of Adhesive Locking Features*, NASA/CR-2012-217760 (NASA Langley Research Center, 2012)
+  ([NTRS](https://ntrs.nasa.gov/citations/20120015467)).
+- Henkel, *Technical Data Sheet LOCTITE 242* (February 2022): cure speed against substrate, temperature and activator
+  ([PDF](https://datasheets.tdx.henkel.com/LOCTITE-242-en_GL.pdf)).
 - G. H. Junker, "New criteria for self-loosening of fasteners under vibration", SAE Transactions 78 (1969), paper 690055.
 - N. G. Pai and D. P. Hess, "Experimental study of loosening of threaded fasteners due to dynamic shear loads",
   *Journal of Sound and Vibration* 253(3) (2002).

@@ -11496,4 +11496,784 @@ export function chill(p: number[]): State {
   return st;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish, ringdown, wetpath, chill };
+// ---------------------------------------------------------------------------------------------------------------------
+// 83. A cold motor in a warm hall: bonded to the cold grain, the case stays below the dew point for hours
+//     (motor/transient-thermal)
+// ---------------------------------------------------------------------------------------------------------------------
+// Implicit 1-D radial conduction (finite volumes, log-mean conductances) through the propellant annulus, 2 mm of EPDM and
+// the 1.377 mm D6AC wall of the page's worked examples, with a closed (insulated) bore. Start soaked through at −40 °C,
+// then air at 20 °C and 50% RH. The properties are copied from src/data/materials.json (tests/explainer.test.ts checks
+// them against src/lib/materials.ts), constant, with perfect contact. h includes radiation. The long edge of the band is
+// still air (h = 8 W/m²K) with no latent heat; the short edge is moving air (h = 15 W/m²K) with the latent heat of frost
+// below 0 °C and of dew above it, mass transfer by the Chilton–Colburn analogy with all of h taken as convection (more
+// water and a shorter time than a split into convection and radiation). The frost melts at 0 °C; its insulation is not
+// modelled. In the heat balance the dew runs off; the water count includes all water collected, as if none ran off.
+// Dew point and saturation pressure: the Magnus formulae with the WMO constants (WMO-No. 8, 2008, Annex 4.B). The two
+// edges are solved once, on first use (a few ms). dt must divide SWEAT.rec (300 s) and stay at 60 s or less: at 90 to
+// 120 s the moving-air curve moves by up to 2.3 K near the end of the melt.
+export const SWEAT = {
+  ms: [5200, 6400, 9600, 7600],
+  a: 0.05, // m: the 100 mm bore
+  b: 0.15, // m: the 300 mm grain
+  tI: 0.002, // m: EPDM
+  tC: 0.001377, // m: the D6AC wall
+  // k (W/m·K), ρ (kg/m³), c (J/kg·K)
+  steel: [43, 7850, 480],
+  epdm: [0.25, 1100, 2000],
+  prop: [0.4, 1770, 1300],
+  T0: -40, // °C, soaked through
+  Ta: 20, // °C, the hall
+  RH: 0.5,
+  h: [8, 15], // W/m²K: still air, moving air
+  air: [1.204, 1005, 0.85], // ρ, c_p, Lewis number of water vapour in air
+  Rv: 461.5, // J/(kg·K)
+  Lf: 333.6e3, // J/kg
+  dt: 60, // s (60 s or less, and it must divide rec)
+  nP: 50, // propellant cells
+  tEnd: 12 * 3600, // s
+  rec: 300, // s between stored points
+  bag: 0.5, // m³ of air in the bag, for illustration
+  chart: { x0: 480, w: 350, y0: 270, sy: 10 / 3 }, // y = y0 − (T − T0)·sy
+};
+/** Saturation vapour pressure (hPa) over water and over ice, Magnus with the WMO constants (WMO-No. 8, Annex 4.B). */
+export const swEw = (t: number) => 6.112 * Math.exp((17.62 * t) / (243.12 + t));
+export const swEi = (t: number) => 6.112 * Math.exp((22.46 * t) / (272.62 + t));
+/** The dew point (°C) of air at t (°C) and the relative humidity rh (0..1). */
+export const swDew = (t = SWEAT.Ta, rh = SWEAT.RH) => {
+  const g = Math.log(rh) + (17.62 * t) / (243.12 + t);
+  return (243.12 * g) / (17.62 - g);
+};
+/** The water vapour density (kg/m³) of air at t (°C) and rh. */
+export const swVap = (t = SWEAT.Ta, rh = SWEAT.RH) => (rh * swEw(t) * 100) / (SWEAT.Rv * (t + 273.15));
+/** The bare wall alone, lumped: its time constant (s) at h, the time (s) to reach T (°C), and its temperature at t (s). */
+export const swTau = (h = SWEAT.h[0]) => (SWEAT.steel[1] * SWEAT.steel[2] * SWEAT.tC) / h;
+export const swBareTime = (T: number, h = SWEAT.h[0]) => swTau(h) * Math.log((SWEAT.Ta - SWEAT.T0) / (SWEAT.Ta - T));
+export const swBareT = (t: number, h = SWEAT.h[0]) => SWEAT.Ta - (SWEAT.Ta - SWEAT.T0) * Math.exp(-t / swTau(h));
+
+type SwRun = { Ts: Float32Array; Tb: Float32Array; dep: Float32Array; ice: Float32Array; zero: number; dew: number };
+let swCache: { slow: SwRun; fast: SwRun } | null = null;
+/** One run: the case surface (Ts), the bore (Tb), the water collected so far (kg/m², as if none ran off) and the frost
+ *  on the case, every SWEAT.rec seconds; and the times (s) at 0 °C with the frost gone, and at the dew point. */
+export const swRun = (h: number, latent: boolean, rh = SWEAT.RH, dt = SWEAT.dt, nP = SWEAT.nP): SwRun => {
+  const S = SWEAT;
+  if (S.rec % dt !== 0) throw new Error('swRun: dt must divide SWEAT.rec');
+  const layers: [number[], number, number][] = [[S.prop, S.b - S.a, nP], [S.epdm, S.tI, 6], [S.steel, S.tC, 2]];
+  const rc: number[] = [];
+  const re: number[] = [];
+  const k: number[] = [];
+  const C: number[] = [];
+  let r = S.a;
+  for (const [m, t, n] of layers) {
+    for (let j = 0; j < n; j++) {
+      const s = r + (t * j) / n;
+      const e = r + (t * (j + 1)) / n;
+      rc.push((s + e) / 2);
+      re.push(e);
+      k.push(m[0]);
+      C.push((m[1] * m[2] * (e * e - s * s)) / 2);
+    }
+    r += t;
+  }
+  const N = rc.length;
+  const R = r;
+  const G = rc.slice(0, -1).map((c, i) => 1 / (Math.log(re[i] / c) / k[i] + Math.log(rc[i + 1] / re[i]) / k[i + 1]));
+  const Gs = 1 / (Math.log(R / rc[N - 1]) / k[N - 1]); // the outer cell centre to the surface
+  const Gsur = 1 / (1 / Gs + 1 / (h * R));
+  const hm = h / (S.air[0] * S.air[1] * Math.pow(S.air[2], 2 / 3)); // m/s, all of h taken as convection
+  const rv = (e: number) => (e * 100) / (S.Rv * (S.Ta + 273.15)); // kg/m³, at the air temperature
+  const rvA = rv(rh * swEw(S.Ta));
+  const Td = swDew(S.Ta, rh);
+  const n = Math.round(S.tEnd / dt);
+  const every = Math.round(S.rec / dt);
+  const m = n / every + 1;
+  const out: SwRun = { Ts: new Float32Array(m), Tb: new Float32Array(m), dep: new Float32Array(m), ice: new Float32Array(m), zero: NaN, dew: NaN };
+  let T = new Array<number>(N).fill(S.T0);
+  out.Ts[0] = out.Tb[0] = S.T0;
+  let ice = 0;
+  let dep = 0;
+  const A = new Float64Array(N);
+  const B = new Float64Array(N);
+  const Cc = new Float64Array(N);
+  const D = new Float64Array(N);
+  const cp = new Float64Array(N);
+  const dp = new Float64Array(N);
+  const solve = () => {
+    cp[0] = Cc[0] / B[0];
+    dp[0] = D[0] / B[0];
+    for (let i = 1; i < N; i++) {
+      const q = B[i] - A[i] * cp[i - 1];
+      cp[i] = Cc[i] / q;
+      dp[i] = (D[i] - A[i] * dp[i - 1]) / q;
+    }
+    const x = new Array<number>(N);
+    x[N - 1] = dp[N - 1];
+    for (let i = N - 2; i >= 0; i--) x[i] = dp[i] - cp[i] * x[i + 1];
+    return x;
+  };
+  for (let s = 1; s <= n; s++) {
+    const Ts = T[N - 1];
+    let md = 0; // kg/(m²·s): frost below 0 °C, dew above; the dew runs off, the frost stays until it melts
+    if (latent) md = Math.max(0, hm * (rvA - rv(Ts < 0 ? swEi(Ts) : swEw(Ts))));
+    const q = md * (Ts < 0 ? 2.501e6 + S.Lf : 1000 * (2501 - 2.38 * Ts)); // W/m², WMO-No. 8 for the vaporisation
+    for (let i = 0; i < N; i++) {
+      const c = C[i] / dt;
+      A[i] = i > 0 ? -G[i - 1] : 0;
+      Cc[i] = i < N - 1 ? -G[i] : 0;
+      B[i] = c + (i > 0 ? G[i - 1] : 0) + (i < N - 1 ? G[i] : 0);
+      D[i] = c * T[i];
+    }
+    B[N - 1] += Gsur;
+    D[N - 1] += Gsur * S.Ta + (q * Gsur) / h;
+    let x = solve();
+    let melting = false;
+    if (ice > 0 && x[N - 1] > 0) {
+      // the frost holds the wall at 0 °C; the heat left over melts it
+      const d = D[N - 1];
+      const g = -A[N - 1];
+      A[N - 1] = 0;
+      B[N - 1] = 1;
+      D[N - 1] = 0;
+      x = solve();
+      ice = Math.max(0, ice - (((d + g * x[N - 2]) / R) * dt) / S.Lf);
+      melting = true;
+    }
+    T = x;
+    if (md > 0) {
+      dep += md * dt;
+      if (T[N - 1] < 0 && !melting) ice += md * dt;
+    }
+    const t = s * dt;
+    if (Number.isNaN(out.zero) && T[N - 1] >= 0 && ice <= 0) out.zero = t;
+    if (Number.isNaN(out.dew) && T[N - 1] >= Td) out.dew = t - (dt * (T[N - 1] - Td)) / (T[N - 1] - Ts); // interpolated
+    if (s % every === 0) {
+      const j = s / every;
+      out.Ts[j] = T[N - 1];
+      out.Tb[j] = T[0];
+      out.dep[j] = dep;
+      out.ice[j] = ice;
+    }
+  }
+  return out;
+};
+/** The two edges of the band: still air with no latent heat (the longest time), and moving air with the latent heat of
+ *  the frost and the dew (the shortest). Solved once, on first use. */
+export const swModel = () => (swCache ??= { slow: swRun(SWEAT.h[0], false), fast: swRun(SWEAT.h[1], true) });
+/** A stored series at the time t (s), interpolated. */
+export const swAt = (a: Float32Array, t: number) => {
+  const x = Math.min(Math.max(t / SWEAT.rec, 0), a.length - 1);
+  const i = Math.min(Math.floor(x), a.length - 2);
+  return a[i] + (a[i + 1] - a[i]) * (x - i);
+};
+/** The first time (s) at which a stored series reaches T (°C), interpolated between the stored points; NaN if never. */
+export const swCross = (a: Float32Array, T: number) => {
+  for (let i = 1; i < a.length; i++) if (a[i] >= T && a[i - 1] < T) return SWEAT.rec * (i - 1 + (T - a[i - 1]) / (a[i] - a[i - 1]));
+  return NaN;
+};
+/** A temperature with a true minus sign and no "−0.0". */
+export const swF = (v: number, n = 1) => {
+  const s = v.toFixed(n);
+  return Number(s) === 0 ? (0).toFixed(n) : s.replace('-', '−');
+};
+const SW_TEXT = ['The empty case follows the air', 'The cold grain pulls the heat in', 'Below the dew point for hours', 'Keep the moist air off the motor'];
+
+export function sweat(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const S = SWEAT;
+  const C = S.chart;
+  const m = swModel();
+  const Td = swDew();
+  const tdB = swBareTime(Td);
+  const H12 = S.tEnd;
+  const slow12 = swAt(m.slow.Ts, H12);
+  const fast12 = swAt(m.fast.Ts, H12);
+  let tmax = 3600;
+  let tb = 0; // the empty-case curve drawn to (s)
+  let ts = 0; // the still-air curve drawn to (s)
+  let tf = 0; // the moving-air curve drawn to (s)
+  let hr = 0; // the hour scale (0..1)
+  let grain = 0;
+  let mBare = 0;
+  let band = 0;
+  let wT = 0;
+  let bag = 0;
+  let sens = 0;
+  let d30 = 0;
+  let dim = 0;
+  let notes4 = [0, 0];
+  let Ts = S.T0;
+  let Tb = S.T0;
+  let frost = 0;
+  let drops = 0;
+  let mx = C.x0;
+  let my = C.y0;
+  const xt = (t: number) => C.x0 + (C.w * t) / tmax;
+  const yT = (T: number) => C.y0 - (T - S.T0) * C.sy;
+  const wetSlow = (T: number, t: number) => {
+    frost = clamp01(t / 300) * clamp01(0.5 - T);
+    drops = clamp01(T + 0.5) * clamp01((Td + 2 - T) / 2);
+  };
+  const wetFast = (t: number) => {
+    const T = swAt(m.fast.Ts, t);
+    frost = clamp01(swAt(m.fast.ice, t) / 0.02);
+    drops = clamp01(T + 0.5) * clamp01((Td + 2 - T) / 2);
+  };
+  if (k === 0) {
+    tb = 3600 * seg(u, 0.08, 0.85);
+    Ts = swBareT(tb);
+    frost = clamp01(tb / 300) * clamp01(0.5 - Ts);
+    drops = clamp01(Ts + 0.5) * (tb < tdB ? 1 : clamp01(1 - (tb - tdB) / (2520 - tdB)));
+    mBare = clamp01((tb - tdB) / 90);
+    mx = xt(tb);
+    my = yT(Ts);
+  } else if (k === 1) {
+    hr = Math.round(ease(seg(u, 0, 0.2)) * 1e6) / 1e6; // rounded, so that the scale does not jump at u = 0
+    tmax = lerp(3600, H12, hr);
+    tb = 3600;
+    mBare = 1;
+    grain = ease(seg(u, 0.2, 0.3));
+    const Tb0 = swBareT(3600);
+    if (u < 0.3) {
+      Ts = lerp(Tb0, S.T0, grain);
+      mx = lerp(xt(3600), C.x0, grain);
+      my = lerp(yT(Tb0), C.y0, grain);
+    } else {
+      ts = 3600 * seg(u, 0.3, 0.85);
+      Ts = swAt(m.slow.Ts, ts);
+      Tb = swAt(m.slow.Tb, ts);
+      wetSlow(Ts, ts);
+      mx = xt(ts);
+      my = yT(Ts);
+    }
+  } else {
+    tmax = H12;
+    hr = 1;
+    tb = 3600;
+    mBare = 1;
+    grain = 1;
+    if (k === 2) {
+      ts = lerp(3600, H12, seg(u, 0, 0.42));
+      if (u < 0.42) {
+        Ts = swAt(m.slow.Ts, ts);
+        Tb = swAt(m.slow.Tb, ts);
+        wetSlow(Ts, ts);
+        mx = xt(ts);
+        my = yT(Ts);
+      } else if (u < 0.5) {
+        const e = ease(seg(u, 0.42, 0.5));
+        wetSlow(slow12, H12);
+        drops *= 1 - e;
+        frost = 0;
+        Ts = lerp(slow12, S.T0, e);
+        Tb = lerp(swAt(m.slow.Tb, H12), S.T0, e);
+        mx = lerp(xt(H12), C.x0, e);
+        my = lerp(yT(slow12), C.y0, e);
+      } else {
+        tf = H12 * seg(u, 0.5, 0.86);
+        Ts = swAt(m.fast.Ts, tf);
+        Tb = swAt(m.fast.Tb, tf);
+        wetFast(tf);
+        wT = ease(seg(u, 0.5, 0.53));
+        mx = xt(tf);
+        my = yT(Ts);
+      }
+      band = ease(seg(u, 0.86, 0.96));
+    } else {
+      ts = tf = H12;
+      band = 1;
+      bag = ease(seg(u, 0, 0.25));
+      wT = 1 - bag;
+      Ts = fast12;
+      Tb = swAt(m.fast.Tb, H12);
+      wetFast(H12);
+      frost *= 1 - bag;
+      drops *= 1 - bag;
+      sens = ease(seg(u, 0.3, 0.55));
+      mx = xt(H12);
+      my = lerp(yT(fast12), yT(slow12), sens);
+      notes4 = [ease(seg(u, 0.4, 0.5)), ease(seg(u, 0.5, 0.6))];
+      dim = ease(seg(u, 0.56, 0.62));
+      d30 = ease(seg(u, 0.64, 0.8));
+    }
+  }
+  const st: State = { stat: { text: SW_TEXT[k] } };
+  const curve = (to: number, fn: (t: number) => number, step: number) => {
+    if (to <= 0) return `${C.x0},${C.y0}`;
+    const pts: string[] = [];
+    for (let t = 0; t < to - step * 1e-3; t += step) pts.push(`${r2(xt(t))},${r2(yT(fn(t)))}`);
+    pts.push(`${r2(xt(to))},${r2(yT(fn(to)))}`);
+    return pts.join(' ');
+  };
+  st.bare = { points: curve(tb, (t) => swBareT(t), 75), opacity: tb > 0 ? 1 : 0 };
+  st.slow = { points: curve(ts, (t) => swAt(m.slow.Ts, t), 600), opacity: ts > 0 ? 1 : 0 };
+  st.fast = { points: curve(tf, (t) => swAt(m.fast.Ts, t), 300), opacity: tf > 0 ? r2(1 - 0.75 * dim) : 0 };
+  st.slowL = { opacity: r2(k === 2 ? ease(seg(u, 0.36, 0.42)) : k > 2 ? 1 : 0) };
+  st.fastL = { opacity: r2(k === 2 ? ease(seg(u, 0.8, 0.86)) : k > 2 ? 1 - 0.75 * dim : 0) };
+  st.bareL = { transform: `translate(${r2(-40 * hr)} ${r2(42 * hr)})` };
+  st.bareLT = { text: mBare > 0 ? `empty case: ${(tdB / 60).toFixed(1)} min` : 'empty case' };
+  st.mk = { cx: r2(mx), cy: r2(my) };
+  st.mBare = { cx: r2(xt(tdB)), opacity: r2(mBare) };
+  st.m0 = { opacity: ts >= m.slow.zero ? 1 : 0 };
+  st.mSlow = { opacity: ts >= m.slow.dew ? 1 : 0 };
+  st.mFast = { opacity: tf >= m.fast.dew ? r2(1 - 0.75 * dim) : 0 };
+  st.dSlow = { opacity: r2(band) };
+  st.dFast = { opacity: r2(band * (1 - 0.75 * dim)) };
+  st.band = { opacity: r2(band) };
+  st.tMin = { opacity: r2(1 - clamp01(2 * hr)) };
+  st.tHr = { opacity: r2(clamp01(2 * hr - 1)) };
+  st.tU = { text: hr > 0.5 ? 'time in the hall, h' : 'time in the hall, min' };
+  // the motor
+  st.caseC = { opacity: r2((0.75 * (S.Ta - Ts)) / (S.Ta - S.T0)) };
+  st.caseT = { text: `case ${swF(Ts)} °C`, opacity: r2(1 - bag) };
+  st.grainG = { opacity: r2(grain) };
+  st.boreT = { text: `${swF(Tb)} °C`, opacity: r2(1 - bag) };
+  st.frostG = { opacity: r2(frost) };
+  st.dropG = { opacity: r2(drops) };
+  const dep = tf > 0 ? swAt(m.fast.dep, tf) : 0;
+  st.wT = { text: `water collected in moving air: ${dep.toFixed(2)} kg/m² (if none runs off)`, opacity: r2(wT) };
+  st.bagG = { opacity: r2(bag) };
+  st.sensG = { opacity: r2(sens) };
+  st.d30G = { opacity: r2(d30) };
+  notes4.forEach((v, i) => (st[`n4${i}`] = { opacity: r2(v) }));
+  // the readout
+  const h1 = (t: number) => (t / 3600).toFixed(1);
+  let rd: string;
+  if (k === 0) rd = u < 0.85 ? `empty case, still air · t = ${(tb / 60).toFixed(1)} min · ${swF(Ts)} °C` : `empty case · 0 °C at ${(swBareTime(0) / 60).toFixed(1)} min · dew point ${Td.toFixed(1)} °C at ${(tdB / 60).toFixed(1)} min · τ = ${Math.round(swTau())} s`;
+  else if (k === 1) rd = u < 0.3 ? 'the same chart in hours: the empty case is the steep line at the left' : u < 0.85 ? `bonded case, still air · t = ${h1(ts)} h · case ${swF(Ts)} °C · bore ${swF(Tb)} °C` : `after 1 h · case ${swF(Ts)} °C · bore ${swF(Tb)} °C · frost on the case`;
+  else if (k === 2) {
+    if (u < 0.42) rd = `still air, no latent heat · t = ${h1(ts)} h · case ${swF(Ts)} °C`;
+    else if (u < 0.5) rd = `still air, no latent heat · 0 °C at ${h1(m.slow.zero)} h · dew point at ${h1(m.slow.dew)} h`;
+    else if (u < 0.86) rd = `moving air and latent heat · t = ${h1(tf)} h · case ${swF(Ts)} °C · water ${dep.toFixed(2)} kg/m²`;
+    else rd = `dew point after ${h1(m.fast.dew)} to ${h1(m.slow.dew)} h · water by then in moving air: ${swAt(m.fast.dep, m.fast.dew).toFixed(2)} kg/m²`;
+  } else if (u < 0.3) rd = `closed bag, for illustration: ${S.bag} m³ of air holds about ${Math.round(swVap() * S.bag * 1000)} g of water`;
+  else if (u < 0.6) rd = `sensor on the case, not in the air · open above ${Td.toFixed(1)} °C plus your margin`;
+  else rd = `hall at 30% RH · dew point ${swDew(S.Ta, 0.3).toFixed(1)} °C · still air: ${h1(swCross(m.slow.Ts, swDew(S.Ta, 0.3)))} h below it`;
+  st.rd = { text: rd };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 84. "Cured" is a process result: an anaerobic thread locker cures only between metal with no air, slowly on primed
+//     A-286, and stayed wet in some blind holes (joints/locking-and-retention)
+// ---------------------------------------------------------------------------------------------------------------------
+// No cure equation. The strength curves are the LOCTITE 242 data sheet (Henkel, February 2022) for M10 steel and
+// stainless steel nuts and bolts with no primer, as a percentage of the full strength on steel, read from the vector
+// graph to about 2 points. The torques are NESC test data with no preload (NASA/CR-2012-217760): Appendix B (#10 A-286
+// bolts in A-286 nutplates, primer T, grade 242, break-loose torque in the tightening direction) and Appendix A (grade
+// 078, breakaway torque in the loosening direction), as [min, max, mean, n] in in-lb, means recomputed. Between the
+// measured times, the colour of the compound is for illustration only.
+export const CURE = {
+  ms: [8800, 10400, 10400, 9200],
+  nm: 0.1129848290276167, // N·m per in-lb (4.4482216152605 N × 0.0254 m)
+  tTab: [0.25, 0.5, 1, 2, 3, 6, 12, 24], // h
+  steel: [42, 55, 67, 80, 88, 99, 100, 100], // % of full strength on steel, M10 steel, no primer
+  stainless: [0, 1, 2, 4, 5, 9, 17, 31], // % of full strength on steel, M10 stainless steel, no primer
+  chart: { x0: 520, x1: 840, h0: 0.25, h1: 504, y0: 250, y1: 90, tMax: 1.25 },
+  b3: [6.0, 9.0, 7.4, 20], // 48 h, 17 µL on the bolt (Table B3)
+  b4: [6.5, 7.5, 6.9, 10], // 48 h, 25 µL in the nut (B4)
+  b5: [7.0, 8.5, 7.7, 10], // 48 h, 35 + 25 µL (B5)
+  b7: [7.5, 9.5, 8.6, 10], // 72 h, 25 µL in the nut (B7)
+  b8: [7.0, 8.5, 7.8, 10], // 72 h, 35 + 25 µL (B8)
+  blind078: [2.0, 6.5, 3.72, 16], // App. A.2, 45 µL on the bolt, blind inserts, 72 h
+  flood078: [4.5, 9.0, 7.25, 4], // App. A.2, the hole filled first, 72 h
+  hold: 4.0, // in-lb, the 2 s hold of Phase IIA
+  inst: 36, // in-lb, the installation torque of the direct check
+  dvPx: 60, // px for each N·m of the direct-check bar
+};
+/** The x of a time h (hours) on the log axis, and the y of a strength (%) and of a torque (N·m). */
+export const cureX = (h: number) => {
+  const c = CURE.chart;
+  return c.x0 + ((Math.log10(h) - Math.log10(c.h0)) / (Math.log10(c.h1) - Math.log10(c.h0))) * (c.x1 - c.x0);
+};
+export const cureYp = (pct: number) => CURE.chart.y0 - ((CURE.chart.y0 - CURE.chart.y1) * pct) / 100;
+export const cureYt = (nm: number) => CURE.chart.y0 - ((CURE.chart.y0 - CURE.chart.y1) * nm) / CURE.chart.tMax;
+/** A data-sheet curve at h hours, interpolated on log time. */
+export const cureAt = (tab: number[], h: number) => {
+  const T = CURE.tTab;
+  if (h <= T[0]) return tab[0];
+  if (h >= T[T.length - 1]) return tab[tab.length - 1];
+  let i = 0;
+  while (h > T[i + 1]) i++;
+  return lerp(tab[i], tab[i + 1], (Math.log10(h) - Math.log10(T[i])) / (Math.log10(T[i + 1]) - Math.log10(T[i])));
+};
+/** in-lb to N·m, as text. */
+export const cureNm = (inlb: number) => (inlb * CURE.nm).toFixed(2);
+/** A time in hours as a short label. */
+export const cureLabel = (h: number) => {
+  const m = Math.round(h * 60);
+  if (m < 60) return `${m} min`;
+  const h1 = +h.toFixed(1);
+  if (h1 < 10) return `${h1} h`;
+  if (Math.round(h) < 100) return `${Math.round(h)} h`;
+  return `${Math.round(h / 24)} d`;
+};
+const cureLogT = (a: number, b: number, u: number) => 10 ** lerp(Math.log10(a), Math.log10(b), u);
+const CURE_TEXT = ['Cures only between metal, without air', 'Primed A-286 at 48 h and 72 h', 'A blind hole traps air', 'Specify the process, test by torque'];
+
+export function cure(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const N = cureNm;
+  const hl = cureLabel;
+  let t = 24;
+  let curOn = 1;
+  let pctOn = 1;
+  let torOn = 0;
+  let chartOn = 1;
+  let lot = 1;
+  let band = 1;
+  let smear = 0;
+  let dy = 0;
+  let floor = 0;
+  let air = 0;
+  let fill = 0;
+  let tail = 1;
+  let b48 = 0;
+  let b72 = 0;
+  let dots = 0;
+  let moved = 0;
+  let vol = 0;
+  let under = 0;
+  let wet078 = 0;
+  let flood = 0;
+  let flag = 0;
+  let gap = 0;
+  let gapT = 0;
+  let preT = 0;
+  let notes = 0;
+  let wit = 0;
+  let dv = 0;
+  let dvAdd = 0;
+  let dim = 1;
+  let labFil = 1;
+  let labTail = 1;
+  let labAir = 0;
+  let mat = 'steel nut and bolt, no primer';
+  let rd: string;
+  if (k === 0) {
+    t = u < 0.35 ? cureLogT(0.25, 1, ease(seg(u, 0, 0.35))) : cureLogT(1, 24, ease(seg(u, 0.35, 0.75)));
+    band = cureAt(CURE.steel, t) / 100;
+    lot = ease(seg(u, 0.75, 0.85));
+    labFil = labTail = ease(seg(u, 0.05, 0.15));
+    rd = u < 0.75 ? `${hl(t)} · steel ${Math.round(cureAt(CURE.steel, t))}% · stainless ${Math.round(cureAt(CURE.stainless, t))}% (of full strength on steel)` : `078 lot limits: 3/8-24 zinc-plated steel, 24 h, ${N(10)} to ${N(25)} N·m`;
+  } else if (k === 1) {
+    const reset = ease(seg(u, 0, 0.12));
+    t = u < 0.12 ? cureLogT(24, 0.25, reset) : u < 0.4 ? cureLogT(0.25, 48, ease(seg(u, 0.12, 0.4))) : cureLogT(48, 72, ease(seg(u, 0.55, 0.65)));
+    pctOn = 1 - ease(seg(u, 0, 0.06));
+    torOn = ease(seg(u, 0.06, 0.12));
+    lot = 1 - ease(seg(u, 0, 0.06));
+    gap = reset;
+    gapT = ease(seg(u, 0.06, 0.12));
+    band = u < 0.12 ? 1 - reset : u < 0.4 ? 0.7 * ease(seg(u, 0.12, 0.4)) : lerp(0.7, 0.9, ease(seg(u, 0.55, 0.65))); // illustrative
+    b48 = ease(seg(u, 0.38, 0.44));
+    dots = b48;
+    moved = ease(seg(u, 0.44, 0.5));
+    b72 = ease(seg(u, 0.63, 0.69));
+    vol = b72;
+    dy = -13 * ease(seg(u, 0.72, 0.86)); // the head stays clear of the step title
+    smear = 0.9 * ease(seg(u, 0.74, 0.88));
+    under = ease(seg(u, 0.88, 0.96));
+    if (u >= 0.12) mat = 'A-286 bolt in an A-286 nutplate, primer T';
+    rd = u < 0.12 ? 'new joint: the time starts again at assembly' : u < 0.4 || (u >= 0.55 && u < 0.65) ? `#10 A-286 bolt in a nutplate · primer T · no preload · ${hl(t)}` : u < 0.65 ? `48 h · 17 µL on bolt · mean ${N(7.4)} N·m · ${N(CURE.hold)} N·m hold: 2 of 10 moved` : u < 0.72 ? `72 h · 25 µL in nut, or 35 + 25 µL · means ${N(8.6)}, ${N(7.8)} N·m · none moved` : 'bolt out: wet liquid from the counterbore covers cured threads';
+  } else if (k === 2) {
+    const reset = ease(seg(u, 0, 0.15));
+    t = u < 0.72 ? 72 : cureLogT(72, 384, ease(seg(u, 0.72, 0.95)));
+    pctOn = 0;
+    torOn = 1;
+    lot = 0;
+    b48 = 1;
+    b72 = 1 - reset;
+    dots = 1 - reset;
+    moved = 1 - reset;
+    vol = 1 - reset;
+    dim = lerp(1, 0.25, reset); // the Phase IIA bars and their hold line make room for the blind sets
+    dy = -13 * (1 - reset);
+    smear = 0.9 * (1 - reset);
+    under = 1 - reset;
+    floor = reset;
+    tail = 1 - reset;
+    labTail = 1 - ease(seg(u, 0, 0.07));
+    labAir = ease(seg(u, 0.08, 0.15));
+    air = u < 0.4 ? ease(seg(u, 0.15, 0.4)) : u < 0.7 ? 1 - ease(seg(u, 0.4, 0.55)) : ease(seg(u, 0.7, 0.8)) * 0.4;
+    fill = u < 0.4 ? 0 : u < 0.7 ? ease(seg(u, 0.4, 0.55)) : 1 - ease(seg(u, 0.7, 0.8));
+    band = u < 0.15 ? lerp(0.9, 0.15, reset) : u < 0.4 ? 0.15 : u < 0.7 ? lerp(0.15, 0.5, ease(seg(u, 0.45, 0.65))) : lerp(0.5, 0.85, ease(seg(u, 0.72, 0.95))); // illustrative
+    wet078 = ease(seg(u, 0.3, 0.4));
+    flood = ease(seg(u, 0.55, 0.65));
+    flag = ease(seg(u, 0.9, 1));
+    gap = 1 - ease(seg(u, 0.7, 0.8));
+    gapT = 1 - ease(seg(u, 0.7, 0.75));
+    preT = ease(seg(u, 0.75, 0.8));
+    mat = u < 0.15 ? 'A-286 bolt in an A-286 nutplate, primer T' : u < 0.7 ? 'A-286 bolt, blind insert, no preload' : 'blind insert, preloaded (Shuttle window)';
+    rd = u < 0.3 ? 'blind insert: the bolt traps air below it' : u < 0.55 ? `blind, 078, 45 µL on bolt, 72 h · 16 bolts, ${N(CURE.blind078[0])} to ${N(CURE.blind078[1])} N·m · most roots wet` : u < 0.7 ? `blind, hole filled first, 078, 72 h · ${N(CURE.flood078[0])} to ${N(CURE.flood078[1])} N·m · not fully cured` : u < 0.95 ? `window bolts, 078, preloaded · ${hl(t)}` : 'window bolts, 078, preloaded · 16 days · dry, crystalline compound';
+  } else {
+    const reset = ease(seg(u, 0, 0.12));
+    t = 384;
+    curOn = 1 - reset;
+    pctOn = 0;
+    torOn = 1;
+    chartOn = 1 - reset;
+    lot = 0;
+    b48 = 1;
+    dim = 0.25;
+    wet078 = 1;
+    flood = 1;
+    flag = 1;
+    floor = 1;
+    tail = 0;
+    labTail = 0;
+    air = 0.4;
+    band = 0.85;
+    preT = 1;
+    labFil = labAir = 1 - ease(seg(u, 0.35, 0.45));
+    notes = ease(seg(u, 0.1, 0.35));
+    wit = ease(seg(u, 0.4, 0.55));
+    dv = ease(seg(u, 0.7, 0.78));
+    dvAdd = ease(seg(u, 0.78, 0.92));
+    mat = u < 0.4 ? 'blind insert, preloaded (Shuttle window)' : 'the hardware joint and five witness specimens';
+    rd = u < 0.35 ? 'drawing: grade, primer, µL, method, hole type, cure time, temperature' : u < 0.7 ? 'best practice: 5 specimens per configuration, batch, technician' : `NESC proposal: hold ${N(CURE.inst)} + ${N(CURE.hold)} = ${N(CURE.inst + CURE.hold)} N·m for 2 s`;
+  }
+  const x = r2(cureX(t));
+  const trace = (tab: number[], to: number) => {
+    const pts: string[] = [];
+    for (const h of CURE.tTab) if (h < to) pts.push(`${r2(cureX(h))},${r2(cureYp(cureAt(tab, h)))}`);
+    pts.push(`${r2(cureX(to))},${r2(cureYp(cureAt(tab, to)))}`);
+    return pts.join(' ');
+  };
+  const tt = Math.min(t, 24);
+  return {
+    stat: { text: CURE_TEXT[k] },
+    rd: { text: rd },
+    bolt: { transform: `translate(0 ${r2(dy - 4 * gap + 4)})` },
+    bandW: { opacity: r2(1 - band) },
+    bandC: { opacity: r2(band) },
+    smear: { opacity: r2(smear) },
+    under: { opacity: r2(under) },
+    tailW: { opacity: r2(tail) },
+    floor: { opacity: r2(floor) },
+    air: { r: r2(9 * air), opacity: air > 0.01 ? 1 : 0 },
+    fill: { opacity: r2(fill) },
+    labFil: { opacity: r2(labFil) },
+    labGap: { opacity: r2(labFil) },
+    labTail: { opacity: r2(labTail) },
+    labAir: { opacity: r2(labAir) },
+    gapTag: { opacity: r2(gapT) },
+    preTag: { opacity: r2(preT) },
+    mat: { text: mat },
+    chart: { opacity: r2(chartOn) },
+    axP: { opacity: r2(pctOn) },
+    axT: { opacity: r2(torOn) },
+    cur: { x1: x, x2: x, opacity: r2(curOn) },
+    curT: { x: r2(x + 4), text: hl(t), opacity: r2(curOn) },
+    steel: { points: trace(CURE.steel, tt) },
+    ss: { points: trace(CURE.stainless, tt) },
+    curves: { opacity: r2(pctOn) },
+    lot: { opacity: r2(lot) },
+    b48: { opacity: r2(b48 * dim) },
+    b72: { opacity: r2(b72 * dim) },
+    hold: { opacity: r2(torOn * dim) },
+    dots: { opacity: r2(dots) },
+    moved: { opacity: r2(moved) },
+    vol: { opacity: r2(vol) },
+    wet078: { opacity: r2(wet078) },
+    flood: { opacity: r2(flood) },
+    flag: { opacity: r2(flag) },
+    notes: { opacity: r2(notes) },
+    wit: { opacity: r2(wit) },
+    dv: { opacity: r2(dv) },
+    dvAdd: { width: r2(CURE.dvPx * CURE.hold * CURE.nm * dvAdd) },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 85. Same alloy, same strength, different melt: the largest inclusion in the stressed volume (materials/designations)
+// ---------------------------------------------------------------------------------------------------------------------
+// Furuya, ISIJ International 54(6) 1436-1442 (2014): two 150 kg laboratory heats of JIS SCM440, both melted under
+// vacuum, one remelted by VAR (double melt), quenched and tempered at 473 K to HV 611 (double) and HV 604 (single).
+// Ultrasonic tests at 20 kHz, R = -1, to 10^10 cycles; all specimens broke from inside. Risk volume (metal above 90% of
+// the peak stress): 33 mm³ (3 mm specimen) and 781 mm³ (8 x 10 mm). The largest inclusion at the origins follows the
+// Gumbel lines of Furuya's Fig. 9(a), sqrt(area) = 3.19y + 15.29 (double) and 11.29y + 24.25 µm (single), with eq. (1):
+// y = -ln(-ln((T - 1)/T)), T = (V + V0)/V0, V0 = 781 mm³. Furuya plots them from 100 mm³; below, extended here.
+// The strength ratio uses Murakami's sqrt(area) equation, J. Res. NIST 99(4) 345-351 (1994), eq. (4):
+// sigma_w = 1.56(HV + 120)/sqrt(area)^(1/6), at the same hardness, so only the inclusion size counts. The equation gives a fatigue limit; the gigacycle tests found
+// none to 10^10 cycles, and the single melt showed a larger size effect than the equation gives. No D6AC value is shown.
+export const MELT = {
+  ms: [7000, 7600, 13600, 11200],
+  V0: 781, // mm³
+  fit: { dbl: { a: 3.19, b: 15.29 }, one: { a: 11.29, b: 24.25 } }, // µm
+  HV: { dbl: 611, one: 604 },
+  C: 1.56, // internal inclusion
+  Vs: 33, // mm³: the 3 mm specimen
+  Vl: 781, // mm³: the 8 x 10 mm specimen
+  Vk: 1.9e7, // mm³: 150 kg, the ingot
+  paper: { dbl: 47, one: 138 }, // µm at 1.9e7 mm³, as Furuya gives them (the lines give 47.5 and 138.3)
+  // the drawing: two strips (the double melt above), the same log scale of volume on the strips and the chart
+  lv: [1, 8], // log10 V from 10 to 10^8 mm³
+  strip: { x0: 40, w: 380, y: [72, 172], h: 76 },
+  chart: { x0: 480, w: 350, y0: 246, sy: 1.1 }, // 1.1 px for each µm
+  rpx: 0.1, // px of radius for each µm of sqrt(area)
+  rec: [33, 100, 300, 781, 2500, 8000, 3e4, 1e5, 4e5, 1.5e6, 6e6, 1.9e7], // mm³: where the record inclusions sit
+  nFill: 64,
+};
+type MltSteel = 'dbl' | 'one';
+/** The reduced variate of Furuya's eq. (1) for a volume V (mm³). */
+export const mltY = (V: number) => {
+  const T = (V + MELT.V0) / MELT.V0;
+  return -Math.log(-Math.log((T - 1) / T));
+};
+/** The largest inclusion sqrt(area) (µm) expected in a stressed volume V (mm³): Furuya's Fig. 9(a) lines. */
+export const mltA = (m: MltSteel, V: number) => MELT.fit[m].a * mltY(V) + MELT.fit[m].b;
+/** Murakami's fatigue limit (MPa) for an internal inclusion. */
+export const mltSw = (HV: number, a: number, C = MELT.C) => (C * (HV + 120)) / a ** (1 / 6);
+/** The single-melt limit over the double-melt limit at one volume, at the same hardness: (a_dbl/a_one)^(1/6). */
+export const mltRatio = (V: number) => (mltA('dbl', V) / mltA('one', V)) ** (1 / 6);
+/** The x of a volume on the strips and on the chart. */
+export const mltXs = (V: number) => MELT.strip.x0 + (MELT.strip.w * (Math.log10(V) - MELT.lv[0])) / (MELT.lv[1] - MELT.lv[0]);
+export const mltXc = (V: number) => MELT.chart.x0 + (MELT.chart.w * (Math.log10(V) - MELT.lv[0])) / (MELT.lv[1] - MELT.lv[0]);
+export const mltYc = (a: number) => MELT.chart.y0 - MELT.chart.sy * a;
+/** The inclusions drawn in the strips: small ones (the same in both), and the record ones, one at each volume of
+ *  MELT.rec with the size of the fitted line there. The positions are for illustration (fixed seed). */
+export const mltDots = () => {
+  const { strip, nFill, rec, rpx } = MELT;
+  const r = rng(83);
+  const fill = Array.from({ length: nFill }, () => ({ x: r2(strip.x0 + 4 + r() * (strip.w - 8)), dy: r2(6 + r() * (strip.h - 12)), r: r2(0.5 + 0.4 * r()) }));
+  const recs = rec.map((V) => ({ V, x: mltXs(V), dy: r2(14 + r() * (strip.h - 28)) }));
+  const rad = (a: number) => r2(Math.max(1.1, rpx * a));
+  // each record sits just inside the window that first holds it
+  const put = (m: MltSteel) => recs.map((q) => { const rr = rad(mltA(m, q.V)); return { ...q, x: r2(q.x - rr - 1), r: rr }; });
+  return { fill, dbl: put('dbl'), one: put('one') };
+};
+const MLT_DOTS = mltDots();
+const MLT_SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/** A volume as text: 33, 781, 2500, 1.9 × 10⁷. */
+export const mltVol = (V: number) => {
+  if (Math.round(V) < 1e4) return `${Math.round(V)}`;
+  let e = Math.floor(Math.log10(V));
+  let m = +(V / 10 ** e).toFixed(1);
+  if (m >= 10) {
+    m /= 10;
+    e += 1;
+  }
+  return `${m.toFixed(1)} × 10${[...String(e)].map((c) => MLT_SUP[+c]).join('')}`;
+};
+const MLT_TEXT = ['Same alloy, same strength, two melts', 'A small coupon cannot tell them apart', 'More metal holds a larger inclusion', 'Name the melt, test the volume'];
+
+export function melt(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const M = MELT;
+  const st: State = { stat: { text: MLT_TEXT[k] } };
+  let show = 1; // the strips
+  let remelt = 1; // the double-melt records shrink from the single-melt sizes
+  let drops = 0;
+  let V = M.Vs; // the stressed volume
+  let win = 1; // the window drawn (0..1)
+  let ring = 1;
+  let fish = 0;
+  let dim = 0; // step 4: the strips and the window go faint
+  let notes = [0, 0, 0, 0];
+  let m33 = 1;
+  let m781 = 1;
+  let m150 = 1;
+  const lgs = Math.log10(M.Vs);
+  const lgl = Math.log10(M.Vl);
+  const lgk = Math.log10(M.Vk);
+  if (k === 0) {
+    show = ease(seg(u, 0, 0.12));
+    drops = u > 0.22 && u < 0.62 ? 1 : 0;
+    remelt = ease(seg(u, 0.28, 0.6));
+    win = 0;
+    ring = 0;
+    m33 = m781 = m150 = 0;
+  } else if (k === 1) {
+    win = ease(seg(u, 0.04, 0.3));
+    V = M.Vs;
+    ring = ease(seg(u, 0.34, 0.44));
+    m33 = ease(seg(u, 0.3, 0.4));
+    m781 = m150 = 0;
+  } else if (k === 2) {
+    const s1 = ease(seg(u, 0.04, 0.26));
+    const s2 = ease(seg(u, 0.58, 0.86));
+    V = 10 ** (u < 0.5 ? lerp(lgs, lgl, s1) : lerp(lgl, lgk, s2));
+    m781 = ease(seg(u, 0.24, 0.3));
+    m150 = ease(seg(u, 0.84, 0.9));
+    fish = u < 0.5 ? ease(seg(u, 0.3, 0.38)) : u < 0.58 ? 1 - ease(seg(u, 0.54, 0.58)) : ease(seg(u, 0.88, 0.96));
+  } else {
+    V = M.Vk;
+    fish = 1 - ease(seg(u, 0, 0.08));
+    dim = ease(seg(u, 0.02, 0.12));
+    notes = [ease(seg(u, 0.12, 0.2)), ease(seg(u, 0.32, 0.4)), ease(seg(u, 0.52, 0.6)), ease(seg(u, 0.72, 0.8))];
+  }
+  if (k === 0) V = M.Vs;
+  const S = M.strip;
+  const wx = mltXs(V) - S.x0; // the window width
+  st.strips = { opacity: r2(show * (1 - 0.97 * dim)) };
+  st.dropsG = { opacity: drops };
+  [0, 1, 2].forEach((i) => (st[`drop${i}`] = { cy: r2(54 + 16 * (((k === 0 ? u : 0) * 9 + i / 3) % 1)) }));
+  st.recOld = { opacity: r2(1 - remelt) }; // the double-melt strip before the remelt: the single-melt records
+  st.recNew = { opacity: r2(remelt) };
+  st.winA = { width: r2(wx * win) };
+  st.winB = { width: r2(wx * win) };
+  st.clipA = { width: r2(wx * win) };
+  st.clipB = { width: r2(wx * win) };
+  st.winG = { opacity: r2((win > 0 ? 1 : 0) * (1 - 0.97 * dim)) };
+  // the largest inclusion inside the window: the last record at or below V
+  const last = (arr: { V: number; x: number; dy: number; r: number }[]) => arr.filter((q) => q.V <= V * 1.0001).pop() ?? arr[0];
+  const qa = last(MLT_DOTS.dbl);
+  const qb = last(MLT_DOTS.one);
+  const aa = mltA('dbl', V);
+  const ab = mltA('one', V);
+  const atK = V >= M.Vk * 0.999;
+  const na = atK ? M.paper.dbl : Math.round(aa); // the paper's 47 and 138 at 150 kg
+  const nb = atK ? M.paper.one : Math.round(ab);
+  st.ringA = { cx: qa.x, cy: r2(S.y[0] + qa.dy), r: r2(qa.r + 3), opacity: r2(ring * (1 - 0.97 * dim)) };
+  st.ringB = { cx: qb.x, cy: r2(S.y[1] + qb.dy), r: r2(qb.r + 3), opacity: r2(ring * (1 - 0.97 * dim)) };
+  st.fishA = { cx: qa.x, cy: r2(S.y[0] + qa.dy), r: r2(qa.r + 12), opacity: r2(0.9 * fish) };
+  st.fishB = { cx: qb.x, cy: r2(S.y[1] + qb.dy), r: r2(qb.r + 12), opacity: r2(0.9 * fish) };
+  st.fishT = { opacity: r2(fish) };
+  // the ring label gives the size of the record it circles; at 33 mm³ (below Furuya's 100 mm³) one shared range
+  const lo33 = Math.floor(Math.min(mltA('dbl', M.Vs), mltA('one', M.Vs)));
+  const hi33 = Math.ceil(Math.max(mltA('dbl', M.Vs), mltA('one', M.Vs)));
+  const recT = (m: MltSteel, q: { V: number }) =>
+    q.V <= M.Vs ? `${lo33} to ${hi33} µm` : `${q.V >= M.Vk * 0.999 ? M.paper[m] : Math.round(mltA(m, q.V))} µm`;
+  st.ringAT = { x: r2(qa.x + qa.r + 6), y: r2(S.y[0] + qa.dy + 4), opacity: r2(ring * (1 - dim)), text: recT('dbl', qa) };
+  st.ringBT = { x: r2(qb.x + qb.r + 6), y: r2(S.y[1] + qb.dy + 4), opacity: r2(ring * (1 - dim)), text: recT('one', qb) };
+  // the chart: the curves revealed to V, a point on each
+  const shown = k >= 1 && win > 0;
+  st.crev = { width: r2(shown ? mltXc(V) - M.chart.x0 : 0) };
+  st.pA = { cx: r2(mltXc(V)), cy: r2(mltYc(aa)), opacity: shown ? r2(win) : 0 };
+  st.pB = { cx: r2(mltXc(V)), cy: r2(mltYc(ab)), opacity: shown ? r2(win) : 0 };
+  st.m33 = { opacity: r2(m33) };
+  st.m781 = { opacity: r2(m781) };
+  st.m150 = { opacity: r2(m150) };
+  st.endT = { opacity: r2(k === 3 ? 1 : k === 2 ? ease(seg(u, 0.86, 0.92)) : 0) };
+  notes.forEach((v, i) => (st[`nt${i}`] = { opacity: r2(v) }));
+  st.noteBox = { opacity: r2(0.92 * dim) };
+  // the readout
+  const lost = Math.round(100 * (1 - (M.paper.dbl / M.paper.one) ** (1 / 6))); // 16%
+  let rd: string;
+  if (k === 0) {
+    if (u < 0.22) rd = `SCM440 · two 150 kg heats · tempered at 473 K · HV ${M.HV.dbl} and ${M.HV.one}`;
+    else if (u < 0.7) rd = 'double melt: remelted by VAR · smaller inclusions (Furuya)';
+    else rd = 'above HV 400, inclusion size and HV set fatigue strength (Murakami)';
+  } else if (k === 1) {
+    if (u < 0.3) rd = `3 mm specimen · ${M.Vs} mm³ of metal above 90% of the peak stress`;
+    else if (u < 0.66) rd = `${M.Vs} mm³ · largest inclusion ${Math.floor(Math.min(aa, ab))} to ${Math.ceil(Math.max(aa, ab))} µm in both (lines extended)`;
+    else rd = 'measured: inclusions almost identical, strength slightly different';
+  } else if (k === 2) {
+    if (u < 0.04) rd = `${M.Vs} mm³ · now stress more metal`;
+    else if (u < 0.26) rd = V < 45 ? `${Math.round(V)} mm³ · both ${lo33} to ${hi33} µm (lines extended)` : `${Math.round(V)} mm³ · double ${Math.round(aa)} µm · single ${Math.round(ab)} µm`;
+    else if (u < 0.42) rd = `${M.Vl} mm³ (8 mm specimen) · double ${Math.round(aa)} µm · single ${Math.round(ab)} µm`;
+    else if (u < 0.58) rd = '33 → 781 mm³, 10¹⁰ cycles: double within 5%, single over 20% lower';
+    else if (u < 0.86) rd = `${mltVol(V)} mm³ · double ${Math.round(aa)} µm · single ${Math.round(ab)} µm`;
+    else rd = `150 kg · ${na} µm against ${nb} µm · Murakami: ${lost}% lower (same HV)`;
+  } else {
+    if (u < 0.32) rd = 'callout: name the specification that sets the melt (AMS 6414, VAR)';
+    else if (u < 0.52) rd = 'cleanliness: AMS 2300 premium or AMS 2301 aircraft quality';
+    else if (u < 0.72) rd = 'no substitution across the row · fatigue data from a part-like volume';
+    else rd = 'motor case: few pressure cycles · fatigue failures at attachments';
+  }
+  st.rd = { text: rd };
+  return st;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish, ringdown, wetpath, chill, sweat, cure, melt };

@@ -45,7 +45,7 @@
           <label>Propellant expansion (µm/m·K)<input name="ap" type="number" min="0" step="any" value="100" /></label>
           <label>Case expansion (µm/m·K)<input name="ac" type="number" min="0" step="any" value="12.3" /></label>
         </div>
-        <p class="hint">Illustrative propellant values; the EPDM of the Insulation page; the D6AC case of the other pages. The case follows the air.</p>
+        <p class="hint">Illustrative propellant values; the EPDM of the Insulation page; the D6AC case of the other pages. The case follows the air (in still air and shade, it swings less).</p>
       </fieldset>
       <fieldset data-panel="dmg" hidden>
         <legend>Damage</legend>
@@ -158,7 +158,7 @@
       const dD = penetration(sec.alphaP, omegaOf(DAY)), dY = penetration(sec.alphaP, omegaOf(YEAR));
       r('pen').innerHTML = `${f(dD * 1000, 0)} mm <small>for a daily cycle, and ${f(dY, 2)} m for a seasonal one, against a web of ${f((sec.b - sec.a) * 1000, 0)} mm. In a thick web, the amplitude falls to 37% at that depth</small>`;
       if (bc.day.gain > 0.5) notes.push(['', `The web is not much thicker than the daily penetration depth, so most of the daily cycle reaches the bore strain. A larger grain filters it: the seasonal cycle and the mean temperature then dominate.`]);
-      else notes.push(['', 'The web is thick against the daily penetration depth, so the daily cycle reaches the bore strain only in part. The bond and the outer propellant still see it in full.']);
+      else notes.push(['', 'The web is thick against the daily penetration depth, so the daily cycle reaches the bore strain only in part. The bond and the outer propellant can still see nearly all of it.']);
       notes.push(['', `The mean strain, ${f(bc.mean * 100, 2)}%, comes from the cooling from the stress-free temperature to the mean of the climate. It is held for the life of the motor; the cycles ride on it.`]);
       drawHeat(bc, sec);
     }

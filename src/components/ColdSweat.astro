@@ -1,0 +1,234 @@
+---
+// Animation: a cold motor in a warm hall. The empty 1.377 mm case of the page's worked example 1 passes the dew point of
+// air at 20 °C and 50% RH in 18.6 min. Bonded through 2 mm of EPDM to a 300 mm grain soaked at −40 °C, the same case
+// stays below the dew point for 4.5 to 10.7 h (moving air with latent heat, still air without it), and collects frost
+// and water at the joints, the connectors and the ports. Then: keep the motor closed while it warms and read the case.
+// State: sweat() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { SWEAT, sweat, swModel, swAt, swCross, swDew, swRun, swTau, swBareTime, swVap, swF, attrs } from '../lib/explainers';
+
+const S = sweat([1, 1, 1, 1]);
+const H = SWEAT;
+const C = H.chart;
+const m = swModel();
+const Td = swDew();
+const T30 = swDew(H.Ta, 0.3);
+const t30 = swCross(m.slow.Ts, T30);
+const t30f = swRun(H.h[1], true, 0.3).dew; // the drier hall, moving air with latent heat (build time only)
+const h1 = (t: number) => (t / 3600).toFixed(1);
+const min1 = (t: number) => (t / 60).toFixed(1);
+const dep = swAt(m.fast.dep, m.fast.dew);
+const steps = [
+  {
+    ms: H.ms[0],
+    html: `<b>The empty case follows the air.</b> For this example only, take the empty 1.377 mm D6AC case of worked example 1, cold-soaked at −40 °C. Move it into a hall at ${H.Ta} °C and 50% relative humidity (RH). The dew point of this air is ${Td.toFixed(1)} °C. A surface colder than the dew point collects water from the air. Below 0 °C, the water collects as frost. In still air (h = ${H.h[0]} W/m²K), the thin wall is lumped, with τ = ${Math.round(swTau())} s, as in worked example 1. It passes 0 °C after ${min1(swBareTime(0))} min and the dew point after ${min1(swBareTime(Td))} min (computed here). The case alone follows the air.`,
+  },
+  {
+    ms: H.ms[1],
+    html: `<b>Bonded to the cold grain, the case stays cold.</b> Now take the same case on the motor. Inside it are 2 mm of EPDM and the 300 mm grain with a 100 mm bore. For this example only, all of it is soaked through at −40 °C. The air heats the case, but the grain pulls the heat in through the EPDM. The grain stores much more heat than the thin wall. Thus the case stays only a few kelvin warmer than the outer grain, and far below the air. After 1 h in still air, the case is at ${swF(swAt(m.slow.Ts, 3600))} °C and the bore is still at ${swF(swAt(m.slow.Tb, 3600))} °C (computed here). Frost grows on the case, at the joints, on the connectors and at the ports. A sealing face that is open collects frost too.`,
+  },
+  {
+    ms: H.ms[2],
+    html: `<b>Below the dew point for hours.</b> Continue for 12 h. In still air with no latent heat, the case reaches 0 °C after ${h1(m.slow.zero)} h and the dew point after ${h1(m.slow.dew)} h. This is the longest time in this example. The frost and the dew also release latent heat into the case. Moving air (h = ${H.h[1]} W/m²K) brings more heat. With both, the case reaches the dew point after ${h1(m.fast.dew)} h. This is the shortest time in this example. In still air, the empty case needed ${min1(swBareTime(Td))} min. In moving air with latent heat, the case collects ${dep.toFixed(2)} kg/m² of water by the dew point, if none runs off (computed here). After the dew point, no more water collects. But the water on the case must evaporate or be wiped off.`,
+  },
+  {
+    ms: H.ms[3],
+    html: `<b>Keep the moist air off the cold motor.</b> This rule comes from physics and general practice, not from a standard. Your programme procedure governs. Keep the motor closed in its container or bag, with desiccant, while it warms. For illustration, the air in a ${H.bag} m³ bag holds only about ${Math.round(swVap() * H.bag * 1000)} g of water. Measure the temperature on the case, not in the air. Open the bag only when the case is above the dew point of the hall, plus your margin. Until then, keep the joints, sealing faces, connectors and ports closed. Keep a closure or port that opens to the bore closed until the bore is also above the dew point. In open air, the bore is still at ${swF(swAt(m.fast.Tb, m.fast.dew))} to ${swF(swAt(m.slow.Tb, m.slow.dew))} °C when the case passes the dew point (computed here). A drier hall alone does not stop the water. At 30% RH the dew point is ${T30.toFixed(1)} °C. In open air, the case still needs ${h1(t30f)} to ${h1(t30)} h to reach it (computed here). In a closed bag, the case warms more slowly. MIL-STD-810H Method 502.7 lists the effects of condensation and freezing of water among typical low-temperature problems.`,
+  },
+];
+const xt = (t: number) => C.x0 + (C.w * t) / H.tEnd;
+const yT = (T: number) => C.y0 - (T - H.T0) * C.sy;
+const yD = yT(Td);
+const xS = xt(m.slow.dew);
+const xF = xt(m.fast.dew);
+const y30 = yT(T30);
+const x30 = xt(t30);
+const tTicks = [-40, -20, 0, 20];
+const minTicks = [0, 15, 30, 45, 60];
+const hrTicks = [0, 2, 4, 6, 8, 10, 12];
+// the frost: six-armed stars along the top and the bottom of the case, at the joint and beside the connector
+const star = (x: number, y: number) => `M${x - 3},${y} H${x + 3} M${x - 1.5},${y - 2.6} L${x + 1.5},${y + 2.6} M${x - 1.5},${y + 2.6} L${x + 1.5},${y - 2.6}`;
+const topX = [140, 152, 164, 176, 188, 200, 212, 224, 260, 272, 284, 296, 308, 320, 332];
+const botX = [140, 152, 164, 212, 224, 236, 248, 260, 272, 284, 296, 308, 320, 332];
+const frost = [
+  ...topX.map((x) => star(x, 107)),
+  ...botX.map((x) => star(x, 233)),
+  star(344, 107),
+  star(356, 107),
+  star(350, 101),
+  star(344, 233),
+  star(356, 233),
+  star(350, 239),
+  star(172, 242),
+  star(206, 242),
+  star(406, 150),
+  star(406, 190),
+].join(' ');
+// the water: drops under the case and at the joint, beads on the top and beside the port
+const drop = (x: number, y: number) => `M${x},${y} C${x - 1},${y + 2} ${x - 3},${y + 4} ${x - 3},${y + 6} A3,3 0 0 0 ${x + 3},${y + 6} C${x + 3},${y + 4} ${x + 1},${y + 2} ${x},${y} Z`;
+const dropX = [146, 164, 218, 236, 254, 290, 308, 326, 350];
+const drops = [...dropX.map((x) => drop(x, 229)), drop(189, 239), drop(406, 214)].join(' ');
+const beadX = [146, 170, 194, 218, 266, 290, 314, 338, 350, 228, 262];
+---
+
+<Explainer name="sweat" title="Animation · a cold motor in a warm hall: bonded to the cold grain, the case stays below the dew point for hours" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="sw-desc">
+    <desc id="sw-desc">
+      Left: a side view of the motor. A cut-away at one end shows the steel case, the EPDM, the grain and the bore. In the
+      first step, only the empty case is shown. While the case is colder than the dew point, frost forms on the case, at
+      the joint and beside a connector. Above 0 degrees, drops form instead, at the lower edge, the joint and the port.
+      Right: the temperature of the case surface against time. Lines show the air at 20 degrees Celsius, the dew point at
+      9.3 degrees and 0 degrees. The time axis is in minutes in the first step and in hours after it. The empty case
+      passes the dew point after 18.6 minutes. Bonded to the cold grain, the case passes it after 4.5 hours in moving air
+      with the latent heat of the frost and dew. In still air without it, the case passes it after 10.7 hours. A bracket
+      marks the time between the two. In the last step, a closed bag and a sensor on the case are added. A second
+      dew-point line shows a hall at 30 percent relative humidity. A marker shows where the still-air curve crosses it,
+      after 5.8 hours.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text x="30" y="50" font-size="11" fill="var(--rd-muted)">hall: {H.Ta} °C, 50% RH</text>
+
+    <!-- the motor, side view -->
+    <rect x="130" y="112" width="250" height="116" fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-muted)"></rect>
+    <path d="M380,112 Q404,112 404,170 Q404,228 380,228 Z" fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-muted)"></path>
+    <rect x="70" y="116" width="60" height="108" fill="var(--rd-panel)"></rect>
+    <rect x="70" y="112" width="60" height="4" fill="var(--rd-steel)" fill-opacity="0.8"></rect>
+    <rect x="70" y="224" width="60" height="4" fill="var(--rd-steel)" fill-opacity="0.8"></rect>
+    <g data-k="grainG" {...attrs(S.grainG)}>
+      <g>
+        <rect x="70" y="116" width="60" height="4" fill="var(--rd-insul)"></rect>
+        <rect x="70" y="220" width="60" height="4" fill="var(--rd-insul)"></rect>
+        <rect x="70" y="120" width="60" height="30" fill="var(--rd-propellant)" fill-opacity="0.75"></rect>
+        <rect x="70" y="190" width="60" height="30" fill="var(--rd-propellant)" fill-opacity="0.75"></rect>
+        <rect x="70" y="120" width="60" height="30" fill="var(--rd-blue)" fill-opacity="0.35"></rect>
+        <rect x="70" y="190" width="60" height="30" fill="var(--rd-blue)" fill-opacity="0.35"></rect>
+      </g>
+      <text x="100" y="166" font-size="10" text-anchor="middle" fill="var(--rd-muted)">bore</text>
+      <text data-k="boreT" x="100" y="180" font-size="10" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.boreT)}>{S.boreT.text}</text>
+    </g>
+    <line x1="70" x2="70" y1="112" y2="228" stroke="var(--rd-muted)" stroke-dasharray="3 3"></line>
+    <g data-k="caseC" {...attrs(S.caseC)}>
+      <rect x="130" y="112" width="250" height="116" fill="var(--rd-blue)"></rect>
+      <path d="M380,112 Q404,112 404,170 Q404,228 380,228 Z" fill="var(--rd-blue)"></path>
+      <rect x="70" y="112" width="60" height="4" fill="var(--rd-blue)"></rect>
+      <rect x="70" y="224" width="60" height="4" fill="var(--rd-blue)"></rect>
+    </g>
+    <!-- the joint, a port and a connector -->
+    <line x1="348" x2="348" y1="112" y2="228" stroke="var(--rd-ink)" stroke-opacity="0.7"></line>
+    <line x1="352" x2="352" y1="112" y2="228" stroke="var(--rd-ink)" stroke-opacity="0.7"></line>
+    <circle cx="350" cy="117" r="3" fill="none" stroke="var(--rd-ink)"></circle>
+    <circle cx="350" cy="223" r="3" fill="none" stroke="var(--rd-ink)"></circle>
+    <text x="350" y="96" font-size="11" text-anchor="middle" fill="var(--rd-muted)">joint, sealing faces</text>
+    <rect x="236" y="102" width="18" height="10" fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)"></rect>
+    <text x="245" y="96" font-size="11" text-anchor="middle" fill="var(--rd-muted)">port</text>
+    <rect x="176" y="228" width="26" height="10" fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)"></rect>
+    <path d="M182,238 V243 M189,238 V243 M196,238 V243" stroke="var(--rd-ink)"></path>
+    <text x="166" y="250" font-size="11" text-anchor="end" fill="var(--rd-muted)">connector</text>
+    <text data-k="caseT" x="255" y="176" font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.caseT)}>{S.caseT.text}</text>
+    <path data-k="frostG" d={frost} fill="none" stroke="var(--rd-blue)" stroke-width="1.2" {...attrs(S.frostG)}></path>
+    <g data-k="dropG" {...attrs(S.dropG)}>
+      <path d={drops} fill="var(--rd-blue)" fill-opacity="0.85"></path>
+      {beadX.map((x) => (
+        <circle cx={x} cy="109" r="2" fill="var(--rd-blue)" fill-opacity="0.85"></circle>
+      ))}
+    </g>
+    <!-- step 4: the bag and the sensor -->
+    <g data-k="bagG" {...attrs(S.bagG)}>
+      <g><rect x="34" y="82" width="392" height="172" rx="16" fill="none" stroke="var(--rd-ok)" stroke-width="1.6" stroke-dasharray="6 4"></rect></g>
+      <text x="40" y="76" font-size="11" fill="var(--rd-ok)">closed bag or container, with desiccant</text>
+    </g>
+    <g data-k="sensG" {...attrs(S.sensG)}>
+      <circle cx="150" cy="112" r="4" fill="var(--rd-ok)" stroke="var(--rd-ink)"></circle>
+      <text x="52" y="94" font-size="11" fill="var(--rd-ok)">sensor on the case</text>
+      <text x="52" y="106" font-size="11" fill="var(--rd-ink)">reads the case, not the air</text>
+    </g>
+    <text x="40" y="268" font-size="11" fill="var(--rd-muted)">cut-away: case, EPDM, grain, bore · layers not to scale</text>
+    <text data-k="wT" x="40" y="284" font-size="11" fill="var(--rd-ink)" {...attrs(S.wT)}>{S.wT.text}</text>
+    <text data-k="n40" x="40" y="284" font-size="11" fill="var(--rd-ok)" {...attrs(S.n40)}>open above the dew point plus your margin</text>
+    <text data-k="n41" x="40" y="300" font-size="11" fill="var(--rd-ink)" {...attrs(S.n41)}>joints, faces, connectors, ports closed until warm and dry</text>
+    <text x="40" y="316" font-size="11" fill="var(--rd-muted)">long cylinder model · values for this example only</text>
+
+    <!-- the chart -->
+    <text x={C.x0} y="44" font-size="11.5" fill="var(--rd-muted)">case surface temperature, °C</text>
+    <rect x={C.x0} y={yD} width={C.w} height={C.y0 - yD} fill="var(--rd-blue)" fill-opacity="0.06"></rect>
+    <text x="600" y="262" font-size="11" fill="var(--rd-blue)">water collects below the dew point</text>
+    <line x1={C.x0} x2={C.x0 + C.w} y1={C.y0} y2={C.y0} stroke="var(--rd-muted)"></line>
+    <line x1={C.x0} x2={C.x0} y1={yT(20)} y2={C.y0} stroke="var(--rd-muted)"></line>
+    {tTicks.map((T) => (
+      <>
+        <line x1={C.x0 - 4} x2={C.x0} y1={yT(T)} y2={yT(T)} stroke="var(--rd-muted)"></line>
+        <text x={C.x0 - 7} y={yT(T) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{swF(T, 0)}</text>
+      </>
+    ))}
+    <g data-k="tMin" {...attrs(S.tMin)}>
+      {minTicks.map((t) => (
+        <>
+          <line x1={C.x0 + (C.w * t) / 60} x2={C.x0 + (C.w * t) / 60} y1={C.y0} y2={C.y0 + 4} stroke="var(--rd-muted)"></line>
+          <text x={C.x0 + (C.w * t) / 60} y={C.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{t}</text>
+        </>
+      ))}
+    </g>
+    <g data-k="tHr" {...attrs(S.tHr)}>
+      {hrTicks.map((t) => (
+        <>
+          <line x1={C.x0 + (C.w * t) / 12} x2={C.x0 + (C.w * t) / 12} y1={C.y0} y2={C.y0 + 4} stroke="var(--rd-muted)"></line>
+          <text x={C.x0 + (C.w * t) / 12} y={C.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{t}</text>
+        </>
+      ))}
+    </g>
+    <text data-k="tU" x={C.x0 + C.w / 2} y={C.y0 + 32} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{S.tU.text}</text>
+    <line x1={C.x0} x2={C.x0 + C.w} y1={yT(20)} y2={yT(20)} stroke="var(--rd-muted)" stroke-dasharray="4 3"></line>
+    <text x={C.x0 + 6} y={yT(20) - 4} font-size="11" fill="var(--rd-muted)">air {H.Ta} °C</text>
+    <line x1={C.x0} x2={C.x0 + C.w} y1={yD} y2={yD} stroke="var(--rd-warn)" stroke-width="1.4" stroke-dasharray="5 3"></line>
+    <text x={C.x0 + 17} y={yD - 9} font-size="11" fill="var(--rd-warn)">dew point {Td.toFixed(1)} °C</text>
+    <line x1={C.x0} x2={C.x0 + C.w} y1={yT(0)} y2={yT(0)} stroke="var(--rd-muted)" stroke-width="0.8"></line>
+    <text x={C.x0 + C.w - 4} y={yT(0) + 13} font-size="11" text-anchor="end" fill="var(--rd-muted)">0 °C</text>
+    <!-- step 4: the drier hall -->
+    <g data-k="d30G" {...attrs(S.d30G)}>
+      <line x1={C.x0} x2={C.x0 + C.w} y1={y30} y2={y30} stroke="var(--rd-ok)" stroke-width="1.4" stroke-dasharray="5 3"></line>
+      <text x={C.x0 + C.w - 4} y={y30 - 5} font-size="11" text-anchor="end" fill="var(--rd-ok)">30% RH: {T30.toFixed(1)} °C</text>
+      <circle cx={x30} cy={y30} r="4.5" fill="none" stroke="var(--rd-ok)" stroke-width="1.6"></circle>
+      <text x={x30 + 8} y={y30 + 16} font-size="11" fill="var(--rd-ok)">still air {h1(t30)} h</text>
+    </g>
+    <!-- the band -->
+    <g data-k="band" {...attrs(S.band)}>
+      <path d={`M${xF},${yT(20) - 1} V${yT(20) - 8} H${xS} V${yT(20) - 1}`} fill="none" stroke="var(--rd-accent)" stroke-width="1.6"></path>
+      <text x={(xF + xS) / 2} y="58" font-size="11" text-anchor="middle" fill="var(--rd-accent)">below the dew point until {h1(m.fast.dew)} to {h1(m.slow.dew)} h</text>
+    </g>
+    <line data-k="dSlow" x1={xS} x2={xS} y1={yT(20) - 1} y2={yD - 4} stroke="var(--rd-blue)" stroke-dasharray="3 3" {...attrs(S.dSlow)}></line>
+    <line data-k="dFast" x1={xF} x2={xF} y1={yT(20) - 1} y2={yD - 4} stroke="var(--rd-accent)" stroke-dasharray="3 3" {...attrs(S.dFast)}></line>
+    <!-- the curves -->
+    <polyline data-k="bare" fill="none" stroke="var(--rd-ink)" stroke-width="1.8" {...attrs(S.bare)}></polyline>
+    <polyline data-k="slow" fill="none" stroke="var(--rd-blue)" stroke-width="2" {...attrs(S.slow)}></polyline>
+    <polyline data-k="fast" fill="none" stroke="var(--rd-accent)" stroke-width="2" {...attrs(S.fast)}></polyline>
+    <g data-k="bareL" {...attrs(S.bareL)}>
+      <text data-k="bareLT" x="540" y="190" font-size="11" fill="var(--rd-ink)">{S.bareLT.text}</text>
+    </g>
+    <text data-k="slowL" x="600" y="170" font-size="11" fill="var(--rd-blue)" {...attrs(S.slowL)}>still air, no latent heat</text>
+    <text data-k="fastL" x="618" y="81" font-size="11" fill="var(--rd-accent)" {...attrs(S.fastL)}>moving air + latent heat</text>
+    <circle data-k="mBare" cy={yD} r="4" fill="none" stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.mBare)}></circle>
+    <circle data-k="m0" cx={xt(m.slow.zero)} cy={yT(0)} r="4" fill="none" stroke="var(--rd-blue)" stroke-width="1.4" {...attrs(S.m0)}></circle>
+    <circle data-k="mSlow" cx={xS} cy={yD} r="4" fill="none" stroke="var(--rd-blue)" stroke-width="1.6" {...attrs(S.mSlow)}></circle>
+    <circle data-k="mFast" cx={xF} cy={yD} r="4" fill="none" stroke="var(--rd-accent)" stroke-width="1.6" {...attrs(S.mFast)}></circle>
+    <circle data-k="mk" r="4.5" fill="var(--rd-accent)" stroke="var(--rd-ink)" {...attrs(S.mk)}></circle>
+  </svg>
+  <Fragment slot="caption">
+    Model, computed here: implicit one-dimensional radial conduction through the 1.377 mm D6AC wall, 2 mm of EPDM and
+    the propellant. The grain is 300 mm, with a 100 mm bore that is closed. The motor starts soaked through at −40 °C,
+    in air at 20 °C and 50% RH. The properties are those of the site's material library, constant, with perfect contact.
+    The film coefficient h includes radiation. The still-air curve (h = 8 W/m²K) has no latent heat. It gives the
+    longest time to the dew point. The moving-air curve (h = 15 W/m²K) gives the shortest time to the dew point. It adds
+    the latent heat of frost below 0 °C and of dew above it. For its mass transfer, the model takes all of h as
+    convection (Chilton–Colburn analogy). This gives more water and a shorter time than a split of h into convection and
+    radiation. The frost melts at 0 °C, and its insulation is not modelled. In the heat balance, the dew runs off and
+    does not evaporate again. Thus, after the dew point, the moving-air curve is the warm limit. The water mass counts
+    all the water collected, as if none ran off. The 30% RH times are for open air: a closed bag slows the warming,
+    which is not modelled. The model is a long cylinder: the domes, the closures and the skirts warm differently. Dew
+    point: the Magnus formula with the WMO constants. The Alduchov and Eskridge form gives the same value within 0.01 K.
+    The drawing is schematic. Values for this example only. Sources: WMO-No. 8 (2008), Annex 4.B and Chapter 10; O. A.
+    Alduchov and R. E. Eskridge (1996);
+    MIL-STD-810H (2019), Method 502.7.
+  </Fragment>
+</Explainer>

@@ -52,6 +52,9 @@ import { IPULSE, ipulse, iplCoef, iplRoots, iplTimes, iplAmp, iplReach, iplSumma
 import { DISH, dish, dshArm, dshCap, dshTurn, dshMove, dshGroove } from '../src/lib/explainers.ts';
 import { RDOWN, ringdown, rdnBack, rdnFront, rdnTrip, rdnRatio, rdnDb, rdnEcho, WPATH, wetpath, wpD, wpBubble, wpLeak, wpProofFlow, wpDryTime, wpClear, wpSlot, wpSlotBubble } from '../src/lib/explainers.ts';
 import { CHILL, chill, chlC, chlKb, chlKm, chlK, chlF, chlCross, chlSpring, chlSpacer } from '../src/lib/explainers.ts';
+import { SWEAT, sweat, swModel, swRun, swAt, swCross, swDew, swTau, swBareTime, swVap } from '../src/lib/explainers.ts';
+import { CURE, cure, cureX, cureYp, cureYt, cureAt, cureNm } from '../src/lib/explainers.ts';
+import { MELT, melt, mltA, mltY, mltSw, mltRatio, mltXs, mltXc } from '../src/lib/explainers.ts';
 import { contraction as cryoContraction, balancingSpacer as cryoSpacer, preloadShift as cryoShift } from '../src/lib/cryogenic.ts';
 import { THREADS as boltThreads, boltStiffness as boltKb, memberStiffness as boltKm } from '../src/lib/bolts.ts';
 import { MATERIALS as matList } from '../src/lib/materials.ts';
@@ -142,6 +145,9 @@ const MS = {
   ringdown: RDOWN.ms,
   wetpath: WPATH.ms,
   chill: CHILL.ms,
+  sweat: SWEAT.ms,
+  cure: CURE.ms,
+  melt: MELT.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -223,6 +229,9 @@ const FILES = {
   ringdown: 'RingDown',
   wetpath: 'WetPath',
   chill: 'ChillBolt',
+  sweat: 'ColdSweat',
+  cure: 'ThreadCure',
+  melt: 'MeltVolume',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -2490,6 +2499,107 @@ test('ring-down, wet path and chilldown: the drawing does not jump where a step 
   const e = 1e-9;
   const strip = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'stat' && k !== 'rd'));
   for (const fn of [ringdown, wetpath, chill]) {
+    for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]], [[1, 1, 1, 0], [1, 1, 1, e]]]) {
+      assert.deepEqual(strip(fn(b)), strip(fn(a)), fn.name + ' ' + JSON.stringify(b));
+    }
+  }
+});
+
+test('cold motor: the bonded case stays below the dew point for hours', () => {
+  const D = material('D6AC (AMS 6431)');
+  const E = material('EPDM insulation (aramid filled)');
+  const P = material('Composite propellant, HTPB type (illustrative)');
+  assert.deepEqual(SWEAT.steel, [D.k, D.rho, D.cp]);
+  assert.deepEqual(SWEAT.epdm, [E.k, E.rho, E.cp]);
+  assert.deepEqual(SWEAT.prop, [P.k, P.rho, P.cp]);
+  assert.ok(Math.abs(swDew() - 9.255) < 0.002, 'Magnus, WMO constants');
+  assert.ok(Math.abs(swDew(20, 0.3) - 1.882) < 0.002);
+  assert.ok(Math.abs(swTau() - 649) < 0.5, 'the page: 649 s');
+  assert.ok(Math.abs(swBareTime(0) / 60 - 11.88) < 0.01 && Math.abs(swBareTime(swDew()) / 60 - 18.59) < 0.01);
+  assert.ok(Math.abs(swVap() * SWEAT.bag * 1000 - 4.3) < 0.1, 'about 4 g in the bag');
+  const m = swModel();
+  assert.ok(Math.abs(m.slow.zero / 3600 - 4.93) < 0.02 && Math.abs(m.slow.dew / 3600 - 10.67) < 0.02);
+  assert.ok(Math.abs(m.fast.zero / 3600 - 1.15) < 0.02 && Math.abs(m.fast.dew / 3600 - 4.5) < 0.02);
+  assert.ok(Math.abs(swAt(m.slow.Ts, 3600) + 16.1) < 0.05 && Math.abs(swAt(m.slow.Tb, 3600) + 39.87) < 0.05);
+  assert.ok(Math.abs(swAt(m.fast.dep, m.fast.dew) - 0.54) < 0.01, 'water by the dew point, none runs off');
+  const sl = swRun(8, true);
+  assert.ok(swAt(sl.dep, sl.dew) > 0.7, 'still air with latent heat collects more: the 0.54 is not a band bound');
+  // the same model at dt 10 s and 100 cells (convergence)
+  const fs = swRun(8, false, 0.5, 10, 100);
+  const ff = swRun(15, true, 0.5, 10, 100);
+  for (let t = 600; t <= 12 * 3600; t += 300) {
+    assert.ok(Math.abs(swAt(m.slow.Ts, t) - swAt(fs.Ts, t)) < 0.3);
+    assert.ok(Math.abs(swAt(m.fast.Ts, t) - swAt(ff.Ts, t)) < 0.5);
+  }
+  // the semi-infinite bound with no wall: warmer than the model at 1 h
+  const K = 0.4 / Math.sqrt(Math.PI * (0.4 / (1770 * 1300)) * 3600);
+  assert.ok((8 * 20 - 40 * K) / (8 + K) > swAt(m.slow.Ts, 3600));
+  // the drier hall
+  assert.ok(Math.abs(swRun(15, true, 0.3).dew / 3600 - 2.02) < 0.02);
+  assert.ok(Math.abs(swCross(m.slow.Ts, swDew(20, 0.3)) / 3600 - 5.81) < 0.02);
+  assert.match(sweat([1, 0, 0, 0]).rd.text, /0 °C at 11\.9 min · dew point 9\.3 °C at 18\.6 min · τ = 649 s/);
+  assert.match(sweat([1, 1, 0, 0]).rd.text, /after 1 h · case −16\.1 °C · bore −39\.9 °C/);
+  assert.match(sweat([1, 1, 1, 0]).rd.text, /dew point after 4\.5 to 10\.7 h · water by then in moving air: 0\.54 kg\/m²/);
+  assert.match(sweat([1, 1, 1, 0.2]).rd.text, /0\.5 m³ of air holds about 4 g of water/);
+  assert.match(sweat([1, 1, 1, 1]).rd.text, /hall at 30% RH · dew point 1\.9 °C · still air: 5\.8 h below it/);
+  for (let u = 0; u <= 1.0001; u += 0.01) for (const q of [[u, 0, 0, 0], [1, u, 0, 0], [1, 1, u, 0], [1, 1, 1, u]]) assert.doesNotMatch(sweat(q).rd.text, /-0\.0|−0\.0|NaN/);
+});
+
+test('thread cure: data-sheet strength, NESC torques and the direct check', () => {
+  assert.ok(Math.abs(CURE.nm - 4.4482216152605 * 0.0254) < 1e-12);
+  assert.equal(cureNm(7.4), '0.84');
+  assert.equal(cureNm(CURE.hold), '0.45');
+  assert.equal(cureNm(CURE.inst + CURE.hold), '4.52');
+  assert.equal(cureNm(CURE.blind078[2]), '0.42');
+  assert.equal(cureNm(CURE.flood078[2]), '0.82');
+  for (const a of [CURE.b3, CURE.b4, CURE.b5, CURE.b7, CURE.b8, CURE.blind078, CURE.flood078]) assert.ok(a[0] <= a[2] && a[2] <= a[1] && a[3] > 0);
+  assert.ok(Math.abs(cureX(0.25) - 520) < 1e-9 && Math.abs(cureX(504) - 840) < 1e-9 && Math.abs(cureX(72) - 758.2) < 0.1);
+  assert.equal(cureYt(0), 250);
+  assert.equal(cureYt(1.25), 90);
+  assert.equal(cureYp(100), 90);
+  assert.equal(cureAt(CURE.steel, 1), 67);
+  assert.equal(cureAt(CURE.stainless, 24), 31);
+  assert.ok(cureYt(CURE.b7[1] * CURE.nm) > 90, 'the highest bar fits the axis');
+  assert.match(cure([1, 0, 0, 0]).rd.text, /078 lot limits: 3\/8-24 zinc-plated steel, 24 h, 1\.13 to 2\.82 N·m/);
+  assert.equal(cure([1, 0.4, 0, 0]).curT.text, '48 h');
+  assert.match(cure([1, 0.5, 0, 0]).rd.text, /48 h · 17 µL on bolt · mean 0\.84 N·m · 0\.45 N·m hold: 2 of 10 moved/);
+  assert.equal(cure([1, 0.65, 0, 0]).curT.text, '72 h');
+  assert.match(cure([1, 0.68, 0, 0]).rd.text, /72 h · 25 µL in nut, or 35 \+ 25 µL · means 0\.97, 0\.88 N·m · none moved/);
+  assert.match(cure([1, 1, 0.45, 0]).rd.text, /16 bolts, 0\.23 to 0\.73 N·m · most roots wet/);
+  assert.match(cure([1, 1, 0.6, 0]).rd.text, /0\.51 to 1\.02 N·m · not fully cured/);
+  assert.equal(cure([1, 1, 1, 0]).curT.text, '16 d');
+  assert.equal(cure([1, 1, 1, 0]).hold.opacity, 0.25);
+  assert.match(cure([1, 1, 1, 1]).rd.text, /hold 4\.07 \+ 0\.45 = 4\.52 N·m for 2 s/);
+  assert.equal(cure([1, 1, 1, 1]).dvAdd.width, 27.12);
+});
+
+test('melt: Furuya\'s extreme-value lines and Murakami\'s equation at the same hardness', () => {
+  assert.ok(Math.abs(mltY(781) - -Math.log(-Math.log(0.5))) < 1e-12, 'T = 2 at V0');
+  assert.ok(Math.abs(mltA('dbl', 1.9e7) - 47) < 1 && Math.abs(mltA('one', 1.9e7) - 138) < 1, 'Furuya: 47 and 138 µm at 150 kg');
+  assert.ok(Math.abs(mltA('dbl', MELT.Vs) - mltA('one', MELT.Vs)) < 1.5, 'the coupon cannot tell them apart');
+  assert.equal(Math.round(mltA('dbl', MELT.Vl)), 16);
+  assert.equal(Math.round(mltA('one', MELT.Vl)), 28);
+  const r = mltRatio(1.9e7);
+  assert.ok(r > 0.83 && r < 0.84);
+  assert.ok(Math.abs(mltSw(611, 47) / mltSw(611, 138) - (47 / 138) ** -(1 / 6)) < 1e-12);
+  assert.ok(Math.abs(mltXs(10) - MELT.strip.x0) < 1e-9 && Math.abs(mltXc(1e8) - (MELT.chart.x0 + MELT.chart.w)) < 1e-9);
+  assert.match(melt([1, 1, 0, 0]).ringAT.text, /^11 to 12 µm$/);
+  assert.match(melt([1, 1, 0, 0]).ringBT.text, /^11 to 12 µm$/);
+  assert.match(melt([1, 0.8, 0, 0]).rd.text, /almost identical/);
+  assert.match(melt([1, 1, 1, 0]).rd.text, /47 µm against 138 µm · Murakami: 16% lower/);
+  assert.match(melt([1, 1, 1, 1]).rd.text, /attachments/);
+  const end = melt([1, 1, 1, 0]);
+  assert.ok((Number(end.ringB.r) - 3) / (Number(end.ringA.r) - 3) > 2.5, 'the single-melt record is much larger');
+  for (let k = 0; k < 4; k++) for (let u = 0; u <= 1.0001; u += 0.02) {
+    const s = melt([0, 1, 2, 3].map((i) => (i < k ? 1 : i === k ? u : 0)));
+    assert.ok(s.stat.text.length + s.rd.text.length <= 105, s.rd.text);
+  }
+});
+
+test('cold motor, thread cure and melt: the drawing does not jump where a step starts', () => {
+  const e = 1e-9;
+  const strip = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'stat' && k !== 'rd'));
+  for (const fn of [sweat, cure, melt]) {
     for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]], [[1, 1, 1, 0], [1, 1, 1, e]]]) {
       assert.deepEqual(strip(fn(b)), strip(fn(a)), fn.name + ' ' + JSON.stringify(b));
     }

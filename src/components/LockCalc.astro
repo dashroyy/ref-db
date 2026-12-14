@@ -164,7 +164,7 @@ import { FEATURES } from '../lib/locking';
         notes.push(['', `The feature's running torque, ${f(run, 1)} N·m, is far below the self-loosening moment once the joint slips (${f(ramp / 1000, 1)} N·m from the ramp, ${f(est / 1000, 1)} N·m by the standard's estimate): it keeps the fastener captive, while the preload depends on the joint never slipping. Fully formed threads must engage the feature (§4.7.4).`]);
         if (!above && run === 0) notes.push(['warn', 'A prevailing-torque feature with no running torque entered: measure it at installation, and either specify torque above running torque or subtract it (§4.6.4, Table 4).']);
       }
-      if (key === 'adhesive') notes.push(['', '§4.6.3: develop and validate the installation process (cleaning, primer, cure) before use, and verify by torque tests on witness samples made alongside the hardware.']);
+      if (key === 'adhesive') notes.push(['', '§4.6.3: develop and validate the installation process (cleaning, primer, cure) before use. §4.6.4, Table 4: verify by torque tests on witness specimens of the same materials and processes, made at the same time. The NESC report (NASA/CR-2012-217760) notes that the usual witness specimens would not find inconsistent cure in blind holes.']);
       if (key === 'wire') notes.push(['', 'Wire so that tension in the wire pulls the fastener in the tightening direction (NASM 33540, SAE AS567); check by inspection after installation.']);
       say();
       chart(FQ * (fs ?? 1), cap, ramp, est, key === 'prevailing' ? run * 1000 : NaN);

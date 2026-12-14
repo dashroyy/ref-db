@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import BiotProfiles from '../../../components/BiotProfiles.astro';
+import ColdSweat from '../../../components/ColdSweat.astro';
 import ThermalCalc from '../../../components/ThermalCalc.astro';
 
 <div class="glance">
@@ -24,9 +25,10 @@ to steady state. It heats and cools in transients. Three problems occur frequent
 - **The structure is often hottest after the motor stops.** When the gas stops, the heat stored in the hot parts
   continues to move inward, because that is the only direction that it can go. This **soak-back** has its peak minutes
   after burnout. It can damage the seals, bonds and electronics that were not damaged during the burn.
-- **The outside temperature is not the inside temperature.** A thin steel case follows the weather within half an
-  hour. The propellant inside takes days. Thus a thermocouple on the case tells very little about the grain, and MEOP
-  depends on the grain.
+- **The outside temperature is not the inside temperature.** A thin steel case alone follows the weather within half
+  an hour. Bonded to a cold grain, the same wall stays cold for hours in warm air, because the grain behind it takes in
+  the heat. The propellant itself takes days. Thus a thermocouple on the case tells very little about the grain, and
+  MEOP depends on the grain.
 - **Fast heating causes gradients.** When heat arrives faster than it can spread, the surface and the core can have a
   difference of hundreds of degrees, with the related thermal stresses and strains.
 
@@ -155,6 +157,13 @@ starts at 20 °C in air at −40 °C. The tool then gives the lowest centre temp
 falls to −38 °C: approximately **39 hours** by conduction and **16 hours** by the lumped model. These values are for
 this example only.
 
+When the cold motor comes back into a warm hall, its case is the cold surface that the moist air touches. A surface
+below the dew point of the air collects water, and below 0 °C it collects frost. The animation puts the 300 mm grain
+in its case, with a 100 mm bore and 2 mm of EPDM, soaked through at −40 °C. It then moves the motor into air at 20 °C
+and 50% relative humidity. The values are for this example only.
+
+<ColdSweat />
+
 ### 3: Soak-back into a seal behind a boss
 
 A seal is behind a 20 mm steel polar boss, with 6 mm of EPDM for protection. During a 20 s burn, the hot face of the
@@ -184,6 +193,8 @@ liner is.
 - **Film coefficients** are seldom known to better than a factor of two without test data. Add radiation where it is
   important.
 - **No internal heat generation:** no reaction and no electrical heating.
+- **No moisture.** The calculator has no humidity. On a cold case, frost and dew add latent heat, and water can collect
+  at the joints, the connectors and the ports. The animation in worked example 2 shows the case against the dew point.
 
 ## On the drawing and in the specifications
 
@@ -191,6 +202,14 @@ liner is.
   different from its maximum for years.
 - **Specify the conditioning fully:** the temperature, the tolerance, the minimum soak time, and where to measure the
   temperature. Measure it on the grain or in a representative dummy, not on the case.
+- **Give the warm-up of a cold motor in the handling procedure.** Keep the motor closed in its container or bag while
+  it warms. Open the container or bag only when the case sensor reads above the hall dew point, plus a margin. Until
+  then, keep the joints, the sealing faces, the connectors and the ports closed. For condensation on the outside, the
+  case surface is the temperature that counts. The bore warms last. Keep a closure or port that opens to the bore
+  closed until the bore is also above the dew point. In the animation, the bore is still at about −20 to −5 °C when the
+  case passes the dew point (computed here). This is physics and general practice: the programme procedure governs. A
+  pressure-decay check on a case that still warms also drifts: see
+  [Pressure decay, done correctly](../../make/leak-testing/#pressure-decay-done-correctly).
 - **Put thermocouples where the peaks are** (behind the liners, at the seals and at the bondlines), and continue to
   record after burnout. The important peak can be ten minutes later.
 
@@ -203,6 +222,12 @@ liner is.
   Propulsion* 27 (1957) 49–51.
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017) (heat transfer in rocket motors).
 - NASA SP-8093, *Solid Rocket Motor Internal Insulation* (1976).
+- World Meteorological Organization, *Guide to Meteorological Instruments and Methods of Observation*, WMO-No. 8, 7th
+  ed. (2008), Part I, Chapter 4, Annex 4.B (saturation vapour pressure and dew point).
+- O. A. Alduchov & R. E. Eskridge, "Improved Magnus form approximation of saturation vapor pressure", *Journal of
+  Applied Meteorology* 35 (1996) 601–609; also NOAA/NCDC report DOE/ER/61011-T6 (OSTI 548871).
+- MIL-STD-810H, *Environmental Engineering Considerations and Laboratory Tests*, US Department of Defense (2019),
+  Method 502.7 (Low Temperature).
 
 <Aside type="note">
   This is a screening method. A real transient analysis uses temperature-dependent properties, contact resistance,

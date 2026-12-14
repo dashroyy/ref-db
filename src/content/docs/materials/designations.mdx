@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import XrefTable from '../../../components/XrefTable.astro';
+import MeltVolume from '../../../components/MeltVolume.astro';
 
 <div class="glance">
   <div><b>In one line</b>You can translate freely between naming systems. But substitute between specifications only with engineering approval.</div>
@@ -57,7 +58,8 @@ temper with different tolerances. Stock certified to one does not meet a drawing
 <Aside type="caution" title="Equivalent is not identical">
   Cross-reference tables give the nearest grades. Composition ranges, permitted impurities, melt practice, test
   requirements and acceptance criteria are different between systems. Never substitute across a row on a flight part or
-  a safety-significant part without engineering approval and a materials review.
+  a safety-significant part without engineering approval and a materials review. The melt can change the fatigue
+  strength of a high-strength steel. See [Same row, different melt](#same-row-different-melt).
 </Aside>
 
 <Aside type="tip" title="Which one goes on the drawing?">
@@ -65,6 +67,28 @@ temper with different tolerances. Stock certified to one does not meet a drawing
   `EN AW-6082-T6 TO BS EN 755-2`. Add the UNS or AMS reference only where the supply chain really needs it. Old BS names
   (HE30, 817M40, 304S11) are for reading old drawings, not for writing new drawings.
 </Aside>
+
+## Same row, different melt
+
+Two specifications for one alloy can have the same nominal composition, but a different melt. For 4340, AMS 6414 is
+vacuum consumable electrode remelted (VAR) and premium aircraft quality. AMS 6415 is aircraft quality, and suppliers
+list it as air melt. SAE AMS 2300 and AMS 2301 give the magnetic particle inspection procedure for the cleanliness of
+premium aircraft-quality and aircraft-quality steel. Check which one the specification invokes.
+
+In a high-strength steel, the melt can change the fatigue strength. Above about HV 400, the size and place of the
+largest inclusion in the stressed metal, with the hardness, set the fatigue strength (Murakami). Above about 1200 MPa
+tensile strength, fatigue cracks can start inside the metal, at an inclusion (Furuya). A larger stressed volume is more
+likely to hold a large inclusion. In Furuya's tests, small coupons showed two melts as almost equal, but larger
+specimens did not.
+
+<MeltVolume />
+
+The animation uses Furuya's tests on the Cr-Mo steel JIS SCM440 at about HV 610. Both heats were melted under vacuum, so
+the animation does not show an air-melted steel. It shows the trend, not values for 4340 or D6AC. For motor cases, NASA
+SP-8025 states that NDT does not generally find flaws from material inhomogeneity. It states that material and process
+evaluation must control these flaws. For a fatigue-critical part in high-strength steel, the melt and the cleanliness
+class go in the callout. A melt requirement is one reason to give the AMS specification in the callout (see the tip
+above). See [Material specifications](../specification/).
 
 ## BS aerospace L-series register
 
@@ -116,3 +140,14 @@ certified to one does not always meet a drawing that gives the other.
 - BS EN 573 (aluminium designations and composition), BS EN 515 (aluminium tempers).
 - BS EN 10027-1 and -2 (steel names and numbers), BS EN 10088 (stainless steels).
 - SAE/ASTM, *Metals and Alloys in the Unified Numbering System* (UNS).
+- SAE AMS 6414 (4340 bars, forgings, mechanical tubing and forging stock, vacuum consumable electrode remelted) and
+  AMS 6415 (the same alloy and forms, aircraft quality). SAE AMS 2300 and AMS 2301 (steel cleanliness, premium
+  aircraft-quality and aircraft-quality magnetic particle inspection procedure).
+- Y. Murakami, "Inclusion rating by statistics of extreme values and its application to fatigue strength prediction
+  and quality control of materials", *Journal of Research of the National Institute of Standards and Technology*
+  99(4) (1994) 345–351.
+- Y. Furuya, "Gigacycle fatigue properties of double-melted SCM440 steel and size effects", *ISIJ International* 54(6)
+  (2014) 1436–1442.
+- ASTM E2283, *Standard Practice for Extreme Value Analysis of Nonmetallic Inclusions in Steel and Other
+  Microstructural Features*.
+- NASA SP-8025, *Solid Rocket Motor Metal Cases*, NASA Space Vehicle Design Criteria (1970).
