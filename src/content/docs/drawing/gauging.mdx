@@ -12,6 +12,7 @@ import TaylorGauges from '../../../components/TaylorGauges.astro';
 import GaugeCalc from '../../../components/GaugeCalc.astro';
 import TaylorPrinciple from '../../../components/TaylorPrinciple.astro';
 import GuardDecision from '../../../components/GuardDecision.astro';
+import ChuckLobes from '../../../components/ChuckLobes.astro';
 
 <div class="glance">
   <div><b>In one line</b>Each measurement has an uncertainty. Know how large it is, compare it with the tolerance, and agree before you measure who carries the risk at the limits.</div>
@@ -75,8 +76,9 @@ before it is measured. The temperature helper under the budget in the calculator
 temperature row.
 
 **Other usual sources:** the calibration of the reference, the repeatability of the instrument, the resolution, the
-alignment and centring of the gauge in the feature, the form error of the part (a two-point gauge in an oval bore gives
-a different result in each direction), and the operator.
+alignment and centring of the gauge in the feature, the form error of the part, and the operator. A two-point gauge in
+an oval bore gives a different result in each direction. In a bore with three lobes, it gives almost the same result in
+every direction.
 
 ## Decision rules and guard bands
 
@@ -168,7 +170,7 @@ position tolerance, as the [Datums & position](../datums-and-position/) calculat
 
 | Feature | Usual method | What to watch |
 | --- | --- | --- |
-| Seal bores and spigots | Two-point or three-point bore gauge set on a ring, or CMM | Temperature; form error (oval, taper) on thin walls; measure at several heights and angles |
+| Seal bores and spigots | Two-point or three-point bore gauge set on a ring, or CMM | Temperature; form error (oval, taper) on thin walls; measure at several heights and angles. Two-point readings do not find three lobes: use a three-point gauge, a roundness instrument or a CMM with enough points |
 | O-ring groove depth and width | Groove gauge, CMM, or a cast replica | The squeeze depends on the depth: see [O-ring design](../../seals/o-ring-design/) |
 | Case wall thickness | Ultrasonic thickness gauge; mechanical gauge at open ends | Velocity calibration on the same material; coatings; minimum thickness of the probe |
 | Threads | GO and NOGO thread plug and ring gauges (ISO 1502, ASME B1.2) | A thread gauge checks function, not the pitch diameter directly |
@@ -184,6 +186,14 @@ position tolerance, as the [Datums & position](../datums-and-position/) calculat
 on a bench, and round when it is pressurised. Measure on a defined support, or measure the circumference (pi tape) and
 the form separately. The drawing must say in which condition the part is measured (ISO 10579, the "free state" notes of
 ASME Y14.5).
+
+**A part clamped in a chuck springs back.** The bore of a thin ring turned in a three-jaw chuck is round while the ring
+is clamped. When the jaws open, the bore springs into three lobes. A two-point gauge cannot see them, because the width
+is almost the same in every direction. Measure the form of a thin turned part after it is unclamped, on a roundness
+instrument or a CMM with enough points. A three-point gauge is a quick check for three lobes, but it does not find an
+oval.
+
+<ChuckLobes />
 
 **Ultrasonic thickness** is the time of flight multiplied by the sound velocity, divided by two. An error of 1% in the
 velocity is an error of 1% in the thickness. Calibrate the gauge on a step block of the same material and heat
@@ -225,7 +235,10 @@ at most 20% of the tolerance) are **for this example only**. Push **Load worked 
    150.0032 to 150.0095 mm when new and is scrapped at 150.000 mm. The NOGO plug is 150.0567 to 150.0630 mm. All
    gauges in tolerance accept 150.0095 to 150.0567 mm: **75% of the tolerance**. The bore gauge with guard bands keeps
    83%, and it gives the numbers for SPC. Thus the plugs are a quick check at the machine, and the bore gauge gives the
-   acceptance.
+   acceptance of the local size. After the part is unclamped, the GO plug or a CMM fit of the largest inscribed cylinder
+   still checks the envelope Ⓔ. A bore with three lobes can read in tolerance at every angle on a two-point gauge and
+   not take the GO plug ([Measuring motor hardware](#measuring-motor-hardware)). A GO plug used while the part is
+   clamped does not find the lobes.
 6. **The case wall.** The minimum wall of the [case](../../motor/case-sizing/#worked-example) is 1.377 mm. An
    ultrasonic gauge with a velocity error of 1% gives an error of 0.014 mm. Against a minimum wall, this is a large
    uncertainty. Calibrate the gauge on a step block of D6AC in the same heat-treated condition, and include the
@@ -267,6 +280,15 @@ at most 20% of the tolerance) are **for this example only**. Push **Load worked 
   Plain External Diameters for Use as Master Discs or Cylindrical Plug Gages*.
 - ASME Y14.43, *Dimensioning and Tolerancing Principles for Gages and Fixtures*.
 - ISO 1502 and ASME B1.2 (thread gauges); ISO 10579 (non-rigid parts).
+- Mitutoyo, *Roundtest RA-10* brochure (E15019(2)), on odd-number lobing and micrometers
+  ([PDF](https://www.mitutoyo.com.br/download/02folhetos/03%20Forma/E15019_2_RA-10.pdf)).
+- G. Schuetz, "Determining out-of-roundness at the point of manufacture", Modern Machine Shop, 2022, on odd lobes from
+  three-jaw chucks and the V-block check
+  ([article](https://www.mmsonline.com/articles/determining-out-of-roundness-at-the-point-of-manufacture)).
+- ISO 12181-1 and -2, *Roundness* (the specification operator has no defaults).
+- A. Görög and I. Görögová, "Research of the influence of clamping forces on the roundness deviations of the pipes
+  turned surface", Research Papers MTF STU 26(42), 2018, on clamp force and segment jaws
+  ([PDF](https://www.mtf.stuba.sk/buxus/docs/doc/casopis_Vedecke_prace/42/8_Gorog_Gorogova.pdf)).
 
 <Aside type="note">
   This is guidance on method from general practice, with typical values. The decision rules, TUR and %GRR limits and

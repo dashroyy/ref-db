@@ -11,6 +11,7 @@ import SurfaceProfile from '../../../components/SurfaceProfile.astro';
 import SurfaceSymbol from '../../../components/SurfaceSymbol.astro';
 import SurfaceCalc from '../../../components/SurfaceCalc.astro';
 import SealLay from '../../../components/SealLay.astro';
+import GrindBurn from '../../../components/GrindBurn.astro';
 
 <div class="glance">
   <div><b>In one line</b>Specify the finish that the function needs, with a parameter that describes that function. Then make sure that the drawing tells the inspector how to measure it and how to accept it.</div>
@@ -168,11 +169,24 @@ wear in the first hours of operation, and the clearance increases. See [Fits & l
 ### Fatigue-critical fillets
 
 Fatigue cracks usually start at the surface. Machining marks are small notches. The surface factor of Marin
-([Fatigue](../../fundamentals/fatigue/)) decreases from approximately 0.86 for a ground surface to 0.68 for a machined
-surface on a 1280 MPa steel. The stronger the steel, the larger the effect. Put the lay along the principal stress, so
-that the marks are not across the load. Shot peening adds compressive residual stress
-([Residual stress](../../materials/residual-stress/)), but it also makes the surface rougher. Peen after the last
-machining operation.
+([Fatigue](../../fundamentals/fatigue/)) decreases from approximately 0.86 for a ground surface with no grinding burn to
+0.68 for a machined surface on a 1280 MPa steel. The stronger the steel, the larger the effect. Put the lay along the
+principal stress, so that the marks are not across the load. Shot peening adds compressive residual stress ([Residual
+stress](../../materials/residual-stress/)), but it also makes the surface rougher. Peen after the last machining
+operation.
+
+Grinding gives that benefit only when it is gentle. An abusive pass on hardened steel can burn the surface: a hard,
+brittle skin, a soft layer below it, and tension. The finish and the size are the same as for a good grind, so a finish
+check and a size check cannot find it.
+
+<GrindBurn />
+
+On a ground fatigue-critical surface of high-strength steel, specify low-stress grinding to SAE AMS 2453 and a temper
+etch inspection (MIL-STD-867D or SAE AMS 2649). MIL-STD-866C also gives low-stress grinding limits for these steels, but
+it is inactive for new design. Do the etch before plating or peening, because these hide the burn. NASA-STD-6016C says
+that low-stress practice, such as SAE AMS 2453, should be used. For mission-critical spaceflight parts, it also requires
+a check for machining damage when the steel has very low toughness and the part is fatigue driven or has low margins.
+The check is an examination of production parts, such as a nital etch, or metallography of sample parts.
 
 ### Bonded and insulated surfaces
 
@@ -248,8 +262,9 @@ example only**. Push **Load worked example** to apply it.
 4. **The actuator bracket fillet.** The 4340 bracket of the
    [Fatigue page](../../fundamentals/fatigue/#worked-example-an-actuator-bracket) lasts 4.0 service lives as machined.
    If the fillet is ground to Ra 0.4 µm, the surface factor increases from 0.68 to 0.86, and the life increases to
-   **8.5 service lives**. The callout is "MRR ground · Ra 0.4 · lay =", with the lay along the bracket, parallel to the
-   bending stress.
+   **8.5 service lives**. This is true only for a gentle grind with no burn: with the Metcut endurance loss, a burned
+   fillet with the same Ra would last fewer lives than the machined fillet. The callout is
+   "MRR ground · Ra 0.4 · lay =", with the lay along the bracket, parallel to the bending stress, and a note for low-stress grinding and a temper etch.
 5. **The aluminium ring on the steel attach ring.** This is the ⌀310 H7/s6 fit of the
    [Fits page](../fits-and-limits/#worked-example-four-fits-on-the-motor), with an interference of 118–202 µm at 20 °C.
    The two parts are turned to Ra 1.6 µm, which gives Rz of approximately 6.3 µm. On assembly, **10 µm** of the
@@ -281,7 +296,7 @@ example only**. Push **Load worked example** to apply it.
 - **The process** only where the function needs it, for example "ground" on a fatigue-critical fillet, or a reference
   to the surface preparation specification for a bond.
 - **Notes for defects that Ra cannot see:** "no radial scratches in the seal path", "no tool marks across the
-  fillet".
+  fillet", and on ground high-strength steel, low-stress grinding and a temper etch inspection.
 - **The order of operations** where it is important: finish before plating or after it, and peen after the last
   machining.
 
@@ -295,6 +310,21 @@ example only**. Push **Load worked example** to apply it.
 - ISO 25178-2, *Surface texture: Areal — Terms, definitions and surface texture parameters*.
 - ASME B46.1, *Surface Texture (Surface Roughness, Waviness, and Lay)*; ASME Y14.36, *Surface Texture Symbols*.
 - DIN 7190-1, *Interference fits — Calculation and design rules* (smoothing loss).
+- W. P. Koster et al. (Metcut Research Associates), *Surface integrity of machined structural components*,
+  AFML-TR-70-11, 1970 ([archive.org](https://archive.org/details/DTIC_AD0870146)); M. Field, "Surface integrity: a new
+  requirement for improving reliability of aerospace hardware", 18th SAMPE Symposium, 1973
+  ([PDF](https://www.shotpeener.com/library/pdf/1973011.pdf)).
+- W. P. Koster et al. (Metcut), *Manufacturing methods for surface integrity of machined structural components*,
+  AFML-TR-71-258, 1972 ([archive.org](https://archive.org/details/DTIC_AD0893765)); M. Field, J. F. Kahles and
+  J. T. Cammett, "A review of measuring methods for surface integrity", *Annals of the CIRP* 21/2, 1972
+  ([PDF](https://www.shotpeener.com/library/pdf/1972000.pdf)).
+- NASA-STD-6016C, *Standard materials and processes requirements for spacecraft*, 4.2.2.2.1
+  ([PDF](https://standards.nasa.gov/sites/default/files/standards/NASA/C-w/Change-1/1/2023-11-15-NASA-STD-6016C-w-Chg-1-Final_0.pdf)).
+- MIL-STD-866C, *Grinding of chrome plated steel and steel parts heat treated to 180,000 psi or over*
+  ([everyspec](https://everyspec.com/MIL-STD/MIL-STD-0800-0899/MIL-STD-866C_11536/)); SAE AMS 2453, low-stress grinding.
+- MIL-STD-867D, *Temper etch inspection*
+  ([everyspec](https://everyspec.com/MIL-STD/MIL-STD-0800-0899/MIL-STD-867D_56400/)); SAE AMS 2649, etch inspection of
+  high strength steel parts.
 - Parker Hannifin, *O-Ring Handbook* (ORD 5700) (seal surface finish).
 - D. J. Whitehouse, *Handbook of Surface and Nanometrology*, 2nd ed., CRC Press (2011).
 

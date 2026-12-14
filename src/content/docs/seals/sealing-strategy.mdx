@@ -7,6 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
+import BarrierVent from '../../../components/BarrierVent.astro';
 import SealArrangements from '../../../components/SealArrangements.astro';
 import SealCalc from '../../../components/SealCalc.astro';
 import SealDirection from '../../../components/SealDirection.astro';
@@ -36,7 +37,8 @@ how the joint keeps them working.
 | Spring-energised PTFE | A metal spring inside a PTFE or filled-polymer jacket pushes the lips onto the surfaces | Wide temperature range, aggressive fluids, dynamic duty, low friction | Needs a fine finish and a split or open groove to install; little elastic recovery after a gap opens |
 | Metal seals: C, E, metal O-rings, crush gaskets | Elastic or plastic metal contact under a high seating load | High temperature, long storage, aggressive fluids | High bolt load, very fine finish, little springback, usually used one time only |
 | Port seals: O-ring bosses, bonded washers | An O-ring under the shoulder of a fitting | Transducer and test ports, plugs | The plug is part of the seal count |
-| Thermal barriers and fillers: putty, RTV, fibre rope | Fill the joint gap in front of the seal | Keep hot gas and particles away from the elastomer | Not pressure seals alone; can trap gas or make a channel for it |
+| Joint fillers: putty, RTV | Fill the joint gap in front of the seal | Keep particles and hot gas away from the elastomer | Not pressure seals. A fill that holds the pressure and then gives way at one place makes a hot jet on one spot of the O-ring |
+| Thermal barriers: porous fibre rope, insulation J-leg | A rope lets the gas through all round and cools it; a J-leg closes all round under pressure | Keep hot gas away from the elastomer | Not pressure seals. Behind a J-leg the O-ring gets no pressure, so the joint must open very little |
 | Thread sealants: tapered pipe threads, anaerobics | Fill the thread clearance | Low-pressure fittings | Do not use as the only seal in a critical pressure path |
 
 <SealArrangements />
@@ -89,7 +91,7 @@ After Challenger, the redesigned field joint of the Shuttle booster added:
 - an insulation flap that the pressure closes against the joint;
 - heaters to keep the seals warm.
 
-Later, the nozzle joints also got a carbon-fibre rope thermal barrier in front of the O-rings.
+Later, nozzle joints 2 and 5 also got a carbon-fibre rope thermal barrier in front of the O-rings, in place of RTV.
 
 ## Keeping the gland closed
 
@@ -108,8 +110,17 @@ $$
 - **The spigot can help.** If the mating part grows with the case, the gap stays closed.
 - **Temperature has a large effect.** A cold elastomer recovers slowly and shrinks. Keep the seals in their qualified
   range, with heaters or insulation if necessary ([Transient thermal](../../motor/transient-thermal/)).
-- **Keep hot gas away from the seal.** Insulation, joint fillers and thermal barriers stop gas and particles before
-  they get to the O-ring. The O-ring then only has to hold pressure.
+- **Keep hot gas jets away from the seal.** The Shuttle booster used two types of barrier in front of the O-ring. A
+  J-leg closed all round under pressure, in a joint stiff enough that the O-ring does not need pressure to seal. A
+  porous carbon-fibre rope let the pressure through all round, and cooled and spread the gas. A fill that holds the
+  pressure and then gives way at one place can make a hot jet on one spot of the O-ring.
+
+<BarrierVent />
+
+The J-leg and the rope are what the Shuttle booster programme did, not a standard. NASA practice PD-ED-1257 says that
+the post-1986 joint designs suit large segmented motors with pinned joints, but not all motors. The Shuttle programme
+tested its barriers in joints like the flight joint, with flaws cut in them, and measured the temperature behind them.
+NASA lesson 0176 asks for test joints that are as near to the flight joint as possible.
 
 ## Leak-check ports
 
@@ -164,7 +175,7 @@ MEOP is 10 MPa, and the closure spigot grows by approximately 0.02 mm.
   [viscoelastic](../../fundamentals/viscoelasticity/) question.
 - **Simplified pressure-decay physics:** ideal gas and constant volume. Helium permeation through elastomers sets a
   limit on very sensitive helium tests.
-- **No model of erosion and hot-gas flow** through a gap. Keep the gas away from the seals.
+- **No model of erosion and hot-gas flow** through a gap. Keep hot gas jets away from the seals.
 
 ## On the drawing
 
@@ -176,7 +187,22 @@ MEOP is 10 MPa, and the closure spigot grows by approximately 0.02 mm.
 
 ## References and further reading
 
-- *Report of the Presidential Commission on the Space Shuttle Challenger Accident* (Rogers Commission), 1986.
+- *Report of the Presidential Commission on the Space Shuttle Challenger Accident* (Rogers Commission), 1986, Vol. 1
+  ([Ch. 4](https://www.nasa.gov/history/rogersrep/v1ch4.htm), [Ch. 6](https://www.nasa.gov/history/rogersrep/v1ch6.htm)).
+- NASA Lessons Learned 0176, *Solid Rocket Motor (SRM) Field Joints and Configuration*, 1992
+  ([LLIS](https://llis.nasa.gov/lesson/176)).
+- B. M. Steinetz and P. H. Dunlap, *Development of thermal barriers for solid rocket motor nozzle joints*,
+  NASA/TM-1999-209278 ([NTRS](https://ntrs.nasa.gov/citations/19990064094)).
+- NASA Glenn, braided carbon fibre thermal barrier, 2002 R&D 100 entry, with the full-scale test of November 2001
+  ([NTRS](https://ntrs.nasa.gov/citations/20020046979)).
+- D. R. Moore and W. J. Phelps, *Reusable Solid Rocket Motor: Accomplishments, Lessons, and a Culture of Success*, 2011
+  ([NTRS](https://ntrs.nasa.gov/citations/20120001536)).
+- K. U. Albrechtsen et al. (ATK Thiokol), *RSRM Nozzle-to-Case Joint J-leg Development*, AIAA 2003-5102
+  ([NTRS](https://ntrs.nasa.gov/citations/20030065938)).
+- J. L. Clayton (NASA MSFC), *Thermal analysis of a carbon fiber rope barrier for use in the Reusable Solid Rocket
+  Motor nozzle joint-2*, 2002 ([NTRS](https://ntrs.nasa.gov/citations/20030000754)).
+- NASA Preferred Reliability Practice PD-ED-1257, *Solid Rocket Motor Joint Reliability*
+  ([PDF](https://extapps.ksc.nasa.gov/Reliability/Documents/Preferred_Practices/1257.pdf)).
 - Parker Hannifin, *O-Ring Handbook* (ORD 5700).
 - ISO 3601 (fluid power O-rings: dimensions, quality, housing design).
 - SAE AS5202 (internal straight-thread port ends, O-ring boss ports).

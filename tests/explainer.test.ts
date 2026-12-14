@@ -47,6 +47,7 @@ import { fretHertz, fretStick, fretDelta, fretLoop, fretShear, fretWidth } from 
 import { PINS, pins, pinK, pinYield, pinEnd, pinGaps, pinLoads, pinFirstYield, pinPeak } from '../src/lib/explainers.ts';
 import { ANOD, anod, anodDebit, anodFaces } from '../src/lib/explainers.ts';
 import { CREV, crev, crevO2, crevPH, crevInit } from '../src/lib/explainers.ts';
+import { VENT, vent, ventFactor, ventGap, ventPlot, GRIND, grind, grindT, grindAbove, grindLoss, grindStress, LOBE, lobe, lobeK, lobeW, lobeForm, lobeRange, lobeTwo, lobeThree } from '../src/lib/explainers.ts';
 import { column, section, secantLoadAt } from '../src/lib/handcalc.ts';
 import { isoFit } from '../src/lib/fits.ts';
 import { metricThread } from '../src/lib/bolts.ts';
@@ -123,6 +124,9 @@ const MS = {
   pins: PINS.ms,
   anod: ANOD.ms,
   crev: CREV.ms,
+  vent: VENT.ms,
+  grind: GRIND.ms,
+  lobe: LOBE.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -195,6 +199,9 @@ const FILES = {
   pins: 'PinShare',
   anod: 'AnodiseFatigue',
   crev: 'CreviceCell',
+  vent: 'BarrierVent',
+  grind: 'GrindBurn',
+  lobe: 'ChuckLobes',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -2200,4 +2207,96 @@ test('crevice: the tight gap reaches the critical pH of 316 after its oxygen is 
   assert.equal(s4.seal.opacity, 1);
   assert.equal(s4.active.opacity, 0);
   assert.equal(s4.ksc.opacity, 1);
+});
+
+test('joint barrier: the putty holds the pressure, one blowhole focuses the gas, a rope vents all round', () => {
+  // Rogers Commission Vol. 1 Ch. 4: 0.029 in opening complete at 600 ms, ideally 100 to 200 ms, 530 ms putty delay
+  assert.equal(VENT.gap, 0.74);
+  assert.equal(VENT.delay, 530);
+  assert.deepEqual(VENT.ideal, [100, 200]);
+  assert.ok(Math.abs(ventGap(600) - 0.74) < 1e-9);
+  // πD ÷ 2.03 mm (the 0.08 in jet of the NASA Glenn requirement)
+  assert.ok(Math.abs(ventFactor(0.3) - 464.3) < 0.1);
+  assert.ok(Math.abs(ventFactor(3.7) - 5726) < 1);
+  // the putty curve stays at zero until the delay
+  assert.equal(ventPlot.putty(529), 0);
+  assert.ok(ventPlot.putty(700) > 5);
+  const s1 = vent([1, 0, 0, 0]);
+  assert.match(s1.rd.text, /t = 600 ms · gap 0\.74 mm · pressure at the ring 6\.2 MPa/);
+  assert.ok(num(s1.oring.cx) > VENT.oring.x);
+  const s2 = vent([1, 1, 0, 0]);
+  assert.match(s2.rd.text, /530 ms: the putty still holds the pressure/);
+  assert.equal(num(s2.oring.cx), VENT.oring.x);
+  assert.equal(num(s2.segC['fill-opacity']), 0);
+  const s3 = vent([1, 1, 1, 0]);
+  assert.match(s3.rd.text, /×460 per mm here, ×5700 on a 3\.7 m case/);
+  assert.equal(s3.erode.opacity, 1);
+  assert.equal(s3.stripG.opacity, 1);
+  const s4 = vent([1, 1, 1, 1]);
+  assert.match(s4.rd.text, /J-leg: the pressure closes it all round/);
+  assert.equal(s4.putty.opacity, 0);
+  assert.equal(s4.ropeG.opacity, 1);
+  assert.equal(s4.jleg.opacity, 1);
+  assert.equal(num(s4.upper.y), VENT.top);
+});
+
+test('grinding burn: a few milliseconds above austenite, the same finish, 39 % less endurance', () => {
+  // Metcut (AFML-TR-70-11, Field 1973): 102, 70, 62 and 92 ksi for 4340 at 50 HRC
+  assert.deepEqual(GRIND.end, { gentle: 703, conv: 483, abusive: 427, peened: 634 });
+  assert.equal(Math.round(100 * grindLoss()), 39);
+  assert.ok(GRIND.end.peened < GRIND.end.gentle && GRIND.end.peened > GRIND.end.abusive);
+  // the thermal sketch: 900 °C at the end of the 16 ms contact, about 2.9 ms above 820 °C, about 380 °C one contact later
+  assert.equal(grindT(16), 900);
+  assert.equal(GRIND.Taus, 820);
+  assert.ok(Math.abs(grindAbove(GRIND.Taus) - 2.92) < 0.05);
+  assert.ok(Math.abs(grindT(32) - 385) < 2);
+  assert.equal(grindStress(0.013, true), 690);
+  assert.equal(grindStress(0, false), -190);
+  // the finishes are about the same
+  assert.ok(Math.abs(GRIND.ra.abusive - GRIND.ra.gentle) <= 0.3);
+  const s1 = grind([1, 0, 0, 0]);
+  assert.match(s1.rd.text, /under the wheel for 16 ms/);
+  assert.equal(s1.wheel.opacity, 0);
+  const s2 = grind([1, 1, 0, 0]);
+  assert.match(s2.rd.text, /60 HRC skin, 46 HRC below it, up to \+690 MPa/);
+  const s3 = grind([1, 1, 1, 0]);
+  assert.match(s3.rd.text, /703 → 427 MPa, 39 % less/);
+  assert.equal(s3.etchG.opacity, 0);
+  assert.equal(s3.faceG.opacity, 1);
+  const s4 = grind([1, 1, 1, 1]);
+  assert.match(s4.rd.text, /shot peened: 634 MPa/);
+  assert.equal(s4.etchG.opacity, 1);
+  assert.equal(s4.crack.opacity, 0);
+});
+
+test('chuck lobing: three lobes after release, a two-point gauge hardly sees them, a three-point gauge does', () => {
+  // the Fourier method gives Roark's two-load value: the load-line diameter change 0.1488 PR^3/EI
+  const K = lobeK(1000);
+  const d2 = -(lobeW(LOBE.jaw0, 1000, 2) * 2);
+  assert.ok(Math.abs(d2 / K - 0.1488) < 0.0005);
+  assert.ok(Math.abs(K - 1.4445) < 0.0005);
+  const f = lobeForm();
+  assert.equal(Math.round(f.rIn), 23);
+  assert.equal(Math.round(f.rOut), 21);
+  assert.ok(Math.abs(f.oor - 43.6) < 0.1);
+  assert.equal(f.plug.toFixed(3), '149.991');
+  assert.ok(f.plug < LOBE.plug, 'the GO plug does not enter');
+  // the bore is largest at the jaws
+  assert.ok(Math.abs(lobeThree(0) - Math.max(lobeThree(0), lobeThree(60))) < 1e-12);
+  const two = lobeRange((a) => lobeTwo(a));
+  const three = lobeRange((a) => lobeThree(a));
+  assert.ok(two.range < LOBE.U, 'the two-point change is inside the gauge uncertainty');
+  assert.ok(Math.abs(three.range - 87.2) < 0.2);
+  assert.ok(Math.abs(lobeForm(LOBE.light).oor - 5.2) < 0.05);
+  assert.ok(Math.abs(lobeForm(LOBE.P / 2, 6).oor - 2.3) < 0.05);
+  const s1 = lobe([1, 0, 0, 0]);
+  assert.match(s1.rd.text, /in 23 µm at a jaw, out 21 µm between/);
+  const s2 = lobe([1, 1, 0, 0]);
+  assert.match(s2.rd.text, /⌀150\.031 in every direction/);
+  const s3 = lobe([1, 1, 1, 0]);
+  assert.match(s3.rd.text, /two-point: 150\.032 ± 2\.3 µm · three-point: 87 µm/);
+  const s4 = lobe([1, 1, 1, 1]);
+  assert.match(s4.rd.text, /light clamp, 120 N: 5\.2 µm/);
+  assert.equal(s4.callG.opacity, 1);
+  assert.equal(s4.barsG.opacity, 1);
 });

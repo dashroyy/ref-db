@@ -71,7 +71,7 @@ $$
 
 | Factor | Corrects for | Typical effect |
 | --- | --- | --- |
-| $k_a$ surface | Roughness: cracks start at the surface | Machined 1280 MPa steel 0.68; ground 0.86; as-forged 0.22 |
+| $k_a$ surface | Roughness: cracks start at the surface | Machined 1280 MPa steel 0.68; ground with no burn 0.86; as-forged 0.22 |
 | $k_b$ size | A larger section has more surface and more inclusions where cracks can start | 0.88 at 25 mm in bending; 1 in axial loading |
 | $k_c$ loading | Axial loading has no gradient to slow an early crack | 1 bending, 0.85 axial |
 | $k_d$ temperature | Strength loss and oxidation when hot | 1 at room temperature |
@@ -171,9 +171,10 @@ amplitude on a 50 MPa mean, 5 million cycles), handling (zero to 500 MPa, thus 2
    life of your programme.
 
 This example has two lessons. First, the 2,000 handling cycles cause **84%** of the damage, and the 5 million vibration
-cycles cause no damage. Second, if you **grind the fillet**, $k_a$ increases to 0.86 and $S_e$ to 394 MPa. The firing
-loads are then below the endurance limit, and the life increases to **8.5 service lives**. This is 2.1 times longer,
-only from the surface.
+cycles cause no damage. Second, if you **grind the fillet** gently, with no burn, $k_a$ increases to 0.86 and $S_e$ to
+394 MPa. The firing loads are then below the endurance limit, and the life increases to **8.5 service lives**. This is
+2.1 times longer, only from the surface. A burned grind can lose more than it gains ([Surface
+finish](../../drawing/surface-finish/#fatigue-critical-fillets)).
 
 For a different case, try 7075-T6 with all stresses divided by three (an aluminium bracket would be sized for lower
 stresses). There is no endurance limit, so the 5 million vibration cycles now cause approximately a quarter of the

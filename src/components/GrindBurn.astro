@@ -1,0 +1,178 @@
+---
+// Animation: a section through a ground surface of hardened 4340 steel. An abusive grinding pass heats a thin layer for
+// milliseconds: the surface is hardened again in patches, the layer below is over-tempered and soft, and the layer is
+// left in tension. The finish is the same as a gentle grind, but the endurance limit is much lower (Metcut data). A nital
+// etch shows the burn; shot peening gets back most of the loss.
+// State: grind() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { GRIND, grind, grindAbove, grindLoss, grindPlot, attrs } from '../lib/explainers';
+
+const S = grind([1, 1, 1, 1]);
+const { x0, x1, burn, ys, bot, s, wR, xp, patches, face, chart, bars, end, hrc, ra } = GRIND;
+const { x: gx, tY, sY } = grindPlot;
+const above = grindAbove(GRIND.Taus).toFixed(1);
+const loss = Math.round(100 * grindLoss());
+const steps = [
+  {
+    ms: GRIND.ms[0],
+    html: `<b>One pass takes milliseconds.</b> For this example, the part is AISI 4340 at 50 HRC, as in the Metcut tests for the US Air Force (Koster et al., 1970). In the abusive pass, the wheel cut ${GRIND.cut} µm in each pass, with no coolant. For illustration only, with an assumed 200 mm wheel: each grain crosses the arc of contact in about 0.1 ms, and a point of the surface is under the wheel for about ${GRIND.tc} ms. The heat goes only a fraction of a millimetre deep. A simple heat model gives about ${GRIND.Tmax} °C at the surface, above ${GRIND.Taus} °C for only about ${above} ms.`,
+  },
+  {
+    ms: GRIND.ms[1],
+    html: `<b>A hard skin, a soft layer, and tension.</b> Steel turns to austenite at about 820 to 930 °C. The cold metal below quenches the hot skin, so patches of martensite form again: about ${GRIND.white} µm deep at about ${hrc.white} HRC. Below them, a layer about ${GRIND.soft / 1000} mm deep is over-tempered to about ${hrc.soft} HRC. The layer is left in tension, up to about +${GRIND.resid.peak} MPa just below the surface. The gentle grind (a softer wheel, cuts of 5 µm at the end, oil) left no change in the microstructure and a compression of about −170 to −210 MPa.`,
+  },
+  {
+    ms: GRIND.ms[2],
+    html: `<b>The same finish, much less fatigue strength.</b> The three surfaces had about Ra ${ra.gentle} µm (gentle), ${ra.conv} µm (conventional) and ${ra.abusive} µm (abusive). In reversed bending at 10<sup>7</sup> cycles, the endurance limit fell from ${end.gentle} MPa for the gentle grind to ${end.conv} MPa for the conventional grind and ${end.abusive} MPa for the abusive grind: ${loss} % less. A finish check and a size check cannot find this. For illustration only: on the 4340 bracket of the Fatigue page, a burned ground fillet would last fewer service lives than the machined fillet, not more.`,
+  },
+  {
+    ms: GRIND.ms[3],
+    html: `<b>Grind gently, etch, then peen.</b> SAE AMS 2453 gives low-stress grinding for steel parts at 180 ksi and above. MIL-STD-866C, now inactive for new design, gives limits for man-rated flight parts. For surface and cylindrical grinding of bare steel, the down feed is 0.025 mm (rough) and 0.013 mm (finish) at most, with coolant across the full width of the wheel. A nital etch to MIL-STD-867D or AMS 2649 shows the burn. Re-hardened areas are light grey to white with a dark border, and over-tempered areas are darker. MIL-STD-867D rejects both. It puts an embrittlement relief bake and a magnetic particle inspection after the etch. A new temper does not cure a burn. In another Metcut series, on a different heat, burned parts that were tempered again had an endurance limit of about 510 MPa, against about 760 MPa for a gentle grind. In the Metcut tests, shot peening after the abusive grind increased the endurance limit to ${end.peened} MPa. This gets back most of the loss, but not all.`,
+  },
+];
+const tTicks = [0, 16, 32, 48];
+const TTicks = [0, 200, 400, 600, 800, 1000];
+const zTicks = [0, 0.05, 0.1, 0.15];
+const sTicks = [-200, 0, 200, 400, 600, 800];
+const labels = ['gentle', 'conventional', 'abusive'];
+const etchLight = '#ecebe4';
+const etchDark = '#4b3a2a';
+---
+
+<Explainer name="grind" title="Animation · grinding burn: the same finish, much less fatigue strength" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="gb-desc">
+    <desc id="gb-desc">
+      Left: a section through the ground surface of AISI 4340 steel at 50 HRC, 0.4 millimetres deep. An abusive grinding
+      pass heats a thin layer for a few milliseconds. Behind the wheel, patches about {GRIND.white} micrometres deep are
+      hardened again to about {hrc.white} HRC, and a layer about 0.1 millimetres deep below them is over-tempered to about
+      {hrc.soft} HRC and left in tension. Seen from above, the ground face has the same finish as a gentle grind. A nital etch
+      shows the burn.
+      Right: the temperature of one point against time, the residual stress against depth, and the endurance limits at ten
+      million cycles: {end.gentle} megapascals for a gentle grind, {end.conv} conventional, {end.abusive} abusive, and
+      {end.peened} when the abusive grind is shot peened.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the section -->
+    <rect x={x0} y={ys} width={x1 - x0} height={bot - ys} fill="var(--rd-steel)" fill-opacity="0.32"></rect>
+    <rect data-k="stock" y={ys - GRIND.cut * s} height={GRIND.cut * s} fill="var(--rd-steel)" fill-opacity="0.32" {...attrs(S.stock)}></rect>
+    <rect data-k="soft" x={burn[0]} y={ys} height={GRIND.soft * s} fill="var(--rd-warn)" fill-opacity="0.32" {...attrs(S.soft)}></rect>
+    {patches.map(([a], i) => (
+      <rect data-k={`wl${i}`} x={a} y={ys} height={GRIND.white * s} fill="var(--rd-accent)" fill-opacity="0.75" {...attrs(S[`wl${i}`])}></rect>
+    ))}
+    <rect data-k="peen" x={burn[0]} y={ys} width={burn[1] - burn[0]} height={120 * s} fill="var(--rd-blue)" fill-opacity="0.3" {...attrs(S.peen)}></rect>
+    <path data-k="h0" fill="var(--rd-hot)" fill-opacity="0.25" {...attrs(S.h0)}></path>
+    <path data-k="h1" fill="var(--rd-hot)" fill-opacity="0.4" {...attrs(S.h1)}></path>
+    <path data-k="h2" fill="var(--rd-accent)" fill-opacity="0.8" {...attrs(S.h2)}></path>
+    <path data-k="crack" fill="none" stroke="var(--rd-ink)" stroke-width="1.8" stroke-linejoin="round" {...attrs(S.crack)}></path>
+    <circle data-k="wheel" r={wR} fill="var(--rd-steel)" fill-opacity="0.55" stroke="var(--rd-ink)" stroke-width="2.5" stroke-dasharray="2 6" {...attrs(S.wheel)}></circle>
+    <text data-k="wheelT" y={ys - wR + 4} font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.wheelT)}>wheel</text>
+    <g data-k="pointG" {...attrs(S.pointG)}>
+      <path d={`M${xp},${ys - 36} V${ys - 20}`} stroke="var(--rd-ink)" stroke-width="1.4"></path>
+      <path d={`M${xp - 4},${ys - 25} L${xp},${ys - 19} L${xp + 4},${ys - 25}`} fill="none" stroke="var(--rd-ink)" stroke-width="1.4"></path>
+      <text x={xp} y={ys - 41} font-size="11" text-anchor="middle" fill="var(--rd-ink)">this point</text>
+    </g>
+    <text data-k="stockT" x={x1 - 4} y={ys - 22} font-size="11" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.stockT)}>{GRIND.cut} µm for each pass, dry</text>
+    <polygon data-k="sty" fill="var(--rd-ink)" {...attrs(S.sty)}></polygon>
+    <text data-k="whiteT" x={(patches[1][0] + patches[1][1]) / 2} y={ys - 8} font-size="11" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.whiteT)}>hardened again, {hrc.white} HRC</text>
+    <text data-k="softT" x="330" y={ys + GRIND.soft * s + 16} font-size="11" text-anchor="middle" fill="var(--rd-warn)" {...attrs(S.softT)}>over-tempered, {hrc.soft} HRC, about 0.1 mm deep</text>
+    <text data-k="crackT" x={(patches[1][0] + patches[1][1]) / 2 - 8} y={ys + 22} font-size="11" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.crackT)}>a fatigue crack</text>
+    <text data-k="peenT" x={x1 - 4} y={ys - 8} font-size="11" text-anchor="end" fill="var(--rd-blue)" {...attrs(S.peenT)}>shot peened</text>
+    <text x={x0 + 8} y={bot - 8} font-size="11" fill="var(--rd-muted)">4340, {hrc.core} HRC</text>
+    <text x={(x0 + x1) / 2} y="308" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">a section through the ground surface, 0.4 mm deep</text>
+
+    <!-- the ground face seen from above -->
+    <g data-k="faceG" {...attrs(S.faceG)}>
+      <rect x={x0} y={face.y} width={x1 - x0} height={face.h} fill="#9aa0a6"></rect>
+      <g data-k="etchG" {...attrs(S.etchG)}>
+        <rect x={burn[0]} y={face.y} width={burn[1] - burn[0]} height={face.h} fill={etchDark} fill-opacity="0.75"></rect>
+        {patches.map(([a, b]) => (
+          <rect x={a + 2} y={face.y + 3} width={b - a - 4} height={face.h - 6} fill={etchLight} stroke={etchDark} stroke-width="2"></rect>
+        ))}
+      </g>
+    </g>
+    <text data-k="faceT" x={(x0 + x1) / 2} y={face.y - 6} font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.faceT)}>{S.faceT.text}</text>
+
+    <!-- the temperature of one point -->
+    <g data-k="tempG" {...attrs(S.tempG)}>
+      <text x={chart.x0} y="78" font-size="11.5" fill="var(--rd-muted)">temperature of the point, °C</text>
+      <line x1={chart.x0} x2={chart.x0} y1={chart.y0} y2={chart.y1} stroke="var(--rd-muted)"></line>
+      <line x1={chart.x0} x2={chart.x1} y1={chart.y0} y2={chart.y0} stroke="var(--rd-muted)"></line>
+      {TTicks.map((v) => (
+        <g>
+          <line x1={chart.x0 - 4} x2={chart.x0} y1={tY(v)} y2={tY(v)} stroke="var(--rd-muted)"></line>
+          <text x={chart.x0 - 7} y={tY(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      {tTicks.map((v) => (
+        <g>
+          <line x1={gx(v / 48)} x2={gx(v / 48)} y1={chart.y0} y2={chart.y0 + 4} stroke="var(--rd-muted)"></line>
+          <text x={gx(v / 48)} y={chart.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      <text x={(chart.x0 + chart.x1) / 2} y={chart.y0 + 32} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">ms after the wheel reaches it (model)</text>
+      <line x1={chart.x0} x2={chart.x1} y1={tY(GRIND.Taus)} y2={tY(GRIND.Taus)} stroke="var(--rd-accent)" stroke-dasharray="4 3"></line>
+      <text x={chart.x1} y={tY(GRIND.Taus) - 5} font-size="11" text-anchor="end" fill="var(--rd-accent)">austenite from 820 °C</text>
+      <line x1={chart.x0} x2={chart.x1} y1={tY(GRIND.Ttemper)} y2={tY(GRIND.Ttemper)} stroke="var(--rd-warn)" stroke-dasharray="4 3"></line>
+      <text x={chart.x1} y={tY(GRIND.Ttemper) + 15} font-size="11" text-anchor="end" fill="var(--rd-warn)">the temper, {GRIND.Ttemper} °C</text>
+      <path data-k="cT" fill="none" stroke="var(--rd-hot)" stroke-width="2.2" {...attrs(S.cT)}></path>
+      <circle data-k="mT" r="3.5" fill="var(--rd-hot)" {...attrs(S.mT)}></circle>
+    </g>
+
+    <!-- the residual stress -->
+    <g data-k="stressG" {...attrs(S.stressG)}>
+      <text x={chart.x0} y="78" font-size="11.5" fill="var(--rd-muted)">residual stress, MPa</text>
+      <line x1={chart.x0} x2={chart.x0} y1={chart.y0} y2={chart.y1} stroke="var(--rd-muted)"></line>
+      <line x1={chart.x0} x2={chart.x1} y1={sY(0)} y2={sY(0)} stroke="var(--rd-muted)" stroke-dasharray="3 3"></line>
+      <line x1={chart.x0} x2={chart.x1} y1={chart.y0} y2={chart.y0} stroke="var(--rd-muted)"></line>
+      {sTicks.map((v) => (
+        <g>
+          <line x1={chart.x0 - 4} x2={chart.x0} y1={sY(v)} y2={sY(v)} stroke="var(--rd-muted)"></line>
+          <text x={chart.x0 - 7} y={sY(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      {zTicks.map((v) => (
+        <g>
+          <line x1={gx(v / 0.15)} x2={gx(v / 0.15)} y1={chart.y0} y2={chart.y0 + 4} stroke="var(--rd-muted)"></line>
+          <text x={gx(v / 0.15)} y={chart.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      <text x={(chart.x0 + chart.x1) / 2} y={chart.y0 + 32} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">depth below the surface, mm</text>
+      <path data-k="cG" fill="none" stroke="var(--rd-blue)" stroke-width="2.2" {...attrs(S.cG)}></path>
+      <path data-k="cA" fill="none" stroke="var(--rd-accent)" stroke-width="2.2" {...attrs(S.cA)}></path>
+      <text data-k="lG" x="700" y="232" font-size="11" fill="var(--rd-blue)" {...attrs(S.lG)}>gentle: compression</text>
+      <text data-k="lA" x="700" y="132" font-size="11" fill="var(--rd-accent)" {...attrs(S.lA)}>abusive: tension</text>
+      <text data-k="lPk" x="624" y="100" font-size="11" fill="var(--rd-accent)" {...attrs(S.lPk)}>+{GRIND.resid.peak} MPa, {GRIND.resid.at} µm deep</text>
+    </g>
+
+    <!-- the endurance limits -->
+    <g data-k="barsG" {...attrs(S.barsG)}>
+      <text x={chart.x0} y="78" font-size="11.5" fill="var(--rd-muted)">endurance limit at 10⁷ cycles, MPa</text>
+      <line x1={chart.x0} x2={chart.x1} y1={bars.y0} y2={bars.y0} stroke="var(--rd-muted)"></line>
+      <g>
+        <rect data-k="b0" x={bars.x[0] - bars.w / 2} width={bars.w} fill="var(--rd-ok)" {...attrs(S.b0)}></rect>
+        <rect data-k="b1" x={bars.x[1] - bars.w / 2} width={bars.w} fill="var(--rd-warn)" {...attrs(S.b1)}></rect>
+        <rect data-k="b2" x={bars.x[2] - bars.w / 2} width={bars.w} fill="var(--rd-accent)" {...attrs(S.b2)}></rect>
+        <rect data-k="b3" x={bars.x[3] - bars.w / 2} width={bars.w} fill="var(--rd-blue)" {...attrs(S.b3)}></rect>
+      </g>
+      {[end.gentle, end.conv, end.abusive, end.peened].map((v, i) => (
+        <text data-k={`bt${i}`} x={bars.x[i]} font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S[`bt${i}`])}>{v}</text>
+      ))}
+      {labels.map((l, i) => (
+        <text x={bars.x[i]} y={bars.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-ink)">{l}</text>
+      ))}
+      <g data-k="pl" {...attrs(S.pl)}>
+        <text x={bars.x[3]} y={bars.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-blue)">abusive</text>
+        <text x={bars.x[3]} y={bars.y0 + 30} font-size="11" text-anchor="middle" fill="var(--rd-blue)">and peened</text>
+      </g>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    The hardness, depths, residual stress and endurance limits are those of the Metcut tests on 4340 at 49 to 51 HRC
+    (AFML-TR-70-11, AFML-TR-71-258, Field 1973), reversed cantilever bending: 102, 70, 62 and 92 ksi. Another heat lost 30
+    to 35 %. The depth of the tension peak is read from a plot for that other heat (Field, Kahles and Cammett, 1972). The temperature curve is a simple heat model, and the stress curves are schematic shapes through the measured
+    values, for illustration only. The section is drawn to depth; the wheel is not to scale.
+  </Fragment>
+</Explainer>

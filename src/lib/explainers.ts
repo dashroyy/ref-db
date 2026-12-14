@@ -9579,4 +9579,673 @@ export function crev(p: number[]): State {
   return st;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev };
+// ---------------------------------------------------------------------------------------------------------------------
+// 74. A joint fill that holds the pressure fails at one place and jets hot gas onto the O-ring (seals/sealing-strategy)
+// ---------------------------------------------------------------------------------------------------------------------
+// A section through a bore-seal joint at ignition, the gap drawn many times wider. Step 1: in the 1986 Shuttle booster
+// field joint the gap opened by about 0.029 in (0.74 mm) at the primary O-ring, essentially complete at 600 ms, so the
+// pressure behind the ring had to push it into the gap, ideally 100 to 200 ms after ignition (Rogers Commission, Vol. 1
+// Ch. 4). Step 2: humid zinc chromate putty held the pressure and delayed it at the O-ring by 530 ms at 75 F (1.9 s at
+// 20 F). Step 3: the putty gives way at one place and all the flow goes through one hole onto about 2 mm of ring (the
+// 0.08 in jet of the NASA Glenn requirement): πD/w is about 460 for a 0.3 m joint and 5700 for a 3.7 m case. That is a
+// ratio of gas for each millimetre of ring, not an erosion rate. Step 4: what the RSRM programme did: a porous braided
+// carbon fibre rope that vents all round and cools the gas (Steinetz and Dunlap, NASA/TM-1999-209278; the full-scale
+// test of 2001), and a bonded insulation J-leg that the pressure closes, in a joint that opens very little (Moore and
+// Phelps, 2011). The pressure curves are schematic. For illustration only.
+export const VENT = {
+  ms: [5000, 5400, 6400, 7400],
+  gap: 0.74, // mm: the opening at the primary O-ring (0.029 in)
+  tGap: 600, // ms: the opening is essentially complete
+  ideal: [100, 200], // ms: ideally the ring is pressure-actuated in this window
+  delay: 530, // ms: humid putty at 75 F
+  delayCold: 1.9, // s: the same putty at 20 F
+  pc: 6.2, // MPa: the RSRM chamber pressure, about 900 psi
+  section: 7.11, // mm: the O-ring section, 0.280 in
+  sts2: 1.35, // mm: the erosion of the primary O-ring on STS-2 (0.053 in)
+  jet: 2.03, // mm: the 0.08 in jet of the NASA Glenn requirement
+  dSite: 0.3, // m: the site's motor
+  dBig: 3.7, // m: the Shuttle booster case
+  gasIn: 1760, // °C: joint gas up to 3200 F in the rope requirement
+  gasOut: 38, // °C: about 100 F behind the ropes in the full-scale test of November 2001
+  fill: [0.5, 0.7], // s: the space behind the rope filled in these times in Joint 2 simulator tests (Clayton 2002)
+  jlegFlown: 528, // field joints with no anomaly beyond the J-leg (ATK 2003)
+  // the drawing, px
+  xc: 20,
+  xm: 66,
+  x1: 500,
+  top: 92,
+  gTop: 145,
+  gBot: 155,
+  bot: 232,
+  lift: 9, // px: the gap opening, drawn
+  putty: [150, 228],
+  groove: [332, 372],
+  gBotG: 171, // the bottom of the groove
+  oring: { x: 349, xs: 358, y: 158, rx: 14, ry: 13 },
+  jleg: [76, 140],
+  chart: { x0: 590, x1: 836, y0: 246, sy: 20.86, tMax: 800 },
+  strip: { x0: 586, x1: 836, ys: [124, 196, 258] },
+};
+const vPc = (t: number) => VENT.pc * Math.sin((Math.PI / 2) * clamp01(t / VENT.tGap));
+const vOpen = (t: number) => vPc(t - 30);
+const vPutty = (t: number) => (t < VENT.delay ? 0 : vPc(t) * (1 - Math.exp(-(t - VENT.delay) / 30)));
+/** The opening of the gap at the primary O-ring (mm), t ms after ignition (schematic shape). */
+export const ventGap = (t: number) => (VENT.gap * (1 - Math.cos(Math.PI * clamp01(t / VENT.tGap)))) / 2;
+/** How many times more gas each millimetre of ring gets from one jet than from flow all round: πD ÷ jet width. */
+export const ventFactor = (D: number) => (Math.PI * D * 1000) / VENT.jet;
+const vX = (t: number) => VENT.chart.x0 + ((VENT.chart.x1 - VENT.chart.x0) * t) / VENT.chart.tMax;
+const vY = (p: number) => VENT.chart.y0 - VENT.chart.sy * p;
+const vCurve = (f: (t: number) => number, t1: number) => {
+  if (t1 <= 0) return 'M0,0';
+  const pts: string[] = [];
+  for (let t = 0; t < t1; t += 5) pts.push(`${r2(vX(t))},${r2(vY(f(t)))}`);
+  pts.push(`${r2(vX(t1))},${r2(vY(f(t1)))}`);
+  return `M${pts.join(' L')}`;
+};
+export const ventPlot = { x: vX, y: vY, pc: vPc, open: vOpen, putty: vPutty };
+/** Round a ratio for the text: to 10 below 1000, to 100 above. */
+export const ventRound = (v: number) => (v < 1000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100);
+const V_TEXT = ['Ignition: the ring needs the pressure', 'The putty holds the pressure', 'One blowhole, one jet', 'Vent all round, or close all round'];
+
+export function vent(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const V = VENT;
+  let t = 0; // ms after ignition (steps 1 and 2)
+  let op = 0; // the gap opening ÷ its full value
+  let pc = 0; // MPa in the chamber
+  let pv = 0; // MPa behind the barrier
+  let putty = 0;
+  let hole = 0;
+  let jet = 0;
+  let erode = 0;
+  let rope = 0;
+  let jleg = 0;
+  let jlegShut = 0;
+  let seat = 0; // the ring pushed into the gap
+  let flow = 0; // the gas dots
+  let mode = 'open';
+  let speed = 2.4;
+  let chartOp = 1;
+  let stripOp = 0;
+  let fA = 0;
+  let rowB = 0;
+  let rowC = 0;
+  let cO = 0; // how much of the open-path curve is drawn (ms)
+  let cP = 0; // the putty curve (ms)
+  if (k === 0) {
+    t = V.tGap * seg(u, 0.05, 0.9);
+    op = ventGap(t) / V.gap;
+    pc = vPc(t);
+    pv = Math.max(0, vOpen(t));
+    seat = clamp01(pv / 1.5);
+    flow = t > 0 ? clamp01((pc - pv) / 0.3) : 0;
+    cO = t;
+  } else if (k === 1) {
+    putty = ease(seg(u, 0, 0.12));
+    t = V.delay * seg(u, 0.12, 0.92);
+    op = ventGap(t) / V.gap;
+    pc = vPc(t);
+    flow = t > 0 ? 1 : 0;
+    mode = 'face';
+    cO = V.tGap;
+    cP = t;
+  } else if (k === 2) {
+    putty = 1;
+    op = 1;
+    pc = V.pc;
+    t = V.tGap;
+    hole = ease(seg(u, 0.04, 0.14));
+    jet = ease(seg(u, 0.1, 0.2)) * (1 - ease(seg(u, 0.72, 0.86)));
+    pv = V.pc * ease(seg(u, 0.14, 0.72));
+    seat = ease(seg(u, 0.2, 0.45));
+    erode = ease(seg(u, 0.22, 0.7));
+    flow = hole > 0.5 ? 1 - ease(seg(u, 0.7, 0.8)) : 0;
+    mode = 'jet';
+    speed = 5;
+    chartOp = 1 - ease(seg(u, 0, 0.05));
+    stripOp = ease(seg(u, 0.05, 0.12));
+    fA = ease(seg(u, 0.14, 0.4));
+    cO = V.tGap;
+    cP = V.tGap;
+  } else {
+    pc = V.pc;
+    t = V.tGap;
+    putty = 1 - ease(seg(u, 0, 0.1));
+    rope = ease(seg(u, 0.04, 0.14));
+    op = 1 - ease(seg(u, 0, 0.14)); // the redesigned joint opens very little
+    hole = putty;
+    erode = 1 - ease(seg(u, 0, 0.1)); // a new ring
+    const fill = ease(seg(u, 0.16, 0.46));
+    const reset = 1 - ease(seg(u, 0.52, 0.58)); // then a joint with a J-leg in front of the rope
+    pv = V.pc * fill * reset;
+    seat = ease(seg(u, 0.2, 0.45)) * reset;
+    jleg = ease(seg(u, 0.55, 0.64));
+    jlegShut = ease(seg(u, 0.64, 0.78));
+    if (u < 0.52) {
+      mode = 'rope';
+      speed = 1.1;
+      flow = u > 0.14 ? 1 - ease(seg(u, 0.42, 0.5)) : 0;
+    } else {
+      mode = 'jleg';
+      speed = 2;
+      flow = jleg > 0.5 ? 1 : 0;
+    }
+    chartOp = 0;
+    stripOp = 1;
+    fA = 1;
+    rowB = ease(seg(u, 0.16, 0.26));
+    rowC = ease(seg(u, 0.64, 0.74));
+    cO = V.tGap;
+    cP = V.tGap;
+  }
+  const st: State = { stat: { text: V_TEXT[k] } };
+  // the joint
+  const gT = V.gTop - V.lift * op;
+  const gMid = (gT + V.gBot) / 2;
+  st.upper = { y: r2(V.top - V.lift * op) };
+  st.chamber = { 'fill-opacity': r2(0.12 + (0.5 * pc) / V.pc) };
+  const shut = jleg > 0.5 && jlegShut > 0.5;
+  st.segA = { y: r2(gT), height: r2(V.gBot - gT), width: r2((shut ? V.jleg[0] + 4 : k === 0 ? V.putty[1] : V.putty[0]) - V.xm), 'fill-opacity': r2((0.75 * pc) / V.pc) };
+  st.segC = { y: r2(gT), height: r2(V.gBot - gT), 'fill-opacity': r2((0.75 * pv) / V.pc) };
+  // the O-ring: pushed into the downstream corner and up into the gap by the pressure behind it
+  const ry = lerp(V.oring.ry, (V.gBotG - gT) / 2, seat);
+  const cx = lerp(V.oring.x, V.oring.xs, seat);
+  const cy = V.gBotG - ry;
+  st.oring = { cx: r2(cx), cy: r2(cy), ry: r2(ry) };
+  st.segG = { y: r2(gT), height: r2(V.gBotG - gT), width: r2(Math.max(0, cx - V.oring.rx - V.groove[0])), 'fill-opacity': r2((0.75 * pv) / V.pc) };
+  const ix = cx - 0.72 * V.oring.rx;
+  const iy = cy - 0.68 * ry;
+  st.erode = { cx: r2(ix), cy: r2(iy), r: r2(4.5 * erode), opacity: erode > 0.01 ? 1 : 0 };
+  // the putty, the blowhole and the jet
+  st.putty = { y: r2(gT), height: r2(V.gBot - gT), opacity: r2(putty) };
+  st.hole = { y: r2(gMid - 1.5), opacity: r2(hole * putty) };
+  st.jet = { d: `M${V.putty[1]},${r2(gMid - 1.5)} L${r2(ix)},${r2(iy - 2.5)} L${r2(ix)},${r2(iy + 2.5)} L${V.putty[1]},${r2(gMid + 1.5)} Z`, opacity: r2(0.85 * jet) };
+  st.ropeG = { opacity: r2(rope) };
+  const jy = lerp(V.gTop + 5, V.gTop, jlegShut); // the flap lifts against the other side when the pressure arrives
+  st.jleg = { d: `M${V.jleg[0]},${V.gBot} L${V.jleg[0]},${r2(jy + 3)} Q${V.jleg[0]},${r2(jy)} ${V.jleg[0] + 6},${r2(jy)} L${V.jleg[1]},${r2(jy)} L${V.jleg[1]},${V.gBot} Z`, opacity: r2(jleg) };
+  // the gas
+  const ends: Record<string, number> = { open: cx - V.oring.rx, face: V.putty[0] - 4, jet: ix, rope: cx - V.oring.rx, jleg: V.jleg[0] - 2 };
+  const xEnd = ends[mode];
+  for (let i = 0; i < 8; i++) {
+    const f = frac(speed * u + i / 8);
+    const x = V.xc + 6 + f * (xEnd - V.xc - 6);
+    const y = x < V.xm ? lerp(gMid + (i % 3) * 22 - 22, gMid, seg(x, V.xc, V.xm)) : gMid;
+    const fade = Math.min(1, f / 0.06, (1 - f) / 0.06);
+    const cooled = mode === 'rope' && x > V.putty[1];
+    st[`gd${i}`] = { cx: r2(x), cy: r2(y), opacity: r2(flow * fade), fill: cooled ? 'var(--rd-blue)' : 'var(--rd-accent)' };
+  }
+  // labels
+  st.puttyT = { opacity: putty > 0.5 ? 1 : 0 };
+  st.ropeT = { opacity: rope > 0.5 ? 1 : 0 };
+  st.gapT = { text: `the gap opens ${ventGap(t).toFixed(2)} mm`, opacity: k <= 2 ? 1 : 0 };
+  st.capT = { opacity: k === 3 && u > 0.14 ? 1 : 0 };
+  st.jetT = { opacity: k === 2 && jet > 0.5 ? 1 : 0 };
+  st.erodeT = { opacity: k === 2 && erode > 0.4 ? 1 : 0 };
+  st.jlegT = { opacity: jleg > 0.5 ? 1 : 0 };
+  // the chart: pressure at the O-ring
+  st.chartG = { opacity: r2(chartOp) };
+  st.cC = { d: vCurve(vPc, k === 0 ? t : V.chart.tMax) };
+  st.cO = { d: vCurve((x) => Math.max(0, vOpen(x)), cO), 'stroke-dasharray': k === 0 ? 'none' : '5 4' };
+  st.cP = { d: vCurve(vPutty, cP), opacity: k >= 1 ? 1 : 0 };
+  st.lO = { opacity: k === 0 ? (t > 300 ? 1 : 0) : 1 };
+  st.lP = { opacity: k >= 1 && cP > 250 ? 1 : 0 };
+  st.v530 = { opacity: k >= 1 && cP >= V.delay - 1 ? 1 : 0 };
+  // the strips: the O-ring unrolled
+  st.stripG = { opacity: r2(stripOp) };
+  st.rowAa = { opacity: r2(fA) };
+  st.hot = { rx: r2(1.5 + 3 * fA), opacity: r2(fA) };
+  st.rowAt = { opacity: k === 2 ? (u > 0.4 ? 1 : 0) : k === 3 ? 1 : 0 };
+  st.rowB = { opacity: r2(rowB) };
+  st.rowC = { opacity: r2(rowC) };
+  const f1 = ventRound(ventFactor(V.dSite));
+  const f2 = ventRound(ventFactor(V.dBig));
+  let rd: string;
+  if (k === 0) rd = `t = ${Math.round(t)} ms · gap ${ventGap(t).toFixed(2)} mm · pressure at the ring ${pv.toFixed(1)} MPa`;
+  else if (k === 1) rd = u < 0.12 ? 'zinc chromate putty fills the gap in front of the ring' : u >= 0.92 ? `${V.delay} ms: the putty still holds the pressure` : `t = ${Math.round(t)} ms · gap ${ventGap(t).toFixed(2)} mm · no pressure at the ring`;
+  else if (k === 2) rd = u < 0.3 ? `the putty gives way at one place: one jet` : `one jet on about 2 mm of ring: ×${f1} per mm here, ×${f2} on a 3.7 m case`;
+  else rd = u < 0.52 ? `rope: gas through all round, about ${V.gasOut} °C behind it in a 2001 test` : 'J-leg: the pressure closes it all round · the rope is behind it';
+  st.rd = { text: rd };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 75. Grinding burn: the same finish, much less fatigue strength (drawing/surface-finish)
+// ---------------------------------------------------------------------------------------------------------------------
+// A section through the ground surface of AISI 4340 at 49 to 51 HRC, tempered at 288 °C (Metcut: Koster et al.,
+// AFML-TR-70-11; Field 1973). The abusive pass (0.002 in down feed, dry, a harder wheel) heats a thin layer above the
+// temperature where steel turns to austenite (roughly 1500 to 1700 °F, AFML-TR-71-258) and the cold metal below quenches
+// it: patches of re-hardened (untempered) martensite about 25 µm deep at about 60 HRC, over an over-tempered layer about
+// 0.1 mm deep at about 46 HRC, with tension up to about +690 MPa (+100 ksi) about 13 µm below the surface. The gentle
+// grind left compression of about −170 to −210 MPa. Endurance limits at 10^7 cycles in reversed bending: gentle 102 ksi,
+// conventional 70, abusive 62, abusive then shot peened 92 (703, 483, 427 and 634 MPa); the finishes were about Ra 1.1,
+// 1.0 and 1.3 µm. The temperature of one point is the one-dimensional constant-flux solution, scaled to 900 °C at the end
+// of a 16 ms contact; the stress curves are schematic shapes through the measured values. For illustration only.
+export const GRIND = {
+  ms: [5800, 4800, 6000, 5800],
+  hrc: { core: 50, white: 60, soft: 46 },
+  white: 25, // µm: re-hardened martensite, in patches
+  soft: 100, // µm: the over-tempered layer
+  cut: 51, // µm for each pass: the abusive pass, 0.002 in, dry
+  resid: { gentle: -190, peak: 690, at: 13 }, // MPa, µm
+  end: { gentle: 703, conv: 483, abusive: 427, peened: 634 }, // MPa at 10^7 cycles
+  ra: { gentle: 1.1, conv: 1.0, abusive: 1.3 }, // µm (45, 40 and 50 µin AA)
+  // the thermal sketch, illustrative: a point is under the wheel for tc and is hottest at the end of the contact
+  tc: 16,
+  Tmax: 900,
+  T0: 20,
+  Taus: 820,
+  Ttemper: 288,
+  // the drawing
+  x0: 20,
+  x1: 500,
+  burn: [36, 484],
+  ys: 172, // px: the ground surface
+  bot: 292,
+  s: 0.3, // px for each µm of depth
+  wR: 62, // px: the wheel, not to scale
+  xp: 200, // px: the point whose temperature is plotted
+  patches: [
+    [52, 98],
+    [150, 236],
+    [300, 342],
+    [398, 468],
+  ],
+  face: { y: 118, h: 16 },
+  chart: { x0: 590, x1: 836, y0: 250, y1: 92 },
+  bars: { x: [606, 678, 750, 822], w: 32, y0: 250, sy: 0.2 },
+};
+/** The temperature (°C) of a point at the surface, t ms after the wheel reaches it (1D constant flux, illustrative). */
+export const grindT = (t: number) => {
+  const tau = t / GRIND.tc;
+  const f = tau <= 0 ? 0 : tau <= 1 ? Math.sqrt(tau) : Math.sqrt(tau) - Math.sqrt(tau - 1);
+  return GRIND.T0 + (GRIND.Tmax - GRIND.T0) * f;
+};
+/** The time (ms) that the point is above a temperature. */
+export const grindAbove = (T: number) => {
+  let n = 0;
+  for (let t = 0; t < 200; t += 0.005) if (grindT(t) > T) n += 0.005;
+  return n;
+};
+/** The residual stress (MPa) at a depth z (mm): schematic shapes through the measured values. */
+export const grindStress = (z: number, abusive: boolean) => {
+  const { gentle, peak, at } = GRIND.resid;
+  if (!abusive) return gentle * Math.exp(-z / 0.02);
+  const a = at / 1000;
+  return z < a ? lerp(0.8 * peak, peak, z / a) : peak * Math.exp(-(((z - a) / 0.045) ** 2));
+};
+/** The loss of endurance limit of the abusive grind, as a fraction. */
+export const grindLoss = () => 1 - GRIND.end.abusive / GRIND.end.gentle;
+const gcX = (f: number) => GRIND.chart.x0 + (GRIND.chart.x1 - GRIND.chart.x0) * f;
+const gTy = (T: number) => GRIND.chart.y0 - ((GRIND.chart.y0 - GRIND.chart.y1) * T) / 1000;
+const gSy = (s: number) => GRIND.chart.y0 - ((GRIND.chart.y0 - GRIND.chart.y1) * (s + 300)) / 1100;
+const gBy = (v: number) => GRIND.bars.y0 - GRIND.bars.sy * v;
+export const grindPlot = { x: gcX, tY: gTy, sY: gSy, barY: gBy, tMax: 48, zMax: 0.15 };
+const gPath = (n: number, f: (i: number) => [number, number]) => {
+  const pts: string[] = [];
+  for (let i = 0; i <= n; i++) {
+    const [x, y] = f(i);
+    pts.push(`${r2(x)},${r2(y)}`);
+  }
+  return `M${pts.join(' L')}`;
+};
+// the edge of a half-ellipse of heat under the wheel, trailing behind it; the depths are those of the measured layers
+const gHeat = (xw: number, d: number) => {
+  const { ys } = GRIND;
+  const ry = d;
+  const rx = 1.4 * d + 18;
+  const c = xw - 0.5 * rx;
+  return `M${r2(c - rx)},${ys} A${r2(rx)},${r2(ry)} 0 0 0 ${r2(c + rx)},${ys} Z`;
+};
+const G_ZIG = [0, 3, -2, 3, -1, 2, -2];
+const G_TEXT = ['One pass takes milliseconds', 'Hard skin, soft layer, tension', 'Same finish, less fatigue strength', 'Grind gently, etch, then peen'];
+
+export function grind(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const G = GRIND;
+  const cutPx = G.cut * G.s;
+  const lc = Math.sqrt(2 * G.wR * cutPx); // px: the arc of contact
+  let xw = G.x1 + 80; // the wheel
+  let wheel = 0;
+  let tPt = 0; // ms: the time that the point has been under or behind the wheel
+  let heat = 0;
+  let tempOp = 0;
+  let stressOp = 0;
+  let barsOp = 0;
+  let cg = 0; // the gentle stress curve drawn
+  let ca = 0; // the abusive stress curve drawn
+  let layerT = 0;
+  let face = 0;
+  let etch = 0;
+  let sty = -1;
+  let crack = 0;
+  let peen = 0;
+  const bar = [0, 0, 0, 0];
+  if (k === 0) {
+    xw = lerp(30, 520, seg(u, 0.04, 0.9));
+    wheel = 1 - ease(seg(u, 0.86, 0.96));
+    heat = wheel;
+    tPt = Math.max(0, ((xw - (G.xp - lc)) / lc) * G.tc);
+    tempOp = 1;
+  } else if (k === 1) {
+    layerT = ease(seg(u, 0.04, 0.16));
+    tempOp = 1 - ease(seg(u, 0, 0.05));
+    stressOp = ease(seg(u, 0.05, 0.12));
+    tPt = 48;
+    cg = ease(seg(u, 0.14, 0.46));
+    ca = ease(seg(u, 0.5, 0.86));
+  } else if (k === 2) {
+    layerT = 1;
+    stressOp = 1 - ease(seg(u, 0, 0.05));
+    barsOp = ease(seg(u, 0.05, 0.12));
+    cg = 1;
+    ca = 1;
+    face = ease(seg(u, 0.04, 0.16));
+    sty = seg(u, 0.1, 0.46);
+    bar[0] = ease(seg(u, 0.3, 0.44));
+    bar[1] = ease(seg(u, 0.44, 0.58));
+    bar[2] = ease(seg(u, 0.58, 0.76));
+    crack = ease(seg(u, 0.5, 0.92));
+  } else {
+    layerT = 1;
+    barsOp = 1;
+    face = 1;
+    etch = ease(seg(u, 0.05, 0.32));
+    bar[0] = 1;
+    bar[1] = 1;
+    bar[2] = 1;
+    crack = 1 - ease(seg(u, 0.36, 0.46));
+    peen = ease(seg(u, 0.44, 0.6));
+    bar[3] = ease(seg(u, 0.5, 0.82));
+  }
+  const st: State = { stat: { text: G_TEXT[k] } };
+  // the section: the stock that the wheel removes, the burned layers behind it
+  const done = k === 0 ? xw - 4 : G.x1 + 100;
+  const xs = Math.min(G.x1, Math.max(G.x0, xw));
+  st.stock = { x: r2(xs), width: r2(G.x1 - xs) };
+  st.soft = { width: r2(Math.max(0, Math.min(G.burn[1], done) - G.burn[0])) };
+  G.patches.forEach(([a, b], i) => {
+    st[`wl${i}`] = { width: r2(Math.max(0, Math.min(b, done) - a)) };
+  });
+  st.wheel = { cx: r2(xw), cy: r2(G.ys - G.wR), opacity: r2(wheel), 'stroke-dashoffset': r2(-40 * u * 12) };
+  st.wheelT = { x: r2(xw), opacity: wheel > 0.5 ? 1 : 0 };
+  st.h0 = { d: gHeat(xw, 1.5 * G.soft * G.s), opacity: r2(0.5 * heat) };
+  st.h1 = { d: gHeat(xw, G.soft * G.s), opacity: r2(0.7 * heat) };
+  st.h2 = { d: gHeat(xw, G.white * G.s), opacity: r2(heat) };
+  st.pointG = { opacity: k === 0 ? 1 : 0 };
+  st.stockT = { opacity: k === 0 && xw < 330 ? 1 : 0 };
+  st.whiteT = { opacity: r2(layerT) };
+  st.softT = { opacity: r2(layerT) };
+  // the stylus, the crack, the peened layer
+  const sx = lerp(G.x0 + 10, G.x1 - 10, sty < 0 ? 0 : sty);
+  st.sty = { points: `${r2(sx - 5)},${G.ys - 15} ${r2(sx + 5)},${G.ys - 15} ${r2(sx)},${G.ys}`, opacity: sty >= 0 && sty < 1 ? 1 : 0 };
+  const cx0 = (G.patches[1][0] + G.patches[1][1]) / 2;
+  const depth = 26 * crack;
+  const cpts = [`${cx0},${G.ys}`];
+  for (let i = 1; i * 4 <= depth + 4; i++) {
+    const dy = Math.min(i * 4, depth);
+    cpts.push(`${r2(cx0 + G_ZIG[i % G_ZIG.length])},${r2(G.ys + dy)}`);
+    if (dy >= depth) break;
+  }
+  st.crack = { d: depth > 0.5 ? `M${cpts.join(' L')}` : 'M0,0', opacity: depth > 0.5 ? 1 : 0 };
+  st.crackT = { opacity: k === 2 && crack > 0.5 ? 1 : 0 };
+  st.peen = { opacity: r2(0.9 * peen) };
+  st.peenT = { opacity: r2(peen) };
+  // the ground face, seen from above, before and after the etch
+  st.faceG = { opacity: r2(face) };
+  st.etchG = { opacity: r2(etch) };
+  st.faceT = { text: etch > 0.5 ? 'after a nital etch: the burn shows' : `the ground face from above: the same finish, Ra ${G.ra.abusive} µm`, opacity: r2(face) };
+  // the temperature of the point
+  st.tempG = { opacity: r2(tempOp) };
+  const tN = Math.min(48, tPt);
+  st.cT = { d: tN > 0 ? gPath(96, (i) => [gcX(((tN * i) / 96) / 48), gTy(grindT((tN * i) / 96))]) : 'M0,0' };
+  st.mT = { cx: r2(gcX(tN / 48)), cy: r2(gTy(grindT(tN))), opacity: k === 0 && tPt > 0 && tPt < 48 ? 1 : 0 };
+  // the residual stress
+  st.stressG = { opacity: r2(stressOp) };
+  st.cG = { d: cg > 0 ? gPath(60, (i) => [gcX((cg * i) / 60), gSy(grindStress((0.15 * cg * i) / 60, false))]) : 'M0,0' };
+  st.cA = { d: ca > 0 ? gPath(90, (i) => [gcX((ca * i) / 90), gSy(grindStress((0.15 * ca * i) / 90, true))]) : 'M0,0' };
+  st.lG = { opacity: cg > 0.9 ? 1 : 0 };
+  st.lA = { opacity: ca > 0.9 ? 1 : 0 };
+  st.lPk = { opacity: ca > 0.3 ? 1 : 0 };
+  // the endurance limits
+  st.barsG = { opacity: r2(barsOp) };
+  const vals = [G.end.gentle, G.end.conv, G.end.abusive, G.end.peened];
+  vals.forEach((v, i) => {
+    const h = G.bars.sy * v * bar[i];
+    st[`b${i}`] = { y: r2(G.bars.y0 - h), height: r2(h) };
+    st[`bt${i}`] = { y: r2(G.bars.y0 - h - 6), opacity: bar[i] > 0.95 ? 1 : 0 };
+  });
+  st.pl = { opacity: r2(bar[3]) };
+  const loss = Math.round(100 * grindLoss());
+  let rd: string;
+  if (k === 0) rd = tPt <= 0 ? `abusive pass: ${G.cut} µm deep, dry · the wheel is not to scale` : `the point: ${Math.round(grindT(tN))} °C at ${tN.toFixed(1)} ms · under the wheel for ${G.tc} ms`;
+  else if (k === 1) rd = ca <= 0 ? `gentle grind: compression, a peak of about ${G.resid.gentle} MPa near the surface` : `abusive: ${G.hrc.white} HRC skin, ${G.hrc.soft} HRC below it, up to +${G.resid.peak} MPa`;
+  else if (k === 2) rd = bar[0] <= 0 ? `Ra ${G.ra.gentle} gentle, ${G.ra.conv} conventional, ${G.ra.abusive} abusive` : `endurance at 10⁷ cycles: ${G.end.gentle} → ${G.end.abusive} MPa, ${loss} % less`;
+  else rd = bar[3] <= 0 ? 'nital etch: re-hardened patches light, over-tempered areas dark' : `abusive, then shot peened: ${G.end.peened} MPa (gentle: ${G.end.gentle})`;
+  st.rd = { text: rd };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 76. A thin ring turned in a three-jaw chuck springs into three lobes (drawing/gauging)
+// ---------------------------------------------------------------------------------------------------------------------
+// A thin steel ring with the ⌀150 H8 seal bore of the site's examples (wall 8 mm, 40 mm long), in a three-jaw chuck with
+// 1000 N on each jaw (both illustrative). A thin inextensional ring under n equal inward point loads moves radially by
+// w(θ) = −(nK/π) Σ cos(mnθ)/((mn)² − 1)², K = PR³/EI, θ from a jaw (the same method gives Roark's 0.1488 PR³/EI for two
+// loads). The bore is cut round while clamped; when the jaws open, every point moves back by −w, so the bore has three
+// lobes, largest at the jaws. A two-point reading r(φ) + r(φ + 180°) sees only the even harmonics (6, 12 ...), so it
+// hardly changes; a three-point (120°) gauge reads 2r(φ). The uniform hoop compression nPR/(πEA) adds about 1 µm to the
+// diameter after release. Step 4: a light clamp for the finish cut (120 N), and six jaws at the same total force (n = 6).
+// The form is drawn about 400 times larger. For illustration only.
+export const LOBE = {
+  ms: [4400, 4600, 7600, 6000],
+  E: 200000, // MPa: steel
+  R: 79, // mm: the mean radius of the wall
+  wall: 8,
+  len: 40,
+  P: 1000, // N on each jaw (illustrative)
+  light: 120, // N: a light clamp for the finish cut (illustrative)
+  dCut: 150.031, // mm: the bore as cut, the process mean of the site's ⌀150 H8 bore
+  mmc: 150.0,
+  plug: 150.0032, // mm: the GO plug when new (gauging worked example)
+  U: 5.3, // µm: the uncertainty of the bore gauge (gauging worked example)
+  tol: 20, // µm: circularity on the drawing (illustrative)
+  jaw0: -90, // deg, clockwise from +x: the top jaw
+  // the drawing
+  cx: 205,
+  cy: 184,
+  rOut: 104,
+  rCut: 84,
+  r0: 72,
+  pxum: 0.45, // px for each µm of form
+  chart: { x0: 590, x1: 836, y0: 182, sy: 1.5 },
+  bars: { x: [650, 720, 790], w: 34, y0: 252, sy: 2.6 },
+};
+const lbI = (LOBE.len * LOBE.wall ** 3) / 12;
+/** PR³/EI (mm) for a jaw force P (N). */
+export const lobeK = (P: number) => (P * LOBE.R ** 3) / (LOBE.E * lbI);
+/** The radial movement (mm, outward +) of the clamped ring at θ (deg), for n jaws of force P. */
+export const lobeW = (th: number, P = LOBE.P, n = 3) => {
+  const K = lobeK(P);
+  const t = ((th - LOBE.jaw0) * Math.PI) / 180;
+  let s = 0;
+  for (let m = 1; m <= 12; m++) s += Math.cos(m * n * t) / ((m * n) ** 2 - 1) ** 2;
+  return (-n * K * s) / Math.PI;
+};
+const lbHoop = (P: number, n: number) => (n * P * LOBE.R) / (Math.PI * LOBE.E * LOBE.wall * LOBE.len);
+/** The radius of the bore (mm) at θ after the jaws open. */
+export const lobeBore = (th: number, P = LOBE.P, n = 3) => LOBE.dCut / 2 + lbHoop(P, n) / 2 - lobeW(th, P, n);
+/** The reading of a two-point gauge (mm) at the gauge angle φ (deg from a jaw). */
+export const lobeTwo = (phi: number, P = LOBE.P) => lobeBore(LOBE.jaw0 + phi, P) + lobeBore(LOBE.jaw0 + phi + 180, P);
+/** The reading of a three-point (120°) gauge (mm): the form has threefold symmetry, so the gauge reads 2r. */
+export const lobeThree = (phi: number, P = LOBE.P) => 2 * lobeBore(LOBE.jaw0 + phi, P);
+/** The radial out-of-roundness (µm) after release, and the largest plug that fits (mm). */
+export const lobeForm = (P = LOBE.P, n = 3) => {
+  let hi = -Infinity;
+  let lo = Infinity;
+  for (let i = 0; i < 1440; i++) {
+    const r = lobeBore(i / 4, P, n);
+    hi = Math.max(hi, r);
+    lo = Math.min(lo, r);
+  }
+  return { oor: 1000 * (hi - lo), plug: 2 * lo, rIn: -1000 * lobeW(LOBE.jaw0, P, n), rOut: 1000 * lobeW(LOBE.jaw0 + 180 / n, P, n) };
+};
+/** The range of a reading over half a turn of the gauge (µm). */
+export const lobeRange = (f: (phi: number) => number) => {
+  let hi = -Infinity;
+  let lo = Infinity;
+  for (let i = 0; i <= 720; i++) {
+    const v = f(i / 4);
+    hi = Math.max(hi, v);
+    lo = Math.min(lo, v);
+  }
+  return { hi, lo, range: 1000 * (hi - lo) };
+};
+const lbPt = (th: number, r: number) => {
+  const a = (th * Math.PI) / 180;
+  return [LOBE.cx + r * Math.cos(a), LOBE.cy + r * Math.sin(a)];
+};
+const lbLoop = (rf: (th: number) => number) => {
+  const pts: string[] = [];
+  for (let i = 0; i < 120; i++) {
+    const [x, y] = lbPt(i * 3, rf(i * 3));
+    pts.push(`${r2(x)},${r2(y)}`);
+  }
+  return `M${pts.join(' L')} Z`;
+};
+const lbCX = (phi: number) => LOBE.chart.x0 + ((LOBE.chart.x1 - LOBE.chart.x0) * phi) / 180;
+const lbCY = (um: number) => LOBE.chart.y0 - LOBE.chart.sy * um;
+const lbCurve = (f: (phi: number) => number, phi1: number) => {
+  if (phi1 <= 0) return 'M0,0';
+  const pts: string[] = [];
+  for (let a = 0; a < phi1; a += 2) pts.push(`${r2(lbCX(a))},${r2(lbCY(1000 * (f(a) - LOBE.dCut)))}`);
+  pts.push(`${r2(lbCX(phi1))},${r2(lbCY(1000 * (f(phi1) - LOBE.dCut)))}`);
+  return `M${pts.join(' L')}`;
+};
+export const lobePlot = { x: lbCX, y: lbCY, barY: (v: number) => LOBE.bars.y0 - LOBE.bars.sy * v };
+const L_TEXT = ['Clamp the ring', 'Turn the bore round', 'Release: three lobes', 'Give circularity, clamp lightly'];
+
+export function lobe(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const L = LOBE;
+  const px = (mm: number) => 1000 * mm * L.pxum;
+  let close = 1; // the jaws touch the ring
+  let f = 0; // the clamp deflection that is on the ring
+  let cut = 0; // the turned part of the bore, deg
+  let spin = 0;
+  let rel = 0; // the bore after the release
+  let scale = 1; // the form of the released bore ÷ that at 1000 N
+  let g2 = -1;
+  let g3 = -1;
+  let chartOp = 1;
+  let barsOp = 0;
+  let bars = 0;
+  let call = 0;
+  if (k === 0) {
+    close = ease(seg(u, 0.05, 0.3));
+    f = ease(seg(u, 0.36, 0.86));
+  } else if (k === 1) {
+    f = 1;
+    spin = 360 * ease(seg(u, 0.08, 0.74));
+    cut = spin;
+  } else if (k === 2) {
+    cut = 360;
+    close = 1 - ease(seg(u, 0.02, 0.1));
+    f = 1 - ease(seg(u, 0.04, 0.16));
+    rel = 1;
+    g2 = seg(u, 0.22, 0.52);
+    g3 = seg(u, 0.6, 0.9);
+  } else {
+    cut = 360;
+    close = 0;
+    rel = 1;
+    g2 = 1;
+    g3 = 1;
+    chartOp = 1 - ease(seg(u, 0, 0.05));
+    barsOp = ease(seg(u, 0.05, 0.12));
+    bars = ease(seg(u, 0.1, 0.38));
+    scale = lerp(1, L.light / L.P, ease(seg(u, 0.42, 0.62)));
+    call = ease(seg(u, 0.66, 0.8));
+  }
+  const st: State = { stat: { text: L_TEXT[k] } };
+  // the ring: the outside and the bore
+  const wpx = (th: number) => px(lobeW(th));
+  const outer = (th: number) => L.rOut + wpx(th) * f;
+  const bore = (th: number) => {
+    if (rel) return L.rCut - wpx(th) * (1 - f) * scale;
+    const body = ((th % 360) + 360) % 360;
+    return cut >= 360 || body >= 360 - cut ? L.rCut : L.r0 + wpx(th) * f;
+  };
+  st.ring = { d: `${lbLoop(outer)} ${lbLoop(bore)}` };
+  st.spin = { transform: `rotate(${r2(spin)} ${L.cx} ${L.cy})` };
+  st.refC = { r: rel || cut > 0 ? L.rCut : L.r0, opacity: k <= 2 ? 1 : 0 };
+  // the jaws
+  [0, 120, 240].forEach((a, i) => {
+    const th = L.jaw0 + a;
+    const rho = L.rOut + wpx(th) * f + 16 * (1 - close);
+    const [ux, uy] = [Math.cos((th * Math.PI) / 180), Math.sin((th * Math.PI) / 180)];
+    const [tx, ty] = [-uy, ux];
+    const c = (r: number, s: number) => `${r2(L.cx + ux * r + tx * s)},${r2(L.cy + uy * r + ty * s)}`;
+    st[`jaw${i}`] = { points: `${c(rho, -13)} ${c(rho, 13)} ${c(rho + 24, 13)} ${c(rho + 24, -13)}`, opacity: k === 3 ? 0 : 1 };
+  });
+  st.tool = { opacity: k === 1 && spin < 360 ? 1 : 0 };
+  st.jawT = { opacity: k === 0 ? 1 : 0 };
+  const form = lobeForm();
+  st.inT = { opacity: k === 0 && f > 0.8 ? 1 : 0 };
+  st.outT = { opacity: k === 0 && f > 0.8 ? 1 : 0 };
+  st.lobT = { opacity: k === 2 && u > 0.16 ? 1 : 0 };
+  // the gauges in the bore
+  const gp = (phi: number) => lbPt(L.jaw0 + phi, bore(L.jaw0 + phi));
+  const a2 = 180 * Math.max(0, g2);
+  const [x1, y1] = gp(a2);
+  const [x2, y2] = gp(a2 + 180);
+  const on2 = k === 2 && u >= 0.2 && u < 0.57;
+  st.g2L = { x1: r2(x1), y1: r2(y1), x2: r2(x2), y2: r2(y2), opacity: on2 ? 1 : 0 };
+  st.g2a = { cx: r2(x1), cy: r2(y1), opacity: on2 ? 1 : 0 };
+  st.g2b = { cx: r2(x2), cy: r2(y2), opacity: on2 ? 1 : 0 };
+  const a3 = 180 * Math.max(0, g3);
+  const on3 = k === 2 && u >= 0.58;
+  [0, 120, 240].forEach((d, i) => {
+    const [x, y] = gp(a3 + d);
+    st[`tpL${i}`] = { x2: r2(x), y2: r2(y), opacity: on3 ? 1 : 0 };
+    st[`tpd${i}`] = { cx: r2(x), cy: r2(y), opacity: on3 ? 1 : 0 };
+  });
+  // the chart of the readings
+  st.chartG = { opacity: r2(chartOp) };
+  st.c2 = { d: lbCurve(lobeTwo, a2 * (g2 >= 0 ? 1 : 0)) };
+  st.c3 = { d: lbCurve(lobeThree, a3 * (g3 >= 0 ? 1 : 0)) };
+  st.m2 = { cx: r2(lbCX(a2)), cy: r2(lbCY(1000 * (lobeTwo(a2) - L.dCut))), opacity: on2 ? 1 : 0 };
+  st.m3 = { cx: r2(lbCX(a3)), cy: r2(lbCY(1000 * (lobeThree(a3) - L.dCut))), opacity: on3 ? 1 : 0 };
+  st.l2 = { opacity: g2 >= 1 || k === 3 ? 1 : 0 };
+  st.l3 = { opacity: g3 >= 1 || k === 3 ? 1 : 0 };
+  st.c0 = { opacity: k === 1 && spin >= 360 ? 1 : 0 };
+  // step 4: the out-of-roundness of three ways to hold the ring, and the callout
+  st.barsG = { opacity: r2(barsOp) };
+  const vals = [form.oor, lobeForm(L.light).oor, lobeForm(L.P / 2, 6).oor];
+  vals.forEach((v, i) => {
+    const h = L.bars.sy * v * bars;
+    st[`b${i}`] = { y: r2(L.bars.y0 - h), height: r2(h) };
+    st[`bt${i}`] = { y: r2(L.bars.y0 - h - 6), opacity: bars > 0.95 ? 1 : 0 };
+  });
+  st.callG = { opacity: r2(call) };
+  st.lightT = { opacity: k === 3 && scale < 0.2 ? 1 : 0 };
+  const two = lobeRange((a) => lobeTwo(a));
+  const three = lobeRange((a) => lobeThree(a));
+  const mid = (two.hi + two.lo) / 2;
+  const half = (500 * (two.hi - two.lo)).toFixed(1);
+  let rd: string;
+  if (k === 0) rd = f <= 0 ? `three jaws, ${L.P} N each (for illustration)` : `the wall moves in ${Math.round(form.rIn * f)} µm at a jaw, out ${Math.round(form.rOut * f)} µm between`;
+  else if (k === 1) rd = spin < 360 ? 'the bore is turned round while the ring is clamped' : `⌀${L.dCut.toFixed(3)} in every direction · every check on the machine passes`;
+  else if (k === 2) {
+    if (u < 0.2) rd = `released: three lobes, ${Math.round(form.oor)} µm out of round`;
+    else if (u < 0.58) rd = `two-point gauge at ${Math.round(a2)}°: ${lobeTwo(a2).toFixed(3)} mm`;
+    else if (g3 < 1) rd = `three-point gauge at ${Math.round(a3)}°: ${lobeThree(a3).toFixed(3)} mm`;
+    else rd = `two-point: ${mid.toFixed(3)} ± ${half} µm · three-point: ${Math.round(three.range)} µm`;
+  } else rd = scale > 0.5 ? `out of round after release: ${vals.map((v) => (v >= 10 ? Math.round(v) : v.toFixed(1))).join(', ')} µm` : `light clamp, ${L.light} N: ${vals[1].toFixed(1)} µm · circularity 0.02 on the drawing`;
+  st.rd = { text: rd };
+  return st;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe };

@@ -1,0 +1,172 @@
+---
+// Animation: a thin steel ring with a ⌀150 H8 bore in a three-jaw chuck. The jaws bend the wall into three lobes, the bore
+// is turned round while the ring is clamped, and when the jaws open the bore springs into three lobes, largest at the
+// jaws. A two-point gauge reads the same diameter at every angle; a three-point gauge sees the lobes. Then: circularity on
+// the drawing, and a light clamp or more jaws in the shop.
+// State: lobe() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { LOBE, lobe, lobeForm, lobePlot, lobeRange, lobeThree, lobeTwo, attrs } from '../lib/explainers';
+
+const S = lobe([1, 1, 1, 1]);
+const { cx, cy, rCut, chart, bars } = LOBE;
+const { x: lx, y: ly, barY } = lobePlot;
+const form = lobeForm();
+const light = lobeForm(LOBE.light);
+const six = lobeForm(LOBE.P / 2, 6);
+const two = lobeRange((a) => lobeTwo(a));
+const three = lobeRange((a) => lobeThree(a));
+const twoMid = ((two.hi + two.lo) / 2).toFixed(3);
+const twoHalf = (two.range / 2).toFixed(1);
+// the envelope rejects the lobed bore while the two-point size is below MMC plus what the lobes take from the largest plug
+const envLim = (LOBE.mmc + ((two.hi + two.lo) / 2 - form.plug)).toFixed(3);
+const steps = [
+  {
+    ms: LOBE.ms[0],
+    html: `<b>Clamp the ring.</b> For illustration only: a thin steel ring with the ⌀150 H8 seal bore of the site's examples. The wall is 8 mm thick, and the ring is 40 mm long. A three-jaw chuck holds it with ${LOBE.P} N on each jaw. Each jaw pushes the wall in by about ${Math.round(form.rIn)} µm. Between the jaws, the wall moves out by about ${Math.round(form.rOut)} µm (thin-ring theory). The ring now has three lobes, but you cannot see them.`,
+  },
+  {
+    ms: LOBE.ms[1],
+    html: `<b>Turn the bore round.</b> The tool cuts the bore to a true circle, ⌀${LOBE.dCut.toFixed(3)} (the process mean of the site's example), while the ring is clamped. Every check on the machine passes: the bore gauge reads the same in every direction, and the GO plug enters.`,
+  },
+  {
+    ms: LOBE.ms[2],
+    html: `<b>Release: three lobes.</b> The jaws open and the wall springs back. The outside goes back to round, and the bore now has three lobes, largest at the jaws: ${Math.round(form.oor)} µm out of round. A two-point gauge turned through 180° reads ${twoMid} mm within ±${twoHalf} µm. This is less than the gauge uncertainty of ${LOBE.U} µm. A pure three-lobe form has the same two-point width in every direction. Mitutoyo says that a micrometer cannot detect odd-number lobing. A three-point bore gauge sees the lobes: its reading changes by ${Math.round(three.range)} µm. The largest plug that fits is ⌀${form.plug.toFixed(3)}, so the GO plug does not enter, and the bore fails the envelope (Ⓔ, or ASME Rule #1). The worst-case O-ring squeeze does not change, because the gap across the bore is the two-point width.`,
+  },
+  {
+    ms: LOBE.ms[3],
+    html: `<b>Give circularity, and clamp lightly.</b> The envelope rejects this lobed bore only while its two-point size is below about ${envLim}. Under ISO 8015 without Ⓔ, size does not control form at all. Give the seal bore a circularity tolerance (0.02 mm here, for illustration). State the filter, the probe tip radius and the reference circle, because ISO 12181-2 has no defaults. Measure the circularity after the bore is unclamped, on a roundness instrument or a CMM with enough points. A three-point gauge finds three lobes, but not an oval, and its reading is not the circularity value. In the shop, use the smallest clamp force that holds the finish cut. In this model, a light clamp of ${LOBE.light} N (for illustration) gives ${light.oor.toFixed(1)} µm. Or spread the grip: segment jaws or a clamping ring with a large contact area, or six jaws (${six.oor.toFixed(1)} µm at the same total force). Segment jaws can also distort a ring.`,
+  },
+];
+const yTicks = [-40, -20, 0, 20, 40];
+const aTicks = [0, 60, 120, 180];
+const barVals = [form.oor, light.oor, six.oor];
+const barLab = [
+  ['3 jaws', `${LOBE.P} N`],
+  ['3 jaws', `${LOBE.light} N`],
+  ['6 jaws', `${LOBE.P / 2} N`],
+];
+const lead = [cx + rCut * Math.cos(-0.61), cy + rCut * Math.sin(-0.61)];
+---
+
+<Explainer name="lobe" title="Animation · a thin ring turned in a three-jaw chuck springs into three lobes" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="lb-desc">
+    <desc id="lb-desc">
+      Left: a thin steel ring in a three-jaw chuck, seen along its axis, with the form drawn about 400 times larger. The
+      jaws push the wall into three lobes, the bore is turned round while clamped, and when the jaws open the bore has three
+      lobes, {Math.round(form.oor)} micrometres out of round, largest at the jaws. A two-point gauge turned through 180
+      degrees reads the same diameter within about {twoHalf} micrometres; a three-point gauge reading changes by
+      {Math.round(three.range)} micrometres. Right: the two readings against the angle of the gauge, then the
+      out-of-roundness after release: {Math.round(form.oor)} micrometres at {LOBE.P} newtons on three jaws,
+      {light.oor.toFixed(1)} at {LOBE.light} newtons, and {six.oor.toFixed(1)} with six jaws.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the ring in the chuck -->
+    <circle data-k="refC" cx={cx} cy={cy} fill="none" stroke="var(--rd-muted)" stroke-dasharray="3 4" {...attrs(S.refC)}></circle>
+    <g data-k="spin" {...attrs(S.spin)}>
+      <path data-k="ring" fill="var(--rd-steel)" fill-opacity="0.5" fill-rule="evenodd" stroke="var(--rd-ink)" stroke-width="1.2" {...attrs(S.ring)}></path>
+      {[0, 1, 2].map((i) => (
+        <polygon data-k={`jaw${i}`} fill="var(--rd-ink)" fill-opacity="0.55" {...attrs(S[`jaw${i}`])}></polygon>
+      ))}
+    </g>
+    <g data-k="tool" {...attrs(S.tool)}>
+      <rect x={cx + 18} y={cy - 4} width={rCut - 34} height="8" fill="var(--rd-ink)" fill-opacity="0.5"></rect>
+      <polygon points={`${cx + rCut - 1},${cy} ${cx + rCut - 17},${cy - 7} ${cx + rCut - 17},${cy + 7}`} fill="var(--rd-ink)"></polygon>
+    </g>
+    <path d={`M${cx - 5},${cy} H${cx + 5} M${cx},${cy - 5} V${cy + 5}`} stroke="var(--rd-muted)"></path>
+    <line data-k="g2L" stroke="var(--rd-blue)" stroke-width="2" {...attrs(S.g2L)}></line>
+    <circle data-k="g2a" r="3.5" fill="var(--rd-blue)" {...attrs(S.g2a)}></circle>
+    <circle data-k="g2b" r="3.5" fill="var(--rd-blue)" {...attrs(S.g2b)}></circle>
+    {[0, 1, 2].map((i) => (
+      <line data-k={`tpL${i}`} x1={cx} y1={cy} stroke="var(--rd-accent)" stroke-width="2" {...attrs(S[`tpL${i}`])}></line>
+    ))}
+    {[0, 1, 2].map((i) => (
+      <circle data-k={`tpd${i}`} r="3.5" fill="var(--rd-accent)" {...attrs(S[`tpd${i}`])}></circle>
+    ))}
+    <text data-k="jawT" x={cx + 24} y="66" font-size="11" fill="var(--rd-ink)" {...attrs(S.jawT)}>jaw, {LOBE.P} N</text>
+    <text data-k="inT" x={cx} y={cy - LOBE.r0 + 22} font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.inT)}>in {Math.round(form.rIn)} µm</text>
+    <text data-k="outT" x={cx} y={cy + LOBE.r0 - 14} font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.outT)}>out {Math.round(form.rOut)} µm</text>
+    <g data-k="lobT" {...attrs(S.lobT)}>
+      <text x={cx + LOBE.rOut + 18} y="148" font-size="11" fill="var(--rd-ink)">largest at the jaws:</text>
+      <text x={cx + LOBE.rOut + 18} y="164" font-size="11" fill="var(--rd-ink)">{Math.round(form.oor)} µm out of round</text>
+    </g>
+    <g data-k="callG" {...attrs(S.callG)}>
+      <path d={`M${lead[0]},${lead[1]} L334,114`} fill="none" stroke="var(--rd-ink)"></path>
+      <text x="336" y="108" font-size="12" fill="var(--rd-ink)">⌀150 H8 Ⓔ</text>
+      <g>
+        <rect x="336" y="114" width="26" height="20" fill="none" stroke="var(--rd-ink)"></rect>
+        <circle cx="349" cy="124" r="6" fill="none" stroke="var(--rd-ink)" stroke-width="1.4"></circle>
+      </g>
+      <g>
+        <rect x="362" y="114" width="44" height="20" fill="none" stroke="var(--rd-ink)"></rect>
+        <text x="384" y="128" font-size="12" text-anchor="middle" fill="var(--rd-ink)">0.02</text>
+      </g>
+      <text x="336" y="152" font-size="11" fill="var(--rd-ink)">measured unclamped</text>
+    </g>
+    <text data-k="lightT" x={cx + LOBE.rOut + 18} y="236" font-size="11" fill="var(--rd-ok)" {...attrs(S.lightT)}>made with a {LOBE.light} N finish clamp</text>
+    <text x={cx} y="308" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">the form drawn about 400 times larger</text>
+
+    <!-- the readings against the angle of the gauge -->
+    <g data-k="chartG" {...attrs(S.chartG)}>
+      <text x={chart.x0} y="80" font-size="11.5" fill="var(--rd-muted)">reading minus {LOBE.dCut.toFixed(3)} mm, µm</text>
+      <line x1={chart.x0} x2={chart.x0} y1="252" y2={ly(50)} stroke="var(--rd-muted)"></line>
+      <line x1={chart.x0} x2={chart.x1} y1="252" y2="252" stroke="var(--rd-muted)"></line>
+      <line x1={chart.x0} x2={chart.x1} y1={ly(0)} y2={ly(0)} stroke="var(--rd-muted)" stroke-dasharray="3 3"></line>
+      {yTicks.map((v) => (
+        <g>
+          <line x1={chart.x0 - 4} x2={chart.x0} y1={ly(v)} y2={ly(v)} stroke="var(--rd-muted)"></line>
+          <text x={chart.x0 - 7} y={ly(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      {aTicks.map((v) => (
+        <g>
+          <line x1={lx(v)} x2={lx(v)} y1="252" y2="256" stroke="var(--rd-muted)"></line>
+          <text x={lx(v)} y="268" font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      <text x={(chart.x0 + chart.x1) / 2} y="284" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">angle of the gauge from a jaw, °</text>
+      <path data-k="c2" fill="none" stroke="var(--rd-blue)" stroke-width="2.2" {...attrs(S.c2)}></path>
+      <path data-k="c3" fill="none" stroke="var(--rd-accent)" stroke-width="2.2" {...attrs(S.c3)}></path>
+      <g data-k="c0" {...attrs(S.c0)}>
+        <line x1={lx(0)} x2={lx(180)} y1={ly(0)} y2={ly(0)} stroke="var(--rd-ok)" stroke-width="2.2"></line>
+        <text x={chart.x0 + 6} y={ly(0) - 10} font-size="11" fill="var(--rd-ok)">on the machine: both gauges read 0</text>
+      </g>
+      <circle data-k="m2" r="3.5" fill="var(--rd-blue)" {...attrs(S.m2)}></circle>
+      <circle data-k="m3" r="3.5" fill="var(--rd-accent)" {...attrs(S.m3)}></circle>
+      <text data-k="l2" x={chart.x0 + 6} y="100" font-size="11" fill="var(--rd-blue)" {...attrs(S.l2)}>two-point gauge</text>
+      <text data-k="l3" x={chart.x1} y="100" font-size="11" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.l3)}>three-point gauge</text>
+    </g>
+
+    <!-- step 4: three ways to hold the ring -->
+    <g data-k="barsG" {...attrs(S.barsG)}>
+      <text x={chart.x0} y="80" font-size="11.5" fill="var(--rd-muted)">out of round after release, µm</text>
+      <line x1={chart.x0} x2={chart.x1} y1={bars.y0} y2={bars.y0} stroke="var(--rd-muted)"></line>
+      <line x1={chart.x0} x2={chart.x1} y1={barY(LOBE.tol)} y2={barY(LOBE.tol)} stroke="var(--rd-ok)" stroke-dasharray="5 3"></line>
+      <text x={chart.x1} y={barY(LOBE.tol) - 6} font-size="11" text-anchor="end" fill="var(--rd-ok)">circularity 0.02</text>
+      <g>
+        <rect data-k="b0" x={bars.x[0] - bars.w / 2} width={bars.w} fill="var(--rd-accent)" {...attrs(S.b0)}></rect>
+        <rect data-k="b1" x={bars.x[1] - bars.w / 2} width={bars.w} fill="var(--rd-ok)" {...attrs(S.b1)}></rect>
+        <rect data-k="b2" x={bars.x[2] - bars.w / 2} width={bars.w} fill="var(--rd-ok)" {...attrs(S.b2)}></rect>
+      </g>
+      {barVals.map((v, i) => (
+        <text data-k={`bt${i}`} x={bars.x[i]} font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S[`bt${i}`])}>{v >= 10 ? Math.round(v) : v.toFixed(1)}</text>
+      ))}
+      {barLab.map(([a, b], i) => (
+        <g>
+          <text x={bars.x[i]} y={bars.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-ink)">{a}</text>
+          <text x={bars.x[i]} y={bars.y0 + 30} font-size="11" text-anchor="middle" fill="var(--rd-ink)">{b}</text>
+        </g>
+      ))}
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Thin-ring theory: an inextensional ring under three equal point loads (the same method gives Roark's value for two
+    loads). The ring, the jaw force and the tolerance are for illustration only; a thick part distorts much less. The form
+    is drawn about 400 times larger; the wall and the stock are not to scale. Sources: Mitutoyo, Roundtest RA-10 brochure
+    (E15019(2)), on micrometers and odd-number lobing; G. Schuetz, Modern Machine Shop (2022), on odd lobes from three-jaw
+    chucks; Machinery's Handbook on odd lobes; A. Görög and I. Görögová (2018), on clamp force, clamping rings and
+    segment jaws; ISO 8015; ISO 12181-2.
+  </Fragment>
+</Explainer>

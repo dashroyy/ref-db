@@ -45,7 +45,7 @@ const steel = 'var(--rd-blue)', ring = 'var(--rd-accent)', ink = 'var(--rd-ink)'
       <text x="8" y="166" font-size="12" fill="var(--rd-warn)">← chamber gas</text>
       <text x="8" y="182" font-size="12" fill={muted}>opens if the flange lifts</text>
     </svg>
-    <svg viewBox="0 0 220 190" role="img" aria-label="Thermal barrier: insulation and a barrier in the joint gap stop hot gas before it reaches the O-ring.">
+    <svg viewBox="0 0 220 190" role="img" aria-label="Thermal barrier: insulation and a barrier in the joint gap in front of the O-ring. The barrier closes all round or vents cooled gas all round, so that no hot jet reaches one spot of the ring.">
       <text x="6" y="16" font-size="13" font-weight="600" fill={ink}>Thermal barrier first</text>
       <rect x="6" y="40" width="208" height="44" fill={steel} fill-opacity="0.3"></rect>
       <rect x="6" y="92" width="208" height="54" fill={steel} fill-opacity="0.18"></rect>
@@ -64,13 +64,14 @@ const steel = 'var(--rd-blue)', ring = 'var(--rd-accent)', ink = 'var(--rd-ink)'
       <line x1="8" y1="88" x2="34" y2="88" stroke="var(--rd-warn)" stroke-width="2.4"></line>
       <path d="M34,88 l-6,-4 l0,8 z" fill="var(--rd-warn)"></path>
       <text x="8" y="166" font-size="12" fill="var(--rd-warn)">← hot gas</text>
-      <text x="8" y="182" font-size="12" fill={muted}>keeps gas off the seal</text>
+      <text x="8" y="182" font-size="12" fill={muted}>no hot jet on the seal</text>
     </svg>
   </div>
   <figcaption>
     A bore seal sits on a spigot, so flange lift does not open it, but the case's radial growth does. A face seal is
-    clamped by the bolts, so it stays shut until the flange lifts or rotates. Either way, a thermal barrier ahead of the
-    elastomer keeps the hot gas off it; the O-ring then only has to seal against pressure.
+    clamped by the bolts, so it stays shut until the flange lifts or rotates. Either way, a thermal barrier sits ahead of the
+    elastomer. In the Shuttle booster, it closed all round or vented cooled gas all round, so that no hot jet reached one
+    spot of the O-ring.
   </figcaption>
 </figure>
 
