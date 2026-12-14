@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import AcousticModes from '../../../components/AcousticModes.astro';
 import InstabilityCalc from '../../../components/InstabilityCalc.astro';
 import ChamberModes from '../../../components/ChamberModes.astro';
+import InstabilityPulse from '../../../components/InstabilityPulse.astro';
 
 <div class="glance">
   <div><b>In one line</b>The chamber is an organ pipe and the burning surface can amplify its notes: check every mode against the propellant's response through the burn, and design in enough damping to win.</div>
@@ -24,8 +25,10 @@ oscillation can grow to a large fraction of the mean pressure in a fraction of a
 
 - **Vibration.** Kilohertz oscillations shake the motor and everything on it: guidance, electronics, the nozzle and its
   steering. The levels can be far above the vibration specification ([Random vibration](../../verify/random-vibration/)).
-- **A rise in the mean pressure.** A large oscillation usually raises the mean pressure too (a "DC shift"). The case
-  then sees more than the stable prediction, so the margin to MEOP shrinks or disappears
+- **A rise in the mean pressure.** A large oscillation usually raises the mean pressure too (a "DC shift"). In the
+  model of Flandro and co-authors (2007), the shift grows with the square of the amplitude. In full-scale tests of
+  tactical motors, the measured shift followed the size of the oscillation (Blomshield, Mathes and co-authors, 1997).
+  The case then sees more than the stable prediction, so the margin to MEOP shrinks or disappears
   ([Propellant](../propellant/#building-meop)).
 - **Heat and erosion.** The oscillating flow thins the boundary layer, so the insulation and the nozzle get more heat
   and erode faster.
@@ -88,9 +91,26 @@ The losses work against them:
 
 The linear growth rate of a mode is the sum: $\alpha = \alpha_{\text{driving}} - \alpha_{\text{losses}}$. If it is
 positive, the oscillation grows exponentially until non-linear effects limit it, at a **limit cycle** that can be a
-large fraction of the mean pressure. A motor that is stable to small waves can still be **triggered** by a large
-disturbance, for example a piece of insulation that goes out through the nozzle. This is why stable designs are also
-tested with deliberate pulses.
+large fraction of the mean pressure. A large disturbance can also start a strong oscillation, for example a piece of
+insulation that goes out through the nozzle. This is **triggering**, and its cause is disputed. Culick, Burnley and
+Swenson (1995) explain it as a motor that is stable to small waves but not to large ones. Their model needs non-linear
+combustion as well as non-linear gas dynamics. Flandro, Fischbach and Majdalani (2007) concluded that every
+"triggered" motor that they studied was linearly unstable. In their reading, the oscillation grew so slowly from noise
+that it stayed very small. A sufficiently large pulse then made it grow rapidly to the limit cycle. They wrote that
+they believe true triggering is seldom, if ever, observed. In both readings, a quiet firing does not prove that a motor
+is stable. Brownlee (1964) wrote that "normal proof firings are unlikely to detect inherent instability". For this
+reason, published research and development programmes have fired motors with deliberate pulses (Brownlee 1964; Baum
+and co-authors 1988; Blomshield, Mathes and co-authors 1997; Mallela and co-authors 2025).
+
+<InstabilityPulse />
+
+The animation uses the threshold reading, with illustrative numbers on the 300 mm motor. The threshold falls late in
+the burn, so an early pulse dies out and the same pulse late in the burn does not. In this model, a pulse
+ten times larger gives the same limit cycle, only sooner. Flandro and co-authors report a similar result for their
+model. In tests of tactical motors, a 1% pulse decayed at 36 s⁻¹, and a 1.6% pulse started a non-linear
+oscillation. The authors describe a critical value of pulse amplitude (Mallela and co-authors, 2025). In both
+readings, a motor that passes a pulse test at one time in the burn can fail at another time. Mallela and co-authors
+pulsed each motor at 65% and 80% of the burn time.
 
 ## Why double-base motors are prone to it
 
@@ -145,8 +165,11 @@ burn-back and the structural screen after every change.
 - **Firings:** sub-scale and full-scale firings with flush-mounted, high-frequency pressure transducers sampled at tens
   of kilohertz. The grease-filled ports used for performance cannot follow kilohertz oscillations
   ([Static firing](../../verify/static-firing/#what-a-firing-measures)).
-- **Pulsed firings:** deliberate disturbances during the burn show whether an oscillation dies out. Fire at the hot and
-  the cold temperature limits too.
+- **Pulsed firings,** where the programme calls for them: a deliberate pressure pulse during the burn shows whether
+  the oscillation dies out, and how fast. The threshold and the decay rate can change during the burn, so pulse at
+  more than one time, late in the burn too. Fire at the hot and the cold temperature limits too. A slow decay means a
+  small margin. A pulse can also shrink to a small limit cycle, not to zero. Look at the end of the record as well as
+  the start.
 
 ## Calculator
 
@@ -176,7 +199,8 @@ response between 1.5 and 3.5 kHz (an illustrative band). Push **Load worked exam
 5. **What to do.** In a tube grain the port is round for the whole burn, so the 1T mode has a clean shape when it
    enters the band. The options: keep the port non-round in the second half of the burn (slots or fins at uneven angles
    in part of the grain), add rods or baffles in the port, or ask the propellant designer to move the response band or
-   add damping. Then show with a stability analysis and pulsed firings that the damping wins.
+   add damping. Then show with a stability analysis that the damping wins, and with pulsed firings where the programme
+   calls for them.
 
 <Aside type="tip" title="What the example shows">
   The danger is not at ignition, where the transverse modes are far above the band, but in the second half of the
@@ -196,6 +220,8 @@ response between 1.5 and 3.5 kHz (an illustrative band). Push **Load worked exam
 - **The energy balance.** Pressure and velocity coupling, nozzle damping, particle damping and flow turning need the
   response data of the propellant and a stability analysis.
 - **Non-linear behaviour.** The limit cycle, the DC shift and triggering need non-linear analysis and pulsed firings.
+  The published models do not agree on the cause of triggering
+  ([above](#what-drives-the-oscillation-and-what-damps-it)).
 - **Particle damping** is for one particle size in this tool. Real oxide has a distribution of sizes, which changes
   along the motor.
 - **Vortex shedding** needs a flow analysis of the port and of the inhibitors.
@@ -204,7 +230,11 @@ response between 1.5 and 3.5 kHz (an illustrative band). Push **Load worked exam
 
 - **A stability requirement:** the largest pressure oscillation allowed, usually as a fraction of the mean pressure,
   with the frequency range and the instrumentation that measures it.
-- **The pulse test:** when, how large and how many, and the decay that passes.
+- **The pulse test,** if the programme calls for one: the times in the burn, the pulse size as a fraction of the mean
+  pressure, the number of pulses, the temperatures, and the decay that passes. The programme sets the values; this
+  site gives none.
+- **The largest DC shift allowed.** If a shift is accepted, include it in MEOP
+  ([Propellant](../propellant/#building-meop)).
 - **The propellant response data** to be supplied, at the pressures and temperatures of the motor.
 - **The grain features that control stability** (slot angles and sizes, star points, rods) as critical
   characteristics on the drawing.
@@ -220,6 +250,17 @@ response between 1.5 and 3.5 kHz (an illustrative band). Push **Load worked exam
   *J. Acoust. Soc. Am.* 40 (1966) 317–324 (particle damping).
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017) (combustion instability in solid
   motors).
+- G. A. Flandro, S. R. Fischbach & J. Majdalani, "Nonlinear rocket motor stability prediction: limit amplitude,
+  triggering, and mean pressure shift", *Phys. Fluids* 19 (2007) 094101.
+- F. E. C. Culick, V. Burnley & G. Swenson, "Pulsed instabilities in solid-propellant rockets", *J. Propuls. Power*
+  11 (1995) 657–665.
+- J. D. Baum, J. N. Levine & R. L. Lovine, "Pulsed instability in rocket motors: a comparison between predictions and
+  experiments", *J. Propuls. Power* 4 (1988) 308–316.
+- F. S. Blomshield, H. B. Mathes, J. E. Crump, C. A. Beiter & M. W. Beckstead, "Nonlinear stability testing of
+  full-scale tactical motors", *J. Propuls. Power* 13 (1997) 356–366.
+- W. G. Brownlee, "Nonlinear axial combustion instability in solid propellant motors", *AIAA J.* 2 (1964) 275–284.
+- P. R. S. Mallela, P. K. Verma, S. K. Sonkar, K. Rajesh & P. A. Ramakrishna, "Evaluation of stability trends through
+  static testing in tactical motors", *Int. J. Energetic Materials and Chemical Propulsion* 24(2) (2025) 1–16.
 
 <Aside type="note">
   These are screening methods for early design and for learning. The stability of a real motor is shown by analysis

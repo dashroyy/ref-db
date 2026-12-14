@@ -48,6 +48,9 @@ import { PINS, pins, pinK, pinYield, pinEnd, pinGaps, pinLoads, pinFirstYield, p
 import { ANOD, anod, anodDebit, anodFaces } from '../src/lib/explainers.ts';
 import { CREV, crev, crevO2, crevPH, crevInit } from '../src/lib/explainers.ts';
 import { VENT, vent, ventFactor, ventGap, ventPlot, GRIND, grind, grindT, grindAbove, grindLoss, grindStress, LOBE, lobe, lobeK, lobeW, lobeForm, lobeRange, lobeTwo, lobeThree } from '../src/lib/explainers.ts';
+import { IPULSE, ipulse, iplCoef, iplRoots, iplTimes, iplAmp, iplReach, iplSummary, SLOCK, slock, slkShear, slkStudies } from '../src/lib/explainers.ts';
+import { DISH, dish, dshArm, dshCap, dshTurn, dshMove, dshGroove } from '../src/lib/explainers.ts';
+import { cantileverQ4 } from '../src/lib/fea.ts';
 import { column, section, secantLoadAt } from '../src/lib/handcalc.ts';
 import { isoFit } from '../src/lib/fits.ts';
 import { metricThread } from '../src/lib/bolts.ts';
@@ -127,6 +130,9 @@ const MS = {
   vent: VENT.ms,
   grind: GRIND.ms,
   lobe: LOBE.ms,
+  ipulse: IPULSE.ms,
+  slock: SLOCK.ms,
+  dish: DISH.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -202,6 +208,9 @@ const FILES = {
   vent: 'BarrierVent',
   grind: 'GrindBurn',
   lobe: 'ChuckLobes',
+  ipulse: 'InstabilityPulse',
+  slock: 'ShearLocking',
+  dish: 'RingDish',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -2299,4 +2308,90 @@ test('chuck lobing: three lobes after release, a two-point gauge hardly sees the
   assert.match(s4.rd.text, /light clamp, 120 N: 5\.2 µm/);
   assert.equal(s4.callG.opacity, 1);
   assert.equal(s4.barsG.opacity, 1);
+});
+
+test('instability pulse: stable to small waves, a late 5% pulse grows to the limit cycle and shifts the mean', () => {
+  // the cubic model: the late threshold and limit are 1.3% and 33% at the late decay rate of 40 per second
+  assert.ok(Math.abs(iplCoef.c2 - 3198.1) < 0.1);
+  assert.ok(Math.abs(iplCoef.c3 + 9324.0) < 0.1);
+  const e = iplRoots(IPULSE.tEarly);
+  const l = iplRoots(IPULSE.tLate);
+  assert.ok(Math.abs(e.thr - 0.0823) < 0.0005);
+  assert.ok(Math.abs(l.thr - 0.013) < 1e-9);
+  assert.ok(Math.abs(l.lim - 0.33) < 1e-9);
+  const t = iplTimes();
+  assert.ok(t.te > IPULSE.tLate + 1 && t.tEnd > t.te);
+  // the early 5% pulse decays to a tenth in about 18 ms; late pulses of 2, 5 and 20% reach the limit, 1% decays
+  assert.equal(Math.round(iplReach(IPULSE.tEarly, IPULSE.pulse, IPULSE.pulse / 10, true) * 1000), 18);
+  const rise = [0.02, 0.05, 0.2].map((a) => Math.round(iplReach(IPULSE.tLate, a, 0.9 * l.lim, false) * 1000));
+  assert.deepEqual(rise, [31, 11, 2]);
+  assert.ok(iplAmp(IPULSE.tLate, 0.01, 0.1) < 0.002, 'the 1% pulse decays');
+  // the DC shift: the mean passes MEOP, the crests pass proof but not burst
+  const m = iplSummary();
+  assert.ok(Math.abs(m.mean - 10.16) < 0.005 && m.mean > IPULSE.meop);
+  assert.ok(Math.abs(m.crest - 11.84) < 0.005 && m.crest > IPULSE.proof && m.crest < IPULSE.burst);
+  assert.ok(Number.isNaN(m.tBurst), 'the crests do not reach burst');
+  assert.match(ipulse([1, 0, 0, 0]).rd.text, /mean peak 9\.53 MPa < MEOP 10\.02/);
+  assert.match(ipulse([1, 1, 0, 0]).rd.text, /below the 8\.2% threshold · a tenth in 18 ms/);
+  assert.match(ipulse([1, 1, 1, 0]).rd.text, /33% p-p · mean 10\.16 > MEOP 10\.02 · crests 11\.8 > proof 11\.0 MPa/);
+  assert.match(ipulse([1, 1, 1, 1]).rd.text, /1% decays · 2, 5, 20% reach 90% of 33% p-p in 31, 11, 2 ms/);
+});
+
+test('shear locking: the plane-stress Q4 model gives Abaqus Table 4-1, and refining only the depth looks converged', () => {
+  const meshes = SLOCK.meshes.map(([ny, nx]) => cantileverQ4(ny, nx));
+  meshes.forEach((m, i) => assert.ok(Math.abs(m.tip - SLOCK.cps4[i]) < 0.0005, `mesh ${i}`));
+  assert.ok(Math.abs(meshes[0].sig - SLOCK.sig1) < 0.0005);
+  assert.ok(Math.abs(cantileverQ4(8, 12).tip - SLOCK.depth[0]) < 0.0005);
+  assert.ok(Math.abs(cantileverQ4(4, 24).tip - SLOCK.uniform[1]) < 0.0005);
+  assert.ok(Math.abs(cantileverQ4(8, 48).tip - SLOCK.uniform[2]) < 0.0005);
+  assert.equal(slkShear(25, 5), 12.5);
+  const st = slkStudies();
+  assert.equal(st.depth.kind, 'converged');
+  assert.equal(st.uniform.kind, 'monotonic');
+  assert.ok(Math.abs(st.uniform.p - 0.21) < 0.005);
+  assert.ok(Math.abs(st.uniform.asymptotic - 1.49) < 0.005);
+  assert.match(slock([1, 1, 0, 0]).rd.text, /CPS4 1×6: tip 0\.074 × beam theory · root stress 0\.070 ×/);
+  assert.match(slock([1, 1, 1, 0]).rd.text, /0\.242 → 0\.242 \(Table 4-1\) · uniform study: p = 0\.21/);
+  assert.match(slock([1, 1, 1, 1]).rd.text, /CPS4 0\.074 · CPS4R 20\.3 · CPS8 0\.994/);
+});
+
+test('retaining ring: a 2 mm chamfer lengthens the lever arm 5.5 times and the ring turns as far at 5.55 kN as at 30.8 kN', () => {
+  // Seeger's lever arms and catalogue values for DIN 471 35 × 1.5
+  assert.ok(Math.abs(dshArm() - 0.37) < 1e-9);
+  assert.ok(Math.abs(dshArm(DISH.g) - 2.05) < 1e-9);
+  assert.ok(Math.abs(dshArm(DISH.g) / dshArm() - 5.54) < 0.005);
+  // the same moment, so the same turn of about 11 degrees
+  assert.ok(Math.abs(DISH.FR * dshArm() - DISH.FRg * dshArm(DISH.g)) / (DISH.FR * dshArm()) < 0.002);
+  assert.equal(Math.round(dshTurn(DISH.FR, dshArm())), 11);
+  assert.equal(Math.round(dshTurn(DISH.FRg, dshArm(DISH.g))), 11);
+  assert.ok(Math.abs(dshCap(1) - 11.1) < 1e-9);
+  assert.equal(dshCap(0.3), DISH.FR, 'a small chamfer does not reduce the rating');
+  assert.ok(Math.abs((DISH.FRg * DISH.g) / DISH.FR - 0.36) < 0.005);
+  assert.ok(Math.abs(dshGroove(DISH.edge) - 12.46) < 1e-9);
+  assert.ok(Math.abs(dshMove(DISH.FR, dshArm()) - 0.07) < 0.001);
+  assert.ok(Math.abs(dshMove(DISH.FRg, dshArm(DISH.g)) - 0.39) < 0.005);
+  assert.match(dish([1, 0, 0, 0]).rd.text, /lever arm 0\.37 mm · ring 30\.8 kN · groove 17\.8 kN/);
+  assert.match(dish([1, 1, 0, 0]).rd.text, /F = 30\.8 kN · moment 11\.4 N·m · ring turns 10\.9°/);
+  assert.match(dish([1, 1, 1, 0]).rd.text, /load above 5\.55 kN: not given by the catalogue/);
+  assert.match(dish([1, 1, 1, 1]).rd.text, /groove 17\.8 kN governs · 0\.3 mm edge break: 12\.5 kN/);
+  assert.equal(dish([1, 1, 1, 1]).washG.opacity, 1);
+});
+
+test('shear locking and retaining ring: the drawing does not jump where a step starts', () => {
+  const e = 1e-9;
+  for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]], [[1, 1, 1, 0], [1, 1, 1, e]]]) {
+    assert.equal(dish(a).ring.transform, dish(b).ring.transform);
+    assert.equal(dish(a).part.points, dish(b).part.points);
+  }
+  assert.deepEqual(slock([1, 1, 0, 0]).cb0, slock([1, 1, e, 0]).cb0);
+  assert.equal(slock([1, 1, 0, 0]).enG.opacity, slock([1, 1, e, 0]).enG.opacity);
+  assert.equal(slock([1, 1, 1, 0]).studyG.opacity, slock([1, 1, 1, e]).studyG.opacity);
+  assert.equal(slock([1, 1, 1, 0]).flagG.opacity, slock([1, 1, 1, e]).flagG.opacity);
+  // the instability zoom fades its old trace out before it draws the new one
+  for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]]]) {
+    for (const key of ['zw', 'zm', 'zs']) assert.deepEqual(ipulse(a)[key], ipulse(b)[key], key);
+  }
+  for (let u = 0; u <= 1.0001; u += 0.01) assert.doesNotMatch(dish([1, 1, 1, u]).rd.text, /support washer · lever arm 2\.05/);
+  // the washer readout does not pair the washer with the chamfer arm
+  assert.match(dish([1, 1, 1, 0.1]).rd.text, /a support washer slides in/);
 });

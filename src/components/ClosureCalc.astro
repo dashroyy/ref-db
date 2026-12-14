@@ -108,7 +108,7 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
     Hand checks for early sizing. Shear allowables are 0.6·F<sub>tu</sub> and 0.577·F<sub>ty</sub>; pin bearing uses the
     usual ratios of MMPDS bearing to tensile values for the edge distance; flat bearing of a ring uses F<sub>ty</sub> and
     F<sub>tu</sub>. The net section takes the gas pressure at the joint, which is conservative. It does not include
-    stress concentration, fatigue, the uneven load share between pins or threads, pin bending, ring rolling, or
+    stress concentration, fatigue, the uneven load share between pins or threads, pin bending, ring rotation, or
     temperature. The closure plate is checked only as a flat plate, when you enter its thickness. Use your programme's
     allowables and a detailed analysis for the design.
   </div>
@@ -177,7 +177,7 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
         r('x').innerHTML = `${f(num('h'), 1)} × ${f(num('g1') + num('g2'), 1)} mm <small>height × radial depth; ${f(num('g1'), 1)} mm in the case, ${f(num('g2'), 1)} mm in the closure</small>`;
         if (num('g1') >= t) notes.push(['bad', 'The groove is as deep as the joint ring wall.']);
         if (ds > D + 2 * num('g1')) notes.push(['warn', 'The seal diameter is larger than the groove: the seal should be on the pressure side of the ring, in the bore.']);
-        notes.push(['', 'The groove in the softer part usually decides the capacity, not the ring. The ring has no preload: the joint moves by its axial clearance when it takes the load, and the seal must follow it. The abutting faces must be square and the groove edges sharp, or the ring rolls out at a much lower load (see <a href="../../joints/locking-and-retention/#retaining-rings">Retaining rings</a>).']);
+        notes.push(['', 'The groove in the softer part usually decides the capacity, not the ring. The ring has no preload: the joint moves by its axial clearance when it takes the load, and the seal must follow it. Keep the groove edges sharp and the abutting faces square. An edge break, a corner radius or radial clearance moves the bearing lines further apart. This makes the twisting moment on the ring larger. This calculator does not check ring rotation: analyse it or test it (see <a href="../../joints/locking-and-retention/#retaining-rings">Retaining rings</a>).']);
       } else if (mode === 'pins') {
         const x = radialPins({ ...base, n: Math.round(num('n')), d: num('d'), e: num('e'), t2: num('t2'), e2: num('e2'), pinMat: mat('pm') });
         res = x;

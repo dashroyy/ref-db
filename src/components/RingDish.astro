@@ -1,0 +1,137 @@
+---
+// Animation: a DIN 471 shaft ring 35 × 1.5 in its groove, loaded by a part with a sharp, square corner, then by a part
+// with a 2 mm chamfer. The load and the groove reaction are a lever arm apart, so the ring dishes (turns); the chamfer
+// makes the arm 5.5 times longer and the rated load falls from 30.8 kN to 5.55 kN. Then a support washer.
+// State: dish() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { DISH, dish, dshArm, dshCap, dshTurn, dshMove, dshGroove, attrs } from '../lib/explainers';
+
+const S = dish([1, 1, 1, 1]);
+const D = DISH;
+const C = D.chart;
+const h0 = dshArm();
+const hg = dshArm(D.g);
+const f1 = (v: number) => v.toFixed(1);
+const fk = (v: number) => (v < 10 ? v.toFixed(2) : v.toFixed(1)); // 5.55, 11.1, 30.8
+const mFR = D.FR * h0; // N·m
+const turnFR = dshTurn(D.FR, h0);
+const turnFRg = dshTurn(D.FRg, hg);
+const gStar = (D.FRg * D.g) / D.FR; // the chamfer below which the rule gives more than FR
+const steps = [
+  {
+    ms: D.ms[0],
+    html: `<b>A sharp, square part.</b> For illustration only: a DIN 471 shaft ring, 35 × 1.5, in a ⌀33.0 groove 1.0 mm deep. A part with a sharp, square corner pushes on the ring. The load from the part and the reaction from the groove wall are only ${h0.toFixed(2)} mm apart (Seeger's lever arm, 0.3 + 0.002·d<sub>1</sub>). The Seeger catalogue gives the ring ${f1(D.FR)} kN and the groove ${f1(D.FN)} kN. The groove value is for a shaft with a yield of 200 N/mm². Seeger states that its chart values have no safety factor against yield, or against fatigue under a pulsating load. The lower value, ${f1(D.FN)} kN, governs here.`,
+  },
+  {
+    ms: D.ms[1],
+    html: `<b>The hidden lever: the ring dishes.</b> The two forces are not on one line, so they make a twisting moment, F × lever arm. The ring turns and becomes a shallow cone (it dishes). Its resistance to this turn is K = ${f1(D.K)} kN·mm (Seeger's chart value, about 60 N·m for each radian of turn). Timoshenko's theory of a twisted ring gives the same formula. Seeger calculates the ring rating from this lever arm, also for a sharp part. At ${f1(D.FR)} kN the moment is ${f1(mFR)} N·m, and the ring turns about ${Math.round(turnFR)}° (computed here from the catalogue values). In this 200 N/mm² shaft, the groove reaches its rating first, at ${f1(D.FN)} kN.`,
+  },
+  {
+    ms: D.ms[2],
+    html: `<b>A 2 mm chamfer: ${D.FRg} kN.</b> Now the part has a ${D.g.toFixed(1)} mm chamfer. The contact moves 2 mm out along the ring, and the lever arm becomes ${hg.toFixed(2)} mm, ${f1(hg / h0)} times longer. The same moment of about ${f1(mFR)} N·m now comes at only ${D.FRg} kN. That is ${Math.round((100 * D.FRg) / D.FR)}% of the ring rating and ${Math.round((100 * D.FRg) / D.FN)}% of the groove rating. In this 200 N/mm² shaft, the ring, not the groove, now governs. The rated load is in inverse proportion to the chamfer: a 1.0 mm chamfer gives ${f1(dshCap(1))} kN (Seeger's rule F<sub>Rg</sub>' = F<sub>Rg</sub>·g/g'). Rotor Clip counts radial play between the part and the shaft as a chamfer of the same size. By that rule, a square part with 1.0 mm of radial play is as weak as a 1.0 mm chamfer: ${f1(dshCap(1))} kN (for illustration only). Above its rated load, the ring turns more and can come out of the groove. The catalogue gives no load for this, so that part of the figure is schematic.`,
+  },
+  {
+    ms: D.ms[3],
+    html: `<b>Make the abutment sharp, or add a washer.</b> Give the part a sharp, square corner and a close radial fit. With this ring, a chamfer below about ${gStar.toFixed(2)} mm does not reduce the rating (by Seeger's rule F<sub>Rg</sub>' = F<sub>Rg</sub>·g/g', computed here). Sometimes the part must have a large chamfer or radius, for example a rolling bearing. Then put a support washer (DIN 988) between the part and the ring. Seeger says that this gives a sharp abutment again. Clark (2003) says that the washer must be strong enough not to dish. For any other chamfer, use F<sub>Rg</sub>' = F<sub>Rg</sub>·g/g', but not more than F<sub>R</sub>. Then compare the lower of the ring and groove values with your load and the factor of your programme. Also keep the groove edge sharp. Seeger reduces the groove value in proportion to the depth that remains. A ${D.edge} mm edge break on this 1.0 mm groove cuts it to ${f1(dshGroove(D.edge))} kN.`,
+  },
+];
+const k = D.k;
+const ringL = D.xw - D.s * k; // the left face of the ring, against the groove wall at xw
+const ringT = D.ys - (D.b - D.t) * k; // the outside of the ring
+const gBot = D.ys + D.t * k; // the bottom of the groove
+const gL = D.xw - 1.6 * k; // the other wall of the groove (groove width 1.6 mm)
+const rows = ['sharp, square part', '2 mm chamfer', '1 mm chamfer', '1 mm radial gap', 'chamfer + washer'];
+const caps = [D.FR, D.FRg, dshCap(1), dshCap(1), D.FR];
+const xC = (F: number) => C.x0 + C.sx * F;
+const yTop = 70;
+const yBot = 206;
+---
+
+<Explainer name="dish" title="Animation · a chamfer on the part lengthens the lever on a retaining ring and cuts its rated load to less than a fifth" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="rg-desc">
+    <desc id="rg-desc">
+      Left: a half section, enlarged with all parts to one scale and cut through the back of the ring where it is
+      widest, of a 35 millimetre shaft with a DIN 471 retaining ring in its groove and a part that pushes on the ring
+      from the left. The load from the part and the reaction from the groove wall are a lever arm apart: the arm
+      is {h0.toFixed(2)} millimetres with a sharp, square part and {hg.toFixed(2)} millimetres with a 2 millimetre
+      chamfer. The ring turns about the groove edge, about {Math.round(turnFR)} degrees at {f1(D.FR)} kilonewtons with
+      the sharp part and the same angle at only {D.FRg} kilonewtons with the chamfer. Right: the rated load of the ring
+      for each case, {caps.map(fk).join(', ')} kilonewtons, against the groove value of {f1(D.FN)} kilonewtons, and
+      the groove value of {f1(dshGroove(D.edge))} kilonewtons with a {D.edge} millimetre edge break. A support washer
+      between the chamfered part and the ring gives the sharp abutment again.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the shaft with its groove, the ring and the part -->
+    <path d={`M40,${D.ys} L${gL},${D.ys} L${gL},${gBot} L${D.xw},${gBot} L${D.xw},${D.ys} L480,${D.ys} L480,300 L40,300 Z`} fill="var(--rd-panel2)" stroke="var(--rd-muted)"></path>
+    <text x="60" y="232" font-size="11" fill="var(--rd-muted)">shaft ⌀35</text>
+    <text data-k="escT" x="60" y="286" font-size="11" fill="var(--rd-accent)" {...attrs(S.escT)}>escape of the ring: schematic, the catalogue gives no load for it</text>
+    <polygon data-k="part" fill="var(--rd-steel)" fill-opacity="0.45" stroke="var(--rd-ink)" {...attrs(S.part)}></polygon>
+    <text x="80" y="100" font-size="11" fill="var(--rd-ink)">part</text>
+    <rect data-k="ghostR" x={ringL} y={ringT} width={D.s * k} height={gBot - ringT} fill="none" stroke="var(--rd-muted)" stroke-dasharray="3 3" {...attrs(S.ghostR)}></rect>
+    <g data-k="washG" {...attrs(S.washG)}>
+      <rect x={ringL - D.wash * k} y="104" width={D.wash * k} height={D.ys - 104} fill="var(--rd-ok)" fill-opacity="0.5" stroke="var(--rd-ok)"></rect>
+    </g>
+    <text data-k="washT" x={ringL - D.wash * k - 2} y="98" font-size="11" text-anchor="end" fill="var(--rd-ok)" {...attrs(S.washT)}>support washer</text>
+    <g data-k="ring" {...attrs(S.ring)}>
+      <rect x={ringL} y={ringT} width={D.s * k} height={gBot - ringT} fill="var(--rd-blue)" fill-opacity="0.55" stroke="var(--rd-ink)"></rect>
+    </g>
+    <text data-k="ringL" x={ringL + (D.s * k) / 2} y={ringT - 8} font-size="11" text-anchor="middle" fill="var(--rd-blue)" {...attrs(S.ringL)}>ring</text>
+    <!-- the load, the reaction and the lever arm -->
+    <g data-k="load" {...attrs(S.load)}>
+      <line x1={ringL - 64} x2={ringL - 9} y1={D.ys} y2={D.ys} stroke="var(--rd-accent)" stroke-width="2.4"></line>
+      <polygon points={`${ringL - 1},${D.ys} ${ringL - 11},${D.ys - 5} ${ringL - 11},${D.ys + 5}`} fill="var(--rd-accent)"></polygon>
+      <text x={ringL - 50} y={D.ys - 6} font-size="11" fill="var(--rd-accent)">load</text>
+    </g>
+    <g data-k="reac" {...attrs(S.reac)}>
+      <line x1={D.xw + 48} x2={D.xw + 11} y1={D.ys} y2={D.ys} stroke="var(--rd-ok)" stroke-width="2.4"></line>
+      <polygon points={`${D.xw + 2},${D.ys} ${D.xw + 12},${D.ys - 5} ${D.xw + 12},${D.ys + 5}`} fill="var(--rd-ok)"></polygon>
+      <text x={D.xw + 54} y={D.ys + 14} font-size="11" fill="var(--rd-ok)">groove wall</text>
+    </g>
+    <path data-k="armX" fill="none" stroke="var(--rd-ink)" stroke-dasharray="2 3" {...attrs(S.armX)}></path>
+    <path data-k="arm" fill="none" stroke="var(--rd-ink)" {...attrs(S.arm)}></path>
+    <text data-k="armT" x={D.xw + 54} font-size="11" fill="var(--rd-ink)" {...attrs(S.armT)}>{S.armT.text}</text>
+    <text x="40" y="312" font-size="11" fill="var(--rd-muted)">drawn enlarged, all parts to one scale; the ring turns at the true angle</text>
+
+    <!-- the chart: the rated load of the ring, and the groove -->
+    <text x="560" y="44" font-size="11.5" fill="var(--rd-muted)">rated load, kN (no factor against yield)</text>
+    <line x1={C.x0} x2={C.x0} y1={yTop} y2={yBot} stroke="var(--rd-muted)"></line>
+    {rows.map((r, i) => (
+      <>
+        <text x={C.x0 - 6} y={C.y[i] + 1} font-size="11" text-anchor="end" fill="var(--rd-ink)">{r}</text>
+        <rect data-k={`cb${i}`} x={C.x0} y={C.y[i] - 10} height={C.h} fill={i === 0 || i === 4 ? 'var(--rd-blue)' : 'var(--rd-accent)'} {...attrs(S[`cb${i}`])}></rect>
+        <text data-k={`ct${i}`} y={C.y[i] + 1} font-size="11" fill="var(--rd-ink)" {...attrs(S[`ct${i}`])}>{fk(caps[i])}</text>
+      </>
+    ))}
+    <g data-k="fnG" {...attrs(S.fnG)}>
+      <line x1={xC(D.FN)} x2={xC(D.FN)} y1={yTop - 4} y2={yBot} stroke="var(--rd-warn)" stroke-width="1.4" stroke-dasharray="5 3"></line>
+      <text x={xC(D.FN)} y={yTop - 8} font-size="11" text-anchor="middle" fill="var(--rd-warn)">groove {f1(D.FN)}</text>
+    </g>
+    <g data-k="fn2G" {...attrs(S.fn2G)}>
+      <line x1={xC(dshGroove(D.edge))} x2={xC(dshGroove(D.edge))} y1={yTop} y2={yBot} stroke="var(--rd-warn)" stroke-dasharray="2 3"></line>
+      <text x="560" y="254" font-size="11" fill="var(--rd-warn)">groove with a {D.edge} mm edge break: {f1(dshGroove(D.edge))} kN</text>
+    </g>
+    <line data-k="loadL" y1={yTop} y2={yBot} stroke="var(--rd-accent)" stroke-width="1.6" {...attrs(S.loadL)}></line>
+    <g data-k="markT" {...attrs(S.markT)}>
+      <text x="560" y="238" font-size="11" fill="var(--rd-warn)">the groove reaches its rating first</text>
+      <text x="560" y="254" font-size="11" fill="var(--rd-warn)">(200 N/mm² shaft)</text>
+    </g>
+    <text data-k="govT" x="560" y="238" font-size="11" fill="var(--rd-warn)" {...attrs(S.govT)}>the groove ({f1(D.FN)} kN) governs</text>
+    <text data-k="gapT" x="560" y="276" font-size="11" fill="var(--rd-muted)" {...attrs(S.gapT)}>radial gap: Rotor Clip's rule</text>
+  </svg>
+  <Fragment slot="caption">
+    Model: Seeger-Orbis's lever arm of the dishing moment and its ring value K. The same K formula follows from
+    Timoshenko's twisted ring. The ring is a DIN 471 ring 35 × 1.5 with the Seeger catalogue capacities. These have no
+    safety factor against yield. The turn F·arm/K is computed here. With the chamfer at {D.FRg} kN, it is
+    about {turnFRg.toFixed(1)}°. Seeger gives the axial movement as F·arm²/K plus an initial displacement of 0.02 to
+    0.05 mm for the smoothing of the contact faces (section 7.3). Without that initial displacement, the axial movement
+    is about {dshMove(D.FR, h0).toFixed(2)} mm with the sharp part at {f1(D.FR)} kN. With the chamfer at {D.FRg} kN,
+    it is {dshMove(D.FRg, hg).toFixed(2)} mm (computed here). The example is for illustration only. The drawing is
+    enlarged, with all parts to one scale. The escape of the ring after it dishes is schematic. The radial-play case
+    uses Rotor Clip's rule. Sources: Seeger-Orbis, Catalogue Seeger-Rings (2007), data chart 10 and section 7;
+    Rotor Clip, DSH-35 product page and Formulas: Retaining Ring Load Capacity; C. Clark, Machine Design (2003);
+    S. Timoshenko, Strength of Materials Part II (1956), Art. 28.
+  </Fragment>
+</Explainer>

@@ -1,0 +1,226 @@
+---
+// Animation: a quiet hot-day firing of the smokeless 300 mm motor, the threshold pulse amplitude that falls late in the
+// burn, a 5% pulse at 3.0 s that dies out, the same pulse at 7.3 s that grows to the limit cycle with a DC shift above
+// MEOP and crests above proof, and pulses of four sizes at 7.3 s.
+// State: ipulse() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { IPULSE, ipulse, iplPlot, iplRoots, iplReach, iplStable, iplSummary, hcBurn, HOTCOLD, attrs } from '../lib/explainers';
+
+const S = ipulse([1, 1, 1, 1]);
+const I = IPULSE;
+const P = iplPlot;
+const sum = iplSummary();
+const peak = hcBurn(HOTCOLD.inp.tHot).peak.toFixed(2);
+const pc = (a: number) => (100 * a).toFixed(a < 0.1 ? 1 : 0);
+const thrE = pc(iplRoots(I.tEarly).thr);
+const thrL = pc(I.At);
+const AL = pc(I.AL);
+const tenth = Math.round(1000 * iplReach(I.tEarly, I.pulse, I.pulse / 10, true));
+const [r2p, r5p, r20p] = [0.02, 0.05, 0.2].map((a) => Math.round(1000 * iplReach(I.tLate, a, 0.9 * I.AL)));
+const cyc = Math.round((r5p / 1000) * I.f1L);
+const dc = Math.round(100 * I.kap * I.AL ** 2);
+const mean = sum.mean.toFixed(2);
+const crest = sum.crest.toFixed(1);
+const dur = (sum.t1 - sum.t0).toFixed(2);
+const steps = [
+  {
+    ms: I.ms[0],
+    html: `<b>A quiet firing.</b> For illustration only: a smokeless version of the 300 mm motor fires on a hot day. It uses the pressures of the site's 300 mm examples: the stable mean pressure peaks at ${peak} MPa, and MEOP is ${I.meop.toFixed(2)} MPa. Suppose that the stability analysis finds every mode stable. In this model that is true for small waves: they decay at ${-I.cE} s⁻¹ early in the burn and at ${-I.cL} s⁻¹ late in the burn. The firing is smooth, and the mean pressure stays below MEOP.`,
+  },
+  {
+    ms: I.ms[1],
+    html: `<b>The hidden threshold.</b> The motor is stable to small waves but not to large ones. In this model, a wave grows only if it is larger than a threshold. Early in the burn, the threshold is ${thrE}% of the mean pressure, peak to peak. Late in the burn, small waves decay more slowly, and the threshold falls to ${thrL}%. A 5% pulse at 3.0 s is below the threshold, so it falls to a tenth in about ${tenth} ms. A pulse test there shows a stable motor.`,
+  },
+  {
+    ms: I.ms[2],
+    html: `<b>A late pulse: limit cycle and DC shift.</b> Pulse the same motor at 7.3 s, again with 5%. This is above the ${thrL}% threshold. The wave steepens and grows toward its limit cycle, ${AL}% peak to peak. It gets to 90% of it in about ${r5p} ms (about ${cyc} cycles of the ${I.f1L} Hz 1L mode). In this model, the mean pressure rises with the square of the amplitude: a DC shift of ${dc}%, to ${mean} MPa. This is above MEOP for ${dur} s. The wave crests reach ${crest} MPa at the head end, above the proof pressure of ${I.proof.toFixed(1)} MPa. The proof test never loaded the case to that pressure.`,
+  },
+  {
+    ms: I.ms[3],
+    html: `<b>Pulse late too, and limit the shift.</b> In this model, every pulse above the threshold ends at the same limit cycle. Pulses of 2%, 5% and 20% at 7.3 s all grow toward ${AL}% peak to peak. Only the time to reach 90% of it changes: ${r2p} ms, ${r5p} ms and ${r20p} ms. A 1% pulse decays. Mallela and co-authors (2025) measured almost the same limit-cycle amplitude after pulses of 1.6% and 3.65%. So the time of the pulse matters more than its size. Where the programme calls for pulse tests, pulse late in the burn as well as early. Record the decay rate: a slow decay means a small margin. Set limits for the oscillation amplitude and the DC shift. State whether MEOP includes the DC shift and the oscillation crests. Include an accepted shift in MEOP, or change the design.`,
+  },
+];
+const { plot, strip, zoom, amp } = I;
+const lines = [
+  { p: I.burst, c: 'var(--rd-muted)', t: `burst ${I.burst.toFixed(1)}`, w: 1, d: '2 3', lx: 240 },
+  { p: I.proof, c: 'var(--rd-accent)', t: `proof ${I.proof.toFixed(1)}`, w: 1.3, d: '6 3', lx: 68 },
+  { p: I.meop, c: 'var(--rd-warn)', t: `MEOP ${I.meop.toFixed(2)}`, w: 1.3, d: '6 3', lx: 150 },
+];
+const zLines = [
+  { p: I.burst, c: 'var(--rd-muted)', t: 'burst', w: 1, d: '2 3' },
+  { p: I.proof, c: 'var(--rd-accent)', t: 'proof', w: 1.3, d: '6 3' },
+  { p: I.meop, c: 'var(--rd-warn)', t: 'MEOP', w: 1.3, d: '6 3' },
+];
+const sTicks = [
+  [0.01, '1'],
+  [0.03, '3'],
+  [0.1, '10'],
+  [0.3, '30'],
+] as const;
+const ampCol = ['var(--rd-accent)', 'var(--rd-hot)', 'var(--rd-warn)', 'var(--rd-ok)'];
+const pulses = [I.tEarly, I.tLate].map((t) => ({ x: P.x(t), y: plot.y0 }));
+---
+
+<Explainer name="ipulse" title="Animation · a quiet firing is not proof of a stable motor: the threshold, the limit cycle and the DC shift" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="ip-desc">
+    <desc id="ip-desc">
+      Left: the head-end pressure of a hot-day firing against time, 0 to 9.5 seconds, with lines for
+      MEOP {I.meop.toFixed(2)}, proof {I.proof.toFixed(1)} and burst {I.burst.toFixed(1)} megapascals. Below it, the pulse
+      needed to start an oscillation, {thrE} per cent early in the burn and {thrL} per cent late in the burn. A 5 per
+      cent pulse at 3.0 seconds is below the threshold and dies out. The same pulse at 7.3 seconds is above it: a band of
+      oscillation {AL} per cent peak to peak appears, the mean pressure rises to {mean} megapascals, above MEOP, and the
+      crests reach {crest} megapascals, above proof. Right: the head-end wave in the 20 milliseconds after each pulse,
+      then the amplitude after pulses of 1, 2, 5 and 20 per cent at 7.3 seconds. The 1 per cent pulse decays, and the
+      others all reach the same limit cycle.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the pressure against time -->
+    <text x={plot.x0} y="40" font-size="11.5" fill="var(--rd-muted)">head-end pressure, MPa</text>
+    <line x1={plot.x0} x2={plot.x0} y1={plot.y0} y2={plot.y1} stroke="var(--rd-muted)"></line>
+    <line x1={plot.x0} x2={plot.x1} y1={plot.y0} y2={plot.y0} stroke="var(--rd-muted)"></line>
+    {[0, 4, 8, 12].map((v) => (
+      <g>
+        <line x1={plot.x0 - 4} x2={plot.x0} y1={P.y(v)} y2={P.y(v)} stroke="var(--rd-muted)"></line>
+        <text x={plot.x0 - 7} y={P.y(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    {[0, 2, 4, 6, 8].map((v) => (
+      <g>
+        <line x1={P.x(v)} x2={P.x(v)} y1={plot.y0} y2={plot.y0 + 4} stroke="var(--rd-muted)"></line>
+        <text x={P.x(v)} y={plot.y0 + 15} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    <text x={plot.x1} y={plot.y0 + 15} font-size="11" text-anchor="end" fill="var(--rd-muted)">time, s</text>
+    {lines.map((l) => (
+      <g>
+        <line x1={plot.x0} x2={plot.x1} y1={P.y(l.p)} y2={P.y(l.p)} stroke={l.c} stroke-width={l.w} stroke-dasharray={l.d}></line>
+        <text x={l.lx} y={P.y(l.p) - 3} font-size="11" fill={l.c}>{l.t}</text>
+      </g>
+    ))}
+    <line data-k="meopHi" y1={P.y(I.meop)} y2={P.y(I.meop)} stroke="var(--rd-warn)" stroke-width="4" {...attrs(S.meopHi)}></line>
+    <path data-k="band" fill="var(--rd-hot)" fill-opacity="0.35" {...attrs(S.band)}></path>
+    <path data-k="trace" fill="none" stroke="var(--rd-ink)" stroke-width="1.6" {...attrs(S.trace)}></path>
+    <path data-k="meanDC" fill="none" stroke="var(--rd-hot)" stroke-width="2" {...attrs(S.meanDC)}></path>
+    <text x={P.x(4.6)} y={P.y(iplStable(4.6)) + 22} font-size="11" fill="var(--rd-muted)">stable mean</text>
+    <g data-k="pulE" {...attrs(S.pulE)}>
+      <polygon points={`${pulses[0].x},${pulses[0].y - 9} ${pulses[0].x - 5},${pulses[0].y} ${pulses[0].x + 5},${pulses[0].y}`} fill="var(--rd-ink)"></polygon>
+      <text x={pulses[0].x} y={pulses[0].y - 13} font-size="11" text-anchor="middle" fill="var(--rd-ink)">5% pulse</text>
+    </g>
+    <g data-k="pulL" {...attrs(S.pulL)}>
+      <polygon points={`${pulses[1].x},${pulses[1].y - 9} ${pulses[1].x - 5},${pulses[1].y} ${pulses[1].x + 5},${pulses[1].y}`} fill="var(--rd-ink)"></polygon>
+      <text x={pulses[1].x} y={pulses[1].y - 13} font-size="11" text-anchor="middle" fill="var(--rd-ink)">5% pulse</text>
+    </g>
+    <g data-k="noteG" {...attrs(S.noteG)}>
+      <text x="440" y="140" font-size="11" text-anchor="end" fill="var(--rd-accent)">crests up to {crest} MPa: above proof</text>
+      <text x="440" y="156" font-size="11" text-anchor="end" fill="var(--rd-warn)">mean up to {mean} MPa: above MEOP for {dur} s</text>
+    </g>
+
+    <!-- the strip: the pulse needed to start the oscillation -->
+    <g data-k="stripG" {...attrs(S.stripG)}>
+      <line x1={plot.x0} x2={plot.x0} y1={strip.y0} y2={strip.y1} stroke="var(--rd-muted)"></line>
+      <line x1={plot.x0} x2={plot.x1} y1={strip.y0} y2={strip.y0} stroke="var(--rd-muted)"></line>
+      {sTicks.map(([a, t]) => (
+        <g>
+          <line x1={plot.x0 - 4} x2={plot.x0} y1={P.sy(a)} y2={P.sy(a)} stroke="var(--rd-muted)"></line>
+          <text x={plot.x0 - 7} y={P.sy(a) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{t}</text>
+        </g>
+      ))}
+      <text x={plot.x0 + 6} y={strip.y1 + 11} font-size="11" fill="var(--rd-muted)">pulse needed to start the oscillation, % p-p</text>
+      <path data-k="thr" fill="none" stroke="var(--rd-blue)" stroke-width="2" {...attrs(S.thr)}></path>
+      <g data-k="thrT" {...attrs(S.thrT)}>
+        <text x={P.x(1.2)} y={P.sy(iplRoots(1.2).thr) + 14} font-size="11" fill="var(--rd-blue)">{thrE}%</text>
+        <text x={plot.x1} y={P.sy(I.At) - 5} font-size="11" text-anchor="end" fill="var(--rd-blue)">{thrL}%</text>
+      </g>
+      <g data-k="dotE" {...attrs(S.dotE)}>
+        <circle cx={P.x(I.tEarly)} cy={P.sy(I.pulse)} r="3.5" fill="var(--rd-ok)"></circle>
+        <text x={P.x(I.tEarly) + 7} y={P.sy(I.pulse) + 4} font-size="11" fill="var(--rd-ok)">5%: decays</text>
+      </g>
+      <g data-k="dotL" {...attrs(S.dotL)}>
+        <circle cx={P.x(I.tLate)} cy={P.sy(I.pulse)} r="3.5" fill="var(--rd-accent)"></circle>
+        <text x={P.x(I.tLate) + 7} y={P.sy(I.pulse) + 4} font-size="11" fill="var(--rd-accent)">5%: grows</text>
+      </g>
+      <g data-k="dot4" {...attrs(S.dot4)}>
+        <circle cx={P.x(I.tLate)} cy={P.sy(0.2)} r="3.5" fill="var(--rd-accent)"></circle>
+        <text x={P.x(I.tLate) + 7} y={P.sy(0.2) + 4} font-size="11" fill="var(--rd-accent)">20%</text>
+        <circle cx={P.x(I.tLate)} cy={P.sy(0.02)} r="3.5" fill="var(--rd-accent)"></circle>
+        <text x={P.x(I.tLate) + 7} y={P.sy(0.02) + 4} font-size="11" fill="var(--rd-accent)">2%</text>
+        <circle cx={P.x(I.tLate)} cy={P.sy(0.01)} r="3.5" fill="var(--rd-ok)"></circle>
+        <text x={P.x(I.tLate) + 7} y={P.sy(0.01) + 5} font-size="11" fill="var(--rd-ok)">1%: decays</text>
+      </g>
+    </g>
+
+    <!-- the zoom: the head-end wave in the 20 ms after the pulse -->
+    <g data-k="zoomG" {...attrs(S.zoomG)}>
+      <text data-k="zt" x={zoom.x0} y="40" font-size="11.5" fill="var(--rd-muted)">{S.zt.text}</text>
+      <line x1={zoom.x0} x2={zoom.x0} y1={zoom.y0} y2={zoom.y1} stroke="var(--rd-muted)"></line>
+      <line x1={zoom.x0} x2={zoom.x1} y1={zoom.y0} y2={zoom.y0} stroke="var(--rd-muted)"></line>
+      {[8, 10, 12].map((v) => (
+        <g>
+          <line x1={zoom.x0 - 4} x2={zoom.x0} y1={P.zy(v)} y2={P.zy(v)} stroke="var(--rd-muted)"></line>
+          <text x={zoom.x0 - 7} y={P.zy(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      {[0, 5, 10, 15].map((v) => (
+        <g>
+          <line x1={P.zx(v)} x2={P.zx(v)} y1={zoom.y0} y2={zoom.y0 + 4} stroke="var(--rd-muted)"></line>
+          <text x={P.zx(v)} y={zoom.y0 + 15} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      <text x={zoom.x1} y={zoom.y0 + 15} font-size="11" text-anchor="end" fill="var(--rd-muted)">20 ms</text>
+      {zLines.map((l) => (
+        <g>
+          <line x1={zoom.x0} x2={zoom.x1} y1={P.zy(l.p)} y2={P.zy(l.p)} stroke={l.c} stroke-width={l.w} stroke-dasharray={l.d}></line>
+          <text x={zoom.x1 + 4} y={P.zy(l.p) + 4} font-size="11" fill={l.c}>{l.t}</text>
+        </g>
+      ))}
+      <line data-k="zs" x1={zoom.x0} x2={zoom.x1} stroke="var(--rd-muted)" stroke-dasharray="3 3" {...attrs(S.zs)}></line>
+      <path data-k="zm" fill="none" stroke="var(--rd-hot)" stroke-width="2" {...attrs(S.zm)}></path>
+      <path data-k="zw" fill="none" stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.zw)}></path>
+    </g>
+
+    <!-- step 4: the amplitude after pulses of four sizes at 7.3 s -->
+    <g data-k="ampG" {...attrs(S.ampG)}>
+      <text x={amp.x0} y="40" font-size="11.5" fill="var(--rd-muted)">amplitude, % p-p (log scale)</text>
+      <line x1={amp.x0} x2={amp.x0} y1={amp.y0} y2={amp.y1} stroke="var(--rd-muted)"></line>
+      <line x1={amp.x0} x2={amp.x1} y1={amp.y0} y2={amp.y0} stroke="var(--rd-muted)"></line>
+      {[0, 20, 40].map((v) => (
+        <g>
+          <line x1={P.ax(v)} x2={P.ax(v)} y1={amp.y0} y2={amp.y0 + 4} stroke="var(--rd-muted)"></line>
+          <text x={P.ax(v)} y={amp.y0 + 15} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+        </g>
+      ))}
+      <text x={amp.x1} y={amp.y0 + 15} font-size="11" text-anchor="end" fill="var(--rd-muted)">60 ms</text>
+      <text x={(amp.x0 + amp.x1) / 2} y={amp.y0 + 31} font-size="11" text-anchor="middle" fill="var(--rd-muted)">after a pulse at 7.3 s</text>
+      <line x1={amp.x0} x2={amp.x1} y1={P.ay(I.AL)} y2={P.ay(I.AL)} stroke="var(--rd-hot)" stroke-dasharray="6 3"></line>
+      <text x={amp.x1} y={P.ay(I.AL) - 4} font-size="11" text-anchor="end" fill="var(--rd-hot)">limit cycle {AL}%</text>
+      <line x1={amp.x0} x2={amp.x1} y1={P.ay(I.At)} y2={P.ay(I.At)} stroke="var(--rd-blue)" stroke-dasharray="6 3"></line>
+      <text x={amp.x1} y={P.ay(I.At) - 4} font-size="11" text-anchor="end" fill="var(--rd-blue)">threshold {thrL}%</text>
+      {I.sizes.map((a, i) => (
+        <g>
+          <path data-k={`am${i}`} fill="none" stroke={ampCol[i]} stroke-width="2" {...attrs(S[`am${i}`])}></path>
+          <text x={amp.x0 - 4} y={P.ay(a) + 4} font-size="11" text-anchor="end" fill={ampCol[i]}>{pc(a).replace('.0', '')}%</text>
+        </g>
+      ))}
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Model: dA/dt = c₁A + c₂A² + c₃A³, with A the head-end oscillation, peak to peak, over the mean pressure. This is
+    the form of Eq. 20 of Flandro, Fischbach and Majdalani (2007), to the third order. Here c₂ is positive, a non-linear
+    gain, and c₃ is negative. The positive c₂ gives a threshold of the subcritical kind that Culick, Burnley and Swenson
+    (1995) describe, and c₃ gives the limit cycle. Flandro et al. take the second-order term as a loss. With a loss
+    there, their equation to the second order has no threshold. All model values are for illustration only. Small
+    waves decay at {-I.cE} s⁻¹ early and at {-I.cL} s⁻¹ late. These rates are inside the range measured in the tests of
+    Blomshield and co-authors (Fig. 4 of Flandro et al.). The late threshold is between the 1% pulse that decayed and
+    the 1.6% pulse that grew in Mallela et al. The limit cycle is set so that the crests stay below burst. The sources
+    do not say if their pulse sizes are peak or peak to peak. The mean pressure shift is proportional to the amplitude
+    squared (Eq. 31 of Flandro et al., taken as quasi-steady). Its factor does not come from a test. The wave is drawn
+    as a sine at a small amplitude and as the steep 20-mode sum of Eq. 4 at the limit cycle. The model stops at the end
+    of the steady burn, and the band is only tapered in the tail-off. The pressures are those of the site's 300 mm motor
+    examples, for this example only. The pulse is shown only as a time and a size. Sources: G. A. Flandro et al., Phys.
+    Fluids 19 (2007) 094101; F. E. C. Culick et al.,
+    J. Propuls. Power 11 (1995) 657–665; P. R. S. Mallela et al., Int. J. Energetic Mater. Chem. Propuls. 24 (2025) 1–16.
+  </Fragment>
+</Explainer>

@@ -1,0 +1,179 @@
+---
+// Animation: the Abaqus Getting Started cantilever meshed with fully integrated 4-node elements. One element bent by a
+// moment becomes a trapezoid and shears at its Gauss points; the false shear takes the energy, so the tip deflection and
+// the root stress are far too low while the reactions still balance; more layers change nothing, only shorter elements
+// help; 8-node and reduced-integration elements, and the hourglass mode.
+// State: slock() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { SLOCK, slock, slkShear, slkStudies, attrs } from '../lib/explainers';
+
+const S = slock([1, 1, 1, 1]);
+const L = SLOCK;
+const { beam: B, pan, chart: C } = L;
+const shear = slkShear(L.L / 6, L.H);
+const sd = slkStudies();
+const f3 = (v: number) => v.toFixed(3);
+const pcU = Math.round(100 * L.depth[0]);
+const steps = [
+  {
+    ms: L.ms[0],
+    html: `<b>Bend one element.</b> For illustration, use the cantilever of the Abaqus guide <i>Getting Started with Abaqus/CAE</i>. It is 150 mm long, 5 mm deep and 2.5 mm thick, with E = 70 GPa and ν = 0. A 5 N load acts at the tip. Beam theory gives a tip deflection of ${L.ref.toFixed(2)} mm. The mesh has one 4-node element through the depth and six along the length, so each element is 25 × 5 mm. In real bending, the top and bottom lines curve, and the vertical lines stay at 90° to them. A 4-node element has straight edges, so under a bending moment it becomes a trapezoid. At its four integration points, the right angle opens or closes. This is a shear strain that the real beam does not have.`,
+  },
+  {
+    ms: L.ms[1],
+    html: `<b>The false shear takes the energy.</b> In each 25 × 5 mm element bent by a moment, the false shear stores ${shear.toFixed(1)} times the bending energy. The ratio is (G/E)(l/H)², with l/H = 5 (computed here). The element is thus about ${(1 + shear).toFixed(1)} times too stiff in bending. Abaqus gives a tip deflection of ${f3(L.cps4[0])} of beam theory for this mesh, only ${(L.cps4[0] * L.ref).toFixed(2)} mm. The bending stress at the root integration point is ${f3(L.sig1)} of beam theory (computed here). A stress that is too low is the dangerous error. The reactions still balance the load exactly, 5 N and 750 N·mm, so the equilibrium check passes.`,
+  },
+  {
+    ms: L.ms[2],
+    html: `<b>More layers change nothing.</b> The mesh is refined. Abaqus Table 4-1 (depth × length) gives ${f3(L.cps4[0])} for 1×6, ${f3(L.cps4[1])} for 2×12, ${f3(L.cps4[2])} for 4×12 and ${f3(L.cps4[3])} for 8×24. Twice the layers changed nothing. Prathap (1985), as quoted in the Abaqus Benchmarks Guide, states that more elements through the depth do not relieve the locking. The false shear depends on the element length divided by the beam depth (computed here). A study that refines only through the depth (2×12, 4×12, 8×12) gives ${f3(L.depth[0])} three times (computed here). Typed into the calculator on this page, it gives "converged", at ${pcU}% of the true deflection. A uniform refinement gives ${L.uniform.map(f3).join(', ').replace(/, ([^,]*)$/, ' and $1')} (computed here). Its observed order is only ${sd.uniform.p.toFixed(2)}, and its asymptotic-range ratio is ${sd.uniform.asymptotic.toFixed(2)}, not near 1. The calculator says that it is not yet in the asymptotic range.`,
+  },
+  {
+    ms: L.ms[3],
+    html: `<b>Use elements that can bend.</b> The edges of an 8-node element can curve. With the same six elements, CPS8 gives ${f3(L.cps8)} of beam theory. Reduced integration (CPS4R) removes the false shear. But the bending shape then has zero strain at the single integration point: this is the hourglass mode. With one layer, the table marks the result "no stiffness to resist the applied load". Only the small artificial hourglass stiffness gives an answer: ${L.cps4r[0].toFixed(1)} times beam theory. With 2, 4 and 8 layers, Abaqus gives ${L.cps4r.slice(1).map(f3).join(', ').replace(/, ([^,]*)$/, ' and $1')}. For bending of solid parts, use second-order elements. Incompatible-mode elements also work if they stay near rectangular. With reduced integration, Abaqus advises at least four elements through the thickness. Check the hourglass energy. Refine in all directions. Compare the result with a hand calculation.`,
+  },
+];
+const by = (v: number) => C.y0 - C.sy * v;
+const meshes = L.meshes.map(([a, b]) => `${a}×${b}`);
+const hatch = Array.from({ length: 7 }, (_, i) => 52 + i * 10);
+---
+
+<Explainer name="slock" title="Animation · fully integrated 4-node elements lock in bending, and more layers do not help" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="sl-desc">
+    <desc id="sl-desc">
+      Top left: a cantilever 150 millimetres long and 5 millimetres deep, fixed at the left, with a 5 newton load at the
+      tip, meshed with 4-node elements, and the beam-theory deflection as a dashed outline. Below it, one element bent by
+      a moment: the material curves and keeps its right angles, but the 4-node element becomes a trapezoid with straight
+      edges, and its angles change at the four integration points. The false shear stores {shear.toFixed(1)} times the
+      bending energy, so the tip moves only {f3(L.cps4[0])} of beam theory while the reactions still balance. Right: the
+      tip deflection divided by beam theory for the meshes 1×6, 2×12, 4×12 and 8×24: {L.cps4.map(f3).join(', ')}, so
+      twice the layers give the same answer. Then reduced integration, {L.cps4r[0].toFixed(1)}, {L.cps4r.slice(1).map(f3).join(', ')},
+      and 8-node elements, {f3(L.cps8)} with six elements, with the hourglass mode of a row of elements.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the beam -->
+    <text data-k="meshT" x={B.x0 + 8} y="52" font-size="11.5" fill="var(--rd-muted)">{S.meshT.text}</text>
+    <rect x={B.x0 - 14} y={B.top - 16} width="14" height={B.bot - B.top + 32} fill="var(--rd-panel2)" stroke="var(--rd-muted)"></rect>
+    {hatch.map((y) => <line x1={B.x0 - 14} x2={B.x0} y1={y + 8} y2={y - 2} stroke="var(--rd-muted)"></line>)}
+    <path data-k="ghost" fill="none" stroke="var(--rd-ok)" stroke-width="1.4" stroke-dasharray="5 3" {...attrs(S.ghost)}></path>
+    <text data-k="ghostT" x={B.x1 + 8} y={(B.top + B.bot) / 2 + B.def + 4} font-size="11" fill="var(--rd-ok)" {...attrs(S.ghostT)}>beam theory</text>
+    <path data-k="mesh" fill="none" stroke="var(--rd-ink)" stroke-width="1.3" {...attrs(S.mesh)}></path>
+    <g data-k="load" {...attrs(S.load)}>
+      <line x1={B.x1} x2={B.x1} y1={B.top - 30} y2={B.top - 6} stroke="var(--rd-accent)" stroke-width="2"></line>
+      <polygon points={`${B.x1},${B.top - 1} ${B.x1 - 5},${B.top - 9} ${B.x1 + 5},${B.top - 9}`} fill="var(--rd-accent)"></polygon>
+      <text x={B.x1 + 8} y={B.top - 18} font-size="11" fill="var(--rd-accent)">5 N</text>
+    </g>
+    <g data-k="reacG" {...attrs(S.reacG)}>
+      <text x="20" y="148" font-size="11" fill="var(--rd-ok)">reactions 5 N and 750 N·mm</text>
+      <text x="20" y="163" font-size="11" fill="var(--rd-ok)">= the load: the check passes</text>
+    </g>
+
+    <!-- steps 1 and 2: one element bent by a moment -->
+    <g data-k="panG" {...attrs(S.panG)}>
+      <g data-k="matG" {...attrs(S.matG)}>
+        <text x={pan.cx[0]} y="204" font-size="11" text-anchor="middle" fill="var(--rd-ink)">material: edges curve</text>
+        <path data-k="matO" fill="var(--rd-steel)" fill-opacity="0.25" stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.matO)}></path>
+        <path data-k="matL" fill="none" stroke="var(--rd-muted)" stroke-dasharray="3 3" {...attrs(S.matL)}></path>
+        {[0, 1, 2, 3].map((i) => (
+          <circle data-k={`mp${i}`} r="2.6" fill="var(--rd-ok)" {...attrs(S[`mp${i}`])}></circle>
+        ))}
+        <text x={pan.cx[0]} y="292" font-size="11" text-anchor="middle" fill="var(--rd-ok)">the angles stay 90°</text>
+      </g>
+      <text x={pan.cx[1]} y="204" font-size="11" text-anchor="middle" fill="var(--rd-ink)">4-node element: straight edges</text>
+      <path data-k="q4O" fill="var(--rd-steel)" fill-opacity="0.25" stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.q4O)}></path>
+      <path data-k="q4L" fill="none" stroke="var(--rd-muted)" stroke-dasharray="3 3" {...attrs(S.q4L)}></path>
+      {[0, 1, 2, 3].map((i) => (
+        <circle data-k={`gp${i}`} r="2.6" fill="var(--rd-accent)" {...attrs(S[`gp${i}`])}></circle>
+      ))}
+      <text data-k="angT" x={pan.cx[1]} y="292" font-size="11" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.angT)}>not 90° at the 4 points: false shear</text>
+      <g data-k="enG" {...attrs(S.enG)}>
+        <text x="30" y="204" font-size="11" fill="var(--rd-ink)">energy in one bent element</text>
+        <g>
+          <rect data-k="enB" x="30" y="222" height="14" fill="var(--rd-ok)" {...attrs(S.enB)}></rect>
+          <rect data-k="enS" x="30" y="252" height="14" fill="var(--rd-accent)" {...attrs(S.enS)}></rect>
+        </g>
+        <g data-k="enT" {...attrs(S.enT)}>
+          <text x="48" y="233" font-size="11" fill="var(--rd-ok)">bending: 1</text>
+          <text x={36 + 12 * shear} y="263" font-size="11" fill="var(--rd-accent)">false shear: {shear.toFixed(1)}</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- step 3: the two mesh studies (computed here) -->
+    <g data-k="studyG" {...attrs(S.studyG)}>
+      <text x="30" y="206" font-size="11" fill="var(--rd-muted)">computed here, the same beam:</text>
+      <text x="30" y="226" font-size="11" fill="var(--rd-ink)">refine only through the depth: 2×12, 4×12, 8×12</text>
+      <text x="30" y="242" font-size="11" fill="var(--rd-accent)">{L.depth.map(f3).join(', ')} → the calculator says "converged", at {pcU}%</text>
+      <text x="30" y="266" font-size="11" fill="var(--rd-ink)">refine in all directions: 2×12, 4×24, 8×48</text>
+      <text x="30" y="282" font-size="11" fill="var(--rd-ok)">{L.uniform.map(f3).join(', ')} → p = {sd.uniform.p.toFixed(2)}, ratio {sd.uniform.asymptotic.toFixed(2)}: not converged</text>
+    </g>
+
+    <!-- step 4: an 8-node element, a 1-point element and the hourglass mode -->
+    <g data-k="s4G" {...attrs(S.s4G)}>
+      <text x="120" y="204" font-size="11" text-anchor="middle" fill="var(--rd-ok)">8-node: the edges can curve</text>
+      <path data-k="q8O" fill="var(--rd-steel)" fill-opacity="0.25" stroke="var(--rd-ok)" stroke-width="1.6" {...attrs(S.q8O)}></path>
+      <text x="360" y="204" font-size="11" text-anchor="middle" fill="var(--rd-blue)">1 point: zero strain at the centre</text>
+      <path data-k="q4rO" fill="var(--rd-steel)" fill-opacity="0.25" stroke="var(--rd-blue)" stroke-width="1.4" {...attrs(S.q4rO)}></path>
+      <path data-k="q4rL" fill="none" stroke="var(--rd-blue)" {...attrs(S.q4rL)}></path>
+      <circle cx="360" cy={pan.cy} r="3" fill="var(--rd-blue)"></circle>
+      <path data-k="hgP" fill="none" stroke="var(--rd-blue)" stroke-width="1.3" {...attrs(S.hgP)}></path>
+      {[0, 1, 2, 3].map((i) => <circle cx={300 + 40 * i} cy="282" r="2.4" fill="var(--rd-blue)"></circle>)}
+      <text x="452" y="286" font-size="11" fill="var(--rd-blue)">hourglass mode</text>
+      <text x="452" y="300" font-size="11" fill="var(--rd-muted)">(schematic)</text>
+    </g>
+
+    <!-- the bar chart: tip deflection ÷ beam theory -->
+    <text x={C.x0} y="44" font-size="11.5" fill="var(--rd-muted)">tip deflection ÷ beam theory</text>
+    <line x1={C.x0} x2={C.x0} y1={C.y0} y2={C.top} stroke="var(--rd-muted)"></line>
+    <line x1={C.x0} x2={C.x1} y1={C.y0} y2={C.y0} stroke="var(--rd-muted)"></line>
+    <line x1={C.x0} x2={C.x1} y1={by(1)} y2={by(1)} stroke="var(--rd-ok)" stroke-dasharray="5 3"></line>
+    <text data-k="btT" x={C.x1} y={by(1) - 4} font-size="11" text-anchor="end" fill="var(--rd-ok)" {...attrs(S.btT)}>beam theory = 1</text>
+    {[0, 0.5, 1].map((v) => (
+      <g>
+        <line x1={C.x0 - 4} x2={C.x0} y1={by(v)} y2={by(v)} stroke="var(--rd-muted)"></line>
+        <text x={C.x0 - 7} y={by(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    {meshes.map((m, i) => (
+      <text x={C.gx[i]} y={C.y0 + 15} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{m}</text>
+    ))}
+    <text x={(C.x0 + C.x1) / 2} y={C.y0 + 30} font-size="11" text-anchor="middle" fill="var(--rd-muted)">mesh, depth × length</text>
+    {L.cps4.map((v, i) => (
+      <>
+        <rect data-k={`cb${i}`} x={C.gx[i] - 14 - C.w / 2} width={C.w} fill="var(--rd-accent)" {...attrs(S[`cb${i}`])}></rect>
+        <text data-k={`ct${i}`} x={C.gx[i] - 14} font-size="10.5" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S[`ct${i}`])}>{f3(v)}</text>
+      </>
+    ))}
+    {L.cps4r.map((v, i) => (
+      <>
+        <rect data-k={`rb${i}`} x={C.gx[i] - C.w / 2} width={C.w} fill="var(--rd-blue)" {...attrs(S[`rb${i}`])}></rect>
+        {i > 0 && <text data-k={`rt${i}`} x={C.gx[i]} font-size="10.5" text-anchor="middle" fill="var(--rd-blue)" {...attrs(S[`rt${i}`])}>{f3(v)}</text>}
+      </>
+    ))}
+    <rect data-k="qb" x={C.gx[0] + 16 - C.w / 2} width={C.w} fill="var(--rd-ok)" {...attrs(S.qb)}></rect>
+    <text data-k="qt" x={C.gx[0] + 10} font-size="10.5" fill="var(--rd-ok)" {...attrs(S.qt)}>{f3(L.cps8)}</text>
+    <g data-k="over" {...attrs(S.over)}>
+      <polygon points={`${C.gx[0]},${C.top - 8} ${C.gx[0] - 6},${C.top} ${C.gx[0] + 6},${C.top}`} fill="var(--rd-blue)"></polygon>
+      <text x={C.gx[0] + 10} y={C.top - 1} font-size="10.5" fill="var(--rd-blue)">{L.cps4r[0].toFixed(1)}, off the scale</text>
+    </g>
+    <g data-k="flagG" {...attrs(S.flagG)}>
+      <path d={`M${C.gx[1] - 20},${by(L.cps4[1]) - 22} V${by(L.cps4[1]) - 28} H${C.gx[2] - 8} V${by(L.cps4[2]) - 22}`} fill="none" stroke="var(--rd-accent)"></path>
+      <text x={(C.gx[1] + C.gx[2]) / 2 - 14} y={by(L.cps4[1]) - 47} font-size="11" text-anchor="middle" fill="var(--rd-accent)">2 × the elements,</text>
+      <text x={(C.gx[1] + C.gx[2]) / 2 - 14} y={by(L.cps4[1]) - 34} font-size="11" text-anchor="middle" fill="var(--rd-accent)">same answer</text>
+    </g>
+    <text x={C.x0 + 4} y="300" font-size="11" fill="var(--rd-accent)">CPS4</text>
+    <g data-k="legR" {...attrs(S.legR)}>
+      <text x={C.x0 + 52} y="300" font-size="11" fill="var(--rd-blue)">CPS4R</text>
+      <text x={C.x0 + 110} y="300" font-size="11" fill="var(--rd-ok)">CPS8, 1×6 only</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Plane stress, ν = 0, for illustration only. Published values: Dassault Systèmes, Getting Started with Abaqus/CAE
+    (2016), §4.1, Tables 4-1 and 4-2; Abaqus Benchmarks Guide (2016), §2.3.5. Computed here: the energy ratio, the root
+    stress, the 8×12, 4×24 and 8×48 meshes, and the convergence checks. The plane-stress model used for them gives the four
+    CPS4 values of Table 4-1 to three decimals. The beam depth and the deformation are drawn larger. The hourglass row is
+    schematic. See also G. Prathap (1985) on the bending error of the 4-node element.
+  </Fragment>
+</Explainer>

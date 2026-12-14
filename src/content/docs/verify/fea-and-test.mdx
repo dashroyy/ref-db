@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import FeaConvergence from '../../../components/FeaConvergence.astro';
 import FeaCalc from '../../../components/FeaCalc.astro';
+import ShearLocking from '../../../components/ShearLocking.astro';
 
 <div class="glance">
   <div><b>In one line</b>A finite-element model answers only the question that you put into it. Select the simplest model that answers the real question, show that the mesh has converged, and check that the result obeys physics before anyone reads it.</div>
@@ -53,8 +54,11 @@ or the natural frequency of a bracket. Then select the simplest model that can a
 - **Symmetry also needs symmetric loads.** An axisymmetric case model cannot take a bending moment. A quarter model
   cannot take an asymmetric load.
 - **Shells or solids.** Thin walls ($r/t$ more than approximately 10) are shells. Junctions, lands and thick parts are
-  solids. Linear solid elements lock in bending. Use quadratic elements, or several linear elements through the
-  thickness.
+  solids. Fully integrated linear solid elements lock in bending. More elements through the thickness do not help
+  unless the elements also get shorter (Prathap 1985, as quoted in the Abaqus Benchmarks Guide, §2.3.5). In a slender
+  part, the error depends mainly on the element length divided by the depth of the bent section. Use quadratic
+  elements, or incompatible-mode elements of near-rectangular shape. For linear reduced-integration elements in
+  bending, Abaqus advises at least four elements through the thickness (Getting Started with Abaqus/CAE, §4.1).
 - **Linear or nonlinear.** Large deflection of thin shells, plasticity near burst, and contact in joints and seals each
   make the model nonlinear. Each has its own convergence and checks.
 
@@ -127,15 +131,38 @@ mesh can give the correct answer at all.
 | --- | --- | --- | --- |
 | Thin walls: case, skirt, dome | Shell elements | One linear solid through the thickness | A single linear solid layer cannot bend correctly |
 | Solid parts with a stress concentration | Second-order (10-node) tetrahedra, or second-order hexahedra | First-order (4-node) tetrahedra | First-order tetrahedra are too stiff (see below) |
-| Bending of solid parts | Second-order or incompatible-mode hexahedra | First-order fully integrated hexahedra | Shear locking makes them too stiff in bending |
+| Bending of solid parts | Second-order or incompatible-mode hexahedra | First-order fully integrated hexahedra | Shear locking makes them too stiff in bending; more layers alone do not fix it |
 | Rubber and propellant | Hybrid (mixed) formulation | Standard displacement elements | Volumetric locking near ν = 0.5 ([FEA cards](../fea-cards/)) |
 | Contact surfaces | Matched, refined meshes on the two sides | A coarse mesh on one side | Contact pressure and the gap need several elements across the contact |
 | Bolts in a joint model | Beam or solid bolt with a pretension section | Rigid links that carry no preload | The joint behaviour depends on the preload ([Bolted joints](../../joints/bolted-joints/)) |
 
 **The first-order tetrahedron problem.** The 4-node tetrahedron has a constant strain. It is much too stiff in bending,
-so it predicts too little displacement and too little stress, which is the dangerous direction. Automatic meshers use it
-by default because it fills any shape. A dense first-order mesh that looks correct can be 20–30% low on a bending stress.
-Use second-order tetrahedra, or hexahedra where the shape permits.
+so it predicts too little displacement and too little stress, which is the dangerous direction. Automatic meshers can
+fill almost any shape with tetrahedra. A check made for this page used a solid cantilever with a square section, 5
+times as long as it is deep (for illustration only). It was meshed with cubes, and each cube was cut into five or six
+first-order tetrahedra (ν = 0.3). The bending stress at the element centres near mid-span was compared with beam
+theory. With two cubes through the depth, it was 30–48% low. With four, it was 10–20% low. With six, it was 5–10% low.
+Thin elements can be much worse. In a vendor benchmark, a slender cantilever only 0.254 mm thick was meshed with
+first-order tetrahedra. On the finest mesh (8 × 16), they gave 6.5% of the beam-theory deflection. The vendor states
+that the thickness changes the tetrahedron quality and thus the result (Abaqus Benchmarks Guide, §2.3.5,
+Table 2.3.5-1). Use second-order tetrahedra, or hexahedra where the shape permits.
+
+**Why first-order elements lock.** A 4-node element has straight edges, so in bending it must also shear. This false
+shear stores energy that the real part does not have. In the Abaqus cantilever (150 × 5 mm, ν = 0), fully integrated
+4-node elements (CPS4) of 25 × 5 mm give 7.4% of the beam-theory tip deflection (Getting Started with Abaqus/CAE,
+Table 4-1). The error depends on the element length divided by the depth of the bent section. More layers alone do not
+help: 2 × 12 and 4 × 12 elements both give 24%. Prathap (1985) reported the same (quoted in the Abaqus Benchmarks
+Guide). A mesh study that refines only through the depth thus looks converged. Refine in all directions with one
+ratio. Then look at the observed order. Reduced integration removes the false shear, but it adds hourglass modes with
+zero strain at the integration point. With one element through the depth, only the artificial hourglass stiffness
+resists bending, and the deflection is about 20 times the beam-theory value (Table 4-2). Eight-node elements give
+99.4% with six elements. A locked model is still in equilibrium, so the reaction check does not find the error.
+
+<ShearLocking />
+
+The bracket in the [random-vibration](../random-vibration/) worked example has 150 Hz and 4 MPa for each g at its
+root. If these values came from a locked first-order solid mesh, the frequency would be too high and the stress for
+each g too low.
 
 **Check the shape of the elements.** Each solver reports these metrics. A single bad element at a fillet can set the
 peak stress that you report. The limits below are typical starting values; your analysis procedure sets the real ones.
@@ -201,7 +228,7 @@ Joints and seals have contact: surfaces that can separate and slide, and that ca
 
 1. **Inputs.** Geometry at the drawing revision, checked [material cards](../fea-cards/), and units.
 2. **Reactions.** They are equal to the applied loads, to round-off. A static model is in equilibrium, or a load is
-   missing.
+   missing. This check does not find locking: a locked mesh is also in equilibrium.
 3. **Deformed shape.** Animate it at a sensible scale. It must move as the part would move.
 4. **Far field.** Compare membrane stresses, displacements and frequencies with the hand calc.
 5. **Convergence** of each reported quantity, at its point.
@@ -300,6 +327,12 @@ flange.
   ed., Wiley (2002).
 - A. Hobbacher (ed.), *IIW Recommendations for Fatigue Design of Welded Joints and Components* (hot-spot stress).
 - K. Hoffmann, *An Introduction to Stress Analysis and Transducer Design using Strain Gauges*, HBM.
+- Dassault Systèmes, *Getting Started with Abaqus/CAE (2016)*, §4.1 "Element formulation and integration", Tables 4-1
+  and 4-2 (the cantilever with first-order, reduced-integration and second-order elements).
+- Dassault Systèmes, *Abaqus Benchmarks Guide (2016)*, §2.3.5 "Performance of continuum and shell elements for linear
+  analysis of bending problems".
+- G. Prathap, "The poor bending response of the four-node plane stress quadrilateral", *International Journal for
+  Numerical Methods in Engineering* 21 (1985) 825–835.
 
 <Aside type="note">
   This is guidance on method from general practice. The modelling guidelines, verification and validation requirements

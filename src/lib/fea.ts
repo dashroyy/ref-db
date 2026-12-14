@@ -89,6 +89,86 @@ export function richardson(f1: number, f2: number, f3: number, h1: number, h2: n
   return { r21, r32, R, kind, p, ext, gci, asymptotic: gci32 / (r21 ** p * gci) };
 }
 
+// ---------- Shear locking: a cantilever meshed with fully integrated 4-node elements ----------
+
+/**
+ * A plane-stress cantilever of length L, depth H and thickness t (E, ν), fixed at x = 0 and meshed with ny × nx fully
+ * integrated 4-node elements (2 × 2 Gauss points), with the tip load P spread over the end as consistent nodal loads.
+ * Returns the mean tip deflection divided by `ref`, and σx at the root Gauss point nearest the top divided by the beam
+ * stress M·y/I at the same point. The defaults are the cantilever of Getting Started with Abaqus/CAE (2016), §4.1, with
+ * its reference deflection of 3.09 mm. It shows shear locking: the answer depends on L/(nx·H), not on ny.
+ */
+export function cantileverQ4(ny: number, nx: number, o = { E: 70000, nu: 0, t: 2.5, L: 150, H: 5, P: 5, ref: 3.09 }) {
+  const { E, nu, t, L, H, P, ref } = o;
+  const c = E / (1 - nu * nu);
+  const D = [
+    [c, c * nu, 0],
+    [c * nu, c, 0],
+    [0, 0, E / (2 * (1 + nu))],
+  ];
+  const a = L / nx / 2; // the half sizes of an element
+  const b = H / ny / 2;
+  const id = (i: number, j: number) => i * (ny + 1) + j; // node i along, j up
+  const n = 2 * (nx + 1) * (ny + 1);
+  const K = Array.from({ length: n }, () => new Array(n).fill(0));
+  const g = 1 / Math.sqrt(3);
+  const xi = [-1, 1, 1, -1];
+  const et = [-1, -1, 1, 1];
+  // the strain-displacement matrix of the rectangular element at (r, s)
+  const B = (r: number, s: number) => {
+    const m = [new Array(8).fill(0), new Array(8).fill(0), new Array(8).fill(0)];
+    for (let q = 0; q < 4; q++) {
+      const dx = (xi[q] * (1 + et[q] * s)) / (4 * a);
+      const dy = (et[q] * (1 + xi[q] * r)) / (4 * b);
+      m[0][2 * q] = dx;
+      m[1][2 * q + 1] = dy;
+      m[2][2 * q] = dy;
+      m[2][2 * q + 1] = dx;
+    }
+    return m;
+  };
+  const ke = Array.from({ length: 8 }, () => new Array(8).fill(0));
+  for (const r of [-g, g])
+    for (const s of [-g, g]) {
+      const m = B(r, s);
+      for (let p = 0; p < 8; p++)
+        for (let q = 0; q < 8; q++) {
+          let v = 0;
+          for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) v += m[x][p] * D[x][y] * m[y][q];
+          ke[p][q] += v * a * b * t;
+        }
+    }
+  const nodes = (i: number, j: number) => [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < ny; j++) {
+      const dof = nodes(i, j).flatMap((q) => [2 * q, 2 * q + 1]);
+      for (let p = 0; p < 8; p++) for (let q = 0; q < 8; q++) K[dof[p]][dof[q]] += ke[p][q];
+    }
+  const f = new Array(n).fill(0);
+  for (let j = 0; j < ny; j++) {
+    f[2 * id(nx, j) + 1] -= P / ny / 2;
+    f[2 * id(nx, j + 1) + 1] -= P / ny / 2;
+  }
+  for (let j = 0; j <= ny; j++)
+    for (const d of [2 * id(0, j), 2 * id(0, j) + 1]) {
+      for (let k = 0; k < n; k++) K[d][k] = K[k][d] = 0;
+      K[d][d] = 1;
+      f[d] = 0;
+    }
+  const u = solve(K, f);
+  let tip = 0;
+  for (let j = 0; j <= ny; j++) tip -= u[2 * id(nx, j) + 1] / (ny + 1);
+  // σx at the Gauss point (−g, +g) of the top root element
+  const m = B(-g, g);
+  const dof = nodes(0, ny - 1).flatMap((q) => [2 * q, 2 * q + 1]);
+  const ex = dof.reduce((s, d, p) => s + m[0][p] * u[d], 0);
+  const ey = dof.reduce((s, d, p) => s + m[1][p] * u[d], 0);
+  const xg = a * (1 - g);
+  const yg = H - b * (1 - g);
+  const beam = (P * (L - xg) * (yg - H / 2)) / ((t * H ** 3) / 12);
+  return { tip: tip / ref, sig: (c * (ex + nu * ey)) / beam, exact: (P * L ** 3) / (3 * E * ((t * H ** 3) / 12)) };
+}
+
 // ---------- Singularities ----------
 
 /**

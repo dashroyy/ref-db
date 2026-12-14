@@ -11,6 +11,7 @@ import ThreadRamp from '../../../components/ThreadRamp.astro';
 import JunkerCurves from '../../../components/JunkerCurves.astro';
 import LockCalc from '../../../components/LockCalc.astro';
 import LooseNut from '../../../components/LooseNut.astro';
+import RingDish from '../../../components/RingDish.astro';
 
 <div class="glance">
   <div><b>In one line</b>Preloaded fasteners become loose because the joint slips sideways. A clamp force that is sufficient to stop the slip is the real lock. The locking feature is the backup that keeps the parts from coming off.</div>
@@ -122,11 +123,19 @@ bolt:
   \qquad
   \tau_\text{land} = \frac{F}{\pi D L}
   $$
-- **The abutting part must be square and sharp.** A chamfer or a radius on the part that pushes on the ring makes the
-  ring dish (cone) and come out of its groove at a much lower load. The catalogue capacity of a ring usually assumes a
-  sharp, square abutment. If the part must have a chamfer, use the reduced capacity that the ring maker gives for it.
-- **Keep the groove edge sharp,** with a small radius in the root only. A large edge break is a ramp that the ring
-  climbs.
+- **Make the abutting part square and sharp, or use the reduced capacity.** The part and the groove wall push on the
+  ring at slightly different radii. This offset is a lever arm, so the load twists the ring into a shallow cone: the
+  ring dishes. A chamfer, a corner radius or radial play on the part moves the load out and makes the lever arm longer.
+  Seeger-Orbis calculates the ring capacity from this lever arm. For a DIN 471 shaft ring 35 × 1.5, its catalogue
+  gives 30.8 kN with a sharp, square part. With a 2 mm chamfer or radius on the part, it gives 5.55 kN. Seeger states
+  that its chart values have no safety factor against yield, or against fatigue under a pulsating load. For another
+  chamfer $g'$, Seeger gives $F_{Rg}' = F_{Rg}\,g/g'$, but not more than the sharp-corner value. Rotor Clip counts
+  radial play between the part and the shaft or bore as a chamfer of the same size. Sometimes the part must have a
+  large chamfer or radius, for example a rolling bearing. Then put a support washer (DIN 988) between the part and the
+  ring. Clark (2003) says that the washer must be strong enough not to dish.
+- **Keep the groove edge sharp,** with a small radius in the root only. An edge break makes the bearing depth of the
+  groove smaller, and Seeger reduces the groove capacity in proportion to the depth that remains. It also lets the ring
+  turn more easily.
 - **Speed and vibration.** External rings can open at high rotation speed, and rings with a gap can walk round in
   vibration. Use a ring with a locking feature, or a full ring, where this can occur.
 - **Assembly and inspection.** Make sure that the ring is fully seated: a ring that sits on the groove edge looks
@@ -134,6 +143,11 @@ bolt:
 - **High thrust.** For a high axial load, a shoulder, a threaded retainer or a bolted ring is usually better. A
   retaining ring in a pressure closure needs the same analysis, proof test and inspection as a bolted joint (see
   [Load paths & joints](../load-paths/), and [Case closures](../../motor/closures/) for the lock-ring checks).
+  Catalogue values apply to the catalogue ring in its catalogue groove. They do not apply to a closure lock ring. A
+  lock ring between two grooves also twists, because the case groove and the closure groove push on it at different
+  radii. NASA SP-8025 recommends attachment designs that past experience has proved, or development tests.
+
+<RingDish />
 
 ## Requirements for spaceflight hardware
 
@@ -214,6 +228,17 @@ the unit rattles. This is a test failure, but no screw falls out.
 - NASM 33540, *Safety wiring, safety cabling, cotter pinning, general practices for*; SAE AS567, *Safety cable, safety
   wire, key washers, and cotter pins for propulsion systems*.
 - VDI 2230 Part 1 (2015); J. H. Bickford, *An Introduction to the Design and Behavior of Bolted Joints*, CRC Press.
+- Seeger-Orbis, *Catalogue Seeger-Rings* (Katalog Seeger-Ringe), new edition 2007: data chart 10 (DIN 471) and section
+  7, "Calculation of Seeger-Ring assemblies" (the capacities $F_N$, $F_R$ and $F_{Rg}$, the lever arm of the dishing
+  moment and the support washer).
+- Rotor Clip, DSH-35 product page (DIN 471 ring 35 × 1.50) ([web](https://www.rotorclip.com/product/dsh-35/)).
+- Rotor Clip, "Formulas: Retaining Ring Load Capacity" (corner radii and chamfers; radial play treated as a chamfer)
+  ([web](https://www.rotorclip.com/formulas-retaining-ring-load-capacity/)).
+- C. Clark, "Course audit: retaining rings", *Machine Design* (1 January 2003) (washers between a chamfered part and
+  the ring) ([web](https://www.machinedesign.com/technologies/course-audit-retaining-rings)).
+- S. Timoshenko, *Strength of Materials, Part II*, 3rd ed., Van Nostrand (1956), Art. 28 (a ring twisted by couples
+  uniformly distributed along its centre line).
+- NASA SP-8025, *Solid Rocket Motor Metal Cases* (1970), §3.3.4 (attachments).
 
 <Aside type="note">
   This is guidance on method from general practice and the cited public standard. Locking requirements, factors and

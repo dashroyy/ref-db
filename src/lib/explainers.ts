@@ -10,6 +10,7 @@ import { arrheniusFit, kelvin, meanKineticTemperature } from './ageing.ts';
 import { gaussianFilter, makeProfile, roughnessParams } from './surface.ts';
 import { normalQuantile, sampleStats, toleranceFactor } from './allowables.ts';
 import { decisionRisk } from './gauging.ts';
+import { richardson } from './fea.ts';
 import { meopBuildUp, type MeopInputs } from './propellant.ts';
 import { plasticTable, rambergOsgoodStress } from './feacards.ts';
 import { EXAMPLE_FIRING, rampOvershoot, series, standFrequency, syntheticFiring } from './firing.ts';
@@ -10248,4 +10249,684 @@ export function lobe(p: number[]): State {
   return st;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe };
+// ---------------------------------------------------------------------------------------------------------------------
+// 77. A quiet firing is not proof of a stable motor: the threshold, the limit cycle and the DC shift
+//     (motor/combustion-instability)
+// ---------------------------------------------------------------------------------------------------------------------
+// The site's hot-day trace (HOTCOLD at 60 °C: mean peak 9.53 MPa; MEOP 10.02, proof 11.0 and burst 12.5 MPa of the 300 mm
+// examples) with the 1L mode of the page's worked example (458 Hz). A is the head-end peak-to-peak oscillation over the
+// mean pressure: dA/dt = c1(t)·A + c2·A² + c3·A³. This is the form of Eq. 20 of Flandro, Fischbach and Majdalani (2007)
+// to third order, but with c2 > 0 (a non-linear gain; Flandro's α(2) is always a loss, p. 094101-11). c2 > 0 gives the
+// threshold of the subcritical kind that Culick, Burnley and Swenson (1995) describe; c3 < 0 gives the limit. Small
+// waves decay at 200 s⁻¹ early in the burn (inside the measured range of Flandro's Fig. 4) and at 40 s⁻¹ late in the burn
+// (near the 36 s⁻¹ of Mallela et al.), with a smooth change from 4 to 7 s. c2 and c3 put the late threshold at 1.3%
+// (between the 1% pulse that decayed and the 1.6% pulse that grew in Mallela et al.) and the limit cycle at 33% (so
+// that the crests stay below burst). The mean pressure is p(1 + κA²), κ = 1 (Eq. 31, quasi-steady, illustrative). The
+// crest is mean·(1 + A/2), because the wave of Eq. 4 is odd-symmetric. RK4 in 0.02 ms steps to the end of the steady burn;
+// in the tail-off the band is only tapered. For illustration only.
+export const IPULSE = {
+  ms: [5200, 6000, 7800, 7600],
+  cE: -200, // s⁻¹: the decay rate of small waves early in the burn
+  cL: -40, // s⁻¹: and late in the burn
+  At: 0.013, // the late threshold, peak to peak over the mean
+  AL: 0.33, // the late limit cycle
+  kap: 1,
+  tEarly: 3.0,
+  tLate: 7.3,
+  pulse: 0.05,
+  sizes: [0.2, 0.05, 0.02, 0.01],
+  meop: 10.02,
+  proof: 11.0,
+  burst: 12.5,
+  f1L: 458, // Hz: the 1L mode of the page's worked example
+  plot: { x0: 62, x1: 530, y0: 196, y1: 46, tMax: 9.5, pMax: 13 },
+  strip: { y0: 304, y1: 226, aLo: 0.005, aHi: 0.3 },
+  zoom: { x0: 600, x1: 812, y0: 196, y1: 46, ms: 20, pLo: 7.5, pHi: 12.8 },
+  amp: { x0: 600, x1: 812, y0: 250, y1: 50, ms: 60, aLo: 0.003, aHi: 0.5 },
+};
+const iplC3 = IPULSE.cL / (IPULSE.At * IPULSE.AL);
+const iplC2 = -iplC3 * (IPULSE.At + IPULSE.AL);
+export const iplCoef = { c2: iplC2, c3: iplC3 };
+/** The decay rate of small waves (s⁻¹, negative) at the time t of the burn. */
+export const iplC1 = (t: number) => IPULSE.cE + (IPULSE.cL - IPULSE.cE) * ease((t - 4) / 3);
+const iplRate = (t: number, A: number) => iplC1(t) * A + iplC2 * A * A + iplC3 * A ** 3;
+/** The threshold and the limit cycle (peak to peak over the mean) at the time t. */
+export const iplRoots = (t: number) => {
+  const d = Math.sqrt(iplC2 * iplC2 - 4 * iplC3 * iplC1(t));
+  return { thr: (-iplC2 + d) / (2 * iplC3), lim: (-iplC2 - d) / (2 * iplC3) };
+};
+const iplF = () => Math.exp(hotColdModel().piK * (HOTCOLD.inp.tHot - HOTCOLD.inp.tRef));
+/** The end of the steady burn and of the tail-off (s) on the hot day. */
+export const iplTimes = () => ({ te: (0.92 * HOTCOLD.tb) / iplF(), tEnd: HOTCOLD.tb / iplF() });
+/** The stable mean pressure (MPa) of the hot-day trace. */
+export const iplStable = (t: number) => hcPressure(HOTCOLD.inp.tHot, t);
+const IPL_DT = 1e-4; // s between the stored amplitudes
+const iplCache = new Map<string, Float64Array>();
+const iplTrace = (tp: number, Ap: number) => {
+  const key = `${tp}:${Ap}`;
+  const old = iplCache.get(key);
+  if (old) return old;
+  const n = Math.round((Math.min(iplTimes().te, tp + 1.2) - tp) / IPL_DT);
+  const h = IPL_DT / 5;
+  const tr = new Float64Array(n + 1);
+  let A = Ap;
+  let t = tp;
+  tr[0] = A;
+  for (let i = 1; i <= n; i++) {
+    for (let j = 0; j < 5; j++) {
+      const k1 = iplRate(t, A);
+      const k2 = iplRate(t + h / 2, A + (h * k1) / 2);
+      const k3 = iplRate(t + h / 2, A + (h * k2) / 2);
+      const k4 = iplRate(t + h, A + h * k3);
+      A += (h * (k1 + 2 * k2 + 2 * k3 + k4)) / 6;
+      t += h;
+    }
+    tr[i] = A;
+  }
+  iplCache.set(key, tr);
+  return tr;
+};
+/** The amplitude dt seconds after a pulse of the size Ap at the time tp. */
+export const iplAmp = (tp: number, Ap: number, dt: number) => {
+  const tr = iplTrace(tp, Ap);
+  const x = clamp01(dt / ((tr.length - 1) * IPL_DT)) * (tr.length - 1);
+  const i = Math.min(tr.length - 2, Math.floor(x));
+  return lerp(tr[i], tr[i + 1], x - i);
+};
+/** The time (s) after a pulse to reach the amplitude a (from below, or from above if down). */
+export const iplReach = (tp: number, Ap: number, a: number, down = false) => {
+  const tr = iplTrace(tp, Ap);
+  for (let i = 0; i < tr.length; i++) if (down ? tr[i] <= a : tr[i] >= a) return i * IPL_DT;
+  return NaN;
+};
+/** The band amplitude after the late 5% pulse: the model to the end of the steady burn, then only tapered. */
+export const iplBand = (t: number) => {
+  const { te, tEnd } = iplTimes();
+  const I = IPULSE;
+  if (t < I.tLate) return 0;
+  if (t <= te) return iplAmp(I.tLate, I.pulse, t - I.tLate);
+  return iplAmp(I.tLate, I.pulse, te - I.tLate) * clamp01(1 - (t - te) / (tEnd - te));
+};
+/** The mean pressure with the DC shift (MPa). */
+export const iplMean = (t: number, A: number) => iplStable(t) * (1 + IPULSE.kap * A * A);
+let iplSum: { mean: number; crest: number; t0: number; t1: number; tProof: number; tBurst: number; meanTe: number } | null = null;
+/** After the late 5% pulse: the largest mean and crest, when the mean is above MEOP, and the crests above proof. */
+export const iplSummary = () => {
+  if (iplSum) return iplSum;
+  const I = IPULSE;
+  const { te } = iplTimes();
+  const s = { mean: 0, crest: 0, t0: NaN, t1: NaN, tProof: NaN, tBurst: NaN, meanTe: iplMean(te, iplBand(te)) };
+  for (let t = I.tLate; t <= te; t += 0.0005) {
+    const A = iplBand(t);
+    const m = iplMean(t, A);
+    const c = m * (1 + A / 2);
+    s.mean = Math.max(s.mean, m);
+    s.crest = Math.max(s.crest, c);
+    if (m > I.meop) {
+      if (Number.isNaN(s.t0)) s.t0 = t;
+      s.t1 = t;
+    }
+    if (c > I.proof && Number.isNaN(s.tProof)) s.tProof = t;
+    if (c > I.burst && Number.isNaN(s.tBurst)) s.tBurst = t;
+  }
+  return (iplSum = s);
+};
+let iplSteepMax = 0;
+const iplSteepRaw = (x: number) => {
+  let s = 0;
+  for (let n = 1; n <= 20; n++) s += ((8 * n) / (4 * n * n + 1)) * Math.sin(n * x);
+  return s;
+};
+/** The head-end wave, peak to peak 1 at the limit cycle: a sine at a small amplitude, the steep 20-mode sum of
+ * Flandro's Eq. 4 at the limit cycle (schematic between). */
+export const iplWave = (x: number, A: number) => {
+  if (!iplSteepMax) for (let i = 0; i < 4000; i++) iplSteepMax = Math.max(iplSteepMax, iplSteepRaw((2 * Math.PI * i) / 4000));
+  const w = clamp01(A / IPULSE.AL);
+  return (1 - w) * 0.5 * Math.sin(x) + (w * iplSteepRaw(x)) / (2 * iplSteepMax);
+};
+const iplLog = (A: number, lo: number, hi: number) => (Math.log10(A) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
+export const iplPlot = {
+  x: (t: number) => IPULSE.plot.x0 + (t / IPULSE.plot.tMax) * (IPULSE.plot.x1 - IPULSE.plot.x0),
+  y: (p: number) => IPULSE.plot.y0 - (p / IPULSE.plot.pMax) * (IPULSE.plot.y0 - IPULSE.plot.y1),
+  sy: (A: number) => IPULSE.strip.y0 - iplLog(Math.max(A, IPULSE.strip.aLo), IPULSE.strip.aLo, IPULSE.strip.aHi) * (IPULSE.strip.y0 - IPULSE.strip.y1),
+  zx: (ms: number) => IPULSE.zoom.x0 + (ms / IPULSE.zoom.ms) * (IPULSE.zoom.x1 - IPULSE.zoom.x0),
+  zy: (p: number) => IPULSE.zoom.y0 - ((p - IPULSE.zoom.pLo) / (IPULSE.zoom.pHi - IPULSE.zoom.pLo)) * (IPULSE.zoom.y0 - IPULSE.zoom.y1),
+  ax: (ms: number) => IPULSE.amp.x0 + (ms / IPULSE.amp.ms) * (IPULSE.amp.x1 - IPULSE.amp.x0),
+  ay: (A: number) => {
+    const { y0, y1, aLo, aHi } = IPULSE.amp;
+    return y0 - clamp01(iplLog(Math.max(A, 1e-9), aLo, aHi)) * (y0 - y1);
+  },
+};
+const iplPts = (pts: number[][]) => (pts.length < 2 ? 'M0,0' : `M${pts.map(([x, y]) => `${r2(x)},${r2(y)}`).join(' L')}`);
+/** The times at which the band is drawn: dense just after the pulse, then every 20 ms. */
+const iplBandTimes = (t1: number) => {
+  const I = IPULSE;
+  const ts = [0, 0.001, 0.002, 0.004, 0.006, 0.008, 0.012, 0.02].map((d) => I.tLate + d);
+  for (let t = I.tLate + 0.04; t < t1; t += 0.02) ts.push(t);
+  return [...ts.filter((t) => t < t1), t1];
+};
+const IPL_TEXT = ['A quiet hot-day firing', 'Stable to small waves only', 'A late pulse', 'Pulse late too, limit the shift'];
+
+export function ipulse(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const I = IPULSE;
+  const P = iplPlot;
+  const { te, tEnd } = iplTimes();
+  const sum = iplSummary();
+  let tDraw = tEnd; // the stable trace is drawn to this time
+  let stripOp = 1;
+  let thrT = te; // the threshold curve is drawn to this time
+  let zoomOp = 1;
+  let ampOp = 0;
+  let amp = 1; // the part of the amplitude curves drawn
+  let zMode = 2; // the zoom: 0 no pulse, 1 the early pulse, 2 the late pulse
+  let zMs = I.zoom.ms; // the zoom is drawn to this time (ms)
+  let zOp = 1; // the zoom wave, its mean and the stable line: the old ones fade out where a step starts
+  let band = tEnd; // the band and the shifted mean are drawn to this time
+  let pE = 1;
+  let pL = 1;
+  let dE = 1;
+  let dL = 1;
+  let d4 = 1;
+  if (k === 0) {
+    tDraw = lerp(0.02, tEnd, ease(seg(u, 0.04, 0.68)));
+    zMode = 0;
+    zMs = I.zoom.ms * ease(seg(u, 0.72, 0.94));
+    stripOp = 0;
+    thrT = 0;
+    band = 0;
+    pE = pL = dE = dL = d4 = 0;
+  } else if (k === 1) {
+    stripOp = ease(seg(u, 0.02, 0.1));
+    thrT = lerp(0, te, ease(seg(u, 0.08, 0.42)));
+    zMode = u < 0.05 ? 0 : 1; // the step-1 zoom fades out first
+    zOp = u < 0.05 ? 1 - ease(seg(u, 0, 0.05)) : ease(seg(u, 0.05, 0.1));
+    pE = ease(seg(u, 0.44, 0.5));
+    zMs = u < 0.05 ? I.zoom.ms : I.zoom.ms * ease(seg(u, 0.5, 0.84));
+    dE = ease(seg(u, 0.86, 0.93));
+    band = 0;
+    pL = dL = d4 = 0;
+  } else if (k === 2) {
+    pL = ease(seg(u, 0.02, 0.08));
+    dL = ease(seg(u, 0.04, 0.1));
+    zMode = u < 0.05 ? 1 : 2; // the step-2 zoom fades out first
+    zOp = u < 0.05 ? 1 - ease(seg(u, 0, 0.05)) : ease(seg(u, 0.05, 0.1));
+    zMs = u < 0.05 ? I.zoom.ms : I.zoom.ms * ease(seg(u, 0.1, 0.42));
+    band = lerp(I.tLate, tEnd, ease(seg(u, 0.46, 0.84)));
+    d4 = 0;
+  } else {
+    zoomOp = 1 - ease(seg(u, 0, 0.05));
+    ampOp = ease(seg(u, 0.05, 0.12));
+    amp = ease(seg(u, 0.12, 0.58));
+    d4 = ease(seg(u, 0.62, 0.72));
+  }
+  const st: State = { stat: { text: IPL_TEXT[k] } };
+  // the stable hot-day trace
+  const tr: number[][] = [];
+  for (let t = 0; t < tDraw; t += t < 0.2 ? 0.01 : 0.025) tr.push([P.x(t), P.y(iplStable(t))]);
+  tr.push([P.x(tDraw), P.y(iplStable(tDraw))]);
+  st.trace = { d: iplPts(tr) };
+  // the band and the mean with its shift, after the late pulse
+  if (band > I.tLate) {
+    const ts = iplBandTimes(band);
+    const top: number[][] = [];
+    const bot: number[][] = [];
+    const mid: number[][] = [];
+    for (const t of ts) {
+      const A = iplBand(t);
+      const m = iplMean(t, A);
+      top.push([P.x(t), P.y(m * (1 + A / 2))]);
+      bot.push([P.x(t), P.y(m * (1 - A / 2))]);
+      mid.push([P.x(t), P.y(m)]);
+    }
+    st.band = { d: `${iplPts(top)} L${bot.reverse().map(([x, y]) => `${r2(x)},${r2(y)}`).join(' L')} Z` };
+    st.meanDC = { d: iplPts(mid) };
+  } else {
+    st.band = { d: 'M0,0' };
+    st.meanDC = { d: 'M0,0' };
+  }
+  const hiOn = band > sum.t0;
+  st.meopHi = { x1: r2(P.x(sum.t0)), x2: r2(P.x(Math.min(band, sum.t1))), opacity: hiOn ? 1 : 0 };
+  st.noteG = { opacity: k >= 2 && band > 8.2 ? 1 : 0 };
+  st.pulE = { opacity: r2(pE) };
+  st.pulL = { opacity: r2(pL) };
+  // the strip: the pulse needed to start the oscillation
+  st.stripG = { opacity: r2(stripOp) };
+  const th: number[][] = [];
+  for (let t = 0; t < thrT; t += 0.05) th.push([P.x(t), P.sy(iplRoots(t).thr)]);
+  if (thrT > 0) th.push([P.x(thrT), P.sy(iplRoots(thrT).thr)]);
+  st.thr = { d: iplPts(th) };
+  st.thrT = { opacity: thrT >= te ? 1 : 0 };
+  st.dotE = { opacity: r2(dE) };
+  st.dotL = { opacity: r2(dL) };
+  st.dot4 = { opacity: r2(d4) };
+  // the zoom: the head-end pressure in the 20 ms after the pulse
+  st.zoomG = { opacity: r2(zoomOp) };
+  const tp = zMode === 1 ? I.tEarly : I.tLate;
+  const Ap = zMode === 0 ? 0 : I.pulse;
+  const zs = iplStable(tp);
+  const wave: number[][] = [];
+  const zMean: number[][] = [];
+  const n = Math.ceil((300 * zMs) / I.zoom.ms);
+  for (let i = 0; i <= n; i++) {
+    const ms = (zMs * i) / Math.max(1, n);
+    const A = Ap ? iplAmp(tp, Ap, ms / 1000) : 0;
+    const m = iplMean(tp + ms / 1000, A);
+    wave.push([P.zx(ms), P.zy(m * (1 + A * iplWave((2 * Math.PI * I.f1L * ms) / 1000, A)))]);
+    zMean.push([P.zx(ms), P.zy(m)]);
+  }
+  st.zw = { d: zMs > 0.05 ? iplPts(wave) : 'M0,0', opacity: r2(zOp) };
+  st.zm = { d: zMode === 2 && zMs > 0.05 ? iplPts(zMean) : 'M0,0', opacity: r2(zOp) };
+  st.zs = { y1: r2(P.zy(zs)), y2: r2(P.zy(zs)), opacity: r2(zOp) };
+  st.zt = { text: zMode === 0 ? 'at 7.3 s, no pulse, MPa' : `after the 5% pulse at ${tp.toFixed(1)} s, MPa` };
+  // step 4: the amplitude after pulses of four sizes at 7.3 s
+  st.ampG = { opacity: r2(ampOp) };
+  I.sizes.forEach((a, i) => {
+    const pts: number[][] = [];
+    const m1 = I.amp.ms * amp;
+    for (let ms = 0; ms < m1; ms += 0.25) pts.push([P.ax(ms), P.ay(iplAmp(I.tLate, a, ms / 1000))]);
+    if (m1 > 0) pts.push([P.ax(m1), P.ay(iplAmp(I.tLate, a, m1 / 1000))]);
+    st[`am${i}`] = { d: iplPts(pts) };
+  });
+  // the readout
+  const pc = (a: number) => (100 * a).toFixed(a < 0.1 ? 1 : 0);
+  const rise = [0.02, 0.05, 0.2].map((a) => Math.round(1000 * iplReach(I.tLate, a, 0.9 * I.AL)));
+  let rd: string;
+  if (k === 0) rd = tDraw < tEnd ? `hot day, 60 °C · stable mean ${iplStable(tDraw).toFixed(2)} MPa at ${tDraw.toFixed(1)} s` : `no pulse · mean peak ${hcBurn(HOTCOLD.inp.tHot).peak.toFixed(2)} MPa < MEOP ${I.meop.toFixed(2)} · small waves decay`;
+  else if (k === 1) {
+    const tenth = Math.round(1000 * iplReach(I.tEarly, I.pulse, I.pulse / 10, true));
+    if (u < 0.44) rd = `pulse needed: ${pc(iplRoots(thrT).thr)}% at ${thrT.toFixed(1)} s`;
+    else if (zMs < I.zoom.ms) rd = `5% at 3.0 s: ${pc(iplAmp(I.tEarly, I.pulse, zMs / 1000))}% p-p after ${Math.round(zMs)} ms`;
+    else rd = `5% at 3.0 s: below the ${pc(iplRoots(I.tEarly).thr)}% threshold · a tenth in ${tenth} ms`;
+  } else if (k === 2) {
+    const A = iplAmp(I.tLate, I.pulse, zMs / 1000);
+    if (u < 0.1) rd = `5% at 7.3 s: above the ${pc(I.At)}% threshold`;
+    else if (zMs < I.zoom.ms) rd = `5% at 7.3 s: ${pc(A)}% p-p after ${Math.round(zMs)} ms · mean ${iplMean(I.tLate, A).toFixed(2)} MPa`;
+    else rd = `5% at 7.3 s · ${pc(I.AL)}% p-p · mean ${sum.mean.toFixed(2)} > MEOP ${I.meop.toFixed(2)} · crests ${sum.crest.toFixed(1)} > proof ${I.proof.toFixed(1)} MPa`;
+  } else rd = `1% decays · 2, 5, 20% reach 90% of ${pc(I.AL)}% p-p in ${rise.join(', ')} ms`;
+  st.rd = { text: rd };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 78. Fully integrated 4-node elements lock in bending, and more layers do not help (verify/fea-and-test)
+// ---------------------------------------------------------------------------------------------------------------------
+// The cantilever of Getting Started with Abaqus/CAE (2016), §4.1: 150 × 5 × 2.5 mm, E = 70 GPa, ν = 0, 5 N at the tip,
+// beam theory 3.09 mm. The published tip deflections ÷ beam theory: CPS4 (Table 4-1) and CPS4R (Table 4-2) for the 1×6,
+// 2×12, 4×12 and 8×24 meshes (depth × length), CPS8 for 1×6. Computed here with cantileverQ4() in src/lib/fea.ts (the
+// tests check these constants against it): the root Gauss-point stress of the 1×6 mesh, and the two mesh studies. A
+// 4-node element bent by a moment becomes a trapezoid; at its Gauss points the right angle changes, a false shear that
+// stores (G/E)(l/H)² times the bending energy. Against the length, the beam depth is drawn 3 times larger and the
+// deflection about 6.6 times larger (17.5 px/mm); the element panels are at their true 5:1 shape with the bending
+// exaggerated. The hourglass row is schematic.
+export const SLOCK = {
+  ms: [6400, 6800, 9000, 8600],
+  E: 70000,
+  nu: 0,
+  L: 150,
+  H: 5,
+  P: 5,
+  ref: 3.09, // mm: beam theory, as the manual gives it
+  meshes: [
+    [1, 6],
+    [2, 12],
+    [4, 12],
+    [8, 24],
+  ],
+  cps4: [0.074, 0.242, 0.242, 0.561], // Table 4-1
+  cps4r: [20.3, 1.308, 1.051, 1.012], // Table 4-2
+  cps8: 0.994, // Table 4-1, 1×6
+  sig1: 0.07, // computed here: σx at the root Gauss point ÷ the beam stress there, CPS4 1×6
+  depth: [0.242, 0.242, 0.242], // computed here: 2×12, 4×12, 8×12
+  uniform: [0.242, 0.561, 0.836], // computed here: 2×12, 4×24, 8×48
+  // the drawing
+  beam: { x0: 70, x1: 470, top: 66, bot: 106, def: 54 },
+  pan: { a: 75, h: 15, cy: 242, cx: [135, 375], th: 0.3 },
+  chart: { x0: 580, x1: 836, y0: 250, sy: 128.6, top: 66, gx: [612, 672, 732, 792], w: 12 },
+};
+/** The false shear energy ÷ the bending energy in a 4-node element of length l and depth h bent by a moment. */
+export const slkShear = (l: number, h: number, nu = SLOCK.nu) => (1 / (2 * (1 + nu))) * (1 - nu * nu) * (l / h) ** 2;
+/** The two mesh studies of step 3 with the site's Richardson check (finest first). */
+export const slkStudies = () => {
+  const [d1, d2, d3] = SLOCK.depth;
+  const [u1, u2, u3] = SLOCK.uniform;
+  return { depth: richardson(d3, d2, d1, 1, 2, 4), uniform: richardson(u3, u2, u1, 1, 2, 4) };
+};
+const slkShape = (x: number) => (x * x * (3 - x)) / 2; // beam-theory deflection ÷ the tip deflection, x = position ÷ L
+/** The mesh of the beam view: ny × nx elements, deflected by the fraction r of the beam-theory tip deflection. */
+const slkMesh = (ny: number, nx: number, r: number) => {
+  const B = SLOCK.beam;
+  const X = (f: number) => B.x0 + f * (B.x1 - B.x0);
+  const dy = (f: number) => B.def * r * slkShape(f);
+  const parts: string[] = [];
+  for (let j = 0; j <= ny; j++) {
+    const y = B.top + ((B.bot - B.top) * j) / ny;
+    const pts: string[] = [];
+    for (let i = 0; i <= 48; i++) pts.push(`${r2(X(i / 48))},${r2(y + dy(i / 48))}`);
+    parts.push(`M${pts.join(' L')}`);
+  }
+  for (let i = 0; i <= nx; i++) {
+    const f = i / nx;
+    parts.push(`M${r2(X(f))},${r2(B.top + dy(f))} L${r2(X(f))},${r2(B.bot + dy(f))}`);
+  }
+  return parts.join(' ');
+};
+/** One element panel at the centre cx: the material (curved, def ≥ 0) or a 4-node trapezoid, bent by the fraction b. */
+const slkPanel = (cx: number, b: number, curved: boolean) => {
+  const { a, h, cy, th } = SLOCK.pan;
+  const t = th * b;
+  const R = t > 1e-6 ? a / t : 1e9;
+  const pt = (x: number, y: number) => {
+    // x along, y up from the neutral axis, in px
+    if (!curved) return [cx + x * (1 + (t * y) / a), cy - y];
+    const phi = x / R;
+    const rho = R + y;
+    return [cx + rho * Math.sin(phi), cy + R - rho * Math.cos(phi)];
+  };
+  const line = (f: (s: number) => number[], n: number) => {
+    const pts: string[] = [];
+    for (let i = 0; i <= n; i++) {
+      const [x, y] = f(i / n);
+      pts.push(`${r2(x)},${r2(y)}`);
+    }
+    return `M${pts.join(' L')}`;
+  };
+  const g = 1 / Math.sqrt(3);
+  const outline = `${line((s) => pt(-a + 2 * a * s, -h), 24)} ${line((s) => pt(a, -h + 2 * h * s), 2).replace('M', 'L')} ${line((s) => pt(a - 2 * a * s, h), 24).replace('M', 'L')} Z`;
+  const gauss = [-g, g].map((q) => `${line((s) => pt(-a + 2 * a * s, q * h), 24)} ${line((s) => pt(q * a, -h + 2 * h * s), 2)}`).join(' ');
+  const pts = [-g, g].flatMap((p) => [-g, g].map((q) => pt(p * a, q * h)));
+  return { outline, gauss, pts };
+};
+const SLK_TEXT = ['Bend one element', 'False shear takes the energy', 'More layers change nothing', 'Use elements that can bend'];
+
+export function slock(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const S = SLOCK;
+  const B = S.beam;
+  const C = S.chart;
+  let ghost = 1; // the beam-theory outline
+  let bend = 1; // the bending of the element panels
+  let mesh = 0; // which mesh of the four
+  let r = S.cps4[0]; // the drawn deflection ÷ beam theory
+  let panOp = 1; // the two element panels of steps 1 and 2
+  let matOp = 1; // the material panel (step 1) and the energy bars (step 2) share the left place
+  let enOp = 0;
+  let en = 0;
+  let reac = 0;
+  let bars = [0, 0, 0, 0]; // the CPS4 bars
+  let rBars = 0; // the CPS4R and CPS8 bars
+  let flag = 0;
+  let study = 0;
+  let s4 = 0; // the step-4 elements
+  let wig = 0;
+  let q8 = false;
+  if (k === 0) {
+    ghost = ease(seg(u, 0.08, 0.34));
+    r = 0;
+    bend = ease(seg(u, 0.4, 0.82));
+  } else if (k === 1) {
+    r = S.cps4[0] * ease(seg(u, 0.04, 0.3));
+    matOp = 1 - ease(seg(u, 0.32, 0.37));
+    enOp = ease(seg(u, 0.37, 0.43));
+    en = ease(seg(u, 0.43, 0.66));
+    bars = [ease(seg(u, 0.04, 0.3)), 0, 0, 0];
+    reac = ease(seg(u, 0.72, 0.8));
+  } else if (k === 2) {
+    panOp = 1 - ease(seg(u, 0, 0.05));
+    matOp = 0;
+    const st = [0.06, 0.22, 0.38, 0.54];
+    mesh = st.reduce((m, s, i) => (u >= s ? i : m), 0);
+    const prev = S.cps4[Math.max(0, mesh - 1)];
+    r = lerp(prev, S.cps4[mesh], ease(seg(u, st[mesh], st[mesh] + 0.08)));
+    bars = st.map((s, i) => (i === 0 ? 1 : ease(seg(u, s, s + 0.08)))); // the 1×6 bar stays from step 2
+    flag = ease(seg(u, 0.46, 0.5));
+    study = ease(seg(u, 0.7, 0.78));
+    enOp = 1; // the energy bars fade out with their panel
+    en = 1;
+    reac = 1 - ease(seg(u, 0, 0.05));
+  } else {
+    panOp = 0;
+    matOp = 0;
+    mesh = 0;
+    q8 = true;
+    r = lerp(S.cps4[3], S.cps8, ease(seg(u, 0.04, 0.24)));
+    bars = [1, 1, 1, 1];
+    rBars = ease(seg(u, 0.3, 0.6));
+    study = 1 - ease(seg(u, 0, 0.05)); // the study text and the flag fade out first, then the step-4 elements fade in
+    flag = study;
+    s4 = ease(seg(u, 0.05, 0.13));
+    wig = Math.sin(2 * Math.PI * 4 * seg(u, 0.1, 0.9)) * ease(seg(u, 0.1, 0.18)) * (1 - ease(seg(u, 0.82, 0.9)));
+  }
+  const st: State = { stat: { text: SLK_TEXT[k] } };
+  const [ny, nx] = S.meshes[mesh];
+  st.mesh = { d: slkMesh(ny, nx, r) };
+  // the beam-theory outline
+  const g: string[] = [];
+  for (const y of [B.top, B.bot]) {
+    const pts: string[] = [];
+    for (let i = 0; i <= 48; i++) pts.push(`${r2(B.x0 + (i / 48) * (B.x1 - B.x0))},${r2(y + B.def * ghost * slkShape(i / 48))}`);
+    g.push(`M${pts.join(' L')}`);
+  }
+  st.ghost = { d: g.join(' '), opacity: ghost > 0 ? 1 : 0 };
+  st.ghostT = { opacity: ghost >= 1 ? 1 : 0 };
+  const tipY = B.top + B.def * r * slkShape(1);
+  st.load = { transform: `translate(0 ${r2(tipY - B.top)})` };
+  st.meshT = { text: q8 ? 'CPS8 (8-node), 1×6' : `CPS4, ${ny}×${nx} (depth × length)` };
+  st.reacG = { opacity: r2(reac) };
+  // the element panels: the material and the 4-node element
+  st.panG = { opacity: r2(panOp) };
+  st.matG = { opacity: r2(matOp) };
+  const m = slkPanel(S.pan.cx[0], bend, true);
+  const q = slkPanel(S.pan.cx[1], bend, false);
+  st.matO = { d: m.outline };
+  st.matL = { d: m.gauss };
+  st.q4O = { d: q.outline };
+  st.q4L = { d: q.gauss };
+  q.pts.forEach(([x, y], i) => (st[`gp${i}`] = { cx: r2(x), cy: r2(y) }));
+  m.pts.forEach(([x, y], i) => (st[`mp${i}`] = { cx: r2(x), cy: r2(y) }));
+  st.angT = { opacity: bend > 0.9 ? 1 : 0 };
+  // step 2: the energy in one element
+  st.enG = { opacity: r2(enOp) };
+  st.enS = { width: r2(12 * slkShear(S.L / 6, S.H) * en) };
+  st.enB = { width: r2(12 * Math.min(1, en * 8)) };
+  st.enT = { opacity: en >= 1 ? 1 : 0 };
+  // step 3: the two mesh studies
+  st.studyG = { opacity: r2(study) };
+  // step 4: an 8-node element, a 1-point element and the hourglass row
+  st.s4G = { opacity: r2(s4) };
+  const q8p = slkPanel(120, 1, true);
+  const q4r = slkPanel(360, 1, false);
+  st.q8O = { d: q8p.outline };
+  st.q4rO = { d: q4r.outline };
+  const { a, h, cy } = S.pan;
+  st.q4rL = { d: `M${r2(360 - a)},${cy} L${r2(360 + a)},${cy} M360,${r2(cy - h)} L360,${r2(cy + h)}` };
+  const hg: string[] = [];
+  const hx0 = 280;
+  const hw = 40;
+  const hy = 282;
+  const hh = 16;
+  const d = 7 * wig;
+  for (let i = 0; i < 4; i++) {
+    const x1 = hx0 + i * hw;
+    const s1 = i % 2 === 0 ? 1 : -1;
+    const tl = x1 + s1 * d;
+    const bl = x1 - s1 * d;
+    const tr = x1 + hw - s1 * d;
+    const br = x1 + hw + s1 * d;
+    hg.push(`M${r2(bl)},${hy + hh / 2} L${r2(br)},${hy + hh / 2} L${r2(tr)},${hy - hh / 2} L${r2(tl)},${hy - hh / 2} Z`);
+  }
+  st.hgP = { d: hg.join(' ') };
+  // the bar chart: tip deflection ÷ beam theory
+  const by = (v: number) => C.y0 - C.sy * Math.min(v, (C.y0 - C.top) / C.sy);
+  S.cps4.forEach((v, i) => {
+    const y = by(v * bars[i]);
+    st[`cb${i}`] = { y: r2(y), height: r2(C.y0 - y) };
+    st[`ct${i}`] = { y: r2(by(v) - 5), opacity: bars[i] >= 1 ? (k < 3 ? 1 : r2(1 - ease(seg(u, 0, 0.05)))) : 0 };
+  });
+  S.cps4r.forEach((v, i) => {
+    const y = C.y0 - (C.y0 - by(v)) * rBars;
+    st[`rb${i}`] = { y: r2(y), height: r2(C.y0 - y) };
+    if (i > 0) st[`rt${i}`] = { y: r2(by(v) - 5), opacity: rBars >= 1 ? 1 : 0 };
+  });
+  const y8 = C.y0 - (C.y0 - by(S.cps8)) * rBars;
+  st.qb = { y: r2(y8), height: r2(C.y0 - y8) };
+  st.qt = { y: r2(by(S.cps8) - 5), opacity: rBars >= 1 ? 1 : 0 };
+  st.over = { opacity: rBars >= 1 ? 1 : 0 };
+  st.flagG = { opacity: r2(flag) };
+  st.legR = { opacity: r2(rBars) };
+  st.btT = { opacity: r2(1 - ease(seg(rBars, 0, 0.3))) }; // the CPS4R labels take its place
+  // the readout
+  const f3 = (v: number) => v.toFixed(3);
+  const sd = slkStudies();
+  let rd: string;
+  if (k === 0) rd = `beam theory: tip deflection ${S.ref.toFixed(2)} mm · elements 25 × 5 mm`;
+  else if (k === 1) rd = `CPS4 1×6: tip ${f3(S.cps4[0] * bars[0])} × beam theory · root stress ${f3(S.sig1)} × (computed here)`;
+  else if (k === 2) rd = study > 0 ? `2×12 → 4×12: ${f3(S.cps4[1])} → ${f3(S.cps4[2])} (Table 4-1) · uniform study: p = ${sd.uniform.p.toFixed(2)}` : `CPS4 ${ny}×${nx}: tip ${f3(S.cps4[mesh])} × beam theory (Abaqus Table 4-1)`;
+  else rd = `1×6, tip ÷ beam theory: CPS4 ${f3(S.cps4[0])} · CPS4R ${S.cps4r[0].toFixed(1)} · CPS8 ${f3(S.cps8)}`;
+  st.rd = { text: rd };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 79. A chamfer on the part lengthens the lever on a retaining ring (joints/locking-and-retention)
+// ---------------------------------------------------------------------------------------------------------------------
+// A DIN 471 shaft ring 35 × 1.5 (Seeger A 35) with the values of the Seeger-Orbis catalogue (2007), data chart 10 and
+// section 7: groove ⌀33.0, 1.0 mm deep; FN 17.8 kN (groove, shaft yield 200 N/mm²), FR 30.8 kN (sharp, square part),
+// FRg 5.55 kN (2.0 mm chamfer or radius), K 60.1 kN·mm; no safety factor against yield. Seeger's lever arm of the dishing
+// moment: 0.3 + 0.002·d1 for a sharp part, g + 0.05 with a chamfer g; other chamfers FRg' = FRg·g/g', not above FR; an
+// edge break e on the groove cuts FN in proportion to the depth that remains. Rotor Clip counts radial play as a chamfer
+// of the same size (applied here to this ring, for illustration). Computed here: the turn of the ring F·h/K (Timoshenko's
+// twisted ring gives the same K formula). Seeger gives the axial movement F·h²/K + V, with an initial displacement V of
+// 0.02 to 0.05 mm; the turn about the groove edge gives the F·h²/K part by itself. The ring section (through its back,
+// where it is widest) is enlarged with all parts to one scale, and it turns about the groove edge at the true angle. Its
+// escape is schematic.
+export const DISH = {
+  ms: [5600, 6800, 10400, 8800],
+  d1: 35,
+  s: 1.5,
+  b: 3.9,
+  t: 1.0,
+  FN: 17.8, // kN
+  FR: 30.8,
+  FRg: 5.55,
+  g: 2.0, // mm: the chamfer of FRg
+  K: 60.1, // kN·mm
+  edge: 0.3, // mm: an edge break on the groove (step 4)
+  // the drawing: 25 px for each mm, the shaft surface at y = ys, the groove wall that takes the load at x = xw
+  k: 25,
+  xw: 300,
+  ys: 196,
+  wash: 0.8, // mm: the support washer as drawn
+  chart: { x0: 676, sx: 5, y: [84, 112, 140, 168, 196], h: 14 },
+};
+/** Seeger's lever arm of the dishing moment (mm): a sharp part (g = 0), or a chamfer, radius or play g. */
+export const dshArm = (g = 0) => (g > 0 ? g + 0.05 : 0.3 + 0.002 * DISH.d1);
+/** The rated load of the ring (kN) with a chamfer g on the part: FRg·g/g', not above FR. */
+export const dshCap = (g = 0) => (g > 0 ? Math.min(DISH.FR, (DISH.FRg * DISH.g) / g) : DISH.FR);
+/** The turn of the ring (deg) under the load F (kN) with the lever arm h (mm). */
+export const dshTurn = (F: number, h: number) => ((F * h) / DISH.K) * (180 / Math.PI);
+/** The axial movement of the ring (mm), F·h²/K. */
+export const dshMove = (F: number, h: number) => (F * h * h) / DISH.K;
+/** The groove value (kN) with an edge break e (mm). */
+export const dshGroove = (e = 0) => (DISH.FN * (DISH.t - e)) / DISH.t;
+const DSH_TEXT = ['A sharp, square part', 'The hidden lever: the ring dishes', 'A 2 mm chamfer: 5.55 kN', 'Sharp abutment, or a washer'];
+
+export function dish(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const D = DISH;
+  const C = D.chart;
+  let slide = 1; // the part slides in
+  let g = 0; // the chamfer on the part as drawn (mm)
+  let F = 0; // the load (kN)
+  let arrow = 1;
+  let esc = 0; // the schematic escape of the ring
+  let wash = 0; // the support washer slides in
+  let bars = [1, 0, 0, 0, 0];
+  let groove2 = 0; // the groove line with the edge break
+  let mark = 0; // "the groove reaches its rating first"
+  const h0 = dshArm();
+  const hg = dshArm(D.g);
+  let h = h0;
+  if (k === 0) {
+    slide = ease(seg(u, 0.04, 0.34));
+    arrow = ease(seg(u, 0.38, 0.5));
+    bars = [ease(seg(u, 0.55, 0.75)), 0, 0, 0, 0];
+  } else if (k === 1) {
+    F = D.FR * ease(seg(u, 0.06, 0.8));
+    mark = F >= D.FN ? 1 : 0;
+  } else if (k === 2) {
+    g = D.g * ease(seg(u, 0.06, 0.14));
+    h = lerp(h0, hg, ease(seg(u, 0.06, 0.14)));
+    F = u < 0.05 ? D.FR * (1 - ease(seg(u, 0, 0.04))) : D.FRg * ease(seg(u, 0.16, 0.4));
+    bars = [1, ease(seg(u, 0.4, 0.46)), ease(seg(u, 0.5, 0.56)), ease(seg(u, 0.58, 0.64)), 0];
+    esc = ease(seg(u, 0.7, 0.92));
+  } else {
+    g = D.g;
+    esc = 1 - ease(seg(u, 0, 0.05));
+    wash = ease(seg(u, 0.06, 0.24));
+    h = lerp(hg, h0, ease(seg(u, 0.24, 0.3)));
+    F = u < 0.05 ? D.FRg * (1 - ease(seg(u, 0, 0.04))) : D.FN * ease(seg(u, 0.32, 0.62)); // unload first, as in step 3
+    bars = [1, 1, 1, 1, ease(seg(u, 0.62, 0.68))];
+    groove2 = ease(seg(u, 0.74, 0.82));
+  }
+  const st: State = { stat: { text: DSH_TEXT[k] } };
+  const th = dshTurn(F, h); // deg
+  // the escape: the ring turns on and lifts out of the groove (schematic)
+  const thE = th + 32 * esc;
+  const lift = 34 * esc;
+  st.ring = { transform: `translate(${r2(10 * esc)} ${r2(-lift)}) rotate(${r2(thE)} ${D.xw} ${D.ys})`, opacity: r2(1 - 0.45 * esc) };
+  st.ghostR = { opacity: F > 0.5 || esc > 0 ? 1 : 0 };
+  // the part: it slides in from the left and follows the face of the ring
+  const tr = (th * Math.PI) / 180;
+  const ringL = D.xw - D.s * D.k; // the left face of the ring
+  const follow = D.s * D.k * (1 - Math.cos(tr)) + h * D.k * Math.sin(tr);
+  const back = k === 3 ? D.wash * D.k * ease(seg(u, 0.02, 0.06)) : 0; // the part moves back for the washer
+  const px = -70 * (1 - slide) + follow - back;
+  const gx = g * D.k;
+  // the part as a polygon: the face is at x = ringL, its bore on the shaft, a 45° chamfer of g at the corner
+  const fx = ringL + px;
+  st.part = { points: `60,70 ${r2(fx)},70 ${r2(fx)},${r2(D.ys - gx)} ${r2(fx - gx)},${D.ys} 60,${D.ys}` };
+  st.washG = { transform: `translate(${r2(follow)} ${r2(-90 * (1 - wash))})`, opacity: r2(wash) };
+  // the load, the reaction and the lever arm
+  const yl = D.ys - h * D.k;
+  st.load = { transform: `translate(${r2(px + back)} ${r2(yl - D.ys)})`, opacity: r2(arrow * (1 - esc)) };
+  st.reac = { opacity: r2(arrow * (1 - esc)) };
+  const xa = D.xw + 44;
+  st.arm = { d: `M${xa},${D.ys} V${r2(yl)} M${xa - 5},${D.ys} H${xa + 5} M${xa - 5},${r2(yl)} H${xa + 5}`, opacity: r2(arrow * (1 - esc)) };
+  st.armX = { d: `M${r2(ringL + px + back - 4)},${r2(yl)} H${xa + 5}`, opacity: r2(arrow * (1 - esc)) };
+  st.armT = { text: `lever arm ${h.toFixed(2)} mm`, y: r2(Math.min(D.ys - 4, (D.ys + yl) / 2 + 4)), opacity: r2(arrow * (1 - esc)) };
+  st.escT = { opacity: esc > 0.3 ? 1 : 0 };
+  st.ringL = { opacity: r2(1 - esc) };
+  st.washT = { opacity: wash >= 1 ? 1 : 0 };
+  // the chart: the rated load of the ring in each case, and the groove value
+  const caps = [D.FR, D.FRg, dshCap(1), dshCap(1), D.FR];
+  caps.forEach((c, i) => {
+    st[`cb${i}`] = { width: r2(C.sx * c * bars[i]) };
+    st[`ct${i}`] = { x: r2(C.x0 + C.sx * c + 4), opacity: bars[i] >= 1 ? 1 : 0 };
+  });
+  st.fnG = { opacity: r2(bars[0]) };
+  st.fn2G = { opacity: r2(groove2) };
+  st.loadL = { x1: r2(C.x0 + C.sx * F), x2: r2(C.x0 + C.sx * F), opacity: F > 0.2 && esc === 0 ? 1 : 0 };
+  st.markT = { opacity: k === 1 && mark ? 1 : 0 };
+  st.govT = { opacity: k === 3 && F >= D.FN ? 1 : 0 };
+  st.gapT = { opacity: bars[3] >= 1 ? 1 : 0 };
+  // the readout
+  const f1 = (v: number) => v.toFixed(1);
+  let rd: string;
+  if (k === 0) rd = `sharp, square part · lever arm ${h0.toFixed(2)} mm · ring ${f1(D.FR)} kN · groove ${f1(D.FN)} kN`;
+  else if (k === 1) rd = `F = ${f1(F)} kN · moment ${(F * h).toFixed(1)} N·m · ring turns ${th.toFixed(1)}°`;
+  else if (k === 2) {
+    if (u < 0.05) rd = 'the part is unloaded';
+    else if (u < 0.42) rd = `${D.g.toFixed(1)} mm chamfer · lever arm ${h.toFixed(2)} mm · F = ${F.toFixed(2)} kN · turns ${th.toFixed(1)}°`;
+    else if (u < 0.5) rd = `${D.g.toFixed(1)} mm chamfer · lever arm ${hg.toFixed(2)} mm · ${D.FRg} kN (${Math.round((100 * D.FRg) / D.FR)}% of the ring rating)`;
+    else if (u < 0.7) rd = `1.0 mm chamfer: ${f1(dshCap(1))} kN · 1.0 mm radial gap (Rotor Clip's rule): ${f1(dshCap(1))} kN`;
+    else rd = `load above ${D.FRg} kN: not given by the catalogue`;
+  } else rd = groove2 > 0 ? `washer: arm ${h0.toFixed(2)} mm · groove ${f1(D.FN)} kN governs · ${D.edge} mm edge break: ${f1(dshGroove(D.edge))} kN` : wash < 1 || h.toFixed(2) === hg.toFixed(2) ? 'the part moves back · a support washer slides in' : `support washer · lever arm ${h.toFixed(2)} mm · F = ${f1(F)} kN · ring turns ${th.toFixed(1)}°`;
+  st.rd = { text: rd };
+  return st;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish };
