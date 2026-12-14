@@ -242,6 +242,7 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
       const n: [string, string][] = [];
       if (dF < 0) n.push(['', 'To keep the preload: conical spring (Belleville) washers; a bolt that shrinks as much as the parts; a low-expansion spacer sized as shown; or a higher assembly preload, checked against the bolt and the warm case.']);
       if (dF > 0) n.push(['warn', 'The preload rises on cooldown: check the bolt stress and the bearing stress cold.']);
+      if (cm.value > 0) n.push(['', 'Also check the chilldown: while the bolts are still warm, they do not shrink with the clamped parts.']);
       n.push(['', 'Leak test cold as well as warm: a joint that seals at room temperature can leak at LN2.']);
       for (const [x, c] of [[mb, cb], [mm, cm]] as const) if (!c.exact) n.push(['', `${esc(x.name)}: the curve of its class (${esc(c.basis)}).`]);
       notes(n);

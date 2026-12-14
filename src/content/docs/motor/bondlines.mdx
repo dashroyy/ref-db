@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import BondFlap from '../../../components/BondFlap.astro';
 import ReliefFlap from '../../../components/ReliefFlap.astro';
+import RingDown from '../../../components/RingDown.astro';
 import BondCalc from '../../../components/BondCalc.astro';
 
 <div class="glance">
@@ -169,13 +170,35 @@ A stress-relief flap moves the end of the bond away from the propellant.
 
 - **Radiography and computed tomography** find separations between the liner and the propellant, and voids near the
   bond. A separation shows best when the X-ray beam runs along it (tangential radiography). Look at the terminations
-  and the flaps from the angles where they line up with the beam.
-- **Ultrasound** finds unbonded areas between a metal case and its insulation, from the outside of the case.
+  and the flaps from the angles where they line up with the beam. NASA SP-8075 (1971) says that, in production motors,
+  these bonds are usually inspected by X-ray. It adds that large segmented motors often get only a simple visual check.
+- **Ultrasound** finds unbonded areas between a metal case and its insulation, from the outside of the case. The pulse
+  rings between the two faces of the steel. At each bounce on a bonded face, about 14% of the energy goes into the
+  rubber. Over an unbond, the steel reflects almost all of it. Thus the first echo changes by less than 1 dB, but the
+  difference adds up to about 7 dB at the tenth echo (computed here). The Evident ring-down note uses the decay of the
+  echoes (the ring-down). Madaras and co-authors (1988) use a resonance of the wall. Neither uses the height of the
+  first echo. Keep the coupling the same over the inspected area. A thin wall needs a high frequency, or the echoes
+  overlap. In the Evident range chart, the 1.38 mm wall of the worked example is near the lower limit of 5 MHz probes.
+- **The bond to the propellant is much harder to see from the outside.** Its echo comes back through lossy rubber and
+  under the ringing of the steel. NASA Langley researchers tested samples with 12.7 mm of steel (Madaras and co-authors,
+  1988). Behind 2.5 mm of insulation, standard pulse-echo did not resolve a delamination between the liner and the
+  inert propellant. A tone burst at a resonance of the steel resolved it. Behind 12.7 mm of insulation, the signal at
+  the first steel resonance changed by only about 2 to 3 dB at the disbond. Thus demonstrate the method for each
+  insulation thickness (cylinder and domes).
+- **Ultrasound shows that a bond is there, not how strong it is.** A compressed unbond with its faces in contact (a
+  kissing unbond) can pass. The requirement for the Shuttle RSRM bondline tool, quoted in the Thiokol qualification
+  reports, states that such unbonds are not detectable.
+- **Calibrate on a panel made like the motor:** the same steel, insulation thickness and liner, an inert propellant,
+  and built-in unbonds (pull tabs) at each bondline. The RSRM tool had to detect a 25 × 25 mm unbond between the case
+  and the insulation. It was calibrated on a case section with an unbond of that size. No standard checked here
+  requires such a panel.
 - **The acceptance criteria,** the size and the location of a separation that you can accept, come from your programme
   and its fracture analysis. A separation at a termination is worse than the same separation in the middle of the
   cylinder: it is open to the port at ignition
   ([Grain flaws](../../make/grain-flaws/#an-unbond-at-the-end-of-the-bond-is-the-worst)).
 - See [NDT](../../make/ndt/) for the methods and their limits.
+
+<RingDown />
 
 ## Calculator
 
@@ -242,7 +265,8 @@ strength of 0.6 MPa in tension and 0.5 MPa in shear at the cold end, a factor of
 - **The flaps:** their geometry, the root radius, the release layer and where it stops.
 - **The bond tests** on samples cast with each motor: the rates, the temperatures, and the failure mode that you
   require.
-- **The inspection of the bondlines:** the method, the views, and the acceptance criteria for separations by location.
+- **The inspection of the bondlines:** the method and the calibration panel (with its built-in unbonds) for each
+  bondline and each insulation thickness, the views, and the acceptance criteria for separations by location.
 - **The temperature limits** of storage and transport, which set $\Delta T$.
 
 ## References and further reading
@@ -257,6 +281,17 @@ strength of 0.6 MPa in tension and 0.5 MPa in shear at the cold end, a factor of
 - A. N. Gent (ed.), *Engineering with Rubber*, 3rd ed., Hanser (2012).
 - A. Davenas (ed.), *Solid Rocket Propulsion Technology*, Pergamon (1993).
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017).
+- NASA SP-8075, *Solid Propellant Processing Factors in Rocket Motor Design* (1971) (free on NTRS).
+- B. T. Smith, *Investigation of the acoustic properties of composite materials*, semi-annual report, NASA Grant
+  NAG-1-431, Christopher Newport College, NASA-CR-180975 (1987) (free on NTRS).
+- E. I. Madaras, W. P. Winfree, B. T. Smith & J. H. Heyman, *Detection of bondline delaminations in multilayer
+  structures with lossy components*, NASA-CR-182716 (1988) (free on NTRS).
+- Thiokol Corporation, *Qualification of the RSRM Case Membrane Case-to-Insulation Bondline Inspection Using the
+  Thiokol Corporation Ultrasonic RSRM Bondline Inspection System*, TWR-18898, NASA-CR-183940 (1990) (free on NTRS).
+- Thiokol Corporation, *Qualification of the RSRM Field Joint Capture Feature Case-to-Insulation Bondline Inspection
+  Using the Thiokol Corporation Ultrasonic RSRM Bondline Inspection System*, TWR-18895, NASA-CR-183931 (1990) (free on
+  NTRS).
+- Evident (Olympus), *Ringdown Test for Bond Integrity*, application note, and *Transducer Range Charts*.
 
 <Aside type="note">
   These are screening values for early design. The requirements of your programme, the tests of your bond system and

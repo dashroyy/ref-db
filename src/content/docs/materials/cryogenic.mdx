@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import CrystalDbtt from '../../../components/CrystalDbtt.astro';
 import CryoCalc from '../../../components/CryoCalc.astro';
+import ChillBolt from '../../../components/ChillBolt.astro';
 
 <div class="glance">
   <div><b>In one line</b>Choose the material by its crystal structure and the fluid, then size every fit, joint and support for the cold as well as the warm.</div>
@@ -109,7 +110,9 @@ Integrated contraction from 293 K, (L293 − LT)/L293, from the NIST curve fits.
   more than the bolt. In the worked example the joint loses 29% of its preload.
 - **To keep the preload,** use conical spring (Belleville) washers; bolts that shrink as much as the flange; a
   low-expansion spacer under the nut, sized so that the stack and the bolt shrink by the same amount; or a higher
-  assembly preload, checked against the bolt and the warm case.
+  assembly preload, checked against the bolt and the warm case. A spacer or a bolt that shrinks as much as the flange
+  balances only the cold, steady state. While the bolts are warmer than the flange, the stiffness of the joint and the
+  preload margin decide ([Restraint and chilldown](#restraint-and-chilldown)).
 - **Size each fit at both temperatures.** The room-temperature limits come from
   [Fits & limits](../../drawing/fits-and-limits/), and the movement comes from here. The warm case governs assembly;
   the cold case governs service.
@@ -122,6 +125,20 @@ expansion loops or sliding supports.
 
 Chilldown adds stress of its own. The wetted surface cools first, a thick flange lags a thin wall, and the first liquid
 into a warm line boils and surges. Chill down with cold gas or a small flow first, and give thick parts time to follow.
+
+Chilldown also loads bolted joints. The liquid cools the flange first. The bolts touch the flange only at the head and
+the nut, so they cool later. While the bolts are warmer than the flange, they shrink less than in the cold check. The
+preload loss then follows most of the flange contraction, not only the difference between the two metals. The cold,
+steady check does not show this. Check the joint with the flange cold and the bolts still warm. Alternatively, find by
+test how far the bolts lag the flange. NASA SP-8119 (1976) lists "loss of preload because of a thermal gradient" as one
+cause of coupling problems in cryogenic and hot-gas applications. Fukuoka and Yao (2015) tested a stainless steel pipe
+flange with stainless steel bolts in liquid nitrogen. The bolt force fell to about 65% at the cold steady state. The
+flange and the bolts were the same metal, so the loss came from the bolts being warmer than the flange. A finite element
+study of the same joint on a horizontal pipe calculated 37% at the bottom bolt while the pipe filled. Its steady value
+was about 60% to a little over 70% (Fukuoka and co-authors, 2019). That study uses one high film coefficient on the
+wetted wall from the start.
+
+<ChillBolt />
 
 ## Oxygen: ignition, not strength
 
@@ -243,8 +260,13 @@ calculator.
    interference the contact pressure is 18.3 MPa: this value sets the holding force and the sealing. The fit holds;
    check the press force at assembly with the warm limits.
 4. **The flange.** Over the 20 mm grip the aluminium shrinks 21 µm more than the A-286 bolt. The preload falls from
-   12 kN to 8.54 kN, a loss of 29%: still above the 6 kN that the seal needs. An Invar spacer of 9.2 mm under each nut,
-   with longer bolts, would balance the contraction; conical spring washers would hold the preload instead.
+   12 kN to 8.54 kN, a loss of 29%. That is still above the 6 kN that the seal needs: the cold check passes. During
+   chilldown, the flange can be cold while the bolts are still warm. In the limit, with the flange at 90.2 K and the
+   bolts at 293 K, the grip shrinks the full 75 µm of the aluminium. The joint then goes slack. With the bolts at 293 K,
+   the preload falls below 6 kN once the flange is more than 84 K colder. An Invar spacer of 9.2 mm under each nut, with
+   longer bolts, would balance the cold contraction. It would not cover the warm-bolt limit. A joint of about 80 kN/mm or
+   less keeps 6 kN in both cases. Conical spring washers in series with the bolts can give this. Chill down with cold gas
+   or a small flow first. Also watch for leaks during the chilldown, not only when the joint is cold.
 5. **The legs.** Four G-10CR legs conduct 0.53 W from 293 K to 90.2 K: about 0.19 L of LOX a day. The same legs in
    304 stainless steel would conduct 9.95 W, 19 times as much.
 
@@ -256,6 +278,8 @@ calculator.
   strength. They say nothing about toughness: test welds, castings and anything BCC at temperature.
 - **Not covered here:** two-phase flow, geysering and pressure surge in lines; cryogenic insulation (multilayer
   insulation, foams); propellant conditioning.
+- **No heat transfer.** The calculator gives the cold, steady state. The chilldown animation also gives a bound with the
+  bolts still warm. The path between them depends on the boiling and the contact of the parts: find it by test.
 
 ## On the drawing
 
@@ -263,7 +287,8 @@ calculator.
 - **The material and its condition:** 316L, Ti-6Al-4V ELI, never an open "stainless steel".
 - **Cleanliness for oxygen service:** "Clean for oxygen service to ASTM G93, level …", with the level that your
   programme sets.
-- **Fits and preloads stated for assembly at room temperature,** with the cold check recorded in the analysis.
+- **Fits and preloads stated for assembly at room temperature,** with the cold check recorded in the analysis. For a
+  bolted joint, record also the chilldown check (flange cold, bolts still warm) and the leak check in the chilled state.
 - **No titanium, magnesium or hydrocarbon lubricant** on parts wetted by oxygen.
 
 ## References and further reading
@@ -278,6 +303,15 @@ calculator.
 - San Marchi, C. and Somerday, B. P., *Technical Reference for Hydrogen Compatibility of Materials*, Sandia National
   Laboratories.
 - NASA, *Final Report of the X-33 Liquid Hydrogen Tank Test Investigation Team*, 2000.
+- Fukuoka, T. and Yao, Y., "Evaluation of thermal and mechanical behaviors of pipe flange connections for low
+  temperature fluids by numerical analysis and experiments" (in Japanese), *Journal of the JIME* 50(5), 671-677, 2015,
+  doi:10.5988/jime.50.671.
+- Fukuoka, T., Nomura, M. and Nakada, A., "Evaluation of sealing performance of pipe flange connections for low
+  temperature fluids by numerical analysis" (in Japanese), *Journal of the JIME* 54(5), 758-764, 2019,
+  doi:10.5988/jime.54.758.
+- NASA SP-8119, *Liquid Rocket Disconnects, Couplings, Fittings, Fixed Joints, and Seals*, 1976 (free on NTRS).
+- NASA MSFC Preferred Reliability Practice PD-ED-1208, *Static Cryogenic Seals for Launch Vehicle Applications*.
+- Weber, P., "The summer of hydrogen", *ASK Magazine*, NASA, pp. 5-7 (NTRS 20080014345).
 
 <Aside type="note">
   Values are typical, for screening and teaching. Take design values and compatibility decisions from your programme's

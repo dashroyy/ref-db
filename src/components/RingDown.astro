@@ -1,0 +1,163 @@
+---
+// Animation: ultrasound through the 1.38 mm steel case wall at two spots, rubber bonded behind the steel and an air
+// gap (an unbond). The pulse rings between the two faces; at each bonded bounce about 14% of the energy goes into the
+// rubber, so the first echoes differ by only 0.7 dB but the tenth by 6.7 dB. Then the propellant bond, which this
+// ring-down cannot see, and the choice of method for each bondline.
+// State: ringdown() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { RDOWN, ringdown, rdnZ, rdnBack, rdnFront, rdnTrip, rdnBackY, rdnEcho, rdnRatio, rdnDb, attrs } from '../lib/explainers';
+
+const S = ringdown([1, 1, 1, 1]);
+const D = RDOWN;
+const T = D.tr;
+const zS = rdnZ(D.steel);
+const zR = rdnZ(D.rubber);
+const rB = rdnBack(true);
+const trip = rdnTrip();
+const yB = rdnBackY();
+const db = (n: number) => (-rdnDb(n)).toFixed(1);
+const f2 = (v: number) => v.toFixed(2).replace('-', '−');
+const energy = Math.round(100 * (1 - rB * rB));
+const steps = [
+  {
+    ms: D.ms[0],
+    html: `<b>Two spots on the case wall.</b> For illustration only, take the 300 mm motor of this site. It has a ${D.wall.toFixed(2)} mm D6AC wall and ${D.epdm} mm of EPDM insulation in the cylinder. A probe with a water path sends a short ${D.f} MHz pulse into the steel. At the left spot, the rubber is bonded to the steel. At the right spot, an air gap (an unbond) is behind the steel. The pulse needs ${trip.toFixed(2)} µs to cross the wall and come back.`,
+  },
+  {
+    ms: D.ms[1],
+    html: `<b>Each bounce leaks into the rubber.</b> The pulse bounces between the two faces of the steel. The acoustic impedance of the steel is about ${Math.round(zS / zR)} times that of the rubber (${zS.toFixed(1)} against ${zR.toFixed(1)} MRayl). Thus the bonded face reflects ${Math.round(-100 * rB)}% of the pressure amplitude (R = ${f2(rB)}). About ${energy}% of the energy goes into the rubber, and the rubber absorbs it. The air gap reflects almost all of the energy (R = ${f2(rdnBack(false))}). The first echoes are only ${db(1)} dB apart, a change of ${Math.round(100 * (1 - rdnRatio(1)))}% (computed here).`,
+  },
+  {
+    ms: D.ms[2],
+    html: `<b>The tenth echo shows it.</b> The loss repeats at each bounce. Thus the bonded echo n is ${(-rB).toFixed(3)}<sup>n</sup> times the unbond echo n. The difference is ${db(5)} dB at echo 5, ${db(10)} dB at echo 10 and ${db(20)} dB at echo 20 (computed here). The probe gain and the transmission through the coupling change all the echoes of one spot by the same factor. Thus compare the decay of the echo train, not the height of the first echo. The front face also takes a share at each bounce. Thus keep the coupling the same at the two spots. A study for NASA Langley used a related method (Smith, 1987). It used peak detection of the tenth echo between the probe face and a steel plate, and it resolved inserts just behind the steel.`,
+  },
+  {
+    ms: D.ms[3],
+    html: `<b>Choose the method for each bondline.</b> In this example at ${D.f} MHz, the ring-down sees only the bond between the steel and the rubber (computed here). The echo from the propellant bond comes back through lossy rubber. On 12.7 mm steel with 2.5 mm of insulation, standard pulse-echo did not resolve a delamination at the propellant. A tone burst at a steel resonance did (Madaras and co-authors, 1988). In production motors, X-ray is the usual check of the propellant bond (NASA SP-8075, 1971). Calibrate the ultrasound on a panel made like the motor, with built-in unbonds. The Shuttle RSRM tool had to detect a 25 × 25 mm unbond, and it was calibrated on a case section with one. Ultrasound shows that a bond is there, not its strength. A compressed (kissing) unbond can pass.`,
+  },
+];
+const yRub = yB + D.epdm * 30;
+const yLin = yRub + 6;
+const yBot = 240;
+const xE = (i: number) => T.x0 + T.sx * i * trip;
+const echoes = Array.from({ length: D.n }, (_, i) => i + 1);
+const x10 = xE(10);
+const g10 = T.base[0] - T.h * rdnEcho(10, false);
+const b10 = T.base[0] - T.h * rdnEcho(10, true);
+const ticks = [0, 2, 4, 6, 8, 10];
+---
+
+<Explainer name="ringdown" title="Animation · ultrasound through the case wall: the first echo barely shows an unbond, the tenth echo shows it" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="rn-desc">
+    <desc id="rn-desc">
+      Left: a section through the case wall at two spots, drawn to one scale: a probe with a water path, the steel
+      wall {D.wall.toFixed(2)} millimetres thick, {D.epdm} millimetres of EPDM, the liner and the propellant. At the
+      right spot an air gap is behind the steel. The pulse bounces between the two faces of the steel, drawn at an
+      angle. At each bounce on the bonded face, about {energy} percent of the energy goes into the rubber. Right: the
+      echoes of the two spots against time. The first echoes differ by {db(1)} decibels, the tenth by {db(10)} decibels
+      and the twentieth by {db(20)} decibels, because the bonded echo train decays faster. A propellant unbond does not
+      change the trace in this example. The steel and rubber bond is checked by the ring-down, the propellant bond by
+      X-ray.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the section: two spots -->
+    <g data-k="spotG" {...attrs(S.spotG)}>
+      <text x={D.spots[0] + D.w / 2} y="44" font-size="11.5" text-anchor="middle" fill="var(--rd-ok)">bonded</text>
+      <text x={D.spots[1] + D.w / 2} y="44" font-size="11.5" text-anchor="middle" fill="var(--rd-warn)">unbond</text>
+    </g>
+    {D.spots.map((s) => (
+      <>
+        <rect x={s + D.x0 - 12} y="50" width="24" height="12" fill="var(--rd-ink)" fill-opacity="0.7"></rect>
+        <rect x={s} y="62" width={D.w} height={D.yTop - 62} fill="var(--rd-blue)" fill-opacity="0.12"></rect>
+        <rect x={s} y={D.yTop} width={D.w} height={yB - D.yTop} fill="var(--rd-steel)" fill-opacity="0.55" stroke="var(--rd-muted)"></rect>
+        <rect x={s} y={yB} width={D.w} height={yRub - yB} fill="var(--rd-muted)" fill-opacity="0.28" stroke="var(--rd-muted)"></rect>
+        <rect x={s} y={yRub} width={D.w} height={yLin - yRub} fill="var(--rd-warn)" fill-opacity="0.35"></rect>
+        <rect x={s} y={yLin} width={D.w} height={yBot - yLin} fill="var(--rd-panel2)" stroke="var(--rd-muted)"></rect>
+      </>
+    ))}
+    <rect x={D.spots[1]} y={yB} width={D.w} height="4" fill="var(--rd-hot)" fill-opacity="0.45"></rect>
+    <text x="332" y="80" font-size="11" fill="var(--rd-muted)">water path</text>
+    <text x="332" y={yB - 14} font-size="11" fill="var(--rd-muted)">steel {D.wall.toFixed(2)} mm</text>
+    <text x="332" y={yB + 8} font-size="11" fill="var(--rd-hot)">air gap</text>
+    <text x="332" y={yB + 36} font-size="11" fill="var(--rd-muted)">EPDM {D.epdm} mm</text>
+    <text x="332" y={yLin + 2} font-size="11" fill="var(--rd-muted)">liner</text>
+    <text x="332" y="226" font-size="11" fill="var(--rd-muted)">propellant</text>
+    <!-- the pulse -->
+    <g data-k="inc" {...attrs(S.inc)}>
+      {D.spots.map((s) => <line x1={s + D.x0} x2={s + D.x0} y1="62" y2={D.yTop} stroke="var(--rd-accent)" stroke-width="1.6"></line>)}
+    </g>
+    {D.spots.map((_, i) => (
+      <polyline data-k={`zz${i}`} fill="none" stroke="var(--rd-accent)" stroke-width="1.6" stroke-linejoin="round" {...attrs(S[`zz${i}`])}></polyline>
+    ))}
+    <circle data-k="pdA" r="3.2" fill="var(--rd-accent)" {...attrs(S.pdA)}></circle>
+    <circle data-k="pdB" r="3.2" fill="var(--rd-accent)" {...attrs(S.pdB)}></circle>
+    {Array.from({ length: D.nz }, (_, j) => (
+      <g data-k={`lk${j}`} {...attrs(S[`lk${j}`])}>
+        <line x1={D.spots[0] + D.x0 + (2 * j + 1) * D.dx} x2={D.spots[0] + D.x0 + (2 * j + 1) * D.dx} y1={yB} y2={yB + 14} stroke="var(--rd-ok)" stroke-width="1.6"></line>
+        <polygon points={`${D.spots[0] + D.x0 + (2 * j + 1) * D.dx - 3},${yB + 13} ${D.spots[0] + D.x0 + (2 * j + 1) * D.dx + 3},${yB + 13} ${D.spots[0] + D.x0 + (2 * j + 1) * D.dx},${yB + 19}`} fill="var(--rd-ok)"></polygon>
+      </g>
+    ))}
+    <g data-k="rubG" {...attrs(S.rubG)}>
+      <text x={D.spots[0] + 6} y={yB + 36} font-size="11" fill="var(--rd-ok)">R = {f2(rB)}</text>
+      <text x={D.spots[0] + 6} y={yB + 51} font-size="11" fill="var(--rd-ok)">{energy}% of the energy</text>
+      <text x={D.spots[1] + 6} y={yB + 36} font-size="11" fill="var(--rd-warn)">R = {f2(rdnBack(false))}</text>
+      <text x={D.spots[1] + 6} y={yB + 51} font-size="11" fill="var(--rd-warn)">none crosses the gap</text>
+    </g>
+    <g data-k="propU" {...attrs(S.propU)}>
+      <line x1={D.spots[0]} x2={D.spots[0] + D.w} y1={yLin} y2={yLin} stroke="var(--rd-hot)" stroke-width="2.4" stroke-dasharray="5 3"></line>
+      <text x={D.spots[0] + 6} y={yLin + 18} font-size="11" fill="var(--rd-hot)">propellant unbond</text>
+    </g>
+    <text data-k="note0" x="30" y="262" font-size="11" fill="var(--rd-ok)" {...attrs(S.note0)}>steel–rubber bond: ring-down UT, as here</text>
+    <text data-k="note1" x="30" y="278" font-size="11" fill="var(--rd-ink)" {...attrs(S.note1)}>propellant bond: X-ray is the usual check (SP-8075)</text>
+    <text data-k="note2" x="30" y="294" font-size="11" fill="var(--rd-ink)" {...attrs(S.note2)}>calibrate on a panel like the motor, with built-in unbonds</text>
+    <text x="30" y="312" font-size="11" fill="var(--rd-muted)">layers to one scale (30 px for each mm) · rays drawn at an angle; the beam is normal to the wall</text>
+
+    <!-- the traces -->
+    <text x="440" y="44" font-size="11.5" fill="var(--rd-muted)">echoes after the front-face echo, heights to scale</text>
+    <text x="440" y="62" font-size="11" fill="var(--rd-ok)">bonded spot</text>
+    <text x="440" y="169" font-size="11" fill="var(--rd-warn)">unbond spot</text>
+    {T.base.map((y) => <line x1={T.x0} x2={T.x0 + T.sx * 10} y1={y} y2={y} stroke="var(--rd-muted)"></line>)}
+    {ticks.map((t) => (
+      <>
+        <line x1={T.x0 + T.sx * t} x2={T.x0 + T.sx * t} y1={T.base[1]} y2={T.base[1] + 4} stroke="var(--rd-muted)"></line>
+        <text x={T.x0 + T.sx * t} y={T.base[1] + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{t === 10 ? '10 µs' : t}</text>
+      </>
+    ))}
+    <polyline data-k="ghost" fill="none" stroke="var(--rd-warn)" stroke-width="1.2" stroke-dasharray="4 3" {...attrs(S.ghost)}></polyline>
+    {echoes.map((i) => (
+      <>
+        <line data-k={`eb${i}`} x1={xE(i)} x2={xE(i)} y1={T.base[0]} stroke="var(--rd-ok)" stroke-width="3" {...attrs(S[`eb${i}`])}></line>
+        <line data-k={`eu${i}`} x1={xE(i)} x2={xE(i)} y1={T.base[1]} stroke="var(--rd-warn)" stroke-width="3" {...attrs(S[`eu${i}`])}></line>
+      </>
+    ))}
+    <g data-k="e1G" {...attrs(S.e1G)}>
+      <text x={xE(1) + 5} y={T.base[0] - T.h * rdnEcho(1, true) - 2} font-size="11" fill="var(--rd-ok)">{(-rB).toFixed(2)}</text>
+      <text x={xE(1) + 5} y={T.base[1] - T.h - 2} font-size="11" fill="var(--rd-warn)">1.00</text>
+    </g>
+    <g data-k="mkG" {...attrs(S.mkG)}>
+      <path d={`M${x10 + 5},${g10} H${x10 + 9} V${b10} H${x10 + 5}`} fill="none" stroke="var(--rd-ink)"></path>
+      <text x={x10 + 13} y={g10 - 5} font-size="11" fill="var(--rd-ink)">echo 10: −{db(10)} dB ({rdnRatio(10).toFixed(2)}×)</text>
+      <line x1="530" x2="552" y1="58" y2="58" stroke="var(--rd-warn)" stroke-width="1.2" stroke-dasharray="4 3"></line>
+      <text x="558" y="62" font-size="11" fill="var(--rd-warn)">tops of the unbond train</text>
+    </g>
+    <text data-k="propT" x="440" y="154" font-size="11" fill="var(--rd-hot)" {...attrs(S.propT)}>propellant unbond: no change in the bonded trace (schematic)</text>
+  </svg>
+  <Fragment slot="caption">
+    Model: a ray sum of the echoes in a flat steel wall at normal incidence, with R = (Z₂ − Z₁)/(Z₂ + Z₁) and Z = ρc.
+    Steel {D.steel.rho} kg/m³ (the site's D6AC) and {D.steel.c} m/s (4340 steel, Evident velocity table).
+    EPDM {D.rubber.rho} kg/m³ (the site) and {D.rubber.c} m/s. The {D.rubber.c} m/s is an illustrative value: the rubbers of
+    the Evident table and the insulation of Smith (1987) span 1485 to 1800 m/s. Water {D.water.c} m/s. The steel loss is
+    zero, as in the model of Smith (1987). The model takes the same coupling, front face (R = {f2(rdnFront())}) and
+    steel loss at the two spots. Thus they cancel in the ratio of the two trains. For rubber impedances from 1.6 to
+    2.1 MRayl, the first echo differs by 0.6 to 0.8 dB and the tenth by about 6 to 8 dB. The trace at the propellant
+    unbond uses the rubber loss of Smith (1987), from Titan data, extrapolated from 2 MHz to 10 MHz. With this loss,
+    2 mm of rubber removes the deep echo for practical purposes (computed here, schematic). The rays are drawn at an
+    angle for clarity. The {D.f} MHz probe is an illustration. In the Evident range chart, the 1.38 mm wall is near the
+    lower limit of 5 MHz probes (1.25 mm). The example is for illustration only. Sources: B. T. Smith,
+    NASA-CR-180975 (1987); E. I. Madaras, W. P. Winfree, B. T. Smith and J. H. Heyman, NASA-CR-182716 (1988); Thiokol
+    TWR-18898 and TWR-18895 (1990); NASA SP-8075 (1971); Evident, Ringdown Test for Bond Integrity and Transducer Range Charts.
+  </Fragment>
+</Explainer>

@@ -50,6 +50,12 @@ import { CREV, crev, crevO2, crevPH, crevInit } from '../src/lib/explainers.ts';
 import { VENT, vent, ventFactor, ventGap, ventPlot, GRIND, grind, grindT, grindAbove, grindLoss, grindStress, LOBE, lobe, lobeK, lobeW, lobeForm, lobeRange, lobeTwo, lobeThree } from '../src/lib/explainers.ts';
 import { IPULSE, ipulse, iplCoef, iplRoots, iplTimes, iplAmp, iplReach, iplSummary, SLOCK, slock, slkShear, slkStudies } from '../src/lib/explainers.ts';
 import { DISH, dish, dshArm, dshCap, dshTurn, dshMove, dshGroove } from '../src/lib/explainers.ts';
+import { RDOWN, ringdown, rdnBack, rdnFront, rdnTrip, rdnRatio, rdnDb, rdnEcho, WPATH, wetpath, wpD, wpBubble, wpLeak, wpProofFlow, wpDryTime, wpClear, wpSlot, wpSlotBubble } from '../src/lib/explainers.ts';
+import { CHILL, chill, chlC, chlKb, chlKm, chlK, chlF, chlCross, chlSpring, chlSpacer } from '../src/lib/explainers.ts';
+import { contraction as cryoContraction, balancingSpacer as cryoSpacer, preloadShift as cryoShift } from '../src/lib/cryogenic.ts';
+import { THREADS as boltThreads, boltStiffness as boltKb, memberStiffness as boltKm } from '../src/lib/bolts.ts';
+import { MATERIALS as matList } from '../src/lib/materials.ts';
+import { viscousDiameter as lkDiameter, toSI as lkToSI, gas as lkGasKey, P_ATM as lkAtm } from '../src/lib/leak.ts';
 import { cantileverQ4 } from '../src/lib/fea.ts';
 import { column, section, secantLoadAt } from '../src/lib/handcalc.ts';
 import { isoFit } from '../src/lib/fits.ts';
@@ -133,6 +139,9 @@ const MS = {
   ipulse: IPULSE.ms,
   slock: SLOCK.ms,
   dish: DISH.ms,
+  ringdown: RDOWN.ms,
+  wetpath: WPATH.ms,
+  chill: CHILL.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -211,6 +220,9 @@ const FILES = {
   ipulse: 'InstabilityPulse',
   slock: 'ShearLocking',
   dish: 'RingDish',
+  ringdown: 'RingDown',
+  wetpath: 'WetPath',
+  chill: 'ChillBolt',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -2394,4 +2406,92 @@ test('shear locking and retaining ring: the drawing does not jump where a step s
   for (let u = 0; u <= 1.0001; u += 0.01) assert.doesNotMatch(dish([1, 1, 1, u]).rd.text, /support washer · lever arm 2\.05/);
   // the washer readout does not pair the washer with the chamfer arm
   assert.match(dish([1, 1, 1, 0.1]).rd.text, /a support washer slides in/);
+});
+
+test('ultrasound ring-down: the first echo differs by 0.7 dB and the tenth by 6.7 dB', () => {
+  assert.ok(Math.abs(rdnBack(true) + 0.926) < 0.0005);
+  assert.ok(Math.abs(rdnBack(false) + 1) < 0.0001);
+  assert.ok(Math.abs(rdnFront() + 0.938) < 0.0005);
+  assert.ok(Math.abs(rdnTrip() - 0.471) < 0.0005);
+  assert.ok(Math.abs(1 - rdnBack(true) ** 2 - 0.143) < 0.001, 'about 14% of the energy goes into the rubber');
+  const db = [1, 5, 10, 20].map((n) => Number(rdnDb(n).toFixed(2)));
+  assert.deepEqual(db, [-0.67, -3.35, -6.7, -13.4]);
+  assert.ok(Math.abs(rdnRatio(10) - 0.462) < 0.001);
+  assert.ok(Math.abs(rdnEcho(10, false) - 0.56) < 0.002);
+  assert.ok(Math.abs(rdnEcho(10, true) - 0.259) < 0.002);
+  assert.equal(RDOWN.tr.x0 + RDOWN.tr.sx * RDOWN.n * rdnTrip() < RDOWN.tr.x0 + RDOWN.tr.sx * 10, true, 'echo 20 is on the time axis');
+  assert.match(ringdown([1, 0, 0, 0]).rd.text, /wall 1\.38 mm · EPDM 2 mm · round trip 0\.47 µs/);
+  assert.match(ringdown([1, 1, 0, 0]).rd.text, /bonded R = −0\.93 · unbond R = −1\.00 · 0\.7 dB \(7%\)/);
+  assert.match(ringdown([1, 1, 0.45, 0]).rd.text, /echo 10 · bonded 0\.46 × unbond · −6\.7 dB/);
+  assert.match(ringdown([1, 1, 1, 0]).rd.text, /echo 20 · bonded 0\.21 × unbond · −13\.4 dB/);
+});
+
+test('wet leak path: the bubble point, the drying time and the slot', () => {
+  const d = lkDiameter(lkToSI(1e-5, 'atmccs'), 3e-3, 700e3 + lkAtm, lkAtm, lkGasKey('he'));
+  assert.ok(Math.abs(wpD() - d) < 1e-15, 'the allowable path of the leak-testing page');
+  assert.ok(Math.abs(wpD() * 1e6 - 1.665) < 0.001);
+  assert.ok(Math.abs(wpBubble(0) / 1000 - 174.8) < 0.1);
+  assert.ok(Math.abs(wpBubble(WPATH.thetaLo) / 1000 - 57.6) < 0.1);
+  assert.ok(Math.abs(wpProofFlow() - 5.4) < 0.05);
+  assert.ok(Math.abs(wpLeak(0.1) / 1.04e-6 - 1) < 0.01);
+  assert.ok(Math.abs(wpLeak(0.1) / wpLeak(0.1, WPATH.Lseal) - 2.18) < 0.01, 'the wall path leaks 2.2 times the allowable path');
+  assert.ok(Math.abs(wpLeak(0.7) / 2.18e-5 - 1) < 0.01);
+  assert.ok(Math.abs(wpDryTime(WPATH.L) - 1.35) < 0.005);
+  assert.ok(Math.abs(wpDryTime(WPATH.L10) - 71.1) < 0.1);
+  assert.ok(Math.abs(wpDryTime(WPATH.L / 2, WPATH.purge) * 60 - 3.0) < 0.05);
+  assert.ok(Math.abs(wpDryTime(WPATH.L10 / 2, WPATH.purge) - 2.63) < 0.01);
+  assert.ok(Math.abs(wpClear(0.7) * 1000 - 20.9) < 0.1);
+  assert.ok(Math.abs(wpSlot() * 1e6 - 0.131) < 0.001);
+  assert.ok(Math.abs(wpSlotBubble(0) / 1e6 - 1.108) < 0.002);
+  assert.ok(wpBubble(0) > WPATH.test * 1e6 && wpBubble(WPATH.thetaLo) < WPATH.test * 1e6, 'the 100 kPa check holds only for small contact angles');
+  assert.match(wetpath([1, 0, 0, 0]).rd.text, /drained · the path stays full/);
+  assert.match(wetpath([0.3, 0, 0, 0]).rd.text, /proof 11 MPa · 5\.4 µL\/h through the path · 0\.09 µL in a 1 min hold/);
+  assert.match(wetpath([1, 1, 0, 0]).rd.text, /bubble point 175 kPa \(θ = 0\) · flow 0 · pass/);
+  assert.match(wetpath([1, 1, 0.7, 0]).rd.text, /t = 1\.35 h · path empty · He 1\.0 × 10⁻⁶ std cm³\/s · 2\.2 × the limit/);
+  assert.match(wetpath([1, 1, 1, 0]).rd.text, /water goes out in 21 ms/);
+  assert.match(wetpath([1, 1, 1, 0.3]).rd.text, /3 min for the wall path/);
+  assert.match(wetpath([1, 1, 1, 1]).rd.text, /0\.13 µm or less · holds 1\.1 MPa or more/);
+});
+
+test('chilldown: the cold check passes, warm bolts make the joint slack, and a soft joint keeps 6 kN', () => {
+  for (const key of ['al', 'aus', 'invar']) for (const T of [90.2, 120, 200, 250, 292]) assert.ok(Math.abs(chlC(key, T) - cryoContraction(key, T).value) < 1e-12, key + ' ' + T);
+  const t8 = boltThreads.find((x) => x.name === 'M8');
+  const A = matList.find((m) => m.name === 'A286 (Fe-Ni-Cr)');
+  const Al = matList.find((m) => m.name === 'Al 6061-T6');
+  assert.ok(Math.abs(chlKb() - boltKb(t8, A.E, 20, 0)) < 1e-6);
+  assert.ok(Math.abs(chlKm() - boltKm(t8.d, 1.5 * t8.d, 20, Al.E)) < 1e-6);
+  assert.equal(CHILL.Eb, A.E);
+  assert.equal(CHILL.Em, Al.E);
+  assert.ok(Math.abs(chlK() / 1000 - 162.6) < 0.05);
+  const cold = 12000 + cryoShift(20, cryoContraction('aus', 90.2).value, cryoContraction('al', 90.2).value, chlKb(), chlKm());
+  assert.ok(Math.abs(chlF(90.2, 90.2) - cold) < 1e-6);
+  assert.ok(Math.abs(chlF(90.2, 90.2) / 1000 - 8.54) < 0.005);
+  assert.ok(Math.abs(chlF(90.2, 293) / 1000 + 0.23) < 0.005, 'warm bolts: slack');
+  assert.ok(Math.abs(chlCross() - 208.9) < 0.1);
+  assert.ok(chlF(90.2, 293, CHILL.kSoft) >= 6000 && chlF(90.2, 293, CHILL.kSoft) < 6010);
+  assert.ok(Math.abs(chlF(90.2, 90.2, CHILL.kSoft) / 1000 - 10.3) < 0.01);
+  assert.equal(Math.round(chlSpring() / 1000), 156);
+  const sp = chlSpacer();
+  assert.ok(Math.abs(sp.s - cryoSpacer(20, cryoContraction('aus', 90.2).value, cryoContraction('al', 90.2).value, cryoContraction('invar', 90.2).value)) < 1e-9);
+  assert.ok(Math.abs(sp.bound / 1000 - 2.14) < 0.01, 'the spacer as cold as the flange');
+  assert.ok(Math.abs(sp.warm / 1000 - 2.58) < 0.01, 'the spacer at 293 K');
+  assert.match(chill([1, 0, 0, 0]).rd.text, /grip 75\.2 µm, bolt 54\.0 µm · difference 21\.3 µm · 8\.54 kN \(−29%\)/);
+  assert.match(chill([1, 1, 0, 0]).rd.text, /flange 209 K, 84 K colder · 6\.0 kN/);
+  assert.match(chill([1, 1, 0.6, 0]).rd.text, /flange 90\.2 K · grip 75\.2 µm shorter · 0 kN: slack/);
+  assert.match(chill([1, 1, 1, 0.45]).rd.text, /joint 79\.7 kN\/mm · warm bolts 6\.0 kN · cold 10\.3 kN/);
+  assert.match(chill([1, 1, 1, 1]).rd.text, /spring stack · joint 79\.7 kN\/mm · warm bolts 6\.0 kN · cold 10\.3 kN/);
+  for (let u = 0; u <= 1.0001; u += 0.005) for (const q of [[1, 1, u, 0], [1, 1, 1, u]]) assert.doesNotMatch(chill(q).rd.text, /−|-\d/, 'no negative preload');
+  assert.match(wetpath([1, 1, 0.3, 0]).rd.text, /water still in the path · can open earlier/);
+  assert.equal(wetpath([1, 1, 0.9, 0]).heP.text, '700 kPa');
+  assert.equal(wetpath([1, 1, 1, 0.1]).heG.opacity, 0);
+});
+
+test('ring-down, wet path and chilldown: the drawing does not jump where a step starts', () => {
+  const e = 1e-9;
+  const strip = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'stat' && k !== 'rd'));
+  for (const fn of [ringdown, wetpath, chill]) {
+    for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]], [[1, 1, 1, 0], [1, 1, 1, e]]]) {
+      assert.deepEqual(strip(fn(b)), strip(fn(a)), fn.name + ' ' + JSON.stringify(b));
+    }
+  }
 });

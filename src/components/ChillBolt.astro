@@ -1,0 +1,182 @@
+---
+// Animation: the worked-example LOX flange of the cryogenic page. The cold check (bolts and flange both at 90.2 K)
+// passes at 8.54 kN; during chilldown the liquid cools the flange first, and while the bolts are warmer they shrink less.
+// With the bolts held at 293 K the preload reaches the 6 kN of the seal 84 K into the cooling, and the joint is slack
+// by 90.2 K. A real chilldown lies between the two lines. Then a softer joint (spring washers) and an Invar spacer.
+// State: chill() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { CHILL, chill, chlC, chlKb, chlKm, chlK, chlF, chlCross, chlSpring, chlSpacer, attrs } from '../lib/explainers';
+
+const S = chill([1, 1, 1, 1]);
+const H = CHILL;
+const C = H.chart;
+const k0 = chlK();
+const ca = chlC('al', H.TL) * H.g * 1000;
+const cb = chlC('aus', H.TL) * H.g * 1000;
+const cold = chlF(H.TL, H.TL);
+const bound = chlF(H.TL, H.Tw);
+const T6 = chlCross();
+const sp = chlSpacer();
+const kN = (f: number, n = 2) => (f / 1000).toFixed(n);
+const kpm = (k: number) => (k / 1000).toFixed(1);
+const steps = [
+  {
+    ms: H.ms[0],
+    html: `<b>The cold check passes.</b> For illustration only, take the worked-example flange of this page. Eight M8 A-286 bolts clamp ${H.g} mm of 6061-T6 at ${H.F0 / 1000} kN each. The seal needs at least ${H.Fmin / 1000} kN a bolt. When the flange and the bolts are both at ${H.TL} K, the aluminium shrinks ${ca.toFixed(1)} µm over the grip. The bolt shrinks ${cb.toFixed(1)} µm. The difference is ${(ca - cb).toFixed(1)} µm. On a joint of ${kpm(k0)} kN/mm, the difference decreases the preload by ${kN(H.F0 - cold)} kN, to ${kN(cold)} kN. That is more than ${H.Fmin / 1000} kN, so the cold check passes.`,
+  },
+  {
+    ms: H.ms[1],
+    html: `<b>The liquid cools the flange first.</b> Start again from warm. The liquid touches only the bore, and the flange cools from the bore. The bolt touches the flange only at the head and nut faces, so it cools later. While the bolt is warmer than the flange, it shrinks less than in the cold check. Thus the preload can fall below its cold value. Hold the bolts at ${H.Tw} K and cool the flange. The preload reaches ${H.Fmin / 1000} kN when the flange is ${Math.round(H.Tw - T6)} K colder than the bolts, at ${Math.round(T6)} K (computed here).`,
+  },
+  {
+    ms: H.ms[2],
+    html: `<b>If the bolts stay warm, the joint goes slack.</b> Cool the flange on to ${H.TL} K, with the bolts still at ${H.Tw} K. The grip shrinks ${ca.toFixed(1)} µm, and the bolts do not shrink. That decreases the preload by ${kN(H.F0 - bound, 1)} kN, more than the ${H.F0 / 1000} kN at assembly. The joint goes slack. A real joint does not reach this bound, because the bolts start to cool at once. The lowest preload of a real chilldown is between this bound and the cold check. Its value depends on how fast the bore cools and how well the bolt faces touch the flange. These are not modelled here. Fukuoka and Yao (2015) tested a stainless steel pipe flange with stainless steel bolts in liquid nitrogen. With one metal, the cold check gives no loss. But the measured bolt force fell to about 65% at the cold steady state, because the flanges shrank more than the bolts.`,
+  },
+  {
+    ms: H.ms[3],
+    html: `<b>Design for the warm bolt.</b> NASA SP-8119 recommends a preload large enough to limit flange separation from loads or thermal conditions. During chilldown, the severe thermal condition can be a cold flange with warm bolts. In this example, a joint of about ${Math.round(H.kSoft / 1000)} kN/mm or less keeps ${H.Fmin / 1000} kN even with the bolts at ${H.Tw} K. This joint has ${kpm(k0)} kN/mm. Conical spring washers in series with the bolt can give this. The stack needs a rate of about ${Math.round(chlSpring() / 1000)} kN/mm or less, with travel left at ${H.F0 / 1000} kN. The cold preload is then ${kN(chlF(H.TL, H.TL, H.kSoft), 1)} kN. An Invar spacer balances only the cold state. With the bolts at ${H.Tw} K and the spacer as cold as the flange, the preload is ${kN(sp.bound, 1)} kN. After a hydrogen leak at a Shuttle umbilical flange in 1990, the team slowed the loading to reduce the cold shock (Weber). NASA PD-ED-1208 recommends leak tests in the chilled condition, at least in development and checkout. Also watch for leaks during the chilldown. The values are for this example only.`,
+  },
+];
+const xT = (T: number) => C.x0 + ((H.Tw - T) / (H.Tw - H.TL)) * C.w;
+const yF = (f: number) => C.y0 - (C.sy * Math.max(0, f)) / 1000;
+const curve = (fn: (T: number) => number) => {
+  const pts: string[] = [];
+  for (let i = 0; i <= 48; i++) {
+    const T = H.Tw + ((H.TL - H.Tw) * i) / 48;
+    pts.push(`${xT(T).toFixed(1)},${yF(fn(T)).toFixed(1)}`);
+  }
+  return pts;
+};
+const ccPts = curve((T) => chlF(T, T));
+const bdPts = curve((T) => chlF(T, H.Tw));
+const band = [...ccPts, ...bdPts.slice().reverse()].join(' ');
+const softCc = curve((T) => chlF(T, T, H.kSoft)).join(' ');
+const softBd = curve((T) => chlF(T, H.Tw, H.kSoft)).join(' ');
+const tTicks = [293, 250, 200, 150, 100];
+const fTicks = [0, 3, 6, 9, 12];
+const yS = 110; // the top of the shrink bars
+---
+
+<Explainer name="chill" title="Animation · the cold check passes, but during chilldown the flange can be cold while its bolts are still warm" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="ch-desc">
+    <desc id="ch-desc">
+      Left: a section of the bolted aluminium flange, with the liquid at the bore, an A-286 bolt, the seal, and two bars
+      for the shrink of the grip and of the bolt. Right: the preload of one bolt against the flange temperature. When the
+      bolt and the flange are equally cold, the preload falls from 12 to {kN(cold)} kilonewtons, above the 6 kilonewtons
+      that the seal needs. With the bolts held at 293 kelvin, it falls to 6 kilonewtons at {Math.round(T6)} kelvin, and the
+      joint is slack by {H.TL} kelvin. A real chilldown lies between the two lines. A joint of about 80 kilonewtons for
+      each millimetre, with spring washers, keeps 6 kilonewtons in both cases.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the section -->
+    <text x="30" y="90" font-size="11" fill="var(--rd-muted)">bore, LOX {H.TL} K</text>
+    <rect x="40" y="100" width="22" height="120" fill="var(--rd-panel2)" stroke="var(--rd-muted)"></rect>
+    <rect data-k="liq" x="40" y="100" width="22" height="120" fill="var(--rd-blue)" {...attrs(S.liq)}></rect>
+    <rect x="62" y="110" width="238" height="50" fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-muted)"></rect>
+    <rect x="62" y="160" width="238" height="50" fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-muted)"></rect>
+    <g data-k="flC" {...attrs(S.flC)}>
+      <rect x="62" y="110" width="238" height="100" fill="var(--rd-blue)"></rect>
+    </g>
+    <rect x="72" y="157" width="32" height="6" fill="var(--rd-ink)" fill-opacity="0.6"></rect>
+    <g data-k="sealOk" {...attrs(S.sealOk)}>
+      <path d="M88,138 V152 M84,147 L88,153 L92,147 M88,182 V168 M84,173 L88,167 L92,173" fill="none" stroke="var(--rd-ok)" stroke-width="1.6"></path>
+      <text x="66" y="238" font-size="11" fill="var(--rd-ok)">seal: 6 kN or more</text>
+    </g>
+    <g data-k="sealLow" {...attrs(S.sealLow)}>
+      <path d="M88,144 V152 M84,147 L88,153 L92,147 M88,176 V168 M84,173 L88,167 L92,173" fill="none" stroke="var(--rd-warn)" stroke-width="1.6"></path>
+      <text x="66" y="238" font-size="11" fill="var(--rd-warn)">seal: below 6 kN</text>
+    </g>
+    <text data-k="tfT" x="112" y="132" font-size="11" fill="var(--rd-ink)">{S.tfT.text}</text>
+    <!-- the bolt -->
+    <rect x="200" y="110" width="40" height="132" fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)"></rect>
+    <rect x="188" y="94" width="64" height="16" fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)"></rect>
+    <g data-k="boC" {...attrs(S.boC)}>
+      <rect x="200" y="110" width="40" height="132" fill="var(--rd-blue)"></rect>
+      <rect x="188" y="94" width="64" height="16" fill="var(--rd-blue)"></rect>
+    </g>
+    <g data-k="springG" {...attrs(S.springG)}>
+      <path d="M190,210 L250,214 L190,218 L250,222" fill="none" stroke="var(--rd-ok)" stroke-width="2"></path>
+      <text x="258" y="222" font-size="11" fill="var(--rd-ok)">springs</text>
+    </g>
+    <g data-k="nutG" {...attrs(S.nutG)}>
+      <rect x="188" y="210" width="64" height="16" fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)"></rect>
+      <rect data-k="boN" x="188" y="210" width="64" height="16" fill="var(--rd-blue)" {...attrs(S.boN)}></rect>
+    </g>
+    <text data-k="tbT" x="220" y="86" font-size="11" text-anchor="middle" fill="var(--rd-ink)">{S.tbT.text}</text>
+    <g data-k="gapT" {...attrs(S.gapT)}>
+      <text x="258" y="246" font-size="11" fill="var(--rd-hot)">gap (schematic)</text>
+      <text x={xT(H.TL) - 9} y={C.y0 - 6} font-size="11" text-anchor="end" fill="var(--rd-hot)">slack</text>
+    </g>
+    <!-- the shrink bars -->
+    <text x="371" y="90" font-size="11" text-anchor="middle" fill="var(--rd-muted)">shrink</text>
+    <text x="341" y={yS - 6} font-size="11" text-anchor="middle" fill="var(--rd-ink)">grip</text>
+    <text x="401" y={yS - 6} font-size="11" text-anchor="middle" fill="var(--rd-ink)">bolt</text>
+    <rect data-k="shG" x="334" y={yS} width="14" fill="var(--rd-blue)" fill-opacity="0.7" {...attrs(S.shG)}></rect>
+    <rect data-k="shB" x="394" y={yS} width="14" fill="var(--rd-steel)" {...attrs(S.shB)}></rect>
+    <text data-k="shGT" x="341" y="216" font-size="11" text-anchor="middle" fill="var(--rd-ink)">{S.shGT.text}</text>
+    <text data-k="shBT" x="401" y="216" font-size="11" text-anchor="middle" fill="var(--rd-ink)">{S.shBT.text}</text>
+    <g data-k="measG" {...attrs(S.measG)}>
+      <text x="30" y="266" font-size="11" fill="var(--rd-ink)">measured (Fukuoka and Yao 2015): stainless flange and</text>
+      <text x="30" y="282" font-size="11" fill="var(--rd-ink)">stainless bolts in LN₂, bolt force down to about 65%</text>
+    </g>
+    <text data-k="n40" x="30" y="262" font-size="11" fill="var(--rd-ok)" {...attrs(S.n40)}>spring washers: rate about {Math.round(chlSpring() / 1000)} kN/mm or less</text>
+    <text data-k="n41" x="30" y="278" font-size="11" fill="var(--rd-ink)" {...attrs(S.n41)}>Invar spacer: balances only the cold state ({kN(sp.bound, 1)} kN, warm bolts)</text>
+    <text data-k="n42" x="30" y="294" font-size="11" fill="var(--rd-ink)" {...attrs(S.n42)}>leak-check chilled (PD-ED-1208); watch during chilldown</text>
+    <text x="30" y="312" font-size="11" fill="var(--rd-muted)">shrinks drawn 1.2 px for each µm · section schematic · values for this example only</text>
+
+    <!-- the chart -->
+    <text x="470" y="68" font-size="11.5" fill="var(--rd-muted)">preload of one bolt, kN</text>
+    <polygon data-k="bandP" points={band} fill="var(--rd-blue)" {...attrs(S.bandP)}></polygon>
+    <line x1={C.x0} x2={C.x0 + C.w + 10} y1={C.y0} y2={C.y0} stroke="var(--rd-muted)"></line>
+    <line x1={C.x0} x2={C.x0} y1={yF(12)} y2={C.y0} stroke="var(--rd-muted)"></line>
+    {tTicks.map((t) => (
+      <>
+        <line x1={xT(t)} x2={xT(t)} y1={C.y0} y2={C.y0 + 4} stroke="var(--rd-muted)"></line>
+        <text x={xT(t)} y={C.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{t}</text>
+      </>
+    ))}
+    {fTicks.map((f) => (
+      <>
+        <line x1={C.x0 - 4} x2={C.x0} y1={yF(f * 1000)} y2={yF(f * 1000)} stroke="var(--rd-muted)"></line>
+        <text x={C.x0 - 7} y={yF(f * 1000) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{f}</text>
+      </>
+    ))}
+    <text x={C.x0 + C.w / 2} y={C.y0 + 32} font-size="11" text-anchor="middle" fill="var(--rd-muted)">flange temperature, K</text>
+    <line x1={C.x0} x2={C.x0 + C.w + 10} y1={yF(H.Fmin)} y2={yF(H.Fmin)} stroke="var(--rd-warn)" stroke-width="1.4" stroke-dasharray="5 3"></line>
+    <text x={C.x0 + 6} y={yF(H.Fmin) - 5} font-size="11" fill="var(--rd-warn)">seal needs 6 kN</text>
+    <polyline data-k="cc" fill="none" stroke="var(--rd-blue)" stroke-width="2" {...attrs(S.cc)}></polyline>
+    <polyline data-k="bd" fill="none" stroke="var(--rd-accent)" stroke-width="2" stroke-dasharray="6 3" {...attrs(S.bd)}></polyline>
+    <g data-k="softG" {...attrs(S.softG)}>
+      <polyline points={softCc} fill="none" stroke="var(--rd-ok)" stroke-width="1.6"></polyline>
+      <polyline points={softBd} fill="none" stroke="var(--rd-ok)" stroke-width="1.6" stroke-dasharray="6 3"></polyline>
+      <text x={xT(H.TL) + 6} y={yF(chlF(H.TL, H.TL, H.kSoft)) - 6} font-size="11" text-anchor="end" fill="var(--rd-ok)">springs, cold {kN(chlF(H.TL, H.TL, H.kSoft), 1)}</text>
+      <text x={xT(H.TL) + 6} y={yF(H.Fmin) + 14} font-size="11" text-anchor="end" fill="var(--rd-ok)">springs, warm bolts {kN(chlF(H.TL, H.Tw, H.kSoft), 1)}</text>
+    </g>
+    <text data-k="ccT" x={xT(H.TL) + 6} y={yF(cold) + 16} font-size="11" text-anchor="end" fill="var(--rd-blue)" {...attrs(S.ccT)}>cold check {kN(cold)}</text>
+    <text data-k="bdT" x={C.x0 + 6} y={C.y0 - 12} font-size="11" fill="var(--rd-accent)" {...attrs(S.bdT)}>bound: bolts still at {H.Tw} K</text>
+    <g data-k="m84" {...attrs(S.m84)}>
+      <circle cx={xT(T6)} cy={yF(H.Fmin)} r="4" fill="none" stroke="var(--rd-ink)" stroke-width="1.4"></circle>
+      <text x={xT(T6) - 7} y={yF(H.Fmin) + 16} font-size="11" text-anchor="end" fill="var(--rd-ink)">{Math.round(H.Tw - T6)} K colder ({Math.round(T6)} K)</text>
+    </g>
+    <g data-k="bandT" {...attrs(S.bandT)}>
+      <text x={C.x0 + C.w + 6} y={yF(H.Fmin) + 24} font-size="11" text-anchor="end" fill="var(--rd-blue)">a real chilldown</text>
+      <text x={C.x0 + C.w + 6} y={yF(H.Fmin) + 38} font-size="11" text-anchor="end" fill="var(--rd-blue)">lies between</text>
+    </g>
+    <circle data-k="mk" r="4.5" fill="var(--rd-accent)" stroke="var(--rd-ink)" {...attrs(S.mk)}></circle>
+  </svg>
+  <Fragment slot="caption">
+    Model: the preload change of this site, F = F<sub>0</sub> − k·g·(c<sub>flange</sub> − c<sub>bolt</sub>), as in the
+    Joint tab of the calculator. It uses the NIST contraction fits for 6061-T6, and the 304/316 fit for the A-286 bolt.
+    The stiffnesses are those of the calculator: bolt {kpm(chlKb())}, parts {kpm(chlKm())} and joint {kpm(k0)} kN/mm.
+    The cold check and the warm-bolt bound need no heat-transfer data. A real chilldown lies between them. Its path
+    depends on the boiling at the bore and on the contact of the bolt faces, which are not modelled. The seal, the
+    gasket and the rotation of the flange are not modelled. The spring stack ({kpm(H.kSoft)} kN/mm for the joint) and
+    the Invar spacer ({sp.s.toFixed(1)} mm, with a longer bolt) are for this example only. The spacer bound takes the
+    spacer as cold as the flange. A spacer at 293 K, as the bolts, gives {kN(sp.warm, 1)} kN. The shrinks are drawn 1.2 px
+    for each µm. Sources: NIST Cryogenic Material Properties; T. Fukuoka and Y. Yao, Journal of the JIME 50(5) (2015);
+    NASA SP-8119 (1976); NASA MSFC PD-ED-1208; P. Weber, ASK Magazine (NTRS record 2008).
+  </Fragment>
+</Explainer>

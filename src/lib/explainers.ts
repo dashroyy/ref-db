@@ -3,7 +3,7 @@
 // schematic. The random grain and atom positions use a fixed seed, so the server and the browser draw the same picture.
 
 import { attrs, clamp01, ease, lerp, r2, seg, type State } from './explainer.ts';
-import { decay, P_ATM } from './leak.ts';
+import { decay, fromSI, gas as lkGasOf, P_ATM, toSI, viscousDiameter, viscousQ } from './leak.ts';
 import { grainAt, webOf, type Grain } from './massprops.ts';
 import { CLOSURE_HOLES, datumShift, patternCheck } from './datums.ts';
 import { arrheniusFit, kelvin, meanKineticTemperature } from './ageing.ts';
@@ -10929,4 +10929,571 @@ export function dish(p: number[]): State {
   return st;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish };
+// ---------------------------------------------------------------------------------------------------------------------
+// 80. Ultrasound through the case wall: the first echo barely shows an unbond, the tenth echo shows it (motor/bondlines)
+// ---------------------------------------------------------------------------------------------------------------------
+// The 1.377 mm D6AC wall of the site's 300 mm motor with 2 mm of EPDM, at two spots: rubber bonded to the steel, and an
+// air gap (an unbond) behind the steel. A ray sum at normal incidence: R = (Z₂ − Z₁)/(Z₂ + Z₁), Z = ρc. Echo n of the
+// back wall is T·T'·R_bⁿ·R_f⁽ⁿ⁻¹⁾; the coupling, the front face and the steel loss are taken the same at the two spots,
+// so the ratio of the two trains is (R_bond/R_air)ⁿ. Steel 7850 kg/m³ (the site's D6AC) and 5850 m/s (4340 steel, the
+// Evident velocity table); EPDM 1100 kg/m³ (the site) and 1610 m/s (an illustrative value: the rubbers of the Evident
+// table and the insulation of Smith, NASA-CR-180975, span 1485 to 1800 m/s); water 1000 kg/m³ and 1480 m/s; air 1.2
+// kg/m³ and 343 m/s; zero loss in the steel, as in Smith's model. The heights are relative to the first unbond echo.
+// The layers are drawn to one scale (30 px for each mm); the rays are drawn at an angle. The 10 MHz probe and the trace
+// at a propellant unbond (no visible change, from Smith's Titan rubber loss extrapolated to 10 MHz) are illustrations.
+export const RDOWN = {
+  ms: [5200, 6400, 11200, 9200],
+  steel: { rho: 7850, c: 5850 },
+  rubber: { rho: 1100, c: 1610 },
+  water: { rho: 1000, c: 1480 },
+  air: { rho: 1.2, c: 343 },
+  wall: 1.377, // mm
+  epdm: 2, // mm
+  f: 10, // MHz
+  n: 20, // echoes on the trace
+  // the section: two spots, 30 px for each mm; the zigzag starts x0 into each spot, dx a traverse, nz round trips drawn
+  spots: [30, 185],
+  w: 140,
+  x0: 12,
+  dx: 10,
+  nz: 6,
+  yTop: 92,
+  // the traces: time axis (px for each µs), the two baselines, px for a height of 1 (the first unbond echo)
+  tr: { x0: 452, sx: 38, base: [140, 250], h: 64 },
+};
+type Medium = { rho: number; c: number };
+/** Acoustic impedance (MRayl). */
+export const rdnZ = (m: Medium) => (m.rho * m.c) / 1e6;
+/** Pressure reflection for a wave in medium 1 at a face with medium 2. */
+export const rdnR = (z1: number, z2: number) => (z2 - z1) / (z2 + z1);
+/** The back-face reflection in the steel: bonded rubber, or air. */
+export const rdnBack = (bonded: boolean) => rdnR(rdnZ(RDOWN.steel), rdnZ(bonded ? RDOWN.rubber : RDOWN.air));
+/** The front-face reflection in the steel, with the water path. */
+export const rdnFront = () => rdnR(rdnZ(RDOWN.steel), rdnZ(RDOWN.water));
+/** The round trip in the wall (µs). */
+export const rdnTrip = () => ((2 * RDOWN.wall) / RDOWN.steel.c) * 1000;
+/** The back of the steel at y (px). */
+export const rdnBackY = () => RDOWN.yTop + RDOWN.wall * 30;
+/** Echo n of the back wall, relative to the first unbond echo. */
+export const rdnEcho = (n: number, bonded: boolean) =>
+  (Math.abs(rdnBack(bonded)) ** n * Math.abs(rdnFront()) ** (n - 1)) / Math.abs(rdnBack(false));
+/** The bonded echo n divided by the unbond echo n. */
+export const rdnRatio = (n: number) => (rdnBack(true) / rdnBack(false)) ** n;
+export const rdnDb = (n: number) => 20 * Math.log10(rdnRatio(n));
+const RDN_TEXT = ['Two spots on the case wall', 'Each bounce leaks into the rubber', 'The tenth echo shows it', 'A method for each bondline'];
+
+export function ringdown(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const D = RDOWN;
+  const T = D.tr;
+  const trip = rdnTrip();
+  const yB = rdnBackY();
+  let inc = 1; // the incident pulse from the probe
+  let spotL = 1; // the labels of the two spots
+  let n = 0; // the echoes received (float)
+  let rub = 0; // the labels at the back face
+  let e1 = 0; // the echo-1 values
+  let ghost = 0; // the unbond envelope over the bonded trace
+  let mk = 0; // the marker at echo 10
+  let prop = 0;
+  let propT = 0;
+  const m = [0, 0, 0];
+  if (k === 0) {
+    spotL = ease(seg(u, 0.04, 0.2));
+    inc = ease(seg(u, 0.3, 0.55));
+  } else if (k === 1) {
+    n = ease(seg(u, 0.06, 0.5));
+    rub = ease(seg(u, 0.5, 0.6));
+    e1 = ease(seg(u, 0.6, 0.7));
+  } else if (k === 2) {
+    rub = 1;
+    e1 = 1 - ease(seg(u, 0, 0.05));
+    n = 1 + 19 * seg(u, 0.06, 0.86);
+    ghost = ease(seg(u, 0.06, 0.12));
+    mk = n >= 10 ? 1 : 0;
+  } else {
+    rub = 1;
+    n = D.n;
+    ghost = 1;
+    mk = 1;
+    prop = ease(seg(u, 0.06, 0.2));
+    propT = ease(seg(u, 0.2, 0.3));
+    m[0] = ease(seg(u, 0.36, 0.46));
+    m[1] = ease(seg(u, 0.52, 0.62));
+    m[2] = ease(seg(u, 0.68, 0.78));
+  }
+  const st: State = { stat: { text: RDN_TEXT[k] } };
+  st.inc = { opacity: r2(inc) };
+  st.spotG = { opacity: r2(spotL) };
+  // the zigzag ray in each spot: q traverses (two for each round trip), nz round trips drawn
+  const q = Math.min(2 * n, 2 * D.nz);
+  const pts = (x0: number) => {
+    const out = [`${x0},${D.yTop}`];
+    const j0 = Math.floor(q);
+    for (let j = 1; j <= j0; j++) out.push(`${x0 + j * D.dx},${r2(j % 2 ? yB : D.yTop)}`);
+    const fr = q - j0;
+    if (fr > 0) {
+      const ya = j0 % 2 ? yB : D.yTop;
+      const yb = j0 % 2 ? D.yTop : yB;
+      out.push(`${r2(x0 + (j0 + fr) * D.dx)},${r2(lerp(ya, yb, fr))}`);
+    }
+    return out.join(' ');
+  };
+  const head = (x0: number) => {
+    const j0 = Math.floor(q);
+    const fr = q - j0;
+    const ya = j0 % 2 ? yB : D.yTop;
+    const yb = j0 % 2 ? D.yTop : yB;
+    return { cx: r2(x0 + (j0 + fr) * D.dx), cy: r2(lerp(ya, yb, fr)) };
+  };
+  const moving = (k === 1 && n > 0 && n < 1) || (k === 2 && q > 2 && q < 2 * D.nz) ? 1 : 0;
+  D.spots.forEach((s, i) => {
+    const x0 = s + D.x0;
+    st[`zz${i}`] = { points: pts(x0), opacity: n > 0 ? 1 : 0 };
+    st[`pd${i ? 'B' : 'A'}`] = { ...head(x0), opacity: moving };
+  });
+  // the share that goes into the rubber at each bonded bounce: it appears, then the rubber absorbs it
+  for (let j = 0; j < D.nz; j++) {
+    const hit = 2 * j + 1;
+    const a = clamp01((q - hit) * 4);
+    const fade = 1 - 0.65 * clamp01((q - hit) / 1.5);
+    st[`lk${j}`] = { opacity: r2(a * fade) };
+  }
+  st.rubG = { opacity: r2(rub) };
+  // the traces
+  for (let i = 1; i <= D.n; i++) {
+    const vis = clamp01(n - i + 1);
+    st[`eb${i}`] = { y2: r2(T.base[0] - T.h * rdnEcho(i, true) * vis), opacity: vis > 0 ? 1 : 0 };
+    st[`eu${i}`] = { y2: r2(T.base[1] - T.h * rdnEcho(i, false) * vis), opacity: vis > 0 ? 1 : 0 };
+  }
+  const nG = Math.min(D.n, Math.max(1, n));
+  const gp: string[] = [];
+  for (let i = 1; i <= Math.floor(nG); i++) gp.push(`${r2(T.x0 + T.sx * i * trip)},${r2(T.base[0] - T.h * rdnEcho(i, false))}`);
+  st.ghost = { points: gp.join(' '), opacity: r2(ghost) };
+  st.e1G = { opacity: r2(e1) };
+  st.mkG = { opacity: mk };
+  st.propU = { opacity: r2(prop) };
+  st.propT = { opacity: r2(propT) };
+  m.forEach((v, i) => (st[`note${i}`] = { opacity: r2(v) }));
+  // the readout
+  const R = (b: boolean) => rdnBack(b).toFixed(2).replace('-', '−');
+  let rd: string;
+  if (k === 0) rd = `wall ${D.wall.toFixed(2)} mm · EPDM ${D.epdm} mm · round trip ${trip.toFixed(2)} µs · ${D.f} MHz (illustration)`;
+  else if (k === 1) rd = n < 1 ? `the pulse crosses the wall and comes back in ${trip.toFixed(2)} µs` : `echo 1 · bonded R = ${R(true)} · unbond R = ${R(false)} · ${(-rdnDb(1)).toFixed(1)} dB (${Math.round(100 * (1 - rdnRatio(1)))}%)`;
+  else if (k === 2) {
+    const ni = Math.max(1, Math.floor(n + 1e-9));
+    rd = `echo ${ni} · bonded ${rdnRatio(ni).toFixed(2)} × unbond · −${(-rdnDb(ni)).toFixed(1)} dB`;
+  } else rd = 'ring-down UT for the steel–rubber bond · X-ray for the propellant bond';
+  st.rd = { text: rd };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 81. Water left in a leak path by the proof test can hold back the test gas until the path dries (make/leak-testing)
+// ---------------------------------------------------------------------------------------------------------------------
+// For illustration only: a chain of weld pores through the 1.377 mm wall of the welded D6AC case, drawn as a straight
+// round path of the size of the leak-testing page's allowable path: viscousDiameter() of 1 × 10⁻⁵ std cm³/s of helium
+// over 3 mm at 700 kPa gauge, 1.66 µm. The proof at 11 MPa pushes water through it (Poiseuille, 1.0016 mPa·s); after the
+// drain the water stays. The entry pressure of a round path is 4γcosθ/d (Hartwig & McQuillen, AIAA-2012-0759, eq. 1),
+// with γ = 72.74 mN/m at 20 °C (IAPWS R1-76(2014)): θ = 0 is the upper bound; Zhang et al. (Materials 17, 2024) measured
+// 70.8° on 304 stainless steel cleaned with alcohol. This holds only while water covers the outer end; when the outer
+// surface moves into the path, only contact-angle hysteresis and the throats hold the water (Bico & Quéré 2001; not
+// modelled), so the path can open earlier. Drying: vapour diffusion from the outer end, x² = 2·D·ρv·(1 − RH)·t/ρw, with
+// D = 2.42 × 10⁻⁵ m²/s at 20 °C (the Marrero & Mason correlation) and a Knudsen term d·v̄/3 in series, ρv 0.017314 and
+// ρw 998.16 kg/m³ (NIST WebBook), 50% RH. The 40 °C dry purge from both ends uses 2.77 × 10⁻⁵ m²/s, 0.051242 and
+// 992.18 kg/m³. Clearing above the entry pressure: Poiseuille flow of the shortening column, t = 16μL²/(d²(Δp − p_b)).
+// The slot has the same viscous helium flow over 1 mm of crack length (parallel plates, w³ = 24πd⁴/(256b)), and holds
+// 2γcosθ/w. All drying and clearing times are estimates.
+export const WPATH = {
+  ms: [6400, 6400, 11600, 8800],
+  qAllow: 1e-5, // std cm³/s of helium over the 3 mm contact at 700 kPa gauge (the page's worked example)
+  Lseal: 3, // mm
+  L: 1.377, // mm: the case wall
+  L10: 10, // mm: a longer path through linked pores (assumed)
+  proof: 11, // MPa
+  test: 0.1, // MPa gauge: the low-pressure check (illustration)
+  check: 0.7, // MPa gauge: the leak-check pressure of the site's worked examples
+  hold: 60, // s: a proof hold, for illustration
+  gamma: 0.07274, // N/m at 20 °C
+  thetaLo: 70.76, // deg: the measured contact angle (the lower bubble point)
+  muW: 1.0016e-3, // Pa·s at 20 °C
+  dry: { D: 2.42e-5, rhoV: 0.017314, rhoW: 998.16, RH: 0.5, T: 293.15 },
+  purge: { D: 2.77e-5, rhoV: 0.051242, rhoW: 992.18, RH: 0, T: 313.15 },
+  slotB: 1, // mm: the crack length of the slot
+  // the drawing: the wall from x 110 to 330 (160 px for each mm), the path at y 145 to 155
+  wall: { x0: 110, x1: 330, yp: 150, hp: 5 },
+  bar: { x0: 470, sx: 300, y: 64, h: 12 }, // px for each MPa
+  chart: { x0: 470, sx: 90, y0: 270 }, // x: 90 px for each decade of hours from 0.01 h; y: 100 px for 1.2 × 10⁻⁶ std cm³/s
+};
+const wpHe = lkGasOf('he');
+/** The diameter of the allowable round path (m). */
+export const wpD = () => viscousDiameter(toSI(WPATH.qAllow, 'atmccs'), WPATH.Lseal * 1e-3, WPATH.check * 1e6 + P_ATM, P_ATM, wpHe);
+/** The entry pressure of a round water-filled path (Pa), 4γcosθ/d. */
+export const wpBubble = (theta = 0, d = wpD()) => (4 * WPATH.gamma * Math.cos((theta * Math.PI) / 180)) / d;
+/** The dry helium leak (std cm³/s) of a round path at a gauge pressure p (MPa) over the length L (mm). */
+export const wpLeak = (p: number, L = WPATH.L, d = wpD()) => fromSI(viscousQ(d, L * 1e-3, p * 1e6 + P_ATM, P_ATM, wpHe), 'atmccs');
+/** Water through the path during the proof (µL/h). */
+export const wpProofFlow = () => ((Math.PI * wpD() ** 4 * WPATH.proof * 1e6) / (128 * WPATH.muW * WPATH.L * 1e-3)) * 1e9 * 3600;
+type WpAir = typeof WPATH.dry;
+const wpDeff = (a: WpAir, d: number) => {
+  const vbar = Math.sqrt((8 * 8.314462618 * a.T) / (Math.PI * 0.018015));
+  return 1 / (1 / a.D + 1 / ((d * vbar) / 3));
+};
+/** The time (h) for the dry front to move x (mm) from one open end. */
+export const wpDryTime = (x: number, a: WpAir = WPATH.dry, d = wpD()) => ((x * 1e-3) ** 2 * a.rhoW) / (2 * wpDeff(a, d) * a.rhoV * (1 - a.RH)) / 3600;
+/** The dry front (mm from the outer end) at the time t (h). */
+export const wpFront = (t: number) => WPATH.L * Math.sqrt(Math.max(0, t) / wpDryTime(WPATH.L));
+/** The time (s) to push the water column out at a gauge pressure p (MPa), θ = 0. */
+export const wpClear = (p: number, L = WPATH.L, d = wpD()) => (16 * WPATH.muW * (L * 1e-3) ** 2) / (d ** 2 * (p * 1e6 - wpBubble(0, d)));
+/** The slot with the same viscous helium flow over WPATH.slotB of crack length: its width (m). */
+export const wpSlot = () => ((24 * Math.PI * wpD() ** 4) / (256 * WPATH.slotB * 1e-3)) ** (1 / 3);
+export const wpSlotBubble = (theta = 0) => (2 * WPATH.gamma * Math.cos((theta * Math.PI) / 180)) / wpSlot();
+const WP_TEXT = ['Proof with water: the path fills', 'The water surface holds', 'Later, the same case leaks', 'Dry it, then test'];
+
+export function wetpath(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const W = WPATH;
+  const P = W.wall;
+  const B = W.bar;
+  const C = W.chart;
+  const tDry = wpDryTime(W.L);
+  let inWater = 0; // the water inside the case (proof)
+  let fill = 0; // the path filled from the inside (0..1 of the wall)
+  let drop = 0; // water over the outer end
+  let pr = 0; // the pressure on the bar (MPa); above the scale for the proof
+  let proofOn = 0;
+  let he = 0; // helium inside
+  let bow = 0; // the water surface at the inner end bows
+  let band = 0;
+  let pass = 0;
+  let t = 0.01; // h after the drain (chart)
+  let cursor = 0;
+  let hatch = 0;
+  let open = 0; // the path is empty: the gas leaks
+  let leakT = 0;
+  let clr = 0;
+  let strip = 0;
+  let slot = 0;
+  let purge = 0; // the purge dries the refilled path from both ends (0..1)
+  let refill = 0;
+  if (k === 0) {
+    inWater = ease(seg(u, 0.04, 0.12)) * (1 - ease(seg(u, 0.66, 0.8)));
+    proofOn = ease(seg(u, 0.04, 0.12)) * (1 - ease(seg(u, 0.66, 0.8)));
+    fill = ease(seg(u, 0.12, 0.42));
+    drop = ease(seg(u, 0.42, 0.5));
+  } else if (k === 1) {
+    fill = 1;
+    drop = 1;
+    he = ease(seg(u, 0.06, 0.2));
+    pr = W.test * ease(seg(u, 0.1, 0.4));
+    bow = ease(seg(u, 0.2, 0.4));
+    band = ease(seg(u, 0.3, 0.42));
+    cursor = ease(seg(u, 0.44, 0.52));
+    pass = ease(seg(u, 0.6, 0.7));
+  } else if (k === 2) {
+    fill = 1;
+    he = 1;
+    pr = W.test;
+    bow = 1;
+    band = 1;
+    cursor = 1;
+    pass = 1 - ease(seg(u, 0, 0.05));
+    drop = 1 - ease(seg(u, 0.05, 0.12));
+    hatch = ease(seg(u, 0.06, 0.12));
+    const s = seg(u, 0.12, 0.66);
+    t = 10 ** (-2 + (Math.log10(tDry) + 2) * s);
+    open = u >= 0.66 ? 1 : 0;
+    leakT = ease(seg(u, 0.68, 0.74));
+    clr = ease(seg(u, 0.82, 0.9));
+    if (u >= 0.8) pr = lerp(W.test, W.check, ease(seg(u, 0.8, 0.84)));
+  } else {
+    he = 1 - ease(seg(u, 0, 0.05));
+    inWater = proofOn = ease(seg(u, 0.04, 0.07)) * (1 - ease(seg(u, 0.16, 0.19))); // the next proof refills the path
+    band = 1;
+    cursor = 1;
+    hatch = 1;
+    open = 1;
+    leakT = 1 - ease(seg(u, 0, 0.05));
+    clr = 1 - ease(seg(u, 0, 0.05));
+    t = tDry;
+    pr = lerp(W.check, 0, ease(seg(u, 0, 0.05)));
+    refill = ease(seg(u, 0.06, 0.16));
+    purge = ease(seg(u, 0.2, 0.4));
+    strip = ease(seg(u, 0.42, 0.52));
+    slot = ease(seg(u, 0.58, 0.68));
+    bow = 1 - ease(seg(u, 0, 0.05));
+  }
+  const st: State = { stat: { text: WP_TEXT[k] } };
+  // the water in the path: from the inner end (with its surface bowed by the gas) to the outer water surface
+  const span = P.x1 - P.x0;
+  let xa = P.x0;
+  let xb = P.x0 + span * fill;
+  if (k === 2) xb = P.x1 - span * Math.min(1, wpFront(t) / W.L) * ease(seg(u, 0.05, 0.12));
+  if (k === 2 && open) xb = xa;
+  if (k === 3) {
+    // empty at the start, refilled by the next proof, then dried from both ends by the purge
+    xa = P.x0 + (span / 2) * purge;
+    xb = refill > 0 ? P.x0 + span * refill - (span / 2) * purge : P.x0;
+  }
+  const y0 = P.yp - P.hp;
+  const y1 = P.yp + P.hp;
+  const b = 5 * bow * (xb - xa > 12 ? 1 : 0);
+  const cr = drop >= 1 || xb - xa < 12 ? 0 : 4; // a curved outer surface once it is inside the path
+  st.water = {
+    d: xb - xa > 0.5 ? `M${r2(xa)},${y0} H${r2(xb)} Q${r2(xb - cr)},${P.yp} ${r2(xb)},${y1} H${r2(xa)} Q${r2(xa + 2 * b)},${P.yp} ${r2(xa)},${y0} Z` : 'M0,0',
+    opacity: xb - xa > 0.5 ? 1 : 0,
+  };
+  st.drop = { rx: r2(5 * drop), ry: r2(9 * drop), opacity: drop > 0 ? 1 : 0 };
+  st.inW = { opacity: r2(0.35 * inWater) };
+  st.inWT = { opacity: r2(inWater) };
+  st.heG = { opacity: r2(he) };
+  st.heP = { text: `${Math.round(pr * 1000)} kPa` };
+  st.dryT = { x: r2((xb + P.x1) / 2), opacity: k === 2 && !open && xb < P.x1 - 30 ? 1 : 0 };
+  st.outG = { opacity: k === 2 ? open : k === 3 ? r2(1 - ease(seg(u, 0, 0.05))) : 0 };
+  // the pressure bar
+  st.prB = { width: r2(proofOn > 0 ? 1.2 * B.sx * proofOn : B.sx * pr) };
+  st.proofT = { opacity: r2(proofOn) };
+  st.bandG = { opacity: r2(band) };
+  st.slotG = { opacity: r2(slot) };
+  // the chart: a 100 kPa check made t hours after the drain
+  const xt = C.x0 + C.sx * (Math.log10(t) + 2);
+  st.cur = { x1: r2(xt), x2: r2(xt), opacity: r2(cursor) };
+  st.hatchG = { opacity: r2(hatch) };
+  const xo = C.x0 + C.sx * (Math.log10(tDry) + 2);
+  const yq = C.y0 - (wpLeak(W.test) / 1.2e-6) * 100;
+  st.sig = { d: open ? `M${C.x0},${C.y0} H${r2(xo)} V${r2(yq)} H${r2(Math.max(xo, xt))}` : `M${C.x0},${C.y0} H${r2(xt)}`, opacity: r2(cursor) };
+  st.passT = { opacity: r2(pass) };
+  st.leakT = { opacity: r2(leakT) };
+  st.clrT = { opacity: r2(clr) };
+  st.stripT = { opacity: r2(strip) };
+  st.purgeG = { opacity: k === 3 && purge > 0 && purge < 1 ? 1 : 0 };
+  // the readout
+  const kPa = (v: number) => Math.round(v / 1000);
+  let rd: string;
+  if (k === 0) rd = u < 0.66 ? `proof ${W.proof} MPa · ${wpProofFlow().toFixed(1)} µL/h through the path · ${((wpProofFlow() * W.hold) / 3600).toFixed(2)} µL in a 1 min hold` : 'drained · the path stays full of water';
+  else if (k === 1) rd = `He ${kPa(W.test * 1e6)} kPa g · bubble point ${kPa(wpBubble(0))} kPa (θ = 0) · flow 0 · pass`;
+  else if (k === 2) {
+    const x = Math.min(W.L, wpFront(t));
+    if (u < 0.12) rd = 'the water over the outer end dries first';
+    else if (!open) rd = `t = ${t < 0.1 ? t.toFixed(3) : t.toFixed(2)} h · dry ${x.toFixed(2)} of ${W.L.toFixed(2)} mm · water still in the path · can open earlier`;
+    else if (u < 0.8) rd = `t = ${tDry.toFixed(2)} h · path empty · He ${wpLeak(W.test).toExponential(1)} std cm³/s · ${(wpLeak(W.test) / wpLeak(W.test, W.Lseal)).toFixed(1)} × the limit`;
+    else rd = `a wet path at ${kPa(W.check * 1e6)} kPa g: the water goes out in ${Math.round(wpClear(W.check) * 1000)} ms`;
+  } else rd = u < 0.2 ? 'start again from the proof: the path fills with water' : u < 0.56 ? `40 °C dry purge, both ends: ${Math.round((wpDryTime(W.L / 2, W.purge) * 60))} min for the wall path (this example only)` : `a slot with the same leak: ${(wpSlot() * 1e6).toFixed(2)} µm or less · holds ${(wpSlotBubble(0) / 1e6).toFixed(1)} MPa or more (θ = 0)`;
+  st.rd = { text: rd.replace(/(\d)\.(\d)e-(\d+)/, (_m, a, c, e) => `${a}.${c} × 10⁻${String(e).split('').map((ch) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+ch]).join('')}`) };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 82. The cold check passes, but during chilldown the flange can be cold while its bolts are still warm
+//     (materials/cryogenic)
+// ---------------------------------------------------------------------------------------------------------------------
+// The worked-example flange of the cryogenic page: M8 A-286 bolts through a 20 mm grip of 6061-T6 at 12 kN, a seal that
+// needs 6 kN a bolt, liquid oxygen at 90.2 K. The preload is F = F0 − k·g·(c_flange − c_bolt), as preloadShift() in
+// src/lib/cryogenic.ts, with the NIST contraction fits for 6061-T6 ('al') and the austenitic 304/316 fit that the site
+// uses for A-286 ('aus'), copied from src/data/cryogenic.json, and the joint stiffness of the CryoCalc Joint tab
+// (boltStiffness and memberStiffness of src/lib/bolts.ts: E 201 and 69 GPa, a 1.5d bearing face), written out so that
+// this bundle does not load the material data; tests/explainer.test.ts checks them against those libraries. The cold
+// check (bolt and flange at 90.2 K) and the warm-bolt bound (bolts at 293 K) need no heat-transfer data. A real chilldown
+// lies between: how far the bolts lag depends on the film and contact conductances, which are not modelled here. The
+// spring stack and the Invar spacer (balancingSpacer, E 141 GPa as a ring 16/8.4 mm under the nut, a longer bolt) are for
+// this example only. Fukuoka & Yao (J. JIME 50(5), 2015) measured, for a stainless steel pipe flange with stainless
+// steel bolts in liquid nitrogen, a bolt force down to about 65% at the cold steady state.
+export const CHILL = {
+  ms: [6000, 7200, 11600, 9600],
+  g: 20, // mm
+  F0: 12000, // N
+  Fmin: 6000, // N
+  TL: 90.2, // K
+  Tw: 293, // K
+  kSoft: 79700, // N/mm: the joint with a spring stack (the bound is then just above 6 kN)
+  // M8 coarse: d 8, P 1.25; bearing face 1.5d
+  d: 8,
+  P: 1.25,
+  Eb: 201000,
+  Em: 69000,
+  Es: 141000, // Invar 36
+  curves: {
+    al: { poly: [-412.77, -0.30389, 8.7696e-3, -9.9821e-6, 0], tLow: 18, f: -415.45 },
+    aus: { poly: [-295.54, -0.39811, 9.2683e-3, -2.0261e-5, 1.7127e-8], tLow: 23, f: -300.04 },
+    invar: { poly: [-52.65, 0.1009, 8.395e-4, -1.973e-6, 8.794e-11], tLow: 80, f: -40 },
+  },
+  // the drawing: the chart (flange temperature from 293 K to 90.2 K over 350 px; 14 px for each kN)
+  chart: { x0: 470, w: 350, y0: 250, sy: 14 },
+  sh: 1.2, // px for each µm of shrink
+};
+type ChlCurve = keyof typeof CHILL.curves;
+const chlPoly = (p: number[], T: number) => p[0] + p[1] * T + p[2] * T ** 2 + p[3] * T ** 3 + p[4] * T ** 4;
+/** Integrated contraction (L293 − LT)/L293, as contraction() in src/lib/cryogenic.ts. */
+export const chlC = (key: ChlCurve, T: number) => {
+  if (T >= CHILL.Tw) return 0;
+  const c = CHILL.curves[key];
+  const v = T < c.tLow ? c.f : chlPoly(c.poly, T);
+  return -(v - chlPoly(c.poly, CHILL.Tw)) * 1e-5;
+};
+/** Bolt stiffness (N/mm) of a fully threaded bolt in a grip g, as boltStiffness(). */
+export const chlKb = (g = CHILL.g) => {
+  const { d, P } = CHILL;
+  const Ad = (Math.PI / 4) * d ** 2;
+  const A3 = (Math.PI / 4) * (d - 1.226869 * P) ** 2;
+  return CHILL.Eb / ((0.5 * d) / Ad + g / A3 + (0.5 * d) / A3 + (0.4 * d) / Ad);
+};
+/** Stiffness of the clamped parts (N/mm), as memberStiffness() with a 1.5d bearing face. */
+export const chlKm = (g = CHILL.g) => {
+  const { d } = CHILL;
+  const dw = 1.5 * d;
+  const ta = Math.tan(Math.PI / 6);
+  const ratio = ((g * ta + dw - d) * (dw + d)) / ((g * ta + dw + d) * (dw - d));
+  return (Math.PI * CHILL.Em * d * ta) / (2 * Math.log(ratio));
+};
+/** The joint stiffness k_b·k_m/(k_b + k_m) (N/mm). */
+export const chlK = () => (chlKb() * chlKm()) / (chlKb() + chlKm());
+/** The preload (N) with the flange at Tf and the bolt at Tb. */
+export const chlF = (Tf: number, Tb: number, k = chlK()) => CHILL.F0 - k * CHILL.g * (chlC('al', Tf) - chlC('aus', Tb));
+/** The flange temperature (K) at which the preload reaches Fmin with the bolts at Tb. */
+export const chlCross = (Tb = CHILL.Tw, k = chlK()) => {
+  let lo = CHILL.TL;
+  let hi = Tb;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    if (chlF(m, Tb, k) < CHILL.Fmin) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) / 2;
+};
+/** The spring rate (N/mm) in series with the joint that gives the soft joint stiffness. */
+export const chlSpring = () => 1 / (1 / CHILL.kSoft - 1 / chlK());
+/** The Invar spacer under the nut that balances the cold state: its length (mm), and the preload with the bolts at 293 K,
+ *  with the spacer as cold as the flange (bound) and with the spacer at 293 K (warm). */
+export const chlSpacer = () => {
+  const { g, TL, d } = CHILL;
+  const ca = chlC('al', TL);
+  const cb = chlC('aus', TL);
+  const s = (g * (ca - cb)) / (cb - chlC('invar', TL));
+  const kb = chlKb(g + s);
+  const km = chlKm();
+  const ks = (CHILL.Es * (Math.PI / 4) * (16 ** 2 - 8.4 ** 2)) / s;
+  const kmS = 1 / (1 / km + 1 / ks);
+  const kS = (kb * kmS) / (kb + kmS);
+  void d;
+  return { s, k: kS, bound: CHILL.F0 - kS * (ca * g + chlC('invar', TL) * s), warm: CHILL.F0 - kS * ca * g };
+};
+const CHL_TEXT = ['The cold check passes', 'The liquid cools the flange first', 'If the bolts stay warm: slack', 'Design for the warm bolt'];
+
+export function chill(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const H = CHILL;
+  const C = H.chart;
+  const T6 = chlCross();
+  let Tf = H.Tw;
+  let Tb = H.Tw;
+  let kj = chlK();
+  let cc = 0; // the cold-check line drawn to (0..1)
+  let bd = 0; // the bound drawn to (0..1 of 293 → 90.2 K)
+  let liq = 0;
+  let mark84 = 0;
+  let band = 0;
+  let meas = 0;
+  let soft = 0;
+  let springs = 0;
+  let notes4 = [0, 0, 0];
+  let reset = 0;
+  if (k === 0) {
+    liq = ease(seg(u, 0.04, 0.12));
+    const s = ease(seg(u, 0.1, 0.8));
+    Tf = Tb = lerp(H.Tw, H.TL, s);
+    cc = s;
+  } else if (k === 1) {
+    cc = 1;
+    reset = ease(seg(u, 0, 0.1)); // warm again: start the chilldown
+    liq = u < 0.12 ? 1 - reset : ease(seg(u, 0.12, 0.16));
+    const back = lerp(H.TL, H.Tw, reset);
+    if (u < 0.12) {
+      Tf = Tb = back;
+    } else {
+      const s = ease(seg(u, 0.14, 0.8));
+      Tf = lerp(H.Tw, T6, s);
+      bd = (H.Tw - Tf) / (H.Tw - H.TL);
+    }
+    mark84 = ease(seg(u, 0.82, 0.9));
+  } else if (k === 2) {
+    cc = 1;
+    liq = 1;
+    mark84 = 1;
+    const s = ease(seg(u, 0.04, 0.5));
+    Tf = lerp(T6, H.TL, s);
+    bd = (H.Tw - Tf) / (H.Tw - H.TL);
+    band = ease(seg(u, 0.62, 0.72));
+    meas = ease(seg(u, 0.76, 0.86));
+  } else {
+    cc = 1;
+    liq = 1;
+    mark84 = 1;
+    bd = 1;
+    band = 1;
+    Tf = H.TL;
+    meas = 1 - ease(seg(u, 0, 0.05));
+    springs = ease(seg(u, 0.08, 0.22));
+    soft = ease(seg(u, 0.24, 0.4));
+    kj = lerp(chlK(), H.kSoft, ease(seg(u, 0.24, 0.4)));
+    notes4 = [ease(seg(u, 0.42, 0.5)), ease(seg(u, 0.56, 0.64)), ease(seg(u, 0.7, 0.78))];
+  }
+  const F = chlF(Tf, Tb, kj);
+  const st: State = { stat: { text: CHL_TEXT[k] } };
+  const xT = (T: number) => C.x0 + ((H.Tw - T) / (H.Tw - H.TL)) * C.w;
+  const yF = (f: number) => C.y0 - (C.sy * Math.max(0, f)) / 1000;
+  const line = (to: number, fn: (T: number) => number) => {
+    const n = 48;
+    const pts: string[] = [];
+    const Tend = lerp(H.Tw, H.TL, to);
+    for (let i = 0; i <= n; i++) {
+      const T = lerp(H.Tw, Tend, i / n);
+      pts.push(`${r2(xT(T))},${r2(yF(fn(T)))}`);
+    }
+    return pts.join(' ');
+  };
+  st.cc = { points: cc > 0 ? line(cc, (T) => chlF(T, T)) : `${C.x0},${r2(yF(H.F0))}`, opacity: cc > 0 ? 1 : 0 };
+  st.bd = { points: bd > 0 ? line(bd, (T) => chlF(T, H.Tw)) : `${C.x0},${r2(yF(H.F0))}`, opacity: bd > 0 ? 1 : 0 };
+  st.ccT = { opacity: cc >= 1 ? 1 : 0 };
+  st.bdT = { opacity: k >= 2 ? r2(ease(seg(k === 2 ? u : 1, 0.5, 0.6))) : 0 };
+  st.mk = { cx: r2(xT(Tf)), cy: r2(yF(F)) };
+  st.m84 = { opacity: r2(mark84) };
+  st.bandP = { opacity: r2(0.16 * band) };
+  st.bandT = { opacity: r2(k === 3 ? 1 - ease(seg(u, 0.1, 0.2)) : band) };
+  st.measG = { opacity: r2(meas) };
+  st.softG = { opacity: r2(soft) };
+  st.springG = { opacity: r2(springs) };
+  notes4.forEach((v, i) => (st[`n4${i}`] = { opacity: r2(v) }));
+  // the section: the cold shown as a blue overlay on each part
+  const cold = (T: number) => r2((0.75 * (H.Tw - T)) / (H.Tw - H.TL));
+  st.flC = { opacity: cold(Tf) };
+  st.boC = { opacity: cold(Tb) };
+  st.boN = { opacity: cold(Tb) };
+  st.liq = { opacity: r2(0.6 * liq) };
+  st.tfT = { text: `flange ${Math.round(Tf)} K` };
+  st.tbT = { text: `bolt ${Math.round(Tb)} K` };
+  const shG = chlC('al', Tf) * H.g * 1000;
+  const shB = chlC('aus', Tb) * H.g * 1000;
+  st.shG = { height: r2(H.sh * shG) };
+  st.shB = { height: r2(H.sh * shB) };
+  st.shGT = { text: `${shG.toFixed(1)} µm` };
+  st.shBT = { text: `${shB.toFixed(1)} µm` };
+  const slack = F <= 0 ? ease(clamp01(-F / 200)) : 0;
+  st.nutG = { transform: `translate(0 ${r2(6 * slack + 12 * springs)})` };
+  st.gapT = { opacity: r2(slack) };
+  st.sealOk = { opacity: F >= H.Fmin - 0.5 ? 1 : 0 };
+  st.sealLow = { opacity: F >= H.Fmin - 0.5 ? 0 : 1 };
+  // the readout
+  const kN = (f: number, n = 2) => (f / 1000).toFixed(n);
+  let rd: string;
+  if (k === 0) rd = u < 0.8 ? `both at ${Math.round(Tf)} K · ${kN(F)} kN` : `both at ${H.TL} K · grip ${shG.toFixed(1)} µm, bolt ${shB.toFixed(1)} µm · difference ${(shG - shB).toFixed(1)} µm · ${kN(F)} kN (−${Math.round((100 * (H.F0 - F)) / H.F0)}%)`;
+  else if (k === 1) rd = u < 0.12 ? 'warm again · now the liquid reaches the bore' : u < 0.82 ? `bolts ${H.Tw} K · flange ${Math.round(Tf)} K · ${kN(F)} kN` : `bolts ${H.Tw} K · flange ${Math.round(T6)} K, ${Math.round(H.Tw - T6)} K colder · ${kN(F, 1)} kN`;
+  else if (k === 2) rd = u < 0.76 ? `bolts ${H.Tw} K · flange ${Tf < 91 ? Tf.toFixed(1) : Math.round(Tf)} K · grip ${shG.toFixed(1)} µm shorter · ${F <= 0 ? '0 kN: slack' : `${kN(F)} kN`}` : 'measured, same-metal joint in LN₂: bolt force down to about 65%';
+  else rd = u < 0.24 ? 'conical spring washers in series with each bolt' : `spring stack · joint ${(kj / 1000).toFixed(1)} kN/mm · warm bolts ${F <= 0 ? '0 kN (slack)' : `${kN(F, 1)} kN`} · cold ${kN(chlF(H.TL, H.TL, kj), 1)} kN`;
+  st.rd = { text: rd };
+  return st;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish, ringdown, wetpath, chill };

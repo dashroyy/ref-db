@@ -11,6 +11,7 @@ import LeakScale from '../../../components/LeakScale.astro';
 import LeakPort from '../../../components/LeakPort.astro';
 import LeakCalc from '../../../components/LeakCalc.astro';
 import LeakDecay from '../../../components/LeakDecay.astro';
+import WetPath from '../../../components/WetPath.astro';
 
 <div class="glance">
   <div><b>In one line</b>Every seal leaks at some rate. The requirement is a number with its gas and conditions, and the test must be able to see that number through the effect of temperature.</div>
@@ -150,12 +151,22 @@ Two results for the design:
   opposite to service: where possible, also test in the service direction, for example with low-pressure helium in the
   case and accumulation at the port.
 - **Port plugs** are part of the pressure boundary after the test. Each needs its own seal, torque and check.
-- **The case** gets a leak test after the proof test, usually with gas at a much lower pressure than proof, because of
-  the stored energy ([Proof testing](../../verify/proof-testing/#test-media-and-safety)).
+- **The case:** SMC-S-006 requires a leak check of each case before and after the hydro-proof test, at a pressure not
+  more than MEOP. It does not give the test medium for the case. A gas stores much more energy than water at the same
+  pressure ([Proof testing](../../verify/proof-testing/#test-media-and-safety)). The worked examples on this site use
+  0.7 MPa for the leak checks.
+- **Water from the proof can hide a leak.** Water can stay in a micrometre path, for example a chain of weld pores or a
+  tight crack. The water can hold back the test gas up to the bubble point of the path. For a round path it is
+  $4\gamma\cos\theta/d$ ($\gamma$: surface tension; $\theta$: contact angle; $d$: diameter). Then the check passes,
+  and the same case leaks when the path is dry. NASA-STD-7012A requires cleaning of the surfaces before a leak test.
+  One purpose is to remove moisture from potential leaks. Dry the case by a validated method. Record the time from the
+  water test to the gas test.
 - **Before and after environments.** Repeat the joint leak tests after vibration, thermal cycling and transport, and
   after each reassembly. A seal that passes once can be disturbed.
 - **A through crack is a leak.** Where the case can leak before it breaks, a leak test finds a crack that grew through
   the wall ([Leak before break](../../verify/leak-before-break/)).
+
+<WetPath />
 
 ## Calculator
 
@@ -196,7 +207,9 @@ Push **Load worked example** in the calculator to load these inputs.
   temperature is not uniform. Calibrate the test with a reference leak in the test volume.
 - **One round capillary** for the conversion. Real leak paths are slots, porosity and cracks, often in the transitional
   regime. The conversion gives limits, not a value.
-- **No permeation** through elastomers, and no outgassing or moisture.
+- **No permeation** through elastomers, and no outgassing. Liquid in a leak path is shown only in the animation, for one
+  round path filled with pure water at 20 °C. The contact angle, its hysteresis and the shape of a real path are not
+  known. The drying times are estimates.
 - **No hot gas.** The leak of hot combustion gas through a seal is an erosion problem first: keep the gas away from the
   seal ([Sealing strategy](../../seals/sealing-strategy/)).
 
@@ -206,8 +219,8 @@ Push **Load worked example** in the calculator to load these inputs.
 - **The method and its standard,** for example helium accumulation to ISO 20485, or pressure decay to EN 13184, and the
   sensitivity that it must demonstrate with a reference leak.
 - **The soak and hold times** and the temperature record for pressure decay.
-- **Where the test is done:** each joint and port, and the sequence: after proof, after environments, after each
-  reassembly.
+- **Where the test is done:** each joint and port, and the sequence: before and after proof, after environments, after
+  each reassembly. After a test with water, give the drying method and how dryness is shown before the gas test.
 - **The port plugs:** seal, torque and their own check.
 
 ## References and further reading
@@ -219,6 +232,21 @@ Push **Load worked example** in the calculator to load these inputs.
   (detector-probe mode).
 - American Society for Nondestructive Testing, *Nondestructive Testing Handbook*, Vol. 1, *Leak Testing*.
 - A. Roth, *Vacuum Technology*, 3rd ed., Elsevier (1990) (gas flow regimes and conductance).
+- SMC-S-006, *Solid Rocket Motor Case Design and Test*, US Air Force Space and Missile Systems Center (2008), 4.4.2.3
+  (leak checks of each case before and after the hydro-proof test).
+- NASA-STD-7012A, *Leak Test Requirements*, NASA (2023), 4.1.3, 4.1.4 and 5.12 (proof before the first leak test;
+  cleaning to remove moisture from potential leaks).
+- MIL-STD-883J w/Change 5, Test Method 1014.14, *Seal* (2013), 1.3, 2.8.6.3 and 2.8.8 (electronics: the fine leak test
+  comes before the liquid gross leak tests; a liquid plug lowers the helium reading).
+- IAPWS R1-76(2014), *Revised Release on Surface Tension of Ordinary Water Substance*; NIST Chemistry WebBook, SRD 69
+  (water vapour density).
+- T. R. Marrero & E. A. Mason, "Gaseous diffusion coefficients", *J. Phys. Chem. Ref. Data* 1 (1972) 3-118.
+- J. Hartwig & J. McQuillen, "Analysis of screen channel LAD bubble point tests in liquid methane at elevated
+  temperature", AIAA-2012-0759 (2012) (the bubble point of a round pore).
+- J. Bico & D. Quéré, "Falling slugs", *J. Colloid Interface Sci.* 243 (2001) 262-264 (a slug held in a tube by
+  contact-angle hysteresis).
+- J. Zhang, M. Dang, C. Luo, Y. Ba & Q. Li, "Surface analysis of stainless steel electrodes cleaned by atmospheric
+  pressure plasma", *Materials* 17 (2024) 3621 (the water contact angle on stainless steel).
 
 <Aside type="note">
   This is guidance on method from general practice, with indicative sensitivities. The leak requirements and test
