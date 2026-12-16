@@ -12,6 +12,7 @@ import InsulationZones from '../../../components/InsulationZones.astro';
 import InsulationCalc from '../../../components/InsulationCalc.astro';
 import InsulSoak from '../../../components/InsulSoak.astro';
 import ExposureMap from '../../../components/ExposureMap.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Thickness = what the flame removes (erosion + char), with margin, plus sufficient virgin material to keep the bondline cool, also after burnout.</div>
@@ -75,11 +76,15 @@ exposed?** The grain design gives this directly.
 - **Behind a flaw,** the gas can arrive early: an unbond open at the end of the bond exposes the cylinder insulation
   from ignition ([Grain flaws](../../make/grain-flaws/#an-unbond-at-the-end-of-the-bond-is-the-worst)).
 
+<Adv label="Tool: exposure around a star or slotted grain">
+
 With a star grain or a slotted grain, the flame gets to the case under the star tips long before it gets to the case
 under the valleys. Thus the exposure, and the necessary thickness, change **around the circumference**, not only along
 the motor:
 
 <ExposureMap />
+
+</Adv>
 
 ## The physics of charring
 
@@ -101,6 +106,8 @@ goes only approximately 1.4 times deeper.**
   four times as long, not two times. The same √t law sets how far heat goes into insulation. For insulation, this is
   good: a long burn causes less damage for each second than simple arithmetic suggests.
 </Analogy>
+
+<Adv label="Erosion and the steady char thickness">
 
 ### Erosion changes the shape of the problem
 
@@ -128,6 +135,8 @@ $$
 Thus **char controls short burns and erosion controls long burns.** This is why the erosion rate is the number that
 insulation designers discuss most. It depends on the local flow, not only on the material.
 
+</Adv>
+
 ### After burnout: soak-back
 
 When the motor stops, the hot char and the insulation still contain much heat. There is no gas flow to remove it. Thus
@@ -140,9 +149,7 @@ temperature **minutes after burnout**, long after the insulation surface has sta
 </Analogy>
 
 The quantity of stored heat that goes inward depends on how the motor cools after burnout: radiation to the cold
-nozzle opening, venting, and heat absorbed by continued pyrolysis. The calculator gives two limits: **insulated face**
-(all the stored heat goes inward, which is conservative) and **radiating face** (the surface radiates to cold
-surroundings, which is optimistic for most of a closed case). For hardware behind the liner that is thicker than a case
+nozzle opening, venting, and heat absorbed by continued pyrolysis. Two assumptions give the limits: **insulated face** (all the stored heat goes inward, which is conservative) and **radiating face** (the surface radiates to cold surroundings, which is optimistic for most of a closed case). For hardware behind the liner that is thicker than a case
 wall (polar bosses, nozzle housings, seal grooves), see
 [Transient thermal](../transient-thermal/#3-soak-back-into-a-seal-behind-a-boss).
 
@@ -160,9 +167,9 @@ $$
 
 There is also a **minimum gauge** for manufacture and handling. The safety factor on the affected depth comes from the
 requirements of your programme. It is often different for each region. It is larger where the uncertainty is larger,
-for example at the aft dome. The calculator starts with this field empty. When you enter an as-designed thickness, the
-calculator lists each requirement (SF × MAD, the bondline for each after-burnout assumption and the minimum gauge)
-with pass or fail and the margin in millimetres.
+for example at the aft dome. Check an as-designed thickness against each requirement: SF × MAD, the bondline limit for each after-burnout assumption, and the minimum gauge. The calculator (ADVANCED) does this check and gives the margin in millimetres. Its safety factor field starts empty.
+
+<Adv label="Calculator and worked example: EPDM on steel">
 
 ## Calculator
 
@@ -191,6 +198,8 @@ and the safety factor is 1.5 for the example only. Push **Load worked example** 
 little heat capacity to absorb the soak-back. Try the carbon/epoxy case, a 60 s exposure, or the high-velocity regime,
 and see which requirement then governs. The steady char thickness is $(\alpha/v)\ln(1/\theta_p) = 4.6$ mm. This shows
 that, at this erosion rate, the char layer never becomes thicker than approximately 4.6 mm, for any burn time.
+
+</Adv>
 
 ## Choosing the material
 
@@ -224,7 +233,7 @@ Select in this sequence:
 ## Where this model stops
 
 <Aside type="caution" title="Screening model, not a qualified thermal analysis">
-  The calculator keeps the surface at one effective temperature and uses constant virgin properties everywhere. It does
+  The model on this page keeps the surface at one effective temperature and uses constant virgin properties everywhere. It does
   not include the heat absorbed by pyrolysis, gas blowing, or the different properties of the char. Thus the bondline
   result is conservative in some ways and optimistic in others. Real insulation is sized with charring-ablation codes,
   calibrated with material-affected depths from sectioned motors and with bondline thermocouple data from firings.

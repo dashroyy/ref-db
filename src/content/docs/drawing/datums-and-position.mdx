@@ -11,6 +11,7 @@ import DatumDof from '../../../components/DatumDof.astro';
 import CompositeZones from '../../../components/CompositeZones.astro';
 import DatumCalc from '../../../components/DatumCalc.astro';
 import DatumShift from '../../../components/DatumShift.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Datums change a drawing into a measurement. Select them from how the part is held in use. Then the gauge and the CMM both check what the assembly needs.</div>
@@ -53,6 +54,8 @@ in order of precedence. This order must follow the sequence in which the part is
   clocking hole. You can then compare the tolerances on the two parts directly in a
   [tolerance stack](../tolerance-stack/).
 
+<Adv label="Datum targets for cast, forged and thin parts">
+
 ## Datum targets
 
 Some surfaces cannot be datums as a whole. A cast or forged surface is too rough, a large surface is not sufficiently
@@ -69,6 +72,8 @@ tell exactly where the part is supported.
   direction until they touch.
 - **Target areas** must have the same size as the real contact of the fixture. A point target on a rough surface
   measures the roughness.
+
+</Adv>
 
 ## Pattern and composite position
 
@@ -136,6 +141,8 @@ A **CMM** measures points and calculates. Two things decide if it agrees with th
 | CMM accepts, gauge rejects | Gauge tolerance or wear; burrs; form error that the CMM fit ignored; datum not simulated at MMB |
 | Two CMMs disagree | Different datum fits, probing methods or point densities. Put the method in the report |
 
+<Adv label="Calculator and worked example: the closure the CMM rejected">
+
 ## Calculator
 
 **Measured pattern** checks the holes in the fixed frame, with the datum shift, and against a composite lower segment.
@@ -172,12 +179,13 @@ with illustrative inspection data. These are the starting values of the calculat
 6. **Correct the CMM program, not the part.** Make A from the high points, simulate B at MMB with the shift permitted,
    and fit the pattern within it. Put the method in the report with the result.
 
+</Adv>
+
 ## Where this stops
 
-- **Translation-only datum shift** in the calculator, with C at RFS. A tertiary datum at MMB adds a rotational shift.
-- **Equally spaced patterns** for the composite rotation fit. Patterns with unequal spacing need their own coordinates.
-- **A minimax search, not a certified CMM algorithm.** Inspection software must follow ASME Y14.5.1 and must be verified
-  (ISO 10360 for the machine).
+- **Translation-only datum shift** in the calculator (ADVANCED), with C at RFS. A tertiary datum at MMB adds a rotational shift.
+- **Equally spaced patterns** for the composite rotation fit in the calculator. Patterns with unequal spacing need their own coordinates.
+- **The calculator uses a minimax search.** It is not a certified CMM algorithm. Inspection software must follow ASME Y14.5.1 and must be verified (ISO 10360 for the machine).
 - **ASME conventions.** The ISO rules for patterns and combined zones (ISO 5458) and datums (ISO 5459) are different in
   some details.
 

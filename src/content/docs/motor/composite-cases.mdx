@@ -15,6 +15,7 @@ import CompositeCaseCalc from '../../../components/CompositeCaseCalc.astro';
 import FelicityRatio from '../../../components/FelicityRatio.astro';
 import HiddenImpact from '../../../components/HiddenImpact.astro';
 import WetFace from '../../../components/WetFace.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Wind the fibre so that every strand carries the same stress: helicals at the angle that the boss sets, hoops for the rest of the hoop load, and isotensoid domes.</div>
@@ -26,7 +27,7 @@ import WetFace from '../../../components/WetFace.astro';
 
 A case wound from carbon fibre and epoxy can have less than one fifth of the mass of a steel case for the same burst
 pressure.
-In the worked example below, the wound wall is 2.0 kg and the D6AC case of the same duty is 11.8 kg. On the
+For the 300 mm example case of this site, the wound wall is 2.0 kg and the D6AC case of the same duty is 11.8 kg. On the
 [hardware page](../hardware/#worked-example-the-300-mm-motor-from-the-other-pages), each inert kilogram of that motor
 costs 17.9 m/s. Thus most high-performance motors have wound cases.
 
@@ -78,6 +79,8 @@ fibre is strong in one direction only. The net is still much lighter, because th
 weight. T700 carbon delivers approximately 3900 MPa in a wound vessel at 1.80 g/cm³. D6AC steel gives 1520 MPa at
 7.85 g/cm³.
 
+<Adv label="Case efficiency of an ideal wound vessel">
+
 ### The case efficiency of a net
 
 For a first estimate, one result is very useful. Any vessel in which all of the fibres carry the same stress
@@ -93,6 +96,8 @@ where $\rho_c$ is the density of the composite. Thus the case efficiency $p_bV/W
 property of the material only. For T700 at a delivered strength ratio of 0.80 and $V_f = 0.60$, it is 51 km
 ($2.0 \times 10^6$ in). The D6AC case of the [case-sizing example](../case-sizing/#worked-example) gets 9.2 km. A real
 wound case gets less than the ideal, because its bosses, skirts and build-up add mass that carries no pressure load.
+
+</Adv>
 
 ## The boss sets the wind angle
 
@@ -117,6 +122,8 @@ the hoop layer is thicker. Friction lets a fibre move a little away from the geo
 gives some freedom, but the limit of slip on the mandrel controls how much.
 
 <WindingFigure />
+
+<Adv label="Dome shape: the isotensoid and its build-up">
 
 ## The dome: an isotensoid
 
@@ -144,6 +151,8 @@ Near the opening, real domes are different from the ideal. The band of fibre has
 finite thickness. The boss flange, local reinforcement plies (doilies) and resin fill the region where the theory
 gives an infinite thickness. This region needs its own analysis and its own tests.
 
+</Adv>
+
 ## What the netting number leaves out
 
 ### Delivered strength
@@ -153,7 +162,7 @@ fibre stress. The causes are fibre misalignment and waviness, fibre damage durin
 strains, the stress concentrations at the dome and the boss, and the larger volume of fibre (a large vessel contains
 more weak points). The ratio of the two is the **delivered strength ratio** η (also called the translation or the
 strength conversion efficiency). Measure it on development vessels of your own design, made with your own process,
-and use that value. For carbon fibre it is often 0.7 to 0.85. The calculator starts at 0.80.
+and use that value. For carbon fibre it is often 0.7 to 0.85. The calculator on this page starts at 0.80.
 
 ### The case grows, and the grain follows
 
@@ -168,8 +177,7 @@ $$
 Here BF is the burst factor, $E_f$ is the fibre modulus and $\varepsilon_{\text{fail}}$ is the strain to failure of
 the fibre. For T700 at η = 0.80 and a burst factor of 1.25, the strain is 1.36% at MEOP. A steel case of the same
 duty strains 0.45% around its circumference and 0.11% along its length, because the Poisson contraction cancels most
-of its axial strain. A laminate analysis that includes the resin gives a little less than netting: approximately 1.28%
-around and 1.11% along for the worked example. Thus netting is a slightly conservative screen for growth.
+of its axial strain. A laminate analysis that includes the resin gives a little less than netting: approximately 1.28% around and 1.11% along for the 300 mm example case. Thus netting is a slightly conservative screen for growth.
 
 The growth is set by the strain to failure of the fibre, not by its modulus. All carbon fibres for cases fail at
 approximately 2% strain, so all carbon cases sized by netting grow by approximately the same amount. To decrease the
@@ -179,8 +187,7 @@ higher modulus and a lower strain to failure.
 The growth goes into all the parts that are bonded or attached to the case:
 
 - **The grain.** A case-bonded grain must follow the case, and its bore strain at ignition is several times the case
-  strain (see [the grain page](../propellant-grain/#ignition-the-case-stretches-the-bore-stretches-more)). In the
-  worked example, it goes from 5.7% in the steel case to 18.9% in the carbon case.
+  strain (see [the grain page](../propellant-grain/#ignition-the-case-stretches-the-bore-stretches-more)). For the 300 mm example case, it goes from 5.7% in the steel case to 18.9% in the carbon case.
 - **The insulation and the bond lines.** They must take the same strain at the case wall, when they are cold.
 - **The skirts and joints.** The case grows 13.6 mm on a 1 m cylinder and 2 mm on the radius. A skirt that is bonded
   rigidly to the case would peel off. A thin rubber shear ply between the case and the skirt takes the movement.
@@ -253,6 +260,8 @@ at saturation in 85% RH, with 1.31% water. The aerodynamic heat goes into the ou
 The low softening temperature is also an advantage. In a fire, a wound case loses strength early and vents before the
 propellant reacts violently. See [Designing the case to fail gently](../hardware/#designing-the-case-to-fail-gently).
 
+<Adv label="Lay-up knockdowns for screening and stress rupture">
+
 ### Lay-up and knockdown for screening
 
 For a first comparison with a metal, REF·DB v1 gave the fraction of the unidirectional (UD) strength and stiffness that
@@ -283,6 +292,8 @@ are much more sensitive to this than carbon. A motor case carries pressure only 
 so stress rupture is rarely the design driver for the case. It is a reason to keep the proof hold short. It controls
 the design of composite vessels that hold gas for years (COPVs).
 
+</Adv>
+
 ### Galvanic corrosion
 
 Carbon fibre conducts electricity and is noble. When it touches aluminium in the presence of moisture, the aluminium
@@ -303,9 +314,9 @@ titanium. See [Galvanic](../../materials/galvanic/).
   wound over it. Then the two are cured together. Thus the insulation is also the gas-tight liner of the case. Its
   bond to the composite and the possible leak paths at the bosses need their own checks.
 - **Minimum gauge.** A netting wall can be thinner than a practical number of layers, or too thin to resist handling.
-  Then a minimum ply count or an impact layer sets the wall, not the burst pressure. Enter the cured ply thickness of
-  your process in the calculator. It rounds the helicals up to whole ±α pairs and the hoops up to whole plies. Then it
-  gives the wall as wound, its mass and the real fibre stress at MEOP and at design burst.
+  Then a minimum ply count or an impact layer sets the wall, not the burst pressure. The calculator on this page takes the cured ply thickness of your process. It rounds the helicals up to whole ±α pairs and the hoops up to whole plies. Then it gives the wall as wound, its mass and the real fibre stress at MEOP and at design burst.
+
+<Adv label="Calculator, worked example and acoustic emission at proof">
 
 ## Calculator
 
@@ -379,10 +390,12 @@ same design.
 tomography find voids and wrinkles, and show the boss region. Shearography and thermography find disbonds near the
 surface. See [NDT](../../make/ndt/).
 
+</Adv>
+
 ## Where this tool stops
 
 <Aside type="caution" title="Netting sizes a membrane, not a case">
-  The calculator sizes an ideal net. Real wound cases fail in the regions that it does not model.
+  Netting analysis sizes an ideal net. Real wound cases fail in the regions that it does not model.
 </Aside>
 
 - **The region between the dome and the boss.** The build-up, the boss flange and the ends of the fibres. Use a

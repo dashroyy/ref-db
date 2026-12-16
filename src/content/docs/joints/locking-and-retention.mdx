@@ -13,6 +13,7 @@ import LockCalc from '../../../components/LockCalc.astro';
 import LooseNut from '../../../components/LooseNut.astro';
 import RingDish from '../../../components/RingDish.astro';
 import ThreadCure from '../../../components/ThreadCure.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Preloaded fasteners become loose because the joint slips sideways. A clamp force that is sufficient to stop the slip is the real lock. The locking feature is the backup that keeps the parts from coming off.</div>
@@ -111,6 +112,8 @@ fastener from falling out.
 - **Epoxy staking.** A fillet of epoxy connects the fastener head and the part. It is mostly used on small fasteners, up
   to approximately M4 or #8, and on electronics, where NASA-STD-8739.1 applies.
 
+<Adv label="Thread-locker cure animation and retaining rings">
+
 <ThreadCure />
 
 ## Retaining rings
@@ -155,6 +158,8 @@ bolt:
 
 <RingDish />
 
+</Adv>
+
 ## Requirements for spaceflight hardware
 
 NASA-STD-5020B §4.6 gives the rules for NASA spaceflight hardware. Other programmes have equivalent rules:
@@ -176,6 +181,8 @@ NASA-STD-5020B §4.6 gives the rules for NASA spaceflight hardware. Other progra
   before you calculate the preload (Appendix A.2, Eqs. 27–30).
 - **Thread engagement.** The fastener must be sufficiently long for fully formed threads to engage a prevailing-torque
   feature (§4.7.4).
+
+<Adv label="Calculator and worked example: the electronics unit">
 
 ## Calculator
 
@@ -204,6 +211,8 @@ slip factor of 1.25 are **for this example only**. Push **Load worked example**.
 0.4 N·m running torque comes off, and a grip of 175 N, which is less than the factored 355 N: **MS = −0.51**. The joint
 slips on each large cycle of the qualification test. The screws turn back to the running torque of the inserts, and
 the unit rattles. This is a test failure, but no screw falls out.
+
+</Adv>
 
 ## Where this stops
 

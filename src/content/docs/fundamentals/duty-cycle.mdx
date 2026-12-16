@@ -11,6 +11,7 @@ import LifeTimeline from '../../../components/LifeTimeline.astro';
 import HysteresisLoops from '../../../components/HysteresisLoops.astro';
 import DutyCalc from '../../../components/DutyCalc.astro';
 import RainflowLoops from '../../../components/RainflowLoops.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Count the real cycles. Single-use hardware sees proof, leak checks, environment tests, years of storage and handling before its one flight, and each is a load case.</div>
@@ -84,6 +85,8 @@ largest events count most: the proof test is often more than half of the damage 
 low-pressure leak checks are almost nothing. The scatter factor of the programme then multiplies $N_\text{eq}$ into
 the life that analysis or test must show ([Fatigue](../fatigue/#variable-loads-miners-rule)).
 
+<Adv label="Rainflow counting of a measured history">
+
 ## Rainflow counting
 
 A measured or predicted history (a pressure trace, a strain gauge record, a temperature log) is not a list of
@@ -101,6 +104,8 @@ The result is a list of ranges with their counts, which go into the equivalent-c
 the S–N curve. Mean-stress correction, where it matters, is applied to each cycle ([Fatigue](../fatigue/#mean-stress)).
 The **Rainflow** tab of the calculator gives the range, the mean and the count of each group of cycles, and copies
 them as a table for a spreadsheet.
+
+</Adv>
 
 ## Temperature
 
@@ -132,6 +137,8 @@ motor, its grain and its igniter accept, and design the cradles and containers t
 516 gives shock tests, and Method 514 vibration for transport ([Random vibration](../../verify/random-vibration/)).
 [Handling & transport](../../verify/handling-and-transport/) sizes the cradles and the lifts, and the response of
 the parts on mounts.
+
+<Adv label="Calculator and worked example: the life of the case">
 
 ## Calculator
 
@@ -168,13 +175,14 @@ counts, the scatter factor of 4, the drop height and the handling limit of 30 g 
 Six pressure cycles, thousands of temperature cycles and one bad drop: each is on the sheet, with a number and a name
 against it.
 
+</Adv>
+
 ## Where this stops
 
 - **Miner's rule** sums damage linearly. The order of the loads matters in reality: a large cycle first can make
   later small cycles more damaging, or an overload can slow crack growth.
 - **One S–N slope** and no endurance limit. Real curves bend, and the slope changes with the detail.
-- **Rainflow without mean stress.** Apply a mean-stress correction to each cycle where it matters. The rainflow table
-  gives the mean of each cycle for this.
+- **Rainflow without mean stress.** Apply a mean-stress correction to each cycle where it matters. The Rainflow tab of the calculator (ADVANCED) gives the mean of each cycle for this.
 - **A rigid body on a half-sine pulse** for the drop. A part on a flexible mount can amplify the shock; use a shock
   response spectrum for components ([Handling & transport](../../verify/handling-and-transport/#drops-and-the-shock-response)).
 - **Fatigue is not fracture.** For few cycles at high stress, the life comes from crack growth from the largest flaw

@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import HardwareAtlas from '../../../components/HardwareAtlas.astro';
 import MassBudgetCalc from '../../../components/MassBudgetCalc.astro';
 import ImResponse from '../../../components/ImResponse.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Each part must survive its loads with the minimum possible mass. Each kilogram of hardware is propellant that the vehicle cannot carry.</div>
@@ -105,6 +106,8 @@ the igniter, the nozzle throat, the bosses and the seals do not become smaller i
   frozen, the motor can be overweight with no remaining options.
 </Aside>
 
+<Adv label="Calculator and worked example: the mass budget">
+
 ### Calculator
 
 <MassBudgetCalc />
@@ -145,6 +148,8 @@ this case in carbon fibre: the wound wall alone saves 9.8 kg, which leaves 3.8 k
 plies. It also shows what the extra growth of the case does to the grain. The
 [Mass properties page](../mass-properties/#worked-example-the-300-mm-motor-and-its-payload) puts these masses along the
 motor and follows its centre of gravity and inertia through the burn.
+
+</Adv>
 
 ## Materials and motor performance
 
@@ -188,6 +193,8 @@ inherits most of them from the ballistic design, so know what they do to the har
 | Throat erosion | The throat grows during the burn | A property of the insert material | Pressure and thrust decrease over the burn. The insert material trades erosion against cost, mass and thermal-shock resistance |
 | Ignition transient | The pressure rise from ignition to steady burning | A fast and repeatable start | The case, closures and grain see this peak first. It is part of the pressure design case |
 
+<Adv label="Material history: why the materials changed">
+
 ## Then and now: why the materials changed
 
 | Part | Then | Now | Cause of the change |
@@ -213,6 +220,8 @@ process it makes possible. That is usually where the real improvement is. See [P
 | Cryogenic tanks | 2219-T87; 2014 and early Al-Li alloys | Al-Li 2195, friction-stir welded (about 5% lighter and stiffer than 2219); 2050 and 2099; 301 and 304L stainless for large reusable structures | Al-Li gives mass fraction directly. Stainless becomes stronger when cold, costs less, welds well and survives entry heating |
 | Nozzle extensions | C-103 niobium with a silicide coating; carbon phenolic | Printed C-103; SiC/SiC ceramic-matrix composites; carbon–carbon | The material almost did not change; the process did. Printing removes most of the forming and joining |
 | Small thruster chambers | Molybdenum with a disilicide coating; C-103 | Rhenium with an iridium coating; printed refractory and CMC chambers | Life and duty cycle: Ir/Re operates hotter for longer, at a very high price |
+
+</Adv>
 
 ## Designing the case to fail gently
 
@@ -242,6 +251,8 @@ What the hardware designer controls:
   for the full service life, and it must still open when necessary. It needs the same proof, ageing and qualification
   evidence as the remainder of the case.
 
+<Adv label="Insensitive-munitions threats, test standards and venting features">
+
 **The threats.** The test standards and the usual required responses are below. Check them against the current editions
 and the requirements of your programme.
 
@@ -263,6 +274,8 @@ and the requirements of your programme.
 | Composite case | The resin softens and loses strength at a much lower temperature than a metal case | The best balance of performance and IM; fails progressively, without steel fragments | Effective in fast heating, less so in slow heating. Impact damage and its inspection become design drivers |
 | Slotted metal shell | A metal shell with distributed slots cannot hold pressure by itself; a liner or overwrap carries the operating pressure | Limits pressure containment in an impact or cook-off; keeps axial stiffness for handling | Needs a separate pressure-carrying layer. The slots must not cut the load paths that the shell carries |
 | Grain stress relief | Boots, flaps and articulated ends limit the stress at the bondline in thermal cycling and ageing | Better structural margin in service *and* better IM: fewer cracks that increase the burning surface | Complex shapes to make and inspect; the bondline NDT is difficult there |
+
+</Adv>
 
 Active venting systems that cut the case are energetic devices. They are outside the scope of this site.
 

@@ -13,6 +13,7 @@ import FrameBuilder from '../../../components/FrameBuilder.astro';
 import GdtCalc from '../../../components/GdtCalc.astro';
 import MmcBonus from '../../../components/MmcBonus.astro';
 import ProjectedZone from '../../../components/ProjectedZone.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>GD&T tells what each feature must do relative to the features that it mates with. Where the function permits, it gives more tolerance.</div>
@@ -61,11 +62,15 @@ A, B at MMB, and C.* These are the modifiers that are most frequently important 
 - **Ⓟ Projected tolerance zone.** The zone extends above a threaded hole, where the fastener is.
 - **Ⓕ Free state.** Use it for non-rigid parts that you measure without restraint.
 
+<Adv label="Frame builder: draw and check a feature control frame">
+
 Build a frame below. The builder draws it, checks it against the rules of ASME Y14.5-2018 (for example: no datums on a
 form tolerance, no ⌀ on runout, MMC only on a feature of size), tells where ISO is different, and gives the frame as
 text for a drawing note or a CAD field.
 
 <FrameBuilder />
+
+</Adv>
 
 ## Datums
 
@@ -146,6 +151,8 @@ All features that the drawing does not control get the **general tolerances** in
 older ISO 2768-2). These tolerances are coarse. Class K of ISO 2768-2 permits 0.2 mm of runout on any round feature.
 Make sure that each feature that the function needs has its own control.
 
+<Adv label="ASME and ISO compared, calculator and worked example">
+
 ## ASME and ISO
 
 | Topic | ASME Y14.5-2018 | ISO GPS |
@@ -194,14 +201,15 @@ The starting values in each tab of the calculator are the values of this example
    closure pilot. Also specify the flange face as perpendicular to the case axis, because it carries datum B of the
    closure.
 
+</Adv>
+
 ## Where this stops
 
 - **An introduction to the language.** Datum schemes, composite and pattern position, profile with datum shift, and
   inspection planning are on [Datums & position](../datums-and-position/).
 - **One feature at a time.** How tolerances add across an assembly is a [tolerance stack](../tolerance-stack/).
-- **ASME Y14.5 conventions** in the calculator. ISO is different in some places. Check which standard your drawing
-  uses.
-- **Squeeze from geometry only** in the gland tab. The full seal check is on [O-ring design](../../seals/o-ring-design/).
+- **ASME Y14.5 conventions** on this page and in the calculator (ADVANCED). ISO is different in some places. Check which standard your drawing uses.
+- **Squeeze from geometry only** in the gland tab of the calculator (ADVANCED). The full seal check is on [O-ring design](../../seals/o-ring-design/).
 
 ## On the drawing
 

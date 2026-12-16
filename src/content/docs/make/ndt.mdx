@@ -11,6 +11,7 @@ import NdtBlind from '../../../components/NdtBlind.astro';
 import NdtLife from '../../../components/NdtLife.astro';
 import NdtCalc from '../../../components/NdtCalc.astro';
 import RayAngle from '../../../components/RayAngle.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>The flaw that the inspection can miss must be smaller than the critical flaw, with sufficient crack-growth life between the two. If it is not, no NDT makes the part safe.</div>
@@ -70,7 +71,11 @@ Choose the method for the flaw that the process makes: lack of fusion and cracks
 forgings, porosity in castings, lack of fusion in printed parts, fatigue cracks at stress concentrations, and
 delaminations in composites.
 
+<Adv label="Animation: radiography and the angle of a planar flaw">
+
 <RayAngle />
+
+</Adv>
 
 ## Probability of detection
 
@@ -93,6 +98,8 @@ worse. Thus:
 - **A repeat inspection by the same method helps less than you expect.** It misses for the same reasons: orientation,
   access, a tight crack. A second, different method helps more.
 
+<Adv label="Demonstrating detection: 29 of 29">
+
 ### Demonstration: 29 of 29
 
 A method shows its POD by trials on real flaws of known size, inspected blind. If all of the trials find the flaw, the
@@ -104,6 +111,8 @@ two misses need 61. A full POD curve needs more trials, at several sizes, and a 
 
 The trial flaws must represent the hardware: real cracks (not machined slots), in the same material, geometry, surface
 condition and access, inspected with the same procedure, equipment and people.
+
+</Adv>
 
 ## Damage tolerance: the life from the flaw that NDT can miss
 
@@ -152,6 +161,8 @@ method can find a flaw sufficiently small ([Proof testing](../../verify/proof-te
 | Propellant grain ([Grain flaws](../grain-flaws/)) | Voids, cracks, unbonds at the liner | RT and CT of the loaded motor; the bore surface by direct inspection |
 | Printed parts | Lack of fusion, trapped powder, porosity | CT; PT after the surface is machined |
 
+<Adv label="Calculator and worked example: the D6AC case">
+
 ## Calculator
 
 <NdtCalc />
@@ -185,6 +196,8 @@ Result: NDT alone cannot carry the fracture case of this thin, high-strength mem
 ([Proof testing](../../verify/proof-testing/)), cold if the toughness falls at low temperature. NDT then does what it
 does well: the welds (RT and UT together), the outer surface (ET or MT), and the forgings before machining.
 
+</Adv>
+
 ## Where this stops
 
 - **The method depths are indicative.** Use the sizes that your NDE procedure has demonstrated on your parts, or the
@@ -192,8 +205,8 @@ does well: the welds (RT and UT together), the outer surface (ET or MT), and the
 - **One flaw shape** for the critical size and the growth. Real flaws change shape as they grow; corner cracks at holes
   and embedded flaws need their own solutions.
 - **No growth during proof, no growth under sustained load,** and no environment. These can shorten the life a lot.
-- **POD from one curve.** Real POD depends on the operator, the surface, the geometry and the orientation. The binomial
-  demonstration is for one flaw size only.
+- **POD from one curve.** Real POD depends on the operator, the surface, the geometry and the orientation. A
+  demonstration by trials (29 found of 29) is for one flaw size only.
 
 ## On the drawing
 

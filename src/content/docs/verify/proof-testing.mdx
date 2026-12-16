@@ -13,6 +13,7 @@ import ProofScreenCalc from '../../../components/ProofScreenCalc.astro';
 import ProofProfile from '../../../components/ProofProfile.astro';
 import ProofRig from '../../../components/ProofRig.astro';
 import ProofRigCalc from '../../../components/ProofRigCalc.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Each case gets one proof test before it is loaded. It shows the workmanship and the material quality. A pass also limits the size of any crack, but the life analysis of a motor case takes its crack size from NDE.</div>
@@ -67,14 +68,14 @@ Requirements in two directions set the factor:
 | Must screen to a size that NDT cannot reliably see | Good hardware lost in the test, schedule and cost |
 
 The applicable standard sets the factor for the class of vessel. The fracture-control plan checks that it gives
-sufficient life. This site never gives the value. The calculator below starts with this field empty. Two corrections
+sufficient life. This site never gives the value. The proof calculator (ADVANCED) starts with this field empty. Two corrections
 are usually added:
 
 - **Temperature.** If the case is weaker at its service temperature than at the test temperature, increase the proof
   pressure by the ratio of the strengths. The ratio of proof stress to strength then covers the service condition.
 - **Toughness.** The screen works only if the material is at least as tough in the test as in service. The toughness of
   high-strength steels usually decreases with temperature. Thus a warm proof test can screen *nothing* for a cold-day
-  firing. The calculator below shows how quickly this occurs.
+  firing. A toughness that is 20% lower in service removes the full benefit of a proof factor of 1.10. The proof calculator (ADVANCED) shows this.
 
 ## What a pass says about cracks
 
@@ -95,6 +96,8 @@ A life analysis of a metal case (a damage-tolerance or safe-life analysis) needs
 - **Proof-test logic.** The deepest crack that can survive the proof test. Some fracture-control plans for pressure
   vessels accept it where NDE cannot find the critical crack. Use it only where your standard and your fracture-control
   plan accept it.
+
+<Adv label="Crack size formulas, calculator and worked example">
 
 For a crack of depth $a$ in a wall at a stress $\sigma$, linear-elastic fracture mechanics gives the stress intensity
 $K = Y\sigma\sqrt{\pi a}$. $Y$ is a geometry factor (approximately 1.12 for a long, shallow surface crack). The crack
@@ -167,6 +170,8 @@ The same numbers give two warnings:
 - **Deep cracks.** The critical crack is 75% of the wall. At that depth, a constant $Y$ gives a value of $K$ that is
   too low. Thus the real sizes are smaller. This is also the [break-before-leak](../../motor/case-sizing/#leak-before-break)
   case that the case-sizing page identified. A released analysis uses a correct surface-crack solution.
+
+</Adv>
 
 ## Test media and safety
 
@@ -253,6 +258,8 @@ vessel, and $C = \frac{1}{V}\frac{dV}{dp}$ is the volumetric compliance of the v
 approximately **0.12 MPa for each kelvin**, which is more than 1% of the proof pressure for one degree. Most "leaks"
 during a pressure hold are the liquid that cools.
 
+<Adv label="Calculator: test rig and acceptance">
+
 ## Calculator: test rig and acceptance
 
 <ProofRigCalc />
@@ -265,6 +272,8 @@ typical hold reading: a 0.15 MPa decrease during a 1 K decrease in liquid temper
 The calculator also gives the predicted hoop and axial strain at proof for criterion 3. For the example D6AC case at
 11 MPa they are approximately 5000 µε hoop and 1230 µε axial (454 and 112 µε for each MPa). At each pressure step,
 compare each gauge reading with these values. Gauges near domes, bosses and welds read differently.
+
+</Adv>
 
 ## Where this stops
 
@@ -281,6 +290,8 @@ compare each gauge reading with these values. Gauges near domes, bosses and weld
   emission, not one crack. SMC-S-006 also puts an upper limit on the proof pressure of a composite case, because a high
   proof can break fibres that NDE cannot see. See [Composite cases](../../motor/composite-cases/).
 
+<Adv label="Corrections from REF·DB v1">
+
 ### Differences from REF·DB v1
 
 <Aside type="note" title="Crack-growth constants corrected">
@@ -289,6 +300,8 @@ compare each gauge reading with these values. Gauges near domes, bosses and weld
   $m = 2.25$), which predicts faster growth at the important stress intensities. Also, the austenitic coefficient of v1
   did not agree with the metric form of the line of Barsom. It is now $5.6\times10^{-12}$, $m = 3.25$.
 </Aside>
+
+</Adv>
 
 ## References and further reading
 

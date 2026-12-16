@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import CrookedRod from '../../../components/CrookedRod.astro';
 import LoadLevels from '../../../components/LoadLevels.astro';
 import MarginCalc from '../../../components/MarginCalc.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>A margin has a meaning only when the load, the factor and the allowable are a consistent set: yield with yield, ultimate with ultimate, at the same condition.</div>
@@ -64,6 +65,8 @@ stresses and preloads get a factor, and which factor. Give this rule in the repo
   same "units": yield with yield, ultimate with ultimate, the same temperature and the same direction.
 </Analogy>
 
+<Adv label="When stress is not in proportion to load">
+
 ### When the stress is not in proportion to the load
 
 In a crooked strut, the bow adds moment and the moment adds bow, so the stress increases faster than the load. Thus a
@@ -74,6 +77,8 @@ increase by only 35% before the rod yields, so the margin is +0.35. Find the loa
 it by the factored load.
 
 <CrookedRod />
+
+</Adv>
 
 ### Pairing: the most common finding
 
@@ -105,6 +110,8 @@ Specifications often require additional factors for some features. These multipl
 If a necessary factor is missing, all the margins that follow from it are incorrect. As with the basic factors, their
 values come from your specification. This site does not give them.
 
+<Adv label="Combined loading and interaction equations">
+
 ## Combined loading
 
 - **The same stress component from several loads.** Add the stresses at limit level, then apply the factor to the
@@ -127,6 +134,8 @@ The margin tells how much **all the loads can increase together** before they ge
 where $\sum (\lambda R_i)^{e_i} = 1$. For linear interaction this is $1/\sum R_i - 1$. For elliptical interaction it is
 $1/\sqrt{R_1^2 + R_2^2} - 1$. A frequent shortcut, $1/\sum R_i^2 - 1$, is incorrect. It gives a margin that is much too
 high.
+
+</Adv>
 
 ## Conservatism and the heavy-part rule
 
@@ -154,6 +163,8 @@ questions:
 - **Give the lowest margin for each item** at the start of the report. Never hide a negative margin.
 - **Give units in each column,** and refer to the analysis or finite-element run, so that the margin is traceable.
 - **Give the status** (preliminary, design or final), because allowables and loads change during a programme.
+
+<Adv label="Calculator and worked example: a margin report">
 
 The calculator below makes this table. You can copy it into a spreadsheet or as Markdown.
 
@@ -184,6 +195,8 @@ hoop burst at 0.00 is next. The bolt margin of +1.20 is a finding under the
 heavy-part rule. Either a different check sizes these bolts (preload, joint separation or thread engagement) and needs
 its own row, or the bolts could be smaller. Push **Add row** to add a row to the report.
 [Bolted joints](../../joints/bolted-joints/) does those checks for the same closure.
+
+</Adv>
 
 ## Where this stops
 

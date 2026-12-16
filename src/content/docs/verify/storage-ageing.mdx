@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import AgeingCalc from '../../../components/AgeingCalc.astro';
 import SurveillanceTrend from '../../../components/SurveillanceTrend.astro';
 import MktAgeing from '../../../components/MktAgeing.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Ageing is chemistry, and chemistry becomes exponentially faster with temperature. Hot days have the largest effect, heat can make a test shorter, and only aged hardware can prove a prediction.</div>
@@ -106,10 +107,11 @@ The possible errors:
 - **Thick sections age from the outside in.** At high test temperatures, the surface uses oxygen faster than the
   oxygen can diffuse inward. Thus the skin ages and the core does not. This never occurs in service. Thick parts need
   moderate test temperatures, or a check for this effect.
-- **Long extrapolations make all errors larger.** A 10% error in $E_a$ can change a predicted life by a factor of 1.5
-  or more. The calculator shows the effect for your data.
+- **Long extrapolations make all errors larger.** A 10% error in $E_a$ can change a predicted life by a factor of 1.5 or more. The calculator (ADVANCED) shows the effect for your data.
 - **Field ageing can be different from the laboratory.** Long-term studies of rubbers stored for decades found lives
   shorter than the Arrhenius extrapolation predicted. Treat a prediction as a hypothesis that surveillance must test.
+
+<Adv label="Calculator and worked example: a seal in a hot store">
 
 ## Calculator
 
@@ -134,6 +136,8 @@ The test data for an elastomer seal are illustrative. The time to get to its com
    now and extend it with surveillance evidence. The required life starts blank in the calculator. **Load worked
    example** enters 20 years, for this example only. The calculator then shows the fail (0.95 times the requirement)
    and the 62 days at 80 °C that represent the requirement.
+
+</Adv>
 
 ## Surveillance
 

@@ -12,6 +12,7 @@ import GrainFlow from '../../../components/GrainFlow.astro';
 import PcgGrowth from '../../../components/PcgGrowth.astro';
 import SpecBuilder from '../../../components/SpecBuilder.astro';
 import StressCorrosion from '../../../components/StressCorrosion.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>A complete callout gives the alloy <em>and</em> its condition, the product-form standard, and the finish with its own specification.</div>
@@ -57,6 +58,8 @@ two results for the drawing:
   usually forged, so that the grain follows the shape. It is not machined from bar or plate.
 - **Give the grain direction** when it is important. A grain-direction note on the drawing and on the forging drawing
   removes the uncertainty.
+
+<Adv label="Stress corrosion from a fit, coarse grain and callout builder">
 
 ### Stress corrosion from a fit
 
@@ -120,9 +123,11 @@ form, the standard, the condition and the finish left as placeholders for you to
 
 <SpecBuilder />
 
+</Adv>
+
 ## Worked example: a D6AC motor case component
 
-The default of the builder is the D6AC sheet, one of the two case-steel sheets added in v2.
+This example uses D6AC, a case steel. The builder in the ADVANCED part of this page opens on the same sheet.
 
 1. **Alloy and form.** Bar to **AMS 6431**, the material specification for D6AC bar, forgings and tubing. It also
    specifies vacuum-arc remelting (VAR). Sheet and plate for a rolled-and-welded cylinder are to **AMS 6439**.

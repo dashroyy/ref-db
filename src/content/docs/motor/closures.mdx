@@ -11,6 +11,7 @@ import ClosureTypes from '../../../components/ClosureTypes.astro';
 import SealSeat from '../../../components/SealSeat.astro';
 import PinShare from '../../../components/PinShare.astro';
 import ClosureCalc from '../../../components/ClosureCalc.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>The closure joint carries the full pressure end load, many times the thrust: size it at proof and burst like the case, keep its seal closed, and put its groove, holes or thread in a thick joint ring.</div>
@@ -70,6 +71,8 @@ firing, an aft closure that holds the nozzle carries a little less.
 one opening at the aft end. In a composite case, the openings are the polar bosses, and the joint is between the boss
 and the closure or the nozzle ([Composite cases](../composite-cases/#the-parts-that-the-sizing-leaves-out)).
 
+<Adv label="Sizing the shear joints: lock ring, pins and thread">
+
 ## Sizing the shear joints
 
 Each check is a stress, from the load $F$ at proof or burst, against an allowable of the part.
@@ -116,6 +119,8 @@ stress from the gas.
 **In each case, check the net section of the case** at the groove, the holes or the thread, with the axial stress of
 the end load and the hoop stress together. A seal on the pressure side of the joint keeps the gas away from this
 section; the calculator still includes the gas pressure there, which is conservative.
+
+</Adv>
 
 ## The joint ring
 
@@ -166,6 +171,8 @@ redesigned joint added a **capture feature** that limits the
 rotation, a **third O-ring**, and **heaters** that keep the joint warm. The general lesson applies to every closure:
 **a joint must be checked for how much it opens, not only for how much it carries.**
 
+<Adv label="Calculator and worked example: a lock-ring closure">
+
 ## Calculator
 
 <ClosureCalc />
@@ -204,6 +211,8 @@ The factors (proof 1.10, burst 1.25, fitting 1.15) are **for this example only**
   260 mm diameter, so it carries 25% less load, but it needs 30 preloaded bolts and two flanges.
 </Aside>
 
+</Adv>
+
 ## Where this stops
 
 <Aside type="caution" title="Hand checks of the load path">
@@ -212,14 +221,12 @@ The factors (proof 1.10, burst 1.25, fitting 1.15) are **for this example only**
 </Aside>
 
 - **Stress concentration, fatigue and fracture** at the groove root, the holes and the thread root.
-- **Load sharing.** The first pin to touch and the first threads carry more than their share. The calculator divides
-  the load evenly.
+- **Load sharing.** The first pin to touch and the first threads carry more than their share. The hand checks divide the load evenly.
 - **Ring rotation and pin bending.** The case groove and the closure groove push on the lock ring at different radii,
   so the ring turns under load. Edge breaks, corner radii and radial clearance make the lever arm longer. A pin with a
   gap between the parts bends.
 - **The closure itself.** The plate or plug of the closure bends under the pressure. Its stiffness sets how far the
-  seal opens. Enter the plate thickness in the calculator for a first check: a flat plate of the seal diameter, simply
-  supported or clamped (Roark, Table 11.2). A domed or ribbed closure, a boss or the nozzle opening needs a plate
+  seal opens. For a first check, treat the closure as a flat plate of the seal diameter, simply supported or clamped (Roark, Table 11.2). The calculator on this page does this check when you enter the plate thickness. A domed or ribbed closure, a boss or the nozzle opening needs a plate
   analysis or FEA.
 - **Joint opening.** Use [Sealing strategy](../../seals/sealing-strategy/) for the gap at the seal, and FEA for the
   rotation of the joint.

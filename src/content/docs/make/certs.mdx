@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import CertAnatomy from '../../../components/CertAnatomy.astro';
 import TraceChain from '../../../components/TraceChain.astro';
 import CertCalc from '../../../components/CertCalc.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>A datasheet value is a claim; a certificate against a specification is evidence, but only for the material that carries its heat or lot number.</div>
@@ -129,6 +130,8 @@ Buy from the producer or from approved distributors. When material is suspect, q
 quality procedure, and do not return it to the supplier before it is investigated: it can come back into the supply
 chain. AS9100 requires the prevention of counterfeit parts, and AS6174 gives the method for materiel.
 
+<Adv label="Sampling plans, calculator and worked example">
+
 ## Receiving inspection and sampling
 
 Receiving inspection checks the documents for each delivery, and tests a sample where the risk justifies it: a
@@ -179,11 +182,13 @@ example only. Push **Load worked example** in the calculator to load these input
    why each part gets a hardness test, and not a sample. For illustration only, enter a lot size of 20: one defective
    closure in 20 is 5%, and a sample must then take 19 of the 20 closures to catch it with 95% confidence.
 
+</Adv>
+
 ## Where this stops
 
 - **A review aid, not an acceptance.** Your inspection plan and your quality procedures decide what is accepted, and
   by whom.
-- **The hardness conversion is approximate** (about ±10%) and for carbon and low-alloy steels only.
+- **The hardness conversion in the calculator is approximate** (about ±10%) and for carbon and low-alloy steels only. The calculator is in the ADVANCED part of this page.
 - **Sampling assumes random samples and a test that finds every defect.** Without a lot size, it also assumes a lot
   much larger than the sample.
 - **Composites and non-metallics** are traced by batch of fibre, resin and prepreg, with shelf life and out-time, and

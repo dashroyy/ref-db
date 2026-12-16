@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import StackLoop from '../../../components/StackLoop.astro';
 import StackRadial from '../../../components/StackRadial.astro';
 import StackCalc from '../../../components/StackCalc.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>A stack follows one gap through all the parts that set it. The worst case adds all the tolerances. A statistical stack adds them as real parts vary. Which method you can use is a decision about risk.</div>
@@ -86,6 +87,8 @@ $$
   check will not find it, when the quantity is small, or when you do not have process data for the statistics. A
   statistical stack is applicable to many contributors, to large quantities, and to failures that an inspection finds
   or that are acceptable at the predicted rate.
+
+<Adv label="Geometric tolerances, statistics, radial stacks, calculator and worked example">
 
 ## GD&T and fits in a stack
 
@@ -270,12 +273,13 @@ illustrative. The requirement is that 99.73% of motors are within 0.45 mm.
    of its arrows. Also measure the nozzle alignment of each motor. Inspection is the best way to show that a statistical
    requirement is met.
 
+</Adv>
+
 ## Where this stops
 
-- **Independent contributors.** You must put correlated features (one setup, one tool, one batch) in groups yourself.
-- **Linear sensitivities** in the linear tab. Nonlinear results need their own function. The Monte Carlo in the library
-  permits this.
-- **One lever arm for all tilts** in the radial tab. Tilts about points far apart need their own lever arms. Also, the
+- **Independent contributors.** RSS assumes that the parts are independent. Features from one setup, one tool or one batch change together. Add them as a worst case.
+- **Linear sensitivities** in the linear stack. A nonlinear result needs its own function and a Monte Carlo calculation.
+- **One lever arm for all tilts** in a radial stack. Tilts about points far apart need their own lever arms. Also, the
   centre of gravity moves as the propellant burns ([Mass properties](../../motor/mass-properties/#the-centre-of-gravity-moves)).
 - **Geometry only.** Loads, pressure, deflection and temperature also change gaps. See the joint opening on the O-ring
   page, and [Differential expansion](../../joints/differential-expansion/) for temperature. Thrust misalignment also
@@ -287,8 +291,8 @@ illustrative. The requirement is that 99.73% of motors are within 0.45 mm.
 ## On the drawing
 
 - **Datums that make the loop short.** Give each critical dimension from the datum that the stack uses.
-- **All the tolerances that the stack uses.** Do not leave one to the general tolerances by accident, as could occur
-  with the groove runout.
+- **All the tolerances that the stack uses.** Do not leave one to the general tolerances by accident. The runout of
+  a seal groove is a usual example.
 - **Assembly instructions** where the stack assumes a position: centring, orientation and the tightening sequence.
 - **The stack** in the design record: the loop, the method, the distributions that you assumed and the data for them.
 - **Inspection of the assembled result** where the requirement is statistical: measure or gauge the alignment, the gap

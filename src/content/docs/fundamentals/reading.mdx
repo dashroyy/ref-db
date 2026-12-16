@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import ReadingStart from '../../../components/ReadingStart.astro';
 import ReadingCalc from '../../../components/ReadingCalc.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>This site is a starting point. Design values and design methods come from the sources below.</div>
@@ -52,7 +53,9 @@ If you read nothing else, read these. Two of them are free.
 
 **Start with NTRS.** It holds the complete SP-8000 series, NASA Space Vehicle Design Criteria, free and searchable.
 Each monograph states the design criteria, the recommended practice, and the failures that taught them. Search for the
-SP number. This list keeps to the monographs on hardware.
+SP number. The source list of this site keeps to the monographs on hardware.
+
+<Adv label="Source finder, reading paths and worked example">
 
 ## Calculator
 
@@ -83,6 +86,8 @@ A new engineer joins the team that sizes the 300 mm motor case of the other page
    finds SP-8007, the source of the 0.56 factor on the [Shell buckling](../../verify/shell-buckling/) page, and
    Timoshenko & Gere, which explains why that factor is necessary.
 
+</Adv>
+
 ## Where this stops
 
 - **A starting list, not a complete one.** The document list of your programme and your company library govern.
@@ -91,8 +96,7 @@ A new engineer joins the team that sizes the 300 mm motor case of the other page
   manual. Get them through your organisation.
 - **A textbook is not a design standard.** Take the method from the textbook, and the factors and the allowables from
   your requirements.
-- **The page lists come from the text.** A page can use a method without naming its source, so a source can be more
-  important than its list shows.
+- **The source finder lists the pages that cite each source.** It finds them in the page text. A page can use a method and not name its source, so a source can be more important than its list shows.
 - **The scope is the scope of the site:** hardware, structures, materials, process and inspection. Propellant
   formulation, energetics and initiation are outside it.
 

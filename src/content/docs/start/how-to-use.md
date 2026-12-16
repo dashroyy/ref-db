@@ -20,6 +20,9 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
   instability, thrust vector control, welding and galvanic corrosion. Push it again to show only the key topics. The
   button at the end of the rail does the same. The site remembers your selection. Search always finds every page, and
   the page that you are on always shows in the rail.
+- **Simple pages first.** With ADVANCED off, a key topic page shows the main ideas, the rules and what goes on the
+  drawing. Its calculators, tools, worked examples and deeper sections are behind buttons marked *ADVANCED*. Push one
+  of these buttons, or the ADVANCED switch, to show them all. A link to a hidden section also turns ADVANCED on.
 - **The phases.** The topics are in nine phases, in the sequence that a part is designed: learn the basics, choose the
   materials, design the motor, size the structure, design the joints and seals, prove that it survives, define the
   drawing, make and inspect it, and release it. Each phase has its own colour and icon.

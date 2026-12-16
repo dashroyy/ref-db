@@ -11,6 +11,7 @@ import ORingStates from '../../../components/ORingStates.astro';
 import ORingCalc from '../../../components/ORingCalc.astro';
 import ORingSizeCalc from '../../../components/ORingSizeCalc.astro';
 import ORingSqueeze from '../../../components/ORingSqueeze.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Check the squeeze at the worst tolerance condition and the coldest temperature, with the joint gap at its widest under pressure. Do not check it at nominal.</div>
@@ -88,6 +89,8 @@ Then add the changes that occur after assembly:
   [Bolted joints](../../joints/bolted-joints/). [Sealing strategy](../sealing-strategy/) tells where to put the seal
   so that the gap almost does not move, and how to back it up and do a leak check on it.
 
+<Adv label="O-ring sizes, tolerances and the size finder">
+
 ## O-ring sizes and tolerances
 
 Every tool on this site that takes an O-ring reads it from one **O-ring library**, with two standards:
@@ -126,6 +129,8 @@ groove root and the 4.27 mm depth of the worked example below, -357 gives 19.2% 
 
 <ORingSizeCalc />
 
+</Adv>
+
 ## The Challenger lesson: the seal must follow the joint
 
 <Aside type="caution" title="A seal is a spring, and cold springs are slow">
@@ -139,9 +144,7 @@ During the Rogers Commission hearings, Richard Feynman showed the effect with a 
 iced water. When he released the clamp, the rubber stayed flat and did not spring back. Two design rules come directly
 from this:
 
-1. **Size the minimum squeeze with the joint open under pressure, at the coldest temperature.** The "joint opening"
-   input of the calculator does this. The minimum squeeze check also gives the allowable opening: the opening at which
-   the cold minimum squeeze after compression set decreases to the screening minimum.
+1. **Size the minimum squeeze with the joint open under pressure, at the coldest temperature.** The allowable opening is the opening at which the cold minimum squeeze, after compression set, decreases to the screening minimum. The O-ring calculator (ADVANCED) has a "joint opening" input for this check.
 2. **Do not use the resilience of rubber to follow motion near its low-temperature limit.** Specify the compound by its
    low-temperature recovery (TR-10 and resilience tests), heat the joint, or design the joint so that it does not open.
    The redesigned booster joint added a capture feature to limit the rotation, a third O-ring and joint heaters. The
@@ -156,6 +159,8 @@ Two more lessons about joints:
 - **A leak check pushes the primary O-ring in the incorrect direction.** Pressure between two rings pushes the primary
   towards the motor side of its groove. Thus at ignition, it must first move across the groove before it can seal. The
   leak-check pressure and procedure are part of the seal design.
+
+<Adv label="Calculator and worked example: a nozzle-to-case seal">
 
 ## Calculator
 
@@ -212,10 +217,11 @@ steel housing, and a service range of −40 to +60 °C. The ring is AS568-357: a
    becomes 8.31–8.51 mm. The minimum squeeze after compression set increases to 11.3%, and the extrusion check passes.
    The compound check still fails until you select a low-temperature grade.
 
+</Adv>
+
 ## Choosing the compound
 
-Select the compound for the coldest, the hottest and the chemically worst conditions, in that sequence. The table in
-the calculator checks each compound against your temperature range and medium. These errors are frequent, also for
+Select the compound for the coldest, the hottest and the chemically worst conditions, in that sequence. The O-ring calculator (ADVANCED) has a table that checks each compound against your temperature range and medium. These errors are frequent, also for
 experienced engineers:
 
 - **EPDM with petroleum grease.** EPDM is very good in water, steam and phosphate-ester fluids. But it swells and fails
@@ -240,8 +246,7 @@ experienced engineers:
 - **Groove corner radii** sufficiently small for the ring to sit correctly, but never sharp.
 - **Back-up rings** on the low-pressure side, or on the two sides if the pressure can reverse. Add their width to the
   groove.
-- **Runout of the groove root to its pilot.** The calculator assumes that the groove is coaxial with the part that
-  centres it. With a general tolerance, it is possibly not coaxial, and each 0.1 mm of runout decreases the squeeze by
+- **Runout of the groove root to its pilot.** The squeeze calculation assumes that the groove is coaxial with the part that centres it. With a general tolerance, it is possibly not coaxial, and each 0.1 mm of runout decreases the squeeze by
   approximately one point. See
   [GD&T](../../drawing/gdt/#worked-example-the-aft-closure-its-bolts-and-the-nozzle-seal-groove), and
   [Tolerance stack](../../drawing/tolerance-stack/#the-nozzle-seal) for the tolerances that decide the squeeze.

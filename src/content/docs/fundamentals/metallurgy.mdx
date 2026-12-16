@@ -15,6 +15,7 @@ import CrystalViewer from '../../../components/CrystalViewer.astro';
 import MetalFamilies from '../../../components/MetalFamilies.astro';
 import HardenDepth from '../../../components/HardenDepth.astro';
 import OverAgeing from '../../../components/OverAgeing.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Each temper code and heat treatment is a position on a small number of diagrams. Learn the diagrams and the designations stop being arbitrary.</div>
@@ -54,11 +55,15 @@ The free electrons also carry heat and current. That is why metals conduct, and 
 calculation on this site needs the conductivity of the metal behind it. Ceramics are hard and strong in compression,
 but they cannot yield to blunt a crack: their strength depends on the largest flaw.
 
+<Adv label="Interactive viewer: crystal structures in 3D">
+
 In the viewer below, **Crystal structures** builds the three metal lattices from their lattice coordinates. Drag to
 rotate, show the bonds to the nearest neighbours, and show the plane on which the atoms slide. **Why metals bend**
 shears the three kinds of bond.
 
 <CrystalViewer />
+
+</Adv>
 
 ## Crystals, grains and dislocations
 
@@ -189,6 +194,8 @@ Twice the depth needs four times the time. Three processes on the drawing follow
   causes delayed brittle fracture under stress. Steels harder than approximately 39 HRC get a bake soon after
   plating (ISO 9588, ASTM B850), so the hydrogen diffuses out before it does damage
   ([Coatings](../../materials/coatings/#hydrogen-embrittlement)).
+
+<Adv label="Metal families, calculator and worked example">
 
 ## The metal families
 
@@ -389,11 +396,13 @@ decarburisation is 0.08 mm. Push **Load worked example** in the calculator to lo
 Every number here changes the drawing, not the analysis: the condition and its test, the maximum temperature of
 later processes, and the decarburisation limit.
 
+</Adv>
+
 ## Where this stops
 
 - **The binary iron–carbon diagram.** Alloying elements move the lines and the eutectoid. Use the diagrams and
   transformation data of the alloy.
-- **Andrews' formulas** are empirical, for low-alloy steels with 0.1 to 0.6% carbon, and give approximately ±20 °C.
+- **Andrews' formulas,** which the calculator uses for Ac1, Ac3 and Ms, are empirical. They are for low-alloy steels with 0.1 to 0.6% carbon, and give approximately ±20 °C.
   The heating rate also moves Ac1 and Ac3.
 - **One Hollomon–Jaffe constant.** $C$ depends on the carbon content, and the parameter does not apply to secondary
   hardening steels (high Mo, V or W) or to precipitation-hardened alloys. Use the tempering curves of the alloy.

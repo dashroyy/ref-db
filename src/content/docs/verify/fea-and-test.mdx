@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import FeaConvergence from '../../../components/FeaConvergence.astro';
 import FeaCalc from '../../../components/FeaCalc.astro';
 import ShearLocking from '../../../components/ShearLocking.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>A finite-element model answers only the question that you put into it. Select the simplest model that answers the real question, show that the mesh has converged, and check that the result obeys physics before anyone reads it.</div>
@@ -62,6 +63,8 @@ or the natural frequency of a bracket. Then select the simplest model that can a
 - **Linear or nonlinear.** Large deflection of thin shells, plasticity near burst, and contact in joints and seals each
   make the model nonlinear. Each has its own convergence and checks.
 
+<Adv label="Lookup tables: which analysis for which part">
+
 ## Which analysis for which part
 
 REF·DB v1 gave the failure mode that sizes each part of a motor, and the analysis that finds it:
@@ -93,6 +96,8 @@ Each type of analysis has a sign that shows that you used the wrong one:
 | Thermal stress | Gradients, differential expansion, hot structure | A free part at uniform temperature has no thermal stress: the gradient and the constraint cause it |
 | Fracture and damage tolerance | Fracture-critical hardware, or a possible flaw | A typical toughness: use the value for the orientation, thickness and temperature; the assumed initial flaw sets the life |
 
+</Adv>
+
 ## Mesh and convergence
 
 A finite-element result has a discretisation error, which decreases as you refine the mesh. The only way to know its
@@ -119,6 +124,8 @@ The **grid convergence index**, $\text{GCI} = 1.25\,|(f_2 - f_1)/f_1|\,/\,(r^p -
 - **The important quantity, at the important point.** Displacements converge on coarse meshes. Peak stresses need
   several elements across the zone where they change. For a shell edge, this zone is $\pi/\beta \approx 2.4\sqrt{rt}$
   from [Hand calculations](../../fundamentals/hand-calcs/#thin-shells).
+
+<Adv label="Element choice, locking and mesh quality">
 
 ## Element choice and mesh quality
 
@@ -179,6 +186,8 @@ peak stress that you report. The limits below are typical starting values; your 
 
 Look at the metrics where the stress is high, not only as a summary for the full model. A poor element far from the
 point of interest is usually acceptable; one at the peak is not.
+
+</Adv>
 
 ## Singularities
 
@@ -261,6 +270,8 @@ $$
 - **A proof test is a validation test.** With gauges at the correct locations, it checks the case model at a known
   load on the real hardware. See [Proof testing](../proof-testing/).
 
+<Adv label="Calculator and worked example: the case at its aft flange">
+
 ## Calculator
 
 <FeaCalc />
@@ -295,14 +306,15 @@ flange.
    differences are 1.2% and 0.2%. This validates the membrane model at that location. The edge region needs its own
    gauges, or the comparison must wait for [test correlation](../test-correlation/).
 
+</Adv>
+
 ## Where this stops
 
 - **Method, not a solver manual.** Element formulations, contact algorithms and solver settings are different between
   codes. Follow the documentation of your code and the modelling guidelines of your organisation.
 - **Richardson extrapolation** assumes smooth convergence in the asymptotic range. It is not applicable at singular
   points, or to quantities that change their behaviour, such as contact status or buckling modes.
-- **The edge model** is linear, axisymmetric and thin-shell. It is a demonstration with a known result, not a design
-  tool.
+- **The edge model** in the calculator and the worked example (ADVANCED) is linear, axisymmetric and thin-shell. It is a demonstration with a known result. Do not use it as a design tool.
 - **Validation needs tests** that are designed for it, with loads, boundary conditions and measurements that the model
   can represent.
 

@@ -1,0 +1,77 @@
+---
+// A part of a topic page that only ADVANCED shows: calculators, tools and the deeper sections. With ADVANCED off, a
+// one-line button names what is here; it turns ADVANCED on and scrolls to the block. The class on <html> does the
+// hiding (hud.css: .adv-only and .core-only). The script hides the "On this page" links that point into a hidden
+// block, and turns ADVANCED on when a link or the address points into one.
+interface Props {
+  /** What the block holds, in a few words: "Calculator: one bolt", "Temperature and embedding". */
+  label: string;
+}
+const { label } = Astro.props;
+---
+
+<div class="adv-gate core-only not-content">
+  <button type="button" data-adv-set="on" data-adv-goto title="Turn on ADVANCED to show this part of the page">
+    <span class="k">ADVANCED</span><span class="t">{label}</span><span class="go" aria-hidden="true">show</span>
+  </button>
+</div>
+<div class="adv-block adv-only" data-adv-block>
+  <slot />
+</div>
+
+<style is:global>
+  .adv-gate { margin: 1.1rem 0; }
+  .adv-gate button {
+    display: flex; gap: 0.7rem; align-items: baseline; width: 100%; text-align: left; cursor: pointer;
+    background: transparent; color: var(--sl-color-gray-2); border: 1px dashed var(--hud-edge-strong); border-radius: 3px;
+    padding: 0.5rem 0.75rem; font: inherit; font-size: var(--sl-text-sm);
+  }
+  .adv-gate .k, .adv-gate .go {
+    font-family: var(--sl-font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .adv-gate .k { color: var(--sl-color-accent); }
+  .adv-gate .t { flex: 1; }
+  .adv-gate .go { color: var(--sl-color-gray-3); }
+  .adv-gate button:hover, .adv-gate button:focus-visible { border-color: var(--sl-color-accent); color: var(--sl-color-white); }
+  /* the block keeps the page rhythm: its first heading or tool sits as it would without the wrapper */
+  .sl-markdown-content .adv-block { margin-top: 1rem; scroll-margin-top: 5rem; }
+  .sl-markdown-content .adv-block > :first-child:is(h2, h3, .sl-heading-wrapper) { margin-top: 1.5em; }
+</style>
+
+<script>
+  const root = document.documentElement;
+  const blockOf = (id: string) => {
+    let el: Element | null = null;
+    try { el = id ? document.getElementById(decodeURIComponent(id)) : null; } catch {}
+    return el?.closest<HTMLElement>('[data-adv-block]') ?? null;
+  };
+  // "On this page": a link into a block shows only with ADVANCED on
+  document.querySelectorAll<HTMLAnchorElement>('starlight-toc a[href^="#"], mobile-starlight-toc a[href^="#"]').forEach((a) => {
+    if (blockOf(a.hash.slice(1))) a.closest('li')?.classList.add('adv-only');
+  });
+  // the same state as the ADVANCED switch (ThemeSelect.astro): the class, the saved choice, the switch label, the event
+  const turnOn = () => {
+    if (root.classList.contains('adv')) return;
+    root.classList.add('adv');
+    try { localStorage.setItem('refdb-advanced', 'on'); } catch {}
+    document.querySelectorAll('[data-adv-switch]').forEach((el) => el.setAttribute('aria-pressed', 'true'));
+    document.dispatchEvent(new CustomEvent('refdb:advanced', { detail: { on: true } }));
+  };
+  const show = (target: Element | null) => {
+    if (!target) return;
+    turnOn();
+    [0, 120, 400].forEach((ms) => setTimeout(() => target.scrollIntoView({ block: "start" }), ms));
+  };
+  // the address points into a block: show it
+  const fromHash = () => { const b = blockOf(location.hash.slice(1)); if (b && !root.classList.contains('adv')) show(document.getElementById(decodeURIComponent(location.hash.slice(1)))); };
+  fromHash();
+  addEventListener('hashchange', fromHash);
+  // the button of a block: ADVANCED is turned on by the shared handler (data-adv-set); then go to the block
+  document.addEventListener('click', (e) => {
+    const b = (e.target as Element | null)?.closest<HTMLElement>('[data-adv-goto]');
+    if (!b) return;
+    const block = b.closest('.adv-gate')?.nextElementSibling;
+    // the blocks above also open, and their tools take a moment to size: scroll again until the block stays put
+    [0, 120, 400].forEach((ms) => setTimeout(() => block?.scrollIntoView({ block: 'start', behavior: 'auto' }), ms));
+  });
+</script>

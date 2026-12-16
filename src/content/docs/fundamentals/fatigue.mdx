@@ -11,6 +11,7 @@ import FatigueStages from '../../../components/FatigueStages.astro';
 import FatigueCalc from '../../../components/FatigueCalc.astro';
 import GoodmanMean from '../../../components/GoodmanMean.astro';
 import FrettingEdge from '../../../components/FrettingEdge.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Fatigue is damage from repetition, not from magnitude. A part can pass all static checks and still crack at a fraction of the load that it survived on the first day.</div>
@@ -119,8 +120,7 @@ with an amplitude $\sigma_a$ and a mean $\sigma_m$ into an equivalent fully reve
 
 A factor on stress for infinite life depends on the load line. A factor on the load multiplies the amplitude and the
 mean together. For Goodman, this gives $n = 1/(\sigma_a/S_e + \sigma_m/S_{ut})$. The ratio $S_e/\sigma_{ar}$ holds
-the mean constant, and it is larger whenever the part passes. The calculator uses the first one, and shows the second
-one in small text.
+the mean constant, and it is larger whenever the part passes. The calculator (ADVANCED) uses the first one. It shows the second one in small text.
 
 Usual practice gives **no credit for compressive mean stress**. **Residual stress acts as a mean stress.** Shot peening
 and rolling put the surface in compression and increase the life. Welding puts it in tension and decreases the life.
@@ -148,6 +148,8 @@ smaller slope to cover this.
 
 The same rule adds up the damage of the daily and seasonal temperature cycles in a propellant grain in storage
 ([Thermal cycles & damage](../../verify/thermal-cycles/)).
+
+<Adv label="Calculator and worked example: an actuator bracket">
 
 ## Calculator
 
@@ -188,6 +190,8 @@ For a different case, try 7075-T6 with all stresses divided by three (an alumini
 stresses). There is no endurance limit, so the 5 million vibration cycles now cause approximately a quarter of the
 damage.
 
+</Adv>
+
 ## What makes fatigue worse or better
 
 | Worse | Better |
@@ -199,6 +203,8 @@ damage.
 | Handling damage, transverse tool marks, stamped markings | Fine finish along the load direction; etched marks, not stamped marks |
 | High temperature, hydrogen embrittlement | Welds kept out of the regions with the highest stress |
 | Large inclusions in high-strength steel, in a large stressed volume | Remelted steel (VAR), with the melt and the cleanliness class in the callout |
+
+<Adv label="Fretting at the edge of a clamped contact">
 
 ### Fretting: the edge of a clamped contact slips
 
@@ -221,6 +227,8 @@ slip amplitudes as small as 0.025 µm, and cracks that grow to failure from the 
   the edge. In one study in the FAA review, notches 0.4 mm deep in the contact area stopped the fretting fatigue. The
   notches lowered the plain fatigue strength, but the net improvement was 100%.
 - **Get the fatigue strength from a fretting test of the real joint,** with its materials, finish, clamp and load.
+
+</Adv>
 
 ## Where this stops
 

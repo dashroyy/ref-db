@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import GuidesCalc from '../../../components/GuidesCalc.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Open the guide you need: the rules that matter, then a callout to copy onto the drawing.</div>
@@ -22,9 +23,7 @@ hole too shallow for its drill, an anodised bore that no longer takes its pin, a
 brake. Each of these has a known rule. These guides put the rules in one place, and each ends with a callout in the
 form it takes on the drawing. Replace the values in square brackets with your own.
 
-Where a zone of this site covers a subject in full, the guide is a summary and links to it. Sheet metal, edges,
-castings and forgings, bonding and springs have no zone of their own, so their guides go further, and the last three
-have a tool.
+Where a zone of this site covers a subject in full, the guide is a summary and links to it. Sheet metal, edges, castings and forgings, bonding and springs have no zone of their own, so their guides go further. Sheet metal, bonding and springs each have a tool in the ADVANCED part of this page.
 
 <Analogy title="A pre-flight checklist">
   A pilot knows how to fly. The checklist is for the items that are easy to forget when everything else goes well. A
@@ -210,7 +209,7 @@ length: the flat pattern is measured along it.
   give the flat pattern for reference, or the K-factor or bend deduction you used. Never dimension from a tangent
   point: nobody can find it.
 
-The **Sheet metal** tool below draws the part and its flat pattern.
+The **Sheet metal** tool draws the part and its flat pattern. Turn on ADVANCED to use it.
 
 ```text wrap
 MATERIAL: 1.5 THK EN AW-5251-H22 SHEET TO BS EN 485-2
@@ -312,8 +311,7 @@ The loop, the methods side by side, and Monte Carlo: [Tolerance stack](../tolera
   part while something else cures; anaerobic for threads and cylindrical fits; silicone to seal, not to carry load.
 - **Load the bond in shear,** never in peel or cleavage. Add a fillet at the ends of a lap, where peel starts.
 - **Make it wider, not longer.** The adhesive carries the load near the ends of the overlap and very little in the
-  middle. Past a useful overlap, about 3.7/ω, a longer lap adds almost nothing; a wider one adds in proportion. The
-  **Bonded lap** tool below shows why.
+  middle. Past a useful overlap, about 3.7/ω, a longer lap adds almost nothing; a wider one adds in proportion. The **Bonded lap** tool shows why. Turn on ADVANCED to use it.
 - **Control the bondline,** typically 0.1 to 0.25 mm for a structural joint, with scrim cloth, glass beads or
   stand-offs.
 - **Surface preparation is the joint.** Degrease, abrade or etch, degrease again, and bond within the stated time. On
@@ -343,7 +341,7 @@ VERIFY BOND BY [NDT METHOD] TO [ACCEPTANCE]. TRAVELLER COUPON PER BATCH.
   direction, end type, rate, loads at lengths, the largest solid length, material, finish and the tolerance grade
   (EN 15800).
 
-The **Spring** tool below checks a spring to EN 13906-1 and writes its specification.
+The **Spring** tool checks a spring to EN 13906-1 and writes its specification. Turn on ADVANCED to use it.
 
 ```text wrap
 COMPRESSION SPRING TO EN 13906-1, MATERIAL [EN 10270-1 SH]
@@ -351,6 +349,8 @@ WIRE Ø[1.0], MEAN Ø[8.0], FREE LENGTH [25], ACTIVE COILS [8], TOTAL [10]
 ENDS CLOSED AND GROUND, WIND [RH]. RATE [2.49] N/mm. F2 [24.9] N AT [15]
 SOLID LENGTH [10.0] MAX. SET REMOVED. TOLERANCES TO EN 15800 GRADE [2].
 ```
+
+<Adv label="Sheet metal, spring and bonded lap tools with worked example">
 
 ## Calculator
 
@@ -389,6 +389,8 @@ example** sets all three tabs.
    overlap to 50 mm adds 0.2%, while doubling the width to 50 mm doubles the capacity. Make the doubler wider. A
    toughened film adhesive yields at the ends and carries more than the elastic value: test the joint as it will be
    made.
+
+</Adv>
 
 ## Where this stops
 

@@ -12,6 +12,7 @@ import BurnbackSim from '../../../components/BurnbackSim.astro';
 import GrainCooldown from '../../../components/GrainCooldown.astro';
 import GrainStructCalc from '../../../components/GrainStructCalc.astro';
 import BoreCrack from '../../../components/BoreCrack.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>The shape of the grain sets the thrust curve. Its rubber-like mechanics decide if it survives when it is cold.</div>
@@ -44,8 +45,7 @@ at a distance $y$ from the original surface.
 <Analogy title="A grass fire spreading from a burning outline">
   Light the edge of a field along an irregular line. With no wind, the fire front moves into the grass at the same speed
   everywhere. Bumps that point into the grass become smooth arcs. Narrow areas of grass between two fronts burn from
-  the two sides and disappear first. If you draw the front each minute, you get contour lines. The burn-back map in the
-  simulator below uses these contours for its colours.
+  the two sides and disappear first. If you draw the front each minute, you get contour lines. The burn-back simulator on this page (ADVANCED) colours its map with these contours.
 </Analogy>
 
 This has two direct results:
@@ -131,6 +131,8 @@ $$
 This is true for all grain shapes. The geometry changes *when* the motor gives the impulse, not how much impulse it
 gives.
 
+<Adv label="Burn-back simulator and worked example">
+
 ### Simulator
 
 The simulator finds the burn-back. For each point in the cross-section, it calculates the distance to the original
@@ -176,6 +178,8 @@ The tube preset of the simulator gives these numbers within approximately 1%. Th
   **deformation** under pressure, which changes the port. Production ballistics use full internal-ballistics codes,
   calibrated with motor firings.
 </Aside>
+
+</Adv>
 
 ## Part 2: Structural integrity
 
@@ -273,15 +277,15 @@ $$
 $$
 
 These two formulas are for an isotropic metal case. A filament-wound case does not have one modulus and one Poisson's
-ratio for the hoop and axial directions, so do not use them for it. For a wound case, the calculator takes the hoop and
-axial strains of the case at MEOP as inputs. Get them from the [Composite cases](../composite-cases/#calculator)
-calculator. In netting, the two strains are equal.
+ratio for the hoop and axial directions, so do not use them for it. For a wound case, use the hoop and axial strains of the case at MEOP in the bore strain formula. Get them from the [Composite cases](../composite-cases/#calculator) calculator. In netting, the two strains are equal.
 
 This connects the grain directly to [case sizing](../case-sizing/). A lighter case with more stress stretches more, and
 the bore of the grain gets more strain. The worst case is usually a **cold firing**, where the cool-down strain is
 already present when ignition adds its share.
 
 <BoreCrack />
+
+<Adv label="Calculator and worked example: bore strain">
 
 ### Calculator
 
@@ -312,13 +316,13 @@ Now set the **concentration factor to 2.5**. This is approximately the effect of
 becomes 40%, and the margin becomes negative. The same grain passes with a circular bore and fails with a star. This is
 why star points get large fillet radii and their own detailed analysis.
 
+</Adv>
+
 ### Design levers
 
 - **Larger bore / smaller web.** This has the largest effect, because the strain changes as $m^2$. It decreases the
   propellant loading.
-- **Stiffer or thicker case.** This decreases the ignition strain directly. Composite cases are light, but they stretch
-  more: this example grain fails in a carbon case of the same duty (see
-  [Composite cases](../composite-cases/#worked-example)).
+- **Stiffer or thicker case.** This decreases the ignition strain directly. Composite cases are light, but they stretch more. A grain that passes in a steel case can fail in a carbon case of the same duty (see [Composite cases](../composite-cases/#worked-example)).
 - **Increase the minimum firing temperature.** Each degree removed from $\Delta T$ removes strain. Usually this needs
   an agreement at system level.
 - **Decrease the stress-free temperature.** A cooler cure, or a cure under pressure, decreases the cool-down
@@ -340,12 +344,13 @@ why star points get large fillet radii and their own detailed analysis.
 
 - **Ends and terminations.** Bond stresses at the grain ends can be several times the values above
   ([Bondlines](../bondlines/#the-end-of-the-grain)).
-- **Non-circular ports.** Star points, slot tips and fin roots need FEA. The concentration factor here is only an
-  estimate.
+- **Non-circular ports.** Star points, slot tips and fin roots need FEA. A strain concentration factor on the circular-bore result is only an estimate.
 - **Dewetting.** At high strains, the binder separates from the solid particles and voids open. The material is then
   not incompressible, and its response changes.
 - **Cumulative damage.** Each thermal cycle uses some capability. Programmes monitor this with cumulative damage models
   and with surveillance tests of aged motors ([Thermal cycles & damage](../../verify/thermal-cycles/)).
+
+<Adv label="Corrections from REF·DB v1">
 
 ### Differences from REF·DB v1
 
@@ -358,6 +363,8 @@ why star points get large fillet radii and their own detailed analysis.
   grain, the bore strain is kinematically imposed. Thus relaxation decreases the stress but not the strain. The page now
   applies relaxation only where it is correct: to the bond stress, through the relaxed modulus.
 </Aside>
+
+</Adv>
 
 ## On the drawing
 

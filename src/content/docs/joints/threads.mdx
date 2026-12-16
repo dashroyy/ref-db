@@ -13,6 +13,7 @@ import ThreadCalc from '../../../components/ThreadCalc.astro';
 import ThreadLimitsCalc from '../../../components/ThreadLimitsCalc.astro';
 import PipeThreadCalc from '../../../components/PipeThreadCalc.astro';
 import RolledThread from '../../../components/RolledThread.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Engage sufficient thread so that the bolt breaks before the threads strip: the height of a nut in steel, approximately 1.5–2 d in aluminium, or an insert.</div>
@@ -70,6 +71,8 @@ case letters:
 The plating must fit in that allowance. A coating of thickness $c$ on the 60° flanks increases the pitch diameter by
 $4c$. Thus a plated thread made to "h", with no allowance, does not go into its nut.
 
+<Adv label="Limits of size and pipe threads, with calculators">
+
 ## Limits of size
 
 Every tool on this site that takes a thread reads it from one **thread library**: 54 ISO metric coarse and fine sizes
@@ -115,6 +118,8 @@ programme meets most:
   pitches above ¼ in.
 
 <PipeThreadCalc />
+
+</Adv>
 
 ## Rolled or cut
 
@@ -216,6 +221,8 @@ load moves to the adjacent bolts, and it is easy to repair.
 - **Prevailing torque,** if the internal thread has a locking feature. See
   [Locking & retention](../locking-and-retention/).
 
+<Adv label="Calculator and worked example: the bracket screws">
+
 ## Calculator
 
 <ThreadCalc />
@@ -246,10 +253,11 @@ from 1.32 to **0.98**, and the threads strip just before the bolt breaks. Equal 
 this joint, specify 12 mm (2 d) of full thread, or an insert. The bolt's breaking load stays at basic size here, because
 the strongest bolt is the conservative case for "the bolt breaks first".
 
+</Adv>
+
 ## Where this stops
 
-- **Basic-size areas are an upper limit.** For a design value, select the tolerance classes: the tool then uses the
-  minimum-material diameters from the thread library. The full method of VDI 2230 adds nut dilation and thread
+- **Basic-size areas are an upper limit.** For a design value, use the minimum-material diameters of the tolerance classes. The calculator on this page uses them when you select the classes. The full method of VDI 2230 adds nut dilation and thread
   bending.
 - **Static strength only.** The root of the first engaged thread controls thread fatigue. See rolled threads, MJ/UNJ
   roots and the [fatigue](../../fundamentals/fatigue/) method.

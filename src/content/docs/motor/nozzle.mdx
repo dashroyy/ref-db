@@ -11,6 +11,7 @@ import NozzleSection from '../../../components/NozzleSection.astro';
 import NozzleCalc from '../../../components/NozzleCalc.astro';
 import NozzlePlume from '../../../components/NozzlePlume.astro';
 import ThroatShock from '../../../components/ThroatShock.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>The throat sets the chamber pressure, the exit cone turns that pressure into speed, and every part must keep its shape in the hottest and fastest gas in the motor for the whole burn.</div>
@@ -85,8 +86,7 @@ are shorter for the same loss.
 
 These are ideal values. A real nozzle delivers a few per cent less: the particles lag the gas (a two-phase flow loss
 that is largest in small nozzles), the boundary layer is slow, the throat erodes, and the shape is not ideal. The other
-pages of this site use a delivered $C_F$ of 1.5 for the 300 mm motor. That is 0.93 of the ideal value that the worked
-example below finds.
+pages of this site use a delivered $C_F$ of 1.5 for the 300 mm motor. That is 0.93 of the ideal sea-level value of 1.605 for this nozzle.
 
 ### Flow separation
 
@@ -101,7 +101,7 @@ actuators. This happens:
 - for the whole burn when an **altitude nozzle is tested at sea level**. Such nozzles are tested with a shorter test
   cone, or in a vacuum facility.
 
-The calculator gives the chamber pressure below which the flow separates.
+The calculator (ADVANCED) gives the chamber pressure below which the flow separates.
 
 <NozzlePlume />
 
@@ -130,6 +130,8 @@ Two more mechanisms remove material from a carbon throat. **Chemical erosion:** 
 mechanism for graphite and carbon-carbon throats. **Mechanical erosion:** the particles in the flow strike the
 entrance and the throat. Submerged nozzles also collect molten slag in the cavity around the entrance.
 
+<Adv label="Throat erosion through the burn">
+
 ## Throat erosion
 
 As the throat erodes, its area increases. With a neutral grain (a constant burning area), the pressure falls as
@@ -155,6 +157,8 @@ where $t_{b0}$ is the burn time without erosion. The results are not obvious:
 MEOP is usually set near ignition, before the throat erodes, so erosion does not increase it. But a throat that
 erodes less than predicted gives a pressure higher than predicted at the end of the burn. Measure the throat before
 and after each development firing, and get the rate at the hot and the cold firing temperatures.
+
+</Adv>
 
 ## Materials for each zone
 
@@ -202,6 +206,8 @@ $$
 
 Thermal loads, the side loads of separation, steering loads on a movable nozzle and vibration come on top of these.
 
+<Adv label="Calculator and worked example: the 300 mm nozzle">
+
 ## Calculator
 
 <NozzleCalc />
@@ -247,10 +253,12 @@ at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP)
   joint for the test.
 </Aside>
 
+</Adv>
+
 ## Where this stops
 
 <Aside type="caution" title="One-dimensional flow, one γ">
-  The calculator treats the exhaust as an ideal gas with one effective γ, in one-dimensional flow. It is for
+  The formulas and the calculator on this page treat the exhaust as an ideal gas with one effective γ, in one-dimensional flow. It is for
   preliminary sizing and for understanding the trends.
 </Aside>
 

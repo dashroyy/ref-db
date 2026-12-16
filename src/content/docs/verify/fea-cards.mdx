@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import CardTraps from '../../../components/CardTraps.astro';
 import CardCalc from '../../../components/CardCalc.astro';
 import NeckingStress from '../../../components/NeckingStress.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>A material card is an engineering input, like a drawing. An incorrect card runs, converges and gives smooth contours. Check it before you trust its results.</div>
@@ -177,6 +178,8 @@ Put the source, its basis, the temperature and the material condition on the car
 8. **Traceability.** Record the source, basis, temperature, condition, revision and owner. A card is a controlled
    input, like a drawing.
 
+<Adv label="Calculator, adding a material and worked example">
+
 ## Calculator
 
 The first tab writes a card for any material in the site's material library. Select the material, the solver and the
@@ -251,12 +254,14 @@ constants and the expansion coefficients are illustrative.
    secant value, the closure grows **5.5% too much**. If the tables of the card stopped at 100 °C, the solver would use
    the stiffness, strength and expansion at 100 °C for all temperatures up to 150 °C.
 
+</Adv>
+
 ## Where this stops
 
 - **Cards, not data.** All the numbers on this page are examples. Design values come from your sources and tests.
 - **Simple forms.** The plasticity here is isotropic hardening from a monotonic curve. Cyclic loads, kinematic
   hardening, rate dependence of metals, damage and failure need more.
-- **Linear expansion data.** Real coefficients are curves. The calculator uses a straight line between two points.
+- **Linear expansion data.** Real coefficients are curves. The calculator (ADVANCED) uses a straight line between two points.
 - **Composites** need failure criteria, through-thickness data and process data that the elastic card does not have.
 
 ## On the drawing

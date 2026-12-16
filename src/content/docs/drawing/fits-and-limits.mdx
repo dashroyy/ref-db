@@ -11,6 +11,7 @@ import FitZones from '../../../components/FitZones.astro';
 import FitsCalc from '../../../components/FitsCalc.astro';
 import GeneralTolCalc from '../../../components/GeneralTolCalc.astro';
 import ShrinkWindow from '../../../components/ShrinkWindow.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>A fit is the clearance or interference between two toleranced parts. ISO 286 gives each part a letter for position and a grade for width. Together they decide if the parts slide, locate or grip, at all the temperatures that they will see.</div>
@@ -117,6 +118,8 @@ $$
   $\Delta T = (\delta_{max} + c_{assembly})/(\alpha\,d)$, so that it slides on. It grips as soon as the gap closes,
   which is long before the temperatures become equal.
 
+<Adv label="Shrink-fit timing, calculator and worked example">
+
 ### A shrink fit needs time
 
 With $c_{assembly} = 0$ the formula gives the temperature at which the part only just slides on. Through the thin air
@@ -159,6 +162,8 @@ The starting values of the calculator are the first and the last of these fits.
    Ra 1.6 µm, for this example only), the DIN 7190-1 smoothing loss is 10 µm. At +60 °C the range then becomes −0.030
    to +0.054 mm ([Surface finish](../surface-finish/#bearing-seats-and-fits)).
 
+</Adv>
+
 ## General tolerances (ISO 2768)
 
 Most dimensions on a drawing have no tolerance next to them. A general tolerance in the title block applies to these
@@ -174,10 +179,14 @@ classes: H, K and L. The note "ISO 2768-mK" applies class m of part 1 and class 
   classes. Many drawings still use ISO 2768, so check which standard your programme uses.
 - **It is not a reason to stop tolerancing.** Give each functional dimension its own tolerance. Make sure that the shop
   can hold the general class on all the other dimensions, because each one is a requirement.
-- **Compare it with a fit.** The calculator shows the ISO 286 grade that the linear band is nearest to. Class m at
+- **Compare it with a fit.** A general tolerance is much wider than a fit. Class m at
   150 mm is ±0.5, a 1.0 mm band, which is IT14. A fit at IT7 needs its own tolerance.
 
+<Adv label="Calculator: general tolerances to ISO 2768">
+
 <GeneralTolCalc />
+
+</Adv>
 
 ## Where this stops
 
@@ -185,8 +194,8 @@ classes: H, K and L. The note "ISO 2768-mK" applies class m of part 1 and class 
   and J holes are in the standard.
 - **Uniform temperature.** Firing transients heat parts unevenly. Get the temperatures from
   [Transient thermal](../../motor/transient-thermal/).
-- **Elastic interference fits,** with no centrifugal loosening and no creep. The calculator subtracts the smoothing
-  loss of the surfaces only when you enter the Rz of the two parts.
+- **Elastic interference fits,** with no centrifugal loosening and no creep. The smoothing loss of the surfaces
+  decreases the interference. The calculator (ADVANCED) subtracts it only when you enter the Rz of the two parts.
 - **Form is separate.** Under ISO 8015, a size tolerance does not control form. Apply the envelope requirement Ⓔ to
   fitting features, or use the ASME Rule #1 ([GD&T](../gdt/#size-and-form)).
 

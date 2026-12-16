@@ -12,6 +12,7 @@ import LeakPort from '../../../components/LeakPort.astro';
 import LeakCalc from '../../../components/LeakCalc.astro';
 import LeakDecay from '../../../components/LeakDecay.astro';
 import WetPath from '../../../components/WetPath.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Every seal leaks at some rate. The requirement is a number with its gas and conditions, and the test must be able to see that number through the effect of temperature.</div>
@@ -104,6 +105,8 @@ than the leak. Thus:
 
 <LeakDecay />
 
+<Adv label="Helium tracer methods and test rate to service rate">
+
 ## Helium tracer methods
 
 Helium is used because it is inert, light (it goes through small paths), and rare in air (approximately 5 ppm), so a
@@ -142,6 +145,8 @@ Two results for the design:
 - **Pressure-energised seals close as the pressure increases.** An O-ring at MEOP usually leaks less than the viscous
   estimate. A crack or a porous weld does not close.
 
+</Adv>
+
 ## Leak testing motor hardware
 
 <LeakPort />
@@ -165,6 +170,8 @@ Two results for the design:
   after each reassembly. A seal that passes once can be disturbed.
 - **A through crack is a leak.** Where the case can leak before it breaks, a leak test finds a crack that grew through
   the wall ([Leak before break](../../verify/leak-before-break/)).
+
+<Adv label="Water in a leak path, calculator and worked example">
 
 <WetPath />
 
@@ -201,14 +208,15 @@ Push **Load worked example** in the calculator to load these inputs.
    $1.7 \times 10^{-3}$ std cm³/s, or 1 cm³ at 1 bar every 9 minutes. The O-ring is pressure-energised, so the real
    service leak is less; a crack would not be.
 
+</Adv>
+
 ## Where this stops
 
 - **Ideal gas at constant volume** for pressure decay. The volume changes a little with pressure, and the gas
   temperature is not uniform. Calibrate the test with a reference leak in the test volume.
 - **One round capillary** for the conversion. Real leak paths are slots, porosity and cracks, often in the transitional
   regime. The conversion gives limits, not a value.
-- **No permeation** through elastomers, and no outgassing. Liquid in a leak path is shown only in the animation, for one
-  round path filled with pure water at 20 °C. The contact angle, its hysteresis and the shape of a real path are not
+- **No permeation** through elastomers, and no outgassing. Liquid in a leak path is shown only in the animation in the ADVANCED part of this page. The animation is for one round path filled with pure water at 20 °C. The contact angle, its hysteresis and the shape of a real path are not
   known. The drying times are estimates.
 - **No hot gas.** The leak of hot combustion gas through a seal is an erosion problem first: keep the gas away from the
   seal ([Sealing strategy](../../seals/sealing-strategy/)).

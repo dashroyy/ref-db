@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import MotorCutaway from '../../../components/MotorCutaway.astro';
 import PressureEquilibrium from '../../../components/PressureEquilibrium.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>A solid motor is a pressure vessel full of fuel, with one carefully sized hole in it.</div>
@@ -80,10 +81,14 @@ design parameter.
   still becomes stable. If the tap won ($n \geq 1$), the bath would overflow, for any size of plug hole.
 </Analogy>
 
+<Adv label="Interactive tool: the chamber pressure balance">
+
 Try it. The orange curve is the gas made, and the blue line is the gas that goes out. The operating pressure is where
 they cross.
 
 <PressureEquilibrium />
+
+</Adv>
 
 ## The consequence for hardware: small changes are amplified
 

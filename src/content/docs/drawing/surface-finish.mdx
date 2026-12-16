@@ -12,6 +12,7 @@ import SurfaceSymbol from '../../../components/SurfaceSymbol.astro';
 import SurfaceCalc from '../../../components/SurfaceCalc.astro';
 import SealLay from '../../../components/SealLay.astro';
 import GrindBurn from '../../../components/GrindBurn.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>Specify the finish that the function needs, with a parameter that describes that function. Then make sure that the drawing tells the inspector how to measure it and how to accept it.</div>
@@ -77,6 +78,8 @@ $$
 
 Tool wear, vibration and built-up edge make the real surface rougher, usually by 1.5 to 3 times at fine feeds.
 
+<Adv label="Equivalent values on older drawings">
+
 ### Equivalent values on older drawings
 
 Older drawings and other countries use other names for the same Ra. CLA (centre-line average, UK) and AA (arithmetic
@@ -97,6 +100,8 @@ is approximately 1.1 to 1.25 × Ra. Rz cannot be converted exactly: approximatel
 | 12.5 | 500 | N10 | 50–80 | Rough machining, forging |
 | 25 | 1000 | N11 | 100–150 | Sand casting, saw cut |
 | 50 | 2000 | N12 | 200–300 | Rough sand casting, flame cut |
+
+</Adv>
 
 ## Measuring it
 
@@ -154,6 +159,8 @@ almost no effect on an average. Specify the lay, specify "no radial scratches", 
 
 <SealLay />
 
+<Adv label="Fits, fatigue-critical fillets and bonded surfaces">
+
 ### Bearing seats and fits
 
 On a fit, the measured size includes the peaks. When the parts are assembled, the peaks flatten. DIN 7190-1 estimates
@@ -195,9 +202,11 @@ blasting gives Ra of approximately 1.6 to 6.3 µm. The Ra alone does not make a 
 controls the media, the pressure, the cleaning, and the maximum time between preparation and bonding. Measure blasted
 surfaces with a 2.5 mm cutoff, because their Ra is usually above 2 µm.
 
+</Adv>
+
 ## What each process can give
 
-The calculator plots these ranges. The usual range is what a shop gives without special effort. The best values need
+The table gives two values for each process. The usual range is what a shop gives without special effort. The best values need
 sharp tools, fine feeds, rigid setups and more time.
 
 | Process | Usual Ra (µm) | Best Ra (µm) |
@@ -234,6 +243,8 @@ that need it, and use the general default for all other surfaces.
 - **Standards.** ISO 21920-1 (which replaced ISO 1302) or ASME Y14.36 for the symbol. ISO 21920-2 and -3 (which
   replaced ISO 4287 and ISO 4288) or ASME B46.1 for the parameters and the measurement. The drawing must tell which
   standard applies.
+
+<Adv label="Calculator and worked example: the 300 mm motor">
 
 ## Calculator
 
@@ -276,9 +287,11 @@ example only**. Push **Load worked example** to apply it.
    6.3 µm. Measure it with a 2.5 mm cutoff. The drawing refers to the process specification. The Ra is a check, not the
    requirement.
 
+</Adv>
+
 ## Where this stops
 
-- **Simulated profiles.** The calculator makes typical profiles for each process. Real surfaces depend on the tool,
+- **Typical profiles.** The calculator (ADVANCED) makes a typical profile for each process. Real surfaces depend on the tool,
   the machine and the material. Use measured values for acceptance.
 - **Profile parameters only.** Areal parameters (ISO 25178) and the functional parameters of ISO 13565-2 (Rk, Rpk,
   Rvk) describe some surfaces better, especially plateau-honed and run-in surfaces.

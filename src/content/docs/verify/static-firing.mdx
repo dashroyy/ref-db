@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import TestStandFigure from '../../../components/TestStandFigure.astro';
 import FiringCalc from '../../../components/FiringCalc.astro';
 import StandReading from '../../../components/StandReading.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>A static firing records pressure and thrust against time; the data reduction turns the two traces into the burn rate, c*, C<sub>F</sub> and specific impulse that the predictions must match.</div>
@@ -68,8 +69,7 @@ standard definitions (NASA SP-8039; Sutton) are:
 - **Burn time,** from the first 10% point to web burnout. The propellant after web burnout is the sliver.
 - **Total impulse,** the integral of the thrust over the whole trace: $I_t = \int F\,dt$.
 
-The tangent-bisector point depends on how the trace is drawn. The calculator builds it with time scaled by the action
-time and pressure by its maximum, so that the result does not depend on the units. Whatever method you use, state it,
+The tangent-bisector point depends on how the trace is drawn. The firing calculator (ADVANCED) builds it with time scaled by the action time and pressure scaled by its maximum. Thus the result does not depend on the units. Whatever method you use, state it,
 and use the same one for every firing.
 
 ## From traces to performance
@@ -129,6 +129,8 @@ $$
 - **Sample fast and filter late.** Record the pressure and the thrust fast enough to see the ignition transient and the
   ringing of the stand: kilohertz, with an anti-aliasing filter below half the sample rate. Filter only copies of the
   data for averages, and keep the raw records.
+
+<Adv label="Uncertainty, calculator and a worked firing">
 
 ## Uncertainty
 
@@ -190,6 +192,8 @@ $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples
   good as the throat area history, and the burn rate is as good as the definition of burn time. A reduction that gets
   back the values that made a synthetic firing is a good test of a data-reduction program before it meets real data.
 </Aside>
+
+</Adv>
 
 ## Where this stops
 

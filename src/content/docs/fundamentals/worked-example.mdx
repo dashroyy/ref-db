@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import ChainMatrix from '../../../components/ChainMatrix.astro';
 import ChainCalc from '../../../components/ChainCalc.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>The answer of one step is an input of the next. A design is the chain, not the separate steps.</div>
@@ -51,8 +52,7 @@ the tool of its zone. When you change one input, every answer that depends on it
 | Other mass | Nozzle 6 kg, other hardware 4 kg, payload 50 kg |
 | Life | One proof test, four leak checks, one firing |
 
-These are the values of the worked examples on the other pages. The factors are given in the
-[worked example](#worked-example-the-300-mm-motor-end-to-end) below. They are for that example only.
+These are the values of the worked examples on the other pages. The factors are in the [worked example](#worked-example-the-300-mm-motor-end-to-end), which ADVANCED shows. They are for that example only.
 
 ## How the steps connect
 
@@ -68,6 +68,8 @@ diamond above the diagonal is a loop: a result that can send the design back to 
   fails at the end of its life changes the bore or the firing range.
 - **The factors come in at the steps.** The proof and burst factors set the wall, so every step after the wall waits
   for them. When you enter your programme's factors, the chain fills in.
+
+<Adv label="Calculator and the full worked example">
 
 ## Calculator
 
@@ -135,6 +137,8 @@ those pages in the third figure.
     the proof test, the NDT, the leak test, the insulation, a caution against a vacuum in the empty case, and the
     closure torque. Push **Copy drawing notes**. ([Drawing frame & notes](../../drawing/drawing-frame/))
 
+</Adv>
+
 ### What the example shows
 
 - **The lowest margin is not in the load case that sized the wall.** The wall was sized for pressure from inside. Its
@@ -146,6 +150,8 @@ those pages in the third figure.
   approximately 30 m/s.
 - **Margins decrease with age.** The grain has a margin of +0.64 when it is new and +0.23 at the end of its life. The
   aged margin is the one that must pass.
+
+<Adv label="Alloy comparison: what each case alloy costs">
 
 ## Change the alloy
 
@@ -168,6 +174,8 @@ Open **Compare case alloys** with the example factors. Each alloy gets its own w
 
 No alloy is the best at every step. The comparison shows what each choice costs.
 
+</Adv>
+
 ## Where this stops
 
 - **Each step has the limits of its zone.** The case is a membrane, the grain is a long cylinder, the insulation model
@@ -188,7 +196,7 @@ No alloy is the best at every step. The comparison shows what each choice costs.
   the proof factor, and the NDT sensitivity from the critical flaw. Keep this trace in the stress report, so that the
   effect of a change can be followed.
 - **When an input changes, run the chain again.** A new MEOP or a new alloy changes the wall, and then the notes.
-- **Copy the notes from the calculator** and fill in the square brackets from the documents of your programme.
+- **Copy the notes from the calculator** (turn on ADVANCED to show it) and fill in the square brackets from the documents of your programme.
 
 ## References and further reading
 

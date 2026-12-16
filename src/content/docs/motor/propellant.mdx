@@ -11,6 +11,7 @@ import MeopBuildUp from '../../../components/MeopBuildUp.astro';
 import MasterCurve from '../../../components/MasterCurve.astro';
 import DbFamily from '../../../components/DbFamily.astro';
 import HotColdMotors from '../../../components/HotColdMotors.astro';
+import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
   <div><b>In one line</b>You do not select the propellant, but you must use its numbers. All of these numbers change with temperature.</div>
@@ -101,6 +102,8 @@ MEOP is the nominal pressure taken to the worst firing condition of the motor, p
   operating temperature range increases later in the programme, MEOP also increases, and so does the case wall.
 </Aside>
 
+<Adv label="Calculator and worked example: building MEOP">
+
 ### Calculator
 
 <MeopBuildUp />
@@ -128,6 +131,8 @@ throat area ±1%. These are the starting values of the calculator.
 The difference between nominal and MEOP is 1.22 MPa. Of this, the hot day gives 0.73 MPa (60%). Usually, temperature
 is the largest single term, not manufacturing.
 
+</Adv>
+
 ## Part 2: Mechanical properties
 
 ### Stiffness depends on the clock and the thermometer
@@ -151,6 +156,8 @@ A load applied for a time $t$ at a temperature $T$ has the same effect as a load
 at $T_s$. Read the stiffness for that $\xi$ from the **master curve** of the propellant. This is its relaxation modulus,
 measured over many decades of time and shifted to one temperature.
 
+<Adv label="Explorer: stiffness against time and temperature">
+
 ### Explorer
 
 <MasterCurve />
@@ -172,6 +179,8 @@ There are three results for hardware:
    [grain page](../propellant-grain/) does this.
 2. **The bond stress at a cold ignition is high,** because the grain is stiff at the time when the case stretches.
 3. **Measure the capability at the rate and temperature of each load case.** There is no single strength.
+
+</Adv>
 
 ### Strength and strain capability
 
@@ -221,6 +230,8 @@ different between families.
 | Composite-modified double-base (CMDB) | Filled; partly similar to a composite | Moderate | Higher $I_{sp}$ than DB; smoky when metallised | The mechanisms of the two families; filler debonding | The compatibility rules of the two families |
 | AP composite | Highly filled rubber, viscoelastic | Wide | High $I_{sp}$; visible exhaust when metallised | Binder hardening; migration; bondline ageing; moisture | Bondline integrity; humidity control |
 | AN composite | Filled rubber | Limited by oxidiser phase changes during cycling | Lower $I_{sp}$; low signature, no chlorine | Moisture; phase changes | Moisture ingress and corrosion |
+
+<Adv label="Double-base propellants: forms, properties and ageing">
 
 ## Double-base propellants: forms and properties
 
@@ -296,6 +307,8 @@ that runs at the edge of its plateau can move off it on a hot day.
 
 The compositions, the manufacture, the burn-rate tailoring and the hazard classification of these propellants are the
 responsibility of your energetics specialists and their safety authority.
+
+</Adv>
 
 ## What may touch it: materials compatibility
 
