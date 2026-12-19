@@ -55,6 +55,12 @@ import { CHILL, chill, chlC, chlKb, chlKm, chlK, chlF, chlCross, chlSpring, chlS
 import { SWEAT, sweat, swModel, swRun, swAt, swCross, swDew, swTau, swBareTime, swVap } from '../src/lib/explainers.ts';
 import { CURE, cure, cureX, cureYp, cureYt, cureAt, cureNm } from '../src/lib/explainers.ts';
 import { MELT, melt, mltA, mltY, mltSw, mltRatio, mltXs, mltXc } from '../src/lib/explainers.ts';
+import { BLIS, blister, blK, blGas, blDp, blCrit, blDpc, blX, blY, blDome, blShape, blShapeMean, blKeepP, blFit, blPsat, blWet, blKept, blClosedGap } from '../src/lib/explainers.ts';
+import { WEDGE, wedge, wgG, wgStop } from '../src/lib/explainers.ts';
+import { caseHeating as blCaseHeating, atmosphere as blAtmosphere } from '../src/lib/aeroheating.ts';
+import { DEFAULTS as blDefaults } from '../src/lib/materials.ts';
+import { CHAT, chatter, chLim, chT, chRuns, chRatio, chOut, chArc, chWallDeg, chZero, chCornerRatio, chFrame } from '../src/lib/explainers.ts';
+import { beam } from '../src/lib/handcalc.ts';
 import { contraction as cryoContraction, balancingSpacer as cryoSpacer, preloadShift as cryoShift } from '../src/lib/cryogenic.ts';
 import { THREADS as boltThreads, boltStiffness as boltKb, memberStiffness as boltKm } from '../src/lib/bolts.ts';
 import { MATERIALS as matList } from '../src/lib/materials.ts';
@@ -148,6 +154,9 @@ const MS = {
   sweat: SWEAT.ms,
   cure: CURE.ms,
   melt: MELT.ms,
+  blister: BLIS.ms,
+  wedge: WEDGE.ms,
+  chatter: CHAT.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -232,6 +241,9 @@ const FILES = {
   sweat: 'ColdSweat',
   cure: 'ThreadCure',
   melt: 'MeltVolume',
+  blister: 'GasBlister',
+  wedge: 'WedgeTest',
+  chatter: 'ToothWave',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -2604,4 +2616,549 @@ test('cold motor, thread cure and melt: the drawing does not jump where a step s
       assert.deepEqual(strip(fn(b)), strip(fn(a)), fn.name + ' ' + JSON.stringify(b));
     }
   }
+});
+
+test('blister: the copied temperatures and pressures match aeroheating.ts on the worked example', () => {
+  assert.ok(Math.abs(blAtmosphere(6).p / 1000 - BLIS.burn.pa) < 0.001);
+  assert.ok(Math.abs(blAtmosphere(12).p / 1000 - BLIS.coast.pa) < 0.001);
+  assert.ok(Math.abs(blAtmosphere(0).p / 1000 - BLIS.pS) < 0.001);
+  const m = (key: string) => matList.find((x: any) => x.key === key) as any;
+  const cf = m(blDefaults.cfrpCase);
+  const ck = m('cork-phenolic-norcoat-type');
+  const flight = [{ duration: 9, mach: 2.5, hKm: 6 }, { duration: 20, mach: 3, hKm: 12 }];
+  const wall = { mat: { k: cf.kz, rho: cf.rho, cp: cf.cp }, thickness: 1.196e-3 };
+  const tl = 0.002;
+  const tps = { mat: { k: ck.k, rho: ck.rho, cp: 1700 }, thickness: tl };
+  const r: any = blCaseHeating({ phases: flight, x: 1.5, laminar: false, wall, tps, t0: 20, limit: 120 });
+  const at = (ts: number) => r.caseHot[r.t.findIndex((v: number) => v >= ts - 1e-9)];
+  assert.ok(Math.abs(at(9) - BLIS.burn.t) < 0.01, `${at(9)}`);
+  assert.ok(Math.abs(at(29) - BLIS.coast.t) < 0.01, `${at(29)}`);
+  // the harmonic mean (in K) of the layer profile at the end of the flight, in °C
+  const harmonic = (run: any) => {
+    const pEnd = run.r.profiles.find((q: any) => q.label === 'end');
+    assert.ok(Math.abs(pEnd.t - 29) < 1e-6);
+    const s = pEnd.s.filter((x: number) => x < tl);
+    let w = 0, inv = 0;
+    for (let i = 0; i < s.length; i++) {
+      const a = i === 0 ? 0 : (s[i - 1] + s[i]) / 2, b = i === s.length - 1 ? tl : (s[i] + s[i + 1]) / 2;
+      w += b - a;
+      inv += (b - a) / (pEnd.T[i] + 273.15);
+    }
+    return w / inv - 273.15;
+  };
+  // the worst case: pores connected, gas at the harmonic mean of the layer at the end of the coast
+  const harm = harmonic(r);
+  assert.ok(Math.abs(harm - BLIS.worst.t) < 0.1, `harmonic mean ${harm}`);
+  assert.ok(BLIS.worst.t > cf.maxT, 'the connected-pore gas is hotter than the bond limit');
+  // the cold case of the text: the example flight from a -40 °C start, pores at ground pressure at -40 °C: about 7 mm
+  const rc: any = blCaseHeating({ phases: flight, x: 1.5, laminar: false, wall, tps, t0: -40, limit: 120 });
+  const gasCold = (101.325 * (harmonic(rc) + 273.15)) / 233.15;
+  assert.equal(Math.round(blCrit(gasCold)), 7, `cold case ${gasCold} kPa`);
+  // if the layer comes off at any time in the flight, the bare case passes 120 °C within about 2.5 s
+  let slowest = 0;
+  for (let tL = 1; tL <= 28; tL++) {
+    const rest = tL < 9 ? [{ duration: 9 - tL, mach: 2.5, hKm: 6 }, { duration: 20, mach: 3, hKm: 12 }] : [{ duration: 29 - tL, mach: 3, hKm: 12 }];
+    const q: any = blCaseHeating({ phases: rest, x: 1.5, laminar: false, wall, tps: null, t0: at(tL), limit: 120 });
+    assert.ok(q.tCross !== null, `loss at ${tL} s`);
+    slowest = Math.max(slowest, q.tCross);
+  }
+  // the texts give the next half second above the slowest case (2.45 s, for a loss at 9 s)
+  const within = (Math.ceil(slowest * 2 - 1e-9) / 2).toFixed(1);
+  assert.equal(within, '2.5', `slowest ${slowest}`);
+  // the cork surface passes 200 °C within 2 s
+  const t200 = r.t[r.surface.findIndex((v: number) => v >= 200)];
+  assert.ok(t200 > 1 && t200 < 2, `surface at 200 °C at ${t200} s`);
+  // these numbers as the component and the state function write them
+  const one = readFileSync(new URL('../src/components/GasBlister.astro', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  for (const txt of [
+    `From a −40 °C start, with the pores at ground pressure there, it is about ${Math.round(blCrit(gasCold))} mm (computed here)`,
+    `passes 120 °C within about ${within} s (computed here)`,
+    `in the example, 120 °C within ${within} s (computed here).`,
+    `the cork surface of the example passes 200 °C within ${Math.ceil(t200)} s (computed here)`,
+    `a mean of the layer temperatures, ${harm.toFixed(1)} °C at the end of the coast`,
+    `That is ${harm.toFixed(1)} °C at the end of the coast`,
+  ]) assert.ok(one.includes(txt), txt);
+  assert.equal(blister([1, 1, 1, 1]).rd.text, `if the layer comes off: bare case at 120 °C within ${within} s (example)`);
+});
+
+test("blister: Cruse's Table I, the states and the crack order", () => {
+  // the printed products, and the mean and range in kPa√m
+  for (const q of BLIS.t1) assert.ok(Math.abs(q.dp * Math.sqrt(q.a) - q.k) <= 0.11, `${q.a} ${q.dp}`); // D2 is printed 8.7 for 8.8
+  assert.ok(Math.abs(blK.mean - 10.946) < 0.002 && Math.abs(blK.lo - 9.56) < 0.01 && Math.abs(blK.hi - 12.94) < 0.01);
+  assert.ok(Math.abs(blGas(BLIS.coast.t) - 128.18) < 0.01);
+  const dB = blDp(BLIS.burn.pa, BLIS.burn.t), dC = blDp(BLIS.coast.pa, BLIS.coast.t);
+  assert.ok(Math.abs(dB - 59.22) < 0.01 && Math.abs(dC - 108.85) < 0.01);
+  assert.equal(Math.round(blCrit(dB)), 68);
+  assert.equal(Math.round(blCrit(dC)), 20);
+  assert.ok(Math.abs((dC / dB) ** 2 - 3.379) < 0.001, 'the shrink does not depend on K');
+  // the drawn disbonds: 100 mm cracks by burnout and 40 mm by the end of the coast for every K of Table I; 12 mm holds
+  assert.ok(blDpc(100, blK.hi) < dB && blDpc(40, blK.lo) > dB && blDpc(40, blK.hi) < dC && blDpc(12, blK.lo) > dC);
+  const s2 = blister([1, 1, 0, 0]), s3 = blister([1, 1, 1, 0]);
+  assert.deepEqual([0, 1, 2].map((i) => s2[`ck${i}`]['fill-opacity']), [1, 0, 0]);
+  assert.deepEqual([0, 1, 2].map((i) => s3[`ck${i}`]['fill-opacity']), [1, 1, 0]);
+  assert.match(String(blister([1, 0.95, 0, 0]).rd.text), /^end of burn: 47\.2 kPa, 34\.7 °C · Δp 59\.2 kPa · cracks above 68 mm$/);
+  assert.match(String(blister([1, 1, 0.9, 0]).rd.text), /^end of coast: 19\.3 kPa, 97\.7 °C · Δp 108\.9 kPa · cracks above 20 mm$/);
+  assert.match(String(s3.rd.text), /^end of coast, altitude alone: Δp 82\.0 kPa · heat adds 26\.9 kPa$/);
+  // the worst case: a vacuum with the gas of connected pores. Its line is inside the chart, above the 150 tick
+  const dW = blDp(BLIS.worst.pa, BLIS.worst.t);
+  assert.ok(Math.abs(dW - 152.38) < 0.05 && Math.round(blCrit(dW)) === 10);
+  assert.ok(blDpc(12) < dW, 'on the mean line, the 12 mm disbond would crack in the worst case');
+  assert.ok(blY(dW) >= blY(160) && blY(dW) <= blY(150), 'the worst line is inside the chart, above the 150 tick');
+  assert.equal(BLIS.ch.pMax * BLIS.ch.sy, 180);
+  assert.match(String(blister([1, 1, 1, 0.1]).rd.text), /^dashed: vacuum, gas at 167\.7 °C · Δp 152\.4 kPa · cracks above 10 mm$/);
+  assert.ok(blister([1, 1, 1, 0.1]).worst.opacity === 1);
+  assert.match(String(blister([1, 1, 1, 1]).rd.text), /^if the layer comes off: bare case at 120 °C within 2\.5 s \(example\)$/);
+  assert.equal(blister([1, 1, 1, 0.7]).rd.text, 'sealed-edge panel test: as USBI tested MSA-1 · no standard cited');
+  // the gauge and the chart labels name the same state as the readout
+  assert.equal(blister([1, 1, 0, 0]).gauge.text, '47.2 kPa · 34.7 °C');
+  assert.equal(blister([1, 1, 0, 0]).cdT.text, 'critical 68 mm');
+  assert.equal(blister([1, 1, 1, 1]).cdT.text, 'critical 20 mm');
+  assert.equal(blister([1, 1, 1, 1]).dpT.text, 'Δp 108.9 kPa');
+  // the sealed panel never shows a negative lift or pressure difference, and the open panel shows no dome
+  assert.equal(blister([1, 0, 0, 0]).dpT.text, 'Δp 0.0 kPa');
+  assert.equal(blDome(0, 0).fn, blister([1, 0, 0, 0]).fn0.d);
+  // the notes come after the panels have gone, one after the other
+  for (let u = 0; u <= 1.0001; u += 0.01) {
+    const s = blister([1, 1, 1, u]);
+    assert.ok(num(s.pan.opacity) * num(s.nt0.opacity) === 0, `step 4 at ${u}`);
+    for (const i of [1, 2, 3]) assert.ok(num(s[`nt${i}`].opacity) === 0 || num(s[`nt${i - 1}`].opacity) === 1, `note ${i + 1} at ${u}`);
+  }
+});
+
+test('blister: readouts fit, nothing reads -0.0 or NaN, and the labels stay inside the drawing', () => {
+  const ms = BLIS.ms, total = ends(ms)[ms.length - 1];
+  for (let t = 0; t <= total; t += total / 400) {
+    const s = blister(progress(ms, t));
+    const n = String(s.stat.text).length + String(s.rd.text).length;
+    assert.ok(n <= 105, `${n}: ${s.stat.text} | ${s.rd.text}`);
+    for (const [k, a] of Object.entries(s)) for (const v of Object.values(a)) assert.doesNotMatch(String(v), /NaN|Infinity|undefined|-0\.0|−0\.0/, `${k} at ${t}`);
+    // the critical-size label (about 6.7 units a character) ends inside the 860 unit drawing
+    assert.ok(num(s.cdT.x) + 6.7 * String(s.cdT.text).length <= 850, `${s.cdT.text} at x ${s.cdT.x}`);
+    assert.ok(num(s.dpL.y1) <= BLIS.ch.y0 && num(s.dpL.y1) >= blY(BLIS.ch.pMax));
+  }
+});
+
+test('blister: the drawing does not jump where a step starts', () => {
+  const e = 1e-9;
+  const strip = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'stat' && k !== 'rd'));
+  for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]], [[1, 1, 1, 0], [1, 1, 1, e]]]) {
+    assert.deepEqual(strip(blister(b)), strip(blister(a)), JSON.stringify(b));
+  }
+});
+
+test('external heating page: the gas animation, its texts and its sources', () => {
+  const page = readFileSync(new URL('../src/content/docs/motor/external-heating.mdx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(page, /\n### When the finish seals gas into the layer\n/);
+  assert.match(page, /\n<GasBlister \/>\n/);
+  assert.ok(page.includes('(#when-the-finish-seals-gas-into-the-layer)'), 'the bond bullet links to the animation');
+  assert.ok(!page.includes('A disbond lets the hot surface reach the case.'));
+  for (const ref of ['NASA CR-192522 (1993)', 'https://ntrs.nasa.gov/citations/19930011723', 'HAER No. TX-116', '[ ] mm across']) assert.ok(page.includes(ref), ref);
+  // the numbers written in the component are the numbers of the model
+  const src = readFileSync(new URL('../src/components/GasBlister.astro', import.meta.url), 'utf8');
+  const f = (x: number) => x.toFixed(1);
+  const dB = blDp(BLIS.burn.pa, BLIS.burn.t), dC = blDp(BLIS.coast.pa, BLIS.coast.t), dW = blDp(BLIS.worst.pa, BLIS.worst.t), dA = blDp(BLIS.coast.pa, BLIS.tS);
+  for (const txt of [
+    `${f(BLIS.burn.pa)} kPa, with the gas at the bond temperature, ${f(BLIS.burn.t)} °C. Δp is ${f(dB)} kPa, so disbonds over about ${Math.round(blCrit(dB))} mm across crack (${Math.round(blCrit(dB, blK.lo))} to ${Math.round(blCrit(dB, blK.hi))} mm;`,
+    `the mean of Cruse's Table I, ${f(blK.mean)} kPa√m`,
+    `the air is at ${f(BLIS.coast.pa)} kPa and the bond at ${f(BLIS.coast.t)} °C. The gas is at ${f(blGas(BLIS.coast.t))} kPa, and Δp is ${f(dC)} kPa`,
+    `Disbonds over about ${Math.round(blCrit(dC))} mm across crack (${Math.round(blCrit(dC, blK.lo))} to ${Math.round(blCrit(dC, blK.hi))} mm;`,
+    `The altitude alone gives ${f(dA)} kPa; the heat adds ${f(dC - dA)} kPa`,
+    `${f(BLIS.worst.t)} °C at the end of the coast. In a vacuum, Δp is then ${f(dW)} kPa, and disbonds over about ${Math.round(blCrit(dW))} mm crack (${Math.round(blCrit(dW, blK.lo))} to ${Math.round(blCrit(dW, blK.hi))} mm;`,
+    `the mean of Table I (${f(blK.lo)} to ${f(blK.hi)} kPa√m)`,
+  ]) assert.ok(src.includes(txt), txt);
+  assert.ok(blCrit(dC) / blCrit(dB) < 1 / 3, 'less than a third of the burnout size');
+  assert.doesNotMatch(src, /<p>|—/);
+  // every other number that the texts give and the model can compute
+  const one = src.replace(/\s+/g, ' ');
+  const as = BLIS.t1.map((q) => 50.8 * q.a), ps = BLIS.t1.flatMap((q: any) => [q.lo ?? q.dp, q.hi ?? q.dp]).map((x: number) => x * BLIS.psi);
+  const range = `${Math.round(Math.min(...as))} to ${Math.round(Math.max(...as))} mm`;
+  const c1 = BLIS.t1[1], fit = blFit(), wet = blWet();
+  const kB = blKept(blGas(BLIS.burn.t), BLIS.burn.pa, 10e-6, 40), kC = blKept(blGas(BLIS.coast.t), BLIS.coast.pa, 10e-6, 40);
+  assert.ok(Math.abs(blShapeMean() - 1 / 3) < 1e-6 && Math.abs(blKeepP(3) - 0.5) < 1e-6, 'a lift of three gaps halves the pressure');
+  assert.equal(blShape(0), 1);
+  assert.equal(blShape(1), 0);
+  assert.ok(Math.abs(blPsat(100) - 101.418) < 0.001 && Math.abs(blPsat(20) - 2.3392) < 0.0001, 'IAPWS-IF97 region 4');
+  assert.ok(Math.abs(wet.add - 90.4) < 0.1 && Math.abs(wet.crit - 6.03) < 0.01);
+  assert.ok(Math.abs(fit.n - 0.3166) < 0.0001);
+  const cork: any = matList.find((x: any) => x.key === 'cork-phenolic-norcoat-type');
+  assert.equal(cork.E, 200, 'the modulus of the closed-disbond plate is the library value, in MPa');
+  for (const txt of [
+    `which gives about ${blCrit(blDp(BLIS.coast.pa, BLIS.worst.t)).toFixed(1)} mm (computed here)`,
+    `It is ${f(dB)} kilopascals at the end of the burn and ${f(dC)} at the end of the coast. The critical size moves from about ${Math.round(blCrit(dB))} to ${Math.round(blCrit(dC))} millimetres. A dashed line shows ${f(dA)} kilopascals`,
+    `a vacuum with the pore gas at ${f(BLIS.worst.t)} °C`,
+    `meets the crack line at about ${Math.round(blCrit(dW))} millimetres`,
+    `In Table I, test C1 cracked a ${Math.round(50.8 * c1.a)} mm disbond at ${f(c1.dp * BLIS.psi)} kPa`,
+    `Table I covers ${range} and ${Math.round(Math.min(...ps))} to ${Math.round(Math.max(...ps))} kPa, so ${Math.round(blCrit(dC))} mm is an extrapolation`,
+    `Table I covers ${range}, and the line is dashed outside that range`,
+    `the heat adds ${f(dC - dA)} kPa, a third more`,
+    `A lift of three times the gap halves its pressure (computed here)`,
+    `sealed at ${f(BLIS.pS)} kPa and ${BLIS.tS} °C (assumed)`,
+    `at about the ground pressure, here ${f(BLIS.pS)} kPa and ${BLIS.tS} °C (assumed)`,
+    `raise the end-of-coast gas pressure by about ${Math.round(wet.add / 10) * 10} kPa and give about ${Math.round(wet.crit)} mm (computed here)`,
+    `Δp ∝ a<sup>−${fit.n.toFixed(2)}</sup>. It gives about ${Math.round(fit.crit(dC))} mm at the end of the coast and ${Math.round(fit.crit(dW))} mm in step 4 (computed here)`,
+    `Under ${1000 * 0.002} mm of cork phenolic, a closed 40 mm disbond with a 10 µm gap keeps ${Math.round(100 * kB)} to ${Math.round(100 * kC)}% of Δp`,
+    `A gap of about ${blClosedGap().toFixed(2)} mm could still crack a closed disbond (computed here; clamped plate, E ${cork.E} MPa and ν 0.3 assumed)`,
+    `K = ${f(blK.mean)} kPa√m`,
+    'Historic American Engineering Record, HAER No. TX-116, Part V',
+  ]) assert.ok(one.includes(txt), txt);
+  assert.ok((dC - dA) / dA > 0.3 && (dC - dA) / dA < 0.36, 'the heat adds a third');
+  assert.ok(!one.includes('HAER No. TX-116, NASA') && !one.includes("USBI's practice") && !one.includes('as a bound') && !one.includes('traced the disbonds'));
+  // the labels of the chart at rest: the critical-size label is clear of the marker lines and of the Δp label
+  for (const p of [[1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]]) {
+    const st = blister(p);
+    const x0 = num(st.cdT.x), x1 = x0 + 6.7 * String(st.cdT.text).length, y1 = num(st.cdT.y), y0 = y1 - 10;
+    for (const d of BLIS.d) assert.ok(blX(d) < x0 - 3 || blX(d) > x1 + 3 || blY(blDpc(d)) > y1 + 3, `the ${d} mm marker line crosses "${st.cdT.text}"`);
+    const dpx1 = BLIS.ch.x0 + BLIS.ch.w - 24, dpx0 = dpx1 - 6.7 * String(st.dpT.text).length, dpy1 = num(st.dpT.y);
+    assert.ok(x1 < dpx0 - 3 || y1 < dpy1 - 11, 'the two labels of the level line are apart');
+    assert.ok(y1 <= num(st.dpL.y1) - 5 && y0 > blY(BLIS.ch.pMax), 'the critical-size label is above the level line and inside the chart');
+  }
+  assert.match(src, /<text data-k="dpT" class="halo" x=\{H\.x0 \+ H\.w - 24\}/);
+  // the static labels of parts that come later are in the groups of those parts
+  assert.match(src, /<g data-k="edge"[^>]*>(?:(?!<\/g>\s*<path data-k="vent")[\s\S])*edges sealed<\/text>/);
+  assert.match(src, /<g data-k="ptfe"[^>]*>(?:(?!<!-- the finish)[\s\S])*100 mm/);
+  for (const u of [0.2, 0.5]) assert.equal(blister([u, 0, 0, 0]).secT.opacity, 0);
+  assert.equal(blister([0.8, 0, 0, 0]).secT.opacity, 1);
+});
+
+test('chatter: one mode cuts its own wave; the Schmitz depths; the corner wrap', () => {
+  assert.ok(Math.abs(chLim() - 0.105) < 1e-12, 'eq. 27');
+  assert.ok(Math.abs(chT() - 16.5201) < 1e-4, 'eq. 28, lobe 3');
+  const [lo, hi] = chRuns();
+  assert.equal(lo.per[1].hlo.toFixed(2), '0.62');
+  assert.equal(lo.per[1].hhi.toFixed(2), '1.42');
+  assert.equal(chRatio(lo, 2, 16).toFixed(2), '0.86');
+  assert.equal(chRatio(hi, 2, 10).toFixed(2), '1.15');
+  assert.ok(lo.per.every((q) => q.out === 0));
+  assert.equal(hi.per.findIndex((q) => q.out > 0) + 1, 11);
+  assert.equal((hi.per[15].pp / hi.per[0].pp).toFixed(1), '3.8');
+  assert.equal(10 * Math.round(10 * hi.per[15].out), 40);
+  assert.equal(chOut(hi.per[15].out), 40);
+  // stiffness exponents from the site library
+  const sec = (d: number) => section('round', d, 0)!.I;
+  assert.ok(Math.abs(beam('cant-point', 1, 2, sec(1)).delta / beam('cant-point', 1, 1, sec(1)).delta - 8) < 1e-12);
+  assert.ok(Math.abs(beam('cant-point', 1, 1, sec(0.5)).delta / beam('cant-point', 1, 1, sec(1)).delta - 16) < 1e-12);
+  // the published depths and their ratios
+  assert.deepEqual(CHAT.sz.a, [0.95, 0.78]);
+  assert.equal(Math.round(100 * (CHAT.sz.L[1] / CHAT.sz.L[0] - 1)), 10);
+  assert.equal(Math.round(100 * (1 - CHAT.sz.a[1] / CHAT.sz.a[0])), 18);
+  assert.equal(Math.round(100 * (CHAT.sz.a[0] / CHAT.sz.a[1] - 1)), 22);
+  // the corner (closed forms)
+  assert.ok(Math.abs(chArc(1, -2.6).deg - chWallDeg()) < 0.3 && Math.abs(chWallDeg() - 25.84) < 0.01);
+  assert.ok(Math.abs(chArc(1, 0).deg - (90 + chWallDeg())) < 0.3);
+  assert.ok(Math.abs(chArc(1.04, 0).deg - (90 + (Math.acos(0.94) * 180) / Math.PI)) < 0.3);
+  assert.ok(Math.abs(chArc(1.34, 0.27).deg - 51.64) < 0.3);
+  assert.ok(Math.abs(chArc(1.22, 0).deg - 62) < 0.5);
+  // readouts and labels
+  assert.match(chatter([0.5, 0, 0, 0]).chPass.text, /^pass 1 of 16 done/);
+  assert.match(chatter([0.3, 0, 0, 0]).chPass.text, /^pass 1 of 16 · depth 0\.7 × the limit$/);
+  assert.match(chatter([1, 0, 0, 0]).rd.text, /pass 2 · chip 0\.62 to 1\.42 × feed · wave left 0\.38/);
+  assert.match(chatter([1, 0.44, 0, 0]).rd.text, /0\.7 × limit · pass 16 left 0\.05: 7% of pass 1/);
+  assert.match(chatter([1, 1, 0, 0]).rd.text, /pass 16 left 2\.49: 3\.8 × pass 1 · out about 40%/);
+  assert.match(chatter([1, 1, 0.3, 0]).rd.text, /112\.5 mm: 0\.95 mm at 23,190 rpm/);
+  assert.match(chatter([1, 1, 0.58, 0]).rd.text, /124 mm: 0\.78 mm at 19,310 rpm · \+10% length, −18% depth/);
+  assert.match(chatter([1, 1, 0.7, 0]).rd.text, /1\.22 × the layers/);
+  assert.match(chatter([1, 1, 1, 0]).rd.text, /their 20,000 rpm spindle: predicted best stick-out near 122 mm/);
+  assert.match(chatter([1, 1, 1, 0.1]).rd.text, /^on the wall: 26° of the cutter cuts$/);
+  assert.match(chatter([1, 1, 1, 0.28]).rd.text, /R5 corner: 116°/);
+  assert.match(chatter([1, 1, 1, 0.34]).rd.text, /R5\.2: 110°/);
+  assert.match(chatter([1, 1, 1, 0.5]).rd.text, /R6\.7.*52°/);
+  assert.equal(chatter([1, 1, 1, 1]).rd.text, 'size the common radius for the deepest pocket');
+  // the rests of step 1 and the 1.4 run of step 2 (n = the last pass done)
+  assert.match(String(chatter([0.5, 0, 0, 0]).rd.text), /^pass 1 · chip 0\.57 to 1\.24 × feed · wave left 0\.67$/);
+  const at14 = (n: number) => String(chatter([1, 0.5 + (0.46 * (n + 0.5)) / 16, 0, 0]).rd.text);
+  assert.match(at14(0), /^1\.4 × limit · pass 1 cuts a flat face$/);
+  assert.match(at14(2), /pass 2 left 0\.53 · the knock dies away first$/);
+  assert.match(at14(10), /pass 10 left 1\.64 · × 1\.15 a pass from pass 2$/);
+  assert.match(at14(15), /pass 15 left 2\.48 · out of the cut about 40%$/);
+  assert.deepEqual([11, 12, 13, 14, 15].map((n) => at14(n).match(/about (\d+)%/)?.[1]), ['10', '20', '20', '30', '40']);
+  const at07 = (n: number) => String(chatter([1, (0.42 * (n - 2 + 0.5)) / 14, 0, 0]).rd.text);
+  assert.match(at07(15), /^0\.7 × limit · pass 15 left 0\.06 · × 0\.86 a pass from pass 2$/);
+  // the growth after pass 10 slows and almost stops: the mean ratio on the chart label holds only to pass 10
+  const step = (n: number) => hi.per[n - 1].pp / hi.per[n - 2].pp;
+  assert.ok(step(11) > 1.1 && step(16) < 1.01 && [12, 13, 14, 15, 16].every((n) => step(n) < step(n - 1) + 0.005 && step(n) > 1), 'growth slows');
+  // the numbers that the step texts, the desc, the labels and the caption state
+  const tw = readFileSync(new URL('../src/components/ToothWave.astro', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const mm = (v: number) => String(v);
+  const arc = (Rr: number, s: number) => Math.round(chArc(Rr, s).deg);
+  const [R0, R1, R2] = CHAT.cut.Rr;
+  for (const t of [
+    `the points fall to ${lo.per[15].pp.toFixed(2)}`,
+    `they rise to ${hi.per[15].pp.toFixed(2)}`,
+    `From pass ${hi.per.findIndex((q) => q.out > 0) + 1} the tooth turns orange`,
+    `grows from ${mm(CHAT.sz.L[0])} to ${mm(CHAT.sz.L[1])} millimetres`,
+    `stable depths, ${mm(CHAT.sz.a[0])} and ${mm(CHAT.sz.a[1])} millimetres`,
+    `a ${CHAT.cut.D} millimetre cutter and a band of ${(CHAT.cut.ae * CHAT.cut.D) / 2} millimetres of stock`,
+    `${Math.round(chWallDeg())} degrees on the wall and ${arc(R0, 0)} degrees in an R${((CHAT.cut.D / 2) * R0).toFixed(0)} corner`,
+    `${arc(R1, 0)} degrees in an R${((CHAT.cut.D / 2) * R1).toFixed(1)} corner`,
+    `${arc(R2, ((R2 - 1) * Math.PI) / 4)} degrees in an R${((CHAT.cut.D / 2) * R2).toFixed(1)} corner`,
+    `The damping ratio is ${CHAT.z}, at the worst speed of lobe ${CHAT.lobe}`,
+    `The ${Math.round(100 * (1 - CHAT.sz.a[1] / CHAT.sz.a[0]))}% and the ${Math.round(100 * (CHAT.sz.a[0] / CHAT.sz.a[1] - 1))}% are computed here`,
+    'a pass to pass 10</text>',
+    '>old surface</text>',
+    'each tooth starts at the left (schematic)',
+    'bend and depth of cut: not to scale',
+    'R ≥ depth ÷ 3: Protolabs Network<',
+    'finishing cutter ⌀ ≤ 1.5 R: Sandvik Coromant<',
+  ]) assert.ok(tw.includes(t), t);
+  assert.ok(!tw.includes('common shop guidance (Protolabs Network)') && !tw.includes('surface left by pass 1'));
+  assert.equal(chRatio(hi, 2, 10).toFixed(2), '1.15'); // the chart label names the passes of this mean
+  // the corner against the wall (computed here): the zero-order solution and the average angle
+  // the limits of an independent script of the source check, for two teeth (× 2π ÷ 2): wall and R5 corner, Kr 0.3 and 0.6
+  for (const [deg, Kr, lim] of [[25.84, 0.3, 3.3672], [115.84, 0.3, 0.172], [51.64, 0.3, 0.7588], [25.84, 0.6, 1.3063], [115.84, 0.6, 0.1661]]) {
+    assert.ok(Math.abs(chZero(deg, Kr).min * Math.PI - lim) < 2e-4, `zero-order ${deg} ${Kr}: ${chZero(deg, Kr).min * Math.PI}`);
+  }
+  // the limit at one speed is never below the smallest limit, and reaches it at some speed
+  const zs = chZero(115.84, 0.3, Array.from({ length: 141 }, (_, i) => 0.2 + 0.01 * i));
+  assert.ok(zs.at.every((v) => Number.isFinite(v) && v >= zs.min - 1e-9) && Math.min(...zs.at) < 1.02 * zs.min);
+  const cr = chCornerRatio();
+  assert.deepEqual(cr.mins.map((v) => v.toFixed(3)), ['0.051', '0.127']);
+  assert.equal(cr.angle.toFixed(3), '0.223');
+  assert.ok(cr.same > 0.15 && cr.same <= 0.25, `same speed ${cr.same}`);
+  const lowHigh = [Math.min(...cr.mins, cr.angle), Math.max(...cr.mins, cr.angle)].map((v) => v.toFixed(2));
+  assert.ok(tw.includes(`give ${lowHigh[0]} to ${lowHigh[1]} of the wall value`), lowHigh.join());
+  assert.ok(tw.includes('the zero-order ratio is a quarter or less') && tw.includes('at a quarter of the wall value or less, at the same speed'));
+  assert.ok(tw.includes('K<sub>r</sub> is 0.3 or 0.6') && tw.includes('tooth frequencies of 0.2 to 1.6 times the natural frequency'));
+  // the tooth does not jump across the strip: it is hidden at the end of a pass and at the start of the next one
+  for (const q of [1, 2, 7, 15]) {
+    assert.ok(chFrame(lo, q - 1e-9).toolO < 1e-6);
+    assert.equal(chFrame(lo, q).toolO, 0);
+    assert.equal(chFrame(lo, q + 0.5).toolO, 1);
+  }
+  let a = chFrame(hi, 0);
+  for (let i = 1; i <= 8000; i++) {
+    const b = chFrame(hi, i / 500);
+    assert.ok(Math.abs(a.tx - b.tx) < 2 || a.toolO * b.toolO < 1e-6, `tooth jump at pass ${i / 500}`);
+    assert.ok(Math.abs(a.toolO - b.toolO) < 0.15, `tooth pop at pass ${i / 500}`);
+    a = b;
+  }
+  assert.equal(chFrame(lo, 0).toolO, 1);
+  // the bars: 150 px per mm; no third bar
+  const end3 = chatter([1, 1, 1, 0]);
+  assert.equal(end3.bar1.y, 107.5);
+  assert.equal(end3.bar2.y, 133);
+  assert.equal(end3.ghost, undefined);
+  // the readout names the arc that is drawn, at every position of step 4 before the list
+  for (let u = 0.08; u < 0.55; u += 0.002) {
+    const s = chatter([1, 1, 1, u]);
+    assert.ok(String(s.rd.text).includes(String(s.arcT.text)), `${u}: ${s.rd.text} against ${s.arcT.text}`);
+  }
+  // the hollow points start at the first pass with the tooth out of the cut
+  assert.equal(String(chatter([1, 1, 0, 0]).dot14o.d).split('M').length - 1, 6);
+  assert.equal(String(chatter([1, 1, 0, 0]).dot14.d).split('M').length - 1, 10);
+  assert.equal(String(chatter([1, 1, 0, 0]).dot07.d).split('M').length - 1, 16);
+  for (let k = 0; k < 4; k++) for (let u = 0; u <= 1.0001; u += 0.005) {
+    const s = chatter([0, 1, 2, 3].map((i) => (i < k ? 1 : i === k ? u : 0)));
+    assert.ok(String(s.stat.text).length <= 40 && String(s.stat.text).length + String(s.rd.text).length <= 105, String(s.rd.text));
+    assert.doesNotMatch(String(s.rd.text), /NaN|undefined|-0\.0/);
+    // crossfades are sequential: the strip and the chart, the tool view and the corner view never show together
+    const o = (key: string) => Number(s[key].opacity);
+    assert.ok(o('stripG') * o('toolG') === 0 && o('chartG') * o('szG') === 0 && o('toolG') * o('cornG') === 0 && o('szG') * o('lev') === 0, `step ${k + 1} at ${u}`);
+  }
+});
+
+test('chatter: the drawing does not jump where a step starts', () => {
+  const e = 1e-9;
+  const strip = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'stat' && k !== 'rd'));
+  for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]], [[1, 1, 1, 0], [1, 1, 1, e]]]) {
+    assert.deepEqual(strip(chatter(b)), strip(chatter(a)), JSON.stringify(b));
+  }
+});
+
+test('cost page: the chatter animation is inside an ADVANCED block, with its sources', () => {
+  const page = readFileSync(new URL('../src/content/docs/make/cost.mdx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(page, /<Adv label="Animation: why a long, thin cutter chatters">\n\n<ToothWave \/>\n\n<\/Adv>/);
+  assert.match(page, /Common internal radii\*\*, sized for the deepest pocket/);
+  const flat = page.replace(/\s+/g, ' ');
+  assert.ok(flat.includes('Then the cutter moves on an arc and does not stop in the corner.'));
+  assert.ok(flat.includes('A longer tool is a softer spring. It usually chatters at a smaller depth of cut, and then it must cut in more layers.'));
+  assert.ok(flat.includes('**The chatter animation (in ADVANCED) has one tool mode.**'));
+  assert.ok(flat.includes('It is predicted from the measured response at the tool point, or found by test cuts.'));
+  for (const ref of ['Altintas', 'Tool length-dependent stability', 'Tyler', 'Protolabs Network', 'Sandvik Coromant']) assert.ok(page.includes(ref), ref);
+});
+
+test("wedge: Mazza's readings, beam theory with a + 0.64h, and every readout names the time on the strip", () => {
+  // the copied constants are the library's (the state function cannot import materials.ts)
+  assert.equal(WEDGE.E, material('Al 2024-T3')!.E);
+  assert.equal(WEDGE.c, 0.64);
+  assert.ok(Math.abs(wgStop(1) - 43.81) < 0.02, `${wgStop(1)}`);
+  assert.ok(Math.abs(wgStop(0.5) - 52.48) < 0.02, `${wgStop(0.5)}`);
+  assert.ok(Math.abs(wgG(30.682) - 3.856) < 0.005, `${wgG(30.682)}`);
+  // "about the fourth power ... about one sixteenth": with a + 0.64h it is 1/14 to 1/15 for the cracks at insertion
+  for (const a of [...WEDGE.a49.map((q) => q[0]), ...WEDGE.a60.map((q) => q[0]), wgStop(1)]) {
+    const r = wgG(2 * a) / wgG(a);
+    assert.ok(r > 1 / 16 && r < 1 / 13.9, `${a}: 1/${1 / r}`);
+  }
+  assert.ok(Math.abs(wgG(60) / wgG(30) - 0.0711) < 0.0001 && Math.abs(wgG(2 * wgStop(1)) / wgG(wgStop(1)) - 0.0684) < 0.0001);
+  assert.equal(wedge([1, 0, 0, 0]).stat.text, 'Dry lap shear: almost the same');
+  assert.ok(Math.max(...WEDGE.lap) / Math.min(...WEDGE.lap) < 1.05, 'almost the same: within 5%');
+  assert.match(String(wedge([1, 0, 0, 0]).rd.text), /^dry peel: 0\.9 · 11\.3 · 10\.4 N\/mm · lap shear did not see the sanded joint$/);
+  // insertion: the wedge goes in, the arms open only when it is in the coupon, and no crack length shows before it is home
+  assert.equal(wedge([1, 0.05, 0, 0]).rd.text, 'a 3.2 mm wedge, driven into one end of each coupon');
+  for (let u = 0; u <= 0.1; u += 0.001) {
+    const s = wedge([1, u, 0, 0]);
+    const tipX = 58 + Number(String(s.wg1.transform).match(/translate\(([-\d.]+)/)![1]); // the load point is at x 58
+    for (const i of [0, 1, 2]) {
+      assert.equal(num(s[`tipT${i}`].opacity), 0, `tip label ${i} at ${u}`);
+      assert.equal(num(s[`eT${i}`].opacity), 0, `share label ${i} at ${u}`);
+      if (tipX <= WEDGE.x0) assert.equal(num(s[`bl${i}`].x), 58, `no crack before the wedge is in the coupon, ${u}`);
+      else if (tipX > WEDGE.x0 + 0.5) assert.ok(num(s[`bl${i}`].x) > 58, `the crack opens with the wedge, ${u}`);
+    }
+  }
+  assert.deepEqual([0, 1, 2].map((i) => num(wedge([1, 0.13, 0, 0])[`tipT${i}`].opacity)), [1, 1, 1]);
+  assert.deepEqual([0, 1, 2].map((i) => wedge([1, 0.13, 0, 0])[`tipT${i}`].text), ['52.1 mm', '30.7 mm', '32.0 mm']);
+  // the exact start of each hop: the readout names the next reading (not the last one)
+  assert.equal(wedge([1, 0.28, 0, 0]).rd.text, '49 °C, 98% RH: to ≈1 h');
+  assert.equal(wedge([1, 0.45, 0, 0]).rd.text, '49 °C, 98% RH, first reading: sanded 130 mm · others 32.5, 32.3');
+  assert.equal(wedge([1, 0.62, 0, 0]).rd.text, '49 °C, 98% RH, ≈2 h: sanded crack 134 mm, its last reading');
+  assert.equal(wedge([1, 0.78, 0, 0]).rd.text, '49 °C, 672 h: silane +3.8, PAA +1.8 mm · energy held 64%, 81%');
+  assert.equal(wedge([1, 1, 0.2, 0]).rd.text, '60 °C, 98% RH, 0 h: silane 27.5 mm · PAA 28.5 mm');
+  assert.equal(wedge([1, 1, 0.4, 0]).rd.text, '60 °C, 98% RH, 24 h: silane 31.2 mm · PAA 29.5 mm');
+  // the shares of the energy at each reading, from the model
+  const shr = (a: number[], j: number) => (100 * wgG(a[j])) / wgG(a[0]);
+  assert.deepEqual([shr(WEDGE.a49[0], 1).toFixed(1), Math.round(shr(WEDGE.a49[1], 1)), Math.round(shr(WEDGE.a49[2], 1))].map((x) => `${x}%`), ['2.8%', '81%', '97%']);
+  assert.deepEqual([0, 1, 2].map((i) => wedge([1, 0.4, 0, 0])[`eT${i}`].text), ['2.8%', '81%', '97%']);
+  assert.equal(`${shr(WEDGE.a49[0], 2).toFixed(1)}%`, '2.5%');
+  assert.equal(wedge([1, 0.55, 0, 0]).eT0.text, '2.5%');
+  assert.deepEqual([Math.round(shr(WEDGE.a49[1], 5)), Math.round(shr(WEDGE.a49[2], 5))], [64, 81]);
+  assert.deepEqual([1, 2].map((i) => wedge([1, 1, 0, 0])[`eT${i}`].text), ['64%', '81%']);
+  assert.deepEqual([Math.round(shr(WEDGE.a60[0], 3)), Math.round(shr(WEDGE.a60[1], 3))], [62, 88]);
+  assert.deepEqual([1, 2].map((i) => wedge([1, 1, 0.34, 0])[`eT${i}`].text), ['62%', '88%']);
+  assert.match(String(wedge([1, 1, 0.15, 0]).rd.text), /^60 °C set at insertion: silane 27\.5 mm · PAA 28\.5 mm$/);
+  assert.match(String(wedge([1, 0.2, 0, 0]).rd.text), /at insertion: 52\.1 · 30\.7 · 32\.0 mm · G ≈ 0\.51 · 3\.9 · 3\.3 kJ\/m²/);
+  assert.match(String(wedge([1, 0.4, 0, 0]).rd.text), /first reading: sanded 130 mm · others 32\.5, 32\.3/);
+  assert.match(String(wedge([1, 0.55, 0, 0]).rd.text), /≈2 h: sanded crack 134 mm, its last reading/);
+  assert.match(String(wedge([1, 1, 0, 0]).rd.text), /\+3\.8, PAA \+1\.8 mm · energy held 64%, 81%/);
+  assert.match(String(wedge([1, 1, 0.34, 0]).rd.text), /24 h: silane 31\.2 mm · PAA 29\.5 mm/);
+  assert.match(String(wedge([1, 1, 0.6, 0]).rd.text), /672 h: silane 35\.6 mm · PAA 31\.0 mm/);
+  assert.match(String(wedge([1, 1, 0.7, 0]).rd.text), /^split open after 672 h: silane 0% cohesive · PAA 100% cohesive$/);
+  assert.equal(wedge([1, 1, 1, 0]).eT1.text, '38%');
+  assert.equal(wedge([1, 1, 1, 0]).eT2.text, '73%');
+  assert.equal(wedge([1, 1, 1, 0]).tipT0.text, '134 mm');
+  assert.equal(wedge([1, 1, 0.5, 0]).stat.text, '60 °C: one crack runs at the interface');
+  assert.equal(wedge([1, 1, 1, 0.4]).rd.text, 'a wedge coupon, prepared and bonded with the part');
+  // every scrub position of a 0.0025 grid, and the exact edges of every phase (a float grid does not land on them)
+  const edges = [[1, [0.05, 0.1, 0.12, 0.13, 0.24, 0.28, 0.33, 0.45, 0.49, 0.55, 0.62, 0.78]], [2, [0.03, 0.06, 0.12, 0.14, 0.2, 0.22, 0.28, 0.3, 0.4, 0.52, 0.6, 0.64, 0.66, 0.72, 0.84]], [0, [0.15, 0.5, 0.55, 0.8]], [3, [0.06, 0.14, 0.15, 0.27, 0.3, 0.55, 0.8]]] as [number, number[]][];
+  const grid: [number, number][] = [];
+  for (let k = 0; k < 4; k++) for (let i = 0; i <= 400; i++) grid.push([k, i / 400]);
+  for (const [k, us] of edges) for (const u of us) grid.push([k, u], [k, u - 1e-9], [k, u + 1e-9]);
+  for (const [k, u] of grid) {
+    const s = wedge([0, 1, 2, 3].map((i) => (i < k ? 1 : i === k ? u : 0)));
+    const at = `step ${k + 1} at ${u}`;
+    // stat + readout fit in one line
+    assert.ok(String(s.stat.text).length <= 40 && String(s.stat.text).length + String(s.rd.text).length <= 105, at);
+    for (const [key, a] of Object.entries(s)) assert.doesNotMatch(String(a.text ?? ''), /NaN|Infinity|undefined|(^|[ (])[-−]\d/, `${key} ${at}`); // no negative length, growth or share
+    assert.doesNotMatch(String(s.rd.text), /\+0\.0|held 100%|: 0\.0 /, `${at} ${s.rd.text}`); // no growth of zero given as a result
+    // a crack length or a share shows only while the time on the strip stands still, and never above 100%
+    for (const i of [0, 1, 2]) assert.ok(parseFloat(String(s[`eT${i}`].text)) <= 100 && parseFloat(String(s[`tipT${i}`].text)) <= 134, at);
+    // the water dots of the close-up stay on the drawn crack: at the mouth, on the riser or at the interface
+    if (num(s.mag.opacity) > 0) for (let j = 0; j < 7; j++) {
+      const [x, y] = [num(s[`dot${j}`].cx), num(s[`dot${j}`].cy)];
+      const M = WEDGE.mag;
+      assert.ok(x <= M.cx - 14 ? Math.abs(y - (M.cy + 14)) <= 2 : x <= M.cx - 10 ? y <= M.cy + 14 && y >= M.cy - 2.6 : Math.abs(y - (M.cy - 2)) <= 0.6, `dot${j} ${at}: ${x}, ${y}`);
+      assert.ok(num(s[`dot${j}`].opacity) >= 0 && num(s[`dot${j}`].opacity) <= 1, at);
+    }
+    // a hold readout names the time on the strip
+    const m = String(s.rd.text).match(/(≈?\d+ h):/);
+    if (m && num(s.strip.opacity) * num(s.main.opacity) > 0.5) assert.equal(m[1], s.tTxt.text, `${at} ${s.rd.text}`);
+    // the swap in step 3: the strip fades out at 672 h and never runs back
+    if (k === 2 && u < 0.06) assert.equal(s.tTxt.text, '672 h', at);
+    // a crack never closes, and the energy share is never above 100%
+    for (const i of [0, 1, 2]) assert.ok(num(s[`eB${i}`].width) <= 240 && num(s[`bl${i}`].width) >= 0, at);
+    // crossfades are sequential: parts that share a place never show together
+    const o = (key: string) => num(s[key].opacity);
+    assert.ok(o('lap') * o('en') === 0 && o('tag49') * o('tag60') === 0 && o('cham49') * o('cham60') === 0 && o('pre') * o('cham49') === 0, at);
+    assert.ok(o('under') * o('box') === 0, `${at}: the note covers the drawing only after it is gone`);
+    assert.ok(o('mag') === 0 || o('row0') <= 0.15, `${at}: the close-up sits over the dimmed sanded row`);
+  }
+  assert.equal(num(wedge([1, 1, 0.06, 0]).strip.opacity), 0);
+  // the dots do not jump across the adhesive: between two near scrub positions a visible dot moves less than 3 px
+  for (let i = 0; i < 20000; i++) {
+    const [a, b] = [wedge([1, 1, i / 20000, 0]), wedge([1, 1, (i + 1) / 20000, 0])];
+    if (num(a.mag.opacity) > 0) for (let j = 0; j < 7; j++) if (num(a[`dot${j}`].opacity) > 0.05 && num(b[`dot${j}`].opacity) > 0.05) {
+      assert.ok(Math.hypot(num(b[`dot${j}`].cx) - num(a[`dot${j}`].cx), num(b[`dot${j}`].cy) - num(a[`dot${j}`].cy)) < 3, `dot${j} at ${i / 20000}`);
+    }
+  }
+  // the close-up: the crack runs between the hydroxide and the adhesive (the oxide band is cy − 8 to cy − 3)
+  const mc = String(wedge([1, 1, 0.58, 0]).magCrack.d).split(' Z ')[1].match(/-?[\d.]+,-?[\d.]+/g)!.map((q) => q.split(',').map(Number));
+  for (const [, y] of mc.slice(1)) assert.ok(y >= WEDGE.mag.cy - 3.5 && y <= WEDGE.mag.cy, `${y}`);
+  // the figure's callout is the page's callout
+  const page = readFileSync(new URL('../src/content/docs/drawing/design-guides.mdx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  for (const line of WEDGE.callout) assert.ok(page.includes(line), line);
+  assert.ok(page.includes('```text wrap\n' + WEDGE.callout.join('\n') + '\n```'), 'the whole callout, in order');
+});
+
+test('wedge: the drawing does not jump where a step starts', () => {
+  const e = 1e-9;
+  const strip = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'stat' && k !== 'rd'));
+  for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]], [[1, 1, 1, 0], [1, 1, 1, e]]]) {
+    assert.deepEqual(strip(wedge(b)), strip(wedge(a)), JSON.stringify(b));
+  }
+});
+
+test('design guides page: the wedge animation is inside an ADVANCED block, with its texts and sources', () => {
+  const page = readFileSync(new URL('../src/content/docs/drawing/design-guides.mdx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(page, /\n```\n\n<Adv label="Animation: the wedge test for a surface preparation">\n\n<WedgeTest \/>\n\n<\/Adv>\n\n### Springs and preload\n/);
+  assert.equal(page.split('<WedgeTest />').length - 1, 1);
+  assert.ok(!page.includes('TRAVELLER COUPON PER BATCH') && !page.includes('degrease again') && !page.includes('an etch or a conversion coating is much better'));
+  for (const txt of [
+    'and prime or bond within the',
+    'Davis and Tomblin (FAA) warn that a solvent degrease after this step',
+    'only a fair base\n  for bonding. The NASA JSC process removes it',
+    'use it for electrical bond, earth and EMC faces',
+    'On aluminium, test the\n  surface preparation with a hot, wet wedge test (ASTM D3762).',
+    'ASTM D3762-24', 'DOT/FAA/AR-TN06/57', 'DOT/FAA/AR-03/53', 'Mazza, J.', 'Adams, D., DeVries, L. and Child, C.', 'US Patent 4,308,079', 'PRC-5005 Rev. D',
+  ]) assert.ok(page.includes(txt), txt);
+  // the tool writes the wedge lines only for two aluminium adherends: ASTM D3762 is a test for aluminium
+  const calc = readFileSync(new URL('../src/components/GuidesCalc.astro', import.meta.url), 'utf8');
+  assert.ok(calc.includes("const alu = m1?.family === 'al' && m2?.family === 'al';"));
+  assert.equal(material('Al 2024-T3')!.family, 'al');
+  assert.ok(calc.includes("${alu ? 'TRAVELLER: [5] WEDGE COUPONS PER BATCH TO [ASTM D3762]' : 'TRAVELLER: [5] [COUPON TYPE] PER BATCH TO [TEST METHOD]'}, PREPARED AND BONDED WITH THE PART:"));
+  assert.ok(calc.includes('On aluminium, a dry lap-shear test can pass a poor surface.') && !calc.includes('TRAVELLER COUPON PER BATCH'));
+  for (const i of [0, 1, 2, 3, 5, 6]) assert.ok(calc.includes(WEDGE.callout[i].replace('BONDLINE 0.15 ±0.05, OVERLAP [25] MIN', 'BONDLINE ${j.ta} ±0.05, OVERLAP ${j.L} MIN')), WEDGE.callout[i]);
+  // the component: the texts of the source check, no paragraph tags, no em dash, and the corrected labels
+  const src = readFileSync(new URL('../src/components/WedgeTest.astro', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /<p>|—|bare metal|along the metal|a \+ 0\.6h|passes all three|not in the 60 °C set/);
+  for (const txt of [
+    'to scale, bondline thicker', 'beam theory with a + 0.64h, for illustration only', '>no adhesive<', 'id="wg-desc"', 'id="wg-clip"',
+    '<b>Dry lap shear does not separate the three preparations.</b>', 'A dry lap-shear coupon gives almost the same strength for all three preparations.',
+    'a dry lap-shear coupon does not separate three surface preparations; the hot, wet wedge test does',
+    'falls with about the fourth power of the crack length: at twice the length, it is about one sixteenth.',
+    '>sanded: no reading after ≈2 h<', '>sanded: not in this set<',
+    'the crack ran at the interface', 'so the close-up is a schematic', 'Both lengths are computed here, for illustration only.',
+    'The TTCP AG13 procedure (The Technical Cooperation Program)', 'The site does not supply them.',
+    'G = 3EΔ²h³ / [16(a + 0.64h)⁴], from DOT/FAA/AR-03/53',
+    'ASTM D3762 is primarily qualitative and is not a quantitative fracture test',
+  ]) assert.ok(src.includes(txt), txt);
+  // the numbers that the step texts and the description take from the model
+  const last = (a: number[]) => a[a.length - 1];
+  assert.deepEqual([wgStop(1), wgStop(0.5), WEDGE.a49[0][0], WEDGE.a49[1][0], WEDGE.a49[2][0], WEDGE.a49[0][1], WEDGE.a49[0][2]].map(Math.round), [44, 52, 52, 31, 32, 130, 134]);
+  assert.deepEqual([last(WEDGE.a49[1]) - WEDGE.a49[1][0], last(WEDGE.a49[2]) - WEDGE.a49[2][0], last(WEDGE.a60[0]) - WEDGE.a60[0][0], last(WEDGE.a60[1]) - WEDGE.a60[1][0]].map((x) => x.toFixed(1)), ['3.8', '1.8', '8.1', '2.5']);
+  assert.deepEqual([WEDGE.a60[0], WEDGE.a60[1]].map((a) => Math.round((100 * wgG(last(a))) / wgG(a[0]))), [38, 73]);
+  // the numbers typed in the description and the caption are the model's
+  const flatSrc = src.replace(/\s+/g, ' ');
+  const [W, f1] = [WEDGE, (x: number) => x.toFixed(1)];
+  const grow = (a: number[]) => f1(last(a) - a[0]);
+  for (const txt of [
+    `strength, ${f1(W.lap[0])}, ${f1(W.lap[1])} and ${f1(W.lap[2])} megapascals`,
+    `peel strength, ${f1(W.peel[0])}, ${f1(W.peel[1])} and ${f1(W.peel[2])} newtons per millimetre`,
+    `opens a crack of ${Math.round(W.a49[0][0])}, ${Math.round(W.a49[1][0])} and ${Math.round(W.a49[2][0])} millimetres`,
+    `the sanded crack reaches ${Math.round(W.a49[0][1])} millimetres by the first reading. It reaches ${Math.round(W.a49[0][2])} at about ${W.tS[2]} hours`,
+    `other two grow ${grow(W.a49[1])} and ${grow(W.a49[2])} millimetres in ${last(W.t)} hours`,
+    `The silane crack grows ${grow(W.a60[0])} millimetres and the anodised crack ${grow(W.a60[1])}.`,
+    `the silane surface ${W.coh60[0]}% cohesive, with no adhesive on one face, and the anodised surface ${W.coh60[1]}% cohesive`,
+    `so E = ${W.E / 1000} GPa (2024-T3) is assumed`, `It uses h = Δ = ${W.h} mm`, `a + ${W.c}h`,
+    `aluminium arms and wedge ${f1(W.h)} mm (ASTM D3762)`, `Each coupon has two ${f1(W.h)} mm aluminium arms`, `A ${f1(W.D)} mm wedge goes into one end.`,
+    `in ${last(W.t) / 24} days`, `In ${last(W.t) / 24} days`,
+  ]) assert.ok(flatSrc.includes(txt), txt);
+  assert.equal(String(wedge([1, 0.05, 0, 0]).rd.text).slice(2, 5), f1(W.D));
+  assert.ok(page.replace(/\s+/g, ' ').includes('On aluminium, an anodise or an etch with a bond primer is usual, for example phosphoric acid anodise. Other preparations, such as grit blast and silane, are in use for repairs.'));
+  assert.ok(!page.includes('On aluminium, use an anodise'));
+});
+
+test('chatter: the tooth is drawn at every stop of steps 1 and 2', () => {
+  const o = (p: number[]) => (chatter(p as [number, number, number, number]) as Record<string, { opacity: number }>).chTool.opacity;
+  assert.equal(o([1, 0, 0, 0]), 1, 'end of step 1');
+  assert.equal(o([0.51, 0, 0, 0]), 1, 'rest after pass 1');
+  assert.equal(o([1, 1, 0, 0]), 1, 'end of step 2');
+  assert.equal(o([1, 0.44, 0, 0]), 1, 'end of the 0.7 run');
 });

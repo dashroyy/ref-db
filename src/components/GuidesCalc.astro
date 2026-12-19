@@ -237,9 +237,10 @@ const AL = slug('Al 2024-T3');
       notes([
         ['', 'The adhesive carries the load near the ends of the overlap; the middle carries little. More width adds strength; more length past the useful overlap only adds a low-stress middle, which helps against creep.'],
         ['', 'Elastic, shear only. A toughened adhesive yields at the ends and carries more; a single lap also bends and peels. Test the joint as it will be made.'],
-        ['', 'Surface preparation is the joint: degrease, abrade or etch, and bond within the stated time. Keep silicone away from the bond shop.'],
+        ['', 'Surface preparation is the joint: degrease first, then anodise, etch or abrade, and prime or bond within the stated time. On aluminium, a dry lap-shear test can pass a poor surface. Test the preparation with a hot, wet wedge test (ASTM D3762). Keep silicone away from the bond shop.'],
       ]);
-      callout(`BOND: ADHESIVE [SPEC], BONDLINE ${j.ta} ±0.05, OVERLAP ${j.L} MIN\nPREP: [ABRADE / ETCH] AND DEGREASE TO [PROCESS SPEC], BOND WITHIN [4] HRS\nCURE: PER [PROCESS SPEC]. FILLET AT ENDS OF OVERLAP.\nVERIFY BOND BY [NDT METHOD] TO [ACCEPTANCE]. TRAVELLER COUPON PER BATCH.`);
+      const alu = m1?.family === 'al' && m2?.family === 'al'; // ASTM D3762 is the wedge test for aluminium
+      callout(`BOND: ADHESIVE [SPEC], PRIMER [SPEC / NONE], BONDLINE ${j.ta} ±0.05, OVERLAP ${j.L} MIN\nPREP: DEGREASE, THEN [ANODISE / ETCH / ABRADE] TO [PROCESS SPEC], PRIME OR BOND WITHIN [4] HRS\nCURE: PER [PROCESS SPEC]. FILLET AT ENDS OF OVERLAP.\nVERIFY BOND BY [NDT METHOD] TO [ACCEPTANCE].\n${alu ? 'TRAVELLER: [5] WEDGE COUPONS PER BATCH TO [ASTM D3762]' : 'TRAVELLER: [5] [COUPON TYPE] PER BATCH TO [TEST METHOD]'}, PREPARED AND BONDED WITH THE PART:\nSAME MATERIAL, PREP, PRIMER, ADHESIVE AND CURE.\nEXPOSE AT [ ] °C, [ ]% RH [CONDENSING / NON-CONDENSING], FOR [ ] H.\nACCEPT: ${alu ? '[ ]% INTERFACIAL MAX ON THE SURFACE MADE IN EXPOSURE; CRACK GROWTH' : '[FAILURE MODE AND LIMITS]'} TO [PROCESS SPEC].`);
       // chart: shear along the overlap (top) and capacity against overlap (bottom)
       const W = width(), Lp = 48, Rp = 14, H1 = 150, H2 = 170, gap = 34, H = H1 + gap + H2;
       const p: string[] = [];

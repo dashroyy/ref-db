@@ -1,0 +1,252 @@
+---
+// Animation: regenerative chatter. One mode of the tool cuts its own wave: each tooth cuts the wave that the last tooth
+// left, and the change of chip thickness feeds the vibration. Below the limit the wave dies out. Above it, the wave
+// grows until the tooth leaves the cut. Then the stick-out of the tool (the predicted depths of Schmitz et al. 2004)
+// and the arc of a finishing cutter that cuts in a pocket corner, which give the rules for the drawing.
+// State: chatter() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { CHAT, chatter, chRuns, chRatio, chArc, chWallDeg, chCx, chCy, attrs } from '../lib/explainers';
+
+const S = chatter([1, 1, 1, 1]);
+const T = CHAT.strip;
+const C = CHAT.chart;
+const Z = CHAT.sz;
+const TL = CHAT.tool;
+const B = CHAT.bars;
+const K = CHAT.cut;
+const [lo, hi] = chRuns();
+const f2 = (v: number) => v.toFixed(2);
+const n0 = (v: number) => Math.round(v).toLocaleString('en-US');
+const pct = (v: number) => Math.round(100 * v);
+const r07 = chRatio(lo, 2, 16);
+const r14 = chRatio(hi, 2, 10);
+const firstOut = hi.per.findIndex((q) => q.out > 0) + 1;
+const wall = Math.round(chWallDeg());
+const rad = (i: number) => ((K.D / 2) * K.Rr[i]).toFixed(1);
+const stock = (K.ae * K.D) / 2;
+const a5 = Math.round(chArc(K.Rr[0], 0).deg);
+const a52 = Math.round(chArc(K.Rr[1], 0).deg);
+const a67 = Math.round(chArc(K.Rr[2], ((K.Rr[2] - 1) * Math.PI) / 4).deg);
+const steps = [
+  {
+    ms: CHAT.ms[0],
+    html: `<b>Each tooth cuts the last tooth's wave.</b> The tool is a spring. Here one pass of one tooth is unrolled into a straight line, and the tool has one mode. A knock makes the tool vibrate, so pass 1 leaves a wavy surface. Pass 2 cuts that wave. Where the old surface is high, the chip is thick and the cutting force is large. Where it is low, the chip is thin and the force is small. The force follows the chip, so the old wave pushes the tool again. In this example, for illustration only, the chip in pass 2 changes from ${f2(lo.per[1].hlo)} to ${f2(lo.per[1].hhi)} times the feed per tooth. This feedback is called the regeneration of waviness. When it makes the vibration grow, the result is regenerative chatter. Altintas and co-authors (2020) say that it is the type most commonly observed in production.`,
+  },
+  {
+    ms: CHAT.ms[1],
+    html: `<b>Below the limit the wave dies out. Above it, the wave grows.</b> The phase between the old wave and the new vibration sets whether each pass adds energy. Below Tlusty's absolute limit, a<sub>min</sub> ≈ 2kζ/(K<sub>r</sub>K<sub>t</sub>), the cut is stable at every speed. This limit is proportional to the stiffness k and the damping ratio ζ of the tool. K<sub>r</sub> and K<sub>t</sub> are cutting force coefficients of the work material. This example runs at the worst speed, where the limit equals a<sub>min</sub>. For illustration only, at ${CHAT.rho[0]} times the limit, each wave after pass 2 is on average about ${pct(1 - r07)}% smaller than the last. Pass 16 leaves ${pct(lo.per[15].pp / lo.per[0].pp)}% of the first wave. At ${CHAT.rho[1]} times the limit, twice the depth, the knock dies away first. Then each wave is on average about ${pct(r14 - 1)}% larger than the last. From pass ${firstOut}, the tooth leaves the cut for part of each pass. The growth then slows, and by pass 16 it almost stops, at ${(hi.per[15].pp / hi.per[0].pp).toFixed(1)} times the first wave. This is chatter. The model has one mode and leaves out the directional factors of milling.`,
+  },
+  {
+    ms: CHAT.ms[2],
+    html: `<b>A longer tool is a softer spring.</b> For the tool alone, the stiffness is proportional to D⁴/L³. Twice the stick-out makes it 8 times softer. Half the diameter makes it 16 times softer. Schmitz and co-authors (2004) predicted the limit for a ${Z.D} mm two-flute carbide end mill that cuts a slot in 6061-T6. Slot tests at a 121 mm stick-out agreed with the prediction. At ${Z.L[0]} mm, the largest predicted stable depth was ${Z.a[0]} mm, at ${n0(Z.n[0])} rpm, above their top speed. At ${Z.L[1]} mm, it was ${Z.a[1]} mm, at ${n0(Z.n[1])} rpm. From these values (computed here), ${pct(Z.L[1] / Z.L[0] - 1)}% more length gave ${pct(1 - Z.a[1] / Z.a[0])}% less depth and ${pct(Z.a[0] / Z.a[1] - 1)}% more layers for the same metal. For a short, thick cutter, the deflection of the clamp, the holder and the spindle is also important. Thus a larger cutter gains less stiffness than D⁴ suggests. On their ${n0(Z.top)} rpm spindle, the predicted best stick-out for removal rate was near ${Z.best} mm. There, a peak of the stable depth moved to ${n0(Z.top)} rpm.`,
+  },
+  {
+    ms: CHAT.ms[3],
+    html: `<b>The drawing sets the tool.</b> The corner radius sets the largest cutter, and the pocket depth sets the stick-out. A radius of a third of the depth or more lets the shop use a large, short cutter. In a corner, more of the cutter cuts. The arc of the cutter that cuts is its wrap. For illustration only, a ${K.D} mm cutter finishes a wall with ${stock} mm of stock. On the wall, the wrap is ${wall}°. In an R5 corner, it is ${a5}°. A model computed here puts the stable depth there at a quarter of the wall value or less, at the same speed. R${rad(1)} still wraps ${a52}°, but the cutter moves on an arc and does not stop. For finishing, Sandvik Coromant advises a cutter diameter of no more than 1.5 times the corner radius. For the ${K.D} mm cutter, that needs R${rad(2)}. R${rad(2)} wraps ${a67}°, less than half of the R5 wrap. With more stock, a larger radius gains less. Size the common radius for the deepest pocket. There, the tool is longest. Thin walls add their own spring, which is not modelled here.`,
+  },
+];
+const yt = [0, 0.5, 1, 1.5, 2, 2.5];
+const baseY = T.yN + T.U * T.base;
+// step 3: the tool and the bars
+const face0 = TL.tip - TL.px * Z.L[0];
+const hw = (TL.px * Z.D) / 2;
+const barMid = (i: number) => B.x[i] + B.w / 2;
+const barTop = (i: number) => B.y0 - B.px * Z.a[i];
+const dTicks = [0, 0.5, 1];
+// step 4: the rules for the drawing
+const levers = [
+  'R ≥ pocket depth ÷ 3: a large cutter fits',
+  'depth ≤ about 4 cutter diameters: a short tool',
+  'one common R, a little above the cutter radius',
+  'a larger R where the function allows: less wrap',
+  'size the common R for the deepest pocket',
+  'thin walls: thicker, or supported (not modelled)',
+];
+---
+
+<Explainer name="chatter" title="Animation · each tooth cuts the wave of the last one: regenerative chatter behind the corner-radius and pocket-depth rules" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="chw-desc">
+    <desc id="chw-desc">
+      Left, steps 1 and 2: one pass of one tooth, unrolled into a strip. A dashed line is the surface that the last
+      tooth left. A tooth on a spring moves along the strip and up and down. It leaves a solid line, the new surface,
+      and a shaded chip between the two lines. An arrow on the tooth grows and shrinks with the chip. After each pass
+      the work moves up one feed, so the new surface becomes the old one. Right: the wave that each pass leaves, in
+      feeds per tooth, for 16 passes. At 0.7 times the limit the points fall to 0.05. At 1.4 times the limit they rise
+      to 2.49. From pass 11 the tooth turns orange where it leaves the cut, and the points are hollow. Step 3: a carbide
+      end mill hangs from a holder, and its stick-out grows from 112.5 to 124 millimetres. A dashed outline shows that
+      the longer tool bends more. Two bars show the largest predicted stable depths, 0.95 and 0.78 millimetres. A note
+      gives the layers for the same metal, and a second note gives the top speed of their spindle. Step 4: a pocket
+      corner seen from above, with a 10 millimetre cutter and a band of 0.5 millimetres of stock. An orange arc on the
+      cutter shows the part that cuts. It is 26 degrees on the wall and 116 degrees in an R5 corner. It is 110 degrees
+      in an R5.2 corner and 52 degrees in an R6.7 corner. A list of drawing rules appears.
+    </desc>
+    <defs>
+      <mask id="chw-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="860" height="320">
+        <rect x="0" y="0" width="860" height="320" fill="#fff"></rect>
+        <path data-k="sweep" fill="none" stroke="#000" stroke-width={2 * CHAT.corner.px} stroke-linecap="round" stroke-linejoin="round" {...attrs(S.sweep)}></path>
+      </mask>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- steps 1 and 2: one tooth pass, unrolled -->
+    <g data-k="stripG" {...attrs(S.stripG)}>
+      <text data-k="chPass" x={T.x0} y="56" font-size="11" fill="var(--rd-muted)">{S.chPass.text}</text>
+      <text x={T.x0 - 14} y={T.rail + 4} font-size="10" text-anchor="end" fill="var(--rd-muted)">tool</text>
+      <g>
+        <line x1={T.x0 - 10} x2={T.x0 + T.w + 10} y1={T.rail} y2={T.rail} stroke="var(--rd-muted)" stroke-dasharray="2 3"></line>
+        <polygon data-k="chWork" fill="var(--rd-steel)" fill-opacity="0.35" stroke="none" {...attrs(S.chWork)}></polygon>
+        <polygon data-k="chChip" fill="var(--rd-accent)" fill-opacity="0.35" stroke="none" {...attrs(S.chChip)}></polygon>
+        <polyline data-k="chOld" fill="none" stroke="var(--rd-muted)" stroke-width="1.4" stroke-dasharray="4 3" {...attrs(S.chOld)}></polyline>
+        <polyline data-k="chCut" fill="none" stroke="var(--rd-ink)" stroke-width="1.8" {...attrs(S.chCut)}></polyline>
+        <g data-k="chTool" {...attrs(S.chTool)}>
+          <rect data-k="chBody" y={T.rail - 10} width="28" height="10" fill="var(--rd-panel2)" stroke="var(--rd-muted)" {...attrs(S.chBody)}></rect>
+          <path data-k="chSpr" fill="none" stroke="var(--rd-ink)" stroke-width="1.2" {...attrs(S.chSpr)}></path>
+          <path data-k="chTooth" d="M0,0 L0,-16 L-12,-16 L-12,-7 Z" {...attrs(S.chTooth)}></path>
+          <path data-k="chF" fill="none" stroke="var(--rd-warn)" stroke-width="1.8" {...attrs(S.chF)}></path>
+        </g>
+      </g>
+      <g data-k="chLab" {...attrs(S.chLab)}>
+        <g>
+          <line x1="128" x2="148" y1="236" y2="236" stroke="var(--rd-muted)" stroke-width="1.4" stroke-dasharray="4 3"></line>
+          <rect x="316" y="230" width="14" height="10" fill="var(--rd-accent)" fill-opacity="0.35"></rect>
+          <path d="M138,259 L138,246 M135,251 L138,246 L141,251" fill="none" stroke="var(--rd-warn)" stroke-width="1.8"></path>
+        </g>
+        <text x="154" y="240" font-size="11" fill="var(--rd-ink)" class="halo">old surface</text>
+        <text x="336" y="240" font-size="11" fill="var(--rd-ink)" class="halo">chip</text>
+        <text x="154" y="256" font-size="11" fill="var(--rd-ink)" class="halo">cutting force ∝ chip</text>
+      </g>
+      <text x="40" y={baseY + 16} font-size="11" fill="var(--rd-muted)">one tooth pass, unrolled; each tooth starts at the left (schematic)</text>
+    </g>
+
+    <!-- steps 1 and 2: the wave that each pass leaves -->
+    <g data-k="chartG" {...attrs(S.chartG)}>
+      <text x={C.x0} y={C.y0 - C.h - 14} font-size="11" fill="var(--rd-ink)">wave left by each pass, in feeds per tooth</text>
+      <line x1={C.x0} x2={C.x0 + C.w} y1={C.y0} y2={C.y0} stroke="var(--rd-muted)"></line>
+      <line x1={C.x0} x2={C.x0} y1={C.y0} y2={C.y0 - C.h} stroke="var(--rd-muted)"></line>
+      {yt.map((v) => (
+        <>
+          <line x1={C.x0 - 4} x2={C.x0} y1={chCy(v)} y2={chCy(v)} stroke="var(--rd-muted)"></line>
+          <text x={C.x0 - 7} y={chCy(v) + 4} font-size="10" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+        </>
+      ))}
+      {[1, 4, 8, 12, 16].map((n) => (
+        <text x={chCx(n)} y={C.y0 + 15} font-size="10" text-anchor="middle" fill="var(--rd-muted)">{n}</text>
+      ))}
+      <text x={C.x0 + C.w / 2} y={C.y0 + 30} font-size="11" text-anchor="middle" fill="var(--rd-muted)">pass</text>
+      <polyline data-k="c07" fill="none" stroke="var(--rd-ok)" stroke-width="2" {...attrs(S.c07)}></polyline>
+      <polyline data-k="c14" fill="none" stroke="var(--rd-hot)" stroke-width="2" {...attrs(S.c14)}></polyline>
+      <polyline data-k="c14o" fill="none" stroke="var(--rd-hot)" stroke-width="2" stroke-dasharray="4 3" {...attrs(S.c14o)}></polyline>
+      <path data-k="dot07" fill="var(--rd-ok)" stroke="none" {...attrs(S.dot07)}></path>
+      <path data-k="dot14" fill="var(--rd-hot)" stroke="none" {...attrs(S.dot14)}></path>
+      <path data-k="dot14o" fill="var(--rd-panel)" stroke="var(--rd-hot)" stroke-width="1.6" {...attrs(S.dot14o)}></path>
+      <text data-k="outM" x={chCx(11) - 6} y={chCy(2.2)} font-size="10" text-anchor="end" fill="var(--rd-hot)" class="halo" {...attrs(S.outM)}>tooth leaves the cut</text>
+      <text data-k="l07" x="820" y="226" font-size="11" text-anchor="end" fill="var(--rd-ok)" class="halo" {...attrs(S.l07)}>{CHAT.rho[0]} × limit: × {f2(r07)} a pass</text>
+      <text data-k="l14" x="510" y="96" font-size="11" fill="var(--rd-hot)" class="halo" {...attrs(S.l14)}>{CHAT.rho[1]} × limit: × {f2(r14)} a pass to pass 10</text>
+    </g>
+
+    <!-- step 3: the tool and its stick-out -->
+    <g data-k="toolG" {...attrs(S.toolG)}>
+      <g>
+        <path d={`M120,244 L${TL.x - hw},244 L${TL.x - hw},${TL.tip} L420,${TL.tip} L420,268 L120,268 Z`} fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-muted)"></path>
+        <rect data-k="tool" x={TL.x - hw} width={2 * hw} fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)" {...attrs(S.tool)}></rect>
+        <path data-k="bend" fill="none" stroke="var(--rd-ink)" stroke-width="1.2" stroke-dasharray="4 3" {...attrs(S.bend)}></path>
+        <path d={`M172,234 L${TL.x - hw - 3},234 M${TL.x - hw - 8},231 L${TL.x - hw - 3},234 L${TL.x - hw - 8},237`} fill="none" stroke="var(--rd-warn)" stroke-width="1.8"></path>
+        <path data-k="dimL" fill="none" stroke="var(--rd-muted)" {...attrs(S.dimL)}></path>
+      </g>
+      <g data-k="holder" {...attrs(S.holder)}>
+        <g><rect x={TL.x - 24} y={face0 - 40} width="48" height="40" fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)"></rect></g>
+        <text x={TL.x + 30} y={face0 - 18} font-size="11" fill="var(--rd-muted)">holder</text>
+      </g>
+      <text x="166" y="238" font-size="11" text-anchor="end" fill="var(--rd-ink)" class="halo">cutting force</text>
+      <text x="274" y="130" font-size="11" fill="var(--rd-ink)">⌀{Z.D} mm carbide, 2 flutes</text>
+      <text x="274" y="146" font-size="11" fill="var(--rd-ink)">tool alone: k ∝ D⁴/L³</text>
+      <text data-k="dimT" x="274" font-size="11" fill="var(--rd-ink)" {...attrs(S.dimT)}>{S.dimT.text}</text>
+      <text x="274" y="200" font-size="10" fill="var(--rd-muted)">bend and depth of cut: not to scale</text>
+    </g>
+
+    <!-- step 3: the predicted depths of Schmitz et al. (2004) -->
+    <g data-k="szG" {...attrs(S.szG)}>
+      <text x="500" y="76" font-size="11" fill="var(--rd-ink)">largest predicted stable depth, mm (Schmitz et al.)</text>
+      <line x1="530" x2="720" y1={B.y0} y2={B.y0} stroke="var(--rd-muted)"></line>
+      <line x1="530" x2="530" y1={B.y0} y2={B.y0 - B.px * 1.05} stroke="var(--rd-muted)"></line>
+      {dTicks.map((v) => (
+        <>
+          <line x1="526" x2="530" y1={B.y0 - B.px * v} y2={B.y0 - B.px * v} stroke="var(--rd-muted)"></line>
+          <text x="523" y={B.y0 - B.px * v + 4} font-size="10" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+        </>
+      ))}
+      <g>
+        <rect data-k="bar1" x={B.x[0]} width={B.w} fill="var(--rd-ok)" fill-opacity="0.7" {...attrs(S.bar1)}></rect>
+        <rect data-k="bar2" x={B.x[1]} width={B.w} fill="var(--rd-warn)" fill-opacity="0.7" {...attrs(S.bar2)}></rect>
+      </g>
+      <g data-k="bl1" {...attrs(S.bl1)}>
+        <text x={barMid(0)} y={barTop(0) - 16.5} font-size="11" text-anchor="middle" fill="var(--rd-ink)">{Z.a[0]} mm</text>
+        <text x={barMid(0)} y={barTop(0) - 4.5} font-size="10" text-anchor="middle" fill="var(--rd-muted)">{n0(Z.n[0])} rpm</text>
+      </g>
+      <g data-k="bl2" {...attrs(S.bl2)}>
+        <text x={barMid(1)} y={barTop(1) - 16.5} font-size="11" text-anchor="middle" fill="var(--rd-ink)">{Z.a[1]} mm</text>
+        <text x={barMid(1)} y={barTop(1) - 4.5} font-size="10" text-anchor="middle" fill="var(--rd-muted)">{n0(Z.n[1])} rpm</text>
+      </g>
+      <text x={barMid(0)} y={B.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{Z.L[0]} mm</text>
+      <text x={barMid(1)} y={B.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{Z.L[1]} mm</text>
+      <text data-k="cost" x="500" y="290" font-size="11" fill="var(--rd-ink)" {...attrs(S.cost)}>same metal: {Z.a[0]} ÷ {Z.a[1]} = {f2(Z.a[0] / Z.a[1])} × the layers</text>
+      <text data-k="spdl" x="500" y="306" font-size="11" fill="var(--rd-ink)" {...attrs(S.spdl)}>{n0(Z.n[0])} rpm is above their {n0(Z.top)} rpm top speed</text>
+    </g>
+
+    <!-- step 4: a pocket corner, plan view -->
+    <g data-k="cornG" {...attrs(S.cornG)}>
+      <path data-k="cWall" fill="var(--rd-steel)" fill-opacity="0.35" stroke="none" {...attrs(S.cWall)}></path>
+      <g mask="url(#chw-cut)">
+        <path data-k="band" fill="var(--rd-accent)" fill-opacity="0.3" stroke="none" {...attrs(S.band)}></path>
+        <path data-k="fRough" fill="none" stroke="var(--rd-muted)" stroke-dasharray="4 3" {...attrs(S.fRough)}></path>
+      </g>
+      <path data-k="fFinal" fill="none" stroke="var(--rd-ink)" stroke-width="1.6" {...attrs(S.fFinal)}></path>
+      <circle data-k="cutter" r={CHAT.corner.px} fill="var(--rd-steel)" fill-opacity="0.12" stroke="var(--rd-muted)" stroke-width="1.4" {...attrs(S.cutter)}></circle>
+      <g data-k="cutC" {...attrs(S.cutC)}>
+        <path d="M-5,0 L5,0 M0,-5 L0,5" fill="none" stroke="var(--rd-muted)"></path>
+      </g>
+      <path data-k="arcE" fill="none" stroke="var(--rd-hot)" stroke-width="4" {...attrs(S.arcE)}></path>
+      <text data-k="arcT" font-size="11" text-anchor="middle" fill="var(--rd-ink)" class="halo" {...attrs(S.arcT)}>{S.arcT.text}</text>
+      <text x="124" y="220" font-size="11" fill="var(--rd-ink)">{K.D} mm cutter · {stock} mm of stock</text>
+      <text x="124" y="236" font-size="11" fill="var(--rd-muted)">for illustration only</text>
+    </g>
+
+    <!-- step 4: the rules for the drawing -->
+    <text data-k="lev" x="520" y="84" font-size="11" fill="var(--rd-accent)" {...attrs(S.lev)}>on the drawing:</text>
+    <text data-k="lv0" x="520" y="104" font-size="11" fill="var(--rd-ink)" {...attrs(S.lv0)}>{levers[0]}</text>
+    <text data-k="lv1" x="520" y="120" font-size="11" fill="var(--rd-ink)" {...attrs(S.lv1)}>{levers[1]}</text>
+    <text data-k="lv2" x="520" y="136" font-size="11" fill="var(--rd-ink)" {...attrs(S.lv2)}>{levers[2]}</text>
+    <text data-k="lv3" x="520" y="152" font-size="11" fill="var(--rd-ink)" {...attrs(S.lv3)}>{levers[3]}</text>
+    <text data-k="lv4" x="520" y="168" font-size="11" fill="var(--rd-ink)" {...attrs(S.lv4)}>{levers[4]}</text>
+    <text data-k="lv5" x="520" y="184" font-size="11" fill="var(--rd-ink)" {...attrs(S.lv5)}>{levers[5]}</text>
+    <g data-k="levSrc" {...attrs(S.levSrc)}>
+      <text x="520" y="206" font-size="11" fill="var(--rd-muted)">R ≥ depth ÷ 3: Protolabs Network</text>
+      <text x="520" y="220" font-size="11" fill="var(--rd-muted)">finishing cutter ⌀ ≤ 1.5 R: Sandvik Coromant</text>
+      <text x="520" y="234" font-size="11" fill="var(--rd-muted)">the other lines: see the caption</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Model: one tool mode cuts its own wave. The delay equation is eq. (24) of Altintas and co-authors (2020), with the
+    tooth free to leave the cut. The damping ratio is 0.05, at the worst speed of lobe 3, for illustration only. Depths
+    are multiples of the absolute limit 2ζ(1 + ζ) of eq. (27). Waves and chips are in units of the feed per tooth. The
+    knock sets the first wave. Thus the ratios to the first wave and the pass where the tooth first leaves the cut are
+    for illustration only. Milling adds more modes and directional factors that change as the tooth turns. The step 3
+    depths are predictions by Schmitz and co-authors (2004) for one tool, holder, spindle and material. Each is at the
+    best speed for its stick-out. Slot tests at a 121 mm stick-out agreed with the predicted limits. The 18% and the
+    22% are computed here from their values, and the 22% counts layers only. The step 4 arcs are plan geometry,
+    computed here for a finishing pass after a pass with the same cutter. More stock in the corner gives a larger wrap.
+    In a 90° corner of a pocketing path, the radial depth of cut briefly becomes the full cutter diameter (Tyler and
+    co-authors, 2015). The corner depth ratio is computed here with the zero-order solution of Altintas and co-authors
+    (2020). The tool is round and has the same mode in each direction, and the force ratio K<sub>r</sub> is 0.3 or 0.6.
+    For the smallest stable depth, this solution and Tlusty's average-angle solution give 0.05 to 0.22 of the wall
+    value. At the same speed, for tooth frequencies of 0.2 to 1.6 times the natural frequency, the zero-order ratio is
+    a quarter or less. The zero-order solution uses only the average of the directional factors. Altintas and
+    co-authors give a multi-frequency solution for small wraps, which is not used here. Protolabs Network gives a
+    corner radius of a third of the cavity depth or more. It gives a cutting length of typically 3 to 4 diameters for
+    end mills. The depth rule of about 4 cutter diameters is common shop guidance. The other lines of the list are the
+    reasoning of this page. The 1.5 R limit for a finishing cutter is from Sandvik Coromant. Thin walls are not
+    modelled.
+  </Fragment>
+</Explainer>

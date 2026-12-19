@@ -1,0 +1,291 @@
+---
+// Animation: the gas sealed in a sprayed porous insulation by its finish. Two test panels with implanted disbonds are
+// pumped down in a chamber, along the states of the page's worked example. With open edges the gas can escape and
+// nothing lifts. With sealed edges the gas lifts the layer over each disbond: the 100 mm disbond cracks before the
+// end-of-burn state (Δp 59.2 kPa, critical 68 mm) and the 40 mm disbond in the coast (Δp 108.9 kPa, critical 20 mm).
+// Then the limit for the worst case. Crack data: MSA-1, Cruse, NASA CR-192522 (1993), for illustration only.
+// State: blister() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { BLIS, blister, blK, blX, blY, blDp, blCrit, blDpc, blSmileLen, attrs } from '../lib/explainers';
+
+const S = blister([1, 1, 1, 1]);
+const B = BLIS;
+const P = B.pan;
+const Sc = B.sec;
+const H = B.ch;
+const steps = [
+  {
+    ms: B.ms[0],
+    html: `<b>The finish seals the gas in.</b> The frustum of the Space Shuttle solid rocket booster had a sprayed insulation. Cruse (1993) studied its MSA-2 type: a resin with glass fibres, hollow phenolic and glass microballoons, and ground cork. About 20 to 40% of its volume is pores, the same as MSA-1, the material of the panel tests. A hypalon paint covers it to keep water out. Hypalon is also a vapour barrier, so it keeps the gas in the pores. The gas is sealed at about the ground pressure, here 101.3 kPa and 20 °C (assumed). On the test panels, a PTFE coat on the substrate stopped the bond in some places. These implanted disbonds are dashed. The left panel has open edges. The right panel has its edges sealed, so its gas cannot leave.`,
+  },
+  {
+    ms: B.ms[1],
+    html: `<b>Sealed, the gas lifts the layer.</b> USBI, NASA's prime contractor for the booster, lowered the air pressure around MSA-1 panels. With open edges, the gas could escape, and no smiley cracks formed. With sealed edges, the trapped gas lifted the layer over the disbonds, and the layer cracked. A larger disbond cracked at a lower pressure difference. Cruse found that Δp√a stayed at about 10 psi√in, with a as half the size. The model uses the mean of Cruse's Table I, 10.9 kPa√m. Here the chamber goes to the end-of-burn state of this page's example: 47.2 kPa, with the gas at the bond temperature, 34.7 °C. Δp is 59.2 kPa, so disbonds over about 68 mm across crack (52 to 96 mm; computed here, MSA-1 values for illustration only). In Table I, test C1 cracked a 66 mm disbond at 59.3 kPa. In a closed-cell layer, the gas in a disbond expands as the layer lifts. A lift of three times the gap halves its pressure (computed here).`,
+  },
+  {
+    ms: B.ms[2],
+    html: `<b>The coast loads it more than the burn.</b> After burnout, the vehicle climbs on and the air thins more. The heat soaks through the layer, so the bond and the gas get hotter. At the end of the coast, the air is at 19.3 kPa and the bond at 97.7 °C. The gas is at 128.2 kPa, and Δp is 108.9 kPa (computed here). Disbonds over about 20 mm across crack (15 to 28 mm; computed here, for illustration only). On Cruse's line, that is less than a third of the burnout size, whatever the value of Δp√a. Table I covers 51 to 152 mm and 43 to 68 kPa, so 20 mm is an extrapolation. The 40 mm disbond cracks; the 12 mm one holds. The altitude alone gives 82.0 kPa; the heat adds 26.9 kPa, a third more. Cruse states that the critical size 'will go down' with the temperature rise. The model includes the hotter gas. It does not include the loss of strength.`,
+  },
+  {
+    ms: B.ms[3],
+    html: `<b>Limit disbonds for the worst case.</b> Set the largest acceptable disbond for the lowest outside pressure and the highest gas pressure while the finish is sealed. That is the hottest gas, from the coldest state at which the pores were at ground pressure. With connected pores, the gas is at a mean of the layer temperatures, 167.7 °C at the end of the coast. In a vacuum, Δp is then 152.4 kPa, and disbonds over about 10 mm crack (8 to 14 mm; computed here, for illustration only). From a −40 °C start, with the pores at ground pressure there, it is about 7 mm (computed here). A hot layer is also weaker, so set the real limit by a panel test. This page cites no standard for it. For a failure analysis, USBI tested MSA-1 panels with sealed edges at low pressure, at first with heat and then without. Cruse traced the cracks to stress risers at excess PR-1422 fastener sealant and to weakly bonded surfaces, and called it 'not an overwhelming problem'. Remove the excess sealant and prepare the surfaces correctly. If the cracked layer comes off, the bare case of the example passes 120 °C within about 2.5 s (computed here).`,
+  },
+];
+const f1 = (x: number) => x.toFixed(1);
+const yc = P.y + P.h / 2;
+const disb = (x0: number) => B.d.map((d, i) => ({ xc: x0 + B.off[i], r: (P.s * d) / 2, d }));
+const qa = disb(P.x[0]);
+const qb = disb(P.x[1]);
+const all = [...qa, ...qb];
+// the finish on the sealed panel's section: straight pieces between the domes
+const finB = [
+  [P.x[1], qb[0].xc - qb[0].r],
+  [qb[0].xc + qb[0].r, qb[1].xc - qb[1].r],
+  [qb[1].xc + qb[1].r, qb[2].xc - qb[2].r],
+  [qb[2].xc + qb[2].r, P.x[1] + P.w],
+];
+// the vents of the open panel: arrows outward at the edges, in plan and in section
+const arr = (x1: number, y: number, x2: number) => `M${x1},${y} H${x2} M${x2},${y} l${x2 > x1 ? -4 : 4},-3 v6 z`;
+const xl = P.x[0];
+const xr = P.x[0] + P.w;
+const ym = (Sc.top + Sc.bot) / 2;
+const vents = [arr(xl + 2, yc - 14, xl - 12), arr(xl + 2, yc + 14, xl - 12), arr(xr - 2, yc - 14, xr + 12), arr(xr - 2, yc + 14, xr + 12), arr(xl + 2, ym, xl - 12), arr(xr - 2, ym, xr + 12)].join(' ');
+// a smiley crack: an arc of 220° at 0.85 of the disbond radius, through the lower side
+const smile = (xc: number, R: number) => {
+  const a0 = (-20 * Math.PI) / 180;
+  const a1 = (200 * Math.PI) / 180;
+  return `M${(xc + R * Math.cos(a0)).toFixed(2)},${(yc + R * Math.sin(a0)).toFixed(2)} A${R} ${R} 0 1 1 ${(xc + R * Math.cos(a1)).toFixed(2)},${(yc + R * Math.sin(a1)).toFixed(2)}`;
+};
+const crackD = (q: { xc: number; r: number }) => `M${q.xc - q.r},${Sc.bot} L${q.xc - q.r + 5},${Sc.top - 2} M${q.xc + q.r},${Sc.bot} L${q.xc + q.r - 5},${Sc.top - 2}`;
+const puffD = (q: { xc: number; r: number }) => `M${q.xc + q.r - 6},${Sc.top - 6} q3,-4 0,-8 M${q.xc + q.r - 1},${Sc.top - 6} q3,-4 0,-8 M${q.xc - q.r + 6},${Sc.top - 6} q-3,-4 0,-8`;
+// the chart: Cruse's line Δp√a = K, from the top of the chart to its right edge
+const dTop = (K: number) => 2000 * (K / H.pMax) ** 2;
+const line = (K: number, d0: number, d1: number) => {
+  const pts: string[] = [];
+  for (let i = 0; i <= 60; i++) {
+    const d = d0 + ((d1 - d0) * i) / 60;
+    pts.push(`${blX(d).toFixed(1)},${blY(blDpc(d, K)).toFixed(1)}`);
+  }
+  return pts;
+};
+const band = [...line(blK.hi, dTop(blK.hi), H.dMax), ...line(blK.lo, dTop(blK.lo), H.dMax).reverse()].join(' ');
+const dLo = 50.8 * Math.min(...B.t1.map((q) => q.a));
+const dHi = 50.8 * Math.max(...B.t1.map((q) => q.a));
+const pts = B.t1.map((q) => ({ x: blX(50.8 * q.a), y: blY(q.dp * B.psi), sq: q.sq, y1: q.hi ? blY(q.hi * B.psi) : 0, y2: q.lo ? blY(q.lo * B.psi) : 0, bar: !!q.lo }));
+const ticks = [0, 50, 100, 150];
+const marks = B.d.map((d) => ({ d, x: blX(d), y: blY(blDpc(d)) }));
+const dAlt = blDp(B.coast.pa, B.tS);
+const dW = blDp(B.worst.pa, B.worst.t);
+const yAlt = blY(dAlt);
+const yW = blY(dW);
+const jar = 'M30,270 L30,80 Q30,46 64,46 L416,46 Q450,46 450,80 L450,270';
+---
+
+<Explainer name="blister" title="Animation · the gas sealed under the finish lifts the insulation over a disbond as the vehicle climbs" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="gbl-desc">
+    <desc id="gbl-desc">
+      Left: a vacuum chamber with two test panels of a sprayed porous layer under a finish, seen from above and in
+      section. Each panel has three implanted disbonds, 100, 40 and 12 millimetres across. The left panel has open
+      edges, and the right panel has sealed edges. The chamber pressure falls and the panels heat, along the states of
+      this page's worked example. The gas leaves the open panel at its edges, and nothing lifts. In the sealed panel,
+      the layer lifts over each disbond. The 100 millimetre disbond cracks before the end-of-burn state. The 40
+      millimetre disbond cracks in the coast. Each crack is an arc inside its circle, a smiley crack. The 12 millimetre
+      disbond holds. Right: the pressure difference that cracks the layer, against the disbond size, from the MSA-1
+      panel tests. A level line shows the pressure difference of the sealed panel. It is 59.2 kilopascals at the end of
+      the burn and 108.9 at the end of the coast. The critical size moves from about 68 to 20 millimetres. A dashed
+      line shows 82.0 kilopascals from the altitude alone. At the end, a second dashed line shows a vacuum with the
+      pore gas at 167.7 °C. It passes above the crack point of the 12 millimetre disbond and meets the crack line at
+      about 10 millimetres. A panel then lists four design actions.
+    </desc>
+    <defs>
+      <pattern id="gbl-pores" width="7" height="6" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="0.9" fill="var(--rd-panel2)"></circle>
+        <circle cx="5.5" cy="4.6" r="1.1" fill="var(--rd-panel2)"></circle>
+      </pattern>
+      <pattern id="gbl-layer" width="7" height="6" patternUnits="userSpaceOnUse">
+        <rect width="7" height="6" fill="var(--rd-insul)"></rect>
+        <circle cx="2" cy="2" r="0.9" fill="var(--rd-panel2)"></circle>
+        <circle cx="5.5" cy="4.6" r="1.1" fill="var(--rd-panel2)"></circle>
+      </pattern>
+      <clipPath id="gbl-fin"><rect data-k="finC" x={P.x[0]} y="40" height="220" {...attrs(S.finC)}></rect></clipPath>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+
+    <!-- the chamber -->
+    <path data-k="air" d={`${jar} Z`} fill="var(--rd-blue)" {...attrs(S.air)}></path>
+    <path d={jar} fill="none" stroke="var(--rd-muted)" stroke-width="1.5"></path>
+    <g><rect x="22" y="270" width="436" height="8" fill="var(--rd-steel)"></rect></g>
+    <path d="M440,278 L440,290 L462,290" fill="none" stroke="var(--rd-muted)" stroke-width="3"></path>
+    <text x="466" y="294" font-size="10.5" fill="var(--rd-muted)">pump</text>
+    <text x="44" y="64" font-size="11" fill="var(--rd-muted)">vacuum chamber</text>
+    <text data-k="gauge" x="436" y="64" font-size="11" text-anchor="end" fill="var(--rd-ink)">{S.gauge.text}</text>
+
+    <!-- the two panels: in plan, and in section under each -->
+    <g data-k="pan" {...attrs(S.pan)}>
+      <text x={P.x[0]} y="86" font-size="11" fill="var(--rd-ink)">edges open</text>
+      <g>
+        {P.x.map((x0) => (
+          <>
+            <rect x={x0} y={P.y} width={P.w} height={P.h} fill="var(--rd-insul)"></rect>
+            <rect x={x0} y={Sc.bot} width={P.w} height={Sc.sub} fill="var(--rd-steel)"></rect>
+            <rect x={x0} y={Sc.top} width={P.w} height={Sc.bot - Sc.top} fill="var(--rd-insul)"></rect>
+          </>
+        ))}
+        <rect x={P.x[1]} y={P.y} width={P.w} height={P.h} fill="url(#gbl-pores)"></rect>
+        <rect x={P.x[1]} y={Sc.top} width={P.w} height={Sc.bot - Sc.top} fill="url(#gbl-pores)"></rect>
+      </g>
+      <g data-k="poA" {...attrs(S.poA)}>
+        <rect x={P.x[0]} y={P.y} width={P.w} height={P.h} fill="url(#gbl-pores)"></rect>
+        <rect x={P.x[0]} y={Sc.top} width={P.w} height={Sc.bot - Sc.top} fill="url(#gbl-pores)"></rect>
+      </g>
+      <!-- the sealed panel: the lifted layer and the gas pocket over each disbond -->
+      <path data-k="dm0" fill="url(#gbl-layer)" {...attrs(S.dm0)}></path>
+      <path data-k="dm1" fill="url(#gbl-layer)" {...attrs(S.dm1)}></path>
+      <path data-k="dm2" fill="url(#gbl-layer)" {...attrs(S.dm2)}></path>
+      <path data-k="pb0" fill="var(--rd-panel2)" {...attrs(S.pb0)}></path>
+      <path data-k="pb1" fill="var(--rd-panel2)" {...attrs(S.pb1)}></path>
+      <path data-k="pb2" fill="var(--rd-panel2)" {...attrs(S.pb2)}></path>
+      <g data-k="gs0" {...attrs(S.gs0)}><path data-k="pk0" fill="var(--rd-blue)" {...attrs(S.pk0)}></path></g>
+      <g data-k="gs1" {...attrs(S.gs1)}><path data-k="pk1" fill="var(--rd-blue)" {...attrs(S.pk1)}></path></g>
+      <g data-k="gs2" {...attrs(S.gs2)}><path data-k="pk2" fill="var(--rd-blue)" {...attrs(S.pk2)}></path></g>
+      <!-- the PTFE patches: the implanted disbonds -->
+      <g data-k="ptfe" fill="none" stroke="var(--rd-ink)" stroke-dasharray="3 2" {...attrs(S.ptfe)}>
+        {all.map((q) => (
+          <>
+            <circle cx={q.xc} cy={yc} r={q.r}></circle>
+            <line x1={q.xc - q.r} x2={q.xc + q.r} y1={Sc.bot - 0.8} y2={Sc.bot - 0.8} stroke-width="1.6"></line>
+            <text x={q.xc} y="188" font-size="10" text-anchor="middle" stroke="none" fill="var(--rd-muted)">{q.d === 100 ? '100 mm' : q.d}</text>
+          </>
+        ))}
+      </g>
+      <!-- the finish: it comes on from the left -->
+      <g clip-path="url(#gbl-fin)">
+        <g>
+          <rect x={P.x[0]} y={P.y} width={P.w} height={P.h} fill="var(--rd-ink)" fill-opacity="0.12"></rect>
+          <rect x={P.x[1]} y={P.y} width={P.w} height={P.h} fill="var(--rd-ink)" fill-opacity="0.12"></rect>
+        </g>
+        <g stroke="var(--rd-ink)" stroke-width="1.6" fill="none">
+          <line x1={P.x[0]} x2={P.x[0] + P.w} y1={Sc.top} y2={Sc.top}></line>
+          {finB.map(([a, b]) => (
+            <line x1={a} x2={b} y1={Sc.top} y2={Sc.top}></line>
+          ))}
+          <path data-k="fn0" {...attrs(S.fn0)}></path>
+          <path data-k="fn1" {...attrs(S.fn1)}></path>
+          <path data-k="fn2" {...attrs(S.fn2)}></path>
+        </g>
+      </g>
+      <g data-k="edge" stroke="var(--rd-ink)" stroke-width="2.5" fill="none" {...attrs(S.edge)}>
+        <g><rect x={P.x[1]} y={P.y} width={P.w} height={P.h}></rect></g>
+        <line x1={P.x[1]} x2={P.x[1]} y1={Sc.top} y2={Sc.bot}></line>
+        <line x1={P.x[1] + P.w} x2={P.x[1] + P.w} y1={Sc.top} y2={Sc.bot}></line>
+        <text x={P.x[1]} y="86" font-size="11" stroke="none" fill="var(--rd-ink)">edges sealed</text>
+      </g>
+      <path data-k="vent" d={vents} stroke="var(--rd-blue)" stroke-width="1.4" fill="var(--rd-blue)" {...attrs(S.vent)}></path>
+      <!-- the cracks: an arc in plan, slanted cracks in section, and the gas that escapes -->
+      <path data-k="sm0" d={smile(qb[0].xc, 0.85 * qb[0].r)} fill="none" stroke="var(--rd-warn)" stroke-width="2" stroke-dasharray={blSmileLen(0)} {...attrs(S.sm0)}></path>
+      <path data-k="sm1" d={smile(qb[1].xc, 0.85 * qb[1].r)} fill="none" stroke="var(--rd-warn)" stroke-width="2" stroke-dasharray={blSmileLen(1)} {...attrs(S.sm1)}></path>
+      <path data-k="cr0" d={crackD(qb[0])} fill="none" stroke="var(--rd-warn)" stroke-width="1.6" {...attrs(S.cr0)}></path>
+      <path data-k="cr1" d={crackD(qb[1])} fill="none" stroke="var(--rd-warn)" stroke-width="1.6" {...attrs(S.cr1)}></path>
+      <path data-k="pf0" d={puffD(qb[0])} stroke="var(--rd-blue)" fill="none" {...attrs(S.pf0)}></path>
+      <path data-k="pf1" d={puffD(qb[1])} stroke="var(--rd-blue)" fill="none" {...attrs(S.pf1)}></path>
+      <text data-k="smT" class="halo" x={P.x[1] + 5} y="173" font-size="10" fill="var(--rd-ink)" {...attrs(S.smT)}>smiley crack</text>
+      <text x={P.x[0]} y="256" font-size="10.5" fill="var(--rd-muted)">section (not to scale)<tspan data-k="secT" {...attrs(S.secT)}>: finish, porous layer, PTFE patch</tspan></text>
+    </g>
+
+    <!-- step 4: the design actions -->
+    <g>
+      <rect data-k="noteBox" x="40" y="72" width="400" height="190" rx="4" fill="var(--rd-panel)" stroke="var(--rd-muted)" {...attrs(S.noteBox)}></rect>
+      <g data-k="nt0" font-size="11" {...attrs(S.nt0)}>
+        <text x="54" y="96" fill="var(--rd-ink)">1. Disbond limit: lowest outside, highest gas pressure.</text>
+        <text x="66" y="111" fill="var(--rd-muted)">Callout: DISBOND NOT OVER [ ] MM ACROSS. INSPECT BY [ ].</text>
+      </g>
+      <g data-k="nt1" font-size="11" {...attrs(S.nt1)}>
+        <text x="54" y="136" fill="var(--rd-ink)">2. Cause (Cruse): excess PR-1422 sealant, weak bonds.</text>
+        <text x="66" y="151" fill="var(--rd-muted)">Remove it; prepare the surfaces; spray to limit voids.</text>
+      </g>
+      <g data-k="nt2" font-size="11" {...attrs(S.nt2)}>
+        <text x="54" y="176" fill="var(--rd-ink)">3. Panel test: real layer and finish, implanted disbonds,</text>
+        <text x="66" y="191" fill="var(--rd-muted)">edges sealed, low pressure (as USBI did for MSA-1).</text>
+      </g>
+      <g data-k="nt3" font-size="11" {...attrs(S.nt3)}>
+        <text x="54" y="216" fill="var(--rd-ink)">4. If the cracked layer comes off, the case is bare:</text>
+        <text x="66" y="231" fill="var(--rd-muted)">in the example, 120 °C within 2.5 s (computed here).</text>
+      </g>
+    </g>
+
+    <!-- the chart: the pressure difference that cracks the layer, against the disbond size -->
+    <g data-k="chart" {...attrs(S.chart)}>
+      <text x="540" y="52" font-size="11.5" fill="var(--rd-muted)">Δp to crack, kPa · MSA-1 (Cruse, Table I)</text>
+      <text x="540" y="66" font-size="10.5" fill="var(--rd-muted)">○ circle □ strip · dashed: outside Table I</text>
+      <line x1={H.x0} x2={H.x0 + H.w} y1={H.y0} y2={H.y0} stroke="var(--rd-muted)"></line>
+      <line x1={H.x0} x2={H.x0} y1={blY(H.pMax)} y2={H.y0} stroke="var(--rd-muted)"></line>
+      {ticks.map((q) => (
+        <>
+          <line x1={H.x0 - 4} x2={H.x0} y1={blY(q)} y2={blY(q)} stroke="var(--rd-muted)"></line>
+          <text x={H.x0 - 7} y={blY(q) + 4} font-size="10.5" text-anchor="end" fill="var(--rd-muted)">{q}</text>
+          <line x1={blX(q)} x2={blX(q)} y1={H.y0} y2={H.y0 + 4} stroke="var(--rd-muted)"></line>
+          <text x={blX(q)} y={H.y0 + 15} font-size="10.5" text-anchor="middle" fill="var(--rd-muted)">{q}</text>
+        </>
+      ))}
+      <text x={H.x0 + H.w / 2} y={H.y0 + 29} font-size="11" text-anchor="middle" fill="var(--rd-muted)">disbond size across, mm</text>
+      <polygon points={band} fill="var(--rd-accent)" fill-opacity="0.1"></polygon>
+      <polyline points={line(blK.mean, dTop(blK.mean), dLo).join(' ')} fill="none" stroke="var(--rd-accent)" stroke-width="2" stroke-dasharray="4 3"></polyline>
+      <polyline points={line(blK.mean, dLo, dHi).join(' ')} fill="none" stroke="var(--rd-accent)" stroke-width="2"></polyline>
+      <polyline points={line(blK.mean, dHi, H.dMax).join(' ')} fill="none" stroke="var(--rd-accent)" stroke-width="2" stroke-dasharray="4 3"></polyline>
+      <g fill="none" stroke="var(--rd-ink)">
+        {pts.map((q) => (
+          <>
+            {q.bar && <line x1={q.x} x2={q.x} y1={q.y1} y2={q.y2}></line>}
+            {q.sq ? <rect x={q.x - 3} y={q.y - 3} width="6" height="6"></rect> : <circle cx={q.x} cy={q.y} r="3.2"></circle>}
+          </>
+        ))}
+      </g>
+      <!-- the drawn disbonds: each point fills when its disbond cracks -->
+      {marks.map((q) => (
+        <>
+          <line x1={q.x} x2={q.x} y1={H.y0} y2={q.y} stroke="var(--rd-muted)" stroke-dasharray="1 3"></line>
+          <text x={q.x + 3} y={H.y0 - 4} font-size="10" fill="var(--rd-muted)">{q.d}</text>
+        </>
+      ))}
+      <circle data-k="ck0" cx={marks[0].x} cy={marks[0].y} r="3.6" fill="var(--rd-warn)" stroke="var(--rd-warn)" {...attrs(S.ck0)}></circle>
+      <circle data-k="ck1" cx={marks[1].x} cy={marks[1].y} r="3.6" fill="var(--rd-warn)" stroke="var(--rd-warn)" {...attrs(S.ck1)}></circle>
+      <circle data-k="ck2" cx={marks[2].x} cy={marks[2].y} r="3.6" fill="var(--rd-warn)" stroke="var(--rd-warn)" {...attrs(S.ck2)}></circle>
+      <g data-k="alt" {...attrs(S.alt)}>
+        <line x1={H.x0} x2={H.x0 + H.w} y1={yAlt} y2={yAlt} stroke="var(--rd-blue)" stroke-dasharray="5 3"></line>
+        <text class="halo" x={H.x0 + H.w - 4} y={yAlt - 5} font-size="10.5" text-anchor="end" fill="var(--rd-ink)">altitude alone {f1(dAlt)} kPa</text>
+      </g>
+      <g data-k="worst" {...attrs(S.worst)}>
+        <line x1={H.x0} x2={H.x0 + H.w} y1={yW} y2={yW} stroke="var(--rd-hot)" stroke-dasharray="5 3"></line>
+        <text class="halo" x={H.x0 + H.w - 4} y={yW - 5} font-size="10.5" text-anchor="end" fill="var(--rd-ink)">vacuum, gas at {f1(B.worst.t)} °C: {Math.round(blCrit(dW))} mm</text>
+      </g>
+      <line data-k="dpL" x1={H.x0} x2={H.x0 + H.w} stroke="var(--rd-accent)" stroke-width="1.6" {...attrs(S.dpL)}></line>
+      <text data-k="dpT" class="halo" x={H.x0 + H.w - 24} font-size="11" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.dpT)}>{S.dpT.text}</text>
+      <line data-k="cdrop" stroke="var(--rd-accent)" stroke-dasharray="2 2" {...attrs(S.cdrop)}></line>
+      <circle data-k="cdot" r="4" fill="var(--rd-accent)" stroke="var(--rd-ink)" {...attrs(S.cdot)}></circle>
+      <text data-k="cdT" class="halo" font-size="11" fill="var(--rd-ink)" {...attrs(S.cdT)}>{S.cdT.text}</text>
+    </g>
+
+    <text x="20" y="312" font-size="11" fill="var(--rd-muted)">panels schematic · lift and layer not to scale</text>
+    <text x="850" y="312" font-size="11" text-anchor="end" fill="var(--rd-muted)">crack data MSA-1 (Cruse 1993) · flight: this page's example</text>
+  </svg>
+  <Fragment slot="caption">
+    Model: the gas in the pores is sealed at 101.3 kPa and 20 °C (assumed), at constant volume. Steps 2 and 3 take it at
+    the bond temperature of the worked example. If the pores connect, the gas is at the harmonic mean (in kelvin) of the
+    layer temperatures. That is 167.7 °C at the end of the coast, which gives about 13.5 mm (computed here). Step 4 puts
+    this gas in a vacuum, the lowest outside pressure. Its −40 °C case starts the example flight at −40 °C, with the
+    pores at ground pressure there. A charring surface may open the finish: the cork surface of the example passes 200
+    °C within 2 s (computed here). Liquid water in the pores would raise the end-of-coast gas pressure by about 90 kPa
+    and give about 6 mm (computed here). The outside pressure is the 1976 standard atmosphere at 6 km and 12 km. The
+    crack line is Cruse's Δp√a = K, with K = 10.9 kPa√m, the mean of Table I (9.6 to 12.9 kPa√m). K stays at its
+    room-temperature value, but MSA-1 lost more than half of its flatwise tensile strength from 74 °F to 200 °F (Cruse).
+    Thus the hot sizes are not conservative. Table I covers 51 to 152 mm, and the line is dashed outside that range. A
+    free fit of Table I gives Δp ∝ a<sup>−0.32</sup>. It gives about 9 mm at the end of the coast and 3 mm in step 4
+    (computed here). Under 2 mm of cork phenolic, a closed 40 mm disbond with a 10 µm gap keeps 3 to 6% of Δp. A gap of
+    about 0.85 mm could still crack a closed disbond (computed here; clamped plate, E 200 MPa and ν 0.3 assumed). All
+    critical sizes are MSA-1 values, for illustration only. The panel, the lift and the layer thickness are schematic.
+    Sources: T. A. Cruse, NASA CR-192522 (1993); Historic American Engineering Record, HAER No. TX-116, Part V; U.S.
+    Standard Atmosphere, 1976; IAPWS-IF97.
+  </Fragment>
+</Explainer>

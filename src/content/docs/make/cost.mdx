@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import CornerRadius from '../../../components/CornerRadius.astro';
+import ToothWave from '../../../components/ToothWave.astro';
 import CostCalc from '../../../components/CostCalc.astro';
 import ToleranceCost from '../../../components/ToleranceCost.astro';
 import Adv from '../../../components/Adv.astro';
@@ -68,13 +69,21 @@ wider tolerance in the same grade.
 
 - **Fewer setups.** Each setup is new datums, time and risk. Put the critical features on faces that one orientation
   reaches, and dimension them from the same datums.
-- **Internal corner radii** of at least a third of the pocket depth, one common radius on the part, and a little larger
-  than a stock cutter.
-- **Pocket depth** under about four times the cutter diameter.
+- **Internal corner radii** of at least a third of the pocket depth, with one common radius on the part. Make it a
+  little larger than the radius of a stock cutter. Then the cutter moves on an arc and does not stop in the corner.
+  In a corner, more of the cutter is in the cut than on a wall, so a finishing pass can chatter there first.
+- **Pocket depth** under about four times the cutter diameter. The stick-out follows the depth. A longer tool is a
+  softer spring. It usually chatters at a smaller depth of cut, and then it must cut in more layers.
 - **Thin walls** under about 1 mm in aluminium, or 0.5 mm in steel, chatter and distort. Make them thicker, or support
   them during machining.
 - **Standard features:** standard thread sizes, standard drill sizes for holes, and standard tool angles for chamfers.
 - **Buy stock near the final size,** and batch the parts so that the setup is shared.
+
+<Adv label="Animation: why a long, thin cutter chatters">
+
+<ToothWave />
+
+</Adv>
 
 ## Quantity and the learning curve
 
@@ -135,12 +144,14 @@ The starting values in each tab of the calculator are the values of this example
 - **No overhead structure, scrap, lead time or currency.** These can change the result a lot.
 - **One learning rate** for all the recurring cost. Material does not learn; labour does.
 - **Cost is not the only criterion.** Properties, qualification, risk and lead time often decide.
+- **The chatter animation (in ADVANCED) has one tool mode.** The stable depth of a real tool, holder, spindle and
+  material changes with the speed. It is predicted from the measured response at the tool point, or found by test cuts.
 
 ## On the drawing
 
 - **A general tolerance** in the title block, and individual tolerances only where the function needs them.
 - **The finish** on the surfaces that need it, and a general finish for the rest.
-- **Common internal radii** and standard thread and hole sizes.
+- **Common internal radii**, sized for the deepest pocket, and standard thread and hole sizes.
 - **Special processes** only where the function needs them, each with its specification.
 - **The inspection level** that agrees with the classification of the part.
 
@@ -153,6 +164,14 @@ The starting values in each tab of the calculator are the values of this example
 - NASA, *Cost Estimating Handbook* (current edition), learning curves and parametric estimating.
 - M. F. Ashby, *Materials Selection in Mechanical Design*, 5th ed., Butterworth-Heinemann (2017) (cost of materials and
   processes).
+- Y. Altintas, G. Stepan, E. Budak, T. Schmitz and Z. M. Kilic, "Chatter stability of machining operations",
+  *Journal of Manufacturing Science and Engineering* 142 (2020) 110801.
+- T. L. Schmitz, T. J. Burns, J. C. Ziegert, B. Dutterer and W. R. Winfough, "Tool length-dependent stability
+  surfaces", *Machining Science and Technology* 8 (2004) 377–397.
+- C. T. Tyler, J. Troutman and T. L. Schmitz, "Radial depth of cut stability lobe diagrams with process damping
+  effects", *Precision Engineering* 40 (2015) 318–324.
+- Protolabs Network, "How to design parts for CNC machining" (design guide).
+- Sandvik Coromant, "Milling inside corners" (knowledge article).
 
 <Aside type="note">
   This is guidance on method from general practice, with illustrative values. Costs for your hardware come from your

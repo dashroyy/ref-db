@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import HeatSources from '../../../components/HeatSources.astro';
 import HeatingCalc from '../../../components/HeatingCalc.astro';
+import GasBlister from '../../../components/GasBlister.astro';
 
 <div class="glance">
   <div><b>In one line</b>In supersonic flight the boundary layer heats the case toward the recovery temperature, hundreds of degrees above the air; a thin case gets there in seconds, so a composite case needs a few millimetres of external insulation.</div>
@@ -107,12 +108,15 @@ A few millimetres of a material with a low conductivity and a low density take m
 | --- | --- | --- | --- |
 | Cork composites | Cork phenolic sheet, cork in silicone | Low conductivity and density; easy to bond and form; chars and swells rather than spalling | Moisture; bond to the case; a char layer at high heat flux |
 | Filled silicones | Silica-filled silicone sheet or coating | Flexible over a wide temperature range; makes a silica char | Higher density; needs special primers to bond |
-| Low-density ablators | Sprayed or gunned epoxy-novolac or silicone systems | Fills complex shapes; good at high heat flux | Process control; thickness inspection |
+| Low-density ablators | Sprayed or gunned epoxy-novolac or silicone systems | Fills complex shapes; good at high heat flux | Process control; thickness inspection; gas sealed in the pores by the finish |
 | Intumescent coatings | Paints that swell when heated | Thin; mostly for fire | Little help at the heat fluxes of fast flight |
 
 - **Size it for the whole flight**, from the hottest starting temperature, and to the case limit at its peak, which
   can come after the motor burns out.
-- **Include the bond:** surface preparation, primer, adhesive and cure. A disbond lets the hot surface reach the case.
+- **Include the bond:** surface preparation, primer, adhesive and cure. A disbond that stays closed does not expose the
+  case: its thin gas gap even insulates a little. One danger is the gas: under a sealed porous layer, it can crack the
+  layer over a disbond in the climb ([animation](#when-the-finish-seals-gas-into-the-layer)). If the layer then comes
+  off, the bare case heats in seconds.
 - **Rain and particles** erode the surface in flight, and handling damages it on the ground. A finish coat protects
   it.
 - **The mass is small:** a few millimetres of cork is under 1 kg/m², much less than what a composite case saves.
@@ -165,6 +169,18 @@ is turbulent. The case starts at 20 °C, and its inner face is taken as adiabati
   of the coast, after the motor has burned out, so the flight after burnout belongs in the analysis too.
 </Aside>
 
+### When the finish seals gas into the layer
+
+A sprayed low-density layer can have many small pores. If its finish is a vapour barrier, it keeps gas in the pores as
+well as water out. As the vehicle climbs, the outside pressure falls and the layer heats. The gas in the pores then
+lifts the layer over a disbond, and can crack it. A study for NASA traced 'smiley' cracks in the sprayed insulation of
+the Space Shuttle booster frustum to this loading (Cruse, 1993). Whether the pores connect decides how much gas reaches
+a disbond. If you do not know, treat them as connected. The animation takes its temperatures from the worked example
+above. It treats the layer as sprayed and porous, and uses the crack data of MSA-1, a sprayed booster insulation, for
+illustration only.
+
+<GasBlister />
+
 ## Where this stops
 
 <Aside type="caution" title="Flat-plate heating, conduction only">
@@ -177,6 +193,9 @@ is turbulent. The case starts at 20 °C, and its inner face is taken as adiabati
 - **Transition** from laminar to turbulent flow is not predicted. The tool uses what you choose.
 - **Charring and ablation.** At high heat flux the insulation chars, gives off gas and recedes. The conduction model
   includes none of this.
+- **Gas in a sealed porous layer.** The animation uses the crack data of one sprayed material, MSA-1, at room
+  temperature. A hot layer is weaker, and the line is extrapolated below 51 mm. Get the disbond limit of the real layer
+  and finish from a panel test.
 - **Real gas and radiation.** Air is taken as a perfect gas. Radiation from the hot surface, which cools it, and
   radiation from the plume, which heats the aft end, are not included.
 - **The inner face** is adiabatic. Real cases lose a little heat inward, and gain heat from the combustion gas late in
@@ -186,7 +205,9 @@ is turbulent. The case starts at 20 °C, and its inner face is taken as adiabati
 
 - **The external insulation:** material specification, thickness and tolerance, and the zones where it goes (the
   cylinder, the domes, the skirts, around the joints).
-- **The bond:** surface preparation of the case, primer, adhesive and cure, and the inspection of the bond.
+- **The bond:** surface preparation of the case, primer, adhesive and cure, and the inspection of the bond. Give the
+  largest acceptable disbond ([ ] mm across). Set it for the lowest outside pressure and the highest gas pressure in the
+  layer while its finish is sealed.
 - **The finish:** a protective coat and its colour or solar absorptance.
 - **Repair:** the damage that is acceptable, and the repair method.
 - **The temperature limits** of the case and the adhesive, in the thermal requirements of the motor.
@@ -204,6 +225,12 @@ is turbulent. The case starts at 20 °C, and its inner face is taken as adiabati
   Wiley (2011).
 - A. Şen, J. Van den Bulcke, N. Defoirdt, J. Van Acker & H. Pereira, "Thermal behaviour of cork and cork components",
   *Thermochimica Acta* 582, 94–100 (2014): thermal decomposition of cork starts above 200 °C.
+- T. A. Cruse, *SRB Frustrum "Smiley" Cracking Phenomenon Study*, final report TAC-93-001, NASA CR-192522 (1993)
+  ([NTRS](https://ntrs.nasa.gov/citations/19930011723)): USBI's sealed-edge panel tests of MSA-1 as Cruse reports them,
+  Table I, and the cause of the cracks.
+- Historic American Engineering Record, *Space Transportation System*, HAER No. TX-116, Part V, "Solid Rocket
+  Booster/Reusable Solid Rocket Motor" ([PDF](https://www.nasa.gov/sites/default/files/files/5.pdf)): USBI as the
+  booster prime contractor.
 
 <Aside type="note">
   These are screening values for early design. The thermal requirements of your programme and the qualification of

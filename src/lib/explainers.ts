@@ -12276,4 +12276,1102 @@ export function melt(p: number[]): State {
   return st;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish, ringdown, wetpath, chill, sweat, cure, melt };
+// ---------------------------------------------------------------------------------------------------------------------
+// 86. The gas sealed under the finish lifts the insulation over a disbond as the vehicle climbs (motor/external-heating)
+// ---------------------------------------------------------------------------------------------------------------------
+// Cruse, NASA CR-192522 (1993): the sprayed insulation of the Space Shuttle booster frustum (MSA-2; the panel tests
+// used MSA-1) has 20 to 40% pores and a hypalon finish that is a vapour barrier. USBI pumped down MSA-1 panels with
+// implanted (PTFE) disbonds: open edges, no smiley cracks; sealed edges, 'smiley' cracks. Table I: Δp√a = 8.7 to
+// 11.78 psi√in, a = half the size. The gas is sealed at 101.325 kPa and 20 °C (assumed), at constant volume. Steps 2
+// and 3 take it at the bond temperature of the page's worked example (caseHeating: 2 mm cork phenolic on the 1.196 mm
+// carbon/epoxy case): 34.69 °C at 9 s and 97.71 °C at 29 s. Outside: atmosphere() at 6 km and 12 km, the phase
+// altitudes. K is kept at its room-temperature value (Cruse: a 'will go down' with temperature). The panel, the lift
+// and the layer thickness are schematic. The copied numbers are tested against aeroheating.ts (tests/explainer.test.ts).
+export const BLIS = {
+  ms: [9000, 11000, 11000, 12000],
+  pS: 101.325, // kPa: sealed at the ground pressure
+  tS: 20, // °C: sealed at the page's start temperature (assumed)
+  burn: { pa: 47.181, t: 34.69 }, // atmosphere(6) and the bond at 9 s
+  coast: { pa: 19.33, t: 97.71 }, // atmosphere(12) and the bond at 29 s
+  // the worst case for the limit: a vacuum, with the pores connected through the layer, so the gas is at the layer's
+  // harmonic-mean temperature (in K) at the end of the coast (caseHeating profile at 29 s, tested)
+  worst: { pa: 0, t: 167.7 },
+  // Cruse Table I: half-size a (in), Δp (psi, C2 the mean of 6.7 and 8.8), the printed Δp√a (psi√in), shape
+  t1: [
+    { a: 3.0, dp: 6.2, k: 10.74, sq: false }, { a: 1.3, dp: 8.6, k: 9.81, sq: false }, { a: 1.0, dp: 9.9, k: 9.9, sq: true },
+    { a: 3.0, dp: 6.8, k: 11.78, sq: false }, { a: 1.3, dp: 7.75, k: 8.84, sq: false, lo: 6.7, hi: 8.8 }, { a: 1.0, dp: 8.8, k: 8.7, sq: true },
+  ],
+  psi: 6.894757, // kPa for 1 psi
+  psiRtIn: 6.894757 * Math.sqrt(0.0254), // kPa√m for 1 psi√in
+  d: [100, 40, 12], // mm across: the drawn disbonds (for illustration only)
+  // the drawing
+  pan: { x: [48, 252], y: 92, w: 180, h: 84, s: 0.6 }, // two panels in plan, 0.6 px/mm
+  off: [46, 112, 152], // px: disbond centres from the panel's left edge
+  sec: { top: 214, bot: 232, sub: 8 }, // px: the section (layer 18 px, not to scale)
+  lift: 0.3, // px of lift at the crack for each px of radius (schematic)
+  ch: { x0: 548, w: 292, dMax: 160, pMax: 160, y0: 262, sy: 1.125 }, // the chart: size 0-160 mm, Δp 0-160 kPa
+};
+const BLB = BLIS;
+/** Cruse's K (kPa√m): the mean of the printed Table I products, and the range. */
+export const blK = (() => {
+  const ks = BLB.t1.map((q) => q.k * BLB.psiRtIn);
+  return { mean: ks.reduce((s, x) => s + x, 0) / ks.length, lo: Math.min(...ks), hi: Math.max(...ks) };
+})();
+/** The gas in the sealed pores (kPa) at t °C: constant volume, from the sealing state. */
+export const blGas = (t: number) => (BLB.pS * (t + 273.15)) / (BLB.tS + 273.15);
+/** The pressure difference (kPa) across the layer over a disbond. */
+export const blDp = (pa: number, t: number) => blGas(t) - pa;
+/** The critical size across (mm) at Δp (kPa): 2(K/Δp)². */
+export const blCrit = (dp: number, k = blK.mean) => 2000 * (k / dp) ** 2;
+/** The Δp (kPa) that cracks the layer over a disbond d mm across. */
+export const blDpc = (d: number, k = blK.mean) => k / Math.sqrt(d / 2000);
+/** The chamber (outside pressure, panel temperature) at stage k and progress u: straight lines between the states,
+ *  for illustration. */
+export const blChamber = (k: number, u: number) => {
+  if (k === 0) return { pa: BLB.pS, t: BLB.tS };
+  if (k === 1) {
+    const v = ease(seg(u, 0.1, 0.9));
+    return { pa: lerp(BLB.pS, BLB.burn.pa, v), t: lerp(BLB.tS, BLB.burn.t, v) };
+  }
+  if (k === 2) {
+    const v = ease(seg(u, 0.05, 0.85));
+    return { pa: lerp(BLB.burn.pa, BLB.coast.pa, v), t: lerp(BLB.burn.t, BLB.coast.t, v) };
+  }
+  return { pa: BLB.coast.pa, t: BLB.coast.t };
+};
+export const blX = (d: number) => BLB.ch.x0 + (BLB.ch.w * d) / BLB.ch.dMax;
+export const blY = (dp: number) => BLB.ch.y0 - BLB.ch.sy * dp;
+// The numbers that the texts of the figure call "computed here" and that the drawing does not use (tested).
+/** The lift of a clamped plate at the radius ratio ρ, as a share of the lift at the centre: (1 - ρ²)². */
+export const blShape = (rho: number) => (1 - rho * rho) ** 2;
+/** The volume under the lifted layer, as a share of the disbond area times the centre lift (1/3, by quadrature). */
+export const blShapeMean = (n = 4000) => {
+  let v = 0;
+  for (let i = 0; i < n; i++) v += (2 * ((i + 0.5) / n) * blShape((i + 0.5) / n)) / n;
+  return v;
+};
+/** The share of its pressure that the gas of a closed disbond keeps when the layer lifts by `gaps` times the gap. */
+export const blKeepP = (gaps: number) => 1 / (1 + gaps * blShapeMean());
+/** A free fit of Table I, Δp ∝ a^-n (least squares in logs): the exponent n, and the critical size across (mm). */
+export const blFit = () => {
+  const xs = BLB.t1.map((q) => Math.log(q.a)), ys = BLB.t1.map((q) => Math.log(q.dp)), N = xs.length;
+  const sum = (a: number[]) => a.reduce((s, x) => s + x, 0);
+  const sx = sum(xs), sy = sum(ys);
+  const n = -(N * sum(xs.map((x, i) => x * ys[i])) - sx * sy) / (N * sum(xs.map((x) => x * x)) - sx * sx);
+  const c = (sy + n * sx) / N;
+  return { n, crit: (dp: number) => 50.8 * Math.exp((c - Math.log(dp / BLB.psi)) / n) };
+};
+/** The saturation pressure of water (kPa) at t °C: IAPWS-IF97, region 4. */
+export const blPsat = (t: number) => {
+  const T = t + 273.15, th = T - 0.23855557567849 / (T - 650.17534844798);
+  const A = th * th + 1167.0521452767 * th - 724213.16703206;
+  const Bq = -17.073846940092 * th * th + 12020.82470247 * th - 3232555.0322333;
+  const C = 14.91510861353 * th * th - 4823.2657361591 * th + 405113.40542057;
+  return 1000 * ((2 * C) / (-Bq + Math.sqrt(Bq * Bq - 4 * A * C))) ** 4;
+};
+/** Liquid water in the pores at the end of the coast: the air (sealed with saturated vapour at tS) and saturated
+ *  vapour at the bond temperature. Returns the rise of the gas pressure (kPa) and the critical size across (mm). */
+export const blWet = () => {
+  const air = ((BLB.pS - blPsat(BLB.tS)) * (BLB.coast.t + 273.15)) / (BLB.tS + 273.15);
+  const gas = air + blPsat(BLB.coast.t);
+  return { add: gas - blGas(BLB.coast.t), crit: blCrit(gas - BLB.coast.pa) };
+};
+/** A closed disbond d mm across with a gas gap g (m), under a layer h (m) with E (Pa) and ν: a clamped plate with the
+ *  large-deflection term (Timoshenko and Woinowsky-Krieger, eq. 232). The gas (pg, kPa) expands as the layer lifts.
+ *  Returns the share of pg - pa that stays across the layer. E, ν and the gap are assumed, for illustration only. */
+export const blKept = (pg: number, pa: number, g: number, d: number, E = 200e6, h = 0.002, nu = 0.3) => {
+  const a = d / 2000, D = (E * h ** 3) / (12 * (1 - nu * nu)), m = blShapeMean();
+  const q = (w: number) => ((64 * D * h) / a ** 4) * (w / h + 0.488 * (w / h) ** 3) / 1000; // kPa to lift the plate by w
+  let lo = 0, hi = (g * (pg / pa - 1)) / m;
+  for (let i = 0; i < 100; i++) {
+    const w = (lo + hi) / 2;
+    if (q(w) < pg / (1 + (m * w) / g) - pa) lo = w;
+    else hi = w;
+  }
+  return (pg / (1 + (m * lo) / g) - pa) / (pg - pa);
+};
+/** The gap (mm) at which a closed disbond of some size reaches the crack line at the end of the coast. */
+export const blClosedGap = () => {
+  const pg = blGas(BLB.coast.t), pa = BLB.coast.pa;
+  const worst = (g: number) => {
+    let best = 0;
+    for (let d = 2; d <= BLB.ch.dMax; d += 0.5) best = Math.max(best, (blKept(pg, pa, g, d) * (pg - pa)) / blDpc(d));
+    return best;
+  };
+  let lo = 300e-6, hi = 3e-3;
+  for (let i = 0; i < 30; i++) {
+    const g = (lo + hi) / 2;
+    if (worst(g) < 1) lo = g;
+    else hi = g;
+  }
+  return 1000 * lo;
+};
+/** The dome over a disbond: the clamped-plate shape (1 - ρ²)², lift L px. Returns the layer, pocket and finish paths. */
+export const blDome = (i: number, L: number) => {
+  const xc = BLB.pan.x[1] + BLB.off[i], r = (BLB.pan.s * BLB.d[i]) / 2, { top, bot } = BLB.sec;
+  const n = 12, xs: number[] = [], f: number[] = [];
+  for (let j = 0; j <= n; j++) {
+    const x = xc - r + (2 * r * j) / n;
+    xs.push(r2(x));
+    f.push(blShape((x - xc) / r));
+  }
+  const up = xs.map((x, j) => `${x},${r2(top - L * f[j])}`).join(' ');
+  const lo = xs.map((x, j) => `${x},${r2(bot - L * f[j])}`).reverse().join(' ');
+  return { dm: `M${up} L${lo}Z`, pk: `M${xs.map((x, j) => `${x},${r2(bot - L * f[j])}`).join(' ')}Z`, fn: `M${up}` };
+};
+/** The length of the smile arc (220° at 0.85 of the disbond radius), for its dash reveal. */
+export const blSmileLen = (i: number) => r2((((0.85 * BLB.pan.s * BLB.d[i]) / 2) * (220 * Math.PI)) / 180);
+const BL_TEXT = ['The finish seals the gas in', 'Sealed, the gas lifts the layer', 'The coast loads it more than the burn', 'Limit disbonds for the worst case'];
+const blF1 = (x: number) => (Math.abs(x) < 0.05 ? 0 : x).toFixed(1);
+
+export function blister(p: number[]): State {
+  const B = BLB;
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const st: State = { stat: { text: BL_TEXT[k] } };
+  const { pa, t } = blChamber(k, u);
+  const dp = blDp(pa, t); // the sealed panel
+  // step 1: build the panels. Step 4: the panels fade out under the note box
+  const dim = k === 3 ? ease(seg(u, 0.02, 0.12)) : 0;
+  const pan = k === 0 ? ease(seg(u, 0, 0.15)) : 1 - dim;
+  const ptfe = k === 0 ? ease(seg(u, 0.15, 0.3)) : 1;
+  const fin = k === 0 ? ease(seg(u, 0.38, 0.7)) : 1;
+  const edge = k === 0 ? ease(seg(u, 0.72, 0.85)) : 1;
+  st.pan = { opacity: r2(pan) };
+  st.ptfe = { opacity: r2(ptfe) };
+  st.finC = { width: r2((B.pan.x[1] + B.pan.w - B.pan.x[0]) * fin) };
+  st.edge = { opacity: r2(edge) };
+  // the section label names the finish and the patch only when both are drawn
+  st.secT = { opacity: r2(k === 0 ? ease(seg(u, 0.62, 0.72)) : 1) };
+  st.air = { 'fill-opacity': r2((0.12 * pa) / B.pS) };
+  st.gauge = { text: `${blF1(pa)} kPa · ${blF1(t)} °C` };
+  // the open panel: its gas can escape at the edges, so its pores empty with the chamber
+  st.poA = { opacity: r2(0.15 + (0.85 * pa) / B.pS) };
+  st.vent = { opacity: r2(k === 1 ? Math.sin(Math.PI * seg(u, 0.08, 0.95)) : k === 2 ? Math.sin(Math.PI * seg(u, 0.05, 0.85)) : 0) };
+  // the sealed panel: a dome over each disbond; a crack when Δp passes its line
+  B.d.forEach((d, i) => {
+    const dpc = blDpc(d);
+    const c = clamp01((dp - dpc) / 3); // the crack opens over 3 kPa
+    const r = (B.pan.s * d) / 2;
+    const Lc = B.lift * r;
+    const L = dp <= 0 ? 0 : dp < dpc ? Lc * Math.cbrt(dp / dpc) : Lc * (1 + 0.2 * c);
+    const g = blDome(i, L);
+    st[`dm${i}`] = { d: g.dm };
+    st[`pb${i}`] = { d: g.pk };
+    st[`pk${i}`] = { d: g.pk };
+    st[`fn${i}`] = { d: g.fn };
+    st[`gs${i}`] = { 'fill-opacity': r2(0.5 * (1 - 0.8 * c)) };
+    if (i < 2) {
+      st[`sm${i}`] = { 'stroke-dashoffset': r2(blSmileLen(i) * (1 - c)) };
+      st[`cr${i}`] = { opacity: r2(c) };
+      st[`pf${i}`] = { opacity: r2(dp > dpc ? Math.sin(Math.PI * clamp01((dp - dpc) / 8)) : 0) };
+    }
+    st[`ck${i}`] = { 'fill-opacity': r2(c) };
+  });
+  st.smT = { opacity: r2(clamp01((dp - blDpc(B.d[0])) / 3)) };
+  // the chart
+  st.chart = { opacity: r2(k === 0 ? 0 : k === 1 ? ease(seg(u, 0, 0.1)) : 1) };
+  const yd = r2(blY(Math.max(0, dp)));
+  st.dpL = { y1: yd, y2: yd };
+  // the label shows above 6 kPa: lower down it would sit on the size labels of the disbonds at the axis
+  st.dpT = { y: r2(yd - 5), opacity: r2(clamp01((dp - 6) / 3)), text: `Δp ${blF1(Math.max(0, dp))} kPa` };
+  const dc = dp > 0.5 ? blCrit(dp) : Infinity;
+  const on = dc <= B.ch.dMax ? 1 : 0;
+  const xd = r2(on ? blX(dc) : blX(B.ch.dMax));
+  st.cdot = { cx: xd, cy: yd, opacity: on };
+  st.cdrop = { x1: xd, x2: xd, y1: yd, y2: B.ch.y0, opacity: on };
+  // the label sits right of the dot and above the level line, where no curve and no marker line comes. It stays inside
+  // the drawing while the dot comes in from the right edge, and it is one row higher while the Δp label is beside it
+  const cx = Math.min(xd + 7, blX(B.ch.dMax) - 96);
+  st.cdT = { x: r2(cx), y: r2(yd - 6 - 13 * clamp01((cx - 617) / 20)), opacity: on, text: on ? `critical ${Math.round(dc)} mm` : '' };
+  st.alt = { opacity: r2(k === 2 ? ease(seg(u, 0.9, 0.98)) : k === 3 ? 1 : 0) };
+  st.worst = { opacity: r2(k === 3 ? ease(seg(u, 0, 0.08)) : 0) };
+  // step 4: the notes over the chamber
+  st.noteBox = { opacity: r2(0.94 * dim) };
+  [[0.12, 0.2], [0.34, 0.42], [0.56, 0.64], [0.78, 0.86]].forEach(([a, b], i) => (st[`nt${i}`] = { opacity: r2(k === 3 ? ease(seg(u, a, b)) : 0) }));
+  // the readout: it names the state that the drawing shows
+  const dpcs = B.d.map((d) => blDpc(d));
+  let rd: string;
+  if (k === 0) {
+    if (u < 0.35) rd = 'sprayed layer · 20 to 40% pores · PTFE patches make the disbonds';
+    else if (u < 0.72) rd = 'hypalon finish: a vapour barrier, so it seals the pores (Cruse)';
+    else rd = `gas sealed at ${blF1(B.pS)} kPa and ${B.tS} °C (assumed) · Δp 0 in both panels`;
+  } else if (k === 1 || k === 2) {
+    const end = k === 1 ? u >= 0.9 : u >= 0.85;
+    const cracked = B.d.findIndex((_, i) => dp >= dpcs[i] && dp < dpcs[i] + 8);
+    const altDp = blDp(B.coast.pa, B.tS);
+    if (k === 2 && u >= 0.94) rd = `end of coast, altitude alone: Δp ${blF1(altDp)} kPa · heat adds ${blF1(dp - altDp)} kPa`;
+    else if (end) rd = `${k === 1 ? 'end of burn' : 'end of coast'}: ${blF1(pa)} kPa, ${blF1(t)} °C · Δp ${blF1(dp)} kPa · cracks above ${Math.round(dc)} mm`;
+    else if (cracked >= 0) rd = `chamber ${blF1(pa)} kPa · Δp ${blF1(dp)} kPa: the ${B.d[cracked]} mm disbond cracks`;
+    else if (k === 1 && u < 0.1) rd = 'pump down · open edges: the gas can escape · sealed edges: it stays';
+    else rd = `chamber ${blF1(pa)} kPa, panel ${blF1(t)} °C · Δp ${blF1(dp)} kPa`;
+  } else {
+    const dw = blDp(B.worst.pa, B.worst.t);
+    if (u < 0.34) rd = `dashed: vacuum, gas at ${blF1(B.worst.t)} °C · Δp ${blF1(dw)} kPa · cracks above ${Math.round(blCrit(dw))} mm`;
+    else if (u < 0.56) rd = 'cause (Cruse): excess PR-1422 sealant, weak bonds · most did not crack';
+    else if (u < 0.78) rd = 'sealed-edge panel test: as USBI tested MSA-1 · no standard cited';
+    else rd = 'if the layer comes off: bare case at 120 °C within 2.5 s (example)';
+  }
+  st.rd = { text: rd };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 87. The dry lap-shear coupon does not separate three preparations; the hot, wet wedge test does
+//     (drawing/design-guides, Adhesive bonding)
+// ---------------------------------------------------------------------------------------------------------------------
+// Data: Mazza (AFRL), FAA Bonded Structures Workshop 2004, slides 18 and 19, read from the drawing of the charts:
+// AF 163-2 film adhesive, BR 127 primer. Beam theory: G = 3 E D² h³ / (16 (a + 0.64 h)⁴), FAA DOT/FAA/AR-03/53,
+// equation 4-24. G and the shares of energy are for illustration only: ASTM D3762 is primarily qualitative and is not
+// a quantitative fracture test. E, h and D are copied here (this file must not import materials.ts); a test compares
+// E with the library. The slides give the failure mode at 60 °C as "0% coh" (interfacial); they do not say which
+// interface, so the close-up of the crack tip is a schematic.
+export const WEDGE = {
+  ms: [9000, 13000, 13000, 10000],
+  E: 73000, // MPa: Al 2024-T3, src/data/materials.json line 55 (the slides do not name the alloy; 7075-T6 is 72 GPa, line 93)
+  h: 3.175, // mm: each arm, 0.125 in (ASTM D3762 geometry, Mazza slide 15)
+  D: 3.175, // mm: the wedge, 0.125 in; taken as the opening at the load point
+  c: 0.64, // the crack-tip rotation term: a + 0.64h (Kanninen; FAA DOT/FAA/AR-03/53, equation 4-24)
+  L: 152.4, // mm: the specimen, 6 in
+  aL: 6, // mm: the load point from the end of the specimen (schematic)
+  lap: [38.9, 37.2, 38.9], // MPa: ASTM D1002, room temperature, no conditioning, BR 127 (slide 18)
+  peel: [0.9, 11.3, 10.4], // N/mm: ASTM D3167, room temperature, BR 127 (slide 18; 5, 65 and 60 lbf/in)
+  // crack lengths, mm, with the nominal times of the readings (h). 49 °C: the sanded joint from slide 18, the others
+  // from slide 19 (the finer scale). 60 °C: slide 19. The charts place the first reading between 0 and about 1 h.
+  tS: [0, 1, 2],
+  t: [0, 1, 8, 24, 168, 672],
+  a49: [[52.137, 129.941, 133.952], [30.682, 32.481, 32.481, 33.267, 33.998, 34.504], [31.975, 32.256, 32.481, 32.481, 32.986, 33.773]],
+  a60: [[27.467, 28.944, 30.716, 31.189, 33.02, 35.56], [28.472, 29.24, 29.476, 29.476, 29.948, 30.953]],
+  coh60: [0, 100], // % cohesive on the surface made in the chamber, 60 °C, 672 h: grit blast + silane, PAA
+  // the drawing
+  s: 3, // px per mm, both ways: arms, opening and crack lengths are to scale
+  x0: 40, // the loaded end of each specimen
+  rows: [98, 162, 226], // the bondline of each specimen
+  g: 2, // px: the bondline, drawn thicker than to scale
+  xr: 560, // the right panel
+  ax: { y1: 254, y2: 278, aMax: 140 }, // the crack-length axis and the energy axis under the specimens
+  strip: { x0: 560, w: 270, y: 288, T: 672 }, // time in the chamber, log scale
+  mag: { cx: 316, cy: 92, r: 38 }, // the close-up of the crack tip (over the dimmed sanded row in step 3)
+  cl: { x: 46, y: 98, dy: 19, cw: 6.6 }, // the drawing note in step 4: 11 px monospace, about 6.6 px a character
+  names: ['scuff sand + BR 127 primer', 'grit blast + silane + BR 127', 'phosphoric acid anodise (PAA) + BR 127'],
+  callout: [
+    'BOND: ADHESIVE [SPEC], PRIMER [SPEC / NONE], BONDLINE 0.15 ±0.05, OVERLAP [25] MIN',
+    'PREP: DEGREASE, THEN [ANODISE / ETCH / ABRADE] TO [PROCESS SPEC], PRIME OR BOND WITHIN [4] HRS',
+    'CURE: PER [PROCESS SPEC]. FILLET AT ENDS OF OVERLAP.',
+    'VERIFY BOND BY [NDT METHOD] TO [ACCEPTANCE].',
+    'TRAVELLER: [5] WEDGE COUPONS PER BATCH TO [ASTM D3762], PREPARED AND BONDED WITH THE PART:',
+    'SAME MATERIAL, PREP, PRIMER, ADHESIVE AND CURE.',
+    'EXPOSE AT [ ] °C, [ ]% RH [CONDENSING / NON-CONDENSING], FOR [ ] H.',
+    'ACCEPT: [ ]% INTERFACIAL MAX ON THE SURFACE MADE IN EXPOSURE; CRACK GROWTH TO [PROCESS SPEC].',
+  ],
+};
+const wgW = WEDGE;
+const wgXL = wgW.x0 + wgW.s * wgW.aL; // the load point
+const wgHpx = wgW.s * wgW.h; // an arm, px
+const WG_K = (3 * wgW.E * wgW.D ** 2 * wgW.h ** 3) / 16; // N·mm³
+/** The energy release rate (kJ/m²) at a crack length a (mm): beam theory with the a + 0.64h term. For illustration. */
+export const wgG = (a: number) => WG_K / (a + wgW.c * wgW.h) ** 4;
+/** The crack length (mm) at which the crack stops in a bond that holds G (kJ/m²). */
+export const wgStop = (G: number) => (WG_K / G) ** 0.25 - wgW.c * wgW.h;
+/** The x of a crack length a (mm) from the load point. */
+export const wgX = (a: number) => wgXL + wgW.s * a;
+/** The position (0 to 1) of a time t (h) on the log strip. */
+export const wgP = (t: number) => Math.log10(1 + t) / Math.log10(1 + wgW.strip.T);
+/** The crack length at the strip position q (0 to 1), from readings at the times ts: linear in the log of time. */
+export const wgAt = (ts: number[], as: number[], q: number) => {
+  const ps = ts.map(wgP);
+  if (q >= ps[ps.length - 1]) return as[as.length - 1];
+  let i = 0;
+  while (i < ps.length - 2 && q > ps[i + 1]) i++;
+  return lerp(as[i], as[i + 1], clamp01((q - ps[i]) / (ps[i + 1] - ps[i])));
+};
+/** The lift (mm) of one arm at a distance d (mm) back from the crack tip, for a crack a and a wedge fraction o. */
+const wgLift = (d: number, a: number, o: number) => {
+  const w0 = (o * wgW.D) / 2;
+  if (d <= 0 || a <= 0) return 0;
+  if (d <= a) return (w0 * d * d * (3 * a - d)) / (2 * a ** 3);
+  return w0 + ((3 * w0) / (2 * Math.max(a, 5))) * (d - a); // between the load point and the end the arm runs straight
+};
+/** The two arms of one specimen as closed paths, for a crack a (mm) and a wedge fraction o. */
+export const wgArms = (yc: number, a: number, o: number) => {
+  const xt = wgX(a);
+  const xe = wgW.x0 + wgW.s * wgW.L;
+  const xs: number[] = [wgW.x0, wgXL];
+  for (let i = 1; i <= 12; i++) xs.push(wgXL + ((xt - wgXL) * i) / 12);
+  xs.push(xe);
+  const up = xs.map((x) => ({ x, w: wgW.s * wgLift((xt - x) / wgW.s, a, o) }));
+  const arm = (sg: number) => {
+    const inner = up.map((q) => `${r2(q.x)},${r2(yc + sg * (wgW.g / 2 + q.w))}`);
+    const outer = [...up].reverse().map((q) => `${r2(q.x)},${r2(yc + sg * (wgW.g / 2 + wgHpx + q.w))}`);
+    return `M${inner.join(' L')} L${outer.join(' L')} Z`;
+  };
+  return { upper: arm(-1), lower: arm(1), xt: r2(xt), lift: r2(up[1].w) };
+};
+const WG_DOTS = (() => { const r = rng(87); return Array.from({ length: 7 }, () => ({ ph: r2(r()), dy: r2((r() - 0.5) * 2) })); })();
+const WG_STAT = ['Dry lap shear: almost the same', 'Wedge test: the sanded joint lets go', '60 °C: one crack runs at the interface', 'Name the coupon and its exposure'];
+const wgF1 = (x: number) => x.toFixed(1);
+const wgFa = (a: number) => (a >= 100 ? `${Math.round(a)}` : wgF1(a)); // a crack length, mm
+const wgPc = (x: number) => (x < 0.1 ? `${(100 * x).toFixed(1)}%` : `${Math.round(100 * x)}%`);
+/** The time label of a reading: the charts place the first readings only to about 1 h, so they read "≈". */
+const wgHLab = (t: number) => (t < 0.05 ? '0 h' : t < 3 ? `≈${Math.round(t)} h` : `${Math.round(t)} h`);
+/**
+ * Time in the chamber as hops between readings and holds at each reading. stops: the reading times (h); hops: the
+ * stage fractions [start, end] of each hop. Returns the strip position, the time, the last reading reached and
+ * whether the time is moving (the numbers are hidden while it moves, so every number shown is a reading).
+ */
+export const wgHops = (u: number, stops: number[], hops: number[][]) => {
+  let q = wgP(stops[0]);
+  let i = 0;
+  let moving = 0;
+  hops.forEach(([h0, h1], j) => {
+    if (u >= h0) {
+      const v = ease(seg(u, h0, h1));
+      q = lerp(wgP(stops[j]), wgP(stops[j + 1]), v);
+      moving = v > 0 && v < 1 ? 1 : 0;
+      if (v >= 1) i = j + 1;
+    }
+  });
+  return { q, t: 10 ** (q * Math.log10(1 + wgW.strip.T)) - 1, i, moving };
+};
+/** 1 between the stage fractions a and b, with short ramps: hides a number while its value moves. */
+const wgWin = (u: number, a: number, b: number) => ease(seg(u, a - 0.012, a + 0.004)) * (1 - ease(seg(u, b - 0.004, b + 0.012)));
+// 49 °C: the strip stops at the first reading (≈1 h), at ≈2 h (the last reading of the sanded joint) and at 672 h.
+// The sanded crack moves in the first two hops; the others in the first and third (slide 19 has no reading at 2 h).
+// Each hold is 1.5 s or more, so that the readout can be read. 60 °C: the strip stops at 24 h and 672 h.
+const WG_H49 = { stops: [0, 1, 2, 672], hops: [[0.28, 0.33], [0.45, 0.49], [0.62, 0.78]] };
+const WG_H49S = { stops: [0, 1, 2], hops: [[0.28, 0.33], [0.45, 0.49]] };
+const WG_H49O = { stops: [0, 1, 672], hops: [[0.28, 0.33], [0.62, 0.78]] };
+const WG_H60 = { stops: [0, 24, 672], hops: [[0.2, 0.28], [0.4, 0.52]] };
+
+export function wedge(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const st: State = { stat: { text: WG_STAT[k] } };
+  const a0_49 = [wgW.a49[0][0], wgW.a49[1][0], wgW.a49[2][0]];
+  const a0_60 = [wgW.a60[0][0], wgW.a60[1][0]];
+  let a = [0, 0, 0]; // mm
+  let base = [...a0_49]; // the crack length at insertion, for the share of the energy
+  let o = [0, 0, 0]; // the wedge fraction
+  let wx = -44; // the wedges slide in from the left
+  let wIn = 0; // the opacity of the wedges
+  let lapOn = 1, lapG = 1, peelG = 1, enOn = 0, axOn = 0, cham49 = 0, cham60 = 0, stripOn = 0;
+  let q = 0, tNow = 0, moving = 0;
+  let nums = [1, 1, 1]; // crack lengths and shares are shown only at readings
+  let rowOp = [1, 1, 1], tag49 = 0, tag60 = 0, magOn = 0, hyd = 0, uDots = 0, faces = 0, dim = 0, box = 0, strike = 0;
+  let lines = [0, 0, 0, 0, 0, 0, 0, 0];
+  let under = 1; // the parts of the drawing that the note of step 4 covers
+  let rd = '';
+  if (k === 0) {
+    nums = [0, 0, 0]; // no wedge yet: there is no crack length and no share to show
+    lapG = ease(seg(u, 0.15, 0.5));
+    peelG = ease(seg(u, 0.55, 0.8));
+    rd = u < 0.15 ? 'three preparations on aluminium, BR 127 primer, AF 163-2 adhesive'
+      : u < 0.55 ? `dry lap shear at room temperature: ${wgW.lap.map(wgF1).join(' · ')} MPa`
+        : `dry peel: ${wgW.peel.map(wgF1).join(' · ')} N/mm · lap shear did not see the sanded joint`;
+  } else if (k === 1) {
+    lapOn = 1 - ease(seg(u, 0, 0.05)); // out first: the two panels share their place
+    enOn = ease(seg(u, 0.05, 0.12));
+    axOn = ease(seg(u, 0.05, 0.14));
+    const ins = ease(seg(u, 0, 0.1));
+    wx = -44 * (1 - ins);
+    wIn = clamp01(ins * 3);
+    // the arms open, and the crack runs, only as the taper of the wedge (10 px long) passes the end of the coupon
+    const open = clamp01((wgXL + wx - wgW.x0) / 10);
+    o = [open, open, open];
+    const home = ease(seg(u, 0.1, 0.13)); // no crack length is shown before the wedge is home: it is no reading
+    cham49 = ease(seg(u, 0.24, 0.28));
+    stripOn = cham49;
+    const hp = wgHops(u, WG_H49.stops, WG_H49.hops);
+    const hS = wgHops(u, WG_H49S.stops, WG_H49S.hops);
+    const hO = wgHops(u, WG_H49O.stops, WG_H49O.hops);
+    q = hp.q; tNow = hp.t; moving = hp.moving;
+    a = [wgAt(wgW.tS, wgW.a49[0], hS.q), wgAt(wgW.t, wgW.a49[1], hO.q), wgAt(wgW.t, wgW.a49[2], hO.q)].map((v) => v * open);
+    const hopW = WG_H49.hops.map(([h0, h1]) => wgWin(u, h0, h1));
+    nums = [1 - Math.max(hopW[0], hopW[1]), 1 - Math.max(hopW[0], wgWin(u, 0.45, 0.78)), 0];
+    nums[2] = nums[1];
+    nums = nums.map((v) => v * home);
+    tag49 = ease(seg(u, 0.55, 0.62)); // after the last reading of the sanded joint
+    const tl = wgHLab(tNow);
+    if (u < 0.1) rd = 'a 3.2 mm wedge, driven into one end of each coupon';
+    else if (u < 0.28) rd = `at insertion: ${a.map(wgFa).join(' · ')} mm · G ≈ ${a.map((v) => wgG(v).toFixed(v > 45 ? 2 : 1)).join(' · ')} kJ/m²`;
+    else if (moving || hp.i === 0) rd = `49 °C, 98% RH: to ${wgHLab(WG_H49.stops[hp.i + 1])}`; // hp.i is 0 at the exact start of the first hop
+    else if (hp.i === 1) rd = `49 °C, 98% RH, first reading: sanded ${Math.round(a[0])} mm · others ${wgF1(a[1])}, ${wgF1(a[2])}`;
+    else if (hp.i === 2) rd = `49 °C, 98% RH, ${tl}: sanded crack ${Math.round(a[0])} mm, its last reading`;
+    else rd = `49 °C, 672 h: silane +${wgF1(a[1] - a0_49[1])}, PAA +${wgF1(a[2] - a0_49[2])} mm · energy held ${wgPc(wgG(a[1]) / wgG(a0_49[1]))}, ${wgPc(wgG(a[2]) / wgG(a0_49[2]))}`;
+  } else if (k === 2) {
+    lapOn = 0; axOn = 1; stripOn = 1; o = [1, 1, 1]; wx = 0; wIn = 1;
+    const out = ease(seg(u, 0, 0.06)); // the 49 °C set fades out
+    const inn = ease(seg(u, 0.06, 0.12)); // the 60 °C set fades in
+    const fresh = u >= 0.06;
+    stripOn = fresh ? inn : 1 - out; // the strip fades out at 672 h and comes back at 0 h: it never runs back
+    cham49 = 1 - ease(seg(u, 0, 0.06));
+    cham60 = ease(seg(u, 0.14, 0.2)); // as in step 2: the chamber comes on just before the first hop
+    rowOp = [1 - 0.85 * out, fresh ? inn : 1 - out, fresh ? inn : 1 - out];
+    tag49 = 1 - ease(seg(u, 0, 0.03)); // the two tags share a place: one out, then the other in
+    tag60 = ease(seg(u, 0.03, 0.06));
+    const hp = wgHops(u, WG_H60.stops, WG_H60.hops);
+    q = fresh ? hp.q : 1;
+    tNow = fresh ? hp.t : wgW.strip.T;
+    moving = fresh ? hp.moving : 0;
+    const hopW = Math.max(...WG_H60.hops.map(([h0, h1]) => wgWin(u, h0, h1)));
+    nums = [1, fresh ? inn * (1 - hopW) : 1 - out, fresh ? inn * (1 - hopW) : 1 - out];
+    a = fresh ? [wgW.a49[0][2], wgAt(wgW.t, wgW.a60[0], hp.q), wgAt(wgW.t, wgW.a60[1], hp.q)] : [wgW.a49[0][2], wgW.a49[1][5], wgW.a49[2][5]];
+    base = fresh ? [a0_49[0], a0_60[0], a0_60[1]] : [...a0_49];
+    enOn = fresh ? inn : 1 - out;
+    magOn = ease(seg(u, 0.22, 0.3)) * (1 - ease(seg(u, 0.6, 0.66)));
+    hyd = fresh ? clamp01((a[1] - a0_60[0]) / (wgW.a60[0][5] - a0_60[0])) : 0;
+    uDots = u;
+    faces = ease(seg(u, 0.64, 0.72));
+    if (u < 0.06) rd = 'a second set of coupons, for 60 °C and 98% RH';
+    else if (u < 0.2) rd = `60 °C set at insertion: silane ${wgF1(a0_60[0])} mm · PAA ${wgF1(a0_60[1])} mm`;
+    else if (moving) rd = `60 °C, 98% RH: to ${wgHLab(WG_H60.stops[hp.i + 1])}`;
+    else if (u < 0.64) rd = `60 °C, 98% RH, ${wgHLab(tNow)}: silane ${wgF1(a[1])} mm · PAA ${wgF1(a[2])} mm`;
+    else if (u < 0.84) rd = `split open after 672 h: silane ${wgW.coh60[0]}% cohesive · PAA ${wgW.coh60[1]}% cohesive`;
+    else rd = 'AFRL pass mark: 95% cohesive or more · silane fails, PAA passes';
+  } else {
+    lapOn = 0; enOn = 1; axOn = 1; stripOn = 1; o = [1, 1, 1]; wx = 0; wIn = 1; cham60 = 1; tag60 = 1; faces = 1; tNow = 672;
+    q = 1; hyd = 1; uDots = 1;
+    a = [wgW.a49[0][2], wgW.a60[0][5], wgW.a60[1][5]];
+    base = [a0_49[0], a0_60[0], a0_60[1]];
+    rowOp = [0.15, 1, 1];
+    dim = ease(seg(u, 0, 0.1));
+    under = 1 - ease(seg(u, 0, 0.06)); // out first: the note covers these parts
+    box = ease(seg(u, 0.06, 0.14));
+    strike = ease(seg(u, 0.15, 0.27));
+    lines = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i < 4 ? box : ease(seg(u, [0.3, 0.42, 0.55, 0.68][i - 4], [0.3, 0.42, 0.55, 0.68][i - 4] + 0.08))));
+    rd = u < 0.15 ? 'the old note: which coupon, which exposure, which acceptance?'
+      : u < 0.3 ? 'a dry lap-shear coupon would meet TRAVELLER COUPON PER BATCH'
+        : u < 0.55 ? 'a wedge coupon, prepared and bonded with the part'
+          : u < 0.8 ? 'the exposure in full: temperature, humidity, condensing or not, time'
+            : 'values in [ ] come from the process spec; the site gives none';
+  }
+  st.rd = { text: rd };
+  wgW.rows.forEach((yc, i) => {
+    const arms = wgArms(yc, a[i], o[i]);
+    st[`up${i}`] = { d: arms.upper };
+    st[`lo${i}`] = { d: arms.lower };
+    st[`bl${i}`] = { x: arms.xt, width: r2(wgW.x0 + wgW.s * wgW.L - arms.xt) }; // the bondline ahead of the crack
+    st[`wg${i}`] = { transform: `translate(${r2(wx)},0)`, opacity: r2(wIn) };
+    const show = a[i] > 2 ? 1 : 0;
+    st[`tip${i}`] = { transform: `translate(${arms.xt},0)`, opacity: show };
+    st[`tipT${i}`] = { x: r2(arms.xt + 5), opacity: r2(show * nums[i]), text: `${wgFa(a[i])} mm` };
+    st[`row${i}`] = { opacity: r2(rowOp[i]) };
+    // the right panel: dry strengths (step 1), then the share of the energy at insertion (steps 2 to 4)
+    st[`lsB${i}`] = { width: r2(4.6 * wgW.lap[i] * lapG) };
+    st[`lsT${i}`] = { x: r2(wgW.xr + 4.6 * wgW.lap[i] * lapG + 6), opacity: lapG > 0.98 ? 1 : 0 };
+    st[`pB${i}`] = { width: r2(15 * wgW.peel[i] * peelG) };
+    st[`pT${i}`] = { x: r2(wgW.xr + 15 * wgW.peel[i] * peelG + 6), opacity: peelG > 0.98 ? 1 : 0 };
+    const share = a[i] > base[i] ? wgG(a[i]) / wgG(base[i]) : 1;
+    st[`eG${i}`] = { opacity: r2(i === 0 && k >= 2 ? (k === 2 ? 1 - ease(seg(u, 0, 0.05)) : 0) : enOn) };
+    st[`eB${i}`] = { width: r2(240 * share) };
+    st[`eT${i}`] = { x: r2(wgW.xr + 240 * share + 6), opacity: r2(nums[i]), text: wgPc(share) };
+  });
+  st.lap = { opacity: r2(lapOn) };
+  st.pre = { opacity: r2(lapOn) }; // step 1: the coupons on the left are the same bonds, before the wedge goes in
+  st.peelH = { opacity: r2(peelG) };
+  st.en = { opacity: r2(enOn) };
+  st.tag49 = { opacity: r2(tag49) };
+  st.tag60 = { opacity: r2(tag60) };
+  st.ax = { opacity: r2(axOn) };
+  st.cham49 = { opacity: r2(cham49) };
+  st.cham60 = { opacity: r2(cham60) };
+  st.strip = { opacity: r2(stripOn) };
+  const xq = wgW.strip.x0 + wgW.strip.w * q;
+  st.tFill = { width: r2(wgW.strip.w * q) };
+  st.tDot = { cx: r2(xq) };
+  st.tTxt = { text: wgHLab(tNow) };
+  // the close-up of a crack tip (schematic; the crack path after Davis and Tomblin 2007, the change of oxide to hydroxide after Venables et al.): water at the tip, the
+  // oxide turns to hydroxide, and the crack leaves the adhesive and runs between the hydroxide and the adhesive, as
+  // the step text says ("its bonds to the adhesive break")
+  const M = wgW.mag;
+  const xTipMag = lerp(M.cx - 14, M.cx + 34, hyd);
+  st.mag = { opacity: r2(magOn) };
+  st.magHyd = { width: r2(Math.max(0, xTipMag + 6 - (M.cx - M.r))) };
+  st.magCrack = { d: `M${M.cx - M.r},${M.cy + 6} L${M.cx - 14},${M.cy + 14} L${M.cx - M.r},${M.cy + 22} Z M${M.cx - 16},${M.cy + 14} L${M.cx - 10},${M.cy - 3.5} L${r2(xTipMag)},${M.cy - 3} L${M.cx - 10},${M.cy - 0.5} Z` };
+  st.magLead = { x2: r2(wgX(a[1])), y2: wgW.rows[1] - 4 };
+  // the water dots follow the drawn crack: the mouth, the riser, then the interface to the tip
+  const dotPath = [[M.cx - M.r + 2, M.cy + 14], [M.cx - 14, M.cy + 14], [M.cx - 10, M.cy - 2], [Math.max(M.cx - 10, xTipMag - 3), M.cy - 2]];
+  const dotLen = dotPath.slice(1).map((q, i) => Math.hypot(q[0] - dotPath[i][0], q[1] - dotPath[i][1]));
+  const dotTot = dotLen.reduce((x, y) => x + y, 0);
+  WG_DOTS.forEach((d, j) => {
+    const sd = (d.ph + 3 * uDots) % 1; // the fraction of the path: the dots move along the crack to the tip
+    let rest = sd * dotTot;
+    let i = 0;
+    while (i < dotLen.length - 1 && rest > dotLen[i]) { rest -= dotLen[i]; i++; }
+    const f = dotLen[i] > 0 ? clamp01(rest / dotLen[i]) : 0;
+    const x = lerp(dotPath[i][0], dotPath[i + 1][0], f);
+    const y = lerp(dotPath[i][1], dotPath[i + 1][1], f) + d.dy * (i === 0 ? 2 * (1 - f) : i === 2 ? 0.6 * f : 0); // no jitter at the corners of the path
+    const ends = clamp01(sd * 10) * clamp01((1 - sd) * 10); // a dot fades out at the tip and comes back at the mouth
+    st[`dot${j}`] = { cx: r2(x), cy: r2(y), opacity: r2(magOn * (hyd > 0.02 ? 1 : 0) * ends) };
+  });
+  st.faces = { opacity: r2(faces) };
+  // step 4: the drawing note
+  st.main = { opacity: r2(1 - 0.88 * dim) };
+  st.under = { opacity: r2(under) };
+  st.box = { opacity: r2(box) };
+  lines.forEach((v, j) => { st[`cl${j}`] = { opacity: r2(v) }; });
+  st.strike = { x2: r2(wgW.cl.x + wgW.cl.cw * (wgW.callout[3].length + 1) + lerp(0, wgW.cl.cw * 27, strike)), opacity: strike > 0 ? 1 : 0 };
+  st.old = { opacity: r2(1 - 0.65 * strike) };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 88. Each tooth cuts the last tooth's wave: regenerative chatter behind the corner-radius and pocket-depth rules
+//     (make/cost)
+// ---------------------------------------------------------------------------------------------------------------------
+// One mode of the tool cuts its own wave. The delay equation of Altintas et al. (2020), eq. (24), in units of the feed
+// per tooth and of 1/ωn: x'' + 2ζx' + x = ã·h, with h = max(0, 1 + s(t − T) − x). x is the deflection away from the
+// work and s the height of the surface left. When h = 0 the tooth is out of the cut, and the old surface stays. RK4
+// with 400 steps per tooth pass (the delay is exactly 400 steps; the old surface at the half steps by a cubic). ζ = 0.05
+// (as in Fig. 4 of Altintas et al.) at the worst speed of lobe 3 (eq. 28), for illustration only. The limit is
+// ã = 2ζ(1 + ζ) (eq. 27). Pass 1 cuts a flat face after a knock (velocity 0.4). Solved once, on first use (about 8 ms).
+// Step 3: the predicted limits of Schmitz et al. (2004) for a 12.7 mm two-flute carbide end mill (HSK-63A holder,
+// collet) that cuts a slot in 6061-T6, each at the best speed for its stick-out. Step 4: the arc of a finishing cutter
+// that is in the cut, along a wall and round a pocket corner (plan geometry; a 10 mm cutter and 0.5 mm of stock left by
+// a pass with the same cutter, for illustration only).
+export const CHAT = {
+  ms: [10000, 18000, 11000, 12000],
+  z: 0.05,
+  lobe: 3,
+  M: 400, // steps per tooth pass
+  passes: 16,
+  v0: 0.4,
+  rho: [0.7, 1.4], // the depth of cut over the limit
+  nDraw: 80, // points drawn per pass
+  lead: 0.15, // the part of a pass in which the work moves up one feed
+  strip: { x0: 120, w: 300, yN: 206, U: 26, rail: 82, base: 2.2 },
+  chart: { x0: 500, w: 320, y0: 250, h: 160, pmax: 2.6 },
+  // Schmitz et al. (2004): the stick-out L (mm), the largest predicted stable depth (mm) and its speed (rpm), the top
+  // speed of their spindle, the best stick-out on it, and the tool diameter
+  sz: { L: [112.5, 124.0], a: [0.95, 0.78], n: [23190, 19310], top: 20000, best: 122, D: 12.7 },
+  // the corner: the cutter diameter (mm), the stock in cutter radii, the corner radii in cutter radii, the samples
+  cut: { D: 10, ae: 0.1, Rr: [1, 1.04, 6.7 / 5], nA: 1440 },
+  tool: { x: 210, px: 1.3, tip: 250 }, // step 3: the tool centre line, px per mm, the tip
+  bars: { y0: 250, px: 150, x: [560, 650], w: 44 }, // step 3: the depth bars, px per mm
+  corner: { X: 400, Y: 66, px: 56 }, // step 4: the corner of the final walls, px per cutter radius
+};
+/** The absolute limit ã = 2ζ(1 + ζ) (Altintas et al. 2020, eq. 27). */
+export const chLim = () => 2 * CHAT.z * (1 + CHAT.z);
+/** The tooth period ωn·T at the worst speed of the lobe (eq. 28). */
+export const chT = () => {
+  const w = Math.sqrt(1 + 2 * CHAT.z);
+  return (2 * Math.PI) / (w / (CHAT.lobe - Math.atan(1 / w) / Math.PI));
+};
+export type ChRun = { rho: number; s: Float64Array; x: Float64Array; per: { pp: number; hlo: number; hhi: number; out: number }[] };
+/** One run at the depth rho × the limit: the tool deflection x and the surface s at every step, and a summary per pass. */
+export function chRun(rho: number): ChRun {
+  const { z, M, passes, v0 } = CHAT;
+  const a = rho * chLim();
+  const dt = chT() / M;
+  const N = M * passes;
+  const x = new Float64Array(N + 1);
+  const v = new Float64Array(N + 1);
+  const s = new Float64Array(N + 1);
+  const sOld = (i: number) => (i >= M ? s[i - M] : 0);
+  const sHalf = (i: number) => (-sOld(Math.max(0, i - 1)) + 9 * sOld(i) + 9 * sOld(i + 1) - sOld(i + 2 <= N ? i + 2 : i + 1)) / 16;
+  const acc = (xx: number, vv: number, so: number) => -2 * z * vv - xx + a * Math.max(0, 1 + so - xx);
+  x[0] = a / (1 + a);
+  v[0] = v0;
+  s[0] = Math.min(x[0], 1);
+  for (let i = 0; i < N; i++) {
+    const s0 = sOld(i);
+    const s5 = sHalf(i);
+    const s1 = sOld(i + 1);
+    const k1x = v[i];
+    const k1v = acc(x[i], v[i], s0);
+    const k2x = v[i] + 0.5 * dt * k1v;
+    const k2v = acc(x[i] + 0.5 * dt * k1x, v[i] + 0.5 * dt * k1v, s5);
+    const k3x = v[i] + 0.5 * dt * k2v;
+    const k3v = acc(x[i] + 0.5 * dt * k2x, v[i] + 0.5 * dt * k2v, s5);
+    const k4x = v[i] + dt * k3v;
+    const k4v = acc(x[i] + dt * k3x, v[i] + dt * k3v, s1);
+    x[i + 1] = x[i] + (dt / 6) * (k1x + 2 * k2x + 2 * k3x + k4x);
+    v[i + 1] = v[i] + (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+    s[i + 1] = Math.min(x[i + 1], 1 + sOld(i + 1));
+  }
+  const per = [];
+  for (let j = 0; j < passes; j++) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    let hlo = Infinity;
+    let hhi = -Infinity;
+    let out = 0;
+    for (let i = j * M; i < (j + 1) * M; i++) {
+      lo = Math.min(lo, s[i]);
+      hi = Math.max(hi, s[i]);
+      const h = 1 + sOld(i) - x[i];
+      hlo = Math.min(hlo, Math.max(0, h));
+      hhi = Math.max(hhi, h);
+      if (h <= 0) out++;
+    }
+    per.push({ pp: hi - lo, hlo, hhi, out: out / M });
+  }
+  return { rho, s, x, per };
+}
+let CH_RUNS: ChRun[] | null = null;
+/** The two runs, solved once. */
+export const chRuns = () => (CH_RUNS ??= CHAT.rho.map((r) => chRun(r)));
+/** The mean ratio of the wave from one pass to the next, over passes a to b (1-based) of a run. */
+export const chRatio = (r: ChRun, a: number, b: number) => (r.per[b - 1].pp / r.per[a - 1].pp) ** (1 / (b - a));
+/** The share of a pass with the tooth out of the cut, in %, to the nearest 10 (finer digits depend on the step). */
+export const chOut = (out: number) => 10 * Math.round(10 * out);
+const chX = (f: number) => CHAT.strip.x0 + CHAT.strip.w * f;
+const chY = (h: number) => CHAT.strip.yN - CHAT.strip.U * h;
+export const chCx = (n: number) => CHAT.chart.x0 + (CHAT.chart.w * (n - 1)) / (CHAT.passes - 1);
+export const chCy = (pp: number) => CHAT.chart.y0 - (CHAT.chart.h * pp) / CHAT.chart.pmax;
+/** A spring drawn from y2 (the tool body) down to y1 (the tooth). */
+const chSpring = (x: number, y1: number, y2: number, n = 8, w = 6) => {
+  const d = [`M${r2(x)},${r2(y2)}`, `L${r2(x)},${r2(y2 + 5)}`];
+  const L = y1 - 5 - (y2 + 5);
+  for (let k = 0; k < n; k++) d.push(`L${r2(x + (k % 2 ? -w : w))},${r2(y2 + 5 + (L * (k + 0.5)) / n)}`);
+  d.push(`L${r2(x)},${r2(y1 - 5)}`, `L${r2(x)},${r2(y1)}`);
+  return d.join(' ');
+};
+/** The strip at the pass position q (0 to 16) of a run: the work, the surface ahead, the cut, the chip and the tooth. */
+export function chFrame(r: ChRun, q: number) {
+  const { M, nDraw, passes, lead, strip } = CHAT;
+  const qq = Math.min(Math.max(q, 0), passes);
+  const j = Math.min(passes - 1, Math.floor(qq));
+  const f = qq - j;
+  const rise = j === 0 ? 1 : ease(seg(f, 0, lead)); // the work moves up one feed: the last cut is now the surface ahead
+  const g = seg(f, lead, 1); // the tooth across the pass
+  const fade = 1 - ease(seg(g, 0.93, 1)); // the chip and the old surface fade at the end of the pass
+  // the tooth fades out at the right end and the next tooth fades in at the left, so that it does not jump across
+  const fin = ease(seg(f, 0, lead / 2));
+  const toolO = j === 0 ? fade : j === passes - 1 ? fin : Math.min(fade, fin); // the last tooth of a run stays at the right end
+  const i0 = j * M;
+  const it = i0 + Math.round(g * M);
+  const step = M / nDraw;
+  const old = (i: number) => (i >= M ? r.s[i - M] : 0);
+  const nt = Math.floor(g * nDraw);
+  const oldPts: string[] = [];
+  const work: string[] = [`${r2(chX(0))},${r2(chY(-strip.base))}`];
+  const top: string[] = [];
+  const bot: string[] = [];
+  for (let n = 0; n <= nDraw; n++) {
+    const i = i0 + n * step;
+    const X = r2(chX(n / nDraw));
+    oldPts.push(`${X},${r2(chY(rise + old(i)))}`);
+    if (n <= nt) {
+      top.push(`${X},${r2(chY(1 + old(i)))}`);
+      bot.push(`${X},${r2(chY(r.s[i]))}`);
+      work.push(`${X},${r2(chY(r.s[i]))}`);
+    } else {
+      if (n === nt + 1) work.push(`${r2(chX(g))},${r2(chY(r.s[it]))}`, `${r2(chX(g))},${r2(chY(rise + old(it)))}`);
+      work.push(`${X},${r2(chY(rise + old(i)))}`);
+    }
+  }
+  work.push(`${r2(chX(1))},${r2(chY(-strip.base))}`);
+  const tx = chX(g);
+  top.push(`${r2(tx)},${r2(chY(1 + old(it)))}`);
+  bot.push(`${r2(tx)},${r2(chY(r.s[it]))}`);
+  const ty = chY(r.x[it]);
+  const chip = g > 0 ? [...top, ...bot.reverse()].join(' ') : '';
+  const out = 1 + old(it) - r.x[it] <= 0;
+  return {
+    work: work.join(' '),
+    old: oldPts.join(' '),
+    cut: g > 0 ? bot.slice().reverse().join(' ') : '',
+    chip,
+    tx,
+    ty,
+    spring: chSpring(tx, ty - 16, strip.rail),
+    out,
+    fade,
+    toolO,
+    j,
+    done: Math.floor(qq), // passes completed
+    h: Math.max(0, 1 + old(it) - r.x[it]),
+  };
+}
+/** The engaged arc on a wall far from the corner: arccos(1 − ae), in degrees. */
+export const chWallDeg = (ae = CHAT.cut.ae) => (Math.acos(1 - ae) * 180) / Math.PI;
+/** The arc of a finishing cutter (radius 1) in the cut at the path length s from the start of the corner arc, for a
+ *  corner radius Rr (cutter radii). Walls x = 0 and y = 0, the pocket at x < 0, y < 0; the fillet about (−Rr, −Rr). A
+ *  pass with the same cutter at the offset ae left walls at −ae and a corner of radius max(Rr − ae, 1). The cutter
+ *  centre comes along y = −1, round the arc Rr − 1, then down x = −1. The engaged arc: the points of the cutter circle
+ *  inside the final shape, outside the rough shape and not cut earlier on the path, sampled at nA points. */
+export function chArc(Rr: number, s: number, ae = CHAT.cut.ae, nA = CHAT.cut.nA) {
+  const R = Rr;
+  const Cc = -R;
+  const rho = R - 1;
+  const Rp = Math.max(R - ae, 1);
+  const Cp = -ae - Rp;
+  const La = (rho * Math.PI) / 2;
+  const at = (q: number): [number, number] => {
+    if (q <= 0) return [-R + q, -1];
+    if (q <= La) {
+      const t = Math.PI / 2 - q / rho;
+      return [Cc + rho * Math.cos(t), Cc + rho * Math.sin(t)];
+    }
+    return [-1, -R - (q - La)];
+  };
+  const inFinal = (x: number, y: number) => x <= 1e-12 && y <= 1e-12 && (!(x > Cc && y > Cc) || Math.hypot(x - Cc, y - Cc) <= R + 1e-12);
+  const inRough = (x: number, y: number) => x < -ae && y < -ae && (!(x > Cp && y > Cp) || Math.hypot(x - Cp, y - Cp) <= Rp);
+  // the distance from a point to the path before q (the straight in from the far left, the arc, the straight down)
+  const dist = (x: number, y: number, q: number) => {
+    let d = Math.hypot(x - Math.min(x, -R + Math.min(q, 0)), y + 1);
+    if (q > 0 && rho > 0) {
+      const tEnd = Math.PI / 2 - Math.min(q, La) / rho;
+      const t = Math.atan2(y - Cc, x - Cc);
+      if (t <= Math.PI / 2 && t >= tEnd) d = Math.min(d, Math.abs(Math.hypot(x - Cc, y - Cc) - rho));
+      d = Math.min(d, Math.hypot(x - Cc - rho * Math.cos(tEnd), y - Cc - rho * Math.sin(tEnd)));
+    }
+    if (q > La) d = Math.min(d, Math.hypot(x + 1, y - Math.min(Math.max(y, -R - (q - La)), -R)));
+    return d;
+  };
+  const [cx, cy] = at(s);
+  const on: boolean[] = [];
+  for (let i = 0; i < nA; i++) {
+    const t = (2 * Math.PI * (i + 0.5)) / nA;
+    const x = cx + Math.cos(t);
+    const y = cy + Math.sin(t);
+    on.push(inFinal(x, y) && !inRough(x, y) && dist(x, y, s - 1e-6) >= 1 - 1e-9);
+  }
+  // the longest run of engaged samples (with wrap-around)
+  let best = 0;
+  let bs = -1;
+  const start = on.indexOf(false);
+  if (start < 0) return { deg: 360, t0: 0, t1: 2 * Math.PI, cx, cy };
+  for (let k = 0, run = 0, rs = 0; k < nA; k++) {
+    const i = (start + 1 + k) % nA;
+    if (on[i]) {
+      if (run === 0) rs = i;
+      run++;
+      if (run > best) {
+        best = run;
+        bs = rs;
+      }
+    } else run = 0;
+  }
+  if (best === 0) return { deg: 0, t0: 0, t1: 0, cx, cy };
+  const t0 = (2 * Math.PI * bs) / nA;
+  return { deg: (360 * best) / nA, t0, t1: t0 + (2 * Math.PI * best) / nA, cx, cy };
+}
+/** The stable depth for an arc of engagement (degrees, from the finished surface), by the zero-order solution of
+ *  Altintas et al. (2020), eqs. (38) and (42) to (44): a round tool with the same mode (ζ of CHAT) in x and y, and the
+ *  radial force ratio Kr. The directional factors are averaged over the arc. With μ an eigenvalue of that average and
+ *  G the response of the mode, the limit at the chatter frequency ω is 1 ÷ Re(μG), in units of 2πk ÷ (teeth × Kt),
+ *  and the phase of μG gives the tooth frequencies (over ωn) at which it applies, one for each lobe. Returns the
+ *  smallest limit over all speeds (min) and the limit at each tooth frequency of the list (at). Only ratios of two
+ *  arcs are used. This is not part of the animation state: the test and the texts of step 4 use it. */
+export function chZero(arcDeg: number, Kr: number, speeds: number[] = [], dw = 1e-3) {
+  const pe = (arcDeg * Math.PI) / 180;
+  const S = (1 - Math.cos(2 * pe)) / 2; // the integrals of sin 2φ and cos 2φ over the arc
+  const C = Math.sin(2 * pe) / 2;
+  const a = -(S + Kr * (pe - C));
+  const b = -(pe + C + Kr * S);
+  const c = pe - C - Kr * S;
+  const d = S - Kr * (pe + C);
+  const tr = (a + d) / 2;
+  const disc = tr * tr - (a * d - b * c);
+  const mus = disc >= 0 ? [[tr + Math.sqrt(disc), 0], [tr - Math.sqrt(disc), 0]] : [[tr, Math.sqrt(-disc)], [tr, -Math.sqrt(-disc)]];
+  let min = Infinity;
+  const at = speeds.map(() => Infinity);
+  for (const [mr, mi] of mus) {
+    let w0 = 0;
+    let lim0 = 0;
+    let th0 = 0;
+    let ok0 = false;
+    for (let w = 0.3; w < 3; w += dw) {
+      const den = (1 - w * w) ** 2 + (2 * CHAT.z * w) ** 2;
+      const gr = (1 - w * w) / den;
+      const gi = (-2 * CHAT.z * w) / den;
+      const zr = mr * gr - mi * gi;
+      const zi = mr * gi + mi * gr;
+      const ok = zr > 0;
+      const lim = 1 / zr;
+      const th = 2 * Math.atan2(zr, -zi); // ω × the tooth period, less a whole number of waves
+      if (ok) min = Math.min(min, lim);
+      if (ok && ok0) {
+        for (let i = 0; i < speeds.length; i++) {
+          for (let l = 0; l <= Math.ceil(w / speeds[i]); l++) {
+            const f0 = (2 * Math.PI * w0) / (th0 + 2 * Math.PI * l) - speeds[i];
+            const f1 = (2 * Math.PI * w) / (th + 2 * Math.PI * l) - speeds[i];
+            if (f0 * f1 <= 0) at[i] = Math.min(at[i], f0 === f1 ? lim : lim0 + ((lim - lim0) * f0) / (f0 - f1));
+          }
+        }
+      }
+      w0 = w;
+      lim0 = lim;
+      th0 = th;
+      ok0 = ok;
+    }
+  }
+  return { min, at };
+}
+/** The stable depth in the R5 corner over the value on the wall, for the radial force ratios 0.3 and 0.6: the ratio of
+ *  the smallest limits (zero-order), the largest ratio at one tooth frequency from 0.2 to 1.6 ωn (zero-order), and the
+ *  ratio of the two arcs (Tlusty's average angle, as in Tyler et al. 2015: the limit is inversely proportional to the
+ *  average number of teeth in the cut). */
+export function chCornerRatio() {
+  const wall = chWallDeg();
+  const corner = chArc(CHAT.cut.Rr[0], 0).deg;
+  const speeds = Array.from({ length: 141 }, (_, i) => 0.2 + 0.01 * i);
+  const mins: number[] = [];
+  let same = 0;
+  for (const Kr of [0.3, 0.6]) {
+    const W = chZero(wall, Kr, speeds);
+    const Cn = chZero(corner, Kr, speeds);
+    mins.push(Cn.min / W.min);
+    same = Math.max(same, ...speeds.map((_, i) => Cn.at[i] / W.at[i]));
+  }
+  return { mins, same, angle: wall / corner };
+}
+const chPX = (x: number) => CHAT.corner.X + CHAT.corner.px * x;
+const chPY = (y: number) => CHAT.corner.Y - CHAT.corner.px * y;
+/** The plan of the corner for the fillet R (cutter radii): the final walls, the walls after roughing, the stock band
+ *  between them, and the wall material. */
+export function chCorner(R: number) {
+  const { ae } = CHAT.cut;
+  const { X, Y, px } = CHAT.corner;
+  const Rp = Math.max(R - ae, 1);
+  const Cp = -ae - Rp;
+  const rf = r2(px * R);
+  const rp = r2(px * Rp);
+  const xA = r2(chPX(-R));
+  const yA = r2(chPY(-R));
+  const xr = r2(chPX(-ae));
+  const yr = r2(chPY(-ae));
+  const xC = r2(chPX(Cp));
+  const yC = r2(chPY(Cp));
+  const fin = `M120,${Y} L${xA},${Y} A${rf} ${rf} 0 0 1 ${X},${yA} L${X},240`;
+  return {
+    fin,
+    rough: `M120,${yr} L${xC},${yr} A${rp} ${rp} 0 0 1 ${xr},${yC} L${xr},240`,
+    band: `${fin} L${xr},240 L${xr},${yC} A${rp} ${rp} 0 0 0 ${xC},${yr} L120,${yr} Z`,
+    wall: `M120,46 L420,46 L420,240 L${X},240 L${X},${yA} A${rf} ${rf} 0 0 0 ${xA},${Y} L120,${Y} Z`,
+  };
+}
+/** The path of the cutter centre from beyond the left edge to the path length s, for the mask that hides the cut stock. */
+const chSweep = (R: number, s: number) => {
+  const px = CHAT.corner.px;
+  const rho = R - 1;
+  const La = (rho * Math.PI) / 2;
+  const y = r2(chPY(-1));
+  if (s <= 0) return `M60,${y} L${r2(chPX(-R + s))},${y}`;
+  if (rho <= 0) return `M60,${y} L${r2(chPX(-1))},${y} L${r2(chPX(-1))},${r2(chPY(-1 - s))}`;
+  const q = Math.min(s, La);
+  const t = Math.PI / 2 - q / rho;
+  let d = `M60,${y} L${r2(chPX(-R))},${y} A${r2(px * rho)} ${r2(px * rho)} 0 0 1 ${r2(chPX(-R + rho * Math.cos(t)))},${r2(chPY(-R + rho * Math.sin(t)))}`;
+  if (s > La) d += ` L${r2(chPX(-1))},${r2(chPY(-R - (s - La)))}`;
+  return d;
+};
+const CH_TEXT = ["Each tooth cuts the last tooth's wave", 'Below the limit it dies; above, it grows', 'A longer tool is a softer spring', 'The drawing sets the tool'];
+const chF2 = (v: number) => v.toFixed(2);
+const chN0 = (v: number) => Math.round(v).toLocaleString('en-US');
+
+export function chatter(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const runs = chRuns();
+  const st: State = { stat: { text: CH_TEXT[k] } };
+  let run = 0;
+  let q = 0;
+  let stripO = 1;
+  let chartO = 1;
+  let rd = '';
+  let n07 = 0; // the points of each run on the chart
+  let n14 = 0;
+  if (k === 0) {
+    stripO = ease(seg(u, 0, 0.06));
+    q = u < 0.49 ? seg(u, 0.06, 0.46) : 1 + seg(u, 0.52, 0.92);
+    chartO = ease(seg(u, 0.42, 0.5));
+    n07 = Math.floor(q);
+  } else if (k === 1) {
+    if (u < 0.46) {
+      q = 2 + 14 * seg(u, 0, 0.42);
+      stripO = 1 - ease(seg(u, 0.43, 0.46));
+      n07 = Math.floor(q);
+    } else {
+      run = 1;
+      q = 16 * seg(u, 0.5, 0.96);
+      stripO = ease(seg(u, 0.46, 0.5));
+      n07 = 16;
+      n14 = Math.floor(q);
+    }
+  } else {
+    // steps 3 and 4: the strip stays at the end of step 2, hidden
+    run = 1;
+    q = 16;
+    n07 = 16;
+    n14 = 16;
+    stripO = k === 2 ? 1 - ease(seg(u, 0, 0.06)) : 0;
+    chartO = stripO;
+  }
+  const R = runs[run];
+  const F = chFrame(R, q);
+  const parked = q >= 1 && Math.abs(q - Math.round(q)) < 1e-6;
+  // the readouts of steps 1 and 2: the summary of a pass shows only after the tooth has finished it
+  if (k === 0) {
+    const P = runs[0].per;
+    if (u < 0.06) rd = 'one tooth pass, unrolled · one tool mode · 0.7 × the limit';
+    else if (u < 0.46) rd = 'pass 1 cuts a flat face · a knock starts the vibration';
+    else if (u < 0.52) rd = `pass 1 · chip ${chF2(P[0].hlo)} to ${chF2(P[0].hhi)} × feed · wave left ${chF2(P[0].pp)}`;
+    else if (u < 0.92) rd = 'pass 2 cuts the wave that pass 1 left';
+    else rd = `pass 2 · chip ${chF2(P[1].hlo)} to ${chF2(P[1].hhi)} × feed · wave left ${chF2(P[1].pp)}`;
+  } else if (k === 1) {
+    const done = Math.floor(q + 1e-9);
+    if (u < 0.46) {
+      const P = runs[0].per;
+      if (u < 0.42) rd = `0.7 × limit · pass ${done} left ${chF2(P[done - 1].pp)} · × ${chF2(chRatio(runs[0], 2, 16))} a pass from pass 2`;
+      else rd = `0.7 × limit · pass 16 left ${chF2(P[15].pp)}: ${Math.round((100 * P[15].pp) / P[0].pp)}% of pass 1`;
+    } else if (u < 0.5) rd = 'twice the depth: 1.4 × the limit · same tool, same knock';
+    else if (u < 0.96) {
+      const last = done >= 1 ? R.per[done - 1] : null;
+      if (!last) rd = '1.4 × limit · pass 1 cuts a flat face';
+      else if (last.out > 0) rd = `1.4 × limit · pass ${done} left ${chF2(last.pp)} · out of the cut about ${chOut(last.out)}%`;
+      else if (done <= 2) rd = `1.4 × limit · pass ${done} left ${chF2(last.pp)} · the knock dies away first`;
+      else rd = `1.4 × limit · pass ${done} left ${chF2(last.pp)} · × ${chF2(chRatio(R, 2, 10))} a pass from pass 2`;
+    } else rd = `1.4 × limit · pass 16 left ${chF2(R.per[15].pp)}: ${(R.per[15].pp / R.per[0].pp).toFixed(1)} × pass 1 · out about ${chOut(R.per[15].out)}%`;
+  }
+  st.stripG = { opacity: r2(stripO) };
+  st.chWork = { points: F.work };
+  st.chOld = { points: F.old, opacity: r2(F.fade) };
+  st.chCut = { points: F.cut };
+  st.chChip = { points: F.chip, opacity: r2(F.fade) };
+  // the tooth shows again at each rest of step 1, and holds until the next tooth has faded in
+  let tO = F.toolO;
+  if (k === 0 && u >= 0.46) tO = u < 0.52 ? ease(seg(u, 0.47, 0.51)) : u < 0.92 ? (q - 1 < CHAT.lead / 2 ? 1 : F.toolO) : ease(seg(u, 0.93, 0.97));
+  if (k === 1 && u < 0.46 && q - 2 < CHAT.lead / 2) tO = 1;
+  st.chTool = { opacity: r2(tO) };
+  st.chTooth = { transform: `translate(${r2(F.tx)},${r2(F.ty)})`, fill: F.out ? 'var(--rd-hot)' : 'var(--rd-ink)' };
+  st.chBody = { x: r2(F.tx - 14) };
+  st.chSpr = { d: F.spring };
+  // the cutting force on the tooth, in proportion to the chip
+  const fl = Math.min(48, 18 * F.h);
+  const ax = r2(F.tx + 10);
+  const ay0 = r2(F.ty - 4);
+  const ay1 = r2(F.ty - 4 - fl);
+  st.chF = { d: fl > 3 ? `M${ax},${ay0} L${ax},${ay1} M${r2(ax - 3)},${r2(ay1 + 5)} L${ax},${ay1} L${r2(ax + 3)},${r2(ay1 + 5)}` : '' };
+  st.chLab = { opacity: r2(k === 0 ? ease(seg(u, 0.52, 0.6)) : k === 1 ? 1 - ease(seg(u, 0, 0.05)) : 0) };
+  st.chPass = {
+    text: parked
+      ? `pass ${Math.round(q)} of ${CHAT.passes} done · depth ${R.rho} × the limit`
+      : `pass ${F.j + 1} of ${CHAT.passes} · depth ${R.rho} × the limit`,
+  };
+  st.chartG = { opacity: r2(chartO) };
+  const firstOut = runs[1].per.findIndex((qq) => qq.out > 0) + 1;
+  const pts = (r: ChRun, a: number, b: number) => r.per.slice(a - 1, b).map((qq, i) => `${r2(chCx(a + i))},${r2(chCy(qq.pp))}`).join(' ');
+  st.c07 = { points: n07 >= 1 ? pts(runs[0], 1, n07) : '' };
+  st.c14 = { points: n14 >= 1 ? pts(runs[1], 1, Math.min(n14, firstOut - 1)) : '' };
+  st.c14o = { points: n14 >= firstOut ? pts(runs[1], firstOut - 1, n14) : '' };
+  // a dot at each point; hollow where the tooth leaves the cut for part of the pass
+  const dots = (r: ChRun, a: number, b: number) => r.per.slice(a - 1, b).map((qq, i) => `M${r2(chCx(a + i) - 3)},${r2(chCy(qq.pp))} a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0`).join(' ');
+  st.dot07 = { d: n07 >= 1 ? dots(runs[0], 1, n07) : '' };
+  st.dot14 = { d: n14 >= 1 ? dots(runs[1], 1, Math.min(n14, firstOut - 1)) : '' };
+  st.dot14o = { d: n14 >= firstOut ? dots(runs[1], firstOut, n14) : '' };
+  st.outM = { opacity: n14 >= firstOut ? 1 : 0 };
+  st.l07 = { opacity: r2(k === 1 ? ease(seg(u, 0.42, 0.46)) : k > 1 ? 1 : 0) };
+  st.l14 = { opacity: r2(k === 1 ? ease(seg(u, 0.79, 0.83)) : k > 1 ? 1 : 0) };
+  // step 3: the stick-out grows, and the published depths
+  const Z = CHAT.sz;
+  const T = CHAT.tool;
+  let L = Z.L[0];
+  let b1 = 0;
+  let b2 = 0;
+  let cost = 0;
+  let spdl = 0;
+  let toolO = 0;
+  if (k === 2) {
+    toolO = ease(seg(u, 0.06, 0.16));
+    L = lerp(Z.L[0], Z.L[1], ease(seg(u, 0.34, 0.5)));
+    b1 = ease(seg(u, 0.24, 0.32));
+    b2 = ease(seg(u, 0.5, 0.56));
+    cost = ease(seg(u, 0.62, 0.68));
+    spdl = ease(seg(u, 0.8, 0.86));
+    if (u < 0.24) rd = 'limit ∝ stiffness × damping · tool alone: k ∝ D⁴/L³';
+    else if (u < 0.34) rd = `${Z.D} mm carbide, slot in 6061-T6 · ${Z.L[0]} mm: ${Z.a[0]} mm at ${chN0(Z.n[0])} rpm`;
+    else if (u < 0.5) rd = `stick-out ${L.toFixed(1)} mm`;
+    else if (u < 0.62) {
+      rd = `${Z.L[1].toFixed(0)} mm: ${Z.a[1]} mm at ${chN0(Z.n[1])} rpm · +${Math.round(100 * (Z.L[1] / Z.L[0] - 1))}% length, −${Math.round(100 * (1 - Z.a[1] / Z.a[0]))}% depth`;
+    } else if (u < 0.8) rd = `same metal: ${Z.a[0]} ÷ ${Z.a[1]} = ${chF2(Z.a[0] / Z.a[1])} × the layers (computed here)`;
+    else rd = `their ${chN0(Z.top)} rpm spindle: predicted best stick-out near ${Z.best} mm`;
+  } else if (k === 3) {
+    L = Z.L[1];
+    b1 = 1;
+    b2 = 1;
+    cost = 1;
+    spdl = 1;
+    toolO = 1 - ease(seg(u, 0, 0.04));
+  }
+  const face = T.tip - T.px * L;
+  const face0 = T.tip - T.px * Z.L[0];
+  st.toolG = { opacity: r2(toolO) };
+  st.szG = { opacity: r2(toolO) };
+  st.holder = { transform: `translate(0,${r2(face - face0)})` };
+  st.tool = { y: r2(face), height: r2(T.tip - face) };
+  // the bent shape of the tool alone under a load at the tip (schematic): w = δ(3ξ² − ξ³)/2, with δ ∝ L³
+  const dl = 6 * (L / Z.L[0]) ** 3;
+  const hw = (T.px * Z.D) / 2;
+  const lft: string[] = [];
+  const rgt: string[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const xi = i / 8;
+    const y = face + (T.tip - face) * xi;
+    const w = (dl * (3 * xi * xi - xi ** 3)) / 2;
+    lft.push(`${r2(T.x - hw + w)},${r2(y)}`);
+    rgt.unshift(`${r2(T.x + hw + w)},${r2(y)}`);
+  }
+  st.bend = { d: `M${lft.join(' L')} L${rgt.join(' L')} Z` };
+  st.dimL = { d: `M256,${r2(face)} L268,${r2(face)} M262,${r2(face)} L262,${T.tip} M256,${T.tip} L268,${T.tip}` };
+  st.dimT = { y: r2((face + T.tip) / 2 + 4), text: `stick-out ${L.toFixed(1)} mm` };
+  const Bc = CHAT.bars;
+  st.bar1 = { y: r2(Bc.y0 - Bc.px * Z.a[0] * b1), height: r2(Bc.px * Z.a[0] * b1) };
+  st.bar2 = { y: r2(Bc.y0 - Bc.px * Z.a[1] * b2), height: r2(Bc.px * Z.a[1] * b2) };
+  st.bl1 = { opacity: r2(b1) };
+  st.bl2 = { opacity: r2(b2) };
+  st.cost = { opacity: r2(cost) };
+  st.spdl = { opacity: r2(spdl) };
+  // step 4: the corner, plan view; the cutter goes along the wall into the R5 corner, then the radius changes
+  const [R0, R1, R2] = CHAT.cut.Rr;
+  let Rr = R0;
+  let sPos = -2.6;
+  let cornO = 0;
+  let levO = 0;
+  const lv = [0, 0, 0, 0, 0, 0];
+  if (k === 3) {
+    cornO = ease(seg(u, 0.04, 0.12));
+    Rr = u < 0.35 ? lerp(R0, R1, ease(seg(u, 0.3, 0.32))) : lerp(R1, R2, ease(seg(u, 0.38, 0.4)));
+    sPos = u < 0.4 ? lerp(-2.6, 0, ease(seg(u, 0.08, 0.26))) : lerp(0, ((R2 - 1) * Math.PI) / 4, ease(seg(u, 0.4, 0.5)));
+    levO = ease(seg(u, 0.5, 0.55));
+    for (let i = 0; i < 6; i++) lv[i] = ease(seg(u, 0.55 + 0.065 * i, 0.6 + 0.065 * i));
+  }
+  const A = chArc(Rr, sPos);
+  const G = chCorner(Rr);
+  const px = CHAT.corner.px;
+  const ccx = chPX(A.cx);
+  const ccy = chPY(A.cy);
+  st.cornG = { opacity: r2(cornO) };
+  st.cWall = { d: G.wall };
+  st.fFinal = { d: G.fin };
+  st.fRough = { d: G.rough };
+  st.band = { d: G.band };
+  st.sweep = { d: chSweep(Rr, sPos) };
+  st.cutter = { cx: r2(ccx), cy: r2(ccy) };
+  st.cutC = { transform: `translate(${r2(ccx)},${r2(ccy)})` };
+  const pt = (t: number) => `${r2(ccx + px * Math.cos(t))},${r2(ccy - px * Math.sin(t))}`;
+  st.arcE = { d: A.deg > 0 ? `M${pt(A.t0)} A${px} ${px} 0 ${A.t1 - A.t0 > Math.PI ? 1 : 0} 0 ${pt(A.t1)}` : '' };
+  const tm = (A.t0 + A.t1) / 2;
+  st.arcT = { x: r2(ccx + 30 * Math.cos(tm)), y: r2(ccy - 30 * Math.sin(tm) + 4), text: `${Math.round(A.deg)}°` };
+  st.lev = { opacity: r2(levO) };
+  lv.forEach((v, i) => (st[`lv${i}`] = { opacity: r2(v) }));
+  st.levSrc = { opacity: r2(lv[5]) };
+  if (k === 3) {
+    const a = Math.round(A.deg);
+    const wall = Math.round(chWallDeg());
+    const rad = ((CHAT.cut.D / 2) * Rr).toFixed(1);
+    if (u < 0.08) rd = `finishing: ${CHAT.cut.D} mm cutter, ${(CHAT.cut.ae * CHAT.cut.D) / 2} mm of stock (for illustration only)`;
+    else if (u < 0.26 && sPos < -1.2) rd = `on the wall: ${a}° of the cutter cuts`;
+    else if (u < 0.26) rd = `into the R5 corner: ${a}° of the cutter cuts · on the wall ${wall}°`;
+    else if (u < 0.3) rd = `R5 corner: ${a}° of the cutter cuts · on the wall ${wall}°`;
+    else if (u < 0.32 || (u >= 0.38 && u < 0.4)) rd = `R${rad}: ${a}° of the cutter cuts`;
+    else if (u < 0.38) rd = `R${rad}: ${a}° cuts · the cutter moves on an arc, no stop`;
+    else if (u < 0.55) rd = `R${rad}, finishing cutter ⌀ ≤ 1.5 R: ${a}° cuts · under half of R5`;
+    else rd = 'size the common radius for the deepest pocket';
+  }
+  st.rd = { text: rd };
+  return st;
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish, ringdown, wetpath, chill, sweat, cure, melt, blister, wedge, chatter };

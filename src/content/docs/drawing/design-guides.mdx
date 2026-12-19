@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import GuidesCalc from '../../../components/GuidesCalc.astro';
+import WedgeTest from '../../../components/WedgeTest.astro';
 import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
@@ -136,8 +137,8 @@ LOCAL: √ Ra 0.4 GROUND, LAY ⊥ TO AXIS (SEAL JOURNAL)
 - **Sulphuric anodise** (5 to 25 µm) for corrosion and paint key. It insulates: mask the earth points.
 - **Hard anodise** (25 to 75 µm) for wear. About half of it grows outward: say whether dimensions apply before or
   after.
-- **Conversion coating** has almost no thickness and conducts: use it for bond, earth and EMC faces. Trivalent
-  coatings replace hexavalent chromate under REACH.
+- **Conversion coating** has almost no thickness and conducts: use it for electrical bond, earth and EMC faces.
+  Trivalent coatings replace hexavalent chromate under REACH.
 - **On steel,** zinc-nickel replaces cadmium on new parts. **Stainless steel** is passivated after machining.
 - **Electroplated high-strength steel** (about 1000 MPa and above) is baked soon after plating to drive out hydrogen.
   Put the bake on the drawing or in the process specification.
@@ -147,7 +148,7 @@ Thickness growth, selection and the galvanic pairs: [Coatings](../../materials/c
 
 ```text wrap
 FINISH: SULPHURIC ACID ANODISE TO [DEF STAN 03-SERIES PART / COMPANY SPEC], SEALED
-MASK ALL TAPPED HOLES AND FACE A (BOND AREA: CONVERSION COATING ONLY)
+MASK ALL TAPPED HOLES AND FACE A (ELECTRICAL BOND AREA: CONVERSION COATING ONLY)
 DIMENSIONS APPLY AFTER TREATMENT
 ```
 
@@ -314,16 +315,31 @@ The loop, the methods side by side, and Monte Carlo: [Tolerance stack](../tolera
   middle. Past a useful overlap, about 3.7/ω, a longer lap adds almost nothing; a wider one adds in proportion. The **Bonded lap** tool shows why. Turn on ADVANCED to use it.
 - **Control the bondline,** typically 0.1 to 0.25 mm for a structural joint, with scrim cloth, glass beads or
   stand-offs.
-- **Surface preparation is the joint.** Degrease, abrade or etch, degrease again, and bond within the stated time. On
-  aluminium, an etch or a conversion coating is much better than abrasion alone. Keep silicone out of the bond shop:
-  it cannot be cleaned off reliably.
+- **Surface preparation is the joint.** Degrease first, then abrade, etch or anodise, and prime or bond within the
+  stated time. Davis and Tomblin (FAA) warn that a solvent degrease after this step can spread contamination and
+  leave a residue. Remove abrasion debris as the process specification states. On aluminium, an anodise or an etch
+  with a bond primer is usual, for example phosphoric acid anodise. Other preparations, such as grit blast and
+  silane, are in use for repairs. Abrasion alone can pass a dry lap-shear test and then
+  lose strength as water attacks the interface. A conversion coating is a good base for paint but only a fair base
+  for bonding. The NASA JSC process removes it before bonding unless the drawing states otherwise. Keep silicone out
+  of the bond shop: it cannot be cleaned off reliably.
 
 ```text wrap
-BOND: ADHESIVE [SPEC], BONDLINE 0.15 ±0.05, OVERLAP [25] MIN
-PREP: [ABRADE / ETCH] AND DEGREASE TO [PROCESS SPEC], BOND WITHIN [4] HRS
+BOND: ADHESIVE [SPEC], PRIMER [SPEC / NONE], BONDLINE 0.15 ±0.05, OVERLAP [25] MIN
+PREP: DEGREASE, THEN [ANODISE / ETCH / ABRADE] TO [PROCESS SPEC], PRIME OR BOND WITHIN [4] HRS
 CURE: PER [PROCESS SPEC]. FILLET AT ENDS OF OVERLAP.
-VERIFY BOND BY [NDT METHOD] TO [ACCEPTANCE]. TRAVELLER COUPON PER BATCH.
+VERIFY BOND BY [NDT METHOD] TO [ACCEPTANCE].
+TRAVELLER: [5] WEDGE COUPONS PER BATCH TO [ASTM D3762], PREPARED AND BONDED WITH THE PART:
+SAME MATERIAL, PREP, PRIMER, ADHESIVE AND CURE.
+EXPOSE AT [ ] °C, [ ]% RH [CONDENSING / NON-CONDENSING], FOR [ ] H.
+ACCEPT: [ ]% INTERFACIAL MAX ON THE SURFACE MADE IN EXPOSURE; CRACK GROWTH TO [PROCESS SPEC].
 ```
+
+<Adv label="Animation: the wedge test for a surface preparation">
+
+<WedgeTest />
+
+</Adv>
 
 ### Springs and preload
 
@@ -399,7 +415,8 @@ example** sets all three tabs.
 - **The spring check has no fatigue diagrams.** For dynamic loading it gives the corrected stresses to read on the
   EN 13906-1 or the wire maker's diagram. Surge and relaxation at temperature are not included.
 - **The bonded lap is elastic and in shear only.** A single lap also bends and peels; heat and moisture weaken the
-  adhesive. Test the joint as it will be made and used.
+  adhesive, and water can attack the interface. A dry lap-shear test does not show this. On aluminium, test the
+  surface preparation with a hot, wet wedge test (ASTM D3762). Test the joint as it will be made and used.
 - **The guides are summaries.** Where a zone covers the subject, the zone governs.
 
 ## On the drawing
@@ -422,6 +439,16 @@ example** sets all three tabs.
 - Volkersen, O., Die Nietkraftverteilung in zugbeanspruchten Nietverbindungen mit konstanten Laschenquerschnitten,
   Luftfahrtforschung 15, 1938.
 - Hart-Smith, L. J., Adhesive-Bonded Single-Lap Joints, NASA CR-112236, 1973.
+- ASTM D3762-24, Standard Test Method for Adhesive-Bonded Surface Durability of Aluminum (Wedge Test).
+- Davis, M. and Tomblin, J., Best Practice in Adhesive-Bonded Structures and Repairs, DOT/FAA/AR-TN06/57, FAA, 2007.
+- Bardis, J. and Kedward, K., Effects of Surface Preparation on the Long-Term Durability of Adhesively Bonded
+  Composite Joints, DOT/FAA/AR-03/53, FAA, 2004.
+- Mazza, J., Adhesive Bonding Surface Prep Qualification Considerations, AFRL, FAA Bonded Structures Workshop, 2004.
+- Adams, D., DeVries, L. and Child, C., Durability of Adhesively Bonded Joints for Aircraft Structures, 2012 FAA
+  technical review, University of Utah.
+- Venables, J. D., Tadros, M. E. and Ditchek, B. M., Durability of Adhesively Bonded Aluminum Structures and Method
+  for Inhibiting the Conversion of Aluminum Oxide to Aluminum Hydroxide, US Patent 4,308,079, 1981.
+- NASA JSC PRC-5005 Rev. D, Process Specification for the Chemical Conversion Coating of Aluminum Alloys, 2020.
 
 <Aside type="note">
   Typical values and common practice, for screening and teaching. Your programme's specifications, your suppliers'
