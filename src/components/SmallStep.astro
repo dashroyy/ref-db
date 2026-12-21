@@ -1,0 +1,245 @@
+---
+// Animation: time increments in a transient thermal run. The 8.9 mm EPDM wall of the insulation worked example on 9
+// second-order elements: a first increment of 1.45 s is clean but low at the face; an increment of 0.01 s puts the first
+// nodes far below and above the start temperature, and the last frame hides it; the lowest node of each run against the
+// increment, with the Abaqus and ANSYS guidelines; then a finer mesh, first-order elements with lumped capacity, and the
+// check of each increment. Computed here, for this example only.
+// State: tstep() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import { TSTEP, tstep, stpHist, stpLowest, stpExact, stpErr, stpLowOf, stpGuide, stpIts, stpStop, stpGrid, stpDip2, stpAlpha, stpX, stpY, stpRX, stpRY, stpDeg, stpSec, stpFieldMin, attrs } from '../lib/explainers';
+
+const S = tstep([1, 1, 1, 1]);
+const T = TSTEP;
+const { ch, rc } = T;
+const h = T.L / T.nel;
+const B = stpHist(T.nel, 2, T.dtB, T.nB);
+const A1 = stpHist(T.nel, 2, T.dtA, 1)[1];
+const F = stpHist(T.fine, 2, T.dtB, T.nC);
+const Lm = stpHist(T.nel, 1, T.dtB, T.nC);
+const L89 = stpHist(T.fine, 1, T.dtB, T.nC);
+const grid = stpGrid();
+const dip = stpDip2();
+// the numbers of the texts, all from the model
+const mm2 = (m: number) => (m * 1e3).toFixed(2);
+const int = (v: number) => String(Math.round(v) + 0).replace('-', '−');
+const sg = (v: number) => (v > 0 ? '+' : '') + int(v);
+const wall = (T.L * 1e3).toFixed(1);
+const hmm = mm2(h);
+const n1 = mm2(h / 2);
+const n2 = mm2(h);
+const exA = stpExact(h / 2, T.dtA);
+const aLow = Math.round(exA - A1[1]);
+const lim = T.T0 - 0.01;
+const below = (v: number) => B.slice(1).filter((q) => stpLowOf(q).lo < v).length;
+let iLast = 0;
+B.forEach((q, i) => {
+  if (i > 0 && stpLowOf(q).lo < lim) iLast = i;
+});
+const tEnd = T.nB * T.dtB;
+const t1 = T.nC * T.dtB;
+const errEnd = Math.abs(stpErr(B[T.nB], tEnd)).toFixed(1);
+const bond = B[T.nB][2 * T.nel].toFixed(2);
+const exBond = stpExact(T.L, tEnd).toFixed(2);
+const diff = (Math.sqrt(stpAlpha() * T.dtB) * 1e3).toFixed(2);
+const dtC = 0.05;
+const dtD = 0.2;
+const guide = stpGuide(h);
+const its = stpIts(h);
+const stop = stpStop();
+const hF = T.L / T.fine;
+const fineMm = (hF * 1e3).toFixed(1);
+const errC = stpErr(B[T.nC], t1);
+const errF = stpErr(F[T.nC], t1);
+const errL = stpErr(Lm[T.nC], t1);
+const errL89 = stpErr(L89[T.nC], t1);
+const runLow = (H: Float64Array[]) => Math.min(...H.slice(1).map((q) => stpLowOf(q).lo));
+// the field of the first second-order element between its nodes, after the first increment of run B
+const fMin = stpFieldMin(B[1]);
+const steps = [
+  {
+    ms: T.ms[0],
+    html: `<b>Run the wall with a first increment of ${stpSec(T.dtA)} s.</b> The wall is the ${wall} mm of EPDM insulation of the insulation example. It starts at ${T.T0} °C, and its face goes to ${T.TF} °C. The model has conduction alone, with constant properties and no char (for this example only). The mesh has ${T.nel} second-order elements, each ${hmm} mm long. For this element size, the Abaqus guideline gives a smallest increment of ${stpSec(guide)} s. After one increment of ${stpSec(T.dtA)} s, no node is below ${T.T0} °C. But the node at ${n1} mm reads ${A1[1].toFixed(0)} °C, and the exact solution is ${exA.toFixed(0)} °C. A smaller increment looks like the correction.`,
+  },
+  {
+    ms: T.ms[1],
+    html: `<b>With an increment of ${stpSec(T.dtB)} s, the first nodes oscillate.</b> After the first increment, the node at ${n1} mm reads ${stpDeg(B[1][1])} °C, and the next node reads ${stpDeg(B[1][2])} °C. The exact temperature at the two nodes is still ${stpDeg(stpExact(h / 2, T.dtB))} °C. The wall starts at one temperature and only receives heat, so no point can be colder than ${T.T0} °C. In ${stpSec(T.dtB)} s, the diffusion length √(αt) is ${diff} mm, and one element is ${hmm} mm long. Then the undershoot moves deeper: the node at ${(dip.x * 1e3).toFixed(2)} mm goes down to ${stpDeg(dip.lo)} °C at ${stpSec(dip.t)} s. A node is below 0 °C for ${below(0)} increments, and below ${lim.toFixed(2)} °C for ${below(lim)} increments (${stpSec(iLast * T.dtB)} s). At ${stpSec(tEnd)} s, the worst node error is ${errEnd} K. The bondline reads ${bond} °C, and the exact value is ${exBond} °C. The last frame of the run does not show the early error.`,
+  },
+  {
+    ms: T.ms[2],
+    html: `<b>A smaller increment gives a lower node.</b> Each point of the chart on the right is one run on the same mesh with a fixed increment. The left chart shows the first increment of each run. The lowest node of the run is ${stpDeg(stpLowest(grid[0]))} °C at ${stpSec(grid[0])} s and ${stpDeg(stpLowest(T.dtB))} °C at ${stpSec(T.dtB)} s. It is ${stpDeg(stpLowest(dtC))} °C at ${dtC} s and ${stpDeg(stpLowest(dtD))} °C at ${dtD} s. From ${stpSec(stop)} s, no node is below ${T.T0} °C. This is ${(stop / guide).toFixed(2)} times the Abaqus guideline for second-order elements, Δt > ρcΔl²/(6k), which gives ${stpSec(guide)} s here. The ANSYS minimum time step for elements with midside nodes, Δ²/(4α), is ${stpSec(its)} s. The two are guidelines. Abaqus states that smaller increments can give spurious oscillations near a boundary with a rapid temperature change. Abaqus/Standard does not check the first increment that the user gives. ANSYS states that in regions of severe thermal gradients, more substeps on the same mesh often give worse results.`,
+  },
+  {
+    ms: T.ms[3],
+    html: `<b>Refine the mesh at the heated face, and check every increment.</b> If smaller increments are necessary, Abaqus advises a finer mesh where the temperature changes. With ${fineMm} mm second-order elements and the same ${stpSec(T.dtB)} s increment, no node goes below ${T.T0} °C. This increment is ${(T.dtB / stpGuide(hF)).toFixed(2)} times the Abaqus guideline for these elements (${stpGuide(hF).toFixed(3)} s). At ${t1} s, the worst node error is ${int(Math.abs(errF))} K. On the coarse mesh, it is ${int(Math.abs(errC))} K. First-order elements with lumped capacity also show no oscillation here. Abaqus lumps the heat capacity of its first-order elements, and warns that the result can be locally inaccurate at small increments. Here, ${T.nel} such elements are ${int(Math.abs(errL))} K ${errL > 0 ? 'high' : 'low'} at ${t1} s, and ${T.fine} such elements are ${int(Math.abs(errL89))} K ${errL89 > 0 ? 'high' : 'low'}. A larger increment also stops the oscillation, but the node at ${n1} mm is then ${aLow} K low after ${stpSec(T.dtA)} s. In each transient thermal run, look at the first increments. With prescribed temperatures and no heat source or sink, the limits are the lowest and highest of the start and prescribed temperatures. Make sure that no node goes outside these limits. If the part starts at one temperature and is only heated, the limits are the start temperature and the boundary temperature. Abaqus warns that the oscillations can cause problems if the material properties depend on temperature.`,
+  },
+];
+// the drawing
+const y20 = stpY(T.T0);
+const bounds = Array.from({ length: T.nel - 1 }, (_, i) => stpX((i + 1) * h));
+const yTicks = [800, 400, 0];
+const xTicks = [2, 4, 6, 8];
+const rTicksY = [-50, -100, -150];
+const rTicksX = [0.01, 0.1, 1];
+const xStop = stpRX(stop);
+const xAb = stpRX(guide);
+const xAn = stpRX(its);
+---
+
+<Explainer name="tstep" title="Animation · a smaller time increment makes the first temperatures worse, until the mesh is finer" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="stp-desc">
+    <desc id="stp-desc">
+      Left: a chart of temperature against depth through {wall} millimetres of insulation, from the heated face at {T.TF} degrees to the bondline.
+      A green line is the exact solution. Red dots are the nodes of {T.nel} second-order elements.
+      After a first increment of {stpSec(T.dtA)} seconds, the dots are near the line, and the dot at {n1} millimetres is {aLow} degrees low.
+      With an increment of {stpSec(T.dtB)} seconds, the dots at {n1} and {n2} millimetres go to {stpDeg(B[1][1])} and {stpDeg(B[1][2])} degrees. These are below and above the start temperature of {T.T0} degrees.
+      A shaded band marks the temperatures below the start. As the run goes on to {stpSec(tEnd)} seconds, the undershoot moves deeper and becomes smaller.
+      Right: a chart of the lowest node of each run against the increment, on a log scale.
+      It rises from {stpDeg(stpLowest(grid[0]))} degrees at {stpSec(grid[0])} seconds to {T.T0} degrees at {stpSec(stop)} seconds.
+      Dashed lines mark {stpSec(stop)} seconds, the Abaqus guideline at {stpSec(guide)} seconds and the ANSYS minimum time step at {stpSec(its)} seconds.
+      Last, the same {stpSec(T.dtB)} second increment runs on {fineMm} millimetre second-order elements and on {T.nel} first-order elements with lumped capacity.
+      No node of these two goes below {T.T0} degrees. A table replaces the right chart.
+      It gives the lowest node and the worst node error at {t1} second for each mesh: {int(Math.abs(errC))}, {int(Math.abs(errF))} and {int(Math.abs(errL))} degrees.
+      Under the table, two lines give the check for each increment.
+    </desc>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text x="20" y="44" font-size="11" fill="var(--rd-muted)">{wall} mm of EPDM insulation · constant properties, face held at {T.TF} °C, no char</text>
+
+    <!-- left chart: temperature against depth -->
+    <g data-k="band" {...attrs(S.band)}>
+      <g>
+        <rect x={ch.x0} y={y20} width={ch.x1 - ch.x0} height={ch.yBot - y20} fill="var(--rd-accent)" fill-opacity="0.1"></rect>
+      </g>
+      <text class="halo" x="520" y="262" font-size="11" text-anchor="end" fill="var(--rd-ink)">below the start temperature</text>
+    </g>
+    {bounds.map((x) => <line x1={x} x2={x} y1={ch.yTop} y2={ch.yBot} stroke="var(--rd-line)"></line>)}
+    <line x1={ch.x0} x2={ch.x1} y1={ch.yBot} y2={ch.yBot} stroke="var(--rd-muted)"></line>
+    <rect x={ch.x0 - 4} y={ch.yTop} width="4" height={ch.yBot - ch.yTop} fill="var(--rd-accent)"></rect>
+    <rect x={ch.x1} y={ch.yTop} width="8" height={ch.yBot - ch.yTop} fill="var(--rd-steel)"></rect>
+    <line x1={ch.x0} x2={ch.x1} y1={y20} y2={y20} stroke="var(--rd-muted)" stroke-dasharray="4 3"></line>
+    {yTicks.map((v) => <line x1={ch.x0 - 8} x2={ch.x0 - 4} y1={stpY(v)} y2={stpY(v)} stroke="var(--rd-muted)"></line>)}
+    {xTicks.map((v) => <line x1={stpX(v * 1e-3)} x2={stpX(v * 1e-3)} y1={ch.yBot} y2={ch.yBot + 4} stroke="var(--rd-muted)"></line>)}
+    <text x="58" y="60" font-size="11" text-anchor="end" fill="var(--rd-muted)">{T.TF} °C</text>
+    {yTicks.map((v) => <text x="58" y={stpY(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>)}
+    <text x="58" y="280" font-size="11" text-anchor="end" fill="var(--rd-muted)">{int(ch.tLo)}</text>
+    {[0, ...xTicks].map((v) => <text x={stpX(v * 1e-3)} y="290" font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>)}
+    <text x="294" y="304" font-size="11" text-anchor="middle" fill="var(--rd-muted)">depth from the heated face, mm</text>
+    <text x="20" y="316" font-size="10" fill="var(--rd-muted)">Computed here, for this example only: backward Euler, one-dimensional conduction.</text>
+    <text class="halo" x="520" y="232" font-size="11" text-anchor="end" fill="var(--rd-ink)">start {T.T0} °C</text>
+    <text class="halo" x="518" y="160" font-size="11" text-anchor="end" fill="var(--rd-ink)">bondline →</text>
+
+    <!-- the legend -->
+    <line x1="250" x2="268" y1="82" y2="82" stroke="var(--rd-ok)" stroke-width="2"></line>
+    <circle cx="259" cy="98" r="3" fill="var(--rd-accent)"></circle>
+    <text class="halo" x="274" y="86" font-size="11" fill="var(--rd-ink)">exact solution</text>
+    <text class="halo" x="274" y="102" font-size="11" fill="var(--rd-ink)">{T.nel} second-order elements, {hmm} mm</text>
+
+    <!-- the runs -->
+    <path data-k="exP" fill="none" stroke="var(--rd-ok)" stroke-width="2" {...attrs(S.exP)}></path>
+    <g data-k="fineG" {...attrs(S.fineG)}>
+      <path data-k="fineP" fill="none" stroke="var(--rd-blue)" stroke-width="1.6" {...attrs(S.fineP)}></path>
+      <line x1="250" x2="268" y1="114" y2="114" stroke="var(--rd-blue)" stroke-width="1.6"></line>
+      <text class="halo" x="274" y="118" font-size="11" fill="var(--rd-ink)">{T.fine} second-order elements, {fineMm} mm</text>
+    </g>
+    <g data-k="lumG" {...attrs(S.lumG)}>
+      <path data-k="lumP" fill="none" stroke="var(--rd-warn)" stroke-width="1.2" {...attrs(S.lumP)}></path>
+      <path data-k="lumD" fill="var(--rd-warn)" {...attrs(S.lumD)}></path>
+      <g>
+        <rect x="256.4" y="127.4" width="5.2" height="5.2" fill="var(--rd-warn)"></rect>
+      </g>
+      <text class="halo" x="274" y="134" font-size="11" fill="var(--rd-ink)">{T.nel} first-order elements, lumped</text>
+    </g>
+    <g data-k="feG" {...attrs(S.feG)}>
+      <path data-k="feP" fill="none" stroke="var(--rd-accent)" stroke-width="1.2" {...attrs(S.feP)}></path>
+      <path data-k="feD" fill="var(--rd-accent)" {...attrs(S.feD)}></path>
+    </g>
+    <text data-k="tT" class="halo" x="250" y="70" font-size="11" fill="var(--rd-ink)" {...attrs(S.tT)}>{S.tT.text}</text>
+    <g data-k="aL" {...attrs(S.aL)}>
+      <line x1="124" y1="153" x2={stpX(h / 2) + 4} y2={stpY(A1[1]) - 3} stroke="var(--rd-muted)"></line>
+      <text class="halo" x="128" y="150" font-size="11" fill="var(--rd-ink)">node {A1[1].toFixed(0)} °C · exact {exA.toFixed(0)} °C</text>
+    </g>
+    <g data-k="bL" {...attrs(S.bL)}>
+      <text class="halo" x="128" y="150" font-size="11" fill="var(--rd-ink)">{n1} mm node {stpDeg(B[1][1])} °C</text>
+      <text class="halo" x="128" y="165" font-size="11" fill="var(--rd-ink)">{n2} mm node {stpDeg(B[1][2])} °C</text>
+    </g>
+
+    <!-- right chart: the lowest node of each run against the increment -->
+    <g data-k="rcG" {...attrs(S.rcG)}>
+      <text x="600" y="62" font-size="11" fill="var(--rd-muted)">lowest node of the run, °C</text>
+      <line x1={rc.x0} x2={rc.x0} y1={rc.yTop} y2={rc.yBot} stroke="var(--rd-muted)"></line>
+      <line x1={rc.x0} x2="836" y1={rc.yBot} y2={rc.yBot} stroke="var(--rd-muted)"></line>
+      <line x1={rc.x0} x2="836" y1={rc.y20} y2={rc.y20} stroke="var(--rd-muted)" stroke-dasharray="4 3"></line>
+      {rTicksY.map((v) => <line x1={rc.x0 - 4} x2={rc.x0} y1={stpRY(v)} y2={stpRY(v)} stroke="var(--rd-muted)"></line>)}
+      {rTicksX.map((v) => <line x1={stpRX(v)} x2={stpRX(v)} y1={rc.yBot} y2={rc.yBot + 4} stroke="var(--rd-muted)"></line>)}
+      {[T.T0, ...rTicksY].map((v) => <text x="618" y={stpRY(v) + 4} font-size="10" text-anchor="end" fill="var(--rd-muted)">{int(v)}</text>)}
+      {[0.001, ...rTicksX].map((v) => <text x={stpRX(v)} y="290" font-size="10" text-anchor="middle" fill="var(--rd-muted)">{v}</text>)}
+      <text x="730" y="304" font-size="11" text-anchor="middle" fill="var(--rd-muted)">fixed increment, s (log scale)</text>
+      <g data-k="g39" {...attrs(S.g39)}>
+        <line x1={xStop} x2={xStop} y1={rc.yTop} y2={rc.yBot} stroke="var(--rd-ok)" stroke-dasharray="5 3"></line>
+        <line x1="628" x2="642" y1="233" y2="233" stroke="var(--rd-ok)" stroke-dasharray="5 3"></line>
+        <text class="halo" x="646" y="236" font-size="10" fill="var(--rd-ink)">{stpSec(stop)} s: no undershoot</text>
+      </g>
+      <g data-k="gAb" {...attrs(S.gAb)}>
+        <line x1={xAb} x2={xAb} y1={rc.yTop} y2={rc.yBot} stroke="var(--rd-blue)" stroke-dasharray="5 3"></line>
+        <line x1="628" x2="642" y1="247" y2="247" stroke="var(--rd-blue)" stroke-dasharray="5 3"></line>
+        <text class="halo" x="646" y="250" font-size="10" fill="var(--rd-ink)">{stpSec(guide)} s: Abaqus</text>
+      </g>
+      <g data-k="gAn" {...attrs(S.gAn)}>
+        <line x1={xAn} x2={xAn} y1={rc.yTop} y2={rc.yBot} stroke="var(--rd-muted)" stroke-dasharray="5 3"></line>
+        <line x1="628" x2="642" y1="261" y2="261" stroke="var(--rd-muted)" stroke-dasharray="5 3"></line>
+        <text class="halo" x="646" y="264" font-size="10" fill="var(--rd-ink)">{stpSec(its)} s: ANSYS</text>
+      </g>
+      <path data-k="rcurve" fill="none" stroke="var(--rd-accent)" stroke-width="1.6" {...attrs(S.rcurve)}></path>
+      <circle data-k="rp1" cx={stpRX(T.dtA)} cy={stpRY(stpLowest(T.dtA))} r="3.5" fill="var(--rd-ok)" {...attrs(S.rp1)}></circle>
+      <circle data-k="rp2" cx={stpRX(T.dtB)} cy={stpRY(stpLowest(T.dtB))} r="3.5" fill="var(--rd-accent)" {...attrs(S.rp2)}></circle>
+      <circle data-k="rdot" r="4" fill="none" stroke="var(--rd-ink)" stroke-width="1.6" {...attrs(S.rdot)}></circle>
+      <text data-k="rT" class="halo" x="632" y="100" font-size="11" fill="var(--rd-ink)" {...attrs(S.rT)}>{S.rT.text}</text>
+    </g>
+
+    <!-- step 4: the table of the three meshes and the check -->
+    <g data-k="tabG" {...attrs(S.tabG)}>
+      <text x="600" y="62" font-size="10.5" fill="var(--rd-muted)">increment {stpSec(T.dtB)} s, three meshes:</text>
+      <g data-k="trA" {...attrs(S.trA)}>
+        <circle cx="592" cy="84.5" r="3" fill="var(--rd-accent)"></circle>
+        <text x="600" y="88" font-size="10.5" fill="var(--rd-ink)">{T.nel} second-order, {hmm} mm</text>
+        <text x="600" y="102" font-size="10.5" fill="var(--rd-ink)">lowest {stpDeg(stpLowest(T.dtB))} °C</text>
+      </g>
+      <g data-k="trB" {...attrs(S.trB)}>
+        <line x1="587" x2="597" y1="122.5" y2="122.5" stroke="var(--rd-blue)" stroke-width="1.6"></line>
+        <text x="600" y="126" font-size="10.5" fill="var(--rd-ink)">{T.fine} second-order, {fineMm} mm</text>
+        <text x="600" y="140" font-size="10.5" fill="var(--rd-ink)">lowest {stpDeg(runLow(F))} °C</text>
+      </g>
+      <g data-k="trC" {...attrs(S.trC)}>
+        <g>
+          <rect x="589.4" y="157.9" width="5.2" height="5.2" fill="var(--rd-warn)"></rect>
+        </g>
+        <text x="600" y="164" font-size="10.5" fill="var(--rd-ink)">{T.nel} first-order, lumped capacity</text>
+        <text x="600" y="178" font-size="10.5" fill="var(--rd-ink)">lowest {stpDeg(runLow(Lm))} °C</text>
+      </g>
+      <g data-k="tE" {...attrs(S.tE)}>
+        <text x="716" y="102" font-size="10.5" fill="var(--rd-ink)">error at {t1} s {sg(errC)} K</text>
+        <text x="716" y="140" font-size="10.5" fill="var(--rd-ink)">error at {t1} s {sg(errF)} K</text>
+        <text x="716" y="178" font-size="10.5" fill="var(--rd-ink)">error at {t1} s {sg(errL)} K</text>
+      </g>
+      <g data-k="chk" {...attrs(S.chk)}>
+        <text x="600" y="212" font-size="10.5" fill="var(--rd-ink)">Check every increment:</text>
+        <text x="600" y="228" font-size="10.5" fill="var(--rd-ink)">no node below the start temperature,</text>
+        <text x="600" y="242" font-size="10.5" fill="var(--rd-ink)">no node above the boundary temperature.</text>
+      </g>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Computed here, for this example only. One-dimensional conduction through {wall} mm of aramid-filled EPDM (k = {T.k} W/m·K, ρ = {T.rho} kg/m³, c = {T.cp} J/kg·K), with the bondline insulated.
+    The properties are constant, and there is no char, erosion or pyrolysis. This example shows a solver effect and does not size insulation.
+    The face is at {T.TF} °C from the end of the first increment. The elements are Galerkin elements with backward Euler time integration.
+    The 3-node elements have a consistent capacity matrix. The 2-node elements have the capacity lumped at the nodes. Thin lines join the nodes.
+    Between its nodes, the field of the first second-order element goes down to {int(fMin)} °C. The exact solution is the error-function series for a slab.
+    In the third step, the left chart shows the first increment of each run.
+    "No node below {T.T0} °C" means no node more than 0.01 K below it in a run of at least {T.sweep.tRun} s. The guideline values are for an element side of {hmm} mm.
+    The two checks are for a part that starts at one temperature and is only heated through a prescribed boundary temperature, with no heat source.
+    With prescribed temperatures and no heat source or sink, the general limits are the lowest and highest of the start and prescribed temperatures.
+    Other codes, element types and integration rules give other numbers. Sources: Abaqus Analysis User's Guide, "Uncoupled heat transfer analysis";
+    ANSYS Thermal Analysis Guide, section 3.4.
+  </Fragment>
+</Explainer>

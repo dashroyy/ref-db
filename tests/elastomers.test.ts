@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ELASTOMERS, elastomer, POISONS, poisoning, pottingStress } from '../src/lib/elastomers.ts';
 
 const near = (a: number, b: number, tol: number) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
@@ -36,11 +37,21 @@ test('potting stress: soft when free, stiff when confined', () => {
 });
 
 test('audit: below the rated minimum of the class, even above Tg', () => {
-  // silicone: Tg −120 °C, rated to −55 °C. At −60 °C it is above Tg but below its rating: standard grades stiffen
+  // silicone: Tg −120 °C, typical minimum −45 °C. At −60 °C it is above Tg but below that: standard grades can crystallise
   const si = pottingStress(elastomer('si-add'), 23.6e-6, 25, -60);
   assert.equal(si.belowTg, false); assert.equal(si.belowRated, true);
   assert.equal(pottingStress(elastomer('si-add'), 23.6e-6, 25, -40).belowRated, false);
-  assert.equal(pottingStress(elastomer('si-add'), 23.6e-6, 25, -55).belowRated, false, 'at the rating is inside it');
+  assert.equal(pottingStress(elastomer('si-add'), 23.6e-6, 25, -45).belowRated, false, 'at the typical minimum is inside it');
+  assert.equal(pottingStress(elastomer('si-add'), 23.6e-6, 25, -54).belowRated, true, 'the storage case is marked');
+  near(pottingStress(elastomer('si-add'), 23.6e-6, 25, -54).free, (2 / 0.51) * (280e-6 - 23.6e-6) * 79, 1e-9); // 0.079 MPa, worked example item 6
+  assert.equal(elastomer('si-add').tmin, -45); assert.equal(elastomer('si-rtv').tmin, -45);
+  for (const k of ['fvmq', 'pu-pot', 'epoxy']) assert.equal(elastomer(k).tmin, -55, `${k} not changed`);
+  assert.equal(elastomer('pu-ether').tmin, -40, 'pu-ether not changed');
+  assert.equal(elastomer('pu-ester').tmin, -30, 'pu-ester not changed');
+  // the calculator note: FVMQ gets the glass-transition text, not the dimethyl crystallisation text
+  const calc = readFileSync(new URL('../src/components/SiliconePuCalc.astro', import.meta.url), 'utf8');
+  for (const txt of ["sel.family === 'si' && sel.key !== 'fvmq'", "sel.family === 'pu' || sel.key === 'fvmq'", 'below the typical minimum of this class']) assert.ok(calc.includes(txt), txt);
+  for (const txt of ['(phenyl)', 'phenyl grades to', 'rated minimum']) assert.ok(!calc.includes(txt), txt);
   // ester polyurethane: rated to −30 °C
   assert.equal(pottingStress(elastomer('pu-ester'), 23.6e-6, 25, -35).belowRated, true);
 });

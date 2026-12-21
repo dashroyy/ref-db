@@ -119,8 +119,10 @@ mass-spectrometer detector sees a small amount above the background.
   in the part to get the total leak. A longer time and a smaller hood find smaller leaks.
 - **Vacuum:** the part (or a chamber around it) is evacuated and connected to the detector. It is the most sensitive
   method, but the pressure across the seal may be in the opposite direction to service.
-- **Permeation.** Helium goes through elastomers slowly. After some minutes it comes through an O-ring by permeation,
-  even with no leak path. Measure before that, or measure the permeation background and subtract it.
+- **Permeation.** Helium dissolves into an elastomer seal and comes out on the other side, with no leak path. The rate
+  starts at zero and rises over minutes to hours. At steady state, an FKM O-ring can pass several times a small
+  allowable. Write the read window into the procedure, and measure a known-good joint with the same timing
+  ([O-ring design](../../seals/o-ring-design/#helium-goes-through-a-perfect-o-ring)).
 
 ## From the test rate to the service rate
 
@@ -200,9 +202,13 @@ Push **Load worked example** in the calculator to load these inputs.
    answer. At the 600 s hold, a temperature resolution of 0.011 K makes the uncertainty equal to the allowable.
 4. **Helium hood.** The space between the seals is filled with helium at 700 kPa, and a 5 L hood collects for 10
    minutes on the outside of the joint. The rise is 0.05 ppm, below the 0.1 ppm resolution of the detector. The leak of
-   the secondary seal is less than $8.3 \times 10^{-7}$ std cm³/s: **12 times below** the allowable. The hood does not
-   see the primary seal, which leaks into the case. The decay test, or helium in the case with accumulation at the
-   port, covers it.
+   the secondary seal is less than $8.3 \times 10^{-7}$ std cm³/s: **12 times below** the allowable. Permeation only
+   adds to the reading, so the bound on a leak path holds. The reading ends 10 minutes after the fill, before most of
+   the helium gets through the ring. At steady state, this perfect FKM ring passes approximately 3 to 16 times the
+   allowable (computed here, [O-ring design](../../seals/o-ring-design/#helium-goes-through-a-perfect-o-ring)). After
+   the 30 minute hold of NASA-STD-7012A, the same hood can read above the allowable on a perfect ring. The requirement
+   must say if permeation counts, and the procedure must give the read window. The hood does not see the primary seal,
+   which leaks into the case. The decay test, or helium in the case with accumulation at the port, covers it.
 5. **Test to service.** The allowable is the flow through a capillary of approximately 1.7 µm over the 3 mm seal
    contact. With air at the 10 MPa MEOP, the flow is viscous and the same path passes **175 times** more:
    $1.7 \times 10^{-3}$ std cm³/s, or 1 cm³ at 1 bar every 9 minutes. The O-ring is pressure-energised, so the real
@@ -216,7 +222,9 @@ Push **Load worked example** in the calculator to load these inputs.
   temperature is not uniform. Calibrate the test with a reference leak in the test volume.
 - **One round capillary** for the conversion. Real leak paths are slots, porosity and cracks, often in the transitional
   regime. The conversion gives limits, not a value.
-- **No permeation** through elastomers, and no outgassing. Liquid in a leak path is shown only in the animation in the ADVANCED part of this page. The animation is for one round path filled with pure water at 20 °C. The contact angle, its hysteresis and the shape of a real path are not
+- **Permeation is a rough estimate.** The permeation numbers of the worked example come from Parker's estimate and
+  from the helium data of Sturm et al. for a Viton A O-ring. Outgassing is not included.
+- **Liquid in a leak path** is shown only in the animation in the ADVANCED part of this page. The animation is for one round path filled with pure water at 20 °C. The contact angle, its hysteresis and the shape of a real path are not
   known. The drying times are estimates.
 - **No hot gas.** The leak of hot combustion gas through a seal is an erosion problem first: keep the gas away from the
   seal ([Sealing strategy](../../seals/sealing-strategy/)).
@@ -242,8 +250,13 @@ Push **Load worked example** in the calculator to load these inputs.
 - A. Roth, *Vacuum Technology*, 3rd ed., Elsevier (1990) (gas flow regimes and conductance).
 - SMC-S-006, *Solid Rocket Motor Case Design and Test*, US Air Force Space and Missile Systems Center (2008), 4.4.2.3
   (leak checks of each case before and after the hydro-proof test).
-- NASA-STD-7012A, *Leak Test Requirements*, NASA (2023), 4.1.3, 4.1.4 and 5.12 (proof before the first leak test;
-  cleaning to remove moisture from potential leaks).
+- NASA-STD-7012A, *Leak Test Requirements*, NASA (2023), 4.1.3, 4.1.4, 5.2 and 5.12 (proof before the first leak
+  test; a 30 minute hold before an accumulation reading on joints with elastomeric seals; cleaning to remove moisture
+  from potential leaks).
+- Parker Hannifin, *O-Ring Handbook* (ORD 5700), 3.12.1, Figure 3-11 and Table 3-24 (gas leakage through an O-ring by
+  permeation).
+- P. Sturm et al., *Permeation of atmospheric gases through polymer O-rings used in flasks for air sampling*, J.
+  Geophys. Res. 109, D04309 (2004) (helium permeability and solubility fitted to the flow through a Viton A O-ring).
 - MIL-STD-883J w/Change 5, Test Method 1014.14, *Seal* (2013), 1.3, 2.8.6.3 and 2.8.8 (electronics: the fine leak test
   comes before the liquid gross leak tests; a liquid plug lowers the helium reading).
 - IAPWS R1-76(2014), *Revised Release on Surface Tension of Ordinary Water Substance*; NIST Chemistry WebBook, SRD 69

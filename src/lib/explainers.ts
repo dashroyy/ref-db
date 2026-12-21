@@ -13374,4 +13374,880 @@ export function chatter(p: number[]): State {
   return st;
 }
 
-export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish, ringdown, wetpath, chill, sweat, cure, melt, blister, wedge, chatter };
+// ---------------------------------------------------------------------------------------------------------------------
+// 89. A smaller first increment makes the early temperatures worse: second-order elements in a transient thermal run
+//     (verify/fea-and-test)
+// ---------------------------------------------------------------------------------------------------------------------
+// One-dimensional conduction through the 8.9 mm aramid-filled EPDM wall of the insulation worked example, 20 °C at the
+// start, the face held at 1200 °C from the end of the first increment, the bondline adiabatic. Constant properties: no
+// char, no erosion, no pyrolysis (for this example only). Galerkin finite elements with backward Euler, which Abaqus
+// uses for its pure conduction elements: 3-node elements with the consistent capacity matrix, or 2-node elements with
+// the capacity lumped at the nodes. The matrices are symmetric bands (half-width 2 or 1), solved by a band Cholesky factor.
+// The exact solution is the erfc series with images for the adiabatic back face. The guidelines: Abaqus, Analysis
+// User's Guide, "Uncoupled heat transfer analysis": Δt > ρcΔl²/(6k); ANSYS, Thermal Analysis Guide 3.4: Δ²/(4α).
+// Nothing here is a material allowable or a programme value.
+export const TSTEP = {
+  ms: [9000, 13000, 12000, 12000],
+  // "EPDM insulation (aramid filled)" of src/data/materials.json: k, density × 1000 and cp (tested)
+  k: 0.25,
+  rho: 1100,
+  cp: 2000,
+  L: 8.9e-3, // the wall (m): item 6 of the insulation worked example
+  T0: 20,
+  TF: 1200,
+  nel: 9, // the coarse mesh: 9 elements of 0.989 mm
+  fine: 89, // the fine mesh: 89 elements of 0.1 mm
+  dtA: 1.45, // the first run: an increment just above the Abaqus guideline (s)
+  dtB: 0.01, // the second run (s)
+  nB: 2000, // increments of the second run: 20 s
+  n15: 15, // the stop at 0.15 s
+  nC: 100, // increments in step 4: 1 s
+  sweep: { lo: 0.002, hi: 3, n: 96, tRun: 3 }, // step 3: the increments tried, and the length of each run (s)
+  ch: { x0: 64, x1: 524, yTop: 56, yBot: 276, tHi: 1200, tLo: -200 },
+  rc: { x0: 624, dec: 61, y20: 110, sy: 0.6, yTop: 84, yBot: 276 },
+};
+export const stpAlpha = () => TSTEP.k / (TSTEP.rho * TSTEP.cp);
+/** The Abaqus guideline for second-order elements: the smallest increment (s) for an element of side dl (m). */
+export const stpGuide = (dl: number) => (TSTEP.rho * TSTEP.cp * dl * dl) / (6 * TSTEP.k);
+/** The ANSYS minimum time step ITS = Δ²/(4α) (s) for a conducting length dl (m). */
+export const stpIts = (dl: number) => (dl * dl) / (4 * stpAlpha());
+function stpErfc(x: number): number {
+  if (x < 0) return 2 - stpErfc(-x);
+  if (x < 2) {
+    let term = x;
+    let sum = x;
+    for (let n = 1; n < 200; n++) {
+      term *= (-x * x) / n;
+      const add = term / (2 * n + 1);
+      sum += add;
+      if (Math.abs(add) < 1e-17 * Math.abs(sum)) break;
+    }
+    return 1 - (2 / Math.sqrt(Math.PI)) * sum;
+  }
+  let f = 0;
+  for (let n = 120; n >= 1; n--) f = n / 2 / (x + f);
+  return Math.exp(-x * x) / Math.sqrt(Math.PI) / (x + f);
+}
+/** The exact temperature (°C) at the depth x (m) and the time t (s). */
+export function stpExact(x: number, t: number): number {
+  const { L, T0, TF } = TSTEP;
+  if (t <= 0) return x <= 0 ? TF : T0;
+  const s = 2 * Math.sqrt(stpAlpha() * t);
+  let th = 0;
+  for (let n = 0; n < 40; n++) {
+    const a = stpErfc((2 * n * L + x) / s);
+    const b = stpErfc((2 * (n + 1) * L - x) / s);
+    th += (n % 2 === 0 ? 1 : -1) * (a + b);
+    if (a + b < 1e-18) break;
+  }
+  return T0 + (TF - T0) * th;
+}
+type StpSys = { n: number; bw: number; h: number; K: Float64Array[]; C: Float64Array[] };
+/** The conductivity and capacity matrices as symmetric bands: M[d][i] is the entry (i, i + d). */
+function stpSys(nel: number, order: 1 | 2): StpSys {
+  const { k, rho, cp, L } = TSTEP;
+  const n = order * nel + 1;
+  const h = L / nel;
+  const band = () => [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  const K = band();
+  const C = band();
+  const rc = rho * cp * h;
+  for (let e = 0; e < nel; e++) {
+    const i = order * e;
+    if (order === 2) {
+      const ke = [[7, -8, 1], [-8, 16, -8], [1, -8, 7]];
+      const ce = [[4, 2, -1], [2, 16, 2], [-1, 2, 4]]; // the consistent capacity matrix
+      for (let a = 0; a < 3; a++) for (let b = a; b < 3; b++) {
+        K[b - a][i + a] += (ke[a][b] * k) / (3 * h);
+        C[b - a][i + a] += (ce[a][b] * rc) / 30;
+      }
+    } else {
+      K[0][i] += k / h;
+      K[0][i + 1] += k / h;
+      K[1][i] -= k / h;
+      C[0][i] += rc / 2; // the capacity lumped at the nodes
+      C[0][i + 1] += rc / 2;
+    }
+  }
+  return { n, bw: order, h, K, C };
+}
+const stpAt = (M: Float64Array[], i: number, j: number) => (Math.abs(i - j) > 2 ? 0 : M[Math.abs(i - j)][Math.min(i, j)]);
+/** One backward Euler increment dt: returns the function that takes the nodal temperatures to the next increment. */
+function stpStepper(S: StpSys, dt: number) {
+  const { n, bw, K, C } = S;
+  const m = n - 1; // the face node 0 is prescribed
+  const l = [new Float64Array(m), new Float64Array(m), new Float64Array(m)]; // the Cholesky factor: l[d][j] = L(j + d, j)
+  for (let j = 0; j < m; j++) {
+    let s = stpAt(K, j + 1, j + 1) + stpAt(C, j + 1, j + 1) / dt;
+    for (let d = 1; d <= bw && j - d >= 0; d++) s -= l[d][j - d] ** 2;
+    l[0][j] = Math.sqrt(s);
+    for (let d = 1; d <= bw && j + d < m; d++) {
+      let t = stpAt(K, j + d + 1, j + 1) + stpAt(C, j + d + 1, j + 1) / dt;
+      for (let q = Math.max(0, j + d - bw); q < j; q++) t -= l[j + d - q][q] * l[j - q][q];
+      l[d][j] = t / l[0][j];
+    }
+  }
+  const TF = TSTEP.TF;
+  return (T: Float64Array) => {
+    const y = new Float64Array(m);
+    for (let i = 0; i < m; i++) {
+      const p = i + 1;
+      let b = -(stpAt(K, p, 0) + stpAt(C, p, 0) / dt) * TF;
+      for (let j = Math.max(0, p - bw); j <= Math.min(n - 1, p + bw); j++) b += (stpAt(C, p, j) / dt) * T[j];
+      for (let d = 1; d <= bw && i - d >= 0; d++) b -= l[d][i - d] * y[i - d];
+      y[i] = b / l[0][i];
+    }
+    const out = new Float64Array(n);
+    out[0] = TF;
+    for (let i = m - 1; i >= 0; i--) {
+      let v = y[i];
+      for (let d = 1; d <= bw && i + d < m; d++) v -= l[d][i] * out[i + d + 1];
+      out[i + 1] = v / l[0][i];
+    }
+    return out;
+  };
+}
+const stpSysMemo = new Map<string, StpSys>();
+const stpSysOf = (nel: number, order: 1 | 2) => {
+  const key = `${nel}|${order}`;
+  if (!stpSysMemo.has(key)) stpSysMemo.set(key, stpSys(nel, order));
+  return stpSysMemo.get(key)!;
+};
+const stpHistMemo = new Map<string, Float64Array[]>();
+/** The nodal temperatures after each of the first n increments of dt. Entry 0 is the start (all at T0). */
+export function stpHist(nel: number, order: 1 | 2, dt: number, n: number): Float64Array[] {
+  const key = `${nel}|${order}|${dt}`;
+  let H = stpHistMemo.get(key);
+  if (!H) {
+    H = [new Float64Array(order * nel + 1).fill(TSTEP.T0)];
+    stpHistMemo.set(key, H);
+  }
+  if (H.length <= n) {
+    const step = stpStepper(stpSysOf(nel, order), dt);
+    while (H.length <= n) H.push(step(H[H.length - 1]));
+  }
+  return H;
+}
+/** The lowest and the highest free node of a profile, and the node of the lowest. */
+export function stpLowOf(T: Float64Array) {
+  let lo = Infinity;
+  let hi = -Infinity;
+  let at = 1;
+  for (let i = 1; i < T.length; i++) {
+    if (T[i] < lo) {
+      lo = T[i];
+      at = i;
+    }
+    if (T[i] > hi) hi = T[i];
+  }
+  return { lo, hi, at };
+}
+const stpLowMemo = new Map<number, number>();
+/** The lowest node temperature in a run of the coarse second-order mesh with the fixed increment dt: at least 3 s and 3 increments. */
+export function stpLowest(dt: number): number {
+  let v = stpLowMemo.get(dt);
+  if (v === undefined) {
+    const { nel, T0, sweep } = TSTEP;
+    const step = stpStepper(stpSysOf(nel, 2), dt);
+    let T = new Float64Array(2 * nel + 1).fill(T0);
+    v = Infinity;
+    const n = Math.max(3, Math.round(sweep.tRun / dt));
+    for (let i = 0; i < n; i++) {
+      T = step(T);
+      v = Math.min(v, stpLowOf(T).lo);
+    }
+    stpLowMemo.set(dt, v);
+  }
+  return v;
+}
+/** The lowest temperature of the quadratic field of the first second-order element between its nodes (2001 points). */
+export function stpFieldMin(T: Float64Array): number {
+  let m = Infinity;
+  for (let i = 0; i <= 2000; i++) {
+    const x = i / 2000;
+    m = Math.min(m, T[0] * (1 - x) * (1 - 2 * x) + T[1] * 4 * x * (1 - x) + T[2] * x * (2 * x - 1));
+  }
+  return m;
+}
+let stpStopMemo = 0;
+/** The smallest fixed increment (s) of the coarse mesh with no node more than 0.01 K below the start. */
+export function stpStop(): number {
+  if (!stpStopMemo) {
+    let lo = 0.2;
+    let hi = 1;
+    for (let i = 0; i < 30; i++) {
+      const mid = Math.sqrt(lo * hi);
+      if (stpLowest(mid) < TSTEP.T0 - 0.01) lo = mid;
+      else hi = mid;
+    }
+    stpStopMemo = Math.ceil(hi * 1e4) / 1e4; // rounded up: the shown value meets the rule
+  }
+  return stpStopMemo;
+}
+let stpGridMemo: number[] | null = null;
+/** The increments of the sweep in step 3: log-spaced, with the stop value added. */
+export function stpGrid(): number[] {
+  if (!stpGridMemo) {
+    const { lo, hi, n } = TSTEP.sweep;
+    const g = Array.from({ length: n + 1 }, (_, i) => (i === n ? hi : lo * (hi / lo) ** (i / n)));
+    g.push(stpStop());
+    stpGridMemo = g.sort((a, b) => a - b);
+  }
+  return stpGridMemo;
+}
+/** The worst node error (K, with its sign) of a profile against the exact solution at the time t. */
+export function stpErr(T: Float64Array, t: number): number {
+  let e = 0;
+  const dx = TSTEP.L / (T.length - 1);
+  for (let i = 1; i < T.length; i++) {
+    const d = T[i] - stpExact(i * dx, t);
+    if (Math.abs(d) > Math.abs(e)) e = d;
+  }
+  return e;
+}
+/** Run B after the first node has recovered: the lowest node, its time (s) and its depth (m). */
+export function stpDip2() {
+  const { nel, dtB, nB, L } = TSTEP;
+  const B = stpHist(nel, 2, dtB, nB);
+  const i0 = B.findIndex((T, i) => i > 0 && stpLowOf(T).at !== 1);
+  let best = { lo: Infinity, t: 0, x: 0 };
+  for (let i = i0; i <= nB; i++) {
+    const q = stpLowOf(B[i]);
+    if (q.lo < best.lo) best = { lo: q.lo, t: i * dtB, x: (q.at * L) / (2 * nel) };
+  }
+  return best;
+}
+// the drawing
+export const stpX = (xm: number) => TSTEP.ch.x0 + ((TSTEP.ch.x1 - TSTEP.ch.x0) * xm) / TSTEP.L;
+export const stpY = (T: number) => {
+  const c = TSTEP.ch;
+  const v = Math.min(c.tHi, Math.max(c.tLo, T));
+  return c.yTop + ((c.yBot - c.yTop) * (c.tHi - v)) / (c.tHi - c.tLo);
+};
+export const stpRX = (dt: number) => TSTEP.rc.x0 + TSTEP.rc.dec * (Math.log10(dt) + 3);
+export const stpRY = (T: number) => TSTEP.rc.y20 + (TSTEP.T0 - T) * TSTEP.rc.sy;
+/** A temperature with one decimal and a real minus sign; never "−0.0". */
+export const stpDeg = (T: number) => (Math.round(T * 10) / 10 + 0).toFixed(1).replace('-', '−');
+/** A time or an increment: 3 decimals below 0.01 s, 2 below 10 s, none above. */
+export const stpSec = (t: number) => (t < 0.00995 ? t.toFixed(3) : t < 9.995 ? t.toFixed(2) : t.toFixed(0));
+const stpPath = (pts: [number, number][]) => 'M' + pts.map(([x, y]) => `${r2(x)},${r2(y)}`).join(' L');
+/** The exact curve at the time t: 81 points, closer together near the heated face. */
+function stpExactPath(t: number): string {
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 80; i++) {
+    const x = TSTEP.L * (i / 80) ** 2;
+    pts.push([stpX(x), stpY(i === 0 ? TSTEP.TF : stpExact(x, t))]);
+  }
+  return stpPath(pts);
+}
+/** Straight lines that join the nodes of a profile. */
+function stpNodePath(T: Float64Array): string {
+  const dx = TSTEP.L / (T.length - 1);
+  return stpPath(Array.from(T, (v, i): [number, number] => [stpX(i * dx), stpY(v)]));
+}
+/** The nodes as one path: circles of radius r, or squares of half-side r. */
+function stpDots(T: Float64Array, r: number, square = false): string {
+  const dx = TSTEP.L / (T.length - 1);
+  let d = '';
+  for (let i = 0; i < T.length; i++) {
+    const x = r2(stpX(i * dx));
+    const y = r2(stpY(T[i]));
+    d += square ? `M${r2(x - r)},${r2(y - r)}h${2 * r}v${2 * r}h${-2 * r}Z` : `M${r2(x - r)},${y}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0Z`;
+  }
+  return d;
+}
+export const STP_STAT = ['A first increment of 1.45 s', 'Cut the increment to 0.01 s', 'The lowest node against the increment', 'Refine the mesh, check every increment'];
+
+export function tstep(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 0;
+  const { nel, fine, dtA, dtB, nB, n15, nC, T0, L } = TSTEP;
+  const h = L / nel;
+  const B = stpHist(nel, 2, dtB, nB);
+  const A1 = stpHist(nel, 2, dtA, 1)[1];
+  const grid = stpGrid();
+  const iStop = grid.indexOf(stpStop());
+  // the view of the left chart: the exact time, the coarse profile, its opacity and the label under the legend
+  let tEx = 0;
+  let prof = A1;
+  let plotO = 1; // the exact curve and the time label
+  let feO = 0; // the coarse nodes
+  let tT = '';
+  let aL = 0;
+  let bL = 0;
+  let band = 0;
+  let fineO = 0;
+  let lumO = 0;
+  let nNow = 1; // the increment shown in step 4
+  let rcO = 0; // the right chart
+  let rp1 = 0;
+  let rp2 = 0;
+  let rdotO = 0;
+  let gi = 0; // the grid index of the moving dot
+  let rT = '';
+  let rTO = 0;
+  let g39 = 0;
+  let gAb = 0;
+  let gAn = 0;
+  let tabO = 0;
+  const tr = [0, 0, 0];
+  let chk = 0;
+  let tE = 0;
+  let rd = '';
+  const run = (dt: number, n: number) => `increment ${stpSec(dt)} s · t = ${stpSec(n * dt)} s`;
+  const lowLine = (T: Float64Array, t: number) => `t = ${stpSec(t)} s · lowest node ${stpDeg(stpLowOf(T).lo)} °C`;
+  if (k === 0) {
+    const e = seg(u, 0.12, 0.5);
+    tEx = dtA * e;
+    feO = ease(seg(u, 0.5, 0.58));
+    aL = ease(seg(u, 0.62, 0.7));
+    rcO = ease(seg(u, 0.62, 0.7));
+    rp1 = ease(seg(u, 0.7, 0.78));
+    rTO = rp1;
+    rT = `${stpSec(dtA)} s: lowest ${stpDeg(stpLowest(dtA))} °C`;
+    tT = u < 0.5 ? `t = ${stpSec(tEx)} s` : run(dtA, 1);
+    if (u < 0.12) rd = `EPDM wall ${(L * 1e3).toFixed(1)} mm at ${T0} °C · the face goes to ${TSTEP.TF} °C`;
+    else if (u < 0.5) rd = `the exact solution at ${stpSec(tEx)} s`;
+    else if (u < 0.62) rd = `${nel} second-order elements · a first increment of ${stpSec(dtA)} s`;
+    else rd = `${(h * 500).toFixed(2)} mm node ${A1[1].toFixed(0)} °C, exact ${stpExact(h / 2, dtA).toFixed(0)} °C · no node below ${T0} °C`;
+  } else if (k === 1) {
+    rcO = 1;
+    rp1 = 1;
+    band = ease(seg(u, 0.11, 0.16));
+    const swap = u >= 0.05;
+    // the coarse nodes of run A go out, the 1.45 s curve fades out and the 0.01 s curve fades in, the nodes of run B come in
+    feO = u < 0.05 ? 1 - ease(seg(u, 0, 0.05)) : ease(seg(u, 0.11, 0.16));
+    aL = 1 - ease(seg(u, 0, 0.05));
+    let n = 1;
+    if (u >= 0.4 && u < 0.68) n = Math.round(lerp(1, n15, seg(u, 0.4, 0.56)));
+    else if (u >= 0.68) n = Math.round(Math.exp(lerp(Math.log(n15), Math.log(nB), seg(u, 0.68, 0.86))));
+    if (swap) prof = B[n];
+    plotO = u < 0.05 ? 1 : u < 0.08 ? 1 - ease(seg(u, 0.05, 0.08)) : ease(seg(u, 0.08, 0.11));
+    tEx = u < 0.08 ? dtA : n * dtB;
+    tT = u < 0.08 ? run(dtA, 1) : run(dtB, n);
+    bL = ease(seg(u, 0.16, 0.2)) * (1 - ease(seg(u, 0.36, 0.4)));
+    rp2 = ease(seg(u, 0.16, 0.22));
+    rTO = u < 0.13 ? 1 - ease(seg(u, 0.1, 0.13)) : ease(seg(u, 0.16, 0.2));
+    rT = u < 0.13 ? `${stpSec(dtA)} s: lowest ${stpDeg(stpLowest(dtA))} °C` : `${stpSec(dtB)} s: lowest ${stpDeg(stpLowest(dtB))} °C`;
+    const below0 = B.slice(1).filter((T) => stpLowOf(T).lo < 0).length;
+    if (u < 0.11) rd = `the same mesh, with a first increment of ${stpSec(dtB)} s`;
+    else if (u < 0.4) rd = `after ${stpSec(dtB)} s: ${(h * 500).toFixed(2)} mm node ${stpDeg(B[1][1])} °C, next ${stpDeg(B[1][2])} °C · exact ${stpDeg(stpExact(h / 2, dtB))} °C`;
+    else if (u < 0.56) rd = lowLine(B[n], n * dtB);
+    else if (u < 0.68) rd = `t = ${stpSec(n15 * dtB)} s: lowest node ${stpDeg(stpLowOf(B[n15]).lo)} °C · ${below0} increments below 0 °C`;
+    else if (u < 0.86) rd = lowLine(B[n], n * dtB);
+    else rd = `t = ${stpSec(nB * dtB)} s: worst node error ${Math.abs(stpErr(B[nB], nB * dtB)).toFixed(1)} K · bondline ${B[nB][2 * nel].toFixed(2)} °C, exact ${stpExact(L, nB * dtB).toFixed(2)} °C`;
+  } else if (k === 2) {
+    rcO = 1;
+    rp1 = 1;
+    rp2 = 1;
+    band = 1;
+    const swap = u >= 0.05;
+    plotO = swap ? ease(seg(u, 0.05, 0.1)) : 1 - ease(seg(u, 0, 0.05));
+    feO = plotO;
+    rTO = plotO;
+    rdotO = swap ? ease(seg(u, 0.05, 0.1)) : 0;
+    if (u >= 0.2 && u < 0.74) gi = Math.round(lerp(0, iStop, seg(u, 0.2, 0.62)));
+    else if (u >= 0.74) gi = Math.round(lerp(iStop, grid.length - 1, seg(u, 0.74, 0.86)));
+    const dt = grid[gi];
+    if (swap) {
+      prof = stpHist(nel, 2, dt, 1)[1];
+      tEx = dt;
+      tT = `first increment of ${stpSec(dt)} s`;
+      rT = `${stpSec(dt)} s: lowest ${stpDeg(stpLowest(dt))} °C`;
+    } else {
+      prof = B[nB];
+      tEx = nB * dtB;
+      tT = run(dtB, nB);
+      rT = `${stpSec(dtB)} s: lowest ${stpDeg(stpLowest(dtB))} °C`;
+    }
+    g39 = ease(seg(u, 0.62, 0.68));
+    gAb = ease(seg(u, 0.8, 0.84));
+    gAn = ease(seg(u, 0.84, 0.88));
+    if (u < 0.05) rd = `one run for each increment, from ${stpSec(grid[0])} to ${stpSec(grid[grid.length - 1])} s`;
+    else if (u < 0.62 || (u >= 0.74 && u < 0.86)) rd = `increment ${stpSec(dt)} s: lowest node of the run ${stpDeg(stpLowest(dt))} °C`;
+    else if (u < 0.74) rd = `from ${stpSec(stpStop())} s: no node below ${T0} °C · ${(stpStop() / stpGuide(h)).toFixed(2)} × the Abaqus guideline`;
+    else rd = `guidelines for ${(h * 1e3).toFixed(2)} mm elements: Abaqus ${stpSec(stpGuide(h))} s · ANSYS ${stpSec(stpIts(h))} s`;
+  } else {
+    band = 1;
+    rcO = 1 - ease(seg(u, 0, 0.06));
+    rp1 = 1;
+    rp2 = 1;
+    rdotO = 1;
+    gi = grid.length - 1;
+    g39 = 1;
+    gAb = 1;
+    gAn = 1;
+    rTO = 1;
+    rT = `${stpSec(grid[gi])} s: lowest ${stpDeg(stpLowest(grid[gi]))} °C`;
+    const swap = u >= 0.04;
+    plotO = swap ? ease(seg(u, 0.04, 0.08)) : 1 - ease(seg(u, 0, 0.04));
+    feO = plotO;
+    nNow = Math.round(Math.exp(lerp(0, Math.log(nC), seg(u, 0.46, 0.7))));
+    if (swap) {
+      prof = B[nNow];
+      tEx = nNow * dtB;
+      tT = run(dtB, nNow);
+    } else {
+      prof = stpHist(nel, 2, grid[gi], 1)[1];
+      tEx = grid[gi];
+      tT = `first increment of ${stpSec(grid[gi])} s`;
+    }
+    tabO = ease(seg(u, 0.08, 0.14));
+    tr[0] = tabO;
+    fineO = ease(seg(u, 0.14, 0.2));
+    tr[1] = fineO;
+    lumO = ease(seg(u, 0.3, 0.36));
+    tr[2] = lumO;
+    chk = ease(seg(u, 0.84, 0.92));
+    tE = ease(seg(u, 0.7, 0.76));
+    const FH = stpHist(fine, 2, dtB, nC);
+    const LH = stpHist(nel, 1, dtB, nC);
+    const sg = (v: number) => (v > 0 ? '+' : '') + String(Math.round(v) + 0).replace('-', '−');
+    if (u < 0.14) rd = `an increment of ${stpSec(dtB)} s again, on three meshes`;
+    else if (u < 0.3) rd = `${(L / fine * 1e3).toFixed(1)} mm second-order elements: lowest node ${stpDeg(stpLowOf(FH[1]).lo)} °C`;
+    else if (u < 0.46) rd = `${nel} first-order elements, lumped capacity: lowest node ${stpDeg(stpLowOf(LH[1]).lo)} °C`;
+    else if (u < 0.7) rd = `t = ${stpSec(nNow * dtB)} s`;
+    else if (u < 0.84) rd = `t = ${stpSec(nC * dtB)} s, worst node error: ${sg(stpErr(B[nC], nC * dtB))} K · ${sg(stpErr(FH[nC], nC * dtB))} K · ${sg(stpErr(LH[nC], nC * dtB))} K`;
+    else rd = 'check each increment: no node below the start temperature';
+  }
+  const F = stpHist(fine, 2, dtB, nC)[nNow];
+  const Lm = stpHist(nel, 1, dtB, nC)[nNow];
+  const upTo = grid.slice(0, gi + 1);
+  const o = (v: number) => ({ opacity: r2(v) });
+  return {
+    stat: { text: STP_STAT[k] },
+    rd: { text: rd },
+    exP: { d: stpExactPath(tEx), opacity: r2(plotO) },
+    tT: { text: tT, opacity: r2(plotO) },
+    feG: o(feO),
+    feP: { d: stpNodePath(prof) },
+    feD: { d: stpDots(prof, 3) },
+    aL: o(aL),
+    bL: o(bL),
+    band: o(band),
+    fineG: o(fineO),
+    fineP: { d: stpNodePath(F) },
+    lumG: o(lumO),
+    lumP: { d: stpNodePath(Lm) },
+    lumD: { d: stpDots(Lm, 2.6, true) },
+    rcG: o(rcO),
+    rp1: o(rp1),
+    rp2: o(rp2),
+    rdot: { cx: r2(stpRX(grid[gi])), cy: r2(stpRY(stpLowest(grid[gi]))), opacity: r2(rdotO) },
+    rcurve: { d: k >= 2 && upTo.length > 1 ? stpPath(upTo.map((dt) => [stpRX(dt), stpRY(stpLowest(dt))])) : '', opacity: r2(rdotO) },
+    rT: { text: rT, opacity: r2(rTO) },
+    g39: o(g39),
+    gAb: o(gAb),
+    gAn: o(gAn),
+    tabG: o(tabO),
+    trA: o(tr[0]),
+    trB: o(tr[1]),
+    trC: o(tr[2]),
+    chk: o(chk),
+    tE: o(tE),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 90. Helium dissolves into a perfect O-ring and crosses it: a hood read at the fill passes, and hours later the ring
+//     passes several times the allowable rate (seals/o-ring-design; leak-testing worked example item 4)
+// ---------------------------------------------------------------------------------------------------------------------
+// For this example only. The secondary O-ring of the aft closure (leak-testing worked example; the 300 mm case of the
+// sealing-strategy example) is taken as AS568-379 (ID 278.77 mm, 5.33 mm, src/data/as568.json) in the 4.27 mm gland of
+// the o-ring-design example: groove root 291.46 mm, stretch 4.55 %, section 5.213 mm, squeeze 18.1 %. The space
+// between the seals holds pure helium at 700 kPa gauge (801.3 kPa abs). A 5 L hood with a 0.1 ppm resolution collects
+// for 10 min. Steady permeation: Parker ORD 5700 3.12.1, L = 0.7·F·D·P·Q·(1 − S)² (D in inches, P in psi), with
+// F = 12.7 × 10⁻⁸ std cm³·cm/(cm²·s·bar) for helium in the fluorocarbon V0747-75 at 25 °C (Table 3-24). Q is read
+// from the drawing of Figure 3-11 at 18.1 % squeeze: 1.421 dry, 0.733 with DC11 grease. Parker gives ±50 % for
+// helium and calls the formula a rough order of magnitude. The rise is the slab solution (Crank):
+// J/J∞ = 1 + 2Σ(−1)ⁿ·exp(−n²π²Dt/L²), time lag L²/6D. Sturm et al. (JGR 109, D04309, 2004, p. 3, para. 10) fitted
+// this solution to the helium flux through a Viton A O-ring (FKM 70 copolymer compound 51414, d ≈ 1.7 mm, an
+// estimate, about 20 °C): K = 15.1 × 10⁻¹⁵ m²/(s·hPa), S = 2.3 × 10⁻⁵ /hPa. D = K/S = 6.57 × 10⁻¹⁰ m²/s is computed
+// here (Sturm's eq. 9, K = DS); Sturm prints K and S, not D, and gives no uncertainty. The three curves use this D on
+// paths of 0.8w, 0.9w and w. w = area of the section / gland depth (Parker); Brehm et al. (1986) found effective
+// thicknesses 10 to 20 % below w. After a vent from steady state the outflow is J∞·(1 − rise) (superposition).
+// The allowable, the hood and the pressure are copied from the LeakCalc worked example; the tests compare them.
+const hlSturm = { K: 15.1e-15, S: 2.3e-5 }; // m²/(s·hPa) and 1/hPa: helium through a Viton A O-ring, Sturm et al. (2004)
+const hlPg = 700; // kPa gauge of pure helium between the seals (LeakCalc example 'pg')
+export const HELIUM = {
+  ms: [8000, 10000, 9000, 9000],
+  allow: 1e-5, // std cm³/s of helium: the leak-testing worked example (LeakCalc example 'allow')
+  pg: hlPg,
+  pHe: (hlPg * 1e3 + P_ATM) / 1e3, // kPa abs of pure helium
+  ring: { id: 278.77, cs: 5.33 }, // AS568-379, as568.json
+  gland: 4.27, // mm, o-ring-design worked example
+  bore: 300, // mm
+  F: 12.7e-8, // std cm³·cm/(cm²·s·bar), Parker Table 3-24
+  Fname: 'V0747-75 at 25 °C', // the FKM compound and the temperature of F
+  Qdry: 1.421, // Parker Figure 3-11 at 18.1 %, dry
+  Qlub: 0.733, // the same, DC11 grease
+  tol: 0.5, // Parker: ±50 % for helium
+  butyl: 6.5e-8, // Parker Table 3-24, B0612-70 at 25 °C
+  hood: { V: 5000, res: 0.1e-6, t: 600 }, // cm³, volume fraction, s (LeakCalc example hv, rc, ht)
+  hold: 1800, // s: NASA-STD-7012A 5.2 f(1), hold before the accumulation reading, joints with elastomeric seals
+  sturm: hlSturm,
+  sturmD: 1.7, // mm: the ring thickness that Sturm et al. estimated
+  cases: [
+    { D: hlSturm.K / hlSturm.S, k: 0.8, name: 'short path', note: '0.8w' },
+    { D: hlSturm.K / hlSturm.S, k: 0.9, name: 'central', note: '0.9w' },
+    { D: hlSturm.K / hlSturm.S, k: 1.0, name: 'full width', note: 'w' },
+  ],
+  draw: { x0: 105, x1: 255, y0: 106, y1: 234, n: 10 }, // the ring, schematic (30 px per mm across the path)
+  chart: { x0: 420, x1: 830, t0: 0.05, t1: 30, y0: 270, yTop: 80, q0: 0.01, sy: 57.6 }, // hours; × the allowable
+};
+/** Sturm's helium permeability in Parker's unit, std cm³·cm/(cm²·s·bar): m² → cm² is 1e4, per hPa → per bar is 1e3. */
+export const hlSturmF = () => HELIUM.sturm.K * 1e4 * 1e3;
+/** The ring in its gland: section after stretch (mm), squeeze, equal-area width w (mm), stretch. */
+export const hlGeom = () => {
+  const H = HELIUM;
+  const root = H.bore - 2 * H.gland;
+  const st = root / H.ring.id - 1;
+  const d = H.ring.cs / Math.sqrt(1 + st);
+  return { d, S: 1 - H.gland / d, w: (Math.PI * d * d) / 4 / H.gland, st, root };
+};
+/** Parker's steady estimate (std cm³/s): 0.7·F·D·P·Q·(1 − S)², D in inches, P in psi. */
+export const hlSteady = (F = HELIUM.F, Q = HELIUM.Qdry, pKPa = HELIUM.pHe) => {
+  const g = hlGeom();
+  return 0.7 * F * (HELIUM.ring.id / 25.4) * (pKPa / 6.894757293) * Q * (1 - g.S) ** 2;
+};
+/** Outflow of a slab as a fraction of the steady outflow at τ = D·t/L² after the gas reaches one face. */
+export const hlRise = (tau: number) => {
+  if (tau <= 0) return 0;
+  let s = 0;
+  if (tau < 0.05) {
+    for (let m = 0; m < 6; m++) s += Math.exp(-((2 * m + 1) ** 2) / (4 * tau));
+    return (2 / Math.sqrt(Math.PI * tau)) * s;
+  }
+  for (let n = 1; n < 40; n++) s += (n % 2 ? -2 : 2) * Math.exp(-n * n * Math.PI * Math.PI * tau);
+  return 1 + s;
+};
+/** ∫₀^τ hlRise. */
+export const hlCum = (tau: number) => {
+  if (tau <= 0) return 0;
+  let s = tau - 1 / 6;
+  for (let n = 1; n < 120; n++) s -= ((n % 2 ? -2 : 2) / (Math.PI * Math.PI * n * n)) * Math.exp(-n * n * Math.PI * Math.PI * tau);
+  return Math.max(0, s);
+};
+const hlErfc = (z: number) => {
+  const t = 1 / (1 + 0.3275911 * z);
+  return t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z);
+};
+/** Helium content at the fraction x of the path (1 at the helium face of a saturated ring), τ after the fill. */
+export const hlProfile = (x: number, tau: number) => {
+  if (tau <= 0) return 0;
+  if (tau < 0.02) return hlErfc(x / (2 * Math.sqrt(tau)));
+  let s = 1 - x;
+  for (let n = 1; n < 40; n++) s -= (2 / (n * Math.PI)) * Math.sin(n * Math.PI * x) * Math.exp(-n * n * Math.PI * Math.PI * tau);
+  return clamp01(s);
+};
+/** L²/D (s) of the case i (0 short path, 1 central, 2 full width). */
+export const hlScale = (i: number) => {
+  const c = HELIUM.cases[i];
+  return (c.k * hlGeom().w * 1e-3) ** 2 / c.D;
+};
+export const hlLag = (i: number) => hlScale(i) / 6;
+/** The time lag of the case i in whole minutes (1.76 h is near a rounding edge in hours). */
+export const hlLagMin = (i: number) => `${Math.round(hlLag(i) / 60)} min`;
+/** Permeation (std cm³/s) of the case i at t (s) after the fill; dry ring. */
+export const hlRate = (i: number, t: number) => hlSteady() * hlRise(t / hlScale(i));
+/** Permeation (std cm³/s) at t (s) after a vent from steady state. */
+export const hlVent = (i: number, t: number) => hlSteady() * (1 - hlRise(t / hlScale(i)));
+/** Mean permeation (std cm³/s) that the hood collects from t0 (s) after the fill, for dur (s). */
+export const hlHood = (i: number, t0 = 0, dur = HELIUM.hood.t) => {
+  const T = hlScale(i);
+  return (hlSteady() * (hlCum((t0 + dur) / T) - hlCum(t0 / T)) * T) / dur;
+};
+/** The smallest rate the hood resolves (std cm³/s): resolution × V × p_atm / t, as accumulation() of leak.ts. */
+export const hlRes = () => (HELIUM.hood.res * HELIUM.hood.V) / HELIUM.hood.t;
+/** Rise in the hood (ppm) for a rate q (std cm³/s). */
+export const hlPpm = (q: number) => ((q * HELIUM.hood.t) / HELIUM.hood.V) * 1e6;
+const hlTauAt = (f: number) => {
+  let lo = 0;
+  let hi = 5;
+  for (let j = 0; j < 60; j++) {
+    const m = (lo + hi) / 2;
+    if (hlRise(m) < f) lo = m;
+    else hi = m;
+  }
+  return hi;
+};
+/** Time (s) after a vent from steady state for which the permeation stays above the allowable. */
+export const hlVentAbove = (i: number) => hlTauAt(1 - HELIUM.allow / hlSteady()) * hlScale(i);
+/** Time (s) for a slab of thickness d (m) with the diffusion coefficient D to reach the fraction f of its steady flow. */
+export const hlTimeTo = (f: number, d: number, D = HELIUM.cases[0].D) => (hlTauAt(f) * d * d) / D;
+export const hlX = (h: number) => {
+  const C = HELIUM.chart;
+  return C.x0 + ((C.x1 - C.x0) * Math.log10(Math.max(h, C.t0) / C.t0)) / Math.log10(C.t1 / C.t0);
+};
+/** y of a rate given as a multiple of the allowable. */
+export const hlY = (m: number) => {
+  const C = HELIUM.chart;
+  return Math.max(C.yTop, Math.min(C.y0, C.y0 - C.sy * Math.log10(Math.max(m, 1e-300) / C.q0)));
+};
+/** The curve of the case i from the left edge to h hours: the rise, or the fall after a vent. */
+export const hlCurve = (i: number, h: number, vent = false) => {
+  const C = HELIUM.chart;
+  const end = Math.max(C.t0, Math.min(C.t1, h));
+  const n = Math.max(1, Math.ceil(64 * (Math.log10(end / C.t0) / Math.log10(C.t1 / C.t0))));
+  let d = '';
+  for (let j = 0; j <= n; j++) {
+    const t = C.t0 * (end / C.t0) ** (j / n);
+    const q = vent ? hlVent(i, t * 3600) : hlRate(i, t * 3600);
+    d += `${j ? ' L' : 'M'}${r2(hlX(t))},${r2(hlY(q / HELIUM.allow))}`;
+  }
+  return d;
+};
+/** A time in minutes below 59.5 min, else in hours to one decimal. */
+export const hlTime = (s: number) => (s < 3570 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
+/** A multiple of the allowable: two decimals below 0.995, one above. */
+export const hlM = (v: number) => (v < 0.995 ? (Math.round(v * 100) / 100 + 0).toFixed(2) : v.toFixed(1));
+/** A band of two multiples: one value when both round the same. */
+const hlBandOf = (a: number, b: number) => (hlM(a) === hlM(b) ? hlM(a) : `${hlM(a)} to ${hlM(b)}`);
+const HL_TEXT = ['Read at the fill, the hood passes', 'Hours later, the helium is through', 'After a vent, the ring gives it back', 'Read in a stated window, with a check'];
+
+export function helium(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k] ?? 1;
+  const H = HELIUM;
+  const C = H.chart;
+  const A = H.allow;
+  const q = hlSteady();
+  let gas = 1; // helium in the space between the seals
+  let tS = 0; // s after the fill
+  let tV = -1; // s after the vent; below 0: no vent
+  let curH = C.t0; // hours: the cursor
+  let cur = 0;
+  let rise = 1; // the rise curves
+  let fall = 0; // the curves after the vent
+  let band = 0; // the steady band
+  let win1 = 0; // hood 0 to 10 min
+  let win2 = 0; // hood 30 to 40 min
+  let leak = 0; // the flat line of a leak path at the allowable
+  let rd: string;
+  if (k === 0) {
+    gas = ease(seg(u, 0.02, 0.12));
+    win1 = ease(seg(u, 0.08, 0.14));
+    tS = C.t0 * 3600 * seg(u, 0.08, 0.14) + (H.hood.t - C.t0 * 3600) * seg(u, 0.14, 0.74); // 0 to 3 min while the gas fills, then 3 to 10 min with the cursor
+    curH = Math.max(C.t0, tS / 3600);
+    cur = ease(seg(u, 0.12, 0.16));
+    if (u < 0.14) rd = 'pure helium fills the space between the seals';
+    else if (u < 0.78) rd = `t = ${Math.round(tS / 60)} min · through the ring: ${hlBandOf(hlRate(2, tS) / A, hlRate(0, tS) / A)}× allowable`;
+    else rd = `hood 0 to 10 min: ${hlM(hlHood(0) / A)}× the allowable on every curve · pass`;
+  } else if (k === 1) {
+    const h0 = H.hood.t / 3600;
+    curH = h0 * (C.t1 / h0) ** seg(u, 0.04, 0.6);
+    tS = curH * 3600;
+    win1 = 1 - ease(seg(u, 0, 0.06));
+    cur = 1;
+    band = ease(seg(u, 0.62, 0.7));
+    if (u < 0.62) rd = `t = ${hlTime(tS)} · through the ring: ${hlBandOf(hlRate(2, tS) / A, hlRate(0, tS) / A)}× allowable`;
+    else if (u < 0.82) rd = `steady, dry: ${hlM(q / A)}× the allowable · Parker ±50%: ${hlM(((1 - H.tol) * q) / A)} to ${hlM(((1 + H.tol) * q) / A)}×`;
+    else rd = `greased: ${hlM(hlSteady(H.F, H.Qlub) / A)}× · butyl, dry: ${hlM(hlSteady(H.butyl) / A)}× · both above the allowable`;
+  } else if (k === 2) {
+    tS = C.t1 * 3600;
+    gas = 1 - ease(seg(u, 0, 0.06));
+    rise = 1 - ease(seg(u, 0.02, 0.1));
+    band = rise;
+    fall = ease(seg(u, 0.08, 0.14));
+    const s = seg(u, 0.12, 0.78);
+    const hV = C.t0 * (C.t1 / C.t0) ** s;
+    tV = u < 0.12 ? C.t0 * 3600 * seg(u, 0.06, 0.12) : hV * 3600; // 0 to 3 min before the cursor runs: no jump at u 0.12
+    curH = u < 0.07 ? C.t1 : hV;
+    cur = u < 0.07 ? 1 - ease(seg(u, 0, 0.06)) : ease(seg(u, 0.1, 0.14));
+    if (u < 0.12) rd = `vent ${C.t1} h after the fill: the ring is full of helium`;
+    else if (u < 0.8) rd = `${hlTime(tV)} after the vent · ${hlBandOf(hlVent(0, tV) / A, hlVent(2, tV) / A)}× allowable`;
+    else rd = `above the allowable for ${hlTime(hlVentAbove(0))} to ${hlTime(hlVentAbove(2))} after the vent`;
+  } else {
+    fall = 1 - ease(seg(u, 0, 0.06));
+    gas = ease(seg(u, 0.04, 0.12));
+    tV = fall > 0 ? C.t1 * 3600 : -1;
+    tS = u < 0.12 ? C.t0 * 3600 * seg(u, 0.06, 0.12) : C.t0 * 3600 + (H.hold + H.hood.t - C.t0 * 3600) * seg(u, 0.12, 0.5);
+    curH = u < 0.06 ? C.t1 : Math.max(C.t0, tS / 3600);
+    cur = u < 0.06 ? fall : ease(seg(u, 0.1, 0.14));
+    rise = ease(seg(u, 0.06, 0.12));
+    win2 = ease(seg(u, 0.34, 0.4));
+    leak = ease(seg(u, 0.56, 0.64));
+    if (u < 0.12) rd = `fill again: hold ${H.hold / 60} min first (NASA-STD-7012A)`;
+    else if (u < 0.52) rd = `t = ${Math.round(tS / 60)} min · through the ring: ${hlBandOf(hlRate(2, tS) / A, hlRate(0, tS) / A)}× allowable`;
+    else if (u < 0.76) rd = `hood 30 to 40 min, perfect ring: ${(hlHood(2, H.hold) / A).toFixed(1)} to ${(hlHood(0, H.hold) / A).toFixed(1)}× the allowable`;
+    else rd = 'a leak path flows at once · run the same timing on a good joint';
+  }
+  const st: State = { stat: { text: HL_TEXT[k] }, rd: { text: rd } };
+  // the ring: the central case, in strips from the helium face (left) to the hood face (right)
+  const T1 = hlScale(1);
+  const vent = tV >= 0 && k >= 2 && (k === 2 || fall > 0);
+  const prof = (xi: number) => (vent ? Math.max(0, 1 - xi - hlProfile(xi, tV / T1)) : hlProfile(xi, tS / T1));
+  const mix = k === 3 && fall > 0 ? fall : 1; // step 4: the vented ring fades out while the new fill starts
+  for (let i = 0; i < H.draw.n; i++) {
+    const xi = (i + 0.5) / H.draw.n;
+    const c = k === 3 && fall > 0 ? Math.max(0, 1 - xi - hlProfile(xi, (C.t1 * 3600) / T1)) * mix : prof(xi);
+    st[`hlS${i}`] = { opacity: r2(0.85 * clamp01(c)) };
+  }
+  const out = vent ? 1 - hlRise(tV / T1) : hlRise(tS / T1);
+  st.hlGas = { opacity: r2(gas) };
+  const ventTxt = (k === 2 && u >= 0.06) || (k === 3 && u < 0.04); // the vented label stays until the new gas fades in
+  st.hlGasT = { text: ventTxt ? 'vented' : 'helium' };
+  st.hlGasP = { text: ventTxt ? 'to air' : `${Math.round(H.pHe)} kPa abs` };
+  st.hlOut = { opacity: r2(clamp01(k === 3 && fall > 0 ? 0 : out)) };
+  const xc = r2(hlX(curH));
+  st.hlCur = { x1: xc, x2: xc, opacity: r2(cur) };
+  const hEnd = k === 2 || (k === 3 && u < 0.06) ? C.t1 : Math.max(C.t0, tS / 3600);
+  st.hlC0 = { d: hlCurve(0, hEnd) };
+  st.hlC1 = { d: hlCurve(1, hEnd) };
+  st.hlC2 = { d: hlCurve(2, hEnd) };
+  const hF = k === 2 ? Math.max(C.t0, tV / 3600) : k === 3 ? C.t1 : C.t0;
+  st.hlF0 = { d: hlCurve(0, hF, true) };
+  st.hlF1 = { d: hlCurve(1, hF, true) };
+  st.hlF2 = { d: hlCurve(2, hF, true) };
+  st.hlRiseG = { opacity: r2(rise) };
+  st.hlFallG = { opacity: r2(fall) };
+  st.hlBand = { opacity: r2(band) };
+  st.hlBandT = { opacity: r2(band) };
+  st.hlWin1 = { opacity: r2(win1) };
+  st.hlWin1T = { opacity: r2(win1) };
+  st.hlWin2 = { opacity: r2(win2) };
+  st.hlWin2T = { opacity: r2(win2) };
+  st.hlLeak = { opacity: r2(leak) };
+  st.hlLeakT = { opacity: r2(leak) };
+  st.hlAxT = { text: (k === 2 && u >= 0.07) || (k === 3 && fall > 0) ? 'time after the vent (log)' : 'time after the fill (log)' };
+  return st;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 91. A silicone that passes the thermal shock test goes hard in a long cold soak (materials/silicone-and-pu)
+// ---------------------------------------------------------------------------------------------------------------------
+// Data: Larson (Dow Corning), "Low Temperature Characteristics of Silicones": the freezing point against the rate of
+// cooling (the chart before the Conclusion) and the Shore A durometer of a silicone adhesive in slow cooling (Figure 7),
+// both read from the drawing of the charts. Los Alamos LA-UR-13-25885 (Ortiz-Acosta, 2013): holds of the silicone
+// DC745U at one temperature. MIL-STD-810H Method 502.7, paragraph 2.3.2. The time below the melting point in each
+// cooling test is computed here. It is longer than the hold that the same change needs at that temperature, because
+// most of it is spent at warmer temperatures, so no hold time is derived from Larson's tests.
+export const FREEZE = {
+  ms: [9000, 11000, 13000, 9000],
+  tMelt: -40, // °C: the melting point of PDMS (LA-UR-13-25885); Larson's slow-warming durometer falls between -40 and -38 °C
+  tStore: -54, // °C: the cold end of the storage envelope on materials/selection (-54 to +71 °C)
+  rate: [0.1, 1, 15, 4320], // min per °C: DSC at 10 and 1 °C/min; durometer at 1 °C each 15 min and 1 °C each 3 days (Larson)
+  tf: [-79, -71, -58, -50], // °C: the freezing point on cooling at each rate, read from Larson's chart (-78.6, -71.0, -58.0, -50.0)
+  tmWarm: [-46, -37], // °C: the range of the melting point on warming over the four rates (-45.3, -46.0, -37.3, -39.3)
+  dwell: 10, // min: the dwell of the thermal shock test, for this example only (LANL: 10 min at -55 °C, then a fast load test, showed no crystallinity)
+  lanl: { t: 120, gain: 100 }, // min: DC745U changed in about 2 h at -52 °C, in under 60 min below -54 °C; G' rose about 100 times (two orders)
+  soak: [240, 4320], // min: MIL-STD-810H 502.7 para 2.3.2: 4 h (a), 72 h minimum for rubber and plastics (b), both after stabilisation
+  shore: { rt: 54, cold: 50, hard: 70 }, // Shore A of Larson's adhesive: 22 °C (53.9), just above the transition (50.1), at -54 °C slow cooled (70.0)
+  shrink: 0.9, // %: linear, at the transition in very slow cooling (Larson; gels up to 1.5%)
+  cte: 270e-6, // 1/K: TMA of the same adhesive, Larson Figure 1 ("CTE = 270 ppm/C"); "about 300" for many silicones
+  // the drawing
+  chart: { x0: 340, x1: 830, y0: 70, y1: 262, tMax: 144000, T0: -30, T1: -85 }, // 1 min to 100 d (log); -30 to -85 °C
+  gauge: { x0: 40, px: 6, h0: 45, y: 214 }, // Shore A 45 to 80 at 6 px a point
+};
+const fzrF = FREEZE;
+const fzrC = fzrF.chart;
+/** The x of a time t (min) on the log axis, and the y of a temperature T (°C). */
+export const fzrX = (t: number) => r2(fzrC.x0 + ((fzrC.x1 - fzrC.x0) * Math.log10(Math.max(1, t))) / Math.log10(fzrC.tMax));
+export const fzrY = (T: number) => r2(fzrC.y0 + ((fzrC.T0 - T) * (fzrC.y1 - fzrC.y0)) / (fzrC.T0 - fzrC.T1));
+/** The time (min) below the melting point when the transition came in Larson's cooling test i. Computed here. */
+export const fzrBelow = (i: number) => (fzrF.tMelt - fzrF.tf[i]) * fzrF.rate[i];
+/** The cooling (K) that gives the same linear shrinkage as the transition. Computed here. */
+export const fzrExtra = () => fzrF.shrink / 100 / fzrF.cte;
+/** A time in minutes as text: 3.9 min, 31 min, 4.5 h, 30 d. Each switch of format is where the rounded value reaches the next format. */
+export const fzrHum = (m: number) => (m < 9.95 ? `${m.toFixed(1)} min` : m < 89.5 ? `${Math.round(m)} min` : m < 2880 ? `${(m / 60).toFixed(m < 597 ? 1 : 0)} h` : `${(m / 1440).toFixed(m < 14328 ? 1 : 0)} d`);
+const fzrDeg = (T: number) => `${T < 0 ? '−' : ''}${Math.abs(T)} °C`;
+const FZR_STAT = ['Thermal shock: no change seen', 'Slow cooling freezes it warmer', 'Cold store: it hardens in the soak', 'Low-temperature grade, or a long soak'];
+const fzrYS = fzrY(fzrF.tStore);
+const fzrYM = fzrY(fzrF.tMelt) + 1.1; // the paths stop at the melting line
+/** A path that goes down at x0 to the storage temperature, along to x1 and up to the melting line; a = 0 to 3. */
+const fzrPath = (x0: number, x1: number, a: number) => {
+  const top = fzrC.y0;
+  const p: [number, number][] = [[x0, top]];
+  const d1 = clamp01(a);
+  const d2 = clamp01(a - 1);
+  const d3 = clamp01(a - 2);
+  p.push([x0, r2(lerp(top, fzrYS, d1))]);
+  if (a > 1) p.push([r2(lerp(x0, x1, d2)), fzrYS]);
+  if (a > 2) p.push([x1, r2(lerp(fzrYS, fzrYM, d3))]);
+  const [x, y] = p[p.length - 1];
+  return { d: `M${p.map((q) => q.join(',')).join(' L')}`, x, y };
+};
+const FZR_XA = 346; // the shock test goes down here
+const FZR_XB = 343; // the cold store goes down here
+/** The state of the figure at stage k (0 to 3) and its fraction u. */
+const fzrAt = (k: number, u: number): State => {
+  const F = fzrF;
+  // the shock test
+  const a = k > 0 ? 3 : seg(u, 0.2, 0.45) + seg(u, 0.45, 0.7) + seg(u, 0.7, 0.85);
+  const pa = fzrPath(FZR_XA, fzrX(F.dwell), a);
+  const aOp = k < 2 ? 1 : k === 2 ? lerp(1, 0.3, ease(seg(u, 0.02, 0.06))) : 0.3;
+  const dAOp = k === 0 ? ease(seg(u, 0.2, 0.23)) * (1 - ease(seg(u, 0.85, 0.9))) : 0;
+  // Larson's four cooling tests (points only: no line, no crossing with the store)
+  const starts = [0.05, 0.25, 0.45, 0.65];
+  const lp = starts.map((s) => (k < 1 ? 0 : k === 1 ? ease(seg(u, s, s + 0.06)) : 1));
+  const lTitle = k < 1 ? 0 : k === 1 ? ease(seg(u, 0.72, 0.8)) : 1;
+  // the cold store: the dot stops at about 2 h (LANL) and at 72 h
+  const stops = [FZR_XB, fzrX(F.lanl.t), fzrX(F.soak[1])];
+  const hops = [[0.12, 0.24], [0.56, 0.64]];
+  let xb = stops[0];
+  let moving = false;
+  if (k === 2) hops.forEach(([h0, h1], j) => { if (u >= h0) { const v = ease(seg(u, h0, h1)); xb = r2(lerp(stops[j], stops[j + 1], v)); moving = v < 1; } });
+  if (k === 3) xb = stops[2];
+  const b = k < 2 ? 0 : k === 3 ? 3 : seg(u, 0.03, 0.12) + (xb - stops[0]) / (stops[2] - stops[0]) + seg(u, 0.7, 0.8);
+  const pb = fzrPath(FZR_XB, stops[2], b);
+  const tB = 10 ** (((xb - fzrC.x0) * Math.log10(fzrC.tMax)) / (fzrC.x1 - fzrC.x0)); // min, at the dot
+  const dBOp = k === 2 ? ease(seg(u, 0.03, 0.06)) * (1 - ease(seg(u, 0.82, 0.87))) : 0;
+  const lanl = k < 2 ? 0 : k === 2 ? ease(seg(u, 0.24, 0.28)) : 1;
+  // the hardness: Larson's adhesive values; the time of the change is DC745U's (LANL)
+  const S = F.shore;
+  let H = S.rt;
+  if (k === 0) H = lerp(lerp(S.rt, S.cold, seg(u, 0.2, 0.45)), S.rt, seg(u, 0.7, 0.85));
+  if (k === 2) H = u < 0.3 ? lerp(S.rt, S.cold, seg(u, 0.03, 0.12)) : u < 0.8 ? lerp(S.cold, S.hard, ease(seg(u, 0.3, 0.34))) : lerp(S.hard, S.rt, ease(seg(u, 0.8, 0.86)));
+  const gx = r2(F.gauge.x0 + (H - F.gauge.h0) * F.gauge.px);
+  const xtl = k === 2 ? ease(seg(u, 0.3, 0.38)) * (1 - ease(seg(u, 0.8, 0.86))) : 0;
+  const crk = k === 2 ? ease(seg(u, 0.4, 0.46)) : k === 3 ? 1 - ease(seg(u, 0.02, 0.12)) : 0;
+  const on = (s: number) => (k === 3 ? ease(seg(u, s, s + 0.08)) : 0);
+  // the readout
+  const b40 = `below ${fzrDeg(F.tMelt)}`;
+  let rd = '';
+  if (k === 0) rd = u < 0.2 ? `Larson's silicone adhesive: ${S.rt} Shore A at room temperature` : u < 0.45 ? `into the ${fzrDeg(F.tStore)} chamber, for a ${F.dwell} min dwell (this example only)` : u < 0.7 ? `${F.dwell} min at ${fzrDeg(F.tStore)}: still soft, about ${S.cold} Shore A (assumed)` : u < 0.85 ? `out of the chamber: still soft, no crystals formed` : `back at room temperature: ${S.rt} Shore A · the test passes`;
+  else if (k === 1) {
+    const i = u < 0.25 ? 0 : u < 0.45 ? 1 : u < 0.65 ? 2 : 3;
+    const how = ['10 °C/min', '1 °C/min', '1 °C each 15 min', '1 °C each 3 days'][i];
+    rd = u < 0.05 ? 'Larson cooled silicones at four rates' : u < 0.82 ? `${how}: change at ${fzrDeg(F.tf[i])} · ${fzrHum(fzrBelow(i))} ${b40}` : `on warming, they melt between ${fzrDeg(F.tmWarm[0])} and ${fzrDeg(F.tmWarm[1])}`;
+  } else if (k === 2) {
+    if (u < 0.12) rd = `the cold store: ${fzrDeg(F.tStore)}, for days (cooling time ignored)`;
+    else if (moving) rd = `cold store, ${fzrDeg(F.tStore)}: ${fzrHum(tB)}`;
+    else if (u < 0.34) rd = `about 2 h: DC745U has crystallised (LANL) · G′ up about ${F.lanl.gain} times`;
+    else if (u < 0.4) rd = `Larson's adhesive, slow cooled: ${S.hard} Shore A · shrinks about ${F.shrink}%`;
+    else if (u < 0.56) rd = 'gels: 30 to 50 Shore A, and many cracked (Larson)';
+    else if (u < 0.7) rd = '72 h: still hard · it stays hard while it is cold';
+    else if (u < 0.86) rd = `warm-up: hard until about ${fzrDeg(F.tMelt)}, then it melts`;
+    else rd = `room temperature: ${S.rt} Shore A again · gel cracks stay for weeks`;
+  } else rd = u < 0.2 ? 'after 3 weeks at room temperature, the gel cracks were gone' : u < 0.45 ? 'special grades: no significant transition to −80 °C (Larson)' : u < 0.7 ? 'MIL-STD-810H 502.7: 72 h minimum for rubber and plastics' : 'measure it cold: after warm-up, the crystals have melted';
+  const op = (x: number) => ({ opacity: r2(x) });
+  return {
+    stat: { text: FZR_STAT[k] },
+    rd: { text: rd },
+    pA: { d: pa.d, opacity: r2(aOp) },
+    dA: { cx: pa.x, cy: pa.y, opacity: r2(dAOp) },
+    aLab: op(k === 0 ? ease(seg(u, 0.45, 0.5)) : aOp),
+    pB: { d: pb.d, opacity: k < 2 ? 0 : k === 2 ? r2(ease(seg(u, 0.02, 0.05))) : 1 },
+    dB: { cx: pb.x, cy: pb.y, opacity: r2(dBOp) },
+    bLab: op(k < 2 ? 0 : k === 2 ? ease(seg(u, 0.64, 0.7)) : 1),
+    lpA: op(lp[0]), lpB: op(lp[1]), lpC: op(lp[2]), lpD: op(lp[3]),
+    lTitle: op(lTitle),
+    lanl: op(lanl),
+    gN: { transform: `translate(${gx},0)` },
+    gV: { x: gx, text: `${Math.round(H)}` },
+    xtl: op(xtl),
+    crk: op(crk),
+    low: op(on(0.2)),
+    mil: op(on(0.45)),
+    box: op(on(0.02)),
+    nA: op(on(0.2)), nB: op(on(0.45)), nC: op(on(0.7)),
+  };
+};
+/** The state function. For the first 1% of a step the figure holds the end of the step before, so nothing jumps. */
+export function freeze(p: number[]): State {
+  const k = stageOf(p);
+  const u = p[k];
+  return k > 0 && u < 0.01 ? fzrAt(k - 1, 1) : fzrAt(k, u);
+}
+
+export const STATES = { cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish, ringdown, wetpath, chill, sweat, cure, melt, blister, wedge, chatter, tstep, helium, freeze };

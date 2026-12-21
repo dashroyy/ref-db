@@ -70,6 +70,12 @@ import { column, section, secantLoadAt } from '../src/lib/handcalc.ts';
 import { isoFit } from '../src/lib/fits.ts';
 import { metricThread } from '../src/lib/bolts.ts';
 import { grms, sdofResponse, trans2 } from '../src/lib/vibration.ts';
+import { TSTEP, tstep, stpHist, stpLowest, stpLowOf, stpExact, stpErr, stpGuide, stpIts, stpStop, stpGrid, stpX, stpY, stpDip2, stpDeg, stpSec, stpAlpha, stpFieldMin } from '../src/lib/explainers.ts';
+import { solve as thermalSolve } from '../src/lib/thermal.ts';
+import { HELIUM, helium, hlGeom, hlSteady, hlRise, hlCum, hlHood, hlRes, hlLag, hlLagMin, hlVentAbove, hlRate, hlPpm, hlSturmF, hlTimeTo, hlM } from '../src/lib/explainers.ts';
+import { accumulation as hlAccumulation } from '../src/lib/leak.ts';
+import { FREEZE, freeze, fzrX, fzrBelow, fzrHum, fzrExtra } from '../src/lib/explainers.ts';
+import * as explainersAll from '../src/lib/explainers.ts';
 
 const MS = {
   cylinder: CYL.ms,
@@ -157,6 +163,9 @@ const MS = {
   blister: BLIS.ms,
   wedge: WEDGE.ms,
   chatter: CHAT.ms,
+  tstep: TSTEP.ms,
+  helium: HELIUM.ms,
+  freeze: FREEZE.ms,
 };
 const FILES = {
   cylinder: 'CylinderSplit',
@@ -244,6 +253,9 @@ const FILES = {
   blister: 'GasBlister',
   wedge: 'WedgeTest',
   chatter: 'ToothWave',
+  tstep: 'SmallStep',
+  helium: 'HeliumHood',
+  freeze: 'SiliconeFreeze',
 };
 const num = (v: string | number | undefined) => Number(v);
 
@@ -3161,4 +3173,516 @@ test('chatter: the tooth is drawn at every stop of steps 1 and 2', () => {
   assert.equal(o([0.51, 0, 0, 0]), 1, 'rest after pass 1');
   assert.equal(o([1, 1, 0, 0]), 1, 'end of step 2');
   assert.equal(o([1, 0.44, 0, 0]), 1, 'end of the 0.7 run');
+});
+
+test('tstep: the library values, the exact solution and the first increment of each run', () => {
+  // the copied constants are the library's (the state function cannot import materials.ts)
+  const lib = JSON.parse(readFileSync(new URL('../src/data/materials.json', import.meta.url), 'utf8')).materials.find((m: { name: string }) => m.name === 'EPDM insulation (aramid filled)');
+  assert.equal(TSTEP.k, lib.k);
+  assert.equal(TSTEP.rho / 1000, lib.density);
+  assert.equal(TSTEP.cp, lib.cp);
+  const ins = readFileSync(new URL('../src/content/docs/motor/insulation.mdx', import.meta.url), 'utf8');
+  for (const txt of ['**8.9 mm**', 'surface temperature is 1200 °C', '(450 - 20)/(1200 - 20)']) assert.ok(ins.includes(txt), txt);
+  const { L } = TSTEP;
+  const h = L / 9;
+  assert.ok(Math.abs(stpExact(h / 2, 1.45) - 479.1) < 0.05);
+  assert.ok(Math.abs(stpExact(L, 20) - 20.0705) < 0.001);
+  assert.ok(Math.abs(stpExact(1e-3, 3) - 286.529) < 0.01);
+  const B1 = stpHist(9, 2, 0.01, 1)[1];
+  [-141.46, 210.41, -6.05, 50.73].forEach((v, i) => assert.ok(Math.abs(B1[i + 1] - v) < 0.05, `node ${i + 1}: ${B1[i + 1]}`));
+  const A1 = stpHist(9, 2, 1.45, 1)[1];
+  assert.ok(Math.abs(A1[1] - 365.1) < 0.05);
+  assert.ok(stpLowOf(A1).lo >= 20 - 1e-6);
+});
+
+test('tstep: the counts and the end of the 0.01 s run, the sweep and the guidelines', () => {
+  const { L, nB } = TSTEP;
+  const h = L / 9;
+  const B = stpHist(9, 2, 0.01, nB);
+  const idx = (v: number) => B.map((q, i) => (i > 0 && stpLowOf(q).lo < v ? i : 0)).filter((i) => i > 0);
+  for (const [v, n] of [[0, 15], [-40, 11], [19.99, 162]]) assert.deepEqual(idx(v), Array.from({ length: n }, (_, i) => i + 1), `below ${v}`);
+  assert.ok(Math.max(...B.slice(1).map((q) => stpLowOf(q).hi)) < 1200);
+  assert.ok(Math.abs(Math.max(...B.slice(1).map((q) => stpLowOf(q).hi)) - 983.6) < 0.05);
+  assert.ok(Math.abs(stpErr(B[nB], 20) - -0.107) < 0.01);
+  assert.ok(Math.abs(B[nB][18] - 20.0807) < 0.001);
+  [[0.002, -150.494], [0.01, -141.463], [0.05, -100.781], [0.2, 11.0], [1.45, 20.0]].forEach(([dt, v]) => assert.ok(Math.abs(stpLowest(dt) - v) < 0.01, `${dt}: ${stpLowest(dt)}`));
+  // the stop is rounded up, so the shown value meets the 0.01 K rule
+  assert.equal(stpStop(), 0.3887);
+  assert.ok(stpLowest(stpStop()) >= 19.99);
+  assert.ok(Math.abs(stpStop() / stpGuide(h) - 0.271) < 0.001);
+  const g = stpGrid();
+  for (let i = 1; i < g.length; i++) assert.ok(stpLowest(g[i]) >= stpLowest(g[i - 1]) - 1e-3, `${g[i]}`);
+  assert.ok(Math.abs(stpGuide(h) - 1.434) < 0.001);
+  assert.ok(Math.abs(stpIts(h) - 2.151) < 0.001);
+  assert.ok(Math.abs(stpIts(h) / stpGuide(h) - 1.5) < 1e-12);
+  assert.ok(Math.abs(stpGuide(1e-4) - 0.0147) < 1e-4);
+});
+
+test('tstep: the cures, the second dip and the lumped fine mesh', () => {
+  const { L } = TSTEP;
+  const F = stpHist(89, 2, 0.01, 100);
+  const Lm = stpHist(9, 1, 0.01, 100);
+  const low = (H: Float64Array[]) => Math.min(...H.slice(1).map((q) => stpLowOf(q).lo));
+  assert.ok(Math.abs(low(F) - 20) < 0.001);
+  assert.ok(Math.abs(low(Lm) - 20) < 0.001);
+  const B = stpHist(9, 2, 0.01, 2000);
+  assert.ok(Math.abs(stpErr(B[100], 1) - -16.15) < 0.05);
+  assert.ok(Math.abs(stpErr(F[100], 1) - -1.62) < 0.05);
+  assert.ok(Math.abs(stpErr(Lm[100], 1) - 77.59) < 0.05);
+  // after the first node recovers, the undershoot moves deeper (the step 2 text)
+  const d = stpDip2();
+  assert.ok(Math.abs(d.lo - 9.177) < 0.01);
+  assert.ok(Math.abs(d.t - 0.53) < 1e-9);
+  assert.ok(Math.abs(d.x - L / 9) < 1e-9);
+  let drops = 0;
+  for (let i = 18; i <= 200; i++) if (stpLowOf(B[i]).lo < stpLowOf(B[i - 1]).lo) drops++;
+  assert.ok(drops > 0, 'the lowest node goes down again after increment 17');
+  assert.ok(Math.abs(stpErr(stpHist(89, 1, 0.01, 100)[100], 1) - -2.12) < 0.05);
+  assert.equal(stpGuide(L / 89).toFixed(3), '0.015');
+  assert.equal((0.01 / stpGuide(L / 89)).toFixed(2), '0.68');
+});
+
+test('tstep: the band solver agrees with a dense solve, and the first increment keeps the energy balance', () => {
+  const { k, rho, cp, L, T0, TF } = TSTEP;
+  const ne = 9, n = 2 * ne + 1, h = L / ne;
+  const K = Array.from({ length: n }, () => new Array(n).fill(0));
+  const C = Array.from({ length: n }, () => new Array(n).fill(0));
+  const ke = [[7, -8, 1], [-8, 16, -8], [1, -8, 7]];
+  const ce = [[4, 2, -1], [2, 16, 2], [-1, 2, 4]];
+  for (let e = 0; e < ne; e++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
+    K[2 * e + a][2 * e + b] += (ke[a][b] * k) / (3 * h);
+    C[2 * e + a][2 * e + b] += (ce[a][b] * rho * cp * h) / 30;
+  }
+  for (const dt of [0.01, 1.45]) {
+    // the free nodes 1..n-1, the face node at TF: Gauss elimination with partial pivoting
+    const m = n - 1;
+    const A = Array.from({ length: m }, (_, i) => Array.from({ length: m }, (_, j) => K[i + 1][j + 1] + C[i + 1][j + 1] / dt));
+    const r = Array.from({ length: m }, (_, i) => {
+      let s = -(K[i + 1][0] + C[i + 1][0] / dt) * TF;
+      for (let j = 0; j < n; j++) s += (C[i + 1][j] / dt) * T0;
+      return s;
+    });
+    for (let c = 0; c < m; c++) {
+      let p = c;
+      for (let i = c + 1; i < m; i++) if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
+      [A[c], A[p]] = [A[p], A[c]];
+      [r[c], r[p]] = [r[p], r[c]];
+      for (let i = c + 1; i < m; i++) {
+        const f = A[i][c] / A[c][c];
+        for (let j = c; j < m; j++) A[i][j] -= f * A[c][j];
+        r[i] -= f * r[c];
+      }
+    }
+    const x = new Array(m).fill(0);
+    for (let i = m - 1; i >= 0; i--) {
+      let s = r[i];
+      for (let j = i + 1; j < m; j++) s -= A[i][j] * x[j];
+      x[i] = s / A[i][i];
+    }
+    const T1 = stpHist(9, 2, dt, 1)[1];
+    x.forEach((v, i) => assert.ok(Math.abs(v - T1[i + 1]) < 1e-9, `dt ${dt} node ${i + 1}: ${v} ${T1[i + 1]}`));
+    if (dt === 1.45) {
+      // the heat stored in the increment equals dt times the heat that enters at the face (the reaction of row 0)
+      let stored = 0;
+      let R0 = 0;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) stored += C[i][j] * (T1[j] - T0);
+      for (let j = 0; j < n; j++) R0 += (C[0][j] * (T1[j] - T0)) / dt + K[0][j] * T1[j];
+      assert.ok(Math.abs(stored - dt * R0) < 1e-6 * Math.abs(stored), `${stored} ${dt * R0}`);
+    }
+  }
+});
+
+test('tstep: the readouts', () => {
+  const rd = (p: number[]) => String(tstep(p).rd.text);
+  assert.equal(rd([1, 0, 0, 0]), '0.49 mm node 365 °C, exact 479 °C · no node below 20 °C');
+  assert.match(rd([1, 0.3, 0, 0]), /after 0\.01 s: 0\.49 mm node −141\.5 °C, next 210\.4 °C · exact 20\.0 °C/);
+  assert.equal(rd([1, 0.6, 0, 0]), 't = 0.15 s: lowest node −6.9 °C · 15 increments below 0 °C');
+  assert.equal(rd([1, 1, 0, 0]), 't = 20 s: worst node error 0.1 K · bondline 20.08 °C, exact 20.07 °C');
+  assert.equal(rd([1, 1, 0.15, 0]), 'increment 0.002 s: lowest node of the run −150.5 °C');
+  assert.equal(rd([1, 1, 0.7, 0]), 'from 0.39 s: no node below 20 °C · 0.27 × the Abaqus guideline');
+  assert.equal(rd([1, 1, 1, 0]), 'guidelines for 0.99 mm elements: Abaqus 1.43 s · ANSYS 2.15 s');
+  assert.equal(rd([1, 1, 1, 0.8]), 't = 1.00 s, worst node error: −16 K · −2 K · +78 K');
+  assert.equal(rd([1, 1, 1, 1]), 'check each increment: no node below the start temperature');
+  assert.equal(tstep([1, 0.3, 0, 0]).rT.text, '0.01 s: lowest −141.5 °C');
+  assert.equal(tstep([1, 0.3, 0, 0]).tT.text, 'increment 0.01 s · t = 0.01 s');
+});
+
+test('tstep: readouts fit, nothing reads -0.0 or NaN, and the swaps are sequential', () => {
+  const ms = TSTEP.ms, total = ends(ms)[ms.length - 1];
+  for (let t = 0; t <= total; t += total / 400) {
+    const s = tstep(progress(ms, t));
+    const n = String(s.stat.text).length + String(s.rd.text).length;
+    assert.ok(n <= 105, `${n}: ${s.stat.text} | ${s.rd.text}`);
+    for (const [k, a] of Object.entries(s)) for (const v of Object.values(a)) assert.doesNotMatch(String(v), /NaN|Infinity|undefined|-0\.0|−0\.0/, `${k} at ${t}`);
+    assert.ok(632 + 6.6 * String(s.rT.text).length < 846, String(s.rT.text));
+    assert.ok(250 + 6.6 * String(s.tT.text).length < 524, String(s.tT.text));
+  }
+  for (let i = 0; i <= 400; i++) {
+    const u = i / 400;
+    const s4 = tstep([1, 1, 1, u]);
+    assert.equal(num(s4.rcG.opacity) * num(s4.tabG.opacity), 0, `step 4 at ${u}`);
+    if (num(s4.tE.opacity) > 0) assert.match(String(s4.tT.text), /t = 1\.00 s$/, `step 4 at ${u}`);
+    const s2 = tstep([1, u, 0, 0]);
+    assert.equal(num(s2.aL.opacity) * num(s2.bL.opacity), 0, `step 2 at ${u}`);
+  }
+  // step 2: the exact curve fades out at 1.45 s and in at 0.01 s; it never runs back in time
+  const pA = tstep([1, 0.04, 0, 0]).exP.d;
+  const pB = tstep([1, 0.2, 0, 0]).exP.d;
+  for (let i = 0; i < 200; i++) {
+    const s = tstep([1, 0.05 + (0.06 * i) / 200, 0, 0]);
+    assert.ok(s.exP.d === pA || s.exP.d === pB, `u ${0.05 + (0.06 * i) / 200}`);
+    assert.ok(s.tT.text === 'increment 1.45 s · t = 1.45 s' || s.tT.text === 'increment 0.01 s · t = 0.01 s', String(s.tT.text));
+  }
+});
+
+test('tstep: the drawing does not jump where a step starts, and the drawn node is the readout node', () => {
+  const e = 1e-9;
+  const strip = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'stat' && k !== 'rd'));
+  for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]], [[1, 1, 1, 0], [1, 1, 1, e]]]) {
+    assert.deepEqual(strip(tstep(b)), strip(tstep(a)), JSON.stringify(b));
+  }
+  const h = TSTEP.L / 9;
+  const m = String(tstep([1, 0.3, 0, 0]).feD.d).match(/M-?[\d.]+,-?[\d.]+/g)!;
+  const [x, y] = m[1].slice(1).split(',').map(Number);
+  assert.ok(Math.abs(x + 3 - stpX(h / 2)) < 0.05 && Math.abs(y - stpY(-141.46)) < 0.05, `${x},${y}`);
+  assert.ok(y > stpY(20));
+});
+
+test("tstep: the site's finite-volume calculator does not undershoot with small steps", () => {
+  for (const [steps, cells] of [[500, 9], [5, 9], [500, 50], [5, 50]]) {
+    const r = thermalSolve({ geometry: 'slab', layers: [{ mat: { k: TSTEP.k, rho: TSTEP.rho, cp: TSTEP.cp }, thickness: TSTEP.L }], t0: 20, phases: [{ duration: 0.01, h: 1e9, tEnv: 1200 }], stepsPerPhase: steps, cellsPerLayer: cells, snapshotTimes: [0.005] });
+    for (const p of [...r.profiles, ...r.snapshots]) assert.ok(Math.min(...p.T) >= 20 - 1e-9, `${steps} steps, ${cells} cells: ${Math.min(...p.T)}`);
+    assert.ok(Math.min(...r.back) >= 20 - 1e-9);
+  }
+});
+
+test('fea-and-test page: the time-increment animation is inside an ADVANCED block, with its texts and sources', () => {
+  const page = readFileSync(new URL('../src/content/docs/verify/fea-and-test.mdx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(page.split('<SmallStep />').length - 1, 1);
+  const open = page.indexOf('<Adv label="Time increments in a transient thermal run">');
+  const at = page.indexOf('<SmallStep />');
+  assert.ok(open >= 0 && at > open && page.indexOf('</Adv>', open) > at && page.indexOf('<Adv', open + 5) > page.indexOf('</Adv>', open));
+  assert.match(page, /\n## Time increments in transient runs\n/);
+  const flat = page.replace(/\s+/g, ' ');
+  for (const txt of ["Abaqus Analysis User's Guide (2016)", 'Thermal Analysis Guide', 'ITS = $\\Delta^2/(4\\alpha)$', 'no node should be outside the range of the start and prescribed temperatures', 'this range goes from the start temperature to the boundary temperature', 'Abaqus 2025 documentation', '(the 2025 guide says "by default")', 'in particular near boundaries with rapid temperature changes']) assert.ok(flat.includes(txt), txt);
+  assert.ok(!flat.includes('no node should be above the boundary temperature'));
+  const tt = readFileSync(new URL('../src/content/docs/motor/transient-thermal.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(tt.includes('fea-and-test/#time-increments-in-transient-runs'));
+  assert.ok(tt.includes('a lumped capacity'));
+  assert.ok(!tt.includes('This statement is for the calculator.'));
+  // the component: numbers come from the model, no paragraph tags, the corrected texts
+  const src = readFileSync(new URL('../src/components/SmallStep.astro', import.meta.url), 'utf8');
+  for (const lit of ['−141.5', '210.4', '1.43', '0.39', '<p>', '—']) assert.ok(!src.includes(lit), lit);
+  for (const txt of [
+    'id="stp-desc"', 'Then the undershoot moves deeper: the node at ${(dip.x * 1e3).toFixed(2)} mm goes down to ${stpDeg(dip.lo)} °C at ${stpSec(dip.t)} s.',
+    'The left chart shows the first increment of each run.', 'ANSYS states that in regions of severe thermal gradients, more substeps on the same mesh often give worse results.',
+    'The ANSYS minimum time step for elements with midside nodes, Δ²/(4α), is ${stpSec(its)} s.', 'the diffusion length √(αt) is ${diff} mm',
+    'warns that the result can be locally inaccurate at small increments.', 'The wall starts at one temperature and only receives heat',
+    'The two checks are for a part that starts at one temperature and is only heated through a prescribed boundary temperature, with no heat source.',
+    'the general limits are the lowest and highest of the start and prescribed temperatures.', 'the limits are the lowest and highest of the start and prescribed temperatures. Make sure that no node goes outside these limits.',
+    'the dots at {n1} and {n2} millimetres go to', 'the ANSYS minimum time step at {stpSec(its)} seconds.', 'in a run of at least {T.sweep.tRun} s.', 'stpFieldMin(B[1])',
+    'the undershoot moves deeper and becomes smaller.', 'A table replaces the right chart.',
+  ]) assert.ok(src.includes(txt), txt);
+  // the numbers that the texts take from the model
+  const { L, dtB, fine, nel } = TSTEP;
+  const h = L / nel;
+  const d = stpDip2();
+  assert.equal(`the node at ${(d.x * 1e3).toFixed(2)} mm goes down to ${stpDeg(d.lo)} °C at ${stpSec(d.t)} s`, 'the node at 0.99 mm goes down to 9.2 °C at 0.53 s');
+  assert.equal((Math.sqrt(stpAlpha() * dtB) * 1e3).toFixed(2), '0.03');
+  assert.equal(`${(dtB / stpGuide(L / fine)).toFixed(2)} times the Abaqus guideline for these elements (${stpGuide(L / fine).toFixed(3)} s)`, '0.68 times the Abaqus guideline for these elements (0.015 s)');
+  assert.deepEqual([stpErr(stpHist(nel, 1, dtB, 100)[100], 1), stpErr(stpHist(fine, 1, dtB, 100)[100], 1), stpErr(stpHist(fine, 2, dtB, 100)[100], 1), stpErr(stpHist(nel, 2, dtB, 100)[100], 1)].map((v) => Math.round(v)), [78, -2, -2, -16]);
+  assert.equal(Math.round(stpExact(h / 2, 1.45) - stpHist(nel, 2, 1.45, 1)[1][1]), 114);
+  // the caption: the field of the first second-order element between its nodes after the first 0.01 s increment
+  assert.ok(Math.abs(stpFieldMin(stpHist(nel, 2, dtB, 1)[1]) - -213.75) < 0.05, String(stpFieldMin(stpHist(nel, 2, dtB, 1)[1])));
+  assert.equal(String(Math.round(stpFieldMin(stpHist(nel, 2, dtB, 1)[1])) + 0).replace('-', '−'), '−214');
+  assert.ok(stpFieldMin(stpHist(nel, 2, dtB, 1)[1]) < stpLowOf(stpHist(nel, 2, dtB, 1)[1]).lo);
+  assert.deepEqual([stpDeg(stpLowest(0.002)), stpDeg(stpLowest(0.05)), stpDeg(stpLowest(0.2)), stpSec(stpStop()), (stpStop() / stpGuide(h)).toFixed(2), stpSec(stpGuide(h)), stpSec(stpIts(h))], ['−150.5', '−100.8', '11.0', '0.39', '0.27', '1.43', '2.15']);
+});
+
+test('helium: a hood at the fill passes a perfect FKM ring, and the steady rate is several times the allowable', () => {
+  const rings = JSON.parse(readFileSync(new URL('../src/data/as568.json', import.meta.url), 'utf8')).rings;
+  const r379 = rings.find((r: { dash: string }) => r.dash === '-379');
+  assert.equal(HELIUM.ring.id, r379.id);
+  assert.equal(HELIUM.ring.cs, r379.cs);
+  const g = hlGeom();
+  assert.ok(Math.abs(g.S - 0.1808) < 5e-4 && Math.abs(g.w - 4.998) < 1e-3 && Math.abs(g.st - 0.0455) < 1e-4);
+  // the hood resolution is the leak.ts accumulation limit, 12 times below the allowable
+  const acc = hlAccumulation({ V: 5e-3, t: 600, dC: 0, resC: 0.1e-6, frac: 1 }).minTotal / (lkAtm * 1e-6);
+  assert.ok(Math.abs(hlRes() / acc - 1) < 1e-9);
+  assert.ok(Math.abs(HELIUM.allow / hlRes() - 12) < 1e-9);
+  // Parker: 10.8 x dry, 5.6 x greased, butyl 5.5 x; all above 1 even at -50 %
+  assert.ok(Math.abs(hlSteady() / HELIUM.allow - 10.81) < 0.01);
+  assert.ok(Math.abs(hlSteady(HELIUM.F, HELIUM.Qlub) / HELIUM.allow - 5.58) < 0.01);
+  assert.ok((1 - HELIUM.tol) * hlSteady(HELIUM.F, HELIUM.Qlub) > HELIUM.allow);
+  // the two forms of the rise agree at the switch, and the cumulative integral tends to tau - 1/6
+  assert.ok(Math.abs(hlRise(0.049999) - hlRise(0.05)) < 1e-5);
+  assert.ok(Math.abs(hlCum(1) - (1 - 1 / 6)) < 1e-4);
+  // Sturm et al. (2004) p. 3 [10]: K 15.1e-15 m2/(s hPa), S 2.3e-5 /hPa; D = K/S (eq. 9) on all three curves
+  for (const c of HELIUM.cases) assert.equal(c.D, HELIUM.sturm.K / HELIUM.sturm.S);
+  assert.deepEqual([HELIUM.sturm.K, HELIUM.sturm.S, HELIUM.sturmD], [15.1e-15, 2.3e-5, 1.7]);
+  assert.equal((HELIUM.cases[1].D * 1e10).toFixed(1), '6.6');
+  assert.deepEqual(HELIUM.cases.map((c) => c.k), [0.8, 0.9, 1.0]);
+  // Sturm's K in Parker's unit (converted here): 15.1e-8 std cm3 cm/(cm2 s bar)
+  assert.ok(Math.abs(hlSturmF() / 15.1e-8 - 1) < 1e-12);
+  // Sturm's own ring (about 1.7 mm): the slab with this D reaches 99 % of steady at about 39 min ('steady state ... in about 40 min')
+  assert.ok(Math.abs(hlTimeTo(0.99, HELIUM.sturmD * 1e-3) / 60 - 39.4) < 0.2);
+  // lag 68 / 86 / 106 min; the hood at the fill reads less than 0.001 ppm on every curve; 30-40 min reads 0.6 to 2.3 x
+  assert.deepEqual([0, 1, 2].map((i) => Math.round(hlLag(i) / 60)), [68, 86, 106]);
+  // the lags are shown in minutes: 1.76 h is too near the 1.75 h rounding edge to show as hours
+  assert.deepEqual([0, 1, 2].map(hlLagMin), ['68 min', '86 min', '106 min']);
+  for (let i = 0; i < 3; i++) assert.ok(hlPpm(hlHood(i)) < 0.001 && hlHood(i) < hlRes());
+  assert.ok(Math.abs(hlHood(0, HELIUM.hold) / HELIUM.allow - 2.29) < 0.01);
+  assert.ok(Math.abs(hlHood(2, HELIUM.hold) / HELIUM.allow - 0.575) < 0.002);
+  assert.deepEqual([0, 1, 2].map((i) => Math.round(hlVentAbove(i) / 60)), [126, 160, 197]);
+  assert.ok(hlRate(2, 30 * 3600) / hlSteady() > 0.99);
+  // readouts at the holds
+  assert.equal(helium([1, 0, 0, 0]).rd.text, 'hood 0 to 10 min: 0.00× the allowable on every curve · pass');
+  assert.equal(helium([1, 0.7, 0, 0]).rd.text, 'steady, dry: 10.8× the allowable · Parker ±50%: 5.4 to 16.2×');
+  assert.equal(helium([1, 1, 0, 0]).rd.text, 'greased: 5.6× · butyl, dry: 5.5× · both above the allowable');
+  assert.equal(helium([1, 1, 1, 0]).rd.text, 'above the allowable for 2.1 h to 3.3 h after the vent');
+  assert.equal(helium([1, 1, 1, 0.6]).rd.text, 'hood 30 to 40 min, perfect ring: 0.6 to 2.3× the allowable');
+  assert.equal(helium([1, 1, 0.05, 0]).rd.text, 'vent 30 h after the fill: the ring is full of helium');
+  assert.equal(helium([1, 1, 1, 0.05]).rd.text, 'fill again: hold 30 min first (NASA-STD-7012A)');
+  assert.equal(helium([1, 0, 0, 0]).hlGasP.text, '801 kPa abs');
+  // the page numbers: 'approximately 3 to 16 times' (greased -50 % to dry +50 %)
+  assert.equal(Math.round(((1 - HELIUM.tol) * hlSteady(HELIUM.F, HELIUM.Qlub)) / HELIUM.allow), 3);
+  assert.equal(Math.round(((1 + HELIUM.tol) * hlSteady()) / HELIUM.allow), 16);
+});
+
+test('helium: the constants are the values of the leak-testing worked example and the o-ring-design gland', () => {
+  // LeakCalc 'Load worked example': allowable 1e-5 std cm3/s, 700 kPa gauge, a 5 L hood for 600 s at 0.1 ppm
+  const calc = readFileSync(new URL('../src/components/LeakCalc.astro', import.meta.url), 'utf8');
+  const ex = calc.match(/values: \{([^}]*)\}/)![1];
+  const val = (k: string) => Number(ex.match(new RegExp(`\\b${k}: '([^']*)'`))![1]);
+  assert.equal(HELIUM.allow, val('allow'));
+  assert.equal(HELIUM.pg, val('pg'));
+  assert.equal(HELIUM.pHe, (val('pg') * 1e3 + lkAtm) / 1e3);
+  assert.equal(HELIUM.hood.V, val('hv') * 1e3);
+  assert.equal(HELIUM.hood.t, val('ht'));
+  assert.equal(HELIUM.hood.res, val('rc') * 1e-6);
+  const lt = readFileSync(new URL('../src/content/docs/make/leak-testing.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(lt.includes('The requirement for this example only is $1 \\times 10^{-5}$ std cm³/s of helium at 700 kPa gauge between the seals.'));
+  assert.ok(lt.includes('a 5 L hood collects for 10 minutes'));
+  assert.ok(lt.includes('less than $8.3 \\times 10^{-7}$ std cm³/s: **12 times below**'));
+  const od = readFileSync(new URL('../src/content/docs/seals/o-ring-design.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(od.includes(`The gland depth is $(150.03 - 141.50)/2 = ${HELIUM.gland}$ mm.`));
+  assert.ok(od.includes(`compound ${HELIUM.Fname}`) && HELIUM.Fname === 'V0747-75 at 25 °C');
+  // the hood note of the calculator and the link from sealing-strategy (LC1, SS1)
+  assert.ok(calc.includes('State the read window, and measure a known-good joint with the same timing.'));
+  const ss = readFileSync(new URL('../src/content/docs/seals/sealing-strategy.mdx', import.meta.url), 'utf8');
+  assert.ok(ss.includes('../o-ring-design/#helium-goes-through-a-perfect-o-ring'));
+  assert.equal(Math.round(((150.03 - 141.5) / 2) * 100) / 100, HELIUM.gland);
+});
+
+test('helium: readouts fit, read no -0.0, name the time at the cursor, and the drawing does not jump', () => {
+  const ms = HELIUM.ms, total = ends(ms)[ms.length - 1];
+  for (let t = 0; t <= total; t += total / 400) {
+    const s = helium(progress(ms, t));
+    const n = String(s.stat.text).length + String(s.rd.text).length;
+    assert.ok(n <= 105, `${n}: ${s.stat.text} | ${s.rd.text}`);
+    for (const [k, a] of Object.entries(s)) for (const v of Object.values(a)) assert.doesNotMatch(String(v), /NaN|Infinity|undefined|-0\.0|−0\.0/, `${k} at ${t}`);
+    // the labels at y 76 never show together
+    assert.equal(num(s.hlWin1T.opacity) * num(s.hlBandT.opacity), 0, `at ${t}`);
+    assert.equal(num(s.hlWin1T.opacity) * num(s.hlWin2T.opacity), 0, `at ${t}`);
+  }
+  // no jump at a step start (only the stat and the readout change there)
+  for (let k = 1; k < 4; k++) {
+    const a = helium([0, 1, 2, 3].map((i) => (i < k ? 1 : 0)));
+    const b = helium([0, 1, 2, 3].map((i) => (i < k ? 1 : i === k ? 1e-9 : 0)));
+    for (const key of Object.keys(a)) for (const at of Object.keys(a[key])) {
+      if (['stat', 'rd'].includes(key)) continue;
+      const va = a[key][at], vb = b[key][at];
+      if (typeof va === 'number') assert.ok(Math.abs(va - Number(vb)) <= 0.011, `helium ${key}.${at} at step ${k + 1}`);
+      else assert.equal(va, vb, `helium ${key}.${at} at step ${k + 1}`);
+    }
+  }
+  // inside a step: no strip pops, and a time in the readout is the time at the cursor (to its rounding)
+  const C = HELIUM.chart, tOf = (x: number) => C.t0 * (C.t1 / C.t0) ** ((x - C.x0) / (C.x1 - C.x0));
+  for (let k = 0; k < 4; k++) for (let j = 1; j <= 200; j++) {
+    const pa = helium([0, 1, 2, 3].map((i) => (i < k ? 1 : i === k ? Math.max(1e-9, (j - 1) / 200) : 0)));
+    const pb = helium([0, 1, 2, 3].map((i) => (i < k ? 1 : i === k ? j / 200 : 0)));
+    for (let i = 0; i < HELIUM.draw.n; i++) assert.ok(Math.abs(num(pa['hlS' + i].opacity) - num(pb['hlS' + i].opacity)) < 0.2, `helium hlS${i} pops in step ${k + 1} at ${j / 200}`);
+    const m = String(pb.rd.text).match(/^(?:t = )?([0-9.]+) (min|h)(?: after the vent| ·)/);
+    if (m && num(pb.hlCur.opacity) > 0.5) {
+      const tR = Number(m[1]) / (m[2] === 'min' ? 60 : 1);
+      assert.ok(Math.abs(tR - tOf(num(pb.hlCur.x1))) <= (m[2] === 'min' ? 0.51 / 60 : 0.051), String(pb.rd.text));
+    }
+  }
+});
+
+test('o-ring-design page: the helium animation is inside an ADVANCED block, with its texts, numbers and sources', () => {
+  const page = readFileSync(new URL('../src/content/docs/seals/o-ring-design.mdx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(page.split('<HeliumHood />').length - 1, 1);
+  const open = page.indexOf('<Adv label="Helium permeation and the leak test">');
+  const at = page.indexOf('<HeliumHood />');
+  const next = page.indexOf('<Adv', open + 5);
+  assert.ok(open >= 0 && at > open && page.indexOf('</Adv>', open) > at && (next < 0 || next > page.indexOf('</Adv>', open)));
+  assert.match(page, /\n### Helium goes through a perfect O-ring\n/);
+  const flat = page.replace(/\s+/g, ' ');
+  const lo = Math.round(((1 - HELIUM.tol) * hlSteady(HELIUM.F, HELIUM.Qlub)) / HELIUM.allow);
+  const hi = Math.round(((1 + HELIUM.tol) * hlSteady()) / HELIUM.allow);
+  for (const txt of [
+    `the ring passes approximately ${lo} to ${hi} times the allowable (computed here)`,
+    `a diffusion coefficient of approximately ${(HELIUM.cases[1].D * 1e10).toFixed(1)} × 10⁻¹⁰ m²/s (computed here)`,
+    `ring thickness of ${HELIUM.sturmD} mm is an estimate, so this value is approximate`,
+    `converted here to Parker's units, is ${(hlSturmF() * 1e8).toFixed(1)} × 10⁻⁸, near Parker's ${(HELIUM.F * 1e8).toFixed(1)} × 10⁻⁸`,
+    'Parker gives no diffusion coefficient.', '$D$ is the inside diameter of the O-ring in inches',
+    'P. Sturm et al., *Permeation of atmospheric gases through polymer O-rings used in flasks for air sampling*',
+    'NASA-STD-7012A, *Leak Test Requirements*, NASA (2023), 5.2',
+  ]) assert.ok(flat.includes(txt), txt);
+  // the diffusion coefficient is named in words, never by the symbol of the ring ID
+  assert.ok(!/\$D\$ is the diffusion/.test(flat) && !/diffusion coefficient \$D\$/.test(flat));
+  const lt = readFileSync(new URL('../src/content/docs/make/leak-testing.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  for (const txt of [
+    `this perfect FKM ring passes approximately ${lo} to ${hi} times the allowable (computed here`,
+    'After the 30 minute hold of NASA-STD-7012A, the same hood can read above the allowable on a perfect ring.',
+    '**Permeation is a rough estimate.**', '**Liquid in a leak path** is shown only in the animation',
+    'o-ring-design/#helium-goes-through-a-perfect-o-ring',
+  ]) assert.ok(lt.includes(txt), txt);
+  assert.ok(!lt.includes('**No permeation**') && !lt.includes('After some minutes'));
+  // the component: no paragraph tags, no em dash, and the numbers of its desc are the model's
+  const src = readFileSync(new URL('../src/components/HeliumHood.astro', import.meta.url), 'utf8');
+  for (const lit of ['<p>', '—']) assert.ok(!src.includes(lit), lit);
+  // the numbers of the steps come from HELIUM, not from literals
+  const stepSrc = src.split('const steps = [')[1].split('];')[0];
+  for (const lit of ['12.7', '700 kPa', '5 L', '10 minutes', '0.1 ppm', '30 minutes', '30 to 40', 'V0747', '1.8 h', '30 h']) assert.ok(!stepSrc.includes(lit), lit);
+  for (const ex of ['${H.pg} kPa gauge', '${H.hood.V / 1000} L hood', '${H.hood.t / 60} minutes', '${ppmRes} ppm', 'compound ${H.Fname}', '${(H.F * 1e8).toFixed(1)} × 10⁻⁸', 'at least ${hM} minutes', '${hlLagMin(0)} to ${hlLagMin(2)}', 'vented after several hours under helium', 'the vent is ${C.t1} h after the fill']) assert.ok(stepSrc.includes(ex), ex);
+  assert.equal(Math.round(HELIUM.hood.res * 1e8) / 100, 0.1);
+  assert.ok(src.includes('shade: central case, path 0.9w = ${wC} mm') && src.includes('drawn: w = ${wT} mm'));
+  assert.equal((HELIUM.cases[1].k * hlGeom().w).toFixed(1), '4.5');
+  assert.ok(flat.includes('A ring that held helium for hours gives it back for hours.'));
+  assert.ok(flat.includes('Greene Tweed reports helium through an O-ring with a 3.53 mm cross-section after approximately 30 seconds.'));
+  assert.ok(src.includes('id="hl-desc"') && src.replace(/\s+/g, ' ').includes('computed here from the permeability and solubility of Sturm et al.'));
+  const desc = src.split('<desc id="hl-desc">')[1].split('</desc>')[0].replace(/\s+/g, ' ');
+  const A = HELIUM.allow, q = hlSteady();
+  for (const txt of [
+    `a steady rate of ${hlM(q / A)} times the allowable, with a band from ${hlM(((1 - HELIUM.tol) * q) / A)} to ${hlM(((1 + HELIUM.tol) * q) / A)} times`,
+    `above the allowable for ${(hlVentAbove(0) / 3600).toFixed(1)} to ${(hlVentAbove(2) / 3600).toFixed(1)} hours`,
+    `It reads ${(hlHood(2, HELIUM.hold) / A).toFixed(1)} to ${(hlHood(0, HELIUM.hold) / A).toFixed(1)} times the allowable.`,
+    `Their ring thickness of ${HELIUM.sturmD} mm is an estimate`,
+    `which is one twelfth of the allowable`,
+  ]) assert.ok(desc.includes(txt), txt);
+  assert.equal(Math.round(A / hlRes()), 12);
+});
+
+test("freeze: Larson's cooling tests, the shrinkage equivalent and the constants", () => {
+  // the time below the melting point in each cooling test: (−40 − Tf) × minutes per °C, computed here
+  [0, 1, 2, 3].map(fzrBelow).forEach((t, i) => assert.ok(Math.abs(t - [3.9, 31, 270, 43200][i]) < 1e-9, `${i}: ${t}`));
+  assert.deepEqual([3.9, 31, 270, 43200].map(fzrHum), ['3.9 min', '31 min', '4.5 h', '30 d']);
+  // the format switches where the rounded value reaches the next format: no '90 min', '10.0 h' or '10.0 d'
+  assert.deepEqual([9.94, 9.96, 89.4, 89.7, 596, 598, 14320, 14390].map(fzrHum), ['9.9 min', '10 min', '89 min', '1.5 h', '9.9 h', '10 h', '9.9 d', '10 d']);
+  for (let m = 1; m < 50000; m *= 1.0005) assert.ok(!/^(10\.0 min|90 min|10\.0 h|10\.0 d)$/.test(fzrHum(m)), `${m}: ${fzrHum(m)}`);
+  // 0.9% of shrinkage at the CTE of the same adhesive (Larson Figure 1, 270 ppm/K) is 33 K of more cooling
+  assert.equal(FREEZE.cte, 270e-6);
+  assert.equal(Math.round(fzrExtra()), 33);
+  assert.equal(FREEZE.tStore, -54);
+  assert.equal(FREEZE.tMelt, -40);
+  assert.deepEqual(FREEZE.soak, [240, 4320]);
+  assert.deepEqual(FREEZE.shore, { rt: 54, cold: 50, hard: 70 });
+  assert.ok(FREEZE.dwell < FREEZE.lanl.t && FREEZE.lanl.t < FREEZE.soak[0]);
+  // the calculator marks the figure's case: −54 °C is below the typical minimum of the standard silicones
+  assert.ok(elastomer('si-add').tmin > FREEZE.tStore && elastomer('si-rtv').tmin > FREEZE.tStore);
+  for (const k of ['fvmq', 'pu-pot', 'epoxy']) assert.equal(elastomer(k).tmin, -55, `${k} keeps −55 °C`);
+  assert.deepEqual([elastomer('pu-ether').tmin, elastomer('pu-ester').tmin], [-40, -30]);
+  // Larson gives "no significant transition": the readout and the tag keep "significant"; the four test points are the only open circles
+  assert.equal(freeze([1, 1, 1, 0.3]).rd.text, 'special grades: no significant transition to −80 °C (Larson)');
+  const sfz = readFileSync(new URL('../src/components/SiliconeFreeze.astro', import.meta.url), 'utf8');
+  assert.ok(sfz.includes('low-temperature grade: no significant</text>') && !sfz.includes('no transition to'));
+  assert.equal((sfz.match(/<circle[^>]*stroke="var\(--rd-warn\)"/g) ?? []).length, 4);
+  // no hold time is derived from a cooling test: no crossing function, no line, no 2.4 d result
+  assert.equal('fzrCross' in explainersAll, false);
+});
+
+test('freeze: readouts, the gauge and the dot agree, and no readout runs ahead of the drawing', () => {
+  const P = (k: number, u: number) => [0, 1, 2, 3].map((i) => (i < k ? 1 : i === k ? u : 0));
+  const edges = [[0, [0.2, 0.23, 0.45, 0.5, 0.7, 0.85, 0.9]], [1, [0.01, 0.05, 0.25, 0.45, 0.65, 0.72, 0.8, 0.82]], [2, [0.01, 0.03, 0.12, 0.24, 0.28, 0.3, 0.34, 0.38, 0.4, 0.46, 0.56, 0.64, 0.7, 0.8, 0.82, 0.86, 0.87]], [3, [0.01, 0.02, 0.12, 0.2, 0.45, 0.7]]] as [number, number[]][];
+  const grid: [number, number][] = [];
+  for (let k = 0; k < 4; k++) for (let i = 0; i <= 2000; i++) grid.push([k, i / 2000]);
+  for (const [k, us] of edges) for (const u of us) grid.push([k, u], [k, u - 1e-9], [k, u + 1e-9]);
+  const lg = Math.log10;
+  const tAt = (x: number) => 10 ** (((x - FREEZE.chart.x0) * lg(FREEZE.chart.tMax)) / (FREEZE.chart.x1 - FREEZE.chart.x0));
+  for (const [k, u] of grid) {
+    const s = freeze(P(k, u));
+    const at = `step ${k + 1} at ${u}`;
+    const rd = String(s.rd.text);
+    assert.ok(String(s.stat.text).length <= 40 && String(s.stat.text).length + rd.length <= 105, `${at}: ${rd}`);
+    for (const [key, a] of Object.entries(s)) for (const v of Object.values(a)) assert.doesNotMatch(String(v), /NaN|Infinity|undefined|-0\.0|−0\.0/, `${key} ${at}`);
+    assert.ok(!('lLine' in s), at);
+    assert.doesNotMatch(rd, /line through|computed here/, at);
+    // the only "2.4 d" is the moving store time at the dot, never a result
+    if (/2\.4 d/.test(rd)) assert.match(rd, /^cold store, −54 °C: 2\.4 d$/, at);
+    // a Shore A number in the readout is the number on the gauge (the gels row is about other materials)
+    const sh = rd.match(/(\d+) Shore A/);
+    if (sh && !rd.startsWith('gels')) assert.equal(sh[1], String(s.gV.text), `${at}: ${rd}`);
+    if (k === 2) {
+      // the moving store time is the time at the dot
+      const m = rd.match(/^cold store, −54 °C: ([\d.]+) (min|h|d)$/);
+      if (m) {
+        const t = Number(m[1]) * { min: 1, h: 60, d: 1440 }[m[2] as 'min' | 'h' | 'd'];
+        assert.ok(Math.abs(lg(t) - lg(tAt(num(s.dB.cx)))) < 0.05, `${at}: ${rd} against the dot at ${s.dB.cx}`);
+        assert.ok(num(s.dB.opacity) > 0.5, at);
+      }
+      if (rd.startsWith('about 2 h')) assert.equal(num(s.dB.cx), fzrX(FREEZE.lanl.t), at);
+      if (rd.startsWith('72 h')) assert.equal(num(s.dB.cx), fzrX(FREEZE.soak[1]), at);
+      // the gauge moves only while the dot stands still at 2 h, or on the warm-up
+      if (num(s.gV.text) > FREEZE.shore.cold && num(s.gV.text) < FREEZE.shore.hard && u > 0.2 && u < 0.7) assert.equal(num(s.dB.cx), fzrX(FREEZE.lanl.t), at);
+      // crystals and the hard gauge go together
+      if (num(s.xtl.opacity) > 0.5) assert.ok(num(s.gV.text) > FREEZE.shore.rt, at);
+    }
+    // the shock test never hardens the gauge
+    if (k === 0) assert.ok(num(s.gV.text) <= FREEZE.shore.rt && num(s.xtl.opacity) === 0 && num(s.crk.opacity) === 0, at);
+    // the store path never runs back to the left
+    if (k === 2 && u > 0) {
+      const b = freeze(P(k, Math.min(1, u + 0.001)));
+      assert.ok(num(b.dB.cx) >= num(s.dB.cx) - 1e-9, at);
+    }
+  }
+  assert.equal(freeze([0.6, 0, 0, 0]).gV.text, '50');
+  assert.match(String(freeze([0.6, 0, 0, 0]).rd.text), /\(assumed\)/);
+  assert.match(String(freeze([0.78, 0, 0, 0]).rd.text), /^out of the chamber: still soft, no crystals formed$/);
+  assert.match(String(freeze([1, 0, 0, 0]).rd.text), /54 Shore A · the test passes/);
+  assert.match(String(freeze([1, 1, 0, 0]).rd.text), /melt between −46 °C and −37 °C/);
+  assert.match(String(freeze([1, 1, 0.27, 0]).rd.text), /^about 2 h: DC745U/);
+  const hard = freeze([1, 1, 0.37, 0]);
+  assert.equal(hard.gV.text, '70');
+  assert.match(String(hard.rd.text), /70 Shore A · shrinks about 0\.9%/);
+  assert.match(String(freeze([1, 1, 0.66, 0]).rd.text), /^72 h/);
+  assert.equal(freeze([1, 1, 1, 0]).gV.text, '54');
+  assert.ok(num(freeze([1, 1, 1, 0]).crk.opacity) === 1, 'the gel cracks stay after the warm-up');
+  const end = freeze([1, 1, 1, 1]);
+  assert.equal(num(end.crk.opacity), 0);
+  assert.equal(num(end.xtl.opacity), 0);
+  for (const key of ['box', 'nA', 'nB', 'nC', 'low', 'mil']) assert.equal(num(end[key].opacity), 1, key);
+});
+
+test('freeze: the drawing does not jump where a step starts, or where the held frame ends', () => {
+  const e = 1e-9;
+  const strip = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'stat' && k !== 'rd'));
+  for (const [a, b] of [[[1, 0, 0, 0], [1, e, 0, 0]], [[1, 1, 0, 0], [1, 1, e, 0]], [[1, 1, 1, 0], [1, 1, 1, e]]]) {
+    assert.deepEqual(strip(freeze(b)), strip(freeze(a)), JSON.stringify(b));
+  }
+  for (const k of [1, 2, 3]) {
+    const p = (u: number) => [0, 1, 2, 3].map((i) => (i < k ? 1 : i === k ? u : 0));
+    assert.deepEqual(strip(freeze(p(0.01))), strip(freeze(p(0.01 - e))), `step ${k + 1} at u = 0.01`);
+  }
+});
+
+test('silicone page: the cold-soak animation, its texts and its sources', () => {
+  const page = readFileSync(new URL('../src/content/docs/materials/silicone-and-pu.mdx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(page.split('<SiliconeFreeze />').length - 1, 1);
+  assert.ok(page.indexOf('<PottingBox />') < page.indexOf('### A long cold soak hardens a standard silicone') && page.indexOf('### A long cold soak hardens a standard silicone') < page.indexOf('<SiliconeFreeze />'));
+  const flat = page.replace(/\s+/g, ' ');
+  for (const txt of ['false positive', '72 hours', '−45 °C', '0.079 MPa', 'Procedure II', 'Set **Coldest** to −54 °C', 'LA-UR-13-25885', 'MIL-STD-810H, Method 502.7', 'Form No. 06-1009-01', 'so a check of hardness or function at room temperature cannot find the change']) assert.ok(flat.includes(txt), txt);
+  for (const txt of ['phenyl grades to', '(phenyl)', '−55 °C for standard silicone', 'silicone works from about −55 °C']) assert.ok(!flat.includes(txt), txt);
+  // the free-surface stress of the worked example at −54 °C, as the calculator prints it
+  const ps = pottingStress(elastomer('si-add'), 23.6e-6, 25, -54);
+  assert.equal(ps.free.toFixed(3), '0.079');
+  assert.equal(ps.belowRated, true);
+  // the component: computed numbers come from the model, the texts are the corrected ones
+  const src = readFileSync(new URL('../src/components/SiliconeFreeze.astro', import.meta.url), 'utf8');
+  for (const lit of ['<p>', '—', '2.4 d', '2.4 days', 'fzrCross', 'lLine', 'can thus find a part that looks correct']) assert.ok(!src.includes(lit), lit);
+  for (const txt of ['id="sfz-desc"', 'aria-labelledby="sfz-desc"', '${tb[0]}, ${tb[1]}, ${tb[2]} and ${tb[3]} (computed here)', 'that equals ${extra} K of more cooling (computed here)', 'A check of hardness or function at room temperature cannot find the hardening.', 'Its value after a short dwell at ${deg(F.tStore)} is assumed.', 'Analytical methods can give −35 to −45 °C.', 'A long store at ${deg(F.tStore)} goes below the transition of the slowest test.', 'for most nonhazardous materiel, if no other value is available', 'Procedure II operates it cold', 'the 50 Shore A in the short dwell is assumed', 'The times below −40 °C are computed here.']) assert.ok(src.includes(txt), txt);
+  const desc = src.match(/<desc[^>]*>([\s\S]*?)<\/desc>/)![1];
+  const cap = src.match(/<Fragment slot="caption">([\s\S]*?)<\/Fragment>/)![1];
+  for (const t of [desc, cap]) assert.ok(!t.includes('{'), 'static text');
 });

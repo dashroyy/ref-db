@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import SiliconePuCalc from '../../../components/SiliconePuCalc.astro';
 import PottingBox from '../../../components/PottingBox.astro';
+import SiliconeFreeze from '../../../components/SiliconeFreeze.astro';
 
 <div class="glance">
   <div><b>In one line</b>Silicone takes heat and weather; polyurethane takes abrasion and oil. They poison and contaminate each other, so keep them apart and test them together.</div>
@@ -37,9 +38,9 @@ chemistry, and each is easy to prevent once you know it.
 
 - **Silicone (polydimethylsiloxane)** has an inorganic Si–O–Si backbone, the bond of quartz: 452 kJ/mol against
   348 kJ/mol for carbon–carbon. The Si–O–Si angle opens to about 143°, and the chain rotates almost freely. Strong
-  bond, floppy chain: silicone works from about −55 °C to 200 °C (phenyl grades to −100 °C), but its open coils let gases
-  through and its tear strength is low. The methyl groups on the outside give a surface energy of about 21 mN/m, so
-  almost nothing wets it or sticks to it.
+  bond, floppy chain: a standard (dimethyl) silicone works from about −45 °C to 200 °C, and low-temperature grades
+  to −80 °C or lower. But its open coils let gases through and its tear strength is low. The methyl groups on the
+  outside give a surface energy of about 21 mN/m, so almost nothing wets it or sticks to it.
 - **Polyurethane** forms when an isocyanate (–N=C=O) reacts with a polyol (–OH). The urethane link carries an N–H that
   hydrogen-bonds to the carbonyl of the next chain, and pulls the hard segments into stiff domains in a soft matrix.
   This two-phase structure gives its abrasion and tear resistance. The same link is hydrolysable: hot water reverts it,
@@ -75,11 +76,40 @@ housing (silicone expands at about 280 × 10⁻⁶/K, aluminium at 24 × 10⁻�
   silicone. **A confined rubber is not soft.** It tears, pulls away from a wall, or forms voids.
 - **Below its glass transition** a polyurethane potting becomes many times stiffer. Choose a grade whose Tg is below the
   coldest temperature.
-- **Below the rated minimum of the class** (−55 °C for standard silicone and polyurethane pottings), a standard grade
-  can stiffen even above its Tg: dimethyl silicone can crystallise. The calculator marks this. Use a low-temperature
-  (phenyl) silicone, or test the grade at the cold limit.
+- **Below about −45 °C, a standard (dimethyl) silicone can crystallise,** although its Tg is near −120 °C. It becomes
+  harder, it shrinks, and it relieves less stress. The calculator marks a cold limit below the typical minimum of
+  each class (−45 °C for standard silicones). Use a low-temperature grade, or test the grade as the next section
+  shows.
 
 <PottingBox />
+
+### A long cold soak hardens a standard silicone
+
+The crystals of a dimethyl silicone need time to form. Cooled fast, the silicone stays supercooled and soft far below
+its melting point of about −40 °C. Cooled slowly, or held cold, it crystallises. Larson (Dow Corning) gives typical
+values: the change comes near −65 °C in fast cooling and at −40 to −50 °C in slower cooling. With slow cooling, the
+freezing points were −50 to −60 °C for several adhesives and −48 °C for several gels. The hardness rose by 20 to 30
+Shore A points, and the linear shrinkage was up to 1.5%. Very soft gels became rubbers of 30 to 50 Shore A, and many
+of them cracked. Larson warns that a rapid thermal shock test with a minimal soak time may give a false positive
+result.
+
+The amount of stiffening depends on the grade and on how far the crystals have grown. In Larson's slow cooling, the
+tensile modulus of an adhesive rose by about 40%. In Los Alamos tests, the shear modulus of the silicone DC745U rose
+by about 100 times when it crystallised. Held at one temperature, DC745U took more than 4 hours to change at −48 and
+−50 °C. It took about 2 hours at −52 °C, and less than 1 hour below −54 °C. Los Alamos believes that its small
+phenyl content slows the crystallisation.
+
+<SiliconeFreeze />
+
+- **Use the long soak for the test.** MIL-STD-810H Method 502.7 gives 4 hours of low-temperature storage after
+  temperature stabilisation for most nonhazardous materiel, if no other value is available. For rubber and plastics,
+  it gives a minimum of 72 hours. Larson recommends a soak of several hours or even days.
+- **Measure while the part is cold.** The crystals melt at about −40 °C on warming, so a check of hardness or function
+  at room temperature cannot find the change. In Method 502.7, Procedure I checks the operation only after the item
+  returns to standard ambient conditions. Procedure II operates it cold, at least 2 hours after temperature
+  stabilisation.
+- **Or use a low-temperature grade.** Larson writes that special grades show no significant transition down to −80 °C,
+  or down to the glass transition. Take the cold limit from the product datasheet.
 
 ## Calculator
 
@@ -106,6 +136,11 @@ cold limit is −40 °C. Select **Load worked example**.
    unit, and left 5 ppm of amine in the silicone at the interface. That is 0.87 amine molecules for each platinum atom:
    only 13% of the catalyst is still active, and **the silicone does not cure** there. 5.75 ppm of amine stops it
    completely. Of a tin catalyst, 32 ppm would do the same.
+6. **A colder limit.** Set **Coldest** to −54 °C, the cold end of a typical storage envelope
+   ([Materials selection](../selection/#space-defence-and-ground-equipment)).
+   The free-surface stress of the silicone is 0.079 MPa, still small. But the calculator now marks the silicone:
+   −54 °C is below the −45 °C of its class. A standard grade can crystallise in a long soak there, and the calculator
+   does not model the harder state. Use a low-temperature grade, or test.
 
 ## Where this stops
 
@@ -113,6 +148,9 @@ cold limit is −40 °C. Select **Load worked example**.
   from the product datasheet.
 - **The poisoning model is a teaching model.** Inhibition depends on the poison and the formulation. Test the actual
   combination: cast the silicone against the actual cured urethane, from the actual batch.
+- **No crystallisation.** The calculator uses the rubbery modulus of each class. Below about −45 °C a standard
+  silicone can become much stiffer in a long soak: about 100 times in shear for one grade. The stress on the parts
+  rises with it.
 - **No viscoelasticity.** The potting modulus changes with rate and temperature
   ([Viscoelasticity](../../fundamentals/viscoelasticity/)); near Tg it changes by orders of magnitude.
 - **Outgassing** for space or vacuum use comes from ASTM E595 data for the cured product ([Plastics](../plastics/#vacuum-outgassing-and-radiation)).
@@ -124,12 +162,20 @@ cold limit is −40 °C. Select **Load worked example**.
 - **The free surface or air space** that a potting must keep, and the fill level.
 - **Segregation:** no silicone in bonding or painting areas; separate tools and gloves for silicone and urethane.
 - **A cure-compatibility test** for any silicone that is cast against a urethane or near one.
+- **The grade and the cold test** for a silicone that must work below about −45 °C. Give a low-temperature grade,
+  or a cold soak of the programme's duration with the measurement made cold.
 
 ## References and further reading
 
 - ASTM E595 (outgassing); ASTM D2240 (Shore hardness); ASTM D624 (tear strength); ASTM D412 (tensile properties of
   elastomers).
 - NASA outgassing database, for low-volatility silicone and polyurethane grades.
+- Larson, K., Low Temperature Characteristics of Silicones, Dow Corning Corporation (IPC conference paper and
+  slides): the rate dependence of the freezing point, hardness, shrinkage and gel cracks.
+- Ortiz-Acosta, D., Low Temperature Studies on DC745U Pressure Pads, Los Alamos National Laboratory,
+  LA-UR-13-25885, 2013: crystallisation of a silicone at one temperature against time.
+- MIL-STD-810H, Method 502.7 (Low Temperature), paragraph 2.3.2: exposure duration.
+- Dow Corning, Sylgard 184 Silicone Elastomer, product information, Form No. 06-1009-01: useful temperature ranges.
 - Supplier technical guides on addition-cure silicone inhibition, and on polyurethane hydrolysis (polyester and
   polyether).
 

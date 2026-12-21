@@ -204,7 +204,7 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
       if (a === null) { rows.push({ dt: 'Time to see the allowable', dd: '<small>needs allowable leak rate</small>' }); notes.push(['warn', awaitingMessage(['allowable leak rate'], 'whether the test can show it, and how long it takes')]); }
       else rows.push({ dt: 'Time to see the allowable', dd: `${dur(accumulateFor(a, { V, resC, frac }))} <small>for the rise to equal the detector resolution</small>` });
       if (frac < 1) notes.push(['', `The part holds ${f(frac * 100, 0)}% helium, so the hood sees only that fraction of the leak. The total is the helium rate divided by ${f(frac, 2)}.`]);
-      notes.push(['', 'Seal the hood, mix the gas inside it, and measure its free volume. Elastomer seals let helium through slowly by permeation: measure before it gets through them, or measure that background.']);
+      notes.push(['', 'Seal the hood, mix the gas inside it, and measure its free volume. Helium permeates elastomer seals and starts to come through minutes to hours after the fill. State the read window, and measure a known-good joint with the same timing.']);
       return () => {
         const H = 250, W = frame(H), L = 46, R = 12, T = 14, B = 32;
         const tMax = Math.max(t * 1.5, a !== null ? Math.min(accumulateFor(a, { V, resC, frac }) * 1.5, t * 6) : 0);

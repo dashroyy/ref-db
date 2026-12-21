@@ -1,0 +1,174 @@
+---
+// Animation: helium dissolves into a perfect FKM O-ring and crosses it. A hood read at the fill passes the ring; hours
+// later the steady permeation is several times the allowable. After a vent the ring gives the helium back. The steady
+// rate is Parker's estimate; the diffusion coefficient is computed here from the K and S of Sturm et al. (2004).
+// State: helium() in src/lib/explainers.ts (section 90).
+import Explainer from './Explainer.astro';
+import { HELIUM, helium, hlGeom, hlSteady, hlHood, hlLagMin, hlVentAbove, hlRes, hlPpm, hlX, hlY, hlTime, hlM, attrs } from '../lib/explainers';
+
+const S = helium([1, 1, 1, 1]);
+const H = HELIUM;
+const C = H.chart;
+const R = H.draw;
+const g = hlGeom();
+const A = H.allow;
+const q = hlSteady();
+const dif = (H.cases[1].D * 1e10).toFixed(1); // the diffusion coefficient, × 10⁻¹⁰ m²/s, computed here
+const sq = Math.round(g.S * 100);
+const wT = g.w.toFixed(1);
+const wC = (H.cases[1].k * g.w).toFixed(1); // the central path, 0.9w, that the strips shade
+const ppmRes = Math.round(H.hood.res * 1e8) / 100; // the hood resolution, ppm
+const hM = H.hold / 60; // the hold, min
+const steps = [
+  {
+    ms: H.ms[0],
+    html: `<b>Read at the fill, the hood passes.</b> The space between the two O-rings of the aft closure is purged and filled with pure helium at ${H.pg} kPa gauge. A ${H.hood.V / 1000} L hood on the outside of the secondary seal collects for ${H.hood.t / 60} minutes. For this example only, the secondary seal is an AS568-379 FKM ring at room temperature, dry, with ${sq}% squeeze. It has no leak path. Helium dissolves into the face of the ring and diffuses through it. In the first ${H.hood.t / 60} minutes, almost none comes out on the hood side. The rise in the hood is less than ${hlPpm(hlHood(0)) < 0.001 ? '0.001' : hlPpm(hlHood(0)).toFixed(3)} ppm, far below the ${ppmRes} ppm resolution, so the joint passes.`,
+  },
+  {
+    ms: H.ms[1],
+    html: `<b>Hours later, the helium is through.</b> Parker (ORD 5700, 3.12.1) gives a rough estimate of the steady permeation through an O-ring. For helium in the FKM compound ${H.Fname}, Parker gives ${(H.F * 1e8).toFixed(1)} × 10⁻⁸ std cm³·cm/(cm²·s·bar). For this ring, the steady rate is ${hlM(q / A)} times the allowable when dry (computed here). With DC11 grease, it is ${hlM(hlSteady(H.F, H.Qlub) / A)} times. Parker gives ±50% for helium. Parker gives no diffusion coefficient. Sturm et al. fitted the helium flow through a Viton A O-ring at about 20 °C. Their permeability and solubility give a diffusion coefficient of approximately ${dif} × 10⁻¹⁰ m²/s (computed here). Their ring thickness of ${H.sturmD} mm is an estimate, so this value is approximate. On paths of 0.8 to 1.0 times the equal-area width, the time lag is ${hlLagMin(0)} to ${hlLagMin(2)}. Butyl, at half the FKM value in Parker's table, still gives ${hlM(hlSteady(H.butyl) / A)} times.`,
+  },
+  {
+    ms: H.ms[2],
+    html: `<b>After a vent, the ring gives the helium back.</b> When the space between the seals is vented after several hours under helium, the ring is still full of dissolved helium. Helium continues to come out on the hood side, and the rate falls slowly. In this example, the vent is ${C.t1} h after the fill. The rate stays above the allowable for ${hlTime(hlVentAbove(0))} to ${hlTime(hlVentAbove(2))} after the vent (computed here). A retest in that time measures the helium of the first fill. Wait, and measure the background in the hood before the retest.`,
+  },
+  {
+    ms: H.ms[3],
+    html: `<b>Read in a stated window, and check the timing on a good joint.</b> Before an accumulation reading on a joint with elastomeric seals, NASA-STD-7012A (Method II) requires a hold of at least ${hM} minutes. For this perfect ring, a hood from ${hM} to ${hM + H.hood.t / 60} minutes reads ${(hlHood(2, H.hold) / A).toFixed(1)} to ${(hlHood(0, H.hold) / A).toFixed(1)} times the allowable (computed here). A leak path flows from the start at an almost constant rate. Permeation starts at zero and rises. Write the read window into the procedure. Run the same timing on a known-good joint to measure the permeation background. The requirement must say if permeation counts.`,
+  },
+];
+const res = hlRes() / A; // the resolution as a multiple of the allowable (1/12)
+const yA = hlY(1);
+const yR = hlY(res);
+const xTicks = [
+  [0.05, '3 min'],
+  [1 / 6, '10 min'],
+  [0.5, '30 min'],
+  [1, '1 h'],
+  [3, '3 h'],
+  [10, '10 h'],
+  [30, '30 h'],
+].map(([h, l]) => ({ x: Math.round(hlX(Number(h)) * 10) / 10, l }));
+const sw = (R.x1 - R.x0) / R.n; // strip width
+const sx = (i: number) => R.x0 + i * sw;
+const bandY = [hlY(((1 + H.tol) * q) / A), hlY(((1 - H.tol) * q) / A)];
+const legend = [
+  { c: 'var(--rd-hot)', t: `short path, 0.8w · lag ${hlLagMin(0)}` },
+  { c: 'var(--rd-accent)', t: `central, 0.9w · lag ${hlLagMin(1)}` },
+  { c: 'var(--rd-blue)', t: `full width, w = ${wT} mm · lag ${hlLagMin(2)}` },
+];
+const foot = `diffusion coefficient ${dif}×10⁻¹⁰ m²/s, computed here from Sturm et al. (He in Viton A; their ${H.sturmD} mm thickness is an estimate) · for illustration only`;
+const sub = `AS568-379 FKM ring, 5.33 mm, ${sq}% squeeze, dry · pure helium ${Math.round(H.pHe)} kPa abs · steady rate: Parker · for this example only`;
+---
+
+<Explainer name="helium" title="Animation · helium dissolves into a perfect FKM O-ring: a hood read at the fill passes it, and hours later the ring passes several times the allowable" steps={steps}>
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="hl-desc">
+    <desc id="hl-desc">
+      Left: a section of an FKM O-ring squeezed between the case bore and the groove floor, drawn as ten vertical
+      strips. Helium fills the space on the left, and a 5 litre hood is on the right. The shade of each strip gives the
+      helium dissolved in it, for the central case. The shade is for a path of 0.9 times the equal-area width, drawn
+      across the full width. Right: a chart of the helium rate through the perfect ring, as a multiple of the allowable. Both axes
+      are log scales, and the time after the fill runs from 3 minutes to 30 hours. Three curves use one diffusion
+      coefficient for helium in Viton A on three path lengths. This coefficient is computed here from the permeability
+      and solubility of Sturm et al. Their ring thickness of 1.7 mm is an estimate, so the coefficient is approximate.
+      Lines mark the allowable and the hood resolution, which is one twelfth of the allowable. A box marks the hood
+      reading from 0 to 10 minutes. The hood collects almost nothing in that box, so it passes. The curves then rise to
+      a steady rate of 10.8 times the allowable, with a band from 5.4 to 16.2 times. After a vent at 30 hours, dashed
+      curves fall, and the strips lose helium from both faces. The rate stays above the allowable for 2.1 to 3.3 hours.
+      Last, the ring is filled again. A box from 30 to 40 minutes marks the reading after the 30 minute hold of
+      NASA-STD-7012A. It reads 0.6 to 2.3 times the allowable. A flat line shows a leak path at the allowable, which
+      flows from the start. All numbers are computed here, for illustration only.
+    </desc>
+    <defs>
+      <clipPath id="hl-ring"><rect x={R.x0} y={R.y0} width={R.x1 - R.x0} height={R.y1 - R.y0} rx="34"></rect></clipPath>
+    </defs>
+
+    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text x="20" y="44" font-size="11" fill="var(--rd-muted)">{sub}</text>
+
+    <!-- the joint, schematic: an equal-area section between the bore and the groove floor -->
+    <text x={(R.x0 + R.x1) / 2} y="80" font-size="10" text-anchor="middle" fill="var(--rd-muted)">{`shade: central case, path 0.9w = ${wC} mm`}</text>
+    <rect x="30" y="88" width="300" height={R.y0 - 2 - 88} fill="var(--rd-steel)" fill-opacity="0.45"></rect>
+    <rect x="30" y={R.y1 + 2} width="300" height="14" fill="var(--rd-steel)" fill-opacity="0.45"></rect>
+    <text class="halo" x="36" y="101" font-size="9" fill="var(--rd-ink)">case bore</text>
+    <text class="halo" x="36" y="245" font-size="9" fill="var(--rd-ink)">groove floor</text>
+    <rect data-k="hlGas" x="30" y={R.y0} width={R.x0 - 30} height={R.y1 - R.y0} fill="var(--rd-accent)" fill-opacity="0.22" {...attrs(S.hlGas)}></rect>
+    <text data-k="hlGasT" class="halo" x="36" y="160" font-size="11" fill="var(--rd-ink)">{S.hlGasT.text}</text>
+    <text data-k="hlGasP" class="halo" x="36" y="174" font-size="10" fill="var(--rd-ink)">{S.hlGasP.text}</text>
+    <g clip-path="url(#hl-ring)">
+      <rect x={R.x0} y={R.y0} width={R.x1 - R.x0} height={R.y1 - R.y0} fill="var(--rd-panel)"></rect>
+      <rect data-k="hlS0" x={sx(0)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS0)}></rect>
+      <rect data-k="hlS1" x={sx(1)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS1)}></rect>
+      <rect data-k="hlS2" x={sx(2)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS2)}></rect>
+      <rect data-k="hlS3" x={sx(3)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS3)}></rect>
+      <rect data-k="hlS4" x={sx(4)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS4)}></rect>
+      <rect data-k="hlS5" x={sx(5)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS5)}></rect>
+      <rect data-k="hlS6" x={sx(6)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS6)}></rect>
+      <rect data-k="hlS7" x={sx(7)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS7)}></rect>
+      <rect data-k="hlS8" x={sx(8)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS8)}></rect>
+      <rect data-k="hlS9" x={sx(9)} y={R.y0} width={sw + 0.5} height={R.y1 - R.y0} fill="var(--rd-accent)" {...attrs(S.hlS9)}></rect>
+    </g>
+    <rect x={R.x0} y={R.y0} width={R.x1 - R.x0} height={R.y1 - R.y0} rx="34" fill="none" stroke="var(--rd-ink)" stroke-width="1.2"></rect>
+    <text class="halo" x={(R.x0 + R.x1) / 2} y="226" font-size="9" text-anchor="middle" fill="var(--rd-ink)">{`drawn: w = ${wT} mm`}</text>
+    <rect x={R.x1 + 2} y={R.y0} width={328 - R.x1} height={R.y1 - R.y0} fill="none" stroke="var(--rd-muted)" stroke-dasharray="4 3"></rect>
+    <text class="halo" x="264" y="160" font-size="11" fill="var(--rd-ink)">hood</text>
+    <text class="halo" x="264" y="174" font-size="10" fill="var(--rd-ink)">5 L</text>
+    <g data-k="hlOut" {...attrs(S.hlOut)}>
+      {[0, 1, 2, 3, 4, 5].map((j) => (
+        <circle cx={R.x1 + 14 + (j % 3) * 14} cy={190 + Math.floor(j / 3) * 14} r="2.6" fill="var(--rd-accent)"></circle>
+      ))}
+    </g>
+
+    <!-- the legend of the three cases -->
+    {legend.map((l, i) => (
+      <g>
+        <line x1="24" x2="46" y1={264 + 14 * i} y2={264 + 14 * i} stroke={l.c} stroke-width="2"></line>
+        <text x="52" y={268 + 14 * i} font-size="10" fill="var(--rd-ink)">{l.t}</text>
+      </g>
+    ))}
+    <text x="20" y="314" font-size="9" fill="var(--rd-muted)">{foot}</text>
+
+    <!-- the chart -->
+    <text x={C.x0} y="62" font-size="10" fill="var(--rd-ink)">permeation through a perfect ring, × the allowable (log)</text>
+    <g data-k="hlBand" {...attrs(S.hlBand)}>
+      <rect x={C.x0} y={bandY[0]} width={C.x1 - C.x0} height={bandY[1] - bandY[0]} fill="var(--rd-warn)" fill-opacity="0.12"></rect>
+    </g>
+    <text data-k="hlBandT" class="halo" x={C.x1} y="76" font-size="10" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.hlBandT)}>steady, Parker ±50%</text>
+    <g data-k="hlWin1" {...attrs(S.hlWin1)}>
+      <rect x={C.x0} y={C.yTop} width={hlX(1 / 6) - C.x0} height={C.y0 - C.yTop} fill="var(--rd-ok)" fill-opacity="0.12" stroke="var(--rd-ok)" stroke-width="0.8"></rect>
+    </g>
+    <text data-k="hlWin1T" class="halo" x={C.x0 + 4} y="76" font-size="10" fill="var(--rd-ink)" {...attrs(S.hlWin1T)}>hood 0–10 min</text>
+    <g data-k="hlWin2" {...attrs(S.hlWin2)}>
+      <rect x={hlX(0.5)} y={C.yTop} width={hlX(2 / 3) - hlX(0.5)} height={C.y0 - C.yTop} fill="var(--rd-warn)" fill-opacity="0.14" stroke="var(--rd-warn)" stroke-width="0.8"></rect>
+    </g>
+    <text data-k="hlWin2T" class="halo" x="566" y="76" font-size="10" fill="var(--rd-ink)" {...attrs(S.hlWin2T)}>hood 30–40 min</text>
+    <line x1={C.x0} x2={C.x0} y1={C.yTop} y2={C.y0} stroke="var(--rd-line)"></line>
+    <line x1={C.x0} x2={C.x1} y1={C.y0} y2={C.y0} stroke="var(--rd-line)"></line>
+    <line x1={C.x0} x2={C.x1} y1={yA} y2={yA} stroke="var(--rd-ink)" stroke-width="1.2"></line>
+    <line x1={C.x0} x2={C.x1} y1={yR} y2={yR} stroke="var(--rd-muted)" stroke-dasharray="3 3"></line>
+    <text x="414" y={hlY(10) + 4} font-size="10" text-anchor="end" fill="var(--rd-muted)">10</text>
+    <text x="414" y={yA + 4} font-size="10" text-anchor="end" fill="var(--rd-ink)">1 = allowable</text>
+    <text x="414" y={yR + 4} font-size="10" text-anchor="end" fill="var(--rd-muted)">resolution</text>
+    <text x="414" y={hlY(0.01) + 4} font-size="10" text-anchor="end" fill="var(--rd-muted)">0.01</text>
+    {xTicks.map((t) => (
+      <text x={t.x} y="284" font-size="9" text-anchor="middle" fill="var(--rd-muted)">{t.l}</text>
+    ))}
+    <text data-k="hlAxT" x="625" y="300" font-size="10" text-anchor="middle" fill="var(--rd-ink)">{S.hlAxT.text}</text>
+    <g data-k="hlRiseG" {...attrs(S.hlRiseG)}>
+      <path data-k="hlC0" fill="none" stroke={legend[0].c} stroke-width="2" {...attrs(S.hlC0)}></path>
+      <path data-k="hlC1" fill="none" stroke={legend[1].c} stroke-width="2" {...attrs(S.hlC1)}></path>
+      <path data-k="hlC2" fill="none" stroke={legend[2].c} stroke-width="2" {...attrs(S.hlC2)}></path>
+    </g>
+    <g data-k="hlFallG" {...attrs(S.hlFallG)}>
+      <path data-k="hlF0" fill="none" stroke={legend[0].c} stroke-width="2" stroke-dasharray="5 3" {...attrs(S.hlF0)}></path>
+      <path data-k="hlF1" fill="none" stroke={legend[1].c} stroke-width="2" stroke-dasharray="5 3" {...attrs(S.hlF1)}></path>
+      <path data-k="hlF2" fill="none" stroke={legend[2].c} stroke-width="2" stroke-dasharray="5 3" {...attrs(S.hlF2)}></path>
+    </g>
+    <g data-k="hlLeak" {...attrs(S.hlLeak)}>
+      <line x1={C.x0} x2={C.x1} y1={yA} y2={yA} stroke="var(--rd-warn)" stroke-width="3.5" stroke-opacity="0.8"></line>
+    </g>
+    <text data-k="hlLeakT" class="halo" x="826" y="148" font-size="10" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.hlLeakT)}>leak path at the allowable: flat</text>
+    <line data-k="hlCur" y1={C.yTop} y2={C.y0} stroke="var(--rd-accent)" stroke-dasharray="2 2" {...attrs(S.hlCur)}></line>
+  </svg>
+</Explainer>

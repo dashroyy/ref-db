@@ -100,7 +100,10 @@ the order of $L^2/\alpha$ to heat through.
 
 The calculator solves this equation numerically for one or two layers. It uses an implicit finite-volume scheme, which
 is stable at all time steps. Its automated tests compare it with the exact series solutions for the three shapes. The
-difference is less than 0.2%.
+difference is less than 0.2%. Each cell of the calculator keeps its heat capacity at its centre (a lumped capacity),
+so a small time step does not make it oscillate. A finite-element run with second-order elements can be stable
+and still oscillate if the first increment is too small for the mesh: see
+[FEA & test](../../verify/fea-and-test/#time-increments-in-transient-runs).
 
 ## Soak-back
 

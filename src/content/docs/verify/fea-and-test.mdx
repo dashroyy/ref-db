@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import FeaConvergence from '../../../components/FeaConvergence.astro';
 import FeaCalc from '../../../components/FeaCalc.astro';
 import ShearLocking from '../../../components/ShearLocking.astro';
+import SmallStep from '../../../components/SmallStep.astro';
 import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
@@ -233,6 +234,52 @@ Joints and seals have contact: surfaces that can separate and slide, and that ca
 - **Seal gaps** come from separation at the seal line, for the coldest case with the lowest preload. See
   [Sealing strategy](../../seals/sealing-strategy/).
 
+<Adv label="Time increments in a transient thermal run">
+
+## Time increments in transient runs
+
+A transient run also has an error from its time increments. A smaller increment usually decreases this error. With
+second-order elements, a smaller increment can do the opposite at a surface whose temperature changes suddenly. The
+heated face of the insulation at ignition is such a surface ([Transient thermal](../../motor/transient-thermal/)).
+
+For transient heat transfer with second-order elements, the Abaqus Analysis User's Guide gives "a simple guideline"
+for the smallest usable increment:
+
+$$
+\Delta t > \frac{\rho c}{6k}\,\Delta l^2
+$$
+
+Here $\Delta l$ is a typical element dimension, such as the length of a side. With smaller increments, "spurious
+oscillations can appear in the solution", in particular near boundaries with rapid temperature changes.
+Abaqus/Standard does not check the first increment that the user gives. For elements with midside nodes, the ANSYS
+Thermal Analysis Guide sets the minimum time step from ITS = $\Delta^2/(4\alpha)$. Here $\Delta$ is the conducting
+length of the element along the heat flow, where the temperature gradient is highest. If the step is smaller, the
+program "typically calculates unwanted oscillations and temperatures outside of the physically possible range". For
+the same element, the ANSYS value is 1.5 times the Abaqus value. The two are guidelines.
+
+- **Refine the mesh where the temperature changes fast.** If smaller increments are necessary, Abaqus advises a finer
+  mesh there. The two relations change with the square of the element size.
+- **First-order elements with lumped capacity.** Abaqus lumps the heat capacity of its first-order elements (the
+  2025 guide says "by default"). This "eliminates such oscillations", but the result can be locally inaccurate at
+  small increments, in particular the heat flux. ANSYS states that without midside nodes the oscillations "are
+  unlikely to occur".
+- **Stable is not the same as free of oscillation.** Abaqus integrates conduction with the backward Euler method,
+  which is stable at each increment size for linear problems. A stable run can still oscillate: both guides tie the
+  smallest good increment to the element size.
+- **Look at the first increments.** If a part starts at one temperature and is only heated, no point can go below
+  the start temperature. A node below it is a numerical error. With prescribed surface temperatures and no
+  internal heat source or sink, no point can go outside the range of these temperatures and the start temperature.
+  The last frame of the run does not show an early oscillation. Abaqus warns that the oscillations can cause problems
+  if the material properties depend on temperature.
+
+The example below is computed here, for this example only. It uses the 8.9 mm EPDM wall of the
+[insulation](../../motor/insulation/) example with conduction alone: constant properties, a fixed face temperature
+and no char. It shows a solver effect. It does not size insulation.
+
+<SmallStep />
+
+</Adv>
+
 ## Before the results go in a report
 
 1. **Inputs.** Geometry at the drawing revision, checked [material cards](../fea-cards/), and units.
@@ -243,7 +290,11 @@ Joints and seals have contact: surfaces that can separate and slide, and that ca
 5. **Convergence** of each reported quantity, at its point.
 6. **Singularities.** Find them, and do not read a result at one.
 7. **Diagnostics.** Check solver warnings, element distortion, negative eigenvalues, and the energy balance in
-   nonlinear and explicit runs.
+   nonlinear and explicit runs. In a transient thermal run, also look at the first increments. With prescribed
+   temperatures and no heat source or sink, no node should be outside the range of the start and prescribed
+   temperatures. If the part starts at one temperature and is only heated, this range goes from the start
+   temperature to the boundary temperature. A node outside these limits can show an increment that is too small for
+   the mesh (the section on time increments is in ADVANCED).
 8. **Sensitivity.** Put limits on the uncertain inputs: support stiffness, friction, gaps and material scatter.
 9. **Validation.** Compare with a test if there is one ([Test correlation](../test-correlation/) is the next step).
 10. **Record.** Write the question, the assumptions, the inputs and their sources, the checks and the results, so that
@@ -315,6 +366,9 @@ flange.
 - **Richardson extrapolation** assumes smooth convergence in the asymptotic range. It is not applicable at singular
   points, or to quantities that change their behaviour, such as contact status or buckling modes.
 - **The edge model** in the calculator and the worked example (ADVANCED) is linear, axisymmetric and thin-shell. It is a demonstration with a known result. Do not use it as a design tool.
+- **The time-increment example** (ADVANCED) is one-dimensional conduction with constant properties. Its numbers are
+  for one mesh and one integration rule. Other codes, elements and loads give other numbers, so use the guideline of
+  your code.
 - **Validation needs tests** that are designed for it, with loads, boundary conditions and measurements that the model
   can represent.
 
@@ -343,6 +397,12 @@ flange.
   and 4-2 (the cantilever with first-order, reduced-integration and second-order elements).
 - Dassault Systèmes, *Abaqus Benchmarks Guide (2016)*, §2.3.5 "Performance of continuum and shell elements for linear
   analysis of bending problems".
+- Dassault Systèmes, *Abaqus Analysis User's Guide (2016)*, §6.5.2 "Uncoupled heat transfer analysis" (spurious
+  oscillations due to small time increments).
+- ANSYS, Inc., *Thermal Analysis Guide* (2025 R1), §3.4 "Applying Loads and Obtaining a Solution" (time step size with
+  midside-node elements).
+- Dassault Systèmes, Abaqus 2025 documentation, "Uncoupled Heat Transfer Analysis", "Spurious Oscillations due to
+  Small Time Increments".
 - G. Prathap, "The poor bending response of the four-node plane stress quadrilateral", *International Journal for
   Numerical Methods in Engineering* 21 (1985) 825–835.
 

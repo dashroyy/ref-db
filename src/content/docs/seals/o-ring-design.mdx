@@ -11,6 +11,7 @@ import ORingStates from '../../../components/ORingStates.astro';
 import ORingCalc from '../../../components/ORingCalc.astro';
 import ORingSizeCalc from '../../../components/ORingSizeCalc.astro';
 import ORingSqueeze from '../../../components/ORingSqueeze.astro';
+import HeliumHood from '../../../components/HeliumHood.astro';
 import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
@@ -235,6 +236,50 @@ experienced engineers:
   tested materials and controlled cleanliness.
 - **The brittle point is not the limit.** The seal fails at a temperature much higher than the brittle point. Use TR-10
   or resilience data.
+- **Helium goes through every elastomer.** A helium leak test of an O-ring joint also measures permeation through the
+  compound. Put the compound and the lubricant on the drawing, and the read window in the test procedure (ADVANCED).
+
+<Adv label="Helium permeation and the leak test">
+
+### Helium goes through a perfect O-ring
+
+Helium dissolves into the face of an O-ring, diffuses through it and comes out on the other side. This permeation needs
+no leak path. Parker (ORD 5700, 3.12.1) gives a rough estimate of the steady rate:
+
+$$
+L = 0.7\,F\,D\,P\,Q\,(1-S)^2
+$$
+
+$L$ is in std cm³/s. $F$ is the permeability of the compound, $D$ is the inside diameter of the O-ring in inches and $P$
+is the pressure difference in psi. $Q$ is a factor for the squeeze and the lubricant (Parker Figure 3-11), and $S$ is
+the squeeze as a fraction. Parker gives ±50% for helium. Permeability changes between compounds of the same polymer and
+increases quickly with temperature. For helium in the FKM compound V0747-75, Parker gives a value 10 times larger at
+80 °C than at 25 °C. The rate starts at zero and rises to the steady rate over minutes to hours.
+
+<HeliumHood />
+
+The animation uses the secondary seal of the
+[leak-testing worked example](../../make/leak-testing/#worked-example-the-aft-closure-seals). For this example only, the
+seal is an AS568-379 ring in a 4.27 mm gland on the 300 mm bore. The steady rate uses Parker's permeability for the FKM
+compound V0747-75 at 25 °C. At steady state, the ring passes approximately 3 to 16 times the allowable (computed here).
+Parker gives no diffusion coefficient. Sturm et al. fitted the helium flow through a Viton A O-ring at about 20 °C.
+Their permeability and solubility give a diffusion coefficient of approximately 6.6 × 10⁻¹⁰ m²/s (computed here). Their
+ring thickness of 1.7 mm is an estimate, so this value is approximate. The three curves use it on paths of 0.8, 0.9
+and 1.0 times the equal-area width. A hood read in the first 10 minutes passes this perfect ring on every curve. The
+helium permeability of Sturm et al., converted here to Parker's units, is 15.1 × 10⁻⁸, near Parker's 12.7 × 10⁻⁸.
+Greene Tweed reports helium through an O-ring with a 3.53 mm cross-section after approximately 30 seconds. The compound
+and the temperature are not stated. A thinner ring, a hotter ring, a more permeable compound or a more sensitive
+detector shows helium sooner.
+
+To get a useful result from a helium test of an elastomer seal:
+
+- **State the read window** in the procedure: the time from the fill to the start and the end of the reading.
+- **Measure the background.** Test a known-good joint with the same seal and the same timing.
+- **Say if permeation counts.** The requirement must say if the allowable includes permeation through the seal.
+- **Wait after a vent.** A ring that held helium for hours gives it back for hours. Measure the background before a retest.
+- **Put the compound and the lubricant on the drawing.** Grease changes $Q$, and the compound changes $F$.
+
+</Adv>
 
 ## Groove details that decide the outcome
 
@@ -263,7 +308,16 @@ experienced engineers:
 
 - BS ISO 3601-1 to -5 (O-ring sizes and tolerances, housing dimensions, quality, back-up rings, material suitability).
 - SAE AS568 (the inch-series O-ring sizes that ISO 3601-1 class A uses).
-- Parker Hannifin, *O-Ring Handbook* (ORD 5700) (groove design, extrusion limits and compound data).
+- Parker Hannifin, *O-Ring Handbook* (ORD 5700) (groove design, extrusion limits and compound data; 3.12.1, Figure
+  3-11 and Table 3-24 for gas leakage by permeation).
+- NASA-STD-7012A, *Leak Test Requirements*, NASA (2023), 5.2 (accumulation: a 30 minute hold before the reading on
+  joints with elastomeric seals).
+- F. Vo and C. Nguyen, Greene Tweed, *Methods for Evaluation of Seal Leakage & Prediction of Thermal Degradation*
+  (helium permeation through an O-ring with a 0.139 in cross-section after approximately 30 s).
+- P. Sturm et al., *Permeation of atmospheric gases through polymer O-rings used in flasks for air sampling*, J.
+  Geophys. Res. 109, D04309 (2004) (helium permeability and solubility fitted to the flow through a Viton A O-ring).
+- K. Brehm et al., *Permeation through elastomeric O-ring seals*, IAEA-SM-286/44P, PATRAM 1986, p. 359 (the effective
+  thickness of a compressed O-ring).
 - *Report of the Presidential Commission on the Space Shuttle Challenger Accident* (Rogers Commission, 1986), including
   R. P. Feynman's Appendix F.
 
