@@ -1,0 +1,152 @@
+---
+// Animation: a free-standing charge in a firing. The gap that fills late, the wide entry, the push on the aft support,
+// and the last ring. State: cartfire() in src/lib/ex/cartfire.ts. For illustration only.
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { CARTFIRE, cartfire, cfMotor, cfPaths, cfPeak, cfHoop, cfLoad, cfX, cfY, cfFx, cfFy, cfTotal, cfInertia } from '../lib/ex/cartfire';
+import { attrs } from '../lib/explainer';
+
+const S = cartfire([1, 1, 1, 1]);
+const O = CARTFIRE, M = cfMotor;
+const { cy, tChart: C, fChart: F, bar: B } = O;
+const L0 = cfLoad(0), kN = (v: number) => (v / 1000).toFixed(1);
+const steps = [
+  { ms: O.ms[0], html: `<b>The bore fills first.</b> The bore of this charge gets to ${O.p} MPa in ${O.tRise * 1000} ms. Gas must also go into the gap outside the charge, through the ${O.small} mm² that the centring rings leave open. The gap falls behind by ${cfPeak[0].toFixed(1)} MPa. That difference stretches the charge like a pipe, with ${cfHoop[0].toFixed(1)} MPa of hoop tension at the bore.` },
+  { ms: O.ms[1], html: `<b>Let the gap breathe.</b> With notches of ${O.wide} mm² in the rings, the gap follows the bore. The difference falls to ${cfPeak[1].toFixed(1)} MPa, and the hoop tension to ${cfHoop[1].toFixed(1)} MPa. Equal pressure on all sides only compresses the charge, which it can take. The entry to the gap is a structural dimension.` },
+  { ms: O.ms[2], html: `<b>The charge moves aft.</b> The gas gains speed along the bore, so the pressure at the aft end is ${L0.drop.toFixed(2)} MPa lower than at the head end. That difference acts on the end faces and pushes with ${kN(L0.gas)} kN. The acceleration of the vehicle adds ${kN(L0.inertia)} kN. The aft support carries both, in the hot gas.` },
+  { ms: O.ms[3], html: `<b>The push falls, but the support must last.</b> The bore opens, the gas slows down and the charge gets lighter. The largest push thus comes at ignition. At the end, a thin ring of propellant is left with no strength of its own. If the support has burned away, the ring breaks up and pieces can go into the throat.` },
+];
+const yb = [252, 282];
+---
+
+<Explainer name="cartfire" title="Animation · a free-standing charge in a firing" steps={steps}>
+  <svg viewBox="0 0 860 322" role="img" aria-labelledby="cf-desc">
+    <desc id="cf-desc">
+      Left: a motor in section. A tube of propellant stands free in the case, with a gap around it, a centring ring at
+      each end, springs at the head end and a support at the aft end. At ignition the bore fills with gas before the gap
+      does. The support then carries the push of the gas and the inertia while the bore opens. Below it, two bars show the
+      pressures, and later the two parts of the push. Right: first the pressures against time, then the push on the
+      support against the web burned.
+    </desc>
+    <defs>
+      <clipPath id="cf-in"><path d={M.chamber}></path></clipPath>
+      <clipPath id="cf-w1"><rect data-k="wipe" x={C.x0 - 1} y={C.y0 - 10} height={C.y1 - C.y0 + 12} {...attrs(S.wipe)}></rect></clipPath>
+      <clipPath id="cf-w2"><rect data-k="wipe2" x={C.x0 - 1} y={C.y0 - 10} height={C.y1 - C.y0 + 12} {...attrs(S.wipe2)}></rect></clipPath>
+      <clipPath id="cf-w3"><rect data-k="fwipe" x={F.x0 - 1} y={F.y0 - 10} height={F.y1 - F.y0 + 12} {...attrs(S.fwipe)}></rect></clipPath>
+      <linearGradient id="cf-pl" x1="0" x2="1">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.8"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </linearGradient>
+    </defs>
+    <DrawDefs id="cf" />
+
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)" {...attrs(S.stat)}>{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.rd)}>{S.rd.text}</text>
+
+    <!-- the gas spaces: the ends and the bore follow the port pressure, the gap has its own -->
+    <path data-k="plume" d={`M${M.xE},${cy - M.rE} L${M.xE + 46},${cy - M.rE - 4} V${cy + M.rE + 4} L${M.xE},${cy + M.rE} Z`} fill="url(#cf-pl)" {...attrs(S.plume)}></path>
+    <path d={M.chamber} fill="var(--rd-panel2)"></path><path d={M.turnGas} fill="var(--rd-panel2)"></path><path d={M.nozzleGas} fill="var(--rd-panel2)"></path>
+    <g data-k="ggas" {...attrs(S.ggas)}><g clip-path="url(#cf-in)">
+      <rect x={M.x0 + 16} y={cy - M.R1} width={M.x1 - M.x0 - 32} height={M.R1 - M.Rg} fill="var(--rd-hot)" fill-opacity="0.55"></rect>
+      <rect x={M.x0 + 16} y={cy + M.Rg} width={M.x1 - M.x0 - 32} height={M.R1 - M.Rg} fill="var(--rd-hot)" fill-opacity="0.55"></rect>
+    </g></g>
+    <g data-k="pgas" {...attrs(S.pgas)}>
+      <g clip-path="url(#cf-in)" fill="var(--rd-hot)" fill-opacity="0.55">
+        <rect x="0" y={cy - 80} width={M.x0} height="160"></rect><rect x={M.x1} y={cy - 80} width="120" height="160"></rect>
+        <rect data-k="bore" x={M.x0} width={M.x1 - M.x0} {...attrs(S.bore)}></rect>
+      </g>
+      <path d={M.turnGas} fill="var(--rd-hot)" fill-opacity="0.55"></path><path d={M.nozzleGas} fill="var(--rd-hot)" fill-opacity="0.7"></path>
+    </g>
+
+    <!-- the charge -->
+    <path data-k="ct" fill="var(--rd-propellant)" {...attrs(S.ct)}></path><path data-k="cb" fill="var(--rd-propellant)" {...attrs(S.cb)}></path>
+    <path data-k="hatcht" fill="url(#cf-cut)" {...attrs(S.hatcht)}></path><path data-k="hatchb" fill="url(#cf-cut)" {...attrs(S.hatchb)}></path>
+    <!-- the inhibitor on the outside of the charge -->
+    {[cy - M.Rg - 2.4, cy + M.Rg].map((y) => <rect x={M.x0} y={y} width={M.x1 - M.x0} height="2.4" fill="var(--rd-insul)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.6"></rect>)}
+    <path data-k="front" fill="none" stroke="var(--rd-accent)" stroke-width="3" {...attrs(S.front)}></path>
+    <path data-k="rings" fill="var(--rd-blue)" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.8" {...attrs(S.rings)}></path>
+
+    <!-- the springs at the head end and the support at the aft end -->
+    {[-1, 1].map((s) => <path d={`M58,${cy + s * 34} l4,-6 l5,12 l5,-12 l5,12 l5,-12 l4,6 h2`} fill="none" stroke="var(--rd-ink)" stroke-width="2" stroke-linejoin="round"></path>)}
+    <g fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.8">
+      {[-1, 1].map((s) => [30, 52].map((r) => <rect x={M.x1} y={cy + s * r - 4.5} width="9" height="9"></rect>))}
+      {[-1, 1].map((s) => <rect x={M.x1 + 9} y={s < 0 ? cy - M.R1 : cy + 22} width="6" height={M.R1 - 22}></rect>)}
+    </g>
+
+    <!-- the cut parts -->
+    {[undefined, M.mirror].map((t) => (
+      <g transform={t} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+        <path d={M.insulation} fill="var(--rd-insul)"></path><path d={M.turn} fill="var(--rd-insul)"></path>
+        <g fill="var(--rd-steel)"><path d={M.fwdDome}></path><path d={M.cylinder}></path><path d={M.aftDome}></path><path d={M.housing}></path><path d={M.exitShell}></path></g>
+        <path d={M.entrance} fill="var(--rd-insul)"></path><path d={M.exitLiner} fill="var(--rd-insul)"></path><path d={M.insert} fill="var(--rd-muted)"></path>
+      </g>
+    ))}
+    <rect x="45" y={cy - 26} width="9" height="52" rx="2" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></rect>
+
+    <!-- the pressure difference pulls the tube open -->
+    <g data-k="pull" stroke="var(--rd-ink)" stroke-width="1.8" {...attrs(S.pull)}>
+      {[140, 209, 278].map((x) => [-1, 1].map((s) => <line x1={x} x2={x} y1={cy + s * (M.R0 + 3)} y2={cy + s * (M.R0 + 25)} marker-end="url(#cf-ink)"></line>))}
+    </g>
+    <!-- the push aft, and the reaction of the support -->
+    <g data-k="push" stroke="var(--rd-ink)" stroke-width="2.4" {...attrs(S.push)}>
+      {[-1, 1].map((s) => <line x1={M.x0 + 40} x2={M.x0 + 110} y1={cy + s * 37} y2={cy + s * 37} marker-end="url(#cf-ink)"></line>)}
+    </g>
+    <g data-k="react" stroke="var(--rd-accent)" stroke-width="2.4" {...attrs(S.react)}>
+      {[-1, 1].map((s) => <line x1={M.x1 + 46} x2={M.x1 + 17} y1={cy + s * 41} y2={cy + s * 41} marker-end="url(#cf-accent)"></line>)}
+    </g>
+
+    <g font-size="12" fill="var(--rd-ink)">
+      <text x="196" y="50" text-anchor="middle">gap, drawn wider than it is</text><line x1="196" x2="196" y1="55" y2={cy - M.R1 + 5} stroke="var(--rd-ink)" stroke-width="0.9"></line>
+      <text x="30" y="50">spring</text><line x1="52" x2="68" y1="55" y2={cy - 41} stroke="var(--rd-ink)" stroke-width="0.9"></line>
+      <text x="344" y="50" text-anchor="middle">support</text><line x1="342" x2="342" y1="55" y2={cy - M.R1 + 8} stroke="var(--rd-ink)" stroke-width="0.9"></line>
+    </g>
+
+    <!-- the bars -->
+    <g data-k="early" {...attrs(S.early)}>
+      <text x={B.x - 10} y={yb[0] + 12} font-size="12.5" text-anchor="end" fill="var(--rd-ink)">pressure in the bore</text>
+      <text x={B.x - 10} y={yb[1] + 12} font-size="12.5" text-anchor="end" fill="var(--rd-ink)">pressure in the gap</text>
+      <g><rect data-k="pbar" x={B.x} y={yb[0]} height="16" fill="var(--rd-hot)" {...attrs(S.pbar)}></rect></g>
+      <g><rect data-k="qbar" x={B.x} y={yb[1]} height="16" fill="var(--rd-blue)" {...attrs(S.qbar)}></rect></g>
+      <text data-k="pval" y={yb[0] + 12.5} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.pval)}>{S.pval.text}</text>
+      <text data-k="qval" y={yb[1] + 12.5} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.qval)}>{S.qval.text}</text>
+    </g>
+    <g data-k="late" {...attrs(S.late)}>
+      <text x={B.x - 10} y={yb[0] + 12} font-size="12.5" text-anchor="end" fill="var(--rd-ink)">push of the gas</text>
+      <text x={B.x - 10} y={yb[1] + 12} font-size="12.5" text-anchor="end" fill="var(--rd-ink)">inertia of the charge</text>
+      <g><rect data-k="gbar" x={B.x} y={yb[0]} height="16" fill="var(--rd-hot)" {...attrs(S.gbar)}></rect></g>
+      <g><rect data-k="ibar" x={B.x} y={yb[1]} height="16" fill="var(--rd-blue)" {...attrs(S.ibar)}></rect></g>
+      <text data-k="gval" y={yb[0] + 12.5} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.gval)}>{S.gval.text}</text>
+      <text data-k="ival" y={yb[1] + 12.5} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.ival)}>{S.ival.text}</text>
+      <!-- chart 2: the push against the web burned -->
+      <text x={F.x0 - 26} y="50" font-size="12" fill="var(--rd-ink)">push on the support, kN</text>
+      {[0, 2, 4, 6, 8].map((v) => <g><line x1={F.x0} x2={F.x1} y1={cfFy(v * 1000)} y2={cfFy(v * 1000)} stroke="var(--rd-line)" stroke-width={v ? 0.8 : 1.4}></line><text x={F.x0 - 7} y={cfFy(v * 1000) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text></g>)}
+      {[0, 25, 50, 75, 100].map((v) => <text x={cfFx(v / 100)} y={F.y1 + 17} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>)}
+      <text x={(F.x0 + F.x1) / 2} y={F.y1 + 36} font-size="12" text-anchor="middle" fill="var(--rd-ink)">web burned, %</text>
+      <g clip-path="url(#cf-w3)"><path d={cfTotal} fill="none" stroke="var(--rd-hot)" stroke-width="2.8"></path><path d={cfInertia} fill="none" stroke="var(--rd-blue)" stroke-width="2.2" stroke-dasharray="6 4"></path></g>
+      <circle data-k="fdot" r="4.5" fill="var(--rd-hot)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.fdot)}></circle>
+      <g data-k="flab" {...attrs(S.flab)}>
+        <text class="halo" x={cfFx(0.16)} y={cfFy(cfLoad(0.1).total) - 6} font-size="12" fill="var(--rd-ink)">gas and inertia</text>
+        <text class="halo" x={cfFx(0.05)} y={cfFy(330)} font-size="12" fill="var(--rd-ink)">inertia only</text>
+      </g>
+    </g>
+    <!-- chart 1: the pressures against time -->
+    <g data-k="early2" {...attrs(S.early2)}>
+      <text x={C.x0 - 26} y="50" font-size="12" fill="var(--rd-ink)">pressure, MPa</text>
+      {[0, 2, 4, 6, 8].map((v) => <g><line x1={C.x0} x2={C.x1} y1={cfY(v)} y2={cfY(v)} stroke="var(--rd-line)" stroke-width={v ? 0.8 : 1.4}></line><text x={C.x0 - 7} y={cfY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text></g>)}
+      {[0, 20, 40, 60].map((v) => <text x={cfX(v)} y={C.y1 + 17} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>)}
+      <text x={(C.x0 + C.x1) / 2} y={C.y1 + 36} font-size="12" text-anchor="middle" fill="var(--rd-ink)">time, ms</text>
+      <g clip-path="url(#cf-w1)"><path d={cfPaths.port} fill="none" stroke="var(--rd-hot)" stroke-width="2.8"></path><path d={cfPaths.small} fill="none" stroke="var(--rd-blue)" stroke-width="2.4"></path></g>
+      <g clip-path="url(#cf-w2)"><path d={cfPaths.wide} fill="none" stroke="var(--rd-blue)" stroke-width="2.4" stroke-dasharray="6 4"></path></g>
+      <text class="halo" x={cfX(24)} y={cfY(7) - 7} font-size="12" fill="var(--rd-ink)">bore</text>
+      <g data-k="slab" {...attrs(S.slab)}><text class="halo" x={cfX(30)} y={cfY(2.2)} font-size="12" fill="var(--rd-ink)">gap, tight entry</text></g>
+      <g data-k="wlab" {...attrs(S.wlab)}><text class="halo" x={cfX(22)} y={cfY(5.7)} font-size="12" fill="var(--rd-ink)">gap, wide entry</text></g>
+    </g>
+    <text x="16" y="315" font-size="11.5" fill="var(--rd-muted)">for illustration only · tube with a coated outside surface</text>
+  </svg>
+  <Fragment slot="caption">
+    Computed here for a charge of 120 mm outside diameter, a 44 mm bore and a length of 800 mm, with a gap of 2 mm. The
+    gap fills through its entry with no heat loss. A real gap loses heat to its walls and fills more slowly, so test it.
+    The push uses the pressure drop along a bore of constant area, at a constant chamber pressure of 7 MPa and with a
+    bore 2.2 times the throat area at ignition.
+  </Fragment>
+</Explainer>

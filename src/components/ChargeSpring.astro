@@ -1,0 +1,80 @@
+---
+// Animation: the end spring of a free-standing charge, cold and hot. State: chargespring() in src/lib/ex/chargespring.ts.
+// For illustration only.
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { CHARGESPRING as O, chargespring, csForce, csGrow, csHold, csLine, csLoose, csMotor, csR, csX, csY } from '../lib/ex/chargespring';
+import { attrs } from '../lib/explainer';
+
+const S = chargespring([1, 1, 1, 1]), C = O.chart;
+const n = (v: number) => Math.round(v).toLocaleString('en-GB');
+const steps = [
+  { ms: O.ms[0], html: `<b>Two springs, one preload.</b> Two motors hold the same charge against its aft support. Each spring pushes with ${n(csForce('soft', O.t0))} N at ${O.t0} °C. The upper spring is stiff and short: it is compressed by ${O.stiff.x0} mm. The lower one is soft and long, and it is compressed by ${O.soft.x0} mm.` },
+  { ms: O.ms[1], html: `<b>The charge shrinks more than its case.</b> At −40 °C, a charge of ${O.L} mm is ${Math.abs(csGrow(O.cold)).toFixed(1)} mm shorter against the steel around it. That is more than the stiff spring can follow, so the charge is loose by ${csLoose('stiff', O.cold).toFixed(1)} mm. The soft spring still pushes with ${n(csForce('soft', O.cold))} N.` },
+  { ms: O.ms[2], html: `<b>Loose means impact.</b> Handling, transport and ignition now throw the upper charge against its support, when the propellant is at its most brittle. The lower charge stays on its support up to ${csHold('soft', O.cold).toFixed(1)} g along the axis. Compare this value with your transport loads.` },
+  { ms: O.ms[3], html: `<b>In the heat, the stiff spring pushes hard.</b> At ${O.hot} °C the charge has grown. The stiff spring pushes with ${n(csForce('stiff', O.hot))} N on propellant that is now soft, and the soft spring with ${n(csForce('soft', O.hot))} N. Check the stress under the spring, and check that no spring goes solid.` },
+];
+---
+
+<Explainer name="chargespring" title="Animation · the end spring in the cold and in the heat" steps={steps}>
+  <svg viewBox="0 0 860 322" role="img" aria-labelledby="csp-desc">
+    <desc id="csp-desc">
+      Left: two motors in section. In each, a spring at the head end pushes a tube of propellant onto a support at the aft
+      end. The upper spring is stiff and short, the lower one is soft and long. When the motor cools, the charge gets
+      shorter. The upper spring no longer reaches it, and the charge moves between the spring and the support. The lower
+      spring still holds. When the motor is hot, both springs push harder. Right: the preload of each spring against the
+      temperature.
+    </desc>
+    <defs><clipPath id="csp-w"><rect data-k="wipe" y={C.y0 - 8} height={C.y1 - C.y0 + 12} {...attrs(S.wipe)}></rect></clipPath></defs>
+    <DrawDefs id="csp" />
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)" {...attrs(S.stat)}>{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.rd)}>{S.rd.text}</text>
+
+    {csMotor.map((M, i) => {
+      const cy = O.cy[i];
+      return (
+        <g>
+          <path d={M.chamber} fill="var(--rd-panel2)"></path><path d={M.turnGas} fill="var(--rd-panel2)"></path><path d={M.nozzleGas} fill="var(--rd-panel2)"></path>
+          <path data-k={`c${i}`} fill="var(--rd-propellant)" {...attrs(S[`c${i}`])}></path><path data-k={`h${i}`} fill="url(#csp-cut)" stroke="var(--rd-ink)" stroke-opacity="0.4" stroke-width="0.8" {...attrs(S[`h${i}`])}></path>
+          <path data-k={`s${i}`} fill="none" stroke="var(--rd-ink)" stroke-width={i ? 1.6 : 3} stroke-linejoin="round" {...attrs(S[`s${i}`])}></path>
+          {[-1, 1].map((s) => <rect x={O.sup} y={s < 0 ? cy - csR.in : cy + 18} width="6" height={csR.in - 18} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.7"></rect>)}
+          {[undefined, M.mirror].map((t) => (
+            <g transform={t} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.7" stroke-linejoin="round">
+              <path d={M.insulation} fill="var(--rd-insul)"></path><path d={M.turn} fill="var(--rd-insul)"></path>
+              <g fill="var(--rd-steel)"><path d={M.fwdDome}></path><path d={M.cylinder}></path><path d={M.aftDome}></path><path d={M.housing}></path><path d={M.exitShell}></path></g>
+              <path d={M.entrance} fill="var(--rd-insul)"></path><path d={M.exitLiner} fill="var(--rd-insul)"></path><path d={M.insert} fill="var(--rd-muted)"></path>
+            </g>
+          ))}
+          <!-- the head closure and the seat of the springs -->
+          <rect x="39" y={cy - 14} width="6" height="28" rx="1.5" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.7"></rect>
+          <rect x={O.base - 4} y={cy - 30} width="4" height="60" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.7"></rect>
+          <text x="16" y={cy - 54} font-size="12.5" font-weight="600" fill="var(--rd-ink)">{i ? 'soft, long spring' : 'stiff, short spring'}<tspan font-weight="400" fill="var(--rd-muted)"> · {i ? O.soft.k : O.stiff.k} N/mm</tspan></text>
+          <text data-k={`f${i}`} x="470" y={cy - 54} font-size="12.5" text-anchor="end" {...attrs(S[`f${i}`])}>{S[`f${i}`].text}</text>
+        </g>
+      );
+    })}
+    <g data-k="hit" stroke="var(--rd-accent)" stroke-width="2.4" stroke-linecap="round" {...attrs(S.hit)}>
+      {[-1, 1].map((s) => <path d={`M${O.sup + 10},${O.cy[0] + s * 27} h11 M${O.sup + 9},${O.cy[0] + s * 27 - 7} l8,-5 M${O.sup + 9},${O.cy[0] + s * 27 + 7} l8,5`} fill="none"></path>)}
+    </g>
+
+    <!-- the chart -->
+    <text x={C.x0 - 34} y="50" font-size="12" fill="var(--rd-ink)">preload, kN</text>
+    {[0, 0.8, 1.6, 2.4].map((v) => <g><line x1={C.x0} x2={C.x1} y1={csY(v * 1000)} y2={csY(v * 1000)} stroke="var(--rd-line)" stroke-width={v ? 0.8 : 1.4}></line><text x={C.x0 - 7} y={csY(v * 1000) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v ? v.toFixed(1) : 0}</text></g>)}
+    {[-40, -20, 0, 20, 40, 60].map((v) => <text x={csX(v)} y={C.y1 + 17} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{String(v).replace('-', '−')}</text>)}
+    <text x={(C.x0 + C.x1) / 2} y={C.y1 + 36} font-size="12" text-anchor="middle" fill="var(--rd-ink)">temperature, °C</text>
+    <g clip-path="url(#csp-w)"><path d={csLine('stiff')} fill="none" stroke="var(--rd-hot)" stroke-width="2.8"></path><path d={csLine('soft')} fill="none" stroke="var(--rd-blue)" stroke-width="2.8"></path></g>
+    <g data-k="intro" {...attrs(S.intro)}>
+      <circle data-k="d0" r="4.5" fill="var(--rd-hot)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.d0)}></circle>
+      <circle data-k="d1" r="4.5" fill="var(--rd-blue)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.d1)}></circle>
+    </g>
+    <g data-k="names" font-size="12" fill="var(--rd-ink)" {...attrs(S.names)}>
+      <text class="halo" x={csX(35)} y={csY(1900)} text-anchor="end">stiff spring</text><text class="halo" x={csX(-34)} y={csY(190)}>soft spring</text>
+    </g>
+    <text x="16" y="315" font-size="11.5" fill="var(--rd-muted)">for illustration only · movements drawn larger than they are</text>
+  </svg>
+  <Fragment slot="caption">
+    Computed here for a charge of 120 mm outside diameter, a 44 mm bore and a length of 800 mm in a steel case. The
+    expansion coefficients are 80 and 12.3 µm/m·K. The charge has one temperature all through. The hold value is the
+    preload divided by the weight of the charge.
+  </Fragment>
+</Explainer>

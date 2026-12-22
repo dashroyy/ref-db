@@ -13,8 +13,8 @@ const titleOf = (slug: string) => {
 };
 const TABLER = JSON.parse(readFileSync(fileURLToPath(new URL('../node_modules/@tabler/icons/tabler-nodes-outline.json', import.meta.url)), 'utf8'));
 
-test('80 topics in 9 phases: each phase in one block, in the order of PHASES, and every key unique', () => {
-  assert.equal(ZONE_PLAN.length, 80);
+test('81 topics in 9 phases: each phase in one block, in the order of PHASES, and every key unique', () => {
+  assert.equal(ZONE_PLAN.length, 81);
   assert.equal(PHASES.length, 9);
   const order = ZONE_PLAN.map((z) => z[0]).filter((p, i, a) => i === 0 || a[i - 1] !== p);
   assert.deepEqual(order, PHASES.map((p) => p.k));

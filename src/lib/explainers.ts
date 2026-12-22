@@ -25,6 +25,8 @@ import { secantLoadAt, section, secantStress, type Section } from './handcalc.ts
 import { oRing } from './draw.ts';
 // the newer animations have a file of their own
 import { oneburn } from './ex/oneburn.ts';
+import { cartfire } from './ex/cartfire.ts';
+import { chargespring } from './ex/chargespring.ts';
 import { skirt } from './ex/skirt.ts';
 import { geodesic } from './ex/geodesic.ts';
 import { loop } from './ex/loop.ts';
@@ -15085,4 +15087,4 @@ export function uptake(p: number[]): State {
   return st;
 }
 
-export const STATES = { skirt, geodesic, loop, beach, rank, thermwave, datumdof, dashpot, corner, index, untested, burnback, oneburn, cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish, ringdown, wetpath, chill, sweat, cure, melt, blister, wedge, chatter, tstep, helium, freeze, filmscan, slotport, uptake };
+export const STATES = { cartfire, chargespring, skirt, geodesic, loop, beach, rank, thermwave, datumdof, dashpot, corner, index, untested, burnback, oneburn, cylinder, pcg, hbake, lbb, bolt, oring, galv, mmc, insul, vib, loose, shell, recov, plume, goodman, lift, taylor, modes, cool, proof, net, weld, quench, rain, lag, edge, leak, harden, head, sliver, shift, mkt, lay, grid, allow, overage, guard, hotcold, felicity, port, truess, stand, flaws, torq, girth, rays, share, flap, seat, insert, ptz, pshock, slip, potbox, hip, settle, almen, flimit, crook, scc, hotfit, prying, impact, rolled, curl, wetface, fretting, pins, anod, crev, vent, grind, lobe, ipulse, slock, dish, ringdown, wetpath, chill, sweat, cure, melt, blister, wedge, chatter, tstep, helium, freeze, filmscan, slotport, uptake };

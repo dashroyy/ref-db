@@ -1,0 +1,263 @@
+---
+// Charge architecture in four tabs: what fits in the same case (bonded, potted, free-standing), the gaps and the end
+// spring over the temperature range, the push on the aft support, and the pressure across a free-standing charge while
+// its gap fills. Formulas in src/lib/charge.ts (unit-tested); UI only here.
+const TABS = [{ key: 'fit', name: 'What fits' }, { key: 'gap', name: 'Gaps & spring' }, { key: 'sup', name: 'Aft support' }, { key: 'ign', name: 'Gap at ignition' }];
+---
+
+<div class="calc chcalc" data-chcalc>
+  <div class="calc-head"><span>Charge design</span><span class="head-btns"><button type="button" class="chip" data-copy>Copy results</button><button type="button" class="chip" data-load-example>Load worked example</button></span></div>
+  <div class="hc-tabs" role="tablist" aria-label="Question">
+    {TABS.map((t, i) => <button type="button" role="tab" class="chip" data-tab={t.key} aria-selected={i === 0 ? 'true' : 'false'}>{t.name}</button>)}
+  </div>
+  <div class="calc-body">
+    <form data-form onsubmit="return false">
+      <fieldset data-panel="fit">
+        <legend>The case and the port</legend>
+        <div class="row2">
+          <label>Case inside ⌀ (mm)<input name="D" type="number" min="1" step="any" value="150" /></label>
+          <label>Case inside length (mm)<input name="Lc" type="number" min="1" step="any" value="1000" /></label>
+          <label>Port ⌀ (mm)<input name="port" type="number" min="0" step="any" value="50" /></label>
+          <label>Propellant density (kg/m³)<input name="rho" type="number" min="1" step="any" value="1770" /></label>
+        </div>
+      </fieldset>
+      <fieldset data-panel="fit">
+        <legend>Per side, and at the ends</legend>
+        <div class="row2">
+          <label>Case insulation and liner (mm)<input name="ins" type="number" min="0" step="any" value="2" /></label>
+          <label>Potting layer (mm)<input name="pot" type="number" min="0" step="any" value="1.5" /></label>
+          <label>Free gap (mm)<input name="gapf" type="number" min="0" step="any" value="2" /></label>
+          <label>Inhibitor sleeve, potted or free (mm)<input name="slv" type="number" min="0" step="any" value="2" /></label>
+          <label>End space, bonded or potted (mm)<input name="e0" type="number" min="0" step="any" value="20" /></label>
+          <label>End space with supports (mm)<input name="e1" type="number" min="0" step="any" value="60" /></label>
+        </div>
+      </fieldset>
+      <fieldset data-panel="fit">
+        <legend>For the speed of the vehicle (optional)</legend>
+        <div class="row2">
+          <label>Specific impulse (s)<input name="isp" type="number" min="1" step="any" placeholder="your value" /></label>
+          <label>All mass that stays, with payload (kg)<input name="dry" type="number" min="0" step="any" placeholder="your value" /></label>
+        </div>
+      </fieldset>
+      <fieldset data-panel="gap sup ign" hidden>
+        <legend>The charge</legend>
+        <div class="row2">
+          <label>Outside ⌀ (mm)<input name="od" type="number" min="1" step="any" value="120" /></label>
+          <label>Bore ⌀ (mm)<input name="bore" type="number" min="1" step="any" value="44" /></label>
+          <label>Length (mm)<input name="L" type="number" min="1" step="any" value="800" /></label>
+          <label data-only="gap ign">Radial gap at assembly (mm)<input name="g0" type="number" min="0.01" step="any" value="2" /></label>
+        </div>
+      </fieldset>
+      <fieldset data-panel="gap" hidden>
+        <legend>Temperature and spring</legend>
+        <div class="row2">
+          <label>α of the propellant (µm/m·K)<input name="ap" type="number" step="any" value="80" /></label>
+          <label>α of the case (µm/m·K)<input name="ac" type="number" step="any" value="12.3" /></label>
+          <label>Assembly (°C)<input name="t0" type="number" step="any" value="20" /></label>
+          <label>Coldest (°C)<input name="tc" type="number" step="any" placeholder="programme value" /></label>
+          <label>Hottest (°C)<input name="th" type="number" step="any" placeholder="programme value" /></label>
+          <label>Spring rate, all springs (N/mm)<input name="k" type="number" min="0" step="any" value="150" /></label>
+          <label>Spring compression at assembly (mm)<input name="x0" type="number" min="0" step="any" value="6" /></label>
+          <label>Solid at a compression of (mm)<input name="xs" type="number" min="0" step="any" value="12" /></label>
+        </div>
+      </fieldset>
+      <fieldset data-panel="sup" hidden>
+        <legend>Gas and support</legend>
+        <div class="row2">
+          <label>Head-end pressure (MPa)<input name="ph" type="number" min="0" step="any" value="7" /></label>
+          <label>Port area ÷ throat area<input name="J" type="number" min="1" step="any" value="2.2" /></label>
+          <label>γ of the gas<input name="gam" type="number" min="1.01" step="any" value="1.2" /></label>
+          <label>Acceleration along the axis (g)<input name="ax" type="number" min="0" step="any" placeholder="programme value" /></label>
+          <label>Area that touches the support (mm²)<input name="As" type="number" min="1" step="any" value="3000" /></label>
+        </div>
+      </fieldset>
+      <fieldset data-panel="ign" hidden>
+        <legend>Ignition</legend>
+        <div class="row2">
+          <label>Pressure at the end of the rise (MPa)<input name="pi" type="number" min="0.2" step="any" value="7" /></label>
+          <label>Rise time (ms)<input name="tr" type="number" min="0.1" step="any" value="20" /></label>
+          <label>Open entry to the gap (mm²)<input name="A" type="number" min="0.1" step="any" value="15" /></label>
+          <label>c* of the propellant (m/s)<input name="cs" type="number" min="100" step="any" value="1540" /></label>
+          <label>Largest difference you accept (MPa)<input name="dpa" type="number" min="0" step="any" placeholder="your value" /></label>
+        </div>
+      </fieldset>
+      <p class="hint example-note" data-example-note hidden></p>
+    </form>
+    <div class="ch-out">
+      <dl class="readouts" data-out></dl>
+      <figure class="hc-fig"><svg data-svg role="img" aria-label="Result"></svg><figcaption data-cap></figcaption></figure>
+      <ul class="pv-notes" data-notes></ul>
+    </div>
+  </div>
+  <div class="calc-foot">
+    Screening for a plain tube. What fits: volumes only. Gaps: free linear expansion of a uniform charge. Support: the
+    pressure drop of a constant-area port with gas added along it, on the end face, and the inertia of the charge.
+    Ignition: the port climbs in a straight line, and the gap fills through one entry (discharge coefficient 0.8, γ = 1.2)
+    with no heat loss. Confirm the design with viscoelastic analysis and with firings at the temperature limits.
+  </div>
+</div>
+
+<style is:global>
+  .ch-out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; align-content: start; }
+  .ch-out > * { margin: 0 !important; min-width: 0; }
+  .ch-out svg { width: 100%; height: auto; display: block; font-family: var(--sl-font-mono); }
+</style>
+
+<script>
+  import { boreHoop, closingRise, entryFor, gapFill, liftOffG, loading, relativeGrowth, springPreload, supportLoad } from '../lib/charge';
+  import { rt0 } from '../lib/erosive';
+  import { motorPerformance } from '../lib/massfraction';
+  import { wireWorkedExample } from '../lib/factors';
+
+  type Pt = [number, number];
+  const f = (v: number, d = 1) => (Number.isFinite(v) ? (+v.toFixed(d) + 0 || 0).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') : '—');
+
+  document.querySelectorAll<HTMLElement>('[data-chcalc]').forEach((root) => {
+    const form = root.querySelector<HTMLFormElement>('[data-form]')!;
+    const num = (n: string) => { const v = (form.elements.namedItem(n) as HTMLInputElement).value.trim(); return v === '' ? NaN : +v; };
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const svg = $<SVGSVGElement>('[data-svg]');
+    let mode = 'fit', copy = '';
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
+
+    const show = (rows: { t: string; v: string; s?: string; c?: string }[], cap: string, notes: [string, string][]) => {
+      $('[data-out]').innerHTML = rows.map((r, i) => `<div class="readout ${i ? '' : 'primary'} ${r.c ?? ''}"><dt>${r.t}</dt><dd>${r.v}${r.s ? ` <small>${r.s}</small>` : ''}</dd></div>`).join('');
+      $('[data-cap]').textContent = cap;
+      $('[data-notes]').innerHTML = notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
+      copy = rows.map((r) => `${r.t}: ${r.v}${r.s ? ` (${r.s})` : ''}`).join('\n');
+    };
+    const stop = (msg: string) => { show([], '', [['bad', msg]]); svg.replaceChildren(); svg.setAttribute('viewBox', '0 0 560 8'); };
+
+    /** A line chart: series with a colour, a name at a point, and marks. */
+    function plot(o: { xs: [number, number]; ys: [number, number]; xl: string; yl: string; lines: { p: Pt[]; c: string; dash?: boolean; name?: string; at?: number; dy?: number }[]; dots?: Pt[]; h?: { y: number; t: string } }) {
+      const W = width(), H = 290, L = 50, R = 16, T = 30, B = 44, [x0, x1] = o.xs, [y0, y1] = o.ys;
+      const X = (x: number) => L + ((x - x0) / (x1 - x0)) * (W - L - R), Y = (y: number) => H - B - ((Math.min(Math.max(y, y0), y1) - y0) / (y1 - y0)) * (H - T - B);
+      const step = (r: number, n: number) => { const e = 10 ** Math.floor(Math.log10(r / n)); return [1, 2, 5, 10].map((q) => q * e).find((q) => r / q <= n)!; };
+      const s: string[] = [], sy = step(y1 - y0, 6), sx = step(x1 - x0, W < 420 ? 4 : 8), dp = (q: number) => Math.max(0, -Math.floor(Math.log10(q) + 1e-9));
+      for (let k = Math.ceil(y0 / sy - 1e-9), n = 0; k * sy <= y1 * (1 + 1e-9) && n < 60; k++, n++) s.push(`<line x1="${L}" x2="${W - R}" y1="${Y(k * sy).toFixed(1)}" y2="${Y(k * sy).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 7}" y="${(Y(k * sy) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--rd-muted)">${f(k * sy, dp(sy))}</text>`);
+      for (let k = Math.ceil(x0 / sx - 1e-9), n = 0; k * sx <= x1 * (1 + 1e-9) && n < 60; k++, n++) s.push(`<text x="${X(k * sx).toFixed(1)}" y="${H - B + 18}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${f(k * sx, dp(sx))}</text>`);
+      s.push(`<text x="4" y="15" font-size="12" fill="var(--rd-ink)">${o.yl}</text><text x="${(L + W - R) / 2}" y="${H - 7}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">${o.xl}</text>`);
+      if (o.h && o.h.y < y1) s.push(`<line x1="${L}" x2="${W - R}" y1="${Y(o.h.y).toFixed(1)}" y2="${Y(o.h.y).toFixed(1)}" stroke="var(--rd-warn)" stroke-width="1.8" stroke-dasharray="3 4"/><text class="halo" x="${W - R}" y="${(Y(o.h.y) - 6).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--rd-ink)">${o.h.t}</text>`);
+      for (const l of o.lines) s.push(`<path d="M${l.p.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' L')}" fill="none" stroke="${l.c}" stroke-width="2.4"${l.dash ? ' stroke-dasharray="6 4"' : ''}/>`);
+      for (const l of o.lines) if (l.name) { const q = l.p[Math.round((l.at ?? 0.7) * (l.p.length - 1))]; s.push(`<text class="halo" x="${X(q[0]).toFixed(1)}" y="${(Y(q[1]) + (l.dy ?? -9)).toFixed(1)}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">${l.name}</text>`); }
+      for (const [x, y] of o.dots ?? []) s.push(`<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="2.4"/>`);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s.join('');
+    }
+
+    function fit() {
+      const D = num('D'), L = num('Lc'), port = num('port'), rho = num('rho'), ins = num('ins'), sl = num('slv');
+      const base = { D, L, port, rho, insulation: ins };
+      const K = [
+        { n: 'Bonded', layer: 0, r: loading({ ...base, layer: 0, sleeve: 0, endSpace: num('e0') }) },
+        { n: 'Potted', layer: num('pot'), r: loading({ ...base, layer: num('pot'), sleeve: sl, endSpace: num('e0') }) },
+        { n: 'Free-standing', layer: num('gapf'), r: loading({ ...base, layer: num('gapf'), sleeve: sl, endSpace: num('e1') }) },
+      ];
+      if (K.some((k) => !Number.isFinite(k.r.mass) || !(k.r.web > 0) || !(k.r.len > 0))) return stop('Check the inputs: each charge needs a port that is smaller than its outside diameter, and a length above zero.');
+      const isp = num('isp'), dry = num('dry'), dv = (m: number) => (isp > 0 && dry > 0 ? motorPerformance({ propellant: m, inert: 0, payload: dry, isp }).dv : NaN);
+      const [b, p, c] = K, less = (k: (typeof K)[number]) => (1 - k.r.mass / b.r.mass) * 100;
+      const v0 = dv(b.r.mass);
+      const W = width(), n = W < 330 ? 1 : 3, cw = W / n, ro = Math.min(78, cw / 2 - 16), rowH = 2 * ro + 64, H = rowH * (3 / n), s: string[] = [];
+      K.forEach((k, i) => {
+        const cx = cw * (i % n) + cw / 2, cy = Math.floor(i / n) * rowH + ro + 10, u = ro / (D / 2 + 3), r = (x: number) => (x * u).toFixed(2);
+        const ring = (x: number, col: string) => `<circle cx="${cx}" cy="${cy}" r="${r(x)}" fill="${col}"/>`;
+        s.push(ring(D / 2 + 3, 'var(--rd-steel)'), ring(D / 2, 'var(--rd-insul)'), ring(D / 2 - ins, i === 1 ? 'var(--rd-blue)' : 'var(--rd-panel2)'));
+        if (i) s.push(ring(k.r.od / 2 + sl, 'var(--rd-insul)'));
+        s.push(ring(k.r.od / 2, 'var(--rd-propellant)'), ring(port / 2, 'var(--rd-panel2)'));
+        s.push(`<text x="${cx}" y="${cy + ro + 22}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-ink)">${k.n}</text><text x="${cx}" y="${cy + ro + 40}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">${f(k.r.mass, 2)} kg · ${f(k.r.loading * 100, 1)}%</text>`);
+      });
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s.join('');
+      show([
+        { t: 'Bonded', v: `${f(b.r.mass, 2)} kg`, s: `${f(b.r.loading * 100, 1)}% of the case volume · web ${f(b.r.web, 1)} mm` },
+        { t: 'Potted', v: `${f(p.r.mass, 2)} kg`, s: `${f(less(p), 1)}% less propellant · web ${f(p.r.web, 1)} mm` },
+        { t: 'Free-standing', v: `${f(c.r.mass, 2)} kg`, s: `${f(less(c), 1)}% less propellant · web ${f(c.r.web, 1)} mm` },
+        ...(Number.isFinite(v0) ? [{ t: 'Ideal speed change', v: `${f(v0, 0)} m/s`, s: `bonded · potted ${f(dv(p.r.mass) - v0, 0)} m/s · free-standing ${f(dv(c.r.mass) - v0, 0)} m/s, at the same dry mass` }] : []),
+      ], 'The three charges in the same case, in section and to scale. The figure below each name is the propellant mass and the part of the case volume that it fills.', [
+        ['', `Each millimetre of radius outside the charge costs ${f(((Math.PI * b.r.od * b.r.len * rho * 1e-9) / b.r.mass) * 100, 1)}% of the propellant of the bonded charge.`],
+        ['', 'The same port is used for the three. The thinner web of a potted or free-standing charge also burns for less time.'],
+        ...(Number.isFinite(v0) ? [['warn', 'The dry mass is the same for the three here. A support, a sleeve or thicker insulation adds to it, so enter each case on its own to see the full loss.'] as [string, string]] : []),
+      ]);
+    }
+
+    const body = () => { const a = num('bore') / 2, b = num('od') / 2, L = num('L'), rho = num('rho'); return { a, b, L, ok: a > 0 && b > a && L > 0, mass: Math.PI * (b * b - a * a) * L * rho * 1e-9 }; };
+
+    function gap() {
+      const c = body(), g = { alphaP: num('ap') * 1e-6, alphaC: num('ac') * 1e-6 }, t0 = num('t0'), tc = num('tc'), th = num('th'), g0 = num('g0'), sp = { k: num('k'), x0: num('x0') }, xs = num('xs');
+      if (!c.ok || !Number.isFinite(g.alphaP + g.alphaC + t0 + g0 + sp.k + sp.x0)) return stop('Check the inputs: the bore must be smaller than the outside diameter, and no field of the charge, the expansion or the spring can be blank.');
+      if (!(tc < th)) return stop('Enter the coldest and the hottest temperature of your programme. The coldest must be below the hottest.');
+      const x = (t: number) => sp.x0 + relativeGrowth(g, c.L, t - t0), rad = (t: number) => g0 - relativeGrowth(g, c.b, t - t0), F = (t: number) => springPreload(sp, g, c.L, t - t0);
+      const G = (t: number) => liftOffG(F(t), c.mass), close = t0 + closingRise(g, c.b, g0);
+      const lo = Math.min(tc, t0), hi = Math.max(th, t0), ts = Array.from({ length: 61 }, (_, i) => lo + ((hi - lo) * i) / 60), top = Math.max(...ts.map(F)) * 1.15 || 1;
+      plot({ xs: [lo, hi], ys: [0, top], xl: 'temperature, °C', yl: 'spring preload, N', lines: [{ p: ts.map((t): Pt => [t, F(t)]), c: 'var(--rd-hot)', name: 'preload', at: 0.6 }], dots: [[tc, F(tc)], [th, F(th)]] });
+      show([
+        { t: 'Preload at the cold limit', v: `${f(F(tc), 0)} N`, s: `holds the charge up to ${f(G(tc), 1)} g`, c: F(tc) > 0 ? '' : 'bad' },
+        { t: 'Preload at the hot limit', v: `${f(F(th), 0)} N`, s: `spring at ${f(x(th), 1)} mm of ${f(xs, 1)} mm`, c: x(th) >= xs ? 'bad' : '' },
+        { t: 'Length change against the case', v: `${f(relativeGrowth(g, c.L, tc - t0), 2)} / +${f(relativeGrowth(g, c.L, th - t0), 2)} mm`, s: 'cold / hot' },
+        { t: 'Radial gap', v: `${f(rad(tc), 2)} / ${f(rad(th), 2)} mm`, s: `cold / hot · closes at ${f(close, 0)} °C`, c: rad(th) <= 0 ? 'bad' : '' },
+      ], `Preload of the end spring from ${f(lo, 0)} to ${f(hi, 0)} °C. The circles are the two limits.`, [
+        ...(F(tc) <= 0 ? [['bad', 'At the cold limit the charge has shrunk away from the spring and is loose. It can rattle in transport and hit its support at ignition. Compress the spring more, or use a softer spring with a longer travel.'] as [string, string]] : []),
+        ...(x(th) >= xs ? [['bad', 'At the hot limit the spring is solid, and the charge pushes directly on the closure. Leave travel in the spring.'] as [string, string]] : []),
+        ...(rad(th) <= 0 ? [['bad', 'At the hot limit the charge touches the case. The gap is then closed for the ignition gas too.'] as [string, string]] : []),
+        ['', 'A soft, long spring changes its force less over the temperature range than a stiff, short one.'],
+      ]);
+    }
+
+    function sup() {
+      const c = body(), J = num('J'), p = num('ph'), gam = num('gam'), As = num('As'), ax = num('ax');
+      if (!c.ok || !(J >= 1) || !(p > 0) || !(gam > 1) || !(As > 0)) return stop('Check the inputs: the bore must be smaller than the outside diameter, and the port-to-throat ratio must be 1 or more.');
+      const face = Math.PI * (c.b ** 2 - c.a ** 2), at = (j: number) => supportLoad({ pHead: p, portToThroat: j, gamma: gam, faceArea: face, mass: c.mass, accelG: ax >= 0 ? ax : 0 });
+      const r = at(J), js = Array.from({ length: 81 }, (_, i) => 1.1 + (i / 80) * (Math.max(8, J * 1.3) - 1.1));
+      const top = Math.max(...js.map((j) => at(j).total)) / 1000;
+      plot({ xs: [1, Math.max(8, J * 1.3)], ys: [0, Math.min(top, (r.total / 1000) * 3) * 1.08], xl: 'port area ÷ throat area', yl: 'push on the support, kN', lines: [{ p: js.map((j): Pt => [j, at(j).total / 1000]), c: 'var(--rd-hot)' }, ...(ax > 0 ? [{ p: js.map((j): Pt => [j, r.inertia / 1000]), c: 'var(--rd-blue)', dash: true, name: 'inertia', at: 0.1, dy: -8 }] : [])], dots: [[J, r.total / 1000]] });
+      show([
+        { t: 'Push on the support', v: `${f(r.total / 1000, 2)} kN`, s: ax >= 0 ? `gas ${f(r.gas / 1000, 2)} · inertia ${f(r.inertia / 1000, 2)} kN` : 'gas only: enter the acceleration to add the inertia' },
+        { t: 'Pressure drop along the bore', v: `${f(r.drop, 2)} MPa`, s: `${f((r.drop / p) * 100, 1)}% of the head-end pressure` },
+        { t: 'Stress where it rests', v: `${f(r.total / As, 2)} MPa`, s: `on ${f(As, 0)} mm² · charge ${f(c.mass, 1)} kg` },
+        { t: 'Free area past the support', v: `${f((Math.PI * c.a * c.a) / J, 0)} mm²`, s: 'the throat area: keep the openings of the support well above it' },
+      ], 'The push against the port-to-throat area ratio, with the same pressure. The circle is your design.', [
+        ['', 'The push is largest at ignition, when the bore is smallest. It falls quickly as the bore opens.'],
+        ['', 'Compare the stress with the compressive strength of the propellant at the hottest temperature and at the rate of ignition, and with its creep over the storage life.'],
+        ...(J < 2 ? [['warn', 'With a ratio below about 2, also check erosive burning and the ignition peak.'] as [string, string]] : []),
+      ]);
+    }
+
+    function ign() {
+      const c = body(), g0 = num('g0'), p = num('pi'), tr = num('tr') / 1000, A = num('A'), cs = num('cs'), want = num('dpa');
+      if (!c.ok || !(g0 > 0) || !(p > 0.1) || !(tr > 0) || !(A > 0) || !(cs > 0)) return stop('Check the inputs: every field except the accepted difference needs a value above zero.');
+      const V = Math.PI * ((c.b + g0) ** 2 - c.b ** 2) * c.L, i = { p, tRise: tr, V, cd: 0.8, gamma: 1.2, RT: rt0(cs, 1.2) }, r = gapFill({ ...i, A }), need = entryFor(i, want), full = Math.PI * ((c.b + g0) ** 2 - c.b ** 2);
+      const over = want > 0 && r.peak > want;
+      plot({ xs: [0, tr * 3000], ys: [0, p * 1.12], xl: 'time, ms', yl: 'pressure, MPa', lines: [{ p: r.t.map((t, k): Pt => [t * 1000, r.port[k]]), c: 'var(--rd-hot)', name: 'bore', at: 0.5 }, { p: r.t.map((t, k): Pt => [t * 1000, r.gap[k]]), c: 'var(--rd-blue)', name: 'gap', at: 0.5, dy: 18 }] });
+      show([
+        { t: 'Largest difference', v: `${f(r.peak, 2)} MPa`, s: `at ${f(r.tPeak * 1000, 1)} ms`, c: want > 0 ? (over ? 'bad' : 'ok') : '' },
+        { t: 'Hoop tension at the bore', v: `${f(boreHoop(c.a, c.b, r.peak, 0), 2)} MPa`, s: 'from the difference alone (Lamé)' },
+        { t: 'Entry for your limit', v: Number.isFinite(need) ? `${f(need, need < 10 ? 1 : 0)} mm²` : '—', s: Number.isFinite(need) ? `${f((need / full) * 100, 0)}% of the area of the gap (${f(full, 0)} mm²)` : 'enter the largest difference you accept' },
+        { t: 'Volume of the gap', v: `${f(V / 1e6, 2)} L`, s: `volume ÷ entry area: ${f(V / A / 1000, 1)} m` },
+      ], 'The pressure in the bore and in the gap outside the charge while the motor ignites.', [
+        ...(over ? [['bad', `The difference is above your limit of ${f(want, 2)} MPa. ${need > full ? 'Even the full area of the gap is not enough: use a wider gap, or let gas in at both ends.' : 'Open the entry to the gap, make the gap smaller in volume, or let gas in at both ends.'}`] as [string, string]] : []),
+        ['', 'The ratio of the gap volume to the entry area sets the delay. Half the volume and half the entry give the same difference.'],
+        ['', 'Check the tight limit: the entry is smallest when the charge is hot and at its largest tolerance.'],
+      ]);
+    }
+
+    const run = () => ({ fit, gap, sup, ign })[mode as 'fit']();
+    const tab = (k: string) => {
+      mode = k;
+      root.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === k)));
+      root.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = !p.dataset.panel!.split(' ').includes(k)));
+      root.querySelectorAll<HTMLElement>('[data-only]').forEach((p) => (p.hidden = !p.dataset.only!.split(' ').includes(k)));
+      run();
+    };
+    root.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => tab(b.dataset.tab!)));
+    form.addEventListener('input', run);
+    $('[data-copy]').addEventListener('click', async (ev) => {
+      const b = ev.currentTarget as HTMLButtonElement, t = b.textContent;
+      try { await navigator.clipboard.writeText(copy); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
+      window.setTimeout(() => (b.textContent = t), 1500);
+    });
+    wireWorkedExample({
+      root, onLoad: run, factorFields: ['tc', 'th', 'ax', 'dpa'], note: 'Worked example loaded: −40 to 60 °C, 10 g and a limit of 0.5 MPa, for this example only',
+      values: { D: '150', Lc: '1000', port: '50', rho: '1770', ins: '2', pot: '1.5', gapf: '2', slv: '2', e0: '20', e1: '60', isp: '240', dry: '20', od: '120', bore: '44', L: '800', g0: '2', ap: '80', ac: '12.3', t0: '20', tc: '-40', th: '60', k: '150', x0: '6', xs: '12', ph: '7', J: '2.2', gam: '1.2', ax: '10', As: '3000', pi: '7', tr: '20', A: '15', cs: '1540', dpa: '0.5' },
+    });
+    if ('ResizeObserver' in window) { let w = 0; new ResizeObserver(([en]) => { const nw = Math.round(en.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe($('.ch-out figure')); }
+    tab('fit');
+  });
+</script>

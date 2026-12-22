@@ -1,0 +1,365 @@
+---
+title: Charge design
+description: How the propellant charge is built into a solid motor and held there. Bonded, potted and free-standing charges, their supports, how they work in a firing, and what the choice does to the rocket.
+sidebar:
+  order: 2.5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import ChargeTypesFigure from '../../../components/ChargeTypesFigure.astro';
+import ChargeSpring from '../../../components/ChargeSpring.astro';
+import CartridgeFiring from '../../../components/CartridgeFiring.astro';
+import ChargeCalc from '../../../components/ChargeCalc.astro';
+
+<div class="glance">
+  <div><b>In one line</b>The charge is bonded to its case, potted into it, or stands free on supports. This choice sets the propellant mass, the loads on the charge and the temperature range of the motor.</div>
+  <div><b>Before this</b><a href="../propellant-grain/">Propellant grain</a> · <a href="../bondlines/">Bondlines</a></div>
+</div>
+
+## Why this matters
+
+The shape of the charge sets the thrust curve. The way it is held decides if that shape is still there when the motor
+fires. The two needs pull in opposite directions:
+
+- **Acceleration and gas pressure** need a stiff hold, so that the charge does not move.
+- **Temperature** needs a loose hold. Propellant shrinks and grows several times as much as the case around it.
+
+Each type of charge is a different answer to this conflict.
+
+## Three ways to build it
+
+<ChargeTypesFigure />
+
+- **Case-bonded.** The propellant is cast into the insulated case, over a tool that forms the bore. It cures there and
+  bonds to the liner. The bond holds the charge and also stops its outside from burning. Most large motors are built
+  this way.
+- **Potted (bonded in after cure).** The charge is made apart, and a soft layer fills the ring between the charge and
+  the case. The layer is the bond, the support and a part of the insulation. It takes the changes of size that a rigid
+  joint cannot. Public information on this type comes mostly from patents, so the numbers here are few.
+- **Free-standing (cartridge-loaded).** The charge is cast or extruded apart, gets a coating on the surfaces that must
+  not burn, and slides into the case. Springs, rings and supports hold it. Early rockets and take-off boosters used it
+  widely, and many extruded charges still do.
+
+There are types between these. A charge can come in its own thin canister, which is then bonded into the case. A charge
+can also be bonded at one end only, and slide at the other.
+
+| | Case-bonded | Potted | Free-standing |
+|---|---|---|---|
+| Propellant in the case | Most | Less, by the layer and the coating | Least, by the gap, the coating and the supports |
+| Governing temperature | Cold: strain at the bore and at the ends of the bond | Cold: the stress in the layer and at its ends | Hot: the gap closes. Cold: the spring lets go |
+| Path of the axial load | Shear in the bond, over the full length | Shear in the layer | The aft support or the forward fixing |
+| Case wall in the firing | Covered by propellant until late | Covered by propellant and the layer | In gas from ignition, if the outside burns |
+| Inspection of the charge | In the case | All sides before potting, then in the case | All sides, and again after removal |
+| A bad charge | Can cost the full motor | Can cost the full motor after potting | Can be replaced |
+| Fits best | Large motors, high mass fraction | Small motors, or a charge that cannot be cast in place | Thin webs, short burns, extruded charges, reloadable cases |
+
+## How the charge is held
+
+| Hold | How it works | Watch |
+|---|---|---|
+| Bond over the full length | The liner holds the charge by shear | The ends of the bond: use [flaps and boots](../bondlines/) |
+| Potting layer | A soft elastomer fills the ring | Voids, a layer that is too thin, cure shrinkage, and material that comes loose |
+| Aft trap or grid | A plate or a ring with legs stops the charge. Gas goes through the openings | Hot propellant is soft and can press into the openings. The support must survive the gas |
+| Shoulder at the nozzle | The aft face rests on a narrow ring at the entrance | The stress on the ring, and flow round its edge |
+| Retainer pads | Pads join the outside of the charge to the case at some places | A pad covers propellant, so the burning area changes when it is uncovered |
+| End spring | Coil springs or disc springs press the charge onto its support | Too weak: the charge is loose. Too strong: it cuts into the propellant |
+| Forward fixing | The front face is bonded or bolted to the closure, and the aft end is free | The bond must be as strong as the propellant and must seal |
+| Tapered aft ring | The charge slides in a cone, and stays in contact when it shrinks | The taper must match the length and the diameter of the charge |
+| Rings, foam or ribs along the length | They centre the charge and absorb shock | They must let gas into the gap |
+| Flexible insulation | The insulation is split, and soft members join its two halves | The charge becomes a mass on a spring: check its resonance |
+
+**A forward bond can hold a charge with pressure.** The chamber pressure cannot reach a face that is bonded and sealed.
+The same pressure on the aft face then pushes the charge forward. If this force is more than the inertia, the charge
+needs no aft support. If the bond leaks, the force disappears.
+
+**A support does not carry only at launch.** It also holds the charge in storage, in transport and in a drop. Nothing
+may rub or bump on the propellant. For small motors, a [drop test](../../verify/handling-and-transport/) is usual, and a
+cold charge is the most likely to crack.
+
+## Cold and hot
+
+A bonded charge cannot shrink away from its case, so its bore strains
+([Propellant grain](../propellant-grain/#cool-down-why-the-bore-cracks)). A free-standing charge can, so its bore has
+almost no strain from the cold. The problem moves to the parts that hold it: they must follow the charge.
+
+<ChargeSpring />
+
+- **Give the spring enough travel.** The travel must be more than the change of length between the two temperature limits,
+  with the tolerances added.
+- **Give the gap enough room.** The gap closes from the assembly temperature upward. It must stay open at the hot limit.
+- **Let one end slide.** Fix the charge at one end only, or it is a bonded charge again.
+- **Potting must be soft and thick enough.** A thin layer between two stiff bodies cannot shear or stretch enough. The potting
+  tab of the [silicone and polyurethane](../../materials/silicone-and-pu/) calculator gives the stress in a layer that
+  cannot move.
+
+<Aside type="caution" title="Silicone near a bond">
+  Some patents bond a finished charge with a silicone layer, because silicone stays soft in the cold. Many propellant
+  shops do not permit silicone at all, because traces of it spoil other bonds
+  ([Propellant properties](../propellant/#what-may-touch-it-materials-compatibility)). If the layer is a silicone, it needs its own area, tools and approval.
+</Aside>
+
+## In a firing
+
+All charges see the same gas. The type of the charge decides where the load goes.
+
+<CartridgeFiring />
+
+### Ignition: the pressure must reach all sides
+
+A tube with the same pressure on its bore and on its outside is only compressed. A difference between the two makes hoop
+tension, and the bore sees the most ([formula](#the-pressure-difference-across-a-tube)).
+
+- **Bonded.** The case takes the pressure. It stretches, and the charge must follow it. The bore stretches more than the
+  case does ([Propellant grain](../propellant-grain/#ignition-the-case-stretches-the-bore-stretches-more)).
+- **Potted.** The layer carries the pressure from the charge to the case. Voids in the layer leave the charge with no
+  support at that place.
+- **Free-standing.** The gas in the gap gives the support, and it must get there in time. The gap also changes with
+  temperature: it is wide when the motor is cold, and it can close when the motor is hot. Keep it open at the hot limit.
+
+In a NASA space motor with a gap behind its charge, the calculated difference was 0.19 to 0.32 MPa, about 2 ms after
+ignition. No public source gives a rule for the size of the entry to the gap. Calculate it for your motor, and measure
+the two pressures in a test.
+
+### The push toward the nozzle
+
+Gas gains speed along the bore, so its pressure falls. The front face of a free-standing charge then sees more pressure
+than its aft face. The acceleration of the vehicle adds the inertia of the charge. The aft support carries the sum.
+
+The drop is largest just after ignition, because the port is then at its smallest. The ratio of the port area to the
+throat area sets it. A long bore does not by itself give a large drop.
+
+| Motor | Port area ÷ throat area | Pressure drop along the bore |
+|---|---|---|
+| Shuttle booster, about 1 s after ignition | about 1.15 | 1.14 MPa, about 18% of the head-end pressure |
+| The same type of motor, measured in a static test, at 20 s | larger | about 0.5 MPa |
+| The same test, at about 90 s | larger | near zero |
+
+**A static firing does not show the full load.** On the stand, the charge has no inertia to carry. The early Deacon
+sounding rocket had a loose charge. At 0.4 s the push on it was about 29 kN on the stand and about 42 kN in flight. For
+each kilogram of charge that was left, the flight had a second peak just before burnout. The rocket was then light, and
+its acceleration was highest.
+
+A bonded charge carries the same push as shear in its bond. An external pressure or an axial load can also buckle a
+thin tube. When a wall burns to half its thickness, it keeps only about one eighth of its resistance to an oval
+collapse.
+
+### The gas can move the charge
+
+Propellant is soft, and a soft edge in a fast flow can bend into the flow. A slot across the bore lets gas come in from
+the side. The pressure then falls across the slot, and the edge on the aft side moves toward the axis. This narrows the
+port, the pressure falls more, and the edge moves again.
+
+The first static firing of the upgraded Titan IV booster ended in an explosion in April 1991. Later analyses found a
+large deformation of the propellant at a slot, coupled with the flow. The maker changed the shape of the charge, and five
+motors then passed their tests.
+
+### The end of the burn
+
+A bonded ring stays on the wall until it is gone. A free-standing ring has only its own stiffness, and this almost
+disappears with the web. If it breaks, the pieces have a large burning area, and they can block a part of the throat.
+
+- **Slivers** are the propellant that is left when the web burns through at another place. A detached sliver can go
+  through the nozzle.
+- **The support must last to the end.** It is in hot gas for the full burn, and its load falls while its strength does.
+- **The wall of a free-standing charge** that burns on its outside is in the gas from ignition. Insulate its full length.
+
+### When it goes wrong
+
+| What fails | What follows | Bonded | Potted | Free-standing |
+|---|---|:-:|:-:|:-:|
+| Crack at the bore | More burning surface, and a pressure above the design value | ● | ● | ● |
+| Bond or potting opens | Flame behind the charge, and an early burn on the case | ● | ● | |
+| Coating (inhibitor) lifts or leaks | An extra surface burns | | ● | ● |
+| Aft seal of the gap leaks | Gas flows along the case wall and erodes the coating | | | ● |
+| Support or spring fails | The charge moves, chokes the flow or breaks up | | | ● |
+
+A NASA study of sounding rockets shows several of these at the same time. On 20 July 1963, two of six Nike Apache rockets
+failed at about burnout of the Nike stage. Its charge was a cartridge. A sister motor had a cut in the front of its
+grain, a poor aft seal and loose parts. The final report named unstable combustion as the cause, and the faults of
+assembly and support as contributors.
+
+The study also shows that a spring has two limits. A weak spring lets the charge move, and a strong one can cut into it.
+
+## What it does to the rocket
+
+### Propellant in the same case
+
+The volume inside the insulation is the budget. A gap, a coating, a layer of potting and a support all take a part of
+it. For a round port, the loading comes from the web fraction $W_f$ alone (web ÷ outside radius of the charge):
+
+$$
+V_l = W_f\,(2 - W_f)
+$$
+
+A web fraction of 0.5 gives a loading of 75%, and 0.6 gives 84%. But the web fraction of a bonded charge has a limit,
+because a thick web strains the bore more when it is cold. A free-standing charge does not have this limit from its case.
+Thus it can win back a part of the volume that its gap costs.
+
+One published comparison exists for a small motor of 70 mm diameter. A larger charge, bonded to the case, replaced a
+wrapped free-standing one and filled the empty ring. The total impulse went up by about 12%. No firings in the cold were
+published for it. Use the calculator below for your own case.
+
+### Mass and speed
+
+The propellant mass fraction is the propellant divided by the full mass of the motor. Hardware that holds the charge
+lowers it two times: it adds mass, and it takes the place of propellant. In a NASA space motor with 61 kg of propellant, a
+flexible hold in place of the bond added 2.5 kg.
+
+| Motor | Use | Propellant | Mass fraction |
+|---|---|--:|--:|
+| STAR 48B | Upper stage, titanium case | 2,010 kg | 0.94 |
+| CASTOR 120 | First stage | 48,949 kg | 0.92 |
+| Shuttle booster motor | Reusable steel case | 501,700 kg | 0.88 |
+| Black Brant | Sounding rocket | 1,015 kg | 0.80 |
+| Reloadable motor, 98 mm | Reusable case and liner | 6.4 kg | 0.56 |
+
+The mass fraction is the propellant mass divided by the loaded mass, both from the published data. The size, the case and the reuse differ as well, so the table
+shows a range and does not compare types of charge.
+
+What a kilogram costs depends on the stage. On a last stage, one kilogram of hardware costs one kilogram of payload. On
+a first stage it costs much less. In a 1986 study of the Shuttle booster, 1 kg less hardware gave 0.18 kg more payload,
+and 1 kg more propellant gave 0.08 kg.
+
+### Balance and stiffness
+
+- **The centre of gravity moves with the charge.** A charge that burns from its bore loses mass evenly along its length.
+  An end burner loses it from one end. In a Shuttle booster, the centre of gravity moved 3.7 m aft in the burn, with a
+  small move forward on the way ([Mass properties](../mass-properties/)).
+- **A bonded charge is a part of the structure.** It adds stiffness and damping, and it helps a thin case against
+  buckling. A free-standing charge is a mass that can move inside the case. It has its own frequencies on its supports.
+- **A bonded charge also loads the case.** When it cools, it pulls the wall inward. In a NASA test motor with a wall of
+  0.30 mm, this buckled the case.
+- **Slots and inhibitors can make the gas oscillate.** The oscillation goes into the vehicle as a vibration along its
+  axis ([Combustion instability](../combustion-instability/)).
+
+### Acceleration, tail-off and temperature
+
+- **The burning area at the end of the burn** sets the highest acceleration, because the rocket is then at its lightest.
+  In a NASA study, an end burner cut the peak acceleration of a spacecraft from 5.0 g to 2.7 g with the same impulse.
+- **Slivers make the tail-off longer.** Two boosters side by side then push unevenly. In nine Shuttle flights, the
+  largest difference in thrust was about four times higher in the tail-off than in the steady burn.
+- **The type of charge limits the temperature range.** A bonded charge is limited by cold, and a free-standing one by
+  its gap and its spring. Published ranges follow the mission more than the size: 13 to 29 °C for a large upper stage,
+  4 to 32 °C for the Shuttle booster, and −40 to 40 °C for a small motor made for Mars landings.
+
+### Making it and changing it
+
+A bonded charge is made in its case, so a bad charge can cost the full motor. A charge that is made apart can be examined
+on all sides before it goes in, and it can be replaced. A segmented motor is between the two: a bad segment costs one
+segment, but each joint adds insulation, a seal and a possible leak.
+
+## Calculator
+
+<ChargeCalc />
+
+## The formulas
+
+### The pressure difference across a tube
+
+For a tube with a bore radius $a$ and an outside radius $b$, a pressure difference $\Delta p$ between the bore and the
+gap gives a hoop tension at the bore of:
+
+$$
+\sigma_\theta = \Delta p\,\frac{b^2 + a^2}{b^2 - a^2}
+$$
+
+This is the Lamé result for a thick tube. The pressure that is the same on the two sides only adds compression.
+
+### The change of size against the case
+
+$$
+\Delta L = (\alpha_p - \alpha_c)\,L\,\Delta T
+$$
+
+$\alpha_p$ and $\alpha_c$ are the expansion coefficients of the propellant and of the case. Use the length for the
+spring, and the outside radius for the gap.
+
+### The push on the support
+
+$$
+F = (p_{head} - p_{aft})\,\pi\,(b^2 - a^2) + m\,a_x
+$$
+
+$m$ is the mass of the charge and $a_x$ the acceleration along the axis. The pressure at the aft end comes from the
+ratio of the port area to the throat area ([Erosive burning](../erosive-burning/)).
+
+## Worked example
+
+A free-standing charge of 120 mm outside diameter, with a 44 mm bore and a length of 800 mm, in a steel case. All inputs
+are for this example only. Press **Load worked example** in the calculator to follow each step.
+
+1. **What fits.** In a case of 150 mm by 1,000 mm, a bonded charge holds 25.6 kg and a free-standing one 21.6 kg. The
+   gap, the coating and the supports cost 16% of the propellant.
+2. **The gap.** It is 2.00 mm at 20 °C. It is 2.24 mm at −40 °C and 1.84 mm at 60 °C, so it stays open.
+3. **The spring.** A spring of 150 N/mm, compressed by 6 mm, pushes with 900 N at assembly. At −40 °C it still pushes
+   with 413 N, which holds the charge up to 3.0 g. At 60 °C it pushes with 1,225 N.
+4. **The support.** At ignition the gas pushes with 5.9 kN, and 10 g adds 1.4 kN. On 3,000 mm² of contact, the stress is
+   2.4 MPa. Compare it with the strength of the propellant at the hot limit.
+5. **The entry to the gap.** An entry of 15 mm² leaves 5.8 MPa across the charge, and a hoop tension of 7.6 MPa. To keep
+   the difference below 0.5 MPa, the entry must be at least 284 mm². This is 37% of the area of the gap.
+
+The charge fits and stays held, but the first idea for the centring rings is wrong. They need wide notches.
+
+## How to choose
+
+1. **Start with the web and the size.** A large motor with a thick web is usually bonded. A very thin web, or a cluster of
+   small charges, is usually free-standing.
+2. **Look at the propellant.** A propellant that becomes glassy in the cold cannot take the strain of a bond
+   ([Propellant properties](../propellant/#free-standing-or-bonded-to-the-case)).
+3. **Look at the cold limit and the hot limit.** Calculate the bore strain of the bonded charge, and the spring and the gap
+   of the free-standing one.
+4. **Look at the acceleration.** High acceleration along the axis or to the side favours a bond.
+5. **Count the full mass.** Add the supports, the coating and the extra insulation, and then compare the speed of the
+   rocket.
+6. **Decide how you will inspect it.** Inspection of a finished motor can find an unbond, but it cannot measure how
+   strong the bond is ([Grain flaws](../../make/grain-flaws/)).
+
+## On the drawing
+
+- **The type of charge** and the surfaces that must not burn, with the coating and its thickness.
+- **The gap** with its minimum at the hot limit, and the features that keep it open.
+- **The entry area** of the gap, as a requirement with a tolerance. Do not leave it to the shape of the rings.
+- **The spring:** its rate, its length, and the preload at assembly with its limits.
+- **The support:** its material, its contact area, its openings, and a chamfer on each edge that touches the charge.
+- **The potting:** the material specification, the minimum thickness, the surface preparation, and the limit for voids.
+- **The inspection** of the charge before assembly, and of the bond or the layer after it.
+
+## Where this page stops
+
+<Aside type="caution" title="Screening, not qualification">
+  The calculator uses plain tubes, uniform temperature and elastic material. Propellant is viscoelastic: its strength and
+  stiffness depend on the rate of the load and on the temperature. A real design needs viscoelastic finite element
+  analysis, and firings at the two temperature limits.
+</Aside>
+
+- The gap model has one entry, and no heat loss to the walls. A real gap can also have a flow through it.
+- The support load uses a port of constant area. Slots, steps and traps change the pressure along the bore.
+- The page does not cover propellant formulation, processing or ignition hardware.
+
+## References and further reading
+
+- NASA SP-8073, *Solid Propellant Grain Structural Integrity Analysis* (1973), and NASA SP-8076, *Solid Propellant Grain
+  Design and Internal Ballistics* (1972) (free on NTRS).
+- NASA SP-8025, *Solid Rocket Motor Metal Cases* (1970), and NASA SP-8007 Rev 2, *Buckling of Thin-Walled Circular
+  Cylinders* (2020) (free on NTRS).
+- A. Hisler, *A Nike Failure Study*, NASA Goddard X-721-66-98 (1966), and *Sounding Rocket Reliability Reassessment*,
+  NASA TN D-2222 (1964) (free on NTRS).
+- J. I. Shafer, *Solid-Propellant Motors for High-Incremental-Velocity Low-Acceleration Maneuvers in Space*, JPL TM 33-528
+  (1972) (free on NTRS).
+- W. L. Lambert, E. J. Mastrolia & J. D. McConnell, *Determination of Failure Limits for Sterilizable Solid Rocket Motor*,
+  NASA-CR-143251 (1974), and its companion NASA CR-2478 (free on NTRS).
+- B. A. Laubacher, *Internal Flow Analysis of Large L/D Solid Rocket Motors*, AIAA 2000-3803, and R. A. Ahmad,
+  R. A. Morstadt & A. M. Eaton, *RSRM and ETM03 Internal Flow Simulations and Comparisons*, AIAA 2003-5104 (free on NTRS).
+- Chang, Patel & Yang, "Titan IV Motor Failure and Redesign Analyses", *Journal of Spacecraft and Rockets*
+  32 (1995).
+- Q. Cao & H. Meng, *Study on the Effect of the Gap Between Grain and Case on the Structural Integrity of Solid
+  Propellant*, IAC-24-C4 (2024).
+- J. Fleming et al., "Solventless Extruded Double-Base (EDB) Propellant Charges: A Review", *International Journal of
+  Energetic Materials and Chemical Propulsion* 21 (2022).
+- R. S. Watson, *Flight Investigation of 6.25-Inch-Diameter Deacon Rocket and 10-Inch-Scale Model Rocket*, NACA RM L8H26
+  (1949) (free on NTRS).
+- Patents that show supports: US 2,488,154 (grid), US 2,820,410 (forward bond), US 3,173,253 (sprung forward support),
+  US 3,916,618 (tapered ring), US 4,187,676 (bimetal disc).
+- Atlantic Research Corporation, *Block II Solid Rocket Motor Conceptual Design Study*, NASA-CR-179051 (1986), and
+  W. R. Bailey & D. L. Blackwell, *Space Shuttle Booster Thrust Imbalance Analysis*, NASA TM-86493 (1985) (free on NTRS).
+- Northrop Grumman, *Propulsion Products Catalog* (published masses of the motors in the table).

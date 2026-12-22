@@ -1,0 +1,89 @@
+---
+// Three ways to build the same charge into the same case, in section: bonded, potted and free-standing. Schematic. The
+// motor comes from motorSection (src/lib/draw.ts).
+import DrawDefs from './DrawDefs.astro';
+import { motorSection } from '../lib/draw';
+
+const RO = 44, xF = 66, xA = 300, X0 = 62, X1 = 286, CX = 470, ROW = 148;
+const rows = [
+  { key: 'bonded', name: 'Case-bonded', t: ['Held by a bond over its full length.', 'Governed by cold: the case stops the', 'charge from shrinking.', 'Holds the most propellant.'] },
+  { key: 'potted', name: 'Potted', t: ['Made apart, then held by a soft layer', 'that is cast or injected into the gap.', 'The layer passes pressure and load.', 'It takes some of the case volume.'] },
+  { key: 'free', name: 'Free-standing (cartridge)', t: ['Made apart, held at its ends.', 'Free to shrink, so it is easy on cold.', 'Governed by the gap, the support', 'and the gas on the case wall.'] },
+].map((r, i) => ({ ...r, cy: 74 + i * ROW, M: motorSection({ cy: 74 + i * ROW, xF, xA, ro: RO }) }));
+const rIn = RO - 3 - 2.8; // inside the insulation, along the cylinder
+const R = { bonded: rIn, potted: rIn - 6, free: rIn - 6 } as Record<string, number>;
+const r0 = 13;
+type L = [text: string, x: number, y: number, x2: number, y2: number, a?: 'start' | 'middle' | 'end'];
+const labels: L[] = [
+  ['bond', 176, -58, 176, -rIn - 0.5, 'middle'], ['case', 100, -58, 100, -RO + 1.5, 'middle'], ['insulation', 262, -58, 262, -rIn - 1.4, 'middle'],
+];
+const labels2: L[] = [['potting', 176, -58, 176, -rIn + 3, 'middle'], ['coating', 92, -58, 92, -rIn + 7.4, 'middle']];
+const labels3: L[] = [['spring', 30, -58, 53, -24, 'middle'], ['ring', 92, -58, 92, -rIn + 2, 'middle'], ['gap', 176, -58, 176, -rIn + 3, 'middle'], ['support', 292, -58, 292, -rIn + 3, 'middle']];
+const all = [labels, labels2, labels3];
+---
+
+<figure class="viz charge-types">
+  <p class="viz-title">Three ways to put the same charge into the same case (sections, not to scale)</p>
+  <svg viewBox="0 0 860 440" role="img" aria-labelledby="cty-desc">
+    <desc id="cty-desc">
+      Three motors in section, one above the other, each with its cross-section at the right. Top: the propellant is bonded
+      to the insulation of the case. Middle: a charge that is made apart sits in the case, with a soft layer of potting
+      between the two. Bottom: a charge that is made apart stands in the case with an open gap around it. Two rings centre
+      it, a spring holds it at the head end, and a support carries it at the aft end.
+    </desc>
+    <DrawDefs id="cty" />
+    {rows.map(({ key, name, t, cy, M }, i) => {
+      const ro = R[key], held = key !== 'bonded';
+      return (
+        <g>
+          {i > 0 && <line x1="0" x2="860" y1={cy - RO - 28} y2={cy - RO - 28} stroke="var(--rd-line)"></line>}
+          <clipPath id={`cty-in${i}`}><path d={M.chamber}></path></clipPath>
+          <path d={M.chamber} fill="var(--rd-panel2)"></path><path d={M.turnGas} fill="var(--rd-panel2)"></path><path d={M.nozzleGas} fill="var(--rd-panel2)"></path>
+          <g clip-path={`url(#cty-in${i})`}>
+            {[-1, 1].map((s) => {
+              const y = (a: number, b: number) => (s < 0 ? cy - b : cy + a);
+              return (
+                <g>
+                  {key === 'potted' && <rect x={X0} y={y(ro, rIn)} width={X1 - X0} height={rIn - ro} fill="var(--rd-blue)"></rect>}
+                  <rect x={X0} y={y(r0, ro)} width={X1 - X0} height={ro - r0} fill="var(--rd-propellant)"></rect>
+                  <rect x={X0} y={y(r0, ro)} width={X1 - X0} height={ro - r0} fill="url(#cty-cut)"></rect>
+                  {held && <rect x={X0} y={y(ro - 2.2, ro)} width={X1 - X0} height="2.2" fill="var(--rd-insul)" stroke="var(--rd-ink)" stroke-opacity="0.4" stroke-width="0.5"></rect>}
+                  {key === 'free' && [X0 + 24, X1 - 34].map((x) => <rect x={x} y={y(ro, rIn)} width="12" height={rIn - ro} fill="var(--rd-blue)"></rect>)}
+                  <line x1={X0} x2={X1} y1={cy + s * r0} y2={cy + s * r0} stroke="var(--rd-accent)" stroke-width="2"></line>
+                </g>
+              );
+            })}
+          </g>
+          {key === 'free' && [-1, 1].map((s) => (
+            <g>
+              <path d={`M44,${cy + s * 23} l2.5,-4.5 l3.5,9 l3.5,-9 l3.5,9 l3,-4.5 h2`} fill="none" stroke="var(--rd-ink)" stroke-width="1.6" stroke-linejoin="round"></path>
+              <rect x={X1} y={s < 0 ? cy - rIn : cy + 17} width="6" height={rIn - 17} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.7"></rect>
+            </g>
+          ))}
+          {[undefined, M.mirror].map((m) => (
+            <g transform={m} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.7" stroke-linejoin="round">
+              <path d={M.insulation} fill="var(--rd-insul)"></path><path d={M.turn} fill="var(--rd-insul)"></path>
+              <g fill="var(--rd-steel)"><path d={M.fwdDome}></path><path d={M.cylinder}></path><path d={M.aftDome}></path><path d={M.housing}></path><path d={M.exitShell}></path></g>
+              <path d={M.entrance} fill="var(--rd-insul)"></path><path d={M.exitLiner} fill="var(--rd-insul)"></path><path d={M.insert} fill="var(--rd-muted)"></path>
+            </g>
+          ))}
+          <rect x="35" y={cy - 14} width="6" height="28" rx="1.5" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.7"></rect>
+          <!-- the cross-section -->
+          <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.7">
+            <circle cx={CX} cy={cy} r={RO} fill="var(--rd-steel)"></circle><circle cx={CX} cy={cy} r={RO - 3} fill="var(--rd-insul)"></circle>
+            {held && <circle cx={CX} cy={cy} r={rIn} fill={key === 'potted' ? 'var(--rd-blue)' : 'var(--rd-panel2)'}></circle>}
+            {held && <circle cx={CX} cy={cy} r={ro} fill="var(--rd-insul)"></circle>}
+            <circle cx={CX} cy={cy} r={held ? ro - 2.2 : ro} fill="var(--rd-propellant)"></circle><circle cx={CX} cy={cy} r={held ? ro - 2.2 : ro} fill="url(#cty-cut)"></circle>
+          </g>
+          <circle cx={CX} cy={cy} r={r0} fill="var(--rd-panel2)" stroke="var(--rd-accent)" stroke-width="2"></circle>
+          <g font-size="12" fill="var(--rd-ink)">
+            {all[i].map(([s, x, y, x2, y2, a]) => <g><line x1={x} y1={cy + y + 4} x2={x2} y2={cy + y2} stroke="var(--rd-ink)" stroke-width="0.9"></line><text class="halo" x={x} y={cy + y} text-anchor={a}>{s}</text></g>)}
+            <text x="538" y={cy - 30} font-size="14" font-weight="600">{name}</text>
+            {t.map((s, k) => <text x="538" y={cy - 9 + k * 17} fill="var(--rd-muted)">{s}</text>)}
+          </g>
+        </g>
+      );
+    })}
+  </svg>
+  <figcaption>The bore, the case and the nozzle are the same in the three. The layers outside the charge are drawn thicker than they are.</figcaption>
+</figure>

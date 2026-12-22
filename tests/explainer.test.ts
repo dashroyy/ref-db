@@ -80,6 +80,8 @@ import { SLOTP, slotport, sptAsrm, sptGrow, sptMPa, sptY } from '../src/lib/expl
 import { UPTAKE, uptake, ruArea, ruFall, ruRead, ruUnc, ruDepth, ruFkm, ruAllow, ruTaken, ruMove } from '../src/lib/explainers.ts';
 import { R as lkR } from '../src/lib/leak.ts';
 import { ONEBURN } from '../src/lib/ex/oneburn.ts';
+import { CARTFIRE } from '../src/lib/ex/cartfire.ts';
+import { CHARGESPRING } from '../src/lib/ex/chargespring.ts';
 import { SKIRT } from '../src/lib/ex/skirt.ts';
 import { GEODESIC } from '../src/lib/ex/geodesic.ts';
 import { LOOP } from '../src/lib/ex/loop.ts';
@@ -95,6 +97,8 @@ import { BURNBACK } from '../src/lib/ex/burnback.ts';
 import * as explainersAll from '../src/lib/explainers.ts';
 
 const MS = {
+  cartfire: CARTFIRE.ms,
+  chargespring: CHARGESPRING.ms,
   oneburn: ONEBURN.ms,
   skirt: SKIRT.ms,
   geodesic: GEODESIC.ms,
@@ -201,6 +205,8 @@ const MS = {
   uptake: UPTAKE.ms,
 };
 const FILES = {
+  cartfire: 'CartridgeFiring',
+  chargespring: 'ChargeSpring',
   oneburn: 'OneBurn',
   skirt: 'LoadPathDiagram',
   geodesic: 'WindingFigure',
