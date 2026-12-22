@@ -1,31 +1,10 @@
 {
-  "source": "public/legacy/index.html (sections, compounds, media). Stock sizes and tolerances: src/data/as568.json via src/lib/oringdb.ts.",
-  "classA": [
-    1.78,
-    2.62,
-    3.53,
-    5.33,
-    6.99
-  ],
-  "classB": [
-    1.6,
-    2,
-    2.5,
-    3,
-    3.55,
-    4,
-    5,
-    5.7,
-    6,
-    7,
-    8,
-    10
-  ],
+  "source": "Compound families. Limits and ratings: Parker O-Ring Handbook ORD 5700 (2007), ERIKS O-ring handbook and Marco Rubber data sheets, each value checked in a second source. Sizes and sections: src/lib/oringdb.ts.",
   "compounds": [
     {
       "code": "NBR",
       "name": "Nitrile (Buna-N)",
-      "tMin": -30,
+      "tMin": -34,
       "tMax": 100,
       "hardness": "70 (40–90)",
       "media": {
@@ -36,10 +15,11 @@
         "phos": "no",
         "acid": "lim",
         "ozone": "no",
+        "gox": "no",
         "lox": "no"
       },
       "note": "The default, cheapest and most available. Excellent in mineral oil, fuel and grease.",
-      "watch": "Poor ozone and UV resistance: cracks even in storage. Not for phosphate esters, ketones or hot water."
+      "watch": "Poor ozone and UV resistance: cracks even in storage. Not for phosphate esters, ketones or hot water, except special compounds. 121 °C for a short time only. Low-temperature grades go to −55 °C."
     },
     {
       "code": "HNBR",
@@ -51,14 +31,15 @@
         "oil": "ok",
         "fuel": "ok",
         "water": "ok",
-        "steam": "lim",
+        "steam": "no",
         "phos": "no",
         "acid": "lim",
         "ozone": "ok",
+        "gox": "no",
         "lox": "no"
       },
       "note": "Nitrile with the ozone weakness engineered out and a useful temperature gain. Very good abrasion resistance.",
-      "watch": "Considerably more expensive than NBR. Still not for phosphate esters."
+      "watch": "Considerably more expensive than NBR. Still not for phosphate esters. The makers do not agree on steam: use EPDM."
     },
     {
       "code": "FKM",
@@ -74,16 +55,17 @@
         "phos": "no",
         "acid": "ok",
         "ozone": "ok",
+        "gox": "lim",
         "lox": "no"
       },
       "note": "The aerospace and high-temperature workhorse. Wide chemical range, low gas permeability, excellent compression set hot.",
-      "watch": "Check the COLD end: standard grades stiffen around −20 °C. Not for steam, hot water, ketones, amines or phosphate esters. Low-temperature grades (GLT) exist."
+      "watch": "Check the COLD end. TR-10 is −17 °C for type A, −14 °C for B and −7 °C for F. The low-temperature types are GLT (−30 °C) and GFLT (−24 °C). Makers claim −26 °C for static seals only. Not for ketones, amines or phosphate esters of the Skydrol type. Bisphenol-cured type A is not for steam or hot water. Peroxide-cured GF, GLT and GFLT types are much better there."
     },
     {
       "code": "FFKM",
       "name": "Perfluoroelastomer (Kalrez)",
       "tMin": -15,
-      "tMax": 300,
+      "tMax": 275,
       "hardness": "75 (70–90)",
       "media": {
         "oil": "ok",
@@ -93,10 +75,11 @@
         "phos": "ok",
         "acid": "ok",
         "ozone": "ok",
+        "gox": "lim",
         "lox": "no"
       },
-      "note": "Near-universal chemical resistance with the highest temperature capability of any elastomer.",
-      "watch": "Extraordinarily expensive: often priced per seal. Poor low-temperature flexibility. Specify only where nothing else works."
+      "note": "Near-universal chemical resistance with the highest temperature capability of any elastomer. The hot limit is 220 to 327 °C by grade.",
+      "watch": "Extraordinarily expensive: often priced per seal. General grades have a TR-10 of −2 to −5 °C. Some low-temperature grades exist. Some grades are not for steam. Specify only where nothing else works."
     },
     {
       "code": "EPDM",
@@ -112,28 +95,30 @@
         "phos": "ok",
         "acid": "ok",
         "ozone": "ok",
+        "gox": "lim",
         "lox": "no"
       },
-      "note": "The correct choice for phosphate ester hydraulic fluid (Skydrol), brake fluid, hot water and steam. Excellent weathering.",
+      "note": "The correct choice for phosphate ester hydraulic fluid (Skydrol), brake fluid, hot water and steam. Excellent weathering. The 150 °C limit is for peroxide cure: sulphur-cured grades stop at 121 to 129 °C.",
       "watch": "Completely unsuitable for mineral oils, fuels and greases: it swells and disintegrates. The single most common misapplication in the seal world."
     },
     {
       "code": "VMQ",
       "name": "Silicone",
-      "tMin": -60,
-      "tMax": 230,
+      "tMin": -54,
+      "tMax": 204,
       "hardness": "70 (40–80)",
       "media": {
-        "oil": "lim",
+        "oil": "no",
         "fuel": "no",
         "water": "lim",
         "steam": "no",
         "phos": "lim",
         "acid": "lim",
         "ozone": "ok",
+        "gox": "lim",
         "lox": "no"
       },
-      "note": "Widest temperature range of the common elastomers, physiologically inert, excellent compression set when hot.",
+      "note": "Widest temperature range of the common elastomers, physiologically inert, excellent compression set when hot. Special compounds go to −115 °C or 260 °C.",
       "watch": "Poor tear, abrasion and tensile strength. STATIC DUTY ONLY. Permeable to gases. Silicone contamination can weaken adhesive bonds nearby."
     },
     {
@@ -143,32 +128,34 @@
       "tMax": 175,
       "hardness": "70",
       "media": {
-        "oil": "ok",
-        "fuel": "ok",
+        "oil": "lim",
+        "fuel": "lim",
         "water": "lim",
         "steam": "no",
         "phos": "no",
         "acid": "lim",
         "ozone": "ok",
+        "gox": "lim",
         "lox": "no"
       },
-      "note": "Silicone's cold capability with fuel resistance: a classic aerospace fuel-system seal for cold environments.",
+      "note": "Silicone's cold capability with fuel resistance: a classic aerospace fuel-system seal for cold environments. TR-10 is −59 to −64 °C.",
       "watch": "Weak mechanically like silicone; static duty. Expensive."
     },
     {
       "code": "CR",
       "name": "Neoprene (chloroprene)",
       "tMin": -40,
-      "tMax": 120,
+      "tMax": 121,
       "hardness": "70",
       "media": {
         "oil": "lim",
-        "fuel": "lim",
+        "fuel": "no",
         "water": "ok",
         "steam": "no",
         "phos": "no",
         "acid": "lim",
-        "ozone": "ok",
+        "ozone": "lim",
+        "gox": "no",
         "lox": "no"
       },
       "note": "Good all-rounder with genuine weather and ozone resistance. Common in refrigerants and marine service.",
@@ -177,7 +164,7 @@
     {
       "code": "AU/EU",
       "name": "Polyurethane",
-      "tMin": -30,
+      "tMin": -40,
       "tMax": 80,
       "hardness": "90 (70–95)",
       "media": {
@@ -188,17 +175,18 @@
         "phos": "no",
         "acid": "no",
         "ozone": "ok",
+        "gox": "no",
         "lox": "no"
       },
       "note": "Outstanding extrusion and abrasion resistance: the high-pressure hydraulic choice where an elastomer would extrude.",
-      "watch": "Hydrolyses in hot or humid conditions (polyester grades especially). Narrow temperature range."
+      "watch": "Hydrolyses in hot or humid conditions (polyester grades especially): cold water only, to 50 °C. Narrow temperature range."
     },
     {
       "code": "FEPM",
       "name": "Aflas (TFE/propylene)",
       "tMin": -5,
-      "tMax": 200,
-      "hardness": "75–90",
+      "tMax": 204,
+      "hardness": "80 (75–90)",
       "media": {
         "oil": "ok",
         "fuel": "lim",
@@ -207,10 +195,11 @@
         "phos": "ok",
         "acid": "ok",
         "ozone": "ok",
+        "gox": "no",
         "lox": "no"
       },
       "note": "Resists steam, amines and strong bases where FKM fails. Oilfield and chemical process favourite.",
-      "watch": "Very poor low-temperature flexibility. Limited availability and long lead times."
+      "watch": "Very poor low-temperature flexibility. Some compounds go to 230 °C. Limited availability and long lead times."
     },
     {
       "code": "IIR",
@@ -222,21 +211,22 @@
         "oil": "no",
         "fuel": "no",
         "water": "ok",
-        "steam": "ok",
+        "steam": "lim",
         "phos": "ok",
         "acid": "ok",
-        "ozone": "ok",
+        "ozone": "lim",
+        "gox": "no",
         "lox": "no"
       },
-      "note": "Exceptionally low gas permeability: the vacuum and gas-retention choice.",
+      "note": "Exceptionally low gas permeability: the vacuum and gas-retention choice. Special grades go to −59 °C.",
       "watch": "Not for hydrocarbons. Poor rebound (that's why it damps well)."
     },
     {
       "code": "PTFE-enc",
-      "name": "PTFE-encapsulated (FEP/PFA over core)",
+      "name": "FEP-encapsulated, silicone core",
       "tMin": -60,
-      "tMax": 200,
-      "hardness": "n/a",
+      "tMax": 205,
+      "hardness": "85–90 (hollow core 75–80)",
       "media": {
         "oil": "ok",
         "fuel": "ok",
@@ -245,10 +235,31 @@
         "phos": "ok",
         "acid": "ok",
         "ozone": "ok",
-        "lox": "lim"
+        "gox": "lim",
+        "lox": "no"
       },
-      "note": "A silicone or FKM core inside a seamless fluoropolymer jacket: near-universal chemical resistance with elastomeric recovery.",
-      "watch": "Cannot be stretched much on assembly: needs a split or dismountable groove. Higher squeeze forces; check the gland can generate them. STATIC duty."
+      "note": "A silicone core inside a seamless fluoropolymer jacket: near-universal chemical resistance with elastomeric recovery. A PFA jacket goes to 260 °C.",
+      "watch": "The core sets the cold limit. Cannot be stretched much on assembly: needs a split or dismountable groove. Higher squeeze forces; check the gland can generate them. STATIC duty. In oxygen, a pinhole in the jacket exposes the core."
+    },
+    {
+      "code": "PTFE-enc/FKM",
+      "name": "FEP-encapsulated, FKM core",
+      "tMin": -20,
+      "tMax": 205,
+      "hardness": "90–95",
+      "media": {
+        "oil": "ok",
+        "fuel": "ok",
+        "water": "ok",
+        "steam": "ok",
+        "phos": "ok",
+        "acid": "ok",
+        "ozone": "ok",
+        "gox": "lim",
+        "lox": "no"
+      },
+      "note": "The same jacket on a fluoroelastomer core: less compression set than a silicone core.",
+      "watch": "The core sets the cold limit: −20 °C, not −60 °C. Cannot be stretched much on assembly. STATIC duty. In oxygen, a pinhole in the jacket exposes the core."
     }
   ],
   "media": [
@@ -281,8 +292,12 @@
       "name": "Ozone / UV / weather"
     },
     {
+      "key": "gox",
+      "name": "Oxygen gas"
+    },
+    {
       "key": "lox",
-      "name": "Oxygen / LOX service"
+      "name": "Liquid oxygen"
     }
   ]
 }

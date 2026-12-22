@@ -11,7 +11,7 @@ test('G (BSPP) limits: ISO 228-1', () => {
   near(g.int.D2max, 31.95, 0.0005); // published 31.770–31.950
   near(g.int.D1max, 30.932, 0.002); // published 30.292–30.932
   assert.equal(gLimits('1/4', 'A')!.tpi, 19);
-  assert.equal(sizes('G').length, 18);
+  assert.equal(sizes('G').length, 24); assert.equal(sizes('R').length, 15);
 });
 
 test('R (BSPT): gauge plane and its tolerances, ISO 7-1', () => {

@@ -74,9 +74,9 @@ Thus a stretch of 2% decreases the section by approximately 1%, and it also decr
 ### Nominal is not enough
 
 All of these numbers change across the tolerance band, and the extreme values cause the failures. A 5.33 mm section has
-a tolerance of approximately ±0.13 mm. Alone, this changes the squeeze by approximately ±2.5 percentage points. Add the
+a tolerance of approximately ±0.13 mm. Alone, this changes the squeeze by approximately ±2 percentage points. Add the
 tolerances of the groove, the bore and the piston, and let the parts sit off-centre (the gland is then shallow on one
-side and deep on the other). A nominal squeeze of 19% can then be anywhere from approximately 13% to 25%.
+side and deep on the other). A nominal squeeze of 19% can then be anywhere from approximately 14% to 24%.
 
 Then add the changes that occur after assembly:
 
@@ -94,13 +94,14 @@ Then add the changes that occur after assembly:
 
 ## O-ring sizes and tolerances
 
-Every tool on this site that takes an O-ring reads it from one **O-ring library**, with two standards:
+Every tool on this site that takes an O-ring reads it from one **O-ring library**. The O-ring calculator uses two standards:
 
-- **SAE AS568:** all 369 inch sizes, the same as BS 1806 and the inch series of ISO 3601-1. Each dash number has its
-  inside diameter and its ID tolerance; each series has its section and its section tolerance.
+- **SAE AS568:** all 369 inch sizes. Each dash number has its inside diameter and its ID tolerance; each series has its
+  section and its section tolerance. 349 of the sizes are also in ISO 3601-1. The 20 boss-port sizes (-901 to -932) are
+  only in AS568.
 - **BS 4518:** the 203 UK metric sizes, designated by the ID and the section in tenths of a millimetre (0545-30 is
   54.5 × 3.0 mm). The ID tolerance follows the size range: ±0.15 mm up to 10 mm, ±0.20 to 18, ±0.25 to 30, ±0.30 to
-  50, ±0.40 to 80, ±0.50 to 120, ±0.60 to 180, ±0.80 to 250, ±1.00 to 315, ±1.50 to 400 and ±2.00 to 500 mm.
+  50, ±0.40 to 80, ±0.50 to 120, ±0.60 to 180, ±0.80 to 250, ±1.00 to 300, ±1.50 to 400 and ±2.00 to 500 mm.
 
 | Series | Section | Section tolerance | ID tolerance |
 | --- | --- | --- | --- |
@@ -114,7 +115,13 @@ Every tool on this site that takes an O-ring reads it from one **O-ring library*
 | BS 4518 | 5.7 mm | ±0.12 mm | by size range |
 | BS 4518 | 8.4 mm | ±0.15 mm | by size range |
 
-The two standards do not mix: a 3.0 mm BS 4518 ring needs its own groove, not a 3.53 mm AS568 groove. The O-ring
+The size finder below also has **ISO 3601-1 Series A** (metric aerospace sizes) and **JIS B 2401** (the sizes in Japanese
+machines). [O-ring data](../o-ring-data/) has all of the tables, with the grooves, back-up rings and compounds.
+
+**Name the class when you order to ISO 3601-1.** Class A has the AS568 tolerances. Class B is wider: for a ring of 133 mm
+inside diameter it permits ±1.05 mm, and class A permits ±0.94 mm.
+
+The standards do not mix: a 3.0 mm BS 4518 ring needs its own groove, not a 3.53 mm AS568 groove. The O-ring
 calculator offers both, and its ID list and ID tolerance follow the standard of the section you select.
 
 The ID tolerance steps up with the diameter, not with the section. A large ring can be several millimetres off its
@@ -229,11 +236,12 @@ experienced engineers:
   in mineral oil, which includes the assembly lubricant. Specify the lubricant on the drawing, adjacent to the
   compound.
 - **Standard FKM when cold.** It is very good when hot and in fuels, but standard grades become stiff at approximately
-  −20 °C. Low-temperature grades are available. Specify one by its TR-10.
+  −20 °C. Type GLT has a TR-10 of −30 °C, and type A has −17 °C. Specify the grade by its TR-10.
 - **Silicone in dynamic duty.** It has a wide temperature range, but poor tear strength and abrasion strength. Use it
   for static seals only.
-- **Oxygen service.** Usual elastomers can ignite in oxygen. LOX seals and high-pressure oxygen seals use specially
-  tested materials and controlled cleanliness.
+- **Oxygen service.** Elastomers can ignite in oxygen. A chemical rating of "good" in oxygen gas does not tell you about
+  ignition, and the same compounds are not suitable for liquid oxygen. LOX seals and high-pressure oxygen seals use
+  specially tested materials and controlled cleanliness.
 - **The brittle point is not the limit.** The seal fails at a temperature much higher than the brittle point. Use TR-10
   or resilience data.
 - **Helium goes through every elastomer.** A helium leak test of an O-ring joint also measures permeation through the

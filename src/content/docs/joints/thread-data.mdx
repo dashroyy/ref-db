@@ -1,0 +1,85 @@
+---
+title: Thread & fastener data
+description: Reference tables for power threads, British threads, tapped and clearance holes, wire inserts, ports, pipe threads, bolts, nuts and screw heads, each with its standard, its public source and how it was checked.
+sidebar:
+  order: 0.5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import RefTables from '../../../components/RefTables.astro';
+import { THREAD_TABLES } from '../../../lib/threadtables';
+
+<div class="glance">
+  <div><b>In one line</b>The numbers that you look up when you design a joint, a port or a power screw, in one place that you can search.</div>
+  <div><b>Before this</b><a href="../threads/">Threads</a> · <a href="../bolted-joints/">Bolted joints</a></div>
+  <div><b>Used by</b><a href="../locking-and-retention/">Locking & retention</a> · <a href="../../seals/o-ring-design/">O-ring design</a></div>
+</div>
+
+## Why this matters
+
+A wrong tap drill, a port with the wrong gland depth, or a nut that is weaker than its bolt does not show on a drawing.
+You find it at assembly or in a proof test. These values are in many different standards, and copies of them on the web
+often have errors. Each table here names its standard and its source, and says how the values were checked.
+
+## The tables
+
+Select a table and then search it. The search also tells you which other tables have the same size. For example, a
+search for `M10` finds the bolt, its nut, its clearance hole, its tap drill and its head.
+
+<RefTables title="Threads, holes, ports, bolts and nuts" file="thread-tables.json" list={THREAD_TABLES} example="M10, 1/4-28, -6, 10.9" first="clear" />
+
+The limits of size of each ISO metric, MJ, Unified and UNJ thread, in each class, are in the calculator on the
+[Threads](../threads/#limits-of-size) page.
+
+## Which thread for which job
+
+| Job | Thread | Why |
+| --- | --- | --- |
+| Clamp two parts | ISO metric or Unified, coarse | Strong in soft parts, and easy to start |
+| Clamp with a high fatigue load | MJ or UNJ | A larger root radius on the bolt |
+| Move a load in two directions | Trapezoidal or Acme | Strong flanks that can wear, with low friction |
+| Move or hold a large load in one direction | Buttress | A steep load flank: almost no radial force on the nut |
+| Join a tube to a port | Straight thread with an O-ring (ISO 6149, AS5202) | The ring seals, so the torque does not set the seal |
+| Repair or connect to old UK equipment | BSW, BSF or BA | Only to match a part that is already there |
+
+**A motor closure can also use a buttress or trapezoidal thread.** The load is large and in one direction, and the wall
+is thin. The radial force of a 60° thread opens the case at its end. A steep load flank decreases this force. See
+[Case closures](../../motor/closures/).
+
+## Match the nut to the bolt
+
+A nut of the same class as the bolt is stronger than the bolt. Thus the bolt breaks before the threads strip. The first
+number of the bolt class is the class of the nut: a class 10.9 bolt needs a class 10 nut.
+
+For an M10 bolt of class 10.9, the proof load is 48.1 kN. A class 10 nut for M10 has a proof load of 60.3 kN. A class 8
+nut has 50.5 kN, which is only 5% above the proof load of the bolt, and less than its breaking load of approximately
+60 kN. These values come from the tables above.
+
+## Where this stops
+
+- **The data is from public sources.** Many are older editions, or national standards that are identical to an ISO
+  standard. Use the current standard on a drawing.
+- **One source only.** Some tables could not be checked against a second source. The text below each table says so.
+- **Not in the tables:** ISO 5855-2 limits for MJ nuts, ISO 4032 nut heights, the 2020 stainless classes, AS5202 and
+  SAE J1926-1 port dimensions, and the proof loads of NAS and EN aerospace bolts. No public source that we could read
+  has them.
+- **Tap drills are workshop values.** The material and the tap change the size of the hole. Measure the hole.
+
+## On the drawing
+
+- Write the thread, the pitch and the class: `Tr30x6-7e`, `1/2-10 ACME-2G`, `M12x1.5-6H`.
+- Write the port standard and its edition, because the gland of the small ISO 6149 ports changed.
+- Write the class of the nut as well as the class of the bolt.
+
+## References and further reading
+
+- ISO 261, ISO 965-1 and ISO 965-2 (ISO metric threads); ASME B1.1 and FED-STD-H28 (Unified threads).
+- ISO 2901 to ISO 2904 (trapezoidal threads); ASME B1.5, B1.8 and B1.9 (Acme, stub Acme and buttress threads).
+- ISO 898-1 and ISO 898-2 (steel bolts and nuts); ISO 3506-1 (stainless steel bolts); SAE J429 (inch bolts).
+- ISO 273 (clearance holes); ISO 4014 and ISO 4762 (heads); MS33537 (wire insert holes).
+- ISO 6149-1, MS33649 and AS5202 (ports); ISO 228-1, ISO 7-1 and ASME B1.20.1 (pipe threads).
+
+<Aside type="note">
+  This is reference data from public documents. For flight hardware, take each value from the standard and the edition
+  that your programme specifies.
+</Aside>

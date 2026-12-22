@@ -12,7 +12,7 @@ import ThreadSelect from './ThreadSelect.astro';
       <fieldset>
         <legend>Thread</legend>
         <div class="row2">
-          <label>Thread<ThreadSelect name="th" selected="M10" /></label>
+          <label>Thread<ThreadSelect name="th" selected="M10" all /></label>
           <label>External class<select name="ec" data-ec></select></label>
           <label>Internal class<select name="ic" data-ic></select></label>
           <label>Units<select name="u"><option value="mm">mm</option><option value="in">inch</option></select></label>
@@ -28,9 +28,11 @@ import ThreadSelect from './ThreadSelect.astro';
     </div>
   </div>
   <div class="calc-foot">
-    ISO metric: ISO 965-2 table values (6g, 6h, 4g6g, 6H). MJ: external 4h6h from the same tables with the ISO 5855 root
-    radius (0.15011P to 0.18042P); internal 4H5H computed from ISO 965-1 grades on the MJ profile. Unified and UNJ: ASME
-    B1.1 formulas, length of engagement equal to the diameter. External minor diameters follow from the root radius at
+    ISO metric: ISO 965-2 limits (6g, 6h, 4g6g, 6H); other classes and sizes from the ISO 965-1 tables. A class that the
+    standard leaves blank at a pitch is not in the list. MJ: external 4h6h from the same tables with the ISO 5855 root
+    radius (0.15011P to 0.18042P); internal 4H5H (4H6H to 5 mm) computed from the ISO 965-1 grades on the MJ profile.
+    Unified: ASME B1.1 formulas, for a length of engagement of D (UNC, UNF, and 4, 6 and 8-UN) or 9P (UNEF and the other
+    UN series). UNJ: the internal minor diameter follows MIL-S-8879C. External minor diameters follow from the root radius at
     the pitch-diameter limits. Check the governing standard before release.
   </div>
 </div>
@@ -48,12 +50,14 @@ import ThreadSelect from './ThreadSelect.astro';
   .tl-table td.muted { color: var(--rd-muted); }
   .tl-src { display: inline-block; font: 600 0.78rem var(--sl-font); padding: 0.05rem 0.35rem; border-radius: 3px; border: 1px solid currentColor; margin-left: 0.3rem; }
   .tl-src.table { color: var(--rd-ok); }
+  .tl-src.iso { color: var(--rd-ok); }
   .tl-src.formula { color: var(--rd-blue); }
   .tl-src.computed { color: var(--rd-warn); }
 </style>
 
 <script>
   import { threadSpec, extLimits, intLimits, defaultClasses, stressAreaMin, type ExtLimits, type IntLimits } from '../lib/threaddb';
+  import { engagementN } from '../lib/iso965';
   import { internalShearArea, externalShearArea } from '../lib/threads';
 
   const IN = 25.4;
@@ -133,7 +137,7 @@ import ThreadSelect from './ThreadSelect.astro';
       const tt = { name: s.key, d: s.d, P: s.P, d2: s.d2, d3: s.d3, As: s.As }, mm = { dMin: e.dmin, d2Min: e.d2min, D1Max: i.D1max, D2Max: i.D2max };
       const aI = [internalShearArea(tt, 1), internalShearArea(tt, 1, mm)], aE = [externalShearArea(tt, 1), externalShearArea(tt, 1, mm)];
       const ap = (x: number) => (inch ? (x / IN).toFixed(4) : x.toFixed(2));
-      const src = (x: string) => `<span class="tl-src ${x}">${x === 'table' ? 'standard table' : x === 'formula' ? 'standard formula' : 'computed'}</span>`;
+      const src = (x: string) => `<span class="tl-src ${x}">${x === 'table' ? 'ISO 965-2 table' : x === 'iso' ? 'ISO 965-1 tables' : x === 'formula' ? 'standard formula' : 'computed'}</span>`;
       $('[data-out]').innerHTML = `
         <div class="readout primary"><dt>Stress area</dt><dd>${(s.As * (inch ? 1 / 645.16 : 1)).toFixed(inch ? 4 : 1)} ${inch ? 'in²' : 'mm²'} <small>basic · ${(asMin * (inch ? 1 / 645.16 : 1)).toFixed(inch ? 4 : 1)} at minimum material (${((asMin / s.As - 1) * 100).toFixed(1)}%)</small></dd></div>
         <div class="readout"><dt>Allowance at pitch ⌀</dt><dd>${(allowance * 1000).toFixed(0)} µm <small>${allowance > 0 ? `a coating up to ${(allowance * 250).toFixed(0)} µm thick fits (¼ of the allowance)` : 'no allowance: a plated bolt will not assemble'}</small></dd></div>
@@ -150,7 +154,11 @@ import ThreadSelect from './ThreadSelect.astro';
         </tbody></table><p class="hint" style="margin-top:0.4rem">External ${src(e.source)} · internal ${src(i.source)}</p>`;
       chart(s, e, i);
       const notes: [string, string][] = [];
-      if (i.source === 'computed') notes.push(['warn', s.family === 'MJ' ? 'MJ internal limits are computed from the ISO 965-1 grades on the MJ profile (minor diameter D − 0.974279P). Check them against ISO 5855-2 before release.' : 'UNJ internal minor diameter starts at D − 0.974279P (AS8879); its upper limit is computed. Check it against AS8879.']);
+      const N = s.family === 'M' || s.family === 'MJ' ? engagementN(s.d, s.P) : undefined;
+      if (N) notes.push(['', `These tolerances are for a normal length of engagement: more than ${N[0]} mm and up to ${N[1]} mm for this thread. ISO 965-1 advises a tighter grade for a shorter engagement and a wider grade for a longer one.`]);
+      if (s.family === 'M' && s.choice && s.choice > 1) notes.push(['', `ISO 261 lists this diameter as choice ${s.choice}. Use a choice 1 diameter if you can: taps, gauges and bolts are easier to get.`]);
+      if (s.family === 'UN') notes.push(['', 'A constant-pitch thread. Use UNC or UNF if you can: taps, gauges and bolts are easier to get.']);
+      if (i.source === 'computed') notes.push(['warn', 'MJ internal limits are computed from the ISO 965-1 grades on the MJ profile (minor diameter D − 0.974279P). Check them against ISO 5855-2 before release.']);
       if (s.family === 'MJ' || s.family.startsWith('UNJ')) notes.push(['', 'The controlled root radius (0.15011P to 0.18042P) is mandatory on the external thread. A J bolt goes into a J nut or insert: its larger root does not clear a standard internal minor diameter.']);
       notes.push(['', 'For stress analysis use the minimum-material limits: the stress area, the thread shear areas and the root minor diameter all fall from basic size. For the fit and the coating, use the allowance at the pitch diameter.']);
       $('[data-notes]').innerHTML = notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');

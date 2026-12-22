@@ -1,12 +1,13 @@
 ---
-// O-ring sizes from the O-ring library (src/lib/oringdb.ts, SAE AS568): look a ring up by dash number, section or ID,
+// O-ring sizes from the O-ring library (src/lib/oringdb.ts: AS568, BS 4518, ISO 3601-1 Series A, JIS B 2401): look a ring up by dash number, section or ID,
 // or find the stock rings for a groove diameter; the limits of the chosen ring (ID, section, OD, volume) for a model at
 // the extremes; and the AS568 ID tolerance plotted against the ID. UI only here.
-import { SERIES } from '../lib/oringdb';
+import { SERIES, ORINGS, SECTIONS, METRIC_SECTIONS, ISO_A_SECTIONS, JIS_SECTIONS } from '../lib/oringdb';
+const sections = [['AS568', SECTIONS], ['BS 4518', METRIC_SECTIONS], ['ISO 3601-1 A', ISO_A_SECTIONS], ['JIS B 2401', JIS_SECTIONS]] as const;
 ---
 
 <div class="calc oscalc" data-oscalc>
-  <div class="calc-head"><span>O-ring sizes and limits (AS568, BS 4518)</span><span class="head-btns"><button type="button" class="chip" data-copy>Copy limits</button></span></div>
+  <div class="calc-head"><span>O-ring sizes and limits</span><span class="head-btns"><button type="button" class="chip" data-copy>Copy limits</button></span></div>
   <div class="hc-tabs" role="tablist" aria-label="Tool">
     <button type="button" role="tab" class="chip" data-tab="find" aria-selected="true">Look up</button>
     <button type="button" role="tab" class="chip" data-tab="groove" aria-selected="false">Fit a groove</button>
@@ -16,7 +17,7 @@ import { SERIES } from '../lib/oringdb';
       <fieldset data-panel="find">
         <div class="row2">
           <label>Series<select name="ser"><option value="">All</option>{SERIES.map((s) => <option value={s.key}>{s.name}</option>)}</select></label>
-          <label>Search<input name="q" type="search" placeholder="dash number or ID, e.g. 222 or 37.7" autocomplete="off" /></label>
+          <label>Number or ID<input name="q" type="search" placeholder="222, P22 or 37.7" autocomplete="off" /></label>
         </div>
       </fieldset>
       <fieldset data-panel="groove" hidden>
@@ -24,7 +25,7 @@ import { SERIES } from '../lib/oringdb';
           <label>Arrangement<select name="arr"><option value="piston">Piston: ring stretched onto a groove root</option><option value="rod">Rod: ring at or under the rod</option></select></label>
           <label data-dlab>Groove root ⌀ (mm)<input name="d" type="number" min="1" step="any" value="141.5" /></label>
           <label>Gland depth (mm)<input name="gd" type="number" min="0" step="any" placeholder="optional" /></label>
-          <label>Section (mm)<select name="cs"><option value="1.78">1.78</option><option value="2.62">2.62</option><option value="3.53">3.53</option><option value="5.33" selected>5.33</option><option value="6.99">6.99</option><option value="1.6">1.6 (BS 4518)</option><option value="2.4">2.4 (BS 4518)</option><option value="3">3.0 (BS 4518)</option><option value="5.7">5.7 (BS 4518)</option><option value="8.4">8.4 (BS 4518)</option></select></label>
+          <label>Standard and section<select name="cs">{sections.map(([std, list]) => <optgroup label={std}>{list.map((cs) => <option value={`${std}|${cs}`} selected={std === 'AS568' && cs === 5.33}>{std} · {cs.toFixed(2)} mm</option>)}</optgroup>)}</select></label>
         </div>
         <p class="hint">Piston: stretch 0–8% at nominal size. Rod: the ID 0–5% under the rod. The table gives the stretch at the tolerance limits of the ring. Enter the radial gland depth to add the nominal squeeze of each ring after stretch; the O-ring calculator gives the worst case.</p>
       </fieldset>
@@ -33,15 +34,16 @@ import { SERIES } from '../lib/oringdb';
       <dl class="readouts" data-out></dl>
       <div class="os-scroll" data-table></div>
       <figure class="hc-fig os-fig"><svg data-chart role="img" aria-label="AS568 inside-diameter tolerance against inside diameter"></svg>
-        <figcaption>Inside-diameter tolerance (±) against the inside diameter: AS568 as dots, BS 4518 as squares. The tolerance goes up with the diameter. The section hardly changes it: the rings of the selected section lie in the same band as the others.</figcaption></figure>
+        <figcaption>Inside-diameter tolerance (±) against the inside diameter: AS568 as dots, BS 4518 as squares, and the ISO or JIS section that you select in the accent colour. The tolerance goes up with the diameter. The section hardly changes it: the rings of the selected section lie in the same band as the others.</figcaption></figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
   </div>
   <div class="calc-foot">
-    SAE AS568 sizes: the same as BS 1806 and the inch series of ISO 3601-1. Inside-diameter tolerance for each dash
-    number; section tolerance for each series (±0.08 mm for 1.78 and 2.62, ±0.10 for 3.53, ±0.13 for 5.33, ±0.15 for 6.99).
-    The 900 series is for straight-thread port bosses (AS5202, MS33656). BS 4518 metric sizes: ID tolerance by size range (±0.15 mm up to 10 mm, to ±2.00 mm at 500 mm), section tolerance ±0.08 to ±0.15 mm. Check the ring maker's drawing for special
-    compounds: some shrink differently in moulding.
+    {ORINGS.length.toLocaleString('en-GB')} sizes. SAE AS568: the sizes to -475 are also the size codes of ISO 3601-1:2012, and class A of that standard has
+    the same tolerances. The 900 series is for straight-thread port bosses (AS5202, MS33656) and is only in AS568. BS 4518: UK
+    metric sizes. ISO 3601-1 Series A: metric aerospace sizes. JIS B 2401: the sizes of Japanese machines. The sections of two
+    standards can look equal and have different tolerances, so do not mix them. Check the ring maker's drawing for
+    special compounds: some shrink differently in moulding.
   </div>
 </div>
 
@@ -51,7 +53,7 @@ import { SERIES } from '../lib/oringdb';
   .os-out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
   .os-out > * { margin: 0 !important; min-width: 0; }
   .os-scroll { overflow: auto; max-height: 22rem; border: 1px solid var(--rd-line); border-radius: 6px; }
-  .os-table { width: 100%; border-collapse: collapse; font-size: var(--sl-text-xs); font-family: var(--sl-font-mono); }
+  .os-table { display: table; width: 100%; margin: 0 !important; border-collapse: collapse; font-size: var(--sl-text-xs); font-family: var(--sl-font-mono); }
   .os-table th { position: sticky; top: 0; background: var(--rd-panel); z-index: 1; }
   .os-table th, .os-table td { text-align: right; padding: 0.28rem 0.45rem; border-bottom: 1px solid var(--rd-line); white-space: nowrap; }
   .os-table th:first-child, .os-table td:first-child { text-align: left; }
@@ -64,7 +66,7 @@ import { SERIES } from '../lib/oringdb';
 </style>
 
 <script>
-  import { AS568, BS4518, ORINGS, SERIES, ring, ringsForGroove, ringLimits, type Ring } from '../lib/oringdb';
+  import { AS568, BS4518, ORINGS, SERIES, ring, ringsForGroove, ringLimits, type Ring, type RingStd } from '../lib/oringdb';
   import { stretchedCs, squeezeBands } from '../lib/oring';
 
 
@@ -74,7 +76,8 @@ import { SERIES } from '../lib/oringdb';
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
     let mode = 'find', picked = '-222', copyText = '';
     const seriesOf = (r: Ring) => SERIES.find((s) => s.test(r))!;
-    const title = (r: Ring) => (r.std === 'AS568' ? `AS568${r.dash}` : `BS 4518 ${r.dash}`);
+    const title = (r: Ring) => (r.std === 'AS568' ? `AS568${r.dash}` : r.std === 'ISO 3601-1 A' ? 'ISO 3601-1 Series A' : `${r.std} ${r.dash}`);
+    const size = (r: Ring) => (r.std === 'ISO 3601-1 A' ? r.dash.slice(1).replace('x', ' × ') : r.dash);
 
     function card(r: Ring) {
       const l = ringLimits(r);
@@ -100,9 +103,10 @@ import { SERIES } from '../lib/oringdb';
       text(14, (T + H - B) / 2, 'tolerance on the ID, ±mm', 'var(--rd-ink)', 'middle', `transform="rotate(-90 14 ${(T + H - B) / 2})"`);
       // BS 4518: hollow squares; its ID tolerance steps with the ISO 286 size ranges
       for (const r of BS4518) p.push(`<rect x="${(X(r.id) - 2.5).toFixed(1)}" y="${(Y(r.idTol) - 2.5).toFixed(1)}" width="5" height="5" fill="none" stroke="${same(r) ? 'var(--rd-accent)' : 'var(--rd-muted)'}" stroke-width="1.1"/>`);
+      if (sel && sel.std !== 'AS568' && sel.std !== 'BS 4518') for (const r of ORINGS) if (same(r)) p.push(`<circle cx="${X(r.id).toFixed(1)}" cy="${Y(r.idTol).toFixed(1)}" r="2.6" fill="var(--rd-accent)"/>`);
       for (const r of [...pts].sort((a, b) => +same(a) - +same(b))) p.push(`<circle cx="${X(r.id).toFixed(1)}" cy="${Y(r.idTol).toFixed(1)}" r="${same(r) ? 2.9 : 2.5}" fill="${same(r) ? 'var(--rd-accent)' : 'var(--rd-blue)'}" fill-opacity="${same(r) ? 0.95 : 0.45}"/>`);
       if (sel) { // the points rise to the right, so the ground above and to the left is clear
-        const x = X(sel.id), y = Y(sel.idTol), t = `${sel.dash} ±${sel.idTol.toFixed(2)}`, w = t.length * 7.4, xt = Math.max(L + 6 + w, x - 26), yt = Math.max(T + 12, y - 44);
+        const x = X(sel.id), y = Y(sel.idTol), t = `${size(sel)} ±${sel.idTol.toFixed(2)}`, w = t.length * 7.4, xt = Math.max(L + 6 + w, x - 26), yt = Math.max(T + 12, y - 44);
         p.push(`<line x1="${(xt - 8).toFixed(1)}" y1="${(yt + 5).toFixed(1)}" x2="${(x - 4).toFixed(1)}" y2="${(y - 6.5).toFixed(1)}" stroke="var(--rd-ink)"/><circle cx="${x}" cy="${y}" r="7" fill="none" stroke="var(--rd-ink)" stroke-width="2"/>`);
         text(xt, yt, t, 'var(--rd-ink)', 'end', 'class="halo" font-weight="600"');
       }
@@ -116,10 +120,11 @@ import { SERIES } from '../lib/oringdb';
     }
 
     function runFind() {
-      const ser = val('ser'), q = val('q').trim().replace(/^-/, '');
-      const list = ORINGS.filter((r) => (!ser || seriesOf(r).key === ser) && (!q || r.dash.replace(/^-/, '').startsWith(q) || r.id.toFixed(2).startsWith(q) || Math.abs(r.id - +q) < 1.5));
+      const ser = val('ser'), q = val('q').trim().replace(/^-/, '').toUpperCase();
+      const list = ORINGS.filter((r) => (!ser || seriesOf(r).key === ser) && (!q || r.dash.replace(/^-/, '').startsWith(q) || r.id.toFixed(2).startsWith(q) || Math.abs(r.id - +q) < 1.5))
+        .sort((a, b) => +(b.dash.replace(/^-/, '') === q) - +(a.dash.replace(/^-/, '') === q)); // the exact number first
       if (list.length && !list.some((r) => r.dash === picked)) picked = list[0].dash;
-      $('[data-table]').innerHTML = `<table class="os-table"><thead><tr><th>Size</th><th>ID mm</th><th>± mm</th><th>Section mm</th><th>± mm</th><th>ID in</th><th>Section in</th></tr></thead><tbody>${list.map((r) => `<tr data-dash="${r.dash}" class="${r.dash === picked ? 'sel' : ''}"><td>${r.dash}</td><td>${r.id.toFixed(2)}</td><td>${r.idTol.toFixed(2)}</td><td>${r.cs.toFixed(2)}</td><td>${r.csTol.toFixed(2)}</td><td>${r.idIn.toFixed(3)}</td><td>${r.csIn.toFixed(3)}</td></tr>`).join('') || '<tr><td colspan="7">No ring matches.</td></tr>'}</tbody></table>`;
+      $('[data-table]').innerHTML = `<table class="os-table"><thead><tr><th>Size</th><th>ID mm</th><th>± mm</th><th>Section mm</th><th>± mm</th><th>ID in</th><th>Section in</th></tr></thead><tbody>${list.map((r) => `<tr data-dash="${r.dash}" class="${r.dash === picked ? 'sel' : ''}"><td>${size(r)}</td><td>${r.id.toFixed(2)}</td><td>${r.idTol.toFixed(2)}</td><td>${r.cs.toFixed(2)}</td><td>${r.csTol.toFixed(2)}</td><td>${r.idIn.toFixed(3)}</td><td>${r.csIn.toFixed(3)}</td></tr>`).join('') || '<tr><td colspan="7">No ring matches.</td></tr>'}</tbody></table>`;
       const r = ring(picked);
       if (r) card(r);
       chart(r);
@@ -127,9 +132,9 @@ import { SERIES } from '../lib/oringdb';
     }
 
     function runGroove() {
-      const arr = val('arr') as 'piston' | 'rod', d = +val('d'), cs = +val('cs');
+      const arr = val('arr') as 'piston' | 'rod', d = +val('d'), [std, csText] = val('cs').split('|'), cs = +csText;
       $('[data-dlab]').firstChild!.textContent = arr === 'piston' ? 'Groove root ⌀ (mm)' : 'Rod ⌀ (mm)';
-      const fits = d > 0 ? ringsForGroove(cs, arr, d) : [];
+      const fits = d > 0 ? ringsForGroove(cs, arr, d, std as RingStd) : [];
       if (fits.length && !fits.some((x) => x.r.dash === picked)) picked = (arr === 'piston' ? fits.reduce((b, x) => (Math.abs(x.stretch - 0.03) < Math.abs(b.stretch - 0.03) ? x : b)) : fits[fits.length - 1]).r.dash;
       const pc = (v: number) => `${(v * 100).toFixed(1)}%`;
       // optional gland depth: nominal squeeze of each ring after its stretch thins the section (constant volume)
@@ -139,7 +144,7 @@ import { SERIES } from '../lib/oringdb';
         const lo = (d - (r.id + r.idTol)) / (r.id + r.idTol), hi = (d - (r.id - r.idTol)) / (r.id - r.idTol);
         const cl = (v: number) => (arr === 'piston' ? (v < 0 ? 'bad' : v > 0.05 ? 'bad' : 'ok') : v < 0 ? 'bad' : 'ok');
         const c = stretchedCs(r.cs, stretch), sq = (c - gd) / c;
-        return `<tr data-dash="${r.dash}" class="${r.dash === picked ? 'sel' : ''}"><td>${r.dash}</td><td>${r.id.toFixed(2)}</td><td>${r.idTol.toFixed(2)}</td><td class="${cl(stretch)}">${pc(stretch)}</td><td class="${cl(lo)}">${pc(lo)}</td><td class="${cl(hi)}">${pc(hi)}</td>${sqOn ? `<td class="${sqCl(sq)}">${pc(sq)}</td>` : ''}</tr>`;
+        return `<tr data-dash="${r.dash}" class="${r.dash === picked ? 'sel' : ''}"><td>${size(r)}</td><td>${r.id.toFixed(2)}</td><td>${r.idTol.toFixed(2)}</td><td class="${cl(stretch)}">${pc(stretch)}</td><td class="${cl(lo)}">${pc(lo)}</td><td class="${cl(hi)}">${pc(hi)}</td>${sqOn ? `<td class="${sqCl(sq)}">${pc(sq)}</td>` : ''}</tr>`;
       }).join('')}</tbody></table>` : '<p class="hint" style="padding:0.6rem">No stock ring of this section fits. Change the section or the diameter, or use a non-standard ring.</p>';
       const r = ring(picked);
       if (r && fits.some((x) => x.r.dash === picked)) card(r); else $('[data-out]').innerHTML = '';

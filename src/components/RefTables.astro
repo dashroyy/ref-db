@@ -1,0 +1,131 @@
+---
+// A browser for a set of reference tables: pick a table, search it or all of them, change the units, copy it. The tables come from a
+// static file that the page fetches when it opens (see src/lib/reftables.ts for the shape). UI only here.
+import { groupsOf, type RefTable } from '../lib/reftables';
+
+interface Props { title: string; file: string; list: RefTable[]; example: string; first?: string }
+const { title, file, list, example, first } = Astro.props;
+const groups = groupsOf(list), base = import.meta.env.BASE_URL;
+const rows = list.reduce((a, t) => a + t.rows.length, 0);
+---
+
+<div class="calc reft" data-reft data-src={`${base.replace(/\/$/, '')}/${file}`} data-first={first ?? list[0].key}>
+  <div class="calc-head"><span>{title}</span><span class="head-btns"><span>{list.length} tables · {rows.toLocaleString('en-GB')} rows</span><button type="button" class="chip" data-copy>Copy table</button></span></div>
+  <div class="calc-body">
+    <form data-form onsubmit="return false">
+      <fieldset>
+        <div class="row2">
+          <label>Table<select name="t">{groups.map((g) => <optgroup label={g.name}>{g.tables.map((t) => <option value={t.key}>{t.name}</option>)}</optgroup>)}</select></label>
+          <label>Search this table<input type="search" name="q" placeholder={example} autocomplete="off" /></label>
+          <label>Lengths in<select name="u"><option value="">as in the standard</option><option value="mm">mm</option><option value="in">inch</option></select></label>
+        </div>
+      </fieldset>
+    </form>
+    <div class="reft-out">
+      <p class="reft-name"><b data-name></b> <span data-std></span></p>
+      <p class="reft-else" data-else hidden></p>
+      <div class="reft-wrap" tabindex="0" role="region" aria-label="Reference table" data-table><p class="hint">Loading the tables…</p></div>
+      <p class="hint" data-count role="status"></p>
+      <ul class="pv-notes" data-notes></ul>
+      <p class="hint" data-check></p>
+      <div class="hint" data-srcs></div>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .reft .calc-body { grid-template-columns: minmax(0, 1fr) !important; }
+  .reft .calc-body > * { min-width: 0; }
+  .reft-out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  .reft-out > * { margin: 0 !important; min-width: 0; }
+  .reft-name span { color: var(--rd-muted); }
+  .sl-markdown-content .reft .reft-else button { font: inherit; color: var(--rd-accent); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; min-height: 0; line-height: 1.2; }
+  .sl-markdown-content .reft .reft-else { font-size: var(--sl-text-sm); line-height: 1.5; }
+  .reft-wrap { overflow: auto; max-height: 32rem; border: 1px solid var(--rd-line); border-radius: 4px; }
+  .reft-wrap table { display: table; width: 100%; border-collapse: separate; border-spacing: 0; margin: 0 !important; font-size: var(--sl-text-xs); font-variant-numeric: tabular-nums; }
+  .reft-wrap :is(th, td) { text-align: right; padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--rd-line); vertical-align: top; }
+  .reft-wrap td { white-space: nowrap; }
+  .reft-wrap td.wrap { white-space: normal; min-width: 9rem; }
+  .reft-wrap td.wrap2 { white-space: normal; min-width: 19rem; }
+  .reft-wrap th { position: sticky; top: 0; z-index: 1; background: var(--rd-panel); font-weight: 600; line-height: 1.25; min-width: 4.2rem; vertical-align: bottom; }
+  .reft-wrap th small { display: block; font-weight: 400; color: var(--rd-muted); }
+  .reft-wrap :is(th, td).l { text-align: left; }
+  .reft-wrap :is(th, td):first-child { position: sticky; left: 0; background: var(--rd-panel); }
+  .reft-wrap th:first-child { z-index: 2; }
+  .reft-wrap tbody tr:hover td:nth-child(n) { background: var(--rd-panel2); }
+</style>
+
+<script>
+  import type { RefTable, RefCol, Cell } from '../lib/reftables';
+
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  // "1/2-13 unc" finds "1/2-13 UNC", "m10x1.5" and "m10 × 1.5" find "M10x1.5"
+  const norm = (s: string) => s.toLowerCase().replace(/×/g, 'x').replace(/\s*x\s*/g, 'x').replace(/½/g, '1/2').replace(/¼/g, '1/4').replace(/¾/g, '3/4').trim();
+
+  document.querySelectorAll<HTMLElement>('[data-reft]').forEach((root) => {
+    const form = root.querySelector<HTMLFormElement>('[data-form]')!, $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const field = (n: string) => form.elements.namedItem(n) as HTMLSelectElement & HTMLInputElement;
+    let all: RefTable[] = [], copyText = '';
+
+    const unitOf = (c: RefCol) => (field('u').value && (c.u === 'mm' || c.u === 'in') ? field('u').value : c.u);
+    const show = (v: Cell, c: RefCol) => {
+      if (v === null) return '–';
+      if (typeof v === 'string') return v;
+      const u = unitOf(c), x = u === c.u ? v : u === 'mm' ? v * 25.4 : v / 25.4;
+      const n = u === c.u ? c.n : (c.n ?? 3) + (u === 'mm' ? -1 : 1);
+      return c.u === undefined && c.n === undefined ? String(x) : x.toFixed(Math.max(0, n ?? 0));
+    };
+    // every word of the search must start a word of the row, or be inside its first cell
+    const hit = (r: Cell[], words: string[], whole: boolean) => {
+      const first = norm(String(r[0])), text = ` ${norm(r.filter((v) => v !== null).join(' '))}`;
+      const has = (t: string, w: string) => { for (let k = t.indexOf(w); k >= 0; k = t.indexOf(w, k + 1)) if (!whole || !/\d$/.test(w) || !/^[.]?\d/.test(t.slice(k + w.length))) return true; return false; };
+      return words.every((w) => has(first, w) || has(text, ` ${w}`));
+    };
+    // "M10" finds M10 and not M100; "05" finds 0545-30, because no row has the whole number 05
+    const search = (t: RefTable, words: string[]) => { const x = t.rows.filter((r) => hit(r, words, true)); return x.length ? x : t.rows.filter((r) => hit(r, words, false)); };
+
+    function run() {
+      const t = all.find((x) => x.key === field('t').value);
+      if (!t) return;
+      const words = norm(field('q').value).split(/\s+/).filter(Boolean), rows = words.length ? search(t, words) : t.rows;
+      // a minimum and its maximum show as one column, low value first: "Gland depth min" + "max" is "Gland depth, 1.27 – 1.32"
+      const isPair = (j: number) => /^(min|max)$/.test(t.cols[j + 1]?.l ?? '') && / (min|max)$/.test(t.cols[j].l) && !/ max$/.test(t.cols[j].l) !== (t.cols[j + 1].l === 'min');
+      const cols = t.cols.map((c, j) => ({ c, j, pair: isPair(j) })).filter(({ j }) => !(j && isPair(j - 1)));
+      const cell = (r: Cell[], { c, j, pair }: (typeof cols)[number]) => {
+        if (!pair || (r[j] === null && r[j + 1] === null)) return show(r[j], c);
+        const [a, b] = [r[j], r[j + 1]].map((v, k) => show(v, t.cols[j + k])), [lo, hi] = / max$/.test(c.l) ? [b, a] : [a, b];
+        return lo === hi ? lo : `${lo} – ${hi}`;
+      };
+      const head = (x: (typeof cols)[number]) => (x.pair ? x.c.l.replace(/,? (min|max)$/, '') : x.c.l);
+      const left = cols.map(({ j }) => t.rows.some((r) => typeof r[j] === 'string')), long = cols.map(({ j }) => { const n = Math.max(...t.rows.map((r) => String(r[j] ?? '').length)); return n > 70 ? ' wrap2' : n > 18 ? ' wrap' : ''; });
+      $('[data-name]').textContent = t.name; $('[data-std]').textContent = t.std;
+      $('[data-table]').innerHTML = rows.length
+        ? `<table><thead><tr>${cols.map((x, k) => `<th scope="col" class="${left[k] ? 'l' : ''}">${esc(head(x))}${unitOf(x.c) ? `<small>${unitOf(x.c)}</small>` : ''}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((x, k) => `<td class="${left[k] ? 'l' : ''}${long[k]}">${esc(cell(r, x))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+        : '<p class="hint" style="padding:0.6rem">No row of this table matches the search.</p>';
+      $('[data-count]').textContent = words.length ? `${rows.length} of ${t.rows.length} rows` : `${t.rows.length} rows`;
+      // the same search in the other tables
+      const others = words.length ? all.filter((x) => x !== t).map((x) => ({ x, n: search(x, words).length })).filter((o) => o.n) : [];
+      const el = $('[data-else]'); el.hidden = !others.length;
+      el.innerHTML = others.length ? `Also in: ${others.slice(0, 8).map((o) => `<button type="button" data-go="${o.x.key}">${esc(o.x.name)}</button> (${o.n})`).join(' · ')}${others.length > 8 ? ` · and ${others.length - 8} more` : ''}` : '';
+      $('[data-notes]').innerHTML = (t.notes ?? []).map((n) => `<li>${esc(n)}</li>`).join('');
+      $('[data-check]').textContent = `Check of the data: ${t.check}`;
+      const srcs = t.src.map((s) => (s.u ? `<a href="${esc(s.u)}" rel="noopener">${esc(s.t)}</a>` : esc(s.t))).join(' · ');
+      $('[data-srcs]').innerHTML = t.src.length > 8 ? `<details><summary>${t.src.length} sources</summary>${srcs}</details>` : `Source: ${srcs}`;
+      copyText = [`${t.name}, ${t.std}`, t.cols.map((c) => (unitOf(c) ? `${c.l} (${unitOf(c)})` : c.l)).join('\t'), ...rows.map((r) => r.map((v, j) => (v === null ? '' : show(v, t.cols[j]))).join('\t'))].join('\n');
+    }
+
+    form.addEventListener('input', run);
+    root.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-go]'); if (b) { field('t').value = b.dataset.go!; run(); } });
+    $('[data-copy]').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement, label = btn.textContent;
+      try { await navigator.clipboard.writeText(copyText); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy failed'; }
+      window.setTimeout(() => (btn.textContent = label), 1500);
+    });
+    fetch(root.dataset.src!).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: RefTable[]) => {
+      all = d;
+      const want = new URLSearchParams(location.search).get('table'); // a link can open one table: ?table=iso6149
+      field('t').value = all.some((t) => t.key === want) ? want! : root.dataset.first!;
+      run();
+    }).catch(() => { $('[data-table]').innerHTML = '<p class="hint" style="padding:0.6rem">The tables did not load. Check the connection and load the page again.</p>'; });
+  });
+</script>

@@ -62,3 +62,40 @@ test('UNJ: larger internal minor diameter, controlled external root', () => {
   near(e.rootR[0] / 25.4, 0.15011 * P, 1e-6);
   assert.ok(e.d3min < e.d3max);
 });
+
+test('metric classes outside ISO 965-2 come from the ISO 965-1 tables, and are marked so', () => {
+  const t = threadSpec('M10')!;
+  assert.equal(extLimits(t, '6g')!.source, 'table');
+  const e = extLimits(t, '8g')!, g = intLimits(t, '6G')!;
+  assert.equal(e.source, 'iso'); assert.equal(g.source, 'iso');
+  assert.equal(e.dmax, extLimits(t, '6g')!.dmax);
+  assert.ok(e.d2min < extLimits(t, '6g')!.d2min && g.D2min > intLimits(t, '6H')!.D2min);
+  for (const s of THREAD_DB) { for (const c of s.ext) assert.ok(extLimits(s, c), `${s.key} ${c}`); for (const c of s.int) assert.ok(intLimits(s, c), `${s.key} ${c}`); }
+});
+
+test('classes 1A and 1B of ASME B1.1', () => {
+  const t = threadSpec('1/4-20 UNC')!, a = extLimits(t, '1A')!, b = intLimits(t, '1B')!;
+  near(inch(a.dmax), 0.2489); near(inch(a.dmin), 0.2367); near(inch(a.d2max), 0.2164); near(inch(a.d2min), 0.2108);
+  near(inch(b.D2max), 0.2248); near(inch(b.D1max), 0.2074);
+  assert.ok(!threadSpec('#10-32 UNF')!.ext.includes('1A'));
+});
+
+test('class 3B and UNJ internal minor diameters follow H28/2A and MIL-S-8879C', () => {
+  const D1 = (k: string) => { const i = intLimits(threadSpec(k)!, '3B')!; return [inch(i.D1min), inch(i.D1max)]; };
+  // 3B: the tolerance is at least 0.120P for 12 threads per inch and coarser
+  for (const [k, v] of [['1-8 UNC', 0.8797], ['1 1/8-7 UNC', 0.9875], ['1 1/2-6 UNC', 1.3396], ['1 1/2-12 UNF', 1.4198], ['1/2-13 UNC', 0.4284]] as const) near(D1(k)[1], v, 0.00015);
+  for (const [k, lo, hi] of [['#4-40 UNJC', 0.0877, 0.0942], ['#6-32 UNJC', 0.1076, 0.1157], ['5/8-11 UNJC', 0.5365, 0.5474], ['1-8 UNJC', 0.8783, 0.8933], ['7/8-14 UNJF', 0.8055, 0.8152], ['1-12 UNJF', 0.9189, 0.9289]] as const) {
+    near(D1(k)[0], lo, 0.00011); near(D1(k)[1], hi, 0.00015);
+  }
+});
+
+test('extra fine and constant-pitch series: length of engagement 9P', () => {
+  const a = extLimits(threadSpec('1/2-28 UNEF')!, '2A')!, b = intLimits(threadSpec('1/2-28 UNEF')!, '2B')!;
+  near(inch(a.dmax), 0.4989); near(inch(b.D1max), 0.47, 0.0006);
+  assert.ok(threadSpec('3-16 UN')!.rare && !threadSpec('M10')!.rare && !threadSpec('M64')!.rare);
+  assert.ok(!threadSpec('1/2-28 UNEF')!.ext.includes('1A'));
+});
+
+test('MJ to 5 mm has the internal class 4H6H', () => {
+  for (const [k, hi] of [['MJ3x0.5', 2.653], ['MJ4x0.7', 3.498], ['MJ5x0.8', 4.421]] as const) near(intLimits(threadSpec(k)!, '4H6H')!.D1max, hi);
+});

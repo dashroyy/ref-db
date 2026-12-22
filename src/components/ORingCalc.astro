@@ -355,7 +355,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       const tOk = i.tMin >= cmp.tMin && i.tMax <= cmp.tMax;
       checks.push(['Temperature', tOk ? 'ok' : 'bad', `${cmp.code} is usually good for ${cmp.tMin} to ${cmp.tMax} °C; the service is ${i.tMin} to ${i.tMax} °C.`]);
       const m = cmp.media[med];
-      checks.push(['Medium', m === 'ok' ? 'ok' : m === 'lim' ? 'warn' : 'bad', `${cmp.code} in ${data.media.find((x: any) => x.key === med).name.toLowerCase()}: ${m === 'ok' ? 'usually compatible' : m === 'lim' ? 'limited: check the grade' : 'not compatible'}.`]);
+      checks.push(['Medium', m === 'ok' ? 'ok' : m === 'lim' ? 'warn' : 'bad', `${cmp.code} in ${data.media.find((x: any) => x.key === med).name.toLowerCase()}: ${m === 'ok' ? 'usually compatible' : m === 'lim' ? 'limited: check the grade' : 'not compatible'}.${med === 'gox' || med === 'lox' ? ' A rating is not an ignition approval: the exact seal must pass an ignition test in oxygen.' : ''}`]);
       if (i.opening > 0 && i.tMin < cmp.tMin + 15) checks.push(['Cold recovery', 'bad', 'The joint opens under pressure while the ring is within 15 °C of its low-temperature limit. A cold ring recovers slowly and may not follow the gap: the Challenger failure mechanism. Check recovery at temperature (TR-10), keep the ring warm, or design the joint not to open.']);
       last = { i, g, checks, cmp, med };
 

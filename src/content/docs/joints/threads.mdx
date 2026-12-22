@@ -18,7 +18,7 @@ import Adv from '../../../components/Adv.astro';
 <div class="glance">
   <div><b>In one line</b>Engage sufficient thread so that the bolt breaks before the threads strip: the height of a nut in steel, approximately 1.5–2 d in aluminium, or an insert.</div>
   <div><b>Before this</b><a href="../bolted-joints/">Bolted joints</a></div>
-  <div><b>Used by</b><a href="../locking-and-retention/">Locking & retention</a> · <a href="../../materials/coatings/">Coatings</a></div>
+  <div><b>Used by</b><a href="../locking-and-retention/">Locking & retention</a> · <a href="../../materials/coatings/">Coatings</a> · <a href="../thread-data/">Thread & fastener data</a></div>
 </div>
 
 ## Why this matters
@@ -75,17 +75,20 @@ $4c$. Thus a plated thread made to "h", with no allowance, does not go into its 
 
 ## Limits of size
 
-Every tool on this site that takes a thread reads it from one **thread library**: 54 ISO metric coarse and fine sizes
-(M1.6 to M60), 18 MJ sizes, and UNC, UNF, UNJC and UNJF from #0 to 1½ in. Each thread carries the limits of its
-classes:
+Every tool on this site that takes a thread reads it from one **thread library**. It holds 213 ISO metric sizes (M1 to
+M100), 18 MJ sizes, and the UNC, UNF, UNEF, UN, UNJC and UNJF series. The calculator below lists all of them. The other
+tools list the common sizes. Each thread carries the limits of its classes:
 
-- **ISO metric:** the ISO 965-2 table values for 6g, 6h, 4g6g and 6H. These are table values, not the ISO 965-1
-  formulas: for some sizes (M36 × 4, for example) the two differ by one tolerance step.
+- **ISO metric:** the ISO 965-2 limits for 6g, 6h, 4g6g and 6H, and the ISO 965-1 tables for the other classes and
+  sizes. The standard also gives formulas, but it says that the table value applies. For some sizes, such as M36 × 4, the
+  two differ by one tolerance step.
 - **MJ (ISO 5855):** external 4h6h from the same tables, with the controlled root radius of 0.15011P to 0.18042P.
-  Internal 4H5H is computed from the ISO 965-1 grades on the MJ profile, whose minor diameter starts at D − 0.974279P:
-  check it against ISO 5855-2.
-- **Unified and UNJ:** the ASME B1.1 formulas for 2A/2B and 3A/3B, with the length of engagement equal to the
-  diameter, tested against the published limits.
+  Internal 4H5H (4H6H to 5 mm) is computed from the ISO 965-1 grades on the MJ profile, whose minor diameter starts at
+  D − 0.974279P. Check it against ISO 5855-2.
+- **Unified:** the ASME B1.1 formulas for 1A/1B, 2A/2B and 3A/3B, tested against the published limits.
+- **UNJ:** the same formulas for 3A and 3B, with the internal minor diameter of MIL-S-8879C.
+
+Other thread systems, holes, ports and bolt data are on the [Thread & fastener data](../thread-data/) page.
 
 **Which limit for which job?** For strength, use the **minimum-material** limits: the smallest pitch and minor
 diameters of the bolt and the largest of the nut. The stress area, the shear areas of both sets of threads and the root
@@ -114,8 +117,9 @@ programme meets most:
 - **Taper threads wedge.** Tightening a taper thread into a boss puts the boss in hoop tension. Thin aluminium bosses
   split. On flight hardware, prefer a straight-thread port that seals on an O-ring (AS5202 or ISO 6149 with an AS568
   900-series or metric ring).
-- **Do not mix the forms.** G does not seal in Rc. BSPT (55°) and NPT (60°) have different profiles, and different
-  pitches above ¼ in.
+- **Do not mix the forms.** G does not seal in Rc. BSPT (55°) and NPT (60°) have different profiles. Their
+  pitches also differ, except at ½ and ¾ in, where both have 14 threads per inch. A mixed joint can feel correct at
+  these two sizes, but it leaks.
 
 <PipeThreadCalc />
 
@@ -243,8 +247,8 @@ The four M6 class 10.9 screws that hold the electronics unit on the aft skirt (f
    breaks first in a shorter hole. You must also check the rating of the insert.
 5. **In service:** the 9.5 kN preload loads the 9 mm tapped threads to approximately a third of their strength.
 
-In a steel nut, equal strength occurs at only 2.9 mm. This is why a standard nut (4.8 mm for M6) never strips before
-the bolt breaks.
+In a steel nut, equal strength occurs at only 2.9 mm. This is why a standard nut (4.9 mm minimum for M6) does not strip
+before the bolt breaks.
 
 **At the tolerance limits.** Now set the classes to 6g and 6H. The screw's minimum pitch diameter is 5.212 mm and
 the tapped hole's maximum is 5.500 mm. In the 9 mm hole the bracket threads now strip at 20.4 kN: the ratio falls

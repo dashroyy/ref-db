@@ -34,10 +34,11 @@ test('limits for a model at the extremes, and rings that fit a groove', () => {
 test('BS 4518 metric sizes: ID tolerance by size range, section tolerance by section', async () => {
   const { BS4518, ringsFor: rf, ring: rg, idTolFor: tol, bs4518IdTol } = await import('../src/lib/oringdb.ts');
   assert.equal(BS4518.length, 203);
+  for (const x of BS4518) assert.equal(x.idTol, bs4518IdTol(x.id), x.dash);
   assert.deepEqual([1.6, 2.4, 3.0, 5.7, 8.4].map((cs) => rf(cs).length), [24, 43, 58, 59, 19]);
   const r = rg('0545-30')!;
   assert.deepEqual([r.id, r.idTol, r.cs, r.csTol, r.std], [54.5, 0.4, 3, 0.1, 'BS 4518']);
-  const pairs: [number, number][] = [[3.1, 0.15], [10.1, 0.2], [19.5, 0.25], [44.3, 0.3], [54.5, 0.4], [99.5, 0.5], [149.1, 0.6], [209.3, 0.8], [289.3, 1.0], [359.3, 1.5], [459.3, 2.0]];
+  const pairs: [number, number][] = [[3.1, 0.15], [10.1, 0.2], [19.5, 0.25], [44.3, 0.3], [54.5, 0.4], [99.5, 0.5], [149.1, 0.6], [209.3, 0.8], [299.3, 1.0], [309.3, 1.5], [359.3, 1.5], [459.3, 2.0]];
   for (const [id, t] of pairs) assert.equal(bs4518IdTol(id), t, String(id));
   assert.equal(rg('2493-57')!.csTol, 0.12);
   assert.equal(tol(53, 3.0), 0.4, 'a non-stock metric ID takes the BS 4518 range value');
@@ -52,4 +53,23 @@ test('AS568-102 ID tolerance is ±0.005 in, like the rest of the small 2.62 mm s
   // only -001 to -003 carry ±0.004 in
   for (const d of ['-001', '-002', '-003']) assert.equal(ring(d)!.idTolIn, 0.004, d);
   for (const r2 of ringsFor(2.62).slice(0, 10)) assert.ok(r2.idTolIn >= 0.005, r2.dash);
+});
+
+test('AS568 sizes that were wrong before December 2026', () => {
+  const rows: [string, number, number][] = [['-007', 0.145, 3.68], ['-011', 0.301, 7.65], ['-017', 0.676, 17.17], ['-032', 1.864, 47.35], ['-034', 2.114, 53.7], ['-040', 2.864, 72.75], ['-281', 14.984, 380.59], ['-449', 9.975, 253.37]];
+  for (const [d, i, m] of rows) assert.deepEqual([ring(d)!.idIn, ring(d)!.id], [i, m], d);
+  assert.equal(ring('-134')!.idTol, 0.38);
+  for (const r of AS568) assert.ok(Math.abs(r.idIn * 25.4 - r.id) <= 0.011, r.dash); // the mm value follows from the inch value
+});
+
+test('ISO 3601-1 Series A and JIS B 2401 sizes are in the finder and stay out of the calculators', async () => {
+  const { ISO_A, JIS, ORINGS, SERIES, ringsFor: rf, ringAt: at } = await import('../src/lib/oringdb.ts');
+  assert.deepEqual([ISO_A.length, JIS.length, ORINGS.length], [360, 290, 1222]);
+  assert.equal(new Set(ORINGS.map((r) => r.dash)).size, ORINGS.length, 'each designation is unique');
+  for (const r of ORINGS) assert.equal(SERIES.filter((s) => s.test(r)).length, 1, r.dash);
+  const p22 = ring('P22')!, a = ring('A46.2x2.65')!;
+  assert.deepEqual([p22.id, p22.cs, p22.csTol], [21.8, 2.4, 0.09]);
+  assert.deepEqual([a.id, a.idTol, a.csTol], [46.2, 0.37, 0.09]);
+  assert.equal(at(2.4, 21.8), undefined, 'a calculator at 2.4 mm sees only BS 4518');
+  assert.ok(rf(2.4, 'JIS B 2401').length > 10 && rf(5.7).every((r) => r.std === 'BS 4518'));
 });

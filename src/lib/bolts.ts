@@ -16,13 +16,23 @@ export function metricThread(name: string, d: number, P: number): Thread {
 /** Every thread of the thread library (src/lib/threaddb.ts): metric coarse and fine, MJ, UNC, UNF, UNJC, UNJF. */
 export const THREADS: Thread[] = THREAD_DB.map((t) => ({ name: t.key, label: t.label, family: t.family, d: t.d, P: t.P, d2: t.d2, d3: t.d3, As: t.As }));
 
-/** Bolt property classes and stainless grades: minimum yield (or 0.2% proof) and tensile strength, MPa (ISO 898-1, ISO 3506). */
+/** Bolt property classes and grades: minimum yield (or 0.2% proof) and tensile strength, MPa. ISO 898-1:1999, ISO 3506-1:1997
+ *  and, for the inch grades, SAE J429 and ASTM values from a fastener supplier's table (src/data/threadref.json has more). */
 export const GRADES = [
+  { key: '4.6', name: 'Class 4.6', Rp: 240, Rm: 400 },
+  { key: '5.8', name: 'Class 5.8', Rp: 420, Rm: 520 },
   { key: '8.8', name: 'Class 8.8 (d ≤ 16)', Rp: 640, Rm: 800 },
+  { key: '8.8L', name: 'Class 8.8 (d > 16)', Rp: 660, Rm: 830 },
+  { key: '9.8', name: 'Class 9.8 (d ≤ 16)', Rp: 720, Rm: 900 },
   { key: '10.9', name: 'Class 10.9', Rp: 940, Rm: 1040 },
   { key: '12.9', name: 'Class 12.9', Rp: 1100, Rm: 1220 },
-  { key: 'A4-70', name: 'Stainless A2-70 or A4-70', Rp: 450, Rm: 700 },
-  { key: 'A4-80', name: 'Stainless A2-80 or A4-80', Rp: 600, Rm: 800 },
+  { key: 'A2-50', name: 'Stainless A2-50 or A4-50', Rp: 210, Rm: 500 },
+  { key: 'A4-70', name: 'Stainless A2-70 or A4-70 (to M24)', Rp: 450, Rm: 700 },
+  { key: 'A4-80', name: 'Stainless A2-80 or A4-80 (to M24)', Rp: 600, Rm: 800 },
+  { key: 'J429-5', name: 'SAE J429 grade 5 (to 1 in)', Rp: 634, Rm: 827 },
+  { key: 'J429-8', name: 'SAE J429 grade 8', Rp: 896, Rm: 1034 },
+  { key: 'A574', name: 'ASTM A574 socket head (over ½ in)', Rp: 1055, Rm: 1172 },
+  { key: 'B7', name: 'ASTM A193 B7 (to 2½ in)', Rp: 724, Rm: 862 },
 ] as const;
 
 /** Typical friction (thread and head) by surface condition, from REF·DB v1: screening values. Measure it for your

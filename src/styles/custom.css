@@ -528,6 +528,10 @@
   background: transparent;
   border-bottom: 1px solid color-mix(in srgb, var(--rd-muted) 45%, var(--rd-line));
 }
+/* a header or first column that stays in view must cover the rows that move behind it */
+.sl-markdown-content .calc :is(.dm-scroll, .xr-wrap, .reft-wrap) th,
+.sl-markdown-content .calc :is(.de-table, .os-table, .rd-table, .sr-table) th,
+.sl-markdown-content .calc .wx-dsm thead th.corner { background: var(--rd-panel); }
 .sl-markdown-content .calc table tbody tr:hover td { background: color-mix(in srgb, var(--rd-ink) 4%, transparent); }
 
 /* footer: the method and its limits */

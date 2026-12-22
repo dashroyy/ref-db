@@ -3,13 +3,14 @@
 // uses this, so a thread added to src/data/threads.json appears in all of them.
 import { THREAD_DB, FAMILIES } from '../lib/threaddb';
 
-interface Props { name: string; selected?: string; families?: string[] }
-const { name, selected = 'M10', families } = Astro.props;
+interface Props { name: string; selected?: string; families?: string[]; all?: boolean } // all: also the rare sizes
+const { name, selected = 'M10', families, all = false } = Astro.props;
+const LIST = THREAD_DB.filter((t) => all || !t.rare);
 const groups = FAMILIES.filter((f) => !families || families.includes(f.key)).flatMap((f) =>
   f.key === 'M'
-    ? [{ label: 'ISO metric coarse', items: THREAD_DB.filter((t) => t.family === 'M' && t.coarse) }, { label: 'ISO metric fine', items: THREAD_DB.filter((t) => t.family === 'M' && !t.coarse) }]
-    : [{ label: f.name, items: THREAD_DB.filter((t) => t.family === f.key) }],
-);
+    ? [{ label: 'ISO metric coarse', items: LIST.filter((t) => t.family === 'M' && t.coarse) }, { label: 'ISO metric fine', items: LIST.filter((t) => t.family === 'M' && !t.coarse) }]
+    : [{ label: f.name, items: LIST.filter((t) => t.family === f.key) }],
+).filter((g) => g.items.length);
 ---
 
 <select name={name} data-thread-select>

@@ -1,0 +1,92 @@
+---
+title: O-ring data
+description: Reference tables for O-ring sizes (AS568, BS 4518, ISO 3601-1, JIS B 2401), grooves, back-up rings, compounds, gas permeability and storage life, each with its public source and how it was checked.
+sidebar:
+  order: 1.5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import RefTables from '../../../components/RefTables.astro';
+import { ORING_TABLES } from '../../../lib/oringtables';
+
+<div class="glance">
+  <div><b>In one line</b>The sizes, grooves, compounds and limits that you look up when you design an O-ring seal, in one place that you can search.</div>
+  <div><b>Before this</b><a href="../o-ring-design/">O-ring design</a> · <a href="../sealing-strategy/">Sealing strategy</a></div>
+  <div><b>Used by</b><a href="../../joints/thread-data/">Thread & fastener data</a> · <a href="../../verify/storage-ageing/">Storage & ageing</a></div>
+</div>
+
+## Why this matters
+
+Two O-rings can look the same and have different sections, different tolerances or different rubber. The wrong one
+often goes into the groove without a problem, and then it leaks when it is cold or old. These values are in many
+standards and maker catalogues. Each table here names its source and says how the values were checked.
+
+## The tables
+
+Select a table and then search it. The search also tells you which other tables have the same text. For example, a
+search for `-222` finds the size, and a search for `FKM` finds the compounds, the media and the permeability.
+
+<RefTables title="O-ring sizes, grooves, compounds and storage" file="oring-tables.json" list={ORING_TABLES} example="-222, P22, FKM, helium" first="families" />
+
+To find the rings that fit a diameter, use the size finder on the [O-ring design](../o-ring-design/) page (ADVANCED).
+
+## Which size standard
+
+| Standard | Where you find it | Sections |
+| --- | --- | --- |
+| SAE AS568 | Aerospace, and most stock in the world | 1.78, 2.62, 3.53, 5.33, 6.99 mm |
+| ISO 3601-1 Series A | Metric aerospace parts | 1.80, 2.65, 3.55, 5.30, 7.00 mm |
+| BS 4518 | UK metric parts | 1.6, 2.4, 3.0, 5.7, 8.4 mm |
+| JIS B 2401 | Japanese machines | 1.9, 2.4, 3.1, 3.5, 5.7, 8.4 mm, and others |
+
+**A near section is not the same section.** A static groove for a 5.33 mm ring is 4.36 mm deep at the middle of its
+tolerance (Parker chart 4-2). A 5.33 mm ring has 18% squeeze there. A 5.7 mm ring has 24% squeeze and fills 81% of the
+groove, against 71%. It fits, but it has much less space to expand when it is hot. These numbers are computed here at
+nominal sizes.
+
+## How to read a compound sheet
+
+- **A family is not a compound.** "FKM 75" can be one of hundreds of recipes. Put the compound number or the material
+  specification on the drawing.
+- **The coldest temperature is the weakest number.** Each maker uses its own rule. The TR-10 is a test: a stretched and
+  frozen sample recovers 10% of its stretch at that temperature. Compare compounds by their TR-10.
+- **Compression set needs its time and its temperature.** A set of 10% after 22 hours at 100 °C does not compare with
+  25% after 70 hours at 200 °C.
+- **Typical values are not minimums.** The specification has the minimum values.
+- **A media rating is for a chemical effect.** It does not include permeation, explosive decompression or ignition.
+
+## Storage life in practice
+
+Find the cure date on the package. For a nitrile ring that was cured in the first quarter of 2020, ISO 2230:2002 permits
+7 years, thus to the first quarter of 2027. After an inspection, it permits 3 more years. SAE AS5316 permits 15 years for
+the same polymer. The two standards do not agree, so the drawing or the programme must say which one applies.
+
+## Where this stops
+
+- **The data is from public sources.** Many tables come from maker handbooks. Use the current standard, or the drawing of
+  the seal maker, for a part.
+- **Sources disagree.** For temperature limits and media, the table has the more cautious value.
+- **Not in the tables:** the groove dimensions of ISO 3601-2, the class B tolerances of ISO 3601-1 for each size, the
+  storage periods of the 2026 edition of ISO 2230, and the load tables of metal seals. No public source that we could
+  read has them.
+- **Hydrogen permeability is uncertain by a factor of 3.** Measure it for the compound that you use.
+
+## On the drawing
+
+- Write the standard, the size and the class: `AS568-222`, or ISO 3601-1, size code 222, class A.
+- Write the material specification or the compound number, and the hardness.
+- Write the maximum age at assembly, and the standard that gives it.
+- Write the back-up ring standard with its material code, because the code sets the pressure limit.
+
+## References and further reading
+
+- SAE AS568, BS 4518, JIS B 2401 and ISO 3601-1 (sizes and tolerances); ISO 3601-2 (grooves); ISO 3601-4 (back-up rings).
+- SAE AS4716 and AS5857 (grooves); AS5781, AS5782, AS5860, AS5861 and AS8791/1 (back-up rings).
+- Parker Hannifin, *O-Ring Handbook*, ORD 5700 (2007), and *Aerospace O-ring reference chart*, ORD 5800 (2025).
+- ERIKS, *O-Ring Technical Handbook*; Marco Rubber, material data sheets.
+- ISO 2230 and SAE AS5316 (storage of rubber products and elastomer seals).
+
+<Aside type="note">
+  This is reference data from public documents. For flight hardware, take each value from the standard, the edition and
+  the material specification that your programme specifies.
+</Aside>
