@@ -68,7 +68,7 @@ import { EXP_MATERIALS } from '../lib/expansion';
       </dl>
       <figure class="ex-fig">
         <svg viewBox="0 0 420 240" data-chart role="img" aria-label="Interference or clearance of the fit against temperature"></svg>
-        <figcaption>The fit across the temperature range: above the line the parts are pressed together, below it they are loose.</figcaption>
+        <figcaption>The fit across the temperature range. Above zero the parts are pressed together. Below zero they are loose.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -196,14 +196,14 @@ import { EXP_MATERIALS } from '../lib/expansion';
       svg.replaceChildren();
       last = [fitAt, ta, tc, th];
       if (!fitAt || !(th > tc)) return;
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 240, L = 56, R = 14, T = 16, B = 40;
+      const W = Math.round(Math.min(900, Math.max(300, svg.clientWidth || 420))), H = 270, L = 58, R = 14, T = 12, B = 42;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const t0 = Math.min(tc, ta) - 10, t1 = Math.max(th, ta) + 10;
       const ys = [fitAt(t0), fitAt(t1), 0];
       const y0 = Math.min(...ys), y1 = Math.max(...ys), pad = (y1 - y0) * 0.15 || 0.05;
       const lo = y0 - pad, hi = y1 + pad;
       const X = (t: number) => L + ((t - t0) / (t1 - t0)) * (W - L - R), Y = (v: number) => T + ((hi - v) / (hi - lo)) * (H - T - B);
-      const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+      const halo = { class: 'halo' };
       svg.append(el('rect', { x: L, y: T, width: W - L - R, height: Math.max(0, Y(0) - T), fill: 'var(--rd-ok)', 'fill-opacity': 0.07 }));
       svg.append(el('rect', { x: L, y: Y(0), width: W - L - R, height: Math.max(0, H - B - Y(0)), fill: 'var(--rd-accent)', 'fill-opacity': 0.07 }));
       const step = (t1 - t0) > 120 ? 40 : 20;
@@ -211,16 +211,23 @@ import { EXP_MATERIALS } from '../lib/expansion';
         svg.append(el('line', { x1: X(t), x2: X(t), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('text', { x: X(t), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, `${t}`));
       }
-      const vstep = (hi - lo) > 0.4 ? 0.1 : (hi - lo) > 0.15 ? 0.05 : 0.02;
-      for (let v = Math.ceil(lo / vstep) * vstep, _k = 0; (v <= hi) && _k < 2000; v += vstep, _k++) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v, 2)));
+      const vstep = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2].find((q) => (hi - lo) / q <= 7) ?? 5, vdp = vstep < 0.01 ? 3 : 2;
+      for (let v = Math.ceil(lo / vstep) * vstep, _k = 0; (v <= hi) && _k < 2000; v += vstep, _k++) {
+        svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)', 'stroke-opacity': 0.6 }));
+        svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(Math.abs(v) < vstep / 100 ? 0 : v, vdp)));
+      }
       svg.append(el('line', { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: 'var(--rd-ink)', 'stroke-opacity': 0.6 }));
-      svg.append(el('text', { x: L + 6, y: T + 14, 'font-size': 12, fill: 'var(--rd-ok)', ...halo }, 'interference'));
-      svg.append(el('text', { x: L + 6, y: H - B - 6, 'font-size': 12, fill: 'var(--rd-accent)', ...halo }, 'clearance'));
+      // the names of the two areas are on the side where the line is far from them
+      const falling = fitAt(t1) < fitAt(t0), side = { x: falling ? W - R - 8 : L + 8, 'text-anchor': falling ? 'end' : 'start', 'font-size': 13, 'font-weight': 600 }, other = { ...side, x: falling ? L + 8 : W - R - 8, 'text-anchor': falling ? 'start' : 'end' };
+      if (Y(0) - T > 20) svg.append(el('text', { ...side, y: T + 18, fill: 'var(--rd-ok)', ...halo }, 'interference'));
+      if (H - B - Y(0) > 20) svg.append(el('text', { ...other, y: H - B - 8, fill: 'var(--rd-accent)', ...halo }, 'clearance'));
       svg.append(el('line', { x1: X(t0), y1: Y(fitAt(t0)), x2: X(t1), y2: Y(fitAt(t1)), stroke: 'var(--rd-blue)', 'stroke-width': 2.4 }));
       for (const [t, name] of [[tc, 'coldest'], [ta, 'assembly'], [th, 'hottest']] as const) {
         svg.append(el('circle', { cx: X(t), cy: Y(fitAt(t)), r: 4.5, fill: t === ta ? 'var(--rd-ink)' : fitAt(t) > 0 ? 'var(--rd-ok)' : 'var(--rd-accent)' }));
-        const above = fitAt(t) < (hi + lo) / 2;
-        svg.append(el('text', { x: X(t), y: Y(fitAt(t)) + (above ? -10 : 18), 'text-anchor': t === tc ? 'start' : t === th ? 'end' : 'middle', 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, name));
+        // the label is on the open side of the line; at the end of the plot it goes to the other side, below
+        const v = fitAt(t), s = `${name} ${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v), 3)} mm`, sw = s.length * 7.3 + 12;
+        const swap = falling ? X(t) + sw > W - 2 : X(t) - sw < L - 40, right = falling !== swap;
+        svg.append(el('text', { x: X(t) + (right ? 9 : -9), y: Y(v) + (swap ? 18 : -9), 'text-anchor': right ? 'start' : 'end', 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, s));
       }
       svg.append(el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'temperature (°C)'));
       svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'fit (mm)'));

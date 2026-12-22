@@ -1,68 +1,104 @@
 ---
-// How surveillance updates a service-life prediction. Illustrative numbers only.
-const W = 640, H = 340, L = 64, R = 20, T = 36, B = 46, YMAX = 30, PMIN = 50;
-const X = (yr: number) => L + (yr / YMAX) * (W - L - R);
-const Y = (p: number) => H - B - ((p - PMIN) / (100 - PMIN)) * (H - T - B);
-const LIMIT = 60;
-const pred = (t: number) => 100 - 2 * t; // predicted retention, % of new
-const band = (t: number) => 0.45 * t; // prediction uncertainty grows with extrapolation
-const data = [[2, 97.2], [4, 94.3], [6, 91.0], [8, 88.5], [10, 84.8]] as const;
-const trend = (t: number) => 100 - 1.5 * t;
-const ts = Array.from({ length: 51 }, (_, k) => (k / 50) * YMAX);
-const line = (fn: (t: number) => number, t0 = 0, t1 = YMAX) =>
-  ts.filter((t) => t >= t0 && t <= t1).map((t, k) => `${k ? 'L' : 'M'}${X(t).toFixed(1)},${Y(Math.max(PMIN, fn(t))).toFixed(1)}`).join('');
-const bandPath = ts.map((t, k) => `${k ? 'L' : 'M'}${X(t).toFixed(1)},${Y(Math.min(100, pred(t) + band(t))).toFixed(1)}`).join('')
-  + [...ts].reverse().map((t) => `L${X(t).toFixed(1)},${Y(Math.max(PMIN, pred(t) - band(t))).toFixed(1)}`).join('') + 'Z';
-const lifePred = (100 - LIMIT) / 2, lifeTrend = (100 - LIMIT) / 1.5;
+// How surveillance updates a service-life prediction, and why the interval between withdrawals matters. Illustrative
+// numbers only: the loss is 1.5 % each year until a second mechanism starts, and then 4 % each year.
+import DrawDefs from './DrawDefs.astro';
+
+const L = 116, R = 842, T = 16, B = 292, PMIN = 50, LIMIT = 60;
+const X = (yr: number) => L + (yr / 30) * (R - L);
+const Y = (p: number) => B - ((p - PMIN) / (100 - PMIN)) * (B - T);
+const pt = (t: number, p: number) => `${X(t).toFixed(1)},${Y(p).toFixed(1)}`;
+const pred = (t: number) => 100 - 2 * t; // the prediction, % of new
+const BAND = 0.45; // its uncertainty, % for each year
+const trend = (t: number) => 100 - 1.5 * t; // the first ten years of withdrawals
+const TURN = 12, real = (t: number) => trend(Math.min(t, TURN)) - 4 * Math.max(0, t - TURN);
+const lifePred = (100 - LIMIT) / 2, lifeTrend = (100 - LIMIT) / 1.5, lifeReal = TURN + (trend(TURN) - LIMIT) / 4;
+const data = [[2, 97.2], [4, 94.3], [6, 91.0], [8, 88.5], [10, 84.8], [12, real(12)], [14, real(14)]];
+const ends = [
+  { t: lifeReal, c: 'var(--rd-accent)' }, { t: lifePred, c: 'var(--rd-blue)' }, { t: lifeTrend, c: 'var(--rd-ok)' },
+];
+const plans = [
+  { y: 358, name: 'every 2 years', at: [2, 4, 6, 8, 10, 12, 14, 16], hit: 14, text: 'found in year 14: 3.5 years to act', x: 18.1 },
+  { y: 384, name: 'every 10 years', at: [10, 20], hit: 20, text: 'found in year 20: too late', x: 20.7 },
+];
 ---
 
 <figure class="viz">
   <p class="viz-title">Surveillance: prediction first, then evidence (illustrative)</p>
-  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="sv-desc" class="sv-svg">
+  <svg viewBox="0 0 860 396" role="img" aria-labelledby="sv-desc">
     <desc id="sv-desc">
-      A property, such as bond strength as a percentage of its new value, plotted against years in storage. A predicted
-      decline from accelerated tests reaches the end-of-life limit at 20 years, with an uncertainty band that widens with
-      age. Surveillance results from samples withdrawn every two years fall above the prediction; their trend reaches
-      the limit at about 27 years, supporting a longer service life.
+      A property, such as bond strength as a percentage of its new value, against years in storage. The prediction from
+      accelerated tests reaches the end-of-life limit of 60% at 20 years, with an uncertainty that grows with age. Samples
+      withdrawn at 2, 4, 6, 8 and 10 years are better than the prediction, and their trend reaches the limit at 26.7
+      years. In year 12 a second ageing mechanism starts, and the loss becomes 4% each year. The property reaches the limit
+      at 17.5 years. Below the chart are two withdrawal plans. Withdrawals every 2 years find the change in year 14, 3.5
+      years before the limit. Withdrawals every 10 years find it in year 20, after the limit.
     </desc>
+    <DrawDefs id="sv" />
+    <defs><clipPath id="sv-clip"><rect x={L} y={T} width={R - L} height={Y(LIMIT) - T}></rect></clipPath></defs>
+
     {[50, 60, 70, 80, 90, 100].map((p) => (
       <g>
-        <line x1={L} x2={W - R} y1={Y(p)} y2={Y(p)} stroke="var(--rd-line)"></line>
+        <line x1={L} x2={R} y1={Y(p)} y2={Y(p)} stroke="var(--rd-line)"></line>
         <text x={L - 8} y={Y(p) + 4} text-anchor="end" font-size="12" fill="var(--rd-muted)">{p}%</text>
       </g>
     ))}
     {[0, 5, 10, 15, 20, 25, 30].map((y) => (
       <g>
-        <line x1={X(y)} x2={X(y)} y1={T} y2={H - B} stroke="var(--rd-line)"></line>
-        <text x={X(y)} y={H - B + 16} text-anchor="middle" font-size="12" fill="var(--rd-muted)">{y}</text>
+        <line x1={X(y)} x2={X(y)} y1={B} y2={B + 5} stroke="var(--rd-muted)"></line>
+        {y !== 20 && <text x={X(y)} y={B + 19} text-anchor="middle" font-size="12" fill="var(--rd-muted)">{y}</text>}
       </g>
     ))}
-    <text x={(L + W - R) / 2} y={H - 6} text-anchor="middle" font-size="12" fill="var(--rd-ink)">years in storage</text>
-    <text x="14" y={(T + H - B) / 2} text-anchor="middle" font-size="12" fill="var(--rd-ink)" transform={`rotate(-90 14 ${(T + H - B) / 2})`}>property, % of new</text>
+    <text x={L - 12} y={B + 19} text-anchor="end" font-size="12" fill="var(--rd-ink)">storage, years</text>
+    <text x="52" y={(T + B) / 2} text-anchor="middle" font-size="12" fill="var(--rd-ink)" transform={`rotate(-90 52 ${(T + B) / 2})`}>property, % of new</text>
 
-    <path d={bandPath} fill="var(--rd-blue)" fill-opacity="0.12"></path>
-    <path d={line(pred)} fill="none" stroke="var(--rd-blue)" stroke-width="2.5"></path>
-    <text x={X(1.5)} y={Y(71)} font-size="12" fill="var(--rd-blue)">prediction, with</text>
-    <text x={X(1.5)} y={Y(71) + 15} font-size="12" fill="var(--rd-blue)">its uncertainty</text>
+    <!-- the limit -->
+    <rect x={L} y={Y(LIMIT)} width={R - L} height={B - Y(LIMIT)} fill="var(--rd-warn)" fill-opacity="0.1"></rect>
+    <line x1={L} x2={R} y1={Y(LIMIT)} y2={Y(LIMIT)} stroke="var(--rd-warn)" stroke-width="2"></line>
+    <text x={X(0.4)} y={Y(LIMIT) + 19} font-size="12.5" fill="var(--rd-warn)">end-of-life limit</text>
 
-    <line x1={L} x2={W - R} y1={Y(LIMIT)} y2={Y(LIMIT)} stroke="var(--rd-accent)" stroke-width="2"></line>
-    <text x={L + 6} y={Y(LIMIT) - 6} font-size="12" fill="var(--rd-accent)">end-of-life limit</text>
+    <!-- prediction, trend, and what happens -->
+    <path clip-path="url(#sv-clip)" d={`M${pt(0, 100)} L${pt(30, 100 - (2 - BAND) * 30)} L${pt(30, 100 - (2 + BAND) * 30)} Z`} fill="var(--rd-blue)" fill-opacity="0.13"></path>
+    <path d={`M${pt(0, 100)} L${pt(lifePred, LIMIT)}`} fill="none" stroke="var(--rd-blue)" stroke-width="2.4"></path>
+    <path d={`M${pt(TURN, trend(TURN))} L${pt(lifeTrend, LIMIT)}`} fill="none" stroke="var(--rd-ok)" stroke-width="2.2" stroke-dasharray="7 5"></path>
+    <path d={`M${pt(0, 100)} L${pt(TURN, trend(TURN))}`} fill="none" stroke="var(--rd-ok)" stroke-width="2.6"></path>
+    <path d={`M${pt(TURN, real(TURN))} L${pt(lifeReal, LIMIT)}`} fill="none" stroke="var(--rd-accent)" stroke-width="3"></path>
+    {data.map(([t, p]) => <circle cx={X(t)} cy={Y(p)} r="5.5" fill="var(--rd-panel)" stroke={t > TURN ? 'var(--rd-accent)' : 'var(--rd-ok)'} stroke-width="2.4"></circle>)}
+    {ends.map((e) => (
+      <g>
+        <line x1={X(e.t)} x2={X(e.t)} y1={Y(LIMIT)} y2={B + 4} stroke={e.c} stroke-width="1.4" stroke-dasharray="3 3"></line>
+        <circle cx={X(e.t)} cy={Y(LIMIT)} r="3.6" fill={e.c}></circle>
+        <text x={X(e.t)} y={B + 19} text-anchor="middle" font-size="13" font-weight="600" fill={e.c}>{Math.round(e.t * 10) / 10}</text>
+      </g>
+    ))}
 
-    <path d={line(trend, 0, 10)} fill="none" stroke="var(--rd-ok)" stroke-width="2.5"></path>
-    <path d={line(trend, 10, YMAX)} fill="none" stroke="var(--rd-ok)" stroke-width="2" stroke-dasharray="6 4"></path>
-    {data.map(([t, p]) => <circle cx={X(t)} cy={Y(p)} r="6" fill="var(--rd-panel)" stroke="var(--rd-ok)" stroke-width="2.5"></circle>)}
-    <text x={X(11)} y={Y(92)} font-size="12" fill="var(--rd-ok)">surveillance results and their trend</text>
+    <!-- names -->
+    <g font-size="12.5">
+      <text x={X(6.6)} y={Y(95.5)} fill="var(--rd-ok)">withdrawals: better than the prediction</text>
+      <text x={X(0.6)} y={Y(76)} fill="var(--rd-blue)">prediction from</text>
+      <text x={X(0.6)} y={Y(76) + 16} fill="var(--rd-blue)">accelerated tests</text>
+      <line x1={X(5.6)} y1={Y(77.2)} x2={X(8.4)} y2={Y(82.6)} stroke="var(--rd-blue)" stroke-opacity="0.8"></line>
+      <line x1={X(13.5)} y1={Y(87)} x2={X(TURN) + 5} y2={Y(83.6)} stroke="var(--rd-accent)"></line>
+      <text x={X(13.7)} y={Y(86.6)} font-weight="600" fill="var(--rd-accent)">a second mechanism starts in year 12</text>
+      <text x={X(18.2)} y={Y(77)} fill="var(--rd-ok)">the trend of the first</text>
+      <text x={X(18.2)} y={Y(77) + 16} class="halo" fill="var(--rd-ok)">ten years says 26.7</text>
+    </g>
 
-    <line x1={X(lifePred)} x2={X(lifePred)} y1={Y(LIMIT)} y2={H - B} stroke="var(--rd-blue)" stroke-dasharray="3 3"></line>
-    <line x1={X(lifeTrend)} x2={X(lifeTrend)} y1={Y(LIMIT)} y2={H - B} stroke="var(--rd-ok)" stroke-dasharray="3 3"></line>
-    <text x={X(lifePred) - 4} y={H - B - 8} text-anchor="end" font-size="12" fill="var(--rd-blue)">predicted life</text>
-    <text x={X(lifeTrend) + 4} y={H - B - 24} font-size="12" fill="var(--rd-ok)">supported</text>
-    <text x={X(lifeTrend) + 4} y={H - B - 8} font-size="12" fill="var(--rd-ok)">by data</text>
-    {[12, 14].map((t) => <path d={`M${X(t) - 6},${T - 14} l12,0 l-6,10 z`} fill="var(--rd-muted)"></path>)}
-    <text x={X(13)} y={T - 20} text-anchor="middle" font-size="11" fill="var(--rd-muted)">next withdrawals</text>
+    <!-- two withdrawal plans on the same time axis -->
+    <line x1={X(lifeReal)} x2={X(lifeReal)} y1={B + 26} y2="394" stroke="var(--rd-accent)" stroke-width="1.4" stroke-dasharray="3 3"></line>
+    <text x="8" y="338" font-size="12.5" font-weight="600" fill="var(--rd-ink)">Two plans for the withdrawals</text>
+    {plans.map((r) => (
+      <g>
+        <text x="8" y={r.y + 4} font-size="12" fill="var(--rd-ink)">{r.name}</text>
+        <line x1={X(0)} x2={X(r.at[r.at.length - 1])} y1={r.y} y2={r.y} stroke="var(--rd-muted)" stroke-opacity="0.7"></line>
+        {r.at.map((t) => <circle cx={X(t)} cy={r.y} r={t === r.hit ? 6 : 4.2} fill={t === r.hit ? 'var(--rd-accent)' : 'var(--rd-panel)'} stroke={t === r.hit ? 'var(--rd-accent)' : 'var(--rd-muted)'} stroke-width="1.8"></circle>)}
+        <text x={X(r.x)} y={r.y + 4} font-size="12" fill="var(--rd-ink)">{r.text}</text>
+      </g>
+    ))}
   </svg>
   <figcaption>
-    A prediction says what should happen; surveillance says what did. Extending a service life rests on the trend of
-    real aged hardware staying clear of the limit, with enough withdrawals left to catch it if it turns.
+    A prediction says what should happen. Surveillance says what did. Ten good years do not prove 26.7 years: here a
+    second ageing mechanism starts in year 12, and the limit comes at 17.5 years. The interval between withdrawals, plus
+    the time that you need to act, must be shorter than the time from such a turn to the limit. Extend the service life
+    only while enough withdrawals are left to find a turn. The shaded band is the uncertainty of the prediction.
   </figcaption>
 </figure>

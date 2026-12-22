@@ -82,7 +82,7 @@
         </dl>
         <figure class="rl-fig">
           <svg data-chart="marg" role="img" aria-label="Probability of failure against the central factor of safety, for several amounts of scatter"></svg>
-          <figcaption>Probability of failure against the central factor (mean capability ÷ mean load). Faint: lognormal capability with a total scatter of 5, 10, 20 and 30%, from left to right. Solid: your scatters. The circle is your failure mode.</figcaption>
+          <figcaption>Probability of failure against the central factor (mean capability ÷ mean load). Faint: a lognormal capability with a total scatter of 5, 10, 20 and 30%. Dashed: the share of the requirement for this mode. The circle is your failure mode.</figcaption>
         </figure>
       </div>
       <div data-out="lot" hidden>
@@ -93,7 +93,7 @@
         </dl>
         <figure class="rl-fig">
           <svg data-chart="lot" role="img" aria-label="Probability that a lot passes against the fraction of the lot that is defective"></svg>
-          <figcaption>The chance that a lot passes, against the fraction of it that is defective (logarithmic). Faint: 1, 2, 5, 10 and 20 units tested with no failure allowed, from right to left. Solid: your plan.</figcaption>
+          <figcaption>The chance that a lot passes, against the fraction of it that is defective (logarithmic). Faint: 1, 2, 5, 10 and 20 units tested, with no failure allowed. The circle is the lot that you check.</figcaption>
         </figure>
       </div>
       <ul class="pv-notes" data-notes></ul>
@@ -136,7 +136,8 @@
   };
   const halo = 'stroke="var(--rd-panel)" stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
   const txt = (x: number, y: number, s: string, fill = 'var(--rd-muted)', anchor = 'start', extra = '') =>
-    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="10" fill="${fill}" ${extra}>${s}</text>`;
+    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="11.5" fill="${fill}" ${extra}>${s}</text>`;
+  const p10 = (e: number) => (e === 0 ? '1' : `10<tspan dy="-4" font-size="10">−${e}</tspan>`);
   const line = (x1: number, y1: number, x2: number, y2: number, stroke = 'var(--rd-line)', extra = '') =>
     `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" ${extra}/>`;
 
@@ -202,21 +203,21 @@
       const svg = chart('fire');
       const W = width(svg), Lm = 52, Rm = 14, B = 34;
       const out: string[] = [];
-      const cols = ['var(--rd-ok)', 'var(--rd-blue)', '#9b7fd4'], names = ['no failure', '1 failure', '2 failures'];
+      const cols = ['var(--rd-ok)', 'var(--rd-blue)', 'var(--rd-muted)'], names = ['no failure', '1 failure', '2 failures'];
       let lx = 8, ly = 12;
       names.forEach((name, i) => {
-        const wd = 24 + name.length * 6.6;
+        const wd = 24 + name.length * 7;
         if (lx > 8 && lx + wd > W - 8) { lx = 8; ly += 15; }
         out.push(`<line x1="${lx}" x2="${lx + 16}" y1="${ly - 3}" y2="${ly - 3}" stroke="${cols[i]}" stroke-width="2.2"/>${txt(lx + 20, ly, name, 'var(--rd-ink)')}`);
         lx += wd + 10;
       });
-      const T = ly + 26, H = T + 190;
+      const T = ly + 30, H = T + 190;
       const y0 = Math.log10(2), y1 = 4; // 50% to 99.99%
       const X = (v: number) => Lm + (Math.log10(v) / 4) * (W - Lm - Rm);
       const Y = (rel: number) => { const q = Math.min(y1, Math.max(y0, -Math.log10(Math.max(1e-12, 1 - rel)))); return T + (1 - (q - y0) / (y1 - y0)) * (H - T - B); };
       for (const [q, lab] of [[0.5, '50%'], [0.9, '90%'], [0.99, '99%'], [0.999, '99.9%'], [0.9999, '99.99%']] as const) out.push(line(Lm, Y(q), W - Rm, Y(q)), txt(Lm - 6, Y(q) + 3, lab, 'var(--rd-muted)', 'end'));
       for (const v of [1, 10, 100, 1000, 10000]) out.push(line(X(v), T, X(v), H - B), txt(X(v), H - B + 14, v.toLocaleString('en-GB'), 'var(--rd-muted)', v === 1 ? 'start' : v === 10000 ? 'end' : 'middle'));
-      out.push(txt((Lm + W - Rm) / 2, H - 4, 'firings', 'var(--rd-ink)', 'middle'), txt(4, T - 10, 'demonstrated reliability', 'var(--rd-ink)'));
+      out.push(txt((Lm + W - Rm) / 2, H - 4, 'firings', 'var(--rd-ink)', 'middle'), txt(4, T - 12, 'demonstrated reliability', 'var(--rd-ink)'));
       if (C === null) out.push(txt((Lm + W - Rm) / 2, (T + H - B) / 2, 'enter the confidence', 'var(--rd-muted)', 'middle', halo));
       else {
         [0, 1, 2].forEach((k) => {
@@ -295,7 +296,7 @@
       const out: string[] = [];
       const X = (k: number) => Lm + ((k - 1) / 2) * (W - Lm - Rm);
       const Y = (pf: number) => T + (Math.min(9, Math.max(0, -Math.log10(Math.max(pf, 1e-300)))) / 9) * (H - T - B);
-      for (const [e, lab] of [[0, '1'], [3, '10⁻³'], [6, '10⁻⁶'], [9, '10⁻⁹']] as const) out.push(line(Lm, Y(10 ** -e), W - Rm, Y(10 ** -e)), txt(Lm - 6, Y(10 ** -e) + 3, lab, 'var(--rd-muted)', 'end'));
+      for (const e of [0, 3, 6, 9]) out.push(line(Lm, Y(10 ** -e), W - Rm, Y(10 ** -e)), txt(Lm - 6, Y(10 ** -e) + 4, p10(e), 'var(--rd-muted)', 'end'));
       for (const k of [1, 1.5, 2, 2.5, 3]) out.push(line(X(k), T, X(k), H - B), txt(X(k), H - B + 14, f(k, 1), 'var(--rd-muted)', k === 1 ? 'start' : k === 3 ? 'end' : 'middle'));
       out.push(txt((Lm + W - Rm) / 2, H - 4, 'central factor', 'var(--rd-ink)', 'middle'), txt(4, 14, 'probability of failure', 'var(--rd-ink)'));
       const curve = (vL: number, vS: number, d: Dist) => {
@@ -307,12 +308,26 @@
         }
         return pts.join(' ');
       };
-      for (const v of [0.05, 0.1, 0.2, 0.3]) out.push(`<polyline points="${curve(0, v, 'lognormal')}" fill="none" stroke="var(--rd-muted)" stroke-opacity="0.55" stroke-width="1.4"/>`);
-      if (target !== null) out.push(line(Lm, Y(1 - target), W - Rm, Y(1 - target), 'var(--rd-ink)', 'stroke-dasharray="6 4"'), txt(W - Rm - 4, Y(1 - target) - 5, 'share of the requirement', 'var(--rd-ink)', 'end', halo));
+      const over: string[] = []; // the labels go on top of all lines
+      const yAt = (x: number, vL: number, vS: number, d: Dist) => Y(interference(1, vL, 1 + (2 * (x - Lm)) / (W - Lm - Rm), vS, d).pf);
+      // where a curve reaches a height in the plot (it falls to the right)
+      const xAt = (y: number, vL: number, vS: number, d: Dist) => { let x = Lm; while (x < W - Rm && yAt(x, vL, vS, d) < y) x += 1; return x; };
+      for (const v of [0.05, 0.1, 0.2, 0.3]) {
+        out.push(`<polyline points="${curve(0, v, 'lognormal')}" fill="none" stroke="var(--rd-muted)" stroke-opacity="0.6" stroke-width="1.4"/>`);
+        const lab = `${Math.round(v * 100)}%${v === 0.3 ? ' scatter' : ''}`;
+        if (v <= 0.1) over.push(txt(xAt(H - B - 14, 0, v, 'lognormal') + 7, H - B - 9, lab, 'var(--rd-muted)', 'start', halo));
+        else if (v === 0.2) over.push(txt(W - Rm - 5, Math.min(H - B - 5, yAt(W - Rm - 5, 0, v, 'lognormal') + 15), lab, 'var(--rd-muted)', 'end', halo));
+        else over.push(txt(X(1.92), yAt(X(1.92), 0, v, 'lognormal') - 7, lab, 'var(--rd-muted)', 'start', halo));
+      }
+      if (target !== null) { out.push(line(Lm, Y(1 - target), W - Rm, Y(1 - target), 'var(--rd-ink)', 'stroke-dasharray="6 4"')); over.push(txt(W - Rm - 4, Y(1 - target) - 5, 'required', 'var(--rd-ink)', 'end', halo)); }
       if (pt) {
+        const yr = yAt(W - Rm - 42, pt.vL, pt.vS, dist);
+        if (yr < H - B - 8) over.push(txt(W - Rm - 5, yr - 6, 'yours', 'var(--rd-accent)', 'end', `font-weight="600" ${halo}`));
+        else { const ym = T + 0.5 * (H - T - B); over.push(txt(xAt(ym, pt.vL, pt.vS, dist) + 8, ym - 4, 'yours', 'var(--rd-accent)', 'start', `font-weight="600" ${halo}`)); }
         out.push(`<polyline points="${curve(pt.vL, pt.vS, dist)}" fill="none" stroke="var(--rd-accent)" stroke-width="2.4"/>`);
         if (pt.central >= 1 && pt.central <= 3 && pt.pf >= 1e-9) out.push(`<circle cx="${X(pt.central).toFixed(1)}" cy="${Y(pt.pf).toFixed(1)}" r="5" fill="var(--rd-panel)" stroke="var(--rd-accent)" stroke-width="2.5"/>`);
       }
+      out.push(...over);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }
@@ -341,20 +356,32 @@
 
     function drawLot(plan: { n: number; c: number } | null, p: number) {
       const svg = chart('lot');
-      const W = width(svg), Lm = 46, Rm = 14, T = 30, B = 34, H = 220;
+      const W = width(svg), Lm = 48, Rm = 14, T = 38, B = 34, H = 236;
       const out: string[] = [];
       const X = (q: number) => Lm + ((Math.log10(Math.max(q, 1e-3)) + 3) / 3) * (W - Lm - Rm);
       const Y = (pa: number) => T + (1 - pa) * (H - T - B);
-      for (const pa of [0, 0.5, 1]) out.push(line(Lm, Y(pa), W - Rm, Y(pa)), txt(Lm - 6, Y(pa) + 3, `${pa * 100}%`, 'var(--rd-muted)', 'end'));
+      for (const pa of [0, 0.25, 0.5, 0.75, 1]) out.push(line(Lm, Y(pa), W - Rm, Y(pa)), txt(Lm - 6, Y(pa) + 3, `${pa * 100}%`, 'var(--rd-muted)', 'end'));
       for (const [q, lab] of [[0.001, '0.1%'], [0.01, '1%'], [0.1, '10%'], [1, '100%']] as const) out.push(line(X(q), T, X(q), H - B), txt(X(q), H - B + 14, lab, 'var(--rd-muted)', q === 0.001 ? 'start' : q === 1 ? 'end' : 'middle'));
       out.push(txt((Lm + W - Rm) / 2, H - 4, 'fraction of the lot defective', 'var(--rd-ink)', 'middle'), txt(4, 14, 'chance that the lot passes', 'var(--rd-ink)'));
       const oc = (n: number, c: number) => Array.from({ length: 151 }, (_, i) => 10 ** (-3 + (3 * i) / 150)).map((q) => `${X(q).toFixed(1)},${Y(acceptance(n, c, q)).toFixed(1)}`).join(' ');
-      for (const n of [1, 2, 5, 10, 20]) out.push(`<polyline points="${oc(n, 0)}" fill="none" stroke="var(--rd-muted)" stroke-opacity="0.55" stroke-width="1.4"/>`);
-      if (p > 0 && p <= 1) out.push(line(X(p), T, X(p), H - B, 'var(--rd-ink)', 'stroke-dasharray="4 3"'));
+      // each label stands to the right of its curve, at one level where the curves are well apart
+      const over: string[] = [], lv = 0.32, valid = plan && plan.c < plan.n;
+      for (const n of [1, 2, 5, 10, 20]) {
+        if (valid && plan.c === 0 && plan.n === n) continue;
+        out.push(`<polyline points="${oc(n, 0)}" fill="none" stroke="var(--rd-muted)" stroke-opacity="0.6" stroke-width="1.4"/>`);
+        over.push(txt(X(1 - lv ** (1 / n)) + 6, Y(lv), String(n), 'var(--rd-muted)', 'start', halo));
+      }
+      over.push(txt(X(1 - lv ** (1 / 20)) - 12, Y(lv), 'units tested', 'var(--rd-muted)', 'end', halo));
+      if (p > 0 && p <= 1) { out.push(line(X(p), T - 3, X(p), H - B, 'var(--rd-ink)', 'stroke-dasharray="4 3"')); over.push(txt(Math.min(W - Rm - 48, X(p)), T - 8, `${f(p * 100, p < 0.01 ? 2 : p * 100 % 1 ? 1 : 0)}% defective`, 'var(--rd-ink)', 'middle')); }
       if (plan && plan.c < plan.n) {
         out.push(`<polyline points="${oc(plan.n, plan.c)}" fill="none" stroke="var(--rd-accent)" stroke-width="2.4"/>`);
         if (p > 0 && p <= 1) out.push(`<circle cx="${X(p).toFixed(1)}" cy="${Y(acceptance(plan.n, plan.c, p)).toFixed(1)}" r="5" fill="var(--rd-panel)" stroke="var(--rd-accent)" stroke-width="2.5"/>`);
+        // the plan: named in the clear corner at the top right, with a leader to its curve
+        const q = defectiveAt(plan.n, plan.c, 0.62), tx = W - Rm - 4, ty = T + 16;
+        out.push(line(Math.min(tx - 30, Math.max(X(q) + 20, tx - 60)), ty + 5, X(q), Y(0.62), 'var(--rd-accent)', 'stroke-width="1"'), `<circle cx="${X(q).toFixed(1)}" cy="${Y(0.62).toFixed(1)}" r="2.6" fill="var(--rd-accent)"/>`);
+        over.push(txt(tx, ty, 'your plan', 'var(--rd-accent)', 'end', `font-weight="600" ${halo}`));
       }
+      out.push(...over);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }

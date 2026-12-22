@@ -133,7 +133,7 @@ const presets = [
     padding: 0 1rem 1rem;
   }
   .bb-charts figure { margin: 0; }
-  .bb-charts figcaption { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rd-muted); margin-bottom: 0.3rem; }
+  .bb-charts figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); margin: 0 0 0.3rem !important; border-top: 0 !important; padding-top: 0 !important; }
   .bb-charts svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .bb-notes { padding: 0 1rem 0 2.1rem; }
   .pv-notes li.bad { color: var(--rd-accent); }
@@ -266,26 +266,41 @@ const presets = [
       root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
     }
 
+    // charts are drawn at the real width of their box, so that the text keeps its size
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(300, svg.clientWidth || 480)));
+    const nice = (m: number) => { const e = Math.pow(10, Math.floor(Math.log10(m)) - 1); return [2, 2.5, 5, 10, 20, 25, 50, 100].map((k) => k * e).find((s) => m / s <= 6)!; };
+    const label = (svg: SVGSVGElement, x: number, y: number, t: string, fill: string, anchor: 'start' | 'middle' | 'end' = 'start') =>
+      svg.append(svgEl('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor, 'font-size': 11.5, fill, class: 'halo' }, t));
+
     function axes(svg: SVGSVGElement, xMax: number, yMax: number, xLabel: string, yLabel: string, y2?: { max: number; label: string }) {
-      const W = 480, H = 240, L = 54, R = y2 ? 54 : 14, T = 14, B = 38;
+      const W = width(svg), H = W < 560 ? 260 : 300, L = 60, R = y2 ? 58 : 16, T = 26, B = 42;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.replaceChildren();
       const X = (x: number) => L + (x / xMax) * (W - L - R);
       const Y = (y: number) => H - B - (y / yMax) * (H - T - B);
-      const nice = (m: number) => { const e = Math.pow(10, Math.floor(Math.log10(m))); return [1, 2, 2.5, 5, 10].map((k) => k * e).find((s) => m / s <= 6)!; };
       const sx = nice(xMax), sy = nice(yMax);
+      const tick = { 'font-size': 11.5, fill: 'var(--rd-muted)' };
       for (let x = 0, _k = 0; (x <= xMax + 1e-9) && _k < 2000; x += sx, _k++) {
         svg.append(svgEl('line', { x1: X(x), x2: X(x), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
-        svg.append(svgEl('text', { x: X(x), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+x.toFixed(3))));
+        svg.append(svgEl('text', { x: X(x), y: H - B + 17, 'text-anchor': 'middle', ...tick }, String(+x.toFixed(3))));
       }
       for (let y = 0, _k = 0; (y <= yMax + 1e-9) && _k < 2000; y += sy, _k++) {
         svg.append(svgEl('line', { x1: L, x2: W - R, y1: Y(y), y2: Y(y), stroke: 'var(--rd-line)' }));
-        svg.append(svgEl('text', { x: L - 6, y: Y(y) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+y.toFixed(3))));
-        if (y2) svg.append(svgEl('text', { x: W - R + 6, y: Y(y) + 3, 'font-size': 10, fill: 'var(--rd-blue)' }, f((y / yMax) * y2.max, y2.max < 10 ? 1 : 0)));
+        svg.append(svgEl('text', { x: L - 7, y: Y(y) + 4, 'text-anchor': 'end', ...tick }, String(+y.toFixed(3))));
       }
-      svg.append(svgEl('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, xLabel));
-      svg.append(svgEl('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, yLabel));
-      if (y2) svg.append(svgEl('text', { x: W - 16, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-blue)', transform: `rotate(90 ${W - 16} ${(T + H - B) / 2})` }, y2.label));
-      return { X, Y, T, B, H };
+      if (y2) { // the right axis has round values of its own
+        const s2 = nice(y2.max), Y2 = (v: number) => Y((v / y2.max) * yMax);
+        svg.append(svgEl('line', { x1: W - R, x2: W - R, y1: T, y2: H - B, stroke: 'var(--rd-muted)' }));
+        for (let v = 0, _k = 0; (v <= y2.max + 1e-9) && _k < 2000; v += s2, _k++) {
+          svg.append(svgEl('line', { x1: W - R, x2: W - R + 5, y1: Y2(v), y2: Y2(v), stroke: 'var(--rd-muted)' }));
+          svg.append(svgEl('text', { x: W - R + 9, y: Y2(v) + 4, ...tick }, String(+v.toFixed(3))));
+        }
+      }
+      const title = { 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' };
+      svg.append(svgEl('text', { x: (L + W - R) / 2, y: H - 6, ...title }, xLabel));
+      svg.append(svgEl('text', { x: 13, y: (T + H - B) / 2, ...title, transform: `rotate(-90 13 ${(T + H - B) / 2})` }, yLabel));
+      if (y2) svg.append(svgEl('text', { x: W - 13, y: (T + H - B) / 2, ...title, transform: `rotate(90 ${W - 13} ${(T + H - B) / 2})` }, y2.label));
+      return { X, Y, T, B, H, W, L, R };
     }
 
     function charts() {
@@ -294,21 +309,31 @@ const presets = [
       const sa = root.querySelector<SVGSVGElement>('[data-chart="ab"]')!;
       const abMax = Math.max(...b.steps.map((s) => s.burnArea)) / 100 || 1;
       const A = axes(sa, b.burnout, abMax * 1.1, 'web burned, mm', 'burning area, cm²');
-      sa.append(svgEl('path', { d: b.steps.map((s, i) => `${i ? 'L' : 'M'}${A.X(s.y).toFixed(1)},${A.Y(s.burnArea / 100).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-hot)', 'stroke-width': 2.5 }));
-      if (b.web < b.burnout - 1e-6) {
-        sa.append(svgEl('line', { x1: A.X(b.web), x2: A.X(b.web), y1: A.T, y2: A.H - A.B, stroke: 'var(--rd-muted)', 'stroke-dasharray': '4 4' }));
-        sa.append(svgEl('text', { x: A.X(b.web) - 4, y: A.T + 12, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, 'flame reaches case → sliver'));
-      }
+      // the end of the web, named above the plot
+      const sliver = b.sliverFraction > 0.005, xw = A.X(Math.min(b.web, b.burnout));
+      sa.append(svgEl('line', { x1: xw, x2: xw, y1: A.T - 14, y2: A.H - A.B, stroke: 'var(--rd-muted)', 'stroke-dasharray': '4 4' }));
+      label(sa, Math.max(A.L + 128, xw - 6), A.T - 7, sliver ? 'flame at the case' : 'web burned through', 'var(--rd-muted)', 'end');
+      if (sliver && A.W - A.R - xw > 50) label(sa, xw + 6, A.T - 7, 'sliver', 'var(--rd-muted)');
+      sa.append(svgEl('path', { d: b.steps.map((s, i) => `${i ? 'L' : 'M'}${A.X(s.y).toFixed(1)},${A.Y(s.burnArea / 100).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-hot)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
       sa.append(svgEl('line', { 'data-cursor': '', x1: 0, x2: 0, y1: A.T, y2: A.H - A.B, stroke: 'var(--rd-accent)', 'stroke-width': 1.5 }));
 
       // Pressure and thrust vs time (proportional here: F = C_F · p · A_t)
       const sp = root.querySelector<SVGSVGElement>('[data-chart="pt"]')!;
       const tMax = p.burnTime || 1;
       const P = axes(sp, tMax, p.pMax * 1.15 || 1, 'time, s', 'chamber pressure, MPa', { max: (p.fMax * 1.15) / 1000, label: 'thrust, kN' });
-      sp.append(svgEl('path', { d: p.trace.map((s, i) => `${i ? 'L' : 'M'}${P.X(s.t).toFixed(1)},${P.Y(s.p).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.5 }));
+      sp.append(svgEl('path', { d: p.trace.map((s, i) => `${i ? 'L' : 'M'}${P.X(s.t).toFixed(1)},${P.Y(s.p).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
       sp.append(svgEl('line', { 'data-cursor': '', x1: 0, x2: 0, y1: P.T, y2: P.H - P.B, stroke: 'var(--rd-accent)', 'stroke-width': 1.5 }));
+      // the name on the line, above the highest point of the line under it
+      const x0 = P.L + 14, near = p.trace.filter((s) => P.X(s.t) <= x0 + 150);
+      label(sp, x0, Math.max(P.T + 12, P.Y(Math.max(...near.map((s) => s.p))) - 9), 'pressure and thrust', 'var(--rd-blue)');
       (sa as any)._X = A.X;
       (sp as any)._X = P.X;
+    }
+
+    if ('ResizeObserver' in window) {
+      const box = root.querySelector('[data-chart="ab"]')!;
+      let w = Math.round(box.getBoundingClientRect().width);
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (nw > 0 && Math.abs(nw - w) > 8) { w = nw; if (bb && perf) { charts(); draw(); } } }).observe(box);
     }
 
     function draw() {

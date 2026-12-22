@@ -1,109 +1,179 @@
 ---
-// A solid motor nozzle in half section, with the convective heat transfer along it above (the area scaling of the
-// Bartz correlation, heatRatio in src/lib/nozzle.ts). Schematic: the layers are drawn thicker than to scale.
+// A solid motor nozzle in full section, with the convective heat transfer along it above (the area scaling of the
+// Bartz correlation, heatRatio in src/lib/nozzle.ts). The gas path has an area ratio of 8 and a 15° cone, as in the
+// worked example of the page. Schematic: the layers are drawn thicker than to scale.
+import DrawDefs from './DrawDefs.astro';
 import { heatRatio } from '../lib/nozzle';
+import { bezier, hexBolt, oRing, path as line, span, type Pt } from '../lib/draw';
 
-const yAx = 292, rt = 30, xt = 170; // axis, throat radius (px), throat station
-const xIn = 52, xOut = 424; // entrance (attachment) and exit stations
-const conv = (35 * Math.PI) / 180, div = (15 * Math.PI) / 180;
+const CY = 300, rt = 38, xt = 366; // axis, throat radius, throat station
+const conv = (40 * Math.PI) / 180, div = (15 * Math.PI) / 180;
 const Rc1 = 1.5 * rt, Rc2 = 0.6 * rt; // throat radii of curvature, upstream and downstream
-const xa = xt - Rc1 * Math.sin(conv), xb = xt + Rc2 * Math.sin(div);
-const ra = rt + Rc1 * (1 - Math.cos(conv)), rb = rt + Rc2 * (1 - Math.cos(div));
-/** Radius of the flow surface at station x: a 35° cone, two circular arcs at the throat and a 15° cone. */
-const r = (x: number) =>
-  x <= xa ? ra + (xa - x) * Math.tan(conv)
-  : x <= xt ? rt + Rc1 - Math.sqrt(Rc1 * Rc1 - (x - xt) ** 2)
-  : x <= xb ? rt + Rc2 - Math.sqrt(Rc2 * Rc2 - (x - xt) ** 2)
-  : rb + (x - xb) * Math.tan(div);
-const xs = Array.from({ length: 187 }, (_, k) => xIn + ((xOut - xIn) * k) / 186);
-const Y = (rad: number) => yAx - rad;
-const rIn = r(xIn), rOut = r(xOut);
-// layer thicknesses (px) along the nozzle
-const tLiner = (x: number) => (x < xt - 34 ? 13 : x < xt + 30 ? 0 : x < xt + 120 ? 12 : 12 - (6 * (x - xt - 120)) / (xOut - xt - 120));
-const tInsert = (x: number) => (x >= xt - 34 && x < xt + 30 ? 22 : 0);
-const tIns = (x: number) => (x < xt + 30 ? 7 : 0);
-const tShell = (x: number) => (x < xt + 30 ? 9 : 4);
-const band = (a: (x: number) => number, b: (x: number) => number, keep: (x: number) => boolean) => {
-  const pts = xs.filter(keep);
-  return `M${pts.map((x) => `${x.toFixed(1)},${Y(r(x) + a(x)).toFixed(1)}`).join(' L')} L${pts.slice().reverse().map((x) => `${x.toFixed(1)},${Y(r(x) + b(x)).toFixed(1)}`).join(' L')} Z`;
+const xa = xt - Rc1 * Math.sin(conv), ra = rt + Rc1 * (1 - Math.cos(conv));
+const xb = xt + Rc2 * Math.sin(div), rb = rt + Rc2 * (1 - Math.cos(div));
+const rE = rt * Math.sqrt(8), xE = xb + (rE - rb) / Math.tan(div);
+const xF = 222, rF = 94; // the face of the flange, and the gas path there
+const xc = 302, rc = ra + (xa - xc) * Math.tan(conv); // start of the 40° cone
+const nose = bezier([[xF, rF], [xF + 34, rF - 3], [xc - 22, rc + 22 * Math.tan(conv)], [xc, rc]], 24);
+/** Radius of the flow surface at station x: a rounded entrance, a 40° cone, two arcs at the throat and a 15° cone. */
+const r = (x: number): number => {
+  if (x <= xF) return rF + 0.09 * (xF - x) + 0.0009 * (xF - x) ** 2;
+  if (x < xc) {
+    const i = Math.max(1, nose.findIndex((p) => p[0] >= x)), [a, b] = [nose[i - 1], nose[i]];
+    return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+  }
+  return x <= xa ? ra + (xa - x) * Math.tan(conv)
+    : x <= xt ? rt + Rc1 - Math.sqrt(Rc1 * Rc1 - (x - xt) ** 2)
+    : x <= xb ? rt + Rc2 - Math.sqrt(Rc2 * Rc2 - (x - xt) ** 2)
+    : rb + (x - xb) * Math.tan(div);
 };
-const inEntrance = (x: number) => x < xt - 34 + 0.01;
-const inThroat = (x: number) => x >= xt - 34 && x <= xt + 30;
-const inExit = (x: number) => x >= xt + 30 - 0.01;
-const t1 = (x: number) => tLiner(x) + tInsert(x);
-const t2 = (x: number) => t1(x) + tIns(x);
-const t3 = (x: number) => t2(x) + tShell(x);
-const entranceLiner = band(() => 0, tLiner, inEntrance);
-const insert = band(() => 0, tInsert, inThroat);
-const exitLiner = band(() => 0, tLiner, inExit);
-const insulator = band(t1, t2, (x) => x <= xt + 30);
-const housing = band(t2, t3, (x) => x <= xt + 30);
-const shell = band(t1, t3, inExit);
-const flow = `M${xs.map((x) => `${x.toFixed(1)},${Y(r(x)).toFixed(1)}`).join(' L')}`;
-// the heat-transfer band above
-const hTop = 22, hBot = 96, H = (v: number) => hBot - v * (hBot - hTop);
-const heat = `M${xs.map((x) => `${x.toFixed(1)},${H(heatRatio((r(x) / rt) ** 2)).toFixed(1)}`).join(' L')}`;
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
-// the labels that the throat line crosses keep a band of the panel colour round their letters
-const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
-const flangeTop = Y(rIn + t3(xIn) + 30);
+const area = (pts: Pt[]) => line(pts.map(([x, rad]): Pt => [x, CY - rad]));
+const wall = (a: number, b: number, off: (x: number) => number = () => 0, n = 30): Pt[] => span(a, b, n).map((x): Pt => [x, r(x) + off(x)]);
+
+// stations and radii of the parts
+const xI0 = 318, xSeat = 408, xNose = 428, xH = 470; // insert: front face, seat, end of its lip; end of the housing
+const tIns = 9, tH = 11;
+const taper = (x: number) => 90 - ((x - xI0) * 11) / (xSeat - xI0); // outer surface of the insert: smaller toward the aft end
+const tLin = (x: number) => 17 - (6 * (x - xSeat)) / (xE - xSeat); // exit cone liner
+const linerOut = (x: number) => r(x) + tLin(x);
+const rLip = r(xNose) + 8; // the lap between the insert and the exit cone liner
+const shell = (x: number) => linerOut(x) + 5.5;
+const rFl = 164, rBolt = 149, rRing = 125, xFb = xF + 26; // flange: outside radius, bolt circle, seal, back face
+const inner: Pt[] = [[xF, 107], [xI0 - 14, taper(xI0) + tIns], [xI0, taper(xI0) + tIns], [xSeat + tIns, taper(xSeat + tIns) + tIns]];
+const housing = area([
+  [xF, 107], [xF, rRing - 8], [xF + 11, rRing - 8], [xF + 11, rRing + 8], [xF, rRing + 8], [xF, rFl], [xFb, rFl], [xFb, 126],
+  ...bezier([[xFb, 126], [xFb + 2, 117], [xFb + 10, 114.5], [xI0, taper(xI0) + tIns + tH]], 12).slice(1),
+  ...bezier([[xSeat - 20, taper(xSeat - 20) + tIns + tH], [xSeat + 10, taper(xSeat + 10) + tIns + tH], [xSeat + 20, shell(xSeat + 20) + 13], [xH, shell(xH) + 7]], 16),
+  [xH, linerOut(xH) + 0.2], ...wall(xSeat + tIns, xH, tLin, 10).reverse(),
+  ...inner.slice().reverse().slice(0, 3),
+]);
+const sleeve = area([
+  [xI0, taper(xI0)], [xI0, taper(xI0) + tIns], [xSeat + tIns, taper(xSeat + tIns) + tIns], [xSeat + tIns, linerOut(xSeat + tIns)], [xSeat, linerOut(xSeat)], [xSeat, taper(xSeat)],
+]);
+const insert = area([
+  ...wall(xI0, xNose), [xNose, rLip], [xSeat, rLip], [xSeat, taper(xSeat)], [xI0, taper(xI0)],
+]);
+const entrance = area([...wall(xF + 1.2, xI0), [xI0, taper(xI0) + tIns], [xI0 - 14, taper(xI0) + tIns], [xF + 1.2, 107]]);
+const exitLiner = area([[xNose, rLip], ...wall(xNose, xE), ...wall(xSeat, xE, tLin).reverse(), [xSeat, rLip]]);
+const exitShell = area([...wall(xH, xE, tLin), ...wall(xH, xE, (x) => tLin(x) + 5.5).reverse()]);
+// the end of the motor: the aft closure and its insulation
+const xM = 118;
+const seat = (x: number) => (x > xF - 40 ? 107 : 107 + 0.14 * (xF - 40 - x) + 0.002 * (xF - 40 - x) ** 2); // the bore of the closure
+const closure = area([[xM, 148], [xF - 42, rFl], [xF, rFl], ...span(xF, xM, 24).map((x): Pt => [x, seat(x)])]);
+const closureIns = area([...wall(xM, xF - 1.2), ...span(xF - 1.2, xM, 24).map((x): Pt => [x, seat(x)])]);
+const both = (pts: Pt[]) => line([...pts.map(([x, q]): Pt => [x, CY - q]), ...pts.slice().reverse().map(([x, q]): Pt => [x, CY + q])]);
+const gas = both([...wall(xM, xE, () => 0, 120)]);
+const bolt = hexBolt(0, 0, 11, 62, 30);
+// the gas-side wall, coloured by the local heat transfer
+const hAt = (x: number) => heatRatio((r(x) / rt) ** 2);
+const segs = span(xF, xE, 84);
+const mix = (v: number) => `color-mix(in srgb, var(--rd-hot) ${Math.round(100 * v)}%, var(--rd-muted))`;
+
+// the heat-transfer chart
+const y0 = 106, y1 = 32, H = (v: number) => y0 - v * (y0 - y1);
+const curve = line(span(xF, xE, 200).map((x): Pt => [x, H(hAt(x))]), false);
+const names: { t: string; sub?: string; x: number; y: number; to: Pt; anchor?: 'end' | 'middle'; from?: Pt }[] = [
+  { t: 'Throat insert', sub: 'graphite or carbon-carbon', x: 402, y: 150, to: [388, CY - 62], from: [418, 173] },
+  { t: 'Exit cone liner', sub: 'carbon or silica phenolic', x: 640, y: 144, to: [560, CY - r(560) - 6], from: [636, 158] },
+  { t: 'Bolt', x: 292, y: 156, to: [xFb + 5, CY - rBolt], from: [288, 152] },
+  { t: 'Aft closure', x: 14, y: 156, to: [150, CY - 136], from: [111, 153] },
+  { t: 'O-ring seal', x: 122, y: 484, to: [xF + 5, CY + rRing + 2], from: [210, 471] },
+  { t: 'Housing', x: 262, y: 484, to: [288, CY + 113], from: [288, 468] },
+  { t: 'Entrance liner', sub: 'carbon phenolic', x: 338, y: 464, to: [284, CY + 94], from: [334, 458] },
+  { t: 'Insulator', x: 478, y: 464, to: [398, CY + 86], from: [474, 458] },
+  { t: 'Exit cone shell', sub: 'composite or metal', x: 640, y: 464, to: [586, CY + linerOut(586) + 2.8], from: [636, 458] },
+];
 ---
 
 <figure class="viz nozzle-sec">
   <p class="viz-title">A solid motor nozzle, and where the heat goes</p>
-  <svg viewBox="0 0 440 306" role="img" aria-labelledby="nzs-desc" style="max-width: 640px; margin: 0 auto;">
+  <svg viewBox="0 0 860 494" role="img" aria-labelledby="nzs-desc">
     <desc id="nzs-desc">
-      Above: the convective heat transfer coefficient along the nozzle, relative to its value at the throat. It is low in
-      the entrance, rises steeply to a peak at the throat, and falls along the exit cone. Below: the nozzle in half
-      section. A steel housing with a flange bolts to the aft closure and seals to it. Inside the housing, a carbon
-      phenolic liner protects the entrance, a graphite or carbon-carbon insert forms the throat, with an insulator behind
-      it, and the exit cone has a carbon or silica phenolic liner in a composite or metal shell.
+      Above: the convective heat transfer coefficient along the nozzle, relative to its value at the throat. It rises
+      through the entrance to a peak at the throat, and falls along the exit cone to 0.15 at the exit. Below, at the same
+      stations: the nozzle in full section. A steel housing has a flange that bolts to the aft closure, with an O-ring in
+      a groove of the flange face. In the housing, a carbon phenolic liner forms the entrance. A graphite or carbon-carbon
+      insert forms the throat, with an insulator sleeve behind it and a shoulder at its aft end. The exit cone has a
+      carbon or silica phenolic liner in a thin composite or metal shell. The gas flows from left to right.
     </desc>
+    <DrawDefs id="nzs" />
+    <defs>
+      <linearGradient id="nzs-gas" gradientUnits="userSpaceOnUse" x1={xM} x2={xE} y1="0" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.2"></stop>
+        {span(xF, xE, 14).map((x) => (
+          <stop offset={((x - xM) / (xE - xM)).toFixed(3)} stop-color="var(--rd-hot)" stop-opacity={(0.2 + 0.55 * hAt(x)).toFixed(2)}></stop>
+        ))}
+      </linearGradient>
+      <linearGradient id="nzs-plume" x1="0" x2="1">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.28"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </linearGradient>
+    </defs>
+
     <!-- heat transfer -->
-    <line x1={xIn} x2={xOut} y1={hBot} y2={hBot} stroke="var(--rd-line)"></line>
-    <line x1={xIn} x2={xOut} y1={H(0.5)} y2={H(0.5)} stroke="var(--rd-line)" stroke-dasharray="2 3"></line>
-    <line x1={xIn} x2={xOut} y1={hTop} y2={hTop} stroke="var(--rd-line)" stroke-dasharray="2 3"></line>
-    <text x={xIn - 6} y={hBot + 3} font-size="10" fill={muted} text-anchor="end">0</text>
-    <text x={xIn - 6} y={H(0.5) + 3} font-size="10" fill={muted} text-anchor="end">0.5</text>
-    <text x={xIn - 6} y={hTop + 3} font-size="10" fill={muted} text-anchor="end">1</text>
-    <text x="6" y="12" font-size="10.5" fill={ink}>heat transfer, h / h at the throat</text>
-    <path d={heat} fill="none" stroke="var(--rd-hot)" stroke-width="2.4"></path>
-    <line x1={xt} x2={xt} y1={hTop} y2={Y(rt + 22)} stroke="var(--rd-hot)" stroke-width="1" stroke-dasharray="3 3"></line>
-    <text x={xt + 28} y={hTop + 4} font-size="10" fill="var(--rd-hot)">peak at the throat</text>
-    <!-- nozzle -->
-    <line x1="8" x2="434" y1={yAx} y2={yAx} stroke={muted} stroke-dasharray="12 3 2 3" stroke-width="0.8"></line>
-    <path d={housing} fill="var(--rd-steel)" fill-opacity="0.85"></path>
-    <path d={`M${xIn - 4},${Y(rIn + t2(xIn))} L${xIn - 4},${flangeTop} L${xIn + 14},${flangeTop} L${xIn + 14},${Y(r(xIn + 14) + t3(xIn + 14))} Z`} fill="var(--rd-steel)" fill-opacity="0.85"></path>
-    <path d={insulator} fill="var(--rd-insul)" fill-opacity="0.8"></path>
-    <path d={entranceLiner} fill="var(--rd-propellant)" fill-opacity="0.75"></path>
-    <path d={insert} fill="var(--rd-muted)" fill-opacity="0.9"></path>
-    <path d={exitLiner} fill="var(--rd-propellant)" fill-opacity="0.55"></path>
-    <path d={shell} fill="var(--rd-blue)" fill-opacity="0.55"></path>
-    <path d={flow} fill="none" stroke={ink} stroke-width="1.2"></path>
-    <!-- seal and bolt at the flange -->
-    <circle cx={xIn - 6} cy={Y(rIn + t3(xIn) + 6)} r="2.4" fill="var(--rd-ink)"></circle>
-    <line x1={xIn - 10} x2={xIn + 18} y1={Y(rIn + t3(xIn) + 20)} y2={Y(rIn + t3(xIn) + 20)} stroke={ink} stroke-width="2.2"></line>
-    <!-- labels -->
-    <text x={xIn + 26} y={flangeTop + 10} font-size="10.5" fill={ink} {...halo}>housing and flange</text>
-    <text x={xIn + 26} y={flangeTop + 24} font-size="10" fill={muted} {...halo}>bolts and seals to the aft closure</text>
-    <line x1={xt - 70} x2={xt - 92} y1={Y(r(xt - 70) + 6)} y2={Y(r(xt - 70) - 30)} stroke={muted}></line>
-    <text x={xt - 92} y={Y(r(xt - 70) - 30) + 12} font-size="10.5" fill={ink} text-anchor="middle">entrance liner</text>
-    <line x1={xt + 6} x2={xt + 6} y1={Y(rt + 9)} y2={yAx - 20} stroke={muted}></line>
-    <text x={xt + 10} y={yAx - 9} font-size="10.5" fill={ink}>throat insert: graphite or C-C</text>
-    <line x1={xt + 22} x2={xt + 58} y1={Y(rt + 25)} y2={Y(rt + 70)} stroke={muted}></line>
-    <text x={xt + 60} y={Y(rt + 70) - 2} font-size="10.5" fill={ink}>insulator</text>
-    <line x1={xt + 150} x2={xt + 150} y1={Y(r(xt + 150) + 5)} y2={Y(r(xt + 150) - 18)} stroke={muted}></line>
-    <text x={xt + 150} y={Y(r(xt + 150) - 18) + 12} font-size="10.5" fill={ink} text-anchor="middle">exit cone liner</text>
-    <text x={xt + 150} y={Y(r(xt + 150) - 18) + 26} font-size="10" fill={muted} text-anchor="middle">carbon or silica phenolic</text>
-    <line x1={xOut - 30} x2={xOut - 30} y1={Y(r(xOut - 30) + 14)} y2={Y(r(xOut - 30) + 40) + 2} stroke={muted}></line>
-    <text x={xOut - 6} y={Y(r(xOut - 30) + 40) - 4} font-size="10.5" fill={ink} text-anchor="end">exit cone shell</text>
-    <text x={xIn - 40} y={yAx - 9} font-size="10" fill={muted}>gas from the chamber</text>
-    <text x={xOut - 6} y={yAx - 8} font-size="10" fill={muted} text-anchor="end">exit</text>
+    {[0, 0.25, 0.5, 0.75, 1].map((v) => (
+      <Fragment>
+        <line x1={xF} x2={xE} y1={H(v)} y2={H(v)} stroke="var(--rd-line)" stroke-dasharray={v ? '2 4' : undefined}></line>
+        <text x={xF - 8} y={H(v) + 4} font-size="12" fill="var(--rd-muted)" text-anchor="end">{v}</text>
+      </Fragment>
+    ))}
+    <text x="14" y="60" font-size="13" fill="var(--rd-ink)">Heat transfer</text>
+    <text x="14" y="77" font-size="13" fill="var(--rd-ink)">h ÷ h at the throat</text>
+    <line x1={xt} x2={xt} y1={H(1)} y2={CY - rt} stroke="var(--rd-hot)" stroke-width="1" stroke-dasharray="4 4"></line>
+    <path d={curve} fill="none" stroke="var(--rd-hot)" stroke-width="2.6"></path>
+    <circle cx={xt} cy={H(1)} r="3.6" fill="var(--rd-hot)"></circle>
+    <text x={xt} y={H(1) - 10} font-size="13" fill="var(--rd-hot)" text-anchor="middle">peak at the throat</text>
+    <text x={xE + 10} y={H(hAt(xE)) + 4} font-size="13" fill="var(--rd-hot)">{hAt(xE).toFixed(2)} at the exit</text>
+
+    <!-- gas -->
+    <path d={line([[xE, CY - rE], [846, CY - rE - 32], [846, CY + rE + 32], [xE, CY + rE]])} fill="url(#nzs-plume)"></path>
+    <path d={gas} fill="url(#nzs-gas)"></path>
+
+    <!-- the cut parts: the top half, and its mirror image -->
+    {[undefined, `matrix(1 0 0 -1 0 ${2 * CY})`].map((t) => (
+      <g transform={t} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+        <path d={closure} fill="var(--rd-steel)" fill-opacity="0.75"></path>
+        <path d={closure} fill="url(#nzs-cut2)" stroke="none"></path>
+        <path d={closureIns} fill="var(--rd-insul)"></path>
+        <path d={housing} fill="var(--rd-steel)"></path>
+        <path d={housing} fill="url(#nzs-cut)" stroke="none"></path>
+        <path d={sleeve} fill="var(--rd-panel)"></path>
+        <path d={sleeve} fill="var(--rd-insul)" fill-opacity="0.45"></path>
+        <path d={entrance} fill="var(--rd-insul)"></path>
+        <path d={exitLiner} fill="var(--rd-insul)"></path>
+        <path d={entrance} fill="url(#nzs-cut2)" stroke="none"></path>
+        <path d={exitLiner} fill="url(#nzs-cut2)" stroke="none"></path>
+        <path d={insert} fill="var(--rd-muted)"></path>
+        <path d={exitShell} fill="var(--rd-steel)"></path>
+        <path d={oRing(xF + 5.5, CY - rRing - 1, 12.6, 11, 'horizontal')} fill="var(--rd-insul)" stroke-opacity="0.9"></path>
+        <rect x={xF} y={CY - rBolt - 6.6} width={xFb - xF} height="13.2" fill="var(--rd-panel)"></rect>
+        <g transform={`translate(${xFb},${CY - rBolt}) rotate(90)`} fill="color-mix(in srgb, var(--rd-ink) 40%, var(--rd-steel))" stroke-opacity="0.8">
+          <path d={bolt.shank}></path><path d={bolt.thread}></path><path d={bolt.head}></path>
+          <path d={bolt.headEdges} stroke="var(--rd-panel)" stroke-opacity="0.6"></path>
+        </g>
+        {segs.slice(1).map((x, i) => (
+          <line x1={segs[i]} x2={x} y1={CY - r(segs[i])} y2={CY - r(x)} stroke={mix(hAt((x + segs[i]) / 2))} stroke-opacity="1" stroke-width={1.6 + 2 * hAt(x)} stroke-linecap="round"></line>
+        ))}
+      </g>
+    ))}
+    <line x1="20" x2="840" y1={CY} y2={CY} stroke="var(--rd-muted)" stroke-width="0.8" stroke-dasharray="14 3 2 3"></line>
+    <text x={xM + 8} y={CY - 10} font-size="13" fill="var(--rd-ink)">gas from the chamber</text>
+    <line x1="700" x2="780" y1={CY - 26} y2={CY - 26} stroke="var(--rd-hot)" stroke-width="2" marker-end="url(#nzs-hot)"></line>
+
+    <!-- names -->
+    {names.map((n) => (
+      <g>
+        <line x1={n.from![0]} y1={n.from![1]} x2={n.to[0]} y2={n.to[1]} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+        <circle cx={n.to[0]} cy={n.to[1]} r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+        <text x={n.x} y={n.y} font-size="14" font-weight="600" fill="var(--rd-ink)" class="halo">{n.t}</text>
+        {n.sub && <text x={n.x} y={n.y + 17} font-size="12.5" fill="var(--rd-muted)" class="halo">{n.sub}</text>}
+      </g>
+    ))}
   </svg>
   <figcaption>
-    The heat transfer coefficient rises as the gas speeds up and peaks at the throat. Elsewhere it is approximately
-    (A<sub>t</sub>/A)<sup>0.9</sup> times the throat value. Thus the throat gets the most erosion-resistant material: a graphite
-    or carbon-carbon insert, with an insulator behind it so that the housing stays cool. The entrance and the exit cone
-    have tape-wrapped phenolic liners that char and erode slowly. Layers are drawn thicker than to scale.
+    The heat transfer coefficient peaks at the throat. Elsewhere it is approximately (A<sub>t</sub>/A)<sup>0.9</sup> times
+    the throat value. Thus the throat gets the most erosion-resistant material, with an insulator behind it so that the
+    housing stays cool. The pressure pushes the insert aft onto its shoulder. The phenolic liners are tape-wrapped, and
+    they char and erode slowly. Layers are drawn thicker than to scale.
   </figcaption>
 </figure>

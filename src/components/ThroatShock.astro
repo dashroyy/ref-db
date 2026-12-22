@@ -27,28 +27,30 @@ const steps = [
   },
   {
     ms: INSERT.ms[1],
-    html: `<b>The cold outside goes into tension.</b> The hot bore expands, and the cold outside holds it back. Thus the bore goes into compression and the outside into tension. At a surface, the hoop stress is Eα/(1 − ν), here ${K.toFixed(3)} MPa per °C, times the mean temperature less the temperature there. At ${m.peak.t.toFixed(2)} s the mean is ${qp.mean.toFixed(0)} °C and the outside ${qp.T[n - 1].toFixed(0)} °C: the outside gets to ${m.peak.s.toFixed(1)} MPa, ${pct} % of the tensile strength of this graphite. Graphite is brittle and its strength scatters. If the insert cracks, it cracks here, on the cold side, not at the hot bore.`,
+    html: `<b>The cold outside goes into tension.</b> The hot bore expands, and the cold outside holds it back. The hoop stress at a surface is ${K.toFixed(3)} MPa per °C, Eα/(1 − ν), times the mean temperature less the temperature there. At ${m.peak.t.toFixed(2)} s the outside gets to ${m.peak.s.toFixed(1)} MPa, ${pct}% of the tensile strength. Graphite is brittle, and its strength scatters. If the insert cracks, it cracks on the cold side.`,
   },
   {
     ms: INSERT.ms[2],
-    html: `<b>The peak passes in seconds.</b> As the heat gets to the outside, the outside expands too, and the tension falls: ${qe.sg[n - 1].toFixed(1)} MPa at the end of the burn. Only the outer part of the wall is in tension, outside a radius of ${r0p.toFixed(0)} mm. The bore stays in compression, ${Math.abs(minSa).toFixed(0)} MPa at most.`,
+    html: `<b>The peak passes in seconds.</b> As the heat gets to the outside, the outside expands too, and the tension falls: ${qe.sg[n - 1].toFixed(1)} MPa at the end of the burn. At the peak, only the wall outside a radius of ${r0p.toFixed(0)} mm is in tension. The bore stays in compression, ${Math.abs(minSa).toFixed(0)} MPa at most.`,
   },
   {
     ms: INSERT.ms[3],
-    html: `<b>Hold the insert, so that a crack does not matter.</b> With a brittle material and a margin this small, assume that the insert can crack. A cracked insert that is held in place usually survives the burn. A cracked insert that can move changes the throat, or is ejected through it. Thus the backup structure holds the insert in compression, and its retention is a design requirement. A stronger grade, or carbon-carbon, gives more margin.`,
+    html: `<b>Hold the insert, so that a crack does not matter.</b> With this small margin, assume that the insert can crack. A cracked insert that is held in place usually survives the burn. One that can move changes the throat, or is ejected through it. Thus the backup structure holds the insert in compression, and its retention is a design requirement. A stronger grade, or carbon-carbon, gives more margin.`,
   },
 ];
 const offs = Array.from({ length: stops }, (_, i) => (a + (i * (b - a)) / (stops - 1)) / b);
 const crackTop = ring.cy - px(b);
 const crackEnd = ring.cy - px(r0p);
-const arrows = [45, 135, 225, 315].map((d) => [c(d, px(ring.back) + 21), c(d, px(ring.back) + 3)]);
+const arrows = [45, 135, 225, 315].map((d) => [c(d, px(ring.back) + 30), c(d, px(ring.back) + 3)]);
 const tTicks = [0, 1000, 2000, 3000];
 const sTicks = [-80, -40, 0];
+const lead = (deg: number, mm: number) => c(deg, px(mm)).map((v) => Number(v.toFixed(1)));
+const [insA, backA] = [lead(120, (a + b) / 2), lead(60, (b + ring.back) / 2)];
 const hTicks = [0, 2, 4, 6, 8];
 ---
 
 <Explainer name="insert" title="Animation · the thermal shock of a graphite throat insert" steps={steps}>
-  <svg viewBox="0 0 860 334" role="img" aria-labelledby="tsh-desc">
+  <svg viewBox="0 0 860 372" role="img" aria-labelledby="tsh-desc">
     <desc id="tsh-desc">
       An end view of a graphite throat insert in its backup, beside the temperature and the hoop stress across its wall,
       and the same at the bore and at the outside against time. At ignition the bore heats in a fraction of a second while
@@ -59,14 +61,14 @@ const hTicks = [0, 2, 4, 6, 8];
     </desc>
 
     <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="rd" x="846" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
     <defs>
       <radialGradient id="tsh-heat" gradientUnits="userSpaceOnUse" cx={ring.cx} cy={ring.cy} r={px(b)}>
         {offs.map((o, i) => (
           <stop data-k={`ti${i}`} offset={o.toFixed(4)} stop-color="var(--rd-hot)" {...attrs(S[`ti${i}`])}></stop>
         ))}
       </radialGradient>
-      <marker id="tsh-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-ok)"></path></marker>
+      <marker id="tsh-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-ok)"></path></marker>
     </defs>
 
     <!-- the end view: the gas in the bore, the graphite insert, the backup -->
@@ -77,66 +79,75 @@ const hTicks = [0, 2, 4, 6, 8];
     <path data-k="tz" fill="var(--rd-accent)" fill-rule="evenodd" {...attrs(S.tz)}></path>
     <circle cx={ring.cx} cy={ring.cy} r={px(b)} fill="none" stroke="var(--rd-muted)"></circle>
     <circle cx={ring.cx} cy={ring.cy} r={px(a)} fill="none" stroke="var(--rd-muted)"></circle>
-    <text x={ring.cx} y={ring.cy - 4} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">gas</text>
-    <text x={ring.cx} y={ring.cy + 11} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">{INSERT.Tg} °C</text>
-    <text x={ring.cx} y={ring.cy + px((a + b) / 2) + 4} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">graphite insert</text>
-    <text x={ring.cx} y={ring.cy + px((b + ring.back) / 2) + 4} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">backup</text>
-    <text data-k="tzLab" y={ring.cy + 4} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo" {...attrs(S.tzLab)}>tension</text>
+    <text x={ring.cx} y={ring.cy - 4} font-size="12" text-anchor="middle" fill="var(--rd-ink)" class="halo">gas</text>
+    <text x={ring.cx} y={ring.cy + 11} font-size="12" text-anchor="middle" fill="var(--rd-ink)" class="halo">{INSERT.Tg} °C</text>
+    {[[insA, 62, 'graphite insert'], [backA, 236, 'backup']].map(([q, x, t]) => (
+      <g>
+        <line x1={q[0]} y1={q[1]} x2={x} y2={ring.cy + 134} stroke="var(--rd-ink)" stroke-width="0.8"></line>
+        <circle cx={q[0]} cy={q[1]} r="2.4" fill="var(--rd-ink)"></circle>
+        <text x={x} y={ring.cy + 147} font-size="13" text-anchor="middle" fill="var(--rd-ink)">{t}</text>
+      </g>
+    ))}
+    <g data-k="tzLab" {...attrs(S.tzLab)}>
+      <line x1={ring.cx + px(b - 3)} x2={ring.cx + px(ring.back) + 6} y1={ring.cy} y2={ring.cy} stroke="var(--rd-ink)" stroke-width="0.8"></line>
+      <circle cx={ring.cx + px(b - 3)} cy={ring.cy} r="2.4" fill="var(--rd-ink)"></circle>
+      <text x={ring.cx + px(ring.back) + 8} y={ring.cy + 4} font-size="13" fill="var(--rd-accent)">tension</text>
+    </g>
     <g data-k="crack" {...attrs(S.crack)}>
-      <line x1={ring.cx} x2={ring.cx} y1={crackTop} y2={crackEnd} stroke="var(--rd-accent)" stroke-width="2.4" stroke-dasharray="4 3"></line>
+      <line x1={ring.cx} x2={ring.cx} y1={crackTop} y2={crackEnd} stroke="var(--rd-ink)" stroke-width="2.4" stroke-dasharray="4 3"></line>
     </g>
     <g data-k="crackLab" {...attrs(S.crackLab)}>
-      <line x1={ring.cx} x2={ring.cx} y1="60" y2={crackTop - 3} stroke="var(--rd-muted)"></line>
-      <text x={ring.cx} y="54" font-size="11.5" text-anchor="middle" fill="var(--rd-accent)" class="halo">a crack starts here, at the outside</text>
+      <line x1={ring.cx} x2={ring.cx} y1="64" y2={crackTop - 3} stroke="var(--rd-ink)" stroke-width="0.8"></line>
+      <text x={ring.cx} y="58" font-size="12" text-anchor="middle" fill="var(--rd-accent)">a crack starts here, at the outside</text>
     </g>
     <g data-k="hold" {...attrs(S.hold)}>
       {arrows.map(([p0, p1]) => (
         <line x1={p0[0].toFixed(1)} y1={p0[1].toFixed(1)} x2={p1[0].toFixed(1)} y2={p1[1].toFixed(1)} stroke="var(--rd-ok)" stroke-width="2.4" marker-end="url(#tsh-a)"></line>
       ))}
     </g>
-    <text data-k="holdLab" x={ring.cx} y="330" font-size="11.5" text-anchor="middle" fill="var(--rd-ok)" class="halo" {...attrs(S.holdLab)}>the backup holds the insert in compression</text>
+    <text data-k="holdLab" x="10" y="364" font-size="12" fill="var(--rd-ok)" class="halo" {...attrs(S.holdLab)}>the backup holds the insert in compression</text>
 
     <!-- across the wall, now -->
-    <text x={X.p0} y="44" font-size="12" fill="var(--rd-muted)">across the wall, now</text>
-    <text transform={`translate(326 ${(YT.y0 + YT.y1) / 2}) rotate(-90)`} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">temperature, °C</text>
-    <text transform={`translate(326 ${(YS.y0 + YS.y1) / 2}) rotate(-90)`} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">hoop stress, MPa</text>
-    {tTicks.map((v) => (
+    <text x={X.p0} y="48" font-size="13" fill="var(--rd-ink)">across the wall, now</text>
+    <text transform={`translate(${X.p0 - 48} ${(YT.y0 + YT.y1) / 2}) rotate(-90)`} font-size="12" text-anchor="middle" fill="var(--rd-ink)">temperature, °C</text>
+    <text transform={`translate(${X.p0 - 48} ${(YS.y0 + YS.y1) / 2}) rotate(-90)`} font-size="12" text-anchor="middle" fill="var(--rd-ink)">hoop stress, MPa</text>
+    {[X.p0, X.h0].map((x) => [YT, YS].map((q) => <line x1={x} x2={x} y1={q.y0} y2={q.y1} stroke="var(--rd-muted)"></line>))}
+    {[...tTicks.map((v) => [TY(v), v]), ...sTicks.map((v) => [SY(v), v])].map(([y, v]) => (
       <g>
-        <line x1={X.p0} x2={X.h1} y1={TY(v)} y2={TY(v)} stroke="var(--rd-line)" stroke-dasharray={v === 0 ? undefined : '2 4'}></line>
-        <text x={X.p0 - 6} y={TY(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+        {[X.p0, X.h0].map((x) => <line x1={x - 4} x2={x} y1={y} y2={y} stroke="var(--rd-muted)"></line>)}
+        <text x={X.p0 - 7} y={y + 4} font-size="12" text-anchor="end" fill="var(--rd-ink)">{v < 0 ? `−${-v}` : v}</text>
       </g>
     ))}
-    {sTicks.map((v) => (
+    {[[X.p0, X.p1], [X.h0, X.h1]].map(([x1, x2]) => (
       <g>
-        <line x1={X.p0} x2={X.h1} y1={SY(v)} y2={SY(v)} stroke="var(--rd-line)" stroke-dasharray={v === 0 ? undefined : '2 4'}></line>
-        <text x={X.p0 - 6} y={SY(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v === 0 ? '0' : `−${-v}`}</text>
+        {[TY(0), SY(0)].map((y) => <line x1={x1} x2={x2} y1={y} y2={y} stroke="var(--rd-muted)"></line>)}
+        <line x1={x1} x2={x2} y1={SY(ft)} y2={SY(ft)} stroke="var(--rd-accent)" stroke-dasharray="6 4"></line>
       </g>
     ))}
-    <line x1={X.p0} x2={X.h1} y1={SY(ft)} y2={SY(ft)} stroke="var(--rd-accent)" stroke-dasharray="6 4"></line>
-    <text x={X.p0 - 6} y={SY(ft) + 4} font-size="11" text-anchor="end" fill="var(--rd-accent)">{ft}</text>
-    <text x={X.p0 + 4} y={SY(ft) - 5} font-size="11.5" fill="var(--rd-accent)" class="halo">tensile strength</text>
-    <text x={X.p0} y="316" font-size="11.5" fill="var(--rd-muted)">bore</text>
-    <text x={X.p1} y="316" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">outside</text>
-    <line data-k="tMean" x1={X.p0} x2={X.p1} stroke="var(--rd-muted)" stroke-dasharray="5 4" {...attrs(S.tMean)}></line>
-    <text data-k="tMeanLab" x={X.p1 - 4} font-size="11" text-anchor="end" fill="var(--rd-muted)" class="halo" {...attrs(S.tMeanLab)}>mean</text>
+    <text x={X.p0 - 7} y={SY(ft) + 4} font-size="12" text-anchor="end" fill="var(--rd-accent)">{ft}</text>
+    <text x={X.p0 + 4} y={SY(ft) - 6} font-size="12" fill="var(--rd-accent)">tensile strength</text>
+    <text x={X.p0} y={YS.y0 + 17} font-size="12" fill="var(--rd-ink)">bore</text>
+    <text x={X.p1} y={YS.y0 + 17} font-size="12" text-anchor="end" fill="var(--rd-ink)">outside</text>
+    <line data-k="tMean" x1={(X.p0 + X.p1) / 2} x2={X.p1} stroke="var(--rd-muted)" stroke-dasharray="5 4" {...attrs(S.tMean)}></line>
+    <text data-k="tMeanLab" x={X.p1 - 4} font-size="12" text-anchor="end" fill="var(--rd-ink)" class="halo" {...attrs(S.tMeanLab)}>mean</text>
     <path data-k="tLine" d={S.tLine.d} fill="none" stroke="var(--rd-hot)" stroke-width="2.2"></path>
     <line data-k="gapT" x1={X.p1 + 7} x2={X.p1 + 7} stroke="var(--rd-accent)" stroke-width="2.5" {...attrs(S.gapT)}></line>
-    <text data-k="tLabA" x={X.p0 + 4} font-size="11.5" fill="var(--rd-hot)" class="halo" {...attrs(S.tLabA)}>{S.tLabA.text}</text>
-    <text data-k="tLabB" x={X.p1 - 2} font-size="11.5" text-anchor="end" fill="var(--rd-blue)" class="halo" {...attrs(S.tLabB)}>{S.tLabB.text}</text>
+    <text data-k="tLabA" x={X.p0 + 4} font-size="12" fill="var(--rd-hot)" class="halo" {...attrs(S.tLabA)}>{S.tLabA.text}</text>
+    <text data-k="tLabB" x={X.p1 + 13} font-size="12" fill="var(--rd-blue)" class="halo" {...attrs(S.tLabB)}>{S.tLabB.text}</text>
     <path data-k="sLine" d={S.sLine.d} fill="none" stroke="var(--rd-ink)" stroke-width="2.2"></path>
     <circle data-k="dA" cx={X.p0} r="4.5" fill="var(--rd-hot)" {...attrs(S.dA)}></circle>
     <circle data-k="dB" cx={X.p1} r="4.5" fill="var(--rd-blue)" {...attrs(S.dB)}></circle>
-    <text data-k="labA" x={X.p0 + 8} font-size="11.5" fill="var(--rd-hot)" class="halo" {...attrs(S.labA)}>{S.labA.text}</text>
-    <text data-k="labB" x={X.p1 - 2} font-size="11.5" text-anchor="end" fill="var(--rd-blue)" class="halo" {...attrs(S.labB)}>{S.labB.text}</text>
+    <text data-k="labA" x={X.p0 + 8} font-size="12" fill="var(--rd-hot)" class="halo" {...attrs(S.labA)}>{S.labA.text}</text>
+    <text data-k="labB" x={X.p1 + 9} font-size="12" fill="var(--rd-blue)" class="halo" {...attrs(S.labB)}>{S.labB.text}</text>
 
     <!-- at the bore and the outside, against time -->
-    <text x={X.h0} y="44" font-size="12" fill="var(--rd-muted)">against time:</text>
-    <text x={X.h0 + 102} y="44" font-size="12" fill="var(--rd-hot)">bore</text>
-    <text x={X.h0 + 140} y="44" font-size="12" fill="var(--rd-blue)">outside</text>
+    <text x={X.h0} y="48" font-size="13" fill="var(--rd-ink)">against time</text>
+    <text x={X.h0 + 104} y="48" font-size="13" fill="var(--rd-hot)">bore</text>
+    <text x={X.h0 + 144} y="48" font-size="13" fill="var(--rd-blue)">outside</text>
     {hTicks.map((v) => (
-      <text x={HX(v)} y="316" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v === 8 ? '8 s' : v}</text>
+      <text x={HX(v)} y={YS.y0 + 17} font-size="12" text-anchor="middle" fill="var(--rd-ink)">{v === 8 ? '8 s' : v}</text>
     ))}
-    <line data-k="hCur" y1={YT.y1} y2={YS.y0} stroke="var(--rd-muted)" stroke-dasharray="2 3" {...attrs(S.hCur)}></line>
+    <line data-k="hCur" y1={YT.y1} y2={YS.y0} stroke="var(--rd-muted)" stroke-opacity="0.6" stroke-dasharray="2 3" {...attrs(S.hCur)}></line>
     <path data-k="hTa" d={S.hTa.d} fill="none" stroke="var(--rd-hot)" stroke-width="2"></path>
     <path data-k="hTb" d={S.hTb.d} fill="none" stroke="var(--rd-blue)" stroke-width="2"></path>
     <path data-k="hSa" d={S.hSa.d} fill="none" stroke="var(--rd-hot)" stroke-width="2"></path>
@@ -146,7 +157,7 @@ const hTicks = [0, 2, 4, 6, 8];
     <circle data-k="hdSa" r="3.5" fill="var(--rd-hot)" {...attrs(S.hdSa)}></circle>
     <circle data-k="hdSb" r="3.5" fill="var(--rd-blue)" {...attrs(S.hdSb)}></circle>
     <circle data-k="hPk" cx={HX(m.peak.t)} cy={SY(m.peak.s)} r="6" fill="none" stroke="var(--rd-accent)" stroke-width="1.8" {...attrs(S.hPk)}></circle>
-    <text data-k="hPkLab" x={HX(m.peak.t) + 10} y={SY(ft) - 14} font-size="11.5" fill="var(--rd-accent)" class="halo" {...attrs(S.hPkLab)}>{m.peak.s.toFixed(1)} MPa at {m.peak.t.toFixed(2)} s</text>
+    <text data-k="hPkLab" x={HX(m.peak.t) + 10} y={SY(ft) - 14} font-size="12" fill="var(--rd-accent)" class="halo" {...attrs(S.hPkLab)}>{m.peak.s.toFixed(1)} MPa at {m.peak.t.toFixed(2)} s</text>
   </svg>
   <Fragment slot="caption">
     The illustrative 50 mm throat of the <a href="#worked-example-the-300-mm-motors-nozzle">worked example</a>, with a

@@ -84,6 +84,9 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
 </div>
 
 <style is:global>
+  .ndtcalc .hc-fig { margin: 0.9rem 0 0 !important; }
+  .ndtcalc .hc-fig svg { width: 100%; height: auto; display: block; font-family: var(--sl-font-mono); }
+  .ndtcalc .hc-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .ndtcalc .readout dd small { display: block; margin-top: 0.15rem; }
   .ndtcalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
   .ndtcalc .pv-notes li.bad { color: var(--rd-accent); }
@@ -101,9 +104,11 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
   const cyc = (n: number) => (!Number.isFinite(n) ? '∞' : n >= 1e6 ? `${f(n / 1e6, 1)} M` : n >= 1e4 ? `${f(n / 1e3, 0)} k` : f(n, 0));
   const pct = (p: number) => (p >= 0.9995 && p < 1 ? '> 99.9%' : p > 0 && p < 0.0005 ? '< 0.1%' : `${f(100 * p, 1)}%`);
+  type Pt = [number, number];
+  type Place = [number, number, string];
   type Row = { dt: string; dd: string; cls?: string; primary?: boolean };
 
-  document.querySelectorAll<HTMLElement>('[data-ndtcalc]').forEach((root) => {
+  document.querySelectorAll<HTMLElement>('[data-ndtcalc]').forEach((root, nth) => {
     const mats = JSON.parse(root.querySelector('[data-mats]')!.textContent!);
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
@@ -116,9 +121,38 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
       svg.append(e);
       return e;
     };
-    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', fs = 10) =>
-      el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c, stroke: 'var(--rd-panel)', 'stroke-width': 3, 'paint-order': 'stroke' }, s);
-    const width = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', more: Record<string, string | number> = {}) =>
+      el('text', { class: 'halo', x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor, 'font-size': 12.5, fill: c, ...more }, s);
+    const tick = (x: number, y: number, s: string, anchor = 'middle') => el('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor, 'font-size': 12, fill: 'var(--rd-muted)' }, s);
+    /** The titles of the axes, for a plot from (x0, y0) to (x1, y1) in a chart of height H. */
+    const titles = (x0: number, x1: number, y0: number, y1: number, H: number, xName: string, yName = '') => {
+      txt((x0 + x1) / 2, H - 5, xName, 'var(--rd-ink)', 'middle');
+      if (yName) txt(13, (y0 + y1) / 2, yName, 'var(--rd-ink)', 'middle', { transform: `rotate(-90 13 ${(y0 + y1) / 2})` });
+      const c = el('clipPath', { id: `ndt-clip-${nth}` });
+      c.innerHTML = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}"/>`;
+    };
+    const curve = (p: Pt[], col: string, w: number, more: Record<string, string | number> = {}) =>
+      el('polyline', { 'clip-path': `url(#ndt-clip-${nth})`, points: p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), fill: 'none', stroke: col, 'stroke-width': w, ...more });
+    // the charts are drawn at the width of their card, so that the text keeps its size
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 420)));
+    /** Finds the first of some places (x, baseline y, anchor) where a label is in the plot, clear of the curves and of the labels before it. */
+    const placer = (x0: number, x1: number, y0: number, y1: number, curves: Pt[][], grid: number[] = []) => {
+      const used: number[][] = [];
+      const along = () => curves.flatMap((c) => c.slice(1).flatMap((q, i) => { // points along each curve, 4 px apart
+        const p = c[i], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 4));
+        return Array.from({ length: n + 1 }, (_, k): Pt => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]);
+      }));
+      return (text: string, at: Place[], bold = false): Place => {
+        const w = text.length * (bold ? 7.7 : 7.6), dots = along();
+        const box = ([x, y, a]: Place) => { const l = a === 'end' ? x - w : a === 'middle' ? x - w / 2 : x; return [l - 3, y - 11, l + w + 3, y + 4]; };
+        const cost = ([l, t, r, b]: number[]) => (l < x0 - 3 || r > x1 + 3 || t < y0 || b > y1 ? 1000 : 0)
+          + 100 * used.filter((u) => l < u[2] && r > u[0] && t < u[3] && b > u[1]).length + dots.filter(([x, y]) => x > l && x < r && y > t - 1 && y < b + 1).length
+          + 0.5 * grid.filter((g) => g > t - 2 && g < b - 1).length; // a grid line behind the label is the smallest fault
+        const best = at.reduce((m, q) => { const c = cost(box(q)); return c < m.c ? { c, q } : m; }, { c: Infinity, q: at[0] }).q;
+        used.push(box(best));
+        return best;
+      };
+    };
     let mode = 'screen';
     let draw: (() => void) | null = null;
 
@@ -181,23 +215,34 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
       return () => {
         svg.replaceChildren();
         const list = s.rows.filter((x) => x.key !== 'vt' && x.key !== 'lt');
-        const W = width(), H = 44 + list.length * 34, L = 34, R = 12, T = 16, B = 34;
-        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        const xMax = Math.max(i.t, s.aCrit, ...list.map((r) => r.aNde!)) * 1.12;
+        const W = width(), full = W >= 600, ROW = 32, B = 42, R = 14;
+        const L = full ? Math.ceil(Math.max(...list.map((r) => r.name.length)) * 7.6) + 16 : 34;
+        const xMax = Math.max(i.t, s.aCrit, ...list.map((r) => r.aNde!)) * 1.08;
         const X = (a: number) => L + (a / xMax) * (W - L - R);
-        const step = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20].find((st) => xMax / st <= 6)!;
-        for (let a = 0, _k = 0; (a <= xMax) && _k < 2000; a += step, _k++) { el('line', { x1: X(a), x2: X(a), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(a), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+a.toFixed(2))); }
+        // the names of the two lines go outward from the pair, and take two rows when they would touch
+        const first = s.aCrit <= i.t, o = Math.abs(X(i.t) - X(s.aCrit)) < 20 ? -5 : 4, name = (x: number, text: string, col: string, left: boolean) => {
+          const w = text.length * 7.7, end = left ? x + o - w >= 2 : x - o + w > W - 2, at = end ? x + o : x - o;
+          return { x: at, text, col, end, row: 0, l: end ? at - w : at, r: end ? at : at + w };
+        };
+        const names = [name(X(s.aCrit), `critical ${f(s.aCrit, 2)} mm`, 'var(--rd-ink)', first), name(X(i.t), `wall ${f(i.t, 2)} mm`, 'var(--rd-steel)', !first)];
+        if (names[0].l < names[1].r + 10 && names[0].r > names[1].l - 10) names[1].row = 1;
+        const T = 26 + 16 * names[1].row, H = T + list.length * ROW + 6 + B;
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        const step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 50].find((st) => xMax / st <= (full ? 8 : 5)) ?? 100;
+        for (let k = 0; k * step <= xMax && k < 200; k++) { el('line', { x1: X(k * step), x2: X(k * step), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); tick(X(k * step), H - B + 17, String(+(k * step).toFixed(2))); }
+        const near = X(s.aCrit); // a value inside a bar stays clear of the line of the critical flaw
         list.forEach((r, k) => {
-          const y = T + 8 + k * 34, col = !r.usable ? 'var(--rd-muted)' : r.aNde! >= s.aCrit ? 'var(--rd-accent)' : 'var(--rd-ok)';
-          el('rect', { x: L, y, width: X(r.aNde!) - L, height: 16, fill: col, 'fill-opacity': r.usable ? 0.75 : 0.25 });
-          el('text', { x: L - 5, y: y + 12, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--rd-ink)' }, r.short);
+          const y = T + 7 + k * ROW, bad = r.aNde! >= s.aCrit, col = !r.usable ? 'var(--rd-muted)' : bad ? 'var(--rd-accent)' : 'var(--rd-ok)', x = X(r.aNde!);
+          const say = `${f(r.aNde!, 2)} mm${r.usable ? '' : full ? ', not usable here' : ', not usable'}`, w = say.length * 7.7;
+          el('rect', { x: L, y, width: Math.max(1, x - L), height: 20, rx: 1.5, fill: col, 'fill-opacity': r.usable ? 0.85 : 0.22 });
+          txt(L - 8, y + 14.5, full ? r.name : r.short, r.usable ? 'var(--rd-ink)' : 'var(--rd-muted)', 'end');
+          const inside = r.usable && x - L > w + 14 && near > L + w + 12;
+          txt(inside ? L + 8 : r.usable ? x + 7 : L + 8, y + 14.5, say, inside ? 'var(--rd-panel)' : 'var(--rd-ink)', 'start', { 'font-weight': 600, ...(inside ? { class: '' } : {}) });
         });
-        el('line', { x1: X(i.t), x2: X(i.t), y1: T, y2: H - B, stroke: 'var(--rd-steel)', 'stroke-width': 2 });
-        el('line', { x1: X(s.aCrit), x2: X(s.aCrit), y1: T, y2: H - B, stroke: 'var(--rd-accent)', 'stroke-width': 2, 'stroke-dasharray': '6 3' });
-        const near = Math.abs(X(i.t) - X(s.aCrit)) < 44;
-        txt(X(s.aCrit) + (near && s.aCrit > i.t ? 4 : -4), T + 2, 'critical', 'var(--rd-accent)', near && s.aCrit > i.t ? 'start' : 'end');
-        txt(X(i.t) + (near && s.aCrit > i.t ? -4 : 4), T + 2, 'wall', 'var(--rd-steel)', near && s.aCrit > i.t ? 'end' : 'start');
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'flaw depth that the method can miss, mm');
+        el('line', { x1: X(i.t), x2: X(i.t), y1: T - 4, y2: H - B, stroke: 'var(--rd-steel)', 'stroke-width': 2.4 });
+        el('line', { x1: near, x2: near, y1: T - 4, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-width': 1.8, 'stroke-dasharray': '6 3' });
+        for (const g of names) txt(g.x, 14 + 16 * g.row, g.text, g.col, g.end ? 'end' : 'start', { 'font-weight': 600 });
+        titles(L, W - R, T, H - B, H, full ? 'largest flaw depth that the method can miss, mm' : 'flaw depth it can miss, mm');
       };
     }
 
@@ -215,21 +260,33 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
       if (k > 1) notes.push(['warn', 'Repeat inspections by the same method miss for the same reasons (orientation, access, a tight crack). Their misses are not independent, so the real benefit is less than shown. A second, different method helps more.']);
       return () => {
         svg.replaceChildren();
-        const W = width(), H = 260, L = 40, R = 12, T = 14, B = 32;
+        const W = width(), H = W > 640 ? 320 : 280, L = 56, R = 14, T = 12, B = 42;
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const lo = Math.log10(Math.min(a, a90) / 5), hi = Math.log10(Math.max(a, a90) * 3);
         const X = (v: number) => L + ((Math.log10(v) - lo) / (hi - lo)) * (W - L - R), Y = (q: number) => H - B - q * (H - T - B);
-        for (let d = Math.floor(lo), _k = 0; d <= hi && _k < 2000; d++, _k++) for (const mm of [1, 2, 5]) { const v = mm * 10 ** d; if (Math.log10(v) < lo || Math.log10(v) > hi) continue; el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(v), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+v.toPrecision(2))); }
-        for (const q of [0, 0.5, 0.9, 1]) { el('line', { x1: L, x2: W - R, y1: Y(q), y2: Y(q), stroke: 'var(--rd-line)', 'stroke-dasharray': q === 0.9 ? '4 3' : '' }); el('text', { x: L - 4, y: Y(q) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${q * 100}%`); }
-        const pts = Array.from({ length: 120 }, (_, j) => 10 ** (lo + ((hi - lo) * j) / 119));
-        el('polyline', { points: pts.map((v) => `${X(v).toFixed(1)},${Y(pod(v, a90, sg)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.4 });
-        if (k > 1) el('polyline', { points: pts.map((v) => `${X(v).toFixed(1)},${Y(1 - Math.pow(1 - pod(v, a90, sg), k)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 1.4, 'stroke-dasharray': '5 3' });
-        el('line', { x1: X(a90), x2: X(a90), y1: Y(0.9), y2: H - B, stroke: 'var(--rd-blue)', 'stroke-dasharray': '3 3' });
-        txt(X(a90) + 4, H - B - 6, 'a₉₀', 'var(--rd-blue)');
-        el('line', { x1: X(a), x2: X(a), y1: T, y2: H - B, stroke: 'var(--rd-accent)', 'stroke-width': 1.8 });
+        const each = ((W - L - R) / (hi - lo)) * 0.3 > 34; // room for 1, 2 and 5 in each decade
+        for (let d = Math.floor(lo), _k = 0; d <= hi && _k < 2000; d++, _k++) for (const mm of each ? [1, 2, 5] : [1]) { const v = mm * 10 ** d; if (Math.log10(v) < lo || Math.log10(v) > hi) continue; el('line', { x1: X(v), x2: X(v), y1: H - B, y2: H - B + 5, stroke: 'var(--rd-muted)' }); tick(X(v), H - B + 18, String(+v.toPrecision(2))); }
+        for (const q of [0, 0.25, 0.5, 0.75, 0.9, 1]) { el('line', { x1: L, x2: W - R, y1: Y(q), y2: Y(q), stroke: q === 0.9 ? 'var(--rd-muted)' : 'var(--rd-line)', ...(q === 0.9 ? { 'stroke-dasharray': '4 3' } : {}) }); tick(L - 6, Y(q) + 4, `${q * 100}%`, 'end'); }
+        titles(L, W - R, T, H - B, H, 'flaw depth, mm (log scale)', 'probability of detection');
+        const at = (q: (v: number) => number) => Array.from({ length: 181 }, (_, j): Pt => { const v = 10 ** (lo + ((hi - lo) * j) / 180); return [X(v), Y(q(v))]; });
+        const one = at((v) => pod(v, a90, sg)), many = at((v) => 1 - Math.pow(1 - pod(v, a90, sg), k));
+        el('line', { x1: X(a90), x2: X(a90), y1: Y(0.9), y2: H - B, stroke: 'var(--rd-blue)', 'stroke-width': 1.4, 'stroke-dasharray': '3 3' });
+        curve(one, 'var(--rd-blue)', 2.4);
+        if (k > 1) curve(many, 'var(--rd-blue)', 1.6, { 'stroke-dasharray': '6 4' });
+        el('line', { x1: X(a), x2: X(a), y1: Y(p), y2: H - B, stroke: 'var(--rd-accent)', 'stroke-width': 1.8 });
         el('circle', { cx: X(a), cy: Y(p), r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-accent)', 'stroke-width': 2.5 });
-        txt(X(a) + (X(a) > W - 90 ? -6 : 6), Y(p) + 16, `${pct(p)}`, 'var(--rd-accent)', X(a) > W - 90 ? 'end' : 'start');
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'flaw depth, mm (log)');
+        const put = placer(L, W - R, T, H - B, [one, ...(k > 1 ? [many] : []), [[X(a), Y(p)], [X(a), H - B]], [[X(a90), Y(0.9)], [X(a90), H - B]]], [0.25, 0.5, 0.75, 0.9].map(Y));
+        const side = (x: number, ys: number[]): Place[] => ys.flatMap((y): Place[] => [[x + 9, y, 'start'], [x - 9, y, 'end']]);
+        // on a phone the name of the flaw takes two rows, and a₉₀ stands without its value
+        const small = W < 480, rows = small ? [`${f(a, 2)} mm`, pct(p)] : [`your flaw, ${f(a, 2)} mm: ${pct(p)}`];
+        const q1 = put(rows[0], side(X(a), [Y(p) + 24, Y(p) + 33, Y(p) + 42, Y(p) - 9, (Y(p) + H - B) / 2]), true);
+        rows.forEach((t, j) => txt(q1[0], q1[1] + 16 * j, t, 'var(--rd-accent)', q1[2], { 'font-weight': 700 }));
+        const t2 = small ? 'a₉₀' : `a₉₀ = ${f(a90, 2)} mm`, by = side(X(a90), [H - B - 10, H - B - 28]), q2 = put(t2, a90 > a ? by : by.reverse());
+        txt(q2[0], q2[1], t2, 'var(--rd-blue)', q2[2]);
+        if (k > 1) for (const [c, s, q, up] of [[many, `${k} inspections`, [70, 60, 50, 80, 40], true], [one, 'one inspection', [84, 78, 72, 90, 66], false]] as const) {
+          const g = put(s, (q as readonly number[]).map((j): Place => (up ? [c[j][0] - 9, c[j][1] - 4, 'end'] : [c[j][0] + 9, c[j][1] + 12, 'start'])));
+          txt(g[0], g[1], s, 'var(--rd-blue)', g[2]);
+        }
       };
     }
 
@@ -255,35 +312,54 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
       notes.push(['', 'All the trial flaws must be real, of one size and type, in the material, geometry and surface condition of the part, and inspected blind by the procedure and the people who will inspect the hardware.']);
       return () => {
         svg.replaceChildren();
-        const W = width(), H = 260, L = 40, R = 12, Tp = 14, B = 32;
+        const W = width(), H = W > 640 ? 320 : 280, L = 56, R = 82, Tp = 12, B = 42, lb = C === null ? NaN : podLowerBound(n, h, C);
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        const nMax = Math.max(100, n + 10), y0 = 0.6;
-        const X = (v: number) => L + (v / nMax) * (W - L - R), Y = (q: number) => H - B - ((Math.max(q, y0) - y0) / (1 - y0)) * (H - Tp - B);
-        for (let v = 0, _k = 0; (v <= nMax) && _k < 2000; v += nMax > 150 ? 50 : 20, _k++) { el('line', { x1: X(v), x2: X(v), y1: Tp, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(v), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)); }
-        for (const q of [0.6, 0.7, 0.8, 0.9, 1]) { el('line', { x1: L, x2: W - R, y1: Y(q), y2: Y(q), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(q) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${Math.round(q * 100)}%`); }
-        if (C === null) { txt((L + W - R) / 2, (Tp + H - B) / 2, 'enter the confidence', 'var(--rd-muted)', 'middle', 11); }
+        // the scale starts at 60%, or lower when the trial or the target is lower
+        const y0 = Math.max(0, Math.min(0.6, Math.floor(Math.min(Number.isFinite(lb) ? lb : 1, T ?? 1) * 10 - 0.2) / 10));
+        const nMax = Math.max(100, n * 1.1), x1 = W - R;
+        const X = (v: number) => L + (v / nMax) * (x1 - L), Y = (q: number) => H - B - ((q - y0) / (1 - y0)) * (H - Tp - B);
+        const dec = 10 ** Math.floor(Math.log10(nMax / 6)), xs = [1, 2, 5, 10].map((m) => m * dec).find((s) => nMax / s <= 10.5 && (x1 - L) / (nMax / s) >= 30) ?? 20 * dec;
+        for (let k = 0; k * xs <= nMax && k < 200; k++) { el('line', { x1: X(k * xs), x2: X(k * xs), y1: H - B, y2: H - B + 5, stroke: 'var(--rd-muted)' }); tick(X(k * xs), H - B + 18, String(k * xs)); }
+        const dq = y0 < 0.4 ? 2 : 1;
+        for (let q = 10; q >= y0 * 10 - 1e-9; q -= dq) { el('line', { x1: L, x2: x1, y1: Y(q / 10), y2: Y(q / 10), stroke: 'var(--rd-line)' }); tick(L - 6, Y(q / 10) + 4, `${q * 10}%`, 'end'); }
+        titles(L, x1, Tp, H - B, H, 'flaws inspected', 'demonstrated POD');
+        if (C === null) txt((L + x1) / 2, (Tp + H - B) / 2, 'enter the confidence', 'var(--rd-muted)', 'middle');
         else {
-          const cols = ['var(--rd-ok)', 'var(--rd-blue)', '#9b7fd4'];
-          [0, 1, 2].forEach((m) => {
-            const pts: string[] = [];
-            for (let v = m + 1, _k = 0; v <= nMax && _k < 2000; v++, _k++) pts.push(`${X(v).toFixed(1)},${Y(podLowerBound(v, v - m, C)).toFixed(1)}`);
-            el('polyline', { points: pts.join(' '), fill: 'none', stroke: cols[m], 'stroke-width': 2 });
+          // 0, 1 and 2 flaws missed, with their names at the ends of the lines, kept 16 px apart
+          const lines = [0, 1, 2].map((m) => Array.from({ length: 121 }, (_, j) => m + 1 + Math.round((nMax - m - 1) * (j / 120) ** 2)).filter((v, j, all) => j === 0 || v > all[j - 1]).map((v): Pt => [X(v), Y(podLowerBound(v, v - m, C))]));
+          const ends = lines.map((l) => l[l.length - 1][1]), ty: number[] = [];
+          ends.forEach((y, m) => ty.push(m ? Math.max(y, ty[m - 1] + 16) : Math.max(Tp + 6, y - 8)));
+          lines.forEach((l, m) => {
+            curve(l, 'var(--rd-blue)', 2.2, { 'stroke-opacity': [1, 0.75, 0.55][m] });
+            el('path', { d: `M${x1 + 2},${ends[m].toFixed(1)}L${x1 + 12},${ty[m].toFixed(1)}`, fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 1 });
+            txt(x1 + 16, ty[m] + 4, `${m} missed`, 'var(--rd-blue)');
           });
-          txt(W - R - 4, Y(podLowerBound(nMax, nMax, C)) - 6, '0 missed', cols[0], 'end');
-          txt(W - R - 4, Y(podLowerBound(nMax, nMax - 2, C)) + 14, '1 and 2 missed', cols[1], 'end');
-          if (T !== null) { el('line', { x1: L, x2: W - R, y1: Y(T), y2: Y(T), stroke: 'var(--rd-ink)', 'stroke-dasharray': '6 4' }); txt(L + 4, Y(T) - 5, `target ${f(100 * T, 0)}%`, 'var(--rd-ink)'); }
-          const lb = podLowerBound(n, h, C);
-          el('circle', { cx: X(n), cy: Y(lb), r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-accent)', 'stroke-width': 2.5 });
+          const cx = X(n), cy = Y(lb), limit: Pt[] = T === null ? [] : [[L, Y(T)], [x1, Y(T)]];
+          const avoid = [...lines, ...(T === null ? [] : [limit])], put = placer(L, x1, Tp, H - B, avoid, [0.6, 0.7, 0.8, 0.9].map(Y));
+          if (T !== null) curve(limit, 'var(--rd-warn)', 1.7, { 'stroke-dasharray': '6 4' });
+          el('circle', { cx, cy, r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-accent)', 'stroke-width': 2.5 });
+          const mine = `your trial, ${f(100 * lb, 1)}%`, spots: Place[] = [[cx - 10, cy - 12, 'end'], [cx + 10, cy - 12, 'start'], [cx - 10, cy + 20, 'end'], [cx + 10, cy + 20, 'start']];
+          // no clear place beside the point: the name goes to the open corner below the curves, with a leader
+          const far: Place = [x1 - 6, H - B - 14, 'end'], q = put(mine, [...spots, far], true);
+          if (q === far) {
+            const lx = x1 - 6 - mine.length * 3.8, ly = H - B - 27;
+            el('line', { x1: cx.toFixed(1), y1: (cy + 6).toFixed(1), x2: lx.toFixed(1), y2: ly, stroke: 'var(--rd-accent)', 'stroke-width': 1 });
+            avoid.push([[cx, cy], [lx, ly]]); // the name of the target stays clear of the leader
+          }
+          txt(q[0], q[1], mine, 'var(--rd-accent)', q[2], { 'font-weight': 700 });
+          if (T !== null) {
+            const g = `target ${f(100 * T, T * 100 % 1 ? 1 : 0)}%`, w = put(g, [[x1 - 5, Y(T) + 17, 'end'], [(L + 2 * x1) / 3, Y(T) + 17, 'middle'], [L + 6, Y(T) - 7, 'start'], [x1 - 5, Y(T) - 7, 'end'], [L + 6, Y(T) + 17, 'start']]);
+            txt(w[0], w[1], g, 'var(--rd-warn)', w[2]);
+          }
         }
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'flaws inspected');
       };
     }
 
     const RUN: Record<string, typeof runScreen> = { screen: runScreen, pod: runPod, demo: runDemo };
     const CAPS: Record<string, string> = {
-      screen: 'The flaw depth that each method can miss, against the critical depth and the wall. Green: smaller than critical. Red: larger. Grey: the method cannot be used here.',
-      pod: 'Probability of detection against flaw depth. Dashed: with repeat inspections, if they were independent. Red: your flaw.',
-      demo: 'Lower confidence bound on POD against the number of trial flaws, with 0, 1 and 2 missed. The circle is your trial.',
+      screen: 'The flaw depth that each method can miss, against the critical depth (dashed) and the wall. A bar that ends before the dashed line is a method that finds the critical flaw. A bar that crosses it is a method that can miss it. A pale bar is a method that cannot be used here.',
+      pod: 'Probability of detection against flaw depth. The method finds nine in ten flaws of the depth a₉₀. The circle is your flaw. With repeat inspections, a dashed curve shows their effect if they were independent.',
+      demo: 'Lower confidence bound on POD against the number of trial flaws, with 0, 1 and 2 missed, at your confidence. The circle is your trial. The dashed line is your target.',
     };
     function run() {
       const rows: Row[] = [], notes: [string, string][] = [];

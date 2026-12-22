@@ -45,11 +45,11 @@
         <div class="readout"><dt>Amplification <span class="nc">1 / (1 − n)</span></dt><dd data-r="amp">—</dd></div>
       </dl>
       <figure class="mu-fig">
-        <svg viewBox="0 0 480 242" data-ladder role="img" aria-label="How each effect adds to the nominal pressure"></svg>
-        <figcaption>How MEOP builds up from the nominal pressure. Each variation is shown alone, then combined. The axis does not start at zero.</figcaption>
+        <svg viewBox="0 0 440 262" data-ladder role="img" aria-label="How each effect adds to the nominal pressure"></svg>
+        <figcaption>How MEOP builds up from the nominal pressure. Each variation is shown alone, then the three are combined. The axis does not start at zero: the break marks show it.</figcaption>
       </figure>
       <figure class="mu-fig">
-        <svg viewBox="0 0 480 200" data-traces role="img" aria-label="Idealised pressure traces at the coldest, reference and hottest firing temperatures"></svg>
+        <svg viewBox="0 0 440 230" data-traces role="img" aria-label="Idealised pressure traces at the coldest, reference and hottest firing temperatures"></svg>
         <figcaption>Idealised neutral-grain traces at the coldest, reference and hottest temperatures. Hot motors push harder for less time; the areas (and the total impulse) barely change.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
@@ -117,13 +117,16 @@
       notes.innerHTML = out.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
     }
 
+    const HALO = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+    const chartWidth = (svg: SVGSVGElement) => Math.round(Math.min(720, Math.max(300, svg.clientWidth || 440)));
+
     function ladder(i: { pNom: number; other: number }, m: ReturnType<typeof meopBuildUp>) {
       const svg = root.querySelector<SVGSVGElement>('[data-ladder]')!;
       svg.replaceChildren();
       const hot = m.pHot, comb = hot * (1 + m.rssHi);
       const rows: { label: string; a: number; b: number; color: string; tag: string; bold?: boolean }[] = [
-        { label: 'Minimum, cold', a: 0, b: m.pMin, color: 'var(--rd-blue)', tag: `${f(m.pMin)}` },
-        { label: 'Nominal', a: 0, b: i.pNom, color: 'var(--rd-muted)', tag: `${f(i.pNom)}` },
+        { label: 'Minimum, cold', a: 0, b: m.pMin, color: 'var(--rd-blue)', tag: `${f(m.pMin)} MPa` },
+        { label: 'Nominal', a: 0, b: i.pNom, color: 'var(--rd-muted)', tag: `${f(i.pNom)} MPa` },
         { label: 'Hot day', a: i.pNom, b: hot, color: 'var(--rd-hot)', tag: pct(hot / i.pNom - 1) },
         { label: '  burn rate', a: hot, b: hot * (1 + m.hi.rate), color: 'var(--rd-steel)', tag: pct(m.hi.rate) },
         { label: '  burning area', a: hot, b: hot * (1 + m.hi.ab), color: 'var(--rd-steel)', tag: pct(m.hi.ab) },
@@ -132,56 +135,79 @@
         { label: 'Other allowance', a: comb, b: m.meop, color: 'var(--rd-warn)', tag: pct(i.other) },
         { label: 'MEOP', a: 0, b: m.meop, color: 'var(--rd-accent)', tag: `${f(m.meop)} MPa`, bold: true },
       ];
-      const L = 118, R = 64, T = 8, rowH = 24, W = 480;
+      const W = chartWidth(svg), L = 124, R = 80, T = 8, rowH = 24, H = T + rows.length * rowH + 40;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const lo = Math.min(m.pMin, i.pNom) * 0.94, hi = Math.max(m.meopWorst, m.meop) * 1.01;
       const X = (p: number) => L + ((Math.max(p, lo) - lo) / (hi - lo)) * (W - L - R);
-      rows.forEach((row, k) => {
-        const y = T + k * rowH;
-        svg.append(el('text', { x: L - 8, y: y + 14, 'text-anchor': 'end', 'font-size': 10.5, 'font-weight': row.bold ? 700 : 400, fill: 'var(--rd-ink)' }, row.label.trim()));
-        const x0 = X(row.a), x1 = X(row.b);
-        svg.append(el('rect', { x: x0, y: y + 3, width: Math.max(x1 - x0, 1.5), height: 15, rx: 2, fill: row.color, 'fill-opacity': row.label.startsWith('  ') ? 0.55 : 0.85 }));
-        svg.append(el('text', { x: x1 + 5, y: y + 14, 'font-size': 10, fill: 'var(--rd-muted)' }, row.tag));
-      });
+      const mid = (k: number) => T + k * rowH + 11;
       const yEnd = T + rows.length * rowH;
-      svg.append(el('line', { x1: X(m.meopWorst), x2: X(m.meopWorst), y1: T, y2: yEnd, stroke: 'var(--rd-accent)', 'stroke-dasharray': '4 3' }));
-      svg.append(el('text', { x: X(m.meopWorst) - 4, y: yEnd + 12, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--rd-accent)' }, `worst-case stack ${f(m.meopWorst)}`));
-      svg.append(el('text', { x: L, y: yEnd + 12, 'font-size': 9.5, fill: 'var(--rd-muted)' }, `axis from ${f(lo, 1)} MPa`));
+      // the steps hang on each other: the end of one bar is the start of the next
+      for (const [p, a, b] of [[i.pNom, 1, 2], [hot, 2, 6], [comb, 6, 7], [m.meop, 7, 8]] as const)
+        svg.append(el('line', { x1: X(p), x2: X(p), y1: mid(a), y2: mid(b), stroke: 'var(--rd-ink)', 'stroke-opacity': 0.55 }));
+      svg.append(el('line', { x1: X(m.meopWorst), x2: X(m.meopWorst), y1: T, y2: yEnd + 4, stroke: 'var(--rd-accent)', 'stroke-dasharray': '4 3' }));
+      rows.forEach((row, k) => {
+        const y = T + k * rowH, sub = row.label.startsWith('  ');
+        svg.append(el('text', { x: L - 10, y: y + 15, 'text-anchor': 'end', 'font-size': 12, 'font-weight': row.bold ? 700 : 400, fill: sub ? 'var(--rd-muted)' : 'var(--rd-ink)' }, sub ? `± ${row.label.trim()}` : row.label));
+        const x0 = X(row.a), x1 = X(row.b);
+        svg.append(el('rect', { x: x0, y: y + 3, width: Math.max(x1 - x0, 1.5), height: 16, rx: 1.5, fill: row.color, 'fill-opacity': sub ? 0.55 : 0.9 }));
+        // a bar that starts at zero is cut: two slanted strokes in the colour of the card
+        if (row.a === 0 && x1 - x0 > 17) for (const dx of [6, 11]) svg.append(el('line', { x1: x0 + dx + 3, y1: y, x2: x0 + dx - 3, y2: y + 22, stroke: 'var(--rd-panel)', 'stroke-width': 2.4 }));
+        svg.append(el('text', { x: W - 4, y: y + 15, 'text-anchor': 'end', 'font-size': 12, 'font-weight': row.bold ? 700 : 400, fill: row.bold ? 'var(--rd-accent)' : sub ? 'var(--rd-muted)' : 'var(--rd-ink)' }, row.tag));
+      });
+      svg.append(el('line', { x1: L, x2: W - R, y1: yEnd + 4, y2: yEnd + 4, stroke: 'var(--rd-line)' }));
+      svg.append(el('text', { x: L, y: yEnd + 19, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, f(lo, 1)));
+      svg.append(el('text', { x: L - 10, y: yEnd + 35, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, 'pressure, MPa'));
+      for (let p = Math.ceil(lo + 0.3 * tick(hi - lo)), k = 0; p < hi && k < 40; p += tick(hi - lo), k++) {
+        svg.append(el('line', { x1: X(p), x2: X(p), y1: yEnd + 4, y2: yEnd + 8, stroke: 'var(--rd-muted)' }));
+        if (X(p) - L > 26) svg.append(el('text', { x: X(p), y: yEnd + 19, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, String(p)));
+      }
+      svg.append(el('text', { x: Math.min(W - 4, X(m.meopWorst) + 40), y: yEnd + 35, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-accent)' }, `worst-case stack ${f(m.meopWorst)} MPa`));
     }
+    const tick = (span: number) => (span > 24 ? 10 : span > 12 ? 5 : span > 5 ? 2 : 1);
 
     function traces(i: { pNom: number; tHot: number; tCold: number; tRef: number }, m: ReturnType<typeof meopBuildUp>) {
       const svg = root.querySelector<SVGSVGElement>('[data-traces]')!;
       svg.replaceChildren();
-      const W = 480, H = 200, L = 44, R = 12, T = 12, B = 32;
+      const W = chartWidth(svg), H = 230, L = 46, R = 12, T = 12, B = 42;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       // Idealised neutral trace: fast rise, slightly progressive plateau, tail-off over the last ~12% of web.
-      const shape = (u: number) => (u < 0 ? 0 : u < 0.03 ? u / 0.03 : u <= 1 ? 0.96 + 0.06 * u : Math.max(0, 1.02 * Math.exp(-(u - 1) / 0.035)));
+      const shape = (u: number) => (u < 0 ? 0 : u < 0.03 ? (0.9618 * u) / 0.03 : u <= 1 ? 0.96 + 0.06 * u : Math.max(0, 1.02 * Math.exp(-(u - 1) / 0.035)));
       const set = [
-        { p: m.pCold, tb: m.burnTimeCold, c: 'var(--rd-blue)', label: deg(i.tCold), at: 0.25 },
-        { p: i.pNom, tb: 1, c: 'var(--rd-muted)', label: deg(i.tRef), at: 0.5 },
-        { p: m.pHot, tb: m.burnTimeHot, c: 'var(--rd-hot)', label: deg(i.tHot), at: 0.75 },
+        { p: m.pCold, tb: m.burnTimeCold, c: 'var(--rd-blue)', label: deg(i.tCold) },
+        { p: i.pNom, tb: 1, c: 'var(--rd-muted)', label: deg(i.tRef) },
+        { p: m.pHot, tb: m.burnTimeHot, c: 'var(--rd-hot)', label: deg(i.tHot) },
       ];
-      const xMax = Math.max(...set.map((s) => s.tb)) * 1.18, yMax = m.pHot * 1.12;
+      const xMax = Math.max(...set.map((s) => s.tb)) * 1.22, yMax = m.pHot * 1.14;
       const X = (t: number) => L + (t / xMax) * (W - L - R);
       const Y = (p: number) => H - B - (p / yMax) * (H - T - B);
       const step = yMax > 30 ? 10 : yMax > 12 ? 5 : 2;
       for (let p = 0, _k = 0; (p <= yMax) && _k < 2000; p += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(p), y2: Y(p), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(p) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(p)));
+        svg.append(el('text', { x: L - 6, y: Y(p) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, String(p)));
       }
-      for (let t = 0, _k = 0; (t <= xMax) && _k < 2000; t += 0.25, _k++) {
-        svg.append(el('text', { x: X(t), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, t.toFixed(2)));
+      for (let t = 0, _k = 0; (t <= xMax) && _k < 2000; t += W < 380 ? 0.5 : 0.25, _k++) {
+        svg.append(el('text', { x: X(t), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, t.toFixed(2)));
       }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, `time ÷ burn time at ${deg(i.tRef)}`));
-      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'MPa'));
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 5, 'text-anchor': 'middle', 'font-size': 12.5, fill: 'var(--rd-ink)' }, `time ÷ burn time at ${deg(i.tRef)}`));
+      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12.5, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'chamber pressure, MPa'));
       for (const s of set) {
-        const pts = Array.from({ length: 160 }, (_, j) => (j / 159) * xMax);
+        const pts = Array.from({ length: 600 }, (_, j) => (j / 599) * xMax);
         svg.append(el('path', { d: pts.map((t, j) => `${j ? 'L' : 'M'}${X(t).toFixed(1)},${Y(s.p * shape(t / s.tb)).toFixed(1)}`).join(''), fill: 'none', stroke: s.c, 'stroke-width': 2.2 }));
-        // label beside the tail-off, where the traces separate; each at its own height
-        const u = 1 + 0.035 * Math.log(1.02 / s.at);
-        svg.append(el('text', { x: X(s.tb * u) + 5, y: Y(s.p * s.at) + 3, 'font-size': 10, fill: s.c }, s.label));
+      }
+      // each label stands at the end of its own plateau, where the traces separate
+      let yl = Infinity;
+      for (const s of set) {
+        yl = Math.min(yl - 14, Y(1.02 * s.p) + 4);
+        svg.append(el('text', { x: X(s.tb) + 6, y: yl, 'font-size': 12, 'font-weight': 600, fill: s.c, ...HALO }, s.label));
       }
     }
 
     form.addEventListener('input', run);
     run();
+    // the charts are drawn at the width of their card, so that the text keeps its size
+    if ('ResizeObserver' in window) {
+      let w = 0;
+      new ResizeObserver(([en]) => { const nw = Math.round(en.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(root.querySelector('.mu-fig')!);
+    }
   });
 </script>

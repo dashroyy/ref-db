@@ -103,8 +103,10 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
   const money = (v: number) => (Number.isFinite(v) ? `£${Math.round(v).toLocaleString('en-GB')}` : '—');
   const short = (v: number) => (v >= 1e6 ? `£${f(v / 1e6, 1)}M` : v >= 1e3 ? `£${f(v / 1e3, v >= 1e4 ? 0 : 1)}k` : `£${Math.round(v)}`);
+  // totals: two decimals, so that near values stay different
+  const exact = (v: number) => (v >= 1e6 ? `£${f(v / 1e6, 2)}M` : v >= 1e3 ? `£${f(v / 1e3, v >= 1e5 ? 0 : v >= 1e4 ? 1 : 2)}k` : `£${Math.round(v)}`);
   const PARTS: [string, string][] = [['material', 'material'], ['setup', 'setup'], ['machining', 'machining'], ['treatment', 'treatment'], ['inspection', 'inspection'], ['margin', 'margin']];
-  const COL: Record<string, string> = { material: 'var(--rd-steel)', setup: '#9b7fd4', machining: 'var(--rd-blue)', treatment: '#d4a017', inspection: 'var(--rd-ok)', margin: 'var(--rd-muted)' };
+  const COL: Record<string, string> = { material: 'var(--rd-propellant)', setup: 'var(--rd-insul)', machining: 'var(--rd-blue)', treatment: 'var(--rd-warn)', inspection: 'var(--rd-ok)', margin: 'var(--rd-muted)' };
   type Row = { dt: string; dd: string; cls?: string; primary?: boolean };
 
   document.querySelectorAll<HTMLElement>('[data-costcalc]').forEach((root) => {
@@ -121,8 +123,8 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
       return e;
     };
     const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', fs = 11) =>
-      el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c, stroke: 'var(--rd-panel)', 'stroke-width': 3, 'paint-order': 'stroke' }, s);
-    const width = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+      el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c, class: 'halo' }, s);
+    const width = () => Math.round(Math.min(560, Math.max(300, svg.clientWidth || 420)));
     const fillMat = () => { const m = MAT[field('m').value]; if (m) { field('price').value = String(m.price); field('rho').value = String(m.rho); } };
     let mode = 'part';
     let draw: (() => void) | null = null;
@@ -167,23 +169,36 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
       if (r.material > r.machining) notes.push(['', 'Material costs more than machining: buy stock nearer to the final size, or forge it (see Process & AM).']);
       return () => {
         svg.replaceChildren();
-        const W = width(), H = 270, L = 46, R = 10, T = W < 360 ? 44 : 30, B = 32;
+        // a wide chart names the parts of the last bar beside it; a narrow one has a legend above
+        const W = width(), direct = W >= 380, H = 290, L = 52, R = direct ? 96 : 10, T = direct ? 22 : 48, B = 38;
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const qs = [1, 5, 20, 100, 500];
         if (!qs.includes(i.qty)) { qs.push(i.qty); qs.sort((a, b) => a - b); }
         const data = qs.map((q) => ({ q, r: partCost({ ...i, qty: q }) })), max = Math.max(...data.map((d) => d.r.total)) * 1.08;
         const bw = Math.min(40, ((W - L - R) / data.length) * 0.6), X = (k: number) => L + ((k + 0.5) * (W - L - R)) / data.length, Y = (v: number) => H - B - (v / max) * (H - T - B);
         const step = 10 ** Math.floor(Math.log10(max / 4)), tick = [1, 2, 5].map((m) => m * step).find((s) => max / s <= 6)!;
-        for (let v = 0, _k = 0; (v <= max) && _k < 2000; v += tick, _k++) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, short(v)); }
+        for (let v = 0, _k = 0; (v <= max) && _k < 2000; v += tick, _k++) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)', 'stroke-opacity': 0.6 }); el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, short(v)); }
         data.forEach((d, k) => {
           let y = H - B;
-          for (const [key] of PARTS) { const v = (d.r as any)[key] as number, h = (v / max) * (H - T - B); if (h > 0) el('rect', { x: X(k) - bw / 2, y: y - h, width: bw, height: h, fill: COL[key], 'fill-opacity': d.q === i.qty ? 0.95 : 0.6 }); y -= h; }
-          el('text', { x: X(k), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: d.q === i.qty ? 'var(--rd-accent)' : 'var(--rd-muted)' }, String(d.q));
-          txt(X(k), Y(d.r.total) - 4, short(d.r.total), d.q === i.qty ? 'var(--rd-accent)' : 'var(--rd-ink)', 'middle', 10);
+          for (const [key] of PARTS) { const v = (d.r as any)[key] as number, h = (v / max) * (H - T - B); if (h > 0) el('rect', { x: X(k) - bw / 2, y: y - h, width: bw, height: h, fill: COL[key], 'fill-opacity': (key === 'margin' ? 0.3 : 1) * (d.q === i.qty ? 1 : 0.65), ...(key === 'margin' ? { stroke: 'var(--rd-muted)', 'stroke-width': 1 } : {}) }); y -= h; }
+          el('text', { x: X(k), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, ...(d.q === i.qty ? { 'font-weight': 600 } : {}), fill: d.q === i.qty ? 'var(--rd-accent)' : 'var(--rd-muted)' }, String(d.q));
+          txt(X(k), Y(d.r.total) - 6, exact(d.r.total), d.q === i.qty ? 'var(--rd-accent)' : 'var(--rd-ink)', 'middle', 11.5);
         });
+        if (direct) {
+          const last = data[data.length - 1].r as any, xr = X(data.length - 1) + bw / 2;
+          let y = H - B;
+          const tags = PARTS.flatMap(([key, n]) => { const h = (last[key] / max) * (H - T - B), mid = y - h / 2; y -= h; return h > 0 ? [{ key, n, mid, ty: mid }] : []; });
+          for (let k = 1; k < tags.length; k++) tags[k].ty = Math.min(tags[k].ty, tags[k - 1].ty - 15);
+          const over = T + 4 - Math.min(...tags.map((t) => t.ty));
+          if (over > 0) for (const t of tags) t.ty = Math.min(H - B, t.ty + over);
+          for (const t of tags) {
+            el('path', { d: `M${xr + 1},${t.mid.toFixed(1)} L${W - R + 10},${t.ty.toFixed(1)}`, fill: 'none', stroke: COL[t.key], 'stroke-width': 1.2 });
+            el('text', { x: W - R + 14, y: t.ty + 4, 'font-size': 11.5, fill: 'var(--rd-ink)' }, t.n);
+          }
+        }
         let lx = 6, ly = 7;
-        for (const [key, n] of PARTS) { const w = 18 + n.length * 5.9; if (lx + w > W - 4) { lx = 6; ly += 12; } el('rect', { x: lx, y: ly, width: 8, height: 8, fill: COL[key] }); txt(lx + 11, ly + 8, n, 'var(--rd-ink)', 'start', 9.5); lx += w; }
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'batch quantity: cost per part');
+        if (!direct) for (const [key, n] of PARTS) { const w = 22 + n.length * 7; if (lx + w > W - 4) { lx = 6; ly += 15; } el('rect', { x: lx, y: ly, width: 9, height: 9, fill: COL[key], ...(key === 'margin' ? { 'fill-opacity': 0.3, stroke: COL[key] } : {}) }); txt(lx + 13, ly + 9, n, 'var(--rd-ink)', 'start', 11.5); lx += w; }
+        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'batch quantity (bar: cost of each part)');
       };
     }
 
@@ -206,23 +221,29 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
       notes.push(['warn', 'Relax a tolerance only after the tolerance stack, the fit and the function permit it (Tolerance stack, Fits & limits, Surface finish).']);
       return () => {
         svg.replaceChildren();
-        const W = width(), H = 270, L = 40, R = 10, T = 22, B = 32;
+        const W = width(), H = 280, L = 40, R = 10, T = 14, B = 38;
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const lx0 = Math.log10(0.002), lx1 = Math.log10(0.3), ymax = 4.3;
         const X = (t: number) => W - R - ((Math.log10(t) - lx0) / (lx1 - lx0)) * (W - L - R), Y = (k: number) => H - B - ((k - 0.5) / (ymax - 0.5)) * (H - T - B);
-        for (const t of [0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.3]) { el('line', { x1: X(t), x2: X(t), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(t), y: H - B + 13, 'text-anchor': t === 0.002 ? 'end' : t === 0.3 ? 'start' : 'middle', 'font-size': 9.5, fill: 'var(--rd-muted)' }, String(t)); }
-        for (const k of [1, 2, 3, 4]) { el('line', { x1: L, x2: W - R, y1: Y(k), y2: Y(k), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(k) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `×${k}`); }
-        // process bands along the top
+        for (const t of [0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.3]) { el('line', { x1: X(t), x2: X(t), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(t), y: H - B + 16, 'text-anchor': t === 0.002 ? 'end' : t === 0.3 ? 'start' : 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(t)); }
+        for (const k of [1, 2, 3, 4]) { el('line', { x1: L, x2: W - R, y1: Y(k), y2: Y(k), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(k) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `×${k}`); }
+        el('defs', {}).innerHTML = `<clipPath id="costcalc-clip"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"></rect></clipPath>`;
+        // process bands, named under the curves
         const bands: [number, number, string][] = [[0.3, 0.05, 'mill'], [0.05, 0.025, 'turn'], [0.025, 0.008, 'fine turn'], [0.008, 0.002, 'grind, hone']];
-        bands.forEach(([a, b, n], k) => { el('rect', { x: X(a), y: T, width: X(b) - X(a), height: H - B - T, fill: k % 2 ? 'var(--rd-blue)' : 'transparent', 'fill-opacity': 0.06 }); txt((X(a) + X(b)) / 2, T + 11, n, 'var(--rd-muted)', 'middle', 9.5); });
+        bands.forEach(([a, b, n], k) => { el('rect', { x: X(a), y: T, width: X(b) - X(a), height: H - B - T, fill: k % 2 ? 'var(--rd-blue)' : 'transparent', 'fill-opacity': 0.06 }); txt((X(a) + X(b)) / 2, H - B - 8, n, 'var(--rd-muted)', 'middle', 11.5); });
         const ts = Array.from({ length: 80 }, (_, k) => 10 ** (lx0 + ((lx1 - lx0) * k) / 79));
         el('polyline', { points: ts.map((t) => `${X(t).toFixed(1)},${Y(tolFactor(t)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.2 });
-        el('polyline', { points: ts.map((t) => `${X(t).toFixed(1)},${Y(tolFactor(t) * finishFactor(i.ra)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 1.6, 'stroke-dasharray': '5 3' });
+        el('polyline', { points: ts.map((t) => `${X(t).toFixed(1)},${Y(tolFactor(t) * finishFactor(i.ra)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 1.6, 'stroke-dasharray': '5 3', 'clip-path': 'url(#costcalc-clip)' });
+        const wt = 0.009, kF = finishFactor(i.ra);
+        txt(X(wt) + 8, Y(tolFactor(wt)) + 16, 'tolerance alone', 'var(--rd-blue)', 'start', 11.5);
+        if (kF > 1.12) txt(X(0.012) - 8, Y(tolFactor(0.012) * kF) - 8, 'with the finish', 'var(--rd-accent)', 'end', 11.5);
         el('circle', { cx: X(i.tol), cy: Y(tolFactor(i.tol) * finishFactor(i.ra)), r: 5, fill: 'var(--rd-accent)' });
         el('circle', { cx: X(t2), cy: Y(tolFactor(t2) * finishFactor(ra2)), r: 5, fill: 'var(--rd-ok)' });
         el('line', { x1: X(i.tol), y1: Y(tolFactor(i.tol) * finishFactor(i.ra)), x2: X(t2), y2: Y(tolFactor(t2) * finishFactor(ra2)), stroke: 'var(--rd-ok)', 'stroke-dasharray': '3 3' });
-        txt(L + 4, H - B - 8, 'blue: tolerance · dashed: with finish', 'var(--rd-muted)', 'start', 9.5);
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'tolerance ± (mm), tighter to the right');
+        const yA = Y(tolFactor(i.tol) * finishFactor(i.ra)), yB = Y(tolFactor(t2) * finishFactor(ra2));
+        txt(X(i.tol) + 9, yA + 16, 'as drawn', 'var(--rd-ink)', 'start', 11.5);
+        if (Math.hypot(X(i.tol) - X(t2), yA - yB) > 24) txt(X(t2) - 9, yB - 7, 'relaxed', 'var(--rd-ok)', 'end', 11.5);
+        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'tolerance ± (mm), tighter to the right');
       };
     }
 
@@ -247,26 +268,30 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
       notes.push(['', 'The learning curve assumes a stable design and process. A design change, a new supplier or a gap in production loses part of the learning.']);
       return () => {
         svg.replaceChildren();
-        const W = width(), H = 270, L = 50, R = 10, T = 26, B = 32;
+        const W = width(), H = 280, L = 52, R = 10, T = 28, B = 38;
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const nMax = Math.max(10, n * 4), ns = Array.from({ length: 60 }, (_, k) => Math.max(1, Math.round(10 ** ((Math.log10(nMax) * k) / 59))));
         const avgN = (m: number) => programme({ nre, t1, lr, n: m, form }).avgWithNre;
         const vals = ns.flatMap((m) => [each(m), avgN(m)]), y0 = Math.log10(Math.min(...vals) * 0.8), y1 = Math.log10(Math.max(...vals) * 1.2);
         const X = (m: number) => L + (Math.log10(m) / Math.log10(nMax)) * (W - L - R), Y = (v: number) => H - B - ((Math.log10(v) - y0) / (y1 - y0)) * (H - T - B);
-        for (let d = 0, _k = 0; d <= Math.log10(nMax) && _k < 2000; d++, _k++) { const m = 10 ** d; el('line', { x1: X(m), x2: X(m), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(m), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(m)); }
-        for (let d = Math.ceil(y0), _k = 0; d <= y1 && _k < 2000; d++, _k++) { el('line', { x1: L, x2: W - R, y1: Y(10 ** d), y2: Y(10 ** d), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(10 ** d) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, short(10 ** d)); }
+        for (let d = 0, _k = 0; d <= Math.log10(nMax) && _k < 2000; d++, _k++) { const m = 10 ** d; el('line', { x1: X(m), x2: X(m), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(m), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, m >= 1e6 ? `10${[...String(d)].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('')}` : String(m)); }
+        for (let d = Math.floor(y0), _k = 0; d <= y1 && _k < 2000; d++, _k++) for (const k of y1 - y0 > 4 ? [1] : [1, 2, 5]) { const v = k * 10 ** d; if (Math.log10(v) < y0 || Math.log10(v) > y1) continue; el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }); el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, short(v)); }
         el('polyline', { points: ns.map((m) => `${X(m).toFixed(1)},${Y(each(m)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.2 });
         el('polyline', { points: ns.map((m) => `${X(m).toFixed(1)},${Y(avgN(m)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 2.2 });
         el('line', { x1: X(n), x2: X(n), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-dasharray': '4 3' });
-        txt(L + 4, 14, 'blue: each unit · red: average, all costs', 'var(--rd-muted)', 'start', 9.5);
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'units (log)');
+        const nl = `${n.toLocaleString('en-GB')} units`;
+        txt(Math.max(L + nl.length * 3.6, Math.min(W - R - nl.length * 3.6, X(n))), T - 9, nl, 'var(--rd-ink)', 'middle', 11.5);
+        const m1 = nMax ** 0.25;
+        txt(X(m1) + 8, Y(avgN(Math.max(1, Math.round(m1)))) - 8, 'average, all costs', 'var(--rd-accent)', 'start', 11.5);
+        txt(L + 10, Math.min(H - B - 8, Y(each(nMax ** 0.2)) + 18), 'each unit', 'var(--rd-blue)', 'start', 11.5);
+        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'units (log scale)');
       };
     }
 
     const RUN: Record<string, typeof runPart> = { part: runPart, tol: runTol, prog: runProg };
     const CAPS: Record<string, string> = {
       part: 'Cost per part for different batch sizes, by item. Setup is shared over the batch, so it disappears at high quantity; your batch is marked.',
-      tol: 'Cycle-time factor against the tightest tolerance (tighter to the right), with the usual process for each band. Red: as drawn. Green: relaxed.',
+      tol: 'Cycle-time factor against the tightest tolerance (tighter to the right), with the usual process for each band. The curves show the tolerance alone and with the finish as drawn.',
       prog: 'Cost of each unit and the average cost per unit including the non-recurring cost, against the number of units.',
     };
     function run() {

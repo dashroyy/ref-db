@@ -12,7 +12,7 @@ const { label } = Astro.props;
 
 <div class="adv-gate core-only not-content">
   <button type="button" data-adv-set="on" data-adv-goto title="Turn on ADVANCED to show this part of the page">
-    <span class="k">ADVANCED</span><span class="t">{label}</span><span class="go" aria-hidden="true">show</span>
+    <span class="t">{label}</span><span class="go" aria-hidden="true">Show in Advanced</span>
   </button>
 </div>
 <div class="adv-block adv-only" data-adv-block>
@@ -22,17 +22,15 @@ const { label } = Astro.props;
 <style is:global>
   .adv-gate { margin: 1.1rem 0; }
   .adv-gate button {
-    display: flex; gap: 0.7rem; align-items: baseline; width: 100%; text-align: left; cursor: pointer;
-    background: transparent; color: var(--sl-color-gray-2); border: 1px dashed var(--hud-edge-strong); border-radius: 3px;
-    padding: 0.5rem 0.75rem; font: inherit; font-size: var(--sl-text-sm);
+    display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; align-items: center; width: 100%; text-align: left; cursor: pointer;
+    background: var(--hud-raise); color: var(--sl-color-white); border: 1px solid var(--hud-edge); border-radius: var(--r2);
+    padding: 0.8rem 1.05rem; font: inherit; font-size: 0.95rem; transition: background-color 0.15s, border-color 0.15s;
   }
-  .adv-gate .k, .adv-gate .go {
-    font-family: var(--sl-font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase;
-  }
-  .adv-gate .k { color: var(--sl-color-accent); }
-  .adv-gate .t { flex: 1; }
-  .adv-gate .go { color: var(--sl-color-gray-3); }
-  .adv-gate button:hover, .adv-gate button:focus-visible { border-color: var(--sl-color-accent); color: var(--sl-color-white); }
+  .adv-gate .t { flex: 1 1 14rem; font-weight: 500; }
+  .adv-gate .go { font-size: 0.85rem; color: var(--sl-color-gray-3); }
+  .adv-gate .go::after { content: ''; display: inline-block; width: 0.4rem; height: 0.4rem; margin-left: 0.55rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+  .adv-gate button:hover { background: var(--hud-raise2); border-color: var(--hud-edge-strong); }
+  .adv-gate button:hover .go { color: var(--sl-color-white); }
   /* the block keeps the page rhythm: its first heading or tool sits as it would without the wrapper */
   .sl-markdown-content .adv-block { margin-top: 1rem; scroll-margin-top: 5rem; }
   .sl-markdown-content .adv-block > :first-child:is(h2, h3, .sl-heading-wrapper) { margin-top: 1.5em; }

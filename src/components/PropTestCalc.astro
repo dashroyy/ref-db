@@ -196,19 +196,19 @@ const tests = [
 
     function drawCurve(fit: Fit, pts: { L: number; em: number }[], o: { Li: number; Lc: number; p: number; bas: string }) {
       const svg = root.querySelector<SVGSVGElement>('[data-cchart]')!;
-      const W = width(svg), Lm = 42, R = 14, B = 34;
+      const W = width(svg), Lm = 42, R = 14, B = 42;
       const out: string[] = [];
       const items: [string, string, string][] = [['tests', 'var(--rd-blue)', ''], ['master curve', 'var(--rd-accent)', ''], [`${o.bas}-basis bound`, 'var(--rd-accent)', '5 4']];
       let lx = 8, ly = 12;
       for (const [name, col, dash] of items) {
-        const wd = 24 + name.length * 6.6;
-        if (lx > 8 && lx + wd > W - 8) { lx = 8; ly += 15; }
+        const wd = 24 + name.length * 7.4;
+        if (lx > 8 && lx + wd > W - 8) { lx = 8; ly += 18; }
         out.push(name === 'tests'
-          ? `<circle cx="${lx + 8}" cy="${ly - 3}" r="3.5" fill="var(--rd-panel)" stroke="${col}" stroke-width="2"/><text x="${lx + 20}" y="${ly}" font-size="10" fill="var(--rd-ink)">${name}</text>`
-          : `<line x1="${lx}" x2="${lx + 16}" y1="${ly - 3}" y2="${ly - 3}" stroke="${col}" stroke-width="2.2"${dash ? ` stroke-dasharray="${dash}"` : ''}/><text x="${lx + 20}" y="${ly}" font-size="10" fill="var(--rd-ink)">${name}</text>`);
+          ? `<circle cx="${lx + 8}" cy="${ly - 3}" r="3.5" fill="var(--rd-panel)" stroke="${col}" stroke-width="2"/><text x="${lx + 20}" y="${ly}" font-size="12" fill="var(--rd-ink)">${name}</text>`
+          : `<line x1="${lx}" x2="${lx + 16}" y1="${ly - 3}" y2="${ly - 3}" stroke="${col}" stroke-width="2.2"${dash ? ` stroke-dasharray="${dash}"` : ''}/><text x="${lx + 20}" y="${ly}" font-size="12" fill="var(--rd-ink)">${name}</text>`);
         lx += wd + 10;
       }
-      const T = ly + 24, H = T + 186;
+      const T = ly + 28, H = T + 200;
       const xs = [fit.range[0], fit.range[1], o.Li, o.Lc];
       const x0 = Math.floor(Math.min(...xs) - 0.5), x1 = Math.ceil(Math.max(...xs) + 0.5);
       const grid = Array.from({ length: 121 }, (_, k) => x0 + ((x1 - x0) * k) / 120);
@@ -217,10 +217,10 @@ const tests = [
       const y0 = Math.max(0, Math.floor(Math.min(...ys) / 5) * 5), y1 = Math.ceil(Math.max(...ys) / 5) * 5 + 2;
       const X = (L: number) => Lm + ((L - x0) / (x1 - x0)) * (W - Lm - R), Y = (e: number) => T + (1 - (e - y0) / (y1 - y0)) * (H - T - B);
       const ys2 = y1 - y0 > 30 ? 10 : 5;
-      for (let v = Math.ceil(y0 / ys2) * ys2, _k = 0; (v <= y1) && _k < 2000; v += ys2, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = Math.ceil(y0 / ys2) * ys2, _k = 0; (v <= y1) && _k < 2000; v += ys2, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--rd-muted)">${v}</text>`);
       const xs2 = x1 - x0 > 10 ? 2 : 1;
-      for (let L = Math.ceil(x0 / xs2) * xs2, _k = 0; (L <= x1) && _k < 2000; L += xs2, _k++) out.push(`<text x="${X(L).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${L}</text>`);
-      out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">log₁₀ reduced strain rate, 1/s</text><text x="4" y="${T - 10}" font-size="10" fill="var(--rd-ink)">strain at maximum stress, %</text>`);
+      for (let L = Math.ceil(x0 / xs2) * xs2, _k = 0; (L <= x1) && _k < 2000; L += xs2, _k++) out.push(`<text x="${X(L).toFixed(1)}" y="${H - B + 16}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${L}</text>`);
+      out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 7}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">log<tspan dy="4" font-size="11.5">10</tspan><tspan dy="-4"> of the reduced strain rate, 1/s</tspan></text><text x="4" y="${T - 10}" font-size="12" fill="var(--rd-ink)">strain at maximum stress, %</text>`);
       out.push(`<rect x="${X(fit.range[0]).toFixed(1)}" y="${T}" width="${(X(fit.range[1]) - X(fit.range[0])).toFixed(1)}" height="${H - T - B}" fill="var(--rd-blue)" fill-opacity="0.06"/>`);
       out.push(`<polyline points="${grid.map((L) => `${X(L).toFixed(1)},${Y(fit.predict(L)).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--rd-accent)" stroke-width="2.4"/>`);
       out.push(`<polyline points="${grid.map((L, k) => `${X(L).toFixed(1)},${Y(lower[k]).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="5 4"/>`);
@@ -230,7 +230,7 @@ const tests = [
         out.push(`<line x1="${X(L).toFixed(1)}" x2="${X(L).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-ink)" stroke-dasharray="2 3"/>`);
         const right = X(L) < (Lm + W - R) / 2;
         // one label height apart, so that two loads close together keep their labels apart
-        out.push(`<text x="${(X(L) + (right ? 5 : -5)).toFixed(1)}" y="${(H - B - 8 - 14 * k).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}" font-size="10" fill="var(--rd-ink)" ${halo}>${name}</text>`);
+        out.push(`<text x="${(X(L) + (right ? 5 : -5)).toFixed(1)}" y="${(H - B - 8 - 14 * k).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}" font-size="12" fill="var(--rd-ink)" ${halo}>${name}</text>`);
       });
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
@@ -267,21 +267,28 @@ const tests = [
 
     function drawWaterfall(mean: number, steps: { name: string; v: number }[], required: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-wchart]')!;
-      const W = width(svg), Lm = 96, R = 46, T = 10, rowH = 30;
+      const W = width(svg), Lm = 104, R = 54, T = 8, rowH = 46, bh = 22;
       const rows = [{ name: 'on the curve', v: mean }, ...steps];
-      const H = T + rows.length * rowH + 26;
+      const H = T + rows.length * rowH + 6;
       const vMax = Math.max(mean, Number.isFinite(required) ? required : 0) * 1.08;
-      const X = (v: number) => Lm + (v / vMax) * (W - Lm - R);
+      const X = (v: number) => Lm + (v / vMax) * (W - Lm - R), xr = Number.isFinite(required) ? X(required) : -1e3;
       const out: string[] = [];
       rows.forEach((q, k) => {
         const y = T + k * rowH;
-        out.push(`<text x="${Lm - 8}" y="${y + 15}" text-anchor="end" font-size="10" fill="var(--rd-ink)">${q.name}</text>`);
-        out.push(`<rect x="${Lm}" y="${y + 5}" width="${Math.max(1, X(q.v) - Lm).toFixed(1)}" height="14" rx="2" fill="${k === 0 ? 'var(--rd-blue)' : 'var(--rd-accent)'}" fill-opacity="${k === 0 ? 0.7 : (0.45 + (0.5 * k) / rows.length).toFixed(2)}"/>`);
-        out.push(`<text x="${(X(q.v) + 5).toFixed(1)}" y="${y + 16}" font-size="10" fill="var(--rd-muted)">${f(q.v, 1)}%</text>`);
+        const last = k === rows.length - 1 && Number.isFinite(required);
+        const col = k === 0 ? 'var(--rd-blue)' : !last ? 'var(--rd-steel)' : q.v < required ? 'var(--rd-accent)' : 'var(--rd-ok)';
+        out.push(`<text x="${Lm - 8}" y="${y + 16}" text-anchor="end" font-size="12" fill="var(--rd-ink)">${q.name}</text>`);
+        out.push(`<rect x="${Lm}" y="${y}" width="${Math.max(1, X(q.v) - Lm).toFixed(1)}" height="${bh}" rx="2" fill="${col}" fill-opacity="0.32" stroke="${col}" stroke-width="1.4"/>`);
+        // what this step costs, between the two bars
+        if (k) out.push(`<text x="${Lm + 6}" y="${y - 7}" font-size="12" fill="var(--rd-muted)">↓ × ${f(q.v / rows[k - 1].v, 2)}</text>`);
+        // the value beside the end of the bar, or inside it where the required line would cross the text
+        const s = `${f(q.v, 1)}%`, w = s.length * 7.4, xe = X(q.v), inside = xr > xe - 2 && xr < xe + w + 12 && xe - Lm > w + 14;
+        out.push(`<text x="${(xe + (inside ? -7 : 7)).toFixed(1)}" y="${y + 16}" text-anchor="${inside ? 'end' : 'start'}" font-size="12" font-weight="600" fill="var(--rd-ink)">${s}</text>`);
       });
       if (Number.isFinite(required)) {
-        out.push(`<line x1="${X(required).toFixed(1)}" x2="${X(required).toFixed(1)}" y1="${T}" y2="${T + rows.length * rowH}" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="4 3"/>`);
-        out.push(`<text x="${X(required).toFixed(1)}" y="${T + rows.length * rowH + 14}" text-anchor="middle" font-size="10" fill="var(--rd-ink)" ${halo}>strain × factor ${f(required, 1)}%</text>`);
+        const yb = T + rows.length * rowH - 16, s = `strain × factor ${f(required, 1)}%`, w = s.length * 7.3;
+        out.push(`<line x1="${xr.toFixed(1)}" x2="${xr.toFixed(1)}" y1="${T - 6}" y2="${yb}" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="4 3"/>`);
+        out.push(`<text x="${Math.max(4 + w / 2, Math.min(W - 4 - w / 2, xr)).toFixed(1)}" y="${yb + 15}" text-anchor="middle" font-size="12" fill="var(--rd-ink)" ${halo}>${s}</text>`);
       }
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');

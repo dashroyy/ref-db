@@ -145,7 +145,7 @@ Root joint stiffness, 0.35, 50`;
     };
     let mode = 'gauges';
     let draw: (() => void) | null = null;
-    const size = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+    const size = () => Math.round(Math.min(560, Math.max(300, svg.clientWidth || 420)));
     const criterion = (name: string, what: string) => `<small>Enter your programme's ${name} to ${what}. Criteria come from your governing requirement, not from this site. Or press “Load worked example”.</small>`;
 
     // ---- strain gauges ----

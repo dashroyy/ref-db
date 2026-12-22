@@ -1,49 +1,118 @@
 ---
-// Grain flow in a closure with a boss: machined from plate, where the boss cuts across the grain, against a forging,
-// where the grain follows the shape. Schematic.
+// Grain flow in a closure with a flange and a boss: machined from plate, where the fillets cut the grain, against a
+// forging, where the grain follows the shape. Schematic. The forged flow lines are the level lines of a smooth field
+// that is 0 on the flat face and 1 on the shaped face, so they can never cross.
+import DrawDefs from './DrawDefs.astro';
+import { path, type Pt } from '../lib/draw';
+
 const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', bad = 'var(--rd-accent)', ok = 'var(--rd-ok)';
-// outline of a closure half-section: flange at the left, boss rising at the right
-const outline = (x: number) => `M${x},150 L${x},120 L${x + 40},120 L${x + 40},100 L${x + 110},100 L${x + 110},60 L${x + 140},60 L${x + 140},150 Z`;
-const plateLines = [108, 116, 124, 132, 140, 72, 80, 88, 96];
+// the half-section: u from the rim to the centreline, and the height above the flat face
+const W = 372, H1 = 60, H2 = 108, H3 = 202, U1 = 116, U2 = 246, R1 = 21, R2 = 32, c = 7, yb = 302, xs = [4, 484];
+const fil = (u: number, U: number, R: number, H: number) => H + R - Math.sqrt(Math.max(0, R * R - (u - U + R) ** 2));
+const con = (u: number, U: number, H: number) => H - c + Math.sqrt(Math.max(0, c * c - (Math.min(0, u - U - c)) ** 2));
+const height = (u: number) => (u < U1 ? fil(Math.max(u, U1 - R1), U1, R1, H1) : u < U2 ? (u > U2 - R2 ? fil(u, U2, R2, H2) : con(u, U1, H2)) : con(u, U2, H3));
+const outline = (x: number) => `M${x},${yb} V${yb - H1 + 4} q0,-4 4,-4 H${x + U1 - R1} a${R1},${R1} 0 0 0 ${R1},-${R1} V${yb - H2 + c} a${c},${c} 0 0 1 ${c},-${c} H${x + U2 - R2} a${R2},${R2} 0 0 0 ${R2},-${R2} V${yb - H3 + c} a${c},${c} 0 0 1 ${c},-${c} H${x + W} V${yb} Z`;
+const fillet = (x: number, U: number, R: number, H: number, up: number) => `M${x + U - R - 8},${yb - H} H${x + U - R} a${R},${R} 0 0 0 ${R},-${R} v${-up}`;
+
+// the forged field on a grid of g px, solved by over-relaxation. Kv > 1 makes the lines fill the boss.
+const g = 2, nx = W / g + 1, ny = H3 / g + 1, Kv = 4, top = Array.from({ length: nx }, (_, i) => height(Math.min(i * g, W)));
+const F = Array.from({ length: nx }, (_, i) => Float64Array.from({ length: ny + 1 }, (_, j) => Math.min(1, (j * g) / top[i])));
+for (let k = 0; k < 700; k++)
+  for (let i = 0; i < nx; i++)
+    for (let j = 1; j <= ny && j * g < top[i]; j++) {
+      const l = F[Math.max(0, i - 1)][j], r = F[Math.min(nx - 1, i + 1)][j];
+      F[i][j] += 1.85 * ((l + r + Kv * (F[i][j - 1] + F[i][j + 1])) / (2 + 2 * Kv) - F[i][j]);
+    }
+/** The height of the level s at the station i. */
+const level = (i: number, s: number) => { let j = 1; while (j < ny && F[i][j] < s) j++; return (j - 1 + (s - F[i][j - 1]) / (F[i][j] - F[i][j - 1] || 1)) * g; };
+
+// the grains: long slivers between two neighbouring lines, with a fixed pseudo-random length and tone
+const N = 22, rnd = (n: number) => Math.abs((Math.sin(n * 12.9898) * 43758.5453) % 1);
+const grains = (x: number, yOf: (i: number, s: number) => number) => Array.from({ length: N }, (_, b) => {
+  const lo = Array.from({ length: nx }, (_, i): Pt => [x + i * g, yb - yOf(i, b / N)]), hi = lo.map((_, i): Pt => [x + i * g, yb - yOf(i, (b + 1) / N)]);
+  const out: { d: string; o: number }[] = [];
+  let i = -Math.floor(rnd(b + 3) * 14), k = 0;
+  while (i < nx - 1) {
+    const want = 44 + 60 * rnd(b * 31 + k * 7 + 1);
+    let e = Math.max(i, 0), len = Math.max(0, -i) * g;
+    while (e < nx - 1 && len < want) { len += Math.hypot(g, (lo[e + 1][1] + hi[e + 1][1] - lo[e][1] - hi[e][1]) / 2); e++; }
+    const a = Math.max(i, 0), n = e - a;
+    if (n > 1) {
+      const side = (s: number) => Array.from({ length: n + 1 }, (_, q): Pt => {
+        const v = q / n, w = 0.42 * Math.sqrt(Math.min(1, 3.4 * v + (a === 0 ? 1 : 0), 3.4 * (1 - v) + (e === nx - 1 ? 1 : 0))), m = a + q;
+        return [lo[m][0], lo[m][1] + (hi[m][1] - lo[m][1]) * (0.5 + s * w)];
+      });
+      out.push({ d: path([...side(1), ...side(-1).reverse()]), o: 0.5 + 0.5 * rnd(b * 17 + k * 5 + 2) });
+    }
+    i = e; k++;
+  }
+  return out;
+}).flat();
+const sets = [grains(xs[0], (_, s) => s * H3), grains(xs[1], level)];
+// ticks where the plate grain ends on a fillet
+const ticks = [[U1, R1, H1, H2], [U2, R2, H2, H2 + 62]].flatMap(([U, R, H, Hm]) => Array.from({ length: N }, (_, b) => ((b + 0.5) / N) * H3).filter((h) => h > H + 2 && h < Hm)
+  .map((h): Pt => [xs[0] + (h > H + R ? U : U - R + Math.sqrt(R * R - (H + R - h) ** 2)), yb - h]));
+const load = (x: number) => ({ x: x + U2 + 5, y: yb - H2 - 23 }); // the bending stress in the skin of the fillet
 ---
 
 <figure class="viz pgrain">
   <p class="viz-title">Grain flow: plate against forging</p>
-  <svg viewBox="0 0 360 234" role="img" aria-labelledby="pgrain-desc" style="max-width: 520px; margin: 0 auto;">
+  <svg viewBox="0 0 860 318" role="img" aria-labelledby="pgrain-desc">
     <desc id="pgrain-desc">
-      Two half-sections of the same closure with a raised boss. Left, machined from plate: the grain lines are straight and
-      horizontal, so the boss and the flange corner cut across them and the end grain is exposed at the fillets. Right,
-      forged: the grain lines follow the outline into the boss and round the corners.
+      Two half-sections of the same closure, from the rim to the centreline, with a flange and a raised boss. Left,
+      machined from plate: all grains are straight and parallel to the flat face, so they end on the surface of both
+      fillets. The bending stress at the boss fillet pulls across them. Right, forged: the grains follow the outline
+      through the fillets and turn up into the boss. The bending stress at the boss fillet pulls along them.
     </desc>
-    <defs>
-      <clipPath id="pg-a"><path d={outline(20)}></path></clipPath>
-      <clipPath id="pg-b"><path d={outline(200)}></path></clipPath>
-    </defs>
-    <text x="90" y="26" text-anchor="middle" font-size="13" fill={ink}>Machined from plate</text>
-    <text x="270" y="26" text-anchor="middle" font-size="13" fill={ink}>Forged</text>
-    <path d={outline(20)} fill={steel} fill-opacity="0.35"></path>
-    <g clip-path="url(#pg-a)">
-      {plateLines.map((y) => <line x1="10" x2="170" y1={y} y2={y} stroke={ink} stroke-opacity="0.55" stroke-width="1.2"></line>)}
+    <DrawDefs id="pgr" />
+    {xs.map((x, i) => (
+      <g>
+        <clipPath id={`pgr-clip${i}`}><path d={outline(x)}></path></clipPath>
+        <text x={x} y="18" font-size="14" font-weight="600" fill={ink}>{i ? 'Forged' : 'Machined from plate'}</text>
+        <path d={outline(x)} fill={ink} fill-opacity="0.14"></path>
+        <g clip-path={`url(#pgr-clip${i})`} fill={steel}>
+          {sets[i].map((q) => <path d={q.d} fill-opacity={q.o.toFixed(2)}></path>)}
+        </g>
+        <path d={outline(x)} fill="none" stroke={ink} stroke-width="1.2"></path>
+        <line x1={x + W} x2={x + W} y1={yb - H3 - 26} y2={yb + 14} stroke={muted} stroke-dasharray="14 3 2 3"></line>
+        <text x={x + W - 8} y={yb - H3 - 12} font-size="12" text-anchor="end" fill={muted}>centreline</text>
+        <g fill="none" stroke={i ? ok : bad} stroke-width="3" stroke-linecap="round">
+          <path d={fillet(x, U1, R1, H1, H2 - H1 - R1 - c)}></path>
+          <path d={fillet(x, U2, R2, H2, 34)}></path>
+        </g>
+      </g>
+    ))}
+    {ticks.map(([x, y]) => <line x1={x - 7} x2={x} y1={y} y2={y} stroke={bad} stroke-width="1.6"></line>)}
+
+    <!-- the bending stress at the boss fillet -->
+    {xs.map((x, i) => {
+      const q = load(x), a = i ? 'ok' : 'accent';
+      return (
+        <g>
+          {['var(--rd-panel)', ''].map((halo) => (
+            <line x1="0" x2="0" y1="-31" y2="31" stroke={halo || `var(--rd-${a})`} stroke-width={halo ? 7 : 2.8} marker-start={halo ? undefined : `url(#pgr-${a})`} marker-end={halo ? undefined : `url(#pgr-${a})`} transform={`translate(${q.x + 4} ${q.y}) rotate(18)`}></line>
+          ))}
+          <text x={x + U2 - 16} y={yb - H3 + 32} font-size="13" text-anchor="end" fill={i ? ok : bad}>bending stress</text>
+          <text x={x + U2 - 16} y={yb - H3 + 49} font-size="13" font-weight="600" text-anchor="end" fill={i ? ok : bad}>{i ? 'along the grain' : 'across the grain'}</text>
+          <line x1={x + U2 - 12} y1={yb - H3 + 46} x2={q.x + 3} y2={q.y - 5} stroke={i ? ok : bad}></line>
+          <text x={x} y={yb - H1 - 66} font-size="13" fill={i ? ok : bad}>{i ? 'grain follows' : 'end grain'}</text>
+          <text x={x} y={yb - H1 - 49} font-size="13" fill={i ? ok : bad}>{i ? 'the fillets' : 'at the fillets'}</text>
+          <line x1={x + 62} y1={yb - H1 - 43} x2={x + U1 - R1 + 4} y2={yb - H1 - 5} stroke={i ? ok : bad}></line>
+        </g>
+      );
+    })}
+
+    <!-- the directions of the plate -->
+    <g stroke={muted} stroke-width="1.6" fill="none">
+      <line x1="8" y1="94" x2="8" y2="50" marker-end="url(#pgr-muted)"></line>
+      <line x1="8" y1="94" x2="52" y2="94" marker-end="url(#pgr-muted)"></line>
     </g>
-    <path d={outline(20)} fill="none" stroke={ink} stroke-width="1.5"></path>
-    <circle cx="130" cy="100" r="7" fill="none" stroke={bad} stroke-width="2"></circle>
-    <circle cx="60" cy="120" r="7" fill="none" stroke={bad} stroke-width="2"></circle>
-    <path d={outline(200)} fill={steel} fill-opacity="0.35"></path>
-    <g clip-path="url(#pg-b)" fill="none" stroke={ink} stroke-opacity="0.55" stroke-width="1.2">
-      {[0, 7, 14, 21, 28].map((d) => (
-        <path d={`M196,${146 - d * 0.6} L${240 - d * 0.2},${146 - d * 0.6} Q${246 + d * 0.4},${116 + d * 0.3} ${262},${106 + d * 1.2} L${306 - d * 0.5},${106 + d * 1.2} Q${312 + d * 0.3},${70 + d} ${314 + d * 0.4},${56}`}></path>
-      ))}
-    </g>
-    <path d={outline(200)} fill="none" stroke={ink} stroke-width="1.5"></path>
-    <circle cx="310" cy="100" r="7" fill="none" stroke={ok} stroke-width="2"></circle>
-    <text x="90" y="178" text-anchor="middle" font-size="12" fill={bad}>end grain at the fillets</text>
-    <text x="270" y="178" text-anchor="middle" font-size="12" fill={ok}>grain follows the shape</text>
-    <text x="20" y="206" font-size="13" fill={muted}>Short-transverse properties are the lowest:</text>
-    <text x="20" y="222" font-size="13" fill={muted}>keep the main stress along the grain.</text>
+    <text x="17" y="58" font-size="12" fill={muted}>ST, through the thickness</text>
+    <text x="58" y="98" font-size="12" fill={muted}>L, rolling direction</text>
   </svg>
   <figcaption>
-    A forging puts the grain where the load is, and gives better fatigue and stress-corrosion resistance at the fillets.
-    A part machined from plate or bar is faster to get, but it cuts the grain and exposes end grain at the corners. The
-    allowables must be for the product form that you buy.
+    Schematic: the shapes are examples, and the grains are drawn much larger than they are. A forging puts the grain
+    along the load, and gives better fatigue and stress-corrosion resistance at the fillets. A part from plate or bar is faster to get, but its fillets cut the grain. The short-transverse (ST) properties are
+    the lowest, so keep the main stress along the grain. The allowables must be for the product form that you buy.
   </figcaption>
 </figure>

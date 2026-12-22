@@ -1,47 +1,109 @@
 ---
-// Damage tolerance: the flaw that NDT can miss grows to the critical size; the service life is that life divided by
-// the life factor. Curve from the Paris law with m = 3: a^(-1/2) falls linearly with cycles.
+// Damage tolerance: the flaw that NDT can miss grows to the critical depth. The allowed service is that life divided by
+// the life factor. Numbers: growthCycles() and screen() in src/lib/ndt.ts with the D6AC worked example of the page
+// (1094 MPa, 1.377 mm, 70 MPa√m, a/c 0.4, martensitic steel growth, full cycles, life factor 4).
+import DrawDefs from './DrawDefs.astro';
+import { path, span, type Pt } from '../lib/draw';
+import { growthCycles, screen } from '../lib/ndt';
+
 const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', bad = 'var(--rd-accent)', ok = 'var(--rd-ok)', blue = 'var(--rd-blue)', steel = 'var(--rd-steel)';
-const L = 44, R = 344, T = 26, B = 176;
-const a0 = 0.3, ac = 1, wall = 1.18;
-const X = (n: number) => L + n * (R - L), Y = (a: number) => B - (a / 1.3) * (B - T);
-const aOf = (n: number) => Math.pow(Math.pow(a0, -0.5) - (Math.pow(a0, -0.5) - Math.pow(ac, -0.5)) * n, -2);
-const curve = Array.from({ length: 61 }, (_, k) => k / 60).map((n) => `${X(n).toFixed(1)},${Y(aOf(n)).toFixed(1)}`).join(' ');
-const q = 0.25;
+const E = { sigma: 1094, t: 1.377, kic: 70, ac: 0.4, rangeFraction: 1, C: 1.35e-10, m: 2.25, mat: 'ferro' as const, embedded: false, serviceCycles: 2, lifeFactor: 4 };
+const S = screen(E), ac = S.aCrit, F = E.lifeFactor;
+const L = 210, R = 840, T = 26, B = 290, nMax = 350;
+const X = (n: number) => L + (n / nMax) * (R - L), Y = (a: number) => B - (a / E.t) * (B - T);
+const grow = (a0: number, a: number) => growthCycles(a0, a, E.ac, E.t, E.sigma, E.C, E.m);
+const curves = [
+  { key: 'et', name: 'eddy current', col: blue, w: 2.6 },
+  { key: 'pt', name: 'penetrant', col: muted, w: 2 },
+  { key: 'ut', name: 'ultrasonic', col: ink, w: 2.6 },
+].map((c, i) => {
+  const r = S.rows.find((q) => q.key === c.key)!, a0 = r.aNde!;
+  const pts = span(a0, ac, 80).map((a): [number, number] => [a > a0 ? grow(a0, a) : 0, a]), q = r.life / F;
+  const k = pts.findIndex((p) => p[0] > q), [p, n] = [pts[k - 1], pts[k]];
+  const first = [...pts.slice(0, k), [q, p[1] + ((n[1] - p[1]) * (q - p[0])) / (n[0] - p[0])] as [number, number]];
+  const xy = (l: [number, number][]) => path(l.map(([m, a]): Pt => [X(m), Y(a)]), false);
+  return { ...c, a0, life: r.life, q, d: xy(pts), dq: xy(first), y: 366 + i * 26 };
+});
+const above = S.rows.filter((r) => r.key === 'mt' || r.key === 'rt');
+const cx = 30; // the crack in the wall section
+const half = (a: number, w: number, s: number): Pt[] => span(0, 1, 8).map((u) => [cx + (s * w * (1 - u) ** 0.7) / 2 + [0, 0.6, -0.5, 0.7, -0.6, 0.5, -0.4, 0.3, 0][Math.round(u * 8)], Y(a * u)]);
+const wall = `M4,${B} H128 C136,${B - 60} 120,${T + 90} 128,${T} H4 C-4,${T + 90} 12,${B - 60} 4,${B} Z`;
 ---
 
 <figure class="viz ndtlife">
   <p class="viz-title">The life is counted from the flaw that NDT can miss</p>
-  <svg viewBox="0 0 360 215" role="img" aria-labelledby="ndtlife-desc" style="max-width: 560px; margin: 0 auto;">
+  <svg viewBox="0 0 860 440" role="img" aria-labelledby="ndtlife-desc">
     <desc id="ndtlife-desc">
-      Crack depth against pressure cycles. The curve starts at the depth that the inspection can miss and rises, faster
-      and faster, to the critical depth. The cycles between the two are the analysed life. The allowed service is that
-      life divided by the life factor, here a quarter of it.
+      Left: a section of the 1.377 mm case wall with a surface crack that the inspection missed. Right, on the same depth
+      scale: the crack depth against pressure cycles, for the smallest flaw that each method finds reliably. All curves
+      become steeper and stop at the critical depth of 0.88 mm. From 0.76 mm (ultrasonic) the life is 70 cycles, from
+      0.64 mm (penetrant) 165 cycles, and from 0.51 mm (eddy current) 309 cycles. The flaws of magnetic particle and
+      radiography start above the critical depth and have no life. Bars below give the allowed service, which is a
+      quarter of each life: 77, 41 and 17 cycles.
     </desc>
-    <rect x={X(0)} y={T} width={X(q) - X(0)} height={B - T} fill={ok} fill-opacity="0.12"></rect>
-    <line x1={L} y1={B} x2={R} y2={B} stroke={ink}></line>
-    <line x1={L} y1={T} x2={L} y2={B} stroke={ink}></line>
-    <line x1={L} y1={Y(wall)} x2={R} y2={Y(wall)} stroke={steel} stroke-width="2"></line>
-    <text x={R} y={Y(wall) - 5} text-anchor="end" font-size="10" fill={steel}>wall</text>
-    <line x1={L} y1={Y(ac)} x2={R} y2={Y(ac)} stroke={bad} stroke-dasharray="6 3"></line>
-    <text x={(X(q) + R) / 2} y={Y(ac) - 5} text-anchor="middle" font-size="10" fill={bad}>critical flaw</text>
-    <line x1={L} y1={Y(a0)} x2={R} y2={Y(a0)} stroke={blue} stroke-dasharray="6 3"></line>
-    <text x={R - 6} y={Y(a0) + 14} text-anchor="end" font-size="10" fill={blue}>flaw that NDT can miss</text>
-    <polyline points={curve} fill="none" stroke={ink} stroke-width="2.4"></polyline>
-    <circle cx={X(1)} cy={Y(ac)} r="4.5" fill={bad}></circle>
-    <line x1={X(1)} y1={Y(ac)} x2={X(1)} y2={B} stroke={bad} stroke-dasharray="3 3"></line>
-    <text x={(X(q) + X(0)) / 2} y={T + 14} text-anchor="middle" font-size="10" fill={ok}>allowed</text>
-    <text x={(X(q) + X(0)) / 2} y={T + 26} text-anchor="middle" font-size="10" fill={ok}>service</text>
-    <line x1={X(0)} y1={B + 14} x2={X(1)} y2={B + 14} stroke={muted}></line>
-    <line x1={X(0)} y1={B + 10} x2={X(0)} y2={B + 18} stroke={muted}></line>
-    <line x1={X(1)} y1={B + 10} x2={X(1)} y2={B + 18} stroke={muted}></line>
-    <text x={(X(0) + X(1)) / 2} y={B + 28} text-anchor="middle" font-size="10" fill={muted}>analysed life = cycles from missed flaw to critical</text>
-    <text x={14} y={(T + B) / 2} text-anchor="middle" font-size="11" fill={ink} transform={`rotate(-90 14 ${(T + B) / 2})`}>crack depth</text>
-    <text x={R} y={T - 10} text-anchor="end" font-size="10" fill={muted}>pressure cycles →</text>
+    <DrawDefs id="ndl" />
+
+    <!-- the wall in section, on the depth scale of the plot -->
+    <path d={wall} fill={steel} fill-opacity="0.5" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+    <path d={wall} fill="url(#ndl-cut)"></path>
+    <line x1={cx} x2={cx} y1={Y(curves[2].a0) - 2} y2={Y(ac)} stroke={bad} stroke-width="2.4" stroke-dasharray="3 2.5"></line>
+    <path d={path([...half(curves[2].a0, 9, 1), ...half(curves[2].a0, 9, -1).reverse()])} fill="var(--rd-panel)" stroke={ink} stroke-width="1.2" stroke-linejoin="round"></path>
+    <text x="4" y="16" font-size="12.5" fill={ink}>wall 1.377 mm</text>
+    <text class="halo" x="46" y={Y(0.42)} font-size="12.5" fill={ink}>a crack</text>
+    <text class="halo" x="46" y={Y(0.42) + 16} font-size="12.5" fill={ink}>that NDT</text>
+    <text class="halo" x="46" y={Y(0.42) + 32} font-size="12.5" fill={ink}>missed</text>
+    <text class="halo" x="46" y={Y(ac) + 16} font-size="12.5" fill={bad}>it grows</text>
+    <text x="4" y={B + 16} font-size="12" fill={muted}>surface</text>
+
+    <!-- the plot -->
+    {[0, 0.25, 0.5, 0.75, 1, 1.25].map((a) => (
+      <g>
+        <line x1={L} x2={R} y1={Y(a)} y2={Y(a)} stroke="var(--rd-line)" stroke-opacity={a ? 0.7 : 0}></line>
+        <text x={L - 8} y={Y(a) + 4} font-size="12" text-anchor="end" fill={muted}>{a.toFixed(2)}</text>
+      </g>
+    ))}
+    <text x="152" y={(T + B) / 2} font-size="12.5" text-anchor="middle" fill={ink} transform={`rotate(-90 152 ${(T + B) / 2})`}>crack depth, mm</text>
+    <path d={`M${L},${T} V${B} H${R}`} fill="none" stroke={muted}></path>
+    {[0, 50, 100, 150, 200, 250, 300, 350].map((n) => (
+      <g>
+        <line x1={X(n)} x2={X(n)} y1={B} y2={B + 5} stroke={muted}></line>
+        <text x={X(n)} y={B + 19} font-size="12" text-anchor="middle" fill={muted}>{n}</text>
+      </g>
+    ))}
+    <text x={R} y={B + 37} font-size="12.5" text-anchor="end" fill={ink}>pressure cycles after the inspection</text>
+    <line x1={L} x2={R} y1={Y(ac)} y2={Y(ac)} stroke={bad} stroke-width="1.8" stroke-dasharray="7 4"></line>
+    <text x={X(195)} y={Y(ac) - 8} font-size="12.5" fill={bad}>critical: {ac.toFixed(2)} mm</text>
+
+    {curves.map((c) => (
+      <g>
+        <path d={c.d} fill="none" stroke={c.col} stroke-width={c.w}></path>
+        <path d={c.dq} fill="none" stroke={ok} stroke-width={c.w + 2}></path>
+        <circle cx={X(0)} cy={Y(c.a0)} r="4" fill={c.col} stroke="var(--rd-panel)"></circle>
+        <circle cx={X(c.life)} cy={Y(ac)} r="4.5" fill={bad} stroke="var(--rd-panel)"></circle>
+        <text class="halo" x={X(c.life)} y={Y(ac) - 27} font-size="12.5" text-anchor="middle" fill={c.col}>{c.name}</text>
+        <text class="halo" x={X(c.life)} y={Y(ac) - 11} font-size="12.5" text-anchor="middle" fill={c.col}>{Math.round(c.life)} cycles</text>
+      </g>
+    ))}
+    {above.map((r) => <circle cx={X(0)} cy={Y(r.aNde!)} r="4" fill="var(--rd-panel)" stroke={bad} stroke-width="1.6"></circle>)}
+    <line x1={X(0) + 4} y1={Y(above[0].aNde!) - 5} x2={X(8)} y2={T + 28} stroke={bad} stroke-opacity="0.8"></line>
+    <text x={X(6)} y={T + 6} font-size="12.5" fill={bad}>magnetic particle 0.97 mm and radiography 0.96 mm:</text>
+    <text x={X(6)} y={T + 22} font-size="12.5" fill={bad}>above critical, so no life</text>
+
+    <!-- the life and the allowed service, on the same cycle scale -->
+    <text x="4" y={B + 57} font-size="12.5" font-weight="600" fill={ok}>allowed service = life ÷ 4</text>
+    {curves.map((c) => (
+      <g>
+        <text x={L - 8} y={c.y + 13} font-size="12.5" text-anchor="end" fill={c.col}>{c.name}, {c.a0.toFixed(2)} mm</text>
+        <rect x={L} y={c.y} width={X(c.life) - L} height="18" fill={ink} fill-opacity="0.18"></rect>
+        <rect x={L} y={c.y} width={X(c.q) - L} height="18" fill={ok} fill-opacity="0.45"></rect>
+        <text x={(L + X(c.q)) / 2} y={c.y + 13.5} font-size="12.5" font-weight="600" text-anchor="middle" fill={ink}>{Math.round(c.q)}</text>
+        <text x={X(c.life) + 8} y={c.y + 13.5} font-size="12.5" fill={ink}>{Math.round(c.life)}</text>
+      </g>
+    ))}
   </svg>
   <figcaption>
-    The crack grows slowly at first and quickly at the end, so most of the life is spent while the crack is small. The
-    allowed service is the analysed life divided by the life factor (usually four). Reusable hardware is inspected again
-    before the end of that service, which starts the count again.
+    The D6AC case of the worked example. The crack grows faster as it gets deeper. A starting
+    flaw 1.5 times smaller gives 4.4 times the life. Choose the method and the inspection interval together: a new
+    inspection before the end of the allowed service starts the count again.
   </figcaption>
 </figure>

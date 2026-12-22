@@ -1,50 +1,151 @@
 ---
-// Rank reversal: adding an option re-scales every criterion and swaps the order of two options that did not change.
-// Computed from the worked-example matrix with src/lib/trade.ts.
-import { scoreMatrix, totals, type Criterion } from '../lib/trade';
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)', blue = 'var(--rd-blue)', steel = 'var(--rd-steel)';
-const names = ['D6AC', 'Maraging 250', 'Ti-6Al-4V ELI', 'Carbon/epoxy', '4130'];
-const crit: Criterion[] = [
-  { name: 'Mass', dir: 'max', weight: 30, values: [185, 211, 187, 350] },
-  { name: 'Damage tolerance', dir: 'max', weight: 25, values: [2, 3, 5, 2] },
-  { name: 'Cost', dir: 'min', weight: 20, values: [1, 3, 4, 3.5] },
-  { name: 'Heritage', dir: 'max', weight: 15, values: [5, 4, 3, 4] },
-  { name: 'Supply', dir: 'min', weight: 10, values: [2, 4, 4, 3] },
+// Animation: rank reversal. The scores are scaled from the worst to the best option. A new option stretches the scales,
+// and two options that did not change swap places.
+// State: rank() in src/lib/ex/rank.ts. The matrix is the worked example of the page, for this example only.
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { RANK, rank, rkAdded, rkScore, rkT4, rkT5, rkX, rkY } from '../lib/ex/rank';
+import { attrs, r2 } from '../lib/explainer';
+
+const S = rank([1, 1, 1, 1]);
+const K = RANK;
+const { ruler: R, bar: B } = K;
+const f = (t: number[], i: number) => t[i].toFixed(1);
+const massNew = (K.crit[0].weight * rkScore(0, 0, 1)).toFixed(1);
+const steps = [
+  { ms: K.ms[0], html: `<b>Every scale starts at the worst option.</b> For each criterion, the worst of the four options gets 0 and the best gets 1. The score times the weight gives the points. D6AC is the worst on mass, so it gets no points there. Carbon/epoxy leads with ${f(rkT4, 3)}, and D6AC has ${f(rkT4, 0)}.` },
+  { ms: K.ms[1], html: `<b>One more option stretches the scales.</b> 4130 steel is heavier, cheaper and easier to get than the others, so three scales get a new end. The markers of D6AC and carbon/epoxy stay where they are. The scale moves below them. D6AC is no longer the worst on mass, and goes from 0 to ${massNew} points.` },
+  { ms: K.ms[2], html: `<b>The order changes.</b> D6AC goes up to ${f(rkT5, 0)} and carbon/epoxy goes down to ${f(rkT5, 3)}. D6AC is now ahead, although no value of the two changed. 4130 gets the highest total, ${f(rkT5, 4)}. Its points on the four other criteria pay for a mass that the case cannot accept.` },
+  { ms: K.ms[3], html: `<b>Screen first, then score.</b> 4130 fails a must, so remove it before the scoring. The first order returns. Fix the set of options, or fix the ends of the scales, before you score. The two leaders are only ${(rkT4[3] - rkT4[0]).toFixed(1)} points apart, so test the weights before you decide.` },
 ];
-const w = crit.map((c) => c.weight);
-const t4 = totals(scoreMatrix(crit), w);
-const t5 = totals(scoreMatrix(crit.map((c, k) => ({ ...c, values: [...c.values, [130, 4, 0.8, 5, 1][k]] }))), w);
-const X = (v: number, x0: number) => x0 + (v / 75) * 92;
-const colour = (j: number) => (j === 0 ? accent : j === 3 ? blue : j === 4 ? steel : muted);
-const panels = [{ x0: 92, t: t4, n: 4, title: 'Four options' }, { x0: 254, t: t5, n: 5, title: 'Add 4130' }];
+const PX = [496, 554];
+const gx = (i: number) => r2(B.x + (B.w * rkT5[i]) / B.max);
+const raw = (k: number, i: number) => (k === 0 ? `${K.names[i]} ${K.crit[k].values[i]}` : k === 2 ? K.crit[k].values[i].toFixed(1) : `${K.crit[k].values[i]}`);
 ---
 
-<figure class="viz rankreversal">
-  <p class="viz-title">Adding an option changes the order of the others</p>
-  <svg viewBox="0 0 360 200" role="img" aria-labelledby="rankreversal-desc" style="max-width: 600px; margin: 0 auto;">
+<Explainer name="rank" title="Animation · one more option changes the order of the others" steps={steps}>
+  <svg viewBox="0 0 860 384" role="img" aria-labelledby="rankreversal-desc">
     <desc id="rankreversal-desc">
-      Weighted totals of the worked example. With four options, carbon/epoxy leads with {t4[3].toFixed(1)} and D6AC
-      follows with {t4[0].toFixed(1)}. When 4130 steel is added, every criterion is scaled again: 4130 leads
-      with {t5[4].toFixed(1)}, and D6AC ({t5[0].toFixed(1)}) moves above carbon/epoxy ({t5[3].toFixed(1)}), although nothing
-      about either of them changed.
+      Left: five scales drawn as rulers, one for each criterion, from the worst option (0) to the best (1). Markers show
+      the values of the options, and they never move. When 4130 steel is added, the rulers for mass, cost and supply
+      stretch to include it. Centre: the points of D6AC and carbon/epoxy. Right: the list of totals. With four options,
+      carbon/epoxy leads with {f(rkT4, 3)} and D6AC has {f(rkT4, 0)}. With 4130, D6AC has {f(rkT5, 0)} and carbon/epoxy
+      has {f(rkT5, 3)}. When 4130 is screened out, the first order returns.
     </desc>
-    {panels.map((p) => (
+    <DrawDefs id="rkr" />
+
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)" {...attrs(S.stat)}>{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.rd)}>{S.rd.text}</text>
+
+    <!-- the scales -->
+    <text x="16" y="54" font-size="12" fill="var(--rd-muted)">criterion</text>
+    <text x={R.x0} y="54" font-size="12" fill="var(--rd-muted)">scale: 0 is the worst option, 1 the best</text>
+    {K.crit.map((c, k) => (
       <g>
-        <text x={p.x0 + 46} y="20" text-anchor="middle" font-size="10.5" fill={ink}>{p.title}</text>
-        {names.slice(0, p.n).map((n, j) => (
-          <g>
-            {p.x0 === 92 && <text x="86" y={44 + j * 26} text-anchor="end" font-size="10" fill={ink}>{n}</text>}
-            <rect x={p.x0} y={31 + j * 26} width={X(p.t[j], p.x0) - p.x0} height="17" rx="3" fill={colour(j)} fill-opacity="0.75"></rect>
-            <text x={X(p.t[j], p.x0) + 4} y={44 + j * 26} font-size="9.5" fill={muted}>{p.t[j].toFixed(1)}</text>
-          </g>
-        ))}
+        <line x1={R.x0 - 6} x2={R.x1 + 6} y1={rkY(k)} y2={rkY(k)} stroke="var(--rd-line)" stroke-width="1"></line>
+        <text x="16" y={rkY(k) - 1} font-size="12.5" fill="var(--rd-ink)">{c.name}</text>
+        <text x="16" y={rkY(k) + 14} font-size="11.5" fill="var(--rd-muted)">weight {c.weight}</text>
       </g>
     ))}
-    <text x="250" y={44 + 4 * 26} text-anchor="end" font-size="10" fill={ink}>4130</text>
-    <text x="180" y="184" text-anchor="middle" font-size="10" fill={accent}>D6AC and carbon/epoxy swap places</text>
+    <path data-k="rul" fill="var(--rd-panel2)" stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="1" {...attrs(S.rul)}></path>
+    <path data-k="add" fill="var(--rd-warn)" fill-opacity="0.5" {...attrs(S.add)}></path>
+    <g data-k="gho" {...attrs(S.gho)}>
+      {rkAdded.map((q, k) => q && <rect x={q[0]} y={rkY(k) - R.h / 2} width={q[1] - q[0]} height={R.h} fill="none" stroke="var(--rd-warn)" stroke-width="1.2" stroke-dasharray="3 3"></rect>)}
+    </g>
+    <path data-k="tic" fill="none" stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="1" {...attrs(S.tic)}></path>
+    {K.crit.map((c, k) => [1, 2].map((i) => <circle cx={rkX(k, c.values[i])} cy={rkY(k)} r="3.6" fill="var(--rd-steel)" stroke="var(--rd-panel)"></circle>))}
+    <path data-k="dia" fill="var(--rd-ink)" stroke="var(--rd-panel)" stroke-width="1.4" {...attrs(S.dia)}></path>
+    <g data-k="new" {...attrs(S.new)}><text x={rkX(0, 130)} y={rkY(0) - 13} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">4130</text></g>
+    {K.crit.map((c, k) => {
+      const a = rkX(k, c.values[0]), b = rkX(k, c.values[3]), y = rkY(k), h = R.h / 2 + 1.5;
+      return (
+        <g font-size="11.5" fill="var(--rd-ink)">
+          <path d={`M${r2(a)},${y - h} l-5.5,-9 h11 Z`} fill="var(--rd-accent)"></path>
+          <text x={a + 9} y={y - h - 1}>{raw(k, 0)}</text>
+          <path d={`M${r2(b)},${y + h} l-5.5,9 h11 Z`} fill="var(--rd-blue)"></path>
+          <text x={k ? b + 9 : b - 9} y={y + h + 9} text-anchor={k ? 'start' : 'end'}>{raw(k, 3)}</text>
+        </g>
+      );
+    })}
+    <g font-size="12" font-weight="600" fill="var(--rd-ink)">
+      <text class="halo" data-k="za" y={rkY(0) + 4} text-anchor="end" {...attrs(S.za)}>0</text>
+      {[1, 2, 3, 4].map((k) => <text x={R.x0 - 6} y={rkY(k) + 4} text-anchor="end">0</text>)}
+      <text class="halo" data-k="oa" y={rkY(0) + 4} {...attrs(S.oa)}>1</text>
+      <text class="halo" data-k="ob" y={rkY(1) + 4} {...attrs(S.ob)}>1</text>
+      <text class="halo" data-k="oc" y={rkY(2) + 4} {...attrs(S.oc)}>1</text>
+      <text class="halo" data-k="od" y={rkY(3) + 4} {...attrs(S.od)}>1</text>
+      <text class="halo" data-k="oe" y={rkY(4) + 4} {...attrs(S.oe)}>1</text>
+    </g>
+
+    <!-- the points of the two options -->
+    <text x={(PX[0] + PX[1]) / 2} y="54" font-size="12" text-anchor="middle" fill="var(--rd-muted)">points</text>
+    <g font-size="12" font-weight="600" text-anchor="middle">
+      <text x={PX[0]} y="72" fill="var(--rd-accent)">D6AC</text>
+      <text x={PX[1]} y="72" fill="var(--rd-blue)">carbon</text>
+    </g>
+    <rect data-k="ring" x={PX[0] - 22} y={rkY(0) - 11} width="44" height="21" rx="4" fill="none" stroke="var(--rd-accent)" stroke-width="1.6" {...attrs(S.ring)}></rect>
+    <g font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">
+      <text data-k="pa" x={PX[0]} y={rkY(0) + 4} {...attrs(S.pa)}>{S.pa.text}</text>
+      <text data-k="qa" x={PX[1]} y={rkY(0) + 4} {...attrs(S.qa)}>{S.qa.text}</text>
+      <text data-k="pb" x={PX[0]} y={rkY(1) + 4} {...attrs(S.pb)}>{S.pb.text}</text>
+      <text data-k="qb" x={PX[1]} y={rkY(1) + 4} {...attrs(S.qb)}>{S.qb.text}</text>
+      <text data-k="pc" x={PX[0]} y={rkY(2) + 4} {...attrs(S.pc)}>{S.pc.text}</text>
+      <text data-k="qc" x={PX[1]} y={rkY(2) + 4} {...attrs(S.qc)}>{S.qc.text}</text>
+      <text data-k="pd" x={PX[0]} y={rkY(3) + 4} {...attrs(S.pd)}>{S.pd.text}</text>
+      <text data-k="qd" x={PX[1]} y={rkY(3) + 4} {...attrs(S.qd)}>{S.qd.text}</text>
+      <text data-k="pe" x={PX[0]} y={rkY(4) + 4} {...attrs(S.pe)}>{S.pe.text}</text>
+      <text data-k="qe" x={PX[1]} y={rkY(4) + 4} {...attrs(S.qe)}>{S.qe.text}</text>
+    </g>
+    <line x1={PX[0] - 24} x2={PX[1] + 24} y1={rkY(4) + 20} y2={rkY(4) + 20} stroke="var(--rd-muted)"></line>
+    <g font-size="13" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">
+      <text x={PX[0] - 32} y={rkY(4) + 38} font-size="12" font-weight="400" text-anchor="end">total</text>
+      <text data-k="pt" x={PX[0]} y={rkY(4) + 38} {...attrs(S.pt)}>{S.pt.text}</text>
+      <text data-k="qt" x={PX[1]} y={rkY(4) + 38} {...attrs(S.qt)}>{S.qt.text}</text>
+    </g>
+
+    <!-- the list of totals -->
+    <text x={B.x} y="54" font-size="12" fill="var(--rd-muted)">weighted total, of 100</text>
+    <g data-k="gc" {...attrs(S.gc)}>
+      <text x={B.x} y="12" font-size="12.5" fill="var(--rd-ink)">{K.names[2]}</text>
+      <rect data-k="bc" x={B.x} y="19" height="14" fill="var(--rd-steel)" {...attrs(S.bc)}></rect>
+      <text data-k="vc" y="31" font-size="12.5" fill="var(--rd-ink)" {...attrs(S.vc)}>{S.vc.text}</text>
+    </g>
+    <g data-k="gb" {...attrs(S.gb)}>
+      <text x={B.x} y="12" font-size="12.5" fill="var(--rd-ink)">{K.names[1]}</text>
+      <rect data-k="bb" x={B.x} y="19" height="14" fill="var(--rd-steel)" {...attrs(S.bb)}></rect>
+      <text data-k="vb" y="31" font-size="12.5" fill="var(--rd-ink)" {...attrs(S.vb)}>{S.vb.text}</text>
+    </g>
+    <g data-k="gd" {...attrs(S.gd)}>
+      <text x={B.x} y="12" font-size="12.5" font-weight="600" fill="var(--rd-ink)">{K.names[3]}</text>
+      <rect data-k="bd" x={B.x} y="19" height="14" fill="var(--rd-blue)" {...attrs(S.bd)}></rect>
+      <text data-k="vd" y="31" font-size="12.5" fill="var(--rd-ink)" {...attrs(S.vd)}>{S.vd.text}</text>
+      <g data-k="ghd" {...attrs(S.ghd)}>
+        <text x="844" y="12" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">with 4130: {rkT5[3].toFixed(1)}</text>
+        <line x1={gx(3)} x2={gx(3)} y1="15" y2="37" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="3 2"></line>
+      </g>
+    </g>
+    <g data-k="ga" {...attrs(S.ga)}>
+      <text x={B.x} y="12" font-size="12.5" font-weight="600" fill="var(--rd-ink)">{K.names[0]}</text>
+      <rect data-k="ba" x={B.x} y="19" height="14" fill="var(--rd-accent)" {...attrs(S.ba)}></rect>
+      <text data-k="va" y="31" font-size="12.5" fill="var(--rd-ink)" {...attrs(S.va)}>{S.va.text}</text>
+      <g data-k="gha" {...attrs(S.gha)}>
+        <text x="844" y="12" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">with 4130: {rkT5[0].toFixed(1)}</text>
+        <line x1={gx(0)} x2={gx(0)} y1="15" y2="37" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="3 2"></line>
+      </g>
+    </g>
+    <g data-k="ge" {...attrs(S.ge)}>
+      <text x={B.x} y="12" font-size="12.5" fill="var(--rd-ink)">{K.names[4]}</text>
+      <rect data-k="be" x={B.x} y="19" height="14" fill="var(--rd-ink)" stroke="var(--rd-ink)" stroke-width="0.8" {...attrs(S.be)}></rect>
+      <text data-k="ve" y="31" font-size="12.5" fill="var(--rd-ink)" {...attrs(S.ve)}>{S.ve.text}</text>
+      <text data-k="must" x="844" y="12" font-size="12" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.must)}>fails the must: too heavy</text>
+    </g>
+
+    <circle cx="20" cy="372" r="3.6" fill="var(--rd-steel)"></circle>
+    <text x="30" y="376" font-size="11.5" fill="var(--rd-muted)">maraging 250 and Ti-6Al-4V ELI · scores and weights for this example only</text>
   </svg>
-  <figcaption>
-    The scores are scaled from the worst to the best option. A new option moves the ends of each scale, so every score
-    changes. Here 4130 also "wins", although it is too heavy for the case: a must, not a weight. Screen it out first.
-  </figcaption>
-</figure>
+  <Fragment slot="caption">
+    Computed from the worked example of this page: the mass index is strength divided by density in kN·m/kg, and the other
+    values are judged. The scores use the min–max rule of the calculator. The order can change because the two leaders are
+    near to each other. A scale with fixed ends does not have this effect, but you must then justify the ends.
+  </Fragment>
+</Explainer>

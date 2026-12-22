@@ -1,52 +1,165 @@
 ---
-// Schematic isothermal transformation (TTT) diagram of a low-alloy steel with three heat treatments: quench to
-// martensite, quench and hold for bainite, and hold high for pearlite.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)', blue = 'var(--rd-blue)', ok = 'var(--rd-ok)', warn = 'var(--rd-warn)';
-const X = (lt: number) => 52 + ((lt + 1) / 5) * 296, Y = (T: number) => 210 - (T / 900) * 180;
+// Schematic isothermal transformation (TTT) diagram of a low-alloy steel with three heat treatments, and a drawing of
+// the microstructure that each one gives: quench to martensite, quench and hold for bainite, and hold high for pearlite.
+import DrawDefs from './DrawDefs.astro';
+import { path, span, type Pt } from '../lib/draw';
+import { martensiteHrc } from '../lib/metallurgy';
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)', blue = 'var(--rd-blue)', ok = 'var(--rd-ok)', steel = 'var(--rd-steel)', panel = 'var(--rd-panel)';
+const L0 = -1.6, x0 = 54, x1 = 474, y0 = 26, y1 = 340;
+const X = (lt: number) => x0 + ((lt - L0) / (4 - L0)) * (x1 - x0), Y = (T: number) => y1 - (T / 900) * (y1 - y0);
 const start: [number, number][] = [[700, 2.6], [670, 1.6], [630, 0.9], [590, 0.55], [550, 0.42], [510, 0.55], [470, 0.85], [430, 1.2], [390, 1.6], [350, 2.0], [310, 2.4]];
-const finish = start.map(([T, l]) => [T, l + 1.3] as [number, number]);
-const pts = (a: [number, number][]) => a.map(([T, l]) => `${X(l).toFixed(1)},${Y(T).toFixed(1)}`).join(' ');
-const path = (a: [number, number][]) => a.map(([l, T]) => `${X(l).toFixed(1)},${Y(T).toFixed(1)}`).join(' ');
+const D = 1.3; // the end of the change comes 1.3 decades later
+/** A smooth line through the points (Catmull–Rom as cubic Bezier curves). */
+const smooth = (p: Pt[]) => p.slice(1).reduce((d, b, i) => {
+  const a = p[i], z = p[i - 1] ?? a, c = p[i + 2] ?? b;
+  return `${d} C${[a[0] + (b[0] - z[0]) / 6, a[1] + (b[1] - z[1]) / 6, b[0] - (c[0] - a[0]) / 6, b[1] - (c[1] - a[1]) / 6, b[0], b[1]].map((v) => v.toFixed(1)).join(' ')}`;
+}, `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`);
+const curve = (shift: number) => smooth(start.map(([T, l]): Pt => [X(l + shift), Y(T)]));
+// cooling from 860 °C in a bath at Tb with the time constant tau (s), to the log time b
+const cool = (Tb: number, tau: number, b: number) => path(span(L0, b, 90).map((l): Pt => [X(l), Y(Tb + (860 - Tb) * Math.exp(-(10 ** l) / tau))]), false);
+const mT = 100, mEnd = Math.log10(1.2 * Math.log(840 / (mT - 20))); // the quench, to 100 °C
+const ends = [
+  { n: 1, c: blue, x: X(2.72), y: Y(650), d: cool(650, 0.45, 2.6) },
+  { n: 2, c: ok, x: X(3.02), y: Y(400), d: cool(400, 0.55, 2.9) },
+  { n: 3, c: accent, x: X(mEnd) + 1, y: Y(mT) + 4, d: cool(20, 1.2, mEnd - 0.03) },
+];
+
+// the micrographs, drawn in a circle of radius R
+const R = 56;
+let seed = 7;
+const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + ((b - a) * seed) / 2147483647; };
+/** The Voronoi cell of point i: the square, cut by the half plane of each other point. */
+const cell = (pts: Pt[], i: number): Pt[] => pts.reduce((poly, q, j) => {
+  if (j === i) return poly;
+  const p = pts[i], s = (v: Pt) => (v[0] - (p[0] + q[0]) / 2) * (q[0] - p[0]) + (v[1] - (p[1] + q[1]) / 2) * (q[1] - p[1]);
+  return poly.flatMap((a, k) => {
+    const b = poly[(k + 1) % poly.length], sa = s(a), sb = s(b), out: Pt[] = sa <= 0 ? [a] : [];
+    if (sa * sb < 0) out.push([a[0] + ((b[0] - a[0]) * sa) / (sa - sb), a[1] + ((b[1] - a[1]) * sa) / (sa - sb)]);
+    return out;
+  });
+}, [[-60, -60], [60, -60], [60, 60], [-60, 60]] as Pt[]);
+// pearlite: colonies of parallel, slightly curved plates
+const seeds: Pt[] = [[-32, -30], [14, -38], [44, -8], [-4, -2], [-42, 12], [28, 28], [-16, 38], [52, 46]];
+const colonies = seeds.map((c, i) => {
+  const a = [20, 100, 55, -20, 75, 140, 5, 60][i], bend = [10, -8, 9, -10, 8, -9, 10, 8][i], gap = [4.4, 4, 4.8, 4.2, 4.6, 4.3, 4.7, 4.4][i];
+  return { cell: path(cell(seeds, i)), t: `translate(${c[0]},${c[1]}) rotate(${a})`, d: span(-13, 13, 26).map((k) => `M-60,${(k * gap).toFixed(1)} Q0,${(k * gap + bend).toFixed(1)} 60,${(k * gap).toFixed(1)}`).join(' ') };
+});
+/** A thin lens from the origin along x: one plate or needle seen on edge. */
+const lens = (l: number, w: number) => `M0,0 Q${(l / 2).toFixed(1)},${(-w).toFixed(1)} ${l.toFixed(1)},0 Q${(l / 2).toFixed(1)},${w.toFixed(1)} 0,0 Z`;
+// bainite: sheaves of short ferrite plates that grow side by side, with fine carbides between them
+const sheaves = ([[-52, -30, 12], [-30, -54, 62], [8, -56, 98], [54, -34, 160], [-58, 18, -22], [-34, 52, -62], [6, 56, -100], [44, 42, -140], [58, 6, 188], [-14, -10, 40], [16, 8, -30]] as const).map(([x, y, a]) => ({
+  t: `translate(${x},${y}) rotate(${a})`,
+  plates: span(-3, 3, 6).map((k) => ({ d: lens(rnd(30, 44) - 4 * Math.abs(k), 3.3), t: `translate(${(Math.abs(k) * 2.5).toFixed(1)},${(k * 3.6).toFixed(1)}) rotate(${(k * 3.2).toFixed(1)})` })),
+}));
+// martensite: needles that cross the old austenite grain; the first ones are the longest
+const needles = span(0, 95, 95).map((k) => {
+  const l = k < 6 ? rnd(80, 100) : k < 26 ? rnd(38, 60) : rnd(16, 32), a = [12, 72, 128, 40][k % 4] + rnd(-5, 5), q = Math.sqrt(rnd()) * (k < 6 ? 26 : 50), b = rnd(0, 6.283);
+  return { d: lens(l, k < 6 ? 5 : k < 26 ? 4 : 3), t: `translate(${(q * Math.cos(b)).toFixed(1)},${(q * Math.sin(b)).toFixed(1)}) rotate(${a.toFixed(0)}) translate(${(-l / 2).toFixed(1)},0)`, o: [0.85, 0.6, 0.72, 0.5][k % 4] };
+});
+const grain = path([[-41, -30], [-6, -46], [36, -33], [47, 8], [20, 42], [-24, 40], [-47, 8]]);
+const edgesOut = [[-41, -30, -60, -48], [-6, -46, -4, -62], [36, -33, 56, -48], [47, 8, 64, 14], [20, 42, 30, 62], [-24, 40, -36, 60], [-47, 8, -64, 12]];
+const C = 0.4;
+const shots = [
+  { y: 60, c: blue, name: 'Pearlite', a: 'quench to 650 °C, hold', b: 'layers; the softest' },
+  { y: 184, c: ok, name: 'Bainite', a: 'quench to 400 °C, hold', b: 'short plates; harder' },
+  { y: 308, c: accent, name: 'Martensite', a: 'fast quench, no hold', b: `${martensiteHrc(C)} HRC at ${C}% carbon` },
+];
 ---
 
 <figure class="viz tttpaths">
   <p class="viz-title">One steel, three microstructures</p>
-  <svg viewBox="0 0 360 250" role="img" aria-labelledby="tttpaths-desc" style="max-width: 600px; margin: 0 auto;">
+  <svg viewBox="0 0 860 392" role="img" aria-labelledby="tttpaths-desc">
     <desc id="tttpaths-desc">
-      A schematic isothermal transformation diagram: temperature against the logarithm of time. Above A1 at 727 °C,
-      austenite is stable. Below it, two C-shaped curves mark the start and the end of the transformation, with a nose
-      at approximately 550 °C and one second. A fast quench passes to the left of the nose and through the martensite
-      start line, Ms: the result is martensite. A quench to approximately 400 °C and a hold crosses the curves below the
-      nose: the result is bainite. A hold at approximately 650 °C crosses them above the nose: the result is pearlite.
+      Left: a schematic isothermal transformation diagram, temperature against the logarithm of time. Above A1 at 727 °C,
+      austenite is stable. Below it, two C-shaped curves mark the start and the end of the change. The nose of the start
+      curve is at approximately 550 °C and 3 seconds. Three paths cool from 860 °C. Path 1 holds at 650 °C and crosses both
+      curves above the nose. Path 2 holds at 400 °C and crosses them below the nose. Path 3 is a fast quench that passes to
+      the left of the nose. Martensite forms on it between the lines Ms and Mf. Right: the microstructures. Pearlite has
+      colonies of parallel layers. Bainite has sheaves of short plates. Martensite has needles that cross the old austenite
+      grain, and it is the hardest.
     </desc>
+    <DrawDefs id="ttt" />
+    <defs>
+      <clipPath id="ttt-round"><circle r={R}></circle></clipPath>
+      <clipPath id="ttt-grain"><path d={grain}></path></clipPath>
+      {colonies.map((c, i) => <clipPath id={`ttt-c${i}`}><path d={c.cell}></path></clipPath>)}
+    </defs>
+
+    <!-- the diagram -->
+    <rect x={x0} y={Y(300)} width={x1 - x0} height={Y(150) - Y(300)} fill={accent} fill-opacity="0.12"></rect>
     {[-1, 0, 1, 2, 3, 4].map((l) => (
       <g>
-        <line x1={X(l)} x2={X(l)} y1="30" y2="210" stroke="var(--rd-line)"></line>
-        <text x={X(l)} y="223" text-anchor="middle" font-size="10" fill={muted}>{['0.1', '1', '10', '100', '1000', '10⁴'][l + 1]}</text>
+        <line x1={X(l)} x2={X(l)} y1={y1} y2={y1 + 5} stroke={muted}></line>
+        <text x={X(l)} y={y1 + 20} text-anchor="middle" font-size="12.5" fill={muted}>{['0.1', '1', '10', '100', '1000', '10⁴'][l + 1]}</text>
       </g>
     ))}
-    {[300, 600, 900].map((T) => <text x="48" y={Y(T) + 3} text-anchor="end" font-size="10" fill={muted}>{T}</text>)}
-    <text x="200" y="240" text-anchor="middle" font-size="10" fill={ink}>time at temperature, s (log)</text>
-    <text x="14" y="120" text-anchor="middle" font-size="10" fill={ink} transform="rotate(-90 14 120)">°C</text>
-    <line x1="52" x2="348" y1={Y(727)} y2={Y(727)} stroke={ink} stroke-dasharray="5 3"></line>
-    <text x="344" y={Y(727) - 5} text-anchor="end" font-size="10" fill={ink}>A1 727</text>
-    <text x={X(1.5)} y={Y(810)} text-anchor="middle" font-size="10" fill={ink}>austenite, stable</text>
-    <polyline points={pts(start)} fill="none" stroke={ink} stroke-width="1.8"></polyline>
-    <polyline points={pts(finish)} fill="none" stroke={ink} stroke-width="1.2" stroke-dasharray="4 3"></polyline>
-    <line x1="52" x2="348" y1={Y(300)} y2={Y(300)} stroke={accent} stroke-width="1.2"></line>
-    <line x1="52" x2="348" y1={Y(150)} y2={Y(150)} stroke={accent} stroke-width="1" stroke-dasharray="3 3"></line>
-    <text x="344" y={Y(300) - 4} text-anchor="end" font-size="10" fill={accent}>Ms</text>
-    <text x="344" y={Y(150) - 4} text-anchor="end" font-size="10" fill={accent}>Mf</text>
-    <text x={X(0.9)} y={Y(220)} text-anchor="middle" font-size="10" fill={accent}>martensite</text>
-    <polyline points={path([[-1, 860], [0.15, 20]])} fill="none" stroke={accent} stroke-width="2.2"></polyline>
-    <polyline points={path([[-1, 860], [-0.55, 400], [3.9, 400]])} fill="none" stroke={ok} stroke-width="2.2"></polyline>
-    <polyline points={path([[-1, 860], [-0.65, 650], [3.9, 650]])} fill="none" stroke={blue} stroke-width="2.2"></polyline>
-    <text x={X(3.9)} y={Y(650) + 13} text-anchor="end" font-size="10" fill={blue}>pearlite</text>
-    <text x={X(3.9)} y={Y(400) - 6} text-anchor="end" font-size="10" fill={ok}>bainite</text>
-    <text x={X(0.75)} y={Y(560)} font-size="9" fill={muted}>nose</text>
-    <text x={X(2.05)} y={Y(500)} font-size="9" fill={muted}>start</text>
-    <text x={X(3.25)} y={Y(500)} font-size="9" fill={muted}>end</text>
-    <circle cx={X(-1)} cy={Y(860)} r="3" fill={warn}></circle>
+    {[0, 200, 400, 600, 800].map((T) => (
+      <g>
+        <line x1={x0 - 5} x2={x0} y1={Y(T)} y2={Y(T)} stroke={muted}></line>
+        <text x={x0 - 9} y={Y(T) + 4.5} text-anchor="end" font-size="12.5" fill={muted}>{T}</text>
+      </g>
+    ))}
+    <path d={`M${x0},${y0} V${y1} H${x1}`} fill="none" stroke={muted}></path>
+    <text x="12" y="14" font-size="13" fill={ink}>temperature, °C</text>
+    <text x={(x0 + x1) / 2} y={y1 + 42} text-anchor="middle" font-size="13" fill={ink}>time from the start of the quench, s (log)</text>
+    <line x1={x0} x2={x1} y1={Y(727)} y2={Y(727)} stroke={ink} stroke-opacity="0.8" stroke-dasharray="6 4"></line>
+    <text x={x1} y={Y(727) - 7} text-anchor="end" font-size="13" fill={ink}>A1, 727 °C</text>
+    <text x={X(1.52)} y={Y(790)} text-anchor="middle" font-size="13" fill={ink} class="halo">austenite is stable</text>
+    <line x1={x0} x2={x1} y1={Y(300)} y2={Y(300)} stroke={accent} stroke-width="1"></line>
+    <line x1={x0} x2={x1} y1={Y(150)} y2={Y(150)} stroke={accent} stroke-width="1"></line>
+    <text x={x1 + 6} y={Y(300) + 4.5} font-size="13" fill={accent}>M<tspan dy="3" font-size="11">s</tspan></text>
+    <text x={x1 + 6} y={Y(150) + 4.5} font-size="13" fill={accent}>M<tspan dy="3" font-size="11">f</tspan></text>
+    <text x={X(2.5)} y={Y(225) + 4.5} text-anchor="middle" font-size="13" fill={accent} class="halo">martensite forms</text>
+
+    <path d={curve(0)} fill="none" stroke={ink} stroke-width="2"></path>
+    <path d={curve(D)} fill="none" stroke={ink} stroke-width="1.6" stroke-dasharray="6 4"></path>
+    <text x={X(0.42) - 7} y={Y(550) + 4} text-anchor="end" font-size="12.5" fill={ink} class="halo">nose</text>
+    {[{ x: 0.5, t: ['start of', 'the change'], w: 12 }, { x: 0.5 + D, t: ['end of', 'the change'], w: 14 }].map((s) => (
+      <g>
+        <path d={`M${X(s.x)},${Y(522)} h${s.w}`} stroke={ink} stroke-opacity="0.8"></path>
+        <circle cx={X(s.x)} cy={Y(522)} r="2.8" fill={ink}></circle>
+        {s.t.map((t, i) => <text x={X(s.x) + s.w + 4} y={Y(522) - 3 + i * 15} font-size="12.5" fill={ink} class="halo">{t}</text>)}
+      </g>
+    ))}
+    {ends.map((e) => <path d={e.d} fill="none" stroke={e.c} stroke-width="2.6"></path>)}
+    {ends.map((e) => (
+      <g>
+        <circle cx={e.x} cy={e.y} r="9.5" fill={panel} stroke={e.c} stroke-width="1.8"></circle>
+        <text x={e.x} y={e.y + 4.6} text-anchor="middle" font-size="13" font-weight="600" fill={e.c}>{e.n}</text>
+      </g>
+    ))}
+    <text x={X(L0) + 5} y={Y(860) - 6} font-size="12.5" fill={ink}>860 °C</text>
+
+    <!-- the microstructures -->
+    {shots.map((s, i) => (
+      <g>
+        <g transform={`translate(590,${s.y})`}>
+          <g clip-path="url(#ttt-round)">
+            <circle r={R} fill={steel}></circle>
+            {i === 0 && colonies.map((c, k) => (
+              <g clip-path={`url(#ttt-c${k})`}><path d={c.d} transform={c.t} fill="none" stroke={panel} stroke-opacity="0.8" stroke-width="1.7"></path></g>
+            ))}
+            {i === 0 && colonies.map((c) => <path d={c.cell} fill="none" stroke={panel} stroke-width="1.4"></path>)}
+            {i === 1 && <circle r={R} fill={panel} fill-opacity="0.62"></circle>}
+            {i === 1 && sheaves.map((h) => <g transform={h.t}>{h.plates.map((q) => <path d={q.d} transform={q.t} fill={steel} stroke={panel} stroke-width="0.8"></path>)}</g>)}
+            {i === 2 && <circle r={R} fill={panel} fill-opacity="0.25"></circle>}
+            {i === 2 && ['rotate(33) scale(0.9)', 'grain'].map((t) => (
+              <g transform={t === 'grain' ? undefined : t} clip-path={t === 'grain' ? 'url(#ttt-grain)' : undefined}>
+                {t === 'grain' && <path d={grain} fill={steel}></path>}
+                {needles.slice().reverse().map((n) => <path d={n.d} transform={n.t} fill={panel} fill-opacity={n.o} stroke={steel} stroke-width="0.7"></path>)}
+              </g>
+            ))}
+            {i === 2 && <path d={`${grain} ${edgesOut.map(([a, b, c, d]) => `M${a},${b} L${c},${d}`).join(' ')}`} fill="none" stroke={panel} stroke-width="2.4"></path>}
+          </g>
+          <circle r={R} fill="none" stroke={s.c} stroke-width="2"></circle>
+        </g>
+        <circle cx="669" cy={s.y - 24} r="9.5" fill="none" stroke={s.c} stroke-width="1.8"></circle>
+        <text x="669" y={s.y - 19.4} text-anchor="middle" font-size="13" font-weight="600" fill={s.c}>{i + 1}</text>
+        <text x="685" y={s.y - 19} font-size="14" font-weight="600" fill={ink}>{s.name}</text>
+        <text x="660" y={s.y + 8} font-size="13" fill={ink}>{s.a}</text>
+        <text x="660" y={s.y + 28} font-size="13" fill={muted}>{s.b}</text>
+      </g>
+    ))}
   </svg>
   <figcaption>
     Schematic. Alloying elements (Cr, Mo, Ni, Mn) move the curves to the right, so a slower quench or a thicker section

@@ -38,7 +38,16 @@ test('worked example: two seals with and without a port', () => {
   rel(p.single, 2e-4, 1e-9); rel(p.pair, 1.0036e-5, 1e-4); close(p.gain, 19.9, 0.05);
   assert.ok(p.ccf > 100 * p.indep, 'common cause controls a tested pair');
   const n = sealPair({ q: 1e-4, d: 1e-2, c: 0.99, beta: 0.05, port: false });
-  rel(n.pair, 5.97e-4, 0.001); close(n.gain, 0.335, 0.001, 'an untested pair is worse than one tested seal');
+  // the joint test finds a defect in both seals, so the pair is almost as good; what it cannot find is one cut ring
+  let sum = 0; // every combination of the independent states: good, random failure, defect
+  const s: [string, number][] = [['r', 0.95 * 1e-4], ['d', 0.95 * 1e-2]];
+  for (const [a, pa] of s) for (const [b, pb] of s) sum += pa * pb * (a === 'd' && b === 'd' ? 0.01 : 1);
+  rel(n.pair, sum + 0.05 * (1e-4 + 1e-2 * 0.01), 1e-9); rel(n.pair, 1.27e-5, 0.002);
+  close(n.hidden * 1e4, 198, 0.5); close(p.hidden * 1e4, 1.98, 0.01);
+  for (const c of [0, 0.5, 0.9, 1]) {
+    const w = sealPair({ q: 1e-4, d: 1e-2, c, beta: 0.05, port: true }), o = sealPair({ q: 1e-4, d: 1e-2, c, beta: 0.05, port: false });
+    assert.ok(w.pair <= o.pair + 1e-15 && o.pair < o.single, 'a port never hurts, and two seals never do worse than one');
+  }
 });
 
 test('test coverage that the seal pair needs for the allowed probability', () => {

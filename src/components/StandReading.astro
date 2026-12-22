@@ -4,6 +4,8 @@
 // propellant burns. State: stand() in src/lib/explainers.ts (syntheticFiring() and the stand relations of
 // src/lib/firing.ts).
 import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { motorSection } from '../lib/draw';
 import { STAND, stand, standFiring, standFn, standK, standPlot, attrs } from '../lib/explainers';
 import { rampOvershoot } from '../lib/firing';
 
@@ -15,6 +17,10 @@ const m0 = STAND.mMotor + STAND.mMount;
 const fast = rampOvershoot(standFn(0), trFast);
 const slow = rampOvershoot(standFn(0), tr);
 const wEnd = fir.mass * 9.80665e-3;
+const { cx, y: yM, base, m: geo } = STAND.rig;
+// the motor, forward end down: drawn along x and turned, so that the nozzle points up
+const M = motorSection({ cy: 0, ...geo });
+const parts: [string, string][] = [[M.insulation, 'insul'], [M.turn, 'insul'], [M.cylinder, 'steel'], [M.fwdDome, 'steel'], [M.aftDome, 'steel'], [M.entrance, 'insul'], [M.insert, 'char'], [M.housing, 'steel'], [M.exitLiner, 'insul'], [M.exitShell, 'steel']];
 const steps = [
   {
     ms: STAND.ms[0],
@@ -22,11 +28,11 @@ const steps = [
   },
   {
     ms: STAND.ms[1],
-    html: `<b>A fast rise makes it ring.</b> After a linear rise of duration t<sub>r</sub>, the load cell rings by |sin(πf<sub>n</sub>t<sub>r</sub>)|/(πf<sub>n</sub>t<sub>r</sub>) of the step. A ${trFast * 1000} ms rise rings by ${(100 * fast).toFixed(1)} %. The motor rises in ${tr * 1000} ms, twenty periods, and rings by only ${(100 * slow).toFixed(1)} %. Thus the stiffness of the stand is part of the measurement.`,
+    html: `<b>A fast rise makes it ring.</b> After a linear rise of duration t<sub>r</sub>, the load cell rings by |sin(πf<sub>n</sub>t<sub>r</sub>)|/(πf<sub>n</sub>t<sub>r</sub>) of the step. A ${trFast * 1000} ms rise rings by ${(100 * fast).toFixed(1)}%. The motor rises in ${tr * 1000} ms, twenty periods, and rings by only ${(100 * slow).toFixed(1)}%. Thus the stiffness of the stand is part of the measurement.`,
   },
   {
     ms: STAND.ms[2],
-    html: `<b>A vertical stand weighs the motor.</b> Here the motor fires nozzle up, so the thrust and the weight both push on the load cell. The load cell is set to zero with the full motor on it. As the propellant burns, the weight falls, so the reading falls below the thrust. At burnout the difference is ${wEnd.toFixed(2)} kN: ${((100 * wEnd) / fir.Fmax).toFixed(1)} % of the peak thrust. After burnout the trace stays below zero by that amount. Nozzle down, the sign changes.`,
+    html: `<b>A vertical stand weighs the motor.</b> Nozzle up, the thrust and the weight both push on the load cell, which reads zero with the full motor on it. As the propellant burns, the reading falls below the thrust. At burnout the difference is ${wEnd.toFixed(2)} kN: ${((100 * wEnd) / fir.Fmax).toFixed(1)}% of the peak thrust. The trace stays below zero by that amount. Nozzle down, the sign changes.`,
   },
   {
     ms: STAND.ms[3],
@@ -38,31 +44,63 @@ const steps = [
 <Explainer name="stand" title="Animation · what the load cell of a static firing reads" steps={steps}>
   <svg viewBox="0 0 860 334" role="img" aria-labelledby="sr-desc">
     <desc id="sr-desc">
-      A motor and its mount on a load cell, drawn as a mass on a spring with a natural frequency
-      of {standFn(0).toFixed(0)} hertz. A plot of the first 0.2 seconds shows the load-cell force after a 10 millisecond
+      A motor stands on a load cell with its nozzle up. Together they are a mass on a spring with a natural frequency
+      of {standFn(0).toFixed(0)} hertz at ignition. While the propellant burns, its weight falls to zero. A plot of the first 0.2 seconds shows the load-cell force after a 10 millisecond
       rise, which rings by {(100 * fast).toFixed(1)} percent, and after the motor's 120 millisecond rise, which rings
       by {(100 * slow).toFixed(1)} percent. A second plot shows the whole firing on a vertical stand: the reading falls below
       the thrust as the propellant burns, by {wEnd.toFixed(2)} kilonewtons at burnout, and the corrected reading equals the
       thrust.
     </desc>
 
+    <DrawDefs id="srd" />
     <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
     <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <!-- the stand as a mass on a spring -->
-    <g data-k="spring" {...attrs(S.spring)}>
-      <rect x="66" y="96" width="96" height="70" rx="6" fill="var(--rd-steel)" fill-opacity="0.65" stroke="var(--rd-ink)" stroke-width="1.2"></rect>
-      <text x="114" y="126" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">motor + mount</text>
-      <text x="114" y="142" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">{m0.toFixed(1)} kg</text>
-      <path d="M114,166 L114,176 L100,184 L128,196 L100,208 L128,220 L100,232 L114,240 L114,252" fill="none" stroke="var(--rd-ink)" stroke-width="1.8"></path>
-      <rect x="50" y="252" width="128" height="14" fill="var(--rd-steel)" fill-opacity="0.9"></rect>
-      <text x="136" y="204" font-size="11.5" fill="var(--rd-ink)">load cell</text>
-      <text x="136" y="220" font-size="11.5" fill="var(--rd-ink)">+ structure</text>
-      <text x="114" y="284" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{standK().toFixed(1)} kN/mm</text>
-      <text x="114" y="300" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">f<tspan baseline-shift="sub" font-size="9">n</tspan> = {standFn(0).toFixed(0)} Hz</text>
+    <defs>
+      <linearGradient id="srd-pl" x1="0" x2="0" y1="1" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.7"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </linearGradient>
+      <clipPath id="srd-in"><path d={M.chamber}></path></clipPath>
+    </defs>
+    <g data-k="motor" {...attrs(S.motor)}>
+      <path data-k="plume" d={`M${cx - M.rE},${yM - M.xE} L${cx - 27},38 H${cx + 27} L${cx + M.rE},${yM - M.xE} Z`} fill="url(#srd-pl)" {...attrs(S.plume)}></path>
+      <g transform={`translate(${cx} ${yM}) rotate(-90)`}>
+        <path d={M.chamber} fill="var(--rd-panel2)"></path>
+        <path data-k="gas" d={`${M.chamber} ${M.turnGas} ${M.nozzleGas}`} fill="var(--rd-hot)" {...attrs(S.gas)}></path>
+        <path data-k="prop" clip-path="url(#srd-in)" fill="var(--rd-propellant)" {...attrs(S.prop)}></path>
+        {[undefined, M.mirror].map((t) => (
+          <g transform={t}>
+            {parts.map(([d, c]) => <path d={d} fill={`var(--rd-${c})`} stroke="var(--rd-ink)" stroke-opacity="0.35" stroke-width="0.5"></path>)}
+            <path d={`M0,${-geo.ro} H${geo.xF} v2.4 H0 Z`} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.35" stroke-width="0.5"></path>
+          </g>
+        ))}
+        <rect x="-1" y="-9" width="4.5" height="18" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.35" stroke-width="0.5"></rect>
+      </g>
+      <rect x={cx - 40} y={yM} width="88" height="6" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8"></rect>
+      <line x1={cx + 15} x2="112" y1="104" y2="104" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.9"></line>
+      <circle cx={cx + 15} cy="104" r="2" fill="var(--rd-ink)"></circle>
+    </g>
+    <text x="116" y="100" font-size="12" fill="var(--rd-ink)">motor + mount</text>
+    <text data-k="mass" x="116" y="116" font-size="12" fill="var(--rd-ink)">{S.mass.text}</text>
+    <rect data-k="cell" x={cx - 14} width="28" rx="2" fill="var(--rd-blue)" fill-opacity="0.75" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8" {...attrs(S.cell)}></rect>
+    <path data-k="spring" fill="none" stroke="var(--rd-ink)" stroke-width="1.5" stroke-linejoin="round" {...attrs(S.spring)}></path>
+    <rect x="20" y={base} width="100" height="9" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8"></rect>
+    <rect x="14" y={base + 9} width="112" height="9" fill="url(#srd-cut)"></rect>
+    <text x="130" y="246" font-size="12" fill="var(--rd-ink)">load cell</text>
+    <text x="130" y="262" font-size="12" fill="var(--rd-ink)">+ structure</text>
+    <text x="20" y="299" font-size="12" fill="var(--rd-ink)">{standK().toFixed(1)} kN/mm, f<tspan dy="3" font-size="10">n</tspan><tspan dy="-3"> =</tspan></text>
+    <text data-k="fnV" x="148" y="299" font-size="12" fill="var(--rd-ink)">{S.fnV.text}</text>
+    <g data-k="weight" {...attrs(S.weight)}>
+      <line data-k="wArr" x1="118" x2="118" y1="150" stroke="var(--rd-accent)" stroke-width="2.4" marker-end="url(#srd-accent)" {...attrs(S.wArr)}></line>
+      <text x="128" y="160" font-size="12" fill="var(--rd-ink)">propellant</text>
+      <text x="128" y="176" font-size="12" fill="var(--rd-ink)">weight</text>
+      <text data-k="wTxt" x="128" y="192" font-size="12" fill="var(--rd-accent)">{S.wTxt.text}</text>
     </g>
 
     <!-- the ignition, zoomed -->
+    <g data-k="zoomAx" {...attrs(S.zoomAx)}>
     <text x={zoom.x0} y="58" font-size="12" fill="var(--rd-ink)">ignition: load cell, kN</text>
     {[0, 10, 20].map((v) => (
       <text x={zoom.x0 - 6} y={ZY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
@@ -74,12 +112,14 @@ const steps = [
     <line x1={zoom.x0} y1={zoom.y0} x2={zoom.x1} y2={zoom.y0} stroke="var(--rd-line)"></line>
     <line x1={zoom.x0} y1={zoom.y1} x2={zoom.x0} y2={zoom.y0} stroke="var(--rd-line)"></line>
     <line x1={zoom.x0} y1={ZY(fir.step)} x2={zoom.x1} y2={ZY(fir.step)} stroke="var(--rd-muted)" stroke-dasharray="3 4"></line>
+    </g>
     <path data-k="fastLine" d={S.fastLine.d} fill="none" stroke="var(--rd-accent)" stroke-width="1.3" {...attrs(S.fastLine)}></path>
     <path data-k="slowLine" d={S.slowLine.d} fill="none" stroke="var(--rd-blue)" stroke-width="2.4" {...attrs(S.slowLine)}></path>
-    <text data-k="fastLab" x={ZX(0.012)} y={ZY(fir.step * (1 + fast)) - 6} font-size="11.5" fill="var(--rd-accent)" {...attrs(S.fastLab)}>{trFast * 1000} ms rise: ±{(100 * fast).toFixed(1)} %</text>
-    <text data-k="slowLab" x={ZX(0.198)} y={ZY(fir.step * (1 - fast)) + 20} font-size="11.5" text-anchor="end" fill="var(--rd-blue)" {...attrs(S.slowLab)}>{tr * 1000} ms rise: ±{(100 * slow).toFixed(1)} %</text>
+    <text data-k="fastLab" x={ZX(0.012)} y={ZY(fir.step * (1 + fast)) - 6} font-size="11.5" fill="var(--rd-accent)" {...attrs(S.fastLab)}>{trFast * 1000} ms rise: ±{(100 * fast).toFixed(1)}%</text>
+    <text data-k="slowLab" x={ZX(0.198)} y={ZY(fir.step * (1 - fast)) + 20} font-size="11.5" text-anchor="end" fill="var(--rd-blue)" {...attrs(S.slowLab)}>{tr * 1000} ms rise: ±{(100 * slow).toFixed(1)}%</text>
 
     <!-- the whole firing -->
+    <g data-k="burnAx" {...attrs(S.burnAx)}>
     <text x={burn.x0} y="58" font-size="12" fill="var(--rd-ink)">the whole firing, kN</text>
     {[0, 10, 20].map((v) => (
       <text x={burn.x0 - 6} y={BY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
@@ -91,18 +131,19 @@ const steps = [
     <line x1={burn.x0} y1={burn.y0} x2={burn.x1} y2={burn.y0} stroke="var(--rd-line)"></line>
     <line x1={burn.x0} y1={burn.y1} x2={burn.x0} y2={burn.y0} stroke="var(--rd-line)"></line>
     <line x1={burn.x0} y1={BY(0)} x2={burn.x1} y2={BY(0)} stroke="var(--rd-muted)" stroke-dasharray="3 4"></line>
+    </g>
     <path data-k="thrustLine" d={S.thrustLine.d} fill="none" stroke="var(--rd-ink)" stroke-width="2" {...attrs(S.thrustLine)}></path>
     <path data-k="vertLine" d={S.vertLine.d} fill="none" stroke="var(--rd-accent)" stroke-width="1.8" stroke-dasharray="6 3" {...attrs(S.vertLine)}></path>
     <g data-k="wLab" {...attrs(S.wLab)}>
-      <text x={BX(0.4)} y={BY(22) - 10} font-size="11.5" fill="var(--rd-ink)">thrust</text>
       <text x={BX(11.8)} y={BY(19.3) + 25} font-size="11.5" text-anchor="end" fill="var(--rd-accent)">vertical reading</text>
       <text x={BX(12.2)} y={BY(0) + 13} font-size="11.5" text-anchor="end" fill="var(--rd-accent)">−{wEnd.toFixed(2)} kN after burnout</text>
     </g>
+    <text data-k="thrLab" x={BX(0.4)} y={BY(22) - 10} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.thrLab)}>thrust</text>
     <text data-k="corrLab" x={BX(11.8)} y={BY(22) - 10} font-size="11.5" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.corrLab)}>corrected = thrust</text>
   </svg>
   <Fragment slot="caption">
     The worked example of this page: a 500 kN/mm load cell and a 300 kN/mm structure, 141.8 kg of motor and a 20 kg
     mount, and the synthetic firing of the calculator. The ringing is drawn without damping, as the formula of the page
-    assumes; a real stand has some damping, so the ringing decays.
+    assumes; a real stand has some damping, so the ringing decays. The movement of the motor is drawn much larger.
   </Fragment>
 </Explainer>

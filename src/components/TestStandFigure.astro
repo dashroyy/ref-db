@@ -1,71 +1,183 @@
 ---
-// A horizontal static-firing stand, schematic: the thrust path from the motor through the load cell to the thrust
-// block, the flexures that let the motor move along its axis, the in-place calibration, and the main measurements.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', blue = 'var(--rd-blue)', hot = 'var(--rd-hot)';
-const cy = 114, r = 30; // motor axis and radius
+// A horizontal static-firing stand in section, schematic: the force path from the motor through the adapter and the
+// load cell to the thrust block, the flexures, the sliding aft cradle, and the calibration in place. The calibration
+// pushes the mount FORWARD, in the direction of the thrust. The motor comes from motorSection (src/lib/draw.ts).
+import DrawDefs from './DrawDefs.astro';
+import { motorSection, path as line, type Pt } from '../lib/draw';
+
+const CY = 146, RO = 50, xF = 272, xA = 556, GROUND = 344, BEAM = 250;
+const M = motorSection({ cy: CY, xF, xA, ro: RO, dome: 32, wall: 4.5, rFwd: 13, rAft: 26, ins: [5, 4, 9], bore: [13, 17], xT: 616, rT: 8.5, xE: 682, rE: 35 });
+const { xN, xE, rE, xT } = M;
+const path = (pts: Pt[]) => line(pts.map(([x, r]) => [x, CY - r]));
+const rect = (x: number, y: number, w: number, h: number) => `M${x},${y} h${w} v${h} h${-w} Z`;
+// the calibration line of force, at the middle of the beam
+const YB = BEAM + 8;
+const force = line([[738, YB], [322, YB], [322, CY + RO - 2], [262, CY + RO - 2], [256, CY + RO + 2], [222, CY + RO + 2], [216, CY + 42], [152, CY + 20], [146, CY], [48, CY]], false);
+/** The names: the text, and the leader from the text to a point on the part. */
+const names: { t: string[]; x: number; y: number; a?: 'middle' | 'end'; from: Pt; to: Pt[] }[] = [
+  { t: ['thrust block'], x: 12, y: 60, from: [46, 66], to: [[46, 92]] },
+  { t: ['load cell'], x: 116, y: 30, a: 'middle', from: [116, 37], to: [[116, CY - 9]] },
+  { t: ['thrust adapter'], x: 203, y: 60, a: 'middle', from: [192, 66], to: [[186, CY - 33]] },
+  { t: ['pressure transducers'], x: 296, y: 30, a: 'middle', from: [282, 37], to: [[222, CY - 8]] },
+  { t: ['thermocouples, strain gauges'], x: 500, y: 60, a: 'middle', from: [500, 66], to: [[430, CY - RO - 3], [500, CY - RO - 3], [545, CY - RO - 3]] },
+  { t: ['aft cradle slides:', 'the case grows'], x: 604, y: 212, from: [598, 208], to: [[530, 226]] },
+  { t: ['flexure plate:', 'stiff sideways,', 'soft along the axis'], x: 104, y: 286, from: [215, 283], to: [[288, 300]] },
+  { t: ['reference load cell'], x: 594, y: 320, from: [626, 307], to: [[626, YB + 6]] },
+  { t: ['actuator'], x: 676, y: 294, from: [706, 281], to: [[706, YB + 6]] },
+];
 ---
 
 <figure class="viz test-stand">
-  <p class="viz-title">A horizontal thrust stand</p>
-  <svg viewBox="0 0 440 240" role="img" aria-labelledby="ts-desc" style="max-width: 640px; margin: 0 auto;">
+  <p class="viz-title">A horizontal thrust stand (section, not to scale)</p>
+  <svg viewBox="0 0 860 372" role="img" aria-labelledby="ts-desc">
     <desc id="ts-desc">
-      A motor lies horizontally in cradles on a mount. Thin vertical flexures hold the mount to the ground: they are
-      stiff sideways and soft along the axis, so the motor can push forward. The thrust goes from the forward end of the
-      motor through a thrust adapter and a load cell into a thrust block. Below the load cell, a hydraulic actuator and
-      a reference load cell can push on the mount to calibrate the whole thrust path in place. Pressure transducers are
-      at the forward closure, and thermocouples and strain gauges are on the case. The aft cradle lets the case grow
-      along its length.
+      Side view of a horizontal thrust stand, with the motor in section. The motor fires to the right and pushes to the
+      left. It lies in two cradles on a mount beam. Two thin vertical flexure plates hold the beam to the ground: they are
+      stiff sideways and soft along the axis. A conical thrust adapter bolts to the forward skirt and stays clear of the
+      dome. The load cell is between the adapter and a concrete thrust block. The forward cradle is fixed to the beam. The
+      aft cradle slides along the beam, so that the case can grow. Behind the mount, a reaction post holds a hydraulic
+      actuator and a reference load cell. They push the beam forward. The force then goes through the forward cradle,
+      the case, the skirt, the adapter and the load cell into the block. Pressure transducers are on the forward closure.
+      Thermocouples and strain gauges are on the case.
     </desc>
+    <DrawDefs id="ts" />
     <defs>
-      <pattern id="ts-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <line x1="0" y1="0" x2="0" y2="6" stroke="var(--rd-line)" stroke-width="2"></line>
-      </pattern>
+      <linearGradient id="ts-plume" x1="0" x2="1">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.75"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </linearGradient>
+      <linearGradient id="ts-gas" gradientUnits="userSpaceOnUse" x1={xF - 40} x2={xE} y1="0" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.4"></stop>
+        <stop offset="0.75" stop-color="var(--rd-hot)" stop-opacity="0.65"></stop>
+        <stop offset="0.86" stop-color="var(--rd-hot)" stop-opacity="0.95"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.75"></stop>
+      </linearGradient>
     </defs>
+
     <!-- ground and thrust block -->
-    <rect x="8" y="200" width="424" height="8" fill="url(#ts-hatch)"></rect>
-    <line x1="8" x2="432" y1="200" y2="200" stroke={muted}></line>
-    <rect x="14" y="70" width="40" height="130" fill={muted} fill-opacity="0.35" stroke={muted}></rect>
-    <!-- load cell and thrust adapter -->
-    <rect x="54" y={cy - 9} width="20" height="18" rx="3" fill={steel} stroke={ink} stroke-width="0.8"></rect>
-    <rect x="74" y={cy - 24} width="10" height="48" fill={steel}></rect>
-    <!-- motor -->
-    <rect x="84" y={cy - r} width="246" height={2 * r} rx="22" fill={blue} fill-opacity="0.35" stroke={blue}></rect>
-    <path d={`M330,${cy - 10} L372,${cy - 26} L372,${cy + 26} L330,${cy + 10} Z`} fill={steel} stroke={ink} stroke-width="0.8"></path>
-    <path d={`M372,${cy - 24} Q404,${cy - 18} 430,${cy} Q404,${cy + 18} 372,${cy + 24} Z`} fill={hot} fill-opacity="0.45"></path>
-    <!-- mount, cradles and flexures -->
-    <rect x="110" y="150" width="200" height="10" fill={steel}></rect>
-    <path d={`M136,150 L136,${cy + r - 2} Q150,${cy + r + 6} 164,${cy + r - 2} L164,150 Z M262,150 L262,${cy + r - 2} Q276,${cy + r + 6} 290,${cy + r - 2} L290,150 Z`} fill={steel}></path>
-    <rect x="126" y="160" width="4" height="40" fill={ink}></rect>
-    <rect x="290" y="160" width="4" height="40" fill={ink}></rect>
-    <!-- calibration: actuator and reference load cell, pushing on the mount -->
-    <rect x="54" y="168" width="30" height="12" fill={muted} fill-opacity="0.8"></rect>
-    <rect x="84" y="170" width="12" height="8" rx="2" fill={steel} stroke={ink} stroke-width="0.6"></rect>
-    <line x1="96" x2="110" y1="174" y2="158" stroke={ink} stroke-width="2"></line>
-    <!-- instrumentation -->
-    <circle cx="96" cy={cy - 16} r="3.5" fill="var(--rd-accent)"></circle>
-    {[150, 210, 250].map((x) => <circle cx={x} cy={cy - r} r="2.6" fill={ink}></circle>)}
-    <!-- the thrust arrow -->
-    <path d={`M200,${cy} L120,${cy} M128,${cy - 5} L120,${cy} L128,${cy + 5}`} fill="none" stroke={ink} stroke-width="1.6"></path>
-    <text x="210" y={cy + 4} font-size="10.5" fill={ink}>thrust</text>
-    <!-- labels -->
-    <text transform="translate(38,136) rotate(-90)" font-size="10" fill={ink} text-anchor="middle">thrust block</text>
-    <line x1="64" x2="64" y1="40" y2={cy - 10} stroke={muted}></line>
-    <text x="64" y="34" font-size="10.5" fill={ink} text-anchor="middle">load cell</text>
-    <line x1="97" x2="140" y1={cy - 20} y2="50" stroke={muted}></line>
-    <text x="142" y="48" font-size="10.5" fill={ink}>pressure transducers</text>
-    <line x1="210" x2="236" y1={cy - r - 3} y2="72" stroke={muted}></line>
-    <text x="238" y="70" font-size="10.5" fill={ink}>thermocouples, strain gauges</text>
-    <line x1="290" x2="324" y1={cy + r + 4} y2="170" stroke={muted}></line>
-    <text x="326" y="174" font-size="10" fill={muted}>aft cradle slides:</text>
-    <text x="326" y="187" font-size="10" fill={muted}>the case grows</text>
-    <line x1="128" x2="160" y1="190" y2="218" stroke={muted}></line>
-    <text x="162" y="222" font-size="10" fill={muted}>flexures: stiff sideways, soft along the axis</text>
-    <line x1="70" x2="70" y1="180" y2="226" stroke={muted}></line>
-    <text x="74" y="236" font-size="10" fill={muted}>in-place calibration</text>
+    <rect x="0" y={GROUND} width="860" height="12" fill="url(#ts-cut2)"></rect>
+    <line x1="0" x2="860" y1={GROUND} y2={GROUND} stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="1.2"></line>
+    <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={rect(12, 78, 66, GROUND - 78)} fill="var(--rd-muted)" fill-opacity="0.35"></path>
+      <path d={rect(12, 78, 66, GROUND - 78)} fill="url(#ts-cut2)"></path>
+      {[104, 188, 250, 310].map((y) => (
+        <g fill="var(--rd-ink)" fill-opacity="0.7">
+          <rect x="40" y={y - 2} width="50" height="4"></rect>
+          <rect x="88" y={y - 5} width="6" height="10"></rect>
+        </g>
+      ))}
+      <path d={rect(78, 88, 9, GROUND - 88)} fill="var(--rd-steel)"></path>
+    </g>
+
+    <!-- plume, gas -->
+    <path d={`M${xE},${CY - rE} L860,${CY - rE - 34} V${CY + rE + 34} L${xE},${CY + rE} Z`} fill="url(#ts-plume)"></path>
+    <path d={M.chamber} fill="var(--rd-panel2)"></path>
+    <path d={M.chamber} fill="url(#ts-gas)"></path>
+    <path d={rect(242, CY - 13, 9, 26)} fill="var(--rd-hot)" fill-opacity="0.4"></path>
+    <path d={M.turnGas} fill="url(#ts-gas)"></path>
+    <path d={M.nozzleGas} fill="url(#ts-gas)"></path>
+
+    <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round" fill="var(--rd-steel)">
+      <!-- the motor -->
+      {[undefined, M.mirror].map((t) => (
+        <g transform={t}>
+          <path d={M.insulation} fill="var(--rd-insul)"></path>
+          <path d={M.turn} fill="var(--rd-insul)"></path>
+          <path d={M.grain} fill="var(--rd-propellant)"></path>
+          <path d={M.grain} fill="url(#ts-cut)" stroke="none"></path>
+          <path d={M.fwdDome}></path>
+          <path d={M.cylinder}></path>
+          <path d={M.aftDome}></path>
+          <path d={path([[xN - 5, M.rAft - 2], [xN - 5, 38], [xN + 4, 38], [xN + 4, 32], [xN, 32], [xN, M.rAft - 2]])}></path>
+          <path d={M.housing}></path>
+          <path d={M.entrance} fill="var(--rd-insul)"></path>
+          <path d={M.insert} fill="var(--rd-muted)"></path>
+          <path d={M.exitLiner} fill="var(--rd-insul)"></path>
+          <path d={M.exitShell}></path>
+          <path d={path([[xN - 9, 33.5], [xN - 9, 36.5], [xN + 8, 36.5], [xN + 8, 33.5]])} fill="var(--rd-ink)" fill-opacity="0.8"></path>
+          <!-- skirts: the forward one takes the adapter -->
+          <path d={path([[xF + 6, RO], [xF + 6, RO + 4], [220, RO + 4], [220, 37], [226, 37], [226, RO]])}></path>
+          <path d={path([[xA - 6, RO], [xA - 6, RO + 4], [598, RO + 4], [598, 41], [593, 41], [593, RO]])}></path>
+          <!-- the thrust adapter: a cone with two flanges -->
+          <path d={path([[220, RO + 4], [220, 37], [214, 37], [150, 14], [150, 0], [142, 0], [142, 26], [152, 26], [206, 45], [213, 45], [213, RO + 4]])}></path>
+          <path d={path([[220, RO + 4], [220, 37], [214, 37], [150, 14], [150, 0], [142, 0], [142, 26], [152, 26], [206, 45], [213, 45], [213, RO + 4]])} fill="url(#ts-cut2)" stroke="none"></path>
+          <path d={path([[208, 47.5], [208, 51], [231, 51], [231, 47.5]])} fill="var(--rd-ink)" fill-opacity="0.8"></path>
+        </g>
+      ))}
+      <!-- forward closure with two pressure transducers -->
+      <rect x="234" y={CY - 19} width="9" height="38"></rect>
+      {[-8, 8].map((d) => (
+        <g>
+          <path d={`${rect(216, CY + d - 3.5, 13, 7)} ${rect(229, CY + d - 2, 8, 4)}`} fill="var(--rd-ink)"></path>
+          <path d={`M216,${CY + d} H206`} fill="none" stroke-opacity="0.9" stroke-width="1.2"></path>
+        </g>
+      ))}
+
+      <!-- the load cell -->
+      <path d={`M87,${CY - 20} h8 v9 h40 v-9 h7 v40 h-7 v-9 h-40 v9 h-8 Z`}></path>
+
+      <!-- sensors on the case -->
+      {[430, 500, 545].map((x) => <rect x={x - 6} y={CY - RO - 4} width="12" height="4" fill="var(--rd-ink)"></rect>)}
+
+      <!-- mount beam -->
+      <path d={rect(270, BEAM, 326, 16)}></path>
+      <path d={rect(270, BEAM, 326, 16)} fill="url(#ts-cut)" stroke="none"></path>
+      <!-- forward cradle: a saddle with a strap, bolted to the beam -->
+      <path d={`M298,${CY + RO} h48 v9 h-12 V${BEAM - 8} h12 v8 h-48 v-8 h12 V${CY + RO + 9} h-12 Z`}></path>
+      <path d={rect(302, CY - RO - 4.5, 40, 4.5)}></path>
+      <!-- aft cradle: the same saddle on a slide -->
+      <path d={`M496,${CY + RO} h48 v9 h-12 V${BEAM - 14} h12 v7 h-48 v-7 h12 V${CY + RO + 9} h-12 Z`}></path>
+      <path d={rect(500, CY - RO - 4.5, 40, 4.5)}></path>
+      <path d={rect(480, BEAM - 6, 80, 6)} fill="var(--rd-char)"></path>
+      <path d={`${rect(301, BEAM - 11, 5, 16)} ${rect(338, BEAM - 11, 5, 16)}`} fill="var(--rd-ink)" fill-opacity="0.8"></path>
+
+      <!-- flexure plates with clamps -->
+      {[288, 578].map((x) => (
+        <g>
+          <path d={rect(x - 2, BEAM + 24, 4, GROUND - BEAM - 34)} fill="var(--rd-ink)" fill-opacity="0.85"></path>
+          <path d={`${rect(x - 12, BEAM + 16, 24, 9)} ${rect(x - 16, GROUND - 11, 32, 11)}`}></path>
+        </g>
+      ))}
+
+      <!-- calibration: post, actuator, reference load cell -->
+      <path d={`M744,${YB - 18} h16 L800,${GROUND - 8} h14 v8 h-78 v-8 h8 Z`}></path>
+      <path d={`M760,${YB + 24} L782,${GROUND - 8} H760 Z`} fill="var(--rd-panel)"></path>
+      <path d={rect(640, YB - 4, 36, 8)}></path>
+      <path d={rect(672, YB - 10, 66, 20)}></path>
+      <path d={`${rect(668, YB - 12, 7, 24)} ${rect(737, YB - 12, 7, 24)}`}></path>
+      <path d={`M612,${YB - 11} h5 v5 h18 v-5 h5 v22 h-5 v-5 h-18 v5 h-5 Z`}></path>
+      <path d={`M612,${YB - 5} L603,${YB - 3} V${YB + 3} L612,${YB + 5} Z`}></path>
+      <path d={rect(596, BEAM - 3, 7, 22)}></path>
+    </g>
+
+    <!-- the shared force path -->
+    <path d={force} fill="none" stroke="var(--rd-panel)" stroke-width="5" stroke-linejoin="round" stroke-opacity="0.8"></path>
+    <path d={force} fill="none" stroke="var(--rd-accent)" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ts-accent)"></path>
+    <line x1="452" x2="430" y1={YB} y2={YB} stroke="var(--rd-accent)" stroke-width="2.6" marker-end="url(#ts-accent)"></line>
+    <text x="336" y="292" font-size="13" font-weight="600" fill="var(--rd-accent)">Calibration force: joins</text>
+    <text x="336" y="310" font-size="13" font-weight="600" fill="var(--rd-accent)">the thrust path at the case</text>
+    <line x1="400" x2="400" y1="279" y2={YB + 2} stroke="var(--rd-accent)"></line>
+
+    <!-- the case grows -->
+    <line x1="456" x2="488" y1="222" y2="222" stroke="var(--rd-ink)" stroke-width="1.6" marker-start="url(#ts-ink)" marker-end="url(#ts-ink)"></line>
+
+    <!-- names -->
+    {names.map((n) => (
+      <g>
+        {n.to.map(([x, y]) => (
+          <Fragment>
+            <line x1={n.from[0]} y1={n.from[1]} x2={x} y2={y} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+            <circle cx={x} cy={y} r="2.6" fill="var(--rd-ink)" stroke="var(--rd-panel)" stroke-width="1"></circle>
+          </Fragment>
+        ))}
+        {n.t.map((t, i) => <text x={n.x} y={n.y + 16 * i} text-anchor={n.a} font-size="12.5" fill="var(--rd-ink)">{t}</text>)}
+      </g>
+    ))}
   </svg>
   <figcaption>
     The thrust path is the measurement: everything between the motor and the load cell (adapter, flexures, cables and
-    pipes) shares the force. Thus the calibration pushes through the same path, in place, before and after the firing.
-    The motor must move freely along its axis onto the load cell, and the aft cradle must let the case grow.
+    pipes) shares the force. Thus the calibration pushes the mount forward through the same path, in place, before and
+    after the firing. The motor must move freely along its axis onto the load cell, and the aft cradle must let the case
+    grow.
   </figcaption>
 </figure>

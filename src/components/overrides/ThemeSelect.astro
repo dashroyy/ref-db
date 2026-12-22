@@ -4,12 +4,18 @@
 // src/data/zones.mjs); on, they show every zone and primer. Its switch is at the top of the rail (Sidebar.astro); the
 // script is here because the header is on every page. The class is set before first paint by ThemeProvider.
 import StarMapButton from '../hud/StarMapButton.astro';
+import Ico from '../hud/Ico.astro';
 ---
 
 <StarMapButton />
-<button type="button" class="hud-chip mode-switch" data-mode-switch aria-label="Switch between dark and light theme">
-  <span class="k">MODE</span><span class="v" data-mode-label>DARK</span>
+<button type="button" class="hud-btn mode-switch" data-mode-switch aria-label="Light theme" title="Switch between the dark and the light theme">
+  <Ico name="sun" class="to-light" /><Ico name="moon" class="to-dark" />
 </button>
+
+<style>
+  .to-dark, :global([data-theme='light']) .to-light { display: none; }
+  :global([data-theme='light']) .to-dark { display: inline-block; }
+</style>
 
 <script>
   const KEY = 'starlight-theme';
@@ -17,7 +23,6 @@ import StarMapButton from '../hud/StarMapButton.astro';
   const set = (t: 'dark' | 'light') => {
     root.dataset.theme = t;
     try { localStorage.setItem(KEY, t); } catch {}
-    document.querySelectorAll('[data-mode-label]').forEach((el) => (el.textContent = t === 'dark' ? 'DARK' : 'LIGHT'));
     document.querySelectorAll('[data-mode-switch]').forEach((el) => el.setAttribute('aria-pressed', String(t === 'light')));
   };
   set(root.dataset.theme === 'light' ? 'light' : 'dark');

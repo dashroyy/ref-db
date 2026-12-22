@@ -1,51 +1,150 @@
 ---
-// The screening decision: consequence of failure sets the class; a catastrophic part is fracture-critical unless it
-// is shown to be fail-safe, and a pressure vessel always is. What each class drives.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)', warn = 'var(--rd-warn)', ok = 'var(--rd-ok)';
+// The screening decision on hardware: the parts of a small motor in the colour of their class, and the question that
+// gives the class. The classes and their names come from classify() in src/lib/risk.ts. Schematic, not to scale.
+import DrawDefs from './DrawDefs.astro';
+import { motorSection, hexBolt, oRing, path, span, bezier, type Pt } from '../lib/draw';
+import { classify } from '../lib/risk';
+
+const ink = 'var(--rd-ink)', accent = 'var(--rd-accent)', warn = 'var(--rd-warn)', ok = 'var(--rd-ok)', steel = 'var(--rd-steel)';
+const CY = 178, RO = 96, W = 8, RI = RO - W; // the axis, the outside radius and the wall
+const at = (pts: Pt[]) => path(pts.map(([x, r]): Pt => [x, CY - r]));
+const M = motorSection({ cy: CY, xF: 106, xA: 560, ro: RO, dome: 62, wall: W, rFwd: 0.01, rAft: 50, ins: [8, 6, 12], bore: [25, 32] });
+
+// the aft joint: a flange on the case, and a closure with a spigot, two O-rings and axial bolts
+const F0 = 548, F1 = 588, C1 = 610, RF = 128, RB = 112; // case flange, closure flange, flange radius, bolt circle
+const flange: Pt[] = [[F0 - 24, RO], [F0 - 6, RO + 4], [F0, RO + 12], [F0, RF], [F1, RF], [F1, RI], [F0 - 24, RI]];
+const grooves = [553, 573], gw = 14, gd = 9;
+const xT = 662, rT = 17, xE = 806, rE = 70;
+const wallR: Pt[] = [...bezier([[542, 70], [588, 66], [622, rT + 1], [xT, rT]], 30), ...bezier([[xT, rT], [686, rT], [724, 50], [xE, rE]], 30).slice(1)];
+const rAt = (x: number) => { const i = Math.max(1, wallR.findIndex((p) => p[0] >= x)); const [a, b] = [wallR[i - 1], wallR[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); };
+const outer = (x: number) => (x < 640 ? 76 - (76 - 48) * Math.max(0, (x - C1) / 30) ** 0.8 : 48 - ((x - 640) * 8) / 50); // the closure body behind the flange
+const body: Pt[] = [
+  [542, RI - 1], ...grooves.flatMap((x): Pt[] => [[x - gw / 2, RI - 1], [x - gw / 2, RI - 1 - gd], [x + gw / 2, RI - 1 - gd], [x + gw / 2, RI - 1]]),
+  [F1, RI - 1], [F1, RF], [C1, RF], [C1, 76], ...span(C1, 690, 24).map((x): Pt => [x, outer(x)]),
+  [690, 32], [640, 32], [606, 62], [542, 78],
+];
+const lining: Pt[] = [[542, 78], [606, 62], [640, 32], ...span(640, 542, 24).map((x): Pt => [x, rAt(x)])];
+const throat: Pt[] = [[640, 32], [690, 32], ...span(690, 640, 20).map((x): Pt => [x, rAt(x)])];
+const cone: Pt[] = [[690, 32], [690, 40], ...span(696, xE, 24).map((x): Pt => [x, Math.max(rAt(x) + 7, 40 - (x - 690) * 0.35)]), ...span(xE, 690, 24).map((x): Pt => [x, rAt(x)])];
+const bolt = hexBolt(0, 0, 11, 48, 26);
+const gas = `${path([...span(542, xE, 60).map((x): Pt => [x, CY - rAt(x)]), ...span(xE, 542, 60).map((x): Pt => [x, CY + rAt(x)])])}`;
+const cable = CY - RO - 21;
+
+const A = classify({ cons: 'cat', failSafe: false, pressurised: true, p: 10 });
 const cols = [
-  { x: 8, w: 120, q: 'Catastrophic', cls: 'Class A', c: accent, drive: ['A-basis · 100% NDT', 'independent check'] },
-  { x: 136, w: 96, q: 'Mission loss', cls: 'Class B', c: warn, drive: ['A/B-basis · NDT', 'design authority'] },
-  { x: 240, w: 112, q: 'Degraded or none', cls: 'Class C', c: ok, drive: ['B-basis · sample', 'normal release'] },
+  { x: 20, c: accent, q: ['injury, or loss of', 'the vehicle or facility'], name: A.info.name },
+  { x: 300, c: warn, q: ['loss of the mission'], name: classify({ cons: 'crit', failSafe: false, pressurised: false }).info.name },
+  { x: 580, c: ok, q: ['degraded performance', 'or no effect'], name: classify({ cons: 'marg', failSafe: false, pressurised: false }).info.name },
 ];
 ---
 
 <figure class="viz critflow">
   <p class="viz-title">Classify by consequence</p>
-  <svg viewBox="0 0 360 260" role="img" aria-labelledby="critflow-desc" style="max-width: 600px; margin: 0 auto;">
+  <svg viewBox="0 0 860 474" role="img" aria-labelledby="critflow-desc">
     <desc id="critflow-desc">
-      A decision chart. The question is what happens if the part fails. A catastrophic failure makes the part Class A;
-      it is fracture-critical unless it is fail-safe, and a pressure vessel always is. A
-      loss of the mission makes it Class B. A degraded performance or no effect makes it Class C. Class A needs A-basis
-      allowables, 100% NDT and an independent check; Class B needs A- or B-basis allowables, NDT and design-authority
-      approval; Class C needs B-basis allowables, sample inspection and the normal release route.
+      Top: a section of a small solid rocket motor. The case, the bolted aft closure, its bolts and its two O-rings have
+      the colour of Class A. If the case bursts, people and the vehicle are in danger. If the bolts or the seals fail,
+      hot gas escapes. A harness bracket on the outside of the case has the colour of Class C: if it breaks, a cable
+      moves. Bottom: one question, what happens if it fails. Injury or loss of the vehicle gives Class A. Loss of the
+      mission gives Class B. Degraded performance or no effect gives Class C. A Class A part is fracture-critical unless
+      it is shown to be fail-safe.
     </desc>
     <defs>
-      <marker id="cf-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"></path></marker>
+      <linearGradient id="cf-gas" gradientUnits="userSpaceOnUse" x1="60" x2={xE} y1="0" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.18"></stop>
+        <stop offset="0.8" stop-color="var(--rd-hot)" stop-opacity="0.6"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.4"></stop>
+      </linearGradient>
+      <clipPath id="cf-fwd"><rect x="0" y="0" width="542" height="360"></rect></clipPath>
     </defs>
-    <rect x="96" y="10" width="168" height="28" rx="5" fill="var(--rd-panel)" stroke={ink}></rect>
-    <text x="180" y="28" text-anchor="middle" font-size="10.5" fill={ink}>What happens if it fails?</text>
-    {cols.map((c) => (
-      <g>
-        <path d={`M180,38 L${c.x + c.w / 2},62`} fill="none" stroke={muted} marker-end="url(#cf-arr)"></path>
-        <text x={c.x + c.w / 2} y="78" text-anchor="middle" font-size="10" fill={ink}>{c.q}</text>
-        <line x1={c.x + c.w / 2} x2={c.x + c.w / 2} y1="84" y2="104" stroke={muted} marker-end="url(#cf-arr)"></line>
-        <rect x={c.x} y="106" width={c.w} height="28" rx="5" fill={c.c} fill-opacity="0.7"></rect>
-        <text x={c.x + c.w / 2} y="124" text-anchor="middle" font-size="11" font-weight="600" fill={ink}>{c.cls}</text>
-        <text x={c.x + c.w / 2} y="232" text-anchor="middle" font-size="9.5" fill={ink}>{c.drive[0]}</text>
-        <text x={c.x + c.w / 2} y="245" text-anchor="middle" font-size="9.5" fill={muted}>{c.drive[1]}</text>
+    <DrawDefs id="cf" />
+
+    <!-- the gas space, then the cut parts: the top half and its mirror image -->
+    <path d={M.chamber} fill="url(#cf-gas)" clip-path="url(#cf-fwd)"></path>
+    <path d={gas} fill="url(#cf-gas)"></path>
+    {[undefined, M.mirror].map((t) => (
+      <g transform={t} stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+        <g clip-path="url(#cf-fwd)">
+          <path d={M.insulation} fill="var(--rd-insul)"></path>
+          <path d={M.grain} fill="var(--rd-propellant)"></path>
+          <path d={M.grain} fill="url(#cf-cut)" stroke="none"></path>
+        </g>
+        <path d={at(lining)} fill="var(--rd-insul)"></path>
+        <path d={at(throat)} fill="var(--rd-muted)"></path>
+        <path d={at(cone)} fill="var(--rd-insul)"></path>
+        <g fill={accent}>
+          <path d={M.fwdDome}></path>
+          <path d={at([[105.6, RO], [F0 - 23, RO], [F0 - 23, RI], [105.6, RI]])}></path>
+          <path d={at(flange)}></path>
+          <path d={at(flange)} fill="url(#cf-cut)" stroke="none"></path>
+          <path d={at(body)}></path>
+          <path d={at(body)} fill="url(#cf-cut2)" stroke="none"></path>
+        </g>
+        {grooves.map((x) => (
+          <g>
+            <path d={at([[x - gw / 2, RI], [x + gw / 2, RI], [x + gw / 2, RI - 1 - gd], [x - gw / 2, RI - 1 - gd]])} fill="var(--rd-panel)"></path>
+            <path d={oRing(x, CY - (RI - (gd + 1) / 2), 11, gd + 1)} fill={accent} stroke-opacity="0.9"></path>
+          </g>
+        ))}
+        <path d={path([[F1, CY - RF], [F1, CY - RI + 0.5], [542, CY - RI + 0.5]], false)} fill="none" stroke="var(--rd-panel)" stroke-opacity="1" stroke-width="1.6"></path>
+        <g transform={`translate(${C1 + 2},${CY - RB}) rotate(90)`} stroke={ink} stroke-opacity="0.8">
+          <rect x="-7" y="2" width="14" height={C1 - F1} fill="var(--rd-panel)" stroke="none"></rect>
+          <path d={bolt.shank} fill={accent}></path>
+          <path d={bolt.thread} fill={accent}></path>
+          <path d={bolt.washer(-2)} fill={accent}></path>
+          <path d={bolt.head} transform="translate(0,-2)" fill={accent}></path>
+          <path d={bolt.headEdges} transform="translate(0,-2)" fill="none"></path>
+        </g>
       </g>
     ))}
-    <line x1="68" x2="68" y1="134" y2="150" stroke={accent} marker-end="url(#cf-arr)"></line>
-    <rect x="8" y="152" width="120" height="62" rx="5" fill="none" stroke={accent} stroke-dasharray="4 3"></rect>
-    <text x="68" y="166" text-anchor="middle" font-size="9.5" fill={accent}>fracture-critical</text>
-    <text x="68" y="179" text-anchor="middle" font-size="9.5" fill={accent}>unless fail-safe;</text>
-    <text x="68" y="192" text-anchor="middle" font-size="9.5" fill={accent}>a pressure vessel</text>
-    <text x="68" y="205" text-anchor="middle" font-size="9.5" fill={accent}>always is</text>
-    <line x1="4" x2="356" y1="220" y2="220" stroke="var(--rd-line)"></line>
+    <line x1="24" x2="836" y1={CY} y2={CY} stroke="var(--rd-muted)" stroke-width="0.8" stroke-dasharray="14 3 2 3" opacity="0.6"></line>
+
+    <!-- the cable along the case, and its brackets -->
+    <path d={`M92,${cable - 4} H506 q-6,3 -2,5 q3,2 -2,3 H88 q6,-3 2,-5 q-3,-2 2,-3 Z`} fill="var(--rd-char)" stroke={ink} stroke-opacity="0.5" stroke-width="0.8"></path>
+    {[160, 400].map((x) => (
+      <g fill={ok} stroke={ink} stroke-opacity="0.7" stroke-width="0.8" stroke-linejoin="round">
+        <path d={`M${x - 20},${CY - RO} V${CY - RO - 5} H${x - 8} V${cable - 5} Q${x - 8},${cable - 9} ${x - 4},${cable - 9} H${x + 4} Q${x + 8},${cable - 9} ${x + 8},${cable - 5} V${CY - RO - 5} H${x + 20} V${CY - RO} Z`}></path>
+      </g>
+    ))}
+
+    <!-- the question for each coloured part -->
+    <g fill="none" stroke={ink} stroke-opacity="0.75" stroke-width="1">
+      <path d={`M400,40 V${cable - 2}`}></path>
+      <path d={`M80,40 V${CY - 83}`}></path>
+      <path d={`M650,40 L${C1 + 7},${CY - RB - 4}`}></path>
+      <path d={`M650,40 L${grooves[1] + 2},${CY - RI + 4}`}></path>
+    </g>
+    {[[400, cable - 2], [80, CY - 83], [C1 + 7, CY - RB - 4], [grooves[1] + 2, CY - RI + 4]].map(([x, y]) => <circle cx={x} cy={y} r="2.5" fill={ink} stroke="var(--rd-panel)"></circle>)}
+    <g font-size="13" fill={ink}>
+      <text x="20" y="18" font-weight="600">The case bursts:</text>
+      <text x="20" y="34">people and the vehicle are in danger</text>
+      <text x="400" y="18" text-anchor="middle" font-weight="600">A bracket breaks:</text>
+      <text x="400" y="34" text-anchor="middle">a cable moves</text>
+      <text x="640" y="18" font-weight="600">A bolt or a seal fails:</text>
+      <text x="640" y="34">hot gas escapes</text>
+    </g>
+
+    <!-- the question, and the three classes -->
+    <g fill="none" stroke={ink} stroke-opacity="0.7" stroke-width="1.2">
+      <path d="M430,350 V364"></path>
+      <path d="M150,376 V364 H710 V376" marker-start="url(#cf-ink)" marker-end="url(#cf-ink)"></path>
+      <path d="M430,364 V376" marker-end="url(#cf-ink)"></path>
+    </g>
+    <rect x="308" y="322" width="244" height="28" rx="4" fill="var(--rd-panel2)" stroke={ink} stroke-opacity="0.7"></rect>
+    <text x="430" y="341" text-anchor="middle" font-size="14" font-weight="600" fill={ink}>What happens if it fails?</text>
+    {cols.map((c) => (
+      <g>
+        <rect x={c.x} y="378" width="260" height="66" rx="4" fill={c.c} fill-opacity="0.14" stroke={c.c} stroke-opacity="0.9"></rect>
+        <path d={`M${c.x},382 a4,4 0 0 1 4,-4 h252 a4,4 0 0 1 4,4 v3 h-260 Z`} fill={c.c}></path>
+        {c.q.map((q, i) => <text x={c.x + 130} y={(c.q.length > 1 ? 401 : 408) + i * 15} text-anchor="middle" font-size="12.5" fill={ink}>{q}</text>)}
+        <text x={c.x + 130} y="436" text-anchor="middle" font-size="13.5" font-weight="600" fill={ink}>{c.name}</text>
+      </g>
+    ))}
+    <text x="150" y="464" text-anchor="middle" font-size="12.5" fill={accent} font-weight="600">fracture-critical, unless fail-safe</text>
   </svg>
   <figcaption>
-    A generic scheme: your programme's classes and their names will differ, but the logic is the same. The class is set
-    by the consequence, not by how hard the part is to make. It sets the allowable basis, the inspection and who signs
-    the drawing.
+    A generic scheme: the classes and names of your programme will differ, but the logic is the same. The consequence of
+    the failure sets the class; the difficulty of the part does not. A pressure vessel whose burst is catastrophic is
+    always fracture-critical. The parts in neutral colours need the same question. The motor is a schematic.
   </figcaption>
 </figure>

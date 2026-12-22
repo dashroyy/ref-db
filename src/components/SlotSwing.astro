@@ -1,0 +1,229 @@
+---
+// Animation: at a slot of a segmented grain, the pressure difference between the slot face and the bore turns the grain
+// end into the port, which raises the pressure drop (NASA-CR-203932, the aft slot of the Titan IV SRMU, 1991). Then the
+// step after each pass for the SRMU and for the ASRM, whose changes become small (same report, Table 3). Schematic geometry.
+// State: slotport() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { SLOTP, slotport, sptAsrm, sptGrow, sptMPa, attrs } from '../lib/explainers';
+
+const S = slotport([1, 1, 1, 1]);
+const g1 = sptGrow(1);
+const g2 = sptGrow(2);
+const steps = [
+  {
+    ms: SLOTP.ms[0],
+    html: `<b>At the slot, the port gas meets a step.</b> A segmented grain has slots between its segments. NASA-CR-203932 gives a flow analysis from 1991 of the aft slot of a large segmented motor, the Titan IV Solid Rocket Motor Upgrade (SRMU). There, the forward end of the aft segment is a step into fast gas. The pressure on the face of the slot is higher than the pressure on the bore behind the corner. The report gives its size as the drop from the bottom of the slot to the corner: ${SLOTP.dp[0]} psi (${sptMPa(0)} MPa) for the grain as drawn.`,
+  },
+  {
+    ms: SLOTP.ms[1],
+    html: `<b>The pressure difference turns the grain end into the port.</b> Cure shrinkage and 1 g first change the shape, and the drop is then ${SLOTP.dp[1]} psi (${sptMPa(1)} MPa). Next, the analysts put the pressure of the first flow run on the grain. The end of the aft segment turned toward the motor axis, and the step into the flow became larger. The flow run on this shape gave ${SLOTP.dp[2]} psi (${sptMPa(2)} MPa). The report says that the stress-relief groove at the bottom of the slot makes this rotation easier.`,
+  },
+  {
+    ms: SLOTP.ms[2],
+    html: `<b>The step and the drop grow more in the next pass.</b> With the pressure of the third flow run, the aft corner moved in again, and the corner of the centre segment moved out. The step grew to ${g2.step.toFixed(2)} times its last value. In the pass before, it grew to ${g1.step.toFixed(2)} times. The drop rose by ${SLOTP.dp[3] - SLOTP.dp[2]} psi to ${SLOTP.dp[3]} psi (${sptMPa(3)} MPa), after a rise of ${SLOTP.dp[2] - SLOTP.dp[1]} psi. The slot also became narrower, and the last run used a lower exit pressure. The analysis ends here, with the shape still changing. The report calls this loop "bootstrapping" and says that it is "conducive to causing a rapid motor failure".`,
+  },
+  {
+    ms: SLOTP.ms[3],
+    html: `<b>Repeat the loop until the changes are small.</b> The same report gives a coupled analysis from 1993 of the aft slot of a second motor, the Advanced Solid Rocket Motor (ASRM). After one pass, the ASRM step was ${sptAsrm[1].toFixed(2)} times its first value, more than the ${SLOTP.srmu[1].toFixed(2)} times of the SRMU. Thus, the first pass does not show if the changes will become small. In the next passes the ASRM changes became small, and the report says that the shape is converging. The analysts stopped after seven shapes. If the changes do not become small, change the design.`,
+  },
+];
+---
+
+<Explainer name="slotport" title="Animation · gas flow turns the grain end into the port" steps={steps}>
+  <svg viewBox="0 0 860 366" role="img" aria-labelledby="spt-desc">
+    <desc id="spt-desc">
+      Left: a schematic section through half of a segmented grain in its case. A slot separates the centre segment from
+      the aft segment, with a stress-relief groove at the bottom of the slot. Gas flows along the port to the right, and
+      more gas comes out of the slot. The bore of the aft segment is nearer to the motor axis, so its forward end is a
+      step into the flow. Arrows show a high pressure on the face of the slot and a lower pressure on the bore. The end
+      of the aft segment turns toward the axis in two passes, and the gas lines come closer together there. In the second
+      pass, the corner of the centre segment moves away from the axis, and the slot becomes narrower. A dashed line keeps
+      the shape as drawn. Right: bars give the pressure drop on the slot face in four flow runs: 131, 126, 167 and 385 psi.
+      In the last two passes, the step grows to 1.55 and 1.83 times its last value, and the drop to 1.33 and 2.31 times.
+      Then a chart shows the step against the number of passes for two motors, as a multiple of its value at pass 0. The
+      SRMU line rises to 2.84 in two passes and ends. The ASRM line rises to 1.66 in one pass, then rises more slowly,
+      and ends at 2.17 after six passes. A diagram gives the check: flow run, grain analysis, comparison with the last
+      pass, and again, until the changes are small. If they do not become small, change the design.
+    </desc>
+    <DrawDefs id="spt" />
+    <defs>
+      <linearGradient id="spt-g" gradientUnits="userSpaceOnUse" x1="0" y1="140" x2="0" y2="214">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.75"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </linearGradient>
+      <pattern id="spt-prop" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+        <rect width="9" height="9" fill="var(--rd-propellant)"></rect>
+        <line x1="0" x2="0" y1="0" y2="9" stroke="var(--rd-ink)" stroke-opacity="0.13" stroke-width="1.6"></line>
+      </pattern>
+    </defs>
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <g data-k="draw" {...attrs(S.draw)}>
+      <!-- the gas, behind the grain -->
+      <rect x="16" y="78" width="494" height="240" fill="var(--rd-hot)" fill-opacity="0.16"></rect>
+      <path data-k="slotP" d="M170,78 H288 V216 H200 V100 H170 Z" fill="url(#spt-g)" {...attrs(S.slotP)}></path>
+      <g fill="none" stroke="var(--rd-hot)" stroke-width="1.8">
+        <path data-k="flA" marker-end="url(#spt-hot)" {...attrs(S.flA)}></path>
+        <path data-k="flB" marker-end="url(#spt-hot)" {...attrs(S.flB)}></path>
+        <path data-k="flC" marker-end="url(#spt-hot)" {...attrs(S.flC)}></path>
+        <line x1="210" x2="210" y1="122" y2="176" marker-end="url(#spt-hot)"></line>
+      </g>
+      <!-- the case, the insulation and the two grain ends -->
+      <rect x="16" y="58" width="494" height="13" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></rect>
+      <rect x="16" y="58" width="494" height="13" fill="url(#spt-cut)"></rect>
+      <rect x="16" y="71" width="494" height="7" fill="var(--rd-insul)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></rect>
+      <path data-k="cen" fill="url(#spt-prop)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round" {...attrs(S.cen)}></path>
+      <path data-k="aftG" fill="url(#spt-prop)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round" {...attrs(S.aftG)}></path>
+      <line x1="16" x2="510" y1="318" y2="318" stroke="var(--rd-muted)" stroke-dasharray="12 4 3 4"></line>
+      <g data-k="ghost" {...attrs(S.ghost)}>
+        <path d="M448,232 H244 V98 M200,98 V208 H16" fill="none" stroke="var(--rd-ink)" stroke-width="1.2" stroke-dasharray="5 4"></path>
+        <text x="16" y="225" font-size="12" fill="var(--rd-ink)">as drawn</text>
+      </g>
+      <!-- the step into the flow -->
+      <g stroke="var(--rd-accent)">
+        <line data-k="exC" x2="230" {...attrs(S.exC)}></line>
+        <line data-k="exA" x1="218" {...attrs(S.exA)}></line>
+        <line data-k="stepL" x1="224" x2="224" stroke-width="2.2" {...attrs(S.stepL)}></line>
+      </g>
+      <!-- the pressure on the face and on the bore -->
+      <g data-k="load" {...attrs(S.load)}>
+        <path data-k="lowB" fill="none" stroke="var(--rd-blue)" stroke-width="4" {...attrs(S.lowB)}></path>
+        <g stroke="var(--rd-ink)" stroke-width="2">
+          <line data-k="fA" y1="128" y2="128" marker-end="url(#spt-ink)" {...attrs(S.fA)}></line>
+          <line data-k="fB" y1="156" y2="156" marker-end="url(#spt-ink)" {...attrs(S.fB)}></line>
+          <line data-k="fC" y1="184" y2="184" marker-end="url(#spt-ink)" {...attrs(S.fC)}></line>
+          <line data-k="bA" marker-end="url(#spt-ink)" {...attrs(S.bA)}></line>
+          <line data-k="bB" marker-end="url(#spt-ink)" {...attrs(S.bB)}></line>
+          <line data-k="bC" marker-end="url(#spt-ink)" {...attrs(S.bC)}></line>
+        </g>
+      </g>
+      <g data-k="labs" {...attrs(S.labs)}>
+        <g stroke="var(--rd-ink)" stroke-width="0.9">
+          <line x1="166" x2="184" y1="88" y2="88"></line>
+          <line data-k="ldF" x1="312" y1="150" y2="150" {...attrs(S.ldF)}></line>
+          <line data-k="ldB" x1="330" y1="211" {...attrs(S.ldB)}></line>
+        </g>
+        <circle cx="184" cy="88" r="2.5" fill="var(--rd-ink)"></circle>
+        <text class="halo" x="163" y="92" font-size="12" text-anchor="end" fill="var(--rd-ink)">stress-relief groove</text>
+        <text class="halo" x="66" y="146" font-size="13" font-weight="600" fill="var(--rd-ink)">centre segment</text>
+        <text class="halo" x="380" y="116" font-size="13" font-weight="600" fill="var(--rd-ink)">aft segment</text>
+        <text class="halo" x="222" y="113" font-size="12" text-anchor="middle" fill="var(--rd-ink)">slot</text>
+        <text class="halo" x="208" y="233" font-size="12" text-anchor="end" fill="var(--rd-ink)">step into the flow</text>
+        <text class="halo" x="316" y="154" font-size="12" fill="var(--rd-ink)">face: high pressure</text>
+        <text class="halo" x="334" y="215" font-size="12" fill="var(--rd-ink)">bore: lower pressure</text>
+        <text x="16" y="334" font-size="12" fill="var(--rd-muted)">motor axis</text>
+        <text x="16" y="355" font-size="13" fill="var(--rd-ink)">flow → pressure drop → grain movement → flow again</text>
+      </g>
+    </g>
+    <g data-k="rows" {...attrs(S.rows)}>
+      <text x="16" y="42" font-size="12" fill="var(--rd-muted)">schematic · radial movement in proportion to the SRMU analysis, exaggerated · dashed: as drawn</text>
+      <text x="540" y="64" font-size="12" fill="var(--rd-ink)">pressure drop on the slot face, each run</text>
+      <g data-k="row0" {...attrs(S.row0)}>
+        <text x="540" y="86" font-size="12" fill="var(--rd-muted)">1 as drawn</text>
+        <g><rect data-k="bar0" x="540" y="93" height="14" fill="var(--rd-hot)" {...attrs(S.bar0)}></rect></g>
+        <text data-k="val0" x="603" y="104.5" font-size="12" fill="var(--rd-ink)" {...attrs(S.val0)}>131 psi (0.90 MPa)</text>
+      </g>
+      <g data-k="row1" {...attrs(S.row1)}>
+        <text x="540" y="133" font-size="12" fill="var(--rd-muted)">2 after cure shrinkage and 1 g</text>
+        <g><rect data-k="bar1" x="540" y="140" height="14" fill="var(--rd-hot)" {...attrs(S.bar1)}></rect></g>
+        <text data-k="val1" x="601" y="151.5" font-size="12" fill="var(--rd-ink)" {...attrs(S.val1)}>126 psi (0.87 MPa)</text>
+      </g>
+      <g data-k="row2" {...attrs(S.row2)}>
+        <text x="540" y="180" font-size="12" fill="var(--rd-muted)">3 with the pressure of flow run 1</text>
+        <g><rect data-k="bar2" x="540" y="187" height="14" fill="var(--rd-hot)" {...attrs(S.bar2)}></rect></g>
+        <text data-k="val2" x="618" y="198.5" font-size="12" fill="var(--rd-ink)" {...attrs(S.val2)}>167 psi (1.15 MPa)</text>
+      </g>
+      <g data-k="row3" {...attrs(S.row3)}>
+        <text x="540" y="227" font-size="12" fill="var(--rd-muted)">4 with the pressure of flow run 3</text>
+        <g><rect data-k="bar3" x="540" y="234" height="14" fill="var(--rd-accent)" {...attrs(S.bar3)}></rect></g>
+        <text data-k="val3" x="710" y="245.5" font-size="12" fill="var(--rd-ink)" {...attrs(S.val3)}>385 psi (2.65 MPa)</text>
+      </g>
+      <g data-k="cmp" {...attrs(S.cmp)}>
+        <text x="540" y="292" font-size="12" fill="var(--rd-muted)">growth in the last two passes</text>
+        <text x="540" y="312" font-size="12" fill="var(--rd-ink)">step: 1.55 times, then 1.83 times</text>
+        <text x="540" y="330" font-size="12" fill="var(--rd-ink)">pressure drop: 1.33 times, then 2.31 times</text>
+      </g>
+    </g>
+    <g data-k="chart" {...attrs(S.chart)}>
+      <text x="552" y="64" font-size="12" fill="var(--rd-ink)">step, as a multiple of pass 0</text>
+      <line x1="584" x2="836" y1="276" y2="276" stroke="var(--rd-muted)"></line>
+      <text x="576" y="280" font-size="12" text-anchor="end" fill="var(--rd-muted)">1</text>
+      <line x1="584" x2="836" y1="228" y2="228" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="576" y="232" font-size="12" text-anchor="end" fill="var(--rd-muted)">1.5</text>
+      <line x1="584" x2="836" y1="180" y2="180" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="576" y="184" font-size="12" text-anchor="end" fill="var(--rd-muted)">2</text>
+      <line x1="584" x2="836" y1="132" y2="132" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="576" y="136" font-size="12" text-anchor="end" fill="var(--rd-muted)">2.5</text>
+      <line x1="584" x2="836" y1="84" y2="84" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="576" y="88" font-size="12" text-anchor="end" fill="var(--rd-muted)">3</text>
+      <line x1="584" x2="584" y1="276" y2="84" stroke="var(--rd-muted)"></line>
+      <line x1="584" x2="584" y1="276" y2="281" stroke="var(--rd-muted)"></line>
+      <text x="584" y="294" font-size="12" text-anchor="middle" fill="var(--rd-muted)">0</text>
+      <line x1="626" x2="626" y1="276" y2="281" stroke="var(--rd-muted)"></line>
+      <text x="626" y="294" font-size="12" text-anchor="middle" fill="var(--rd-muted)">1</text>
+      <line x1="668" x2="668" y1="276" y2="281" stroke="var(--rd-muted)"></line>
+      <text x="668" y="294" font-size="12" text-anchor="middle" fill="var(--rd-muted)">2</text>
+      <line x1="710" x2="710" y1="276" y2="281" stroke="var(--rd-muted)"></line>
+      <text x="710" y="294" font-size="12" text-anchor="middle" fill="var(--rd-muted)">3</text>
+      <line x1="752" x2="752" y1="276" y2="281" stroke="var(--rd-muted)"></line>
+      <text x="752" y="294" font-size="12" text-anchor="middle" fill="var(--rd-muted)">4</text>
+      <line x1="794" x2="794" y1="276" y2="281" stroke="var(--rd-muted)"></line>
+      <text x="794" y="294" font-size="12" text-anchor="middle" fill="var(--rd-muted)">5</text>
+      <line x1="836" x2="836" y1="276" y2="281" stroke="var(--rd-muted)"></line>
+      <text x="836" y="294" font-size="12" text-anchor="middle" fill="var(--rd-muted)">6</text>
+      <text x="710" y="312" font-size="12" text-anchor="middle" fill="var(--rd-ink)">pass (grain, then flow)</text>
+      <path data-k="lnA" fill="none" stroke="var(--rd-ok)" stroke-width="2.4" stroke-linejoin="round" {...attrs(S.lnA)}></path>
+      <path data-k="lnS" fill="none" stroke="var(--rd-accent)" stroke-width="2.4" stroke-linejoin="round" {...attrs(S.lnS)}></path>
+      <circle data-k="dA" r="4.5" fill="var(--rd-ok)" {...attrs(S.dA)}></circle>
+      <circle data-k="dS" r="4.5" fill="var(--rd-accent)" {...attrs(S.dS)}></circle>
+      <g data-k="nmA" {...attrs(S.nmA)}>
+        <text x="836" y="199" font-size="12" text-anchor="end" fill="var(--rd-ink)">ASRM: 2.17,</text>
+        <text x="836" y="214" font-size="12" text-anchor="end" fill="var(--rd-ink)">small changes</text>
+      </g>
+      <g data-k="nmS" {...attrs(S.nmS)}>
+        <text x="680" y="103.46" font-size="12" fill="var(--rd-ink)">SRMU: 2.84,</text>
+        <text x="680" y="118.46" font-size="12" fill="var(--rd-ink)">still growing</text>
+      </g>
+      <text x="536" y="340" font-size="12" fill="var(--rd-muted)">pass 0: SRMU cure and 1 g; ASRM more loads</text>
+    </g>
+    <!-- step 4, left: the check as a loop -->
+    <g data-k="box" {...attrs(S.box)}>
+      <text x="16" y="64" font-size="12" fill="var(--rd-ink)">the coupled check at a slot in fast gas</text>
+      <rect x="16" y="84" width="206" height="60" rx="6" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
+      <text x="119" y="109" font-size="13" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">flow run</text>
+      <text x="119" y="128" font-size="12" text-anchor="middle" fill="var(--rd-ink)">pressure on face and bore</text>
+      <rect x="290" y="84" width="206" height="60" rx="6" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
+      <text x="393" y="109" font-size="13" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">grain analysis</text>
+      <text x="393" y="128" font-size="12" text-anchor="middle" fill="var(--rd-ink)">all its loads: new shape</text>
+      <rect x="290" y="190" width="206" height="60" rx="6" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
+      <text x="393" y="215" font-size="13" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">compare the passes</text>
+      <text x="393" y="234" font-size="12" text-anchor="middle" fill="var(--rd-ink)">step and pressure drop</text>
+      <rect x="290" y="300" width="206" height="36" rx="6" fill="var(--rd-panel2)" stroke="var(--rd-ok)" stroke-width="1.6"></rect>
+      <text x="393" y="322.5" font-size="13" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">changes small: stop</text>
+      <rect x="16" y="290" width="206" height="60" rx="6" fill="var(--rd-panel2)" stroke="var(--rd-accent)" stroke-width="1.6"></rect>
+      <text x="119" y="315" font-size="13" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">change the design</text>
+      <text x="119" y="334" font-size="12" text-anchor="middle" fill="var(--rd-ink)">if they do not become small</text>
+      <g fill="none" stroke="var(--rd-ink)" stroke-width="1.6">
+        <line x1="222" x2="288" y1="114" y2="114" marker-end="url(#spt-ink)"></line>
+        <line x1="393" x2="393" y1="144" y2="188" marker-end="url(#spt-ink)"></line>
+        <path d="M290,220 H119 V146" marker-end="url(#spt-ink)"></path>
+      </g>
+      <line x1="393" x2="393" y1="250" y2="298" stroke="var(--rd-ok)" stroke-width="1.6" marker-end="url(#spt-ok)"></line>
+      <path d="M119,220 V288" fill="none" stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#spt-accent)"></path>
+      <text x="133" y="212" font-size="12" fill="var(--rd-ink)">changed: run again</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Data: NASA-CR-203932 (ERC, 1995), the aft slot of the Titan IV SRMU (August 1991) and the coupled analysis of the
+    ASRM aft slot (1993, Table 3). The report says that its absolute SRMU pressures may not be realistic, but that the
+    relative drops are correct. The SRMU step ratios come from the corner coordinates in its Figures 4 to 6. The
+    drawing is schematic: the step and its changes are in proportion to the analysis and are exaggerated. The axial
+    movements are not in proportion. The two analyses do not start from the same loads. Pass 0 of the SRMU line has cure
+    shrinkage and 1 g. Pass 0 of the ASRM line also has cool-down, flight acceleration and a simple pressure load.
+    Between the third and the fourth ASRM shape, the boundary conditions of the case also changed. At the last shape, the
+    ASRM step grew a little more than in the pass before. The drop still rose by about 2 psi (0.01 MPa). The SRMU
+    analysis does not show if its grain would stop. Chang et al., Journal of Spacecraft and Rockets 32(4), 1995,
+    reconstruct the failure of the first SRMU prequalification motor with a coupled analysis (abstract only).
+  </Fragment>
+</Explainer>

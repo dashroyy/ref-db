@@ -1,156 +1,186 @@
 ---
-// Interactive half-section of a generic case-bonded solid rocket motor.
-// Schematic only: proportions are chosen for legibility, not taken from any design.
+// Interactive section of a generic case-bonded solid rocket motor. Each part has its name on the drawing. Schematic
+// only: the proportions are for legibility. The outlines come from motorSection (src/lib/draw.ts).
+import DrawDefs from './DrawDefs.astro';
+import { motorSection, path as line, span, type Pt } from '../lib/draw';
 
-type Pt = [number, number];
-const CY = 170; // centreline
-const mirror = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [x, 2 * CY - y]);
-const poly = (pts: Pt[]) => pts.map((p) => p.join(',')).join(' ');
+const CY = 212, RO = 118, WALL = 8, xF = 180, xA = 630;
+const M = motorSection({ cy: CY, xF, xA, ro: RO, dome: 76, wall: WALL, rFwd: 30, rAft: 62, ins: [9, 7, 20], bore: [32, 41], xT: 764, rT: 21, xE: 902, rE: 82 });
+const { xN, xE, rE, rN, xT, xEnd } = M;
+const Y = (rad: number) => CY - rad; // the top half; the bottom half is its mirror image
+const path = (pts: Pt[]) => line(pts.map(([x, rad]) => [x, Y(rad)]));
+const rAt = M.nozzleR;
+const gas = [M.chamber, M.turnGas, M.nozzleGas].join(' '); // one path: no seams between the parts
 
-const housing: Pt[] = [[730, 126], [786, 126], [786, 134], [744, 134], [744, 151.8], [730, 140]];
-const insert: Pt[] = [[744, 134], [782, 134], [782, 148.9], [760, 158], [744, 151.8]];
-const exitCone: Pt[] = [[782, 148.9], [782, 134], [900, 86], [900, 100]];
+// gas paths: each one keeps its share of the local radius
+const flowR = (x: number) => (x < xEnd ? M.boreR(x) : x < xN ? M.boreR(xEnd) + ((rN - M.boreR(xEnd)) * (x - xEnd)) / (xN - xEnd) : rAt(Math.min(x, xE)));
+const flows = [0, 0.4, -0.4, 0.74, -0.74].map((s, i) =>
+  line(span([190, 250, 250, 340, 340][i], 950, 60).map((x): Pt => [x, CY - s * (x > xE ? rE + (x - xE) * 0.35 : flowR(x))]), false));
 
 const parts = [
-  { key: 'igniter', n: 1, name: 'Igniter', at: [140, 170],
+  { key: 'igniter', name: 'Igniter',
     desc: 'A small pyrotechnic charge (on larger motors, a miniature rocket motor in its own right) that fires hot gas and particles down the bore. It has to heat the whole exposed grain surface past ignition temperature and pressurise the chamber within tens of milliseconds, so burning becomes self-sustaining everywhere at once. Think of a barbecue lighter sized to light every coal simultaneously, not one corner.' },
-  { key: 'fwd', n: 2, name: 'Forward dome / closure', at: [122, 118],
+  { key: 'fwd', name: 'Forward dome / closure',
     desc: 'Closes the forward end of the pressure vessel and usually carries the igniter boss. A dome is far more efficient than a flat plate: a hemisphere carries pressure in pure membrane tension and needs only half the wall of the cylinder, while a flat plate has to resist the same pressure in bending.' },
-  { key: 'case', n: 3, name: 'Case (pressure shell)', at: [330, 83],
+  { key: 'case', name: 'Case (pressure shell)',
     desc: 'The structural pressure vessel. It carries chamber pressure (hoop stress dominates), plus thrust, flight and handling loads. Typical materials are ultra-high-strength steels (D6AC, maraging 18Ni, 15CDV6), titanium, or filament-wound carbon/aramid composite. Case mass is the largest inert-mass lever on motor performance.' },
-  { key: 'insul', n: 4, name: 'Insulation + liner', at: [470, 90],
+  { key: 'insul', name: 'Insulation + liner',
     desc: 'A rubbery thermal barrier (typically EPDM, NBR or silicone, often aramid- or silica-filled) that keeps ~3000 K combustion gas off the case: the case only keeps its strength if it stays near ambient temperature. The liner is the thin, tacky layer that bonds propellant to insulation. Insulation is thickest where hot gas reaches it earliest and longest: the aft dome and areas that burn out first.' },
-  { key: 'grain', n: 5, name: 'Propellant grain', at: [330, 120],
+  { key: 'grain', name: 'Propellant grain',
     desc: 'The propellant itself. Composite propellant is typically ammonium perchlorate (oxidiser) and aluminium powder (fuel) held in a cured HTPB rubber binder: fuel and oxidiser premixed into a solid, rubbery block. It burns only on exposed surfaces, receding perpendicular to the surface like a sugar cube dissolving layer by layer.' },
-  { key: 'bore', n: 6, name: 'Bore (combustion port)', at: [420, 170],
+  { key: 'bore', name: 'Bore (combustion port)',
     desc: 'The open channel through the grain. Its cross-section shape (circle, star, slots, fins) sets how the burning area changes as the surface regresses, and so the thrust–time curve. It is also the flow passage carrying gas to the nozzle; high port velocities cause erosive burning.' },
-  { key: 'aft', n: 7, name: 'Aft dome / closure', at: [697, 103],
+  { key: 'aft', name: 'Aft dome / closure',
     desc: 'Transfers nozzle loads into the case and holds the polar boss the nozzle bolts to. Gas accelerates as it turns into the nozzle, so this is the most thermally aggressive region of the chamber and the insulation here is thickest.' },
-  { key: 'throat', n: 8, name: 'Throat insert', at: [763, 141],
+  { key: 'throat', name: 'Throat insert',
     desc: 'The narrowest point of the nozzle. The flow is choked here (Mach 1), so throat area sets chamber pressure for a given burning area. Made from erosion-resistant graphite, carbon-carbon or refractory metal: any throat erosion during the burn enlarges the throat and lowers pressure and thrust.' },
-  { key: 'exit', n: 9, name: 'Exit cone', at: [850, 109],
+  { key: 'exit', name: 'Exit cone',
     desc: 'The divergent section, where gas expands and accelerates to supersonic speed, turning chamber pressure into exhaust velocity. Usually carbon- or silica-phenolic ablative over a structural shell: it chars and erodes slowly by design, absorbing heat as it goes.' },
-  { key: 'skirt', n: 10, name: 'Skirts', at: [150, 77],
+  { key: 'skirt', name: 'Skirts',
     desc: 'Cylindrical extensions of the case that attach the motor to the rest of the vehicle. They carry interface and flight loads past the domes, so the pressure-carrying domes are not also bending under vehicle loads.' },
+];
+
+/** The names on the drawing: where the text starts and where the leader ends (a point on the part). */
+const labels: { key: string; text: string; x: number; y: number; anchor?: 'end' | 'middle'; to?: Pt }[] = [
+  { key: 'skirt', text: 'Skirt', x: 134, y: 40, anchor: 'middle', to: [134, Y(RO + 5)] },
+  { key: 'case', text: 'Case', x: 262, y: 40, anchor: 'middle', to: [262, Y(RO - 4)] },
+  { key: 'insul', text: 'Insulation and liner', x: 426, y: 40, anchor: 'middle', to: [426, Y(RO - WALL - 3.5)] },
+  { key: 'aft', text: 'Aft dome', x: 604, y: 40, anchor: 'middle', to: [672, Y(94)] },
+  { key: 'throat', text: 'Throat insert', x: 742, y: 40, anchor: 'middle', to: [xT, Y(36)] },
+  { key: 'exit', text: 'Exit cone', x: 872, y: 40, anchor: 'middle', to: [866, Y(rAt(866) + 6)] },
+  { key: 'grain', text: 'Propellant grain', x: 350, y: Y(66), anchor: 'middle' },
+  { key: 'bore', text: 'Bore', x: 350, y: CY + 27, anchor: 'middle' },
+  { key: 'igniter', text: 'Igniter', x: 150, y: 394, anchor: 'middle', to: [138, CY + 8] },
+  { key: 'fwd', text: 'Forward dome', x: 14, y: 394, to: [126, CY + 84] },
 ];
 ---
 
 <figure class="viz cutaway" data-cutaway>
-  <p class="viz-title">Solid rocket motor: half-section (schematic, not to scale)</p>
-  <svg viewBox="0 0 960 340" role="img" aria-labelledby="cutaway-desc">
+  <p class="viz-title">Inside a solid rocket motor (section, not to scale)</p>
+  <svg viewBox="0 0 960 408" role="img" aria-labelledby="cutaway-desc">
     <desc id="cutaway-desc">
-      Longitudinal section of a solid rocket motor showing, from left to right, the igniter in the forward dome, the
-      cylindrical case lined with insulation, the propellant grain with a central bore, the aft dome, and the nozzle with
-      its throat insert and exit cone. Hot gas flows from the bore out through the nozzle.
+      Longitudinal section of a solid rocket motor. From left to right: the igniter in the forward dome, the cylindrical
+      case with insulation on its inside, the propellant grain with a bore along its centre, the aft dome, and the nozzle
+      with its throat insert and exit cone. A skirt continues the case at each end. Hot gas flows along the bore and out
+      through the nozzle. The thrust points forward.
     </desc>
     <defs>
       <linearGradient id="cw-plume" x1="0" x2="1">
-        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.75"></stop>
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.7"></stop>
         <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
       </linearGradient>
+      <linearGradient id="cw-gas" gradientUnits="userSpaceOnUse" x1="140" x2={xE} y1="0" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.3"></stop>
+        <stop offset="0.7" stop-color="var(--rd-hot)" stop-opacity="0.62"></stop>
+        <stop offset="0.82" stop-color="var(--rd-hot)" stop-opacity="0.95"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.7"></stop>
+      </linearGradient>
+      <linearGradient id="cw-round" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#000" stop-opacity="0.5"></stop>
+        <stop offset="0.35" stop-color="#000" stop-opacity="0.08"></stop>
+        <stop offset="0.65" stop-color="#000" stop-opacity="0.08"></stop>
+        <stop offset="1" stop-color="#000" stop-opacity="0.5"></stop>
+      </linearGradient>
     </defs>
-
-    <!-- thrust direction -->
-    <g class="cw-thrust" stroke="var(--rd-muted)" fill="var(--rd-muted)">
-      <line x1="120" y1="24" x2="40" y2="24" stroke-width="2"></line>
-      <path d="M32,24 L44,18 L44,30 Z" stroke="none"></path>
-      <text x="128" y="28" font-size="12" stroke="none">THRUST</text>
-    </g>
+    <DrawDefs id="cw" />
 
     <!-- plume -->
-    <path d="M900,100 L960,70 V270 L900,240 Z" fill="url(#cw-plume)"></path>
+    <path d={`M${xE},${Y(rE)} L960,${Y(rE + 26)} V${CY + rE + 26} L${xE},${CY + rE} Z`} fill="url(#cw-plume)"></path>
 
-    <!-- skirts -->
-    <g data-part="skirt" fill="var(--rd-steel)">
-      <rect x="96" y="72" width="96" height="8"></rect>
-      <rect x="96" y="260" width="96" height="8"></rect>
-      <rect x="636" y="72" width="80" height="8"></rect>
-      <rect x="636" y="260" width="80" height="8"></rect>
+    <!-- the inside of the chamber, behind the cut: the gas and the round surfaces -->
+    <path d={gas} fill="var(--rd-panel2)"></path>
+    <path d={gas} fill="url(#cw-gas)"></path>
+    <path d={M.nozzleGas} fill="url(#cw-round)" fill-opacity="0.6"></path>
+    <g data-part="bore">
+      <path d={M.boreBack} fill="var(--rd-propellant)" fill-opacity="0.35"></path>
+      <path d={M.boreBack} fill="url(#cw-round)"></path>
     </g>
 
-    <!-- insulation (case inner surface to cavity) -->
-    <path data-part="insul" fill="var(--rd-insul)"
-      d="M170,86 H660 A54,84 0 0 1 710.4,140 L730,140 V200 L710.4,200 A54,84 0 0 1 660,254 H170 A54,84 0 0 1 170,86 Z"></path>
-    <!-- gas cavity: opaque base so the insulation does not show through, then hot-gas tint -->
-    {['var(--rd-panel)', 'var(--rd-hot)'].map((fill, i) => (
-      <path fill={fill} fill-opacity={i ? 0.22 : 1}
-        d="M170,94 H660 A46,76 0 0 1 704,148 L730,148 L730,192 L704,192 A46,76 0 0 1 660,246 H170 A46,76 0 0 1 170,94 Z"></path>
+    <!-- the cut parts: the top half, and its mirror image -->
+    {[undefined, M.mirror].map((t) => (
+      <g transform={t} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+        <g data-part="skirt" fill="var(--rd-steel)">
+          <path d={path([[xF + 8, RO], [xF + 8, RO + 7], [92, RO + 7], [92, RO - 14], [100, RO - 14], [100, RO]])}></path>
+          <path d={path([[xA - 8, RO], [xA - 8, RO + 7], [720, RO + 7], [720, RO - 14], [712, RO - 14], [712, RO]])}></path>
+        </g>
+        <path data-part="insul" d={M.insulation} fill="var(--rd-insul)"></path>
+        <path data-part="insul" d={M.turn} fill="var(--rd-insul)"></path>
+        <g data-part="grain">
+          <path d={M.grain} fill="var(--rd-propellant)"></path>
+          <path d={M.grain} fill="url(#cw-cut)" stroke="none"></path>
+        </g>
+        <path data-part="fwd" d={M.fwdDome} fill="var(--rd-steel)"></path>
+        <path data-part="case" d={M.cylinder} fill="var(--rd-steel)"></path>
+        <path data-part="aft" d={M.aftDome} fill="var(--rd-steel)"></path>
+        <g data-part="aft" fill="var(--rd-steel)">
+          <path d={path([[xN - 10, M.rAft - 4], [xN - 10, 88], [xN + 8, 88], [xN + 8, 76], [xN, 76], [xN, M.rAft - 4]])}></path>
+          <path d={M.housing}></path>
+          <path d={path([[xN - 14, 79], [xN - 14, 84.5], [xN + 14, 84.5], [xN + 14, 79]])} fill="var(--rd-ink)" fill-opacity="0.8"></path>
+        </g>
+        <path data-part="throat" d={M.entrance} fill="var(--rd-insul)"></path>
+        <path data-part="throat" d={M.insert} fill="var(--rd-muted)"></path>
+        <g data-part="exit">
+          <path d={M.exitLiner} fill="var(--rd-insul)"></path>
+          <path d={M.exitShell} fill="var(--rd-steel)"></path>
+        </g>
+        <path data-part="fwd" d={path([[98, 28], [98, 50], [116, 50], [120, 40], [120, 28]])} fill="var(--rd-steel)"></path>
+      </g>
     ))}
-    <!-- propellant -->
-    <path data-part="grain" fill="var(--rd-propellant)"
-      d="M170,94 H636 V152 H150 V188 H636 V246 H170 A46,76 0 0 1 170,94 Z"></path>
-    <rect data-part="bore" x="150" y="152" width="486" height="36" fill="var(--rd-hot)" fill-opacity="0.35"></rect>
-
-    <!-- case: forward dome, cylinder, aft dome + boss -->
-    <path data-part="fwd" fill="var(--rd-steel)" d="M170,80 A60,90 0 0 0 170,260 L170,254 A54,84 0 0 1 170,86 Z"></path>
-    <g data-part="case" fill="var(--rd-steel)">
-      <rect x="170" y="80" width="490" height="6"></rect>
-      <rect x="170" y="254" width="490" height="6"></rect>
-    </g>
-    <path data-part="aft" fill="var(--rd-steel)"
-      d="M660,80 A60,90 0 0 1 712.3,126 L730,126 L730,140 L710.4,140 A54,84 0 0 0 660,86 Z
-         M660,260 A60,90 0 0 0 712.3,214 L730,214 L730,200 L710.4,200 A54,84 0 0 1 660,254 Z"></path>
-
-    <!-- nozzle -->
-    <g data-part="exit" fill="var(--rd-insul)" fill-opacity="0.85">
-      <polygon points={poly(exitCone)}></polygon>
-      <polygon points={poly(mirror(exitCone))}></polygon>
-    </g>
-    <g data-part="aft" fill="var(--rd-steel)">
-      <polygon points={poly(housing)}></polygon>
-      <polygon points={poly(mirror(housing))}></polygon>
-    </g>
-    <g data-part="throat" fill="var(--rd-ink)" fill-opacity="0.75">
-      <polygon points={poly(insert)}></polygon>
-      <polygon points={poly(mirror(insert))}></polygon>
-    </g>
 
     <!-- igniter -->
-    <g data-part="igniter">
-      <rect x="116" y="162" width="50" height="16" rx="3" fill="var(--rd-ok)"></rect>
-      <path d="M166,170 L196,162 M166,170 L200,170 M166,170 L196,178" stroke="var(--rd-ok)" stroke-width="2"></path>
+    <g data-part="igniter" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8">
+      <rect x="92" y={CY - 28} width="14" height="56" rx="2" fill="var(--rd-steel)"></rect>
+      <path d={`M106,${CY - 14} H146 A14,14 0 0 1 146,${CY + 14} H106 Z`} fill="var(--rd-warn)"></path>
+      {[118, 130, 142].map((x) => <circle cx={x} cy={CY} r="2.6" fill="var(--rd-panel)" stroke="none"></circle>)}
     </g>
 
-    <!-- gas flow -->
-    <line class="flow" x1="210" y1="170" x2="955" y2="170" stroke="var(--rd-hot)" stroke-width="2" stroke-dasharray="10 14"></line>
+    <!-- gas flow and thrust -->
+    <g fill="none" stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="1.6" stroke-dasharray="9 15" pointer-events="none">
+      {flows.map((d) => <path class="flow" d={d}></path>)}
+    </g>
+    <line x1="1.5" x2="958" y1={CY} y2={CY} stroke="var(--rd-muted)" stroke-width="0.7" stroke-dasharray="14 3 2 3" opacity="0.5"></line>
+    <path d={`M84,${CY - 5} H40 V${CY - 14} L12,${CY} L40,${CY + 14} V${CY + 5} H84 Z`} fill="var(--rd-accent)"></path>
+    <text x="12" y={CY - 24} font-size="13" fill="var(--rd-ink)">thrust</text>
 
-    <!-- markers -->
-    {parts.map((p) => (
-      <g class="cw-marker" data-part={p.key} tabindex="0" role="button" aria-label={`${p.n}. ${p.name}`}>
-        <circle cx={p.at[0]} cy={p.at[1]} r="10"></circle>
-        <text x={p.at[0]} y={p.at[1] + 4} text-anchor="middle" font-size="11">{p.n}</text>
+    <!-- names -->
+    {labels.map((l) => (
+      <g class="cw-label" data-part={l.key} tabindex="0" role="button" aria-label={parts.find((p) => p.key === l.key)!.name}>
+        {l.to && (
+          <Fragment>
+            <line x1={l.anchor === 'middle' ? l.x : l.x + 48} y1={l.y > CY ? l.y - 15 : l.y + 7} x2={l.to[0]} y2={l.to[1]}></line>
+            <circle cx={l.to[0]} cy={l.to[1]} r="2.8"></circle>
+          </Fragment>
+        )}
+        <text x={l.x} y={l.y} font-size="14" text-anchor={l.anchor}>{l.text}</text>
       </g>
     ))}
   </svg>
 
   <div class="cw-legend" role="list">
-    {parts.map((p) => (
-      <button type="button" role="listitem" data-part={p.key}>
-        <span class="n">{p.n}</span>{p.name}
-      </button>
-    ))}
+    {parts.map((p) => <button type="button" role="listitem" data-part={p.key}>{p.name}</button>)}
   </div>
   <div class="cw-desc" aria-live="polite">
-    <p class="cw-desc-title" data-title>Hover over or tap any part</p>
-    <p data-desc>Each numbered part is explained here. Tap again to unpin.</p>
+    <p class="cw-desc-title" data-title>Select a part</p>
+    <p data-desc>Point at a part or its name to read what it does. Click to keep the text.</p>
   </div>
-  <script type="application/json" data-parts set:html={JSON.stringify(Object.fromEntries(parts.map((p) => [p.key, { name: `${p.n}. ${p.name}`, desc: p.desc }])))}></script>
+  <script type="application/json" data-parts set:html={JSON.stringify(Object.fromEntries(parts.map((p) => [p.key, { name: p.name, desc: p.desc }])))}></script>
 </figure>
 
 <style>
   .cutaway [data-part] { transition: opacity 0.18s ease; cursor: pointer; }
   .cutaway.has-active svg [data-part]:not(.active) { opacity: 0.22; }
-  .cw-marker circle { fill: var(--rd-panel); stroke: var(--rd-accent); stroke-width: 2; }
-  .cw-marker text { fill: var(--rd-ink); font-weight: 600; pointer-events: none; }
-  .cw-marker.active circle { fill: var(--rd-accent); }
-  .cw-marker.active text { fill: var(--rd-panel); }
-  .cw-marker:focus-visible circle { stroke-width: 4; }
-  .cw-thrust text { font-family: var(--sl-font-mono); letter-spacing: 0.1em; }
+  .cw-label text { fill: var(--rd-ink); font-weight: 600; paint-order: stroke; stroke: var(--rd-panel); stroke-width: 4px; stroke-linejoin: round; }
+  .cw-label[data-part='grain'] text { stroke: none; fill: #1b120a; }
+  .cw-label line { stroke: var(--rd-ink); stroke-width: 1; stroke-opacity: 0.75; }
+  .cw-label circle { fill: var(--rd-ink); stroke: var(--rd-panel); stroke-width: 1; }
+  .cw-label.active text, .cw-label:hover text { fill: var(--rd-accent); }
+  .cw-label[data-part='grain'].active text, .cw-label[data-part='grain']:hover text { fill: #1b120a; text-decoration: underline; }
+  .cw-label:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 2px; }
   .flow { animation: cw-flow 1.2s linear infinite; }
   @keyframes cw-flow { to { stroke-dashoffset: -24; } }
 
   .cw-legend {
-    display: flex;
+    display: none;
     flex-wrap: wrap;
     gap: 0.4rem;
     margin-top: 0.75rem;
@@ -165,21 +195,13 @@ const parts = [
     background: var(--rd-panel2);
     border: 1px solid var(--rd-line);
     border-radius: 999px;
-    padding: 0.2rem 0.7rem 0.2rem 0.25rem;
+    padding: 0.25rem 0.75rem;
     cursor: pointer;
     margin: 0;
   }
   .cw-legend button.active { border-color: var(--rd-accent); color: var(--rd-accent); }
-  .cw-legend .n {
-    display: inline-grid;
-    place-items: center;
-    width: 1.4rem;
-    height: 1.4rem;
-    border-radius: 50%;
-    border: 1.5px solid var(--rd-accent);
-    font-family: var(--sl-font-mono);
-    font-size: 0.7rem;
-  }
+  /* on a narrow screen the names on the drawing are too small to read */
+  @media (max-width: 45rem) { .cw-legend { display: flex; } }
   .cw-desc {
     margin-top: 0.75rem !important;
     padding: 0.75rem 0.9rem;

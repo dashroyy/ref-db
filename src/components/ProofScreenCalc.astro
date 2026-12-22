@@ -75,11 +75,11 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
       </dl>
       <figure class="ps-fig">
         <svg viewBox="0 0 480 250" data-chart="k" role="img" aria-label="Stress intensity versus crack depth at proof and at MEOP"></svg>
-        <figcaption>K = Yσ√(πa) at proof and at MEOP. Where each line meets the toughness gives the screened and critical sizes.</figcaption>
+        <figcaption>K = Yσ√(πa) at proof and at MEOP. Where each curve meets the toughness gives the screened and critical sizes. When the screened size is the smaller one, the band between them is the crack growth that service can use.</figcaption>
       </figure>
       <figure class="ps-fig">
         <svg viewBox="0 0 480 220" data-chart="r" role="img" aria-label="Life bought versus proof factor"></svg>
-        <figcaption>Life bought by the proof screen versus proof factor. Shaded: proof stress above yield.</figcaption>
+        <figcaption>Cycles from the proof limit to failure: the life that the proof screen buys at each proof factor. Shaded: proof stress above yield.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -93,7 +93,6 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
 </div>
 
 <style is:global>
-  .pscalc .pv-sub { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); margin: 1rem 0 0.4rem !important; }
   .ps-fig { margin: 0.9rem 0 0 !important; }
   .ps-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .ps-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
@@ -241,29 +240,39 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
       chartR(lf);
     }
 
-    function axes(svg: SVGSVGElement, W: number, H: number, xMax: number, yMax: number, xl: string, yl: string, yLog = false, xMin = 0) {
-      const L = 50, R = 12, T = 12, B = 36;
+    // charts are drawn at the real width of their box, so that the text keeps its size
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(300, svg.clientWidth || 480)));
+    const text = (svg: SVGSVGElement, x: number, y: number, t: string, fill: string, anchor: 'start' | 'middle' | 'end' = 'start', a: Record<string, string | number> = {}) =>
+      svg.append(el('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor, 'font-size': 12, fill, class: 'halo', ...a }, t));
+
+    function axes(svg: SVGSVGElement, xMax: number, yMax: number, xl: string, yl: string, yLog = false, xMin = 0) {
+      const W = width(svg), H = W < 560 ? 270 : 310, L = 56, R = 18, T = 28, B = 42;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.replaceChildren();
       const X = (x: number) => L + ((x - xMin) / (xMax - xMin)) * (W - L - R);
       const lmin = 0, lmax = Math.max(1, Math.ceil(Math.log10(yMax)));
       const Y = yLog ? (y: number) => H - B - ((Math.log10(Math.max(y, 1)) - lmin) / (lmax - lmin)) * (H - T - B) : (y: number) => H - B - (y / yMax) * (H - T - B);
-      const nice = (m: number) => { const e = Math.pow(10, Math.floor(Math.log10(m))); return [1, 2, 2.5, 5, 10].map((k) => k * e).find((s) => m / s <= 6)!; };
+      const nice = (m: number) => { const e = Math.pow(10, Math.floor(Math.log10(m)) - 1); return [1, 2, 2.5, 5, 10, 20, 25, 50, 100].map((k) => k * e).find((s) => m / s <= 7)!; };
       const sx = nice(xMax - xMin);
       for (let x = Math.ceil(xMin / sx) * sx, _k = 0; (x <= xMax + 1e-9) && _k < 2000; x += sx, _k++) {
         svg.append(el('line', { x1: X(x), x2: X(x), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(x), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+x.toFixed(2))));
+        svg.append(el('text', { x: X(x), y: H - B + 17, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(+x.toFixed(3))));
       }
       if (yLog) for (let e = lmin, _k = 0; e <= lmax && _k < 2000; e++, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(10 ** e), y2: Y(10 ** e), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(10 ** e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, e >= 6 ? `${10 ** (e - 6)}M` : e >= 3 ? `${10 ** (e - 3)}k` : String(10 ** e)));
+        svg.append(el('text', { x: L - 7, y: Y(10 ** e) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, e >= 6 ? `${10 ** (e - 6)}M` : e >= 3 ? `${10 ** (e - 3)}k` : String(10 ** e)));
       }
       else { const sy = nice(yMax); for (let y = 0, _k = 0; (y <= yMax + 1e-9) && _k < 2000; y += sy, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(y), y2: Y(y), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(y) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+y.toFixed(1))));
+        svg.append(el('text', { x: L - 7, y: Y(y) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(+y.toFixed(1))));
       } }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, xl));
-      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, yl));
-      return { X, Y, T, B, H, L, R };
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, xl));
+      svg.append(el('text', { x: 14, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 14 ${(T + H - B) / 2})` }, yl));
+      // curves are cut at the edge of the plot
+      const id = `ps-clip-${Math.random().toString(36).slice(2)}`, cp = el('clipPath', { id });
+      cp.append(el('rect', { x: L, y: T, width: W - L - R, height: H - T - B }));
+      svg.append(cp);
+      return { X, Y, T, B, H, L, R, W, clip: `url(#${id})` };
     }
 
     // hasR false: no proof factor entered, so only the MEOP curve and the critical flaw are drawn.
@@ -271,47 +280,84 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
       const svg = root.querySelector<SVGSVGElement>('[data-chart="k"]')!;
       const xMax = Math.max(s.aCrit, hasR ? s.aScreen : 0, i.wall, i.ndtDepth) * 1.25;
       const kMax = Math.max(i.kProof, i.kService) * 1.35;
-      const A = axes(svg, 480, 250, xMax, kMax, 'crack depth a, mm', 'K, MPa√m');
-      const line = (sig: number) => Array.from({ length: 81 }, (_, k) => (k / 80) * xMax).map((a, k) => `${k ? 'L' : 'M'}${A.X(a).toFixed(1)},${A.Y(Math.min(stressIntensity(sig, a, i.Y), kMax)).toFixed(1)}`).join('');
+      const A = axes(svg, xMax, kMax, 'crack depth a, mm', 'K, MPa√m'), yB = A.H - A.B;
+      // closer steps near zero, where the root curve is steep
+      const line = (sig: number) => Array.from({ length: 81 }, (_, k) => xMax * (k / 80) ** 2).map((a, k) => `${k ? 'L' : 'M'}${A.X(a).toFixed(1)},${A.Y(stressIntensity(sig, a, i.Y)).toFixed(1)}`).join('');
+      const same = Math.abs(i.kService - i.kProof) <= 0.01;
       if (hasR) {
-        svg.append(el('rect', { x: A.X(Math.min(s.aScreen, s.aCrit)), y: A.T, width: Math.abs(A.X(s.aCrit) - A.X(s.aScreen)), height: A.H - A.B - A.T, fill: s.screenWorks ? 'var(--rd-ok)' : 'var(--rd-accent)', 'fill-opacity': 0.12 }));
-        svg.append(el('line', { x1: A.L, x2: 480 - A.R, y1: A.Y(i.kProof), y2: A.Y(i.kProof), stroke: 'var(--rd-blue)', 'stroke-dasharray': '6 4' }));
+        const xa = A.X(Math.min(s.aScreen, s.aCrit)), xb = A.X(Math.max(s.aScreen, s.aCrit)), col = s.screenWorks ? 'var(--rd-ok)' : 'var(--rd-accent)';
+        svg.append(el('rect', { x: xa, y: A.T, width: xb - xa, height: yB - A.T, fill: col, 'fill-opacity': 0.14 }));
+        if (xb - xa > 30) (s.screenWorks ? ['room', 'to grow'] : ['survives proof,', 'fails at MEOP']).forEach((t, k) => text(svg, (xa + xb) / 2, yB - 24 + k * 15, t, col, 'middle'));
       }
-      if (!hasR || Math.abs(i.kService - i.kProof) > 0.01)
-        svg.append(el('line', { x1: A.L, x2: 480 - A.R, y1: A.Y(i.kService), y2: A.Y(i.kService), stroke: 'var(--rd-accent)', 'stroke-dasharray': '6 4' }));
-      if (hasR) svg.append(el('path', { d: line(s.sigmaProof), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.5 }));
-      svg.append(el('path', { d: line(i.sigmaOp), fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 2.5 }));
-      svg.append(el('line', { x1: A.X(i.wall), x2: A.X(i.wall), y1: A.T, y2: A.H - A.B, stroke: 'var(--rd-steel)', 'stroke-width': 2 }));
-      svg.append(el('text', { x: A.X(i.wall) - 4, y: A.T + 12, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-steel)' }, 'wall'));
+      const kLine = (k: number, col: string, lab: string, up: boolean) => {
+        svg.append(el('line', { x1: A.L, x2: A.W - A.R, y1: A.Y(k), y2: A.Y(k), stroke: col, 'stroke-dasharray': '6 4', 'stroke-width': 1.3 }));
+        text(svg, A.L + 7, A.Y(k) + (up ? -6 : 15), lab, col);
+      };
+      if (same) kLine(i.kService, 'var(--rd-ink)', 'toughness', true);
+      else {
+        if (hasR) kLine(i.kProof, 'var(--rd-blue)', A.W < 560 ? 'K_IC proof' : 'toughness at proof', i.kProof > i.kService);
+        kLine(i.kService, 'var(--rd-accent)', A.W < 560 ? 'K_IC service' : 'toughness in service', !hasR || i.kService > i.kProof);
+      }
+      // the wall and the NDT limit, named above the plot on the outer side of each line
+      const wallRight = !(i.ndtDepth > i.wall);
+      svg.append(el('line', { x1: A.X(i.wall), x2: A.X(i.wall), y1: A.T - 14, y2: yB, stroke: 'var(--rd-steel)', 'stroke-width': 2 }));
+      text(svg, A.X(i.wall) + (wallRight ? 6 : -6), A.T - 8, 'wall', 'var(--rd-ink)', wallRight ? 'start' : 'end');
       if (i.ndtDepth > 0) {
-        svg.append(el('line', { x1: A.X(i.ndtDepth), x2: A.X(i.ndtDepth), y1: A.T, y2: A.H - A.B, stroke: 'var(--rd-muted)', 'stroke-dasharray': '3 3' }));
-        svg.append(el('text', { x: A.X(i.ndtDepth) + 4, y: A.T + 26, 'font-size': 10, fill: 'var(--rd-muted)' }, 'NDT'));
+        svg.append(el('line', { x1: A.X(i.ndtDepth), x2: A.X(i.ndtDepth), y1: A.T - 14, y2: yB, stroke: 'var(--rd-muted)', 'stroke-width': 1.3, 'stroke-dasharray': '3 3' }));
+        const left = wallRight && A.X(i.ndtDepth) - A.L > 70;
+        text(svg, A.X(i.ndtDepth) + (left ? -6 : 6), A.T - 8, 'NDT finds', 'var(--rd-muted)', left ? 'end' : 'start');
       }
+      if (hasR) svg.append(el('path', { d: line(s.sigmaProof), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.5, 'clip-path': A.clip }));
+      svg.append(el('path', { d: line(i.sigmaOp), fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 2.5, 'clip-path': A.clip }));
+      const aL = 0.3 * Math.min(s.aCrit, hasR ? s.aScreen : s.aCrit);
+      if (hasR) text(svg, Math.max(A.X(aL) - 6, A.L + 62), A.Y(stressIntensity(s.sigmaProof, aL, i.Y)) - 6, 'at proof', 'var(--rd-blue)', 'end', { 'font-weight': 600 });
+      text(svg, A.X(aL) + 8, A.Y(stressIntensity(i.sigmaOp, aL, i.Y)) + 16, 'at MEOP', 'var(--rd-accent)', 'start', { 'font-weight': 600 });
       const marks: [number, number, string][] = [[s.aCrit, i.kService, 'var(--rd-accent)']];
       if (hasR) marks.unshift([s.aScreen, i.kProof, 'var(--rd-blue)']);
-      for (const [a, k, c] of marks)
+      marks.forEach(([a, k, c], q) => {
+        const proof = hasR && q === 0;
         svg.append(el('circle', { cx: A.X(a), cy: A.Y(k), r: 5, fill: 'var(--rd-panel)', stroke: c, 'stroke-width': 2.5 }));
-      if (hasR) svg.append(el('text', { x: A.L + 6, y: A.H - A.B - 24, 'font-size': 10, fill: 'var(--rd-blue)' }, 'at proof'));
-      svg.append(el('text', { x: A.L + 6, y: A.H - A.B - 10, 'font-size': 10, fill: 'var(--rd-accent)' }, 'at MEOP'));
+        text(svg, A.X(a) + (proof ? -8 : 9), A.Y(k) + (proof ? -9 : 18), `${f(a, 2)} mm`, c, proof ? 'end' : 'start', { 'font-weight': 600 });
+      });
     }
 
     function chartR(lf: number | null) {
       const svg = root.querySelector<SVGSVGElement>('[data-chart="r"]')!;
-      const Rs = Array.from({ length: 51 }, (_, k) => 1.0 + k * 0.01);
-      const lives = Rs.map((R) => { const s = proofScreen({ ...inputs(R), ndtDepth: 0 }); return s.cyclesFromProof; });
-      const yMax = Math.max(10, ...lives.filter(Number.isFinite));
-      const A = axes(svg, 480, 220, 1.5, yMax, 'proof factor', 'cycles', true, 1.0);
-      const ys = num('ys'), sOp = num('s');
-      const rYield = ys / sOp;
-      if (rYield < 1.5) svg.append(el('rect', { x: A.X(Math.max(1, rYield)), y: A.T, width: 480 - A.R - A.X(Math.max(1, rYield)), height: A.H - A.B - A.T, fill: 'var(--rd-accent)', 'fill-opacity': 0.12 }));
-      svg.append(el('path', { d: Rs.map((R, k) => `${k ? 'L' : 'M'}${A.X(R).toFixed(1)},${A.Y(Math.max(1, lives[k])).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-ok)', 'stroke-width': 2.5 }));
+      // close steps: the curve is steep on the log scale where it starts
+      const Rs = Array.from({ length: 251 }, (_, k) => 1 + k * 0.002);
+      const life = (R: number) => proofScreen({ ...inputs(R), ndtDepth: 0 }).cyclesFromProof;
+      const all = Rs.map((R): [number, number] => [R, life(R)]);
+      const pts = all.filter(([, n], k) => Number.isFinite(n) && (n >= 1 || all[k + 1]?.[1] >= 1)); // the curve starts at one cycle
+      const A = axes(svg, 1.5, Math.max(10, ...pts.map((p) => p[1])), 'proof factor', 'cycles to failure', true, 1.0), yB = A.H - A.B;
+      const rYield = num('ys') / num('s'), R0 = readFactor(field('R').value), own = R0 !== null && R0 >= 1 && R0 <= 1.5;
+      if (rYield < 1.5) {
+        const xy = A.X(Math.max(1, rYield));
+        svg.append(el('rect', { x: xy, y: A.T, width: A.W - A.R - xy, height: yB - A.T, fill: 'var(--rd-accent)', 'fill-opacity': 0.12 }));
+        const above = !own || A.X(R0!) + 62 < A.W - A.R - 180; // the names above the plot must not meet
+        text(svg, A.W - A.R - 4, above ? A.T - 9 : yB - 9, 'proof stress above yield', 'var(--rd-accent)', 'end');
+      }
+      svg.append(el('path', { d: pts.map(([R, n], k) => `${k ? 'L' : 'M'}${A.X(R).toFixed(1)},${A.Y(n).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-ok)', 'stroke-width': 2.5 }));
       if (lf !== null) {
         const req = num('n') * lf;
-        svg.append(el('line', { x1: A.L, x2: 480 - A.R, y1: A.Y(req), y2: A.Y(req), stroke: 'var(--rd-ink)', 'stroke-dasharray': '6 4' }));
-        svg.append(el('text', { x: A.L + 6, y: A.Y(req) - 5, 'font-size': 10, fill: 'var(--rd-ink)' }, `required ${req}`));
+        svg.append(el('line', { x1: A.L, x2: A.W - A.R, y1: A.Y(req), y2: A.Y(req), stroke: 'var(--rd-ink)', 'stroke-dasharray': '6 4' }));
+        text(svg, A.W - A.R - 6, A.Y(req) - 6, `required ${req}`, 'var(--rd-ink)', 'end');
       }
-      const R0 = readFactor(field('R').value);
-      if (R0 !== null && R0 <= 1.5) svg.append(el('line', { x1: A.X(R0), x2: A.X(R0), y1: A.T, y2: A.H - A.B, stroke: 'var(--rd-blue)', 'stroke-width': 1.5 }));
+      if (own) {
+        const x0 = A.X(R0!), n0 = life(R0!);
+        svg.append(el('line', { x1: x0, x2: x0, y1: A.T, y2: yB, stroke: 'var(--rd-blue)', 'stroke-width': 1.5 }));
+        text(svg, Math.max(x0, A.L + 58), A.T - 9, `your factor ${f(R0!, 2)}`, 'var(--rd-blue)', 'middle');
+        if (n0 >= 1 && Number.isFinite(n0)) {
+          const right = x0 < A.W - A.R - 110;
+          svg.append(el('circle', { cx: x0, cy: A.Y(n0), r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-blue)', 'stroke-width': 2.5 }));
+          text(svg, x0 + (right ? 10 : -10), A.Y(n0) + 19, `${cyc(n0)} cycles`, 'var(--rd-ink)', right ? 'start' : 'end', { 'font-weight': 600 });
+        }
+      }
+    }
+
+    if ('ResizeObserver' in window) {
+      const box = root.querySelector('[data-chart="k"]')!;
+      let w = Math.round(box.getBoundingClientRect().width);
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (nw > 0 && Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(box);
     }
 
     field('m').addEventListener('change', applyMat);

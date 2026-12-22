@@ -1,83 +1,136 @@
 ---
-// The flow along the port. Top: the pressure in the port falls from the head end to the nozzle end. Middle: a section
-// through a motor with a tubular port. The gas speeds up toward the nozzle (arrows), because each length of the grain
-// adds its own gas; the fast gas at the nozzle end raises the burn rate there (erosive burning, the highlighted wall),
-// so later the port is wider at that end (dashed). The pressure drop pushes the grain toward the nozzle. Schematic.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)';
-const x0 = 54, x1 = 352, y0 = 156, Rg = 54, Rc = 58, rp = 14; // grain ends, axis, grain and case half-heights, port
-const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
-// the pressure sketch: a drop that grows faster toward the nozzle end
-const drop = (u: number) => 0.4 * u * u + 0.6 * u ** 4;
-const curve = Array.from({ length: 41 }, (_, k) => k / 40).map((u) => `${(x0 + u * (x1 - x0)).toFixed(1)},${(24 + 34 * drop(u)).toFixed(1)}`).join(' ');
-// the port later: wider at the nozzle end
-const later = (s: number) => [x0 + 2, x1].map((x, k) => `${x},${(y0 + s * (k ? 42 : 24)).toFixed(1)}`).join(' L');
-const arrows = [[66, 10], [122, 16], [180, 23], [240, 31], [300, 40]];
-const inflow = [100, 200, 300];
-const caseTop = `M${x0},${y0 - Rc} L${x1},${y0 - Rc} Q${x1 + 22},${y0 - Rc} ${x1 + 26},${y0 - 16} L392,${y0 - 9} L434,${y0 - 24}`;
-const caseBot = `M${x0},${y0 + Rc} L${x1},${y0 + Rc} Q${x1 + 22},${y0 + Rc} ${x1 + 26},${y0 + 16} L392,${y0 + 9} L434,${y0 + 24}`;
-const head = `M${x0},${y0 - Rc} A26 ${Rc} 0 0 0 ${x0},${y0 + Rc}`;
+// The flow along the port at ignition, for the long tube of the worked example on the Erosive burning page (150 mm OD,
+// 80 mm port, 1,800 mm long, 58 mm throat). Top: the static pressure along the port. Below: the motor in section on the
+// same stations. All values come from portFlow() and gradientLoad() in src/lib/erosive.ts.
+import DrawDefs from './DrawDefs.astro';
+import { portFlow, gradientLoad, MUKUNDA_PAUL } from '../lib/erosive';
+import { motorSection, path, span, type Pt } from '../lib/draw';
+
+const L = 1800, D = 80, OD = 150, DT = 58, A = (Math.PI * D * D) / 4;
+const prop = { rhoP: 1770, a: 4.05, n: 0.35, cStar: 1540 };
+const flow = portFlow({
+  cells: Array.from({ length: 96 }, () => ({ A, P: Math.PI * D, dh: D })), length: L, prop,
+  gas: { gamma: 1.2, cStar: 1540, mu: 8.5e-5 }, law: MUKUNDA_PAUL, At: (Math.PI * DT * DT) / 4,
+});
+const uniform = 2.663; // MPa, the uniform-pressure model at ignition (step 3 of the example)
+const load = gradientLoad(flow, { caseArea: (Math.PI * OD * OD) / 4, portArea: A, length: L, rhoP: prop.rhoP, od: OD })!;
+const pts = [{ x: 0, p: flow.pHead, M: 0, eta: 1 }, ...flow.points];
+const etaEnd = pts[pts.length - 1].eta, x53 = pts.find((q) => q.eta > 1)!.x;
+
+// the motor: the length is compressed, and the radii are to one scale (80 px = 75 mm)
+const CY = 278, RO = 92, xF = 132, xA = 588, k = 80 / 75;
+const M = motorSection({ cy: CY, xF, xA, ro: RO, wall: 6, dome: 56, rFwd: 22, rAft: 50, ins: [7, 6, 16], bore: [40 * k, 40 * k], xT: 690, rT: 29 * k, xE: 822, rE: 62 });
+const g0 = xF - 0.26 * RO, xEnd = M.xEnd, X = (x: number) => g0 + ((xEnd - g0) * x) / L;
+const rb = 40 * k, up = (p: Pt[]) => path(p.map(([x, r]): Pt => [x, CY - r]));
+// the nozzle wall: the throat is wide here, so the shell follows the contour from the flange to the exit
+const nIn = (x: number) => Math.max(53 - (7 * (x - M.xN)) / 100, M.nozzleR(x) + 9);
+const wall = (a: number, b: number, lo: (x: number) => number, hi: (x: number) => number) => {
+  const xs = span(a, b, 40);
+  return up([...xs.map((x): Pt => [x, lo(x)]), ...xs.reverse().map((x): Pt => [x, hi(x)])]);
+};
+const [xa, xb] = [M.xT - 24, M.xT + 24];
+const entrance = wall(M.xN, xa, M.nozzleR, nIn), insert = wall(xa, xb, M.nozzleR, nIn), exitLiner = wall(xb, M.xE, M.nozzleR, nIn);
+const shell = wall(M.xN, M.xE, nIn, (x) => nIn(x) + 6);
+// the extra burn rate as a band on the wall of the port
+const fast = pts.filter((q) => q.x >= x53 - 20), band = up([...fast.map((q): Pt => [X(q.x), rb]), ...fast.slice().reverse().map((q): Pt => [X(q.x), rb + (13 * (q.eta - 1)) / (etaEnd - 1)])]);
+const later = up([[X(0), 57 * k], [xEnd, 68 * k]]).replace(' Z', '');
+const arrows = [120, 370, 620, 870, 1120, 1370].map((x) => ({ x: X(x), l: 230 * pts.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)).M }));
+
+// the chart
+const c0 = 38, c1 = 142, p0 = 2.6, p1 = 3.3, Yp = (p: number) => c1 - ((c1 - c0) * (p - p0)) / (p1 - p0);
+const curve = pts.map((q) => `${X(q.x).toFixed(1)},${Yp(q.p).toFixed(1)}`).join(' ');
+const ink = 'var(--rd-ink)', onGrain = 'fill: #1b120a', pAft = flow.pAft;
 ---
 
 <figure class="viz pfl">
-  <p class="viz-title">Along the port</p>
-  <svg viewBox="0 0 440 256" role="img" aria-labelledby="pfl-desc" style="max-width: 640px; margin: 0 auto;">
+  <p class="viz-title">Along the port at ignition: a long grain</p>
+  <svg viewBox="0 0 860 436" role="img" aria-labelledby="pfl-desc">
     <desc id="pfl-desc">
-      Top: a small plot of the pressure in the port. It is highest at the head end and falls toward the nozzle, faster
-      near the nozzle end. Below it, a section through a motor with a tubular port. Arrows along the axis of the port get
-      longer toward the nozzle: the gas speeds up, because each length of the grain adds its own gas. Short arrows show
-      gas leaving the burning surface into the port. Near the nozzle end the wall of the port is highlighted: there the
-      fast gas raises the burn rate, which is erosive burning. A dashed line shows the port later in the burn, wider at
-      the nozzle end. An arrow in the propellant shows that the pressure drop pushes the grain toward the nozzle.
+      Top: a chart of the pressure along the port of a long tubular grain at ignition. It is 3.20 MPa at the head end and
+      falls to 2.83 MPa at the nozzle end, faster near the nozzle end. The uniform model gives 2.66 MPa everywhere.
+      Below it, a section of the motor at the same stations. Arrows on the axis get longer toward the nozzle: the gas
+      speeds up, because each length of the grain adds its own gas. From 53% of the length a band on the wall of the port
+      gets thicker toward the nozzle. There the fast gas raises the burn rate, by 33% at the nozzle end. A dashed line
+      shows the port later in the burn, wider at the nozzle end. An arrow in the propellant shows that the pressure drop
+      pushes the grain toward the nozzle with 4.7 kN.
     </desc>
     <defs>
-      <marker id="pfl-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={blue}></path></marker>
-      <marker id="pfl-b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={ink}></path></marker>
-      <marker id="pfl-c" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={muted}></path></marker>
+      <linearGradient id="pfl-gas" gradientUnits="userSpaceOnUse" x1="100" x2="820" y1="0" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.16"></stop>
+        <stop offset="0.7" stop-color="var(--rd-hot)" stop-opacity="0.36"></stop>
+        <stop offset="0.85" stop-color="var(--rd-hot)" stop-opacity="0.8"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.45"></stop>
+      </linearGradient>
+      <linearGradient id="pfl-plume" x1="0" x2="1">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.45"></stop><stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </linearGradient>
     </defs>
-    <!-- the pressure in the port -->
-    <line x1={x0} y1="18" x2={x0} y2="64" stroke={muted}></line>
-    <line x1={x0} y1="64" x2={x1} y2="64" stroke={muted}></line>
-    <polyline points={curve} fill="none" stroke={hot} stroke-width="2.4"></polyline>
-    <text x={x0 + 6} y="14" font-size="11" fill={ink}>pressure in the port</text>
-    <text x="362" y="30" font-size="11" fill={muted}>it falls</text>
-    <text x="362" y="45" font-size="11" fill={muted}>toward the</text>
-    <text x="362" y="60" font-size="11" fill={muted}>nozzle</text>
+    <DrawDefs id="pfl" />
+    <clipPath id="pfl-clip"><path d={M.grain}></path></clipPath>
+
+    <!-- the pressure along the port -->
+    <g stroke="var(--rd-line)" stroke-width="0.8">
+      {[2.6, 2.8, 3, 3.2].map((p) => <line x1={X(0)} x2={xEnd} y1={Yp(p)} y2={Yp(p)}></line>)}
+    </g>
+    <g font-size="12" fill="var(--rd-muted)" text-anchor="end">
+      {[2.6, 2.8, 3, 3.2].map((p) => <text x={X(0) - 7} y={Yp(p) + 4}>{p.toFixed(1)}</text>)}
+    </g>
+    <text x={X(0) - 27} y="20" font-size="13" fill={ink}>Pressure in the port, MPa</text>
+    <line x1={X(0)} x2={xEnd} y1={Yp(uniform)} y2={Yp(uniform)} stroke="var(--rd-muted)" stroke-width="1.6" stroke-dasharray="6 4"></line>
+    <polyline points={curve} fill="none" stroke="var(--rd-blue)" stroke-width="2.8" stroke-linejoin="round"></polyline>
+    <circle cx={X(0)} cy={Yp(flow.pHead)} r="3.6" fill="var(--rd-blue)"></circle>
+    <circle cx={xEnd} cy={Yp(pAft)} r="3.6" fill="var(--rd-blue)"></circle>
+    <text x={X(0) + 8} y={Yp(flow.pHead) - 8} font-size="13" fill={ink}>{flow.pHead.toFixed(2)} at the head end</text>
+    <text x={xEnd + 10} y={Yp(pAft) + 4} font-size="13" fill={ink}>{pAft.toFixed(2)} at the nozzle end</text>
+    <text x={xEnd + 10} y={Yp(uniform) + 7} font-size="13" fill="var(--rd-muted)">{uniform.toFixed(2)}, uniform model</text>
+    {[X(0), xEnd].map((x) => <line x1={x} x2={x} y1={c1 + 4} y2={CY - RO - 4} stroke="var(--rd-muted)" stroke-width="0.8" stroke-dasharray="2 4"></line>)}
+
     <!-- the motor -->
-    <rect x={x0} y={y0 - Rg} width={x1 - x0} height={Rg - rp} fill="var(--rd-propellant)" fill-opacity="0.35"></rect>
-    <rect x={x0} y={y0 + rp} width={x1 - x0} height={Rg - rp} fill="var(--rd-propellant)" fill-opacity="0.35"></rect>
-    <path d={head} fill="none" stroke={ink} stroke-width="2.4"></path>
-    <path d={caseTop} fill="none" stroke={ink} stroke-width="2.4"></path>
-    <path d={caseBot} fill="none" stroke={ink} stroke-width="2.4"></path>
-    <path d={`M${later(-1)}`} fill="none" stroke={ink} stroke-width="1.3" stroke-dasharray="5 3"></path>
-    <path d={`M${later(1)}`} fill="none" stroke={ink} stroke-width="1.3" stroke-dasharray="5 3"></path>
-    <line x1="232" y1={y0 - rp} x2={x1} y2={y0 - rp} stroke={hot} stroke-width="3.2"></line>
-    <line x1="232" y1={y0 + rp} x2={x1} y2={y0 + rp} stroke={hot} stroke-width="3.2"></line>
-    {arrows.map(([x, l]) => <line x1={x} y1={y0} x2={x + l} y2={y0} stroke={blue} stroke-width="2" marker-end="url(#pfl-a)"></line>)}
-    {inflow.map((x) => (
-      <>
-        <line x1={x - 5} y1={y0 - rp + 1} x2={x + 2} y2={y0 - rp + 8} stroke={muted} stroke-width="1.4" marker-end="url(#pfl-c)"></line>
-        <line x1={x - 5} y1={y0 + rp - 1} x2={x + 2} y2={y0 + rp - 8} stroke={muted} stroke-width="1.4" marker-end="url(#pfl-c)"></line>
-      </>
+    <path d={`M822,${CY - 62} L860,${CY - 74} V${CY + 74} L822,${CY + 62} Z`} fill="url(#pfl-plume)"></path>
+    <path d={[M.chamber, M.turnGas, M.nozzleGas].join(' ')} fill="url(#pfl-gas)"></path>
+    {[undefined, M.mirror].map((t) => (
+      <g transform={t} stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+        <path d={M.insulation} fill="var(--rd-insul)"></path>
+        <path d={M.turn} fill="var(--rd-insul)"></path>
+        <path d={M.grain} fill="var(--rd-propellant)"></path>
+        <path d={band} fill="var(--rd-accent)" stroke="none" clip-path="url(#pfl-clip)"></path>
+        {[M.fwdDome, M.cylinder, M.aftDome, shell].map((d) => <Fragment><path d={d} fill="var(--rd-steel)"></path><path d={d} fill="url(#pfl-cut)" stroke="none"></path></Fragment>)}
+        <path d={entrance} fill="var(--rd-insul)"></path>
+        <path d={insert} fill="var(--rd-muted)"></path>
+        <path d={exitLiner} fill="var(--rd-insul)"></path>
+        {t && <path d={later} fill="none" stroke="#1b120a" stroke-opacity="0.9" stroke-width="1.8" stroke-dasharray="7 5"></path>}
+      </g>
     ))}
-    <line x1="246" y1={y0 + 44} x2="300" y2={y0 + 44} stroke={ink} stroke-width="2.4" marker-end="url(#pfl-b)"></line>
-    <text x="238" y={y0 + 48} text-anchor="end" font-size="11" fill={ink} {...halo}>the gas pushes the grain aft</text>
-    <text x="412" y={y0 - 32} text-anchor="middle" font-size="10" fill={muted}>throat</text>
-    <line x1="404" y1={y0 - 29} x2="394" y2={y0 - 12} stroke={muted}></line>
-    <!-- erosive burning -->
-    <text x="292" y="77" text-anchor="middle" font-size="11" fill={hot}>erosive burning: the fast gas</text>
-    <text x="292" y="92" text-anchor="middle" font-size="11" fill={hot}>raises the burn rate here</text>
-    <line x1="300" y1="96" x2="300" y2={y0 - rp - 2} stroke={hot} stroke-width="1.2"></line>
-    <!-- the ends and the dashed port -->
-    <text x="8" y="233" font-size="11" fill={ink}>head end: gas at rest,</text>
-    <text x="8" y="248" font-size="11" fill={ink}>the highest pressure</text>
-    <text x="248" y="233" text-anchor="middle" font-size="11" fill={muted}>dashed: the port later,</text>
-    <text x="248" y="248" text-anchor="middle" font-size="11" fill={muted}>wider at the nozzle end</text>
-    <text x="434" y="233" text-anchor="end" font-size="11" fill={blue}>nozzle end:</text>
-    <text x="434" y="248" text-anchor="end" font-size="11" fill={blue}>fastest gas</text>
+    <path d={`M${xF - 58},${CY - 34} h12 L${xF - 40},${CY - 22} h4 V${CY + 22} h-4 L${xF - 46},${CY + 34} h-12 Z`} fill="var(--rd-steel)" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+    <!-- gas from the wall, and the flow along the axis -->
+    {span(166, 506, 5).map((x) => [-1, 1].map((s) => <line x1={x} x2={x} y1={CY + s * (rb - 2)} y2={CY + s * (rb - 17)} stroke="var(--rd-hot)" stroke-width="2" marker-end="url(#pfl-hot)"></line>))}
+    {arrows.map((a) => <line x1={a.x} x2={a.x + Math.max(a.l, 10)} y1={CY} y2={CY} stroke="var(--rd-blue)" stroke-width="3" marker-end="url(#pfl-blue)"></line>)}
+    <!-- the push on the grain -->
+    <text x="160" y={CY - 60} font-size="13" style={onGrain}>pressure drop pushes the grain aft: {load.force.toFixed(1)} kN</text>
+    <line x1="500" x2="540" y1={CY - 64.5} y2={CY - 64.5} stroke="#1b120a" stroke-width="2.6"></line>
+    <path d={`M552,${CY - 64.5} l-13,-6 v12 Z`} fill="#1b120a"></path>
+
+    <!-- names -->
+    <g stroke={ink} stroke-opacity="0.75">
+      <line x1="690" x2="690" y1="184" y2={CY - 42}></line>
+      <line x1="206" x2="206" y1="396" y2={CY + 60.8 * k + 1}></line>
+      <line x1="548" x2="548" y1="396" y2={CY + rb + 5}></line>
+    </g>
+    {[[690, CY - 42], [206, CY + 61.6 * k], [548, CY + rb + 5]].map(([x, y]) => <circle cx={x} cy={y} r="2.6" fill={ink} stroke="var(--rd-panel)"></circle>)}
+    <g font-size="13" fill={ink}>
+      <text x="690" y="176" text-anchor="middle">throat</text>
+      <text x="100" y="410">port later in the burn,</text>
+      <text x="100" y="427">wider at the nozzle end</text>
+      <text x="444" y="410" fill="var(--rd-accent)" font-weight="700">erosive burning: from {Math.round((x53 / L) * 100)}% of the length,</text>
+      <text x="444" y="427" fill="var(--rd-accent)" font-weight="700">the fast gas adds up to {Math.round((etaEnd - 1) * 100)}% to the burn rate</text>
+    </g>
+    <text x={(X(0) + xEnd) / 2} y={CY - 11} font-size="13" fill={ink} text-anchor="middle">gas at rest at the head end, Mach {flow.M.toFixed(2)} at the nozzle end</text>
   </svg>
   <figcaption>
     The gas leaves the head end at rest and speeds up toward the nozzle, because each length of the grain adds its own
     gas. The pressure falls along the port, and faster near the nozzle end. There the fast gas raises the burn rate, so
-    the port opens faster at that end. The pressure drop pushes the grain toward the nozzle. Schematic.
+    the port opens faster at that end. The pressure drop pushes the grain toward the nozzle. The values are for the long
+    tube of the worked example, 1800 mm long with a port of 1.9 times the throat area. The length is compressed, and the
+    taper of the dashed port is drawn larger.
   </figcaption>
 </figure>

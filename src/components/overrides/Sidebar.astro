@@ -1,13 +1,13 @@
 ---
 // Mission rail: the route, grouped by phase with phase colours, an orbit map on top, and the current topic centred on
 // load. With ADVANCED off it shows the key topics (CORE in src/data/zones.mjs) and only the phases that have them;
-// with ADVANCED on, every topic title is visible (REF·DB rule). The page you are on always shows. Each item has its
-// place in the phase (a CSS counter, so the numbers have no gaps in either view), its icon and the title of its page.
+// with ADVANCED on, every topic title is visible (REF·DB rule). The page you are on always shows. Each item has its icon
+// and the title of its page; the bar above the page title gives its place in the phase.
 // Everything derives from src/data/zones.mjs.
 import MobileMenuFooter from '@astrojs/starlight/components/MobileMenuFooter.astro';
 import StarMapButton from '../hud/StarMapButton.astro';
 import Ico from '../hud/Ico.astro';
-import { PHASES, BRIEFING, route, hrefOf, toSlug } from '../../data/zones.mjs';
+import { PHASES, BRIEFING, route, hrefOf, toSlug, word } from '../../data/zones.mjs';
 
 const base = import.meta.env.BASE_URL;
 const slug = toSlug(Astro.url.pathname, base);
@@ -17,14 +17,11 @@ const shown = (z: (typeof items)[number]) => z.core || z.key === here?.key; // w
 const coreCount = items.filter((z) => z.core).length;
 
 // Orbit map geometry (v1 proportions). Two maps: the phases with key topics (ADVANCED off) and all the phases.
-const W = 266, H = 160, cx = W / 2, cy = 76, rx = 104, ry = 44;
-const herePhaseIdx = here ? PHASES.findIndex((p) => p.k === here.phase) : -1;
+const W = 266, H = 142, cx = W / 2, cy = 73, rx = 104, ry = 44;
 const sprite = `${base.replace(/\/?$/, '/')}topic-icons.svg`;
 const orbits = [
-  { id: 'k', cls: 'core-only', phases: PHASES.filter((p) => items.some((z) => z.phase === p.k && shown(z))),
-    where: `${coreCount} KEY TOPICS OF ${items.length}` },
-  { id: 'a', cls: 'adv-only', phases: PHASES,
-    where: here && herePhaseIdx >= 0 ? `PHASE ${herePhaseIdx + 1}/${PHASES.length} · ALL ${items.length} TOPICS` : `ALL ${items.length} TOPICS` },
+  { id: 'k', cls: 'core-only', phases: PHASES.filter((p) => items.some((z) => z.phase === p.k && shown(z))) },
+  { id: 'a', cls: 'adv-only', phases: PHASES },
 ].map((o) => ({
   ...o,
   planets: o.phases.map((p, i) => {
@@ -46,7 +43,10 @@ const orbits = [
     ))}
     <button type="button" class="rail-adv" data-adv-switch aria-pressed="false"
       title={`ADVANCED off: the ${coreCount} key topics. On: all ${items.length} topics, with the specialised zones`}>
-      <span class="k">ADVANCED</span><span class="v"><span class="core-only">OFF</span><span class="adv-only">ON</span></span>
+      <span class="k">Advanced
+        <small><span class="core-only">{coreCount} key topics of {items.length}</span><span class="adv-only">All {items.length} topics and tools</span></small>
+      </span>
+      <span class="track" aria-hidden="true"></span>
     </button>
     <div class="rail-brief-more adv-only">
       {BRIEFING.slice(1).map((b) => (
@@ -79,11 +79,10 @@ const orbits = [
               <title>{`${p.n} · ${p.sub} · ${p.cnt === 1 ? '1 topic' : `${p.cnt} topics`}`}</title>
               {p.here && <circle class="orb-ring" cx={p.x} cy={p.y} r={r + 5} stroke={`var(--ph-${p.k})`}></circle>}
               <circle cx={p.x} cy={p.y} r={r} fill={`url(#railP_${o.id}_${p.k})`}></circle>
-              <text x={p.x} y={p.y + (p.y > cy ? r + 12 : -r - 5)}>{p.n}</text>
+              <text x={p.x} y={p.y + (p.y > cy ? r + 12 : -r - 5)}>{word(p.n)}</text>
             </a>
           );
         })}
-        <text class="orb-where" x={cx} y={H - 3}>{o.where}</text>
       </svg>
     </figure>
   ))}
@@ -95,8 +94,7 @@ const orbits = [
       <section class:list={['rail-phase', { 'adv-only': key === 0 }]} id={`rail-${p.k}`} style={`--pc: var(--ph-${p.k})`}>
         <h2 class="rail-ph-head">
           <span class="orb" aria-hidden="true"></span>
-          <Ico name={p.ico} class="ph-ico" />
-          <span class="ph-name">{p.n}</span>
+          <span class="ph-name">{word(p.n)}</span>
           <span class="ph-sub">{p.sub}</span>
           <span class="ph-cnt" title={`${zs.length} topics in this phase`}><span class="core-only">{key}</span><span class="adv-only">{zs.length}</span></span>
         </h2>
@@ -108,7 +106,6 @@ const orbits = [
                 <a href={hrefOf(z, base)} class:list={['rail-z', z.slug !== null ? 'v2' : 'v1', { here: isHere }]}
                   aria-current={isHere ? 'page' : undefined}
                   title={z.slug === null ? `${z.label}: opens in the v1 archive` : undefined}>
-                  <span class="zn" aria-hidden="true"></span>
                   <Ico name={z.ico} class="zi" />
                   <span class="zl">{z.label}</span>
                   {z.slug === null && <span class="tag">v1</span>}

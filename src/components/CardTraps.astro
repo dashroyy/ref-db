@@ -5,7 +5,7 @@
 import { expansion, poissonFromEK } from '../lib/feacards';
 
 const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', cold = 'var(--rd-blue)';
-const X0 = 16, X1 = 190, TOP = 30, BOT = 108;
+const X0 = 46, X1 = 382, TOP = 50, BOT = 196; // the plot of each chart; one unit is about one pixel
 const map = (x0: number, x1: number, y0: number, y1: number) => ({
   X: (x: number) => X0 + ((x - x0) / (x1 - x0)) * (X1 - X0),
   Y: (y: number) => TOP + ((y1 - y) / (y1 - y0)) * (BOT - TOP),
@@ -16,7 +16,7 @@ const line = (m: ReturnType<typeof map>, fn: (x: number) => number, a: number, b
 // A: a normalised steel curve — engineering stress peaks at necking, true stress keeps rising
 const engA = (e: number) => (e < 0.0042 ? (0.85 * e) / 0.0042 : e <= 0.05 ? 0.85 + 0.15 * (1 - (1 - (e - 0.0042) / 0.0458) ** 2) : 1 - 60 * (e - 0.05) ** 2);
 const truA = (e: number) => (e <= 0.05 ? engA(e) * (1 + e) : 1.05 + 2.4 * (e - 0.05));
-const mA = map(0, 0.1, 0, 1.25);
+const mA = map(0, 0.1, 0.6, 1.22), eA = (0.6 * 0.0042) / 0.85; // the stress axis starts at 0.6 of the engineering peak
 // B: yield strength against temperature — data to 100 °C, model to 300 °C
 const yB = (T: number) => 1 - 0.0009 * (T - 20) - 0.0000035 * Math.max(0, T - 100) ** 2;
 const mB = map(-50, 300, 0.5, 1.15);
@@ -28,69 +28,96 @@ const nuP = poissonFromEK(3.6, 3500);
 const al = expansion(-50, 21e-6, 150, 25e-6);
 const mD = map(20, 150, 0, 3.4);
 const sD = (T: number) => al.strain(20, T) * 1000, iD = (T: number) => al.inst(T) * (T - 20) * 1000;
+const highD = Math.round((iD(150) / sD(150) - 1) * 100);
+// a lens on the hot end of chart D: the lines around 150 °C, five times larger
+const lens = { x: 318, y: 152, r: 40, k: 5, cx: mD.X(150), cy: mD.Y((iD(150) + sD(150)) / 2) };
+const zoom = (fn: (T: number) => number) => 'M' + [130, 140, 150].map((T) => `${(lens.x + 14 + (mD.X(T) - lens.cx) * lens.k).toFixed(1)},${(lens.y + (mD.Y(fn(T)) - lens.cy) * lens.k).toFixed(1)}`).join(' L');
+const zy = (v: number) => lens.y + (mD.Y(v) - lens.cy) * lens.k;
+// the frame of a chart: title, what to do, axes with their names, and ticks
+const panels = {
+  A: { t: 'Engineering or true?', s: 'enter true stress', x: 'strain', y: 'stress (axis cut)', xt: [], yt: [] },
+  B: { t: 'Outside the table', s: "cover the model's range", x: 'temperature, °C', y: 'yield strength', xt: [-50, 20, 100, 200, 300].map((v) => [mB.X(v), String(v).replace('-', '−')]), yt: [] },
+  C: { t: 'Nearly incompressible', s: 'set ν from a measured K', x: "Poisson's ratio ν", y: 'K/G', xt: [0.4, 0.45, 0.49, 0.5].map((v) => [mC.X(v), v.toFixed(2)]), yt: [0, 1, 2, 3, 4].map((v) => [mC.Y(v), String(v)]) },
+  D: { t: 'Secant or instantaneous?', s: 'enter secant values, with their reference temperature', x: 'temperature, °C', y: 'thermal strain, 10⁻³', xt: [20, 50, 100, 150].map((v) => [mD.X(v), String(v)]), yt: [0, 1, 2, 3].map((v) => [mD.Y(v), String(v)]) },
+} as Record<string, { t: string; s: string; x: string; y: string; xt: [number, string][]; yt: [number, string][] }>;
+const Frame = (k: string) => {
+  const p = panels[k];
+  return `<text x="4" y="16" font-size="14" font-weight="600" fill="${ink}">${p.t}</text><text x="4" y="34" font-size="12" fill="${muted}">${p.s}</text>`
+    + p.yt.map(([y, l]) => `<line x1="${X0}" x2="${X1}" y1="${y}" y2="${y}" stroke="var(--rd-line)"/><text x="${X0 - 6}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="${muted}">${k === 'C' ? `10<tspan dy="-4" font-size="10">${l}</tspan>` : l}</text>`).join('')
+    + p.xt.map(([x, l]) => `<line x1="${x}" x2="${x}" y1="${BOT}" y2="${BOT + 4}" stroke="${muted}"/><text x="${x}" y="${BOT + 17}" text-anchor="${l === '0.49' ? 'end' : 'middle'}" font-size="11.5" fill="${muted}">${l}</text>`).join('')
+    + `<path d="M${X0} ${TOP}V${BOT}H${X1}" fill="none" stroke="${muted}"/><text x="${(X0 + X1) / 2}" y="${BOT + (p.xt.length ? 35 : 18)}" text-anchor="middle" font-size="12" fill="${ink}">${p.x}</text>`
+    + `<text x="${p.yt.length ? 14 : 32}" y="${(TOP + BOT) / 2}" transform="rotate(-90 ${p.yt.length ? 14 : 32} ${(TOP + BOT) / 2})" text-anchor="middle" font-size="12" fill="${ink}">${p.y}</text>`;
+};
 ---
 
 <figure class="viz ctr">
-  <p class="viz-title">Four ways a card goes wrong: schematic</p>
+  <p class="viz-title">Four ways a card goes wrong</p>
   <div class="ctr-grid">
-    <svg viewBox="0 0 200 150" role="img" aria-label="Engineering and true stress–strain curves: engineering stress peaks at necking and falls; true stress keeps rising. A card's table ends at necking and the solver holds the last stress flat beyond it.">
-      <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>Engineering or true?</text>
-      <path d={line(mA, engA, 0, 0.1)} fill="none" stroke={cold} stroke-width="2"></path>
-      <path d={line(mA, truA, 0, 0.1)} fill="none" stroke={hot} stroke-width="2"></path>
-      <path d={`M${mA.X(0.05)},${mA.Y(1.05)} L${mA.X(0.1)},${mA.Y(1.05)}`} fill="none" stroke={ink} stroke-dasharray="3 3"></path>
-      <circle cx={mA.X(0.05)} cy={mA.Y(1.05)} r="3" fill={ink}></circle>
-      <text x={mA.X(0.1)} y={mA.Y(1.2) - 2} text-anchor="end" font-size="11" fill={hot}>true</text>
-      <text x={mA.X(0.1)} y={mA.Y(0.82) + 12} text-anchor="end" font-size="11" fill={cold}>engineering</text>
-      <text x="8" y="127" font-size="11" fill={ink}>enter true stress</text>
-      <text x="8" y="143" font-size="10" fill={muted}>beyond the table: held flat</text>
+    <svg viewBox="0 0 400 236" role="img" aria-label="Engineering and true stress–strain curves: engineering stress peaks at necking and falls; true stress keeps rising. A card's table ends at necking and the solver holds the last stress flat beyond it.">
+      <g set:html={Frame('A')} />
+      <path d={line(mA, engA, eA, 0.1, 400)} fill="none" stroke={cold} stroke-width="2.2"></path>
+      <path d={line(mA, truA, eA, 0.1, 400)} fill="none" stroke={ink} stroke-width="2.2"></path>
+      <path d={`M${mA.X(0.05)},${mA.Y(1.05)} L${mA.X(0.1)},${mA.Y(1.05)}`} fill="none" stroke={hot} stroke-width="2" stroke-dasharray="6 4"></path>
+      <circle cx={mA.X(0.05)} cy={mA.Y(1.05)} r="4" fill={hot}></circle>
+      <path d={`M${mA.X(0.05)} ${mA.Y(1.05) + 7}V${mA.Y(0.72)}`} stroke={muted} stroke-dasharray="2 3"></path>
+      <text x={mA.X(0.05)} y={mA.Y(0.72) + 15} text-anchor="middle" font-size="12" fill={muted}>neck starts: the table ends</text>
+      <text x={mA.X(0.074)} y={mA.Y(1.17)} text-anchor="end" font-size="12.5" fill={ink}>true</text>
+      <text x={mA.X(0.1)} y={mA.Y(1.05) + 15} text-anchor="end" font-size="12.5" font-weight="600" fill={hot}>solver value</text>
+      <text x={mA.X(0.1)} y={mA.Y(0.85) + 15} text-anchor="end" font-size="12.5" fill={cold}>engineering</text>
     </svg>
 
-    <svg viewBox="0 0 200 150" role="img" aria-label="Yield strength against temperature: the card has data from minus 50 to 100 degrees; the model reaches 300 degrees and the solver holds the 100 degree value, while the real strength keeps falling.">
-      <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>Outside the table</text>
-      <rect x={mB.X(100)} y={TOP} width={X1 - mB.X(100)} height={BOT - TOP} fill={hot} fill-opacity="0.06"></rect>
-      <path d={line(mB, yB, 100, 300)} fill="none" stroke={muted} stroke-width="1.6" stroke-dasharray="2 3"></path>
-      <path d={`M${mB.X(100)},${mB.Y(yB(100))} L${mB.X(300)},${mB.Y(yB(100))}`} fill="none" stroke={hot} stroke-width="2" stroke-dasharray="5 3"></path>
-      <path d={line(mB, yB, -50, 100)} fill="none" stroke={cold} stroke-width="2"></path>
-      {[-50, 20, 100].map((T) => <circle cx={mB.X(T)} cy={mB.Y(yB(T))} r="3.2" fill={cold}></circle>)}
-      <text x={mB.X(300)} y={mB.Y(yB(100)) - 6} text-anchor="end" font-size="11" fill={hot}>solver</text>
-      <text x={mB.X(300)} y={mB.Y(yB(300)) + 13} text-anchor="end" font-size="11" fill={muted}>real</text>
-      <text x={mB.X(-50) + 2} y={mB.Y(yB(-50)) - 7} font-size="11" fill={cold}>card data</text>
-      <text x="8" y="127" font-size="11" fill={ink}>cover the model's range</text>
-      <text x="8" y="143" font-size="10" fill={muted}>ends are held, not extended</text>
+    <svg viewBox="0 0 400 236" role="img" aria-label="Yield strength against temperature: the card has data from minus 50 to 100 degrees; the model reaches 300 degrees and the solver holds the 100 degree value, while the real strength keeps falling.">
+      <rect x={mB.X(100)} y={TOP} width={X1 - mB.X(100)} height={BOT - TOP} fill={hot} fill-opacity="0.09"></rect>
+      <g set:html={Frame('B')} />
+      <path d={line(mB, yB, 100, 300)} fill="none" stroke={ink} stroke-width="1.8" stroke-dasharray="2 4"></path>
+      <path d={`M${mB.X(100)},${mB.Y(yB(100))} L${mB.X(300)},${mB.Y(yB(100))}`} fill="none" stroke={hot} stroke-width="2.2" stroke-dasharray="7 4"></path>
+      <path d={line(mB, yB, -50, 100)} fill="none" stroke={cold} stroke-width="2.2"></path>
+      {[-50, 20, 100].map((T) => <circle cx={mB.X(T)} cy={mB.Y(yB(T))} r="4" fill={cold}></circle>)}
+      <text x={mB.X(300) - 4} y={mB.Y(yB(100)) - 8} text-anchor="end" font-size="12.5" font-weight="600" fill={hot}>solver: held flat</text>
+      <text x={mB.X(232)} y={mB.Y(yB(232)) + 18} text-anchor="end" font-size="12.5" fill={ink}>real strength</text>
+      <text x={mB.X(-50) + 8} y={mB.Y(yB(-50)) - 9} font-size="12.5" fill={cold}>card data</text>
+      <text x={mB.X(100) + 6} y={BOT - 8} font-size="12" fill={hot}>no data</text>
+      <text x={mB.X(100) - 8} y={mB.Y(yB(100)) + 21} text-anchor="end" font-size="12" fill={cold}>last row</text>
     </svg>
 
-    <svg viewBox="0 0 200 150" role="img" aria-label={`Bulk-to-shear modulus ratio against Poisson's ratio, on a log scale: about 50 at 0.49, rising steeply to about ${Math.round(kg(nuP) / 100) * 100} for propellant at ${nuP.toFixed(4)}.`}>
-      <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>Nearly incompressible</text>
-      {[1, 2, 3].map((d) => <line x1={X0} x2={X1} y1={mC.Y(d)} y2={mC.Y(d)} stroke="var(--rd-line)"></line>)}
-      {[1, 2, 3].map((d) => <text x={X0 + 2} y={mC.Y(d) - 3} font-size="10" fill={muted}>{`10${'¹²³'[d - 1]}`}</text>)}
-      <path d={line(mC, (nu) => Math.log10(kg(nu)), 0.4, 0.49985, 120)} fill="none" stroke={ink} stroke-width="2"></path>
-      <circle cx={mC.X(0.49)} cy={mC.Y(Math.log10(kg(0.49)))} r="3.5" fill={hot}></circle>
-      <circle cx={mC.X(nuP)} cy={mC.Y(Math.log10(kg(nuP)))} r="3.5" fill={cold}></circle>
-      <text x={mC.X(0.49) - 6} y={mC.Y(Math.log10(kg(0.49))) - 12} text-anchor="end" font-size="11" fill={hot}>ν 0.49: K/G 50</text>
-      <text x={mC.X(nuP) - 8} y={mC.Y(Math.log10(kg(nuP))) + 4} text-anchor="end" font-size="11" fill={cold}>propellant</text>
-      <text x="8" y="127" font-size="11" fill={ink}>K/G against ν</text>
-      <text x="8" y="143" font-size="10" fill={muted}>set ν from a measured K</text>
+    <svg viewBox="0 0 400 236" role="img" aria-label={`Bulk-to-shear modulus ratio against Poisson's ratio, on a log scale: about 50 at 0.49, rising steeply to about ${Math.round(kg(nuP) / 100) * 100} for propellant at ${nuP.toFixed(5)}.`}>
+      <g set:html={Frame('C')} />
+      <path d={line(mC, (nu) => Math.log10(kg(nu)), 0.4, nuP, 300)} fill="none" stroke={ink} stroke-width="2.2"></path>
+      <circle cx={mC.X(0.49)} cy={mC.Y(Math.log10(kg(0.49)))} r="4.5" fill={hot}></circle>
+      <circle cx={mC.X(nuP)} cy={mC.Y(Math.log10(kg(nuP)))} r="4.5" fill={cold}></circle>
+      <line x1={mC.X(0.49)} y1={mC.Y(Math.log10(kg(0.49))) + 5} x2={mC.X(0.49)} y2={mC.Y(0.78)} stroke={hot}></line>
+      <text x={mC.X(0.49) + 8} y={mC.Y(0.78) + 14} text-anchor="end" font-size="12.5" font-weight="600" fill={hot}>ν = 0.49: K/G = {Math.round(kg(0.49))}</text>
+      <text class="halo" x={mC.X(nuP) - 12} y={mC.Y(Math.log10(kg(nuP))) + 4} text-anchor="end" font-size="12.5" fill={cold}>propellant, ν = {nuP.toFixed(5)}: K/G ≈ {(Math.round(kg(nuP) / 100) * 100).toLocaleString('en-GB')}</text>
     </svg>
 
-    <svg viewBox="0 0 200 150" role="img" aria-label="Thermal strain of an aluminium part from 20 to 150 degrees: the correct curve from secant coefficients, and a steeper one when instantaneous coefficients are entered as secant, about 5 per cent high at 150 degrees.">
-      <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>Secant or instantaneous?</text>
-      <path d={line(mD, iD, 20, 150)} fill="none" stroke={hot} stroke-width="2" stroke-dasharray="5 3"></path>
+    <svg viewBox="0 0 400 236" role="img" aria-label={`Thermal strain of an aluminium part from 20 to 150 degrees: the correct curve from secant coefficients, and a steeper one when instantaneous coefficients are entered as secant, about ${highD} per cent high at 150 degrees. A lens shows the hot end five times larger.`}>
+      <clipPath id="ctr-lens"><circle cx={lens.x} cy={lens.y} r={lens.r}></circle></clipPath>
+      <g set:html={Frame('D')} />
       <path d={line(mD, sD, 20, 150)} fill="none" stroke={cold} stroke-width="2"></path>
-      <text x={mD.X(20) + 4} y={TOP + 10} font-size="11" fill={hot}>instantaneous</text>
-      <text x={mD.X(20) + 4} y={TOP + 27} font-size="11" fill={hot}>as secant</text>
-      <text x={mD.X(150)} y={BOT - 28} text-anchor="end" font-size="11" fill={cold}>correct</text>
-      <text x="8" y="127" font-size="11" fill={ink}>thermal strain, 20→150 °C</text>
-      <text x="8" y="143" font-size="10" fill={muted}>secant, from a stated reference</text>
+      <path d={line(mD, iD, 20, 150)} fill="none" stroke={hot} stroke-width="2" stroke-dasharray="6 3"></path>
+      <circle cx={lens.cx} cy={lens.cy} r="9" fill="none" stroke={ink}></circle>
+      <path d={`M${lens.cx - 9} ${lens.cy + 2}L${lens.x - lens.r + 5} ${lens.y - 20}M${lens.cx + 7} ${lens.cy + 6}L${lens.x + lens.r - 1} ${lens.y - 9}`} stroke={ink} stroke-opacity="0.5"></path>
+      <circle cx={lens.x} cy={lens.y} r={lens.r} fill="var(--rd-panel)" stroke={ink}></circle>
+      <g clip-path="url(#ctr-lens)">
+        <path d={zoom(sD)} fill="none" stroke={cold} stroke-width="2.6"></path>
+        <path d={zoom(iD)} fill="none" stroke={hot} stroke-width="2.6" stroke-dasharray="8 4"></path>
+      </g>
+      <path d={`M${lens.x + 12} ${zy(iD(150))}h11M${lens.x + 12} ${zy(sD(150))}h11M${lens.x + 18} ${zy(iD(150))}V${zy(sD(150))}`} fill="none" stroke={ink} stroke-width="1.2"></path>
+      <text x={lens.x - lens.r - 8} y={lens.y + 4} text-anchor="end" font-size="12.5" font-weight="600" fill={hot}>{highD}% high</text>
+      <text x={lens.x - lens.r - 8} y={lens.y + 20} text-anchor="end" font-size="12" fill={hot}>at 150 °C</text>
+      <text x={X0 + 10} y={mD.Y(3) + 20} font-size="12.5" fill={hot}>instantaneous values,<tspan x={X0 + 10} dy="16">entered as secant</tspan></text>
+      <text x={mD.X(54)} y={mD.Y(sD(54)) + 17} font-size="12.5" fill={cold}>correct</text>
     </svg>
   </div>
   <figcaption>
     None of these stops the solver: each runs, converges and gives a plausible-looking answer. The checks on this page are
-    how they get caught.
+    how they get caught. The two charts at the top are sketches; the two below are plotted from formulas.
   </figcaption>
 </figure>
 
 <style>
-  .ctr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 0.75rem 1rem; }
+  .ctr-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem 1.6rem; }
+  @media (min-width: 34rem) { .ctr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .ctr-grid > * { margin: 0 !important; }
-  .ctr-grid svg { max-width: 270px; margin: 0 auto !important; }
+  .ctr-grid svg { max-width: 440px; margin: 0 auto !important; }
 </style>

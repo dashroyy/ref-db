@@ -1,88 +1,174 @@
 ---
-// Four ways to close a motor case, in half section: a bolted flange, a lock ring, radial pins and a thread. Each shows
-// the thin case membrane, the thick joint ring, the closure, the part that carries the end load, the seal and the
-// pressure. Schematic, not to scale.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', load = 'var(--rd-warn)', seal = 'var(--rd-accent)', hot = 'var(--rd-hot)';
-const AX = 190, BORE = 70, RING = 50, MEM = 62; // local y: axis, bore, outer surface of the joint ring and of the membrane
-const panels = [
-  { x: 0, y: 0, title: 'Bolted flange', cap: 'bolts carry the load in tension' },
-  { x: 220, y: 0, title: 'Lock ring', cap: 'a ring in shear, in two grooves' },
-  { x: 0, y: 210, title: 'Radial pins', cap: 'pins in shear through the wall' },
-  { x: 220, y: 210, title: 'Threaded', cap: 'the thread carries it in shear' },
+// Four ways to close a motor case, each as a section of one side of the joint: a bolted flange, a lock ring, radial
+// pins and a thread. Each shows the thin case membrane, the thick joint ring, the closure, the part that carries the end
+// load, the seal on the pressure side, the load path and the section that carries it. Schematic, not to scale.
+import DrawDefs from './DrawDefs.astro';
+import { hexBolt, oRing, path, span, type Pt } from '../lib/draw';
+
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', gas = 'var(--rd-hot)', CARRY = 'color-mix(in srgb, var(--rd-warn) 82%, var(--rd-panel))';
+const mix = (c: string, k: number) => `color-mix(in srgb, ${c} ${k}%, var(--rd-panel))`; // paler parts, so that the load path reads on them
+const CASE = mix('var(--rd-steel)', 78), CLOS = 'color-mix(in srgb, var(--rd-steel) 36%, var(--rd-panel2))'; // two steel tints
+
+// local coordinates of a panel: the pressure is on the left and below, the axis of the motor is below the drawing
+const XL = 10, BORE = 150, MEM = 137, RING = 92, LOW = 262;
+const waveV = (x: number, a: number, b: number): Pt[] => span(a, b, 12).map((y) => [x + 2.4 * Math.sin(y / 7), y]);
+const waveH = (y: number, a: number, b: number): Pt[] => span(a, b, 24).map((x) => [x, y + 2.4 * Math.sin(x / 9)]);
+const r2 = (x: number, y: number, w: number, h: number, r = 2.5) => `M${x + r},${y} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} v${h - 2 * r} a${r},${r} 0 0 1 ${-r},${r} h${2 * r - w} a${r},${r} 0 0 1 ${-r},${-r} v${2 * r - h} a${r},${r} 0 0 1 ${r},${-r} Z`;
+/** The case: the membrane, a taper from x = a to b, the joint ring to x = end. bottom: the inner line from right to left. */
+const caseWall = (a: number, b: number, bottom: Pt[], topRight: Pt[]): Pt[] => [[XL, MEM], [a, MEM], [b, RING], ...topRight, ...bottom, ...waveV(XL, MEM, BORE).reverse()];
+
+// 1: the bolted flange. The bolt axis is at y = YB1, and the faces of the flanges at XF - TF, XF and XF + TF
+const XF = 222, TF = 40, YB1 = 74, D = 23, x0 = XF - TF - 0.16 * D, bLen = 2 * TF + 0.32 * D + 0.8 * D + 10, HOLE = D / 2 + 2;
+const bolt = hexBolt(0, 0, D, bLen, 44, 2 * TF + 0.32 * D);
+const flange: Pt[] = [[XL, MEM], [118, MEM], [XF - TF - 6, 122], [XF - TF, 116], [XF - TF, 40], [XF, 40], [XF, BORE], ...waveV(XL, MEM, BORE).reverse()];
+const cover: Pt[] = [[XF, 40], [XF + TF, 40], ...waveH(LOW, XF, XF + TF).reverse()];
+const GY = 114, GH = 20, GD = 12.5;
+
+// 2: the lock ring. The closure pushes on its lower left side, and the case groove holds its upper right side
+const XR = 258, RW = 22, G = 14;
+const plug = (x: number, x1: number, y = BORE + 1.5): Pt[] => [[x, y + 7], [x + 7, y], [x1, y], ...waveH(LOW, x, x1).reverse()];
+// 3: the pins
+const XP = 236, DP = 26, HOLED = 30, SK = 52;
+const skirt: Pt[] = [[140, BORE + 8.5], [147, BORE + 1.5], [312, BORE + 1.5], ...waveH(LOW, 268, 312).reverse(), [268, BORE + SK + 8], [260, BORE + SK], [140, BORE + SK]];
+// 4: the thread: eight 60 degree teeth that both parts share, with the flanks in contact on the loaded side
+const P = 17, TH = 0.61 * P, YT = 126, XT = 196, NT = 8, XE = XT + NT * P, CLR = 2.2;
+const teeth = (dx: number, dy: number): Pt[] => span(0, NT - 1, NT - 1).flatMap((k) => [[XT + k * P + dx + 1.2, YT + TH + dy], [XT + (k + 0.5) * P + dx - 1.2, YT + dy], [XT + (k + 0.5) * P + dx + 1.2, YT + dy], [XT + (k + 1) * P + dx - 1.2, YT + TH + dy]] as Pt[]);
+const threadCase = caseWall(104, 150, [[XE + 8, YT + TH + 4], ...teeth(0, 0).reverse(), [XT - 2, YT - 3], [XT - 18, YT - 3], [XT - 18, BORE]], [[XE + 8, RING]]);
+const threadPlug: Pt[] = [[128, BORE + 8.5], [135, BORE + 1.5], [XT - 12, BORE + 1.5], [XT - 12, YT + TH + 6], ...teeth(CLR * Math.tan(Math.PI / 6), CLR), [XE + 24, YT + TH + CLR], ...waveH(LOW, 128, XE + 24).reverse()];
+
+const end = 312;
+const parts: { title: string; cap: string; cas: Pt[]; clo: Pt[]; face: number; gasD: string; ring: [number, number] | null; flow: string; plane: string; pl: { x: number; y: number; t: string; to: Pt } }[] = [
+  { title: 'Bolted flange', cap: 'the bolts carry the load in tension', cas: flange, clo: cover, face: XF, ring: null,
+    gasD: path([...waveV(XL, BORE, LOW), ...waveH(LOW, XL, XF), [XF, BORE]]),
+    flow: `M${XF + 24},236 V112 Q${XF + 25},${YB1 + 18} ${XF + TF},${YB1 + 17} Q${XF + TF + 11},${YB1 + 15} ${XF + TF + 11},${YB1 + 7} T${XF + TF - 2},${YB1} H${XF - TF + 2} Q${XF - TF - 12},${YB1} ${XF - TF - 12},${YB1 + 8} T${XF - TF},${YB1 + 17} Q${XF - TF + 12},${YB1 + 19} ${XF - TF + 12},106 V116 Q${XF - TF + 10},143.5 ${XF - TF - 26},143.5 H22`,
+    plane: `M${XF},${YB1 - 19} V${YB1 + 19}`, pl: { x: 312, y: 42, t: 'bolt section', to: [XF, YB1 - 17] } },
+  { title: 'Lock ring', cap: 'a ring in shear, in two grooves', cas: caseWall(104, 150, [[end, BORE], [104, BORE]], [[end, RING]]), clo: plug(146, 330), face: 146, ring: [176, BORE + 1.5],
+    gasD: path([...waveV(XL, BORE, LOW), ...waveH(LOW, XL, 146), [146, BORE + 8], [153, BORE]]),
+    flow: `M170,236 Q212,234 236,206 T${XR + 4},162 L${XR + RW - 4},139 Q${XR + RW + 18},128 ${XR + RW + 8},116 Q${XR + RW - 2},110 236,114 Q190,118 150,132 Q128,143.5 100,143.5 H22`,
+    plane: `M${XR - 12},${BORE + 0.7} H${XR + RW + 12}`, pl: { x: 344, y: 158, t: 'shear plane', to: [XR + RW + 11, BORE + 0.7] } },
+  { title: 'Radial pins', cap: 'a ring of pins in shear', cas: caseWall(104, 150, [[302, BORE], [104, BORE]], [[302, RING]]), clo: skirt, face: 268, ring: [168, BORE + 1.5],
+    gasD: path([...waveV(XL, BORE, LOW), ...waveH(LOW, XL, 268), [268, BORE + SK + 8], [260, BORE + SK], [140, BORE + SK], [140, BORE + 8], [147, BORE]]),
+    flow: `M290,240 V212 Q290,191 270,191 H${XP - 8} Q${XP - 27},191 ${XP - 27},176 Q${XP - 26},166 ${XP - 12},165 Q${XP},163 ${XP + 1},150 T${XP + 13},131 Q${XP + 28},128 ${XP + 27},118 Q${XP + 24},108 ${XP},109 Q190,112 150,132 Q128,143.5 100,143.5 H22`,
+    plane: `M${XP - DP / 2 - 11},${BORE + 0.7} H${XP + DP / 2 + 11}`, pl: { x: 322, y: 126, t: 'shear plane', to: [XP + DP / 2 + 10, BORE + 0.7] } },
+  { title: 'Thread', cap: 'the thread carries it in shear', cas: threadCase, clo: threadPlug, face: 128, ring: [150, BORE + 1.5],
+    gasD: path([...waveV(XL, BORE, LOW), ...waveH(LOW, XL, 128), [128, BORE + 8], [135, BORE]]),
+    flow: `M152,236 Q212,232 232,196 T252,142 L257,120 Q254,108 230,109 Q184,112 150,130 Q128,143.5 100,143.5 H22`,
+    plane: `M${XT - 4},${YT + TH / 2 + 1} H${XE + 6}`, pl: { x: 345, y: 114, t: 'shear plane', to: [XE + 6, YT + TH / 2 + 1] } },
 ];
-// case wall: membrane, taper, joint ring to the end of the case at x = end
-const caseWall = (end: number) => `M8,${MEM} L52,${MEM} L64,${RING} L${end},${RING} L${end},${BORE} L8,${BORE} Z`;
-const arrows = (x: number, ys: number[]) => ys.map((y) => `M${x - 26},${y} L${x - 3},${y} M${x - 9},${y - 4} L${x - 3},${y} L${x - 9},${y + 4}`).join(' ');
-const thread = Array.from({ length: 9 }, (_, k) => `${116 + k * 4},${BORE + (k % 2 ? -4 : 0)}`).join(' L');
+const pos: Pt[] = [[0, 0], [446, 0], [0, 312], [446, 312]];
+/** The names of the parts: the text, and where its leader starts and ends. */
+const names: { t: string; x: number; y: number; a?: 'middle' | 'end'; from?: Pt; to?: Pt }[][] = [
+  [
+    { t: 'case membrane', x: 66, y: 104, a: 'middle', from: [66, 110], to: [66, 141] },
+    { t: 'flange', x: 146, y: 62, a: 'end', from: [122, 68], to: [XF - TF + 5, 104] },
+    { t: 'O-ring', x: 304, y: 128, from: [300, 124], to: [XF + 7, GY + 9] },
+    { t: 'closure', x: 304, y: 190, from: [300, 186], to: [XF + 33, 186] },
+    { t: 'bolt and nut', x: 312, y: 78, from: [308, 74], to: [XF + TF + 14, YB1 - 6] },
+    { t: 'pressure', x: 104, y: 210, a: 'middle' },
+  ],
+  [{ t: 'joint ring', x: 200, y: 64, a: 'middle', from: [200, 70], to: [200, 104] }, { t: 'lock ring', x: 344, y: 124, from: [340, 120], to: [XR + 16, BORE - 7] }],
+  [{ t: 'retaining band', x: XP, y: 66, a: 'middle', from: [XP, 72], to: [XP, 88] }, { t: 'pin', x: 322, y: 98, from: [318, 95], to: [XP + 7, 99] }, { t: 'end view', x: 384, y: 260, a: 'middle' }],
+  [{ t: 'relief groove', x: 176, y: 64, a: 'middle', from: [180, 70], to: [XT - 10, YT + 2] }],
+];
+
+// the end view of the pins: a slice of the joint ring and the skirt, seen along the axis
+const EC: Pt = [384, 316], arcAt = (rad: number, a0: number, a1: number) => span(a0, a1, 24).map((a): Pt => [EC[0] + rad * Math.sin(a), EC[1] - rad * Math.cos(a)]);
+const sector = (ri: number, ro: number, a = 0.3) => path([...arcAt(ri, -a, a), ...arcAt(ro, -a, a).reverse()]);
 ---
 
 <figure class="viz closure-types">
   <p class="viz-title">Four ways to close a motor case</p>
-  <svg viewBox="0 0 440 420" role="img" aria-labelledby="ct-desc" style="max-width: 620px; margin: 0 auto;">
+  <svg viewBox="0 0 880 602" role="img" aria-labelledby="ct-desc">
     <desc id="ct-desc">
-      Four half sections of the end of a motor case. In each, the thin case wall thickens into a joint ring at the end,
-      the pressure pushes the closure out of the case, and one part carries that end load into the case. A bolted flange
-      carries it in bolts in tension, with a face seal inboard of the bolts. A lock ring sits half in a groove of the
-      case and half in a groove of the closure and carries it in shear. Radial pins go through the joint ring and a
-      skirt of the closure, in shear. A threaded closure carries it in the thread. In the last three, a radial seal on
-      the closure sits on the pressure side of the joint.
+      Four sections of the end of a motor case, cut on one side of the axis. In each, the thin case wall thickens into a
+      joint ring, the pressure pushes the closure out of the case, and one part carries that end load into the case. A bolted
+      flange carries it in bolts in tension, with a face seal inboard of the bolts. A lock ring sits half in a groove of
+      the case and half in a groove of the closure and carries it in shear. Radial pins go through the joint ring into a
+      skirt of the closure, in shear. A threaded closure carries it in the thread. A red line shows the load path, and a
+      dashed line shows the section of that part that carries it.
     </desc>
-    {panels.map((pn, k) => (
-      <g transform={`translate(${pn.x},${pn.y})`}>
-        <rect x="2" y="2" width="216" height="204" rx="6" fill="none" stroke="var(--rd-line)"></rect>
-        <text x="110" y="18" text-anchor="middle" font-size="11.5" font-weight="700" fill={ink}>{pn.title}</text>
-        <line x1="8" x2="212" y1={AX} y2={AX} stroke={muted} stroke-dasharray="10 3 2 3" stroke-width="0.8"></line>
-        <text x="26" y="132" font-size="12" font-style="italic" fill={hot}>p</text>
-        {k === 0 && (
-          <g>
-            <path d={`${caseWall(150)} M140,24 L150,24 L150,${BORE} L140,${BORE} Z`} fill={steel} fill-opacity="0.85"></path>
-            <rect x="150" y="24" width="14" height={AX - 24} fill="var(--rd-blue)" fill-opacity="0.4" stroke="var(--rd-blue)"></rect>
-            <line x1="132" x2="172" y1="36" y2="36" stroke={load} stroke-width="3"></line>
-            <rect x="128" y="31" width="6" height="10" fill={load}></rect>
-            <rect x="170" y="31" width="6" height="10" fill={load}></rect>
-            <circle cx="150" cy="61" r="3" fill={seal}></circle>
-            <path d={arrows(150, [104, 136, 168])} fill="none" stroke={hot} stroke-width="1.6"></path>
-          </g>
-        )}
-        {k === 1 && (
-          <g>
-            <path d={caseWall(150)} fill={steel} fill-opacity="0.85"></path>
-            <rect x="92" y={BORE} width="80" height={AX - BORE} fill="var(--rd-blue)" fill-opacity="0.4" stroke="var(--rd-blue)"></rect>
-            <rect x="128" y={BORE - 10} width="8" height="20" fill={load}></rect>
-            <circle cx="104" cy={BORE + 3} r="3" fill={seal}></circle>
-            <path d={arrows(92, [104, 136, 168])} fill="none" stroke={hot} stroke-width="1.6"></path>
-            <line x1="100" x2="100" y1="38" y2={RING - 2} stroke={muted}></line>
-            <text x="100" y="34" font-size="10" fill={muted} text-anchor="middle">joint ring</text>
-            <line x1="30" x2="30" y1="44" y2={MEM - 2} stroke={muted}></line>
-            <text x="30" y="40" font-size="10" fill={muted} text-anchor="middle">membrane</text>
-          </g>
-        )}
-        {k === 2 && (
-          <g>
-            <path d={caseWall(150)} fill={steel} fill-opacity="0.85"></path>
-            <path d={`M62,${BORE} L172,${BORE} L172,${AX} L112,${AX} L112,${BORE + 12} L62,${BORE + 12} Z`} fill="var(--rd-blue)" fill-opacity="0.4" stroke="var(--rd-blue)"></path>
-            <rect x="84" y={RING - 6} width="7" height={BORE + 12 - RING + 6} fill={load}></rect>
-            <circle cx="70" cy={BORE + 3} r="3" fill={seal}></circle>
-            <path d={arrows(112, [110, 140, 170])} fill="none" stroke={hot} stroke-width="1.6"></path>
-          </g>
-        )}
-        {k === 3 && (
-          <g>
-            <path d={caseWall(150)} fill={steel} fill-opacity="0.85"></path>
-            <rect x="96" y={BORE} width="76" height={AX - BORE} fill="var(--rd-blue)" fill-opacity="0.4" stroke="var(--rd-blue)"></rect>
-            <path d={`M${thread}`} fill="none" stroke={load} stroke-width="2.4"></path>
-            <circle cx="104" cy={BORE + 3} r="3" fill={seal}></circle>
-            <path d={arrows(96, [104, 136, 168])} fill="none" stroke={hot} stroke-width="1.6"></path>
-          </g>
-        )}
-        <text x="110" y="202" font-size="10" fill={muted} text-anchor="middle">{pn.cap}</text>
+    <DrawDefs id="ct" />
+
+    {parts.map((p, k) => (
+      <g transform={`translate(${pos[k][0]},${pos[k][1]})`}>
+        <text x={XL - 4} y="18" font-size="14" font-weight="600" fill={ink}>{p.title}</text>
+        <text x={XL - 4} y="37" font-size="13" fill={muted}>{p.cap}</text>
+        <g transform="translate(0,20)">
+
+        <path d={p.gasD} fill={gas} fill-opacity="0.2"></path>
+        <g stroke={ink} stroke-opacity="0.5" stroke-width="0.8" stroke-linejoin="round">
+          <path d={path(p.cas)} fill={CASE}></path>
+          <path d={path(p.cas)} fill="url(#ct-cut)" stroke="none"></path>
+          <path d={path(p.clo)} fill={CLOS}></path>
+          <path d={path(p.clo)} fill="url(#ct-cut2)" stroke="none"></path>
+
+          {k === 0 && (
+            <Fragment>
+              <rect x={XF - TF} y={YB1 - HOLE} width={2 * TF} height={2 * HOLE} fill="var(--rd-panel)"></rect>
+              <path d={`M${XF - 0.4},${GY} h${GD} v${GH} h${-GD}`} fill="var(--rd-panel)"></path>
+              <path d={oRing(XF + GD / 2, GY + 8.4, 14.6, GD, 'horizontal')} fill="var(--rd-insul)"></path>
+              <g transform={`translate(${x0},${YB1}) rotate(-90)`} fill={CARRY}>
+                <path d={bolt.shank}></path><path d={bolt.thread}></path>
+                <path d={bolt.washer(0)}></path><path d={bolt.washer(2 * TF + 0.16 * D)}></path>
+                <path d={bolt.head}></path><path d={bolt.nut}></path>
+                <path d={`${bolt.headEdges} ${bolt.nutEdges}`} fill="none"></path>
+              </g>
+            </Fragment>
+          )}
+          {k === 1 && (
+            <Fragment>
+              <path d={r2(XR - 4, BORE - G, RW + 4, G + 6)} fill="var(--rd-panel)"></path>
+              <path d={r2(XR, BORE - 4, RW + 4, G + 6)} fill="var(--rd-panel)"></path>
+              <path d={r2(XR, BORE - G + 1.5, RW, 2 * G - 1.5, 3)} fill={CARRY}></path>
+            </Fragment>
+          )}
+          {k === 2 && (
+            <Fragment>
+              <path d={`M${XP - DP / 2 - 2},${RING} V${BORE} H${XP + DP / 2} V${RING} Z`} fill="var(--rd-panel)"></path>
+              <path d={`M${XP - DP / 2},${BORE + 1.5} v${HOLED - 6} l5,4 h${DP - 8} l5,-4 v${6 - HOLED} Z`} fill="var(--rd-panel)"></path>
+              <path d={path([[XP - DP / 2, RING], [XP + DP / 2, RING], [XP + DP / 2, BORE + HOLED - 7], [XP + DP / 2 - 3, BORE + HOLED - 4], [XP - DP / 2 + 3, BORE + HOLED - 4], [XP - DP / 2, BORE + HOLED - 7]])} fill={CARRY}></path>
+              <rect x={XP - 26} y={RING - 7} width="52" height="7" fill={muted}></rect>
+              <path d={sector(118, 160)} fill={CASE}></path>
+              <path d={sector(118, 160)} fill="url(#ct-cut)" stroke="none"></path>
+              <path d={sector(74, 117)} fill={CLOS}></path>
+              <path d={sector(74, 117)} fill="url(#ct-cut2)" stroke="none"></path>
+              {[-0.225, -0.075, 0.075, 0.225].map((a) => <rect x={EC[0] - 5} y={EC[1] - 160} width="10" height="66" transform={`rotate(${(a * 180) / Math.PI} ${EC[0]} ${EC[1]})`} fill={CARRY}></rect>)}
+              <path d={sector(160, 165)} fill={muted}></path>
+            </Fragment>
+          )}
+          {k === 3 && <path d={path([[XT - 2, YT + TH + CLR + 5], ...teeth(CLR * Math.tan(Math.PI / 6), CLR), [XE + 2, YT + TH + CLR + 5]])} fill={CARRY}></path>}
+          {p.ring && (
+            <Fragment>
+              <path d={`M${p.ring[0]},${BORE + 1} v12.5 h20 v-12.5`} fill="var(--rd-panel)"></path>
+              <path d={oRing(p.ring[0] + 11.6, BORE + 6.7, 14.8, 13)} fill="var(--rd-insul)"></path>
+            </Fragment>
+          )}
+        </g>
+
+        <!-- the pressure, the load path and the section that carries it -->
+        <g stroke={gas} stroke-width="2">
+          {(k === 2 ? [222, 246] : [180, 206, 232]).map((y) => <line x1={p.face - 40} x2={p.face - 1} y1={y} y2={y} marker-end="url(#ct-hot)"></line>)}
+        </g>
+        <path d={p.flow} fill="none" stroke="var(--rd-panel)" stroke-opacity="0.75" stroke-width="5.5" stroke-linejoin="round"></path>
+        <path d={p.flow} fill="none" stroke={hot} stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ct-accent)"></path>
+        <path d={p.plane} fill="none" stroke={ink} stroke-width="2" stroke-dasharray="5 3"></path>
+        <line x1={p.pl.x} y1={p.pl.y - (k === 0 ? -4 : 4)} x2={p.pl.to[0]} y2={p.pl.to[1]} stroke={ink} stroke-width="1" stroke-opacity="0.75"></line>
+        <text x={p.pl.x + 4} y={p.pl.y} font-size="12.5" fill={ink}>{p.pl.t}</text>
+        {names[k].map((n) => (
+          <Fragment>
+            {n.to && <line x1={n.from![0]} y1={n.from![1]} x2={n.to[0]} y2={n.to[1]} stroke={ink} stroke-width="1" stroke-opacity="0.75"></line>}
+            {n.to && <circle cx={n.to[0]} cy={n.to[1]} r="2.8" fill={ink} stroke="var(--rd-panel)" stroke-width="1"></circle>}
+            <text x={n.x} y={n.y} text-anchor={n.a} font-size="12.5" fill={ink}>{n.t}</text>
+          </Fragment>
+        ))}
+        </g>
       </g>
     ))}
   </svg>
   <figcaption>
-    The case in grey, the closure in blue, the part that carries the end load in amber, the seal in red and the chamber
-    pressure p. In each, the case gets thick at the end: the joint ring carries the groove, the holes, the thread or
-    the flange, and the seal. In the last three, the seal sits on the pressure side of the joint, so the holes and the
-    grooves are not part of the pressure boundary.
+    A schematic. The case and the closure are two greys, hatched in opposite directions. The part that carries the end
+    load is amber. The red line is the path of the load, and the dashed line is the section of the amber part that
+    carries it. In each, the case gets thick at the end, because the thin wall cannot take a groove, a hole or a thread.
+    The seal sits on the pressure side of the joint, so the holes and the grooves are not part of the pressure boundary.
   </figcaption>
 </figure>

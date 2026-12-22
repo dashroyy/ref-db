@@ -60,6 +60,7 @@ import { FEATURES } from '../lib/locking';
       </dl>
       <figure class="lk-fig">
         <svg viewBox="0 0 420 200" data-chart role="img" aria-label="Bars comparing the sideways load with the slip capacity, and the self-loosening moment with the locking feature's running torque"></svg>
+        <figcaption>Top: the joint holds while the slip capacity is larger than the load (dashed). Bottom: the moment that unscrews the bolt once the joint slips, against the running torque of a prevailing-torque feature.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -174,21 +175,31 @@ import { FEATURES } from '../lib/locking';
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
       svg.replaceChildren();
       last = [load, cap, ramp, est, running];
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 200, L = 8, R = 12;
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
-      const group = (y: number, title: string, bars: [string, number, string, string][], unit: string, div: number) => {
-        const max = Math.max(...bars.map((b) => (Number.isFinite(b[1]) ? b[1] : 0))) * 1.05 || 1;
-        svg.append(el('text', { x: L, y, 'font-size': 13, 'font-weight': 600, fill: 'var(--rd-ink)' }, title));
+      const W = Math.round(Math.min(900, Math.max(300, svg.clientWidth || 420))), L = 8, VAL = 78;
+      const PITCH = 34, BAR = 11;
+      // mark: a value from the same group, drawn as a dashed line down to the bars it is compared with
+      const group = (y: number, title: string, bars: [string, number, string][], unit: string, div: number, mark: { v: number; from: number; to: number; note?: [number, string] }) => {
+        const max = Math.max(...bars.map((b) => (Number.isFinite(b[1]) ? b[1] : 0))) || 1, X = (v: number) => L + (v / max) * (W - L - VAL);
+        const yBar = (i: number) => y + 27 + i * PITCH;
+        svg.append(el('text', { x: L, y, 'font-size': 13, 'font-weight': 700, fill: 'var(--rd-ink)' }, title));
         bars.forEach(([name, v, color], i) => {
           if (!Number.isFinite(v)) return;
-          const yy = y + 10 + i * 22, w = (v / max) * (W - L - R);
-          svg.append(el('rect', { x: L, y: yy, width: Math.max(2, w), height: 16, rx: 2, fill: color, 'fill-opacity': 0.75 }));
-          svg.append(el('text', { x: L + 6, y: yy + 12, 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, `${name} ${f(v / div, div === 1 ? 0 : 1)} ${unit}`));
+          const x = L + Math.max(2, X(v) - L);
+          svg.append(el('text', { x: L, y: yBar(i) - 5, 'font-size': 12, fill: 'var(--rd-ink)' }, name));
+          svg.append(el('rect', { x: L, y: yBar(i), width: x - L, height: BAR, rx: 2, fill: color, 'fill-opacity': 0.85 }));
+          svg.append(el('text', { x: x + 7, y: yBar(i) + BAR - 1, 'font-size': 12, 'font-weight': 600, fill: 'var(--rd-ink)' }, `${f(v / div, div === 1 ? 0 : 1)} ${unit}`));
+          // the note goes beside a short bar, and above the end of a long one
+          if (mark.note && mark.note[0] === i) svg.append(el('text', { ...(x < W * 0.35 ? { x: x + 80, y: yBar(i) + BAR - 1 } : { x: W - VAL, y: yBar(i) - 5, 'text-anchor': 'end' }), 'font-size': 12, 'font-weight': 600, fill: color }, mark.note[1]));
         });
+        if (mark.v > 0 && Number.isFinite(bars[mark.to][1])) for (let i = mark.from + 1; i <= mark.to; i++)
+          svg.append(el('line', { x1: X(mark.v), x2: X(mark.v), y1: yBar(i), y2: yBar(i) + BAR + 5, stroke: 'var(--rd-ink)', 'stroke-width': 1.6, 'stroke-dasharray': '4 2' }));
       };
-      group(18, 'Sideways: load against grip', [['load, factored', load, 'var(--rd-accent)', ''], ['slip capacity', cap, 'var(--rd-ok)', '']], 'N', 1);
-      group(100, 'Unscrewing once it slips', [['ramp F·P/2π', ramp, 'var(--rd-warn)', ''], ['standard estimate F·P/2', est, 'var(--rd-warn)', ''], ['feature running torque', running, '#c79bff', '']], 'N·m', 1000);
+      const y2 = 27 + 2 * PITCH + 26, bars2: [string, number, string][] = [['standard estimate F·P/2', est, 'var(--rd-warn)'], ['thread ramp F·P/2π', ramp, 'var(--rd-warn)'], ['feature running torque', running, 'var(--rd-blue)']];
+      group(14, 'Sideways: load against grip', [['load, factored', load, 'var(--rd-accent)'], ['slip capacity', cap, cap >= load ? 'var(--rd-ok)' : 'var(--rd-accent)']], 'N', 1,
+        { v: load, from: 0, to: 1, note: load > 0 ? [1, `${f(cap / load, 1)} × the load`] : undefined });
+      group(y2, 'Unscrewing moment once it slips', bars2, 'N·m', 1000,
+        { v: 0, from: 0, to: 0, note: Number.isFinite(running) && est > 0 ? [2, `${f((100 * running) / est, running / est < 0.1 ? 1 : 0)}% of the estimate`] : undefined });
+      svg.setAttribute('viewBox', `0 0 ${W} ${y2 + 27 + (Number.isFinite(running) ? 2 : 1) * PITCH + BAR + 6}`);
     }
 
     if ('ResizeObserver' in window) {

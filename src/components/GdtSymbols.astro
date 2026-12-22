@@ -1,7 +1,73 @@
 ---
-// The geometric characteristics, grouped as ASME Y14.5 groups them: what each controls, whether it needs a datum, and
-// where it earns its place on motor hardware. Glyphs from src/lib/gdtglyphs.ts.
+// The geometric characteristics, grouped as ASME Y14.5 groups them: a picture of the tolerance zone, what each controls,
+// whether it needs a datum, and where it earns its place on motor hardware. Glyphs from src/lib/gdtglyphs.ts. The
+// pictures are drawn here: the part (st), the zone (zn, zl), the real surface or axis (sf) and the datum (dt).
 import { GLYPHS } from '../lib/gdtglyphs';
+import { bezier, path, span, type Pt } from '../lib/draw';
+
+type XY = (t: number) => Pt;
+const PI = Math.PI;
+/** A machined line is never straight: a small smooth error between -1 and 1. */
+const err = (t: number) => 0.62 * Math.sin(7.4 * t + 0.6) + 0.38 * Math.sin(17 * t + 2);
+const el = (cls: string, d: string) => `<path class="${cls}" d="${d}"/>`;
+const pts = (g: XY, n = 60) => span(0, 1, n).map(g);
+const seg = (a: Pt, b: Pt, off = 0): XY => {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+  return (t) => [a[0] + t * (b[0] - a[0]) + off * nx, a[1] + t * (b[1] - a[1]) + off * ny];
+};
+/** A straight zone of the half width h about the line from a to b, and the real surface in it. */
+const real = (a: Pt, b: Pt, h: number) => pts((t) => seg(a, b, 0.8 * h * err(t))(t));
+const zone = (a: Pt, b: Pt, h: number) => {
+  const u = [seg(a, b, h)(0), seg(a, b, h)(1)], v = [seg(a, b, -h)(0), seg(a, b, -h)(1)];
+  return el('zn', path([...u, v[1], v[0]])) + el('zl', path(u, false)) + el('zl', path(v, false));
+};
+const circle = (cx: number, cy: number, r: number, ry = r) => `M${cx + r},${cy} A${r},${ry} 0 1 1 ${cx - r},${cy} A${r},${ry} 0 1 1 ${cx + r},${cy} Z`;
+/** A datum flag. The triangle touches the feature at (x, y); the box goes down, or to the left. */
+const flag = (x: number, y: number, k: string, left = false) => left
+  ? el('dt', `M${x},${y} l-8,-5 v10 Z`) + `<rect class="db" x="${x - 24}" y="${y - 8}" width="16" height="16"/><text class="dx" x="${x - 16}" y="${y + 4.5}">${k}</text>`
+  : el('dt', `M${x},${y} l-5,8 h10 Z`) + `<rect class="db" x="${x - 8}" y="${y + 8}" width="16" height="16"/><text class="dx" x="${x}" y="${y + 20.5}">${k}</text>`;
+const basic = (x: number, y: number, t: string) => `<rect class="bb" x="${x - 14}" y="${y - 8}" width="28" height="16"/><text class="bx" x="${x}" y="${y + 4.5}">${t}</text>`;
+const dial = (x: number, y: number, ghost = false) => `<g${ghost ? ' opacity="0.45"' : ''}>${el('sf', `M${x},${y} v-9`)}<circle class="di" cx="${x}" cy="${y - 20}" r="11"/>${el('nd', `M${x},${y - 20} l5,-7`)}</g>`;
+const lobed = (r: number, a: number): Pt[] => span(0, 2 * PI, 90).map((t) => { const q = r + a * (0.7 * Math.sin(3 * t + 0.5) + 0.3 * Math.sin(7 * t)); return [100 + q * Math.cos(t), 52 + q * Math.sin(t)]; });
+
+// the curved part of the two profile pictures: a front line, and the same line moved back
+const crest = bezier([[22, 92], [38, 8], [104, 34], [134, 92]], 40);
+const off = (h: number, dx = 0, dy = 0, wavy = 0): Pt[] => crest.map((p, i) => {
+  const a = crest[Math.max(0, i - 1)], b = crest[Math.min(40, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), q = h + wavy * err(i / 40);
+  return [p[0] + (q * (b[1] - a[1])) / l + dx, p[1] - (q * (b[0] - a[0])) / l + dy];
+});
+const DX = 44, DY = -18;
+const back = (h: number) => off(h, DX, DY);
+/** The swept surface between the front line and the back line (its visible part, over the crest). */
+const sweep = (h: number) => path([...off(h), ...back(h).reverse()]);
+const curved = el('st', path([...off(0, DX, DY), [134, 92], [22, 92]])) + el('st dk', sweep(0)) + el('st', path(off(0)));
+
+const shaft = el('st', 'M14,52 H58 V38 H168 V86 H58 V72 H14 Z') + el('rd', 'M58,38 H168 V46 H58 Z') + el('ax', 'M6,62 H190') + flag(34, 72, 'A')
+  + el('sf nf', 'M178,48 A8,15 0 1 1 178,76') + el('ah', 'M177,76 l8,-5 l0,9 Z');
+const straightBar = (s: number) => pts((t) => [22 + 156 * t, 52 + 5 * err(0.8 * t + 0.1) + s * 24]);
+const barrel = (s: number) => pts((t) => [38 + 118 * t, 52 + s * (31 + 3.6 * err(0.9 * t + (s > 0 ? 0.3 : 0)))]);
+const slope = real([52, 78], [168, 11], 6).filter(([, y]) => y < 75);
+const PIC: Record<string, string> = {
+  straightness: el('st', path([...straightBar(-1), ...straightBar(1).reverse()])) + el('zn', 'M10,44 H190 A3,8 0 0 1 190,60 H10 A3,8 0 0 1 10,44 Z') + el('zl', 'M10,44 H190 M10,60 H190') + el('zl', circle(190, 52, 3, 8)) + el('sf', path(straightBar(0), false)),
+  flatness: el('st', path([...real([28, 34], [172, 46], 6), [172, 90], [28, 90]])) + zone([14, 32.8], [186, 47.2], 6) + el('sf', path(real([28, 34], [172, 46], 6), false)),
+  circularity: el('st', path(lobed(38, 4.4))) + el('zn eo', circle(100, 52, 44) + circle(100, 52, 32)) + el('zl', circle(100, 52, 44) + circle(100, 52, 32)) + el('sf', path(lobed(38, 4.4))),
+  cylindricity: el('st', `${path([...barrel(-1), [156, 52], ...barrel(1).reverse()], false)} A11,31 0 0 1 ${barrel(-1)[0].map((v) => v.toFixed(1)).join(',')} Z`) + el('st dk', circle(156, 52, 11, 31))
+    + el('zn eo', 'M38,14 H156 A13,38 0 0 1 156,90 H38 A13,38 0 0 1 38,14 Z M38,27 H156 A9,25 0 0 1 156,77 H38 A9,25 0 0 1 38,27 Z')
+    + el('zl', 'M38,14 H156 M38,90 H156 M38,27 H156 M38,77 H156' + circle(156, 52, 13, 38) + circle(156, 52, 9, 25)) + el('zl', 'M38,14 A13,38 0 0 0 38,90 M38,27 A9,25 0 0 0 38,77') + el('sf', path(barrel(-1), false)) + el('sf', path(barrel(1), false)),
+  perpendicularity: el('st', path([[24, 60], [66, 60], [66, 10], ...real([116, 10], [116, 60], 6.5), [176, 60], [176, 78], [24, 78]])) + zone([116, 4], [116, 60], 6.5) + el('sf', path(real([116, 10], [116, 60], 6.5), false)) + el('nf mu', 'M123,50 h9 v10') + el('nf dl', 'M24,78 H176') + flag(44, 78, 'A'),
+  angularity: el('st', path([[52, 78], ...slope, [168, 78]])) + zone([52, 78], [178, 5.2], 6) + el('sf', path([[52, 78], ...slope], false)) + el('nf mu', 'M104,78 A52,52 0 0 0 97,52') + basic(130, 63, '30°') + el('nf dl', 'M40,78 H168') + flag(150, 78, 'A'),
+  parallelism: el('st', path([...real([28, 34], [172, 34], 6), [172, 78], [28, 78]])) + zone([14, 34], [186, 34], 6) + el('sf', path(real([28, 34], [172, 34], 6), false)) + el('nf dl', 'M28,78 H172') + flag(50, 78, 'A'),
+  position: el('st eo', `M32,6 H186 V78 H32 Z ${circle(116, 37, 24)}`) + el('nf dl', 'M32,6 V78 H186') + el('zn', circle(112, 42, 13)) + el('zl', circle(112, 42, 13)) + el('nf mu', 'M112,24 V84 M94,42 H168 M32,42 H46 M74,42 H86 M160,42 V52 M160,68 V78')
+    + basic(60, 42, '40') + basic(160, 60, '18') + '<circle class="pt" cx="116" cy="37" r="3"/>' + flag(32, 24, 'B', true) + flag(62, 78, 'C'),
+  concentricity: el('st', path(lobed(41, 3))) + el('st dk', circle(100, 52, 24)) + el('ax', 'M52,52 H148 M100,4 V100') + el('zn', circle(100, 52, 11)) + el('zl', circle(100, 52, 11)) + [[104, 49], [102, 56], [106, 54], [103, 52]].map(([x, y]) => `<circle class="pt" cx="${x}" cy="${y}" r="2"/>`).join('') + el('nf bl', circle(100, 52, 24)) + el('nf mu', 'M76,52 H40') + flag(40, 52, 'A', true),
+  symmetry: el('st', 'M40,8 H84 V42 H122 V8 H160 V62 H40 Z') + el('ax', 'M100,2 V68') + el('zn', 'M93,3 H107 V48 H93 Z') + el('zl', 'M93,3 V48 M107,3 V48') + [11, 20, 29, 38].map((y, i) => `<circle class="pt" cx="${103 + [0, 1.5, -1, 1][i]}" cy="${y}" r="2.2"/>`).join('')
+    + el('nf mu', 'M40,64 V80 M160,64 V80 M44,76 H156') + el('ah', 'M40,76 l9,-3 v6 Z M160,76 l-9,-3 v6 Z') + flag(100, 76, 'A'),
+  profileLine: curved + el('zn', path([...off(6, DX / 2, DY / 2), ...off(-6, DX / 2, DY / 2).reverse()])) + el('zl', path(off(6, DX / 2, DY / 2), false)) + el('zl', path(off(-6, DX / 2, DY / 2), false)) + el('sf', path(off(0, DX / 2, DY / 2, 4.6), false)),
+  profileSurface: curved + el('zn', path([...off(6), ...back(6).reverse()])) + el('zn', path([...off(6), ...off(-6).reverse()])) + el('zl', path(off(6), false)) + el('zl', path(back(6), false)) + el('zl', path(off(-6), false))
+    + [0, 0.33, 0.67, 1].map((t) => el(`sf${t ? ' th' : ''}`, path(off(0, DX * t, DY * t, 4.6), false))).join(''),
+  runout: shaft + el('zn', 'M108,34 H122 V42 H108 Z') + el('zl', 'M108,34 h14 M108,42 h14') + el('nf hl', 'M115,38 A7,24 0 0 1 115,86') + dial(115, 37),
+  totalRunout: shaft + el('zn', 'M62,34 H164 V42 H62 Z') + el('zl', 'M62,34 H164 M62,42 H164') + dial(80, 37, true) + dial(146, 37) + el('nf mu', 'M98,17 H126') + el('ah', 'M134,17 l-9,-4.5 v9 Z'),
+};
 
 const GROUPS: { name: string; datum: string; items: { key: string; name: string; controls: string; motor: string; gone?: boolean }[] }[] = [
   { name: 'Form', datum: 'never uses a datum', items: [
@@ -32,43 +98,88 @@ const GROUPS: { name: string; datum: string; items: { key: string; name: string;
 ---
 
 <figure class="viz gsy">
-  <p class="viz-title">The geometric characteristics</p>
+  <p class="viz-title">The geometric characteristics and their tolerance zones</p>
+  <p class="gsy-key"><span><i class="k-z"></i>tolerance zone</span> <span><i class="k-s"></i>real surface or axis</span> <span><i class="k-d"></i>datum</span></p>
+  <div class="gsy-groups">
   {GROUPS.map((g) => (
-    <section class="gsy-group">
+    <section class="gsy-group" style={`--n:${g.items.length}`}>
       <h4>{g.name} <span>{g.datum}</span></h4>
       <div class="gsy-grid">
         {g.items.map((it) => (
           <div class:list={['gsy-card', { gone: it.gone }]}>
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d={GLYPHS[it.key].d} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path>
-              {GLYPHS[it.key].fill && <path d={GLYPHS[it.key].fill} fill="currentColor"></path>}
-            </svg>
-            <div>
+            <svg class="gsy-pic" viewBox="0 0 200 104" aria-hidden="true" set:html={PIC[it.key]}></svg>
+            <div class="gsy-name">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d={GLYPHS[it.key].d} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path>
+                {GLYPHS[it.key].fill && <path d={GLYPHS[it.key].fill} fill="currentColor"></path>}
+              </svg>
               <b>{it.name}</b>
-              <p>{it.controls}</p>
-              <p class="gsy-motor">{it.motor}</p>
             </div>
+            <p>{it.controls}</p>
+            <p class="gsy-motor">{it.motor}</p>
           </div>
         ))}
       </div>
     </section>
   ))}
+  </div>
   <figcaption>
-    Form controls a feature on its own; orientation, location and runout control it relative to datums; profile can do
-    either. Each has a tolerance zone of a particular shape: the frame says which.
+    The real surface or axis must be in the zone. Form controls a feature on its own, so its zone can tilt with the part.
+    Orientation, location and runout control a feature relative to datums, so the datums hold their zones. Profile can do
+    either. The errors are exaggerated.
   </figcaption>
 </figure>
 
 <style>
-  .gsy-group { margin: 0.6rem 0 0 !important; }
-  .gsy-group h4 { margin: 0 0 0.4rem !important; font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-ink); }
+  .gsy-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.4rem; margin: 0 !important; font-size: var(--sl-text-xs); color: var(--rd-ink); }
+  .gsy-key span { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0 !important; }
+  .gsy-key i { width: 1.6rem; height: 0.75rem; margin: 0 !important; }
+  .k-z { background: color-mix(in srgb, var(--rd-accent) 30%, transparent); border-block: 1.5px solid var(--rd-accent); }
+  .k-s { background: linear-gradient(var(--rd-ink), var(--rd-ink)) center / 100% 2.5px no-repeat; }
+  .k-d { border: 1.5px solid var(--rd-blue); width: 0.9rem !important; height: 0.9rem !important; }
+  /* form: four cards; orientation and location: three; profile and runout share a row of four */
+  .gsy-groups { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.9rem 0.5rem; margin-top: 0.8rem !important; }
+  .gsy-group { grid-column: span 12; margin: 0 !important; display: flex; flex-direction: column; }
+  .gsy-group[style*='--n:2'] { grid-column: span 6; }
+  .gsy-group h4 { margin: 0 0 0.4rem !important; font-size: var(--sl-text-xs); color: var(--rd-ink); }
   .gsy-group h4 span { color: var(--rd-muted); letter-spacing: 0.04em; text-transform: none; margin-left: 0.4rem; }
-  .gsy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.5rem; }
+  .gsy-grid { flex: 1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.5rem; }
   .gsy-grid > * { margin: 0 !important; }
-  .gsy-card { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem 0.6rem; border: 1px solid var(--rd-line); border-radius: 6px; }
-  .gsy-card svg { flex: 0 0 auto; width: 1.9rem; height: 1.9rem; color: var(--rd-accent); }
-  .gsy-card.gone svg { color: var(--rd-muted); }
-  .gsy-card b { font-size: var(--sl-text-sm); }
-  .gsy-card p { margin: 0.15rem 0 0 !important; font-size: var(--sl-text-xs); line-height: 1.45; }
+  .gsy-card { padding: 0.5rem 0.6rem 0.6rem; border: 1px solid var(--rd-line); border-radius: 6px; }
+  .gsy-card > * { margin-top: 0 !important; }
+  .gsy-pic { display: block; width: 100%; height: 6.6rem; }
+  .gone .gsy-pic { filter: grayscale(1); opacity: 0.6; }
+  .gsy-name { display: flex; align-items: center; gap: 0.45rem; margin: 0.45rem 0 0 !important; }
+  .gsy-name > * { margin: 0 !important; }
+  .gsy-name svg { flex: 0 0 auto; width: 1.6rem; height: 1.6rem; color: var(--rd-accent); }
+  .gone .gsy-name svg { color: var(--rd-muted); }
+  .gsy-card b { font-size: var(--sl-text-sm); line-height: 1.2; }
+  .gsy-card p { margin: 0.25rem 0 0 !important; font-size: var(--sl-text-xs); line-height: 1.45; }
   .gsy-card .gsy-motor { color: var(--rd-muted); }
+  @media (max-width: 50rem) {
+    .gsy-group, .gsy-group[style*='--n:2'] { grid-column: span 12; }
+    .gsy-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
+  }
+  .gsy-pic :global(*) { fill: none; stroke-linejoin: round; }
+  .gsy-pic :global(.st) { fill: color-mix(in srgb, var(--rd-steel) 70%, var(--rd-panel)); stroke: var(--rd-ink); stroke-opacity: 0.5; stroke-width: 0.8; }
+  .gsy-pic :global(.st.dk) { fill: color-mix(in srgb, var(--rd-steel) 45%, var(--rd-panel)); }
+  .gsy-pic :global(.eo) { fill-rule: evenodd; }
+  .gsy-pic :global(.rd) { fill: #fff; fill-opacity: 0.18; }
+  .gsy-pic :global(.zn) { fill: var(--rd-accent); fill-opacity: 0.3; }
+  .gsy-pic :global(.zl) { stroke: var(--rd-accent); stroke-width: 1.4; }
+  .gsy-pic :global(.hl) { stroke: var(--rd-accent); stroke-width: 1.8; }
+  .gsy-pic :global(.sf) { stroke: var(--rd-ink); stroke-width: 2; }
+  .gsy-pic :global(.sf.th) { stroke-width: 1; stroke-opacity: 0.8; }
+  .gsy-pic :global(.pt), .gsy-pic :global(.ah) { fill: var(--rd-ink); }
+  .gsy-pic :global(.ax) { stroke: var(--rd-ink); stroke-opacity: 0.7; stroke-width: 1; stroke-dasharray: 12 3 3 3; }
+  .gsy-pic :global(.mu) { stroke: var(--rd-ink); stroke-width: 1; }
+  .gsy-pic :global(.dt) { fill: var(--rd-blue); }
+  .gsy-pic :global(.dl), .gsy-pic :global(.bl) { stroke: var(--rd-blue); stroke-width: 2.2; }
+  .gsy-pic :global(.db) { fill: var(--rd-panel); stroke: var(--rd-blue); stroke-width: 1.3; }
+  .gsy-pic :global(.bb) { fill: var(--rd-panel); stroke: var(--rd-ink); stroke-width: 1; }
+  .gsy-pic :global(.di) { fill: var(--rd-panel); stroke: var(--rd-ink); stroke-width: 1.6; }
+  .gsy-pic :global(.nd) { stroke: var(--rd-accent); stroke-width: 1.8; }
+  .gsy-pic :global(text) { font-family: var(--sl-font-mono); font-size: 12.5px; font-weight: 600; text-anchor: middle; }
+  .gsy-pic :global(.dx) { fill: var(--rd-blue); }
+  .gsy-pic :global(.bx) { fill: var(--rd-ink); }
 </style>

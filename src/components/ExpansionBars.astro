@@ -2,35 +2,46 @@
 // How far a 300 mm diameter grows over 100 °C, by material: the expansion coefficients of the material library for the
 // materials of the site's worked examples, plus the illustrative composite propellant of the propellant-grain page.
 import { material, DEFAULTS as D } from '../lib/materials';
+import DrawDefs from './DrawDefs.astro';
 
 const keys = [D.propellant, D.aluminium, D.stainless, D.nickel, D.caseSteel, D.titanium, D.cfrpLaminate];
-const rows = keys.map((k) => material(k)!).map((m) => ({
-  name: m.name.replace(/ \(.*\)/, '').replace(', quasi-isotropic laminate', ' laminate').replace(', HTPB type', ''),
+const rows = keys.map((k) => ({ k, m: material(k)! })).map(({ k, m }) => ({
+  k, name: m.name.replace(/ \(.*\)/, '').replace(', quasi-isotropic laminate', ' laminate').replace(', HTPB type', ''),
   alpha: m.alpha!, color: m.kind === 'propellant' ? 'var(--rd-accent)' : m.kind === 'composite' ? 'var(--rd-ok)' : 'var(--rd-blue)',
 })).sort((a, b) => b.alpha - a.alpha);
 const growth = (a: number) => 300 * a * 100; // mm
-const W = 320, L = 6, BW = 308, ROW = 30, MAX = 0.8; // bars to 0.8 mm; propellant runs off the scale
+const L = 212, BW = 560, ROW = 33, BH = 19, T = 10; // all bars to one scale: the longest one fills BW
+const X = (g: number) => L + (g / growth(rows[0].alpha)) * BW;
+const iP = rows.findIndex((r) => r.k === D.propellant), iC = rows.findIndex((r) => r.k === D.caseSteel);
+const mid = (i: number) => T + i * ROW + BH / 2;
+const xC = X(growth(rows[iC].alpha)) + 74, xP = X(growth(rows[iP].alpha));
+const times = Math.round(rows[iP].alpha / rows[iC].alpha);
 ---
 
 <figure class="viz">
-  <p class="viz-title">Growth of a 300 mm diameter over 100 °C</p>
-  <svg viewBox={`0 0 ${W} ${rows.length * ROW + 30}`} role="img" aria-labelledby="eb-desc" style="max-width: 400px; margin: 0 auto;">
+  <p class="viz-title">Growth of a 300 <span class="nc">mm</span> diameter over 100 °C</p>
+  <svg viewBox={`0 0 860 ${T + rows.length * ROW + 22}`} role="img" aria-labelledby="eb-desc">
     <desc id="eb-desc">
-      Bar chart of how much a 300 millimetre diameter grows over 100 degrees. Propellant is off the
-      scale: {rows.map((r) => `${r.name} ${growth(r.alpha).toFixed(2)} mm`).join('; ')}.
+      Bar chart, all bars to one scale, of how much a 300 millimetre diameter grows over 100 degrees. The growth
+      is {rows.map((r) => `${r.name} ${growth(r.alpha).toFixed(2)} mm`).join('; ')}. An arrow compares the case steel with
+      the propellant: the propellant grows about {times} times as much.
     </desc>
+    <DrawDefs id="eb" />
+    <line x1={L} x2={L} y1={T - 5} y2={T + rows.length * ROW - 6} stroke="var(--rd-muted)"></line>
     {rows.map((r, i) => {
-      const y = 8 + i * ROW, g = growth(r.alpha), off = g > MAX, w = (Math.min(g, MAX) / MAX) * BW;
+      const y = T + i * ROW, x = X(growth(r.alpha));
       return (
         <g>
-          <text x={L} y={y + 11} font-size="12" fill="var(--rd-ink)">{r.name}</text>
-          <rect x={L} y={y + 15} width={Math.max(2, w)} height="10" rx="2" fill={r.color} fill-opacity="0.8"></rect>
-          {off && <path d={`M${L + w - 12},${y + 13} l6,14 M${L + w - 6},${y + 13} l6,14`} stroke="var(--rd-panel)" stroke-width="3"></path>}
-          <text x={W - 4} y={y + 11} text-anchor="end" font-size="12" font-weight="600" fill={r.color}>{g.toFixed(2)} mm{off ? ' →' : ''}</text>
+          <text x={L - 12} y={y + 14} text-anchor="end" font-size="13" fill="var(--rd-ink)">{r.name}</text>
+          <rect x={L} y={y} width={x - L} height={BH} rx="2" fill={r.color} fill-opacity="0.8"></rect>
+          <text x={x + 8} y={y + 14} font-size="13" font-weight="600" fill="var(--rd-ink)">{growth(r.alpha).toFixed(2)} mm</text>
         </g>
       );
     })}
-    <text x={L} y={rows.length * ROW + 24} font-size="12" fill="var(--rd-muted)">α × diameter × ΔT · typical values</text>
+    <line x1={xP} x2={xP} y1={mid(iP) + BH / 2 + 3} y2={mid(iC) + 9} stroke="var(--rd-accent)" stroke-dasharray="3 3"></line>
+    <line x1={xC} x2={xP - 1} y1={mid(iC)} y2={mid(iC)} stroke="var(--rd-accent)" stroke-width="1.4" marker-end="url(#eb-accent)"></line>
+    <text x={(xC + xP) / 2} y={mid(iC) - 8} text-anchor="middle" font-size="13" fill="var(--rd-accent)">propellant: {times} times the steel case it is bonded to</text>
+    <text x="848" y={T + rows.length * ROW + 14} text-anchor="end" font-size="12" fill="var(--rd-muted)">α × 300 mm × 100 °C, typical values</text>
   </svg>
   <figcaption>
     Metals differ by a factor of about three; propellant grows eight times as much as the steel case it is bonded to, and

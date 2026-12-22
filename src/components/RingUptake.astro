@@ -1,0 +1,195 @@
+---
+// Animation: rubber O-rings absorb the test gas, so a joint with no leak path loses pressure in a decay test. A longer
+// hold makes the reading more exact, but does not remove the uptake. The same hold on a known-good joint measures it.
+// Nitrogen in NBR: Jung et al. (2022), Table 1. The test is the worked example of make/leak-testing.
+// State: uptake() in src/lib/explainers.ts (section 94).
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { oRing } from '../lib/draw';
+import { HELIUM, LEAK, UPTAKE, uptake, ruFall, ruAllow, ruRead, ruUnc, ruDepth, ruX, ruY, attrs } from '../lib/explainers';
+
+const S = uptake([1, 1, 1, 1]);
+const U = UPTAKE;
+const C = U.chart;
+const { soak, hold, long } = LEAK;
+const f1 = (x: number) => x.toFixed(1);
+const pg = Math.round((LEAK.pAbs - 101325) / 1000); // kPa gauge
+const cc = Math.round(LEAK.V * 1e6);
+const min = (s: number) => Math.round(s / 60);
+const over = Math.round(U.leak * ruAllow(long)); // Pa: the leak of the second joint in the long hold
+const both = Math.SQRT2 * ruUnc(long); // two joints, two holds
+const steps = [
+  {
+    ms: U.ms[0],
+    html: `<b>The joint has no leak, but the rubber absorbs the gas.</b> The test volume is ${cc} cm³: the space between two O-rings, the port, the line and the gauge. It is filled with nitrogen to ${pg} kPa gauge. For this example only, both seals are nitrile (NBR) rings, and there is no leak path. Nitrogen dissolves into the face of each ring and diffuses inward. After a ${min(soak)} minute soak, it is approximately ${ruDepth(soak).toFixed(1)} mm deep. The gas temperature is now stable, but the rubber is far from full.`,
+  },
+  {
+    ms: U.ms[1],
+    html: `<b>The decay test reads the uptake as a leak.</b> In a ${min(hold)} minute hold, the rings take ${Math.round(ruFall(hold))} Pa of nitrogen out of the space. This is after the temperature correction. A leak at the allowable rate takes ${Math.round(ruAllow(hold))} Pa. The test reads ${f1(ruRead(hold))} ± ${f1(ruUnc(hold))} times the allowable, and it rejects a joint with no leak. The ± includes only the errors of the readings. The uptake is computed here from the nitrogen data of Jung et al. (2022) for one NBR, for illustration only.`,
+  },
+  {
+    ms: U.ms[2],
+    html: `<b>A longer hold does not remove the uptake.</b> A ${min(long)} minute hold makes the reading errors smaller. The test now reads ${f1(ruRead(long))} ± ${f1(ruUnc(long))} times the allowable. The result is more precise, and it is still wrong. The uptake rate falls slowly: four times the time after the fill gives half the rate. The flow through a leak path is almost constant.`,
+  },
+  {
+    ms: U.ms[3],
+    html: `<b>Measure the uptake on a known-good joint.</b> First use a more sensitive method to show that this joint leaks much less than the allowable. Use new rings of the same size and compound, and the same lubricant, gas, pressure, temperature and times. Subtract the two results. In this example, the second joint falls ${over} Pa more than the known-good joint. This is ${f1(U.leak)} ± ${f1(both)} times the allowable, so you reject the second joint. The two sets of rings must absorb the same quantity. A difference of ${Math.round(100 * U.dif)}% is ${f1(U.dif * ruRead(long))} times the allowable, and the result is then not certain. If the rings differ too much, use a tracer test with a read window.`,
+  },
+];
+const yT = [0, 500, 1000, 1500];
+const xT = [0, 10, 20, 30];
+const sub = `NBR O-rings, AS568-379 size · nitrogen at ${pg} kPa gauge · ${cc} cm³ · room temperature · for this example only`;
+// the drawing: the gland is to scale (bore to groove floor), and each ring is squeezed against its outer groove wall
+const r1 = (v: number) => Math.round(v * 10) / 10;
+const bore = 126, floor = 226, land = 131, cy = (bore + floor) / 2, h = floor - bore;
+const px = h / HELIUM.gland; // px in 1 mm
+const w = HELIUM.ring.cs * px, half = h / 2 + (Math.PI * (w * w - h * h)) / 8 / h;
+const g1 = [30, 200], g2 = [266, 436]; // the two grooves, 7.3 mm wide
+const c1 = r1(g1[0] + half), c2 = r1(g2[1] - half); // the rings
+const cA = r1(c1 + half - h / 2), cB = r1(c2 - half + h / 2); // the centres of their round gas faces
+const casing = `M16,92 H450 V${bore} H16 Z`;
+const closure = `M16,${land} H${g1[0]} V${floor} H${g1[1]} V${land} H${g2[0]} V${floor} H${g2[1]} V${land} H450 V264 H16 Z`;
+const at = (i: number) => r1(1000 * (1 - (((3 * U.skin.mm * px) / (h / 2)) * i) / (U.skin.n - 1))) / 1000; // the shade: 3 times deeper
+const B = { x: 146, k: 19 }; // the bars: px for 1 time the allowable
+const whisk = (v: number, e: number, y: number) => `M${r1(B.x + B.k * (v - e))},${y - 4} v8 m0,-4 H${r1(B.x + B.k * (v + e))} m0,-4 v8`;
+---
+
+<Explainer name="uptake" title="Animation · O-rings that absorb gas can fail a good joint" steps={steps}>
+  <svg viewBox="0 0 860 374" role="img" aria-labelledby="ru-desc">
+    <desc id="ru-desc">
+      Left: a section through a joint. A closure with two O-ring grooves is in the bore of a case. Nitrogen fills the
+      space between the two rings through a port, and each ring sits against the outer wall of its groove. The blue shade
+      in the gas side of each ring is the nitrogen that the rubber absorbed. It goes deeper with time, and it is drawn 3
+      times deeper than to scale. Below, bars give the reading of each test. Right: a chart of the pressure fall after the
+      temperature correction, against the time from the start of the hold, from 0 to 33 minutes. The curves rise, because
+      the chart shows the fall. A dashed line shows a leak at the allowable rate. The curve of a joint with no leak path
+      is far above this line. The pressure in this joint falls 480 pascals in 10 minutes and 1243 pascals in 33 minutes.
+      The test reads this as 9.5 and then 7.4 times the allowable. Last, a second joint with the same type of rings and a
+      real leak path gives a higher curve. The pressure falls 334 pascals more than in the first joint. The difference is
+      2.0 times the allowable, plus or minus 0.7. All numbers are computed here, for illustration only.
+    </desc>
+    <DrawDefs id="ru" />
+    <defs>
+      <radialGradient id="ru-gA" gradientUnits="userSpaceOnUse" cx={cA} cy={cy} r={h / 2}>
+        <stop data-k="ruG6" offset={at(6)} stop-color="var(--rd-blue)" {...attrs(S.ruG6)}></stop>
+        <stop data-k="ruG5" offset={at(5)} stop-color="var(--rd-blue)" {...attrs(S.ruG5)}></stop>
+        <stop data-k="ruG4" offset={at(4)} stop-color="var(--rd-blue)" {...attrs(S.ruG4)}></stop>
+        <stop data-k="ruG3" offset={at(3)} stop-color="var(--rd-blue)" {...attrs(S.ruG3)}></stop>
+        <stop data-k="ruG2" offset={at(2)} stop-color="var(--rd-blue)" {...attrs(S.ruG2)}></stop>
+        <stop data-k="ruG1" offset={at(1)} stop-color="var(--rd-blue)" {...attrs(S.ruG1)}></stop>
+        <stop data-k="ruG0" offset="1" stop-color="var(--rd-blue)" {...attrs(S.ruG0)}></stop>
+      </radialGradient>
+      <radialGradient id="ru-gB" href="#ru-gA" gradientUnits="userSpaceOnUse" cx={cB} cy={cy} r={h / 2}></radialGradient>
+      <!-- the shade fades out where the ring touches the metal -->
+      <linearGradient id="ru-f" x1="0" x2="1"><stop offset="0" stop-color="white" stop-opacity="0"></stop><stop offset="0.5" stop-color="white"></stop></linearGradient>
+      <linearGradient id="ru-f2" x1="1" x2="0"><stop offset="0" stop-color="white" stop-opacity="0"></stop><stop offset="0.5" stop-color="white"></stop></linearGradient>
+      <mask id="ru-mA" maskUnits="userSpaceOnUse" x={cA} y={bore} width={h / 2} height={h}><rect x={cA} y={bore} width={h / 2} height={h} fill="url(#ru-f)"></rect></mask>
+      <mask id="ru-mB" maskUnits="userSpaceOnUse" x={cB - h / 2} y={bore} width={h / 2} height={h}><rect x={cB - h / 2} y={bore} width={h / 2} height={h} fill="url(#ru-f2)"></rect></mask>
+    </defs>
+
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text x="16" y="42" font-size="12" fill="var(--rd-muted)">{sub}</text>
+
+    <!-- the gauge and its line -->
+    <circle cx="233" cy="66" r="14" fill="var(--rd-panel)" stroke="var(--rd-steel)" stroke-width="3"></circle>
+    <line x1="233" y1="69" x2="241" y2="60" stroke="var(--rd-ink)" stroke-width="1.8" stroke-linecap="round"></line>
+    <circle cx="233" cy="68" r="2" fill="var(--rd-ink)"></circle>
+    <rect x="226" y="81" width="14" height="12" fill="var(--rd-steel)"></rect>
+    <text x="256" y="70" font-size="12" fill="var(--rd-ink)">port, line and gauge</text>
+
+    <!-- the joint: the case above, and the closure with its two grooves below -->
+    <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={casing} fill="var(--rd-steel)" fill-opacity="0.75"></path>
+      <path d={closure} fill="var(--rd-steel)" fill-opacity="0.5"></path>
+    </g>
+    <path d={casing} fill="url(#ru-cut)"></path>
+    <path d={closure} fill="url(#ru-cut2)"></path>
+    <rect x="228" y="81" width="10" height={bore - 81} fill="var(--rd-panel)"></rect>
+    <g data-k="ruGas" {...attrs(S.ruGas)}>
+      <path d={`M${cA},${bore} H228 V80 H238 V${bore} H${cB} V${floor} H${g2[0]} V${land} H${g1[1]} V${floor} H${cA} Z`} fill="var(--rd-blue)" fill-opacity="0.45"></path>
+    </g>
+    {[oRing(c1, cy, w, h), oRing(c2, cy, w, h)].map((d) => <path d={d} fill="var(--rd-insul)" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="1"></path>)}
+    <path d={`M${cA},${bore} A${h / 2},${h / 2} 0 0 1 ${cA},${floor} Z`} fill="url(#ru-gA)" mask="url(#ru-mA)"></path>
+    <path d={`M${cB},${bore} A${h / 2},${h / 2} 0 0 0 ${cB},${floor} Z`} fill="url(#ru-gB)" mask="url(#ru-mB)"></path>
+    <text class="halo" x="24" y="113" font-size="12" fill="var(--rd-ink)">case</text>
+    <text class="halo" x="24" y="250" font-size="12" fill="var(--rd-ink)">closure</text>
+    <text class="halo" x="80" y={cy + 4} font-size="12" text-anchor="middle" fill="var(--rd-ink)">NBR ring</text>
+    <text class="halo" x="386" y={cy + 4} font-size="12" text-anchor="middle" fill="var(--rd-ink)">NBR ring</text>
+    <g data-k="ruGasT" {...attrs(S.ruGasT)}>
+      <line x1="186" x2="186" y1="239" y2="217" stroke="var(--rd-ink)" stroke-width="0.9"></line>
+      <circle cx="186" cy="217" r="2.5" fill="var(--rd-ink)"></circle>
+      <text class="halo" x="150" y="251" font-size="12" fill="var(--rd-ink)">{`nitrogen, ${pg} kPa gauge`}</text>
+    </g>
+    <g data-k="ruPathL" {...attrs(S.ruPathL)}>
+      <line x1="270" x2="470" y1={bore + 2.5} y2={bore + 2.5} stroke="var(--rd-accent)" stroke-width="2.4" marker-end="url(#ru-accent)"></line>
+      <text class="halo" x={c2} y="115" font-size="12" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">leak path</text>
+    </g>
+    <text x="16" y="280" font-size="12" fill="var(--rd-muted)">blue in the ring: the nitrogen added, drawn 3 times deeper</text>
+
+    <!-- the results -->
+    <text x="16" y="301" font-size="12" fill="var(--rd-ink)">reading, × the allowable (dashed line: 1)</text>
+    <g data-k="ruV1" {...attrs(S.ruV1)}>
+      <text x={B.x - 8} y="320" font-size="12" text-anchor="end" fill="var(--rd-ink)">{`no leak, ${min(hold)} min`}</text>
+      <rect x={B.x} y="310" width={r1(B.k * ruRead(hold))} height="12" fill="var(--rd-blue)"></rect>
+      <path d={whisk(ruRead(hold), ruUnc(hold), 316)} stroke="var(--rd-ink)" stroke-width="1.4" fill="none"></path>
+      <text x={r1(B.x + B.k * (ruRead(hold) + ruUnc(hold)) + 8)} y="320" font-size="12" fill="var(--rd-ink)">{`${f1(ruRead(hold))} ± ${f1(ruUnc(hold))}`}</text>
+    </g>
+    <g data-k="ruV2" {...attrs(S.ruV2)}>
+      <text x={B.x - 8} y="341" font-size="12" text-anchor="end" fill="var(--rd-ink)">{`no leak, ${min(long)} min`}</text>
+      <rect x={B.x} y="331" width={r1(B.k * ruRead(long))} height="12" fill="var(--rd-blue)"></rect>
+      <path d={whisk(ruRead(long), ruUnc(long), 337)} stroke="var(--rd-ink)" stroke-width="1.4" fill="none"></path>
+      <text x={r1(B.x + B.k * (ruRead(long) + ruUnc(long)) + 8)} y="341" font-size="12" fill="var(--rd-ink)">{`${f1(ruRead(long))} ± ${f1(ruUnc(long))}`}</text>
+    </g>
+    <g data-k="ruV3" {...attrs(S.ruV3)}>
+      <text x={B.x - 8} y="362" font-size="12" text-anchor="end" fill="var(--rd-ink)">the difference</text>
+      <rect x={B.x} y="352" width={r1(B.k * U.leak)} height="12" fill="var(--rd-accent)"></rect>
+      <path d={whisk(U.leak, both, 358)} stroke="var(--rd-ink)" stroke-width="1.4" fill="none"></path>
+      <text x={r1(B.x + B.k * (U.leak + both) + 8)} y="362" font-size="12" fill="var(--rd-ink)">{`${f1(U.leak)} ± ${f1(both)}: reject the second joint`}</text>
+    </g>
+    <line x1={B.x} x2={B.x} y1="307" y2="367" stroke="var(--rd-muted)"></line>
+    <line x1={B.x + B.k} x2={B.x + B.k} y1="307" y2="367" stroke="var(--rd-warn)" stroke-width="1.8" stroke-dasharray="4 3"></line>
+
+    <!-- the chart -->
+    <text x="478" y="66" font-size="12" fill="var(--rd-ink)">pressure fall, temperature corrected, Pa</text>
+    {yT.map((v) => (
+      <g>
+        <line x1={C.x0} x2={C.x1} y1={r1(ruY(v))} y2={r1(ruY(v))} stroke={v ? 'var(--rd-line)' : 'var(--rd-muted)'} stroke-width={v ? 0.8 : 1}></line>
+        <text x={C.x0 - 7} y={r1(ruY(v) + 4)} font-size="12" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    <line x1={C.x0} x2={C.x0} y1={C.y1} y2={C.y0} stroke="var(--rd-muted)"></line>
+    {xT.map((m) => (
+      <g>
+        <line x1={r1(ruX(m * 60))} x2={r1(ruX(m * 60))} y1={C.y0} y2={C.y0 + 5} stroke="var(--rd-muted)"></line>
+        <text x={r1(ruX(m * 60))} y={C.y0 + 18} font-size="12" text-anchor="middle" fill="var(--rd-muted)">{m}</text>
+      </g>
+    ))}
+    <text x={(C.x0 + C.x1) / 2} y={C.y0 + 36} font-size="12" text-anchor="middle" fill="var(--rd-ink)">time from the start of the hold, min</text>
+    <line x1={ruX(0)} y1={ruY(0)} x2={ruX(long)} y2={r1(ruY(ruAllow(long)))} stroke="var(--rd-warn)" stroke-width="1.8" stroke-dasharray="6 4"></line>
+    <text x={C.x1} y="261" font-size="12" text-anchor="end" fill="var(--rd-ink)">a leak at the allowable rate</text>
+    <path data-k="ruC" fill="none" stroke="var(--rd-blue)" stroke-width="2.6" {...attrs(S.ruC)}></path>
+    <circle data-k="ruDot" r="4.5" fill="var(--rd-blue)" {...attrs(S.ruDot)}></circle>
+    <path data-k="ruB" fill="none" stroke="var(--rd-accent)" stroke-width="2.6" {...attrs(S.ruB)}></path>
+    <circle data-k="ruBDot" r="4.5" fill="var(--rd-accent)" {...attrs(S.ruBDot)}></circle>
+    <text data-k="ruNo1" x="614" y="245" font-size="12" fill="var(--rd-ink)" {...attrs(S.ruNo1)}>joint with no leak path</text>
+    <text data-k="ruNo" x={C.x1} y="214" font-size="12" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.ruNo)}>joint with no leak path</text>
+    <text data-k="ruGood" x={C.x1} y="196" font-size="12" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.ruGood)}>known-good joint</text>
+    <g data-k="ruTest" {...attrs(S.ruTest)}>
+      <text x="692" y="127" font-size="12" text-anchor="end" fill="var(--rd-ink)">{`second joint: ${over} Pa more`}</text>
+      <path d={`M842,${r1(ruY(ruFall(long)))} H848 V${r1(ruY(ruFall(long) + over))} H842`} fill="none" stroke="var(--rd-accent)" stroke-width="1.4"></path>
+    </g>
+    <text x="478" y="347" font-size="12" fill="var(--rd-muted)">N₂ in NBR: Jung et al. (2022)</text>
+    <text x="478" y="363" font-size="12" fill="var(--rd-muted)">computed here, for illustration only</text>
+  </svg>
+  <Fragment slot="caption">
+    The rings are taken as AS568-379 nitrile rings in the 4.27 mm gland of the 300 mm bore, for this example only. The
+    12 cm³ comes from the worked example of this page. Two grooves of this size hold more gas, but the uptake in times
+    the allowable does not depend on the volume. The solubility and the diffusivity were measured in one NBR, from 1.5 to 10 MPa at room temperature. The model uses them
+    at 0.7 MPa, with uptake proportional to pressure. Other nitrile compounds can absorb much more or less. The stated
+    depth is where the added nitrogen is one tenth of that at the face. The model counts one flat face for each ring. The
+    real face bulges and is larger. The model does not include slow movement of the rings in the gland, or the water
+    vapour that leaves the rubber. A test on a known-good joint measures all of these together. The second joint leaks 2
+    times the allowable, for illustration only.
+  </Fragment>
+</Explainer>

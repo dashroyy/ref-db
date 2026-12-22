@@ -1,67 +1,148 @@
 ---
-// A section through a butt weld with the zones of the heat-affected zone, and the thermal cycle of the coarse-grained
-// zone with the cooling time t8/5.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', accent = 'var(--rd-accent)', warn = 'var(--rd-warn)', blue = 'var(--rd-blue)';
-// single-V groove: centre 100, top half-width 36 at y 80, root half-width 5 at y 150; zones are the groove widened by o
-const groove = (o: number) => `${64 - o},80 ${136 + o},80 ${105 + o * 0.6},150 ${95 - o * 0.6},150`;
-const zones: [number, string, number, string][] = [
-  [20, blue, 0.18, 'subcritical, below Ac1: tempered'],
-  [14, warn, 0.3, 'intercritical, Ac1 to Ac3'],
-  [9, warn, 0.55, 'fine grain, Ac3 to 1100 °C'],
-  [4, accent, 0.7, 'coarse grain, above 1100 °C'],
-];
-// thermal cycle: 1350 °C peak at 3 s, then T = 20 + 1330·(3/t)^0.9
-const X = (t: number) => 228 + (t / 30) * 122, Y = (T: number) => 200 - (T / 1400) * 150;
-const cyc = [[0, 20], [1, 500], [2, 1100], [3, 1350], ...Array.from({ length: 28 }, (_, k) => { const t = 3 + k; return [t, 20 + 1330 * (3 / t) ** 0.9]; })];
-const t8 = 3 / (780 / 1330) ** (1 / 0.9), t5 = 3 / (480 / 1330) ** (1 / 0.9);
+// A macro-section through a 12 mm single-V butt weld of six passes, with the four bands of the heat-affected zone and
+// the grain size in each band. Colours as in WeldCycle, which shows the thermal cycle. Schematic: band widths are of the
+// order of those of WeldCycle (1.5 kJ/mm), and the grains are drawn much larger than they are.
+import { path, span, type Pt } from '../lib/draw';
+
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', accent = 'var(--rd-accent)', warn = 'var(--rd-warn)', blue = 'var(--rd-blue)', panel = 'var(--rd-panel)';
+const K = 18, CX = 268, Y0 = 62, T = 12, XL = 12, XR = 524; // px per mm, the weld centre, the plate top, the thickness
+const px = ([x, y]: Pt): Pt => [CX + x * K, Y0 + y * K];
+// the prepared groove: 60°, 1.5 mm root face, 2 mm gap. The fused boundary goes 1 to 2 mm past it, one bulge per layer.
+const groove = (y: number) => 1 + Math.max(0, T - 1.5 - y) * Math.tan(Math.PI / 6);
+const layers = [0, 3.4, 7, 9.7, 12];
+const fused = (y: number) => {
+  const k = Math.min(3, layers.findIndex((l, i) => y <= layers[i + 1])), u = (y - layers[k]) / (layers[k + 1] - layers[k]);
+  return groove(y) + 1 + 0.75 * Math.sin(Math.PI * Math.min(1, Math.max(0, u))) ** 0.8;
+};
+const edge = span(0, T, 96).map((y): Pt => [fused(y), y]);
+const dist = (x: number, y: number) => Math.min(...edge.map(([a, b]) => Math.hypot(Math.abs(x) - a, y - b)));
+/** The right edge of a band: the distance d from the fused boundary at the depth y. */
+const offset = (d: number, y: number) => { let lo = fused(y), hi = lo + 2.5 * d + 0.1; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (dist(m, y) < d) lo = m; else hi = m; } return lo; };
+const D = [1.2, 2.4, 3.4, 5.1]; // mm from the fused boundary to the end of each band
+const ys = span(0, T, 40), lines = [0, ...D].map((d) => ys.map((y): Pt => [d ? offset(d, y) : fused(y), y]));
+const both = (a: Pt[], b: Pt[]) => [1, -1].map((s) => path([...a, ...b.slice().reverse()].map(([x, y]) => px([s * x, y])))).join(' ');
+const bands = [
+  { col: accent, o: 0.7, name: 'coarse grain, above 1100 °C', sub: 'usually the hardest and least tough', y: 1.5, ly: 84 },
+  { col: warn, o: 0.6, name: 'fine grain, Ac3 to 1100 °C', sub: 'changed fully, then new small grains', y: 4.6, ly: 142 },
+  { col: blue, o: 0.45, name: 'part changed, Ac1 to Ac3', sub: 'old and new grains side by side', y: 7.6, ly: 200 },
+  { col: muted, o: 0.5, name: 'tempered, below Ac1', sub: 'the grains do not change', y: 10.4, ly: 258 },
+].map((b, i) => ({ ...b, d: both(lines[i], lines[i + 1]), at: px([(offset(i ? D[i - 1] : 0.001, b.y) + offset(D[i], b.y)) / 2, b.y]) }));
+
+// the grains: a Voronoi pattern whose spacing (px) follows the band
+let seed = 7;
+const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const cell = 16, seeds: { p: Pt; r: number }[] = [], hash = new Map<string, number[]>();
+const near = ([x, y]: Pt, R: number) => {
+  const o: number[] = [], n = Math.ceil(R / cell), a = Math.floor(x / cell), b = Math.floor(y / cell);
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) o.push(...(hash.get(`${a + i},${b + j}`) ?? []));
+  return o;
+};
+for (let k = 0; k < 34000; k++) {
+  const p: Pt = [XL - 8 + rand() * (XR - XL + 16), Y0 - 8 + rand() * (T * K + 16)], x = (p[0] - CX) / K, y = Math.min(T, Math.max(0, (p[1] - Y0) / K));
+  if (Math.abs(x) < fused(y) - 0.7) continue;
+  const d = Math.abs(x) < fused(y) ? 0 : dist(x, y);
+  const r = d < D[0] - 0.12 ? 17 : d < D[1] ? 4.9 : d < D[2] ? (rand() < 0.35 ? 9 : 4.9) : 9;
+  if (near(p, 32).some((i) => Math.hypot(seeds[i].p[0] - p[0], seeds[i].p[1] - p[1]) < (seeds[i].r + r) / 2)) continue;
+  const h = `${Math.floor(p[0] / cell)},${Math.floor(p[1] / cell)}`;
+  hash.set(h, [...(hash.get(h) ?? []), seeds.length]);
+  seeds.push({ p, r });
+}
+const grains = seeds.map(({ p, r }) => {
+  let poly: Pt[] = [[-20, -20], [20, -20], [20, 20], [-20, 20]];
+  for (const i of near(p, 30)) {
+    const q: Pt = [seeds[i].p[0] - p[0], seeds[i].p[1] - p[1]], m = (q[0] ** 2 + q[1] ** 2) / 2;
+    if (!m) continue;
+    const side = ([a, b]: Pt) => a * q[0] + b * q[1] - m, next: Pt[] = [];
+    poly.forEach((a, j) => {
+      const b = poly[(j + 1) % poly.length], sa = side(a), sb = side(b);
+      if (sa <= 0) next.push(a);
+      if (sa * sb < 0) next.push([a[0] + ((b[0] - a[0]) * sa) / (sa - sb), a[1] + ((b[1] - a[1]) * sa) / (sa - sb)]);
+    });
+    poly = next;
+  }
+  const at = poly.map(([a, b]): Pt => [Math.round(2 * (p[0] + a)), Math.round(2 * (p[1] + b))]);
+  return `M${at[0].join(' ')}l${at.slice(1).map((c, i) => `${c[0] - at[i][0]} ${c[1] - at[i][1]}`).join(' ')}z`;
+}).join('');
+
+// the weld metal: the cap (two beads), the fused boundary and the root bead
+const f0 = fused(0) * K, fT = fused(T) * K, yT = Y0 + T * K;
+const cap = `M${CX - f0},${Y0} C${CX - f0 + 30},${Y0 - 32} ${CX - 34},${Y0 - 38} ${CX - 4},${Y0 - 24} C${CX + 30},${Y0 - 42} ${CX + f0 - 26},${Y0 - 30} ${CX + f0},${Y0}`;
+const R = edge.map(px), Lf = edge.map(([x, y]) => px([-x, y]));
+const weld = `${cap} L${R.map((p) => p.map((v) => v.toFixed(1)).join()).join(' L')} C${CX + fT - 6},${yT + 17} ${CX - fT + 6},${yT + 17} ${CX - fT},${yT} L${Lf.reverse().map((p) => p.map((v) => v.toFixed(1)).join()).join(' L')} Z`;
+// the passes, in the order of welding: the centre of the top of each bead (mm), its half width and its depth
+const beads = [[0, 8.6, 4.4, 4.6], [0, 5.9, 6, 4], [-2.9, 2.4, 5.4, 4.8], [2.9, 2.2, 5.6, 5], [-4, -2.2, 6.4, 5.8], [3.9, -2.4, 6.8, 6]].map(([x, y, a, b], k) => {
+  const [cx, cy] = px([x, y]), rx = a * K, ry = b * K;
+  const cols = span(0.06, 0.94, Math.round(a * 5)).map((u) => {
+    const th = Math.PI * u, p: Pt = [cx + rx * Math.cos(th), cy + ry * Math.sin(th)], q: Pt = [cx + 0.3 * rx * Math.cos(th), cy - 4], m: Pt = [p[0] - 0.55 * rx * Math.cos(th), p[1] - 0.42 * ry * Math.sin(th)];
+    return `M${p.map((v) => v.toFixed(1))} Q${m.map((v) => v.toFixed(1))} ${q.map((v) => v.toFixed(1))}`;
+  }).join('');
+  return { n: k + 1, d: `M${cx - rx},${cy} A${rx},${ry} 0 0 0 ${cx + rx},${cy} V${cy - 70} H${cx - rx} Z`, cols };
+});
+const nums: Pt[] = [[0, 11.1], [0, 8.1], [-3.4, 4.9], [3.3, 4.9], [-4.4, 0.6], [4, 0.5]];
+const prep = [1, -1].map((s) => path([px([s * groove(0), 0]), px([s * 1, T - 1.5]), px([s * 1, T])], false)).join(' ');
+const plate = path([[XL, Y0], [XR, Y0], [XR, yT], [XL, yT]]);
 ---
 
 <figure class="viz weldzones">
-  <p class="viz-title">The heat-affected zone and its thermal cycle</p>
-  <svg viewBox="0 0 360 250" role="img" aria-labelledby="weldzones-desc" style="max-width: 600px; margin: 0 auto;">
+  <p class="viz-title">The four bands of the heat-affected zone</p>
+  <svg viewBox="0 0 860 330" role="img" aria-labelledby="weldzones-desc">
     <desc id="weldzones-desc">
-      Left: a section through a single-V butt weld between two plates. Next to the weld metal, the heat-affected zone
-      has four bands: coarse grain where the peak temperature was above 1100 °C, fine grain between Ac3 and 1100 °C,
-      intercritical between Ac1 and Ac3, and subcritical below Ac1. Right: the temperature against time at the coarse
-      grain zone. It rises to approximately 1350 °C in a few seconds and then cools. The time to cool from 800 to
-      500 °C is the cooling time t8/5.
+      A section through a single-V butt weld in a 12 mm plate. Six passes fill the groove, with a cap on the top and a
+      root bead below. The fused boundary is 1 to 2 mm outside the original groove, and columnar grains grow from it into
+      the weld metal. Four bands follow the boundary in the plate. The band next to it was above 1100 °C and has coarse
+      grains. The next band was between Ac3 and 1100 °C and has fine grains. The third was between Ac1 and Ac3 and has a
+      mixture of old and new grains. The last was below Ac1: it is tempered, and its grains are those of the plate.
     </desc>
-    <rect x="10" y="80" width="180" height="70" fill={steel} fill-opacity="0.35"></rect>
-    {zones.map(([o, c, a]) => <polygon points={groove(o)} fill={c} fill-opacity={a}></polygon>)}
-    <polygon points={groove(0)} fill="var(--rd-panel)"></polygon>
-    <polygon points={groove(0)} fill={ink} fill-opacity="0.28" stroke={ink} stroke-width="1.2"></polygon>
-    <path d="M62,80 Q100,68 138,80" fill={ink} fill-opacity="0.28" stroke={ink} stroke-width="1.2"></path>
-    <path d="M86,120 Q100,113 114,120 M76,100 Q100,92 124,100 M68,86 Q100,78 132,86" fill="none" stroke={ink} stroke-opacity="0.5"></path>
-    <text x="100" y="60" text-anchor="middle" font-size="10" fill={ink}>weld metal</text>
-    <text x="14" y="164" font-size="10" fill={muted}>plate</text>
-    <rect x="10" y="176" width="10" height="9" fill={ink} fill-opacity="0.28"></rect>
-    <text x="25" y="184" font-size="10" fill={ink}>weld metal: melted</text>
-    {[...zones].reverse().map(([, c, a, n], k) => (
+    <defs>
+      <clipPath id="wz-plate"><path d={plate}></path></clipPath>
+      <clipPath id="wz-weld"><path d={weld}></path></clipPath>
+    </defs>
+
+    <g clip-path="url(#wz-plate)">
+      <path d={plate} fill={steel} fill-opacity="0.35"></path>
+      {bands.map((b) => <path d={b.d} fill={b.col} fill-opacity={b.o}></path>)}
+      <path d={grains} transform="scale(0.5)" fill="none" stroke={ink} stroke-opacity="0.42" stroke-width="1.5" stroke-linejoin="round"></path>
+    </g>
+    <path d={plate} fill="none" stroke={ink} stroke-opacity="0.6"></path>
+
+    <!-- the weld metal, pass by pass -->
+    <path d={weld} fill={panel}></path>
+    <g clip-path="url(#wz-weld)">
+      {beads.map((b) => (
+        <g>
+          <path d={b.d} fill={panel}></path>
+          <path d={b.d} fill={ink} fill-opacity="0.24" stroke={ink} stroke-opacity="0.75" stroke-width="1.2"></path>
+          <path d={b.cols} fill="none" stroke={ink} stroke-opacity="0.3" stroke-width="0.8"></path>
+        </g>
+      ))}
+    </g>
+    <path d={weld} fill="none" stroke={ink} stroke-width="1.8" stroke-linejoin="round"></path>
+    <path d={prep} fill="none" stroke={ink} stroke-width="1.5" stroke-dasharray="6 4"></path>
+    {nums.map((p, i) => <text class="halo" x={px(p)[0]} y={px(p)[1] + 5} font-size="13" text-anchor="middle" fill={ink}>{i + 1}</text>)}
+
+    <!-- names -->
+    <text x={CX} y="15" font-size="13" font-weight="600" text-anchor="middle" fill={ink}>weld metal, six passes</text>
+    <text x={XL} y="32" font-size="13" fill={ink}>original groove</text>
+    <path d={`M${XL + 118},36 L${px([-groove(1.6), 1.6]).join()}`} stroke={ink} stroke-opacity="0.75" fill="none"></path>
+    <circle cx={px([-groove(1.6), 1.6])[0]} cy={px([-groove(1.6), 1.6])[1]} r="2.8" fill={ink} stroke={panel}></circle>
+    <text x={CX - 88} y={yT + 34} font-size="13" text-anchor="middle" fill={ink}>fused boundary</text>
+    <path d={`M${CX - 86},${yT + 21} L${px([-fused(10.8), 10.8]).join()}`} stroke={ink} stroke-opacity="0.75" fill="none"></path>
+    <circle cx={px([-fused(10.8), 10.8])[0]} cy={px([-fused(10.8), 10.8])[1]} r="2.8" fill={ink} stroke={panel}></circle>
+    <text x={CX + 32} y={yT + 34} font-size="13" text-anchor="middle" fill={ink}>root bead</text>
+    <text x={XL} y={yT + 34} font-size="13" fill={ink}>plate, 12 mm</text>
+    {bands.map((b) => (
       <g>
-        <rect x="10" y={192 + k * 14} width="10" height="9" fill={c} fill-opacity={a}></rect>
-        <text x="25" y={200 + k * 14} font-size="10" fill={ink}>{n}</text>
+        <path d={`M560,${b.ly - 4} H548 L${b.at.map((v) => v.toFixed(1)).join()}`} fill="none" stroke={ink} stroke-width="1.1"></path>
+        <circle cx={b.at[0]} cy={b.at[1]} r="3.2" fill={ink} stroke={panel}></circle>
+        <rect x="566" y={b.ly - 13} width="11" height="27" fill={b.col} fill-opacity={b.o}></rect>
+        <text x="586" y={b.ly} font-size="13" font-weight="600" fill={ink}>{b.name}</text>
+        <text x="586" y={b.ly + 16} font-size="12.5" fill={muted}>{b.sub}</text>
       </g>
     ))}
-    {[0, 500, 1000].map((T) => (
-      <g>
-        <line x1="228" x2="350" y1={Y(T)} y2={Y(T)} stroke="var(--rd-line)"></line>
-        <text x="224" y={Y(T) + 3} text-anchor="end" font-size="10" fill={muted}>{T}</text>
-      </g>
-    ))}
-    {[0, 10, 20, 30].map((t) => <text x={X(t)} y="213" text-anchor="middle" font-size="10" fill={muted}>{t}</text>)}
-    <text x="289" y="228" text-anchor="middle" font-size="10" fill={ink}>time, s</text>
-    <text x="228" y="38" font-size="10" fill={ink}>°C at the coarse grain</text>
-    <line x1="228" x2="350" y1={Y(800)} y2={Y(800)} stroke={muted} stroke-dasharray="3 3"></line>
-    <text x="350" y={Y(800) - 4} text-anchor="end" font-size="10" fill={muted}>800</text>
-    <polyline points={cyc.map(([t, T]) => `${X(t).toFixed(1)},${Y(T).toFixed(1)}`).join(' ')} fill="none" stroke={accent} stroke-width="2.2"></polyline>
-    <line x1={X(t8)} x2={X(t8)} y1={Y(800)} y2={Y(0)} stroke={ink} stroke-dasharray="2 2"></line>
-    <line x1={X(t5)} x2={X(t5)} y1={Y(500)} y2={Y(0)} stroke={ink} stroke-dasharray="2 2"></line>
-    <line x1={X(t8)} x2={X(t5)} y1="180" y2="180" stroke={ink} stroke-width="1.4"></line>
-    <text x={X(t5) + 4} y="184" font-size="10" fill={ink}>t8/5</text>
   </svg>
   <figcaption>
-    Each point of the heat-affected zone gets one thermal cycle, with a peak temperature that falls with the distance
-    from the fusion line. The coarse-grained zone next to the fusion line is usually the hardest and least tough. The
-    cooling time t8/5 sets its microstructure: short gives hard martensite, long gives soft, coarse ferrite and bainite.
+    Schematic: the grains are drawn much larger than they are. Each point of the heat-affected zone gets a peak
+    temperature that falls with the distance from the fused boundary, and the peak sets the band. In a real weld with
+    many passes, each pass also heats the bands of the passes below it.
   </figcaption>
 </figure>

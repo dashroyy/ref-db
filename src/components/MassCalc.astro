@@ -131,7 +131,7 @@ const rows = [
         </dl>
         <figure class="mp-fig">
           <svg data-uchart role="img" aria-label="The terms of the uncertainty of the moment of inertia"></svg>
-          <figcaption>The share of each term in the variance of the moment of inertia. The periods and the radius of the wires enter squared.</figcaption>
+          <figcaption>The share of each term in the variance of the moment of inertia. The shares add to 100%. The periods and the radius of the wires enter squared.</figcaption>
         </figure>
       </div>
       <ul class="pv-notes" data-notes></ul>
@@ -175,7 +175,8 @@ const rows = [
 
     try { for (const [k, v] of new URLSearchParams(location.search)) { const el = field(k); if (el) el.value = v; } } catch {}
 
-    const width = (svg: SVGSVGElement) => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+    // the charts are drawn at the width of their card, so that the text keeps its size
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 760)));
     const ticks = (span: number, n = 4) => { const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= raw) ?? 10 * p; };
 
     function clear(msg: string) {
@@ -251,39 +252,71 @@ const rows = [
 
     function drawBurn(b: ReturnType<typeof throughBurn>, veh: boolean, lim: number | null) {
       const svg = root.querySelector<SVGSVGElement>('[data-bchart]')!;
-      const W = width(svg), Lm = 50, R = 14, B = 34;
-      const out: string[] = [];
-      const items: [string, string, string][] = veh ? [['vehicle', 'var(--rd-accent)', ''], ['motor alone', 'var(--rd-blue)', '']] : [['motor', 'var(--rd-blue)', '']];
-      if (lim !== null) items.push(['your limit', 'var(--rd-ok)', '6 4']);
-      let lx = 8, ly = 12;
-      for (const [name, col, dash] of items) {
-        const wd = 24 + name.length * 6.6;
-        if (lx > 8 && lx + wd > W - 8) { lx = 8; ly += 15; }
-        out.push(`<line x1="${lx}" x2="${lx + 16}" y1="${ly - 3}" y2="${ly - 3}" stroke="${col}" stroke-width="2.2"${dash ? ` stroke-dasharray="${dash}"` : ''}/><text x="${lx + 20}" y="${ly}" font-size="10" fill="var(--rd-ink)">${name}</text>`);
-        lx += wd + 10;
-      }
-      const T1 = ly + 30, H1 = 110, gap = 40, T2 = T1 + H1 + gap, H2 = 96, H = T2 + H2 + B;
+      const W = width(svg), Lm = 58, R = 14, B = 44, T1 = 26, H1 = 160, T2 = T1 + H1 + 46, H2 = 150, H = T2 + H2 + B;
+      const out: string[] = [], INK = 'var(--rd-ink)';
+      const text = (x: number, y: number, s: string, col: string, anchor = 'start', more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="12" fill="${col}" ${halo} ${more}>${s}</text>`;
       const X = (u: number) => Lm + u * (W - Lm - R);
-      const series = (sel: (p: (typeof b.points)[number]) => number) => b.points.map((p) => ({ u: p.burned, v: sel(p) }));
+      type P = { u: number; v: number };
+      const series = (sel: (p: (typeof b.points)[number]) => number): P[] => b.points.map((p) => ({ u: p.burned, v: sel(p) }));
+      const names = veh ? ['vehicle', 'motor alone'] : ['motor'], cols = veh ? ['var(--rd-accent)', 'var(--rd-blue)'] : ['var(--rd-blue)'];
       const sets = veh ? [series((p) => p.vehicle!.x), series((p) => p.motor.x)] : [series((p) => p.motor.x)];
       const allX = sets.flat().map((q) => q.v), xLo = Math.min(...allX), xHi = Math.max(...allX), xs = Math.max(xHi - xLo, 20);
-      const lo1 = xLo - 0.1 * xs, hi1 = xHi + 0.1 * xs;
+      const lo1 = xLo - 0.14 * xs, hi1 = xHi + 0.14 * xs;
       const Y1 = (v: number) => T1 + ((v - lo1) / (hi1 - lo1)) * H1; // forward (smaller x) at the top
       const lats = veh ? [series((p) => Math.abs(p.vehicle!.y)), series((p) => Math.abs(p.motor.y))] : [series((p) => Math.abs(p.motor.y))];
       const yMax = Math.max(...lats.flat().map((q) => q.v), lim ?? 0);
-      const yHi = (yMax > 1e-9 ? yMax : 1) * 1.12; // nothing off the axis: show 0 to 1 mm, not a scale of zeros
+      const yHi = (yMax > 1e-9 ? yMax : 1) * 1.15; // nothing off the axis: show 0 to 1 mm, not a scale of zeros
       const Y2 = (v: number) => T2 + (1 - v / yHi) * H2;
-      const s1 = ticks(hi1 - lo1, 4), s2 = ticks(yHi, 3);
-      for (let v = Math.ceil(lo1 / s1) * s1, _k = 0; (v <= hi1 + 1e-9) && _k < 2000; v += s1, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y1(v).toFixed(1)}" y2="${Y1(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y1(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, 0)}</text>`);
-      for (let v = 0, _k = 0; (v <= yHi + 1e-12) && _k < 2000; v += s2, _k++) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y2(v).toFixed(1)}" y2="${Y2(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y2(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${f(v, s2 < 0.01 ? 3 : s2 < 0.1 ? 2 : 1)}</text>`);
-      for (let k = 0; k <= 4; k++) out.push(`<text x="${X(k / 4).toFixed(1)}" y="${T2 + H2 + 15}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${k * 25}</text>`);
-      out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 5}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">propellant burned, %</text>`);
-      out.push(`<text x="4" y="${T1 - 10}" font-size="10" fill="var(--rd-ink)">CG from the forward reference, mm (forward up)</text><text x="4" y="${T2 - 10}" font-size="10" fill="var(--rd-ink)">lateral offset of the CG, mm</text>`);
-      const cols = veh ? ['var(--rd-accent)', 'var(--rd-blue)'] : ['var(--rd-blue)'];
-      const line = (pts: { u: number; v: number }[], Y: (v: number) => number, col: string) => `<polyline points="${pts.map((q) => `${X(q.u).toFixed(1)},${Y(q.v).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+      // grid, numbers and titles of the two plots
+      const s1 = ticks(hi1 - lo1, 8), s2 = ticks(yHi, 6), d2 = Math.max(0, -Math.floor(Math.log10(s2) + 1e-9)) + (/^25/.test(String(s2).replace(/[0.]/g, '')) && s2 < 10 ? 1 : 0);
+      for (let k = 0; k <= 4; k++) for (const [t, h] of [[T1, H1], [T2, H2]]) out.push(`<line x1="${X(k / 4).toFixed(1)}" x2="${X(k / 4).toFixed(1)}" y1="${t}" y2="${t + h}" stroke="var(--rd-line)" stroke-opacity="0.6"/>`);
+      const row = (y: number, s: string) => out.push(`<line x1="${Lm}" x2="${W - R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--rd-line)"/>${text(Lm - 6, y + 4, s, 'var(--rd-muted)', 'end')}`);
+      for (let v = Math.ceil(lo1 / s1) * s1, _k = 0; (v <= hi1 + 1e-9) && _k < 2000; v += s1, _k++) row(Y1(v), f(v, s1 % 1 ? 1 : 0));
+      for (let v = 0, _k = 0; (v <= yHi + 1e-12) && _k < 2000; v += s2, _k++) row(Y2(v), f(v, d2));
+      for (let k = 0; k <= 4; k++) out.push(text(X(k / 4), T2 + H2 + 17, `${k * 25}`, 'var(--rd-muted)', 'middle'));
+      out.push(text((Lm + W - R) / 2, H - 7, 'propellant burned, %', INK, 'middle'));
+      out.push(text(Lm, T1 - 11, 'along the axis, forward at the top', INK, 'start', 'font-weight="600"'), text(Lm, T2 - 11, 'across the axis', INK, 'start', 'font-weight="600"'));
+      for (const [t, h, s] of [[T1, H1, 'CG position x, mm'], [T2, H2, 'lateral offset, mm']] as const) out.push(text(13, t + h / 2, s, INK, 'middle', `transform="rotate(-90 13 ${t + h / 2})"`));
+      // the curves, and the limit
+      const line = (pts: P[], Y: (v: number) => number, col: string) => `<polyline points="${pts.map((q) => `${X(q.u).toFixed(1)},${Y(q.v).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"/>`;
+      const zero = yMax <= 1e-9 || lats.every((s) => s.every((q) => q.v < 1e-9)); // the two curves lie on the zero line
       sets.forEach((s, k) => out.push(line(s, Y1, cols[k])));
-      if (lim !== null) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y2(lim).toFixed(1)}" y2="${Y2(lim).toFixed(1)}" stroke="var(--rd-ok)" stroke-width="1.6" stroke-dasharray="6 4"/>`);
-      lats.forEach((s, k) => out.push(line(s, Y2, cols[k])));
+      if (lim !== null) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y2(lim).toFixed(1)}" y2="${Y2(lim).toFixed(1)}" stroke="var(--rd-ok)" stroke-width="1.8" stroke-dasharray="6 4"/>`);
+      [...lats].reverse().forEach((s, k) => out.push(line(s, Y2, cols[lats.length - 1 - k])));
+      // direct labels: each takes the first place that is clear of the curves, of the limit and of the other labels
+      const taken: { x0: number; x1: number; y0: number; y1: number }[] = [];
+      const label = (list: string[], col: string, curves: [P[], (v: number) => number][], own: number, us: number[]) => {
+        let s = list[0], w = 0;
+        const [pts, Y] = curves[own];
+        const at = (u: number) => pts.reduce((a, q) => (Math.abs(q.u - u) < Math.abs(a.u - u) ? q : a));
+        const [top, bot] = curves[0][1] === Y1 ? [T1, T1 + H1] : [T2, T2 + H2];
+        const free = (x0: number, y: number) => {
+          const box = { x0: x0 - 3, x1: x0 + w + 3, y0: y - 13, y1: y + 5 };
+          if (box.x0 < Lm || box.x1 > W || box.y0 < top - 4 || box.y1 > bot) return null;
+          if (taken.some((t) => t.x0 < box.x1 && t.x1 > box.x0 && t.y0 < box.y1 && t.y1 > box.y0)) return null;
+          for (const [c, Yc] of curves) for (let i = 1; i < c.length; i++) {
+            // sample each part of the curve, so that a steep part is found too
+            const n = Math.ceil(Math.max(Math.abs(X(c[i].u) - X(c[i - 1].u)), Math.abs(Yc(c[i].v) - Yc(c[i - 1].v))) / 4) || 1;
+            for (let j = 0; j <= n; j++) { const x = X(c[i - 1].u + ((c[i].u - c[i - 1].u) * j) / n), yy = Yc(c[i - 1].v + ((c[i].v - c[i - 1].v) * j) / n); if (x > box.x0 && x < box.x1 && yy > box.y0 && yy < box.y1) return null; }
+          }
+          return box;
+        };
+        for (s of list) for (const u of us) { w = s.length * 7.3; const q = at(u); for (const [ax, dy] of [[1, -9], [0, -9], [0.5, -9], [0, 18], [0.5, 18], [1, 18], [1, 4], [0, 4]]) {
+          const x0 = X(q.u) - ax * w - (dy === 4 ? (ax ? 9 : -9) : 0), y = Y(q.v) + dy, box = free(x0, y);
+          if (box) { taken.push(box); out.push(text(x0, y, s, col, 'start', 'font-weight="600"')); return; }
+        } }
+        const q = at(us[0]); out.push(text(Math.max(Lm + 4, Math.min(W - w - 4, X(q.u) - w / 2)), Math.max(top + 12, Y(q.v) - 9), s, col, 'start', 'font-weight="600"')); // no clear place: the halo keeps it legible
+      };
+      const c1 = sets.map((s) => [s, Y1] as [P[], (v: number) => number]), c2 = lats.map((s) => [s, Y2] as [P[], (v: number) => number]);
+      if (lim !== null) c2.push([Array.from({ length: 21 }, (_, i) => ({ u: i / 20, v: lim })), Y2]);
+      sets.forEach((_, k) => label([names[k]], cols[k], c1, k, [0.03, 0.15, 0.35, 0.55]));
+      if (lim !== null) label([`your limit ${f(lim, 2)} mm`, 'your limit'], 'var(--rd-ok)', c2, c2.length - 1, [0.05, 0.3, 0.6, 1]);
+      if (zero) out.push(text(Lm + 8, Y2(0) - 9, W < 440 ? 'no offset from the axis' : 'no offset: the bore and the parts are on the axis', INK));
+      else lats.forEach((s, k) => {
+        const pk = s.reduce((a, q) => (q.v > a.v ? q : a));
+        out.push(`<circle cx="${X(pk.u).toFixed(1)}" cy="${Y2(pk.v).toFixed(1)}" r="4" fill="${cols[k]}" stroke="var(--rd-panel)" stroke-width="1.2"/>`);
+        label([`${names[k]}, at most ${f(pk.v, pk.v < 0.1 ? 3 : 2)} mm`, `${names[k]} ${f(pk.v, pk.v < 0.1 ? 3 : 2)} mm`, names[k]], cols[k], c2, k, [pk.u, 0.95, 0.9, 0.8, 0.7, 0.5, 0.3]);
+      });
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }
@@ -318,14 +351,17 @@ const rows = [
 
     function drawU(rows: [string, number][]) {
       const svg = root.querySelector<SVGSVGElement>('[data-uchart]')!;
-      const W = width(svg), Lm = 8, R = 50, T = 8, rowH = 32, H = T + rows.length * rowH + 6;
-      const out: string[] = [];
+      // the names stand at the left of the bars, or above them on a narrow card
+      const W = width(svg), wide = W >= 420, Lm = wide ? 186 : 8, R = 52, T = 6, rowH = wide ? 30 : 42, H = T + rows.length * rowH + 42;
+      const out: string[] = [], base = T + rows.length * rowH, X = (v: number) => Lm + v * (W - Lm - R);
+      for (let k = 0; k <= 5; k++) out.push(`<line x1="${X(k / 5).toFixed(1)}" x2="${X(k / 5).toFixed(1)}" y1="${T}" y2="${base}" stroke="var(--rd-line)"/><text x="${X(k / 5).toFixed(1)}" y="${base + 17}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${k * 20}</text>`);
       rows.forEach(([name, v], k) => {
-        const y = T + k * rowH, wBar = Math.max(1, v * (W - Lm - R));
-        out.push(`<text x="${Lm}" y="${y + 11}" font-size="10" fill="var(--rd-ink)">${name}</text>`);
-        out.push(`<rect x="${Lm}" y="${y + 17}" width="${wBar.toFixed(1)}" height="9" rx="2" fill="var(--rd-accent)" fill-opacity="${(0.35 + 0.65 * v).toFixed(2)}"/>`);
-        out.push(`<text x="${(Lm + wBar + 6).toFixed(1)}" y="${y + 25.5}" font-size="10" fill="var(--rd-muted)">${f(v * 100, 0)}%</text>`);
+        const y = T + k * rowH + (wide ? 7 : 21), top = k === 0, bold = top ? ' font-weight="700"' : '';
+        out.push(wide ? `<text x="${Lm - 8}" y="${y + 12}" text-anchor="end" font-size="12" fill="var(--rd-ink)"${bold}>${name}</text>` : `<text x="${Lm}" y="${y - 6}" font-size="12" fill="var(--rd-ink)" ${halo}${bold}>${name}</text>`);
+        out.push(`<rect x="${Lm}" y="${y}" width="${Math.max(1, X(v) - Lm).toFixed(1)}" height="16" rx="2" fill="${top ? 'var(--rd-accent)' : 'var(--rd-blue)'}" fill-opacity="0.85"/>`);
+        out.push(`<text x="${W - 4}" y="${y + 12}" text-anchor="end" font-size="12" fill="var(--rd-ink)"${bold}>${v > 0 && v < 0.005 ? '&lt; 1' : f(v * 100, 0)}%</text>`);
       });
+      out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">share of the variance, %</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }

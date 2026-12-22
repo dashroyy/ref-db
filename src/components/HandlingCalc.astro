@@ -82,7 +82,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: m.E!, nu: m.nu!, 
         </dl>
         <figure class="hd-fig">
           <svg data-bchart role="img" aria-label="The motor on its two supports, and the bending moment along it"></svg>
-          <figcaption>The motor on its two supports, and the bending moment along it under the load factor. Over the supports the case hogs; between them it sags. Supports at 0.207 of the length from each end make the two equal.</figcaption>
+          <figcaption>The motor on its two supports (its height is not to scale), and the bending moment along it under the load factor. Supports at 0.207 of the length from each end make the moments at the supports and at midspan equal.</figcaption>
         </figure>
       </div>
       <div data-out="shock" hidden>
@@ -94,7 +94,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: m.E!, nu: m.nu!, 
         </dl>
         <figure class="hd-fig">
           <svg data-schart role="img" aria-label="Shock response spectrum of the half-sine pulse, with the part's natural frequency"></svg>
-          <figcaption>The shock response spectrum of the pulse: the peak acceleration of a part, divided by the peak of the pulse, against the natural frequency of the part. The dot is your part. Above the line at 1 the mount amplifies the shock; below it the mount isolates.</figcaption>
+          <figcaption>The shock response spectrum of the pulse: the peak acceleration of a part, divided by the peak of the pulse, against the natural frequency of the part. The dot is your part.</figcaption>
         </figure>
       </div>
       <ul class="pv-notes" data-notes></ul>
@@ -120,12 +120,17 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: m.E!, nu: m.nu!, 
 <script>
   import { beamOnSupports, bestOverhang, cradleStresses, slings, halfSineResponse, shockSpectrum, drop } from '../lib/handling';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
+  import { placer, around, clearGrid, type Pt, type Place } from '../lib/chartlabels';
 
   const G = 9.80665;
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
   const ms = (v: number) => (Math.abs(v) < 5e-4 ? '0.00' : `${v > 0 ? '+' : '−'}${f(Math.abs(v), 2)}`);
   const msClass = (v: number) => (v < 0 ? 'bad' : v < 0.1 ? 'warn' : 'ok');
-  const halo = 'stroke="var(--rd-panel)" stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
+  const nice = (m: number, n = 6) => { const e = 10 ** Math.floor(Math.log10(m / n)); return [1, 2, 5, 10].map((k) => k * e).find((s) => m / s <= n + 0.2)!; };
+  const signed = (v: number, d: number) => `${v < 0 && +Math.abs(v).toFixed(d) !== 0 ? '−' : ''}${f(Math.abs(v), d)}`;
+  const text = (t: string, [x, y, a]: Place, fill = 'var(--rd-ink)', more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" font-size="12" fill="${fill}" class="halo" ${more}>${t}</text>`;
+  const grid = (x1: number, y1: number, x2: number, y2: number, more = 'stroke="var(--rd-line)"') => `<line data-grid="" x1="${x1.toFixed(1)}" x2="${x2.toFixed(1)}" y1="${y1.toFixed(1)}" y2="${y2.toFixed(1)}" ${more}/>`;
+  const BOLD = 'font-weight="600"';
 
   document.querySelectorAll<HTMLElement>('[data-hdcalc]').forEach((root) => {
     const MATS: Record<string, { E: number; nu: number; y: number }> = JSON.parse(root.querySelector('[data-mats]')!.textContent!);
@@ -138,7 +143,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: m.E!, nu: m.nu!, 
 
     try { for (const [k, v] of new URLSearchParams(location.search)) { const el = field(k); if (el) el.value = v; } } catch {}
 
-    const width = (svg: SVGSVGElement) => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
 
     function run() {
       const notes: [string, string][] = [];
@@ -244,44 +249,83 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: m.E!, nu: m.nu!, 
     // the motor on its supports, and the bending moment along it
     function drawBeam(L: number, A: number, beam: ReturnType<typeof beamOnSupports>) {
       const svg = root.querySelector<SVGSVGElement>('[data-bchart]')!;
-      const W = width(svg), Lm = 14, Rm = 14, H = 220, axisY = 122, top = 26;
+      const W = width(svg), Lm = 68, Rm = 18, T = 146, P = 158, B = T + P, H = B + 44;
       const X = (x: number) => Lm + (x / L) * (W - Lm - Rm);
-      const M = (x: number) => { const xs = Math.min(x, L - x); return -(beam.w * xs * xs) / 2 + (xs > A ? beam.Q * (xs - A) : 0); };
-      const mMax = Math.max(beam.Msup, Math.abs(beam.Mmid), 1e-9), sc = 44 / mMax;
-      const Y = (m: number) => axisY - m * sc;
-      const out: string[] = [];
-      // the motor and its supports
-      out.push(`<rect x="${X(0)}" y="${top}" width="${X(L) - X(0)}" height="26" rx="13" fill="var(--rd-steel)" fill-opacity="0.45" stroke="var(--rd-muted)"/>`);
-      for (const x of [A, L - A]) out.push(`<path d="M${X(x).toFixed(1)},${top + 26} l-9,15 h18 z" fill="var(--rd-ink)"/>`);
+      const M = (x: number) => { const xs = Math.min(x, L - x); return (-(beam.w * xs * xs) / 2 + (xs > A ? beam.Q * (xs - A) : 0)) / 1e6; };
+      const out: string[] = [], x0 = X(0), x1 = X(L), xa = X(A), xb = X(L - A);
+      // the motor from the side, with a dome at each end; the cradles hold its lower part over their contact angle
+      const top = 34, d = Math.min(58, ((W - Lm - Rm) * 2 * num('R')) / L), bot = top + d, dome = d * 0.32, floor = bot + 20;
+      out.push(`<path d="M${x0 + dome},${top} H${x1 - dome} C${x1 - dome * 0.3},${top} ${x1},${top + d * 0.22} ${x1},${top + d / 2} S${x1 - dome * 0.3},${bot} ${x1 - dome},${bot} H${x0 + dome} C${x0 + dome * 0.3},${bot} ${x0},${bot - d * 0.22} ${x0},${top + d / 2} S${x0 + dome * 0.3},${top} ${x0 + dome},${top} Z" fill="var(--rd-steel)" fill-opacity="0.55" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"/>`);
+      out.push(`<path d="M${x0 + dome},${top} V${bot} M${x1 - dome},${top} V${bot}" stroke="var(--rd-ink)" stroke-opacity="0.35" stroke-width="0.8"/>`);
+      const cw = Math.max(9, (num('b') / L) * (W - Lm - Rm)), wrap = (d / 2) * (1 - Math.cos((num('th') * Math.PI) / 360));
+      for (const x of [xa, xb]) out.push(`<path d="M${(x - cw / 2).toFixed(1)},${(bot - wrap).toFixed(1)} h${cw.toFixed(1)} V${floor - 5} h6 v5 h${(-cw - 12).toFixed(1)} v-5 h6 Z" fill="var(--rd-ink)" fill-opacity="0.8"/>`);
+      out.push(`<line x1="4" x2="${W - 4}" y1="${floor}" y2="${floor}" stroke="var(--rd-muted)"/>`);
+      // the three lengths; a length with no room for its value has only its line
+      for (const [a, b, v] of [[x0, xa, A], [xa, xb, beam.span], [xb, x1, A]] as const) {
+        if (b - a < 4) continue;
+        const t = `${f(v, 0)} mm`, w = t.length * 7.3 + 10, fits = b - a > w + 6, m = (a + b) / 2;
+        out.push(fits ? `<path d="M${a + 1},17 H${m - w / 2} M${m + w / 2},17 H${b - 1}" stroke="var(--rd-muted)"/>` : `<path d="M${a + 1},17 H${b - 1}" stroke="var(--rd-muted)"/>`);
+        if (fits) out.push(text(t, [m, 21, 'middle']));
+      }
+      for (const x of [x0, xa, xb, x1]) out.push(`<line x1="${x}" x2="${x}" y1="11" y2="${top - 5}" stroke="var(--rd-muted)"/>`);
       // the moment diagram: sagging up, hogging down
-      const pts = Array.from({ length: 201 }, (_, k) => (L * k) / 200).map((x) => `${X(x).toFixed(1)},${Y(M(x)).toFixed(1)}`);
-      out.push(`<line x1="${X(0)}" x2="${X(L)}" y1="${axisY}" y2="${axisY}" stroke="var(--rd-muted)"/>`);
-      out.push(`<path d="M${X(0)},${axisY} L${pts.join(' L')} L${X(L)},${axisY} Z" fill="var(--rd-accent)" fill-opacity="0.2" stroke="var(--rd-accent)" stroke-width="2"/>`);
-      out.push(`<text x="${X(A)}" y="${(Y(-beam.Msup) + 14).toFixed(1)}" text-anchor="middle" font-size="10" fill="var(--rd-ink)" ${halo}>${f(-beam.Msup / 1e6, 3)}</text>`);
-      out.push(`<text x="${X(L / 2)}" y="${(Math.min(Y(beam.Mmid), axisY) - 6).toFixed(1)}" text-anchor="middle" font-size="10" fill="var(--rd-ink)" ${halo}>${f(beam.Mmid / 1e6, 3)} kN·m</text>`);
-      out.push(`<text x="${X(A)}" y="${top - 8}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${f(A, 0)} mm</text><text x="${X(L / 2)}" y="${top - 8}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${f(beam.span, 0)} mm between</text>`);
-      out.push(`<text x="${(X(0) + X(L)) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">bending moment, kN·m: sagging up, hogging down</text>`);
+      const Ms = -beam.Msup / 1e6, Mm = beam.Mmid / 1e6, hi = Math.max(Mm, 0), lo = Math.min(Ms, Mm, 0), pad = Math.max(hi - lo, 1e-9) * 0.24;
+      const yHi = hi + pad, yLo = lo - pad, Y = (m: number) => T + ((yHi - m) / (yHi - yLo)) * P;
+      const st = nice(yHi - yLo), dp = Math.max(0, -Math.floor(Math.log10(st) + 1e-9));
+      for (let v = Math.ceil(yLo / st) * st, _k = 0; v <= yHi && _k < 200; v += st, _k++) out.push(grid(Lm, Y(v), x1, Y(v)), text(signed(v, dp), [Lm - 6, Y(v) + 4, 'end'], 'var(--rd-muted)'));
+      const sx = nice(L, W > 600 ? 9 : 4);
+      for (let v = 0, _k = 0; v <= L * (1 + 1e-9) && _k < 200; v += sx, _k++) out.push(text(f(v, sx < 1 ? 1 : 0), [X(v), B + 17, 'middle'], 'var(--rd-muted)'), `<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${B}" y2="${B + 4}" stroke="var(--rd-muted)"/>`);
+      for (const x of [xa, xb]) out.push(grid(x, floor + 3, x, B, 'stroke="var(--rd-muted)" stroke-dasharray="2 3"'));
+      const xs = [...Array.from({ length: 201 }, (_, k) => (L * k) / 200), A, L - A].sort((a, b) => a - b), curve = xs.map((x): Pt => [X(x), Y(M(x))]);
+      const pts = curve.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L');
+      out.push(`<path d="M${x0},${Y(0)} L${pts} L${x1},${Y(0)} Z" fill="var(--rd-accent)" fill-opacity="0.2"/><line x1="${x0}" x2="${x1}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--rd-muted)"/><path d="M${pts}" fill="none" stroke="var(--rd-accent)" stroke-width="2.2" stroke-linejoin="round"/>`);
+      const at = placer([Lm + 3, T, W - 2, B - 1], [curve, [[x0, Y(0)], [x1, Y(0)]]]);
+      const say = (t: string[], places: Place[], fill?: string, more?: string) => { for (const q of t) { const p = at.put(q, 12, places); if (p) { out.push(text(q, p, fill, more)); return; } } };
+      const xm = X(L / 2), ym = Y(Mm), ys = Y(Ms);
+      const val = (v: number) => signed(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 2 : 3);
+      if (A > 0) say([`${val(Ms)} at each support`, val(Ms)], [[xa, ys + 17, 'middle'], ...(xa - x0 < 80 ? [[x0 + 6, ys + 17, 'start'] as Place] : []), [xa + 10, ys + 17, 'start'], [xa, ys - 9, 'middle']], 'var(--rd-ink)', BOLD);
+      say([`${val(Mm)} at midspan`, val(Mm)], [[xm, ym - 9, 'middle'], [xm, ym + 18, 'middle']], 'var(--rd-ink)', BOLD);
+      say(['sagging'], [[x0 + 6, T + 14, 'start'], [x1 - 4, T + 14, 'end']], 'var(--rd-muted)');
+      say(['hogging'], [[x1 - 4, B - 6, 'end'], [xm, B - 6, 'middle']], 'var(--rd-muted)');
+      const yt = (T + B) / 2;
+      out.push(text('distance along the motor, mm', [(x0 + x1) / 2, H - 7, 'middle']), text('bending moment, kN·m', [12, yt, 'middle'], 'var(--rd-ink)', `transform="rotate(-90 12 ${yt})"`));
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
+      clearGrid(svg);
     }
 
     // the shock response spectrum of the pulse, with the part
     function drawSpectrum(tau: number, z: number, fn: number, ratio: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-schart]')!;
-      const W = width(svg), L = 40, R = 14, T = 26, B = 34, H = 226;
-      const f0 = 0.05 / tau, f1 = 50 / tau, sp = shockSpectrum(tau, z, f0, f1, 70);
+      const W = width(svg), wide = W > 600, L = 50, R = 20, T = 12, B = 44, H = wide ? 316 : 284;
+      // three decades of frequency about the pulse, and further if the part is outside them
+      const f0 = Math.min(0.05 / tau, 0.6 * fn), f1 = Math.max(50 / tau, 1.6 * fn), sp = shockSpectrum(tau, z, f0, f1, 160);
       const yMax = 2;
-      const X = (fq: number) => L + (Math.log(fq / f0) / Math.log(f1 / f0)) * (W - L - R), Y = (v: number) => T + (1 - Math.min(v, yMax) / yMax) * (H - T - B);
+      const X = (fq: number) => L + (Math.log(fq / f0) / Math.log(f1 / f0)) * (W - L - R), Y = (v: number) => T + (1 - v / yMax) * (H - T - B);
       const out: string[] = [];
-      for (const v of [0, 0.5, 1, 1.5, 2]) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${v === 1 ? 'var(--rd-muted)' : 'var(--rd-line)'}"${v === 1 ? ' stroke-dasharray="5 3"' : ''}/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(1)}</text>`);
-      const dec = [1, 2, 5].flatMap((m) => [1, 10, 100, 1000, 10000, 100000].map((p) => m * p)).filter((v) => v >= f0 && v <= f1).sort((a, b) => a - b);
-      const labs = dec.filter((v) => [1, 10, 100, 1000, 10000, 100000].includes(v) || W > 420);
-      for (const v of labs) out.push(`<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-line)"/><text x="${X(v).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v >= 1000 ? `${v / 1000}k` : v}</text>`);
-      out.push(`<polyline points="${sp.map((p) => `${X(p.f).toFixed(1)},${Y(p.r).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--rd-accent)" stroke-width="2.4"/>`);
-      if (fn >= f0 && fn <= f1) out.push(`<line x1="${X(fn).toFixed(1)}" x2="${X(fn).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-blue)" stroke-dasharray="4 3"/><circle cx="${X(fn).toFixed(1)}" cy="${Y(ratio).toFixed(1)}" r="5" fill="var(--rd-blue)"/>`);
-      out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">natural frequency of the part, Hz</text><text x="4" y="11" font-size="10" fill="var(--rd-ink)">× pulse</text>`);
+      for (const v of [0, 0.5, 1, 1.5, 2]) out.push(v === 1 ? '' : grid(L, Y(v), W - R, Y(v)), text(v.toFixed(1), [L - 6, Y(v) + 4, 'end'], 'var(--rd-muted)'));
+      for (let e = Math.floor(Math.log10(f0)); e <= Math.log10(f1); e++) for (const m of [1, 2, 5]) {
+        const v = m * 10 ** e;
+        if (v < f0 || v > f1) continue;
+        out.push(grid(X(v), T, X(v), H - B, `stroke="var(--rd-line)" stroke-opacity="${m === 1 ? 1 : 0.5}"`));
+        if (m === 1 || wide) out.push(text(v >= 1000 ? `${+(v / 1000).toPrecision(3)}k` : String(+v.toPrecision(3)), [X(v), H - B + 17, 'middle'], 'var(--rd-muted)'));
+      }
+      const curve = sp.map((p): Pt => [X(p.f), Y(p.r)]), one: Pt[] = [[L, Y(1)], [W - R, Y(1)]], xf = X(fn), yf = Y(ratio);
+      out.push(grid(xf, T, xf, H - B, 'stroke="var(--rd-blue)" stroke-dasharray="4 3"'));
+      out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(1)}" y2="${Y(1)}" stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-dasharray="6 3"/>`);
+      out.push(`<polyline points="${curve.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" fill="none" stroke="var(--rd-accent)" stroke-width="2.4" stroke-linejoin="round"/><circle cx="${xf.toFixed(1)}" cy="${yf.toFixed(1)}" r="5" fill="var(--rd-blue)"/>`);
+      const at = placer([L + 3, T, W - 2, H - B - 2], [curve, one]);
+      const say = (t: string[], places: Place[], fill?: string, more?: string) => { for (const q of t) { const p = at.put(q, 12, places); if (p) { out.push(text(q, p, fill, more)); return; } } };
+      const mine = `${f(ratio, 2)} × at ${f(fn, fn < 10 ? 1 : 0)} Hz`;
+      say([`your part: ${mine}`, mine], [[xf + 6, yf - 9, 'start'], [xf, yf - 11, 'middle'], ...around(xf, yf), ...[40, 60, 85].map((up): Place => [xf + 6, yf - up, 'start'])], 'var(--rd-blue)', BOLD);
+      const right = (vs: number[]): Place[] => vs.map((v): Place => [W - R - 6, Y(v), 'end']);
+      say(['above 1: the mount amplifies the shock', 'above 1: amplifies'], right([1.62, 1.8, 1.45]), 'var(--rd-muted)');
+      say(['below 1: the mount isolates', 'below 1: isolates'], right([0.62, 0.4, 0.3]), 'var(--rd-muted)');
+      const yt = (T + H - B) / 2;
+      out.push(text('natural frequency of the part, Hz', [(L + W - R) / 2, H - 7, 'middle']), text('peak of the part ÷ pulse', [12, yt, 'middle'], 'var(--rd-ink)', `transform="rotate(-90 12 ${yt})"`));
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
+      clearGrid(svg);
     }
 
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];

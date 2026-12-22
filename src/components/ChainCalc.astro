@@ -160,7 +160,7 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
   .wx-card > * { margin: 0 !important; }
   .wx-top { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem 0.6rem; flex-wrap: wrap; }
   .wx-top > * { margin: 0 !important; }
-  .wx-zone { font: 600 0.66rem var(--sl-font-mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--pc); text-decoration: none; }
+  .wx-zone { font: 600 0.80rem var(--sl-font); color: var(--pc); text-decoration: none; }
   .wx-zone:hover { text-decoration: underline; }
   .wx-v { font: 700 0.6rem var(--sl-font-mono); letter-spacing: 0.08em; padding: 0.1rem 0.5rem; border-radius: 999px; }
   .wx-step.v-ok .wx-v { color: var(--rd-ok); background: color-mix(in srgb, var(--rd-ok) 14%, transparent); }
@@ -172,7 +172,7 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
   .wx-card h4 { margin: 0.2rem 0 0.45rem !important; font-size: 0.98rem; line-height: 1.3; color: var(--rd-ink); }
   .wx-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.4rem 0.9rem; }
   .wx-kv > div { margin: 0 !important; min-width: 0; }
-  .wx-kv dt { font: 600 0.62rem var(--sl-font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rd-muted); }
+  .wx-kv dt { font: 600 0.78rem var(--sl-font); color: var(--rd-muted); }
   .wx-kv dd { margin: 0.05rem 0 0 !important; font: 600 0.9rem var(--sl-font-mono); color: var(--rd-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .wx-kv dd small { font: 400 0.72rem var(--sl-font-system, system-ui); color: var(--rd-muted); }
   .wxcalc .lc, .wxcalc dt sub, .wxcalc th sub { text-transform: none; }
@@ -181,7 +181,7 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
   .wx-need { margin-top: 0.45rem !important; font-size: 0.78rem; color: var(--rd-muted); font-style: italic; }
   .wx-flow { margin-top: 0.45rem !important; display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; font-size: 0.72rem; color: var(--rd-muted); }
   .wx-flow > span { margin: 0 !important; }
-  .wx-flow b { font: 600 0.66rem var(--sl-font-mono); letter-spacing: 0.06em; text-transform: uppercase; margin-right: 0.3rem; }
+  .wx-flow b { font: 600 0.80rem var(--sl-font); margin-right: 0.3rem; }
   .wx-notes { margin-top: 0.5rem !important; white-space: pre-wrap; font: 0.74rem/1.6 var(--sl-font-mono); letter-spacing: 0.02em; padding: 0.65rem 0.85rem; border: 1.5px dashed var(--rd-accent); border-radius: 4px; background: color-mix(in srgb, var(--rd-accent) 5%, transparent); color: var(--rd-ink); overflow-x: auto; }
 
   /* the comparison table */
@@ -225,7 +225,7 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
     const num = (n: string) => (field(n).value.trim() === '' ? NaN : +field(n).value);
     const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const ladder = $<SVGSVGElement>('[data-ladder]'), map = $<SVGSVGElement>('[data-map]');
-    const width = (svg: SVGSVGElement) => Math.round(Math.min(720, Math.max(280, svg.clientWidth || 600)));
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 600)));
     const number = (k: StepKey) => stepIndex(k) + 1;
     const feeds = (k: StepKey) => STEPS.filter((s) => s.uses.includes(k)).map((s) => number(s.key));
     let mode: 'chain' | 'compare' = 'chain';
@@ -548,41 +548,44 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
 
     // ---------- the margin ladder ----------
     function drawLadder(c: Chain) {
-      const W = width(ladder), narrow = W < 520;
-      const rows = c.checks;
-      const lab = narrow ? 0 : Math.min(190, W * 0.32), x0 = lab + 8, x1 = W - 58;
+      const W = width(ladder), narrow = W < 560;
+      const rows = c.checks, nm = (r: (typeof rows)[number]) => `${number(r.step)} · ${r.label}`;
+      const lab = narrow ? 0 : Math.ceil(Math.max(...rows.map((r) => nm(r).length)) * 7.5) + 6, x0 = lab + 10, x1 = W - 58;
       const lo = -1, hi = 1.5;
       const X = (v: number) => x0 + ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (x1 - x0);
-      const rh = narrow ? 34 : 24, top = 20, H = top + rows.length * rh + 22;
-      let s = '';
+      const rh = narrow ? 40 : 27, top = 26, bot = top + rows.length * rh + 2, H = bot + 42;
+      let s = `<rect x="${X(lo)}" y="${top - 4}" width="${X(0) - X(lo)}" height="${bot - top + 4}" fill="var(--rd-accent)" opacity="0.06"/>`;
       for (const g of [-1, -0.5, 0, 0.5, 1, 1.5]) {
-        s += `<line x1="${X(g)}" x2="${X(g)}" y1="${top - 4}" y2="${H - 18}" stroke="var(--rd-line)" ${g === 0 ? 'stroke-width="2" stroke="var(--rd-ink)" opacity="0.55"' : ''}/>`;
-        s += `<text x="${X(g)}" y="${H - 5}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${g === 0 ? '0' : sg(g).replace('.00', '').replace(/0$/, '')}</text>`;
+        // on a phone the names stand over the bars, so the lines stop at each name
+        for (const [ya, yb] of narrow ? rows.map((_, k) => [top + k * rh + 17, top + k * rh + 38]) : [[top - 4, bot]])
+          s += `<line x1="${X(g)}" x2="${X(g)}" y1="${ya}" y2="${yb}" ${g === 0 ? 'stroke="var(--rd-ink)" stroke-width="1.6" opacity="0.6"' : 'stroke="var(--rd-line)"'}/>`;
+        s += `<text x="${X(g)}" y="${bot + 16}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${g === 0 ? '0' : sg(g).replace('.00', '').replace(/0$/, '')}</text>`;
       }
-      s += `<text x="${x1}" y="11" text-anchor="end" font-size="10" fill="var(--rd-muted)">margin of safety →</text>`;
+      s += `<text x="${X(0) - 8}" y="14" text-anchor="end" font-size="12" fill="var(--rd-accent)">fails</text><text x="${X(0) + 8}" y="14" font-size="12" fill="var(--rd-ok)">passes</text>`;
+      s += `<text x="${(x0 + x1) / 2}" y="${H - 6}" text-anchor="middle" font-size="12.5" fill="var(--rd-ink)">margin of safety</text>`;
       rows.forEach((r, k) => {
-        const yb = top + k * rh + (narrow ? 14 : 4), bh = narrow ? 12 : 14, ty = narrow ? top + k * rh + 9 : yb + 11;
-        const lx = narrow ? x0 : lab;
-        const name = `${number(r.step)} · ${r.label}`;
-        s += `<text x="${lx}" y="${ty}" ${narrow ? '' : 'text-anchor="end"'} font-size="${narrow ? 10 : 10.5}" fill="var(--rd-ink)">${esc(name)}</text>`;
-        if (r.ms === null) { s += `<text x="${X(0) + 6}" y="${yb + bh - 3}" font-size="10" fill="var(--rd-muted)" font-style="italic">waits</text>`; return; }
+        const yb = top + k * rh + (narrow ? 19 : 5), bh = 16, ty = narrow ? top + k * rh + 13 : yb + 12.5, low = c.lowest === r;
+        const say = (x: number, text: string, fill: string, more = '') => `<text class="halo" x="${x.toFixed(1)}" y="${yb + 12.5}" font-size="12.5" fill="${fill}" ${more}>${text}</text>`;
+        s += `<text class="halo" x="${narrow ? x0 : lab}" y="${ty}" ${narrow ? '' : 'text-anchor="end"'} font-size="12.5" ${low ? 'font-weight="700"' : ''} fill="var(--rd-ink)">${esc(nm(r))}</text>`;
+        if (r.ms === null) { s += say(X(0) + 8, 'waits', 'var(--rd-muted)', 'font-style="italic"'); return; }
         if (r.sized) {
-          s += `<rect x="${X(0) - 4}" y="${yb + bh / 2 - 4}" width="8" height="8" transform="rotate(45 ${X(0)} ${yb + bh / 2})" fill="var(--rd-muted)"/>`;
-          s += `<text x="${X(0) + 10}" y="${yb + bh - 3}" font-size="10" fill="var(--rd-muted)">${sg(r.ms)} sized to it</text>`;
+          s += `<rect x="${X(0) - 4.5}" y="${yb + bh / 2 - 4.5}" width="9" height="9" transform="rotate(45 ${X(0)} ${yb + bh / 2})" fill="var(--rd-steel)"/>`;
+          s += say(X(0) + 12, `${sg(r.ms)}, sized to it`, 'var(--rd-muted)');
           return;
         }
         const col = r.ms < 0 ? 'var(--rd-accent)' : 'var(--rd-ok)';
         const a = X(Math.min(0, r.ms)), b = X(Math.max(0, r.ms)), w = Math.max(2, b - a);
         s += `<rect x="${a}" y="${yb}" width="${w}" height="${bh}" rx="2" fill="${col}" opacity="0.85"/>`;
-        if (r.ms > hi) s += `<path d="M${X(hi)},${yb - 1} l7,${bh / 2 + 1} l-7,${bh / 2 + 1} z" fill="${col}"/>`;
-        const tx = r.ms < 0 ? Math.min(a, X(0)) - 4 : X(Math.min(r.ms, hi)) + (r.ms > hi ? 11 : 4);
-        s += `<text x="${tx}" y="${yb + bh - 3}" font-size="10.5" font-weight="600" ${r.ms < 0 ? 'text-anchor="end"' : ''} fill="${col}">${sg(r.ms)}</text>`;
+        if (r.ms > hi) s += `<path d="M${X(hi)},${yb - 1} l8,${bh / 2 + 1} l-8,${bh / 2 + 1} z" fill="${col}"/>`;
+        const tx = r.ms < 0 ? a - 6 : X(Math.min(r.ms, hi)) + (r.ms > hi ? 12 : 6);
+        s += say(tx, sg(r.ms), col, `font-weight="700" ${r.ms < 0 ? 'text-anchor="end"' : ''}`);
+        if (low && (r.ms < 0 || tx + 100 < W)) s += say(r.ms < 0 ? X(0) + 8 : tx + 46, 'lowest', 'var(--rd-ink)');
       });
       ladder.setAttribute('viewBox', `0 0 ${W} ${H}`);
       ladder.innerHTML = s;
       const known = rows.filter((r) => r.ms !== null && !r.sized);
       $('[data-ladcap]').textContent = known.length
-        ? 'Every margin of the chain on one scale, clipped at −1 and +1.5. A negative margin fails, however small. The diamond is the check the wall was sized to, which is zero by definition.'
+        ? 'Every margin of the chain on one scale. A negative margin fails, however small. An arrow is a margin above +1.5, with its value. The diamond is the check the wall was sized to, which is zero by definition.'
         : 'The margins appear as you enter your factors.';
     }
 
@@ -648,19 +651,19 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
     function drawMap(done: { m: CaseMat; c: Chain }[], sel: string) {
       const pts = done.filter((d) => d.c.sized && d.c.lbb).map((d) => ({ m: d.m, x: d.c.case!.mass, y: d.c.lbb!.ratio, leak: d.c.lbb!.outcome === 'leak' }));
       const W = width(map), H = Math.round(Math.min(340, Math.max(230, W * 0.5)));
-      if (pts.length < 2) { map.setAttribute('viewBox', `0 0 ${W} 40`); map.innerHTML = `<text x="8" y="24" font-size="11" fill="var(--rd-muted)">Computing…</text>`; $('[data-mapcap]').textContent = ''; return; }
-      const L = 40, R = 14, T = 24, B = 34;
+      if (pts.length < 2) { map.setAttribute('viewBox', `0 0 ${W} 40`); map.innerHTML = `<text x="8" y="24" font-size="11.5" fill="var(--rd-muted)">Computing…</text>`; $('[data-mapcap]').textContent = ''; return; }
+      const L = 42, R = 14, T = 28, B = 38;
       const xMax = Math.max(...pts.map((p) => p.x)) * 1.08, yMax = Math.max(2, Math.max(...pts.map((p) => p.y)) * 1.1);
-      const X = (v: number) => L + (v / xMax) * (W - L - R), Y = (v: number) => H - B - (v / yMax) * (H - T - B);
+      const step = xMax > 40 ? 10 : 5, xMin = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.x)) / step - 0.4) * step); // the empty part of the mass axis is left out
+      const X = (v: number) => L + ((v - xMin) / (xMax - xMin)) * (W - L - R), Y = (v: number) => H - B - (v / yMax) * (H - T - B);
       let s = '';
-      const step = xMax > 40 ? 10 : 5;
-      for (let v = 0, _k = 0; (v <= xMax) && _k < 2000; v += step, _k++) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--rd-line)"/><text x="${X(v)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`;
-      for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += 0.5, _k++) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${fx(v, 1)}</text>`;
+      for (let v = xMin, _k = 0; (v <= xMax) && _k < 2000; v += step, _k++) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--rd-line)"/><text x="${X(v)}" y="${H - B + 16}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${v}</text>`;
+      for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += 0.5, _k++) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">${fx(v, 1)}</text>`;
       s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${Y(1) - T}" fill="var(--rd-ok)" opacity="0.06"/>`;
       s += `<line x1="${L}" x2="${W - R}" y1="${Y(1)}" y2="${Y(1)}" stroke="var(--rd-ok)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-      s += `<text x="${W - R - 4}" y="${Y(1) - 5}" text-anchor="end" font-size="10" fill="var(--rd-ok)">leaks before it breaks ↑</text>`;
-      s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10.5" fill="var(--rd-ink)">case mass (kg)</text>`;
-      s += `<text x="${L}" y="12" font-size="10.5" fill="var(--rd-ink)">↑ margin on crack length${W >= 440 ? ' (stable ÷ breakthrough)' : ''}</text>`;
+      s += `<text x="${W - R - 4}" y="${Y(1) - 5}" text-anchor="end" font-size="11.5" fill="var(--rd-ok)">leaks before it breaks ↑</text>`;
+      s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="11.5" fill="var(--rd-ink)">case mass (kg)</text>`;
+      s += `<text x="4" y="14" font-size="11.5" fill="var(--rd-ink)">↑ margin on crack length${W >= 440 ? ' (stable ÷ breakthrough)' : ''}</text>`;
       // the light-and-tough edge: no other alloy is both lighter and further above the line
       const front = pts.filter((p) => !pts.some((q) => q !== p && q.x <= p.x && q.y >= p.y && (q.x < p.x || q.y > p.y))).sort((a, b) => a.x - b.x);
       if (front.length > 1) s += `<path d="${front.map((p, k) => `${k ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('')}" fill="none" stroke="var(--rd-blue)" stroke-width="1.5" opacity="0.7"/>`;
@@ -668,24 +671,29 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
         const me = p.m.key === sel;
         s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${me ? 6.5 : 4.5}" fill="${p.leak ? 'var(--rd-ok)' : 'var(--rd-accent)'}" ${me ? 'stroke="var(--rd-ink)" stroke-width="2.5"' : 'opacity="0.85"'}><title>${esc(p.m.name)}: ${fx(p.x, 1)} kg, ${fx(p.y, 2)}×</title></circle>`;
       }
-      // labels: the edge and the selected alloy, placed to avoid each other
-      const placed: { x: number; y: number; w: number }[] = [{ x: W - R - 150, y: Y(1) - 5, w: 146 }]; // the 'leaks before it breaks' text
-      const lab = [...front, ...pts.filter((p) => p.m.key === sel && !front.includes(p))];
+      // names: the selected alloy, the edge and, when there is room, every other alloy, placed clear of each other
+      const placed: { x: number; y: number; w: number }[] = [{ x: W - R - 172, y: Y(1) - 5, w: 168 }]; // the 'leaks before it breaks' text
+      for (const p of pts) placed.push({ x: X(p.x) - 6, y: Y(p.y) + 5, w: 12 });
+      for (let k = 1; k < front.length; k++) for (const u of [0.1, 0.25, 0.4, 0.55, 0.7, 0.85]) // the edge line
+        placed.push({ x: X(front[k - 1].x + u * (front[k].x - front[k - 1].x)) - 4, y: Y(front[k - 1].y + u * (front[k].y - front[k - 1].y)) + 5, w: 8 });
+      const me = pts.filter((p) => p.m.key === sel), edge = front.filter((p) => p.m.key !== sel);
+      const lab = [...me, ...edge, ...(W >= 440 ? pts.filter((p) => p.m.key !== sel && !front.includes(p)) : [])];
       for (const p of lab) {
-        const text = p.m.name.replace(/\s*\(.*\)$/, ''), w = text.length * 5.6 + 4;
-        const cands = [[8, -6], [8, 13], [-8 - w, -6], [-8 - w, 13]];
+        const text = p.m.name.replace(/\s*\(.*\)$/, ''), w = text.length * 7.1 + 4, own = X(p.x) - 6;
+        const cands = [[10, -7], [10, 4], [10, 17], [-10 - w, 4], [-10 - w, -7], [-10 - w, 17], [-w / 2, -11], [-w / 2, 21], ...(me.includes(p) ? [[-w / 2, 30], [14, 30], [-14 - w, 30], [-w / 2, 36], [14, 36], [-14 - w, 36], [-w / 2, 50], [-w / 2, -34], [-w / 2, -50]] : [])];
         for (const [dx, dy] of cands) {
           const x = X(p.x) + dx, y = Y(p.y) + dy;
-          if (x < L || x + w > W - R || y < T + 8 || y > H - B - 2) continue;
-          if (placed.some((q) => Math.abs(q.y - y) < 12 && x < q.x + q.w && x + w > q.x)) continue;
+          if (x < L || x + w > W - R || y < T + 10 || y > H - B - 3 || Math.abs(y - 4 - Y(1)) < 7) continue; // clear of the limit line too
+          if (placed.some((q) => !(q.x === own && q.w === 12) && Math.abs(q.y - y) < 13 && x < q.x + q.w && x + w > q.x)) continue;
           placed.push({ x, y, w });
-          s += `<text x="${x}" y="${y}" font-size="10" fill="var(--rd-ink)" ${p.m.key === sel ? 'font-weight="700"' : ''}>${esc(text)}</text>`;
+          if (Math.abs(dy) >= 30) s += `<line x1="${X(p.x).toFixed(1)}" x2="${(x + w / 2).toFixed(1)}" y1="${(Y(p.y) + Math.sign(dy) * 8).toFixed(1)}" y2="${(dy > 0 ? y - 11 : y + 4).toFixed(1)}" stroke="var(--rd-ink)" stroke-width="0.9"/>`; // a name that is far from its dot
+          s += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="11.5" fill="${me.includes(p) || edge.includes(p) ? 'var(--rd-ink)' : 'var(--rd-muted)'}" ${me.includes(p) ? 'font-weight="700"' : ''} stroke="var(--rd-panel)" stroke-width="3" paint-order="stroke">${esc(text)}</text>`;
           break;
         }
       }
       map.setAttribute('viewBox', `0 0 ${W} ${H}`);
       map.innerHTML = s;
-      $('[data-mapcap]').textContent = 'Each alloy with its own wall. Up is a longer stable crack than the one that breaks through (leak before break above 1); left is a lighter case. The blue line joins the alloys that no other alloy beats on both. The ringed dot is your alloy.';
+      $('[data-mapcap]').textContent = 'Each dot is one alloy with its own wall. Up is a longer stable crack than the one that breaks through (leak before break above 1); left is a lighter case. The line joins the alloys that no other alloy beats on both. The ringed dot is your alloy. Point at a dot that has no name to read it.';
     }
 
     // ---------- wiring ----------

@@ -36,19 +36,19 @@ const cracked = (n: number) => (n === 9 ? 'var(--rd-accent)' : n > 0 ? 'var(--rd
 const steps = [
   {
     ms: SCC.ms[0],
-    html: `<b>Press a steel bush into a 7075-T651 lug.</b> The lug is machined from thick plate. Its grains are flat: long in the rolling direction (L), wide in LT and thin through the thickness (ST). The bore goes across the plate, so at 3 and 9 o'clock the hoop stress of the fit pulls in ST. An H7/s6 fit on ⌀20 gives ${fit[0]} to ${fit[1]} mm of interference, and ${lo.toFixed(0)} to ${hi.toFixed(0)} MPa of hoop stress at the bore.`,
+    html: `<b>Press a steel bush into a 7075-T651 lug.</b> The lug is machined from thick plate. Its grains are flat, and thin through the thickness (ST). At 3 and 9 o'clock, the hoop stress of the fit pulls in ST. An H7/s6 fit on ⌀20 gives ${fit[0]} to ${fit[1]} mm of interference, and ${lo.toFixed(0)} to ${hi.toFixed(0)} MPa of hoop stress at the bore.`,
   },
   {
     ms: SCC.ms[1],
-    html: `<b>Damp air and no load: a crack grows.</b> Stress corrosion cracking needs a susceptible material, a sustained tensile stress and a corrosive environment. The fit supplies the stress all the time, with no load on the part. The crack follows the grain boundaries between the flat grains, so ST is the weak direction. MSFC-STD-3029 says that assembly stresses, from press fits, overtorque and poor fit-up, have often been the main cause of stress corrosion failures.`,
+    html: `<b>Damp air and no load: a crack grows.</b> Stress corrosion cracking needs a susceptible material, a sustained tensile stress and a corrosive environment. The fit supplies the stress all the time, with no load on the part. The crack follows the grain boundaries between the flat grains, so ST is the weak direction.`,
   },
   {
     ms: SCC.ms[2],
-    html: `<b>The test data: the fit stress is enough.</b> In short-transverse C-rings of 7075-T651, in 3.5 % salt water for 90 days, all nine cracked at ${mpa(t651[5][0])} MPa (${t651[5][0]} ksi) and at each higher stress. None cracked at ${mpa(t651[6][0])} MPa (${t651[6][0]} ksi). The fit gives ${lo.toFixed(0)} to ${hi.toFixed(0)} MPa, so a bush at the tight end of the tolerance cracks the lug and one at the loose end may not. A trial assembly that does not crack proves nothing.`,
+    html: `<b>The test data: the fit stress is enough.</b> In salt water for 90 days, all nine short-transverse C-rings of 7075-T651 cracked at ${mpa(t651[5][0])} MPa (${t651[5][0]} ksi) and at each higher stress. None cracked at ${mpa(t651[6][0])} MPa (${t651[6][0]} ksi). The fit gives ${lo.toFixed(0)} to ${hi.toFixed(0)} MPa. Thus a tight bush can crack the lug, and a loose one may not. A trial assembly that does not crack proves nothing.`,
   },
   {
     ms: SCC.ms[3],
-    html: `<b>Use 7075-T7351, and say so on the drawing.</b> The T73 tempers are over-aged for stress corrosion resistance, for about 10 % less strength. In the same test, no 7075-T7351 ring cracked at ${mpa(t7351[4][0])} to ${mpa(t7351[1][0])} MPa (${t7351[4][0]} to ${t7351[1][0]} ksi). Three of nine cracked at ${mpa(t7351[0][0])} MPa, found only with a microscope after the test. MSFC-STD-3029 puts 7075-T73 in Table I (high resistance) and 7075-T6 in Table III (low resistance), and it says that the grain direction must be considered when a part is machined from wrought aluminium.`,
+    html: `<b>Use 7075-T7351, and say so on the drawing.</b> The T73 tempers are over-aged for stress corrosion resistance, for about 10% less strength. In the same test, no 7075-T7351 ring cracked at ${mpa(t7351[4][0])} to ${mpa(t7351[1][0])} MPa (${t7351[4][0]} to ${t7351[1][0]} ksi). MSFC-STD-3029 puts 7075-T73 in Table I (high resistance) and 7075-T6 in Table III (low resistance). Give the grain directions on the drawing too.`,
   },
 ];
 ---
@@ -77,8 +77,8 @@ const steps = [
       </marker>
     </defs>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="24" font-size="14" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <!-- the directions of the plate, and the material -->
     <line x1="54" y1="66" x2="54" y2="40" stroke="var(--rd-ink)" stroke-width="1.5" marker-end="url(#scc-ax)"></line>
@@ -122,7 +122,7 @@ const steps = [
     </g>
     <g data-k="note" {...attrs(S.note)}>
       <rect x="30" y="222" width="384" height="84" rx="4" fill="var(--rd-panel)" stroke="var(--rd-ink)"></rect>
-      <text x="42" y="240" font-size="11" fill="var(--rd-muted)" letter-spacing="1">ON THE DRAWING</text>
+      <text x="42" y="240" font-size="11.5" fill="var(--rd-muted)" letter-spacing="1">ON THE DRAWING</text>
       <text x="42" y="259" font-size="12" fill="var(--rd-ink)">7075-T7351 plate, AMS 4078 (MSFC-STD-3029 Table I)</text>
       <text x="42" y="278" font-size="12" fill="var(--rd-ink)">Grain directions L, LT and ST as shown</text>
       <text x="42" y="297" font-size="12" fill="var(--rd-ink)">Bush ⌀20 H7/s6, pressed in</text>
@@ -135,35 +135,37 @@ const steps = [
     {[0, 100, 200, 300].map((v) => (
       <g>
         <line x1={chart.x0 - 4} x2={chart.x0} y1={Y(v)} y2={Y(v)} stroke="var(--rd-muted)"></line>
-        <text x={chart.x0 - 7} y={Y(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+        <text x={chart.x0 - 7} y={Y(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
       </g>
     ))}
     <g data-k="band" {...attrs(S.band)}>
       <rect x={chart.x0 + 1} y={Y(hi)} width={chart.x1 - chart.x0 - 1} height={Y(lo) - Y(hi)} fill="var(--rd-blue)" fill-opacity="0.16"></rect>
-      <line x1={chart.x0} x2={chart.x1} y1={Y(hi)} y2={Y(hi)} stroke="var(--rd-blue)" stroke-dasharray="4 3"></line>
-      <line x1={chart.x0} x2={chart.x1} y1={Y(lo)} y2={Y(lo)} stroke="var(--rd-blue)" stroke-dasharray="4 3"></line>
+      <!-- the two limits of the fit, with a gap at the points and their counts -->
+      <path d={[hi, lo].map((v) => `M${chart.x0},${Y(v)} H${chart.a - 14} M${chart.a + 42},${Y(v)} H${chart.x1}`).join(' ')} fill="none" stroke="var(--rd-blue)" stroke-dasharray="4 3"></path>
       <text x={chart.x0 + 6} y={Y(hi) + 15} font-size="11.5" fill="var(--rd-blue)">the fit,</text>
       <text x={chart.x0 + 6} y={Y(hi) + 29} font-size="11.5" fill="var(--rd-blue)">{lo.toFixed(0)}–{hi.toFixed(0)} MPa</text>
     </g>
     {t651.map(([s, n], i) => (
       <g data-k={`pa${i}`} {...attrs(S[`pa${i}`])}>
         <circle cx={chart.a} cy={Y(s * ksi)} r="6" fill={cracked(n)} stroke={n > 0 ? 'var(--rd-accent)' : 'var(--rd-ink)'} stroke-width="1.5"></circle>
-        <text x={chart.a + 11} y={Y(s * ksi) + 4} font-size="11.5" fill={n > 0 ? 'var(--rd-accent)' : 'var(--rd-ink)'}>{n}/9</text>
+        <text class="halo" x={chart.a + 11} y={Y(s * ksi) + 4} font-size="11.5" fill={n > 0 ? 'var(--rd-accent)' : 'var(--rd-ink)'}>{n}/9</text>
       </g>
     ))}
     {t7351.map(([s, n], i) => (
       <g data-k={`pb${i}`} {...attrs(S[`pb${i}`])}>
         <circle cx={chart.b} cy={Y(s * ksi)} r="6" fill={cracked(n)} fill-opacity={n === 9 || n === 0 ? 1 : 0.35} stroke={n > 0 ? 'var(--rd-accent)' : 'var(--rd-ink)'} stroke-width="1.5"></circle>
-        <text x={chart.b + 11} y={Y(s * ksi) + 4} font-size="11.5" fill={n > 0 ? 'var(--rd-accent)' : 'var(--rd-ink)'}>{n}/9{n > 0 && n < 9 ? ', microscope' : ''}</text>
+        <text class="halo" x={chart.b + 11} y={Y(s * ksi) + 4} font-size="11.5" fill={n > 0 ? 'var(--rd-accent)' : 'var(--rd-ink)'}>{n}/9{n > 0 && n < 9 ? ', microscope' : ''}</text>
       </g>
     ))}
     <text x={chart.a} y="298" font-size="12" text-anchor="middle" fill="var(--rd-ink)">7075-T651</text>
     <text data-k="colB" x={chart.b} y="298" font-size="12" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.colB)}>7075-T7351</text>
-    <text x={(chart.x0 + chart.x1) / 2} y="315" font-size="11" text-anchor="middle" fill="var(--rd-muted)">C-rings in ST · 3.5 % salt water, 90 days · 9 at each stress</text>
+    <text x={(chart.x0 + chart.x1) / 2} y="315" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">C-rings in ST · 3.5% salt water, 90 days · 9 at each stress</text>
   </svg>
   <Fragment slot="caption">
     The stress of the fit is from the thick-cylinder equations, with the lug taken as a ring of 40 mm outside diameter,
     for illustration only. The shading shows the hoop stress, and the grains are schematic. The test points are from
-    Helfrich (1967).
+    Helfrich (1967), in 3.5% salt water. At {mpa(t7351[0][0])} MPa, three of nine T7351 rings had cracks that only a
+    microscope found after the test. MSFC-STD-3029 says that assembly stresses, from press fits, overtorque and poor
+    fit-up, have often been the main cause of stress corrosion failures.
   </Fragment>
 </Explainer>

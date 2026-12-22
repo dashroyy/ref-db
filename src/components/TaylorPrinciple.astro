@@ -1,77 +1,153 @@
 ---
-// Animation: Taylor's principle on a bent shaft whose local sizes are all good. Two-point measurements pass; the GO
-// ring (full form and length) does not; the NOGO two-point gauge does not pass; a straight shaft is accepted.
-// State: taylor() in src/lib/explainers.ts.
+// Animation: Taylor's principle on a bent shaft whose local sizes are all good. Two-point measurements pass. A short GO
+// ring tilts and follows the bend, so it passes too. A GO ring as long as the fit stops. A straight shaft takes the full
+// ring, and the two-point NOGO stops on it. State: taylor() in src/lib/explainers.ts.
+import DrawDefs from './DrawDefs.astro';
 import Explainer from './Explainer.astro';
 import { TAYLOR, taylor, attrs } from '../lib/explainers';
 
 const S = taylor([1, 1, 1, 1]);
-const { x0, x1, cy, r, clear, ringL } = TAYLOR;
+const { x0, x1, cy, r, clear, ringL, shortL, wall, mic, bow } = TAYLOR;
+const ink = 'var(--rd-ink)', steel = 'var(--rd-steel)', ok = 'var(--rd-ok)', hot = 'var(--rd-accent)', panel = 'var(--rd-panel)';
+const R = r + clear, xe = 716; // the bore of the rings, and the axis of the end view
+const gauge = 'color-mix(in srgb, var(--rd-steel) 55%, var(--rd-panel))'; // the gauges are a darker or lighter steel than the shaft
+const cw = 5; // the chamfer at the mouth of a ring
+/** The two cut walls of a ring of the length L, from its left end on the axis. */
+const walls = (L: number) => [-1, 1].map((s) => `M0,${s * (R + cw)} L${cw},${s * R} H${L - cw} L${L},${s * (R + cw)} V${s * (R + wall)} H0 Z`).join(' ');
+/** The far half of a ring: the edges of its bore, from the axis up and down. */
+const edges = (L: number) => `M0,${-R - cw} V${R + cw} M${cw},${-R} V${R} M${L - cw},${-R} V${R} M${L},${-R - cw} V${R + cw}`;
+const half = r - 4, tx = Math.sqrt(r * r - half * half); // half the NOGO gap as drawn, and where its edges touch
+const ticks = Array.from({ length: 5 }, (_, i) => -98 - 6 * i);
 const steps = [
   {
     ms: TAYLOR.ms[0],
-    html: '<b>Measure two-point sizes.</b> A micrometer across the shaft reads a size within the limits at each place. But the shaft is bent.',
+    html: '<b>Measure two-point sizes.</b> A micrometer across the shaft reads a size in the limits at each of four places. But the shaft is bent.',
   },
   {
     ms: TAYLOR.ms[1],
-    html: '<b>The GO ring gauge</b> has the full form and the full length of the mating part, so it checks size and form together: the envelope at MMC. It does not go over the bent shaft. Reject.',
+    html: '<b>Try a short GO ring.</b> It tilts, follows the bend, and goes over the full shaft. The gauge accepts a shaft that does not fit its mating part.',
   },
   {
     ms: TAYLOR.ms[2],
-    html: '<b>The NOGO gauge</b> checks one local size at a time, so it is a two-point gauge, used in more than one direction. No local size is under the low limit, so it does not pass anywhere.',
+    html: '<b>Use a GO ring as long as the fit.</b> It cannot follow the bend. It touches at three points and stops. This ring checks size and form together: the envelope at MMC.',
   },
   {
     ms: TAYLOR.ms[3],
-    html: '<b>A straight shaft</b> with the same sizes takes the GO ring over its full length, and the NOGO does not pass. Accept. This is Taylor\'s principle.',
+    html: '<b>Gauge a straight shaft.</b> The full ring goes over it, and the two-point NOGO stops. Accept. Use a GO gauge as long as the fit, and a NOGO gauge with two points.',
   },
 ];
 ---
 
 <Explainer name="taylor" title="Animation · Taylor's principle for limit gauges" steps={steps}>
-  <svg viewBox="0 0 860 300" role="img" aria-labelledby="ty-desc">
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="ty-desc">
     <desc id="ty-desc">
-      A straight shaft with a GO ring gauge that has passed over its full length. Earlier frames show the same shaft bent:
-      a micrometer reads good local sizes, but the GO ring jams after a short distance, and a NOGO two-point gauge does not
-      pass.
+      A straight shaft with a GO ring gauge, cut open, that has gone over its full length. A two-point NOGO snap gauge has
+      stopped on the shaft, also shown in an end view. Earlier frames show a bent shaft. A micrometer reads good sizes at
+      four places. A short GO ring tilts and goes over the full bent shaft. A GO ring as long as the fit touches at three
+      points and stops.
     </desc>
+    <DrawDefs id="ty" />
 
-    <text data-k="stat" x="40" y="30" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="verdict" x="820" y="30" font-size="15" font-weight="600" text-anchor="end" {...attrs(S.verdict)}>{S.verdict.text}</text>
+    <g data-k="view" {...attrs(S.view)}>
+      <!-- behind the shaft: the frame of the micrometer, seen on its edge, and the far half of each ring -->
+      <g data-k="mic" {...attrs(S.mic)} stroke={ink} stroke-opacity="0.6" stroke-width="0.9">
+        <rect x="-7" y="-62" width="14" height="136" rx="5" fill={gauge}></rect>
+      </g>
+      <g data-k="ringB" {...attrs(S.ringB)}>
+        <rect x="0" y={-R} width={ringL} height={2 * R} fill={steel} fill-opacity="0.28"></rect>
+        <path d={edges(ringL)} stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+      </g>
+      <g data-k="shortB" {...attrs(S.shortB)}>
+        <rect x="0" y={-R} width={shortL} height={2 * R} fill={steel} fill-opacity="0.28"></rect>
+        <path d={edges(shortL)} stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+      </g>
 
-    <polygon data-k="shaft" {...attrs(S.shaft)} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-steel)"></polygon>
-    <g data-k="env" {...attrs(S.env)} stroke="var(--rd-accent)" stroke-dasharray="6 4">
-      <line x1={x0} y1={cy - r - clear} x2={x1} y2={cy - r - clear}></line>
-      <line x1={x0} y1={cy + r + clear} x2={x1} y2={cy + r + clear}></line>
-      <text x={x1 + 8} y={cy + r + clear + 4} font-size="12" fill="var(--rd-accent)" stroke="none">envelope at MMC</text>
+      <!-- the shaft, not cut -->
+      <polygon data-k="shaft" {...attrs(S.shaft)} fill={steel} stroke={ink} stroke-opacity="0.7" stroke-width="1" stroke-linejoin="round"></polygon>
+      <polygon data-k="light" {...attrs(S.light)} fill="#fff" fill-opacity="0.2"></polygon>
+      <polygon data-k="shade" {...attrs(S.shade)} fill="#000" fill-opacity="0.1"></polygon>
+      <polygon data-k="dark" {...attrs(S.dark)} fill="#000" fill-opacity="0.14"></polygon>
+
+      <!-- the cut walls of the rings -->
+      <g data-k="ringF" {...attrs(S.ringF)} stroke={ink} stroke-opacity="0.6" stroke-width="0.9">
+        <path d={walls(ringL)} fill={gauge}></path>
+        <path d={walls(ringL)} fill="url(#ty-cut)" stroke="none"></path>
+        <path data-k="env" {...attrs(S.env)} d={`M${ringL},${-R} h284 M${ringL},${R} h284`} fill="none" stroke={hot} stroke-opacity="1" stroke-width="1.4" stroke-dasharray="7 5"></path>
+      </g>
+      <g data-k="shortF" {...attrs(S.shortF)} stroke={ink} stroke-opacity="0.6" stroke-width="0.9">
+        <path d={walls(shortL)} fill={gauge}></path>
+        <path d={walls(shortL)} fill="url(#ty-cut)" stroke="none"></path>
+      </g>
+      {[1, 2, 3].map((i) => <ellipse data-k={`hit${i}`} {...attrs(S[`hit${i}`])} rx="12" ry="5" fill={hot} stroke={panel} stroke-width="1"></ellipse>)}
+
+      <!-- the micrometer in front: anvil, spindle, sleeve and thimble -->
+      <g data-k="micF" {...attrs(S.micF)} stroke={ink} stroke-opacity="0.6" stroke-width="0.9" fill={steel}>
+        <rect x="-4" y={r} width="8" height="13"></rect>
+        <rect x="-7" y={r + 12} width="14" height="20" rx="4" fill={gauge}></rect>
+        <rect x="-6" y="-116" width="12" height="30"></rect>
+        <g data-k="micS" {...attrs(S.micS)}>
+          <rect x="-4" y={-r - 24} width="8" height="24"></rect>
+          <rect x="-10" y="-124" width="20" height="34" rx="2"></rect>
+          <path d={ticks.map((y) => `M-10,${y} h8`).join(' ')} stroke-width="1"></path>
+          <rect x="-5" y="-133" width="10" height="9" rx="2"></rect>
+        </g>
+        <rect x="-7" y="-92" width="14" height="32" rx="2" fill={gauge}></rect>
+      </g>
+
+      <!-- a tick at each place that was measured -->
+      {mic.map((x, i) => {
+        const y = cy + bow * Math.sin((Math.PI * (x - x0)) / (x1 - x0)) + r + 52;
+        return <path data-k={`ok${i + 1}`} {...attrs(S[`ok${i + 1}`])} d={`M${x - 7},${y.toFixed(1)} l5,6 l10,-13`} fill="none" stroke={ok} stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>;
+      })}
+
+      <!-- the NOGO snap gauge, seen on its edge -->
+      <g data-k="snap" {...attrs(S.snap)}>
+        <rect x="-12" y="-72" width="24" height="144" rx="8" fill={gauge} stroke={ink} stroke-opacity="0.7"></rect>
+        <text transform="translate(5 0) rotate(-90)" font-size="14" font-weight="600" text-anchor="middle" fill={ink}>NOGO</text>
+      </g>
     </g>
-    <text x={x0} y="262" font-size="12" fill="var(--rd-muted)">every local size of the shaft is in the limits</text>
 
-    <!-- the micrometer (two-point) -->
-    <g data-k="mic" {...attrs(S.mic)}>
-      <path d="M0,-39 V-62 H52 V62 H0 V39" fill="none" stroke="var(--rd-ink)" stroke-width="3"></path>
-      <rect x="-5" y="-39" width="10" height="9" fill="var(--rd-ink)"></rect>
-      <rect x="-5" y="30" width="10" height="9" fill="var(--rd-ink)"></rect>
-      <text x="58" y="4" font-size="12" fill="var(--rd-ok)" class="halo">in the limits</text>
+    <!-- the end view -->
+    <g data-k="endView" {...attrs(S.endView)}>
+      <g data-k="endMic" {...attrs(S.endMic)} stroke={ink} stroke-opacity="0.6" stroke-width="0.9">
+        <path d={`M${xe - 9},${cy - 92} H${xe + 14} C${xe + 98},${cy - 84} ${xe + 98},${cy + 76} ${xe + 12},${cy + 78} H${xe - 9} V${cy + 54} H${xe + 8} C${xe + 70},${cy + 52} ${xe + 70},${cy - 58} ${xe + 8},${cy - 62} H${xe - 9} Z`} fill={gauge}></path>
+        <g transform={`translate(${xe} ${cy})`} fill={steel}>
+          <rect x="-4" y={r} width="8" height="13"></rect>
+          <rect x="-6" y="-116" width="12" height="25"></rect>
+          <g data-k="endS" {...attrs(S.endS)}>
+            <rect x="-4" y={-r - 21} width="8" height="21"></rect>
+            <rect x="-10" y="-124" width="20" height="34" rx="2"></rect>
+            <path d={ticks.map((y) => `M-10,${y} h8`).join(' ')} stroke-width="1"></path>
+            <rect x="-5" y="-133" width="10" height="9" rx="2"></rect>
+          </g>
+        </g>
+      </g>
+      <circle cx={xe} cy={cy} r={r} fill={steel} stroke={ink} stroke-opacity="0.7"></circle>
+      <path d={`M${xe - 9},${cy} h18 M${xe},${cy - 9} v18`} stroke={ink} stroke-opacity="0.6"></path>
+      <g data-k="endNogo" {...attrs(S.endNogo)}>
+        <g data-k="endStop" {...attrs(S.endStop)}>
+          <g transform={`translate(${xe} ${cy})`}>
+            <path d={`M${tx},${-half} V-64 a8,8 0 0 1 8,-8 H78 a24,24 0 0 1 24,24 V48 a24,24 0 0 1 -24,24 H${tx + 8} a8,8 0 0 1 -8,-8 V${half} H64 V${-half} Z`} fill={gauge} stroke={ink} stroke-opacity="0.7"></path>
+            <text transform="translate(88 0) rotate(-90)" font-size="14" font-weight="600" text-anchor="middle" fill={ink}>NOGO</text>
+          </g>
+        </g>
+        <g data-k="endTouch" {...attrs(S.endTouch)}>
+          {[-1, 1].map((s) => <circle cx={xe + tx} cy={cy + s * half} r="5" fill={ok} stroke={panel}></circle>)}
+        </g>
+      </g>
+      <text data-k="endLab" x={xe + 12} y={cy + 104} font-size="13" text-anchor="middle" fill={ink}>{S.endLab.text}</text>
+      <text x={xe - 60} y={cy + 4} font-size="12" text-anchor="end" fill="var(--rd-muted)">end view</text>
     </g>
 
-    <!-- the NOGO snap gauge (two-point, set at the low limit) -->
-    <g data-k="snap" {...attrs(S.snap)}>
-      <path d="M0,-38 V-60 H52 V60 H0 V38" fill="none" stroke="var(--rd-ink)" stroke-width="3"></path>
-      <rect x="-6" y="-38" width="12" height="8" fill="var(--rd-accent)"></rect>
-      <rect x="-6" y="30" width="12" height="8" fill="var(--rd-accent)"></rect>
-      <text x="58" y="-8" font-size="12" fill="var(--rd-ink)" class="halo">NOGO</text>
-      <text x="58" y="8" font-size="12" fill="var(--rd-ok)" class="halo">does not pass</text>
-    </g>
-
-    <!-- the GO ring gauge (full form, full length) -->
-    <g data-k="ring" {...attrs(S.ring)} stroke-width="2">
-      <rect x="0" y={-r - clear - 16} width={ringL} height="16" fill="var(--rd-steel)" fill-opacity="0.9"></rect>
-      <rect x="0" y={r + clear} width={ringL} height="16" fill="var(--rd-steel)" fill-opacity="0.9"></rect>
-      <text x={ringL / 2} y={-r - clear - 22} font-size="12" text-anchor="middle" fill="var(--rd-ink)" stroke="none">GO ring</text>
+    <g font-size="13" text-anchor="middle">
+      <text data-k="ringLab" {...attrs(S.ringLab)} y="272" fill={ink}>{S.ringLab.text}</text>
+      <text data-k="envLab" {...attrs(S.envLab)} x="700" y="300" fill={hot}>envelope at MMC</text>
+      <text data-k="verdict" {...attrs(S.verdict)} y="44" font-size="17" font-weight="600">{S.verdict.text}</text>
+      <text data-k="why" {...attrs(S.why)} y="65" fill={ink}>{S.why.text}</text>
     </g>
   </svg>
   <Fragment slot="caption">
-    Schematic: the bend and the clearance are exaggerated. The GO gauge stands for the mating part; the NOGO gauge for
-    one local size.
+    The bend and the clearance are exaggerated. The GO gauge stands for the mating part, so it has the length of the fit.
+    The NOGO gauge checks one local size at a time.
   </Fragment>
 </Explainer>

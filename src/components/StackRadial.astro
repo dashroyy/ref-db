@@ -1,61 +1,123 @@
 ---
-// Radial offsets add as vectors: the nozzle-alignment contributors from the worked example (offsets of the thrust line
-// at the CG, mm) chained tip to tail — all in line, in random directions for one assembly, and with both clearances
-// taken up downwards. Zone offsets drawn at 70% of their zone, a typical value; clearance shifts at their full value.
-const muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)', warn = 'var(--rd-warn)';
-const S = 100, O = { x: 100, y: 80 }; // px per mm, origin
-const offs = [
-  { r: 0.05, k: 'zone', a: 45 }, { r: 0.1167, k: 'zone', a: 160 }, { r: 0.125, k: 'shift', a: 300 }, { r: 0.05, k: 'zone', a: 220 },
-  { r: 0.1167, k: 'zone', a: 20 }, { r: 0.1015, k: 'shift', a: 350 }, { r: 0.05, k: 'zone', a: 120 },
+// Radial offsets add as vectors: 1,500 motors from the nozzle-alignment example (offset of the thrust line at the CG,
+// mm), against the RSS of the radii, the limit and the worst case. Left: the two clearances go in any direction, and one
+// motor is drawn as a chain of its seven offsets. Right: gravity takes both clearances down. From src/lib/stack.ts.
+import { radialStack, tiltOffset, type Offset, type RadialKind } from '../lib/stack';
+
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)', warn = 'var(--rd-warn)', ok = 'var(--rd-ok)';
+const S = 300, CY = 216, LIMIT = 0.45, LEVER = 700; // px per mm; the limit and the lever arm of the example, mm
+const offs = (clear: RadialKind): Offset[] => [
+  { name: 'Case flange bore', r: 0.05, kind: 'zone' }, { name: 'Case flange face', r: tiltOffset(0.05, 300, LEVER), kind: 'zone' },
+  { name: 'Closure pilot', r: 0.125, kind: clear }, { name: 'Nozzle bore', r: 0.05, kind: 'zone' },
+  { name: 'Nozzle seat face', r: tiltOffset(0.03, 180, LEVER), kind: 'zone' }, { name: 'Nozzle pilot', r: 0.1015, kind: clear },
+  { name: 'Throat', r: 0.05, kind: 'zone' },
 ];
-const wc = offs.reduce((s, o) => s + o.r, 0), rss = Math.sqrt(offs.reduce((s, o) => s + o.r * o.r, 0));
-function chain(mode: 'line' | 'random' | 'down') {
-  let x = O.x, y = O.y;
-  const segs = offs.map((o) => {
-    const rho = mode === 'line' ? o.r : o.k === 'zone' ? 0.7 * o.r : o.r;
-    const a = ((mode === 'line' ? 0 : mode === 'down' && o.k === 'shift' ? 90 : o.a) * Math.PI) / 180;
-    const s = { x1: x, y1: y, x2: x + S * rho * Math.cos(a), y2: y + S * rho * Math.sin(a), c: o.k === 'zone' ? blue : warn };
-    x = s.x2; y = s.y2;
-    return s;
-  });
-  const R = Math.hypot(x - O.x, y - O.y) / S, ang = Math.atan2(y - O.y, x - O.x), h = 7;
-  const tip = { x, y }, back = { x: x - h * Math.cos(ang), y: y - h * Math.sin(ang) };
-  const head = `${tip.x},${tip.y} ${back.x - 3.5 * Math.sin(ang)},${back.y + 3.5 * Math.cos(ang)} ${back.x + 3.5 * Math.sin(ang)},${back.y - 3.5 * Math.cos(ang)}`;
-  return { segs, R, back, head };
-}
-const panels = [
-  { t: 'worst case: in line', c: chain('line'), d: 'All seven offsets in one direction: the thrust line moves the full sum.' },
-  { t: 'one assembly, random', c: chain('random'), d: 'The same offsets in random directions for one assembly: they partly cancel.' },
-  { t: 'clearances both down', c: chain('down'), d: 'The same, but with both clearances taken up downwards, as on a horizontal assembly stand: those two add.' },
+const panels = ([[206, 'shift'], [654, 'fixed']] as [number, RadialKind][]).map(([cx, kind]) => {
+  const s = radialStack(offs(kind)), q = s.mc.quantile(0.9973);
+  // the fixed direction (x of the stack) is down on the screen; the path is in half pixels to keep it short
+  const inside: number[][] = [], outside: number[][] = [];
+  s.points.xs.forEach((x, i) => (Math.hypot(x, s.points.ys[i]) > LIMIT ? outside : inside).push([Math.round(2 * S * s.points.ys[i]), Math.round(2 * S * x)]));
+  let px = 0, py = 0;
+  const cloud = inside.map(([x, y]) => { const d = `m${x - px} ${y - py}h0`; px = x; py = y; return d; }).join('');
+  return { cx, kind, s, q, cloud: `M0 0${cloud}`, outside, pass: q <= LIMIT };
+});
+const { wc, rssRadii: rss, mc } = panels[0].s;
+const over = Math.round(100 * mc.above(rss));
+// one motor: the seven offsets tip to tail. A zone offset is at 70% of its radius, a typical value.
+const ang = [100, 20, 60, -40, 30, -25, -80];
+let x = panels[0].cx, y = CY;
+const chain = offs('shift').map((o, i) => {
+  const l = S * o.r * (o.kind === 'zone' ? 0.7 : 1), a = (ang[i] * Math.PI) / 180, s = { x1: x, y1: y, x2: x + l * Math.cos(a), y2: y - l * Math.sin(a), c: o.kind === 'zone' ? blue : warn };
+  x = s.x2; y = s.y2;
+  return s;
+});
+const sum = Math.hypot(x - panels[0].cx, y - CY), ux = (x - panels[0].cx) / sum, uy = (y - CY) / sum;
+const head = `${x},${y} ${x - 11 * ux - 5 * uy},${y - 11 * uy + 5 * ux} ${x - 11 * ux + 5 * uy},${y - 11 * uy - 5 * ux}`;
+const down = S * (0.125 + 0.1015);
+const n = (v: number) => v.toFixed(1);
+/** Leaders from the names in the middle to the circles of both targets: the text edge and the angle on the circle. */
+const names = [
+  { t: ['worst case', `${wc.toFixed(3)} mm`], r: wc, y: 52, half: 44, a: -50, c: ink },
+  { t: [`limit ${LIMIT} mm`], r: LIMIT, y: 108, half: 54, a: -38, c: ink },
+  { t: ['RSS of the radii', `${rss.toFixed(3)} mm`], r: rss, y: 338, half: 66, a: 48, c: ink },
 ];
 ---
 
 <figure class="viz srd">
-  <p class="viz-title">Radial offsets add as vectors</p>
-  <div class="srd-grid">
+  <p class="viz-title">Radial offsets add as vectors: the offset of 1,500 motors</p>
+  <svg viewBox="0 0 860 448" role="img" aria-labelledby="srd-desc">
+    <desc id="srd-desc">
+      Two targets at the same scale. Each dot is the offset of the thrust line of one motor. Three circles show the RSS of
+      the radii, {rss.toFixed(3)} mm, the limit, {LIMIT} mm, and the worst case, {wc.toFixed(3)} mm. Left, vertical assembly:
+      the dots are round the centre, and 99.73% are within {panels[0].q.toFixed(3)} mm. One motor is drawn as a chain of
+      seven offsets. Right, horizontal assembly: both clearances are down, the dots move down, and 99.73% are
+      within {panels[1].q.toFixed(3)} mm, which is more than the limit.
+    </desc>
     {panels.map((p) => (
-      <svg viewBox="0 0 200 152" role="img" aria-label={`${p.d} Resultant ${p.c.R.toFixed(2)} mm, against a worst case of ${wc.toFixed(2)} mm and an RSS of the radii of ${rss.toFixed(2)} mm.`}>
-        <circle cx={O.x} cy={O.y} r={S * wc} fill="none" stroke={muted} stroke-dasharray="4 4"></circle>
-        <circle cx={O.x} cy={O.y} r={S * rss} fill="none" stroke={blue} stroke-opacity="0.8" stroke-dasharray="1.5 3"></circle>
-        <path d={`M${O.x - 5},${O.y} L${O.x + 5},${O.y} M${O.x},${O.y - 5} L${O.x},${O.y + 5}`} stroke={muted}></path>
-        <path d={`M${O.x},${O.y} L${p.c.back.x},${p.c.back.y}`} stroke={hot} stroke-width="2.4"></path>
-        <polygon points={p.c.head} fill={hot}></polygon>
-        {p.c.segs.map((s) => <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.c} stroke-width="2.4" stroke-linecap="round"></line>)}
-        {p.c.segs.map((s) => <circle cx={s.x2} cy={s.y2} r="1.6" fill="var(--rd-panel)" stroke={s.c}></circle>)}
-        <text x="4" y="12" font-size="12" fill="var(--rd-ink)">{p.t}</text>
-        <text x="196" y="148" text-anchor="end" font-size="12" font-weight="600" fill={hot}>{p.c.R.toFixed(2)} mm</text>
-      </svg>
+      <g>
+        <circle cx={p.cx} cy={CY} r={S * LIMIT} fill="var(--rd-panel2)"></circle>
+        <g transform={`translate(${p.cx} ${CY}) scale(0.5)`} stroke-linecap="round" fill="none">
+          <path d={p.cloud} stroke={muted} stroke-opacity="0.75" stroke-width="4.4"></path>
+        </g>
+        <circle cx={p.cx} cy={CY} r={S * wc} fill="none" stroke={muted} stroke-width="1.4" stroke-dasharray="7 5"></circle>
+        <circle cx={p.cx} cy={CY} r={S * LIMIT} fill="none" stroke={ink} stroke-width="2"></circle>
+        <circle cx={p.cx} cy={CY} r={S * rss} fill="none" stroke={ink} stroke-width="1.4" stroke-dasharray="2 4"></circle>
+        {p.outside.map(([dx, dy]) => <circle cx={p.cx + dx / 2} cy={CY + dy / 2} r="3.4" fill={hot} stroke="var(--rd-panel)" stroke-width="0.8"></circle>)}
+        <path d={`M${p.cx - 7},${CY} h14 M${p.cx},${CY - 7} v14`} stroke={ink} stroke-width="1.4"></path>
+        <text x={p.cx} y="428" text-anchor="middle" font-size="14" font-weight="600" fill={p.pass ? ok : hot}>99.73% within {p.q.toFixed(3)} mm: {p.pass ? 'passes' : 'fails'}</text>
+      </g>
     ))}
-  </div>
+
+    <!-- one motor, tip to tail, and its sum -->
+    {chain.map((s) => <line x1={n(s.x1)} y1={n(s.y1)} x2={n(s.x2)} y2={n(s.y2)} stroke="var(--rd-panel)" stroke-width="7" stroke-linecap="round"></line>)}
+    <line x1={panels[0].cx} y1={CY} x2={n(x - 9 * ux)} y2={n(y - 9 * uy)} stroke="var(--rd-panel)" stroke-width="6"></line>
+    <line x1={panels[0].cx} y1={CY} x2={n(x - 9 * ux)} y2={n(y - 9 * uy)} stroke={ink} stroke-width="2.6"></line>
+    {chain.map((s) => <line x1={n(s.x1)} y1={n(s.y1)} x2={n(s.x2)} y2={n(s.y2)} stroke={s.c} stroke-width="3.4" stroke-linecap="round"></line>)}
+    {chain.map((s) => <circle cx={n(s.x1)} cy={n(s.y1)} r="2.6" fill="var(--rd-panel)" stroke={s.c} stroke-width="1.3"></circle>)}
+    <polygon points={head} fill={ink}></polygon>
+    <g font-size="13" fill={ink}>
+      {[['zone', blue, 382], ['clearance', warn, 399], ['sum', ink, 416]].map(([t, c, ty]) => (
+        <g>
+          <line x1="6" x2="24" y1={+ty - 4} y2={+ty - 4} stroke={c} stroke-width="3.4" stroke-linecap="round"></line>
+          <text x="31" y={ty}>{t}</text>
+        </g>
+      ))}
+      <text x="6" y="364" font-weight="600">one motor</text>
+    </g>
+
+    <!-- both clearances down -->
+    <g stroke={warn} stroke-width="3.4" fill={warn}>
+      <line x1={panels[1].cx} x2={panels[1].cx} y1={CY} y2={CY + down - 10} stroke="var(--rd-panel)" stroke-width="7"></line>
+      <line x1={panels[1].cx} x2={panels[1].cx} y1={CY} y2={CY + down - 10}></line>
+      <path d={`M${panels[1].cx},${n(CY + down)} l-6,-12 h12 Z`} stroke="none"></path>
+    </g>
+
+    <!-- names -->
+    <g font-size="14" font-weight="600" text-anchor="middle" fill={ink}>
+      <text x={panels[0].cx} y="18">Vertical assembly</text>
+      <text x={panels[1].cx} y="18">Horizontal: clearances down</text>
+    </g>
+    {names.map((m) => (
+      <g>
+        {panels.map((p, i) => {
+          const a = (m.a * Math.PI) / 180, side = i ? -1 : 1;
+          const tx = p.cx + side * S * m.r * Math.cos(a), ty = CY + S * m.r * Math.sin(a);
+          return (
+            <Fragment>
+              <line x1={430 - side * m.half} y1={m.y} x2={n(tx)} y2={n(ty)} stroke={ink} stroke-opacity="0.75"></line>
+              <circle cx={n(tx)} cy={n(ty)} r="3" fill={ink} stroke="var(--rd-panel)"></circle>
+            </Fragment>
+          );
+        })}
+        {m.t.map((t, i) => <text x="430" y={m.y + 4.5 + 17 * i} font-size="13" text-anchor="middle" fill={m.c}>{t}</text>)}
+      </g>
+    ))}
+    <path d={`M${430 - S * 0.1},388 v8 h${S * 0.2} v-8`} fill="none" stroke={muted}></path>
+    <text x="430" y="413" font-size="13" text-anchor="middle" fill={muted}>0.2 mm</text>
+  </svg>
   <figcaption>
-    The nozzle-alignment offsets from the worked example, tip to tail: tolerance zones in blue, clearance shifts in
-    amber, the resultant in red. Dashed circle: the worst case, every offset in line. Dotted: the RSS of the radii, which
-    a quarter of random assemblies exceed. Gravity on a horizontal stand puts the clearances in line, and the resultant increases.
+    The nozzle-alignment offsets from the worked example, seen along the motor axis. {over}% of the motors in vertical
+    assembly are outside the RSS circle, so the RSS of the radii is not a limit. In horizontal assembly, gravity puts both
+    clearances in line, and the same parts fail.
   </figcaption>
 </figure>
-
-<style>
-  .srd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 0.75rem 1rem; }
-  .srd-grid > * { margin: 0 !important; }
-  .srd-grid svg { max-width: 245px; margin: 0 auto !important; }
-</style>

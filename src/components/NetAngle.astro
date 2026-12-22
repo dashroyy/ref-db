@@ -88,12 +88,12 @@ const steps = [
       </g>
     ))}
     <rect data-k="barA" x={bar.x0} y={rows[0] - bar.h / 2} height={bar.h} fill="var(--rd-blue)" {...attrs(S.barA)}></rect>
-    <text data-k="valA" y={rows[0] + 4} font-size="12" fill="var(--rd-ink)" {...attrs(S.valA)}>{S.valA.text}</text>
+    <text data-k="valA" class="halo" y={rows[0] + 4} font-size="12" fill="var(--rd-ink)" {...attrs(S.valA)}>{S.valA.text}</text>
     <rect x={bar.x0} y={rows[1] - bar.h / 2} width={2 * bar.k} height={bar.h} fill="var(--rd-blue)"></rect>
     <text x={bar.x0 + 2 * bar.k + 6} y={rows[1] + 4} font-size="12" fill="var(--rd-ink)">2.00</text>
     <rect x={bar.x0} y={rows[2] - bar.h / 2} width={hel * bar.k} height={bar.h} fill="var(--rd-blue)"></rect>
     <rect data-k="barC2" x={bar.x0 + hel * bar.k} y={rows[2] - bar.h / 2} height={bar.h} fill="var(--rd-warn)" {...attrs(S.barC2)}></rect>
-    <text data-k="valC" y={rows[2] + 4} font-size="12" fill="var(--rd-ink)" {...attrs(S.valC)}>{S.valC.text}</text>
+    <text data-k="valC" class="halo" y={rows[2] + 4} font-size="12" fill="var(--rd-ink)" {...attrs(S.valC)}>{S.valC.text}</text>
   </svg>
   <Fragment slot="caption">
     Ideal nets: the fibres do not stretch and there is no resin. Blue is helical fibre and amber is hoop fibre. The 30°

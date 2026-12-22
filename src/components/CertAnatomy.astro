@@ -1,36 +1,82 @@
 ---
-// An illustrative EN 10204 3.1 certificate with the items to check numbered. Not a real document.
+// An illustrative EN 10204 3.1 certificate. The fields to check are marked, and each check is beside its field. The
+// numbers are those of the list on the page. Not a real document.
 const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)';
-const lines: [number, string, string, number | null][] = [
-  [52, 'INSPECTION CERTIFICATE EN 10204 3.1', 'b', 1],
-  [72, 'Producer: PRODUCER NAME · Order PO-0000 item 1', '', null],
-  [92, 'Specification: AMS 6431, issue as ordered', '', 2],
-  [110, 'Condition: annealed · Product: bar ⌀320 mm', '', 3],
-  [128, 'Heat: 41872 · Quantity: 4 pieces', '', 4],
-  [148, 'Melt: electric furnace + vacuum arc remelt', '', null],
-  [168, 'Chemistry %: C 0.46 Mn 0.75 Cr 1.05 Mo 1.00', '', 5],
-  [182, '             Ni 0.55 V 0.08 S 0.003 P 0.006', '', null],
-  [202, 'Tensile: direction L, mid-radius, annealed', '', 6],
-  [216, '  UTS · yield · elongation · reduction of area', '', null],
-  [236, 'Hardness · grain size · macro-etch · UT', '', null],
-  [262, 'Results conform. Signed: inspection rep., date', '', 7],
+const X0 = 16, X1 = 512, XV = 164; // the paper, and the column of the values
+const rows: { y: number; name: string; value: string; w?: number }[] = [
+  { y: 80, name: 'Producer', value: 'PRODUCER NAME, order PO-0000, 4 pieces' },
+  { y: 116, name: 'Specification', value: 'AMS 6431, issue as ordered', w: 214 },
+  { y: 156, name: 'Condition, form', value: 'annealed, bar ⌀320 mm', w: 178 },
+  { y: 196, name: 'Heat number', value: '41872', w: 56 },
+  { y: 228, name: 'Melt', value: 'electric furnace + vacuum arc remelt' },
+  { y: 341, name: 'Tensile test', value: 'direction L, mid-radius, annealed', w: 292 },
+  { y: 359, name: '', value: 'UTS · yield · elong. · red. of area' },
+  { y: 390, name: 'Other tests', value: 'hardness · grain size · etch · UT' },
+];
+const rules = [94, 134, 174, 210, 242, 318, 372, 404];
+const chem = [['C', '0.46'], ['Mn', '0.75'], ['Cr', '1.05'], ['Mo', '1.00'], ['Ni', '0.55'], ['V', '0.08'], ['S', '0.003'], ['P', '0.006']];
+// the check: its height, where the marked field ends, the name, and what to look for
+const checks: { y: number; from: number; t: string; s: string[] }[] = [
+  { y: 37, from: 502, t: 'Type', s: ['the one that the order requires'] },
+  { y: 112, from: 158 + 214, t: 'Specification and issue', s: ['those on the drawing and the order'] },
+  { y: 152, from: 158 + 178, t: 'Condition and form', s: ['as ordered, with the size'] },
+  { y: 192, from: 158 + 56, t: 'Heat number', s: ['the same as the mark on the metal'] },
+  { y: 280, from: 502, t: 'Chemistry', s: ['each element in its limits'] },
+  { y: 341, from: 158 + 292, t: 'Test results', s: ['this batch, your load direction,', 'and above each minimum'] },
+  { y: 432, from: 502, t: 'Signature', s: ['the person that the type requires'] },
 ];
 ---
 
 <figure class="viz certanat">
   <p class="viz-title">What to check on a certificate</p>
-  <svg viewBox="0 0 360 290" role="img" aria-labelledby="certanat-desc" style="max-width: 520px; margin: 0 auto;">
+  <svg viewBox="0 0 860 482" role="img" aria-labelledby="certanat-desc">
     <desc id="certanat-desc">
-      An illustrative inspection certificate with seven numbered items: the certificate type, the specification and
-      issue, the condition and product form, the heat number, the chemistry, the tensile results with the test
-      direction and location, and the signature of the inspection representative.
+      An illustrative inspection certificate for annealed steel bar. Seven fields are marked, and a line goes from each
+      field to its check: the certificate type, the specification and its issue, the condition and product form, the
+      heat number, the chemistry, the tensile results with the test direction and location, and the signature.
     </desc>
-    <rect x="12" y="30" width="310" height="250" rx="4" fill="var(--rd-panel)" stroke={ink} stroke-width="1"></rect>
-    <text x="167" y="20" text-anchor="middle" font-size="10" fill={muted}>illustrative, not a real document</text>
-    {lines.map(([y, s, w, n]) => (
+    <!-- the paper -->
+    <rect x={X0} y="8" width={X1 - X0} height="466" rx="3" fill="var(--rd-panel2)" stroke={ink} stroke-opacity="0.55"></rect>
+    <path d={`M${X0},58 V11 a3,3 0 0 1 3,-3 H${X1 - 3} a3,3 0 0 1 3,3 V58 Z`} fill="var(--rd-steel)" fill-opacity="0.28"></path>
+    <line x1={X0} x2={X1} y1="58" y2="58" stroke={ink} stroke-opacity="0.55"></line>
+    {rules.map((y) => <line x1={X0 + 10} x2={X1 - 10} y1={y} y2={y} stroke="var(--rd-line)"></line>)}
+
+    <!-- the fields to check, and the line to each check -->
+    <g fill={accent} fill-opacity="0.16" stroke={accent} stroke-opacity="0.75">
+      <rect x="352" y="22" width="150" height="26" rx="3"></rect>
+      {rows.filter((r) => r.w).map((r) => <rect x={XV - 6} y={r.y - 16} width={r.w} height={r.name === 'Tensile test' ? 42 : 23} rx="3"></rect>)}
+      <rect x="26" y="262" width="476" height="46" rx="3"></rect>
+      <rect x="26" y="412" width="476" height="34" rx="3"></rect>
+    </g>
+    {checks.map((c) => <line x1={c.from} x2="536" y1={c.y} y2={c.y} stroke={accent} stroke-width="1.2"></line>)}
+
+    <text x="30" y="40" font-size="14" font-weight="700" fill={ink}>INSPECTION CERTIFICATE</text>
+    <text x="427" y="39.5" font-size="13" font-weight="700" fill={ink} text-anchor="middle">EN 10204 – 3.1</text>
+    {rows.map((r) => (
       <g>
-        <text x="22" y={y} font-size={w ? 11 : 10} font-weight={w ? 700 : 400} fill={w ? ink : muted} style="white-space: pre;">{s}</text>
-        {n !== null && <g><circle cx="338" cy={y - 4} r="8" fill={accent}></circle><text x="338" y={y} text-anchor="middle" font-size="10" fill="var(--rd-panel)" font-weight="700">{n}</text><line x1="322" y1={y - 4} x2="330" y2={y - 4} stroke={accent}></line></g>}
+        <text x="30" y={r.y} font-size="12" fill={muted}>{r.name}</text>
+        <text x={XV} y={r.y} font-size="12.5" fill={ink}>{r.value}</text>
+      </g>
+    ))}
+    <text x="30" y="257" font-size="12" fill={muted}>Chemistry, % by mass</text>
+    {chem.map(([el, v], k) => (
+      <g text-anchor="middle">
+        {k > 0 && <line x1={26 + k * 59.5} x2={26 + k * 59.5} y1="266" y2="304" stroke="var(--rd-line)"></line>}
+        <text x={55.75 + k * 59.5} y="280" font-size="12" fill={muted}>{el}</text>
+        <text x={55.75 + k * 59.5} y="299" font-size="12.5" fill={ink}>{v}</text>
+      </g>
+    ))}
+    <text x="34" y="433" font-size="12" fill={ink}>Results conform. Signed, inspection rep.</text>
+    <path d="M352,434 c6,-14 12,-20 14,-10 c2,10 -8,14 -4,4 c4,-10 12,-8 12,0 c0,6 6,2 8,-4 c2,-6 6,-2 6,2 c0,6 8,2 12,-6 c4,-8 6,8 14,2 c8,-6 12,-2 20,-4 c10,-2 18,2 30,-4" fill="none" stroke={ink} stroke-width="1.4" stroke-linecap="round"></path>
+    <text x="264" y="465" font-size="11.5" fill={muted} text-anchor="middle">illustrative, not a real document</text>
+
+    <!-- the checks -->
+    {checks.map((c, k) => (
+      <g>
+        <circle cx="548" cy={c.y} r="11.5" fill={accent}></circle>
+        <text x="548" y={c.y + 4.5} font-size="13" font-weight="700" fill="var(--rd-panel)" text-anchor="middle">{k + 1}</text>
+        <text x="572" y={c.y - 2} font-size="13" font-weight="700" fill={ink}>{c.t}</text>
+        {c.s.map((s, j) => <text x="572" y={c.y + 14 + 15 * j} font-size="12.5" fill={muted}>{s}</text>)}
       </g>
     ))}
   </svg>

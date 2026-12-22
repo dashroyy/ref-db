@@ -38,7 +38,7 @@ const SAMPLE = ['BS 8888', 'ISO 2768', 'ASME Y14.5', 'AMS 6431', 'MIL-HDBK-5', '
     </form>
     <div class="sr-out">
       <dl class="readouts" data-out></dl>
-      <figure class="hc-fig sr-fig" data-figwrap><svg data-chart role="img" aria-label="Standards in each category"></svg><figcaption>Standards in each category: dark, cited on this site. Select a bar to filter.</figcaption></figure>
+      <figure class="hc-fig sr-fig" data-figwrap><svg data-chart role="img" aria-label="Standards in each category"></svg><figcaption>Standards in each category. Solid bar: cited on this site. Pale bar: all in the register. Select a bar to filter.</figcaption></figure>
       <div data-card></div>
       <div class="sr-scroll" data-table></div>
       <ul class="pv-notes" data-notes></ul>
@@ -112,15 +112,15 @@ const SAMPLE = ['BS 8888', 'ISO 2768', 'ASME Y14.5', 'AMS 6431', 'MIL-HDBK-5', '
     $('[data-count]').textContent = `${DATA.length} standards · ${cited} cited on this site`;
 
     function chart() {
-      const W = Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560))), rowH = 22, L = Math.min(230, W * 0.5), R = 40;
+      const W = Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560))), rowH = 25, L = Math.min(268, W * 0.5), R = 48;
       const H = CATS.length * rowH + 6, max = Math.max(...CATS.map((c) => DATA.filter((s) => s.cat === c.key).length));
       const sel = val('cat');
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = CATS.map((c, k) => {
         const all = DATA.filter((s) => s.cat === c.key), n = all.length, nc = all.filter((s) => s.pages.length).length, y = 3 + k * rowH;
-        const w = ((W - L - R) * n) / max, wc = ((W - L - R) * nc) / max, on = !sel || sel === c.key;
+        const w = ((W - L - R) * n) / max, wc = ((W - L - R) * nc) / max, on = !sel || sel === c.key, col = sel === c.key ? 'var(--rd-accent)' : 'var(--rd-blue)';
         const label = W < 420 && c.name.length > 22 ? `${c.name.slice(0, 21)}…` : c.name;
-        return `<g data-c="${c.key}" opacity="${on ? 1 : 0.45}"><rect x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/><text x="${L - 6}" y="${y + 15}" text-anchor="end" font-size="10.5" fill="var(--rd-ink)" font-family="var(--sl-font-system, system-ui)">${esc(label)}</text><rect x="${L}" y="${y + 4}" width="${w}" height="${rowH - 8}" rx="2" fill="var(--rd-accent)" fill-opacity="0.3"/><rect x="${L}" y="${y + 4}" width="${wc}" height="${rowH - 8}" rx="2" fill="var(--rd-accent)" fill-opacity="0.85"/><text x="${L + w + 5}" y="${y + 15}" font-size="10.5" fill="var(--rd-muted)">${nc}/${n}</text></g>`;
+        return `<g data-c="${c.key}" opacity="${on ? 1 : 0.45}"><rect x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/><text x="${L - 9}" y="${y + 17}" text-anchor="end" font-size="13" fill="var(--rd-ink)" font-family="var(--sl-font-system, system-ui)">${esc(label)}</text><rect x="${L}" y="${y + 4}" width="${w}" height="${rowH - 8}" rx="2" fill="${col}" fill-opacity="0.28"/><rect x="${L}" y="${y + 4}" width="${wc}" height="${rowH - 8}" rx="2" fill="${col}" fill-opacity="0.85"/><text x="${L + w + 7}" y="${y + 17}" font-size="12" fill="var(--rd-ink)">${nc}/${n}</text></g>`;
       }).join('');
     }
 

@@ -191,7 +191,7 @@ const TABS = [
     const nice = (span: number) => { const m = 10 ** Math.floor(Math.log10(span / 5)); return [1, 2, 2.5, 5, 10].map((x) => x * m).find((x) => span / x <= 6)!; };
     function frame(o: { x0: number; x1: number; y0: number; y1: number; xl: string; yl: string; fx?: (v: number) => string; fy?: (v: number) => string; sx?: number; sy?: number }) {
       svg.replaceChildren();
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 250, L = 64, R = 20, T = 30, B = 40;
+      const W = Math.round(Math.min(560, Math.max(300, svg.clientWidth || 420))), H = 250, L = 64, R = 20, T = 30, B = 40;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (v: number) => L + ((v - o.x0) / (o.x1 - o.x0)) * (W - L - R), Y = (v: number) => T + ((o.y1 - v) / (o.y1 - o.y0)) * (H - T - B);
       const sx = o.sx ?? nice(o.x1 - o.x0), sy = o.sy ?? nice(o.y1 - o.y0), dp = (s: number) => (s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : 3);
@@ -220,7 +220,7 @@ const TABS = [
     };
     const bars = (items: { name: string; u: number }[], xl: string) => {
       svg.replaceChildren();
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 250, Lx = 98, R = 20, T = 30, B = 34;
+      const W = Math.round(Math.min(560, Math.max(300, svg.clientWidth || 420))), H = 250, Lx = 98, R = 20, T = 30, B = 34;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const top = Math.max(1.2, ...items.map((i) => (Number.isFinite(i.u) ? i.u : 0))) * 1.05, X = (u: number) => Lx + (Math.min(u, top) / top) * (W - Lx - R), row = (H - T - B) / items.length;
       for (let u = 0, _k = 0; (u <= top + 1e-9) && _k < 2000; u += top > 2.5 ? 0.5 : 0.25, _k++) {
@@ -354,7 +354,7 @@ const TABS = [
       notes.push(['', 'Check the model\'s total mass against the CAD or the scales before anything else: it tests the density and the units of every part at once.']);
       return () => {
         // a log strip of wave speeds, with typical material bands
-        const lo = -3, hi = 8, W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+        const lo = -3, hi = 8, W = Math.round(Math.min(560, Math.max(300, svg.clientWidth || 420)));
         const fr = frame({ x0: lo, x1: hi, y0: 0, y1: 1, xl: 'bar wave speed √(E/ρ), m/s', yl: '', fx: (v) => (v % 2 === 0 ? `10${v < 0 ? '⁻' : ''}${'⁰¹²³⁴⁵⁶⁷⁸'[Math.abs(v)]}` : ''), sx: 1, sy: 2 });
         const bands: [string, number, number, string][] = [['rubber', 1.3, 2.1, 'var(--rd-warn)'], ['polymer', 3.0, 3.4, 'var(--rd-ok)'], ['metal', 3.5, 3.85, 'var(--rd-blue)']];
         bands.forEach(([name, a, b, col], i) => {

@@ -74,7 +74,7 @@ const PRESETS = {
       </dl>
       <figure class="ag-fig">
         <svg viewBox="0 0 480 250" data-arr role="img" aria-label="Arrhenius plot of life against temperature"></svg>
-        <figcaption>Arrhenius plot: life (log scale) against temperature on a 1/T scale, so a single mechanism is a straight line. Solid: fitted over the tests. Dashed: the extrapolation to the store.</figcaption>
+        <figcaption>Arrhenius plot: life (log scale) against temperature on a 1/T scale, so a single mechanism is a straight line. The fit runs through your tests, and the dashed part is the extrapolation to the store.</figcaption>
       </figure>
       <figure class="ag-fig">
         <svg viewBox="0 0 480 170" data-log role="img" aria-label="Storage temperature record with its mean and mean kinetic temperature"></svg>
@@ -91,7 +91,6 @@ const PRESETS = {
 </div>
 
 <style is:global>
-  .agcalc .pv-sub { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); margin: 1rem 0 0.4rem !important; }
   .agcalc .ag-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 0.6rem; }
   .agcalc .ag-rows > * { margin: 0 !important; }
   .agcalc .ag-h { font-size: var(--sl-text-sm); color: var(--rd-muted); }
@@ -126,6 +125,7 @@ const PRESETS = {
       return e;
     };
 
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(300, svg.clientWidth || 480))); // 1 unit = 1 px
     const num = (n: string) => { const v = field(n).value.trim(); return v === '' ? NaN : +v; }; // blank is NaN, not 0
     const stop = (msg: string) => { // invalid input: a note, and no stale results
       root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => (e.textContent = '—'));
@@ -200,8 +200,10 @@ const PRESETS = {
     function arrPlot(pts: { t: number; life: number }[], lifeAt: (c: number) => number, mkt: number, mean: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-arr]')!;
       svg.replaceChildren();
-      const W = 480, H = 250, L = 56, R = 12, T = 22, B = 36;
-      const tHot = Math.max(...pts.map((p) => p.t)) + 10, tCold = Math.min(mkt, mean, ...pts.map((p) => p.t)) - 8;
+      const W = width(svg), H = 290, L = 46, R = 56, T = 30, B = 42;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const label = (x: number, y: number, t: string, col: string, anchor = 'start') => svg.append(el('text', { x, y, 'text-anchor': anchor, 'font-size': 11.5, fill: col, stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, t));
+      const tHot = Math.max(...pts.map((p) => p.t)) + 10, tCold = Math.min(mkt, mean, ...pts.map((p) => p.t)) - 10;
       const x1 = 1000 / kelvin(tHot), x2 = 1000 / kelvin(tCold);
       const lifeMin = Math.min(...pts.map((p) => p.life), lifeAt(tHot)), lifeMax = Math.max(lifeAt(tCold), ...pts.map((p) => p.life));
       const y1 = Math.floor(Math.log10(lifeMin)), y2 = Math.ceil(Math.log10(lifeMax));
@@ -209,54 +211,65 @@ const PRESETS = {
       const Y = (h: number) => H - B - ((Math.log10(h) - y1) / (y2 - y1)) * (H - T - B);
       for (let e = y1, _k = 0; e <= y2 && _k < 2000; e++, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(10 ** e), y2: Y(10 ** e), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(10 ** e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, e < 4 ? `${10 ** e} h` : `10${String(e).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d])} h`));
-      }
-      for (const yr of [1, 10, 100]) {
-        const h = yr * HOURS_PER_YEAR;
-        if (Math.log10(h) <= y1 || Math.log10(h) >= y2) continue;
-        svg.append(el('line', { x1: L, x2: W - R, y1: Y(h), y2: Y(h), stroke: 'var(--rd-blue)', 'stroke-opacity': 0.5, 'stroke-dasharray': '2 3' }));
-        svg.append(el('text', { x: L + 4, y: Y(h) - 3, 'font-size': 9.5, fill: 'var(--rd-blue)' }, `${yr} yr`));
+        svg.append(el('text', { x: L - 6, y: Y(10 ** e) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, e < 4 ? `${+(10 ** e).toPrecision(1)}` : `10${String(e).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d])}`));
       }
       const step = tHot - tCold > 120 ? 40 : 20;
       for (let c = Math.ceil(tCold / step) * step, _k = 0; (c <= tHot) && _k < 2000; c += step, _k++) {
         svg.append(el('line', { x1: X(c), x2: X(c), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(c), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, `${c}`));
+        svg.append(el('text', { x: X(c), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `${c}`));
       }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'temperature, °C (1/T scale: colder to the right)'));
-      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'life'));
+      // years: ticks on a right-hand axis, because a year lies almost on a decade of hours
+      svg.append(el('line', { x1: W - R, x2: W - R, y1: T, y2: H - B, stroke: 'var(--rd-muted)' }));
+      for (const yr of [0.1, 1, 10, 100, 1000]) {
+        const h = yr * HOURS_PER_YEAR;
+        if (Math.log10(h) < y1 || Math.log10(h) > y2) continue;
+        svg.append(el('line', { x1: W - R - 4, x2: W - R + 4, y1: Y(h), y2: Y(h), stroke: 'var(--rd-ink)', 'stroke-width': 1.5 }));
+        svg.append(el('text', { x: W - R + 8, y: Y(h) + 4, 'font-size': 11.5, fill: 'var(--rd-ink)' }, yr === 1000 ? '10³' : `${yr}`));
+      }
+      svg.append(el('text', { x: 4, y: 14, 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'life, hours'));
+      svg.append(el('text', { x: W - 4, y: 14, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'life, years'));
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'temperature, °C (1/T scale: colder to the right)'));
       const tLow = Math.min(...pts.map((p) => p.t)), tHi = Math.max(...pts.map((p) => p.t));
+      for (const [c, col] of [[mean, 'var(--rd-muted)'], [mkt, 'var(--rd-blue)']] as const) svg.append(el('line', { x1: X(c), x2: X(c), y1: T, y2: H - B, stroke: col, 'stroke-dasharray': '3 3' }));
       svg.append(el('line', { x1: X(tHi), y1: Y(lifeAt(tHi)), x2: X(tLow), y2: Y(lifeAt(tLow)), stroke: 'var(--rd-ok)', 'stroke-width': 2.5 }));
       svg.append(el('line', { x1: X(tLow), y1: Y(lifeAt(tLow)), x2: X(tCold), y2: Y(lifeAt(tCold)), stroke: 'var(--rd-ok)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
       for (const p of pts) svg.append(el('circle', { cx: X(p.t), cy: Y(p.life), r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2 }));
-      for (const [c, col, lab, dy] of [[mkt, 'var(--rd-accent)', 'MKT', -8], [mean, 'var(--rd-muted)', 'mean', 14]] as const) {
-        svg.append(el('line', { x1: X(c), x2: X(c), y1: T, y2: H - B, stroke: col, 'stroke-dasharray': '3 3' }));
-        svg.append(el('circle', { cx: X(c), cy: Y(lifeAt(c)), r: 5, fill: col }));
-        svg.append(el('text', { x: X(c) - 6, y: Y(lifeAt(c)) + dy, 'text-anchor': 'end', 'font-size': 10, fill: col }, lab));
-      }
+      for (const [c, col] of [[mean, 'var(--rd-muted)'], [mkt, 'var(--rd-blue)']] as const) svg.append(el('circle', { cx: X(c), cy: Y(lifeAt(c)), r: 5, fill: col }));
+      // names: under the line for the tests and the extrapolation, at the foot of the plot for the two temperatures
+      const srt = pts.slice().sort((a, b) => b.t - a.t), pm = srt[Math.floor((srt.length - 1) / 2)];
+      label(X(pm.t) + 8, Y(pm.life) + 22, 'your tests', 'var(--rd-ink)');
+      const xe = X(tLow) + 0.42 * (X(mkt) - X(tLow)), le = Y(lifeAt(tLow)) + 0.42 * (Y(lifeAt(mkt)) - Y(lifeAt(tLow)));
+      if (X(mkt) - xe > 96) label(xe + 6, le + 22, 'extrapolation', 'var(--rd-ok)');
+      const yf = H - B - 10, side = X(mean) + 74 < W - R;
+      label(X(mkt) - 6, side ? yf : yf - 17, `MKT ${f(mkt, 1).replace('-', '−')}`, 'var(--rd-blue)', 'end');
+      label(side ? X(mean) + 6 : X(mkt) - 6, yf, `mean ${f(mean, 1).replace('-', '−')}`, 'var(--rd-muted)', side ? 'start' : 'end');
     }
 
     function logPlot(readings: number[], mean: number, mkt: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-log]')!;
       svg.replaceChildren();
-      const W = 480, H = 170, L = 40, R = 60, T = 12, B = 24;
+      const W = width(svg), H = 210, L = 36, R = 78, T = 30, B = readings.length <= 12 ? 42 : 26;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const lo = Math.min(...readings, mean) - 3, hi = Math.max(...readings, mkt) + 3;
-      const X = (k: number) => L + (readings.length > 1 ? k / (readings.length - 1) : 0.5) * (W - L - R);
+      const X = (k: number) => L + 8 + (readings.length > 1 ? k / (readings.length - 1) : 0.5) * (W - L - R - 16);
       const Y = (c: number) => H - B - ((c - lo) / (hi - lo)) * (H - T - B);
       const step = hi - lo > 40 ? 10 : 5;
       for (let c = Math.ceil(lo / step) * step, _k = 0; (c <= hi) && _k < 2000; c += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(c), y2: Y(c), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(c) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${c}`));
+        svg.append(el('text', { x: L - 6, y: Y(c) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `${c}`.replace('-', '−')));
       }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, 'reading (equal intervals) · °C'));
-      svg.append(el('path', { d: readings.map((c, k) => `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Y(c).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-hot)', 'stroke-width': 2 }));
-      readings.forEach((c, k) => svg.append(el('circle', { cx: X(k), cy: Y(c), r: 3, fill: 'var(--rd-hot)' })));
+      if (readings.length <= 12) readings.forEach((_, k) => svg.append(el('text', { x: X(k), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `${k + 1}`)));
+      svg.append(el('text', { x: 4, y: 14, 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'temperature, °C'));
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 7, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'reading (equal intervals)'));
       // the MKT is never below the mean; when the two lines are close, spread their labels to one line height apart
-      const sep = 13, gap = Y(mean) - Y(mkt), mid = (Y(mean) + Y(mkt)) / 2;
+      const sep = 15, gap = Y(mean) - Y(mkt), mid = (Y(mean) + Y(mkt)) / 2;
       const yMkt = gap < sep ? mid - sep / 2 : Y(mkt), yMean = gap < sep ? mid + sep / 2 : Y(mean);
-      svg.append(el('line', { x1: L, x2: W - R, y1: Y(mean), y2: Y(mean), stroke: 'var(--rd-muted)', 'stroke-dasharray': '5 4' }));
-      svg.append(el('text', { x: W - R + 4, y: yMean + 4, 'font-size': 10, fill: 'var(--rd-muted)' }, `mean ${f(mean, 1)}`));
-      svg.append(el('line', { x1: L, x2: W - R, y1: Y(mkt), y2: Y(mkt), stroke: 'var(--rd-accent)', 'stroke-width': 2 }));
-      svg.append(el('text', { x: W - R + 4, y: yMkt + 4, 'font-size': 10, fill: 'var(--rd-accent)' }, `MKT ${f(mkt, 1)}`));
+      svg.append(el('line', { x1: L, x2: W - R, y1: Y(mean), y2: Y(mean), stroke: 'var(--rd-muted)', 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }));
+      svg.append(el('text', { x: W - R + 5, y: yMean + 4, 'font-size': 11.5, fill: 'var(--rd-muted)' }, `mean ${f(mean, 1)}`.replace('-', '−')));
+      svg.append(el('line', { x1: L, x2: W - R, y1: Y(mkt), y2: Y(mkt), stroke: 'var(--rd-blue)', 'stroke-width': 2 }));
+      svg.append(el('text', { x: W - R + 5, y: yMkt + 4, 'font-size': 11.5, fill: 'var(--rd-blue)' }, `MKT ${f(mkt, 1)}`.replace('-', '−')));
+      svg.append(el('path', { d: readings.map((c, k) => `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Y(c).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 2 }));
+      readings.forEach((c, k) => svg.append(el('circle', { cx: X(k), cy: Y(c), r: 3, fill: 'var(--rd-accent)' })));
     }
 
     root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => b.addEventListener('click', () => {
@@ -269,6 +282,10 @@ const PRESETS = {
       values: { t0: '80', l0: '1400', t1: '100', l1: '330', t2: '120', l2: '90', t3: '', l3: '', t4: '', l4: '', ea: '', log: PRESETS.hot.log.join('\n'), tt: '80', td: '30', req: '20' },
     });
     form.addEventListener('input', run);
+    if ('ResizeObserver' in window) {
+      let w = 0;
+      new ResizeObserver(([en]) => { const nw = Math.round(en.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(root.querySelector('.ag-fig')!);
+    }
     run();
   });
 </script>

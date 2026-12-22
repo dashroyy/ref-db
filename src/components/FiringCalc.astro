@@ -87,7 +87,7 @@
         </dl>
         <figure class="fr-fig">
           <svg data-chart role="img" aria-label="Pressure and thrust against time, with the 10% points and the tangent-bisector construction"></svg>
-          <figcaption>Pressure (red, left axis) and thrust (blue, right axis). The action time runs between the 10% points of the maximum pressure. The two dashed tangents and their bisector (dotted) find the web burnout at the knee of the pressure trace.</figcaption>
+          <figcaption>Pressure is on the left axis and thrust on the right. The action time runs between the two points at 10% of the maximum pressure. At the knee, one dashed tangent follows the main burn and one follows the tail-off. The dotted line is their bisector. It meets the trace at web burnout. It is built with time and pressure scaled to their full ranges, so it does not halve the angle on this stretched chart.</figcaption>
         </figure>
       </div>
       <div data-out="stand" hidden>
@@ -107,16 +107,22 @@
   </div>
   <div class="calc-foot">
     Data reduction as in NASA SP-8039 and Sutton: action time between the 10% points of the maximum pressure, web
-    burnout by the aft tangent-bisector method (built in scaled axes), impulse over the whole thrust trace, c* and
-    C<sub>F</sub> from the mean of the throat areas before and after the firing. The synthetic firing is made by this
+    burnout by the aft tangent-bisector method (built in scaled axes), impulse over the whole thrust trace. c* and
+    C<sub>F</sub> use a throat area that goes from the value before the firing to the value after it in proportion to
+    ∫p<sup>0.8</sup> dt; the result with the mean of the two areas is a check. The synthetic firing is made by this
     tool from the models of this site: it is not test data. Stand dynamics: one undamped spring and mass. Uncertainties
     are combined as a root-sum-square of independent terms.
   </div>
 </div>
 
 <style is:global>
+  /* the inputs in columns, and the results at the full width below them */
+  .sl-markdown-content .calc.frcalc .calc-body { grid-template-columns: minmax(0, 1fr); }
+  .frcalc form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0 1.4rem; }
+  .frcalc form fieldset { align-content: start; min-width: 0; }
   .fr-out { min-width: 0; }
   .fr-out > div > * { min-width: 0; }
+  .fr-fig { margin: 0.9rem 0 0 !important; }
   .fr-fig svg { width: 100%; height: auto; display: block; font-family: var(--sl-font-mono); }
   .frcalc textarea { width: 100%; font-family: var(--sl-font-mono); font-size: 0.74rem; line-height: 1.35; resize: vertical; white-space: pre; overflow-x: auto; }
   .fr-scroll { overflow-x: auto; }
@@ -131,7 +137,7 @@
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
   const G0 = 9.80665;
 
-  document.querySelectorAll<HTMLElement>('[data-frcalc]').forEach((root) => {
+  document.querySelectorAll<HTMLElement>('[data-frcalc]').forEach((root, nth) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     const num = (n: string) => +field(n).value;
@@ -246,41 +252,95 @@
       notes.push(['', 'These are the measurement terms only. The scatter between motors of the same lot is usually larger: fire enough motors to see it, and keep the two apart in the report.']);
     }
 
-    // pressure and thrust traces with the 10% points and the tangent-bisector construction
+    // pressure and thrust traces with the 10% points, and the knee enlarged with the tangent-bisector construction
     function drawTrace(tr: Trace, x: ReturnType<typeof reduceFiring>) {
-      const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
-      const W = Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560))), H = 250, L = 40, R = 40, T = 18, B = 34;
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const tMax = tr.t[tr.t.length - 1], pTop = Math.ceil(x.pMax * 1.15), fTop = Math.ceil(x.fMax * 1.15);
-      const X = (t: number) => L + (t / tMax) * (W - L - R), Yp = (p: number) => T + (H - T - B) * (1 - p / pTop), Yf = (F: number) => T + (H - T - B) * (1 - F / fTop);
-      const out: string[] = [];
-      const ticks = (top: number) => { const s = [1, 2, 5, 10, 20, 50].find((v) => top / v <= 6) ?? 100; return Array.from({ length: Math.floor(top / s) + 1 }, (_, k) => k * s); };
-      for (const v of ticks(pTop)) out.push(`<line x1="${L}" x2="${W - R}" y1="${Yp(v).toFixed(1)}" y2="${Yp(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 5}" y="${(Yp(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-accent)">${v}</text>`);
-      for (const v of ticks(fTop)) out.push(`<text x="${W - R + 5}" y="${(Yf(v) + 3).toFixed(1)}" font-size="10" fill="var(--rd-blue)">${v}</text>`);
-      const ts = [1, 2, 5, 10, 20].find((v) => tMax / v <= 8) ?? 50;
-      for (let v = 0, _k = 0; (v <= tMax + 1e-9) && _k < 2000; v += ts, _k++) out.push(`<text x="${X(v).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">time, s</text><text x="4" y="11" font-size="10" fill="var(--rd-accent)">p, MPa</text><text x="${W - 4}" y="11" text-anchor="end" font-size="10" fill="var(--rd-blue)">F, kN</text>`);
-      const step = Math.max(1, Math.floor(tr.t.length / 700));
-      const path = (y: (k: number) => number) => { const s: string[] = []; for (let k = 0; k < tr.t.length; k += step) s.push(`${s.length ? 'L' : 'M'}${X(tr.t[k]).toFixed(1)},${y(k).toFixed(1)}`); return s.join(''); };
-      const rd = x.read;
-      // 10% level and the action time
-      out.push(`<line x1="${L}" x2="${W - R}" y1="${Yp(0.1 * rd.yMax).toFixed(1)}" y2="${Yp(0.1 * rd.yMax).toFixed(1)}" stroke="var(--rd-muted)" stroke-dasharray="2 3"/>`);
-      for (const tt of [rd.t0, rd.t1]) out.push(`<line x1="${X(tt).toFixed(1)}" x2="${X(tt).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-muted)" stroke-dasharray="2 3"/>`);
-      out.push(`<path d="${path((k) => Yf(tr.F[k]))}" fill="none" stroke="var(--rd-blue)" stroke-width="1.6"/>`);
-      out.push(`<path d="${path((k) => Yp(tr.p[k]))}" fill="none" stroke="var(--rd-accent)" stroke-width="2"/>`);
-      // the construction, near the knee
-      if (Number.isFinite(rd.tWb)) {
-        const span = 0.18 * tMax, c = rd.corner;
-        const seg = (m: number, cc: number, ta: number, tb: number) => `<line x1="${X(ta).toFixed(1)}" x2="${X(tb).toFixed(1)}" y1="${Yp(m * ta + cc).toFixed(1)}" y2="${Yp(m * tb + cc).toFixed(1)}" stroke="var(--rd-ink)" stroke-width="1" stroke-dasharray="5 3"/>`;
-        out.push(seg(rd.tangent1.m, rd.tangent1.c, c.t - span, c.t + span * 0.15));
-        const t2a = c.t - span * 0.05, t2b = Math.min(tMax, c.t + (c.y / Math.abs(rd.tangent2.m || 1)) * 1.05);
-        out.push(seg(rd.tangent2.m, rd.tangent2.c, t2a, t2b));
-        const pW = (() => { let k = 0; while (k < tr.t.length - 1 && tr.t[k] < rd.tWb) k++; return tr.p[k]; })();
-        out.push(`<line x1="${X(c.t).toFixed(1)}" x2="${X(rd.tWb).toFixed(1)}" y1="${Yp(c.y).toFixed(1)}" y2="${Yp(pW).toFixed(1)}" stroke="var(--rd-ink)" stroke-width="1" stroke-dasharray="1.5 2.5"/>`);
-        out.push(`<circle cx="${X(rd.tWb).toFixed(1)}" cy="${Yp(pW).toFixed(1)}" r="4.5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="2"/>`);
-        out.push(`<text x="${(X(rd.tWb) - 8).toFixed(1)}" y="${(Yp(pW) + 18).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-ink)">web burnout ${f(rd.tWb, 2)} s</text>`);
+      const svg = root.querySelector<SVGSVGElement>('[data-chart]')!, rd = x.read, N = tr.t.length;
+      const W = Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560))), knee = Number.isFinite(rd.tWb) && rd.t1 > rd.tWb, side = W >= 700;
+      const nice = (span: number, n: number) => { const p = 10 ** Math.floor(Math.log10(span / n)); return [1, 2, 5, 10].map((k) => k * p).find((k) => k >= span / n * 0.999)!; }; // a step that gives n intervals or fewer
+      const lab = (v: number, s: number) => f(v || 0, Math.max(0, -Math.floor(Math.log10(s) + 1e-9))).replace(/,/g, '');
+      const ta = tr.t[0] < 0 || tr.t[0] > 0.2 * tr.t[N - 1] ? tr.t[0] : 0, pTop = x.pMax * 1.24 || 1, fTop = x.fMax * 1.16 || 1;
+      // the margins at the sides follow the width of the tick labels: 0.05 needs more than 10
+      const side1 = (top: number) => { const s = nice(top, 6); return 34 + 7.2 * Math.max(...Array.from({ length: Math.floor(top / s) + 1 }, (_, k) => lab(k * s, s).length)); };
+      const L = Math.ceil(side1(pTop)), R = Math.ceil(side1(fTop)), T = 30, PH = 230, B = 42, out: string[] = [];
+      const W1 = knee && side ? Math.round(W * 0.6) : W, H = T + PH + B + (knee && !side ? 24 + T + PH + B : 0);
+      const text = (px: number, py: number, s: string, col = 'var(--rd-ink)', a = 'start', more = '') => out.push(`<text class="halo" x="${px.toFixed(1)}" y="${py.toFixed(1)}" text-anchor="${a}" font-size="12.5" fill="${col}" ${more}>${s}</text>`);
+      const line = (ax: number, ay: number, bx: number, by: number, col: string, more = '') => out.push(`<line x1="${ax.toFixed(1)}" x2="${bx.toFixed(1)}" y1="${ay.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${col}" ${more}/>`);
+      /** One set of axes; the curves are clipped to it. */
+      const axes = (id: string, x0: number, x1: number, y0: number, ta: number, tb: number, top: number, nt: number) => {
+        const y1 = y0 + PH, X = (t: number) => x0 + ((t - ta) / (tb - ta)) * (x1 - x0), Y = (v: number, m = top) => y1 - (v / m) * PH, clip = `fr-${id}-${nth}`;
+        out.push(`<clipPath id="${clip}"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${PH}"/></clipPath>`);
+        const s = nice(top, 6), ts = nice(tb - ta, nt), ym = (y0 + y1) / 2;
+        for (let k = 0; k * s <= top && k < 100; k++) { line(x0, Y(k * s), x1, Y(k * s), 'var(--rd-line)'); out.push(`<text x="${x0 - 6}" y="${(Y(k * s) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--rd-accent)">${lab(k * s, s)}</text>`); }
+        for (let k = Math.ceil(ta / ts - 1e-9); k * ts <= tb + 1e-9 && k < 1e6; k++) { line(X(k * ts), y1, X(k * ts), y1 + 5, 'var(--rd-muted)'); out.push(`<text x="${X(k * ts).toFixed(1)}" y="${y1 + 18}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${lab(k * ts, ts)}</text>`); }
+        text((x0 + x1) / 2, y1 + 36, 'time, s', 'var(--rd-ink)', 'middle');
+        text(x0 - L + 15, ym, 'pressure, MPa', 'var(--rd-accent)', 'middle', `transform="rotate(-90 ${x0 - L + 15} ${ym})"`);
+        const curve = (y: (k: number) => number, i0: number, i1: number, col: string, w: number) => {
+          const step = Math.max(1, Math.floor((i1 - i0) / 900)), p: string[] = [];
+          for (let k = i0; k <= i1; k += step) p.push(`${X(tr.t[k]).toFixed(1)},${y(k).toFixed(1)}`);
+          out.push(`<polyline clip-path="url(#${clip})" points="${p.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`);
+        };
+        /** Moves a label up (−1) or down (1) until no grid line passes through it. */
+        const clear = (y: number, dir: number) => { const g = Array.from({ length: Math.floor(top / s) + 1 }, (_, k) => Y(k * s)).find((v) => v > y - 12 && v < y + 4); return g === undefined ? y : dir < 0 ? g - 5 : g + 14; };
+        return { X, Y, y1, clip, curve, clear };
+      };
+      const at = (t: number) => { let k = 0; while (k < N - 1 && tr.t[k] < t) k++; return k; };
+
+      // ---- the whole firing
+      const x1 = W1 - R;
+      const m = axes('all', L, x1, T, ta, tr.t[N - 1], pTop, W1 < 420 ? 4 : 8), Yf = (F: number) => m.Y(F, fTop);
+      if (knee) text(L, 14, 'The whole firing', 'var(--rd-ink)', 'start', 'font-weight="700"');
+      const fs = nice(fTop, 6), fm = T + PH / 2;
+      for (let k = 0; k * fs <= fTop && k < 100; k++) out.push(`<text x="${x1 + 6}" y="${(Yf(k * fs) + 4).toFixed(1)}" font-size="12" fill="var(--rd-blue)">${lab(k * fs, fs)}</text>`);
+      text(W1 - 15, fm, 'thrust, kN', 'var(--rd-blue)', 'middle', `transform="rotate(90 ${W1 - 15} ${fm})"`);
+      for (const tt of [rd.t0, rd.t1]) line(m.X(tt), m.Y(0.4 * rd.yMax), m.X(tt), m.y1, 'var(--rd-ink)', 'stroke-width="1" stroke-dasharray="2 3"');
+      m.curve((k) => Yf(tr.F[k]), 0, N - 1, 'var(--rd-blue)', 1.6);
+      m.curve((k) => m.Y(tr.p[k]), 0, N - 1, 'var(--rd-accent)', 2);
+      // the names of the two traces: above the upper one, below the lower one
+      const i0 = at(rd.t0 + 0.3 * rd.actionTime), i1 = at(rd.t0 + 0.5 * rd.actionTime), mid = (m.X(tr.t[i0]) + m.X(tr.t[i1])) / 2;
+      const ys = (y: (k: number) => number) => tr.t.slice(i0, i1 + 1).map((_, k) => y(i0 + k)), yp = ys((k) => m.Y(tr.p[k])), yf = ys((k) => Yf(tr.F[k]));
+      const over = Math.min(...yf) < Math.min(...yp);
+      text(mid, over ? m.clear(Math.max(...yp) + 18, 1) : m.clear(Math.min(...yp) - 9, -1), 'pressure', 'var(--rd-accent)', 'middle', 'font-weight="700"');
+      text(mid, over ? m.clear(Math.min(...yf) - 9, -1) : m.clear(Math.max(...yf) + 18, 1), 'thrust', 'var(--rd-blue)', 'middle', 'font-weight="700"');
+      // the two times as dimension lines: the action time at 10% of the maximum pressure
+      const dim = (t0: number, t1: number, y: number, s: string, more = '') => {
+        const a = m.X(t0), b = m.X(t1);
+        line(a, y, b, y, 'var(--rd-ink)', 'stroke-width="1"');
+        out.push(`<path d="M${a.toFixed(1)},${y.toFixed(1)}l8,-3v6zM${b.toFixed(1)},${y.toFixed(1)}l-8,-3v6z" fill="var(--rd-ink)"/>`);
+        text((a + b) / 2, y - 6, (s + more).length * 7.6 + 24 < b - a ? s + more : s, 'var(--rd-ink)', 'middle');
+      };
+      dim(rd.t0, rd.t1, m.Y(0.1 * rd.yMax), `action time ${f(rd.actionTime, 2)} s`, ', at 10% of the maximum');
+      if (knee) {
+        const px = m.X(rd.tWb), py = m.Y(tr.p[at(rd.tWb)]);
+        line(px, py, px, m.Y(0.3 * rd.yMax), 'var(--rd-ink)', 'stroke-width="1" stroke-dasharray="2 3"');
+        dim(rd.t0, rd.tWb, m.Y(0.3 * rd.yMax), `burn time ${f(rd.burnTime, 2)} s`);
+        out.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="2"/>`);
+
+        // ---- the knee, enlarged
+        const d = rd.t1 - rd.tWb, a = Math.max(tr.t[0], rd.tWb - 1.3 * d), b = Math.min(tr.t[N - 1], rd.t1 + 0.9 * d), k0 = Math.max(0, at(a) - 1), k1 = at(b), c = rd.corner;
+        const x0 = side ? W1 + L + 6 : L, y0 = side ? T : T + PH + B + 24 + T, top = Math.max(c.y, ...tr.p.slice(k0, k1 + 1)) * 1.24;
+        const z = axes('knee', x0, W - 12, y0, a, b, top, 6), pw = z.Y(tr.p[at(rd.tWb)]), wx = z.X(rd.tWb);
+        text(x0, y0 - 16, 'The knee, enlarged', 'var(--rd-ink)', 'start', 'font-weight="700"');
+        z.curve((k) => z.Y(tr.p[k]), k0, k1, 'var(--rd-accent)', 2.2);
+        const T1 = (t: number) => z.Y(rd.tangent1.m * t + rd.tangent1.c), T2 = (t: number) => z.Y(rd.tangent2.m * t + rd.tangent2.c), m2 = Math.abs(rd.tangent2.m) || 1;
+        const cut = `clip-path="url(#${z.clip})"`;
+        line(z.X(a), T1(a), z.X(c.t + 0.5 * d), T1(c.t + 0.5 * d), 'var(--rd-ink)', `stroke-width="1.1" stroke-dasharray="6 3" ${cut}`);
+        const t2 = [c.t - (0.14 * top) / m2, c.t + c.y / m2];
+        line(z.X(t2[0]), T2(t2[0]), z.X(t2[1]), T2(t2[1]), 'var(--rd-ink)', `stroke-width="1.1" stroke-dasharray="6 3" ${cut}`);
+        // the bisector, longer than the part between the corner and the trace so that it can be seen
+        const bv = [z.X(c.t + rd.bisector.dt) - z.X(c.t), z.Y(c.y + rd.bisector.dy) - z.Y(c.y)], bl = Math.hypot(bv[0], bv[1]) || 1, ux = bv[0] / bl, uy = bv[1] / bl, cx = z.X(c.t), cy = z.Y(c.y);
+        line(cx - 46 * ux, cy - 46 * uy, wx + 46 * ux, pw + 46 * uy, 'var(--rd-warn)', `stroke-width="2.2" stroke-dasharray="2 3" ${cut}`);
+        text(cx - 46 * ux + 5, z.clear(cy - 46 * uy + 1, -1), 'bisector', 'var(--rd-warn)');
+        out.push(`<circle cx="${wx.toFixed(1)}" cy="${pw.toFixed(1)}" r="4.5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="2"/>`);
+        const kb = at(a + ((b - a) * 78) / (W - 12 - x0)); // the end of the name 'main burn'
+        text(x0 + 5, z.clear(Math.min(T1(a), T1(tr.t[kb]), z.Y(Math.max(...tr.p.slice(k0, kb + 1)))) - 9, -1), 'main burn', 'var(--rd-ink)');
+        text(wx - 9, pw + 27, 'web burnout', 'var(--rd-ink)', 'end', 'font-weight="700"');
+        text(wx - 9, pw + 42, `${f(rd.tWb, 2)} s`, 'var(--rd-ink)', 'end', 'font-weight="700"');
+        const tm = c.t + (0.42 * c.y) / m2;
+        text(z.X(tm) + 9, T2(tm) + 2, 'tail-off', 'var(--rd-ink)');
+        out.push(`<circle cx="${z.X(rd.t1).toFixed(1)}" cy="${z.Y(0.1 * rd.yMax).toFixed(1)}" r="3.4" fill="var(--rd-ink)"/>`);
+        text(z.X(rd.t1) + 8, z.Y(0.1 * rd.yMax) - 5, '10% point', 'var(--rd-ink)');
       }
-      out.push(`<text x="${(X(rd.t0) + 4).toFixed(1)}" y="${(Yp(0.1 * rd.yMax) - 4).toFixed(1)}" font-size="10" fill="var(--rd-muted)">10%</text>`);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }
 

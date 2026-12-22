@@ -3,6 +3,7 @@
 // test case, in section and to scale: the groove is filled, the weld cools and contracts, and the flange is pulled
 // toward the tube by Blodgett's shrinkage. Beside it, the whole case. State: girth() in src/lib/explainers.ts.
 import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
 import { GIRTH, girth, girthModel, girthEdges, attrs } from '../lib/explainers';
 
 const S = girth([1, 1, 1, 1]);
@@ -14,12 +15,21 @@ const yRoot = yIn - rootFace * k;
 const [lOut] = girthEdges(yOut);
 const [lRoot] = girthEdges(yRoot);
 const [lIn, rIn] = girthEdges(yIn);
-const tube = `M${sec.x0},${yOut} L${lOut.toFixed(2)},${yOut} L${lRoot.toFixed(2)},${yRoot} L${lIn.toFixed(2)},${yIn} L${sec.x0},${yIn} Z`;
+const tube = `M${sec.x0},${yOut} L${lOut.toFixed(2)},${yOut} L${lRoot.toFixed(2)},${yRoot} L${lIn.toFixed(2)},${yIn} L${sec.x0},${yIn}`;
+const brk = `C${sec.x0 - 9},${yIn - 32} ${sec.x0 + 9},${yOut + 32} ${sec.x0},${yOut}`; // the tube continues
+// the groove angle: an arc round the point where the two bevels meet
+const ap = yRoot + ((gap / 2) * k) / Math.tan((angle * Math.PI) / 360);
+const half = (angle * Math.PI) / 360;
+const ray = (r: number, q: number) => `${(sec.xc + q * r * Math.sin(half)).toFixed(1)},${(ap - r * Math.cos(half)).toFixed(1)}`;
+const rA = (ap - yOut + 18) / Math.cos(half);
 // where the end face of the flange was before the weld cooled
-const ghost = `M${sec.x1},${yOut - 46} L${sec.x1},${yIn}`;
+const ghost = `M${sec.x1},${yOut - 60} L${sec.x1},${yIn}`;
 const sPx = s * k;
-const fl = sec.x1 - 34;
 const wy = whole.y;
+const hh = whole.h / 2;
+// one end of the whole case: the flange, its hub, and the weld. q = 1 at the left end, -1 at the right end
+const end = (x: number, q: 1 | -1) => `M${x},${wy - hh - 16} H${x + 11 * q} V${wy - hh - 5} L${x + 28 * q},${wy - hh} V${wy + hh} L${x + 11 * q},${wy + hh + 5} V${wy + hh + 16} H${x} Z`;
+const weld = (x: number, q: 1 | -1) => `M${x + 27 * q},${wy - hh} Q${x + 30 * q},${wy - hh - 5} ${x + 33 * q},${wy - hh} V${wy + hh} Q${x + 30 * q},${wy + hh + 5} ${x + 27 * q},${wy + hh} Z`;
 const steps = [
   {
     ms: GIRTH.ms[0],
@@ -27,7 +37,7 @@ const steps = [
   },
   {
     ms: GIRTH.ms[1],
-    html: '<b>Welding.</b> The root pass, then the fill passes and the cap, put hot metal into the groove. While it is hot, the metal is soft and takes the shape of the groove.',
+    html: '<b>Welding.</b> The root pass, then the fill passes and the cap, put hot metal into the groove. While it is hot, the metal is soft and takes the shape of the groove. The beads are drawn as simple layers.',
   },
   {
     ms: GIRTH.ms[2],
@@ -35,16 +45,16 @@ const steps = [
   },
   {
     ms: GIRTH.ms[3],
-    html: `<b>Plan the length before you cut.</b> The ${welds} girth welds make the case ${(welds * s).toFixed(1)} mm shorter, so cut the tube ${(welds * s).toFixed(1)} mm long. Machine the flange faces and the seal grooves after welding and the stress relief. A smaller groove, a double-V or a beam process shrinks less.`,
+    html: `<b>Plan the length before you cut.</b> The two girth welds make the case ${(welds * s).toFixed(1)} mm shorter, so cut the tube ${(welds * s).toFixed(1)} mm longer. Machine the flange faces and the seal grooves after welding and the stress relief. A smaller groove, a double-V or a beam process shrinks less.`,
   },
 ];
 ---
 
 <Explainer name="girth" title="Animation · why a girth weld makes the case shorter" steps={steps}>
-  <svg viewBox="0 0 860 340" role="img" aria-labelledby="gw-desc">
+  <svg viewBox="0 0 860 300" role="img" aria-labelledby="gw-desc">
     <desc id="gw-desc">
       A section through the girth weld between a tube with a {t} millimetre wall and a weld-neck flange, to scale:
-      a {angle} degree single-V groove with a {gap} millimetre gap. The groove is filled with weld metal, which then
+      a {angle} degree single-V groove with a {gap} millimetre gap. Six beads fill the groove. The weld metal then
       cools and contracts and pulls the flange {s.toFixed(1)} millimetres toward the tube. The two welds of the case make
       it {(welds * s).toFixed(1)} millimetres shorter, so the tube is cut that much longer.
     </desc>
@@ -53,51 +63,69 @@ const steps = [
     <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <!-- the joint in section, to scale -->
-    <text x={sec.x0} y="54" font-size="12" fill="var(--rd-ink)">the joint in section, to scale</text>
-    <text x={sec.x0} y={yOut - 8} font-size="11.5" fill="var(--rd-muted)">outside</text>
-    <text x={sec.x0} y={yIn + 18} font-size="11.5" fill="var(--rd-muted)">inside</text>
-    <path d={tube} fill="var(--rd-steel)" fill-opacity="0.45" stroke="var(--rd-ink)" stroke-width="1.2"></path>
-    <text x={sec.x0 + 40} y={(yIn + yOut) / 2 + 4} font-size="12" fill="var(--rd-ink)">tube, {t} mm wall</text>
-    <path data-k="ghost" d={ghost} fill="none" stroke="var(--rd-muted)" stroke-width="1" stroke-dasharray="3 3" {...attrs(S.ghost)}></path>
-    <path data-k="hub" d={S.hub.d} fill="var(--rd-steel)" fill-opacity="0.45" stroke="var(--rd-ink)" stroke-width="1.2"></path>
-    <text x={fl - 150} y={(yIn + yOut) / 2 + 4} font-size="12" fill="var(--rd-ink)">weld-neck flange</text>
-    <path data-k="fill" d={S.fill.d} fill="var(--rd-steel)" fill-opacity="0.85" stroke="var(--rd-ink)" stroke-width="0.8" {...attrs(S.fill)}></path>
-    <path data-k="hot" d={S.hot.d} fill="var(--rd-hot)" {...attrs(S.hot)}></path>
-    <path data-k="cap" d={S.cap.d} fill="var(--rd-steel)" fill-opacity="0.85" stroke="var(--rd-ink)" stroke-width="0.8" {...attrs(S.cap)}></path>
-    <path data-k="capHot" d={S.capHot.d} fill="var(--rd-hot)" {...attrs(S.capHot)}></path>
+    <DrawDefs id="gws" />
+    <text x={sec.x0} y="54" font-size="12.5" fill="var(--rd-ink)">the joint in section, to scale</text>
+    <text x={sec.x0} y={yOut - 8} font-size="12" fill="var(--rd-ink)">outside</text>
+    <text x={sec.x0} y={yIn + 18} font-size="12" fill="var(--rd-ink)">inside</text>
+    <path d={`${tube} ${brk} Z`} fill="var(--rd-steel)" fill-opacity="0.45"></path>
+    <path d={`${tube} ${brk} Z`} fill="url(#gws-cut)"></path>
+    <path d={tube} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="1"></path>
+    <path d={`M${sec.x0},${yIn} ${brk}`} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></path>
+    <text class="halo" x={sec.x0 + 40} y={(yIn + yOut) / 2 + 4} font-size="12.5" fill="var(--rd-ink)">tube, {t} mm wall</text>
+    <path data-k="ghost" d={ghost} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="1" stroke-dasharray="3 3" {...attrs(S.ghost)}></path>
+    <path data-k="hub" d={S.hub.d} fill="var(--rd-steel)" fill-opacity="0.45"></path>
+    <path data-k="hubH" d={S.hubH.d} fill="url(#gws-cut2)" stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="1"></path>
+    <text class="halo" x={sec.xc + 82} y={(yIn + yOut) / 2 + 4} font-size="12.5" fill="var(--rd-ink)">weld-neck flange</text>
+    {Array.from({ length: GIRTH.passes }, (_, i) => (
+      <g>
+        <path data-k={`bead${i}`} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="0.8" {...attrs(S[`bead${i}`])}></path>
+        <path data-k={`heat${i}`} fill="var(--rd-hot)" {...attrs(S[`heat${i}`])}></path>
+      </g>
+    ))}
     <g data-k="gapDim" {...attrs(S.gapDim)}>
-      <text x={sec.xc} y={yOut - 30} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">{angle}°</text>
-      <path d={`M${lIn.toFixed(2)},${yIn + 10} L${rIn.toFixed(2)},${yIn + 10}`} stroke="var(--rd-ink)" stroke-width="1"></path>
-      <text x={sec.xc} y={yIn + 26} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">gap {gap} mm</text>
+      <path d={`M${ray(rA, -1)} A${rA.toFixed(1)},${rA.toFixed(1)} 0 0 1 ${ray(rA, 1)}`} fill="none" stroke="var(--rd-ink)" stroke-width="1" marker-start="url(#gws-ink)" marker-end="url(#gws-ink)"></path>
+      <path d={`M${ray(rA - 18, -1)} L${ray(rA + 5, -1)} M${ray(rA - 18, 1)} L${ray(rA + 5, 1)}`} stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8"></path>
+      <text x={sec.xc} y={yOut - 46} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">{angle}°</text>
+      <path d={`M${lIn.toFixed(2)},${yIn + 4} V${yIn + 14} M${rIn.toFixed(2)},${yIn + 4} V${yIn + 14} M${lIn.toFixed(2)},${yIn + 10} H${rIn.toFixed(2)}`} stroke="var(--rd-ink)" stroke-width="1"></path>
+      <text x={sec.xc} y={yIn + 28} font-size="12" text-anchor="middle" fill="var(--rd-ink)">gap {gap} mm</text>
     </g>
     <g data-k="arrows" {...attrs(S.arrows)}>
-      <path d={`M${sec.xc + 120},${yOut - 22} L${sec.xc + 70},${yOut - 22} M${sec.xc + 78},${yOut - 27} L${sec.xc + 70},${yOut - 22} L${sec.xc + 78},${yOut - 17}`} fill="none" stroke="var(--rd-accent)" stroke-width="2"></path>
-      <text x={sec.xc + 126} y={yOut - 18} font-size="11.5" fill="var(--rd-accent)">the weld pulls</text>
+      <line x1={sec.xc - 130} x2={sec.xc - 72} y1={yOut - 14} y2={yOut - 14} stroke="var(--rd-accent)" stroke-width="2.4" marker-end="url(#gws-accent)"></line>
+      <line x1={sec.xc + 130} x2={sec.xc + 72} y1={yOut - 14} y2={yOut - 14} stroke="var(--rd-accent)" stroke-width="2.4" marker-end="url(#gws-accent)"></line>
+      <text x={sec.xc} y={yOut - 32} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">the weld pulls from both sides</text>
     </g>
     <g data-k="sDim" {...attrs(S.sDim)}>
-      <path d={`M${sec.x1},${yOut - 54} L${sec.x1},${yOut - 74} M${(sec.x1 - sPx).toFixed(2)},${yOut - 54} L${(sec.x1 - sPx).toFixed(2)},${yOut - 74}`} stroke="var(--rd-ink)" stroke-width="1"></path>
-      <text x={sec.x1 - sPx - 6} y={yOut - 62} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">{s.toFixed(1)} mm</text>
+      <path d={`M${sec.x1},${yOut - 64} L${sec.x1},${yOut - 84} M${(sec.x1 - sPx).toFixed(2)},${yOut - 64} L${(sec.x1 - sPx).toFixed(2)},${yOut - 84}`} stroke="var(--rd-ink)" stroke-width="1"></path>
+      <text x={sec.x1 - sPx - 6} y={yOut - 71} font-size="12.5" text-anchor="end" fill="var(--rd-ink)">{s.toFixed(1)} mm</text>
     </g>
 
     <!-- the whole case, not to scale -->
-    <text x={whole.x0} y="54" font-size="12" fill="var(--rd-ink)">the whole case</text>
-    <rect x={whole.x0 + 14} y={wy - whole.h / 2} width={whole.x1 - whole.x0 - 28} height={whole.h} fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-ink)"></rect>
+    <text x={whole.x0} y="54" font-size="12.5" fill="var(--rd-ink)">the whole case</text>
+    <rect data-k="wholeT" y={wy - hh} height={whole.h} fill="var(--rd-steel)" fill-opacity="0.45" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.9" {...attrs(S.wholeT)}></rect>
     <g data-k="wholeL" {...attrs(S.wholeL)}>
-      <rect x={whole.x0} y={wy - whole.h / 2 - 12} width="14" height={whole.h + 24} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-ink)"></rect>
+      <path d={end(whole.x0, 1)} fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.9"></path>
+      <path d={weld(whole.x0, 1)} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-width="0.9"></path>
+      <path data-k="weldL" d={weld(whole.x0, 1)} fill="var(--rd-hot)" {...attrs(S.weldL)}></path>
     </g>
     <g data-k="wholeR" {...attrs(S.wholeR)}>
-      <rect x={whole.x1 - 14} y={wy - whole.h / 2 - 12} width="14" height={whole.h + 24} fill="var(--rd-steel)" fill-opacity="0.6" stroke="var(--rd-ink)"></rect>
+      <path d={end(whole.x1, -1)} fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.9"></path>
+      <path d={weld(whole.x1, -1)} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-width="0.9"></path>
+      <path data-k="weldR" d={weld(whole.x1, -1)} fill="var(--rd-hot)" {...attrs(S.weldR)}></path>
     </g>
+    <line x1={whole.x0 - 6} x2={whole.x1 + 6} y1={wy} y2={wy} stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.8" stroke-dasharray="14 4 3 4"></line>
+    <text x={(whole.x0 + whole.x1) / 2} y={wy - hh - 25} font-size="12" text-anchor="middle" fill="var(--rd-ink)">two girth welds</text>
+    <path d={`M${(whole.x0 + whole.x1) / 2 - 58},${wy - hh - 26} L${whole.x0 + 32},${wy - hh - 5} M${(whole.x0 + whole.x1) / 2 + 58},${wy - hh - 26} L${whole.x1 - 32},${wy - hh - 5}`} stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.9"></path>
     <g data-k="faces" {...attrs(S.faces)}>
-      <line x1={whole.x0 + 6} y1={wy - whole.h / 2 - 12} x2={whole.x0 + 6} y2={wy + whole.h / 2 + 12} stroke="var(--rd-accent)" stroke-width="4"></line>
-      <line x1={whole.x1 - 6} y1={wy - whole.h / 2 - 12} x2={whole.x1 - 6} y2={wy + whole.h / 2 + 12} stroke="var(--rd-accent)" stroke-width="4"></line>
+      <line x1={whole.x0 + 5} y1={wy - hh - 16} x2={whole.x0 + 5} y2={wy + hh + 16} stroke="var(--rd-accent)" stroke-width="3"></line>
+      <line x1={whole.x1 - 5} y1={wy - hh - 16} x2={whole.x1 - 5} y2={wy + hh + 16} stroke="var(--rd-accent)" stroke-width="3"></line>
     </g>
-    <path d={`M${whole.x0},${wy + 36} L${whole.x1},${wy + 36}`} stroke="var(--rd-ink)" stroke-width="1"></path>
-    <text data-k="lenLab" x={(whole.x0 + whole.x1) / 2} y={wy + 52} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.lenLab)}>{S.lenLab.text}</text>
+    <path d={`M${whole.x0},${wy - hh - 22} V${wy + hh + 34} M${whole.x1},${wy - hh - 22} V${wy + hh + 34}`} stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8" stroke-dasharray="3 3"></path>
+    <line data-k="lenDim" {...attrs(S.lenDim)} y1={wy + hh + 28} y2={wy + hh + 28} stroke="var(--rd-ink)" stroke-width="1" marker-start="url(#gws-ink)" marker-end="url(#gws-ink)"></line>
+    <text data-k="lenLab" x={(whole.x0 + whole.x1) / 2} y={wy + hh + 45} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.lenLab)}>{S.lenLab.text}</text>
     <g data-k="plan" {...attrs(S.plan)}>
-      <text x={whole.x0} y={wy + 86} font-size="11.5" fill="var(--rd-accent)">cut the tube {(welds * s).toFixed(1)} mm long</text>
-      <text x={whole.x0} y={wy + 102} font-size="11.5" fill="var(--rd-ink)">machine the faces and the seal</text>
-      <text x={whole.x0} y={wy + 118} font-size="11.5" fill="var(--rd-ink)">grooves after welding</text>
+      <text x={whole.x0} y={wy + hh + 72} font-size="12.5" fill="var(--rd-accent)">cut the tube {(welds * s).toFixed(1)} mm longer</text>
+      <text x={whole.x0} y={wy + hh + 90} font-size="12" fill="var(--rd-ink)">machine the faces and the seal</text>
+      <text x={whole.x0} y={wy + hh + 106} font-size="12" fill="var(--rd-ink)">grooves after welding</text>
     </g>
   </svg>
   <Fragment slot="caption">

@@ -1,45 +1,104 @@
 ---
-// The ISO 286 tolerance zones at ⌀150 — the O-ring page's seal bore — for an H7 hole and six grade-6 shafts, coloured by
-// the kind of fit each makes with it. Values from src/lib/fits.ts.
+// The ISO 286 tolerance zones at ⌀150 (the seal bore of the O-ring page) for an H7 hole and six grade-6 shafts. The
+// left part is a section through the wall of the bore, with the zones at the scale of the chart. From src/lib/fits.ts.
+import DrawDefs from './DrawDefs.astro';
 import { holeDeviations, shaftDeviations, isoFit } from '../lib/fits';
 
-const D = 150, ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
+const D = 150, ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', panel = 'var(--rd-panel)';
 const COL = { clearance: 'var(--rd-blue)', transition: 'var(--rd-warn)', interference: 'var(--rd-accent)' } as const;
 const hole = holeDeviations(D, 'H', 7);
-const shafts = ['g', 'h', 'k', 'n', 'p', 's'].map((l) => ({ l, ...shaftDeviations(D, l, 6), kind: isoFit(D, 'H', 7, l, 6).kind as keyof typeof COL }));
-const lo = -45, hi = 130, TOP = 26, BOT = 186;
-const Y = (v: number) => TOP + ((hi - v) / (hi - lo)) * (BOT - TOP);
-const X0 = 92, STEP = 37, BW = 28;
+const shafts = ['g', 'h', 'k', 'n', 'p', 's'].map((l) => {
+  const fit = isoFit(D, 'H', 7, l, 6), um = (v: number) => Math.round(1000 * v);
+  return { l, ...shaftDeviations(D, l, 6), kind: fit.kind as keyof typeof COL, cMin: um(fit.cMin), cMax: um(fit.cMax) };
+});
+const S = 1.6, Y0 = 246, Y = (v: number) => Y0 - S * v;
+const X0 = 300, STEP = 82, BW = 60, XR = X0 + 6 * STEP; // the chart
+const cx = (i: number) => X0 + (i + 0.5) * STEP;
+const hubL = 52, hubR = 206, g = shafts[0];
+const yHole = Y((hole.ES + hole.EI) / 2), yShaft = Y((g.es + g.ei) / 2);
+// the cut parts, with a break line where each one continues
+const hub = `M${hubL},${yHole} V62 C${hubL + 45},44 ${hubR - 60},80 ${hubR},58 V${yHole} Z`;
+const shaft = `M14,${yShaft} H244 V384 C180,370 90,398 14,382 Z`;
+const groups = [{ k: 'clearance', a: 0 }, { k: 'transition', a: 2 }, { k: 'interference', a: 4 }] as const;
 ---
 
 <figure class="viz fzn">
-  <p class="viz-title">Tolerance zones at ⌀150, in micrometres</p>
-  <svg viewBox="0 0 320 226" role="img" aria-labelledby="fzn-desc" style="max-width: 400px; margin: 0 auto;">
+  <p class="viz-title">An H7 hole and six shafts at ⌀150</p>
+  <svg viewBox="0 0 860 410" role="img" aria-labelledby="fzn-desc">
     <desc id="fzn-desc">
-      An H7 hole zone from 0 to plus {hole.ES} micrometres, beside six shaft zones: {shafts.map((s) => `${s.l}6 from ${s.ei} to ${s.es}`).join(', ')}.
-      g6 and h6 make clearance fits with it, k6 and n6 transition fits, p6 and s6 interference fits.
+      At the left, a section through one wall of a bore and the shaft in it. A line at the wall is the basic size, 150 mm.
+      The H7 zone of the hole is above the line and the g6 zone of the shaft is below it. The line continues to the right
+      as the zero line of a chart. The hole zone is from 0 to plus {hole.ES} micrometres. The shaft zones
+      are {shafts.map((s) => `${s.l}6 from ${s.ei} to ${s.es}`).join(', ')}.
+      With the H7 hole, g6 and h6 make clearance fits, k6 and n6 transition fits, and p6 and s6 interference fits.
     </desc>
-    {[-40, 0, 40, 80, 120].map((v) => (
-      <g>
-        <line x1="34" x2="312" y1={Y(v)} y2={Y(v)} stroke={v === 0 ? ink : 'var(--rd-line)'} stroke-opacity={v === 0 ? 0.7 : 1}></line>
-        <text x="30" y={Y(v) + 4} text-anchor="end" font-size="12" fill={muted}>{v > 0 ? `+${v}` : v}</text>
-      </g>
-    ))}
-    <rect x="38" y={Y(hole.ES)} width="38" height={Y(hole.EI) - Y(hole.ES)} fill={ink} fill-opacity="0.18" stroke={ink}></rect>
-    <text x="57" y={Y(hole.EI) + 14} text-anchor="middle" font-size="12" font-weight="600" fill={ink}>H7</text>
+    <DrawDefs id="fzn" />
+
+    <!-- the hub and the shaft, cut -->
+    <g stroke={ink} stroke-opacity="0.5" stroke-width="0.9">
+      <path d={hub} fill={steel}></path>
+      <path d={hub} fill="url(#fzn-cut)" stroke="none"></path>
+      <path d={shaft} fill={steel}></path>
+      <path d={shaft} fill="url(#fzn-cut2)" stroke="none"></path>
+    </g>
+
+    <!-- the hole zone, from the wall across the chart -->
+    <rect x={hubL} y={Y(hole.ES)} width={XR - hubL} height={S * (hole.ES - hole.EI)} fill={ink} fill-opacity="0.13"></rect>
+    {[-40, 40, 80, 120].map((v) => <line x1={X0} x2={XR} y1={Y(v)} y2={Y(v)} stroke="var(--rd-line)"></line>)}
+    <line x1={hubL} x2={XR} y1={Y(hole.ES)} y2={Y(hole.ES)} stroke={ink} stroke-opacity="0.6" stroke-width="1.2"></line>
+    <rect x={14} y={Y(g.es)} width={230} height={S * (g.es - g.ei)} fill={COL.clearance} fill-opacity="0.45" stroke={COL.clearance}></rect>
+    <path d={`M${hubL},${yHole} H${hubR}`} stroke={ink} stroke-width="1.8"></path>
+    <path d={`M14,${yShaft} H244`} stroke={ink} stroke-width="1.8"></path>
+    <line x1="14" x2={XR} y1={Y0} y2={Y0} stroke={ink} stroke-width="1.8"></line>
+
+    <!-- names at the wall -->
+    <text x="129" y="98" font-size="14" text-anchor="middle" font-weight="600" fill={ink} class="halo">hub</text>
+    <text x="252" y={Y(20) + 5} font-size="14" font-weight="600" fill={ink} class="halo">H7</text>
+    <text x="252" y={Y(-26) + 5} font-size="14" font-weight="600" fill={COL.clearance}>g6</text>
+    <path d={`M52,384 V${Y0}`} stroke={ink} marker-end="url(#fzn-ink)"></path>
+    <rect x="60" y="323" width="128" height="22" rx="3" fill={panel}></rect>
+    <text x="124" y="339" font-size="13" text-anchor="middle" fill={ink}>basic size ⌀150</text>
+    <path d="M6,372 H252" stroke={ink} stroke-opacity="0.8" stroke-width="0.9" stroke-dasharray="16 4 3 4"></path>
+    <text x="124" y="401" font-size="13" text-anchor="middle" fill={muted}>axis of the shaft</text>
+
+    <!-- the shaft zones -->
     {shafts.map((s, i) => (
       <g>
-        <rect x={X0 + i * STEP} y={Y(s.es)} width={BW} height={Y(s.ei) - Y(s.es)} fill={COL[s.kind]} fill-opacity="0.3" stroke={COL[s.kind]}></rect>
-        <text x={X0 + i * STEP + BW / 2} y={Y(s.ei) + 14} text-anchor="middle" font-size="12" font-weight="600" fill={COL[s.kind]}>{s.l}6</text>
+        <rect x={cx(i) - BW / 2} y={Y(s.es)} width={BW} height={S * (s.es - s.ei)} fill={panel}></rect>
+        <rect x={cx(i) - BW / 2} y={Y(s.es)} width={BW} height={S * (s.es - s.ei)} fill={COL[s.kind]} fill-opacity="0.35" stroke={COL[s.kind]} stroke-width="1.6"></rect>
+        <text x={cx(i)} y={Y((s.es + s.ei) / 2) + 5.5} text-anchor="middle" font-size="16" font-weight="600" fill={ink}>{s.l}6</text>
       </g>
     ))}
-    <text x="34" y="220" font-size="12" fill={COL.clearance}>clearance</text>
-    <text x="128" y="220" font-size="12" fill={COL.transition}>transition</text>
-    <text x="226" y="220" font-size="12" fill={COL.interference}>interference</text>
+
+    <!-- the axis -->
+    <line x1={XR} x2={XR} y1={Y(130)} y2={Y(-45)} stroke={muted}></line>
+    {[-40, 0, 40, 80, 120].map((v) => (
+      <g>
+        <line x1={XR} x2={XR + 5} y1={Y(v)} y2={Y(v)} stroke={muted}></line>
+        <text x={XR + 9} y={Y(v) + 4.5} font-size="13" fill={muted}>{v > 0 ? `+${v}` : v < 0 ? `−${-v}` : v}</text>
+      </g>
+    ))}
+    <text x={X0 + 2} y="22" font-size="13" fill={muted}>deviation from the basic size, µm</text>
+
+    <!-- the result with H7 -->
+    {groups.map(({ k, a }) => (
+      <g>
+        <path d={`M${X0 + a * STEP + 10},328 v7 H${X0 + (a + 2) * STEP - 10} v-7`} fill="none" stroke={COL[k]} stroke-width="1.6"></path>
+        <text x={X0 + (a + 1) * STEP} y="354" text-anchor="middle" font-size="14" font-weight="600" fill={COL[k]}>{k}, µm</text>
+      </g>
+    ))}
+    <g font-size="13" text-anchor="middle" fill={ink}>
+      {shafts.map((s, i) => s.kind === 'transition' ? (
+        <Fragment>
+          <text x={cx(i)} y="375">{s.cMax} loose</text>
+          <text x={cx(i)} y="393">{-s.cMin} tight</text>
+        </Fragment>
+      ) : <text x={cx(i)} y="375">{s.kind === 'clearance' ? `${s.cMin} to ${s.cMax}` : `${-s.cMax} to ${-s.cMin}`}</text>)}
+    </g>
   </svg>
   <figcaption>
-    The zero line is the basic size. The hole's letter sets where its zone starts, its grade how wide it is. A shaft zone
-    wholly below the hole's gives clearance; wholly above, interference; overlapping, a transition fit that may go either
-    way.
+    The letter sets where a zone starts, and the grade sets its width. A shaft zone below the hole zone gives clearance. A
+    shaft zone above it gives interference. If the zones overlap, the fit can be loose or tight. At the wall, the zones
+    are exaggerated, and the solid lines are the surfaces of one hole and one shaft.
   </figcaption>
 </figure>

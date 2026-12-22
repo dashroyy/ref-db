@@ -32,7 +32,7 @@ const steps = [
 ---
 
 <Explainer name="insul" title="Animation · char, erosion and soak-back" steps={steps}>
-  <svg viewBox="0 0 860 320" role="img" aria-labelledby="in-desc">
+  <svg viewBox="0 0 860 346" role="img" aria-labelledby="in-desc">
     <desc id="in-desc">
       Left: a section through the insulated wall after the burn, from the gas side to the case: an eroded surface, a char
       layer, virgin insulation, the bondline and the case, with the temperature profile above it. Right: the bondline
@@ -44,11 +44,16 @@ const steps = [
         <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.2"></stop>
         <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.9"></stop>
       </linearGradient>
+      <!-- char: black, with the shrinkage cracks -->
+      <pattern id="in-char" width="26" height="24" patternUnits="userSpaceOnUse">
+        <rect width="26" height="24" fill="var(--rd-char)"></rect>
+        <path d="M0,5 L6,7 L11,3 L18,6 L26,5 M6,7 L8,15 L4,24 M4,0 L11,3 M18,6 L17,13 L22,18 L20,24 M8,15 L17,13 M22,18 L26,17 M0,17 L4,20 M20,0 L18,6" fill="none" stroke="var(--rd-panel)" stroke-opacity="0.7" stroke-width="1"></path>
+      </pattern>
     </defs>
 
     <!-- left: the temperature profile over the section -->
     <text x="40" y="30" font-size="13" fill="var(--rd-muted)" letter-spacing="1">SECTION THROUGH THE WALL</text>
-    <text data-k="stat" x="40" y="50" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="stat" x="40" y="51" font-size="14" fill="var(--rd-accent)">{S.stat.text}</text>
     <line x1={sec.x0} y1={prof.top} x2={sec.x0} y2={prof.bot} stroke="var(--rd-muted)"></line>
     <line x1={sec.x0} y1={prof.bot} x2={sec.case} y2={prof.bot} stroke="var(--rd-muted)"></line>
     <text x={sec.x0 - 6} y={prof.top + 4} font-size="12" text-anchor="end" fill="var(--rd-muted)">hot</text>
@@ -58,23 +63,28 @@ const steps = [
     <polyline data-k="prof" {...attrs(S.prof)} fill="none" stroke="var(--rd-hot)" stroke-width="2.5" stroke-linejoin="round"></polyline>
 
     <!-- the section -->
-    <rect x={sec.x0} y="190" width={sec.x1 - sec.x0} height="50" fill="var(--rd-insul)" fill-opacity="0.85"></rect>
-    <rect data-k="char" y="190" height="50" {...attrs(S.char)} fill="#2a2522"></rect>
-    <rect data-k="voidR" x={sec.gas} y="190" height="50" {...attrs(S.voidR)} fill="var(--rd-panel)"></rect>
+    <rect x={sec.x0} y="190" width={sec.x1 - sec.x0} height="80" fill="var(--rd-insul)" fill-opacity="0.85"></rect>
+    <rect data-k="char" y="190" height="80" {...attrs(S.char)} fill="url(#in-char)" stroke="var(--rd-muted)"></rect>
+    <rect data-k="voidR" x={sec.gas} y="189" height="82" {...attrs(S.voidR)} fill="var(--rd-panel)"></rect>
     <g data-k="flame" {...attrs(S.flame)}>
-      <rect data-k="gasR" x={sec.gas} y="190" height="50" {...attrs(S.gasR)} fill="url(#in-flame)"></rect>
+      <rect data-k="gasR" x={sec.gas} y="190" height="80" {...attrs(S.gasR)} fill="url(#in-flame)"></rect>
     </g>
-    <line data-k="front" y1="184" y2="246" {...attrs(S.front)} stroke="var(--rd-hot)" stroke-width="2" stroke-dasharray="4 3"></line>
-    <rect x={sec.x1} y="190" width={sec.case - sec.x1} height="50" fill="var(--rd-steel)" fill-opacity="0.85"></rect>
-    <line x1={sec.x1} y1="184" x2={sec.x1} y2="246" stroke="var(--rd-accent)" stroke-width="2.5"></line>
-    <text x={sec.gas + 2} y="262" font-size="12" fill="var(--rd-muted)">gas</text>
-    <text x={sec.x0 + 44} y="262" font-size="12" fill="var(--rd-ink)">char</text>
-    <text x="290" y="262" font-size="12" text-anchor="middle" fill="var(--rd-ink)">virgin insulation</text>
-    <text x={sec.x1} y="280" font-size="12" text-anchor="end" fill="var(--rd-accent)">bondline</text>
-    <text x={sec.x1 + 6} y="280" font-size="12" fill="var(--rd-ink)">case</text>
-    <text x={sec.x0} y="300" font-size="12" fill="var(--rd-muted)">dashed: the char front</text>
+    <line data-k="front" y1="184" y2="276" {...attrs(S.front)} stroke="var(--rd-hot)" stroke-width="2" stroke-dasharray="4 3"></line>
+    <!-- the char front is where the profile crosses the pyrolysis level, while the front still moves -->
+    <g data-k="link" {...attrs(S.link)}>
+      <line x1="0" x2="0" y1={Yp(thp)} y2="184" stroke="var(--rd-ink)" stroke-width="1" stroke-dasharray="1.5 3"></line>
+      <circle cx="0" cy={Yp(thp)} r="3.2" fill="var(--rd-ink)"></circle>
+    </g>
+    <rect x={sec.x1} y="190" width={sec.case - sec.x1} height="80" fill="var(--rd-steel)"></rect>
+    <line x1={sec.x1} y1="184" x2={sec.x1} y2="276" stroke="var(--rd-accent)" stroke-width="2.5"></line>
+    <text data-k="gasT" x={sec.gas} y="292" font-size="12" fill="var(--rd-ink)">{S.gasT.text}</text>
+    <text data-k="charT" y="292" font-size="12" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.charT)}>char</text>
+    <text x="290" y="292" font-size="12" text-anchor="middle" fill="var(--rd-ink)">virgin insulation</text>
+    <text x={sec.x1} y="311" font-size="12" text-anchor="end" fill="var(--rd-accent)">bondline</text>
+    <text x={sec.x1 + 6} y="311" font-size="12" fill="var(--rd-ink)">case</text>
+    <text x={sec.gas} y="332" font-size="12" fill="var(--rd-muted)">dashed: the char front</text>
 
-    <line x1="450" y1="12" x2="450" y2="310" stroke="var(--rd-line)"></line>
+    <line x1="450" y1="12" x2="450" y2="336" stroke="var(--rd-line)"></line>
 
     <!-- right: the bondline temperature history -->
     <text x={plot.x0} y="30" font-size="13" fill="var(--rd-muted)" letter-spacing="1">BONDLINE TEMPERATURE</text>
@@ -83,15 +93,16 @@ const steps = [
     <line x1={plot.x0} y1={plot.y0} x2={plot.x0} y2={plot.y1 - 6} stroke="var(--rd-muted)"></line>
     <text x={PX(tb) + 4} y={plot.y0 + 16} font-size="12" fill="var(--rd-hot)">burnout</text>
     <text x={plot.x1} y={plot.y0 + 16} font-size="12" text-anchor="end" fill="var(--rd-muted)">time</text>
-    <line x1={plot.x0} y1={PY(lim)} x2={plot.x1} y2={PY(lim)} stroke="var(--rd-accent)" stroke-dasharray="6 4"></line>
-    <text x={plot.x1} y={PY(lim) - 6} font-size="12" text-anchor="end" fill="var(--rd-accent)">bondline limit</text>
+    <line x1={plot.x0} y1={PY(lim)} x2={plot.x1} y2={PY(lim)} stroke="var(--rd-warn)" stroke-width="1.5" stroke-dasharray="6 4"></line>
+    <text x={plot.x1} y={PY(lim) - 6} font-size="12" text-anchor="end" fill="var(--rd-warn)">bondline limit</text>
     <polyline data-k="hist" {...attrs(S.hist)} fill="none" stroke="var(--rd-hot)" stroke-width="2.5" stroke-linejoin="round"></polyline>
     <circle data-k="dot" r="4.5" fill="var(--rd-hot)" {...attrs(S.dot)}></circle>
     <g data-k="peak" {...attrs(S.peak)}>
       <circle cx={PX(m.peak.t)} cy={PY(m.peak.th)} r="7" fill="none" stroke="var(--rd-ink)" stroke-width="1.5"></circle>
-      <text x={PX(m.peak.t) + 12} y={PY(m.peak.th) + 22} font-size="13" fill="var(--rd-ink)" class="halo">peak, long after burnout</text>
+      <path d={`M${PX(m.peak.t) + 3},${PY(m.peak.th) + 7} L${PX(m.peak.t) + 24},${PY(m.peak.th) + 91} h6`} fill="none" stroke="var(--rd-ink)" stroke-width="0.8"></path>
+      <text x={PX(m.peak.t) + 34} y={PY(m.peak.th) + 95} font-size="13" fill="var(--rd-ink)" class="halo">peak, long after burnout</text>
     </g>
-    <text data-k="bondLab" x={plot.x0} y="300" font-size="13" fill="var(--rd-ink)">{S.bondLab.text}</text>
+    <text data-k="bondLab" x={plot.x0} y="332" font-size="13" fill="var(--rd-ink)">{S.bondLab.text}</text>
   </svg>
   <Fragment slot="caption">
     Schematic: one-dimensional conduction with an eroding surface, and a face that radiates after burnout. The

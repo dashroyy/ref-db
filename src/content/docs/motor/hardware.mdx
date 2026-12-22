@@ -11,6 +11,7 @@ import HardwareAtlas from '../../../components/HardwareAtlas.astro';
 import MassBudgetCalc from '../../../components/MassBudgetCalc.astro';
 import ImResponse from '../../../components/ImResponse.astro';
 import Adv from '../../../components/Adv.astro';
+import FilmScan from '../../../components/FilmScan.astro';
 
 <div class="glance">
   <div><b>In one line</b>Each part must survive its loads with the minimum possible mass. Each kilogram of hardware is propellant that the vehicle cannot carry.</div>
@@ -317,11 +318,53 @@ Active venting systems that cut the case are energetic devices. They are outside
   programme requires approved seal materials. Many programmes do.
 - **Bondlines are structure.** Bonds between insulation and case, and liner bonds, carry load and are the usual failure
   path. Define the surface preparation, adhesive, bondline thickness, cure and the NDT that verifies the bond. A bond
-  without an inspection requirement is a joint that nobody has verified.
+  without an inspection requirement is a joint that nobody has verified. Also require a check of the bare surface
+  before the primer. A film of grease or silicone that nobody can see can weaken some bonds.
 - **Peripheral coarse grain.** Where coarse grain is not permitted on loaded surfaces of aluminium extrusions and
   forgings, give the minimum stock removal, and size the starting material for it.
 - **Example callouts** for the main parts are in the component cards above. They are illustrative: the specifications
   and classes come from your programme.
+
+<Adv label="Animation: measure the bond surface before the primer">
+
+### Measure the bond surface before the primer
+
+A grit-blasted surface can look clean and still carry enough grease to weaken a bond. The animation shows how thin that
+film is. It shows why each bond system has its own limit, and why the scan needs a time and a distance.
+
+<FilmScan />
+
+The tests behind the animation give more detail:
+
+- **The insulation bond (Gause).** Up to 50 mg/ft², the break was in the rubber. Gause found that grease goes into the
+  rubber during the cure and softens it.
+- **The nozzle bond (Mattes).** At 5 mg/ft², more than half of the break was at the metal surface. The fracture toughness
+  fell to critical values under 10 mg/ft². The limit was the reading equivalent to 10 mg/ft². The paper does not say how
+  that number was chosen.
+- **Silicone (Caldwell).** Silicone had an effect on epoxy bonds from 0.1 mg/ft².
+- **The reading.** Heavy grease gives off electrons too, so the reading can rise again above 50 mg/ft². The reading
+  changes with the metal, the finish and the gain. Mattes calls the method a good process control when the readings are
+  compared at equal times in the process.
+- **The distance.** Mattes gives about 1% of the reading for each 0.001 in (0.025 mm) away from 0.250 in (6.35 mm). On a
+  chrome plate, Gause found little change closer than 0.25 in and a steep fall from about 0.275 in.
+
+Give these items in the process specification that the drawing calls:
+
+- **The contaminants:** the greases, oils and release agents that can reach the surface.
+- **The limit:** from tests of this bond system with these contaminants. A limit from a different bond does not apply.
+- **The method:** what it can find on this surface. Black light works only if the contaminant fluoresces, and it can miss
+  thin films. Use it first, for heavy grease. Photoemission (OSEE) then measures thin films. It cannot tell oxide from
+  grease, and Mattes says that it does not work on irregular surfaces.
+- **The times:** from the grit blast to the scan, and from the scan to the primer.
+- **The reference:** a clean surface of the same metal, finish and age, read at the same sensor distance.
+- **The distance:** the nominal value, the tolerance and the maximum, if the method depends on it.
+- **The action after a bad reading:** clean the surface and scan it again. For silicone, first show by test that the
+  cleaning works. In tests by Stanley (2008), no simple cleaning method brought a sensitive bond back to its baseline.
+
+Not every bond needs this measurement. Myers (USBI) tested the external thermal protection of the Shuttle boosters on
+painted aluminium. White light and black light were adequate, because those bonds had little sensitivity to contamination.
+
+</Adv>
 
 ## References and further reading
 
@@ -333,6 +376,15 @@ Active venting systems that cut the case are energetic devices. They are outside
   (1975). These are open NASA design monographs.
 - *Report of the Presidential Commission on the Space Shuttle Challenger Accident* (1986).
 - NATO STANAG 4439, *Policy for Introduction and Assessment of Insensitive Munitions*, and AOP-39 (current editions).
+- R. A. Mattes (Thiokol), *Cleanliness Inspection Tool for RSRM Bond Surfaces*, N95-31799 (free on NTRS, 19950025378).
+- R. L. Gause (NASA Marshall), *A Noncontacting Scanning Photoelectron Emission Technique for Bonding Surface
+  Cleanliness Inspection*, NASA-TM-100361 (1989). The values here come from the summary by M. K. Chawla (Photo Emission
+  Tech.).
+- S. D. Stanley (ATK), *Evaluation of the Effect of Silicone Contamination on Various Bond Systems and the Feasibility
+  of Removing the Contamination* (2008) (free on NTRS, 20080023444).
+- G. A. Caldwell, W. D. Hudson & J. R. Plaia (ATK Thiokol), *Bond Sensitivity to Silicone Contamination* (2003) (free on
+  NTRS, 20030064092).
+- R. S. Myers (USBI), *Verification of Surface Preparation for Adhesive Bonding*, N95-31807 (free on NTRS, 19950025386).
 
 <Aside type="note">
   This is a design-office reference for structural hardware. It does not replace the design rules of your programme,

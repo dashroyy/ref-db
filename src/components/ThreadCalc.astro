@@ -63,7 +63,7 @@ import { GRADES } from '../lib/bolts';
       </dl>
       <figure class="th-fig">
         <svg viewBox="0 0 420 260" data-chart role="img" aria-label="Strength of the bolt, the bolt threads and the internal threads against engagement length"></svg>
-        <figcaption>Thread strength grows with engagement; the bolt's does not. Beyond the crossing, the bolt breaks first. This is the failure that you want: visible, ductile and easy to repair.</figcaption>
+        <figcaption>Thread strength grows with engagement; the bolt's does not. In the shaded area, the bolt breaks first. This is the failure that you want: visible, ductile and easy to repair.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -183,35 +183,56 @@ import { GRADES } from '../lib/bolts';
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
       svg.replaceChildren();
       last = [d, Le, bolt, ext, int, rated];
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 260, L = 50, R = 14, T = 16, B = 40;
+      const W = Math.round(Math.min(700, Math.max(300, svg.clientWidth || 420))), H = 274, L = 50, R = 14, T = 30, B = 40;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const xmax = Math.max(2.5 * d, Le * 1.2), ymax = bolt * 2.2;
       const X = (x: number) => L + (x / xmax) * (W - L - R), Y = (y: number) => H - B - (Math.min(y, ymax) / ymax) * (H - T - B);
-      const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+      const halo = { class: 'halo' };
+      // from this length the weaker thread is as strong as the bolt; a rated nut below the bolt never gets there
+      const unit = Math.min(ext(1), int ? int(1) : Infinity), bal = rated && rated < bolt ? NaN : bolt / unit, hasBal = bal > 0 && bal < xmax;
+      if (hasBal) svg.append(el('rect', { x: X(bal), y: T, width: W - R - X(bal), height: H - B - T, fill: 'var(--rd-ok)', 'fill-opacity': 0.09 }));
       for (let k = 0, _k = 0; (k <= 2.5 + 1e-9) && _k < 2000; k += 0.5, _k++) {
         svg.append(el('line', { x1: X(k * d), x2: X(k * d), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         if (k > 0) svg.append(el('text', { x: X(k * d), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, `${k}d`)); // the corner keeps the y-axis 0
       }
-      const step = ymax > 40000 ? 20000 : ymax > 20000 ? 10000 : ymax > 8000 ? 4000 : 2000;
-      for (let v = 0, _k = 0; (v <= ymax) && _k < 2000; v += step, _k++) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v / 1000, 0)));
+      const step = [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000].find((v) => ymax / v <= 6) ?? 500000;
+      for (let v = 0, _k = 0; (v <= ymax) && _k < 2000; v += step, _k++) {
+        svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)', 'stroke-opacity': 0.6 }));
+        svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v / 1000, step < 1000 ? 1 : 0)));
+      }
       svg.append(el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'engagement length'));
       svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'load (kN)'));
-      const curve = (fn: (x: number) => number, color: string, label: string) => {
-        // thread strength is linear in length: draw it up to where it leaves the plot, and label it there
-        const xl = Math.min(xmax, (ymax / fn(xmax)) * xmax), top = fn(xl) >= ymax * 0.999;
+      const curve = (fn: (x: number) => number, color: string, label: string, at: number, side: -1 | 1) => {
+        // thread strength is linear in length: draw it up to where it leaves the plot, and write its name along it
+        const xl = Math.min(xmax, (ymax / fn(xmax)) * xmax);
         svg.append(el('line', { x1: X(0), y1: Y(0), x2: X(xl), y2: Y(fn(xl)), stroke: color, 'stroke-width': 2.2 }));
-        svg.append(el('text', { x: X(xl) - 6, y: Y(fn(xl)) + (top ? 14 : -6), 'text-anchor': 'end', 'font-size': 12, fill: color, ...halo }, label));
+        const x = X(xl * at), y = Y(fn(xl * at)), deg = (Math.atan2(Y(fn(xl)) - Y(0), X(xl) - X(0)) * 180) / Math.PI;
+        svg.append(el('text', { x, y: y + (side < 0 ? -8 : 17), 'text-anchor': 'middle', 'font-size': 12, fill: color, transform: `rotate(${deg.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`, ...halo }, label));
       };
       svg.append(el('line', { x1: L, x2: W - R, y1: Y(bolt), y2: Y(bolt), stroke: 'var(--rd-ink)', 'stroke-width': 2.2 }));
-      svg.append(el('text', { x: L + 6, y: Y(bolt) - 6, 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, `bolt breaks ${f(bolt / 1000, 1)} kN`));
-      curve(ext, 'var(--rd-accent)', 'bolt threads');
-      if (int) curve(int, 'var(--rd-blue)', 'internal threads');
+      // the steeper line has its name on the left, the other one on the right; with one line, on the left
+      const steep = !int || ext(1) >= int(1);
+      curve(ext, 'var(--rd-accent)', 'bolt threads', steep ? 0.72 : 0.78, steep ? -1 : 1);
+      if (int) curve(int, 'var(--rd-blue)', 'internal threads', steep ? 0.78 : 0.72, steep ? 1 : -1);
+      const xe = X(Le), bt = `bolt breaks ${f(bolt / 1000, 1)} kN`, bw = bt.length * 7.3;
+      svg.append(el('text', { x: xe > W - R - bw - 8 && xe - bw - 8 > X(hasBal ? bal : 0) ? xe - 6 : W - R - 4, y: Y(bolt) + (rated && rated < bolt ? -7 : 16), 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, bt));
       if (rated) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(rated), y2: Y(rated), stroke: 'var(--rd-blue)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
-        svg.append(el('text', { x: W - R - 4, y: Y(rated) - 6, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-blue)', ...halo }, 'rated nut'));
+        svg.append(el('text', { x: W - R - 4, y: Y(rated) + (rated < bolt ? 16 : -6), 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-blue)', ...halo }, 'rated nut'));
       }
       svg.append(el('line', { x1: X(Le), x2: X(Le), y1: T, y2: H - B, stroke: 'var(--rd-ok)', 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
-      svg.append(el('text', { x: X(Le) + 4, y: H - B - 6, 'font-size': 12, fill: 'var(--rd-ok)', ...halo }, `${f(Le, 1)} mm`));
+      const mine = `yours ${f(Le, 1)} mm`, half = (mine.length * 7.3) / 2;
+      svg.append(el('text', { x: Math.max(half + 2, Math.min(W - half - 2, xe)), y: T - 8, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: 'var(--rd-ok)' }, mine));
+      if (hasBal) {
+        // the length of equal strength: a dot on the bolt line, dropped to the axis
+        const xb = X(bal), from = `from ${f(bal, 1)} mm`, left = xb - from.length * 7.3 - 30 > L;
+        svg.append(el('line', { x1: xb, x2: xb, y1: Y(bolt), y2: H - B, stroke: 'var(--rd-ink)', 'stroke-width': 0.9 }));
+        svg.append(el('circle', { cx: xb, cy: Y(bolt), r: 4.5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2 }));
+        svg.append(el('text', { x: xb + (left ? -6 : 6), y: H - B - 8, 'text-anchor': left ? 'end' : 'start', 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, from));
+        // the name of the shaded area goes in the wider clear part, beside your line
+        const parts: [number, number][] = xe > xb && xe < W - R ? [[xb, xe], [xe, W - R]] : [[xb, W - R]], [p0, p1] = parts.sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
+        if (p1 - p0 > 134) svg.append(el('text', { x: (p0 + p1) / 2, y: (Y(bolt) + H - B) / 2 + 12, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: 'var(--rd-ok)', ...halo }, 'bolt breaks first'));
+      }
     }
 
     if ('ResizeObserver' in window) {

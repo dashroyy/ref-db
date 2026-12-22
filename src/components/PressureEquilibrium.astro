@@ -29,20 +29,16 @@
       <p class="verdict" data-r="verdict"></p>
     </div>
     <figure class="peq-fig">
-      <svg viewBox="0 0 520 340" role="img" aria-label="Mass generation and mass discharge versus chamber pressure">
+      <svg viewBox="0 0 460 380" role="img" aria-label="Mass generation and mass discharge versus chamber pressure">
+        <defs><clipPath id="peq-clip"><rect data-g="clip"></rect></clipPath></defs>
         <g data-g="grid"></g>
-        <path data-g="fillUp" fill="var(--rd-ok)" fill-opacity="0.12"></path>
-        <path data-g="fillDn" fill="var(--rd-accent)" fill-opacity="0.10"></path>
-        <path data-g="out" fill="none" stroke="var(--rd-blue)" stroke-width="2.5"></path>
-        <path data-g="in" fill="none" stroke="var(--rd-hot)" stroke-width="2.5"></path>
+        <path data-g="fillUp" clip-path="url(#peq-clip)" fill="var(--rd-ok)" fill-opacity="0.12"></path>
+        <path data-g="fillDn" clip-path="url(#peq-clip)" fill="var(--rd-accent)" fill-opacity="0.10"></path>
+        <path data-g="out" clip-path="url(#peq-clip)" fill="none" stroke="var(--rd-blue)" stroke-width="2.5"></path>
+        <path data-g="in" clip-path="url(#peq-clip)" fill="none" stroke="var(--rd-hot)" stroke-width="2.5"></path>
         <g data-g="eq"></g>
         <g data-g="arrows"></g>
-        <g data-g="legend" font-size="12">
-          <line x1="70" y1="22" x2="92" y2="22" stroke="var(--rd-hot)" stroke-width="2.5"></line>
-          <text x="98" y="26" fill="var(--rd-ink)">gas made by burning  ∝ pⁿ</text>
-          <line x1="70" y1="42" x2="92" y2="42" stroke="var(--rd-blue)" stroke-width="2.5"></line>
-          <text x="98" y="46" fill="var(--rd-ink)">gas leaving the throat  ∝ p</text>
-        </g>
+        <g data-g="names"></g>
       </svg>
     </figure>
   </div>
@@ -59,7 +55,7 @@
   import { equilibriumPressure, massIn, massOut, pressureSensitivity } from '../lib/ballistics';
 
   const NS = 'http://www.w3.org/2000/svg';
-  const W = 520, H = 340, L = 62, R = 16, T = 60, B = 44;
+  const L = 58, R = 16, T = 18, B = 44;
   const fmt = (v: number, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '—');
 
   document.querySelectorAll<HTMLElement>('[data-peq]').forEach((root) => {
@@ -74,7 +70,16 @@
       return e;
     };
 
+    const svg = root.querySelector<SVGSVGElement>('.peq-fig svg')!;
+    const nice = (m: number) => { const e = Math.pow(10, Math.floor(Math.log10(m)) - 1); return [1, 2, 5, 10, 20, 50, 100].map((k) => k * e).find((q) => m / q <= 7)!; };
+    let boxW = 0; // the width of the drawing at the last draw
+
     function draw() {
+      // drawn at the real width of the box, so that the text keeps its size
+      boxW = svg.clientWidth;
+      const W = Math.round(Math.min(900, Math.max(300, boxW || 460))), H = Math.round(Math.min(400, Math.max(320, W * 0.84)));
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      for (const [k, v] of Object.entries({ x: L, y: T, width: W - L - R, height: H - T - B })) g('clip').setAttribute(k, String(v));
       const b = { rhoP: 1770, cStar: 1540, kn: +inp('kn').value, n: +inp('n').value, a: +inp('a').value };
       out('kn').textContent = String(b.kn);
       out('n').textContent = b.n.toFixed(2);
@@ -87,10 +92,10 @@
       const fout = (p: number) => massOut(b, p) / 1e4;
       const yMax = fout(pMax) * 1.15;
       const X = (p: number) => L + (p / pMax) * (W - L - R);
-      const Y = (f: number) => H - B - (Math.min(f, yMax * 1.05) / yMax) * (H - B - T);
+      const Y = (f: number) => H - B - (f / yMax) * (H - B - T);
 
-      const N = 80;
-      const ps = Array.from({ length: N + 1 }, (_, i) => (i / N) * pMax);
+      const N = 100;
+      const ps = Array.from({ length: N + 1 }, (_, i) => (i / N) ** 2 * pMax); // close steps near zero, where the curve is steep
       const line = (f: (p: number) => number) => ps.map((p, i) => `${i ? 'L' : 'M'}${X(p).toFixed(1)},${Y(f(p)).toFixed(1)}`).join('');
       g('in').setAttribute('d', line(fin));
       g('out').setAttribute('d', line(fout));
@@ -112,12 +117,17 @@
       const step = pMax > 24 ? 5 : pMax > 12 ? 2 : 1;
       for (let p = 0, _k = 0; (p <= pMax + 1e-9) && _k < 2000; p += step, _k++) {
         grid.append(el('line', { x1: X(p), x2: X(p), y1: T, y2: H - B, stroke: 'var(--rd-line)', 'stroke-width': 1 }));
-        grid.append(el('text', { x: X(p), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, String(p)));
+        grid.append(el('text', { x: X(p), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(p)));
+      }
+      const sy = nice(yMax);
+      for (let v = sy, _k = 0; v <= yMax && _k < 100; v += sy, _k++) {
+        grid.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)', 'stroke-width': 1 }));
+        grid.append(el('text', { x: L - 7, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(+v.toFixed(3))));
       }
       grid.append(el('line', { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: 'var(--rd-muted)' }));
       grid.append(el('line', { x1: L, x2: L, y1: T, y2: H - B, stroke: 'var(--rd-muted)' }));
       grid.append(el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'chamber pressure, MPa'));
-      grid.append(el('text', { x: 16, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 16 ${(T + H - B) / 2})` }, 'mass flow, kg/s per cm² throat'));
+      grid.append(el('text', { x: 13, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 13 ${(T + H - B) / 2})` }, 'mass flow, kg/s per cm² throat'));
 
       const eq = g('eq');
       const arrows = g('arrows');
@@ -127,13 +137,34 @@
       if (stable) {
         eq.append(el('line', { x1: X(peq), x2: X(peq), y1: Y(fout(peq)), y2: H - B, stroke: 'var(--rd-ink)', 'stroke-dasharray': '4 4' }));
         eq.append(el('circle', { cx: X(peq), cy: Y(fout(peq)), r: 6, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2.5 }));
-        eq.append(el('text', { x: X(peq) + 10, y: Y(fout(peq)) - 10, 'font-size': 12, fill: 'var(--rd-ink)' }, `balance ${peq.toFixed(1)} MPa`));
-        // restoring arrows on the axis
+        // the label is up and to the left of the balance; near the left edge it goes above both curves, with a leader
+        const tight = X(peq) - L < 140, xl = tight ? L + 128 : X(peq) - 12, pl = ((xl - L) / (W - L - R)) * pMax;
+        const yl = tight ? Y(Math.max(fin(pl), fout(pl))) - 14 : Y(fout(peq)) - 14;
+        if (tight) eq.append(el('line', { x1: X(peq), x2: X(peq), y1: yl + 5, y2: Y(fout(peq)) - 7, stroke: 'var(--rd-ink)', 'stroke-width': 1 }));
+        eq.append(el('text', { x: xl, y: yl, 'text-anchor': 'end', 'font-size': 12.5, 'font-weight': 600, fill: 'var(--rd-ink)', class: 'halo' }, `balance ${peq.toFixed(1)} MPa`));
+        // restoring arrows on the axis: each side drives the pressure back to the balance
         const ay = H - B - 14;
-        const a1 = Math.max(L + 4, X(peq * 0.45)), a2 = Math.min(W - R - 4, X(peq * 1.5));
+        const a1 = Math.max(L + 4, X(peq * 0.45)), a2 = Math.min(W - R - 4, X(peq * 1.6));
         arrows.append(el('path', { d: `M${a1},${ay} L${X(peq) - 10},${ay} m-7,-5 l7,5 l-7,5`, stroke: 'var(--rd-ok)', fill: 'none', 'stroke-width': 2 }));
-        arrows.append(el('path', { d: `M${a2},${ay} L${X(peq) + 10},${ay} m7,-5 l-7,5 l7,5`, stroke: 'var(--rd-ok)', fill: 'none', 'stroke-width': 2 }));
+        arrows.append(el('path', { d: `M${a2},${ay} L${X(peq) + 10},${ay} m7,-5 l-7,5 l7,5`, stroke: 'var(--rd-accent)', fill: 'none', 'stroke-width': 2 }));
+        const word = (x: number, t: string, fill: string, anchor: string) => arrows.append(el('text', { x, y: ay - 12, 'text-anchor': anchor, 'font-size': 12, fill, class: 'halo' }, t));
+        const clear = Y(fout(peq)) < ay - 60; // room for the words under the curves
+        if (clear && X(peq) - L > 120) word(X(peq) - 10, 'pressure rises', 'var(--rd-ok)', 'end');
+        if (clear && W - R - X(peq) > 120) word(X(peq) + 10, 'pressure falls', 'var(--rd-accent)', 'start');
       }
+
+      // the name of each curve on its free side: above the upper curve, below the lower one
+      const names = g('names');
+      names.replaceChildren();
+      const name = (fn: (p: number) => number, other: (p: number) => number, at: number, t: string, fill: string) => {
+        let p = at * pMax;
+        while (fn(p) > yMax * 0.93 && p > 0.1 * pMax) p -= 0.02 * pMax;
+        const up = fn(p) >= other(p);
+        if (!up) p = Math.min(p, 0.6 * pMax);
+        names.append(el('text', { x: X(p) + (up ? -8 : 10), y: Y(fn(p)) + (up ? -8 : 18), 'text-anchor': up ? 'end' : 'start', 'font-size': 12.5, 'font-weight': 600, fill, class: 'halo' }, t));
+      };
+      name(fin, fout, 0.34, 'gas made ∝ pⁿ', 'var(--rd-hot)');
+      name(fout, fin, 0.88, 'gas leaving ∝ p', 'var(--rd-blue)');
 
       const rate = stable ? b.a * Math.pow(peq, b.n) : NaN;
       r('p').innerHTML = stable ? `${fmt(peq)} <small>MPa · ${fmt(peq * 10, 0)} bar</small>` : '—';
@@ -158,6 +189,7 @@
     }
 
     root.querySelectorAll('input').forEach((i) => i.addEventListener('input', draw));
+    if ('ResizeObserver' in window) new ResizeObserver(([e]) => { if (e.contentRect.width > 0 && Math.abs(e.contentRect.width - boxW) > 8) draw(); }).observe(svg);
     draw();
   });
 </script>

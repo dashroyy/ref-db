@@ -1,0 +1,318 @@
+---
+// Animation: a film of grease on a grit-blasted bond surface that black light cannot show weakens the bond. Each bond
+// system has its own limit (Gause, NASA MSFC; Mattes, Thiokol). The surface is measured before the primer with
+// photoemission (OSEE). The reading also falls with the oxide that grows after the blast, so the scan has a time.
+// State: filmscan() in src/lib/explainers.ts.
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { FILMSCAN, filmscan, FSC_STEEL, FSC_PEEL, FSC_PULL, attrs } from '../lib/explainers';
+
+const S = filmscan([1, 1, 1, 1]);
+const steps = [
+  {
+    ms: FILMSCAN.ms[0],
+    html: `<b>A film that weakens a bond can be too thin to see.</b> Gause (NASA Marshall) put a corrosion-preventive grease, Conoco HD-2, on grit-blasted D6AC case steel. Under the best conditions, black light found an even film of 100 mg/ft² (about 1.1 µm) or more. At 10 mg/ft², the film is 0.11 µm thick and stays unseen. Optically stimulated electron emission (OSEE) measured films from 0.25 to 50 mg/ft².`,
+  },
+  {
+    ms: FILMSCAN.ms[1],
+    html: `<b>The limit belongs to the bond system.</b> The bond of NBR insulation to this case had to hold 150 lbf/in (26 N/mm) in peel. At 10 mg/ft², Gause measured 61% of the peel strength of the cleanest plates. To get the required value repeatedly, the grease had to stay at 5 mg/ft² or less. Mattes (Thiokol) tested an epoxy for nozzle bonds with the same grease. The tensile strength fell by about half at 5 mg/ft², but the limit for those bonds was 10 mg/ft². Silicone needs its own limit. At 10 mg/ft², it took 75% of the strength from epoxy on bare steel and nothing on painted steel (Stanley, 2008).`,
+  },
+  {
+    ms: FILMSCAN.ms[2],
+    html: `<b>Measure the surface before the primer covers it.</b> The OSEE sensor shines ultraviolet light on the steel and collects the electrons that come off. A thin grease film absorbs part of the light, and the reading falls. On the line that Mattes fitted for this grease, the expected reading is 414 centivolts (CV) at 10 mg/ft². Each surface needs its own calibration. The distance also counts. An error of 0.13 mm makes 10 mg/ft² look like 8.1 to 12.4 mg/ft² (computed here, for illustration only). Give the distance a maximum as well as a tolerance.`,
+  },
+  {
+    ms: FILMSCAN.ms[3],
+    html: `<b>Oxide lowers the reading too, so the time is part of the measurement.</b> In a study that Mattes reports, the reading fell with time after the grit blast. The paper does not name the metal. At 24 h, it was 54% of the first reading, taken at about 1.5 h. On the fitted line, twice the grease (from 5 to 10 mg/ft²) takes 14% off the reading. Age alone did the same between 1.5 h and about 3.5 h after the blast (computed here, for illustration only). Specify the time from the blast to the scan, and from the scan to the primer. Take the limit from tests of this bond with this contaminant.`,
+  },
+];
+---
+
+<Explainer name="filmscan" title="Animation · a grease film too thin to see weakens a bond" steps={steps}>
+  <svg viewBox="0 0 860 362" role="img" aria-labelledby="fsc-desc">
+    <desc id="fsc-desc">
+      Left: a section through grit-blasted steel, with its heights to scale. A black light shines on it. At 100
+      milligrams of grease per square foot, the film shows. At 10, the film is 0.11 micrometres thick and nothing
+      shows. Right: a log scale of the grease level, with a mark for this film. In the tests by Gause, black light worked
+      from 100 upward, and photoemission from 0.25 to 50. In step 2, the same scale carries two strength curves, and
+      sketches show the peel test and the tension test. The peel strength of the rubber bond on the case falls below the
+      150 pounds per inch that it needs just above 5. The tensile strength of the nozzle epoxy is 56% at 5 and 46% at 10.
+      The limit is 5 for the case bond and 10 for the nozzle bonds. Bars at the lower left show the strength left with 10
+      of silicone oil. They give 25% for epoxy on steel, 5% for a filled epoxy on steel, and no loss for epoxy on painted
+      steel. In step 3, a curve shows the reading of a sensor falling from 481 to 307 centivolts between 5 and 30 of
+      grease. The sensor then moves along the steel. At 10, it reads 414. When its distance changes, a ring on the curve
+      point moves up and down. A band shows that a distance error of 0.13 millimetres makes 10 look like 8.1 to 12.4. In
+      step 4, a curve shows the reading of a blasted surface falling with time, to 54% at 24 hours. A dashed line at 86%
+      shows the effect of 5 to 10 of grease. The curve crosses it at 3.5 hours. Last, three boxes give the sequence: grit
+      blast, scan, primer. The times, the limit and the distance are left blank.
+    </desc>
+    <DrawDefs id="fsc" />
+    <defs>
+      <linearGradient id="fsc-uv" gradientUnits="userSpaceOnUse" x1="0" y1="70" x2="0" y2="200">
+        <stop offset="0" stop-color="var(--rd-insul)" stop-opacity="0.75"></stop>
+        <stop offset="1" stop-color="var(--rd-insul)" stop-opacity="0.12"></stop>
+      </linearGradient>
+    </defs>
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text x="16" y="42" font-size="12" fill="var(--rd-muted)">grit-blasted steel in section, Ra 2.5 µm · heights to scale, widths not</text>
+
+    <!-- left: the lamp and the sensor, behind the steel, so that the light ends on the surface -->
+    <g data-k="lamp" {...attrs(S.lamp)}>
+      <path d="M196,70 H260 L352,200 H104 Z" fill="url(#fsc-uv)"></path>
+      <path d="M188,70 V62 Q188,54 196,54 H260 Q268,54 268,62 V70 Z" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></path>
+      <rect x="196" y="66" width="64" height="5" rx="2.5" fill="var(--rd-insul)"></rect>
+      <text x="278" y="66" font-size="12" fill="var(--rd-ink)">black light</text>
+    </g>
+    <g data-k="probe" {...attrs(S.probe)}>
+      <path d="M-11,80 H11 L22,200 H-22 Z" fill="url(#fsc-uv)"></path>
+      <path d="M-24,54 H24 V74 L18,80 H-18 L-24,74 Z" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round"></path>
+      <rect x="-11" y="77" width="22" height="4" fill="var(--rd-insul)"></rect>
+      <path d="M24,64 C38,64 42,74 58,67" fill="none" stroke="var(--rd-ink)" stroke-width="1.6"></path>
+      <g stroke="var(--rd-blue)" stroke-width="1.6">
+        <line x1="-22" y1="112" x2="-16" y2="86" marker-end="url(#fsc-blue)"></line>
+        <line x1="22" y1="112" x2="16" y2="86" marker-end="url(#fsc-blue)"></line>
+      </g>
+      <text class="halo" x="30" y="94" font-size="12" fill="var(--rd-blue)">electrons</text>
+    </g>
+    <!-- the blasted surface and the film on it, 7 px per µm in height -->
+    <path d={FSC_STEEL} fill="var(--rd-panel)"></path>
+    <path d={FSC_STEEL} fill="var(--rd-steel)" fill-opacity="0.6"></path>
+    <path d={FSC_STEEL} fill="url(#fsc-cut)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round"></path>
+    <path data-k="film" fill="var(--rd-warn)" {...attrs(S.film)}></path>
+    <path data-k="glow" fill="var(--rd-blue)" stroke="var(--rd-blue)" stroke-width="2" stroke-linejoin="round" {...attrs(S.glow)}></path>
+    <text data-k="seen" x="16" y="248" font-size="14" font-weight="600" fill="var(--rd-ink)" {...attrs(S.seen)}>100 mg/ft²: the film shows</text>
+    <g data-k="dark" {...attrs(S.dark)}>
+      <text x="16" y="248" font-size="14" font-weight="600" fill="var(--rd-ink)">10 mg/ft²: nothing shows</text>
+      <text x="16" y="267" font-size="12" fill="var(--rd-ink)">the film is drawn at its true height, 0.11 µm</text>
+    </g>
+    <g data-k="s1" {...attrs(S.s1)}>
+      <text x="16" y="304" font-size="12" fill="var(--rd-muted)">1 mg/ft² = 10.8 mg/m², an even film of about 11 nm (Gause)</text>
+      <text x="16" y="322" font-size="12" fill="var(--rd-muted)">a real film can be uneven, with grease held in the valleys</text>
+    </g>
+    <!-- step 2, left: the two test specimens, then another contaminant on three bonds -->
+    <g data-k="spA" {...attrs(S.spA)}>
+      <text x="16" y="248" font-size="12" fill="var(--rd-ink)">insulation bond: 180° peel</text>
+      <rect x="16" y="314" width="190" height="16" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></rect>
+      <rect x="16" y="314" width="190" height="16" fill="url(#fsc-cut)"></rect>
+      <path d="M206,308 H98 A14,14 0 0 1 98,280 H196" fill="none" stroke="var(--rd-insul)" stroke-width="11"></path>
+      <line x1="198" y1="280" x2="230" y2="280" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#fsc-ink)"></line>
+      <text x="140" y="298.5" font-size="12" text-anchor="middle" fill="var(--rd-ink)">NBR</text>
+      <text x="16" y="346" font-size="12" fill="var(--rd-muted)">case steel</text>
+    </g>
+    <g data-k="spB" {...attrs(S.spB)}>
+      <text x="262" y="248" font-size="12" fill="var(--rd-ink)">nozzle bond: tension</text>
+      <g fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8">
+        <rect x="284" y="276" width="76" height="24"></rect>
+        <rect x="284" y="304" width="76" height="24"></rect>
+      </g>
+      <rect x="284" y="276" width="76" height="24" fill="url(#fsc-cut)"></rect>
+      <rect x="284" y="304" width="76" height="24" fill="url(#fsc-cut2)"></rect>
+      <rect x="284" y="300" width="76" height="4" fill="var(--rd-accent)"></rect>
+      <line x1="322" y1="276" x2="322" y2="256" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#fsc-ink)"></line>
+      <line x1="322" y1="328" x2="322" y2="348" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#fsc-ink)"></line>
+      <line x1="374" y1="302" x2="361" y2="302" stroke="var(--rd-ink)" stroke-width="0.9"></line>
+      <text x="378" y="306" font-size="12" fill="var(--rd-ink)">epoxy</text>
+    </g>
+    <g data-k="sil" {...attrs(S.sil)}>
+      <text x="16" y="248" font-size="12" fill="var(--rd-ink)">another film: 10 mg/ft² of silicone oil (Stanley, 2008)</text>
+      <text x="16" y="266" font-size="12" fill="var(--rd-muted)">tensile strength left, % of the baseline</text>
+      <rect x="196" y="280" width="42.5" height="13" fill="var(--rd-accent)"></rect>
+      <rect x="196" y="303" width="8.5" height="13" fill="var(--rd-accent)"></rect>
+      <rect x="196" y="326" width="170" height="13" fill="var(--rd-ok)"></rect>
+      <text x="188" y="291" font-size="12" text-anchor="end" fill="var(--rd-ink)">epoxy on steel</text>
+      <text x="188" y="314" font-size="12" text-anchor="end" fill="var(--rd-ink)">filled epoxy on steel</text>
+      <text x="188" y="337" font-size="12" text-anchor="end" fill="var(--rd-ink)">epoxy on painted steel</text>
+      <text x="245.5" y="291" font-size="12" fill="var(--rd-ink)">25</text>
+      <text x="211.5" y="314" font-size="12" fill="var(--rd-ink)">5</text>
+      <text x="373" y="337" font-size="12" fill="var(--rd-ink)">no loss</text>
+    </g>
+    <!-- step 3, left: the notes of the sensor -->
+    <g data-k="s3" {...attrs(S.s3)}>
+      <text x="16" y="248" font-size="13" fill="var(--rd-ink)">UV sensor, 6.35 mm above the steel (not to scale)</text>
+      <text x="16" y="268" font-size="13" fill="var(--rd-ink)">1% of the reading for each 0.025 mm of distance</text>
+      <text x="16" y="292" font-size="12" fill="var(--rd-muted)">it cannot tell oxide from grease (Mattes)</text>
+    </g>
+    <!-- steps 1 and 2, right: the film scale -->
+    <g data-k="axL" {...attrs(S.axL)}>
+      <line x1="516" y1="284" x2="836" y2="284" stroke="var(--rd-muted)"></line>
+      <line x1="586.4" y1="284" x2="586.4" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="586.4" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">1</text>
+      <line x1="656.9" y1="284" x2="656.9" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="656.9" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">5</text>
+      <line x1="687.2" y1="284" x2="687.2" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="687.2" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">10</text>
+      <line x1="757.6" y1="284" x2="757.6" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="757.6" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">50</text>
+      <line x1="787.9" y1="284" x2="787.9" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="787.9" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">100</text>
+      <text x="676" y="322" font-size="12" text-anchor="middle" fill="var(--rd-ink)">HD-2 grease on the steel, mg/ft² (log scale)</text>
+    </g>
+    <g data-k="rng" {...attrs(S.rng)}>
+      <text x="516" y="62" font-size="12" fill="var(--rd-ink)">the film that each method can find</text>
+      <g data-k="rBl" {...attrs(S.rBl)}>
+        <rect x="787.93" y="116" width="48.1" height="16" fill="var(--rd-insul)"></rect>
+        <text x="836" y="106" font-size="12" text-anchor="end" fill="var(--rd-ink)">black light: 100 and more (Gause)</text>
+      </g>
+      <g data-k="rOs" {...attrs(S.rOs)}>
+        <rect x="525.76" y="176" width="231.8" height="16" fill="var(--rd-blue)"></rect>
+        <text x="525.8" y="166" font-size="12" fill="var(--rd-ink)">photoemission: 0.25 to 50 (Gause)</text>
+      </g>
+      <g data-k="c10" {...attrs(S.c10)}>
+        <line x1="687.18" y1="112" x2="687.18" y2="284" stroke="var(--rd-warn)" stroke-width="2.4"></line>
+        <circle cx="687.18" cy="284" r="4.5" fill="var(--rd-warn)"></circle>
+        <text class="halo" x="679.2" y="252" font-size="12" text-anchor="end" fill="var(--rd-ink)">this film</text>
+      </g>
+    </g>
+    <!-- step 2, right: the same grease on two bonds -->
+    <g data-k="str" {...attrs(S.str)}>
+      <line x1="516" y1="80" x2="516" y2="284" stroke="var(--rd-muted)"></line>
+      <line x1="516" y1="284" x2="836" y2="284" stroke="var(--rd-muted)"></line>
+      <line x1="516" y1="284" x2="836" y2="284" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="288" font-size="12" text-anchor="end" fill="var(--rd-muted)">0</text>
+      <line x1="516" y1="234" x2="836" y2="234" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="238" font-size="12" text-anchor="end" fill="var(--rd-muted)">25</text>
+      <line x1="516" y1="184" x2="836" y2="184" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="188" font-size="12" text-anchor="end" fill="var(--rd-muted)">50</text>
+      <line x1="516" y1="134" x2="836" y2="134" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="138" font-size="12" text-anchor="end" fill="var(--rd-muted)">75</text>
+      <line x1="516" y1="84" x2="836" y2="84" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="88" font-size="12" text-anchor="end" fill="var(--rd-muted)">100</text>
+      <text x="484" y="62" font-size="12" fill="var(--rd-ink)">strength, % of the cleanest specimens</text>
+    </g>
+    <g data-k="lim5" {...attrs(S.lim5)}>
+      <line x1="516" y1="130.9" x2="836" y2="130.9" stroke="var(--rd-blue)" stroke-dasharray="5 4"></line>
+      <line x1="656.85" y1="80" x2="656.85" y2="284" stroke="var(--rd-blue)" stroke-width="1.6"></line>
+      <text class="halo" x="836" y="124.9" font-size="12" text-anchor="end" fill="var(--rd-ink)">150 lbf/in needed</text>
+      <text class="halo" x="650.9" y="275" font-size="12" text-anchor="end" fill="var(--rd-ink)">case limit 5</text>
+    </g>
+    <g data-k="lim10" {...attrs(S.lim10)}>
+      <line x1="687.18" y1="80" x2="687.18" y2="284" stroke="var(--rd-accent)" stroke-width="1.6"></line>
+      <text class="halo" x="693.2" y="275" font-size="12" fill="var(--rd-ink)">nozzle limit 10</text>
+    </g>
+    <g data-k="pl" {...attrs(S.pl)}>
+      <path d={FSC_PEEL} fill="none" stroke="var(--rd-blue)" stroke-width="2.4" stroke-linejoin="round"></path>
+      <circle cx="525.76" cy="84" r="3.4" fill="var(--rd-blue)"></circle>
+      <circle cx="586.42" cy="90.1" r="3.4" fill="var(--rd-blue)"></circle>
+      <circle cx="656.85" cy="125.8" r="3.4" fill="var(--rd-blue)"></circle>
+      <circle cx="687.18" cy="162.6" r="3.4" fill="var(--rd-blue)"></circle>
+      <circle cx="757.6" cy="169.7" r="3.4" fill="var(--rd-blue)"></circle>
+      <circle cx="787.93" cy="223.8" r="3.4" fill="var(--rd-blue)"></circle>
+      <circle cx="828.02" cy="278.9" r="3.4" fill="var(--rd-blue)"></circle>
+      <text class="halo" x="696.2" y="153" font-size="12" fill="var(--rd-ink)">NBR, peel</text>
+    </g>
+    <g data-k="pn" {...attrs(S.pn)}>
+      <path d={FSC_PULL} fill="none" stroke="var(--rd-accent)" stroke-width="2.4" stroke-linejoin="round"></path>
+      <circle cx="533.74" cy="84" r="3.4" fill="var(--rd-accent)"></circle>
+      <circle cx="655.96" cy="172.6" r="3.4" fill="var(--rd-accent)"></circle>
+      <circle cx="688.04" cy="192.2" r="3.4" fill="var(--rd-accent)"></circle>
+      <circle cx="718.59" cy="195" r="3.4" fill="var(--rd-accent)"></circle>
+      <circle cx="736.96" cy="198.2" r="3.4" fill="var(--rd-accent)"></circle>
+      <text class="halo" x="543.7" y="200" font-size="12" fill="var(--rd-ink)">nozzle epoxy,</text>
+      <text class="halo" x="543.7" y="215" font-size="12" fill="var(--rd-ink)">tension</text>
+    </g>
+    <!-- step 3, right: the reading against the film -->
+    <g data-k="ax3" {...attrs(S.ax3)}>
+      <line x1="516" y1="80" x2="516" y2="284" stroke="var(--rd-muted)"></line>
+      <line x1="516" y1="284" x2="836" y2="284" stroke="var(--rd-muted)"></line>
+      <line x1="516" y1="250.7" x2="836" y2="250.7" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="254.7" font-size="12" text-anchor="end" fill="var(--rd-muted)">300</text>
+      <line x1="516" y1="184" x2="836" y2="184" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="188" font-size="12" text-anchor="end" fill="var(--rd-muted)">400</text>
+      <line x1="516" y1="117.3" x2="836" y2="117.3" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="121.3" font-size="12" text-anchor="end" fill="var(--rd-muted)">500</text>
+      <line x1="516" y1="284" x2="516" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="516" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">0</text>
+      <line x1="607.4" y1="284" x2="607.4" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="607.4" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">10</text>
+      <line x1="698.9" y1="284" x2="698.9" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="698.9" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">20</text>
+      <line x1="790.3" y1="284" x2="790.3" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="790.3" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">30</text>
+      <text x="484" y="62" font-size="12" fill="var(--rd-ink)">expected reading, centivolts (Mattes, fitted line)</text>
+      <text x="676" y="322" font-size="12" text-anchor="middle" fill="var(--rd-ink)">HD-2 grease on D6AC steel, mg/ft²</text>
+    </g>
+    <g data-k="band" {...attrs(S.band)}>
+      <rect x="589.9" y="84" width="39.3" height="200" fill="var(--rd-warn)" fill-opacity="0.25"></rect>
+      <text class="halo" x="637.2" y="100" font-size="12" fill="var(--rd-ink)">sensor ±0.13 mm:</text>
+      <text class="halo" x="637.2" y="116" font-size="12" fill="var(--rd-ink)">looks like 8.1 to 12.4</text>
+    </g>
+    <path data-k="fit" fill="none" stroke="var(--rd-blue)" stroke-width="2.4" {...attrs(S.fit)}></path>
+    <g data-k="d10" {...attrs(S.d10)}>
+      <line x1="516" y1="174.9" x2="607.4" y2="174.9" stroke="var(--rd-ink)" stroke-dasharray="4 3"></line>
+      <line x1="607.4" y1="174.9" x2="607.4" y2="284" stroke="var(--rd-ink)" stroke-dasharray="4 3"></line>
+      <circle cx="607.4" cy="174.9" r="4" fill="var(--rd-accent)"></circle>
+      <text class="halo" x="522" y="166.9" font-size="12" fill="var(--rd-ink)">414 CV</text>
+    </g>
+    <circle data-k="rdDot" cx="607.4" r="7" fill="none" stroke="var(--rd-accent)" stroke-width="2" {...attrs(S.rdDot)}></circle>
+    <!-- step 4, right: the reading against time -->
+    <g data-k="ax4" {...attrs(S.ax4)}>
+      <line x1="516" y1="80" x2="516" y2="284" stroke="var(--rd-muted)"></line>
+      <line x1="516" y1="284" x2="836" y2="284" stroke="var(--rd-muted)"></line>
+      <line x1="516" y1="284" x2="836" y2="284" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="288" font-size="12" text-anchor="end" fill="var(--rd-muted)">40</text>
+      <line x1="516" y1="217.3" x2="836" y2="217.3" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="221.3" font-size="12" text-anchor="end" fill="var(--rd-muted)">60</text>
+      <line x1="516" y1="150.7" x2="836" y2="150.7" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="154.7" font-size="12" text-anchor="end" fill="var(--rd-muted)">80</text>
+      <line x1="516" y1="84" x2="836" y2="84" stroke="var(--rd-line)" stroke-width="0.8"></line>
+      <text x="509" y="88" font-size="12" text-anchor="end" fill="var(--rd-muted)">100</text>
+      <line x1="516" y1="284" x2="516" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="516" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">0</text>
+      <line x1="596" y1="284" x2="596" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="596" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">12</text>
+      <line x1="676" y1="284" x2="676" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="676" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">24</text>
+      <line x1="756" y1="284" x2="756" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="756" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">36</text>
+      <line x1="836" y1="284" x2="836" y2="289" stroke="var(--rd-muted)"></line>
+      <text x="836" y="303" font-size="12" text-anchor="middle" fill="var(--rd-muted)">48</text>
+      <text x="484" y="62" font-size="12" fill="var(--rd-ink)">reading, % of the first one at 1.5 h</text>
+      <text x="676" y="322" font-size="12" text-anchor="middle" fill="var(--rd-ink)">hours after the grit blast (20 °C, 32% RH)</text>
+    </g>
+    <path data-k="age" fill="none" stroke="var(--rd-blue)" stroke-width="2.4" stroke-linejoin="round" {...attrs(S.age)}></path>
+    <circle data-k="tDot" r="4.5" fill="var(--rd-accent)" {...attrs(S.tDot)}></circle>
+    <g data-k="gr" {...attrs(S.gr)}>
+      <line x1="516" y1="130.6" x2="836" y2="130.6" stroke="var(--rd-warn)" stroke-width="1.6" stroke-dasharray="5 4"></line>
+      <circle cx="539.6" cy="130.6" r="4" fill="var(--rd-warn)"></circle>
+      <text class="halo" x="836" y="122.6" font-size="12" text-anchor="end" fill="var(--rd-ink)">grease from 5 to 10 mg/ft²: 86% left</text>
+      <text class="halo" x="553.6" y="144.6" font-size="12" fill="var(--rd-ink)">age alone: 86% left at 3.5 h</text>
+    </g>
+    <text data-k="d24" class="halo" x="684" y="229.3" font-size="12" fill="var(--rd-ink)" {...attrs(S.d24)}>24 h: 54%</text>
+    <!-- step 4, left: the sequence -->
+    <g data-k="q0" {...attrs(S.q0)}>
+      <rect x="16" y="244" width="102" height="30" rx="5" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
+      <text x="67" y="263.5" font-size="13" text-anchor="middle" fill="var(--rd-ink)">grit blast</text>
+    </g>
+    <g data-k="q1" {...attrs(S.q1)}>
+      <line x1="118" y1="259" x2="175" y2="259" stroke="var(--rd-ink)" stroke-width="1.2" marker-end="url(#fsc-ink)"></line>
+      <text x="146" y="252" font-size="12" text-anchor="middle" fill="var(--rd-ink)">[ ] h</text>
+      <rect x="177" y="244" width="102" height="30" rx="5" fill="var(--rd-panel2)" stroke="var(--rd-accent)" stroke-width="1.6"></rect>
+      <text x="228" y="263.5" font-size="13" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">scan</text>
+    </g>
+    <g data-k="q2" {...attrs(S.q2)}>
+      <line x1="279" y1="259" x2="336" y2="259" stroke="var(--rd-ink)" stroke-width="1.2" marker-end="url(#fsc-ink)"></line>
+      <text x="307" y="252" font-size="12" text-anchor="middle" fill="var(--rd-ink)">[ ] h</text>
+      <rect x="338" y="244" width="102" height="30" rx="5" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
+      <text x="389" y="263.5" font-size="13" text-anchor="middle" fill="var(--rd-ink)">primer</text>
+    </g>
+    <g data-k="q3" {...attrs(S.q3)}>
+      <text x="16" y="298" font-size="12" fill="var(--rd-ink)">limit [ ] from tests of this bond, with this contaminant</text>
+      <text x="16" y="317" font-size="12" fill="var(--rd-ink)">standoff [ ] ± [ ] mm; reference surface of the same age</text>
+      <text x="16" y="338" font-size="12" fill="var(--rd-muted)">values in [ ] come from the process specification</text>
+    </g>
+  </svg>
+  <Fragment slot="caption">
+    Sources: R. L. Gause (NASA Marshall), from a summary by M. K. Chawla (Photo Emission Tech., a maker of these
+    sensors); the full report is NASA-TM-100361 (1989). R. A. Mattes (Thiokol), NTRS 19950025378. S. D. Stanley (ATK),
+    NTRS 20080023444. G. A. Caldwell and others (ATK Thiokol), NTRS 20030064092. Strengths in step 2 are percentages
+    of the cleanest specimens of each test. The peel values at 0.25, 1, 5 and 10 mg/ft² are read from a chart, to
+    about ±3 lbf/in. The tensile values are read from a chart, to about ±50 psi. The lines between points only join
+    them. The fitted line is OSEE = −97 ln c + 637, with c in mg/ft², drawn from 5 to 30. The data behind it scatter widely, so one
+    reading does not give an exact film. The time curve is read from Figure 2 of Mattes, to about ±5 centivolts, at
+    68 °F and 32% RH. The paper gives neither the metal nor the sensor settings of that study. So only percentages are
+    shown, and the 3.5 h is approximate. Film thicknesses are for an even film with a density of 1 g/cm³. The surface
+    profile is made up. Its roughness is set to the 100 µin that Gause gives, taken as Ra. Widths, the sensor and its
+    distance are not to scale.
+  </Fragment>
+</Explainer>

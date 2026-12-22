@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import PortFlow from '../../../components/PortFlow.astro';
 import ErosiveCalc from '../../../components/ErosiveCalc.astro';
+import SlotSwing from '../../../components/SlotSwing.astro';
 
 <div class="glance">
   <div><b>In one line</b>All the gas of the grain flows along the port to the nozzle. Where that flow is fast, the propellant burns faster, the pressure at the head end goes up, and the nozzle end of the grain burns through first.</div>
@@ -228,6 +229,25 @@ $$
 - **It comes at ignition,** together with the pressure load of ignition. In a long motor with a small port, it can be
   larger than the flight acceleration.
 
+### A slot in fast gas: the grain can narrow its own port
+
+The push above takes the port as a fixed shape. At a slot in a segmented or slotted grain, that can be wrong. The grain
+behind the slot can be a step into fast gas. Then the pressure on the face of the slot is higher than the pressure on
+the bore. The difference turns the end of the grain into the port. The port is then narrower at that station, the
+pressure drop is larger, and the grain end moves further.
+
+The movement can stop, or it can continue. One flow run and one stress run cannot show which of the two occurs.
+
+<SlotSwing />
+
+- **Use the deformed grain.** Include cure shrinkage, cool-down and acceleration, and then the pressure of the flow. In
+  the Titan IV SRMU analysis, these loads made the slot much wider than on the drawing (NASA-CR-203932).
+- **Repeat the flow and grain analyses until the changes are small.** The ASRM analysis in the same report used seven
+  shapes. It used a propellant temperature of 90 °F (32 °C), at which the analysts expected the largest movement.
+- **Include the stress-relief groove in the model.** The SRMU report says that it makes the rotation easier.
+- **This check is for a slot in fast gas.** The long tube of the worked example has no slot. Its port can still change
+  under pressure, most at the nozzle end.
+
 ## Design responses
 
 - **Open the port at the nozzle end.** A port that gets larger toward the nozzle (a taper, or a larger bore in the aft
@@ -239,6 +259,9 @@ $$
 - **Or accept it, and measure it.** A motor with a high volumetric loading can accept a known amount of erosive
   burning: more propellant in the case, for a known spike. Then the firings must characterise it, and MEOP must include
   it.
+- **Keep the step at a slot small.** NASA-CR-203932 gives the small steps of the ASRM as the reason for the low
+  pressure gradients on the grain as drawn. The step grows under load, so make the coupled check of
+  [flow and grain](#a-slot-in-fast-gas-the-grain-can-narrow-its-own-port) too.
 - **Check again when the propellant changes.** A slower propellant erodes more at the same mass flux.
 
 ## Calculator
@@ -309,7 +332,9 @@ termination. Push **Load worked example** for the long tube, and then the **Star
 - **The ignition transient:** flame spreading, the filling of the chamber and the gas of the igniter. They add to the
   spike at ignition.
 - **The real flow** across the port, its turbulence, and the flow in slots and fins need multi-dimensional analysis.
-- **Grain deformation** under the pressure changes the port, most at the nozzle end.
+- **Grain deformation** under the pressure changes the port, most at the nozzle end. At a slot in fast gas, the flow and
+  the deformation can [increase each other](#a-slot-in-fast-gas-the-grain-can-narrow-its-own-port). The calculator
+  does not include this.
 - **Burning ends,** segments with gaps between them, and ports that change along the length.
 - **The particles** in the flow of a metallised propellant, which erode the insulation and the entry of the nozzle.
 
@@ -317,6 +342,8 @@ termination. Push **Load worked example** for the long tube, and then the **Star
 
 - **The port geometry along the length,** with any taper toward the nozzle, and its tolerances. The port at the nozzle
   end is a critical dimension.
+- **Each slot in the grain:** its position, its width, the bore on each side, and any stress-relief groove. The flow and
+  grain analyses must use the same values.
 - **The throat diameter,** with its tolerance: it sets the port-to-throat ratio.
 - **The propellant specification:** the burn-rate law, and the erosive law or the firings that the ballistic
   prediction uses.
@@ -336,6 +363,10 @@ termination. Push **Load worked example** for the long tube, and then the **Star
 - F. E. C. Culick, "Rotational axisymmetric mean flow and damping of acoustic waves in a solid propellant rocket",
   *AIAA Journal* 4 (1966).
 - NASA SP-8076, *Solid Propellant Grain Design and Internal Ballistics* (1972) (free on NTRS).
+- NASA-CR-203932, *SRM Internal Flow Tests and Computational Fluid Dynamic Analysis, Volume III: Titan, ASRM, and
+  Subscale Motor Analyses*, ERC, Inc. (1995) (free on NTRS).
+- Chang et al., "Titan-IV motor failure and redesign analyses", *Journal of Spacecraft and Rockets* 32 (1995),
+  pp. 612–618.
 - A. H. Shapiro, *The Dynamics and Thermodynamics of Compressible Fluid Flow*, Vol. 1, Ronald Press (1953) (flow with
   mass addition).
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017).

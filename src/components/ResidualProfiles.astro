@@ -1,73 +1,183 @@
 ---
-// Four typical residual-stress profiles, schematic: across a weld (Masubuchi–Martin shape), below a shot-peened surface,
-// through a quenched plate of a non-transforming alloy, and through the wall of an autofrettaged tube (computed with
-// src/lib/residual.ts for the page's worked example). Shapes, not values for any particular part.
+// Four typical residual-stress profiles, each under the section of its part, on the same axis: across a weld
+// (Masubuchi–Martin shape), below a shot-peened surface, through a quenched plate of a non-transforming alloy, and
+// through the wall of an autofrettaged tube (computed with src/lib/residual.ts for the page's worked example). The first
+// three are shapes, not values for any particular part.
+import DrawDefs from './DrawDefs.astro';
 import { autofrettage } from '../lib/residual';
+import { path, span, type Pt } from '../lib/draw';
 
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', cold = 'var(--rd-blue)';
-const X0 = 16, X1 = 190, TOP = 30, BOT = 108;
-type Panel = { title: string; fn: (x: number) => number; x0: number; x1: number; y0: number; y1: number; notes: [string, string]; marks: { x: number; label: string; anchor?: string; dy?: number; color: string }[]; band?: [number, number]; aria: string };
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', cold = 'var(--rd-blue)', STEEL = 'var(--rd-steel)';
+// local coordinates of one cell: the plot from X0 to X1, the part above it, the stress axis from TOP to BOT
+const X0 = 100, X1 = 392, P0 = 46, P1 = 106, TOP = 126, BOT = 246;
+type Mark = { x: number; y: number; t: string; c: string; a?: 'start' | 'middle' | 'end' };
+type Panel = { ox: number; oy: number; title: string; sub: string; fn: (x: number) => number; x0: number; x1: number; y0: number; y1: number; axis: string; ticks: [number, string][]; vt?: number[]; marks: Mark[] };
 
 const af = autofrettage(5, 12.5, 1000, 650);
 const panels: Panel[] = [
-  { title: 'Weld', fn: (x) => (1 - x * x) * Math.exp(-(x * x) / 2), x0: -4.5, x1: 4.5, y0: -0.6, y1: 1.15, band: [-0.6, 0.6],
-    notes: ['stress along the weld', 'compression either side'],
-    marks: [{ x: 0.85, label: '≈ yield', anchor: 'start', dy: -26, color: hot }],
-    aria: 'Across a weld: longitudinal tension near yield in the weld and heat-affected zone, falling to compression on either side and to zero far away.' },
-  { title: 'Shot-peened surface', fn: (z) => -0.62 * (1 + 3 * z) * Math.exp(-((z / 0.2) ** 2)) + 0.07 * (1 - Math.exp(-((z / 0.25) ** 2))), x0: 0, x1: 1, y0: -0.8, y1: 0.3,
-    notes: ['depth: 0 to about 1 mm', 'small tension below'],
-    marks: [{ x: 0.06, label: 'compression', anchor: 'start', dy: 0, color: cold }],
-    aria: 'Below a shot-peened surface: compression of a large fraction of yield in the first few tenths of a millimetre, peaking just below the surface, balanced by a small tension underneath.' },
-  { title: 'Quenched plate', fn: (s) => 1 - 3 * s * s, x0: -1, x1: 1, y0: -2.3, y1: 1.4,
-    notes: ['through the thickness', 'surface cooled first'],
-    marks: [{ x: 0, label: 'core tension', anchor: 'middle', dy: -10, color: hot }],
-    aria: 'Through a quenched plate of a non-transforming alloy such as aluminium: compression at both surfaces and tension in the core.' },
-  { title: 'Autofrettaged tube', fn: (r) => af.residual(r).st, x0: 5, x1: 12.5, y0: -650, y1: 250,
-    notes: ['hoop stress, bore to outside', 'yielded once, then unloaded'],
-    marks: [{ x: 8.2, label: `bore: ${Math.round(af.boreHoop)} MPa`, anchor: 'start', dy: 36, color: cold }],
-    aria: `Through the wall of an autofrettaged tube: hoop compression of ${Math.round(-af.boreHoop)} MPa at the bore, rising to a small tension towards the outside.` },
+  { ox: 0, oy: 0, title: 'Butt weld', sub: 'stress parallel to the weld', fn: (x) => (1 - x * x) * Math.exp(-(x * x) / 2), x0: -4.5, x1: 4.5, y0: -0.95, y1: 1.12,
+    axis: 'distance across the weld', ticks: [],
+    marks: [{ x: 286, y: 150, t: 'about yield', c: hot, a: 'start' }, { x: 164, y: 240, t: 'compression', c: cold, a: 'middle' }, { x: 328, y: 240, t: 'compression', c: cold, a: 'middle' }] },
+  { ox: 452, oy: 0, title: 'Shot-peened surface', sub: 'stress parallel to the surface', fn: (z) => -0.62 * (1 + 3 * z) * Math.exp(-((z / 0.2) ** 2)) + 0.07 * (1 - Math.exp(-((z / 0.25) ** 2))), x0: 0, x1: 1, y0: -0.76, y1: 0.24,
+    axis: 'depth (mm)', ticks: [[0, '0'], [0.25, '0.25'], [0.5, '0.5'], [0.75, '0.75'], [1, '1']],
+    marks: [{ x: 186, y: 214, t: 'compression at the surface', c: cold, a: 'start' }, { x: 296, y: 134, t: 'small tension below', c: hot, a: 'middle' }] },
+  { ox: 0, oy: 306, title: 'Quenched plate', sub: 'stress parallel to the faces', fn: (s) => 1 - 3 * s * s, x0: -1, x1: 1, y0: -2.2, y1: 1.3,
+    axis: 'through the thickness', ticks: [[-1, 'face'], [0, 'middle'], [1, 'face']],
+    marks: [{ x: 246, y: 162, t: 'core in tension', c: hot, a: 'middle' }, { x: 246, y: 226, t: 'compression at each face', c: cold, a: 'middle' }] },
+  { ox: 452, oy: 306, title: 'Autofrettaged tube', sub: 'hoop stress', fn: (r) => af.residual(r).st, x0: 5, x1: 12.5, y0: -620, y1: 240,
+    axis: 'radius, bore to outside (mm)', ticks: [[5, '5'], [7.5, '7.5'], [10, '10'], [12.5, '12.5']], vt: [200, -200, -400, -600],
+    marks: [{ x: 146, y: 236, t: `bore ${Math.round(af.boreHoop)} MPa`.replace('-', '−'), c: cold, a: 'start' }, { x: 292, y: 139, t: 'outside in tension', c: hot, a: 'middle' }] },
 ];
-const path = (p: Panel) => {
+const plots = panels.map((p, i) => {
   const X = (x: number) => X0 + ((x - p.x0) / (p.x1 - p.x0)) * (X1 - X0), Y = (v: number) => TOP + ((p.y1 - v) / (p.y1 - p.y0)) * (BOT - TOP);
-  const pts = Array.from({ length: 121 }, (_, i) => p.x0 + ((p.x1 - p.x0) * i) / 120).map((x) => `${X(x).toFixed(1)},${Y(p.fn(x)).toFixed(1)}`);
-  return { d: `M${pts.join(' L')}`, X, Y };
-};
+  const pts = span(p.x0, p.x1, 160).map((x): Pt => [X(x), Y(p.fn(x))]);
+  return { ...p, i, X, Y, zero: Y(0), line: path(pts, false), area: path([[X0, Y(0)], ...pts, [X1, Y(0)]]) };
+});
+
+/** The edge of a part at a break in the drawing: a smooth wave. */
+const waveV = (x: number, a: number, b: number): Pt[] => span(a, b, 14).map((y) => [x + 2.6 * Math.sin(y / 9), y]);
+const waveH = (y: number, a: number, b: number): Pt[] => span(a, b, 40).map((x) => [x, y + 2 * Math.sin(x / 13)]);
+// the weld: a plate from 60 to 96, a bead of half width 0.62 (top) and 0.34 (root), a heat-affected zone to 1.0
+const XW = plots[0].X, wt = 62, wb = 98;
+const crown = (w: number, y: number, h: number) => span(-1, 1, 16).map((u): Pt => [XW(u * w), y - h * (1 - u * u)]);
+const plate = path([...waveV(X0 + 3, wt, wb), ...waveV(X1 - 3, wt, wb).reverse()]);
+const haz = path([[XW(-1), wt], [XW(1), wt], [XW(0.72), wb], [XW(-0.72), wb]]);
+const bead = path([...crown(0.62, wt, 7), ...crown(0.34, wb, -4).reverse()]);
+// the peened surface: the left face, with dents
+const peened = path([...span(P0 - 2, P1, 48).map((y): Pt => [X0 + 2.6 * Math.abs(Math.sin(((y - P0 + 2) * Math.PI) / 15.5)) ** 0.7 * 1.5, y]), ...waveV(X1, P0 - 2, P1).reverse()]);
+const XP = plots[1].X, zComp = span(0.1, 0.8, 400).find((z) => panels[1].fn(z) > 0)!;
+// the tube wall, to scale: sectors about the axis of the tube
+const RX = 38, k = (X1 - X0) / 7.5, axis = X0 - 5 * k, yc = (P0 + P1) / 2 - 2;
+const arc = (r: number, h = 33): Pt[] => span(-1, 1, 20).map((u) => { const a = u * Math.asin(h / (12.5 * k)); return [axis + r * k * Math.cos(a), yc + r * k * Math.sin(a) * (12.5 / r)]; });
+const sector = (a: number, b: number) => path([...arc(a), ...arc(b).reverse()]);
 ---
 
 <figure class="viz rsp">
   <p class="viz-title">Four residual-stress profiles: schematic</p>
-  <div class="rsp-grid">
-    {panels.map((p) => {
-      const { d, X, Y } = path(p);
-      const zero = Y(0);
-      return (
-        <svg viewBox="0 0 200 150" role="img" aria-label={p.aria}>
-          <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>{p.title}</text>
-          {p.band && <rect x={X(p.band[0])} y={TOP} width={X(p.band[1]) - X(p.band[0])} height={BOT - TOP} fill={hot} fill-opacity="0.08"></rect>}
-          <rect x={X0} y={TOP} width={X1 - X0} height={zero - TOP} fill={hot} fill-opacity="0.05"></rect>
-          <rect x={X0} y={zero} width={X1 - X0} height={BOT - zero} fill={cold} fill-opacity="0.06"></rect>
-          <line x1={X0} x2={X1} y1={zero} y2={zero} stroke={ink} stroke-opacity="0.5"></line>
-          <path d={d} fill="none" stroke={ink} stroke-width="2"></path>
-          <text x="8" y={TOP + 10} text-anchor="middle" font-size="12" font-weight="600" fill={hot}>+</text>
-          <text x="8" y={BOT - 2} text-anchor="middle" font-size="12" font-weight="600" fill={cold}>−</text>
-          {p.marks.map((m) => {
-            const y = Y(p.fn(m.x));
-            return <text x={X(m.x) + (m.anchor === 'start' ? 6 : 0)} y={y + (m.dy ?? 0) + (y < zero ? 2 : 12)} text-anchor={m.anchor ?? 'middle'} font-size="11" fill={m.color} stroke="var(--rd-panel)" stroke-width="3" paint-order="stroke">{m.label}</text>;
-          })}
-          <text x="8" y="127" font-size="11" fill={ink}>{p.notes[0]}</text>
-          <text x="8" y="143" font-size="10" fill={muted}>{p.notes[1]}</text>
-        </svg>
-      );
-    })}
-  </div>
+  <svg viewBox="0 0 860 606" role="img" aria-labelledby="rsp-desc">
+    <desc id="rsp-desc">
+      Four parts in section, each with the residual stress below it on the same axis. Across a butt weld, the stress
+      parallel to the weld is tension near yield in the weld and the heat-affected zone, and compression on each side.
+      Below a shot-peened surface, there is compression for some tenths of a millimetre, then a small tension. A quenched
+      plate of a non-transforming alloy has compression at each face and tension in the core. An autofrettaged tube has a
+      hoop compression of {Math.round(-af.boreHoop)} MPa at the bore and tension towards the outside.
+    </desc>
+    <DrawDefs id="rsp" />
+    <defs>
+      {plots.map((p) => (
+        <Fragment>
+          <clipPath id={`rsp-up${p.i}`}><rect x={X0} y={TOP} width={X1 - X0} height={p.zero - TOP}></rect></clipPath>
+          <clipPath id={`rsp-dn${p.i}`}><rect x={X0} y={p.zero} width={X1 - X0} height={BOT - p.zero}></rect></clipPath>
+        </Fragment>
+      ))}
+    </defs>
+
+    {plots.map((p) => (
+      <g transform={`translate(${p.ox},${p.oy})`}>
+        <text x="0" y="16" font-size="14" font-weight="600" fill={ink}>{p.title}</text>
+        <text x={X1} y="16" text-anchor="end" font-size="12" fill={muted}>{p.sub}</text>
+
+        <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+          {p.i === 0 && (
+            <Fragment>
+              <path d={plate} fill={STEEL}></path>
+              <path d={plate} fill="url(#rsp-cut)" stroke="none"></path>
+              <path d={haz} fill="var(--rd-warn)" fill-opacity="0.6"></path>
+              <path d={bead} fill={STEEL}></path>
+              <path d={bead} fill="url(#rsp-cut2)" stroke="none"></path>
+              <path d={`M${XW(-1)},${wt} V${p.zero} M${XW(1)},${wt} V${p.zero}`} fill="none" stroke-dasharray="3 3"></path>
+            </Fragment>
+          )}
+          {p.i === 1 && (
+            <Fragment>
+              <path d={peened} fill={STEEL}></path>
+              <path d={peened} fill="url(#rsp-cut)" stroke="none"></path>
+              <rect x={X0 + 4} y={P0 - 2} width={XP(zComp) - X0 - 4} height={P1 - P0 + 2} fill={cold} fill-opacity="0.38" stroke="none"></rect>
+              <path d={`M${XP(zComp)},${P0 - 2} V${p.zero}`} fill="none" stroke-dasharray="3 3"></path>
+              {[[62, 60], [38, 77], [74, 92]].map(([x, y]) => (
+                <g>
+                  <circle cx={x} cy={y} r="7.5" fill={STEEL}></circle>
+                  <line x1={x - 24} y1={y} x2={x - 11} y2={y} stroke={ink} stroke-opacity="0.8" stroke-width="1.4"></line>
+                </g>
+              ))}
+            </Fragment>
+          )}
+          {p.i === 2 && (
+            <Fragment>
+              <path d={path([...waveH(P0, X0, X1), ...waveH(P1 - 2, X0, X1).reverse()])} fill={STEEL}></path>
+              <path d={path([...waveH(P0, X0, X1), ...waveH(P1 - 2, X0, X1).reverse()])} fill="url(#rsp-cut)" stroke="none"></path>
+              {[58, 75, 92].map((y) => (
+                <g fill="none" stroke={cold} stroke-width="1.8" stroke-opacity="1">
+                  <path d={`M${X0 - 40},${y} q5,-6 10,0 t10,0 t8,0 L${X0 - 3},${y}`} marker-end="url(#rsp-blue)"></path>
+                  <path d={`M${X1 + 36},${y} q-5,-6 -10,0 t-10,0 t-6,0 L${X1 + 3},${y}`} marker-end="url(#rsp-blue)"></path>
+                </g>
+              ))}
+            </Fragment>
+          )}
+          {p.i === 3 && (
+            <Fragment>
+              <circle cx={RX} cy={yc} r="33" fill={STEEL}></circle>
+              <circle cx={RX} cy={yc} r="33" fill="url(#rsp-cut)" stroke="none"></circle>
+              <circle cx={RX} cy={yc} r={(33 * af.c) / 12.5} fill={cold} fill-opacity="0.38"></circle>
+              <circle cx={RX} cy={yc} r={(33 * 5) / 12.5} fill="var(--rd-panel)"></circle>
+              <path d={`M${RX + 13.2},${yc} H${X0}`} fill="none" stroke-opacity="1" stroke-width="1.4" stroke-dasharray="4 3"></path>
+              <path d={sector(5, 12.5)} fill={STEEL}></path>
+              <path d={sector(5, 12.5)} fill="url(#rsp-cut)" stroke="none"></path>
+              <path d={sector(5, af.c)} fill={cold} fill-opacity="0.38"></path>
+              <path d={`M${p.X(af.c)},${yc} V${p.zero}`} fill="none" stroke-dasharray="3 3"></path>
+            </Fragment>
+          )}
+        </g>
+
+        <path d={p.area} fill={hot} fill-opacity="0.27" clip-path={`url(#rsp-up${p.i})`}></path>
+        <path d={p.area} fill={cold} fill-opacity="0.27" clip-path={`url(#rsp-dn${p.i})`}></path>
+        <line x1={X0} x2={X0} y1={TOP} y2={BOT} stroke={muted} stroke-width="1"></line>
+        <line x1={X0} x2={X1} y1={p.zero} y2={p.zero} stroke={ink} stroke-opacity="0.6" stroke-width="1"></line>
+        <path d={p.line} fill="none" stroke={ink} stroke-width="2.2" stroke-linejoin="round"></path>
+        {p.ticks.map(([v, t]) => (
+          <Fragment>
+            <line x1={p.X(v)} x2={p.X(v)} y1={BOT} y2={BOT + 5} stroke={muted}></line>
+            <text x={p.X(v)} y={BOT + 18} text-anchor="middle" font-size="12" fill={muted}>{t}</text>
+          </Fragment>
+        ))}
+        {p.vt?.map((v) => (
+          <Fragment>
+            <line x1={X0 - 5} x2={X0} y1={p.Y(v)} y2={p.Y(v)} stroke={muted}></line>
+            <text x={X0 - 9} y={p.Y(v) + 4} text-anchor="end" font-size="12" fill={muted}>{v > 0 ? `+${v}` : `−${-v}`}</text>
+          </Fragment>
+        ))}
+        <line x1={X0} x2={X1} y1={BOT} y2={BOT} stroke={muted} stroke-width="1"></line>
+        <text x={X0 - 9} y={p.zero + 4} text-anchor="end" font-size="12" fill={ink}>0</text>
+        {!p.vt && <text x={X0 - 9} y={TOP + 6} text-anchor="end" font-size="12" fill={hot}>tension +</text>}
+        {!p.vt && <text x={X0 - 9} y={BOT - 4} text-anchor="end" font-size="12" fill={cold}>compr. −</text>}
+        {p.vt && <text x={X0 - 9} y={TOP - 8} text-anchor="end" font-size="12" fill={muted}>MPa</text>}
+        {p.marks.map((m) => <text x={m.x} y={m.y} text-anchor={m.a} font-size="13" fill={m.c} class="halo">{m.t}</text>)}
+        <text x={(X0 + X1) / 2} y={BOT + (p.ticks.length ? 36 : 20)} text-anchor="middle" font-size="12.5" fill={ink}>{p.axis}</text>
+      </g>
+    ))}
+
+    <!-- names of the parts -->
+    <g font-size="12.5" fill={ink}>
+      <text x="124" y="84" class="halo">plate</text>
+      <text x={XW(0) - 60} y="44" text-anchor="end">weld</text>
+      <text x={XW(0) + 54} y="44">heat-affected zone</text>
+      <text x="452" y="116">shot</text>
+      <text x="246" y={306 + 81} text-anchor="middle" class="halo">hot core cools last</text>
+      <text x="0" y={306 + 46}>quench</text>
+      <text x={452 + (X0 + plots[3].X(af.c)) / 2} y={306 + yc + 4} text-anchor="middle" class="halo">yielded</text>
+      <text x={452 + 280} y={306 + yc + 4} text-anchor="middle" class="halo">elastic</text>
+    </g>
+    <g stroke={ink} stroke-width="1" stroke-opacity="0.75">
+      <line x1={XW(0) - 56} y1="42" x2={XW(-0.1)} y2="68"></line>
+      <line x1={XW(0) + 50} y1="42" x2={XW(0.78)} y2="70"></line>
+    </g>
+    <g fill={ink} stroke="var(--rd-panel)" stroke-width="1">
+      <circle cx={XW(-0.1)} cy="68" r="2.8"></circle><circle cx={XW(0.78)} cy="70" r="2.8"></circle>
+    </g>
+  </svg>
   <figcaption>
-    Typical shapes, not values for your part: tension above the line, compression below. Every profile balances itself: with no load on the part, the force and
-    moment across any cut add up to zero, so tension in one place always means compression somewhere else.
+    Typical shapes, not values for your part. The tube is computed for the worked example of this page. With no load on
+    the part, the force and moment across any cut add up to zero. Tension in one place always means compression somewhere
+    else.
   </figcaption>
 </figure>
-
-<style>
-  .rsp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 0.75rem 1rem; }
-  .rsp-grid > * { margin: 0 !important; }
-  .rsp-grid svg { max-width: 270px; margin: 0 auto !important; }
-</style>

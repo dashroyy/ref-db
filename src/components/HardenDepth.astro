@@ -13,14 +13,14 @@ const b16 = hardenBar(cases[0].d, 0, 0);
 const b60 = hardenBar(cases[1].d, 0, 0);
 const a60 = hardenBar(cases[2].d, 1, 1);
 const aMax = hardenBar(dMax, 1, 1);
-// the largest 4340 bar that has 90 % martensite at its centre
+// the largest 4340 bar that has 90% martensite at its centre
 let thru = cases[2].d;
 while (thru < dMax && hardenBar(thru + 1, 1, 1).f[0] < 0.1) thru++;
 const h = (v: number) => Math.round(v);
 const steps = [
   {
     ms: HARDEN.ms[0],
-    html: `<b>Quench a ${cases[0].d} mm bar of a 0.4 % carbon steel in water.</b> The surface and the centre cool past the start of the change in a few seconds, before the austenite can change. Below Ms it becomes martensite: ${h(b16.hrc[0])} HRC all through.`,
+    html: `<b>Quench a ${cases[0].d} mm bar of a 0.4% carbon steel in water.</b> The surface and the centre cool past the start of the change in a few seconds, before the austenite can change. Below Ms it becomes martensite: ${h(b16.hrc[0])} HRC all through.`,
   },
   {
     ms: HARDEN.ms[1],
@@ -32,7 +32,7 @@ const steps = [
   },
   {
     ms: HARDEN.ms[3],
-    html: `<b>Make the 4340 bar larger.</b> Above about ${thru} mm, less than 90 % of the centre becomes martensite, and a ${dMax} mm bar has ${h(aMax.hrc[0])} HRC at its centre. This is the limiting ruling section. Specify the material for the section that you heat-treat, and test where it is thickest.`,
+    html: `<b>Make the 4340 bar larger.</b> Above about ${thru} mm, less than 90% of the centre becomes martensite, and a ${dMax} mm bar has ${h(aMax.hrc[0])} HRC at its centre. This is the limiting ruling section. Specify the material for the section that you heat-treat, and test where it is thickest.`,
   },
 ];
 ---
@@ -68,14 +68,14 @@ const steps = [
       </clipPath>
     </defs>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="24" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="24" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
     <rect x="20" y="37" width="10" height="10" fill="var(--rd-hot)" fill-opacity="0.85"></rect>
     <text x="36" y="46" font-size="11.5" fill="var(--rd-ink)">hot austenite</text>
-    <rect x="128" y="37" width="10" height="10" fill="var(--rd-accent)" fill-opacity="0.8"></rect>
-    <text x="144" y="46" font-size="11.5" fill="var(--rd-ink)">martensite: hard</text>
-    <rect x="258" y="37" width="10" height="10" fill="var(--rd-blue)" fill-opacity="0.8"></rect>
-    <text x="274" y="46" font-size="11.5" fill="var(--rd-ink)">ferrite and pearlite, or bainite: softer</text>
+    <rect x="150" y="37" width="10" height="10" fill="var(--rd-accent)" fill-opacity="0.8"></rect>
+    <text x="166" y="46" font-size="11.5" fill="var(--rd-ink)">martensite: hard</text>
+    <rect x="300" y="37" width="10" height="10" fill="var(--rd-blue)" fill-opacity="0.8"></rect>
+    <text x="316" y="46" font-size="11.5" fill="var(--rd-ink)">ferrite and pearlite, or bainite: softer</text>
 
     <!-- the end of the bar -->
     <g data-k="disc" {...attrs(S.disc)}>
@@ -110,14 +110,11 @@ const steps = [
     </g>
     <circle data-k="surfDot" r="3.5" fill="var(--rd-blue)" {...attrs(S.surfDot)}></circle>
     <circle data-k="cenDot" r="3.5" fill="var(--rd-warn)" {...attrs(S.cenDot)}></circle>
-    <line x1={dia.x0 + 6} y1="318" x2={dia.x0 + 22} y2="318" stroke="var(--rd-blue)" stroke-width="2"></line>
-    <text x={dia.x0 + 28} y="322" font-size="11.5" fill="var(--rd-ink)">surface</text>
-    <line x1={dia.x0 + 96} y1="318" x2={dia.x0 + 112} y2="318" stroke="var(--rd-warn)" stroke-width="2"></line>
-    <text x={dia.x0 + 118} y="322" font-size="11.5" fill="var(--rd-ink)">centre</text>
-    <line x1={dia.x0 + 6} y1="334" x2={dia.x0 + 22} y2="334" stroke="var(--rd-ink)" stroke-width="1.8"></line>
-    <text x={dia.x0 + 28} y="338" font-size="11.5" fill="var(--rd-ink)">start of the change</text>
-    <line x1={dia.x0 + 156} y1="334" x2={dia.x0 + 172} y2="334" stroke="var(--rd-ink)" stroke-width="1.2" stroke-dasharray="4 3"></line>
-    <text x={dia.x0 + 178} y="338" font-size="11.5" fill="var(--rd-ink)">end of the change</text>
+    <text data-k="surfT" class="halo" font-size="12" fill="var(--rd-blue)" {...attrs(S.surfT)}>surface</text>
+    <text data-k="cenT" class="halo" font-size="12" fill="var(--rd-warn)" {...attrs(S.cenT)}>centre</text>
+    <text data-k="startT" x={dia.x1 + 4} font-size="12" fill="var(--rd-ink)" {...attrs(S.startT)}>start</text>
+    <text data-k="endT" x={dia.x1 + 4} font-size="12" fill="var(--rd-ink)" {...attrs(S.endT)}>end</text>
+    <text x={(dia.x0 + dia.x1) / 2} y="326" font-size="12" text-anchor="middle" fill="var(--rd-ink)">cooling: temperature against time</text>
 
     <!-- the hardness from the centre to the surface -->
     <text x={prof.x0} y={prof.y1 - 10} font-size="12" fill="var(--rd-ink)">hardness, HRC</text>
@@ -132,13 +129,13 @@ const steps = [
     <text x={prof.x0} y={prof.y0 + 14} font-size="11.5" fill="var(--rd-muted)">centre</text>
     <text x={prof.x1} y={prof.y0 + 14} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">surface</text>
     <path data-k="ghost" d={S.ghost.d} fill="none" stroke="var(--rd-muted)" stroke-width="1.5" stroke-dasharray="4 3" {...attrs(S.ghost)}></path>
+    <text data-k="ghostT" class="halo" x={prof.x0 + 6} font-size="11.5" fill="var(--rd-muted)" {...attrs(S.ghostT)}>the bar before</text>
     <path data-k="prof" d={S.prof.d} fill="none" stroke="var(--rd-ink)" stroke-width="2.2"></path>
     <text data-k="hc" x={(prof.x0 + prof.x1) / 2} y="330" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.hc)}>{S.hc.text}</text>
   </svg>
   <Fragment slot="caption">
     Schematic. A long round bar quenched from 850 °C, with one-dimensional conduction, and one C-curve with the
-    additivity rule: the solid curve is the start of the change on continuous cooling, the dashed curve its end. The
-    dashed hardness line is the bar before. All the values are for illustration only. For a real steel, use the Jominy
-    test (ASTM A255) and the hardenability band of its specification.
+    additivity rule: the solid curve is the start of the change on continuous cooling, the dashed curve its end.
+    All the values are for illustration only. For a real steel, use the Jominy test (ASTM A255) and the hardenability band of its specification.
   </Fragment>
 </Explainer>

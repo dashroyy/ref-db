@@ -50,9 +50,9 @@ const ticks = [0, 2, 4, 6, 8, 10];
 <Explainer name="ringdown" title="Animation · ultrasound through the case wall: the first echo barely shows an unbond, the tenth echo shows it" steps={steps}>
   <svg viewBox="0 0 860 320" role="img" aria-labelledby="rn-desc">
     <desc id="rn-desc">
-      Left: a section through the case wall at two spots, drawn to one scale: a probe with a water path, the steel
+      Left: a section through the case wall at two spots: a probe with a water path, the steel
       wall {D.wall.toFixed(2)} millimetres thick, {D.epdm} millimetres of EPDM, the liner and the propellant. At the
-      right spot an air gap is behind the steel. The pulse bounces between the two faces of the steel, drawn at an
+      right spot an air gap is behind the steel. The steel and the EPDM are drawn to one scale. The pulse bounces between the two faces of the steel, drawn at an
       angle. At each bounce on the bonded face, about {energy} percent of the energy goes into the rubber. Right: the
       echoes of the two spots against time. The first echoes differ by {db(1)} decibels, the tenth by {db(10)} decibels
       and the twentieth by {db(20)} decibels, because the bonded echo train decays faster. A propellant unbond does not
@@ -104,7 +104,7 @@ const ticks = [0, 2, 4, 6, 8, 10];
       <text x={D.spots[0] + 6} y={yB + 36} font-size="11" fill="var(--rd-ok)">R = {f2(rB)}</text>
       <text x={D.spots[0] + 6} y={yB + 51} font-size="11" fill="var(--rd-ok)">{energy}% of the energy</text>
       <text x={D.spots[1] + 6} y={yB + 36} font-size="11" fill="var(--rd-warn)">R = {f2(rdnBack(false))}</text>
-      <text x={D.spots[1] + 6} y={yB + 51} font-size="11" fill="var(--rd-warn)">none crosses the gap</text>
+      <text x={D.spots[1] + 6} y={yB + 51} font-size="11" fill="var(--rd-warn)">no energy crosses</text>
     </g>
     <g data-k="propU" {...attrs(S.propU)}>
       <line x1={D.spots[0]} x2={D.spots[0] + D.w} y1={yLin} y2={yLin} stroke="var(--rd-hot)" stroke-width="2.4" stroke-dasharray="5 3"></line>
@@ -113,7 +113,7 @@ const ticks = [0, 2, 4, 6, 8, 10];
     <text data-k="note0" x="30" y="262" font-size="11" fill="var(--rd-ok)" {...attrs(S.note0)}>steel–rubber bond: ring-down UT, as here</text>
     <text data-k="note1" x="30" y="278" font-size="11" fill="var(--rd-ink)" {...attrs(S.note1)}>propellant bond: X-ray is the usual check (SP-8075)</text>
     <text data-k="note2" x="30" y="294" font-size="11" fill="var(--rd-ink)" {...attrs(S.note2)}>calibrate on a panel like the motor, with built-in unbonds</text>
-    <text x="30" y="312" font-size="11" fill="var(--rd-muted)">layers to one scale (30 px for each mm) · rays drawn at an angle; the beam is normal to the wall</text>
+    <text x="30" y="312" font-size="11" fill="var(--rd-muted)">steel and EPDM to one scale · rays drawn at an angle; the beam is normal to the wall</text>
 
     <!-- the traces -->
     <text x="440" y="44" font-size="11.5" fill="var(--rd-muted)">echoes after the front-face echo, heights to scale</text>

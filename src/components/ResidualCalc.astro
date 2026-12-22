@@ -109,7 +109,7 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
       svg.append(e);
       return e;
     };
-    const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+    const halo = { class: 'halo' };
     let mode = 'fatigue';
     let draw: (() => void) | null = null;
 
@@ -117,10 +117,11 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
     const nice = (span: number) => { const m = 10 ** Math.floor(Math.log10(span / 5)); return [1, 2, 2.5, 5, 10].map((x) => x * m).find((x) => span / x <= 6)!; };
     function frame(o: { x0: number; x1: number; y0: number; y1: number; xl: string; yl: string }) {
       svg.replaceChildren();
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 250, L = 56, R = 20, T = 30, B = 40;
+      const W = Math.round(Math.min(700, Math.max(300, svg.clientWidth || 420))), H = 268, L = 56, R = 20, T = 30, B = 40;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      el('defs', {}).innerHTML = `<clipPath id="rscalc-clip"><rect x="${L - 2}" y="${T - 2}" width="${W - L - R + 4}" height="${H - T - B + 4}"></rect></clipPath>`;
       const X = (v: number) => L + ((v - o.x0) / (o.x1 - o.x0)) * (W - L - R), Y = (v: number) => T + ((o.y1 - v) / (o.y1 - o.y0)) * (H - T - B);
-      const sx = nice(o.x1 - o.x0), sy = nice(o.y1 - o.y0), dp = (s: number) => (s >= 1 ? 0 : s >= 0.1 ? 1 : 2);
+      const sx = nice(o.x1 - o.x0), sy = nice(o.y1 - o.y0), dp = (s: number) => [0, 1, 2, 3].find((d) => Math.abs(s * 10 ** d - Math.round(s * 10 ** d)) < 1e-6) ?? 4;
       const z = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v), xFirst = Math.ceil(o.x0 / sx - 1e-9) * sx;
       for (let v = xFirst, _k = 0; (v <= o.x1 + 1e-9) && _k < 2000; v += sx, _k++) {
         el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' });
@@ -137,7 +138,7 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
       return { X, Y, W, H, L, R, T, B };
     }
     const poly = (pts: [number, number][], color: string, w = 2.2, dash = '') =>
-      el('polyline', { points: pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), fill: 'none', stroke: color, 'stroke-width': w, ...(dash ? { 'stroke-dasharray': dash } : {}) });
+      el('polyline', { points: pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), fill: 'none', stroke: color, 'stroke-width': w, 'clip-path': 'url(#rscalc-clip)', ...(dash ? { 'stroke-dasharray': dash } : {}) });
     const legend = (items: [string, string, string?][]) => {
       let x = 8;
       for (const [name, color, dash] of items) {
@@ -170,8 +171,9 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
         const x0 = -i.Fty, x1 = i.uts, top = Math.max(i.se, i.sa) * 1.35;
         const c = frame({ x0, x1, y0: 0, y1: top, xl: 'mean stress (MPa)', yl: 'alternating stress (MPa)' });
         poly([[c.X(x0), c.Y(i.se)], [c.X(0), c.Y(i.se)], [c.X(i.uts), c.Y(0)]], 'var(--rd-blue)');
-        const yl = (m: number) => Math.min(top, Math.max(0, i.Fty - Math.abs(m)));
-        poly(Array.from({ length: 41 }, (_, k) => x0 + ((x1 - x0) * k) / 40).map((m) => [c.X(m), c.Y(yl(m))]), 'var(--rd-warn)', 1.6, '5 3');
+        // yield: |mean| + alternating = Fty. Two slopes that meet at Fty, or that leave the plot at its top when Fty is higher
+        const flat = Math.max(0, i.Fty - top);
+        for (const s of [-1, 1]) poly([[c.X(s * i.Fty), c.Y(0)], [c.X(s * flat), c.Y(Math.min(top, i.Fty))]], 'var(--rd-warn)', 1.6, '5 3');
         const p0: [number, number] = [c.X(i.sm), c.Y(Math.min(i.sa, top))], p1: [number, number] = [c.X(Math.max(x0, Math.min(x1, r.smEff))), c.Y(Math.min(i.sa, top))];
         if (Math.abs(p1[0] - p0[0]) > 8) {
           const dir = Math.sign(p1[0] - p0[0]);
@@ -179,7 +181,30 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
         }
         el('circle', { cx: p0[0], cy: p0[1], r: 4.5, fill: 'var(--rd-muted)', stroke: 'var(--rd-panel)', 'stroke-width': 1.5 });
         el('circle', { cx: p1[0], cy: p1[1], r: 5, fill: r.smEff > i.sm ? 'var(--rd-accent)' : 'var(--rd-ok)', stroke: 'var(--rd-panel)', 'stroke-width': 1.5 });
-        legend([['Goodman, Se', 'var(--rd-blue)'], ['yield', 'var(--rd-warn)', '5 3']]);
+        const name = (x: number, y: number, s: string, color: string, anchor: string, bold = false) => el('text', { x, y, 'text-anchor': anchor, 'font-size': 12, fill: color, ...(bold ? { 'font-weight': 600 } : {}), ...halo }, s);
+        // names on the lines and the points
+        // the yield name: above the peak, or beside the right-hand slope when the peak is above the plot
+        const yn = `${g3(i.Fty)} MPa`, slope = (px: number) => c.X(flat + (px / (c.H - c.T - c.B)) * top), room = c.W - 4 - slope(18) - 8;
+        if (!flat) name(c.X(0), c.T - 8, `yield ${yn}`, 'var(--rd-warn)', 'middle');
+        else if (room > (yn.length + 6) * 7.4) name(slope(18) + 8, c.T + 13, `yield ${yn}`, 'var(--rd-warn)', 'start');
+        else if (c.W - 12 - slope(33) > yn.length * 7.4) { name(slope(33) + 8, c.T + 13, 'yield', 'var(--rd-warn)', 'start'); name(slope(33) + 8, c.T + 28, yn, 'var(--rd-warn)', 'start'); }
+        else name(slope(0) - 8, c.T + 13, `yield ${yn}`, 'var(--rd-warn)', 'end');
+        // the service label is above its dot and the other one below, both inside the yield line at their own height
+        const taken: [number, number, number][] = [];
+        const mark = (x: number, dy: number, s: string, color: string, bold: boolean) => {
+          const half = s.length * 3.7 + 6, at = top - ((p0[1] + dy - 4 - c.T) / (c.H - c.T - c.B)) * top, lim = Math.max(0, i.Fty - at);
+          const a = Math.max(c.L, c.X(Math.max(x0, -lim))) + half, b = Math.min(c.W - c.R, c.X(Math.min(x1, lim))) - half;
+          const at0 = a < b ? Math.max(a, Math.min(b, x)) : (a + b) / 2;
+          name(at0, p0[1] + dy, s, color, 'middle', bold);
+          taken.push([at0 - half, at0 + half, p0[1] + dy]);
+        };
+        mark(p0[0], -13, 'service cycle', 'var(--rd-muted)', false);
+        if (Math.abs(p1[0] - p0[0]) > 1) mark(p1[0], 22, 'with residual stress', r.smEff > i.sm ? 'var(--rd-accent)' : 'var(--rd-ok)', true);
+        // the Goodman name slides along its line until it is clear of the two names above and of the dots
+        const gx = (t: number) => c.X(t * i.uts) + 9, gy = (t: number) => c.Y((1 - t) * i.se) - 4;
+        const free = (t: number) => taken.every(([l, r2, y]) => gx(t) > r2 || gx(t) + 54 < l || Math.abs(gy(t) - y) > 15) && [p0, p1].every(([x, y]) => x < gx(t) - 8 || x > gx(t) + 62 || y < gy(t) - 18 || y > gy(t) + 10);
+        const gt = [0.32, 0.45, 0.58, 0.18, 0.7].find(free) ?? 0.32;
+        name(gx(gt), gy(gt), 'Goodman', 'var(--rd-blue)', 'start');
       };
     }
 
@@ -207,7 +232,7 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
         const amax = Math.max(3 * i.a, 1.3 * Math.min(r.aCrit0, 10 * i.a)), as = Array.from({ length: 121 }, (_, k) => (amax * (k + 0.5)) / 121);
         const top = Math.max(i.KIC * 1.25, (i.KISCC ?? 0) * 1.3);
         const c = frame({ x0: 0, x1: amax, y0: 0, y1: top, xl: 'flaw depth (mm)', yl: 'K (MPa√m)' });
-        const cap = (v: number) => Math.max(0, Math.min(top, v)); // a closed flaw (negative K) sits on the axis
+        const cap = (v: number) => Math.max(0, v); // a closed flaw (negative K) sits on the axis
         poly(as.map((a) => [c.X(a), c.Y(cap(flawK(i.sigma, a, i.Y)))]), 'var(--rd-blue)', 1.8, '5 3');
         poly(as.map((a) => [c.X(a), c.Y(cap(flawK(r.total, a, i.Y)))]), 'var(--rd-accent)');
         poly(as.map((a) => [c.X(a), c.Y(cap(flawK(r.srEff, a, i.Y)))]), 'var(--rd-warn)', 1.8);
@@ -259,7 +284,7 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
 
     const RUN: Record<string, typeof runFatigue> = { fatigue: runFatigue, fracture: runFracture, af: runAf };
     const CAPS: Record<string, string> = {
-      fatigue: 'The Goodman line for the endurance strength, with no credit for compressive mean. The grey dot is the service cycle; the residual stress moves it sideways to the coloured dot: towards the line if tensile, away if compressive.',
+      fatigue: 'The Goodman line for the endurance strength, with no credit for compressive mean. The residual stress moves the service cycle sideways: towards the line if it is tensile, away from it if it is compressive.',
       fracture: 'Stress intensity against flaw depth: with the residual stress, without it, and from the residual stress alone. Each crosses KIC at its critical depth.',
       af: 'Hoop stress through the wall: the residual stress after autofrettage, the total at working pressure, and the plain cylinder at working pressure. The shaded zone yielded.',
     };

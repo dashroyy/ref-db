@@ -1,69 +1,190 @@
 ---
-// What the three buckling modes of a thin cylinder look like. Schematic, exaggerated deformation.
-const R = 66, TOP = 62, BOT = 236, D = 18; // cylinder half-width, rim heights, diamond half-width (degrees)
-const rad = (d: number) => (d * Math.PI) / 180;
-const X = (cx: number, th: number) => cx + R * Math.sin(rad(Math.max(-90, Math.min(90, th))));
-const diamonds = (cx: number, cols: number[], rows: number[], offset = true) =>
-  rows.flatMap((y, j) => cols.map((c) => c + (offset && j % 2 ? D : 0)).filter((c) => Math.abs(c) <= 80).map((c) => ({
-    d: `M${X(cx, c - D).toFixed(1)},${y} L${X(cx, c).toFixed(1)},${y - 15} L${X(cx, c + D).toFixed(1)},${y} L${X(cx, c).toFixed(1)},${y + 15} Z`,
-    o: (0.2 + 0.5 * Math.cos(rad(c))).toFixed(2),
-  })));
-const axial = diamonds(140, [-72, -36, 0, 36, 72], [86, 116, 146, 176, 206]);
-const bend = diamonds(420, [-72, -40], [116, 146, 176], true);
-// external pressure: lobed section r(θ) = 78 (1 − 0.1 cos 4θ)
-const lobes = Array.from({ length: 181 }, (_, k) => {
-  const a = (k / 180) * 2 * Math.PI, rr = 78 * (1 - 0.1 * Math.cos(4 * a));
-  return `${k ? 'L' : 'M'}${(700 + rr * Math.cos(a)).toFixed(1)},${(150 + rr * Math.sin(a)).toFixed(1)}`;
-}).join('') + 'Z';
-const press = Array.from({ length: 12 }, (_, k) => (k * 30 * Math.PI) / 180);
-const cyl = (cx: number) =>
-  `M${cx - R},${TOP} L${cx - R},${BOT} A${R},13 0 0 0 ${cx + R},${BOT} L${cx + R},${TOP}`;
+// What the three buckling modes of a thin cylinder look like. The shapes are flat facets on a real cylinder, seen from
+// slightly above and lit from the upper left, so that the dents and the outline agree. Deformation exaggerated.
+import DrawDefs from './DrawDefs.astro';
+import { path, span, type Pt } from '../lib/draw';
+
+type P3 = [number, number, number]; // x to the right, y up, z to the viewer
+const R = 76, TOP = 70, H = 192, TILT = (10 * Math.PI) / 180;
+const [CT, ST] = [Math.cos(TILT), Math.sin(TILT)];
+const LEVELS = 28;
+const project = (cx: number, [x, y, z]: P3): Pt => [cx + x, TOP + H - y * CT + z * ST];
+const light = ((v: P3) => v.map((a) => a / Math.hypot(...v)) as P3)([-0.42, 0.62, 0.72]);
+/** The brightness of a surface with the normal n, 0 to 1. */
+const shade = (n: P3) => Math.max(0, Math.min(1, 0.06 + 0.92 * Math.max(0, n[0] * light[0] + n[1] * light[1] + n[2] * light[2])));
+/** The steel colour in shadow (0) and in light (1), the same in both themes. */
+const tone = (s: number) => (s < 0.8 ? `color-mix(in srgb, #000 ${(94 * (0.8 - s)).toFixed(1)}%, var(--rd-steel))` : `color-mix(in srgb, #fff ${(80 * (s - 0.8)).toFixed(1)}%, var(--rd-steel))`);
+const normal = (a: P3, b: P3, c: P3): P3 => {
+  const u = a.map((v, i) => b[i] - v), w = a.map((v, i) => c[i] - v);
+  const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+  const m = Math.hypot(...n) || 1;
+  return n.map((v) => v / m) as P3;
+};
+/** Facets that face the viewer, collected by brightness: one path for each level. */
+function mesh(cx: number, facets: P3[][]) {
+  const out: string[] = Array.from({ length: LEVELS + 1 }, () => '');
+  for (const f of facets) {
+    let n = normal(f[0], f[1], f[2]);
+    const mid = f.reduce((s, p) => [s[0] + p[0], 0, s[2] + p[2]] as P3, [0, 0, 0] as P3);
+    if (n[0] * mid[0] + n[2] * mid[2] < 0) n = n.map((v) => -v) as P3; // outward
+    if (n[2] * CT + n[1] * ST <= 0) continue;
+    out[Math.round(shade(n) * LEVELS)] += path(f.map((p) => project(cx, p)));
+  }
+  return out.map((d, k) => ({ d, c: tone(k / LEVELS) })).filter((l) => l.d);
+}
+const on = (th: number, y: number, r = R): P3 => [r * Math.sin(th), y, r * Math.cos(th)];
+
+// ---- axial compression and bending: staggered dents that share their corners. Each dent has four flat facets.
+const N = 10, DTH = Math.PI / N, LY = H / CT; // half a dent wide; the length of the shell
+function dents(rows: number, half: number, y0: number, depth: (th: number) => number) {
+  const facets: P3[][] = [], rowY = span(y0, y0 + (rows - 1) * half, rows - 1);
+  rowY.forEach((y, j) => {
+    for (let i = -6; i <= 6; i++) {
+      const th = 2 * DTH * i + (j % 2 ? DTH : 0), d = depth(th);
+      if (d <= 0) continue;
+      const c = on(th, y, R - d), l = on(th - DTH, y), r = on(th + DTH, y), t = on(th, y + half), b = on(th, y - half);
+      facets.push([c, t, r], [c, r, b], [c, b, l], [c, l, t]);
+    }
+  });
+  return { facets, rowY };
+}
+const ROWS = 5, HALF = 27, D = 9;
+const y0 = LY / 2 - ((ROWS - 1) / 2) * HALF;
+const allRound = dents(ROWS, HALF, y0, () => D);
+const oneSide = dents(ROWS, HALF, y0, (th) => (th < -0.05 * Math.PI ? D * Math.min(1, Math.max(0, (-Math.sin(th) - 0.05) / 0.8)) : 0));
+
+/** The body with the wavy outline of the dents on the left side, and on the right side if there are dents. */
+function body(cx: number, left: boolean, right: boolean) {
+  const edge = (s: 1 | -1, wavy: boolean): Pt[] => {
+    const at = (y: number, r: number) => project(cx, [s * r, y, 0]);
+    const mid = wavy ? allRound.rowY.map((y, j) => at(y, j % 2 ? R : R - D)).reverse() : [];
+    return [at(LY, R), ...(wavy ? [at(allRound.rowY[ROWS - 1] + HALF, R)] : []), ...mid, ...(wavy ? [at(y0 - HALF, R)] : []), at(0, R)];
+  };
+  const rim = (y: number, a: number, b: number) => span(a, b, 40).map((t) => project(cx, on(t, y)));
+  const q = Math.PI / 2;
+  return path([...edge(-1, left), ...rim(0, -q, q), ...edge(1, right).reverse(), ...rim(LY, q, -q)]);
+}
+/** The brightness of a smooth cylinder from the left to the right, as gradient stops. */
+const smooth = span(-1, 1, 16).map((s) => ({ at: (s + 1) / 2, c: tone(shade([s, 0, Math.sqrt(1 - s * s)])) }));
+/** The open end: the rim with the thickness of the wall, and the inside behind it. */
+const T = 3.4;
+
+// ---- external pressure: waves round the circumference, zero at the two stiff rings
+const M = 5, AMP = 11, PH = 2.9, RINGH = 12, RE = 66;
+const lobe = (th: number, y: number) => RE - 4 + AMP * Math.cos(M * th + PH) * Math.sin((Math.PI * (y - RINGH)) / (LY - 2 * RINGH));
+const lobes: P3[][] = [];
+{
+  const ys = span(RINGH, LY - RINGH, 12), ths = span(-Math.PI / 2, Math.PI / 2, 52);
+  for (let j = 0; j < 12; j++) for (let i = 0; i < 52; i++) {
+    const p = (a: number, b: number) => on(ths[a], ys[b], lobe(ths[a], ys[b]));
+    lobes.push([p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)]);
+  }
+}
+const ringBand = (cx: number, y: number) => {
+  const q = Math.PI / 2, r = RE + 5, at = (yy: number, a: number, b: number) => span(a, b, 40).map((t) => project(cx, on(t, yy, r)));
+  return path([...at(y, -q, q), ...at(y + RINGH, q, -q)]);
+};
+const CX = [100, 354, 602], SX = 770, SY = TOP + H / 2 + 4, SR = 50;
+/** The section at mid-length, with the wall thickness, in the same position round the axis as the view. */
+const cut = (dr: number) => span(0, 2 * Math.PI, 180).map((a): Pt => { const r = SR * (1 + 0.16 * Math.cos(M * a + PH)) + dr; return [SX + r * Math.sin(a), SY + r * Math.cos(a)]; });
+const push = span(0, 2 * Math.PI, 10).slice(0, 10).map((a) => a - PH / M);
+const outside = path(cut(2)), inside = path(cut(-2));
+const lobeMesh = mesh(CX[2], lobes);
+/** The outline of the shell between the rings: the widest point at each height. */
+const shell = (() => {
+  const ys = span(RINGH, LY - RINGH, 30), ths = span(-Math.PI / 2, Math.PI / 2, 90);
+  const wide = (y: number, s: 1 | -1) => project(CX[2], [s * Math.max(...ths.map((t) => s * Math.sin(t) * lobe(t, y))), y, 0]);
+  const foot = ths.map((t) => project(CX[2], on(t, RINGH, lobe(t, RINGH))));
+  return path([...ys.map((y) => wide(y, 1)), ...ys.reverse().map((y) => wide(y, -1)), ...foot]);
+})();
+const cylinders = [
+  { cx: CX[0], d: body(CX[0], true, true), m: mesh(CX[0], allRound.facets) },
+  { cx: CX[1], d: body(CX[1], true, false), m: mesh(CX[1], oneSide.facets) },
+];
 ---
 
 <figure class="viz">
   <p class="viz-title">Three ways a thin cylinder buckles: schematic, deformation exaggerated</p>
-  <svg viewBox="0 0 840 334" role="img" aria-labelledby="bm-desc" class="bm-svg">
+  <svg viewBox="0 0 860 378" role="img" aria-labelledby="bm-desc">
     <desc id="bm-desc">
-      Left: a cylinder under axial compression buckles into a diamond pattern over its whole length. Centre: under
-      bending, buckles form only on the compression side. Right: a cross-section under external pressure collapses into
-      circumferential lobes.
+      Three thin cylinders, seen from slightly above. Left: axial compression pushes on both ends. Staggered dents with
+      four flat faces cover the whole surface, and the outline becomes wavy. Centre: a bending moment turns the top end to
+      the left and the bottom end the opposite way. The left side is in compression, and only that side has dents. The
+      right side is in tension and stays smooth. Right: external pressure pushes on a cylinder that two stiff rings hold
+      round at its ends. Waves run round the circumference, and the section at mid-length shows five lobes.
     </desc>
+    <DrawDefs id="bm" />
     <defs>
-      <marker id="bm-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-accent)"></path>
-      </marker>
+      <linearGradient id="bm-body" x1="0" x2="1">
+        {smooth.map((s) => <stop offset={s.at.toFixed(3)} style={`stop-color:${s.c}`}></stop>)}
+      </linearGradient>
+      <linearGradient id="bm-in" x1="0" x2="1">
+        <stop offset="0" style={`stop-color:${tone(0.02)}`}></stop>
+        <stop offset="1" style={`stop-color:${tone(0.42)}`}></stop>
+      </linearGradient>
+      <filter id="bm-soft"><feGaussianBlur stdDeviation="2.6"></feGaussianBlur></filter>
+      <clipPath id="bm-shell"><path d={shell}></path></clipPath>
     </defs>
 
-    <!-- axial compression -->
-    <path d={cyl(140)} fill="var(--rd-steel)" fill-opacity="0.18" stroke="var(--rd-ink)" stroke-width="1.5"></path>
-    <ellipse cx="140" cy={TOP} rx={R} ry="13" fill="var(--rd-panel2)" stroke="var(--rd-ink)" stroke-width="1.5"></ellipse>
-    {axial.map((p) => <path d={p.d} fill="var(--rd-steel)" fill-opacity={p.o} stroke="var(--rd-ink)" stroke-opacity="0.35"></path>)}
-    {[95, 140, 185].map((x) => <line x1={x} y1="18" x2={x} y2="44" stroke="var(--rd-accent)" stroke-width="2" marker-end="url(#bm-ah)"></line>)}
-    {[95, 140, 185].map((x) => <line x1={x} y1="290" x2={x} y2="262" stroke="var(--rd-accent)" stroke-width="2" marker-end="url(#bm-ah)"></line>)}
-    <text x="140" y="314" text-anchor="middle" font-size="12" font-weight="600" fill="var(--rd-ink)">Axial compression</text>
-    <text x="140" y="328" text-anchor="middle" font-size="10" fill="var(--rd-muted)">diamonds, all over: most sensitive</text>
-
-    <!-- bending -->
-    <path d={cyl(420)} fill="var(--rd-steel)" fill-opacity="0.18" stroke="var(--rd-ink)" stroke-width="1.5"></path>
-    <ellipse cx="420" cy={TOP} rx={R} ry="13" fill="var(--rd-panel2)" stroke="var(--rd-ink)" stroke-width="1.5"></ellipse>
-    {bend.map((p) => <path d={p.d} fill="var(--rd-steel)" fill-opacity={p.o} stroke="var(--rd-ink)" stroke-opacity="0.35"></path>)}
-    <path d="M370,34 A60,26 0 0 1 470,34" fill="none" stroke="var(--rd-accent)" stroke-width="2" marker-end="url(#bm-ah)"></path>
-    <path d="M370,268 A60,26 0 0 0 470,268" fill="none" stroke="var(--rd-accent)" stroke-width="2" marker-end="url(#bm-ah)"></path>
-    <text x="344" y="150" text-anchor="end" font-size="10" fill="var(--rd-accent)">compression</text>
-    <text x="496" y="150" font-size="10" fill="var(--rd-blue)">tension</text>
-    <text x="420" y="314" text-anchor="middle" font-size="12" font-weight="600" fill="var(--rd-ink)">Bending</text>
-    <text x="420" y="328" text-anchor="middle" font-size="10" fill="var(--rd-muted)">buckles on the compression side</text>
-
-    <!-- external pressure -->
-    <circle cx="700" cy="150" r="78" fill="none" stroke="var(--rd-muted)" stroke-dasharray="4 4"></circle>
-    <path d={lobes} fill="var(--rd-steel)" fill-opacity="0.15" stroke="var(--rd-ink)" stroke-width="5" stroke-opacity="0.8"></path>
-    {press.map((a) => (
-      <line x1={(700 + 124 * Math.cos(a)).toFixed(1)} y1={(150 + 124 * Math.sin(a)).toFixed(1)} x2={(700 + 98 * Math.cos(a)).toFixed(1)} y2={(150 + 98 * Math.sin(a)).toFixed(1)}
-        stroke="var(--rd-accent)" stroke-width="2" marker-end="url(#bm-ah)"></line>
+    <!-- axial compression and bending -->
+    {cylinders.map((c) => (
+      <g>
+        <path d={c.d} fill="url(#bm-body)" stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.9"></path>
+        {c.m.map((l) => (
+          <path d={l.d} style={`fill:${l.c}`} stroke="var(--rd-steel)" stroke-width="0.5" stroke-linejoin="round"></path>
+        ))}
+        <ellipse cx={c.cx} cy={TOP} rx={R} ry={R * ST} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.9"></ellipse>
+        <ellipse cx={c.cx} cy={TOP} rx={R - T} ry={(R - T) * ST - 1} fill="url(#bm-in)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></ellipse>
+      </g>
     ))}
-    <text x="700" y="154" text-anchor="middle" font-size="10" fill="var(--rd-muted)">section</text>
-    <text x="700" y="314" text-anchor="middle" font-size="12" font-weight="600" fill="var(--rd-ink)">External pressure</text>
-    <text x="700" y="328" text-anchor="middle" font-size="10" fill="var(--rd-muted)">lobes round the circumference</text>
+
+    <!-- the loads -->
+    {[-50, 0, 50].map((x) => (
+      <g stroke="var(--rd-accent)" stroke-width="2.4">
+        <line x1={CX[0] + x} x2={CX[0] + x} y1="14" y2="50" marker-end="url(#bm-accent)"></line>
+        <line x1={CX[0] + x} x2={CX[0] + x} y1="326" y2="290" marker-end="url(#bm-accent)"></line>
+      </g>
+    ))}
+    <path d={`M${CX[1] + 56},58 A74,46 0 0 0 ${CX[1] - 56},58`} fill="none" stroke="var(--rd-accent)" stroke-width="2.4" marker-end="url(#bm-accent)"></path>
+    <path d={`M${CX[1] + 56},292 A74,46 0 0 1 ${CX[1] - 56},292`} fill="none" stroke="var(--rd-accent)" stroke-width="2.4" marker-end="url(#bm-accent)"></path>
+
+    <!-- external pressure: the shell between two stiff rings, and its section at mid-length -->
+    <path d={ringBand(CX[2], 0)} fill="url(#bm-body)" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.9"></path>
+    <ellipse cx={CX[2]} cy={TOP + H - RINGH * CT} rx={RE + 5} ry={(RE + 5) * ST} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></ellipse>
+    <path d={shell} style={`fill:${tone(0.3)}`} stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.9"></path>
+    {[undefined, 'url(#bm-soft)'].map((filter) => (
+      <g clip-path="url(#bm-shell)">
+        <g filter={filter}>{lobeMesh.map((l) => <path d={l.d} style={`fill:${l.c};stroke:${l.c}`} stroke-width="0.7"></path>)}</g>
+      </g>
+    ))}
+    <path d={ringBand(CX[2], LY - RINGH)} fill="url(#bm-body)" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.9"></path>
+    <ellipse cx={CX[2]} cy={TOP} rx={RE + 5} ry={(RE + 5) * ST} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.9"></ellipse>
+    <ellipse cx={CX[2]} cy={TOP} rx={RE - 5} ry={(RE - 5) * ST - 1} fill="url(#bm-in)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></ellipse>
+    <circle cx={SX} cy={SY} r={SR} fill="none" stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="4 4"></circle>
+    <path d={`${outside} ${inside}`} fill-rule="evenodd" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></path>
+    {push.map((a) => (
+      <line x1={SX + 86 * Math.sin(a)} y1={SY + 86 * Math.cos(a)} x2={SX + 63 * Math.sin(a)} y2={SY + 63 * Math.cos(a)} stroke="var(--rd-accent)" stroke-width="2.4" marker-end="url(#bm-accent)"></line>
+    ))}
+    {[0.3, 0.5, 0.7].map((u) => TOP + u * H + 6).map((y) => (
+      <line x1={CX[2] - RE - 33} x2={CX[2] - RE - 9} y1={y} y2={y} stroke="var(--rd-accent)" stroke-width="2.4" marker-end="url(#bm-accent)"></line>
+    ))}
+
+    <!-- names -->
+    <g font-size="12" fill="var(--rd-ink)">
+      <text x={CX[1] - R - 12} y={TOP + H / 2 - 4} text-anchor="end" fill="var(--rd-accent)">compression</text>
+      <text x={CX[1] - R - 12} y={TOP + H / 2 + 12} text-anchor="end" fill="var(--rd-accent)">side</text>
+      <text x={CX[1] + R + 10} y={TOP + H / 2 - 4} fill="var(--rd-blue)">tension</text>
+      <text x={CX[1] + R + 10} y={TOP + H / 2 + 12} fill="var(--rd-blue)">side</text>
+      <text x={SX} y={SY - 11} text-anchor="middle">mid-length</text>
+      <text x={SX} y={SY + 5} text-anchor="middle">section</text>
+      <text x={CX[2] + RE + 14} y={TOP + 4}>stiff ring</text>
+    </g>
+    {([[CX[0], 'Axial compression', 'dents all over the shell'], [CX[1], 'Bending', 'dents on the compression side only'], [(CX[2] + SX) / 2 + 10, 'External pressure', 'lobes round the circumference']] as const).map(([x, a, b]) => (
+      <g text-anchor="middle" fill="var(--rd-ink)">
+        <text x={x} y="352" font-size="14" font-weight="600">{a}</text>
+        <text x={x} y="370" font-size="12" fill="var(--rd-muted)">{b}</text>
+      </g>
+    ))}
   </svg>
   <figcaption>
     Dashed circle: the original section. A long tube collapses into two lobes (it goes oval); a shorter one held round

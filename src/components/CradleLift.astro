@@ -1,76 +1,150 @@
 ---
-// Two views of the handling loads. Left: a section through a thin case on a cradle: the contact angle θ, the horns
-// where the ring bending peaks, the shear gathering near them, the case flattening (dashed, exaggerated), and Zick's
-// effective arc at the top that carries the beam bending over the cradle. Right: a two-point lift on slings at β, with
-// the tension in a leg and the push that the slings put into the motor. Schematic.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', steel = 'var(--rd-steel)', blue = 'var(--rd-blue)';
-const C = { x: 112, y: 122 }, R = 76, TH = 120; // ring centre, radius, contact angle
+// A thin case on a padded cradle, in section, and the stresses that the cradle gives. Left: the contact angle, the
+// horns, the ring bending round the shell, the deformed shape (exaggerated), and Zick's effective arc. That arc is at
+// the bottom: the contact arc plus one sixth of the rest on each side. The top of an unstiffened shell deflects and
+// does not carry the beam bending. Right: the stresses of the worked example, from src/lib/handling.ts.
+import DrawDefs from './DrawDefs.astro';
+import { beamOnSupports, cradleStresses, zickK1 } from '../lib/handling';
+import { path as line, span, type Pt } from '../lib/draw';
+
+const CX = 212, CY = 188, R = 124, TH = 120; // centre and radius of the shell, contact angle
 const rad = (d: number) => (d * Math.PI) / 180;
-const P = (r: number, a: number) => [C.x + r * Math.cos(rad(a)), C.y - r * Math.sin(rad(a))] as const; // a from +x, anticlockwise
-const pt = (p: readonly [number, number]) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
-const h1 = 270 - TH / 2, h2 = 270 + TH / 2; // the horns, in degrees
-const saddle = `M${pt(P(R + 2, h1))} A${R + 2} ${R + 2} 0 0 0 ${pt(P(R + 2, h2))} L${pt(P(R + 2, h2))} L${C.x + 70},${C.y + 96} L${C.x - 70},${C.y + 96} Z`;
-const D = 30 + (5 * TH) / 12; // Zick's half-angle of the effective arc, from the top (80° for 120°)
-const arc = `M${pt(P(R, 90 + D))} A${R} ${R} 0 0 1 ${pt(P(R, 90 - D))}`;
-const thetaArc = `M${pt(P(R - 16, h1))} A${R - 16} ${R - 16} 0 0 0 ${pt(P(R - 16, h2))}`;
-// the lift
-const hook = [336, 54] as const, lugA = [286, 196] as const, lugB = [386, 196] as const;
-const beta = (Math.atan2(lugA[1] - hook[1], hook[0] - lugA[0]) * 180) / Math.PI;
+/** A point at the radius r and the angle a from the top (positive to the right). */
+const P = (r: number, a: number): Pt => [CX + r * Math.sin(a), CY - r * Math.cos(a)];
+const arc = (r: number, a: number, b: number) => span(a, b, 60).map((t) => P(r, t));
+const beta = Math.PI - rad(TH) / 2; // the horn, from the top
+const delta = Math.PI - rad(30 + (5 * TH) / 12); // the end of the effective arc, from the top (80° from the bottom)
+
+// The ring bending above the cradle, as a part of Q·R: an arch that is fixed at the horns and loaded by the shear of the
+// wall, q = Q sin φ/(πR). M = a + b cos φ + φ sin φ/(2π), with no rotation and no movement at the horns. At the horn
+// this gives Zick's K6 (0.0528 for 120°).
+const n = 400, h = beta / n, I = [0, 0, 0, 0, 0];
+for (let i = 0; i < n; i++) {
+  const p = (i + 0.5) * h, c = Math.cos(p), g = (p * Math.sin(p)) / (2 * Math.PI);
+  [1, c, c * c, g, g * c].forEach((v, k) => (I[k] += v * h));
+}
+const det = I[0] * I[2] - I[1] * I[1], ma = (I[4] * I[1] - I[3] * I[2]) / det, mb = (I[3] * I[1] - I[4] * I[0]) / det;
+const M = (p: number) => ma + mb * Math.cos(p) + (p * Math.sin(p)) / (2 * Math.PI);
+const amp = 46 / Math.abs(M(beta)), rM = R - 9;
+const bend = line([...span(-beta, beta, 160).map((p) => P(rM - amp * Math.abs(M(p)), p)), ...arc(rM, beta, -beta)]);
+// the deformed shape: the rotation is the integral of the bending from the horn, and the movement follows from it
+const shape: Pt[] = [];
+{
+  let turn = 0, dx = 0, dy = 0;
+  for (let i = n; i >= 0; i--) {
+    const p = i * h, [x, y] = P(R + 1, p);
+    shape.push([x + dx, y + dy]);
+    turn += 24 * M(p) * h;
+    dx += -turn * (R * Math.sin(p) * h);
+    dy += turn * (R * Math.cos(p) * h);
+  }
+}
+const drift = shape[shape.length - 1][0] - CX; // zero by symmetry, but for the steps of the integration
+const flat = line([...shape.filter((_, i) => i % 8 === 0).map(([x, y], i, a): Pt => [x - (drift * i) / (a.length - 1), y])], false);
+const saddle = (() => {
+  const top = arc(R + 13, Math.PI - rad(TH) / 2, Math.PI + rad(TH) / 2), x = R + 4;
+  return line([...top, [CX - x, 352], [CX - x - 14, 352], [CX - x - 14, 364], [CX + x + 14, 364], [CX + x + 14, 352], [CX + x, 352]]);
+})();
+const pad = line([...arc(R + 5, beta - 0.03, 2 * Math.PI - beta + 0.03), ...arc(R + 13, 2 * Math.PI - beta + 0.03, beta - 0.03)]);
+
+// the worked example: 137.8 kg on two cradles 240 mm from the ends, at 3 g; D6AC case, 1.377 mm wall, cradles 50 mm wide
+const beam = beamOnSupports({ mass: 137.8, L: 1150, A: 240, n: 3 });
+const at = (theta: number) => cradleStresses(beam, { R: 150.69, t: 1.377, theta, b: 50, E: 205000, nu: 0.3 }, 1150, 240);
+const s120 = at(120), s150 = at(150);
+const X = (v: number) => 500 + 3.3 * v; // 0 to 100 MPa
+const bars = [
+  { y: 74, name: 'Beam bending, midspan', parts: [[s120.mid, 'var(--rd-blue)']], total: s120.mid },
+  { y: 142, name: 'At the horn, 120° of contact', parts: [[s120.direct, 'var(--rd-steel)'], [s120.ring, 'var(--rd-accent)']], total: s120.horn },
+  { y: 224, name: 'At the horn, 150° of contact', parts: [[s150.direct, 'var(--rd-steel)'], [s150.ring, 'var(--rd-accent)']], total: s150.horn },
+] as { y: number; name: string; parts: [number, string][]; total: number }[];
+const yA = 264;
+const lead = (a: Pt, b: Pt) => ({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] });
 ---
 
 <figure class="viz cdl">
-  <p class="viz-title">At the cradle, and in a lift</p>
-  <svg viewBox="0 0 440 264" role="img" aria-labelledby="cdl-desc" style="max-width: 640px; margin: 0 auto;">
+  <p class="viz-title">A thin case on a cradle</p>
+  <svg viewBox="0 0 860 376" role="img" aria-labelledby="cdl-desc">
     <desc id="cdl-desc">
-      Left: a section through a thin motor case resting on a cradle that touches it over an angle theta at the bottom.
-      The ends of the contact are the horns. There the ring bending in the case is highest, and the shear in the wall
-      gathers near them. Dashed, exaggerated: the case flattens on the cradle and bulges at the sides. At the top, an arc
-      marks the part of the section that still carries the beam bending over the cradle. Right: a motor lifted at two
-      lugs by two slings from one hook, at an angle beta to the horizontal. Each leg carries the lug load divided by the
-      sine of beta, and the slings push the two lugs together with the lug load divided by the tangent of beta.
+      Left: a section through a thin motor case on a padded cradle that touches it over 120° at the bottom. The ends of
+      the contact are the horns. Inside the shell, a band shows the size of the ring bending: it is highest at the two
+      horns. A dashed line, exaggerated, shows that the top flattens and the sides bulge. The lower part of the shell, up
+      to 80° from the bottom on each side, carries the beam bending over the cradle. The top does not. Right: bars of the
+      stress in the 300 mm case at 3 g. The beam bending at midspan gives 1 MPa. At the horn, 120° of contact gives
+      94 MPa and 150° gives 58 MPa, and almost all of it is ring bending.
     </desc>
-    <defs>
-      <marker id="cdl-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={hot}></path></marker>
-      <marker id="cdl-b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={ink}></path></marker>
-    </defs>
-    <!-- section at the cradle -->
-    <path d={saddle} fill={steel} fill-opacity="0.35" stroke={muted}></path>
-    <ellipse cx={C.x} cy={C.y + 3} rx={R + 7} ry={R - 6} fill="none" stroke={muted} stroke-dasharray="4 3"></ellipse>
-    <circle cx={C.x} cy={C.y} r={R} fill="var(--rd-propellant)" fill-opacity="0.18" stroke={ink} stroke-width="3"></circle>
-    <path d={arc} fill="none" stroke={blue} stroke-width="5" stroke-opacity="0.8"></path>
-    <path d={thetaArc} fill="none" stroke={hot} stroke-width="1.4"></path>
-    <text x={C.x} y={C.y + R - 22} text-anchor="middle" font-size="13" fill={hot}>θ</text>
-    {[h1, h2].map((a) => <circle cx={P(R, a)[0]} cy={P(R, a)[1]} r="4.5" fill={hot}></circle>)}
-    {[h1 + 14, h2 - 14].map((a, k) => (
-      <line x1={P(R + 10, a + (k ? 10 : -10))[0]} y1={P(R + 10, a + (k ? 10 : -10))[1]} x2={P(R + 10, a)[0]} y2={P(R + 10, a)[1]} stroke={hot} stroke-width="1.8" marker-end="url(#cdl-a)"></line>
+    <DrawDefs id="cdl" />
+
+    <!-- the cradle and its pad -->
+    <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={saddle} fill="var(--rd-steel)" fill-opacity="0.7"></path>
+      <path d={saddle} fill="url(#cdl-cut)" stroke="none"></path>
+      <path d={pad} fill="var(--rd-insul)"></path>
+    </g>
+    <!-- the deformed shape, the shell, and the ring bending -->
+    <circle cx={CX} cy={CY} r={R} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="9.6"></circle>
+    <circle cx={CX} cy={CY} r={R} fill="none" stroke="var(--rd-steel)" stroke-width="8"></circle>
+    <path d={line(arc(R, delta, 2 * Math.PI - delta), false)} fill="none" stroke="var(--rd-blue)" stroke-width="8"></path>
+    <path d={bend} fill="var(--rd-accent)" fill-opacity="0.45" stroke="var(--rd-accent)" stroke-width="1.2" stroke-linejoin="round"></path>
+    <g fill="none" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray="5 4" stroke-opacity="0.95">
+      <path d={flat}></path>
+      <path d={flat} transform={`matrix(-1 0 0 1 ${2 * CX} 0)`}></path>
+    </g>
+    {[beta, -beta].map((a) => <circle cx={P(R, a)[0]} cy={P(R, a)[1]} r="5" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1.2"></circle>)}
+
+    <!-- the contact angle -->
+    <g stroke="var(--rd-ink)" stroke-opacity="0.8" fill="none">
+      {[beta, -beta].map((a) => <line x1={P(6, a)[0]} y1={P(6, a)[1]} x2={P(60, a)[0]} y2={P(60, a)[1]} stroke-width="0.9"></line>)}
+      <path d={line(arc(48, beta, 2 * Math.PI - beta), false)} marker-start="url(#cdl-ink)" marker-end="url(#cdl-ink)"></path>
+    </g>
+    <text x={CX} y={CY + 68} text-anchor="middle" font-size="13" fill="var(--rd-ink)">contact 120°</text>
+    <text x={CX} y={CY - 32} text-anchor="middle" font-size="13" fill="var(--rd-accent)">ring bending:</text>
+    <text x={CX} y={CY - 15} text-anchor="middle" font-size="13" fill="var(--rd-accent)">highest at the horns</text>
+
+    <!-- names -->
+    <text x="14" y="26" font-size="13.5" font-weight="600" fill="var(--rd-ink)">The top flattens: it carries no beam bending</text>
+    <line {...lead([120, 33], P(R, -0.5))} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+    <circle cx={P(R, -0.5)[0]} cy={P(R, -0.5)[1]} r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+    <text x="352" y="248" font-size="13.5" font-weight="600" fill="var(--rd-blue)" class="halo">This arc carries</text>
+    <text x="352" y="265" font-size="13.5" font-weight="600" fill="var(--rd-blue)" class="halo">the beam bending</text>
+    <line {...lead([350, 238], P(R, 1.92))} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+    <circle cx={P(R, 1.92)[0]} cy={P(R, 1.92)[1]} r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+    <text x="14" y="254" font-size="13.5" font-weight="600" fill="var(--rd-accent)">Horn</text>
+    <line {...lead([52, 249], [P(R, -beta)[0] - 6, P(R, -beta)[1]])} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+    <text x="14" y="310" font-size="13" fill="var(--rd-ink)">rubber</text><text x="14" y="326" font-size="13" fill="var(--rd-ink)">pad</text>
+    <line {...lead([64, 306], P(R + 9, Math.PI + 0.72))} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+    <circle cx={P(R + 9, Math.PI + 0.72)[0]} cy={P(R + 9, Math.PI + 0.72)[1]} r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+
+    <!-- the stresses -->
+    <text x="500" y="26" font-size="14" font-weight="600" fill="var(--rd-ink)">Stress in the 300 mm case at 3 g</text>
+    {[0, 25, 50, 75, 100].map((v) => (
+      <Fragment>
+        <line x1={X(v)} x2={X(v)} y1="50" y2={yA} stroke="var(--rd-line)" stroke-dasharray={v ? '2 4' : undefined}></line>
+        <text x={X(v)} y={yA + 18} text-anchor="middle" font-size="12" fill="var(--rd-muted)">{v}</text>
+      </Fragment>
     ))}
-    <text x="6" y="16" font-size="11" fill={blue}>top arc: carries the</text>
-    <text x="6" y="30" font-size="11" fill={blue}>bending over the cradle</text>
-    <line x1="16" y1="232" x2={P(R, h1)[0] - 3} y2={P(R, h1)[1] + 3} stroke={muted}></line>
-    <text x="6" y="244" font-size="11" fill={hot}>horn: the ring bending</text>
-    <text x="6" y="258" font-size="11" fill={hot}>and the shear peak here</text>
-    <!-- the lift -->
-    <rect x="246" y="186" width="180" height="22" rx="11" fill={steel} fill-opacity="0.45" stroke={muted}></rect>
-    <line x1={hook[0]} y1={hook[1] - 26} x2={hook[0]} y2={hook[1]} stroke={ink} stroke-width="2"></line>
-    <circle cx={hook[0]} cy={hook[1]} r="4" fill={ink}></circle>
-    <line x1={hook[0]} y1={hook[1]} x2={lugA[0]} y2={lugA[1]} stroke={ink} stroke-width="1.6"></line>
-    <line x1={hook[0]} y1={hook[1]} x2={lugB[0]} y2={lugB[1]} stroke={ink} stroke-width="1.6"></line>
-    {[lugA, lugB].map((l) => <circle cx={l[0]} cy={l[1] - 10} r="4" fill="var(--rd-panel)" stroke={ink} stroke-width="1.5"></circle>)}
-    <path d={`M${lugB[0] - 28},${lugB[1] - 10} A28 28 0 0 1 ${(lugB[0] - 28 * Math.cos(rad(beta))).toFixed(1)},${(lugB[1] - 10 - 28 * Math.sin(rad(beta))).toFixed(1)}`} fill="none" stroke={muted}></path>
-    <text x={lugB[0] - 42} y={lugB[1] - 18} font-size="12" fill={ink}>β</text>
-    <line x1={lugA[0] + 4} y1={lugA[1] + 24} x2={lugA[0] + 34} y2={lugA[1] + 24} stroke={hot} stroke-width="2" marker-end="url(#cdl-a)"></line>
-    <line x1={lugB[0] - 4} y1={lugB[1] + 24} x2={lugB[0] - 34} y2={lugB[1] + 24} stroke={hot} stroke-width="2" marker-end="url(#cdl-a)"></line>
-    <text x="336" y="236" text-anchor="middle" font-size="11" fill={hot}>push Q/tan β</text>
-    <line x1={(hook[0] + lugA[0]) / 2 - 18} y1={(hook[1] + lugA[1]) / 2 + 6} x2={(hook[0] + lugA[0]) / 2 + 4} y2={(hook[1] + lugA[1]) / 2 - 56} stroke={ink} stroke-width="1.8" marker-end="url(#cdl-b)"></line>
-    <text x="252" y="106" font-size="11" fill={ink}>T = Q/sin β</text>
-    <text x="436" y="16" text-anchor="end" font-size="11" fill={muted}>a spreader beam</text>
-    <text x="436" y="30" text-anchor="end" font-size="11" fill={muted}>makes the legs vertical:</text>
-    <text x="436" y="44" text-anchor="end" font-size="11" fill={muted}>no push</text>
+    <text x="665" y={yA + 38} text-anchor="middle" font-size="13" fill="var(--rd-ink)">stress, MPa</text>
+    {bars.map((b) => {
+      let x = 0;
+      return (
+        <g>
+          <text x="506" y={b.y - 6} font-size="13" fill="var(--rd-ink)" class="halo">{b.name}</text>
+          {b.parts.map(([v, c]) => { const x0 = x; x += v; return <rect x={X(x0)} y={b.y} width={3.3 * v} height="24" fill={c} stroke="var(--rd-panel)" stroke-width="0.8"></rect>; })}
+          {b.total < 10
+            ? <text x={X(b.total) + 7} y={b.y + 17} font-size="13.5" font-weight="600" fill="var(--rd-ink)">{b.total.toFixed(1)}</text>
+            : <text x={X(b.total) - 7} y={b.y + 17} text-anchor="end" font-size="13.5" font-weight="600" fill="var(--rd-panel)">{b.total.toFixed(0)}</text>}
+        </g>
+      );
+    })}
+    <text x={X(s120.direct) + 10} y="159" font-size="13" fill="var(--rd-panel)" font-weight="600">ring bending, grows as 1/t²</text>
+    <line x1={X(s120.direct / 2)} x2={X(s120.direct / 2)} y1="167" y2="178" stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+    <text x={X(s120.direct / 2) - 3} y="190" font-size="12.5" fill="var(--rd-ink)" class="halo">direct load</text>
+    <text x="500" y="332" font-size="13" fill="var(--rd-ink)">Over the cradle, that arc gives only {(100 * zickK1(rad(120))).toFixed(1)}%</text>
+    <text x="500" y="349" font-size="13" fill="var(--rd-ink)">of the section modulus at 120°.</text>
   </svg>
   <figcaption>
-    Left: a thin case on a cradle. The direct load is small; the ring bending at the horns, the ends of the contact, is
-    large, and the wall shear gathers there too. Only the top of the section, Zick's effective arc, still carries the
-    beam bending over the cradle. Right: slings at an angle β carry more than the weight, and they push the lift points
-    together. Schematic; the flattening of the case is exaggerated.
+    The direct load is small. The ring bending at the horns, the ends of the contact, is large, and the wall shear
+    gathers there too. Only the lower part of the section, Zick's effective arc, still carries the beam bending over the
+    cradle. A larger contact angle cuts the ring bending. Values: the worked example, as an empty shell. The flattening
+    of the case is exaggerated.
   </figcaption>
 </figure>

@@ -1,7 +1,10 @@
 ---
-// Where the tightening torque goes: the same 60 N·m on an M10, lightly oiled and dry. The friction values are the
-// presets of the calculator (FRICTION in src/lib/bolts.ts), so the figure, the calculator and the page agree.
+// Where the tightening torque goes: the three places on the bolt that take it, and their shares for the same 60 N·m on
+// an M10, lightly oiled and dry. The friction values are the presets of the calculator (FRICTION in src/lib/bolts.ts),
+// so the figure, the calculator and the page agree.
+import DrawDefs from './DrawDefs.astro';
 import { FRICTION, THREADS, torquePreload } from '../lib/bolts';
+import { hexBolt, path, span, type Pt } from '../lib/draw';
 
 const M10 = THREADS.find((t) => t.name === 'M10')!;
 const mu = (key: string) => FRICTION.find((f) => f.key === key)!.mu;
@@ -15,51 +18,99 @@ const less = Math.round(100 * (1 - dry.F / lub.F));
 const kN = (F: number) => (F / 1000).toFixed(1);
 const pc = (v: number) => Math.round(v * 100);
 const parts = [
-  { k: 'pitch', name: 'bolt stretch', color: 'var(--rd-accent)', lx: 4 },
-  { k: 'thread', name: 'thread friction', color: 'var(--rd-blue)', lx: 118 },
-  { k: 'head', name: 'head friction', color: 'var(--rd-muted)', lx: 254 },
+  { k: 'head', name: ['friction under', 'the head'], color: 'var(--rd-ink)' },
+  { k: 'pitch', name: ['stretches', 'the bolt'], color: 'var(--rd-accent)' },
+  { k: 'thread', name: ['friction in', 'the thread'], color: 'var(--rd-blue)' },
 ] as const;
-const X0 = 4, BW = 392, H = 84;
-const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+// the joint: an M10 at 6.4 units for 1 mm, two plates, a nut in section
+const CX = 160, D = 64, YH = 104, GRIP = 124, YN = YH + GRIP, NUT = 0.8 * D, HOLE = 0.55 * D, PW = 138;
+const TH = NUT + 58, b = hexBolt(CX, YH, D, GRIP + NUT + 14, TH, YN);
+const plate = (s: 1 | -1, y: number) => path([[CX + s * HOLE, y], [CX + s * PW, y], [CX + s * PW, y + GRIP / 2], [CX + s * HOLE, y + GRIP / 2]]);
+// the nut presses on the thread flanks that face the head
+const p = TH / Math.round(TH / (D / 6)), h = 0.61 * p, yT = YN + NUT + 14 - TH; // a crest is at yT + (k + 0.5) p
+const crests = span(0, 20, 20).map((k) => yT + (k + 0.5) * p).filter((y) => y - p / 2 > YN - 1 && y < YN + NUT);
+const flank = (s: 1 | -1) => crests.map((y) => path([[CX + s * (D / 2 - h), y - p / 2], [CX + s * D / 2, y]], false)).join(' ');
+const zones: { k: string; to: Pt; y: number }[] = [
+  { k: 'head', to: [CX + 0.68 * D, YH - 1], y: 80 },
+  { k: 'pitch', to: [CX + 0.28 * D, YH + 52], y: 172 },
+  { k: 'thread', to: [CX + D / 2 - 1, crests[2] - p / 4], y: 264 },
+];
+const LX = 342, X0 = 530, BW = 322, BH = 40;
 ---
 
 <figure class="viz">
-  <p class="viz-title">Where the torque goes: 60 N·m on an M10</p>
-  <svg viewBox={`0 0 400 ${cases.length * H + 40}`} role="img" aria-labelledby="ts-desc" style="max-width: 460px; margin: 0 auto;">
+  <p class="viz-title">Where the torque goes: 60 <span class="nc">N·m</span> on an M10</p>
+  <svg viewBox="0 0 860 306" role="img" aria-labelledby="ts-desc">
     <desc id="ts-desc">
-      Two bars dividing the same 60 newton-metre tightening torque on an M10 bolt. Lubricated,
-      with friction {mu('oiled')}, about {pc(lub.split.pitch)} percent stretches the bolt, {pc(lub.split.thread)} percent
-      is thread friction and {pc(lub.split.head)} percent friction under the head, giving {kN(lub.F)} kilonewtons of
-      preload. Dry, with friction {mu('dry')}, only about {pc(dry.split.pitch)} percent stretches the bolt,
-      giving {kN(dry.F)} kilonewtons.
+      Section of an M10 bolt and nut that clamp two plates, with three marked places that take the 60 N·m tightening
+      torque. They are the face under the head, the stretched shank, and the thread flanks in the nut. Lubricated, with
+      friction {mu('oiled')}, about {pc(lub.split.head)}% goes to friction under the head, {pc(lub.split.thread)}% to
+      friction in the thread, and {pc(lub.split.pitch)}% stretches the bolt. The preload is {kN(lub.F)} kN. Two bars
+      compare this with dry steel, with friction {mu('dry')}. Then only about {pc(dry.split.pitch)}% stretches the bolt, and
+      the preload is {kN(dry.F)} kN.
     </desc>
-    {cases.map((c, i) => {
-      const y = i * H;
-      let x = X0;
+    <DrawDefs id="tsp" />
+    <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      {[YH, YH + GRIP / 2].map((y, i) => ([1, -1] as const).map((s) => (
+        <g>
+          <path d={plate(s, y)} fill="var(--rd-steel)" fill-opacity={i ? 0.3 : 0.42}></path>
+          <path d={plate(s, y)} fill={`url(#tsp-cut${i ? '2' : ''})`} stroke="none"></path>
+        </g>
+      )))}
+      <path d={`M${CX - HOLE},${YH + GRIP / 2} H${CX + HOLE}`} stroke-opacity="0.3"></path>
+      <path d={b.nut} fill="var(--rd-steel)" fill-opacity="0.55"></path>
+      <path d={b.nut} fill="url(#tsp-cut)" stroke="none"></path>
+      <path d={b.shank} fill="var(--rd-steel)"></path>
+      <path d={b.thread} fill="var(--rd-steel)"></path>
+      <path d={path([[CX - D / 2, YH], [CX + D / 2, YH], [CX + D / 2, yT], [CX - D / 2, yT]])} fill="var(--rd-accent)" fill-opacity="0.55"></path>
+      <path d={path([[CX - D / 2 + h, yT], [CX + D / 2 - h, yT], [CX + D / 2 - h, YN], [CX - D / 2 + h, YN]])} fill="var(--rd-accent)" fill-opacity="0.55" stroke="none"></path>
+      <path d={b.head} fill="var(--rd-steel)"></path>
+      <path d={b.headEdges} fill="none"></path>
+    </g>
+    {/* the three places */}
+    {([1, -1] as const).map((s) => <line x1={CX + s * HOLE} x2={CX + s * 0.85 * D} y1={YH} y2={YH} stroke="var(--rd-ink)" stroke-width="6"></line>)}
+    <path d={`${flank(1)} ${flank(-1)}`} fill="none" stroke="var(--rd-blue)" stroke-width="4" stroke-linecap="round"></path>
+    <line x1={CX} x2={CX} y1={YH + 14} y2={YN - 8} stroke="var(--rd-ink)" stroke-width="2.4" marker-start="url(#tsp-ink)" marker-end="url(#tsp-ink)"></line>
+    {/* the wrench torque: round the axis, seen from the side */}
+    <path d={`M${CX + 38},36 A48,13 0 1 1 ${CX - 42},38`} fill="none" stroke="var(--rd-ink)" stroke-width="2.6" marker-end="url(#tsp-ink)"></path>
+    <text x={CX} y="20" text-anchor="middle" font-size="15" font-weight="600" fill="var(--rd-ink)">60 N·m</text>
+    {/* the shares, next to their places */}
+    {zones.map((z) => {
+      const q = parts.find((v) => v.k === z.k)!;
       return (
         <g>
-          <text x={X0} y={y + 16} font-size="14" font-weight="600" fill="var(--rd-ink)">{c.label}<tspan dx="8" font-weight="400" fill="var(--rd-muted)">→ preload {(c.r.F / 1000).toFixed(1)} kN</tspan></text>
-          {parts.map((p) => {
-            const w = c.r.split[p.k] * BW, x0 = x; x += w;
-            return (
-              <g>
-                <rect x={x0} y={y + 26} width={w - 1} height="34" fill={p.color} fill-opacity={p.k === 'pitch' ? 0.95 : 0.55} rx="2"></rect>
-                {w > 34 && <text x={x0 + w / 2} y={y + 48} text-anchor="middle" font-size="14" font-weight="600" fill={p.k === 'pitch' ? '#05080f' : 'var(--rd-ink)'}>{pct(c.r.split[p.k])}</text>}
-              </g>
-            );
-          })}
+          <path d={`M${LX - 8},${z.y} L${z.to[0]},${z.to[1]}`} stroke="var(--rd-ink)" stroke-opacity="0.8" stroke-width="1"></path>
+          <circle cx={z.to[0]} cy={z.to[1]} r="3" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+          <text x={LX} y={z.y + 8} font-size="24" font-weight="600" fill={q.color}>{pc(lub.split[q.k])}%</text>
+          <text x={LX + 54} y={z.y - 2} font-size="13" fill="var(--rd-ink)">{q.name[0]}</text>
+          <text x={LX + 54} y={z.y + 14} font-size="13" fill="var(--rd-ink)">{q.name[1]}</text>
         </g>
       );
     })}
-    {parts.map((p) => (
-      <g>
-        <rect x={p.lx} y={cases.length * H + 14} width="12" height="12" fill={p.color} fill-opacity={p.k === 'pitch' ? 0.95 : 0.55} rx="2"></rect>
-        <text x={p.lx + 17} y={cases.length * H + 25} font-size="12" fill="var(--rd-ink)">{p.name}</text>
-      </g>
-    ))}
+    {/* the same torque, lubricated and dry */}
+    {cases.map((c, i) => {
+      const y = 98 + i * 112;
+      let x = X0;
+      return (
+        <g>
+          <text x={X0} y={y - 11} font-size="14" font-weight="600" fill="var(--rd-ink)">{c.label}</text>
+          {(['head', 'thread', 'pitch'] as const).map((k) => {
+            const q = parts.find((v) => v.k === k)!, w = c.r.split[k] * BW, x0 = x; x += w;
+            return (
+              <g>
+                <rect x={x0} y={y} width={w - 2} height={BH} fill={q.color} fill-opacity={k === 'head' ? 0.8 : 1} rx="2"></rect>
+                <text x={x0 + w / 2 - 1} y={y + 26} text-anchor="middle" font-size="15" font-weight="600" fill="var(--rd-panel)">{pc(c.r.split[k])}%</text>
+              </g>
+            );
+          })}
+          <text x={X0 + BW - 2} y={y + BH + 20} text-anchor="end" font-size="14" font-weight="600" fill="var(--rd-accent)">preload {kN(c.r.F)} kN</text>
+        </g>
+      );
+    })}
   </svg>
   <figcaption>
-    Most of the torque only overcomes friction. The same wrench setting gives {less}% less preload on a dry thread than
-    on a lubricated one, which is why torque is a poor measure of preload, and why the lubricant belongs on the drawing.
+    Most of the torque only overcomes friction. The same wrench setting gives {less}% less preload on a dry bolt than
+    on a lubricated one. Thus torque is a poor measure of preload, and the lubricant belongs on the drawing.
   </figcaption>
 </figure>

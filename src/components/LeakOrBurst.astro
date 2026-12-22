@@ -32,9 +32,10 @@ const steps = [
 ---
 
 <Explainer name="lbb" title="Animation · leak before break, or burst" steps={steps}>
-  <svg viewBox="0 0 860 280" role="img" aria-labelledby="lb-desc">
+  <svg viewBox="0 -28 860 304" role="img" aria-labelledby="lb-desc">
     <desc id="lb-desc">
-      Two views of the crack face in a pressurised wall, with the inner surface at the bottom. Left, a tough material:
+      Two views of the crack face in a pressurised wall, with the inner surface at the bottom. A small
+      cylinder shows where the axial crack is in the case. Left, a tough material:
       the fatigue crack has grown through the wall with beach marks, the gas leaks out, and the through crack is shorter
       than the critical length. Right, a low-toughness material: the crack got to its critical size below the surface and
       a fast fracture ran along the wall, so the case burst.
@@ -51,18 +52,32 @@ const steps = [
       </marker>
     </defs>
 
+    <text data-k="stat" x="20" y="-8" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <!-- where the plane of the crack is in the case -->
+    <g data-k="loc" {...attrs(S.loc)}>
+      {[0, 420].map((ox) => (
+        <g>
+          <path d={`M${ox + 60},52 H${ox + 146} A9,20 0 0 1 ${ox + 146},92 H${ox + 60} A9,20 0 0 1 ${ox + 60},52 Z`} fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8"></path>
+          <ellipse cx={ox + 146} cy="72" rx="9" ry="20" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8"></ellipse>
+          <ellipse cx={ox + 146} cy="72" rx="7" ry="17" fill="none" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8"></ellipse>
+          <line x1={ox + 80} x2={ox + 116} y1="66" y2="66" stroke="var(--rd-accent)" stroke-width="2.6"></line>
+          <text x={ox + 168} y="69" font-size="13" fill="var(--rd-ink)">the crack lies along the case;</text>
+          <text x={ox + 168} y="86" font-size="13" fill="var(--rd-ink)">below: its plane in the wall</text>
+        </g>
+      ))}
+    </g>
     <line x1="435" y1="24" x2="435" y2="272" stroke="var(--rd-line)"></line>
     {panels.map((pn) => (
       <g>
-        <text x={50 + pn.ox} y="40" font-size="14" fill="var(--rd-muted)" letter-spacing="1">{pn.title}</text>
-        <text data-k={pn.n} x={400 + pn.ox} y="40" font-size="13" text-anchor="end" fill="var(--rd-muted)">{S[pn.n].text}</text>
+        <text x={50 + pn.ox} y="34" font-size="14" font-weight="600" fill="var(--rd-ink)">{pn.title}</text>
+        <text data-k={pn.n} x={400 + pn.ox} y="34" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S[pn.n].text}</text>
         <rect x={50 + pn.ox} y="120" width="350" height="100" fill="var(--rd-steel)" fill-opacity="0.2" stroke="var(--rd-steel)" stroke-width="1.5"></rect>
-        <text x={54 + pn.ox} y="113" font-size="12.5" fill="var(--rd-muted)">outside surface</text>
-        <text x={54 + pn.ox} y="237" font-size="12.5" fill="var(--rd-muted)">inside surface (gas pressure)</text>
+        <text x={54 + pn.ox} y="113" font-size="13" fill="var(--rd-ink)">outside surface</text>
+        <text x={54 + pn.ox} y="237" font-size="13" fill="var(--rd-ink)">inside surface (gas pressure)</text>
         <line x1={36 + pn.ox} y1="122" x2={36 + pn.ox} y2="218" stroke="var(--rd-muted)" marker-start="url(#lb-ah)" marker-end="url(#lb-ah)"></line>
         <text x={28 + pn.ox} y="174" font-size="14" text-anchor="end" fill="var(--rd-muted)">t</text>
         <rect x={50 + pn.ox} y="254" width="120" height="10" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
-        <text x={178 + pn.ox} y="263" font-size="12.5" fill="var(--rd-muted)">pressure</text>
+        <text x={178 + pn.ox} y="263" font-size="13" fill="var(--rd-ink)">pressure</text>
       </g>
     ))}
     <rect data-k="presA" x="50" y="254" height="10" fill="var(--rd-blue)" {...attrs(S.presA)}></rect>
@@ -75,13 +90,13 @@ const steps = [
     </g>
     {LBB.puffs.map((f, i) => <circle data-k={`puff${i}`} cx={cxA + f.dx} r={f.r} fill="var(--rd-blue)" {...attrs(S[`puff${i}`])}></circle>)}
     <g data-k="bracket" {...attrs(S.bracket)} stroke="var(--rd-muted)">
-      <line x1={cxA - critLen} y1="97" x2={cxA + critLen} y2="97" stroke-dasharray="5 4"></line>
-      <line x1={cxA - critLen} y1="91" x2={cxA - critLen} y2="103"></line>
-      <line x1={cxA + critLen} y1="91" x2={cxA + critLen} y2="103"></line>
-      <text x={cxA - critLen} y="86" font-size="13" fill="var(--rd-muted)" stroke="none">critical length</text>
+      <line x1={cxA - critLen} y1="93" x2={cxA + critLen} y2="93" stroke-dasharray="5 4"></line>
+      <line x1={cxA - critLen} y1="87" x2={cxA - critLen} y2="99"></line>
+      <line x1={cxA + critLen} y1="87" x2={cxA + critLen} y2="99"></line>
+      <text x={cxA - critLen} y="82" font-size="13" fill="var(--rd-ink)" stroke="none">critical length</text>
     </g>
     <g data-k="leak" {...attrs(S.leak)}>
-      <text x={cxA + 28} y="80" font-size="13" fill="var(--rd-blue)">gas leaks out</text>
+      <text x={cxA + 28} y="80" font-size="13" fill="var(--rd-ink)">gas leaks out</text>
       <text x="400" y="263" font-size="14" font-weight="600" text-anchor="end" fill="var(--rd-ok)">LEAK BEFORE BREAK</text>
     </g>
 
@@ -96,7 +111,7 @@ const steps = [
       <text x={cxB} y={220 - crit.a - 7} font-size="13" text-anchor="middle" fill="var(--rd-warn)" class="halo">critical size</text>
     </g>
     <g data-k="burst" {...attrs(S.burst)}>
-      <text x={cxB} y="176" font-size="14" font-weight="600" text-anchor="middle" fill="var(--rd-ink)" class="halo">fast fracture along the wall</text>
+      <text x={cxB} y="148" font-size="14" font-weight="600" text-anchor="middle" fill="var(--rd-ink)" class="halo">fast fracture along the wall</text>
       <text x="820" y="263" font-size="14" font-weight="600" text-anchor="end" fill="var(--rd-accent)">BURST</text>
     </g>
 

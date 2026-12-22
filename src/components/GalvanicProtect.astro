@@ -1,49 +1,118 @@
 ---
-// How to break the cell at a fastener and at a bonded composite skirt.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)', ok = 'var(--rd-ok)';
-const tag = (n: number, x: number, y: number) => ({ n, x, y });
-const tags = [tag(1, 62, 86), tag(2, 128, 50), tag(3, 300, 103), tag(4, 206, 96)];
-const legend = ['1 sealant on the shank and under the head', '2 isolating washer (non-conductive)', '3 glass barrier ply between CFRP and steel', '4 sealant fillet over the edge of the bond'];
+// How to break the cell at a fastener (isolating sleeve and washers, sealant) and at a bonded composite skirt (a glass
+// barrier ply past the edge, a sealant fillet).
+import DrawDefs from './DrawDefs.astro';
+import { bezier, hexBolt, path, span, type Pt } from '../lib/draw';
+
+const ink = 'var(--rd-ink)', ok = 'var(--rd-ok)', warn = 'var(--rd-warn)';
+const STEEL = 'var(--rd-steel)', ALU = 'color-mix(in srgb, var(--rd-steel) 42%, var(--rd-panel))';
+
+// the bolt: axis CX, diameter D, a sleeve of wall SL, a film of sealant SE between the sleeve and the hole
+const CX = 214, D = 46, CL = 2, SL = 8, SE = 3.5, WH = 0.16 * D, ISO = 9, TH = 52, FAY = 4;
+const y0 = 104, yIso = y0 + WH, yA = yIso + ISO, yF = yA + TH, yS = yF + FAY, yB = yS + TH, yI2 = yB + ISO, yN = yI2 + WH;
+const rb = D / 2 + CL, rs = rb + SL, rh = rs + SE, rw = 1.05 * D, rf = rw + 7;
+const L = yN + 0.8 * D + 17 - y0, bolt = hexBolt(CX, y0, D, L, yN + 0.8 * D + 17 - yS - 14, yN);
+const xl = 28, xe = 58, xr = 392;
+const both = (f: (s: number) => Pt[]) => [1, -1].map((s) => path(f(s)));
+const box = (a: number, b: number, c: number, d: number): Pt[] => [[a, c], [b, c], [b, d], [a, d]];
+/** The edge of a part at a break in the drawing: a smooth wave, the same for all parts at that x. */
+const wave = (x: number, y0: number, y1: number): Pt[] => span(y0, y1, 14).map((y) => [x + 3.2 * Math.sin(y / 11), y]);
+const broken = (a: number, b: number, c: number, d: number): Pt[] => [[a, c], ...wave(b, c, d), [a, d]];
+// a bead of sealant in the corner of a washer edge at x and a plate face at y: h high, w wide, dir 1 is upward
+const bead = (x: number, y: number, s: number, dir: 1 | -1, h: number, w: number) =>
+  path([[x, y], [x, y - dir * h], ...bezier([[x, y - dir * h], [x + s * w * 0.18, y - dir * h * 0.42], [x + s * w * 0.42, y - dir * h * 0.16], [x + s * w, y]], 16)]);
+
+// the bonded skirt: the case wall, the adhesive, the glass ply and eight stepped plies of CFRP
+const X1 = 852, XC = 604, yW = 252, AD = 6, GL = 10, PLY = 11, STEP = 8, N = 8, yG = yW - AD, yP = yG - GL;
+const plies = Array.from({ length: N }, (_, i) => ({ x: XC + i * STEP, y: yP - (i + 1) * PLY }));
+const top = plies[N - 1], xg = XC - 26, xs = xg - 40;
+const stairs: Pt[] = plies.flatMap((p) => [[p.x, p.y + PLY], [p.x, p.y]] as Pt[]);
+const WALL = path([...wave(476, yW, yW + 40), ...wave(X1, yW, yW + 40).reverse()]);
+const slope = STEP / PLY, foot: Pt = [XC - 12, yP - 8];
+const fillet = path([...bezier([[xs, yW], [xs + 28, yW - 3], [xg - 14, yP - 1], [xg - 3, yP - 5]], 16), ...bezier([[xg - 3, yP - 5], [xg + 6, yP - 9], [foot[0] - 5 * slope, foot[1] + 5], [foot[0] + 4 * slope, foot[1] - 4]], 10), [top.x - 13, top.y + 1], ...bezier([[top.x - 13, top.y + 1], [top.x - 10, top.y - 5], [top.x + 6, top.y - 4], [top.x + 26, top.y]], 12), [top.x, top.y], ...stairs.slice().reverse(), [XC, yP], [xg, yP], [xg, yW]]);
+
+const leaders: [Pt, Pt][] = [
+  [[292, 66], [CX + rb + SL / 2 + 22, yIso + ISO / 2 - 0.5]], [[312, 100], [CX + rb + SL / 2, yA + 34]],
+  [[62, 302], [xe - 6, yS - 3]], [[62, 302], [CX - rf - 4, yB + 3.5]],
+  [[560, 104], [XC + 12, yP - 32]], [[742, 104], [742, plies[5].y + PLY / 2]],
+  [[560, 330], [xg + 14, yG - GL / 2]], [[766, 330], [766, yW - AD / 2]],
+];
 ---
 
 <figure class="viz gprot">
   <p class="viz-title">Breaking the cell</p>
-  <svg viewBox="0 0 360 250" role="img" aria-labelledby="gprot-desc" style="max-width: 520px; margin: 0 auto;">
+  <svg viewBox="0 0 860 372" role="img" aria-labelledby="gprot-desc">
     <desc id="gprot-desc">
-      Left: a bolt through an aluminium closure into a steel flange, with sealant on the shank and under the head, and an
-      isolating washer under the head. Right: a carbon-fibre skirt bonded to the steel case through a glass-fibre barrier
-      ply, with a fillet of sealant over the edge of the bond. Numbered tags identify each feature.
+      Two sections. Left: a steel bolt with a nut through an aluminium closure and a steel flange. A sleeve in the hole and a
+      washer under the head and under the nut are non-conductive, so the bolt touches neither plate. Sealant fills the gap
+      round the sleeve, the joint between the plates and the edge of each washer. Right: a carbon-fibre skirt bonded to
+      the steel case. A ply of glass fibre between them continues past the edge of the carbon fibre, and a fillet of
+      sealant covers the full edge.
     </desc>
-    <text x="90" y="20" text-anchor="middle" font-size="13" fill={ink}>Fastener</text>
-    <rect x="20" y="70" width="140" height="30" fill={hot} fill-opacity="0.4"></rect>
-    <rect x="20" y="100" width="140" height="30" fill={steel} fill-opacity="0.7"></rect>
-    <text x="24" y="90" font-size="13" fill={ink}>Al</text>
-    <text x="24" y="122" font-size="13" fill={ink}>steel</text>
-    <rect x="66" y="58" width="48" height="8" fill={ok} fill-opacity="0.8"></rect>
-    <rect x="70" y="46" width="40" height="12" fill={blue}></rect>
-    <rect x="82" y="66" width="16" height="78" fill={blue}></rect>
-    <line x1="80" x2="80" y1="66" y2="130" stroke={ok} stroke-width="3"></line>
-    <line x1="100" x2="100" y1="66" y2="130" stroke={ok} stroke-width="3"></line>
+    <DrawDefs id="gprot" />
 
-    <text x="270" y="20" text-anchor="middle" font-size="13" fill={ink}>Bonded skirt</text>
-    <rect x="232" y="74" width="114" height="26" fill={ink} fill-opacity="0.55"></rect>
-    <text x="340" y="92" text-anchor="end" font-size="13" fill="var(--rd-panel)">CFRP</text>
-    <rect x="232" y="100" width="114" height="6" fill={ok} fill-opacity="0.8"></rect>
-    <rect x="190" y="106" width="156" height="18" fill={steel} fill-opacity="0.7"></rect>
-    <text x="194" y="120" font-size="13" fill={ink}>steel case</text>
-    <path d="M232,74 L232,106 L214,106 Z" fill={ok} fill-opacity="0.8"></path>
+    <!-- the two jobs -->
+    <rect x="28" y="8" width="16" height="12" fill={ok}></rect>
+    <text x="52" y="19" font-size="13" fill={ink}>isolation: breaks the contact</text>
+    <rect x="320" y="8" width="16" height="12" fill={warn}></rect>
+    <text x="344" y="19" font-size="13" fill={ink}>sealant: keeps the water out</text>
 
-    {tags.map((t) => (
-      <g>
-        <circle cx={t.x} cy={t.y} r="9" fill="var(--rd-panel)" stroke={ink}></circle>
-        <text x={t.x} y={t.y + 4.5} text-anchor="middle" font-size="12" fill={ink}>{t.n}</text>
+    <!-- fastener -->
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      {[box(xe, CX - rh, yA, yF), broken(CX + rh, xr, yA, yF)].map((b) => <Fragment><path d={path(b)} fill={ALU}></path><path d={path(b)} fill="url(#gprot-cut)" stroke="none"></path></Fragment>)}
+      {[broken(CX - rh, xl, yS, yB), broken(CX + rh, xr, yS, yB)].map((b) => <Fragment><path d={path(b)} fill={STEEL}></path><path d={path(b)} fill="url(#gprot-cut2)" stroke="none"></path></Fragment>)}
+      <g fill={warn}>
+        <path d={path(box(xe, CX - rs, yF, yS))} stroke="none"></path>
+        <path d={path(broken(CX + rs, xr, yF, yS))} stroke="none"></path>
+        {both((s) => box(CX + s * rs, CX + s * rh, yA, yB)).map((d) => <path d={d} stroke="none"></path>)}
+        <path d={bead(xe, yS, -1, 1, 20, 24)}></path>
+        {[1, -1].map((s) => <Fragment><path d={bead(CX + s * rf, yA, s, 1, ISO + 1, 17)}></path><path d={bead(CX + s * rf, yB, s, -1, ISO + 1, 17)}></path></Fragment>)}
       </g>
-    ))}
-    {legend.map((l, i) => <text x="6" y={170 + i * 22} font-size="13" fill={muted}>{l}</text>)}
+      <g fill={ok}>
+        {both((s) => [[CX + s * rb, yIso], [CX + s * rf, yIso], [CX + s * rf, yA], [CX + s * rs, yA], [CX + s * rs, yB - 1.5], [CX + s * rb, yB - 1.5]]).map((d) => <path d={d}></path>)}
+        {both((s) => box(CX + s * rb, CX + s * rf, yB, yI2)).map((d) => <path d={d}></path>)}
+      </g>
+      <g fill={STEEL}>
+        <path d={bolt.shank}></path>
+        <path d={bolt.thread}></path>
+        <path d={bolt.washer(y0)}></path>
+        <path d={bolt.washer(yI2)}></path>
+        <path d={bolt.head}></path>
+        <path d={bolt.nut}></path>
+        <path d={`${bolt.headEdges} ${bolt.nutEdges}`} fill="none"></path>
+      </g>
+    </g>
+
+    <!-- bonded skirt -->
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={WALL} fill={STEEL}></path>
+      <path d={WALL} fill="url(#gprot-cut2)" stroke="none"></path>
+      <path d={path(broken(xg, X1, yG, yW))} fill="var(--rd-muted)"></path>
+      {plies.map((p, i) => <path d={path(broken(p.x, X1, p.y, p.y + PLY))} fill="var(--rd-char)" fill-opacity={i % 2 ? 0.95 : 0.65}></path>)}
+      <path d={fillet} fill={warn}></path>
+      <path d={path(broken(xg, X1, yP, yG))} fill={ok}></path>
+    </g>
+
+    <!-- names -->
+    <g stroke={ink} stroke-width="1" stroke-opacity="0.75">{leaders.map(([a, b]) => <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]}></line>)}</g>
+    <g fill={ink} stroke="var(--rd-panel)" stroke-width="1">{leaders.map(([, b]) => <circle cx={b[0]} cy={b[1]} r="2.8"></circle>)}</g>
+    <g font-size="13" fill={ink}>
+      <text x="282" y="60">isolating washer</text>
+      <text x="304" y="94">isolating sleeve</text>
+      <text x="68" y={yA + 30} class="halo">aluminium</text>
+      <text x="68" y={yS + 32} class="halo">steel</text>
+      <text x="28" y="318">sealant in the joint</text>
+      <text x="28" y="334">and at each edge</text>
+      <text x="548" y="96" text-anchor="middle">sealant fillet</text>
+      <text x="742" y="96" text-anchor="middle">CFRP skirt</text>
+      <text x="668" y={yW + 25} text-anchor="middle" class="halo">steel case wall</text>
+      <text x="560" y="346" text-anchor="middle">glass barrier ply past the edge</text>
+      <text x="766" y="346" text-anchor="middle">adhesive</text>
+    </g>
   </svg>
   <figcaption>
-    Sealant keeps the electrolyte out of the joint, and the washer, the sleeve or the barrier ply breaks the electrical
-    path. Green: the features that break the cell. Where the vehicle needs electrical bonding, the bonding path must be
-    designed and protected, not removed.
+    Sealant keeps the electrolyte out of the joint. The washers, the sleeve or the barrier ply break the electrical path.
+    The bolt touches neither plate. Where the vehicle needs an electrical bond, design a bonding path and protect it.
+    The layers are drawn thicker than they are.
   </figcaption>
 </figure>

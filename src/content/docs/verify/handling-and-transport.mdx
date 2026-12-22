@@ -83,7 +83,7 @@ $$
 
 The last term is $12K_6\,Q\,R/(L\,t^2)$ when $L < 8R$. $V$ is the shear force just inside the saddle.
 
-| Contact angle $\theta$ | $K_1$: the part of the section that still works in bending | $K_2$: the shear, gathered near the horns | $K_6$: the ring bending at the horn |
+| Contact angle $\theta$ | $K_1$: the part of the section modulus that still works in bending | $K_2$: the shear, gathered near the horns | $K_6$: the ring bending at the horn |
 | --- | --- | --- | --- |
 | 120° | 0.107 | 1.171 | 0.0528 |
 | 150° | 0.161 | 0.799 | 0.0317 |
@@ -93,7 +93,7 @@ Zick gives the coefficients for contact angles from 120° to 180°. The pressure
 guide only, and check the cradle with a finite-element model.
 
 - **The ring bending at the horn governs a thin case.** It grows as $1/t^2$, and the wall that the pressure sizes is
-  thin. Over the saddle, the case also flattens, and only an arc at the top still carries the beam bending.
+  thin. Over the saddle, the case also flattens, and only an arc at the bottom still carries the beam bending.
 - **The levers:** a wider contact angle (150° or more), a wider cradle, a wear plate or a ring at the cradle, and
   cradles within about half a radius of a dome, where the dome stiffens the shell. A rubber pad on the cradle spreads
   the load and protects the surface.
@@ -161,7 +161,7 @@ of 100 g for a part on the motor) are **for this example only**. Push **Load wor
 
 1. **The beam.** Each cradle carries 2.03 kN. The moment is 0.10 kN·m over the cradles and at midspan, which gives
    1.0 MPa at midspan.
-2. **The cradle, at 3 g.** Over the cradle, only 10.7% of the section works, so the longitudinal stress is 9.7 MPa.
+2. **The cradle, at 3 g.** Over the cradle, only 10.7% of the section modulus works, so the longitudinal stress is 9.7 MPa.
    The shear is 6.7 MPa. The ring stress at the horn is **94 MPa**, of which 89 MPa is ring bending: 96 times the beam
    stress. MS = $1318 / 93.9 - 1 = +13.0$ against the yield of 1450 MPa ÷ 1.10.
 3. **The lift.** Slings at 60° from the horizontal, at the cradle positions, with the dynamic factor of 1.3: each leg
@@ -178,7 +178,7 @@ of 100 g for a part on the motor) are **for this example only**. Push **Load wor
 
 <Aside type="tip" title="What the example shows">
   At 3 g, nothing is close. The drop is twenty times larger, and it finds the weak point of a thin case: ring bending
-  at the horn of a narrow cradle. A wider cradle fixes the case. The part on its mount needs its own check, because
+  at the horn of a narrow cradle. A larger contact angle fixes the case. The part on its mount needs its own check, because
   the mount can amplify the shock that the motor feels.
 </Aside>
 

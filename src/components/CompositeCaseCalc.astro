@@ -118,7 +118,7 @@ const t700 = FIBRES[0];
         </dl>
         <figure class="cc-fig">
           <svg data-profiles role="img" aria-label="Isotensoid dome profiles for several polar openings, with a hemisphere and a 2:1 ellipse"></svg>
-          <figcaption>Dome meridians drawn to the same scale, from the cylinder (left edge) to the polar opening. Thin lines: isotensoids for openings of 0.1, 0.3 and 0.5 R. Dashed: a hemisphere. Dotted: a 2:1 ellipse.</figcaption>
+          <figcaption>Dome meridians drawn to the same scale, from the cylinder (left edge) to the polar opening. The thin lines are isotensoids for openings of 0.1, 0.3 and 0.5 R. A thin line that would lie on yours is left out.</figcaption>
         </figure>
         <figure class="cc-fig">
           <svg data-buildup role="img" aria-label="Helical layer thickness and fibre angle against radius on the dome"></svg>
@@ -141,10 +141,7 @@ const t700 = FIBRES[0];
 
 <style is:global>
   .cccalc .pv-sub, .cc-cmp .pv-sub {
-    font-family: var(--sl-font-mono);
     font-size: var(--sl-text-xs);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--rd-muted);
     margin: 1rem 0 0.4rem !important;
   }
@@ -338,75 +335,92 @@ const t700 = FIBRES[0];
     }
 
     // Half section of the case, to scale, with the wall magnified: helical layer over the whole case, hoops on the
-    // cylinder, the polar bosses, and the metal case's hemispherical domes dashed.
+    // cylinder, the polar bosses under the helicals, and the metal case's hemispherical domes dashed.
     function drawCase(i: ReturnType<typeof inputs>, c: ReturnType<typeof compositeCase> | null, s: ReturnType<typeof metalCase> | null, dome: ReturnType<typeof isotensoid>) {
       const svg = root.querySelector<SVGSVGElement>('[data-case]')!;
-      const W = Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+      const W = Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
       const R = i.R, L = i.L, h = dome.height * R;
+      const metal = !!s && Number.isFinite(s.mass);
       const total = Math.max(L + 2 * h, s ? L + 2 * R : 0);
-      const sc = (W - 24) / total;
-      const wallPx = 7, wsc = c ? wallPx / c.wall : 0; // px per mm of wall
-      const top = 26 + wallPx + 6, cy = top + R * sc, H = Math.round(cy + 30);
+      const sc = (W - 32) / total, Rp = R * sc; // Rp: the inside radius in px
+      const wallPx = Math.min(9, 0.16 * Rp), wsc = c ? wallPx / c.wall : 0; // px per mm of wall
+      const inside = Rp >= 46 && L * sc >= 190; // room for the names inside the case
+      const top = (inside ? (metal ? 22 : 8) : 26) + wallPx, cy = top + Rp, H = Math.round(cy + 30);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const xc = W / 2, x0 = xc - (L / 2) * sc, x1 = xc + (L / 2) * sc;
       const P = (x: number, y: number) => `${x.toFixed(1)},${y.toFixed(1)}`;
-      // inner surface, left opening → right opening
-      const prof = dome.profile; // equator → opening
-      const left = prof.slice().reverse().map((p) => ({ x: x0 - p.z * R * sc, y: cy - p.rho * R * sc, rho: p.rho }));
-      const right = prof.map((p) => ({ x: x1 + p.z * R * sc, y: cy - p.rho * R * sc, rho: p.rho }));
-      const inner = [...left, ...right];
       const out: string[] = [];
       // centre line
       out.push(`<line x1="4" x2="${W - 4}" y1="${cy}" y2="${cy}" stroke="var(--rd-muted)" stroke-dasharray="10 3 2 3" stroke-width="1"/>`);
-      // metal case: hemispherical domes, dashed
-      if (s && Number.isFinite(s.mass)) {
-        const rr = R * sc;
-        out.push(`<path d="M${P(x0, cy - rr)} A${rr},${rr} 0 0 0 ${P(x0 - rr, cy)} M${P(x1, cy - rr)} A${rr},${rr} 0 0 1 ${P(x1 + rr, cy)}" fill="none" stroke="var(--rd-steel)" stroke-width="1.5" stroke-dasharray="5 4"/>`);
-      }
-      // polar bosses: a metal ring in the neck of each dome, from the opening radius out to the dome surface, with a
-      // short neck outside; drawn first so that the helicals wrap over it
-      const rO = i.r0 * sc, rcPx = dome.rhoC * R * sc, neck = Math.max(4, 0.08 * R * sc);
-      const bossRho = Math.min(0.95, Math.max(dome.rhoC + 0.1, Math.min(0.62, dome.rhoC + 0.25)));
-      for (const [surf, dir] of [[left, -1], [right.slice().reverse(), 1]] as const) {
-        const s0 = surf.filter((pt) => pt.rho <= bossRho);
-        if (s0.length < 2) continue;
-        const xe = s0[0].x, xl = s0[s0.length - 1].x;
-        out.push(`<path d="M${s0.map((pt) => P(pt.x, pt.y)).join(' L')} L${P(xl, cy - rO)} L${P(xe + dir * neck, cy - rO)} L${P(xe + dir * neck, cy - rcPx - 0.04 * R * sc)} L${P(xe, cy - rcPx - 0.04 * R * sc)} Z" fill="var(--rd-steel)" fill-opacity="0.85" stroke="var(--rd-steel)" stroke-width="0.8"/>`);
-      }
+      // metal case: hemispherical domes, dashed, behind the composite layers
+      if (metal) out.push(`<path d="M${P(x0, cy - Rp)} A${Rp},${Rp} 0 0 0 ${P(x0 - Rp, cy)} M${P(x1, cy - Rp)} A${Rp},${Rp} 0 0 1 ${P(x1 + Rp, cy)}" fill="none" stroke="var(--rd-steel)" stroke-width="1.5" stroke-dasharray="5 4"/>`);
+      // One dome in px, as [distance from the tangent line, radius]: the winding surface from the tangent line to the
+      // neck of the boss, and its outward normal. Near the neck the offset of a surface would fold over itself, so each
+      // offset stops at `cut` and one curve closes it on the neck.
+      type V = [number, number];
+      const S: V[] = dome.profile.map((p): V => [p.z * Rp, p.rho * Rp]);
+      const N = S.map((_, k): V => {
+        const a = S[Math.max(0, k - 1)], b = S[Math.min(S.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return k === 0 ? [0, 1] : [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+      });
+      const xe = h * sc, rN = dome.rhoC * Rp, cutRho = dome.rhoC + 0.4 * (1 - dome.rhoC);
+      const close = (pts: V[], end: V): V[] => { // a quadratic curve that leaves in the last direction and meets the neck square
+        const p = pts[pts.length - 1], q = pts[Math.max(0, pts.length - 4)], l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+        const d: V = [(p[0] - q[0]) / l, (p[1] - q[1]) / l];
+        const reach = d[0] > 0.05 ? Math.max(0, (end[0] - p[0]) / d[0]) : 0; // where the tangent meets the plane of the end point
+        const m: V = [Math.min(end[0], p[0] + reach * d[0]), Math.max(end[1] + 0.15 * (p[1] - end[1]), p[1] + reach * d[1])];
+        return Array.from({ length: 16 }, (_, k): V => { const u = (k + 1) / 16; return [0, 1].map((j) => (1 - u) ** 2 * p[j] + 2 * u * (1 - u) * m[j] + u * u * end[j]) as V; });
+      };
+      const xOf = (side: -1 | 1, x: number) => (side < 0 ? x0 - x : x1 + x);
+      const pl = (side: -1 | 1, pts: V[]) => pts.map(([x, r]) => P(xOf(side, x), cy - r)).join(' L');
+      // polar bosses: a neck through the opening and a tapered flange that the helicals hold from outside
+      const tip = Math.min(0.9, dome.rhoC + 0.36 * (1 - dome.rhoC)), flange = S.filter((p) => p[1] / Rp <= tip), tb = Math.min(0.11 * Rp, 0.5 * xe);
+      const rB = 0.72 * i.r0 * sc, neck = 0.16 * Rp + (c ? 3 * c.helical * wsc : 0);
+      const fIn = flange.map((p, k): V => { const u = Math.min(1, ((tip - p[1] / Rp) / (tip - dome.rhoC)) * 1.5), t = tb * (0.12 + 0.88 * u * u * (3 - 2 * u)), n = N[S.length - flange.length + k]; return [p[0] - n[0] * t, p[1] - n[1] * t]; })
+        .filter((p, k) => flange[k][1] > rN + 0.35 * (tip * Rp - rN) && p[0] < xe - tb);
+      if (flange.length > 2) for (const side of [-1, 1] as const)
+        out.push(`<path d="M${pl(side, flange)} L${pl(side, [[xe + neck, rN], [xe + neck, rB], [xe - 1.3 * tb, rB], [xe - 1.3 * tb, rN], ...fIn.slice().reverse()])} Z" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round"/>`);
+      const inner = `${pl(-1, S.slice().reverse())} L${pl(1, S)}`;
+      let hoopY = 0;
       if (c) {
-        // outward normal at each point of the inner polyline (up and away from the axis)
         const cap = 3; // the ideal build-up rises without limit at the opening: draw it capped
-        const outer = inner.map((p, k) => {
-          const a = inner[Math.max(0, k - 1)], b = inner[Math.min(inner.length - 1, k + 1)];
-          let nx = b.y - a.y, ny = -(b.x - a.x);
-          const len = Math.hypot(nx, ny) || 1;
-          nx /= len; ny /= len;
-          if (ny > 0) { nx = -nx; ny = -ny; }
-          const t = c.helical * Math.min(cap, dome.buildUp(p.rho)) * wsc;
-          return { x: p.x + nx * t, y: p.y + ny * t };
-        });
-        out.push(`<path d="M${inner.map((p) => P(p.x, p.y)).join(' L')} L${outer.slice().reverse().map((p) => P(p.x, p.y)).join(' L')} Z" fill="var(--rd-blue)" fill-opacity="0.55" stroke="var(--rd-blue)" stroke-width="0.8"/>`);
+        const off = S.map((p, k): V => { const t = c.helical * Math.min(cap, dome.buildUp(p[1] / Rp)) * wsc; return [p[0] + N[k][0] * t, p[1] + N[k][1] * t]; }).filter((_, k) => S[k][1] / Rp >= cutRho);
+        const outer = [...off, ...close(off, [xe + 2 * c.helical * wsc, rN])];
+        const layer = `M${inner} L${pl(1, outer.slice().reverse())} L${pl(-1, outer)} Z`;
+        out.push(`<path d="${layer}" fill="var(--rd-panel)"/><path d="${layer}" fill="var(--rd-blue)" fill-opacity="0.6" stroke="var(--rd-blue)" stroke-width="0.9" stroke-linejoin="round"/>`);
         // hoops: on the cylinder over the helicals, tapered off before the tangent lines
-        const yh = cy - R * sc - c.helical * wsc, th = c.hoop * wsc, tp = Math.min(14, (x1 - x0) / 6);
-        if (th > 0.2 && x1 - x0 > 4) out.push(`<path d="M${P(x0, yh)} L${P(x0 + tp, yh - th)} L${P(x1 - tp, yh - th)} L${P(x1, yh)} Z" fill="var(--rd-warn)" fill-opacity="0.6" stroke="var(--rd-warn)" stroke-width="0.8"/>`);
+        const yh = cy - Rp - c.helical * wsc, th = c.hoop * wsc, tp = Math.min(14, (x1 - x0) / 6);
+        hoopY = yh - th / 2;
+        if (th > 0.2 && x1 - x0 > 4) out.push(`<path d="M${P(x0, yh)} L${P(x0 + tp, yh - th)} L${P(x1 - tp, yh - th)} L${P(x1, yh)} Z" fill="var(--rd-warn)" fill-opacity="0.65" stroke="var(--rd-warn)" stroke-width="0.9"/>`);
       } else {
-        out.push(`<path d="M${inner.map((p) => P(p.x, p.y)).join(' L')}" fill="none" stroke="var(--rd-blue)" stroke-width="2"/>`);
+        out.push(`<path d="M${inner}" fill="none" stroke="var(--rd-blue)" stroke-width="2"/>`);
       }
-      // labels
-      const lab = (x: number, y: number, t: string, col = 'var(--rd-muted)', anchor = 'start') => out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="10" fill="${col}" text-anchor="${anchor}">${t}</text>`);
-      if (c) {
-        let lx = 8;
-        for (const [t, col] of [['helical ±α', 'var(--rd-blue)'], ['hoop', 'var(--rd-warn)'], ['boss', 'var(--rd-steel)']] as const) {
-          out.push(`<rect x="${lx}" y="5" width="9" height="9" fill="${col}" fill-opacity="0.7"/>`);
-          lab(lx + 13, 13, t);
-          lx += 13 + t.length * 6.2 + 12;
+      // names: inside the case with leaders, or in a key above it when the case is too slender
+      const lab = (x: number, y: number, t: string, col = 'var(--rd-ink)', anchor = 'start') => out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="11.5" fill="${col}" text-anchor="${anchor}">${t}</text>`);
+      const lead = (xa: number, ya: number, xb: number, yb: number) => out.push(`<line x1="${xa.toFixed(1)}" y1="${ya.toFixed(1)}" x2="${xb.toFixed(1)}" y2="${yb.toFixed(1)}" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8"/><circle cx="${xb.toFixed(1)}" cy="${yb.toFixed(1)}" r="1.8" fill="var(--rd-ink)"/>`);
+      const metalName = 'metal case dome';
+      if (inside) {
+        const ly = cy - 0.36 * Rp, th = c ? c.hoop * wsc : 0;
+        if (c) {
+          const xh = x0 + 0.12 * (x1 - x0);
+          lab(x0 + 4, ly, 'helicals ±α'); lead(xh, ly - 11, xh, cy - Rp - (c.helical * wsc) / 2);
+          if (th > 0.2) { lab(xc + 14, ly, 'hoops', 'var(--rd-ink)', 'middle'); lead(xc + 14, ly - 11, xc + 14, hoopY); }
         }
-        if (s && Number.isFinite(s.mass) && W >= 400) { out.push(`<line x1="${lx}" x2="${lx + 16}" y1="10" y2="10" stroke="var(--rd-steel)" stroke-width="1.5" stroke-dasharray="5 4"/>`); lab(lx + 20, 13, 'metal case domes'); }
+        if (flange.length > 2) { const b = flange[Math.floor(0.62 * flange.length)]; lab(x1 - 4, ly, 'boss', 'var(--rd-ink)', 'end'); lead(x1 - 1, ly - 5, x1 + Math.min(b[0], xe) - 0.35 * tb, cy - b[1] + 0.1 * tb); }
+        if (metal) { const a = Math.PI / 3.1; lab(W - 6, 12, metalName, 'var(--rd-muted)', 'end'); lead(x1 + Rp * Math.cos(a), 17, x1 + Rp * Math.cos(a), cy - Rp * Math.sin(a)); }
+      } else if (c) {
+        let lx = 8;
+        for (const [t, col] of [['helicals ±α', 'var(--rd-blue)'], ['hoops', 'var(--rd-warn)'], ['boss', 'var(--rd-steel)']] as const) {
+          out.push(`<rect x="${lx}" y="4" width="10" height="10" fill="${col}" fill-opacity="0.8"/>`);
+          lab(lx + 14, 13, t);
+          lx += 14 + t.length * 7 + 12;
+        }
+        if (metal && W >= 400) { out.push(`<line x1="${lx}" x2="${lx + 16}" y1="9" y2="9" stroke="var(--rd-steel)" stroke-width="1.5" stroke-dasharray="5 4"/>`); lab(lx + 20, 13, metalName); }
       }
-      lab(xc, H - 8, `${f(c ? c.overall : L + 2 * h, 0)} mm overall${s && Number.isFinite(s.mass) ? ` · metal ${f(s.overall, 0)} mm` : ''}`, 'var(--rd-ink)', 'middle');
+      lab(xc, H - 8, `${f(c ? c.overall : L + 2 * h, 0)} mm overall${metal ? ` · metal ${f(s!.overall, 0)} mm` : ''}`, 'var(--rd-ink)', 'middle');
       svg.innerHTML = out.join('');
       $('[data-casecap]').innerHTML = c
-        ? `Half section, to scale, with the wall drawn ${f(wsc / sc, 0)} times thicker so that you can see it. The helical layer is drawn up to 3 times its cylinder thickness near the bosses; in theory it builds up without limit at the opening.`
+        ? `Half section, to scale, with the wall drawn ${f(wsc / sc, 0)} times thicker so that you can see it. The boss is schematic. The helical layer is drawn up to 3 times its cylinder thickness near the bosses; in theory it builds up without limit at the opening.`
         : 'Half section, to scale. The wall needs the burst factor.';
     }
 
@@ -428,53 +442,58 @@ const t700 = FIBRES[0];
       ].join('');
     }
 
-    function chartSize(svg: SVGSVGElement) { return Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560))); }
+    function chartSize(svg: SVGSVGElement) { return Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560))); }
 
     function drawProfiles(q: number, d: ReturnType<typeof isotensoid>) {
       const svg = root.querySelector<SVGSVGElement>('[data-profiles]')!;
-      const W = chartSize(svg), L = 40, T = 24;
-      const side = W >= 460;
-      const S = Math.min(250, W - L - (side ? 230 : 16)), H = T + S + 34 + (side ? 0 : 74);
+      const W = chartSize(svg), T = 26;
+      const S = Math.min(330, W - 56), L = Math.max(40, Math.round((W - S) / 2)), H = T + S + 38;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (z: number) => L + z * S, Y = (rho: number) => T + S - rho * S;
       const p: string[] = [];
       for (const v of [0, 0.25, 0.5, 0.75, 1]) {
         p.push(`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${T + S}" stroke="var(--rd-line)"/><line x1="${L}" x2="${L + S}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/>`);
-        p.push(`<text x="${X(v)}" y="${T + S + 14}" text-anchor="${v === 0 ? 'start' : v === 1 ? 'end' : 'middle'}" font-size="10" fill="var(--rd-muted)">${v}</text><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+        p.push(`<text x="${X(v)}" y="${T + S + 15}" text-anchor="${v === 0 ? 'start' : v === 1 ? 'end' : 'middle'}" font-size="11.5" fill="var(--rd-muted)">${v}</text><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">${v}</text>`);
       }
-      p.push(`<text x="${L + S / 2}" y="${T + S + 28}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">height from the cylinder, z / R</text>`);
-      p.push(`<text x="4" y="${T - 12}" font-size="10" fill="var(--rd-ink)">r / R</text>`);
+      p.push(`<text x="${L + S / 2}" y="${T + S + 32}" text-anchor="middle" font-size="11.5" fill="var(--rd-ink)">height from the cylinder, z / R</text>`);
+      p.push(`<text x="${L - 34}" y="${T - 12}" font-size="11.5" fill="var(--rd-ink)">radius, r / R</text>`);
       const path = (pts: { rho: number; z: number }[]) => pts.map((pt, k) => `${k ? 'L' : 'M'}${X(pt.z).toFixed(1)},${Y(pt.rho).toFixed(1)}`).join('');
+      const name = (x: number, y: number, t: string, col: string, anchor = 'start', bold = false) => p.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="${bold ? 12.5 : 11.5}"${bold ? ' font-weight="600"' : ''} fill="${col}" stroke="var(--rd-panel)" stroke-width="3" paint-order="stroke">${t}</text>`);
       const hemi = Array.from({ length: 61 }, (_, k) => { const t = (k / 60) * Math.PI / 2; return { z: Math.sin(t), rho: Math.cos(t) }; });
       const ell = Array.from({ length: 61 }, (_, k) => { const t = (k / 60) * Math.PI / 2; return { z: 0.5 * Math.sin(t), rho: Math.cos(t) }; });
       p.push(`<path d="${path(hemi)}" fill="none" stroke="var(--rd-steel)" stroke-width="1.5" stroke-dasharray="5 4"/>`);
       p.push(`<path d="${path(ell)}" fill="none" stroke="var(--rd-steel)" stroke-width="1.5" stroke-dasharray="1.5 3"/>`);
-      for (const q2 of [0.1, 0.3, 0.5]) p.push(`<path d="${path(isotensoid(q2, 200).profile)}" fill="none" stroke="var(--rd-blue)" stroke-width="1.2" stroke-opacity="0.6"/>`);
+      name(X(0.74), Y(0.78), 'hemisphere', 'var(--rd-muted)');
+      name(X(0.5) - 8, Y(0) - 8, '2:1 ellipse', 'var(--rd-muted)', 'end');
+      // a reference opening that almost equals the selected one is left out: its curve would lie on the selected curve
+      for (const q2 of [0.1, 0.3, 0.5].filter((v) => Math.abs(v - q) >= 0.05)) {
+        const e = isotensoid(q2, 200);
+        p.push(`<path d="${path(e.profile)}" fill="none" stroke="var(--rd-blue)" stroke-width="1.4" stroke-opacity="0.75"/>`);
+        name(X(e.height) + 7, Y(e.rhoC) + 4, `${q2} R`, 'var(--rd-blue)');
+      }
       p.push(`<path d="${path(d.profile)}" fill="none" stroke="var(--rd-accent)" stroke-width="2.6"/>`);
       // the polar opening of the selected dome
-      p.push(`<line x1="${X(d.height) - 18}" x2="${X(d.height) + 6}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--rd-accent)" stroke-width="1.2"/><circle cx="${X(d.height)}" cy="${Y(d.rhoC)}" r="3.5" fill="var(--rd-accent)"/>`);
-      // legend
-      const items: [string, string, string][] = [
-        [`isotensoid, r₀ = ${f(q, 2)} R`, 'var(--rd-accent)', ''], ['isotensoids, 0.1 / 0.3 / 0.5 R', 'var(--rd-blue)', ''],
-        ['hemisphere', 'var(--rd-steel)', '5 4'], ['2:1 ellipse', 'var(--rd-steel)', '1.5 3'],
-      ];
-      items.forEach(([t, col, dash], k) => {
-        const lx = side ? L + S + 18 : L, ly = side ? T + 12 + k * 18 : T + S + 50 + k * 17;
-        p.push(`<line x1="${lx}" x2="${lx + 18}" y1="${ly - 3}" y2="${ly - 3}" stroke="${col}" stroke-width="${k === 0 ? 2.6 : 1.5}" ${dash ? `stroke-dasharray="${dash}"` : ''}/><text x="${lx + 24}" y="${ly}" font-size="10" fill="var(--rd-muted)">${t}</text>`);
-      });
+      p.push(`<circle cx="${X(d.height)}" cy="${Y(d.rhoC)}" r="3.5" fill="var(--rd-accent)"/>`);
+      name(X(d.height) + 8, Y(d.rhoC) + 4, `yours ${f(q, 2)} R`, 'var(--rd-accent)', 'start', true);
       svg.innerHTML = p.join('');
     }
 
     function drawBuildUp(q: number, d: ReturnType<typeof isotensoid>) {
       const svg = root.querySelector<SVGSVGElement>('[data-buildup]')!;
-      const W = chartSize(svg), H = 200, L = 40, R = 12, T = 16, B = 34, yMax = 5;
+      const W = chartSize(svg), H = 236, L = 34, R = 14, T = 30, B = 40, yMax = 5;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const X = (rho: number) => L + rho * (W - L - R), Y = (v: number) => T + (H - T - B) * (1 - Math.min(v, yMax) / yMax);
+      const xMin = Math.max(0, Math.floor(q * 0.8 * 20) / 20); // the area inside the opening is empty: start just before it
+      const X = (rho: number) => L + ((rho - xMin) / (1 - xMin)) * (W - L - R), Y = (v: number) => T + (H - T - B) * (1 - Math.min(v, yMax) / yMax);
       const p: string[] = [];
-      for (let v = 0, _k = 0; v <= yMax && _k < 2000; v++, _k++) p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}×</text>`);
-      for (const v of [0, 0.25, 0.5, 0.75, 1]) p.push(`<text x="${X(v)}" y="${H - B + 14}" text-anchor="${v === 0 ? 'start' : v === 1 ? 'end' : 'middle'}" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      p.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">radius on the dome, r / R</text>`);
-      p.push(`<line x1="${X(q)}" x2="${X(q)}" y1="${T}" y2="${H - B}" stroke="var(--rd-accent)" stroke-dasharray="4 3"/><text x="${X(q) + 4}" y="${T + 8}" font-size="10" fill="var(--rd-accent)">opening</text>`);
+      for (let v = 0, _k = 0; v <= yMax && _k < 2000; v++, _k++) p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">${v}×</text>`);
+      const step = 1 - xMin > 0.5 ? 0.2 : 0.1;
+      for (let k = 0; k <= 10; k++) { const v = 1 - k * step; if (v >= xMin - 1e-9) p.push(`<text x="${X(v)}" y="${H - B + 16}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${+v.toFixed(2)}</text>`); }
+      p.push(`<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="11.5" fill="var(--rd-ink)">radius on the dome, r / R</text>`);
+      p.push(`<text x="4" y="13" font-size="11.5" fill="var(--rd-ink)">${W < 340 ? 'thickness ÷ that on the cylinder' : 'helical thickness ÷ thickness on the cylinder'}</text>`);
+      const lx = X(q), ln = 'opening', up = lx - L > 7 * ln.length + 8;
+      p.push(`<line x1="${lx}" x2="${lx}" y1="${T}" y2="${H - B}" stroke="var(--rd-accent)" stroke-dasharray="4 3"/>`);
+      p.push(up ? `<text x="${lx - 6}" y="${T + 14}" text-anchor="end" font-size="11.5" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="3" paint-order="stroke">${ln}</text>`
+        : `<text transform="translate(${lx - 6} ${H - B - 8}) rotate(-90)" font-size="11.5" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="3" paint-order="stroke">${ln}</text>`);
       // the curve from where it enters the chart; it rises without limit toward the opening
       const pts: string[] = [];
       let first: { x: number; y: number } | null = null;
@@ -491,9 +510,9 @@ const t700 = FIBRES[0];
       const marks = [1, 2 * q, Math.SQRT2 * q].filter((x) => x > d.rhoC && x <= 1 && d.buildUp(x) < yMax - 0.6);
       let lastX = Infinity;
       for (const rho of marks.sort((a, b) => b - a)) {
-        const x = X(rho), y = Y(d.buildUp(rho));
-        if (lastX - x < 40) continue;
-        p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="var(--rd-ink)"/><text x="${(x - 4).toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${rho === 1 ? 'end' : 'middle'}" font-size="10" fill="var(--rd-ink)">${f(angleAt(rho, q), 0)}°</text>`);
+        const x = X(rho), y = Y(d.buildUp(rho)), a = angleAt(rho, q);
+        if (lastX - x < 46) continue;
+        p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="var(--rd-ink)"/><text x="${(rho === 1 ? x + 6 : x + 7).toFixed(1)}" y="${(y - (rho === 1 ? 12 : 6)).toFixed(1)}" text-anchor="${rho === 1 ? 'end' : 'start'}" font-size="11.5" fill="var(--rd-ink)">${f(a, Math.abs(a - Math.round(a)) < 0.05 ? 0 : 1)}°</text>`);
         lastX = x;
       }
       svg.innerHTML = p.join('');

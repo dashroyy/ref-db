@@ -8,7 +8,6 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import LifeTimeline from '../../../components/LifeTimeline.astro';
-import HysteresisLoops from '../../../components/HysteresisLoops.astro';
 import DutyCalc from '../../../components/DutyCalc.astro';
 import RainflowLoops from '../../../components/RainflowLoops.astro';
 import Adv from '../../../components/Adv.astro';
@@ -90,9 +89,9 @@ the life that analysis or test must show ([Fatigue](../fatigue/#variable-loads-m
 ## Rainflow counting
 
 A measured or predicted history (a pressure trace, a strain gauge record, a temperature log) is not a list of
-cycles. Rainflow counting (ASTM E1049) turns it into one.
-
-<HysteresisLoops />
+cycles. Rainflow counting (ASTM E1049) turns it into one. Fatigue damage comes from closed stress–strain loops, and
+rainflow counting finds each closed loop. The metal remembers the large loop: after a small cycle, it continues on the
+large loop as if the small cycle had not happened.
 
 The three-point rule: take the peaks and valleys in order. When the latest range is at least as large as the range
 before it, that earlier range is a cycle; remove it and continue. Ranges left at the end are half cycles. The largest
@@ -160,7 +159,7 @@ counts, the scatter factor of 4, the drop height and the handling limit of 30 g 
    flaw that ultrasonic testing can miss: 7.5 times this requirement, at room-temperature toughness. The duty cycle and the inspection are two halves
    of one argument.
 4. **Rainflow of the pressure history.** The real flight has an ignition peak of 10.4 MPa and small oscillations. The
-   history $0, 11, 0, 0.7, 0, 0.7, 0, 0.7, 0, 0.7, 0, 10.4, 9.2, 10, 9.4, 10, 0$ gives **8 cycles**: 11, 10.4, four of
+   history 0, 11, 0, 0.7, 0, 0.7, 0, 0.7, 0, 0.7, 0, 10.4, 9.2, 10, 9.4, 10, 0 (MPa) gives **8 cycles**: 11, 10.4, four of
    0.7, 0.8 and 0.6 MPa. The equivalent life is **2.46** MEOP cycles. The ignition peak adds 0.125; the two
    oscillations add 0.0007. The largest cycles control the damage.
 5. **Temperature.** Ten years in storage is approximately **3650 daily cycles**. They do not load the case wall, but

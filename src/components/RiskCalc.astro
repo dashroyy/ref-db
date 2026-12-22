@@ -39,10 +39,10 @@ const ROWS = [
       <fieldset data-panel="fmea" hidden>
         <legend>Failure modes (score 1 to 10)</legend>
         <div class="fmgrid">
-          <span class="hint">Function fails by</span><span class="hint">S</span><span class="hint">O</span><span class="hint">D</span>
+          <span class="hint fmname">Function fails by</span><span class="hint">S</span><span class="hint">O</span><span class="hint">D</span>
           {ROWS.map((r, k) => (
             <>
-              <input name={`m${k}`} type="text" value={r[0]} aria-label={`Failure mode ${k + 1}`} autocomplete="off" />
+              <textarea name={`m${k}`} rows="1" aria-label={`Failure mode ${k + 1}`} autocomplete="off" set:text={r[0]} />
               <input name={`s${k}`} type="number" min="1" max="10" step="1" value={r[1]} aria-label={`Mode ${k + 1}, severity`} />
               <input name={`o${k}`} type="number" min="1" max="10" step="1" value={r[2]} aria-label={`Mode ${k + 1}, occurrence`} />
               <input name={`d${k}`} type="number" min="1" max="10" step="1" value={r[3]} aria-label={`Mode ${k + 1}, detection`} />
@@ -63,14 +63,14 @@ const ROWS = [
           <label>Port between the seals<select name="port"><option value="yes">Yes: each seal tested</option><option value="no">No: only the pair tested</option></select></label>
           <label>Allowed failure probability<input name="qa" type="text" inputmode="decimal" placeholder="your value" autocomplete="off" /></label>
         </div>
-        <p class="hint">Probabilities per mission. Without a port, the joint passes its leak test when either seal holds, so a defect in one seal is never found.</p>
+        <p class="hint">Probabilities per mission. Without a port, the joint passes its leak test when either seal holds, so it never finds a defect in one seal. It does find a defect in both.</p>
       </fieldset>
       <p class="hint example-note" data-example-note hidden></p>
     </form>
     <div>
       <dl class="readouts" data-out></dl>
       <figure class="hc-fig">
-        <svg viewBox="0 0 420 240" data-chart role="img" aria-label="Chart for the selected criticality check"></svg>
+        <svg viewBox="0 0 760 300" data-chart role="img" aria-label="Chart for the selected criticality check"></svg>
         <figcaption data-cap></figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
@@ -85,6 +85,9 @@ const ROWS = [
 
 <style is:global>
   .riskcalc .readout dd small { display: block; margin-top: 0.15rem; }
+  .riskcalc .hc-fig { margin: 0.9rem 0 0 !important; }
+  .riskcalc .hc-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
+  .riskcalc .hc-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .riskcalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
   .riskcalc .pv-notes li.bad { color: var(--rd-accent); }
   .riskcalc .pv-notes li.warn { color: var(--rd-warn); }
@@ -93,6 +96,14 @@ const ROWS = [
   .riskcalc select, .riskcalc input[type='text'] { width: 100%; }
   .riskcalc .fmgrid { display: grid; grid-template-columns: minmax(0, 1fr) 3.2rem 3.2rem 3.2rem; gap: 0.35rem 0.4rem; align-items: center; margin: 0.4rem 0 0.6rem; }
   .riskcalc .fmgrid input { width: 100%; min-width: 0; }
+  /* the names wrap and their fields grow, so that the scores stay under S, O and D */
+  .riskcalc .fmgrid textarea { width: 100%; min-width: 0; min-height: 2.3rem; padding: 0.35rem 0.5rem; font-family: var(--sl-font-mono); line-height: 1.4; resize: none; field-sizing: content; }
+  @supports not (field-sizing: content) { .riskcalc .fmgrid textarea { height: 3.3rem; resize: vertical; } }
+  @media (max-width: 50rem) {
+    .riskcalc .fmgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .riskcalc .fmgrid :is(.fmname, textarea) { grid-column: 1 / -1; }
+    .riskcalc .fmgrid textarea:not(:first-of-type) { margin-top: 0.5rem !important; }
+  }
   /* A class is a classification, not a pass or fail: colour the edge only, with no badge. */
   .sl-markdown-content .calc.riskcalc .readout.cls-a { border-left-color: var(--rd-accent); }
   .sl-markdown-content .calc.riskcalc .readout.cls-b { border-left-color: var(--rd-warn); }
@@ -119,7 +130,7 @@ const ROWS = [
 
   document.querySelectorAll<HTMLElement>('[data-riskcalc]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
-    const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
+    const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     const num = (n: string) => { const s = field(n).value.trim().replace(/\s/g, '').replace(/×10\^?/i, 'e'); return s === '' ? NaN : +s; };
     const checked = (n: string) => (field(n) as HTMLInputElement).checked;
     const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
@@ -130,28 +141,58 @@ const ROWS = [
       svg.append(e);
       return e;
     };
-    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', fs = 10) =>
-      el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c, stroke: 'var(--rd-panel)', 'stroke-width': 3, 'paint-order': 'stroke' }, s);
-    const width = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+    // "10^{−4}" in a text sets a superscript
+    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', more: Record<string, string | number> = {}) => {
+      const e = el('text', { x, y, 'text-anchor': anchor, 'font-size': 12, fill: c, class: 'halo', ...more }) as SVGTextElement;
+      for (const p of s.split(/(\^\{[^}]*\})/)) {
+        if (!p) continue;
+        const up = p.startsWith('^{'), t = document.createElementNS(NS, 'tspan');
+        if (up) { t.setAttribute('dy', '-4'); t.setAttribute('font-size', '10'); } else if (e.childNodes.length) t.setAttribute('dy', '4');
+        t.textContent = up ? p.slice(2, -1) : p; e.append(t);
+      }
+      return e;
+    };
+    // the powers of the result cards (10⁻⁴), written with a superscript that is legible in the chart
+    const sup = (s: string) => s.replace(/[⁻⁰¹²³⁴-⁹]+/g, (m) => `^{${[...m].map((ch) => (ch === '⁻' ? '−' : Object.keys(SUP).find((k) => SUP[k] === ch))).join('')}}`);
+    // the chart is drawn at the width of its card, so that the text keeps its size
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 760)));
     const frame = (H: number) => { svg.replaceChildren(); const W = width(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return W; };
-    // horizontal log bars: [label, value, colour]
-    function logBars(W: number, top: number, bars: [string, number, string][], ref: number | null, refLabel: string, unit: string) {
-      const L = 96, R = 14, rh = 26;
+    // horizontal bars on a log scale: [label, value, colour, value text, this is the case of the user]
+    function logBars(W: number, top: number, bars: [string, number, string, string, boolean][], ref: number | null, refLabel: string, unit: string) {
+      // on a narrow card the name and the value stand above each bar, so that the bars have the full width
+      const slim = W < 520, L = slim ? 14 : 110, R = slim ? 14 : 16, rh = slim ? 44 : 32, bh = 20, up = slim ? 22 : 6, TW = 11 * 7.4;
       const vals = [...bars.map((b) => b[1]), ref ?? NaN].filter((v) => v > 0 && Number.isFinite(v));
-      const e0 = Math.floor(Math.log10(Math.min(...vals))), e1 = Math.max(e0 + 1, Math.ceil(Math.log10(Math.max(...vals))));
+      if (!vals.length) vals.push(1e-6); // all the values are zero
+      // the axis starts below the smallest value, so that its bar has a length
+      const e0 = Math.floor(Math.log10(Math.min(...vals)) - 0.12), e1 = Math.max(e0 + 1, Math.ceil(Math.log10(Math.max(...vals)) + 0.05));
       const X = (v: number) => L + ((Math.log10(Math.max(v, 10 ** e0)) - e0) / (e1 - e0)) * (W - L - R);
       const bottom = top + bars.length * rh;
-      const step = Math.max(1, Math.ceil((e1 - e0) / 6));
-      for (let e = e0, _k = 0; (e <= e1) && _k < 2000; e += step, _k++) { el('line', { x1: X(10 ** e), x2: X(10 ** e), y1: top, y2: bottom, stroke: 'var(--rd-line)' }); el('text', { x: X(10 ** e), y: bottom + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, pow(e)); }
-      bars.forEach(([n, v, c], k) => {
-        const y = top + k * rh;
-        el('text', { x: L - 6, y: y + 16, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-ink)' }, n);
-        el('rect', { x: L, y: y + 5, width: Math.max(1.5, X(v) - L), height: 15, rx: 3, fill: c, 'fill-opacity': 0.7 });
+      const step = Math.max(1, Math.ceil((e1 - e0) / Math.max(3, Math.floor((W - L - R) / 42))));
+      for (let e = e0, _k = 0; (e <= e1) && _k < 2000; e += step, _k++) {
+        const x = L + ((e - e0) / (e1 - e0)) * (W - L - R);
+        bars.forEach((_, k) => el('line', { x1: x, x2: x, y1: top + k * rh + (slim ? 19 : 0), y2: top + (k + 1) * rh, stroke: 'var(--rd-line)' })); txt(x, bottom + 17, sup(pow(e)), 'var(--rd-muted)', 'middle');
+      }
+      bars.forEach(([n, v, c, s, mine], k) => {
+        const y = top + k * rh, x = Math.max(X(v), L + 1.5), bold = { 'font-weight': mine ? 700 : 400 }, ty = y + up + bh / 2 + 4, t = sup(s);
+        el('rect', { x: L, y: y + up, width: x - L, height: bh, rx: 2, fill: c, 'fill-opacity': 0.8 });
+        if (slim) { txt(L, y + 15, n, 'var(--rd-ink)', 'start', bold); txt(W - R, y + 15, t, 'var(--rd-ink)', 'end', bold); return; }
+        txt(L - 8, ty, n, 'var(--rd-ink)', 'end', bold);
+        // the value goes after the bar; inside it, or after the limit, where the limit line or the edge is in the way
+        const hit = ref !== null && X(ref) > x - 3 && X(ref) < x + TW + 8;
+        if (x + TW + 6 < W && !hit) txt(x + 7, ty, t, 'var(--rd-ink)', 'start', bold);
+        else if (x - L > TW + 8 && !(ref !== null && X(ref) < x && X(ref) > x - TW - 8)) txt(x - 7, ty, t, 'var(--rd-panel)', 'end', { 'font-weight': 700, class: '' });
+        else txt(hit && X(ref!) + TW + 8 < W ? X(ref!) + 7 : L + 7, ty, t, 'var(--rd-ink)', 'start', bold);
       });
-      if (ref !== null) { el('line', { x1: X(ref), x2: X(ref), y1: top - 6, y2: bottom, stroke: 'var(--rd-accent)', 'stroke-width': 1.6, 'stroke-dasharray': '5 3' }); txt(Math.min(X(ref) + 4, W - R - 4), top - 8, refLabel, 'var(--rd-accent)', X(ref) + 4 > W - R - 90 ? 'end' : 'start'); }
-      el('text', { x: (L + W - R) / 2, y: bottom + 28, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, unit);
-      return bottom + 32;
+      if (ref !== null) {
+        const x = X(ref), w = refLabel.length * 7.4, line = (y1: number, y2: number) => el('line', { x1: x, x2: x, y1, y2, stroke: 'var(--rd-warn)', 'stroke-width': 2, 'stroke-dasharray': '5 3' });
+        if (slim) { line(top - 8, top); bars.forEach((_, k) => line(top + k * rh + 19, top + (k + 1) * rh)); } else line(top - 8, bottom);
+        txt(Math.min(Math.max(x, w / 2 + 4), W - w / 2 - 4), top - 14, sup(refLabel), 'var(--rd-warn)', 'middle', { 'font-weight': 600 });
+      }
+      const at = (L + W - R) / 2, half = (unit.length * 7.4) / 2;
+      txt(Math.min(at, W - half - 2), bottom + 38, unit, 'var(--rd-ink)', 'middle');
+      return bottom + 46;
     }
+    const logBarsHeight = (W: number, top: number, n: number) => top + n * (W < 520 ? 44 : 32) + 46;
     let mode = 'cls';
     let draw: (() => void) | null = null;
 
@@ -169,25 +210,25 @@ const ROWS = [
       notes.push(['', 'Assign the class at concept. Changing it after release means new analysis and new inspection of everything that is already made.']);
       return () => {
         const W = width();
-        let H = 92;
-        const bars: [string, number, string][] = pz && p > 0 ? MEDIA.map((m) => [m.name.split(' ')[0], fluidEnergy(p, V, m.key).E, m.key === field('med').value ? 'var(--rd-accent)' : 'var(--rd-blue)']) : [];
-        if (bars.length) H += 40 + bars.length * 26 + 32;
-        frame(H);
-        const bw = (W - 28) / 3;
+        const bars: [string, number, string, string, boolean][] = pz && p > 0 ? MEDIA.map((m) => { const e = fluidEnergy(p, V, m.key).E, mine = m.key === field('med').value; return [m.name.replace(/ \(.*/, ''), e, mine ? 'var(--rd-accent)' : 'var(--rd-blue)', energy(e), mine]; }) : [];
+        const top = r.fracture ? 126 : 102;
+        frame(bars.length ? logBarsHeight(W, top, bars.length) : r.fracture ? 92 : 72);
+        const bw = (W - 8) / 3;
         (['A', 'B', 'C'] as const).forEach((k, i) => {
-          const on = k === r.cls, x = 14 + i * bw;
-          el('rect', { x: x + 3, y: 14, width: bw - 6, height: 54, rx: 6, fill: on ? (k === 'A' ? 'var(--rd-accent)' : k === 'B' ? 'var(--rd-warn)' : 'var(--rd-ok)') : 'var(--rd-muted)', 'fill-opacity': on ? 0.75 : 0.12 });
-          el('text', { x: x + bw / 2, y: 38, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 600, fill: 'var(--rd-ink)' }, k);
-          el('text', { x: x + bw / 2, y: 57, 'text-anchor': 'middle', 'font-size': 9.5, fill: 'var(--rd-ink)' }, CLASSES[k].name.split(': ')[1]);
+          const on = k === r.cls, x = 4 + i * bw, mid = x + bw / 2, c = k === 'A' ? 'var(--rd-accent)' : k === 'B' ? 'var(--rd-warn)' : 'var(--rd-ok)', name = CLASSES[k].name.split(': ')[1];
+          el('rect', { x: x + 3, y: 4, width: bw - 6, height: 60, rx: 5, fill: on ? c : 'var(--rd-muted)', 'fill-opacity': on ? 0.28 : 0.08, stroke: on ? c : 'var(--rd-line)', 'stroke-width': on ? 2 : 1 });
+          const more = { class: '', 'font-weight': on ? 700 : 400 }, ink = on ? 'var(--rd-ink)' : 'var(--rd-muted)';
+          if (bw > 135) { txt(mid, 31, k, ink, 'middle', { ...more, 'font-size': 18 }); txt(mid, 51, name, ink, 'middle', more); }
+          else { const two = name.split('-'); txt(mid, 23, k, ink, 'middle', { ...more, 'font-size': 16 }); txt(mid, two[1] ? 39 : 46, two[1] ? `${two[0]}-` : name, ink, 'middle', more); if (two[1]) txt(mid, 54, two[1], ink, 'middle', more); }
+          if (on && r.fracture) txt(Math.min(Math.max(mid, 66), W - 66), 84, 'fracture-critical', c, 'middle', { 'font-weight': 700 });
         });
-        if (r.fracture) txt(W / 2, 86, 'fracture-critical', 'var(--rd-accent)', 'middle', 11);
-        if (bars.length) logBars(W, 132, bars, PV_ENERGY, `${f(PV_ENERGY / 1000, 1)} kJ limit`, `stored energy, J, at ${f(p, 1)} MPa in ${f(V)} L`);
+        if (bars.length) logBars(W, top, bars, PV_ENERGY, `pressure vessel above ${f(PV_ENERGY / 1000, 1)} kJ`, W < 480 ? 'stored energy, J' : `stored energy, J, at ${f(p, 1)} MPa in ${f(V)} L`);
       };
     }
 
     // ---- FMEA ----
     function runFmea(rows: Row[], notes: [string, string][]) {
-      const input = Array.from({ length: 5 }, (_, k) => ({ mode: field(`m${k}`).value.trim(), s: num(`s${k}`), o: num(`o${k}`), d: num(`d${k}`) }));
+      const input = Array.from({ length: 5 }, (_, k) => ({ mode: field(`m${k}`).value.replace(/\s+/g, ' ').trim(), s: num(`s${k}`), o: num(`o${k}`), d: num(`d${k}`) }));
       const thr = readFactor(field('thr').value, 1);
       const r = fmea(input, thr ?? undefined);
       if (!r.rows.length) { notes.push(['bad', 'Enter at least one failure mode with S, O and D from 1 to 10.']); return null; }
@@ -199,23 +240,34 @@ const ROWS = [
       if (lowSevHigh >= 0 && sevAfter) notes.push(['bad', `By RPN alone, "${r.byRpn[lowSevHigh].mode}" (S ${r.byRpn[lowSevHigh].s}) ranks above modes with a higher severity. RPN multiplies scores that are not on one scale; act on severity first (AIAG-VDA action priority does the same).`]);
       notes.push(['', 'For every severity 9 or 10 line, name the design feature or the test that controls it, and the person who owns it.']);
       return () => {
-        const H = 250, W = frame(H), L = 40, R = 14, T = 14, B = 34;
-        const X = (o: number) => L + ((o - 0.5) / 10) * (W - L - R), Y = (s: number) => H - B - ((s - 0.5) / 10) * (H - T - B);
-        el('rect', { x: X(0.5), y: Y(10.5), width: X(10.5) - X(0.5), height: Y(8.5) - Y(10.5), fill: 'var(--rd-accent)', 'fill-opacity': 0.1 });
-        for (let k = 1; k <= 10; k++) {
-          el('line', { x1: X(k), x2: X(k), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(k), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(k));
-          el('line', { x1: L, x2: W - R, y1: Y(k), y2: Y(k), stroke: 'var(--rd-line)' }); el('text', { x: L - 6, y: Y(k) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(k));
-        }
-        txt(W - R - 4, Y(10.5) + 11, 'severity 9 to 10: always act', 'var(--rd-accent)', 'end', 9);
-        const seen = new Map<string, number>();
-        r.rows.forEach((x) => {
-          const key = `${x.s},${x.o}`, n = seen.get(key) ?? 0; seen.set(key, n + 1);
-          const cx = X(x.o) + n * 7, cy = Y(x.s) - n * 7, act = x.sev || x.over;
-          el('circle', { cx, cy, r: 4 + x.d * 0.9, fill: act ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': 0.55, stroke: 'var(--rd-panel)' });
-          el('text', { x: cx, y: cy + 3.5, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-ink)', 'font-weight': 600 }, String(input.findIndex((i) => i.mode === x.mode) + 1));
+        // the names of the modes stand at the right of the plot, or below it on a narrow card
+        const W = width(), wide = W >= 640, L = 42, T = 26, CH = 26, base = T + 10 * CH, PW = wide ? W - 330 : W - 10, key = (k: number) => (wide ? T + 22 + k * 40 : base + 66 + k * 40);
+        frame(wide ? base + 46 : key(r.rows.length - 1) + 30);
+        const cw = (PW - L) / 10, X = (o: number) => L + (o - 0.5) * cw, Y = (s: number) => base - (s - 0.5) * CH;
+        el('rect', { x: L, y: T, width: PW - L, height: 2 * CH, fill: 'var(--rd-accent)', 'fill-opacity': 0.12 });
+        for (let k = 0; k <= 10; k++) { el('line', { x1: L + k * cw, x2: L + k * cw, y1: T, y2: base, stroke: 'var(--rd-line)' }); el('line', { x1: L, x2: PW, y1: base - k * CH, y2: base - k * CH, stroke: k === 8 ? 'var(--rd-accent)' : 'var(--rd-line)' }); }
+        for (let k = 1; k <= 10; k++) { txt(X(k), base + 17, String(k), 'var(--rd-muted)', 'middle'); txt(L - 6, Y(k) + 4, String(k), 'var(--rd-muted)', 'end'); }
+        txt(PW, T - 9, 'severity 9 or 10: always act', 'var(--rd-accent)', 'end', { 'font-weight': 600 });
+        // modes in the same cell stand side by side; the circle grows with the detection score
+        const no = (x: { mode: string }) => input.findIndex((i) => i.mode === x.mode) + 1, cells = new Map<string, number>(), seen = new Map<string, number>();
+        const cell = (x: { s: number; o: number }) => `${x.s},${x.o}`;
+        r.rows.forEach((x) => cells.set(cell(x), (cells.get(cell(x)) ?? 0) + 1));
+        [...r.rows].sort((a, b) => no(a) - no(b)).forEach((x) => {
+          const n = cells.get(cell(x))!, i = seen.get(cell(x)) ?? 0, a = (2 * Math.PI * i) / n + Math.PI, sp = n === 1 ? 0 : Math.min(12, cw * 0.36 + (n > 2 ? 4 : 0));
+          seen.set(cell(x), i + 1);
+          const cx = X(x.o) + sp * Math.cos(a), cy = Y(x.s) + sp * Math.sin(a), act = x.sev || x.over;
+          el('circle', { cx, cy, r: 4.6 + x.d * 0.8, fill: act ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': 0.5, stroke: act ? 'var(--rd-accent)' : 'var(--rd-blue)', 'stroke-width': 1.2 });
+          txt(cx, cy + 4, String(no(x)), 'var(--rd-ink)', 'middle', { class: '', 'font-weight': 700 });
         });
-        el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'occurrence (circle size: detection)');
-        el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'severity');
+        [...r.rows].sort((a, b) => no(a) - no(b)).forEach((x, k) => {
+          const x0 = wide ? PW + 24 : 14, y = key(k), act = x.sev || x.over, max = Math.floor((W - x0 - 24) / 7.4);
+          el('circle', { cx: x0 + 4, cy: y - 4, r: 9, fill: act ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': 0.5, stroke: act ? 'var(--rd-accent)' : 'var(--rd-blue)', 'stroke-width': 1.2 });
+          txt(x0 + 4, y, String(no(x)), 'var(--rd-ink)', 'middle', { class: '', 'font-weight': 700 });
+          txt(x0 + 20, y, x.mode.length > max ? `${x.mode.slice(0, max - 1)}…` : x.mode);
+          txt(x0 + 20, y + 16, `S ${x.s} · O ${x.o} · D ${x.d} · RPN ${x.rpn}${thr !== null && x.over ? ` ≥ ${f(thr)}` : ''}`, 'var(--rd-muted)');
+        });
+        txt((L + PW) / 2, base + 38, 'occurrence score O', 'var(--rd-ink)', 'middle');
+        txt(13, (T + base) / 2, 'severity score S', 'var(--rd-ink)', 'middle', { transform: `rotate(-90 13 ${(T + base) / 2})` });
       };
     }
 
@@ -228,6 +280,7 @@ const ROWS = [
       rows.push({ dt: 'Pair fails', dd: `${sci(r.pair)} <small>per mission${have ? ` · allowed ${sci(qa)}` : ''}</small>`, primary: true, cls: have ? (r.pair <= qa ? 'ok' : 'bad') : r.gain < 1 ? 'bad' : '' });
       rows.push({ dt: 'Against one tested seal', dd: `${r.gain >= 1 ? `${f(r.gain, r.gain < 10 ? 1 : 0)} times better` : `${f(1 / r.gain, 1)} times worse`} <small>one seal: ${sci(r.single)}</small>`, cls: r.gain < 1 ? 'bad' : '' });
       rows.push({ dt: 'Common cause', dd: `${f((r.ccf / r.pair) * 100, r.ccf / r.pair > 0.99 ? 1 : 0)}% of the pair failure <small>β = ${f(beta, 2)}: the same groove, compound, technician or temperature</small>` });
+      rows.push({ dt: 'Joints with a hidden defect', dd: `${f(r.hidden * 1e4, r.hidden * 1e4 < 10 ? 1 : 0)} in 10,000 <small>one bad seal that no test found; ${port ? 'without the port' : 'with a port'}: ${f(other.hidden * 1e4, other.hidden * 1e4 < 10 ? 1 : 0)}</small>` });
       rows.push({ dt: port ? 'Without the port' : 'With a port', dd: `${sci(other.pair)} <small>${port ? 'only the pair tested' : 'each seal tested'}</small>` });
       // The requirement for the test-port procedure: the share of defects its test must find.
       if (!have) rows.push({ dt: 'Test must find, with a port', dd: '<small>needs the allowed failure probability</small>' });
@@ -239,26 +292,26 @@ const ROWS = [
         } else if (cn === 0) rows.push({ dt: 'Test must find, with a port', dd: '<small>any share: the pair meets the allowed probability with no test</small>' });
         else {
           const okC = port && c >= cn;
-          rows.push({ dt: 'Test must find, with a port', dd: `${f(cn * 100, 1)}% of defects <small>${port ? `this test finds ${f(c * 100, 1)}%` : 'needs the port: without it, no test finds a defect in one seal'}</small>`, cls: okC ? 'ok' : 'bad' });
+          rows.push({ dt: 'Test must find, with a port', dd: `${f(cn * 100, 1)}% of defects <small>${port ? `this test finds ${f(c * 100, 1)}%` : 'needs the port: without it, no test finds a defect in one seal'}</small>`, cls: okC ? 'ok' : port ? 'bad' : '' });
           notes.push(['', `Write this into the test-port procedure: the leak test of each seal must find at least ${f(cn * 100, 1)}% of assembly defects. Show it with seeded defects, as for any NDE method.`]);
         }
       }
       if (!have) notes.push(['warn', awaitingMessage(['allowed failure probability'], 'whether the pair meets it', true)]);
-      if (r.gain < 1) notes.push(['bad', 'Two seals with no way to test the inner one: one seal plus a placebo. A defect in either is never found, so the pair is worse than a single seal that the test can see.']);
+      if (!port && d > 0) notes.push(['warn', `Without a port, ${f(r.hidden * 1e4, r.hidden * 1e4 < 10 ? 1 : 0)} joints in 10,000 fly with one bad seal that nobody found. Each of them has only one good seal, and it fails at ${sci(q)}. The average for all joints hides this.`]);
       notes.push(['', 'Common cause limits what redundancy can give: two identical seals in the same groove design fail together more often than two independent ones. Use a different design for the second barrier where it matters (Sealing strategy).']);
       return () => {
-        const W = width(), H = 40 + 3 * 26 + 32;
-        frame(H);
+        const W = width();
+        frame(logBarsHeight(W, 34, 3));
         const pw = sealPair({ q, d, c, beta, port: true }).pair, pn = sealPair({ q, d, c, beta, port: false }).pair;
-        logBars(W, 26, [['One seal', r.single, 'var(--rd-muted)'], ['Pair, port', pw, port ? 'var(--rd-accent)' : 'var(--rd-blue)'], ['Pair, no port', pn, port ? 'var(--rd-blue)' : 'var(--rd-accent)']], have ? qa : null, 'allowed', 'failure probability per mission');
+        logBars(W, 34, [['one seal', r.single, 'var(--rd-muted)', sci(r.single), false], ['pair, port', pw, port ? 'var(--rd-accent)' : 'var(--rd-blue)', sci(pw), port], ['pair, no port', pn, port ? 'var(--rd-blue)' : 'var(--rd-accent)', sci(pn), !port]], have ? qa : null, `allowed ${sci(qa)}`, W < 480 ? 'failure probability' : 'failure probability for each mission');
       };
     }
 
     const RUN: Record<string, typeof runCls> = { cls: runCls, fmea: runFmea, pair: runPair };
     const CAPS: Record<string, string> = {
-      cls: 'The class (top) and, for a part that holds pressure, the stored energy of each fluid at your pressure and volume against the pressure-vessel limit.',
-      fmea: 'Each failure mode by severity and occurrence; the circle size grows as detection gets worse. Red: needs a named control.',
-      pair: 'Failure probability of one tested seal and of the pair, with and without a port between the seals. Your case is red.',
+      cls: 'The class (top) and, for a part that holds pressure, the energy stored in each fluid at your pressure and volume. Your fluid is in bold. The scale is logarithmic.',
+      fmea: 'Each failure mode by severity and occurrence; the circle grows as the failure gets harder to detect. A mode in the shaded band, or at your RPN limit, needs a named control.',
+      pair: 'Failure probability of one tested seal and of the pair, with and without a port between the seals. Your case is in bold. The scale is logarithmic.',
     };
     function run() {
       const rows: Row[] = [], notes: [string, string][] = [];

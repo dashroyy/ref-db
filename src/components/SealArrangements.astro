@@ -1,82 +1,142 @@
 ---
-// Three ways a motor joint is sealed, in schematic cross-section: a bore-seal pair with a leak-check port, a face seal in
-// a bolted flange, and a thermal barrier that keeps hot gas off the O-rings. Clearances exaggerated.
-const steel = 'var(--rd-blue)', ring = 'var(--rd-accent)', ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
+// Three ways a motor joint is sealed, in section: a pair of bore seals with a leak-test port, a face seal in a bolted
+// flange, and a thermal barrier in front of the O-ring. The chamber is on the left in each. Clearances and movements are
+// exaggerated.
+import DrawDefs from './DrawDefs.astro';
+import { hexBolt, oRing, path as line, type Pt } from '../lib/draw';
+
+const W = 262, BOT = 268, w = 20, h = 17; // width and lower edge of a panel; the ring: free section and squeezed height
+const heads = ['Bore seals and a test port', 'Face seal in a flange', 'Thermal barrier first'];
+const caps = ['opens when the bore grows', 'opens when the flange lifts', 'keeps the hot jet off the ring'];
+/** A groove cut down from the surface y to the floor, from x0 to x1, with corner radii of 3: the part of a path. */
+const groove = (x0: number, x1: number, floor: number) => `H${x0} V${floor - 3} Q${x0},${floor} ${x0 + 3},${floor} H${x1 - 3} Q${x1},${floor} ${x1},${floor - 3}`;
+
+// 1: the bore of the case is at y = 108, and the spigot at y = 111
+const caseBore = 'M0,96 H62 C76,96 78,66 94,66 H244 V108 H0 Z';
+const spigot = `M80,${BOT} V115 L84,111 ${groove(108, 136, 125)} V111 ${groove(188, 216, 125)} V111 H244 V66 H${W} V${BOT} Z`;
+const port = 162;
+const plug = hexBolt(port, 61, 13, 24, 17);
+// 2: the faces meet at y = 150
+const lid: Pt[] = [[0, 106], [250, 106], [250, 149.4], [0, 149.4]];
+const flange = `M62,${BOT} V150.6 ${groove(106, 134, 150 + h)} V150.6 H250 V186 H92 Q80,186 80,198 V${BOT} Z`;
+const bolt = hexBolt(200, 103, 17, 122, 34, 189);
+// 3: insulation on both parts, a rope in the step of the spigot, then the O-ring
+const caseIns = 'M0,96 H62 C76,96 78,66 94,66 H244 V108 H0 Z';
+const spigot3 = `M128,${BOT} V129 H156 V111 ${groove(188, 216, 125)} V111 H244 V66 H${W} V${BOT} Z`;
+const rope = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => [6.6 * Math.cos((i * Math.PI) / 3), 6.6 * Math.sin((i * Math.PI) / 3)])];
 ---
 
 <figure class="viz sa">
   <p class="viz-title">Three seal arrangements: schematic</p>
-  <div class="sa-grid">
-    <svg viewBox="0 0 220 190" role="img" aria-label="Bore seal pair: two O-rings in grooves on a closure spigot inside the case bore, with a test port drilled through the case between them.">
-      <text x="6" y="16" font-size="13" font-weight="600" fill={ink}>Bore seals and a test port</text>
-      <rect x="6" y="40" width="208" height="30" fill={steel} fill-opacity="0.3"></rect>
-      <text x="200" y="60" text-anchor="end" font-size="12" fill={ink}>case</text>
-      <rect x="6" y="76" width="208" height="70" fill={steel} fill-opacity="0.18"></rect>
-      <text x="200" y="138" text-anchor="end" font-size="12" fill={ink}>closure spigot</text>
-      {[64, 148].map((x) => (
-        <g>
-          <rect x={x - 11} y="76" width="22" height="16" fill="var(--rd-panel)"></rect>
-          <circle cx={x} cy="83" r="8.5" fill={ring} fill-opacity="0.85"></circle>
+  <svg viewBox="0 0 860 306" role="img" aria-labelledby="sa-desc">
+    <desc id="sa-desc">
+      Three joints in section, each with the chamber on its left. First, two O-rings sit in grooves of the closure and
+      are squeezed against the bore of the case. A test port goes through the case between them, and a plug with its own
+      seal closes it. A dashed line shows the bore that grows under pressure and opens the gap. Second, a closure is
+      bolted onto the flange of a case, with an O-ring in the face of the flange, inboard of the bolt. A dashed line shows
+      the closure that lifts off the face. Third, insulation covers both parts. The gas goes through the gap in the
+      insulation to a porous rope, which cools it and spreads it all round before it gets to the O-ring.
+    </desc>
+    <DrawDefs id="sa" />
+    {[0, 1, 2].map((i) => (
+      <g transform={`translate(${10 + 290 * i},0)`}>
+        <text x="0" y="20" font-size="14" font-weight="600" fill="var(--rd-ink)">{heads[i]}</text>
+        <text x="0" y="296" font-size="13.5" font-weight="600" fill="var(--rd-accent)">{caps[i]}</text>
+      </g>
+    ))}
+
+    <!-- 1: bore seals -->
+    <g transform="translate(10,0)">
+      <path d={`M0,108 H136 V125 H108 V111 H80 V${BOT} H0 Z`} fill="var(--rd-hot)" fill-opacity="0.25"></path>
+      <path d="M136,111 V108 H188 V125 H216 V108 H244 V111 Z" fill="var(--rd-panel)"></path>
+      <g stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.9" stroke-linejoin="round">
+        <path d={caseBore} fill="var(--rd-steel)"></path>
+        <path d={caseBore} fill="url(#sa-cut)" stroke="none"></path>
+        <path d={spigot} fill="var(--rd-steel)" fill-opacity="0.75"></path>
+        <path d={spigot} fill="url(#sa-cut2)" stroke="none"></path>
+        <path d={`M${port - 8},66 V88 H${port - 3} V108 H${port + 3} V88 H${port + 8} V66 Z`} fill="var(--rd-panel)"></path>
+        {[-1, 1].map((s) => <circle cx={port + s * 9.4} cy="63.6" r="2.7" fill="var(--rd-accent)"></circle>)}
+        <g fill="var(--rd-ink)"><path d={plug.head}></path><path d={plug.shank}></path><path d={plug.thread}></path><path d={plug.headEdges} stroke="var(--rd-panel)"></path></g>
+        <path d={oRing(136 - 11.2, 108 + h / 2, w, h)} fill="var(--rd-accent)"></path>
+        <path d={oRing(202, 108 + h / 2, w, h)} fill="var(--rd-accent)"></path>
+      </g>
+      <path d="M0,86 H60 C74,86 76,56 92,56 H140 M184,56 H244" fill="none" stroke="var(--rd-ink)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+      <path d="M94,99 H244" fill="none" stroke="var(--rd-panel)" stroke-width="1.5" stroke-dasharray="5 4"></path>
+      <line x1="28" x2="28" y1="94" y2="72" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#sa-ink)"></line>
+      <text x="0" y="50" font-size="13" fill="var(--rd-ink)">the bore</text><text x="0" y="65" font-size="13" fill="var(--rd-ink)">grows</text>
+      <text x="184" y="44" font-size="13" fill="var(--rd-ink)">test port</text>
+      <line x1="181" x2={port + 11} y1="43" y2="53" stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+      <text x="100" y="88" font-size="13" font-weight="600" fill="var(--rd-panel)">case</text>
+      <text x="122" y="144" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-panel)">primary</text>
+      <text x="202" y="144" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-panel)">secondary</text>
+      <text x="172" y="212" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-panel)">closure</text>
+    </g>
+
+    <!-- 2: face seal -->
+    <g transform="translate(300,0)">
+      <path d={`M0,149 H134 V167 H106 V150.6 H62 V${BOT} H0 Z`} fill="var(--rd-hot)" fill-opacity="0.25"></path>
+      <g stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.9" stroke-linejoin="round">
+        <path d={line(lid)} fill="var(--rd-steel)" fill-opacity="0.75"></path>
+        <path d={line(lid)} fill="url(#sa-cut2)" stroke="none"></path>
+        <path d={flange} fill="var(--rd-steel)"></path>
+        <path d={flange} fill="url(#sa-cut)" stroke="none"></path>
+        <rect x="190" y="106" width="20" height="80" fill="var(--rd-panel)"></rect>
+        <path d={oRing(134 - 11.2, 150 + h / 2, w, h)} fill="var(--rd-accent)"></path>
+        <g fill="var(--rd-ink)">
+          <path d={bolt.shank}></path><path d={bolt.thread}></path>
+          <path d={bolt.washer(103.2)}></path><path d={bolt.washer(186.2)}></path>
+          <path d={bolt.head}></path><path d={bolt.nut}></path>
+          <path d={`${bolt.headEdges} ${bolt.nutEdges}`} stroke="var(--rd-panel)"></path>
         </g>
-      ))}
-      <text x="64" y="110" text-anchor="middle" font-size="12" fill={muted}>primary</text>
-      <text x="148" y="110" text-anchor="middle" font-size="12" fill={muted}>secondary</text>
-      <rect x="102" y="24" width="8" height="48" fill="var(--rd-panel)"></rect>
-      <rect x="99" y="24" width="14" height="7" fill={ink} fill-opacity="0.6"></rect>
-      <text x="118" y="34" font-size="12" fill={ink}>test port</text>
-      <line x1="8" y1="73" x2="40" y2="73" stroke="var(--rd-warn)" stroke-width="2.4"></line>
-      <path d="M40,73 l-6,-4 l0,8 z" fill="var(--rd-warn)"></path>
-      <text x="8" y="166" font-size="12" fill="var(--rd-warn)">← chamber gas</text>
-      <text x="8" y="182" font-size="12" fill={muted}>gap opens as the case dilates</text>
-    </svg>
-    <svg viewBox="0 0 220 190" role="img" aria-label="Face seal: an O-ring in a groove in a flange face, clamped by a bolt; it opens if the flange lifts or rotates.">
-      <text x="6" y="16" font-size="13" font-weight="600" fill={ink}>Face seal in a flange</text>
-      <rect x="6" y="40" width="208" height="46" fill={steel} fill-opacity="0.18"></rect>
-      <text x="10" y="58" font-size="12" fill={ink}>closure flange</text>
-      <rect x="6" y="88" width="208" height="54" fill={steel} fill-opacity="0.3"></rect>
-      <text x="10" y="136" font-size="12" fill={ink}>case flange</text>
-      <rect x="66" y="88" width="24" height="15" fill="var(--rd-panel)"></rect>
-      <circle cx="78" cy="94" r="8" fill={ring} fill-opacity="0.85"></circle>
-      <rect x="160" y="30" width="16" height="122" fill={ink} fill-opacity="0.35"></rect>
-      <rect x="150" y="24" width="36" height="10" fill={ink} fill-opacity="0.55"></rect>
-      <text x="168" y="166" text-anchor="middle" font-size="12" fill={muted}>bolt</text>
-      <line x1="8" y1="87" x2="52" y2="87" stroke="var(--rd-warn)" stroke-width="2.4"></line>
-      <path d="M52,87 l-6,-4 l0,8 z" fill="var(--rd-warn)"></path>
-      <text x="8" y="166" font-size="12" fill="var(--rd-warn)">← chamber gas</text>
-      <text x="8" y="182" font-size="12" fill={muted}>opens if the flange lifts</text>
-    </svg>
-    <svg viewBox="0 0 220 190" role="img" aria-label="Thermal barrier: insulation and a barrier in the joint gap in front of the O-ring. The barrier closes all round or vents cooled gas all round, so that no hot jet reaches one spot of the ring.">
-      <text x="6" y="16" font-size="13" font-weight="600" fill={ink}>Thermal barrier first</text>
-      <rect x="6" y="40" width="208" height="44" fill={steel} fill-opacity="0.3"></rect>
-      <rect x="6" y="92" width="208" height="54" fill={steel} fill-opacity="0.18"></rect>
-      <rect x="6" y="84" width="58" height="8" fill="#6b4a2e"></rect>
-      <text x="10" y="112" font-size="12" fill={ink}>insulation</text>
-      <rect x="86" y="84" width="22" height="8" fill="url(#saHatch)" stroke={ink} stroke-opacity="0.6"></rect>
-      <defs>
-        <pattern id="saHatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <line x1="0" y1="0" x2="0" y2="4" stroke="var(--rd-warn)" stroke-width="2"></line>
-        </pattern>
-      </defs>
-      <text x="97" y="128" text-anchor="middle" font-size="12" fill="var(--rd-warn)">barrier</text>
-      <rect x="148" y="92" width="22" height="16" fill="var(--rd-panel)"></rect>
-      <circle cx="159" cy="91" r="8" fill={ring} fill-opacity="0.85"></circle>
-      <text x="159" y="128" text-anchor="middle" font-size="12" fill={muted}>O-ring</text>
-      <line x1="8" y1="88" x2="34" y2="88" stroke="var(--rd-warn)" stroke-width="2.4"></line>
-      <path d="M34,88 l-6,-4 l0,8 z" fill="var(--rd-warn)"></path>
-      <text x="8" y="166" font-size="12" fill="var(--rd-warn)">← hot gas</text>
-      <text x="8" y="182" font-size="12" fill={muted}>no hot jet on the seal</text>
-    </svg>
-  </div>
+      </g>
+      <path d="M0,92 H176 M222,92 H250 V106" fill="none" stroke="var(--rd-ink)" stroke-width="1.3" stroke-dasharray="5 4"></path>
+      <path d="M0,136 H186 M214,136 H250" fill="none" stroke="var(--rd-panel)" stroke-width="1.5" stroke-dasharray="5 4"></path>
+      <line x1="122" x2="122" y1="104" y2="78" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#sa-ink)"></line>
+      <text x="0" y="65" font-size="13" fill="var(--rd-ink)">the flange lifts</text>
+      <text x="16" y="126" font-size="13" font-weight="600" fill="var(--rd-panel)">closure</text>
+      <text x="92" y="212" font-size="13" fill="var(--rd-ink)">O-ring in</text><text x="92" y="228" font-size="13" fill="var(--rd-ink)">the face</text>
+      <line x1="116" x2="121" y1="199" y2="162" stroke="var(--rd-ink)" stroke-opacity="0.9"></line>
+      <circle cx="121" cy="161" r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+      <text x="220" y="212" font-size="13" fill="var(--rd-ink)">bolt</text>
+      <text x="92" y="258" font-size="13" fill="var(--rd-ink)">case</text>
+      <line x1="89" x2="72" y1="254" y2="248" stroke="var(--rd-ink)" stroke-opacity="0.9"></line>
+      <circle cx="72" cy="248" r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+    </g>
+
+    <!-- 3: thermal barrier -->
+    <g transform="translate(590,0)">
+      <path d={`M0,122 H128 V108 H156 V129 H128 V127 H82 V${BOT} H0 Z`} fill="var(--rd-hot)" fill-opacity="0.25"></path>
+      <path d="M156,108 H216 V125 H188 V111 H156 Z" fill="var(--rd-hot)" fill-opacity="0.12"></path>
+      <g stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.9" stroke-linejoin="round">
+        <path d={caseIns} fill="var(--rd-steel)"></path>
+        <path d={caseIns} fill="url(#sa-cut)" stroke="none"></path>
+        <path d={spigot3} fill="var(--rd-steel)" fill-opacity="0.75"></path>
+        <path d={spigot3} fill="url(#sa-cut2)" stroke="none"></path>
+        <rect x="0" y="108" width="128" height="14" fill="var(--rd-insul)"></rect>
+        <path d={`M82,${BOT} V131 Q82,127 86,127 H128 V${BOT} Z`} fill="var(--rd-insul)"></path>
+        <circle cx="142" cy="118.5" r="10.4" fill="var(--rd-panel)"></circle>
+        {rope.map(([x, y]) => <circle cx={(142 + x).toFixed(1)} cy={(118.5 + y).toFixed(1)} r="3.2" fill="var(--rd-char)" stroke-opacity="0.8"></circle>)}
+        <path d={oRing(216 - 11.2, 108 + h / 2, w, h)} fill="var(--rd-accent)"></path>
+      </g>
+      <line x1="34" x2="112" y1="124.5" y2="124.5" stroke="var(--rd-hot)" stroke-width="2.4" marker-end="url(#sa-hot)"></line>
+      <text x="100" y="88" font-size="13" font-weight="600" fill="var(--rd-panel)">case</text>
+      <text x="194" y="212" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-panel)">closure</text>
+      <text x="204" y="144" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-panel)">O-ring</text>
+      <text x="106" y="42" font-size="13" fill="var(--rd-ink)">porous rope</text><text x="106" y="57" font-size="13" fill="var(--rd-ink)">cools the gas</text>
+      <line x1="142" x2="142" y1="62" y2="112" stroke="var(--rd-ink)" stroke-opacity="0.9"></line>
+      <circle cx="142" cy="113" r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+      <text x="0" y="60" font-size="13" fill="var(--rd-ink)">insulation</text>
+      <line x1="34" x2="34" y1="66" y2="114" stroke="var(--rd-ink)" stroke-opacity="0.9"></line>
+      <circle cx="34" cy="115" r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+    </g>
+    {[[10, 176], [297, 200], [590, 176]].map(([x, y]) => (
+      <g font-size="13" fill="var(--rd-ink)"><text x={x + 4} y={y}>chamber</text><text x={x + 4} y={y + 16}>gas</text></g>
+    ))}
+  </svg>
   <figcaption>
-    A bore seal sits on a spigot, so flange lift does not open it, but the case's radial growth does. A face seal is
+    A bore seal sits on a spigot, so flange lift does not open it, but the radial growth of the case does. A face seal is
     clamped by the bolts, so it stays shut until the flange lifts or rotates. Either way, a thermal barrier sits ahead of the
     elastomer. In the Shuttle booster, it closed all round or vented cooled gas all round, so that no hot jet reached one
-    spot of the O-ring.
+    spot of the O-ring. The clearances and the movements are exaggerated.
   </figcaption>
 </figure>
-
-<style>
-  .sa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 0.75rem 1rem; }
-  .sa-grid > * { margin: 0 !important; }
-  .sa-grid svg { max-width: 270px; margin: 0 auto !important; }
-</style>

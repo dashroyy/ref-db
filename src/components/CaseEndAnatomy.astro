@@ -1,99 +1,213 @@
 ---
 // The aft end of a case-bonded motor with a wound case, in half section: the parts that the netting sizing leaves
-// out. Schematic, with the layer thicknesses exaggerated; the dome is the isotensoid of src/lib/composite.ts.
+// out. Schematic, with the layer thicknesses exaggerated; the dome is the isotensoid of src/lib/composite.ts, closed by
+// hand at the neck of the boss, where the theory stops. All profiles are [x, radius].
+import DrawDefs from './DrawDefs.astro';
 import { isotensoid } from '../lib/composite';
+import { bezier, hexBolt, oRing, path, span, type Pt } from '../lib/draw';
 
-const yAx = 262, R = 150, xT = 186; // axis, inner radius of the insulation (px), tangent line
-const rho0 = 0.33, d = isotensoid(rho0, 200);
-const apex = xT + d.height * R;
-// the inner surface: the cylinder from x = 8, then the dome to the opening
-const cyl = Array.from({ length: 18 }, (_, k) => ({ x: 8 + ((xT - 8) * k) / 18, y: yAx - R, rho: 1 }));
-const inner = [...cyl, ...d.profile.map((p) => ({ x: xT + p.z * R, y: yAx - p.rho * R, rho: p.rho }))];
-const normals = inner.map((p, k) => {
-  const a = inner[Math.max(0, k - 1)], b = inner[Math.min(inner.length - 1, k + 1)];
-  let nx = b.y - a.y, ny = -(b.x - a.x);
-  const len = Math.hypot(nx, ny) || 1;
-  nx /= len; ny /= len;
-  if (ny > 0) { nx = -nx; ny = -ny; }
-  return { nx, ny };
+const CY = 372, R = 236, xT = 300, x0 = 10; // axis, radius of the inside of the helicals, tangent line, left edge
+const iso = isotensoid(0.33, 200);
+const Rn = 98, Rb = 58; // outside and bore radius of the boss neck
+const xn = xT + 0.632 * R; // where the winding surface meets the neck
+
+const up = (pts: Pt[]) => pts.map(([x, r]): Pt => [x, CY - r]);
+const area = (pts: Pt[]) => path(up(pts));
+const open = (pts: Pt[]) => path(up(pts), false);
+
+// the winding surface: the inside of the helicals, from the left edge to the neck
+const domeA = iso.profile.filter((p) => p.rho > 0.57).map((p): Pt => [xT + p.z * R, p.rho * R]);
+const last = domeA[domeA.length - 1], prev = domeA[domeA.length - 4];
+const sl = Math.hypot(last[0] - prev[0], last[1] - prev[1]), dir = [(last[0] - prev[0]) / sl, (last[1] - prev[1]) / sl];
+const C: Pt[] = [
+  ...span(x0, xT, 24).slice(0, -1).map((x): Pt => [x, R]),
+  ...domeA,
+  ...bezier([last, [last[0] + 14 * dir[0], last[1] + 14 * dir[1]], [xn, Rn + 14], [xn, Rn]], 14).slice(1),
+];
+const N = C.map((_, k): Pt => {
+  const a = C[Math.max(0, k - 1)], b = C[Math.min(C.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
 });
-const onDome = (p: { x: number }) => p.x > xT + 0.5;
-const tIns = (p: { x: number; rho: number }) => (onDome(p) ? 4 + (9 * (1 - p.rho)) / (1 - d.rhoC) : 4);
-const tBoss = (p: { rho: number }) => (p.rho < 0.6 ? Math.min(6, (0.6 - p.rho) * 60) : 0);
-const tHel = (p: { x: number; rho: number }) => 4 * (onDome(p) ? Math.min(2.6, d.buildUp(p.rho)) : 1);
-const tHoop = (p: { x: number }) => (p.x < xT - 6 ? 6 : p.x < xT ? (xT - p.x) : 0);
-const off = (k: number, t: number) => ({ x: inner[k].x + normals[k].nx * t, y: inner[k].y + normals[k].ny * t });
-const band = (a: (k: number) => number, b: (k: number) => number, keep = (_k: number) => true) => {
-  const idx = inner.map((_, k) => k).filter(keep);
-  const lo = idx.map((k) => off(k, a(k))), hi = idx.map((k) => off(k, b(k))).reverse();
-  return `M${[...lo, ...hi].map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L')} Z`;
+const off = (k: number, t: number): Pt => [C[k][0] + N[k][0] * t, C[k][1] + N[k][1] * t];
+const rhoOf = (k: number) => C[k][1] / R, onDome = (k: number) => C[k][0] > xT;
+const all = C.map((_, k) => k), dome = all.filter(onDome);
+const smooth = (u: number) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
+
+// layer thicknesses along the winding surface (px)
+const tHel = (k: number) => 9 * (onDome(k) ? Math.min(3, iso.buildUp(Math.max(0.36, rhoOf(k)))) : 1);
+const rhoTip = 0.66;
+const tBoss = (k: number) => (onDome(k) && rhoOf(k) < rhoTip ? 21 * smooth((rhoTip - rhoOf(k)) / 0.36) ** 0.8 + 1.5 : 0);
+const tIns = (k: number) => 8 + (onDome(k) ? 33 * Math.max(0, (1 - rhoOf(k)) / (1 - Rn / R)) ** 1.15 : 0) - tBoss(k); // the inner face stays smooth over the flange
+
+// near the neck the offsets stop, and a curve in the last direction closes each surface
+const kO = all.filter((k) => rhoOf(k) > 0.57), nTail = C.length - kO.length;
+const close = (a: Pt[], l1: number, c: Pt, e: Pt) => {
+  const p = a[a.length - 1], q = a[a.length - 3], l = Math.hypot(p[0] - q[0], p[1] - q[1]);
+  return bezier([p, [p[0] + (l1 * (p[0] - q[0])) / l, p[1] + (l1 * (p[1] - q[1])) / l], c, e], nTail).slice(1);
 };
-const s1 = (k: number) => tIns(inner[k]);
-const s2 = (k: number) => s1(k) + tBoss(inner[k]);
-const s3 = (k: number) => s2(k) + tHel(inner[k]);
-const s4 = (k: number) => s3(k) + tHoop(inner[k]);
-const insulation = band(() => 0, s1);
-const boss = band(s1, s2, (k) => inner[k].rho < 0.6);
-const helical = band(s2, s3);
-const hoop = band(s3, s4, (k) => inner[k].x <= xT);
-const yCase = yAx - R - 4 - 4 - 6; // outer surface of the case on the cylinder
-const bore = yAx - 0.36 * R, ra = yAx - rho0 * R;
-const grain = `M8,${yAx - R} L${xT - 10},${yAx - R} C${xT + 2},${yAx - R + 30} ${xT + 22},${bore - 40} ${xT + 16},${bore} L8,${bore} Z`;
-const flap = `M${xT - 22},${yAx - R + 1} C${xT - 4},${yAx - R + 8} ${xT + 10},${yAx - R + 30} ${xT + 16},${yAx - R + 58}`;
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
-const at = (rho: number) => { const k = inner.findIndex((p) => p.x > xT && p.rho <= rho); return k < 0 ? inner.length - 1 : k; };
-const kHel = at(0.78), kIns = at(0.55);
-const pHel = off(kHel, (s2(kHel) + s3(kHel)) / 2), pIns = off(kIns, s1(kIns) / 2);
+const oA = kO.map((k) => off(k, tHel(k)));
+const outer: Pt[] = [...oA, ...close(oA, 34, [xn + 36, Rn], [xn + 9, Rn])];
+const helical = area([...C, ...outer.slice().reverse()]);
+const plies = [0.25, 0.5, 0.75].map((s) => open(all.map((k): Pt => [C[k][0] + s * (outer[k][0] - C[k][0]), C[k][1] + s * (outer[k][1] - C[k][1])])));
+// hoops: on the cylinder only, with a taper at the tangent line
+const hT = 14, hoop = area([[x0, R + 9], [xT, R + 9], [xT - 20, R + 9 + hT], [x0, R + 9 + hT]]);
+const hoopDots = [0, 1, 2].flatMap((j) => Array.from({ length: 58 }, (_, i): Pt => [x0 + 4 + i * 5 + (j % 2) * 2.5, R + 11.5 + j * 4.5]).filter(([x]) => x < xT - 6 - j * 6.4));
+
+// the metal boss: one outline, the flange along the inside of the dome and the neck through the opening
+const xIn = xn - 22.5, xFace = xn + 52, f = dome.filter((k) => rhoOf(k) < rhoTip);
+const fA = f.filter((k) => rhoOf(k) > 0.57).map((k) => off(k, -tBoss(k)));
+const flIn: Pt[] = [...fA, ...close(fA, 18, [xIn, Rn + 16], [xIn, Rn - 10])]; // the inner face of the flange
+const boss = area([
+  ...f.map((k) => off(k, 0)), [xFace, Rn], [xFace, Rb], [xIn, Rb],
+  ...flIn.slice().reverse(),
+]);
+// the insulation: over the whole inside, over the flange, and into the bore of the neck
+const Rl = 40; // inside radius of the entrance liner
+const kI = all.filter((k) => rhoOf(k) > 0.57);
+const inA = kI.map((k) => off(k, -tBoss(k) - tIns(k)));
+const eI = inA[inA.length - 1], pI = inA[inA.length - 3], lI = Math.hypot(eI[0] - pI[0], eI[1] - pI[1]);
+const xJ = xIn + 8; // the joint between the insulation and the entrance liner
+const inTurn = bezier([eI, [eI[0] + (34 * (eI[0] - pI[0])) / lI, eI[1] + (34 * (eI[1] - pI[1])) / lI], [xJ - 22, Rl + 1], [xJ, Rl]], 24).slice(1);
+const inner: Pt[] = [...inA, ...inTurn];
+const insulation = area([
+  ...all.filter((k) => !onDome(k) || rhoOf(k) >= rhoTip).map((k) => off(k, 0)),
+  ...flIn, [xIn, Rb], [xJ, Rb], [xJ, Rl], ...inner.slice().reverse(),
+]);
+
+// the flap and the grain: a slit opens between the flap and the insulation of the dome, from the root at the cylinder
+const kF = all.filter((k) => C[k][0] > xT - 34 && rhoOf(k) > 0.8);
+const gap = (i: number) => 12 * smooth(i / (kF.length - 1)) + 0;
+const flapOut = kF.map((k, i) => off(k, -tIns(k) - gap(i))), flapIn = kF.map((k, i) => off(k, -tIns(k) - gap(i) - 6));
+const fE = flapIn[flapIn.length - 1], fO = flapOut[flapOut.length - 1];
+const flap = `${open(flapOut)} Q${fO[0] + 2},${CY - fO[1] + 7} ${fE[0]},${CY - fE[1]} L${up(flapIn).reverse().map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' L')} Z`;
+const Rg = 88; // bore of the grain
+const grain = area([[x0, R - 8], [xT - 34, R - 8], ...flapIn, ...bezier([fE, [fE[0] + 2, fE[1] - 30], [fE[0] - 2, Rg + 34], [fE[0] - 14, Rg + 12]], 14), ...bezier([[fE[0] - 14, Rg + 12], [fE[0] - 18, Rg + 4], [fE[0] - 24, Rg], [fE[0] - 32, Rg]], 8), [x0, Rg]]);
+
+// the nozzle: entrance liner, throat insert, exit liner and shell
+const xTh = 598, rT = 25, xE = 850, xS1 = xTh - 34, xS2 = xTh + 32;
+const cont: Pt[] = [
+  ...bezier([[xJ, Rl], [xJ + 62, Rl], [xTh - 46, rT], [xTh, rT]], 40),
+  ...bezier([[xTh, rT], [xTh + 34, rT], [xTh + 100, 60], [xE, 102]], 40).slice(1),
+];
+const rN = (x: number) => { const i = Math.max(1, cont.findIndex((p) => p[0] >= x - 1e-6)); const [a, b] = [cont[i - 1], cont[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); };
+const xF2 = xFace + 20; // the outer face of the nozzle flange
+const shellIn = (x: number) => (x < xS2 ? Rb + (52 - Rb) * smooth((x - xF2) / (xS2 - xF2)) : Math.max(52, rN(x) + 11));
+const shellOut = (x: number) => shellIn(x) + 8;
+const strip = (a: number, b: number, lo: (x: number) => number, hi: (x: number) => number) => {
+  const xs = span(a, b, 40);
+  return area([...xs.map((x): Pt => [x, lo(x)]), ...xs.reverse().map((x): Pt => [x, hi(x)])]);
+};
+const liner = area([...span(xJ, xS1, 40).map((x): Pt => [x, rN(x)]), [xS1, shellIn(xS1)], ...span(xS1, xF2, 20).map((x): Pt => [x, shellIn(x)]), [xF2, Rb], [xJ, Rb]]);
+const insert = strip(xS1, xS2, rN, shellIn), exitLiner = strip(xS2, xE, rN, shellIn);
+const shell = area([[xFace, Rb], ...span(xF2, xE, 60).map((x): Pt => [x, shellIn(x)]), ...span(xF2 + 6, xE, 60).reverse().map((x): Pt => [x, shellOut(x)]), [xF2, shellOut(xF2) + 8], [xF2, Rn + 4], [xFace, Rn + 4]]);
+// the bolt axis is horizontal: draw it vertical, then turn it. The head bears on the outer face of the flange.
+const rB = 86, bolt = hexBolt(0, 0, 11, 52, 32);
+const boltAt = `translate(${xF2} ${CY - rB}) rotate(90)`;
+const gx = xFace - 9, rO = 69; // the face seal, inboard of the bolts
+const skin = area([...inner, ...span(xJ, xE, 60).map((x): Pt => [x, rN(x)]), [xE, 0], [x0, 0], [x0, R - 8]]);
+
+// the skirt over the shear ply
+const rS = R + 9 + hT, xs0 = 168, xs1 = 700, sT = 13;
+const skirt = area([[xs0, rS + 5], [xs1, rS + 5], [xs1, rS + 5 + sT], [xs0 + 34, rS + 5 + sT]]);
+const ply = area([[xs0, rS], [xT - 20, rS], [xT - 20, rS + 5], [xs0, rS + 5]]);
+const kAt = (rho: number) => dome.find((k) => rhoOf(k) <= rho)!;
+const pHel = off(kAt(0.74), tHel(kAt(0.74)) / 2), pIns = off(kAt(0.6), -tBoss(kAt(0.6)) - tIns(kAt(0.6)) / 2);
+const pFl = up([flapIn[Math.round(kF.length * 0.8)]])[0];
+const Y = (r: number) => CY - r;
+const leaders: [number, number, number, number][] = [
+  [84, 58, 84, Y(R + 9 + hT / 2)], [234, 58, 234, Y(rS + 2.5)], [470, 58, 470, Y(rS + 5 + sT / 2)],
+  [592, 176, pHel[0], Y(pHel[1])], [592, 210, xn + 36, Y(Rn - 3)], [660, 250, gx + 4.5, Y(rO)],
+  [352, 306, pIns[0], Y(pIns[1])], [222, 196, pFl[0] - 1, pFl[1]], [770, 244, 770, Y(shellOut(770) - 4)],
+];
 ---
 
 <figure class="viz case-end">
   <p class="viz-title">The aft end of a wound case, in half section</p>
-  <svg viewBox="0 0 440 282" role="img" aria-labelledby="ce-desc" style="max-width: 640px; margin: 0 auto;">
+  <svg viewBox="0 28 860 382" role="img" aria-labelledby="ce-desc">
     <desc id="ce-desc">
-      A half section of the aft end of a case-bonded motor with a wound case. From the inside: the propellant grain
-      with its bore; the rubber insulation, thin on the cylinder and thicker on the aft dome; a stress-relief flap at the
-      end of the grain; the metal polar boss, whose flange sits between the insulation and the composite; the helical
-      layers over the cylinder and the dome, building up toward the boss; the hoop layers on the cylinder only. An aft
-      skirt is joined to the case cylinder by a thin rubber shear ply, and the nozzle bolts to the boss.
+      A half section of the aft end of a case-bonded motor with a wound case. The propellant grain has a bore on the
+      motor axis. The rubber insulation is thin on the cylinder and thicker on the aft dome. A stress-relief flap at the
+      end of the grain leaves a slit along the dome. The polar boss is one metal part: a neck round the opening, and a
+      thin flange that goes outward between the insulation and the composite. The helical layers cover the cylinder and
+      the dome, and they become thicker toward the neck. The hoop layers are on the cylinder only. A thin rubber shear
+      ply joins the aft skirt to the cylinder. The nozzle flange is bolted to the neck, with an O-ring inboard of the
+      bolts.
     </desc>
-    <line x1="4" x2="436" y1={yAx} y2={yAx} stroke={muted} stroke-dasharray="12 3 2 3" stroke-width="0.8"></line>
-    <path d={grain} fill="var(--rd-propellant)" fill-opacity="0.55" stroke="var(--rd-propellant)" stroke-width="1"></path>
-    <path d={insulation} fill="var(--rd-insul)" fill-opacity="0.85"></path>
-    <path d={flap} fill="none" stroke="var(--rd-insul)" stroke-width="3"></path>
-    <path d={boss} fill="var(--rd-steel)"></path>
-    <path d={helical} fill="var(--rd-blue)" fill-opacity="0.75"></path>
-    <path d={hoop} fill="var(--rd-warn)" fill-opacity="0.75"></path>
-    <!-- boss neck and nozzle -->
-    <path d={`M${apex - 34},${ra} L${apex + 30},${ra} L${apex + 30},${ra - 22} L${apex - 2},${ra - 22} L${apex - 2},${ra - 8} L${apex - 34},${ra - 6} Z`} fill="var(--rd-steel)" stroke={ink} stroke-width="0.7"></path>
-    <path d={`M${apex + 31},${ra - 20} L${apex + 46},${ra - 20} L${apex + 46},${ra + 2} L${apex + 31},${ra + 2} M${apex + 46},${ra - 12} C${apex + 80},${ra - 10} ${apex + 100},${ra - 30} ${apex + 128},${ra - 46}`} fill="none" stroke={muted} stroke-width="1.2" stroke-dasharray="4 3"></path>
-    <!-- skirt and shear ply -->
-    <rect x="112" y={yCase - 3} width={xT - 112} height="3" fill="var(--rd-insul)"></rect>
-    <path d={`M112,${yCase - 3} L338,${yCase - 3} L338,${yCase - 11} L112,${yCase - 11} Z`} fill="var(--rd-blue)" fill-opacity="0.4" stroke="var(--rd-blue)" stroke-width="0.8"></path>
-    <rect x="330" y={yCase - 14} width="12" height="14" fill="var(--rd-steel)" stroke={ink} stroke-width="0.7"></rect>
-    <!-- labels -->
-    <text x="60" y={(yAx - R + bore) / 2 + 26} font-size="10.5" fill={ink}>propellant</text>
-    <text x="60" y={(bore + yAx) / 2 + 4} font-size="10" fill={muted}>bore (hot gas)</text>
-    <line x1="60" x2="60" y1="46" y2={yCase + 1} stroke={muted}></line>
-    <text x="60" y="40" font-size="10.5" fill={ink} text-anchor="middle">hoop layers</text>
-    <line x1="150" x2="150" y1="28" y2={yCase - 2} stroke={muted}></line>
-    <text x="150" y="22" font-size="10.5" fill={ink} text-anchor="middle">shear ply (rubber)</text>
-    <line x1="270" x2="270" y1="46" y2={yCase - 10} stroke={muted}></line>
-    <text x="270" y="40" font-size="10.5" fill={ink} text-anchor="middle">aft skirt</text>
-    <line x1={pHel.x} x2="346" y1={pHel.y} y2="112" stroke={muted}></line>
-    <text x="348" y="115" font-size="10.5" fill={ink}>helical layers</text>
-    <line x1={pIns.x} x2="346" y1={pIns.y} y2="146" stroke={muted}></line>
-    <text x="348" y="149" font-size="10.5" fill={ink}>insulation</text>
-    <line x1="166" x2={xT + 1} y1={yAx - R + 33} y2={yAx - R + 26} stroke={ink} stroke-width="0.8"></line>
-    <text x="163" y={yAx - R + 37} font-size="10.5" fill={ink} text-anchor="end">stress-relief flap</text>
-    <line x1={apex - 4} x2={apex - 4} y1={ra + 1} y2="231" stroke={muted}></line>
-    <text x={apex - 4} y="242" font-size="10.5" fill={ink} text-anchor="middle">polar boss</text>
-    <text x={apex + 58} y={ra + 16} font-size="10" fill={muted}>nozzle</text>
-    <text x={xT} y="278" font-size="10" fill={muted} text-anchor="middle">tangent line</text>
-    <line x1={xT} x2={xT} y1={yAx - 6} y2="268" stroke={muted}></line>
+    <defs>
+      <linearGradient id="cea-gas" gradientUnits="userSpaceOnUse" x1="10" x2="850" y1="0" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.16"></stop>
+        <stop offset="0.5" stop-color="var(--rd-hot)" stop-opacity="0.34"></stop>
+        <stop offset="0.7" stop-color="var(--rd-hot)" stop-opacity="0.7"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.12"></stop>
+      </linearGradient>
+      <linearGradient id="cea-fade" gradientUnits="userSpaceOnUse" x1="740" x2="850" y1="0" y2="0">
+        <stop offset="0" stop-color="#fff"></stop><stop offset="1" stop-color="#000"></stop>
+      </linearGradient>
+      <mask id="cea-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="860" height="412"><rect width="860" height="412" fill="url(#cea-fade)"></rect></mask>
+    </defs>
+    <DrawDefs id="cea" />
+    <path d={skin} fill="url(#cea-gas)"></path>
+    <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={insulation} fill="var(--rd-insul)"></path>
+      <path d={grain} fill="var(--rd-propellant)"></path>
+      <path d={grain} fill="url(#cea-cut)" stroke="none"></path>
+      <path d={flap} fill="var(--rd-insul)"></path>
+      <!-- composite: helicals as continuous plies, hoops as fibre ends -->
+      <path d={helical} fill="var(--rd-blue)" fill-opacity="0.78"></path>
+      {plies.map((d) => <path d={d} fill="none" stroke-opacity="0.3" stroke-width="0.7"></path>)}
+      <path d={hoop} fill="var(--rd-warn)" fill-opacity="0.78"></path>
+      {hoopDots.map(([x, r]) => <circle cx={x} cy={Y(r)} r="1.1" fill="var(--rd-ink)" fill-opacity="0.45" stroke="none"></circle>)}
+      <path d={ply} fill="var(--rd-insul)"></path>
+      <path d={skirt} fill="var(--rd-muted)" fill-opacity="0.45"></path>
+      {[0.33, 0.67].map((s) => <line x1={xs0 + 34 * s} x2={xs1} y1={Y(rS + 5 + sT * s)} y2={Y(rS + 5 + sT * s)} stroke-opacity="0.3" stroke-width="0.7"></line>)}
+      <path d={area([[xs1 - 10, rS - 26], [xs1 + 12, rS - 26], [xs1 + 12, rS + 5 + sT], [xs1, rS + 5 + sT], [xs1, rS + 5], [xs1 - 10, rS + 5]])} fill="var(--rd-steel)"></path>
+      <!-- metal boss -->
+      <path d={boss} fill="var(--rd-steel)"></path>
+      <path d={boss} fill="url(#cea-cut)" stroke="none"></path>
+      <!-- nozzle -->
+      <g mask="url(#cea-mask)">
+        <path d={liner} fill="var(--rd-insul)"></path>
+        <path d={exitLiner} fill="var(--rd-insul)"></path>
+        <path d={insert} fill="var(--rd-muted)"></path>
+        <path d={shell} fill="var(--rd-steel)"></path>
+        <path d={shell} fill="url(#cea-cut2)" stroke="none"></path>
+      </g>
+      <!-- face seal and bolt -->
+      <rect x={gx} y={Y(rO + 6)} width="9" height="12" fill="var(--rd-panel)"></rect>
+      <path d={oRing(gx + 4.5, Y(rO), 10, 9, 'horizontal')} fill="var(--rd-insul)" stroke-opacity="0.9"></path>
+      <rect x={xFace} y={Y(rB + 6.5)} width="20" height="13" fill="var(--rd-panel)" stroke="none"></rect>
+      <g transform={boltAt} fill="var(--rd-steel)" stroke-opacity="0.8">
+        <path d={bolt.shank}></path><path d={bolt.thread}></path><path d={bolt.head}></path>
+        <path d={`${bolt.shank} ${bolt.thread} ${bolt.head}`} fill="var(--rd-ink)" fill-opacity="0.35" stroke="none"></path><path d={bolt.headEdges} fill="none"></path>
+      </g>
+    </g>
+    <!-- axis and tangent line -->
+    <line x1="4" x2="852" y1={CY} y2={CY} stroke="var(--rd-muted)" stroke-dasharray="14 3 2 3" stroke-width="0.9"></line>
+    <line x1={xT} x2={xT} y1={Y(R + 9)} y2={CY + 14} stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.9" stroke-dasharray="4 4"></line>
+    <!-- names -->
+    <g stroke="var(--rd-ink)" stroke-opacity="0.75">
+      {leaders.map(([a, b, c, d]) => <line x1={a} y1={b} x2={c} y2={d}></line>)}
+    </g>
+    {leaders.map(([, , c, d]) => <circle cx={c} cy={d} r="2.6" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>)}
+    <g font-size="13" fill="var(--rd-ink)">
+      <text x="84" y="50" text-anchor="middle">hoop layers</text>
+      <text x="234" y="50" text-anchor="middle">shear ply (rubber)</text>
+      <text x="470" y="50" text-anchor="middle">aft skirt</text>
+      <text x="597" y="180">helical layers</text>
+      <text x="597" y="214">polar boss (metal)</text>
+      <text x="665" y="254">O-ring</text>
+      <text x="770" y="238" text-anchor="middle">nozzle</text>
+      <text class="halo" x="308" y="322">insulation</text>
+      <text x="216" y="200" text-anchor="end" style="fill: #1b120a">stress-relief flap</text>
+      <text x="60" y="250" style="fill: #1b120a">propellant</text>
+      <text x="60" y="334">bore (hot gas)</text>
+      <text x={xT} y="402" text-anchor="middle">tangent line</text>
+      <text x="852" y="402" text-anchor="end" fill="var(--rd-muted)">motor axis</text>
+    </g>
   </svg>
   <figcaption>
     What the netting sizing leaves out, drawn with the layers exaggerated. The <b>boss</b> carries the load on the
-    opening and the nozzle; its flange is trapped between the insulation and the helicals, which build up toward it. The
+    opening and the nozzle; its flange is trapped between the insulation and the helicals, which build up toward it. The{' '}
     <b>skirt</b> carries the vehicle loads; the rubber <b>shear ply</b> lets the case grow under it without peeling it
     off. The <b>insulation</b> is thickest where the gas turns into the nozzle, and the <b>flap</b> lets the end of the
     grain move away from the dome as it shrinks.

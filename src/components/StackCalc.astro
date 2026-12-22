@@ -154,11 +154,13 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
   .sk-item > * { margin: 0 !important; }
   .sk-dir { border: 0; border-right: 1px solid var(--rd-line); background: transparent; color: var(--rd-ink); font: 600 1rem var(--sl-font-mono); cursor: pointer; }
   .sk-dir:hover, .sk-main:hover { background: color-mix(in srgb, var(--rd-accent) 10%, transparent); }
-  .sk-main { border: 0; background: transparent; color: var(--rd-ink); text-align: left; padding: 0.35rem 0.5rem 0.3rem; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 0.5rem; font: inherit; min-width: 0; }
+  .sk-main { border: 0; background: transparent; color: var(--rd-ink); text-align: left; padding: 0.35rem 0.5rem 0.3rem; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; font: inherit; min-width: 0; }
   .sk-main > * { margin: 0 !important; }
-  .sk-n { font-size: var(--sl-text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sk-v { font: var(--sl-text-xs) var(--sl-font-mono); color: var(--rd-muted); white-space: nowrap; align-self: center; }
-  .sk-bar { grid-column: 1 / -1; height: 3px; background: var(--rd-line); border-radius: 2px; margin-top: 0.3rem !important; }
+  /* the value goes to a second line when the name and the value do not fit on one */
+  .sk-n { font-size: var(--sl-text-sm); max-width: 100%; overflow-wrap: anywhere; }
+  .sk-v { font: var(--sl-text-xs) var(--sl-font-mono); color: var(--rd-muted); white-space: nowrap; }
+  .sk-main > .sk-v { margin-left: auto !important; }
+  .sk-bar { flex: 0 0 100%; height: 3px; background: var(--rd-line); border-radius: 2px; margin-top: 0.3rem !important; }
   .sk-bar i { display: block; height: 100%; background: var(--rd-accent); border-radius: 2px; }
   .sk-edit { border: 1px solid var(--rd-accent); border-top: 0; border-radius: 0 0 6px 6px; margin: -0.3rem 0 0.15rem !important; padding: 0.55rem 0.5rem 0.5rem; display: grid; gap: 0.45rem; background: color-mix(in srgb, var(--rd-accent) 5%, var(--rd-panel)); }
   .sk-edit > * { margin: 0 !important; min-width: 0; }
@@ -184,7 +186,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
   .sk-btns > * { margin: 0 !important; }
   .sk-box { border-top: 1px solid var(--rd-line); padding-top: 0.6rem; display: grid; gap: 0.5rem; }
   .sk-box > * { margin: 0 !important; }
-  .sk-sub { font: var(--sl-text-xs) var(--sl-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); }
+  .sk-sub { font: 600 0.9rem var(--sl-font); color: var(--rd-muted); }
   .sk-check { display: flex !important; align-items: center; gap: 0.4rem; }
   .sk-check input { width: auto; }
   .sk-text summary { cursor: pointer; font-size: var(--sl-text-sm); color: var(--rd-muted); }
@@ -379,7 +381,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
 
     // ---- chart helpers ----
     const nice = (span: number) => { const m = 10 ** Math.floor(Math.log10(span / 5)); return [1, 2, 2.5, 5, 10].map((x) => x * m).find((x) => span / x <= 6)!; };
-    const width = () => Math.round(Math.min(620, Math.max(300, svg.clientWidth || 420)));
+    const width = () => Math.round(Math.min(900, Math.max(300, svg.clientWidth || 420)));
     function frame(o: { x0: number; x1: number; y0: number; y1: number; xl: string; yl: string }) {
       svg.replaceChildren();
       const W = width(), H = 250, L = 64, R = 20, T = 30, B = 40;
@@ -412,27 +414,33 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
         x += 37 + name.length * 7.2;
       }
     };
+    // a row name to the left of a chart: a long one goes on two lines, and only a very long one is cut
+    const rowName = (x: number, y: number, name: string, nm: number) => {
+      const at = name.length > nm ? name.lastIndexOf(' ', Math.min(nm, name.length - 3)) : -1;
+      const cut = (s: string) => (s.length > nm ? `${s.slice(0, nm - 1)}…` : s), lines = at > 0 ? [name.slice(0, at), name.slice(at + 1)] : [name];
+      lines.forEach((s, i) => el('text', { x, y: y + 4 + (i - (lines.length - 1) / 2) * 13, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-ink)' }, cut(s)));
+    };
     const bars = (items: [string, number, number][], xl: string, legendA = 'variance', legendB = 'worst case') => {
       svg.replaceChildren();
-      const W = width(), Lx = Math.min(140, W * 0.34), R = 16, T = 30, B = 34, n = Math.max(1, items.length), row = Math.max(26, Math.min(40, 200 / n)), H = T + B + n * row;
+      const W = width(), Lx = Math.min(200, W * 0.34), R = 16, T = 30, B = 40, n = Math.max(1, items.length), row = Math.max(26, Math.min(40, 200 / n)), H = T + B + n * row;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (v: number) => Lx + Math.min(1, v) * (W - Lx - R);
       for (const v of [0, 0.25, 0.5, 0.75, 1]) {
         el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: v === 0.5 ? 'var(--rd-warn)' : 'var(--rd-line)', 'stroke-dasharray': v === 0.5 ? '4 3' : '' });
-        el('text', { x: X(v), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, `${v * 100}%`);
+        el('text', { x: X(v), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `${v * 100}%`);
       }
       items.forEach(([name, a, b], i) => {
         const y = T + i * row, h = Math.min(11, row * 0.34);
         el('rect', { x: Lx, y: y + row / 2 - h - 1, width: Math.max(1, X(a) - Lx), height: h, rx: 2, fill: 'var(--rd-accent)', 'fill-opacity': 0.85 });
         el('rect', { x: Lx, y: y + row / 2 + 1, width: Math.max(1, X(b) - Lx), height: h, rx: 2, fill: 'var(--rd-steel)', 'fill-opacity': 0.8 });
-        el('text', { x: Math.min(X(a) + 4, W - R - 30), y: y + row / 2 - 2, 'font-size': 10, fill: 'var(--rd-ink)', ...halo }, `${f(100 * a, 0)}%`);
-        const nm = Lx < 120 ? 12 : 17;
-        el('text', { x: Lx - 6, y: y + row / 2 + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--rd-ink)' }, name.length > nm ? `${name.slice(0, nm - 1)}…` : name);
+        el('text', { x: Math.min(X(a) + 4, W - R - 30), y: y + row / 2 - 2, 'font-size': 11.5, fill: 'var(--rd-ink)', ...halo }, `${f(100 * a, 0)}%`);
+        const nm = Math.floor((Lx - 12) / 7);
+        rowName(Lx - 8, y + row / 2, name, nm);
       });
-      el('rect', { x: 8, y: 9, width: 12, height: 8, rx: 2, fill: 'var(--rd-accent)' }); el('text', { x: 24, y: 17, 'font-size': 11, fill: 'var(--rd-ink)' }, legendA);
-      el('rect', { x: 110, y: 9, width: 12, height: 8, rx: 2, fill: 'var(--rd-steel)' }); el('text', { x: 126, y: 17, 'font-size': 11, fill: 'var(--rd-ink)' }, legendB);
-      const half = xl.length * 3.3 + 4; // half the width of the title: centred on the bars, but kept inside the chart
-      el('text', { x: Math.min(Math.max((Lx + W - R) / 2, half), W - half), y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, xl);
+      el('rect', { x: 8, y: 9, width: 12, height: 8, rx: 2, fill: 'var(--rd-accent)' }); el('text', { x: 24, y: 17, 'font-size': 12, fill: 'var(--rd-ink)' }, legendA);
+      el('rect', { x: 110, y: 9, width: 12, height: 8, rx: 2, fill: 'var(--rd-steel)' }); el('text', { x: 126, y: 17, 'font-size': 12, fill: 'var(--rd-ink)' }, legendB);
+      const half = xl.length * 3.65 + 4; // half the width of the title: centred on the bars, but kept inside the chart
+      el('text', { x: Math.min(Math.max((Lx + W - R) / 2, half), W - half), y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, xl);
     };
 
     // ---- the linear stack ----
@@ -451,8 +459,9 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
       if (!asm) return;
       svg.replaceChildren();
       const { cs, st, lsl, usl } = asm, n = cs.length;
-      const W = width(), Lx = Math.min(132, W * 0.32), R = 14, rowH = n > 8 ? 16 : 20, T = 26;
-      const resY = T + n * rowH + 22, histTop = resY + 24, histBot = histTop + 92, H = histBot + 34;
+      const W = width(), Lx = Math.min(200, W * 0.32), R = 14, T = 12, nm = Math.floor((Lx - 9) / 7.2);
+      const rowH = cs.some((c) => c.name.length > nm) ? 31 : n > 8 ? 18 : 22;
+      const resY = T + n * rowH + 32, histTop = resY + 32, histBot = histTop + 110, H = histBot + 42;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const lim = [lsl, usl].filter((v): v is number => v !== undefined).map((v) => Math.abs(v - st.nominal));
       const D = Math.max(st.wc, ...lim, 1e-9) * 1.12, d0 = -D, d1 = D;
@@ -461,39 +470,40 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
       // grid in result units
       let step = nice(2 * D);
       while (step > 0 && (2 * D) / step > (W - Lx - R) / 52) step *= 2;
-      const dp = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
-      for (let v = Math.ceil(d0 / step) * step, _k = 0; (v <= d1 + 1e-9) && _k < 2000; v += step, _k++) {
-        el('line', { x1: X(v), x2: X(v), y1: T - 4, y2: histBot, stroke: 'var(--rd-line)', 'stroke-opacity': Math.abs(v) < 1e-12 ? 1 : 0.6 });
-        el('text', { x: X(v), y: histBot + 14, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, f(st.nominal + v, dp + 1));
+      let dp = 0; while (dp < 5 && Math.abs(step * 10 ** dp - Math.round(step * 10 ** dp)) > 1e-6) dp++;
+      for (let k = Math.ceil((st.nominal + d0) / step - 1e-9), _k = 0; k * step <= st.nominal + d1 + 1e-9 && _k < 2000; k++, _k++) {
+        const x = X(k * step - st.nominal);
+        el('line', { x1: x, x2: x, y1: T - 4, y2: histBot, stroke: 'var(--rd-line)', 'stroke-opacity': 0.7 });
+        el('text', { x, y: histBot + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, f(k * step, dp));
       }
-      el('text', { x: (Lx + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'result');
+      el('line', { x1: X(0), x2: X(0), y1: T - 4, y2: histBot, stroke: 'var(--rd-ink)', 'stroke-opacity': 0.6, 'stroke-dasharray': '5 4' });
+      el('text', { x: (Lx + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'result of the loop, mm');
       // part bands
       dots = [];
       cs.forEach((c, i) => {
-        const h = Math.abs(c.sens) * (c.hi - c.lo) / 2, y = rowY(i), nm = Lx < 110 ? 11 : 16;
-        el('text', { x: Lx - 6, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--rd-ink)' }, c.name.length > nm ? `${c.name.slice(0, nm - 1)}…` : c.name);
+        const h = Math.abs(c.sens) * (c.hi - c.lo) / 2, y = rowY(i);
+        rowName(Lx - 8, y, c.name, nm);
         el('rect', { x: X(-h), y: y - 4, width: Math.max(1.5, X(h) - X(-h)), height: 8, rx: 4, fill: c.dist === 'uniform' ? 'var(--rd-warn)' : 'var(--rd-steel)', 'fill-opacity': 0.55 });
         dots.push(el('circle', { cx: X(0), cy: y, r: 4, fill: 'var(--rd-accent)', class: 'sk-dot', opacity: 0 }) as SVGCircleElement);
       });
       // result line: worst-case and RSS bands, limits
-      el('line', { x1: Lx - 2, x2: W - R, y1: resY - 13, y2: resY - 13, stroke: 'var(--rd-line)' });
-      el('text', { x: Lx - 6, y: resY + 4, 'text-anchor': 'end', 'font-size': 11, 'font-weight': 600, fill: 'var(--rd-ink)' }, 'Result');
-      el('rect', { x: X(-st.wc), y: resY - 6, width: X(st.wc) - X(-st.wc), height: 12, rx: 6, fill: 'var(--rd-muted)', 'fill-opacity': 0.25 });
-      el('rect', { x: X(st.rssMin - st.nominal), y: resY - 6, width: X(st.rssMax - st.nominal) - X(st.rssMin - st.nominal), height: 12, rx: 6, fill: 'var(--rd-blue)', 'fill-opacity': 0.45 });
+      el('line', { x1: Lx - 2, x2: W - R, y1: resY - 23, y2: resY - 23, stroke: 'var(--rd-line)' });
+      for (const [name, y, a, b, col] of [['worst case', resY - 9, -st.wc, st.wc, 'var(--rd-muted)'], ['RSS', resY + 9, st.rssMin - st.nominal, st.rssMax - st.nominal, 'var(--rd-blue)']] as [string, number, number, number, string][]) {
+        el('text', { x: Lx - 8, y: y + 4, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 600, fill: 'var(--rd-ink)' }, nm < 18 ? name : `Result, ${name}`);
+        el('rect', { x: X(a), y: y - 6, width: Math.max(1.5, X(b) - X(a)), height: 12, rx: 6, fill: col, 'fill-opacity': 0.6 });
+      }
       resDot = el('circle', { cx: X(0), cy: resY, r: 5.5, fill: 'var(--rd-ink)', stroke: 'var(--rd-panel)', 'stroke-width': 1.5, class: 'sk-dot', opacity: 0 }) as SVGCircleElement;
       for (const v of [lsl, usl]) if (v !== undefined) {
-        el('line', { x1: X(v - st.nominal), x2: X(v - st.nominal), y1: resY - 12, y2: histBot, stroke: 'var(--rd-accent)', 'stroke-width': 2 });
+        const x = X(v - st.nominal), low = v === lsl, t = `${low ? 'lower' : 'upper'} limit ${f(v)}`, w = t.length * 7.2;
+        el('line', { x1: x, x2: x, y1: resY - 18, y2: histBot, stroke: 'var(--rd-accent)', 'stroke-width': 2 });
+        const right = low ? x + 6 + w < W - R : x - 6 - w < Lx;
+        el('text', { x: x + (right ? 6 : -6), y: histTop + 6, 'text-anchor': right ? 'start' : 'end', 'font-size': 12, fill: 'var(--rd-accent)', ...halo }, t);
       }
       // histogram base
       el('line', { x1: Lx, x2: W - R, y1: histBot, y2: histBot, stroke: 'var(--rd-ink)', 'stroke-opacity': 0.5 });
       bars0 = []; binCounts = new Array(geo.nb).fill(0);
       const bw = (W - Lx - R) / geo.nb;
       for (let b = 0; b < geo.nb; b++) bars0.push(el('rect', { x: Lx + b * bw + 0.4, y: histBot, width: Math.max(0.8, bw - 0.8), height: 0, fill: 'var(--rd-steel)', 'fill-opacity': 0.6 }) as SVGRectElement);
-      // legend
-      const lgY = 16, lgX = Math.max(Lx, W - 210);
-      el('rect', { x: lgX, y: lgY - 8, width: 12, height: 8, rx: 4, fill: 'var(--rd-muted)', 'fill-opacity': 0.4 }); el('text', { x: lgX + 16, y: lgY, 'font-size': 10, fill: 'var(--rd-muted)' }, 'worst');
-      el('rect', { x: lgX + 58, y: lgY - 8, width: 12, height: 8, rx: 4, fill: 'var(--rd-blue)', 'fill-opacity': 0.6 }); el('text', { x: lgX + 74, y: lgY, 'font-size': 10, fill: 'var(--rd-muted)' }, 'RSS');
-      if (lsl !== undefined || usl !== undefined) { el('line', { x1: lgX + 112, x2: lgX + 112, y1: lgY - 9, y2: lgY + 1, stroke: 'var(--rd-accent)', 'stroke-width': 2 }); el('text', { x: lgX + 117, y: lgY, 'font-size': 10, fill: 'var(--rd-muted)' }, 'limit'); }
       if (showFull) histFrom(asm.mcSorted, asm.N, true); else histFrom(Float64Array.from(sums), sums.length, false);
     }
     function histFrom(vals: Float64Array | number[], N: number, full: boolean) {
@@ -738,7 +748,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
     };
     const capLin = () => (view === 'share'
       ? 'Each row’s share of the variance (red) and of the worst case (grey). The dashed line is 50%: a row past it controls the stack.'
-      : 'Each part varies inside its band (grey; amber for a uniform part). Press “Build assemblies” to draw assemblies one at a time: each red dot is a part, the black dot is the result, and the histogram builds below against the worst-case and RSS bands and the limits. “Run all” shows the full Monte Carlo.');
+      : 'Each part varies inside its band, drawn from the nominal (dashed line). An amber band is a uniform part. Press “Build assemblies” to draw assemblies one at a time: each small dot is a part, the large dot is the result, and the histogram builds below against the worst-case and RSS bands and the limits. “Run all” shows the full Monte Carlo.');
 
     function run() {
       const out: Row[] = [], notes: [string, string][] = [];

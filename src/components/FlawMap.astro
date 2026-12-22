@@ -1,70 +1,124 @@
 ---
-// Flaws and the zones of a case-bonded grain, in a half-section along its length: the port above, the propellant, the
-// liner and insulation and the case below. The band next to the bore has the highest strain: a void or a crack there
-// is a reject. Small voids deep in the web are accepted by size and count. An unbond at the end of the bond is open to
-// the port, so the gas gets behind the grain at ignition. Schematic.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', ok = 'var(--rd-ok)';
-const x0 = 40, x1 = 400, yb = 62, yc = 182; // grain ends, bore surface, bond
-const crack = `M302,${yb} L307,${yb + 8} L302,${yb + 15} L309,${yb + 25}`;
-const deep = [[146, 128], [160, 141], [137, 146], [171, 124], [152, 157]];
-const cross = (cx: number, cy: number, s: number) => `M${cx - s},${cy - s} L${cx + s},${cy + s} M${cx - s},${cy + s} L${cx + s},${cy - s}`;
+// Flaws and the zones of a case-bonded grain: the upper half of a section along the 300 mm tube of the worked example
+// (bore radius 50 mm, web 100 mm, 1.8 units for 1 mm; the length is broken). The shading is the hoop strain, (a/r)².
+// The crack is longitudinal, as the hoop strain opens it, so this section shows its face.
+import DrawDefs from './DrawDefs.astro';
+import { motorSection, path, span, type Pt } from '../lib/draw';
+
+const S = 1.8, CY = 350, a = 50, b = 150;
+const Y = (r: number) => CY - S * r, YB = Y(a), YC = Y(b);
+const G0 = 150, GA = 262, G1 = 640; // the forward face, the break, the aft face
+const M = motorSection({ cy: CY, xF: G0, xA: G1, ro: S * b + 16, dome: 148, wall: 8, rFwd: 92, rAft: 132, ins: [8, 8, 12] });
+const chamber = path([...M.lines.insIn.map(([x, r]): Pt => [x, CY - r]), [M.lines.insIn.at(-1)![0], CY], [M.lines.insIn[0][0], CY]]);
+const stops = span(0, 1, 10).map((u) => ({ u, o: 0.72 * (a / (a + (b - a) * u)) ** 2 }));
+const deep: Pt[] = [[318, 206], [339, 211], [357, 203], [378, 209], [397, 205], [418, 210]];
+// the crack: 100 mm long and 5 mm deep, open to the bore
+const cx0 = 372, cx1 = 372 + 100 * S;
+const crack = path([[cx0, YB], ...span(0.04, 0.96, 24).map((u, i): Pt => [cx0 + u * (cx1 - cx0), YB - 5 * S * Math.min(1, 7 * u, 7 * (1 - u)) * (0.86 + 0.14 * Math.sin(i * 2.4))]), [cx1, YB]]);
+const wave = (x: number) => span(52, CY + 2, 40).map((y): Pt => [x + 3 * Math.sin((y - 52) / 11), y]);
+const [wA, wB] = [wave(250), wave(GA)];
+const tags = [
+  { x: 276, y: 168, t: 'accept', c: 'var(--rd-ok)' },
+  { x: 276, y: 314, t: 'reject', c: 'var(--rd-accent)' },
+  { x: 442, y: 314, t: 'reject', c: 'var(--rd-accent)' },
+  { x: 498, y: 138, t: 'reject', c: 'var(--rd-accent)' },
+];
+const ink = 'var(--rd-ink)';
 ---
 
 <figure class="viz flm">
   <p class="viz-title">Flaws and the zones of a grain</p>
-  <svg viewBox="0 0 440 250" role="img" aria-labelledby="flm-desc" style="max-width: 640px; margin: 0 auto;">
+  <svg viewBox="0 0 860 362" role="img" aria-labelledby="flm-desc">
     <desc id="flm-desc">
-      A half-section of a case-bonded grain along its length: the gas in the port at the top, the propellant below it,
-      then the liner and insulation and the case. A band of propellant next to the bore is shaded: there the strain is
-      highest, and a void or a crack in it is a reject. A void in that band and a crack running from the bore into it
-      are marked as rejects. A few small voids deep in the web are marked as accepted by size and count. At the aft end
-      of the grain the propellant has come away from the liner, and the gap opens to the end face, so the gas reaches
-      the insulation behind the grain at ignition.
+      The upper half of a section along a case-bonded grain, with the centreline at the bottom. The strain is highest at
+      the bore and falls to 25% halfway into the web and to 11% at the case. A void next to the bore and a crack along
+      the bore are rejects. Small voids 30 mm deep in the web are accepted. At the aft end the propellant has come away
+      from the insulation. The gap is open at the end face, and an arrow shows gas that goes round the face and into it.
+      That unbond is a reject. No unbond is accepted at the two ends of the bond.
     </desc>
+    <DrawDefs id="flmp" />
     <defs>
-      <marker id="flm-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={hot}></path></marker>
+      <linearGradient id="flmp-e" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={YB} y2={YC}>
+        {stops.map((q) => <stop offset={q.u} stop-color="var(--rd-accent)" stop-opacity={q.o}></stop>)}
+      </linearGradient>
     </defs>
-    <!-- port, grain, bond line, case -->
-    <rect x={x0} y="34" width={x1 - x0} height={yb - 34} fill="var(--rd-panel)" stroke="none"></rect>
-    <text x={x0 + 6} y="28" font-size="10" fill={muted}>port</text>
-    <rect x={x0} y={yb} width={x1 - x0} height={yc - yb} fill="var(--rd-propellant)" fill-opacity="0.35"></rect>
-    <rect x={x0} y={yb} width={x1 - x0} height="18" fill={hot} fill-opacity="0.14"></rect>
-    <line x1={x0} y1={yb + 18} x2={x1} y2={yb + 18} stroke={hot} stroke-width="1" stroke-dasharray="4 3"></line>
-    <text x={x0 + 6} y={yb + 13} font-size="10" fill={ink}>highest strain</text>
-    <rect x={x0} y={yc} width={x1 - x0} height="7" fill="var(--rd-steel)" fill-opacity="0.5"></rect>
-    <line x1={x0 - 12} y1={yc + 10} x2={x1 + 12} y2={yc + 10} stroke={ink} stroke-width="3"></line>
-    <line x1={x0} y1={yb} x2={x0} y2={yc} stroke={ink} stroke-width="2"></line>
-    <line x1={x1} y1={yb} x2={x1} y2={yc} stroke={ink} stroke-width="2"></line>
-    <line x1={x0} y1={yb} x2={x1} y2={yb} stroke={ink} stroke-width="1.6"></line>
-    <!-- the ends of the bond -->
-    <rect x={x0} y={yc - 16} width="34" height="16" fill="none" stroke={hot} stroke-dasharray="3 2"></rect>
-    <rect x={x1 - 34} y={yc - 16} width="34" height="16" fill="none" stroke={hot} stroke-dasharray="3 2"></rect>
-    <!-- a void near the bore, and a crack at the bore: rejects -->
-    <circle cx="250" cy={yb + 9} r="4" fill="var(--rd-panel)" stroke={hot} stroke-width="1.6"></circle>
-    <path d={cross(250, yb + 9, 7)} stroke={hot} stroke-width="1.4"></path>
-    <path d={crack} fill="none" stroke={hot} stroke-width="2.2"></path>
-    <text x="154" y="52" font-size="11" fill={hot}>a void near the bore</text>
-    <line x1="246" y1="55" x2="249" y2={yb + 3} stroke={hot}></line>
-    <text x="318" y="52" font-size="11" fill={hot}>a crack</text>
-    <line x1="322" y1="55" x2="306" y2={yb + 2} stroke={hot}></line>
-    <!-- small voids deep in the web: accepted by size and count -->
-    {deep.map(([cx, cy]) => <circle cx={cx} cy={cy} r="3" fill="var(--rd-panel)" stroke={ok} stroke-width="1.4"></circle>)}
-    <!-- an unbond at the aft end, open to the end face -->
-    <rect x="318" y={yc - 3} width={x1 - 318} height="3.5" fill="var(--rd-panel)" stroke={hot} stroke-width="1"></rect>
-    <line x1={x1 + 22} y1={yc - 22} x2={x1 + 4} y2={yc - 4} stroke={hot} stroke-width="1.8" marker-end="url(#flm-a)"></line>
-    <text x={x1 + 26} y={yc - 30} text-anchor="end" font-size="10" fill={hot}>gas</text>
-    <!-- labels below the case -->
-    <text x={x0} y="213" font-size="11" fill={ok}>small voids deep in the web:</text>
-    <text x={x0} y="228" font-size="11" fill={ok}>accepted by size and count</text>
-    <line x1="120" y1="203" x2="148" y2="161" stroke={ok}></line>
-    <text x="434" y="213" text-anchor="end" font-size="11" fill={hot}>an unbond open at the end:</text>
-    <text x="434" y="228" text-anchor="end" font-size="11" fill={hot}>gas behind the grain</text>
-    <line x1="360" y1="203" x2="352" y2={yc + 2} stroke={hot}></line>
-    <text x={x0} y="244" font-size="10" fill={muted}>dashed boxes: the ends of the bond, where no unbond is accepted</text>
+    <path d={chamber} fill="var(--rd-hot)" fill-opacity="0.13"></path>
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <rect x={G0} y={YC} width={G1 - G0} height={YB - YC} fill="var(--rd-panel)" stroke="none"></rect>
+      <rect x={G0} y={YC} width={G1 - G0} height={YB - YC} fill="var(--rd-propellant)" fill-opacity="0.42"></rect>
+      <rect x={G0} y={YC} width={G1 - G0} height={YB - YC} fill="url(#flmp-e)" stroke="none"></rect>
+      <path d={M.insulation} fill="var(--rd-insul)"></path>
+      {[M.fwdDome, M.cylinder, M.aftDome].map((d) => <path d={d} fill="var(--rd-steel)"></path>)}
+      {/* the rings at the two openings */}
+      <path d={path([[2, CY - 118], [18, CY - 118], [22, CY - 100], [22, CY - 80], [2, CY - 80]])} fill="var(--rd-steel)"></path>
+      <path d={path([[760, CY - 166], [786, CY - 166], [786, CY - 112], [768, CY - 112], [764, CY - 136]])} fill="var(--rd-steel)"></path>
+    </g>
+
+    {/* the flaws */}
+    <g fill="var(--rd-panel)" stroke={ink} stroke-width="1.4">
+      {deep.map(([x, y]) => <circle cx={x} cy={y} r={2.5 * S}></circle>)}
+      <circle cx="302" cy={YB - 10} r={2.5 * S}></circle>
+      <path d={crack}></path>
+    </g>
+    <path d={path([[G1 - 50 * S, YC], [G1, YC], [G1, YC + 10]])} fill="var(--rd-panel)"></path>
+    <path d={path([[G1 - 50 * S, YC], [G1, YC], [G1, YC + 10]])} fill="var(--rd-hot)" stroke={ink} stroke-width="1"></path>
+    <path d={`M560,${CY - 22} H640 C700,${CY - 22} 704,${CY - 60} 704,${CY - 130} C704,${YC + 40} 690,${YC + 8} ${G1 + 5},${YC + 5.5}`} fill="none" stroke="var(--rd-hot)" stroke-width="3.6" marker-end="url(#flmp-hot)"></path>
+
+    {/* the length is broken */}
+    <path d={path([...wA, ...wB.slice().reverse()])} fill="var(--rd-panel)"></path>
+    {[wA, wB].map((w) => <path d={path(w, false)} fill="none" stroke="var(--rd-muted)" stroke-width="1.1"></path>)}
+    <line x1="2" x2="800" y1={CY} y2={CY} stroke="var(--rd-muted)" stroke-width="0.9" stroke-dasharray="16 4 3 4"></line>
+
+    {/* the strain, from the bore to the case */}
+    <g font-size="12.5" fill={ink}>
+      <line x1="162" x2="162" y1={YB - 3} y2={YC + 6} stroke={ink} stroke-width="1.4" marker-end="url(#flmp-ink)"></line>
+      {[[a, '100%', -6], [100, '25%', 4], [b, '11%', 14]].map(([r, t, d]) => <text x="172" y={Y(+r) + +d}>{t}</text>)}
+      {[[100]].map(([r]) => <line x1="158" x2="166" y1={Y(r)} y2={Y(r)} stroke={ink} stroke-width="1.4"></line>)}
+      <text x="172" y={Y(76)}>strain</text>
+      <text x="172" y={Y(76) + 16}>(a/r)²</text>
+    </g>
+
+    {/* names */}
+    <g stroke={ink} stroke-width="1" fill="none">
+      <path d={path([[372, 152], [360, 196]], false)}></path>
+      <path d={path([[302, 278], [302, YB - 4]], false)}></path>
+      <path d={path([[470, 278], [470, YB - 3]], false)}></path>
+      <path d={path([[590, 104], [606, YC + 4]], false)}></path>
+      <path d={path([[336, 44], [336, YC - 12]], false)}></path>
+      <path d={path([[452, 44], [452, YC - 4]], false)}></path>
+      {[[G0, G0 + 54], [G1 - 54, G1]].map(([p, q]) => <path d={`M${p},56 V48 H${q} V56`} stroke="var(--rd-accent)" stroke-width="1.8"></path>)}
+    </g>
+    <g fill={ink}>
+      {[[302, YB - 10], [470, YB - 4], [606, YC + 3], [336, YC - 12], [452, YC - 4]].map(([x, y]) => <circle cx={x} cy={y} r="2.4"></circle>)}
+    </g>
+    <g font-size="13" fill={ink}>
+      <text x="276" y="146">5 mm voids, 30 mm deep</text>
+      <text x="276" y="292">void near the bore</text>
+      <text x="442" y="292">crack along the bore</text>
+      <text x="498" y="116">unbond at the end</text>
+      <text x="336" y="38" text-anchor="middle">case</text>
+      <text x="452" y="38" text-anchor="middle">insulation</text>
+      <text x="714" y={CY - 128} fill="var(--rd-hot)" font-weight="600">gas</text>
+      <text x="172" y={CY - 20} fill="var(--rd-muted)">port</text>
+      <text x="808" y={CY + 4} font-size="12" fill="var(--rd-muted)">axis</text>
+    </g>
+    <g font-size="13" fill="var(--rd-accent)">
+      <text x={G0 + 27} y="22" text-anchor="middle">end of the bond:</text>
+      <text x={G0 + 27} y="40" text-anchor="middle">no unbond accepted</text>
+      <text x={G1 - 27} y="22" text-anchor="middle">end of the bond:</text>
+      <text x={G1 - 27} y="40" text-anchor="middle">no unbond accepted</text>
+    </g>
+    {tags.map((q) => (
+      <g>
+        <rect x={q.x} y={q.y - 14} width="58" height="19" rx="3" fill={q.c}></rect>
+        <text x={q.x + 29} y={q.y} text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--rd-panel)">{q.t}</text>
+      </g>
+    ))}
   </svg>
   <figcaption>
-    A half-section of a case-bonded grain. Next to the bore the strain is highest, so a void or a crack there is a
+    Half of a section along a case-bonded grain. Next to the bore the strain is highest, so a void or a crack there is a
     reject. Small voids deep in the web are accepted by size and count. At the ends of the bond, an unbond is open to the
-    port and the gas gets behind the grain at ignition. Schematic.
+    port and the gas gets behind the grain at ignition. The length is broken; the insulation, the case and the unbond
+    gap are drawn thicker than they are.
   </figcaption>
 </figure>

@@ -1,103 +1,174 @@
 ---
-// A filament-wound case in side view, with real geodesic fibre paths: helicals at ±α over the cylinder and the
-// isotensoid domes, turning at the polar bosses, and the hoop layer over the cylinder, cut back on the right to show
-// the helicals under it. Paths from src/lib/composite.ts (Clairaut: R sin α = r0).
-import { domeGeodesic, isotensoid } from '../lib/composite';
+// Animation: the boss opening sets the wind angle of a filament-wound case. One band turns at the boss, the pattern
+// closes, a band at 30° does not get to the boss, and a larger opening gives more helical and less hoop fibre.
+// State: geodesic() in src/lib/ex/geodesic.ts. Geodesics on the isotensoid dome, for illustration only.
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { GEODESIC, geodesic, gdAngle, gdBar, gdBare, gdCurve, gdEnd, gdForced, gdHoopEnd, gdMark, gdNet, gdX, gdXY, gdY } from '../lib/ex/geodesic';
+import { attrs } from '../lib/explainer';
+import { isotensoid } from '../lib/composite';
 
-const R = 66, cy = 124, L = 196, x0 = 122, x1 = x0 + L, xm = x0 + 92; // hoops from x0 to xm
-const rho0 = 1 / 3, alpha = Math.asin(rho0), tanA = Math.tan(alpha);
-const g = domeGeodesic(rho0, 60);
-const d = isotensoid(rho0);
-const h = d.height * R, rc = d.rhoC * R;
-
-type Pt = { x: number; y: number; front: boolean; cyl: boolean };
-function circuit(phi0: number): Pt[] {
-  const pts: Pt[] = [];
-  let phi = phi0;
-  const push = (x: number, rho: number, ph: number, cyl: boolean) =>
-    pts.push({ x, y: cy - rho * R * Math.cos(ph), front: Math.sin(ph) > 0.02, cyl });
-  const run = (from: number, to: number) => {
-    for (let k = 0; k <= 48; k++) { const x = from + ((to - from) * k) / 48; push(x, 1, phi + (Math.abs(x - from) * tanA) / R, true); }
-    phi += (L * tanA) / R;
-  };
-  const dome = (xe: number, dir: number) => {
-    for (const p of g.pts) push(xe + dir * p.z * R, p.rho, phi + p.phi, false);
-    phi += g.turn + 0.35; // and around the boss
-    for (const p of [...g.pts].reverse()) push(xe + dir * p.z * R, p.rho, phi + (g.turn - p.phi), false);
-    phi += g.turn;
-  };
-  run(x0, x1); dome(x1, 1); run(x1, x0); dome(x0, -1);
-  return pts;
-}
-// the visible (front) runs of each path, without the helicals that the hoop layer covers
-const paths: string[] = [];
-for (let c = 0; c < 9; c++) {
-  let cur: string[] = [];
-  const flush = () => { if (cur.length > 1) paths.push('M' + cur.join(' L')); cur = []; };
-  for (const p of circuit((c * 2 * Math.PI) / 9)) {
-    const show = p.front && !(p.cyl && p.x < xm);
-    if (show) cur.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`); else flush();
-  }
-  flush();
-}
-// silhouette: domes from the profile, top and bottom
-const domePts = (xe: number, dir: number, sgn: number) => d.profile.map((p) => `${(xe + dir * p.z * R).toFixed(1)},${(cy - sgn * p.rho * R).toFixed(1)}`);
-const outline = `M${domePts(x0, -1, 1).reverse().join(' L')} L${x1},${cy - R} L${domePts(x1, 1, 1).slice(1).join(' L')}`
-  + ` M${domePts(x0, -1, -1).reverse().join(' L')} L${x1},${cy + R} L${domePts(x1, 1, -1).slice(1).join(' L')}`;
-const hoops = Array.from({ length: Math.floor((xm - x0) / 4.5) }, (_, k) => x0 + 2 + k * 4.5);
-const xa = x1 - 64, la = 46; // the α annotation, at the front of the cylinder where the projection shows the true angle
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
+const S = geodesic([1, 1, 1, 1]);
+const G = GEODESIC, { R, cy, xc, yaw, chart: C, bar: Q } = G;
+const L = G.LR * R, cs = Math.cos(yaw);
+const a1 = gdAngle[0].toFixed(1), a2 = gdAngle[1].toFixed(0);
+const build = isotensoid(G.open[0]).buildUp(G.open[0] * Math.SQRT2).toFixed(1);
+const v = (x: number) => x.toFixed(2);
+const steps = [
+  { ms: G.ms[0], html: `<b>Follow one band.</b> It leaves the cylinder at ${a1}° and climbs the dome. On the shortest path (a geodesic), r·sin α stays constant. Thus the angle grows as the radius r gets smaller. At 90° the fibre can go no nearer to the axis. It runs around the boss and comes back.` },
+  { ms: G.ms[1], html: `<b>The pattern closes.</b> Each circuit starts a small turn after the one before it, until the fibre covers the case in two directions. Near the boss, the same fibres go around smaller circles. At 1.41 times the opening radius r<sub>0</sub>, the layer is ${build} times as thick as on the cylinder.` },
+  { ms: G.ms[2], html: `<b>Now ask for ${a2}° with the same boss.</b> You can push the band to the boss, but that path is not a geodesic. The tension pulls the fibre sideways, and friction can hold only a little. The band slides back until it turns at 0.50 R. A ring of dome around the boss stays bare.` },
+  { ms: G.ms[3], html: `<b>Freeze the boss opening first.</b> For ${a2}°, the opening must be R/2. Then the helicals need ${v(gdNet[1].helical)} pR/σ of fibre instead of ${v(gdNet[0].helical)}, and the hoops need less. The total stays at 1.5 pR/σ. If the nozzle makes the opening larger later, the angle, the dome shape and the hoop layer all change.` },
+];
+const shaft = [gdBar(-gdEnd(0) - 58, -gdEnd(0), 11), gdBar(gdEnd(0), gdEnd(0) + 62, 11)];
+const top = (x: number) => gdXY(x, R, 0);
+const [mx, my] = gdMark;
+const xR = 26, xr = 547;
+const tl = top(-L / 2)[0], tr = top(L / 2)[0];
 ---
 
-<figure class="viz winding">
-  <p class="viz-title">A filament-wound case: helicals, hoops and bosses</p>
-  <svg viewBox="0 0 440 262" role="img" aria-labelledby="wind-desc" style="max-width: 640px; margin: 0 auto;">
-    <desc id="wind-desc">
-      A wound case in side view. Helical fibres cross the cylinder at a small angle alpha to the axis, in two directions,
-      making a diamond pattern. They run over the domes and turn around a metal boss at each end. On the left part of the
-      cylinder the hoop layer, wound at ninety degrees, covers the helicals. The angle alpha at the cylinder is set by the
-      radius of the boss opening: R times sine alpha equals r zero.
+<Explainer name="geodesic" title="Animation · the boss opening sets the wind angle" steps={steps}>
+  <svg viewBox="0 0 860 346" role="img" aria-labelledby="gd-desc">
+    <desc id="gd-desc">
+      Left: a wound motor case on its winding shaft, with the aft end turned to the viewer. One band of fibre crosses the
+      cylinder at 19.5 degrees, climbs the dome, turns around the metal boss and comes back. More circuits close the
+      pattern. A band at 30 degrees turns before it gets to the boss and leaves a bare ring. Then the opening grows from
+      one third to one half of the radius, the pattern goes to 30 degrees, and hoops cover the cylinder. Right: the fibre
+      angle against the radius, which gets to 90 degrees at the opening. Below it, bars show the helical and hoop fibre
+      for the two openings. The totals are equal.
     </desc>
-    <line x1="40" x2="400" y1={cy} y2={cy} stroke={muted} stroke-dasharray="12 3 2 3" stroke-width="0.8"></line>
-    <path d={outline} fill="var(--rd-panel2)" fill-opacity="0.6" stroke="none"></path>
-    <path d={`M${x0},${cy - R} L${x1},${cy - R} L${x1},${cy + R} L${x0},${cy + R} Z`} fill="var(--rd-panel2)" fill-opacity="0.6"></path>
-    {paths.map((p) => <path d={p} fill="none" stroke="var(--rd-blue)" stroke-width="1.1" stroke-opacity="0.85"></path>)}
-    {hoops.map((x) => <line x1={x} x2={x} y1={cy - R} y2={cy + R} stroke="var(--rd-warn)" stroke-width="2.2" stroke-opacity="0.75"></line>)}
-    <line x1={xm} x2={xm} y1={cy - R - 3} y2={cy + R + 3} stroke="var(--rd-warn)" stroke-width="1" stroke-dasharray="3 2"></line>
-    <path d={outline} fill="none" stroke={ink} stroke-width="1.4"></path>
-    <line x1={x0} x2={x1} y1={cy - R} y2={cy - R} stroke={ink} stroke-width="1.4"></line>
-    <line x1={x0} x2={x1} y1={cy + R} y2={cy + R} stroke={ink} stroke-width="1.4"></line>
-    {[x0 - h, x1 + h].map((xe, k) => (
-      <rect x={k ? xe - 3 : xe - 13} y={cy - rc - 2} width="16" height={2 * rc + 4} rx="2" fill="var(--rd-steel)" stroke={ink} stroke-width="0.8"></rect>
-    ))}
-    <!-- α at the front of the cylinder -->
-    <line x1={xa} x2={xa + la + 8} y1={cy} y2={cy} stroke={ink} stroke-width="1" stroke-dasharray="3 2"></line>
-    <line x1={xa} x2={xa + la * Math.cos(alpha)} y1={cy} y2={cy - la * Math.sin(alpha)} stroke="var(--rd-accent)" stroke-width="2.2"></line>
-    <path d={`M${xa + 30},${cy} A30,30 0 0 0 ${(xa + 30 * Math.cos(alpha)).toFixed(1)},${(cy - 30 * Math.sin(alpha)).toFixed(1)}`} fill="none" stroke="var(--rd-accent)" stroke-width="1.2"></path>
-    <text x={xa + 34} y={cy - 4} font-size="12" fill="var(--rd-accent)" font-weight="700">α</text>
+    <defs>
+      <linearGradient id="gd-round" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="var(--rd-ink)" stop-opacity="0.05"></stop>
+        <stop offset="0.3" stop-color="var(--rd-ink)" stop-opacity="0.16"></stop>
+        <stop offset="1" stop-color="var(--rd-ink)" stop-opacity="0"></stop>
+      </linearGradient>
+      <clipPath id="gd-lay"><rect data-k="lay" x="40" y="40" height="280" {...attrs(S.lay)}></rect></clipPath>
+      <clipPath id="gd-wipe"><rect data-k="wipe" y={C.y0 - 6} height={C.y1 - C.y0 + 8} {...attrs(S.wipe)}></rect></clipPath>
+    </defs>
+    <DrawDefs id="gd" />
+
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)" {...attrs(S.stat)}>{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.rd)}>{S.rd.text}</text>
+
+    <!-- the shaft and the forward boss, behind the case -->
+    <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" fill="var(--rd-steel)">
+      <path d={shaft[0]}></path>
+      <path data-k="fboss" {...attrs(S.fboss)}></path>
+    </g>
+    <path data-k="body" fill="var(--rd-panel2)" {...attrs(S.body)}></path>
+    <path data-k="back" fill="none" stroke="var(--rd-blue)" stroke-width="1.6" stroke-dasharray="4 4" {...attrs(S.back)}></path>
+    <path data-k="shade" fill="url(#gd-round)" {...attrs(S.shade)}></path>
+
+    <!-- the helicals -->
+    <path data-k="front" fill="none" stroke="var(--rd-blue)" stroke-width="2.4" stroke-linejoin="round" {...attrs(S.front)}></path>
+    <path data-k="wind" fill="none" stroke="var(--rd-blue)" stroke-width="2.4" stroke-linejoin="round" {...attrs(S.wind)}></path>
+    <g data-k="bare" {...attrs(S.bare)}><path d={gdBare()} fill="var(--rd-panel2)" fill-rule="evenodd"></path><path d={gdBare()} fill="var(--rd-accent)" fill-opacity="0.4" fill-rule="evenodd"></path></g>
+    <g data-k="ghost" {...attrs(S.ghost)}><path d={gdForced()} fill="none" stroke="var(--rd-muted)" stroke-width="1.6" stroke-dasharray="5 4"></path></g>
+    <g clip-path="url(#gd-lay)"><path data-k="band" fill="none" stroke="var(--rd-accent)" stroke-width="3" stroke-linejoin="round" {...attrs(S.band)}></path></g>
+    <!-- the hoops -->
+    <path data-k="hoopb" fill="var(--rd-panel2)" {...attrs(S.hoopb)}></path>
+    <path data-k="hoops" fill="none" stroke="var(--rd-warn)" stroke-width="4" {...attrs(S.hoops)}></path>
+    <path data-k="rim" fill="none" stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="1.2" {...attrs(S.rim)}></path>
+
+    <!-- the aft boss and the shaft -->
+    <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" fill="var(--rd-steel)">
+      <path data-k="boss" {...attrs(S.boss)}></path>
+      <path data-k="face" {...attrs(S.face)}></path>
+    </g>
+    <path data-k="bore" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" {...attrs(S.bore)}></path>
+    <path d={shaft[1]} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></path>
+
+    <circle data-k="head" r="5" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.head)}></circle>
+
+    <!-- the angle at the front of the cylinder -->
+    <line x1={mx - 8} x2={mx + 92} y1={my} y2={my} stroke="var(--rd-ink)" stroke-width="1" stroke-dasharray="8 3 2 3"></line>
+    <path data-k="ang" fill="none" stroke="var(--rd-accent)" stroke-width="2.6" {...attrs(S.ang)}></path>
+    <path data-k="arc" fill="none" stroke="var(--rd-accent)" stroke-width="1.4" {...attrs(S.arc)}></path>
+    <text data-k="angt" class="halo" style="stroke: var(--rd-panel2); stroke-width: 8px" x={mx + 72} font-size="13" font-weight="700" fill="var(--rd-accent)" {...attrs(S.angt)}>{S.angt.text}</text>
+
     <!-- R and r0 -->
-    <line x1={x1 - 10} x2={x1 - 10} y1={cy} y2={cy - R + 2} stroke={ink} stroke-width="1"></line>
-    <path d={`M${x1 - 13},${cy - R + 8} L${x1 - 10},${cy - R + 2} L${x1 - 7},${cy - R + 8}`} fill="none" stroke={ink} stroke-width="1"></path>
-    <text x={x1 - 14} y={cy - R / 2 + 4} font-size="11.5" fill={ink} text-anchor="end">R</text>
-    <line x1={x1 + h + 22} x2={x1 + h + 22} y1={cy} y2={cy - rho0 * R} stroke={ink} stroke-width="1"></line>
-    <path d={`M${x1 + h + 19},${cy - rho0 * R + 6} L${x1 + h + 22},${cy - rho0 * R} L${x1 + h + 25},${cy - rho0 * R + 6}`} fill="none" stroke={ink} stroke-width="1"></path>
-    <text x={x1 + h + 26} y={cy - rho0 * R / 2 + 4} font-size="11.5" fill={ink}>r₀</text>
+    <g stroke="var(--rd-ink)" stroke-width="0.9">
+      <line x1={xR - 6} x2="52" y1={cy} y2={cy} stroke-dasharray="8 3 2 3"></line>
+      <line x1={xR - 6} x2={tl - 4} y1={cy - R} y2={cy - R} stroke-opacity="0.6"></line>
+      <line x1={xR} x2={xR} y1={cy} y2={cy - R} marker-end="url(#gd-ink)"></line>
+      <line x1="520" x2={xr + 6} y1={cy} y2={cy} stroke-dasharray="8 3 2 3"></line>
+      <path data-k="r0e" fill="none" stroke-opacity="0.6" {...attrs(S.r0e)}></path>
+      <line data-k="r0d" x1={xr} x2={xr} y1={cy} marker-end="url(#gd-ink)" {...attrs(S.r0d)}></line>
+    </g>
+    <text x={xR + 8} y={cy - R / 2 + 4} font-size="13" font-weight="600" fill="var(--rd-ink)">R</text>
+    <text data-k="r0t" x={xr + 8} font-size="13" font-weight="600" fill="var(--rd-ink)" {...attrs(S.r0t)}>r₀</text>
+
     <!-- labels -->
-    <line x1={x0 + 46} x2={x0 + 46} y1={cy - R - 18} y2={cy - R - 2} stroke={muted}></line>
-    <text x={x0 + 46} y={cy - R - 34} font-size="10.5" fill={ink} text-anchor="middle">hoop layer, 90°</text>
-    <text x={x0 + 46} y={cy - R - 20} font-size="10" fill={muted} text-anchor="middle">cylinder only</text>
-    <line x1={x1 - 46} x2={x1 - 46} y1={cy - R - 18} y2={cy - R - 2} stroke={muted}></line>
-    <text x={x1 - 46} y={cy - R - 34} font-size="10.5" fill={ink} text-anchor="middle">helical layer, ±α</text>
-    <text x={x1 - 46} y={cy - R - 20} font-size="10" fill={muted} text-anchor="middle">cylinder and domes</text>
-    <line x1={x1 + h + 5} x2={x1 + h + 5} y1={cy + rc + 4} y2={cy + R + 6} stroke={muted}></line>
-    <text x={x1 + h + 5} y={cy + R + 18} font-size="10.5" fill={ink} text-anchor="middle">polar boss</text>
-    <text x={x0 - h - 4} y={cy + R + 18} font-size="10" fill={muted} text-anchor="middle">isotensoid dome</text>
-    <text x="220" y="254" font-size="11.5" fill={ink} text-anchor="middle">R sin α = r₀: the boss opening sets the wind angle</text>
+    <g font-size="12.5" fill="var(--rd-ink)">
+      <text x="516" y="296" text-anchor="middle">polar boss</text>
+      <path data-k="blab" fill="none" stroke="var(--rd-ink)" stroke-width="0.9" {...attrs(S.blab)}></path>
+      <circle data-k="bdot" r="2.5" {...attrs(S.bdot)}></circle>
+      <g data-k="lhel" {...attrs(S.lhel)}>
+        <text x={tr - 6} y="50" text-anchor="middle">helicals, ±α</text>
+        <line x1={tr - 10} x2={tr - 26} y1="55" y2={cy - R + 16} stroke="var(--rd-ink)" stroke-width="0.9"></line>
+        <circle cx={tr - 26} cy={cy - R + 16} r="2.5"></circle>
+      </g>
+      <g data-k="lhoop" {...attrs(S.lhoop)}>
+        <text x={(tl + gdHoopEnd) / 2} y="50" text-anchor="middle">hoops, 90°</text>
+        <line x1={(tl + gdHoopEnd) / 2} x2={(tl + gdHoopEnd) / 2} y1="55" y2={cy - R + 8} stroke="var(--rd-ink)" stroke-width="0.9"></line>
+        <circle cx={(tl + gdHoopEnd) / 2} cy={cy - R + 8} r="2.5"></circle>
+        <text x="62" y="314">hoops: on the cylinder only, cut away to show the helicals</text>
+      </g>
+      <g data-k="lbare" {...attrs(S.lbare)}>
+        <text x="470" y="50" text-anchor="middle" fill="var(--rd-accent)" font-weight="600">bare ring</text>
+        <line x1="468" x2={xc + (gdEnd(0) - 2) * cs + 4} y1="55" y2={cy - 0.42 * R} stroke="var(--rd-accent)" stroke-width="1.1"></line>
+        <circle cx={xc + (gdEnd(0) - 2) * cs + 4} cy={cy - 0.42 * R} r="2.5" fill="var(--rd-accent)"></circle>
+      </g>
+    </g>
+
+    <!-- the angle against the radius -->
+    <text x={C.x0 - 28} y="46" font-size="12" fill="var(--rd-ink)">fibre angle α, degrees</text>
+    {[0, 30, 60, 90].map((t) => (
+      <g>
+        <line x1={C.x0} x2={C.x1} y1={gdY(t)} y2={gdY(t)} stroke="var(--rd-line)" stroke-width={t ? 0.8 : 1.4}></line>
+        <text x={C.x0 - 7} y={gdY(t) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{t}</text>
+      </g>
+    ))}
+    {[0, 0.25, 0.5, 0.75, 1].map((t) => <text x={gdX(t)} y={C.y1 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{t}</text>)}
+    <text x={(C.x0 + C.x1) / 2} y={C.y1 + 32} font-size="12" text-anchor="middle" fill="var(--rd-ink)">radius r ÷ R</text>
+    <g data-k="curve2" {...attrs(S.curve2)}>
+      <path d={gdCurve(G.open[1])} fill="none" stroke="var(--rd-accent)" stroke-width="2.6"></path>
+      <text x={gdX(1) + 6} y={gdY(gdAngle[1]) + 4} font-size="12" font-weight="600" fill="var(--rd-accent)">{a2}°</text>
+      <text class="halo" x={gdX(0.62)} y={gdY(70)} font-size="12" fill="var(--rd-ink)">r₀ = R/2</text>
+    </g>
+    <g clip-path="url(#gd-wipe)"><path d={gdCurve(G.open[0])} fill="none" stroke="var(--rd-blue)" stroke-width="2.6"></path></g>
+    <text x={gdX(1) + 6} y={gdY(gdAngle[0]) + 6} font-size="12" font-weight="600" fill="var(--rd-ink)">{a1}°</text>
+    <text class="halo" x={gdX(0.29)} y={gdY(70)} font-size="12" text-anchor="end" fill="var(--rd-ink)">r₀ = R/3</text>
+    <circle data-k="dot" r="4.5" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.dot)}></circle>
+
+    <!-- the fibre in the cylinder -->
+    <text x={C.x0 - 28} y="244" font-size="12" fill="var(--rd-ink)"><tspan fill="var(--rd-blue)" font-weight="600">helical</tspan> + <tspan fill="var(--rd-warn)" font-weight="600">hoop</tspan> fibre, × pR/σ</text>
+    {Q.y.map((y, i) => <text x={Q.x0 - 7} y={y + 13.5} font-size="12" text-anchor="end" fill="var(--rd-ink)">{i ? 'R/2' : 'R/3'}</text>)}
+    {[0, 0.5, 1, 1.5].map((t) => (
+      <g>
+        <line x1={Q.x0 + (Q.w * t) / Q.max} x2={Q.x0 + (Q.w * t) / Q.max} y1={t ? Q.y[1] + Q.h + 2 : Q.y[0] - 5} y2={Q.y[1] + Q.h + 6} stroke="var(--rd-muted)" stroke-width="1"></line>
+        <text x={Q.x0 + (Q.w * t) / Q.max} y={Q.y[1] + Q.h + 19} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{t}</text>
+      </g>
+    ))}
+    <rect data-k="hel1" x={Q.x0} y={Q.y[0]} height={Q.h} fill="var(--rd-blue)" {...attrs(S.hel1)}></rect>
+    <rect data-k="hel2" x={Q.x0} y={Q.y[1]} height={Q.h} fill="var(--rd-blue)" {...attrs(S.hel2)}></rect>
+    <rect data-k="hop1" y={Q.y[0]} height={Q.h} fill="var(--rd-warn)" {...attrs(S.hop1)}></rect>
+    <rect data-k="hop2" y={Q.y[1]} height={Q.h} fill="var(--rd-warn)" {...attrs(S.hop2)}></rect>
+    <g data-k="bval" font-size="11.5" font-weight="600" fill="var(--rd-panel)" {...attrs(S.bval)}>
+      {gdNet.map((q, i) => (
+        <Fragment>
+          <text x={Q.x0 + (Q.w * q.helical) / Q.max / 2} y={Q.y[i] + 13.2} text-anchor="middle">{v(q.helical)}</text>
+          <text x={Q.x0 + (Q.w * (q.helical + q.hoop / 2)) / Q.max} y={Q.y[i] + 13.2} text-anchor="middle">{v(q.hoop)}</text>
+          <text x={Q.x0 + Q.w + 6} y={Q.y[i] + 13.2} font-size="12" fill="var(--rd-ink)">{v(q.total)}</text>
+        </Fragment>
+      ))}
+    </g>
   </svg>
-  <figcaption>
-    Real geodesic paths for an opening of one third of the radius (α = 19.5°). The helicals run at ±α along the
-    cylinder, over the domes and around the bosses; they carry all of the axial load and part of the hoop load. The
-    hoops (cut back on the right to show the helicals) carry the rest of the hoop load and stop at the ends of the
-    cylinder. Only the front of each path is drawn.
-  </figcaption>
-</figure>
+  <Fragment slot="caption">
+    Geodesic paths computed here on an isotensoid dome, for this example only. The view turns with the mandrel, so the case
+    stays still and the fibre moves. Dashed parts are behind the case, and a real pattern has no gaps. The bars come from the
+    netting analysis of this page. A real band has a width and some friction. These limit the build-up at the boss, and
+    permit a small change of the angle.
+  </Fragment>
+</Explainer>

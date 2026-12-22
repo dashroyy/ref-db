@@ -42,13 +42,14 @@ const uid = `cv${Math.random().toString(36).slice(2, 8)}`;
         <defs>
           {[['a', 'var(--rd-blue)'], ['b', 'var(--rd-accent)'], ['c', 'var(--rd-warn)'], ['d', 'var(--rd-muted)'], ['e', 'var(--rd-ok)']].map(([k, c]) => (
             <radialGradient id={`${uid}-${k}`} cx="35%" cy="32%" r="70%">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85" />
-              <stop offset="28%" style={`stop-color:${c}`} stop-opacity="1" />
-              <stop offset="100%" style={`stop-color:${c}`} stop-opacity="0.55" />
+              <stop offset="0%" style={`stop-color:color-mix(in srgb, ${c} 25%, white)`} />
+              <stop offset="30%" style={`stop-color:${c}`} />
+              <stop offset="100%" style={`stop-color:color-mix(in srgb, ${c} 50%, var(--rd-char))`} />
             </radialGradient>
           ))}
         </defs>
         <g data-scene></g>
+        <g data-tag style="font-family: var(--sl-font-mono)" pointer-events="none"></g>
       </svg>
       <p class="cv-tip">Drag to rotate.</p>
       <dl class="readouts" data-out></dl>
@@ -94,13 +95,15 @@ const uid = `cv${Math.random().toString(36).slice(2, 8)}`;
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const val = (n: string) => (form.elements.namedItem(n) as RadioNodeList | HTMLInputElement).value;
     const on = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).checked;
-    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!, scene = root.querySelector<SVGGElement>('[data-scene]')!;
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!, scene = root.querySelector<SVGGElement>('[data-scene]')!, tagBox = root.querySelector<SVGGElement>('[data-tag]')!;
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
     const spinBtn = $('[data-spin]');
-    let mode = 'crystal', yaw = -0.6, pitch = 0.42, spin = !calm(), visible = true, raf = 0, last = 0;
+    // the start view keeps the atom in the cell clear of the corner atoms
+    const VIEW: Record<string, [number, number]> = { crystal: [0.44, 0.27], bond: [-0.35, 0.25] };
+    let mode = 'crystal', [yaw, pitch] = VIEW.crystal, tag: { s: string; c?: string; b?: boolean; low?: boolean }[] = [], spin = !calm(), visible = true, raf = 0, last = 0;
 
     // ---- the model of the current view: points (with a colour and a radius), lines, and a polygon ----
-    type Atom = { p: V3; fill: string; r: number; label?: string; dim?: boolean };
+    type Atom = { p: V3; fill: string; r: number; label?: string };
     type Line = { a: V3; b: V3; stroke: string; w: number; dash?: string; op?: number };
     let model: { atoms: Atom[]; lines: Line[]; poly?: V3[]; dots?: { p: V3 }[]; centre: V3; size: number } = { atoms: [], lines: [], centre: [0, 0, 0], size: 1 };
 
@@ -120,23 +123,27 @@ const uid = `cv${Math.random().toString(36).slice(2, 8)}`;
           if (l < n) lines.push({ a: [Math.cos(a), Math.sin(a), z], b: [Math.cos(a), Math.sin(a), z + C_HCP], stroke: 'var(--rd-muted)', w: 1 });
         }
       } else {
-        for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
-          lines.push({ a: [i, j, 0], b: [i, j, n], stroke: 'var(--rd-muted)', w: 1 });
-          lines.push({ a: [i, 0, j], b: [i, n, j], stroke: 'var(--rd-muted)', w: 1 });
-          lines.push({ a: [0, i, j], b: [n, i, j], stroke: 'var(--rd-muted)', w: 1 });
+        for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) for (let k = 0; k < n; k++) {
+          lines.push({ a: [i, j, k], b: [i, j, k + 1], stroke: 'var(--rd-muted)', w: 1.2 });
+          lines.push({ a: [i, k, j], b: [i, k + 1, j], stroke: 'var(--rd-muted)', w: 1.2 });
+          lines.push({ a: [k, i, j], b: [k + 1, i, j], stroke: 'var(--rd-muted)', w: 1.2 });
         }
       }
       if (on('bonds')) for (const [i, j] of bonds(s, pts)) lines.push({ a: pts[i], b: pts[j], stroke: 'var(--rd-ink)', w: 2.2, op: 0.55 });
       const centre: V3 = s === 'hcp' ? [0, 0, (n * C_HCP) / 2] : [n / 2, n / 2, n / 2];
       // HCP stands with c vertical: swap y and z so the hexagons lie flat
       const fix = (p: V3): V3 => (s === 'hcp' ? [p[0], p[2], p[1]] : p);
+      // the atoms that name the structure: the body centre, the face centres, the middle layer
+      const names = (p: V3) => (s === 'hcp' ? Math.abs((p[2] / C_HCP) % 1 - 0.5) < 1e-6 : p.some((v) => Math.abs(v % 1 - 0.5) < 1e-6));
       model = {
-        atoms: pts.map((p) => ({ p: fix(p), r, fill: slip ? (onSlipPlane(s, p) ? 'b' : 'd') : 'a', dim: slip && !onSlipPlane(s, p) })),
+        atoms: pts.map((p) => ({ p: fix(p), r, fill: slip ? (onSlipPlane(s, p) ? 'b' : 'd') : names(p) ? 'b' : 'a' })),
         lines: lines.map((l) => ({ ...l, a: fix(l.a), b: fix(l.b) })),
         poly: slip ? slipPlane(s).map(fix) : undefined,
         centre: fix(centre), size: s === 'hcp' ? Math.max(1.45, n * C_HCP * 0.75) : n * 0.95,
       };
       const f = cellFacts(s), info = STRUCTURES[s];
+      tag = [{ s: `${s.toUpperCase()}: ${info.name[0].toLowerCase()}${info.name.slice(1)}`, b: true }, { s: `${coordination(s)} neighbours per atom` }, { s: `${(f.apf * 100).toFixed(0)}% packed` },
+        { s: slip ? 'atoms on the slip plane' : s === 'bcc' ? 'atom at the centre of the cell' : s === 'fcc' ? 'atoms at the centres of the faces' : 'atoms of the middle layer', c: 'var(--rd-accent)', low: true }];
       $('[data-out]').innerHTML = `
         <div class="readout primary"><dt>${info.name}</dt><dd>${s.toUpperCase()} <small>${info.metals}</small></dd></div>
         <div class="readout"><dt>Neighbours per atom</dt><dd>${coordination(s)} <small>atoms per ${s === 'hcp' ? 'hexagonal prism' : 'cell'}: ${f.n}</small></dd></div>
@@ -194,6 +201,7 @@ const uid = `cv${Math.random().toString(36).slice(2, 8)}`;
         covalent: ['Shared electron pairs between fixed neighbours', 'No: bonds point in fixed directions', 'No, or poorly', 'Diamond, silicon carbide, silicon nitride, silicon'],
       };
       const [held, slips, conducts, ex] = facts[kind];
+      tag = [{ s: `${kind[0].toUpperCase() + kind.slice(1)} bond`, b: true }, { s: verdict[1], c: verdict[0] === 'bad' ? 'var(--rd-accent)' : verdict[0] === 'warn' ? 'var(--rd-warn)' : 'var(--rd-ok)' }];
       $('[data-out]').innerHTML = `
         <div class="readout primary ${verdict[0]}"><dt>Under shear</dt><dd>${verdict[1]} <small>${verdict[2]}</small></dd></div>
         <div class="readout"><dt>What holds the atoms</dt><dd>${kind[0].toUpperCase() + kind.slice(1)} <small>${held}</small></dd></div>
@@ -214,15 +222,20 @@ const uid = `cv${Math.random().toString(36).slice(2, 8)}`;
       const y2 = cp * y - spp * z1, z2 = spp * y + cp * z1;
       const f = 6, persp = f / (f - z2 / model.size);
       const scale = (Math.min(W, H) * 0.44) / (model.size + 0.75 * (model.atoms[0]?.r ?? 0));
-      return { x: W / 2 + x1 * scale * persp, y: H / 2 - y2 * scale * persp, z: z2, k: scale * persp };
+      return { x: W * 0.57 + x1 * scale * persp, y: H / 2 - y2 * scale * persp, z: z2, k: scale * persp };
     }
 
     function draw() {
       const W = 640, H = 400;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const items: { z: number; s: string }[] = [];
+      // a line ends at the surface of the atoms that it joins
+      const key = (p: V3) => p.map((v) => Math.round(v * 1e4) + 0).join(), rad = new Map(model.atoms.map((a) => [key(a.p), a.r]));
       for (const l of model.lines) {
-        const a = project(l.a, W, H), b = project(l.b, W, H);
+        const d = l.b.map((v, k) => v - l.a[k]), len = Math.hypot(...d), ta = (rad.get(key(l.a)) ?? 0) / len, tb = (rad.get(key(l.b)) ?? 0) / len;
+        if (ta + tb > 0.98) continue;
+        const at = (t: number) => l.a.map((v, k) => v + d[k] * t) as V3;
+        const a = project(at(ta), W, H), b = project(at(1 - tb), W, H);
         items.push({ z: (a.z + b.z) / 2 - 0.01, s: `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${l.stroke}" stroke-width="${l.w}" ${l.dash ? `stroke-dasharray="${l.dash}"` : ''} stroke-opacity="${l.op ?? 0.6}" stroke-linecap="round"/>` });
       }
       if (model.poly) {
@@ -231,7 +244,7 @@ const uid = `cv${Math.random().toString(36).slice(2, 8)}`;
       }
       for (const a of model.atoms) {
         const q = project(a.p, W, H), r = Math.max(2, a.r * q.k);
-        items.push({ z: q.z, s: `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r.toFixed(1)}" fill="url(#${uid}-${a.fill})" ${a.dim ? 'fill-opacity="0.45"' : ''}/>${a.label && r > 7 ? `<text x="${q.x.toFixed(1)}" y="${(q.y + r * 0.35).toFixed(1)}" text-anchor="middle" font-size="${Math.min(16, r).toFixed(0)}" font-weight="700" fill="var(--rd-panel)" fill-opacity="0.75" pointer-events="none">${a.label}</text>` : ''}` });
+        items.push({ z: q.z, s: `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r.toFixed(1)}" fill="url(#${uid}-${a.fill})"/>${a.label && r > 7 ? `<text x="${q.x.toFixed(1)}" y="${(q.y + r * 0.35).toFixed(1)}" text-anchor="middle" font-size="${Math.min(16, r).toFixed(0)}" font-weight="700" fill="var(--rd-panel)" fill-opacity="0.75" pointer-events="none">${a.label}</text>` : ''}` });
       }
       for (const e of electrons) {
         const q = project(e.p, W, H);
@@ -239,6 +252,7 @@ const uid = `cv${Math.random().toString(36).slice(2, 8)}`;
       }
       items.sort((a, b) => a.z - b.z);
       scene.innerHTML = items.map((i) => i.s).join('');
+      tagBox.innerHTML = tag.map((t, k) => `<text x="16" y="${t.low ? H - 16 : 24 + k * 17}" font-size="${t.b ? 13 : 11.5}" ${t.b ? 'font-weight="600"' : ''} fill="${t.c ?? (t.b ? 'var(--rd-ink)' : 'var(--rd-muted)')}">${t.s}</text>`).join('');
     }
 
     // ---- animation: auto-rotate and the electron sea; stops when motion is paused or the viewer is off screen ----
@@ -275,14 +289,14 @@ const uid = `cv${Math.random().toString(36).slice(2, 8)}`;
     const end = () => { dragging = false; };
     svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
     spinBtn.addEventListener('click', () => { spin = !spin; spinBtn.setAttribute('aria-pressed', String(spin)); kick(); });
-    $('[data-reset]').addEventListener('click', () => { yaw = -0.6; pitch = 0.42; draw(); });
+    $('[data-reset]').addEventListener('click', () => { [yaw, pitch] = VIEW[mode]; draw(); });
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
     tabs.forEach((b) => b.addEventListener('click', () => {
       mode = b.dataset.tab!;
       tabs.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
       root.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== mode));
       if (mode === 'crystal') electrons = [];
-      yaw = mode === 'bond' ? -0.35 : -0.6; pitch = mode === 'bond' ? 0.25 : 0.42;
+      [yaw, pitch] = VIEW[mode];
       rebuild(); kick();
     }));
     form.addEventListener('input', () => { rebuild(); kick(); });

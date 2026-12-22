@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import MotorCutaway from '../../../components/MotorCutaway.astro';
+import OneBurn from '../../../components/OneBurn.astro';
 import PressureEquilibrium from '../../../components/PressureEquilibrium.astro';
 import Adv from '../../../components/Adv.astro';
 
@@ -80,6 +81,10 @@ design parameter.
   is that in a motor, the tap opens more as the level increases ($p^n$). While the plug hole "wins" ($n<1$), the level
   still becomes stable. If the tap won ($n \geq 1$), the bath would overflow, for any size of plug hole.
 </Analogy>
+
+The animation shows one full burn: the balance, the climb and the end.
+
+<OneBurn />
 
 <Adv label="Interactive tool: the chamber pressure balance">
 

@@ -1,38 +1,89 @@
 ---
-// Taylor's principle: the GO gauge checks the full form (the envelope), the NOGO gauge checks one local size.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', bad = 'var(--rd-accent)', blue = 'var(--rd-blue)';
+// The NOGO gauge on an oval hole. A round plug sits on the small diameter and does not enter, so it accepts the bad
+// hole. A two-point gauge across the large diameter enters, so it finds the bad hole. The bent shaft and the GO gauge
+// are in the animation TaylorPrinciple.
+import DrawDefs from './DrawDefs.astro';
+
+const ink = 'var(--rd-ink)', hot = 'var(--rd-accent)', ok = 'var(--rd-ok)', steel = 'var(--rd-steel)';
+const a = 108, b = 82, rn = 94; // the half axes of the hole and the radius of the NOGO size
+const cy = 184, cL = 222, cR = 640, pw = 142, ph = 116;
+const n = (v: number) => v.toFixed(1);
+// where the plug crosses the edge of the hole
+const x0 = Math.sqrt((rn * rn / (b * b) - 1) / (1 / (b * b) - 1 / (a * a))), y0 = Math.sqrt(rn * rn - x0 * x0);
+const over = (cx: number, s: 1 | -1) => `M${n(cx - x0)},${n(cy + s * y0)} A${rn},${rn} 0 0 ${s < 0 ? 1 : 0} ${n(cx + x0)},${n(cy + s * y0)} A${a},${b} 0 0 ${s < 0 ? 0 : 1} ${n(cx - x0)},${n(cy + s * y0)} Z`;
+const plate = (cx: number) => `M${cx - pw + 14},${cy - ph} H${cx + pw - 14} a14,14 0 0 1 14,14 V${cy + ph - 14} a14,14 0 0 1 -14,14 H${cx - pw + 14} a14,14 0 0 1 -14,-14 V${cy - ph + 14} a14,14 0 0 1 14,-14 Z M${cx - a},${cy} a${a},${b} 0 1 0 ${2 * a},0 a${a},${b} 0 1 0 ${-2 * a},0 Z`;
+const bh = 21, bx = Math.sqrt(rn * rn - bh * bh); // the flat gauge: a slice of the round plug
+const bar = `M${n(cR - bx)},${cy - bh} H${n(cR + bx)} A${rn},${rn} 0 0 1 ${n(cR + bx)},${cy + bh} H${n(cR - bx)} A${rn},${rn} 0 0 1 ${n(cR - bx)},${cy - bh} Z`;
+const knurl = (cx: number, r: number) => Array.from({ length: 36 }, (_, i) => { const t = (i * Math.PI) / 18; return `M${n(cx + r * Math.cos(t))},${n(cy + r * Math.sin(t))} L${n(cx + (r - 6) * Math.cos(t + 0.09))},${n(cy + (r - 6) * Math.sin(t + 0.09))}`; }).join(' ');
 ---
 
 <figure class="viz taylor">
-  <p class="viz-title">Taylor's principle</p>
-  <svg viewBox="0 0 360 256" role="img" aria-labelledby="taylor-desc" style="max-width: 520px; margin: 0 auto;">
+  <p class="viz-title">Why the NOGO gauge must be two-point</p>
+  <svg viewBox="0 0 860 372" role="img" aria-labelledby="taylor-desc">
     <desc id="taylor-desc">
-      Left: a bowed shaft and a full-length GO ring gauge. Each local diameter of the shaft is in tolerance, but the bow
-      makes the shaft larger than its envelope, and the shaft hits the ring wall. The GO ring rejects it. Right: an oval
-      hole. A round NOGO pin does not enter, because the small diameter of the oval is under the NOGO size, so a round pin
-      passes the hole. A two-point NOGO gauge across the large diameter enters and rejects the hole.
+      The same plate with the same oval hole, two times, seen along the hole. The large diameter of the hole is more than
+      the NOGO size and its small diameter is less. Left: a round NOGO plug touches the plate above and below the hole
+      and stops, so the bad hole passes. Right: a flat two-point NOGO gauge, turned across the large diameter, enters.
+      The bad hole is found.
     </desc>
-    <text x="88" y="20" text-anchor="middle" font-size="13" fill={ink}>GO: full form</text>
-    <rect x="34" y="52" width="108" height="12" fill={steel} fill-opacity="0.6"></rect>
-    <rect x="34" y="124" width="108" height="12" fill={steel} fill-opacity="0.6"></rect>
-    <path d="M14,74 Q88,46 162,74 L162,118 Q88,90 14,118 Z" fill={blue} fill-opacity="0.35" stroke={blue} stroke-width="1.5"></path>
-    <path d="M62,64 Q88,56 114,64 Z" fill={bad} stroke={bad} stroke-width="2"></path>
-    <text x="88" y="158" text-anchor="middle" font-size="13" fill={bad}>bow hits the ring</text>
+    <DrawDefs id="tyg" />
+    {[cL, cR].map((cx) => (
+      <g>
+        <path d={plate(cx)} fill={steel} fill-opacity="0.6" fill-rule="evenodd" stroke={ink} stroke-opacity="0.55"></path>
+        <path d={`M${cx - a},${cy} a${a},${b} 0 1 0 ${2 * a},0 a${a},${b} 0 1 0 ${-2 * a},0 Z`} fill="var(--rd-panel2)" stroke={ink} stroke-width="1.4"></path>
+      </g>
+    ))}
 
-    <text x="268" y="20" text-anchor="middle" font-size="13" fill={ink}>NOGO: one size</text>
-    <ellipse cx="268" cy="94" rx="62" ry="40" fill="none" stroke={ink} stroke-width="2"></ellipse>
-    <circle cx="268" cy="94" r="46" fill="none" stroke={bad} stroke-width="1.5" stroke-dasharray="5 3"></circle>
-    <rect x="222" y="89" width="92" height="10" rx="2" fill={blue} fill-opacity="0.75"></rect>
-    <text x="268" y="158" text-anchor="middle" font-size="13" fill={blue}>two-point gauge enters</text>
+    <!-- the round plug, stopped on the plate -->
+    <circle cx={cL} cy={cy} r={rn} fill={steel} stroke={ink} stroke-width="1.2"></circle>
+    <circle cx={cL} cy={cy} r={rn - 6} fill="none" stroke={ink} stroke-opacity="0.35"></circle>
+    <path d={over(cL, -1)} fill={hot}></path>
+    <path d={over(cL, 1)} fill={hot}></path>
+    <path d={`M${cL - a},${cy} a${a},${b} 0 1 0 ${2 * a},0 a${a},${b} 0 1 0 ${-2 * a},0 Z`} fill="none" stroke={ink} stroke-opacity="0.7" stroke-dasharray="5 4"></path>
 
-    <text x="6" y="190" font-size="13" fill={muted}>Left: every local size is in tolerance, but</text>
-    <text x="6" y="208" font-size="13" fill={muted}>the bent shaft does not fit its mating part.</text>
-    <text x="6" y="230" font-size="13" fill={muted}>Right: a round NOGO pin (dashed) does not</text>
-    <text x="6" y="248" font-size="13" fill={muted}>enter, so it passes the oval, oversize hole.</text>
+    <!-- the flat gauge, in the hole -->
+    <path d={bar} fill={steel} stroke={ink} stroke-width="1.2"></path>
+
+    <!-- the handles, toward the reader -->
+    {[cL, cR].map((cx) => (
+      <g stroke={ink}>
+        <circle cx={cx} cy={cy} r="34" fill={steel} stroke-width="1.2"></circle>
+        <path d={knurl(cx, 34)} stroke-opacity="0.55" stroke-width="1"></path>
+        <circle cx={cx} cy={cy} r="27" fill="var(--rd-panel)" stroke-width="0.8"></circle>
+        <text x={cx} y={cy + 4.5} text-anchor="middle" font-size="13" font-weight="600" fill={ink} stroke="none">NOGO</text>
+      </g>
+    ))}
+
+    <!-- dimensions -->
+    <g stroke={ink} stroke-width="1" fill="none">
+      <g stroke-opacity="0.6">
+        <path d={`M${cL - pw - 2},${cy - b} H56 M${cL - pw - 2},${cy + b} H56`}></path>
+        <path d={`M${cL + pw + 2},${cy - rn} H388 M${cL + pw + 2},${cy + rn} H388`}></path>
+        <path d={`M${cR - a},${cy + 8} V${cy + ph + 34} M${cR + a},${cy + 8} V${cy + ph + 34}`}></path>
+        <path d={`M${n(cR - rn)},${cy - 6} V46 M${n(cR + rn)},${cy - 6} V46`}></path>
+      </g>
+      <path d={`M62,${cy - b} V${cy + b}`} marker-start="url(#tyg-ink)" marker-end="url(#tyg-ink)"></path>
+      <path d={`M382,${cy - rn} V${cy + rn}`} marker-start="url(#tyg-ink)" marker-end="url(#tyg-ink)"></path>
+      <path d={`M${cR - a},${cy + ph + 28} H${cR + a}`} marker-start="url(#tyg-ink)" marker-end="url(#tyg-ink)"></path>
+      <path d={`M${cR - rn},52 H${cR + rn}`} marker-start="url(#tyg-ink)" marker-end="url(#tyg-ink)"></path>
+    </g>
+    <g font-size="13" fill={ink} text-anchor="middle">
+      <text transform={`translate(50 ${cy}) rotate(-90)`}>small diameter</text>
+      <text transform={`translate(402 ${cy}) rotate(-90)`}>NOGO size</text>
+      <text x={cR} y="42">NOGO size</text>
+      <text x={cR} y={cy + ph + 21}>large diameter</text>
+    </g>
+
+    <!-- the results -->
+    <text x={cL} y="20" text-anchor="middle" font-size="15" font-weight="600" fill={ink}>Round plug: it stops</text>
+    <text x={cR} y="20" text-anchor="middle" font-size="15" font-weight="600" fill={ink}>Two-point gauge: it enters</text>
+    <text x={cL} y="361" text-anchor="middle" font-size="15" font-weight="600" fill={hot}>the bad hole passes</text>
+    <text x={cR} y="361" text-anchor="middle" font-size="15" font-weight="600" fill={ok}>the bad hole is found</text>
   </svg>
   <figcaption>
-    The GO gauge represents the mating part, so it checks the full form over the full length. The NOGO gauge checks one
-    local size at a time, in each direction. ISO 8015 and ASME Y14.5 differ on whether the envelope applies by default,
-    so the drawing tells which one applies (see <a href="../gdt/">GD&amp;T</a>).
+    A NOGO gauge must not enter a good hole. This hole is too large in one direction, and the oval is exaggerated. A round
+    plug stops on the small diameter, so it does not find the error. Use a two-point gauge in more than one direction. ISO
+    8015 and ASME Y14.5 differ on whether the envelope applies by default, so the drawing tells which one applies
+    (see <a href="../gdt/">GD&amp;T</a>).
   </figcaption>
 </figure>

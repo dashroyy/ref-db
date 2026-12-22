@@ -57,12 +57,16 @@ const steps = [
       </linearGradient>
     </defs>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="24" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="24" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <!-- the plate, side view, coloured by its temperature -->
     <rect data-k="orig" x={plate.x0} y={y0} width={plate.x1 - plate.x0} height={y1 - y0} fill="none" stroke="var(--rd-muted)" stroke-dasharray="4 4" {...attrs(S.orig)}></rect>
-    <path data-k="plate" d={S.plate.d} fill="var(--rd-panel)"></path>
+    <rect data-k="cutT" x={plate.x0} y={y0} width={plate.x1 - plate.x0} fill="var(--rd-muted)" fill-opacity="0.12" {...attrs(S.cutT)}></rect>
+    <rect data-k="cutB" x={plate.x0} width={plate.x1 - plate.x0} fill="var(--rd-muted)" fill-opacity="0.12" {...attrs(S.cutB)}></rect>
+    <text data-k="cutTL" x={xm} y={y0 + 20} font-size="12" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.cutTL)}>{QUENCH.cut} mm removed</text>
+    <text data-k="cutBL" x={xm} y={y1 - 12} font-size="12" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.cutBL)}>{QUENCH.cut} mm removed</text>
+    <path data-k="plate" d={S.plate.d} fill="var(--rd-steel)" fill-opacity="0.45"></path>
     <path data-k="heat" d={S.heat.d} fill="url(#qs-temp)"></path>
     <path data-k="edge" d={S.plate.d} fill="none" stroke="var(--rd-ink)" stroke-width="1.2"></path>
     <g data-k="water" fill="none" stroke="var(--rd-blue)" stroke-width="1.5" {...attrs(S.water)}>
@@ -90,13 +94,15 @@ const steps = [
     <path data-k="ylT" d={S.ylT.d} fill="none" stroke="var(--rd-accent)" stroke-width="7" stroke-opacity="0.4"></path>
     <path data-k="ylC" d={S.ylC.d} fill="none" stroke="var(--rd-blue)" stroke-width="7" stroke-opacity="0.4"></path>
     <path data-k="sig" d={S.sig.d} fill="none" stroke="var(--rd-ink)" stroke-width="2"></path>
+    <line data-k="ldA" x2={plot.x1 + 7} stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8" {...attrs(S.ldA)}></line>
+    <line data-k="ldB" x2={plot.x1 + 7} stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8" {...attrs(S.ldB)}></line>
     <text data-k="lA" x={plot.x1 + 10} y={S.lA.y} font-size="11.5" fill="var(--rd-ink)">{S.lA.text}</text>
     <text data-k="lB" x={plot.x1 + 10} y={S.lB.y} font-size="11.5" fill="var(--rd-ink)">{S.lB.text}</text>
     <g data-k="yKey" {...attrs(S.yKey)}>
       <line x1={plot.x0} y1="296" x2={plot.x0 + 24} y2="296" stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="5 4"></line>
       <text x={plot.x0 + 30} y="300" font-size="11.5" fill="var(--rd-muted)">yield strength at the local temperature</text>
-      <line x1={plot.x0 + 284} y1="296" x2={plot.x0 + 304} y2="296" stroke="var(--rd-accent)" stroke-width="7" stroke-opacity="0.4"></line>
-      <text x={plot.x0 + 310} y="300" font-size="11.5" fill="var(--rd-muted)">yields now</text>
+      <line x1={plot.x0 + 314} y1="296" x2={plot.x0 + 334} y2="296" stroke="var(--rd-accent)" stroke-width="7" stroke-opacity="0.4"></line>
+      <text x={plot.x0 + 340} y="300" font-size="11.5" fill="var(--rd-muted)">yields now</text>
     </g>
   </svg>
   <Fragment slot="caption">

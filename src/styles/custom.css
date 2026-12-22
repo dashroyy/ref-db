@@ -31,6 +31,7 @@
   --rd-propellant: #b98a5a;
   --rd-insul: #6b5a7a;
   --rd-hot: #ff8a3d;
+  --rd-char: #59636a; /* charred insulation, readable on the panel */
 }
 
 :root[data-theme='light'] {
@@ -60,6 +61,7 @@
   --rd-propellant: #a87445;
   --rd-insul: #7d6a8c;
   --rd-hot: #d1561a;
+  --rd-char: #3a3f44;
 }
 
 .sl-markdown-content .katex-display {
@@ -70,11 +72,11 @@
 
 /* ---------- Figures ---------- */
 .viz {
-  margin: 1.5rem 0;
+  margin: 1.75rem 0;
   border: 1px solid var(--rd-line);
-  border-radius: 8px;
+  border-radius: var(--r3);
   background: var(--rd-panel);
-  padding: 1rem;
+  padding: 1.15rem 1.25rem;
 }
 .viz svg {
   display: block;
@@ -82,84 +84,109 @@
   height: auto;
   font-family: var(--sl-font-mono);
 }
+/* On a phone: a wide drawing keeps a readable size and scrolls sideways (wrapped by PageFrame.astro). */
+@media (max-width: 50rem) {
+  .viz-scroll {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rd-muted) transparent;
+    /* a shade at an edge shows that the drawing goes on */
+    background:
+      linear-gradient(to right, var(--rd-panel) 40%, transparent) left / 2.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--rd-panel) 40%, transparent) right / 2.5rem 100% no-repeat local,
+      linear-gradient(to right, color-mix(in srgb, var(--rd-blue) 38%, transparent), transparent) left / 0.9rem 100% no-repeat scroll,
+      linear-gradient(to left, color-mix(in srgb, var(--rd-blue) 38%, transparent), transparent) right / 0.9rem 100% no-repeat scroll;
+  }
+  .viz-scroll > svg { min-width: 42rem; }
+}
 .viz figcaption {
-  margin-top: 0.75rem;
-  font-size: var(--sl-text-sm);
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--rd-line);
+  font-size: 0.875rem;
+  line-height: 1.55;
   color: var(--rd-muted);
 }
 .viz .viz-title {
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--rd-ink);
+  margin: 0 0 0.85rem;
+}
+.viz-title .kind {
+  display: inline-block;
+  margin-right: 0.6rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--rd-ink) 9%, transparent);
+  font-size: 0.76rem;
+  font-weight: 500;
   color: var(--rd-muted);
-  margin: 0 0 0.5rem;
+  vertical-align: 0.1em;
 }
 
 /* ---------- Explainer animations (Explainer.astro, src/lib/explainer.ts) ---------- */
-.viz.ex svg .halo { paint-order: stroke; stroke: var(--rd-panel); stroke-width: 4px; stroke-linejoin: round; }
-.ex-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+.viz svg .halo { paint-order: stroke; stroke: var(--rd-panel); stroke-width: 4px; stroke-linejoin: round; }
+.calc svg .halo { paint-order: stroke; stroke: var(--rd-panel2); stroke-width: 3.5px; stroke-linejoin: round; }
+.ex-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem; }
 .ex-btn {
-  font-family: var(--sl-font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  height: 2.15rem;
+  padding: 0 0.85rem;
+  font-family: var(--sl-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
   color: var(--rd-ink);
-  background: var(--rd-panel2);
+  background: transparent;
   border: 1px solid var(--rd-line);
-  border-radius: 5px;
-  padding: 0.35rem 0.7rem;
-  line-height: 1.2;
+  border-radius: var(--r1);
   cursor: pointer;
   transition: border-color 0.15s, background-color 0.15s;
 }
-.ex-btn:hover:not(:disabled) { border-color: var(--rd-accent); background: color-mix(in srgb, var(--rd-accent) 8%, var(--rd-panel2)); }
+.ex-btn:hover:not(:disabled) { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 7%, transparent); }
+.ex-btn:active:not(:disabled) { transform: translateY(1px); }
 .ex-btn:disabled { opacity: 0.45; cursor: default; }
-.ex-play { min-width: 7.6rem; color: var(--rd-accent); border-color: color-mix(in srgb, var(--rd-accent) 65%, var(--rd-line)); }
-.ex-bar input[type='range'] { flex: 1 1 8rem; min-width: 6rem; margin: 0; accent-color: var(--rd-accent); }
-.ex-count {
-  font-family: var(--sl-font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--rd-muted);
-  white-space: nowrap;
-}
-.ex-steps { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.ex-play { min-width: 6.6rem; color: #190603; background: var(--rd-accent); border-color: transparent; font-weight: 600; }
+.ex-play:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--rd-accent) 86%, #fff); }
+:root[data-theme='light'] .ex-play { color: #fff; }
+.ex-bar input[type='range'] { flex: 1 1 8rem; min-width: 6rem; margin: 0 0.35rem; accent-color: var(--rd-accent); }
+.ex-count { font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--rd-muted); white-space: nowrap; }
+.ex-steps { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.25rem 0.75rem; }
 .ex-steps li {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.75rem;
   align-items: flex-start;
   margin: 0;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--rd-line);
-  border-radius: 6px;
-  background: var(--rd-panel);
-  color: var(--rd-ink);
-  font-size: var(--sl-text-sm);
-  line-height: 1.45;
-  transition: border-color 0.2s, background-color 0.2s;
+  padding: 0.7rem 0.75rem;
+  border-radius: var(--r2);
+  color: var(--rd-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  transition: background-color 0.2s, color 0.2s;
 }
-.ex-steps li[aria-current] { border-color: var(--rd-accent); background: color-mix(in srgb, var(--rd-accent) 7%, var(--rd-panel)); }
+.ex-steps li b { color: var(--rd-ink); }
+.ex-steps li[aria-current] { color: var(--rd-ink); background: color-mix(in srgb, var(--rd-ink) 6.5%, transparent); }
 .ex-num {
   flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.55rem;
+  height: 1.55rem;
   padding: 0;
   border-radius: 50%;
   border: 1px solid var(--rd-line);
-  background: var(--rd-panel2);
+  background: transparent;
   color: var(--rd-ink);
-  font-family: var(--sl-font-mono);
-  font-size: 0.75rem;
+  font-family: var(--sl-font);
+  font-size: 0.82rem;
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
 }
-.ex-num:hover { border-color: var(--rd-accent); }
-.ex-steps li[aria-current] .ex-num { background: var(--rd-accent); border-color: var(--rd-accent); color: var(--rd-panel); }
-:is(.ex-btn, .ex-num, .ex-bar input):focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 1px; }
+.ex-num:hover { border-color: var(--rd-ink); }
+.ex-steps li[aria-current] .ex-num { background: var(--rd-accent); border-color: var(--rd-accent); color: #190603; }
+:root[data-theme='light'] .ex-steps li[aria-current] .ex-num { color: #fff; }
+:is(.ex-btn, .ex-num, .ex-bar input):focus-visible { outline: 2px solid var(--rd-blue); outline-offset: 2px; }
 @media (min-width: 40rem) {
   .ex-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -167,53 +194,38 @@
 /* ---------- Analogy callout ---------- */
 .analogy {
   margin: 1.5rem 0;
-  padding: 1rem 1.1rem;
-  border-left: 4px solid var(--rd-blue);
+  padding: 1.15rem 1.25rem;
+  border-radius: var(--r2);
   background: color-mix(in srgb, var(--rd-blue) 9%, transparent);
-  border-radius: 0 8px 8px 0;
 }
 .analogy .analogy-label {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--rd-blue);
   margin: 0;
 }
+.analogy .analogy-label svg { width: 1.15rem; height: 1.15rem; }
 .analogy .analogy-title {
+  font-size: 1.1rem;
   font-weight: 600;
-  margin: 0.35rem 0 0.25rem;
+  margin: 0.4rem 0 0.25rem;
   color: var(--sl-color-white);
 }
-.analogy > :not(:first-child) {
-  margin-top: 0.5rem;
-}
+.analogy > :not(:first-child) { margin-top: 0.5rem; }
 
-/* ---------- Calculators ---------- */
+/* ---------- Calculators: the base, for a tool outside the text as well ---------- */
 .calc {
-  margin: 1.5rem 0;
+  position: relative;
+  margin: 1.75rem 0;
   border: 1px solid var(--rd-line);
-  border-radius: 8px;
+  border-radius: var(--r3);
   background: var(--rd-panel);
-  overflow: hidden;
 }
-.calc-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.6rem 1rem;
-  background: var(--rd-panel2);
-  border-bottom: 1px solid var(--rd-line);
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rd-muted);
-}
+.calc-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 1rem; }
+.calc-body > figure { align-self: start; }
 .calc-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -236,14 +248,7 @@
 }
 /* the display above would otherwise show a tabbed calculator's inactive panels */
 .calc [hidden] { display: none !important; }
-.calc legend {
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rd-accent);
-  margin-bottom: 0.4rem;
-}
+.calc legend { font-size: 0.95rem; font-weight: 600; color: var(--rd-ink); margin-bottom: 0.4rem; }
 /* Block, not grid: a grid makes every <sub> in a label (I_sp, K_IC) its own row. */
 .calc label {
   display: block;
@@ -271,176 +276,92 @@
 .calc.stacked .calc-body { grid-template-columns: minmax(0, 1fr); }
 .calc .hint { font-size: var(--sl-text-xs); color: var(--rd-muted); }
 
-.readouts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: 0.5rem;
-  margin: 0;
-}
-.readout {
-  border: 1px solid var(--rd-line);
-  border-radius: 6px;
-  padding: 0.5rem 0.65rem;
-  background: var(--rd-panel2);
-  margin: 0 !important;
-}
-.readout dt {
-  font-family: var(--sl-font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--rd-muted);
-}
-.readout dd {
-  margin: 0.1rem 0 0;
-  font-family: var(--sl-font-mono);
-  font-size: 1.15rem;
-  color: var(--rd-ink);
-  font-variant-numeric: tabular-nums;
-}
-.readout dd small { font-size: 0.75rem; color: var(--rd-muted); }
-.readout.primary { border-color: var(--rd-accent); }
-.readout.primary dd { color: var(--rd-accent); font-size: 1.4rem; }
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.5rem; margin: 0; }
+.readout { border-radius: var(--r2); padding: 0.6rem 0.75rem; background: var(--rd-panel2); margin: 0 !important; }
+.readout dt { font-size: 0.8rem; color: var(--rd-muted); }
+.readout dd { margin: 0.1rem 0 0; font-family: var(--sl-font-mono); font-size: 1.15rem; color: var(--rd-ink); font-variant-numeric: tabular-nums; }
+.readout dd small { font-size: 0.78rem; color: var(--rd-muted); }
 .readout.ok dd { color: var(--rd-ok); }
 .readout.bad dd { color: var(--rd-accent); }
 .readout.warn dd { color: var(--rd-warn); }
 
+/* the result in words */
 .verdict {
   margin-top: 0.75rem !important;
-  padding: 0.6rem 0.8rem;
-  border-radius: 6px;
-  font-size: var(--sl-text-sm);
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--r2);
+  font-size: 0.92rem;
+  line-height: 1.5;
   border: 1px solid var(--rd-line);
 }
-.verdict.ok { border-color: var(--rd-ok); background: color-mix(in srgb, var(--rd-ok) 10%, transparent); }
-.verdict.bad { border-color: var(--rd-accent); background: color-mix(in srgb, var(--rd-accent) 10%, transparent); }
-.verdict.warn { border-color: var(--rd-warn); background: color-mix(in srgb, var(--rd-warn) 10%, transparent); }
+.verdict.ok { border-color: color-mix(in srgb, var(--rd-ok) 45%, var(--rd-line)); background: color-mix(in srgb, var(--rd-ok) 9%, transparent); }
+.verdict.bad { border-color: color-mix(in srgb, var(--rd-accent) 50%, var(--rd-line)); background: color-mix(in srgb, var(--rd-accent) 9%, transparent); }
+.verdict.warn { border-color: color-mix(in srgb, var(--rd-warn) 45%, var(--rd-line)); background: color-mix(in srgb, var(--rd-warn) 9%, transparent); }
 
-.calc-foot {
-  padding: 0.6rem 1rem;
-  border-top: 1px solid var(--rd-line);
-  font-size: var(--sl-text-xs);
-  color: var(--rd-muted);
-}
-.calc button.chip {
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-text-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--rd-ink);
-  background: transparent;
-  border: 1px solid var(--rd-line);
-  border-radius: 4px;
-  padding: 0.25rem 0.5rem;
-  cursor: pointer;
-}
-.calc button.chip:hover { border-color: var(--rd-accent); color: var(--rd-accent); }
-
-/* Topic "at a glance" strip */
+/* Topic "at a glance": one strip, divided by hairlines */
 .glance {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 0.75rem;
-  margin: 1.25rem 0;
-}
-.glance > div {
+  margin: 1.25rem 0 0;
   border: 1px solid var(--rd-line);
-  border-radius: 8px;
-  padding: 0.75rem 0.9rem;
-  background: var(--rd-panel);
-  margin: 0 !important;
+  border-radius: var(--r2);
+  background: var(--hud-raise);
+  overflow: hidden;
 }
-.glance b {
-  display: block;
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rd-accent);
-  margin-bottom: 0.25rem;
-}
+.glance > div { padding: 1rem 1.15rem; margin: 0 !important; box-shadow: 1px 1px 0 0 var(--rd-line); line-height: 1.55; }
+.glance b { display: block; font-size: 0.85rem; font-weight: 500; color: var(--rd-muted); margin-bottom: 0.25rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .viz .flow { animation: none !important; }
 }
 
 /* ======================================================================================================
-   Calculator tool frame. Every calculator inherits this: a title bar with a tool mark and an actions
-   toolbar, underline tabs, ruled section headers, inputs with focus rings, status-coded result cards,
-   icon callouts for notes, framed charts, consistent tables and a "Method" footer. The selectors start
-   with .sl-markdown-content so that they win over the older per-calculator styles.
+   The tool frame. Every calculator inherits this: a title bar with the actions, underline tabs, sections of
+   inputs, results, notes, framed charts, tables and the method with its limits. The selectors start with
+   .sl-markdown-content so that they win over the older per-calculator styles.
    ====================================================================================================== */
-.sl-markdown-content .calc {
-  border: 1px solid var(--rd-line);
-  border-radius: 10px;
-  background: var(--rd-panel);
-  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.55);
-}
+.sl-markdown-content .calc { border: 1px solid var(--rd-line); border-radius: var(--r3); background: var(--rd-panel); }
 
-/* title bar: tool mark and title, then the method summary and the actions */
+/* title bar: the title, then the method summary and the actions */
 .sl-markdown-content .calc-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem 1rem;
-  padding: 0.75rem 1rem;
-  background: var(--rd-panel2);
+  gap: 0.55rem 1rem;
+  padding: 1rem 1.25rem;
+  background: transparent;
   border-bottom: 1px solid var(--rd-line);
-  font-family: var(--sl-font-system, system-ui);
-  letter-spacing: normal;
-  text-transform: none;
+  font-family: var(--sl-font);
 }
 .sl-markdown-content .calc-head > * { margin: 0 !important; }
-.sl-markdown-content .calc-head > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-size: 0.98rem;
-  font-weight: 650;
-  color: var(--rd-ink);
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-.sl-markdown-content .calc-head > span:first-child::before {
-  content: '';
-  flex: 0 0 auto;
-  width: 0.62rem;
-  height: 0.62rem;
-  border-radius: 2px;
-  background: var(--rd-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rd-accent) 22%, transparent);
-}
+.sl-markdown-content .calc-head > span:first-child { flex: 1 1 14rem; min-width: 0; font-size: 1.1rem; font-weight: 600; line-height: 1.3; color: var(--rd-ink); }
 .sl-markdown-content .calc-head > span:not(:first-child),
-.sl-markdown-content .calc-head .head-btns > span {
-  font-family: var(--sl-font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--rd-muted);
-}
-.sl-markdown-content .calc-head .head-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.sl-markdown-content .calc-head .head-btns > span { font-size: 0.82rem; color: var(--rd-muted); }
+.sl-markdown-content .calc-head .head-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.4rem 0.6rem; }
 .sl-markdown-content .calc-head .head-btns > * { margin: 0 !important; }
 
-/* buttons */
+/* buttons: outlined; the worked example is the main action of a tool */
 .sl-markdown-content .calc button.chip {
-  font-family: var(--sl-font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--rd-ink);
-  background: var(--rd-panel);
-  border: 1px solid var(--rd-line);
-  border-radius: 5px;
-  padding: 0.35rem 0.65rem;
+  min-height: 2.1rem;
+  padding: 0.3rem 0.8rem;
+  font-family: var(--sl-font);
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1.2;
+  color: var(--rd-ink);
+  background: transparent;
+  border: 1px solid var(--rd-line);
+  border-radius: var(--r1);
   cursor: pointer;
   transition: border-color 0.15s, background-color 0.15s, color 0.15s;
 }
-.sl-markdown-content .calc button.chip:hover { border-color: var(--rd-accent); color: var(--rd-ink); background: color-mix(in srgb, var(--rd-accent) 8%, var(--rd-panel)); }
+.sl-markdown-content .calc button.chip:hover { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 7%, transparent); }
+.sl-markdown-content .calc button.chip:active { transform: translateY(1px); }
+.sl-markdown-content .calc button.chip:is([aria-pressed='true'], .on, .active) { border-color: var(--rd-accent); background: color-mix(in srgb, var(--rd-accent) 13%, transparent); }
 .sl-markdown-content .calc button.chip:focus-visible,
-.sl-markdown-content .calc :is(input, select, textarea):focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 1px; }
-.sl-markdown-content .calc [data-load-example] { border-color: color-mix(in srgb, var(--rd-accent) 70%, var(--rd-line)); color: var(--rd-accent); }
+.sl-markdown-content .calc :is(input, select, textarea):focus-visible { outline: 2px solid var(--rd-blue); outline-offset: 1px; }
+.sl-markdown-content .calc button.chip[data-load-example] { background: var(--rd-ink); border-color: var(--rd-ink); color: var(--rd-panel); font-weight: 600; }
+.sl-markdown-content .calc button.chip[data-load-example]:hover { background: color-mix(in srgb, var(--rd-ink) 86%, var(--rd-panel)); }
 
 /* tabs: an underline tab bar under the title */
 .sl-markdown-content .calc .hc-tabs {
@@ -449,10 +370,8 @@
   gap: 0;
   padding: 0 0.6rem;
   margin: 0 !important;
-  background: var(--rd-panel2);
   border-bottom: 1px solid var(--rd-line);
   overflow-x: auto;
-  scrollbar-width: thin;
 }
 /* desktop: the tabs wrap to a second line instead of scrolling, so no tab is cut off at the edge */
 @media (min-width: 50rem) {
@@ -465,186 +384,155 @@
   border-bottom: 2px solid transparent;
   border-radius: 0;
   background: transparent;
-  padding: 0.6rem 0.75rem 0.5rem;
+  padding: 0.7rem 0.7rem 0.6rem;
   color: var(--rd-muted);
-  font-family: var(--sl-font-system, system-ui);
-  font-size: 0.82rem;
-  font-weight: 550;
-  letter-spacing: normal;
-  text-transform: none;
+  font-size: 0.9rem;
+  font-weight: 500;
 }
 .sl-markdown-content .calc .hc-tabs button.chip:hover { color: var(--rd-ink); background: transparent; }
 .sl-markdown-content .calc .hc-tabs button.chip[aria-selected='true'] { color: var(--rd-ink); border-bottom-color: var(--rd-accent); background: transparent; }
 
 /* body and inputs */
-.sl-markdown-content .calc-body { padding: 1.1rem 1rem 1rem; gap: 1.4rem; }
+.sl-markdown-content .calc-body { padding: 1.25rem; gap: 1.75rem; }
 .sl-markdown-content .calc legend {
   display: block;
   width: 100%;
-  padding: 0 0 0.35rem;
-  margin: 0 0 0.3rem;
-  border-bottom: 1px solid var(--rd-line);
-  font-family: var(--sl-font-mono);
-  font-size: 0.7rem;
+  padding: 0;
+  margin: 0 0 0.15rem;
+  border: 0;
+  font-family: var(--sl-font);
+  font-size: 0.98rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--rd-ink);
 }
-.sl-markdown-content .calc fieldset { gap: 0.65rem; margin-bottom: 1rem; }
-.sl-markdown-content .calc label { font-size: 0.8rem; color: var(--rd-muted); line-height: 1.35; }
+.sl-markdown-content .calc fieldset { gap: 0.7rem; margin-bottom: 1.35rem; }
+.sl-markdown-content .calc fieldset + fieldset { padding-top: 1.15rem; border-top: 1px solid var(--rd-line); }
+.sl-markdown-content .calc label { font-size: 0.85rem; color: var(--rd-muted); line-height: 1.35; }
 .sl-markdown-content .calc :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea) {
-  background: color-mix(in srgb, var(--rd-panel) 70%, var(--rd-panel2));
-  border: 1px solid var(--rd-line);
-  border-radius: 5px;
+  background: color-mix(in srgb, var(--rd-panel) 40%, var(--rd-panel2));
+  border: 1px solid color-mix(in srgb, var(--rd-muted) 32%, var(--rd-line));
+  border-radius: var(--r1);
   color: var(--rd-ink);
+  font-size: 0.92rem;
   font-variant-numeric: tabular-nums;
   transition: border-color 0.15s;
 }
-.sl-markdown-content .calc :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select) { min-height: 2.15rem; }
-.sl-markdown-content .calc :is(input, select, textarea):hover { border-color: color-mix(in srgb, var(--rd-muted) 60%, var(--rd-line)); }
-.sl-markdown-content .calc input::placeholder { color: color-mix(in srgb, var(--rd-muted) 75%, transparent); font-style: italic; }
-.sl-markdown-content .calc input[type='checkbox'], .sl-markdown-content .calc input[type='radio'] { accent-color: var(--rd-accent); }
-.sl-markdown-content .calc .row2 { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.65rem 0.75rem; }
-.sl-markdown-content .calc .hint { font-size: 0.76rem; line-height: 1.45; color: var(--rd-muted); }
+.sl-markdown-content .calc :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select) { min-height: 2.3rem; }
+.sl-markdown-content .calc select { font-family: var(--sl-font); }
+.sl-markdown-content .calc :is(input, select, textarea):hover { border-color: var(--rd-muted); }
+.sl-markdown-content .calc input::placeholder { color: var(--rd-muted); opacity: 0.85; font-family: var(--sl-font); font-style: normal; }
+.sl-markdown-content .calc input:is([type='checkbox'], [type='radio']) { flex: 0 0 auto; width: 1rem; height: 1rem; min-height: 0; margin: 0; accent-color: var(--rd-accent); }
+/* a row of narrow cells (set by the fitting script when a number does not fit): less padding, so the row stays whole */
+.sl-markdown-content .calc .fit-dense > input { padding-inline: 0.3rem !important; font-size: 0.8rem !important; letter-spacing: -0.02em; }
+.sl-markdown-content .calc .row2 { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.7rem 0.85rem; }
+.sl-markdown-content .calc .hint { font-size: 0.82rem; line-height: 1.5; color: var(--rd-muted); }
+.sl-markdown-content .calc .factor-await { color: var(--rd-warn); }
 
-/* results: cards with a status bar on the left */
+/* the heading of a group of results */
+.sl-markdown-content .calc .pv-sub { margin: 1.35rem 0 0.5rem !important; font-size: 0.95rem; font-weight: 600; line-height: 1.35; color: var(--rd-ink); }
+
+/* results: the answer first and large, then the values that support it */
 .sl-markdown-content .calc .readouts { gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
-.sl-markdown-content .calc .readout {
-  border: 1px solid var(--rd-line);
-  border-left: 3px solid color-mix(in srgb, var(--rd-muted) 45%, var(--rd-line));
-  border-radius: 6px;
-  background: var(--rd-panel2);
-  padding: 0.5rem 0.7rem 0.55rem;
-}
+.sl-markdown-content .calc .readout { border: 1px solid transparent; border-radius: var(--r2); background: var(--rd-panel2); padding: 0.65rem 0.8rem 0.7rem; min-width: 0; }
 .sl-markdown-content .calc .readout dt {
   display: flow-root; /* not flex: a flex row pulls a subscript out of the line and centres it */
-  font-family: var(--sl-font-mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-family: var(--sl-font);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.4;
   color: var(--rd-muted);
 }
-.sl-markdown-content .calc .readout dd { font-size: 1.1rem; font-weight: 600; color: var(--rd-ink); margin-top: 0.15rem; }
-.sl-markdown-content .calc .readout dd small { display: block; margin-top: 0.2rem; font-family: var(--sl-font-system, system-ui); font-size: 0.74rem; font-weight: 400; line-height: 1.4; color: var(--rd-muted); }
-.sl-markdown-content .calc .readout.primary { grid-column: 1 / -1; border-left-color: var(--rd-accent); background: color-mix(in srgb, var(--rd-accent) 6%, var(--rd-panel2)); }
-.sl-markdown-content .calc .readout.primary dd { font-size: 1.45rem; color: var(--rd-ink); }
+.sl-markdown-content .calc .readout dd { font-size: 1.12rem; font-weight: 600; color: var(--rd-ink); margin: 0.15rem 0 0 !important; padding: 0 !important; overflow-wrap: anywhere; }
+.sl-markdown-content .calc .readout dd small { display: block; margin-top: 0.2rem; font-family: var(--sl-font); font-size: 0.8rem; font-weight: 400; line-height: 1.4; color: var(--rd-muted); }
+.sl-markdown-content .calc .readout.primary { grid-column: 1 / -1; border-color: color-mix(in srgb, var(--rd-muted) 45%, var(--rd-line)); }
+.sl-markdown-content .calc .readout.primary dd { font-size: 1.6rem; line-height: 1.25; color: var(--rd-ink); }
 /* the badge floats at the top right, and a long label wraps round it */
-.sl-markdown-content .calc .readout:is(.ok, .warn, .bad) dt::before { float: right; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 999px; font-size: 0.6rem; letter-spacing: 0.08em; }
-.sl-markdown-content .calc .readout.ok { border-left-color: var(--rd-ok); }
+.sl-markdown-content .calc .readout:is(.ok, .warn, .bad) dt::before { float: right; margin-left: 0.4rem; padding: 0.08rem 0.42rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600; line-height: 1.35; }
 .sl-markdown-content .calc .readout.ok dd { color: var(--rd-ok); }
 .sl-markdown-content .calc .readout.ok dt::before { content: 'OK'; color: var(--rd-ok); background: color-mix(in srgb, var(--rd-ok) 14%, transparent); }
-.sl-markdown-content .calc .readout.warn { border-left-color: var(--rd-warn); }
 .sl-markdown-content .calc .readout.warn dd { color: var(--rd-warn); }
-.sl-markdown-content .calc .readout.warn dt::before { content: 'CHECK'; color: var(--rd-warn); background: color-mix(in srgb, var(--rd-warn) 14%, transparent); }
-.sl-markdown-content .calc .readout.bad { border-left-color: var(--rd-accent); }
+.sl-markdown-content .calc .readout.warn dt::before { content: 'Check'; color: var(--rd-warn); background: color-mix(in srgb, var(--rd-warn) 14%, transparent); }
+.sl-markdown-content .calc .readout.bad { border-color: color-mix(in srgb, var(--rd-accent) 45%, transparent); }
 .sl-markdown-content .calc .readout.bad dd { color: var(--rd-accent); }
-.sl-markdown-content .calc .readout.bad dt::before { content: 'FAIL'; color: var(--rd-accent); background: color-mix(in srgb, var(--rd-accent) 14%, transparent); }
-/* Labels are set in capitals, but a symbol keeps its case (σ is not Σ, and p is not P): subscripts, superscripts and
-   text in <span class="nc"> stay as written. */
-:is(.viz-title, .calc-head, .calc legend, .readout dt, .calc table th, .calc button.chip) :is(sub, sup, .nc) { text-transform: none; }
+.sl-markdown-content .calc .readout.bad dt::before { content: 'Fail'; color: var(--rd-accent); background: color-mix(in srgb, var(--rd-accent) 14%, transparent); }
 
-/* charts: a framed figure */
+/* charts */
 .sl-markdown-content .calc figure:not(.viz) {
-  margin-top: 0.9rem !important;
-  padding: 0.55rem 0.6rem 0.5rem;
+  margin-top: 1rem !important;
+  padding: 0.8rem 0.85rem 0.75rem;
   border: 1px solid var(--rd-line);
-  border-radius: 6px;
+  border-radius: var(--r2);
   background: color-mix(in srgb, var(--rd-panel2) 55%, var(--rd-panel));
 }
-.sl-markdown-content .calc figure:not(.viz) figcaption { margin-top: 0.4rem !important; padding-top: 0.4rem; border-top: 1px dashed var(--rd-line); font-size: 0.74rem; line-height: 1.45; color: var(--rd-muted); }
+.sl-markdown-content .calc figure:not(.viz) figcaption { margin-top: 0.5rem !important; font-size: 0.82rem; line-height: 1.5; color: var(--rd-muted); }
 .sl-markdown-content .calc figure:not(.viz) figcaption:empty { display: none; }
 
-/* notes: callouts with an icon for their kind */
-.sl-markdown-content .calc .pv-notes { list-style: none; padding: 0 !important; margin: 0.9rem 0 0 !important; display: grid; gap: 0.4rem; font-size: 0.82rem; }
+/* notes: one line each, with a mark for the kind */
+.sl-markdown-content .calc .pv-notes { list-style: none; padding: 0 !important; margin: 1rem 0 0 !important; display: grid; gap: 0.4rem; font-size: 0.875rem; }
 .sl-markdown-content .calc .pv-notes:empty { display: none; }
 .sl-markdown-content .calc .pv-notes li {
+  --nc: var(--rd-blue);
   position: relative;
   margin: 0 !important;
-  padding: 0.5rem 0.65rem 0.5rem 2.05rem;
-  line-height: 1.45;
-  border: 1px solid var(--rd-line);
-  border-left: 3px solid var(--rd-blue);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--rd-blue) 5%, var(--rd-panel));
+  padding: 0.6rem 0.8rem 0.6rem 2.35rem;
+  line-height: 1.5;
+  border-radius: var(--r2);
+  background: color-mix(in srgb, var(--nc) 8%, transparent);
   color: var(--rd-ink);
 }
 .sl-markdown-content .calc .pv-notes li::before {
   content: 'i';
   position: absolute;
-  left: 0.6rem;
-  top: 0.58rem;
+  left: 0.75rem;
+  top: 0.72rem;
   width: 1.05rem;
   height: 1.05rem;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font: 700 0.66rem var(--sl-font-mono);
+  font: 600 0.7rem var(--sl-font);
   color: var(--rd-panel);
-  background: var(--rd-blue);
+  background: var(--nc);
 }
-.sl-markdown-content .calc .pv-notes li.ok { border-left-color: var(--rd-ok); background: color-mix(in srgb, var(--rd-ok) 6%, var(--rd-panel)); }
-.sl-markdown-content .calc .pv-notes li.ok::before { content: '✓'; background: var(--rd-ok); }
-.sl-markdown-content .calc .pv-notes li.warn { border-left-color: var(--rd-warn); background: color-mix(in srgb, var(--rd-warn) 7%, var(--rd-panel)); }
-.sl-markdown-content .calc .pv-notes li.warn::before { content: '!'; background: var(--rd-warn); }
-.sl-markdown-content .calc .pv-notes li.bad { border-left-color: var(--rd-accent); background: color-mix(in srgb, var(--rd-accent) 7%, var(--rd-panel)); }
-.sl-markdown-content .calc .pv-notes li.bad::before { content: '✕'; background: var(--rd-accent); }
+.sl-markdown-content .calc .pv-notes li.ok { --nc: var(--rd-ok); }
+.sl-markdown-content .calc .pv-notes li.ok::before { content: '✓'; }
+.sl-markdown-content .calc .pv-notes li.warn { --nc: var(--rd-warn); }
+.sl-markdown-content .calc .pv-notes li.warn::before { content: '!'; }
+.sl-markdown-content .calc .pv-notes li.bad { --nc: var(--rd-accent); }
+.sl-markdown-content .calc .pv-notes li.bad::before { content: '✕'; }
 
 /* the note shown after "Load worked example" */
 .sl-markdown-content .calc .example-note {
-  margin: 0.5rem 0 0 !important;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid color-mix(in srgb, var(--rd-warn) 60%, var(--rd-line));
-  border-left-width: 3px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--rd-warn) 8%, var(--rd-panel));
+  margin: 0.6rem 0 0 !important;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--r2);
+  background: color-mix(in srgb, var(--rd-warn) 11%, transparent);
   color: var(--rd-ink);
-  font-size: 0.78rem;
+  font-size: 0.85rem;
+  font-weight: 400;
 }
 
 /* tables inside a tool */
-.sl-markdown-content .calc table { font-size: 0.8rem; font-variant-numeric: tabular-nums; border-collapse: collapse; }
+.sl-markdown-content .calc table { font-size: 0.85rem; font-variant-numeric: tabular-nums; border-collapse: collapse; }
 .sl-markdown-content .calc table th {
-  font-family: var(--sl-font-mono);
-  font-size: 0.66rem;
+  font-family: var(--sl-font);
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--rd-muted);
-  background: var(--rd-panel2);
-  border-bottom: 1px solid var(--rd-line);
+  background: transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--rd-muted) 45%, var(--rd-line));
 }
 .sl-markdown-content .calc table tbody tr:hover td { background: color-mix(in srgb, var(--rd-ink) 4%, transparent); }
 
 /* footer: the method and its limits */
-.sl-markdown-content .calc-foot {
-  padding: 0.65rem 1rem 0.7rem;
-  background: var(--rd-panel2);
-  border-top: 1px solid var(--rd-line);
-  font-size: 0.74rem;
-  line-height: 1.5;
-  color: var(--rd-muted);
-}
-.sl-markdown-content .calc-foot::before {
-  content: 'Method';
-  display: inline-block;
-  margin-right: 0.5rem;
-  padding: 0.05rem 0.4rem;
-  border: 1px solid var(--rd-line);
-  border-radius: 4px;
-  font: 600 0.62rem var(--sl-font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rd-ink);
-  vertical-align: 0.05rem;
-}
+.sl-markdown-content .calc-foot { padding: 0.95rem 1.25rem 1.05rem; border-top: 1px solid var(--rd-line); font-size: 0.82rem; line-height: 1.55; color: var(--rd-muted); }
+.sl-markdown-content .calc-foot::before { content: 'Method. '; font-weight: 600; color: var(--rd-ink); }
 
 /* inside a fieldset the grid gap sets the spacing, not the page's paragraph margins */
-.sl-markdown-content .calc fieldset > * { margin-top: 0 !important; }
-
-.sl-markdown-content .calc .readout dd { margin-left: 0 !important; }
-
-.sl-markdown-content .calc .readout { min-width: 0; }
-.sl-markdown-content .calc .readout dd { overflow-wrap: anywhere; }
-
+.sl-markdown-content .calc :is(.calc-body, fieldset, .row2) > * { margin-top: 0 !important; }

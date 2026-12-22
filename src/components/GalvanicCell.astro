@@ -1,49 +1,116 @@
 ---
-// The galvanic cell at a joint, and the effect of the area ratio.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)';
-const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
-const arrowsL = [60, 95, 130]; // current from a small cathode spreads over a large anode
-const arrowsR = [210, 235, 290, 315]; // current from a large cathode goes into a small anode
+// The effect of the area ratio on the same couple: a steel rivet in aluminium plates, and an aluminium rivet in steel
+// plates. The rates are from galvanicAttack() in src/lib/galvanic.ts. The cell itself is in GalvanicJoint.astro.
+import DrawDefs from './DrawDefs.astro';
+import { galvanicAttack } from '../lib/galvanic';
+import { path, span, type Pt } from '../lib/draw';
+
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)';
+const STEEL = 'var(--rd-steel)', ALU = 'color-mix(in srgb, var(--rd-steel) 42%, var(--rd-panel))';
+const IC = 10, WET = 0.1;
+const attack = (cathodeArea: number, anodeArea: number) => galvanicAttack({ anode: 'al', cathodeArea, anodeArea, ic: IC, wet: WET, years: 1 })!;
+const mild = attack(1, 10), severe = attack(10, 1);
+
+// one joint, about x = 0: the top of the upper plate at y = T, the plates TH thick, the rivet of diameter D
+const T = 148, TH = 38, D = 44, HW = 45, HH = 30, B = T + 2 * TH, W = 172, LOSS = 3.2;
+const head = (w: number, h: number, n = 40): Pt[] => span(Math.PI, 0, n).map((a) => [w * Math.cos(a), T - h * Math.sin(a) ** 0.8]);
+const shank: Pt[] = [[D / 2, T], [D / 2, B], [33, B], [35, B + 5], [32, B + 18], [27, B + 21], [-27, B + 21], [-32, B + 18], [-35, B + 5], [-33, B], [-D / 2, B], [-D / 2, T]];
+const film = (h: number): Pt[] => span(-1, 1, 60).map((u) => [W * u, T - h * (1 - Math.abs(u) ** 2.6) ** 0.62]);
+const plates = {
+  upper: (x0: number, x1: number) => [path([[x0, T], [-D / 2 - 1.5, T], [-D / 2 - 1.5, T + TH], [x0, T + TH]]), path([[D / 2 + 1.5, T], [x1, T], [x1, T + TH], [D / 2 + 1.5, T + TH]])],
+  lower: (x0: number, x1: number) => [path([[x0, T + TH], [-D / 2 - 1.5, T + TH], [-D / 2 - 1.5, B], [x0, B]]), path([[D / 2 + 1.5, T + TH], [x1, T + TH], [x1, B], [D / 2 + 1.5, B]])],
+};
+// the metal that is lost: a wide and shallow layer of the plate, or the upper half of the head
+const wide = (s: number): Pt[] => [[s * HW, T], ...span(HW, W, 30).map((x): Pt => [s * x, T + LOSS * Math.min(1, (W - x) / 18)])];
+const eaten = head(HW - 3, HH * 0.46);
+/** A point on the surface of a head at the angle a from the horizontal. */
+const on = (w: number, h: number, a: number): Pt => [w * Math.cos(a), T - h * Math.sin(a) ** 0.8];
+const line = (a: Pt, b: Pt, lift: number) => `M${a.map((v) => v.toFixed(1))} Q${((a[0] + b[0]) / 2).toFixed(1)},${(Math.min(a[1], b[1]) - lift).toFixed(1)} ${b.map((v) => v.toFixed(1))}`;
+// the current in the water goes from the anode to the cathode
+const spread = [66, 100, 134].flatMap((x, i) => [1, -1].map((s) => { const p = on(HW + 2, HH + 2, [0.45, 0.85, 1.2][i]); return line([s * x, T + 1], [s * p[0], p[1]], 4 + 5 * i); }));
+const crowd = [58, 71, 84, 97, 110, 123, 136, 149].flatMap((x, i) => [1, -1].map((s) => { const p = on(HW - 3, HH * 0.46, 0.3 + i * 0.155); return line([s * p[0], p[1]], [s * x, T - 1], 1.5 + 3.4 * i); }));
+
+const panels = [
+  { x: 212, title: 'Steel rivet, aluminium plates', plate: ALU, rivet: STEEL, r: mild, verdict: 'attack spread: mild', tone: ink },
+  { x: 648, title: 'Aluminium rivet, steel plates', plate: STEEL, rivet: ALU, r: severe, verdict: 'attack concentrated: severe', tone: hot },
+];
 ---
 
 <figure class="viz gcell">
-  <p class="viz-title">The galvanic cell</p>
-  <svg viewBox="0 0 360 260" role="img" aria-labelledby="gcell-desc" style="max-width: 520px; margin: 0 auto;">
+  <p class="viz-title">The same two metals: the size of the anode decides</p>
+  <svg viewBox="0 0 860 352" role="img" aria-labelledby="gcell-desc">
     <desc id="gcell-desc">
-      Top: an aluminium plate and a steel plate in contact, with a film of water over the joint. Electrons go through the
-      metal contact from the aluminium to the steel. The aluminium dissolves at the anode, and oxygen is reduced at the
-      steel cathode. Bottom left: a small steel bolt head in a large aluminium plate, with the current spread over a large
-      anode area, so the attack is mild. Bottom right: a small aluminium rivet head in a large steel plate, with all the
-      current from the large cathode going into the small anode, so the attack is severe.
+      Two riveted lap joints in section, each with a film of water over the rivet head and the plate near it. Left: a steel
+      rivet in aluminium plates. The current leaves the aluminium over a wide area and goes to the small steel head, so the
+      plate loses a thin layer. Right: an aluminium rivet in steel plates. The current for the large area of wet steel
+      all leaves the small aluminium head, and half of the head is gone. The aluminium
+      loses {mild.rate.toFixed(3)} mm per year on the left and {severe.rate.toFixed(2)} mm per year on the right.
     </desc>
+    <DrawDefs id="gcell" />
     <defs>
-      <marker id="gc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill={hot}></path></marker>
+      <marker id="gcell-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 Z" fill={ink}></path></marker>
     </defs>
-    <path d="M50,78 Q180,22 310,78 Z" fill={blue} fill-opacity="0.25" stroke={blue}></path>
-    <text x="180" y="62" text-anchor="middle" font-size="13" fill={blue}>water film</text>
-    <rect x="20" y="78" width="160" height="22" fill={hot} fill-opacity="0.45"></rect>
-    <rect x="180" y="78" width="160" height="22" fill={steel} fill-opacity="0.7"></rect>
-    <line x1="150" x2="210" y1="89" y2="89" stroke={ink} stroke-width="2" marker-end="url(#gc-arrow)"></line>
-    <text x="128" y="94" text-anchor="end" font-size="13" fill={ink}>e⁻</text>
-    <text x="24" y="118" font-size="13" fill={hot}>anode: Al</text>
-    <text x="336" y="118" text-anchor="end" font-size="13" fill={ink}>cathode: steel</text>
-    <text x="24" y="138" font-size="13" fill={muted}>Al → Al³⁺ + 3e⁻</text>
-    <text x="336" y="138" text-anchor="end" font-size="13" fill={muted}>O₂ + 2H₂O + 4e⁻ → 4OH⁻</text>
+    {panels.map((p, k) => (
+      <g transform={`translate(${p.x},0)`}>
+        <text x="0" y="20" text-anchor="middle" font-size="14" font-weight="600" fill={ink}>{p.title}</text>
+        <path d={path(film(k ? 50 : 52))} fill={blue} fill-opacity="0.26" stroke={blue} stroke-width="1.2"></path>
+        <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+          {plates.lower(-150, 206).map((d) => <Fragment><path d={d} fill={p.plate}></path><path d={d} fill="url(#gcell-cut2)" stroke="none"></path></Fragment>)}
+          {plates.upper(-206, 192).map((d) => <Fragment><path d={d} fill={p.plate}></path><path d={d} fill="url(#gcell-cut)" stroke="none"></path></Fragment>)}
+          <path d={path([...(k ? eaten : head(HW, HH)), ...(k ? [[HW - 3, T] as Pt] : []), ...shank])} fill={p.rivet}></path>
+          <path d={path([...(k ? eaten : head(HW, HH)), ...shank])} fill="url(#gcell-cut2)" stroke="none"></path>
+        </g>
+        {k === 0
+          ? [1, -1].map((s) => (
+              <g>
+                <path d={path(wide(s))} fill="var(--rd-panel)"></path>
+                <path d={path(wide(s))} fill={hot}></path>
+              </g>
+            ))
+          : (
+              <g>
+                <path d={path([...head(HW, HH), ...eaten.slice().reverse()])} fill={hot} fill-opacity="0.42"></path>
+                <path d={path(head(HW, HH), false)} fill="none" stroke={hot} stroke-width="1.4" stroke-dasharray="4 3"></path>
+              </g>
+            )}
+        <g fill="none" stroke={ink} stroke-width="1.1" stroke-opacity="0.9">
+          {(k ? crowd : spread).map((d) => <path d={d} marker-end="url(#gcell-tip)"></path>)}
+        </g>
+      </g>
+    ))}
 
-    <rect x="20" y="198" width="150" height="14" fill={hot} fill-opacity="0.45"></rect>
-    <rect x="85" y="188" width="20" height="10" fill={steel}></rect>
-    {arrowsL.map((x) => <line x1="95" x2={x} y1="186" y2="196" stroke={hot} stroke-width="1.5" marker-end="url(#gc-arrow)" opacity="0.6"></line>)}
-    <rect x="190" y="198" width="150" height="14" fill={steel} fill-opacity="0.7"></rect>
-    <rect x="255" y="188" width="20" height="10" fill={hot}></rect>
-    {arrowsR.map((x) => <line x1={x} x2={x < 265 ? 256 : 274} y1="176" y2="188" stroke={hot} stroke-width="2" marker-end="url(#gc-arrow)"></line>)}
-    <text x="95" y="232" text-anchor="middle" font-size="13" fill={ink} {...halo}>small cathode</text>
-    <text x="95" y="250" text-anchor="middle" font-size="13" fill={muted}>mild attack</text>
-    <text x="265" y="232" text-anchor="middle" font-size="13" fill={ink} {...halo}>small anode</text>
-    <text x="265" y="250" text-anchor="middle" font-size="13" fill={hot}>severe attack</text>
+    <!-- names -->
+    <g stroke={ink} stroke-width="1" stroke-opacity="0.75">
+      <line x1="212" y1="66" x2="212" y2="130"></line>
+      <line x1="92" y1="66" x2="116" y2="148"></line>
+      <line x1="648" y1="66" x2="648" y2="142"></line>
+      <line x1="770" y1="66" x2="784" y2="160"></line>
+    </g>
+    <g fill={ink} stroke="var(--rd-panel)" stroke-width="1">
+      <circle cx="212" cy="130" r="2.8"></circle><circle cx="116" cy="149" r="2.8"></circle>
+      <circle cx="648" cy="142" r="2.8"></circle><circle cx="784" cy="160" r="2.8"></circle>
+    </g>
+    <g font-size="13" fill={ink}>
+      <text x="212" y="60" text-anchor="middle">cathode: steel</text>
+      <text x="78" y="60" text-anchor="middle">anode: aluminium</text>
+      <text x="630" y="60" text-anchor="middle">anode: aluminium</text>
+      <text x="784" y="60" text-anchor="middle">cathode: steel</text>
+      <text x="366" y="112" fill={blue}>water</text>
+    </g>
+
+    <!-- numbers -->
+    {panels.map((p) => (
+      <g text-anchor="middle">
+        <text x={p.x} y="284" font-size="14" font-weight="600" fill={p.tone}>{p.verdict}</text>
+        <text x={p.x} y="307" font-size="13" fill={ink}>aluminium lost: {p.r.rate.toFixed(p.r.rate < 0.01 ? 3 : 2)} mm per year</text>
+        <text x={p.x} y="328" font-size="13" fill={muted}>A<tspan font-size="10" dy="3">c</tspan><tspan dy="-3"> / A</tspan><tspan font-size="10" dy="3">a</tspan><tspan dy="-3"> = {p.r.ratio} (example areas)</tspan></text>
+      </g>
+    ))}
   </svg>
   <figcaption>
-    Three things make a galvanic cell: two different metals, an electrical contact between them, and an electrolyte that
-    touches both. Remove one of the three and the cell stops. The cathode area sets the current, and the anode area
-    carries it. A small anode next to a large cathode corrodes fast.
+    The wet cathode area A<sub>c</sub> sets the current, and the anode area A<sub>a</sub> carries it. The lines show the
+    current in the water, from the anode to the cathode. The red metal is lost; its depth is not to scale. The rates are
+    for a cathode current of 10 µA/cm² and joints that are wet for 10% of the time. With the areas reversed, the attack
+    is {Math.round(severe.rate / mild.rate)} times faster.
   </figcaption>
 </figure>

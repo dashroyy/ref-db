@@ -134,6 +134,8 @@ $$
 - **Temperature changes look like leaks.** The pressure of the trapped gas changes by $p_{abs}\,\Delta T/T$. A change
   of one tenth of a degree can be larger than the resolution of the gauge. Make the temperature stable and record it, or
   use a helium mass-spectrometer test for smaller limits ([Leak testing](../../make/leak-testing/)).
+- **Rubber seals absorb the gas.** The pressure falls with no leak. For a small permitted leak, compare the result with
+  the same test on a known-good joint.
 - **The direction is important.** Pressure between two seals pushes the primary seal from its back, onto the incorrect
   groove wall. At ignition, it must move across before it seals. Where possible, test in the operating direction. The
   Rogers Commission also found that a higher leak-check pressure on the Shuttle field joint could blow holes in its
@@ -163,8 +165,12 @@ MEOP is 10 MPa, and the closure spigot grows by approximately 0.02 mm.
 3. **The seat wall for 10%** is 16.4 mm. Thus the joint ring is a 16.5 mm forging. Some hundred grams make the seal work.
 4. **Redundancy:** two rings with a port between them. With 2 cm³ between the seals, 700 kPa, a 0.1 kPa gauge and
    10 minutes, the smallest leak that you can see is $3.3\times10^{-6}$ std cm³/s. But a drift of 0.1 °C moves the
-   pressure by 0.27 kPa, which is more than the gauge resolution. Thus temperature control decides the result. For a
-   permitted leak of $1\times10^{-5}$ std cm³/s (an example), a 200 s hold is sufficient with a stable temperature.
+   pressure by 0.27 kPa, which is more than the gauge resolution. Thus the temperature must be stable. For a permitted
+   leak of $1\times10^{-5}$ std cm³/s (an example), the gauge can see the leak in a 200 s hold. But the rubber rings also
+   absorb the gas. After a 10 minute soak, NBR rings of this size take approximately 1.1 kPa of nitrogen out of the
+   2 cm³ in 200 s. This is approximately 11 times the permitted leak with no leak path (computed here). Compare the
+   result with a known-good joint that has new rings of the same type and the same timing
+   ([Leak testing](../../make/leak-testing/#rubber-seals-absorb-the-test-gas)).
 5. **Diversity:** the bolted closure flange from [Bolted joints](../../joints/bolted-joints/) does not separate at MEOP
    (17.7 kN against 32.1 kN). Thus a **face seal** at that flange would stay closed. Enter these loads and
    $k_b = 362$ kN/mm in the face-seal fields: the lift is 0 mm. The same mechanism cannot open a bore primary and a face
@@ -178,7 +184,8 @@ MEOP is 10 MPa, and the closure spigot grows by approximately 0.02 mm.
   the real gap opening, you need a joint analysis or a finite-element model.
 - **Static.** At ignition, the gap opens in milliseconds. If a cold ring can follow is a
   [viscoelastic](../../fundamentals/viscoelasticity/) question.
-- **Simplified pressure-decay physics:** ideal gas and constant volume. Helium permeation through elastomers sets a
+- **Simplified pressure-decay physics:** ideal gas and constant volume. The calculator (ADVANCED) does not include the
+  gas that the rubber seals absorb. Helium permeation through elastomers sets a
   limit on helium tests, and the reading depends on the time after the fill
   ([O-ring design](../o-ring-design/#helium-goes-through-a-perfect-o-ring)).
 - **No model of erosion and hot-gas flow** through a gap. Keep hot gas jets away from the seals.

@@ -1,69 +1,103 @@
 ---
-// How an O-ring seals: installed squeeze, pressure-energised, and extrusion with the back-up ring fix.
+// Why pressure makes an O-ring seal tighter. The same gland before and after the pressure comes, with the contact
+// stress along the bore above it. The section of the ring is oringShape() and the two stress levels follow the rule of
+// oring() in src/lib/explainers.ts: the squeeze stress plus the pressure. The shape of the hump is schematic.
+import DrawDefs from './DrawDefs.astro';
+import { OR, oringShape } from '../lib/explainers';
+import { path as line, span, type Pt } from '../lib/draw';
+
+const DY = 116, B0 = 152; // the gland below the chart; the zero line of the stress
+const yb = 100, { bottom, land, left, wall } = OR; // 20% squeeze
+const P = 76, SQ = 0.4 * P; // px: the fluid pressure, and the peak stress from the squeeze alone
+const near = 0.93; // the ring is taken to touch the bore where it is within 7% of its half height
 const panels = [
-  { x: 0, title: '1 · Installed', sub: ['squeeze makes', 'the first seal'] },
-  { x: 270, title: '2 · Pressurised', sub: ['pressure pushes it into', 'the low-pressure corner'] },
-  { x: 540, title: '3 · Too much gap or pressure', sub: ['without a back-up ring,', 'it extrudes into the gap'] },
-];
+  { x: 0, push: 0, p: 0, title: 'Installed: the squeeze gives the first seal' },
+  { x: 440, push: 1, p: P, title: 'Under pressure: the seal gets tighter' },
+].map((q) => {
+  const s = oringShape(yb, q.push);
+  const half = (n: number) => (1 - near ** n) ** (1 / n); // half of the contact, as a part of the half width
+  const x0 = s.cx - s.aL * half(s.nL), x1 = s.cx + s.aR * half(s.nR), m = (x0 + x1) / 2, h = (x1 - x0) / 2;
+  const hump = span(-1, 1, 60).map((u): Pt => [m + h * u, B0 - q.p - SQ * Math.sqrt(Math.max(0, 1 - u * u))]);
+  return { ...q, s, x0, x1, m, hump, ring: line(s.pts.map(([x, y]): Pt => [x, y + DY])) };
+});
+const c = 5; // corner radius of the groove
+const piston = `M20,${land + DY} H${left - 3} Q${left},${land + DY} ${left},${land + DY + 3} V${bottom + DY - c} Q${left},${bottom + DY} ${left + c},${bottom + DY} H${wall - c} Q${wall},${bottom + DY} ${wall},${bottom + DY - c} V${land + DY + 3} Q${wall},${land + DY} ${wall + 3},${land + DY} H400 V346 H20 Z`;
+const [A, B] = panels;
 ---
 
 <figure class="viz">
   <p class="viz-title">How an O-ring seals: radial gland section</p>
-  <svg viewBox="0 0 810 290" role="img" aria-labelledby="ors-desc">
+  <svg viewBox="0 0 860 358" role="img" aria-labelledby="ors-desc">
     <desc id="ors-desc">
-      Three sections through an O-ring in a groove. Installed, the ring is squeezed between the groove root and the bore
-      into an oval. Under pressure from the left it is pushed against the right-hand groove wall and deforms into a D
-      shape, sealing harder. With too much pressure or too wide a clearance gap, the ring is forced into the gap and
-      nibbled away; a stiff back-up ring on the low-pressure side bridges the gap.
+      Two sections through an O-ring in the groove of a piston, with the contact stress on the bore drawn above each.
+      Installed, the ring is squeezed between the groove and the bore, and the contact stress is a low hump. Under
+      pressure from the left, the fluid fills the groove up to the ring and pushes the ring into the low-pressure corner.
+      The hump now stands on top of the fluid pressure p. Its peak is above p, so the fluid cannot get past.
     </desc>
-    <defs>
-      <marker id="ors-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-blue)"></path>
-      </marker>
-    </defs>
-    {panels.map((p, i) => (
-      <g transform={`translate(${p.x} 0)`}>
-        <text x="135" y="20" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-ink)">{p.title}</text>
-        <!-- bore (housing) above -->
-        <rect x="20" y="40" width="230" height="40" fill="var(--rd-steel)"></rect>
-        <!-- piston with groove below; clearance gap between y=80 and y=86 -->
-        <path d="M20,86 H85 V160 H185 V86 H250 V230 H20 Z" fill="var(--rd-steel)" fill-opacity="0.75"></path>
-        <text x="135" y="62" text-anchor="middle" font-size="11" fill="var(--rd-ink)">bore</text>
-        <text x="135" y="215" text-anchor="middle" font-size="11" fill="var(--rd-ink)">piston</text>
-        {i === 0 && <ellipse cx="135" cy="120" rx="40" ry="39" fill="var(--rd-ink)" fill-opacity="0.85"></ellipse>}
-        {i === 1 && (
-          <path d="M108,81 H183 V159 H108 Q92,150 92,120 Q92,90 108,81 Z" fill="var(--rd-ink)" fill-opacity="0.85"></path>
-        )}
-        {i === 2 && (
-          <g>
-            <path d="M104,81 H166 V159 H104 Q90,150 90,120 Q90,90 104,81 Z" fill="var(--rd-ink)" fill-opacity="0.85"></path>
-            <rect x="166" y="81" width="18" height="79" fill="var(--rd-ok)"></rect>
-            <text x="175" y="176" text-anchor="middle" font-size="10" fill="var(--rd-ok)">back-up</text>
-            <text x="175" y="188" text-anchor="middle" font-size="10" fill="var(--rd-ok)">ring</text>
-          </g>
-        )}
-        {i > 0 && [96, 120, 144].map((y) => (
-          <line x1="35" y1={y} x2={i === 1 ? 88 : 86} y2={y} stroke="var(--rd-blue)" stroke-width="2.5" marker-end="url(#ors-ah)"></line>
+    <DrawDefs id="ors" />
+    <line x1="430" x2="430" y1="10" y2="346" stroke="var(--rd-line)"></line>
+    {panels.map((q, i) => (
+      <g transform={`translate(${q.x},0)`}>
+        <text x="20" y="22" font-size="14" font-weight="600" fill="var(--rd-ink)">{q.title}</text>
+
+        <!-- the contact stress on the bore -->
+        {[q.x0, q.x1].map((x) => <line x1={x} x2={x} y1={B0} y2={yb + DY} stroke="var(--rd-accent)" stroke-width="0.9" stroke-dasharray="3 3"></line>)}
+        {i === 1 && <rect x="20" y={B0 - P} width={q.x0 - 20} height={P} fill="var(--rd-blue)" fill-opacity="0.3"></rect>}
+        <path d={`${line([[q.x0, B0], ...q.hump, [q.x1, B0]])}`} fill="var(--rd-accent)" fill-opacity="0.35" stroke="var(--rd-accent)" stroke-width="2" stroke-linejoin="round"></path>
+        {i === 1 && <line x1="20" x2="400" y1={B0 - P} y2={B0 - P} stroke="var(--rd-blue)" stroke-width="1.8" stroke-dasharray="6 4"></line>}
+        <line x1="20" x2="400" y1={B0} y2={B0} stroke="var(--rd-muted)"></line>
+
+        <!-- the gland -->
+        <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8">
+          {i === 1 && <path d={line([[20, yb + DY], [q.s.cx, yb + DY], [q.s.cx, bottom + DY], [left, bottom + DY], [left, land + DY], [20, land + DY]])} fill="var(--rd-blue)" fill-opacity="0.55" stroke="none"></path>}
+          <path d={piston} fill="var(--rd-steel)"></path>
+          <path d={piston} fill="url(#ors-cut)" stroke="none"></path>
+          <rect x="20" y={B0 + 18} width="380" height={yb + DY - B0 - 18} fill="var(--rd-steel)"></rect>
+          <rect x="20" y={B0 + 18} width="380" height={yb + DY - B0 - 18} fill="url(#ors-cut2)" stroke="none"></rect>
+          <path d={q.ring} fill="var(--rd-insul)" stroke-opacity="0.9" stroke-width="1.2" stroke-linejoin="round"></path>
+        </g>
+        {[q.x0, q.x1].map((x) => <line x1={x} x2={x} y1={B0} y2={yb + DY} stroke="var(--rd-panel)" stroke-width="1" stroke-dasharray="3 3"></line>)}
+        <line x1={q.x0} x2={q.x1} y1={yb + DY} y2={yb + DY} stroke="var(--rd-accent)" stroke-width="3"></line>
+        {i === 1 && [0.3, 0.52, 0.74].map((v) => (
+          <line x1={left + 5} x2={q.s.leftX - 2 + (v === 0.52 ? 0 : 3)} y1={yb + DY + v * 80} y2={yb + DY + v * 80} stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#ors-ink)"></line>
         ))}
-        {i > 0 && <text x="40" y="176" font-size="11" fill="var(--rd-blue)">pressure</text>}
-        {i === 0 && (
-          <g font-size="10" fill="var(--rd-muted)">
-            <line x1="200" y1="86" x2="232" y2="86" stroke="var(--rd-muted)"></line>
-            <text x="234" y="96" font-size="10">gap</text>
-          </g>
-        )}
-        {p.sub.map((s, k) => <text x="135" y={256 + 14 * k} text-anchor="middle" font-size="11" fill="var(--rd-muted)">{s}</text>)}
+        <text x={q.s.cx} y={(yb + bottom) / 2 + DY + 5} text-anchor="middle" font-size="14" font-weight="600" class="ors-in">O-ring</text>
+        <text x="34" y={B0 + 47} font-size="13" fill="var(--rd-panel)" font-weight="600">housing</text>
+        <text x="34" y="328" font-size="13" fill="var(--rd-panel)" font-weight="600">piston</text>
       </g>
     ))}
-    <!-- extrusion in panel 3: a faint tongue of rubber in the gap beside the back-up ring, what happens without the ring
-         (the caption under the panel says so) -->
-    <g transform="translate(540 0)">
-      <path d="M184,80.5 C205,80 225,81 248,82 L248,85.5 C225,85 205,85 184,85.5 Z" fill="var(--rd-accent)" fill-opacity="0.35"></path>
+
+    <!-- labels of the first panel -->
+    <g>
+      <text x="262" y="92" font-size="13" fill="var(--rd-accent)">contact stress</text>
+      <text x="262" y="109" font-size="13" fill="var(--rd-accent)">from the squeeze</text>
+      <line x1="257" y1="102" x2={A.m + 14} y2={B0 - SQ * 0.55} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+      <circle cx={A.m + 14} cy={B0 - SQ * 0.55} r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+      <text x="292" y="262" font-size="13" fill="var(--rd-panel)" font-weight="600">clearance gap</text>
+      <line x1="318" x2="318" y1="249" y2={(yb + land) / 2 + DY} stroke="var(--rd-panel)" stroke-width="1.2"></line>
+      <circle cx="318" cy={(yb + land) / 2 + DY} r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+    </g>
+    <!-- labels of the second panel -->
+    <g transform="translate(440,0)">
+      <text x="26" y={B0 - P / 2 + 4} font-size="13" fill="var(--rd-ink)">fluid pressure p</text>
+      <text x={B.x1 + 12} y={B0 - P - 26} font-size="13" fill="var(--rd-accent)">peak above p:</text>
+      <text x={B.x1 + 12} y={B0 - P - 9} font-size="13" fill="var(--rd-accent)">no leak</text>
+      <line x1={B.m} x2={B.m} y1={B0 - P - 1} y2={B0 - P - SQ + 2} stroke="var(--rd-ink)" stroke-width="1.4" marker-start="url(#ors-ink)" marker-end="url(#ors-ink)"></line>
+      <text x={B.x0 - 14} y={B0 - P - SQ / 2 + 2} text-anchor="end" font-size="13" fill="var(--rd-ink)">from the squeeze</text>
+      <line x1={B.x0 - 10} x2={B.m - 5} y1={B0 - P - SQ / 2 - 2} y2={B0 - P - SQ / 2 - 2} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+      <text x="292" y="262" font-size="13" fill="var(--rd-panel)" font-weight="600">low pressure</text>
+      <line x1="318" x2="318" y1="249" y2={(yb + land) / 2 + DY} stroke="var(--rd-panel)" stroke-width="1.2"></line>
+      <circle cx="318" cy={(yb + land) / 2 + DY} r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
     </g>
   </svg>
   <figcaption>
-    An O-ring is a pressure-energised seal. Squeeze gives it a starting contact stress; pressure then pushes it into the
-    low-pressure corner, so contact stress rises with the pressure it is holding. The limit is the clearance gap: push
-    hard enough and the rubber flows into it.
+    The squeeze gives the first contact stress. The pressure then pushes the ring into the low-pressure corner and adds
+    itself to that stress. While there is squeeze, the peak stays above the pressure that the ring holds.
+    The stress curves are a sketch.
   </figcaption>
 </figure>
+
+<style>
+  .ors-in { fill: var(--rd-ink); }
+  :global([data-theme='light']) .ors-in { fill: var(--rd-panel); }
+</style>

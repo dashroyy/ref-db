@@ -62,14 +62,19 @@ export function fmea(rows: FmeaRow[], threshold?: number) {
 
 /**
  * A pair of seals. Each seal fails by a random failure q or by an assembly defect d that its test did not find
- * (coverage c). Without a test port between the seals, the joint test passes when either seal holds, so a defect in
- * one seal is never found (coverage 0). Common cause by the β-factor: Q_pair = ((1 − β)Q)² + βQ.
+ * (coverage c). With a test port each seal is tested: Q = q + d(1 − c) and Q_pair = ((1 − β)Q)² + βQ.
+ * Without a port, the joint test passes when either seal holds. It never finds a defect in one seal, but it does find
+ * defects in both (coverage c): Q_pair = (1 − β)²(q² + 2qd + d²(1 − c)) + β(q + d(1 − c)).
+ * Q is one seal as the test leaves it. hidden: the share of joints with a defect in one seal that no test found, with
+ * independent defects. Such a joint has one good seal, so it fails with probability q.
  */
 export function sealPair(i: { q: number; d: number; c: number; beta: number; port: boolean }) {
   const single = i.q + i.d * (1 - i.c); // one seal, tested by the joint test
   const Q = i.q + i.d * (1 - (i.port ? i.c : 0));
-  const indep = ((1 - i.beta) * Q) ** 2, ccf = i.beta * Q, pair = indep + ccf;
-  return { single, Q, indep, ccf, pair, gain: single / pair };
+  const both = i.port ? Q * Q : i.q * i.q + 2 * i.q * i.d + i.d * i.d * (1 - i.c);
+  const indep = (1 - i.beta) ** 2 * both, ccf = i.beta * single, pair = indep + ccf;
+  const hidden = 2 * (1 - i.d) * i.d * (i.port ? 1 - i.c : 1);
+  return { single, Q, indep, ccf, pair, gain: single / pair, hidden };
 }
 
 /**

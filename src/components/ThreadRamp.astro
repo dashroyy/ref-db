@@ -1,68 +1,146 @@
 ---
-// The thread as a ramp: a tightened nut held by friction, and the same nut walking down the ramp once the joint
-// slips sideways and the friction is used up in the slip direction (Junker's mechanism). Schematic.
-const ang = (-14 * Math.PI) / 180; // ramp angle, exaggerated
-const panels = [
-  { title: 'Clamped, nothing slipping', lines: ['friction holds the nut', 'against the ramp'], slip: false },
-  { title: 'Joint slipping sideways', lines: ['friction is busy with the slip:', 'the ramp walks the nut off'], slip: true },
-];
-const W = 260, H = 210, X0 = 20, Y0 = 170, LEN = 220;
-const rx = (s: number) => X0 + s * Math.cos(ang), ry = (s: number) => Y0 + s * Math.sin(ang);
-const bs = 95, bw = 56, bh = 34; // block position along the ramp and size
-const cos = Math.cos(ang), sin = Math.sin(ang);
-const corner = (u: number, v: number) => [rx(bs) + u * cos - v * sin, ry(bs) + u * sin + v * cos].map((n) => n.toFixed(1)).join(',');
-const block = [corner(0, 0), corner(bw, 0), corner(bw, -bh), corner(0, -bh)].join(' ');
-const mid = { x: rx(bs + bw / 2) + (bh / 2) * sin, y: ry(bs + bw / 2) - (bh / 2) * cos };
+// The thread unrolled into a ramp, seen from above and in front: a tight nut that friction holds, and the same nut that
+// walks down the ramp while the joint slips across the thread (Junker's mechanism). The slope is exaggerated. The arrow
+// lengths follow rampTorque and holdingTorque (src/lib/locking.ts) for the M10 of the bolted-joints page.
+import DrawDefs from './DrawDefs.astro';
+import { FRICTION, THREADS, torquePreload } from '../lib/bolts';
+import { holdingTorque, rampTorque } from '../lib/locking';
+import { hexBolt, path, span, type Pt } from '../lib/draw';
+
+const M10 = THREADS.find((t) => t.name === 'M10')!, mu = FRICTION.find((f) => f.key === 'oiled')!.mu;
+const F = torquePreload(60000, M10, mu, mu, 15, 11).F;
+const ramp = rampTorque(F, M10) / 1000, hold = holdingTorque(F, M10, mu, mu, 15, 11) / 1000;
+const real = (Math.atan(M10.P / (Math.PI * M10.d2)) * 180) / Math.PI;
+const UNIT = 3.1; // units of arrow for 1 N·m
+
+// oblique view: x to the right, w away from the viewer, z up. s runs up the ramp, n is square to it.
+const A = (12 * Math.PI) / 180, LEN = 356, WID = 140, BASE = 12, Y0 = 286;
+const P3 = (x0: number, x: number, w: number, z: number): Pt => [x0 + x + 0.46 * w, Y0 - z - 0.5 * w];
+const onRamp = (x0: number, s: number, w: number, n = 0): Pt => P3(x0, s * Math.cos(A) - n * Math.sin(A), w, s * Math.sin(A) + n * Math.cos(A));
+const plank = (x0: number) => ({
+  top: path([onRamp(x0, 0, 0), onRamp(x0, LEN, 0), onRamp(x0, LEN, WID), onRamp(x0, 0, WID)]),
+  front: path([P3(x0, 0, 0, -BASE), P3(x0, LEN * Math.cos(A), 0, -BASE), onRamp(x0, LEN, 0), onRamp(x0, 0, 0)]),
+  end: path([P3(x0, LEN * Math.cos(A), 0, -BASE), P3(x0, LEN * Math.cos(A), WID, -BASE), onRamp(x0, LEN, WID), onRamp(x0, LEN, 0)]),
+});
+// a hexagon nut that stands on the ramp at (s, w)
+const R = 37, HN = 33;
+const nut = (x0: number, s: number, w: number) => {
+  const c = span(0, 5, 5).map((k): Pt => [s + R * Math.cos((k * Math.PI) / 3), w + R * Math.sin((k * Math.PI) / 3)]);
+  const ringAt = (r: number, n: number) => path(span(0, 2 * Math.PI, 40).map((t) => onRamp(x0, s + r * Math.cos(t), w + r * Math.sin(t), n)));
+  const face = (i: number, j: number) => path([onRamp(x0, ...c[i], 0), onRamp(x0, ...c[j], 0), onRamp(x0, ...c[j], HN), onRamp(x0, ...c[i], HN)]);
+  return {
+    top: path(c.map((p) => onRamp(x0, ...p, HN))), faces: [face(3, 4), face(4, 5), face(5, 0)], hole: ringAt(19, HN), chamfer: ringAt(31, HN), thread: ringAt(22, HN),
+    outline: path([onRamp(x0, ...c[3], HN), onRamp(x0, ...c[3], 0), onRamp(x0, ...c[4], 0), onRamp(x0, ...c[5], 0), onRamp(x0, ...c[0], 0), onRamp(x0, ...c[0], HN), onRamp(x0, ...c[1], HN), onRamp(x0, ...c[2], HN)]),
+  };
+};
+const seg = (a: Pt, b: Pt) => ({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] });
+const S1 = 142, W1 = 64; // the nut before the slip
+// the walk: across the thread and back, a little lower each time
+const XB = 446, S2 = 82, W2 = 98;
+const N1 = nut(0, S1, W1), N2 = nut(XB, S2, W2), G = [nut(XB, S1, W1), nut(XB, S1 - 30, 48)];
+const bolt = hexBolt(0, 0, 20, 74, 36, 48);
+const f1 = (v: number) => v.toFixed(1);
 ---
 
 <figure class="viz tr">
-  <p class="viz-title">Why a tight nut stays put, and why it walks off</p>
-  <div class="tr-grid">
-    {panels.map((p) => (
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${p.title}: ${p.lines.join(' ')}`}>
-        <defs>
-          <marker id={`trA${p.slip ? 1 : 0}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path>
-          </marker>
-        </defs>
-        <text x="8" y="18" font-size="14" font-weight="600" fill="var(--rd-ink)">{p.title}</text>
-        <polygon points={`${rx(0)},${ry(0)} ${rx(LEN)},${ry(LEN)} ${rx(LEN)},${Y0 + 22} ${rx(0)},${Y0 + 22}`} fill="var(--rd-blue)" fill-opacity="0.18" stroke="var(--rd-blue)"></polygon>
-        <text x={rx(LEN) - 4} y={Y0 + 16} text-anchor="end" font-size="12" fill="var(--rd-blue)">thread flank</text>
-        <polygon points={block} fill="var(--rd-accent)" fill-opacity={p.slip ? 0.55 : 0.85} stroke="var(--rd-accent)"></polygon>
-        <text x={mid.x} y={mid.y + 4} text-anchor="middle" font-size="12" font-weight="600" fill="#05080f">nut</text>
-        {/* the ramp's push to unscrew: down the slope */}
-        <g style="color: var(--rd-warn)">
-          <line x1={rx(bs - 4)} y1={ry(bs - 4) - 6} x2={rx(bs - 44)} y2={ry(bs - 44) - 6} stroke="currentColor" stroke-width="2.5" marker-end={`url(#trA${p.slip ? 1 : 0})`}></line>
+  <p class="viz-title">Why a tight nut stays, and why it walks off</p>
+  <svg viewBox="0 0 860 330" role="img" aria-labelledby="tr-desc">
+    <desc id="tr-desc">
+      Two views of a hexagon nut on a sloping plank. The plank is one turn of the bolt thread, unrolled into a ramp. On
+      the left nothing slips. A short arrow down the slope is the push of the ramp, {f1(ramp)} N·m. An arrow about six
+      times longer points up the slope: friction can hold {f1(hold)} N·m. On the right the joint slips sideways, across
+      the thread. The friction arrow now points across the plank, against the slip. The arrow down the slope has nothing
+      against it, and the nut goes down the ramp in small steps from its first position.
+    </desc>
+    <DrawDefs id="trm" />
+    <line x1="437" x2="437" y1="6" y2="322" stroke="var(--rd-line)" stroke-width="1"></line>
+    {[0, XB].map((x0) => {
+      const p = plank(x0);
+      return (
+        <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+          <path d={p.top} fill="var(--rd-steel)" fill-opacity="0.34"></path>
+          <path d={p.front} fill="var(--rd-steel)" fill-opacity="0.62"></path>
+          <path d={p.end} fill="var(--rd-steel)" fill-opacity="0.2"></path>
         </g>
-        {p.slip ? (
-          <g style="color: var(--rd-ok)">
-            {/* friction now points along the sideways slip (shown as a to-and-fro arrow) */}
-            <line x1={mid.x - 22} y1={mid.y - 34} x2={mid.x + 22} y2={mid.y - 34} stroke="currentColor" stroke-width="2.5" marker-start={`url(#trA1)`} marker-end={`url(#trA1)`}></line>
-            <text x={mid.x} y={mid.y - 42} text-anchor="middle" font-size="12" fill="var(--rd-ok)">slip</text>
-          </g>
-        ) : (
-          <g style="color: var(--rd-ok)">
-            <line x1={rx(bs + bw + 4)} y1={ry(bs + bw + 4) - 6} x2={rx(bs + bw + 50)} y2={ry(bs + bw + 50) - 6} stroke="currentColor" stroke-width="2.5" marker-end={`url(#trA0)`}></line>
-            <text x={rx(bs + bw + 30)} y={ry(bs + bw + 30) - 14} text-anchor="middle" font-size="12" fill="var(--rd-ok)">friction</text>
-          </g>
-        )}
-        <text x={rx(bs - 30)} y={ry(bs - 30) - 14} text-anchor="middle" font-size="12" fill="var(--rd-warn)">ramp</text>
-        <text x="8" y="40" font-size="12" fill="var(--rd-muted)">{p.lines[0]}</text>
-        <text x="8" y="56" font-size="12" fill="var(--rd-muted)">{p.lines[1]}</text>
-      </svg>
+      );
+    })}
+    <text x="4" y="20" font-size="14" font-weight="600" fill="var(--rd-ink)">No slip: friction holds the nut</text>
+    <text x={XB + 4} y="20" font-size="14" font-weight="600" fill="var(--rd-ink)">The joint slips across the thread</text>
+
+    {/* one turn of the thread, unrolled */}
+    <g stroke-linejoin="round">
+      <path d="M12,48 V120 A17,5 0 0 0 46,120 V48 A17,5 0 0 0 12,48 Z" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></path>
+      <ellipse cx="29" cy="48" rx="17" ry="5" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></ellipse>
+      <path d="M12,100 C14,110 44,98 46,84" fill="none" stroke="var(--rd-blue)" stroke-width="3"></path>
+      <path d="M12,100 C16,91 42,82 46,84" fill="none" stroke="var(--rd-blue)" stroke-width="1.4" stroke-dasharray="3 3"></path>
+      <line x1="54" x2="74" y1="92" y2="92" stroke="var(--rd-muted)" stroke-width="1.4" marker-end="url(#trm-muted)"></line>
+      <path d="M82,103 H190 V80 Z" fill="var(--rd-steel)" fill-opacity="0.4"></path>
+      <line x1="82" x2="190" y1="103" y2="80" stroke="var(--rd-blue)" stroke-width="3"></line>
+    </g>
+    <text x="60" y="62" font-size="12.5" fill="var(--rd-blue)">one turn of thread, unrolled</text>
+
+    {/* friction and the push of the ramp, nothing slips */}
+    <line {...seg(onRamp(0, S1 + R + 2, W1), onRamp(0, S1 + R + 2 + hold * UNIT, W1))} stroke="var(--rd-ok)" stroke-width="5" marker-end="url(#trm-okb)"></line>
+    <line {...seg(onRamp(0, S1 - R - 2, W1), onRamp(0, S1 - R - 2 - ramp * UNIT, W1))} stroke="var(--rd-hot)" stroke-width="5" marker-end="url(#trm-hotb)"></line>
+    {/* slip: friction acts across the thread */}
+    <line {...seg(onRamp(XB, S2, W2 - 30), onRamp(XB, S2, 10))} stroke="var(--rd-ok)" stroke-width="5" marker-end="url(#trm-okb)"></line>
+    <line {...seg(onRamp(XB, S2 - R - 2, W2), onRamp(XB, S2 - R - 2 - ramp * UNIT, W2))} stroke="var(--rd-hot)" stroke-width="5" marker-end="url(#trm-hotb)"></line>
+    <line {...seg(onRamp(XB, 268, 8), onRamp(XB, 268, WID - 8))} stroke="var(--rd-ink)" stroke-width="3" marker-start="url(#trm-ink)" marker-end="url(#trm-ink)"></line>
+    {G.map((g, i) => <path d={g.outline} fill="var(--rd-steel)" fill-opacity="0.1" stroke="var(--rd-ink)" stroke-opacity={0.5 + 0.2 * i} stroke-width="1.1" stroke-dasharray="4 3"></path>)}
+    {[N1, N2].map((n) => (
+      <g stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.8" stroke-linejoin="round">
+        <path d={n.outline} fill="var(--rd-panel)"></path>
+        {n.faces.map((d, i) => <path d={d} fill="var(--rd-steel)" fill-opacity={[0.55, 0.78, 0.62][i]}></path>)}
+        <path d={n.top} fill="var(--rd-steel)"></path>
+        <path d={n.chamfer} fill="none" stroke-opacity="0.3"></path>
+        <path d={n.thread} fill="none" stroke-opacity="0.4"></path>
+        <path d={n.hole} fill="var(--rd-panel)"></path>
+      </g>
     ))}
-  </div>
+    {/* the joint that slips */}
+    <g transform={`translate(${XB + 68} 116) scale(1 -1)`} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8">
+      {[-1, 1].map((q) => (
+        <g>
+          <path d={path([[q * 11, 0], [q * 60, 0], [q * 60, 24], [q * 11, 24]])} fill="var(--rd-steel)" fill-opacity="0.5"></path>
+          <path d={path([[q * 11, 0], [q * 60, 0], [q * 60, 24], [q * 11, 24]])} fill="url(#trm-cut)" stroke="none"></path>
+          <path d={path([[q * 11, 24], [q * 60, 24], [q * 60, 48], [q * 11, 48]])} fill="var(--rd-steel)" fill-opacity="0.3"></path>
+          <path d={path([[q * 11, 24], [q * 60, 24], [q * 60, 48], [q * 11, 48]])} fill="url(#trm-cut2)" stroke="none"></path>
+        </g>
+      ))}
+      <g fill="var(--rd-steel)"><path d={bolt.shank}></path><path d={bolt.thread}></path><path d={bolt.head}></path><path d={bolt.nut}></path></g>
+      <path d={`${bolt.headEdges} ${bolt.nutEdges}`} fill="none"></path>
+    </g>
+    <line x1={XB + 138} x2={XB + 178} y1="80" y2="80" stroke="var(--rd-ink)" stroke-width="3" marker-start="url(#trm-ink)" marker-end="url(#trm-ink)"></line>
+    <text x={XB + 188} y="84" font-size="12.5" fill="var(--rd-ink)">the plates slide to and fro</text>
+
+    {/* names */}
+    <g font-size="13">
+      <text x="4" y="172" fill="var(--rd-hot)" font-weight="600">ramp pushes</text>
+      <text x="4" y="188" fill="var(--rd-hot)" font-weight="600">{f1(ramp)} N·m</text>
+      <text x="214" y="126" fill="var(--rd-ok)" font-weight="600">friction can hold</text>
+      <text x="214" y="142" fill="var(--rd-ok)" font-weight="600">{f1(hold)} N·m</text>
+      <text x={XB + 4} y="146" fill="var(--rd-hot)" font-weight="600">the ramp pushes,</text>
+      <text x={XB + 4} y="162" fill="var(--rd-hot)" font-weight="600">nothing stops it</text>
+      <text x={XB + 236} y="132" fill="var(--rd-ink)" font-weight="600">slip</text>
+      <text x={XB + 4} y="318" fill="var(--rd-ok)" font-weight="600">friction acts against the slip</text>
+    </g>
+    <g stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="1" fill="none">
+      <path d={path([[60, 194], onRamp(0, S1 - R - 18, W1 + 8)], false)}></path>
+      <path d={path([[270, 148], onRamp(0, S1 + R + 82, W1 + 6)], false)}></path>
+      <path d={path([[XB + 40, 168], onRamp(XB, S2 - R - 18, W2 + 8)], false)}></path>
+      <path d={path([[XB + 254, 138], onRamp(XB, 268, WID - 30)], false)}></path>
+      <path d={path([[XB + 60, 305], onRamp(XB, S2, 30)], false)}></path>
+    </g>
+    <defs>
+      {['ok', 'hot'].map((c) => (
+        <marker id={`trm-${c}b`} viewBox="0 0 10 10" refX="4" refY="5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill={`var(--rd-${c})`}></path></marker>
+      ))}
+    </defs>
+  </svg>
   <figcaption>
-    Unrolled, a thread is a ramp. Preload pushes the nut down it; friction on the thread and under the nut holds it,
-    several times harder than the ramp pushes. When the joint slips sideways, that friction is spent resisting the slip
-    instead, and with nothing left to oppose it, the ramp turns the nut a little on every cycle. That is Junker's
-    mechanism of self-loosening.
+    Unrolled, a thread is a ramp. Preload pushes the nut down it. Friction on the thread and under the nut can hold
+    about {Math.round(hold / ramp)} times that push. When the joint slips sideways, the friction acts against the slip, and the ramp turns the nut a
+    little in each cycle. This is Junker's mechanism of self-loosening. Values: M10, {f1(F / 1000)} kN, μ = {mu}. The slope is
+    exaggerated: the real one is about {Math.round(real)}°.
   </figcaption>
 </figure>
-
-<style>
-  .tr { container-type: inline-size; }
-  .tr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-  .tr-grid > * { margin: 0 !important; }
-  @container (max-width: 30rem) { .tr-grid { grid-template-columns: minmax(0, 1fr); } .tr-grid svg { max-width: 340px; margin: 0 auto !important; } }
-</style>

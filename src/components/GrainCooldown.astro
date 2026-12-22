@@ -1,73 +1,69 @@
 ---
-// Case-bonded grain under the two classic loads: cool-down from the stress-free
-// temperature, and pressurisation at ignition. Deformations are exaggerated.
-const cx = 120, cy = 130, case_ = 98;
-const arrowsOut = (r1: number, r2: number, n = 8, off = 0) =>
+// Case-bonded grain under the two classic loads: cool-down from the stress-free temperature, and pressurisation at
+// ignition. Deformations are exaggerated. The propellant is nearly incompressible: for a small case strain, the hoop
+// strain at the bore is about (b/a)² times the hoop strain of the case.
+import DrawDefs from './DrawDefs.astro';
+const cy = 152, CASE = 112, WALL = 8, A0 = 42;
+const spokes = (cx: number, r1: number, r2: number, n = 8, off = 0) =>
   Array.from({ length: n }, (_, k) => {
-    const a = ((k + off) * 2 * Math.PI) / n;
-    return { x1: cx + r1 * Math.cos(a), y1: cy + r1 * Math.sin(a), x2: cx + r2 * Math.cos(a), y2: cy + r2 * Math.sin(a) };
+    const a = ((k + off) * 2 * Math.PI) / n, p = (r: number, f: (x: number) => number, c: number) => +(c + r * f(a)).toFixed(1);
+    return { x1: p(r1, Math.cos, cx), y1: p(r1, Math.sin, cy), x2: p(r2, Math.cos, cx), y2: p(r2, Math.sin, cy) };
   });
 const panels = [
-  { x: 0, title: 'At cure: stress-free', bore: 34, bore0: null as number | null, caseR: case_ },
-  { x: 260, title: 'Cold soak: e.g. −40 °C', bore: 44, bore0: 34, caseR: case_ },
-  { x: 520, title: 'Ignition: pressurised', bore: 48, bore0: 34, caseR: case_ + 4 },
+  { cx: 143, title: 'At cure: free of stress', bore: A0, caseR: CASE },
+  { cx: 430, title: 'Cold soak, e.g. −40 °C', bore: 60, caseR: CASE },
+  { cx: 717, title: 'Ignition: pressurised', bore: 63, caseR: CASE + 6 },
+];
+const ink = 'var(--rd-ink)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)';
+const lines: [number, [string, string][]][] = [
+  [143, [['the grain is bonded to the case', ink], ['at the cure temperature', ink]]],
+  [430, [['bore pulled open: hoop strain,', hot], ['bore cracks start here', hot], ['the grain pulls on the bond:', blue], ['debonds start here', blue]]],
+  [717, [['the case grows by a fraction of 1%', ink], ['bore strain ≈ (b/a)² × case strain', hot], ['the propellant keeps its volume', ink]]],
 ];
 ---
 
 <figure class="viz">
   <p class="viz-title">What the grain feels: deformation exaggerated</p>
-  <svg viewBox="0 0 780 330" role="img" aria-labelledby="gc-desc">
+  <svg viewBox="0 0 860 362" role="img" aria-labelledby="gc-desc">
     <desc id="gc-desc">
-      Three cross-sections of a case-bonded grain. At the cure temperature the grain is stress free. When cold, the
-      propellant tries to shrink much more than the case, but its outside is glued to the case, so the bore is pulled
-      open, stretching the bore surface in the hoop direction and pulling the grain away from the case at the bond. When
-      pressurised, the case grows slightly and, because the propellant cannot change volume, the bore must grow by much
-      more.
+      Three cross-sections of a case-bonded grain, each with the bore at cure as a dashed circle. At the cure temperature
+      the grain is free of stress. When cold, the propellant tries to shrink much more than the case, but its outside is
+      bonded to the case. The bore is pulled open, which stretches its surface in the hoop direction, and the grain pulls
+      inward on the bond. When pressurised, the case grows a little. The propellant cannot change its volume much, so the
+      hoop strain at the bore is about b over a squared times the strain of the case. Here a is the bore radius and b is
+      the outside radius of the grain.
     </desc>
-    <defs>
-      <marker id="gc-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-accent)"></path>
-      </marker>
-      <marker id="gc-ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-blue)"></path>
-      </marker>
-    </defs>
+    <DrawDefs id="gcd" />
     {panels.map((p, i) => (
-      <g transform={`translate(${p.x} 0)`}>
-        <text x={cx} y="18" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-ink)">{p.title}</text>
-        <circle cx={cx} cy={cy} r={p.caseR} fill="var(--rd-steel)"></circle>
-        <circle cx={cx} cy={cy} r={p.caseR - 6} fill="var(--rd-propellant)"></circle>
-        <circle cx={cx} cy={cy} r={p.bore} fill="var(--rd-panel)"></circle>
-        <circle cx={cx} cy={cy} r={p.bore} fill="var(--rd-hot)" fill-opacity={i === 2 ? 0.45 : 0.12}></circle>
-        {p.bore0 && <circle cx={cx} cy={cy} r={p.bore0} fill="none" stroke="var(--rd-ink)" stroke-dasharray="4 4" opacity="0.7"></circle>}
-        {i === 1 && arrowsOut(p.bore0! + 1, p.bore - 2).map((a) => (
-          <line {...a} stroke="var(--rd-accent)" stroke-width="2.5" marker-end="url(#gc-ah)"></line>
-        ))}
-        {i === 1 && arrowsOut(p.caseR - 8, p.caseR - 22, 8, 0.5).map((a) => (
-          <line {...a} stroke="var(--rd-blue)" stroke-width="2.5" marker-end="url(#gc-ahb)"></line>
-        ))}
-        {i === 2 && arrowsOut(p.bore - 20, p.bore - 4, 8, 0.5).map((a) => (
-          <line {...a} stroke="var(--rd-accent)" stroke-width="2" marker-end="url(#gc-ah)"></line>
-        ))}
-        {i === 2 && arrowsOut(case_ - 2, p.caseR + 12, 4, 0.5).map((a) => (
-          <line {...a} stroke="var(--rd-ink)" stroke-width="1.5" marker-end="url(#gc-ahb)"></line>
-        ))}
+      <g>
+        <text x={p.cx} y="18" text-anchor="middle" font-size="14" font-weight="600" fill={ink}>{p.title}</text>
+        <path d={`M${p.cx - p.caseR},${cy} a${p.caseR},${p.caseR} 0 1 0 ${2 * p.caseR},0 a${p.caseR},${p.caseR} 0 1 0 ${-2 * p.caseR},0 Z`} fill="var(--rd-steel)" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+        <circle cx={p.cx} cy={cy} r={p.caseR - WALL / 2} fill="none" stroke="url(#gcd-cut)" stroke-width={WALL}></circle>
+        <circle cx={p.cx} cy={cy} r={p.caseR - WALL} fill="var(--rd-propellant)" stroke={i === 1 ? blue : ink} stroke-opacity={i === 1 ? 1 : 0.45} stroke-width={i === 1 ? 2.6 : 0.8}></circle>
+        <circle cx={p.cx} cy={cy} r={p.bore} fill="var(--rd-panel)" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></circle>
+        {i === 2 && <circle cx={p.cx} cy={cy} r={p.bore} fill="var(--rd-hot)" fill-opacity="0.35"></circle>}
+        {i === 1 && <circle cx={p.cx} cy={cy} r={p.bore} fill="none" stroke={hot} stroke-width="2.6"></circle>}
+        {i > 0 && <circle cx={p.cx} cy={cy} r={A0} fill="none" stroke={ink} stroke-dasharray="4 4" stroke-opacity="0.8"></circle>}
+        {i === 1 && spokes(p.cx, A0, p.bore - 1).map((a) => <line {...a} stroke={hot} stroke-width="2.2" marker-end="url(#gcd-accent)"></line>)}
+        {i === 1 && spokes(p.cx, p.caseR - WALL - 1, p.caseR - WALL - 27, 8, 0.5).map((a) => <line {...a} stroke="var(--rd-panel)" stroke-width="2.2"></line>)}
+        {i === 1 && spokes(p.cx, p.caseR - WALL - 23, p.caseR - WALL - 31, 8, 0.5).map((a) => {
+          const dx = a.x2 - a.x1, dy = a.y2 - a.y1;
+          return <path d={`M${a.x1 - 0.5 * dy},${a.y1 + 0.5 * dx} L${a.x2},${a.y2} L${a.x1 + 0.5 * dy},${a.y1 - 0.5 * dx} Z`} fill="var(--rd-panel)"></path>;
+        })}
+        {i === 2 && spokes(p.cx, 20, p.bore - 1, 8, 0.5).map((a) => <line {...a} stroke={ink} stroke-width="1.6" marker-end="url(#gcd-ink)"></line>)}
+        {i === 2 && <text x={p.cx} y={cy + 6} text-anchor="middle" font-size="17" font-style="italic" fill={ink}>p</text>}
+        {i === 2 && spokes(p.cx, p.caseR, p.caseR + 18, 4, 0.5).map((a) => <line {...a} stroke={ink} stroke-width="1.6" marker-end="url(#gcd-ink)"></line>)}
       </g>
     ))}
-    <text x="120" y="252" text-anchor="middle" font-size="11" fill="var(--rd-muted)">propellant glued to case</text>
-    <text x="120" y="267" text-anchor="middle" font-size="11" fill="var(--rd-muted)">at cure temperature</text>
-
-    <text x="380" y="252" text-anchor="middle" font-size="11" fill="var(--rd-accent)">bore pulled open → hoop strain</text>
-    <text x="380" y="267" text-anchor="middle" font-size="11" fill="var(--rd-accent)">(bore cracks start here)</text>
-    <text x="380" y="285" text-anchor="middle" font-size="11" fill="var(--rd-blue)">grain pulls on the bond</text>
-    <text x="380" y="300" text-anchor="middle" font-size="11" fill="var(--rd-blue)">(debonds start here)</text>
-
-    <text x="640" y="252" text-anchor="middle" font-size="11" fill="var(--rd-muted)">case grows a fraction of a %</text>
-    <text x="640" y="267" text-anchor="middle" font-size="11" fill="var(--rd-accent)">bore grows ≈ (b/a)² times more</text>
-    <text x="640" y="285" text-anchor="middle" font-size="11" fill="var(--rd-muted)">propellant can't change volume</text>
+    <!-- the radii a and b, on the first section -->
+    <line x1="143" y1={cy} x2={143 + A0} y2={cy} stroke={ink} stroke-width="1.2" marker-end="url(#gcd-ink)"></line>
+    <text x={143 + A0 / 2 - 2} y={cy - 7} text-anchor="middle" font-size="14" font-style="italic" fill={ink}>a</text>
+    <line x1="143" y1={cy} x2={+(143 - (CASE - WALL) * Math.cos(0.7)).toFixed(1)} y2={+(cy + (CASE - WALL) * Math.sin(0.7)).toFixed(1)} stroke={ink} stroke-width="1.2" marker-end="url(#gcd-ink)"></line>
+    <text x="96" y={cy + 62} text-anchor="middle" font-size="14" font-style="italic" fill={ink} class="halo">b</text>
+    {lines.map(([x, t]) => t.map(([s, c], k) => <text x={x} y={294 + 18 * k} text-anchor="middle" font-size="12.5" fill={c}>{s}</text>))}
   </svg>
   <figcaption>
-    The dashed circle is the bore at cure. In both loads the outer surface is held by the case, and because propellant
-    is nearly incompressible, the only place the volume change can go is the bore.
+    The dashed circle is the bore at cure, a is the bore radius and b the outside radius of the grain. In both loads the
+    case holds the outer surface. Propellant is nearly incompressible, so only the bore can take the change in volume.
   </figcaption>
 </figure>

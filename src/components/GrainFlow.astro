@@ -1,70 +1,135 @@
 ---
-// Product form decides grain direction: rolled plate (L, LT, ST) and a closure
-// forged to shape versus the same closure machined from bar.
-const grains = (x0: number, y0: number, w: number, h: number, rows: number, len: number) =>
-  Array.from({ length: rows }, (_, r) =>
-    Array.from({ length: Math.ceil(w / len) }, (_, c) => ({
-      x: x0 + c * len + ((r % 2) * len) / 2, y: y0 + (r + 0.5) * (h / rows), len: len * 0.8,
-    })).filter((g) => g.x + g.len < x0 + w),
-  ).flat();
-const plate = grains(40, 90, 230, 60, 7, 26);
+// Product form decides grain direction: a block of rolled plate (L, LT, ST), and a closure forged to shape next to the
+// same closure turned from round bar.
+import DrawDefs from './DrawDefs.astro';
+import { bezier, oRing, path, span, type Pt } from '../lib/draw';
+
+const ink = 'var(--rd-ink)', hot = 'var(--rd-accent)', ok = 'var(--rd-ok)', STEEL = 'var(--rd-steel)';
+
+// ---- the block: three faces in one projection. l along the rolling direction, w across it, s through the thickness
+const O: Pt = [30, 202], eL: Pt = [0.93, 0.2], eW: Pt = [0.62, -0.42], LEN = 190, WID = 118, THK = 74;
+const at = (l: number, w: number, s: number): Pt => [O[0] + l * eL[0] + w * eW[0], O[1] + l * eL[1] + w * eW[1] - s];
+const noise = (a: number, b: number, c: number) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v) - 0.5; };
+/** Flat grains on a face U × V: long hexagons that share their corners, each corner moved a little at random. */
+const grains = (U: number, V: number, a: number, b: number, map: (u: number, v: number) => Pt, seed: number) => {
+  const c = 0.3 * a, dx = a - c, cells: { d: string; f: number }[] = [];
+  const corner = (u: number, v: number): Pt => {
+    const i = Math.round(u * 10), j = Math.round(v * 10);
+    return map(Math.min(U, Math.max(0, u + noise(i, j, seed) * a * 0.26)), Math.min(V, Math.max(0, v + noise(j, i, seed + 9) * b * 0.3)));
+  };
+  for (let i = -1; i * dx < U + a; i++) for (let j = -1; j * b < V + b; j++) {
+    const x = i * dx, y = j * b + (i % 2 ? b / 2 : 0);
+    if (x - a / 2 > U || x + a / 2 < 0 || y - b / 2 > V || y + b / 2 < 0) continue;
+    cells.push({ d: path([corner(x - a / 2, y), corner(x - a / 2 + c, y - b / 2), corner(x + a / 2 - c, y - b / 2), corner(x + a / 2, y), corner(x + a / 2 - c, y + b / 2), corner(x - a / 2 + c, y + b / 2)]), f: 0.5 + noise(i, j, seed + 3) });
+  }
+  return cells;
+};
+const faces = [
+  { key: 'front', edge: path([at(0, 0, 0), at(LEN, 0, 0), at(LEN, 0, THK), at(0, 0, THK)]), shade: 0.08, cells: grains(LEN, THK, 66, 8.2, (u, v) => at(u, 0, v), 1) },
+  { key: 'top', edge: path([at(0, 0, THK), at(LEN, 0, THK), at(LEN, WID, THK), at(0, WID, THK)]), shade: 0, cells: grains(LEN, WID, 66, 26, (u, v) => at(u, v, THK), 2) },
+  { key: 'end', edge: path([at(LEN, 0, 0), at(LEN, WID, 0), at(LEN, WID, THK), at(LEN, 0, THK)]), shade: 0.24, cells: grains(WID, THK, 34, 8.2, (u, v) => at(LEN, u, v), 3) },
+];
+const edgeArrow = (a: Pt, b: Pt) => ({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] });
+const off = (p: Pt, dx: number, dy: number): Pt => [p[0] + dx, p[1] + dy];
+
+// ---- the closure, about its axis at x = 0: the crown at the top, the flange face at y = YB
+const YB = 238, YT = 204, RF = 124, RI = 72, CROWN = 126, TC = 23;
+const inner: Pt[] = [...span(Math.PI / 2, 0, 40).map((a): Pt => [RI * Math.cos(a) ** 0.94, YB - 14 - (YB - 14 - CROWN - TC) * Math.sin(a) ** 0.94]), [RI, YB], [RF, YB]];
+const outer: Pt[] = [...bezier([[0, CROWN], [52, CROWN], [90, 146], [95, 188]], 40), ...bezier([[95, 188], [96.5, 200], [100, YT], [108, YT]], 12), [RF, YT]];
+const mirror = (p: Pt[]): Pt[] => p.map(([x, y]): Pt => [-x, y]).reverse();
+const section = path([...mirror(outer), ...outer, ...inner.slice().reverse(), ...mirror(inner).slice(0, -1).reverse()].filter((_, i, a) => i < a.length));
+// flow lines of the forging: each keeps its share of the thickness, over the crown, round the knuckle and out in the flange
+const along = (pts: Pt[], n: number): Pt[] => {
+  const d = [0]; pts.slice(1).forEach((p, i) => d.push(d[i] + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])));
+  return span(0, d[d.length - 1], n).map((s) => { let i = 1; while (i < d.length - 1 && d[i] < s) i++; const u = (s - d[i - 1]) / (d[i] - d[i - 1] || 1); return [pts[i - 1][0] + u * (pts[i][0] - pts[i - 1][0]), pts[i - 1][1] + u * (pts[i][1] - pts[i - 1][1])]; });
+};
+const flowIn = [...inner.slice(0, 41).filter(([, y]) => y < YB - 34), ...bezier([[RI - 1.2, YB - 34], [RI, YB - 6], [RI + 4, YB], [RI + 26, YB]], 16), [RF, YB]] as Pt[];
+const A = along(flowIn, 60), Bo = along(outer, 60);
+const smooth = (pts: Pt[]) => pts.map((p, i): Pt => { const w = pts.slice(Math.max(0, i - 3), i + 4); return i < 3 || i > pts.length - 4 ? p : [w.reduce((s, q) => s + q[0], 0) / w.length, w.reduce((s, q) => s + q[1], 0) / w.length]; });
+const flow = [0.12, 0.27, 0.42, 0.57, 0.72, 0.87].map((k) => { const h = smooth(A.map((p, i): Pt => [p[0] + k * (Bo[i][0] - p[0]), p[1] + k * (Bo[i][1] - p[1])])); return path([...mirror(h), ...h.slice(1)], false); });
+const straight = span(-RF + 4, RF - 4, 38).map((x) => `M${x.toFixed(1)},100 V${YB}`).join(' ');
+const XH = 112, WH = 10, XO = 86;
+const closures = [
+  { x: 446, title: 'Forged to shape', good: true, grain: flow.join(' ') },
+  { x: 728, title: 'Turned from bar', good: false, grain: straight },
+];
 ---
 
 <figure class="viz">
   <p class="viz-title">Product form sets the grain, and the weak direction</p>
-  <svg viewBox="0 0 800 300" role="img" aria-labelledby="gf-desc">
+  <svg viewBox="0 0 860 318" role="img" aria-labelledby="gf-desc">
     <desc id="gf-desc">
-      Left: a block of rolled plate with grains elongated in the rolling direction, labelled L (longitudinal), LT (long
-      transverse) and ST (short transverse, through the thickness), which is the weakest direction. Right: a dome closure
-      forged so the grain follows its contour, compared with the same shape machined from bar, which cuts across the grain
-      at the corners.
+      Left: a block of rolled plate with flat grains on its three faces. The grains are long in the rolling direction L,
+      wide across it in LT, and thin through the thickness in ST, the weakest direction. Right: two sections of the same
+      domed closure. In the forging, the grain lines go over the crown, round the knuckle and out into the flange. In the closure
+      turned from bar, the grain lines are straight and parallel to the axis, so the pressure pulls across them at the
+      crown, and they end at the surface.
     </desc>
+    <DrawDefs id="gf" />
     <defs>
-      <marker id="gf-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-blue)"></path>
-      </marker>
+      <clipPath id="gf-sec"><path d={section}></path></clipPath>
+      {faces.map((f) => <clipPath id={`gf-${f.key}`}><path d={f.edge}></path></clipPath>)}
     </defs>
-    <!-- rolled plate block -->
-    <text x="155" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="var(--sl-color-white)">Rolled plate</text>
-    <path d="M40,90 L270,90 L300,62 L70,62 Z" fill="var(--rd-steel)" fill-opacity="0.45"></path>
-    <path d="M270,90 L300,62 L300,122 L270,150 Z" fill="var(--rd-steel)" fill-opacity="0.65"></path>
-    <rect x="40" y="90" width="230" height="60" fill="var(--rd-steel)" fill-opacity="0.85"></rect>
-    {plate.map((g) => <line x1={g.x} y1={g.y} x2={g.x + g.len} y2={g.y} stroke="var(--hud-plate)" stroke-width="2" opacity="0.55"></line>)}
-    <line x1="60" y1="190" x2="200" y2="190" stroke="var(--rd-blue)" stroke-width="2.5" marker-end="url(#gf-ah)"></line>
-    <text x="130" y="210" text-anchor="middle" font-size="12" fill="var(--rd-blue)">L, rolling direction: strongest</text>
-    <line x1="285" y1="160" x2="312" y2="132" stroke="var(--rd-blue)" stroke-width="2.5" marker-end="url(#gf-ah)"></line>
-    <text x="318" y="140" font-size="12" fill="var(--rd-blue)">LT</text>
-    <line x1="25" y1="150" x2="25" y2="95" stroke="var(--sl-color-accent)" stroke-width="2.5" marker-end="url(#gf-ah)"></line>
-    <text x="22" y="240" font-size="12" fill="var(--sl-color-accent)">ST, through thickness:</text>
-    <text x="22" y="256" font-size="12" fill="var(--sl-color-accent)">lowest ductility, toughness</text>
-    <text x="22" y="272" font-size="12" fill="var(--sl-color-accent)">and stress-corrosion resistance</text>
 
-    <line x1="390" y1="30" x2="390" y2="280" stroke="var(--hud-edge-strong)"></line>
-
-    <!-- forged vs machined closure -->
-    <text x="510" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="var(--sl-color-white)">Forged to shape</text>
-    <path d="M430,170 Q430,80 510,80 Q590,80 590,170 L570,170 Q570,100 510,100 Q450,100 450,170 Z" fill="var(--rd-steel)"></path>
-    {[0, 1, 2, 3].map((k) => {
-      const o = 4 + k * 4;
-      return <path d={`M${430 + o},170 Q${430 + o},${80 + o} 510,${80 + o} Q${590 - o},${80 + o} ${590 - o},170`} fill="none" stroke="var(--hud-plate)" stroke-width="1.5" opacity="0.6"></path>;
-    })}
-    <text x="510" y="196" text-anchor="middle" font-size="11" fill="var(--rd-ok)">grain follows the contour</text>
-
-    <text x="700" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="var(--sl-color-white)">Machined from bar</text>
-    <path d="M620,170 Q620,80 700,80 Q780,80 780,170 L760,170 Q760,100 700,100 Q640,100 640,170 Z" fill="var(--rd-steel)"></path>
-    <clipPath id="gf-clip"><path d="M620,170 Q620,80 700,80 Q780,80 780,170 L760,170 Q760,100 700,100 Q640,100 640,170 Z"></path></clipPath>
-    <g clip-path="url(#gf-clip)">
-      {[84, 92, 100, 108, 116, 124, 132, 140, 148, 156, 164].map((y) => <line x1="615" y1={y} x2="785" y2={y} stroke="var(--hud-plate)" stroke-width="1.5" opacity="0.6"></line>)}
+    <!-- rolled plate -->
+    <text x="142" y="20" text-anchor="middle" font-size="14" font-weight="600" fill={ink}>Rolled plate</text>
+    {faces.map((f) => (
+      <g>
+        <path d={f.edge} fill={STEEL}></path>
+        <g clip-path={`url(#gf-${f.key})`} stroke="var(--rd-panel)" stroke-width="1" stroke-opacity="0.75" stroke-linejoin="round">
+          {f.cells.map((c) => <path d={c.d} fill="var(--rd-panel)" fill-opacity={(0.04 + 0.22 * c.f).toFixed(2)}></path>)}
+        </g>
+        <path d={f.edge} fill="var(--rd-panel)" fill-opacity={f.shade} stroke={ink} stroke-opacity="0.6" stroke-width="1" stroke-linejoin="round"></path>
+      </g>
+    ))}
+    <g stroke={ink} stroke-width="2">
+      <line {...edgeArrow(off(at(4, 0, 0), -3, 14), off(at(LEN - 4, 0, 0), -3, 14))} marker-start="url(#gf-ink)" marker-end="url(#gf-ink)"></line>
+      <line {...edgeArrow(off(at(LEN, 6, 0), 9, 11), off(at(LEN, WID - 2, 0), 9, 11))} marker-start="url(#gf-ink)" marker-end="url(#gf-ink)"></line>
+      <line {...edgeArrow(off(at(0, 0, 2), -14, 0), off(at(0, 0, THK - 2), -14, 0))} stroke={hot} marker-start="url(#gf-accent)" marker-end="url(#gf-accent)"></line>
     </g>
-    <circle cx="628" cy="118" r="11" fill="none" stroke="var(--sl-color-accent)" stroke-width="2"></circle>
-    <circle cx="772" cy="118" r="11" fill="none" stroke="var(--sl-color-accent)" stroke-width="2"></circle>
-    <text x="700" y="196" text-anchor="middle" font-size="11" fill="var(--sl-color-accent)">end grain exposed at knuckles</text>
-    <text x="600" y="240" text-anchor="middle" font-size="11.5" fill="var(--sl-color-gray-3)">Same alloy, same shape:</text>
-    <text x="600" y="256" text-anchor="middle" font-size="11.5" fill="var(--sl-color-gray-3)">the forging is loaded along its grain,</text>
-    <text x="600" y="272" text-anchor="middle" font-size="11.5" fill="var(--sl-color-gray-3)">the part cut from bar across it.</text>
+    <g font-size="13" fill={ink}>
+      <text x="8" y="264">L: rolling direction</text>
+      <text x="262" y="240">LT:</text>
+      <text x="262" y="256">width</text>
+      <text x="8" y="62" fill={hot}>ST:</text>
+      <text x="8" y="78" fill={hot}>thickness,</text>
+      <text x="8" y="94" fill={hot}>weakest</text>
+    </g>
+
+    <!-- the closures -->
+    {closures.map((c) => (
+      <g transform={`translate(${c.x},0)`}>
+        <text x="0" y="20" text-anchor="middle" font-size="14" font-weight="600" fill={ink}>{c.title}</text>
+        {!c.good && <path d={`M${-RF - 7},${CROWN - 6} H${RF + 7} V${YB + 7} H${-RF - 7} Z`} fill="none" stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="5 4"></path>}
+        <path d={section} fill={STEEL}></path>
+        <path d={c.grain} clip-path="url(#gf-sec)" fill="none" stroke="var(--rd-panel)" stroke-width="1.5" stroke-opacity="0.72"></path>
+        <g stroke={ink} stroke-opacity="0.5" stroke-width="0.8">
+          {[1, -1].map((s) => (
+            <Fragment>
+              <rect x={s * XH - WH / 2} y={YT - 1} width={WH} height={YB - YT + 2} fill="var(--rd-panel)" stroke="none"></rect>
+              <path d={`M${s * XH - WH / 2},${YT} V${YB} M${s * XH + WH / 2},${YT} V${YB}`} fill="none"></path>
+              <rect x={s * XO - 6} y={YB - 8.5} width="12" height="9.2" fill="var(--rd-panel)"></rect>
+              <path d={oRing(s * XO, YB - 4.2, 9.4, 8.6)} fill="var(--rd-insul)"></path>
+            </Fragment>
+          ))}
+          <path d={section} fill="none"></path>
+        </g>
+        <line x1="0" x2="0" y1={CROWN - 18} y2={YB + 20} stroke={ink} stroke-opacity="0.75" stroke-width="1" stroke-dasharray="12 3 2 3"></line>
+        <path d="M-52,112 Q0,96 52,112" fill="none" stroke={c.good ? ok : hot} stroke-width="2.4" marker-start={`url(#gf-${c.good ? 'ok' : 'accent'})`} marker-end={`url(#gf-${c.good ? 'ok' : 'accent'})`}></path>
+        <text x="0" y="84" text-anchor="middle" font-size="13" fill={ink}>tension from the pressure</text>
+        <text x="0" y="282" text-anchor="middle" font-size="13" font-weight="600" fill={c.good ? ok : hot}>{c.good ? 'tension runs along the grain' : 'tension runs across the grain'}</text>
+      </g>
+    ))}
+    <g font-size="13" fill={ink} text-anchor="middle">
+      <text x="446" y="304">grain turns into the flange</text>
+      <text x="728" y="304">grain ends at the surface</text>
+    </g>
   </svg>
   <figcaption>
-    Wrought metal has a grain, like wood. Plate and bar are strongest along the rolling direction and weakest through
-    the thickness. Forging lets the grain follow the part, which is why pressure-vessel closures and bosses are forged.
+    Wrought metal has a grain, like wood. Rolled plate is usually strongest along the rolling direction and weakest
+    through the thickness. The two closures have the same alloy and the same shape. In the forging, the grain follows the
+    part, which is why pressure-vessel closures and bosses are usually forged. In the part from bar, the pressure pulls
+    across the grain at the crown. The dashed line is the outline of the bar.
+    The grains are schematic.
   </figcaption>
 </figure>

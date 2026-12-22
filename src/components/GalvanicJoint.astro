@@ -6,6 +6,7 @@ import { GALV, galv, attrs } from '../lib/explainers';
 
 const S = galv([1, 1, 1, 1]);
 const { join, top } = GALV;
+const ALU = 'color-mix(in srgb, var(--rd-steel) 42%, var(--rd-panel))'; // aluminium, as in GalvanicCell.astro
 const n = (k: number) => Array.from({ length: k }, (_, i) => i);
 const steps = [
   {
@@ -45,8 +46,8 @@ const steps = [
     <text data-k="stat" x="820" y="38" font-size="13" text-anchor="end" {...attrs(S.stat)}>{S.stat.text}</text>
 
     <!-- the two plates -->
-    <rect x="40" y={top} width={join - 40} height="70" fill="var(--rd-accent)" fill-opacity="0.3" stroke="var(--rd-accent)" stroke-opacity="0.6"></rect>
-    <rect x={join} y={top} width={820 - join} height="70" fill="var(--rd-steel)" fill-opacity="0.65" stroke="var(--rd-steel)"></rect>
+    <rect x="40" y={top} width={join - 40} height="70" fill={ALU} stroke="var(--rd-ink)" stroke-opacity="0.45"></rect>
+    <rect x={join} y={top} width={820 - join} height="70" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45"></rect>
     <line x1={join} y1={top} x2={join} y2={top + 70} stroke="var(--rd-ink)" stroke-width="2"></line>
     <text x="60" y="244" font-size="13" fill="var(--rd-ink)">aluminium: anode</text>
     <text x="60" y="262" font-size="12" fill="var(--rd-muted)">anodic index 0.90 V</text>

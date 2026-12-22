@@ -80,22 +80,73 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
       field('u').value = pf === 'NPT' ? 'in' : 'mm';
     };
 
-    // Taper profile, exaggerated: the external thread's major diameter from the small end, the gauge plane, its tolerance.
-    function taper(len: number, gauge: number, tol: number, labels: { gauge: string; end: string }) {
+    // Half-cut pipe end: wall section above the axis, outside view below. The axial scale also sets the thread form and
+    // the taper angle, so both are true; only the bore and the wall are drawn smaller than they are.
+    function taper(len: number, gauge: number, tol: number, P: number, npt: boolean, unit: string) {
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
-      const W = Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560))), H = 190, L = 20, R = 20, T = 18, B = 34;
+      const W = Math.round(Math.min(900, Math.max(300, svg.clientWidth || 800))), L = 16, R = 12, T = 50;
+      const total = len + 3 * P, s = (W - L - R) / total, X = (x: number) => L + x * s;
+      const p = P * s, h = (npt ? 0.8 : 0.640327) * p, wall = h + 0.42 * p, bore = 0.4 * p + 14;
+      const r0 = bore + wall, rc = (x: number) => r0 + (Math.min(x, len) * s) / 32; // 1:16 on diameter, 1:32 on each side
+      const cy = T + rc(len) + 6, bot = cy + rc(len), H = Math.round(bot + 62);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const X = (x: number) => L + (x / len) * (W - L - R);
-      const span = (H - T - B) / 2, half = (x: number) => span * (0.62 + (0.3 * x) / len); // schematic: the taper is exaggerated
-      const yTop = (x: number) => (H - B) / 2 + T / 2 - half(x), yBot = (x: number) => (H - B) / 2 + T / 2 + half(x);
-      const p: string[] = [];
-      p.push(`<polygon points="${X(0)},${yTop(0)} ${X(len)},${yTop(len)} ${X(len)},${yBot(len)} ${X(0)},${yBot(0)}" fill="var(--rd-steel, var(--rd-muted))" fill-opacity="0.18" stroke="var(--rd-ink)" stroke-width="1.5"/>`);
-      for (let x = 0, _k = 0; (x <= len) && _k < 2000; x += len / 14, _k++) p.push(`<line x1="${X(x)}" x2="${X(x)}" y1="${yTop(x)}" y2="${yTop(x) + 7}" stroke="var(--rd-ink)" stroke-opacity="0.5"/><line x1="${X(x)}" x2="${X(x)}" y1="${yBot(x) - 7}" y2="${yBot(x)}" stroke="var(--rd-ink)" stroke-opacity="0.5"/>`);
-      p.push(`<rect x="${X(Math.max(0, gauge - tol))}" y="${T - 4}" width="${X(gauge + tol) - X(Math.max(0, gauge - tol))}" height="${H - B - T + 8}" fill="var(--rd-ok)" fill-opacity="0.14"/>`);
-      p.push(`<line x1="${X(gauge)}" x2="${X(gauge)}" y1="${T - 6}" y2="${H - B + 4}" stroke="var(--rd-ok)" stroke-width="2" stroke-dasharray="5 3"/><text x="${X(gauge)}" y="${T - 8}" text-anchor="middle" font-size="10.5" fill="var(--rd-ok)">${labels.gauge}</text>`);
-      p.push(`<text x="${X(0)}" y="${H - 12}" font-size="10.5" fill="var(--rd-muted)">${labels.end}</text><text x="${X(len)}" y="${H - 12}" text-anchor="end" font-size="10.5" fill="var(--rd-muted)">taper 1:16, exaggerated</text>`);
-      p.push(`<text x="${X(gauge)}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="var(--rd-ok)">± ${tol.toFixed(tol < 0.5 ? 4 : 1)}</text>`);
-      svg.innerHTML = p.join('');
+      const n1 = (v: number) => v.toFixed(1);
+      // the profile from the small end: crests at x0 + k P; past the full thread the roots run out to the plain pipe
+      const profile = (x0: number, side: 1 | -1) => {
+        const Yr = (r: number) => n1(cy - side * r), out: string[] = [];
+        const depth = (x: number) => (x <= len ? h : h * Math.max(0, 1 - (x - len) / (1.6 * P)));
+        const flat = npt ? 0.038 * P : 0, vee = npt ? 0 : 0.160082 * p, dx = P / 3;
+        for (let k = -1; k < 400; k++) {
+          const c = x0 + k * P, g = c + P / 2;
+          if (g > len + 1.6 * P) break;
+          const R1 = rc(c), R2 = rc(g) - depth(g);
+          if (npt) {
+            for (const [x, r] of [[c - flat / 2, R1], [c + flat / 2, R1], [g - flat / 2, R2], [g + flat / 2, R2]] as const) if (x > flat) out.push(`${out.length ? 'L' : ''}${n1(X(x))} ${Yr(r)}`);
+          } else {
+            // rounded crest and root: a curve between the flanks, with its control point at the sharp corner
+            const v = (vee * depth(g)) / h, w = (vee * depth(g)) / h;
+            if (c - dx / 2 > 0) out.push(`${out.length ? 'L' : ''}${n1(X(c - dx / 2))} ${Yr(R1 - v)}Q${n1(X(c))} ${Yr(R1 + v)} ${n1(X(c + dx / 2))} ${Yr(R1 - v)}`);
+            if (g - dx / 2 > 0) out.push(`${out.length ? 'L' : ''}${n1(X(g - dx / 2))} ${Yr(R2 + w)}Q${n1(X(g))} ${Yr(R2 - w)} ${n1(X(g + dx / 2))} ${Yr(R2 + w)}`);
+          }
+        }
+        return `${n1(X(0))} ${Yr(rc(0) - (x0 < 0.9 * P ? h : 0.25 * h))}L${x0 < 0.9 * P ? '' : `${n1(X(npt ? 0.13 * P : P / 6))} ${Yr(rc(0) - 0.25 * h)}L`}${out.join('')}L${n1(X(len + 1.7 * P))} ${Yr(rc(len))}L${n1(X(total))} ${Yr(rc(len))}`;
+      };
+      const brk = (y1: number, y2: number) => `C${n1(X(total) - 9)} ${n1(y1 + (y2 - y1) / 3)} ${n1(X(total) + 9)} ${n1(y1 + ((y2 - y1) * 2) / 3)} ${n1(X(total))} ${n1(y2)}`;
+      const rOut = rc(len), x0 = 0.5 * P, up = profile(x0, 1), low = profile(x0 + P / 2, -1), inkS = 'stroke="var(--rd-ink)" stroke-opacity="0.75" stroke-width="1.1" stroke-linejoin="round"';
+      const o: string[] = [];
+      o.push(`<defs><pattern id="ptc-h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--rd-ink)" stroke-opacity="0.28"/></pattern></defs>`);
+      // the bore wall behind the cut, then the cut wall, then the outside view below the axis
+      o.push(`<path d="M${X(0)} ${n1(cy - bore)}H${X(total)}${brk(cy - bore, cy)}H${X(0)}Z" fill="var(--rd-steel)" fill-opacity="0.12"/>`);
+      const cut = `M${up}${brk(cy - rOut, cy - bore)}H${X(0)}Z`;
+      o.push(`<path d="${cut}" fill="var(--rd-steel)" fill-opacity="0.55"/><path d="${cut}" fill="url(#ptc-h)" ${inkS}/>`);
+      o.push(`<path d="M${low}${brk(cy + rOut, cy)}H${X(0)}Z" fill="var(--rd-steel)" fill-opacity="0.34" ${inkS}/>`);
+      // crest and root lines of a right-hand thread: a quarter of a pitch between the axis and the edge
+      for (let k = 0; k < 400; k++) {
+        const c = x0 + k * P;
+        if (c + P / 4 > len + 0.8 * P) break;
+        for (const [d, r, w] of [[0, rc(c), 0.6], [P / 2, rc(c) - h, 0.32]] as const) {
+          if (d && c + d > len) continue;
+          const a = X(c + d + P / 4), b = X(c + d + P / 2);
+          o.push(`<path d="M${n1(a)} ${n1(cy)}C${n1(a + (b - a) * 0.5)} ${n1(cy + r * 0.45)} ${n1(b)} ${n1(cy + r * 0.8)} ${n1(b)} ${n1(cy + r)}" fill="none" stroke="var(--rd-ink)" stroke-opacity="${w}"/>`);
+        }
+      }
+      o.push(`<line x1="2" x2="${W - 2}" y1="${n1(cy)}" y2="${n1(cy)}" stroke="var(--rd-ink)" stroke-opacity="0.8" stroke-width="0.9" stroke-dasharray="18 4 4 4"/>`);
+      // gauge plane with its tolerance band
+      const a = X(Math.max(0, gauge - tol)), b = X(gauge + tol), g = X(gauge), dp = unit === 'in' ? (v: number) => v.toFixed(3) : (v: number) => String(v);
+      const halo = 'stroke="var(--rd-panel)" stroke-width="4" paint-order="stroke" stroke-linejoin="round"', head = (x: number, y: number, d: number) => `M${n1(x + 7 * d)} ${n1(y - 3.2)}L${n1(x)} ${n1(y)}L${n1(x + 7 * d)} ${n1(y + 3.2)}`;
+      o.push(`<rect x="${n1(a)}" y="${T - 20}" width="${n1(b - a)}" height="${n1(bot + 12 - T + 20)}" fill="var(--rd-ok)" fill-opacity="0.16"/>`);
+      o.push(`<path d="M${n1(a)} ${T - 26}V${n1(bot + 12)}M${n1(b)} ${T - 26}V${n1(bot + 12)}" fill="none" stroke="var(--rd-ok)" stroke-opacity="0.6"/>`);
+      o.push(`<line x1="${n1(g)}" x2="${n1(g)}" y1="${T - 26}" y2="${n1(bot + 34)}" stroke="var(--rd-ok)" stroke-width="2" stroke-dasharray="6 3"/>`);
+      o.push(`<path d="M${n1(a)} ${T - 20}H${n1(b)}${head(a, T - 20, 1)}${head(b, T - 20, -1)}" fill="none" stroke="var(--rd-ok)" stroke-width="1.2"/>`);
+      o.push(`<text x="${n1(g)}" y="${T - 33}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-ok)">${npt ? 'hand-tight plane L1' : 'gauge plane'} ± ${dp(tol)} ${unit}</text>`);
+      // its distance from the small end
+      const yd = bot + 28;
+      o.push(`<path d="M${X(0)} ${n1(cy + rc(0) + 6)}V${n1(yd + 5)}M${X(0)} ${n1(yd)}H${n1(g)}${head(X(0), yd, 1)}${head(g, yd, -1)}" fill="none" stroke="var(--rd-ink)" stroke-opacity="0.8"/>`);
+      o.push(`<text x="${n1((X(0) + g) / 2)}" y="${n1(yd - 5)}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-ink)" ${halo}>${dp(gauge)} ${unit}</text>`);
+      o.push(`<text x="${X(0)}" y="${H - 8}" font-size="12" fill="var(--rd-ink)">← small end, goes in first</text>`);
+      if (W > 420) o.push(`<text x="${W - 12}" y="${H - 8}" text-anchor="end" font-size="12" fill="var(--rd-muted)">taper 1:16 on the diameter</text>`);
+      if (bore > 24) o.push(`<text x="${n1(X(total) - 16)}" y="${n1(cy - bore / 2 + 4)}" text-anchor="end" font-size="12" fill="var(--rd-ink)" ${halo}>bore</text>`);
+      svg.innerHTML = o.join('');
     }
 
     function run() {
@@ -139,8 +190,8 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
         $('[data-table]').innerHTML = `<table class="pt-table"><thead><tr><th>R ${size} at the gauge plane (${u})</th><th>Basic</th></tr></thead><tbody>
           ${row('Major diameter (gauge diameter)', r.d)}${row('Pitch diameter', r.d2)}${row('Minor diameter', r.d1)}${row('Major diameter at the pipe end (basic)', r.smallEnd)}
           <tr><td>Rp (parallel internal) pitch diameter</td><td>${v(r.rp.D2min)} to ${v(r.rp.D2max)}</td></tr></tbody></table>`;
-        taper(r.a + r.t1 + 4, r.a, r.t1, { gauge: 'gauge plane', end: 'pipe end' });
-        $('[data-cap]').textContent = `The external thread's gauge plane is ${r.a} mm from the pipe end, ±${r.t1} mm. A diameter at any other position: d − x/16 for a distance x towards the small end. Enter a section to get it.`;
+        taper(r.a + r.t1 + 4, r.a, r.t1, r.P, false, 'mm');
+        $('[data-cap]').textContent = `The external thread's gauge plane is ${r.a} mm from the pipe end, ±${r.t1} mm. A diameter at any other position: d − x/16 for a distance x towards the small end. Enter a section to get it. The thread form and the taper angle are to scale; the bore and the wall are not.`;
         notes.push(['', 'R (external taper) seals in Rc (internal taper) or in Rp (internal parallel), with a sealant or PTFE tape on the thread. Rc and Rp are not interchangeable with G.']);
         notes.push(['', 'For stress and fit, the diameter that matters is at the gauge plane, and the gauge plane can move by its tolerance: compute the diameter at a section with d − x/16 from the limit positions.']);
         copyText = `R ${size} (${u})\ngauge diameter ${v(r.d)}, pitch ${v(r.d2)}, minor ${v(r.d1)}\ngauge length ${v(r.a)} +/- ${v(r.t1)}; internal gauge plane +/- ${v(r.t2)}`;
@@ -161,8 +212,8 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
         const row = (nm: string, a: number) => `<tr><td>${nm}</td><td>${f(a)}</td></tr>`;
         $('[data-table]').innerHTML = `<table class="pt-table"><thead><tr><th>${size} NPT (${u})</th><th>Basic</th></tr></thead><tbody>
           ${row('E0: pitch diameter at the small end', x.E0)}${row('E1: pitch diameter at L1', x.E1)}${row('L1: hand-tight engagement', x.L1)}${row('L2: effective thread length', x.L2)}${row('E2: pitch diameter at L2', x.E2)}${row('K0: minor diameter at the small end', x.K0)}${row('Thread height (0.8p)', x.h)}</tbody></table>`;
-        taper(n.inch.L2 * 1.15, n.inch.L1, n.inch.tolAxial, { gauge: 'L1 (hand tight)', end: 'pipe end' });
-        $('[data-cap]').textContent = `Distances in inches. The hand-tight plane is L1 = ${n.inch.L1} in from the pipe end; a ring gauge must stand within ±1 turn (±${n.inch.tolAxial.toFixed(4)} in) of it. The effective thread runs to L2 = ${n.inch.L2.toFixed(4)} in.`;
+        taper(n.inch.L2 * 1.15, n.inch.L1, n.inch.tolAxial, n.inch.p, true, 'in');
+        $('[data-cap]').textContent = `Distances in inches. The hand-tight plane is L1 = ${n.inch.L1} in from the pipe end; a ring gauge must stand within ±1 turn (±${n.inch.tolAxial.toFixed(4)} in) of it. The effective thread runs to L2 = ${n.inch.L2.toFixed(4)} in. The thread form and the taper angle are to scale; the bore and the wall are not.`;
         notes.push(['', 'NPT seals on the thread with a sealant; NPTF (dryseal, ASME B1.20.3) seals on the crests and roots without one. Wrench make-up adds about 3 turns past hand tight on small sizes.']);
         notes.push(['warn', 'NPT and BSPT are not interchangeable: 60° against 55°, and different pitches above ¼ in. Avoid taper threads in aluminium bosses on flight hardware: they split the boss. Use a straight-thread O-ring port (AS5202 with an AS568-900 series ring) instead.']);
         copyText = `${size} NPT (${u})\nE0 ${f(x.E0)}, E1 ${f(x.E1)}, L1 ${f(x.L1)}, L2 ${f(x.L2)}, E2 ${f(x.E2)}\ngauge tolerance +/- 1 turn`;

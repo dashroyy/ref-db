@@ -1,0 +1,138 @@
+---
+// Animation: one burn of a solid motor. The pressure balance, the surface that moves back, burnout, and the hot motor.
+// State: oneburn() in src/lib/ex/oneburn.ts. A plain tube grain, for illustration only.
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { ONEBURN, oneburn, obMotor, obPath, obEnd, obX, obY, obArea } from '../lib/ex/oneburn';
+import { attrs } from '../lib/explainer';
+
+const S = oneburn([1, 1, 1, 1]);
+const O = ONEBURN;
+const M = obMotor;
+const { cy, chart: C, bar: B } = O;
+const p0 = obEnd.p0.toFixed(1), p1 = obEnd.p1.toFixed(1), hot = obEnd.hot.toFixed(1);
+const area = obArea(O.b).toFixed(1), pr = (obEnd.p1 / obEnd.p0).toFixed(1);
+const steps = [
+  { ms: O.ms[0], html: `<b>The pressure finds its own level.</b> The burning surface makes gas, and the gas can leave only through the throat. At first more gas is made than leaves, so the pressure rises. A higher pressure pushes more gas out. The two flows are equal at ${p0} MPa, and the pressure stays there.` },
+  { ms: O.ms[1], html: `<b>The surface moves back, layer by layer.</b> The bore of this tube grain opens, so more surface burns. The area becomes ${area} times larger, but the pressure becomes ${pr} times larger. The higher pressure also makes the propellant burn faster, which adds to the effect.` },
+  { ms: O.ms[2], html: `<b>Burnout.</b> The burning surface gets to the insulation at almost the same time along the whole tube. The gas supply stops and the case empties in a moment. From now on, the hot gas touches bare insulation. Heat continues to go into the wall after the motor is empty.` },
+  { ms: O.ms[3], html: `<b>Design for the hot motor.</b> Warm propellant burns faster. A motor that is ${O.dT} °C hotter gets to ${hot} MPa, ${Math.round(100 * O.piK * O.dT)}% more. The maximum expected operating pressure (MEOP) must cover the hot motor and the scatter from motor to motor. The case is sized from the MEOP, never from the nominal curve.` },
+];
+const jets = [0, 1, 2, 3, 4, 5].map((i) => 104 + 44 * i);
+---
+
+<Explainer name="oneburn" title="Animation · one burn, from ignition to burnout" steps={steps}>
+  <svg viewBox="0 0 860 322" role="img" aria-labelledby="ob-desc">
+    <desc id="ob-desc">
+      Left: a motor in section with a tube grain. Gas comes off the bore surface and leaves through the nozzle. The bore
+      opens until the propellant is gone and the insulation is bare. Below it, two bars compare the gas made with the gas
+      that leaves. Right: the chamber pressure against time. It jumps to its first level at ignition, climbs while the
+      bore opens, and drops at burnout. A second curve for a hotter motor is higher and shorter. A line above both is the
+      maximum expected operating pressure.
+    </desc>
+    <defs>
+      <clipPath id="ob-in"><path d={M.chamber}></path></clipPath>
+      <clipPath id="ob-wipe"><rect data-k="wipe" x={C.x0 - 1} {...attrs(S.wipe)}></rect></clipPath>
+      <linearGradient id="ob-pl" x1="0" x2="1">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.8"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </linearGradient>
+    </defs>
+    <DrawDefs id="ob" />
+
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)" {...attrs(S.stat)}>{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.rd)}>{S.rd.text}</text>
+
+    <!-- the gas space, behind the cut parts -->
+    <path data-k="plume" fill="url(#ob-pl)" {...attrs(S.plume)}></path>
+    <path d={M.chamber} fill="var(--rd-panel2)"></path>
+    <path d={M.turnGas} fill="var(--rd-panel2)"></path>
+    <path d={M.nozzleGas} fill="var(--rd-panel2)"></path>
+    <g data-k="gasb" {...attrs(S.gasb)}><path d={M.chamber} fill="var(--rd-hot)" fill-opacity="0.45"></path></g>
+    {[undefined, M.mirror].map((t) => (
+      <g transform={t}>
+        <path d={M.grain} fill="var(--rd-propellant)"></path>
+        <path d={M.grain} fill="url(#ob-cut)"></path>
+      </g>
+    ))}
+    <g clip-path="url(#ob-in)"><path data-k="burn" fill="var(--rd-panel2)" {...attrs(S.burn)}></path></g>
+    <g data-k="gas" {...attrs(S.gas)}>
+      <g clip-path="url(#ob-in)"><path data-k="burng" fill="var(--rd-hot)" fill-opacity="0.45" {...attrs(S.burng)}></path></g>
+      <path d={M.turnGas} fill="var(--rd-hot)" fill-opacity="0.45"></path>
+      <path d={M.nozzleGas} fill="var(--rd-hot)" fill-opacity="0.7"></path>
+    </g>
+    <g clip-path="url(#ob-in)"><path data-k="front" fill="none" stroke="var(--rd-accent)" stroke-width="3" {...attrs(S.front)}></path></g>
+    <g data-k="jt" stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.jt)}>
+      {jets.map((x) => <line x1={x} x2={x} y1={cy - M.R0 + 3} y2={cy - M.R0 + 19} marker-end="url(#ob-ink)"></line>)}
+    </g>
+    <g data-k="jb" stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.jb)}>
+      {jets.map((x) => <line x1={x} x2={x} y1={cy + M.R0 - 3} y2={cy + M.R0 - 19} marker-end="url(#ob-ink)"></line>)}
+    </g>
+
+    <!-- the cut parts -->
+    {[undefined, M.mirror].map((t) => (
+      <g transform={t} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+        <path d={M.insulation} fill="var(--rd-insul)"></path>
+        <path d={M.turn} fill="var(--rd-insul)"></path>
+        <g fill="var(--rd-steel)">
+          <path d={M.fwdDome}></path><path d={M.cylinder}></path><path d={M.aftDome}></path><path d={M.housing}></path><path d={M.exitShell}></path>
+        </g>
+        <path d={M.entrance} fill="var(--rd-insul)"></path>
+        <path d={M.exitLiner} fill="var(--rd-insul)"></path>
+        <path d={M.insert} fill="var(--rd-muted)"></path>
+      </g>
+    ))}
+    <rect x="45" y={cy - 26} width="9" height="52" rx="2" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></rect>
+    <!-- heat into the bare insulation -->
+    <g data-k="heat" stroke="var(--rd-hot)" stroke-width="2" {...attrs(S.heat)}>
+      {jets.map((x) => (
+        <Fragment>
+          <line x1={x} x2={x} y1={cy - M.R1 + 24} y2={cy - M.R1 + 3} marker-end="url(#ob-hot)"></line>
+          <line x1={x} x2={x} y1={cy + M.R1 - 24} y2={cy + M.R1 - 3} marker-end="url(#ob-hot)"></line>
+        </Fragment>
+      ))}
+    </g>
+    <g data-k="glab" {...attrs(S.glab)}><text x="214" y={cy - (M.R0 + M.R1) / 2 + 4.5} font-size="12" text-anchor="middle" font-weight="600" fill="#1b120a">propellant</text></g>
+    <text x={M.xT} y="50" font-size="12" text-anchor="middle" fill="var(--rd-ink)">throat</text>
+    <line x1={M.xT} x2={M.xT} y1="55" y2={cy - M.rT - 14} stroke="var(--rd-ink)" stroke-width="0.9"></line>
+    <circle cx={M.xT} cy={cy - M.rT - 14} r="2.5" fill="var(--rd-ink)"></circle>
+
+    <!-- gas made against gas out -->
+    <text x={B.x - 10} y="258" font-size="12.5" text-anchor="end" fill="var(--rd-ink)">gas made</text>
+    <text x={B.x - 10} y="288" font-size="12.5" text-anchor="end" fill="var(--rd-ink)">gas out at the throat</text>
+    <g><rect data-k="made" x={B.x} y="246" height="16" fill="var(--rd-hot)" {...attrs(S.made)}></rect></g>
+    <g><rect data-k="out" x={B.x} y="276" height="16" fill="var(--rd-blue)" {...attrs(S.out)}></rect></g>
+    <line x1={B.x} x2={B.x} y1="240" y2="298" stroke="var(--rd-muted)"></line>
+    <text data-k="mval" y="258.5" font-size="12.5" fill="var(--rd-ink)" {...attrs(S.mval)}>{S.mval.text}</text>
+    <text data-k="oval" y="288.5" font-size="12.5" fill="var(--rd-ink)" {...attrs(S.oval)}>{S.oval.text}</text>
+
+    <!-- the pressure trace -->
+    <text x={C.x0 - 26} y="46" font-size="12" fill="var(--rd-ink)">chamber pressure, MPa</text>
+    {[0, 2, 4, 6, 8, 10].map((v) => (
+      <g>
+        <line x1={C.x0} x2={C.x1} y1={obY(v)} y2={obY(v)} stroke="var(--rd-line)" stroke-width={v ? 0.8 : 1.4}></line>
+        <text x={C.x0 - 7} y={obY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    {[0, 1, 2, 3, 4, 5, 6].map((v) => <text x={obX(v)} y={C.y1 + 17} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>)}
+    <text x={(C.x0 + C.x1) / 2} y={C.y1 + 36} font-size="12" text-anchor="middle" fill="var(--rd-ink)">time, s</text>
+    <g data-k="hot" {...attrs(S.hot)}>
+      <path d={obPath(true)} fill="none" stroke="var(--rd-accent)" stroke-width="2" stroke-dasharray="6 4"></path>
+      <text class="halo" x={obX(2.35)} y={obY(6.85)} font-size="12" text-anchor="end" fill="var(--rd-ink)">hot motor</text>
+      <line x1={obX(2.4)} y1={obY(6.7)} x2={obX(3.35)} y2={obY(6.02)} stroke="var(--rd-ink)" stroke-width="0.8"></line>
+    </g>
+    <g clip-path="url(#ob-wipe)"><path d={obPath()} fill="none" stroke="var(--rd-hot)" stroke-width="2.8" stroke-linejoin="round"></path></g>
+    <circle data-k="dot" r="4.5" fill="var(--rd-hot)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.dot)}></circle>
+    <g data-k="meop" {...attrs(S.meop)}>
+      <line x1={C.x0} x2={C.x1} y1={obY(O.meop)} y2={obY(O.meop)} stroke="var(--rd-warn)" stroke-width="2"></line>
+      <text class="halo" x={C.x0 + 6} y={obY(O.meop) - 7} font-size="12" fill="var(--rd-ink)">MEOP: hot motor and scatter</text>
+    </g>
+    <text x="16" y="315" font-size="11.5" fill="var(--rd-muted)">for illustration only · tube grain with coated ends</text>
+  </svg>
+  <Fragment slot="caption">
+    The balance of gas made and gas out, computed with the values of the chamber pressure tool on this page and a
+    pressure exponent of 0.35. The hot motor uses a pressure sensitivity of 0.2% for each °C. A star or a slotted bore
+    changes how the area grows, and thus the shape of the curve. The MEOP line shows its place only: the ballistics
+    analysis of a programme gives its value.
+  </Fragment>
+</Explainer>

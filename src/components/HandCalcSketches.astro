@@ -1,90 +1,261 @@
 ---
-// The five idealisations of a hand calc, each with a schematic and the formulas it gives. Not to scale.
-const steel = 'var(--rd-blue)', hot = 'var(--rd-accent)', ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
-const head = (x: number, y: number, dx: number, dy: number) => {
-  const l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l;
-  return `M${x - ux * 6 - uy * 3.5},${y - uy * 6 + ux * 3.5} L${x},${y} L${x - ux * 6 + uy * 3.5},${y - uy * 6 - ux * 3.5}`;
-};
-const arrow = (x1: number, y1: number, x2: number, y2: number) => `M${x1},${y1} L${x2},${y2} ${head(x2, y2, x2 - x1, y2 - y1)}`;
+// The five idealisations of a hand calc. Each row: the real part in section, the simple model with its load and its
+// deflected shape, and the formulas with the limit of the model. The parts are those of the worked example on the
+// page. Schematic, not to scale; the deflections are exaggerated.
+import DrawDefs from './DrawDefs.astro';
+import { motorSection, hexBolt, oRing, path, span, type Pt } from '../lib/draw';
+
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)', steel = 'var(--rd-steel)', panel = 'var(--rd-panel)';
+const H = 136, top = (i: number) => i * H; // the row height, and the top of row i
+const rect = (x: number, y: number, w: number, h: number) => path([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
+const line = (p: Pt[]) => path(p, false);
+const sub = (t: string) => `<tspan dy="3" font-size="10.5">${t}</tspan><tspan dy="-3">\u200b</tspan>`;
+const rows = [
+  { part: 'Loaded motor in two cradles', model: 'Beam', f: ['σ = M/Z,  M = WL/8', 'τ = VQ/Ib'], lim: 'valid: span over 5 depths' },
+  { part: 'Blanking plate for a proof test', model: 'Flat round plate', f: ['σ = 1.24 qa²/t², simple edge', 'σ = 0.75 qa²/t², clamped'], lim: 'valid: deflection below t/2' },
+  { part: 'Case wall at a stiff flange', model: 'Thin shell', f: ['hoop pr/t,  axial pr/2t', 'clamped edge: + 1.55 pr/t'], lim: 'valid: r/t over 10' },
+  { part: 'Rod end in a clevis', model: 'Pin in bending', f: ['M = (P/2)(t/4 + g + t₂/2)', 'σ = 32M/πd³'], lim: 'each mm of gap g adds bending' },
+  { part: 'Thrust rod, pinned at both ends', model: 'Column', f: [`P${sub('cr')} = π²EI/(KL)²`, `if KL/r &lt; π√(2E/F${sub('ty')}): Johnson`], lim: 'crooked rod: secant formula' },
+];
+
+// 1: the motor
+const y1 = 76, M = motorSection({ cy: y1, xF: 42, xA: 196, ro: 30, dome: 20, wall: 3, rFwd: 0.01, rAft: 16, ins: [2.5, 2.2, 5], bore: [8, 10], xT: 231, rT: 5, xE: 262, rE: 19 });
+const cradles = [66, 176];
+// 2: the plate and its flange
+const y2 = top(1) + 66, bolt2 = (x: number) => ({ x, b: hexBolt(x, y2 - 9, 10, 34, 18) });
+const bolts2 = [bolt2(32), bolt2(242)];
+// 3: the edge zone of a clamped shell: w = w0(1 − e^(−βx)(cos βx + sin βx)), with π/β as the length of the zone
+const y3 = top(2) + 84, zone = 84, w0 = 24, xc = 340;
+const wall3 = span(0, 226, 90).map((x): Pt => { const b = (Math.PI * x) / zone; return [xc + x, y3 - w0 * (1 - Math.exp(-b) * (Math.cos(b) + Math.sin(b)))]; });
+// 4: the clevis
+const y4 = top(3) + 74;
+const s4 = { x: 206, t: 24, g: 6, t2: 15, d: 18 };
+const u4 = (o: number): Pt[] => [[s4.x - o, y4 + 20], [s4.x - o, y4 - (o > 20 ? 44 : 32)], [s4.x + o, y4 - (o > 20 ? 44 : 32)], [s4.x + o, y4 + 20]];
+const clevis = path([...u4(s4.t / 2 + s4.g + s4.t2), ...u4(s4.t / 2 + s4.g).reverse()]);
+const p4 = { x: 450, t: 66, g: 17, t2: 42, d: 20 };
+const bow4 = span(-1, 1, 30).map((u): Pt => [p4.x + u * (p4.t / 2 + p4.g + p4.t2 / 2), y4 + 12 * (1 - u * u)]);
+// 5: the rod
+const y5 = top(4) + 80;
+const bow5 = span(0, 1, 40).map((u): Pt => [366 + 168 * u, y5 - 26 * Math.sin(Math.PI * u)]);
 ---
 
 <figure class="viz hcs">
-  <p class="viz-title">Five idealisations: schematic</p>
-  <div class="hcs-grid">
-    <svg viewBox="0 0 200 150" role="img" aria-label="Beam: a simply supported beam with a central load and its deflected shape. Bending stress M over Z, shear VQ over Ib, deflection PL cubed over 48 EI.">
-      <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>Beam</text>
-      <rect x="20" y="50" width="160" height="10" fill={steel} fill-opacity="0.35" stroke={steel}></rect>
-      <path d="M26,60 L19,72 L33,72 Z M174,60 L167,72 L181,72 Z" fill="none" stroke={muted} stroke-width="1.4"></path>
-      <path d={arrow(100, 22, 100, 47)} fill="none" stroke={hot} stroke-width="1.8"></path>
-      <text x="106" y="34" font-size="11" fill={hot}>P</text>
-      <path d="M26,55 Q100,86 174,55" fill="none" stroke={hot} stroke-dasharray="4 3" stroke-width="1.4"></path>
-      <text x="8" y="100" font-size="11" fill={ink}>σ = M/Z · τ = VQ/Ib</text>
-      <text x="8" y="117" font-size="11" fill={ink}>δ = PL³/48EI</text>
-      <text x="8" y="140" font-size="10" fill={muted}>bound it: pinned and fixed</text>
-    </svg>
+  <p class="viz-title">Five parts, five simple models (schematic)</p>
+  <svg viewBox="0 0 860 676" role="img" aria-labelledby="hcs-desc">
+    <desc id="hcs-desc">
+      Five rows. Each row has a real part in section at the left, its simple model in the middle, and formulas at the
+      right. A loaded motor in two cradles becomes a beam on two supports with a spread load W. A blanking plate, bolted
+      to a flange with a seal, becomes a round plate under a uniform pressure q. It bends into a dish. The case wall at a
+      stiff flange becomes a thin shell. The shell grows outward under pressure and bends in a zone 2.4 root r t long at the
+      clamped edge. The lug of a rod in a double-shear clevis becomes a pin in bending, with a gap g on each side of the
+      lug. A thrust rod between two pins becomes a column, and it bows sideways under the end load P.
+    </desc>
+    <DrawDefs id="hcs" />
 
-    <svg viewBox="0 0 200 150" role="img" aria-label="Flat plate: a plate under uniform pressure on simple supports. Simply supported circular plate, centre stress 1.24 q a squared over t squared; clamped, edge stress 0.75 q a squared over t squared. Valid while deflection is under half the thickness.">
-      <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>Flat plate</text>
-      {[30, 50, 70, 90, 110, 130, 150, 170].map((x) => <path d={arrow(x, 30, x, 47)} fill="none" stroke={hot} stroke-width="1.3"></path>)}
-      <text x="184" y="40" font-size="11" fill={hot}>q</text>
-      <rect x="20" y="50" width="160" height="8" fill={steel} fill-opacity="0.35" stroke={steel}></rect>
-      <path d="M24,58 L17,70 L31,70 Z M176,58 L169,70 L183,70 Z" fill="none" stroke={muted} stroke-width="1.4"></path>
-      <path d="M24,54 Q100,84 176,54" fill="none" stroke={hot} stroke-dasharray="4 3" stroke-width="1.4"></path>
-      <text x="8" y="100" font-size="11" fill={ink}>SS: σ = 1.24 qa²/t²</text>
-      <text x="8" y="117" font-size="11" fill={ink}>fixed: σ = 0.75 qa²/t²</text>
-      <text x="8" y="140" font-size="10" fill={muted}>valid while w &lt; t/2</text>
-    </svg>
+    {rows.map((r, i) => (
+      <g>
+        {i > 0 && <line x1="6" x2="854" y1={top(i) - 1} y2={top(i) - 1} stroke="var(--rd-line)"></line>}
+        <text x="8" y={top(i) + 19} font-size="13" fill={muted}>{r.part}</text>
+        <text x="330" y={top(i) + 19} font-size="14" font-weight="600" fill={ink}>{r.model}</text>
+        <path d={`M282,${top(i) + 76} H312`} stroke={muted} stroke-width="1.8" fill="none" marker-end="url(#hcs-muted)"></path>
+        {r.f.map((t, k) => <text x="612" y={top(i) + 54 + 23 * k} font-size="13.5" fill={ink} set:html={t}></text>)}
+        <text x="612" y={top(i) + 105} font-size="12.5" fill={muted}>{r.lim}</text>
+      </g>
+    ))}
 
-    <svg viewBox="0 0 200 150" role="img" aria-label="Thin shell: a cylinder wall growing outward under pressure, held at a stiff flange, so it bends near the edge over a zone about 2.4 root r t long. Hoop stress pr over t, axial pr over 2t; a clamped edge adds bending of 1.55 pr over t.">
-      <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>Thin shell</text>
-      <rect x="14" y="34" width="16" height="54" fill={steel} fill-opacity="0.55" stroke={steel}></rect>
-      <line x1="30" y1="70" x2="188" y2="70" stroke={muted} stroke-dasharray="3 3"></line>
-      <path d="M30,70 C52,70 62,56 88,56 L188,56" fill="none" stroke={steel} stroke-width="2.6"></path>
-      {[120, 150, 180].map((x) => <path d={arrow(x, 84, x, 63)} fill="none" stroke={hot} stroke-width="1.3"></path>)}
-      <path d="M30,42 L88,42 M30,38 L30,46 M88,38 L88,46" fill="none" stroke={ink} stroke-width="1"></path>
-      <text x="96" y="46" font-size="10" fill={ink}>≈ 2.4√(rt)</text>
-      <text x="8" y="106" font-size="11" fill={ink}>σθ = pr/t · σx = pr/2t</text>
-      <text x="8" y="123" font-size="11" fill={ink}>clamped edge: +1.55 pr/t</text>
-      <text x="8" y="140" font-size="10" fill={muted}>membrane away from edges</text>
-    </svg>
+    <!-- 1. the motor in its cradles, and the beam -->
+    <path d={M.chamber} fill="var(--rd-panel2)"></path>
+    <path d={M.turnGas} fill="var(--rd-panel2)"></path>
+    <path d={M.nozzleGas} fill="var(--rd-panel2)"></path>
+    {[undefined, M.mirror].map((t) => (
+      <g transform={t} stroke={ink} stroke-opacity="0.45" stroke-width="0.7" stroke-linejoin="round">
+        <path d={M.insulation} fill="var(--rd-insul)"></path>
+        <path d={M.turn} fill="var(--rd-insul)"></path>
+        <path d={M.grain} fill="var(--rd-propellant)"></path>
+        <path d={M.fwdDome} fill={steel}></path>
+        <path d={M.cylinder} fill={steel}></path>
+        <path d={M.aftDome} fill={steel}></path>
+        <path d={M.entrance} fill="var(--rd-insul)"></path>
+        <path d={M.insert} fill={muted}></path>
+        <path d={M.housing} fill={steel}></path>
+        <path d={M.exitLiner} fill="var(--rd-insul)"></path>
+        <path d={M.exitShell} fill={steel}></path>
+      </g>
+    ))}
+    {cradles.map((x) => (
+      <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8">
+        <path d={path([[x - 11, y1 + 30], [x + 11, y1 + 30], [x + 11, y1 + 37], [x + 6, y1 + 37], [x + 9, y1 + 47], [x + 17, y1 + 47], [x + 17, y1 + 51], [x - 17, y1 + 51], [x - 17, y1 + 47], [x - 9, y1 + 47], [x - 6, y1 + 37], [x - 11, y1 + 37]])} fill={steel}></path>
+      </g>
+    ))}
+    <line x1="14" x2="264" y1={y1 + 51.5} y2={y1 + 51.5} stroke={muted}></line>
 
-    <svg viewBox="0 0 200 150" role="img" aria-label="Lug and pin: a lug with a pin in its hole, pulled by a load P. Five checks: net tension, shear-out, bearing, pin shear and pin bending.">
-      <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>Lug and pin</text>
-      <path d="M36,40 L130,40 A22,22 0 0 1 130,84 L36,84 Z" fill={steel} fill-opacity="0.35" stroke={steel}></path>
-      <circle cx="130" cy="62" r="9" fill="var(--rd-panel)" stroke={steel}></circle>
-      <circle cx="130" cy="62" r="7.5" fill={hot} fill-opacity="0.85"></circle>
-      <path d={arrow(36, 62, 10, 62)} fill="none" stroke={hot} stroke-width="1.8"></path>
-      <text x="12" y="56" font-size="11" fill={hot}>P</text>
-      <path d="M130,40 L130,52 M130,72 L130,84" stroke={ink} stroke-dasharray="2 2"></path>
-      <path d="M139,57 L152,57 M139,67 L152,67" stroke={ink} stroke-dasharray="2 2"></path>
-      <text x="8" y="106" font-size="11" fill={ink}>net · shear-out · bearing</text>
-      <text x="8" y="123" font-size="11" fill={ink}>pin shear · pin bending</text>
-      <text x="8" y="140" font-size="10" fill={muted}>pin bending often governs</text>
-    </svg>
+    <rect x="340" y={y1 - 6} width="220" height="12" fill={steel} stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></rect>
+    <g stroke={accent} stroke-width="1.6" fill="none">
+      {span(350, 550, 8).map((x) => <path d={`M${x},${y1 - 32} V${y1 - 8}`} marker-end="url(#hcs-accent)"></path>)}
+      <path d={`M350,${y1 - 32} H550`}></path>
+      <path d={line(span(0, 1, 30).map((u): Pt => [350 + 200 * u, y1 + 20 * Math.sin(Math.PI * u)]))} stroke-dasharray="6 4"></path>
+    </g>
+    <text x="562" y={y1 - 26} font-size="13" fill={accent}>W</text>
+    {[350, 550].map((x) => <path d={`M${x},${y1 + 6} l-9,15 h18 Z`} fill={panel} stroke={ink} stroke-width="1.2"></path>)}
+    <g stroke={ink} stroke-opacity="0.8" fill="none">
+      <path d={`M418,${y1 + 38} H350`} marker-end="url(#hcs-ink)"></path>
+      <path d={`M482,${y1 + 38} H550`} marker-end="url(#hcs-ink)"></path>
+    </g>
+    <text x="450" y={y1 + 42} text-anchor="middle" font-size="13" fill={ink}>span L</text>
 
-    <svg viewBox="0 0 200 150" role="img" aria-label="Column: a pinned strut under end load, bowing sideways as it buckles. Euler load pi squared EI over KL squared; short columns follow the Johnson parabola below a slenderness of pi root 2E over Fty; a crooked column needs the secant formula.">
-      <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>Column</text>
-      <path d={arrow(172, 6, 172, 27)} fill="none" stroke={hot} stroke-width="1.8"></path>
-      <line x1="172" y1="32" x2="172" y2="124" stroke={steel} stroke-width="4" stroke-opacity="0.6"></line>
-      <path d="M172,32 Q146,78 172,124" fill="none" stroke={hot} stroke-dasharray="4 3" stroke-width="1.4"></path>
-      <circle cx="172" cy="32" r="4" fill="var(--rd-panel)" stroke={ink}></circle>
-      <circle cx="172" cy="124" r="4" fill="var(--rd-panel)" stroke={ink}></circle>
-      <path d="M172,128 L164,140 L180,140 Z" fill="none" stroke={muted} stroke-width="1.4"></path>
-      <text x="8" y="44" font-size="11" fill={ink}>Pcr = π²EI/(KL)²</text>
-      <text x="8" y="68" font-size="11" fill={ink}>short: Johnson,</text>
-      <text x="8" y="85" font-size="11" fill={ink}>KL/r &lt; π√(2E/Fty)</text>
-      <text x="8" y="117" font-size="10" fill={muted}>crooked: secant</text>
-      <text x="8" y="134" font-size="10" fill={muted}>K = 1 pinned–pinned</text>
-    </svg>
-  </div>
+    <!-- 2. the blanking plate, and the round plate -->
+    <path d={path([[60, y2 + 9], [214, y2 + 9], [214, y2 + 58], [60, y2 + 58]])} fill="var(--rd-blue)" fill-opacity="0.32"></path>
+    <text x="137" y={y2 + 40} text-anchor="middle" font-size="12.5" fill={ink}>water, 11 MPa</text>
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      {[(x: number) => x, (x: number) => 274 - x].map((m) => {
+        const d = path(([[16, 9], [44, 9], [44, 16], [54, 16], [54, 9], [60, 9], [60, 58], [53, 58], [53, 38], [48, 34], [16, 34]] as Pt[]).map(([x, y]): Pt => [m(x), y2 + y]));
+        return (
+          <g>
+            <path d={d} fill={steel}></path>
+            <path d={d} fill="url(#hcs-cut)" stroke="none"></path>
+            <path d={oRing(m(49), y2 + 12.5, 7.8, 7)} fill="var(--rd-insul)" stroke-opacity="0.9"></path>
+          </g>
+        );
+      })}
+      <path d={rect(12, y2 - 9, 250, 18)} fill={steel}></path>
+      <path d={rect(12, y2 - 9, 250, 18)} fill="url(#hcs-cut2)" stroke="none"></path>
+      {bolts2.map(({ x, b }) => (
+        <g>
+          <path d={rect(x - 6, y2 - 9, 12, 18)} fill={panel} stroke="none"></path>
+          <g fill={steel} stroke-opacity="0.8">
+            <path d={b.shank}></path>
+            <path d={b.thread}></path>
+            <path d={b.head}></path>
+            <path d={b.headEdges} fill="none"></path>
+          </g>
+        </g>
+      ))}
+    </g>
+    <path d={`M53,${y2 + 58} l2.5,-3 l2,5 l2.5,-3 M214,${y2 + 58} l2.5,-3 l2,5 l2.5,-3`} stroke={ink} stroke-opacity="0.7" fill="none"></path>
+
+    <g stroke={ink} stroke-opacity="0.5" stroke-width="0.8" stroke-linejoin="round">
+      <path d={rect(345, y2 + 4, 210, 11)} fill={steel}></path>
+      <path d={rect(345, y2 + 4, 210, 11)} fill="url(#hcs-cut2)" stroke="none"></path>
+    </g>
+    <g stroke={accent} stroke-width="1.6" fill="none">
+      {span(357, 543, 8).map((x) => <path d={`M${x},${y2 + 42} V${y2 + 18}`} marker-end="url(#hcs-accent)"></path>)}
+      <path d={`M357,${y2 + 42} H543`}></path>
+      <path d={line(span(-1, 1, 30).map((u): Pt => [450 + 105 * u, y2 + 9 - 21 * (1 - u * u) * (1 - 0.2 * u * u)]))} stroke-dasharray="6 4"></path>
+    </g>
+    {[345, 555].map((x) => <path d={`M${x},${y2 + 3} l-8,-14 h16 Z`} fill={panel} stroke={ink} stroke-width="1.2"></path>)}
+    <text x="553" y={y2 + 44} font-size="13" fill={accent}>q</text>
+    <g stroke={ink} stroke-opacity="0.8" fill="none">
+      <path d={`M450,${y2 + 48} v12 M555,${y2 + 48} v12`} stroke-opacity="0.5"></path>
+      <path d={`M494,${y2 + 54} H450`} marker-end="url(#hcs-ink)"></path>
+      <path d={`M512,${y2 + 54} H555`} marker-end="url(#hcs-ink)"></path>
+    </g>
+    <text x="503" y={y2 + 58} text-anchor="middle" font-size="13" fill={ink}>a</text>
+
+    <!-- 3. the wall at the flange, and the clamped shell -->
+    <path d={path([[40, y3 + 3], [262, y3 + 3], [262, y3 + 36], [40, y3 + 36]])} fill="var(--rd-hot)" fill-opacity="0.22"></path>
+    <text x="160" y={y3 + 25} text-anchor="middle" font-size="12.5" fill={ink}>gas pressure p</text>
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={path([[40, y3 - 46], [72, y3 - 46], [72, y3 - 12], [78, y3 - 4], [262, y3 - 4], [262, y3 + 3], [40, y3 + 3]])} fill={steel}></path>
+      <path d={path([[40, y3 - 46], [72, y3 - 46], [72, y3 - 12], [78, y3 - 4], [262, y3 - 4], [262, y3 + 3], [40, y3 + 3]])} fill="url(#hcs-cut)" stroke="none"></path>
+      <path d={path([[14, y3 - 46], [40, y3 - 46], [40, y3 + 36], [14, y3 + 36]])} fill={steel}></path>
+      <path d={path([[14, y3 - 46], [40, y3 - 46], [40, y3 + 36], [14, y3 + 36]])} fill="url(#hcs-cut2)" stroke="none"></path>
+      <g transform={`translate(72,${y3 - 30}) rotate(90)`}>
+        {[hexBolt(0, 0, 11, 58, 20)].map((b) => (
+          <g fill={steel} stroke-opacity="0.8">
+            <path d={rect(-6.5, 0, 13, 32)} fill={panel} stroke="none"></path>
+            <path d={b.shank}></path>
+            <path d={b.thread}></path>
+            <path d={b.head}></path>
+            <path d={b.headEdges} fill="none"></path>
+          </g>
+        ))}
+      </g>
+    </g>
+    <path d={`M262,${y3 - 9} l-3,6 l6,3 l-3,6`} stroke={ink} stroke-opacity="0.7" fill="none"></path>
+
+    <g stroke={ink} stroke-opacity="0.6">
+      <path d={`M${xc},${y3 - 34} V${y3 + 26}`} stroke-width="1.6"></path>
+      {span(y3 - 30, y3 + 26, 7).map((y) => <path d={`M${xc},${y} l-9,7`}></path>)}
+    </g>
+    <path d={`M${xc},${y3} H568`} stroke={muted} stroke-dasharray="4 4"></path>
+    <path d={line(wall3)} fill="none" stroke={accent} stroke-width="5"></path>
+    <g stroke={accent} stroke-width="1.6" fill="none">
+      {span(440, 560, 4).map((x) => <path d={`M${x},${y3 + 30} V${y3 - w0 + 7}`} marker-end="url(#hcs-accent)"></path>)}
+    </g>
+    <text x="425" y={y3 + 30} font-size="13" fill={accent}>p</text>
+    <g stroke={ink} stroke-opacity="0.8" fill="none">
+      <path d={`M${xc},${y3 - 38} V${y3 - 50} M${xc + zone},${y3 - 30} V${y3 - 50}`} stroke-opacity="0.5"></path>
+      <path d={`M${xc},${y3 - 44} H${xc + zone}`} marker-start="url(#hcs-ink)" marker-end="url(#hcs-ink)"></path>
+    </g>
+    <text x={xc + zone + 8} y={y3 - 40} font-size="13" fill={ink}>2.4√(rt) of bending</text>
+
+    <!-- 4. the lug and the clevis, and the pin -->
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8">
+      <path d={`M14,${y4 + 50} V${y4} A23,23 0 0 1 60,${y4} V${y4 + 50} l-8,-3 l-8,5 l-8,-4 l-8,4 l-7,-4 Z`} fill={steel}></path>
+      <circle cx="37" cy={y4} r="10" fill={panel}></circle>
+      <circle cx="37" cy={y4 - 0.8} r="9" fill={muted}></circle>
+    </g>
+    <g stroke={accent} stroke-width="1.8" stroke-dasharray="4 2.5" fill="none">
+      <path d={`M14,${y4} H27 M47,${y4} H60`}></path>
+      <path d={`M29,${y4 - 7} V${y4 - 22} M45,${y4 - 7} V${y4 - 22}`}></path>
+    </g>
+    <path d={`M37,${y4 + 16} V${y4 + 42}`} stroke={accent} stroke-width="2.2" fill="none" marker-end="url(#hcs-accent)"></path>
+    <text x="66" y={y4 + 40} font-size="13" fill={accent}>P</text>
+    <text x="66" y={y4 - 20} font-size="12.5" fill={ink}>shear-out</text>
+    <text x="66" y={y4 + 5} font-size="12.5" fill={ink}>net tension</text>
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={clevis} fill={steel}></path>
+      <path d={clevis} fill="url(#hcs-cut2)" stroke="none"></path>
+      <path d={rect(s4.x - s4.t / 2, y4 - 23, s4.t, 74)} fill={steel}></path>
+      <path d={rect(s4.x - s4.t / 2, y4 - 23, s4.t, 74)} fill="url(#hcs-cut)" stroke="none"></path>
+      <path d={`M${s4.x - 40},${y4 - s4.d / 2} H${s4.x + 37} l3,3 V${y4 + s4.d / 2 - 3} l-3,3 H${s4.x - 40} Z`} fill={muted} stroke-opacity="0.8"></path>
+      <path d={rect(s4.x - 45, y4 - 13, 6, 26)} fill={muted} stroke-opacity="0.8"></path>
+    </g>
+
+    <g stroke={ink} stroke-opacity="0.6" stroke-width="0.8" stroke-dasharray="3 3" fill="none">
+      <path d={rect(p4.x - p4.t / 2, y4 - 30, p4.t, 74)}></path>
+      {[-1, 1].map((s) => <path d={rect(s > 0 ? p4.x + p4.t / 2 + p4.g : p4.x - p4.t / 2 - p4.g - p4.t2, y4 - 30, p4.t2, 60)}></path>)}
+    </g>
+    <path d={rect(p4.x - 100, y4 - p4.d / 2, 200, p4.d)} fill={steel} stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+    <g stroke={accent} stroke-width="1.6" fill="none">
+      {span(p4.x - 26, p4.x + 26, 4).map((x) => <path d={`M${x},${y4 - 34} V${y4 - 12}`} marker-end="url(#hcs-accent)"></path>)}
+      <path d={`M${p4.x - 26},${y4 - 34} H${p4.x + 26}`}></path>
+      {[-1, 1].map((s) => <path d={`M${p4.x + s * (p4.t / 2 + p4.g + p4.t2 / 2)},${y4 + 42} V${y4 + 12}`} marker-end="url(#hcs-accent)"></path>)}
+      <path d={line(bow4)} stroke-dasharray="6 4"></path>
+    </g>
+    <text x={p4.x + 40} y={y4 - 34} font-size="13" fill={accent} class="halo">P</text>
+    {[-1, 1].map((s) => <text x={p4.x + s * (p4.t / 2 + p4.g + p4.t2 / 2) + 7} y={y4 + 44} font-size="13" fill={accent}>P/2</text>)}
+    <text x={p4.x} y={y4 + 36} text-anchor="middle" font-size="13" fill={ink}>t</text>
+    <text x={p4.x + p4.t / 2 + p4.g / 2} y={y4 - 18} text-anchor="middle" font-size="13" fill={ink}>g</text>
+    <text x={p4.x + p4.t / 2 + p4.g + p4.t2 / 2} y={y4 - 18} text-anchor="middle" font-size="13" fill={ink}>t₂</text>
+
+    <!-- 5. the thrust rod, and the column -->
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      {[(x: number) => x, (x: number) => 274 - x].map((m) => (
+        <g>
+          <path d={path(([[12, -26], [24, -26], [24, -13], [50, -13], [50, 13], [24, 13], [24, 26], [12, 26]] as Pt[]).map(([x, y]): Pt => [m(x), y5 + y]))} fill={steel} fill-opacity="0.55"></path>
+          <path d={path(([[33, -9], [58, -9], [62, -11], [68, -11], [68, 11], [62, 11], [58, 9], [33, 9]] as Pt[]).map(([x, y]): Pt => [m(x), y5 + y]))} fill={steel}></path>
+          <circle cx={m(42)} cy={y5} r="5" fill={muted} stroke-opacity="0.9"></circle>
+        </g>
+      ))}
+      <path d={rect(68, y5 - 11, 138, 22)} fill="var(--rd-panel2)"></path>
+      {[-11, 7].map((d) => <g><path d={rect(68, y5 + d, 138, 4)} fill={steel}></path><path d={rect(68, y5 + d, 138, 4)} fill="url(#hcs-cut)" stroke="none"></path></g>)}
+    </g>
+    <text x="10" y={y5 + 42} font-size="12.5" fill={ink}>motor</text>
+    <text x="264" y={y5 + 42} text-anchor="end" font-size="12.5" fill={ink}>load cell</text>
+
+    <path d={rect(366, y5 - 4, 168, 8)} fill={steel} stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+    <path d={line(bow5)} fill="none" stroke={accent} stroke-width="1.6" stroke-dasharray="6 4"></path>
+    {[366, 534].map((x) => <circle cx={x} cy={y5} r="5.5" fill={panel} stroke={ink} stroke-width="1.4"></circle>)}
+    <g stroke={accent} stroke-width="2.2" fill="none">
+      <path d={`M330,${y5} H358`} marker-end="url(#hcs-accent)"></path>
+      <path d={`M570,${y5} H542`} marker-end="url(#hcs-accent)"></path>
+    </g>
+    <text x="337" y={y5 - 10} font-size="13" fill={accent}>P</text>
+    <text x="555" y={y5 - 10} font-size="13" fill={accent}>P</text>
+  </svg>
   <figcaption>
-    Every hand calc starts by deciding what the part is. Each idealisation brings its formulas, boundary conditions to
-    bound between, and limits beyond which it stops being true.
+    Every hand calc starts with a decision: what is the part? Each model brings its formulas, two edge conditions to
+    calculate between, and a limit where it stops being true. The deflections are exaggerated.
   </figcaption>
 </figure>
-
-<style>
-  .hcs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 0.75rem 1rem; }
-  .hcs-grid > * { margin: 0 !important; }
-  .hcs-grid svg { max-width: 270px; margin: 0 auto !important; }
-</style>

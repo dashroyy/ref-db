@@ -1,10 +1,10 @@
 ---
 // Animation: a flatter head puts its knuckle in hoop compression under internal pressure. Membrane theory of an
 // ellipsoidal head on the 300 mm case: the hoop stress as a ribbon on the wall, both stresses along the meridian, and the
-// radial growth of a 2:1 head against the growth of the cylinder.
+// growth of a 2:1 head (the crown out, the knuckle in) against the growth of the cylinder.
 // State: head() in src/lib/explainers.ts.
 import Explainer from './Explainer.astro';
-import { HEAD, head, headPlot, headAt, headGrowth, headCylGrowth, attrs } from '../lib/explainers';
+import { HEAD, head, headPlot, headAt, headAxial, headGrowth, headCylGrowth, attrs } from '../lib/explainers';
 
 const S = head([1, 1, 1, 1]);
 const { Y } = headPlot;
@@ -15,6 +15,7 @@ const n0 = (v: number) => Math.round(v);
 const crownS2 = headAt(Math.SQRT2, 0).sth;
 const crown2 = headAt(2, 0).sth;
 const wIn = -headGrowth(2, Math.PI / 2);
+const uCrown = headAxial(2)[0]; // the crown relative to the equator
 const wCyl = headCylGrowth();
 const gap2 = wCyl + wIn;
 const gapHemi = wCyl - headGrowth(1, Math.PI / 2);
@@ -33,7 +34,7 @@ const steps = [
   },
   {
     ms: HEAD.ms[3],
-    html: `<b>Look at how the two parts grow.</b> The knuckle of the 2:1 head moves in ${wIn.toFixed(2)} mm, while the cylinder moves out ${wCyl.toFixed(2)} mm. The junction must close a ${gap2.toFixed(2)} mm gap by bending: ${n0(gap2 / gapHemi)} times the gap at a hemisphere. A 2:1 head is ${n0(a / 2)} mm shorter, but it needs the wall of the cylinder, a check of the knuckle, and a stronger junction.`,
+    html: `<b>Look at how the two parts grow.</b> The 2:1 head gets rounder: its crown moves out ${uCrown.toFixed(1)} mm and its knuckle moves in ${wIn.toFixed(2)} mm. The cylinder moves out ${wCyl.toFixed(2)} mm. The junction must close a ${gap2.toFixed(2)} mm gap by bending: ${n0(gap2 / gapHemi)} times the gap at a hemisphere. A 2:1 head is ${n0(a / 2)} mm shorter, but it needs the wall of the cylinder, a check of the knuckle, and a stronger junction.`,
   },
 ];
 ---
@@ -44,8 +45,9 @@ const steps = [
       A half section of the 300 millimetre case with its head, and a plot of the membrane stresses along the head. A
       hemispherical head carries {n0(pat / 2)} megapascals in all directions. As the head gets flatter, the stress at the
       crown increases and the hoop stress at the equator falls: it is zero for a √2 to 1 head and minus {n0(pat)} for a 2
-      to 1 head, which is compression under internal pressure. The knuckle of the 2 to 1 head moves in while the cylinder
-      moves out, and the junction must close a {gap2.toFixed(2)} millimetre gap by bending.
+      to 1 head, which is compression under internal pressure. The crown of the 2 to 1 head moves
+      out {uCrown.toFixed(1)} millimetres and its knuckle moves in. The cylinder moves out, and the junction must close
+      a {gap2.toFixed(2)} millimetre gap by bending.
     </desc>
 
     <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
@@ -53,7 +55,7 @@ const steps = [
 
     <!-- the half section: the axis, the cylinder and the head, with the hoop stress as a ribbon -->
     <line x1="40" y1={draw.ya} x2={draw.xEnd} y2={draw.ya} stroke="var(--rd-muted)" stroke-dasharray="8 3 2 3"></line>
-    <text x={draw.xEnd} y={draw.ya - 6} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">axis</text>
+    <text x={draw.xEnd} y={draw.ya - 6} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">axis</text>
     <rect data-k="cylRib" x={draw.xj} width={draw.xEnd - draw.xj} fill="var(--rd-accent)" fill-opacity="0.28" {...attrs(S.cylRib)}></rect>
     <path data-k="ribP" d={S.ribP.d} fill="var(--rd-accent)" fill-opacity="0.28"></path>
     <path data-k="ribN" d={S.ribN.d} fill="var(--rd-blue)" fill-opacity="0.35"></path>
@@ -68,8 +70,10 @@ const steps = [
     <text x="58" y="307" font-size="11.5" fill="var(--rd-ink)">hoop tension</text>
     <rect x="160" y="298" width="12" height="10" fill="var(--rd-blue)" fill-opacity="0.55"></rect>
     <text x="178" y="307" font-size="11.5" fill="var(--rd-ink)">hoop compression</text>
-    <line x1="40" y1="322" x2="56" y2="322" stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="5 3"></line>
-    <text x="62" y="326" font-size="11.5" fill="var(--rd-ink)">the wall under pressure (growth drawn {n0(draw.amp / draw.s)} times larger)</text>
+    <g data-k="keyG" {...attrs(S.keyG)}>
+      <line x1="40" y1="322" x2="56" y2="322" stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="5 3"></line>
+      <text x="62" y="326" font-size="11.5" fill="var(--rd-ink)">the wall under pressure (growth drawn {n0(draw.amp / draw.s)} times larger)</text>
+    </g>
 
     <!-- the membrane stresses from the crown to the cylinder -->
     <text x={plot.x0} y="52" font-size="12" fill="var(--rd-ink)">membrane stress along the wall, MPa</text>
@@ -82,9 +86,9 @@ const steps = [
     {[1000, 0, -1000].map((v) => (
       <text x={plot.x0 - 6} y={Y(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0'}</text>
     ))}
-    <text x={plot.x0} y={Y(-1300) + 16} font-size="11.5" fill="var(--rd-muted)">crown</text>
-    <text x={plot.x1} y={Y(-1300) + 16} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">equator</text>
-    <text x={plot.xc} y={Y(-1300) + 16} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">cylinder</text>
+    <text x={plot.x0} y={Y(-1300) + 16} font-size="11.5" fill="var(--rd-ink)">crown</text>
+    <text x={plot.x1} y={Y(-1300) + 16} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">equator</text>
+    <text x={plot.xc} y={Y(-1300) + 16} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">cylinder</text>
     <path data-k="zone" d={S.zone.d} fill="var(--rd-blue)" fill-opacity="0.3"></path>
     <path data-k="mer" d={S.mer.d} fill="none" stroke="var(--rd-muted)" stroke-width="1.8" stroke-dasharray="6 4"></path>
     <path data-k="hoop" d={S.hoop.d} fill="none" stroke="var(--rd-ink)" stroke-width="2.2"></path>
@@ -96,6 +100,7 @@ const steps = [
   <Fragment slot="caption">
     Membrane theory of an ellipsoidal head on the 300 mm case at MEOP (r = 150 mm, t = 1.37 mm), with the wall of the
     cylinder in the head too. Membrane theory has no bending, so the stresses jump at the junction; the real wall bends
-    there to make the two parts meet. A torispherical head has the same compression in its knuckle.
+    there to make the two parts meet. The growth of the head comes from the same membrane strains, and the movement of
+    the crown is relative to the equator. A torispherical head has the same compression in its knuckle.
   </Fragment>
 </Explainer>

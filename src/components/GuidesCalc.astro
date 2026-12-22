@@ -112,7 +112,7 @@ const AL = slug('Al 2024-T3');
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
     const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
     let mode = 'sheet';
-    const width = () => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
     const out = (h: string) => ($('[data-out]').innerHTML = h);
     const notes = (items: [string, string][]) => ($('[data-notes]').innerHTML = items.map(([c, t]) => `<li class="${c}">${t}</li>`).join(''));
     const callout = (t: string) => ($('[data-callout]').textContent = t);
@@ -140,43 +140,77 @@ const AL = slug('Al 2024-T3');
       // drawing: the formed part (mid-surface, true thickness) and its flat pattern with the bend zones
       const W = width(), th = (angle * Math.PI) / 180, setback = outsideSetback(b), rm = R + t / 2;
       // start down the first leg; each bend turns the same way, so three legs make a channel (screen y is down)
-      type Pt = [number, number]; const path: Pt[] = []; let x = 0, y = 0, dir = Math.PI / 2;
-      const push = (len: number) => { x += Math.cos(dir) * len; y += Math.sin(dir) * len; path.push([x, y]); };
-      path.push([0, 0]);
+      type Pt = [number, number];
+      const mids: { p: Pt; a: number }[] = [{ p: [0, 0], a: Math.PI / 2 }]; // the mid-surface: a point and its direction
+      const dims: { a: Pt; b: Pt; out: Pt; leg: number }[] = [], arcs: { from: number; to: number; c: Pt; m: Pt }[] = [];
+      let x = 0, y = 0, dir = Math.PI / 2;
       legs.forEach((leg, i) => {
-        const straight = leg - (i > 0 ? setback : 0) - (i < legs.length - 1 ? setback : 0);
-        push(Math.max(0, straight));
+        const straight = Math.max(0, leg - (i > 0 ? setback : 0) - (i < legs.length - 1 ? setback : 0)), u: Pt = [Math.cos(dir), Math.sin(dir)], o: Pt = [-Math.sin(dir), Math.cos(dir)];
+        const back = i > 0 ? setback : 0, s0: Pt = [x - u[0] * back + (o[0] * t) / 2, y - u[1] * back + (o[1] * t) / 2]; // the outside corner where the leg starts
+        dims.push({ a: s0, b: [s0[0] + u[0] * leg, s0[1] + u[1] * leg], out: o, leg });
+        x += u[0] * straight; y += u[1] * straight; mids.push({ p: [x, y], a: dir });
         if (i < legs.length - 1) { // the bend: an arc of the mid-surface radius about a centre inside the turn
-          const cx = x + Math.sin(dir) * rm, cy = y - Math.cos(dir) * rm, a0 = dir + Math.PI / 2;
-          for (let k = 1; k <= 12; k++) { const a = a0 - (th * k) / 12; path.push([cx + Math.cos(a) * rm, cy + Math.sin(a) * rm]); }
-          dir -= th; x = path[path.length - 1][0]; y = path[path.length - 1][1];
+          const cx = x + Math.sin(dir) * rm, cy = y - Math.cos(dir) * rm, a0 = dir + Math.PI / 2, from = mids.length - 1;
+          for (let k = 1; k <= 16; k++) { const a = a0 - (th * k) / 16; mids.push({ p: [cx + Math.cos(a) * rm, cy + Math.sin(a) * rm], a: dir - (th * k) / 16 }); }
+          dir -= th; [x, y] = mids[mids.length - 1].p;
+          const am = a0 - th / 2; arcs.push({ from, to: mids.length - 1, c: [cx, cy], m: [Math.cos(am), Math.sin(am)] });
         }
       });
-      const xs = path.map((p) => p[0]), ys = path.map((p) => p[1]);
+      const all = [...mids.map((q) => q.p), ...dims.flatMap((d) => [d.a, d.b])], xs = all.map((q) => q[0]), ys = all.map((q) => q[1]);
       const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      const flatW = hasK ? L : legs.reduce((s, l) => s + l, 0);
-      const span = Math.max(x1 - x0, flatW, 1), sc = (W - 40) / span, formedH = (y1 - y0) * sc;
-      const H = Math.round(formedH + 120), ox = 20 - x0 * sc, oy = 20 - y0 * sc + t * sc;
-      const p: string[] = [];
-      p.push(`<polyline points="${path.map(([px, py]) => `${(ox + px * sc).toFixed(1)},${(oy + py * sc).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--rd-steel, #9aa7b0)" stroke-width="${Math.max(2, t * sc).toFixed(1)}" stroke-linejoin="round"/>`);
-      p.push(`<text x="${W - 20}" y="14" text-anchor="end" font-size="10" fill="var(--rd-muted)">FORMED · R${R} · t${t}</text>`);
-      const fy = oy + formedH + 40;
+      const flatW = hasK ? L : legs.reduce((sum, l) => sum + l, 0);
+      const small = W < 480, side = small ? 62 : 90, sc = Math.min((W - 40) / Math.max(flatW, 1), (W - 2 * side) / Math.max(x1 - x0, 1), 260 / Math.max(y1 - y0, 1));
+      const formedH = (y1 - y0) * sc, top = small ? 34 : 16, ox = (W - (x1 - x0) * sc) / 2 - x0 * sc, oy = top - y0 * sc;
+      const P = (q: Pt): Pt => [ox + q[0] * sc, oy + q[1] * sc], xy = (q: Pt) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`;
+      const band = (from: number, to: number) => { // the sheet between two stations of the mid-surface
+        const face = (k: 1 | -1) => mids.slice(from, to + 1).map((q) => xy(P([q.p[0] - (Math.sin(q.a) * k * t) / 2, q.p[1] + (Math.cos(q.a) * k * t) / 2])));
+        return `M${face(1).join(' L')} L${face(-1).reverse().join(' L')} Z`;
+      };
+      const arrow = (a: Pt, b: Pt, extra = '') => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="var(--rd-ink)" stroke-width="1" marker-start="url(#gc-tip)" marker-end="url(#gc-tip)" ${extra}/>`;
+      const ext = (a: Pt, o: Pt, from: number, to: number) => `<line x1="${(a[0] + o[0] * from).toFixed(1)}" y1="${(a[1] + o[1] * from).toFixed(1)}" x2="${(a[0] + o[0] * to).toFixed(1)}" y2="${(a[1] + o[1] * to).toFixed(1)}" stroke="var(--rd-ink)" stroke-width="0.8" stroke-opacity="0.7"/>`;
+      const tag = (q: Pt, n: number) => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="9.5" fill="var(--rd-accent)"/><text x="${q[0].toFixed(1)}" y="${(q[1] + 4.2).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--rd-panel)">${n}</text>`;
+      const p: string[] = [`<defs><marker id="gc-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 Z" fill="var(--rd-ink)"/></marker><pattern id="gc-cut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" x2="0" y1="0" y2="7" stroke="var(--rd-ink)" stroke-opacity="0.25" stroke-width="1.4"/></pattern></defs>`];
+      const whole = band(0, mids.length - 1);
+      p.push(`<path d="${whole}" fill="var(--rd-steel)"/><path d="${whole}" fill="url(#gc-cut)" stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.8" stroke-linejoin="round"/>`);
+      arcs.forEach((a) => p.push(`<path d="${band(a.from, a.to)}" fill="var(--rd-accent)" fill-opacity="0.55"/>`));
+      // the outside dimension of each leg, from the input
+      for (const d of dims) {
+        const a = P(d.a), b = P(d.b), g = 24, o = d.out, m: Pt = [(a[0] + b[0]) / 2 + o[0] * (g + 9), (a[1] + b[1]) / 2 + o[1] * (g + 9)];
+        p.push(ext(a, o, 3, g + 5), ext(b, o, 3, g + 5), arrow([a[0] + o[0] * g, a[1] + o[1] * g], [b[0] + o[0] * g, b[1] + o[1] * g]));
+        p.push(`<text x="${m[0].toFixed(1)}" y="${(m[1] + 4 + (Math.abs(o[0]) < 0.4 ? 5 * Math.sign(o[1]) : 0)).toFixed(1)}" text-anchor="${o[0] < -0.4 ? 'end' : o[0] > 0.4 ? 'start' : 'middle'}" font-size="12" fill="var(--rd-ink)">${d.leg} mm</text>`);
+      }
+      // each bend has a number on the inside, away from the metal
+      arcs.forEach((a, i) => {
+        const c = P(a.c), q: Pt = [c[0] + a.m[0] * (R * sc - 20), c[1] + a.m[1] * (R * sc - 20)];
+        p.push(tag(q, i + 1));
+        if (i === 0) {
+          const text = `R${R} inside, t ${t}`;
+          p.push(small ? `<text x="${W / 2}" y="14" text-anchor="middle" font-size="12" fill="var(--rd-ink)">${text}</text>`
+            : `<text class="halo" x="${(q[0] + 18).toFixed(1)}" y="${(q[1] + 4).toFixed(1)}" font-size="12" fill="var(--rd-ink)">${text}</text>`);
+        }
+      });
+      const fy = Math.round(top + formedH + 82);
+      let H = fy + 30;
       if (hasK) {
-        const fx = 20 + ((W - 40) - L * sc) / 2;
-        p.push(`<rect x="${fx.toFixed(1)}" y="${fy}" width="${(L * sc).toFixed(1)}" height="22" fill="color-mix(in srgb, var(--rd-steel, #9aa7b0) 22%, transparent)" stroke="var(--rd-steel, #9aa7b0)"/>`);
-        let s = 0; const BA = bendAllowance(b);
+        const fx = (W - L * sc) / 2;
+        p.push(`<text x="${fx.toFixed(1)}" y="${fy - 26}" font-size="12" fill="var(--rd-muted)">flat pattern</text>`);
+        p.push(`<rect x="${fx.toFixed(1)}" y="${fy}" width="${(L * sc).toFixed(1)}" height="26" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.8"/>`);
+        let at = 0; const BA = bendAllowance(b);
         legs.forEach((leg, i) => {
-          const straight = leg - (i > 0 ? setback : 0) - (i < legs.length - 1 ? setback : 0); s += straight;
+          const straight = leg - (i > 0 ? setback : 0) - (i < legs.length - 1 ? setback : 0); at += straight;
           if (i < legs.length - 1) {
-            p.push(`<rect x="${(fx + s * sc).toFixed(1)}" y="${fy}" width="${Math.max(1, BA * sc).toFixed(1)}" height="22" fill="var(--rd-accent)" fill-opacity="0.35"/>`);
-            p.push(`<line x1="${(fx + (s + BA / 2) * sc).toFixed(1)}" x2="${(fx + (s + BA / 2) * sc).toFixed(1)}" y1="${fy - 4}" y2="${fy + 26}" stroke="var(--rd-accent)" stroke-dasharray="3 3"/>`);
-            s += BA;
+            const xm = fx + (at + BA / 2) * sc;
+            p.push(`<rect x="${(fx + at * sc).toFixed(1)}" y="${fy}" width="${Math.max(1, BA * sc).toFixed(1)}" height="26" fill="var(--rd-accent)" fill-opacity="0.55"/>`);
+            p.push(`<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${fy - 4}" y2="${fy + 30}" stroke="var(--rd-ink)" stroke-dasharray="4 3"/>${tag([xm, fy - 16], i + 1)}`);
+            at += BA;
           }
         });
-        p.push(`<line x1="${fx.toFixed(1)}" x2="${(fx + L * sc).toFixed(1)}" y1="${fy + 40}" y2="${fy + 40}" stroke="var(--rd-ink)"/><text x="${(fx + (L * sc) / 2).toFixed(1)}" y="${fy + 54}" text-anchor="middle" font-size="11" fill="var(--rd-ink)">FLAT ${f(L, 2)} mm</text>`);
-        p.push(`<text x="20" y="${fy - 8}" font-size="10" fill="var(--rd-muted)">FLAT PATTERN · bend zones shaded</text>`);
-      } else p.push(`<text x="20" y="${fy + 14}" font-size="11" fill="var(--rd-muted)">${W < 420 ? 'Enter the K-factor' : 'Enter the K-factor to see the flat pattern.'}</text>${W < 420 ? `<text x="20" y="${fy + 30}" font-size="11" fill="var(--rd-muted)">to see the flat pattern.</text>` : ''}`);
-      draw(W, H + 10, p.join(''), 'The formed part to scale, and its flat pattern with the bend zones (bend allowance) and bend lines.');
+        const yd = fy + 46, a: Pt = [fx, fy + 26], e: Pt = [fx + L * sc, fy + 26];
+        p.push(ext(a, [0, 1], 3, 25), ext(e, [0, 1], 3, 25), arrow([fx, yd], [fx + L * sc, yd]));
+        p.push(`<text x="${(W / 2).toFixed(1)}" y="${yd + 17}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--rd-ink)">flat length ${f(L, 2)} mm</text>`);
+        H = yd + 26;
+      } else p.push(`<text x="${W / 2}" y="${fy}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${W < 420 ? 'Enter the K-factor' : 'Enter the K-factor to see the flat pattern.'}</text>${W < 420 ? `<text x="${W / 2}" y="${fy + 16}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">to see the flat pattern.</text>` : ''}`);
+      draw(W, H, p.join(''), 'The formed part in section, with the outside dimension of each leg, and its flat pattern on the same scale. The coloured zones are the metal that each bend uses (the bend allowance). Dashed: the bend lines.');
     }
 
     // ---------- springs ----------
@@ -211,13 +245,13 @@ const AL = slug('Al 2024-T3');
       const xMin = Math.min(r.Lc, L2) * 0.9, xMax = s.L0 * 1.04, yMax = Math.max(r.solidForce, r.F2) * 1.12;
       const X = (len: number) => Lp + ((len - xMin) / (xMax - xMin)) * (W - Lp - Rp), Y = (F: number) => T + (1 - F / yMax) * (H - T - B);
       const p: string[] = [];
-      for (const v of ticks(0, yMax)) p.push(`<line x1="${Lp}" x2="${W - Rp}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lp - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      for (const v of ticks(xMin, xMax, 5)) p.push(`<text x="${X(v).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      p.push(`<rect x="${X(xMin).toFixed(1)}" y="${T}" width="${(X(r.Ln) - X(xMin)).toFixed(1)}" height="${H - T - B}" fill="var(--rd-accent)" fill-opacity="0.12"/><text x="${(X(xMin) + 4).toFixed(1)}" y="${H - B - 6}" font-size="9.5" fill="var(--rd-accent)">TOO CLOSE TO SOLID</text>`);
-      if (Number.isFinite(r.sK) && s.L0 - r.sK > xMin) p.push(`<line x1="${X(s.L0 - r.sK).toFixed(1)}" x2="${X(s.L0 - r.sK).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-warn)" stroke-dasharray="5 4"/><text x="${(X(s.L0 - r.sK) + 4).toFixed(1)}" y="${T + 26}" font-size="9.5" fill="var(--rd-warn)">BUCKLES</text>`);
+      for (const v of ticks(0, yMax)) p.push(`<line x1="${Lp}" x2="${W - Rp}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lp - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">${v}</text>`);
+      for (const v of ticks(xMin, xMax, 5)) p.push(`<text x="${X(v).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${v}</text>`);
+      p.push(`<rect x="${X(xMin).toFixed(1)}" y="${T}" width="${(X(r.Ln) - X(xMin)).toFixed(1)}" height="${H - T - B}" fill="var(--rd-accent)" fill-opacity="0.12"/><text x="${(X(xMin) + 4).toFixed(1)}" y="${H - B - 6}" font-size="11.5" fill="var(--rd-accent)" class="halo">too close to solid</text>`);
+      if (Number.isFinite(r.sK) && s.L0 - r.sK > xMin) p.push(`<line x1="${X(s.L0 - r.sK).toFixed(1)}" x2="${X(s.L0 - r.sK).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-warn)" stroke-dasharray="5 4"/><text x="${(X(s.L0 - r.sK) + 4).toFixed(1)}" y="${T + 26}" font-size="11.5" fill="var(--rd-warn)" class="halo">buckles</text>`);
       p.push(`<line x1="${X(s.L0).toFixed(1)}" y1="${Y(0).toFixed(1)}" x2="${X(r.Lc).toFixed(1)}" y2="${Y(r.solidForce).toFixed(1)}" stroke="var(--rd-accent)" stroke-width="2.2"/>`);
-      for (const [len, F, lab] of [[L1, r.F1, 'L1'], [L2, r.F2, 'L2']] as const) p.push(`<circle cx="${X(len).toFixed(1)}" cy="${Y(F).toFixed(1)}" r="4.5" fill="var(--rd-accent)"/><text x="${(X(len) + 7).toFixed(1)}" y="${(Y(F) - 7).toFixed(1)}" font-size="11" fill="var(--rd-ink)">${lab} · ${f(F, 1)} N</text>`);
-      p.push(`<text x="${X(r.Lc).toFixed(1)}" y="${(Y(r.solidForce) - 8).toFixed(1)}" font-size="9.5" fill="var(--rd-muted)" text-anchor="${X(r.Lc) < Lp + 40 ? 'start' : 'middle'}">SOLID</text><line x1="${Lp}" x2="${W - Rp}" y1="${H - B}" y2="${H - B}" stroke="var(--rd-muted)" stroke-opacity="0.6"/>`);
+      for (const [len, F, lab] of [[L1, r.F1, 'L1'], [L2, r.F2, 'L2']] as const) p.push(`<circle cx="${X(len).toFixed(1)}" cy="${Y(F).toFixed(1)}" r="4.5" fill="var(--rd-accent)"/><text x="${(X(len) + 7).toFixed(1)}" y="${(Y(F) - 7).toFixed(1)}" font-size="12" fill="var(--rd-ink)">${lab} · ${f(F, 1)} N</text>`);
+      p.push(`<text x="${X(r.Lc).toFixed(1)}" y="${(Y(r.solidForce) - 8).toFixed(1)}" font-size="11.5" fill="var(--rd-muted)" class="halo" text-anchor="${X(r.Lc) < Lp + 40 ? 'start' : 'middle'}">solid</text><line x1="${Lp}" x2="${W - Rp}" y1="${H - B}" y2="${H - B}" stroke="var(--rd-muted)" stroke-opacity="0.6"/>`);
       draw(W, H, p.join(''), 'Force (N) against length (mm), from the free length down to solid.');
     }
 
@@ -245,23 +279,24 @@ const AL = slug('Al 2024-T3');
       const W = width(), Lp = 48, Rp = 14, H1 = 150, H2 = 170, gap = 34, H = H1 + gap + H2;
       const p: string[] = [];
       const s1 = lapShear(j, 1), n = 80, tmax = Math.max(s1.max, s1.avg) * 1.1;
-      const X1 = (x: number) => Lp + (x / j.L) * (W - Lp - Rp), Y1 = (v: number) => 14 + (1 - v / tmax) * (H1 - 34);
-      for (const v of ticks(0, tmax / s1.avg)) { const vv = v * s1.avg; if (vv > tmax) continue; p.push(`<line x1="${Lp}" x2="${W - Rp}" y1="${Y1(vv).toFixed(1)}" y2="${Y1(vv).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lp - 6}" y="${(Y1(vv) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}×</text>`); }
+      const X1 = (x: number) => Lp + (x / j.L) * (W - Lp - Rp), Y1 = (v: number) => 22 + (1 - v / tmax) * (H1 - 42);
+      for (const v of ticks(0, tmax / s1.avg)) { const vv = v * s1.avg; if (vv > tmax) continue; p.push(`<line x1="${Lp}" x2="${W - Rp}" y1="${Y1(vv).toFixed(1)}" y2="${Y1(vv).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lp - 6}" y="${(Y1(vv) + 3.5).toFixed(1)}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">${v}×</text>`); }
       const pts = Array.from({ length: n + 1 }, (_, k) => { const x = (k / n) * j.L; return `${X1(x).toFixed(1)},${Y1(Math.abs(s1.tau(x))).toFixed(1)}`; }).join(' ');
       p.push(`<polygon points="${X1(0).toFixed(1)},${Y1(0).toFixed(1)} ${pts} ${X1(j.L).toFixed(1)},${Y1(0).toFixed(1)}" fill="var(--rd-accent)" fill-opacity="0.18"/><polyline points="${pts}" fill="none" stroke="var(--rd-accent)" stroke-width="2"/>`);
-      p.push(`<line x1="${Lp}" x2="${W - Rp}" y1="${Y1(s1.avg).toFixed(1)}" y2="${Y1(s1.avg).toFixed(1)}" stroke="var(--rd-muted)" stroke-dasharray="5 4"/><text x="${W - Rp}" y="${(Y1(s1.avg) - 4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--rd-muted)">AVERAGE</text>`);
-      p.push(`<text x="${Lp}" y="${H1 - 6}" font-size="9.5" fill="var(--rd-muted)">0</text><text x="${W - Rp}" y="${H1 - 6}" text-anchor="end" font-size="9.5" fill="var(--rd-muted)">L = ${j.L} mm</text><text x="${Lp + 4}" y="10" font-size="9.5" fill="var(--rd-ink)">SHEAR ALONG THE OVERLAP, × AVERAGE</text>`);
+      p.push(`<line x1="${Lp}" x2="${W - Rp}" y1="${Y1(s1.avg).toFixed(1)}" y2="${Y1(s1.avg).toFixed(1)}" stroke="var(--rd-muted)" stroke-dasharray="5 4"/><text x="${W - Rp}" y="${(Y1(s1.avg) - 4).toFixed(1)}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">average</text>`);
+      p.push(`<text x="${Lp}" y="${H1 - 6}" font-size="11.5" fill="var(--rd-muted)">0</text><text x="${W - Rp}" y="${H1 - 6}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">L = ${j.L} mm</text><text x="${Lp}" y="12" font-size="12" fill="var(--rd-ink)">Shear along the overlap, × the average</text>`);
       // capacity against overlap length
       const top = H1 + gap, Lmax = Math.max(2.5 * j.L, 2 * u), cmax = Math.min(c.Pinf * 1.6, tu * j.b * Lmax) * 1.05;
       const X2 = (Lv: number) => Lp + (Lv / Lmax) * (W - Lp - Rp), Y2 = (Pv: number) => top + 14 + (1 - Math.min(Pv, cmax) / cmax) * (H2 - 40);
-      for (const v of ticks(0, cmax / 1000)) p.push(`<line x1="${Lp}" x2="${W - Rp}" y1="${Y2(v * 1000).toFixed(1)}" y2="${Y2(v * 1000).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lp - 6}" y="${(Y2(v * 1000) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      for (const v of ticks(0, Lmax, 5)) p.push(`<text x="${X2(v).toFixed(1)}" y="${top + H2 - 10}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (const v of ticks(0, cmax / 1000)) p.push(`<line x1="${Lp}" x2="${W - Rp}" y1="${Y2(v * 1000).toFixed(1)}" y2="${Y2(v * 1000).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lp - 6}" y="${(Y2(v * 1000) + 3.5).toFixed(1)}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">${v}</text>`);
+      for (const v of ticks(0, Lmax, 5)) p.push(`<text x="${X2(v).toFixed(1)}" y="${top + H2 - 10}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${v}</text>`);
+      const Lav = Math.min(Lmax, cmax / (tu * j.b)); // the average-stress line leaves the plot at the top: it is not held at the edge
       const cap = Array.from({ length: 81 }, (_, k) => { const Lv = Math.max(0.01, (k / 80) * Lmax); return `${X2(Lv).toFixed(1)},${Y2(lapCapacity({ ...j, L: Lv }, tu).P).toFixed(1)}`; }).join(' ');
-      p.push(`<polyline points="${X2(0).toFixed(1)},${Y2(0).toFixed(1)} ${X2(Lmax).toFixed(1)},${Y2(tu * j.b * Lmax).toFixed(1)}" fill="none" stroke="var(--rd-warn)" stroke-width="1.5" stroke-dasharray="5 4"/>`);
+      p.push(`<polyline points="${X2(0).toFixed(1)},${Y2(0).toFixed(1)} ${X2(Lav).toFixed(1)},${Y2(tu * j.b * Lav).toFixed(1)}" fill="none" stroke="var(--rd-warn)" stroke-width="1.5" stroke-dasharray="5 4"/>`);
       p.push(`<polyline points="${cap}" fill="none" stroke="var(--rd-accent)" stroke-width="2.2"/><circle cx="${X2(j.L).toFixed(1)}" cy="${Y2(c.P).toFixed(1)}" r="4.5" fill="var(--rd-accent)"/>`);
-      p.push(`<line x1="${X2(u).toFixed(1)}" x2="${X2(u).toFixed(1)}" y1="${top + 14}" y2="${top + H2 - 26}" stroke="var(--rd-ok)" stroke-dasharray="3 3"/><text x="${(X2(u) + 4).toFixed(1)}" y="${top + H2 - 30}" font-size="9.5" fill="var(--rd-ok)">USEFUL</text>`);
-      p.push(`<text x="${Lp + 4}" y="${top + 8}" font-size="9.5" fill="var(--rd-ink)">CAPACITY (kN) AGAINST OVERLAP (mm)</text><text x="${W - Rp}" y="${(Y2(Math.min(cmax, tu * j.b * Lmax * 0.98)) + 14).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--rd-warn)">b·L·τu</text>`);
-      draw(W, H, p.join(''), 'Top: shear along the overlap, as a multiple of the average; it peaks at the ends. Bottom: elastic capacity against overlap length; it levels off, while the average-stress estimate (dashed) keeps rising.');
+      p.push(`<line x1="${X2(u).toFixed(1)}" x2="${X2(u).toFixed(1)}" y1="${top + 14}" y2="${top + H2 - 26}" stroke="var(--rd-ok)" stroke-dasharray="3 3"/><text x="${(X2(u) + 4).toFixed(1)}" y="${top + H2 - 30}" font-size="11.5" fill="var(--rd-ok)" class="halo">useful overlap ${f(u, 1)} mm</text>`);
+      p.push(`<text x="${Lp}" y="${top + 6}" font-size="12" fill="var(--rd-ink)">Capacity, kN, against the overlap, mm</text><text class="halo" x="${(X2(Lav) + (Lav > 0.7 * Lmax ? -14 : 30)).toFixed(1)}" y="${(Y2(tu * j.b * Lav) + 14).toFixed(1)}" text-anchor="${Lav > 0.7 * Lmax ? 'end' : 'start'}" font-size="12" fill="var(--rd-warn)">average stress, b·L·τu</text>`);
+      draw(W, H, p.join(''), 'Top: shear along the overlap, as a multiple of the average; it peaks at the ends. Bottom: elastic capacity against overlap length; it levels off, while the average-stress estimate (dashed) keeps rising and promises too much.');
     }
 
     const run = () => (mode === 'sheet' ? runSheet() : mode === 'spring' ? runSpring() : runLap());

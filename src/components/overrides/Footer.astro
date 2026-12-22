@@ -5,7 +5,7 @@
 // topic plan.
 import LastUpdated from '@astrojs/starlight/components/LastUpdated.astro';
 import Ico from '../hud/Ico.astro';
-import { PHASES, route, around, hrefOf, toSlug } from '../../data/zones.mjs';
+import { PHASES, route, around, hrefOf, toSlug, word } from '../../data/zones.mjs';
 
 const base = import.meta.env.BASE_URL;
 const slug = toSlug(Astro.url.pathname, base);
@@ -13,7 +13,7 @@ const items = route();
 const here = items.find((r) => r.slug !== null && r.slug === slug);
 const navs = here
   ? [
-      { cls: 'core-only', what: 'KEY TOPIC', ...around(here.key, (z) => z.core) },
+      { cls: 'core-only', what: 'key topic', ...around(here.key, (z) => z.core) },
       { cls: 'adv-only', what: '', ...around(here.key) },
     ]
   : [];
@@ -29,13 +29,13 @@ const phaseOfItem = (k: string) => PHASES.find((p) => p.k === k)!;
     <nav class={`rf-pager ${cls}`} aria-label={`Previous and next ${what ? 'key topic' : 'on the route'}`}>
       {prev ? (
         <a class="rf-card prev" href={hrefOf(prev, base)} style={`--pc: var(--ph-${prev.phase})`}>
-          <span class="rf-k">‹ PREVIOUS{what && ` ${what}`} · {phaseOfItem(prev.phase).n}</span>
+          <span class="rf-k">Previous{what && ` ${what}`} · {word(phaseOfItem(prev.phase).n)}</span>
           <span class="rf-t"><Ico name={prev.ico} />{prev.label}</span>
         </a>
       ) : <span></span>}
       {next && (
         <a class="rf-card next" href={hrefOf(next, base)} style={`--pc: var(--ph-${next.phase})`}>
-          <span class="rf-k">NEXT {what || 'ON THE ROUTE'} · {phaseOfItem(next.phase).n} ›</span>
+          <span class="rf-k">Next{what && ` ${what}`} · {word(phaseOfItem(next.phase).n)}</span>
           <span class="rf-t"><Ico name={next.ico} />{next.label}</span>
         </a>
       )}
@@ -43,7 +43,7 @@ const phaseOfItem = (k: string) => PHASES.find((p) => p.k === k)!;
   ))}
   {ph && phaseRest.length > 0 && (
     <section class="rf-phase" style={`--pc: var(--ph-${ph.k})`}>
-      <p class="rf-k">ALSO IN {ph.n}: {ph.sub.toUpperCase()}</p>
+      <p class="rf-k">Also in {word(ph.n)}</p>
       <div class="rf-chips">
         {phaseRest.map((z) => (
           <a href={hrefOf(z, base)} class:list={['rf-chip', z.slug !== null ? 'v2' : 'v1', { 'adv-only': !z.core }]}
@@ -53,7 +53,7 @@ const phaseOfItem = (k: string) => PHASES.find((p) => p.k === k)!;
         ))}
         {hidden > 0 && (
           <button type="button" class="rf-chip rf-more core-only" data-adv-set="on" title="Turn on ADVANCED to show the specialised topics">
-            +{hidden} more · ADVANCED
+            {hidden} more in Advanced
           </button>
         )}
       </div>

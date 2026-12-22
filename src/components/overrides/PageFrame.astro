@@ -34,6 +34,25 @@ const pc = here ? `var(--ph-${here.phase})` : 'var(--sl-color-accent)';
   addEventListener('resize', update);
   update();
 
+  // On a phone, a wide drawing would shrink until nobody can read its labels. It goes in a box that scrolls sideways
+  // (.viz-scroll, custom.css), and the title, the buttons and the text of the figure stay in place.
+  const phone = matchMedia('(max-width: 50rem)');
+  const wrapWide = () => {
+    if (!phone.matches) return;
+    document.querySelectorAll<SVGSVGElement>('.viz svg[viewBox]').forEach((svg) => {
+      if (svg.viewBox.baseVal.width < 560 || svg.closest('.viz-scroll, .calc') || svg.parentElement?.closest('svg')) return;
+      const box = document.createElement('div');
+      box.className = 'viz-scroll';
+      box.tabIndex = 0; // the arrow keys scroll it
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', 'Drawing, scrolls sideways');
+      svg.replaceWith(box);
+      box.append(svg);
+    });
+  };
+  phone.addEventListener('change', wrapWide);
+  wrapWide();
+
   // Calculator fit on every page. 1: a dropdown whose longest option, or a box whose value, does not fit takes the full
   // row of its grid (fit-wide). 2: a two-column calculator in which something still does not fit (a value cut off in
   // its box, a table wider than its column) stacks its inputs above its results (stacked). Checked on load, when the
@@ -57,16 +76,23 @@ const pc = here ? `var(--ph-${here.phase})` : 'var(--sl-color-accent)';
    *  label in a row of inputs, or the group that holds a one-column list of labels). */
   const wideTarget = (field: HTMLElement) => {
     for (let el: HTMLElement | null = field; el && !el.classList.contains('calc'); el = el.parentElement)
-      if (el.parentElement && columns(el.parentElement) > 1) return el;
+      if (el.parentElement?.classList.contains('calc-body')) return null; // the form itself: the tool stacks instead
+      else if (el.parentElement && columns(el.parentElement) > 1) return el;
     return null;
   };
   /** Widen every field of the calculator that does not fit; false if one still does not fit. */
   const fitFields = (calc: HTMLElement) => {
-    calc.querySelectorAll('.fit-wide').forEach((el) => el.classList.remove('fit-wide'));
+    calc.querySelectorAll('.fit-wide, .fit-dense').forEach((el) => el.classList.remove('fit-wide', 'fit-dense'));
     let ok = true;
     for (const f of Array.from(calc.querySelectorAll<HTMLSelectElement | HTMLInputElement>(FIELDS))) {
       if (!ctx || f.offsetParent === null || (f instanceof HTMLSelectElement && !f.options.length) || fits(f)) continue;
-      wideTarget(f)?.classList.add('fit-wide');
+      // a cell of a row of plain fields: tighten the row, because one full-width cell would break the table
+      const target = wideTarget(f);
+      if (target === f) {
+        f.parentElement!.classList.add('fit-dense');
+        if (!fits(f) && calc.clientWidth < 480) f.classList.add('fit-wide'); // a phone has no room for the row
+      }
+      else target?.classList.add('fit-wide');
       if (!fits(f)) ok = false;
     }
     return ok;
@@ -101,8 +127,8 @@ const pc = here ? `var(--ph-${here.phase})` : 'var(--sl-color-accent)';
     queue(calc);
     new ResizeObserver(() => queue(calc)).observe(calc);
     // tabs open by the hidden attribute, a class or a style. A class change that only adds or removes this script's own
-    // classes (fit-wide, stacked) is ignored, or the script would wake itself.
-    const own = new Set(['fit-wide', 'stacked']);
+    // classes (fit-wide, fit-dense, stacked) is ignored, or the script would wake itself.
+    const own = new Set(['fit-wide', 'fit-dense', 'stacked']);
     const words = (s: string | null) => new Set((s ?? '').split(/\s+/).filter(Boolean));
     new MutationObserver((records) => {
       const relevant = records.some((r) => {
@@ -115,20 +141,4 @@ const pc = here ? `var(--ph-${here.phase})` : 'var(--sl-color-accent)';
     calc.addEventListener('input', () => queue(calc));
     calc.addEventListener('click', () => queue(calc), true); // capture: a tab handler that stops the click cannot hide it
   });
-
-  // 3D tilt and a cursor glow on the home cards: fine pointers only, never under PAUSE MOTION or reduced motion
-  const root = document.documentElement;
-  const calm = () => root.classList.contains('motion-off') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    document.querySelectorAll<HTMLElement>('.mh-way, .mh-task, .mh-station').forEach((el) => {
-      el.classList.add('tilt');
-      el.addEventListener('pointermove', (e) => {
-        const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
-        el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-        el.style.transform = calm() ? '' : `perspective(700px) rotateX(${((0.5 - y) * 7).toFixed(2)}deg) rotateY(${((x - 0.5) * 9).toFixed(2)}deg) translateZ(6px)`;
-      });
-      el.addEventListener('pointerleave', () => { el.style.transform = ''; });
-    });
-  }
 </script>

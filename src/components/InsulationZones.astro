@@ -1,54 +1,146 @@
 ---
-// Where insulation goes in a motor and why its thickness varies. Thicknesses exaggerated.
+// Where insulation goes in a motor and why its thickness varies. Top: a half section, thicknesses exaggerated. Below:
+// when each zone is uncovered, for the 1,800 mm tube of the Erosive burning page (burn1D in src/lib/erosive.ts), and
+// the depth that is eroded and charred in that time, with the model of src/lib/insulation.ts.
+import DrawDefs from './DrawDefs.astro';
+import { burn1D, MUKUNDA_PAUL } from '../lib/erosive';
+import { LINER_MATERIALS, isothermDepth } from '../lib/insulation';
+import { motorSection, hexBolt, path, bezier, span, type Pt } from '../lib/draw';
+
 const zones = [
-  { n: 1, at: [150, 120], label: [90, 40], title: 'Forward dome', text: 'Exposed early in the burn, but the gas is slow here. Moderate thickness.' },
-  { n: 2, at: [380, 85], label: [380, 40], title: 'Cylinder under the grain', text: 'Covered by propellant until the web burns through, so it only sees the tail-off. Usually the thinnest insulation in the motor.' },
-  { n: 3, at: [640, 130], label: [700, 60], title: 'Aft dome and nozzle entrance', text: 'Exposed for the whole burn to fast, turning flow and impinging aluminium-oxide particles. Thickest, in an erosion-resistant grade.' },
-  { n: 4, at: [580, 97], label: [560, 40], title: 'Stress-relief flap', text: 'An unbonded insulation flap at the grain end that lets the grain shrink without tearing the bond. Insulated on both faces.' },
-  { n: 5, at: [750, 158], label: [800, 230], title: 'Nozzle', text: 'Graphite or carbon-carbon throat insert, always backed by an insulator; carbon phenolic at the entrance; silica or glass phenolic in the exit cone.' },
+  { n: 1, title: 'Forward dome', text: 'Exposed from ignition, but the gas is slow here. Moderate thickness.' },
+  { n: 2, title: 'Cylinder under the grain', text: 'Covered by propellant until the web burns through, so it only sees the tail-off. Usually the thinnest insulation in the motor.' },
+  { n: 3, title: 'Stress-relief flap', text: 'An insulation flap at the grain end, not bonded to the dome. It lets the grain shrink without tearing the bond.' },
+  { n: 4, title: 'Aft dome and nozzle entrance', text: 'Exposed for the whole burn to fast, turning flow and to aluminium-oxide particles that hit it. Thickest, in an erosion-resistant grade.' },
+  { n: 5, title: 'Nozzle', text: 'Graphite or carbon-carbon throat insert, always backed by an insulator; carbon phenolic at the entrance; silica or glass phenolic in the exit cone.' },
+];
+
+// the half section: radii are heights above the axis
+const CY = 226, RO = 156, WALL = 9, xF = 142, xA = 566, tI = 6;
+const M = motorSection({ cy: CY, xF, xA, ro: RO, wall: WALL, dome: 104, rFwd: 34, rAft: 82, ins: [15, tI, 30], bore: [72, 72], xT: 716, rT: 34, xE: 852, rE: 108 });
+const up = (p: Pt[], close = true) => path(p.map(([x, r]): Pt => [x, CY - r]), close);
+const rG = RO - WALL - tI, rB = 74, gA = xF + 6, gE = xA - 20;
+const flapOut = bezier([[gE - 66, rG], [gE - 26, rG], [gE + 1, rG - 14], [gE + 6, rG - 46]], 24);
+const flapIn = bezier([[gE - 66, rG - 0.5], [gE - 32, rG - 6], [gE - 5, rG - 18], [gE, rG - 46]], 24);
+const flap = up([...flapOut, [gE + 4, rG - 49], ...flapIn.slice().reverse()]);
+const grain = up([[gA, rG], ...flapIn, [gE, rB + 8], [gE - 8, rB], [gA + 8, rB], [gA, rB + 8]]);
+// the gas space of the half section, from the insulation line to the axis
+const gas = up([[M.lines.insIn[0][0], 0], ...M.lines.insIn, [M.xN, M.rN], ...span(M.xN, M.xE, 60).map((x): Pt => [x, M.nozzleR(x)]), [M.xE, 0]]);
+const rFlow = (x: number) => (x < gE ? rB : x < M.xN ? rB + ((M.rN - rB) * (x - gE)) / (M.xN - gE) : M.nozzleR(Math.min(x, M.xE)));
+const flows = [[0.22, 210], [0.5, 270], [0.78, 330]].map(([f, a]) => up(span(a, 846, 70).map((x): Pt => [x, f * rFlow(x)]), false));
+const eddy = `M${gE + 14},${CY - 66} C${gE + 40},${CY - 74} ${gE + 52},${CY - 104} ${gE + 34},${CY - 112} S${gE + 14},${CY - 100} ${gE + 20},${CY - 88}`;
+
+// the nozzle wall: insert with an insulator behind it, liners, and one shell from the flange to the exit
+const nIn = (x: number) => Math.max(76 - (20 * (x - M.xN)) / (M.xT + 40 - M.xN), M.nozzleR(x) + 11);
+const wall = (a: number, b: number, lo: (x: number) => number, hi: (x: number) => number) => {
+  const xs = span(a, b, 40);
+  return up([...xs.map((x): Pt => [x, lo(x)]), ...xs.reverse().map((x): Pt => [x, hi(x)])]);
+};
+const xa = M.xT - 34, xb = M.xT + 30, xFl = M.xN + 4, rBolt = 96;
+const nz = {
+  entrance: wall(M.xN, xa, M.nozzleR, nIn), insert: wall(xa, xb, M.nozzleR, (x) => nIn(x) - 9), backing: wall(xa, xb, (x) => nIn(x) - 9, nIn),
+  exitLiner: wall(xb, M.xE, M.nozzleR, nIn), shell: wall(xFl, M.xE, nIn, (x) => nIn(x) + 8),
+};
+const boss = up([[M.xN - 9, 79], [M.xN - 14, 108], [xFl, 108], [xFl, 75], [M.xN, 75]]), flange = up([[xFl, 76], [xFl, 108], [xFl + 10, 108], [xFl + 10, 82], [xFl + 14, 76]]);
+const bolt = hexBolt(0, 0, 7, 23, 12);
+
+// the exposure of each zone, and the depth that the gas uses in that time
+const burn = burn1D({ od: 150, length: 1800, port: { kind: 'circular', d: 80 }, prop: { rhoP: 1770, a: 4.05, n: 0.35, cStar: 1540 }, gas: { gamma: 1.2, cStar: 1540, mu: 8.5e-5 }, law: MUKUNDA_PAUL, throatD: 58 });
+const mat = LINER_MATERIALS.find((m) => m.key === 'epdm-insulation-aramid-filled')!;
+const tS = 1200, t00 = 20; // the calculator's surface and start temperatures, °C
+const depth = (t: number, factor: number) => { // mm: v·t + the char, with the erosion factors of the calculator's flow regimes
+  const v = (mat.erosion * factor) / 1000;
+  return (v * t + isothermDepth(t, v, mat.k / (mat.rho * mat.cp), (mat.tPyro! - t00) / (tS - t00))) * 1000;
+};
+const bars = [
+  { n: 1, name: 'forward dome', from: 0, f: 0.25 }, { n: 2, name: 'cylinder, head end', from: burn.touch.head, f: 0.25 },
+  { n: 2, name: 'cylinder, aft end', from: burn.touch.aft, f: 0.25 }, { n: 4, name: 'aft dome', from: 0, f: 4 },
+].map((b, i) => ({ ...b, y: 292 + 27 * i, t: burn.end - b.from, d: depth(burn.end - b.from, b.f) }));
+const b0 = 206, X = (t: number) => b0 + 62 * t, d0 = 624, D = (d: number) => 62 * d;
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
+const tags: { n: number; name: string; x: number; to: Pt }[] = [
+  { n: 1, name: 'forward dome', x: 20, to: [M.lines.insIn[17][0] - 7, M.lines.insIn[17][1] + 5] },
+  { n: 2, name: 'cylinder', x: 262, to: [310, rG + tI / 2] },
+  { n: 3, name: 'flap', x: 446, to: [flapOut[15][0] - 1, flapOut[15][1] - 3] },
+  { n: 4, name: 'aft dome', x: 590, to: [M.lines.insIn[55][0] + 8, M.lines.insIn[55][1] + 11] },
+  { n: 5, name: 'nozzle', x: 752, to: [M.xT - 4, 46] },
 ];
 ---
 
 <figure class="viz">
   <p class="viz-title">Insulation thickness follows exposure: half-section, thickness exaggerated</p>
-  <svg viewBox="0 0 900 260" role="img" aria-labelledby="iz-desc">
+  <svg viewBox="0 0 860 432" role="img" aria-labelledby="iz-desc">
     <desc id="iz-desc">
-      Half-section of a solid motor showing internal insulation. It is thin along the cylinder where propellant covers it
-      until late in the burn, moderate on the forward dome, and thickest on the aft dome and around the nozzle entrance,
-      where gas flows fastest for the whole burn and aluminium oxide particles impinge. The nozzle has a graphite or
-      carbon-carbon throat insert backed by insulation, carbon phenolic at the entrance and silica or glass phenolic in the
-      exit cone.
+      Top: a half section of a solid motor with its internal insulation. The insulation is thin along the cylinder, where
+      the grain covers it. It is moderate on the forward dome, and thickest on the aft dome up to the nozzle entrance,
+      where the gas turns fast into the nozzle. A flap at the aft end of the grain leaves a slit. The nozzle has a throat
+      insert with an insulator behind it. Below: four bars show when each zone is uncovered in a burn of 5.2 s. Both domes
+      see the gas from ignition. Propellant covers the cylinder until the end: the aft end is open for 0.5 s and the head
+      end for 0.1 s. Beside each bar is the depth that is eroded and charred. It is largest on the aft dome.
     </desc>
-    <!-- case -->
-    <path d="M190,70 H600 A70,110 0 0 1 664,140 H690 V180 H190 A70,110 0 0 1 190,70 Z" fill="none"></path>
-    <path fill="var(--rd-steel)" d="M190,70 H600 A70,110 0 0 1 664,140 L680,140 L680,150 L652,150 A60,98 0 0 0 600,82 H190 A60,98 0 0 0 132,175 L120,175 A70,110 0 0 1 190,70 Z"></path>
+    <defs>
+      <linearGradient id="iz-gas" gradientUnits="userSpaceOnUse" x1="50" x2="852" y1="0" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.22"></stop>
+        <stop offset="0.62" stop-color="var(--rd-hot)" stop-opacity="0.42"></stop>
+        <stop offset="0.83" stop-color="var(--rd-hot)" stop-opacity="0.85"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.4"></stop>
+      </linearGradient>
+    </defs>
+    <DrawDefs id="iz" />
 
-    <!-- insulation: forward dome (moderate), cylinder (thin), aft dome (thick) -->
-    <path fill="var(--rd-insul)" d="M132,175 A60,98 0 0 1 190,82 L210,82 L210,88 L190,94 A50,86 0 0 0 146,175 Z"></path>
-    <rect x="210" y="82" width="380" height="5" fill="var(--rd-insul)"></rect>
-    <path fill="var(--rd-insul)" d="M590,82 L600,82 A60,98 0 0 1 652,150 L652,175 L628,175 L628,160 A44,72 0 0 0 590,104 Z"></path>
-    <!-- stress-relief flap -->
-    <path d="M560,92 L600,104" stroke="var(--rd-insul)" stroke-width="4"></path>
+    <path d={gas} fill="url(#iz-gas)"></path>
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={M.insulation} fill="var(--rd-insul)"></path>
+      <path d={M.turn} fill="var(--rd-insul)"></path>
+      <path d={grain} fill="var(--rd-propellant)"></path>
+      <path d={grain} fill="url(#iz-cut)" stroke="none"></path>
+      <path d={flap} fill="var(--rd-insul)"></path>
+      {[M.fwdDome, M.cylinder, M.aftDome, nz.shell].map((d) => <Fragment><path d={d} fill="var(--rd-steel)"></path><path d={d} fill="url(#iz-cut2)" stroke="none"></path></Fragment>)}
+      {[nz.entrance, nz.backing, nz.exitLiner].map((d) => <path d={d} fill="var(--rd-insul)"></path>)}
+      <path d={nz.insert} fill="var(--rd-muted)"></path>
+      {[boss, flange, up([[33, 0], [33, 56], [48, 56], [52, 34], [66, 34], [66, 0]])].map((d) => <path d={d} fill="var(--rd-steel)"></path>)}
+      <g transform={`translate(${xFl + 10} ${CY - rBolt}) rotate(90)`} fill="var(--rd-steel)" stroke-opacity="0.8">
+        <path d={bolt.shank}></path><path d={bolt.thread}></path><path d={bolt.head}></path>
+      </g>
+    </g>
+    <g fill="none" stroke={ink} stroke-opacity="0.55" stroke-width="1.6">
+      {flows.map((d) => <path d={d} stroke-dasharray="10 14"></path>)}
+      <path d={eddy} marker-end="url(#iz-ink)"></path>
+    </g>
+    <line x1="22" x2="856" y1={CY} y2={CY} stroke={muted} stroke-width="0.9" stroke-dasharray="14 3 2 3"></line>
+    <text x="330" y={CY - 102} text-anchor="middle" font-size="13" style="fill: #1b120a">propellant grain</text>
 
-    <!-- propellant -->
-    <path fill="var(--rd-propellant)" d="M150,175 A46,82 0 0 1 196,93 L560,93 L560,150 L180,150 L170,175 Z"></path>
-
-    <!-- nozzle -->
-    <polygon points="680,140 720,140 732,152 760,156 760,175 700,175 690,160 680,160" fill="var(--rd-insul)" fill-opacity="0.75"></polygon>
-    <polygon points="732,152 760,150 760,166 744,166" fill="var(--rd-ink)" fill-opacity="0.75"></polygon>
-    <polygon points="760,150 880,100 880,112 760,162" fill="var(--rd-propellant)" fill-opacity="0.6"></polygon>
-
-    <!-- centreline -->
-    <line x1="100" y1="175" x2="890" y2="175" stroke="var(--rd-muted)" stroke-dasharray="8 6"></line>
-
-    <!-- numbered markers (descriptions in the legend below) -->
-    {zones.map((z) => (
+    <!-- names, with the numbers of the list -->
+    {tags.map((t) => (
       <g>
-        <line x1={z.at[0]} y1={z.at[1]} x2={z.label[0]} y2={z.label[1]} stroke="var(--rd-muted)"></line>
-        <circle cx={z.label[0]} cy={z.label[1]} r="13" fill="var(--rd-panel)" stroke="var(--rd-accent)" stroke-width="2"></circle>
-        <text x={z.label[0]} y={z.label[1] + 5} text-anchor="middle" font-size="14" font-weight="600" fill="var(--rd-ink)">{z.n}</text>
+        <line x1={t.x + 11} x2={t.to[0]} y1="34" y2={CY - t.to[1]} stroke={ink} stroke-opacity="0.75"></line>
+        <circle cx={t.to[0]} cy={CY - t.to[1]} r="2.6" fill={ink} stroke="var(--rd-panel)"></circle>
+        <circle cx={t.x + 11} cy="22" r="11" fill="var(--rd-panel)" stroke="var(--rd-accent)" stroke-width="1.8"></circle>
+        <text x={t.x + 11} y="26.5" text-anchor="middle" font-size="13" font-weight="600" fill={ink}>{t.n}</text>
+        <text x={t.x + 28} y="26.5" font-size="13" fill={ink}>{t.name}</text>
       </g>
     ))}
+
+    <!-- exposure and affected depth -->
+    <text x={b0} y="268" font-size="13" font-weight="700" fill={ink}>Time in the hot gas, s</text>
+    <text x={d0} y="268" font-size="13" font-weight="700" fill={ink}>Eroded and charred, mm</text>
+    {bars.map((b) => (
+      <g font-size="13">
+        <text x={b0 - 12} y={b.y + 4.5} text-anchor="end" fill={ink}>{b.name}</text>
+        {b.from > 0 && <rect x={X(0)} y={b.y - 9} width={X(b.from) - X(0)} height="18" fill="var(--rd-propellant)" fill-opacity="0.45"></rect>}
+        {b.from > 0 && <text x={X(2.35)} y={b.y + 4.5} text-anchor="middle" font-size="12.4" fill={ink}>covered by propellant</text>}
+        <rect x={X(b.from)} y={b.y - 9} width={X(burn.end) - X(b.from)} height="18" fill="var(--rd-hot)"></rect>
+        <text x={X(burn.end) + 8} y={b.y + 4.5} fill={ink}>{b.t.toFixed(1)}</text>
+        <rect x={d0} y={b.y - 9} width={D(b.d)} height="18" fill="var(--rd-accent)"></rect>
+        <text x={d0 + D(b.d) + 8} y={b.y + 4.5} fill={ink}>{b.d.toFixed(1)}</text>
+      </g>
+    ))}
+    <line x1={X(0)} x2={X(burn.end)} y1="391" y2="391" stroke={muted}></line>
+    <line x1={d0} x2={d0} y1="278" y2="391" stroke={muted}></line>
+    <g font-size="12" fill={muted} text-anchor="middle">
+      {[0, 1, 2, 3, 4, 5].map((t) => <Fragment><line x1={X(t)} x2={X(t)} y1="391" y2="396" stroke={muted}></line><text x={X(t)} y="409">{t}</text></Fragment>)}
+      <text x={X(2.5)} y="426">time from ignition, s</text>
+    </g>
   </svg>
   <ol class="iz-legend">
     {zones.map((z) => (
@@ -57,7 +149,9 @@ const zones = [
   </ol>
   <figcaption>
     Insulation is not one thickness. Each region is sized for how long it is exposed and how aggressive the flow is
-    there, which is why the thickness map is drawn from the grain burn-back and the internal flow, not chosen once.
+    there. The thickness map comes from the grain burn-back and the internal flow. The bars are for the 1800 mm tube of
+    the <a href="../erosive-burning/">Erosive burning page</a> and aramid-filled EPDM, with a 1200 °C surface. The erosion
+    rates are illustrative: 0.25 of the material rate in slow gas, and 4 times the rate on the aft dome.
   </figcaption>
 </figure>
 

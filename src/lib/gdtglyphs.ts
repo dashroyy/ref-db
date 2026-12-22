@@ -3,13 +3,13 @@
 
 export interface Glyph { d: string; fill?: string }
 
-const arrow = (x: number, y: number) => `M${x},${y} l-5.2,1.2 l1.2,-5.2 z`; // a head pointing up and to the right
+const arrow = (x: number, y: number) => `M${x},${y} l-5.2,1.2 l4,4 z`; // a head pointing up and to the right
 
 export const GLYPHS: Record<string, Glyph> = {
   straightness: { d: 'M3,10 L17,10' },
   flatness: { d: 'M3,14 L7.5,6 L17,6 L12.5,14 Z' },
   circularity: { d: 'M16,10 A6,6 0 1 1 4,10 A6,6 0 1 1 16,10 Z' },
-  cylindricity: { d: 'M15,10 A5,5 0 1 1 5,10 A5,5 0 1 1 15,10 Z M2.5,16 L8.8,3.6 M11.2,16.4 L17.5,4' },
+  cylindricity: { d: 'M15,10 A5,5 0 1 1 5,10 A5,5 0 1 1 15,10 Z M1.3,16.2 L7.6,3.8 M12.4,16.2 L18.7,3.8' },
   profileLine: { d: 'M3,14 A7,7 0 0 1 17,14' },
   profileSurface: { d: 'M3,14 A7,7 0 0 1 17,14 Z' },
   perpendicularity: { d: 'M3,16 L17,16 M10,16 L10,4' },

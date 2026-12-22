@@ -1,0 +1,168 @@
+---
+// The heading of the home page: what the site is, the ways in, and a section of a solid motor whose parts link to their
+// topics. The drawing is schematic: the proportions are for legibility. The outlines come from motorSection.
+import Ico from './Ico.astro';
+import DrawDefs from '../DrawDefs.astro';
+import { motorSection, path as line, oRing, type Pt } from '../../lib/draw';
+import { route, hrefOf } from '../../data/zones.mjs';
+
+interface Props { id: string }
+const { id } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const items = route();
+const core = items.filter((z) => z.core);
+const item = (key: string) => {
+  const z = items.find((i) => i.key === key);
+  if (!z) throw new Error(`There is no topic "${key}"`);
+  return z;
+};
+const start = item('primer-srm');
+
+const CY = 196, RO = 118, WALL = 8, xF = 180, xA = 630;
+const M = motorSection({ cy: CY, xF, xA, ro: RO, dome: 76, wall: WALL, rFwd: 30, rAft: 62, ins: [9, 7, 20], bore: [32, 41], xT: 764, rT: 21, xE: 902, rE: 82 });
+const { xN, xE, rE } = M;
+const Y = (rad: number) => CY - rad;
+const path = (pts: Pt[]) => line(pts.map(([x, rad]) => [x, Y(rad)]));
+const gas = [M.chamber, M.turnGas, M.nozzleGas].join(' ');
+
+/** The names: the topic, the place of the text, the point on the part, and the part that lights up. */
+const TOP = 32, LOW = 376;
+const names: { key: string; part: string; x: number; y: number; to: Pt }[] = [
+  { key: 'primer-closures', part: 'dome', x: 128, y: TOP, to: [133, Y(86)] },
+  { key: 'pv', part: 'case', x: 322, y: TOP, to: [322, Y(RO - 4)] },
+  { key: 'ablative', part: 'insul', x: 520, y: TOP, to: [520, Y(RO - WALL - 3.5)] },
+  { key: 'primer-nozzle', part: 'nozzle', x: 806, y: TOP, to: [806, Y(M.nozzleR(806) + 8)] },
+  { key: 'grain', part: 'grain', x: 260, y: LOW, to: [260, CY + 74] },
+  { key: 'primer-bond', part: 'insul', x: 470, y: LOW, to: [470, CY + RO - WALL - 8] },
+  { key: 'oring', part: 'seal', x: 690, y: LOW, to: [xN, CY + 81.5] },
+];
+---
+
+<header class="home-hero">
+  <h1 id={id}>Solid rocket motor design, from first principles to the signed drawing</h1>
+  <p class="lead">
+    Learn the concept, see it, then run the numbers. The pages cover cases, grains, insulation, nozzles, seals and
+    materials. A newcomer can learn from them, and an engineer can use them.
+  </p>
+  <div class="ways">
+    <a class="go" href={hrefOf(start, base)}>Start with how a motor works<Ico name="arrow-right" /></a>
+    <button type="button" class="alt" data-open-search><Ico name="search" />Search<kbd>Ctrl K</kbd></button>
+    <a class="alt" href="#start-a-task">Start from a question</a>
+  </div>
+
+  <figure class="motor">
+    <svg viewBox="0 10 960 378" role="group" aria-labelledby="hero-motor">
+      <desc id="hero-motor">
+        Section of a solid rocket motor: the domed case, the insulation, the propellant grain with its bore, and the nozzle.
+        The name of each part is a link to its topic.
+      </desc>
+      <defs>
+        <linearGradient id="hh-gas" gradientUnits="userSpaceOnUse" x1="140" x2={xE} y1="0" y2="0">
+          <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.26"></stop>
+          <stop offset="0.7" stop-color="var(--rd-hot)" stop-opacity="0.55"></stop>
+          <stop offset="0.82" stop-color="var(--rd-hot)" stop-opacity="0.92"></stop>
+          <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.65"></stop>
+        </linearGradient>
+        <linearGradient id="hh-plume" x1="0" x2="1">
+          <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.65"></stop><stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+        </linearGradient>
+      </defs>
+      <DrawDefs id="hh" />
+      <path d={`M${xE},${Y(rE)} L960,${Y(rE + 26)} V${CY + rE + 26} L${xE},${CY + rE} Z`} fill="url(#hh-plume)"></path>
+      <path d={gas} fill="url(#hh-gas)"></path>
+      <path d={M.boreBack} fill="var(--rd-propellant)" fill-opacity="0.3"></path>
+      {[undefined, M.mirror].map((t) => (
+        <g transform={t} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+          <g data-p="case" fill="var(--rd-steel)">
+            <path d={path([[xF + 8, RO], [xF + 8, RO + 7], [92, RO + 7], [92, RO - 14], [100, RO - 14], [100, RO]])}></path>
+            <path d={path([[xA - 8, RO], [xA - 8, RO + 7], [720, RO + 7], [720, RO - 14], [712, RO - 14], [712, RO]])}></path>
+            <path d={M.cylinder}></path>
+          </g>
+          <g data-p="insul" fill="var(--rd-insul)"><path d={M.insulation}></path><path d={M.turn}></path></g>
+          <g data-p="grain"><path d={M.grain} fill="var(--rd-propellant)"></path><path d={M.grain} fill="url(#hh-cut)" stroke="none"></path></g>
+          <g data-p="dome" fill="var(--rd-steel)">
+            <path d={M.fwdDome}></path><path d={M.aftDome}></path>
+            <path d={path([[98, 0], [98, 50], [116, 50], [120, 40], [120, 0]])}></path>
+          </g>
+          <g data-p="nozzle">
+            <path d={path([[xN - 10, M.rAft - 4], [xN - 10, 88], [xN + 8, 88], [xN + 8, 76], [xN, 76], [xN, M.rAft - 4]])} fill="var(--rd-steel)"></path>
+            <path d={M.housing} fill="var(--rd-steel)"></path>
+            <path d={M.entrance} fill="var(--rd-insul)"></path>
+            <path d={M.insert} fill="var(--rd-muted)"></path>
+            <path d={M.exitLiner} fill="var(--rd-insul)"></path>
+            <path d={M.exitShell} fill="var(--rd-steel)"></path>
+          </g>
+          <path data-p="seal" d={oRing(xN, Y(81.5), 8)} fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-opacity="1" stroke-width="1.6"></path>
+        </g>
+      ))}
+      <line x1="60" x2="958" y1={CY} y2={CY} stroke="var(--rd-muted)" stroke-width="0.7" stroke-dasharray="14 3 2 3" opacity="0.6"></line>
+      {names.map((n) => {
+        const z = item(n.key), up = n.y < CY;
+        return (
+          <a href={hrefOf(z, base)} data-to={n.part}>
+            <line x1={n.x} y1={up ? n.y + 9 : n.y - 17} x2={n.to[0]} y2={n.to[1]}></line>
+            <circle cx={n.to[0]} cy={n.to[1]} r="3"></circle>
+            <rect x={n.x - 66} y={n.y - 17} width="132" height="25" fill="transparent"></rect>
+            <text x={n.x} y={n.y} text-anchor="middle">{z.label}</text>
+          </a>
+        );
+      })}
+    </svg>
+  </figure>
+  <p class="count">
+    <span class="core-only">The menu shows {core.length} key topics. Turn on Advanced to see all {items.length}, with the calculators.</span>
+    <span class="adv-only">Advanced is on: the menu shows all {items.length} topics, and the pages show their calculators.</span>
+  </p>
+</header>
+
+<script>
+  document.querySelectorAll('[data-open-search]').forEach((b) =>
+    b.addEventListener('click', () => document.querySelector<HTMLButtonElement>('site-search button[data-open-modal]')?.click()),
+  );
+  // the part that a name points to stands out while the pointer or the focus is on the name
+  document.querySelectorAll<SVGAElement>('.motor a[data-to]').forEach((a) => {
+    const svg = a.closest('svg')!;
+    const on = () => { svg.dataset.on = ''; svg.querySelectorAll<SVGElement>('[data-p]').forEach((p) => p.classList.toggle('lit', p.dataset.p === a.dataset.to)); };
+    const off = () => { delete svg.dataset.on; };
+    a.addEventListener('pointerenter', on); a.addEventListener('focus', on);
+    a.addEventListener('pointerleave', off); a.addEventListener('blur', off);
+  });
+</script>
+
+<style>
+  .home-hero { padding: 1.25rem 0 0.25rem; }
+  h1 {
+    margin: 0; max-width: 46rem; font-size: clamp(2rem, 4.6vw, 3.1rem); font-weight: 600; line-height: 1.08; letter-spacing: -0.028em;
+    color: var(--sl-color-white); text-wrap: balance;
+  }
+  .lead { max-width: 40rem; margin: 1.1rem 0 0; font-size: 1.12rem; line-height: 1.6; color: var(--sl-color-gray-2); text-wrap: pretty; }
+  .ways { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.6rem; }
+  .ways > * {
+    display: inline-flex; align-items: center; gap: 0.55rem; height: 2.75rem; padding: 0 1.1rem; margin: 0; border-radius: var(--r1);
+    font: 600 0.95rem var(--sl-font); text-decoration: none; cursor: pointer; transition: background-color 0.15s, border-color 0.15s;
+  }
+  .ways > *:active { transform: translateY(1px); }
+  .go { color: #190603; background: var(--sl-color-accent); border: 1px solid transparent; }
+  .go:hover { background: color-mix(in srgb, var(--sl-color-accent) 86%, #fff); }
+  :global([data-theme='light']) .go { color: #fff; }
+  .alt { color: var(--sl-color-white); background: transparent; border: 1px solid var(--hud-edge-strong); }
+  .alt:hover { background: var(--hud-raise2); border-color: var(--sl-color-gray-3); }
+  kbd { font: 500 0.75rem var(--sl-font-mono); color: var(--sl-color-gray-3); border: 1px solid var(--hud-edge-strong); border-radius: 3px; padding: 0.1rem 0.35rem; }
+
+  .motor { margin: 2rem 0 0; }
+  .motor svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .motor [data-p] { transition: opacity 0.18s; }
+  .motor svg[data-on] [data-p]:not(.lit) { opacity: 0.28; }
+  .motor a { cursor: pointer; text-decoration: none; }
+  .motor a text { font: 600 15.5px var(--sl-font); fill: var(--sl-color-white); }
+  .motor a line { stroke: var(--sl-color-gray-3); stroke-width: 1; }
+  .motor a circle { fill: var(--sl-color-white); stroke: var(--rd-panel); stroke-width: 1.2; }
+  .motor a:is(:hover, :focus-visible) text { fill: var(--sl-color-accent); text-decoration: underline; text-underline-offset: 4px; }
+  .motor a:is(:hover, :focus-visible) line { stroke: var(--sl-color-accent); }
+  .motor a:focus-visible { outline: none; }
+  .count { margin: 0.9rem 0 0; font-size: 0.875rem; color: var(--sl-color-gray-3); }
+  @media (max-width: 50rem) {
+    .motor { overflow-x: auto; }
+    .motor svg { min-width: 40rem; }
+  }
+</style>

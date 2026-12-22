@@ -37,22 +37,22 @@
       <p class="hint em-note" data-r="note"></p>
     </form>
     <figure class="em-fig">
-      <svg viewBox="-155 -155 310 310" data-polar role="img" aria-label="Polar map of insulation exposure time and thickness around the case"></svg>
-      <figcaption>Ring shade: exposure time (darker = longer). Ring width: required thickness, exaggerated. Red dot: thickest point; blue dot: thinnest. Inner outline: the port at ignition.</figcaption>
+      <svg viewBox="-246 -162 492 322" data-polar role="img" aria-label="Section of the motor: the insulation thickness around the case, with the thickest and the thinnest point"></svg>
+      <figcaption>The motor section, with the port at ignition. The width of the insulation shows the thickness that it needs at each angle, exaggerated. The time is how long the hot gas touches it.</figcaption>
     </figure>
   </div>
 </div>
 
 <style>
-  .em-fig { margin: 0; }
+  .em-fig { margin: 0; align-self: start; }
   .em-note { margin-top: 0.6rem !important; }
-  .em-fig svg { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto; font-family: var(--sl-font-mono); }
+  .em-fig svg { width: 100%; max-width: 640px; height: auto; display: block; margin: 0 auto; font-family: var(--sl-font-mono); }
   .em-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); text-align: center; }
 </style>
 
 <script>
   import { exposureAroundCase, isothermDepth } from '../lib/insulation';
-  import { portOutline, type Port } from '../lib/grain';
+  import { type Port } from '../lib/grain';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -106,33 +106,54 @@
 
       const svg = root.querySelector<SVGSVGElement>('[data-polar]')!;
       svg.replaceChildren();
-      const R = 120; // case inner radius on screen (grain OD 150 → scale 1.6 px/mm)
-      const scale = R / 75;
-      const exMax = Math.max(...e.exposure, 1e-6);
-      const wMax = 34; // px for the thickest point
-      const n = e.angles.length;
-      for (let i = 0; i < n; i++) {
-        const a0 = ((e.angles[i] - 180 / n) * Math.PI) / 180, a1 = ((e.angles[i] + 180 / n) * Math.PI) / 180;
-        const w = tMax > 0 ? (thick[i] / tMax) * wMax : 0;
-        const ri = R - w, ro = R;
-        const p = (rr: number, a: number) => `${(rr * Math.cos(a)).toFixed(2)},${(rr * Math.sin(a)).toFixed(2)}`;
-        svg.append(el('path', {
-          d: `M${p(ro, a0)} A${ro},${ro} 0 0 1 ${p(ro, a1)} L${p(ri, a1)} A${ri},${ri} 0 0 0 ${p(ri, a0)} Z`,
-          fill: 'var(--rd-insul)', 'fill-opacity': (0.25 + 0.75 * (e.exposure[i] / exMax)).toFixed(3), stroke: 'none',
-        }));
+      // The case and the grain are to scale. The insulation is exaggerated: the thickest point is wMax wide.
+      const R = 132, thin = Math.max(...e.exposure) < 0.5, wMax = thin ? 7 : 32;
+      const scale = (R - wMax) / 75; // the grain (150 mm) touches the insulation at its thickest point
+      const n = e.angles.length, rad = (i: number) => (e.angles[i] * Math.PI) / 180;
+      // a moving average over 5 bins (10°) removes the steps of the burn-back grid
+      const smooth = thick.map((_, i) => [-2, -1, 0, 1, 2].reduce((sum, k) => sum + thick[(i + k + n) % n], 0) / 5);
+      const top = Math.max(...smooth, 1e-9), wAt = smooth.map((t) => (tMax > 0 ? (t / top) * wMax : 0));
+      const inner = `${wAt.map((w, i) => `${i ? 'L' : 'M'}${((R - w) * Math.cos(rad(i))).toFixed(1)},${((R - w) * Math.sin(rad(i))).toFixed(1)}`).join('')}Z`;
+      const line = { stroke: 'var(--rd-ink)', 'stroke-opacity': 0.45, 'stroke-width': 0.8, 'stroke-linejoin': 'round' };
+      svg.append(el('circle', { cx: 0, cy: 0, r: R + 10, fill: 'var(--rd-steel)', ...line }));
+      svg.append(el('circle', { cx: 0, cy: 0, r: R, fill: 'var(--rd-insul)', ...line }));
+      svg.append(el('path', { d: inner, fill: 'var(--rd-propellant)', ...line }));
+      const polar = (rr: number, a: number) => `${(rr * scale * Math.cos(a)).toFixed(1)},${(rr * scale * Math.sin(a)).toFixed(1)}`;
+      const round = (rr: number) => `M${polar(rr, 0)} A${rr * scale},${rr * scale} 0 1 1 ${polar(rr, Math.PI)} A${rr * scale},${rr * scale} 0 1 1 ${polar(rr, 0)} Z`;
+      // One closed outline of the port, with the same angles as the exposure bins (a star or slot tip at 0°).
+      let d = '';
+      if (port.kind === 'circular') d = round(port.d / 2);
+      else if (port.kind === 'star') d = `${Array.from({ length: 2 * port.points }, (_, k) => `${k ? 'L' : 'M'}${polar((k % 2 ? port.valleyD : port.tipD) / 2, (k * Math.PI) / port.points)}`).join('')}Z`;
+      else if (port.kind === 'slots') {
+        const rc = port.coreD / 2, w = port.slotW / 2, foot = Math.asin(w / rc), tip = Math.atan2(w, port.slotD / 2), rt = Math.hypot(port.slotD / 2, w);
+        d = `${Array.from({ length: port.slots }, (_, k) => { const a = (2 * Math.PI * k) / port.slots; return `${k ? `A${rc * scale},${rc * scale} 0 0 1 ` : 'M'}${polar(rc, a - foot)} L${polar(rt, a - tip)} L${polar(rt, a + tip)} L${polar(rc, a + foot)}`; }).join('')} A${rc * scale},${rc * scale} 0 0 1 ${polar(rc, -foot)} Z`;
       }
-      svg.append(el('circle', { cx: 0, cy: 0, r: R + 5, fill: 'none', stroke: 'var(--rd-steel)', 'stroke-width': 10 }));
-      svg.append(el('circle', { cx: 0, cy: 0, r: R - wMax - 2, fill: 'var(--rd-propellant)', 'fill-opacity': 0.35 }));
-      const pts = portOutline(port, 1);
-      if (pts.length) {
-        // portOutline uses the same angle convention as the exposure bins (atan2(y, x)), so plot directly.
-        svg.append(el('path', { d: pts.map(([x, y], i) => `${i ? 'L' : 'M'}${(x * scale).toFixed(1)},${(y * scale).toFixed(1)}`).join('') + 'Z', fill: 'var(--rd-panel)', stroke: 'var(--rd-hot)', 'stroke-width': 1.5 }));
+      svg.append(el('path', { d, fill: 'var(--rd-panel)', stroke: 'var(--rd-hot)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }));
+      svg.append(el('text', { x: 0, y: 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'port'));
+
+      // The names, in the four corners. Several points share the extreme value: take the one nearest to its corner.
+      const near = (ok: (i: number) => boolean, deg: number) => {
+        let best = 0, gap = 1e9;
+        for (let i = 0; i < n; i++) { const q = Math.abs(((e.angles[i] - deg + 540) % 360) - 180); if (ok(i) && q < gap) { gap = q; best = i; } }
+        return best;
+      };
+      const name = (side: 1 | -1, y: number, lines: string[], to: [number, number], colour = 'var(--rd-ink)') => {
+        const wide = Math.max(...lines.map((t) => t.length)) * 7.3, up = y < 0;
+        lines.forEach((t, k) => svg.append(el('text', { x: side * 242, y: y + k * 15, 'text-anchor': side < 0 ? 'start' : 'end', 'font-size': 12, 'font-weight': k ? 400 : 600, fill: k ? 'var(--rd-ink)' : colour }, t)));
+        svg.append(el('line', { x1: side * (242 - wide / 2), y1: up ? y + lines.length * 15 - 9 : y - 15, x2: to[0], y2: to[1], stroke: 'var(--rd-ink)', 'stroke-width': 1, 'stroke-opacity': 0.8 }));
+        svg.append(el('circle', { cx: to[0], cy: to[1], r: 3, fill: 'var(--rd-ink)', stroke: 'var(--rd-panel)', 'stroke-width': 1 }));
+      };
+      const on = (i: number): [number, number] => { const q = R - Math.max(3, wAt[i] / 2); return [q * Math.cos(rad(i)), q * Math.sin(rad(i))]; };
+      if (thin) name(-1, -146, ['insulation', 'the same all round'], on(near(() => true, 215)));
+      else {
+        const lo = Math.min(...smooth), star = key === 'star';
+        const iMax = near((i) => smooth[i] > top - 0.02 * (top - lo), 212), iMin = near((i) => smooth[i] < lo + 0.02 * (top - lo), 325);
+        name(-1, -146, [`thickest, ${f(tMax, 1)} mm`, star ? 'under a star tip' : 'under a slot tip', `exposed ${f(Math.max(...e.exposure), 1)} s`], on(iMax), 'var(--rd-accent)');
+        name(1, -146, [`thinnest, ${f(tMin, 1)} mm`, star ? 'under a valley' : 'under a web', `exposed ${f(Math.min(...e.exposure), 1)} s`], on(iMin), 'var(--rd-blue)');
+        name(-1, 151, ['insulation'], on(near(() => true, 140)));
       }
-      const iMax = thick.indexOf(tMax), iMin = thick.indexOf(tMin);
-      for (const [i, col] of [[iMax, 'var(--rd-accent)'], [iMin, 'var(--rd-blue)']] as const) {
-        const a = (e.angles[i] * Math.PI) / 180;
-        svg.append(el('circle', { cx: Math.cos(a) * (R + 22), cy: Math.sin(a) * (R + 22), r: 7, fill: col }));
-      }
+      const c40 = Math.cos((42 * Math.PI) / 180), s40 = Math.sin((42 * Math.PI) / 180);
+      name(1, 151, ['case'], [(R + 5) * c40, (R + 5) * s40]);
     }
     form.addEventListener('input', run);
     form.addEventListener('change', run);

@@ -2,6 +2,7 @@
 // Animation: an O-ring is squeezed, energised by pressure, and extruded into a gap that opens. Panel A has no back-up
 // ring and is nibbled; panel B has a back-up ring. State: oring() in src/lib/explainers.ts.
 import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
 import { OR, oring, attrs } from '../lib/explainers';
 
 const S = oring([1, 1, 1, 1]);
@@ -35,9 +36,10 @@ const steps = [
     <desc id="or-desc">
       Two sections through an O-ring gland under pressure from the left. In both, the ring is squeezed between the housing
       and the groove bottom and pushed into the right-hand corner. In A, with no back-up ring, rubber has flowed into the
-      clearance gap, and two small pieces cut from the ring lie in the gap. In B, a back-up ring fills the corner and
-      bridges the gap, and the ring is intact. Bars show that the contact stress is higher than the pressure.
+      clearance gap, two small pieces cut from the ring lie in the gap, and a dashed line shows the leak path past the ring. In B, a back-up ring fills the corner and
+      bridges the gap, and the ring is intact. Bars show that the contact stress is higher than the pressure, which a mark on the bar gives.
     </desc>
+    <DrawDefs id="orq" />
     <defs>
       <marker id="or-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
         <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-blue)"></path>
@@ -46,35 +48,46 @@ const steps = [
     <line x1="430" y1="12" x2="430" y2="292" stroke="var(--rd-line)"></line>
     {panels.map((pn) => (
       <g>
-        <text x={20 + pn.ox} y="26" font-size="13" fill="var(--rd-muted)" letter-spacing="1">{pn.title}</text>
-        <rect data-k={`hsg${pn.key}`} x={20 + pn.ox} y="40" width="380" {...attrs(S[`hsg${pn.key}`])} fill="var(--rd-steel)" fill-opacity="0.7"></rect>
-        <path d={`M${20 + pn.ox},${land} H${left + pn.ox} V${bottom} H${pn.groove + pn.ox} V${land} H${400 + pn.ox} V230 H${20 + pn.ox} Z`} fill="var(--rd-steel)" fill-opacity="0.4" stroke="var(--rd-steel)"></path>
+        <text x={20 + pn.ox} y="26" font-size="13" fill="var(--rd-ink)" letter-spacing="1">{pn.title}</text>
+        <rect data-k={`hsg${pn.key}`} x={20 + pn.ox} y="40" width="380" {...attrs(S[`hsg${pn.key}`])} fill="var(--rd-steel)" fill-opacity="0.8" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.8"></rect>
+        <path d={`M${20 + pn.ox},${land} H${left + pn.ox} V${bottom} H${pn.groove + pn.ox} V${land} H${400 + pn.ox} V230 H${20 + pn.ox} Z`} fill="var(--rd-steel)" fill-opacity="0.45"></path>
+        <path d={`M${20 + pn.ox},${land} H${left + pn.ox} V${bottom} H${pn.groove + pn.ox} V${land} H${400 + pn.ox} V230 H${20 + pn.ox} Z`} fill="url(#orq-cut)" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.8"></path>
         <polygon data-k={`fluid${pn.key}`} {...attrs(S[`fluid${pn.key}`])} fill="var(--rd-blue)"></polygon>
         <line data-k={`parr${pn.key}`} x1={26 + pn.ox} x2={118 + pn.ox} {...attrs(S[`parr${pn.key}`])} stroke="var(--rd-blue)" stroke-width="2" marker-end="url(#or-ah)"></line>
         <text x={26 + pn.ox} y="128" font-size="13" fill="var(--rd-blue)" class="halo">pressure</text>
         <text x={330 + pn.ox} y="66" font-size="13" text-anchor="middle" fill="var(--rd-ink)" class="halo">housing</text>
         <text x={392 + pn.ox} y="222" font-size="13" text-anchor="end" fill="var(--rd-ink)" class="halo">piston</text>
-        <text x={pn.groove + 18 + pn.ox} y="92" font-size="12" fill="var(--rd-ink)" class="halo">clearance gap</text>
+        <line x1={pn.groove + 60 + pn.ox} x2={pn.groove + 60 + pn.ox} y1="121" y2="103.5" stroke="var(--rd-ink)" stroke-width="0.9"></line>
+        <circle cx={pn.groove + 60 + pn.ox} cy="103.5" r="2" fill="var(--rd-ink)"></circle>
+        <text x={pn.groove + 14 + pn.ox} y="133" font-size="12" fill="var(--rd-ink)" class="halo">clearance gap</text>
         <rect x={20 + pn.ox} y="250" width="200" height="10" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
         <rect data-k={`pr${pn.key}`} x={20 + pn.ox} y="250" height="10" {...attrs(S[`pr${pn.key}`])} fill="var(--rd-blue)"></rect>
-        <text x={228 + pn.ox} y="259" font-size="12" fill="var(--rd-muted)">pressure</text>
+        <text x={228 + pn.ox} y="259" font-size="12" fill="var(--rd-ink)">pressure</text>
         <rect x={20 + pn.ox} y="272" width="200" height="10" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
         <rect data-k={`cs${pn.key}`} x={20 + pn.ox} y="272" height="10" {...attrs(S[`cs${pn.key}`])} fill="var(--rd-accent)"></rect>
-        <text x={228 + pn.ox} y="281" font-size="12" fill="var(--rd-muted)">contact stress</text>
+        <line data-k={`tk${pn.key}`} y1="268" y2="286" stroke="var(--rd-blue)" stroke-width="2.5" {...attrs(S[`tk${pn.key}`])}></line>
+        <text x={228 + pn.ox} y="281" font-size="12" fill="var(--rd-ink)">contact stress</text>
       </g>
     ))}
 
     <!-- A: the ring, the rubber in the gap, the cut pieces -->
-    <path data-k="ringA" {...attrs(S.ringA)} fill="var(--rd-ink)"></path>
-    <path data-k="tongue" {...attrs(S.tongue)} fill="var(--rd-ink)"></path>
+    <path data-k="rimA" {...attrs(S.rimA)} fill="none" stroke="var(--rd-ink)" stroke-width="2.4"></path>
+    <path data-k="ringA" {...attrs(S.ringA)} fill="var(--rd-insul)"></path>
+    <path data-k="tongue" {...attrs(S.tongue)} fill="var(--rd-insul)"></path>
     <polygon data-k="notch" {...attrs(S.notch)} fill="var(--rd-panel)"></polygon>
-    {cut.map((_, i) => <ellipse data-k={`flake${i}`} rx="6" fill="var(--rd-ink)" {...attrs(S[`flake${i}`])}></ellipse>)}
+    {cut.map((_, i) => <ellipse data-k={`flake${i}`} rx="6" fill="var(--rd-insul)" stroke="var(--rd-ink)" stroke-width="0.8" {...attrs(S[`flake${i}`])}></ellipse>)}
+    <g data-k="leak" {...attrs(S.leak)}>
+      <path data-k="leakP" fill="none" stroke="var(--rd-accent)" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#orq-accent)" {...attrs(S.leakP)}></path>
+      <text x="196" y="84" font-size="12" text-anchor="middle" fill="var(--rd-ink)" class="halo">leak path</text>
+    </g>
+    <text x="200" y="142" font-size="12.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">O-ring</text>
     <text data-k="sqLab" x={left + 6} y="204" font-size="12" fill="var(--rd-ink)" class="halo" {...attrs(S.sqLab)}>{S.sqLab.text}</text>
     <text data-k="statA" x="400" y="26" font-size="13" text-anchor="end" {...attrs(S.statA)}>{S.statA.text}</text>
 
     <!-- B: the ring and the back-up ring -->
-    <path data-k="ringB" {...attrs(S.ringB)} fill="var(--rd-ink)"></path>
-    <rect data-k="bur" x={wall + B} width="18" {...attrs(S.bur)} fill="var(--rd-ok)" fill-opacity="0.9"></rect>
+    <path data-k="ringB" {...attrs(S.ringB)} fill="var(--rd-insul)" stroke="var(--rd-ink)" stroke-width="1"></path>
+    <text x={200 + B} y="142" font-size="12.5" text-anchor="middle" fill="var(--rd-ink)" class="halo">O-ring</text>
+    <rect data-k="bur" x={wall + B} width="18" {...attrs(S.bur)} fill="var(--rd-ok)" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.8"></rect>
     <text x={wall + 9 + B} y="206" font-size="12" text-anchor="middle" fill="var(--rd-ok)" class="halo">back-up ring</text>
     <text data-k="statB" x="840" y="26" font-size="13" text-anchor="end" {...attrs(S.statB)}>{S.statB.text}</text>
   </svg>

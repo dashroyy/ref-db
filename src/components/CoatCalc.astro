@@ -74,6 +74,7 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
 </div>
 
 <style is:global>
+  .coatcalc .hc-fig svg { width: 100%; height: auto; display: block; font-family: var(--sl-font-mono); }
   .coatcalc .readout dd small { display: block; margin-top: 0.15rem; }
   .coatcalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
   .coatcalc .pv-notes li.bad { color: var(--rd-accent); }
@@ -87,11 +88,12 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
   import { finish, preCoat, frictionChange, preloadAt, zincLife, CATEGORIES } from '../lib/coatings';
   import { THREADS } from '../lib/bolts';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
+  import { placer, around, clearGrid, type Pt, type Place } from '../lib/chartlabels';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 0) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
   const pct = (v: number) => `${v >= 0 ? '+' : '−'}${f(Math.abs(v) * 100)}%`;
-  const yrs = (y: number) => (!Number.isFinite(y) ? 'no limit' : y >= 100 ? 'more than 100' : f(y, y < 10 ? 1 : 0));
+  const yrs = (y: number) => (!Number.isFinite(y) ? 'no limit' : y >= 100 ? '100 or more' : f(y, y < 10 ? 1 : 0));
   type Row = { dt: string; dd: string; cls?: string; primary?: boolean };
 
   document.querySelectorAll<HTMLElement>('[data-coatcalc]').forEach((root) => {
@@ -106,12 +108,14 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
       svg.append(e);
       return e;
     };
-    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', fs = 10) =>
-      el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c, stroke: 'var(--rd-panel)', 'stroke-width': 3, 'paint-order': 'stroke' }, s);
-    const width = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', more: Record<string, string | number> = {}) =>
+      el('text', { x, y, 'text-anchor': anchor, 'font-size': 12, fill: c, class: 'halo', ...more }, s);
+    const BOLD = { 'font-weight': 600 }, SANS = { 'font-family': 'var(--sl-font-system, system-ui)' };
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 420)));
     const frame = (H: number) => { svg.replaceChildren(); const W = width(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return W; };
-    const nice = (m: number) => { const e = 10 ** Math.floor(Math.log10(m)); return [1, 2, 2.5, 5, 10].map((k) => k * e).find((s) => m / s <= 6)!; };
-    const line = (pts: [number, number][], c: string, w = 2, dash = '') => el('polyline', { points: pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-dasharray': dash });
+    const nice = (m: number, n = 6) => { const e = 10 ** Math.floor(Math.log10(m / n)); return [1, 2, 5, 10].map((k) => k * e).find((s) => m / s <= n + 0.2)!; };
+    const line = (pts: Pt[], c: string, w = 2, dash = '') => el('polyline', { points: pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-dasharray': dash });
+    const grid = (x1: number, y1: number, x2: number, y2: number, more: Record<string, string | number> = {}) => el('line', { 'data-grid': '', x1, x2, y1, y2, stroke: 'var(--rd-line)', ...more });
     let mode = 'dim';
     let draw: (() => void) | null = null;
 
@@ -128,21 +132,35 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
       else if (r.used > 0.5) notes.push(['warn', 'The coating uses more than half of the tolerance. Specify a smaller thickness range, or machine after coating.']);
       if (r.f.k === 4) notes.push(['', 'ISO 965-1 gives the positions e, f and g to leave room for a coating. After coating, the thread must still accept the GO gauge of position h (H for a nut).']);
       return () => {
-        const H = 200, W = frame(H), L = 14, R = 14;
-        const lo = Math.min(min, r.min) - 0.15 * (max - min), hi = Math.max(max, r.max) + 0.15 * (max - min);
+        const H = 214, W = frame(H), wide = W > 700, L = wide ? 190 : 66, R = L, bar = 26, y1 = 26, y2 = 98, ax = 162;
+        const lo = r.ok ? Math.min(min, r.min) : min, hi = r.ok ? Math.max(max, r.max) : max;
         const X = (v: number) => L + ((v - lo) / (hi - lo)) * (W - L - R);
-        const band = (y: number, a: number, b: number, c: string, label: string, sub: string) => {
-          el('rect', { x: X(a), y, width: Math.max(1, X(b) - X(a)), height: 22, rx: 3, fill: c, 'fill-opacity': 0.55 });
-          txt(L, y - 6, label, 'var(--rd-ink)');
-          txt(W - R, y - 6, sub, 'var(--rd-muted)', 'end');
+        const band = (y: number, a: number, b: number, c: string, label: string, yText: number) => {
+          el('rect', { x: X(a), y, width: Math.max(2, X(b) - X(a)), height: bar, rx: 3, fill: c, 'fill-opacity': 0.55, stroke: c });
+          txt(X(a) - 7, y + bar / 2 + 4, d(a), 'var(--rd-ink)', 'end', BOLD);
+          txt(X(b) + 7, y + bar / 2 + 4, d(b), 'var(--rd-ink)', 'start', BOLD);
+          // the name starts at its bar, and stays inside the frame
+          txt(Math.max(4, Math.min(W - 4 - label.length * 7.3, X(a))), yText, label, c);
         };
-        band(40, min, max, 'var(--rd-ok)', 'after coating (drawing)', `${f(min, 3)} to ${f(max, 3)}`);
-        if (r.ok) band(100, r.min, r.max, 'var(--rd-blue)', 'before coating', `${f(r.min, 3)} to ${f(r.max, 3)}`);
-        else txt(L, 112, 'no size before coating works', 'var(--rd-accent)');
-        el('line', { x1: L, x2: W - R, y1: 160, y2: 160, stroke: 'var(--rd-muted)' });
-        const sx = nice(hi - lo);
-        for (let v = Math.ceil(lo / sx) * sx, _k = 0; (v <= hi + 1e-12) && _k < 2000; v += sx, _k++) { el('line', { x1: X(v), x2: X(v), y1: 156, y2: 164, stroke: 'var(--rd-muted)' }); el('text', { x: X(v), y: 178, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+v.toFixed(4))); }
-        el('text', { x: (L + W - R) / 2, y: 196, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'dimension, mm');
+        if (r.ok) {
+          band(y1, r.min, r.max, 'var(--rd-blue)', wide ? 'before coating: machine to these limits' : 'before coating: machine to this', y1 - 9);
+          // the change of each limit, from the thinnest and from the thickest coating
+          const s = r.f.sign, thin = `${s > 0 ? '+' : '−'}${f(r.gMin * 1000)} µm`, thick = `${s > 0 ? '+' : '−'}${f(r.gMax * 1000)} µm`;
+          for (const [a, b, left, isThin] of [[r.min, min, true, s > 0], [r.max, max, false, s < 0]] as [number, number, boolean, boolean][]) {
+            const xa = X(a), xb = X(b), ya = y1 + bar + 3, yb = y2 - 4, k = Math.hypot(xb - xa, yb - ya), ux = (xb - xa) / k, uy = (yb - ya) / k;
+            el('line', { x1: xa, y1: ya, x2: xb - ux * 7, y2: yb - uy * 7, stroke: 'var(--rd-ink)', 'stroke-width': 1.2 });
+            el('polygon', { points: `${xb},${yb} ${xb - ux * 8 - uy * 3.5},${yb - uy * 8 + ux * 3.5} ${xb - ux * 8 + uy * 3.5},${yb - uy * 8 - ux * 3.5}`, fill: 'var(--rd-ink)' });
+            txt(left ? Math.min(xa, xb) - 9 : Math.max(xa, xb) + 9, (ya + yb) / 2 + 4, `${isThin ? thin : thick}${wide ? `, ${isThin ? 'thinnest' : 'thickest'}` : ''}`, 'var(--rd-ink)', left ? 'end' : 'start');
+          }
+        } else txt(W / 2, y1 + bar / 2 + 14, 'no size before coating works', 'var(--rd-accent)', 'middle', BOLD);
+        band(y2, min, max, 'var(--rd-ok)', wide ? 'after coating: the limits on the drawing' : 'after coating: the drawing', y2 + bar + 16);
+        el('line', { x1: 14, x2: W - 14, y1: ax, y2: ax, stroke: 'var(--rd-muted)' });
+        const a0 = lo - ((L - 14) / (W - L - R)) * (hi - lo), a1 = hi + ((R - 14) / (W - L - R)) * (hi - lo), sx = nice(a1 - a0, wide ? 9 : 5), dp = Math.max(0, -Math.floor(Math.log10(sx) + 1e-9));
+        for (let v = Math.ceil(a0 / sx) * sx, _k = 0; (v <= a1 + 1e-12) && _k < 2000; v += sx, _k++) {
+          el('line', { x1: X(v), x2: X(v), y1: ax, y2: ax + 5, stroke: 'var(--rd-muted)' });
+          if (X(v) > 24 && X(v) < W - 24) txt(X(v), ax + 19, v.toFixed(dp), 'var(--rd-muted)', 'middle');
+        }
+        txt(W / 2, H - 7, `${r.f.k === 4 ? 'pitch diameter' : 'diameter'}, mm`, 'var(--rd-ink)', 'middle');
       };
     }
 
@@ -165,22 +183,36 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
       if (c.dLo < -0.1) notes.push(['warn', `At the high end of the friction, the preload is ${pct(c.dLo)}. Check the separation and slip margins at that preload.`]);
       notes.push(['', 'A coating changes the friction under the head too. Set the torque from a torque–tension test of the coated parts, and write it on the drawing with the finish.']);
       return () => {
-        const H = 230, W = frame(H), L = 46, R = 12, T0 = 14, B = 32, x0 = 0.04, x1 = 0.3;
-        const ms = Array.from({ length: 50 }, (_, k) => x0 + ((x1 - x0) * k) / 49), Fs = ms.map((m) => preloadAt(T, t, m, dw, dh));
+        const H = width() > 600 ? 320 : 280, W = frame(H), L = 50, R = 24, T0 = 14, B = 44, x0 = Math.min(0.04, mu0, mu1), x1 = Math.max(0.3, 1.1 * mu2, 1.1 * mu0);
+        const ms = Array.from({ length: 80 }, (_, k) => x0 + ((x1 - x0) * k) / 79), Fs = ms.map((m) => preloadAt(T, t, m, dw, dh));
         const yMax = Math.max(...Fs) * 1.05;
         const X = (m: number) => L + ((m - x0) / (x1 - x0)) * (W - L - R), Y = (F: number) => H - B - (F / yMax) * (H - T0 - B);
-        for (let m = 0.05, _k = 0; (m <= x1 + 1e-9) && _k < 2000; m += 0.05, _k++) { el('line', { x1: X(m), x2: X(m), y1: T0, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(m), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, m.toFixed(2)); }
+        const sx = nice(x1 - x0), dx = Math.max(0, -Math.floor(Math.log10(sx) + 1e-9));
+        for (let m = Math.ceil(x0 / sx) * sx, _k = 0; (m <= x1 + 1e-9) && _k < 2000; m += sx, _k++) { grid(X(m), T0, X(m), H - B); txt(X(m), H - B + 17, m.toFixed(dx), 'var(--rd-muted)', 'middle'); }
         const sy = nice(yMax);
-        for (let F = 0, _k = 0; (F <= yMax) && _k < 2000; F += sy, _k++) { el('line', { x1: L, x2: W - R, y1: Y(F), y2: Y(F), stroke: 'var(--rd-line)' }); if (Y(F) < H - B - 6) el('text', { x: L - 4, y: Y(F) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+F.toFixed(1))); }
-        el('rect', { x: X(Math.max(mu1, x0)), y: T0, width: Math.max(0, X(Math.min(mu2, x1)) - X(Math.max(mu1, x0))), height: H - B - T0, fill: 'var(--rd-blue)', 'fill-opacity': 0.12 });
-        line(ms.map((m, k) => [X(m), Y(Fs[k])]), 'var(--rd-accent)', 2.4);
-        line([[L, Y(c.F0)], [W - R, Y(c.F0)]], 'var(--rd-ok)', 1.4, '5 3');
-        txt(W - R - 4, Y(c.F0) - 5, 'design preload', 'var(--rd-ok)', 'end');
-        if (chkOk && Fchk <= yMax) { line([[L, Y(Fchk)], [W - R, Y(Fchk)]], over ? 'var(--rd-accent)' : 'var(--rd-warn)', 1.4, '2 3'); txt(W - R - 4, Y(Fchk) - 5, 'checked for yield', over ? 'var(--rd-accent)' : 'var(--rd-warn)', 'end'); }
-        if (mu0 >= x0 && mu0 <= x1) el('circle', { cx: X(mu0), cy: Y(c.F0), r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2 });
-        txt(X(Math.max(mu1, x0)) + 4, T0 + 10, 'coated', 'var(--rd-blue)');
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'friction coefficient');
-        el('text', { x: 12, y: (T0 + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T0 + H - B) / 2})` }, `preload, kN at ${f(T)} N·m`);
+        for (let F = 0, _k = 0; (F <= yMax) && _k < 2000; F += sy, _k++) { grid(L, Y(F), W - R, Y(F)); txt(L - 6, Y(F) + 4, String(+F.toFixed(2)), 'var(--rd-muted)', 'end'); }
+        const b0 = X(mu1), b1 = X(mu2), over1 = over ? 'var(--rd-accent)' : 'var(--rd-warn)';
+        el('rect', { x: b0, y: T0, width: Math.max(1, b1 - b0), height: H - B - T0, fill: 'var(--rd-blue)', 'fill-opacity': 0.14 });
+        const curve = ms.map((m, k): Pt => [X(m), Y(Fs[k])]);
+        const flat = (F: number): Pt[] => [[L, Y(F)], [W - R, Y(F)]], showChk = chkOk && Fchk <= yMax;
+        line(flat(c.F0), 'var(--rd-ok)', 1.6, '6 3');
+        if (showChk) line(flat(Fchk), over1, 1.6, '2 3');
+        line(curve, 'var(--rd-accent)', 2.4);
+        // the labels: the two ends of the coated range first, then the lines and the band
+        const at = placer([L + 3, T0, W - 2, H - B - 2], [curve, flat(c.F0), ...(showChk ? [flat(Fchk)] : [])]);
+        const say = (text: string, places: Place[], col: string, more = {}) => { const p = at.put(text, 12, places); if (p) txt(p[0], p[1], text, col, p[2], more); };
+        for (const [m, F] of [[mu1, c.Fhi], [mu2, c.Flo]] as [number, number][]) {
+          el('circle', { cx: X(m), cy: Y(F), r: 4.5, fill: 'var(--rd-accent)' });
+          say(`${f(F, 1)} kN`, around(X(m), Y(F)), 'var(--rd-ink)', BOLD);
+        }
+        el('circle', { cx: X(mu0), cy: Y(c.F0), r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2 });
+        // the upper of two lines that are close has its name above it, the lower one below it
+        const up = !showChk || c.F0 > Fchk, end = (F: number, above: boolean): Place[] => { const y = [Y(F) - 6, Y(F) + 16]; if (!above) y.reverse(); return y.map((v): Place => [W - R - 4, v, 'end']); };
+        say(`design ${f(c.F0, 1)} kN`, end(c.F0, up || Y(c.F0) - Y(Fchk) > 34), 'var(--rd-ok)');
+        if (showChk) say(`checked for yield ${f(Fchk, 1)} kN`, end(Fchk, !up), over1);
+        say('coated parts', [[(b0 + b1) / 2, T0 + 16, 'middle'], [b1 + 6, T0 + 16, 'start']], 'var(--rd-blue)');
+        txt((L + W - R) / 2, H - 7, 'friction coefficient', 'var(--rd-ink)', 'middle');
+        txt(12, (T0 + H - B) / 2, `preload at ${f(T)} N·m, kN`, 'var(--rd-ink)', 'middle', { transform: `rotate(-90 12 ${(T0 + H - B) / 2})` });
       };
     }
 
@@ -195,34 +227,42 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
       else rows.push({ dt: 'Thickness for the requirement', dd: `${f(req * r.c.hi * rel, 1)} µm <small>at the high end of the ${r.c.key} rate</small>`, cls });
       notes.push(['', 'A sacrificial coating protects the steel at scratches and cut edges while it lasts. When it is gone, the steel rusts, and the coating also stops protecting the metals around it (Galvanic).']);
       return () => {
-        const H = 234, W = frame(H), L = 30, R = 12, T = 22, B = 36;
-        const rowH = (H - T - B) / CATEGORIES.length;
-        const cap = 60, X = (y: number) => L + (Math.min(y, cap) / cap) * (W - L - R);
-        for (let y = 0, _k = 0; (y <= cap) && _k < 2000; y += 10, _k++) { el('line', { x1: X(y), x2: X(y), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(y), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, y === cap ? `${cap}+` : String(y)); }
-        CATEGORIES.forEach((c, k) => {
-          const z = zincLife({ t, cat: c.key, rel }), y = T + k * rowH + 4;
-          const on = c.key === cat;
-          el('rect', { x: X(z.short), y, width: Math.max(2, X(z.long) - X(z.short)), height: rowH - 8, rx: 3, fill: on ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': on ? 0.75 : 0.4 });
-          el('text', { x: L - 4, y: y + rowH / 2, 'text-anchor': 'end', 'font-size': 10, fill: on ? 'var(--rd-accent)' : 'var(--rd-muted)' }, c.key);
+        const wide = width() > 600, rowH = 32, T = 28, H = T + CATEGORIES.length * rowH + 48, W = frame(H), L = wide ? 286 : 36, R = 24, yAx = H - 44;
+        const z = CATEGORIES.map((c) => ({ c, ...zincLife({ t, cat: c.key, rel }) }));
+        // years on a log scale: the categories run from months to centuries
+        const ends = [...z.flatMap((q) => [q.short, q.long]).filter(Number.isFinite), ...(req ? [req] : [])];
+        const e0 = Math.floor(Math.log10(Math.min(...ends)) + 1e-9), e1 = Math.max(e0 + 2, Math.ceil(Math.log10(Math.max(...ends) * 1.6) - 1e-9));
+        const X = (y: number) => L + ((Math.log10(y) - e0) / (e1 - e0)) * (W - L - R);
+        for (let e = e0; e <= e1; e++) { const v = 10 ** e; grid(X(v), T, X(v), yAx); txt(X(v), yAx + 17, String(+v.toPrecision(1)), 'var(--rd-muted)', 'middle'); }
+        if (req) grid(X(req), T - 6, X(req), yAx, { stroke: 'var(--rd-ok)', 'stroke-width': 1.8, 'stroke-dasharray': '6 3' });
+        const yr = (v: number) => (v < 0.1 ? String(+v.toPrecision(1)) : f(v, v < 10 ? 1 : 0));
+        z.forEach((q, k) => {
+          const y = T + k * rowH + 7, on = q.c.key === cat, col = on ? 'var(--rd-accent)' : 'var(--rd-blue)', open = !Number.isFinite(q.long);
+          const xa = X(q.short), xb = open ? W - R : X(q.long);
+          el('rect', { x: xa, y, width: Math.max(2, xb - xa), height: rowH - 14, rx: 3, fill: `color-mix(in srgb, ${col} ${on ? 85 : 55}%, var(--rd-panel2))` });
+          txt(L - 8, y + 13, wide ? q.c.name : q.c.key, on ? 'var(--rd-accent)' : 'var(--rd-ink)', 'end', { ...SANS, 'font-weight': on ? 700 : 400 });
+          const v = open ? `${yr(q.short)} or more` : `${yr(q.short)} to ${yr(q.long)}`, room = W - R - xb > v.length * 7.4 + 8;
+          txt(room ? xb + 7 : xa - 7, y + 13, v, 'var(--rd-ink)', room ? 'start' : 'end', on ? BOLD : {});
         });
-        if (req) { line([[X(req), T - 6], [X(req), H - B]], 'var(--rd-ok)', 1.6, '6 3'); txt(X(req) + 4, T - 8, 'required', 'var(--rd-ok)'); }
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, `years, ${f(t)} µm`);
+        if (req) { const s = `required: ${f(req, req < 10 && req % 1 ? 1 : 0)} years`, w = s.length * 3.7; txt(Math.max(w + 2, Math.min(W - w - 2, X(req))), T - 12, s, 'var(--rd-ok)', 'middle', BOLD); }
+        txt((L + W - R) / 2, H - 7, `life of ${f(t, t % 1 ? 1 : 0)} µm, years (log scale)`, 'var(--rd-ink)', 'middle');
       };
     }
 
     const RUN: Record<string, typeof runDim> = { dim: runDim, tq: runTq, life: runLife };
     const CAPS: Record<string, string> = {
-      dim: 'The drawing limits after coating (green) and the limits to machine before coating (blue).',
-      tq: 'Preload at your torque against the friction coefficient. Blue: the friction range of the coated parts. The point is the design.',
-      life: 'Life of the zinc in each ISO 9223 category, from the high to the low end of its corrosion rate. Your category is red.',
+      dim: 'One limit moves by the thinnest coating and the other by the thickest, so the thickness range comes off the tolerance.',
+      tq: 'Preload at your torque against the friction coefficient. The ring is the design point. The band is the friction range of the coated parts.',
+      life: 'Life of the zinc in each ISO 9223 category, from the high end to the low end of its corrosion rate. Your category has the stronger colour.',
     };
+    const paint = () => { if (draw) { draw(); clearGrid(svg); } else svg.replaceChildren(); };
     function run() {
       const rows: Row[] = [], notes: [string, string][] = [];
       draw = RUN[mode](rows, notes);
       root.querySelector('[data-out]')!.innerHTML = rows.map((r) => `<div class="readout${r.primary ? ' primary' : ''}${r.cls ? ` ${r.cls}` : ''}"><dt>${r.dt}</dt><dd>${r.dd}</dd></div>`).join('');
       root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');
       root.querySelector('[data-cap]')!.textContent = CAPS[mode];
-      if (draw) draw(); else svg.replaceChildren();
+      paint();
     }
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
     const select = (key: string, focus = false) => {
@@ -243,7 +283,7 @@ const TABS = [{ key: 'dim', name: 'Dimensions' }, { key: 'tq', name: 'Friction a
     field('fin').addEventListener('change', () => { const fi = finish(field('fin').value); if (fi && fi.key !== 'custom') field('out').value = String(+fi.out.toFixed(3)); });
     if ('ResizeObserver' in window) {
       let w = 0;
-      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (draw && Math.abs(nw - w) > 8) { w = nw; draw(); } }).observe(svg);
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (draw && Math.abs(nw - w) > 8) { w = nw; paint(); } }).observe(svg);
     }
     let timer = 0;
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 150); });

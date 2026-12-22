@@ -1,63 +1,100 @@
 ---
-// What a pass of the proof test says about cracks: the limit it puts on any crack that can be in a case, against the
-// crack that NDE can miss and the critical crack at MEOP. Schematic; the depths are from the worked example.
-const X0 = 60, X1 = 780, base = 230;
-// flaw-size axis 0..1.4 mm (illustrative numbers from the worked example)
-const X = (a: number) => X0 + (a / 1.4) * (X1 - X0);
-// the cracks that could be in cases after manufacture: mostly tiny, with a rare larger one
-const bars = Array.from({ length: 28 }, (_, i) => {
-  const a = (i + 0.5) * 0.05;
-  const h = 150 * Math.exp(-a / 0.22) + 6;
-  return { a, h };
-});
-const aScr = 0.86, aCrit = 1.04, ndt = 1.27;
+// What a pass of the proof test says about cracks: the wall of the worked example, cut across the case, with cracks
+// that start at the gas side. The depths come from criticalDepth (src/lib/proof.ts) with the inputs of the page.
+import DrawDefs from './DrawDefs.astro';
+import { criticalDepth } from '../lib/proof';
+import { path, span, type Pt } from '../lib/draw';
+
+const WALL = 1.377, K = 70, MEOP = 1094, PROOF = 1.1 * MEOP, YG = 1.12, NDE = 1.27; // mm, MPa√m, MPa
+const aScr = criticalDepth(K, PROOF, YG), aCrit = criticalDepth(K, MEOP, YG);
+const L = 66, R = 664, Y0 = 292, S = 162; // the wall from L to R, the gas side at Y0, units for each mm
+const Y = (a: number) => Y0 - a * S;
+const T = Y(WALL);
+const colX = (k: number) => L + ((R - L) * (k + 0.5)) / 4;
+
+/** A crack: a narrow opening at the gas side that closes at the tip, with the small steps of a real one. */
+const jag = [0, 0.7, -0.6, 0.9, -0.3, -1, 0.5, 0.2, -0.7, 0.4, 0];
+const crack = (x: number, a: number, w: number) => {
+  const us = span(0, 1, 10);
+  const side = (s: 1 | -1): Pt[] => us.map((u, k) => [x + jag[k] * 1.5 + (s * w * Math.sqrt(1 - u)) / 2, Y(a * u)]);
+  return path([...side(-1), ...side(1).reverse()]);
+};
+const cracks = [
+  { k: 1, a: aScr, color: 'var(--rd-blue)', head: ['The deepest crack', 'after a pass'] },
+  { k: 2, a: aCrit, color: 'var(--rd-accent)', head: ['The crack that', 'breaks it at MEOP'] },
+  { k: 3, a: NDE, color: 'var(--rd-muted)', head: ['The crack that', 'NDE can miss'] },
+];
+const wall = `M${L},${T} H${R} V${Y0} H${L} Z`;
 ---
 
 <figure class="viz">
   <p class="viz-title">What a pass rules out: worked-example numbers</p>
-  <svg viewBox="0 0 820 320" role="img" aria-labelledby="ps-desc">
+  <svg viewBox="0 0 860 330" role="img" aria-labelledby="ps-desc">
     <desc id="ps-desc">
-      A histogram of crack sizes in a batch of cases: many tiny flaws and a tail of larger ones. Cases with flaws larger
-      than the proof-screened size fail during the proof test. Every survivor has flaws smaller than that size, which is
-      below the critical size at operating pressure. The gap between the two is the crack growth the part can tolerate in
-      service. The NDT detection limit is larger than the screened size, so here only the proof test guarantees it.
+      A cut across the 1.38 mm wall of the example case, with the gas side at the bottom and a depth scale in millimetres.
+      The hoop stress pulls the wall to the left and to the right. The first part of the wall has no crack, as in most
+      cases. Then three cracks start at the gas side. The first is 0.86 mm deep: the deepest crack that can be in a case
+      that passed the proof test. The second is 1.04 mm deep: it breaks the case at MEOP. The third is 1.27 mm deep: the
+      crack that the NDE method of this example can miss. A band between 0.86 and 1.04 mm is the growth that is available in
+      service. A case with a crack deeper than 0.86 mm breaks on the test stand.
     </desc>
-    <defs>
-      <marker id="ps-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ok)"></path>
-      </marker>
-    </defs>
-    {bars.map((b) => (
-      <rect x={X(b.a - 0.025) + 1} y={base - b.h} width={X(0.05) - X(0) - 2} height={b.h}
-        fill={b.a > aScr ? 'var(--rd-accent)' : 'var(--rd-blue)'} fill-opacity={b.a > aScr ? 0.35 : 0.7}></rect>
+    <DrawDefs id="ps" />
+
+    <!-- the wall -->
+    <path d={wall} fill="var(--rd-steel)" fill-opacity="0.3"></path>
+    <path d={wall} fill="url(#ps-cut)" opacity="0.55"></path>
+    <rect x={L} y={Y(aCrit)} width={R - L} height={Y(aScr) - Y(aCrit)} fill="var(--rd-ok)" fill-opacity="0.28"></rect>
+    <line x1={L} x2={R} y1={T} y2={T} stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="1.4"></line>
+    <path d={`M${L},${Y0} H${R}`} stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="1.4"></path>
+    <line x1={L} x2={R + 12} y1={Y(aScr)} y2={Y(aScr)} stroke="var(--rd-blue)" stroke-width="1.8"></line>
+    <line x1={L} x2={R + 12} y1={Y(aCrit)} y2={Y(aCrit)} stroke="var(--rd-accent)" stroke-width="1.4" stroke-dasharray="6 4"></line>
+
+    <!-- the hoop stress -->
+    {[[L + 44, L + 8], [R - 44, R - 8]].map(([a, b]) => (
+      <line x1={a} x2={b} y1={Y(0.2)} y2={Y(0.2)} stroke="var(--rd-ink)" stroke-width="1.6" marker-end="url(#ps-ink)"></line>
     ))}
-    <line x1={X0} y1={base} x2={X1} y2={base} stroke="var(--rd-muted)"></line>
-    {[0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4].map((a) => (
-      <text x={X(a)} y={base + 16} text-anchor="middle" font-size="11" fill="var(--rd-muted)">{a.toFixed(1)}</text>
+    <text x={L + 50} y={Y(0.2) + 4} font-size="12" fill="var(--rd-ink)">hoop stress</text>
+
+    <!-- the cracks, each with its depth -->
+    <text x={colX(0)} y="22" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-ink)">Most cases:</text>
+    <text x={colX(0)} y="39" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-ink)">no such crack</text>
+    {cracks.map((c) => (
+      <g>
+        <path d={crack(colX(c.k) - 28, c.a, 9)} fill="var(--rd-panel)" stroke={c.color} stroke-width="1.6" stroke-linejoin="round"></path>
+        <line x1={colX(c.k) - 3} x2={colX(c.k) - 3} y1={Y0 - 1} y2={Y(c.a) + 1} stroke={c.color} stroke-width="1.2" marker-start={`url(#ps-${c.color.slice(9, -1)})`} marker-end={`url(#ps-${c.color.slice(9, -1)})`}></line>
+        <text x={colX(c.k) + 7} y={Y(0.42)} font-size="13" font-weight="600" fill="var(--rd-ink)">{c.a.toFixed(2)} mm</text>
+        {c.head.map((t, i) => <text x={colX(c.k)} y={22 + 17 * i} text-anchor="middle" font-size="13" font-weight="600" fill={c.color}>{t}</text>)}
+      </g>
     ))}
-    <text x={(X0 + X1) / 2} y={base + 34} text-anchor="middle" font-size="12" fill="var(--rd-ink)">crack depth, mm</text>
-    <text x="16" y="140" font-size="12" fill="var(--rd-ink)" transform="rotate(-90 16 140)">possible cracks</text>
 
-    <line x1={X(aScr)} y1="40" x2={X(aScr)} y2={base} stroke="var(--rd-blue)" stroke-width="2.5"></line>
-    <text x={X(aScr) - 6} y="38" text-anchor="end" font-size="12" fill="var(--rd-blue)">a pass rules out every crack above</text>
-    <line x1={X(aCrit)} y1="64" x2={X(aCrit)} y2={base} stroke="var(--rd-accent)" stroke-width="2.5"></line>
-    <text x={X(aCrit) + 6} y="62" font-size="12" fill="var(--rd-accent)">fails at MEOP</text>
-    <line x1={X(ndt)} y1="90" x2={X(ndt)} y2={base} stroke="var(--rd-muted)" stroke-width="2" stroke-dasharray="6 4"></line>
-    <text x={X(ndt) + 6} y="87" font-size="12" fill="var(--rd-muted)">NDT finds</text>
-    <text x={X(ndt) + 6} y="103" font-size="12" fill="var(--rd-muted)">reliably</text>
+    <!-- the depth scale -->
+    {[0, 0.2, 0.4, 0.6, 0.8, 1, 1.2].map((a) => (
+      <g>
+        <line x1={L - 6} x2={L} y1={Y(a)} y2={Y(a)} stroke="var(--rd-muted)"></line>
+        <text x={L - 10} y={Y(a) + 4} text-anchor="end" font-size="12" fill="var(--rd-muted)">{a.toFixed(1)}</text>
+      </g>
+    ))}
+    <line x1={L} x2={L} y1={T} y2={Y0} stroke="var(--rd-muted)"></line>
+    <text x="16" y={Y(WALL / 2)} text-anchor="middle" font-size="12" fill="var(--rd-ink)" transform={`rotate(-90 16 ${Y(WALL / 2)})`}>depth of the crack, mm</text>
+    <text x={L} y={Y0 + 24} font-size="12" fill="var(--rd-muted)">gas side of the wall</text>
 
-    <line x1={X(aScr) + 2} y1="130" x2={X(aCrit) - 2} y2="130" stroke="var(--rd-ok)" stroke-width="2.5" marker-end="url(#ps-ah)"></line>
-    <text x={(X(aScr) + X(aCrit)) / 2} y="122" text-anchor="middle" font-size="12" fill="var(--rd-ok)">service life</text>
-
-    <text x={X(0.35)} y="90" font-size="12" fill="var(--rd-blue)">a case that passes: every crack</text>
-    <text x={X(0.35)} y="106" font-size="12" fill="var(--rd-blue)">is smaller than this line</text>
-    <text x={X(1.15)} y="199" text-anchor="middle" font-size="12" fill="var(--rd-accent)">a case with a crack this</text>
-    <text x={X(1.15)} y="215" text-anchor="middle" font-size="12" fill="var(--rd-accent)">deep fails on the stand</text>
+    <!-- what each depth means -->
+    <path d={`M${R + 16},${T} h8 V${Y(aScr) - 3} h-8`} fill="none" stroke="var(--rd-accent)" stroke-width="1.6"></path>
+    <path d={`M${R + 16},${Y(aScr) + 3} h8 V${Y0} h-8`} fill="none" stroke="var(--rd-blue)" stroke-width="1.6"></path>
+    <g font-size="13">
+      <text x={R + 34} y={T + 32} font-weight="600" fill="var(--rd-accent)">Too deep to pass:</text>
+      <text x={R + 34} y={T + 49} fill="var(--rd-ink)">the case breaks</text>
+      <text x={R + 34} y={T + 66} fill="var(--rd-ink)">on the test stand</text>
+      <text x={R + 34} y={Y(0.5)} font-weight="600" fill="var(--rd-blue)">Can be in a case</text>
+      <text x={R + 34} y={Y(0.5) + 17} font-weight="600" fill="var(--rd-blue)">that passed</text>
+    </g>
+    <text x={L + 10} y={(Y(aScr) + Y(aCrit)) / 2 + 4} font-size="12" fill="var(--rd-ink)">room to grow in service</text>
   </svg>
   <figcaption>
-    Schematic: the cracks that could be in cases after manufacture. Most cases have none that matter, and they pass. A
-    pass rules out every crack deeper than 0.86 mm, also the cracks that no inspection could find. The life analysis of a
-    motor case still starts from the crack that NDE can miss (SMC-S-006). An NDE method that finds cracks reliably only
-    above 1.27 mm cannot clear this case, because that crack is deeper than the 1.04 mm critical depth at MEOP.
+    A cut across the wall of the example case, with cracks that start at the gas side. Most cases have no crack that
+    matters, and they pass. A pass rules out every crack deeper than 0.86 mm, also the cracks that no inspection could
+    find. The life analysis of a motor case still starts from the crack that NDE can miss (SMC-S-006). An NDE method that
+    finds cracks reliably only above 1.27 mm cannot clear this case. That crack is deeper than the 1.04 mm critical depth at
+    MEOP. The depths are to scale, and the widths of the cracks are exaggerated.
   </figcaption>
 </figure>

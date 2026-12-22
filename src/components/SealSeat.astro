@@ -24,11 +24,11 @@ const steps = [
   },
   {
     ms: SEAT.ms[1],
-    html: `<b>A 10 mm joint ring: close, but not enough.</b> A thick wall grows much less: ${grow(W[1]).toFixed(3)} mm at MEOP. The gland opens by ${seatGap(meop, W[1]).toFixed(3)} mm, and the squeeze falls from ${(100 * smin).toFixed(1)} % to ${sqAt(W[1]).toFixed(1)} %, which is less than the 10 % minimum.`,
+    html: `<b>A 10 mm joint ring: close, but not enough.</b> A thick wall grows much less: ${grow(W[1]).toFixed(3)} mm at MEOP. The gland opens by ${seatGap(meop, W[1]).toFixed(3)} mm, and the squeeze falls from ${(100 * smin).toFixed(1)}% to ${sqAt(W[1]).toFixed(1)}%, which is less than the 10% minimum.`,
   },
   {
     ms: SEAT.ms[2],
-    html: `<b>The wall that keeps 10 % at MEOP is ${W[2].toFixed(1)} mm.</b> The growth falls as the wall gets thicker. At ${W[2].toFixed(1)} mm the gland opens by only ${seatGap(meop, W[2]).toFixed(3)} mm, and the squeeze stays at ${sqAt(W[2]).toFixed(1)} %. Thus the joint ring is a ${SEAT.ring} mm forging.`,
+    html: `<b>The wall that keeps 10% at MEOP is ${W[2].toFixed(1)} mm.</b> The growth falls as the wall gets thicker. At ${W[2].toFixed(1)} mm the gland opens by only ${seatGap(meop, W[2]).toFixed(3)} mm, and the squeeze stays at ${sqAt(W[2]).toFixed(1)}%. Thus the joint ring is a ${SEAT.ring} mm forging.`,
   },
   {
     ms: SEAT.ms[3],
@@ -49,8 +49,8 @@ const spigot = `M30,${Yland} L${gx[0]},${Yland} L${gx[0]},${yg} L${gx[1]},${yg} 
       and the {SEAT.ring} millimetre joint ring at only {hoop(SEAT.ring).toFixed(0)}: the seal sets its thickness.
     </desc>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="24" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="24" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
     <defs>
       <marker id="ss-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--rd-hot)"></path></marker>
     </defs>
@@ -59,7 +59,7 @@ const spigot = `M30,${Yland} L${gx[0]},${Yland} L${gx[0]},${yg} L${gx[1]},${yg} 
     <path d={spigot} fill="var(--rd-steel)" fill-opacity="0.4" stroke="var(--rd-muted)"></path>
     <path data-k="gas" d={S.gas.d} fill="var(--rd-hot)" {...attrs(S.gas)}></path>
     <rect data-k="wall" x="30" width="370" fill="var(--rd-steel)" fill-opacity="0.65" stroke="var(--rd-muted)" {...attrs(S.wall)}></rect>
-    <ellipse data-k="ring" fill="var(--rd-ink)" {...attrs(S.ring)}></ellipse>
+    <ellipse data-k="ring" fill="var(--rd-insul)" stroke="var(--rd-ink)" stroke-width="1" {...attrs(S.ring)}></ellipse>
     <line data-k="leak" x2="404" stroke="var(--rd-hot)" stroke-width="2" marker-end="url(#ss-a)" {...attrs(S.leak)}></line>
     <text data-k="leakLab" x="410" font-size="11.5" fill="var(--rd-hot)" {...attrs(S.leakLab)}>leak</text>
     <text data-k="wallLab" x="36" font-size="11.5" fill="var(--rd-ink)" {...attrs(S.wallLab)}>{S.wallLab.text}</text>
@@ -80,7 +80,7 @@ const spigot = `M30,${Yland} L${gx[0]},${Yland} L${gx[0]},${yg} L${gx[1]},${yg} 
     <line x1={X(meop)} x2={X(meop)} y1={plot.y1} y2={plot.y0} stroke="var(--rd-muted)" stroke-dasharray="3 4"></line>
     <text x={X(meop)} y="66" font-size="11.5" text-anchor="end" fill="var(--rd-muted)">MEOP</text>
     <line x1={plot.x0} x2={plot.x1} y1={Y(100 * SEAT.floor)} y2={Y(100 * SEAT.floor)} stroke="var(--rd-accent)" stroke-dasharray="5 4"></line>
-    <text x="560" y={Y(100 * SEAT.floor) + 20} font-size="11.5" fill="var(--rd-accent)">10 % minimum</text>
+    <text x="560" y={Y(100 * SEAT.floor) + 20} font-size="11.5" fill="var(--rd-accent)">10% minimum</text>
     <path data-k="line0" d={S.line0.d} fill="none" stroke="var(--rd-accent)" stroke-width="2.2"></path>
     <path data-k="line1" d={S.line1.d} fill="none" stroke="var(--rd-warn)" stroke-width="2.2"></path>
     <path data-k="line2" d={S.line2.d} fill="none" stroke="var(--rd-ok)" stroke-width="2.2"></path>
@@ -95,7 +95,7 @@ const spigot = `M30,${Yland} L${gx[0]},${Yland} L${gx[0]},${yg} L${gx[1]},${yg} 
   </svg>
   <Fragment slot="caption">
     The worked example of <a href="../../seals/sealing-strategy/#worked-example-the-aft-closure-seal">Sealing strategy</a>:
-    a 5.33 mm O-ring with a minimum squeeze of 10.7 % (cold, after compression set), the 300 mm D6AC case, MEOP 10 MPa,
+    a 5.33 mm O-ring with a minimum squeeze of 10.7% (cold, after compression set), the 300 mm D6AC case, MEOP 10 MPa,
     and a spigot that grows by 0.02 mm. The growth is the thin-wall value, p·r²/(E·t)·(1 − ν/2). The gland and the
     walls are drawn to scale; the width of the groove is illustrative.
   </Fragment>

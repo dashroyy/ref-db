@@ -1,93 +1,129 @@
 ---
-// Mass properties through the burn, as a picture. Top: the vehicle (payload, motor, nozzle) to scale along the axis,
-// with its centre of gravity at ignition and at burnout and the moment arm from each to the nozzle pivot. Bottom: a
-// section through a grain whose bore is off the axis (exaggerated), at ignition and when the web first burns through:
-// the hole has grown, and the sliver that is left pulls the CG off the axis. Positions from the worked example.
+// Mass properties through the burn, as a picture: the vehicle of the worked example (payload and 300 mm motor), to scale
+// along the axis, with the centre of gravity of the motor alone and of the vehicle at ignition and at burnout, the arm to
+// the nozzle pivot, and what it does to the steering. The numbers come from throughBurn() in src/lib/massprops.ts, with
+// the inputs of the worked example on the Mass properties page.
+import DrawDefs from './DrawDefs.astro';
+import { asPart, domeShell, shellCylinder, throughBurn, type Grain } from '../lib/massprops';
+import { motorSection, path, type Pt } from '../lib/draw';
+
+// the worked example (the same table as in tests/massprops.test.ts)
+const cylM = 2 * Math.PI * 150.69 * 1.377 * 1000 * 7.85e-6, domeM = (11.77 - cylM) / 2;
+const dc = domeShell(150.69, 75), di = domeShell(146, 71);
+const CASE = asPart('case and insulation', [
+  { m: cylM, x: 575, ...shellCylinder(150.69, 1000) },
+  { m: domeM, x: 75 - dc.c, kr: dc.kr, kp: dc.kp }, { m: domeM, x: 1075 + dc.c, kr: dc.kr, kp: dc.kp },
+  { m: 2.07, x: 575, ...shellCylinder(149, 1000) },
+  { m: 1.385, x: 75 - di.c, kr: di.kr, kp: di.kp }, { m: 1.385, x: 1075 + di.c, kr: di.kr, kp: di.kp },
+]);
+const INERT = [CASE, { m: 6, x: 1170, kr: 45, kp: 70 }, { m: 2, x: 60, kr: 100, kp: 60 }, { m: 2, x: 1110, kr: 120, kp: 60 }];
+const PAYLOAD = [{ m: 50, x: -120, kr: 106, kp: 138 }];
+const GRAIN: Grain = { kind: 'radial', R: 150, a0: 50, L: 1000, x0: 75, rho: 1770, e: 0 };
+const b = throughBurn(INERT, GRAIN, { payload: PAYLOAD });
+const pivot = 1110, F = 29500; // mm, N
+const states = [b.ignition, b.end].map((p, k) => {
+  const v = p.vehicle!, arm = pivot - v.x;
+  return { name: k ? 'burnout' : 'ignition', motor: p.motor.x, vehicle: v.x, arm, I: v.Ip, turn: (F * Math.sin(Math.PI / 180) * arm) / 1000 / v.Ip };
+});
+const [s0, s1] = states;
+
+const k = 0.5, X = (mm: number) => 8 + (mm + 320) * k, CY = 140, R = 150.69 * k;
+const M = motorSection({ cy: CY, xF: X(75), xA: X(1075), ro: R, dome: 75 * k, wall: 2.4, rFwd: 16, rAft: 38, ins: [2.6, 2.2, 6], bore: [25, 25], xT: X(1182), rT: 14.5, xE: X(1345), rE: 43 });
+const up = (p: Pt[]) => path(p.map(([x, r]): Pt => [x, CY - r]));
+const grain = up([[X(75), 25], [X(75), R - 4.6], [X(1075), R - 4.6], [X(1075), 25]]);
 const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)';
-const s = 0.249, X = (mm: number) => 14 + (mm + 320) * s; // mm along the axis, from the forward reference, to px
-const ay = 70, Rp = 150 * s, rb = 50 * s; // axis, case and bore radii in px
-const cgI = X(409.2), cgB = X(168.5), piv = X(1110);
-const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
 // the CG symbol: a circle with two opposite quarters filled
-const quarters = (cx: number, cy: number, r: number) =>
-  `M${cx},${cy} L${cx + r},${cy} A${r} ${r} 0 0 1 ${cx},${cy + r} Z M${cx},${cy} L${cx - r},${cy} A${r} ${r} 0 0 1 ${cx},${cy - r} Z`;
-const fwdDome = `M${X(75)},${ay - Rp} A${75 * s} ${Rp} 0 0 0 ${X(75)},${ay + Rp}`;
-const aftDome = `M${X(1075)},${ay - Rp} A${75 * s} ${Rp} 0 0 1 ${X(1075)},${ay + Rp}`;
-const cone = (k: number) => `M${X(1132)},${ay + k * 10} L${X(1160)},${ay + k * 5} L${X(1340)},${ay + k * 21}`;
-// the sections: case radius 36 px, bore off the axis by 4 px (exaggerated)
-const S1 = { x: 70, y: 212 }, S2 = { x: 186, y: 212 }, Rc = 36, e = 4;
+const quarters = (cx: number, r: number) => `M${cx},${CY} H${cx + r} A${r} ${r} 0 0 1 ${cx},${CY + r} Z M${cx},${CY} H${cx - r} A${r} ${r} 0 0 1 ${cx},${CY - r} Z`;
+const cgs = [{ x: X(s0.vehicle), c: hot }, { x: X(s1.vehicle), c: hot }, { x: X(s0.motor), c: blue }, { x: X(s1.motor), c: blue }];
+const travel = [[X(s0.vehicle) - 13, X(s1.vehicle) + 13, hot, 'accent'], [X(s0.motor) + 13, X(s1.motor) - 13, blue, 'blue']] as const;
+const y2 = CY + R; // the bottom of the case
+const bars = [
+  { x: 40, title: 'Pitch inertia, kg·m²', v: states.map((s) => s.I), scale: 250 / 36 },
+  { x: 446, title: 'Pitch acceleration, 1° of nozzle, rad/s²', v: states.map((s) => s.turn), scale: 250 / 27 },
+];
 ---
 
 <figure class="viz cgt">
   <p class="viz-title">The centre of gravity through the burn</p>
-  <svg viewBox="0 0 440 266" role="img" aria-labelledby="cgt-desc" style="max-width: 640px; margin: 0 auto;">
+  <svg viewBox="0 0 860 384" role="img" aria-labelledby="cgt-desc">
     <desc id="cgt-desc">
-      Top: a vehicle drawn along its axis: a payload at the front, then the motor case with its domes, the grain with a
-      round bore, and the nozzle at the back. Two centre-of-gravity symbols on the axis show the vehicle at ignition
-      and at burnout: at burnout it is further forward, toward the payload. Dimension lines below the motor show the
-      moment arm from each centre of gravity to the nozzle pivot: the arm is longer at burnout. Bottom: two sections
-      through a grain with its bore off the axis, exaggerated. At ignition the hole is small. When the web first burns
-      through, the hole touches the case on one side, and a thin crescent of propellant is left on the other side,
-      with its centre of gravity far off the axis.
+      A vehicle in section, to scale along its axis: a payload at the front, then the motor with its grain and its nozzle.
+      Four centre-of-gravity symbols are on the axis. The centre of gravity of the motor alone moves 109 mm aft, from
+      ignition to burnout, toward the heavy nozzle. The centre of gravity of the vehicle moves 241 mm forward, toward the
+      payload. Below, two dimension lines show the arm from the centre of gravity of the vehicle to the nozzle pivot. The
+      arm grows from 701 mm to 941 mm. Two pairs of bars show the effect on the steering. The pitch inertia falls from
+      35.6 to 18.2 kg·m². For 1° of nozzle angle, the pitch acceleration grows from 10.1 to 26.7 rad/s².
     </desc>
-    <defs>
-      <marker id="cgt-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill={muted}></path></marker>
-      <marker id="cgt-b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={hot}></path></marker>
-    </defs>
-    <!-- the vehicle -->
-    <rect x={X(-320)} y={ay - 34} width={300 * s} height="68" rx="6" fill="var(--rd-steel)" fill-opacity="0.35" stroke={muted}></rect>
-    <text x={X(-170)} y={ay + 4} text-anchor="middle" font-size="11" fill={ink}>payload</text>
-    <rect x={X(75)} y={ay - Rp + 1.5} width={1000 * s} height={Rp - rb - 1.5} fill="var(--rd-propellant)" fill-opacity="0.35"></rect>
-    <rect x={X(75)} y={ay + rb} width={1000 * s} height={Rp - rb - 1.5} fill="var(--rd-propellant)" fill-opacity="0.35"></rect>
-    <path d={fwdDome} fill="none" stroke={ink} stroke-width="2.2"></path>
-    <path d={aftDome} fill="none" stroke={ink} stroke-width="2.2"></path>
-    <line x1={X(75)} y1={ay - Rp} x2={X(1075)} y2={ay - Rp} stroke={ink} stroke-width="2.2"></line>
-    <line x1={X(75)} y1={ay + Rp} x2={X(1075)} y2={ay + Rp} stroke={ink} stroke-width="2.2"></line>
-    <path d={cone(-1)} fill="none" stroke={ink} stroke-width="2"></path>
-    <path d={cone(1)} fill="none" stroke={ink} stroke-width="2"></path>
-    <line x1={X(-330)} y1={ay} x2={X(1350)} y2={ay} stroke={muted} stroke-dasharray="8 3 2 3"></line>
-    <circle cx={piv} cy={ay} r="3.5" fill="var(--rd-panel)" stroke={ink} stroke-width="1.6"></circle>
-    <!-- the CG at ignition and at burnout -->
-    <line x1={cgI} y1="26" x2={cgI} y2={ay - 8} stroke={hot} stroke-dasharray="2 2"></line>
-    <line x1={cgB} y1="26" x2={cgB} y2={ay - 8} stroke={hot} stroke-dasharray="2 2"></line>
-    <line x1={cgI - 2} y1="24" x2={cgB + 4} y2="24" stroke={hot} stroke-width="1.8" marker-end="url(#cgt-b)"></line>
-    <text x={cgI - 4} y="14" font-size="11" fill={hot}>CG at ignition</text>
-    <text x={cgB + 2} y="14" text-anchor="end" font-size="11" fill={hot}>at burnout</text>
-    {[cgI, cgB].map((cx, k) => (
-      <>
-        <circle cx={cx} cy={ay} r="6" fill="var(--rd-panel)" stroke={k ? hot : ink} stroke-width="1.6"></circle>
-        <path d={quarters(cx, ay, 6)} fill={k ? hot : ink}></path>
-      </>
+    <DrawDefs id="cgt" />
+
+    <!-- the payload and the motor -->
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={path([[X(-320), CY - 58], [X(-300), CY - R], [X(-20), CY - R], [X(-20), CY + R], [X(-300), CY + R], [X(-320), CY + 58]])} fill="var(--rd-steel)" fill-opacity="0.45"></path>
+      <path d={M.chamber} fill="var(--rd-panel2)" stroke="none"></path>
+      <path d={M.turnGas} fill="var(--rd-panel2)" stroke="none"></path>
+      <path d={M.nozzleGas} fill="var(--rd-panel2)" stroke="none"></path>
+      {[undefined, M.mirror].map((t) => (
+        <g transform={t}>
+          <path d={up([[X(-20), R], [X(75), R], [X(75), R - 3], [X(-20), R - 3]])} fill="var(--rd-steel)"></path>
+          <path d={M.insulation} fill="var(--rd-insul)"></path>
+          <path d={M.turn} fill="var(--rd-insul)"></path>
+          <path d={grain} fill="var(--rd-propellant)"></path>
+          <path d={grain} fill="url(#cgt-cut)" stroke="none"></path>
+          {[M.fwdDome, M.cylinder, M.aftDome, M.housing, M.exitShell].map((d) => <path d={d} fill="var(--rd-steel)"></path>)}
+          <path d={M.entrance} fill="var(--rd-insul)"></path>
+          <path d={M.insert} fill="var(--rd-muted)"></path>
+          <path d={M.exitLiner} fill="var(--rd-insul)"></path>
+          <path d={up([[X(-2), 0], [X(-2), 22], [X(10), 22], [X(18), 16], [X(18), 0]])} fill="var(--rd-steel)" stroke="none"></path>
+        </g>
+      ))}
+    </g>
+    <text x={X(-170)} y={CY - 26} text-anchor="middle" font-size="13" fill={ink}>payload, 50 kg</text>
+    <text x={X(895)} y={CY - 44} text-anchor="middle" font-size="13" style="fill: #1b120a">propellant, 111 kg</text>
+    <line x1="2" x2="856" y1={CY} y2={CY} stroke={muted} stroke-width="0.9" stroke-dasharray="14 3 2 3"></line>
+
+    <!-- the centres of gravity -->
+    {cgs.map((g) => <line x1={g.x} x2={g.x} y1="44" y2={CY - 11} stroke={g.c} stroke-width="1.4" stroke-dasharray="3 3"></line>)}
+    {travel.map(([a, z, c, m]) => <line x1={a} x2={z} y1={CY} y2={CY} stroke={c} stroke-width="3.4" marker-end={`url(#cgt-${m})`}></line>)}
+    {cgs.map((g) => <Fragment><circle cx={g.x} cy={CY} r="10" fill="var(--rd-panel)" stroke={g.c} stroke-width="1.8"></circle><path d={quarters(g.x, 10)} fill={g.c}></path></Fragment>)}
+    <g font-size="13" text-anchor="middle">
+      <text x={(X(s0.vehicle) + X(s1.vehicle)) / 2} y="17" font-weight="700" fill={hot}>vehicle CG: {Math.round(s0.vehicle - s1.vehicle)} mm forward</text>
+      <text x={X(s1.vehicle)} y="37" fill={hot}>burnout</text>
+      <text x={X(s0.vehicle)} y="37" fill={hot}>ignition</text>
+      <text x={(X(s0.motor) + X(s1.motor)) / 2 + 26} y="17" font-weight="700" fill={blue}>motor CG: {Math.round(s1.motor - s0.motor)} mm aft</text>
+      <text x={X(s0.motor) - 5} y="37" fill={blue}>ignition</text>
+      <text x={X(s1.motor) + 12} y="37" fill={blue}>burnout</text>
+    </g>
+
+    <!-- the arm to the pivot -->
+    <circle cx={X(pivot)} cy={CY} r="5" fill="var(--rd-panel)" stroke={ink} stroke-width="2"></circle>
+    <g stroke={muted}>
+      <line x1={X(pivot)} x2={X(pivot)} y1={CY + 6} y2={y2 + 62}></line>
+      <line x1={X(s0.vehicle)} x2={X(s0.vehicle)} y1={CY + 12} y2={y2 + 34}></line>
+      <line x1={X(s1.vehicle)} x2={X(s1.vehicle)} y1={CY + 12} y2={y2 + 62}></line>
+    </g>
+    {states.map((s, i) => <line x1={X(s.vehicle) + 1} x2={X(pivot) - 1} y1={y2 + 28 + 28 * i} y2={y2 + 28 + 28 * i} stroke={ink} stroke-width="1.4" marker-start="url(#cgt-ink)" marker-end="url(#cgt-ink)"></line>)}
+    {states.map((s, i) => <text x={(X(s0.vehicle) + X(pivot)) / 2} y={y2 + 22 + 28 * i} text-anchor="middle" font-size="13" fill={ink}>arm at {s.name}: {Math.round(s.arm)} mm</text>)}
+    <text x={X(pivot) + 10} y={y2 + 40} font-size="13" fill={ink}>nozzle pivot</text>
+
+    <!-- what the steering sees -->
+    {bars.map((g) => (
+      <g font-size="13">
+        <text x={g.x + 66} y="314" font-weight="700" fill={ink}>{g.title}</text>
+        {g.v.map((v, i) => (
+          <Fragment>
+            <text x={g.x + 58} y={338 + 28 * i} text-anchor="end" fill={ink}>{states[i].name}</text>
+            <rect x={g.x + 66} y={324 + 28 * i} width={v * g.scale} height="20" fill={hot} fill-opacity={i ? 0.95 : 0.5}></rect>
+            <text x={g.x + 74 + v * g.scale} y={338.5 + 28 * i} fill={ink}>{v.toFixed(1)}</text>
+          </Fragment>
+        ))}
+        <line x1={g.x + 66} x2={g.x + 66} y1="320" y2="376" stroke={muted}></line>
+      </g>
     ))}
-    <!-- the moment arms to the pivot -->
-    {[cgB, cgI, piv].map((x) => <line x1={x} y1={ay + Rp + 3} x2={x} y2="146" stroke={muted}></line>)}
-    <line x1={cgI} y1="124" x2={piv} y2="124" stroke={muted} marker-start="url(#cgt-a)" marker-end="url(#cgt-a)"></line>
-    <line x1={cgB} y1="141" x2={piv} y2="141" stroke={muted} marker-start="url(#cgt-a)" marker-end="url(#cgt-a)"></line>
-    <text x={(cgI + piv) / 2} y="120" text-anchor="middle" font-size="10" fill={ink}>arm at ignition</text>
-    <text x={(cgB + piv) / 2 + 30} y="137" text-anchor="middle" font-size="10" fill={ink}>arm at burnout: longer</text>
-    <text x={piv} y="157" text-anchor="middle" font-size="10" fill={muted}>nozzle pivot</text>
-    <!-- a bore off the axis -->
-    <text x="8" y="168" font-size="11" fill={ink}>a bore off the axis, exaggerated:</text>
-    <circle cx={S1.x} cy={S1.y} r={Rc} fill="var(--rd-propellant)" fill-opacity="0.35" stroke={ink} stroke-width="2"></circle>
-    <circle cx={S1.x + e} cy={S1.y} r="12" fill="var(--rd-panel)" stroke={ink} stroke-width="1.2"></circle>
-    <circle cx={S2.x} cy={S2.y} r={Rc} fill="var(--rd-propellant)" fill-opacity="0.35" stroke={ink} stroke-width="2"></circle>
-    <circle cx={S2.x + e} cy={S2.y} r={Rc - e} fill="var(--rd-panel)" stroke={ink} stroke-width="1.2"></circle>
-    <line x1={S1.x - Rc - 4} y1={S1.y} x2={S2.x + Rc + 4} y2={S2.y} stroke={muted} stroke-dasharray="8 3 2 3"></line>
-    <circle cx={S2.x - Rc / 2} cy={S2.y} r="4.5" fill="var(--rd-panel)" stroke={hot} stroke-width="1.4"></circle>
-    <path d={quarters(S2.x - Rc / 2, S2.y, 4.5)} fill={hot}></path>
-    <line x1="141" y1="230" x2="152" y2="226" stroke={muted}></line>
-    <text x="139" y="236" text-anchor="end" font-size="10" fill={ink} {...halo}>sliver</text>
-    <text x={S1.x} y="262" text-anchor="middle" font-size="11" fill={ink}>at ignition</text>
-    <text x={S2.x} y="262" text-anchor="middle" font-size="11" fill={ink}>web burnout</text>
-    <text x="242" y="196" font-size="11" fill={muted}>The hole grows and the</text>
-    <text x="242" y="211" font-size="11" fill={muted}>mass falls: the CG moves</text>
-    <text x="242" y="226" font-size="11" fill={muted}>off the axis, most when</text>
-    <text x="242" y="241" font-size="11" fill={muted}>the web burns through.</text>
   </svg>
   <figcaption>
-    Top: the vehicle's centre of gravity moves forward as the aft propellant burns, so the arm to the nozzle pivot gets
-    longer. The motor's own centre of gravity moves the other way, toward its nozzle. Bottom: a bore off the axis. The
-    hole grows and the mass falls, so the centre of gravity moves off the axis; when the web first burns through, a
-    crescent of propellant is left on one side. The offset is exaggerated.
+    The centre of gravity (CG) of the vehicle moves forward as the aft propellant burns, so the arm to the nozzle pivot
+    gets longer. The CG of the motor alone moves the other way, toward its nozzle. The inertia falls at the same time, so
+    the same nozzle angle gives 2.6 times the pitch acceleration at burnout. The control gains must follow the burn. The
+    values are those of the worked example. The drawing is to scale, but the walls are drawn thicker.
   </figcaption>
 </figure>

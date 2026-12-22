@@ -109,7 +109,7 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
     const nice = (span: number) => { const m = 10 ** Math.floor(Math.log10(span / 5)); return [1, 2, 2.5, 5, 10].map((x) => x * m).find((x) => span / x <= 6)!; };
     function frame(o: { x0: number; x1: number; y0: number; y1: number; xl: string; yl: string }) {
       svg.replaceChildren();
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 250, L = 64, R = 20, T = 30, B = 40;
+      const W = Math.round(Math.min(900, Math.max(300, svg.clientWidth || 420))), H = W > 600 ? 310 : 260, L = 64, R = 26, T = 30, B = 42;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (v: number) => L + ((v - o.x0) / (o.x1 - o.x0)) * (W - L - R), Y = (v: number) => T + ((o.y1 - v) / (o.y1 - o.y0)) * (H - T - B);
       let sx = nice(o.x1 - o.x0);
@@ -122,6 +122,7 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
       }
       for (let v = Math.ceil(o.y0 / sy - 1e-9) * sy, _k = 0; (v <= o.y1 + 1e-9) && _k < 2000; v += sy, _k++) {
         if (Math.abs(v - o.y0) < 1e-9 && Math.abs(xFirst - o.x0) < 1e-9) continue;
+        el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' });
         el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(z(v), dp(sy)));
       }
       if (o.y0 < 0 && o.y1 > 0) el('line', { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: 'var(--rd-ink)', 'stroke-opacity': 0.6 });
@@ -187,10 +188,18 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
         el('polygon', { points: [[t0, 0], [t1, 0], [t1, 1], [t0, 1]].map(([T, k]) => `${c.X(T)},${c.Y(at(T)[k] * 1000)}`).join(' '), fill: 'var(--rd-blue)', 'fill-opacity': 0.18 });
         poly(Ts.map((T) => [c.X(T), c.Y(at(T)[0] * 1000)]), 'var(--rd-blue)', 1.8);
         poly(Ts.map((T) => [c.X(T), c.Y(at(T)[1] * 1000)]), 'var(--rd-blue)', 1.8);
+        // the three temperatures, named above the plot; two that are close together share one name
+        const marks = [[tc, 'coldest'], [20, '20 °C'], [th, 'hottest']] as [number, string][];
+        marks.forEach(([T, name], i) => { if (!marks.some(([U], k) => k !== i && Math.abs(c.X(U) - c.X(T)) < 52 && (T === 20 || k < i))) el('text', { x: c.X(T), y: c.T - 9, 'text-anchor': 'middle', 'font-size': 12, fill: T === 20 ? 'var(--rd-ink)' : 'var(--rd-warn)' }, name); });
         [tc, 20, th].forEach((T) => el('line', { x1: c.X(T), x2: c.X(T), y1: c.T, y2: c.H - c.B, stroke: T === 20 ? 'var(--rd-ink)' : 'var(--rd-warn)', 'stroke-dasharray': '3 3', 'stroke-opacity': 0.7 }));
-        if (lo < 0) el('text', { x: c.W - c.R - 4, y: c.Y(0) + 15, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-accent)', ...halo }, 'interference');
-        if (hi > 0) el('text', { x: c.W - c.R - 4, y: c.Y(0) - 6, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-ok)', ...halo }, 'clearance');
-        legend([['the fit\'s range', 'var(--rd-blue)']]);
+        // the zone names go to the end of the scale where the band is farther from zero
+        const mean = (T: number) => Math.abs(at(T)[0] + at(T)[1]), west = mean(t0) > mean(t1), xz = west ? c.X(Math.min(tc, 20)) + 7 : c.X(Math.max(th, 20)) - 7, az = west ? 'start' : 'end';
+        if (lo < 0) el('text', { x: xz, y: c.Y(0) + 16, 'text-anchor': az, 'font-size': 12, fill: 'var(--rd-accent)', ...halo }, 'interference');
+        if (hi > 0) el('text', { x: xz, y: c.Y(0) - 7, 'text-anchor': az, 'font-size': 12, fill: 'var(--rd-ok)', ...halo }, 'clearance');
+        // each limit named on its own line, on the outside of the band
+        const down = at(t1)[0] < at(t0)[0] - 1e-9, up = at(t1)[0] > at(t0)[0] + 1e-9, Tn = t0 + 0.36 * (t1 - t0);
+        el('text', { x: c.X(Tn) + (down ? 5 : up ? -5 : 0), y: c.Y(at(Tn)[1] * 1000) - 7, 'text-anchor': down ? 'start' : up ? 'end' : 'middle', 'font-size': 12, fill: 'var(--rd-blue)', ...halo }, 'largest clearance');
+        el('text', { x: c.X(Tn) + (down ? -5 : up ? 5 : 0), y: c.Y(at(Tn)[0] * 1000) + 17, 'text-anchor': down ? 'end' : up ? 'start' : 'middle', 'font-size': 12, fill: 'var(--rd-blue)', ...halo }, 'smallest clearance');
       };
     }
 
@@ -253,8 +262,8 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
 
     const RUN: Record<string, typeof runFit> = { fit: runFit, press: runPress };
     const CAPS: Record<string, string> = {
-      fit: 'The fit\'s clearance range against temperature for the two materials: above zero the parts slide, below it they grip. Dashed lines mark the coldest, 20 °C and the hottest.',
-      press: 'Contact pressure against temperature for the tightest and loosest combination of limits. Where the lower line meets zero, the fit can go loose.',
+      fit: 'The fit\'s clearance range against temperature for the two materials: above zero the parts slide, below it they grip.',
+      press: 'Contact pressure against temperature for the tightest and loosest combination of limits. Where the lower line meets zero, the fit can go loose. Dashed: the coldest and the hottest.',
     };
 
     function run() {

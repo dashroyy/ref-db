@@ -33,7 +33,7 @@ import { SERIES } from '../lib/oringdb';
       <dl class="readouts" data-out></dl>
       <div class="os-scroll" data-table></div>
       <figure class="hc-fig os-fig"><svg data-chart role="img" aria-label="AS568 inside-diameter tolerance against inside diameter"></svg>
-        <figcaption>Inside-diameter tolerance (±) against the inside diameter: AS568 as dots by section, BS 4518 as squares. The tolerance steps up with the diameter, not with the section. The selected ring is ringed.</figcaption></figure>
+        <figcaption>Inside-diameter tolerance (±) against the inside diameter: AS568 as dots, BS 4518 as squares. The tolerance goes up with the diameter. The section hardly changes it: the rings of the selected section lie in the same band as the others.</figcaption></figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
   </div>
@@ -67,7 +67,6 @@ import { SERIES } from '../lib/oringdb';
   import { AS568, BS4518, ORINGS, SERIES, ring, ringsForGroove, ringLimits, type Ring } from '../lib/oringdb';
   import { stretchedCs, squeezeBands } from '../lib/oring';
 
-  const COL: Record<string, string> = { '1.78': 'var(--rd-blue)', '2.62': 'var(--rd-ok)', '3.53': 'var(--rd-warn)', '5.33': 'var(--rd-accent)', '6.99': 'var(--rd-ink)' };
 
   document.querySelectorAll<HTMLElement>('[data-oscalc]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
@@ -89,21 +88,30 @@ import { SERIES } from '../lib/oringdb';
 
     function chart(sel: Ring | undefined) {
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
-      const W = Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560))), H = 206, L = 40, R = 12, T = 12, B = 36;
+      const W = Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560))), H = W > 560 ? 300 : 260, L = 54, R = 16, T = 34, B = 44;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const pts = AS568.filter((r) => +r.dash.slice(1) < 900), xmax = 700, ymax = 3.2;
       const X = (v: number) => L + (Math.sqrt(v) / Math.sqrt(xmax)) * (W - L - R), Y = (v: number) => H - B - (v / ymax) * (H - T - B);
-      const p: string[] = [];
-      for (const v of [0, 1, 2, 3]) p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      for (const v of [10, 50, 100, 200, 400, 650]) p.push(`<text x="${X(v)}" y="${H - 20}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      p.push(`<text x="${W - R}" y="${H - 4}" text-anchor="end" font-size="10" fill="var(--rd-muted)">ID, mm (square-root scale)</text><text x="4" y="${T + 2}" font-size="10" fill="var(--rd-muted)">±mm</text>`);
-      for (const r of pts) p.push(`<circle cx="${X(r.id).toFixed(1)}" cy="${Y(r.idTol).toFixed(1)}" r="2.2" fill="${COL[r.cs.toFixed(2)] ?? 'var(--rd-muted)'}" fill-opacity="0.75"/>`);
+      const same = (r: Ring) => !!sel && r.std === sel.std && Math.abs(r.cs - sel.cs) < 0.005; // the section of the selected ring
+      const p: string[] = [], text = (x: number, y: number, t: string, c = 'var(--rd-muted)', a = 'start', more = '') => p.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" font-size="12" fill="${c}" ${more}>${t}</text>`);
+      for (const v of [0, 0.5, 1, 1.5, 2, 2.5, 3]) { p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/>`); text(L - 7, Y(v) + 4, String(v), undefined, 'end'); }
+      for (const v of [2, 10, 50, 100, 200, 400, 650]) { p.push(`<line x1="${X(v)}" x2="${X(v)}" y1="${H - B}" y2="${H - B + 4}" stroke="var(--rd-muted)"/>`); text(X(v), H - B + 17, String(v), undefined, 'middle'); }
+      text((L + W - R) / 2, H - 6, 'inside diameter, mm (square-root scale)', 'var(--rd-ink)', 'middle');
+      text(14, (T + H - B) / 2, 'tolerance on the ID, ±mm', 'var(--rd-ink)', 'middle', `transform="rotate(-90 14 ${(T + H - B) / 2})"`);
       // BS 4518: hollow squares; its ID tolerance steps with the ISO 286 size ranges
-      for (const r of BS4518) p.push(`<rect x="${(X(r.id) - 2.2).toFixed(1)}" y="${(Y(r.idTol) - 2.2).toFixed(1)}" width="4.4" height="4.4" fill="none" stroke="var(--rd-muted)" stroke-width="1"/>`);
-      if (sel) p.push(`<circle cx="${X(sel.id)}" cy="${Y(sel.idTol)}" r="7" fill="none" stroke="var(--rd-ink)" stroke-width="2"/><text x="${Math.min(X(sel.id) + 10, W - R - 70)}" y="${Y(sel.idTol) - 9}" font-size="11" fill="var(--rd-ink)">${sel.dash} ±${sel.idTol.toFixed(2)}</text>`);
-      let lx = L + 6;
-      for (const [cs, c] of Object.entries(COL)) { p.push(`<circle cx="${lx}" cy="${T + 6}" r="3" fill="${c}"/><text x="${lx + 6}" y="${T + 10}" font-size="10" fill="var(--rd-muted)">${cs}</text>`); lx += 46; }
-      if (W > 420) p.push(`<rect x="${lx - 3}" y="${T + 3}" width="6" height="6" fill="none" stroke="var(--rd-muted)"/><text x="${lx + 6}" y="${T + 10}" font-size="10" fill="var(--rd-muted)">BS 4518</text>`);
+      for (const r of BS4518) p.push(`<rect x="${(X(r.id) - 2.5).toFixed(1)}" y="${(Y(r.idTol) - 2.5).toFixed(1)}" width="5" height="5" fill="none" stroke="${same(r) ? 'var(--rd-accent)' : 'var(--rd-muted)'}" stroke-width="1.1"/>`);
+      for (const r of [...pts].sort((a, b) => +same(a) - +same(b))) p.push(`<circle cx="${X(r.id).toFixed(1)}" cy="${Y(r.idTol).toFixed(1)}" r="${same(r) ? 2.9 : 2.5}" fill="${same(r) ? 'var(--rd-accent)' : 'var(--rd-blue)'}" fill-opacity="${same(r) ? 0.95 : 0.45}"/>`);
+      if (sel) { // the points rise to the right, so the ground above and to the left is clear
+        const x = X(sel.id), y = Y(sel.idTol), t = `${sel.dash} ±${sel.idTol.toFixed(2)}`, w = t.length * 7.4, xt = Math.max(L + 6 + w, x - 26), yt = Math.max(T + 12, y - 44);
+        p.push(`<line x1="${(xt - 8).toFixed(1)}" y1="${(yt + 5).toFixed(1)}" x2="${(x - 4).toFixed(1)}" y2="${(y - 6.5).toFixed(1)}" stroke="var(--rd-ink)"/><circle cx="${x}" cy="${y}" r="7" fill="none" stroke="var(--rd-ink)" stroke-width="2"/>`);
+        text(xt, yt, t, 'var(--rd-ink)', 'end', 'class="halo" font-weight="600"');
+      }
+      // the key, above the plot
+      let lx = L + 4;
+      const key = (mark: string, t: string) => { p.push(mark); text(lx + 9, 16, t, 'var(--rd-ink)'); lx += t.length * 7.3 + 30; };
+      key(`<circle cx="${lx}" cy="12" r="3" fill="var(--rd-blue)" fill-opacity="0.6"/>`, 'AS568');
+      key(`<rect x="${lx - 3}" y="9" width="6" height="6" fill="none" stroke="var(--rd-muted)" stroke-width="1.2"/>`, 'BS 4518');
+      if (sel) key(`<circle cx="${lx}" cy="12" r="3.2" fill="var(--rd-accent)"/>`, W > 430 ? `section ${sel.cs.toFixed(2)} mm, as selected` : `section ${sel.cs.toFixed(2)}`);
       svg.innerHTML = p.join('');
     }
 

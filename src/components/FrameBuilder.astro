@@ -37,7 +37,7 @@ const DEF = ['A', 'B', 'C'];
     </form>
     <div>
       <figure class="fb-fig">
-        <svg viewBox="0 0 360 70" data-frame role="img" aria-label="The feature control frame"></svg>
+        <svg viewBox="0 0 760 104" data-frame role="img" aria-label="The feature control frame"></svg>
       </figure>
       <div class="fb-text"><code data-text></code><button type="button" class="chip" data-copy>Copy frame text</button></div>
       <dl class="readouts" data-out></dl>
@@ -90,25 +90,31 @@ const DEF = ['A', 'B', 'C'];
     // the frame, cell by cell: symbol, tolerance with modifiers, then each datum with its boundary modifier
     function draw(f: Frame, bad: boolean) {
       svg.replaceChildren();
-      const H = 36, y0 = 17, cw = 7.8, circ = 17, ink = bad ? 'var(--rd-accent)' : 'var(--rd-ink)';
+      // the frame is drawn at the width of its card; k scales the frame, so that it fits a narrow card
+      const cw = 8.6, circ = 18, ink = bad ? 'var(--rd-accent)' : 'var(--rd-ink)';
       const val = `${f.dia ? '⌀' : ''}${Number.isFinite(f.value) ? Number(f.value.toPrecision(6)) : ''}`;
-      const tolW = 14 + val.length * cw + (f.mod ? circ + 4 : 0) + (f.projected ? circ + 6 + String(f.projected).length * cw : 0);
+      const tolW = Math.max(56, 14 + val.length * cw + (f.mod ? circ + 4 : 0) + (f.projected ? circ + 6 + String(f.projected).length * cw : 0));
       const ds = f.datums.filter((d) => d.letter);
-      const cells = [36, tolW, ...ds.map((d) => 14 + d.letter.length * cw + (d.mod ? circ + 4 : 0))];
-      const total = cells.reduce((a, b) => a + b, 0), x0 = Math.max(4, (360 - total) / 2);
+      const cells = [40, tolW, ...ds.map((d) => 14 + d.letter.length * cw + (d.mod ? circ + 4 : 0))];
+      const sum = cells.reduce((a, b) => a + b, 0), W = Math.round(Math.min(900, Math.max(260, svg.clientWidth || 760)));
+      const k = Math.max(1.05, Math.min(1.7, (W - 8) / sum)), H = 38 * k, y0 = 24, total = sum * k, VW = Math.max(W, total + 8), x0 = (VW - total) / 2, mid = y0 + H / 2;
       let x = x0;
-      el('rect', { x: x0, y: y0, width: total, height: H, fill: 'var(--rd-panel)', stroke: ink, 'stroke-width': 1.5 });
+      el('rect', { x: x0, y: y0, width: total, height: H, fill: 'var(--rd-panel)', stroke: ink, 'stroke-width': 2 });
+      const big = { 'font-size': 15 * k, fill: 'var(--rd-ink)' }, yt = mid + 5.2 * k;
       const circled = (cx: number, t: string) => {
-        el('circle', { cx, cy: y0 + H / 2, r: 7.5, fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 1.2 });
-        el('text', { x: cx, y: y0 + H / 2 + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: 'var(--rd-ink)' }, t);
+        el('circle', { cx, cy: mid, r: 8.2 * k, fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 1.5 });
+        el('text', { x: cx, y: mid + 4.2 * k, 'text-anchor': 'middle', 'font-size': 11.5 * k, 'font-weight': 600, fill: 'var(--rd-ink)' }, t);
       };
-      cells.forEach((w, i) => {
-        if (i > 0) el('line', { x1: x, x2: x, y1: y0, y2: y0 + H, stroke: ink, 'stroke-width': 1.5 });
+      const mids: number[] = [];
+      cells.forEach((c, i) => {
+        const w = c * k;
+        mids.push(x + w / 2);
+        if (i > 0) el('line', { x1: x, x2: x, y1: y0, y2: y0 + H, stroke: ink, 'stroke-width': 2 });
         if (i === 0) {
           const g = GL[f.char];
           if (g) {
             const gg = document.createElementNS(NS, 'g');
-            gg.setAttribute('transform', `translate(${x + 7} ${y0 + 7}) scale(1.1)`);
+            gg.setAttribute('transform', `translate(${x + w / 2 - 12 * k} ${mid - 12 * k}) scale(${1.2 * k})`);
             const p = document.createElementNS(NS, 'path');
             p.setAttribute('d', g.d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'var(--rd-accent)'); p.setAttribute('stroke-width', '1.5');
             gg.append(p);
@@ -116,22 +122,29 @@ const DEF = ['A', 'B', 'C'];
             svg.append(gg);
           }
         } else if (i === 1) {
-          let tx = x + 7;
-          el('text', { x: tx, y: y0 + H / 2 + 5, 'font-size': 14, fill: 'var(--rd-ink)' }, val);
-          tx += val.length * cw + 2;
-          if (f.mod) { circled(tx + circ / 2, f.mod); tx += circ + 4; }
-          if (f.projected) { circled(tx + circ / 2, 'P'); el('text', { x: tx + circ + 3, y: y0 + H / 2 + 5, 'font-size': 14, fill: 'var(--rd-ink)' }, String(f.projected)); }
+          // the content stands in the middle of the cell
+          const need = val.length * cw + (f.mod ? circ + 2 : 0) + (f.projected ? circ + 5 + String(f.projected).length * cw : 0);
+          let tx = x + ((c - need) / 2) * k;
+          el('text', { x: tx, y: yt, ...big }, val);
+          tx += (val.length * cw + 2) * k;
+          if (f.mod) { circled(tx + (circ / 2) * k, f.mod); tx += (circ + 3) * k; }
+          if (f.projected) { circled(tx + (circ / 2) * k, 'P'); el('text', { x: tx + (circ + 3) * k, y: yt, ...big }, String(f.projected)); }
         } else {
           const d = ds[i - 2];
-          el('text', { x: x + 7, y: y0 + H / 2 + 5, 'font-size': 14, fill: 'var(--rd-ink)' }, d.letter);
-          if (d.mod) circled(x + 7 + d.letter.length * cw + 2 + circ / 2, d.mod);
+          el('text', { x: x + 7 * k, y: yt, ...big }, d.letter);
+          if (d.mod) circled(x + (7 + d.letter.length * cw + 3 + circ / 2) * k, d.mod);
         }
         x += w;
       });
-      const labels = ['characteristic', 'tolerance', ...ds.map((_, i) => ['1st', '2nd', '3rd'][i])];
-      x = x0;
-      cells.forEach((w, i) => { el('text', { x: x + w / 2, y: 11, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, i === 0 ? '' : labels[i]); x += w; });
-      svg.setAttribute('viewBox', `0 0 ${Math.max(360, total + 8)} 62`);
+      const labels = ['symbol', 'tolerance', ...ds.map((_, i) => ['1st', '2nd', '3rd'][i])];
+      labels.forEach((t, i) => el('text', { x: mids[i], y: 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, t));
+      if (ds.length) {
+        // a bracket below the datum references
+        const a = x0 + (cells[0] + cells[1]) * k + 3, b = x0 + total - 3, yb = y0 + H + 7, w = 15 * 7.3;
+        el('path', { d: `M${a} ${yb}v6H${b}v-6`, fill: 'none', stroke: 'var(--rd-muted)', 'stroke-width': 1.2 });
+        el('text', { x: Math.min((a + b) / 2, VW - w / 2 - 2), y: yb + 21, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, 'datums in order');
+      }
+      svg.setAttribute('viewBox', `0 0 ${VW} ${y0 + H + 32}`);
     }
 
     function run() {
@@ -163,6 +176,10 @@ const DEF = ['A', 'B', 'C'];
     });
     form.addEventListener('input', run);
     form.addEventListener('change', run);
+    if ('ResizeObserver' in window) {
+      let w = 0;
+      new ResizeObserver(([en]) => { const nw = Math.round(en.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(svg);
+    }
     run();
   });
 </script>

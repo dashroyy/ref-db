@@ -2,7 +2,9 @@
 // Animation: tightening a bolted joint, the working load, load cycles and separation, with the joint diagram.
 // State: bolt() in src/lib/explainers.ts.
 import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
 import { BOLT, bolt, attrs } from '../lib/explainers';
+import { hexBolt, threadOutline, path } from '../lib/draw';
 
 const S = bolt([1, 1, 1, 1]);
 const { ox, oy, sx, sy } = BOLT.diagram;
@@ -15,6 +17,13 @@ const fc1 = 1 - (1 - phi) * p1;
 const xC1 = xA + (1 - fc1) * (xB - xA);
 const fiX = 50 + 300 / 1.6;
 const cone = 40 * Math.tan(Math.PI / 6);
+// the bolt: 40 px in diameter, with a clearance hole of 44 px. The thread moves with the lower plate, and the plain
+// shank between them gets longer.
+const D = BOLT.d, cx = 200, h = D / 2 + 2;
+const B = hexBolt(cx, 120, D, 80 + 0.8 * D + 12, BOLT.end - BOLT.thread, 200);
+const teeth = threadOutline(cx, BOLT.thread, BOLT.end, D, 5.6);
+const plates = (y: number) => [path([[50, y], [cx - h, y], [cx - h, y + 40], [50, y + 40]]), path([[cx + h, y], [350, y], [350, y + 40], [cx + h, y + 40]])];
+const bars = [{ y: 274 }, { y: 314 }];
 const steps = [
   {
     ms: BOLT.ms[0],
@@ -33,82 +42,83 @@ const steps = [
     html: '<b>Overload.</b> At P<sub>sep</sub> = F<sub>i</sub>/(1 − Φ), the clamp force is zero and the joint opens. Then the bolt carries all of the load, with no fatigue protection.',
   },
 ];
-const plate = { fill: 'var(--rd-steel)', 'fill-opacity': 0.35, stroke: 'var(--rd-steel)', 'stroke-width': 1.2 };
+const edge = { stroke: 'var(--rd-ink)', 'stroke-opacity': 0.5, 'stroke-width': 0.8 };
 ---
 
 <Explainer name="bolt" title="Animation · preload and the joint diagram" steps={steps}>
-  <svg viewBox="0 0 860 340" role="img" aria-labelledby="bj-desc">
+  <svg viewBox="0 0 860 356" role="img" aria-labelledby="bj-desc">
     <desc id="bj-desc">
-      Left: a section through a bolt that clamps two plates, with compression cones in the plates under the head and the
-      nut. An external load pulls the plates apart, and the joint has opened at the interface. Below, bars show the bolt
-      force and the clamp force. Right: the joint diagram. The bolt line rises from the origin to the preload, and the
-      line of the clamped parts falls steeply from the preload to zero. The operating point is beyond the separation
-      point, where the clamp force is zero and the bolt force equals the load.
+      Left: a section through a hexagon bolt and its nut, which clamp two plates. Compression cones are in the plates
+      under the head and the nut. An external load P pulls the plates apart, and the joint has opened at the interface.
+      Below, bars show the bolt force and the clamp force. Right: the joint diagram. The bolt line rises from the origin
+      to the preload, and the line of the clamped parts falls steeply from the preload to zero. The operating point is
+      beyond the separation point. There, the clamp force is zero and the bolt force equals the load.
     </desc>
-    <defs>
-      <marker id="bj-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
-      </marker>
-      <marker id="bj-ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-muted)"></path>
-      </marker>
-    </defs>
+    <DrawDefs id="bj" />
 
     <!-- the section -->
-    <text x="50" y="36" font-size="13" fill="var(--rd-muted)" letter-spacing="1">JOINT SECTION</text>
-    <text data-k="stat" x="350" y="36" font-size="13" text-anchor="end" {...attrs(S.stat)}>{S.stat.text}</text>
+    <text x="50" y="30" font-size="13" fill="var(--rd-muted)" letter-spacing="1">JOINT SECTION</text>
+    <text data-k="stat" x="350" y="30" font-size="14" font-weight="600" text-anchor="end" {...attrs(S.stat)}>{S.stat.text}</text>
     <g data-k="top" {...attrs(S.top)}>
-      <rect x="50" y="120" width="136" height="40" {...plate}></rect>
-      <rect x="214" y="120" width="136" height="40" {...plate}></rect>
+      {plates(120).map((d) => <path d={d} fill="var(--rd-steel)" fill-opacity="0.4"></path>)}
       <g data-k="conesT" fill="var(--rd-blue)" {...attrs(S.conesT)}>
-        <polygon points={`166,120 186,120 186,160 ${166 - cone},160`}></polygon>
-        <polygon points={`214,120 234,120 ${234 + cone},160 214,160`}></polygon>
+        <polygon points={`166,120 ${cx - h},120 ${cx - h},160 ${166 - cone},160`}></polygon>
+        <polygon points={`${cx + h},120 234,120 ${234 + cone},160 ${cx + h},160`}></polygon>
       </g>
-      <rect x="166" y="96" width="68" height="24" fill="var(--rd-ink)" fill-opacity="0.75"></rect>
+      {plates(120).map((d) => <path d={d} fill="url(#bj-cut)" {...edge}></path>)}
+      <path d={B.head} fill="var(--rd-steel)" {...edge}></path>
+      <path d={B.headEdges} fill="none" {...edge}></path>
     </g>
+    <rect data-k="shankBase" x={cx - D / 2} width={D} {...attrs(S.shankBase)} fill="var(--rd-steel)" {...edge}></rect>
+    <rect data-k="shank" x={cx - D / 2} width={D} {...attrs(S.shank)} fill="var(--rd-accent)"></rect>
     <g data-k="bot" {...attrs(S.bot)}>
-      <rect x="50" y="160" width="136" height="40" {...plate}></rect>
-      <rect x="214" y="160" width="136" height="40" {...plate}></rect>
+      {plates(160).map((d) => <path d={d} fill="var(--rd-steel)" fill-opacity="0.4"></path>)}
       <g data-k="conesB" fill="var(--rd-blue)" {...attrs(S.conesB)}>
-        <polygon points={`${166 - cone},160 186,160 186,200 166,200`}></polygon>
-        <polygon points={`214,160 ${234 + cone},160 234,200 214,200`}></polygon>
+        <polygon points={`${166 - cone},160 ${cx - h},160 ${cx - h},200 166,200`}></polygon>
+        <polygon points={`${cx + h},160 ${234 + cone},160 234,200 ${cx + h},200`}></polygon>
       </g>
-      <rect x="166" y="200" width="68" height="24" fill="var(--rd-ink)" fill-opacity="0.75"></rect>
+      {plates(160).map((d) => <path d={d} fill="url(#bj-cut2)" {...edge}></path>)}
+      <path d={B.nut} fill="var(--rd-steel)" fill-opacity="0.75"></path>
+      <path d={B.nut} fill="url(#bj-cut)" {...edge}></path>
+      <path d={teeth} fill="var(--rd-steel)" {...edge}></path>
+      <path data-k="thr" d={teeth} fill="var(--rd-accent)" {...attrs(S.thr)}></path>
     </g>
-    <rect data-k="shankBase" x="188" width="24" {...attrs(S.shankBase)} fill="var(--rd-steel)" fill-opacity="0.6"></rect>
-    <rect data-k="shank" x="188" width="24" {...attrs(S.shank)} fill="var(--rd-accent)"></rect>
     <g data-k="parr" {...attrs(S.parr)} stroke="var(--rd-ink)" stroke-width="2.5">
-      <line data-k="pa1" x1="80" x2="80" {...attrs(S.pa1)} marker-end="url(#bj-ah)"></line>
-      <line data-k="pa2" x1="320" x2="320" {...attrs(S.pa2)} marker-end="url(#bj-ah)"></line>
-      <line data-k="pa3" x1="80" x2="80" {...attrs(S.pa3)} marker-end="url(#bj-ah)"></line>
-      <line data-k="pa4" x1="320" x2="320" {...attrs(S.pa4)} marker-end="url(#bj-ah)"></line>
+      <line data-k="pa1" x1="80" x2="80" {...attrs(S.pa1)} marker-end="url(#bj-ink)"></line>
+      <line data-k="pa2" x1="320" x2="320" {...attrs(S.pa2)} marker-end="url(#bj-ink)"></line>
+      <line data-k="pa3" x1="80" x2="80" {...attrs(S.pa3)} marker-end="url(#bj-ink)"></line>
+      <line data-k="pa4" x1="320" x2="320" {...attrs(S.pa4)} marker-end="url(#bj-ink)"></line>
       <text data-k="pt1" x="330" font-size="14" fill="var(--rd-ink)" stroke="none" {...attrs(S.pt1)}>P</text>
       <text data-k="pt2" x="330" font-size="14" fill="var(--rd-ink)" stroke="none" {...attrs(S.pt2)}>P</text>
     </g>
-    <text x="244" y="112" font-size="13" fill="var(--rd-accent)" class="halo">tension</text>
-    <text x="262" y="150" font-size="13" fill="var(--rd-blue)" class="halo">compression</text>
+    <text data-k="tenLab" x="244" y="110" font-size="13" fill="var(--rd-accent)" class="halo" {...attrs(S.tenLab)}>tension</text>
+    <text data-k="cmpLab" x="348" font-size="13" text-anchor="end" fill="var(--rd-ink)" class="halo" {...attrs(S.cmpLab)}>compression</text>
     <text data-k="openLab" x="356" y="165" font-size="13" fill="var(--rd-accent)" {...attrs(S.openLab)}>open</text>
 
     <!-- force bars -->
-    <text data-k="fbLab" x="50" y="262" font-size="13" fill="var(--rd-ink)">{S.fbLab.text}</text>
-    <rect x="50" y="268" width="300" height="12" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
-    <rect data-k="fbBar" x="50" y="268" height="12" {...attrs(S.fbBar)} fill="var(--rd-accent)"></rect>
-    <text data-k="fcLab" x="50" y="300" font-size="13" fill="var(--rd-ink)">{S.fcLab.text}</text>
-    <rect x="50" y="306" width="300" height="12" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
-    <rect data-k="fcBar" x="50" y="306" height="12" {...attrs(S.fcBar)} fill="var(--rd-blue)"></rect>
-    <line x1={fiX} y1="266" x2={fiX} y2="320" stroke="var(--rd-muted)" stroke-dasharray="3 3"></line>
-    <text x={fiX} y="334" font-size="12" text-anchor="middle" fill="var(--rd-muted)">Fi</text>
+    {bars.map((b, i) => (
+      <>
+        <text x="50" y={b.y - 6} font-size="13" fill="var(--rd-ink)">{i ? 'clamp force F' : 'bolt force F'}<tspan dy="3" font-size="11">{i ? 'c' : 'b'}</tspan></text>
+        <rect x="50" y={b.y} width="300" height="14" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
+      </>
+    ))}
+    <text x="350" y="268" font-size="13" text-anchor="end" fill="var(--rd-ink)"><tspan data-k="fbLab">{S.fbLab.text}</tspan> F<tspan dy="3" font-size="11">i</tspan></text>
+    <text x="350" y="308" font-size="13" text-anchor="end" fill="var(--rd-ink)"><tspan data-k="fcLab">{S.fcLab.text}</tspan> F<tspan dy="3" font-size="11">i</tspan></text>
+    <rect data-k="fbBar" x="50" y="274" height="14" {...attrs(S.fbBar)} fill="var(--rd-accent)"></rect>
+    <rect data-k="fcBar" x="50" y="314" height="14" {...attrs(S.fcBar)} fill="var(--rd-blue)"></rect>
+    {bars.map((b) => <line x1={fiX} y1={b.y - 3} x2={fiX} y2={b.y + 17} stroke="var(--rd-ink)" stroke-width="1.5"></line>)}
+    <text x={fiX} y="346" font-size="13" text-anchor="middle" fill="var(--rd-ink)">F<tspan dy="3" font-size="11">i</tspan></text>
 
-    <line x1="420" y1="24" x2="420" y2="330" stroke="var(--rd-line)"></line>
+    <line x1="420" y1="18" x2="420" y2="342" stroke="var(--rd-line)"></line>
 
     <!-- the joint diagram -->
-    <text x={ox} y="36" font-size="13" fill="var(--rd-muted)" letter-spacing="1">JOINT DIAGRAM</text>
-    <line x1={ox} y1={oy} x2="836" y2={oy} stroke="var(--rd-muted)" marker-end="url(#bj-ax)"></line>
-    <line x1={ox} y1={oy} x2={ox} y2="62" stroke="var(--rd-muted)" marker-end="url(#bj-ax)"></line>
-    <text x="836" y={oy + 20} font-size="12" text-anchor="end" fill="var(--rd-muted)">elongation</text>
-    <text x={ox + 8} y="70" font-size="12" fill="var(--rd-muted)">force</text>
+    <text x={ox} y="30" font-size="13" fill="var(--rd-muted)" letter-spacing="1">JOINT DIAGRAM</text>
+    <line x1={ox} y1={oy} x2="836" y2={oy} stroke="var(--rd-muted)" marker-end="url(#bj-muted)"></line>
+    <line x1={ox} y1={oy} x2={ox} y2="62" stroke="var(--rd-muted)" marker-end="url(#bj-muted)"></line>
+    <text x="836" y={oy + 20} font-size="13" text-anchor="end" fill="var(--rd-ink)">elongation</text>
+    <text x={ox + 8} y="70" font-size="13" fill="var(--rd-ink)">force</text>
     <line data-k="fiLine" x1={ox} {...attrs(S.fiLine)} stroke="var(--rd-muted)" stroke-dasharray="4 4"></line>
-    <text data-k="fiLab" x={ox - 8} font-size="13" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.fiLab)}>Fi</text>
+    <text data-k="fiLab" x={ox - 8} font-size="13" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.fiLab)}>F<tspan dy="3" font-size="11">i</tspan></text>
     <line data-k="ext" x1={xA} y1={Y(1)} x2={X(1.6)} y2={Y(1.6)} stroke="var(--rd-accent)" stroke-opacity="0.45" stroke-dasharray="5 4" {...attrs(S.ext)}></line>
     <line data-k="triB" x1={ox} y1={oy} {...attrs(S.triB)} stroke="var(--rd-accent)" stroke-width="2.5"></line>
     <line data-k="triM" {...attrs(S.triM)} stroke="var(--rd-blue)" stroke-width="2.5"></line>
@@ -120,9 +130,9 @@ const plate = { fill: 'var(--rd-steel)', 'fill-opacity': 0.35, stroke: 'var(--rd
       <line x1={xA} y1={Y(1)} x2={xC1} y2={Y(fc1)} stroke="var(--rd-blue)" stroke-width="7" stroke-linecap="round" stroke-opacity="0.6"></line>
       <text x={xC1 - 12} y={Y(fc1) + 2} font-size="13" text-anchor="end" fill="var(--rd-blue)" class="halo">clamp: (1 − Φ)P</text>
     </g>
-    <text x={X(1.6) + 6} y={Y(1.6) + 4} font-size="13" fill="var(--rd-accent)">bolt</text>
-    <text x={xB - 12} y={oy - 8} font-size="13" text-anchor="end" fill="var(--rd-blue)" class="halo">clamped parts</text>
-    <text data-k="sepLab" x={xB + 4} y={oy + 20} font-size="13" text-anchor="end" fill="var(--rd-accent)" class="halo" {...attrs(S.sepLab)}>Fc = 0: open</text>
+    <text data-k="boltLab" x={X(1.6) + 6} y={Y(1.6) + 4} font-size="13" fill="var(--rd-accent)" {...attrs(S.boltLab)}>bolt</text>
+    <text data-k="partLab" x={xB - 14} y={oy - 12} font-size="13" text-anchor="end" fill="var(--rd-blue)" class="halo" {...attrs(S.partLab)}>clamped parts</text>
+    <text data-k="sepLab" x={xB + 4} y={oy + 20} font-size="13" text-anchor="end" fill="var(--rd-accent)" class="halo" {...attrs(S.sepLab)}>F<tspan dy="3" font-size="11">c</tspan><tspan dy="-3"> = 0: open</tspan></text>
     <line data-k="pSeg" {...attrs(S.pSeg)} stroke="var(--rd-ink)" stroke-width="2"></line>
     <text data-k="pLab" font-size="14" fill="var(--rd-ink)" class="halo" {...attrs(S.pLab)}>P</text>
     <circle data-k="ptB" r="5" fill="var(--rd-accent)" {...attrs(S.ptB)}></circle>

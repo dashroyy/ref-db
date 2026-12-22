@@ -22,20 +22,20 @@ const steps = [
   },
   {
     ms: LAY.ms[1],
-    html: '<b>The lay runs around the seal.</b> The O-ring fills the shallow valleys under it. Each valley goes around the seal, not across it. Thus the gas that gets into the valleys inside the O-ring must cross every ridge under it, and it has no path to the outside.',
+    html: '<b>The lay runs around the seal.</b> The O-ring fills the shallow valleys under it. Each valley goes around the seal and never crosses it. The gas inside must cross every ridge under the O-ring, so it has no path to the outside.',
   },
   {
     ms: LAY.ms[2],
-    html: `<b>A radial scratch.</b> A handling scratch ${scratch.depth} µm deep goes from the inside to the outside, across the full width of the O-ring. It is about four times deeper than the valleys of the lay, and it crosses the seal: a leak path. The radial trace is parallel to the scratch and never crosses it. The face still measures Ra ${ra} µm, and it passes.`,
+    html: `<b>A radial scratch.</b> A handling scratch ${scratch.depth} µm deep goes from the inside to the outside, under the full width of the O-ring. It is about four times deeper than the valleys of the lay: a leak path. The radial trace is parallel to it and never crosses it. The face still measures Ra ${ra} µm, and it passes.`,
   },
   {
     ms: LAY.ms[3],
-    html: `<b>Only a trace along the lay crosses it.</b> That trace shows the scratch as one deep valley: Rt ${md.scratched.Rt.toFixed(1)} µm. But Ra is only ${md.scratched.Ra.toFixed(2)} µm, far below the limit, because one scratch has little effect on an average. Specify the lay (C) and the note "no radial scratches in the seal path", and inspect the face visually.`,
+    html: `<b>Only a trace along the lay crosses it.</b> That trace shows the scratch as one deep valley: Rt ${md.scratched.Rt.toFixed(1)} µm. But Ra is only ${md.scratched.Ra.toFixed(2)} µm, because one scratch has little effect on an average. Specify the lay (C) and the note "no radial scratches in the seal path", and inspect the face visually.`,
   },
 ];
 ---
 
-<Explainer name="lay" title="Animation · why Ra does not find a radial scratch on a seal face" steps={steps}>
+<Explainer name="lay" title="Animation · why Ra misses a radial scratch on a seal face" steps={steps}>
   <svg viewBox="0 0 860 336" role="img" aria-labelledby="ly-desc">
     <desc id="ly-desc">
       A magnified square of a face-seal land, 5 millimetres across, with a circular lay of feed marks {feed} millimetres
@@ -55,11 +55,12 @@ const steps = [
     <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <!-- the square of the seal face: up is radially outward -->
-    <text x={sq.x0 + side / 2} y={sq.y0 - side - 8} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">outside</text>
+    <text x={sq.x0 + side / 2} y={sq.y0 - side - 8} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">outside</text>
     <rect x={sq.x0} y={sq.y0 - side} width={side} height={side} fill="var(--rd-steel)" fill-opacity="0.18"></rect>
     <path d={lines} stroke="var(--rd-muted)" stroke-opacity="0.5" stroke-width="0.7"></path>
     <rect x={sq.x0} y={Y(band[1])} width={side} height={(band[1] - band[0]) * sq.k} fill="var(--rd-blue)" fill-opacity="0.2" stroke="var(--rd-blue)" stroke-dasharray="5 3"></rect>
-    <text class="halo" x={sq.x0 + side - 4} y={Y(band[1]) + 13} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">O-ring contact</text>
+    <text x={sq.x0 + side + 6} y={Y((band[0] + band[1]) / 2) - 4} font-size="12" fill="var(--rd-ink)">O-ring</text>
+    <text x={sq.x0 + side + 6} y={Y((band[0] + band[1]) / 2) + 12} font-size="12" fill="var(--rd-ink)">contact</text>
     <g clip-path="url(#ly-sq)">
       <line data-k="scr" x1={X(scratch.at)} y1={sq.y0} x2={X(scratch.at)} stroke="var(--rd-ink)" stroke-width={scratch.width * sq.k} {...attrs(S.scr)}></line>
       {Array.from({ length: LAY_DOTS }, (_, i) => (
@@ -70,10 +71,16 @@ const steps = [
     <rect x={sq.x0} y={sq.y0} width={side} height="5" fill="var(--rd-hot)" fill-opacity="0.6"></rect>
     <text x={sq.x0 + side / 2} y={sq.y0 + 20} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">inside: gas under pressure</text>
     <line data-k="rTrace" x1={X(radialAt)} y1={Y(off)} x2={X(radialAt)} stroke="var(--rd-accent)" stroke-width="1.8" {...attrs(S.rTrace)}></line>
-    <text class="halo" x={X(radialAt)} y={Y(off + len) - 7} font-size="11.5" text-anchor="middle" fill="var(--rd-accent)">radial trace</text>
-    <text data-k="scrLab" class="halo" x={X(scratch.at) + 6} y={Y(off + len) - 7} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.scrLab)}>radial scratch</text>
+    <g >
+      <circle cx={X(radialAt)} cy={Y(off + len) - 9} r="8.5" fill="var(--rd-accent)"></circle>
+      <text x={X(radialAt)} y={Y(off + len) - 9 + 4.2} font-size="12" font-weight="700" text-anchor="middle" fill="var(--rd-panel)">1</text>
+    </g>
+    <text data-k="scrLab" class="halo" x={X(scratch.at) + 6} y={Y(off + len) - 7} font-size="12" fill="var(--rd-ink)" {...attrs(S.scrLab)}>scratch</text>
     <line data-k="aTrace" x1={X(off)} y1={Y(along.at)} y2={Y(along.at)} stroke="var(--rd-accent)" stroke-width="1.8" {...attrs(S.aTrace)}></line>
-    <text data-k="aName" class="halo" x={X(scratch.at) + 6} y={Y(along.at) - 7} font-size="11.5" fill="var(--rd-accent)" {...attrs(S.aName)}>along the lay</text>
+    <g data-k="aName" {...attrs(S.aName)}>
+      <circle cx={X(off) - 10} cy={Y(along.at)} r="8.5" fill="var(--rd-accent)"></circle>
+      <text x={X(off) - 10} y={Y(along.at) + 4.2} font-size="12" font-weight="700" text-anchor="middle" fill="var(--rd-panel)">2</text>
+    </g>
     <g data-k="stylus" {...attrs(S.stylus)}>
       <circle r="5.5" fill="none" stroke="var(--rd-accent)" stroke-width="1.6"></circle>
       <circle r="1.8" fill="var(--rd-accent)"></circle>
@@ -81,19 +88,27 @@ const steps = [
 
     <!-- the traces -->
     <line x1={tr.x0 - 10} y1={tr.yA - tr.kz / 2} x2={tr.x0 - 10} y2={tr.yA + tr.kz / 2} stroke="var(--rd-ink)" stroke-width="1.4"></line>
-    <text x={tr.x0 - 14} y={tr.yA + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">1 µm</text>
-    <text x={tr.x0} y={tr.yA - 32} font-size="12" fill="var(--rd-ink)">across the lay: the radial trace</text>
+    <text x={tr.x0 - 14} y={tr.yA + 4} font-size="12" text-anchor="end" fill="var(--rd-ink)">1 µm</text>
+    <g >
+      <circle cx={tr.x0 + 9} cy={tr.yA - 36} r="8.5" fill="var(--rd-accent)"></circle>
+      <text x={tr.x0 + 9} y={tr.yA - 36 + 4.2} font-size="12" font-weight="700" text-anchor="middle" fill="var(--rd-panel)">1</text>
+    </g>
+    <text x={tr.x0 + 24} y={tr.yA - 32} font-size="12" fill="var(--rd-ink)">radial trace, across the lay</text>
     <text data-k="trALab" x={tr.x1} y={tr.yA - 32} font-size="11.5" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.trALab)}>Ra {ra} µm · Rt {rt} µm</text>
     <line x1={tr.x0} y1={tr.yA} x2={tr.x1} y2={tr.yA} stroke="var(--rd-line)" stroke-dasharray="2 4"></line>
     <path data-k="trA" d={S.trA.d} fill="none" stroke="var(--rd-accent)" stroke-width="1.3" stroke-linejoin="round"></path>
     <g data-k="trBName" {...attrs(S.trBName)}>
-      <text x={tr.x0} y={tr.yB - 32} font-size="12" fill="var(--rd-ink)">along the lay, across the scratch</text>
+      <g >
+      <circle cx={tr.x0 + 9} cy={tr.yB - 36} r="8.5" fill="var(--rd-accent)"></circle>
+      <text x={tr.x0 + 9} y={tr.yB - 36 + 4.2} font-size="12" font-weight="700" text-anchor="middle" fill="var(--rd-panel)">2</text>
+    </g>
+      <text x={tr.x0 + 24} y={tr.yB - 32} font-size="12" fill="var(--rd-ink)">along the lay, across the scratch</text>
       <line x1={tr.x0} y1={tr.yB} x2={tr.x1} y2={tr.yB} stroke="var(--rd-line)" stroke-dasharray="2 4"></line>
     </g>
     <text data-k="trBLab" x={tr.x1} y={tr.yB - 32} font-size="11.5" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.trBLab)}>Ra {md.scratched.Ra.toFixed(2)} µm · Rt {md.scratched.Rt.toFixed(1)} µm</text>
     <path data-k="trB" d={S.trB.d} fill="none" stroke="var(--rd-accent)" stroke-width="1.3" stroke-linejoin="round" {...attrs(S.trB)}></path>
     {[0, 1, 2, 3, 4].map((v) => (
-      <text x={TX(v / len)} y="312" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+      <text x={TX(v / len)} y="312" font-size="12" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
     ))}
     <text x={(tr.x0 + tr.x1) / 2} y="328" font-size="12" text-anchor="middle" fill="var(--rd-ink)">distance along the trace, mm</text>
   </svg>

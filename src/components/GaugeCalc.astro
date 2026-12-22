@@ -88,7 +88,7 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
     <div>
       <dl class="readouts" data-out></dl>
       <figure class="hc-fig">
-        <svg viewBox="0 0 420 250" data-chart role="img" aria-label="Chart for the selected gauging check"></svg>
+        <svg viewBox="0 0 760 312" data-chart role="img" aria-label="Chart for the selected gauging check"></svg>
         <figcaption data-cap></figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
@@ -142,8 +142,24 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
       svg.append(e);
       return e;
     };
-    const size = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
-    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'middle', fs = 12) => el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c }, s);
+    // the chart is drawn at the width of its card, so that the text keeps its size
+    const size = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 760)));
+    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'middle', more: Record<string, string | number> = {}) =>
+      el('text', { x, y, 'text-anchor': anchor, 'font-size': 12, fill: c, class: 'halo', ...more }, s) as SVGTextElement;
+    // the first of the texts that is not wider than the room; nothing if none fits
+    const fitTxt = (room: number, x: number, y: number, list: string[], c?: string, anchor?: string, more?: Record<string, string | number>) => {
+      for (const s of list) { const t = txt(x, y, s, c, anchor, more); if (t.getComputedTextLength() <= room) return; t.remove(); }
+    };
+    const nice = (raw: number) => { const p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map((k) => k * p).find((k) => k >= raw * 0.999)!; };
+    // an axis along the bottom of the plot: grid lines, numbers and title
+    const xAxis = (x0: number, x1: number, X: (v: number) => number, top: number, base: number, title: string) => {
+      const W = size(), step = nice((x1 - x0) / (W < 480 ? 5 : 9)), d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+      for (let i = Math.ceil(x0 / step - 1e-9), _k = 0; i * step <= x1 + 1e-9 * step && _k < 100; i++, _k++) {
+        el('line', { x1: X(i * step), x2: X(i * step), y1: top, y2: base, stroke: 'var(--rd-line)' });
+        txt(X(i * step), base + 17, (i * step).toFixed(d).replace('-', '−'), 'var(--rd-muted)');
+      }
+      txt((X(x0) + X(x1)) / 2, base + 37, title);
+    };
     let mode = 'unc';
     let draw: (() => void) | null = null;
 
@@ -184,25 +200,39 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
       notes.push(['', 'ISO 14253-1: the supplier proves conformance with the limits moved in by U, and the customer proves non-conformance with the limits moved out by U. Write the decision rule in the contract or on the drawing (ISO/TR 14253-6, ASME B89.7.3.1).']);
       return () => {
         svg.replaceChildren();
-        const W = size(), H = 258, L = 16, R = 16, T = 50, B = 44;
+        const W = size(), H = 312, L = 30, R = 12, T = 62, B = 46, base = H - B;
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        const span = usl - lsl, x0 = Math.min(lsl - 0.25 * span, Number.isFinite(mean) ? mean - 4 * sd : lsl), x1 = Math.max(usl + 0.25 * span, Number.isFinite(mean) ? mean + 4 * sd : usl);
+        // the plot shows both uncertainty bands and four standard deviations of the process
+        const span = usl - lsl, m = Number.isFinite(mean), out = Math.max(0.25 * span, b.U + 0.16 * span);
+        const x0 = Math.min(lsl - out, m ? mean - 4 * sd : lsl), x1 = Math.max(usl + out, m ? mean + 4 * sd : usl);
         const X = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - R);
-        if (sd > 0 && Number.isFinite(mean)) {
-          const ys = Array.from({ length: 201 }, (_, i) => x0 + ((x1 - x0) * i) / 200), pk = 1 / (sd * Math.sqrt(2 * Math.PI)), Y = (p: number) => H - B - (p / pk) * (H - B - T - 8);
-          const p = (x: number) => Math.exp(-0.5 * ((x - mean) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI));
-          el('path', { d: `M${X(x0)},${H - B} ${ys.map((x) => `L${X(x).toFixed(1)},${Y(p(x)).toFixed(1)}`).join(' ')} L${X(x1)},${H - B} Z`, fill: 'var(--rd-blue)', 'fill-opacity': 0.18, stroke: 'var(--rd-blue)', 'stroke-width': 1.5 });
+        const short = (v: number) => String(+v.toPrecision(5)).replace('-', '−');
+        xAxis(x0, x1, X, T, base, 'size, µm from nominal');
+        for (const v of [lsl, usl]) el('rect', { x: X(v - b.U), y: T, width: X(v + b.U) - X(v - b.U), height: base - T, fill: 'var(--rd-warn)', 'fill-opacity': 0.18 });
+        if (sd > 0 && m) {
+          const top = base - T - 14, Y = (x: number) => base - Math.exp(-0.5 * ((x - mean) / sd) ** 2) * top;
+          const xs = Array.from({ length: 241 }, (_, i) => mean + (sd * 4.5 * (i - 120)) / 120).filter((x) => x >= x0 && x <= x1);
+          el('path', { d: `M${X(xs[0])},${base} ${xs.map((x) => `L${X(x).toFixed(1)},${Y(x).toFixed(1)}`).join(' ')} L${X(xs[xs.length - 1])},${base} Z`, fill: 'var(--rd-blue)', 'fill-opacity': 0.18, stroke: 'var(--rd-blue)', 'stroke-width': 2 });
+          // the name goes inside the curve, or beside the peak when the curve is narrow
+          if (X(mean + 1.2 * sd) - X(mean - 1.2 * sd) > 55) txt(X(mean), base - top * 0.3, 'process', 'var(--rd-blue)', 'middle', { 'font-weight': 600 });
+          else txt(X(mean + 0.6 * sd) + 6, base - top * 0.9, 'process', 'var(--rd-blue)', 'start', { 'font-weight': 600 });
         }
-        el('rect', { x: X(lsl), y: H - B + 4, width: X(usl) - X(lsl), height: 8, fill: 'var(--rd-ok)', 'fill-opacity': 0.5 });
-        for (const v of [lsl, usl]) {
-          el('rect', { x: X(v - b.U), y: T, width: X(v + b.U) - X(v - b.U), height: H - B - T, fill: 'var(--rd-warn)', 'fill-opacity': 0.14 });
-          el('line', { x1: X(v), x2: X(v), y1: T - 8, y2: H - B + 12, stroke: 'var(--rd-ink)', 'stroke-width': 2 });
+        el('line', { x1: L, x2: W - R, y1: base, y2: base, stroke: 'var(--rd-muted)' });
+        for (const [v, n] of [[lsl, 'LSL'], [usl, 'USL']] as const) {
+          el('line', { x1: X(v), x2: X(v), y1: 20, y2: base, stroke: 'var(--rd-ink)', 'stroke-width': 2 });
+          txt(X(v), 14, `${n} ${short(v)}`, 'var(--rd-ink)', 'middle', { 'font-weight': 600 });
         }
-        if (a.ok && rule === 'guard') for (const v of [a.lo, a.hi]) el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-accent)', 'stroke-width': 2, 'stroke-dasharray': '5 3' });
-        txt(X(lsl), T - 14, 'LSL'); txt(X(usl), T - 14, 'USL');
-        txt(W / 2, 14, rule === 'guard' ? 'dashed: acceptance limits · amber: ±U' : 'amber: ±U at each limit', 'var(--rd-muted)', 'middle', 11);
-        txt(X(lsl), H - B + 24, g3(lsl), 'var(--rd-muted)', 'middle', 11); txt(X(usl), H - B + 24, g3(usl), 'var(--rd-muted)', 'middle', 11);
-        txt(W / 2, H - 5, 'size (µm from nominal) · blue: the process', 'var(--rd-ink)', 'middle', 11);
+        txt(X(lsl - b.U) - 5, T + 14, '±U', 'var(--rd-warn)', 'end', { 'font-weight': 600 }); txt(X(usl + b.U) + 5, T + 14, '±U', 'var(--rd-warn)', 'start', { 'font-weight': 600 });
+        const mid = X((lsl + usl) / 2), room = X(usl) - X(lsl) - 10;
+        if (a.ok) {
+          // the sizes to accept: an arrow from one acceptance limit to the other
+          const [p, q] = [X(a.lo), X(a.hi)], c = 'var(--rd-ok)', y = 50;
+          el('line', { x1: p + 2, x2: q - 2, y1: y, y2: y, stroke: c, 'stroke-width': 1.6 });
+          for (const [x, d] of [[p + 2, 7], [q - 2, -7]]) el('path', { d: `M${x + d},${y - 4} L${x},${y} L${x + d},${y + 4}`, fill: 'none', stroke: c, 'stroke-width': 1.6 });
+          fitTxt(room, mid, 40, [`accept ${g3(a.lo)} to ${g3(a.hi)} µm`, `${g3(a.lo)} to ${g3(a.hi)}`, 'accept'], c, 'middle', { 'font-weight': 600 });
+          if (rule === 'guard') for (const x of [p, q]) el('line', { x1: x, x2: x, y1: y - 6, y2: base, stroke: c, 'stroke-width': 2, 'stroke-dasharray': '5 3' });
+        } else fitTxt(room, mid, 40, ['the guard bands leave no size to accept', 'no size to accept', 'none'], 'var(--rd-accent)', 'middle', { 'font-weight': 600 });
+        txt(14, (T + base) / 2, 'probability density', 'var(--rd-ink)', 'middle', { transform: `rotate(-90 14 ${(T + base) / 2})` });
       };
     }
 
@@ -227,21 +257,24 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
       notes.push(['', 'GRR of tolerance tells if the gauge can accept parts. GRR of total variation tells if it can control the process. AIAG guidance: under 10% is acceptable, 10 to 30% can be acceptable for the application, over 30% is not acceptable.']);
       return () => {
         svg.replaceChildren();
-        const W = size(), H = 250, L = 116, R = 18, T = 26, B = 34;
-        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        const W = size(), L = 122, R = 54, T = 34, RH = 36, B = 46;
         const items = [['repeatability', r.pctEV], ['reproducibility', r.pctAV], ['GRR', r.pctGRR], ['part', r.pctPV]] as [string, number][];
-        const top = 100, X = (v: number) => L + (Math.min(v, top) / top) * (W - L - R), row = (H - T - B) / items.length;
-        for (const v of [0, 10, 30, 50, 100]) {
-          el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: v === 10 || v === 30 ? 'var(--rd-warn)' : 'var(--rd-line)', 'stroke-dasharray': v === 10 || v === 30 ? '4 3' : '' });
-          txt(X(v), H - B + 14, `${v}%`, 'var(--rd-muted)', 'middle', 11);
+        const base = T + items.length * RH, X = (v: number) => L + (v / 100) * (W - L - R);
+        svg.setAttribute('viewBox', `0 0 ${W} ${base + B}`);
+        for (let v = 0; v <= 100; v += 20) {
+          el('line', { x1: X(v), x2: X(v), y1: T, y2: base, stroke: 'var(--rd-line)' });
+          txt(X(v), base + 17, String(v), 'var(--rd-muted)');
         }
         items.forEach(([n, v], i) => {
-          const y = T + i * row + row * 0.2;
-          el('rect', { x: L, y, width: Math.max(1, X(v) - L), height: row * 0.6, rx: 2, fill: n === 'part' ? 'var(--rd-blue)' : n === 'GRR' ? 'var(--rd-accent)' : 'var(--rd-steel)', 'fill-opacity': 0.8 });
-          txt(L - 6, y + row * 0.3 + 4, n, 'var(--rd-ink)', 'end', 11);
+          const y = T + i * RH, bold = n === 'GRR' ? 700 : 400;
+          el('rect', { x: L, y: y + 8, width: Math.max(1, X(Math.min(v, 100)) - L), height: RH - 16, rx: 2, fill: n === 'part' ? 'var(--rd-blue)' : n === 'GRR' ? 'var(--rd-accent)' : 'var(--rd-steel)', 'fill-opacity': 0.85 });
+          txt(L - 8, y + RH / 2 + 4, n, 'var(--rd-ink)', 'end', { 'font-weight': bold });
+          txt(W - 4, y + RH / 2 + 4, `${f(v, 1)}%`, 'var(--rd-ink)', 'end', { 'font-weight': bold });
         });
-        const title = 'share of total variation (σ ÷ TV)', half = title.length * 3.3 + 4; // centred on the bars, kept inside the chart
-        txt(Math.min(Math.max((L + W - R) / 2, half), W - half), H - 4, title, 'var(--rd-ink)', 'middle', 11);
+        // the AIAG guidance is for the gauge, so the two lines stop above the part
+        for (const v of [10, 30]) el('line', { x1: X(v), x2: X(v), y1: T - 8, y2: T + 3 * RH, stroke: 'var(--rd-warn)', 'stroke-width': 1.6, 'stroke-dasharray': '4 3' });
+        txt(X(10), T - 14, '10%', 'var(--rd-warn)'); txt(X(30) - 11, T - 14, '30% AIAG guidance', 'var(--rd-warn)', 'start');
+        fitTxt(W - 8, W < 480 ? W / 2 : (L + W - R) / 2, base + 37, ['share of the total variation (σ ÷ TV), %', 'share of the variation (σ ÷ TV), %', 'σ ÷ TV, %']);
       };
     }
 
@@ -268,30 +301,40 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
       notes.push(['', `Taylor's principle: the GO ${kind} has the full form and length of the mating part. The NOGO gauge checks one size at a time, in more than one direction.`]);
       return () => {
         svg.replaceChildren();
-        const W = size(), H = 250, L = 70, R = 16, T = 30, B = 40;
-        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        const pad = 0.12 * g.tol, x0 = lsl - pad, x1 = usl + pad, X = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - R);
-        const bar = (y: number, a: number, b: number, c: string, label: string, op = 0.8) => {
-          el('rect', { x: X(a), y, width: Math.max(2, X(b) - X(a)), height: 26, rx: 2, fill: c, 'fill-opacity': op });
-          txt(L - 6, y + 17, label, 'var(--rd-ink)', 'end');
+        const W = size(), L = 78, R = 14, T = 30, RH = 42, BH = 26, B = 46, base = T + 4 * RH;
+        svg.setAttribute('viewBox', `0 0 ${W} ${base + B}`);
+        const pad = 0.14 * g.tol, x0 = lsl - pad, x1 = usl + pad, X = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - R);
+        xAxis(x0, x1, X, T, base, 'size, mm');
+        for (const [v, n] of [[lsl, 'LSL'], [usl, 'USL']] as const) {
+          el('line', { x1: X(v), x2: X(v), y1: 20, y2: base, stroke: 'var(--rd-ink)', 'stroke-width': 1.4, 'stroke-opacity': 0.7 });
+          txt(Math.min(X(v), W - 43), 14, `${n} ${f(v, 3)}`, 'var(--rd-ink)', 'middle', { 'font-weight': 600 });
+        }
+        const um = (v: number) => `${f(v * 1000, 1)} µm`;
+        // a bar with its name at the left; the note goes inside a wide bar, and on the free side of a narrow one
+        const bar = (k: number, a: number, b: number, c: string, label: string, notes: string[], op: number, side: 0 | 1 | -1) => {
+          const y = T + k * RH + (RH - BH) / 2, w = Math.max(2, X(b) - X(a)), ty = y + BH / 2 + 4;
+          el('rect', { x: X(a), y, width: w, height: BH, rx: 2, fill: c, 'fill-opacity': op });
+          txt(L - 8, ty, label, 'var(--rd-ink)', 'end');
+          if (!side) fitTxt(w - 12, X((a + b) / 2), ty, notes, 'var(--rd-ink)', 'middle', { class: '' });
+          else { const x = side > 0 ? X(b) + 8 : X(a) - 8; fitTxt(side > 0 ? X(usl) - x - 6 : x - X(lsl) - 6, x, ty, notes, c, side > 0 ? 'start' : 'end'); }
         };
-        bar(T, lsl, usl, 'var(--rd-steel)', 'work', 0.45);
-        bar(T + 44, g.go.lo, g.go.hi, 'var(--rd-blue)', 'GO');
+        bar(0, lsl, usl, 'var(--rd-steel)', 'work', [`${um(g.tol)} tolerance`, um(g.tol)], 0.4, 0);
         const [wa, wb] = hole ? [g.go.wornAt, g.go.lo] : [g.go.hi, g.go.wornAt]; // the wear allowance, from new to scrap
-        if (wb > wa) el('rect', { x: X(wa), y: T + 44, width: X(wb) - X(wa), height: 26, fill: 'none', stroke: 'var(--rd-blue)', 'stroke-dasharray': '4 3' });
-        bar(T + 88, g.nogo.lo, g.nogo.hi, 'var(--rd-accent)', 'NOGO');
-        if (g.sure.hi > g.sure.lo) bar(T + 132, g.sure.lo, g.sure.hi, 'var(--rd-ok)', 'accepted', 0.6);
-        for (const v of [lsl, usl]) { el('line', { x1: X(v), x2: X(v), y1: T - 6, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-opacity': 0.6 }); txt(X(v), H - B + 14, f(v, 3), 'var(--rd-muted)', 'middle', 11); }
-        txt(W / 2, 16, 'dashed: GO wear allowance', 'var(--rd-muted)', 'middle', 11);
-        txt((L + W - R) / 2, H - 4, 'size (mm)', 'var(--rd-ink)', 'middle', 11);
+        const go = hole ? 1 : -1, wear = wb > wa ? [`${um(g.T)} new + ${um(g.W)} for wear`, `${um(g.T)} + ${um(g.W)}`] : [`${um(g.T)} tolerance`];
+        // from the outer side of the wear allowance the note would leave the plot: it goes on the side of the middle
+        bar(1, g.go.lo, g.go.hi, 'var(--rd-blue)', 'GO', [...wear, um(g.T)], 0.85, go);
+        if (wb > wa) el('rect', { x: X(wa), y: T + RH + (RH - BH) / 2, width: X(wb) - X(wa), height: BH, fill: 'var(--rd-blue)', 'fill-opacity': 0.15, stroke: 'var(--rd-blue)', 'stroke-width': 1.4, 'stroke-dasharray': '3 2' });
+        bar(2, g.nogo.lo, g.nogo.hi, 'var(--rd-accent)', 'NOGO', [`${um(g.T)} tolerance`, um(g.T)], 0.85, hole ? -1 : 1);
+        if (g.sure.hi > g.sure.lo) bar(3, g.sure.lo, g.sure.hi, 'var(--rd-ok)', 'accepted', [`${um(g.sure.hi - g.sure.lo)}, ${f(g.usablePct, 0)}% of the work tolerance`, `${um(g.sure.hi - g.sure.lo)}, ${f(g.usablePct, 0)}%`, `${f(g.usablePct, 0)}%`], 0.4, 0);
+        else { txt(L - 8, T + 3.5 * RH + 4, 'accepted', 'var(--rd-ink)', 'end'); txt(X((lsl + usl) / 2), T + 3.5 * RH + 4, 'no size', 'var(--rd-accent)'); }
       };
     }
 
     const RUN: Record<string, typeof runUnc> = { unc: runUnc, grr: runGrr, gauge: runGauge };
     const CAPS: Record<string, string> = {
-      unc: 'The process (blue) against the tolerance, the uncertainty band ±U at each limit (amber) and, for the guarded rule, the acceptance limits (dashed).',
-      grr: 'Each source as a share of the total variation. The dashed lines are the 10% and 30% guidance values of AIAG.',
-      gauge: 'The work tolerance, the GO gauge with its wear allowance, the NOGO gauge, and the band of sizes that every gauge in tolerance accepts.',
+      unc: 'The spread of the process against the tolerance, from LSL to USL. The shaded band at each limit is the uncertainty ±U. With the guarded rule, the acceptance limits (dashed) move in by U.',
+      grr: 'Each source as a share of the total variation. The shares combine as squares, so they do not add to 100%. The dashed lines are the 10% and 30% guidance values of AIAG for the gauge.',
+      gauge: 'The work tolerance, the GO gauge with its wear allowance (dashed outline), the NOGO gauge, and the band of sizes that every gauge in tolerance accepts.',
     };
 
     function run() {

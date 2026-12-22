@@ -80,22 +80,22 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
   .ds-id { border: 1px solid var(--rd-line); border-left: 4px solid var(--rd-accent); border-radius: 6px; padding: 0.7rem 0.85rem; background: var(--rd-panel2); display: grid; gap: 0.35rem; }
   .ds-id > * { margin: 0 !important; }
   .ds-id h4 { font-size: 1.15rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; }
-  .ds-id h4 span { font: 600 0.66rem var(--sl-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); border: 1px solid var(--rd-line); border-radius: 4px; padding: 0.05rem 0.4rem; }
+  .ds-id h4 span { font: 600 0.80rem var(--sl-font); color: var(--rd-muted); border: 1px solid var(--rd-line); border-radius: 4px; padding: 0.05rem 0.4rem; }
   .ds-id p { font-size: 0.82rem; color: var(--rd-muted); }
   .ds-id .vs { color: var(--rd-blue); }
   .ds-links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   .ds-links > * { margin: 0 !important; }
-  .ds-links a { font: 600 0.7rem var(--sl-font-mono); letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; color: var(--rd-ink); border: 1px solid var(--rd-line); border-radius: 5px; padding: 0.35rem 0.65rem; background: var(--rd-panel); }
+  .ds-links a { font: 600 0.84rem var(--sl-font); text-decoration: none; color: var(--rd-ink); border: 1px solid var(--rd-line); border-radius: 5px; padding: 0.35rem 0.65rem; background: var(--rd-panel); }
   .ds-links a:hover { border-color: var(--rd-accent); }
   .ds-sec { margin: 0 0 0.8rem !important; }
-  .ds-sec h5 { margin: 0 0 0.3rem !important; font: 600 0.7rem var(--sl-font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--rd-ink); }
+  .ds-sec h5 { margin: 0 0 0.3rem !important; font: 600 0.84rem var(--sl-font); color: var(--rd-ink); }
   .ds-tw { overflow-x: auto; }
   .ds-tw table { width: 100%; display: table; margin: 0 !important; }
   .ds-tw td, .ds-tw th { padding: 0.32rem 0.5rem; border-bottom: 1px solid var(--rd-line); text-align: right; white-space: nowrap; }
   .ds-tw td:first-child, .ds-tw th:first-child { text-align: left; white-space: normal; }
   .ds-tw td.u { color: var(--rd-muted); text-align: left; font-size: 0.72rem; }
   .ds-tw td.b { color: var(--rd-blue); }
-  .ds-tw .tag { font: 600 0.58rem var(--sl-font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rd-warn); border: 1px solid color-mix(in srgb, var(--rd-warn) 60%, transparent); border-radius: 3px; padding: 0 0.25rem; margin-left: 0.3rem; vertical-align: 0.1em; }
+  .ds-tw .tag { font: 600 0.78rem var(--sl-font); color: var(--rd-warn); border: 1px solid color-mix(in srgb, var(--rd-warn) 60%, transparent); border-radius: 3px; padding: 0 0.25rem; margin-left: 0.3rem; vertical-align: 0.1em; }
   .ds-tw td.hi { color: var(--rd-ok); } .ds-tw td.lo { color: var(--rd-accent); }
 </style>
 
@@ -224,7 +224,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
 
       // profile chart: where the material sits among the library materials that have each property
       svg.replaceChildren();
-      const W = Math.round(Math.min(620, Math.max(280, svg.clientWidth || 520))), narrow = W < 420, L = narrow ? 8 : Math.min(150, W * 0.34), R = 16, T0 = narrow ? 40 : 30, rowH = narrow ? 34 : 26, items = PROFILE.filter(([k, , s]) => val(a, k, s) !== undefined || (b && val(b, k, s) !== undefined));
+      const W = Math.round(Math.min(900, Math.max(280, svg.clientWidth || 520))), narrow = W < 420, L = narrow ? 8 : Math.min(150, W * 0.34), R = 16, T0 = narrow ? 40 : 30, rowH = narrow ? 34 : 26, items = PROFILE.filter(([k, , s]) => val(a, k, s) !== undefined || (b && val(b, k, s) !== undefined));
       const H = T0 + items.length * rowH + 48;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (u: number) => L + u * (W - L - R);
@@ -241,7 +241,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
       el('circle', { cx: 12, cy: 12, r: 5, fill: 'var(--rd-accent)' }); el('text', { x: 22, y: 16, 'font-size': 11, fill: 'var(--rd-ink)' }, a.name.length > 28 ? `${a.name.slice(0, 27)}…` : a.name);
       if (b) { const x0 = Math.min(W / 2, 22 + Math.min(28, a.name.length) * 6.6 + 18); el('circle', { cx: x0, cy: 12, r: 5, fill: 'var(--rd-blue)' }); el('text', { x: x0 + 10, y: 16, 'font-size': 11, fill: 'var(--rd-ink)' }, b.name.length > 28 ? `${b.name.slice(0, 27)}…` : b.name); }
       el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, narrow ? 'rank among the library materials' : 'rank among the library materials that have the property');
-      root.querySelector('[data-cap]')!.textContent = `Where ${a.name}${b ? ` and ${b.name}` : ''} sit among the ${all.length} library materials, property by property. Further right is a higher value: for price, that is more expensive.`;
+      root.querySelector('[data-cap]')!.textContent = `Where ${a.name}${b ? ` and ${b.name}` : ''} ${b ? 'sit' : 'sits'} among the ${all.length} library materials, property by property. Further right is a higher value: for price, that is more expensive.`;
       try { const u = new URL(location.href); u.searchParams.set('m', aKey); history.replaceState(null, '', u); } catch { /* opaque origin */ }
     }
 

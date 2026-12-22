@@ -126,9 +126,9 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
       svg.append(e);
       return e;
     };
-    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', fs = 10) =>
+    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', fs = 11.5) =>
       el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c, stroke: 'var(--rd-panel)', 'stroke-width': 3, 'paint-order': 'stroke' }, s);
-    const width = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+    const width = () => Math.round(Math.min(900, Math.max(300, svg.clientWidth || 420)));
     const frame = (H: number) => { svg.replaceChildren(); const W = width(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return W; };
     let mode = 'cert';
     let draw: (() => void) | null = null;
@@ -147,24 +147,33 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
       notes.push([vc === 'ok' ? '' : vc, vn]);
       if (r.need) notes.push(['warn', 'The required certificate type is a requirement of your purchase order or programme. Enter it, or press “Load worked example”.']);
       notes.push(['', 'A certificate is evidence only for the material that carries its heat or lot number. Keep the marking on every piece when stock is cut.']);
-      const bars: [string, number, number][] = [['UTS', i.uts, i.minUts], ['Yield', i.ys, i.minYs], ['Elong.', i.el, i.minEl]];
+      const bars: [string, number, number, string][] = [['UTS', i.uts, i.minUts, 'MPa'], ['Yield strength', i.ys, i.minYs, 'MPa'], ['Elongation', i.el, i.minEl, '%']];
       const hard = i.steel && Number.isFinite(i.hrc) && Number.isFinite(i.minUts) && i.minUts > 0 ? utsFromHrc(i.hrc) : NaN;
       return () => {
-        const H = 200, W = frame(H), L = 56, R = 16, T = 18, B = 33;
         const list = bars.filter(([, v, m]) => Number.isFinite(v) && m > 0);
-        if (Number.isFinite(hard)) list.push(['HRC → UTS', hard, i.minUts]);
-        const xMax = Math.max(1.3, ...list.map(([, v, m]) => (v / m) * 1.08));
-        const X = (q: number) => L + ((q - 0.6) / (xMax - 0.6)) * (W - L - R);
-        for (const q of [0.6, 0.8, 1, 1.2, 1.4, 1.6].filter((q) => q <= xMax)) { el('line', { x1: X(q), x2: X(q), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(q), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, `${Math.round(q * 100)}%`); }
-        const rowH = (H - T - B) / Math.max(1, list.length);
-        list.forEach(([n, v, m], k) => {
-          const q = v / m, y = T + k * rowH + rowH * 0.25, hgt = Math.min(18, rowH * 0.5), est = n.startsWith('HRC');
-          el('rect', { x: X(0.6), y, width: Math.max(0, X(Math.max(0.6, q)) - X(0.6)), height: hgt, fill: q >= 1 ? 'var(--rd-ok)' : 'var(--rd-accent)', 'fill-opacity': est ? 0.35 : 0.75 });
-          el('text', { x: L - 5, y: y + hgt - 4, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-ink)' }, n);
+        if (Number.isFinite(hard)) list.push(['UTS from hardness', hard, i.minUts, 'MPa']);
+        const T = 30, B = 44, rowH = 48, H = T + B + rowH * Math.max(1, list.length), W = frame(H), L = 12, R = 12;
+        // the bar starts at the minimum, so its length is the margin; the scale keeps room for the percent beside it
+        const qs = list.map(([, v, m]) => v / m), lo = Math.min(0.95, ...qs), hi = Math.max(1.05, ...qs), pad = (54 * (hi - lo)) / (W - L - R - 108);
+        const x0 = lo - pad, x1 = hi + pad, X = (q: number) => L + ((q - x0) / (x1 - x0)) * (W - L - R);
+        const st = [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5].find((t) => (x1 - x0) / t <= 7) ?? 10;
+        for (let k = Math.ceil((x0 - 1) / st), _k = 0; 1 + k * st <= x1 && _k < 50; k++, _k++) {
+          const q = 1 + k * st;
+          list.forEach((_, i2) => el('line', { x1: X(q), x2: X(q), y1: T + i2 * rowH + 24, y2: T + i2 * rowH + 41, stroke: 'var(--rd-line)' })); // clear of the text rows
+          if (X(q) > 16 && X(q) < W - 16) el('text', { x: X(q), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `${Math.round(q * 100)}`);
+        }
+        el('line', { x1: X(1), x2: X(1), y1: T - 4, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-width': 2 });
+        list.forEach(([n, v, m, unit], k) => {
+          const q = v / m, y = T + k * rowH + 24, hgt = 17, est = n.includes('hardness'), c = q >= 1 ? 'var(--rd-ok)' : 'var(--rd-accent)';
+          const a = Math.min(X(1), X(q)), w = Math.max(1.5, Math.abs(X(q) - X(1)));
+          el('rect', { x: a, y, width: w, height: hgt, fill: c, 'fill-opacity': est ? 0.2 : 0.8, ...(est ? { stroke: c, 'stroke-width': 1.4, 'stroke-dasharray': '4 3' } : {}) });
+          txt(L, y - 7, n, 'var(--rd-ink)', 'start', 12);
+          txt(W - R, y - 7, `${est ? '≈ ' : ''}${f(v, unit === '%' ? 1 : 0)} against ${f(m, unit === '%' ? 1 : 0)} ${unit}`, 'var(--rd-muted)', 'end', 11.5);
+          const t = txt(q >= 1 ? X(q) + 6 : X(q) - 6, y + 13, `${q >= 1 ? '+' : '−'}${f(Math.abs(q - 1) * 100, 1)}%`, c, q >= 1 ? 'start' : 'end', 12);
+          t.setAttribute('font-weight', '600');
         });
-        el('line', { x1: X(1), x2: X(1), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-width': 1.6, 'stroke-dasharray': '5 3' });
-        txt(X(1) + 4, T - 4, 'minimum', 'var(--rd-ink)');
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'result ÷ minimum');
+        txt(X(1), T - 12, 'minimum', 'var(--rd-ink)', 'middle', 12);
+        el('text', { x: W / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'result, % of the minimum');
       };
     }
 
@@ -185,11 +194,11 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
       if (!inRange) notes.push(['warn', `${f(hrc, 1)} HRC is outside the range of this conversion (${HRC_RANGE[0]}–${HRC_RANGE[1]} HRC).`]);
       notes.push(['', 'Hardness is a check, not a replacement for a tensile test. It is a good test of each part after heat treatment, where a tensile test cannot be done.']);
       return () => {
-        const H = 250, W = frame(H), L = 48, R = 14, T = 14, B = 32;
+        const H = 270, W = frame(H), L = 44, R = 14, T = 30, B = 38;
         const x0 = 20, x1 = 60, y0 = 600, y1 = 2600;
         const X = (h: number) => L + ((h - x0) / (x1 - x0)) * (W - L - R), Y = (s: number) => H - B - ((s - y0) / (y1 - y0)) * (H - T - B);
-        for (let h = 20; h <= 60; h += 10) { el('line', { x1: X(h), x2: X(h), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(h), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(h)); }
-        for (let s2 = 1000; s2 <= 2500; s2 += 500) { el('line', { x1: L, x2: W - R, y1: Y(s2), y2: Y(s2), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(s2) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(s2)); }
+        for (let h = 20; h <= 60; h += 10) { el('line', { x1: X(h), x2: X(h), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(h), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(h)); }
+        for (let s2 = 1000; s2 <= 2500; s2 += 500) { el('line', { x1: L, x2: W - R, y1: Y(s2), y2: Y(s2), stroke: 'var(--rd-line)' }); el('text', { x: L - 4, y: Y(s2) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(s2)); }
         const hs = Array.from({ length: 77 }, (_, k) => 20 + k * 0.5).filter((h) => h <= HRC_RANGE[1]);
         el('polygon', { points: [...hs.map((h) => `${X(h).toFixed(1)},${Y(utsFromHrc(h) * 1.1).toFixed(1)}`), ...hs.slice().reverse().map((h) => `${X(h).toFixed(1)},${Y(utsFromHrc(h) * 0.9).toFixed(1)}`)].join(' '), fill: 'var(--rd-blue)', 'fill-opacity': 0.12 });
         el('polyline', { points: hs.map((h) => `${X(h).toFixed(1)},${Y(utsFromHrc(h)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.2 });
@@ -198,11 +207,11 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
         if (u > 0) {
           const ok = Math.abs((u - implied) / u) <= 0.1;
           el('circle', { cx: X(hx), cy: Y(Math.min(y1, Math.max(y0, u))), r: 5.5, fill: 'var(--rd-panel)', stroke: ok ? 'var(--rd-ok)' : 'var(--rd-accent)', 'stroke-width': 2.5 });
-          txt(X(hx) + (X(hx) > W - 110 ? -8 : 8), Y(Math.min(y1, Math.max(y0, u))) + 4, 'certificate', ok ? 'var(--rd-ok)' : 'var(--rd-accent)', X(hx) > W - 110 ? 'end' : 'start');
+          { const over = u >= implied; txt(X(hx) + (over ? -9 : 9), Y(Math.min(y1, Math.max(y0, u))) + (over ? -6 : 14), `certificate, ${f(u)}`, ok ? 'var(--rd-ok)' : 'var(--rd-accent)', over ? 'end' : 'start'); }
         }
-        txt(L + 6, T + 10, 'UTS ≈ 3.3 HV, ±10% band', 'var(--rd-blue)');
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'hardness, HRC');
-        el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'UTS, MPa');
+        txt(L + 6, T + 32, 'UTS ≈ 3.3 HV, ±10% band', 'var(--rd-blue)');
+        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'hardness, HRC');
+        el('text', { x: 4, y: 15, 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'UTS, MPa');
       };
     }
 
@@ -233,28 +242,29 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
       notes.push(['', 'A sample that finds no defect does not show that the lot has none. It shows only that the lot is unlikely to have more than the LTPD.']);
       if (c > 0) notes.push(['', 'For critical characteristics, use plans that accept only with zero defective (c = 0). A defect found in the sample rejects the lot, or starts 100% inspection.']);
       return () => {
-        const H = 250, W = frame(H), L = 42, R = 14, T = 14, B = 32;
+        const H = 270, W = frame(H), L = 42, R = 14, T = 30, B = 38;
         const pMax = Math.min(1, Math.max(ltpd * 1.6, p * 1.3, 0.02));
         const X = (q: number) => L + (q / pMax) * (W - L - R), Y = (a: number) => H - B - a * (H - T - B);
         const st = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2].find((s) => pMax / s <= 6)!;
-        for (let q = 0, _k = 0; (q <= pMax + 1e-9) && _k < 2000; q += st, _k++) { el('line', { x1: X(q), x2: X(q), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); if (q > 0) el('text', { x: X(q), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, `${+(q * 100).toFixed(1)}%`); }
-        for (const a of [0, 0.1, 0.5, 0.95, 1]) { el('line', { x1: L, x2: W - R, y1: Y(a), y2: Y(a), stroke: 'var(--rd-line)', 'stroke-dasharray': a === 0.1 || a === 0.95 ? '4 3' : '' }); if (a < 1) el('text', { x: L - 4, y: Y(a) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${Math.round(a * 100)}%`); }
+        for (let q = 0, _k = 0; (q <= pMax + 1e-9) && _k < 2000; q += st, _k++) { el('line', { x1: X(q), x2: X(q), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); if (q > 0) el('text', { x: X(q), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `${+(q * 100).toFixed(1)}%`); }
+        for (const a of [0, 0.1, 0.5, 0.95, 1]) { el('line', { x1: L, x2: W - R, y1: Y(a), y2: Y(a), stroke: 'var(--rd-line)', 'stroke-dasharray': a === 0.1 || a === 0.95 ? '4 3' : '' }); if (a < 1) el('text', { x: L - 4, y: Y(a) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `${Math.round(a * 100)}%`); }
         const qs = Array.from({ length: 120 }, (_, k) => (pMax * k) / 119);
         el('polyline', { points: qs.map((q) => `${X(q).toFixed(1)},${Y(oc(q)).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.4 });
         el('circle', { cx: X(aql), cy: Y(0.95), r: 4, fill: 'var(--rd-ok)' });
         el('circle', { cx: X(ltpd), cy: Y(0.1), r: 4, fill: 'var(--rd-accent)' });
-        txt(X(aql) + 6, Y(0.95) + 14, 'AQL', 'var(--rd-ok)');
-        txt(X(ltpd) + 6, Y(0.1) - 6, 'LTPD', 'var(--rd-accent)');
-        if (p <= pMax) { el('line', { x1: X(p), x2: X(p), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-dasharray': '3 3' }); el('circle', { cx: X(p), cy: Y(pa), r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2 }); }
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'defect rate in the lot');
+                txt(X(ltpd) + 6, Y(0.1) - 6, `LTPD ${pct(ltpd, 1)}`, 'var(--rd-accent)', X(ltpd) > W - 90 ? 'end' : 'start');
+        if (p <= pMax) { el('line', { x1: X(p), x2: X(p), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-dasharray': '3 3' }); el('circle', { cx: X(p), cy: Y(pa), r: 5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2 }); txt(X(p) + 10, Math.min(Y(0.14), Math.max(Y(pa) + 4, Y(0.95) + 20)), `your lot ${pct(pa, 0)}`); }
+        txt(Math.max(X(aql), p <= pMax && p > aql ? X(p) : 0) + 10, Y(0.95) + 4, `AQL ${pct(aql, 1)}`, 'var(--rd-ok)');
+        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'defect rate in the lot');
+        el('text', { x: 4, y: 15, 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'chance to accept the lot');
       };
     }
 
     const RUN: Record<string, typeof runCert> = { cert: runCert, hard: runHard, samp: runSamp };
     const CAPS: Record<string, string> = {
-      cert: 'Each result as a fraction of its minimum. Pale bar: the strength implied by the hardness, for steels.',
+      cert: 'Each bar starts at the minimum of the specification, so its length is the margin. The dashed bar is an estimate: the strength that the hardness implies, for steels.',
       hard: 'Approximate tensile strength of steel against Rockwell C hardness, with a ±10% band. The circle is the certificate.',
-      samp: 'Operating characteristic: the chance that the plan accepts a lot, against the defect rate in the lot. Circle: your lot.',
+      samp: 'Operating characteristic: the chance that the plan accepts a lot, against the defect rate in the lot.',
     };
     function run() {
       const rows: Row[] = [], notes: [string, string][] = [];

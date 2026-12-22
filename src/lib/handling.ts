@@ -30,7 +30,7 @@ export const bestOverhang = (L: number) => ((Math.SQRT2 - 1) * L) / 2;
 
 /**
  * Zick's coefficients for a saddle of contact angle theta (radians), for a shell with no ring at the saddle and the
- * saddle at least R/2 from the end. K1: the effective part of the section over the saddle (the arc ±Δ from the top,
+ * saddle at least R/2 from the end. K1: the effective part of the section over the saddle (the arc ±Δ from the bottom,
  * Δ = π/6 + 5θ/12), as a fraction of the full section modulus. K2: the tangential shear, concentrated near the horns
  * (α = 0.95(π − θ/2)). K6: the circumferential bending at the horn of the saddle (β = π − θ/2).
  */

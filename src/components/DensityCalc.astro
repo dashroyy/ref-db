@@ -103,7 +103,7 @@ const D6AC = idx('D6AC (AMS 6431)'), TI = idx('Ti-6Al-4V (Gr 5)'), PEEK = PLASTI
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
     const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
     let mode = 'reg', picked = ROWS.findIndex((r) => r.name === 'D6AC (AMS 6431)'), copyText = '';
-    const width = () => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
     const fig = (show: boolean) => { $('[data-figwrap]').hidden = !show; };
 
     function runReg() {
@@ -148,18 +148,28 @@ const D6AC = idx('D6AC (AMS 6431)'), TI = idx('Ti-6Al-4V (Gr 5)'), PEEK = PLASTI
         <div class="readout primary"><dt>Filled density</dt><dd>${r.rho.toFixed(3)} g/cm³ <small>${esc(base.name.split(' (')[0])} + ${Math.round(w * 100)}% ${esc(fl.name.toLowerCase())} by weight, void-free</small></dd></div>
         <div class="readout"><dt>Filler by volume</dt><dd>${(r.vf * 100).toFixed(1)}% <small>a dense filler takes little volume for its weight</small></dd></div>
         <div class="readout warn"><dt>A linear blend would say</dt><dd>${r.linear.toFixed(3)} g/cm³ <small>${((r.linear / r.rho - 1) * 100).toFixed(1)}% too heavy: blend the specific volumes, not the densities</small></dd></div>`;
-      const W = width(), H = 200, L = 46, R = 12, T = 12, B = 30, wmax = 0.6;
+      const W = width(), H = 260, L = 50, R = 14, T = 32, B = 44, wmax = 0.6;
       const pts = Array.from({ length: 61 }, (_, k) => k / 100), ys = pts.map((x) => filled(base.rho, fl.rho, x));
-      const ymin = Math.min(base.rho, fl.rho) * 0.97, ymax = Math.max(...ys.map((y) => y.linear)) * 1.02;
+      // the axis runs between round values, at 4 to 8 steps
+      const all = ys.flatMap((y) => [y.linear, y.rho]), v0 = Math.min(...all), v1 = Math.max(...all);
+      const step = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2].find((q) => (v1 - v0) / q <= 7) ?? 5, dp = step < 0.01 ? 3 : 2;
+      const ymin = Math.floor(v0 / step) * step, ymax = Math.ceil(v1 / step) * step || 1;
       const X = (x: number) => L + (x / wmax) * (W - L - R), Y = (y: number) => T + ((ymax - y) / (ymax - ymin)) * (H - T - B);
       const p: string[] = [];
-      for (let k = 0; k <= 6; k++) p.push(`<text x="${X(k / 10)}" y="${H - 12}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${k * 10}%</text>`);
-      for (let k = 0; k <= 4; k++) { const v = ymin + ((ymax - ymin) * k) / 4; p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v.toFixed(2)}</text>`); }
+      for (let k = 0; k <= 6; k++) p.push(`<text x="${X(k / 10)}" y="${H - B + 17}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${k * 10}%</text>`);
+      for (let k = 0; ymin + k * step <= ymax + 1e-9 && k < 50; k++) { const v = ymin + k * step; p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="var(--rd-muted)">${v.toFixed(dp)}</text>`); }
+      p.push(`<text x="4" y="16" font-size="12" fill="var(--rd-ink)">density, g/cm³</text><text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">filler, % by weight</text>`);
       p.push(`<polyline fill="none" stroke="var(--rd-muted)" stroke-width="1.5" stroke-dasharray="5 4" points="${pts.map((x, k) => `${X(x).toFixed(1)},${Y(ys[k].linear).toFixed(1)}`).join(' ')}"/>`);
       p.push(`<polyline fill="none" stroke="var(--rd-accent)" stroke-width="2.4" points="${pts.map((x, k) => `${X(x).toFixed(1)},${Y(ys[k].rho).toFixed(1)}`).join(' ')}"/>`);
-      p.push(`<circle cx="${X(w)}" cy="${Y(r.rho)}" r="5" fill="var(--rd-accent)"/><text x="${Math.min(X(w) + 8, W - R - 40)}" y="${Y(r.rho) + 16}" font-size="11" fill="var(--rd-ink)">${r.rho.toFixed(3)}</text><text x="${W - R}" y="${T + 10}" text-anchor="end" font-size="10" fill="var(--rd-muted)">dashed: linear blend (wrong)</text>`);
+      // the names of the two lines, along the lines, away from the point; on a very small gap they still have their own side
+      const tilt = (y: (k: number) => number) => (Math.atan2(y(50) - y(40), X(0.5) - X(0.4)) * 180) / Math.PI, heavy = r.linear >= r.rho;
+      const wide = W >= 520, at = w > 0.36 ? 0.19 : 0.45, ka = Math.round(at * 100);
+      const along = (get: (k: number) => number, up: boolean, s: string, c: string) => { const x = X(at), y = Y(get(ka)); p.push(`<text class="halo" x="${x.toFixed(1)}" y="${(y + (up ? -9 : 19)).toFixed(1)}" text-anchor="middle" font-size="12" fill="${c}" transform="rotate(${tilt((k) => Y(get(k))).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})">${s}</text>`); };
+      along((k) => ys[k].linear, heavy, wide ? 'linear blend: too heavy' : 'linear blend', 'var(--rd-muted)');
+      along((k) => ys[k].rho, !heavy, wide ? 'correct: blend the specific volumes' : 'correct', 'var(--rd-accent)');
+      p.push(`<circle cx="${X(w)}" cy="${Y(r.rho)}" r="5" fill="var(--rd-accent)"/><text class="halo" x="${X(w) + (w > 0.55 ? 2 : 9)}" y="${Y(r.rho) + (w > 0.55 || Y(r.rho) + 19 > H - B - 2 ? -10 : 19)}" text-anchor="${w > 0.55 ? 'end' : 'start'}" font-size="13" font-weight="600" fill="var(--rd-ink)">${r.rho.toFixed(3)}</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = p.join('');
-      $('[data-cap]').textContent = 'Density against filler content by weight, g/cm³.';
+      $('[data-cap]').textContent = 'Density of the filled plastic against the filler content by weight, for the base and the filler above. The point is your grade.';
       $('[data-table]').innerHTML = '';
       $('[data-notes]').innerHTML = '<li>Filled grades are sold by weight percent. The same 30% gives a denser part with glass than with carbon fibre: glass is denser, so it takes less volume but adds more mass.</li><li>This is the void-free value. Real mouldings have some porosity and additives: use the datasheet density when there is one.</li>';
       copyText = `${base.name} + ${Math.round(w * 100)}% ${fl.name}: ${r.rho.toFixed(3)} g/cm3`;

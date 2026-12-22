@@ -1,56 +1,133 @@
 ---
-// Measured or tuned: the page's eight proof-test gauges as test/model − 1. Left, the two gauges at one station are fixed
-// by the wall thickness measured there; right, a modulus tuned to fix them throws six others out. Values from
-// src/lib/correlation.ts with the worked example's readings.
+// Measured or tuned: the page's eight proof-test gauges as test/model − 1, and where they are on the case. Left, the two
+// gauges at one station are fixed by the wall thickness measured there; right, a modulus tuned to fix them throws six
+// others out. Values from src/lib/correlation.ts with the worked example's readings. The page gives the place of G5 and
+// G6 (250 mm from the forward dome) and of G7 and G8 (the aft dome). The places of G1 to G4 are schematic.
+import DrawDefs from './DrawDefs.astro';
 import { gaugeStats } from '../lib/correlation';
 
 const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', cold = 'var(--rd-blue)', ok = 'var(--rd-ok)';
-const X0 = 26, X1 = 190, TOP = 30, BOT = 108, BAND = 0.05;
+const BAND = 0.05;
 const E = 205000, nu = 0.29, sh = (11 * 150.69) / 1.377, sa = sh / 2;
 const eh = ((sh - nu * sa) / E) * 1e6, ea = ((sa - nu * sh) / E) * 1e6, ed = ((sh * (1 - nu)) / E) * 1e6;
 const rows = [[4990, eh], [1245, ea], [4950, eh], [1260, ea], [4680, eh], [1150, ea], [4230, ed], [4120, ed]].map(([t, m], i) => ({ name: `G${i + 1}`, test: t, model: m }));
 const k = 1.377 / 1.47;
-const before = gaugeStats(rows).each, measured = gaugeStats(rows.map((g, i) => (i === 4 || i === 5 ? { ...g, model: g.model * k } : g))).each;
-const tuned = gaugeStats(rows.map((g) => ({ ...g, model: g.model * k }))).each;
-const X = (i: number) => X0 + 8 + (i / 7) * (X1 - X0 - 16), Y = (d: number) => TOP + ((0.1 - d) / 0.2) * (BOT - TOP);
+const before = gaugeStats(rows).each, measured = gaugeStats(rows.map((g, i) => (i === 4 || i === 5 ? { ...g, model: g.model * k } : g)), BAND);
+const tuned = gaugeStats(rows.map((g) => ({ ...g, model: g.model * k })), BAND);
+
+// the case, side view
+const s = 0.38, xF = 92, xA = xF + 1000 * s, CY = 88, R = 150 * s;
+const stations = [
+  { x: xF + 250 * s, y: CY, g: 'G5, G6', out: true },
+  { x: xF + 540 * s, y: CY, g: 'G1, G2' },
+  { x: xF + 800 * s, y: CY, g: 'G3, G4' },
+  { x: xA + 26, y: CY, g: 'G7, G8' },
+];
+const mm = 74, B0 = 148; // px per mm of wall in the detail
+
+// the charts
+const X0 = 52, X1 = 408, TOP = 48, BOT = 184;
+const X = (i: number) => X0 + 22 + (i / 7) * (X1 - X0 - 44), Y = (d: number) => TOP + ((0.12 - d) / 0.24) * (BOT - TOP);
+const pc = (d: number) => `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.round(Math.abs(d) * 100)}`;
+const charts = [
+  { title: 'Measure the wall at the station', b: measured, note: `All ${measured.n - measured.outside} gauges in the band`, good: true,
+    aria: 'Eight gauges as test over model minus one. Six are within 2.2 per cent, and G5 and G6 are near minus 7 per cent. With the wall thickness measured at their station, both move to within 0.5 per cent.' },
+  { title: `Tune the modulus: E raised ${Math.round(100 * (1 / k - 1))}%`, b: tuned, note: `G5 and G6 fixed, ${tuned.outside} others leave the band`, good: false,
+    aria: 'The same gauges with Young\'s modulus raised to fix G5 and G6. Those two move into the band, and the six that agreed move to between plus 5 and plus 9 per cent, out of the band.' },
+];
 ---
 
 <figure class="viz cfg">
   <p class="viz-title">Measured or tuned?</p>
+  <svg viewBox="0 0 860 180" role="img" aria-labelledby="cfg-desc">
+    <desc id="cfg-desc">
+      Side view of the 300 mm case with four stations of paired strain gauges. G1 to G6 are on the cylinder, and G7 and
+      G8 are on the aft dome. G5 and G6 share one station, 250 mm from the forward dome, and it is circled. A detail of
+      the wall at that station shows the measured thickness of 1.47 mm against the 1.377 mm in the model.
+    </desc>
+    <DrawDefs id="cfg" />
+    <defs>
+      <linearGradient id="cfg-round" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#000" stop-opacity="0.45"></stop>
+        <stop offset="0.35" stop-color="#000" stop-opacity="0"></stop>
+        <stop offset="0.6" stop-color="#000" stop-opacity="0.05"></stop>
+        <stop offset="1" stop-color="#000" stop-opacity="0.5"></stop>
+      </linearGradient>
+    </defs>
+    {['var(--rd-steel)', 'url(#cfg-round)'].map((f, i) => (
+      <path d={`M${xF},${CY - R} H${xA} A${R},${R} 0 0 1 ${xA},${CY + R} H${xF} A${R},${R} 0 0 1 ${xF},${CY - R} Z`} fill={f} stroke={i ? ink : 'none'} stroke-opacity="0.5" stroke-width="0.9"></path>
+    ))}
+    {[xF, xA].map((x) => <line x1={x} x2={x} y1={CY - R} y2={CY + R} stroke={ink} stroke-opacity="0.35" stroke-width="0.8"></line>)}
+    {stations.map((t) => (
+      <g>
+        {t.out && <circle cx={t.x} cy={t.y} r="25" fill="var(--rd-panel)" fill-opacity="0.35" stroke={hot} stroke-width="2.4"></circle>}
+        {[0, 90].map((a) => (
+          <g transform={`translate(${t.x + (a ? 7.5 : -8.5)},${t.y}) rotate(${a})`}>
+            <rect x="-4" y="-7" width="8" height="14" rx="1" fill="var(--rd-panel)" stroke={t.out ? hot : cold} stroke-width="1.5"></rect>
+            <path d="M-1.6,-4.5 V4.5 M1.6,-4.5 V4.5" stroke={t.out ? hot : cold} stroke-width="1"></path>
+          </g>
+        ))}
+        <text x={t.x} y={CY - R - 9} text-anchor="middle" font-size="13" font-weight="600" fill={t.out ? hot : ink}>{t.g}</text>
+      </g>
+    ))}
+    <line x1={xF} x2={xF + 250 * s} y1={CY + R + 12} y2={CY + R + 12} stroke={muted} marker-start="url(#cfg-muted)" marker-end="url(#cfg-muted)"></line>
+    <text x={xF + 125 * s} y={CY + R + 29} text-anchor="middle" font-size="12.5" fill={ink}>250 mm</text>
+    <text x={xF + 420 * s} y={CY + R + 18} font-size="12.5" fill={muted}>300 mm case, 11 MPa proof test</text>
+
+    <!-- the wall at the station of G5 and G6 -->
+    <text x="600" y="22" font-size="13" font-weight="600" fill={hot}>Wall at G5 and G6</text>
+    <g>
+      <rect x="600" y={B0 - 1.47 * mm} width="96" height={1.47 * mm} fill="var(--rd-steel)" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></rect>
+      <rect x="600" y={B0 - 1.47 * mm} width="96" height={1.47 * mm} fill="url(#cfg-cut)"></rect>
+      <line x1="592" x2="742" y1={B0 - 1.377 * mm} y2={B0 - 1.377 * mm} stroke={hot} stroke-width="1.6" stroke-dasharray="5 3"></line>
+      {[[716, 1.47, ink, 'ink'], [738, 1.377, hot, 'accent']].map(([x, t, c, m]) => (
+        <line x1={x} x2={x} y1={B0} y2={B0 - +t * mm + 1} stroke={c as string} stroke-width="1.2" marker-start={`url(#cfg-${m})`} marker-end={`url(#cfg-${m})`}></line>
+      ))}
+      <line x1="696" x2="722" y1={B0 - 1.47 * mm} y2={B0 - 1.47 * mm} stroke={ink} stroke-width="0.9"></line>
+      <line x1="696" x2="742" y1={B0} y2={B0} stroke={ink} stroke-width="0.9"></line>
+      <text x="748" y="76" font-size="13" fill={ink}>measured</text>
+      <text x="748" y="93" font-size="13" fill={ink}>1.47 mm</text>
+      <text x="748" y="122" font-size="13" fill={hot}>model</text>
+      <text x="748" y="139" font-size="13" fill={hot}>1.377 mm</text>
+    </g>
+  </svg>
   <div class="cfg-grid">
-    {[
-      { title: 'Measure the wall', a: before, b: measured, note: ['G5–G6: wall measured', 'at 1.47 mm, not 1.377'], aria: 'Eight gauges as test over model minus one. Six sit within 2 per cent; G5 and G6 sit near minus 7 per cent. Using the wall thickness measured at their station moves both to within 1 per cent.' },
-      { title: 'Tune the modulus', a: before, b: tuned, note: ['E raised 7% to fix G5–G6', 'six others leave the band'], aria: 'The same gauges with Young\'s modulus raised to fix G5 and G6: those two move inside the band, and the six that agreed move to between plus 5 and plus 9 per cent.' },
-    ].map((p) => (
-      <svg viewBox="0 0 200 150" role="img" aria-label={p.aria}>
-        <text x="8" y="16" font-size="12" font-weight="600" fill={ink}>{p.title}</text>
-        <rect x={X0} y={Y(BAND)} width={X1 - X0} height={Y(-BAND) - Y(BAND)} fill={ok} fill-opacity="0.1"></rect>
-        <line x1={X0} x2={X1} y1={Y(0)} y2={Y(0)} stroke={ink} stroke-opacity="0.5"></line>
-        {[0.1, 0.05, 0, -0.05, -0.1].map((d) => <text x={X0 - 3} y={Y(d) + 3.5} text-anchor="end" font-size="9" fill={muted}>{`${d > 0 ? '+' : ''}${Math.round(d * 100)}`}</text>)}
-        {p.a.map((g, i) => {
-          const y0 = Y(g.ratio - 1), y1 = Y(p.b[i].ratio - 1), moved = Math.abs(y1 - y0) > 2;
+    {charts.map((p) => (
+      <svg viewBox="0 0 420 236" role="img" aria-label={p.aria}>
+        <text x="8" y="16" font-size="14" font-weight="600" fill={ink}>{p.title}</text>
+        <text x="8" y="36" font-size="12.5" fill={muted}>test ÷ model − 1, %</text>
+        <rect x={X0} y={Y(BAND)} width={X1 - X0} height={Y(-BAND) - Y(BAND)} fill={ok} fill-opacity="0.16"></rect>
+        {[0.1, 0.05, 0, -0.05, -0.1].map((d) => (
+          <Fragment>
+            <line x1={X0} x2={X1} y1={Y(d)} y2={Y(d)} stroke={d ? 'var(--rd-line)' : ink} stroke-opacity={d ? 1 : 0.6}></line>
+            <text x={X0 - 7} y={Y(d) + 4} text-anchor="end" font-size="12" fill={muted}>{pc(d)}</text>
+          </Fragment>
+        ))}
+        <text x={X1 - 4} y={Y(-BAND) - 5} text-anchor="end" font-size="12" fill={ok}>±5% band</text>
+        {before.map((g, i) => {
+          const y0 = Y(g.ratio - 1), a = p.b.each[i], y1 = Y(a.ratio - 1), moved = Math.abs(y1 - y0) > 2, dir = Math.sign(y1 - y0);
           return (
             <g>
-              {moved && <path d={`M${X(i)},${y0} L${X(i)},${y1 + (y1 < y0 ? 5 : -5)}`} stroke={muted} stroke-width="1.2"></path>}
-              {moved && <circle cx={X(i)} cy={y0} r="3" fill="none" stroke={muted}></circle>}
-              <circle cx={X(i)} cy={y1} r="3.4" fill={Math.abs(p.b[i].ratio - 1) > BAND ? hot : cold}></circle>
+              {moved && <circle cx={X(i)} cy={y0} r="4.2" fill="none" stroke={ink} stroke-width="1.4"></circle>}
+              {moved && <line x1={X(i)} x2={X(i)} y1={y0 + 5 * dir} y2={y1 - 6 * dir} stroke={ink} stroke-width="1.3" marker-end="url(#cfg-ink)"></line>}
+              <circle cx={X(i)} cy={y1} r="5" fill={a.out ? hot : cold}></circle>
+              <text x={X(i)} y={BOT + 18} text-anchor="middle" font-size="12.5" font-weight={i === 4 || i === 5 ? 700 : 400} fill={ink}>{g.name}</text>
             </g>
           );
         })}
-        <text x="8" y="127" font-size="11" fill={ink}>{p.note[0]}</text>
-        <text x="8" y="143" font-size="10" fill={muted}>{p.note[1]}</text>
+        <text x="8" y={BOT + 44} font-size="13.5" font-weight="600" fill={p.good ? ok : hot}>{p.note}</text>
       </svg>
     ))}
   </div>
   <figcaption>
-    The worked example's eight proof-test gauges, as test ÷ model − 1 in per cent, with a ±5% band for this example.
-    Hollow circles are before the change. Fixing the cause at the place it acts brings everything into the band;
-    changing a global parameter to hit two gauges throws out the six that agreed.
+    The eight proof-test gauges of the worked example, with a band of ±5% for this example. Hollow circles are before the
+    change. The two gauges that read low share one station, so the cause is there. A global parameter that is tuned to
+    hit them throws out the six that agreed. The places of G1 to
+    G4 are schematic.
   </figcaption>
 </figure>
 
 <style>
-  .cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 0.75rem 1rem; }
+  .cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.75rem 1rem; margin-top: 0.75rem; }
   .cfg-grid > * { margin: 0 !important; }
-  .cfg-grid svg { max-width: 245px; margin: 0 auto !important; }
 </style>

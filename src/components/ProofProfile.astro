@@ -1,44 +1,114 @@
 ---
-// An illustrative hydrostatic proof-test schedule.
-const pts: [number, number][] = [
-  [0, 0], [40, 0], [70, 0.25], [140, 0.25], [160, 0.5], [200, 0.5], [220, 0.75], [260, 0.75], [285, 1.0], [325, 1.0],
-  [380, 1.1], [470, 1.1], [520, 0.0], [600, 0],
-];
-const X = (t: number) => 70 + t * 1.2, Y = (p: number) => 250 - p * 170;
-const steps = [
-  { t: 20, p: 0, label: 'fill, bleed all air', dy: -12 },
-  { t: 105, p: 0.25, label: 'leak check', dy: -12 },
-  { t: 230, p: 0.75, label: 'step up, hold', dy: -12 },
-  { t: 425, p: 1.1, label: 'proof hold', dy: -12 },
-  { t: 560, p: 0, label: 'depressurise, inspect', dy: -12 },
-];
+// An illustrative hydrostatic proof-test schedule, with the two checks that the operator makes at each hold. The strain
+// line and the change of pressure with temperature come from src/lib/proof.ts for the example case of the page.
+import DrawDefs from './DrawDefs.astro';
+import { MEDIA, holdDrift, membraneStrains, vesselCompliance } from '../lib/proof';
+import { path, span, type Pt } from '../lib/draw';
+
+const R_IN = 150, WALL = 1.377, E = 205000, NU = 0.3, ALPHA = 12e-6, PPROOF = 11; // the D6AC example case
+const water = MEDIA[0];
+const perK = holdDrift(water.beta, ALPHA, water.bulk, vesselCompliance(R_IN, WALL, E, NU)); // MPa for each kelvin
+const strain = (p: number) => membraneStrains(p, R_IN, WALL, E, NU).hoop * 1e6;
+const d = (pts: Pt[]) => path(pts, false);
+
+// ---- pressure against time. No scale on the time axis: the test specification gives the times.
+const L = 64, R = 506, B = 316;
+const X = (t: number) => L + (t / 600) * (R - L);
+const Y = (p: number) => B - p * 232;
+const run: [number, number][] = [[0, 0], [66, 0], [86, 0.25], [150, 0.25], [168, 0.5], [206, 0.5], [224, 0.75], [262, 0.75], [280, 1], [318, 1], [386, 1.1], [500, 1.1], [540, 0], [600, 0]];
+const curve = run.map(([t, p]): Pt => [X(t), Y(p)]);
+const CLEAR = [150, 540];
+
+// ---- the two checks
+const PL = 612, PR = 846;
+const SB = 142, ST = 34, sx = (p: number) => PL + (p / 12) * (PR - PL), sy = (e: number) => SB - (e / 6000) * (SB - ST);
+const HB = 316, HT = 214, hy = (p: number) => HB - ((p - 10.85) / 0.2) * (HB - HT);
+const cool = (u: number) => (1 - Math.exp(-3 * u)) / (1 - Math.exp(-3)); // the part of the 1 K cool-down, a sketch
+const hx = (u: number) => PL + 14 + u * 150;
+const reading = d(span(0, 1, 40).map((u): Pt => [hx(u), hy(PPROOF - perK * cool(u))]));
 ---
 
 <figure class="viz">
   <p class="viz-title">A typical hydrostatic proof schedule: illustrative, not a procedure</p>
-  <svg viewBox="0 0 820 300" role="img" aria-labelledby="pp-desc">
+  <svg viewBox="0 0 860 352" role="img" aria-labelledby="pp-desc">
     <desc id="pp-desc">
-      Pressure versus time for a proof test: fill and bleed air at zero pressure, a low-pressure leak check, stepped
-      increases with holds up to MEOP, a slow ramp to proof pressure, a hold at proof, then depressurisation and
-      inspection.
+      Left: pressure against time in a proof test. First the case is filled from the bottom, and the air goes out at the
+      top. Then there is a leak check at low pressure. The cell is cleared, and it stays clear until the pressure is
+      released. The pressure rises in steps, with a hold at each step up to MEOP, then slowly to proof. After the hold at
+      proof, the pressure is released, and NDT follows. Top right: hoop strain against pressure. The readings at each hold
+      are on the predicted line. A knee above the line shows local yield and stops the test. Bottom right: the hold at
+      proof on a large scale. The gauge falls by 0.12 MPa when the water cools by 1 K. The reading that is corrected for the
+      temperature stays level, so there is no leak.
     </desc>
-    <line x1="70" y1="250" x2="800" y2="250" stroke="var(--rd-muted)"></line>
-    <line x1="70" y1="40" x2="70" y2="250" stroke="var(--rd-muted)"></line>
-    {[0, 0.5, 1.0, 1.1].map((p) => (
+    <DrawDefs id="pp" />
+
+    <!-- pressure against time -->
+    <rect x={X(CLEAR[0])} y={Y(1.1) - 34} width={X(CLEAR[1]) - X(CLEAR[0])} height={B - Y(1.1) + 34} fill="var(--rd-accent)" fill-opacity="0.07"></rect>
+    {[0, 0.25, 0.5, 0.75, 1, 1.1].map((p) => (
       <g>
-        <line x1="70" y1={Y(p)} x2="800" y2={Y(p)} stroke="var(--rd-line)" stroke-dasharray={p === 1.1 ? '6 4' : undefined}></line>
-        <text x="62" y={Y(p) + 4} text-anchor="end" font-size="11" fill="var(--rd-muted)">{p === 1 ? 'MEOP' : p === 1.1 ? 'proof' : `${p * 100}%`}</text>
+        <line x1={L} x2={R} y1={Y(p)} y2={Y(p)} stroke={p > 1 ? 'var(--rd-warn)' : p ? 'var(--rd-line)' : 'var(--rd-muted)'} stroke-dasharray={p > 1 ? '6 4' : undefined}></line>
+        <text x={L - 7} y={Y(p) + 4} text-anchor="end" font-size="12" fill={p > 1 ? 'var(--rd-warn)' : 'var(--rd-muted)'}>{p === 1 ? 'MEOP' : p > 1 ? 'proof' : `${p * 100}%`}</text>
       </g>
     ))}
-    <path d={pts.map(([t, p], i) => `${i ? 'L' : 'M'}${X(t)},${Y(p)}`).join('')} fill="none" stroke="var(--rd-blue)" stroke-width="3"></path>
-    {steps.map((s) => (
-      <text x={X(s.t)} y={Y(s.p) + s.dy} text-anchor="middle" font-size="12" fill="var(--rd-ink)">{s.label}</text>
+    <line x1={L} x2={L} y1="26" y2={B} stroke="var(--rd-muted)"></line>
+    <path d={`${d(curve)} L${X(540)},${B} Z`} fill="var(--rd-blue)" fill-opacity="0.1"></path>
+    <path d={d(curve)} fill="none" stroke="var(--rd-blue)" stroke-width="3" stroke-linejoin="round"></path>
+    <text x="4" y="18" font-size="12" fill="var(--rd-ink)">pressure, % of MEOP</text>
+    <text x={R} y={B + 18} text-anchor="end" font-size="12" fill="var(--rd-ink)">time (no scale)</text>
+    <g font-size="12.5" fill="var(--rd-ink)">
+      <text x={L} y={B + 18}>fill, let all the air out</text>
+      <text x={X(82)} y={Y(0.25) - 28} text-anchor="middle">leak</text>
+      <text x={X(82)} y={Y(0.25) - 12} text-anchor="middle">check</text>
+      <text x={X(186)} y={Y(0.75) - 8} text-anchor="end">steps with</text>
+      <text x={X(186)} y={Y(0.75) + 8} text-anchor="end">holds</text>
+      <text x={X(256)} y={Y(1.1) - 8} text-anchor="end">slow final ramp</text>
+      <line x1={X(260)} y1={Y(1.1) - 12} x2={X(346)} y2={Y(1.045)} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+      <circle cx={X(348)} cy={Y(1.044)} r="2.6" fill="var(--rd-ink)"></circle>
+      <text x={X(443)} y={Y(1.1) - 11} text-anchor="middle" font-weight="600">hold at proof</text>
+      <text x={X(505)} y={Y(0.4)} text-anchor="end">release,</text>
+      <text x={X(505)} y={Y(0.4) + 16} text-anchor="end">then NDT</text>
+    </g>
+    <text x={X(345)} y={B - 14} text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--rd-accent)">cell clear: nobody inside</text>
+
+    <!-- check 1: strain -->
+    <text x="560" y="18" font-size="13" font-weight="600" fill="var(--rd-ink)">At each step: strain on the line?</text>
+    {[0, 2000, 4000, 6000].map((e) => (
+      <g>
+        <line x1={PL} x2={PR} y1={sy(e)} y2={sy(e)} stroke={e ? 'var(--rd-line)' : 'var(--rd-muted)'}></line>
+        <text x={PL - 7} y={sy(e) + 4} text-anchor="end" font-size="12" fill="var(--rd-muted)">{e}</text>
+      </g>
     ))}
-    <text x={X(330)} y={Y(1.05) + 26} text-anchor="middle" font-size="11" fill="var(--rd-muted)">slow final ramp</text>
-    <text x="435" y="285" text-anchor="middle" font-size="12" fill="var(--rd-ink)">time →</text>
+    {[0, 3, 6, 9, 12].map((p) => <text x={sx(p)} y={SB + 16} text-anchor="middle" font-size="12" fill="var(--rd-muted)">{p}</text>)}
+    <text x={(PL + PR) / 2} y={SB + 32} text-anchor="middle" font-size="12" fill="var(--rd-ink)">pressure, MPa</text>
+    <text x="560" y={(SB + ST) / 2} text-anchor="middle" font-size="12" fill="var(--rd-ink)" transform={`rotate(-90 560 ${(SB + ST) / 2})`}>hoop, µε</text>
+    <line x1={sx(0)} y1={sy(0)} x2={sx(12)} y2={sy(strain(12))} stroke="var(--rd-blue)" stroke-width="1.8"></line>
+    <path d={d([[sx(8.4), sy(strain(8.4))], [sx(9.2), sy(strain(9.2) + 260)], [sx(9.9), sy(strain(9.9) + 900)], [sx(10.2), sy(5900)]])} fill="none" stroke="var(--rd-accent)" stroke-width="2" stroke-dasharray="5 3"></path>
+    {[2.5, 5, 7.5, 10, 11].map((p) => <circle cx={sx(p)} cy={sy(strain(p))} r="4" fill="var(--rd-panel)" stroke="var(--rd-blue)" stroke-width="2"></circle>)}
+    <text x={sx(8.9)} y={sy(5300)} text-anchor="end" font-size="12.5" fill="var(--rd-accent)">a knee: stop</text>
+    <text x={sx(6.7)} y={sy(700)} font-size="12.5" fill="var(--rd-blue)">predicted line</text>
+
+    <!-- check 2: the hold -->
+    <text x="560" y="200" font-size="13" font-weight="600" fill="var(--rd-ink)">In the hold: a leak, or cooler water?</text>
+    {[10.85, 10.9, 10.95, 11, 11.05].map((p) => (
+      <g>
+        <line x1={PL} x2={PR} y1={hy(p)} y2={hy(p)} stroke={p === 10.85 ? 'var(--rd-muted)' : 'var(--rd-line)'}></line>
+        <text x={PL - 7} y={hy(p) + 4} text-anchor="end" font-size="12" fill="var(--rd-muted)">{p.toFixed(2)}</text>
+      </g>
+    ))}
+    <text x="560" y={(HB + HT) / 2} text-anchor="middle" font-size="12" fill="var(--rd-ink)" transform={`rotate(-90 560 ${(HB + HT) / 2})`}>pressure, MPa</text>
+    <text x={PR} y={HB + 18} text-anchor="end" font-size="12" fill="var(--rd-ink)">time in the hold</text>
+    <line x1={hx(0)} x2={hx(1)} y1={hy(11)} y2={hy(11)} stroke="var(--rd-ok)" stroke-width="2.4"></line>
+    <path d={reading} fill="none" stroke="var(--rd-blue)" stroke-width="2.4"></path>
+    <line x1={hx(1) + 6} x2={hx(1) + 6} y1={hy(11) + 1} y2={hy(PPROOF - perK) - 1} stroke="var(--rd-accent)" stroke-width="1.6" marker-start="url(#pp-accent)" marker-end="url(#pp-accent)"></line>
+    <text x={hx(1) + 14} y={hy(10.975) + 4} font-size="12" font-weight="600" fill="var(--rd-accent)">{`${perK.toFixed(2)} MPa`}</text>
+    <text x={hx(1) + 14} y={hy(10.925) + 4} font-size="12" fill="var(--rd-accent)">for 1 K</text>
+    <text x={hx(0)} y={hy(11) - 7} font-size="12.5" fill="var(--rd-ok)">corrected: no leak</text>
+    <text x={hx(0)} y={hy(10.875) + 4} font-size="12.5" fill="var(--rd-blue)">gauge</text>
   </svg>
   <figcaption>
-    Small steps with holds let you stop before proof if something leaks, creaks or does not track the expected
-    strain. The actual pressures, rates and hold times come from the governing test specification.
+    Small steps with holds let you stop before proof if something leaks, creaks or does not track the expected strain. A
+    hold pressure that falls is not always a leak: water that cools by 1 K takes 0.12 MPa away in the example case. Record
+    the liquid temperature. The actual pressures, rates and hold times come from the governing test specification. The knee and the shape of the
+    cool-down are sketches.
   </figcaption>
 </figure>

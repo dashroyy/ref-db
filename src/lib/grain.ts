@@ -278,10 +278,14 @@ export function burnBack(g: GrainGeometry, steps = 160, n = 400): BurnBack {
       if (r > R - map.h) web = Math.min(web, d + (R - r));
     }
   ds.sort((a, b) => a - b);
+  // A circular port stays a circle, so its area, perimeter and web are exact. The grid then only gives the picture.
+  const r0 = g.port.kind === 'circular' ? g.port.d / 2 : null;
+  if (r0 !== null) maxD = web = R - r0;
   // Scale cell counts so the grid circle has exactly the true case area.
   const scale = caseArea / (gridCells * cellA);
-  const portArea0 = portCells * cellA * scale;
+  const portArea0 = r0 !== null ? Math.PI * r0 * r0 : portCells * cellA * scale;
   const burned = (y: number) => {
+    if (r0 !== null) return Math.PI * Math.min(R, r0 + y) ** 2;
     let lo = 0, hi = ds.length;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (ds[mid] <= y) lo = mid + 1; else hi = mid; }
     return portArea0 + lo * cellA * scale;
@@ -296,7 +300,8 @@ export function burnBack(g: GrainGeometry, steps = 160, n = 400): BurnBack {
   for (let s = 0; s <= steps; s++) {
     const y = s * dy;
     let perimeter = 0;
-    if (s < steps) {
+    if (s < steps && r0 !== null) perimeter = 2 * Math.PI * (r0 + y);
+    else if (s < steps) {
       // A centred difference can't straddle either end of the burn (y = 0 or the
       // last propellant at maxD), so near the ends extrapolate linearly from inside.
       const lo = win / 2, hi = maxD - win / 2;
@@ -329,7 +334,8 @@ export function burnBack(g: GrainGeometry, steps = 160, n = 400): BurnBack {
     portArea0,
     propVolume: propArea0 * g.length * g.segments,
     volumetricLoading: propArea0 / caseArea,
-    sliverFraction: Number.isFinite(web) ? Math.max(0, (caseArea - burned(web + map.h)) / propArea0) : 0,
+    // from one and two cells after first contact, back to the contact: a tube has no sliver, and one cell is not lost
+    sliverFraction: Number.isFinite(web) ? Math.max(0, (caseArea - 2 * burned(web + map.h) + burned(web + 2 * map.h)) / propArea0) : 0,
     map,
   };
 }

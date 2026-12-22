@@ -77,7 +77,7 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
   .plcalc .calc-body > * { min-width: 0; }
   .pl-out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; min-width: 0; }
   .pl-out > * { margin: 0 !important; min-width: 0; }
-  .pl-h { font: 600 0.7rem var(--sl-font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--rd-ink); margin: 0 0 0.4rem !important; }
+  .pl-h { font: 600 0.84rem var(--sl-font); color: var(--rd-ink); margin: 0 0 0.4rem !important; }
   .pl-chart { width: 100%; height: auto; display: block; }
   .pl-chart .row { cursor: pointer; }
   .pl-chart .row:hover rect.hit { fill: color-mix(in srgb, var(--rd-ink) 6%, transparent); }
@@ -99,7 +99,7 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
   .pl-gb > * { margin: 0 !important; }
   .pl-gb ul { margin: 0.2rem 0 0 !important; padding-left: 1.1rem; color: var(--rd-muted); font-size: var(--sl-text-xs); }
   .pl-gb li { margin: 0.1rem 0 0 !important; }
-  .pl-gb b { font-size: var(--sl-text-xs); letter-spacing: 0.06em; text-transform: uppercase; }
+  .pl-gb b { font-size: var(--sl-text-xs); }
   .pl-gb .g b { color: var(--rd-ok); }
   .pl-gb .w b { color: var(--rd-accent); }
   .pl-props { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 0.45rem !important; font-family: var(--sl-font-mono); font-size: 0.72rem; color: var(--rd-muted); }
@@ -131,7 +131,7 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
     const METALS: Record<string, { name: string; E: number; nu: number; alpha: number }> = JSON.parse($('[data-metals]').textContent!);
     let mode = 'select', picked = 'PEEK';
-    const width = () => Math.round(Math.min(720, Math.max(260, $('[data-vis]').clientWidth || 600)));
+    const width = () => Math.round(Math.min(900, Math.max(260, $('[data-vis]').clientWidth || 600)));
 
     const req = (): Req => ({ tmin: num('tmin'), tmax: num('tmax'), maxWabs: num('wabs'), outgas: val('outgas') as Req['outgas'], rad: val('rad') as Req['rad'], maxCof: num('cof') });
 
@@ -145,19 +145,36 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
     }
 
     function rangeChart(list: { p: Polymer; fails: string[] }[], r: Req) {
-      const W = width(), L = 70, R = 14, row = 15, top = 22, H = top + list.length * row + 24, lo = -100, hi = 320;
-      const X = (t: number) => L + ((Math.max(lo, Math.min(hi, t)) - lo) / (hi - lo)) * (W - L - R);
-      const s: string[] = [];
-      if (r.tmin !== undefined && r.tmax !== undefined) s.push(`<rect x="${X(r.tmin)}" y="${top - 6}" width="${Math.max(1, X(r.tmax) - X(r.tmin))}" height="${list.length * row + 8}" fill="var(--rd-accent)" fill-opacity="0.1" stroke="var(--rd-accent)" stroke-dasharray="4 3"/><text x="${(X(r.tmin) + X(r.tmax)) / 2}" y="${top - 9}" text-anchor="middle" font-size="10" fill="var(--rd-accent)">required ${r.tmin} to ${r.tmax} °C</text>`);
-      for (let t = -100; t <= 300; t += 100) s.push(`<line x1="${X(t)}" x2="${X(t)}" y1="${top - 4}" y2="${top + list.length * row}" stroke="var(--rd-line)"/><text x="${X(t)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${t} °C</text>`);
+      // the scale holds every range on the list and the required window, so that no bar is cut
+      const need = r.tmin !== undefined && r.tmax !== undefined ? [r.tmin, r.tmax] : [];
+      const lo = Math.floor((Math.min(...list.map((x) => x.p.tmin), ...need, 0) - 6) / 10) * 10, hi = Math.ceil((Math.max(...list.map((x) => x.p.tmax), ...need, 100) + 6) / 10) * 10;
+      const W = width(), L = 74, R = 16, row = 19, gap = 26, pass = list.filter((x) => !x.fails.length).length, split = pass > 0 && pass < list.length ? gap : 0;
+      const top = 48, end = top + list.length * row + split, H = end + 42;
+      const X = (t: number) => L + ((t - lo) / (hi - lo)) * (W - L - R), deg = (t: number) => `${t}`.replace('-', '−'), yRow = (i: number) => top + i * row + (split && i >= pass ? gap : 0);
+      const s: string[] = [], step = [50, 100, 200, 500].find((v) => ((W - L - R) * v) / (hi - lo) >= 44) ?? 1000;
+      const text = (x: number, y: number, t: string, col: string, anchor = 'middle', more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="12" fill="${col}" ${more}>${t}</text>`;
+      const halo = 'stroke="var(--rd-panel)" stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
+      for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) s.push(`<line x1="${X(t)}" x2="${X(t)}" y1="${top - 4}" y2="${end}" stroke="var(--rd-line)"/>`, need.some((v) => Math.abs(X(v) - X(t)) < 18) ? '' : text(X(t), top - 10, deg(t), 'var(--rd-muted)'), text(X(t), end + 16, deg(t), 'var(--rd-muted)'));
+      s.push(text((L + W - R) / 2, end + 35, 'temperature, °C', 'var(--rd-ink)'));
+      if (need.length) {
+        const [a, b] = need.map(X), lab = `required ${deg(need[0])} to ${deg(need[1])} °C`, w = lab.length * 7.3;
+        s.push(`<rect x="${a}" y="${top - 4}" width="${Math.max(1, b - a)}" height="${end - top + 4}" fill="var(--rd-accent)" fill-opacity="0.12"/>`, ...[a, b].map((x) => `<line x1="${x}" x2="${x}" y1="20" y2="${end}" stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="5 3"/>`), text(Math.min(Math.max((a + b) / 2, w / 2 + 2), W - w / 2 - 2), 14, lab, 'var(--rd-accent)', 'middle', 'font-weight="600"'));
+      }
+      if (split) s.push(`<line x1="0" x2="${W}" y1="${yRow(pass) - gap / 2 - 8}" y2="${yRow(pass) - gap / 2 - 8}" stroke="var(--rd-muted)" stroke-opacity="0.6"/>`, text(L - 6, yRow(pass) - 7, 'fail', 'var(--rd-accent)', 'end', 'font-weight="700"'));
+      s.push(text(L - 6, top - 10, pass ? 'pass' : 'fail', pass ? 'var(--rd-ok)' : 'var(--rd-accent)', 'end', 'font-weight="700"'));
       list.forEach(({ p, fails }, i) => {
-        const y = top + i * row, ok = !fails.length, c = ok ? 'var(--rd-ok)' : 'var(--rd-muted)', sel = p.a === picked;
-        s.push(`<g class="row" data-a="${esc(p.a)}"><title>${esc(p.a)}: ${p.tmin} to ${p.tmax} °C, Tg ${p.tg} °C${fails.length ? `. ${esc(fails.join('; '))}` : ''}</title><rect class="hit" x="0" y="${y}" width="${W}" height="${row}" fill="${sel ? 'color-mix(in srgb, var(--rd-accent) 14%, transparent)' : 'transparent'}"/>
-          <text x="${L - 6}" y="${y + 11}" text-anchor="end" font-size="10.5" font-family="var(--sl-font-mono)" fill="${ok ? 'var(--rd-ink)' : 'var(--rd-muted)'}" font-weight="${sel ? 700 : 400}">${esc(p.a)}</text>
-          <rect x="${X(p.tmin)}" y="${y + 3}" width="${Math.max(1, X(p.tmax) - X(p.tmin))}" height="${row - 6}" rx="2" fill="${c}" fill-opacity="${ok ? 0.45 : 0.18}"/>
-          ${p.tmin < lo ? `<text x="${X(lo) + 2}" y="${y + 11}" font-size="9" fill="var(--rd-ink)">◂</text>` : ''}
-          ${p.tg > lo && p.tg < hi ? `<line x1="${X(p.tg)}" x2="${X(p.tg)}" y1="${y + 1}" y2="${y + row - 1}" stroke="var(--rd-ink)" stroke-width="2"/>` : ''}</g>`);
+        const y = yRow(i), ok = !fails.length, sel = p.a === picked, tgIn = p.tg > lo && p.tg < hi;
+        s.push(`<g class="row" data-a="${esc(p.a)}"><title>${esc(p.a)}: ${deg(p.tmin)} to ${deg(p.tmax)} °C, Tg ${deg(p.tg)} °C${fails.length ? `. ${esc(fails.join('; '))}` : ''}</title><rect class="hit" x="0" y="${y}" width="${W}" height="${row}" fill="${sel ? 'color-mix(in srgb, var(--rd-ink) 14%, transparent)' : 'transparent'}"/>
+          ${text(L - 6, y + 13.5, esc(p.a), ok || sel ? 'var(--rd-ink)' : 'var(--rd-muted)', 'end', `font-family="var(--sl-font-mono)" font-weight="${sel ? 700 : 400}"`)}
+          <rect x="${X(p.tmin)}" y="${y + 4}" width="${Math.max(1, X(p.tmax) - X(p.tmin))}" height="${row - 8}" rx="2" fill="${ok ? 'var(--rd-ok)' : 'var(--rd-muted)'}" fill-opacity="${ok ? 0.6 : 0.38}"/>
+          ${tgIn ? `<line x1="${X(p.tg)}" x2="${X(p.tg)}" y1="${y + 1}" y2="${y + row - 1}" stroke="var(--rd-ink)" stroke-width="2.4"/>` : ''}</g>`);
       });
+      // the selected row shows its values beside the bar, where they fit
+      const k = list.findIndex((x) => x.p.a === picked);
+      if (k >= 0) {
+        const p = list[k].p, y = yRow(k) + 13.5, x = X(Math.max(p.tmax, p.tg < hi ? p.tg : p.tmax)) + 7, lab = [`${deg(p.tmin)} to ${deg(p.tmax)} °C, Tg ${deg(p.tg)} °C`, `Tg ${deg(p.tg)} °C`].find((t) => x + t.length * 7.3 < W - 2);
+        if (lab) s.push(text(x, y, lab, 'var(--rd-ink)', 'start', `font-weight="600" pointer-events="none" ${halo}`));
+      }
       return `<svg class="pl-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Service temperature ranges">${s.join('')}</svg>`;
     }
 
@@ -180,7 +197,7 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
       $('[data-out]').innerHTML = `
         <div class="readout primary ${pass.length ? 'ok' : 'bad'}"><dt>Pass the screen</dt><dd>${pass.length} of ${shown.length} <small>${pass.slice(0, 6).map((x) => x.p.a).join(', ')}${pass.length > 6 ? '…' : ''}</small></dd></div>
         <div class="readout ${r.tmin === undefined || r.tmax === undefined ? 'warn' : ''}"><dt>Service window</dt><dd>${r.tmin ?? '?'} to ${r.tmax ?? '?'} °C <small>${r.tmin === undefined || r.tmax === undefined ? 'enter the programme window' : 'continuous service'}</small></dd></div>`;
-      $('[data-vis]').innerHTML = shown.length ? `<p class="pl-h">Service range and Tg (│). Select a row</p>${rangeChart(shown, r)}
+      $('[data-vis]').innerHTML = shown.length ? `<p class="pl-h">Service range (bar) and Tg (upright mark). Select a row</p>${rangeChart(shown, r)}
         <div class="pl-scroll"><table class="pl-table"><thead><tr><th>Polymer</th><th>°C</th><th><span class="nc">Tg</span></th><th>H₂O %</th><th><span class="nc">μ</span></th><th>Outgas</th><th>Result</th></tr></thead><tbody>${shown.map(({ p, fails }) => `<tr data-a="${esc(p.a)}" class="${fails.length ? 'fail' : ''} ${p.a === picked ? 'sel' : ''}"><td><b>${esc(p.a)}</b></td><td>${p.tmin} to ${p.tmax}</td><td>${p.tg}</td><td>${p.wabs}</td><td>${p.cof}</td><td>${p.outgas}</td><td class="why">${fails.length ? esc(fails.join('; ')) : '<span class="pl-ok">pass</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="pl-h">No polymer matches the search.</p>';
       const p = polymer(picked);
       $('[data-detail]').innerHTML = p ? card(p, r) : '';
@@ -193,22 +210,26 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
     }
 
     function fitChart(f: FitInput, lo: number, hi: number, r: Req) {
-      const W = width(), H = 216, L = 52, R = 14, T = 14, B = 34, pts = fitSweep(f, lo, hi, 60);
-      const ys = pts.map((x) => x.delta * 1000), ymin = Math.min(0, ...ys) - 10, ymax = Math.max(0, ...ys) + 10;
+      const W = width(), H = 270, L = 48, R = 16, T = 30, B = 42, pts = fitSweep(f, lo, hi, 60);
+      const ys = pts.map((x) => x.delta * 1000), pad = Math.max(10, 0.12 * (Math.max(0, ...ys) - Math.min(0, ...ys))), ymin = Math.min(0, ...ys) - pad, ymax = Math.max(0, ...ys) + pad;
       const X = (t: number) => L + ((t - lo) / (hi - lo)) * (W - L - R), Y = (v: number) => T + ((ymax - v) / (ymax - ymin)) * (H - T - B);
-      const s: string[] = [`<rect x="${L}" y="${Y(0)}" width="${W - L - R}" height="${Math.max(0, Y(ymin) - Y(0))}" fill="var(--rd-accent)" fill-opacity="0.1"/><text x="${W - R - 4}" y="${Y(0) + 13}" text-anchor="end" font-size="10" fill="var(--rd-accent)">clearance: ${f.arrangement === 'bush' ? 'the bush is loose' : 'the ring is loose'}</text>`,
+      // the name of the clearance zone stands where the line is not
+      const up = fitAt(f, hi).delta >= fitAt(f, lo).delta;
+      const s: string[] = [`<rect x="${L}" y="${Y(0)}" width="${W - L - R}" height="${Math.max(0, Y(ymin) - Y(0))}" fill="var(--rd-accent)" fill-opacity="0.1"/><text x="${up ? W - R - 6 : L + 6}" y="${up ? Y(0) + 16 : H - B - 7}" text-anchor="${up ? 'end' : 'start'}" font-size="11.5" fill="var(--rd-accent)">clearance: ${f.arrangement === 'bush' ? 'the bush is loose' : 'the ring is loose'}</text>`,
         `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--rd-muted)"/>`];
       if (r.tmin !== undefined && r.tmax !== undefined) s.push(`<rect x="${X(r.tmin)}" y="${T}" width="${X(r.tmax) - X(r.tmin)}" height="${H - T - B}" fill="var(--rd-ink)" fill-opacity="0.05" stroke="var(--rd-line)" stroke-dasharray="4 3"/>`);
       const step = (hi - lo) > 200 ? 50 : 20;
-      for (let t = Math.ceil(lo / step) * step, _k = 0; (t <= hi) && _k < 2000; t += step, _k++) s.push(`<text x="${X(t)}" y="${H - 18}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${t}</text>`);
+      for (let t = Math.ceil(lo / step) * step, _k = 0; (t <= hi) && _k < 2000; t += step, _k++) s.push(`<text x="${X(t)}" y="${H - B + 17}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${`${t}`.replace('-', '−')}</text>`);
       const yStep = (ymax - ymin) > 300 ? 100 : (ymax - ymin) > 120 ? 50 : 20;
-      for (let v = Math.ceil(ymin / yStep) * yStep, _k = 0; (v <= ymax) && _k < 2000; v += yStep, _k++) s.push(`<line x1="${L - 4}" x2="${L}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-muted)"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      s.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">temperature (°C)</text><text x="4" y="${T + 4}" font-size="10" fill="var(--rd-muted)">µm</text>`);
+      for (let v = Math.ceil(ymin / yStep) * yStep, _k = 0; (v <= ymax) && _k < 2000; v += yStep, _k++) s.push(`<line x1="${L - 4}" x2="${L}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-muted)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">${`${v}`.replace('-', '−')}</text>`);
+      s.push(`<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="11.5" fill="var(--rd-ink)">temperature, °C</text><text x="4" y="14" font-size="11.5" fill="var(--rd-ink)">interference, µm</text>`);
       s.push(`<polyline fill="none" stroke="var(--rd-ink)" stroke-width="2.2" points="${pts.map((x) => `${X(x.T).toFixed(1)},${Y(x.delta * 1000).toFixed(1)}`).join(' ')}"/>`);
+      // the values stand clear of the line: beside the end points on the side that the line leaves free, and above it at 20 °C
       for (const t of [lo, 20, hi]) {
         if (t < lo || t > hi) continue;
-        const v = fitAt(f, t).delta * 1000;
-        s.push(`<circle cx="${X(t)}" cy="${Y(v)}" r="4" fill="${v >= 0 ? 'var(--rd-ok)' : 'var(--rd-accent)'}"/><text x="${X(t) + (t === hi ? -6 : 6)}" y="${Y(v) - 7}" text-anchor="${t === hi ? 'end' : 'start'}" font-size="10.5" fill="var(--rd-ink)" stroke="var(--rd-panel)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : ''}${Math.abs(Math.round(v))} µm</text>`);
+        const v = fitAt(f, t).delta * 1000, end = t === hi, above = end ? up : t === lo ? !up : true;
+        const yt = Math.max(T + 10, Math.min(H - B - 4, Y(v) + (above ? -10 : 18)));
+        s.push(`<circle cx="${X(t)}" cy="${Y(v)}" r="4" fill="${v >= 0 ? 'var(--rd-ok)' : 'var(--rd-accent)'}"/><text x="${X(t) + (end ? 4 : t === lo ? 4 : 0)}" y="${yt}" text-anchor="${end ? 'end' : t === lo ? 'start' : up ? 'end' : 'start'}" font-size="12" font-weight="600" fill="var(--rd-ink)" stroke="var(--rd-panel)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : ''}${Math.abs(Math.round(v))} µm</text>`);
       }
       return `<svg class="pl-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fit against temperature">${s.join('')}</svg>`;
     }

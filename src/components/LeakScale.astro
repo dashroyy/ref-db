@@ -1,55 +1,71 @@
 ---
 // Leak-test methods on one log scale of leak rate, with the time to lose 1 cm³ of gas at 1 bar for scale.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', blue = 'var(--rd-blue)', ok = 'var(--rd-ok)', accent = 'var(--rd-accent)';
-const e0 = -11, e1 = 1, x0 = 104, x1 = 348;
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', blue = 'var(--rd-blue)';
+const e0 = -11, e1 = 1, x0 = 250, x1 = 836;
 const X = (e: number) => x0 + ((e - e0) / (e1 - e0)) * (x1 - x0);
-const rows: [string, number, number, string][] = [
-  ['Bubble test', -4, 1, accent],
-  ['Pressure decay', -3.5, 1, accent],
-  ['Helium sniffer', -7, -1, blue],
-  ['Helium hood', -8, -2, blue],
-  ['Helium vacuum', -11, -3, ok],
+// name, smallest and largest leak rate as a power of ten, helium tracer or none
+const rows: [string, number, number, boolean][] = [
+  ['bubble test', -4, 1, false],
+  ['pressure decay', -3.5, 1, false],
+  ['helium sniffer', -7, -1, true],
+  ['helium hood', -8, -2, true],
+  ['helium vacuum', -11, -3, true],
 ];
-const top = 40, rh = 28;
+const top = 62, rh = 34, gap = 14;
+const yR = (k: number) => top + k * rh + (rows[k][3] ? gap : 0);
+const yEnd = yR(rows.length - 1) + rh; // under the last bar
 const scale: [number, string][] = [[-9, '32 years'], [-6, '12 days'], [-3, '17 min'], [0, '1 s']];
-const yS = top + rows.length * rh + 30;
+const yS = yEnd + 24;
+const ex = [-10, -8, -6, -4, -2, 0];
 ---
 
 <figure class="viz leakscale">
   <p class="viz-title">Leak rates span twelve orders of magnitude</p>
-  <svg viewBox="0 0 360 250" role="img" aria-labelledby="leakscale-desc" style="max-width: 560px; margin: 0 auto;">
+  <svg viewBox={`0 0 860 ${yS + 34}`} role="img" aria-labelledby="leakscale-desc">
     <desc id="leakscale-desc">
-      Leak rate on a logarithmic scale from 10 to the minus 11 to 10 mbar litres per second. Bubble and pressure-decay
-      tests cover approximately 10 to the minus 4 and above. Helium sniffer and hood tests reach 10 to the minus 7 and
-      10 to the minus 8. Helium vacuum tests reach 10 to the minus 11. For scale, 1 cubic centimetre of gas at 1 bar is
-      lost in 1 second at 1 mbar litre per second, 17 minutes at 10 to the minus 3, 12 days at 10 to the minus 6 and 32
-      years at 10 to the minus 9.
+      Leak rate on a logarithmic scale from 10 to the minus 11 to 10 mbar litres per second, with the smaller leaks on the
+      left. The mark at the left end of each bar is the smallest leak that the method shows. Without a tracer gas, bubble
+      and pressure-decay tests show approximately 10 to the minus 4 and above. With helium, sniffer and hood tests reach
+      10 to the minus 7 and 10 to the minus 8, and vacuum tests reach 10 to the minus 11. For scale, 1 cubic centimetre
+      of gas at 1 bar is lost in 1 second at 1 mbar litre per second, 17 minutes at 10 to the minus 3, 12 days at 10 to
+      the minus 6 and 32 years at 10 to the minus 9.
     </desc>
-    {[-10, -8, -6, -4, -2, 0].map((e) => (
+    <text x={x0} y="16" font-size="12.5" fill={muted}>← smaller leak, more sensitive test</text>
+    <text x={x1} y="16" text-anchor="end" font-size="12.5" fill={muted}>larger leak →</text>
+    {ex.map((e) => (
       <g>
-        <line x1={X(e)} x2={X(e)} y1={top - 6} y2={top + rows.length * rh} stroke="var(--rd-line)"></line>
-        <text x={X(e)} y={top - 12} text-anchor="middle" font-size="10" fill={muted}>10<tspan baseline-shift="super" font-size="7">{e}</tspan></text>
+        <line x1={X(e)} x2={X(e)} y1={top - 10} y2={yEnd} stroke="var(--rd-line)"></line>
+        <text x={X(e)} y={top - 18} text-anchor="middle" font-size="13" fill={ink}>{e === 0 ? '1' : <>10<tspan dy="-5" font-size="10.5">{`−${-e}`}</tspan></>}</text>
       </g>
     ))}
-    <text x="6" y={top - 12} font-size="10" fill={muted}>mbar·L/s</text>
-    {rows.map(([n, a, b, c], k) => (
+    <text x="16" y={top - 18} font-size="12.5" fill={ink}>leak rate, mbar·L/s</text>
+    {scale.map(([e]) => <line x1={X(e)} x2={X(e)} y1={top - 10} y2={yS} stroke={ink} stroke-opacity="0.55" stroke-dasharray="2 5"></line>)}
+    {rows.map(([n, a, b, he], k) => (
       <g>
-        <text x="6" y={top + k * rh + 15} font-size="11" fill={ink}>{n}</text>
-        <rect x={X(a)} y={top + k * rh + 4} width={X(b) - X(a)} height="14" rx="3" fill={c} fill-opacity="0.7"></rect>
+        <text x={x0 - 16} y={yR(k) + rh / 2 + 5} text-anchor="end" font-size="13.5" fill={ink}>{n}</text>
+        <rect x={X(a)} y={yR(k) + 6} width={X(b) - X(a)} height={rh - 12} fill={he ? blue : muted} fill-opacity={he ? 0.75 : 0.55}></rect>
+        <line x1={X(a)} x2={X(a)} y1={yR(k) + 2} y2={yR(k) + rh - 2} stroke={ink} stroke-width="3"></line>
       </g>
     ))}
-    <text x="6" y={yS - 12} font-size="10" fill={muted}>1 cm³ at 1 bar is lost in:</text>
+    {([['no tracer', yR(0), yR(1) + rh, muted], ['helium', yR(2), yR(4) + rh, blue]] as [string, number, number, string][]).map(([n, a, b, c]) => (
+      <g>
+        <path d={`M100,${a + 6} H94 V${b - 6} H100`} fill="none" stroke={c} stroke-width="1.6"></path>
+        <text x="86" y={(a + b) / 2 + (n === 'helium' ? -4 : 5)} text-anchor="end" font-size="12.5" fill={c}>{n}</text>
+        {n === 'helium' && <text x="86" y={(a + b) / 2 + 13} text-anchor="end" font-size="12.5" fill={c}>tracer</text>}
+      </g>
+    ))}
+    <text x="16" y={yS + 5} font-size="12.5" fill={ink}>time to lose 1 cm³ at 1 bar</text>
     <line x1={x0} x2={x1} y1={yS} y2={yS} stroke={muted}></line>
     {scale.map(([e, s]) => (
       <g>
-        <line x1={X(e)} x2={X(e)} y1={yS - 4} y2={yS + 4} stroke={ink}></line>
-        <text x={X(e)} y={yS + 17} text-anchor="middle" font-size="10" fill={ink}>{s}</text>
+        <line x1={X(e)} x2={X(e)} y1={yS - 5} y2={yS + 5} stroke={ink} stroke-width="1.5"></line>
+        <text x={X(e)} y={yS + 22} text-anchor="middle" font-size="13" fill={ink}>{s}</text>
       </g>
     ))}
   </svg>
   <figcaption>
-    1 mbar·L/s is 1 cm³ of gas at 1 bar each second. Each method has a range where it works; the sensitivity in your
-    test comes from the procedure and a calibrated reference leak. A test cannot show a leak smaller than its
-    sensitivity, so "no leak found" means only "smaller than the sensitivity".
+    The mark at the left end of each bar is the smallest leak that the method shows. 1 mbar·L/s is 1 cm³ of gas at 1 bar
+    each second. The sensitivity in your test comes from the procedure and a calibrated reference leak. A test cannot show
+    a leak smaller than its sensitivity, so "no leak found" means only "smaller than the sensitivity".
   </figcaption>
 </figure>

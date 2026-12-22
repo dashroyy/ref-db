@@ -1,91 +1,111 @@
 ---
 // The aft end of a case-bonded grain in half section, cold: the case and its aft dome, the insulation, the liner and the
-// propellant, and a stress-relief flap. The flap is bonded to the propellant but not to the insulation of the dome, so
-// it opens as the grain shrinks toward its middle, and the bond ends at the root of the flap, in rubber. Schematic; the
-// layers and the gap are drawn thicker than they are.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', steel = 'var(--rd-steel)';
-const AX = 262, BORE = 204; // the motor axis and the bore surface
-// the inner surface of the insulation over the dome: a quadratic from the end of the cylinder to the boss
-const Q = { p0: [236, 76], p1: [324, 80], p2: [372, 192] } as const;
-const qb = (t: number) => [
-  (1 - t) ** 2 * Q.p0[0] + 2 * (1 - t) * t * Q.p1[0] + t * t * Q.p2[0],
-  (1 - t) ** 2 * Q.p0[1] + 2 * (1 - t) * t * Q.p1[1] + t * t * Q.p2[1],
-] as const;
-const qn = (t: number) => { // unit normal toward the inside of the motor
-  const dx = 2 * (1 - t) * (Q.p1[0] - Q.p0[0]) + 2 * t * (Q.p2[0] - Q.p1[0]);
-  const dy = 2 * (1 - t) * (Q.p1[1] - Q.p0[1]) + 2 * t * (Q.p2[1] - Q.p1[1]);
-  const l = Math.hypot(dx, dy);
-  return [-dy / l, dx / l] as const;
-};
-const pt = (p: readonly [number, number]) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
-const off = (t: number, d: number) => [qb(t)[0] + qn(t)[0] * d, qb(t)[1] + qn(t)[1] * d] as const;
-// the flap runs from its root to its tip along the dome; the gap opens toward the tip
-const t0 = 0.05, t1 = 0.62, TH = 6, GAP = 9, N = 24;
-const ts = Array.from({ length: N + 1 }, (_, k) => t0 + ((t1 - t0) * k) / N);
-const gapAt = (t: number) => (GAP * (t - t0)) / (t1 - t0);
-const flapOut = ts.map((t) => off(t, gapAt(t)));
-const flapIn = ts.map((t) => off(t, gapAt(t) + TH));
-const flap = `M${flapOut.map(pt).join(' L')} L${[...flapIn].reverse().map(pt).join(' L')} Z`;
-const gap = `M${ts.map((t) => pt(qb(t))).join(' L')} L${[...flapOut].reverse().map(pt).join(' L')} Z`;
-const tip = flapIn[N];
-const endFoot = [tip[0] - 46, BORE] as const; // where the end face meets the bore
-// the insulation thickens into the root of the flap; the propellant and the liner follow it
-const RAMP = 196;
-const ramp = `M${RAMP},76 L${pt(qb(t0))} L${pt(flapOut[0])} L${pt(flapIn[0])} L${RAMP},77 Z`;
-const prop = `M0,78 L${RAMP},78 L${flapIn.map(pt).join(' L')} L${pt(endFoot)} L0,${BORE} Z`;
-const liner = `M0,77 L${RAMP},77 L${flapIn.map(pt).join(' L')}`;
-// case: the cylinder and the dome, and the boss; the insulation inside them
-const caseUp = `M0,60 L236,60 Q338,62 392,188 L404,188 L404,234 L386,234 L386,196 Q330,68 236,67 L0,67 Z`;
-const insul = `M0,67 L236,67 Q330,68 386,196 L372,196 Q324,80 236,76 L0,76 Z`;
-const inhibitor = `M${pt(tip)} L${pt(endFoot)}`;
+// propellant, and a stress-relief flap. The flap is one piece with the insulation at its root. It is bonded to the
+// propellant but not to the insulation of the dome, so it opens as the grain shrinks toward its middle, and the bond
+// ends at the root of the flap, in rubber. Schematic; the layers and the gap are drawn thicker than they are.
+import DrawDefs from './DrawDefs.astro';
+import { bezier, path, span, type Pt } from '../lib/draw';
+
+const CY = 348, XT = 470, RO = 252, A = 178; // axis, tangent line, outside radius and depth of the dome
+const X0 = 16, WALL = 13, INS = 17, TH = 11, GAP = 24, BORE = 78;
+const up = (p: Pt[]) => p.map(([x, r]): Pt => [x, CY - r]);
+const area = (p: Pt[]) => path(up(p));
+const open = (p: Pt[]) => path(up(p), false);
+const rad = (d: number) => (d * Math.PI) / 180;
+/** A point of the dome at the depth t below the outside; phi = 90° at the tangent line. */
+const dome = (phi: number, t: number): Pt => [XT + (A - t) * Math.cos(rad(phi)), (RO - t) * Math.sin(rad(phi))];
+const line = (p0: number, p1: number, t: (phi: number) => number, n = 48) => span(p0, p1, n).map((phi) => dome(phi, t(phi)));
+
+// the case: one outline with the boss, which carries the flange for the nozzle
+const xB0 = XT + 138, xB1 = xB0 + 44, rB = 92, rF = 140;
+const steelShape = area([
+  [X0, RO], ...line(90, 34.5, () => 0), [xB1 - 6, rF], [xB1, rF - 6], [xB1, rB], [xB0 + 6, rB], ...line(30, 90, () => WALL), [X0, RO - WALL],
+]);
+// a tapped hole in the flange, parallel to the axis
+const hole = { y0: CY - 124, y1: CY - 112, x0: xB1 - 26 };
+
+// the insulation and the flap: one piece. The inner line goes along the cylinder, down the ramp, along the flap to its
+// tip, back along the outside of the flap to the root, and along the dome to the boss.
+const p0 = 78, p1 = 49; // the root and the tip of the flap
+const tDome = (phi: number) => WALL + INS + 7 * Math.cos(rad(phi)) ** 2;
+const gapAt = (phi: number) => GAP * ((p0 - phi) / (p0 - p1)) ** 1.15;
+const flapOut = line(p0, p1, (phi) => tDome(phi) + gapAt(phi));
+const flapIn = line(p0, p1, (phi) => tDome(phi) + gapAt(phi) + TH);
+const rIns = RO - WALL - INS;
+const ramp = bezier([[XT - 96, rIns], [XT - 40, rIns], [flapIn[0][0] - 46, flapIn[0][1] + 3], flapIn[0]], 24);
+const inner: Pt[] = [[X0, rIns], ...ramp, ...flapIn.slice(1)];
+const tipMid: Pt = [(flapIn[48][0] + flapOut[48][0]) / 2, (flapIn[48][1] + flapOut[48][1]) / 2];
+const tip = bezier([flapIn[48], [flapIn[48][0] + 4, flapIn[48][1] - 4], [flapOut[48][0] + 4, flapOut[48][1] - 4], flapOut[48]], 8);
+const domeIns = line(p0, 25.4, tDome, 60);
+const rubber = area([
+  [X0, RO - WALL], ...line(90, 30, () => WALL), [xB0 + 6, rB], ...domeIns.slice().reverse(), ...flapOut.slice(1, -1), ...tip.slice().reverse(), ...flapIn.slice().reverse(), ...ramp.slice().reverse(), [X0, rIns],
+]);
+const release = open(line(p0, p1, tDome, 40));
+const gap = area([...flapOut, ...line(p1, p0, tDome)]);
+
+// the grain and its inhibited end face
+const foot: Pt = [flapIn[48][0] - 62, BORE];
+const face = bezier([flapIn[48], [flapIn[48][0] - 6, flapIn[48][1] - 22], [foot[0] + 18, BORE + 18], foot], 20);
+const grain = area([...inner, ...face.slice(1), [X0, BORE]]);
+const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const root = up([mid(flapOut[1], flapIn[0])])[0];
+const gapMid = up([dome(56, tDome(56) + gapAt(56) / 2)])[0];
+const flapMid = up([mid(flapOut[22], flapIn[22])])[0];
+const faceMid = up([face[11]])[0];
+const ink = 'var(--rd-ink)', hot = 'var(--rd-accent)';
+const labels: { t: string[]; x: number; y: number; to: Pt; from: Pt; c?: string; end?: boolean }[] = [
+  { t: ['case'], x: 60, y: 60, from: [76, 66], to: [76, CY - RO + WALL / 2] },
+  { t: ['insulation'], x: 146, y: 60, from: [184, 66], to: [184, CY - RO + WALL + INS / 2] },
+  { t: ['liner'], x: 276, y: 60, from: [295, 66], to: [295, CY - rIns] },
+  { t: ['root of the flap:', 'the bond ends in rubber'], x: 552, y: 44, from: [546, 52], to: root },
+  { t: ['release layer:', 'the gap opens'], x: 676, y: 122, from: [670, 128], to: gapMid, c: hot },
+  { t: ['aft boss'], x: 700, y: 232, from: [694, 228], to: [xB1 - 14, CY - 130] },
+  { t: ['flap, bonded to', 'the propellant'], x: 420, y: 216, from: [426, 208], to: flapMid, end: true },
+  { t: ['end of the grain, inhibited'], x: 556, y: 306, from: [550, 298], to: faceMid },
+];
 ---
 
 <figure class="viz bdf">
   <p class="viz-title">The end of a case-bonded grain, cold, with a stress-relief flap</p>
-  <svg viewBox="0 0 440 280" role="img" aria-labelledby="bdf-desc" style="max-width: 640px; margin: 0 auto;">
+  <svg viewBox="0 0 860 366" role="img" aria-labelledby="bdf-desc">
     <desc id="bdf-desc">
       Half section through the aft end of a motor, cold. From the outside in: the case, which curves into the aft dome
-      and ends at the boss; the insulation; the thin liner; and the propellant, with its bore along the bottom. Along the
-      dome, a flap of insulation runs from its root, near the end of the cylinder, to its tip. The propellant is bonded
-      to the inside of the flap. The outside of the flap is not bonded to the insulation of the dome, so as the cold grain
-      shrinks toward its middle the flap opens and a gap appears between the flap and the dome. The bond between the
-      propellant and the case ends at the root of the flap, in rubber. The end face of the grain is inhibited.
+      and ends at the boss; the insulation; the thin liner; and the propellant, with its bore along the bottom. Near the
+      end of the cylinder the insulation splits. One part follows the dome. The other part is the flap, which runs from
+      its root to its tip along the propellant and is bonded to it. The outside of the flap is not bonded to the
+      insulation of the dome. The cold grain shrinks toward its middle, so the flap opens and a gap grows toward its tip.
+      The bond between the propellant and the case ends at the root of the flap, in rubber. The end face of the grain is
+      inhibited.
     </desc>
-    <path d={caseUp} fill={steel} fill-opacity="0.6" stroke={muted}></path>
-    <path d={insul} fill="var(--rd-insul)" fill-opacity="0.9"></path>
-    <path d={ramp} fill="var(--rd-insul)" fill-opacity="0.9"></path>
-    <path d={prop} fill="var(--rd-propellant)" fill-opacity="0.55"></path>
-    <path d={gap} fill="var(--rd-panel)" stroke={hot} stroke-width="1" stroke-dasharray="3 2"></path>
-    <path d={flap} fill="var(--rd-insul)" stroke={ink} stroke-width="0.8"></path>
-    <path d={liner} fill="none" stroke={ink} stroke-width="2"></path>
-    <path d={inhibitor} fill="none" stroke={hot} stroke-width="3"></path>
-    <line x1="0" x2="440" y1={AX} y2={AX} stroke={muted} stroke-dasharray="10 3 2 3"></line>
+    <DrawDefs id="bdf" />
+    <path d={grain} fill="var(--rd-propellant)"></path>
+    <path d={rubber} fill="var(--rd-insul)" stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round"></path>
+    <path d={gap} fill={hot} fill-opacity="0.13"></path>
+    <path d={steelShape} fill="var(--rd-steel)" stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round"></path>
+    <path d={steelShape} fill="url(#bdf-cut)"></path>
+    <path d={`M${xB1},${hole.y0} H${hole.x0 + 3} L${hole.x0 - 1},${(hole.y0 + hole.y1) / 2} L${hole.x0 + 3},${hole.y1} H${xB1} Z`} fill="var(--rd-panel)" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+    <line x1={hole.x0 - 10} x2={xB1 + 12} y1={(hole.y0 + hole.y1) / 2} y2={(hole.y0 + hole.y1) / 2} stroke={ink} stroke-opacity="0.7" stroke-width="0.8" stroke-dasharray="9 3 2 3"></line>
+    <path d={open(inner)} fill="none" stroke={ink} stroke-width="2.2" stroke-linejoin="round"></path>
+    <path d={open(face)} fill="none" stroke="var(--rd-insul)" stroke-width="7" stroke-linecap="round"></path>
+    <path d={release} fill="none" stroke={hot} stroke-width="2" stroke-dasharray="6 4"></path>
+    <line x1={X0} x2="760" y1={CY} y2={CY} stroke="var(--rd-muted)" stroke-width="1" stroke-dasharray="14 4 3 4"></line>
+
     <!-- the grain shrinks toward its middle when cold -->
-    <defs><marker id="bdf-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={ink}></path></marker></defs>
-    <line x1="232" x2="168" y1="150" y2="150" stroke={ink} stroke-width="2" marker-end="url(#bdf-a)"></line>
-    <text x="164" y="140" text-anchor="end" font-size="11" fill={ink}>cold: the grain</text>
-    <text x="164" y="154" text-anchor="end" font-size="11" fill={ink}>shrinks this way</text>
-    <text x="60" y="186" font-size="12" fill={muted}>propellant</text>
-    <text x="60" y="230" font-size="11" fill={muted}>bore</text>
-    <!-- layer labels -->
-    <line x1="40" x2="40" y1="34" y2="62" stroke={muted}></line>
-    <text x="40" y="28" text-anchor="middle" font-size="11" fill={ink}>case</text>
-    <line x1="104" x2="104" y1="34" y2="71" stroke={muted}></line>
-    <text x="104" y="28" text-anchor="middle" font-size="11" fill={ink}>insulation</text>
-    <line x1="176" x2="176" y1="34" y2="77" stroke={muted}></line>
-    <text x="176" y="28" text-anchor="middle" font-size="11" fill={ink}>liner</text>
-    <!-- flap labels -->
-    <line x1="300" y1="30" x2={flapOut[2][0]} y2={flapOut[2][1] + 3} stroke={muted}></line>
-    <text x="304" y="22" font-size="11" fill={ink}>flap root: the bond</text>
-    <text x="304" y="36" font-size="11" fill={ink}>ends in rubber</text>
-    <line x1="404" y1="72" x2={(qb(0.45)[0] + off(0.45, gapAt(0.45))[0]) / 2} y2={(qb(0.45)[1] + off(0.45, gapAt(0.45))[1]) / 2} stroke={muted}></line>
-    <text x="436" y="54" text-anchor="end" font-size="11" fill={hot}>release layer:</text>
-    <text x="436" y="68" text-anchor="end" font-size="11" fill={hot}>the gap opens</text>
-    <line x1="300" y1="244" x2={(tip[0] + endFoot[0]) / 2} y2={(tip[1] + endFoot[1]) / 2} stroke={muted}></line>
-    <text x="304" y="252" font-size="11" fill={ink}>grain end,</text>
-    <text x="304" y="266" font-size="11" fill={ink}>inhibited</text>
-    <line x1="256" y1="132" x2={flapIn[12][0] - 2} y2={flapIn[12][1] - 2} stroke={muted}></line>
-    <text x="252" y="128" text-anchor="end" font-size="11" fill={ink}>flap</text>
+    <g font-size="13" fill="var(--rd-panel)">
+      <text x="64" y="172" font-weight="600">propellant</text>
+      <text x="64" y="204">cold, it shrinks this way</text>
+    </g>
+    <line x1="250" x2="66" y1="222" y2="222" stroke="var(--rd-panel)" stroke-width="2.4"></line>
+    <path d="M76,214 L60,222 L76,230 Z" fill="var(--rd-panel)"></path>
+    <text x="64" y="306" font-size="13" fill="var(--rd-muted)">bore</text>
+
+    {labels.map((l) => (
+      <g>
+        <line x1={l.from[0]} y1={l.from[1]} x2={l.to[0]} y2={l.to[1]} stroke={l.end ? 'var(--rd-panel)' : ink} stroke-opacity="0.75" stroke-width="1"></line>
+        <circle cx={l.to[0]} cy={l.to[1]} r="2.6" fill={l.c ?? ink} stroke="var(--rd-panel)" stroke-width="0.8"></circle>
+        {l.t.map((s, k) => <text x={l.x} y={l.y + 17 * k} font-size="13" text-anchor={l.end ? 'end' : 'start'} fill={l.end ? 'var(--rd-panel)' : (l.c ?? ink)}>{s}</text>)}
+      </g>
+    ))}
   </svg>
   <figcaption>
     Cold, the grain shrinks toward its middle. In the cylinder the bond holds it. At the end, the flap lets the propellant

@@ -6,6 +6,7 @@
 // then the O-ring unrolled, with the gas that reaches it.
 // State: vent() in src/lib/explainers.ts.
 import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
 import { VENT, vent, ventFactor, ventPlot, ventRound, attrs } from '../lib/explainers';
 
 const S = vent([1, 1, 1, 1]);
@@ -16,58 +17,63 @@ const f2 = ventRound(ventFactor(VENT.dBig));
 const steps = [
   {
     ms: VENT.ms[0],
-    html: `<b>Ignition: the ring needs the pressure.</b> This is a section through a bore-seal joint, with the gap drawn many times wider. In the 1986 Shuttle booster field joint, the gap at the primary O-ring opened by about ${VENT.gap} mm as the case pressurised. The opening was almost complete at ${VENT.tGap} ms. Thus the pressure behind the ring had to push it into the gap. The Rogers Commission said that ideally this occurs ${VENT.ideal[0]} to ${VENT.ideal[1]} ms after ignition, before the gap opens much.`,
+    html: `<b>Ignition: the ring needs the pressure.</b> In the 1986 Shuttle booster field joint, the gap at the primary O-ring opened by about ${VENT.gap} mm as the case pressurised. The opening was almost complete at ${VENT.tGap} ms. Thus the pressure behind the ring had to push it into the gap, ideally ${VENT.ideal[0]} to ${VENT.ideal[1]} ms after ignition, before the gap opens much.`,
   },
   {
     ms: VENT.ms[1],
-    html: `<b>The putty holds the pressure.</b> Zinc chromate putty filled the gap as a thermal barrier. The designers expected it to move like a piston and push the O-ring into the gap. But in one test, putty kept in humid air delayed the pressure at the O-ring by ${VENT.delay} ms at 24 °C. At −7 °C, the delay was ${VENT.delayCold} s. The Commission found that the putty was highly variable. In sub-scale tests at the temperature and squeeze of several 51-L joints, the O-ring did not seal when the putty held the pressure for 250 to 500 ms. The Commission said that these tests do not fully copy the real joint.`,
+    html: `<b>The putty holds the pressure.</b> Putty filled the gap as a thermal barrier. The designers expected it to move like a piston and push the O-ring into the gap. But in one test, putty kept in humid air delayed the pressure at the O-ring by ${VENT.delay} ms at 24 °C. At −7 °C, the delay was ${VENT.delayCold} s. The gap opened, but the ring got no pressure.`,
   },
   {
     ms: VENT.ms[2],
-    html: `<b>One blowhole, one jet.</b> When putty gives way at its weakest place, all the flow goes through one hole. The same gas that could reach the whole ring now reaches about 2 mm of it. For a 0.3 m joint, that is about ${f1} times more gas on each millimetre. For the 3.7 m booster, it is about ${f2} times. These ratios are computed for illustration. They are not erosion rates. Thiokol judged the damage worse with a smaller hole and a larger free volume. On STS-2, the primary ring lost ${VENT.sts2} mm of its ${VENT.section} mm section. Thiokol said that a jet of hot gas through blowholes in the putty probably caused this. The Commission found that each case of heat damage to an O-ring came with a leak path in the putty. Joints with no damage may also have had leak paths.`,
+    html: `<b>One blowhole, one jet.</b> The putty gives way at its weakest place, and all the flow goes through one hole. The gas that could reach the whole ring now reaches about 2 mm of it. For a 0.3 m joint, that is about ${f1} times more gas on each millimetre. For the 3.7 m booster, it is about ${f2} times. These ratios are not erosion rates.`,
   },
   {
     ms: VENT.ms[3],
-    html: `<b>Vent all round, or close all round.</b> NASA's 2011 review of the booster (Moore and Phelps) gives this lesson: thermal barriers made from putty can focus hot gas jets that damage the seal. In the 2000s, nozzle joints 2 and 5 of the Shuttle booster lost their RTV fill and got a braided carbon fibre rope in front of the O-rings. The rope is porous, so the gas goes through all round and is cooled. The rope requirement is to cool joint gas of up to ${VENT.gasIn} °C to less than 316 °C, which the O-rings can accept for a short time. In the full-scale test of 2001, the gas behind the ropes was about ${VENT.gasOut} °C. In simulator tests, the space behind the rope filled in about ${VENT.fill[0]} to ${VENT.fill[1]} s. After 1986, the field joints got a bonded insulation J-leg that the pressure closes all round. The joint opens very little, so the O-ring does not need pressure to seal. ATK reported ${VENT.jlegFlown} field joints with no anomaly beyond the J-leg. On STS-78 in 1996, a new adhesive let hot gas into the J-leg of the field joints, but no heat got to the O-rings. The nozzle-to-case joint got a J-leg with a rope behind it.`,
+    html: `<b>Vent all round, or close all round.</b> A braided carbon fibre rope is porous. The gas goes through all round and is cooled, and the ring gets its pressure. An insulation J-leg does the opposite: the pressure presses it on the other face and closes the gap all round. Then the O-ring gets no pressure, so the joint must open very little.`,
   },
 ];
 const ropeDots = Array.from({ length: 15 }, (_, i) => putty[0] + 3 + i * 5.1);
 const pTicks = [0, 2, 4, 6];
 const tTicks = [0, 200, 400, 600, 800];
 const arrowsB = Array.from({ length: 13 }, (_, i) => strip.x0 + 10 + i * 19.2);
-const putCol = '#a8963e';
+const xi = putty[1] + 18; // the insulation ends here; steel after it
+const pock = VENT.jleg[1] - 4; // the pocket under the J-leg
 ---
 
-<Explainer name="vent" title="Animation · a joint fill that holds the pressure, then jets hot gas onto the O-ring" steps={steps}>
+<Explainer name="vent" title="Animation · one hole in a joint fill makes a hot jet" steps={steps}>
   <svg viewBox="0 0 860 320" role="img" aria-labelledby="vt-desc">
     <desc id="vt-desc">
       Left: a section through a bore-seal joint, the gap drawn many times wider, with the chamber on the left and an
       O-ring in a groove on the right. In the 1986 Shuttle booster joint the gap opened about {VENT.gap} millimetres, so
       the pressure had to push the ring into the gap. In a test, humid putty held the pressure for {VENT.delay}
       milliseconds. When putty gives way at one place, one jet of hot gas can erode one spot of the ring. A porous carbon
-      fibre rope lets the gas through all round and cools it, and an insulation J-leg that the pressure closes stops the
-      gas all round. Right:
-      the pressure at the O-ring against time, then the O-ring unrolled: one jet on about 2 millimetres for the putty, gas
+      fibre rope lets the gas through all round and cools it. An insulation J-leg is bonded to one part. The pressure
+      under it presses it on the other part, and the gap closes all round. Right: the pressure at the O-ring against time, then the O-ring unrolled: one jet on about 2 millimetres for the putty, gas
       all round for the rope, and none for the J-leg.
     </desc>
-    <defs>
-      <marker id="vt-hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-hot)"></path>
-      </marker>
-    </defs>
+    <DrawDefs id="vt" />
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="24" font-size="14" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <!-- the joint -->
     <rect data-k="chamber" x={xc} y={top} width={xm - xc} height={bot - top} fill="var(--rd-hot)" {...attrs(S.chamber)}></rect>
-    <text x={xc} y={top - 8} font-size="11" fill="var(--rd-hot)">chamber</text>
-    <rect data-k="upper" x={xm} width={x1 - xm} height={gTop - top} fill="var(--rd-steel)" fill-opacity="0.45" {...attrs(S.upper)}></rect>
-    <path d={`M${xm},${gBot} H${groove[0]} V${gBotG} H${groove[1]} V${gBot} H${x1} V${bot} H${xm} Z`} fill="var(--rd-steel)" fill-opacity="0.45"></path>
+    <!-- the two parts: insulation near the chamber, then steel -->
+    <rect data-k="upper" x={xi} width={x1 - xi} height={gTop - top} fill="var(--rd-steel)" fill-opacity="0.6" {...attrs(S.upper)}></rect>
+    <rect data-k="upperC" x={xi} width={x1 - xi} height={gTop - top} fill="url(#vt-cut)" {...attrs(S.upperC)}></rect>
+    <rect data-k="upperI" x={xm} width={xi - xm} height={gTop - top} fill="var(--rd-insul)" fill-opacity="0.85" {...attrs(S.upperI)}></rect>
+    <path d={`M${xi},${gBot} H${groove[0]} V${gBotG} H${groove[1]} V${gBot} H${x1} V${bot} H${xi} Z`} fill="var(--rd-steel)" fill-opacity="0.6"></path>
+    <path d={`M${xi},${gBot} H${groove[0]} V${gBotG} H${groove[1]} V${gBot} H${x1} V${bot} H${xi} Z`} fill="url(#vt-cut2)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></path>
+    <rect x={xm} y={gBot} width={xi - xm} height={bot - gBot} fill="var(--rd-insul)" fill-opacity="0.85"></rect>
+    <!-- the pocket under the J-leg: the pressure in it lifts the leg -->
+    <g data-k="pocket" {...attrs(S.pocket)}>
+      <path d={`M${xm},${gBot - 0.5} H${pock} V${gBot + 12} Q${pock},${gBot + 20} ${pock - 8},${gBot + 20} H${xm} Z`} fill="var(--rd-panel)"></path>
+      <path d={`M${xm},${gBot} H${pock} V${gBot + 12} Q${pock},${gBot + 20} ${pock - 8},${gBot + 20} H${xm} Z`} fill="var(--rd-hot)" fill-opacity="0.75"></path>
+    </g>
     <rect data-k="segA" x={xm} fill="var(--rd-hot)" {...attrs(S.segA)}></rect>
     <rect data-k="segC" x={putty[1]} width={groove[0] - putty[1]} fill="var(--rd-hot)" {...attrs(S.segC)}></rect>
     <rect data-k="segG" x={groove[0]} fill="var(--rd-hot)" {...attrs(S.segG)}></rect>
-    <rect data-k="putty" x={putty[0]} width={putty[1] - putty[0]} fill={putCol} fill-opacity="0.9" {...attrs(S.putty)}></rect>
+    <rect data-k="putty" x={putty[0]} width={putty[1] - putty[0]} fill="var(--rd-warn)" fill-opacity="0.65" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" {...attrs(S.putty)}></rect>
     <rect data-k="hole" x={putty[0]} width={putty[1] - putty[0]} height="3" fill="var(--rd-hot)" {...attrs(S.hole)}></rect>
     <g data-k="ropeG" {...attrs(S.ropeG)}>
       {ropeDots.map((x) => (
@@ -77,55 +83,69 @@ const putCol = '#a8963e';
         </g>
       ))}
     </g>
-    <path data-k="jleg" fill="var(--rd-insul)" {...attrs(S.jleg)}></path>
+    <g data-k="jleg" {...attrs(S.jleg)}>
+      <path data-k="jlegO" fill="none" stroke="var(--rd-ink)" stroke-width="10" stroke-linejoin="round" {...attrs(S.jlegO)}></path>
+      <path data-k="jlegF" fill="none" stroke="var(--rd-insul)" stroke-width="8" stroke-linejoin="round" {...attrs(S.jlegF)}></path>
+    </g>
     <path data-k="jet" fill="var(--rd-hot)" {...attrs(S.jet)}></path>
     <ellipse data-k="oring" rx={oring.rx} fill="var(--rd-ink)" fill-opacity="0.78" {...attrs(S.oring)}></ellipse>
-    <circle data-k="erode" fill="var(--rd-accent)" {...attrs(S.erode)}></circle>
+    <circle data-k="erode" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="0.8" {...attrs(S.erode)}></circle>
     {Array.from({ length: 8 }, (_, i) => (
       <circle data-k={`gd${i}`} r="2.6" {...attrs(S[`gd${i}`])}></circle>
     ))}
-    <text data-k="puttyT" x={(putty[0] + putty[1]) / 2} y="128" font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.puttyT)}>putty</text>
-    <text data-k="ropeT" x={(putty[0] + putty[1]) / 2} y="128" font-size="11" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.ropeT)}>porous carbon fibre rope</text>
-    <text data-k="jetT" x="292" y="128" font-size="11" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.jetT)}>a jet on one spot</text>
-    <text data-k="gapT" x={x1} y="78" font-size="11" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.gapT)}>{S.gapT.text}</text>
-    <text data-k="capT" x={x1} y="78" font-size="11" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.capT)}>the joint opens very little</text>
-    <text x="280" y="206" font-size="11" text-anchor="middle" fill="var(--rd-ink)">free volume</text>
-    <text x={(groove[0] + groove[1]) / 2} y="206" font-size="11" text-anchor="middle" fill="var(--rd-ink)">O-ring</text>
-    <text data-k="erodeT" x={(groove[0] + groove[1]) / 2} y="222" font-size="11" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.erodeT)}>eroded</text>
-    <text data-k="jlegT" x={xm + 6} y="222" font-size="11" fill="var(--rd-ink)" {...attrs(S.jlegT)}>J-leg, closed by the pressure</text>
-    <text x={(xc + x1) / 2} y="262" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">a section through the joint, the gap drawn many times wider</text>
+    <text class="halo" data-k="puttyT" x={(putty[0] + putty[1]) / 2} y="128" font-size="12" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.puttyT)}>putty</text>
+    <text class="halo" data-k="ropeT" x={(putty[0] + putty[1]) / 2} y="128" font-size="12" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.ropeT)}>porous carbon fibre rope</text>
+    <text class="halo" data-k="jetT" x="292" y="128" font-size="12" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.jetT)}>a jet on one spot</text>
+    <text data-k="gapT" x={x1} y="78" font-size="12" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.gapT)}>{S.gapT.text}</text>
+    <text data-k="capT" x={x1} y="78" font-size="12" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.capT)}>the joint opens very little</text>
+    <line x1="292" x2="292" y1="177" y2={gBot - 4} stroke="var(--rd-ink)" stroke-width="0.9"></line>
+    <circle cx="292" cy={gBot - 4} r="2" fill="var(--rd-ink)"></circle>
+    <text x="292" y="188" font-size="12" text-anchor="middle" class="halo" fill="var(--rd-ink)">free volume</text>
+    <text x={(groove[0] + groove[1]) / 2} y="206" font-size="12" text-anchor="middle" class="halo" fill="var(--rd-ink)">O-ring</text>
+    <text class="halo" data-k="erodeT" x={(groove[0] + groove[1]) / 2} y="222" font-size="12" text-anchor="middle" fill="var(--rd-accent)" {...attrs(S.erodeT)}>eroded</text>
+    <g data-k="jlegT" {...attrs(S.jlegT)}>
+      <line x1="104" x2="104" y1="187" y2="150" stroke="var(--rd-ink)" stroke-width="0.9"></line>
+      <circle cx="104" cy="150" r="2" fill="var(--rd-ink)"></circle>
+      <text x={xm + 6} y="199" font-size="12" class="halo" fill="var(--rd-ink)">J-leg</text>
+    </g>
+    <text x={(xc + xm) / 2} y="192" font-size="12" text-anchor="middle" class="halo" fill="var(--rd-ink)" transform={`rotate(-90 ${(xc + xm) / 2} 188)`}>chamber</text>
+    <text x={xm + 8} y="109" font-size="12" class="halo" fill="var(--rd-ink)">insulation</text>
+    <text x={xm + 8} y="224" font-size="12" class="halo" fill="var(--rd-ink)">insulation</text>
+    <text x={x1 - 8} y="109" font-size="12" text-anchor="end" class="halo" fill="var(--rd-ink)">steel</text>
+    <text x={x1 - 8} y="224" font-size="12" text-anchor="end" class="halo" fill="var(--rd-ink)">steel</text>
+    <text x={(xc + x1) / 2} y="262" font-size="12" text-anchor="middle" fill="var(--rd-muted)">a section through the joint, the gap drawn many times wider</text>
 
     <!-- the pressure at the O-ring -->
     <g data-k="chartG" {...attrs(S.chartG)}>
-      <text x={chart.x0} y="84" font-size="11.5" fill="var(--rd-muted)">pressure, MPa</text>
+      <text x={chart.x0} y="84" font-size="12" fill="var(--rd-muted)">pressure, MPa</text>
       <g>
         <rect x={cx(VENT.ideal[0])} y={cy(7)} width={cx(VENT.ideal[1]) - cx(VENT.ideal[0])} height={chart.y0 - cy(7)} fill="var(--rd-ok)" fill-opacity="0.16"></rect>
       </g>
-      <text x={cx(VENT.ideal[0]) + 3} y={cy(7) + 12} font-size="11" fill="var(--rd-ok)">ideally sealed by now</text>
+      <text x={cx(VENT.ideal[0]) + 3} y={cy(7) + 12} font-size="12" fill="var(--rd-ok)">ideally sealed by now</text>
       <line x1={chart.x0} x2={chart.x0} y1={chart.y0} y2={cy(7)} stroke="var(--rd-muted)"></line>
       <line x1={chart.x0} x2={chart.x1} y1={chart.y0} y2={chart.y0} stroke="var(--rd-muted)"></line>
       {pTicks.map((v) => (
         <g>
           <line x1={chart.x0 - 4} x2={chart.x0} y1={cy(v)} y2={cy(v)} stroke="var(--rd-muted)"></line>
-          <text x={chart.x0 - 7} y={cy(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+          <text x={chart.x0 - 7} y={cy(v) + 4} font-size="12" text-anchor="end" fill="var(--rd-muted)">{v}</text>
         </g>
       ))}
       {tTicks.map((v) => (
         <g>
           <line x1={cx(v)} x2={cx(v)} y1={chart.y0} y2={chart.y0 + 4} stroke="var(--rd-muted)"></line>
-          <text x={cx(v)} y={chart.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+          <text x={cx(v)} y={chart.y0 + 16} font-size="12" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
         </g>
       ))}
-      <text x={(chart.x0 + chart.x1) / 2} y={chart.y0 + 32} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">ms after ignition (schematic)</text>
+      <text x={(chart.x0 + chart.x1) / 2} y={chart.y0 + 32} font-size="12" text-anchor="middle" fill="var(--rd-muted)">ms after ignition (schematic)</text>
       <path data-k="cC" fill="none" stroke="var(--rd-muted)" stroke-width="1.5" stroke-dasharray="2 3" {...attrs(S.cC)}></path>
       <path data-k="cO" fill="none" stroke="var(--rd-blue)" stroke-width="2" {...attrs(S.cO)}></path>
       <path data-k="cP" fill="none" stroke="var(--rd-accent)" stroke-width="2.2" {...attrs(S.cP)}></path>
-      <text x="800" y={cy(VENT.pc) - 8} font-size="11" text-anchor="middle" fill="var(--rd-muted)">chamber</text>
-      <text data-k="lO" x={cx(250)} y="190" font-size="11" fill="var(--rd-blue)" {...attrs(S.lO)}>at the ring, open path</text>
-      <text data-k="lP" x={chart.x0 + 10} y={chart.y0 - 8} font-size="11" fill="var(--rd-accent)" {...attrs(S.lP)}>at the ring, putty</text>
+      <text x="806" y={cy(VENT.pc) + 16} font-size="12" text-anchor="middle" fill="var(--rd-muted)">chamber</text>
+      <text data-k="lO" x={cx(250)} y="190" font-size="12" fill="var(--rd-blue)" {...attrs(S.lO)}>at the ring, open path</text>
+      <text data-k="lP" x={cx(515)} y={chart.y0 - 7} font-size="12" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.lP)}>at the ring, putty</text>
       <g data-k="v530" {...attrs(S.v530)}>
-        <line x1={cx(VENT.delay)} x2={cx(VENT.delay)} y1={chart.y0} y2={cy(3.5)} stroke="var(--rd-accent)" stroke-dasharray="3 3"></line>
-        <text x={cx(VENT.delay)} y={cy(3.5) - 5} font-size="11" text-anchor="middle" fill="var(--rd-accent)">{VENT.delay} ms</text>
+        <line x1={cx(VENT.delay)} x2={cx(VENT.delay)} y1={chart.y0} y2={cy(2.2)} stroke="var(--rd-accent)" stroke-dasharray="3 3"></line>
+        <text x={cx(VENT.delay) - 6} y={cy(2.2) + 11} font-size="12" text-anchor="end" fill="var(--rd-accent)">{VENT.delay} ms</text>
       </g>
     </g>
 
@@ -134,35 +154,42 @@ const putCol = '#a8963e';
       <g>
         <rect x={strip.x0} y={strip.ys[0] - 5} width={strip.x1 - strip.x0} height="10" fill="var(--rd-ink)" fill-opacity="0.7"></rect>
       </g>
-      <text x={strip.x0} y={strip.ys[0] - 30} font-size="11" fill="var(--rd-ink)">putty: one blowhole</text>
+      <text x={strip.x0} y={strip.ys[0] - 30} font-size="12" fill="var(--rd-ink)">putty: one blowhole</text>
       <g data-k="rowAa" {...attrs(S.rowAa)}>
         <path d={`M650,${strip.ys[0] - 24} V${strip.ys[0] - 8}`} stroke="var(--rd-hot)" stroke-width="3" marker-end="url(#vt-hot)"></path>
       </g>
       <ellipse data-k="hot" cx="650" cy={strip.ys[0]} ry="5" fill="var(--rd-accent)" {...attrs(S.hot)}></ellipse>
-      <text data-k="rowAt" x={strip.x1} y={strip.ys[0] + 22} font-size="11" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.rowAt)}>about {f1} times more gas per mm</text>
+      <text data-k="rowAt" x={strip.x1} y={strip.ys[0] + 22} font-size="12" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.rowAt)}>about {f1} times more gas per mm</text>
       <g data-k="rowB" {...attrs(S.rowB)}>
-        <text x={strip.x0} y={strip.ys[1] - 30} font-size="11" fill="var(--rd-ink)">rope: vents all round, cooled</text>
+        <text x={strip.x0} y={strip.ys[1] - 30} font-size="12" fill="var(--rd-ink)">rope: vents all round, cooled</text>
         <g>
           <rect x={strip.x0} y={strip.ys[1] - 5} width={strip.x1 - strip.x0} height="10" fill="var(--rd-ink)" fill-opacity="0.7"></rect>
         </g>
         <path d={arrowsB.map((x) => `M${x},${strip.ys[1] - 22} V${strip.ys[1] - 8} M${x - 3},${strip.ys[1] - 12} L${x},${strip.ys[1] - 7} L${x + 3},${strip.ys[1] - 12}`).join(' ')} fill="none" stroke="var(--rd-blue)" stroke-width="1.5"></path>
       </g>
       <g data-k="rowC" {...attrs(S.rowC)}>
-        <text x={strip.x0} y={strip.ys[2] - 30} font-size="11" fill="var(--rd-ink)">J-leg: closed all round</text>
+        <text x={strip.x0} y={strip.ys[2] - 30} font-size="12" fill="var(--rd-ink)">J-leg: closed all round</text>
         <g>
           <rect x={strip.x0} y={strip.ys[2] - 17} width={strip.x1 - strip.x0} height="6" fill="var(--rd-insul)"></rect>
           <rect x={strip.x0} y={strip.ys[2] - 5} width={strip.x1 - strip.x0} height="10" fill="var(--rd-ink)" fill-opacity="0.7"></rect>
         </g>
       </g>
-      <text x={(strip.x0 + strip.x1) / 2} y="290" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">the O-ring unrolled, 0.94 m here</text>
+      <text x={(strip.x0 + strip.x1) / 2} y="290" font-size="12" text-anchor="middle" fill="var(--rd-muted)">the O-ring unrolled, 0.94 m here</text>
     </g>
   </svg>
   <Fragment slot="caption">
-    The 1986 joint numbers are from the Rogers Commission report (Vol. 1, Ch. 4 and 6); the pressure curves are schematic.
-    The jet width of 2 mm is the 0.08 in jet of the NASA Glenn rope requirement (Steinetz and Dunlap, NASA/TM-1999-209278).
-    The rope numbers are from NASA and ATK Thiokol reports. Full-scale tests with a flaw cut through the J-leg in front
-    of the rope gave about 150 to 200 °C behind the rope. The rope joint fills more slowly than 100 to 200 ms. That window was
-    for the 1986 field joint, whose gap opened as the case pressurised. The rope requirement asks only that the space
-    behind the rope gets to chamber pressure in an acceptable time.
+    The 1986 joint numbers are from the Rogers Commission report (Vol. 1, Ch. 4 and 6); the drawing and the pressure
+    curves are schematic. In sub-scale tests at the temperature and squeeze of several 51-L joints, the O-ring did not
+    seal when the putty held the pressure for 250 to 500 ms. The Commission said that these tests do not fully copy the
+    real joint. On STS-2, the primary ring lost {VENT.sts2} mm of its {VENT.section} mm section, and Thiokol gave a jet
+    of hot gas through blowholes in the putty as the probable cause. NASA's 2011 review (Moore and Phelps) gives the
+    lesson on putty. The jet width of 2 mm is the 0.08 in jet of the NASA Glenn rope requirement (Steinetz and Dunlap,
+    NASA/TM-1999-209278). The rope must cool joint gas of up to {VENT.gasIn} °C to less than 316 °C. In the full-scale
+    test of 2001, the gas behind the ropes was about {VENT.gasOut} °C. In simulator tests, the space behind the rope
+    filled in about {VENT.fill[0]} to {VENT.fill[1]} s. That is slower than 100 to 200 ms, but this window was for the
+    1986 field joint, whose gap opened. After 1986, ATK reported {VENT.jlegFlown} field joints with no anomaly beyond the
+    J-leg. On STS-78 in 1996, a new adhesive let hot gas into the J-leg of the field joints, but no heat got to the
+    O-rings. The nozzle-to-case joint got a J-leg with a rope behind it. Full-scale tests with a flaw cut through this
+    J-leg gave about 150 to 200 °C behind the rope.
   </Fragment>
 </Explainer>

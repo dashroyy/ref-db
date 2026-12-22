@@ -1,105 +1,140 @@
 ---
-// Animation: hydrogen from plating in a notched high-strength steel part. Part A is baked soon after plating and does
-// not crack. Part B is not baked: under a sustained load the hydrogen moves to the notch root and the part cracks later.
+// Animation: hydrogen from plating in two high-strength steel bolts. Bolt A is baked soon after plating and does not
+// crack. Bolt B is not baked: under its preload the hydrogen moves to the first loaded thread and the bolt breaks later.
 // State: hbake() in src/lib/explainers.ts.
 import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
 import { HBAKE, hbake, attrs } from '../lib/explainers';
 
 const S = hbake([1, 1, 1, 1]);
 const B = 430;
-const H = HBAKE.halves(B);
-const { x0, x1, cx } = HBAKE.bar;
+const H = HBAKE.halves(), whole = HBAKE.outline();
+const { x0, cx, cy, d, skin, nut, tip } = HBAKE.bar;
 const atoms = Array.from({ length: HBAKE.atoms }, (_, i) => i);
 const steps = [
-  { ms: HBAKE.ms[0], html: '<b>Plate both parts.</b> Acid cleaning and electroplating put hydrogen atoms into the steel.' },
+  { ms: HBAKE.ms[0], html: '<b>Plate both bolts.</b> Acid cleaning and electroplating put hydrogen atoms into the steel.' },
   {
     ms: HBAKE.ms[1],
-    html: '<b>Bake part A soon after plating</b>, at 190 to 220 °C for hours. The heat removes most of the mobile hydrogen. Part B is not baked.',
+    html: '<b>Bake bolt A soon after plating</b>, at 190 to 220 °C for hours. The heat removes most of the mobile hydrogen. Bolt B is not baked.',
   },
-  { ms: HBAKE.ms[2], html: '<b>Apply a sustained load.</b> The notch root has the highest stress. In part B, the hydrogen moves to it.' },
+  { ms: HBAKE.ms[2], html: '<b>Tighten both bolts.</b> The preload stays on. The root of the first loaded thread, at the face of the nut, has the highest stress. In bolt B, the hydrogen moves to it.' },
   {
     ms: HBAKE.ms[3],
-    html: '<b>Delayed fracture.</b> Part B cracks at the notch root, hours or days later, at a stress below its strength. Part A does not crack.',
+    html: '<b>Delayed fracture.</b> Bolt B breaks at the thread root, hours or days later, at a stress below its strength. Bolt A does not break. Specify the bake on the drawing, or use a coating process that puts in no hydrogen.',
   },
 ];
-const steel = { fill: 'var(--rd-steel)', 'fill-opacity': 0.22 };
-const edge = { fill: 'none', stroke: 'var(--rd-steel)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' as const };
-const body = { ...steel, stroke: 'var(--rd-steel)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' as const };
-const plate = { fill: 'none', stroke: 'var(--rd-blue)', 'stroke-opacity': 0.85, 'stroke-linejoin': 'round' as const };
+const steel = { fill: 'var(--rd-steel)' };
+const edge = { fill: 'none', stroke: 'var(--rd-ink)', 'stroke-opacity': 0.5, 'stroke-width': 0.8, 'stroke-linejoin': 'round' as const };
+const plate = { fill: 'none', stroke: 'var(--rd-blue)', 'stroke-linejoin': 'round' as const };
+const thin = { stroke: 'var(--rd-ink)', 'stroke-opacity': 0.45, 'stroke-width': 0.8 };
+const h = 0.85 * d, c = 0.14 * d, xn = nut + 0.8 * d;
+const nutPath = `M${nut},${cy - h} H${xn - c} L${xn},${cy - h + 2 * c} V${cy + h - 2 * c} L${xn - c},${cy + h} H${nut} Z`;
+const mid = (x0 + nut) / 2, ph = 82 - skin - 4;
+// the two clamped parts, with a clearance hole around the shank
+const parts = [{ x: x0, f: 'var(--rd-steel)' }, { x: x0, f: 'url(#hb-cut)' }, { x: mid, f: 'var(--rd-steel)' }, { x: mid, f: 'url(#hb-cut2)' }]
+  .flatMap((q) => [cy - 82, cy + skin + 4].map((y) => ({ ...q, y })));
+const push = [[x0 + 36, x0 + 2], [nut - 36, nut - 2]].flatMap(([a, b]) => [cy - 58, cy + 58].map((y) => ({ a, b, y })));
 ---
 
 <Explainer name="hbake" title="Animation · why plated high-strength steel must be baked" steps={steps}>
-  <svg viewBox="0 0 860 270" role="img" aria-labelledby="hb-desc">
+  <svg viewBox="0 0 860 280" role="img" aria-labelledby="hb-desc">
     <desc id="hb-desc">
-      Two notched parts of high-strength steel after plating, under a sustained load. Part A was baked soon after
-      plating. Almost no hydrogen remains in it and it has no crack. Part B was not baked. Its hydrogen atoms have moved to
-      the notch root, and the part has cracked there.
+      Two plated bolts of high-strength steel, each tightened in a joint. Bolt A was baked soon after plating. Almost no
+      hydrogen remains in it, and it has no crack. Bolt B was not baked. Its hydrogen atoms have moved to the root of the
+      first loaded thread, at the face of the nut, and the bolt has broken there.
     </desc>
     <defs>
       <radialGradient id="hb-glow">
         <stop offset="0" stop-color="var(--rd-accent)" stop-opacity="0.9"></stop>
         <stop offset="1" stop-color="var(--rd-accent)" stop-opacity="0"></stop>
       </radialGradient>
-      <marker id="hb-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-ink)"></path>
-      </marker>
     </defs>
+    <DrawDefs id="hb" />
 
-    <text x={x0} y="36" font-size="14" fill="var(--rd-muted)" letter-spacing="1">A · BAKED SOON AFTER PLATING</text>
-    <text x={x0 + B} y="36" font-size="14" fill="var(--rd-muted)" letter-spacing="1">B · NOT BAKED</text>
-    <circle cx="726" cy="32" r="3.2" fill="var(--rd-accent)"></circle>
-    <text x="736" y="36" font-size="13" fill="var(--rd-muted)">hydrogen atom</text>
-    <line x1="425" y1="24" x2="425" y2="262" stroke="var(--rd-line)"></line>
+    <text data-k="stat" x="20" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="840" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text x="20" y="52" font-size="13" font-weight="600" fill="var(--rd-ink)">A · baked soon after plating</text>
+    <text x={20 + B} y="52" font-size="13" font-weight="600" fill="var(--rd-ink)">B · not baked</text>
+    <circle cx="730" cy="48" r="3.4" fill="var(--rd-accent)"></circle>
+    <text x="740" y="52" font-size="13" fill="var(--rd-ink)">hydrogen atom</text>
+    <line x1="430" y1="40" x2="430" y2="274" stroke="var(--rd-line)"></line>
 
-    <!-- plating baths -->
-    <rect data-k="bathA" x={x0 - 20} y="78" width={x1 - x0 + 40} height="150" rx="10" fill="var(--rd-blue)" {...attrs(S.bathA)}></rect>
-    <rect data-k="bathB" x={x0 - 20 + B} y="78" width={x1 - x0 + 40} height="150" rx="10" fill="var(--rd-blue)" {...attrs(S.bathB)}></rect>
-    <g data-k="bathlab" {...attrs(S.bathlab)} font-size="13" fill="var(--rd-blue)">
-      <text x={x0 - 10} y="222">plating bath</text>
-      <text x={x0 - 10 + B} y="222">plating bath</text>
+    <!-- the plating baths and the oven -->
+    <rect data-k="bathA" x="24" y="66" width="380" height="184" rx="8" fill="var(--rd-blue)" {...attrs(S.bathA)}></rect>
+    <rect data-k="bathB" x={24 + B} y="66" width="380" height="184" rx="8" fill="var(--rd-blue)" {...attrs(S.bathB)}></rect>
+    <g data-k="bathlab" {...attrs(S.bathlab)} font-size="13" fill="var(--rd-ink)">
+      <text x="128" y="240">plating bath</text>
+      <text x={128 + B} y="240">plating bath</text>
+    </g>
+    <rect data-k="heat" x="24" y="66" width="380" height="184" rx="8" fill="var(--rd-hot)" {...attrs(S.heat)}></rect>
+    <text data-k="heatlab" x="128" y="240" font-size="13" fill="var(--rd-ink)" {...attrs(S.heatlab)}>oven at 190 to 220 °C</text>
+
+    <!-- the joint: two parts with a clearance hole, and the nut -->
+    <g data-k="rigA" {...attrs(S.rigA)}>
+      {parts.map((q) => <rect x={q.x} y={q.y} width={mid - x0} height={ph} fill={q.f} fill-opacity={q.f[0] === 'v' ? 0.4 : 1} {...thin}></rect>)}
+      <path d={nutPath} fill="var(--rd-steel)" fill-opacity="0.6" {...thin}></path>
+    </g>
+    <g data-k="rigB" {...attrs(S.rigB)}>
+      {parts.map((q) => <rect x={q.x + B} y={q.y} width={mid - x0} height={ph} fill={q.f} fill-opacity={q.f[0] === 'v' ? 0.4 : 1} {...thin}></rect>)}
+    </g>
+    <g data-k="nutB" {...attrs(S.nutB)}>
+      <path transform={`translate(${B} 0)`} d={nutPath} fill="var(--rd-steel)" fill-opacity="0.6" {...thin}></path>
     </g>
 
-    <!-- part A, whole -->
-    <rect data-k="heat" x={x0 - 12} y="100" width={x1 - x0 + 24} height="110" rx="8" fill="var(--rd-hot)" {...attrs(S.heat)}></rect>
-    <text data-k="heatlab" x={cx} y="94" font-size="13" text-anchor="middle" fill="var(--rd-hot)" class="halo" {...attrs(S.heatlab)}>baked at 190 to 220 °C</text>
-    <path d={HBAKE.outline(0)} {...body}></path>
-    <path data-k="plateA" d={HBAKE.outline(0)} {...plate} {...attrs(S.plateA)}></path>
-    <circle data-k="glowA" cx={cx} cy="152" r="30" fill="url(#hb-glow)" {...attrs(S.glowA)}></circle>
+    <!-- bolt A, whole -->
+    <path d={whole} {...steel}></path>
+    <path d={whole} {...edge}></path>
+    <path data-k="plateA" d={whole} {...plate} {...attrs(S.plateA)}></path>
+    <circle data-k="glowA" cx={cx} cy={tip + 6} r="28" fill="url(#hb-glow)" {...attrs(S.glowA)}></circle>
 
-    <!-- part B, in two halves that come apart at the crack -->
-    <path data-k="wholeB" d={HBAKE.outline(B)} {...steel} {...attrs(S.wholeB)}></path>
-    <circle data-k="glowB" cx={cx + B} cy="152" r="30" fill="url(#hb-glow)" {...attrs(S.glowB)}></circle>
-    <g data-k="halfL" {...attrs(S.halfL)}>
-      <path data-k="fillL" d={H.left} {...steel} {...attrs(S.fillL)}></path>
-      <path d={H.leftPlate} {...edge}></path>
-      <path data-k="plateBL" d={H.leftPlate} {...plate} {...attrs(S.plateBL)}></path>
+    <!-- bolt B, in two halves that come apart at the crack -->
+    <g transform={`translate(${B} 0)`}>
+      <path data-k="wholeB" d={whole} {...steel} {...attrs(S.wholeB)}></path>
+      <g data-k="halfL" {...attrs(S.halfL)}>
+        <path data-k="fillL" d={H.left} {...steel} {...attrs(S.fillL)}></path>
+        <path d={H.leftPlate} {...edge}></path>
+        <path data-k="plateBL" d={H.leftPlate} {...plate} {...attrs(S.plateBL)}></path>
+      </g>
+      <g data-k="halfR" {...attrs(S.halfR)}>
+        <path data-k="fillR" d={H.right} {...steel} {...attrs(S.fillR)}></path>
+        <path d={H.rightPlate} {...edge}></path>
+        <path data-k="plateBR" d={H.rightPlate} {...plate} {...attrs(S.plateBR)}></path>
+      </g>
+      <circle data-k="glowB" cx={cx} cy={tip + 6} r="28" fill="url(#hb-glow)" {...attrs(S.glowB)}></circle>
+      <path data-k="crack" d={H.crack} fill="none" stroke="var(--rd-panel)" stroke-width="2.4" stroke-linejoin="round" {...attrs(S.crack)}></path>
     </g>
-    <g data-k="halfR" {...attrs(S.halfR)}>
-      <path data-k="fillR" d={H.right} {...steel} {...attrs(S.fillR)}></path>
-      <path d={H.rightPlate} {...edge}></path>
-      <path data-k="plateBR" d={H.rightPlate} {...plate} {...attrs(S.plateBR)}></path>
-    </g>
-    <path data-k="crack" d={H.crack} fill="none" stroke="var(--rd-ink)" stroke-width="2" stroke-linejoin="round" {...attrs(S.crack)}></path>
 
     <!-- hydrogen atoms -->
-    {atoms.map((i) => <circle data-k={`ha${i}`} r="3.2" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1" {...attrs(S[`ha${i}`])}></circle>)}
-    {atoms.map((i) => <circle data-k={`hb${i}`} r="3.2" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1" {...attrs(S[`hb${i}`])}></circle>)}
+    {atoms.map((i) => <circle data-k={`ha${i}`} r="3.4" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1" {...attrs(S[`ha${i}`])}></circle>)}
+    {atoms.map((i) => <circle data-k={`hb${i}`} r="3.4" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1" {...attrs(S[`hb${i}`])}></circle>)}
 
-    <!-- sustained load -->
-    <g data-k="loadA" {...attrs(S.loadA)} stroke="var(--rd-ink)" stroke-width="2.5">
-      <line data-k="la1" x1={x0 - 6} y1="155" y2="155" {...attrs(S.la1)} marker-end="url(#hb-ah)"></line>
-      <line data-k="la2" x1={x1 + 6} y1="155" y2="155" {...attrs(S.la2)} marker-end="url(#hb-ah)"></line>
-    </g>
-    <g data-k="loadB" {...attrs(S.loadB)} stroke="var(--rd-ink)" stroke-width="2.5">
-      <line data-k="lb1" y1="155" y2="155" {...attrs(S.lb1)} marker-end="url(#hb-ah)"></line>
-      <line data-k="lb2" y1="155" y2="155" {...attrs(S.lb2)} marker-end="url(#hb-ah)"></line>
+    <!-- the coat -->
+    <g data-k="platl" {...attrs(S.platl)}>
+      {[0, B].map((ox) => (
+        <g>
+          <line x1={ox + 160} y1="94" x2={ox + 160} y2={cy - skin} stroke="var(--rd-ink)" stroke-width="0.8"></line>
+          <circle cx={ox + 160} cy={cy - skin} r="2" fill="var(--rd-ink)"></circle>
+          <text x={ox + 160} y="88" font-size="13" text-anchor="middle" fill="var(--rd-ink)">plating</text>
+        </g>
+      ))}
     </g>
 
-    <text data-k="statA" x={cx} y="254" font-size="14" text-anchor="middle" {...attrs(S.statA)}>{S.statA.text}</text>
-    <text data-k="statB" x={cx + B} y="254" font-size="14" text-anchor="middle" {...attrs(S.statB)}>{S.statB.text}</text>
+    <!-- the preload: the joint pushes on the head and on the nut -->
+    <g data-k="loadA" {...attrs(S.loadA)}>
+      {push.map((q) => <line x1={q.a} x2={q.b} y1={q.y} y2={q.y} stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#hb-ink)"></line>)}
+      <text x={mid} y={cy - 54} font-size="13" text-anchor="middle" fill="var(--rd-ink)" class="halo">preload</text>
+    </g>
+    <g data-k="loadB" {...attrs(S.loadB)}>
+      {push.map((q) => <line x1={B + q.a} x2={B + q.b} y1={q.y} y2={q.y} stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#hb-ink)"></line>)}
+      <text x={B + mid} y={cy - 54} font-size="13" text-anchor="middle" fill="var(--rd-ink)" class="halo">preload</text>
+    </g>
+
+    <text data-k="statA" x="205" y="270" font-size="14" text-anchor="middle" {...attrs(S.statA)}>{S.statA.text}</text>
+    <text data-k="statB" x={205 + B} y="270" font-size="14" text-anchor="middle" {...attrs(S.statB)}>{S.statB.text}</text>
   </svg>
   <Fragment slot="caption">
-    Schematic. Your plating specification (for example ASTM B850 or ISO 9588) gives the bake temperature, the time and
-    the latest start after plating.
+    Schematic: the atoms and the crack are drawn much larger than they are. The first loaded thread and the fillet under
+    the head are the usual places. Your plating specification (for example ASTM B850 or ISO 9588) gives the bake
+    temperature, the time and the latest start after plating.
   </Fragment>
 </Explainer>

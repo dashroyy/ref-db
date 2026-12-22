@@ -1,100 +1,207 @@
 ---
-// A movable nozzle on a flexible bearing, in section: the aft dome of the case and its boss, the bearing (rubber pads
-// and shims on spheres round the pivot), the thermal boot, the nozzle with its housing and its actuator. The nozzle
-// turned by δ is dashed, with the thrust along the turned axis and its side component. Schematic; the angle is
-// exaggerated.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', steel = 'var(--rd-steel)';
-const P = { x: 180, y: 150 }; // pivot, on the motor axis
+// A movable nozzle on a flexible bearing, in section, with two details of the bearing: the blow-off load presses it, and
+// the actuator shears it. The size of the bearing and the nozzle, and the numbers, are those of the worked example on
+// the page (the second try). Load path: the end ring nearest the pivot belongs to the nozzle, and the other one to a
+// housing that is bolted to the boss of the case and goes behind the stack. The pressure pushes the nozzle aft, so it
+// presses the stack. Fewer and thicker layers than the real ones are drawn, and the angle is exaggerated.
+import DrawDefs from './DrawDefs.astro';
+import { bearing, bearingGeometry } from '../lib/tvc';
+import { bezier, hexBolt, motorSection, path as line, span, type Pt } from '../lib/draw';
+
+const B = { ri: 55, ro: 85, R: 130, n: 16, te: 1.05, ts: 0.8 };
+const g = bearingGeometry(B);
+const S = bearing(B, { pc: 10, pa: 0.101, F: 31500, G: 0.6, K: 2000, delta: 5 });
+
+const k = 1.3, PX = 186, CY = 212; // px per mm; the pivot, on the motor axis
 const D = 7; // vector angle drawn, degrees (exaggerated)
-const rad = (a: number) => (a * Math.PI) / 180;
-const pol = (r: number, a: number) => [P.x + r * Math.cos(rad(a)), P.y - r * Math.sin(rad(a))] as const;
-const pt = (p: readonly [number, number]) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
-/** A band between radii r0 < r1 and angles a0 < a1 (degrees), upper half. */
-const band = (r0: number, r1: number, a0: number, a1: number) =>
-  `M${pt(pol(r0, a0))} L${pt(pol(r1, a0))} A${r1} ${r1} 0 0 0 ${pt(pol(r1, a1))} L${pt(pol(r0, a1))} A${r0} ${r0} 0 0 1 ${pt(pol(r0, a0))} Z`;
-const A0 = 40, A1 = 64; // the angles that every pad spans
-const R0 = 56, R1 = 78; // the stack, from the case side to the nozzle side
-const N = 9; // layers drawn: pad, shim, pad, …
-const layers = Array.from({ length: N }, (_, k) => ({ r0: R0 + (k * (R1 - R0)) / N, r1: R0 + ((k + 1) * (R1 - R0)) / N, pad: k % 2 === 0 }));
-// case: the cylinder, the aft dome and the boss that holds the inner end ring
-const caseUp = `M0,22 L118,22 Q188,22 ${pt(pol(R0 - 4, A1 + 4))} L${pt(pol(R0 - 6, A0))} L${pt(pol(R0 - 14, A0 + 2))} L${pt(pol(R0 - 14, A1 + 6))} Q176,30 118,30 L0,30 Z`;
-// nozzle: nose lip, entrance, throat and exit cone on the gas side; the exit cone, the housing round the back of the
-// bearing and the nose on the outside
-const nozzleUp = [
-  'M146,118 Q196,118 226,137 L396,104 L396,98 L272,121',
-  `L${pt(pol(R1 + 14, 30))} A${R1 + 14} ${R1 + 14} 0 0 0 ${pt(pol(R1 + 14, A1))} L${pt(pol(R1 + 6, A1))} A${R1 + 6} ${R1 + 6} 0 0 1 ${pt(pol(R1 + 6, 30))}`,
-  'L252,128 L232,126 Q192,110 146,110 Z',
-].join(' ');
-const mirror = 'matrix(1 0 0 -1 0 300)'; // the lower half
-// actuator: from a bracket on the case to a bracket on the exit cone
-const act0 = [150, 30] as const, act1 = [318, 106] as const;
-const along = (t: number) => [act0[0] + (act1[0] - act0[0]) * t, act0[1] + (act1[1] - act0[1]) * t] as const;
-const ang = (Math.atan2(act1[1] - act0[1], act1[0] - act0[0]) * 180) / Math.PI;
-const body0 = along(0.1), body1 = along(0.6);
-// the thrust on the vehicle along the turned axis (forward), and its side component
-const F = 92, Fx = P.x - F * Math.cos(rad(D)), Fy = P.y + F * Math.sin(rad(D));
+const px = ([x, r]: Pt): Pt => [PX + k * x, CY - k * r];
+const area = (pts: Pt[], close = true) => line(pts.map(px), close);
+const deg = 180 / Math.PI, A0 = g.t1 * deg, A1 = g.t2 * deg;
+const arc = (R: number, a: number, b: number): Pt[] => span(a, b, 18).map((t) => [R * Math.cos(t / deg), R * Math.sin(t / deg)]);
+const band = (r0: number, r1: number, a = A0, b = A1) => area([...arc(r0, a, b), ...arc(r1, b, a)]);
+
+// the stack
+const R0 = B.R - g.H / 2, R1 = B.R + g.H / 2, N = 9;
+const layers = Array.from({ length: N }, (_, i) => ({ d: band(R0 + (i * g.H) / N, R0 + ((i + 1) * g.H) / N), pad: i % 2 === 0 }));
+
+// the gas path of the nozzle: throat 25 mm at x = 62, a 15° cone to an area ratio of 8
+const xT = 62, T15 = Math.tan(15 / deg), xE = 68 + (25 * Math.sqrt(8) - 25 - 3 * T15) / T15;
+const cone = (x: number) => (x < 68 ? 25 + ((x - xT) ** 2 * T15) / 12 : 25 + 3 * T15 + (x - 68) * T15);
+const entry = bezier([[12, 60], [13, 38], [40, 25], [xT, 25]], 30);
+const wall: Pt[] = [...entry, ...span(xT, xE, 30).slice(1).map((x): Pt => [x, cone(x)])];
+const tL = (x: number) => 8 - (3.5 * (x - 90)) / (xE - 90);
+const contact = arc(R0, A1, A0); // the face of the nozzle that presses on the stack
+const nozzleSteel = area([...contact, ...span(R0 * Math.cos(g.t1) + 1, xE, 6).map((x): Pt => [x, cone(x) + tL(x) + 4]), ...span(xE, 88, 6).map((x): Pt => [x, cone(x) + tL(x)]), [88, 42], [44, 42], [44, 57], [72, 64]]);
+const nose = bezier([[84, 77], [66, 70], [44, 69], [24, 70]], 14);
+const nozzleLiner = area([...wall, [xE, cone(xE) + tL(xE)], ...span(xE, 88, 6).map((x): Pt => [x, cone(x) + tL(x)]), [88, 42], [44, 42], [44, 57], [72, 64], contact[0], ...nose, ...bezier([[24, 70], [15, 70], [12, 67], [12, 60]], 10)]);
+const xi = 46;
+const insert = area([...entry.filter((p) => p[0] >= xi), ...span(xT, 84, 10).slice(1).map((x): Pt => [x, cone(x)]), [84, 42], [xi, 42]]);
+
+// the case, its boss, and the housing that goes behind the stack
+const M = motorSection({ cy: CY, xF: -200, xA: PX + k * 22, ro: k * 150, dome: k * 95, wall: k * 6, rAft: k * 112, ins: [8, 8, 10] });
+const boss = area([[80, 101], [80, 119], [84, 124], [103, 124], [103, 101]]);
+const eC = M.lines.caseIn[M.lines.caseIn.length - 1], eI = M.lines.insIn[M.lines.insIn.length - 1];
+const domeEnd = line([[eI[0], CY - eI[1]], [eC[0], CY - eC[1]], px([80, 119]), px([80, 101])]); // the insulation from the dome to the boss
+const housing = area([[103, 99], [103, 124], [115, 124], [115.5, 112], ...arc(158, 43, A0 - 1), ...arc(R1, A0 - 1, 43)]);
+const boots = bezier([[78, 75], [74, 99], [98, 80], [93, 103]], 24), boot = area(boots, false);
+// the gas space of the chamber: along the insulation, the boss, the boot and the outside of the nose, to the entrance
+const gasTop: Pt[] = [...M.lines.insIn.filter(([x]) => x > 0), px([82, 101]), px([92, 101]), ...boots.slice().reverse().map(px), ...nose.map(px), px([12, 66])].map(([x, y], i) => (i < M.lines.insIn.filter(([q]) => q > 0).length ? [x, CY - y] : [x, y]));
+const chamber = line([[14, gasTop[0][1]], ...gasTop, ...gasTop.slice().reverse().map(([x, y]): Pt => [x, 2 * CY - y]), [14, 2 * CY - gasTop[0][1]]]);
+const bolt = hexBolt(0, 0, 9, 34, 18);
+const mirror = `matrix(1 0 0 -1 0 ${2 * CY})`;
+
+// the actuator: from a lug on the case to a lug on the exit cone
+const a0 = px([52, 166]), a1 = px([206, 88]);
+const al = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]), aa = Math.atan2(a1[1] - a0[1], a1[0] - a0[0]) * deg;
+const lug = (x: number, r0: number, r1: number, w: number, slope = 0) => area([[x - w, r0 - w * slope], [x - 4, r1 + 5], [x + 4, r1 + 5], [x + w, r0 + w * slope]]);
+const F = 96, sn = Math.sin(D / deg), cs = Math.cos(D / deg);
+
+// the details: the same stack, pressed and sheared
+const dx = 640, dw = 170, lh = 8.4, hp = 18, dyA = 60, dyB = 294;
+const rows = Array.from({ length: N }, (_, i) => i);
+const shift = 34;
 ---
 
 <figure class="viz mvn">
   <p class="viz-title">A movable nozzle on a flexible bearing</p>
-  <svg viewBox="0 0 440 300" role="img" aria-labelledby="mvn-desc" style="max-width: 640px; margin: 0 auto;">
+  <svg viewBox="0 -28 860 462" role="img" aria-labelledby="mvn-desc">
     <desc id="mvn-desc">
-      Section through the aft end of a motor. The aft dome of the case ends in a boss. The flexible bearing sits between
-      the boss and the nozzle housing: thin rubber pads and metal shims, all on spheres centred on the pivot, which is on
-      the motor axis. A flexible boot covers the inner edge of the bearing and keeps the hot gas off it. The nose of the
-      nozzle reaches forward into the chamber through the bearing. An actuator connects a bracket on the case to a
-      bracket on the exit cone. Dashed: the exit cone turned through the vector angle about the pivot. The thrust then
-      acts along the turned axis, and its side component turns the vehicle.
+      Left: section through the aft end of a motor. The nose of the nozzle is inside the chamber. The flexible bearing is
+      a stack of thin rubber pads and metal shims, all on spheres centred on the pivot, which is on the motor axis. The
+      end ring nearest the pivot is part of the nozzle. The other end ring is part of a housing that is bolted to the
+      boss of the case and goes behind the stack. Thus the chamber pressure, which pushes the nozzle aft, presses the
+      stack. A flexible boot covers the edge of the bearing that faces the chamber. An actuator connects a lug on the
+      case to a lug on the exit cone. Dashed: the exit cone turned through the angle delta. The thrust then acts along
+      the turned axis and has a side component. Right: two details of the stack. Pressed, it closes by only a fraction
+      of a millimetre. Sheared, each layer slides a little, and the nozzle turns.
     </desc>
-    <defs>
-      <marker id="mvn-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={ink}></path></marker>
-      <marker id="mvn-b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={hot}></path></marker>
-    </defs>
-    {['', mirror].map((tf) => (
-      <g transform={tf || undefined}>
-        <path d={caseUp} fill={steel} fill-opacity="0.5" stroke={muted}></path>
-        <path d={nozzleUp} fill="var(--rd-propellant)" fill-opacity="0.5" stroke={muted}></path>
-        <path d={band(R0 - 6, R0, A0, A1)} fill={muted} fill-opacity="0.75"></path>
-        <path d={band(R1, R1 + 6, A0, A1)} fill={muted} fill-opacity="0.75"></path>
-        {layers.map((l) => <path d={band(l.r0, l.r1, A0, A1)} fill={l.pad ? 'var(--rd-ink)' : steel} fill-opacity={l.pad ? 0.85 : 1}></path>)}
-        <path d={`M${pt(pol(R0 - 13, A0 + 3))} Q206,126 230,125`} fill="none" stroke={hot} stroke-width="3" stroke-linecap="round"></path>
+    <DrawDefs id="mvn" />
+    <defs><clipPath id="mvn-case"><rect x="14" y="0" width="560" height="424"></rect></clipPath></defs>
+
+    <!-- the gas in the chamber and in the nozzle -->
+    <g clip-path="url(#mvn-case)">
+      <path d={chamber} fill="var(--rd-hot)" fill-opacity="0.14"></path>
+      <path d={line([...wall.map(px), ...wall.slice().reverse().map(([x, r]): Pt => [PX + k * x, CY + k * r])])} fill="var(--rd-hot)" fill-opacity="0.3"></path>
+    </g>
+
+    {[undefined, mirror].map((t) => (
+      <g transform={t} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+        <g clip-path="url(#mvn-case)">
+          <path d={M.insulation} fill="var(--rd-insul)"></path>
+          <path d={domeEnd} fill="var(--rd-insul)"></path>
+          <path d={M.cylinder} fill="var(--rd-steel)"></path>
+          <path d={M.aftDome} fill="var(--rd-steel)"></path>
+        </g>
+        <path d={boss} fill="var(--rd-steel)"></path>
+        <path d={housing} fill="var(--rd-steel)"></path>
+        <path d={housing} fill="url(#mvn-cut)" stroke="none"></path>
+        <g transform={`translate(${px([115, 0])[0]},${CY - k * 117.5}) rotate(90)`} fill="color-mix(in srgb, var(--rd-ink) 40%, var(--rd-steel))" stroke-opacity="0.8">
+          <path d={bolt.shank}></path><path d={bolt.thread}></path><path d={bolt.head}></path>
+        </g>
+        <path d={nozzleLiner} fill="var(--rd-insul)"></path>
+        <path d={nozzleSteel} fill="var(--rd-steel)"></path>
+        <path d={nozzleSteel} fill="url(#mvn-cut2)" stroke="none"></path>
+        <path d={insert} fill="var(--rd-muted)"></path>
+        {layers.map((l) => <path d={l.d} fill={l.pad ? 'var(--rd-panel)' : 'var(--rd-steel)'}></path>)}
+        {layers.filter((l) => l.pad).map((l) => <path d={l.d} fill="var(--rd-accent)" fill-opacity="0.8" stroke="none"></path>)}
+        <path d={boot} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-width="8.4"></path>
+        <path d={boot} fill="none" stroke="var(--rd-insul)" stroke-opacity="1" stroke-width="6.6"></path>
       </g>
     ))}
-    <!-- the motor axis, the turned nozzle axis and exit cone, and the angle -->
-    <line x1="0" x2="440" y1={P.y} y2={P.y} stroke={muted} stroke-dasharray="10 3 2 3"></line>
-    <g transform={`rotate(${-D} ${P.x} ${P.y})`}>
-      <line x1={P.x} x2="430" y1={P.y} y2={P.y} stroke={hot} stroke-dasharray="6 4"></line>
-      <path d={`M226,137 L396,104 L396,196 L226,163`} fill="none" stroke={hot} stroke-dasharray="4 3"></path>
+
+    <!-- the actuator -->
+    <g stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.9" stroke-linejoin="round">
+      <path d={lug(52, 149.5, 166, 13)} fill="var(--rd-steel)"></path>
+      <path d={lug(206, cone(206) + tL(206) + 3.5, 88, 13, T15)} fill="var(--rd-steel)"></path>
+      <g transform={`translate(${a0[0]},${a0[1]}) rotate(${aa})`}>
+        <rect x="10" y="-3" width={al - 20} height="6" fill="var(--rd-steel)"></rect>
+        <rect x="22" y="-9.5" width={al * 0.52} height="19" rx="3" fill="var(--rd-panel2)" stroke-opacity="0.9" stroke-width="1.3"></rect>
+        {[0, al].map((x) => <circle cx={x} cy="0" r="8.5" fill="var(--rd-steel)"></circle>)}
+        {[0, al].map((x) => <circle cx={x} cy="0" r="3.6" fill="var(--rd-ink)"></circle>)}
+      </g>
     </g>
-    <path d={`M${P.x + 236},${P.y} A236 236 0 0 0 ${pt(pol(236, D))}`} fill="none" stroke={hot}></path>
-    <text x={P.x + 241} y={P.y - 10} font-size="13" fill={hot}>δ</text>
-    <!-- actuator -->
-    <line x1={act0[0]} y1={act0[1]} x2={act1[0]} y2={act1[1]} stroke={ink} stroke-width="2"></line>
-    <rect x={body0[0]} y={body0[1] - 5} width={Math.hypot(body1[0] - body0[0], body1[1] - body0[1])} height="10" rx="2" fill="var(--rd-panel2)" stroke={ink} transform={`rotate(${ang} ${body0[0]} ${body0[1]})`}></rect>
-    <circle cx={act0[0]} cy={act0[1]} r="3.5" fill={ink}></circle>
-    <circle cx={act1[0]} cy={act1[1]} r="3.5" fill={ink}></circle>
-    <!-- pivot -->
-    <circle cx={P.x} cy={P.y} r="4.5" fill="var(--rd-panel)" stroke={ink} stroke-width="1.5"></circle>
-    <path d={`M${P.x - 8},${P.y} h16 M${P.x},${P.y - 8} v16`} stroke={ink}></path>
-    <!-- thrust on the vehicle along the turned axis, and its side component -->
-    <line x1={P.x - 12} y1={P.y + 12 * Math.sin(rad(D))} x2={Fx} y2={Fy} stroke={ink} stroke-width="2.2" marker-end="url(#mvn-a)"></line>
-    <line x1={Fx - 26} y1={P.y} x2={Fx - 26} y2={P.y + 30} stroke={hot} stroke-width="2.2" marker-end="url(#mvn-b)"></line>
-    <!-- labels -->
-    <text x="16" y="48" font-size="12" fill={muted}>case</text>
-    <text x="236" y="40" font-size="12" fill={ink}>actuator</text>
-    <text x={(P.x + Fx) / 2} y={P.y - 8} text-anchor="middle" font-size="12" fill={ink}>F</text>
-    <text x={Fx - 32} y={P.y + 46} font-size="12" fill={hot}>F sin δ</text>
-    <text x={P.x - 10} y={P.y + 21} text-anchor="end" font-size="12" fill={ink}>pivot</text>
-    <line x1="292" y1="254" x2={pol(68, -54)[0]} y2={pol(68, -54)[1]} stroke={muted}></line>
-    <text x="296" y="261" font-size="12" fill={ink}>flexible bearing:</text>
-    <text x="296" y="278" font-size="12" fill={ink}>rubber and shims</text>
-    <line x1="150" y1="226" x2="206" y2="176" stroke={muted}></line>
-    <text x="112" y="240" font-size="12" fill={hot}>boot</text>
+
+    <!-- the motor axis, the turned nozzle, and the angle -->
+    <line x1="14" x2="566" y1={CY} y2={CY} stroke="var(--rd-muted)" stroke-width="0.9" stroke-dasharray="14 3 2 3"></line>
+    <g transform={`rotate(${-D} ${PX} ${CY})`} fill="none" stroke="var(--rd-blue)" stroke-width="1.5" stroke-dasharray="6 4">
+      <line x1={PX} x2={PX + k * 270} y1={CY} y2={CY}></line>
+      <path d={`${area([[150, cone(150)], [xE, cone(xE)]], false)} L${px([xE, -cone(xE)]).join(',')} L${px([150, -cone(150)]).join(',')}`}></path>
+    </g>
+    <path d={`M${PX + k * 262},${CY} A${k * 262} ${k * 262} 0 0 0 ${PX + k * 262 * cs},${CY - k * 262 * sn}`} fill="none" stroke="var(--rd-blue)" stroke-width="1.5" marker-end="url(#mvn-blue)"></path>
+    <text x={PX + k * 262 + 9} y={CY - 14} font-size="15" fill="var(--rd-blue)">δ</text>
+
+    <!-- the pivot, the thrust on the vehicle along the turned axis, and its side component -->
+    <g stroke="var(--rd-blue)" stroke-width="2.4">
+      <line x1={PX - 10 * cs} y1={CY + 10 * sn} x2={PX - F * cs} y2={CY + F * sn} marker-end="url(#mvn-blue)"></line>
+      <line x1={PX - F * cs - 12} y1={CY} x2={PX - F * cs - 12} y2={CY + 40} marker-end="url(#mvn-blue)"></line>
+    </g>
+    <circle cx={PX} cy={CY} r="5.5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="1.6"></circle>
+    <path d={`M${PX - 10},${CY} h20 M${PX},${CY - 10} v20`} stroke="var(--rd-ink)" stroke-width="1.2"></path>
+    <text x={PX + 1} y={CY - 16} text-anchor="middle" font-size="13" fill="var(--rd-ink)">pivot</text>
+    <text x={PX - 64} y={CY - 8} text-anchor="middle" font-size="13" fill="var(--rd-blue)">thrust F</text>
+    <text x="22" y={CY + 60} font-size="13" fill="var(--rd-blue)">side force F sin δ</text>
+
+    <!-- the pressure on the nozzle -->
+    <g stroke="var(--rd-hot)" stroke-width="2.4">
+      {[1, -1].flatMap((s) => [66].map((r) => <line x1={PX - 34} x2={PX + k * 10} y1={CY - s * k * r} y2={CY - s * k * r} marker-end="url(#mvn-hot)"></line>))}
+    </g>
+    <text x={PX - 42} y={CY - k * 66 - 3} text-anchor="end" font-size="13" fill="var(--rd-ink)">pressure pushes</text>
+    <text x={PX - 42} y={CY - k * 66 + 13} text-anchor="end" font-size="13" fill="var(--rd-ink)">the nozzle aft</text>
+
+    <!-- names -->
+    {([
+      ['Case', 40, 60, [70, 44], [70, 22]],
+      ['Actuator', 372, 40, [368, 44], [a0[0] + 90, a0[1] + 46]],
+      ['Boot', 60, 330, [100, 326], [px([86, 0])[0] - 1, CY + k * 90]],
+      ['Housing on the case', 322, 400, [330, 385], [px([112, 0])[0], CY + k * 107]],
+      ['Flexible bearing', 384, 366, [380, 360], [px([108, 0])[0], CY + k * 73]],
+      ['Exit cone', 452, 330, [464, 316], [px([205, 0])[0], CY + k * (cone(205) + 4)]],
+    ] as [string, number, number, Pt, Pt][]).map(([t, x, y, a, b]) => (
+      <g>
+        <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="var(--rd-ink)" stroke-opacity="0.75"></line>
+        <circle cx={b[0]} cy={b[1]} r="2.8" fill="var(--rd-ink)" stroke="var(--rd-panel)"></circle>
+        <text x={x} y={y} font-size="14" font-weight="600" fill="var(--rd-ink)" class="halo">{t}</text>
+      </g>
+    ))}
+
+    <!-- the two details -->
+    <line x1="592" x2="592" y1="-14" y2="420" stroke="var(--rd-line)"></line>
+    {[
+      { y: dyA, s: 0, head: 'Pressed: stiff', a: `${(S.Fax / 1000).toFixed(1)} kN closes it by ${S.axial.toFixed(2)} mm` },
+      { y: dyB, s: shift, head: 'Sheared: soft', a: `${S.spring.toFixed(0)} N·m turns the nozzle 5°` },
+    ].map((d) => (
+      <g>
+        <text x="612" y={d.y - (d.s ? 46 : 62)} font-size="14" font-weight="600" fill="var(--rd-ink)">{d.head}</text>
+        <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8">
+          <rect x={dx} y={d.y - hp} width={dw} height={hp} fill="var(--rd-steel)"></rect>
+          {rows.map((i) => {
+            const pads = Math.ceil(i / 2), y = d.y + i * lh, x0 = dx + (d.s * pads) / 5, x1 = dx + (d.s * (pads + (i % 2 ? 0 : 1))) / 5, b = d.s ? 0 : 4;
+            return i % 2
+              ? <rect x={x0} y={y} width={dw} height={lh} fill="var(--rd-steel)"></rect>
+              : <path d={`M${x0},${y} H${x0 + dw} Q${(x0 + x1) / 2 + dw + b},${y + lh / 2} ${x1 + dw},${y + lh} H${x1} Q${(x0 + x1) / 2 - b},${y + lh / 2} ${x0},${y} Z`} fill="var(--rd-accent)" fill-opacity="0.8"></path>;
+          })}
+          <rect x={dx + d.s} y={d.y + N * lh} width={dw} height={hp} fill="var(--rd-steel)"></rect>
+        </g>
+        {d.s === 0
+          ? <g stroke="var(--rd-hot)" stroke-width="2.4">{[35, 85, 135].map((x) => (
+              <Fragment>
+                <line x1={dx + x} x2={dx + x} y1={d.y - 50} y2={d.y - hp - 3} marker-end="url(#mvn-hot)"></line>
+                <line x1={dx + x} x2={dx + x} y1={d.y + N * lh + 50} y2={d.y + N * lh + hp + 3} marker-end="url(#mvn-hot)"></line>
+              </Fragment>))}</g>
+          : <g stroke="var(--rd-blue)" stroke-width="2.4">
+              <line x1={dx + 110} x2={dx + 40} y1={d.y - 29} y2={d.y - 29} marker-end="url(#mvn-blue)"></line>
+              <line x1={dx + shift + 40} x2={dx + shift + 110} y1={d.y + N * lh + 29} y2={d.y + N * lh + 29} marker-end="url(#mvn-blue)"></line>
+            </g>}
+        <text x={dx + dw / 2} y={d.y - 5} text-anchor="middle" font-size="12" fill="var(--rd-panel)">end ring of the nozzle</text>
+        <text x={dx + d.s + dw / 2} y={d.y + N * lh + 13} text-anchor="middle" font-size="12" fill="var(--rd-panel)">end ring of the case</text>
+        <text x="612" y={d.y + N * lh + (d.s ? 54 : 72)} font-size="13" fill="var(--rd-ink)">{d.a}</text>
+      </g>
+    ))}
   </svg>
   <figcaption>
-    The pads are thin, so the rubber cannot bulge much: the stack is stiff in compression and carries the blow-off load
-    of the nozzle to the case. The pads are soft in shear, so the nozzle turns about the pivot when the actuator pushes
-    it. Turned through δ, the thrust gives a side force F sin δ that steers the vehicle. Schematic; the angle is
-    exaggerated.
+    The pressure pushes the nozzle aft onto the bearing, so the blow-off load presses the stack. The pads are thin, and
+    the rubber cannot bulge much: the stack is stiff. The same pads are soft in shear, so the actuator can turn the
+    nozzle about the pivot. Turned through δ, the thrust gives a side force F sin δ that steers the vehicle. Numbers:
+    the second try of the worked example, with warm rubber. Schematic; the angle and the layers are exaggerated.
   </figcaption>
 </figure>

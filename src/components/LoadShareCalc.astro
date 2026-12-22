@@ -71,7 +71,7 @@
       </dl>
       <figure class="ls-fig">
         <svg viewBox="0 0 420 260" data-chart role="img" aria-label="Force in each path and in total against the displacement of the joint"></svg>
-        <figcaption>Force in each path against the joint's displacement. The paths share one displacement, so the stiffer line takes more of any load; a gap is a flat start; a mismatch shifts path 1 sideways, so both carry force at zero applied load.</figcaption>
+        <figcaption>Force in each path against the joint's displacement. The paths share one displacement, so the stiffer line takes more of any load. A gap is a flat start. A mismatch shifts path 1 sideways, so both carry force at zero applied load. Dotted: the capacity of a path, in tension and in compression.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -212,7 +212,7 @@
       svg.replaceChildren();
       last = [p1, p2, d, uOp, P];
       if (!p1 || !p2) return;
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 260, L = 56, R = 20, T = 30, B = 40;
+      const W = Math.round(Math.min(900, Math.max(300, svg.clientWidth || 420))), H = W < 560 ? 270 : 310, L = 58, R = 60, T = 24, B = 42;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const marks = [0, d, uOp, d + (p1.gap ?? 0), -(p2.gap ?? 0), p2.gap ?? 0];
       let u0 = Math.min(...marks), u1 = Math.max(...marks);
@@ -228,11 +228,17 @@
       const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
       const nice = (span: number) => { const m = 10 ** Math.floor(Math.log10(span / 4)); return [1, 2, 5, 10].map((x) => x * m).find((x) => span / x <= 6)!; };
       const ux = nice(u1 - u0), vy = nice(hi - lo);
-      for (let u = Math.ceil(u0 / ux) * ux, _k = 0; (u <= u1) && _k < 2000; u += ux, _k++) {
+      const minus = (t: string) => t.replace('-', '−');
+      for (let i = Math.ceil(u0 / ux), _k = 0; (i * ux <= u1) && _k < 2000; i++, _k++) {
+        const u = i === 0 ? 0 : i * ux; // whole steps from zero: no "-0.0"
         svg.append(el('line', { x1: X(u), x2: X(u), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(u), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, f(u, ux < 0.1 ? 2 : ux < 1 ? 1 : 0)));
+        svg.append(el('text', { x: X(u), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, minus(f(u, ux < 0.1 ? 2 : ux < 1 ? 1 : 0))));
       }
-      for (let v = Math.ceil(lo / vy) * vy, _k = 0; (v <= hi) && _k < 2000; v += vy, _k++) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, f(v, vy < 1 ? 1 : 0)));
+      for (let i = Math.ceil(lo / vy), _k = 0; (i * vy <= hi) && _k < 2000; i++, _k++) {
+        const v = i === 0 ? 0 : i * vy;
+        svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
+        svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, minus(f(v, vy < 1 ? 1 : 0))));
+      }
       if (lo < 0 && hi > 0) svg.append(el('line', { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: 'var(--rd-ink)', 'stroke-opacity': 0.6 }));
       for (const [cap, color] of [[p1.cap, 'var(--rd-blue)'], [p2.cap, 'var(--rd-accent)']] as const) {
         if (!cap) continue;
@@ -244,14 +250,39 @@
       line((u) => F1(u) + F2(u), 'var(--rd-ink)', 1.6, '6 3');
       line(F1, 'var(--rd-blue)', 2.4);
       line(F2, 'var(--rd-accent)', 2.4);
-      svg.append(el('line', { x1: X(uOp), x2: X(uOp), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-opacity': 0.35 }));
+      svg.append(el('line', { x1: X(uOp), x2: X(uOp), y1: T - 5, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-opacity': 0.5 }));
       for (const [v, color] of [[F1(uOp), 'var(--rd-blue)'], [F2(uOp), 'var(--rd-accent)'], [P, 'var(--rd-ink)']] as const) svg.append(el('circle', { cx: X(uOp), cy: Y(v / 1000), r: 4.5, fill: color, stroke: 'var(--rd-panel)', 'stroke-width': 1.5 }));
-      [['path 1', 'var(--rd-blue)', ''], ['path 2', 'var(--rd-accent)', ''], ['total', 'var(--rd-ink)', '4 3']].forEach(([name, color, dash], i) => {
-        const lx = L + i * Math.min(96, (W - L - R) / 3);
-        svg.append(el('line', { x1: lx, x2: lx + 18, y1: 13, y2: 13, stroke: color, 'stroke-width': 2.2, ...(dash ? { 'stroke-dasharray': dash } : {}) }));
-        svg.append(el('text', { x: lx + 23, y: 17, 'font-size': 12, fill: 'var(--rd-ink)' }, name));
+      // the names at the right ends of the lines, moved apart where the lines end close together
+      const ends = [['path 1', 'var(--rd-blue)', F1(u1)], ['path 2', 'var(--rd-accent)', F2(u1)], ['total', 'var(--rd-ink)', F1(u1) + F2(u1)]]
+        .map(([t, c, v]) => ({ t: t as string, c: c as string, y: Math.min(H - B, Math.max(T, Y((v as number) / 1000))) + 4 })).sort((a, b) => a.y - b.y);
+      for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 15);
+      for (const e of ends) svg.append(el('text', { x: W - R + 7, y: e.y, 'font-size': 12, 'font-weight': 600, fill: e.c }, e.t));
+      // A label takes the first place that no line and no other label crosses (else the place with the fewest crossings).
+      const caps = [p1.cap, p2.cap].flatMap((c) => (c ? [Y(c / 1000), Y(-c / 1000)] : []));
+      const dense = Array.from({ length: 481 }, (_, k) => u0 + ((u1 - u0) * k) / 480).flatMap((u) => [F1(u), F2(u), F1(u) + F2(u)].map((v) => [X(u), Y(v / 1000)]));
+      const boxes: number[][] = [];
+      const place = (text: string, color: string, spots: [number, number, 'start' | 'end'][], weight = 400) => {
+        const w = text.length * 7.3;
+        const scored = spots.map(([x, y, anchor], k) => {
+          const a = anchor === 'start' ? x : x - w, b = a + w, t = y - 12, e = y + 4;
+          const hits = dense.filter(([q, z]) => q > a - 3 && q < b + 3 && z > t && z < e).length + 40 * caps.filter((z) => z > t && z < e).length
+            + 80 * boxes.filter((o) => a < o[1] && b > o[0] && t < o[3] && e > o[2]).length + (a < L || b > W - R || t < T - 4 || e > H - B ? 200 : 0) + (X(uOp) > a && X(uOp) < b ? 30 : 0);
+          return { x, y, anchor, a, b, t, e, cost: hits + k * 0.1 };
+        }).sort((m, n) => m.cost - n.cost)[0];
+        boxes.push([scored.a, scored.b, scored.t, scored.e]);
+        svg.append(el('text', { x: scored.x, y: scored.y, 'text-anchor': scored.anchor, 'font-size': 12, 'font-weight': weight, fill: color, ...halo }, text));
+      };
+      const signed = (v: number) => `${Math.abs(v) < 500 ? '' : v > 0 ? '+' : '−'}${f(Math.abs(v) / 1000, Math.abs(v) < 10000 ? 1 : 0)} kN`;
+      for (const [v, color] of [[F1(uOp), 'var(--rd-blue)'], [F2(uOp), 'var(--rd-accent)']] as const) {
+        const x = X(uOp), y = Y(v / 1000);
+        place(signed(v), color, [[x - 10, y - 8, 'end'], [x + 10, y + 18, 'start'], [x + 10, y - 8, 'start'], [x - 10, y + 18, 'end'], [x + 10, y + 32, 'start'], [x - 10, y - 24, 'end']], 600);
+      }
+      ([[1, p1.cap, 'var(--rd-blue)'], [2, p2.cap, 'var(--rd-accent)']] as const).forEach(([n, cap, color]) => {
+        if (!cap) return;
+        const up = Y(cap / 1000), dn = Y(-cap / 1000), l = L + 6, q = W - R - 6;
+        place(`path ${n}: ±${f(cap / 1000, 0)} kN`, color, [[l, up - 6, 'start'], [l, dn + 16, 'start'], [q, dn + 16, 'end'], [q, up - 6, 'end'], [l, up + 16, 'start'], [l, dn - 6, 'start'], [q, dn - 6, 'end']]);
       });
-      svg.append(el('text', { x: X(uOp) + (X(uOp) > (L + W) / 2 ? -6 : 6), y: T + 13, 'text-anchor': X(uOp) > (L + W) / 2 ? 'end' : 'start', 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, 'operating point'));
+      svg.append(el('text', { x: Math.min(W - R - 52, Math.max(L + 52, X(uOp))), y: 14, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'operating point'));
       svg.append(el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'joint displacement (mm)'));
       svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'force (kN)'));
     }

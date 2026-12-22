@@ -78,7 +78,7 @@ const BP = [
       </dl>
       <figure class="vb-fig">
         <svg viewBox="0 0 420 270" data-chart role="img" aria-label="Input and response acceleration spectral density against frequency, log-log"></svg>
-        <figcaption>Input ASD (shaded) and the part's response ASD (line) = input × transmissibility². The area under each is its mean square; Grms is the square root.</figcaption>
+        <figcaption>Input ASD (shaded) and the part's response ASD (line) = input × transmissibility². The arrow at resonance is the gain. The area under each is its mean square; Grms is the square root.</figcaption>
       </figure>
       <div class="vb-table" data-table></div>
       <ul class="pv-notes" data-notes></ul>
@@ -252,17 +252,19 @@ const BP = [
       svg.replaceChildren();
       last = [points, fn, Q];
       // draw at close to the rendered width, so the text stays readable on a phone
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 270, L = 62, R = 12, T = 30, B = 42;
+      const W = Math.round(Math.min(640, Math.max(300, svg.clientWidth || 420))), H = 290, L = 62, R = 14, T = 30, B = 42;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const fa = points[0].f / 1.3, fb = points[points.length - 1].f * 1.3;
       const ok = Number.isFinite(fn) && Number.isFinite(Q);
-      const fs = Array.from({ length: 500 }, (_, i) => fa * Math.pow(fb / fa, i / 499));
+      // the response exists only where the input does: from the first point of the input to the last
+      const f0 = points[0].f, f1 = points[points.length - 1].f, inBand = ok && fn >= f0 && fn <= f1;
+      const fs = [...Array.from({ length: 500 }, (_, i) => f0 * Math.pow(f1 / f0, i / 499)), ...(inBand ? [fn] : [])].sort((a, b) => a - b);
       const resp = ok ? fs.map((x) => asdAt(points, x) * trans2(x, fn, Q)) : [];
       const amin = Math.min(...points.map((p) => p.a));
       const ymax = Math.pow(10, Math.ceil(Math.log10(Math.max(...points.map((p) => p.a), ...resp) * 1.05)));
       const ymin = Math.pow(10, Math.floor(Math.log10(amin)) - 1);
       const X = (x: number) => L + (Math.log(x / fa) / Math.log(fb / fa)) * (W - L - R);
-      const Y = (y: number) => T + (Math.log(ymax / Math.max(y, ymin)) / Math.log(ymax / ymin)) * (H - T - B);
+      const Y = (y: number) => T + (Math.log(ymax / y) / Math.log(ymax / ymin)) * (H - T - B);
       let lastX = -Infinity;
       for (let e = Math.floor(Math.log10(fa)); e <= Math.ceil(Math.log10(fb)); e++) for (const m of [1, 2, 5]) {
         const x = m * 10 ** e;
@@ -274,18 +276,38 @@ const BP = [
       }
       for (let e = Math.log10(ymin); e <= Math.log10(ymax) + 1e-9; e++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(10 ** e), y2: Y(10 ** e), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(10 ** e) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, e >= -2 && e <= 2 ? String(10 ** e) : `10${sup(String(Math.round(e)))}`));
+        svg.append(el('text', { x: L - 6, y: Y(10 ** e) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }));
+        const tick = svg.lastElementChild!, k = Math.round(e);
+        tick.textContent = k >= -2 && k <= 2 ? String(10 ** k) : '10';
+        if (k < -2 || k > 2) tick.append(el('tspan', { dy: -5, 'font-size': 11.5 }, String(k).replace('-', '−')));
       }
       svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'Frequency (Hz)'));
       svg.append(el('text', { x: 13, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 13 ${(T + H - B) / 2})` }, 'ASD (g²/Hz)'));
       const inPts = points.map((p) => `${X(p.f).toFixed(1)},${Y(p.a).toFixed(1)}`);
       svg.append(el('path', { d: `M${X(points[0].f)},${Y(ymin)} L${inPts.join(' L')} L${X(points[points.length - 1].f)},${Y(ymin)} Z`, fill: 'var(--rd-blue)', 'fill-opacity': 0.25, stroke: 'var(--rd-blue)', 'stroke-width': 1.8 }));
       if (ok) {
-        svg.append(el('path', { d: fs.map((x, i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(resp[i]).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 2 }));
+        const clip = `vbclip${Math.random().toString(36).slice(2, 8)}`, cp = el('clipPath', { id: clip });
+        cp.append(el('rect', { x: L, y: T, width: W - L - R, height: H - T - B }));
+        svg.append(cp);
+        svg.append(el('path', { d: fs.map((x, i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(resp[i]).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 2, 'clip-path': `url(#${clip})` }));
         if (fn > fa && fn < fb) {
-          svg.append(el('line', { x1: X(fn), x2: X(fn), y1: T, y2: H - B, stroke: 'var(--rd-accent)', 'stroke-dasharray': '3 3' }));
-          const right = X(fn) < W * 0.7;
-          svg.append(el('text', { x: X(fn) + (right ? 6 : -6), y: T + 14, 'text-anchor': right ? 'start' : 'end', 'font-size': 12, fill: 'var(--rd-accent)' }, `fₙ ${f(fn, 0)} Hz`));
+          const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+          const ya = inBand ? Y(asdAt(points, fn)) : H - B, x = X(fn), right = x < W * 0.6, side = right ? 1 : -1;
+          svg.append(el('line', { x1: x, x2: x, y1: ya, y2: H - B, stroke: 'var(--rd-accent)', 'stroke-dasharray': '3 3' }));
+          const left = x > L + 86, name = el('text', { x: x + (left ? -8 : 8), y: H - B - 9, 'text-anchor': left ? 'end' : 'start', 'font-size': 12, fill: 'var(--rd-accent)', ...halo }, 'f');
+          name.append(el('tspan', { dy: 4, 'font-size': 11.5 }, 'n'), el('tspan', { dy: -4 }, ` ${f(fn, 0)} Hz`));
+          svg.append(name);
+          const yp = inBand ? Y(asdAt(points, fn) * trans2(fn, fn, Q)) : ya;
+          if (ya - yp > 34) {
+            // the gain at resonance, measured from the input line to the peak
+            svg.append(el('path', { d: `M${x} ${ya}V${yp + 2}M${x - 4} ${ya - 8}L${x} ${ya}l4 -8M${x - 4} ${yp + 10}L${x} ${yp + 2}l4 8`, fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 1.2 }));
+            const wide = (1 + Q * Q) / (Q * Q) > 1.05 ? '× (1 + Q²)' : '× Q²';
+            // beside the skirt of the peak, where the skirt has fallen below the label
+            const yl = yp + 14, lim = Math.pow(ymax / ymin, (H - B - yl - 8) / (H - T - B)) * ymin;
+            const beyond = fs.map((q, i) => [q, resp[i]]).filter(([q, v]) => (right ? q > fn : q < fn) && v < lim).map(([q]) => X(q));
+            const edge = beyond.length ? (right ? Math.min(...beyond) : Math.max(...beyond)) : x;
+            svg.append(el('text', { x: edge + 8 * side, y: yl, 'text-anchor': right ? 'start' : 'end', 'font-size': 12, 'font-weight': 600, fill: 'var(--rd-ink)', ...halo }, wide));
+          }
         }
       }
       // legend, above the plot

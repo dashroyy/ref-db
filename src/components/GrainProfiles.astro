@@ -1,52 +1,125 @@
 ---
-// Three classic grain cross-sections and the thrust–time shape each tends to give.
-const R = 62, cx = 80, cy = 80;
-const star = (n: number, rt: number, rv: number) =>
-  Array.from({ length: 2 * n }, (_, k) => {
-    const r = k % 2 ? rv : rt, a = (k * Math.PI) / n - Math.PI / 2;
-    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
-  }).join(' ');
-const slots = Array.from({ length: 6 }, (_, k) => (k * 360) / 6);
-const panels = [
-  { x: 0, title: 'Progressive', sub: 'Tube: the port only grows', curve: 'M30,250 C90,238 150,215 210,196 L222,280' },
-  { x: 250, title: 'Neutral', sub: 'Star: points shrink, bore grows', curve: 'M30,212 C70,205 160,205 200,210 Q215,214 222,280' },
-  { x: 500, title: 'Regressive', sub: 'Slots: area falls as they open', curve: 'M30,192 C80,200 150,232 200,250 L222,280' },
+// Animation: three ports burn back in the same case, each with its curve of burning area against the depth burned: a tube,
+// a 7-point star, and a core with deep slots. State: burnback() in src/lib/ex/burnback.ts. For illustration only.
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { BURNBACK, burnback, bbA0, bbArea, bbCurve, bbF, bbPath, bbPressure, bbSliver, bbSwing, bbX, bbY } from '../lib/ex/burnback';
+import { attrs } from '../lib/explainer';
+
+const S = burnback([1, 1, 1, 1]);
+const B = BURNBACK, C = B.chart, { cx, cy, k } = B;
+const R = (B.od / 2) * k;
+const [tube, star, slot] = bbF;
+const grow = bbArea(B.ports[0], tube.web - 1e-6) / bbA0[0];
+const sw = bbSwing(B.ports[1], star.web);
+const flat = Math.ceil(100 * (sw.max / bbA0[1] - 1));
+const more = (bbA0[2] / bbA0[0]).toFixed(1);
+const rest = Math.round(100 * (1 - slot.web / slot.burnout));
+const short = { kind: 'slots', slots: 6, coreD: 40, slotW: 8, slotD: 110 } as const;
+const shortRise = Math.round(100 * (bbSwing(short, 20).max / bbArea(short, 0) - 1));
+const slv = Math.round(100 * bbSliver());
+const steps = [
+  { ms: B.ms[0], html: `<b>The tube: the edge only gets longer.</b> The burning surface moves back at right angles to itself, at the same speed everywhere. A round bore stays round and grows. The area grows to ${grow.toFixed(1)} times its first value, and the pressure to ${bbPressure(grow).toFixed(1)} times. Thus the peak pressure comes at the end of the burn.` },
+  { ms: B.ms[1], html: `<b>The star: two changes almost cancel.</b> The tips open into round arcs, and this adds edge. The ridges between them burn from two sides, and this removes edge. The area stays within ${flat}% of its first value until the flame gets to the case, ${star.web} mm from the tips.` },
+  { ms: B.ms[2], html: `<b>The slots: the most area at the first moment.</b> At ignition they have ${more} times the area of the tube. But the slot ends are only ${slot.web} mm from the case. When the flame gets there, the case cuts the edge into pieces, and the area falls for the other ${rest}% of the depth.` },
+  { ms: B.ms[3], html: `<b>Choose the port from the thrust curve, then check its cost.</b> In this star, ${slv}% of the propellant is still there when the flame gets to the case. These slivers burn in a long, weak tail-off. Size the case for the peak pressure. Insulate the wall for its time in hot gas: behind the slots, almost the full burn.` },
 ];
+const names = ['tube', '7-point star', 'core and deep slots'];
+const rings = B.ports.map((_, i) => Array.from({ length: Math.ceil(bbF[i].burnout / B.contour) - 1 }, (_, j) => bbPath(i, B.contour * (j + 1), 10)));
+const start = B.ports.map((_, i) => bbPath(i, 0));
+const circle = (i: number, r: number) => `M${cx[i] - r},${cy}a${r},${r} 0 1 0 ${2 * r},0a${r},${r} 0 1 0 ${-2 * r},0Z`;
+// the slivers of the star: the case circle less the region that is burned when the flame touches the case
+const sliver = `${circle(1, R)}${bbPath(1, star.web, 12)}`;
 ---
 
-<figure class="viz">
-  <p class="viz-title">Port shape sets the thrust–time curve</p>
-  <svg viewBox="0 0 750 330" role="img" aria-labelledby="gp-desc">
-    <desc id="gp-desc">
-      Three grain cross-sections with sketched thrust histories. A circular tube port gives rising, progressive thrust. A
-      star port gives roughly flat, neutral thrust. A core with long radial slots gives falling, regressive thrust.
+<Explainer name="burnback" title="Animation · the port shape sets the thrust curve" steps={steps}>
+  <svg viewBox="0 0 860 450" role="img" aria-labelledby="bbk-desc">
+    <desc id="bbk-desc">
+      Three grain cross-sections in the same case, each above a chart of its burning area against the depth burned. The
+      burning edge moves back at right angles to itself, and thin lines keep its earlier positions, 5 mm apart. Left: a
+      round bore grows, and its area climbs to the end. Middle: the tips of a star become round while the ridges burn
+      away. The area stays almost level, then falls slowly while the slivers at the case burn. Right: a core with deep
+      slots starts with the largest area. The edge soon touches the case, and then the area falls to zero.
     </desc>
-    {panels.map((p, i) => (
-      <g transform={`translate(${p.x} 0)`}>
-        <text x="125" y="18" text-anchor="middle" font-size="14" font-weight="600" fill="var(--rd-ink)">{p.title}</text>
-        <g transform="translate(45 22)">
-          <circle cx={cx} cy={cy} r={R + 3} fill="var(--rd-steel)"></circle>
-          <circle cx={cx} cy={cy} r={R} fill="var(--rd-propellant)"></circle>
-          {i === 0 && <circle cx={cx} cy={cy} r="30" fill="var(--rd-hot)" fill-opacity="0.55"></circle>}
-          {i === 1 && <polygon points={star(7, 46, 20)} fill="var(--rd-hot)" fill-opacity="0.55"></polygon>}
-          {i === 2 && (
-            <g fill="var(--rd-hot)" fill-opacity="0.55">
-              <circle cx={cx} cy={cy} r="18"></circle>
-              {slots.map((a) => <rect x={cx} y={cy - 4} width="52" height="8" transform={`rotate(${a} ${cx} ${cy})`}></rect>)}
-            </g>
-          )}
-        </g>
-        <line x1="30" y1="280" x2="230" y2="280" stroke="var(--rd-muted)"></line>
-        <line x1="30" y1="180" x2="30" y2="280" stroke="var(--rd-muted)"></line>
-        <path d={p.curve} fill="none" stroke="var(--rd-accent)" stroke-width="3"></path>
-        <text x="130" y="298" text-anchor="middle" font-size="11" fill="var(--rd-muted)">time →</text>
-        <text x="22" y="230" text-anchor="middle" font-size="11" fill="var(--rd-muted)" transform="rotate(-90 22 230)">thrust</text>
-        <text x="125" y="320" text-anchor="middle" font-size="12" fill="var(--rd-muted)">{p.sub}</text>
+    <defs>
+      <clipPath id="bbk-ca"><path d={circle(0, R)}></path></clipPath>
+      <clipPath id="bbk-cb"><path d={circle(1, R)}></path></clipPath>
+      <clipPath id="bbk-cc"><path d={circle(2, R)}></path></clipPath>
+      <clipPath id="bbk-ga"><path data-k="gasa" {...attrs(S.gasa)}></path></clipPath>
+      <clipPath id="bbk-gb"><path data-k="gasb" {...attrs(S.gasb)}></path></clipPath>
+      <clipPath id="bbk-gc"><path data-k="gasc" {...attrs(S.gasc)}></path></clipPath>
+      <clipPath id="bbk-wa"><rect data-k="wipea" x={bbX(0, 0) - 1} y={C.y0 - 8} height={C.y1 - C.y0 + 12} {...attrs(S.wipea)}></rect></clipPath>
+      <clipPath id="bbk-wb"><rect data-k="wipeb" x={bbX(1, 0) - 1} y={C.y0 - 8} height={C.y1 - C.y0 + 12} {...attrs(S.wipeb)}></rect></clipPath>
+      <clipPath id="bbk-wc"><rect data-k="wipec" x={bbX(2, 0) - 1} y={C.y0 - 8} height={C.y1 - C.y0 + 12} {...attrs(S.wipec)}></rect></clipPath>
+    </defs>
+    <DrawDefs id="bbk" />
+
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)" {...attrs(S.stat)}>{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.rd)}>{S.rd.text}</text>
+
+    <!-- the case, the insulation and the propellant of the three sections -->
+    {cx.map((x, i) => (
+      <g>
+        <path d={circle(i, R + 9.5)} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></path>
+        <path d={circle(i, R + 9.5)} fill="url(#bbk-cut2)"></path>
+        <path d={circle(i, R + 4)} fill="var(--rd-insul)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></path>
+        <path d={circle(i, R)} fill="var(--rd-propellant)"></path>
+        <path d={circle(i, R)} fill="url(#bbk-cut)" fill-opacity="0.6"></path>
       </g>
     ))}
+    <!-- the space that is burned out: the gas, the earlier edges and the port outline -->
+    {['a', 'b', 'c'].map((q, i) => (
+      <g clip-path={`url(#bbk-c${q})`}>
+        <g clip-path={`url(#bbk-g${q})`}>
+          <path d={circle(i, R)} fill="var(--rd-panel2)"></path>
+          {rings[i].map((d) => <path d={d} fill="var(--rd-propellant)" fill-opacity="0.055" stroke="var(--rd-propellant)" stroke-opacity="0.85" stroke-width="1"></path>)}
+          <path d={start[i]} fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-opacity="0.75" stroke-width="1.2" stroke-dasharray="3 2.5"></path>
+        </g>
+      </g>
+    ))}
+    <g clip-path="url(#bbk-ga)"><g data-k="glowa" {...attrs(S.glowa)}><path d={circle(0, R)} fill="var(--rd-hot)" fill-opacity="0.2"></path></g></g>
+    <g clip-path="url(#bbk-gb)"><g data-k="glowb" {...attrs(S.glowb)}><path d={circle(1, R)} fill="var(--rd-hot)" fill-opacity="0.2"></path></g></g>
+    <g clip-path="url(#bbk-gc)"><g data-k="glowc" {...attrs(S.glowc)}><path d={circle(2, R)} fill="var(--rd-hot)" fill-opacity="0.2"></path></g></g>
+    <g data-k="sliv" {...attrs(S.sliv)}><path d={sliver} clip-path="url(#bbk-cb)" fill="var(--rd-accent)" fill-opacity="0.3" fill-rule="evenodd"></path></g>
+    <g clip-path="url(#bbk-ca)"><path data-k="edgea" fill="none" stroke="var(--rd-hot)" stroke-width="3" stroke-linejoin="round" {...attrs(S.edgea)}></path></g>
+    <g clip-path="url(#bbk-cb)"><path data-k="edgeb" fill="none" stroke="var(--rd-hot)" stroke-width="3" stroke-linejoin="round" {...attrs(S.edgeb)}></path></g>
+    <g clip-path="url(#bbk-cc)"><path data-k="edgec" fill="none" stroke="var(--rd-hot)" stroke-width="3" stroke-linejoin="round" {...attrs(S.edgec)}></path></g>
+    <path data-k="arra" fill="none" stroke="#1b120a" stroke-width="1.5" {...attrs(S.arra)}></path>
+    <path data-k="arrb" fill="none" stroke="#1b120a" stroke-width="1.5" {...attrs(S.arrb)}></path>
+    <path data-k="arrc" fill="none" stroke="#1b120a" stroke-width="1.5" {...attrs(S.arrc)}></path>
+    {names.map((t, i) => <text x={cx[i]} y="47" font-size="13" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">{t}</text>)}
+
+    <!-- the charts -->
+    {cx.map((_, i) => (
+      <g>
+        <text x={bbX(i, 0) - 26} y={C.y0 - 14} font-size="12" fill="var(--rd-ink)">burning area, m²</text>
+        {[0, 0.1, 0.2, 0.3, 0.4, 0.5].map((v) => (
+          <g>
+            <line x1={bbX(i, 0)} x2={bbX(i, C.yMax)} y1={bbY(v)} y2={bbY(v)} stroke="var(--rd-line)" stroke-width={v ? 0.8 : 1.4}></line>
+            <text x={bbX(i, 0) - 7} y={bbY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+          </g>
+        ))}
+        {[0, 10, 20, 30, 40].map((v) => <text x={bbX(i, v)} y={C.y1 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>)}
+        <text x={bbX(i, 20)} y={C.y1 + 33} font-size="12" text-anchor="middle" fill="var(--rd-ink)">depth burned, mm</text>
+      </g>
+    ))}
+    <g clip-path="url(#bbk-wa)"><path d={bbCurve(0)} fill="none" stroke="var(--rd-hot)" stroke-width="2.8" stroke-linejoin="round"></path></g>
+    <g clip-path="url(#bbk-wb)"><path d={bbCurve(1)} fill="none" stroke="var(--rd-hot)" stroke-width="2.8" stroke-linejoin="round"></path></g>
+    <g clip-path="url(#bbk-wc)"><path d={bbCurve(2)} fill="none" stroke="var(--rd-hot)" stroke-width="2.8" stroke-linejoin="round"></path></g>
+    <circle data-k="dota" r="4.5" fill="var(--rd-hot)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.dota)}></circle>
+    <circle data-k="dotb" r="4.5" fill="var(--rd-hot)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.dotb)}></circle>
+    <circle data-k="dotc" r="4.5" fill="var(--rd-hot)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.dotc)}></circle>
+    <g data-k="enda" {...attrs(S.enda)}><text class="halo" x={bbX(0, 17)} y={bbY(0.325)} font-size="12" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">climbs to the end</text></g>
+    <g data-k="endb" {...attrs(S.endb)}><text class="halo" x={bbX(1, 10)} y={bbY(0.425)} font-size="12" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">almost level</text></g>
+    <g data-k="endc" {...attrs(S.endc)}><text class="halo" x={bbX(2, 14)} y={bbY(0.425)} font-size="12" font-weight="600" fill="var(--rd-ink)">falls from {slot.web} mm</text></g>
+    <g data-k="tail" {...attrs(S.tail)}>
+      <text class="halo" x={bbX(1, 22.5)} y={bbY(0.325)} font-size="12" font-weight="600" fill="var(--rd-accent)">slivers: {slv}%</text>
+    </g>
   </svg>
-  <figcaption>
-    Sketches, not results: proportions matter as much as the family. A star can be tuned progressive, neutral or
-    regressive by its point count, depth and angle. Use the simulator below to see real numbers.
-  </figcaption>
-</figure>
+  <Fragment slot="caption">
+    Computed here for this example only, from the exact geometry of three ports. The grain is 150 mm × 600 mm, and its ends
+    are inhibited. The chamber pressure follows the area to the power 1/(1 − n), with n = 0.35. The proportions matter as much
+    as the family: slots that end at ⌀110 mm make the area climb by {shortRise}% first. Real star tips have fillets, and
+    these change the slivers.
+  </Fragment>
+</Explainer>

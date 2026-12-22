@@ -34,7 +34,7 @@ const ROWS = [
           <div class="row2">
             <label>Item<input name={`it${k}`} type="text" value={r.item} /></label>
             <label>Load case<input name={`lc${k}`} type="text" value={r.lc} /></label>
-            <label>Failure mode<input name={`fm${k}`} type="text" value={r.fail} /></label>
+            <label>Failure mode<textarea name={`fm${k}`} class="mg-grow" rows="1" set:text={r.fail} /></label>
             <label>Factor
               <select name={`md${k}`}>
                 <option value="yield" selected={r.mode === 'yield'}>Yield</option>
@@ -45,7 +45,7 @@ const ROWS = [
             <label>Applied, at limit<input name={`ap${k}`} type="number" min="0" step="any" value={r.app} /></label>
             <label>Allowable<input name={`al${k}`} type="number" min="0" step="any" value={r.all} /></label>
           </div>
-          <label>Allowable basis and condition<input name={`ba${k}`} type="text" value={r.basis} placeholder="e.g. A-basis yield, 100 °C, LT" /></label>
+          <label>Allowable basis and condition<textarea name={`ba${k}`} class="mg-grow" rows="1" placeholder="e.g. A-basis yield, 100 °C, LT" set:text={r.basis} /></label>
           <div class="row2">
             <label>Special factor(s)<input name={`ex${k}`} type="number" min="1" step="0.01" value={r.extra} placeholder="none" autocomplete="off" /></label>
             <label>Reference<input name={`rf${k}`} type="text" value={r.ref} /></label>
@@ -92,7 +92,7 @@ const ROWS = [
       <textarea class="mg-copytext" data-copy-text readonly hidden rows="6" aria-label="Report text to copy"></textarea>
       <figure class="mg-fig">
         <svg viewBox="0 0 480 260" data-int role="img" aria-label="Interaction diagram for the combined loading"></svg>
-        <figcaption>Interaction diagram. The dot is the factored load; the ray shows how far all loads can grow together before reaching the curve: that distance is the margin.</figcaption>
+        <figcaption>Interaction diagram. The circle is the factored load. The ray shows how far all loads can grow together before they reach the curve: that distance is the margin.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -108,10 +108,14 @@ const ROWS = [
   .mgcalc [data-add-row] { justify-self: start; }
   .mgcalc .mg-row { border: 1px solid var(--rd-line); border-radius: 6px; margin: 0 !important; }
   .mgcalc .mg-row > summary { cursor: pointer; padding: 0.45rem 0.6rem; font-size: var(--sl-text-sm); color: var(--rd-muted); }
-  .mgcalc .mg-row > summary b { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-accent); margin-right: 0.4rem; }
+  .mgcalc .mg-row > summary b { font-size: var(--sl-text-xs); color: var(--rd-accent); margin-right: 0.4rem; }
   .mgcalc .mg-row[open] > summary { border-bottom: 1px solid var(--rd-line); }
   .mgcalc .mg-fields { display: grid; gap: 0.6rem; padding: 0.6rem; }
   .mgcalc .mg-fields > * { margin: 0 !important; }
+  /* a text that is longer than its field wraps, and the field grows with it */
+  .mgcalc .mg-grow { display: block; width: 100%; margin-top: 0.2rem !important; padding: 0.35rem 0.5rem; font: inherit; font-family: var(--sl-font-mono); line-height: 1.4; min-height: 2.3rem; resize: none; field-sizing: content; }
+  .mgcalc .mg-grow::placeholder { color: var(--rd-muted); opacity: 0.85; font-family: var(--sl-font); }
+  @supports not (field-sizing: content) { .mgcalc .mg-grow { height: 4.2rem; resize: vertical; } }
   .mgcalc .mg-pair { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.3rem; margin-top: 0.2rem; }
   .mgcalc .mg-pair > * { margin: 0 !important; }
   .mgcalc .mg-table { overflow-x: auto; margin-top: 0.75rem !important; }
@@ -153,9 +157,9 @@ const ROWS = [
 
   document.querySelectorAll<HTMLElement>('[data-mgcalc]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
-    const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
+    const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     const num = (n: string) => +field(n).value;
-    const txt = (n: string) => field(n).value.trim();
+    const txt = (n: string) => field(n).value.replace(/\s+/g, ' ').trim(); // a line break in a text would split its report row
     const r = (k: string) => root.querySelector<HTMLElement>(`[data-r="${k}"]`)!;
     const r2 = (k: number) => root.querySelector<HTMLElement>(`[data-sum="${k}"]`)!;
     const cls = (k: string, c: string) => (root.querySelector(`[data-cls="${k}"]`)!.className = `readout${k === 'low' ? ' primary' : ''} ${c}`);
@@ -172,7 +176,7 @@ const ROWS = [
     const nRows = () => rowsBox.querySelectorAll('.mg-row').length;
     root.querySelector('[data-add-row]')!.addEventListener('click', () => {
       const n = nRows(), row = rowsBox.querySelector<HTMLDetailsElement>('.mg-row')!.cloneNode(true) as HTMLDetailsElement;
-      row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select').forEach((e) => {
+      row.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea').forEach((e) => {
         e.name = e.name.replace(/\d+$/, String(n));
         e.value = e instanceof HTMLSelectElement ? 'ultimate' : '';
       });
@@ -251,31 +255,55 @@ const ROWS = [
     function intChart(comb: ReturnType<typeof interaction> | null, k: number | null) {
       const svg = root.querySelector<SVGSVGElement>('[data-int]')!;
       svg.replaceChildren();
-      const W = 480, H = 260, L = 50, R = 14, T = 12, B = 40;
+      // drawn at the real width of the box, so that the text keeps its size
+      const W = Math.round(Math.min(900, Math.max(300, svg.clientWidth || 480))), H = Math.round(Math.min(380, Math.max(300, W * 0.8))), L = 56, R = 14, T = 14, B = 44;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const label = (x: number, y: number, t: string, fill: string, anchor = 'start', a: Record<string, string | number> = {}) =>
+        svg.append(el('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor, 'font-size': 12, fill, class: 'halo', ...a }, t));
       const e1 = num('e1'), e2 = num('e2');
       const r1 = k === null ? (num('a1') / num('u1')) : (k * num('a1')) / num('u1');
       const r2 = k === null ? (num('a2') / num('u2')) : (k * num('a2')) / num('u2');
       if (!(e1 > 0 && e2 > 0) || !(r1 >= 0) || !(r2 >= 0) || !Number.isFinite(r1 + r2)) return; // bad input: leave the chart clear
       const m = Math.max(1.15, r1 * 1.1, r2 * 1.1);
       const X = (v: number) => L + (v / m) * (W - L - R), Y = (v: number) => H - B - (v / m) * (H - T - B);
-      for (let v = 0, _k = 0; (v <= m + 1e-9) && _k < 2000; v += 0.25, _k++) {
+      const step = m <= 1.6 ? 0.25 : m <= 3 ? 0.5 : [1, 2, 5, 10, 20, 50, 100].find((q) => m / q <= 6) ?? m / 5, dp = step < 0.5 ? 2 : step < 1 ? 1 : 0;
+      for (let v = 0, _k = 0; (v <= m + 1e-9) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(v), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, v.toFixed(2)));
-        svg.append(el('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, v.toFixed(2)));
+        svg.append(el('text', { x: X(v), y: H - B + 17, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, v.toFixed(dp)));
+        svg.append(el('text', { x: L - 7, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, v.toFixed(dp)));
       }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, `R₁: ${txt('n1')}`));
-      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, `R₂: ${txt('n2')}`));
-      const pts = Array.from({ length: 101 }, (_, i) => i / 100).map((a) => [a, Math.pow(Math.max(0, 1 - Math.pow(a, e1)), 1 / e2)]);
-      svg.append(el('path', { d: pts.map(([a, b], i) => `${i ? 'L' : 'M'}${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join('') + ` L${X(0)},${Y(0)} Z`, fill: 'var(--rd-ok)', 'fill-opacity': 0.1, stroke: 'var(--rd-accent)', 'stroke-width': 2.2 }));
+      // the axes are load ratios: the unit at the end of the load name does not apply to them
+      const axis = (n: string, q: string) => { const s = txt(n).replace(/\s*\([^)]*\)\s*$/, '').toLowerCase(); return `${q}, ${s.length > 20 ? `${s.slice(0, 19)}…` : s} ÷ allowable`; };
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, axis('n1', 'R₁')));
+      svg.append(el('text', { x: 13, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 13 ${(T + H - B) / 2})` }, axis('n2', 'R₂')));
+      // a^e1 + b^e2 = 1 by angle, so that the curve is smooth where it meets both axes
+      const curve = Array.from({ length: 101 }, (_, i) => (i / 100) * (Math.PI / 2)).map((q) => `${X(Math.max(0, Math.sin(q)) ** (2 / e1)).toFixed(1)},${Y(Math.max(0, Math.cos(q)) ** (2 / e2)).toFixed(1)}`).join(' L');
+      svg.append(el('path', { d: `M${curve} L${X(0)},${Y(0)} Z`, fill: 'var(--rd-ok)', 'fill-opacity': 0.12, stroke: 'none' }));
+      svg.append(el('path', { d: `M${curve}`, fill: 'none', stroke: 'var(--rd-accent)', 'stroke-width': 2.4 }));
       if (comb && Number.isFinite(comb.lambda)) {
-        svg.append(el('line', { x1: X(0), y1: Y(0), x2: X(r1 * comb.lambda), y2: Y(r2 * comb.lambda), stroke: 'var(--rd-muted)', 'stroke-dasharray': '3 3' }));
-        svg.append(el('circle', { cx: X(r1 * comb.lambda), cy: Y(r2 * comb.lambda), r: 3.5, fill: 'var(--rd-accent)' }));
-        const right = X(r1 * comb.lambda) > W * 0.55;
-        svg.append(el('text', { x: X(r1 * comb.lambda) + (right ? -8 : 8), y: Y(r2 * comb.lambda) - 8, 'text-anchor': right ? 'end' : 'start', 'font-size': 10, fill: 'var(--rd-accent)' }, `× ${f(comb.lambda, 2)} reaches the curve`));
+        const x0 = X(r1), y0 = Y(r2), x1 = X(r1 * comb.lambda), y1 = Y(r2 * comb.lambda);
+        const [xe, ye] = comb.lambda >= 1 ? [x1, y1] : [x0, y0];
+        svg.append(el('line', { x1: X(0), y1: Y(0), x2: xe, y2: ye, stroke: 'var(--rd-ink)', 'stroke-opacity': 0.7, 'stroke-dasharray': '4 3' }));
+        // the name stands in the corner outside the curve, with a leader to the point
+        const lines = [`all loads × ${f(comb.lambda, 2)}`, 'reach the curve'], w = lines[0].length * 7.2, xt = W - R - 6;
+        lines.forEach((t, i) => label(xt, T + 18 + i * 15, t, 'var(--rd-accent)', 'end'));
+        svg.append(el('line', x1 < xt - w - 10 ? { x1: xt - w - 6, y1: T + 18, x2: x1 + 5, y2: y1 - 3, stroke: 'var(--rd-accent)' } : { x1: Math.min(xt - 14, Math.max(xt - w + 14, x1)), y1: T + 39, x2: x1, y2: y1 - 6, stroke: 'var(--rd-accent)' }));
+        svg.append(el('circle', { cx: x1, cy: y1, r: 4.5, fill: 'var(--rd-accent)' }));
+        const len = Math.hypot(x1 - x0, y1 - y0), mt = `margin ${comb.ms >= 0 ? '+' : '−'}${f(Math.abs(comb.ms), 2)}`;
+        if (k !== null && len > mt.length * 7.4 + 26) { // along the ray, between the two points
+          const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, ang = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI, turn = Math.abs(ang) > 90 ? ang + 180 : ang;
+          label(mx, my - 7, mt, 'var(--rd-ink)', 'middle', { transform: `rotate(${turn.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})`, 'font-weight': 600 });
+        }
       }
       svg.append(el('circle', { cx: X(r1), cy: Y(r2), r: 6, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2.5 }));
-      svg.append(el('text', { x: X(r1) + 9, y: Y(r2) + 14, 'font-size': 10, fill: 'var(--rd-ink)' }, k === null ? 'unfactored' : 'factored loads'));
+      const left = X(r1) > W - R - 110;
+      label(X(r1) + (left ? -10 : 9), Y(r2) + (r2 < 0.12 * m ? -12 : 19), k === null ? 'unfactored' : 'factored loads', 'var(--rd-ink)', left ? 'end' : 'start');
+    }
+    if ('ResizeObserver' in window) {
+      const box = root.querySelector('[data-int]')!;
+      let w = Math.round(box.getBoundingClientRect().width);
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (nw > 0 && Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(box);
     }
 
     root.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => btn.addEventListener('click', async () => {

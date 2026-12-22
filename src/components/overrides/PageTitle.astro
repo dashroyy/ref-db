@@ -1,11 +1,12 @@
 ---
-// Topic banner + title. Derived entirely from the topic plan (src/data/zones.mjs): phase planet, where the page sits,
-// a dot per topic in the phase, and prev/next. With ADVANCED off the banner counts the key topics (KEY TOPIC x OF y),
-// shows their dots only, and prev/next go through them; with ADVANCED on it shows PHASE x OF n · STEP y OF z, every
-// dot, and prev/next go through all the pages. The home page gets the mission-control hero instead.
+// Where the page sits on the route, and its title. Derived entirely from the topic plan (src/data/zones.mjs): the phase,
+// a mark per topic in the phase, and previous and next. With ADVANCED off the bar counts the key topics and previous and
+// next go through them; with ADVANCED on it gives the step in the phase, and they go through all the pages. The home
+// page draws its own heading (src/components/hud/HomeHero.astro).
+import HomeHero from '../hud/HomeHero.astro';
 const PAGE_TITLE_ID = '_top'; // Starlight's title anchor (the table of contents links to it)
 import Ico from '../hud/Ico.astro';
-import { PHASES, BRIEFING, route, around, hrefOf, toSlug } from '../../data/zones.mjs';
+import { PHASES, route, around, hrefOf, toSlug, word } from '../../data/zones.mjs';
 
 const base = import.meta.env.BASE_URL;
 const title = Astro.locals.starlightRoute.entry.data.title;
@@ -13,7 +14,6 @@ const slug = toSlug(Astro.url.pathname, base);
 const items = route();
 const here = items.find((r) => r.slug !== null && r.slug === slug);
 const isHome = slug === '';
-const briefing = BRIEFING.find((b) => b.slug === slug);
 
 const ph = here ? PHASES.find((p) => p.k === here.phase)! : null;
 const inPhase = here ? items.filter((z) => z.phase === here.phase) : [];
@@ -25,67 +25,31 @@ const navs = here
       { cls: 'adv-only', ...around(here.key) },
     ]
   : [];
-const corePhases = PHASES.filter((p) => core.some((z) => z.phase === p.k)).length;
-const rev = new Date().toISOString().slice(0, 10);
 ---
 
-{isHome ? (
-  <header class="hero-hud">
-    <p class="hero-kicker"><span class="dot" aria-hidden="true"></span>MISSION REFERENCE · SOLID ROCKET MOTOR &amp; MECHANICAL DESIGN</p>
-    <h1 id={PAGE_TITLE_ID} class="hero-title">REF<span class="stamp">·</span>DB</h1>
-    <p class="hero-tag">
-      Learn the concept, see it, then run the numbers. A working reference for solid rocket motor hardware (cases,
-      grains, insulation, seals and materials). A newcomer can learn from it and an engineer can use it.
-    </p>
-    <dl class="hero-meta">
-      <div><dt>REV</dt><dd>v2 · {rev}</dd></div>
-      <div class="core-only"><dt>SHOWN</dt><dd>{core.length} key topics of {items.length}</dd></div>
-      <div class="adv-only"><dt>SHOWN</dt><dd>all {items.length} topics</dd></div>
-      <div><dt>PHASES</dt><dd><span class="core-only">{corePhases}</span><span class="adv-only">{PHASES.length}</span></dd></div>
-      <div><dt>SCALE</dt><dd>NTS · THIRD ANGLE</dd></div>
-    </dl>
-  </header>
-) : (
+{isHome ? <HomeHero id={PAGE_TITLE_ID} /> : (
   <>
     {here && ph && (
-      <nav class="zone-banner" style={`--pc: var(--ph-${ph.k})`} aria-label="Where this page sits in the route">
-        <svg class="zb-planet" viewBox="0 0 40 40" aria-hidden="true">
-          <defs>
-            <radialGradient id="zbGrad" cx=".35" cy=".35" r=".75">
-              <stop offset="0" stop-color="#fff" stop-opacity=".9"></stop><stop offset=".38" stop-color={`var(--ph-${ph.k})`}></stop><stop offset="1" stop-color="#000"></stop>
-            </radialGradient>
-          </defs>
-          <ellipse cx="20" cy="20" rx="19" ry="6" fill="none" stroke={`var(--ph-${ph.k})`} stroke-width="1" opacity=".55" transform="rotate(-18 20 20)"></ellipse>
-          <circle cx="20" cy="20" r="11.5" fill="url(#zbGrad)"></circle>
-        </svg>
-        <div class="zb-txt">
-          <span class="zb-phase core-only">
-            {ph.n} · {here.core ? `KEY TOPIC ${coreAt} OF ${core.length}` : 'ADVANCED TOPIC'}
-          </span>
-          <span class="zb-phase adv-only">
-            PHASE {PHASES.indexOf(ph) + 1} OF {PHASES.length} · {ph.n} · STEP {here.step} OF {here.of}
-          </span>
-          <span class="zb-sub">{ph.sub}: {ph.d}</span>
-          <span class="zb-steps">
-            {inPhase.map((z) => (
-              <a href={hrefOf(z, base)} class:list={[z.slug !== null ? 'v2' : 'v1', { here: z.key === here.key, 'adv-only': !z.core && z.key !== here.key }]}
-                title={`${z.label}${z.slug === null ? ' (v1 archive)' : ''}`}
-                aria-label={`${z.label}${z.key === here.key ? ' (this page)' : ''}${z.slug === null ? ', v1 archive' : ''}`}></a>
-            ))}
-          </span>
-        </div>
+      <nav class="zone-bar" style={`--pc: var(--ph-${ph.k})`} aria-label="Where this page sits in the route">
+        <span class="zb-phase"><Ico name={ph.ico} />{word(ph.n)}</span>
+        <span class="core-only">{here.core ? `Key topic ${coreAt} of ${core.length}` : 'Advanced topic'}</span>
+        <span class="adv-only">Topic {here.step} of {here.of}</span>
+        <span class="zb-steps">
+          {inPhase.map((z) => (
+            <a href={hrefOf(z, base)} class:list={[{ here: z.key === here.key, 'adv-only': !z.core && z.key !== here.key }]}
+              title={`${z.label}${z.slug === null ? ' (v1 archive)' : ''}`}
+              aria-label={`${z.label}${z.key === here.key ? ' (this page)' : ''}${z.slug === null ? ', v1 archive' : ''}`}></a>
+          ))}
+        </span>
         {navs.map(({ cls, prev, next }) => (
-          <div class={`zb-nav ${cls}`}>
-            {prev ? <a href={hrefOf(prev, base)} title={`Previous: ${prev.label}`}><span>‹ PREV</span><Ico name={prev.ico} /></a>
-                  : <span class="off">‹ PREV</span>}
-            {next ? <a href={hrefOf(next, base)} title={`Next: ${next.label}`}><span>NEXT ›</span><Ico name={next.ico} /></a>
-                  : <span class="off">NEXT ›</span>}
-          </div>
+          <span class={`zb-nav ${cls}`}>
+            {prev ? <a href={hrefOf(prev, base)} title={`Previous: ${prev.label}`}><Ico name="chevron-left" />Previous</a>
+                  : <span class="off"><Ico name="chevron-left" />Previous</span>}
+            {next ? <a href={hrefOf(next, base)} title={`Next: ${next.label}`}>Next<Ico name="chevron-right" /></a>
+                  : <span class="off">Next<Ico name="chevron-right" /></span>}
+          </span>
         ))}
       </nav>
-    )}
-    {briefing && (
-      <p class="brief-kicker"><span class="dot" aria-hidden="true"></span>MISSION BRIEFING</p>
     )}
     <h1 id={PAGE_TITLE_ID} class="page-title">{title}</h1>
   </>

@@ -11,6 +11,7 @@ import LeakScale from '../../../components/LeakScale.astro';
 import LeakPort from '../../../components/LeakPort.astro';
 import LeakCalc from '../../../components/LeakCalc.astro';
 import LeakDecay from '../../../components/LeakDecay.astro';
+import RingUptake from '../../../components/RingUptake.astro';
 import WetPath from '../../../components/WetPath.astro';
 import Adv from '../../../components/Adv.astro';
 
@@ -100,12 +101,50 @@ than the leak. Thus:
   volume make it smaller.
 - **Keep the volume small and known.** The gauge, the tubing and the valves are part of the test volume. They are often
   larger than the space between the seals. Measure the volume, for example by expansion from a known volume.
-- **A pass clears everything; a fail locates nothing.** Decay measures the sum of all leaks from the test volume. Use a
-  tracer or a bubble test to find the leak.
+- **Rubber seals absorb the test gas.** The pressure then falls with no leak. The effect is important for a small
+  allowable and a large area of rubber. A smaller test volume does not help. Do the same test on a known-good joint with
+  new seals of the same size and compound, and with the same timing. Compare the results.
+- **A pass clears everything; a fail locates nothing.** Decay measures the sum of all leaks from the test volume, and
+  the gas that the seals absorb. Use a tracer or a bubble test to find the leak.
 
 <LeakDecay />
 
-<Adv label="Helium tracer methods and test rate to service rate">
+<Adv label="Gas uptake of rubber seals, helium tracer methods and test rate to service rate">
+
+## Rubber seals absorb the test gas
+
+Nitrogen dissolves into the face of an O-ring and diffuses inward. The temperature correction does not see this. For a
+short time $t$ after the fill, the gas is only in a thin skin of the ring. The pressure that the rubber takes out of the
+test volume is then:
+
+$$
+\Delta p_\text{uptake} = 2\,S R T\,\Delta p_{\text{N}_2}\,\frac{A}{V}\sqrt{\frac{D\,t}{\pi}}
+$$
+
+$S$ is the solubility and $D$ the diffusion coefficient of nitrogen in the rubber. $R$ is the gas constant and $T$ the
+absolute temperature. $A$ is the area of rubber in contact with the gas, and $\Delta p_{\text{N}_2}$ is the rise of the
+nitrogen pressure at the fill. If you add nitrogen to the air in the space, this rise is the gauge pressure. The fall in
+a hold is the difference between the values at its end and at its start.
+
+<RingUptake />
+
+- **The compound decides the size.** The uptake increases with $S\sqrt{D}$. Jung et al. measured both in one NBR. The
+  nitrogen permeability ($S \times D$) of nitrile compounds in the Parker *O-Ring Handbook* (Table 3-24, 25 °C) spans a
+  factor of approximately 10. Thus other nitrile compounds can absorb much more or less.
+- **For FKM, there is only an estimate of the lower limit.** This page has no measured diffusion coefficient of nitrogen
+  in FKM. Sturm et al. use a nitrogen permeability of 0.3 × 10⁻¹⁵ m²/(s·hPa) for Viton O-rings. Nitrogen diffuses
+  slower than helium. Thus the calculation takes the diffusion coefficient of helium, from their permeability and
+  solubility, as the upper limit for nitrogen. With this permeability, the 10 minute hold reads at least 1.2 times the
+  allowable (computed here). With the lowest permeability that they list, 0.05 × 10⁻¹⁵ m²/(s·hPa), the limit is
+  0.2 times.
+- **A longer soak helps slowly.** In this example, the uptake rate of the NBR rings falls to the allowable only after
+  approximately one day under pressure (computed here).
+- **A retest is a different test.** The rings still hold gas from the first fill, so they absorb less in the second.
+  Use the same history for the known-good joint and for the joint under test.
+- **The allowable decides if you need this.** In the 10 minute hold, the uptake reads as $9.5 \times 10^{-5}$ std cm³/s.
+  This does not depend on the test volume. For an allowable of $10^{-3}$ std cm³/s, it is only 0.1 times the allowable.
+- **This is a calculation, and no standard was found for it.** The sources read for this page do not give gas uptake as
+  an error of a decay test. Measure it on your own joint before you change a procedure.
 
 ## Helium tracer methods
 
@@ -195,11 +234,17 @@ Push **Load worked example** in the calculator to load these inputs.
    explains 137 Pa of the drop. The corrected leak is $2.6 \times 10^{-6} \pm 1.6 \times 10^{-5}$ std cm³/s:
    **inconclusive**, because the uncertainty is larger than the allowable. The allowable is for helium. Through a
    viscous path, nitrogen flows approximately 1.1 times as fast as helium (the ratio of the viscosities), which does
-   not change the verdict here.
+   not change the verdict here. This calculation takes seals that absorb no gas. If the rings were NBR, they would
+   take approximately 480 Pa out of this volume in the hold, after a 10 minute soak (computed here). That is 9.5 times
+   the allowable with no leak path. For FKM rings, as in item 4, there is only an estimated lower limit: 0.2 to 1.2
+   times the allowable. A known-good joint with new rings of the same type and the same timing gives the value to
+   subtract.
 3. **What controls the uncertainty.** One reading of 0.02 K is 55 Pa at this pressure, against 20 Pa for the gauge.
    With these instruments, the uncertainty equals the allowable after a 16 minute hold, and half of it after 33 minutes,
    if the temperature stays stable for that long. A better temperature measurement or a smaller volume is the better
-   answer. At the 600 s hold, a temperature resolution of 0.011 K makes the uncertainty equal to the allowable.
+   answer. But neither removes the gas uptake of the seals. In a smaller volume, the uptake and the leak both make the
+   pressure fall more, in the same ratio. At the 600 s hold, a temperature resolution of 0.011 K makes the uncertainty
+   equal to the allowable.
 4. **Helium hood.** The space between the seals is filled with helium at 700 kPa, and a 5 L hood collects for 10
    minutes on the outside of the joint. The rise is 0.05 ppm, below the 0.1 ppm resolution of the detector. The leak of
    the secondary seal is less than $8.3 \times 10^{-7}$ std cm³/s: **12 times below** the allowable. Permeation only
@@ -220,6 +265,12 @@ Push **Load worked example** in the calculator to load these inputs.
 
 - **Ideal gas at constant volume** for pressure decay. The volume changes a little with pressure, and the gas
   temperature is not uniform. Calibrate the test with a reference leak in the test volume.
+- **The calculation of the gas uptake (ADVANCED) is an estimate.** It uses nitrogen data for one NBR, measured from 1.5
+  to 10 MPa, and one flat face for each ring. The calculator (ADVANCED) does not include the uptake, or the water vapour
+  that leaves the rubber. Measure the uptake on a known-good joint.
+- **The seals can move.** Slow movement of an O-ring after the fill changes the volume. In the worked example
+  (ADVANCED), an increase of only 1 mm³ in 12 cm³ lowers the pressure by 67 Pa (computed here). A leak at the allowable rate takes
+  51 Pa in 10 minutes.
 - **One round capillary** for the conversion. Real leak paths are slots, porosity and cracks, often in the transitional
   regime. The conversion gives limits, not a value.
 - **Permeation is a rough estimate.** The permeation numbers of the worked example come from Parker's estimate and
@@ -234,7 +285,8 @@ Push **Load worked example** in the calculator to load these inputs.
 - **The allowable leak rate** with its unit, the gas, the test pressure and its direction.
 - **The method and its standard,** for example helium accumulation to ISO 20485, or pressure decay to EN 13184, and the
   sensitivity that it must demonstrate with a reference leak.
-- **The soak and hold times** and the temperature record for pressure decay.
+- **The soak and hold times** and the temperature record for pressure decay. For a small allowable on rubber seals, also
+  give the seal compound and lubricant, the known-good joint test and how its result is used.
 - **Where the test is done:** each joint and port, and the sequence: before and after proof, after environments, after
   each reassembly. After a test with water, give the drying method and how dryness is shown before the gas test.
 - **The port plugs:** seal, torque and their own check.
@@ -256,7 +308,10 @@ Push **Load worked example** in the calculator to load these inputs.
 - Parker Hannifin, *O-Ring Handbook* (ORD 5700), 3.12.1, Figure 3-11 and Table 3-24 (gas leakage through an O-ring by
   permeation).
 - P. Sturm et al., *Permeation of atmospheric gases through polymer O-rings used in flasks for air sampling*, J.
-  Geophys. Res. 109, D04309 (2004) (helium permeability and solubility fitted to the flow through a Viton A O-ring).
+  Geophys. Res. 109, D04309 (2004) (helium permeability and solubility fitted to the flow through a Viton A O-ring;
+  nitrogen permeability of Viton, para. 13 and Table 1).
+- J. Jung, G. Kim, G. Gim, C. Park & J. Lee, "Determination of gas permeation properties in polymer using capacitive
+  electrode sensors", *Sensors* 22 (2022) 1141, Table 1 (solubility and diffusivity of nitrogen in NBR and EPDM).
 - MIL-STD-883J w/Change 5, Test Method 1014.14, *Seal* (2013), 1.3, 2.8.6.3 and 2.8.8 (electronics: the fine leak test
   comes before the liquid gross leak tests; a liquid plug lowers the helium reading).
 - IAPWS R1-76(2014), *Revised Release on Surface Tension of Ordinary Water Substance*; NIST Chemistry WebBook, SRD 69

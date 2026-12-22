@@ -1,0 +1,21 @@
+---
+// Shared definitions for a drawing: section hatching in two directions, and arrowheads in the figure colours that keep
+// their size. Put it inside an <svg>. id: a prefix that no other figure uses. Then use fill={`url(#${id}-cut)`} on top
+// of the part colour (or -cut2 for the part next to it), and marker-end={`url(#${id}-ink)`} on a line.
+interface Props { id: string }
+const { id } = Astro.props;
+const heads = ['ink', 'muted', 'accent', 'blue', 'hot', 'ok', 'warn'];
+---
+
+<defs>
+  {[['cut', 45], ['cut2', -45]].map(([n, a]) => (
+    <pattern id={`${id}-${n}`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform={`rotate(${a})`}>
+      <line x1="0" x2="0" y1="0" y2="7" stroke="var(--rd-ink)" stroke-opacity="0.2" stroke-width="1.4"></line>
+    </pattern>
+  ))}
+  {heads.map((h) => (
+    <marker id={`${id}-${h}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,1 L10,5 L0,9 Z" fill={`var(--rd-${h})`}></path>
+    </marker>
+  ))}
+</defs>

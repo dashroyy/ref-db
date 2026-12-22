@@ -106,7 +106,7 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
   .mc-plot svg { width: 100%; height: auto; display: block; font-family: var(--sl-font-mono); }
   .mc-plot .pt { cursor: pointer; transition: r 0.15s; }
   .mc-plot .pt:hover { stroke: var(--sl-color-white); stroke-width: 2; }
-  .mc-plot .pt.ref { stroke: var(--sl-color-white); stroke-width: 2.5; }
+  .mc-plot .pt.ref { stroke: var(--sl-color-white); stroke-width: 2; }
   .mc-plot .pt.dim { opacity: 0.18; }
   .mc-tip { position: absolute; pointer-events: none; z-index: 5; min-width: 12rem; max-width: 18rem; margin: 0 !important;
     background: rgba(6, 10, 18, 0.96); color: #e2e9ed; border: 1px solid var(--hud-edge-strong); border-radius: 4px;
@@ -134,7 +134,6 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
   .mc-card .mc-props b { color: var(--sl-color-white); font-weight: 400; }
   .mc-card .mc-idx { font-family: var(--sl-font-mono); color: var(--pc, var(--sl-color-accent)); text-align: right; }
   .mc-rank { padding: 0.5rem 1rem 1rem; }
-  .mc-rank .pv-sub { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); margin: 0.5rem 0 0.4rem !important; }
   .mc-rank-wrap { overflow-x: auto; }
   .mc-rank table { width: 100%; font-size: 0.78rem; display: table; margin: 0 !important; }
   .mc-rank td, .mc-rank th { padding: 0.3rem 0.5rem; white-space: nowrap; }
@@ -217,30 +216,40 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
 
       // axes
       svg.replaceChildren();
-      const W = 640, H = 470, L = 58, R = 14, T = 14, B = 46;
+      const W = Math.round(Math.min(900, Math.max(300, svg.clientWidth || 640))), H = Math.round(Math.min(500, Math.max(340, W * 0.6))), L = 60, R = 14, T = 14, B = 46;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
       if (!pts.length) { svg.append(el('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle', fill: 'var(--sl-color-gray-3)', 'font-size': 13 }, 'Nothing to plot: choose some families.')); return; }
-      const lx0 = Math.floor(Math.log10(Math.min(...xs)) - 0.05), lx1 = Math.ceil(Math.log10(Math.max(...xs)) + 0.05);
-      const ly0 = Math.floor(Math.log10(Math.min(...ys)) - 0.05), ly1 = Math.ceil(Math.log10(Math.max(...ys)) + 0.05);
+      // the axes follow the data, with a small margin, so that the points fill the plot
+      const range = (v: number[]) => { const a = Math.log10(Math.min(...v)), b = Math.log10(Math.max(...v)), m = Math.max(0.07 * (b - a), 0.05), w = Math.max(0, 0.15 - (b - a) / 2); return [a - m - w, b + m + w]; };
+      const [lx0, lx1] = range(xs), [ly0, ly1] = range(ys);
       const X = (v: number) => L + ((Math.log10(v) - lx0) / Math.max(1e-9, lx1 - lx0)) * (W - L - R);
       const Y = (v: number) => H - B - ((Math.log10(v) - ly0) / Math.max(1e-9, ly1 - ly0)) * (H - T - B);
       const clip = el('clipPath', { id: 'mcClip' }); clip.append(el('rect', { x: L, y: T, width: W - L - R, height: H - T - B })); svg.append(clip);
-      const tickLbl = (v: number) => (v >= 1000 ? `${v / 1000}k` : v < 0.01 ? v.toExponential(0) : String(+v.toPrecision(2)));
-      for (let d = lx0, _k = 0; d <= lx1 && _k < 2000; d++, _k++) for (const m of [1, 2, 5]) {
-        const v = m * 10 ** d; if (Math.log10(v) > lx1 + 1e-9) continue;
-        svg.append(el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--hud-edge)', 'stroke-dasharray': m === 1 ? '' : '2 4' }));
-        if (m === 1 || lx1 - lx0 <= 2) svg.append(el('text', { x: X(v), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--sl-color-gray-3)' }, tickLbl(v)));
+      const tickLbl = (v: number) => (v >= 1000 ? `${v / 1000}k` : v < 0.001 ? v.toExponential(0) : String(+v.toPrecision(2)));
+      // round ticks: 1, 2 and 5 in each decade, more of them on a short axis, and a number where there is room
+      const ticks = (a: number, b: number) => {
+        const ms = b - a < 1.1 ? [1, 1.5, 2, 3, 4, 5, 6, 8] : [1, 2, 5], out: { v: number; major: boolean }[] = [];
+        for (let d = Math.floor(a), _k = 0; d <= b && _k < 60; d++, _k++) for (const m of ms) { const v = m * 10 ** d, l = Math.log10(v); if (l >= a && l <= b) out.push({ v, major: m === 1 }); }
+        return out;
+      };
+      const showAll = (a: number, b: number, px: number, gap: number) => ((b - a) <= 1.1 ? 0.11 : 0.3) / (b - a) * px > gap;
+      const allX = showAll(lx0, lx1, W - L - R, 34), allY = showAll(ly0, ly1, H - T - B, 14);
+      for (const { v, major } of ticks(lx0, lx1)) {
+        svg.append(el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--hud-edge)', 'stroke-dasharray': major ? '' : '2 4' }));
+        if (major || allX) svg.append(el('text', { x: X(v), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--sl-color-gray-3)' }, tickLbl(v)));
       }
-      for (let d = ly0, _k = 0; d <= ly1 && _k < 2000; d++, _k++) for (const m of [1, 2, 5]) {
-        const v = m * 10 ** d; if (Math.log10(v) > ly1 + 1e-9) continue;
-        svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--hud-edge)', 'stroke-dasharray': m === 1 ? '' : '2 4' }));
-        if (m === 1 || ly1 - ly0 <= 2) svg.append(el('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--sl-color-gray-3)' }, tickLbl(v)));
+      for (const { v, major } of ticks(ly0, ly1)) {
+        svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--hud-edge)', 'stroke-dasharray': major ? '' : '2 4' }));
+        if (major || allY) svg.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--sl-color-gray-3)' }, tickLbl(v)));
       }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--sl-color-white)' }, `${s.x.label}, ${s.x.unit} (log)`));
-      svg.append(el('text', { x: 14, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--sl-color-white)', transform: `rotate(-90 14 ${(T + H - B) / 2})` }, `${s.y.label}, ${s.y.unit} (log)`));
+      svg.append(el('rect', { x: L, y: T, width: W - L - R, height: H - T - B, fill: 'none', stroke: 'var(--hud-edge)' }));
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12.5, fill: 'var(--sl-color-white)' }, `${s.x.label}, ${s.x.unit} (log)`));
+      svg.append(el('text', { x: 14, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12.5, fill: 'var(--sl-color-white)', transform: `rotate(-90 14 ${(T + H - B) / 2})` }, `${s.y.label}, ${s.y.unit} (log)`));
 
       // guideline through the reference material, better side shaded
       const g = el('g', { 'clip-path': 'url(#mcClip)' }); svg.append(g);
+      const keepOut: [number, number][] = []; // the guideline and its name: the labels stay clear of these points
       if (idxOnAxes && ref && s.idx) {
         const x0 = s.x.get(ref)!, y0 = s.y.get(ref)!;
         const xa = 10 ** lx0, xb = 10 ** lx1;
@@ -250,8 +259,20 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
         // contours at ×2 and ×0.5 index for linear indices (M ∝ y/xˢ); lbb is M ∝ (y/x^½)², so scale y by √
         const kf = s.idx.key === 'lbb' ? Math.SQRT2 : 2;
         for (const f of [kf, 1 / kf]) g.append(el('line', { x1: X(xa), y1: Y(ya * f), x2: X(xb), y2: Y(yb * f), stroke: 'var(--pc, var(--sl-color-accent))', 'stroke-width': 0.8, 'stroke-dasharray': '2 5', opacity: 0.6 }));
-        const lblX = Math.min(W - R - 6, Math.max(L + 6, X(x0) + 40));
-        svg.append(el('text', { x: lblX, y: Math.max(T + 12, Math.min(H - B - 6, Y(guideline(10 ** ((Math.log10(10 ** lx0) + Math.log10(10 ** lx1)) / 2), x0, y0, s.idx.slope)) - 6)), 'font-size': 10, fill: 'var(--pc, var(--sl-color-accent))' }, 'equal performance · better ↖ above'));
+        // the name runs along the line, above it, in the better region
+        const px = (u: number): [number, number] => [X(xa) + u * (X(xb) - X(xa)), Y(ya) + u * (Y(yb) - Y(ya))];
+        const inside = Array.from({ length: 201 }, (_, k) => px(k / 200)).filter(([, y]) => y >= T && y <= H - B);
+        keepOut.push(...inside);
+        const dx = X(xb) - X(xa), dy = Y(yb) - Y(ya), len = Math.hypot(dx, dy), name = 'equal performance, better above', w = name.length * 7.1;
+        if (inside.length > 1) {
+          const [p0, p1] = [inside[0], inside[inside.length - 1]], vis = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+          const off = Math.max(10, (dy < 0 ? 0 : 1) * (14 * Math.abs(dy)) / len + 10); // a line that starts at the top edge needs more room
+          if (vis > w + 24) {
+            const a = [p0[0] + (off * dx) / len + (8 * dy) / len, p0[1] + (off * dy) / len - (8 * dx) / len];
+            svg.append(el('text', { x: a[0], y: a[1], 'font-size': 11.5, fill: 'var(--pc, var(--sl-color-accent))', 'paint-order': 'stroke', stroke: 'var(--hud-plate)', 'stroke-width': 3, transform: `rotate(${(Math.atan2(dy, dx) * 180) / Math.PI} ${a[0]} ${a[1]})` }, name));
+            for (let k = 0; k <= 30; k++) keepOut.push([a[0] + ((w * k) / 30) * (dx / len) + (6 * dy) / len, a[1] + ((w * k) / 30) * (dy / len) - (6 * dx) / len]);
+          }
+        }
       }
 
       // points: passing materials bright, filtered-out ones dimmed; colour by family or by index value
@@ -277,28 +298,40 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
         c.addEventListener('click', () => { refName = p.m.name; run(); });
         g.append(c);
       }
-      // labels for the top of the ranking
-      // labels for the top of the ranking, nudged apart so close neighbours stay readable
-      const placed: { x0: number; x1: number; y: number }[] = [];
-      if (s.idx && s.labels) ranked.slice(0, s.labels).forEach((r, i) => {
-        const x = s.x.get(r.m), y = s.y.get(r.m); if (!x || !y) return;
-        const txt = `${i + 1}. ${r.m.name.replace(/ \(.*\)$/, '')}`;
-        const w = txt.length * 5.7;
-        let lx = X(x) + 8, ly = Y(y) - 6;
-        if (lx + w > W - R) lx = X(x) - 8 - w;
-        for (let k = 0; k < 12 && placed.some((p) => Math.abs(p.y - ly) < 11 && p.x0 < lx + w && lx < p.x1); k++) ly += 11;
-        placed.push({ x0: lx, x1: lx + w, y: ly });
-        if (Math.abs(ly - (Y(y) - 6)) > 4) svg.append(el('line', { x1: X(x), y1: Y(y), x2: lx, y2: ly - 3, stroke: 'var(--sl-color-gray-3)', 'stroke-width': 0.6 }));
-        svg.append(el('text', { x: lx, y: ly, 'font-size': 9.5, fill: 'var(--sl-color-white)', 'paint-order': 'stroke', stroke: 'var(--hud-plate)', 'stroke-width': 3 }, txt));
-      });
+      // Labels for the top of the ranking: one column in clear ground, in the order of the height of their points, each with
+      // a leader to its point. The best place covers no point, keeps off the guideline and has short leaders.
+      const rows = s.idx && s.labels ? ranked.slice(0, s.labels).map((r, i) => ({ x: s.x.get(r.m)!, y: s.y.get(r.m)!, txt: `${i + 1}. ${r.m.name.replace(/ \(.*\)$/, '')}` })).filter((r) => r.x && r.y)
+        .map((r) => ({ ...r, x: X(r.x), y: Y(r.y), w: r.txt.length * 7.05 })).sort((a, b) => a.y - b.y) : [];
+      if (rows.length) {
+        const rh = 16, bw = Math.max(...rows.map((r) => r.w)), bh = rows.length * rh, dots = pts.map((p) => [X(p.x), Y(p.y)] as [number, number]);
+        const far = (px: number, py: number, a: [number, number], b: [number, number]) => { const ux = b[0] - a[0], uy = b[1] - a[1], t = Math.min(1, Math.max(0, ((px - a[0]) * ux + (py - a[1]) * uy) / (ux * ux + uy * uy || 1))); return Math.hypot(px - a[0] - t * ux, py - a[1] - t * uy); };
+        const start = (r: (typeof rows)[number], bx: number, by: number, k: number): [number, number] => [r.x > bx + r.w ? bx + r.w + 5 : r.x < bx ? bx - 5 : r.x, r.x >= bx && r.x <= bx + r.w ? (r.y > by ? by + (k + 1) * rh : by) : by + (k + 0.5) * rh];
+        let best = { cost: Infinity, bx: L + 8, by: T + 8 };
+        for (let bx = L + 10; bx + bw < W - R - 6; bx += 14) for (let by = T + 8; by + bh < H - B - 6; by += 12) {
+          const hit = ([px, py]: [number, number], m: number) => px > bx - m && px < bx + bw + m && py > by - m && py < by + bh + m;
+          let cost = dots.filter((d) => hit(d, 8)).length * 60 + keepOut.filter((d) => hit(d, 7)).length * 25;
+          if (cost > best.cost) continue;
+          rows.forEach((r, k) => {
+            const a = start(r, bx, by, k);
+            cost += Math.hypot(a[0] - r.x, a[1] - r.y) * 0.12 + (r.x >= bx && r.x <= bx + r.w ? 30 : 0);
+            for (const d of dots) if (Math.hypot(d[0] - r.x, d[1] - r.y) > 7 && far(d[0], d[1], a, [r.x, r.y]) < 5) cost += 9;
+          });
+          if (cost < best.cost) best = { cost, bx, by };
+        }
+        rows.forEach((r, k) => {
+          const a = start(r, best.bx, best.by, k), n = Math.hypot(r.x - a[0], r.y - a[1]) || 1, q = Math.max(0, n - 6.5) / n;
+          svg.append(el('line', { x1: a[0], y1: a[1], x2: a[0] + (r.x - a[0]) * q, y2: a[1] + (r.y - a[1]) * q, stroke: 'var(--sl-color-gray-2)', 'stroke-width': 0.9 }));
+          svg.append(el('text', { x: best.bx, y: best.by + k * rh + 12, 'font-size': 11.5, fill: 'var(--sl-color-white)', 'paint-order': 'stroke', stroke: 'var(--hud-plate)', 'stroke-width': 3 }, r.txt));
+        });
+      }
 
       // labels for the materials that match the search
       if (hits.size) [...hits].slice(0, 8).forEach((name) => {
         const p = pts.find((q) => q.m.name === name)!;
         let lx = X(p.x) + 9, ly = Y(p.y) + 14;
-        const w = name.length * 5.7;
+        const w = name.length * 7.05;
         if (lx + w > W - R) lx = X(p.x) - 9 - w;
-        svg.append(el('text', { x: lx, y: ly, 'font-size': 10, fill: 'var(--sl-color-white)', 'font-weight': 600, 'paint-order': 'stroke', stroke: 'var(--hud-plate)', 'stroke-width': 3 }, name));
+        svg.append(el('text', { x: lx, y: ly, 'font-size': 11.5, fill: 'var(--sl-color-white)', 'font-weight': 600, 'paint-order': 'stroke', stroke: 'var(--hud-plate)', 'stroke-width': 3 }, name));
       });
       if (s.q && !hits.size) svg.append(el('text', { x: W - R - 4, y: T + 14, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--sl-color-gray-3)' }, `no plotted material matches “${s.q}”`));
       if (s.q && hits.size === 1 && refName !== [...hits][0]) { refName = [...hits][0]; }
@@ -358,5 +391,9 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
     form.addEventListener('change', run);
     applyIndex();
     run();
+    if ('ResizeObserver' in window) { // a new width needs a new drawing
+      let w = svg.clientWidth;
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(svg);
+    }
   });
 </script>

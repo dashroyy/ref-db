@@ -106,7 +106,7 @@ const TABS = [{ key: 'socket', name: 'Socket' }, { key: 'wrench', name: 'Wrench'
     let mode = 'socket';
     const f1 = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : '—');
     const svgEl = () => root.querySelector<SVGSVGElement>('[data-chart]')!;
-    const width = () => Math.round(Math.min(640, Math.max(280, svgEl().clientWidth || 560)));
+    const width = () => Math.round(Math.min(900, Math.max(280, svgEl().clientWidth || 560)));
 
     function runSocket() {
       const d = +val('d'), head = val('head') as Head, h = HEADS[d], c = Number.isFinite(num('c')) ? num('c') : 0;
@@ -121,27 +121,39 @@ const TABS = [{ key: 'socket', name: 'Socket' }, { key: 'wrench', name: 'Wrench'
         <div class="readout ${Number.isFinite(pAct) ? (pitchOk ? 'ok' : 'bad') : ''}"><dt>Pitch to the next fastener, minimum</dt><dd>${f1(pNeed)} mm <small>${Number.isFinite(pAct) ? `${f1(pAct)} mm${D > 0 && n >= 2 ? ` (${n} on ⌀${D})` : ''}: ${pitchOk ? 'fits' : `${f1(pNeed - pAct)} mm short`}` : 'enter a bolt circle or a pitch'}</small></dd></div>
         ${D > 0 ? `<div class="readout"><dt>Most on ⌀${D}</dt><dd>${maxOnCircle(D, pNeed)} <small>with this tool, one at a time</small></dd></div>` : ''}
         ${head === 'shcs' ? `<div class="readout"><dt>Counterbore</dt><dd>⌀${h.cbore} <small>DIN 974-1 for ISO 4762; head ⌀${h.shcsDk}, depth at least ${d} mm + flush allowance</small></dd></div>` : ''}`;
-      // Plan view: the wall, the fastener, the tool circle, the neighbour.
-      const W = width(), H = 200, s = Math.min((W - 40) / Math.max(60, (Number.isFinite(pAct) ? pAct : pNeed) + tool + 20), (H - 30) / (tool + 30));
-      const cx = 20 + (tool / 2 + 8) * s, cy = H / 2 + 6;
-      const p: string[] = [];
-      const wx = Number.isFinite(wall) ? cy - wall * s : null;
-      if (wx !== null) p.push(`<rect x="0" y="0" width="${W}" height="${Math.max(0, wx)}" fill="var(--rd-muted)" fill-opacity="0.18"/><line x1="0" x2="${W}" y1="${wx}" y2="${wx}" stroke="var(--rd-ink)" stroke-width="2"/><text x="${W - 6}" y="${Math.max(12, wx - 5)}" text-anchor="end" font-size="10.5" fill="var(--rd-ink)">wall</text>`);
+      // Plan view: the wall, the fastener, the tool around its head, and a neighbour on each side.
+      const pitch = Number.isFinite(pAct) ? pAct : pNeed, hr = headRadius(d, head), far = Number.isFinite(wall) && wall > 2.5 * tool;
+      const W = width(), H = 262, band = 34, up = Number.isFinite(wall) && !far ? Math.max(wall, tool / 2) : tool / 2 + 3;
+      const s = Math.min((W - 112) / (2 * pitch + 2 * hr), (H - band - 48) / (up + Math.max(tool / 2, hr)));
+      const tr = (tool / 2) * s, px = pitch * s, cx = Math.min(W / 2, W - 104 - px - hr * s), cy = band + up * s, yd = cy + Math.max(tr, hr * s) + 14;
+      const p: string[] = [`<defs><pattern id="accalc-cut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" x2="0" y1="0" y2="7" stroke="var(--rd-ink)" stroke-opacity="0.25" stroke-width="1.4"/></pattern>${['ok', 'accent', 'muted'].map((k) => `<marker id="accalc-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 Z" fill="var(--rd-${k})"/></marker>`).join('')}</defs>`];
+      const wx = Number.isFinite(wall) && !far ? cy - wall * s : null;
+      if (wx !== null) p.push(`<rect x="0" y="0" width="${W}" height="${wx.toFixed(1)}" fill="var(--rd-steel)" fill-opacity="0.55"/><rect x="0" y="0" width="${W}" height="${wx.toFixed(1)}" fill="url(#accalc-cut)"/><line x1="0" x2="${W}" y1="${wx.toFixed(1)}" y2="${wx.toFixed(1)}" stroke="var(--rd-ink)" stroke-width="1.4"/><text class="halo" x="8" y="${(wx + 17).toFixed(1)}" font-size="12" fill="var(--rd-ink)">wall</text>`);
       const hexPts = (x: number, y: number, af: number) => Array.from({ length: 6 }, (_, k) => { const a = (k * Math.PI) / 3 + Math.PI / 6; return `${(x + (corners(af) / 2) * s * Math.cos(a)).toFixed(1)},${(y + (corners(af) / 2) * s * Math.sin(a)).toFixed(1)}`; }).join(' ');
-      const drawHead = (x: number) => head === 'hex' ? `<polygon points="${hexPts(x, cy, h.hexAF)}" fill="var(--rd-steel, var(--rd-muted))" fill-opacity="0.45" stroke="var(--rd-ink)"/>` : `<circle cx="${x}" cy="${cy}" r="${(h.shcsDk / 2) * s}" fill="var(--rd-steel, var(--rd-muted))" fill-opacity="0.45" stroke="var(--rd-ink)"/><polygon points="${hexPts(x, cy, h.shcsKey)}" fill="var(--rd-panel)"/>`;
-      p.push(drawHead(cx));
-      p.push(`<circle cx="${cx}" cy="${cy}" r="${(tool / 2) * s}" fill="var(--rd-blue)" fill-opacity="0.12" stroke="var(--rd-blue)" stroke-width="2" stroke-dasharray="6 3"/><text x="${cx}" y="${cy + (tool / 2) * s + 13}" text-anchor="middle" font-size="10.5" fill="var(--rd-blue)">tool ⌀${f1(tool)}</text>`);
-      {
-        const px = cx + (Number.isFinite(pAct) ? pAct : pNeed) * s;
-        if (px < W - 5) {
-          p.push(drawHead(px));
-          p.push(`<line x1="${cx}" x2="${px}" y1="${cy}" y2="${cy}" stroke="${pitchOk ? 'var(--rd-ok)' : 'var(--rd-accent)'}" stroke-width="1.5"/><text x="${(cx + px) / 2}" y="${cy - 6}" text-anchor="middle" font-size="10.5" fill="${pitchOk ? 'var(--rd-ok)' : 'var(--rd-accent)'}">${Number.isFinite(pAct) ? `pitch ${f1(pAct)}` : `minimum ${f1(pNeed)}`}</text>`);
-        }
-      }
-      if (wx !== null) p.push(`<line x1="${cx - (tool / 2) * s - 6}" x2="${cx - (tool / 2) * s - 6}" y1="${cy}" y2="${wx}" stroke="${wallOk ? 'var(--rd-ok)' : 'var(--rd-accent)'}" stroke-width="1.5"/><text x="${cx - (tool / 2) * s - 10}" y="${(cy + wx) / 2}" text-anchor="end" font-size="10.5" fill="${wallOk ? 'var(--rd-ok)' : 'var(--rd-accent)'}">${f1(wall)}</text>`);
+      const drawHead = (x: number) => head === 'hex'
+        ? `<polygon points="${hexPts(x, cy, h.hexAF)}" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.6"/><circle cx="${x}" cy="${cy}" r="${((h.hexAF / 2) * 0.95 * s).toFixed(1)}" fill="none" stroke="var(--rd-ink)" stroke-opacity="0.35"/>`
+        : `<circle cx="${x}" cy="${cy}" r="${(h.shcsDk / 2) * s}" fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.6"/><polygon points="${hexPts(x, cy, h.shcsKey)}" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-opacity="0.45"/>`;
+      p.push(drawHead(cx - px), drawHead(cx + px), drawHead(cx));
+      // the tool as a part: a socket is a ring around the hexagon; a hex bit is the key in the head, with its body above
+      const circ = `M${cx - tr},${cy} a${tr},${tr} 0 1,0 ${2 * tr},0 a${tr},${tr} 0 1,0 ${-2 * tr},0 Z`;
+      p.push(head === 'hex'
+        ? `<path d="${circ} M${hexPts(cx, cy, h.hexAF + 0.3).replace(/ /g, ' L')} Z" fill-rule="evenodd" fill="var(--rd-blue)" fill-opacity="0.45" stroke="var(--rd-blue)" stroke-width="1.6"/>`
+        : `<path d="${circ}" fill="var(--rd-blue)" fill-opacity="0.22" stroke="var(--rd-blue)" stroke-width="1.6"/><polygon points="${hexPts(cx, cy, h.shcsKey - 0.1)}" fill="var(--rd-blue)" fill-opacity="0.8"/>`);
+      const col = (ok: boolean) => (ok ? 'ok' : 'accent');
+      const ax = cx - tr * 0.5, ay = cy + tr * 0.866, name = `${head === 'hex' ? 'socket' : 'bit socket'} ⌀${f1(tool)}`, nw = name.length * 7.4 + 4;
+      const tx0 = Math.min(cx - tr * 0.5 - 8, cx + px / 2 - 104), low = tx0 < nw, tx = low ? nw : tx0, ty = yd + (low ? 36 : 18);
+      p.push(`<circle cx="${ax}" cy="${ay}" r="2.2" fill="var(--rd-ink)"/><line x1="${ax}" y1="${ay}" x2="${low ? ax - 4 : tx + 2}" y2="${ty - 12}" stroke="var(--rd-ink)" stroke-width="0.9"/><text class="halo" x="${tx}" y="${ty}" text-anchor="end" font-size="12" fill="var(--rd-ink)">${name}</text>`);
+      // pitch, below the heads
+      const ck = col(pitchOk), pText = Number.isFinite(pAct) ? `pitch ${f1(pAct)} mm (min ${f1(pNeed)})` : `minimum pitch ${f1(pNeed)} mm`;
+      p.push(...[cx, cx + px].map((x) => `<line x1="${x}" x2="${x}" y1="${cy}" y2="${yd + 5}" stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.9"/>`));
+      p.push(`<line x1="${cx}" x2="${cx + px}" y1="${yd}" y2="${yd}" stroke="var(--rd-${ck})" stroke-width="1.5" marker-start="url(#accalc-${ck})" marker-end="url(#accalc-${ck})"/><text x="${cx + px / 2}" y="${yd + 18}" text-anchor="middle" font-size="12" fill="var(--rd-${ck})">${pText}</text>`);
+      // axis to wall, beside the row: the fasteners of a row have the same distance
+      const dx = cx + px + hr * s + 18, wk = col(wallOk);
+      if (wx !== null) p.push(`<line x1="${cx - px - hr * s - 10}" x2="${dx + 5}" y1="${cy}" y2="${cy}" stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.9" stroke-dasharray="14 4 3 4"/><line x1="${dx}" x2="${dx}" y1="${cy}" y2="${wx}" stroke="var(--rd-${wk})" stroke-width="1.5" marker-start="url(#accalc-${wk})" marker-end="url(#accalc-${wk})"/><text x="${dx + 8}" y="${(wx + cy) / 2 - 3}" font-size="12" fill="var(--rd-${wk})">${f1(wall)} mm</text><text x="${dx + 8}" y="${(wx + cy) / 2 + 13}" font-size="12" fill="var(--rd-${wk})">(min ${f1(wNeed)})</text>`);
+      else if (far) p.push(`<text x="${W / 2}" y="16" text-anchor="middle" font-size="12" fill="var(--rd-ok)">the wall is ${f1(wall)} mm away (min ${f1(wNeed)}), outside the drawing</text>`);
       svgEl().setAttribute('viewBox', `0 0 ${W} ${H}`);
       svgEl().innerHTML = p.join('');
-      $('[data-cap]').textContent = 'Plan view along the fastener axis, to scale. Dashed: the tool. It must clear the wall and the head of the next fastener.';
+      $('[data-cap]').textContent = 'Plan view along the fastener axis, to scale. The tool on the middle fastener must clear the wall and the head of the next fastener.';
       const notes: [string, string][] = [];
       if (!pitchOk) notes.push(['bad', 'The tool on one fastener hits the next one. Increase the pitch, use a thinner-wall socket or a ring spanner, or change to socket-head cap screws in counterbores.']);
       if (!wallOk) notes.push(['bad', 'The tool does not fit against the wall. Move the fastener, put a slot or a scallop in the wall for the tool, or change the access direction.']);
@@ -162,10 +174,10 @@ const TABS = [{ key: 'socket', name: 'Socket' }, { key: 'wrench', name: 'Wrench'
       const pt = (deg: number, r: number) => `${(cx + r * Math.cos(((-90 - deg) * Math.PI) / 180)).toFixed(1)},${(cy + r * Math.sin(((-90 - deg) * Math.PI) / 180)).toFixed(1)}`;
       const sector = (a0: number, a1: number, fill: string, op: number) => `<path d="M${cx},${cy} L${pt(a0, R)} A${R},${R} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} 0 ${pt(a1, R)} Z" fill="${fill}" fill-opacity="${op}"/>`;
       const p: string[] = [];
-      if (Number.isFinite(free)) p.push(sector(-free / 2, free / 2, ok ? 'var(--rd-ok)' : 'var(--rd-accent)', 0.15), `<text x="${cx}" y="${cy - R - 6}" text-anchor="middle" font-size="10.5" fill="var(--rd-muted)">free ${free}°</text>`);
+      if (Number.isFinite(free)) p.push(sector(-free / 2, free / 2, ok ? 'var(--rd-ok)' : 'var(--rd-accent)', 0.15), `<text x="${cx}" y="${cy - R - 6}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">free ${free}°</text>`);
       p.push(sector(-swing / 2, swing / 2, 'var(--rd-blue)', 0.35));
       p.push(`<line x1="${cx}" y1="${cy}" x2="${pt(swing / 2, R).split(',')[0]}" y2="${pt(swing / 2, R).split(',')[1]}" stroke="var(--rd-ink)" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="var(--rd-ink)"/>`);
-      p.push(`<text x="${cx + 10}" y="${cy - 4}" font-size="10.5" fill="var(--rd-ink)">${L} mm wrench</text><text x="${cx}" y="${cy - R * 0.55}" text-anchor="middle" font-size="11" fill="var(--rd-blue)">${f1(swing)}°</text>`);
+      p.push(`<text class="halo" x="${cx + 12}" y="${cy + 3}" font-size="12" fill="var(--rd-ink)">${L} mm wrench</text><text class="halo" x="${cx + R * 0.6 * Math.sin((Math.min(180, Math.max(swing, Number.isFinite(free) ? free : 0)) / 2) * (Math.PI / 180)) + 10}" y="${cy - R * 0.6}" font-size="12" fill="var(--rd-blue)">smallest swing ${f1(swing)}°</text>`);
       svgEl().setAttribute('viewBox', `0 0 ${W} ${H}`);
       svgEl().innerHTML = p.join('');
       $('[data-cap]').textContent = 'Top view of the wrench (not to scale). Blue: the smallest swing of the drive. Shaded: the free angle that the parts around it allow.';
@@ -191,17 +203,17 @@ const TABS = [{ key: 'socket', name: 'Socket' }, { key: 'wrench', name: 'Wrench'
         <div class="readout ${blOk && Number.isFinite(appr) ? (iOk ? 'ok' : 'bad') : ''}"><dt>Straight approach needed</dt><dd>${blOk ? `${f1(need)} mm <small>${num('bl')} mm bolt + ${k} mm head + 2 mm${Number.isFinite(appr) ? ` · ${appr} mm available: ${iOk ? 'fits' : 'does not fit'}` : ''}</small>` : '— <small>enter the bolt length</small>'}</dd></div>
         <div class="readout primary ${win ? (touch ? 'bad' : 'ok') : geom ? 'warn' : ''}"><dt>Gap across the range</dt><dd>${win ? `${gLo.toFixed(3)} to ${gHi.toFixed(3)} mm` : '—'} <small>${win ? `at ${lo} and ${hi} °C, from ${g0} mm at ${T0} °C${touch ? ': the parts touch' : ''}` : geom ? 'enter the service temperatures' : 'enter the gap, lengths and temperatures'}</small></dd></div>
         <div class="readout ${win ? (g0 >= gMin ? 'ok' : 'bad') : ''}"><dt>Minimum gap at assembly</dt><dd>${win ? `${gMin.toFixed(3)} mm <small>${gMin > 0 ? `the parts just touch at ${gLo <= gHi ? lo : hi} °C` : 'the gap does not close across the range'} · ${g0} mm chosen</small>` : '—'}</dd></div>`;
-      const W = width(), H = 170, Lp = 40, Rp = 14, Tp = 14, Bp = 30;
+      const W = width(), H = 180, Lp = 14, Rp = 14, Tp = 26, Bp = 30;
       const p: string[] = [];
       if (win) {
         const ts = [lo, T0, hi].sort((a, b) => a - b), gs = [gLo, g0, gHi];
         const gmin = Math.min(0, ...gs) - 0.05, gmax = Math.max(...gs) + 0.05;
         const X = (t: number) => Lp + ((t - ts[0]) / (ts[2] - ts[0] || 1)) * (W - Lp - Rp), Y = (g: number) => Tp + ((gmax - g) / (gmax - gmin)) * (H - Tp - Bp);
-        p.push(`<rect x="${Lp}" y="${Y(0)}" width="${W - Lp - Rp}" height="${Math.max(0, Y(gmin) - Y(0))}" fill="var(--rd-accent)" fill-opacity="0.12"/><line x1="${Lp}" x2="${W - Rp}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--rd-muted)"/><text x="${W - Rp - 4}" y="${Y(0) + 12}" text-anchor="end" font-size="10" fill="var(--rd-accent)">contact</text>`);
+        p.push(`<rect x="${Lp}" y="${Y(0)}" width="${W - Lp - Rp}" height="${Math.max(0, Y(gmin) - Y(0))}" fill="var(--rd-accent)" fill-opacity="0.12"/><line x1="${Lp}" x2="${W - Rp}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--rd-muted)"/><text x="${W - Rp - 4}" y="${Y(0) + 14}" text-anchor="end" font-size="12" fill="var(--rd-accent)">contact</text>`);
         p.push(`<polyline fill="none" stroke="var(--rd-ink)" stroke-width="2.2" points="${X(lo)},${Y(gLo)} ${X(hi)},${Y(gHi)}"/>`);
         for (const [t, g] of [[lo, gLo], [T0, g0], [hi, gHi]] as [number, number][]) {
           const anc = t === ts[2] ? 'end' : t === ts[0] ? 'start' : 'middle';
-          p.push(`<circle cx="${X(t)}" cy="${Y(g)}" r="4" fill="${g < 0 ? 'var(--rd-accent)' : 'var(--rd-ok)'}"/><text x="${X(t)}" y="${Y(g) - 8}" text-anchor="${anc}" font-size="10.5" fill="var(--rd-ink)">${g.toFixed(3)}</text><text x="${X(t)}" y="${H - 10}" text-anchor="${anc}" font-size="10" fill="var(--rd-muted)">${t} °C</text>`);
+          p.push(`<circle cx="${X(t)}" cy="${Y(g)}" r="4" fill="${g < 0 ? 'var(--rd-accent)' : 'var(--rd-ok)'}"/><text x="${X(t)}" y="${Y(g) - 8}" text-anchor="${anc}" font-size="12" fill="var(--rd-ink)">${g.toFixed(3)} mm</text><text x="${X(t)}" y="${H - 10}" text-anchor="${anc}" font-size="12" fill="var(--rd-muted)">${t} °C</text>`);
         }
       }
       svgEl().setAttribute('viewBox', `0 0 ${W} ${H}`);

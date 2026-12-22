@@ -1,10 +1,11 @@
 ---
 // STAR MAP: opens the map of the route as an overlay (src/scripts/starmap-overlay.ts). The map and three.js load on the
 // first click (or on hover, to be ready sooner); a link ending in #map opens the page with the map open.
+import Ico from './Ico.astro';
 ---
 
-<button type="button" class="hud-chip map-switch" data-starmap-open aria-haspopup="dialog" aria-expanded="false" title="The route as a star map">
-  <span class="v">STAR MAP</span>
+<button type="button" class="hud-btn text map-switch" data-starmap-open aria-haspopup="dialog" aria-expanded="false" title="The route as a star map">
+  <Ico name="planet" /><span>Star map</span>
 </button>
 
 <script>
@@ -22,6 +23,5 @@
 </script>
 
 <style>
-  .map-switch[aria-expanded='true'] { border-color: var(--sl-color-accent); color: var(--sl-color-accent); }
   :global(html.sm-loading) .map-switch { cursor: progress; }
 </style>

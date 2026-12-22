@@ -128,7 +128,7 @@ const TABS = [{ key: 'chain', name: 'Chains' }, { key: 'cmp', name: 'Compare' },
     const MATS: Record<string, { name: string; alpha: number }> = JSON.parse($('[data-mats]').textContent!);
     const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
     let mode = 'chain', yaw = -0.5, pitch = 0.35, picked = 'si-add';
-    const width = () => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
 
     function drawChain() {
       const m = val('poly') === 'si' ? pdms() : pu(), W = 640, H = 300;
@@ -139,26 +139,40 @@ const TABS = [{ key: 'chain', name: 'Chains' }, { key: 'cmp', name: 'Compare' },
         const x1 = Math.cos(yaw) * x + Math.sin(yaw) * z, z1 = -Math.sin(yaw) * x + Math.cos(yaw) * z;
         const y2 = Math.cos(pitch) * y - Math.sin(pitch) * z1, z2 = Math.sin(pitch) * y + Math.cos(pitch) * z1;
         const k = 8 / (8 - z2 / 2);
-        return { x: W / 2 + x1 * s * k, y: H / 2 - y2 * s * k, z: z2, k };
+        return { x: x1 * s * k, y: -y2 * s * k, z: z2, k };
+      };
+      // Put the projected model, not its axis, in the middle of the frame (the bottom 30 units hold the key).
+      const rAt = (a: Atom, k: number) => Math.max(3, RAD[a.el] * s * k * 0.75);
+      const q = m.atoms.map((a) => { const o = proj(a.p); return { ...o, r: rAt(a, o.k), a }; });
+      const mid = (lo: number, hi: number) => (lo + hi) / 2;
+      const ox = W / 2 - mid(Math.min(...q.map((o) => o.x - o.r)), Math.max(...q.map((o) => o.x + o.r)));
+      const oy = (H - 30) / 2 - mid(Math.min(...q.map((o) => o.y - o.r)), Math.max(...q.map((o) => o.y + o.r)));
+      q.forEach((o) => { o.x += ox; o.y += oy; });
+      // a bond ends at the surface of its two atoms, so that it never runs over a letter
+      const bond = (a: (typeof q)[number], b: (typeof q)[number], w: number, attr: string) => {
+        const L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / (L || 1), uy = (b.y - a.y) / (L || 1), da = 0.9 * a.r, db = 0.9 * b.r;
+        return L - da - db < 1 ? '' : `<line x1="${(a.x + ux * da).toFixed(1)}" y1="${(a.y + uy * da).toFixed(1)}" x2="${(b.x - ux * db).toFixed(1)}" y2="${(b.y - uy * db).toFixed(1)}" stroke-width="${w}" ${attr}/>`;
       };
       const items: { z: number; s: string }[] = [];
       for (const [i, j, kind] of m.bonds) {
-        const a = proj(m.atoms[i].p), b = proj(m.atoms[j].p), soft = m.atoms[i].soft && m.atoms[j].soft;
-        items.push({ z: (a.z + b.z) / 2 - 0.05, s: `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="var(--rd-ink)" stroke-opacity="${soft ? 0.35 : 0.65}" stroke-width="${kind === 'double' ? 6 : 3.5}"/>${kind === 'double' ? `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="var(--rd-panel)" stroke-width="1.5"/>` : ''}` });
+        const a = q[i], b = q[j], soft = a.a.soft && b.a.soft;
+        items.push({ z: (a.z + b.z) / 2 - 0.05, s: bond(a, b, kind === 'double' ? 7 : 4.5, `stroke="var(--rd-muted)" stroke-opacity="${soft ? 0.5 : 1}"`) + (kind === 'double' ? bond(a, b, 2, 'stroke="var(--rd-panel)"') : '') });
       }
-      for (const [i, j] of m.hb) {
-        const a = proj(m.atoms[i].p), b = proj(m.atoms[j].p);
-        items.push({ z: 99, s: `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="var(--rd-ok)" stroke-width="2.5" stroke-dasharray="3 4"/><text x="${((a.x + b.x) / 2 + 8).toFixed(1)}" y="${((a.y + b.y) / 2 + 4).toFixed(1)}" font-size="11" fill="var(--rd-ok)">hydrogen bond</text>` });
-      }
-      for (const a of m.atoms) {
-        const q = proj(a.p), r = Math.max(3, RAD[a.el] * s * q.k * 0.75);
-        items.push({ z: q.z, s: `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${COL[a.el]}" fill-opacity="${a.soft ? 0.55 : 0.95}" stroke="var(--rd-panel)" stroke-width="1"/>${r > 9 && a.el !== 'C' ? `<text x="${q.x.toFixed(1)}" y="${(q.y + 4).toFixed(1)}" text-anchor="middle" font-size="${Math.min(12, r)}" font-weight="700" fill="var(--rd-panel)">${a.el}</text>` : ''}` });
-      }
+      for (const o of q) items.push({ z: o.z, s: `<circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${o.r.toFixed(1)}" fill="var(--rd-panel)"/><circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${o.r.toFixed(1)}" fill="url(#sp-${o.a.el})" fill-opacity="${o.a.soft ? 0.55 : 1}" stroke="var(--rd-panel)" stroke-width="1"/>` });
       items.sort((a, b) => a.z - b.z);
+      // the letters come last, on each atom that no nearer atom covers
+      const names = q.filter((o) => o.r > 8 && !q.some((n) => n !== o && n.z > o.z && Math.hypot(n.x - o.x, n.y - o.y) < n.r + 0.35 * o.r))
+        .map((o) => { const t = o.a.el === 'C' && val('poly') === 'si' ? 'CH₃' : o.a.el, fs = Math.min(13, t.length > 2 ? o.r * 0.78 : o.r * 0.95); return `<text x="${o.x.toFixed(1)}" y="${(o.y + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="700" fill="var(--rd-panel)">${t}</text>`; });
+      for (const [i, j] of m.hb) {
+        const a = q[i], b = q[j];
+        names.push(bond(a, b, 2.5, 'stroke="var(--rd-ok)" stroke-dasharray="3 4"') + `<text class="halo" x="${(Math.max(a.x + a.r, b.x + b.r) + 8).toFixed(1)}" y="${((a.y + b.y) / 2 + 4).toFixed(1)}" font-size="12" fill="var(--rd-ok)">hydrogen bond</text>`);
+      }
+      // a light spot at the upper left and a darker edge make each atom a ball
+      const defs = `<defs>${Object.entries(COL).map(([el, c]) => `<radialGradient id="sp-${el}" cx="0.5" cy="0.5" r="0.5" fx="0.35" fy="0.3"><stop offset="0" stop-color="color-mix(in srgb, ${c} 55%, white)"/><stop offset="0.45" stop-color="${c}"/><stop offset="1" stop-color="color-mix(in srgb, ${c} 70%, black)"/></radialGradient>`).join('')}</defs>`;
       let lx = 12;
-      const legend = (val('poly') === 'si' ? ['Si', 'O', 'C'] : ['C', 'O', 'N', 'H']).map((el) => { const t = `<circle cx="${lx + 6}" cy="${H - 12}" r="6" fill="${COL[el]}"/><text x="${lx + 16}" y="${H - 8}" font-size="11" fill="var(--rd-muted)">${el === 'C' && val('poly') === 'si' ? 'CH₃' : el}</text>`; lx += 52; return t; }).join('');
+      const legend = (val('poly') === 'si' ? ['Si', 'O', 'C'] : ['C', 'O', 'N', 'H']).map((el) => { const t = `<circle cx="${lx + 6}" cy="${H - 12}" r="6.5" fill="url(#sp-${el})"/><text x="${lx + 17}" y="${H - 8}" font-size="11.5" fill="var(--rd-muted)">${el === 'C' && val('poly') === 'si' ? 'CH₃' : el}</text>`; lx += 52; return t; }).join('');
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      svg.innerHTML = items.map((i) => i.s).join('') + legend + (val('poly') === 'pu' ? `<text x="${W - 12}" y="${H - 8}" text-anchor="end" font-size="11" fill="var(--rd-muted)">pale: soft segment</text>` : '');
+      svg.innerHTML = defs + items.map((i) => i.s).join('') + names.join('') + legend + (val('poly') === 'pu' ? `<text x="${W - 12}" y="${H - 8}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">pale: soft segment</text>` : '');
     }
 
     function runChain() {
@@ -186,13 +200,13 @@ const TABS = [{ key: 'chain', name: 'Chains' }, { key: 'cmp', name: 'Compare' },
       const fam = (e: { family: string }) => (e.family === 'si' ? 'var(--rd-blue)' : e.family === 'pu' ? 'var(--rd-accent)' : 'var(--rd-muted)');
       const p: string[] = [];
       const tStep = W - L - R < 200 ? 100 : 50; // on a narrow chart, every 100 °C so the labels do not touch
-      for (let t = tStep === 100 ? 0 : -50; t <= 250; t += tStep) p.push(`<line x1="${X(t)}" x2="${X(t)}" y1="${T - 4}" y2="${H - 22}" stroke="var(--rd-line)"/><text x="${X(t)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${t}</text>`);
+      for (let t = tStep === 100 ? 0 : -50; t <= 250; t += tStep) p.push(`<line x1="${X(t)}" x2="${X(t)}" y1="${T - 4}" y2="${H - 22}" stroke="var(--rd-line)"/><text x="${X(t)}" y="${H - 8}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${t}</text>`);
       ELASTOMERS.forEach((e, i) => {
         const y = T + i * row, sel = e.key === picked;
-        p.push(`<g data-k="${e.key}" style="cursor:pointer"><rect x="0" y="${y}" width="${W}" height="${row}" fill="${sel ? 'color-mix(in srgb, var(--rd-accent) 12%, transparent)' : 'transparent'}"/><text x="${L - 6}" y="${y + 15}" text-anchor="end" font-size="10.5" fill="var(--rd-ink)" font-family="var(--sl-font-system, system-ui)">${esc(e.name.replace(/ \(.*\)/, '').replace('Polyurethane', 'PU').replace('Silicone', 'Si'))}</text><rect x="${X(e.tmin)}" y="${y + 5}" width="${X(e.tmax) - X(e.tmin)}" height="${row - 10}" rx="3" fill="${fam(e)}" fill-opacity="0.6"/></g>`);
+        p.push(`<g data-k="${e.key}" style="cursor:pointer"><rect x="0" y="${y}" width="${W}" height="${row}" fill="${sel ? 'color-mix(in srgb, var(--rd-accent) 12%, transparent)' : 'transparent'}"/><text x="${L - 6}" y="${y + 15}" text-anchor="end" font-size="12" fill="var(--rd-ink)" font-family="var(--sl-font-system, system-ui)">${esc(e.name.replace(/ \(.*\)/, '').replace('Polyurethane', 'PU').replace('Silicone', 'Si'))}</text><rect x="${X(e.tmin)}" y="${y + 5}" width="${X(e.tmax) - X(e.tmin)}" height="${row - 10}" rx="3" fill="${fam(e)}" fill-opacity="0.6"/></g>`);
       });
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      svg.innerHTML = p.join('') + `<text x="${W - R}" y="${T - 6}" text-anchor="end" font-size="10" fill="var(--rd-muted)">service range, °C</text>`;
+      svg.innerHTML = p.join('') + `<text x="${W - R}" y="${T - 6}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">service range, °C</text>`;
       $('[data-cap]').textContent = 'Typical service range of each class. Blue: silicone. Red: polyurethane. Grey: epoxy, for comparison. Select a row.';
       const e = elastomer(picked);
       $('[data-out]').innerHTML = `
@@ -225,7 +239,7 @@ const TABS = [{ key: 'chain', name: 'Chains' }, { key: 'cmp', name: 'Compare' },
         const x = off + (i % cols) * cell + cell / 2, y = 10 + Math.floor(i / cols) * cell + cell / 2, d = i < dead;
         p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(cell * 0.32).toFixed(1)}" fill="${d ? 'var(--rd-warn)' : 'var(--rd-ok)'}" fill-opacity="${d ? 0.85 : 0.75}" style="transition: fill 0.3s"/>`);
       }
-      p.push(`<text x="${off}" y="${H - 6}" font-size="10.5" fill="var(--rd-ok)">● active platinum site</text><text x="${off + cols * cell}" y="${H - 6}" text-anchor="end" font-size="10.5" fill="var(--rd-warn)">● poisoned site</text>`);
+      p.push(`<text x="${off}" y="${H - 6}" font-size="12" fill="var(--rd-ok)">● active platinum site</text><text x="${off + cols * cell}" y="${H - 6}" text-anchor="end" font-size="12" fill="var(--rd-warn)">● poisoned site</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = p.join('');
       $('[data-cap]').textContent = `100 platinum sites. Source of this poison: ${pz.source}.`;
@@ -246,19 +260,19 @@ const TABS = [{ key: 'chain', name: 'Chains' }, { key: 'cmp', name: 'Compare' },
         <div class="readout ${r.belowTg || r.belowRated ? 'bad' : 'ok'}"><dt>Glass transition</dt><dd>${sel.tg} °C <small>${sel.family === 'ep' ? `a rigid potting at all service temperatures: the stress above is already the glassy value${r.belowRated ? `. The cold limit is ${rated}` : ''}` : r.belowTg ? 'the coldest point is below Tg: the potting becomes rigid and the stress is far higher' : r.belowRated ? `above Tg, but the cold limit is ${rated}` : 'above Tg and the typical minimum at the cold limit: the potting stays rubbery'}</small></dd></div>`
         : `<div class="readout warn"><dt>Stress</dt><dd>— <small>enter the ${Number.isFinite(tc) ? 'coldest temperature' : 'cure temperature'}</small></dd></div>`;
       // Log-scale bars: free and confined stress of the three pottings.
-      const W = width(), H = 190, L = 120, R = 14, T = 16, rowH = 46;
+      const W = width(), H = 194, L = 120, R = 14, T = 19, rowH = 46;
       const X = (v: number) => L + (Math.log10(Math.max(0.01, Math.abs(v))) + 2) / 5 * (W - L - R); // 0.01 to 1000 MPa
       const p: string[] = [];
-      for (const v of [0.01, 0.1, 1, 10, 100, 1000]) p.push(`<line x1="${X(v)}" x2="${X(v)}" y1="${T - 4}" y2="${H - 20}" stroke="var(--rd-line)"/><text x="${X(v)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (const v of [0.01, 0.1, 1, 10, 100, 1000]) p.push(`<line x1="${X(v)}" x2="${X(v)}" y1="${T - 4}" y2="${H - 20}" stroke="var(--rd-line)"/><text x="${X(v)}" y="${H - 6}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${v}</text>`);
       cand.forEach(({ e, s }, i) => {
         const y = T + i * rowH;
-        p.push(`<text x="${L - 6}" y="${y + 14}" text-anchor="end" font-size="10.5" fill="var(--rd-ink)" font-family="var(--sl-font-system, system-ui)">${e.family === 'si' ? 'Silicone' : e.family === 'pu' ? 'Polyurethane' : 'Epoxy'}</text>`);
+        p.push(`<text x="${L - 6}" y="${y + 14}" text-anchor="end" font-size="12" fill="var(--rd-ink)" font-family="var(--sl-font-system, system-ui)">${e.family === 'si' ? 'Silicone' : e.family === 'pu' ? 'Polyurethane' : 'Epoxy'}</text>`);
         if (s) {
-          p.push(`<rect x="${L}" y="${y + 3}" width="${Math.max(1, X(s.free) - L)}" height="14" fill="var(--rd-ok)" fill-opacity="0.7"/><text x="${X(s.free) + 4}" y="${y + 14}" font-size="10" fill="var(--rd-ink)">${s.free.toFixed(s.free < 1 ? 2 : 1)} free</text>`);
-          p.push(`<rect x="${L}" y="${y + 21}" width="${Math.max(1, X(s.confined) - L)}" height="14" fill="var(--rd-accent)" fill-opacity="0.7"/><text x="${Math.min(X(s.confined) + 4, W - R - 70)}" y="${y + 32}" font-size="10" fill="var(--rd-ink)">${s.confined.toFixed(0)} confined</text>`);
+          p.push(`<rect x="${L}" y="${y + 3}" width="${Math.max(1, X(s.free) - L)}" height="14" fill="var(--rd-ok)" fill-opacity="0.7"/><text x="${X(s.free) + 4}" y="${y + 14}" font-size="11.5" fill="var(--rd-ink)">${s.free.toFixed(s.free < 1 ? 2 : 1)} free</text>`);
+          p.push(`<rect x="${L}" y="${y + 21}" width="${Math.max(1, X(s.confined) - L)}" height="14" fill="var(--rd-accent)" fill-opacity="0.7"/><text x="${Math.min(X(s.confined) + 4, W - R - 70)}" y="${y + 32}" font-size="11.5" fill="var(--rd-ink)">${s.confined.toFixed(0)} confined</text>`);
         }
       });
-      p.push(`<text x="${W - R}" y="${T - 6}" text-anchor="end" font-size="10" fill="var(--rd-muted)">MPa, log scale</text>`);
+      p.push(`<text x="${W - R}" y="${T - 6}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">MPa, log scale</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = p.join('');
       $('[data-cap]').textContent = go ? `Stress in the potting at ${tlo} °C after a cure at ${tc} °C, in ${m.name}. Green: with a free surface. Red: fully confined.` : Number.isFinite(tc) ? 'Enter the coldest temperature.' : 'Enter the cure temperature.';

@@ -12,6 +12,7 @@ const { plot, inp } = HOTCOLD;
 const nom = hcBurn(inp.tRef);
 const hot = hcBurn(inp.tHot);
 const cold = hcBurn(inp.tCold);
+const tC = `−${-inp.tCold}`;
 const share = Math.round((100 * (m.pHot - inp.pNom)) / (m.meop - inp.pNom));
 const steps = [
   {
@@ -20,15 +21,15 @@ const steps = [
   },
   {
     ms: HOTCOLD.ms[1],
-    html: `<b>A hot motor, at +${inp.tHot} °C.</b> The propellant burns faster. A burn-rate sensitivity σ<sub>p</sub> of ${(100 * inp.sigmaP).toFixed(2)} %/K becomes a pressure sensitivity π<sub>K</sub> = σ<sub>p</sub>/(1 − n) of ${(100 * m.piK).toFixed(2)} %/K. The peak is ${m.pHot.toFixed(2)} MPa, and the burn is ${(100 * (1 - m.burnTimeHot)).toFixed(1)} % shorter.`,
+    html: `<b>A hot motor, at +${inp.tHot} °C.</b> The propellant burns faster. A burn-rate sensitivity σ<sub>p</sub> of ${(100 * inp.sigmaP).toFixed(2)}%/K becomes a pressure sensitivity π<sub>K</sub> = σ<sub>p</sub>/(1 − n) of ${(100 * m.piK).toFixed(2)}%/K. The peak is ${m.pHot.toFixed(2)} MPa, and the burn is ${(100 * (1 - m.burnTimeHot)).toFixed(1)}% shorter.`,
   },
   {
     ms: HOTCOLD.ms[2],
-    html: `<b>A cold motor, at ${inp.tCold} °C.</b> The peak is only ${m.pCold.toFixed(2)} MPa, and the burn is ${(100 * (m.burnTimeCold - 1)).toFixed(1)} % longer. The area under each trace is the same: the hot and the cold motors give almost the same impulse, at different pressures and over different times.`,
+    html: `<b>A cold motor, at ${tC} °C.</b> The peak is only ${m.pCold.toFixed(2)} MPa, and the burn is ${(100 * (m.burnTimeCold - 1)).toFixed(1)}% longer. The area under each trace is the same: the hot and the cold motors give almost the same impulse, at different pressures and over different times.`,
   },
   {
     ms: HOTCOLD.ms[3],
-    html: `<b>MEOP comes from the hot motor.</b> Add the manufacturing variations of the example (burn rate, burning area and throat, combined) to the hot peak: MEOP is ${m.meop.toFixed(2)} MPa, and the hot day is ${share} % of the margin over nominal. The cold motor sets the other limits. On the low side its peak is only ${m.pMin.toFixed(2)} MPa, and its pressure must stay above the pressure at which the propellant burns steadily. It also burns the longest, which the insulation must survive.`,
+    html: `<b>MEOP comes from the hot motor.</b> Add the manufacturing variations of the example (burn rate, burning area and throat, combined) to the hot peak: MEOP is ${m.meop.toFixed(2)} MPa, and the hot day is ${share}% of the margin over nominal. The cold motor sets the other limits. On the low side its peak is only ${m.pMin.toFixed(2)} MPa, and its pressure must stay above the pressure at which the propellant burns steadily. It also burns the longest, which the insulation must survive.`,
   },
 ];
 ---
@@ -39,13 +40,13 @@ const steps = [
       Three chamber-pressure traces of the same motor. At {inp.tRef} degrees Celsius the peak
       is {nom.peak.toFixed(2)} megapascals and the burn lasts {nom.time.toFixed(0)} seconds. At +{inp.tHot} degrees the peak
       is {m.pHot.toFixed(2)} and the burn is {(100 * (1 - m.burnTimeHot)).toFixed(1)} percent shorter.
-      At {inp.tCold} degrees the peak is {m.pCold.toFixed(2)} and the burn is {(100 * (m.burnTimeCold - 1)).toFixed(1)} percent longer.
+      At {tC} degrees the peak is {m.pCold.toFixed(2)} and the burn is {(100 * (m.burnTimeCold - 1)).toFixed(1)} percent longer.
       The area under each trace is the same. MEOP, {m.meop.toFixed(2)} megapascals, is the hot peak plus the
       manufacturing variations. On the low side, the cold motor peaks at only {m.pMin.toFixed(2)}.
     </desc>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="24" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="24" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <text x={plot.x0} y="46" font-size="12" fill="var(--rd-ink)">chamber pressure, MPa</text>
     {[2, 4, 6, 8, 10].map((v) => (
@@ -63,37 +64,39 @@ const steps = [
 
     <path data-k="hotArea" d={S.hotArea.d} fill="var(--rd-accent)" fill-opacity="0.35" {...attrs(S.hotArea)}></path>
     <path data-k="coldArea" d={S.coldArea.d} fill="var(--rd-blue)" fill-opacity="0.35" {...attrs(S.coldArea)}></path>
-    <rect data-k="band" x={X(2)} y={Y(m.meop)} width={X(7) - X(2)} height={Y(m.pHot) - Y(m.meop)} fill="var(--rd-accent)" fill-opacity="0.18" {...attrs(S.band)}></rect>
+    <rect data-k="band" x={plot.x0} y={Y(m.meop)} width={plot.x1 - plot.x0} height={Y(m.pHot) - Y(m.meop)} fill="var(--rd-accent)" fill-opacity="0.18" {...attrs(S.band)}></rect>
     <line data-k="meop" x1={plot.x0} y1={Y(m.meop)} x2={plot.x1} y2={Y(m.meop)} stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="6 4" {...attrs(S.meop)}></line>
     <g data-k="meopLab" {...attrs(S.meopLab)}>
-      <text x={plot.x1 + 8} y={Y(m.meop) + 4} font-size="11.5" fill="var(--rd-accent)">MEOP {m.meop.toFixed(2)}</text>
-      <text x={plot.x1 + 8} y={Y(m.meop) + 19} font-size="11.5" fill="var(--rd-accent)">+{(100 * m.rssHi).toFixed(1)} % variations</text>
+      <text x={plot.x1 + 8} y={Y(m.meop) + 4} font-size="12" font-weight="600" fill="var(--rd-ink)">MEOP {m.meop.toFixed(2)}</text>
+      <text x={plot.x1 + 8} y={Y(m.meop) + 19} font-size="12" fill="var(--rd-ink)">+{(100 * m.rssHi).toFixed(1)}% variations</text>
     </g>
     <path data-k="minLine" d={S.minLine.d} fill="none" stroke="var(--rd-blue)" stroke-width="1.6" stroke-dasharray="6 4" {...attrs(S.minLine)}></path>
     <g data-k="minLab" {...attrs(S.minLab)}>
-      <text x={plot.x1 + 8} y={Y(m.pMin) + 4} font-size="11.5" fill="var(--rd-blue)">cold, low side</text>
-      <text x={plot.x1 + 8} y={Y(m.pMin) + 19} font-size="11.5" fill="var(--rd-blue)">peak {m.pMin.toFixed(2)}</text>
+      <text x={plot.x1 + 8} y={Y(m.pMin) + 4} font-size="12" fill="var(--rd-ink)">cold, low side</text>
+      <text x={plot.x1 + 8} y={Y(m.pMin) + 19} font-size="12" fill="var(--rd-ink)">peak {m.pMin.toFixed(2)}</text>
     </g>
 
     <path data-k="coldLine" d={S.coldLine.d} fill="none" stroke="var(--rd-blue)" stroke-width="2.2" stroke-linejoin="round" {...attrs(S.coldLine)}></path>
     <path data-k="nomLine" d={S.nomLine.d} fill="none" stroke="var(--rd-ink)" stroke-width="2" stroke-linejoin="round"></path>
     <path data-k="hotLine" d={S.hotLine.d} fill="none" stroke="var(--rd-accent)" stroke-width="2.2" stroke-linejoin="round" {...attrs(S.hotLine)}></path>
 
-    <text data-k="nomEnd" class="halo" x={X(nom.time) + 5} y={plot.y0 - 6} font-size="11" fill="var(--rd-ink)" {...attrs(S.nomEnd)}>{nom.time.toFixed(1)} s</text>
-    <text data-k="hotEnd" class="halo" x={X(hot.time) + 5} y={plot.y0 - 6} font-size="11" fill="var(--rd-accent)" {...attrs(S.hotEnd)}>{hot.time.toFixed(1)} s</text>
-    <text data-k="coldEnd" class="halo" x={X(cold.time) + 5} y={plot.y0 - 6} font-size="11" fill="var(--rd-blue)" {...attrs(S.coldEnd)}>{cold.time.toFixed(1)} s</text>
     <text data-k="sameLab" class="halo" x={X(4.6)} y={Y(3)} font-size="12" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.sameLab)}>the same area under each trace: the same ∫p dt</text>
 
-    <line x1={plot.x1 + 8} y1="214" x2={plot.x1 + 26} y2="214" stroke="var(--rd-accent)" stroke-width="2.2"></line>
-    <text x={plot.x1 + 32} y="218" font-size="11.5" fill="var(--rd-ink)">hot, +{inp.tHot} °C: {hot.peak.toFixed(2)}</text>
-    <line x1={plot.x1 + 8} y1="232" x2={plot.x1 + 26} y2="232" stroke="var(--rd-ink)" stroke-width="2"></line>
-    <text x={plot.x1 + 32} y="236" font-size="11.5" fill="var(--rd-ink)">{inp.tRef} °C: {nom.peak.toFixed(2)}</text>
-    <line x1={plot.x1 + 8} y1="250" x2={plot.x1 + 26} y2="250" stroke="var(--rd-blue)" stroke-width="2.2"></line>
-    <text x={plot.x1 + 32} y="254" font-size="11.5" fill="var(--rd-ink)">cold, {inp.tCold} °C: {cold.peak.toFixed(2)}</text>
+    {[
+      [`hot, +${inp.tHot} °C`, hot, 'accent'],
+      [`nominal, ${inp.tRef} °C`, nom, 'ink'],
+      [`cold, ${tC} °C`, cold, 'blue'],
+    ].map(([name, b, c]: any, i) => (
+      <g>
+        <line x1={plot.x1 + 8} y1={190 + 38 * i} x2={plot.x1 + 26} y2={190 + 38 * i} stroke={`var(--rd-${c})`} stroke-width="2.2"></line>
+        <text x={plot.x1 + 32} y={194 + 38 * i} font-size="12" fill="var(--rd-ink)">{name}</text>
+        <text x={plot.x1 + 32} y={209 + 38 * i} font-size="12" fill="var(--rd-ink)">{b.peak.toFixed(2)} MPa, {b.time.toFixed(1)} s</text>
+      </g>
+    ))}
   </svg>
   <Fragment slot="caption">
-    The MEOP worked example of this page: {inp.pNom} MPa at {inp.tRef} °C, n = {inp.n}, σ<sub>p</sub> =
-    {(100 * inp.sigmaP).toFixed(2)} %/K, a firing range of {inp.tCold} to +{inp.tHot} °C, and the variations of the
+    The MEOP worked example of this page: {inp.pNom} MPa at {inp.tRef} °C, n = {inp.n},
+    σ<sub>p</sub> = {(100 * inp.sigmaP).toFixed(2)}%/K, a firing range of {tC} to +{inp.tHot} °C, and the variations of the
     example. The shape of the trace and the {HOTCOLD.tb} s burn are for illustration only. At constant K<sub>n</sub>, the
     pressure scales by exp(π<sub>K</sub>ΔT) and the time by its inverse.
   </Fragment>

@@ -72,7 +72,7 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
     <div>
       <dl class="readouts" data-out></dl>
       <figure class="hc-fig">
-        <svg viewBox="0 0 420 240" data-chart role="img" aria-label="Chart for the selected requirements check"></svg>
+        <svg viewBox="0 0 760 300" data-chart role="img" aria-label="Chart for the selected requirements check"></svg>
         <figcaption data-cap></figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
@@ -86,6 +86,9 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
 
 <style is:global>
   .reqcalc .readout dd small { display: block; margin-top: 0.15rem; }
+  .reqcalc .hc-fig { margin: 0.9rem 0 0 !important; }
+  .reqcalc .hc-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
+  .reqcalc .hc-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .reqcalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
   .reqcalc .pv-notes li.bad { color: var(--rd-accent); }
   .reqcalc .pv-notes li.warn { color: var(--rd-warn); }
@@ -119,20 +122,27 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
       svg.append(e);
       return e;
     };
-    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', fs = 10) =>
-      el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c, stroke: 'var(--rd-panel)', 'stroke-width': 3, 'paint-order': 'stroke' }, s);
-    const width = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', more: Record<string, string | number> = {}) =>
+      el('text', { x, y, 'text-anchor': anchor, 'font-size': 12, fill: c, class: 'halo', ...more }, s) as SVGTextElement;
+    // the chart is drawn at the width of its card, so that the text keeps its size
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 760)));
+    const nice = (raw: number) => { const p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map((k) => k * p).find((k) => k >= raw * 0.999)!; };
     const frame = (H: number) => { svg.replaceChildren(); const W = width(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return W; };
     let mode = 'lint';
     let draw: (() => void) | null = null;
-    // horizontal bars with a label column
-    function bars(W: number, top: number, data: [string, number, string][], unit: string) {
-      const L = 110, R = 40, rh = 24, max = Math.max(1, ...data.map((d) => d[1]));
-      data.forEach(([n, v, c], k) => {
-        const y = top + k * rh;
-        el('text', { x: L - 6, y: y + 15, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-ink)' }, n);
-        el('rect', { x: L, y: y + 4, width: Math.max(1.5, ((W - L - R) * v) / max), height: 15, rx: 3, fill: c, 'fill-opacity': 0.75 });
-        txt(L + ((W - L - R) * v) / max + 4, y + 16, `${f(v)}${unit}`, 'var(--rd-muted)');
+    // one numbered square for each requirement, in rows with a name; a bar where the squares do not fit
+    function tiles(x0: number, W: number, top: number, all: number, data: [string, number[], string][]) {
+      const L = x0 + 134, rh = 32, max = Math.max(1, ...data.map((d) => d[1].length)), step = Math.min(28, (x0 + W - L - 72) / max);
+      data.forEach(([n, list, c], k) => {
+        const y = top + k * rh, end = L + list.length * step;
+        txt(L - 10, y + 17, n, 'var(--rd-ink)', 'end');
+        el('line', { x1: L - 4, x2: L - 4, y1: y, y2: y + rh, stroke: 'var(--rd-line)' });
+        if (step >= 20) list.forEach((q, i) => {
+          el('rect', { x: L + i * step, y: y + 2, width: step - 4, height: 22, rx: 3, fill: c, 'fill-opacity': 0.25, stroke: c });
+          txt(L + i * step + (step - 4) / 2, y + 17, String(q), 'var(--rd-ink)', 'middle', { class: '', 'font-weight': 600 });
+        });
+        else if (list.length) el('rect', { x: L, y: y + 4, width: Math.max(1.5, list.length * step), height: 18, rx: 2, fill: c, 'fill-opacity': 0.75 });
+        txt(end + 6, y + 17, list.length ? `${list.length} of ${all}` : 'none', 'var(--rd-muted)');
       });
       return top + data.length * rh;
     }
@@ -151,14 +161,16 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
         notes.push([worst, `<b>${k + 1}.</b> ${list}. Verify by ${x.method.toLowerCase()}.`]);
       });
       return () => {
-        const W = width(), counts = new Map<string, number>();
-        r.forEach((x) => counts.set(x.method, (counts.get(x.method) ?? 0) + 1));
-        const H = 26 + 3 * 24 + 34 + counts.size * 24 + 10;
-        frame(H);
-        txt(8, 14, 'status', 'var(--rd-muted)');
-        const y1 = bars(W, 20, [['Rewrite', bad, 'var(--rd-accent)'], ['Check', warn, 'var(--rd-warn)'], ['No issue found', clean, 'var(--rd-ok)']], '');
-        txt(8, y1 + 22, 'suggested verification', 'var(--rd-muted)');
-        bars(W, y1 + 28, [...counts.entries()].map(([m, n]) => [m, n, 'var(--rd-blue)']), '');
+        const W = width(), by = new Map<string, number[]>(), pick = (t: (x: (typeof r)[number]) => boolean) => r.map((x, k) => (t(x) ? k + 1 : 0)).filter(Boolean);
+        r.forEach((x, k) => by.set(x.method, [...(by.get(x.method) ?? []), k + 1]));
+        const isBad = (x: (typeof r)[number]) => x.issues.some((i) => i.level === 'bad');
+        // side by side on a wide card, one above the other on a narrow one
+        const wide = W >= 620, half = wide ? W / 2 : W, x2 = wide ? half + 10 : 0, y2 = wide ? 0 : 26 + 3 * 32 + 14;
+        frame(Math.max(26 + 3 * 32, y2 + 26 + by.size * 32) + 4);
+        txt(8, 14, 'wording: requirement numbers', 'var(--rd-ink)', 'start', { 'font-weight': 600 });
+        tiles(0, half, 26, r.length, [['rewrite', pick(isBad), 'var(--rd-accent)'], ['check', pick((x) => !isBad(x) && x.issues.length > 0), 'var(--rd-warn)'], ['no issue found', pick((x) => !x.issues.length), 'var(--rd-ok)']]);
+        txt(x2 + 8, y2 + 14, 'suggested verification', 'var(--rd-ink)', 'start', { 'font-weight': 600 });
+        tiles(x2, half - (wide ? 10 : 0), y2 + 26, r.length, [...by.entries()].sort((a, b) => b[1].length - a[1].length).map(([m, q]) => [m.toLowerCase(), q, 'var(--rd-blue)']));
       };
     }
 
@@ -185,23 +197,33 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
       notes.push(['', 'The ICD states where its loads act. A load moved to another point keeps its force and gains a moment: force times offset. Ask for the reference point with every load set.']);
       notes.push(['', 'These are external loads on the joint. The bolts also carry their preload; check the joint with both (Bolted joints).']);
       return () => {
-        const H = 220, W = frame(H), L = 40, R = 12, T = 18, B0 = 34;
-        const loads = Array.from({ length: n }, (_, i) => {
-          const th = (2 * Math.PI * i) / n, ang = Math.atan2(t.M[2], -t.M[1]);
-          return b.axial + b.bend * Math.cos(th - ang);
-        });
-        const lo = Math.min(0, ...loads), hi = Math.max(...loads) * 1.1 || 1;
-        const bw = (W - L - R) / n, Y = (v: number) => H - B0 - ((v - lo) / (hi - lo)) * (H - T - B0);
-        el('line', { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: 'var(--rd-muted)' });
+        const H = 300, W = frame(H), R = 12, T = 30, B0 = 46, base = H - B0;
+        // bolt 1 is at +y and the numbers run toward +z. The bolts carry the moment, M = Σ r × f, so the highest bolt is
+        // in the direction (y, z) = (−Mz, My).
+        const ang = Math.atan2(t.M[1], -t.M[2]), loads = Array.from({ length: n }, (_, i) => b.axial + b.bend * Math.cos((2 * Math.PI * i) / n - ang));
+        const top = Math.max(...loads), tol = 1e-6 * Math.max(1e-9, Math.abs(b.axial) + b.bend);
+        const lo0 = Math.min(0, ...loads, b.axial), hi0 = Math.max(0, top), pad = 0.16 * (hi0 - lo0 || 1), lo = lo0 < -tol ? lo0 - pad : 0, hi = hi0 > tol || lo === 0 ? hi0 + pad : pad / 2;
+        const step = nice((hi - lo) / 6), d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)), L = 30 + 7.3 * Math.max(...[lo, hi].map((v) => v.toFixed(d).length));
+        const bw = (W - L - R) / n, gap = Math.min(6, bw * 0.25), X = (i: number) => L + i * bw, Y = (v: number) => base - ((v - lo) / (hi - lo)) * (base - T);
+        for (let k = Math.ceil(lo / step), _k = 0; k * step <= hi && _k < 100; k++, _k++) {
+          el('line', { x1: L, x2: W - R, y1: Y(k * step), y2: Y(k * step), stroke: k ? 'var(--rd-line)' : 'var(--rd-muted)' });
+          txt(L - 6, Y(k * step) + 4, (k * step).toFixed(d).replace('-', '−'), 'var(--rd-muted)', 'end');
+        }
+        const every = Math.ceil(22 / bw);
         loads.forEach((v, i) => {
-          el('rect', { x: L + i * bw + 2, y: Math.min(Y(v), Y(0)), width: Math.max(1, bw - 4), height: Math.abs(Y(v) - Y(0)), rx: 2, fill: v === Math.max(...loads) ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': 0.75 });
-          if (n <= 16) el('text', { x: L + i * bw + bw / 2, y: H - B0 + 13, 'text-anchor': 'middle', 'font-size': 9, fill: 'var(--rd-muted)' }, String(i + 1));
+          el('rect', { x: X(i) + gap / 2, y: Math.min(Y(v), Y(0)), width: Math.max(1, bw - gap), height: Math.abs(Y(v) - Y(0)), rx: Math.min(2, gap), fill: b.bend > tol && v > top - tol ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': 0.8 });
+          if (i % every === 0) txt(X(i) + bw / 2, base + 17, String(i + 1), 'var(--rd-muted)', 'middle');
         });
-        line(b.axial, 'var(--rd-ok)', 'axial share');
-        function line(v: number, c: string, label: string) { el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: c, 'stroke-dasharray': '5 3' }); txt(W - R - 4, Y(v) - 4, label, c, 'end'); }
-        el('text', { x: L - 4, y: Y(hi / 1.1) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, f(hi / 1.1, 1));
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'bolt, around the circle');
-        el('text', { x: 12, y: (T + H - B0) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B0) / 2})` }, 'kN');
+        // the axial share is a line across the bars; its name stands above the plot, clear of the bars
+        el('line', { x1: L, x2: W - R, y1: Y(b.axial), y2: Y(b.axial), stroke: 'var(--rd-ink)', 'stroke-width': 1.8, 'stroke-dasharray': '5 3' });
+        el('line', { x1: L, x2: L + 22, y1: 10, y2: 10, stroke: 'var(--rd-ink)', 'stroke-width': 1.8, 'stroke-dasharray': '5 3' });
+        txt(L + 28, 14, `axial share ${f(b.axial, 2).replace('-', '−')}`);
+        if (b.bend > tol) {
+          const i = loads.findIndex((v) => v > top - tol), s = `highest ${f(top, 2).replace('-', '−')}`, x = Math.max(L + 40, Math.min(W - R - 40, X(i) + bw / 2));
+          txt(x, Math.min(Y(top), Y(0)) - 7, s, 'var(--rd-accent)', 'middle', { 'font-weight': 700 });
+        }
+        txt((L + W - R) / 2, H - 7, W < 480 ? 'bolt (1 at +y, toward +z)' : 'bolt number (bolt 1 at +y, counted toward +z)', 'var(--rd-ink)', 'middle');
+        txt(13, (T + base) / 2, 'tension in the bolt, kN', 'var(--rd-ink)', 'middle', { transform: `rotate(-90 13 ${(T + base) / 2})` });
       };
     }
 
@@ -222,33 +244,46 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
       rows.push({ dt: 'Growth allowance', dd: `${f(r.growth, 2)} <small>${f((r.growth / r.current) * 100)}% of the current total</small>` });
       notes.push(['', 'The reserve belongs to the system owner, not to any item. Release it by decision, not by accident.']);
       return () => {
-        const H = 150, W = frame(H), L = 14, R = 14, T = 40;
-        const total = Math.max(r.predicted + (rs ?? 0), al ?? 0) * 1.08, X = (v: number) => L + (v / total) * (W - L - R);
+        // a running total: each row starts where the one above it ends
+        const parts: [string, number, string][] = [...r.rows.map((x) => [x.name, x.value, 'item'] as [string, number, string]), ['growth', r.growth, 'growth'], ...(rs ? [['reserve', rs, 'reserve'] as [string, number, string]] : [])];
+        const W = width(), wide = W >= 560, L = wide ? 148 : 114, R = 14, T = al ? 28 : 8, RH = 30, base = T + parts.length * RH, chars = wide ? 18 : 14;
+        frame(base + 46);
+        const total = r.predicted + (rs ?? 0), xmax = Math.max(total, al ?? 0) * 1.06, X = (v: number) => L + (v / xmax) * (W - L - R);
+        const step = nice(xmax / (wide ? 8 : 5)), d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+        for (let k = 0; k * step <= xmax && k < 100; k++) {
+          el('line', { x1: X(k * step), x2: X(k * step), y1: T, y2: base, stroke: 'var(--rd-line)' });
+          txt(X(k * step), base + 17, (k * step).toFixed(d), 'var(--rd-muted)', 'middle');
+        }
+        const FILL: Record<string, string> = { item: 'var(--rd-blue)', growth: 'var(--rd-warn)', reserve: 'var(--rd-muted)' };
         let acc = 0;
-        const COLS = ['var(--rd-blue)', 'var(--rd-ok)', 'var(--rd-warn)', 'var(--rd-steel)', 'var(--rd-muted)'];
-        r.rows.forEach((row, k) => { el('rect', { x: X(acc), y: T, width: X(acc + row.value) - X(acc), height: 26, fill: COLS[k % COLS.length], 'fill-opacity': 0.75 }); acc += row.value; });
-        el('rect', { x: X(acc), y: T, width: X(acc + r.growth) - X(acc), height: 26, fill: 'var(--rd-accent)', 'fill-opacity': 0.35 });
-        txt(X(acc + r.growth / 2), T - 6, 'growth', 'var(--rd-accent)', 'middle');
-        acc += r.growth;
-        if (rs) { el('rect', { x: X(acc), y: T, width: X(acc + rs) - X(acc), height: 26, fill: 'var(--rd-muted)', 'fill-opacity': 0.25, stroke: 'var(--rd-muted)', 'stroke-dasharray': '3 2' }); txt(X(acc + rs / 2), T + 44, 'reserve', 'var(--rd-muted)', 'middle'); }
-        if (al) { el('line', { x1: X(al), x2: X(al), y1: T - 18, y2: T + 34, stroke: 'var(--rd-ink)', 'stroke-width': 2 }); txt(X(al), T - 22, `allowable ${f(al, 1)}`, 'var(--rd-ink)', X(al) > W - 80 ? 'end' : 'middle'); }
-        let lx = L, ly = T + 70;
-        r.rows.forEach((row, k) => {
-          const lab = row.name.length > 14 ? `${row.name.slice(0, 13)}…` : row.name, w = lab.length * 5.6 + 20;
-          if (lx + w > W - R) { lx = L; ly += 14; }
-          el('rect', { x: lx, y: ly - 8, width: 9, height: 9, fill: COLS[k % COLS.length], 'fill-opacity': 0.75 });
-          el('text', { x: lx + 12, y: ly, 'font-size': 9, fill: 'var(--rd-ink)' }, lab);
-          lx += w;
+        parts.forEach(([name, v, kind], k) => {
+          const y = T + k * RH, x0 = X(acc), x1 = X(acc + v), c = FILL[kind], s = f(v, 2), tw = s.length * 7.4;
+          el('rect', { x: x0, y: y + 5, width: Math.max(1, x1 - x0), height: RH - 10, rx: 1.5, fill: c, 'fill-opacity': kind === 'reserve' ? 0.3 : 0.75, ...(kind === 'reserve' ? { stroke: c, 'stroke-dasharray': '3 2' } : {}) });
+          // the part of the bar that is over the allowable
+          if (al && acc + v > al + 1e-9) el('rect', { x: X(Math.max(al, acc)), y: y + 5, width: x1 - X(Math.max(al, acc)), height: RH - 10, fill: 'var(--rd-accent)', 'fill-opacity': 0.9 });
+          if (k < parts.length - 1) el('line', { x1, x2: x1, y1: y + RH - 5, y2: y + RH + 5, stroke: 'var(--rd-muted)', 'stroke-width': 1 });
+          txt(L - 8, y + RH / 2 + 4, name.length > chars ? `${name.slice(0, chars - 1)}…` : name, 'var(--rd-ink)', 'end');
+          // the value goes after the bar, or before it where the allowable or the edge is too near
+          const near = x1 + tw + 10 > W - 2 || (al ? X(al) > x1 - 4 && X(al) < x1 + tw + 12 : false) || (al ? acc + v > al : false);
+          if (near && x0 - tw - 6 > L) txt(x0 - 6, y + RH / 2 + 4, s, 'var(--rd-ink)', 'end'); else if (near && x1 - x0 > tw + 8) txt((x0 + x1) / 2, y + RH / 2 + 4, s, 'var(--rd-ink)', 'middle', { class: '' }); else txt(x1 + 6, y + RH / 2 + 4, s);
+          acc += v;
         });
-        svg.setAttribute('viewBox', `0 0 ${W} ${Math.max(H, ly + 10)}`);
+        if (al) {
+          el('line', { x1: X(al), x2: X(al), y1: 19, y2: base, stroke: 'var(--rd-ink)', 'stroke-width': 2 });
+          const over = total - al, s = `allowable ${f(al, 2)}`;
+          const verdict = rs === null ? '' : Math.abs(over) < 0.005 ? '' : over > 0 ? `, ${f(over, 2)} over` : `, ${f(-over, 2)} left`, w = (s + verdict).length * 7.4;
+          const t = txt(Math.min(X(al) + 6 + w / 2, W - 4), 13, s, 'var(--rd-ink)', 'end', { 'font-weight': 600 });
+          if (verdict) { const e = document.createElementNS(NS, 'tspan'); e.setAttribute('fill', over > 0 ? 'var(--rd-accent)' : 'var(--rd-ok)'); e.textContent = verdict; t.append(e); }
+        }
+        txt(Math.min((L + W - R) / 2, W - 144), base + 39, 'running total, in the unit of the items', 'var(--rd-ink)', 'middle');
       };
     }
 
     const RUN: Record<string, typeof runLint> = { lint: runLint, load: runLoad, bud: runBud };
     const CAPS: Record<string, string> = {
-      lint: 'The status of each requirement, and the verification method that its words suggest. The notes below give the issues of each line.',
-      load: 'The external tension in each bolt around the circle: the axial share (dashed) plus the bending share. The highest is red.',
-      bud: 'The current values of the items, their growth allowances and the reserve, against the allowable.',
+      lint: 'Each square is one requirement, with its line number. A long list shows as bars. The notes below give the issues of each line.',
+      load: 'The external tension in each bolt around the circle: the axial share (dashed line) plus the bending share. The direction of the moment sets which bolt has the highest load.',
+      bud: 'The current values of the items, then the sum of their growth allowances, then the reserve. The total must stay within the allowable.',
     };
     function run() {
       const rows: Row[] = [], notes: [string, string][] = [];

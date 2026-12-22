@@ -85,7 +85,7 @@
         </dl>
         <figure class="tc-fig">
           <svg data-dchart role="img" aria-label="Damage of each day of the year, from summer through winter to summer"></svg>
-          <figcaption>The damage of each day of one year, from the middle of summer, through the winter, to the next summer. Most of it comes in the cold months.</figcaption>
+          <figcaption>The damage of each day of one year, from the middle of summer, through the winter, to the next summer. The share of the coldest quarter, 91 days around midwinter, is written in the shaded part.</figcaption>
         </figure>
       </div>
       <ul class="pv-notes" data-notes></ul>
@@ -125,7 +125,7 @@
 
     try { for (const [k, v] of new URLSearchParams(location.search)) { const el = field(k); if (el) el.value = v; } } catch {}
 
-    const width = (svg: SVGSVGElement) => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
 
     function clear(msg: string) {
       root.querySelectorAll<HTMLElement>('[data-r]').forEach((el) => (el.textContent = '—'));
@@ -165,31 +165,38 @@
 
     function drawHeat(bc: BC, sec: Section) {
       const svg = root.querySelector<SVGSVGElement>('[data-hchart]')!;
-      const W = width(svg), Lm = 42, R = 14, B = 34;
+      const W = width(svg), Lm = 44, R = 16, B = 54, T = 30, H = 260;
       const out: string[] = [];
-      const items: [string, string][] = [['daily cycle', 'var(--rd-accent)'], ['seasonal cycle', 'var(--rd-blue)']];
-      let lx = 8, ly = 12;
-      for (const [name, col] of items) {
-        const wd = 24 + name.length * 6.6;
-        if (lx > 8 && lx + wd > W - 8) { lx = 8; ly += 15; }
-        out.push(`<line x1="${lx}" x2="${lx + 16}" y1="${ly - 3}" y2="${ly - 3}" stroke="${col}" stroke-width="2.2"/><text x="${lx + 20}" y="${ly}" font-size="10" fill="var(--rd-ink)">${name}</text>`);
-        lx += wd + 10;
-      }
-      const T = ly + 26, H = T + 170;
+      const txt = (x: number, y: number, t: string, col: string, anchor = 'start', h = '') => out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="11.5" fill="${col}" ${h}>${t}</text>`);
       const rO = sec.b + sec.tI, X = (rr: number) => Lm + ((rr - sec.a) / (rO - sec.a)) * (W - Lm - R), Y = (v: number) => T + (1 - v) * (H - T - B);
-      for (let v = 0; v <= 1.0001; v += 0.25) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v === 0 ? '0' : f(v, 2)}</text>`);
-      if (sec.tI > 0) out.push(`<rect x="${X(sec.b).toFixed(1)}" y="${T}" width="${(X(rO) - X(sec.b)).toFixed(1)}" height="${H - T - B}" fill="var(--rd-steel)" fill-opacity="0.3"/>`);
-      const xt = [sec.a, (sec.a + sec.b) / 2, sec.b];
-      for (const rr of xt) out.push(`<text x="${X(rr).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${f(rr * 1000, 0)}</text>`);
-      out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">radius, mm: bore to case</text><text x="4" y="${T - 10}" font-size="10" fill="var(--rd-ink)">amplitude ÷ air amplitude</text>`);
+      for (let v = 0; v <= 1.0001; v += 0.25) {
+        out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/>`);
+        txt(Lm - 6, Y(v) + 4, v === 0 ? '0' : f(v, 2), 'var(--rd-muted)', 'end');
+      }
+      if (sec.tI > 0) {
+        const xi = (X(sec.b) + X(rO)) / 2, yi = Y(0.12);
+        out.push(`<rect x="${X(sec.b).toFixed(1)}" y="${T}" width="${(X(rO) - X(sec.b)).toFixed(1)}" height="${H - T - B}" fill="var(--rd-insul)" fill-opacity="0.75"/>`);
+        out.push(`<line x1="${(X(sec.b) - 20).toFixed(1)}" x2="${xi.toFixed(1)}" y1="${yi.toFixed(1)}" y2="${yi.toFixed(1)}" stroke="var(--rd-ink)" stroke-opacity="0.7"/><circle cx="${xi.toFixed(1)}" cy="${yi.toFixed(1)}" r="2.2" fill="var(--rd-ink)"/>`);
+        txt(X(sec.b) - 25, yi + 4, 'insulation', 'var(--rd-ink)', 'end', halo);
+      }
+      for (const [rr, name, an] of [[sec.a, 'bore', 'middle'], [(sec.a + sec.b) / 2, '', 'middle'], [sec.b, 'case', 'middle']] as const) {
+        out.push(`<line x1="${X(rr).toFixed(1)}" x2="${X(rr).toFixed(1)}" y1="${H - B}" y2="${H - B + 4}" stroke="var(--rd-muted)"/>`);
+        txt(X(rr), H - B + 17, f(rr * 1000, 0), 'var(--rd-muted)', an);
+        if (name) txt(X(rr), H - B + 32, name, 'var(--rd-ink)', an);
+      }
+      txt((Lm + W - R) / 2, H - 8, 'radius, mm', 'var(--rd-ink)', 'middle');
+      txt(4, 14, 'amplitude ÷ air amplitude', 'var(--rd-ink)');
       const line = (pc: BC['day']['pc'], col: string) => {
         const pts = [[sec.a, cabs(pc.theta[0])], ...pc.r.map((rr, i) => [rr, cabs(pc.theta[i])]), [rO, 1]];
         return `<polyline points="${pts.map(([x, v]) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
       };
-      out.push(line(bc.season.pc, 'var(--rd-blue)'), line(bc.day.pc, 'var(--rd-accent)'));
-      const mD = cabs(bc.day.pc.mean);
+      const mD = cabs(bc.day.pc.mean), d0 = cabs(bc.day.pc.theta[0]), s0 = cabs(bc.season.pc.theta[0]);
       out.push(`<line x1="${Lm}" x2="${X(sec.b).toFixed(1)}" y1="${Y(mD).toFixed(1)}" y2="${Y(mD).toFixed(1)}" stroke="var(--rd-accent)" stroke-dasharray="4 3"/>`);
-      out.push(`<text x="${Lm + 4}" y="${(Y(mD) - 5).toFixed(1)}" font-size="10" fill="var(--rd-accent)" ${halo}>mean over the web ${f(mD, 2)}</text>`);
+      out.push(line(bc.season.pc, 'var(--rd-blue)'), line(bc.day.pc, 'var(--rd-accent)'));
+      // names at the bore end of each line, each on the side that is free
+      txt(Lm + 6, Y(s0) + 16, 'seasonal cycle', 'var(--rd-blue)', 'start', halo);
+      txt(Lm + 6, Math.min(Y(d0) + 17, H - B - 5), `daily cycle, ${f(d0, 2)} at the bore`, 'var(--rd-accent)', 'start', halo);
+      if (Y(mD) - Y(s0) > 36) txt(Lm + 6, Y(mD) - 6, `mean over the web ${f(mD, 2)}`, 'var(--rd-accent)', 'start', halo);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }
@@ -232,18 +239,33 @@
 
     function drawDays(bc: BC, cap: number, k: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-dchart]')!;
-      const W = width(svg), Lm = 50, R = 14, T = 22, B = 34, H = 200;
+      const W = width(svg), Lm = 34, R = 16, T = 34, B = 42, H = 250;
       const days = Array.from({ length: 365 }, (_, d) => {
         const e = bc.mean + bc.epsS * Math.cos((2 * Math.PI * (d + 0.5)) / 365 - Math.PI) + bc.epsD; // winter in the middle
         return e > 0 ? Math.pow(e / cap, k) : 0;
       });
-      const vMax = Math.max(...days, 1e-30) * 1.1;
+      const peak = Math.max(...days, 1e-30), vMax = peak * 1.12; // headroom over the peak
       const X = (d: number) => Lm + (d / 365) * (W - Lm - R), Y = (v: number) => T + (1 - v / vMax) * (H - T - B);
       const out: string[] = [];
-      for (const v of [0, vMax / 2 / 1.1, vMax / 1.1]) out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${Lm - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v === 0 ? '0' : v.toExponential(1).replace('e-', 'e−')}</text>`);
-      out.push(`<path d="M${X(0)},${Y(0)} ${days.map((v, d) => `L${X(d + 0.5).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')} L${X(365)},${Y(0)} Z" fill="var(--rd-accent)" fill-opacity="0.3" stroke="var(--rd-accent)" stroke-width="1.6"/>`);
-      for (const [d, name] of [[0, 'summer'], [182.5, 'winter'], [365, 'summer']] as const) out.push(`<text x="${X(d).toFixed(1)}" y="${H - B + 14}" text-anchor="${d === 0 ? 'start' : d === 365 ? 'end' : 'middle'}" font-size="10" fill="var(--rd-muted)">${name}</text>`);
-      out.push(`<text x="${(Lm + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">one year</text><text x="4" y="12" font-size="10" fill="var(--rd-ink)">damage of each day</text>`);
+      const txt = (x: number, y: number, t: string, col: string, anchor = 'start', h = '') => out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="11.5" fill="${col}" ${h}>${t}</text>`);
+      // round ticks, as plain numbers; the power of ten is in the title
+      const p10 = Math.floor(Math.log10(peak)), u = 10 ** p10, m = peak / u, st = m > 5 ? 2 : m > 2 ? 1 : 0.5;
+      for (let t = 0; t * u <= vMax; t += st) { out.push(`<line x1="${Lm}" x2="${W - R}" y1="${Y(t * u).toFixed(1)}" y2="${Y(t * u).toFixed(1)}" stroke="var(--rd-line)"/>`); txt(Lm - 6, Y(t * u) + 4, `${+t.toFixed(1)}`, 'var(--rd-muted)', 'end'); }
+      const area = (a: number, b: number) => `M${X(a).toFixed(1)},${Y(0).toFixed(1)} ${days.slice(a, b).map((v, d) => `L${X(a + d + 0.5).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')} L${X(b).toFixed(1)},${Y(0).toFixed(1)} Z`;
+      const sum = days.reduce((q, v) => q + v, 0), q0 = 137, q1 = 228; // the coldest quarter: 91 days around midwinter
+      const share = sum > 0 ? days.slice(q0, q1).reduce((q, v) => q + v, 0) / sum : 0;
+      out.push(`<path d="${area(0, 365)}" fill="var(--rd-accent)" fill-opacity="0.16"/><path d="${area(q0, q1)}" fill="var(--rd-accent)" fill-opacity="0.45"/>`);
+      out.push(`<path d="${days.map((v, d) => `${d ? 'L' : 'M'}${X(d + 0.5).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--rd-accent)" stroke-width="2"/>`);
+      // the share stands inside the shaded quarter
+      const xc = X((q0 + q1) / 2), yb = Y(0.42 * Math.min(days[q0], days[182]));
+      txt(xc, yb - 8, `${f(share * 100, 0)}% of`, 'var(--rd-ink)', 'middle');
+      txt(xc, yb + 7, 'the damage', 'var(--rd-ink)', 'middle');
+      out.push(`<path d="M${X(q0).toFixed(1)},${H - B + 2} v5 H${X(q1).toFixed(1)} v-5" fill="none" stroke="var(--rd-accent)" stroke-width="1.4"/>`);
+      txt(xc, H - B + 20, 'coldest quarter', 'var(--rd-ink)', 'middle');
+      txt(X(0), H - B + 20, 'summer', 'var(--rd-muted)');
+      txt(X(365), H - B + 20, 'summer', 'var(--rd-muted)', 'end');
+      txt((Lm + W - R) / 2, H - 6, 'one year', 'var(--rd-ink)', 'middle');
+      out.push(`<text x="4" y="16" font-size="11.5" fill="var(--rd-ink)">Miner damage of each day${p10 === 0 ? '' : `, × 10<tspan dy="-4" font-size="10">${String(p10).replace('-', '−')}</tspan>`}</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }

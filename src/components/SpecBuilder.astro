@@ -124,7 +124,6 @@ const groups = [...group(false), ...group(true)];
 <style>
   .specb .inline { display: flex; align-items: center; gap: 0.4rem; }
   .specb .inline input { width: auto; }
-  .specb .pv-sub { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); margin: 0.9rem 0 0.4rem !important; }
   .specb .pv-sub:first-child { margin-top: 0 !important; }
   .sb-out {
     margin: 0 !important; padding: 0.8rem 0.9rem; white-space: normal; overflow-x: auto; font-family: var(--sl-font-mono); font-size: 0.74rem; line-height: 1.55;
@@ -140,7 +139,7 @@ const groups = [...group(false), ...group(true)];
   .sb-pcg { margin: 0 0 0.5rem !important; padding: 0.45rem 0.7rem; font-size: var(--sl-text-sm); border-left: 3px solid var(--rd-ok); border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--rd-ok) 8%, transparent); }
   .sb-pcg.risk { border-left-color: var(--rd-accent); background: color-mix(in srgb, var(--rd-accent) 9%, transparent); }
   /* the status text is written by the script, so its heading is outside the scope of these styles */
-  .sb-pcg :global(b) { display: block; font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; }
+  .sb-pcg :global(b) { display: block; font-size: var(--sl-text-xs); }
 </style>
 
 <script>

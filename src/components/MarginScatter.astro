@@ -4,61 +4,80 @@
 // computed at build time with the same formulas as the calculator (src/lib/reliability.ts).
 import { interference } from '../lib/reliability';
 
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', cap = 'var(--rd-blue)', bad = 'var(--rd-hot)';
-const X0 = 20, X1 = 420, k0 = 0.4, k1 = 2.6; // x scale: load and capability ÷ mean load
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', cap = 'var(--rd-blue)', bad = 'var(--rd-accent)';
+const X0 = 24, X1 = 836, k0 = 0.4, k1 = 2.6; // x scale: load and capability ÷ mean load
 const X = (k: number) => X0 + ((k - k0) / (k1 - k0)) * (X1 - X0);
+const HP = 104; // height of the highest curve of a panel
 const pdf = (x: number, mu: number, cov: number) => {
   const s = Math.sqrt(Math.log(1 + cov * cov)), m = Math.log(mu / Math.sqrt(1 + cov * cov));
   return Math.exp(-((Math.log(x) - m) ** 2) / (2 * s * s)) / (x * s * Math.sqrt(2 * Math.PI));
 };
-const xs = Array.from({ length: 881 }, (_, i) => k0 + ((k1 - k0) * i) / 880);
+const xs = Array.from({ length: 1101 }, (_, i) => k0 + ((k1 - k0) * i) / 1100);
 const panels = [
-  { y: 112, title: 'steel case at burst: scatter 2% and 3%', cvL: 0.02, cvS: 0.03 },
-  { y: 240, title: 'an illustrative bond: scatter 10% and 20%', cvL: 0.1, cvS: 0.2 },
+  { y: 176, title: 'Steel case at burst', scatter: 'scatter: load 2%, capability 3%', cvL: 0.02, cvS: 0.03 },
+  { y: 372, title: 'Bond (illustrative)', scatter: 'scatter: load 10%, capability 20%', cvL: 0.1, cvS: 0.2 },
 ].map((p) => {
   const L = xs.map((x) => pdf(x, 1, p.cvL)), S = xs.map((x) => pdf(x, 1.5, p.cvS));
-  const top = Math.max(...L, ...S), h = (v: number) => p.y - (v / top) * 76;
-  const path = (v: number[]) => xs.map((x, i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${h(v[i]).toFixed(1)}`).join(' ');
+  const top = Math.max(...L, ...S), h = (v: number) => p.y - (v / top) * HP;
+  // a curve is drawn only where it stands clear of the axis
+  const path = (v: number[]) => xs.map((x, i) => [x, v[i]]).filter(([, q]) => q > 0.005 * top).map(([x, q], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${h(q).toFixed(1)}`).join(' ');
   const over = xs.map((x, i) => `L${X(x).toFixed(1)},${h(Math.min(L[i], S[i])).toFixed(1)}`).join(' ');
   const it = interference(1, p.cvL, 1.5, p.cvS);
-  return { ...p, load: path(L), capa: path(S), overlap: `M${X(k0)},${p.y} ${over} L${X(k1)},${p.y} Z`, beta: it.beta, oneIn: Math.round(1 / it.pf) };
+  // the place on the outer side of a curve at a part of its own peak height
+  const side = (v: number[], part: number, right = false) => {
+    const pk = Math.max(...v), i = right ? v.findLastIndex((q) => q > part * pk) : v.findIndex((q) => q > part * pk);
+    return { x: X(xs[i]), y: h(part * pk) };
+  };
+  return { ...p, load: path(L), capa: path(S), overlap: `M${X(k0)},${p.y} ${over} L${X(k1)},${p.y} Z`, beta: it.beta, oneIn: Math.round(1 / it.pf), lab: side(L, 0.6), labS: side(S, 0.62, true) };
 });
 const [steel, bond] = panels;
 ---
 
 <figure class="viz msc">
   <p class="viz-title">The same factor of safety, two different reliabilities</p>
-  <svg viewBox="0 0 440 280" role="img" aria-labelledby="msc-desc" style="max-width: 640px; margin: 0 auto;">
+  <svg viewBox="0 0 860 424" role="img" aria-labelledby="msc-desc">
     <desc id="msc-desc">
       Two pairs of curves. Each pair is the scatter of a load and of a capability, with the mean capability 1.5 times the
-      mean load. Top: a steel case at burst, where both curves are narrow and do not meet. Bottom: an illustrative bond,
-      where both curves are wide and overlap. The overlap is where the load is larger than the capability: about one bond
-      in {bond.oneIn} fails.
+      mean load. Top: a steel case at burst, where both curves are narrow and stand far apart. Bottom: an illustrative
+      bond, where both curves are wide and overlap. The overlap is where the load can be larger than the capability:
+      about one bond in {bond.oneIn} fails.
     </desc>
     {panels.map((p) => (
       <g>
-        {[1, 1.5].map((k) => <line x1={X(k)} y1={p.y - 80} x2={X(k)} y2={p.y} stroke={muted} stroke-dasharray="4 3"></line>)}
-        <path d={p.overlap} fill={bad} fill-opacity="0.45"></path>
-        <path d={p.load} fill="none" stroke={ink} stroke-width="1.8"></path>
-        <path d={p.capa} fill="none" stroke={cap} stroke-width="2.2"></path>
+        <path d={p.overlap} fill={bad} fill-opacity="0.5"></path>
+        {[1, 1.5].map((k) => <line x1={X(k)} y1={p.y - HP - 20} x2={X(k)} y2={p.y} stroke={muted} stroke-dasharray="4 3"></line>)}
+        <path d={p.load} fill="none" stroke={ink} stroke-width="1.8" stroke-linejoin="round"></path>
+        <path d={p.capa} fill="none" stroke={cap} stroke-width="2.2" stroke-linejoin="round"></path>
         <line x1={X0} y1={p.y} x2={X1} y2={p.y} stroke={muted}></line>
-        <text x={X0} y={p.y - 92} font-size="11" fill={ink}>{p.title}</text>
+        <path d={`M${X(1)} ${p.y - HP - 14}H${X(1.25) - 32}M${X(1.25) + 32} ${p.y - HP - 14}H${X(1.5)}M${X(1) + 7} ${p.y - HP - 17.5}l-7 3.5l7 3.5M${X(1.5) - 7} ${p.y - HP - 17.5}l7 3.5l-7 3.5`} fill="none" stroke={ink}></path>
+        <text class="halo" x={X(1.25)} y={p.y - HP - 9.5} text-anchor="middle" font-size="14" font-weight="700" fill={ink}>× 1.5</text>
+        <text x={X(1) - 10} y={p.y - HP - 10} text-anchor="end" font-size="12.5" fill={ink}>mean load</text>
+        <text x={X(1.5) + 10} y={p.y - HP - 10} font-size="12.5" fill={cap}>mean capability</text>
+        <text x={X0} y={p.y - HP - 38} font-size="14" font-weight="600" fill={ink}>{p.title}</text>
+        <text x={X0 + 172} y={p.y - HP - 38} font-size="12.5" fill={muted}>{p.scatter}</text>
+        <text x={p.lab.x - 9} y={p.lab.y} text-anchor="end" font-size="13" fill={ink}>load</text>
+        <text x={p.labS.x + 9} y={p.labS.y - 7} font-size="13" fill={cap}>capability</text>
       </g>
     ))}
-    <text x={X(1.5) + 40} y={steel.y - 46} font-size="10" fill={ink}>β = {steel.beta.toFixed(0)}:</text>
-    <text x={X(1.5) + 40} y={steel.y - 33} font-size="10" fill={ink}>the curves never meet</text>
-    <text x={X(1.5) + 52} y={bond.y - 46} font-size="10" fill={bad}>β = {bond.beta.toFixed(1)}:</text>
-    <text x={X(1.5) + 52} y={bond.y - 33} font-size="10" fill={bad}>about 1 in {bond.oneIn} fails</text>
-    <text x={X(1)} y={bond.y + 15} text-anchor="middle" font-size="10" fill={ink}>mean load</text>
-    <text x={X(1.5)} y={bond.y + 15} text-anchor="middle" font-size="10" fill={cap}>mean capability</text>
-    <text x={X(1) - 30} y={steel.y - 60} text-anchor="end" font-size="10" fill={ink}>load</text>
-    <text x={X(1.5) - 22} y={steel.y - 26} text-anchor="end" font-size="10" fill={cap}>capability</text>
+    <text x={X(1.94)} y={steel.y - 62} font-size="14" font-weight="600" fill={ink}>β = {steel.beta.toFixed(0)}</text>
+    <text x={X(1.94)} y={steel.y - 43} font-size="12.5" fill={ink}>the overlap is too small to draw</text>
+    <text x={X(1.94)} y={bond.y - 84} font-size="14" font-weight="600" fill={bad}>β = {bond.beta.toFixed(1)}</text>
+    <text x={X(1.94)} y={bond.y - 65} font-size="12.5" fill={bad}>about 1 in {bond.oneIn} fails</text>
+    {[0.5, 1, 1.5, 2, 2.5].map((k) => (
+      <g>
+        <line x1={X(k)} y1={bond.y} x2={X(k)} y2={bond.y + 5} stroke={muted}></line>
+        <text x={X(k)} y={bond.y + 19} text-anchor="middle" font-size="12" fill={muted}>{k.toFixed(1)}</text>
+      </g>
+    ))}
+    <line x1={X(1.2)} y1={bond.y - 7} x2={X(1.2)} y2={bond.y + 8} stroke={bad}></line>
+    <circle cx={X(1.2)} cy={bond.y - 8} r="2.4" fill={ink}></circle>
+    <text x={X(1.25)} y={bond.y + 20} text-anchor="middle" font-size="12" fill={bad}>load &gt; capability</text>
+    <text x={(X0 + X1) / 2} y={bond.y + 44} text-anchor="middle" font-size="12.5" fill={ink}>load or capability ÷ mean load</text>
   </svg>
   <figcaption>
-    Two failure modes with the same central factor: the mean capability is 1.5 times the mean load. Top: a steel case at
-    burst, where the pressure scatters by 2% and the burst strength by 3%. The curves never meet. Bottom: an
-    illustrative bond, where the load scatters by 10% and the strength by 20%. The shaded overlap is where a load can be
-    larger than a capability, and about one bond in {bond.oneIn} fails. Lognormal scatter, from the formulas of the
-    calculator; illustrative values.
+    Two failure modes with the same central factor: the mean capability is 1.5 times the mean load. The pressure and the
+    burst strength of a steel case scatter little, so the two curves stand far apart. The load and the strength of the
+    bond scatter more. The shaded overlap is where a load can be larger than a capability: about one
+    bond in {bond.oneIn} fails. Lognormal scatter, from the formulas of the calculator; illustrative values.
   </figcaption>
 </figure>

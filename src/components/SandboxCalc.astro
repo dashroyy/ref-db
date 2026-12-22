@@ -598,19 +598,19 @@ import { VISCO_PRESETS } from '../lib/visco';
 
     function curve(p: ReturnType<typeof pronyOf>, w: { tRef: number; c1: number; c2: number }, tg: number, ta: number, tb: number, A: ReturnType<typeof lookAt>, B: ReturnType<typeof lookAt>, tObs: number) {
       const svg = $<SVGSVGElement>('[data-curve]'), W = Math.round(Math.min(680, Math.max(280, svg.clientWidth || 600))), H = Math.round(Math.max(220, Math.min(300, W * 0.48)));
-      const L = 44, R = 12, Tp = 14, Bt = 34, e0 = instantaneous(p), einf = p.eInf;
+      const L = 48, R = 14, Tp = 18, Bt = 40, e0 = instantaneous(p), einf = p.eInf;
       const x0 = -6, x1 = 9, y0 = Math.log10(einf / 2), y1 = Math.log10(e0 * 2);
       const X = (lt: number) => L + ((lt - x0) / (x1 - x0)) * (W - L - R), Y = (le: number) => H - Bt - ((le - y0) / (y1 - y0)) * (H - Tp - Bt);
       let s = '';
       const band = (m0: number, m1: number, label: string, col: string) => {
         const top = Math.max(Tp, Y(Math.log10(e0 * (einf / e0) ** m0))), bot = Math.min(H - Bt, Y(Math.log10(e0 * (einf / e0) ** m1)));
-        s += `<rect x="${L}" y="${top}" width="${W - L - R}" height="${bot - top}" fill="${col}" opacity="0.07"/><text x="${W - R - 4}" y="${top + 12}" text-anchor="end" font-size="10" fill="${col}">${label}</text>`;
+        s += `<rect x="${L}" y="${top}" width="${W - L - R}" height="${bot - top}" fill="${col}" opacity="0.07"/><text x="${W - R - 4}" y="${top + 14}" text-anchor="end" font-size="12" fill="${col}">${label}</text>`;
       };
       band(-0.3, 0.15, 'glassy', 'var(--rd-blue)'); band(0.65, 1.15, 'rubbery', 'var(--rd-ok)');
-      for (let k = Math.ceil(y0), _k = 0; k <= y1 && _k < 2000; k++, _k++) s += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--rd-line)"/><text x="${L - 5}" y="${Y(k) + 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${k >= 0 && k <= 3 ? 10 ** k : `10${supx(k)}`}</text>`;
+      for (let k = Math.ceil(y0), _k = 0; k <= y1 && _k < 2000; k++, _k++) s += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--rd-line)"/><text x="${L - 5}" y="${Y(k) + 4}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">${k >= 0 && k <= 3 ? 10 ** k : `10${supx(k)}`}</text>`;
       const ticks: [number, string][] = [[-6, '1 µs'], [-3, '1 ms'], [0, '1 s'], [Math.log10(3600), '1 h'], [Math.log10(86400 * 30), '1 mo'], [Math.log10(3.156e8), '10 y']];
-      for (const [lt, lab] of ticks) s += `<line x1="${X(lt)}" x2="${X(lt)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--rd-line)"/><text x="${X(lt)}" y="${H - Bt + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${lab}</text>`;
-      s += `<text x="${L}" y="10" font-size="10" fill="var(--rd-ink)">E (MPa)</text><text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10.5" fill="var(--rd-ink)">time you look</text>`;
+      for (const [lt, lab] of ticks) s += `<line x1="${X(lt)}" x2="${X(lt)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--rd-line)"/><text x="${X(lt)}" y="${H - Bt + 16}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${lab}</text>`;
+      s += `<text x="${L}" y="11" font-size="11.5" fill="var(--rd-ink)">E (MPa)</text><text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">time under load</text>`;
       const path = (r: typeof A) => {
         if (!r.valid) return '';
         let d = '';
@@ -622,12 +622,14 @@ import { VISCO_PRESETS } from '../lib/visco';
       if (B.valid) s += `<path d="${path(B)}" fill="none" stroke="${cb}" stroke-width="2.4"/>`;
       const lo = Math.log10(tObs);
       s += `<line x1="${X(lo)}" x2="${X(lo)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--rd-ink)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
-      const dot = (r: typeof A, col: string, lab: string, dy: number) => {
+      if (lo >= x0 && lo <= x1) s += `<text class="halo" x="${X(lo) + (X(lo) > W * 0.7 ? -7 : 7)}" y="${H - Bt - 8}" text-anchor="${X(lo) > W * 0.7 ? 'end' : 'start'}" font-size="12" fill="var(--rd-ink)">time you look</text>`;
+      // a curve falls to the right, so the open side of a point is above right (or below left near the right edge)
+      const dot = (r: typeof A, col: string, lab: string) => {
         if (!r.valid || lo < x0 || lo > x1) return '';
-        const y = Y(Math.log10(r.E)), anchor = X(lo) > W * 0.62 ? 'end' : 'start', dx = anchor === 'end' ? -8 : 8;
-        return `<circle cx="${X(lo)}" cy="${y}" r="5" fill="${col}" stroke="var(--rd-panel)" stroke-width="1.5"/><text x="${X(lo) + dx}" y="${y + dy}" text-anchor="${anchor}" font-size="10.5" font-weight="600" fill="${col}">${lab}</text>`;
+        const y = Y(Math.log10(r.E)), right = X(lo) < W - R - 60, anchor = right ? 'start' : 'end', dx = right ? 9 : -9, dy = right ? -9 : 18;
+        return `<circle cx="${X(lo)}" cy="${y}" r="5" fill="${col}" stroke="var(--rd-panel)" stroke-width="1.5"/><text class="halo" x="${X(lo) + dx}" y="${y + dy}" text-anchor="${anchor}" font-size="12.5" font-weight="600" fill="${col}">${lab}</text>`;
       };
-      s += dot(A, ca, deg(ta), -7) + dot(B, cb, deg(tb), 14);
+      s += dot(A, ca, deg(ta)) + dot(B, cb, deg(tb));
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = s;
       $('[data-curvecap]').textContent = `Relaxation modulus at the two temperatures (Prony series of the Viscoelasticity page, WLF shift from Tg = ${f(tg, 0)} °C). The dashed line is the time you look. The cold curve is the warm curve moved to the right: every process is slower.`;

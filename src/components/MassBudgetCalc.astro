@@ -4,8 +4,8 @@
 const ITEMS = [
   { key: 'case', label: 'Case', short: 'Case', value: 11.77, color: 'var(--rd-steel)' },
   { key: 'ins', label: 'Insulation & liner', short: 'Insulation', value: 4.84, color: 'var(--rd-insul)' },
-  { key: 'noz', label: 'Nozzle', short: 'Nozzle', value: 6, color: '#4a3b33' },
-  { key: 'oth', label: 'Skirts, bosses, igniter hardware, seals', short: 'Other hardware', value: 4, color: '#7d858c' },
+  { key: 'noz', label: 'Nozzle', short: 'Nozzle', value: 6, color: 'var(--rd-char)' },
+  { key: 'oth', label: 'Skirts, bosses, igniter hardware, seals', short: 'Other hardware', value: 4, color: 'var(--rd-muted)' },
 ];
 ---
 
@@ -53,7 +53,7 @@ const ITEMS = [
       </dl>
       <figure class="mb-fig">
         <svg viewBox="0 0 480 92" data-bar role="img" aria-label="Mass budget at ignition"></svg>
-        <figcaption>Mass at ignition. Underneath: the Δv each inert item costs (what you would gain if it weighed nothing).</figcaption>
+        <figcaption>The mass at ignition, and the Δv that each inert item costs: what you would gain if it weighed nothing. The colours are the same in both.</figcaption>
       </figure>
       <figure class="mb-fig">
         <svg viewBox="0 0 480 230" data-chart role="img" aria-label="Ideal delta-v versus propellant mass fraction"></svg>
@@ -70,7 +70,6 @@ const ITEMS = [
 </div>
 
 <style is:global>
-  .mbcalc .pv-sub { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); margin: 1rem 0 0.4rem !important; }
   .mb-fig { margin: 0.9rem 0 0 !important; }
   .mb-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .mb-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
@@ -147,31 +146,47 @@ const ITEMS = [
       notes.innerHTML = out.map((t) => `<li>${t}</li>`).join('');
     }
 
-    function drawBar(mp: number, gains: { label: string; short: string; color: string; m: number; gain: number }[], ml: number) {
+    // The drawings take the measured width, so that the text keeps its size at every column width.
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 480)));
+
+    function drawBar(mp: number, gains: { key: string; label: string; short: string; color: string; m: number; gain: number }[], ml: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-bar]')!;
       svg.replaceChildren();
-      const segs = [{ label: 'Propellant', color: 'var(--rd-propellant)', m: mp }, ...gains, { label: 'Payload', color: 'var(--rd-blue)', m: ml }];
-      const total = segs.reduce((s, x) => s + x.m, 0), W = 470;
-      let x = 5;
+      const W = width(svg), segs = [{ key: 'mp', label: 'propellant', color: 'var(--rd-propellant)', m: mp }, ...gains, { key: 'ml', label: 'payload', color: 'var(--rd-blue)', m: ml }];
+      const total = segs.reduce((s, x) => s + x.m, 0);
+      // "Other hardware" is an outline: its colour is too close to the case
+      const fill = (key: string, color: string) => (key === 'oth' ? { fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 1.2 } : { fill: color, stroke: 'none' });
+      const text = (x: number, y: number, t: string, a: Record<string, string | number> = {}) => svg.append(el('text', { x, y, 'font-size': 12, fill: 'var(--rd-ink)', ...a }, t));
+      text(1, 13, 'mass at ignition', { fill: 'var(--rd-muted)' });
+      text(W - 1, 13, `${f(total, 1)} kg`, { 'text-anchor': 'end', fill: 'var(--rd-muted)' });
+      let x = 1;
       for (const s of segs) {
-        const w = (s.m / total) * W;
+        const w = (s.m / total) * (W - 2), pct = `${Math.round((s.m / total) * 100)}%`, inset = s.key === 'oth' ? 0.6 : 0;
         if (w <= 0) continue;
-        svg.append(el('rect', { x, y: 6, width: Math.max(w - 1, 0.5), height: 24, fill: s.color, 'fill-opacity': s.label === 'Propellant' ? 0.7 : 0.9 }));
-        if (w > 44) svg.append(el('text', { x: x + w / 2, y: 22, 'text-anchor': 'middle', 'font-size': 10, fill: s.label === 'Propellant' || s.label === 'Payload' ? 'var(--sl-color-black)' : '#e8ecef' }, `${Math.round((s.m / total) * 100)}%`));
+        svg.append(el('rect', { x: x + inset, y: 20 + inset, width: Math.max(w - 1 - 2 * inset, 0.5), height: 30 - 2 * inset, ...fill(s.key, s.color) }));
+        if (s.key === 'mp' || s.key === 'ml') {
+          const full = `${s.label} ${pct}`, t = w > full.length * 7.4 + 8 ? full : w > pct.length * 7.4 + 6 ? pct : '';
+          if (t) text(x + w / 2, 39.5, t, { 'text-anchor': 'middle', 'font-weight': 600, fill: 'var(--sl-color-black)' });
+        }
         x += w;
       }
-      // Δv cost of each inert item, as a small labelled list under the bar
-      gains.forEach((g, i) => {
-        const cx = 5 + (i % 2) * 238, cy = 48 + Math.floor(i / 2) * 20;
-        svg.append(el('rect', { x: cx, y: cy - 9, width: 10, height: 10, fill: g.color }));
-        svg.append(el('text', { x: cx + 16, y: cy, 'font-size': 10, fill: 'var(--rd-ink)' }, `${g.short}  −${Math.round(g.gain)} m/s`));
+      // the Δv cost of each inert item, the largest first, on one scale
+      const rows = gains.filter((g) => g.m > 0).sort((a, b) => b.gain - a.gain), max = Math.max(...rows.map((g) => g.gain), 1e-9), Lx = 124;
+      if (rows.length) text(1, 76, 'Δv that each inert item costs, m/s', { fill: 'var(--rd-muted)' });
+      rows.forEach((g, k) => {
+        const y = 86 + k * 24, w = Math.max(1.5, (g.gain / max) * (W - Lx - 52));
+        text(Lx - 10, y + 12, g.short, { 'text-anchor': 'end' });
+        svg.append(el('rect', { x: Lx, y, width: w, height: 16, ...fill(g.key, g.color) }));
+        text(Lx + w + 8, y + 12.5, `${Math.round(g.gain)}`, { 'font-weight': 600 });
       });
+      svg.setAttribute('viewBox', `0 0 ${W} ${rows.length ? 86 + rows.length * 24 : 54}`);
     }
 
     function chart(mp: number, ml: number, isp: number, z0: number, dv0: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
       svg.replaceChildren();
-      const W = 480, H = 230, L = 50, R = 12, T = 12, B = 36, z1 = 0.5, z2 = 0.97;
+      const W = width(svg), H = W < 560 ? 260 : 300, L = 58, R = 14, T = 12, B = 44, z1 = 0.5, z2 = 0.97;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const zs = Array.from({ length: 95 }, (_, i) => z1 + (i / 94) * (z2 - z1));
       const dvs = zs.map((z) => motorPerformance({ propellant: mp, inert: inertForFraction(mp, z), payload: ml, isp }).dv);
       const yMax = Math.max(...dvs, dv0) * 1.08;
@@ -180,18 +195,20 @@ const ITEMS = [
       const step = [250, 500, 1000, 2000, 2500, 5000].find((s) => yMax / s <= 6)!;
       for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)));
+        svg.append(el('text', { x: L - 7, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(v)));
       }
       for (const z of [0.5, 0.6, 0.7, 0.8, 0.9]) {
         svg.append(el('line', { x1: X(z), x2: X(z), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(z), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, z.toFixed(1)));
+        svg.append(el('text', { x: X(z), y: H - B + 17, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, z.toFixed(1)));
       }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'propellant mass fraction ζ'));
-      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'Δv, m/s'));
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'propellant mass fraction ζ'));
+      svg.append(el('text', { x: 13, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 13 ${(T + H - B) / 2})` }, 'Δv, m/s'));
       svg.append(el('path', { d: zs.map((z, i) => `${i ? 'L' : 'M'}${X(z).toFixed(1)},${Y(dvs[i]).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--rd-ok)', 'stroke-width': 2.5 }));
       if (z0 >= z1 && z0 <= z2) {
         svg.append(el('line', { x1: X(z0), x2: X(z0), y1: Y(dv0), y2: H - B, stroke: 'var(--rd-muted)', 'stroke-dasharray': '3 3' }));
         svg.append(el('circle', { cx: X(z0), cy: Y(dv0), r: 5.5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2.5 }));
+        const right = X(z0) > L + 190;
+        svg.append(el('text', { x: X(z0) + (right ? -8 : 10), y: Y(dv0) + (right ? -12 : 26), 'text-anchor': right ? 'end' : 'start', 'font-size': 12, 'font-weight': 600, fill: 'var(--rd-ink)', class: 'halo' }, `your motor, ${f(dv0, 0)} m/s`));
       }
     }
 
@@ -202,5 +219,10 @@ const ITEMS = [
       values: { mp: '111.2', isp: '235.55', case: '11.77', ins: '4.84', noz: '6', oth: '4', ml: '50', dvT: '2000' },
     });
     run();
+    if ('ResizeObserver' in window) { // a new width needs new drawings
+      const bar = root.querySelector('[data-bar]')!;
+      let w = bar.clientWidth;
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(bar);
+    }
   });
 </script>

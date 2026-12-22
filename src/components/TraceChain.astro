@@ -1,52 +1,129 @@
 ---
-// The traceability chain from the melt to the motor: each step, the identity it carries, and the document that links it.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', blue = 'var(--rd-blue)', ok = 'var(--rd-ok)', accent = 'var(--rd-accent)';
-const steps = [
-  ['Melt', 'heat 41872', ['producer certificate:', 'chemistry, melt practice']],
-  ['Bar, plate, billet', 'heat 41872', ['producer certificate:', 'properties as delivered']],
-  ['Distributor cuts it', 'heat on each piece', ['distributor certificate', '+ producer certificate']],
-  ['Forge and machine', 'work order, part no.', ['router: each operation', 'signed and dated']],
-  ['Heat treatment', 'furnace load 2291', ['heat-treatment cert,', 'furnace chart, coupons']],
-  ['Inspection and NDT', 'serial number 017', ['NDT and dimensional', 'reports, FAI']],
-  ['Motor assembly', 'motor serial 004', ['build record: which', 'serials in which motor']],
-] as const;
-const top = 34, rowH = 50, bx = 26, bw = 138, dx = 172, dw = 158;
+// Two heats become six motors: the identity that each piece carries, the document that makes each link, a recall of one
+// heat, and one offcut that lost its number at the saw. The numbers and the counts are for illustration only.
+import DrawDefs from './DrawDefs.astro';
+import { motorSection, path, type Pt } from '../lib/draw';
+
+const row = (i: number) => 78 + 43 * i;
+const BAD = 'var(--rd-accent)', GOOD = 'var(--rd-ok)', LOST = 'var(--rd-warn)', ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
+const heats = [{ no: '41872', y: (row(0) + row(1)) / 2, c: BAD }, { no: '41905', y: row(4), c: GOOD }];
+// one line for each closure: the heat of its piece, its serial number and the row of the motor that has it
+const parts = [
+  { heat: 0, sn: '012', m: 1 }, { heat: 0, sn: '017', m: 3 }, { heat: -1, sn: '016', m: 5 },
+  { heat: 1, sn: '013', m: 0 }, { heat: 1, sn: '015', m: 2 }, { heat: 1, sn: '018', m: 4 },
+].map((p, i) => ({ ...p, y: row(i), c: p.heat < 0 ? LOST : heats[p.heat].c, verdict: p.heat < 0 ? 'suspect' : p.heat ? 'clear' : 'recall' }));
+const link = (x0: number, y0: number, x1: number, y1: number) => `M${x0},${y0} C${(x0 + x1) / 2},${y0} ${(x0 + x1) / 2},${y1} ${x1},${y1}`;
+const rod = (x0: number, x1: number, y: number, r: number) => ({ body: `M${x0},${y - r} H${x1} A${0.36 * r},${r} 0 0 1 ${x1},${y + r} H${x0} A${0.36 * r},${r} 0 0 1 ${x0},${y - r} Z`, end: `M${x1},${y - r} A${0.36 * r},${r} 0 0 0 ${x1},${y + r} A${0.36 * r},${r} 0 0 0 ${x1},${y - r} Z` });
+const ingot = (y: number) => {
+  const f: Pt[] = [[16, y - 32], [66, y - 32], [72, y + 32], [10, y + 32]];
+  return [path(f), path([[16, y - 32], [28, y - 42], [78, y - 42], [66, y - 32]]), path([[66, y - 32], [78, y - 42], [84, y + 20], [72, y + 32]])];
+};
+// an aft closure from the side: the ring that goes into the case, the dome, the boss for the nozzle
+const closure = (x: number, y: number) => `M${x},${y - 17} H${x + 9} C${x + 20},${y - 16} ${x + 27},${y - 12} ${x + 30},${y - 9} H${x + 36} V${y + 9} H${x + 30} C${x + 27},${y + 12} ${x + 20},${y + 16} ${x + 9},${y + 17} H${x} Z`;
+const motor = (y: number) => motorSection({ cy: y, xF: 640, xA: 712, ro: 15, dome: 9, wall: 1.7, rFwd: 3, rAft: 9.5, ins: [1, 1, 1.5], bore: [4, 5], xT: 727, rT: 3.4, xE: 746, rE: 10 });
+const cols = [
+  { x: 46, t: 'Melt', id: 'heat number' }, { x: 184, t: 'Bar', id: 'heat number' }, { x: 332, t: 'Cut pieces', id: 'number on each' },
+  { x: 482, t: 'Closures', id: 'serial number' }, { x: 694, t: 'Motors', id: 'serial number' },
+];
+const docs = [
+  { x: 108, t: ['producer', 'certificate'] }, { x: 266, t: ['distributor', 'certificate'] },
+  { x: 402, t: ['router and', 'furnace chart'] }, { x: 584, t: ['build', 'record'] },
+];
+const YD = 344;
 ---
 
 <figure class="viz tracechain">
-  <p class="viz-title">One chain, from the melt to the motor</p>
-  <svg viewBox="0 0 360 400" role="img" aria-labelledby="tracechain-desc" style="max-width: 520px; margin: 0 auto;">
+  <p class="viz-title">A recall of one heat, and one offcut with no number</p>
+  <svg viewBox="0 0 860 440" role="img" aria-labelledby="tracechain-desc">
     <desc id="tracechain-desc">
-      Seven steps from top to bottom: melt, mill product, distributor, forging and machining, heat treatment, inspection
-      and NDT, and motor assembly. Each step carries an identity (heat number, work order, furnace load, serial number)
-      and has a document that links it to the step before. Tracing back goes from the motor to the melt; tracing forward
-      goes from a bad heat to every motor that contains it.
+      Two melts, heat 41872 and heat 41905, each become a bar, cut pieces and closures, and the closures go into six
+      motors. Heat 41872 is recalled. The records lead from it to two closures, and so to motors 002 and 004. The three
+      closures of heat 41905 lead to motors 001, 003 and 005, which are clear. One cut piece lost its number at the saw.
+      It can be of either heat, so motor 006 is suspect. Below, a document makes each link: the producer certificate, the
+      distributor certificate, the router with the furnace chart, and the build record.
     </desc>
-    <defs>
-      <marker id="tc-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"></path></marker>
-    </defs>
-    <text x={bx + bw / 2} y="20" text-anchor="middle" font-size="11" fill={muted}>step and identity</text>
-    <text x={dx + dw / 2} y="20" text-anchor="middle" font-size="11" fill={muted}>document that links it</text>
-    {steps.map(([n, id, doc], k) => (
-      <g>
-        <rect x={bx} y={top + k * rowH} width={bw} height="36" rx="5" fill="var(--rd-panel)" stroke={ink} stroke-width="1"></rect>
-        <text x={bx + 8} y={top + k * rowH + 15} font-size="11.5" fill={ink}>{n}</text>
-        <text x={bx + 8} y={top + k * rowH + 29} font-size="10" fill={blue}>{id}</text>
-        <line x1={bx + bw} y1={top + k * rowH + 18} x2={dx - 2} y2={top + k * rowH + 18} stroke={muted} stroke-dasharray="2 2"></line>
-        <text x={dx} y={top + k * rowH + 15} font-size="10" fill={muted}>{doc[0]}</text>
-        <text x={dx} y={top + k * rowH + 29} font-size="10" fill={muted}>{doc[1]}</text>
-        {k < steps.length - 1 && <line x1={bx + bw / 2} y1={top + k * rowH + 36} x2={bx + bw / 2} y2={top + (k + 1) * rowH - 1} stroke={ink} stroke-width="1.2" marker-end="url(#tc-arr)"></line>}
+    <DrawDefs id="trc" />
+    {cols.map((c) => (
+      <g text-anchor="middle">
+        <text x={c.x} y="16" font-size="14" font-weight="600" fill={ink}>{c.t}</text>
+        <text x={c.x} y="33" font-size="12" fill={muted}>{c.id}</text>
       </g>
     ))}
-    <line x1="19" y1={top + 6 * rowH + 30} x2="19" y2={top + 4} stroke={ok} stroke-width="2" marker-end="url(#tc-arr)"></line>
-    <text x="10" y={top + 3 * rowH + 18} text-anchor="middle" font-size="10" fill={ok} transform={`rotate(-90 10 ${top + 3 * rowH + 18})`}>trace back</text>
-    <line x1="333" y1={top + 4} x2="333" y2={top + 6 * rowH + 30} stroke={accent} stroke-width="2" marker-end="url(#tc-arr)"></line>
-    <text x="344" y={top + 3 * rowH + 18} text-anchor="middle" font-size="10" fill={accent} transform={`rotate(90 344 ${top + 3 * rowH + 18})`}>trace forward</text>
+
+    {/* the links, good ones first */}
+    <g fill="none" stroke-width="2.4">
+      {heats.slice().reverse().map((h) => <path d={link(84, h.y, 132, h.y)} stroke={h.c}></path>)}
+      {[...parts].reverse().map((p) => (
+        <g stroke={p.c}>
+          {p.heat < 0
+            ? heats.map((h) => <path d={link(242, h.y, 302, p.y)} stroke-dasharray="5 4"></path>)
+            : <path d={link(242, heats[p.heat].y, 302, p.y)}></path>}
+          <path d={link(367, p.y, 460, p.y)}></path>
+          <path d={link(538, p.y, 624, row(p.m))}></path>
+        </g>
+      ))}
+    </g>
+
+    {/* melts and bars */}
+    {heats.map((h) => {
+      const b = rod(136, 236, h.y, 14);
+      return (
+        <g>
+          <g stroke={h.c} stroke-width="1.2" stroke-linejoin="round">
+            {ingot(h.y).map((d, i) => <g><path d={d} fill="var(--rd-panel)"></path><path d={d} fill="var(--rd-steel)" fill-opacity={[0.3, 0.6, 0.45][i]}></path></g>)}
+            <path d={b.body} fill="var(--rd-panel)"></path><path d={b.body} fill="var(--rd-steel)" fill-opacity="0.3"></path><path d={b.end} fill="var(--rd-steel)" fill-opacity="0.6"></path>
+          </g>
+          <text x="41" y={h.y + 5} text-anchor="middle" font-size="13" font-weight="600" fill={ink}>{h.no}</text>
+          <text x="180" y={h.y + 4.5} text-anchor="middle" font-size="13" fill={ink}>{h.no}</text>
+        </g>
+      );
+    })}
+    {/* cut pieces, closures and motors */}
+    {parts.map((p) => {
+      const b = rod(306, 358, p.y, 14), m = motor(row(p.m));
+      return (
+        <g>
+          <g stroke={p.c} stroke-width="1.2" stroke-linejoin="round">
+            <path d={b.body} fill="var(--rd-panel)"></path><path d={b.body} fill="var(--rd-steel)" fill-opacity="0.3"></path><path d={b.end} fill="var(--rd-steel)" fill-opacity="0.6"></path>
+            <path d={closure(464, p.y)} fill="var(--rd-panel)"></path><path d={closure(464, p.y)} fill="var(--rd-steel)" fill-opacity="0.4"></path>
+            <path d={`M473,${p.y - 17} V${p.y + 17} M494,${p.y - 9} V${p.y + 9}`} stroke-opacity="0.5" fill="none"></path>
+          </g>
+          <text x="330" y={p.y + 4.5} text-anchor="middle" font-size={p.heat < 0 ? 15 : 12} font-weight={p.heat < 0 ? 600 : 400} fill={p.heat < 0 ? LOST : ink}>{p.heat < 0 ? '?' : heats[p.heat].no}</text>
+          <text x="507" y={p.y + 4.5} font-size="13" fill={ink}>{p.sn}</text>
+          {[undefined, m.mirror].map((t) => (
+            <g transform={t}>
+              <path d={m.grain} fill="var(--rd-propellant)"></path>
+              <g fill="var(--rd-steel)">{[m.fwdDome, m.cylinder, m.aftDome, m.turn, m.housing, m.entrance, m.exitLiner, m.exitShell, m.insert].map((d) => <path d={d}></path>)}</g>
+            </g>
+          ))}
+          <text x="756" y={row(p.m) + 4.5} font-size="13" fill={ink}>{`00${p.m + 1}`}</text>
+          <text x="792" y={row(p.m) + 4.5} font-size="13" font-weight="600" fill={p.c}>{p.verdict}</text>
+        </g>
+      );
+    })}
+
+    {/* the document of each link */}
+    <line x1="4" x2="856" y1={YD - 20} y2={YD - 20} stroke="var(--rd-line)"></line>
+    {docs.map((d) => (
+      <g>
+        <path d={`M${d.x - 62},${YD - 8} h13 l6,6 v18 h-19 Z M${d.x - 49},${YD - 8} v6 h6 M${d.x - 58},${YD + 4} h10 M${d.x - 58},${YD + 9} h10`} fill="none" stroke={muted} stroke-width="1.2"></path>
+        <text x={d.x - 36} y={YD + 1} font-size="12" fill={ink}>{d.t[0]}</text>
+        <text x={d.x - 36} y={YD + 16} font-size="12" fill={ink}>{d.t[1]}</text>
+      </g>
+    ))}
+
+    {/* the two directions */}
+    <g stroke-width="2.4">
+      <line x1="10" x2="850" y1="388" y2="388" stroke={BAD} marker-end="url(#trc-accent)"></line>
+      <line x1="850" x2="10" y1="420" y2="420" stroke="var(--rd-blue)" marker-end="url(#trc-blue)"></line>
+    </g>
+    <text x="10" y="381" font-size="13" fill={BAD}>trace forward: which motors contain this heat?</text>
+    <text x="850" y="413" text-anchor="end" font-size="13" fill="var(--rd-blue)">trace back: what is this motor made of?</text>
   </svg>
   <figcaption>
-    Tracing back answers "what is this part made of, and how was it processed?". Tracing forward answers "this heat is
-    bad: which motors contain it?". Each identity must be on the material or the part at each step, and each document
-    must give the identity before and after the step. One break, such as an offcut without its heat number, breaks the
-    chain for everything after it.
+    A bad heat goes into more than one motor, and the records find them. Each identity must be on the material at each
+    step, and each document must give the identity before and after its step. One offcut without its number can be of
+    either heat, so its motor is suspect too. Copy the heat number to each piece before the cut. The numbers are for
+    illustration only.
   </figcaption>
 </figure>

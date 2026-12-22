@@ -1,37 +1,112 @@
 ---
-// Design for machining: the internal corner radius of a pocket sets the cutter, and the cutter sets the time.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', bad = 'var(--rd-accent)', warn = 'var(--rd-warn)', ok = 'var(--rd-ok)';
+// Design for machining: the internal corner radius of a pocket sets the cutter, and the depth sets how long it must be.
+// Each pocket from above, and in section with its tool. A round cutter leaves the same radius in all four corners.
+import DrawDefs from './DrawDefs.astro';
+import { bezier, path, span, type Pt } from '../lib/draw';
+
+const COL = 295, BW = 270, PW = 190, PH = 108, PX = (BW - PW) / 2; // column pitch, body width, pocket, its left wall
+const Y1 = 38, M1 = 18, YP = Y1 + M1; // plan: body top, wall above the pocket
+const Y2 = 262, DEPTH = 90, YB = Y2 + DEPTH; // section: top face, pocket floor
 const cases = [
-  { x: 10, r: 0, cut: 0, c: bad, t1: 'sharp corner', t2: 'needs EDM' },
-  { x: 130, r: 4, cut: 8, c: warn, t1: 'small radius', t2: 'small cutter, slow' },
-  { x: 250, r: 14, cut: 26, c: ok, t1: 'R ≥ depth ÷ 3', t2: 'stock cutter, fast' },
+  { t: 'R = 0', c: 'var(--rd-accent)', a: 'no cutter fits:', b: 'EDM only', R: 0, D: 52 },
+  { t: 'R = depth ÷ 9', c: 'var(--rd-warn)', a: 'long, thin cutter:', b: 'it bends, so it cuts slowly', R: 10, D: 18 },
+  { t: 'R = depth ÷ 3', c: 'var(--rd-ok)', a: 'short, stiff cutter:', b: 'fast', R: 30, D: 50 },
 ];
-const W = 100, top = 40, bot = 140;
+const rr = (x: number, y: number, w: number, h: number, r: number) => (r
+  ? `M${x + r},${y} H${x + w - r} A${r},${r} 0 0 1 ${x + w},${y + r} V${y + h - r} A${r},${r} 0 0 1 ${x + w - r},${y + h} H${x + r} A${r},${r} 0 0 1 ${x},${y + h - r} V${y + r} A${r},${r} 0 0 1 ${x + r},${y} Z`
+  : `M${x},${y} H${x + w} V${y + h} H${x} Z`);
+const xR = PX + PW; // the right wall
+/** An end mill with its tip on the floor against the right wall. bend: how far its tip is pushed off, for the drawing. */
+const mill = (d: number, bend: number) => {
+  const cx = xR - d / 2, yh = Y2 - 22; // the face of the holder
+  const axis = bezier([[cx, yh], [cx, yh + 50], [cx - bend * 0.45, YB - 36], [cx - bend, YB]], 30);
+  const side = (s: number) => axis.map(([x, y]): Pt => [x + (s * d) / 2, y]);
+  const w = Math.max(d + 16, 40);
+  // the helical flutes: lines that cross the body and go down with it
+  const at = (y: number) => axis.reduce((q, p) => (Math.abs(p[1] - y) < Math.abs(q[1] - y) ? p : q))[0];
+  const pitch = d * 0.42, flutes = span(0, 24, 24).map((k) => Y2 + 6 + k * pitch).filter((y) => y + d * 0.8 < YB + 1)
+    .map((y) => path(span(0, 1, 12).map((u): Pt => { const yy = y + u * d * 0.8; return [at(yy) + d * (0.5 - u), yy]; }), false)).join(' ');
+  return {
+    body: path([...side(-1), ...side(1).reverse()]), flutes,
+    holder: path([[cx - w / 2, yh], [cx - w / 2 - 7, yh - 26], [cx + w / 2 + 7, yh - 26], [cx + w / 2, yh]]),
+  };
+};
 ---
 
 <figure class="viz cornr">
   <p class="viz-title">The corner radius sets the cutter</p>
-  <svg viewBox="0 0 360 200" role="img" aria-labelledby="cornr-desc" style="max-width: 520px; margin: 0 auto;">
+  <svg viewBox="-2 0 864 424" role="img" aria-labelledby="cornr-desc">
     <desc id="cornr-desc">
-      Three pockets seen from above. Left: a sharp internal corner, which no rotating cutter can make, so it needs EDM.
-      Middle: a small radius, which needs a small cutter that removes material slowly and deflects. Right: a radius of at
-      least one third of the pocket depth, which a standard cutter makes quickly.
+      Three pockets of the same depth, each seen from above and in section with its tool. Left: sharp corners. A round
+      cutter leaves metal in each corner, so the pocket needs EDM with a square electrode. Middle: a corner radius of one
+      ninth of the depth needs a long, thin cutter, which bends and cuts slowly. Right: a radius of one third of the depth
+      lets a short, stiff cutter do the work. That cutter is a little smaller than the corner, so its path turns on an arc.
     </desc>
-    {cases.map((k) => (
-      <g>
-        <rect x={k.x} y={top} width={W} height={bot - top} fill={steel} fill-opacity="0.35"></rect>
-        <path d={`M${k.x + 15},${top + 15} L${k.x + W - 15 - k.r},${top + 15} ${k.r ? `A${k.r},${k.r} 0 0 1 ${k.x + W - 15},${top + 15 + k.r}` : ''} L${k.x + W - 15},${bot - 15} L${k.x + 15},${bot - 15} Z`} fill="var(--rd-panel)" stroke={ink} stroke-width="1.4"></path>
-        {k.cut > 0 && <circle cx={k.x + W - 15 - k.cut / 2} cy={top + 15 + k.cut / 2} r={k.cut / 2} fill="none" stroke={k.c} stroke-width="2"></circle>}
-        {k.cut === 0 && <circle cx={k.x + W - 15} cy={top + 15} r="6" fill="none" stroke={k.c} stroke-width="2"></circle>}
-        <text x={k.x + W / 2} y={bot + 22} text-anchor="middle" font-size="13" fill={k.c}>{k.t1}</text>
-        <text x={k.x + W / 2} y={bot + 40} text-anchor="middle" font-size="11" fill={muted}>{k.t2}</text>
+    <DrawDefs id="cnr" />
+    {cases.map((k, i) => {
+      const cx = xR - k.D / 2, cy = YP + k.D / 2, m = mill(k.D, i === 1 ? 13 : 0);
+      const o = k.D / 2, pr = k.R - k.D / 2;
+      return (
+        <g transform={`translate(${i * COL} 0)`}>
+          <text x={BW / 2} y="18" text-anchor="middle" font-size="15" font-weight="600" fill="var(--rd-ink)">{k.t}</text>
+          {/* plan */}
+          <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.9">
+            <path d={`M0,${Y1} H${BW} V${Y1 + PH + 2 * M1} H0 Z ${rr(PX, YP, PW, PH, k.R)}`} fill="var(--rd-steel)" fill-opacity="0.75" fill-rule="evenodd"></path>
+            <path d={rr(PX, YP, PW, PH, k.R)} fill="var(--rd-steel)" fill-opacity="0.14"></path>
+          </g>
+          {i > 0 && <path d={rr(PX + o, YP + o, PW - 2 * o, PH - 2 * o, pr)} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.75" stroke-width="1.3" stroke-dasharray="6 4"></path>}
+          {i === 0 && [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => (
+            <path d={`M0,0 V${k.D / 2} A${k.D / 2},${k.D / 2} 0 0 1 ${k.D / 2},0 Z`} transform={`translate(${PX + a * PW} ${YP + b * PH}) scale(${a ? -1 : 1} ${b ? -1 : 1})`} fill="var(--rd-accent)"></path>
+          ))}
+          <circle cx={cx} cy={cy} r={k.D / 2} fill="var(--rd-muted)" fill-opacity="0.55" stroke="var(--rd-ink)" stroke-width="1.6" stroke-dasharray={i ? undefined : '4 3'}></circle>
+          <path d={`M${cx - k.D * 0.24},${cy + k.D * 0.1} A${k.D * 0.26},${k.D * 0.26} 0 1 1 ${cx + k.D * 0.16},${cy + k.D * 0.2}`} fill="none" stroke="var(--rd-ink)" stroke-width="1.3" marker-end={i === 1 ? undefined : 'url(#cnr-ink)'}></path>
+          {/* section */}
+          <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.9" stroke-linejoin="round">
+            <rect x={PX} y={Y2} width={PW} height={DEPTH} fill="var(--rd-steel)" fill-opacity="0.14" stroke="none"></rect>
+            {['var(--rd-steel)', 'url(#cnr-cut)'].map((f, j) => <path d={`M0,${Y2} H${PX} V${YB} H${xR} V${Y2} H${BW} V${YB + 20} H0 Z`} fill={f} fill-opacity={j ? 1 : 0.75} stroke={j ? 'none' : undefined}></path>)}
+            {i === 0 ? (
+              <g>
+                <path d={path([[PX + 4, Y2 - 14], [xR - 4, Y2 - 14], [xR - 4, YB - 14], [PX + 4, YB - 14]])} fill="var(--rd-propellant)" fill-opacity="0.8"></path>
+                <path d={path([[BW / 2 - 24, Y2 - 48], [BW / 2 + 24, Y2 - 48], [BW / 2 + 24, Y2 - 14], [BW / 2 - 24, Y2 - 14]])} fill="var(--rd-muted)"></path>
+              </g>
+            ) : (
+              <g>
+                <path d={m.body} fill="var(--rd-muted)"></path>
+                <path d={m.flutes} fill="none" stroke-opacity="0.65" stroke-width="1.4"></path>
+                <path d={m.holder} fill="var(--rd-steel)"></path>
+              </g>
+            )}
+          </g>
+          <text x={BW / 2} y={YB + 44} text-anchor="middle" font-size="13" fill="var(--rd-ink)">{k.a}</text>
+          <text x={BW / 2} y={YB + 62} text-anchor="middle" font-size="14" font-weight="600" fill={k.c}>{k.b}</text>
+        </g>
+      );
+    })}
+
+    {/* names and dimensions */}
+    <g font-size="13" fill="var(--rd-ink)">
+      <text x={PX + PW / 2} y={YP + PH / 2 + 28} text-anchor="middle">metal left over</text>
+      <path d={`M${PX + 64},${YP + PH / 2 + 32} L${PX + 5},${YP + PH - 5} M${PX + 128},${YP + PH / 2 + 32} L${xR - 5},${YP + PH - 5}`} stroke="var(--rd-ink)" stroke-width="1"></path>
+      <text x={BW / 2} y={Y2 + 42} text-anchor="middle" font-weight="600" fill="#1b120a">electrode</text>
+      <g transform={`translate(${2 * COL} 0)`}>
+        <text x={PX + 74} y={YP + PH / 2 + 18}>R</text>
+        <line x1={PX + 70} y1={YP + PH - 40} x2={PX + 30 - 21.2} y2={YP + PH - 30 + 21.2} stroke="var(--rd-ink)" marker-end="url(#cnr-ink)"></line>
+        <text x={PX + 62} y={Y2 + 50}>depth</text>
+        <line x1={PX + 50} x2={PX + 50} y1={Y2 + 1} y2={YB - 1} stroke="var(--rd-ink)" marker-start="url(#cnr-ink)" marker-end="url(#cnr-ink)"></line>
+        <line x1={PX} x2={PX + 58} y1={Y2} y2={Y2} stroke="var(--rd-ink)" stroke-opacity="0.6"></line>
       </g>
-    ))}
-    <text x="180" y="24" text-anchor="middle" font-size="13" fill={ink}>pockets seen from above; circles: the cutter</text>
+      <g transform={`translate(${COL} 0)`}>
+        <text x={PX + 62} y={Y2 + 50}>cutter bends</text>
+      </g>
+    </g>
+    <g font-size="12" fill="var(--rd-muted)">
+      <text x="0" y={Y1 - 8}>from above</text>
+      <text x="0" y={Y2 - 36}>in section</text>
+    </g>
   </svg>
   <figcaption>
-    Use one common internal radius on the part, at least a third of the pocket depth and a little larger than a stock
-    cutter (R5.2 is better than R5: the cutter does not stop in the corner). A pocket deeper than about four cutter
-    diameters needs a long tool that chatters and cuts slowly.
+    Use one common internal radius on the part, at least a third of the pocket depth. Make it a little larger than the
+    radius of a stock cutter. In an R5.2 corner, an R5 cutter does not stop. A pocket deeper than about four cutter
+    diameters needs a long tool that chatters and cuts slowly. The bend is exaggerated.
   </figcaption>
 </figure>

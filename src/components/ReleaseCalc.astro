@@ -83,7 +83,7 @@ const ANS = [{ v: 'yes', t: 'Yes' }, { v: 'no', t: 'No' }, { v: 'unsure', t: 'Un
   .rl-qs > * { margin: 0 !important; }
   .rl-q { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: 0.3rem 0.8rem; align-items: center; font-size: var(--sl-text-sm); color: var(--rd-muted); }
   .rl-q > * { margin: 0 !important; }
-  .rl-q b { display: block; color: var(--rd-ink); font-size: var(--sl-text-xs); letter-spacing: 0.06em; text-transform: uppercase; }
+  .rl-q b { display: block; color: var(--rd-ink); font-size: var(--sl-text-xs); }
   .rl-q[hidden] { display: none; }
   @media (max-width: 40rem) { .rl-q { grid-template-columns: minmax(0, 1fr); } }
   .or-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--rd-line); border-radius: 6px; overflow: hidden; }
@@ -95,7 +95,7 @@ const ANS = [{ v: 'yes', t: 'Yes' }, { v: 'no', t: 'No' }, { v: 'unsure', t: 'Un
   .or-seg input:focus-visible + span { outline: 2px solid var(--rd-accent); outline-offset: -2px; }
   .rl-seg input[value='yes']:checked + span { background: color-mix(in srgb, var(--rd-ok) 18%, transparent); }
   .rl-seg input[value='unsure']:checked + span { background: color-mix(in srgb, var(--rd-warn) 18%, transparent); }
-  .rl-h { font: 600 0.7rem var(--sl-font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--rd-ink); margin: 0 0 0.4rem !important; }
+  .rl-h { font: 600 0.84rem var(--sl-font); color: var(--rd-ink); margin: 0 0 0.4rem !important; }
   /* the interchangeability gates, then the outcome */
   .rl-gates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
   .rl-gates > * { margin: 0 !important; }
@@ -133,7 +133,7 @@ const ANS = [{ v: 'yes', t: 'Yes' }, { v: 'no', t: 'No' }, { v: 'unsure', t: 'Un
   .rl-route > li::before { content: counter(s); position: absolute; left: 0.6rem; top: 0.45rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--rd-line); color: var(--rd-ink); font: 700 0.7rem/1.2rem var(--sl-font-mono); text-align: center; }
   .rl-route > li b { color: var(--rd-ink); }
   .rl-route > li.ind { border-left: 3px solid var(--rd-warn); }
-  .rl-route > li em { font-style: normal; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--rd-warn); margin-left: 0.4rem; }
+  .rl-route > li em { font-style: normal; font-size: 0.76rem; color: var(--rd-warn); margin-left: 0.4rem; }
   .rl-check { display: grid; gap: 0.3rem; padding: 0 !important; list-style: none; }
   .rl-check > li { margin: 0 !important; }
   .rl-check label { display: flex; gap: 0.5rem; align-items: flex-start; font-size: var(--sl-text-sm); color: var(--rd-ink); cursor: pointer; }

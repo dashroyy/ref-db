@@ -4,6 +4,7 @@
 // leads it, and an unbond at the aft end that the gas reaches at ignition. State: flaws() in src/lib/explainers.ts
 // (burnWithFlaws() of src/lib/grainflaws.ts).
 import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
 import { FLAWS, flaws, flawsModel, flawsVoids, attrs } from '../lib/explainers';
 
 const S = flaws([1, 1, 1, 1]);
@@ -15,7 +16,7 @@ const { cols, w, top, k } = FLAWS;
 const web = FLAWS.tube.b - FLAWS.tube.a0;
 const bottom = top + k * web;
 const vY = top + k * 30;
-const vx = [0.25, 0.5, 0.75];
+const vx = [0.25, 0.75];
 const titles = ['ten 5 mm voids, 30 mm deep', 'a crack at the bore, 5 mm deep', 'an unbond at the aft end, 50 mm'];
 const verdicts: [string, string][] = [
   ['accept', 'var(--rd-ok)'],
@@ -26,15 +27,15 @@ const pct = (a: number, b: number, dp: number) => (100 * (a / b - 1)).toFixed(dp
 const steps = [
   {
     ms: FLAWS.ms[0],
-    html: `<b>Voids: a bump that rides on the front.</b> When the flame reaches a closed void, the void burns outward, ahead of the front. The front then carries a bump as high as the void is wide. Its extra area stays πd²: ${v.n} voids of ${v.d} mm add ${v.dA.toFixed(0)} mm², ${(100 * v.share).toFixed(2)} % of the area, so the pressure rises by ${(100 * v.rise).toFixed(2)} %. The bumps reach the case ${v.d} mm of web early, so the insulation behind them sees the gas for ${m.voids.exposure[0].toFixed(2)} s.`,
+    html: `<b>Voids: a bump that rides on the front.</b> When the flame reaches a closed void, the void burns outward. The front then carries a bump as high as the void is wide. Its extra area stays πd²: ${v.n} voids add ${v.dA.toFixed(0)} mm², ${(100 * v.share).toFixed(2)}% of the area, so the pressure rises by ${(100 * v.rise).toFixed(2)}%. The insulation behind the bumps sees the gas ${m.voids.exposure[0].toFixed(2)} s early.`,
   },
   {
     ms: FLAWS.ms[1],
-    html: `<b>A crack at the bore: little area, a lot of strain.</b> Its two faces burn from ignition, so the crack opens into a trough that leads the front by its depth. They add ${2 * crack.c * crack.l} mm²: +${pct(m.crack.ign, m.crack.ign0, 2)} % on the pressure, which is small. But at the cold ignition the crack grows: MS = ${ms}. The crack is a reject for the structure, not for its area.`,
+    html: `<b>A crack at the bore: little area, a lot of strain.</b> Its two faces burn from ignition, so the crack opens into a round trough. The trough leads the front by the depth of the crack. The faces add ${2 * crack.c * crack.l} mm²: +${pct(m.crack.ign, m.crack.ign0, 2)}% on the pressure, which is small. But at the cold ignition the crack grows: MS = ${ms}. The crack is a reject for the structure, not for its area.`,
   },
   {
     ms: FLAWS.ms[2],
-    html: `<b>An unbond at the aft end: open to the port.</b> The gas gets behind the grain at ignition, so the slice over the unbond burns from both sides and is gone at half the web. The pressure at ignition goes from ${m.unbond.ign0.toFixed(2)} to ${m.unbond.ign.toFixed(2)} MPa (+${pct(m.unbond.ign, m.unbond.ign0, 0)} %), and the peak falls to ${m.unbond.peak.toFixed(2)} MPa. MEOP is safe. But the insulation behind the unbond sees the gas for ${m.unbond.exposure[0].toFixed(1)} s, the whole burn.`,
+    html: `<b>An unbond at the aft end: open to the port.</b> The gas gets behind the grain at ignition. The slice burns from both sides and is gone at half the web. The pressure at ignition goes from ${m.unbond.ign0.toFixed(2)} to ${m.unbond.ign.toFixed(2)} MPa (+${pct(m.unbond.ign, m.unbond.ign0, 0)}%), and the peak falls to ${m.unbond.peak.toFixed(2)} MPa. But the insulation behind the unbond sees the gas for ${m.unbond.exposure[0].toFixed(1)} s, the whole burn.`,
   },
   {
     ms: FLAWS.ms[3],
@@ -43,29 +44,32 @@ const steps = [
 ];
 ---
 
-<Explainer name="flaws" title="Animation · three radiograph findings, and which ones matter" steps={steps}>
-  <svg viewBox="0 0 860 334" role="img" aria-labelledby="fw-desc">
+<Explainer name="flaws" title="Animation · three radiograph findings and what they do" steps={steps}>
+  <svg viewBox="0 0 860 336" role="img" aria-labelledby="fw-desc">
     <desc id="fw-desc">
       Three pieces of the cross-section of a tube grain, each opened flat with the bore at the top and the insulation and
-      case at the bottom, and the burning front moving down. In the first, ten small voids each make a bump that rides on
-      the front and reaches the case a little early. In the second, a crack at the bore leads the front by its depth. In
+      case at the bottom, and the burning front moving down. In the first, small voids each make a round bump that rides
+      on the front and reaches the case a little early. In the second, a crack at the bore opens into a round trough that
+      leads the front by the depth of the crack. In
       the third, an unbond at the case is open to the gas at ignition, so the slice burns from both sides and the
       insulation behind it sees the gas for the whole burn. The voids are accepted; the crack and the unbond are rejected.
     </desc>
 
+    <DrawDefs id="fw" />
     <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
     <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
-    <text x={cols[0] - 6} y={top + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">bore</text>
-    <text x={cols[0] - 6} y={bottom + 7} font-size="11" text-anchor="end" fill="var(--rd-muted)">insulation</text>
-    <text x={cols[0] - 6} y={bottom + 20} font-size="11" text-anchor="end" fill="var(--rd-muted)">case</text>
+    <text x={cols[0] - 6} y={top + 4} font-size="12" text-anchor="end" fill="var(--rd-ink)">bore</text>
+    <text x={cols[0] - 6} y={bottom + 8} font-size="12" text-anchor="end" fill="var(--rd-ink)">insulation</text>
+    <text x={cols[0] - 6} y={bottom + 22} font-size="12" text-anchor="end" fill="var(--rd-ink)">case</text>
 
     {cols.map((x, i) => (
       <g>
-        <text x={x + w / 2} y={top - 14} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">{titles[i]}</text>
-        <rect x={x} y={top} width={w} height={bottom - top} fill="var(--rd-warn)" fill-opacity="0.55"></rect>
-        <rect x={x} y={bottom} width={w} height="9" fill="var(--rd-muted)" fill-opacity="0.6"></rect>
-        <rect x={x} y={bottom + 9} width={w} height="9" fill="var(--rd-steel)" fill-opacity="0.85"></rect>
+        <text x={x + w / 2} y={top - 10} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">{titles[i]}</text>
+        <rect x={x} y={top} width={w} height={bottom - top} fill="var(--rd-propellant)"></rect>
+        <rect x={x} y={bottom} width={w} height="12" fill="var(--rd-insul)"></rect>
+        <rect x={x} y={bottom + 12} width={w} height="12" fill="var(--rd-steel)"></rect>
+        <rect x={x} y={bottom + 12} width={w} height="12" fill="url(#fw-cut)"></rect>
       </g>
     ))}
 
@@ -75,13 +79,13 @@ const steps = [
     ))}
     <path data-k="vBurn" d={S.vBurn.d} fill="var(--rd-panel)"></path>
     <path data-k="vFront" d={S.vFront.d} fill="none" stroke="var(--rd-hot)" stroke-width="2"></path>
-    <rect data-k="vIns" x={cols[0]} y={bottom} width={w} height="9" fill="var(--rd-hot)" fill-opacity="0.8" {...attrs(S.vIns)}></rect>
+    <path data-k="vIns" fill="var(--rd-hot)" {...attrs(S.vIns)}></path>
 
     <!-- the crack -->
-    <line x1={cols[1] + w / 2} y1={top} x2={cols[1] + w / 2} y2={top + 5 * k} stroke="var(--rd-ink)" stroke-width="1.6"></line>
+    <line x1={cols[1] + w / 2} y1={top} x2={cols[1] + w / 2} y2={top + 5 * k} stroke="var(--rd-ink)" stroke-width="2"></line>
     <path data-k="cBurn" d={S.cBurn.d} fill="var(--rd-panel)" {...attrs(S.cBurn)}></path>
     <path data-k="cFront" d={S.cFront.d} fill="none" stroke="var(--rd-hot)" stroke-width="2" {...attrs(S.cFront)}></path>
-    <rect data-k="cIns" x={cols[1]} y={bottom} width={w} height="9" fill="var(--rd-hot)" fill-opacity="0.8" {...attrs(S.cIns)}></rect>
+    <rect data-k="cIns" x={cols[1]} y={bottom} width={w} height="12" fill="var(--rd-hot)" {...attrs(S.cIns)}></rect>
 
     <!-- the unbond -->
     <line x1={cols[2]} y1={bottom - 1} x2={cols[2] + w} y2={bottom - 1} stroke="var(--rd-ink)" stroke-width="2" stroke-dasharray="4 3"></line>
@@ -89,19 +93,21 @@ const steps = [
     <rect data-k="uLow" x={cols[2]} width={w} fill="var(--rd-panel)" {...attrs(S.uLow)}></rect>
     <line data-k="uLowFront" x1={cols[2]} x2={cols[2] + w} stroke="var(--rd-hot)" stroke-width="2" {...attrs(S.uLowFront)}></line>
     <path data-k="uFront" d={S.uFront.d} fill="none" stroke="var(--rd-hot)" stroke-width="2" {...attrs(S.uFront)}></path>
-    <rect data-k="uIns" x={cols[2]} y={bottom} width={w} height="9" fill="var(--rd-hot)" fill-opacity="0.8" {...attrs(S.uIns)}></rect>
-    <text data-k="slice" x={cols[2] + w / 2} y={(top + bottom) / 2} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" class="halo" {...attrs(S.slice)}>the slice has gone</text>
+    <rect data-k="uIns" x={cols[2]} y={bottom} width={w} height="12" fill="var(--rd-hot)" {...attrs(S.uIns)}></rect>
+    <text data-k="slice" x={cols[2] + w / 2} y={(top + bottom) / 2} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)" class="halo" {...attrs(S.slice)}>the slice has gone</text>
+
+    {cols.map((x) => <rect x={x} y={top} width={w} height={bottom - top + 24} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.4" stroke-width="0.8"></rect>)}
 
     <g data-k="verdicts" {...attrs(S.verdicts)}>
       {cols.map((x, i) => (
-        <text x={x + w / 2} y={bottom + 40} font-size="12.5" text-anchor="middle" fill={verdicts[i][1]} font-weight="600">{verdicts[i][0]}</text>
+        <text x={x + w / 2} y={bottom + 43} font-size="13" text-anchor="middle" fill={verdicts[i][1]} font-weight="600">{verdicts[i][0]}</text>
       ))}
     </g>
   </svg>
   <Fragment slot="caption">
     The worked example of this page: the 300 mm tube grain (bore 100 mm, OD 300 mm, 1000 mm long) and its three
     findings, which are illustrative. Each column is a piece of the cross-section opened flat, to scale through the web,
-    with three of the ten voids drawn. The pressures and the exposures come from the model of the calculator; the limits
-    (a 2 % pressure rise, 1 s of exposure) are for this example only.
+    with two of the ten voids drawn. The pressures and the exposures come from the model of the calculator; the limits
+    (a 2% pressure rise, 1 s of exposure) are for this example only.
   </Fragment>
 </Explainer>

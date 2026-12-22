@@ -78,9 +78,7 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).filter((
   <script type="application/json" data-data set:html={JSON.stringify({ VESSELS })}></script>
 </div>
 
-<style is:global>
-  .prcalc .pv-sub { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); margin: 1rem 0 0.4rem !important; }
-  .pr-bars { width: 100%; height: auto; margin-top: 0.8rem !important; font-family: var(--sl-font-mono); }
+<style is:global>  .pr-bars { width: 100%; height: auto; margin-top: 0.8rem !important; font-family: var(--sl-font-mono); }
   .prcalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
   .prcalc .pv-notes li.bad { color: var(--rd-accent); }
   .prcalc .pv-notes li.warn { color: var(--rd-warn); }
@@ -141,17 +139,26 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).filter((
       const rows = MEDIA.map((m) => ({ name: m.name, e: storedEnergy(p, V, C, m).total, sel: m.key === med.key }));
       if (med.kind === 'liquid' && air > 0) rows.push({ name: `${med.name} + ${f(air * 100, 1)}% air`, e: e.total, sel: true });
       const lo = Math.floor(Math.log10(Math.min(...rows.map((x) => x.e)))), hi = Math.ceil(Math.log10(Math.max(...rows.map((x) => x.e))));
-      const X = (en: number) => 170 + ((Math.log10(en) - lo) / Math.max(1, hi - lo)) * 290;
+      const W = Math.round(Math.min(900, Math.max(280, svg.clientWidth || 480))), narrow = W < 600, x0 = narrow ? 4 : 190, xR = W - (narrow ? 96 : 150), rowH = narrow ? 44 : 32;
+      const X = (en: number) => x0 + ((Math.log10(en) - lo) / Math.max(1, hi - lo)) * (xR - x0), yB = 22 + rowH * rows.length;
+      const text = (x: number, y: number, t: string, a: Record<string, string | number> = {}) => svg.append(el('text', { x, y, 'font-size': 12, fill: 'var(--rd-ink)', ...a }, t));
+      text(narrow ? 4 : x0, 12, narrow ? 'stored energy, medium plus wall (log)' : 'stored energy of the medium plus the wall, log scale', { fill: 'var(--rd-muted)' });
       for (let k = lo, _k = 0; k <= hi && _k < 2000; k++, _k++) {
-        svg.append(el('line', { x1: X(10 ** k), x2: X(10 ** k), y1: 4, y2: 30 * rows.length + 4, stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(10 ** k), y: 30 * rows.length + 18, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, k >= 6 ? `${10 ** (k - 6)} MJ` : k >= 3 ? `${10 ** (k - 3)} kJ` : `${10 ** k} J`));
+        svg.append(el('line', { x1: X(10 ** k), x2: X(10 ** k), y1: 20, y2: yB, stroke: 'var(--rd-line)' }));
+        if (!narrow || (hi - k) % 2 === 0) text(X(10 ** k), yB + 16, k >= 6 ? `${10 ** (k - 6)} MJ` : k >= 3 ? `${10 ** (k - 3)} kJ` : `${10 ** k} J`, { 'text-anchor': narrow && k === lo ? 'start' : 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' });
       }
+      // each gas against the liquid: the selected one, or water when a gas is selected
+      const base = med.kind === 'liquid' ? { n: med.name, e: storedEnergy(p, V, C, med).total } : { n: MEDIA[0].name, e: storedEnergy(p, V, C, MEDIA[0]).total };
       rows.forEach((row, k) => {
-        const y = 8 + k * 30;
-        svg.append(el('text', { x: 164, y: y + 15, 'text-anchor': 'end', 'font-size': 11, fill: row.sel ? 'var(--rd-ink)' : 'var(--rd-muted)' }, row.name));
-        svg.append(el('rect', { x: 170, y, width: Math.max(2, X(row.e) - 170), height: 20, rx: 3, fill: MEDIA.find((m) => m.name === row.name)?.kind === 'gas' ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': row.sel ? 0.9 : 0.4 }));
+        const y = 26 + k * rowH, gas = MEDIA.find((m) => m.name === row.name)?.kind === 'gas', yb = narrow ? y + 16 : y, w = Math.max(2, X(row.e) - x0);
+        text(narrow ? x0 : x0 - 10, y + (narrow ? 10 : 14), row.name, { 'text-anchor': narrow ? 'start' : 'end', 'font-weight': row.sel ? 700 : 400 });
+        svg.append(el('rect', { x: x0, y: yb, width: w, height: 20, rx: 2, fill: gas ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': 0.75, ...(row.sel ? { stroke: 'var(--rd-ink)', 'stroke-width': 1.6 } : {}) }));
+        const value = J(row.e).replace(/<[^>]+>/g, '');
+        text(x0 + w + 8, yb + 14, value, { 'font-weight': 600, 'paint-order': 'stroke', stroke: 'var(--rd-panel)', 'stroke-width': 4 });
+        if (gas) text(x0 + w + 8 + value.length * 7.6 + 6, yb + 14, `× ${f(row.e / base.e, 0)}`, { fill: 'var(--rd-accent)', 'font-weight': 600, 'paint-order': 'stroke', stroke: 'var(--rd-panel)', 'stroke-width': 4 });
       });
-      svg.setAttribute('viewBox', `0 0 480 ${30 * rows.length + 26}`);
+      svg.setAttribute('viewBox', `0 0 ${W} ${yB + 42}`);
+      text(W - 2, yB + 37, `× = energy against ${base.n.toLowerCase()}`, { 'text-anchor': 'end', fill: 'var(--rd-muted)' });
 
       const notes: [string, string][] = [];
       // Predicted membrane strains for the strain gauges (isotropic wall). A wound composite case strains differently.
@@ -213,5 +220,10 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).filter((
       values: { d: '300', L: '1000', t: '1.377', mat: DEFAULTS.caseSteel, p: '11', med: 'water', air: '0', dp: '-0.15', dT: '-1.0', vt: '', vp: '', lim: '10', tol: '0.05' },
     });
     run();
+    if ('ResizeObserver' in window) { // a new width needs a new drawing
+      const bars = root.querySelector('[data-bars]')!;
+      let w = bars.clientWidth;
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(bars);
+    }
   });
 </script>

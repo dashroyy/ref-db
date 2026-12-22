@@ -95,8 +95,8 @@ A redundant barrier is only worth something if it is independent and if it can b
 
 <SealTest />
 
-- **Test each barrier on its own.** Two seals in series with no way of testing the inner one is one seal plus a
-  placebo. Put a port between them ([Sealing strategy](../../seals/sealing-strategy/#leak-check-ports)).
+- **Test each barrier on its own.** If you cannot test the inner seal, you do not know whether the joint has two seals
+  or one. Put a port between them ([Sealing strategy](../../seals/sealing-strategy/#leak-check-ports)).
 - **Look for single points hidden by an assumed redundancy:** one bolt pattern, one igniter path, one insulation
   layer under both seals.
 
@@ -138,9 +138,10 @@ this example only**. Push **Load worked example** in the calculator to load them
 5. **The seal pair.** Each seal: a random failure of $1 \times 10^{-4}$, an assembly defect of 1 in 100, a leak test
    that finds 99% of defects, and $\beta = 0.05$. One tested seal fails at $2 \times 10^{-4}$. With a port between the
    seals, the pair fails at **$1.0 \times 10^{-5}$**: 20 times better, and common cause is almost all of it. Without a
-   port, the pair fails at **$6.0 \times 10^{-4}$**: **three times worse** than one tested seal, because a cut O-ring in
-   either seal is never found. Only the pair with a port meets $1 \times 10^{-4}$. The calculator also solves for the
-   test: to meet $1 \times 10^{-4}$, the leak test of each seal must find at least **81.7%** of assembly defects. The
+   port, the average is almost the same, $1.3 \times 10^{-5}$, because the joint test still finds a cut in **both** rings.
+   But it never finds a cut in one: **198 joints in 10 000** fly with a hidden cut, against 2 with the port. Each of
+   them has only one good seal, and it fails at $1 \times 10^{-4}$, ten times the tested pair. The calculator also
+   solves for the test at the port: to meet $1 \times 10^{-4}$, the leak test of each seal must find at least **81.7%** of assembly defects. The
    99% test meets this. Write that number into the test-port procedure.
 
 The class of the case set its inspection and proof test, and the FMEA and the seal-pair numbers set one feature on the

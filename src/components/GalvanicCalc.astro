@@ -107,7 +107,7 @@ const opts = (sel: string, blank = false) => [
       svg.append(e);
       return e;
     };
-    const size = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+    const size = () => Math.round(Math.min(560, Math.max(300, svg.clientWidth || 420)));
     const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', fs = 12) => el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c, stroke: 'var(--rd-panel)', 'stroke-width': 3, 'paint-order': 'stroke' }, s);
     const limitOf = (env: string, lim: string) => {
       const own = num(lim), e = ENVIRONMENTS.find((x) => x.key === field(env).value)!;
@@ -119,25 +119,32 @@ const opts = (sel: string, blank = false) => [
     // the anodic index ladder, with the selected metals marked and a band of ± the limit around the cathode
     function ladder(marks: string[], limit: number, cathode?: number) {
       svg.replaceChildren();
-      const W = size(), H = 250, L = 40, R = 12, T = 24, B = 34;
+      // the marks from the most anodic to the most noble, one name for each; metals with the same index share a line
+      const rows = marks.map((k) => ({ k, m: metal(k) })).filter((r) => r.m).sort((a, b) => b.m!.index - a.m!.index);
+      const W = size(), L = 26, R = 14, T = 44, B = 40, y0 = T + 42 + rows.length * 21, H = y0 + B;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const X = (v: number) => L + (v / 1.9) * (W - L - R), y0 = H - B;
+      const X = (v: number) => L + (v / 1.9) * (W - L - R);
       for (const v of [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75]) {
         el('line', { x1: X(v), x2: X(v), y1: T, y2: y0, stroke: 'var(--rd-line)' });
-        el('text', { x: X(v), y: y0 + 14, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, f(v, 2));
+        el('text', { x: X(v), y: y0 + 17, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, f(v, 2));
       }
-      if (cathode !== undefined) el('rect', { x: X(cathode), y: T, width: Math.max(1, X(Math.min(1.9, cathode + limit)) - X(cathode)), height: y0 - T, fill: 'var(--rd-ok)', 'fill-opacity': 0.14 });
+      if (cathode !== undefined) el('rect', { x: X(cathode), y: T, width: Math.max(1, X(Math.min(1.9, cathode + limit)) - X(cathode)), height: y0 - T, fill: 'var(--rd-ok)', 'fill-opacity': 0.16 });
       METALS.forEach((m, i) => el('circle', { cx: X(m.index), cy: T + 8 + (i % 4) * 6, r: 2.5, fill: 'var(--rd-muted)' }));
-      const seen = new Map<number, number>();
-      marks.forEach((k, i) => {
-        const m = metal(k); if (!m) return;
-        const lvl = seen.get(m.index) ?? 0; seen.set(m.index, lvl + 1);
-        const x = X(m.index), y = T + 52 + i * 34 + lvl * 4;
-        el('line', { x1: x, x2: x, y1: T, y2: y0, stroke: 'var(--rd-blue)', 'stroke-width': 2 });
-        txt(x > W * 0.6 ? x - 6 : x + 6, y, short(k), 'var(--rd-ink)', x > W * 0.6 ? 'end' : 'start');
+      // each line stops at the baseline of its own name, so it does not cut the names of the more noble metals below
+      const at = (i: number) => T + 48 + i * 21;
+      rows.forEach(({ m }, i) => {
+        const x = X(m!.index);
+        el('line', { x1: x, x2: x, y1: T, y2: at(i) + 3, stroke: 'var(--rd-blue)', 'stroke-width': 2 });
+        el('line', { x1: x, x2: x, y1: y0 - 5, y2: y0 + 5, stroke: 'var(--rd-blue)', 'stroke-width': 2 });
       });
-      el('text', { x: L, y: 14, 'font-size': 11, fill: 'var(--rd-ok)' }, `green: up to ${f(limit, 2)} V from the most noble`);
-      el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'anodic index (V): noble ← → anodic');
+      rows.forEach(({ k, m }, i) => {
+        const x = X(m!.index), s = `${short(k)}, ${f(m!.index, 2)} V`, left = x + 8 + s.length * 7 > W - 2;
+        txt(left ? x - 8 : x + 8, at(i), s, 'var(--rd-ink)', left ? 'end' : 'start');
+      });
+      el('line', { x1: L, x2: W - R, y1: y0, y2: y0, stroke: 'var(--rd-muted)' });
+      el('text', { x: 4, y: 14, 'font-size': 12, fill: 'var(--rd-ok)' }, `green: up to ${f(limit, 2)} V from the most noble`);
+      el('text', { x: 4, y: 32, 'font-size': 12, fill: 'var(--rd-muted)' }, 'each dot: one metal or finish');
+      el('text', { x: (L + W - R) / 2, y: H - 5, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'anodic index (V): noble ← → anodic');
     }
 
     function runPair(rows: Row[], notes: [string, string][]) {
@@ -191,16 +198,18 @@ const opts = (sel: string, blank = false) => [
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const lo = -2, hi = 3, X = (v: number) => L + ((Math.log10(v) - lo) / (hi - lo)) * (W - L - R);
         const per = r.rate / Math.max(r.ratio, 1e-12), dmax = Math.max(r.depth * 2, t || 0, 1e-6) * 1.1;
-        const Y = (d: number) => H - B - (Math.min(d, dmax) / dmax) * (H - B - T);
-        for (const v of [0.01, 0.1, 1, 10, 100, 1000]) { el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(v), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, String(v)); }
-        const pts = Array.from({ length: 101 }, (_, i) => 10 ** (lo + ((hi - lo) * i) / 100)).map((q) => `${X(q).toFixed(1)},${Y(per * q * years).toFixed(1)}`);
-        el('polyline', { points: pts.join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.2 });
+        const Y = (d: number) => H - B - (d / dmax) * (H - B - T);
+        for (const v of [0.01, 0.1, 1, 10, 100, 1000]) { el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(v), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, String(v)); }
+        const pts = Array.from({ length: 101 }, (_, i) => 10 ** (lo + ((hi - lo) * i) / 100));
+        // the curve leaves the plot at the top: it ends there, at the ratio that gives the highest attack on the axis
+        const qTop = dmax / Math.max(per * years, 1e-300), path = [...pts.filter((q) => q < qTop), ...(qTop > 0.01 && qTop < 1000 ? [qTop] : [])].map((q) => `${X(q).toFixed(1)},${Y(per * q * years).toFixed(1)}`);
+        el('polyline', { points: path.join(' '), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.2 });
         if (t > 0) { el('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t), stroke: 'var(--rd-accent)', 'stroke-dasharray': '5 3' }); txt(L + 4, Y(t) - 5, `${g3(t)} mm to protect`, 'var(--rd-accent)'); }
         el('circle', { cx: X(Math.max(0.01, Math.min(1000, r.ratio))), cy: Y(r.depth), r: 5, fill: 'var(--rd-accent)', stroke: 'var(--rd-panel)', 'stroke-width': 1.5 });
-        el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'attack (mm)');
-        el('text', { x: L - 4, y: T + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--rd-muted)' }, g3(dmax));
-        el('text', { x: L - 4, y: H - B, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--rd-muted)' }, '0');
-        el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'area ratio, cathode ÷ anode (log)');
+        el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'attack (mm)');
+        el('text', { x: L - 4, y: T + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, g3(dmax));
+        el('text', { x: L - 4, y: H - B, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, '0');
+        el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'area ratio, cathode ÷ anode (log)');
       };
     }
 

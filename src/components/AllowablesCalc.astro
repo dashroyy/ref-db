@@ -62,15 +62,15 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
       <div class="al-table" data-table></div>
       <figure class="al-fig">
         <svg viewBox="0 0 480 220" data-dist role="img" aria-label="Test results with the fitted normal distribution and basis values"></svg>
-        <figcaption>Each dot is a test. The curve is the normal distribution fitted to them. A- and B-basis sit well below the lowest result: they bound the population, not this sample.</figcaption>
+        <figcaption>Each dot is a test. The curve is the normal distribution fitted to them. The A- and B-basis values bound the population, so they can be below every result of this sample.</figcaption>
       </figure>
       <figure class="al-fig">
         <svg viewBox="0 0 480 220" data-k role="img" aria-label="Tolerance factor k against number of tests"></svg>
-        <figcaption>The factor k against the number of tests. Few tests mean a big k: uncertainty about the population is paid for in allowable.</figcaption>
+        <figcaption>The factor k against the number of tests. Few tests mean a big k: uncertainty about the population is paid for in allowable. The dashed lines are the values with unlimited tests.</figcaption>
       </figure>
       <figure class="al-fig">
         <svg viewBox="0 0 480 220" data-chain role="img" aria-label="From basis value to design allowable"></svg>
-        <figcaption>From the basis value to the design allowable, one knockdown at a time, against the applied stress (and the applied stress times your factor, once entered).</figcaption>
+        <figcaption>From the basis value to the design allowable, one knockdown at a time. A dashed outline is the strength that a knockdown takes away. The vertical lines are the applied stress and, once entered, the applied stress times your factor.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -83,7 +83,6 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
 </div>
 
 <style is:global>
-  .alcalc .pv-sub { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); margin: 1rem 0 0.4rem !important; }
   .alcalc textarea { width: 100%; display: block; margin-top: 0.2rem; font-family: var(--sl-font-mono); background: var(--rd-panel2); color: var(--rd-ink); border: 1px solid var(--rd-line); border-radius: 4px; padding: 0.4rem; }
   .alcalc .al-table { margin-top: 0.75rem !important; overflow-x: auto; }
   .alcalc .al-table table { width: 100%; font-size: var(--sl-text-xs); font-family: var(--sl-font-mono); border-collapse: collapse; display: table; }
@@ -204,85 +203,130 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
       if (positive) chain(chosen.v, path, kn, sOk ? sapp : 0, fs); else root.querySelector('[data-chain]')!.replaceChildren();
     }
 
+    // charts are drawn at the real width of their box, so that the text keeps its size
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(300, svg.clientWidth || 480)));
+
     function dist(xs: number[], b: ReturnType<typeof basisValues>, smin: number | null) {
       const svg = root.querySelector<SVGSVGElement>('[data-dist]')!;
       svg.replaceChildren();
-      const W = 480, H = 220, L = 20, R = 20, T = 14, B = 34;
+      const W = width(svg), H = W < 560 ? 250 : 290, L = 20, R = 20, T = 40, B = 40;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const lo = Math.min(b.A, smin ?? Infinity, b.mean - 4.2 * b.sd), hi = b.mean + 3.5 * b.sd;
       const X = (v: number) => L + ((v - lo) / (hi - lo)) * (W - L - R);
       const pdf = (v: number) => Math.exp(-0.5 * ((v - b.mean) / b.sd) ** 2);
-      const yBase = H - B - 30, Y = (d: number) => yBase - d * (yBase - T - 20);
+      const yBase = H - B - 36, Y = (d: number) => yBase - d * (yBase - T - 6), yAxis = H - B;
       const pts = Array.from({ length: 161 }, (_, k) => lo + (k / 160) * (hi - lo));
       svg.append(el('path', { d: `M${X(lo)},${yBase} ` + pts.map((v) => `L${X(v).toFixed(1)},${Y(pdf(v)).toFixed(1)}`).join('') + ` L${X(hi)},${yBase} Z`, fill: 'var(--rd-blue)', 'fill-opacity': 0.12, stroke: 'var(--rd-blue)', 'stroke-width': 1.5 }));
-      svg.append(el('line', { x1: L, x2: W - R, y1: yBase, y2: yBase, stroke: 'var(--rd-line)' }));
       const sorted = [...xs].sort((a, c) => a - c);
-      sorted.forEach((v, i) => svg.append(el('circle', { cx: X(v), cy: yBase + 12 + (i % 3) * 7, r: 3.5, fill: 'var(--rd-ink)', 'fill-opacity': 0.75 })));
+      sorted.forEach((v, i) => svg.append(el('circle', { cx: X(v), cy: yBase + 10 + (i % 3) * 8, r: 3.5, fill: 'var(--rd-ink)', 'fill-opacity': 0.75 })));
+      // the axis: a round step that gives at least four ticks
+      svg.append(el('line', { x1: L, x2: W - R, y1: yAxis, y2: yAxis, stroke: 'var(--rd-muted)' }));
+      const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((s) => (hi - lo) / s <= Math.min(10, W / 55)) ?? 1000;
+      for (let v = Math.ceil(lo / step) * step, _k = 0; v <= hi && _k < 50; v += step, _k++) {
+        svg.append(el('line', { x1: X(v), x2: X(v), y1: yAxis, y2: yAxis + 5, stroke: 'var(--rd-muted)' }));
+        svg.append(el('text', { x: X(v), y: yAxis + 18, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(+v.toFixed(1))));
+      }
+      svg.append(el('text', { x: W / 2, y: H - 5, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'strength, MPa'));
       const marks: [number, string, string][] = [[b.mean, 'mean', 'var(--rd-muted)'], [b.B, 'B', 'var(--rd-blue)'], [b.A, 'A', 'var(--rd-accent)']];
       if (smin !== null) marks.push([smin, 'S', 'var(--rd-warn)']);
-      marks.forEach(([v, lab, col], k) => {
-        svg.append(el('line', { x1: X(v), x2: X(v), y1: T + 10, y2: yBase + 30, stroke: col, 'stroke-width': lab === 'mean' ? 1.2 : 2, 'stroke-dasharray': lab === 'mean' ? '4 3' : '' }));
-        svg.append(el('text', { x: X(v), y: T + 6 + (k % 2) * 0, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: col }, lab));
+      const ends = [-Infinity, -Infinity]; // the right end of the last label in each of two rows
+      marks.sort((p, q) => p[0] - q[0]).forEach(([v, lab, col]) => {
+        const t = `${lab} ${f(v, 0)}`, hw = t.length * 3.9, x = Math.min(W - hw - 2, Math.max(hw + 2, X(v)));
+        const row = x - hw > ends[0] + 6 ? 0 : 1;
+        ends[row] = x + hw;
+        svg.append(el('line', { x1: X(v), x2: X(v), y1: T - 6 - row * 16, y2: yAxis, stroke: col, 'stroke-width': lab === 'mean' ? 1.2 : 2, 'stroke-dasharray': lab === 'mean' ? '4 3' : '' }));
+        svg.append(el('text', { x, y: T - 12 - row * 16, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill: col, class: 'halo' }, t));
       });
-      const tk = [Math.ceil(lo / 10) * 10, Math.round(b.mean / 10) * 10, Math.floor(hi / 10) * 10];
-      tk.forEach((v, k) => svg.append(el('text', { x: X(v), y: H - 6, 'text-anchor': k === 0 ? 'start' : k === 2 ? 'end' : 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, k === 1 ? `${v} MPa` : String(v))));
     }
 
     function kChart(n: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-k]')!;
       svg.replaceChildren();
-      const W = 480, H = 220, L = 44, R = 14, T = 12, B = 34, n1 = 3, n2 = 100, kMax = 8;
+      const W = width(svg), H = W < 560 ? 260 : 300, L = 50, R = 16, T = 14, B = 42, n1 = 3, n2 = 100, kMax = 12;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const X = (v: number) => L + (Math.log10(v / n1) / Math.log10(n2 / n1)) * (W - L - R);
-      const Y = (k: number) => H - B - (Math.min(k, kMax) / kMax) * (H - T - B);
-      for (let k = 0, _k = 0; (k <= kMax) && _k < 2000; k += 2, _k++) {
+      const Y = (k: number) => H - B - (k / kMax) * (H - T - B);
+      for (let k = 0; k <= kMax; k += 3) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(k), y2: Y(k), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(k) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(k)));
+        svg.append(el('text', { x: L - 7, y: Y(k) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(k)));
       }
       for (const v of [3, 5, 10, 20, 30, 50, 100]) {
         svg.append(el('line', { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(v), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(v)));
+        svg.append(el('text', { x: X(v), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(v)));
       }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'number of tests n'));
-      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'k'));
-      const ns = [3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 70, 100];
-      for (const [p, col, lab, zp] of [[0.99, 'var(--rd-accent)', 'A-basis', 2.326], [0.9, 'var(--rd-blue)', 'B-basis', 1.282]] as const) {
-        svg.append(el('path', { d: ns.map((v, i) => `${i ? 'L' : 'M'}${X(v).toFixed(1)},${Y(kOf(v, p)).toFixed(1)}`).join(''), fill: 'none', stroke: col, 'stroke-width': 2.4 }));
-        svg.append(el('line', { x1: L, x2: W - R, y1: Y(zp), y2: Y(zp), stroke: col, 'stroke-dasharray': '3 4', 'stroke-opacity': 0.6 }));
-        svg.append(el('text', { x: X(6) + 6, y: p === 0.99 ? Y(kOf(6, p)) - 8 : Y(kOf(6, p)) + 16, 'font-size': 10.5, 'font-weight': 700, fill: col }, lab));
-        svg.append(el('text', { x: W - R - 4, y: Y(zp) + (p === 0.99 ? -5 : 13), 'text-anchor': 'end', 'font-size': 9.5, fill: col }, `${zp} with unlimited tests`));
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'number of tests n'));
+      svg.append(el('text', { x: 14, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 14 ${(T + H - B) / 2})` }, 'tolerance factor k'));
+      // exact values at a few n (each one is a numerical integral), joined by a smooth curve through the points
+      const ns = [3, 3.5, 4, 5, 6, 8, 10, 14, 20, 30, 50, 100];
+      const smooth = (p: [number, number][]) => p.map(([x, y], i) => {
+        if (!i) return `M${x.toFixed(1)},${y.toFixed(1)}`;
+        // the slope of the parabola through three neighbouring points
+        const slope = (k: number) => {
+          const m = Math.min(p.length - 2, Math.max(1, k)), [a, b, c] = [p[m - 1], p[m], p[m + 1]];
+          const s1 = (b[1] - a[1]) / (b[0] - a[0]), s2 = (c[1] - b[1]) / (c[0] - b[0]), q = (s2 - s1) / (c[0] - a[0]);
+          return s1 + q * (2 * p[k][0] - a[0] - b[0]);
+        };
+        const [x0, y0] = p[i - 1], d = (x - x0) / 3;
+        return `C${(x0 + d).toFixed(1)},${(y0 + d * slope(i - 1)).toFixed(1)} ${(x - d).toFixed(1)},${(y - d * slope(i)).toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      for (const [p, col, lab, zp] of [[0.99, 'var(--rd-accent)', 'A', 2.326], [0.9, 'var(--rd-blue)', 'B', 1.282]] as const) {
+        svg.append(el('line', { x1: L, x2: W - R, y1: Y(zp), y2: Y(zp), stroke: col, 'stroke-dasharray': '3 4', 'stroke-opacity': 0.7 }));
+        svg.append(el('path', { d: smooth(ns.map((v) => [X(v), Y(kOf(v, p))])), fill: 'none', stroke: col, 'stroke-width': 2.4 }));
+        svg.append(el('text', { x: X(7) + 4, y: Y(kOf(6, p)) - 5, 'font-size': 12.5, 'font-weight': 700, fill: col, class: 'halo' }, `${lab}-basis`));
+        svg.append(el('text', { x: L + 6, y: Y(zp) + 14, 'font-size': 11.5, fill: col, class: 'halo' }, `${lab} limit ${zp}`));
       }
       if (n >= n1 && n <= n2) {
+        const right = X(n) < W - R - 90;
         svg.append(el('line', { x1: X(n), x2: X(n), y1: T, y2: H - B, stroke: 'var(--rd-ink)', 'stroke-dasharray': '3 3' }));
-        svg.append(el('text', { x: X(n) + 4, y: T + 12, 'font-size': 10, fill: 'var(--rd-ink)' }, `your n = ${n}`));
+        for (const p of [0.99, 0.9]) svg.append(el('circle', { cx: X(n), cy: Y(kOf(n, p)), r: 4, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2 }));
+        svg.append(el('text', { x: X(n) + (right ? 7 : -7), y: T + 16, 'text-anchor': right ? 'start' : 'end', 'font-size': 12, fill: 'var(--rd-ink)', class: 'halo' }, `your n = ${n}`));
       }
     }
 
     function chain(v0: number, path: string, kn: [string, number][], sapp: number, fs: number | null) {
       const svg = root.querySelector<SVGSVGElement>('[data-chain]')!;
       svg.replaceChildren();
-      const steps: [string, number][] = [[`${path}-basis`, v0]];
-      let v = v0;
-      for (const [lab, k] of kn) { v *= Number.isFinite(k) ? k : NaN; steps.push([`× ${lab} ${Number.isFinite(k) ? f(k, 2) : '?'}`, v]); }
-      const W = 480, L = 132, R = 56, rowH = 26, T = 8;
-      const max = Math.max(v0, sapp * (fs ?? 1)) * 1.05;
+      const W = width(svg), L = 152, R = W < 520 ? 46 : 84, rowH = 28, T = 8;
+      const max = Math.max(v0, sapp * (fs ?? 1));
       const X = (val: number) => L + (val / max) * (W - L - R);
-      steps.forEach(([lab, val], i) => {
+      const labels: SVGElement[] = []; // drawn last, over the two stress lines
+      const row = (i: number, lab: string, val: number, prev: number, color: string, o: { opacity?: number; bold?: boolean; quiet?: boolean } = {}) => {
         const y = T + i * rowH;
-        svg.append(el('text', { x: L - 8, y: y + 15, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--rd-ink)' }, lab));
+        labels.push(el('text', { x: L - 10, y: y + 16, 'text-anchor': 'end', 'font-size': 12, 'font-weight': o.bold ? 700 : 400, fill: o.quiet ? 'var(--rd-muted)' : 'var(--rd-ink)' }, lab));
         if (!Number.isFinite(val)) return;
-        svg.append(el('rect', { x: L, y: y + 3, width: Math.max(1, X(val) - L), height: 16, rx: 2, fill: i === steps.length - 1 ? 'var(--rd-accent)' : i === 0 ? 'var(--rd-muted)' : 'var(--rd-blue)', 'fill-opacity': i === 0 ? 0.55 : 0.75 }));
-        svg.append(el('text', { x: X(val) + 5, y: y + 15, 'font-size': 10, fill: 'var(--rd-muted)' }, f(val, 0)));
+        svg.append(el('rect', { x: L, y: y + 3, width: Math.max(1, X(val) - L), height: 18, rx: 2, fill: color, 'fill-opacity': o.opacity ?? 0.75 }));
+        // the part that this knockdown takes away
+        if (prev > val * 1.0005) svg.append(el('rect', { x: X(val), y: y + 3.5, width: X(prev) - X(val), height: 17, fill: 'none', stroke: 'var(--rd-muted)', 'stroke-dasharray': '3 3' }));
+        labels.push(el('text', { x: X(Math.max(prev, val)) + 7, y: y + 16, 'font-size': 12, 'font-weight': o.bold ? 700 : 400, fill: o.quiet ? 'var(--rd-muted)' : 'var(--rd-ink)', class: 'halo' }, f(val, 0)));
+      };
+      row(0, `${path}-basis`, v0, v0, 'var(--rd-steel)', { opacity: 0.6 });
+      let v = v0;
+      kn.forEach(([lab, k], i) => {
+        const prev = v;
+        v *= Number.isFinite(k) ? k : NaN;
+        row(i + 1, `× ${lab} ${Number.isFinite(k) ? f(k, 2) : '?'}`, v, prev, 'var(--rd-blue)', k === 1 ? { opacity: 0.35, quiet: true } : {});
       });
-      const yEnd = T + steps.length * rowH;
+      const need = sapp * (fs ?? 1);
+      row(kn.length + 1, 'design allowable', v, v, !(sapp > 0) ? 'var(--rd-steel)' : v >= need ? 'var(--rd-ok)' : 'var(--rd-accent)', { opacity: 0.85, bold: true });
+      const yEnd = T + (kn.length + 2) * rowH;
       if (sapp > 0) {
         svg.append(el('line', { x1: X(sapp), x2: X(sapp), y1: T, y2: yEnd, stroke: 'var(--rd-ink)', 'stroke-dasharray': '4 3' }));
-        svg.append(el('text', { x: X(sapp), y: yEnd + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-ink)' }, 'applied'));
+        const tight = fs !== null && Math.abs(X(need) - X(sapp)) < 62;
+        labels.push(el('text', { x: X(sapp) + (tight ? 6 : 0), y: yEnd + 14, 'text-anchor': tight ? 'end' : 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, `applied ${f(sapp, 0)} MPa`));
         if (fs !== null) {
-          svg.append(el('line', { x1: X(sapp * fs), x2: X(sapp * fs), y1: T, y2: yEnd, stroke: 'var(--rd-warn)', 'stroke-width': 2 }));
-          svg.append(el('text', { x: X(sapp * fs), y: yEnd + 28, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-warn)' }, `× ${fs}`));
+          svg.append(el('line', { x1: X(need), x2: X(need), y1: T, y2: yEnd + 18, stroke: 'var(--rd-warn)', 'stroke-width': 2 }));
+          labels.push(el('text', { x: X(need), y: yEnd + 31, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-warn)' }, `× ${fs} = ${f(need, 0)}`));
         }
       }
+      svg.append(...labels);
+      svg.setAttribute('viewBox', `0 0 ${W} ${yEnd + (sapp > 0 ? (fs !== null ? 38 : 21) : 2)}`);
     }
 
+    if ('ResizeObserver' in window) {
+      const box = root.querySelector('[data-dist]')!;
+      let w = Math.round(box.getBoundingClientRect().width);
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (nw > 0 && Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(box);
+    }
     let timer = 0;
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 150); });
     form.addEventListener('change', run);

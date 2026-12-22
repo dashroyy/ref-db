@@ -214,10 +214,11 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
       svg.replaceChildren();
       last = [F, range, kb, km, P];
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 280, L = 52, R = 14, T = 16, B = 40;
+      const W = Math.round(Math.min(900, Math.max(300, svg.clientWidth || 420))), H = 280, L = 52, R = 14, T = 16, B = 40;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const db = F / kb, dm = F / km, s = jointState(F, P, kb / (kb + km));
-      const xmax = (db + dm) * 1.12, fmax = Math.max(F, s.bolt, range ? range[1] : 0) * 1.25;
+      const xmax = (db + dm) * 1.4, // room for the names at the right of the lines
+         fmax = Math.max(F, s.bolt, range ? range[1] : 0) * 1.25;
       const X = (x: number) => L + (x / xmax) * (W - L - R), Y = (y: number) => H - B - (y / fmax) * (H - T - B);
       const raw = fmax / 4000, mag = 10 ** Math.floor(Math.log10(raw)), step = ([1, 2, 5, 10].find((k) => k * mag >= raw) ?? 10) * mag * 1000;
       for (let v = 0, _k = 0; (v <= fmax) && _k < 2000; v += step, _k++) {
@@ -228,14 +229,16 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
       svg.append(el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'bolt stretch → ← member squeeze'));
       svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'force (kN)'));
       if (range) svg.append(el('rect', { x: L, y: Y(range[1]), width: W - L - R, height: Y(range[0]) - Y(range[1]), fill: 'var(--rd-warn)', 'fill-opacity': 0.08 }));
+      if (range && Y(range[0]) - Y(range[1]) > 18) svg.append(el('text', { x: L + 8, y: Y(range[1]) + (W < 440 ? -6 : 15), 'font-size': 12, fill: 'var(--rd-warn)', ...halo }, 'preload scatter'));
       // bolt line, extended past the preload point; member line from the preload point to zero
       const xb = Math.min(xmax, (fmax * 0.95) / kb);
       svg.append(el('line', { x1: X(0), y1: Y(0), x2: X(xb), y2: Y(kb * xb), stroke: 'var(--rd-accent)', 'stroke-width': 2.2 }));
       svg.append(el('line', { x1: X(db - (fmax * 0.95 - F) / km), y1: Y(fmax * 0.95), x2: X(db + dm), y2: Y(0), stroke: 'var(--rd-blue)', 'stroke-width': 2.2 }));
       svg.append(el('circle', { cx: X(db), cy: Y(F), r: 4, fill: 'var(--rd-ink)' }));
-      svg.append(el('text', { x: X(db) - 8, y: Y(F) - 8, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, `preload ${f(F / 1000, 1)} kN`));
+      const lean = (22 * ((W - L - R) / xmax) * (fmax / (H - T - B))) / km; // how far the member line leans over the height of the text
+      svg.append(el('text', { x: X(db) - 10 - lean, y: Y(F) - 9, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, `preload ${f(F / 1000, 1)} kN`));
       svg.append(el('text', { x: X(db * 0.45), y: Y(kb * db * 0.45) - 10, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-accent)', ...halo, transform: `rotate(${(-Math.atan2(Y(0) - Y(kb * db), X(db) - X(0)) * 180) / Math.PI} ${X(db * 0.45)} ${Y(kb * db * 0.45) - 10})` }, 'bolt'));
-      svg.append(el('text', { x: X(db + dm) - 8, y: Y(fmax * 0.1), 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-blue)', ...halo }, 'members'));
+      svg.append(el('text', { x: X(db + dm - (0.12 * fmax) / km) + 10, y: Y(fmax * 0.12) + 4, 'font-size': 12, fill: 'var(--rd-blue)', ...halo }, 'members'));
       // the external load: a vertical between the two lines
       if (P > 0) {
         const xs = s.separated ? db + dm : db + P / (kb + km), top = s.separated ? P : s.bolt, bot = s.separated ? 0 : s.clamp;

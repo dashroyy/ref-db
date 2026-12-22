@@ -71,11 +71,11 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
       </dl>
       <figure class="lb-fig">
         <svg viewBox="0 0 480 210" data-wall role="img" aria-label="Crack fronts growing through the wall"></svg>
-        <figcaption>Section through the wall along the crack. Crack fronts every few hundred cycles, from the starting flaw to breakthrough. Ticks on the outer surface: the longest through crack that would hold.</figcaption>
+        <figcaption>Section through the wall along the crack. The thin lines are the crack front as it grows from the starting flaw. Compare the two lengths: the crack must be shorter than the longest stable crack when it breaks through.</figcaption>
       </figure>
       <figure class="lb-fig">
         <svg viewBox="0 0 480 240" data-fail role="img" aria-label="Hoop stress to fail a through crack against its length"></svg>
-        <figcaption>Hoop stress that fails an axial through crack, by fracture (with bulging) and by plastic collapse. The crack holds while its failure stress is above the operating hoop stress.</figcaption>
+        <figcaption>Hoop stress that fails an axial through crack, by fracture (with bulging) and by plastic collapse. The lower one governs: the solid line. The crack holds while this line is above the operating hoop stress.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -94,9 +94,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
   <script type="application/json" data-mats set:html={JSON.stringify(MATS)}></script>
 </div>
 
-<style is:global>
-  .lbbcalc .pv-sub { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rd-muted); margin: 1rem 0 0.4rem !important; }
-  .lb-fig { margin: 0.9rem 0 0 !important; }
+<style is:global>  .lb-fig { margin: 0.9rem 0 0 !important; }
   .lb-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .lb-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .lb-cmp { padding: 0 1rem 1rem; }
@@ -223,75 +221,99 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
         `<p class="hint">The same wall (${f(i.t, 3)} mm), hoop stress (${f(i.sigma, 0)} MPa) and starting flaw in each alloy, with its database K<sub>IC</sub> and a growth law from its family. In practice each alloy needs its own wall: use the case-sizing page for that. * K<sub>IC</sub> is a family default.</p>`;
     }
 
+    // The drawings take the measured width, so that the text keeps its size at every column width.
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 480)));
+    const label = (x: number, y: number, t: string, fill = 'var(--rd-ink)', anchor = 'start', bold = false) =>
+      el('text', { x, y, 'text-anchor': anchor, 'font-size': 12, fill, 'font-weight': bold ? 600 : 400, class: 'halo' }, t);
+
     function drawWall(g: ReturnType<typeof growToBreakthrough>, t: number, leak: boolean) {
       const svg = root.querySelector<SVGSVGElement>('[data-wall]')!;
       svg.replaceChildren();
-      const W = 480, x0 = 20, x1 = W - 20, yTop = 40, yBot = 160;
-      const X = Math.max(g.cCrit, g.c) * 1.15;
-      const sx = (x1 - x0) / (2 * X), sy = (yBot - yTop) / t, cx = (x0 + x1) / 2;
-      svg.append(el('rect', { x: x0, y: yTop, width: x1 - x0, height: yBot - yTop, fill: 'var(--rd-steel)', 'fill-opacity': 0.35 }));
-      svg.append(el('text', { x: x0, y: yTop - 8, 'font-size': 10, fill: 'var(--rd-muted)' }, 'inner surface: pressure side'));
-      svg.append(el('text', { x: x0, y: yBot + 16, 'font-size': 10, fill: 'var(--rd-muted)' }, 'outer surface'));
+      const W = width(svg), x0 = 14, x1 = W - 14, yTop = 62, yBot = yTop + (W < 560 ? 120 : 150), H = yBot + 58;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const X = Math.max(g.cCrit, g.c) * 1.12;
+      const sx = (x1 - x0) / (2 * X), sy = (yBot - yTop) / t, cx = (x0 + x1) / 2, col = leak ? 'var(--rd-ok)' : 'var(--rd-accent)';
+      svg.append(el('rect', { x: x0, y: yTop, width: x1 - x0, height: yBot - yTop, fill: 'var(--rd-steel)', 'fill-opacity': 0.35, stroke: 'var(--rd-ink)', 'stroke-opacity': 0.4, 'stroke-width': 0.8 }));
+      svg.append(label(x0, 14, 'inner surface, pressure side', 'var(--rd-muted)'));
+      svg.append(label(x0, H - 6, 'outer surface', 'var(--rd-muted)'));
       const k = sy / sx;
-      svg.append(el('text', { x: x1, y: yBot + 16, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' },
-        k >= 1.05 ? `depth exaggerated ${f(k, 1)}×` : k <= 0.95 ? `depth compressed ${f(1 / k, 1)}×` : 'true scale'));
+      svg.append(label(x1, H - 6, k >= 1.05 ? `depth exaggerated ${f(k, 1)}×` : k <= 0.95 ? `depth compressed ${f(1 / k, 1)}×` : 'true scale', 'var(--rd-muted)', 'end'));
       const front = (a: number, c: number) => Array.from({ length: 41 }, (_, k) => {
         const th = (k / 40) * Math.PI;
         return `${k ? 'L' : 'M'}${(cx + c * Math.cos(th) * sx).toFixed(1)},${(yTop + Math.min(a, t) * Math.sin(th) * sy).toFixed(1)}`;
       }).join('');
       const pts = g.path;
       const every = Math.max(1, Math.round(pts.length / 8));
+      // The name of the starting flaw goes inside it, or in a clear band below it.
+      const w0 = 2 * pts[0].c * sx, h0 = pts[0].a * sy, inside = w0 > 125 && h0 > 20;
       pts.forEach((p, k) => {
         if (k % every !== 0 && k !== pts.length - 1) return;
         const last = k === pts.length - 1;
-        svg.append(el('path', { d: front(p.a, p.c), fill: last ? (leak ? 'var(--rd-ok)' : 'var(--rd-accent)') : 'none', 'fill-opacity': last ? 0.25 : 0, stroke: last ? (leak ? 'var(--rd-ok)' : 'var(--rd-accent)') : 'var(--rd-ink)', 'stroke-width': last ? 2.2 : 1, 'stroke-opacity': last ? 1 : 0.5 }));
+        if (!inside && !last && k > 0 && p.a * sy < h0 + 23) return;
+        svg.append(el('path', { d: front(p.a, p.c), fill: last ? col : 'none', 'fill-opacity': last ? 0.25 : 0, stroke: last ? col : 'var(--rd-ink)', 'stroke-width': last ? 2.4 : 1, 'stroke-opacity': last ? 1 : 0.5 }));
       });
-      for (const s of [-1, 1]) {
-        const x = cx + s * g.cCrit * sx;
-        svg.append(el('line', { x1: x, x2: x, y1: yBot - 10, y2: yBot + 6, stroke: 'var(--rd-blue)', 'stroke-width': 2.5 }));
-      }
-      svg.append(el('text', { x: cx, y: yBot + 30, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-blue)' }, `longest stable through crack ${f(2 * g.cCrit, 2)} mm`));
-      svg.append(el('text', { x: cx, y: yTop + 14 + Math.min(g.a, t) * sy * 0.5, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-ink)' }, `${f(2 * g.c, 2)} mm`));
+      svg.append(label(cx, yTop + (inside ? h0 / 2 + 4 : h0 + 16), 'starting flaw', 'var(--rd-ink)', 'middle'));
+      // Two lengths on one scale: the crack at breakthrough above the wall, the longest stable crack below it.
+      const dim = (c: number, y: number, from: number, colour: string, text: string, above: boolean) => {
+        const a = cx - c * sx, b = cx + c * sx, s = above ? -1 : 1;
+        for (const x of [a, b]) svg.append(el('line', { x1: x, x2: x, y1: from, y2: y + 5 * s, stroke: colour, 'stroke-width': 1 }));
+        svg.append(el('line', { x1: a, x2: b, y1: y, y2: y, stroke: colour, 'stroke-width': 2 }));
+        for (const [x, q] of [[a, 1], [b, -1]]) svg.append(el('path', { d: `M${x},${y} l${9 * q},-3.6 v7.2 Z`, fill: colour }));
+        svg.append(label(cx, y + (above ? -7 : 17), text, colour, 'middle', true));
+      };
+      dim(g.c, yTop - 13, yTop, col, `${g.outcome === 'runs' ? 'crack when it runs' : 'crack at breakthrough'} ${f(2 * g.c, 2)} mm`, true);
+      dim(g.cCrit, yBot + 13, yBot, 'var(--rd-blue)', `longest stable through crack ${f(2 * g.cCrit, 2)} mm`, false);
     }
 
     function drawFail(i: { sigma: number; R: number; t: number; kic: number; flow: number }, g: ReturnType<typeof growToBreakthrough>, leak: boolean) {
       const svg = root.querySelector<SVGSVGElement>('[data-fail]')!;
       svg.replaceChildren();
-      const W = 480, H = 240, L = 50, R = 12, T = 12, B = 36;
+      const W = width(svg), H = W < 560 ? 270 : 330, L = 56, R = 14, T = 12, B = 44;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const cMax = Math.max(g.cCrit, g.c) * 2.2;
-      const yMax = Math.max(i.flow, i.sigma) * 1.1;
+      const yMax = Math.max(i.flow, i.sigma) * 1.25;
       const X = (c: number) => L + (c / cMax) * (W - L - R);
-      const Y = (s: number) => H - B - (Math.min(s, yMax) / yMax) * (H - T - B);
-      const sy = yMax > 1500 ? 500 : yMax > 600 ? 200 : 100;
+      const Y = (s: number) => H - B - (s / yMax) * (H - T - B);
+      const nice = (m: number) => { const e = 10 ** Math.floor(Math.log10(m)); return [0.1, 0.2, 0.5, 1, 2, 5, 10].map((k) => k * e).find((s) => m / s <= 7)!; };
+      const sy = nice(yMax);
       for (let s = 0, _k = 0; (s <= yMax) && _k < 2000; s += sy, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(s), y2: Y(s), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(s) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(s)));
+        svg.append(el('text', { x: L - 7, y: Y(s) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(s)));
       }
-      const nice = (m: number) => { const e = 10 ** Math.floor(Math.log10(m)); return [1, 2, 5, 10].map((k) => k * e).find((s) => m / s <= 6)!; };
       const sx = nice(2 * cMax);
       for (let L2 = 0, _k = 0; (L2 <= 2 * cMax + 1e-9) && _k < 2000; L2 += sx, _k++) {
         svg.append(el('line', { x1: X(L2 / 2), x2: X(L2 / 2), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(L2 / 2), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+L2.toFixed(2))));
+        svg.append(el('text', { x: X(L2 / 2), y: H - B + 17, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, String(+L2.toFixed(2))));
       }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'through-crack length 2c, mm'));
-      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'hoop stress to fail, MPa'));
-      const cs = Array.from({ length: 120 }, (_, k) => (cMax * (k + 1)) / 120);
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'through-crack length 2c, mm'));
+      svg.append(el('text', { x: 13, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)', transform: `rotate(-90 13 ${(T + H - B) / 2})` }, 'hoop stress to fail, MPa'));
+      const cs = Array.from({ length: 160 }, (_, k) => (cMax * (k + 1)) / 160);
       // curves leave the top of the plot rather than running along it
       const clip = `lb-clip-${Math.random().toString(36).slice(2)}`;
       const cp = el('clipPath', { id: clip });
       cp.append(el('rect', { x: L, y: T, width: W - L - R, height: H - T - B }));
       svg.append(cp);
-      const curve = (fn: (c: number) => number) => cs.map((c, k) => `${k ? 'L' : 'M'}${X(c).toFixed(1)},${(H - B - (fn(c) / yMax) * (H - T - B)).toFixed(1)}`).join('');
-      svg.append(el('path', { d: curve((c) => throughFailStress(c, i.R, i.t, i.kic, i.flow).collapse), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 1.6, 'stroke-dasharray': '5 4', 'clip-path': `url(#${clip})` }));
-      svg.append(el('path', { d: curve((c) => throughFailStress(c, i.R, i.t, i.kic, i.flow).lefm), fill: 'none', stroke: 'var(--rd-hot)', 'stroke-width': 1.6, 'stroke-dasharray': '5 4', 'clip-path': `url(#${clip})` }));
-      svg.append(el('path', { d: curve((c) => throughFailStress(c, i.R, i.t, i.kic, i.flow).fail), fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 2.5, 'clip-path': `url(#${clip})` }));
-      svg.append(el('line', { x1: L, x2: W - R, y1: Y(i.sigma), y2: Y(i.sigma), stroke: 'var(--rd-accent)', 'stroke-width': 1.5 }));
-      svg.append(el('text', { x: W - R - 4, y: Y(i.sigma) - 5, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-accent)' }, `operating hoop ${f(i.sigma, 0)} MPa`));
-      svg.append(el('text', { x: X(cMax * 0.98), y: Y(throughFailStress(cMax * 0.98, i.R, i.t, i.kic, i.flow).lefm) - 6, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-hot)' }, 'fracture'));
-      svg.append(el('text', { x: X(cMax * 0.02) + 4, y: Y(throughFailStress(cMax * 0.02, i.R, i.t, i.kic, i.flow).collapse) - 6, 'font-size': 10, fill: 'var(--rd-blue)' }, 'plastic collapse'));
-      svg.append(el('circle', { cx: X(g.cCrit), cy: Y(i.sigma), r: 4.5, fill: 'var(--rd-blue)' }));
-      svg.append(el('line', { x1: X(g.c), x2: X(g.c), y1: T, y2: H - B, stroke: leak ? 'var(--rd-ok)' : 'var(--rd-accent)', 'stroke-width': 2 }));
-      svg.append(el('text', { x: X(g.c) + 4, y: T + 12, 'font-size': 10, fill: leak ? 'var(--rd-ok)' : 'var(--rd-accent)' }, 'at breakthrough'));
+      const at = (c: number) => throughFailStress(c, i.R, i.t, i.kic, i.flow);
+      const curve = (fn: (c: number) => number) => cs.map((c, k) => `${k ? 'L' : 'M'}${X(c).toFixed(1)},${Y(Math.min(fn(c), 50 * yMax)).toFixed(1)}`).join('');
+      svg.append(el('path', { d: curve((c) => at(c).fail), fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 3, 'clip-path': `url(#${clip})` }));
+      svg.append(el('path', { d: curve((c) => at(c).collapse), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 1.8, 'stroke-dasharray': '6 4', 'clip-path': `url(#${clip})` }));
+      svg.append(el('path', { d: curve((c) => at(c).lefm), fill: 'none', stroke: 'var(--rd-hot)', 'stroke-width': 1.8, 'stroke-dasharray': '6 4', 'clip-path': `url(#${clip})` }));
+      const xC = X(g.c), yS = Y(i.sigma), xD = X(g.cCrit), col = leak ? 'var(--rd-ok)' : 'var(--rd-accent)';
+      svg.append(el('line', { x1: L, x2: W - R, y1: yS, y2: yS, stroke: 'var(--rd-accent)', 'stroke-width': 1.6 }));
+      svg.append(el('line', { x1: xC, x2: xC, y1: T, y2: H - B, stroke: col, 'stroke-width': 2 }));
+      svg.append(el('circle', { cx: xD, cy: yS, r: 5, fill: 'var(--rd-blue)', stroke: 'var(--rd-panel)', 'stroke-width': 1.5 }));
+      svg.append(label(xC + 7, T + 14, `${g.outcome === 'runs' ? 'crack runs at' : 'at breakthrough'} ${f(2 * g.c, 2)} mm`, col, 'start', true));
+      // The names go on the free side of each line.
+      const stable = `longest stable ${f(2 * g.cCrit, 2)} mm`, wS = stable.length * 7.4;
+      const dotRight = xC < xD, tight = dotRight && xD + 12 + wS > W - R - 185;
+      if (dotRight) svg.append(label(xD + 11, yS - 8, stable, 'var(--rd-blue)', 'start', true));
+      else if (xD - 10 - wS > L) svg.append(label(xD - 10, yS + 20, stable, 'var(--rd-blue)', 'end', true));
+      else svg.append(label(L + 6, yS + 20, stable, 'var(--rd-blue)', 'start', true));
+      svg.append(label(W - R - 6, tight ? yS + 17 : yS - 8, `operating hoop ${f(i.sigma, 0)} MPa`, 'var(--rd-accent)', 'end'));
+      const e8 = at(0.82 * cMax);
+      if (e8.lefm < e8.collapse) svg.append(label(X(0.82 * cMax), Y(e8.lefm) + 24, 'fracture', 'var(--rd-hot)', 'middle', true));
+      else if (e8.lefm < 0.9 * yMax) svg.append(label(X(0.82 * cMax), Y(e8.lefm) - 9, 'fracture', 'var(--rd-hot)', 'middle', true));
+      svg.append(label(W - R - 6, Y(at(cMax * 0.8).collapse) + (e8.lefm < e8.collapse ? -9 : 20), 'plastic collapse', 'var(--rd-blue)', 'end', true));
     }
 
     field('m').addEventListener('change', () => { applyMat(); run(); });
@@ -299,5 +321,10 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
     form.addEventListener('change', run);
     applyMat();
     run();
+    if ('ResizeObserver' in window) { // a new width needs new drawings
+      const wall = root.querySelector('[data-wall]')!;
+      let w = wall.clientWidth;
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(wall);
+    }
   });
 </script>

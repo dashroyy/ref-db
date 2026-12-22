@@ -104,7 +104,7 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
         </dl>
         <figure class="tv-fig">
           <svg data-bchart role="img" aria-label="Half section of the flexible bearing, to scale, with the pads shaded by their shear strain"></svg>
-          <figcaption>Half section of the bearing to scale, with the pivot on the nozzle axis. Every pad spans the same angles from the pivot. A darker pad has more shear strain, at the largest angle and warm.</figcaption>
+          <figcaption>Half section of the bearing to scale, with the pivot on the nozzle axis. Every pad spans the same angles from the pivot. The stronger the colour of a pad, the more shear strain it has, at the largest angle and warm.</figcaption>
         </figure>
       </div>
       <div data-out="act" hidden>
@@ -117,7 +117,7 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
         </dl>
         <figure class="tv-fig">
           <svg data-achart role="img" aria-label="Torque at the largest angle, warm and at the cold end, by its parts"></svg>
-          <figcaption>The torque that the actuator must give at the largest angle, warm and at the cold end, by its parts. The dashed line is the capacity of the actuator, when you enter it.</figcaption>
+          <figcaption>The torque that the actuator must give at the largest angle, warm and at the cold end, by its parts. Enter the actuator to see its capacity.</figcaption>
         </figure>
       </div>
       <div data-out="auth" hidden>
@@ -174,7 +174,7 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
 
     try { for (const [k, v] of new URLSearchParams(location.search)) { const el = field(k); if (el) el.value = v; } } catch {}
 
-    const width = (svg: SVGSVGElement) => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
     const geo = (): Bearing => ({ ri: num('ri'), ro: num('ro'), R: num('R'), n: Math.round(num('n')), te: num('te'), ts: num('ts') });
     const load = (G: number, F = num('F') * 1000) => ({ pc: num('pc'), pa: num('pa'), F, G, K: num('Kb'), delta: num('dl') });
 
@@ -305,18 +305,34 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
         out.push(`<path d="${sector(p.R - b.te / 2, p.R + b.te / 2)}" fill="var(--rd-accent)" fill-opacity="${(0.2 + 0.75 * Math.min(1, p.gamma / ref)).toFixed(2)}"/>`);
         if (k < w.pads.length - 1 && b.ts > 0) out.push(`<path d="${sector(p.R + b.te / 2, p.R + b.te / 2 + b.ts)}" fill="var(--rd-steel)"/>`);
       });
-      // the dimension R to the middle of the band
-      const tm = (g.t1 + g.t2) / 2;
-      out.push(`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(b.R * Math.cos(tm)).toFixed(1)}" y2="${Y(b.R * Math.sin(tm)).toFixed(1)}" stroke="var(--rd-ink)" stroke-width="1"/>`);
-      const lx = X(0.45 * b.R * Math.cos(tm)), ly = Y(0.45 * b.R * Math.sin(tm));
-      out.push(`<text x="${(lx - 6).toFixed(1)}" y="${(ly - 6).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--rd-ink)" ${halo}>R ${f(b.R, 0)}</text>`);
+      // the dimension R: the sphere through the middle of the band, and its radius beside the band
+      const d5 = (5 * Math.PI) / 180, below = g.t1 - d5 > (dl * Math.PI) / 180 + 1.4 * d5, tr = below ? g.t1 - d5 : g.t2 + d5, a0 = below ? tr : g.t1, a1 = below ? g.t2 : tr;
+      out.push(`<path d="M${P(b.R, a0)} A${(b.R * sc).toFixed(1)} ${(b.R * sc).toFixed(1)} 0 0 0 ${P(b.R, a1)}" fill="none" stroke="var(--rd-ink)" stroke-width="1" stroke-dasharray="7 3 2 3"/>`);
+      out.push(`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(b.R * Math.cos(tr)).toFixed(1)}" y2="${Y(b.R * Math.sin(tr)).toFixed(1)}" stroke="var(--rd-ink)" stroke-width="1"/>`);
+      const ah = 9 / sc; // arrowhead at the sphere
+      out.push(`<path d="M${P(b.R, tr)} L${P(b.R - ah, tr + 0.36 * (ah / b.R))} L${P(b.R - ah, tr - 0.36 * (ah / b.R))} Z" fill="var(--rd-ink)"/>`);
+      const lx = X(0.55 * b.R * Math.cos(tr)), ly = Y(0.55 * b.R * Math.sin(tr));
+      out.push(`<text x="${lx.toFixed(1)}" y="${(ly + (below ? 18 : -8)).toFixed(1)}" text-anchor="${below ? 'start' : 'end'}" font-size="11.5" fill="var(--rd-ink)" ${halo}>R ${f(b.R, 0)}</text>`);
+      // the pad nearest the pivot has the most strain
+      const tm = (g.t1 + g.t2) / 2, p0 = w.pads[0], rl = rIn - ring;
+      if (p0) {
+        // under the middle of the band the space between the cones is wide enough for the text
+        const px = X(p0.R * Math.cos(tm)), py = Y(p0.R * Math.sin(tm)), ty = py + 34, yv = (H - Bm - (ty - 2)) / sc;
+        const ex = X(Math.sqrt(Math.max(0, rl * rl - yv * yv))) - 5;
+        out.push(`<line x1="${(ex - 14).toFixed(1)}" y1="${(ty - 13).toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="var(--rd-ink)" stroke-width="1"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.6" fill="var(--rd-ink)" stroke="var(--rd-panel)" stroke-width="0.8"/>`);
+        out.push(`<text x="${ex.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="end" font-size="11.5" fill="var(--rd-ink)" ${halo}>most strain</text><text x="${ex.toFixed(1)}" y="${(ty + 14).toFixed(1)}" text-anchor="end" font-size="11.5" fill="var(--rd-ink)" ${halo}>γ ${f(p0.gamma, 2)}</text>`);
+      }
+      // the load path: the inner end ring turns with the nozzle, and the outer one is part of the case side
+      const ri = P(rIn - ring, g.t2).split(',').map(Number), ro = P(rOut + ring, g.t2).split(',').map(Number);
+      out.push(`<text x="${ri[0] - 8}" y="${ri[1] - 2}" text-anchor="end" font-size="11.5" fill="var(--rd-ink)" ${halo}>nozzle side</text><text x="${Math.min(ro[0] + 8, W - 68)}" y="${ro[0] + 76 > W ? ro[1] - 5 : ro[1] + 8}" font-size="11.5" fill="var(--rd-ink)" ${halo}>case side</text>`);
       out.push(`<circle cx="${X(0)}" cy="${Y(0)}" r="4.5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="1.5"/><path d="M${X(0) - 7},${Y(0)} h14 M${X(0)},${Y(0) - 7} v14" stroke="var(--rd-ink)"/>`);
-      out.push(`<text x="${X(0)}" y="${H - Bm + 17}" text-anchor="middle" font-size="11" fill="var(--rd-ink)">pivot</text>`);
-      out.push(`<text x="${X(xMax)}" y="${H - Bm + 17}" text-anchor="end" font-size="11" fill="var(--rd-muted)">nozzle axis</text>`);
-      out.push(`<text x="${X(xMax)}" y="${(Y(xMax * Math.tan(rad)) - 6).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--rd-accent)" ${halo}>turned ${f(dl, 1)}°</text>`);
+      out.push(`<text x="${X(0)}" y="${H - Bm + 17}" text-anchor="middle" font-size="11.5" fill="var(--rd-ink)">pivot</text>`);
+      out.push(`<text x="${X(xMax)}" y="${H - Bm + 17}" text-anchor="end" font-size="11.5" fill="var(--rd-muted)">nozzle axis</text>`);
+      out.push(`<text x="${X(xMax)}" y="${(Y(xMax * Math.tan(rad)) - 6).toFixed(1)}" text-anchor="end" font-size="11.5" fill="var(--rd-accent)" ${halo}>turned ${f(dl, 1)}°</text>`);
       // legend
-      out.push(`<rect x="${side}" y="6" width="12" height="9" fill="var(--rd-accent)" fill-opacity="0.8"/><text x="${side + 17}" y="14" font-size="11" fill="var(--rd-ink)">rubber: darker = more strain</text>`);
-      out.push(`<rect x="${side}" y="22" width="12" height="9" fill="var(--rd-steel)"/><text x="${side + 17}" y="30" font-size="11" fill="var(--rd-ink)">shim · grey: end rings</text>`);
+      out.push(`<rect x="${side}" y="6" width="12" height="9" fill="var(--rd-accent)" fill-opacity="0.8"/><text x="${side + 17}" y="14" font-size="11.5" fill="var(--rd-ink)">rubber: stronger colour = more strain</text>`);
+      out.push(`<rect x="${side}" y="22" width="12" height="9" fill="var(--rd-steel)"/><text x="${side + 17}" y="30" font-size="11.5" fill="var(--rd-ink)">shim</text>`);
+      out.push(`<rect x="${side + 62}" y="22" width="12" height="9" fill="var(--rd-muted)" fill-opacity="0.45"/><text x="${side + 79}" y="30" font-size="11.5" fill="var(--rd-ink)">end ring</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }
@@ -333,19 +349,19 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
       // legend, in rows that fit the width
       let lx = 8, ly = 12;
       for (const name of [...new Set([...parts(tw), ...parts(tc)].map(([n]) => n))]) {
-        const wd = 17 + name.length * 6.6;
+        const wd = 17 + name.length * 7;
         if (lx > 8 && lx + wd > W - 8) { lx = 8; ly += 16; }
-        out.push(`<rect x="${lx}" y="${ly - 8}" width="11" height="9" fill="${COL[name]}"/><text x="${lx + 15}" y="${ly}" font-size="11" fill="var(--rd-ink)">${name}</text>`);
+        out.push(`<rect x="${lx}" y="${ly - 8}" width="11" height="9" fill="${COL[name]}"/><text x="${lx + 15}" y="${ly}" font-size="11.5" fill="var(--rd-ink)">${name}</text>`);
         lx += wd + 12;
       }
       // each row: its total above the bar, then the bar by parts
-      const T = ly + 12, barH = 18, pitch = 42, H = T + 2 * pitch + 30;
       const capT = cap !== null ? (cap * 1000 * num('arm')) / 1000 : 0;
+      const T = ly + (capT > 0 ? 34 : 14), barH = 20, pitch = 46, H = T + 2 * pitch + 34;
       const top = Math.max(tw.total, tc.total, capT) * 1.06;
       const X = (v: number) => L + (v / top) * (W - L - R);
       ([['warm', tw], ['cold', tc]] as [string, typeof tw][]).forEach(([name, t], i) => {
         const y = T + i * pitch;
-        out.push(`<text x="${L}" y="${y + 11}" font-size="11" fill="var(--rd-ink)">${name}: ${f(t.total, 0)} N·m · ${f(t.force / 1000, 2)} kN</text>`);
+        out.push(`<text x="${L}" y="${y + 11}" font-size="11.5" fill="var(--rd-ink)">${name}: ${f(t.total, 0)} N·m · ${f(t.force / 1000, 2)} kN</text>`);
         let x = 0;
         for (const [n, v] of parts(t)) {
           if (v <= 0) continue;
@@ -356,9 +372,9 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
       const yAxis = T + 2 * pitch - 4;
       const step = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000].find((s) => top / s <= 5) ?? 100000;
       out.push(`<line x1="${L}" x2="${W - R}" y1="${yAxis}" y2="${yAxis}" stroke="var(--rd-line)"/>`);
-      for (let v = 0, _k = 0; (v <= top) && _k < 2000; v += step, _k++) out.push(`<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${yAxis}" y2="${yAxis + 4}" stroke="var(--rd-muted)"/><text x="${X(v).toFixed(1)}" y="${yAxis + 15}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      if (capT > 0) out.push(`<line x1="${X(capT).toFixed(1)}" x2="${X(capT).toFixed(1)}" y1="${T + 14}" y2="${yAxis}" stroke="var(--rd-ok)" stroke-width="2" stroke-dasharray="5 3"/>`);
-      out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">torque at the largest angle, N·m</text>`);
+      for (let v = 0, _k = 0; (v <= top) && _k < 2000; v += step, _k++) out.push(`<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${yAxis}" y2="${yAxis + 4}" stroke="var(--rd-muted)"/><text x="${X(v).toFixed(1)}" y="${yAxis + 17}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${f(v, 0)}</text>`);
+      if (capT > 0) out.push(`<line x1="${X(capT).toFixed(1)}" x2="${X(capT).toFixed(1)}" y1="${T - 16}" y2="${yAxis}" stroke="var(--rd-ok)" stroke-width="2" stroke-dasharray="5 3"/><text x="${(X(capT) - 6).toFixed(1)}" y="${T - 7}" text-anchor="end" font-size="11.5" fill="var(--rd-ok)" ${halo}>actuator capacity ${f(capT, 0)} N·m</text>`);
+      out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="11.5" fill="var(--rd-ink)">torque at the largest angle, N·m</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }
@@ -370,13 +386,13 @@ const shim = metals.find((m) => m.name === '4130 (25CrMo4)')?.key ?? D.caseSteel
       const X = (v: number) => L + (Math.max(0, Math.min(dl, v)) / dl) * (W - L - R);
       const tr = Number.isFinite(trim) ? Math.min(trim, dl) : dl;
       const out: string[] = [];
-      out.push(`<text x="${L}" y="14" font-size="11" fill="var(--rd-accent)">trim: ${f(tr, 3)}°</text>`);
-      out.push(`<text x="${W - R}" y="32" text-anchor="end" font-size="11" fill="var(--rd-ok)">left for steering: ${f(Math.max(0, dl - tr), 2)}°</text>`);
+      out.push(`<text x="${L}" y="14" font-size="11.5" fill="var(--rd-accent)">trim: ${f(tr, 3)}°</text>`);
+      out.push(`<text x="${W - R}" y="32" text-anchor="end" font-size="11.5" fill="var(--rd-ok)">left for steering: ${f(Math.max(0, dl - tr), 2)}°</text>`);
       out.push(`<rect x="${X(0)}" y="${T}" width="${(X(dl) - X(0)).toFixed(1)}" height="${bh}" fill="var(--rd-ok)" fill-opacity="0.35"/>`);
       out.push(`<rect x="${X(0)}" y="${T}" width="${Math.max(1.5, X(tr) - X(0)).toFixed(1)}" height="${bh}" fill="var(--rd-accent)"/>`);
       const step = dl > 8 ? 2 : dl > 3 ? 1 : dl > 1 ? 0.5 : 0.1;
-      for (let v = 0, _k = 0; (v <= dl + 1e-9) && _k < 2000; v += step, _k++) out.push(`<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${T + bh}" y2="${T + bh + 4}" stroke="var(--rd-muted)"/><text x="${X(v).toFixed(1)}" y="${T + bh + 16}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${+v.toFixed(1)}</text>`);
-      out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">vector angle, °</text>`);
+      for (let v = 0, _k = 0; (v <= dl + 1e-9) && _k < 2000; v += step, _k++) out.push(`<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${T + bh}" y2="${T + bh + 4}" stroke="var(--rd-muted)"/><text x="${X(v).toFixed(1)}" y="${T + bh + 16}" text-anchor="middle" font-size="11.5" fill="var(--rd-muted)">${+v.toFixed(1)}</text>`);
+      out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="11.5" fill="var(--rd-ink)">vector angle, °</text>`);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.innerHTML = out.join('');
     }

@@ -90,10 +90,10 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
         <div class="readout" data-peak><dt>Peak at this thickness</dt><dd data-r="peak">—</dd></div>
       </dl>
       <div class="ins-wall">
-        <svg viewBox="0 0 480 64" data-wall role="img" aria-label="Wall section to scale"></svg>
+        <svg viewBox="0 0 400 118" data-wall role="img" aria-label="Section through the insulation and the case at burnout, to scale, hot gas at the left: eroded, char, virgin insulation and case, with their thicknesses"></svg>
       </div>
       <figure class="ins-fig">
-        <svg viewBox="0 0 480 240" data-chart role="img" aria-label="Bondline temperature versus time"></svg>
+        <svg viewBox="0 0 400 250" data-chart role="img" aria-label="Bondline temperature versus time"></svg>
         <figcaption>Bondline temperature at this thickness. Shaded band: between the radiating-face and insulated-face assumptions after burnout.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
@@ -108,14 +108,6 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
 </div>
 
 <style is:global>
-  .inscalc .pv-sub {
-    font-family: var(--sl-font-mono);
-    font-size: var(--sl-text-xs);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--rd-muted);
-    margin: 1rem 0 0.4rem !important;
-  }
   .inscalc .small-dd { font-size: 0.85rem !important; }
   .ins-wall { margin-top: 0.9rem !important; }
   .ins-wall svg, .ins-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
@@ -147,6 +139,9 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
       if (text !== undefined) e.textContent = text;
       return e;
     };
+    // one unit is one pixel, so the text keeps its size
+    const wide = (svg: SVGSVGElement) => Math.round(Math.max(280, Math.min(700, svg.clientWidth || 400)));
+    let last: [number, WallResult, WallResult, number, number, number] | null = null; // for a redraw at a new width
     const mat = () => LINER_MATERIALS.find((m: any) => m.key === field('mat').value);
     const backup = () => BACKUP_MATERIALS.find((m: any) => m.key === field('case').value);
 
@@ -179,8 +174,16 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
       };
     }
 
+    function redraw() {
+      if (!last) return;
+      const [L, resA, resR, caseT, lim, te] = last;
+      drawWall(L, resA, caseT);
+      chart(resA, resR, lim, te);
+    }
+
     function run() {
       const s = inputs();
+      last = null;
       const notes: [string, string][] = [];
       const badF = ([['k', s.ins.k], ['density', s.ins.rho], ['cp', s.ins.cp], ['exposure time', s.exposure], ['wall', s.caseT]] as [string, number][])
         .filter(([, v]) => !(v > 0)).map(([n]) => n);
@@ -234,8 +237,8 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
         if (resA.burnThrough) notes.push(['bad', 'Burn-through: the affected depth reaches the case.']);
         if (resA.tBondPeak > s.exposure * 1.5)
           notes.push(['', `The bondline peaks ${f((resA.tBondPeak - s.exposure) / 60, 1)} minutes after burnout. That is soak-back: heat stored in the hot char and insulation keeps flowing inward once the gas has gone.`]);
-        drawWall(L, resA, s.caseT);
-        chart(resA, resR, s.bondLimit, s.exposure);
+        last = [L, resA, resR, s.caseT, s.bondLimit, s.exposure];
+        redraw();
       } else {
         r('peak').textContent = '—';
         root.querySelector('[data-peak]')!.className = 'readout';
@@ -257,51 +260,98 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
     function drawWall(L: number, res: WallResult, caseT: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-wall]')!;
       svg.replaceChildren();
-      const total = L + caseT, X = (mm: number) => 10 + (mm / total) * 460;
-      const seg = (a: number, b: number, fill: string, label: string, dark = false) => {
-        if (b - a <= 0) return;
-        svg.append(el('rect', { x: X(a), y: 8, width: Math.max(0.5, X(b) - X(a)), height: 26, fill, ...(fill === 'none' ? { stroke: 'var(--rd-muted)', 'stroke-dasharray': '3 3' } : {}) }));
-        if (X(b) - X(a) > 34) svg.append(el('text', { x: (X(a) + X(b)) / 2, y: 25, 'text-anchor': 'middle', 'font-size': 10, fill: dark ? '#e8ecef' : 'var(--rd-ink)' }, label));
-      };
-      seg(0, res.erosion, 'none', 'eroded');
-      seg(res.erosion, res.charFront, '#1b1d1f', 'char', true);
-      seg(res.charFront, L, 'var(--rd-insul)', 'virgin');
-      seg(L, total, 'var(--rd-steel)', 'case');
-      svg.append(el('text', { x: 10, y: 52, 'font-size': 10, fill: 'var(--rd-muted)' }, `to scale · ${f(L, 2)} mm insulation + ${f(caseT, 2)} mm case · hot gas on the left`));
+      const W = wide(svg), x0 = 58, x1 = W - 8, y = 8, h = 40, total = L + caseT;
+      svg.setAttribute('viewBox', `0 0 ${W} 118`);
+      const X = (mm: number) => x0 + (Math.min(mm, total) / total) * (x1 - x0);
+      const defs = el('defs', {});
+      defs.innerHTML = '<pattern id="inscalc-cut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" x2="0" y1="0" y2="7" stroke="var(--rd-ink)" stroke-opacity="0.25" stroke-width="1.4"></line></pattern>'
+        + '<marker id="inscalc-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L10,5 L0,9 Z" fill="var(--rd-hot)"></path></marker>';
+      svg.append(defs);
+      const layers: { a: number; b: number; name: string; fill: string }[] = [
+        { a: 0, b: res.erosion, name: 'eroded', fill: 'none' },
+        { a: res.erosion, b: res.charFront, name: 'char', fill: 'var(--rd-char)' },
+        { a: res.charFront, b: L, name: 'virgin', fill: 'var(--rd-insul)' },
+        { a: L, b: total, name: 'case', fill: 'var(--rd-steel)' },
+      ].filter((q) => q.b - q.a > 1e-6);
+      for (const q of layers) {
+        const a = X(q.a), w = Math.max(0.5, X(q.b) - a);
+        svg.append(el('rect', { x: a, y, width: w, height: h, fill: q.fill, stroke: q.fill === 'none' ? 'var(--rd-muted)' : 'var(--rd-ink)', 'stroke-width': q.fill === 'none' ? 1 : 0.8, 'stroke-opacity': q.fill === 'none' ? 1 : 0.45, ...(q.fill === 'none' ? { 'stroke-dasharray': '3 3' } : {}) }));
+        if (q.name === 'case') svg.append(el('rect', { x: a, y, width: w, height: h, fill: 'url(#inscalc-cut)' }));
+        // shrinkage cracks of the char, from the hot face
+        if (q.name === 'char' && w > 14) for (const [u, v] of [[0.16, 0.55], [0.42, 0.75], [0.7, 0.5], [0.9, 0.7]]) { const yy = y + h * u; svg.append(el('path', { d: `M${a},${yy} l${w * v * 0.4},2 l${w * v * 0.35},-3 l${w * v * 0.25},2`, fill: 'none', stroke: 'var(--rd-panel)', 'stroke-opacity': 0.5, 'stroke-width': 1 })); }
+      }
+      // hot gas on the exposed face
+      for (const yy of [y + 9, y + h - 9]) svg.append(el('line', { x1: x0 - 32, x2: x0 - 4, y1: yy, y2: yy, stroke: 'var(--rd-hot)', 'stroke-width': 1.6, 'marker-end': 'url(#inscalc-hot)' }));
+      svg.append(el('text', { x: x0 - 8, y: y + h / 2 + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-hot)' }, 'hot gas'));
+      // names and thicknesses below, moved apart where a layer is narrower than its text
+      const lab = layers.map((q) => { const t = `${f(q.b - q.a, 2)} mm`; return { q, t, c: (X(q.a) + X(q.b)) / 2, x: (X(q.a) + X(q.b)) / 2, w: Math.max(t.length, q.name.length) * 7 + 10 }; });
+      lab.forEach((l, k) => { l.x = Math.max(l.x, k ? lab[k - 1].x + (lab[k - 1].w + l.w) / 2 : l.w / 2); });
+      for (let k = lab.length - 1; k >= 0; k--) lab[k].x = Math.min(lab[k].x, k < lab.length - 1 ? lab[k + 1].x - (lab[k + 1].w + lab[k].w) / 2 : W - lab[k].w / 2);
+      for (const l of lab) {
+        svg.append(el('line', { x1: l.c, y1: y + h - 5, x2: l.x, y2: y + h + 11, stroke: 'var(--rd-ink)', 'stroke-width': 0.9, 'stroke-opacity': 0.8 }), el('circle', { cx: l.c, cy: y + h - 5, r: 2, fill: 'var(--rd-ink)' }));
+        svg.append(el('text', { x: l.x, y: y + h + 23, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, l.q.name));
+        svg.append(el('text', { x: l.x, y: y + h + 37, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, l.t));
+      }
+      svg.append(el('text', { x: W / 2, y: 112, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `to scale · insulation ${f(L, 2)} mm as built`));
     }
 
     function chart(a: WallResult, b: WallResult, lim: number, te: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
       svg.replaceChildren();
-      const W = 480, H = 240, Lm = 46, R = 12, T = 12, B = 36;
+      const W = wide(svg), H = 268, Lm = 46, R = 10, T = 22, B = 40;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const tMax = Math.max(a.history[a.history.length - 1].t, te * 3);
-      const yMax = Math.max(lim * 1.25, ...a.history.map((p) => p.bond)) * 1.05;
+      const yMax = Math.max(lim * 1.25, ...a.history.map((p) => p.bond * 1.12));
       const yMin = Math.min(...a.history.map((p) => p.bond)) - 5;
       // square-root time axis: resolves the burn and the long soak on one chart
       const X = (t: number) => Lm + Math.sqrt(t / tMax) * (W - Lm - R);
       const Y = (v: number) => H - B - ((v - yMin) / (yMax - yMin)) * (H - T - B);
-      const ticks = [te, 60, 300, 600, 1200, 1800, 3600].filter((t) => t <= tMax);
-      for (const t of [0, ...new Set(ticks)]) {
+      let px = -99;
+      for (const t of [0, 60, 300, 600, 1200, 1800, 3600].filter((q) => q <= tMax)) {
+        if (X(t) - px < 42) continue;
+        px = X(t);
         svg.append(el('line', { x1: X(t), x2: X(t), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(t), y: H - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: t === te ? 'var(--rd-accent)' : 'var(--rd-muted)' }, t === te ? 'burnout' : t >= 60 ? `${t / 60} min` : `${t}`));
+        svg.append(el('text', { x: X(t), y: H - B + 15, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-muted)' }, t >= 60 ? `${t / 60} min` : `${t}`));
       }
-      const step = (yMax - yMin) > 200 ? 50 : 25;
+      const step = [25, 50, 100, 200, 500].find((q) => (yMax - yMin) / q <= 8) ?? 1000;
       for (let v = Math.ceil(yMin / step) * step, _k = 0; (v <= yMax) && _k < 2000; v += step, _k++) {
         svg.append(el('line', { x1: Lm, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: Lm - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${v}`));
+        svg.append(el('text', { x: Lm - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--rd-muted)' }, `${v}`));
       }
-      svg.append(el('text', { x: (Lm + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'time (square-root scale)'));
-      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'bondline °C'));
+      svg.append(el('text', { x: (Lm + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'time (square-root scale)'));
+      svg.append(el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'bondline °C'));
       const path = (h: { t: number; bond: number }[]) => h.filter((p) => p.t <= tMax).map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.bond).toFixed(1)}`).join('');
       const band = path(a.history) + b.history.filter((p) => p.t <= tMax).reverse().map((p) => `L${X(p.t).toFixed(1)},${Y(p.bond).toFixed(1)}`).join('') + 'Z';
       svg.append(el('path', { d: band, fill: 'var(--rd-hot)', 'fill-opacity': 0.15 }));
-      svg.append(el('line', { x1: Lm, x2: W - R, y1: Y(lim), y2: Y(lim), stroke: 'var(--rd-accent)', 'stroke-dasharray': '6 4' }));
-      svg.append(el('text', { x: W - R - 4, y: Y(lim) - 5, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-accent)' }, `limit ${lim} °C`));
+      svg.append(el('line', { x1: X(te), x2: X(te), y1: T, y2: H - B, stroke: 'var(--rd-accent)', 'stroke-width': 1.4 }));
+      svg.append(el('text', { x: Math.max(Lm + 30, X(te)), y: T - 7, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-accent)' }, 'burnout'));
+      svg.append(el('line', { x1: Lm, x2: W - R, y1: Y(lim), y2: Y(lim), stroke: 'var(--rd-warn)', 'stroke-width': 1.4, 'stroke-dasharray': '6 4' }));
       svg.append(el('path', { d: path(b.history), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2 }));
       svg.append(el('path', { d: path(a.history), fill: 'none', stroke: 'var(--rd-hot)', 'stroke-width': 2.5 }));
-      svg.append(el('circle', { cx: X(a.tBondPeak), cy: Y(a.bondPeak), r: 4.5, fill: 'var(--rd-panel)', stroke: 'var(--rd-hot)', 'stroke-width': 2 }));
-      svg.append(el('text', { x: Lm + 6, y: T + 12, 'font-size': 10, fill: 'var(--rd-hot)' }, 'insulated face after burnout'));
-      svg.append(el('text', { x: Lm + 6, y: T + 26, 'font-size': 10, fill: 'var(--rd-blue)' }, 'radiating face after burnout'));
+      const label = (x: number, y: number, s: string, c: string, anchor: string) => svg.append(el('text', { x, y, 'text-anchor': anchor, 'font-size': 11.5, fill: c, class: 'halo' }, s));
+      const limY = Y(lim) - 6;
+      label(W - R - 3, limY, `limit ${lim} °C`, 'var(--rd-warn)', 'end');
+      // each curve has its name at the right end: the upper one above its line (below it where the limit is in the way),
+      // the lower one below
+      const span = (h: { t: number; bond: number }[], w: number) => h.filter((p) => p.t <= tMax && X(p.t) >= W - R - w - 4).map((p) => Y(p.bond));
+      const cw = 'insulated face'.length * 7;
+      let ya = Math.min(...span(a.history, cw)) - 8;
+      if (ya > limY - 14 && ya < Y(lim) + 14) ya = Math.max(...span(a.history, cw)) + 16;
+      label(W - R - 3, ya, 'insulated face', 'var(--rd-hot)', 'end');
+      let yb = Math.max(...span(b.history, cw + 7)) + 17;
+      if (yb > limY - 14 && yb < Y(lim) + 14) yb = Y(lim) + 17;
+      label(W - R - 3, Math.min(H - B - 6, yb), 'radiating face', 'var(--rd-blue)', 'end');
+      // the peak, with its value and time, to the left of the dot where the curve is still below it
+      const xp = X(a.tBondPeak), yp = Y(a.bondPeak), pt = a.tBondPeak < 90 ? `${f(a.tBondPeak, 0)} s` : `${f(a.tBondPeak / 60, a.tBondPeak < 600 ? 1 : 0).replace(/\.0$/, '')} min`;
+      const ps = `${f(a.bondPeak, 0)} °C at ${pt}`, left = xp - ps.length * 7 - 10 > Lm;
+      const ypl = Math.abs(yp - 13 - Y(lim)) < 9 ? Y(lim) - 6 : yp - 9;
+      svg.append(el('circle', { cx: xp, cy: yp, r: 4.5, fill: 'var(--rd-panel)', stroke: 'var(--rd-hot)', 'stroke-width': 2 }));
+      label(left ? xp - 6 : xp + 8, left ? ypl : Math.min(ypl, limY) - 15, ps, 'var(--rd-ink)', left ? 'end' : 'start');
+    }
+
+    if ('ResizeObserver' in window) {
+      let w = 0;
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; redraw(); } }).observe(root.querySelector('.ins-wall')!);
     }
 
     let timer = 0;

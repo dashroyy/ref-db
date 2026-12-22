@@ -51,18 +51,18 @@ const steps = [
       </clipPath>
     </defs>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="24" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="24" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <!-- measured size against true size -->
     <text x={plot.x0} y="52" font-size="12" fill="var(--rd-ink)">measured size, µm</text>
     <rect x={X(lsl)} y={plot.y1} width={X(usl) - X(lsl)} height={plot.y0 - plot.y1} fill="var(--rd-ok)" fill-opacity="0.07"></rect>
-    <text x={X((lsl + usl) / 2)} y={plot.y1 + 14} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">in tolerance</text>
+    <text x={X((lsl + usl) / 2)} y={plot.y1 + 14} font-size="12.5" text-anchor="middle" fill="var(--rd-muted)">in tolerance</text>
     {[0, 20, 40, 60, 80].map((v) => (
-      <text x={plot.x0 - 6} y={Y(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      <text x={plot.x0 - 6} y={Y(v) + 4} font-size="12.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
     ))}
     {[0, 20, 40, 60, 80].map((v) => (
-      <text x={X(v)} y={plot.y0 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+      <text x={X(v)} y={plot.y0 + 16} font-size="12.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
     ))}
     <text x={(plot.x0 + plot.x1) / 2} y={plot.y0 + 32} font-size="12" text-anchor="middle" fill="var(--rd-ink)">true size, µm over ⌀150.000 mm</text>
     <line x1={plot.x0} y1={plot.y0} x2={plot.x1} y2={plot.y0} stroke="var(--rd-line)"></line>
@@ -70,7 +70,8 @@ const steps = [
     <line x1={X(plot.v0)} y1={Y(plot.v0)} x2={X(plot.v1)} y2={Y(plot.v1)} stroke="var(--rd-line)" stroke-dasharray="2 4"></line>
     <line x1={X(lsl)} y1={plot.y1} x2={X(lsl)} y2={plot.y0} stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="5 4"></line>
     <line x1={X(usl)} y1={plot.y1} x2={X(usl)} y2={plot.y0} stroke="var(--rd-muted)" stroke-width="1.2" stroke-dasharray="5 4"></line>
-    <text x={X(usl) + 4} y={plot.y0 - 6} font-size="11.5" fill="var(--rd-muted)">USL</text>
+    <text x={X(lsl) + 4} y={plot.y1 + 14} font-size="12.5" fill="var(--rd-muted)">LSL</text>
+    <text x={X(usl) + 4} y={plot.y1 + 12} font-size="12.5" fill="var(--rd-muted)">USL</text>
     <g clip-path="url(#gb-plot)">
       <path data-k="dNew" d={S.dNew.d} fill="var(--rd-muted)" {...attrs(S.dNew)}></path>
       <path data-k="dRej" d={S.dRej.d} fill="var(--rd-muted)" fill-opacity="0.7" {...attrs(S.dRej)}></path>
@@ -80,32 +81,32 @@ const steps = [
     </g>
     <line data-k="accHi" x1={plot.x0} x2={plot.x1} stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.accHi)}></line>
     <line data-k="accLo" x1={plot.x0} x2={plot.x1} stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.accLo)}></line>
-    <text data-k="hiLab" x={plot.x1 + 6} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.hiLab)}>{S.hiLab.text}</text>
-    <text data-k="loLab" x={plot.x1 + 6} font-size="11.5" fill="var(--rd-ink)" {...attrs(S.loLab)}>{S.loLab.text}</text>
+    <text data-k="hiLab" x={plot.x1 + 6} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.hiLab)}>{S.hiLab.text}</text>
+    <text data-k="loLab" x={plot.x1 + 6} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.loLab)}>{S.loLab.text}</text>
 
     <!-- the decision table -->
     <g data-k="tbl" {...attrs(S.tbl)}>
       <text x={mid(cx0, cx1)} y={cy0 - 10} font-size="12" text-anchor="middle" fill="var(--rd-ink)">accepted</text>
       <text x={mid(cx1, cx2)} y={cy0 - 10} font-size="12" text-anchor="middle" fill="var(--rd-ink)">rejected</text>
-      <text x="436" y={mid(cy0, cy1) + 4} font-size="12" fill="var(--rd-ink)">in tolerance</text>
-      <text x="436" y={mid(cy1, cy2) + 4} font-size="12" fill="var(--rd-ink)">out of tolerance</text>
+      <text x={cx0 - 10} y={mid(cy0, cy1) + 4} font-size="12.5" text-anchor="end" fill="var(--rd-ink)">in tolerance</text>
+      <text x={cx0 - 10} y={mid(cy1, cy2) + 4} font-size="12.5" text-anchor="end" fill="var(--rd-ink)">out of tolerance</text>
       <rect x={cx0} y={cy0} width={cx1 - cx0} height={cy1 - cy0} fill="var(--rd-ok)" fill-opacity="0.12" stroke="var(--rd-line)"></rect>
       <rect x={cx1} y={cy0} width={cx2 - cx1} height={cy1 - cy0} fill="var(--rd-warn)" fill-opacity="0.18" stroke="var(--rd-line)"></rect>
       <rect x={cx0} y={cy1} width={cx1 - cx0} height={cy2 - cy1} fill="var(--rd-accent)" fill-opacity="0.18" stroke="var(--rd-line)"></rect>
       <rect x={cx1} y={cy1} width={cx2 - cx1} height={cy2 - cy1} fill="var(--rd-muted)" fill-opacity="0.1" stroke="var(--rd-line)"></rect>
-      <text x={mid(cx1, cx2)} y={cy0 + 18} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">false reject</text>
-      <text x={mid(cx0, cx1)} y={cy1 + 18} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">false accept</text>
-      <text x={cx0} y={cy2 + 20} font-size="11.5" fill="var(--rd-muted)">large: bores of these {n}</text>
-      <text x={cx0} y={cy2 + 35} font-size="11.5" fill="var(--rd-muted)">small: the risk for the process</text>
+      <text x={mid(cx1, cx2)} y={cy0 + 18} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">false reject</text>
+      <text x={mid(cx0, cx1)} y={cy1 + 18} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">false accept</text>
+      <text x={cx0} y={cy2 + 20} font-size="12.5" fill="var(--rd-muted)">large: bores of these {n}</text>
+      <text x={cx0} y={cy2 + 35} font-size="12.5" fill="var(--rd-muted)">small: the risk for the process</text>
     </g>
     <text data-k="nOk" x={mid(cx0, cx1)} y={cy0 + 46} font-size="22" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.nOk)}>{S.nOk.text}</text>
     <text data-k="nFr" x={mid(cx1, cx2)} y={cy0 + 46} font-size="22" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.nFr)}>{S.nFr.text}</text>
     <text data-k="nFa" x={mid(cx0, cx1)} y={cy1 + 46} font-size="22" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.nFa)}>{S.nFa.text}</text>
     <text data-k="nRej" x={mid(cx1, cx2)} y={cy1 + 46} font-size="22" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.nRej)}>{S.nRej.text}</text>
-    <text data-k="qOk" x={mid(cx0, cx1)} y={cy0 + 70} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.qOk)}>{S.qOk.text}</text>
-    <text data-k="qFr" x={mid(cx1, cx2)} y={cy0 + 70} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.qFr)}>{S.qFr.text}</text>
-    <text data-k="qFa" x={mid(cx0, cx1)} y={cy1 + 70} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.qFa)}>{S.qFa.text}</text>
-    <text data-k="qRej" x={mid(cx1, cx2)} y={cy1 + 70} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.qRej)}>{S.qRej.text}</text>
+    <text data-k="qOk" x={mid(cx0, cx1)} y={cy0 + 70} font-size="12.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.qOk)}>{S.qOk.text}</text>
+    <text data-k="qFr" x={mid(cx1, cx2)} y={cy0 + 70} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.qFr)}>{S.qFr.text}</text>
+    <text data-k="qFa" x={mid(cx0, cx1)} y={cy1 + 70} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.qFa)}>{S.qFa.text}</text>
+    <text data-k="qRej" x={mid(cx1, cx2)} y={cy1 + 70} font-size="12.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.qRej)}>{S.qRej.text}</text>
   </svg>
   <Fragment slot="caption">
     The ⌀150 H8 seal bore of the worked example, measured with u<sub>c</sub> = {uc} µm. The drifted process

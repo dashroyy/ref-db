@@ -83,6 +83,7 @@ const EVENTS = [
 </div>
 
 <style is:global>
+  .dutycalc .hc-fig svg { width: 100%; height: auto; display: block; font-family: var(--sl-font-mono); }
   .dutycalc .readout dd small { display: block; margin-top: 0.15rem; }
   .dutycalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
   .dutycalc .pv-notes li.bad { color: var(--rd-accent); }
@@ -101,9 +102,11 @@ const EVENTS = [
 <script>
   import { lifeCycle, rainflow, rainflowTable, rainflowTsv, histogram, equivalent, reversals, parseSeries, drop, tauFor, type Cycle } from '../lib/duty';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
+  import { placer, clearGrid, type Pt, type Place } from '../lib/chartlabels';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 0) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+  const dec = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 1 });
   const sig = (v: number) => (!Number.isFinite(v) ? '—' : v === 0 ? '0' : Math.abs(v) >= 100 ? f(v) : Math.abs(v) >= 0.01 ? (+v.toPrecision(3)).toLocaleString('en-GB') : v.toExponential(1));
   type Row = { dt: string; dd: string; cls?: string; primary?: boolean };
   const EVENTS: [string, string][] = [['pr', 'Proof'], ['lk', 'Leak checks'], ['ac', 'Acceptance'], ['fl', 'Flight'], ['ot', 'Other']];
@@ -120,12 +123,15 @@ const EVENTS = [
       svg.append(e);
       return e;
     };
-    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', fs = 10) =>
-      el('text', { x, y, 'text-anchor': anchor, 'font-size': fs, fill: c, stroke: 'var(--rd-panel)', 'stroke-width': 3, 'paint-order': 'stroke' }, s);
-    const width = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+    const txt = (x: number, y: number, s: string, c = 'var(--rd-ink)', anchor = 'start', more: Record<string, string | number> = {}) =>
+      el('text', { x, y, 'text-anchor': anchor, 'font-size': 12, fill: c, class: 'halo', ...more }, s);
+    const BOLD = { 'font-weight': 600 }, upright = (y: number) => ({ transform: `rotate(-90 12 ${y})` });
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 420)));
     const frame = (H: number) => { svg.replaceChildren(); const W = width(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return W; };
-    const nice = (m: number) => { const e = 10 ** Math.floor(Math.log10(m)); return [1, 2, 2.5, 5, 10].map((k) => k * e).find((s) => m / s <= 6)!; };
-    const line = (pts: [number, number][], c: string, w = 2, dash = '') => el('polyline', { points: pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-dasharray': dash });
+    const solid = (c: string, k = 78) => `color-mix(in srgb, ${c} ${k}%, var(--rd-panel2))`; // an opaque bar: the grid does not show through it
+    const nice = (m: number, n = 6) => { const e = 10 ** Math.floor(Math.log10(m / n)); return [1, 2, 5, 10].map((k) => k * e).find((s) => m / s <= n + 0.2)!; };
+    const line = (pts: Pt[], c: string, w = 2, dash = '') => el('polyline', { points: pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-dasharray': dash });
+    const grid = (x1: number, y1: number, x2: number, y2: number) => el('line', { 'data-grid': '', x1, x2, y1, y2, stroke: 'var(--rd-line)' });
     let mode = 'life';
     let draw: (() => void) | null = null;
 
@@ -146,17 +152,22 @@ const EVENTS = [
       if (proof && proof.share > 0.4) notes.push(['', `The proof test is ${f(proof.share * 100)}% of the pressure damage. "Single use" describes the mission, not the life of the hardware.`]);
       notes.push(['', 'Every disassembly adds a leak check and a reassembly: thread wear, seal reuse and new preload. Count them.']);
       return () => {
-        const H = 40 + r.rows.length * 34 + 30, W = frame(H), L = 104, R = 12, T = 20;
+        const rowH = 34, T = 8, yAx = T + r.rows.length * rowH + 4, H = yAx + 44, W = frame(H), L = 98, R = 20;
         const max = Math.max(...r.rows.map((x) => x.eq));
-        const X = (v: number) => L + (v / max) * (W - L - R - 46);
+        // the value and the share stand after each bar, inside the plot
+        const small = (v: number) => (v < 1e-4 ? 'below 0.0001' : v < 0.01 ? String(+v.toPrecision(2)) : sig(v));
+        const said = r.rows.map((x) => `${small(x.eq)}${x.share >= 0.01 ? ` · ${f(x.share * 100)}%` : ''}`);
+        const xMax = max / (1 - (Math.max(...r.rows.map((x, k) => (x.eq > 0.5 * max ? said[k].length : 0))) * 7.4 + 14) / (W - L - R));
+        const X = (v: number) => L + (v / xMax) * (W - L - R), sx = nice(xMax, W > 600 ? 9 : 4);
+        for (let v = 0, _k = 0; (v <= xMax * (1 + 1e-9)) && _k < 2000; v += sx, _k++) { grid(X(v), T, X(v), yAx); txt(X(v), yAx + 17, sig(+v.toPrecision(6)), 'var(--rd-muted)', 'middle'); }
         r.rows.forEach((x, k) => {
-          const y = T + k * 34;
-          el('text', { x: L - 6, y: y + 15, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-ink)' }, x.name);
-          el('rect', { x: L, y: y + 4, width: Math.max(1.5, X(x.eq) - L), height: 16, rx: 3, fill: x === top ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': 0.7 });
-          txt(X(x.eq) + 4, y + 16, sig(x.eq), 'var(--rd-muted)');
+          const y = T + k * rowH + 7;
+          txt(L - 8, y + 14, x.name, 'var(--rd-ink)', 'end', x === top ? BOLD : {});
+          el('rect', { x: L, y, width: Math.max(1.5, X(x.eq) - L), height: rowH - 14, rx: 2, fill: solid(x === top ? 'var(--rd-accent)' : 'var(--rd-blue)') });
+          txt(X(x.eq) + 7, y + 14, said[k], 'var(--rd-ink)', 'start', x === top ? BOLD : {});
         });
-        el('line', { x1: L, x2: L, y1: T, y2: T + r.rows.length * 34, stroke: 'var(--rd-muted)' });
-        el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'equivalent cycles at MEOP');
+        el('line', { x1: L, x2: L, y1: T, y2: yAx, stroke: 'var(--rd-muted)' });
+        txt((L + W - R) / 2, H - 7, 'equivalent cycles at MEOP', 'var(--rd-ink)', 'middle');
       };
     }
 
@@ -169,39 +180,41 @@ const EVENTS = [
       const c = rainflow(x);
       // a flat history has no reversal, so there is nothing to count
       if (!c.length) { rows.push({ dt: 'Equivalent cycles', dd: '—', primary: true }); notes.push(['bad', 'The history has no load reversal. Enter values that change.']); return null; }
-      const span = Math.max(...x) - Math.min(...x), h = histogram(c, Math.max(span, 1e-9) / 1000);
+      // ranges are grouped to a power of ten, about a thousandth of the span, so that 0.8 stays 0.8
+      const span = Math.max(...x) - Math.min(...x), step = 10 ** (Math.floor(Math.log10(Math.max(span, 1e-9))) - 3), h = histogram(c, step);
       const n = c.reduce((a, k) => a + k.count, 0), eq = equivalent(c, ref, m);
       rows.push({ dt: 'Equivalent cycles', dd: `${sig(eq)} <small>at a range of ${sig(ref)}, slope ${f(m, 1)}</small>`, primary: true });
       rows.push({ dt: 'Cycles counted', dd: `${f(n, 1)} <small>${c.filter((k) => k.count === 0.5).length} half cycles · ${reversals(x).length} reversals</small>` });
       rows.push({ dt: 'Largest range', dd: `${sig(h[0].range)} <small>${f(h[0].count, 1)} cycles</small>` });
       // range, mean and count of each group: the input to a mean-stress correction
-      lastTable = rainflowTable(c, 10 ** (Math.floor(Math.log10(Math.max(span, 1e-9))) - 3));
+      lastTable = rainflowTable(c, step);
       const shown = lastTable.slice(0, 12);
       rows.push({ dt: 'Rainflow table', dd: `<table class="rf-table"><thead><tr><th>Range</th><th>Mean</th><th>Cycles</th></tr></thead><tbody>${shown.map((k) => `<tr><td>${sig(k.range)}</td><td>${sig(k.mean)}</td><td>${f(k.count, k.count % 1 ? 1 : 0)}</td></tr>`).join('')}</tbody></table>${lastTable.length > shown.length ? `<small>${lastTable.length - shown.length} more rows: copy the table to see all of them</small>` : ''}` });
       const small = c.filter((k) => k.range < 0.2 * ref).reduce((a, k) => a + k.count * (k.range / ref) ** m, 0);
       notes.push(['', `Ranges below 20% of the reference give ${f((small / eq) * 100, 1)}% of the damage. The largest cycles control it; an extra small cycle hardly matters, an extra large one does.`]);
       notes.push(['', 'Rainflow counts the closed loops of the stress–strain response. The largest cycle runs from the lowest to the highest value in the history, even if they are far apart in time.']);
       return () => {
-        const H = 240, W = frame(H), L = 40, R = 12;
-        // the history
-        const y0 = Math.min(...x), y1 = Math.max(...x), T1 = 16, B1 = 96;
-        const X = (i: number) => L + (i / (x.length - 1)) * (W - L - R), Y = (v: number) => B1 - ((v - y0) / (y1 - y0 || 1)) * (B1 - T1);
-        el('line', { x1: L, x2: W - R, y1: B1, y2: B1, stroke: 'var(--rd-line)' });
-        line(x.map((v, i) => [X(i), Y(v)]), 'var(--rd-blue)', 1.8);
-        el('text', { x: L - 4, y: T1 + 4, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, sig(y1));
-        el('text', { x: L - 4, y: B1 + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, sig(y0));
-        txt(W - R, T1 - 4, 'history', 'var(--rd-muted)', 'end');
-        // the histogram: range against count
-        const hb = h.slice(0, 8), T2 = 120, B2 = 208, cMax = Math.max(...hb.map((k) => k.count));
-        const bw = Math.min(36, (W - L - R) / hb.length - 6);
+        const H = 356, W = frame(H), L = 56, R = 14;
+        // the history, and its values in time order
+        const lo = Math.min(...x, 0), hi = Math.max(...x, 0), T1 = 14, B1 = 136, sy = nice(hi - lo || 1, 5), y0 = Math.floor(lo / sy + 1e-9) * sy, y1 = Math.max(hi, y0 + sy);
+        const X = (i: number) => L + 6 + (i / (x.length - 1)) * (W - L - R - 12), Y = (v: number) => B1 - ((v - y0) / (y1 - y0)) * (B1 - T1);
+        for (let v = y0, _k = 0; (v <= y1 + sy * 1e-6) && _k < 2000; v += sy, _k++) { grid(L, Y(v), W - R, Y(v)); txt(L - 6, Y(v) + 4, sig(+v.toPrecision(6)).replace('-', '−'), 'var(--rd-muted)', 'end'); }
+        line(x.map((v, i): Pt => [X(i), Y(v)]), 'var(--rd-blue)', 2);
+        if (x.length <= 60) x.forEach((v, i) => el('circle', { cx: X(i), cy: Y(v), r: 2.6, fill: 'var(--rd-blue)' }));
+        txt(12, (T1 + B1) / 2, 'load history', 'var(--rd-ink)', 'middle', upright((T1 + B1) / 2));
+        txt((L + W - R) / 2, B1 + 17, 'values in time order', 'var(--rd-ink)', 'middle');
+        // the count: one bar for each range, the largest range first
+        const most = W > 600 ? 12 : 6, hb = h.slice(0, most), T2 = 186, B2 = 312, cMax = Math.max(...hb.map((k) => k.count));
+        const pitch = (W - L - R) / Math.max(hb.length, 4), bw = Math.min(64, pitch * 0.6);
         hb.forEach((k, i) => {
-          const x0 = L + i * (bw + 6), hgt = (k.count / cMax) * (B2 - T2 - 12);
-          el('rect', { x: x0, y: B2 - hgt, width: bw, height: hgt, rx: 2, fill: i === 0 ? 'var(--rd-accent)' : 'var(--rd-blue)', 'fill-opacity': 0.7 });
-          el('text', { x: x0 + bw / 2, y: B2 - hgt - 3, 'text-anchor': 'middle', 'font-size': 9, fill: 'var(--rd-ink)' }, f(k.count, k.count % 1 ? 1 : 0));
-          el('text', { x: x0 + bw / 2, y: B2 + 12, 'text-anchor': 'middle', 'font-size': 9, fill: 'var(--rd-muted)' }, sig(k.range));
+          const xm = L + (i + 0.5) * pitch, hgt = (k.count / cMax) * (B2 - T2 - 16);
+          el('rect', { x: xm - bw / 2, y: B2 - hgt, width: bw, height: hgt, rx: 2, fill: solid(i === 0 ? 'var(--rd-accent)' : 'var(--rd-blue)') });
+          txt(xm, B2 - hgt - 6, f(k.count, k.count % 1 ? 1 : 0), 'var(--rd-ink)', 'middle', BOLD);
+          txt(xm, B2 + 17, sig(k.range), 'var(--rd-muted)', 'middle');
         });
         el('line', { x1: L, x2: W - R, y1: B2, y2: B2, stroke: 'var(--rd-muted)' });
-        el('text', { x: (L + W - R) / 2, y: H - 5, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-ink)' }, 'range (cycles above each bar)');
+        txt(12, (T2 + B2) / 2, 'cycles', 'var(--rd-ink)', 'middle', upright((T2 + B2) / 2));
+        txt((L + W - R) / 2, H - 7, h.length > hb.length ? `range, the largest ${hb.length} of ${h.length}` : 'range, in the unit of the history', 'var(--rd-ink)', 'middle');
       };
     }
 
@@ -219,18 +232,28 @@ const EVENTS = [
       notes.push(['', 'The peak depends on the pulse duration, which the surface and the packaging set, as much as on the height. Softer support gives a longer pulse, a lower peak and more stroke.']);
       notes.push(['', 'A component on a resonant mount can see more than the input peak. Compare the pulse with its natural frequency (shock response spectrum).']);
       return () => {
-        const H = 220, W = frame(H), L = 46, R = 12, T = 14, B = 32;
-        const t2 = gl ? tauFor(gl, h, e) : NaN, tMax = Math.max(tau, Number.isFinite(t2) ? t2 : 0) * 1.25 * 1000;
-        const gMax = Math.max(d.g, gl || 0) * 1.15;
+        const H = width() > 600 ? 310 : 276, W = frame(H), L = 50, R = 20, T = 12, B = 44;
+        const t2 = gl ? tauFor(gl, h, e) : NaN, two = Number.isFinite(t2) && t2 > 0, tMax = Math.max(tau, two ? t2 : 0) * 1.25 * 1000;
+        const gMax = Math.max(d.g, gl || 0, 1e-6) * 1.15;
         const X = (ms: number) => L + (ms / tMax) * (W - L - R), Y = (g: number) => H - B - (g / gMax) * (H - T - B);
         const sx = nice(tMax), sy = nice(gMax);
-        for (let t = 0, _k = 0; (t <= tMax + 1e-9) && _k < 2000; t += sx, _k++) { el('line', { x1: X(t), x2: X(t), y1: T, y2: H - B, stroke: 'var(--rd-line)' }); el('text', { x: X(t), y: H - B + 13, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+t.toFixed(1))); }
-        for (let g = 0, _k = 0; (g <= gMax) && _k < 2000; g += sy, _k++) { el('line', { x1: L, x2: W - R, y1: Y(g), y2: Y(g), stroke: 'var(--rd-line)' }); if (Y(g) < H - B - 6) el('text', { x: L - 4, y: Y(g) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, String(+g.toFixed(1))); }
-        const pulse = (tt: number, A: number, c: string, w: number, dash = '') => line(Array.from({ length: 41 }, (_, k): [number, number] => { const t = (tt * k) / 40; return [X(t * 1000), Y(A * Math.sin((Math.PI * t) / tt))]; }), c, w, dash);
-        pulse(tau, d.g, 'var(--rd-accent)', 2.4);
-        if (Number.isFinite(t2)) { pulse(t2, gl!, 'var(--rd-ok)', 1.8, '5 3'); line([[L, Y(gl!)], [W - R, Y(gl!)]], 'var(--rd-ok)', 1, '2 3'); txt(W - R - 4, Y(gl!) - 5, 'allowed', 'var(--rd-ok)', 'end'); }
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'time, ms');
-        el('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, 'acceleration, g');
+        for (let t = 0, _k = 0; (t <= tMax * (1 + 1e-9)) && _k < 2000; t += sx, _k++) { grid(X(t), T, X(t), H - B); txt(X(t), H - B + 17, String(+t.toPrecision(6)), 'var(--rd-muted)', 'middle'); }
+        for (let g = 0, _k = 0; (g <= gMax) && _k < 2000; g += sy, _k++) { grid(L, Y(g), W - R, Y(g)); txt(L - 6, Y(g) + 4, String(+g.toPrecision(6)), 'var(--rd-muted)', 'end'); }
+        const pulse = (tt: number, A: number) => Array.from({ length: 61 }, (_, k): Pt => { const t = (tt * k) / 60; return [X(t * 1000), Y(A * Math.sin((Math.PI * t) / tt))]; });
+        const p1 = pulse(tau, d.g), p2 = two ? pulse(t2, gl!) : [], flat: Pt[] = gl ? [[L, Y(gl)], [W - R, Y(gl)]] : [];
+        if (gl) line(flat, 'var(--rd-ok)', 1.2, '2 3');
+        if (two) line(p2, 'var(--rd-ok)', 2, '6 3');
+        line(p1, 'var(--rd-accent)', 2.6);
+        // a pulse has its name beside its falling side, from the top down
+        const at = placer([L + 3, T, W - 2, H - B - 3], [p1, p2, flat]);
+        const beside = (p: Pt[], from: number): Place[] => p.slice(from, 58).flatMap(([x, y]): Place[] => [[x + 10, y + 4, 'start'], [x + 18, y + 4, 'start'], [x + 30, y + 4, 'start']]);
+        const say = (texts: string[], places: Place[], c: string, more = {}) => { for (const t of texts) { const q = at.put(t, 12, places); if (q) { txt(q[0], q[1], t, c, q[2], more); return; } } };
+        const peak = `${dec(d.g)} g for ${dec(tau * 1000)} ms`;
+        say([peak, `${dec(d.g)} g`], beside(p1, 34), 'var(--rd-accent)', BOLD);
+        if (gl) say([`allowed ${dec(gl)} g`], [[W - R - 4, Y(gl) - 7, 'end'], [W - R - 4, Y(gl) + 16, 'end'], [L + 6, Y(gl) - 7, 'start']], 'var(--rd-ok)');
+        if (two) say([`${dec(gl!)} g for ${dec(t2 * 1000)} ms`, `${dec(t2 * 1000)} ms`], beside(p2, 38), 'var(--rd-ok)');
+        txt((L + W - R) / 2, H - 7, 'time, ms', 'var(--rd-ink)', 'middle');
+        txt(12, (T + H - B) / 2, 'acceleration, g', 'var(--rd-ink)', 'middle', upright((T + H - B) / 2));
       };
     }
 
@@ -243,17 +266,18 @@ const EVENTS = [
 
     const RUN: Record<string, typeof runLife> = { life: runLife, rf: runRf, drop: runDrop };
     const CAPS: Record<string, string> = {
-      life: 'Equivalent cycles at MEOP from each event. The largest share is red.',
-      rf: 'Top: the history. Bottom: the rainflow count, cycles against range, the largest range in red.',
-      drop: 'The shock pulse (solid) and, with an allowed level, the longer pulse that stays inside it (dashed).',
+      life: 'Each event as equivalent cycles at MEOP, with its share of the damage.',
+      rf: 'The load history, and its rainflow count: the number of cycles at each range.',
+      drop: 'The shock pulse of the drop (solid). With an allowed level, the dashed pulse has the same change of velocity and its peak at that level.',
     };
+    const paint = () => { if (draw) { draw(); clearGrid(svg); } else svg.replaceChildren(); };
     function run() {
       const rows: Row[] = [], notes: [string, string][] = [];
       draw = RUN[mode](rows, notes);
       root.querySelector('[data-out]')!.innerHTML = rows.map((r) => `<div class="readout${r.primary ? ' primary' : ''}${r.cls ? ` ${r.cls}` : ''}"><dt>${r.dt}</dt><dd>${r.dd}</dd></div>`).join('');
       root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');
       root.querySelector('[data-cap]')!.textContent = CAPS[mode];
-      if (draw) draw(); else svg.replaceChildren();
+      paint();
     }
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
     const select = (key: string, focus = false) => {
@@ -272,7 +296,7 @@ const EVENTS = [
     });
     if ('ResizeObserver' in window) {
       let w = 0;
-      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (draw && Math.abs(nw - w) > 8) { w = nw; draw(); } }).observe(svg);
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (draw && Math.abs(nw - w) > 8) { w = nw; paint(); } }).observe(svg);
     }
     let timer = 0;
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 150); });

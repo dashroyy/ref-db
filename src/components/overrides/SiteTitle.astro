@@ -10,7 +10,7 @@ const base = import.meta.env.BASE_URL;
     <path d="M16 32 H38" stroke="var(--rd-blue)" stroke-width="4" stroke-linecap="round"></path>
   </svg>
   <span class="brand">REF<span class="stamp">·</span>DB</span>
-  <span class="brand-sub">Rocket motor &amp; mechanical design reference</span>
+  <span class="brand-sub">Solid rocket motor design reference</span>
 </a>
 
 <style>
@@ -26,22 +26,19 @@ const base = import.meta.env.BASE_URL;
   .brand {
     font-family: var(--sl-font-mono);
     font-weight: 600;
-    font-size: 1.35rem;
-    letter-spacing: 0.08em;
+    font-size: 1.3rem;
+    letter-spacing: 0.03em;
     white-space: nowrap;
   }
   .stamp { color: var(--sl-color-accent); }
   .brand-sub {
-    font-family: var(--sl-font-mono);
-    font-size: 0.68rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-size: 0.85rem;
     color: var(--sl-color-gray-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    border-left: 1px solid var(--sl-color-gray-5);
-    padding-left: 0.6rem;
+    border-left: 1px solid var(--hud-edge-strong);
+    padding-left: 0.75rem;
   }
   @media (max-width: 72rem) { .brand-sub { display: none; } }
 </style>

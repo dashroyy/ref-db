@@ -5,14 +5,13 @@
 // the rail: the key topics with ADVANCED off, every zone with it on. A change of ADVANCED builds the map again.
 import '../styles/starmap.css';
 import { buildMap, EMBLEMS, TASKS, icoSvg, type MapData } from '../lib/starmap';
-import { route, hrefOf, BRIEFING } from '../data/zones.mjs';
+import { route, hrefOf, BRIEFING, word } from '../data/zones.mjs';
 import { initStarMap } from './starmap-scene';
 
 const base = import.meta.env.BASE_URL;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const two = (n: number) => String(n).padStart(2, '0');
 const page = (path: string) => path.replace(/index\.html$/, '').replace(/\/?$/, '/');
-const topics = (n: number) => `${n} ${n === 1 ? 'TOPIC' : 'TOPICS'}`;
+const topics = (n: number) => `${n} ${n === 1 ? 'topic' : 'topics'}`;
 const advanced = () => document.documentElement.classList.contains('adv');
 
 let root: HTMLElement | null = null, building: Promise<HTMLElement> | null = null;
@@ -31,28 +30,26 @@ function hud(map: MapData) {
   <div class="sm-vignette" aria-hidden="true"></div>
   <div class="sm-labels" data-labels aria-hidden="true"></div>
   <div class="sm-reticle off" data-reticle aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <div class="sm-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <header class="sm-top">
     <div class="sm-id">
-      <span class="k"><span class="dot"></span>REF·DB · NAVIGATION CONSOLE</span>
-      <span class="t">STAR MAP</span>
-      <span class="crumb" data-crumb>SYSTEM</span>
+      <span class="t">Star map</span>
+      <span class="crumb" data-crumb>All phases</span>
     </div>
     <div class="sm-right">
       <dl class="sm-stats">
-        <div><dt>${map.keyOnly ? 'KEY TOPICS' : 'TOPICS'}</dt><dd>${map.shown}${map.keyOnly ? `<small>/${map.all}</small>` : ''}</dd></div>
-        <div><dt>PHASES</dt><dd>${map.planets.length}</dd></div>
+        <div><dt>${map.keyOnly ? 'Key topics' : 'Topics'}</dt><dd>${map.shown}${map.keyOnly ? `<small>/${map.all}</small>` : ''}</dd></div>
+        <div><dt>Phases</dt><dd>${map.planets.length}</dd></div>
       </dl>
       <button type="button" class="sm-close sm-adv" data-adv-set="${map.keyOnly ? 'on' : 'off'}"
-        title="${map.keyOnly ? `Turn on ADVANCED: show all ${map.all} topics` : 'Turn off ADVANCED: show the key topics only'}">${map.keyOnly ? 'SHOW ALL' : 'KEY ONLY'}</button>
-      <button type="button" class="sm-close" data-close aria-label="Close the star map">✕ CLOSE</button>
+        title="${map.keyOnly ? `Turn on ADVANCED: show all ${map.all} topics` : 'Turn off ADVANCED: show the key topics only'}">${map.keyOnly ? 'Show all topics' : 'Key topics only'}</button>
+      <button type="button" class="sm-close" data-close aria-label="Close the star map">Close</button>
     </div>
   </header>
   <aside class="sm-panel sm-plate" data-panel hidden aria-label="The zones of this phase">
     ${map.planets.map((p) => `
     <section data-phase="${p.k}" hidden style="--pc:${p.color}">
-      <p class="k">PHASE ${p.index + 1} OF ${map.planets.length} · ${topics(p.moons.length)}</p>
-      <h2>${esc(p.n)}</h2>
+      <p class="k">Phase ${p.index + 1} of ${map.planets.length} · ${topics(p.moons.length)}</p>
+      <h2>${esc(word(p.n))}</h2>
       <p class="s">${esc(p.sub)}</p>
       <p class="d">${esc(p.d)}</p>
       <p class="em">${esc(EMBLEMS[p.k]?.what ?? '')}</p>
@@ -60,39 +57,39 @@ function hud(map: MapData) {
     </section>`).join('')}
   </aside>
   <aside class="sm-brief sm-plate" data-brief hidden aria-label="Overview briefing">
-    <p class="k">${esc(map.sun.label.toUpperCase())} · THE SUN</p>
+    <p class="k">${esc(map.sun.label)}, at the centre</p>
     <h2>REF<span>·</span>DB</h2>
     <p class="lead">Learn the concept, see it, then run the numbers. A working reference for solid rocket motor hardware (cases, grains, insulation, seals and materials). A newcomer can learn from it and an engineer can use it.</p>
     <div class="ways">
-      <button type="button" data-open-search><b>01 · SEARCH</b><span>You know the word: press <kbd>/</kbd> and type it.</span></button>
-      <a href="#sm-tasks" data-to-tasks><b>02 · START A TASK</b><span>You know the job: pick the question below.</span></a>
-      <button type="button" data-route-start><b>03 · FOLLOW THE ROUTE</b><span>Fly to phase 1 and work outwards.</span></button>
+      <button type="button" data-open-search><b>Search</b><span>You know the word: press <kbd>/</kbd> and type it.</span></button>
+      <a href="#sm-tasks" data-to-tasks><b>Start from a question</b><span>You know the job: pick the question below.</span></a>
+      <button type="button" data-route-start><b>Follow the route</b><span>Fly to phase 1 and work outwards.</span></button>
     </div>
-    <h3 id="sm-tasks">Start a task</h3>
+    <h3 id="sm-tasks">Start from a question</h3>
     <ul class="tasks">${tasks.map((t) => `<li style="--pc: var(--ph-${t.item!.phase})"><a href="${hrefOf(t.item!, base)}"><b>${ico(t.item!.ico)}</b>${esc(t.q)}</a></li>`).join('')}</ul>
     <h3>How every page works</h3>
     <p class="seq">Intuition → analogy → diagram → equations → interactive tool → worked example → where it stops → on the drawing → references.</p>
-    <p class="note">${map.keyOnly ? `The map shows the key topics. SHOW ALL turns on ADVANCED and shows all ${map.all}.` : `The map shows all ${map.all} topics. KEY ONLY turns off ADVANCED and shows the key topics.`}</p>
+    <p class="note">${map.keyOnly ? `The map shows the key topics. “Show all topics” turns on Advanced and shows all ${map.all}.` : `The map shows all ${map.all} topics. “Key topics only” turns off Advanced.`}</p>
     <p class="note">Reference aid only: typical guidance for early design and learning. Verify against the current standard and your programme's approved data before release.</p>
     <p class="links"><a href="${map.sun.href}">Overview page</a> · ${BRIEFING.map((x) => `<a href="${brief(x.slug)}">${esc(x.label)}</a>`).join(' · ')}</p>
   </aside>
   <div class="sm-card sm-plate" data-card hidden></div>
   <nav class="sm-route" aria-label="Phases">
-    <button type="button" data-go="system" aria-pressed="true">◎ SYSTEM</button>
-    <button type="button" data-go="sun" aria-pressed="false" style="--pc:#ffb35c"><b>☉</b> OVERVIEW</button>
-    ${map.planets.map((p) => `<button type="button" data-go="${p.k}" aria-pressed="false" style="--pc:${p.color}"><b>${two(p.index + 1)}</b> ${esc(p.n)}</button>`).join('')}
+    <button type="button" data-go="system" aria-pressed="true">All phases</button>
+    <button type="button" data-go="sun" aria-pressed="false" style="--pc:#ffb35c">Overview</button>
+    ${map.planets.map((p) => `<button type="button" data-go="${p.k}" aria-pressed="false" style="--pc:${p.color}"><i class="dot"></i>${esc(word(p.n))}</button>`).join('')}
   </nav>
   <div class="sm-ctl">
     <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
     <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
   </div>
-  <p class="sm-hint" aria-hidden="true">DRAG TO TURN · SCROLL TO ZOOM · ESC TO GO BACK</p>
+  <p class="sm-hint" aria-hidden="true">Drag to turn, scroll to zoom, Esc to go back</p>
   <p class="sm-live" data-live aria-live="polite"></p>
   <canvas class="sm-warp" data-warp hidden aria-hidden="true"></canvas>
   <div class="sm-index">
-    <p class="sm-index-head">THE ROUTE · ${shown} <button type="button" class="sm-close" data-close>✕ CLOSE</button></p>
+    <p class="sm-index-head">The route: ${shown} <button type="button" class="sm-close" data-close>Close</button></p>
     <a class="sun" href="${map.sun.href}"><b>${ico(map.sun.ico)}</b> ${esc(map.sun.label)}</a>
-    ${map.planets.map((p) => `<div style="--pc:${p.color}"><p class="ph"><b>${two(p.index + 1)}</b> ${esc(p.n)} <span>${esc(p.sub)}</span></p>
+    ${map.planets.map((p) => `<div style="--pc:${p.color}"><p class="ph"><b>${p.index + 1}</b> ${esc(word(p.n))} <span>${esc(p.sub)}</span></p>
       <ul>${p.moons.map((m) => `<li><a href="${m.href}" class="${m.v2 ? '' : 'v1'}"><b>${ico(m.ico)}</b> ${esc(m.label)}</a></li>`).join('')}</ul></div>`).join('')}
   </div>`;
 }

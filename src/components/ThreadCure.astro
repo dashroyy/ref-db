@@ -5,6 +5,7 @@
 // cured threads on removal, blind inserts that stayed wet, preloaded window bolts dry after 16 days. Then the process
 // on the drawing, witness specimens and the NESC proposal for a direct check. State: cure() in src/lib/explainers.ts.
 import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
 import { CURE, cure, cureX, cureYp, cureYt, cureNm, attrs } from '../lib/explainers';
 
 const S = cure([1, 1, 1, 1]);
@@ -14,29 +15,35 @@ const N = cureNm;
 const steps = [
   {
     ms: H.ms[0],
-    html: `<b>Cures only between metal, without air.</b> A thread locker of this type is an anaerobic liquid. It cures only where the liquid is confined between two metal surfaces and air is kept out. The metal starts the reaction. In the thread gap, both conditions are present. In the fillet at the counterbore and in the squeeze-out, air touches the liquid, so it stays wet. In the NESC tests with grade 078, all specimens had wet liquid near the surface and the counterbore. The metal sets the speed. On the 242 data sheet, M10 steel nuts and bolts with no primer reach about 67% of full strength at 1 h. Stainless steel reaches only about 31% of the full strength on steel at 24 h. In the 2012 report, the lot test of grade 078 used a zinc-plated steel bolt and nut. For repairs, the Shuttle Orbiter programme verified the liquid and the process on zinc-plated steel coupons. It then wanted coupons of the joint materials.`,
+    html: `<b>Cures only between metal, without air.</b> The liquid is anaerobic: it cures only where it is confined between two metal surfaces with no air. In the fillet and in the squeeze-out, air touches the liquid, so it stays wet. The metal starts the reaction and sets the speed. With no primer, steel reaches about 67% of full strength at 1 h. Stainless steel reaches about 31% at 24 h.`,
   },
   {
     ms: H.ms[1],
-    html: `<b>Primed A-286 at 48 h and 72 h.</b> A-286 and MP35N are inactive metals. With no primer, the liquid can stay uncured. The NESC team used #10 A-286 bolts in A-286 nutplates, primer T on both threads, grade 242 and no preload. After 48 h, 20 joints with 17 µL on the bolt broke loose at a mean of ${N(H.b3[2])} N·m (${H.b3[2]} in-lb). In 2 s hold tests at ${N(H.hold)} N·m (${H.hold} in-lb) in the tightening direction, 2 of 10 joints moved. At 72 h, no tested joint moved in up to 5 holds. But these joints had 25 µL in the nut, or 35 µL on the bolt and 25 µL in the nut. Thus the tests do not show that the extra time alone caused the pass. With 25 µL in the nut at both times, the mean rose from ${N(H.b4[2])} to ${N(H.b7[2])} N·m. With liquid on the bolt and in the nut, it rose only from ${N(H.b5[2])} to ${N(H.b8[2])} N·m. When a bolt came out, wet liquid from the counterbore covered the cured threads. Another bolt was turned further in instead. Its engaged threads showed white, crystalline compound.`,
+    html: `<b>Primed A-286 at 48 h and 72 h.</b> A-286 is an inactive metal, so it needs a primer. After 48 h, 20 joints broke loose at a mean of ${N(H.b3[2])} N·m, and 2 of 10 moved in a 2 s hold at ${N(H.hold)} N·m. At 72 h none moved, but those joints also had more liquid. A bolt that comes out looks wet: liquid from the counterbore covers the cured threads.`,
   },
   {
     ms: H.ms[2],
-    html: `<b>A blind hole traps air.</b> In a blind hole, air is trapped below the bolt. The NESC report gives two theories: the air stops the cure, or its pressure keeps the liquid out of the insert threads. In several instances, the liquid stayed wet regardless of cure time. After 72 h, 16 A-286 bolts with 45 µL of grade 078 in blind inserts broke free at ${N(H.blind078[0])} to ${N(H.blind078[1])} N·m. Most had wet liquid in the thread roots. A method that Henkel recommended for blind inserts fills the hole with liquid first, so that no air is trapped. Four such joints broke free at ${N(H.flood078[0])} to ${N(H.flood078[1])} N·m, but the liquid still did not cure fully. The report says that this method is not practical. All these joints had no preload. The report suggests that loose contact between the thread roots slowed the cure, so preload may help. On a Shuttle Orbiter window, preloaded MP35N bolts with primer and 078 in blind inserts and domed nutplates showed dry, crystalline compound after 16 days. The report says that the few wet bolts were wetted again during removal.`,
+    html: `<b>A blind hole traps air.</b> After 72 h, 16 bolts in blind inserts broke free at ${N(H.blind078[0])} to ${N(H.blind078[1])} N·m, and most had wet thread roots. With the hole filled first, four joints gave ${N(H.flood078[0])} to ${N(H.flood078[1])} N·m, but the liquid still did not cure fully. None of these had preload. Preloaded window bolts in blind inserts were dry and crystalline after 16 days.`,
   },
   {
     ms: H.ms[3],
-    html: `<b>Specify the process, test by torque.</b> Put the process on the drawing: grade, primer on both threads, quantity and method of application. Also give the hole type, and the minimum cure time and temperature before load. For blind holes, 5020B Appendix B notes that some suppliers recommend liquid only at the bottom of the hole. It adds that a development test can be necessary to show that the breakaway strength meets the minimum. 5020B Table 4 requires a torque test on witness specimens, made with the same materials and processes at the same time as the hardware. The NESC report notes that the usual witness specimens would not find inconsistent cure in blind holes. It also says that a visual check of the threads alone is not the best indication of cure. The 5020B best practice is five witness specimens per configuration, for each batch and technician. The NESC also tested a direct check on the hardware. It holds the installation torque plus 50% of the mean break-loose torque measured without preload, for 2 s. The team set 50% by engineering judgment. With no washer under the head, 24 of 30 joints failed the hold. With a washer, 19 of 20 passed. The report asks for more tests before use, and 5020B does not include this check.`,
+    html: `<b>Specify the process, test by torque.</b> Put the process on the drawing. NASA-STD-5020B requires a torque test on witness specimens, made with the same materials and processes at the same time. The usual specimens do not find a poor cure in a blind hole, and the look of the threads is not a good check. The NESC hold on the hardware needs more tests before use.`,
   },
 ];
-// the thread gap: a zigzag on each side of the bolt
-const zig = (xa: number, xb: number) => {
-  const pts: string[] = [];
-  for (let y = 122, i = 0; y <= 226; y += 4, i++) pts.push(`${i % 2 ? xb : xa},${y}`);
-  return pts.join(' ');
+// the thread gap in the plane of the section: 60° teeth with the pitch 13, the same line for the bolt, the hole and the
+// compound between them. The bolt side is drawn longer than the engaged length, and a clip shows the part that is there.
+const zig = (s: 1 | -1, y0: number, n: number, off: number) => {
+  const X = (d: number) => 240 + s * (d + off), pts: string[] = [];
+  for (let i = 0; i < n; i++) pts.push(...[[38.5, 0], [38.5, 2], [30.5, 6.5], [30.5, 8.5]].map(([d, y]) => `${X(d)},${y0 + 13 * i + y}`));
+  pts.push(`${X(38.5)},${y0 + 13 * n}`);
+  return pts;
 };
-const zl = zig(200, 206);
-const zr = zig(280, 274);
+const zl = zig(-1, 122, 8, 0).join(' '), zr = zig(1, 122, 8, 0).join(' ');
+const holeL = `M150,112 H191 L201,122 L${zig(-1, 122, 8, 1.5).join(' L')} V230 H150 Z`;
+const holeR = `M330,112 H289 L279,122 L${zig(1, 122, 8, 1.5).join(' L')} V230 H330 Z`;
+const boltThread = `M${zig(-1, 96, 11, -1.5).join(' L')} L${zig(1, 96, 11, -1.5).reverse().join(' L')} Z`;
+const edge = { stroke: 'var(--rd-ink)', 'stroke-opacity': 0.45, 'stroke-width': 0.8 };
+const cut = [{ f: 'var(--rd-steel)', o: 0.55 }, { f: 'url(#tlk-cut)', o: 1 }], cut2 = [{ f: 'var(--rd-steel)', o: 0.4 }, { f: 'url(#tlk-cut2)', o: 1 }];
 const bar = (key: 'b3' | 'b4' | 'b5' | 'b7' | 'b8' | 'blind078' | 'flood078', x: number) => {
   const a = H[key];
   return { x, y1: cureYt(a[0] * H.nm), y2: cureYt(a[1] * H.nm), ym: cureYt(a[2] * H.nm) };
@@ -47,118 +54,141 @@ const wb = bar('blind078', 753);
 const fb = bar('flood078', 763);
 const yHold = cureYt(H.hold * H.nm);
 const xFlag = cureX(384);
-const tTicks: [number, string][] = [[0.25, '15 min'], [1, '1 h'], [6, '6 h'], [24, '24 h'], [72, '72 h'], [168, '1 wk'], [504, '3 wk']];
+const tTicks: [number, string][] = [[0.25, '15 min'], [1, '1 h'], [6, '6 h'], [24, '24 h'], [72, '72 h'], [504, '3 wk']];
 const torTicks = [0, 0.25, 0.5, 0.75, 1, 1.25];
 const dvInst = H.dvPx * H.inst * H.nm;
 const witX = [370, 390, 410, 430, 450];
 ---
 
-<Explainer name="cure" title="Animation · “cured” is a process result: a thread locker cures only between metal with no air, slowly on primed A-286, and stayed wet in some blind holes" steps={steps}>
-  <svg viewBox="0 0 860 320" role="img" aria-labelledby="tlk-desc">
+<Explainer name="cure" title="Animation · a thread locker cures only in an airless gap" steps={steps}>
+  <svg viewBox="0 -8 860 326" role="img" aria-labelledby="tlk-desc">
     <desc id="tlk-desc">
-      Left: a section through a bolt in a threaded receptacle under a plate. The thread locker is drawn in the thread
-      gap, in a fillet at the counterbore and as squeeze-out below the receptacle. Blue shows wet liquid and a speckle
-      shows cured compound. Right: a chart with time after assembly on a log scale from 15 minutes to 3 weeks, and a
-      moving time cursor. Step 1 draws the data-sheet strength curves for steel and for stainless steel with no primer,
-      as a percentage of the full strength on steel. Step 2 changes the chart to the torque that breaks the bond, from 0
-      to 1.25 newton-metres. It plots the test ranges at 48 and 72 hours and a dashed hold line at 0.45 newton-metres. A
-      row of ten dots has two red. The bolt then comes out, and a blue smear covers the cured threads. Step 3 fades the
-      earlier test bars and the hold line. It closes the receptacle into a blind hole with an air bubble and adds a low
-      range for the blind joints with grade 078. Then the hole fills with liquid, the bubble goes, and a higher range for
-      the filled holes appears. The gap under the bolt head closes, the cursor runs to 16 days and a flag appears. Step 4
-      removes the chart, lists the drawing items, adds five small witness specimens and a bar of 4.07 plus 0.45
-      newton-metres.
+      Left: a section through a bolt in a threaded part under a plate. The thread locker fills the thread gap, makes a
+      fillet at the counterbore and drips below the part. Blue is wet liquid and green is cured compound. Right: a chart
+      with the time after assembly on a log scale, from 15 minutes to 3 weeks. Step 1 draws the strength curves for steel
+      and stainless steel. Step 2 plots the test torques at 48 and 72 hours and a hold line at 0.45 newton-metres. The
+      bolt then comes out, and wet liquid covers its cured threads. Step 3 closes the part into a blind hole with an air
+      bubble, and shows lower torques with grade 078. Step 4 lists the drawing items, adds five witness specimens and
+      shows a hold torque of 4.07 plus 0.45 newton-metres.
     </desc>
+    <DrawDefs id="tlk" />
+    <defs>
+      <clipPath id="tlk-thr"><rect data-k="bthr" x="190" width="100" height="110" {...attrs(S.bthr)}></rect></clipPath>
+    </defs>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="13" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="13" font-size="12.5" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
-    <!-- the joint: the plate, the receptacle and the bolt -->
-    <rect x="120" y="66" width="78" height="46" fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-muted)"></rect>
-    <rect x="282" y="66" width="78" height="46" fill="var(--rd-steel)" fill-opacity="0.35" stroke="var(--rd-muted)"></rect>
-    <path d="M150,112 H191 L201,122 V230 H150 Z" fill="var(--rd-steel)" fill-opacity="0.55" stroke="var(--rd-muted)"></path>
-    <path d="M289,112 H330 V230 H279 V122 Z" fill="var(--rd-steel)" fill-opacity="0.55" stroke="var(--rd-muted)"></path>
-    <g data-k="floor" {...attrs(S.floor)}>
-      <path d="M150,230 H201 V246 H279 V230 H330 V254 H150 Z" fill="var(--rd-steel)" fill-opacity="0.55" stroke="var(--rd-muted)"></path>
+    <!-- the joint: the plate, the threaded part and the bolt -->
+    <g transform="translate(-80 0)">
+      {cut2.map((c) => <path d="M120,66 H198 V112 H120 Z M282,66 H360 V112 H282 Z" fill={c.f} fill-opacity={c.o} {...edge}></path>)}
+      {cut.map((c) => <path d={`${holeL} ${holeR}`} fill={c.f} fill-opacity={c.o} {...edge}></path>)}
+      <g data-k="floor" {...attrs(S.floor)}>
+        {cut.map((c) => <path d="M150,230 H200 V246 H280 V230 H330 V256 H150 Z" fill={c.f} fill-opacity={c.o} {...edge}></path>)}
+      </g>
+      <rect data-k="fill" x="200" y="226" width="80" height="20" fill="var(--rd-blue)" fill-opacity="0.85" {...attrs(S.fill)}></rect>
+      <circle data-k="air" cx="240" cy="237" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="1.2" {...attrs(S.air)}></circle>
+      <g data-k="tailW" {...attrs(S.tailW)}>
+        <path d="M212,234 C209,238 209,242 212,243 C215,242 215,238 212,234 Z M240,235 C237,239 237,243 240,244 C243,243 243,239 240,235 Z M268,234 C265,238 265,242 268,243 C271,242 271,238 268,234 Z" fill="var(--rd-blue)" fill-opacity="0.85"></path>
+      </g>
+      <path d="M191,112 H201 V122 Z M289,112 H279 V122 Z" fill="var(--rd-blue)" fill-opacity="0.85"></path>
+      <g data-k="bandW" {...attrs(S.bandW)}>
+        <path d={`M${zl.replaceAll(' ', ' L')} M${zr.replaceAll(' ', ' L')}`} fill="none" stroke="var(--rd-blue)" stroke-width="3.4" stroke-linejoin="round"></path>
+      </g>
+      <g data-k="bandC" {...attrs(S.bandC)}>
+        <path d={`M${zl.replaceAll(' ', ' L')} M${zr.replaceAll(' ', ' L')}`} fill="none" stroke="var(--rd-ok)" stroke-width="3.4" stroke-linejoin="round"></path>
+      </g>
+      <g clip-path="url(#tlk-thr)"><path d={boltThread} fill="var(--rd-steel)" {...edge}></path></g>
+      <g data-k="bolt" {...attrs(S.bolt)}>
+        <path d="M178,62 V46 L184,40 H296 L302,46 V62 Z" fill="var(--rd-steel)" {...edge}></path>
+        <path d="M209,44 V58 M271,44 V58" fill="none" {...edge}></path>
+        <rect x="203" y="62" width="74" height="54.5" fill="var(--rd-steel)"></rect>
+        <path d="M203,62 V116 M277,62 V116" fill="none" {...edge}></path>
+        <path data-k="smear" d="M203,98 H277 V152 C272,166 268,150 262,154 C256,170 250,156 244,154 C236,150 232,172 226,158 C220,148 212,168 203,152 Z" fill="var(--rd-blue)" {...attrs(S.smear)}></path>
+      </g>
     </g>
-    <rect data-k="fill" x="201" y="226" width="78" height="20" fill="var(--rd-blue)" fill-opacity="0.85" {...attrs(S.fill)}></rect>
-    <circle data-k="air" cx="240" cy="237" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="1.2" {...attrs(S.air)}></circle>
-    <g data-k="tailW" {...attrs(S.tailW)}>
-      <path d="M212,232 C209,236 209,240 212,241 C215,240 215,236 212,232 Z M240,233 C237,237 237,241 240,242 C243,241 243,237 240,233 Z M268,232 C265,236 265,240 268,241 C271,240 271,236 268,232 Z" fill="var(--rd-blue)" fill-opacity="0.85"></path>
+
+    <!-- labels of the joint -->
+    <g data-k="labFil" {...attrs(S.labFil)}>
+      <line x1="294" y1="117" x2="205" y2="116" stroke="var(--rd-ink)" stroke-width="0.8"></line><circle cx="205" cy="116" r="2" fill="var(--rd-ink)"></circle>
+      <text x="298" y="121" font-size="12" fill="var(--rd-ink)">fillet: air, stays wet</text>
     </g>
-    <g data-k="bolt" {...attrs(S.bolt)}>
-      <rect x="170" y="40" width="140" height="22" rx="2" fill="var(--rd-steel)" fill-opacity="0.85" stroke="var(--rd-ink)"></rect>
-      <rect x="204" y="62" width="72" height="164" fill="var(--rd-steel)" fill-opacity="0.85" stroke="var(--rd-ink)"></rect>
-      <rect data-k="smear" x="200" y="100" width="80" height="50" fill="var(--rd-blue)" {...attrs(S.smear)}></rect>
+    <g data-k="labGap" {...attrs(S.labGap)}>
+      <line x1="294" y1="176" x2="197" y2="176" stroke="var(--rd-ink)" stroke-width="0.8"></line><circle cx="197" cy="176" r="2" fill="var(--rd-ink)"></circle>
+      <text data-k="gapName" x="298" y="180" font-size="12" fill="var(--rd-ink)">{S.gapName.text}</text>
     </g>
-    <path d="M191,112 H201 V122 Z M289,112 H279 V122 Z" fill="var(--rd-blue)" fill-opacity="0.85"></path>
-    <g data-k="bandW" {...attrs(S.bandW)}>
-      <polyline points={zl} fill="none" stroke="var(--rd-blue)" stroke-width="4"></polyline>
-      <polyline points={zr} fill="none" stroke="var(--rd-blue)" stroke-width="4"></polyline>
+    <g data-k="labTail" {...attrs(S.labTail)}>
+      <line x1="294" y1="240" x2="194" y2="240" stroke="var(--rd-ink)" stroke-width="0.8"></line>
+      <text x="298" y="244" font-size="12" fill="var(--rd-ink)">squeeze-out: stays wet</text>
     </g>
-    <g data-k="bandC" {...attrs(S.bandC)}>
-      <polyline points={zl} fill="none" stroke="var(--rd-ink)" stroke-width="2.4" stroke-dasharray="1.5 2"></polyline>
-      <polyline points={zr} fill="none" stroke="var(--rd-ink)" stroke-width="2.4" stroke-dasharray="1.5 2"></polyline>
+    <g data-k="labAir" {...attrs(S.labAir)}>
+      <line x1="294" y1="238" x2="172" y2="238" stroke="var(--rd-ink)" stroke-width="0.8"></line><circle cx="172" cy="238" r="2" fill="var(--rd-ink)"></circle>
+      <text x="298" y="242" font-size="12" fill="var(--rd-ink)">trapped air</text>
     </g>
-    <text data-k="labFil" x="345" y="116" font-size="11" fill="var(--rd-blue)" {...attrs(S.labFil)}>fillet: air, stays wet</text>
-    <text data-k="labGap" x="345" y="175" font-size="11" fill="var(--rd-ink)" {...attrs(S.labGap)}>thread gap: cures</text>
-    <text data-k="labTail" x="345" y="240" font-size="11" fill="var(--rd-blue)" {...attrs(S.labTail)}>squeeze-out: stays wet</text>
-    <text data-k="labAir" x="345" y="240" font-size="11" fill="var(--rd-ink)" {...attrs(S.labAir)}>trapped air</text>
-    <text data-k="gapTag" x="318" y="60" font-size="11" fill="var(--rd-warn)" {...attrs(S.gapTag)}>no preload</text>
-    <text data-k="preTag" x="318" y="60" font-size="11" fill="var(--rd-ok)" {...attrs(S.preTag)}>preloaded</text>
+    <text data-k="gapTag" x="232" y="54" font-size="12.5" fill="var(--rd-ink)" {...attrs(S.gapTag)}>no preload</text>
+    <text data-k="preTag" x="232" y="54" font-size="12.5" fill="var(--rd-ink)" {...attrs(S.preTag)}>preloaded</text>
+    <g data-k="smLab" {...attrs(S.smLab)}>
+      <line x1="294" y1="120" x2="180" y2="120" stroke="var(--rd-ink)" stroke-width="0.8"></line><circle cx="180" cy="120" r="2" fill="var(--rd-ink)"></circle>
+      <text x="298" y="108" font-size="12" fill="var(--rd-ink)">wet liquid from the</text>
+      <text x="298" y="124" font-size="12" fill="var(--rd-ink)">counterbore covers</text>
+      <text x="298" y="140" font-size="12" fill="var(--rd-ink)">the cured threads</text>
+    </g>
     <g data-k="under" {...attrs(S.under)}>
-      <text x="345" y="128" font-size="11" fill="var(--rd-ink)">another bolt, turned in:</text>
-      <text x="345" y="141" font-size="11" fill="var(--rd-ink)">white, crystalline (NESC)</text>
+      <text x="298" y="176" font-size="12" fill="var(--rd-ink)">another bolt, turned in:</text>
+      <text x="298" y="192" font-size="12" fill="var(--rd-ink)">white, crystalline</text>
     </g>
     <g data-k="wit" {...attrs(S.wit)}>
-      <text x="345" y="188" font-size="11" fill="var(--rd-ok)">witness specimens:</text>
-      <g>
+      <text x="298" y="184" font-size="12.5" fill="var(--rd-ink)">five witness specimens:</text>
+      <g transform="translate(-62 0)">
         {witX.map((x) => (
           <>
-            <rect x={x} y="206" width="16" height="44" fill="var(--rd-steel)" fill-opacity="0.55" stroke="var(--rd-muted)"></rect>
-            <rect x={x + 4} y="198" width="8" height="40" fill="var(--rd-steel)" fill-opacity="0.85" stroke="var(--rd-ink)"></rect>
-            <rect x={x - 2} y="194" width="20" height="5" fill="var(--rd-steel)" fill-opacity="0.85" stroke="var(--rd-ink)"></rect>
+            <rect x={x} y="206" width="16" height="44" fill="var(--rd-steel)" fill-opacity="0.45" {...edge}></rect>
+            <rect x={x + 4} y="198" width="8" height="40" fill="var(--rd-steel)" {...edge}></rect>
+            <rect x={x - 1} y="194" width="18" height="5" fill="var(--rd-steel)" {...edge}></rect>
           </>
         ))}
       </g>
-      <text x="345" y="270" font-size="11" fill="var(--rd-ok)">same materials and processes, made at the same time</text>
+      <text x="298" y="270" font-size="12.5" fill="var(--rd-ink)">same materials and processes, made at the same time</text>
     </g>
-    <text data-k="mat" x="240" y="296" font-size="11" text-anchor="middle" fill="var(--rd-ink)">{S.mat.text}</text>
-    <text x="240" y="312" font-size="11" text-anchor="middle" fill="var(--rd-muted)">section not to scale · colour between data points for illustration only</text>
+    <text data-k="mat" x="20" y="290" font-size="12.5" fill="var(--rd-ink)">{S.mat.text}</text>
+    <text x="20" y="310" font-size="12" fill="var(--rd-muted)">blue: wet liquid · green: cured compound · not to scale</text>
 
     <!-- the chart -->
     <g data-k="chart" {...attrs(S.chart)}>
+      <line data-k="cur" y1={C.y1} y2={C.y0} stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-dasharray="2 3" {...attrs(S.cur)}></line>
       <line x1={C.x0} x2={C.x1} y1={C.y0} y2={C.y0} stroke="var(--rd-muted)"></line>
       <line x1={C.x0} x2={C.x0} y1={C.y1} y2={C.y0} stroke="var(--rd-muted)"></line>
       {tTicks.map(([h, l]) => (
         <>
           <line x1={cureX(h)} x2={cureX(h)} y1={C.y0} y2={C.y0 + 4} stroke="var(--rd-muted)"></line>
-          <text x={cureX(h)} y={C.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{l}</text>
+          <text x={cureX(h)} y={C.y0 + 16} font-size="12" text-anchor="middle" fill="var(--rd-muted)">{l}</text>
         </>
       ))}
-      <text x={(C.x0 + C.x1) / 2} y={C.y0 + 32} font-size="11" text-anchor="middle" fill="var(--rd-muted)">time after assembly (log)</text>
+      <text x={(C.x0 + C.x1) / 2} y={C.y0 + 32} font-size="12" text-anchor="middle" fill="var(--rd-muted)">time after assembly (log)</text>
       <g data-k="axP" {...attrs(S.axP)}>
-        <text x={C.x0} y="72" font-size="11" fill="var(--rd-muted)">strength, % of full strength on steel (data sheet)</text>
+        <text x={C.x0} y="72" font-size="12" fill="var(--rd-muted)">strength, % of the full strength on steel</text>
         {[0, 50, 100].map((v) => (
-          <text x={C.x0 - 6} y={cureYp(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}%</text>
+          <text x={C.x0 - 6} y={cureYp(v) + 4} font-size="12" text-anchor="end" fill="var(--rd-muted)">{v}%</text>
         ))}
       </g>
       <g data-k="axT" {...attrs(S.axT)}>
-        <text x={C.x0} y="72" font-size="11" fill="var(--rd-muted)">torque to break the bond, no preload, N·m</text>
+        <text x={C.x0} y="72" font-size="12" fill="var(--rd-muted)">torque to break the bond, no preload, N·m</text>
         {torTicks.map((v) => (
-          <text x={C.x0 - 6} y={cureYt(v) + 4} font-size="11" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+          <text x={C.x0 - 6} y={cureYt(v) + 4} font-size="12" text-anchor="end" fill="var(--rd-muted)">{v}</text>
         ))}
       </g>
       <g data-k="curves" {...attrs(S.curves)}>
         <polyline data-k="steel" fill="none" stroke="var(--rd-ok)" stroke-width="2" {...attrs(S.steel)}></polyline>
         <polyline data-k="ss" fill="none" stroke="var(--rd-warn)" stroke-width="2" {...attrs(S.ss)}></polyline>
-        <text x="716" y="106" font-size="11" fill="var(--rd-ok)">steel, no primer</text>
-        <text x="716" y="204" font-size="11" fill="var(--rd-warn)">stainless, no primer</text>
+        <g data-k="curLab" {...attrs(S.curLab)}>
+          <text x="846" y="106" font-size="12" text-anchor="end" fill="var(--rd-ink)" class="halo">steel, no primer</text>
+          <text x="719" y="204" font-size="12" fill="var(--rd-ink)" class="halo">stainless,<tspan x="719" dy="16">no primer</tspan></text>
+        </g>
       </g>
-      <text data-k="lot" x="530" y="236" font-size="11" fill="var(--rd-ink)" {...attrs(S.lot)}>078 lot test: zinc-plated steel, 24 h</text>
+      <text data-k="lot" x="838" y="164" font-size="12" text-anchor="end" fill="var(--rd-ink)" class="halo" {...attrs(S.lot)}>078 lot test: zinc-plated steel, 24 h</text>
       <g data-k="hold" {...attrs(S.hold)}>
         <line x1={C.x0} x2={C.x1} y1={yHold} y2={yHold} stroke="var(--rd-hot)" stroke-width="1.4" stroke-dasharray="5 3"></line>
-        <text x="530" y="188" font-size="11" fill="var(--rd-hot)">{N(H.hold)} N·m ({H.hold} in-lb), 2 s</text>
+        <text x="530" y="185" font-size="12" fill="var(--rd-ink)" class="halo">{N(H.hold)} N·m ({H.hold} in-lb), 2 s</text>
       </g>
       <g data-k="b48" {...attrs(S.b48)}>
         {bars48.map((b) => (
@@ -184,59 +214,54 @@ const witX = [370, 390, 410, 430, 450];
           <circle cx="596" cy="106" r="3" fill="var(--rd-hot)"></circle>
           <circle cx="604" cy="106" r="3" fill="var(--rd-hot)"></circle>
         </g>
-        <text x="529" y="97" font-size="11" fill="var(--rd-ink)">48 h hold: 2 of 10 moved</text>
+        <text x="529" y="97" font-size="12" fill="var(--rd-ink)">48 h hold: 2 of 10 moved</text>
       </g>
-      <text data-k="vol" x="836" y="236" font-size="11" text-anchor="end" fill="var(--rd-ok)" {...attrs(S.vol)}>72 h: 25 µL in nut, or 35 + 25 µL</text>
+      <g data-k="vol" {...attrs(S.vol)}>
+        <text x={cureX(72) - 7} y="222" font-size="12" text-anchor="end" fill="var(--rd-ink)">72 h: 25 µL in nut,</text>
+        <text x={cureX(72) - 7} y="238" font-size="12" text-anchor="end" fill="var(--rd-ink)">or 35 + 25 µL</text>
+      </g>
       <g data-k="wet078" {...attrs(S.wet078)}>
         <line x1={wb.x} x2={wb.x} y1={wb.y1} y2={wb.y2} stroke="var(--rd-blue)" stroke-width="3"></line>
         <circle cx={wb.x} cy={wb.ym} r="2.6" fill="var(--rd-ink)"></circle>
-        <text x="747" y="236" font-size="11" text-anchor="end" fill="var(--rd-blue)">blind, 078: most roots wet</text>
+        <text x="747" y="236" font-size="12" text-anchor="end" fill="var(--rd-ink)" class="halo">blind, 078: most roots wet</text>
       </g>
       <g data-k="flood" {...attrs(S.flood)}>
         <line x1={fb.x} x2={fb.x} y1={fb.y1} y2={fb.y2} stroke="var(--rd-blue)" stroke-width="3" stroke-dasharray="4 2"></line>
         <circle cx={fb.x} cy={fb.ym} r="2.6" fill="var(--rd-ink)"></circle>
-        <text x="727" y="128" font-size="11" text-anchor="end" fill="var(--rd-blue)">hole filled first, 078</text>
-        <text x="727" y="140" font-size="11" text-anchor="end" fill="var(--rd-blue)">not fully cured</text>
+        <text x="727" y="126" font-size="12" text-anchor="end" fill="var(--rd-ink)" class="halo">hole filled first, 078</text>
+        <text x="727" y="140" font-size="12" text-anchor="end" fill="var(--rd-ink)" class="halo">not fully cured</text>
       </g>
       <g data-k="flag" {...attrs(S.flag)}>
         <path d={`M${xFlag},150 V116 l-10,4 l10,4`} fill="var(--rd-ok)" stroke="var(--rd-ok)" stroke-width="1.6"></path>
-        <text x="822" y="98" font-size="11" text-anchor="end" fill="var(--rd-ok)">window, preloaded, 16 d:</text>
-        <text x="822" y="110" font-size="11" text-anchor="end" fill="var(--rd-ok)">dry, crystalline</text>
+        <text x="811" y="96" font-size="12" text-anchor="end" fill="var(--rd-ink)" class="halo">window, preloaded, 16 d:</text>
+        <text x="811" y="110" font-size="12" text-anchor="end" fill="var(--rd-ink)" class="halo">dry, crystalline</text>
       </g>
-      <line data-k="cur" y1={C.y1} y2={C.y0} stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-dasharray="2 3" {...attrs(S.cur)}></line>
-      <text data-k="curT" y="86" font-size="11" fill="var(--rd-ink)" {...attrs(S.curT)}>{S.curT.text}</text>
+      <text data-k="curT" y="86" font-size="12" fill="var(--rd-ink)" {...attrs(S.curT)}>{S.curT.text}</text>
     </g>
     <!-- step 4: the drawing items and the direct check -->
     <g data-k="notes" {...attrs(S.notes)}>
-      <text x="530" y="84" font-size="11.5" fill="var(--rd-accent)">on the drawing:</text>
-      <text x="530" y="102" font-size="11" fill="var(--rd-ink)">grade</text>
-      <text x="530" y="118" font-size="11" fill="var(--rd-ink)">primer on both threads</text>
-      <text x="530" y="134" font-size="11" fill="var(--rd-ink)">quantity (µL) and method of application</text>
-      <text x="530" y="150" font-size="11" fill="var(--rd-ink)">hole type: open or blind</text>
-      <text x="530" y="166" font-size="11" fill="var(--rd-ink)">minimum cure time and temperature before load</text>
+      <text x="530" y="84" font-size="13" font-weight="600" fill="var(--rd-accent)">on the drawing:</text>
+      <text x="530" y="102" font-size="12" fill="var(--rd-ink)">grade</text>
+      <text x="530" y="118" font-size="12" fill="var(--rd-ink)">primer on both threads</text>
+      <text x="530" y="134" font-size="12" fill="var(--rd-ink)">quantity (µL) and method of application</text>
+      <text x="530" y="150" font-size="12" fill="var(--rd-ink)">hole type: open or blind</text>
+      <text x="530" y="166" font-size="12" fill="var(--rd-ink)">minimum cure time and temperature before load</text>
     </g>
     <g data-k="dv" {...attrs(S.dv)}>
-      <text x="540" y="194" font-size="11" fill="var(--rd-ink)">installation torque {N(H.inst)} N·m</text>
+      <text x="540" y="194" font-size="12" fill="var(--rd-ink)">installation torque {N(H.inst)} N·m</text>
       <g>
         <rect x="540" y="200" width={dvInst} height="16" fill="var(--rd-steel)" fill-opacity="0.7"></rect>
         <rect data-k="dvAdd" x={540 + dvInst} y="200" height="16" fill="var(--rd-blue)" {...attrs(S.dvAdd)}></rect>
       </g>
-      <text x="540" y="232" font-size="11" fill="var(--rd-blue)">+{N(H.hold)} N·m held 2 s: NESC proposal, not in 5020B</text>
+      <text x="540" y="232" font-size="12" fill="var(--rd-ink)">+{N(H.hold)} N·m, held for 2 s: NESC proposal,</text>
+      <text x="540" y="247" font-size="12" fill="var(--rd-ink)">not in NASA-STD-5020B</text>
     </g>
   </svg>
   <Fragment slot="caption">
-    Model: no cure equation. The strength curves are from the LOCTITE 242 data sheet (Henkel, February 2022), for M10
-    steel and stainless steel nuts and bolts. They are a percentage of the full strength on steel, read here from the
-    vector graph to within about 2 percentage points. The graph does not state the activator. Its zinc dichromate curve
-    matches the no-activator curve of the activator graph (checked here), so the curves are labelled "no primer". The
-    torques are NESC test data with no preload (NASA/CR-2012-217760). Step 2 uses Appendix B data for #10 A-286 bolts
-    with primer T and grade 242. Step 3 uses Appendix A data sheets for grade 078. Means are recomputed here and
-    converted at 1 in-lb = 0.113 N·m. The Appendix A values are breakaway torques in the loosening direction. The
-    Appendix B values are
-    break-loose torques in the tightening direction. The data apply only to the tested parts and primer. The 078 lot
-    test is quoted from the 2012 report: NASA-STD-5020B notes that MIL-S-22473 is cancelled. The 16-day window result
-    is a field observation in the same report. Between the measured times, the colour of the compound is for
-    illustration only, and the joint is not to scale. The brand names identify the tested products only. Sources:
-    NASA/CR-2012-217760; NASA-STD-5020B §4.6.3, §4.6.4, Table 4 and Appendix B.5; LOCTITE 242 data sheet.
+    The strength curves are read from the graph of the LOCTITE 242 data sheet (Henkel, February 2022) for M10 nuts and
+    bolts, to within about 2 points. The torques are NESC test data with no preload (NASA/CR-2012-217760). Step 2 is
+    grade 242 with primer T on #10 A-286 bolts. Step 3 is grade 078, in the loosening direction. The 16-day window
+    result is a field observation. The process rules are from NASA-STD-5020B §4.6.3, §4.6.4, Table 4 and Appendix B.5.
+    The data apply only to the tested parts, and the colour between the measured times is for illustration only.
   </Fragment>
 </Explainer>

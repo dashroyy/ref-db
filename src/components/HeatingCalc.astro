@@ -104,7 +104,7 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700, 200], ['sla-561v-cork-silicon
         </dl>
         <figure class="ht-fig">
           <svg data-tchart role="img" aria-label="Temperatures of the outer surface and the case against time over the flight"></svg>
-          <figcaption>The outer surface (dashed), the hot face of the case (red) and its inner face (blue) over the flight, with the case limit. The inner face is taken as adiabatic: the internal insulation and the grain take little heat in this time.</figcaption>
+          <figcaption>The outer surface of the insulation and the two faces of the case over the flight, with the case limit. The inner face is taken as adiabatic: the internal insulation and the grain take little heat in this time.</figcaption>
         </figure>
       </div>
       <ul class="pv-notes" data-notes></ul>
@@ -145,7 +145,7 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700, 200], ['sla-561v-cork-silicon
 
     try { for (const [k, v] of new URLSearchParams(location.search)) { const el = field(k); if (el) el.value = v; } } catch {}
 
-    const width = (svg: SVGSVGElement) => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
     const caseMat = () => CASES.find((c: any) => c.key === field('cm').value) ?? CASES[0];
     const tpsMat = () => TPS.find((t: any) => t.key === field('tm').value) ?? null;
 
@@ -216,9 +216,11 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700, 200], ['sla-561v-cork-silicon
       notes.push(['', 'The hot face of the case is also the bond line of the insulation, so the adhesive needs the same limit. A metal case is strong when cold but loses strength as it heats: use its allowables at the temperature it reaches while it carries pressure (<a href="../../materials/allowables/">Allowables</a>).']);
     }
 
+    const HALO = 'stroke="var(--rd-panel)" stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
+
     function drawQ(lam: boolean, Tw: number, M0: number, h0: number, q0: number) {
       const svg = root.querySelector<SVGSVGElement>('[data-qchart]')!;
-      const W = width(svg), H = 230, L = 48, R = 12, T = 16, B = 36;
+      const W = width(svg), H = 250, L = 50, R = 12, T = 26, B = 42;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const alts = [0, 5, 10, 20], ms = Array.from({ length: 91 }, (_, k) => 0.5 + (k / 90) * 4.5);
       const qs = alts.map((hk) => ms.map((m) => Math.max(0, aeroHeating({ mach: m, hKm: hk, x: num('x'), Tw, laminar: lam }).q / 1000)));
@@ -226,39 +228,90 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700, 200], ['sla-561v-cork-silicon
       const X = (m: number) => L + ((m - 0.5) / 4.5) * (W - L - R), Y = (v: number) => T + (H - T - B) * (1 - v / yMax);
       const out: string[] = [];
       const step = [10, 20, 50, 100, 200, 500, 1000, 2000].find((s) => yMax / s <= 6) ?? 5000;
-      for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += step, _k++) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      for (const m of [1, 2, 3, 4, 5]) out.push(`<text x="${X(m).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${m}</text>`);
-      out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">Mach number</text><text x="4" y="11" font-size="10" fill="var(--rd-ink)">kW/m²</text>`);
-      const cols = ['var(--rd-accent)', 'var(--rd-warn)', 'var(--rd-blue)', 'var(--rd-ok)'];
+      for (let v = 0, _k = 0; (v <= yMax) && _k < 2000; v += step, _k++) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--rd-muted)">${v}</text>`);
+      for (const m of [1, 2, 3, 4, 5]) out.push(`<text x="${X(m).toFixed(1)}" y="${H - B + 17}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${m}</text>`);
+      out.push(`<text x="${(L + W - R) / 2}" y="${H - 5}" text-anchor="middle" font-size="12.5" fill="var(--rd-ink)">Mach number</text><text x="4" y="12" font-size="12.5" fill="var(--rd-ink)">heat flux, kW/m²</text>`);
+      // one hue for heat: the thicker the air, the stronger the line
+      const op = [1, 0.8, 0.62, 0.45], lab: string[] = [];
       qs.forEach((q, j) => {
-        out.push(`<path d="M${ms.map((m, k) => `${X(m).toFixed(1)},${Y(q[k]).toFixed(1)}`).join(' L')}" fill="none" stroke="${cols[j]}" stroke-width="1.8"/>`);
-        out.push(`<text x="${(X(5) - 4).toFixed(1)}" y="${(Y(q[q.length - 1]) - 5).toFixed(1)}" text-anchor="end" font-size="10" fill="${cols[j]}">${alts[j]} km</text>`);
+        out.push(`<path d="M${ms.map((m, k) => `${X(m).toFixed(1)},${Y(q[k]).toFixed(1)}`).join(' L')}" fill="none" stroke="var(--rd-hot)" stroke-opacity="${op[j]}" stroke-width="2"/>`);
+        lab.push(`<text x="${(X(5) - 4).toFixed(1)}" y="${(Y(q[q.length - 1]) - 6).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--rd-ink)" ${HALO}>${alts[j] ? `${alts[j]} km` : 'sea level'}</text>`);
       });
-      if (M0 >= 0.5 && M0 <= 5) out.push(`<circle cx="${X(M0).toFixed(1)}" cy="${Y(q0 / 1000).toFixed(1)}" r="5" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="2"/>`);
+      if (M0 >= 0.5 && M0 <= 5) {
+        // the name stands above the highest curve, with a leader straight down to the dot
+        const x = X(M0), y = Y(q0 / 1000), tw = 106, start = x - tw < L, kR = Math.min(90, Math.round((((start ? x + tw : x + 6) - L) / (W - L - R)) * 90));
+        const ty = Math.max(T + 12, Math.min(Y(qs[0][kR]), y) - 24);
+        lab.push(`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(ty + 5).toFixed(1)}" y2="${(y - 5).toFixed(1)}" stroke="var(--rd-accent)"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="var(--rd-panel)" stroke="var(--rd-accent)" stroke-width="2.4"/>`,
+          `<text x="${(x + (start ? -4 : 4)).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${start ? 'start' : 'end'}" font-size="12" font-weight="600" fill="var(--rd-accent)" ${HALO}>your condition</text>`);
+      }
+      out.push(...lab);
       svg.innerHTML = out.join('');
     }
 
     function drawT(res: ReturnType<typeof caseHeating>, lim: number, hasTps: boolean) {
       const svg = root.querySelector<SVGSVGElement>('[data-tchart]')!;
-      const W = width(svg), H = 230, L = 44, R = 12, T = 16, B = 36;
+      const W = width(svg), H = 256, L = 46, R = 12, T = 38, B = 42;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const tMax = res.t[res.t.length - 1] || 1;
-      const yTop = Math.max(...res.surface, lim) * 1.1, yBot = Math.min(...res.caseInner, num('t0')) - 5;
+      const yTop = Math.max(...res.surface, lim) * 1.1, low = Math.min(...res.caseInner, num('t0')), yBot = low - 0.13 * (yTop - low);
       const X = (t: number) => L + (t / tMax) * (W - L - R), Y = (v: number) => T + (H - T - B) * (1 - (v - yBot) / (yTop - yBot));
       const out: string[] = [];
       const step = [10, 20, 50, 100, 200].find((s) => (yTop - yBot) / s <= 6) ?? 500;
-      for (let v = Math.ceil(yBot / step) * step, _k = 0; (v <= yTop) && _k < 2000; v += step, _k++) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = Math.ceil(yBot / step) * step, _k = 0; (v <= yTop) && _k < 2000; v += step, _k++) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--rd-muted)">${v}</text>`);
       const ts = [1, 2, 5, 10, 20, 50].find((s) => tMax / s <= 7) ?? 100;
-      for (let v = 0, _k = 0; (v <= tMax + 1e-9) && _k < 2000; v += ts, _k++) out.push(`<text x="${X(v).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">time, s</text><text x="4" y="11" font-size="10" fill="var(--rd-ink)">°C</text>`);
-      let acc = 0;
-      for (const p of res.phases.slice(0, -1)) { acc += p.duration; out.push(`<line x1="${X(acc).toFixed(1)}" x2="${X(acc).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-muted)" stroke-dasharray="2 3"/>`); }
-      out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(lim).toFixed(1)}" y2="${Y(lim).toFixed(1)}" stroke="var(--rd-accent)" stroke-dasharray="6 4"/><text x="${W - R - 4}" y="${(Y(lim) - 4).toFixed(1)}" font-size="10" fill="var(--rd-accent)" text-anchor="end">case limit ${f(lim, 0)} °C</text>`);
+      for (let v = 0, _k = 0; (v <= tMax + 1e-9) && _k < 2000; v += ts, _k++) out.push(`<text x="${X(v).toFixed(1)}" y="${H - B + 17}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${v}</text>`);
+      out.push(`<text x="${(L + W - R) / 2}" y="${H - 5}" text-anchor="middle" font-size="12.5" fill="var(--rd-ink)">time, s</text><text x="4" y="12" font-size="12.5" fill="var(--rd-ink)">temperature, °C</text>`);
+      const lab: string[] = [], tag = (x: number, y: number, s: string, c: string, anchor = 'start', extra = '') =>
+        lab.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="12" fill="${c}" ${extra} ${HALO}>${s}</text>`);
+      // a label takes the first place that is clear of the curves, the limit line and the labels before it
+      const val = (y: number[], t: number) => { const k = res.t.findIndex((q) => q >= t); return y[k < 0 ? y.length - 1 : k]; };
+      const lines = [...(hasTps ? [res.surface] : []), res.caseHot, res.caseInner], boxes: number[][] = [];
+      const place = (cands: [number, number][], s: string, c: string, extra = '') => {
+        const tw = s.length * 7.4 + 4;
+        const box = ([x, y]: [number, number]) => { const x0 = Math.min(W - R - tw - 2, Math.max(L + 4, x - tw / 2)); return [x0, y - 12, x0 + tw, y + 5]; };
+        const hits = (b: number[]) => {
+          let n = 0;
+          if (b[1] < T - 4 || b[3] > H - B) n += 50;
+          if (Y(lim) > b[1] && Y(lim) < b[3]) n += 40;
+          for (const q of boxes) if (b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) n += 60;
+          for (const y of lines) for (let k = 1; k < res.t.length; k++) {
+            if (X(res.t[k]) < b[0] || X(res.t[k - 1]) > b[2]) continue;
+            const a = Y(y[k - 1]), d = Y(y[k]);
+            if (Math.max(a, d) > b[1] && Math.min(a, d) < b[3]) n += 1;
+          }
+          return n;
+        };
+        const best = cands.map((q) => ({ b: box(q), n: hits(box(q)) })).reduce((a, b) => (b.n < a.n ? b : a));
+        boxes.push(best.b);
+        tag(best.b[0] + 2, best.b[1] + 12, s, c, 'start', extra);
+      };
+      const along = (y: number[], up: boolean, from: number, to: number) => Array.from({ length: 25 }, (_, k): [number, number][] => {
+        const t = from + ((to - from) * k) / 24;
+        return [10, 18, 28].map((d): [number, number] => [X(t), Y(val(y, t)) + (up ? 2 - d : 7 + d)]);
+      }).flat();
+      let acc = 0, xl = 0;
+      res.phases.slice(0, -1).forEach((p, k) => {
+        acc += p.duration;
+        out.push(`<line x1="${X(acc).toFixed(1)}" x2="${X(acc).toFixed(1)}" y1="${T - 14}" y2="${H - B}" stroke="var(--rd-muted)" stroke-dasharray="2 3"/>`);
+        const end = X(acc) + 92 > W;
+        if (X(acc) - (end ? 92 : 0) > xl) { tag(X(acc) + (end ? -5 : 5), T - 6, `phase ${k + 1} ends`, 'var(--rd-muted)', end ? 'end' : 'start'); xl = X(acc) + 96; }
+      });
+      out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(lim).toFixed(1)}" y2="${Y(lim).toFixed(1)}" stroke="var(--rd-warn)" stroke-width="1.5" stroke-dasharray="7 4"/>`);
       const step2 = Math.max(1, Math.floor(res.t.length / 400));
       const path = (y: number[]) => { const s: string[] = []; for (let k = 0; k < res.t.length; k += step2) s.push(`${s.length ? 'L' : 'M'}${X(res.t[k]).toFixed(1)},${Y(y[k]).toFixed(1)}`); return s.join(''); };
-      if (hasTps) out.push(`<path d="${path(res.surface)}" fill="none" stroke="var(--rd-hot)" stroke-width="1.6" stroke-dasharray="5 3"/>`);
+      if (hasTps) out.push(`<path d="${path(res.surface)}" fill="none" stroke="var(--rd-hot)" stroke-width="1.8" stroke-dasharray="5 3"/>`);
       out.push(`<path d="${path(res.caseInner)}" fill="none" stroke="var(--rd-blue)" stroke-width="1.8"/>`);
       out.push(`<path d="${path(res.caseHot)}" fill="none" stroke="var(--rd-accent)" stroke-width="2.4"/>`);
+      const px = X(res.tMax), py = Y(res.maxCase);
+      out.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="var(--rd-accent)"/>`);
+      place([[px, py - 10], [px + 50, py - 8], [px - 50, py - 8], [px, py + 28], [px - 20, py + 34], [px, py + 40], [px + 50, py + 18]], `peak ${f(res.maxCase, 0)} °C`, 'var(--rd-accent)', 'font-weight="600"');
+      place([0.86, 0.12, 0.3, 0.5, 0.7].flatMap((t): [number, number][] => [[X(tMax * t), Y(lim) - 7], [X(tMax * t), Y(lim) + 17]]), `case limit ${f(lim, 0)} °C`, 'var(--rd-warn)');
+      if (hasTps) place([...along(res.surface, false, tMax * 0.9, tMax * 0.2), ...along(res.surface, true, tMax * 0.9, tMax * 0.2)], 'outer surface', 'var(--rd-hot)');
+      // two faces at the same temperature are one line, with one name
+      const apart = Math.max(...res.caseHot.map((v, k) => Math.abs(Y(v) - Y(res.caseInner[k])))) > 2.5;
+      place([...along(res.caseHot, true, res.tMax * 0.42, res.tMax * 0.15), ...along(res.caseHot, true, res.tMax, tMax)], !apart ? 'case, both faces' : hasTps ? 'case, hot face' : 'case, outer face', 'var(--rd-accent)');
+      if (apart) place(along(res.caseInner, false, res.tMax * 0.62, tMax * 0.95), 'inner face', 'var(--rd-blue)');
+      out.push(...lab);
       svg.innerHTML = out.join('');
     }
 

@@ -1,35 +1,70 @@
 ---
 // The surface texture symbol of ISO 1302 / ISO 21920-1, with its positions a to e filled in for a static seal face.
+// The symbol stands on a real face, and the meaning of each position stands next to it.
+import DrawDefs from './DrawDefs.astro';
 const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)';
-const ox = 60, oy = 160; // the vertex of the symbol, on the surface
+const yS = 262; // the surface
+const S = Math.tan(Math.PI / 6); // the legs stand at 60° to the surface
+/** The symbol with its vertex at (x, y): h is the height of the short leg, H of the long leg, w the line at the top. */
+const sym = (x: number, y: number, h: number, H: number, w: number) => `M${x - h * S},${y - h} L${x},${y} L${x + H * S},${y - H}${w ? ` h${w}` : ''}`;
+const V = 236, h = 74, H = 178, yT = yS - H, xT = V + H * S; // the main symbol
 const items = [
-  { t: 'turned', x: 122, y: 66, c: blue },          // c: process
-  { t: 'Ra max 0.4', x: 122, y: 94, c: hot },       // a: requirement
-  { t: 'Rmr(0.2) 60', x: 122, y: 116, c: hot },     // b: second requirement
-  { t: 'C', x: 104, y: 148, c: blue },              // d: lay
-  { t: '0.3', x: 12, y: 148, c: muted },            // e: machining allowance
+  { k: 'c', t: 'turned', y: yT - 10, c: blue, m: 'process' },
+  { k: 'a', t: 'Ra max 0.4', y: yT + 26, c: hot, m: 'first requirement' },
+  { k: 'b', t: 'Rmr(0.2) 60', y: yT + 54, c: hot, m: 'second requirement' },
+  { k: 'd', t: 'C', y: yS - 42, c: blue, m: 'lay: C for circular' },
 ];
-const tags = [{ t: 'c', x: 230, y: 66 }, { t: 'a', x: 230, y: 94 }, { t: 'b', x: 230, y: 116 }, { t: 'd', x: 122, y: 148 }, { t: 'e', x: 12, y: 128 }];
+const xi = (k: string) => (k === 'd' ? V + 46 : xT + 8); // where the entry starts
+const small = [{ x: 634, t: 'circle: no removal', o: true }, { x: 782, t: 'open: any process', o: false }];
 ---
 
 <figure class="viz ssy">
   <p class="viz-title">The surface texture symbol</p>
-  <svg viewBox="0 0 360 246" role="img" aria-labelledby="ssy-desc" style="max-width: 440px; margin: 0 auto;">
+  <svg viewBox="0 46 860 290" role="img" aria-labelledby="ssy-desc">
     <desc id="ssy-desc">
-      The surface texture symbol: a short leg and a long leg that meet at the surface, with a bar that closes the short leg
-      to show that material removal is required. A line extends from the long leg. Above it, position c gives the process,
-      turned. Below it, position a gives the requirement Ra max 0.4 and position b a second requirement Rmr. Position d
-      gives the lay, C for circular. Position e at the left gives the machining allowance.
+      The surface texture symbol stands with its point on the face of a sectioned part. A short leg and a long leg meet
+      at the face. A bar closes the short leg to show that material must be removed. A line extends from the long leg.
+      Above that line, position c gives the process, turned. Below it, position a gives the first requirement, Ra max
+      0.4, and position b the second, Rmr. Position d gives the lay, C for circular. Position e at the left gives the
+      allowance to remove, 0.3 mm. Two small symbols show the variants: a circle means no removal, and an open symbol
+      permits any process.
     </desc>
-    <line x1="4" x2="200" y1={oy} y2={oy} stroke={muted} stroke-width="2"></line>
-    <path d={`M${ox - 22},${oy - 38} L${ox},${oy} L${ox + 52},${oy - 90} L250,${oy - 90}`} fill="none" stroke={ink} stroke-width="2"></path>
-    <line x1={ox - 22} x2={ox + 22} y1={oy - 38} y2={oy - 38} stroke={ink} stroke-width="2"></line>
-    {items.map((i) => <text x={i.x} y={i.y} font-size="13" font-weight="600" fill={i.c}>{i.t}</text>)}
-    {tags.map((g) => <text x={g.x} y={g.y} font-size="13" fill={muted} font-style="italic">{g.t}</text>)}
-    <text x="206" y={oy + 4} font-size="13" fill={muted}>the surface</text>
-    <text x="4" y="196" font-size="13" fill={muted}>a: requirement · b: next requirement</text>
-    <text x="4" y="216" font-size="13" fill={muted}>c: process · d: lay · e: allowance (mm)</text>
-    <text x="4" y="238" font-size="13" fill={ink}>bar: material removal required</text>
+    <DrawDefs id="ssy" />
+    <path d={`M40,${yS} H500 V${yS + 46} q-58,14 -115,0 t-115,0 t-115,0 t-115,0 Z`} fill="var(--rd-steel)" fill-opacity="0.45"></path>
+    <path d={`M40,${yS} H500 V${yS + 46} q-58,14 -115,0 t-115,0 t-115,0 t-115,0 Z`} fill="url(#ssy-cut)"></path>
+    <line x1="40" x2="500" y1={yS} y2={yS} stroke={ink} stroke-width="1.6"></line>
+    <path d={sym(V, yS, h, H, 150)} fill="none" stroke={ink} stroke-width="2.4" stroke-linejoin="round"></path>
+    <line x1={V - h * S} x2={V + h * S} y1={yS - h} y2={yS - h} stroke={ink} stroke-width="2.4"></line>
+    {items.map((i) => {
+      const x = xi(i.k), xe = x + i.t.length * 10.2 + 8;
+      return (
+        <g>
+          <text x={x} y={i.y} font-size="17" font-weight="600" fill={i.c}>{i.t}</text>
+          <line x1={xe} x2="548" y1={i.y - 5} y2={i.y - 5} stroke={muted} stroke-width="1"></line>
+          <circle cx="559" cy={i.y - 5} r="10.5" fill="none" stroke={muted}></circle>
+          <text x="559" y={i.y - 0.5} font-size="13" font-style="italic" fill={ink} text-anchor="middle">{i.k}</text>
+          <text x="579" y={i.y - 0.5} font-size="13.5" fill={ink}>{i.m}</text>
+        </g>
+      );
+    })}
+    <text x={V - h * S - 10} y={yS - 26} font-size="17" font-weight="600" fill={ink} text-anchor="end">0.3</text>
+    <line x1="140" x2="149" y1={yS - 31} y2={yS - 31} stroke={muted}></line>
+    <circle cx="129" cy={yS - 31} r="10.5" fill="none" stroke={muted}></circle>
+    <text x="129" y={yS - 26.5} font-size="13" font-style="italic" fill={ink} text-anchor="middle">e</text>
+    <text x="110" y={yS - 35} font-size="13.5" fill={ink} text-anchor="end">allowance to</text>
+    <text x="110" y={yS - 18} font-size="13.5" fill={ink} text-anchor="end">remove, mm</text>
+    <text x="40" y="96" font-size="13.5" fill={ink}>bar: material</text>
+    <text x="40" y="113" font-size="13.5" fill={ink}>must be removed</text>
+    <path d={`M168,116 L${V - 16},${yS - h}`} fill="none" stroke={muted}></path>
+    <circle cx={V - 16} cy={yS - h} r="2.8" fill={ink}></circle>
+    {small.map((q) => (
+      <g>
+        <line x1={q.x - 46} x2={q.x + 46} y1="306" y2="306" stroke={muted} stroke-width="1.4"></line>
+        <path d={sym(q.x, 306, 28, 58, 0)} fill="none" stroke={ink} stroke-width="2" stroke-linejoin="round"></path>
+        {q.o && <circle cx={q.x} cy={306 - 20} r="9.4" fill="none" stroke={ink} stroke-width="2"></circle>}
+        <text x={q.x} y="326" font-size="12.5" fill={ink} text-anchor="middle">{q.t}</text>
+      </g>
+    ))}
   </svg>
   <figcaption>
     The bar across the short leg means that material must be removed (MRR). A circle in the same position means that

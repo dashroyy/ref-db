@@ -57,7 +57,8 @@ import { MATERIALS } from '../lib/bolts';
         <div class="readout" data-cls="lift"><dt>Face seal lift</dt><dd data-r="lift">—</dd></div>
       </dl>
       <figure class="sl-fig">
-        <svg viewBox="0 0 420 210" data-chart role="img" aria-label="Bars comparing the seal's compression with the gland opening, and the leak-check pressure signal with the gauge resolution and temperature drift"></svg>
+        <svg viewBox="0 0 420 210" data-chart role="img" aria-label="One bar for the compression of the ring at assembly, divided into the part that is left at pressure and the gland opening; and bars for the gauge resolution, the temperature drift and the allowed leak"></svg>
+        <figcaption>The gland opens at pressure and takes back a part of the compression. In the leak check, a real leak must give more than the gauge resolution and the temperature drift.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -72,6 +73,7 @@ import { MATERIALS } from '../lib/bolts';
 <style is:global>
   .slcalc .readout dd small { display: block; margin-top: 0.15rem; }
   .sl-fig { margin: 0.9rem 0 0 !important; }
+  .sl-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .sl-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .slcalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
 </style>
@@ -143,6 +145,7 @@ import { MATERIALS } from '../lib/bolts';
           specSignal = (spec * hold * 101.325) / V;
           notes.push([need > 3600 ? 'warn' : '', `To see the allowed ${sci(spec)} std cm³/s needs a hold of ${need < 120 ? `${f(need, 0)} s` : `${f(need / 60, 0)} min`} at this resolution${need > 3600 ? ': too long for a pressure-decay check; use a helium mass-spectrometer test' : ''}.`]);
         }
+        notes.push(['', 'Rubber seals absorb the test gas, and the check reads this as a leak. This calculator does not include it. For a small allowed leak, do the same check on a known-good joint with new seals of the same size and compound, and the same timing.']);
         notes.push(['', 'Pressurising the space between two seals loads the primary from its back: it seats on the wrong groove wall and has to shuttle across when the motor lights. Where you can, test each seal in its working direction, and include the port plug in the seal count.']);
       } else {
         r('det').textContent = '—'; r('drift').textContent = '—'; cls('drift', '');
@@ -171,22 +174,39 @@ import { MATERIALS } from '../lib/bolts';
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
       svg.replaceChildren();
       last = [comp, gap, left, res, drift, signal];
-      const W = Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420))), H = 210, L = 8, R = 12;
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
-      const group = (y: number, title: string, bars: [string, number, string][], unit: string, d: number) => {
-        const vals = bars.map((b) => b[1]).filter((v) => Number.isFinite(v) && v > 0);
-        const max = (vals.length ? Math.max(...vals) : 1) * 1.05;
-        svg.append(el('text', { x: L, y, 'font-size': 13, 'font-weight': 600, fill: 'var(--rd-ink)' }, title));
+      const W = Math.round(Math.min(900, Math.max(280, svg.clientWidth || 420))), L = 2, R = 4;
+      const text = (x: number, y: number, t: string, a: Record<string, string | number> = {}) => svg.append(el('text', { x, y, 'font-size': 12, fill: 'var(--rd-ink)', ...a }, t));
+      let y = 14;
+      // One bar for the ring: the compression at assembly is the part that the gland takes back plus the part that is left.
+      if (Number.isFinite(comp)) {
+        const X = (v: number) => L + (v / Math.max(comp, gap, 1e-9)) * (W - L - R), top = y + 40, h = 22;
+        const over = gap >= comp, a = X(over ? 0 : left), b = X(over ? gap : comp), c = X(comp);
+        text(L, y, 'Radial: what is left of the compression', { 'font-weight': 600, 'font-size': 13 });
+        svg.append(el('path', { d: `M${L},${top - 4} V${top - 11} H${c} V${top - 4}`, fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 1.2 }));
+        const t0 = `compressed at assembly ${f(comp, 2)} mm`, mid = Math.max(L + t0.length * 3.7, (L + c) / 2);
+        text(mid, top - 16, t0, { 'text-anchor': 'middle' });
+        if (!over) svg.append(el('rect', { x: L, y: top, width: Math.max(1, a - L), height: h, fill: 'var(--rd-ok)', 'fill-opacity': 0.8 }));
+        if (gap > 0) svg.append(el('rect', { x: a, y: top, width: Math.max(1.5, b - a), height: h, fill: 'var(--rd-accent)', 'fill-opacity': 0.85 }));
+        svg.append(el('rect', { x: L, y: top, width: Math.max(1, c - L), height: h, fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 1 }));
+        const t1 = over ? 'nothing left at pressure' : `left at pressure ${f(left, 2)} mm`, t2 = `gland opens ${f(gap, 2)} mm`, two = (t1.length + t2.length + 3) * 7.3 > W;
+        text(L, top + h + 16, t1, { fill: over ? 'var(--rd-accent)' : 'var(--rd-ok)', 'font-weight': 600 });
+        text(W - R, top + h + (two ? 33 : 16), t2, { 'text-anchor': 'end', fill: 'var(--rd-accent)', 'font-weight': 600 });
+        y = top + h + (two ? 33 : 16) + 34;
+      }
+      // The pressure signals, from zero on one scale: the name on the left, the value at the end of the bar.
+      const bars = ([['gauge resolution', res, 'var(--rd-steel)'], ['temperature drift', drift, 'var(--rd-warn)'], ['allowed leak in the hold', signal, 'var(--rd-blue)']] as [string, number, string][]).filter((b) => Number.isFinite(b[1]));
+      if (bars.length) {
+        const wide = W >= 430, x0 = wide ? 186 : L, step = wide ? 24 : 38, max = Math.max(...bars.map((b) => b[1]), 1e-12);
+        text(L, y, 'Leak check: pressure signals', { 'font-weight': 600, 'font-size': 13 });
         bars.forEach(([name, v, color], i) => {
-          if (!Number.isFinite(v)) return;
-          const yy = y + 10 + i * 22, w = (Math.max(0, v) / max) * (W - L - R);
-          svg.append(el('rect', { x: L, y: yy, width: Math.max(2, w), height: 16, rx: 2, fill: color, 'fill-opacity': 0.75 }));
-          svg.append(el('text', { x: L + 6, y: yy + 12, 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, `${name} ${f(v, d)} ${unit}`));
+          const yy = y + 12 + i * step, w = Math.max(2, (Math.max(0, v) / max) * (W - x0 - 84));
+          text(wide ? x0 - 10 : L, yy + 12, name, { 'text-anchor': wide ? 'end' : 'start' });
+          svg.append(el('rect', { x: x0, y: yy + (wide ? 0 : 17), width: w, height: 15, rx: 2, fill: color, 'fill-opacity': 0.85 }));
+          text(x0 + w + 7, yy + (wide ? 12 : 29), `${f(v, 2)} kPa`);
         });
-      };
-      group(18, 'Radial: compression against gap', [['compressed at assembly', comp, 'var(--rd-ok)'], ['gland opening', gap, 'var(--rd-accent)'], ['left at pressure', left, 'var(--rd-blue)']], 'mm', 2);
-      group(118, 'Leak check: pressure signals', [['gauge resolution', res, 'var(--rd-muted)'], ['temperature drift', drift, 'var(--rd-warn)'], ['allowed leak over the hold', signal, 'var(--rd-blue)']], 'kPa', 2);
+        y += 12 + bars.length * step;
+      }
+      svg.setAttribute('viewBox', `0 0 ${W} ${Math.max(20, Math.round(y))}`);
     }
 
     if ('ResizeObserver' in window) {

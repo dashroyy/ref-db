@@ -1,76 +1,138 @@
 ---
-// Section through an ablating insulator: what is gone, what is char, what is still virgin.
+// Section through an ablating insulator: what is gone, what is char, what is still virgin, and the temperature through
+// it. Schematic. The hot gas is on the left and the case is on the right.
+import DrawDefs from './DrawDefs.astro';
+import { path, span, bezier, type Pt } from '../lib/draw';
+
+const y0 = 152, y1 = 336; // the band of layers
+const xO = 172, xS = 238, xC = 404, xP = 440, xB = 694, xK = 703, xR = 852; // original surface, surface, char, char front, bond, case, edge
+// a fixed scatter, the same at every build
+const rnd = (k: number) => { const v = Math.sin(k * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+const f = (v: number) => v.toFixed(1);
+
+const rough = span(y0, y1, 46).map((y, k): Pt => [xS + 7 * (rnd(k) - 0.5) + 4 * Math.sin(k * 0.9), y]);
+const charArea = path([...rough, [xC + 14, y1], [xC + 14, y0]]);
+const gasArea = path([[8, y0], ...rough, [8, y1]]);
+const surfaceLine = path(rough, false);
+// cracks go in from the surface and get narrower; the texture gets denser toward the virgin material
+const cracks = ([[165, 0], [186, 1], [204, 0], [224, 0], [246, 1], [264, 0], [293, 0], [312, 1], [328, 0]]).map(([y, main], i) => {
+  const n = 9, len = main ? xC - xS + 12 : 50 + 60 * rnd(i + 60), w = main ? 5 : 2.8 - rnd(i + 80);
+  const mid = span(0, 1, n).map((u, k): [number, number, number] => [xS - 8 + len * u, y + (main ? 5 : 9) * (rnd(i * 13 + k) - 0.5), w * (1 - (main ? 0.55 : 1) * u)]);
+  return path([...mid.map(([x, yy, h]): Pt => [x, yy - h]), ...mid.slice().reverse().map(([x, yy, h]): Pt => [x, yy + h])]);
+});
+const pores = Array.from({ length: 150 }, (_, k) => {
+  const u = rnd(k + 300) ** 1.7;
+  return { x: xS + 9 + (xC - xS - 6) * u, y: y0 + 4 + (y1 - y0 - 8) * rnd(k + 600), r: (3.1 - 2 * u) * (0.45 + 0.6 * rnd(k + 900)) };
+});
+const bubbles = Array.from({ length: 34 }, (_, k) => ({ x: xC + 4 + 30 * rnd(k + 1300), y: y0 + 5 + (y1 - y0 - 10) * rnd(k + 1500), r: 1.1 + 1.5 * rnd(k + 1700) }));
+const fibres = Array.from({ length: 120 }, (_, k) => {
+  const x = xP + 10 + (xB - xP - 20) * ((k % 15) + rnd(k + 2100)) / 15, y = y0 + 7 + (y1 - y0 - 14) * (Math.floor(k / 15) + rnd(k + 2300)) / 8, a = Math.PI * rnd(k + 2500);
+  return `M${f(x - 6 * Math.cos(a))},${f(y - 5 * Math.sin(a))} q${f(6 * Math.cos(a) + 1.5)},${f(5 * Math.sin(a) - 1.5)} ${f(12 * Math.cos(a))},${f(10 * Math.sin(a))}`;
+}).join(' ');
+// gas that flows along the wall, and pyrolysis gas that leaves through the char
+const streaks = [96, 120, 144, 186, 205].map((x, i) => `M${x},${(x < xO ? 266 : y1 - 6) - 10 * rnd(i + 40)} C${x - 3},${x < xO ? 240 : y1 - 60} ${x + 4},${y0 + 70} ${x},${y0 + 12 + 12 * rnd(i + 50)}`);
+const vents = [186, 246, 312].map((y, i) => `M${xC + 12},${y} H${xS + 6} C${xS - 8},${y} ${xS - 16},${y - 5 - i} ${xS - 24},${y - 16 - i * 2}`);
+// the temperature through the wall, a sketch: a steep fall at the surface and through the char, flat at the bondline
+const T: Pt[] = [
+  ...bezier([[14, 38], [186, 38], [xS - 14, 40], [xS, 64]], 20),
+  ...bezier([[xS, 64], [xS + 60, 82], [xC - 40, 96], [xP, 105]], 30).slice(1),
+  ...bezier([[xP, 105], [xP + 70, 119], [xB - 120, 125], [xB, 125.5]], 30).slice(1), [xR, 126],
+];
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
+const names: [string, number, number?][] = [['hot gas', 76], ['eroded', (xO + xS) / 2], ['char', (xS + xC) / 2 - 18], ['pyrolysis', xP - 41], ['virgin insulation', (xP + xB) / 2 + 12], ['adhesive', xB - 2], ['case', (xK + xR) / 2 + 16]];
 ---
 
 <figure class="viz">
   <p class="viz-title">Inside an ablating wall: section, not to scale</p>
-  <svg viewBox="0 0 820 300" role="img" aria-labelledby="cl-desc">
+  <svg viewBox="0 0 860 402" role="img" aria-labelledby="cl-desc">
     <desc id="cl-desc">
-      Section through motor insulation during firing. From the hot gas side: the original surface line, the eroded region
-      that has been removed, a porous char layer, a thin pyrolysis zone where the rubber is decomposing, the virgin
-      insulation that is still intact, the bondline, and the case. Heat flows in from the gas; pyrolysis gases flow out
-      through the char. Erosion plus char is the material affected depth.
+      Section through motor insulation during a firing, with the hot gas on the left and the case on the right. The layers
+      are: the hot gas, the eroded gap behind the original surface, the cracked and porous char, a narrow pyrolysis zone
+      where the rubber decomposes, the virgin insulation, the adhesive and the case. Heat flows in from the gas.
+      Pyrolysis gas flows out through the cracks of the char. The surface recedes toward the case. Above the layers, a
+      line shows the temperature. It falls steeply through the char to the char front, and it is low and flat at the
+      bondline. Erosion plus char is the material affected depth. The virgin material behind it keeps the bondline cool.
     </desc>
     <defs>
-      <pattern id="cl-char" width="10" height="10" patternUnits="userSpaceOnUse">
-        <rect width="10" height="10" fill="#1b1d1f"></rect>
-        <circle cx="3" cy="3" r="1.6" fill="#5a5f63"></circle>
-        <circle cx="8" cy="7" r="1.2" fill="#5a5f63"></circle>
-      </pattern>
       <linearGradient id="cl-gas" x1="0" x2="1">
-        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.6"></stop>
-        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.15"></stop>
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.75"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.42"></stop>
       </linearGradient>
-      <marker id="cl-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-accent)"></path>
-      </marker>
-      <marker id="cl-ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 Z" fill="var(--rd-blue)"></path>
-      </marker>
+      <linearGradient id="cl-pyro" x1="0" x2="1">
+        <stop offset="0" stop-color="var(--rd-char)"></stop>
+        <stop offset="0.45" stop-color="var(--rd-hot)" stop-opacity="0.85"></stop>
+        <stop offset="1" stop-color="var(--rd-insul)"></stop>
+      </linearGradient>
+      <linearGradient id="cl-glow" gradientUnits="userSpaceOnUse" x1={xS} x2={xC} y1="0" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.5"></stop>
+        <stop offset="0.35" stop-color="var(--rd-hot)" stop-opacity="0.1"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </linearGradient>
+      <linearGradient id="cl-temp" gradientUnits="userSpaceOnUse" x1={xS} x2={xB} y1="0" y2="0">
+        <stop offset="0" stop-color="var(--rd-hot)"></stop><stop offset="0.45" stop-color="var(--rd-hot)"></stop>
+        <stop offset="1" stop-color="var(--rd-blue)"></stop>
+      </linearGradient>
     </defs>
+    <DrawDefs id="cl" />
+    <clipPath id="cl-clip"><path d={charArea}></path></clipPath>
 
-    <!-- layers, left (gas) to right (outside) -->
-    <rect x="20" y="40" width="190" height="170" fill="url(#cl-gas)"></rect>
-    <rect x="150" y="40" width="60" height="170" fill="none" stroke="var(--rd-muted)" stroke-dasharray="5 4"></rect>
-    <rect x="210" y="40" width="130" height="170" fill="url(#cl-char)"></rect>
-    <rect x="340" y="40" width="26" height="170" fill="var(--rd-propellant)" fill-opacity="0.55"></rect>
-    <rect x="366" y="40" width="250" height="170" fill="var(--rd-insul)"></rect>
-    <rect x="616" y="40" width="10" height="170" fill="var(--rd-warn)"></rect>
-    <rect x="626" y="40" width="90" height="170" fill="var(--rd-steel)"></rect>
+    <!-- temperature through the wall -->
+    <path d={path(T, false)} fill="none" stroke="url(#cl-temp)" stroke-width="3.2" stroke-linejoin="round"></path>
+    <text x="14" y="24" font-size="13" fill={ink}>temperature: about 3000 K in the gas</text>
+    <line x1={xP} x2={xP} y1="105" y2={y0} stroke={ink} stroke-opacity="0.6" stroke-width="1" stroke-dasharray="3 3"></line>
+    <circle cx={xP} cy="105" r="4.4" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1.4"></circle>
+    <text x={xP + 6} y="92" font-size="13" fill="var(--rd-accent)" font-weight="700">char front: the rubber decomposes here</text>
+    <text x={xR} y="114" text-anchor="end" font-size="13" fill={ink}>cool at the bondline</text>
 
-    <!-- labels on top -->
-    <g font-size="12" text-anchor="middle" fill="var(--rd-ink)">
-      <text x="85" y="30">hot gas</text>
-      <text x="180" y="30" fill="var(--rd-muted)">eroded</text>
-      <text x="275" y="30">char</text>
-      <text x="353" y="30" font-size="10">pyrolysis</text>
-      <text x="491" y="30">virgin insulation</text>
-      <text x="621" y="30" font-size="10">bond</text>
-      <text x="671" y="30">case</text>
+    <!-- the layers -->
+    <path d={gasArea} fill="url(#cl-gas)"></path>
+    <g fill="none" stroke={ink} stroke-opacity="0.5" stroke-width="1.5">
+      {streaks.map((d) => <path d={d} stroke-dasharray="26 9" marker-end="url(#cl-ink)"></path>)}
     </g>
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8">
+      <path d={charArea} fill="var(--rd-char)" stroke="none"></path>
+      <path d={charArea} fill="url(#cl-glow)" stroke="none"></path>
+      <g fill="var(--rd-panel)" stroke="none">
+        {pores.map((p) => <ellipse cx={f(p.x)} cy={f(p.y)} rx={f(p.r * 1.25)} ry={f(p.r)} fill-opacity="0.55"></ellipse>)}
+        <g clip-path="url(#cl-clip)">{cracks.map((d) => <path d={d} fill-opacity="0.85"></path>)}</g>
+      </g>
+      <rect x={xC} y={y0} width={xP - xC} height={y1 - y0} fill="url(#cl-pyro)" stroke="none"></rect>
+      {bubbles.map((b) => <circle cx={f(b.x)} cy={f(b.y)} r={f(b.r)} fill="var(--rd-panel)" fill-opacity="0.6" stroke="none"></circle>)}
+      <rect x={xP} y={y0} width={xB - xP} height={y1 - y0} fill="var(--rd-insul)" stroke="none"></rect>
+      <path d={fibres} fill="none" stroke-opacity="0.38" stroke-width="1.1" stroke-linecap="round"></path>
+      <rect x={xB} y={y0} width={xK - xB} height={y1 - y0} fill="var(--rd-warn)"></rect>
+      <rect x={xK} y={y0} width={xR - xK} height={y1 - y0} fill="var(--rd-steel)"></rect>
+      <rect x={xK} y={y0} width={xR - xK} height={y1 - y0} fill="url(#cl-cut)" stroke="none"></rect>
+      <path d={surfaceLine} fill="none" stroke-opacity="0.8" stroke-width="1.2"></path>
+    </g>
+    <line x1={xO} x2={xO} y1={y0} y2={y1 + 36} stroke={ink} stroke-width="1.6" stroke-dasharray="6 5"></line>
+    {names.map(([n, x]) => <text x={x} y={y0 - 9} text-anchor="middle" font-size="13" fill={ink}>{n}</text>)}
 
     <!-- flows -->
-    <line x1="40" y1="90" x2="200" y2="90" stroke="var(--rd-accent)" stroke-width="3" marker-end="url(#cl-ah)"></line>
-    <text x="50" y="80" font-size="11" fill="var(--rd-accent)">heat flux in</text>
-    <line x1="330" y1="150" x2="230" y2="150" stroke="#7cc7d6" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#cl-ahb)"></line>
-    <text x="232" y="172" font-size="11" fill="#e8ecef">pyrolysis gas out</text>
-    <line x1="208" y1="122" x2="160" y2="122" stroke="var(--rd-ink)" stroke-width="2" marker-end="url(#cl-ah)"></line>
-    <text x="60" y="140" font-size="11" fill="var(--rd-ink)">surface recedes</text>
-    <text x="60" y="154" font-size="11" fill="var(--rd-ink)">(erosion)</text>
+    <path d={`M18,212 H200 V203 L228,218 L200,233 V224 H18 Z`} fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1"></path>
+    <text x="20" y="202" font-size="14" font-weight="700" fill={ink}>heat in</text>
+    {vents.map((d) => <path d={d} fill="none" stroke="var(--rd-blue)" stroke-width="2.8" marker-end="url(#cl-blue)"></path>)}
+    <text class="halo" x={(xS + xC) / 2 + 12} y="283" text-anchor="middle" font-size="13" fill={ink}>pyrolysis gas</text>
+    <line x1={xO + 2} x2={xS - 4} y1="286" y2="286" stroke={ink} stroke-width="3" marker-end="url(#cl-ink)"></line>
+    <text x={xO - 10} y="290" text-anchor="end" font-size="13" fill={ink}>surface recedes</text>
 
-    <!-- dimension: material affected depth -->
-    <line x1="150" y1="232" x2="366" y2="232" stroke="var(--rd-accent)" stroke-width="1.5" marker-start="url(#cl-ah)" marker-end="url(#cl-ah)"></line>
-    <text x="258" y="250" font-size="12" text-anchor="middle" fill="var(--rd-accent)">material affected depth = erosion + char</text>
-    <line x1="366" y1="268" x2="616" y2="268" stroke="var(--rd-ok)" stroke-width="1.5" marker-start="url(#cl-ah)" marker-end="url(#cl-ah)"></line>
-    <text x="491" y="286" font-size="12" text-anchor="middle" fill="var(--rd-ok)">virgin left: keeps the bondline cool</text>
-    <line x1="150" y1="214" x2="150" y2="240" stroke="var(--rd-muted)"></line>
-    <line x1="366" y1="214" x2="366" y2="276" stroke="var(--rd-muted)"></line>
-    <line x1="616" y1="214" x2="616" y2="276" stroke="var(--rd-muted)"></line>
-    <text x="150" y="226" font-size="10" text-anchor="end" fill="var(--rd-muted)">original surface </text>
+    <!-- the affected depth, and what is left -->
+    <g stroke={muted} stroke-width="1">
+      {[xP, xB].map((x) => <line x1={x} x2={x} y1={y1 + 3} y2={y1 + 36}></line>)}
+    </g>
+    <line x1={xO + 1} x2={xP - 1} y1={y1 + 20} y2={y1 + 20} stroke="var(--rd-accent)" stroke-width="1.8" marker-start="url(#cl-accent)" marker-end="url(#cl-accent)"></line>
+    <line x1={xP + 1} x2={xB - 1} y1={y1 + 20} y2={y1 + 20} stroke="var(--rd-ok)" stroke-width="1.8" marker-start="url(#cl-ok)" marker-end="url(#cl-ok)"></line>
+    <g font-size="13" text-anchor="middle">
+      <text x={(xO + xP) / 2} y={y1 + 42} fill="var(--rd-accent)" font-weight="700">affected depth (MAD)</text>
+      <text x={(xO + xP) / 2} y={y1 + 59} fill="var(--rd-accent)" font-weight="700">= erosion + char</text>
+      <text x={(xP + xB) / 2} y={y1 + 42} fill="var(--rd-ok)" font-weight="700">virgin insulation:</text>
+      <text x={(xP + xB) / 2} y={y1 + 59} fill="var(--rd-ok)" font-weight="700">keeps the bondline cool</text>
+    </g>
+    <text x={xO - 8} y={y1 + 26} text-anchor="end" font-size="13" fill={ink}>original surface</text>
   </svg>
   <figcaption>
     The insulator does two jobs: it gives up its surface slowly (erosion and charring carry heat away), and the virgin
     material left behind insulates the case. Thickness must cover the affected depth with margin <em>and</em> leave
-    enough virgin material to keep the bondline cool, including after burnout.
+    enough virgin material to keep the bondline cool, including after burnout. The temperature line is a sketch.
   </figcaption>
 </figure>

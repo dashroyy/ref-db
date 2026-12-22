@@ -108,7 +108,7 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
       return e;
     };
     const halo = { stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
-    const size = () => Math.round(Math.min(420, Math.max(300, svg.clientWidth || 420)));
+    const size = () => Math.round(Math.min(900, Math.max(300, svg.clientWidth || 420)));
     let mode = 'pattern';
     let draw: (() => void) | null = null;
 
@@ -139,7 +139,7 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
         const mmbSize = num('p_pmmc') + (num('p_ptol') || 0), outside = num('p_pact') > mmbSize + 1e-12;
         rows.push({ dt: 'Datum shift available', dd: outside ? `none <small>the pilot envelope ⌀${f(num('p_pact'))} is outside its MMB ⌀${f(mmbSize)}: rejected on size or orientation</small>` : `⌀${f(shift)} <small>MMB ⌀${f(mmbSize)} minus the related actual mating envelope of the pilot: up to ${f(shift / 2)} mm in any direction</small>`, cls: outside ? 'bad' : '' });
         const ok = r.shifted.worst <= 1 + 1e-9;
-        rows.push({ dt: 'With the datum shift', dd: `${ok ? 'all inside' : 'still outside'} <small>worst ${f(r.shifted.worst, 3)} of allowed · pattern moved (${f(r.shifted.s[0])}, ${f(r.shifted.s[1])}) mm</small>`, primary: true, cls: ok && !sizeBad && !outside ? 'ok' : 'bad' });
+        rows.push({ dt: 'With the datum shift', dd: `${ok ? 'all inside' : 'still outside'} <small>worst ${f(r.shifted.worst, 3)} of allowed · zones moved (${f(r.shifted.s[0])}, ${f(r.shifted.s[1])}) mm</small>`, primary: true, cls: ok && !sizeBad && !outside ? 'ok' : 'bad' });
         if (r.failsFixed && ok && !sizeBad && !outside) notes.push(['ok', 'The part conforms: the drawing lets the pattern move with the pilot\'s departure from MMB, and a functional gauge would accept it. A CMM program that holds the pattern to the pilot\'s actual axis rejects it wrongly.']);
         if (!ok) notes.push(['bad', 'No move within the datum shift brings every hole into its zone: the part does not conform.']);
       } else {
@@ -155,8 +155,8 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
       notes.push(['', 'The shift is free tolerance only if the assembly has the same freedom: the pilot\'s clearance in its mating bore at least as large as the shift. Otherwise reference the pilot regardless of material boundary.']);
       return () => {
         svg.replaceChildren();
-        const W = size(), H = 300; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        const cx = W / 2, cy = 160, ext = Math.max(tol / 2 + Math.max(0, ...holes.map((h) => h.size - mmc)) * (bonus ? 0.5 : 0), ...holes.map((h) => Math.hypot(h.dx, h.dy))) * 1.15;
+        const W = size(), H = 320; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        const cx = W / 2, cy = 166, ext = Math.max(tol / 2 + Math.max(0, ...holes.map((h) => h.size - mmc)) * (bonus ? 0.5 : 0), ...holes.map((h) => Math.hypot(h.dx, h.dy))) * 1.15;
         const sc = Math.min(W / 2 - 16, 120) / ext, X = (v: number) => cx + v * sc, Y = (v: number) => cy - v * sc;
         const minAllow = Math.min(...r.fixed.map((h) => h.allowed));
         el('line', { x1: X(-ext), x2: X(ext), y1: cy, y2: cy, stroke: 'var(--rd-line)' });
@@ -165,10 +165,38 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
         el('circle', { cx, cy, r: (minAllow / 2) * sc, fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 1.6 });
         if (mmb && shift > 0) el('circle', { cx: X(r.shifted.s[0]), cy: Y(r.shifted.s[1]), r: (minAllow / 2) * sc, fill: 'none', stroke: 'var(--rd-ok)', 'stroke-width': 1.6, 'stroke-dasharray': '5 3' });
         holes.forEach((h, i) => el('circle', { cx: X(h.dx), cy: Y(h.dy), r: 3.2, fill: r.fixed[i].pos > r.fixed[i].allowed + 1e-12 ? 'var(--rd-accent)' : 'var(--rd-ink)', 'fill-opacity': 0.85 }));
-        el('text', { x: 8, y: 17, 'font-size': 12, fill: 'var(--rd-blue)' }, `zone ⌀${f(minAllow, 2)} at the axis`);
-        if (mmb && shift > 0) el('text', { x: 8, y: 33, 'font-size': 12, fill: 'var(--rd-ok)' }, 'the same zone, shifted');
-        el('text', { x: W - 8, y: H - 8, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, `${f(ext * 2, 2)} mm across`);
-        el('text', { x: 8, y: H - 8, 'font-size': 12, fill: 'var(--rd-warn)' }, shift > 0 ? 'shaded: shift allowed' : '');
+        // names beside the figure, each with a leader that ends on its line or dot
+        const lead = (x1: number, y1: number, x2: number, y2: number, c: string) => el('line', { x1, y1, x2, y2, stroke: c, 'stroke-width': 1, 'stroke-opacity': 0.8 });
+        const R0 = (minAllow / 2) * sc, q = Math.SQRT1_2;
+        lead(62, 40, cx - R0 * q, cy - R0 * q, 'var(--rd-blue)');
+        el('text', { x: 8, y: 18, 'font-size': 12, fill: 'var(--rd-blue)', ...halo }, `zone ⌀${f(minAllow, 2)}`);
+        el('text', { x: 8, y: 33, 'font-size': 12, fill: 'var(--rd-blue)', ...halo }, 'at the pilot axis');
+        if (mmb && shift > 0) {
+          lead(W - 56, 40, X(r.shifted.s[0]) + R0 * q, Y(r.shifted.s[1]) - R0 * q, 'var(--rd-ok)');
+          el('text', { x: W - 8, y: 18, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-ok)', ...halo }, 'the same zone,');
+          el('text', { x: W - 8, y: 33, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-ok)', ...halo }, 'shifted');
+          const rs = (shift / 2) * sc * 0.6;
+          lead(58, H - 35, cx - rs * q, cy + rs * q, 'var(--rd-warn)');
+          el('circle', { cx: cx - rs * q, cy: cy + rs * q, r: 2.2, fill: 'var(--rd-warn)' });
+          el('text', { x: 8, y: H - 23, 'font-size': 12, fill: 'var(--rd-warn)', ...halo }, 'shift allowed');
+          el('text', { x: 8, y: H - 8, 'font-size': 12, fill: 'var(--rd-warn)', ...halo }, 'by the pilot');
+        }
+        // the holes outside their zone, named in a column on their side of the figure
+        const out = holes.map((h, i) => ({ i, x: X(h.dx), y: Y(h.dy) })).filter(({ i }) => r.fixed[i].pos > r.fixed[i].allowed + 1e-12).sort((a, b) => a.y - b.y).slice(0, 12);
+        for (const side of [-1, 1]) {
+          let last = 52;
+          const xl = cx + side * (Math.min(W / 2 - 16, 120) + 8);
+          for (const o of out.filter((o) => (o.x < cx ? -1 : 1) === side)) {
+            const y = Math.min(H - 48, Math.max(last + 15, o.y));
+            last = y;
+            lead(xl - side * 3, y, o.x + side * 4, o.y, 'var(--rd-accent)');
+            el('text', { x: xl, y: y + 4, 'text-anchor': side < 0 ? 'end' : 'start', 'font-size': 12, 'font-weight': 600, fill: 'var(--rd-accent)', ...halo }, names[o.i].slice(0, 10));
+          }
+        }
+        // the scale
+        const bar = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5].filter((v) => v * sc <= 90).pop() ?? 0.001, xb = W - 10, yb = H - 10;
+        el('path', { d: `M${xb - bar * sc},${yb - 5} v10 M${xb - bar * sc},${yb} H${xb} M${xb},${yb - 5} v10`, stroke: 'var(--rd-ink)', 'stroke-width': 1.4, fill: 'none' });
+        el('text', { x: xb - (bar * sc) / 2, y: yb - 9, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, `${bar} mm`);
       };
     }
 
@@ -204,7 +232,7 @@ const HOLES = CLOSURE_HOLES.map((h, i) => `H${i + 1}, ${h.dx.toFixed(3)}, ${h.dy
 
     const RUN: Record<string, typeof runPattern> = { pattern: runPattern, gauge: runGauge };
     const CAPS: Record<string, string> = {
-      pattern: 'Each hole\'s measured deviation (red: outside its zone with the pattern held to the pilot\'s axis). The solid circle is the tightest hole\'s zone at the axis; the dashed one is the same zone moved by the best shift the pilot allows, inside the shaded disc.',
+      pattern: 'Each dot is the measured deviation of one hole. A named hole is outside its zone when the pattern is held to the axis of the pilot. The solid circle is the zone of the tightest hole. The dashed circle is the same zone, moved by the best shift that the pilot allows, inside the shaded disc.',
       gauge: 'A top view of the gauge, not to scale: a ring for the pilot at its MMB, pins at the holes\' virtual condition on the basic bolt circle, and a plate under it all for datum A.',
     };
 

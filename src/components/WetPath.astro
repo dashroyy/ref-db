@@ -33,19 +33,19 @@ const dry10 = wpDryTime(W.L10);
 const steps = [
   {
     ms: W.ms[0],
-    html: `<b>Proof with water: the path fills.</b> For illustration only: a chain of weld pores links through the ${W.L} mm wall of the welded D6AC case. The figure shows it as a round path of ${dUm.toFixed(2)} µm, the size of the allowable path of this page (over 3 mm). When dry, this shorter path leaks ${sci(q700)} std cm³/s of helium at 700 kPa, ${(q700 / W.qAllow).toFixed(1)} times the allowable rate. The hydro-proof at ${W.proof} MPa pushes water through the path at about ${wpProofFlow().toFixed(1)} µL per hour (computed here). In a 1 minute hold (for illustration only), that is ${((wpProofFlow() * W.hold) / 3600).toFixed(2)} µL, and the pressure falls by less than 1 Pa (computed here). A visual check and the pressure hold cannot see this. After the drain, the water stays in the path. Its contact angle on clean steel is below 90°, so surface tension holds it.`,
+    html: `<b>Proof with water: the path fills.</b> For illustration only: a chain of weld pores links through the ${W.L} mm wall of the welded D6AC case. The hydro-proof at ${W.proof} MPa pushes water through it at about ${wpProofFlow().toFixed(1)} µL per hour (computed here). In a 1 minute hold, that is ${((wpProofFlow() * W.hold) / 3600).toFixed(2)} µL. A visual check and the pressure hold cannot see this. After the drain, surface tension holds the water in the path.`,
   },
   {
     ms: W.ms[1],
-    html: `<b>The water surface holds.</b> Helium at 100 kPa gauge fills the case (an illustration of a low-pressure check). To enter the path, the gas must push the water surface into it. While water still covers the outer end, this needs more than the bubble point, 4γcosθ/d. For this path it is ${Math.round(pb0)} kPa (γ = 72.7 mN/m at 20 °C; θ = 0 gives the upper bound). No gas passes, the detector stays at background, and the case passes. Zhang and co-authors (2024) measured θ = ${W.thetaLo.toFixed(1)}° (a 4 µL drop) on 304 stainless steel cleaned with alcohol. With that angle, the bubble point is only ${Math.round(pbLo)} kPa, and this check can open the path. When gas pushes the water out, the receding angle applies. It is smaller, but it was not measured.`,
+    html: `<b>The water surface holds.</b> Helium at 100 kPa gauge fills the case. While water covers the outer end, the gas can enter the path only above the bubble point, 4γcosθ/d. For this path it is up to ${Math.round(pb0)} kPa (θ = 0). No gas passes, and the case passes the check. At the contact angle measured on clean stainless steel (${W.thetaLo.toFixed(1)}°; Zhang and co-authors, 2024), the bubble point is only ${Math.round(pbLo)} kPa, and this check can open the path.`,
   },
   {
     ms: W.ms[2],
-    html: `<b>Later, the same case leaks.</b> The water leaves only by evaporation from the outer end. The water surface moves into the path, and the vapour diffuses out through the dry part. The two curved water surfaces then balance each other. Only contact-angle hysteresis and narrow throats now hold the water, so the path can open earlier (not modelled). At 20 °C and 50% RH, the path through the wall is empty after about ${tDry.toFixed(1)} h (estimate). A ${W.L10} mm path through linked pores takes about ${Math.round(dry10 / 24)} days (assumed length). When the path is empty, the same 100 kPa check sees ${sci(q100)} std cm³/s of helium. This is ${(q100 / qLim).toFixed(1)} times the leak of the allowable path at 100 kPa (${sci(qLim)} std cm³/s, computed here). At 0.7 MPa, the leak-check pressure of the worked examples of this site, the water goes out of this path in about ${(wpClear(W.check)).toFixed(2)} s.`,
+    html: `<b>Later, the same case leaks.</b> The water evaporates from the outer end, and the vapour diffuses out through the dry part. At 20 °C and 50% RH, the path through the wall is empty after about ${tDry.toFixed(1)} h (estimate). A ${W.L10} mm path takes about ${Math.round(dry10 / 24)} days. Then the same 100 kPa check sees ${sci(q100)} std cm³/s of helium, ${(q100 / qLim).toFixed(1)} times the leak of the allowable path (computed here). At 0.7 MPa, the gas pushes the water out in about ${(wpClear(W.check)).toFixed(2)} s.`,
   },
   {
     ms: W.ms[3],
-    html: `<b>Dry the case, then test.</b> Start again from the proof: water fills the path, and it stays after the drain. SMC-S-006 (4.4.2.3) requires a leak check of each case before and after the hydro-proof test. The check before the proof is made on a dry case. It can find porosity that was there before the proof, but not a path that the proof opens. NASA-STD-7012A (4.1.3) puts the proof before the first leak test, and allows a preliminary leak test before the proof. It requires cleaning of the surfaces before a leak test (4.1.4). One purpose is to remove moisture from potential leaks. Dry the case by a validated method. Record the time from the water test to the gas test. For this example only, a dry purge at 40 °C on both sides empties the wall path in about ${Math.round(purgeMin)} minutes. This estimate assumes that the case is at 40 °C. A ${W.L10} mm path takes about ${purge10.toFixed(1)} h. A higher gas pressure helps only if it is above the bubble point. A crack-like slot with the same helium leak is ${(wpSlot() * 1e6).toFixed(2)} µm wide or less. With θ = 0, it holds water to ${(wpSlotBubble(0) / 1e6).toFixed(1)} MPa or more, above the 0.7 MPa check.`,
+    html: `<b>Dry the case, then test.</b> The next proof fills the path again. SMC-S-006 (4.4.2.3) requires a leak check before and after the hydro-proof test. The check before the proof cannot find a path that the proof opens. Dry the case by a validated method, and record the time from the water test to the gas test. Here, a dry purge at 40 °C on both sides empties the wall path in about ${Math.round(purgeMin)} minutes, and a ${W.L10} mm path in about ${purge10.toFixed(1)} h. A crack-like slot with the same leak can hold water to ${(wpSlotBubble(0) / 1e6).toFixed(1)} MPa or more (θ = 0), above the 0.7 MPa check.`,
   },
 ];
 const xP = (v: number) => B.x0 + B.sx * v;
@@ -63,7 +63,7 @@ const heDots = [
 ];
 ---
 
-<Explainer name="wetpath" title="Animation · water left in a leak path by the proof test can hold back the test gas until the path dries" steps={steps}>
+<Explainer name="wetpath" title="Animation · water in a leak path hides the leak until dry" steps={steps}>
   <svg viewBox="0 0 860 320" role="img" aria-labelledby="wp-desc">
     <desc id="wp-desc">
       Left: a section through the case wall with a micrometre leak path, drawn wider. The hydro-proof fills the path
@@ -76,99 +76,100 @@ const heDots = [
       the limit. A grey band shows that the path can open earlier, because the hold during drying is not modelled.
     </desc>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="24" font-size="14" font-weight="600" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="844" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <!-- the section -->
-    <text x="34" y="62" font-size="11" fill="var(--rd-muted)">inside</text>
-    <text x={(P.x0 + P.x1) / 2} y="62" font-size="11" text-anchor="middle" fill="var(--rd-muted)">case wall, {W.L} mm</text>
-    <text x="342" y="62" font-size="11" fill="var(--rd-muted)">outside</text>
+    <text x="34" y="62" font-size="11.5" fill="var(--rd-ink)">inside</text>
+    <text x={(P.x0 + P.x1) / 2} y="62" font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">case wall, {W.L} mm</text>
+    <text x="342" y="62" font-size="11.5" fill="var(--rd-ink)">outside</text>
     <rect data-k="inW" x="30" y="70" width={P.x0 - 30} height="160" fill="var(--rd-blue)" {...attrs(S.inW)}></rect>
     <rect x={P.x0} y="70" width={P.x1 - P.x0} height="160" fill="var(--rd-steel)" fill-opacity="0.5" stroke="var(--rd-muted)"></rect>
     <rect x={P.x0} y={P.yp - P.hp} width={P.x1 - P.x0} height={2 * P.hp} fill="var(--rd-panel2)" stroke="var(--rd-muted)" stroke-width="0.8"></rect>
     <path data-k="water" fill="var(--rd-blue)" fill-opacity="0.75" stroke="var(--rd-blue)" {...attrs(S.water)}></path>
     <ellipse data-k="drop" cx={P.x1 + 3} cy={P.yp} fill="var(--rd-blue)" fill-opacity="0.75" {...attrs(S.drop)}></ellipse>
-    <text data-k="dryT" y={P.yp - 10} font-size="11" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.dryT)}>dry</text>
+    <text data-k="dryT" y={P.yp - 10} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)" {...attrs(S.dryT)}>dry</text>
     <g data-k="inWT" {...attrs(S.inWT)}>
-      <text x="38" y="112" font-size="11" fill="var(--rd-blue)">water</text>
-      <text x="38" y="126" font-size="11" fill="var(--rd-blue)">{W.proof} MPa</text>
+      <text x="38" y="112" font-size="11.5" fill="var(--rd-blue)">water</text>
+      <text x="38" y="126" font-size="11.5" fill="var(--rd-blue)">{W.proof} MPa</text>
     </g>
     <g data-k="heG" {...attrs(S.heG)}>
       {heDots.map(([x, y]) => <circle cx={x} cy={y} r="3" fill="var(--rd-accent)"></circle>)}
-      <text x="38" y="112" font-size="11" fill="var(--rd-accent)">He</text>
-      <text data-k="heP" x="38" y="126" font-size="11" fill="var(--rd-accent)">{S.heP.text}</text>
+      <text x="38" y="112" font-size="11.5" fill="var(--rd-accent)">He</text>
+      <text data-k="heP" x="38" y="126" font-size="11.5" fill="var(--rd-accent)">{S.heP.text}</text>
     </g>
     <g data-k="outG" {...attrs(S.outG)}>
       <circle cx={P.x1 + 16} cy={P.yp} r="2.6" fill="var(--rd-accent)"></circle>
       <circle cx={P.x1 + 32} cy={P.yp - 4} r="2.6" fill="var(--rd-accent)"></circle>
       <circle cx={P.x1 + 48} cy={P.yp + 3} r="2.6" fill="var(--rd-accent)"></circle>
     </g>
-    <rect x="394" y={P.yp - 8} width="36" height="16" fill="var(--rd-ink)" fill-opacity="0.6"></rect>
-    <text x="394" y={P.yp - 14} font-size="11" fill="var(--rd-muted)">sniffer</text>
+    <path d={`M384,${P.yp - 1.5} L400,${P.yp - 7} H436 V${P.yp + 7} H400 L384,${P.yp + 1.5} Z`} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></path>
+    <path d={`M436,${P.yp} C452,${P.yp} 448,${P.yp + 30} 446,230`} fill="none" stroke="var(--rd-muted)" stroke-width="3" stroke-linecap="round"></path>
+    <text x="392" y={P.yp - 14} font-size="12" fill="var(--rd-ink)">sniffer</text>
     <g data-k="purgeG" {...attrs(S.purgeG)}>
-      <text x={(P.x0 + P.x1) / 2} y="186" font-size="11" text-anchor="middle" fill="var(--rd-ok)">dry purge, both ends</text>
+      <text x={(P.x0 + P.x1) / 2} y="186" font-size="11.5" text-anchor="middle" fill="var(--rd-ok)">dry purge, both ends</text>
       <path d={`M${P.x0 + 40},${P.yp + 18} H${P.x0 + 8} M${P.x0 + 14},${P.yp + 13} L${P.x0 + 8},${P.yp + 18} L${P.x0 + 14},${P.yp + 23}`} fill="none" stroke="var(--rd-ok)" stroke-width="1.6"></path>
       <path d={`M${P.x1 - 40},${P.yp + 18} H${P.x1 - 8} M${P.x1 - 14},${P.yp + 13} L${P.x1 - 8},${P.yp + 18} L${P.x1 - 14},${P.yp + 23}`} fill="none" stroke="var(--rd-ok)" stroke-width="1.6"></path>
     </g>
-    <text x="30" y="250" font-size="11" fill="var(--rd-muted)">path drawn wider: {dUm.toFixed(2)} µm through a {W.L} mm wall</text>
-    <text data-k="stripT" x="30" y="270" font-size="11" fill="var(--rd-ok)" {...attrs(S.stripT)}>leak check → proof → drain → dry → leak check</text>
+    <text x="30" y="250" font-size="11.5" fill="var(--rd-muted)">path drawn wider: {dUm.toFixed(2)} µm through a {W.L} mm wall</text>
+    <text data-k="stripT" x="30" y="270" font-size="11.5" fill="var(--rd-ok)" {...attrs(S.stripT)}>leak check → proof → drain → dry → leak check</text>
 
     <!-- the pressure scale -->
-    <text x="470" y="40" font-size="11.5" fill="var(--rd-muted)">pressure, MPa gauge</text>
+    <text x="470" y="46" font-size="12" fill="var(--rd-ink)">pressure, MPa gauge</text>
     <rect x={B.x0} y={B.y} width={B.sx * 1.2} height={B.h} fill="none" stroke="var(--rd-muted)"></rect>
     <rect data-k="prB" x={B.x0} y={B.y} height={B.h} fill="var(--rd-accent)" fill-opacity="0.55" {...attrs(S.prB)}></rect>
     {pTicks.map((v) => (
       <>
         <line x1={xP(v)} x2={xP(v)} y1={B.y + B.h} y2={B.y + B.h + 4} stroke="var(--rd-muted)"></line>
-        <text x={xP(v)} y={B.y + B.h + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
+        <text x={xP(v)} y={B.y + B.h + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
       </>
     ))}
     {[W.test, W.check].map((v) => (
       <>
         <line x1={xP(v)} x2={xP(v)} y1={B.y - 6} y2={B.y + B.h + 2} stroke="var(--rd-ink)" stroke-width="1.4"></line>
-        <text x={xP(v)} y={B.y - 9} font-size="11" text-anchor="middle" fill="var(--rd-ink)">{Math.round(v * 1000)} kPa</text>
+        <text x={xP(v)} y={B.y - 9} font-size="11.5" text-anchor="middle" fill="var(--rd-ink)">{Math.round(v * 1000)} kPa</text>
       </>
     ))}
     <g data-k="bandG" {...attrs(S.bandG)}>
       <g>
         <rect x={xP(pbLo / 1000)} y={B.y - 4} width={xP(pb0 / 1000) - xP(pbLo / 1000)} height={B.h + 8} fill="var(--rd-blue)" fill-opacity="0.35"></rect>
       </g>
-      <text x={B.x0} y={B.y + B.h + 32} font-size="11" fill="var(--rd-blue)">round path holds {Math.round(pbLo)} to {Math.round(pb0)} kPa (θ = {W.thetaLo.toFixed(1)}° to 0°)</text>
+      <text x={B.x0} y={B.y + B.h + 32} font-size="11.5" fill="var(--rd-ink)">round path holds {Math.round(pbLo)} to {Math.round(pb0)} kPa (θ = {W.thetaLo.toFixed(1)}° to 0°)</text>
     </g>
-    <text data-k="proofT" x={B.x0 + B.sx * 1.2} y={B.y + B.h + 48} font-size="11" text-anchor="end" fill="var(--rd-accent)" {...attrs(S.proofT)}>proof {W.proof} MPa: off the scale</text>
+    <text data-k="proofT" x={B.x0 + B.sx * 1.2} y={B.y + B.h + 48} font-size="11.5" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.proofT)}>proof {W.proof} MPa: off the scale</text>
     <g data-k="slotG" {...attrs(S.slotG)}>
       <g>
         <rect x={xP(wpSlotBubble(W.thetaLo) / 1e6)} y={B.y - 4} width={xP(wpSlotBubble(0) / 1e6) - xP(wpSlotBubble(W.thetaLo) / 1e6)} height={B.h + 8} fill="var(--rd-hot)" fill-opacity="0.25"></rect>
       </g>
-      <text x={B.x0} y={B.y + B.h + 48} font-size="11" fill="var(--rd-hot)">slot with the same leak holds {(wpSlotBubble(W.thetaLo) / 1e6).toFixed(2)} to {(wpSlotBubble(0) / 1e6).toFixed(1)} MPa or more</text>
+      <text x={B.x0} y={B.y + B.h + 48} font-size="11.5" fill="var(--rd-ink)">slot with the same leak holds {(wpSlotBubble(W.thetaLo) / 1e6).toFixed(2)} to {(wpSlotBubble(0) / 1e6).toFixed(1)} MPa or more</text>
     </g>
 
     <!-- the chart -->
-    <text x="470" y="148" font-size="11.5" fill="var(--rd-muted)">He seen by a 100 kPa check made t hours after the drain</text>
+    <text x="470" y="152" font-size="12" fill="var(--rd-ink)">He at a 100 kPa check, t after the drain, std cm³/s</text>
+    <line data-k="cur" y1="160" y2={C.y0} stroke="var(--rd-ink)" stroke-dasharray="2 3" {...attrs(S.cur)}></line>
     <g data-k="hatchG" {...attrs(S.hatchG)}>
       <g>
         <rect x={C.x0} y="160" width={xH(tDry) - C.x0} height={C.y0 - 160} fill="var(--rd-muted)" fill-opacity="0.13"></rect>
       </g>
-      <text x={C.x0 + 6} y="174" font-size="11" fill="var(--rd-muted)">can open earlier</text>
-      <text x={C.x0 + 6} y="188" font-size="11" fill="var(--rd-muted)">(hysteresis, not modelled)</text>
+      <text x={C.x0 + 6} y="174" font-size="11.5" fill="var(--rd-ink)" class="halo">can open earlier</text>
+      <text x={C.x0 + 6} y="188" font-size="11.5" fill="var(--rd-ink)" class="halo">(hysteresis, not modelled)</text>
     </g>
     <line x1={C.x0} x2={C.x0 + C.sx * 4} y1={C.y0} y2={C.y0} stroke="var(--rd-muted)"></line>
     <line x1={C.x0} x2={C.x0} y1="160" y2={C.y0} stroke="var(--rd-muted)"></line>
     {tTicks.map((t) => (
       <>
         <line x1={xH(t)} x2={xH(t)} y1={C.y0} y2={C.y0 + 4} stroke="var(--rd-muted)"></line>
-        <text x={xH(t)} y={C.y0 + 16} font-size="11" text-anchor="middle" fill="var(--rd-muted)">{t === 100 ? '100 h' : t}</text>
+        <text x={xH(t)} y={C.y0 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{t === 100 ? '100 h' : t}</text>
       </>
     ))}
     <line x1={C.x0} x2={C.x0 + C.sx * 4} y1={yQ(qLim)} y2={yQ(qLim)} stroke="var(--rd-warn)" stroke-dasharray="5 3"></line>
-    <text x={C.x0 + 6} y={yQ(qLim) - 5} font-size="11" fill="var(--rd-warn)">limit: {sciT(qLim)} std cm³/s</text>
-    <line data-k="cur" y1="160" y2={C.y0} stroke="var(--rd-ink)" stroke-dasharray="2 3" {...attrs(S.cur)}></line>
+    <text x={C.x0 + C.sx * 4} y={yQ(qLim) + 15} font-size="12" text-anchor="end" fill="var(--rd-ink)">limit: {sciT(qLim)}</text>
     <path data-k="sig" fill="none" stroke="var(--rd-accent)" stroke-width="2.2" {...attrs(S.sig)}></path>
     <text data-k="passT" x={C.x0 + 8} y={C.y0 - 8} font-size="12" font-weight="600" fill="var(--rd-ok)" {...attrs(S.passT)}>pass</text>
-    <text data-k="leakT" x={xH(tDry) + 8} y={yQ(q100) - 6} font-size="11" fill="var(--rd-accent)" {...attrs(S.leakT)}>leak: {(q100 / qLim).toFixed(1)} × the limit</text>
+    <text data-k="leakT" x={xH(tDry) + 8} y={yQ(q100) - 6} font-size="12" fill="var(--rd-ink)" {...attrs(S.leakT)}>leak: {(q100 / qLim).toFixed(1)} × the limit</text>
     <g data-k="clrT" {...attrs(S.clrT)}>
-      <text x={xH(tDry) + 8} y={yQ(q100) + 16} font-size="11" fill="var(--rd-ink)">at 700 kPa, a wet path</text>
-      <text x={xH(tDry) + 8} y={yQ(q100) + 30} font-size="11" fill="var(--rd-ink)">clears in {Math.round(wpClear(W.check) * 1000)} ms</text>
+      <text x={xH(tDry) + 8} y={yQ(q100) + 16} font-size="11.5" fill="var(--rd-ink)">at 700 kPa, a wet path</text>
+      <text x={xH(tDry) + 8} y={yQ(q100) + 30} font-size="11.5" fill="var(--rd-ink)">clears in {Math.round(wpClear(W.check) * 1000)} ms</text>
     </g>
   </svg>
   <Fragment slot="caption">
@@ -177,7 +178,10 @@ const heDots = [
     covers the outer end. When the outer water surface moves into the path, only contact-angle hysteresis and the shape
     of the path hold the water. This is not modelled. Bico and Quéré (2001) describe a slug held in a tube by
     hysteresis. The path is the allowable path of this
-    page, {dUm.toFixed(2)} µm (LeakCalc). Drying: vapour diffusion from one open end, x² = 2Dρ<sub>v</sub>(1 − RH)t/ρ<sub>w</sub>,
+    page, {dUm.toFixed(2)} µm over 3 mm (LeakCalc). Dry and through the thinner wall, it leaks {(q700 / W.qAllow).toFixed(1)} times the
+    allowable rate at 700 kPa. The angle is for a 4 µL drop on 304 stainless steel cleaned with alcohol. NASA-STD-7012A
+    puts the proof before the first leak test (4.1.3). It requires clean surfaces before a leak test, in part to remove
+    moisture from potential leaks (4.1.4). The purge times assume that the case is at 40 °C. Drying: vapour diffusion from one open end, x² = 2Dρ<sub>v</sub>(1 − RH)t/ρ<sub>w</sub>,
     with D from Marrero and Mason (1972) and ρ<sub>v</sub> from the NIST WebBook. The drying times are estimates for a
     straight path at constant humidity, with no water on the inner surface. Clearing: Poiseuille flow of the water
     column. Gas leaks: the viscous formula of this page. The slot is in the transitional regime, so its width is an upper

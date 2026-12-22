@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { icoSvg, type MapData, type MapMoon, type MapPlanet } from '../lib/starmap';
+import { word } from '../data/zones.mjs';
 
 THREE.ColorManagement.enabled = false;
 const PI = Math.PI, TAU = 2 * PI;
@@ -572,7 +573,7 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
     const label = document.createElement('button');
     label.type = 'button'; label.className = 'sm-plabel off'; label.tabIndex = -1;
     label.style.setProperty('--pc', pd.color);
-    label.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b> ${pd.n}<small>${pd.moons.length}</small>`;
+    label.innerHTML = `${word(pd.n)}<small>${pd.moons.length}</small>`;
     labels.appendChild(label);
     const pObj: PlanetObj = { data: pd, anchor, body, mesh, atmo, r, color, moons: [], rings, moonOrbits, label, emblemPivot, emblemTick: em.tick, orbitLine: null as unknown as THREE.Line };
     let k = 0;
@@ -790,16 +791,16 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
     card.hidden = false;
     if (b.kind === 'sun') {
       card.style.setProperty('--pc', '#ffb35c');
-      card.innerHTML = `<span class="k">THE SUN</span><span class="t">${data.sun.label}</span><span class="d">Three ways in, the tasks, and how every page works.</span><span class="go">SELECT TO OPEN THE BRIEFING</span>`;
+      card.innerHTML = `<span class="k">At the centre</span><span class="t">${data.sun.label}</span><span class="d">Three ways in, the tasks, and how every page works.</span><span class="go">Select to open the overview</span>`;
     } else if (b.kind === 'planet') {
       const p = b.p.data, n = p.moons.length;
       card.style.setProperty('--pc', p.color);
-      card.innerHTML = `<span class="k">PHASE ${p.index + 1} OF ${data.planets.length}</span><span class="t">${p.n}</span><span class="s">${fmt(p.sub)}</span><span class="d">${fmt(p.d)}</span><span class="go">${n} ${n === 1 ? 'TOPIC' : 'TOPICS'} · SELECT TO APPROACH</span>`;
+      card.innerHTML = `<span class="k">Phase ${p.index + 1} of ${data.planets.length}</span><span class="t">${word(p.n)}</span><span class="s">${fmt(p.sub)}</span><span class="d">${fmt(p.d)}</span><span class="go">${n} ${n === 1 ? 'topic' : 'topics'}, select to go there</span>`;
     } else {
       const m = b.m.data;
       card.style.setProperty('--pc', b.m.planet.data.color);
-      card.innerHTML = `<span class="k">${b.m.planet.data.n} · STEP ${m.step} OF ${m.of}${m.v2 ? '' : ' · v1 ARCHIVE'}</span><span class="t">${fmt(m.label)}</span><span class="d">${fmt(m.desc)}</span>`
-        + (touchMode ? `<button type="button" class="engage" data-engage>ENGAGE WARP ▸</button>` : `<span class="go">CLICK TO WARP</span>`);
+      card.innerHTML = `<span class="k">${word(b.m.planet.data.n)}, topic ${m.step} of ${m.of}${m.v2 ? '' : ' (v1 archive)'}</span><span class="t">${fmt(m.label)}</span><span class="d">${fmt(m.desc)}</span>`
+        + (touchMode ? `<button type="button" class="engage" data-engage>Open the topic</button>` : `<span class="go">Click to open the topic</span>`);
     }
   }
   function say(t: string) { live.textContent = t; }
@@ -811,8 +812,8 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
   function goSystem() {
     mode = 'system'; focus = null; selected = null; user = { theta: 0, phi: 0, zoom: 1 };
     panel.hidden = true; brief.hidden = true; root.dataset.mode = 'system';
-    crumb.textContent = 'SYSTEM';
-    setWant(); setHash(''); say('System map. Eight phases.'); markRoute(null); dirty = true;
+    crumb.textContent = 'All phases';
+    setWant(); setHash(''); say(`Star map, ${data.planets.length} phases.`); markRoute(null); dirty = true;
   }
   function goPlanet(p: PlanetObj) {
     mode = 'planet'; focus = p; selected = null; user = { theta: 0, phi: 0, zoom: 1 };
@@ -820,14 +821,14 @@ export function initStarMap(root: HTMLElement, data: MapData, opts: { here?: str
     panel.hidden = false;
     panel.style.setProperty('--pc', p.data.color);
     panel.querySelectorAll<HTMLElement>('[data-phase]').forEach((s) => (s.hidden = s.dataset.phase !== p.data.k));
-    crumb.textContent = `SYSTEM › ${p.data.n}`;
+    crumb.textContent = word(p.data.n);
     focusDist = focusDistance(p);
-    setWant(); setHash(p.data.k); say(`${p.data.n}: ${p.moons.length} zones.`); markRoute(p.data.k); dirty = true;
+    setWant(); setHash(p.data.k); say(`${word(p.data.n)}: ${p.moons.length} topics.`); markRoute(p.data.k); dirty = true;
   }
   function goSun() {
     mode = 'sun'; focus = null; selected = null; user = { theta: 0, phi: 0, zoom: 1 };
     panel.hidden = true; brief.hidden = false; root.dataset.mode = 'sun';
-    crumb.textContent = `SYSTEM › ${data.sun.label}`;
+    crumb.textContent = data.sun.label;
     setWant(); setHash('overview'); say('Overview briefing.'); markRoute('sun'); dirty = true;
   }
   const routeBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-go]')];

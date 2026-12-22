@@ -13,26 +13,25 @@ const W = WEDGE;
 const f1 = (x: number) => x.toFixed(1);
 const r0 = (x: number) => Math.round(x);
 const last = (a: number[]) => a[a.length - 1];
-const pc = (a0: number, a1: number) => Math.round((100 * wgG(a1)) / wgG(a0));
 const s49 = W.a49[0];
 const g49 = [last(W.a49[1]) - W.a49[1][0], last(W.a49[2]) - W.a49[2][0]];
 const g60 = [last(W.a60[0]) - W.a60[0][0], last(W.a60[1]) - W.a60[1][0]];
 const steps = [
   {
     ms: W.ms[0],
-    html: `<b>Dry lap shear does not separate the three preparations.</b> Mazza (AFRL, 2004) compared three surface preparations on aluminium, with AF 163-2 adhesive and BR 127 primer. The surfaces were scuff-sanded, grit-blasted and silane-treated, or phosphoric acid anodised (PAA). Dry lap-shear coupons (ASTM D1002) at room temperature gave ${f1(W.lap[0])}, ${f1(W.lap[1])} and ${f1(W.lap[2])} MPa. On this test, the three preparations look almost the same. Dry peel (ASTM D3167) did find the sanded joint: ${f1(W.peel[0])} N/mm, against ${f1(W.peel[1])} and ${f1(W.peel[2])} N/mm. But neither dry test separates the silane surface from PAA. Davis and Tomblin (FAA, 2007) write that lap-shear and fatigue tests are not adequate to show the environmental durability of a bond.`,
+    html: `<b>Dry lap shear does not separate the three preparations.</b> Mazza (AFRL, 2004) bonded aluminium after three surface preparations: a scuff sand, a grit blast with silane, and a phosphoric acid anodise (PAA). Dry lap shear gave ${f1(W.lap[0])}, ${f1(W.lap[1])} and ${f1(W.lap[2])} MPa. Dry peel found the sanded joint, at ${f1(W.peel[0])} N/mm. But neither dry test separates the silane surface from PAA.`,
   },
   {
     ms: W.ms[1],
-    html: `<b>The wedge test opens the bond at a crack tip.</b> Each coupon has two 3.2 mm aluminium arms, bonded together (ASTM D3762). A 3.2 mm wedge goes into one end. The crack stops where the energy released by the bent arms falls to what the bond holds. In beam theory, this energy falls with about the fourth power of the crack length: at twice the length, it is about one sixteenth. A bond that holds 1 kJ/m² stops the crack at ${r0(wgStop(1))} mm, and one that holds 0.5 kJ/m² at ${r0(wgStop(0.5))} mm. Both lengths are computed here, for illustration only. The sanded crack started at ${r0(s49[0])} mm, against ${r0(W.a49[1][0])} and ${r0(W.a49[2][0])} mm. At 49 °C and 98% RH, it reached ${r0(s49[1])} mm by the first reading. The silane and PAA cracks grew ${f1(g49[0])} and ${f1(g49[1])} mm in 28 days. At 49 °C, the test does not separate these two (Mazza).`,
+    html: `<b>The wedge test opens the bond at a crack tip.</b> The crack stops where the energy released by the bent arms falls to what the bond holds. The sanded crack started at ${r0(s49[0])} mm, against ${r0(W.a49[1][0])} and ${r0(W.a49[2][0])} mm. At 49 °C and 98% RH, it reached ${r0(s49[1])} mm by the first reading. The other two grew ${f1(g49[0])} and ${f1(g49[1])} mm in 28 days. At 49 °C, the test does not separate these two.`,
   },
   {
     ms: W.ms[2],
-    html: `<b>At 60 °C, the silane crack leaves the adhesive.</b> A second set went into the chamber at 60 °C and 98% RH. In 28 days, the silane crack grew ${f1(g60[0])} mm and the PAA crack ${f1(g60[1])} mm. In beam theory, the silane bond holds ${pc(W.a60[0][0], last(W.a60[0]))}% of its energy at insertion, and PAA ${pc(W.a60[1][0], last(W.a60[1]))}% (computed here, for illustration only). When split open, the silane surface made in the chamber was ${W.coh60[0]}% cohesive: the crack ran at the interface. On PAA, it was ${W.coh60[1]}% cohesive. Davis and Tomblin (2007) give the usual cause on aluminium: water hydrates the oxide, and its bonds to the adhesive break. The slides give no cause for the silane surface, so the close-up is a schematic. The AFRL pass mark is 95% cohesive or more. But by 2004, grit-blast and silane repairs on C-141 aircraft had served well for more than 10 years. Davis and Tomblin note that very few processes pass the 60 °C test. They report general agreement that processes that fail it but pass at 50 °C give excellent service over long periods.`,
+    html: `<b>At 60 °C, the silane crack leaves the adhesive.</b> In 28 days, the silane crack grew ${f1(g60[0])} mm and the PAA crack ${f1(g60[1])} mm. The silane surface made in the chamber was ${W.coh60[0]}% cohesive: the crack ran at the interface. On PAA, it was ${W.coh60[1]}% cohesive. The usual cause on aluminium is water that hydrates the oxide, so that its bonds to the adhesive break (Davis and Tomblin, 2007). The slides give no cause here, so the close-up is a schematic.`,
   },
   {
     ms: W.ms[3],
-    html: `<b>Name the coupon, its exposure and its acceptance.</b> "TRAVELLER COUPON PER BATCH" does not say which test. A dry lap-shear coupon gives almost the same strength for all three preparations. Specify wedge coupons to ASTM D3762, prepared and bonded with the part. Make them with the same material, preparation, primer, adhesive and cure. Give the exposure in full: temperature, humidity, condensing or not, and time. ASTM D3762 names 50 °C and condensing humidity as a typical exposure. The TTCP AG13 procedure (The Technical Cooperation Program) uses 50 °C and 95% RH without condensation. It accepts not more than 10% interfacial failure on the surface made in the exposure. Accept on the failure mode of that surface, and on crack growth. Take the values in [ ] from the process specification. The site does not supply them.`,
+    html: `<b>Name the coupon, its exposure and its acceptance.</b> "TRAVELLER COUPON PER BATCH" does not say which test. A dry lap-shear coupon gives almost the same strength for all three preparations. Specify wedge coupons, prepared and bonded with the part. Give the temperature, the humidity, condensing or not, and the time. Accept on the failure mode of the surface made in the exposure, and on crack growth. The values in [ ] come from the process specification. The site does not supply them.`,
   },
 ];
 const xL = W.x0 + W.s * W.aL; // the load point
@@ -59,8 +58,8 @@ const xo = W.cl.x + W.cl.cw * (W.callout[3].length + 1); // the old text, after 
 const yo = W.cl.y + W.cl.dy * 3;
 ---
 
-<Explainer name="wedge" title="Animation · a dry lap-shear coupon does not separate three surface preparations; the hot, wet wedge test does" steps={steps}>
-  <svg viewBox="0 0 860 320" role="img" aria-labelledby="wg-desc">
+<Explainer name="wedge" title="Animation · the hot, wet wedge test finds a weak bond" steps={steps}>
+  <svg viewBox="0 0 860 336" role="img" aria-labelledby="wg-desc">
     <desc id="wg-desc">
       Left: side views of three bonded aluminium wedge coupons, one above the other. The arms and cracks are to scale;
       the bondline is drawn thicker. They are scuff-sanded, grit-blasted and silane-treated, or phosphoric acid
@@ -80,9 +79,9 @@ const yo = W.cl.y + W.cl.dy * 3;
       <clipPath id="wg-clip"><circle cx={M.cx} cy={M.cy} r={M.r}></circle></clipPath>
     </defs>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
-    <text x="20" y="44" font-size="11" fill="var(--rd-muted)">AF 163-2 adhesive · aluminium arms and wedge 3.2 mm (ASTM D3762) · to scale, bondline thicker</text>
+    <text data-k="stat" x="20" y="24" font-size="14" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text x="20" y="44" font-size="11.5" fill="var(--rd-muted)">AF 163-2 adhesive · aluminium arms and wedge 3.2 mm (ASTM D3762) · to scale, bondline thicker</text>
 
     <g data-k="main" {...attrs(S.main)}>
       <!-- the parts that the drawing note of step 4 covers -->
@@ -90,70 +89,70 @@ const yo = W.cl.y + W.cl.dy * 3;
         <!-- the chamber: a pale wash, no outline -->
         <g data-k="cham49" {...attrs(S.cham49)}>
           <g><rect x="28" y="56" width="482" height="190" rx="3" fill="var(--rd-blue)" fill-opacity="0.07"></rect></g>
-          <text x="502" y="70" font-size="11" text-anchor="end" fill="var(--rd-ink)">chamber: 49 °C, 98% RH</text>
+          <text x="502" y="70" font-size="12" text-anchor="end" fill="var(--rd-ink)">chamber: 49 °C, 98% RH</text>
         </g>
         <g data-k="cham60" {...attrs(S.cham60)}>
           <g><rect x="28" y="56" width="482" height="190" rx="3" fill="var(--rd-blue)" fill-opacity="0.07"></rect></g>
-          <text x="502" y="70" font-size="11" text-anchor="end" fill="var(--rd-ink)">chamber: 60 °C, 98% RH</text>
+          <text x="502" y="70" font-size="12" text-anchor="end" fill="var(--rd-ink)">chamber: 60 °C, 98% RH</text>
         </g>
         <!-- the three coupons -->
         {W.rows.map((yc, i) => (
           <g data-k={`row${i}`} {...attrs(S[`row${i}`])}>
-            <text x="40" y={yc - 24} font-size="11" fill="var(--rd-ink)">{W.names[i]}</text>
+            <text x="40" y={yc - 24} font-size="12" fill="var(--rd-ink)">{W.names[i]}</text>
             <g><rect data-k={`bl${i}`} y={yc - 1} height="2" fill="var(--rd-warn)" fill-opacity="0.7" {...attrs(S[`bl${i}`])}></rect></g>
             <path data-k={`up${i}`} fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-steel)" {...attrs(S[`up${i}`])}></path>
             <path data-k={`lo${i}`} fill="var(--rd-steel)" fill-opacity="0.3" stroke="var(--rd-steel)" {...attrs(S[`lo${i}`])}></path>
             <g data-k={`wg${i}`} {...attrs(S[`wg${i}`])}>
-              <path d={`M${xL},${yc} L${xL - 10},${yc - 4.76} L4,${yc - 4.76} L4,${yc + 4.76} L${xL - 10},${yc + 4.76} Z`} fill="var(--rd-ink)" fill-opacity="0.75"></path>
+              <path d={`M${xL},${yc} L${xL - 10},${yc - 4.76} L4,${yc - 4.76} L4,${yc + 4.76} L${xL - 10},${yc + 4.76} Z`} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.6" stroke-width="0.8"></path>
             </g>
             <g data-k={`tip${i}`} {...attrs(S[`tip${i}`])}>
               <line x1="0" x2="0" y1={yc - 5} y2={yc + 5} stroke="var(--rd-accent)" stroke-width="1.5"></line>
             </g>
-            <text data-k={`tipT${i}`} class="halo" y={yc + 21} font-size="10" fill="var(--rd-ink)" {...attrs(S[`tipT${i}`])}>{S[`tipT${i}`].text}</text>
+            <text data-k={`tipT${i}`} class="halo" y={yc + 21} font-size="11.5" fill="var(--rd-ink)" {...attrs(S[`tipT${i}`])}>{S[`tipT${i}`].text}</text>
           </g>
         ))}
-        <text data-k="pre" x="497" y="74" font-size="10" text-anchor="end" fill="var(--rd-muted)" {...attrs(S.pre)}>wedge coupons, before the wedge</text>
-        <text data-k="tag49" x="497" y="83" font-size="10" text-anchor="end" fill="var(--rd-muted)" {...attrs(S.tag49)}>sanded: no reading after ≈2 h</text>
-        <text data-k="tag60" x="497" y="83" font-size="10" text-anchor="end" fill="var(--rd-muted)" {...attrs(S.tag60)}>sanded: not in this set</text>
+        <text data-k="pre" x="497" y="74" font-size="11.5" text-anchor="end" fill="var(--rd-muted)" {...attrs(S.pre)}>wedge coupons, before the wedge</text>
+        <text data-k="tag49" x="497" y="83" font-size="11.5" text-anchor="end" fill="var(--rd-muted)" {...attrs(S.tag49)}>sanded: no reading after ≈2 h</text>
+        <text data-k="tag60" x="497" y="83" font-size="11.5" text-anchor="end" fill="var(--rd-muted)" {...attrs(S.tag60)}>sanded: not in this set</text>
 
         <!-- right panel, step 1: the dry strengths -->
         <g data-k="lap" {...attrs(S.lap)}>
-          <text x={W.xr} y="62" font-size="10" fill="var(--rd-ink)">dry, room temperature, no conditioning</text>
+          <text x={W.xr} y="60" font-size="11.5" fill="var(--rd-ink)">dry, room temperature, no conditioning</text>
           <g><rect x={W.xr} y="67" width="10" height="8" fill="var(--rd-blue)"></rect></g>
-          <text x={W.xr + 14} y="74" font-size="10" fill="var(--rd-ink)">lap shear, ASTM D1002</text>
+          <text x={W.xr + 14} y="75" font-size="11.5" fill="var(--rd-ink)">lap shear, ASTM D1002</text>
           <g>
             {W.rows.map((yc, i) => (
               <rect data-k={`lsB${i}`} x={W.xr} y={yc - 12} height="10" fill="var(--rd-blue)" {...attrs(S[`lsB${i}`])}></rect>
             ))}
           </g>
           {W.rows.map((yc, i) => (
-            <text data-k={`lsT${i}`} y={yc - 3} font-size="11" fill="var(--rd-ink)" {...attrs(S[`lsT${i}`])}>{f1(W.lap[i])} MPa</text>
+            <text data-k={`lsT${i}`} y={yc - 4} font-size="12" fill="var(--rd-ink)" {...attrs(S[`lsT${i}`])}>{f1(W.lap[i])} MPa</text>
           ))}
           <g data-k="peelH" {...attrs(S.peelH)}>
-            <g><rect x={W.xr + 156} y="69" width="10" height="5" fill="var(--rd-muted)"></rect></g>
-            <text x={W.xr + 170} y="74" font-size="10" fill="var(--rd-ink)">peel, ASTM D3167</text>
+            <g><rect x={W.xr + 166} y="69" width="10" height="5" fill="var(--rd-muted)"></rect></g>
+            <text x={W.xr + 180} y="75" font-size="11.5" fill="var(--rd-ink)">peel, ASTM D3167</text>
             <g>
               {W.rows.map((yc, i) => (
-                <rect data-k={`pB${i}`} x={W.xr} y={yc + 2} height="6" fill="var(--rd-muted)" {...attrs(S[`pB${i}`])}></rect>
+                <rect data-k={`pB${i}`} x={W.xr} y={yc + 4} height="6" fill="var(--rd-muted)" {...attrs(S[`pB${i}`])}></rect>
               ))}
             </g>
             {W.rows.map((yc, i) => (
-              <text data-k={`pT${i}`} y={yc + 9} font-size="10" fill="var(--rd-ink)" {...attrs(S[`pT${i}`])}>{f1(W.peel[i])} N/mm</text>
+              <text data-k={`pT${i}`} y={yc + 11} font-size="11.5" fill="var(--rd-ink)" {...attrs(S[`pT${i}`])}>{f1(W.peel[i])} N/mm</text>
             ))}
           </g>
         </g>
 
         <!-- right panel, steps 2 to 4: the share of the energy at insertion that the bond still holds -->
         <g data-k="en" {...attrs(S.en)}>
-          <text x={W.xr} y="62" font-size="10" fill="var(--rd-ink)">share of the energy at insertion that the</text>
-          <text x={W.xr} y="74" font-size="10" fill="var(--rd-ink)">bond still holds (beam theory, illustration)</text>
+          <text x={W.xr} y="60" font-size="11.5" fill="var(--rd-ink)">share of the energy at insertion that</text>
+          <text x={W.xr} y="75" font-size="11.5" fill="var(--rd-ink)">the bond still holds (beam theory)</text>
           {W.rows.map((yc, i) => (
             <g data-k={`eG${i}`} {...attrs(S[`eG${i}`])}>
               <g>
                 <rect x={W.xr} y={yc - 12} width="240" height="10" fill="none" stroke="var(--rd-line)"></rect>
                 <rect data-k={`eB${i}`} x={W.xr} y={yc - 12} height="10" fill="var(--rd-accent)" fill-opacity="0.75" {...attrs(S[`eB${i}`])}></rect>
               </g>
-              <text data-k={`eT${i}`} class="halo" y={yc - 3} font-size="11" fill="var(--rd-ink)" {...attrs(S[`eT${i}`])}>{S[`eT${i}`].text}</text>
+              <text data-k={`eT${i}`} class="halo" y={yc - 3} font-size="12" fill="var(--rd-ink)" {...attrs(S[`eT${i}`])}>{S[`eT${i}`].text}</text>
             </g>
           ))}
         </g>
@@ -169,17 +168,17 @@ const yo = W.cl.y + W.cl.dy * 3;
                 <rect x={q.x0} y={q.yc + 9} width={q.w} height="6" fill="var(--rd-warn)" fill-opacity="0.8"></rect>
                 <rect x={q.x0 - 1} y={q.yc + 1} width={q.w + 2} height="15" fill="none" stroke="var(--rd-accent)" stroke-dasharray="2 2"></rect>
               </g>
-              <text x={xf(50) + 6} y={q.yc + 14} font-size="10" fill="var(--rd-ink)">{q.lab}</text>
+              <text x={xf(50) + 6} y={q.yc + 14} font-size="11.5" fill="var(--rd-ink)">{q.lab}</text>
             </>
           ))}
           <g>
             <rect x={W.xr} y="252" width="8" height="6" fill="var(--rd-warn)" fill-opacity="0.8"></rect>
-            <rect x={W.xr + 66} y="252" width="8" height="6" fill="var(--rd-steel)" fill-opacity="0.55"></rect>
-            <rect x={W.xr + 144} y="252" width="8" height="6" fill="none" stroke="var(--rd-accent)" stroke-dasharray="2 2"></rect>
+            <rect x={W.xr + 84} y="252" width="8" height="6" fill="var(--rd-steel)" fill-opacity="0.55"></rect>
+            <rect x={W.xr} y="266" width="8" height="6" fill="none" stroke="var(--rd-accent)" stroke-dasharray="2 2"></rect>
           </g>
-          <text x={W.xr + 11} y="258" font-size="9" fill="var(--rd-muted)">adhesive</text>
-          <text x={W.xr + 77} y="258" font-size="9" fill="var(--rd-muted)">no adhesive</text>
-          <text x={W.xr + 155} y="258" font-size="9" fill="var(--rd-muted)">made in the chamber</text>
+          <text x={W.xr + 13} y="259" font-size="11.5" fill="var(--rd-muted)">adhesive</text>
+          <text x={W.xr + 97} y="259" font-size="11.5" fill="var(--rd-muted)">no adhesive</text>
+          <text x={W.xr + 13} y="273" font-size="11.5" fill="var(--rd-muted)">made in the chamber</text>
         </g>
 
         <!-- step 3: the close-up of a crack tip (schematic) -->
@@ -208,11 +207,11 @@ const yo = W.cl.y + W.cl.dy * 3;
             <rect x={lx + 4} y={M.cy + 4} width="6" height="6" fill="var(--rd-warn)" fill-opacity="0.22" stroke="var(--rd-warn)" stroke-width="0.6"></rect>
           </g>
           <circle cx={lx + 7} cy={M.cy + 21} r="1.6" fill="var(--rd-blue)"></circle>
-          <text class="halo" x={lx} y={M.cy - 18} font-size="9" text-anchor="end" fill="var(--rd-ink)">metal</text>
-          <text class="halo" x={lx} y={M.cy - 4} font-size="9" text-anchor="end" fill="var(--rd-ink)">oxide → hydroxide</text>
-          <text class="halo" x={lx} y={M.cy + 10} font-size="9" text-anchor="end" fill="var(--rd-ink)">adhesive</text>
-          <text class="halo" x={lx} y={M.cy + 24} font-size="9" text-anchor="end" fill="var(--rd-ink)">water</text>
-          <text class="halo" x={lx + 10} y={M.cy - 32} font-size="9" text-anchor="end" fill="var(--rd-muted)">close-up, schematic</text>
+          <text class="halo" x={lx} y={M.cy - 18} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">metal</text>
+          <text class="halo" x={lx} y={M.cy - 4} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">oxide → hydroxide</text>
+          <text class="halo" x={lx} y={M.cy + 10} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">adhesive</text>
+          <text class="halo" x={lx} y={M.cy + 24} font-size="11.5" text-anchor="end" fill="var(--rd-ink)">water</text>
+          <text class="halo" x={lx + 10} y={M.cy - 32} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">close-up, schematic</text>
         </g>
       </g>
 
@@ -222,30 +221,30 @@ const yo = W.cl.y + W.cl.dy * 3;
         {aTicks.map((a) => (
           <>
             <line x1={wgX(a)} x2={wgX(a)} y1={W.ax.y1} y2={W.ax.y1 + 4} stroke="var(--rd-muted)"></line>
-            <text x={wgX(a)} y={W.ax.y1 + 13} font-size="10" text-anchor="middle" fill="var(--rd-muted)">{a}</text>
+            <text x={wgX(a)} y={W.ax.y1 + 13} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{a}</text>
           </>
         ))}
-        <text x={xA + 6} y={W.ax.y1 + 4} font-size="10" fill="var(--rd-muted)">a, mm</text>
+        <text x={xA + 6} y={W.ax.y1 + 4} font-size="11.5" fill="var(--rd-muted)">a, mm</text>
         <line x1={xL} x2={xA} y1={W.ax.y2} y2={W.ax.y2} stroke="var(--rd-accent)" stroke-opacity="0.6"></line>
         {gTicks.map((q) => (
           <>
             <line x1={q.x} x2={q.x} y1={W.ax.y2} y2={W.ax.y2 + 4} stroke="var(--rd-accent)"></line>
-            <text x={q.x} y={W.ax.y2 + 13} font-size="10" text-anchor="middle" fill="var(--rd-accent)">{q.G}</text>
+            <text x={q.x} y={W.ax.y2 + 13} font-size="11.5" text-anchor="middle" fill="var(--rd-accent)">{q.G}</text>
           </>
         ))}
-        <text x={xA + 6} y={W.ax.y2 + 4} font-size="10" fill="var(--rd-accent)">G, kJ/m²</text>
-        <text x="20" y="310" font-size="10" fill="var(--rd-muted)">G: computed here, beam theory with a + 0.64h, for illustration only</text>
+        <text x={xA + 6} y={W.ax.y2 + 4} font-size="11.5" fill="var(--rd-accent)">G, kJ/m²</text>
+        <text x="20" y="322" font-size="11.5" fill="var(--rd-muted)">G: computed here, beam theory with a + 0.64h, for illustration only</text>
       </g>
 
       <!-- the time in the chamber, on a log scale -->
       <g data-k="strip" {...attrs(S.strip)}>
-        <text x={T.x0} y="278" font-size="10" fill="var(--rd-muted)">time in the chamber (log)</text>
-        <text data-k="tTxt" x="850" y="278" font-size="11" text-anchor="end" fill="var(--rd-ink)">{S.tTxt.text}</text>
+        <text x={T.x0} y={T.y - 9} font-size="11.5" fill="var(--rd-muted)">time in the chamber (log)</text>
+        <text data-k="tTxt" x="850" y={T.y - 9} font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.tTxt.text}</text>
         <line x1={T.x0} x2={T.x0 + T.w} y1={T.y} y2={T.y} stroke="var(--rd-line)" stroke-width="4"></line>
         {tTicks.map((q) => (
           <>
             <line x1={q.x} x2={q.x} y1={T.y + 3} y2={T.y + 6} stroke="var(--rd-muted)"></line>
-            <text x={q.x} y={T.y + 15} font-size="9" text-anchor={q.t === 672 ? 'end' : 'middle'} fill="var(--rd-muted)">{q.l}</text>
+            <text x={q.x} y={T.y + 15} font-size="11.5" text-anchor={q.t === 672 ? 'end' : 'middle'} fill="var(--rd-muted)">{q.l}</text>
           </>
         ))}
         <g><rect data-k="tFill" x={T.x0} y={T.y - 2} height="4" fill="var(--rd-blue)" {...attrs(S.tFill)}></rect></g>
@@ -255,31 +254,37 @@ const yo = W.cl.y + W.cl.dy * 3;
 
     <!-- step 4: the drawing note -->
     <g data-k="box" {...attrs(S.box)}>
-      <rect x="30" y="56" width="800" height="192" rx="6" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
-      <text x={W.cl.x} y="76" font-size="11" fill="var(--rd-muted)">proposed callout · values in [ ] come from the process specification</text>
-      <text data-k="cl0" x={W.cl.x} y={W.cl.y} font-size="11" fill="var(--rd-ink)" {...attrs(S.cl0)}>{W.callout[0]}</text>
-      <text data-k="cl1" x={W.cl.x} y={W.cl.y + W.cl.dy} font-size="11" fill="var(--rd-ink)" {...attrs(S.cl1)}>{W.callout[1]}</text>
-      <text data-k="cl2" x={W.cl.x} y={W.cl.y + 2 * W.cl.dy} font-size="11" fill="var(--rd-ink)" {...attrs(S.cl2)}>{W.callout[2]}</text>
-      <text data-k="cl3" x={W.cl.x} y={W.cl.y + 3 * W.cl.dy} font-size="11" fill="var(--rd-ink)" {...attrs(S.cl3)}>{W.callout[3]}</text>
-      <text data-k="cl4" x={W.cl.x} y={W.cl.y + 4 * W.cl.dy} font-size="11" fill="var(--rd-accent)" {...attrs(S.cl4)}>{W.callout[4]}</text>
-      <text data-k="cl5" x={W.cl.x} y={W.cl.y + 5 * W.cl.dy} font-size="11" fill="var(--rd-accent)" {...attrs(S.cl5)}>{W.callout[5]}</text>
-      <text data-k="cl6" x={W.cl.x} y={W.cl.y + 6 * W.cl.dy} font-size="11" fill="var(--rd-accent)" {...attrs(S.cl6)}>{W.callout[6]}</text>
-      <text data-k="cl7" x={W.cl.x} y={W.cl.y + 7 * W.cl.dy} font-size="11" fill="var(--rd-accent)" {...attrs(S.cl7)}>{W.callout[7]}</text>
-      <text data-k="old" x={xo} y={yo} font-size="11" fill="var(--rd-muted)" {...attrs(S.old)}>TRAVELLER COUPON PER BATCH.</text>
-      <line data-k="strike" x1={xo} y1={yo - 4} y2={yo - 4} stroke="var(--rd-accent)" stroke-width="1.5" {...attrs(S.strike)}></line>
+      <rect x="20" y="60" width="820" height="232" rx="6" fill="var(--rd-panel2)" stroke="var(--rd-line)"></rect>
+      <text x={W.cl.x} y="86" font-size="12" fill="var(--rd-muted)">proposed callout · values in [ ] come from the process specification</text>
+      <text data-k="cl0" x={W.cl.x} y={W.cl.y} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.cl0)}>{W.callout[0]}</text>
+      <text data-k="cl1" x={W.cl.x} y={W.cl.y + W.cl.dy} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.cl1)}>{W.callout[1]}</text>
+      <text data-k="cl2" x={W.cl.x} y={W.cl.y + 2 * W.cl.dy} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.cl2)}>{W.callout[2]}</text>
+      <text data-k="cl3" x={W.cl.x} y={W.cl.y + 3 * W.cl.dy} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.cl3)}>{W.callout[3]}</text>
+      <text data-k="cl4" x={W.cl.x} y={W.cl.y + 4 * W.cl.dy} font-size="12.5" fill="var(--rd-accent)" {...attrs(S.cl4)}>{W.callout[4]}</text>
+      <text data-k="cl5" x={W.cl.x} y={W.cl.y + 5 * W.cl.dy} font-size="12.5" fill="var(--rd-accent)" {...attrs(S.cl5)}>{W.callout[5]}</text>
+      <text data-k="cl6" x={W.cl.x} y={W.cl.y + 6 * W.cl.dy} font-size="12.5" fill="var(--rd-accent)" {...attrs(S.cl6)}>{W.callout[6]}</text>
+      <text data-k="cl7" x={W.cl.x} y={W.cl.y + 7 * W.cl.dy} font-size="12.5" fill="var(--rd-accent)" {...attrs(S.cl7)}>{W.callout[7]}</text>
+      <text data-k="old" x={xo} y={yo} font-size="12.5" fill="var(--rd-ink)" {...attrs(S.old)}>TRAVELLER COUPON PER BATCH.</text>
+      <line data-k="strike" x1={xo} y1={yo - 4} y2={yo - 4} stroke="var(--rd-accent)" stroke-width="1" {...attrs(S.strike)}></line>
     </g>
   </svg>
   <Fragment slot="caption">
-    Data: Mazza (AFRL), FAA Bonded Structures Workshop, 2004, slides 18, 19 and 21. The values are read from the drawing
-    of the charts, to about ±40 psi, ±0.5 lbf/in and ±0.06 mm (±0.8 mm for the sanded crack). At 49 °C, the silane and
-    PAA cracks are from slide 19 and the sanded crack from slide 18. The charts place the first reading between 0 and
-    about 1 h of exposure, and the last sanded reading between about 1 and 3 h. They are drawn at ≈1 h and ≈2 h. The
-    failure modes are the labels at the ends of the 60 °C curves. The slides do not name the alloy, so E = 73 GPa
+    Data: Mazza (AFRL), FAA Bonded Structures Workshop, 2004, slides 18, 19 and 21, read from the drawing of the charts
+    to about ±40 psi, ±0.5 lbf/in and ±0.06 mm (±0.8 mm for the sanded crack). Lap shear is ASTM D1002 and peel is ASTM
+    D3167. Each coupon has two 3.2 mm aluminium arms. The first reading was between 0 and about 1 h, and the last sanded
+    reading between about 1 and 3 h. They are drawn at ≈1 h and ≈2 h. The slides do not name the alloy, so E = 73 GPa
     (2024-T3) is assumed. G is computed here from beam theory: G = 3EΔ²h³ / [16(a + 0.64h)⁴], from DOT/FAA/AR-03/53,
-    equation 4-24. It uses h = Δ = 3.175 mm, with the crack measured from the load point. G and the shares of energy
-    are for illustration only. ASTM D3762 is primarily qualitative and is not a quantitative fracture test, and Mazza
-    advises against deriving toughness from it. The close-up is schematic. Its crack path follows Davis and Tomblin
-    (2007). The change of oxide to hydroxide follows Venables et al. (US 4,308,079). Sources: Bardis and Kedward, DOT/FAA/AR-03/53 (2004); Davis and Tomblin, DOT/FAA/AR-TN06/57
-    (2007); Adams et al., FAA technical review (2012); ASTM D3762-24.
+    equation 4-24. It uses h = Δ = 3.175 mm, with the crack measured from the load point. The energy that is released
+    falls with about the fourth power of the crack length: at twice the length, it is about one sixteenth. A bond that
+    holds 1 kJ/m² stops the crack at {r0(wgStop(1))} mm, and one that holds 0.5 kJ/m² at {r0(wgStop(0.5))} mm. Both
+    lengths are computed here, for illustration only.
+    ASTM D3762 is primarily qualitative and is not a quantitative fracture test, and Mazza advises against deriving toughness from it. The crack path of the close-up follows Davis and
+    Tomblin (2007), and the change of oxide to hydroxide follows Venables et al. (US 4,308,079). The AFRL pass mark is
+    95% cohesive or more. But by 2004, grit-blast and silane repairs on C-141 aircraft had served well for more than 10
+    years. Davis and Tomblin report general agreement that processes that fail at 60 °C but pass at 50 °C give excellent
+    service over long periods. ASTM D3762 names 50 °C and condensing humidity as a typical exposure. The TTCP AG13
+    procedure (The Technical Cooperation Program) uses 50 °C and 95% RH without condensation, and accepts not more than
+    10% interfacial failure. Sources: Bardis and Kedward, DOT/FAA/AR-03/53 (2004); Davis and Tomblin,
+    DOT/FAA/AR-TN06/57 (2007); Adams et al., FAA technical review (2012); ASTM D3762-24.
   </Fragment>
 </Explainer>

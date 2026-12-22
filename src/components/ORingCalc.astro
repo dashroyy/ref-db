@@ -219,6 +219,15 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
   .or-pane td:first-child { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); white-space: nowrap; }
   .or-pane .tw { overflow-x: auto; }
   .or-pane tr.sel { outline: 2px solid var(--rd-accent); }
+  /* narrow: the values of a step go under its title */
+  @media (max-width: 50rem) {
+    .or-step:not(.or-design) > summary { flex-wrap: wrap; row-gap: 0.15rem; }
+    .or-step > summary small { order: 1; flex: 0 0 100%; white-space: normal; overflow: visible; }
+    /* the smaller number fields fit side by side, so each stays under its min or max head */
+    .or-grid { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0.35rem 0.4rem; }
+    .orcalc .or-grid input { font-size: 0.8125rem !important; padding-inline: 0.35rem !important; appearance: textfield; }
+    .orcalc .or-grid input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+  }
   .st-ok { color: var(--rd-ok); } .st-warn { color: var(--rd-warn); } .st-bad { color: var(--rd-accent); }
 </style>
 

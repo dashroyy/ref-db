@@ -1,74 +1,162 @@
 ---
-// Where the external heat on a motor comes from, and the wall that it goes into: a vehicle in flight with its heat
-// sources, and a section through the wall (boundary layer, external insulation, case, internal insulation,
-// propellant) with the temperature through it. Schematic.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-hot)';
-const cy = 78, r = 20, xN = 24, xB = 92, xE = 352; // vehicle axis, body radius, nose tip, nose/body joint, end of body
-const nose = `M${xN},${cy} Q${(xN + xB) / 2},${cy - r - 2} ${xB},${cy - r} L${xB},${cy + r} Q${(xN + xB) / 2},${cy + r + 2} ${xN},${cy} Z`;
-// the wall section: layer boundaries (x) and the temperature through it
-const S = { y0: 192, y1: 274 };
-const X = { bl: 22, tps: 92, cs: 146, ci: 162, ins: 222, end: 418 };
-const Tline = `M${X.bl},202 C${X.bl + 40},203 ${X.tps - 20},210 ${X.tps},212 L${X.cs},252 L${X.ci},253 L${X.ins},258 L${X.end},258`;
+// Where the external heat on a motor comes from, and what it does to the wall: a vehicle in flight with its heat
+// sources, the temperature through the wall at burnout and at the end of the coast, and the temperature of the case
+// through the flight. The numbers are the worked example of the External heating page, from caseHeating() in
+// src/lib/aeroheating.ts: 9 s at Mach 2.5 and 6 km, then 20 s at Mach 3 and 12 km, on a carbon/epoxy case.
+import DrawDefs from './DrawDefs.astro';
+import { caseHeating } from '../lib/aeroheating';
+import { path, bezier, type Pt } from '../lib/draw';
+
+const cfrp = { k: 0.8, rho: 1570, cp: 1000 }, cork = { k: 0.09, rho: 470, cp: 1700 };
+const base = { phases: [{ duration: 9, mach: 2.5, hKm: 6 }, { duration: 20, mach: 3, hKm: 12 }], x: 1.5, wall: { mat: cfrp, thickness: 1.196e-3 }, t0: 20, limit: 120 };
+const bare = caseHeating({ ...base, tps: null }), w = caseHeating({ ...base, tps: { mat: cork, thickness: 0.002 } });
+const at = (r: typeof w, t: number) => r.caseHot[r.t.reduce((b, v, k) => (Math.abs(v - t) < Math.abs(r.t[b] - t) ? k : b), 0)];
+
+// the two charts share the temperature axis
+const yB = 424, yT = 264, Y = (T: number) => yB - ((yB - yT) * T) / 300;
+const S = { air: 72, cork: 144, cs: 276, ins: 355, end: 462 }, kx = (S.cs - S.cork) / 2; // px per mm
+const prof = (label: string) => {
+  const p = w.r.profiles.find((q) => q.label === label)!;
+  return p.s.map((s, k) => `${(S.cork + s * 1000 * kx).toFixed(1)},${Y(p.T[k]).toFixed(1)}`).join(' ');
+};
+const air = (Tr: number, Ts: number) => `M${S.air},${Y(Tr)} C${S.air + 44},${Y(Tr)} ${S.cork - 18},${Y(Tr) + 0.2 * (Y(Ts) - Y(Tr))} ${S.cork},${Y(Ts)}`;
+const surf = (t: number) => w.surface[w.t.findIndex((v) => v >= t - 1e-6)];
+const t0 = 520, t1 = 836, X = (t: number) => t0 + ((t1 - t0) * t) / 30;
+const hist = (r: typeof w) => r.t.map((t, k) => `${X(t).toFixed(1)},${Y(r.caseHot[k]).toFixed(1)}`).join(' ');
+const T9 = at(w, 9), T29 = at(w, 29);
+
+// the vehicle
+const cy = 104, rb = 23, xN = 36, xB = 196, xM = 330, xE = 648;
+const og = bezier([[xN, 0], [xN + 44, 12], [xB - 66, rb], [xB, rb]]);
+const body = path([...og.map(([x, r]): Pt => [x, cy - r]), [xE, cy - rb], [xE, cy + rb], ...og.slice().reverse().map(([x, r]): Pt => [x, cy + r])]);
+const fin = (s: 1 | -1) => path([[xE - 86, cy + s * rb], [xE - 34, cy + s * (rb + 40)], [xE - 6, cy + s * (rb + 40)], [xE - 6, cy + s * rb]]);
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)';
+// cork granules: a fixed scatter on a jittered grid
+const rnd = (k: number) => { const v = Math.sin(k * 91.7) * 4375.5; return v - Math.floor(v); };
+const dots = Array.from({ length: 96 }, (_, k) => ({ x: S.cork + 11 * ((k % 12) + 0.2 + 0.6 * rnd(k + 1)), y: yT + 20 * (Math.floor(k / 12) + 0.2 + 0.6 * rnd(k + 200)), r: 1.4 + 2.2 * rnd(k + 400) }));
 ---
 
 <figure class="viz heat-sources">
   <p class="viz-title">Where the external heat comes from, and where it goes</p>
-  <svg viewBox="0 0 440 306" role="img" aria-labelledby="hs-desc" style="max-width: 640px; margin: 0 auto;">
+  <svg viewBox="0 0 860 470" role="img" aria-labelledby="hs-desc">
     <desc id="hs-desc">
-      Top: a vehicle in flight. The nose has stagnation heating, the body has a boundary layer at close to the recovery
-      temperature, the fin leading edges heat strongly, and the aft end gets radiation from the plume and hot gas that
-      flows back at the base. The motor section carries a thin layer of external insulation. Bottom: a section through
-      the wall, from the hot boundary layer through the external insulation, the case, the internal insulation and the
-      propellant. The temperature falls steeply through the external insulation, so the case stays below its limit.
+      Top: a slender vehicle in flight. The nose has stagnation heating. The body has a boundary layer near the recovery
+      temperature. The fin leading edges heat strongly. The base gets radiation from the plume and hot gas that flows
+      back. The motor section has a thin layer of external insulation. Bottom left: the temperature through the wall, with
+      2 mm of cork on a 1.2 mm carbon/epoxy case. At burnout the cork surface is hot, but the case is at only 35 °C. At
+      the end of the coast the case is at 98 °C. Bottom right: the case temperature against time. The bare case passes its
+      120 °C limit after 1.7 s and goes to 285 °C. The case under cork stays below the limit, and it is hottest at the end
+      of the coast, 20 s after burnout.
     </desc>
-    <!-- vehicle -->
-    <path d={nose} fill="var(--rd-panel2)" stroke={muted}></path>
-    <rect x={xB} y={cy - r} width={xE - xB} height={2 * r} fill="var(--rd-panel2)" stroke={muted}></rect>
-    <rect x="150" y={cy - r - 4} width={xE - 150} height="4" fill="var(--rd-propellant)" fill-opacity="0.9"></rect>
-    <rect x="150" y={cy + r} width={xE - 150} height="4" fill="var(--rd-propellant)" fill-opacity="0.9"></rect>
-    <path d={`M${xE - 44},${cy - r} L${xE},${cy - r - 22} L${xE},${cy - r} Z M${xE - 44},${cy + r} L${xE},${cy + r + 22} L${xE},${cy + r} Z`} fill="var(--rd-steel)" stroke={muted}></path>
-    <path d={`M${xE},${cy - 10} L${xE + 16},${cy - 15} L${xE + 16},${cy + 15} L${xE},${cy + 10} Z`} fill="var(--rd-steel)"></path>
-    <path d={`M${xE + 16},${cy - 14} Q${xE + 50},${cy - 12} ${xE + 80},${cy} Q${xE + 50},${cy + 12} ${xE + 16},${cy + 14} Z`} fill={hot} fill-opacity="0.45"></path>
-    {[170, 210, 250, 290].map((x) => <path d={`M${x},${cy - r - 18} L${x},${cy - r - 7} M${x - 3},${cy - r - 11} L${x},${cy - r - 7} L${x + 3},${cy - r - 11}`} fill="none" stroke={hot} stroke-width="1.4"></path>)}
-    <path d={`M${xE + 34},${cy + 18} Q${xE + 14},${cy + 30} ${xE - 2},${cy + 24}`} fill="none" stroke={hot} stroke-width="1.4" stroke-dasharray="3 2"></path>
-    <!-- labels -->
-    <line x1={xN + 2} x2="40" y1={cy - 2} y2="34" stroke={muted}></line>
-    <text x="42" y="30" font-size="10.5" fill={ink}>nose: stagnation</text>
-    <text x="160" y="22" font-size="10.5" fill={ink}>boundary layer near T<tspan dy="2" font-size="8">r</tspan></text>
-    <line x1="200" x2="200" y1={cy + r + 6} y2="122" stroke={muted}></line>
-    <text x="200" y="134" font-size="10.5" fill={ink} text-anchor="middle">external insulation on the motor</text>
-    <line x1={xE - 8} x2={xE - 30} y1={cy + r + 18} y2="138" stroke={muted}></line>
-    <text x={xE - 30} y="150" font-size="10.5" fill={ink} text-anchor="middle">fin leading edges</text>
-    <text x="436" y="13" font-size="10.5" fill={ink} text-anchor="end">base: plume</text>
-    <text x="436" y="27" font-size="10.5" fill={ink} text-anchor="end">radiation and</text>
-    <text x="436" y="41" font-size="10.5" fill={ink} text-anchor="end">hot back-flow</text>
-    <!-- wall section -->
-    <text x="220" y="166" font-size="11" font-weight="700" fill={ink} text-anchor="middle">A section through the wall of the motor</text>
-    <rect x={X.bl} y={S.y0} width={X.tps - X.bl} height={S.y1 - S.y0} fill={hot} fill-opacity="0.12"></rect>
-    <rect x={X.tps} y={S.y0} width={X.cs - X.tps} height={S.y1 - S.y0} fill="var(--rd-propellant)" fill-opacity="0.55"></rect>
-    <rect x={X.cs} y={S.y0} width={X.ci - X.cs} height={S.y1 - S.y0} fill="var(--rd-blue)" fill-opacity="0.6"></rect>
-    <rect x={X.ci} y={S.y0} width={X.ins - X.ci} height={S.y1 - S.y0} fill="var(--rd-insul)" fill-opacity="0.7"></rect>
-    <rect x={X.ins} y={S.y0} width={X.end - X.ins} height={S.y1 - S.y0} fill="var(--rd-propellant)" fill-opacity="0.3"></rect>
-    <line x1={X.bl} x2={X.end} y1="232" y2="232" stroke="var(--rd-accent)" stroke-dasharray="5 4"></line>
-    <text x={X.end - 2} y="228" font-size="10" fill="var(--rd-accent)" text-anchor="end">limit of the case</text>
-    <path d={Tline} fill="none" stroke={ink} stroke-width="2.2"></path>
-    <text x={X.bl + 4} y="214" font-size="10" fill={ink}>T</text>
-    {[
-      [(X.bl + X.tps) / 2, 'boundary', 'layer'], [(X.tps + X.cs) / 2, 'external', 'insulation'],
-      [(X.ci + X.ins) / 2, 'internal', 'insulation'], [(X.ins + X.end) / 2, 'propellant', ''],
-    ].map(([x, t1, t2]) => (
-      <g>
-        <text x={x} y={S.y1 + 13} font-size="10" fill={muted} text-anchor="middle">{t1}</text>
-        <text x={x} y={S.y1 + 26} font-size="10" fill={muted} text-anchor="middle">{t2}</text>
-      </g>
-    ))}
-    <line x1={(X.cs + X.ci) / 2} x2={(X.cs + X.ci) / 2} y1={S.y0 - 2} y2={S.y0 - 6} stroke={muted}></line>
-    <text x={(X.cs + X.ci) / 2} y={S.y0 - 8} font-size="10" fill={muted} text-anchor="middle">case</text>
+    <defs>
+      <linearGradient id="hs-plume" x1="0" x2="1">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.95"></stop>
+        <stop offset="0.4" stop-color="var(--rd-hot)" stop-opacity="0.45"></stop>
+        <stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </linearGradient>
+      <linearGradient id="hs-round" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#000" stop-opacity="0.28"></stop><stop offset="0.35" stop-color="#fff" stop-opacity="0.2"></stop>
+        <stop offset="1" stop-color="#000" stop-opacity="0.42"></stop>
+      </linearGradient>
+      <radialGradient id="hs-nose" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.9"></stop><stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0"></stop>
+      </radialGradient>
+      <linearGradient id="hs-air" x1="0" x2="1"><stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.32"></stop><stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.14"></stop></linearGradient>
+    </defs>
+    <DrawDefs id="hs" />
+
+    <!-- plume, nozzle, fins, body -->
+    <path d={`M${xE + 20},${cy - 17} C${xE + 60},${cy - 30} ${xE + 120},${cy - 38} 856,${cy - 44} V${cy + 44} C${xE + 120},${cy + 38} ${xE + 60},${cy + 30} ${xE + 20},${cy + 17} Z`} fill="url(#hs-plume)"></path>
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={`M${xE},${cy - 11} C${xE + 6},${cy - 12} ${xE + 14},${cy - 16} ${xE + 20},${cy - 17} V${cy + 17} C${xE + 14},${cy + 16} ${xE + 6},${cy + 12} ${xE},${cy + 11} Z`} fill="var(--rd-steel)"></path>
+      <path d={fin(-1)} fill="var(--rd-steel)"></path><path d={fin(1)} fill="var(--rd-steel)"></path>
+      <path d={body} fill="var(--rd-steel)"></path>
+      <path d={body} fill="url(#hs-round)" stroke="none"></path>
+      <rect x={xM} y={cy - rb - 4} width={xE - 90 - xM} height={2 * rb + 8} fill="var(--rd-propellant)"></rect>
+      <rect x={xM} y={cy - rb - 4} width={xE - 90 - xM} height={2 * rb + 8} fill="url(#hs-round)" stroke="none"></rect>
+      <line x1={xB} x2={xB} y1={cy - rb} y2={cy + rb}></line>
+      <line x1={xE - 86} x2={xE - 6} y1={cy} y2={cy} stroke-width="2.5" stroke-opacity="0.35"></line>
+    </g>
+    <circle cx={xN + 5} cy={cy} r="24" fill="url(#hs-nose)"></circle>
+    <!-- where the heat goes in -->
+    <g fill="none" stroke="var(--rd-hot)" stroke-width="2.2">
+      <path d={`M10,${cy} H${xN - 5}`} marker-end="url(#hs-hot)"></path>
+      {[226, 268, 350, 400, 450, 500].map((x) => <path d={`M${x - 9},${cy - rb - 28} L${x},${cy - rb - (x > xM ? 7 : 3)}`} marker-end="url(#hs-hot)"></path>)}
+      {[-1, 1].map((s) => <path d={`M${xE - 88},${cy + s * (rb + 1)} L${xE - 35},${cy + s * (rb + 41)}`} stroke-width="3.4" stroke-linecap="round"></path>)}
+      {[-1, 1].map((s) => <path d={`M${xE + 74},${cy + s * 30} C${xE + 58},${cy + s * 52} ${xE + 24},${cy + s * 48} ${xE + 4},${cy + s * 21}`} marker-end="url(#hs-hot)" stroke-dasharray="6 3"></path>)}
+    </g>
+    <g stroke={ink} stroke-opacity="0.75">
+      <line x1="60" x2={xN + 6} y1="38" y2={cy - 4}></line>
+      <line x1="560" x2={xE - 64} y1="29" y2={cy - rb - 19}></line>
+      <line x1="240" x2="352" y1="168" y2={cy + rb - 1}></line>
+    </g>
+    {[[xN + 6, cy - 4], [xE - 64, cy - rb - 18], [352, cy + rb - 1]].map(([x, y]) => <circle cx={x} cy={y} r="2.6" fill={ink} stroke="var(--rd-panel)"></circle>)}
+    <g font-size="13" fill={ink}>
+      <text x="14" y="32">nose: stagnation heating</text>
+      <text x="226" y="32">boundary layer, near T<tspan dy="3" font-size="10">r</tspan></text>
+      <text x="496" y="22">fin leading edges</text>
+      <text x="852" y="22" text-anchor="end">base: plume radiation</text>
+      <text x="852" y="39" text-anchor="end">and hot back-flow</text>
+      <text x="236" y="180" text-anchor="end">external insulation</text>
+      <text x="236" y="196" text-anchor="end">on the motor</text>
+    </g>
+
+    <!-- from the vehicle to the wall section -->
+    <circle cx="470" cy={cy + rb} r="9" fill="none" stroke={ink} stroke-width="1.4"></circle>
+    <path d={`M462,${cy + rb + 5} L${S.air},${yT} M476,${cy + rb + 7} L${S.end},${yT}`} fill="none" stroke={ink} stroke-opacity="0.35" stroke-dasharray="4 4"></path>
+
+    <!-- the wall -->
+    <rect x={S.air} y={yT} width={S.cork - S.air} height={yB - yT} fill="url(#hs-air)"></rect>
+    <g stroke={ink} stroke-opacity="0.45" stroke-width="0.8">
+      <rect x={S.cork} y={yT} width={S.cs - S.cork} height={yB - yT} fill="var(--rd-propellant)" fill-opacity="0.45"></rect>
+      <rect x={S.cs} y={yT} width={S.ins - S.cs} height={yB - yT} fill="var(--rd-steel)" fill-opacity="0.5"></rect>
+      {Array.from({ length: 9 }, (_, k) => S.cs + ((S.ins - S.cs) * (k + 1)) / 10).map((x) => <line x1={x} x2={x} y1={yT} y2={yB} stroke-opacity="0.2"></line>)}
+      <rect x={S.ins} y={yT} width={S.end - S.ins} height={yB - yT} fill="var(--rd-insul)" fill-opacity="0.6"></rect>
+    </g>
+    {dots.map((d) => <circle cx={d.x} cy={d.y} r={d.r} fill="var(--rd-propellant)" fill-opacity="0.5"></circle>)}
+    <!-- the shared temperature axis -->
+    <g font-size="12" fill={muted} text-anchor="end">
+      {[0, 100, 200, 300].map((T) => <Fragment><line x1={S.air - 5} x2={S.air} y1={Y(T)} y2={Y(T)} stroke={muted}></line><text x={S.air - 9} y={Y(T) + 4}>{T}</text>
+        <line x1={t0} x2={t1} y1={Y(T)} y2={Y(T)} stroke="var(--rd-line)" stroke-width="0.8"></line><text x={t0 - 8} y={Y(T) + 4}>{T}</text></Fragment>)}
+    </g>
+    <rect x={X(0)} y={yT} width={X(9) - X(0)} height={yB - yT} fill="var(--rd-hot)" fill-opacity="0.12"></rect>
+    {[[S.cs, S.ins], [t0, t1]].map(([a, b]) => <line x1={a} x2={b} y1={Y(120)} y2={Y(120)} stroke="var(--rd-warn)" stroke-width="2" stroke-dasharray="6 4"></line>)}
+    <!-- profiles through the wall -->
+    <g fill="none" stroke-linejoin="round">
+      <path d={air(w.phases[0].tEnv, surf(9))} stroke={ink} stroke-width="1.6" stroke-dasharray="4 4"></path>
+      <path d={air(w.phases[1].tEnv, surf(29))} stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="4 4"></path>
+      <polyline points={prof('end of heating')} stroke={ink} stroke-width="2.6"></polyline>
+      <polyline points={prof('end')} stroke="var(--rd-accent)" stroke-width="2.6"></polyline>
+      <polyline points={hist(bare)} stroke={muted} stroke-width="2.2"></polyline>
+      <polyline points={hist(w)} stroke="var(--rd-accent)" stroke-width="2.8"></polyline>
+    </g>
+    {[[S.cs, T9, ink], [S.cs, T29, 'var(--rd-accent)'], [X(9), T9, ink], [X(29), T29, 'var(--rd-accent)']].map(([x, T, c]) => <circle cx={x as number} cy={Y(T as number)} r="4.2" fill={c as string} stroke="var(--rd-panel)" stroke-width="1.4"></circle>)}
+    <g font-size="13" fill={ink}>
+      <text x={(S.air + S.end) / 2} y="252" text-anchor="middle">Through the wall, °C</text>
+      <text x={t0 - 28} y="252">Case temperature in the flight, °C</text>
+      <text class="halo" x={S.ins + 6} y={Y(T29) + 9} fill="var(--rd-accent)" font-weight="700">{Math.round(T29)} °C, 29 s</text>
+      <text class="halo" x={S.ins + 6} y={Y(T9) + 6} font-weight="700">{Math.round(T9)} °C, 9 s</text>
+      <text class="halo" x={S.ins + 6} y={Y(120) + 1} fill="var(--rd-warn)">limit 120</text>
+      <text x={X(9) + 7} y={Y(T9) + 15}>{Math.round(T9)} °C at burnout</text>
+      <text x={X(1.4)} y={Y(73)} fill="var(--rd-accent)" font-weight="700">cork: {Math.round(T29)} °C at 29 s</text>
+      <text x={X(15)} y={Y(215)} fill={muted}>bare case: {Math.round(bare.maxCase)} °C</text>
+      <text x={X(30)} y={Y(120) - 7} text-anchor="end" fill="var(--rd-warn)">case limit 120 °C</text>
+    </g>
+    <g font-size="12" fill={muted} text-anchor="middle">
+      <text x={(S.air + S.cork) / 2} y={yB + 17}>hot air</text>
+      <text x={(S.cork + S.cs) / 2} y={yB + 17}>cork, 2 mm</text>
+      <text x={(S.cs + S.ins) / 2} y={yB + 17}>case</text><text x={(S.cs + S.ins) / 2} y={yB + 33}>1.2 mm</text>
+      <text x={(S.ins + S.end) / 2} y={yB + 17}>internal</text><text x={(S.ins + S.end) / 2} y={yB + 33}>insulation</text>
+      {[0, 10, 20, 30].map((t) => <text x={X(t)} y={yB + 17}>{t}</text>)}
+      <text x={X(15)} y={yB + 34}>time, s</text>
+      <text x={X(4.5)} y={yT + 15} fill={ink}>motor burns</text>
+    </g>
   </svg>
   <figcaption>
-    In flight the air that the boundary layer brings to rest heats up to near the recovery temperature, and the heat
-    flows into the wall. A few millimetres of external insulation with a low conductivity take most of the temperature
-    drop, so the case behind it stays below its limit for the flight. The internal insulation protects the case from the
-    combustion gas on the other side. Schematic.
+    In flight the air that the boundary layer brings to rest heats up to near the recovery temperature
+    T<sub>r</sub>, and the heat flows into the wall. A few millimetres of external insulation with a low conductivity
+    take most of the temperature drop. The heat needs time to go through, so the case is hottest after the motor
+    stops. The values are those of the worked example. The vehicle and the dashed curves in the air are sketches. The internal
+    insulation protects the case from the combustion gas on the other side.
   </figcaption>
 </figure>

@@ -4,9 +4,9 @@
 import { solve } from '../lib/thermal';
 
 const CASES = [
-  { bi: 0.1, col: 'var(--rd-ok)', label: 'Bi 0.1 · uniform' },
-  { bi: 1, col: 'var(--rd-blue)', label: 'Bi 1' },
-  { bi: 10, col: 'var(--rd-hot)', label: 'Bi 10 · steep' },
+  { bi: 0.1, col: 'var(--rd-ok)', dy: -2 },
+  { bi: 1, col: 'var(--rd-blue)', dy: 5 },
+  { bi: 10, col: 'var(--rd-hot)', dy: 5 },
 ];
 const mat = { k: 1, rho: 1, cp: 1 };
 const runTo = (bi: number, t: number) => solve({ geometry: 'slab', layers: [{ mat, thickness: 1 }], t0: 0, phases: [{ duration: t, h: bi, tEnv: 1 }], cellsPerLayer: 60, stepsPerPhase: 300 });
@@ -15,46 +15,67 @@ const curves = CASES.map((c) => {
   for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; const r = runTo(c.bi, mid); if (r.mean[r.mean.length - 1] < 0.5) lo = mid; else hi = mid; }
   const r = runTo(c.bi, (lo + hi) / 2);
   const p = r.profiles[0];
-  return { ...c, s: p.s, T: p.T, surf: r.surface[r.surface.length - 1] };
+  // the profile is at the cell centres: add the heated surface, and the insulated back, where the gradient is zero
+  return { ...c, s: [0, ...p.s, 1], T: [r.surface[r.surface.length - 1], ...p.T, p.T[p.T.length - 1]] };
 });
-const W = 560, H = 260, L = 56, R = 200, T = 16, B = 40;
+const W = 860, L = 84, R = 78, T = 40, B = 288; // T, B: top and bottom of the plot
 const X = (s: number) => L + s * (W - L - R);
-const Y = (v: number) => H - B - v * (H - T - B);
+const Y = (v: number) => B - v * (B - T);
+// colour of a temperature: from the panel colour (cold) to the heat token (gas temperature)
+const tint = (v: number) => `color-mix(in srgb, var(--rd-hot) ${(100 * Math.max(0, Math.min(1, v))).toFixed(1)}%, var(--rd-panel))`;
+const strip = (k: number) => B + 16 + k * 27;
 ---
 
 <figure class="viz">
   <p class="viz-title">The Biot number: same heat absorbed, different insides</p>
-  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="bp-desc" class="bp-svg">
+  <svg viewBox={`0 0 ${W} 400`} role="img" aria-labelledby="bp-desc" class="bp-svg">
     <desc id="bp-desc">
       Temperature through a slab heated on its left face, plotted from the heated face to the insulated back, for Biot
       numbers 0.1, 1 and 10, each at the moment it has absorbed half of its final heat. At Bi 0.1 the line is nearly
-      flat; at Bi 10 the surface is near the gas temperature while the back is barely warm.
+      flat; at Bi 10 the surface is near the gas temperature while the back is barely warm. Three strips below show the
+      same slabs coloured by temperature: Bi 0.1 has one colour through its depth, and Bi 10 goes from hot at the gas to cold at the back.
     </desc>
-    <rect x={L} y={T} width={W - L - R} height={H - T - B} fill="var(--rd-steel)" fill-opacity="0.1"></rect>
+    <defs>
+      {curves.map((c, k) => (
+        <linearGradient id={`biot-g${k}`} x1="0" x2="1" y1="0" y2="0">
+          {c.s.map((s, i) => (i % 3 === 0 || i === c.s.length - 1) && <stop offset={`${(100 * s).toFixed(1)}%`} style={`stop-color:${tint(c.T[i])}`}></stop>)}
+        </linearGradient>
+      ))}
+      <linearGradient id="biot-key" x1="0" x2="0" y1="1" y2="0">
+        {[0, 0.25, 0.5, 0.75, 1].map((v) => <stop offset={`${100 * v}%`} style={`stop-color:${tint(v)}`}></stop>)}
+      </linearGradient>
+      <marker id="biot-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L10,5 L0,9 Z" fill="var(--rd-hot)"></path></marker>
+    </defs>
+    <text x="8" y="20" font-size="13" fill="var(--rd-ink)">temperature rise, as a share of the rise to the gas temperature</text>
     {[0, 0.25, 0.5, 0.75, 1].map((v) => (
       <g>
         <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="var(--rd-line)"></line>
-        <text x={L - 8} y={Y(v) + 4} text-anchor="end" font-size="11" fill="var(--rd-muted)">{v.toFixed(2)}</text>
+        <text x={L - 18} y={Y(v) + 4} text-anchor="end" font-size="12.5" fill="var(--rd-muted)">{v.toFixed(2)}</text>
       </g>
     ))}
-    <text x={L} y={H - B + 18} font-size="11" fill="var(--rd-muted)">heated face</text>
-    <text x={W - R} y={H - B + 18} text-anchor="end" font-size="11" fill="var(--rd-muted)">insulated back</text>
-    <text x="16" y={(T + H - B) / 2} text-anchor="middle" font-size="11" fill="var(--rd-ink)" transform={`rotate(-90 16 ${(T + H - B) / 2})`}>(T − T₀)/(T_gas − T₀)</text>
-    <line x1={L} x2={W - R} y1={Y(0.5)} y2={Y(0.5)} stroke="var(--rd-muted)" stroke-dasharray="4 4"></line>
+    <rect x={L - 11} y={T} width="7" height={B - T} fill="url(#biot-key)" stroke="var(--rd-muted)" stroke-width="0.8"></rect>
+    <line x1={L} x2={W - R} y1={Y(0.5)} y2={Y(0.5)} stroke="var(--rd-ink)" stroke-opacity="0.7" stroke-dasharray="5 5"></line>
+    <text class="halo" x={L + 10} y={Y(0.5) + 19} font-size="13" fill="var(--rd-ink)">average of all three: the lumped model</text>
     {curves.map((c) => (
-      <path d={c.s.map((s, i) => `${i ? 'L' : 'M'}${X(s).toFixed(1)},${Y(c.T[i]).toFixed(1)}`).join('')} fill="none" stroke={c.col} stroke-width="2.6"></path>
+      <g>
+        <path d={c.s.map((s, i) => `${i ? 'L' : 'M'}${X(s).toFixed(1)},${Y(c.T[i]).toFixed(1)}`).join('')} fill="none" stroke={c.col} stroke-width="3"></path>
+        <text x={W - R + 9} y={Y(c.T[c.T.length - 1]) + c.dy} font-size="13.5" font-weight="600" fill={c.col}>Bi {c.bi}</text>
+      </g>
     ))}
     {curves.map((c, k) => (
       <g>
-        <line x1={W - R + 18} x2={W - R + 40} y1={T + 22 + k * 24} y2={T + 22 + k * 24} stroke={c.col} stroke-width="2.6"></line>
-        <text x={W - R + 46} y={T + 26 + k * 24} font-size="11" fill={c.col}>{c.label}</text>
+        <text x={L - 42} y={strip(k) + 15} text-anchor="end" font-size="12.5" fill="var(--rd-hot)">gas</text>
+        <line x1={L - 36} x2={L - 5} y1={strip(k) + 10.5} y2={strip(k) + 10.5} stroke="var(--rd-hot)" stroke-width="1.6" marker-end="url(#biot-hot)"></line>
+        <rect x={L} y={strip(k)} width={W - L - R} height="21" fill={`url(#biot-g${k})`} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8"></rect>
+        <text x={W - R + 9} y={strip(k) + 15} font-size="13.5" font-weight="600" fill={c.col}>Bi {c.bi}</text>
       </g>
     ))}
-    <text x={W - R + 18} y={T + 110} font-size="10.5" fill="var(--rd-muted)">dashed: the average.</text>
-    <text x={W - R + 18} y={T + 124} font-size="10.5" fill="var(--rd-muted)">All three are half-heated</text>
+    <text x={L} y={strip(3) + 12} font-size="13" fill="var(--rd-muted)">heated face</text>
+    <text x={W - R} y={strip(3) + 12} text-anchor="end" font-size="13" fill="var(--rd-muted)">insulated back</text>
   </svg>
   <figcaption>
+    Three slabs, each at half of its final heat. The strips show the slabs in the colours of the temperature axis.
     Bi = hL/k compares how fast heat arrives at the surface with how fast it spreads inside. Below about 0.1 the inside
-    keeps up and one temperature is enough; above it, the surface and the back can be hundreds of degrees apart.
+    keeps up and one temperature is enough. Above it, the surface and the back can be hundreds of degrees apart.
   </figcaption>
 </figure>

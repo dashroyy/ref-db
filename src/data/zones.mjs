@@ -28,6 +28,9 @@ export const PHASES = [
     d: 'The material specifications, standards, guides, notes and records that release the drawing.' },
 ];
 
+/** A phase name as a word in the interface: SIZE is written Size. @param {string} n */
+export const word = (n) => n.charAt(0) + n.slice(1).toLowerCase();
+
 /** [phase, key, label, icon], in route order. The label is the title of the page. */
 export const ZONE_PLAN = [
   ['orient', 'home', 'Overview', 'planet'],

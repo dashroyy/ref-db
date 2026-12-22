@@ -1,51 +1,64 @@
 ---
 // Strength against ageing time for a precipitation-hardened alloy at two temperatures, with the under-aged, peak-aged
-// (T6) and over-aged (T73) conditions.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)', blue = 'var(--rd-blue)';
-const X = (l: number) => 48 + ((l + 1) / 5) * 300, Y = (s: number) => 190 - (s / 100) * 150;
-const ls = Array.from({ length: 81 }, (_, k) => -1 + k / 16);
-const hump = (l: number, mu: number, amp: number) => 30 + amp * Math.exp(-((l - mu) ** 2) / (2 * 0.75 ** 2));
-const low = ls.map((l) => [l, hump(l, 1.6, 52)]), high = ls.map((l) => [l, hump(l, 0.5, 40)]);
-const pts = (a: number[][]) => a.map(([l, s]) => `${X(l).toFixed(1)},${Y(s).toFixed(1)}`).join(' ');
-const marks: [number, string, string][] = [[0.7, 'under-aged', 'end'], [1.6, 'T6: peak', 'middle'], [2.6, 'T73: over-aged', 'start']];
+// (T6) and over-aged (T73) conditions. A sketch: the T6 peak is at about 24 h and T73 is 13% below it.
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)', blue = 'var(--rd-blue)', line = 'var(--rd-line)';
+const L = 66, R = 846, T = 44, B = 318;
+const X = (l: number) => L + ((l + 1) / 5) * (R - L), Y = (s: number) => B - (s / 118) * (B - T);
+const ls = Array.from({ length: 161 }, (_, k) => -1 + k / 32);
+const START = 37, MU = 1.38, HOT = 0.35; // as-quenched strength in % of the T6 peak; peak times (log h)
+const hump = (l: number, mu: number, amp: number) => START + amp * Math.exp(-((l - mu) ** 2) / (2 * 0.75 ** 2));
+const low = (l: number) => hump(l, MU, 100 - START), high = (l: number) => hump(l, HOT, 48);
+const pts = (f: (l: number) => number) => ls.map((l) => `${X(l).toFixed(1)},${Y(f(l)).toFixed(1)}`).join(' ');
+const UNDER = 0.62, T73 = 1.87;
+const dot = (l: number) => ({ cx: X(l), cy: Y(low(l)) });
 ---
 
 <figure class="viz ageingcurve">
   <p class="viz-title">The ageing curve</p>
-  <svg viewBox="0 0 360 240" role="img" aria-labelledby="ageingcurve-desc" style="max-width: 600px; margin: 0 auto;">
+  <svg viewBox="0 0 860 364" role="img" aria-labelledby="ageingcurve-desc">
     <desc id="ageingcurve-desc">
-      Strength against the logarithm of ageing time for a precipitation-hardened alloy, at a lower and a higher
-      temperature. Each curve rises as fine precipitates form, reaches a peak, and falls as they coarsen. The lower
-      temperature gives a higher peak, later. On the lower-temperature curve, the under-aged condition is before the
-      peak, T6 is at the peak, and T73 is past it: weaker, but much more resistant to stress-corrosion cracking.
+      Strength, as a percentage of the T6 peak, against the logarithm of ageing time for a precipitation-hardened alloy,
+      at a lower and a higher temperature. Each curve starts at the solution-treated and quenched strength, rises as fine
+      precipitates form, reaches a peak, and falls as they coarsen. The lower temperature gives a higher peak, later. On
+      that curve, the under-aged condition is before the peak, T6 is at the peak, and T73 is past it: approximately 13%
+      weaker, but much more resistant to stress-corrosion cracking.
     </desc>
     {[-1, 0, 1, 2, 3, 4].map((l) => (
       <g>
-        <line x1={X(l)} x2={X(l)} y1="30" y2="190" stroke="var(--rd-line)"></line>
-        <text x={X(l)} y="203" text-anchor="middle" font-size="10" fill={muted}>{['0.1', '1', '10', '100', '1000', '10⁴'][l + 1]}</text>
+        <line x1={X(l)} x2={X(l)} y1={T} y2={B} stroke={line}></line>
+        <text x={X(l)} y={B + 18} text-anchor={l === 4 ? 'end' : 'middle'} font-size="12.5" fill={muted}>{['0.1', '1', '10', '100', '1000', '10 000'][l + 1]}</text>
       </g>
     ))}
-    <line x1="48" x2="348" y1="190" y2="190" stroke={muted}></line>
-    <text x="198" y="220" text-anchor="middle" font-size="10" fill={ink}>ageing time, h (log)</text>
-    <text x="16" y="110" text-anchor="middle" font-size="10" fill={ink} transform="rotate(-90 16 110)">strength</text>
-    <polyline points={pts(high)} fill="none" stroke={blue} stroke-width="1.8" stroke-dasharray="5 3"></polyline>
-    <polyline points={pts(low)} fill="none" stroke={accent} stroke-width="2.4"></polyline>
-    {marks.map(([l, n, a]) => {
-      const s = hump(l, 1.6, 52);
-      return (
-        <g>
-          <circle cx={X(l)} cy={Y(s)} r="4.5" fill="var(--rd-panel)" stroke={ink} stroke-width="2"></circle>
-          <text x={X(l) + (a === 'end' ? -8 : a === 'start' ? 8 : 0)} y={Y(s) - (a === 'middle' ? 10 : 4)} text-anchor={a} font-size="10" fill={ink}>{n}</text>
-        </g>
-      );
-    })}
-    <text x={X(-0.9)} y="158" font-size="10" fill={accent}>lower temperature: higher peak, later</text>
-    <text x={X(-0.9)} y="171" font-size="10" fill={blue}>higher temperature: lower peak, sooner</text>
-    <text x={X(-0.9)} y="184" font-size="10" fill={muted}>start: solution treated and quenched</text>
+    {[0, 25, 50, 75, 100].map((s) => (
+      <g>
+        <line x1={L} x2={R} y1={Y(s)} y2={Y(s)} stroke={line}></line>
+        <text x={L - 8} y={Y(s) + 4} text-anchor="end" font-size="12.5" fill={muted}>{s}%</text>
+      </g>
+    ))}
+    <line x1={L} x2={R} y1={B} y2={B} stroke={muted}></line>
+    <text x={(L + R) / 2} y={B + 40} text-anchor="middle" font-size="13" fill={ink}>ageing time, hours (log scale)</text>
+    <text x="8" y="20" font-size="13" fill={ink}>strength, % of the T6 peak</text>
+
+    <polyline points={pts(high)} fill="none" stroke={blue} stroke-width="2.2" stroke-dasharray="7 4"></polyline>
+    <polyline points={pts(low)} fill="none" stroke={accent} stroke-width="3"></polyline>
+    <text class="halo" x={X(HOT) - 74} y={Y(100) - 7} text-anchor="middle" font-size="13" fill={blue}>higher temperature:</text>
+    <text class="halo" x={X(HOT) - 74} y={Y(100) + 16} text-anchor="middle" font-size="13" fill={blue}>lower peak, sooner</text>
+    <text class="halo" x={X(2.6)} y={Y(72)} font-size="13" fill={accent}>lower temperature:</text>
+    <text class="halo" x={X(2.6)} y={Y(72) + 17} font-size="13" fill={accent}>higher peak, later</text>
+
+    {[UNDER, MU, T73].map((l) => <circle {...dot(l)} r="6" fill="var(--rd-panel)" stroke={ink} stroke-width="2.4"></circle>)}
+    <text class="halo" x={X(MU)} y={Y(100) - 14} text-anchor="middle" font-size="14" font-weight="600" fill={ink}>T6: peak-aged</text>
+    <text class="halo" x={X(T73) + 13} y={Y(low(T73)) - 4} font-size="14" font-weight="600" fill={ink}>T73: over-aged</text>
+    <line x1={X(UNDER) + 6} y1={Y(low(UNDER)) + 8} x2={X(UNDER) + 24} y2={Y(28) - 14} stroke={ink} stroke-width="0.9"></line>
+    <text class="halo" x={X(UNDER) + 24} y={Y(28)} text-anchor="middle" font-size="14" font-weight="600" fill={ink}>under-aged</text>
+    <circle cx={X(-0.93)} cy={Y(low(-0.93))} r="2.6" fill={ink}></circle>
+    <line x1={X(-0.93)} y1={Y(low(-0.93))} x2={X(-0.93) + 10} y2={Y(20) - 12} stroke={ink} stroke-width="0.9"></line>
+    <text class="halo" x={X(-0.93) + 6} y={Y(20)} font-size="13" fill={ink}>solution treated</text>
+    <text class="halo" x={X(-0.93) + 6} y={Y(20) + 16} font-size="13" fill={ink}>and quenched</text>
   </svg>
   <figcaption>
-    Schematic. Ageing is time at temperature, so a peak-aged part held hot in service moves down the right-hand side
-    of its curve. 7075-T73 gives up approximately 10 to 15% of the T6 strength for a large gain in resistance to
-    stress-corrosion cracking.
+    A sketch, with no data for one alloy. Ageing is time at temperature, so a peak-aged part held hot in service moves
+    down the right-hand side of its curve. 7075-T73 gives up approximately 10 to 15% of the T6 strength for a large gain
+    in resistance to stress-corrosion cracking.
   </figcaption>
 </figure>

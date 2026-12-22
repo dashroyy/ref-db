@@ -99,7 +99,7 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
         <div class="readout" data-ms="msb"><dt>MS burst</dt><dd data-r="msb">—</dd></div>
         <div class="readout" data-ms="msp"><dt>MS yield at proof</dt><dd data-r="msp">—</dd></div>
       </dl>
-      <svg class="pv-bar" viewBox="0 0 600 100" role="img" aria-label="Pressure scale showing MEOP, proof, design burst and predicted burst" data-bar></svg>
+      <svg class="pv-bar" viewBox="0 0 400 100" role="img" aria-label="Pressure scale showing MEOP, proof, design burst and predicted burst" data-bar></svg>
 
       <p class="pv-sub">Fracture: Irwin leak-before-break screen</p>
       <dl class="readouts">
@@ -115,7 +115,7 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
       </dl>
 
       <div class="pv-ring">
-        <svg viewBox="0 0 240 240" role="img" aria-label="Case cross-section drawn to scale" data-ring></svg>
+        <svg viewBox="0 0 360 206" role="img" aria-label="Case cross-section drawn to scale, with the wall enlarged in a lens" data-ring></svg>
         <p data-r="ringNote"></p>
       </div>
       <ul class="pv-notes" data-notes></ul>
@@ -144,16 +144,13 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
   .pv-cmp .w { color: var(--rd-warn); }
   .pv-cmp p.hint { margin: 0 !important; }
   .pv-sub {
-    font-family: var(--sl-font-mono);
     font-size: var(--sl-text-xs);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--rd-muted);
     margin: 1rem 0 0.4rem !important;
   }
   .pv-bar { width: 100%; height: auto; margin-top: 0.75rem; font-family: var(--sl-font-mono); }
-  .pv-ring { display: flex; gap: 1rem; align-items: center; margin-top: 1rem !important; }
-  .pv-ring svg { width: 9rem; flex: none; }
+  .pv-ring { margin-top: 1rem !important; }
+  .pv-ring svg { display: block; width: 100%; max-width: 26rem; height: auto; margin: 0 auto 0.5rem; font-family: var(--sl-font-mono); }
   .pv-ring p { font-size: var(--sl-text-sm); color: var(--rd-muted); margin: 0; }
   .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
   .pv-notes li.bad { color: var(--rd-accent); }
@@ -179,6 +176,8 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
       if (text !== undefined) e.textContent = text;
       return e;
     };
+
+    let lastBar: Parameters<typeof drawBar> | null = null; // for a redraw at a new width
 
     // Restore inputs from the URL so a link reproduces the calculation.
     const params = new URLSearchParams(location.search);
@@ -354,51 +353,95 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
     function drawBar(res: ReturnType<typeof sizeCase>, toMPa: number, u: string) {
       const svg = root.querySelector<SVGSVGElement>('[data-bar]')!;
       svg.replaceChildren();
+      lastBar = [res, toMPa, u];
+      const W = Math.round(Math.max(280, Math.min(640, svg.clientWidth || 400)));
       const meop = res.pProof / (readFactor(field('pf').value) ?? 1);
-      const marks = [
-        { p: meop, label: 'MEOP', c: 'var(--rd-ink)' },
-        { p: res.pProof, label: 'proof', c: 'var(--rd-blue)' },
-        { p: res.pBurst, label: 'design burst', c: 'var(--rd-accent)' },
-        { p: res.predictedBurst, label: 'predicted burst', c: 'var(--rd-ok)' },
-      ].filter((m) => Number.isFinite(m.p));
-      const max = Math.max(...marks.map((m) => m.p)) * 1.08 || 1;
-      const X = (p: number) => 10 + (p / max) * 580;
-      svg.append(svgEl('rect', { x: 10, y: 45, width: 580, height: 10, rx: 5, fill: 'var(--rd-panel2)', stroke: 'var(--rd-line)' }));
-      svg.append(svgEl('rect', { x: 10, y: 45, width: X(meop) - 10, height: 10, rx: 5, fill: 'var(--rd-hot)', 'fill-opacity': 0.5 }));
-      // Labels go in the first of four rows (two above the bar, two below) where they don't overlap one already placed.
-      const rows = [{ y: 14, up: true }, { y: 94, up: false }, { y: 30, up: true }, { y: 78, up: false }];
-      const taken: [number, number][][] = rows.map(() => []);
-      for (const m of marks) {
-        const text = `${m.label} ${f(m.p / toMPa, u === 'psi' ? 0 : 1)}`, w = text.length * 6.6, x = X(m.p);
-        const anchor = x > 500 ? 'end' : x < 90 ? 'start' : 'middle';
-        const x0 = anchor === 'end' ? x - w : anchor === 'start' ? x : x - w / 2, x1 = x0 + w;
-        let k = rows.findIndex((_, j) => taken[j].every(([a, b]) => x1 + 6 < a || x0 - 6 > b));
-        if (k < 0) k = 0;
-        taken[k].push([x0, x1]);
-        const row = rows[k];
-        svg.append(svgEl('line', { x1: x, x2: x, y1: row.up ? row.y + 4 : 45, y2: row.up ? 55 : row.y - 11, stroke: m.c, 'stroke-width': 2 }));
-        svg.append(svgEl('text', { x, y: row.y, 'text-anchor': anchor, 'font-size': 11, fill: m.c }, text));
+      type Mark = { p: number; label: string; c: string; x: number; w: number; anchor: string; far: boolean };
+      const mk = (p: number, label: string, c: string): Mark => ({ p, label, c, x: 0, w: 0, anchor: 'start', far: false });
+      const up = [mk(meop, 'MEOP', 'var(--rd-hot)'), mk(res.pBurst, 'design burst', 'var(--rd-accent)')].filter((m) => Number.isFinite(m.p));
+      const down = [mk(res.pProof, 'proof', 'var(--rd-blue)'), mk(res.predictedBurst, 'predicted burst', 'var(--rd-ok)')].filter((m) => Number.isFinite(m.p));
+      const val = (m: Mark) => `${f(m.p / toMPa, u === 'psi' ? 0 : 1)} ${u}`;
+      const max = Math.max(...[...up, ...down].map((m) => m.p)) || 1;
+      // the space at the right holds the longest label
+      const X = (p: number) => 10 + (p / max) * (W - 122);
+      // On each side, the lower pressure has its label to the left of its leader and the higher one to the right, so a
+      // label never lies across a leader. With no room at the left, the lower one goes one row farther out.
+      for (const side of [up, down]) {
+        side.sort((a, b) => a.p - b.p);
+        side.forEach((m, k) => {
+          m.x = X(m.p);
+          m.w = Math.max(m.label.length, val(m).length) * 6.7 + 5;
+          m.anchor = k === 0 && side.length > 1 && m.x - m.w > 0 ? 'end' : 'start';
+          m.far = k === 0 && side.length > 1 && m.anchor === 'start' && m.x + m.w + 6 > X(side[1].p);
+        });
+      }
+      const row = 28, top = 34 + (up.some((m) => m.far) ? row : 0), h = 14, H = top + h + 34 + (down.some((m) => m.far) ? row : 0);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.append(svgEl('rect', { x: 10, y: top, width: W - 20, height: h, rx: 3, fill: 'var(--rd-panel2)', stroke: 'var(--rd-line)' }));
+      const fill = (a: number, b: number, c: string, o: number) => { if (b > a) svg.append(svgEl('rect', { x: X(a), y: top, width: X(b) - X(a), height: h, fill: c, 'fill-opacity': o })); };
+      fill(0, meop, 'var(--rd-hot)', 0.55);
+      fill(meop, res.pProof, 'var(--rd-blue)', 0.35);
+      fill(res.pProof, res.pBurst, 'var(--rd-accent)', 0.25);
+      for (const [side, dir] of [[up, -1], [down, 1]] as const) for (const m of side) {
+        const out = 28 + (m.far ? row : 0), y0 = dir < 0 ? top + h : top, y1 = dir < 0 ? top - out : top + h + out, tx = m.x + (m.anchor === 'end' ? -5 : 5);
+        const ty = dir < 0 ? top - out + 7 : top + h + out - 13;
+        svg.append(svgEl('line', { x1: m.x, x2: m.x, y1: y0, y2: y1, stroke: m.c, 'stroke-width': 2 }));
+        svg.append(svgEl('text', { x: tx, y: ty, 'text-anchor': m.anchor, 'font-size': 11, fill: 'var(--rd-muted)' }, m.label));
+        svg.append(svgEl('text', { x: tx, y: ty + 13, 'text-anchor': m.anchor, 'font-size': 11, 'font-weight': 600, fill: m.c }, val(m)));
       }
     }
 
+    // The section at true scale, and a lens that enlarges the wall at 3 o'clock.
     function drawRing(res: ReturnType<typeof sizeCase>) {
       const svg = root.querySelector<SVGSVGElement>('[data-ring]')!;
       svg.replaceChildren();
       if (!Number.isFinite(res.t)) { r('ringNote').textContent = ''; return; }
-      const Ro = 110, Ri = Math.max(0, (Ro * res.ri) / res.ro);
-      svg.append(svgEl('path', {
-        d: `M120,${120 - Ro} a${Ro},${Ro} 0 1,0 0.01,0 Z M120,${120 - Ri} a${Ri},${Ri} 0 1,0 0.01,0 Z`,
-        'fill-rule': 'evenodd', fill: 'var(--rd-steel)',
-      }));
-      svg.append(svgEl('circle', { cx: 120, cy: 120, r: Ri, fill: 'var(--rd-hot)', 'fill-opacity': 0.15 }));
+      const Ro = 84, cy = 98, Ri = Math.max(0, (Ro * res.ri) / res.ro), wall = Ro - Ri, lens = wall <= 12, cx = lens ? 94 : 130;
+      const W = svgEl('defs', {});
+      W.innerHTML = '<pattern id="pvring-cut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" x2="0" y1="0" y2="7" stroke="var(--rd-ink)" stroke-opacity="0.25" stroke-width="1.4"></line></pattern><clipPath id="pvring-lens"><circle cx="272" cy="78" r="66"></circle></clipPath>'
+        + '<marker id="pvring-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L10,5 L0,9 Z" fill="var(--rd-ink)"></path></marker>';
+      svg.append(W);
+      const ring = `M${cx},${cy - Ro} a${Ro},${Ro} 0 1,0 0.01,0 Z M${cx},${cy - Ri} a${Ri},${Ri} 0 1,0 0.01,0 Z`;
+      svg.append(svgEl('circle', { cx, cy, r: Ri, fill: 'var(--rd-hot)', 'fill-opacity': 0.18 }));
+      svg.append(svgEl('path', { d: ring, 'fill-rule': 'evenodd', fill: 'var(--rd-steel)' }));
+      if (wall > 5) svg.append(svgEl('path', { d: ring, 'fill-rule': 'evenodd', fill: 'url(#pvring-cut)', stroke: 'var(--rd-ink)', 'stroke-opacity': 0.45, 'stroke-width': 0.8 }));
+      if (Ri > 48) svg.append(svgEl('text', { x: cx, y: cy + 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-ink)' }, 'gas at MEOP'));
+      const tText = `t = ${f(res.t, 2)} mm`;
+      if (lens) {
+        const lx = 272, ly = 78, lr = 66, band = 26, mag = band / wall, k = 9;
+        // the wall in the lens keeps its true curvature: the radii are the real ones at the scale of the lens
+        const rm = band * (Ro - wall / 2) / wall, ri = rm - band / 2, ro = rm + band / 2, c0 = lx - rm;
+        const at = (rr: number, y: number) => c0 + Math.sqrt(Math.max(0, rr * rr - (y - ly) ** 2));
+        const y0 = ly - lr, y1 = ly + lr;
+        const g = svgEl('g', { 'clip-path': 'url(#pvring-lens)' });
+        g.append(svgEl('rect', { x: lx - lr, y: y0, width: 2 * lr, height: 2 * lr, fill: 'var(--rd-panel2)' }));
+        g.append(svgEl('path', { d: `M${lx - lr},${y0} L${at(ri, y0)},${y0} A${ri},${ri} 0 0 1 ${at(ri, y1)},${y1} L${lx - lr},${y1} Z`, fill: 'var(--rd-hot)', 'fill-opacity': 0.3 }));
+        const d = `M${at(ri, y0)},${y0} A${ri},${ri} 0 0 1 ${at(ri, y1)},${y1} L${at(ro, y1)},${y1} A${ro},${ro} 0 0 0 ${at(ro, y0)},${y0} Z`;
+        g.append(svgEl('path', { d, fill: 'var(--rd-steel)' }), svgEl('path', { d, fill: 'url(#pvring-cut)', stroke: 'var(--rd-ink)', 'stroke-opacity': 0.45, 'stroke-width': 0.8 }));
+        for (const [xa, xb] of [[lx - band / 2 - 30, lx - band / 2], [lx + band / 2 + 30, lx + band / 2]]) g.append(svgEl('line', { x1: xa, x2: xb, y1: ly, y2: ly, stroke: 'var(--rd-ink)', 'stroke-width': 1.2, 'marker-end': 'url(#pvring-head)' }));
+        // the two lines of the lens touch the small ring and the lens
+        const sx = cx + Ro - wall / 2, dx = lx - sx, dy = ly - cy, len = Math.hypot(dx, dy), a0 = Math.atan2(dy, dx), b0 = Math.acos((k - lr) / len);
+        for (const s of [1, -1]) { const q = a0 + s * b0; svg.append(svgEl('line', { x1: sx + k * Math.cos(q), y1: cy + k * Math.sin(q), x2: lx + lr * Math.cos(q), y2: ly + lr * Math.sin(q), stroke: 'var(--rd-muted)', 'stroke-width': 0.9 })); }
+        svg.append(svgEl('circle', { cx: sx, cy, r: k, fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 1.3 }), g, svgEl('circle', { cx: lx, cy: ly, r: lr, fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 1.3 }));
+        svg.append(svgEl('text', { x: lx, y: ly + lr + 20, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 600, fill: 'var(--rd-ink)' }, tText));
+        svg.append(svgEl('text', { x: lx, y: ly + lr + 37, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, `wall enlarged × ${mag >= 10 ? f(mag, 0) : f(mag, 1)}`));
+      } else {
+        const x = cx + Ro - wall / 2;
+        svg.append(svgEl('line', { x1: x, y1: cy, x2: 246, y2: cy, stroke: 'var(--rd-ink)', 'stroke-width': 0.9 }), svgEl('circle', { cx: x, cy, r: 2.4, fill: 'var(--rd-ink)' }));
+        svg.append(svgEl('text', { x: 252, y: cy + 4, 'font-size': 13, 'font-weight': 600, fill: 'var(--rd-ink)' }, tText));
+      }
       const td = res.t / (2 * res.ri);
       const cmp = td < 0.0015 ? 'thinner, relative to its size, than an aluminium drinks can (≈0.0015)'
         : td < 0.008 ? 'between a drinks can (≈0.0015) and an eggshell (≈0.008), relative to size'
         : td < 0.05 ? 'thicker than an eggshell (≈0.008), relative to size'
         : 'a genuinely thick-walled vessel';
-      r('ringNote').innerHTML = `Drawn to scale. Wall-to-diameter ratio t/D = ${f(td, 4)}: ${cmp}. Almost all of the strength is in a skin you can barely see.`;
+      r('ringNote').innerHTML = `The section is to scale. Wall-to-diameter ratio t/D = ${f(td, 4)}: ${cmp}.${wall < 3 ? ' Almost all of the strength is in a skin you can barely see.' : ''}`;
     }
 
+    if ('ResizeObserver' in window) {
+      let w = 0;
+      new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; if (lastBar && root.querySelector('[data-bar]')!.childElementCount) drawBar(...lastBar); } }).observe(root.querySelector('.pv-out')!);
+    }
     form.addEventListener('input', run);
     form.addEventListener('change', run);
     root.querySelector('[data-share]')!.addEventListener('click', async (e) => {

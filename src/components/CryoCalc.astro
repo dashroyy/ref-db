@@ -99,6 +99,7 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
   import { material } from '../lib/materials';
   import { THREADS, boltStiffness, memberStiffness } from '../lib/bolts';
   import { fitPressure, fitStresses } from '../lib/expansion';
+  import { placer, around, along, clearGrid, type Pt, type Place } from '../lib/chartlabels';
 
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const RATE_WORD: Record<Rate, string> = { ok: 'Suitable', warn: 'Check', bad: 'Not suitable' };
@@ -109,15 +110,16 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
   const degC = (T: number) => `${sg(T - 273.15, 0)} °C`;
   const pc = (f: number) => (f * 100).toFixed(3);
   const ro = (cls: string, dt: string, dd: string, small: string) => `<div class="readout ${cls}"><dt>${dt}</dt><dd>${dd} <small>${small}</small></dd></div>`;
+  const sym = (f: { sym: string }) => f.sym.replace('2', '₂').replace('4', '₄');
   const BY_K = [...FLUIDS].sort((a, b) => a.K - b.K);
 
-  /** Round tick values between lo and hi, about n of them. */
-  function ticks(lo: number, hi: number, n = 4) {
-    const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
-    const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => span / s <= n + 0.5) ?? 10 * mag;
-    const out: number[] = [];
-    for (let v = Math.ceil(lo / step) * step, _k = 0; (v <= hi + step * 1e-6) && _k < 2000; v += step, _k++) out.push(+v.toFixed(10));
-    return out;
+  /** Round tick values between lo and hi, at most n steps, and the decimals that they need. */
+  function ticks(lo: number, hi: number, n = 7) {
+    const span = hi - lo || 1, mag = 10 ** Math.floor(Math.log10(span / n));
+    const step = [1, 2, 5, 10].map((k) => k * mag).find((s) => span / s <= n + 0.5) ?? 10 * mag;
+    const at: number[] = [];
+    for (let v = Math.ceil(lo / step) * step, _k = 0; (v <= hi + step * 1e-6) && _k < 2000; v += step, _k++) at.push(+v.toFixed(10));
+    return { at, d: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
   }
 
   document.querySelectorAll<HTMLElement>('[data-cryocalc]').forEach((root) => {
@@ -129,45 +131,46 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
     const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
     const mat = (n: string) => material(val(n))!;
     let mode = 'con', copyText = '';
-    const width = () => Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560)));
+    const width = () => Math.round(Math.min(900, Math.max(280, svg.clientWidth || 560)));
     const temp = () => { const T = num('T'); return Number.isFinite(T) && T > 0 ? Math.min(T0, T) : NaN; };
     const out = (html: string) => ($('[data-out]').innerHTML = html);
     const notes = (items: [string, string][]) => ($('[data-notes]').innerHTML = items.map(([c, t]) => `<li class="${c}">${t}</li>`).join(''));
-    const draw = (W: number, H: number, body: string, cap: string) => { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = body; $('[data-cap]').textContent = cap; };
+    const draw = (W: number, H: number, body: string, cap: string) => { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = body; clearGrid(svg); $('[data-cap]').textContent = cap; };
 
-    // A chart against temperature, 0 to 300 K, with the cryogens marked.
-    interface Line { pts: [number, number][]; color: string; dash?: string; width?: number }
-    function tChart(o: { lines: Line[]; band?: { lo: [number, number][]; hi: [number, number][]; color: string }; yLo: number; yHi: number; fmt: (v: number) => string; hl?: { y: number; color: string; dash?: string; label: string }[]; point?: [number, number, string]; T: number }) {
-      const W = width(), H = 236, L = 52, R = 12, Tp = 32, B = 26;
+    // A chart against temperature, 0 to 300 K, with the cryogens marked. The points are named from the first to the last.
+    interface Line { pts: Pt[]; color: string; dash?: string; width?: number; name?: { text: string; side: 'above' | 'below' } }
+    interface Mark { T: number; y: number; label: string; open?: boolean }
+    function tChart(o: { lines: Line[]; band?: { lo: Pt[]; hi: Pt[]; color: string }; yLo: number; yHi: number; hl?: { y: number; color: string; dash?: string; label: string }[]; points: Mark[]; T: number; yTitle: string }) {
+      const W = width(), H = W > 600 ? 320 : 290, L = 52, R = 16, Tp = 54, B = 44;
       const X = (t: number) => L + (t / 300) * (W - L - R), Y = (v: number) => Tp + ((o.yHi - v) / (o.yHi - o.yLo)) * (H - Tp - B);
-      const p: string[] = [];
-      for (const v of ticks(o.yLo, o.yHi)) p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${o.fmt(v)}</text>`);
-      const xStep = W - L - R < 300 ? 100 : 50; // fewer ticks on a phone, so "300 K" has room
-      for (let t = 0; t <= 300; t += xStep) p.push(`<text x="${X(t).toFixed(1)}" y="${H - 9}" text-anchor="${t === 300 ? 'end' : 'middle'}" font-size="10" fill="var(--rd-muted)">${t}${t === 300 ? ' K' : ''}</text>`);
+      const px = (pts: Pt[]): Pt[] => pts.map(([t, v]) => [X(t), Y(v)]), str = (pts: Pt[]) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+      const text = (t: string, [x, y, a]: Place, fill = 'var(--rd-ink)', more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" font-size="12" fill="${fill}" ${more}>${esc(t)}</text>`;
+      const p: string[] = [text(o.yTitle.length * 7.4 > W ? o.yTitle.split(':')[0] : o.yTitle, [4, 14, 'start']), text('temperature, K', [(L + W - R) / 2, H - 7, 'middle'])];
+      const tk = ticks(o.yLo, o.yHi);
+      for (const v of tk.at) p.push(`<line data-grid="" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--rd-line)"/>`, text(sg(v, tk.d), [L - 6, Y(v) + 4, 'end'], 'var(--rd-muted)'));
+      const xStep = W - L - R < 300 ? 100 : 50; // fewer ticks on a phone
+      for (let t = 0; t <= 300; t += xStep) p.push(text(String(t), [X(t), H - B + 17, 'middle'], 'var(--rd-muted)'));
       const named = fluidAt(o.T);
-      BY_K.forEach((f, i) => {
-        const x = X(f.K).toFixed(1), sel = f === named;
-        p.push(`<line x1="${x}" x2="${x}" y1="${Tp - 4}" y2="${H - B}" stroke="${sel ? 'var(--rd-accent)' : 'var(--rd-muted)'}" stroke-opacity="${sel ? 0.9 : 0.35}" stroke-dasharray="2 3"/><text x="${x}" y="${i % 2 ? 24 : 12}" text-anchor="middle" font-size="9.5" fill="${sel ? 'var(--rd-accent)' : 'var(--rd-muted)'}">${f.sym}</text>`);
-      });
-      if (!named && Number.isFinite(o.T)) p.push(`<line x1="${X(o.T).toFixed(1)}" x2="${X(o.T).toFixed(1)}" y1="${Tp - 4}" y2="${H - B}" stroke="var(--rd-accent)" stroke-opacity="0.9" stroke-dasharray="2 3"/>`);
-      if (o.band) {
-        const poly = [...o.band.lo, ...[...o.band.hi].reverse()].map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
-        p.push(`<polygon points="${poly}" fill="${o.band.color}" fill-opacity="0.18" stroke="none"/>`);
-      }
-      for (const h of o.hl ?? []) {
-        if (h.y < o.yLo || h.y > o.yHi) continue;
-        p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(h.y).toFixed(1)}" y2="${Y(h.y).toFixed(1)}" stroke="${h.color}" stroke-width="1.3" ${h.dash ? `stroke-dasharray="${h.dash}"` : ''}/>`);
-        if (h.label) p.push(`<text x="${W - R - 2}" y="${(Y(h.y) - 4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${h.color}">${esc(h.label)}</text>`);
-      }
-      for (const l of o.lines) p.push(`<polyline fill="none" stroke="${l.color}" stroke-width="${l.width ?? 2.2}" ${l.dash ? `stroke-dasharray="${l.dash}"` : ''} points="${l.pts.map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/>`);
+      const drop = (T: number, sel: boolean) => `<line data-grid="" x1="${X(T).toFixed(1)}" x2="${X(T).toFixed(1)}" y1="${Tp - 4}" y2="${H - B}" stroke="${sel ? 'var(--rd-accent)' : 'var(--rd-muted)'}" stroke-opacity="${sel ? 0.9 : 0.35}" stroke-dasharray="2 3"/>`;
+      BY_K.forEach((f, i) => { const sel = f === named; p.push(drop(f.K, sel), text(sym(f), [X(f.K), i % 2 ? 46 : 31, 'middle'], sel ? 'var(--rd-accent)' : 'var(--rd-muted)', sel ? 'font-weight="600"' : '')); });
+      if (!named && Number.isFinite(o.T)) p.push(drop(o.T, true));
+      if (o.band) p.push(`<polygon points="${str([...px(o.band.lo), ...px(o.band.hi).reverse()])}" fill="${o.band.color}" fill-opacity="0.18" stroke="none"/>`);
+      const hl = (o.hl ?? []).filter((h) => h.y >= o.yLo && h.y <= o.yHi);
+      for (const h of hl) p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(h.y).toFixed(1)}" y2="${Y(h.y).toFixed(1)}" stroke="${h.color}" stroke-width="1.3" ${h.dash ? `stroke-dasharray="${h.dash}"` : ''}/>`);
+      for (const l of o.lines) p.push(`<polyline fill="none" stroke="${l.color}" stroke-width="${l.width ?? 2.2}" ${l.dash ? `stroke-dasharray="${l.dash}"` : ''} points="${str(px(l.pts))}"/>`);
       p.push(`<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--rd-muted)" stroke-opacity="0.6"/>`);
-      if (o.point) {
-        const [t, v, label] = o.point, x = X(t), y = Y(v), tx = Math.min(Math.max(x + 8, L + 4), W - R - 6 * label.length - 4);
-        p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="var(--rd-accent)"/><text x="${tx.toFixed(1)}" y="${(y < Tp + 20 ? y + 16 : y - 8).toFixed(1)}" font-size="11" fill="var(--rd-ink)">${esc(label)}</text>`);
-      }
+      // the labels: the values at the points first, then the limits, then the names of the lines
+      const at = placer([L + 3, Tp - 3, W - 2, H - B - 1], [...o.lines.map((l) => px(l.pts)), ...hl.map((h): Pt[] => [[L, Y(h.y)], [W - R, Y(h.y)]])]);
+      for (const m of o.points) p.push(`<circle cx="${X(m.T).toFixed(1)}" cy="${Y(m.y).toFixed(1)}" r="4.5" fill="${m.open ? 'var(--rd-panel)' : 'var(--rd-accent)'}" stroke="${m.open ? 'var(--rd-ink)' : 'none'}" stroke-width="2"/>`);
+      const say = (t: string, fs: number, places: Place[], fill: string, more = '', must = false) => { const q = at.put(t, fs, places, must); if (q) p.push(text(t, q, fill, `class="halo" ${more}`)); };
+      for (const m of o.points) { const a = around(X(m.T), Y(m.y)); say(m.label, 12, [a[1], a[2], ...a], 'var(--rd-ink)', 'font-weight="600"', !m.open); }
+      for (const h of hl) if (h.label) say(h.label, 12, [[W - R - 2, Y(h.y) - 6, 'end'], [W - R - 2, Y(h.y) + 16, 'end'], [L + 6, Y(h.y) + 16, 'start']], h.color);
+      for (const l of o.lines) if (l.name) say(l.name.text, 12, along(px(l.pts), l.name.side, l.name.side === 'above' ? 0.42 : 0.6, 0.92), l.color);
       return { W, H, body: p.join('') };
     }
     const GRID = [4, 6, 8, 10, 13, 16, 20, 25, 30, 35, 40, 50, 60, 70, 77.4, 80, 90, 90.2, 100, 111.7, 120, 140, 160, 180, 200, 220, 240, 260, 280, 293];
+    /** The temperatures of a curve: the grid, and T itself, so that the point is on its line. */
+    const grid = (T: number) => [...new Set([...GRID, T])].sort((a, b) => a - b);
 
     function runCon(T: number) {
       const m = mat('cm'), L = num('cl'), D = num('cd'), r = materialContraction(m, T)!, c = r.value;
@@ -185,14 +188,14 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
       if (m.kind === 'polymer' || m.kind === 'elastomer') n.push(['warn', 'Polymers contract 3 to 7 times as much as metals: a polymer seat or seal loosens in a metal body, so cryogenic seals are spring-energised.']);
       n.push(['', 'Size every gap, fit and support for the cold and for the warm case: parts are made and assembled at room temperature.']);
       notes(n);
-      const pts = GRID.map((t) => [t, contraction(r.curve, t).value * 100] as [number, number]);
-      const lines: Line[] = [{ pts, color: 'var(--rd-accent)' }];
-      if (Number.isFinite(naive)) lines.unshift({ pts: [[4, naiveContraction(m.alpha!, 4) * 100], [293, 0]], color: 'var(--rd-muted)', dash: '5 4', width: 1.5 });
-      const yHi = Math.max(c4, Number.isFinite(naive) ? naiveContraction(m.alpha!, 4) : 0) * 100 * 1.08;
-      const ch = tChart({ lines, yLo: 0, yHi, fmt: (v) => v.toFixed(yHi < 0.5 ? 2 : 1), T, point: [T, c * 100, `${pc(c)} %`] });
+      const pts = grid(T).map((t): Pt => [t, contraction(r.curve, t).value * 100]);
       // Most metals: a constant room-temperature α over-predicts the cold end. Invar contracts more than its RT α says.
-      const overCold = Number.isFinite(naive) && naiveContraction(m.alpha!, 4) >= c4;
-      draw(ch.W, ch.H, ch.body, `Contraction from 293 K, %. Solid: the measured curve.${Number.isFinite(naive) ? ` Dashed: a constant room-temperature α, which ${overCold ? 'over-predicts' : 'under-predicts'} the cold end.` : ''}`);
+      const overCold = !Number.isFinite(naive) || naiveContraction(m.alpha!, 4) >= c4;
+      const lines: Line[] = [{ pts, color: 'var(--rd-accent)', name: { text: 'measured', side: overCold ? 'below' : 'above' } }];
+      if (Number.isFinite(naive)) lines.unshift({ pts: [[pts[0][0], naiveContraction(m.alpha!, pts[0][0]) * 100], [293, 0]], color: 'var(--rd-muted)', dash: '5 4', width: 1.5, name: { text: 'constant α', side: overCold ? 'above' : 'below' } });
+      const yHi = Math.max(c4, Number.isFinite(naive) ? naiveContraction(m.alpha!, 4) : 0) * 100 * 1.08;
+      const ch = tChart({ lines, yLo: 0, yHi, T, yTitle: 'contraction from 293 K, %', points: [{ T, y: c * 100, label: `${pc(c)} %` }] });
+      draw(ch.W, ch.H, ch.body, `The measured contraction from 293 K.${Number.isFinite(naive) ? ` A constant room-temperature α (dashed) ${overCold ? 'over-predicts' : 'under-predicts'} the cold end.` : ''}`);
       copyText = `${m.name}, 293 K to ${T} K: contraction ${pc(c)} %` + (L > 0 ? `; ${L} mm shrinks ${(L * c).toFixed(2)} mm` : '') + (D > 0 ? `; ${D} mm diameter shrinks ${(D * c * 1000).toFixed(0)} um` : '');
     }
 
@@ -220,10 +223,11 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
       for (const [mm, c] of [[mi, ci], [mo, co]] as const) if (!c.exact) n.push(['', `${esc(mm.name)}: the curve of its class (${esc(c.basis)}).`]);
       n.push(['', 'The room-temperature limits come from Fits & limits. Check the fit at both ends: assembly is warm, service is cold.']);
       notes(n);
-      const band = { lo: GRID.map((t) => [t, lo + fitShift(d, contraction(ci.curve, t).value, contraction(co.curve, t).value) * 1000] as [number, number]), hi: GRID.map((t) => [t, hi + fitShift(d, contraction(ci.curve, t).value, contraction(co.curve, t).value) * 1000] as [number, number]), color: 'var(--rd-blue)' };
+      const limit = (at20: number) => grid(T).map((t): Pt => [t, at20 + fitShift(d, contraction(ci.curve, t).value, contraction(co.curve, t).value) * 1000]);
+      const band = { lo: limit(lo), hi: limit(hi), color: 'var(--rd-blue)' };
       const ys = [...band.lo, ...band.hi].map(([, v]) => v).concat(0), yLo = Math.min(...ys), yHi = Math.max(...ys), pad = (yHi - yLo) * 0.12 || 5;
-      const ch = tChart({ band, lines: [{ pts: band.lo, color: 'var(--rd-blue)', width: 1.6 }, { pts: band.hi, color: 'var(--rd-blue)', width: 1.6 }], yLo: yLo - pad, yHi: yHi + pad, fmt: (v) => sg(v, 0), hl: [{ y: 0, color: 'var(--rd-muted)', label: 'interference above, clearance below' }], point: [T, ht, `${sg(ht, 0)} µm`], T });
-      draw(ch.W, ch.H, ch.body, 'The fit band against temperature, µm: interference positive. The band moves as one: both limits change by the same amount.');
+      const ch = tChart({ band, lines: [{ pts: band.lo, color: 'var(--rd-blue)', width: 1.6, name: { text: 'smallest fit', side: 'below' } }, { pts: band.hi, color: 'var(--rd-blue)', width: 1.6, name: { text: 'largest fit', side: 'above' } }], yLo: yLo - pad, yHi: yHi + pad, hl: [{ y: 0, color: 'var(--rd-muted)', label: '' }], points: [{ T, y: ht, label: `${sg(ht, 0, true)} µm` }, { T, y: lt, label: `${sg(lt, 0, true)} µm` }], T, yTitle: 'fit, µm: interference above 0, clearance below' });
+      draw(ch.W, ch.H, ch.body, 'The two limits of the fit against temperature. The band moves as one: both limits change by the same amount.');
       copyText = `${mi.name} in ${mo.name}, d ${d} mm: fit ${lo} to ${hi} um at 20 C becomes ${lt.toFixed(0)} to ${ht.toFixed(0)} um at ${T} K` + (p > 0 ? `; contact pressure ${pLo.toFixed(1)} to ${p.toFixed(1)} MPa, hoop ${hoop.toFixed(0)} MPa` : '');
     }
 
@@ -246,10 +250,18 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
       n.push(['', 'Leak test cold as well as warm: a joint that seals at room temperature can leak at LN2.']);
       for (const [x, c] of [[mb, cb], [mm, cm]] as const) if (!c.exact) n.push(['', `${esc(x.name)}: the curve of its class (${esc(c.basis)}).`]);
       notes(n);
-      const pts = GRID.map((TT) => [TT, F(TT) / 1000] as [number, number]), ys = pts.map(([, v]) => v).concat(F0 / 1000, Number.isFinite(Fmin) ? Fmin / 1000 : F0 / 1000);
-      const yLo = Math.min(0, ...ys), yHi = Math.max(...ys) * 1.12;
-      const ch = tChart({ lines: [{ pts, color: 'var(--rd-accent)' }], yLo, yHi, fmt: (v) => sg(v, yHi < 10 ? 1 : 0), hl: [...(Number.isFinite(Fmin) && Fmin > 0 ? [{ y: Fmin / 1000, color: 'var(--rd-warn)', dash: '5 4', label: 'clamp needed' }] : []), { y: 0, color: 'var(--rd-muted)', label: '' }], point: [T, Math.max(FT, 0) / 1000, `${(Math.max(FT, 0) / 1000).toFixed(2)} kN`], T });
-      draw(ch.W, ch.H, ch.body, 'Preload against temperature, kN, from the assembly preload at 293 K.');
+      // a clamp force stops at zero: colder than that, the joint is slack
+      const raw = grid(T).map((TT): Pt => [TT, F(TT) / 1000]), pts: Pt[] = [];
+      raw.forEach((q, i) => {
+        const a = raw[i - 1];
+        if (a && a[1] * q[1] < 0) pts.push([a[0] + ((q[0] - a[0]) * a[1]) / (a[1] - q[1]), 0]);
+        pts.push([q[0], Math.max(0, q[1])]);
+      });
+      const yHi = Math.max(...pts.map(([, v]) => v), F0 / 1000, Number.isFinite(Fmin) ? Fmin / 1000 : 0) * 1.17;
+      const points: Mark[] = [{ T, y: Math.max(FT, 0) / 1000, label: FT <= 0 ? 'slack: 0 kN' : `${(FT / 1000).toFixed(2)} kN` }];
+      if (T < 240) points.push({ T: T0, y: F0 / 1000, label: `${F0 / 1000} kN at assembly`, open: true });
+      const ch = tChart({ lines: [{ pts, color: 'var(--rd-accent)' }], yLo: 0, yHi, hl: Number.isFinite(Fmin) && Fmin > 0 ? [{ y: Fmin / 1000, color: 'var(--rd-warn)', dash: '5 4', label: 'clamp needed' }] : [], points, T, yTitle: 'clamp force, kN' });
+      draw(ch.W, ch.H, ch.body, 'Preload against temperature, from the assembly preload at 293 K.');
       copyText = `${t.name} ${mb.name} bolt, ${g} mm of ${mm.name}: preload ${F0 / 1000} kN at assembly, ${(FT / 1000).toFixed(2)} kN at ${T} K`;
     }
 
@@ -269,16 +281,19 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
       ]);
       // log bars of the conductivity integral of every material, for the same two temperatures
       const rows = Object.keys(KFITS).map((k) => ({ k, v: kIntegral(k, T, Tw).value })).filter((r) => r.v > 0).sort((a, b) => a.v - b.v);
-      const Wd = width(), rowH = 20, Lw = Math.min(200, Math.round(Wd * 0.42)), R = 64, H = rows.length * rowH + 28;
+      // a log scale has no zero, so a dot marks the value; the name is above its row on a narrow screen
+      const Wd = width(), slim = Wd < 520, rowH = slim ? 34 : 23, Lw = slim ? 12 : 246, R = 52, top = 6, H = top + rows.length * rowH + 48, yAx = H - 42;
       const lo = 10 ** Math.floor(Math.log10(rows[0].v)), hi = 10 ** Math.ceil(Math.log10(rows[rows.length - 1].v));
       const X = (v: number) => Lw + ((Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo))) * (Wd - Lw - R);
-      const maxCh = Math.max(8, Math.floor((Lw - 8) / 5.9)), p: string[] = [];
-      for (let e = Math.log10(lo); e <= Math.log10(hi) + 1e-9; e++) { const x = X(10 ** e).toFixed(1); p.push(`<line x1="${x}" x2="${x}" y1="4" y2="${H - 20}" stroke="var(--rd-line)"/><text x="${x}" y="${H - 6}" text-anchor="middle" font-size="9.5" fill="var(--rd-muted)">${10 ** e >= 1000 ? `${10 ** (e - 3)}k` : 10 ** e}</text>`); }
+      const k3 = (v: number) => (v >= 1000 ? `${+(v / 1000).toFixed(v >= 1e4 ? 0 : 1)}k` : String(+v.toFixed(v < 10 ? 1 : 0))), p: string[] = [];
+      for (let e = Math.log10(lo); e <= Math.log10(hi) + 1e-9; e++) { const x = X(10 ** e).toFixed(1); p.push(`<line data-grid="" x1="${x}" x2="${x}" y1="${top}" y2="${yAx}" stroke="var(--rd-line)"/><text x="${x}" y="${yAx + 16}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${k3(10 ** e)}</text>`); }
+      const part = rows.some((r) => KFITS[r.k].range[0] > T);
       rows.forEach((r, i) => {
-        const y = 4 + i * rowH, sel = r.k === key, name = KFITS[r.k].name, w = Math.max(1, X(r.v) - Lw);
-        p.push(`<text x="${Lw - 6}" y="${y + 14}" text-anchor="end" font-size="10.5" fill="var(--rd-ink)" font-weight="${sel ? 700 : 400}" font-family="var(--sl-font-system, system-ui)">${esc(name.length > maxCh ? name.slice(0, maxCh - 1) + '…' : name)}</text><rect x="${Lw}" y="${y + 3}" width="${w.toFixed(1)}" height="${rowH - 7}" rx="2" fill="${sel ? 'var(--rd-accent)' : 'var(--rd-muted)'}" fill-opacity="${sel ? 0.85 : 0.45}"/><text x="${(Lw + w + 4).toFixed(1)}" y="${y + 14}" font-size="10" fill="var(--rd-ink)">${r.v >= 1000 ? `${(r.v / 1000).toFixed(r.v >= 1e4 ? 0 : 1)}k` : r.v.toFixed(0)}</text>`);
+        const y = top + i * rowH + (slim ? 25 : rowH / 2), sel = r.k === key, x = X(r.v), color = sel ? 'var(--rd-accent)' : 'var(--rd-muted)';
+        p.push(`<text x="${slim ? 2 : Lw - 10}" y="${slim ? y - 10 : y + 4}" text-anchor="${slim ? 'start' : 'end'}" font-size="12" fill="var(--rd-ink)" font-weight="${sel ? 700 : 400}" font-family="var(--sl-font-system, system-ui)" class="halo">${esc(KFITS[r.k].name)}</text><line x1="${Lw}" x2="${x.toFixed(1)}" y1="${y}" y2="${y}" stroke="${color}" stroke-width="${sel ? 2.4 : 1.4}" stroke-opacity="${sel ? 1 : 0.55}"/><circle cx="${x.toFixed(1)}" cy="${y}" r="${sel ? 6 : 4.5}" fill="${color}"/><text x="${(x + 10).toFixed(1)}" y="${y + 4}" font-size="12" fill="var(--rd-ink)" font-weight="${sel ? 700 : 400}" class="halo">${k3(r.v)}${KFITS[r.k].range[0] > T ? '*' : ''}</text>`);
       });
-      draw(Wd, H, p.join(''), `Conductivity integral from ${T} K to ${Tw} K, W/m, log scale. Heat leak = (A/L) × the integral.`);
+      p.push(`<text x="${slim ? Wd / 2 : (Lw + Wd - R) / 2}" y="${H - 5}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">conductivity integral, W/m (log scale)</text>`);
+      draw(Wd, H, p.join(''), `Conductivity integral from ${T} K to ${Tw} K. Heat leak of one support = (A/L) × the integral.${part ? ' *The data start above the cold end: the part below them is not included.' : ''}`);
       copyText = `${n} supports, ${A} mm2 x ${L} mm, ${KFITS[key].name}, ${T} K to ${Tw} K: integral ${I.value.toFixed(0)} W/m, heat leak ${Q.toFixed(3)} W` + (bo && f ? `, boil-off ${bo.LPerDay.toFixed(3)} L/day of ${f.sym}` : '');
     }
 
@@ -297,24 +312,24 @@ const S316 = slug('Stainless 316L'), AL = slug('Al 6061-T6'), A286 = slug('A286 
         ['', 'A screen, not a qualification. Confirm by the governing standard: ASTM G94 and G63 for oxygen compatibility, ASTM G86 and NASA-STD-6001 for LOX impact, ANSI/AIAA G-095 and the Sandia hydrogen compatibility reference for hydrogen, and test at temperature.'],
       ]);
       // the matrix: every class in every cryogen
-      const W = width(), Lw = Math.min(176, Math.round(W * 0.44)), top = 34, rowH = 18, cw = (W - Lw - 4) / FLUIDS.length, H = top + SERVICE.length * rowH + 4;
-      const maxCh = Math.max(8, Math.floor((Lw - 8) / 5.7)), p: string[] = [];
-      p.push(`<text x="4" y="13" font-size="10" font-weight="700" fill="var(--rd-ink)" font-family="var(--sl-font-system, system-ui)">Class</text><text x="4" y="26" font-size="9" fill="var(--rd-muted)" font-family="var(--sl-font-system, system-ui)">boils at${cw < 46 ? ', K' : ''}</text>`);
+      const W = width(), Lw = Math.min(190, Math.round(W * 0.41)), top = 40, rowH = 22, cw = (W - Lw - 4) / FLUIDS.length, H = top + SERVICE.length * rowH + 4, slim = cw < 62;
+      const p: string[] = [], sans = 'font-family="var(--sl-font-system, system-ui)"';
+      p.push(`<text x="6" y="14" font-size="12" font-weight="700" fill="var(--rd-ink)" ${sans}>Class</text><text x="6" y="30" font-size="12" fill="var(--rd-muted)" ${sans}>boiling point${slim ? ', K' : ''}</text>`);
       FLUIDS.forEach((fl, j) => {
         const x = Lw + j * cw, sel = fl === f;
-        if (sel) p.push(`<rect x="${x.toFixed(1)}" y="0" width="${(cw - 2).toFixed(1)}" height="${H}" rx="3" fill="var(--rd-accent)" fill-opacity="0.1"/>`);
-        p.push(`<text x="${(x + cw / 2).toFixed(1)}" y="13" text-anchor="middle" font-size="10" font-weight="700" fill="${sel ? 'var(--rd-accent)' : 'var(--rd-ink)'}">${fl.sym}</text><text x="${(x + cw / 2).toFixed(1)}" y="26" text-anchor="middle" font-size="9" fill="var(--rd-muted)">${cw < 46 ? Math.round(fl.K) : `${fl.K} K`}</text>`);
+        if (sel) p.push(`<rect x="${(x - 1).toFixed(1)}" y="0" width="${cw.toFixed(1)}" height="${H}" rx="3" fill="var(--rd-accent)" fill-opacity="0.14"/>`);
+        p.push(`<text x="${(x + cw / 2 - 1).toFixed(1)}" y="14" text-anchor="middle" font-size="12.5" font-weight="700" fill="${sel ? 'var(--rd-accent)' : 'var(--rd-ink)'}">${sym(fl)}</text><text x="${(x + cw / 2 - 1).toFixed(1)}" y="30" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${slim ? Math.round(fl.K) : `${fl.K} K`}</text>`);
       });
       SERVICE.forEach((c, i) => {
         const y = top + i * rowH, sel = c.key === s.key;
-        if (sel) p.push(`<rect x="0" y="${y - 1}" width="${W}" height="${rowH}" rx="3" fill="none" stroke="var(--rd-accent)" stroke-width="1.5"/>`);
-        p.push(`<text x="4" y="${y + 12}" font-size="10.5" fill="var(--rd-ink)" font-weight="${sel ? 700 : 400}" font-family="var(--sl-font-system, system-ui)">${esc(c.short.length > maxCh ? c.short.slice(0, maxCh - 1) + '…' : c.short)}</text>`);
+        p.push(`<text x="6" y="${y + 14.5}" font-size="12" fill="var(--rd-ink)" font-weight="${sel ? 700 : 400}" ${sans}>${esc(c.short)}</text>`);
         FLUIDS.forEach((fl, j) => {
           const rt = rating(c, fl), x = Lw + j * cw;
-          p.push(`<rect x="${(x + 1).toFixed(1)}" y="${y + 1}" width="${(cw - 4).toFixed(1)}" height="${rowH - 4}" rx="2" fill="${RATE_FILL[rt]}" fill-opacity="${rt === 'ok' ? 0.3 : 0.4}"/><text x="${(x + cw / 2 - 1).toFixed(1)}" y="${y + 12}" text-anchor="middle" font-size="10" fill="var(--rd-ink)">${RATE_GLYPH[rt]}</text>`);
+          p.push(`<rect x="${(x + 1).toFixed(1)}" y="${y + 1}" width="${(cw - 4).toFixed(1)}" height="${rowH - 4}" rx="2" fill="${RATE_FILL[rt]}" fill-opacity="${rt === 'ok' ? 0.3 : 0.4}"/><text x="${(x + cw / 2 - 1).toFixed(1)}" y="${y + 14.5}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--rd-ink)">${RATE_GLYPH[rt]}</text>`);
         });
+        if (sel) p.push(`<rect x="1" y="${y - 1}" width="${W - 2}" height="${rowH}" rx="3" fill="none" stroke="var(--rd-accent)" stroke-width="1.6"/>`);
       });
-      draw(W, H, p.join(''), `Every class in every cryogen at its boiling point: ✓ suitable, ! check, ✕ not suitable. Toughness in the cold, with oxygen compatibility in LOX and hydrogen in LH2. Outlined: ${s.short}.`);
+      draw(W, H, p.join(''), `Every class in every cryogen at its boiling point: ✓ suitable, ! check, ✕ not suitable. The rating is the toughness in the cold, with oxygen compatibility in LOX and hydrogen in LH₂. Outlined: ${s.short}${f ? `. Tinted: ${sym(f)}` : ''}.`);
       copyText = `${m.name} at ${T} K: ${toughWord}; LOX ${RATE_WORD[s.lox]}; oxygen at pressure ${RATE_WORD[s.gox]}; hydrogen ${RATE_WORD[s.h2]}`;
     }
 

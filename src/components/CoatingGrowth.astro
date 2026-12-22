@@ -1,47 +1,101 @@
 ---
-// Where the thickness of a coating goes: plating builds up on the surface, anodising grows partly into the metal; and
-// on a 60° thread flank, a coating of thickness t moves the pitch diameter by 4t.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', accent = 'var(--rd-accent)', blue = 'var(--rd-blue)';
-const panels = [
-  { x: 14, name: 'Plating', sub: 'all outward', out: 1 },
-  { x: 92, name: 'Anodise II', sub: '⅓ outward', out: 1 / 3 },
-  { x: 170, name: 'Anodise III', sub: '½ outward', out: 0.5 },
+// Where the thickness of a coating goes. Left: plating builds up on the surface, and anodise grows partly into the metal.
+// Right: a 60° external thread. A coat of thickness t, normal to the flank, moves the flank by t/sin 30° = 2t along the
+// radius (and by t/cos 30° = 1.15t along the axis), so the pitch diameter grows by 4t. Schematic, drawn to one rule: the
+// coat is t thick everywhere.
+import DrawDefs from './DrawDefs.astro';
+import { path, span, type Pt } from '../lib/draw';
+
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', steel = 'var(--rd-steel)', accent = 'var(--rd-accent)', blue = 'var(--rd-blue)', warn = 'var(--rd-warn)', panel = 'var(--rd-panel)';
+// left: the surface before coating at y0, coats of thickness tc
+const y0 = 166, tc = 84, w = 118, low = 306;
+const zones = [
+  { x: 14, name: ['Plating'], out: 1, part: 't', col: blue },
+  { x: 146, name: ['Anodise,', 'Type II'], out: 1 / 3, part: '⅓ t', col: warn },
+  { x: 278, name: ['Anodise,', 'Type III'], out: 0.5, part: '½ t', col: warn },
 ];
-const base = 110, t = 30, w = 64;
-// thread flank, 60° profile: a coating normal to the flank moves the flank by t/sin30° = 2t along the axis
-const fx = 252, fy = 150;
+const base = `M4,${low} V${y0} ${zones.map((z) => (z.out < 1 ? `H${z.x} V${y0 + tc * (1 - z.out)} H${z.x + w} V${y0}` : '')).join(' ')} H406 V${low} Z`;
+
+// right: the thread. x from the centre of a tooth, h above the root; the root arc is tangent to the flanks.
+const PT = 180, t = 21, depth = 0.6134 * PT, xc = PT / 16, R = 0.18 * PT, n: Pt = [Math.cos(Math.PI / 6), 0.5];
+const c1 = xc * n[0] + depth * n[1], hR = 2 * (R + c1 - (PT / 2) * n[0]); // the flank line p·n = c1, and the centre of the root arc
+const bottom = hR - R, teeth = [532, 532 + PT], yr = 282;
+/** The half profile of a tooth, offset by o normal to the surface. */
+const half = (o: number): Pt[] => [
+  [0, depth + o], ...span(Math.PI / 2, Math.PI / 6, 10).map((a): Pt => [xc + o * Math.cos(a), depth + o * Math.sin(a)]),
+  ...span(Math.PI / 6, Math.PI / 2, 14).map((a): Pt => [PT / 2 - (R - o) * Math.cos(a), hR - (R - o) * Math.sin(a)]),
+];
+const at = (tooth: number, [x, h]: Pt): Pt => [tooth + x, yr - (h - bottom)];
+const profile = (o: number) => teeth.flatMap((c) => [...half(o).slice(1).reverse().map(([x, h]) => at(c, [-x, h])), ...half(o).map((p) => at(c, p))]);
+const metal = profile(0), coat = profile(t), xa = teeth[0] - PT / 2, xb = teeth[1] + PT / 2, floor = 318;
+// the pitch line: where the tooth and the groove are equally wide
+const hp = (o: number) => 2 * (c1 + o - (PT / 4) * n[0]);
+const A = at(teeth[0], [PT / 4, hp(0)]), Bp = at(teeth[0], [PT / 4, hp(t)]), C: Pt = [A[0] + t * n[0], A[1] - t * n[1]];
 ---
 
 <figure class="viz coatinggrowth">
   <p class="viz-title">Where the coating thickness goes</p>
-  <svg viewBox="0 0 360 230" role="img" aria-labelledby="coatinggrowth-desc" style="max-width: 600px; margin: 0 auto;">
+  <svg viewBox="0 0 860 352" role="img" aria-labelledby="coatinggrowth-desc">
     <desc id="coatinggrowth-desc">
-      Three sections through a surface with the original surface marked by a dashed line. A plating sits entirely above
-      the original surface. A Type II sulphuric anodise grows about one third above it and two thirds into the metal. A
-      Type III hard anodise grows half above and half into it. Right: a 60 degree thread profile. A coating of
-      thickness t on each flank moves the flank by 2t along the axis, so the pitch diameter of an external thread
-      increases by 4t.
+      Left: three coats of the same thickness t on one surface. A dashed line marks the surface before coating. The
+      plating is fully above the line. The Type II anodise has one third of its thickness above the line and two thirds in
+      the metal. The Type III anodise is half above and half in the metal. Right: a 60 degree external thread with an even
+      coat. A thickness t normal to the flank moves the flank by 2t along the radius. The pitch line moves outward by 2t
+      on each side, so the pitch diameter increases by 4t.
     </desc>
-    {panels.map((p) => (
-      <g>
-        <rect x={p.x} y={base + t * (1 - p.out)} width={w} height={80 - t * (1 - p.out)} fill={steel} fill-opacity="0.4"></rect>
-        <rect x={p.x} y={base - t * p.out} width={w} height={t} fill={p.out === 1 ? blue : accent} fill-opacity="0.55"></rect>
-        <line x1={p.x - 4} x2={p.x + w + 4} y1={base} y2={base} stroke={ink} stroke-dasharray="4 3"></line>
-        <text x={p.x + w / 2} y="40" text-anchor="middle" font-size="10" fill={ink}>{p.name}</text>
-        <text x={p.x + w / 2} y="54" text-anchor="middle" font-size="10" fill={muted}>{p.sub}</text>
-      </g>
-    ))}
-    <text x="14" y="206" font-size="10" fill={muted}>dashed: the surface before coating</text>
-    <polygon points={`${fx},${fy} ${fx + 30},${fy - 52} ${fx + 50},${fy - 52} ${fx + 80},${fy}`} fill={steel} fill-opacity="0.4" stroke={ink}></polygon>
-    <polygon points={`${fx - 7},${fy} ${fx + 26},${fy - 57} ${fx + 54},${fy - 57} ${fx + 87},${fy} ${fx + 80},${fy} ${fx + 50},${fy - 52} ${fx + 30},${fy - 52} ${fx},${fy}`} fill={blue} fill-opacity="0.55"></polygon>
-    <line x1={fx + 15} x2={fx + 65} y1={fy - 26} y2={fy - 26} stroke={muted} stroke-dasharray="2 2"></line>
-    <text x={fx + 40} y="40" text-anchor="middle" font-size="10" fill={ink}>60° thread flank</text>
-    <text x={fx + 40} y="54" text-anchor="middle" font-size="10" fill={muted}>pitch dia. +4t</text>
-    <text x={fx + 40} y={fy + 18} text-anchor="middle" font-size="10" fill={ink}>t on each flank</text>
-    <text x={fx + 40} y={fy + 32} text-anchor="middle" font-size="10" fill={ink}>moves it 2t axially</text>
+    <DrawDefs id="cgr" />
+    <line x1="424" x2="424" y1="4" y2="348" stroke="var(--rd-line)"></line>
+
+    <!-- one surface, three coats -->
+    <path d={base} fill={steel} fill-opacity="0.5" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+    <path d={base} fill="url(#cgr-cut)"></path>
+    {zones.map((z) => {
+      const y1 = y0 - tc * z.out, y2 = y1 + tc, xd = z.x + w - 24, xo = z.x + 22;
+      return (
+        <g>
+          <rect x={z.x} y={y1} width={w} height={tc} fill={z.col} fill-opacity="0.62" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></rect>
+          {z.out < 1 && <rect x={z.x} y={y0} width={w} height={y2 - y0} fill="url(#cgr-cut)"></rect>}
+          <line x1={xd} x2={xd} y1={y1 + 1} y2={y2 - 1} stroke={ink} stroke-width="1.3" marker-start="url(#cgr-ink)" marker-end="url(#cgr-ink)"></line>
+          <text class="halo" x={xd + 7} y={y2 - 18} font-size="14" font-weight="600" fill={ink}>t</text>
+          {z.name.map((s, i) => <text x={z.x} y={26 + 17 * i} font-size="13" font-weight="600" fill={ink}>{s}</text>)}
+          <line x1={xo} x2={xo} y1={y0} y2={y1 + 1} stroke={ink} stroke-width="1.8" marker-end="url(#cgr-ink)"></line>
+          <text x={z.x} y={y1 - 9} font-size="13" fill={ink}>{z.part} outward</text>
+          {z.out < 1 && <text class="halo" x={z.x + 8} y={y0 + 22} font-size="12" fill={ink}>was metal</text>}
+        </g>
+      );
+    })}
+    <line x1="4" x2="406" y1={y0} y2={y0} stroke={ink} stroke-width="1.5" stroke-dasharray="6 4"></line>
+    <text x="4" y={low + 22} font-size="12.5" fill={muted}>dashed: the surface before coating</text>
+
+    <!-- the thread -->
+    <text x="442" y="26" font-size="13" font-weight="600" fill={ink}>External thread, 60°, even coat t</text>
+    <path d={path([...coat, ...metal.slice().reverse()])} fill={blue} fill-opacity="0.62" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+    <path d={path([...metal, [xb, floor], [xa, floor]])} fill={steel} fill-opacity="0.5" stroke={ink} stroke-opacity="0.45" stroke-width="0.8"></path>
+    <path d={path([...metal, [xb, floor], [xa, floor]])} fill="url(#cgr-cut)"></path>
+    <line x1={xa - 4} x2={xb + 22} y1="336" y2="336" stroke={muted} stroke-dasharray="14 3 2 3"></line>
+    <text x="856" y="340" font-size="12" text-anchor="end" fill={muted}>axis</text>
+
+    <!-- the pitch line before and after -->
+    <line x1={xa} x2={xb + 18} y1={A[1]} y2={A[1]} stroke={ink} stroke-width="1.2" stroke-dasharray="6 4"></line>
+    <line x1={xa} x2={xb + 18} y1={Bp[1]} y2={Bp[1]} stroke={accent} stroke-width="1.4" stroke-dasharray="6 4"></line>
+    <line x1={xb + 12} x2={xb + 12} y1={A[1]} y2={Bp[1] + 1} stroke={accent} stroke-width="2" marker-end="url(#cgr-accent)"></line>
+    <text x="856" y={Bp[1] - 24} font-size="12.5" text-anchor="end" fill={ink}>pitch line</text>
+    <text x="856" y={Bp[1] - 8} font-size="12.5" text-anchor="end" fill={accent}>after</text>
+    <text x="856" y={A[1] + 17} font-size="12.5" text-anchor="end" fill={ink}>before</text>
+
+    <!-- the triangle at one flank -->
+    <path d={path([A, Bp, C])} fill={panel} fill-opacity="0.55" stroke={ink} stroke-width="0.9"></path>
+    <line x1={A[0]} y1={A[1]} x2={Bp[0]} y2={Bp[1] + 1} stroke={accent} stroke-width="2.8" marker-end="url(#cgr-accent)"></line>
+    <line x1={A[0]} y1={A[1]} x2={C[0]} y2={C[1]} stroke={ink} stroke-width="1.8" marker-end="url(#cgr-ink)"></line>
+    <text class="halo" x={C[0] + 7} y={C[1] + 1} font-size="14" font-weight="600" fill={ink}>t</text>
+    <text class="halo" x={A[0] - 8} y={(A[1] + Bp[1]) / 2 + 5} font-size="14" font-weight="600" text-anchor="end" fill={accent}>2t</text>
+    <text x="622" y="72" font-size="13" font-weight="600" text-anchor="middle" fill={accent}>flank moves 2t along the radius,</text>
+    <text x="622" y="90" font-size="13" font-weight="600" text-anchor="middle" fill={accent}>so the pitch diameter grows by 4t</text>
+    <line x1="622" y1="97" x2={Bp[0] + 3} y2={Bp[1] + 9} stroke={accent}></line>
   </svg>
   <figcaption>
     A diameter changes by twice the build-up, and a thread pitch diameter by four times it. Anodise grows partly into
-    the metal, so only its build-up changes the size. Conversion coatings and passivation are too thin to matter.
+    the metal, so only its build-up changes the size. Conversion coatings and passivation are too thin to matter. The
+    coats are drawn much too thick.
   </figcaption>
 </figure>

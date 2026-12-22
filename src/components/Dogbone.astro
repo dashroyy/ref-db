@@ -1,66 +1,151 @@
 ---
-// The tensile test of a propellant. Left: a dogbone specimen, held by its tabs; the strain comes from the crosshead
-// travel over an effective gauge length that includes part of the transitions. Right: the stress–strain curve of a
-// filled propellant, which bends over as the binder pulls away from the filler (dewetting), reaches its maximum stress
-// σm at εm, and breaks at εb. Schematic.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', hot = 'var(--rd-accent)', blue = 'var(--rd-blue)';
-const yc = 96;
-const outline = `M14,72 L54,72 C66,72 66,88 76,88 L144,88 C154,88 154,72 166,72 L206,72 L206,120 L166,120 C154,120 154,104 144,104 L76,104 C66,104 66,120 54,120 L14,120 Z`;
-const O = { x: 254, y: 178 }; // origin of the stress–strain axes
-const curve = `M${O.x},${O.y} C272,126 289,92 314,77 S338,65 344,66 S368,73 382,86`;
+// The tensile test of a filled propellant. Left: a dogbone specimen in the jaws of the machine (outline to the
+// proportions of the JANNAF Class C specimen: tab to gauge width 2.7 to 1). Right: three views of the filler in the
+// binder at three strains, above the stress–strain curve and the volume change at the same strains. The curves are
+// sketches: the axes have no numbers.
+import DrawDefs from './DrawDefs.astro';
+import { bezier, path as line, span, type Pt } from '../lib/draw';
+
+// the specimen, vertical
+const XC = 160, top = 58, L = 278, k = L / 127; // px per mm: the specimen is 127 mm long
+const wT = 12.7 * k, wG = 4.75 * k, yM = top + L / 2, hG = 24 * k, hT = 41 * k; // half widths and half heights
+const side = (s: 1 | -1): Pt[] => [
+  [XC + s * wT, top], [XC + s * wT, yM - hT],
+  ...bezier([[XC + s * wT, yM - hT], [XC + s * wT, yM - hT + 14], [XC + s * wG, yM - hG - 22], [XC + s * wG, yM - hG]], 14).slice(1),
+  ...bezier([[XC + s * wG, yM + hG], [XC + s * wG, yM + hG + 22], [XC + s * wT, yM + hT - 14], [XC + s * wT, yM + hT]], 14),
+  [XC + s * wT, top + L],
+];
+const bone = line([...side(1), ...side(-1).reverse()]);
+const gl = (68.5 * k) / 2; // half of the effective gauge length
+const jaw = (s: 1 | -1, y: number, h: number) => {
+  const x = XC + s * wT, n = 9;
+  return line([[x + s * 26, y], ...span(0, n, n).flatMap((i): Pt[] => (i < n ? [[x + s * 2.6, y + (i * h) / n], [x, y + ((i + 0.5) * h) / n]] : [[x + s * 2.6, y + h]])), [x + s * 26, y + h]]);
+};
+
+// the curves: strain u from 0 to 1 at the break, stress 0 to 1 at the maximum
+const X0 = 300, Xb = 800, S0 = 280, S1 = 168, V0 = 354, V1 = 302;
+const Xm = 652, Xd = 470; // the maximum stress, and the start of the dewetting
+const cur: Pt[] = [
+  ...bezier([[X0, S0], [X0 + 50, S0 - 29], [Xd - 60, 217], [Xd, 195]], 40),
+  ...bezier([[Xd, 195], [Xd + 46, 178], [Xm - 80, S1], [Xm, S1]], 40).slice(1),
+  ...bezier([[Xm, S1], [Xm + 50, S1], [Xb - 50, S1 + 9], [Xb, S1 + 23]], 30).slice(1),
+];
+const at = (x: number) => { const i = cur.findIndex((p) => p[0] >= x); return cur[i][1]; };
+const vol = (x: number) => (x < Xd ? 0 : ((x - Xd) ** 2 / (x - Xd + 90)) / ((Xb - Xd) ** 2 / (Xb - Xd + 90)));
+const volume = line(span(X0, Xb, 100).map((x): Pt => [x, V0 - vol(x) * (V0 - V1)]), false);
+
+// the three views: the same particles at three strains. The pull is vertical.
+const R = 53, YV = 84;
+const P = [[43, 28, 15], [-10, -26, 13], [35, -21, 12], [-3, 9, 11], [-27, 28, 11], [6, -52, 10], [-62, -1, 9], [1, 47, 9], [26, 5, 8], [-39, -34, 8], [36, -45, 7], [-57, -52, 7], [57, -34, 6], [-49, 53, 6], [-37, -15, 5], [21, 50, 5], [-55, 19, 5], [8, -76, 9], [-22, 66, 8], [30, 70, 9]];
+const views = [
+  { x: 364, e: 0.02, gap: 0, name: 'bonded' },
+  { x: 548, e: 0.13, gap: 0.32, name: 'the binder pulls off' },
+  { x: 742, e: 0.3, gap: 1.05, name: 'the voids join' },
+].map((v) => ({
+  ...v,
+  dots: P.map(([x, y, r]) => ({ x: v.x + x * (1 - 0.3 * v.e), y: YV + y * (1 + v.e), r })),
+}));
+/** The void at one end of a particle (s = -1 top, 1 bottom): between the particle and the binder that left it. */
+const gapPath = (d: { x: number; y: number; r: number }, s: 1 | -1, g: number) => {
+  const a = 0.86 * d.r, b = 0.51 * d.r, h = b + 1.33 * (d.r * (1 + g) - b); // the binder holds up to the angle of (a, b)
+  const p = (x: number, y: number) => `${(d.x + x).toFixed(1)},${(d.y + s * y).toFixed(1)}`;
+  return `M${p(-a, b)} C${p(-0.75 * d.r, h)} ${p(0.75 * d.r, h)} ${p(a, b)} Z`;
+};
+const voids = (v: (typeof views)[number]) => (v.gap ? v.dots.flatMap((d) => ([1, -1] as const).map((s) => gapPath(d, s, v.gap * (d.r > 7 ? 1 : 0.7)))).join(' ') : '');
+// where the voids of two neighbours have joined: from the lower end of one particle to the upper end of the next
+const D = views[2].dots;
+const links = [[2, 8], [1, 3], [3, 7]].map(([a, b]) => `M${D[a].x.toFixed(1)},${(D[a].y + D[a].r).toFixed(1)} L${D[b].x.toFixed(1)},${(D[b].y - D[b].r).toFixed(1)}`).join(' ');
 ---
 
 <figure class="viz dgb">
-  <p class="viz-title">The tensile test</p>
-  <svg viewBox="0 0 440 214" role="img" aria-labelledby="dgb-desc" style="max-width: 640px; margin: 0 auto;">
+  <p class="viz-title">The tensile test, and what bends the curve</p>
+  <svg viewBox="0 0 860 402" role="img" aria-labelledby="dgb-desc">
     <desc id="dgb-desc">
-      Left: a dogbone specimen, wide tabs at each end held in grips and a narrow gauge section in the middle, pulled
-      apart by the test machine. A dimension below it marks the effective gauge length, which is longer than the
-      parallel part of the gauge section because the transitions also stretch. Right: a stress–strain curve that rises
-      steeply, bends over, reaches its highest stress, falls a little and ends where the specimen breaks. The highest
-      stress is sigma m at the strain epsilon m; the break is at epsilon b. The bend is labelled dewetting: the binder
-      pulls away from the filler particles.
+      Left: a dogbone specimen, with wide tabs in the jaws of the machine and a narrow gauge section. The top jaws move
+      up. A dimension marks the effective gauge length, which is longer than the parallel part. Right: three magnified
+      views of hard particles in the binder, above two curves with the same strain axis. At a small strain, the binder is
+      bonded to the particles, the stress rises steeply and the volume is constant. Then the binder pulls off the two
+      ends of the particles that point along the load. Voids open, the volume rises and the stress curve bends. At a
+      large strain the voids join. The stress goes past its maximum, sigma m at the strain epsilon m, and the specimen
+      breaks at epsilon b.
     </desc>
+    <DrawDefs id="dgb" />
     <defs>
-      <marker id="dgb-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill={ink}></path></marker>
-      <marker id="dgb-b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill={muted}></path></marker>
+      {views.map((v, i) => <clipPath id={`dgb-c${i}`}><circle cx={v.x} cy={YV} r={R}></circle></clipPath>)}
     </defs>
-    <!-- the specimen -->
-    <rect x="14" y="68" width="30" height="56" fill="var(--rd-steel)" fill-opacity="0.55" stroke={muted}></rect>
-    <rect x="176" y="68" width="30" height="56" fill="var(--rd-steel)" fill-opacity="0.55" stroke={muted}></rect>
-    <path d={outline} fill="var(--rd-propellant)" fill-opacity="0.45" stroke={ink} stroke-width="1.8"></path>
-    <line x1="14" y1={yc} x2="3" y2={yc} stroke={ink} stroke-width="2" marker-end="url(#dgb-a)"></line>
-    <line x1="206" y1={yc} x2="217" y2={yc} stroke={ink} stroke-width="2" marker-end="url(#dgb-a)"></line>
-    <text x="29" y="60" text-anchor="middle" font-size="10" fill={muted}>grip</text>
-    <text x="191" y="60" text-anchor="middle" font-size="10" fill={muted}>grip</text>
-    <text x="110" y="80" text-anchor="middle" font-size="10" fill={ink}>gauge section</text>
-    <line x1="66" y1="124" x2="66" y2="146" stroke={muted}></line>
-    <line x1="154" y1="124" x2="154" y2="146" stroke={muted}></line>
-    <line x1="66" y1="141" x2="154" y2="141" stroke={muted} marker-start="url(#dgb-b)" marker-end="url(#dgb-b)"></line>
-    <text x="110" y="160" text-anchor="middle" font-size="11" fill={ink}>effective gauge length</text>
-    <text x="110" y="175" text-anchor="middle" font-size="10" fill={muted}>the strain is the crosshead</text>
-    <text x="110" y="189" text-anchor="middle" font-size="10" fill={muted}>travel over this length</text>
-    <!-- the stress–strain curve -->
-    <line x1={O.x} y1={O.y} x2={O.x} y2="34" stroke={ink} stroke-width="1.4"></line>
-    <line x1={O.x} y1={O.y} x2="432" y2={O.y} stroke={ink} stroke-width="1.4"></line>
-    <text x={O.x} y="26" font-size="10" fill={ink}>stress</text>
-    <text x="432" y={O.y + 26} text-anchor="end" font-size="10" fill={ink}>strain</text>
-    <line x1={O.x} y1="65.5" x2="344" y2="65.5" stroke={muted} stroke-dasharray="3 3"></line>
-    <line x1="344" y1="65.5" x2="344" y2={O.y} stroke={muted} stroke-dasharray="3 3"></line>
-    <line x1="382" y1="86" x2="382" y2={O.y} stroke={muted} stroke-dasharray="3 3"></line>
-    <path d={curve} fill="none" stroke={hot} stroke-width="2.6"></path>
-    <circle cx="344" cy="65.5" r="3.5" fill={hot}></circle>
-    <path d="M378,82 L386,90 M378,90 L386,82" stroke={hot} stroke-width="1.8"></path>
-    <text x={O.x - 5} y="69" text-anchor="end" font-size="11" fill={ink}>σ<tspan font-size="8" dy="3">m</tspan></text>
-    <text x="344" y={O.y + 13} text-anchor="middle" font-size="11" fill={ink}>ε<tspan font-size="8" dy="3">m</tspan></text>
-    <text x="382" y={O.y + 13} text-anchor="middle" font-size="11" fill={ink}>ε<tspan font-size="8" dy="3">b</tspan></text>
-    <line x1="296" y1="120" x2="309" y2="84" stroke={blue}></line>
-    {['dewetting:', 'the binder', 'pulls off', 'the filler'].map((t, k) => <text x="279" y={131 + 13 * k} font-size="10" fill={blue}>{t}</text>)}
+
+    <!-- the specimen in the machine -->
+    <g stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round">
+      <path d={bone} fill="var(--rd-propellant)"></path>
+      <path d={bone} fill="url(#dgb-cut)" stroke="none"></path>
+      {([1, -1] as const).map((s) => [top + 4, top + L - 52].map((y) => <path d={jaw(s, y, 48)} fill="var(--rd-steel)"></path>))}
+    </g>
+    <line x1={XC} x2={XC} y1={top - 6} y2={top - 34} stroke="var(--rd-ink)" stroke-width="2.4" marker-end="url(#dgb-ink)"></line>
+    <text x={XC - 14} y={top - 22} text-anchor="end" font-size="13" fill="var(--rd-ink)">crosshead pulls</text>
+    <text x={XC} y={top + L + 22} text-anchor="middle" font-size="13" fill="var(--rd-ink)">fixed jaws</text>
+    <g stroke="var(--rd-muted)">
+      {[-1, 1].map((s) => <line x1="92" x2={XC - wG - 14} y1={yM + s * gl} y2={yM + s * gl} stroke-width="0.9"></line>)}
+      <line x1="98" x2="98" y1={yM - gl} y2={yM + gl} marker-start="url(#dgb-muted)" marker-end="url(#dgb-muted)"></line>
+    </g>
+    {['effective', 'gauge', 'length'].map((t, i) => <text x="88" y={yM - 12 + 17 * i} text-anchor="end" font-size="13" fill="var(--rd-ink)">{t}</text>)}
+    <!-- from the gauge section to the views -->
+    <circle cx={XC} cy={yM - 32} r="7" fill="none" stroke="var(--rd-ink)" stroke-width="1.4"></circle>
+    <path d={`M${XC + 2},${yM - 39} L${views[0].x - 26},${YV - 46} M${XC + 4},${yM - 26} L${views[0].x - 38},${YV + 38}`} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.9"></path>
+
+    <!-- the curves -->
+    {views.map((v) => (
+      <line x1={v.x} x2={v.x} y1={YV + R} y2={V0} stroke="var(--rd-line)" stroke-width="1.1"></line>
+    ))}
+    <line x1={X0} x2={X0} y1="152" y2={S0} stroke="var(--rd-muted)"></line>
+    <line x1={X0} x2="838" y1={S0} y2={S0} stroke="var(--rd-muted)"></line>
+    <line x1={X0} x2={X0} y1={V1 - 8} y2={V0} stroke="var(--rd-muted)"></line>
+    <line x1={X0} x2="838" y1={V0} y2={V0} stroke="var(--rd-muted)"></line>
+    <text x={X0 - 10} y={S0 - 48} text-anchor="end" font-size="13" fill="var(--rd-ink)">stress</text>
+    <text x={X0 - 10} y={V0 - 28} text-anchor="end" font-size="13" fill="var(--rd-blue)">volume</text>
+    <text x={X0 - 10} y={V0 - 12} text-anchor="end" font-size="13" fill="var(--rd-blue)">change</text>
+    <text x={X0 - 10} y={S1 + 4} text-anchor="end" font-size="14" fill="var(--rd-ink)">σ<tspan font-size="11.5" dy="3">m</tspan></text>
+    <g stroke="var(--rd-muted)" stroke-dasharray="3 4" fill="none">
+      <line x1={X0} x2={Xm} y1={S1} y2={S1}></line>
+      <line x1={Xm} x2={Xm} y1={S1} y2={V0}></line>
+      <line x1={Xb} x2={Xb} y1={at(Xb - 1)} y2={V0}></line>
+    </g>
+    <path d={line(cur, false)} fill="none" stroke="var(--rd-ink)" stroke-width="2.6"></path>
+    <path d={volume} fill="none" stroke="var(--rd-blue)" stroke-width="2.6"></path>
+    <circle cx={Xm} cy={S1} r="3.8" fill="var(--rd-ink)"></circle>
+    <path d={`M${Xb - 5},${cur[cur.length - 1][1] - 5} l10,10 m0,-10 l-10,10`} stroke="var(--rd-accent)" stroke-width="2.4" fill="none"></path>
+    <text x={Xb + 10} y={cur[cur.length - 1][1] + 5} font-size="13" fill="var(--rd-accent)">break</text>
+    <circle cx={Xd} cy={at(Xd)} r="4.4" fill="var(--rd-accent)" stroke="var(--rd-panel)"></circle>
+    <circle cx={Xd} cy={V0} r="4.4" fill="var(--rd-accent)" stroke="var(--rd-panel)"></circle>
+    <line x1={Xd} x2={Xd} y1={at(Xd)} y2={V0} stroke="var(--rd-accent)" stroke-dasharray="4 4"></line>
+    {['dewetting', 'starts'].map((t, i) => <text x={Xd - 10} y={250 + 17 * i} text-anchor="end" font-size="13.5" font-weight="600" fill="var(--rd-accent)">{t}</text>)}
+    <text x={Xm} y={V0 + 19} text-anchor="middle" font-size="14" fill="var(--rd-ink)">ε<tspan font-size="11.5" dy="3">m</tspan></text>
+    <text x={Xb} y={V0 + 19} text-anchor="middle" font-size="14" fill="var(--rd-ink)">ε<tspan font-size="11.5" dy="3">b</tspan></text>
+    <text x={X0} y={V0 + 38} font-size="13" fill="var(--rd-ink)">strain = crosshead travel ÷ effective gauge length</text>
+
+    <!-- the views -->
+    {views.map((v, i) => (
+      <g>
+        <circle cx={v.x} cy={YV} r={R} fill="var(--rd-panel)"></circle>
+        <g clip-path={`url(#dgb-c${i})`}>
+          <circle cx={v.x} cy={YV} r={R} fill="var(--rd-propellant)"></circle>
+          <g fill="none" stroke="var(--rd-accent)" stroke-linejoin="round">
+            <path d={voids(v)} stroke-width="3"></path>
+            {i === 2 && <path d={links} stroke-width="8"></path>}
+          </g>
+          <path d={voids(v)} fill="var(--rd-panel)"></path>
+          {i === 2 && <path d={links} fill="none" stroke="var(--rd-panel)" stroke-width="5"></path>}
+          {v.dots.map((d) => <circle cx={d.x.toFixed(1)} cy={d.y.toFixed(1)} r={d.r} fill="var(--rd-steel)" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.8"></circle>)}
+        </g>
+        <circle cx={v.x} cy={YV} r={R} fill="none" stroke="var(--rd-ink)" stroke-width="1.6"></circle>
+        <text x={v.x} y={YV - R - 12} text-anchor="middle" font-size="13.5" font-weight="600" fill="var(--rd-ink)">{v.name}</text>
+        <circle cx={v.x} cy={at(v.x)} r="3.4" fill="var(--rd-ink)"></circle>
+      </g>
+    ))}
   </svg>
   <figcaption>
-    Left: a dogbone specimen of the kind that the JANNAF test methods use. The machine pulls the tabs, and the strain is
-    the crosshead travel over an effective gauge length that includes part of the transitions. Right: the curve of a
-    filled propellant bends over as the binder pulls away from the filler (dewetting), reaches its maximum stress
-    σ<sub>m</sub> at the strain ε<sub>m</sub>, and breaks at ε<sub>b</sub>. Schematic.
+    A dogbone specimen of the kind that the JANNAF test methods use. The curve of a filled propellant bends because the
+    binder pulls away from the filler (dewetting). The voids add volume, so a test that also measures the volume shows
+    where this starts. The stress reaches its maximum σ<sub>m</sub> at ε<sub>m</sub>, and the specimen breaks at
+    ε<sub>b</sub>. The curves are sketches.
   </figcaption>
 </figure>

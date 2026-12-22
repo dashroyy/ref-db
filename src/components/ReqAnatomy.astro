@@ -1,40 +1,63 @@
 ---
-// The parts of a verifiable requirement, on one example from the leak-testing page.
-const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)', blue = 'var(--rd-blue)', ok = 'var(--rd-ok)', warn = 'var(--rd-warn)';
-const parts: [string, string, string][] = [
-  ['The nozzle joint', 'the subject: one item', blue],
-  ['shall', 'the binding verb, once', accent],
-  ['not leak more than', 'what it must do', ink],
-  ['1 × 10⁻⁵ std cm³/s He', 'value, unit, medium', ok],
-  ['at 700 kPa gauge, 20 °C', 'the conditions', warn],
+// The parts of a verifiable requirement, on one example from the leak-testing page: the sentence with its parts named,
+// and the row that it gets in the compliance matrix.
+const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', accent = 'var(--rd-accent)', blue = 'var(--rd-blue)', ok = 'var(--rd-ok)', warn = 'var(--rd-warn)', steel = 'var(--rd-steel)';
+const parts: [string, string, string, string][] = [
+  ['The nozzle joint', 'subject', 'one item', blue],
+  ['shall', 'verb', 'once', accent],
+  ['not leak more than', 'function', 'what it must do', steel],
+  ['1 × 10^−5^ std cm³/s He', 'value', 'with its unit and medium', ok],
+  ['at 700 kPa gauge, 20 °C', 'conditions', 'where the value applies', warn],
 ];
+// one mono character at 15 units is 9 wide; the raised exponent is smaller
+const PAD = 7, GAP = 7;
+let x0 = 10;
+const boxes = parts.map(([t, name, note, c]) => {
+  const bits = t.split('^'), w = bits.reduce((a, b, i) => a + b.length * (i % 2 ? 6.6 : 9), 0) + 2 * PAD, x = x0;
+  x0 += w + GAP;
+  return { bits, name, note, c, x, w, mid: x + w / 2 };
+});
+const cols: [string, string, number][] = [
+  ['requirement', 'the sentence above', 26],
+  ['verified by', 'test, to the leak-test procedure', 194],
+  ['parent', 'the motor leak requirement', 460],
+  ['drives', 'seal groove, finish', 682],
+];
+const T = 152, R = 850;
 ---
 
 <figure class="viz reqanatomy">
   <p class="viz-title">The parts of a requirement you can verify</p>
-  <svg viewBox="0 0 360 214" role="img" aria-labelledby="reqanatomy-desc" style="max-width: 600px; margin: 0 auto;">
+  <svg viewBox="0 0 860 208" role="img" aria-labelledby="reqanatomy-desc">
     <desc id="reqanatomy-desc">
-      A requirement split into its parts: the subject, the nozzle joint; the binding verb, shall, used once; what it
-      must do, not leak more than; the value with its unit and medium, 1 times 10 to the minus 5 standard cubic
-      centimetres per second of helium; and the conditions, at 700 kilopascals gauge and 20 degrees Celsius. Below it,
-      the verification method (test, with the procedure) and the trace to its parent requirement and to the drawing
-      features it drives.
+      One requirement as a sentence, with a name below each part. The subject is the nozzle joint. The verb is shall,
+      used once. The function is not leak more than. The value is 1 times 10 to the minus 5 standard cubic centimetres
+      per second of helium. The conditions are 700 kilopascals gauge and 20 degrees Celsius. An arrow goes from the
+      sentence to its row in the compliance matrix. The row gives the verification by test to the leak-test procedure,
+      the parent requirement, and the seal groove and surface finish that the requirement drives.
     </desc>
-    {parts.map(([t, label, c], k) => {
-      const y = 10 + k * 26;
-      return (
-        <g>
-          <rect x="8" y={y} width="180" height="22" rx="4" fill={c} fill-opacity="0.18" stroke={c}></rect>
-          <text x="16" y={y + 15} font-size="10" fill={ink}>{t}</text>
-          <text x="198" y={y + 15} font-size="9.5" fill={muted}>{label}</text>
-        </g>
-      );
-    })}
-    <line x1="8" x2="352" y1="146" y2="146" stroke="var(--rd-line)"></line>
-    <text x="8" y="164" font-size="10" fill={ink}>Verified by: test, to the leak-test procedure</text>
-    <text x="8" y="180" font-size="10" fill={ink}>Parent: the motor leak requirement</text>
-    <text x="8" y="196" font-size="10" fill={ink}>Drives: seal groove, surface finish</text>
-    <text x="352" y="210" text-anchor="end" font-size="9" fill={muted}>one row of the compliance matrix</text>
+    {boxes.map(({ bits, name, note, c, x, w, mid }) => (
+      <g>
+        <rect x={x} y="14" width={w} height="34" rx="3" fill={c} fill-opacity="0.18"></rect>
+        <rect x={x} y="45" width={w} height="3" fill={c}></rect>
+        <text x={x + PAD} y="36" font-size="15" font-weight="600" fill={ink}>{bits.map((b, i) => <tspan dy={i === 0 ? 0 : i % 2 ? -5 : 5} font-size={i % 2 ? 11 : 15}>{b}</tspan>)}</text>
+        <text x={mid} y="70" text-anchor="middle" font-size="13" font-weight="700" fill={ink}>{name}</text>
+        <text x={mid} y="87" text-anchor="middle" font-size="12" fill={muted}>{note}</text>
+      </g>
+    ))}
+    <path d={`M96 98V${T - 25}`} fill="none" stroke={muted} stroke-width="1.6"></path>
+    <path d={`M91 ${T - 31}L96 ${T - 24}L101 ${T - 31}`} fill="none" stroke={muted} stroke-width="1.6"></path>
+    <text x="112" y={T - 28} font-size="12.5" fill={ink}>its row in the compliance matrix</text>
+    <rect x="10" y={T - 18} width={R - 10} height="28" fill={steel} fill-opacity="0.16"></rect>
+    <rect x="10" y={T - 18} width={R - 10} height="68" fill="none" stroke="var(--rd-line)" stroke-width="1.4"></rect>
+    <line x1="10" x2={R} y1={T + 10} y2={T + 10} stroke="var(--rd-line)" stroke-width="1.4"></line>
+    {cols.map(([h, v, x], k) => (
+      <g>
+        {k > 0 && <line x1={x - 14} x2={x - 14} y1={T - 18} y2={T + 50} stroke="var(--rd-line)" stroke-width="1.4"></line>}
+        <text x={x} y={T + 1} font-size="12.5" font-weight="700" fill={ink}>{h}</text>
+        <text x={x} y={T + 35} font-size="12.5" fill={ink}>{v}</text>
+      </g>
+    ))}
   </svg>
   <figcaption>
     A requirement you can verify has one subject, one "shall", a value with its unit, and the conditions it applies at.

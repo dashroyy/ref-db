@@ -85,7 +85,7 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
       </dl>
       <figure class="gs-fig">
         <svg viewBox="0 0 480 250" data-chart role="img" aria-label="Bore strain versus web fraction"></svg>
-        <figcaption>Bore strain vs web fraction for this propellant, case and temperature. The dot is your design.</figcaption>
+        <figcaption>Bore strain against web fraction for this propellant, case and temperature. In the shaded area, the strain is above the capability.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -101,14 +101,6 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
 </div>
 
 <style is:global>
-  .gscalc .pv-sub {
-    font-family: var(--sl-font-mono);
-    font-size: var(--sl-text-xs);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--rd-muted);
-    margin: 1rem 0 0.4rem !important;
-  }
   .gs-fig { margin: 1rem 0 0 !important; }
   .gs-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .gs-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
@@ -258,10 +250,13 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
       chart(s.webFraction, capS, capF, sf);
     }
 
+    const width = (svg: SVGSVGElement) => Math.round(Math.min(900, Math.max(300, svg.clientWidth || 480))); // 1 unit = 1 px
     function chart(wf0: number, capS: number, capF: number, sf: number | null) {
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
       svg.replaceChildren();
-      const W = 480, H = 250, L = 46, R = 12, T = 12, B = 36;
+      const W = width(svg), H = 290, L = 44, R = 14, T = 30, B = 42;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const label = (x: number, y: number, t: string, col: string, anchor = 'start') => svg.append(el('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor, 'font-size': 11.5, fill: col, stroke: 'var(--rd-panel)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, t));
       const od = num('od');
       const wfs = Array.from({ length: 61 }, (_, i) => 0.2 + (i / 60) * 0.65);
       const at = (wf: number) => grainStructure(inputs(od * (1 - wf)));
@@ -270,26 +265,43 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
       const yMax = Math.min(1.5, Math.max(...co, allow) * 1.1);
       const X = (w: number) => L + ((w - 0.2) / 0.65) * (W - L - R);
       const Y = (e: number) => H - B - (Math.min(e, yMax) / yMax) * (H - T - B);
+      if (allow < yMax) svg.append(el('rect', { x: L, y: T, width: W - L - R, height: Y(allow) - T, fill: 'var(--rd-accent)', 'fill-opacity': 0.08 }));
       const step = yMax > 0.6 ? 0.2 : yMax > 0.3 ? 0.1 : 0.05;
       for (let e = 0, _k = 0; (e <= yMax + 1e-9) && _k < 2000; e += step, _k++) {
         svg.append(el('line', { x1: L, x2: W - R, y1: Y(e), y2: Y(e), stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: L - 6, y: Y(e) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-muted)' }, `${Math.round(e * 100)}%`));
+        svg.append(el('text', { x: L - 6, y: Y(e) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: 'var(--rd-muted)' }, `${Math.round(e * 100)}`));
       }
-      for (const w of [0.2, 0.4, 0.6, 0.8]) {
+      for (const w of [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]) {
         svg.append(el('line', { x1: X(w), x2: X(w), y1: T, y2: H - B, stroke: 'var(--rd-line)' }));
-        svg.append(el('text', { x: X(w), y: H - B + 14, 'text-anchor': w === 0.2 ? 'start' : 'middle', 'font-size': 10, fill: 'var(--rd-muted)' }, w.toFixed(1)));
+        svg.append(el('text', { x: X(w), y: H - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-muted)' }, w.toFixed(1)));
       }
-      svg.append(el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--rd-ink)' }, 'web fraction  (b − a) / b'));
-      const line = (ys: number[]) => wfs.map((w, i) => `${i ? 'L' : 'M'}${X(w).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join('');
+      svg.append(el('text', { x: 4, y: 14, 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'hoop strain at the bore, %'));
+      svg.append(el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'web fraction (b − a) / b'));
+      // the part of a curve inside the plot: it is cut at the top line, not flattened on it
+      const line = (ys: number[]) => {
+        const p: string[] = [];
+        for (let i = 0; i < wfs.length; i++) {
+          if (ys[i] <= yMax) { p.push(`${p.length ? 'L' : 'M'}${X(wfs[i]).toFixed(1)},${Y(ys[i]).toFixed(1)}`); continue; }
+          if (i) { const u = (yMax - ys[i - 1]) / (ys[i] - ys[i - 1]); p.push(`L${X(wfs[i - 1] + u * (wfs[i] - wfs[i - 1])).toFixed(1)},${T}`); }
+          break;
+        }
+        return p.join('');
+      };
       svg.append(el('line', { x1: L, x2: W - R, y1: Y(allow), y2: Y(allow), stroke: 'var(--rd-accent)', 'stroke-dasharray': '6 4' }));
-      svg.append(el('text', { x: L + 6, y: Y(allow) - 5, 'font-size': 10, fill: 'var(--rd-accent)' }, sf === null ? 'capability (no SF applied)' : 'capability ÷ SF'));
       svg.append(el('path', { d: line(th), fill: 'none', stroke: 'var(--rd-blue)', 'stroke-width': 2.5 }));
       svg.append(el('path', { d: line(co), fill: 'none', stroke: 'var(--rd-hot)', 'stroke-width': 2.5 }));
-      svg.append(el('text', { x: W - R - 4, y: Y(co[co.length - 1]) + 14, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-hot)' }, 'cold ignition'));
-      svg.append(el('text', { x: W - R - 4, y: Y(th[th.length - 1]) + 14, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--rd-blue)' }, 'cool-down'));
+      label(L + 6, Y(allow) - 7, sf === null ? 'capability (no SF applied)' : 'capability ÷ SF', 'var(--rd-accent)');
+      // names where the two curves are well apart: one above and left of its curve, the other below and right
+      const iw = wfs.findIndex((w) => w >= 0.72), c1 = Math.min(co[iw], 0.86 * yMax), i1 = co[iw] <= c1 ? iw : co.findIndex((v) => v >= c1);
+      const y1 = Y(co[i1]) - 4, y1c = Math.abs(y1 - 4 - Y(allow)) < 13 ? Y(allow) - 20 : y1;
+      label(X(wfs[i1]) - 9, y1c, 'cold ignition', 'var(--rd-hot)', 'end');
+      const it = wfs.findIndex((w) => w >= 0.68);
+      if (th[it] < yMax && th[it] > 0) label(Math.min(X(wfs[it]) + 8, W - R - 70), Y(th[it]) + 17, 'cool-down', 'var(--rd-blue)');
       const me = at(wf0);
-      if (wf0 >= 0.2 && wf0 <= 0.85)
+      if (wf0 >= 0.2 && wf0 <= 0.85 && me.combined <= yMax) {
         svg.append(el('circle', { cx: X(wf0), cy: Y(me.combined), r: 5.5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2.5 }));
+        label(X(wf0) - 11, Y(me.combined) - 8, 'your design', 'var(--rd-ink)', 'end');
+      }
     }
 
     field('prop').addEventListener('change', () => { applyProp(); run(); });
@@ -306,6 +318,10 @@ const steel = CASES.find((c) => c.key === D.caseSteel)!;
     });
     showCaseFields();
     applyCap();
+    if ('ResizeObserver' in window) {
+      let w = 0;
+      new ResizeObserver(([en]) => { const nw = Math.round(en.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(root.querySelector('.gs-fig')!);
+    }
     run();
   });
 </script>

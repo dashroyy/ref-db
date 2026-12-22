@@ -1,51 +1,64 @@
 ---
 // ISO 14253-1 decision zones: the tolerance, the uncertainty U at each limit, and three measured values with ±U.
+import DrawDefs from './DrawDefs.astro';
 const ink = 'var(--rd-ink)', muted = 'var(--rd-muted)', ok = 'var(--rd-ok)', warn = 'var(--rd-warn)', bad = 'var(--rd-accent)';
-const L = 96, Uw = 30, R = 264; // LSL, the width of U, USL (x)
+const L = 280, U = 60, R = 580; // LSL, the expanded uncertainty, USL (x)
 const zones = [
-  { a: 14, b: L - Uw, c: bad }, { a: L - Uw, b: L + Uw, c: warn }, { a: L + Uw, b: R - Uw, c: ok },
-  { a: R - Uw, b: R + Uw, c: warn }, { a: R + Uw, b: 346, c: bad },
+  { a: 20, b: L - U, c: bad, t: 'does not conform' }, { a: L - U, b: L + U, c: warn, t: 'not proven' },
+  { a: L + U, b: R - U, c: ok, t: 'conforms' },
+  { a: R - U, b: R + U, c: warn, t: 'not proven' }, { a: R + U, b: 840, c: bad, t: 'does not conform' },
 ];
 const pts = [
-  { x: 180, y: 128, t: 'A: accept', c: ok },
-  { x: 250, y: 158, t: 'B: not proven', c: warn },
-  { x: 318, y: 188, t: 'C: reject', c: bad },
+  { x: 430, y: 184, t: 'A', v: 'accept', c: ok },
+  { x: 604, y: 220, t: 'B', v: 'not proven', c: warn },
+  { x: 726, y: 256, t: 'C', v: 'reject', c: bad },
 ];
 ---
 
 <figure class="viz gband">
   <p class="viz-title">Decision zones with measurement uncertainty</p>
-  <svg viewBox="0 0 360 250" role="img" aria-labelledby="gband-desc" style="max-width: 520px; margin: 0 auto;">
+  <svg viewBox="0 0 860 280" role="img" aria-labelledby="gband-desc">
     <desc id="gband-desc">
       A horizontal size scale with the lower and upper specification limits. A band of width U on each side of each limit
-      is the uncertainty range. Between the two bands is the conformance zone. Outside them is the non-conformance zone.
-      Three measured values with error bars of plus and minus U: value A is in the conformance zone and is accepted, value
-      B is in the uncertainty range of the upper limit and is not proven either way, value C is outside and is rejected.
+      is the uncertainty range, where nothing is proven. Between the two bands is the conformance zone. Outside them is
+      the non-conformance zone. Three measured values have error bars of plus and minus U. Value A is in the conformance
+      zone and is accepted. Value B is in the uncertainty range of the upper limit and is not proven either way. Value C
+      is outside and is rejected.
     </desc>
-    {zones.map((z) => <rect x={z.a} y="58" width={z.b - z.a} height="30" fill={z.c} fill-opacity="0.28" stroke={z.c}></rect>)}
-    <line x1={L} x2={L} y1="40" y2="92" stroke={ink} stroke-width="2"></line>
-    <line x1={L} x2={L} y1="92" y2="210" stroke={muted} stroke-width="1" stroke-dasharray="3 4"></line>
-    <line x1={R} x2={R} y1="40" y2="92" stroke={ink} stroke-width="2"></line>
-    <line x1={R} x2={R} y1="92" y2="210" stroke={muted} stroke-width="1" stroke-dasharray="3 4"></line>
-    <text x={L} y="32" text-anchor="middle" font-size="13" fill={ink}>LSL</text>
-    <text x={R} y="32" text-anchor="middle" font-size="13" fill={ink}>USL</text>
-    <text x="180" y="78" text-anchor="middle" font-size="13" fill={ink}>conformance</text>
-    <text x={R} y="106" text-anchor="middle" font-size="13" fill={muted}>±U</text>
-    <text x={L} y="106" text-anchor="middle" font-size="13" fill={muted}>±U</text>
-    {pts.map((p) => (
+    <DrawDefs id="gband" />
+    {zones.map((z) => (
       <g>
-        <line x1={p.x - Uw} x2={p.x + Uw} y1={p.y} y2={p.y} stroke={p.c} stroke-width="2"></line>
-        <line x1={p.x - Uw} x2={p.x - Uw} y1={p.y - 6} y2={p.y + 6} stroke={p.c} stroke-width="2"></line>
-        <line x1={p.x + Uw} x2={p.x + Uw} y1={p.y - 6} y2={p.y + 6} stroke={p.c} stroke-width="2"></line>
-        <circle cx={p.x} cy={p.y} r="4.5" fill={p.c}></circle>
-        <text x={p.x - Uw - 6} y={p.y + 5} text-anchor="end" font-size="13" fill={ink} stroke="var(--rd-panel)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">{p.t}</text>
+        <rect x={z.a} y="38" width={z.b - z.a} height="42" fill={z.c} fill-opacity="0.28" stroke={z.c}></rect>
+        <text x={(z.a + z.b) / 2} y="27" text-anchor="middle" font-size="14" font-weight="600" fill={z.c}>{z.t}</text>
       </g>
     ))}
-    <text x="14" y="236" font-size="13" fill={muted}>measured value ± U (expanded uncertainty)</text>
+    {[{ x: L, t: 'LSL' }, { x: R, t: 'USL' }].map((q) => (
+      <g>
+        <line x1={q.x} x2={q.x} y1="33" y2="116" stroke={ink} stroke-width="2.2"></line>
+        <text x={q.x} y="133" text-anchor="middle" font-size="14" font-weight="600" fill={ink}>{q.t}</text>
+        <line x1={q.x} x2={q.x} y1="141" y2="274" stroke={muted} stroke-width="1" stroke-dasharray="4 4"></line>
+        {[-1, 1].map((s) => (
+          <g>
+            <line x1={q.x + s * U} x2={q.x + s * U} y1="84" y2="112" stroke={muted}></line>
+            <line x1={q.x + s * 2} x2={q.x + s * (U - 1)} y1="106" y2="106" stroke={muted} marker-start="url(#gband-muted)" marker-end="url(#gband-muted)"></line>
+            <text x={q.x + (s * U) / 2} y="100" text-anchor="middle" font-size="13" fill={ink}>U</text>
+          </g>
+        ))}
+      </g>
+    ))}
+    {pts.map((p) => (
+      <g>
+        <text x="20" y={p.y + 5} font-size="14" fill={ink}><tspan font-weight="700" fill={p.c}>{p.t}</tspan><tspan x="42">{p.v}</tspan></text>
+        <line x1={p.x - U} x2={p.x + U} y1={p.y} y2={p.y} stroke={p.c} stroke-width="2.4"></line>
+        {[-1, 1].map((s) => <line x1={p.x + s * U} x2={p.x + s * U} y1={p.y - 7} y2={p.y + 7} stroke={p.c} stroke-width="2.4"></line>)}
+        <circle cx={p.x} cy={p.y} r="5.5" fill={p.c}></circle>
+      </g>
+    ))}
+    <text x={pts[0].x} y={pts[0].y - 14} text-anchor="middle" font-size="13" fill={muted}>measured value ± U</text>
   </svg>
   <figcaption>
-    ISO 14253-1: a supplier proves conformance only with a value in the green zone, and a customer proves non-conformance
-    only with a value in a red zone. In the amber bands, neither is proven. The drawing, the contract or the inspection
-    plan must say who carries that risk.
+    ISO 14253-1, with the expanded uncertainty U: a supplier proves conformance only with a value in the green zone, and a
+    customer proves non-conformance only with a value in a red zone. In the amber bands, neither is proven. The drawing,
+    the contract or the inspection plan must say who carries that risk.
   </figcaption>
 </figure>

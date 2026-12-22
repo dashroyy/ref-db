@@ -1,6 +1,6 @@
 ---
 // The metal families: every metal of the material library (src/lib/materials.ts) in its family and class
-// (src/lib/metalfamilies.ts), on a chart of yield strength against maximum service temperature, with each class's
+// (src/lib/metalfamilies.ts), on a strip chart of yield strength with one row for each class, and with each class's
 // crystal structure, strengthening mechanism and what to watch for. A metal added to the library appears here.
 import { METAL_FAMILIES, members } from '../lib/metalfamilies';
 
@@ -20,8 +20,8 @@ const DATA = METAL_FAMILIES.map((f) => ({
     <div class="mf-out">
       <p class="mf-intro" data-intro></p>
       <div class="mf-chips" data-classes></div>
-      <figure class="hc-fig mf-fig"><svg data-chart role="img" aria-label="Yield strength against maximum service temperature for the metals of the family"></svg>
-        <figcaption>Each metal of the material library in this family: typical yield strength against its maximum service temperature. Select a point or a row.</figcaption></figure>
+      <figure class="hc-fig mf-fig"><svg data-chart role="img" aria-label="Typical yield strength of the metals of the family, one row for each class"></svg>
+        <figcaption>One dot for each metal of the material library in this family, at its typical yield strength. The selected metal also shows its maximum service temperature. A dot with no room for its name shows it when you select it. Select a dot or a row.</figcaption></figure>
       <div data-card></div>
       <div class="mf-classcards" data-cards></div>
       <div class="mf-scroll" data-table></div>
@@ -84,25 +84,74 @@ const DATA = METAL_FAMILIES.map((f) => ({
     const colour = (k: string) => PAL[fam.classes.findIndex((c) => c.key === k) % PAL.length];
     const datasheet = (k: string) => `../../materials/datasheet/?m=${encodeURIComponent(k)}#calculator`;
 
-    function chart(list: Mem[]) {
+    /** The part of a name before the brackets, or before a second name. */
+    const short = (n: string) => n.replace(/\s*\(.*$/, '').replace(/,.*$/, '').replace(/ \/ .*$/, '');
+    /** A text in lines of n characters or fewer. A long word breaks at its hyphen. */
+    const wrap = (t: string, n: number) => t.replace(/-/g, '-\u200b').split(/(?<=[ \u200b])/).reduce<string[]>((a, w) => {
+      const last = a[a.length - 1];
+      if (last !== undefined && (last + w).replace(/\u200b/g, '').trimEnd().length <= n) a[a.length - 1] = last + w; else a.push(w);
+      return a;
+    }, []).map((x) => x.replace(/\u200b/g, '').trim());
+
+    function chart() {
       const svg = root.querySelector<SVGSVGElement>('[data-chart]')!;
-      const W = Math.round(Math.min(680, Math.max(280, svg.clientWidth || 600))), H = 268, L = 48, R = 12, T = 24, B = 34;
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const pts = list.filter((m) => m.Fty && m.maxT);
-      const xmax = Math.max(200, ...pts.map((m) => m.maxT!)) * 1.08, ymax = Math.max(100, ...pts.map((m) => m.Fty!)) * 1.1;
-      const X = (v: number) => L + (v / xmax) * (W - L - R), Y = (v: number) => H - B - (v / ymax) * (H - T - B);
-      const p: string[] = [];
-      const ys = ymax > 1200 ? 400 : ymax > 600 ? 200 : 100, xs = xmax > 800 ? 200 : 100;
-      for (let v = 0, _k = 0; (v <= ymax) && _k < 2000; v += ys, _k++) p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      for (let v = 0, _k = 0; (v <= xmax) && _k < 2000; v += xs, _k++) p.push(`<text x="${X(v)}" y="${H - 16}" text-anchor="middle" font-size="10" fill="var(--rd-muted)">${v}</text>`);
-      p.push(`<text x="${W - R}" y="${H - 3}" text-anchor="end" font-size="10" fill="var(--rd-muted)">max service temperature, °C</text><text x="4" y="11" font-size="10" fill="var(--rd-muted)">yield, MPa</text>`);
-      for (const m of pts) {
-        const sel = m.key === picked;
-        p.push(`<g data-key="${esc(m.key)}"><title>${esc(m.name)}: ${m.Fty} MPa, ${m.maxT} °C</title><circle cx="${X(m.maxT!).toFixed(1)}" cy="${Y(m.Fty!).toFixed(1)}" r="${sel ? 7 : 5}" fill="${colour(m.cls)}" fill-opacity="${sel ? 1 : 0.8}" stroke="${sel ? 'var(--rd-ink)' : 'var(--rd-panel)'}" stroke-width="${sel ? 2 : 1}"/></g>`);
+      const W = Math.round(Math.min(940, Math.max(280, svg.clientWidth || 600))), L = W < 520 ? 104 : 178, R = 14, T = 6, CH = 6.65;
+      const all = fam.members.filter((m) => m.Fty);
+      const xmax = Math.max(100, ...all.map((m) => m.Fty!)) * 1.04, X = (v: number) => L + (v / xmax) * (W - L - R);
+      const step = [50, 100, 200, 400, 500].find((s) => xmax / s <= (W < 520 ? 5 : 9)) ?? 500;
+      const p: string[] = [], top: string[] = [];
+      let y = T;
+      const ticks = Array.from({ length: Math.floor(xmax / step) + 1 }, (_, k) => k * step);
+      type Box = [number, number, number, number];
+      const hit = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+      for (const c of fam.classes) {
+        const ms = all.filter((m) => m.cls === c.key).sort((a, b) => a.Fty! - b.Fty!);
+        if (!ms.length) continue;
+        const name = wrap(short(c.name), Math.floor((L - 14) / CH)), on = !cls || cls === c.key;
+        // dots that would touch go to a lane above or below
+        const dots = ms.map((m) => ({ m, x: X(m.Fty!), y: 0 }));
+        dots.forEach((d, i) => {
+          const clash = (yy: number) => dots.slice(0, i).filter((e) => Math.hypot(e.x - d.x, e.y - yy) < 10.5).length;
+          d.y = [0, -8, 8, -13, 13].sort((a, b) => clash(a) - clash(b))[0];
+        });
+        const H = Math.max(42, name.length * 13 + 8, 2 * Math.max(...dots.map((d) => Math.abs(d.y))) + 20), my = y + H / 2;
+        dots.forEach((d) => { d.y += my; });
+        const boxes: Box[] = dots.map((d) => [d.x - 5.5, d.y - 5.5, d.x + 5.5, d.y + 5.5]);
+        // a name goes to the right or the left of its dot, or above or below it
+        const place = (d: (typeof dots)[number], w: number, sel: boolean) => {
+          const g = sel ? 11 : 9, at = (s: 1 | 0 | -1, dy: number): Box => {
+            const e = dy ? -7 : g, x = s > 0 ? d.x + e : s < 0 ? d.x - e - w : d.x - w / 2;
+            return [x, d.y + dy - 6, x + w, d.y + dy + 6];
+          };
+          // a name beside its dot stays in the plot; one above or below can go as far as the name of the row
+          const lo = 10 + Math.max(...name.map((t) => t.length)) * CH;
+          const cost = (b: Box) => (b[0] < (Math.abs((b[1] + b[3]) / 2 - d.y) < 1 ? L + 2 : lo) || b[2] > W ? 100 : 0) + (b[1] < y + 1 || b[3] > y + H - 1 ? 0.5 : 0) + boxes.filter((q) => hit([b[0] > d.x ? b[0] : b[0] - 6, b[1], b[2] < d.x ? b[2] : b[2] + 6, b[3]], q)).length;
+          // above or below, and moved to the left as far as the name of the row permits; the name stays over its dot
+          const slid = (dy: number): Box => { const x = Math.max(lo, d.x + 14 - w); return x < d.x ? [x, d.y + dy - 6, x + w, d.y + dy + 6] : at(0, dy); };
+          // a name that ends close to another dot at the same height reads as the name of that dot
+          const near = (b: Box) => (dots.some((e) => e !== d && Math.abs(e.y - (b[1] + b[3]) / 2) < 8 && Math.max(b[0] - e.x, e.x - b[2]) < 26) ? 0.2 : 0);
+          const best = [at(1, 0), at(-1, 0), at(0, sel ? -14 : -12.5), at(0, sel ? 14 : 12.5), ...(sel ? [] : [slid(-12.5), slid(12.5)]), ...(sel ? [at(-1, -14), at(1, -14), at(-1, 14), at(1, 14)] : [])].sort((a, b) => cost(a) + near(a) - cost(b) - near(b))[0];
+          if (cost(best) && !sel) return null;
+          boxes.push(best);
+          return best;
+        };
+        p.push(`<line x1="0" x2="${W}" y1="${y + H}" y2="${y + H}" stroke="var(--rd-line)"/>`);
+        for (const v of ticks) p.push(`<line x1="${X(v)}" x2="${X(v)}" y1="${y + H - 4}" y2="${y + H}" stroke="var(--rd-muted)" stroke-opacity="0.7"/>`);
+        p.push(`<g opacity="${on ? 1 : 0.2}">${name.map((t, i) => `<text x="2" y="${my + 4 + (i - (name.length - 1) / 2) * 13}" font-size="11" font-weight="600" fill="${colour(c.key)}">${esc(t)}</text>`).join('')}</g>`);
+        const sel = dots.find((d) => d.m.key === picked);
+        const g: string[] = [];
+        for (const d of sel ? [sel, ...dots.filter((q) => q !== sel)] : dots) {
+          const s = d === sel, n = short(d.m.name), extra = s && W >= 520 && d.m.maxT ? ` max ${d.m.maxT} °C` : '', l = place(d, (n.length + extra.length) * CH, s);
+          const t = l ? `<text x="${(l[0] > d.x - 6 ? l[0] : l[2]).toFixed(1)}" text-anchor="${l[0] > d.x - 6 ? 'start' : 'end'}" y="${(l[1] + 9.8).toFixed(1)}" font-size="11" ${s ? 'font-weight="600"' : ''} fill="var(--rd-ink)" class="halo">${esc(n)}${extra ? `<tspan font-weight="400" fill="var(--rd-muted)">${extra}</tspan>` : ''}</text>` : '';
+          (s ? top : g).push(`<g data-key="${esc(d.m.key)}"><title>${esc(d.m.name)}: ${d.m.Fty} MPa${d.m.maxT ? `, max ${d.m.maxT} °C` : ''}</title><circle cx="${d.x.toFixed(1)}" cy="${d.y}" r="${s ? 6.5 : 4.8}" fill="${colour(c.key)}" stroke="${s ? 'var(--rd-ink)' : 'var(--rd-panel)'}" stroke-width="${s ? 2 : 1}"/>${t}</g>`);
+        }
+        p.push(`<g ${on ? '' : 'opacity="0.2" pointer-events="none"'}>${g.join('')}</g>`);
+        y += H;
       }
-      const s = pts.find((m) => m.key === picked);
-      if (s) p.push(`<text x="${Math.min(X(s.maxT!) + 10, W - R - 4)}" y="${Y(s.Fty!) - 10}" text-anchor="${X(s.maxT!) > W - 160 ? 'end' : 'start'}" font-size="11" fill="var(--rd-ink)" paint-order="stroke" stroke="var(--rd-panel)" stroke-width="3">${esc(s.name)}</text>`);
-      svg.innerHTML = p.join('');
+      for (const v of ticks) p.push(`<text x="${X(v)}" y="${y + 16}" text-anchor="middle" font-size="11" fill="var(--rd-muted)">${v}</text>`);
+      p.push(`<text x="${(L + W - R) / 2}" y="${y + 33}" text-anchor="middle" font-size="11" fill="var(--rd-ink)">typical yield strength, MPa</text>`);
+      svg.setAttribute('viewBox', `0 0 ${W} ${y + 38}`);
+      svg.innerHTML = [...p, ...top].join('');
     }
 
     function run() {
@@ -111,7 +160,7 @@ const DATA = METAL_FAMILIES.map((f) => ({
       $('[data-count]').textContent = `${fam.members.length} metals in the library`;
       $('[data-intro]').textContent = fam.intro;
       $('[data-classes]').innerHTML = `<button type="button" data-cls="" aria-pressed="${!cls}">All</button>` + fam.classes.map((c) => `<button type="button" data-cls="${c.key}" aria-pressed="${cls === c.key}"><i style="background:${colour(c.key)}"></i>${esc(c.name)} (${fam.members.filter((m) => m.cls === c.key).length})</button>`).join('');
-      chart(list);
+      chart();
       const m = fam.members.find((x) => x.key === picked);
       $('[data-card]').innerHTML = m ? `<div class="mf-card" style="border-left-color:${colour(m.cls)}"><h4>${esc(m.name)}</h4>
         <div class="mf-props"><span>yield <b>${m.Fty ?? '—'} MPa</b></span><span>UTS <b>${m.Ftu ?? '—'} MPa</b></span><span>density <b>${m.rho ? (m.rho / 1000).toFixed(2) : '—'} g/cm³</b></span><span>E <b>${m.E ? (m.E / 1000).toFixed(0) : '—'} GPa</b></span><span>max <b>${m.maxT ?? '—'} °C</b></span><span>yield/density <b>${m.Fty && m.rho ? ((m.Fty * 1000) / m.rho).toFixed(0) : '—'} kN·m/kg</b></span></div>

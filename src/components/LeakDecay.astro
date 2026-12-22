@@ -35,7 +35,7 @@ const steps = [
   },
   {
     ms: LEAK.ms[3],
-    html: `<b>Hold for 33 minutes.</b> The fall from the leak increases with time, but the error of the readings does not. The uncertainty is now ± ${sci(r33.dq)}, half the allowable, and the test passes the joint. A better thermometer or a smaller test volume does the same in less time.`,
+    html: `<b>Hold for 33 minutes.</b> The fall from the leak increases with time, but the error of the readings does not. The uncertainty is now ± ${sci(r33.dq)}, half the allowable. If the seals absorb no gas, the test passes the joint. A better thermometer or a smaller test volume does the same in less time.`,
   },
 ];
 ---
@@ -43,11 +43,13 @@ const steps = [
 <Explainer name="leak" title="Animation · what a pressure-decay test really measures" steps={steps}>
   <svg viewBox="0 0 860 330" role="img" aria-labelledby="lk-desc">
     <desc id="lk-desc">
-      The pressure in the 12 cubic centimetre space between two seals, from the end of the fill. During the soak the gas
+      The pressure in a 12 cubic centimetre test volume (the space between two seals, the port, the line and the gauge),
+      from the end of the fill. During the soak the gas
       cools and the pressure falls by {fillKpa.toFixed(1)} kilopascals with no leak. In a 10 minute hold the pressure
       falls {LEAK.drop} pascals, which would read as three times the allowable leak. The gas cooled {LEAK.cool} kelvin,
       which explains {Math.round(thermal)} pascals: the corrected leak is small, but its uncertainty is larger than the
-      allowable. After a 33 minute hold the uncertainty is half the allowable, and the joint passes.
+      allowable. After a 33 minute hold the uncertainty is half the allowable, and the joint passes. The example leaves
+      out the gas that rubber seals absorb.
     </desc>
     <defs>
       <clipPath id="lk-clip">
@@ -55,8 +57,8 @@ const steps = [
       </clipPath>
     </defs>
 
-    <text data-k="stat" x="20" y="24" font-size="13" fill="var(--rd-accent)">{S.stat.text}</text>
-    <text data-k="rd" x="850" y="24" font-size="12" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
+    <text data-k="stat" x="20" y="24" font-size="14" fill="var(--rd-accent)">{S.stat.text}</text>
+    <text data-k="rd" x="850" y="24" font-size="13" text-anchor="end" fill="var(--rd-ink)">{S.rd.text}</text>
 
     <!-- the pressure, from the start of the hold -->
     <text x={plot.x0} y="54" font-size="12" fill="var(--rd-ink)">pressure change from the start of the hold, Pa</text>
@@ -71,8 +73,8 @@ const steps = [
     <text data-k="soakLab" y="80" font-size="11.5" fill="var(--rd-muted)" {...attrs(S.soakLab)}>soak</text>
     <text data-k="holdLab" y="80" font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S.holdLab)}>hold</text>
     <g data-k="fill" font-size="11.5" fill="var(--rd-ink)" {...attrs(S.fill)}>
-      <text x={plot.x0 + 6} y="100">↑ +{fillKpa.toFixed(1)} kPa</text>
-      <text x={plot.x0 + 6} y="114">after the fill</text>
+      <text x={plot.x0 + 6} y="109">↑ +{fillKpa.toFixed(1)} kPa</text>
+      <text x={plot.x0 + 6} y="124">after the fill</text>
     </g>
     {LEAK_TICKS.map((m, j) => (
       <text data-k={`tk${j}`} y={plot.y1 + 16} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)" {...attrs(S[`tk${j}`])}>{m < 0 ? `−${-m}` : m}</text>
@@ -80,10 +82,11 @@ const steps = [
     <text x={(plot.x0 + plot.x1) / 2} y={plot.y1 + 34} font-size="12" text-anchor="middle" fill="var(--rd-ink)">time, min</text>
     <g clip-path="url(#lk-clip)">
       <path data-k="band" d={S.band.d} fill="var(--rd-blue)" fill-opacity="0.2" {...attrs(S.band)}></path>
-      <path data-k="allowL" d={S.allowL.d} fill="none" stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="6 4" {...attrs(S.allowL)}></path>
+      <path data-k="allowL" d={S.allowL.d} fill="none" stroke="var(--rd-warn)" stroke-width="1.6" stroke-dasharray="6 4" {...attrs(S.allowL)}></path>
       <path data-k="total" d={S.total.d} fill="none" stroke="var(--rd-ink)" stroke-width="2"></path>
       <path data-k="leakL" d={S.leakL.d} fill="none" stroke="var(--rd-accent)" stroke-width="2" {...attrs(S.leakL)}></path>
     </g>
+    <path data-k="bandLd" fill="none" stroke="var(--rd-blue)" stroke-width="1" {...attrs(S.bandLd)}></path>
     <path data-k="err" fill="none" stroke="var(--rd-accent)" stroke-width="1.6" {...attrs(S.err)}></path>
     <text data-k="bandLab" class="halo" font-size="11.5" text-anchor="end" fill="var(--rd-blue)" {...attrs(S.bandLab)}>{S.bandLab.text}</text>
     <circle data-k="dot" r="4" fill="var(--rd-ink)" {...attrs(S.dot)}></circle>
@@ -94,10 +97,9 @@ const steps = [
       <text x={B(v * 1e-5)} y={yAx + 14} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v}</text>
     ))}
     <text x={(B(0) + B(3.5e-5)) / 2} y={yAx + 30} font-size="12" text-anchor="middle" fill="var(--rd-ink)">leak rate, 10⁻⁵ std cm³/s</text>
-    <line x1={B(allow)} y1={bars.y - 26} x2={B(allow)} y2={yAx} stroke="var(--rd-accent)" stroke-dasharray="4 3"></line>
-    <text x={B(allow)} y={bars.y - 32} font-size="11.5" text-anchor="middle" fill="var(--rd-accent)">allowable</text>
+    <text x={B(allow)} y={bars.y - 32} font-size="11.5" text-anchor="middle" fill="var(--rd-warn)">allowable</text>
     <g data-k="row0" {...attrs(S.row0)}>
-      <text class="halo" x={bars.x0} y={yRow(0) - 12} font-size="11.5" fill="var(--rd-ink)">pressure drop only, 10 min</text>
+      <text class="halo" x={bars.x0} y={yRow(0) - 12} font-size="11.5" fill="var(--rd-ink)">pressure only, 10 min</text>
       <text x="848" y={yRow(0) - 12} font-size="11.5" text-anchor="end" fill="var(--rd-accent)">reject</text>
       <rect data-k="b0" x={bars.x0} y={yRow(0) - 5} height="10" fill="var(--rd-muted)" {...attrs(S.b0)}></rect>
     </g>
@@ -113,16 +115,19 @@ const steps = [
       <rect data-k="b2" x={bars.x0} y={yRow(2) - 5} height="10" fill="var(--rd-blue)" {...attrs(S.b2)}></rect>
       <path data-k="e2" fill="none" stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.e2)}></path>
     </g>
+    <!-- the allowable, with a gap at the text of each row -->
+    <path d={`M${B(allow)},${yRow(0) - 8} V${yRow(1) - 25} M${B(allow)},${yRow(1) - 8} V${yRow(2) - 25} M${B(allow)},${yRow(2) - 8} V${yAx + 4}`} fill="none" stroke="var(--rd-warn)" stroke-width="1.6" stroke-dasharray="4 3"></path>
     <line x1={bars.x0} y1="284" x2={bars.x0 + 20} y2="284" stroke="var(--rd-ink)" stroke-width="2"></line>
     <text x={bars.x0 + 26} y="288" font-size="11.5" fill="var(--rd-ink)">measured</text>
     <line x1={bars.x0} y1="300" x2={bars.x0 + 20} y2="300" stroke="var(--rd-accent)" stroke-width="2"></line>
     <text x={bars.x0 + 26} y="304" font-size="11.5" fill="var(--rd-ink)">leak, after the correction</text>
-    <line x1={bars.x0} y1="316" x2={bars.x0 + 20} y2="316" stroke="var(--rd-accent)" stroke-width="1.6" stroke-dasharray="6 4"></line>
+    <line x1={bars.x0} y1="316" x2={bars.x0 + 20} y2="316" stroke="var(--rd-warn)" stroke-width="1.6" stroke-dasharray="6 4"></line>
     <text x={bars.x0 + 26} y="320" font-size="11.5" fill="var(--rd-ink)">a leak at the allowable rate</text>
   </svg>
   <Fragment slot="caption">
     The worked example of this page: 12 cm³ at 700 kPa gauge, a gauge resolution of 20 Pa and a thermometer
     resolution of 0.02 K. The heating at the fill (6 K, cooling with a time constant of 60 s) is for illustration only.
-    The error bar is the uncertainty of the corrected leak.
+    The error bar is the uncertainty of the corrected leak. The example leaves out the gas that rubber seals absorb. On
+    NBR rings, this uptake is larger than the allowable (ADVANCED).
   </Fragment>
 </Explainer>

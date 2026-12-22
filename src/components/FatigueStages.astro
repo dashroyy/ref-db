@@ -1,56 +1,191 @@
 ---
-// A fatigue fracture surface and the three stages of fatigue life. Schematic.
-const cx = 140, cy = 150, R = 105, ox = cx, oy = cy + R; // origin at the bottom surface
-const beach = [34, 62, 90, 118, 146];
-const finalR = 168;
+// Animation: how a fatigue crack writes its history on the fracture face, and how to read it. A scratch, slip, growth
+// with one mark for each block of cycles, and final fracture. State: beach() in src/lib/ex/beach.ts.
+import Explainer from './Explainer.astro';
+import DrawDefs from './DrawDefs.astro';
+import { BEACH, beach, bcCurve, bcEnd, bcFront, bcHalf, bcHigh, bcLife, bcMarks, bcN, bcX, bcY } from '../lib/ex/beach';
+import { attrs } from '../lib/explainer';
+import { path, type Pt } from '../lib/draw';
+
+const S = beach([1, 1, 1, 1]);
+const B = BEACH;
+const { cx, ys, x0, x1, chart: C, lens: L } = B;
+const yt = bcY(B.t);
+const big = (n: number) => String(Math.round(n / 100) * 100).replace(/\B(?=(\d{3})+$)/g, ' ');
+const life = big(bcLife), crit = bcEnd.toFixed(1), high = bcHigh.toFixed(1), half = bcHalf.toFixed(1), used = ((100 * bcN(1)) / bcLife).toFixed(0);
+const steps = [
+  { ms: B.ms[0], html: '<b>Start.</b> The load pulls at a scratch on the surface. At each peak, thin layers of metal slip at its root, and do not slide back fully. After some cycles, the slip is a crack. A smooth surface has no such place, and most of its life goes before this moment.' },
+  { ms: B.ms[1], html: `<b>Growth.</b> The crack opens a little more in each cycle. Here one mark stays on the metal after each block of ${big(B.block)} cycles. The first marks almost touch, and the last are far apart. At half of the growth life, the crack is only ${half} mm deep. The second half takes it to fracture.` },
+  { ms: B.ms[2], html: `<b>Final fracture.</b> At ${crit} mm, the stress intensity gets to the toughness K<sub>IC</sub>. The rest of the section breaks in one load, with no warning. The fatigue zone is smooth. The last zone is rough.` },
+  { ms: B.ms[3], html: `<b>Read it back, then treat the surface.</b> The marks curve round the origin. A small smooth zone means a high load: ${B.high} MPa breaks this plate at ${high} mm. Without the scratch, the median estimate gives no failure. Pay for finish, radius and peening first. Inspect early: at 1 mm, ${used}% of the growth life is gone.` },
+];
+
+// the outline of the face: a piece cut from a wide plate, with break lines at the sides
+const side = (x: number, s: number, up: boolean) => {
+  const q = (ys - yt) / 4;
+  return up ? `C${x + 7 * s},${ys - q} ${x - 7 * s},${yt + q} ${x},${yt}` : `C${x - 7 * s},${yt + q} ${x + 7 * s},${ys - q} ${x},${ys}`;
+};
+const face = `M${x0},${ys} ${side(x0, 1, true)} H${x1} ${side(x1, 1, false)} Z`;
+
+// the rough zone: small facets in a tile, and ridges that run away from the crack front
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const T = 72;
+const facets = [0, 1, 2].map(() => Array.from({ length: 120 }, () => {
+  const x = rnd() * T, y = rnd() * T, r = 0.8 + 1.5 * rnd(), w = rnd() * 6;
+  return path([0, 1, 2, 3].map((i): Pt => [x + r * (0.6 + 0.5 * rnd()) * Math.cos(w + i * 1.6), y + r * (0.6 + 0.5 * rnd()) * Math.sin(w + i * 1.6)]));
+}).join(' '));
+const ridge = Array.from({ length: 74 }, (_, i) => {
+  const th = ((i + 0.3 + 0.5 * rnd()) / 74) * Math.PI, q0 = 1.05 + 0.9 * rnd(), q1 = q0 + 0.2 + 0.4 * rnd(), n = 5;
+  const p = (q: number, d: number) => `${(cx + ((q * B.px * bcEnd) / B.ac) * Math.cos(th + d)).toFixed(1)},${(ys - q * B.px * bcEnd * Math.sin(th + d)).toFixed(1)}`;
+  return `M${Array.from({ length: n + 1 }, (_, j) => p(q0 + ((q1 - q0) * j) / n, 0.014 * (rnd() - 0.5))).join(' L')}`;
+});
+const ridges = [{ d: ridge.slice(0, 37).join(' '), s: -1 }, { d: ridge.slice(37).join(' '), s: 1 }]; // right half, left half
+const on = (a: number, deg: number): Pt => [cx + ((B.px * a) / B.ac) * Math.cos((deg * Math.PI) / 180), ys - B.px * a * Math.sin((deg * Math.PI) / 180)];
+const [mx, my] = on(bcMarks[bcMarks.length - 1], 22);
+const all = [...bcMarks, bcEnd];
+const slip = (d: number, n: number) => [-1, 1].map((s) => `M${cx + s * d},${L.surf - 20 - d * 0.3} l${s * n},${-n}`).join(' ');
 ---
 
-<figure class="viz">
-  <p class="viz-title">Reading a fatigue fracture: schematic</p>
-  <svg viewBox="0 0 640 300" role="img" aria-labelledby="fs-desc" class="fs-svg">
+<Explainer name="beach" title="Animation · reading a fatigue fracture" steps={steps}>
+  <svg viewBox="0 0 860 372" role="img" aria-labelledby="fs-desc">
     <desc id="fs-desc">
-      The fracture surface of a round bar broken in fatigue. A crack starts at a point on the surface, often at a notch or
-      scratch. Curved beach marks spread from it across the section, each marking a pause or change in loading. The
-      remaining ligament breaks suddenly, leaving a rough final fracture zone. Beside it, the three stages: initiation,
-      propagation and final fracture, with the method that covers each.
+      Left: the fracture face of a plate, with the outer surface at the bottom. A crack starts at a small scratch in the
+      surface. It grows as half an ellipse and leaves curved beach marks at equal numbers of cycles: close together at
+      first, then far apart. Outside the last curve, the face is rough where the rest broke in one load. Arrows from the
+      marks point back to the scratch. Right: the depth of the crack against the load cycles, at the same vertical scale.
+      The curve is almost flat for half of the life. It then climbs steeply to the critical depth.
     </desc>
+    <DrawDefs id="fst" />
     <defs>
-      <clipPath id="fs-bar"><circle cx={cx} cy={cy} r={R}></circle></clipPath>
-      <pattern id="fs-rough" width="6" height="6" patternUnits="userSpaceOnUse">
-        <rect width="6" height="6" fill="var(--rd-steel)" fill-opacity="0.55"></rect>
-        <path d="M0,6 L6,0" stroke="var(--rd-ink)" stroke-opacity="0.35" stroke-width="1"></path>
+      <clipPath id="fst-face"><path d={face}></path></clipPath>
+      <clipPath id="fst-grown"><path data-k="grown" {...attrs(S.grown)}></path></clipPath>
+      <clipPath id="fst-rough"><ellipse data-k="rough" cx={cx} cy={ys} {...attrs(S.rough)}></ellipse></clipPath>
+      <clipPath id="fst-wipe"><rect data-k="wipe" x={C.x0 - 0.5} y={yt - 4} height={ys - yt + 8} {...attrs(S.wipe)}></rect></clipPath>
+      <clipPath id="fst-lens"><circle cx={cx} cy={L.y} r={L.r}></circle></clipPath>
+      <pattern id="fst-grain" width={T} height={T} patternUnits="userSpaceOnUse">
+        <path d={facets[0]} fill="var(--rd-ink)" fill-opacity="0.26"></path>
+        <path d={facets[1]} fill="var(--rd-panel)" fill-opacity="0.45"></path>
+        <path d={facets[2]} fill="var(--rd-steel)" fill-opacity="0.7"></path>
       </pattern>
     </defs>
-    <circle cx={cx} cy={cy} r={R} fill="var(--rd-steel)" fill-opacity="0.22" stroke="var(--rd-ink)" stroke-width="1.5"></circle>
-    <g clip-path="url(#fs-bar)">
-      <circle cx={ox} cy={oy} r="400" fill="url(#fs-rough)"></circle>
-      <circle cx={ox} cy={oy} r={finalR} fill="var(--rd-steel)" fill-opacity="0.35"></circle>
-      {beach.map((b) => <circle cx={ox} cy={oy} r={b} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="1.2"></circle>)}
-    </g>
-    <circle cx={ox} cy={oy - 2} r="5" fill="var(--rd-accent)"></circle>
-    <text x={ox} y={oy + 22} text-anchor="middle" font-size="11" fill="var(--rd-accent)">origin: surface, notch, scratch</text>
-    <text x={cx + 18} y={cy + 30} font-size="11" fill="var(--rd-ink)">beach marks</text>
-    <text x={cx} y={cy - 70} text-anchor="middle" font-size="11" fill="var(--rd-ink)">final fracture</text>
-    <text x={cx} y={cy - 56} text-anchor="middle" font-size="10" fill="var(--rd-muted)">rough, sudden</text>
 
-    <g font-size="11">
-      {[
-        { y: 62, c: 'var(--rd-accent)', t: '1 · Initiation', d1: 'A crack forms at a stress raiser.', d2: 'Most of the life of a smooth part.', d3: 'This page: stress-life.' },
-        { y: 142, c: 'var(--rd-blue)', t: '2 · Propagation', d1: 'The crack grows a little each cycle.', d2: 'Dominates in notched or flawed parts.', d3: 'Fracture mechanics: the Paris law.' },
-        { y: 222, c: 'var(--rd-hot)', t: '3 · Final fracture', d1: 'The remaining section can no longer', d2: 'carry the load and breaks at once.', d3: 'Toughness: K_IC.' },
-      ].map((s) => (
-        <g>
-          <rect x="300" y={s.y - 16} width="6" height="60" fill={s.c}></rect>
-          <text x="318" y={s.y} font-weight="600" fill={s.c}>{s.t}</text>
-          <text x="318" y={s.y + 16} fill="var(--rd-ink)">{s.d1}</text>
-          <text x="318" y={s.y + 30} fill="var(--rd-ink)">{s.d2}</text>
-          <text x="318" y={s.y + 44} fill="var(--rd-muted)">{s.d3}</text>
+    <text data-k="stat" x="16" y="22" font-size="14" font-weight="600" fill="var(--rd-accent)" {...attrs(S.stat)}>{S.stat.text}</text>
+    <text data-k="rd" x="844" y="22" font-size="13" text-anchor="end" fill="var(--rd-ink)" {...attrs(S.rd)}>{S.rd.text}</text>
+
+    <!-- the plane of the break -->
+    <path d={face} fill="var(--rd-steel)" fill-opacity="0.38"></path>
+    <path d={face} fill="url(#fst-cut)"></path>
+    <g clip-path="url(#fst-face)">
+      <!-- the last zone: rough -->
+      <g data-k="roughg" {...attrs(S.roughg)}><g clip-path="url(#fst-rough)">
+        <rect x={x0 - 8} y={yt} width={x1 - x0 + 16} height={ys - yt} fill="var(--rd-panel)"></rect>
+        <rect x={x0 - 8} y={yt} width={x1 - x0 + 16} height={ys - yt} fill="var(--rd-steel)" fill-opacity="0.5"></rect>
+        <rect x={x0 - 8} y={yt} width={x1 - x0 + 16} height={ys - yt} fill="url(#fst-grain)"></rect>
+        {ridges.map((q) => (
+          <g fill="none" stroke-linejoin="round">
+            <path d={q.d} stroke="var(--rd-panel)" stroke-opacity="0.5" stroke-width="1.7"></path>
+            <path d={q.d} stroke="var(--rd-ink)" stroke-opacity="0.28" stroke-width="0.9" transform={`translate(${1.2 * q.s} -1)`}></path>
+          </g>
+        ))}
+      </g></g>
+      <!-- the fatigue zone: smooth, one mark for each block of cycles -->
+      <g clip-path="url(#fst-grown)">
+        <path d={bcFront(bcEnd)} fill="var(--rd-panel)"></path>
+        {all.slice().reverse().map((a, i) => <path d={bcFront(a)} fill={i % 2 ? 'var(--rd-panel)' : 'var(--rd-steel)'} fill-opacity={i % 2 ? 0.22 : 0.62}></path>)}
+        <path d={bcFront(bcEnd)} fill="var(--rd-steel)" fill-opacity="0.35"></path>
+        {bcMarks.map((a) => <path d={bcFront(a)} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.85" stroke-width="1.2"></path>)}
+      </g>
+      <path data-k="front" fill="none" stroke="var(--rd-accent)" stroke-width="2.4" {...attrs(S.front)}></path>
+    </g>
+    <path d={face} fill="none" stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="0.9"></path>
+    <path d={`M${x0},${ys} H${x1}`} stroke="var(--rd-ink)" stroke-width="1.6"></path>
+
+    <!-- step 1: a side view of the scratch, magnified -->
+    <g data-k="lens" {...attrs(S.lens)}>
+      <path d={`M${cx - 58},${L.y + 43} L${cx},${ys} L${cx + 58},${L.y + 43} Z`} fill="var(--rd-ink)" fill-opacity="0.1"></path>
+      <circle cx={cx} cy={L.y} r={L.r} fill="var(--rd-panel)"></circle>
+      <g clip-path="url(#fst-lens)">
+        <rect x={cx - L.r} y={L.y - L.r} width={2 * L.r} height={L.surf - L.y + L.r} fill="var(--rd-steel)" fill-opacity="0.62"></rect>
+        <g stroke="var(--rd-ink)" stroke-width="1.5" stroke-opacity="0.7" fill="none">
+          <path data-k="slipa" d={`${slip(2, 22)}`} {...attrs(S.slipa)}></path>
+          <path data-k="slipb" d={`${slip(6, 30)}`} {...attrs(S.slipb)}></path>
+          <path data-k="slipc" d={`${slip(10, 19)}`} {...attrs(S.slipc)}></path>
         </g>
-      ))}
+        <path d={`M${cx - L.r},${L.surf} H${cx + L.r}`} stroke="var(--rd-ink)" stroke-width="1.4"></path>
+        <path data-k="notch" fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-width="1.4" {...attrs(S.notch)}></path>
+        <path data-k="start" fill="none" stroke="var(--rd-accent)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" {...attrs(S.start)}></path>
+      </g>
+      <circle cx={cx} cy={L.y} r={L.r} fill="none" stroke="var(--rd-ink)" stroke-width="1.6"></circle>
+      <g stroke="var(--rd-ink)" stroke-width="3">
+        <line data-k="pulla" x1={cx - 80} y1={L.y} y2={L.y} marker-end="url(#fst-ink)" {...attrs(S.pulla)}></line>
+        <line data-k="pullb" x1={cx + 80} y1={L.y} y2={L.y} marker-end="url(#fst-ink)" {...attrs(S.pullb)}></line>
+      </g>
+      <text x={cx} y="54" font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">side view at the scratch, magnified</text>
+      <text class="halo" x="100" y={L.y - 14} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">load</text>
+    </g>
+
+    <!-- labels of the face -->
+    <circle cx={cx} cy={ys - 0.5} r="3.6" fill="var(--rd-accent)"></circle>
+    <line x1={cx} x2={cx} y1={ys + 5} y2="350" stroke="var(--rd-ink)" stroke-width="0.9"></line>
+    <text x={cx} y="364" font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">scratch, {B.a0} mm deep</text>
+    <g data-k="zones" {...attrs(S.zones)}>
+      <text x={x0} y="342" font-size="12.5" fill="var(--rd-ink)">fatigue: smooth</text>
+      <line x1="128" y1="330" x2="152" y2="306" stroke="var(--rd-ink)" stroke-width="0.9"></line>
+      <circle cx="152" cy="306" r="2.6" fill="var(--rd-ink)"></circle>
+      <text x="282" y="342" font-size="12.5" fill="var(--rd-ink)">1 mark = {big(B.block)} cycles</text>
+      <line x1="350" y1="330" x2={mx} y2={my} stroke="var(--rd-ink)" stroke-width="0.9"></line>
+      <circle cx={mx} cy={my} r="2.6" fill="var(--rd-ink)"></circle>
+    </g>
+    <g data-k="final" {...attrs(S.final)}>
+      <text x={cx} y="54" font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">final fracture: rough, in one load</text>
+      <line x1={cx} x2={cx} y1="59" y2="104" stroke="var(--rd-ink)" stroke-width="0.9"></line>
+      <circle cx={cx} cy="104" r="2.6" fill="var(--rd-ink)"></circle>
+    </g>
+    <g data-k="back" fill="none" stroke="var(--rd-accent)" stroke-width="2.6" {...attrs(S.back)}>
+      <path data-k="backa" marker-end="url(#fst-accent)" {...attrs(S.backa)}></path>
+      <path data-k="backb" marker-end="url(#fst-accent)" {...attrs(S.backb)}></path>
+      <path data-k="backc" marker-end="url(#fst-accent)" {...attrs(S.backc)}></path>
+    </g>
+
+    <!-- depth against cycles, at the vertical scale of the face -->
+    <text x={C.x0 - 26} y="54" font-size="12.5" fill="var(--rd-ink)">crack depth, mm (scale of the face)</text>
+    {[0, 5, 10, 15, 20, 25].map((v) => (
+      <g>
+        <line x1={C.x0} x2={C.x1} y1={bcY(v)} y2={bcY(v)} stroke="var(--rd-line)" stroke-width={v ? 0.8 : 1.4}></line>
+        <text x={C.x0 - 7} y={bcY(v) + 4} font-size="11.5" text-anchor="end" fill="var(--rd-muted)">{v}</text>
+      </g>
+    ))}
+    {[0, 5000, 10000, 15000, 20000, 25000].map((v) => <text x={bcX(v)} y={ys + 18} font-size="11.5" text-anchor="middle" fill="var(--rd-muted)">{v ? big(v) : 0}</text>)}
+    <text x={(C.x0 + C.x1) / 2} y={ys + 38} font-size="12.5" text-anchor="middle" fill="var(--rd-ink)">load cycles after the crack starts</text>
+    <g data-k="crit" {...attrs(S.crit)}>
+      <line x1={C.x0} x2={C.x1} y1={bcY(bcEnd)} y2={bcY(bcEnd)} stroke="var(--rd-warn)" stroke-width="1.8" stroke-dasharray="6 4"></line>
+      <text class="halo" x={C.x0 + 8} y={bcY(bcEnd) - 7} font-size="12.5" fill="var(--rd-ink)">critical at {B.sigma} MPa: {crit} mm</text>
+    </g>
+    <g data-k="high" {...attrs(S.high)}>
+      <line x1={C.x0} x2={C.x1} y1={bcY(bcHigh)} y2={bcY(bcHigh)} stroke="var(--rd-warn)" stroke-width="1.8" stroke-dasharray="6 4"></line>
+      <text class="halo" x={C.x0 + 8} y={bcY(bcHigh) - 7} font-size="12.5" fill="var(--rd-ink)">at {B.high} MPa: {high} mm</text>
+    </g>
+    <g clip-path="url(#fst-wipe)">
+      <path d={bcCurve} fill="none" stroke="var(--rd-accent)" stroke-width="2.8" stroke-linejoin="round"></path>
+      {bcMarks.map((a) => <circle cx={bcX(bcN(a))} cy={bcY(a)} r="3" fill="var(--rd-ink)"></circle>)}
+    </g>
+    <line data-k="snap" x1={bcX(bcLife)} x2={bcX(bcLife)} y1={bcY(bcEnd)} stroke="var(--rd-accent)" stroke-width="2.8" {...attrs(S.snap)}></line>
+    <circle data-k="dot" r="5" fill="var(--rd-accent)" stroke="var(--rd-panel)" stroke-width="1.5" {...attrs(S.dot)}></circle>
+    <g data-k="half" {...attrs(S.half)}>
+      <line x1={bcX(bcLife / 2)} x2={bcX(bcLife / 2)} y1="287" y2={bcY(bcHalf) - 5} stroke="var(--rd-ink)" stroke-width="0.9"></line>
+      <circle cx={bcX(bcLife / 2)} cy={bcY(bcHalf)} r="4.4" fill="none" stroke="var(--rd-ink)" stroke-width="1.5"></circle>
+      <text class="halo" x={C.x0 + 4} y="282" font-size="12.5" fill="var(--rd-ink)">half of the life: {half} mm</text>
+    </g>
+    <g data-k="smooth" {...attrs(S.smooth)} font-size="12.5">
+      <text class="halo" x={C.x0 + 8} y="89" font-weight="600" fill="var(--rd-accent)">scratch: breaks at {life} cycles</text>
+      <text class="halo" x={C.x0 + 8} y="108" font-weight="600" fill="var(--rd-ok)">no scratch: no failure predicted</text>
     </g>
   </svg>
-  <figcaption>
-    Beach marks point back to the origin, which is almost always at the surface. That is why surface finish, notches and
-    residual stress matter so much, and why the cheapest fatigue fix is usually the surface.
-  </figcaption>
-</figure>
+  <Fragment slot="caption">
+    Computed for this example only: a wide 4340 plate, 25 mm thick, in tension from zero to 500 MPa. The front keeps
+    one shape, and K is that of its deepest point. The count starts with a crack as deep as the scratch. "No failure" is
+    the median S-N estimate for a machined surface. Real marks show pauses and changes of load, and not all fatigue faces
+    have them.
+  </Fragment>
+</Explainer>
