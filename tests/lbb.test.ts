@@ -44,14 +44,14 @@ test('worked example 2: the 15CDV6 case leaks first', () => {
   // 15CDV6 is quenched and tempered (tempered martensite), so it takes Barsom's martensitic law, not ferrite-pearlite
   const law = PARIS_CLASSES.find((p) => p.key === parisClassFor({ family: 'steel', name: '15CDV6 (1.7734)' }))!;
   assert.equal(law.key, 'mart');
-  const t = 2.23, R = 150 + t / 2;
-  const r = growToBreakthrough({ ...d6ac, sigma: 10 * R / t, t, R, kic: 90, flow: (830 + 980) / 2, C: law.C, m: law.m });
+  const t = 2.339, R = 150 + t / 2;
+  const r = growToBreakthrough({ ...d6ac, sigma: 10 * R / t, t, R, kic: 90, flow: (790 + 980) / 2, C: law.C, m: law.m });
   assert.equal(r.outcome, 'leak');
-  close(2 * r.cCrit, 10.23, 0.03); // page: longest stable through crack 10.2 mm
-  close(2 * r.c, 5.49, 0.03); // page: 5.5 mm at breakthrough (5.69 mm with the ferrite-pearlite law)
-  close(r.cCrit / r.c, 1.86, 0.01); // page: margin 1.9
+  close(2 * r.cCrit, 11.14, 0.03); // page: longest stable through crack 11.1 mm
+  close(2 * r.c, 5.78, 0.03); // page: 5.8 mm at breakthrough
+  close(r.cCrit / r.c, 1.92, 0.015); // page: margin 1.9
   // the ferrite-pearlite law over-predicts the life at this ΔK (the laws cross at 52.7 MPa√m)
-  const fp = growToBreakthrough({ ...d6ac, sigma: 10 * R / t, t, R, kic: 90, flow: (830 + 980) / 2, C: 6.9e-12, m: 3.0 });
+  const fp = growToBreakthrough({ ...d6ac, sigma: 10 * R / t, t, R, kic: 90, flow: (790 + 980) / 2, C: 6.9e-12, m: 3.0 });
   assert.ok(fp.N > 1.7 * r.N);
 });
 

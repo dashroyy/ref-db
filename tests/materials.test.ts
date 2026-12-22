@@ -17,7 +17,7 @@ test('the worked-example materials exist', () => {
 test('properties are in SI-style units with no conversion noise', () => {
   const d6 = material(DEFAULTS.caseSteel)!;
   assert.equal(d6.rho, 7850); assert.equal(d6.E, 205000); assert.equal(d6.alpha, 1.23e-5);
-  assert.equal(material('D6AC (AMS 6431)'), d6, 'a material can be found by name');
+  assert.equal(material('D6AC, example motor (illustrative)'), d6, 'a material can be found by name');
   for (const m of MATERIALS) {
     if (m.rho !== undefined) assert.ok(m.rho > 10 && m.rho < 25000, `${m.name}: density ${m.rho} kg/m³`);
     if (m.E !== undefined) assert.ok(m.E > 0.1 && m.E < 1.2e6, `${m.name}: E ${m.E} MPa`);
@@ -61,7 +61,7 @@ test('card numbers always carry a decimal point', () => {
 test('solver cards: content, plastic table and missing values', () => {
   const d6 = material(DEFAULTS.caseSteel)!, pt = plasticTable(d6.E!, d6.Fty!, d6.Ftu!, 0.05, 5)!.table;
   const a = solverCard('abaqus', d6, 'mm-t', { id: 1, tref: 20, plastic: pt });
-  assert.match(a.text, /\*MATERIAL, NAME=D6AC_AMS_6431\n\*ELASTIC\n205000\., 0\.29/);
+  assert.match(a.text, /\*MATERIAL, NAME=D6AC_example_motor_illustrative\n\*ELASTIC\n205000\., 0\.29/);
   assert.match(a.text, /\*EXPANSION, ZERO=20\.\n1\.23e-5,/);
   assert.match(a.text, /\*PLASTIC\n[\d.]+, 0\.\n/);
   assert.match(a.text, /Poisson's ratio: family default/);

@@ -29,6 +29,12 @@ export function sameAlloy(m: { name: string; family: string }, other: { name: st
   return keys.some((k, i) => (i === 0 || /^\d{3,}[a-z]?$/.test(k)) && o.includes(k));
 }
 
+/** True if a specification sheet of the spec builder covers a library material: the same alloy, and the same kind of
+ *  product. A sheet for wrought metal does not cover printed metal or cast tooling plate. */
+const madeAs = (n: string) => (/L-PBF|EBM/.test(n) ? 'printed' : /cast plate/.test(n) ? 'cast plate' : '');
+export const sheetCovers = (m: { name: string; family: string }, sheet: { name: string; family?: string }) =>
+  sameAlloy(m, sheet) && madeAs(m.name) === madeAs(sheet.name);
+
 /** The register entries of the same alloy, the closest name first: for 'Ti-6Al-4V ELI (Gr 23)' the ELI row comes
  *  before the Grade 5 row. Score: the words the names share, less half a point for each other word of the entry. */
 export function matchRows<T extends { name: string; family?: string }>(m: { name: string; family: string }, rows: T[]): T[] {
@@ -43,15 +49,15 @@ export function galvanicKey(m: { name: string; family: string }) {
   const n = m.name.toLowerCase();
   switch (m.family) {
     case 'steel': return 'steel';
-    case 'ss': return /\b(410|440|416|420)\b|440c/.test(n) ? 'ss12' : 'ss18';
+    case 'ss': return /\b(410|440|416|420)\b|440c|ascoloy|1\.4313|ferrium s53/.test(n) ? 'ss12' : 'ss18';
     // beryllium and AlBeMet sit in the aluminium family of the library, but beryllium is far more anodic (1.85 V)
-    case 'al': return /^beryllium \(|albemet/.test(n) ? 'be' : /\b2\d{3}\b/.test(n) ? 'al2' : 'al';
+    case 'al': return /^beryllium \(|albemet/.test(n) ? 'be' : /\b2\d{3}a?\b/.test(n) ? 'al2' : 'al';
     case 'ti': return 'ti';
     // the iron-base alloys of the family: A286 is an austenitic stainless (15% Cr), MA956 a ferritic FeCrAl (20% Cr);
     // Invar and Kovar (Fe-Ni without chromium) are not in the table
-    case 'ni': return /a286|ma956/.test(n) ? 'ss18' : /invar|kovar/.test(n) ? null : /monel/.test(n) ? 'silver' : 'cu';
+    case 'ni': return /a286|ma956/.test(n) ? 'ss18' : /invar|kovar|alloy 4[28]\b|incoloy 90[379]/.test(n) ? null : /monel/.test(n) ? 'silver' : 'cu';
     case 'mg': return 'mg';
-    case 'cu': return /brass|bronze/.test(n) ? 'brass' : 'cu';
+    case 'cu': return /brass|bronze|gunmetal/.test(n) ? 'brass' : 'cu';
     case 'comp': return /carbon|cfrp|graphite/.test(n) ? 'cfrp' : null;
     case 'cc': return /carbon|graphite/.test(n) ? 'cfrp' : null;
     default: return null;
@@ -68,7 +74,7 @@ export function derived(m: Material) {
   // yield ratio and LEFM crack size mean something only for metals; the shock parameter for metals and ceramics
   if (isMetal && has(m.Fty, m.Ftu)) out.yieldRatio = m.Fty! / m.Ftu!;
   if (has(m.k, m.rho, m.cp)) out.diffusivity = (m.k! / (m.rho! * m.cp!)) * 1e6; // mm²/s
-  if (has(m.E, m.alpha)) out.thermalStress = m.E! * m.alpha! * 100; // MPa for 100 K, a bar fixed at both ends (uniaxial)
+  if (has(m.E) && m.alpha) out.thermalStress = m.E! * m.alpha! * 100; // MPa for 100 K, a bar fixed at both ends (uniaxial)
   // MPa, a plate fixed in its plane: an isotropic plate only, so not for a composite ply or a wound laminate
   if (m.kind !== 'composite' && has(m.E, m.alpha, m.nu)) out.thermalStressPlate = (m.E! * m.alpha! * 100) / (1 - m.nu!);
   if ((isMetal || m.kind === 'ceramic') && has(m.Fty, m.E, m.alpha)) out.shockR = (m.Fty! * (1 - (m.nu ?? 0.3))) / (m.E! * m.alpha!); // K

@@ -81,11 +81,18 @@ test('blank factors: the steps that need them wait, the others still answer', ()
 
 test('changing the alloy moves the chain as the Leak before break page says', () => {
   const cdv = runChain({ ...baseInputs(F), mat: mat('15cdv6-1-7734') });
-  near(cdv.case!.t, 2.23, 0.005, '15CDV6 wall');
+  near(cdv.case!.t, 2.344, 0.005, '15CDV6 wall');
   assert.equal(cdv.lbb!.outcome, 'leak');
-  near(cdv.lbb!.ratio, 1.86, 0.02, '15CDV6 margin on length (martensitic growth law, as the LBB tool)');
+  near(cdv.lbb!.ratio, 1.92, 0.02, '15CDV6 margin on length (martensitic growth law, as the LBB tool)');
   assert.ok(cdv.buckling!.ms! > 0);
   assert.ok(cdv.mass!.dv < 2071 - 100, 'the heavier case costs Δv');
+  assert.equal(cdv.mass!.dv.toFixed(0), '1941');
+  near(cdv.buckling!.ms!, 2.36, 0.01, '15CDV6 buckling margin');
+  const d6 = runChain({ ...baseInputs(F), mat: mat('d6ac-ams-6431') });
+  near(d6.case!.t, 1.409, 0.001, 'D6AC with its handbook minimum yield');
+  assert.equal(d6.case!.governs, 'proof');
+  assert.equal(d6.lbb!.outcome, 'runs');
+  near(runChain({ ...baseInputs(F), mat: mat('hp-9-4-30') }).lbb!.ratio, 2.78, 0.02, 'HP 9-4-30 margin on length');
   const mar = runChain({ ...baseInputs(F), mat: mat('maraging-18ni-250') });
   near(mar.case!.t, 1.215, 0.005, 'maraging wall');
   assert.equal(mar.lbb!.outcome, 'leak');

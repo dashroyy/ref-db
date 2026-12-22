@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { alloyKeys, sameAlloy, matchRows, galvanicFor, derived } from '../src/lib/datasheet.ts';
 import { material, DEFAULTS, MATERIALS, has } from '../src/lib/materials.ts';
+import detail from '../src/data/matdetail.json' with { type: 'json' };
 import xref from '../src/data/xref.json' with { type: 'json' };
 import specs from '../src/data/specs.json' with { type: 'json' };
 
@@ -54,6 +55,26 @@ test('derived figures for D6AC', () => {
   assert.equal(derived(material(DEFAULTS.epdm)!).endurance, undefined);
 });
 
+test('the worked example of the datasheet page: D6AC with its handbook minimum yield against Ti-6Al-4V', () => {
+  const d = derived(material('D6AC (AMS 6431)')!), t = derived(material(DEFAULTS.titanium)!);
+  assert.equal(d.specStrength!.toFixed(0), '167'); assert.equal(t.specStrength!.toFixed(0), '199');
+  assert.equal(d.critCrack!.toFixed(1), '2.0'); assert.equal(t.critCrack!.toFixed(1), '5.1');
+  assert.equal(d.thermalStress!.toFixed(0), '271'); assert.equal(d.thermalStressPlate!.toFixed(0), '381');
+  assert.equal(t.thermalStress!.toFixed(0), '98'); assert.equal(t.thermalStressPlate!.toFixed(0), '149');
+});
+
+test('the detail records belong to library materials, and yield is never above ultimate in the heat', () => {
+  const D = detail as { detail: Record<string, { hot?: number[][]; src?: string[] }>; sources: Record<string, unknown> };
+  assert.ok(Object.keys(D.detail).length > 250);
+  for (const [n, x] of Object.entries(D.detail)) {
+    assert.ok(material(n), `${n}: no library material`);
+    for (const s of x.src ?? []) assert.ok(D.sources[s], `${n}: source ${s}`);
+    for (const r of x.hot ?? []) assert.ok(!(r[1] > r[2]), `${n}: yield above ultimate at ${r[0]} °C`);
+  }
+  // no working notes in the text that a reader sees
+  for (const m of MATERIALS) assert.doesNotMatch(m.spec, /^(Add|State|Tell|Mention)\b|\bthe reader\b/, m.name);
+});
+
 test('every brass has the properties the tools use, its ratings and a row in the designations table', () => {
   const brasses = MATERIALS.filter((m) => m.family === 'cu' && /brass/i.test(m.name));
   assert.ok(brasses.length >= 17, `${brasses.length} brasses`);
@@ -82,7 +103,7 @@ test('audit: galvanic rows for beryllium and the iron-nickel alloys, and metal-o
   const ud = derived(material('carbon-epoxy-ud-ply-fibre-direction')!);
   assert.equal(ud.yieldRatio, undefined); assert.equal(ud.critCrack, undefined); assert.equal(ud.shockR, undefined);
   // the plate formula EαΔT/(1−ν) is for an isotropic plate: not for a ply or a wound laminate
-  assert.equal(ud.thermalStressPlate, undefined); assert.ok(ud.thermalStress! > 0, 'the bar value stays');
+  assert.equal(ud.thermalStressPlate, undefined); assert.ok(ud.thermalStress! < 0, 'the bar value stays: carbon fibre has a slightly negative expansion');
   // thermal stress: bar EαΔT, plate EαΔT/(1−ν), ΔT = 100 K. D6AC: 205 GPa, 12.3e-6 /K, ν 0.29
   const d = derived(material(DEFAULTS.caseSteel)!);
   close(d.thermalStress!, 252.15, 0.01);

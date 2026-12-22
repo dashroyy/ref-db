@@ -4,8 +4,8 @@
 // links into the tools. All values come from the material library (src/lib/materials.ts); a new entry in
 // materials.json appears here. Maths in src/lib/datasheet.ts (unit-tested); UI only here.
 import MaterialSelect from './MaterialSelect.astro';
-import { MATERIALS, DEFAULTS as D } from '../lib/materials';
-import { derived, galvanicFor, matchRows } from '../lib/datasheet';
+import { MATERIALS, DEFAULTS as D, slug } from '../lib/materials';
+import { derived, galvanicFor, matchRows, sheetCovers } from '../lib/datasheet';
 import xref from '../data/xref.json';
 import specs from '../data/specs.json';
 import { SPECS_V2 } from '../data/specs-v2.mjs';
@@ -30,7 +30,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
   d: derived(m), galv: galvanicFor(m),
   xref: matchRows(m, xref.rows as XRow[]).slice(0, 3).map((r) => ({ name: r.name, en: r.en, enNo: r.enNo, uns: r.uns, aero: r.aero, legacyBs: r.legacyBs })),
   // the spec-builder sheet: its own key, so that it does not replace the library text in `spec`
-  sheet: matchRows(m, SHEETS).slice(0, 1).map((s) => ({ name: s.name, designation: s.designation, forms: s.forms.length, tempers: s.tempers.length }))[0] ?? null,
+  sheet: matchRows(m, SHEETS.filter((s) => sheetCovers(m, s))).slice(0, 1).map((s) => ({ name: s.name, designation: s.designation, forms: s.forms.length, tempers: s.tempers.length }))[0] ?? null,
   domain: DOM_OF[m.name] ? { name: DOM[DOM_OF[m.name][0]].name, note: DOM_OF[m.name][1] } : null,
   caseOk: ['steel', 'ss', 'ti', 'al', 'ni'].includes(m.family) && !!m.Fty && !!m.Ftu && !!m.rho,
 }]));
@@ -42,8 +42,9 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
     <form data-form onsubmit="return false">
       <fieldset>
         <legend>Material</legend>
+        <label class="ds-find">Find<input name="q" type="search" placeholder="part of a name, for example 7075, maraging or EPDM" autocomplete="off" /></label>
         <div class="row2">
-          <label>Material<MaterialSelect name="a" list={MATERIALS} selected={D.caseSteel} /></label>
+          <label>Material<MaterialSelect name="a" list={MATERIALS} selected={slug('D6AC (AMS 6431)')} /></label>
           <label>Compare with<MaterialSelect name="b" list={MATERIALS} blank="(nothing)" /></label>
         </div>
       </fieldset>
@@ -52,6 +53,11 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
       <div class="ds-id" data-id></div>
       <div class="ds-links" data-links></div>
       <div data-tables></div>
+      <div data-detail></div>
+      <figure class="hc-fig" data-hotfig hidden>
+        <svg viewBox="0 0 520 300" data-hot role="img" aria-label="Yield and ultimate strength against temperature"></svg>
+        <figcaption data-hotcap></figcaption>
+      </figure>
       <figure class="hc-fig">
         <svg viewBox="0 0 520 300" data-chart role="img" aria-label="Where the material sits in the library"></svg>
         <figcaption data-cap></figcaption>
@@ -89,7 +95,13 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
   .ds-links a:hover { border-color: var(--rd-accent); }
   .ds-sec { margin: 0 0 0.8rem !important; }
   .ds-sec h5 { margin: 0 0 0.3rem !important; font: 600 0.84rem var(--sl-font); color: var(--rd-ink); }
+  .ds-find { margin: 0 0 0.6rem !important; }
   .ds-tw { overflow-x: auto; }
+  .ds-tw td.txt { text-align: left; white-space: normal; }
+  .ds-comp { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 !important; padding: 0 !important; list-style: none; }
+  .ds-comp li { margin: 0 !important; padding: 0.25rem 0.55rem; border: 1px solid var(--rd-line); border-radius: 5px; font: 500 0.8rem var(--sl-font-mono); }
+  .ds-comp li b { margin-right: 0.35rem; }
+  .ds-src { margin: 0 !important; padding-left: 1.1rem !important; font-size: 0.82rem; }
   .ds-tw table { width: 100%; display: table; margin: 0 !important; }
   .ds-tw td, .ds-tw th { padding: 0.32rem 0.5rem; border-bottom: 1px solid var(--rd-line); text-align: right; white-space: nowrap; }
   .ds-tw td:first-child, .ds-tw th:first-child { text-align: left; white-space: normal; }
@@ -100,6 +112,8 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
 </style>
 
 <script>
+  import { BASIS_TEXT, SCC_TEXT, compText, type Detail, type Source } from '../lib/matdetail-text';
+  type Rec = Omit<Detail, 'src'> & { src: Source[] };
   const NS = 'http://www.w3.org/2000/svg';
   type P = Record<string, number | undefined>;
   type M = { name: string; family: string; familyName: string; kind: string; summary: string; spec: string; p: P; weldable?: boolean; kicDefault: boolean; defaults: string[]; d: P; galv: { key: string; name: string; index: number } | null; xref: Record<string, string>[]; sheet: { name: string; designation: string; forms: number; tempers: number } | null; domain: { name: string; note: string } | null; caseOk: boolean };
@@ -150,6 +164,64 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
     // restore the material from the link: ?m=<key>
     try { const q = new URLSearchParams(location.search).get('m'); if (q && DATA[q]) sel('a').value = q; } catch { /* no URL */ }
     let text = '';
+
+    // the detail records: fetched once, when the datasheet is near the screen
+    let DET: Record<string, Rec> | null = null, failed = false;
+    const load = () => fetch(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/material-detail.json`).then((r) => r.json()).then((j) => { DET = j; run(); }).catch(() => { failed = true; run(); });
+
+    function detail(a: M, aKey: string, b: M | null, bKey: string, T: string[]) {
+      const box = root.querySelector<HTMLElement>('[data-detail]')!, fig = root.querySelector<HTMLElement>('[data-hotfig]')!;
+      const da = DET?.[aKey], db = b ? DET?.[bKey] : undefined;
+      if (!DET) { box.innerHTML = `<p class="hint">${failed ? 'The composition and temperature data did not load. Reload the page.' : 'Loading the composition and temperature data…'}</p>`; fig.hidden = true; return; }
+      if (!da) { box.innerHTML = '<p class="hint">No composition, heat treatment or temperature data for this material yet.</p>'; fig.hidden = true; return; }
+      const row = (label: string, f: (d: Rec) => string | undefined) => {
+        const va = f(da), vb = db ? f(db) : undefined;
+        if (!va && !vb) return '';
+        T.push(`  ${label}: ${va ?? '—'}${db ? ` | ${vb ?? '—'}` : ''}`);
+        return `<tr><td>${label}</td><td class="txt">${esc(va ?? '—')}</td>${db ? `<td class="txt b">${esc(vb ?? '—')}</td>` : ''}</tr>`;
+      };
+      T.push('CONDITION AND BASIS');
+      const rows = [
+        row('Product form', (d) => d.form), row('Basis of the strength values', (d) => BASIS_TEXT[d.basis]),
+        row('Elongation at break', (d) => (d.el === undefined ? undefined : `${d.el}%`)), row('Hardness', (d) => d.hard),
+        row('Melting range', (d) => (d.melt ? (d.melt[0] === d.melt[1] ? `${d.melt[0]} °C` : `${d.melt[0]} to ${d.melt[1]} °C`) : undefined)),
+        row('Heat treatment', (d) => d.ht),
+        row('Resistance to stress corrosion', (d) => (d.scc ? `${SCC_TEXT[d.scc]}${d.sccNote ? `. ${d.sccNote}` : ''}` : undefined)),
+        row('Published fatigue strength', (d) => (d.fat ? `${d.fat[0]} MPa at ${d.fat[1].toExponential(0).replace('e+', ' × 10^')} cycles${d.fat[2] === null ? '' : `, R = ${d.fat[2]}`}, ${d.fat[3]}` : undefined)),
+        row('Watch point', (d) => d.note),
+      ].join('');
+      const comp = (d: Rec, n: string) => (d.comp?.length ? `<section class="ds-sec"><h5>Composition, wt%${db ? `: ${esc(n)}` : ''}</h5><ul class="ds-comp">${d.comp.map((c) => `<li><b>${esc(c[0])}</b>${compText(c)}</li>`).join('')}</ul></section>` : '');
+      if (da.comp) T.push(`COMPOSITION (wt%): ${da.comp.map((c) => `${c[0]} ${compText(c)}`).join(', ')}`);
+      const src = [...new Map([...da.src, ...(db?.src ?? [])].filter(Boolean).map((s) => [s.t, s])).values()];
+      T.push(`SOURCES: ${src.map((s) => s.t).join('; ')}`);
+      box.innerHTML = `<section class="ds-sec"><h5>Condition and basis</h5><div class="ds-tw"><table><tbody>${rows}</tbody></table></div></section>${comp(da, a.name)}${db ? comp(db, b!.name) : ''}
+        ${src.length ? `<section class="ds-sec"><h5>Sources</h5><ul class="ds-src">${src.map((s) => `<li><a href="${esc(s.u)}" rel="noopener">${esc(s.t)}</a></li>`).join('')}</ul></section>` : ''}`;
+      hotChart(a, da, b, db);
+    }
+
+    // strength against temperature: yield solid, ultimate dashed; the second material in blue
+    function hotChart(a: M, da: Rec, b: M | null, db: Rec | undefined) {
+      const fig = root.querySelector<HTMLElement>('[data-hotfig]')!, sv = root.querySelector<SVGSVGElement>('[data-hot]')!;
+      const sets = [{ m: a, h: da.hot, c: 'var(--rd-accent)' }, { m: b, h: db?.hot, c: 'var(--rd-blue)' }].filter((x) => x.m && x.h && x.h.length > 1);
+      fig.hidden = !sets.length;
+      if (!sets.length) return;
+      const W = Math.round(Math.min(900, Math.max(280, sv.clientWidth || 520))), H = 300, L = 52, R = 18, Tp = 34, B = 44;
+      const pts = sets.flatMap((s) => s.h!), t0 = Math.min(...pts.map((p) => p[0])), t1 = Math.max(...pts.map((p) => p[0])), top = Math.max(...pts.flatMap((p) => [p[1] ?? 0, p[2] ?? 0])) * 1.08;
+      const X = (t: number) => L + ((t - t0) / (t1 - t0 || 1)) * (W - L - R), Y = (v: number) => H - B - (v / top) * (H - Tp - B);
+      const step = (range: number, n: number) => [10, 20, 50, 100, 200, 250, 500].find((q) => range / q <= n) ?? 1000, o: string[] = [];
+      const sy = step(top, 6), sx = step(t1 - t0, W < 420 ? 4 : 8);
+      for (let v = 0, k = 0; v <= top && k < 100; v += sy, k++) o.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/><text x="${L - 7}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="var(--rd-muted)">${v}</text>`);
+      for (let v = Math.ceil(t0 / sx) * sx, k = 0; v <= t1 && k < 100; v += sx, k++) o.push(`<line x1="${X(v)}" x2="${X(v)}" y1="${H - B}" y2="${H - B + 4}" stroke="var(--rd-muted)"/><text x="${X(v)}" y="${H - B + 17}" text-anchor="middle" font-size="12" fill="var(--rd-muted)">${v < 0 ? `−${-v}` : v}</text>`);
+      for (const s of sets) for (const [i, dash] of [[1, ''], [2, '6 4']] as [1 | 2, string][]) {
+        const q = s.h!.filter((p) => p[i] !== null);
+        if (q.length < 2) continue;
+        o.push(`<path d="M${q.map((p) => `${X(p[0]).toFixed(1)},${Y(p[i]!).toFixed(1)}`).join(' L')}" fill="none" stroke="${s.c}" stroke-width="2.2"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`, ...q.map((p) => `<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[i]!).toFixed(1)}" r="3.2" fill="${s.c}"/>`));
+      }
+      o.push(`<line x1="${L}" x2="${L + 26}" y1="14" y2="14" stroke="var(--rd-ink)" stroke-width="2.2"/><text x="${L + 32}" y="18" font-size="12" fill="var(--rd-ink)">yield</text><line x1="${L + 82}" x2="${L + 108}" y1="14" y2="14" stroke="var(--rd-ink)" stroke-width="2.2" stroke-dasharray="6 4"/><text x="${L + 114}" y="18" font-size="12" fill="var(--rd-ink)">ultimate</text>`);
+      o.push(`<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">temperature, °C</text><text x="13" y="${(Tp + H - B) / 2}" text-anchor="middle" font-size="12" fill="var(--rd-ink)" transform="rotate(-90 13 ${(Tp + H - B) / 2})">strength, MPa</text>`);
+      sv.setAttribute('viewBox', `0 0 ${W} ${H}`); sv.innerHTML = o.join('');
+      root.querySelector('[data-hotcap]')!.textContent = `Strength at temperature after a short time at heat: ${sets.map((s) => `${s.m!.name}${sets.length > 1 ? (s.m === a ? ' (red)' : ' (blue)') : ''}`).join(' and ')}. Long exposure can lower it further. The points are published values, and the lines only join them.`;
+    }
 
     function run() {
       const a = DATA[sel('a').value], bKey = sel('b').value, b = bKey ? DATA[bKey] : null;
@@ -210,6 +282,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
       </tbody></table></div></section>`;
       if (a.galv) T.push(`ANODIC INDEX: ${a.galv.index.toFixed(2)} V (${a.galv.name})`);
       root.querySelector('[data-tables]')!.innerHTML = html;
+      detail(a, aKey, b, bKey, T);
       text = T.join('\n');
 
       // notes
@@ -251,6 +324,24 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
       window.setTimeout(() => (btn.textContent = 'Copy datasheet'), 1500);
     });
     form.addEventListener('change', run);
+    // Find: hide the options that do not match, and select the first match when Enter is pressed
+    const q = form.elements.namedItem('q') as HTMLInputElement;
+    const hits = () => {
+      const w = q.value.toLowerCase().split(/\s+/).filter(Boolean), out: string[] = [];
+      for (const n of ['a', 'b']) for (const g of Array.from(sel(n).querySelectorAll('optgroup'))) {
+        let any = false;
+        for (const op of Array.from(g.querySelectorAll('option'))) {
+          const m = DATA[op.value], ok = w.every((x) => `${m.name} ${m.familyName} ${m.spec} ${m.xref.map((r) => `${r.en} ${r.enNo} ${r.uns} ${r.aero} ${r.legacyBs}`).join(' ')}`.toLowerCase().includes(x));
+          op.hidden = !ok; any ||= ok;
+          if (ok && n === 'a') out.push(op.value);
+        }
+        g.hidden = !any;
+      }
+      return out;
+    };
+    q.addEventListener('input', hits);
+    q.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter') return; ev.preventDefault(); const h = hits(); if (h.length) { sel('a').value = h[0]; run(); } });
+    if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '600px' }); io.observe(root); } else load();
     if ('ResizeObserver' in window) { let w = 0; new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(svg); }
     run();
   });

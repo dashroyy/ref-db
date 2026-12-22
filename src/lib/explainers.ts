@@ -6117,7 +6117,7 @@ export const INSERT = {
   b: 45, // mm: the outside
   k: 95, // W/m·K
   rho: 1750, // kg/m³
-  cp: 1000, // J/kg·K
+  cp: 1000, // J/kg·K: a warm mean value (the library has 710 at room temperature)
   E: 11000, // MPa
   alpha: 4.5e-6, // 1/K
   nu: 0.2,

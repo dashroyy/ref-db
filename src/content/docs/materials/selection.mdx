@@ -130,25 +130,31 @@ row) to make it the reference for the guideline. Hover to see the values.
 **Function:** contain the chamber pressure. **Objective:** minimum mass. **Constraints:** weldable, a service
 temperature of at least 150 °C, and metallic (for this example). **Free variable:** wall thickness.
 
-1. **Rank by** $\sigma_y/\rho$ (the default of the chart). The first eight, in kN·m/kg:
+1. **Rank by** $\sigma_y/\rho$ (the default of the chart). These are the first ten that have a toughness value in the
+   library, and D6AC and Ti-6Al-4V ELI, in kN·m/kg. Maraging 350 and some β titanium alloys are also near the top, but
+   the library holds no $K_{IC}$ for them:
 
    | # | Material | $\sigma_y/\rho$ | $K_{IC}/\sigma_y$ (√m) | Crack at yield, $Y = 1.12$ |
    | --- | --- | --- | --- | --- |
-   | 1 | Maraging 18Ni-300 | 233 | 0.043 | 0.47 mm |
-   | 2 | Ti-6Al-2Sn-4Zr-2Mo | 218 | 0.066 | 1.09 mm |
-   | 3 | AerMet 100 | 218 | 0.067 | 1.13 mm |
-   | 4 | Maraging 18Ni-250 | 211 | 0.059 | 0.89 mm |
-   | 5 | Ti-6Al-4V | 199 | 0.085 | 1.84 mm |
-   | 6 | Al-Li 2195 | 194 | 0.057 | 0.83 mm |
-   | 7 | Ti-6Al-4V ELI | 187 | 0.120 | 3.68 mm |
-   | 8 | D6AC | 185 | 0.048 | 0.59 mm |
+   | 1 | Ti-6Al-4V, heat treated (STA) | 248 | 0.039 | 0.39 mm |
+   | 2 | Beta-C titanium (STA) | 234 | 0.058 | 0.84 mm |
+   | 3 | Maraging 18Ni-300 | 233 | 0.043 | 0.47 mm |
+   | 4 | AerMet 100 | 218 | 0.073 | 1.36 mm |
+   | 5 | Ferrium M54 | 217 | 0.066 | 1.12 mm |
+   | 6 | Maraging 18Ni-250 | 211 | 0.059 | 0.89 mm |
+   | 7 | Custom 465 | 207 | 0.064 | 1.05 mm |
+   | 8 | IMI 834 | 204 | 0.048 | 0.59 mm |
+   | 9 | Ti-6Al-7Nb | 199 | 0.078 | 1.54 mm |
+   | 10 | Ti-6Al-4V, annealed | 199 | 0.085 | 1.84 mm |
+   | – | Ti-6Al-4V ELI | 178 | 0.127 | 4.07 mm |
+   | – | D6AC | 167 | 0.053 | 0.72 mm |
 
-2. **Check fracture.** The lightest selection, maraging 300, tolerates a crack of only approximately half a millimetre
-   at yield. This is near the limit of reliable inspection. Maraging 250 loses 10% of the mass index, but it tolerates
-   a crack almost two times larger. Ti-6Al-4V ELI loses 20% of the mass index against maraging 300, but it tolerates a
-   crack almost eight times deeper. These numbers show the yield-before-break trade.
-3. **Check what the chart cannot show.** D6AC is eighth on mass and low on toughness, but it was used on many large
-   motors. The reasons are not on the chart. Large forgings and plate are available, the heat treatment and welding are
+2. **Check fracture.** Heat-treated Ti-6Al-4V and maraging 300 tolerate a crack of only approximately half a millimetre
+   or less at yield. This is near the limit of reliable inspection. Maraging 250 loses 10% of the mass index of
+   maraging 300, but it tolerates a crack almost two times larger. Ti-6Al-4V ELI loses 23%, but it tolerates a crack
+   more than eight times deeper. These numbers show the yield-before-break trade.
+3. **Check what the chart cannot show.** D6AC is not in the first ten and is low on toughness, but it was used on many
+   large motors. The reasons are not on the chart. Large forgings and plate are available, the heat treatment and welding are
    well known, the indicative price in the database is approximately a quarter to a third of that of maraging steel, and
    many years of test data support it. Titanium has cost and availability problems in large sections. Maraging steels
    have price and supply risk from cobalt.

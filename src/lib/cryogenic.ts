@@ -61,19 +61,21 @@ const exact = (re: RegExp) => (n: string) => re.test(n);
 // Ordered: the first rule that matches a library material gives its curve. `exact` is true when the curve was
 // measured on that alloy (or one that differs only in temper); otherwise it is the curve of its class.
 const CURVE_RULES: { test: (m: Pick<Material, 'name' | 'family'>) => boolean; key?: string; exact?: (n: string) => boolean }[] = [
+  // no curve held: low-expansion alloys other than Invar 36, duplex steels, intermetallics and Mg-Li are too far from their class
+  { test: (m) => /Super Invar|Alloy 4[28]\b|Incoloy 90[379]|Inconel 783|Ni-Span|Nitinol|LA141/.test(m.name) },
   { test: (m) => /Invar/.test(m.name), key: 'invar', exact: () => true },
-  { test: (m) => /Kovar|AlBeMet|TiAl|Duplex|Rhenium|Iridium|MA956/i.test(m.name) },
+  { test: (m) => /Kovar|AlBeMet|TiAl|Rhenium|Iridium|MA956/i.test(m.name) || (m.family === 'ss' && /Duplex/i.test(m.name)) },
   { test: (m) => /Monel/.test(m.name), key: 'monel', exact: () => true },
   { test: (m) => /Beryllium copper/i.test(m.name), key: 'becu', exact: () => true },
   { test: (m) => /^Beryllium \(/.test(m.name), key: 'be', exact: () => true },
   { test: (m) => /Brass/.test(m.name), key: 'brass' },
   { test: (m) => /9% Ni/.test(m.name), key: 'fe', exact: () => true },
-  { test: (m) => /A286|JBK-75|HR-1/.test(m.name), key: 'aus' },
+  { test: (m) => /A286|JBK-75|HR-1\b/.test(m.name), key: 'aus' },
   { test: (m) => /CP Ti/.test(m.name), key: 'ti', exact: () => true },
   { test: (m) => /TZM|Molybdenum/.test(m.name), key: 'mo' },
   { test: (m) => /Tungsten|W-25Re/.test(m.name), key: 'w' },
-  { test: (m) => /Tantalum|Ta-10W/.test(m.name), key: 'ta' },
-  { test: (m) => /Niobium|Nb-1Zr|C-103/.test(m.name), key: 'nb' },
+  { test: (m) => /Tantalum|Ta-10W|T-111/.test(m.name), key: 'ta' },
+  { test: (m) => /Niobium|Nb-1Zr|C-103|FS-85|C-129Y/.test(m.name), key: 'nb' },
   { test: (m) => m.family === 'poly' && /^PTFE/.test(m.name), key: 'ptfe', exact: () => true },
   { test: (m) => m.family === 'poly' && /PCTFE/.test(m.name), key: 'pctfe', exact: () => true },
   { test: (m) => m.family === 'poly' && /Nylon/.test(m.name), key: 'nylon', exact: () => true },
@@ -95,7 +97,7 @@ export function curveFor(m: Pick<Material, 'name' | 'family'>): { key: string; e
   if (!r || !r.key) return undefined;
   if (r.key === 'ss') {
     const cls = classOf(SS, m);
-    if (cls === 'aus') return { key: 'aus', exact: /304|316/.test(m.name) };
+    if (cls === 'aus') return { key: 'aus', exact: /\b304|\b316/.test(m.name) };
     if (cls === 'mart' || cls === 'ph') return { key: 'fe', exact: false };
     return undefined;
   }
@@ -284,8 +286,8 @@ export const OTHER: ServiceClass = { key: 'other', name: 'No class held', short:
 const TI = METAL_FAMILIES.find((f) => f.key === 'ti')!;
 // Materials whose class is set by name before their family.
 const NAME_RULES: [RegExp, string][] = [
-  [/Invar|Kovar/, 'lowx'], [/A286|JBK-75|HR-1/, 'aus'], [/9% Ni/, 'ni9'], [/^Beryllium \(|AlBeMet/, 'be'], [/Duplex/i, 'dup'],
-  [/TZM|Tungsten|W-25Re/, 'refr-bcc'], [/Niobium|Nb-1Zr|Tantalum|C-103/, 'refr-nb'],
+  [/Invar|Kovar|Alloy 4[28]\b/, 'lowx'], [/A286|JBK-75|HR-1\b/, 'aus'], [/9% Ni/, 'ni9'], [/^Beryllium \(|AlBeMet/, 'be'],
+  [/TZM|Molybdenum|Tungsten|W-25Re/, 'refr-bcc'], [/Niobium|Nb-1Zr|Tantalum|C-103|T-111|FS-85|C-129Y/, 'refr-nb'],
 ];
 
 /** The service class of a library material. Propellant is not screened. */
@@ -297,13 +299,15 @@ export function serviceClassFor(m: Pick<Material, 'name' | 'family'>): ServiceCl
   switch (m.family) {
     case 'ss': {
       const c = classOf(SS, m);
-      if (c === 'aus') return /316|21-6-9|Nitronic/.test(n) ? k('aus') : k('aus-meta');
+      if (c === 'dup') return k('dup');
+      if (c === 'aus') return /\b316|\b310S|904L|254 SMO|A4-80|21-6-9|Nitronic/.test(n) ? k('aus') : k('aus-meta');
       if (c === 'mart' || c === 'ph') return k('mart');
       return OTHER;
     }
     case 'steel': return k('cs');
     case 'al': return k('al');
     case 'ti': {
+      if (/Nitinol/.test(n)) return OTHER;
       if (/ELI/.test(n)) return k('ti-eli');
       const c = classOf(TI, m);
       return c === 'beta' || c === 'tial' ? k('ti-b') : k('ti-ab');
@@ -323,11 +327,14 @@ export function serviceClassFor(m: Pick<Material, 'name' | 'family'>): ServiceCl
 const OVERRIDES: { test: RegExp; okK?: number; warnK?: number; lox?: Rate; gox?: Rate; h2?: Rate; note?: string }[] = [
   { test: /Kovar/, okK: 195, warnK: 4, note: 'ASTM F15 checks that Kovar does not change to martensite at −78.5 °C. Colder than that it can, which changes its size and expansion: check before cryogenic use.' },
   { test: /Monel/, gox: 'ok', note: 'Monel is among the most burn-resistant alloys in oxygen: the choice for parts where the flow impinges.' },
-  { test: /Aluminium bronze/, gox: 'warn', note: 'The aluminium in aluminium bronze makes it less burn-resistant in oxygen than other copper alloys.' },
+  { test: /Super Invar/, okK: 220, warnK: 4, note: 'Super Invar changes phase below about −80 °C and then loses its low expansion for good. Use Invar 36 in the cold.' },
+  { test: /5Al-2\.5Sn \(Gr 6\)/, okK: 200, warnK: 77, note: 'The standard grade is brittle in liquid nitrogen (about 27 MPa√m) and in liquid hydrogen. Use only the ELI grade for cryogenic tanks.' },
+  { test: /CF8M/, note: 'Cast grades contain some ferrite, which lowers their toughness in the cold: ask for impact tests at temperature.' },
+  { test: /Aluminium bronze/i, gox: 'warn', note: 'The aluminium in aluminium bronze makes it less burn-resistant in oxygen than other copper alloys.' },
   { test: /C101|Cu-ETP/, note: 'Oxygen-bearing copper (Cu-ETP) blisters in hot hydrogen. Use oxygen-free copper for hydrogen.' },
   { test: /^Al 7/, note: 'High-strength 7xxx tempers keep their strength in the cold but lose some toughness: check the data at temperature, or use 2219, 2195 or 5083.' },
   { test: /Vespel|polyimide/i, lox: 'warn', note: 'Polyimide is used in oxygen only after impact tests.' },
-  { test: /^(EPDM|NBR|Natural|Silicone|Butyl|Neoprene|Polyurethane)/, gox: 'bad' },
+  { test: /^(EPDM|NBR|Natural|Silicone|Butyl|Neoprene|Polyurethane|SBR|TPU)/, gox: 'bad' },
   { test: /Stainless 304L|304L \/ 316L/, note: '304L is the most used cryogenic stainless steel. For hydrogen, or where it is strained cold, 316L is the more stable choice.' },
 ];
 

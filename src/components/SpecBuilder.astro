@@ -17,7 +17,7 @@ import { SPECS_MG } from '../data/specs-mg.mjs';
 import { SPECS_REFRACT } from '../data/specs-refract.mjs';
 import { MFG } from '../data/specs-mfg.mjs';
 import { MATERIALS } from '../lib/materials';
-import { sameAlloy, matchRows } from '../lib/datasheet';
+import { sheetCovers, matchRows } from '../lib/datasheet';
 import { skeletonSheet, type SpecSheet } from '../lib/callout';
 
 const FAM: Record<string, string> = { steel: 'Steels', ss: 'Stainless & PH steels', ti: 'Titanium', al: 'Aluminium', ni: 'Nickel alloys', cu: 'Copper and brass', mg: 'Magnesium', refract: 'Refractory metals' };
@@ -26,11 +26,11 @@ const FAM: Record<string, string> = { steel: 'Steels', ss: 'Stainless & PH steel
 const words = (x: string) => new Set(x.toLowerCase().replace(/\bgrade\b/g, 'gr').split(/[^a-z0-9]+/).filter(Boolean));
 const keyOf = (s: SpecSheet) => {
   const sw = words(s.name), score = (n: string) => [...words(n)].reduce((a, w) => a + (sw.has(w) ? 1 : -0.5), 0);
-  return MATERIALS.filter((m) => sameAlloy(m, s)).sort((a, b) => score(b.name) - score(a.name))[0]?.key;
+  return MATERIALS.filter((m) => sheetCovers(m, s)).sort((a, b) => score(b.name) - score(a.name))[0]?.key;
 };
 const full: (SpecSheet & { key?: string })[] = ([...SPECS_V2, ...data.specs, ...SPECS_CU, ...SPECS_STEEL, ...SPECS_SS, ...SPECS_AL, ...SPECS_TI, ...SPECS_NI, ...SPECS_MG, ...SPECS_REFRACT] as SpecSheet[]).map((s) => ({ ...s, mfg: MFG[s.name] ?? s.mfg, key: keyOf(s) }));
 // every metal of the material library is in the builder: the ones with no sheet yet get a skeleton callout
-const skeletons = MATERIALS.filter((m) => m.kind === 'metal' && !full.some((s) => sameAlloy(m, s)))
+const skeletons = MATERIALS.filter((m) => m.kind === 'metal' && !full.some((s) => sheetCovers(m, s)))
   .map((m) => ({ ...skeletonSheet(m, matchRows(m, xref.rows as { name: string; family: string; en: string; enNo: string }[])[0]), mfg: MFG[m.name], key: m.key }));
 // the text that the filter searches: the sheet, its standards, and the designation rows of its library material (so a
 // UNS, EN or legacy BS number finds a sheet even when the sheet does not quote it)

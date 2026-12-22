@@ -2,6 +2,7 @@
 // The home page under its heading: the route (the topics of each phase, each one a link) and the questions that lead to
 // a tool. All derived from the topic plan. With ADVANCED off, both show the key topics only (CORE in src/data/zones.mjs).
 import Ico from './Ico.astro';
+import { MATERIALS } from '../../lib/materials';
 import { PHASES, route, hrefOf, word } from '../../data/zones.mjs';
 
 const base = import.meta.env.BASE_URL;
@@ -9,7 +10,7 @@ const items = route();
 
 // v1 HOME_TASKS, verbatim questions; each lands on its zone (v2 page or v1 archive).
 const TASKS = [
-  { q: 'Which alloy should I use?', z: 'materials', d: '156 materials on a property chart, ranked by what the part actually needs' },
+  { q: 'Which alloy should I use?', z: 'materials', d: `${MATERIALS.length} materials on a property chart, ranked by what the part actually needs` },
   { q: 'How thick does the case wall have to be?', z: 'pv', d: 'Thin wall, Lamé, proof and burst, and the failure mode that governs' },
   { q: 'Will the grain survive cold soak?', z: 'grain', d: 'Bore strain and bond stress against capability at temperature' },
   { q: 'How thick does the insulation need to be?', z: 'ablative', d: 'Erosion, char and soak-back, with the bondline limit' },

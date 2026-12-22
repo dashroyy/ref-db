@@ -100,8 +100,8 @@ those pages in the third figure.
    exponent of the alloy, $m = 2.25$ for D6AC. With it, the same events are 2.25 cycles, and 1.01 after the proof
    test. With the life factor of 4, a flaw that NDT can miss must last 9.0 cycles. A flaw that the proof test leaves
    must last only the cycles after the proof test: 4.04. ([Duty cycle](../duty-cycle/))
-2. **Material.** D6AC has 1520 MPa ultimate strength, 1450 MPa yield, a density of 7.85 g/cm³ and
-   $K_{IC} = 70$ MPa√m. Its $(K_{IC}/F_{ty})^2$ is 2.3 mm. This is approximately the depth of flaw that it holds at
+2. **Material.** For this example only, D6AC has 1520 MPa ultimate strength, 1450 MPa yield, a density of
+   7.85 g/cm³ and $K_{IC} = 70$ MPa√m. (The handbook minimum yield is 1310 MPa: see **Change the alloy** below.) Its $(K_{IC}/F_{ty})^2$ is 2.3 mm. This is approximately the depth of flaw that it holds at
    yield. ([Materials](../../materials/selection/))
 3. **MEOP.** The 8.8 MPa at 20 °C becomes 9.53 MPa on the 60 °C day. The variations add 5.14% (root-sum-square), so
    MEOP is 10.02 MPa. ([Propellant](../../motor/propellant/))
@@ -157,9 +157,11 @@ those pages in the third figure.
 
 Open **Compare case alloys** with the example factors. Each alloy gets its own wall.
 
-- **15CDV6** has a 2.23 mm wall and leaks first, with a margin of 1.9 on crack length. The case is 7.2 kg heavier, so
-  Δv decreases by 115 m/s to 1956 m/s. Its buckling margin is +1.97.
-- **HP 9-4-30** is almost as strong as D6AC and much tougher. Its 1.41 mm wall leaks first, with a margin of 2.4 on
+- **D6AC with its handbook minimum yield** (1310 MPa) needs a 1.41 mm wall. Proof yield then governs, not burst. The
+  case is 0.25 kg heavier, and each conclusion below stays the same.
+- **15CDV6** has a 2.34 mm wall and leaks first, with a margin of 1.9 on crack length. The case is 8.2 kg heavier, so
+  Δv decreases by 130 m/s to 1941 m/s. Its buckling margin is +2.36.
+- **HP 9-4-30** is almost as strong as D6AC and much tougher. Its 1.41 mm wall leaks first, with a margin of 2.8 on
   length. It gives only 4 m/s less Δv, but it also fails the vacuum check, with a margin of −0.07. A ring at
   mid-length gives +0.84.
 - **AerMet 100 and maraging 18Ni-250** give more Δv (2115 and 2090 m/s), and both leak first. But their walls are so

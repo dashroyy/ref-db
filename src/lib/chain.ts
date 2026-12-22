@@ -97,7 +97,7 @@ export const CASE_MATERIALS: CaseMat[] = MATERIALS
 
 /** The comparison: classic case alloys of the library, by family. */
 export const CANDIDATES = [
-  'D6AC (AMS 6431)', '15CDV6 (1.7734)', 'Maraging 18Ni-250', 'Maraging 18Ni-300', '300M', 'AerMet 100', 'HP 9-4-30',
+  'D6AC, example motor (illustrative)', 'D6AC (AMS 6431)', '15CDV6 (1.7734)', 'Maraging 18Ni-250', 'Maraging 18Ni-300', '300M', 'AerMet 100', 'HP 9-4-30',
   '4340 / EN24T', '4130 (25CrMo4)', '17-4PH (H1025)', '15-5PH (H1025)', '13-8Mo PH (H1000)', 'Custom 465',
   '301 stainless (full hard)', 'Ti-6Al-4V (Gr 5)', 'Ti-6Al-4V ELI (Gr 23)', 'Ti-6Al-6V-2Sn', 'Ti-3Al-2.5V (Gr 9)',
   'Al 2219-T87', 'Al-Li 2195', 'Al 7075-T73', 'Al 7050-T7451', 'Al 6061-T6', 'Inconel 718',

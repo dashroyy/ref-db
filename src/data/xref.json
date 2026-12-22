@@ -176,7 +176,7 @@
       "family": "mg",
       "en": "EN-MC35110 / MgZn4RE1Zr",
       "enNo": "—",
-      "legacyBs": "BS 2970 MAG6",
+      "legacyBs": "BS 2970 MAG5",
       "uns": "M16410",
       "aero": "AMS 4439",
       "note": "Pressure-tight castings, gearbox housings."
@@ -248,7 +248,7 @@
       "enNo": "3.7165 (see note)",
       "legacyBs": "—",
       "uns": "R56401",
-      "aero": "AMS 4907 / ISO 5832-2",
+      "aero": "AMS 4907 / ISO 5832-3",
       "note": "Fracture-critical and cryogenic grade. UNS R56401 distinguishes it from Grade 5."
     },
     {
@@ -427,7 +427,7 @@
       "en": "X8Ni9 (EN 10028-4)",
       "enNo": "1.5662",
       "legacyBs": "—",
-      "uns": "—",
+      "uns": "K81340",
       "aero": "ASTM A553 Type I / A353",
       "note": "Cryogenic plate: LNG tanks and vessels."
     },
@@ -465,7 +465,7 @@
       "name": "Grey cast iron (EN-GJL-250)",
       "family": "steel",
       "en": "EN-GJL-250 (EN 1561)",
-      "enNo": "EN-JL1040",
+      "enNo": "5.1301",
       "legacyBs": "BS 1452 Grade 250",
       "uns": "F12401",
       "aero": "EN 1561",
@@ -666,7 +666,7 @@
       "family": "ni",
       "en": "NiCr19Fe19Nb5Mo3 (EN 10302)",
       "enNo": "2.4668",
-      "legacyBs": "HR 8 / HR 401",
+      "legacyBs": "—",
       "uns": "N07718",
       "aero": "AMS 5662 / 5663",
       "note": "The PH superalloy workhorse."
@@ -676,7 +676,7 @@
       "family": "ni",
       "en": "NiCr22Mo9Nb",
       "enNo": "2.4856",
-      "legacyBs": "HR 6",
+      "legacyBs": "BS 3072 / 3074 / 3076 NA21",
       "uns": "N06625",
       "aero": "AMS 5599 / 5666",
       "note": "Weldable, oxidation resistant, serves hotter than 718."
@@ -686,7 +686,7 @@
       "family": "ni",
       "en": "NiCr15Fe",
       "enNo": "2.4816",
-      "legacyBs": "HR 204",
+      "legacyBs": "BS 3072 to 3076 NA14",
       "uns": "N06600",
       "aero": "AMS 5540",
       "note": "General high-temperature."
@@ -706,7 +706,7 @@
       "family": "ni",
       "en": "NiCr19Co14Mo4Ti3Al",
       "enNo": "2.4654",
-      "legacyBs": "HR 10",
+      "legacyBs": "—",
       "uns": "N07001",
       "aero": "AMS 5704 / 5708",
       "note": "Where 718 runs out of temperature."
@@ -716,7 +716,7 @@
       "family": "ni",
       "en": "NiCr22Fe18Mo",
       "enNo": "2.4665",
-      "legacyBs": "HR 6 (rel.)",
+      "legacyBs": "BS HR 6 / HR 204",
       "uns": "N06002",
       "aero": "AMS 5536",
       "note": "Formable hot sheet-metal structure."
@@ -728,7 +728,7 @@
       "enNo": "2.4733",
       "legacyBs": "—",
       "uns": "N06230",
-      "aero": "AMS 5878",
+      "aero": "AMS 5878 / 5891",
       "note": "Outstanding oxidation resistance to approximately 1150 °C."
     },
     {
@@ -738,7 +738,7 @@
       "enNo": "2.4683",
       "legacyBs": "—",
       "uns": "R30188",
-      "aero": "AMS 5772",
+      "aero": "AMS 5608 / 5772",
       "note": "Cobalt-base hot-section alloy."
     },
     {
@@ -756,7 +756,7 @@
       "family": "ni",
       "en": "X5NiCrTi26-15 (EN 10269)",
       "enNo": "1.4980",
-      "legacyBs": "—",
+      "legacyBs": "BS HR 51 / HR 52",
       "uns": "S66286",
       "aero": "AMS 5731 / 5737",
       "note": "Budget superalloy fastener stock to approximately 650 °C."
@@ -768,7 +768,7 @@
       "enNo": "2.4360",
       "legacyBs": "BS 3072 NA13",
       "uns": "N04400",
-      "aero": "EN 10204",
+      "aero": "AMS 4544 / 4574",
       "note": "Seawater and oxygen service."
     },
     {
@@ -805,7 +805,7 @@
       "name": "Inconel 617",
       "family": "ni",
       "en": "NiCr23Co12Mo",
-      "enNo": "2.4663",
+      "enNo": "2.4663a",
       "legacyBs": "—",
       "uns": "N06617",
       "aero": "AMS 5887",
@@ -1168,7 +1168,7 @@
       "enNo": "—",
       "legacyBs": "—",
       "uns": "R04295",
-      "aero": "AMS 7857",
+      "aero": "AMS 7852 sheet / 7857 bar",
       "note": "Radiation-cooled nozzle extensions. Needs silicide coating."
     },
     {
@@ -1182,7 +1182,7 @@
       "note": "Creep-resistant hot structure and tooling."
     },
     {
-      "name": "Tungsten / W-25Re",
+      "name": "Tungsten (pure, wrought)",
       "family": "refract",
       "en": "No EN designation",
       "enNo": "—",
@@ -1220,6 +1220,2146 @@
       "uns": "—",
       "aero": "ASTM B777 (Classes 1 to 4)",
       "note": "Ballast, balance weights and radiation shielding."
+    },
+    {
+      "name": "4330V",
+      "family": "steel",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "K23080",
+      "aero": "AMS 6411 / 6427",
+      "note": "Tougher than 4340 at the same strength."
+    },
+    {
+      "name": "4340 (AMS 6414)",
+      "family": "steel",
+      "en": "34CrNiMo6 (nearest)",
+      "enNo": "1.6582 (nearest)",
+      "legacyBs": "—",
+      "uns": "G43406",
+      "aero": "AMS 6414 (VAR)",
+      "note": "Vacuum-remelted 4340 for 1793 MPa parts."
+    },
+    {
+      "name": "Hy-Tuf (220 ksi, AMS 6425)",
+      "family": "steel",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "K32550",
+      "aero": "AMS 6425",
+      "note": "Good toughness at 1517 MPa with little alloy content."
+    },
+    {
+      "name": "9310",
+      "family": "steel",
+      "en": "10NiCrMo13-5",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "G93106",
+      "aero": "AMS 6265 / 6267",
+      "note": "Gear steel with a carburised case."
+    },
+    {
+      "name": "8620",
+      "family": "steel",
+      "en": "20NiCrMo2-2 (EN 10084)",
+      "enNo": "1.6523",
+      "legacyBs": "BS 970 805M20",
+      "uns": "G86200",
+      "aero": "AMS 6274 / 6276",
+      "note": "Cheap carburising steel for general gears and pins."
+    },
+    {
+      "name": "18CrNiMo7-6",
+      "family": "steel",
+      "en": "18CrNiMo7-6 (EN 10084)",
+      "enNo": "1.6587",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN 10084",
+      "note": "Heavy-duty gears and pinions."
+    },
+    {
+      "name": "16MnCr5",
+      "family": "steel",
+      "en": "16MnCr5 (EN 10084)",
+      "enNo": "1.7131",
+      "legacyBs": "BS 970 527M17",
+      "uns": "—",
+      "aero": "EN 10084",
+      "note": "General pins, small gears and camshafts."
+    },
+    {
+      "name": "EN40B",
+      "family": "steel",
+      "en": "31CrMo12",
+      "enNo": "1.8515",
+      "legacyBs": "BS 970 722M24 (EN40B)",
+      "uns": "—",
+      "aero": "—",
+      "note": "Nitrided shafts and spindles."
+    },
+    {
+      "name": "31CrMoV9",
+      "family": "steel",
+      "en": "31CrMoV9",
+      "enNo": "1.8519",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Nitrided gears and spindles."
+    },
+    {
+      "name": "36NiCrMo16",
+      "family": "steel",
+      "en": "36NiCrMo16",
+      "enNo": "1.6773",
+      "legacyBs": "BS 970 835M30 (similar)",
+      "uns": "—",
+      "aero": "—",
+      "note": "Deep-hardening shafts and gears."
+    },
+    {
+      "name": "35NCD16",
+      "family": "steel",
+      "en": "36NiCrMo16 (similar)",
+      "enNo": "1.6773",
+      "legacyBs": "BS 970 835M30 (similar)",
+      "uns": "—",
+      "aero": "35NCD16",
+      "note": "French landing gear and shaft steel."
+    },
+    {
+      "name": "Ferrium M54",
+      "family": "steel",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "K91973",
+      "aero": "AMS 6516",
+      "note": "Alternative to AerMet 100 with less cobalt."
+    },
+    {
+      "name": "HP 9-4-20",
+      "family": "steel",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "K91472",
+      "aero": "AMS 6523",
+      "note": "Best stress corrosion class of the 9Ni-4Co steels."
+    },
+    {
+      "name": "H-11 Mod (5Cr-Mo-V)",
+      "family": "steel",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "T20811",
+      "aero": "AMS 6487 / 6488 / 6437",
+      "note": "Hot bolts and springs to 500 °C."
+    },
+    {
+      "name": "Maraging 18Ni-350",
+      "family": "steel",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "AMS 6515",
+      "note": "For small parts at the highest strength."
+    },
+    {
+      "name": "52100",
+      "family": "steel",
+      "en": "100Cr6 (EN ISO 683-17)",
+      "enNo": "1.3505",
+      "legacyBs": "—",
+      "uns": "G52986",
+      "aero": "—",
+      "note": "Rolling bearings and precision shafts."
+    },
+    {
+      "name": "51CrV4",
+      "family": "steel",
+      "en": "51CrV4",
+      "enNo": "1.8159",
+      "legacyBs": "BS 970 735A50 (EN47)",
+      "uns": "—",
+      "aero": "—",
+      "note": "Springs, clips and disc springs."
+    },
+    {
+      "name": "1018",
+      "family": "steel",
+      "en": "C15E / C16E (nearest)",
+      "enNo": "1.1141 (nearest)",
+      "legacyBs": "BS 970 080A15 (nearest)",
+      "uns": "G10180",
+      "aero": "—",
+      "note": "US equal of UK mild steel bar."
+    },
+    {
+      "name": "1045",
+      "family": "steel",
+      "en": "C45E (EN 10083-2)",
+      "enNo": "1.1191",
+      "legacyBs": "BS 970 080M46",
+      "uns": "—",
+      "aero": "—",
+      "note": "Shafts, studs and keys."
+    },
+    {
+      "name": "EN1A leaded / 12L14",
+      "family": "steel",
+      "en": "11SMnPb30 (EN 10087)",
+      "enNo": "1.0718",
+      "legacyBs": "BS 970 230M07 Pb",
+      "uns": "—",
+      "aero": "—",
+      "note": "Fast turned parts at low load."
+    },
+    {
+      "name": "Structural steel S275",
+      "family": "steel",
+      "en": "S275JR (EN 10025-2)",
+      "enNo": "1.0044",
+      "legacyBs": "BS 4360 43B",
+      "uns": "—",
+      "aero": "EN 10025-2",
+      "note": "Frames and brackets."
+    },
+    {
+      "name": "S690QL",
+      "family": "steel",
+      "en": "S690QL (EN 10025-6)",
+      "enNo": "1.8928",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN 10025-6",
+      "note": "Light lifting and test structure. Near ASTM A514."
+    },
+    {
+      "name": "S960QL",
+      "family": "steel",
+      "en": "S960QL (EN 10025-6)",
+      "enNo": "1.8933",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN 10025-6",
+      "note": "Crane booms and light rigs."
+    },
+    {
+      "name": "ASTM A36",
+      "family": "steel",
+      "en": "S235 / S275 (nearest)",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "ASTM A36",
+      "note": "US frames and ground equipment."
+    },
+    {
+      "name": "ASTM A516 Gr 70",
+      "family": "steel",
+      "en": "P355GH (nearest)",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "ASTM A516 / ASME SA-516",
+      "note": "US vessel plate."
+    },
+    {
+      "name": "P265GH",
+      "family": "steel",
+      "en": "P265GH (EN 10028-2)",
+      "enNo": "1.0425",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN 10028-2",
+      "note": "Vessel plate with hot strength data."
+    },
+    {
+      "name": "ASTM A350 LF2",
+      "family": "steel",
+      "en": "S355J2G3 (nearest)",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "ASTM A350 / ASME SA-350",
+      "note": "Low-temperature flanges and fittings."
+    },
+    {
+      "name": "ASTM A193 B7",
+      "family": "steel",
+      "en": "42CrMo4 (EN 10269)",
+      "enNo": "1.7225",
+      "legacyBs": "—",
+      "uns": "G41400",
+      "aero": "ASTM A193 / ASME SA-193",
+      "note": "Flange studs with A194 2H nuts."
+    },
+    {
+      "name": "HY-80",
+      "family": "steel",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "K31820",
+      "aero": "—",
+      "note": "Tough plate for hulls and blast structure."
+    },
+    {
+      "name": "HY-100",
+      "family": "steel",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "K32045",
+      "aero": "—",
+      "note": "Stronger version of HY-80."
+    },
+    {
+      "name": "Ductile iron EN-GJS-400-15",
+      "family": "steel",
+      "en": "EN-GJS-400-15 (EN 1563)",
+      "enNo": "5.3106",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN 1563",
+      "note": "Ductile castings: housings and valve bodies."
+    },
+    {
+      "name": "Ductile iron EN-GJS-500-7",
+      "family": "steel",
+      "en": "EN-GJS-500-7 (EN 1563)",
+      "enNo": "5.3200",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN 1563",
+      "note": "Frames, hubs and hydraulic parts."
+    },
+    {
+      "name": "Tool steel P20",
+      "family": "steel",
+      "en": "40CrMnMo7 (nearest)",
+      "enNo": "1.2311 (nearest)",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN ISO 4957",
+      "note": "Pre-hardened moulds, mandrels and tooling."
+    },
+    {
+      "name": "Stainless 304",
+      "family": "ss",
+      "en": "X5CrNi18-10 (EN 10088-3)",
+      "enNo": "1.4301",
+      "legacyBs": "BS 970 304S31",
+      "uns": "S30400",
+      "aero": "AMS 5513",
+      "note": "General austenitic. Sensitises when welded in thick sections."
+    },
+    {
+      "name": "Stainless 316",
+      "family": "ss",
+      "en": "X5CrNiMo17-12-2 (EN 10088-3)",
+      "enNo": "1.4401",
+      "legacyBs": "BS 970 316S31",
+      "uns": "S31600",
+      "aero": "AMS 5524",
+      "note": "Molybdenum grade for chlorides."
+    },
+    {
+      "name": "Stainless 316Ti",
+      "family": "ss",
+      "en": "X6CrNiMoTi17-12-2 (EN 10088-3)",
+      "enNo": "1.4571",
+      "legacyBs": "BS 970 320S31",
+      "uns": "S31635",
+      "aero": "EN 10088-3",
+      "note": "Stabilised 316 for welds in hot service."
+    },
+    {
+      "name": "Stainless 310S",
+      "family": "ss",
+      "en": "X8CrNi25-21",
+      "enNo": "1.4845",
+      "legacyBs": "BS 970 310S16",
+      "uns": "S31008",
+      "aero": "—",
+      "note": "Heat-resisting austenitic for hot fixtures."
+    },
+    {
+      "name": "Stainless 347H",
+      "family": "ss",
+      "en": "X7CrNiNb18-10",
+      "enNo": "1.4912",
+      "legacyBs": "BS 970 347S31",
+      "uns": "S34709",
+      "aero": "AMS 5512",
+      "note": "High-carbon 347 for creep service."
+    },
+    {
+      "name": "Stainless 904L",
+      "family": "ss",
+      "en": "X1NiCrMoCu25-20-5",
+      "enNo": "1.4539",
+      "legacyBs": "BS 904S13",
+      "uns": "N08904",
+      "aero": "—",
+      "note": "Super austenitic for acids."
+    },
+    {
+      "name": "254 SMO (S31254)",
+      "family": "ss",
+      "en": "X1CrNiMoCuN20-18-7",
+      "enNo": "1.4547",
+      "legacyBs": "—",
+      "uns": "S31254",
+      "aero": "—",
+      "note": "6% molybdenum austenitic."
+    },
+    {
+      "name": "A2-70 fastener (ISO 3506-1)",
+      "family": "ss",
+      "en": "X5CrNi18-10 (typical)",
+      "enNo": "1.4301",
+      "legacyBs": "—",
+      "uns": "S30400",
+      "aero": "ISO 3506-1",
+      "note": "Marked A2-70 on the head."
+    },
+    {
+      "name": "A4-80 fastener (ISO 3506-1)",
+      "family": "ss",
+      "en": "X5CrNiMo17-12-2 (typical)",
+      "enNo": "1.4401",
+      "legacyBs": "—",
+      "uns": "S31600",
+      "aero": "ISO 3506-1",
+      "note": "Marked A4-80 on the head."
+    },
+    {
+      "name": "Nitronic 50 (XM-19)",
+      "family": "ss",
+      "en": "—",
+      "enNo": "1.3964",
+      "legacyBs": "—",
+      "uns": "S20910",
+      "aero": "—",
+      "note": "Also called 22-13-5. The EN number is the nearest grade."
+    },
+    {
+      "name": "Nitronic 32 (S24100)",
+      "family": "ss",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "S24100",
+      "aero": "—",
+      "note": "Also called 18Cr-2Ni-12Mn."
+    },
+    {
+      "name": "304 stainless (half hard)",
+      "family": "ss",
+      "en": "X5CrNi18-10",
+      "enNo": "1.4301",
+      "legacyBs": "BS 304S31",
+      "uns": "S30400",
+      "aero": "AMS 5911",
+      "note": "Cold-rolled temper strip."
+    },
+    {
+      "name": "Stainless 416",
+      "family": "ss",
+      "en": "X12CrS13 (EN 10088-3)",
+      "enNo": "1.4005",
+      "legacyBs": "BS 970 416S21",
+      "uns": "S41600",
+      "aero": "ASTM A582",
+      "note": "Free-machining martensitic."
+    },
+    {
+      "name": "Stainless 420 (hardened)",
+      "family": "ss",
+      "en": "X20Cr13 (EN 10088-3)",
+      "enNo": "1.4021",
+      "legacyBs": "BS 970 420S37",
+      "uns": "S42000",
+      "aero": "AMS 5621",
+      "note": "Hardenable to approximately 48 HRC."
+    },
+    {
+      "name": "Stainless 430",
+      "family": "ss",
+      "en": "X6Cr17 (EN 10088-2)",
+      "enNo": "1.4016",
+      "legacyBs": "BS 970 430S17",
+      "uns": "S43000",
+      "aero": "—",
+      "note": "Ferritic. A magnet attracts it."
+    },
+    {
+      "name": "Stainless 446",
+      "family": "ss",
+      "en": "—",
+      "enNo": "1.4763",
+      "legacyBs": "—",
+      "uns": "S44600",
+      "aero": "—",
+      "note": "The EN number is a similar grade."
+    },
+    {
+      "name": "17-4PH (H900)",
+      "family": "ss",
+      "en": "X5CrNiCuNb16-4 (EN 10088-3)",
+      "enNo": "1.4542",
+      "legacyBs": "—",
+      "uns": "S17400",
+      "aero": "AMS 5643",
+      "note": "Peak-aged condition."
+    },
+    {
+      "name": "17-4PH (H1150)",
+      "family": "ss",
+      "en": "X5CrNiCuNb16-4 (EN 10088-3)",
+      "enNo": "1.4542",
+      "legacyBs": "—",
+      "uns": "S17400",
+      "aero": "AMS 5643",
+      "note": "Overaged condition."
+    },
+    {
+      "name": "15-5PH (H1150)",
+      "family": "ss",
+      "en": "X5CrNiCuNb15-5",
+      "enNo": "1.4545",
+      "legacyBs": "—",
+      "uns": "S15500",
+      "aero": "AMS 5659",
+      "note": "Overaged condition."
+    },
+    {
+      "name": "13-8Mo PH (H950)",
+      "family": "ss",
+      "en": "X3CrNiMoAl13-8-2",
+      "enNo": "1.4534",
+      "legacyBs": "—",
+      "uns": "S13800",
+      "aero": "AMS 5629",
+      "note": "Peak-aged condition."
+    },
+    {
+      "name": "PH15-7Mo (RH950)",
+      "family": "ss",
+      "en": "X8CrNiMoAl15-7-2",
+      "enNo": "1.4532",
+      "legacyBs": "—",
+      "uns": "S15700",
+      "aero": "AMS 5520",
+      "note": "Sheet. State the full temper code."
+    },
+    {
+      "name": "AM-350 (SCT850)",
+      "family": "ss",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "S35000",
+      "aero": "AMS 5548",
+      "note": "Sub-zero cooled and tempered."
+    },
+    {
+      "name": "AM-355 (SCT1000)",
+      "family": "ss",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "S35500",
+      "aero": "AMS 5743",
+      "note": "Sub-zero cooled and tempered."
+    },
+    {
+      "name": "Custom 450 (H1050)",
+      "family": "ss",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "S45000",
+      "aero": "AMS 5763",
+      "note": "Proprietary PH grade. Can be used without ageing."
+    },
+    {
+      "name": "Greek Ascoloy 418 (566 °C temper)",
+      "family": "ss",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "S41800",
+      "aero": "AMS 5616",
+      "note": "Tungsten martensitic, 12Cr-2Ni-3W."
+    },
+    {
+      "name": "Ferrium S53",
+      "family": "ss",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "S10500",
+      "aero": "AMS 5922",
+      "note": "10% Cr, 14% Co secondary-hardening steel."
+    },
+    {
+      "name": "1.4313 (QT780)",
+      "family": "ss",
+      "en": "X3CrNiMo13-4 (EN 10088-3)",
+      "enNo": "1.4313",
+      "legacyBs": "—",
+      "uns": "S41500",
+      "aero": "—",
+      "note": "Forged and wrought form of CA6NM."
+    },
+    {
+      "name": "1.4418 (QT900)",
+      "family": "ss",
+      "en": "X4CrNiMo16-5-1 (EN 10088-3)",
+      "enNo": "1.4418",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Low-carbon martensitic for marine shafts."
+    },
+    {
+      "name": "Lean duplex 2101 (1.4162)",
+      "family": "ss",
+      "en": "X2CrMnNiN21-5-1",
+      "enNo": "1.4162",
+      "legacyBs": "—",
+      "uns": "S32101",
+      "aero": "—",
+      "note": "Lean duplex, manganese for nickel."
+    },
+    {
+      "name": "Lean duplex 2304 (1.4362)",
+      "family": "ss",
+      "en": "X2CrNiN23-4 (EN 10088-2)",
+      "enNo": "1.4362",
+      "legacyBs": "—",
+      "uns": "S32304",
+      "aero": "—",
+      "note": "Duplex without molybdenum."
+    },
+    {
+      "name": "Zeron 100 (1.4501)",
+      "family": "ss",
+      "en": "X2CrNiMoCuWN25-7-4 (EN 10088-2)",
+      "enNo": "1.4501",
+      "legacyBs": "—",
+      "uns": "S32760",
+      "aero": "ASTM A182 F55",
+      "note": "Super duplex with tungsten."
+    },
+    {
+      "name": "CF8M casting (cast 316)",
+      "family": "ss",
+      "en": "GX5CrNiMo19-11-2",
+      "enNo": "1.4408",
+      "legacyBs": "—",
+      "uns": "J92900",
+      "aero": "ASTM A351",
+      "note": "Cast equivalent of 316."
+    },
+    {
+      "name": "316L L-PBF (annealed)",
+      "family": "ss",
+      "en": "X2CrNiMo17-12-2 (powder)",
+      "enNo": "1.4404",
+      "legacyBs": "—",
+      "uns": "S31603",
+      "aero": "—",
+      "note": "Laser powder bed fusion."
+    },
+    {
+      "name": "17-4PH L-PBF (H900)",
+      "family": "ss",
+      "en": "X5CrNiCuNb16-4 (powder)",
+      "enNo": "1.4542",
+      "legacyBs": "—",
+      "uns": "S17400",
+      "aero": "—",
+      "note": "Laser powder bed fusion."
+    },
+    {
+      "name": "FV520B (1.4594)",
+      "family": "ss",
+      "en": "X5CrNiMoCuNb14-5",
+      "enNo": "1.4594",
+      "legacyBs": "BS S143",
+      "uns": "—",
+      "aero": "DEF STAN 95-16",
+      "note": "The row was missing for an existing library entry."
+    },
+    {
+      "name": "Aluminium 1100",
+      "family": "al",
+      "en": "EN AW-1100",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A91100",
+      "aero": "ASTM B209",
+      "note": "Commercially pure. 1050A is the usual UK choice."
+    },
+    {
+      "name": "Aluminium 2011",
+      "family": "al",
+      "en": "EN AW-2011",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A92011",
+      "aero": "ASTM B211 / AMS-QQ-A-225/3",
+      "note": "Free-machining bar for turned parts."
+    },
+    {
+      "name": "Aluminium 2014",
+      "family": "al",
+      "en": "EN AW-2014",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A92014",
+      "aero": "AMS 4029 (plate) / AMS 4121, 4153 (bar)",
+      "note": "The US alloy. 2014A is the European version with tighter limits."
+    },
+    {
+      "name": "Aluminium 2017A",
+      "family": "al",
+      "en": "EN AW-2017A",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A92017",
+      "aero": "AMS 4118 (2017-T4 bar)",
+      "note": "Machining bar. 2017 is the US equivalent."
+    },
+    {
+      "name": "Aluminium 2024-T351",
+      "family": "al",
+      "en": "EN AW-2024 / AlCu4Mg1",
+      "enNo": "3.1355",
+      "legacyBs": "—",
+      "uns": "A92024",
+      "aero": "AMS-QQ-A-250/4",
+      "note": "Stretched plate. Same alloy as 2024-T3 sheet."
+    },
+    {
+      "name": "Aluminium 2024-T851",
+      "family": "al",
+      "en": "EN AW-2024 / AlCu4Mg1",
+      "enNo": "3.1355",
+      "legacyBs": "—",
+      "uns": "A92024",
+      "aero": "AMS-QQ-A-250/4",
+      "note": "Aged temper of 2024 plate."
+    },
+    {
+      "name": "Aluminium 2124",
+      "family": "al",
+      "en": "EN AW-2124",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A92124",
+      "aero": "AMS 4101",
+      "note": "High-purity version of 2024 for thick plate."
+    },
+    {
+      "name": "Aluminium 2219-T62",
+      "family": "al",
+      "en": "EN AW-2219 / AlCu6Mn",
+      "enNo": "3.1341",
+      "legacyBs": "—",
+      "uns": "A92219",
+      "aero": "AMS-QQ-A-250/30 / AMS 4031",
+      "note": "User heat-treated temper of 2219."
+    },
+    {
+      "name": "Aluminium 2219-T851",
+      "family": "al",
+      "en": "EN AW-2219 / AlCu6Mn",
+      "enNo": "3.1341",
+      "legacyBs": "—",
+      "uns": "A92219",
+      "aero": "AMS-QQ-A-250/30",
+      "note": "Stress-relieved plate temper."
+    },
+    {
+      "name": "Al-Li 2090",
+      "family": "al",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A92090",
+      "aero": "AMS 4251",
+      "note": "Second-generation aluminium-lithium sheet."
+    },
+    {
+      "name": "Aluminium 3003",
+      "family": "al",
+      "en": "EN AW-3003",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A93003",
+      "aero": "ASTM B209",
+      "note": "Manganese alloy for formed sheet."
+    },
+    {
+      "name": "Aluminium 4032",
+      "family": "al",
+      "en": "EN AW-4032",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A94032",
+      "aero": "ASTM B211 (bar)",
+      "note": "Silicon forging alloy with low thermal expansion."
+    },
+    {
+      "name": "Aluminium 5052",
+      "family": "al",
+      "en": "EN AW-5052",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A95052",
+      "aero": "AMS 4016 (H32) / AMS 4017 (H34)",
+      "note": "US general sheet. 5251 is the usual UK choice."
+    },
+    {
+      "name": "Aluminium 5086",
+      "family": "al",
+      "en": "EN AW-5086",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A95086",
+      "aero": "AMS-QQ-A-250/7 / ASTM B928",
+      "note": "Marine plate, slightly weaker than 5083."
+    },
+    {
+      "name": "Aluminium 5454",
+      "family": "al",
+      "en": "EN AW-5454",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A95454",
+      "aero": "EN 485-2",
+      "note": "Welded tanks for warm service."
+    },
+    {
+      "name": "Aluminium 5456",
+      "family": "al",
+      "en": "EN AW-5456",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A95456",
+      "aero": "AMS-QQ-A-250/9 / ASTM B928",
+      "note": "The strongest common 5000 series plate."
+    },
+    {
+      "name": "Aluminium 5754",
+      "family": "al",
+      "en": "EN AW-5754",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A95754",
+      "aero": "EN 485-2",
+      "note": "General welded sheet and tread plate."
+    },
+    {
+      "name": "Aluminium 6005A",
+      "family": "al",
+      "en": "EN AW-6005A",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A96005",
+      "aero": "EN 755-2",
+      "note": "Structural extrusion between 6063 and 6082. A96005 is the number of US 6005, the nearest alloy, not a direct equivalent."
+    },
+    {
+      "name": "Aluminium 6013",
+      "family": "al",
+      "en": "EN AW-6013",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A96013",
+      "aero": "AMS 4216 (T6) / AMS 4347 (T4)",
+      "note": "Copper-bearing 6000 series sheet."
+    },
+    {
+      "name": "Aluminium 6026",
+      "family": "al",
+      "en": "EN AW-6026",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN 755-2",
+      "note": "Machining bar that replaces 2011 in many parts."
+    },
+    {
+      "name": "Aluminium 6060",
+      "family": "al",
+      "en": "EN AW-6060",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A96060",
+      "aero": "EN 755-2",
+      "note": "Very good surface finish. Similar to 6063."
+    },
+    {
+      "name": "Aluminium 6066",
+      "family": "al",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A96066",
+      "aero": "ASTM B221",
+      "note": "High-strength 6000 series forging and extrusion alloy."
+    },
+    {
+      "name": "Aluminium 6151",
+      "family": "al",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A96151",
+      "aero": "AMS 4125 / AMS-A-22771",
+      "note": "Legacy forging alloy."
+    },
+    {
+      "name": "Aluminium 6351",
+      "family": "al",
+      "en": "EN AW-6351",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A96351",
+      "aero": "ASTM B221",
+      "note": "Close to 6082. Known for neck cracks in old gas cylinders."
+    },
+    {
+      "name": "Aluminium 7022",
+      "family": "al",
+      "en": "EN AW-7022",
+      "enNo": "3.4345",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN 485-2",
+      "note": "European tooling plate."
+    },
+    {
+      "name": "Aluminium 7040",
+      "family": "al",
+      "en": "EN AW-7040",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A97040",
+      "aero": "AMS 4211",
+      "note": "Thick plate for machined frames."
+    },
+    {
+      "name": "Aluminium 7049",
+      "family": "al",
+      "en": "EN AW-7049",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A97049",
+      "aero": "AMS 4111 (forging) / AMS 4200 (plate)",
+      "note": "Forgings with good stress corrosion resistance."
+    },
+    {
+      "name": "Aluminium 7068",
+      "family": "al",
+      "en": "EN AW-7068",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A97068",
+      "aero": "AMS 4331",
+      "note": "Very high strength extruded bar."
+    },
+    {
+      "name": "Aluminium 7175",
+      "family": "al",
+      "en": "EN AW-7175",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A97175",
+      "aero": "AMS 4149 (T74 forging) / AMS 4344 (T73511 extrusion)",
+      "note": "High-purity 7075 for forgings and extrusions."
+    },
+    {
+      "name": "Aluminium 7475",
+      "family": "al",
+      "en": "EN AW-7475",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A97475",
+      "aero": "AMS 4202 (T7351) / AMS 4090 (T651)",
+      "note": "High-toughness version of 7075."
+    },
+    {
+      "name": "Al-Li 8090",
+      "family": "al",
+      "en": "EN AW-8090",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A98090",
+      "aero": "—",
+      "note": "Second-generation aluminium-lithium plate and sheet."
+    },
+    {
+      "name": "Al A357-T6 (cast)",
+      "family": "al",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "AMS-A-21180",
+      "note": "Premium casting alloy."
+    },
+    {
+      "name": "Al C355-T6 (cast)",
+      "family": "al",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A33550",
+      "aero": "AMS-A-21180",
+      "note": "Copper-bearing Al-Si casting alloy."
+    },
+    {
+      "name": "Aluminium LM6",
+      "family": "al",
+      "en": "EN AC-44100",
+      "enNo": "—",
+      "legacyBs": "BS 1490 LM6",
+      "uns": "—",
+      "aero": "EN 1706",
+      "note": "Near-eutectic Al-Si casting alloy."
+    },
+    {
+      "name": "Aluminium 5083 cast plate",
+      "family": "al",
+      "en": "EN AW-5083 (cast plate)",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "Supplier standard",
+      "note": "Tooling plate only."
+    },
+    {
+      "name": "AlSi7Mg0.6 (L-PBF)",
+      "family": "al",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "Producer data sheet",
+      "note": "Laser powder-bed fusion aluminium, near A357."
+    },
+    {
+      "name": "Scalmalloy (L-PBF)",
+      "family": "al",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "Producer data sheet",
+      "note": "Al-Mg-Sc-Zr powder-bed alloy."
+    },
+    {
+      "name": "Magnesium AZ61A-F",
+      "family": "mg",
+      "en": "No EN 1753 designation: wrought",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "M11610",
+      "aero": "AMS 4350 (extrusion) / ASTM B91 (forging)",
+      "note": "General extrusion and forging alloy."
+    },
+    {
+      "name": "Magnesium AZ91E-T6",
+      "family": "mg",
+      "en": "EN-MC21120 / MgAl9Zn1(A)",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "M11919",
+      "aero": "AMS 4446",
+      "note": "High-purity sand casting version of AZ91."
+    },
+    {
+      "name": "Magnesium AM60B",
+      "family": "mg",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Die casting alloy for energy absorption."
+    },
+    {
+      "name": "Magnesium QE22A-T6",
+      "family": "mg",
+      "en": "EN-MC65210",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "M18220",
+      "aero": "AMS 4418",
+      "note": "Legacy silver-bearing casting alloy."
+    },
+    {
+      "name": "Magnesium WE54A-T6",
+      "family": "mg",
+      "en": "EN-MC95310",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "M18410",
+      "aero": "AMS 4426",
+      "note": "Yttrium and rare-earth casting alloy."
+    },
+    {
+      "name": "Magnesium EZ33A-T5",
+      "family": "mg",
+      "en": "EN-MC65120",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "M12330",
+      "aero": "AMS 4442",
+      "note": "Creep-resistant rare-earth casting alloy."
+    },
+    {
+      "name": "Magnesium HK31A-H24",
+      "family": "mg",
+      "en": "No EN 1753 designation: wrought",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "M13310",
+      "aero": "AMS 4385",
+      "note": "Obsolete thorium alloy. Radioactive."
+    },
+    {
+      "name": "Magnesium ZK61A-T5",
+      "family": "mg",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "M16611",
+      "aero": "AMS 4444",
+      "note": "High-strength zinc and zirconium casting alloy."
+    },
+    {
+      "name": "Magnesium LA141",
+      "family": "mg",
+      "en": "No EN 1753 designation: wrought",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "M14141",
+      "aero": "AMS 4386",
+      "note": "Magnesium-lithium alloy, the lightest structural metal."
+    },
+    {
+      "name": "Aluminium 7010",
+      "family": "al",
+      "en": "EN AW-7010",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A97010",
+      "aero": "AMS 4205 (T7451) / AMS 4204 (T7651)",
+      "note": "Missing row for an existing entry. UK thick aerospace plate."
+    },
+    {
+      "name": "Aluminium 2618A",
+      "family": "al",
+      "en": "EN AW-2618A",
+      "enNo": "—",
+      "legacyBs": "RR58",
+      "uns": "A92618",
+      "aero": "DTD 5014A (bar)",
+      "note": "Missing row for an existing entry. 2618 is the nearest US alloy."
+    },
+    {
+      "name": "Aluminium 5251",
+      "family": "al",
+      "en": "EN AW-5251",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "A95251",
+      "aero": "EN 485-2",
+      "note": "Missing row for an existing entry. UK general sheet."
+    },
+    {
+      "name": "CP Ti Grade 1",
+      "family": "ti",
+      "en": "—",
+      "enNo": "3.7024 / 3.7025",
+      "legacyBs": "BS TA 1",
+      "uns": "R50250",
+      "aero": "—",
+      "note": "Softest CP grade: deep drawing and cladding."
+    },
+    {
+      "name": "CP Ti Grade 3",
+      "family": "ti",
+      "en": "—",
+      "enNo": "3.7055",
+      "legacyBs": "—",
+      "uns": "R50550",
+      "aero": "AMS 4900 (sheet)",
+      "note": "Medium-strength CP grade."
+    },
+    {
+      "name": "CP Ti Grade 4",
+      "family": "ti",
+      "en": "—",
+      "enNo": "3.7064 / 3.7065",
+      "legacyBs": "—",
+      "uns": "R50700",
+      "aero": "AMS 4901 sheet / 4921 bar",
+      "note": "Strongest CP grade."
+    },
+    {
+      "name": "CP Ti Grade 7 (Ti-0.15Pd)",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R52400",
+      "aero": "ASTM B265 Grade 7",
+      "note": "Grade 2 with 0.12 to 0.25% palladium."
+    },
+    {
+      "name": "Ti Grade 12 (Ti-0.3Mo-0.8Ni)",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R53400",
+      "aero": "ASTM B265 Grade 12",
+      "note": "Mo and Ni additions for hot brine."
+    },
+    {
+      "name": "Ti-6Al-4V (STA)",
+      "family": "ti",
+      "en": "TiAl6V4",
+      "enNo": "3.7164 / 3.7165",
+      "legacyBs": "—",
+      "uns": "R56400",
+      "aero": "AMS 4965",
+      "note": "Same composition as Grade 5, solution treated and aged."
+    },
+    {
+      "name": "Ti-6Al-4V (additive)",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "ASTM F2924 (Grade 5) / F3001 (ELI)",
+      "note": "Powder-bed fusion standards. State process, heat treatment and build direction."
+    },
+    {
+      "name": "Ti-6Al-2Sn-4Zr-6Mo",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R56260",
+      "aero": "AMS 4981",
+      "note": "Do not confuse with 6-2-4-2."
+    },
+    {
+      "name": "Ti-8Al-1Mo-1V",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R54810",
+      "aero": "AMS 4915 / 4916 / 4972 / 4973",
+      "note": "High stiffness and low density."
+    },
+    {
+      "name": "Ti-5Al-1Sn-1Zr-1V-0.8Mo (Ti-5111)",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R55111",
+      "aero": "ASTM Grade 32",
+      "note": "Marine heavy section."
+    },
+    {
+      "name": "Ti-17",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R58650",
+      "aero": "—",
+      "note": "Ti-5Al-2Sn-2Zr-4Mo-4Cr disc alloy."
+    },
+    {
+      "name": "Ti-15V-3Cr-3Sn-3Al",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R58153",
+      "aero": "AMS 4914",
+      "note": "Cold-formable strip."
+    },
+    {
+      "name": "Beta-C Ti-3Al-8V-6Cr-4Mo-4Zr (STA)",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R58640",
+      "aero": "AMS 4957 / 4958",
+      "note": "Also ASTM Grade 19."
+    },
+    {
+      "name": "Beta 21S",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R58210",
+      "aero": "—",
+      "note": "Ti-15Mo-3Nb-3Al-0.2Si strip."
+    },
+    {
+      "name": "Ti-13V-11Cr-3Al",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R58010",
+      "aero": "AMS 4917",
+      "note": "Historic beta sheet alloy."
+    },
+    {
+      "name": "IMI 230",
+      "family": "ti",
+      "en": "—",
+      "enNo": "3.7124",
+      "legacyBs": "BS 2TA 21 to 23",
+      "uns": "—",
+      "aero": "BS 2TA 21 / 22 / 23",
+      "note": "Ti-2.5Cu sheet."
+    },
+    {
+      "name": "IMI 679",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "AMS 4974",
+      "note": "Older compressor alloy."
+    },
+    {
+      "name": "IMI 829",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Near-alpha, weldable. Buy to the producer or engine-maker specification."
+    },
+    {
+      "name": "Ti-6Al-7Nb",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "ISO 5832-11",
+      "note": "Vanadium-free implant alloy."
+    },
+    {
+      "name": "Nitinol SE508 (superelastic)",
+      "family": "ti",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "ASTM F2063",
+      "note": "Superelastic NiTi. State the austenite finish temperature."
+    },
+    {
+      "name": "Molybdenum (pure, stress relieved)",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "AMS 7800",
+      "note": "ASTM B386 plate, sheet and strip."
+    },
+    {
+      "name": "Tantalum (pure, annealed)",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R05200",
+      "aero": "ASTM B708",
+      "note": "Annealed sheet and plate."
+    },
+    {
+      "name": "Ta-2.5W",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R05252",
+      "aero": "ASTM B708",
+      "note": "Stronger than pure tantalum."
+    },
+    {
+      "name": "T-111",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Ta-8W-2Hf. Buy to the producer specification."
+    },
+    {
+      "name": "Niobium (pure, annealed)",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R04200 / R04210",
+      "aero": "ASTM B393",
+      "note": "Reactor grade and commercial grade."
+    },
+    {
+      "name": "FS-85",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Nb-28Ta-10W-1Zr. Buy to the producer specification."
+    },
+    {
+      "name": "C-129Y",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Nb-10W-10Hf-0.1Y. Buy to the producer specification."
+    },
+    {
+      "name": "Tungsten-copper (W-10Cu, infiltrated)",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Infiltrated composite. Buy to the producer specification."
+    },
+    {
+      "name": "Hafnium (annealed)",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R02001",
+      "aero": "ASTM B776",
+      "note": "Mill products."
+    },
+    {
+      "name": "Vanadium (pure, annealed)",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Buy to the producer specification."
+    },
+    {
+      "name": "Zirconium 702",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R60702",
+      "aero": "ASTM B551 / B550",
+      "note": "ASME SB-551 and SB-550."
+    },
+    {
+      "name": "Zirconium 705",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R60705",
+      "aero": "ASTM B551 / B550",
+      "note": "2 to 3% niobium."
+    },
+    {
+      "name": "Zircaloy-4",
+      "family": "refract",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R60804",
+      "aero": "—",
+      "note": "Reactor grade, low hafnium."
+    },
+    {
+      "name": "Nickel 200",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4060 / 2.4066",
+      "legacyBs": "BS 3072 to 3076 NA11",
+      "uns": "N02200",
+      "aero": "ASTM B160 / B162",
+      "note": "Commercially pure nickel, carbon to 0.15%."
+    },
+    {
+      "name": "Nickel 201",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4061 / 2.4068",
+      "legacyBs": "BS 3072 to 3074 NA12",
+      "uns": "N02201",
+      "aero": "AMS 5553",
+      "note": "Low-carbon version of Nickel 200."
+    },
+    {
+      "name": "Monel R-405",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N04405",
+      "aero": "AMS 4674",
+      "note": "Free-machining version of Monel 400."
+    },
+    {
+      "name": "Inconel 601",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4851",
+      "legacyBs": "—",
+      "uns": "N06601",
+      "aero": "ASTM B166 / B168",
+      "note": "Better oxidation resistance than 600."
+    },
+    {
+      "name": "Inconel 690",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4642",
+      "legacyBs": "—",
+      "uns": "N06690",
+      "aero": "ASTM B166 / B167 / B168",
+      "note": "Replaces 600 in high-temperature water."
+    },
+    {
+      "name": "Inconel 686",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4606",
+      "legacyBs": "—",
+      "uns": "N06686",
+      "aero": "ASTM B575 / B574",
+      "note": "Seawater and scrubber alloy."
+    },
+    {
+      "name": "Inconel 725",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N07725",
+      "aero": "ASTM B805",
+      "note": "High-strength, corrosion-resistant bar."
+    },
+    {
+      "name": "Inconel 740H",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N07740",
+      "aero": "ASTM B983",
+      "note": "Age-hardened tube and pipe alloy."
+    },
+    {
+      "name": "Inconel 783",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R30783",
+      "aero": "AMS 5940",
+      "note": "Oxidation-resistant low-expansion alloy."
+    },
+    {
+      "name": "Incoloy 800H",
+      "family": "ni",
+      "en": "—",
+      "enNo": "1.4958 / 1.4959",
+      "legacyBs": "BS 3072 to 3076 NA15",
+      "uns": "N08810",
+      "aero": "ASTM B408 / B409",
+      "note": "High-carbon, coarse-grain version of 800."
+    },
+    {
+      "name": "Incoloy 825",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4858",
+      "legacyBs": "BS 3072 to 3076 NA16",
+      "uns": "N08825",
+      "aero": "ASTM B424 / B425",
+      "note": "Acid and seawater pipework."
+    },
+    {
+      "name": "Incoloy 925",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N09925",
+      "aero": "—",
+      "note": "Age-hardened version of 825."
+    },
+    {
+      "name": "Incoloy 903",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N19903",
+      "aero": "—",
+      "note": "Low-expansion superalloy, first generation."
+    },
+    {
+      "name": "Incoloy 907",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N19907",
+      "aero": "—",
+      "note": "Less notch sensitive than 903."
+    },
+    {
+      "name": "Incoloy 909",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N19909",
+      "aero": "AMS 5884 / 5892 / 5893",
+      "note": "Silicon improves its rupture notch strength."
+    },
+    {
+      "name": "Nimonic 115",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4636",
+      "legacyBs": "BS HR 4",
+      "uns": "—",
+      "aero": "BS HR 4",
+      "note": "Blade alloy above Nimonic 105."
+    },
+    {
+      "name": "Nimonic 901 / Incoloy 901",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4662",
+      "legacyBs": "BS HR 55",
+      "uns": "N09901",
+      "aero": "AMS 5660 / 5661",
+      "note": "Legacy disc and bolt alloy."
+    },
+    {
+      "name": "Nimonic PK33",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "DTD 5057",
+      "uns": "—",
+      "aero": "DTD 5057",
+      "note": "Hot sheet stronger than C263."
+    },
+    {
+      "name": "Nimonic PE16",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "BS HR 55 / HR 207",
+      "uns": "—",
+      "aero": "BS HR 207 (sheet)",
+      "note": "Age-hardened Ni-Fe sheet and tube. BS HR 55 is listed by the producer for both PE16 and 901."
+    },
+    {
+      "name": "Hastelloy C-22",
+      "family": "ni",
+      "en": "NiCr21Mo14W",
+      "enNo": "2.4602",
+      "legacyBs": "—",
+      "uns": "N06022",
+      "aero": "ASTM B575 / B574",
+      "note": "Oxidising acids and chlorides."
+    },
+    {
+      "name": "Hastelloy B-3 (annealed)",
+      "family": "ni",
+      "en": "NiMo29Cr",
+      "enNo": "2.4600",
+      "legacyBs": "—",
+      "uns": "N10675",
+      "aero": "ASTM B333 / B335",
+      "note": "Reducing acids only."
+    },
+    {
+      "name": "Hastelloy N (annealed)",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N10003",
+      "aero": "AMS 5607 / 5771",
+      "note": "Molten salt alloy."
+    },
+    {
+      "name": "Hastelloy S (annealed)",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N06635",
+      "aero": "—",
+      "note": "Seal rings and dissimilar joints."
+    },
+    {
+      "name": "Haynes 242",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N10242",
+      "aero": "ASTM B573 / B434",
+      "note": "Low-expansion ring alloy with chromium."
+    },
+    {
+      "name": "Haynes HR-120",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N08120",
+      "aero": "—",
+      "note": "Stronger than 800H."
+    },
+    {
+      "name": "Haynes 556",
+      "family": "ni",
+      "en": "—",
+      "enNo": "1.4883",
+      "legacyBs": "—",
+      "uns": "R30556",
+      "aero": "AMS 5874 / 5877",
+      "note": "Modern replacement for Multimet N-155."
+    },
+    {
+      "name": "Multimet N-155",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R30155",
+      "aero": "AMS 5532 / 5769",
+      "note": "Legacy hot sheet."
+    },
+    {
+      "name": "Alloy 42 (FeNi42, annealed)",
+      "family": "ni",
+      "en": "FeNi42",
+      "enNo": "1.3917",
+      "legacyBs": "—",
+      "uns": "K94100",
+      "aero": "ASTM F30",
+      "note": "Glass seals and lead frames."
+    },
+    {
+      "name": "Alloy 48 (FeNi48, annealed)",
+      "family": "ni",
+      "en": "FeNi48",
+      "enNo": "1.3922",
+      "legacyBs": "—",
+      "uns": "K94800",
+      "aero": "ASTM F30",
+      "note": "Soft-glass seals and magnetic parts."
+    },
+    {
+      "name": "Super Invar 32-5",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "K93500",
+      "aero": "ASTM F1684",
+      "note": "Lower expansion than Invar 36, smaller range."
+    },
+    {
+      "name": "Ni-Span-C 902",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N09902",
+      "aero": "AMS 5221 / 5223 / 5225",
+      "note": "Constant-modulus spring alloy."
+    },
+    {
+      "name": "Inconel 718 (L-PBF)",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4668",
+      "legacyBs": "—",
+      "uns": "N07718",
+      "aero": "AMS 5662 (heat treatment)",
+      "note": "Printed version of 718."
+    },
+    {
+      "name": "Inconel 625 (L-PBF)",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4856",
+      "legacyBs": "—",
+      "uns": "N06625",
+      "aero": "—",
+      "note": "AMS 7000 covers L-PBF parts of this alloy with stress relief, HIP and solution anneal."
+    },
+    {
+      "name": "MA754",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "N07754",
+      "aero": "—",
+      "note": "Out of production ODS vane alloy."
+    },
+    {
+      "name": "Stellite 6B (wrought, Co-Cr-W)",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "R30016",
+      "aero": "AMS 5894",
+      "note": "Wrought cobalt wear alloy."
+    },
+    {
+      "name": "Elgiloy / Conichrome (annealed)",
+      "family": "ni",
+      "en": "—",
+      "enNo": "2.4711",
+      "legacyBs": "—",
+      "uns": "R30003 / R30008",
+      "aero": "AMS 5876",
+      "note": "Cold-worked spring alloy."
+    },
+    {
+      "name": "MAR-M 509",
+      "family": "ni",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Cast cobalt vane alloy."
+    },
+    {
+      "name": "Copper C10200 (H04), oxygen-free",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C10200",
+      "aero": "—",
+      "note": "Oxygen-free copper: vacuum seals, hydrogen service, brazed parts."
+    },
+    {
+      "name": "Copper C14500 (H02), tellurium copper",
+      "family": "cu",
+      "en": "CuTeP",
+      "enNo": "CW118C",
+      "legacyBs": "C109",
+      "uns": "C14500",
+      "aero": "ASTM B301",
+      "note": "Tellurium copper: machined conductors and electrodes."
+    },
+    {
+      "name": "CuNi2SiCr C18000 (AMPCOLOY 940)",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C18000",
+      "aero": "RWMA Class 3",
+      "note": "Beryllium-free alternative to C17510."
+    },
+    {
+      "name": "CuNi2Si CW111C (R640)",
+      "family": "cu",
+      "en": "CuNi2Si (EN 12163)",
+      "enNo": "CW111C",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "EN 12163",
+      "note": "Bushes, guides and high-strength contacts."
+    },
+    {
+      "name": "Beryllium copper C17000 (TF00)",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C17000",
+      "aero": "ASTM B196",
+      "note": "Alloy 165: slightly less beryllium and strength than C17200."
+    },
+    {
+      "name": "Beryllium copper C17300 (TF00), leaded",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C17300",
+      "aero": "ASTM B196",
+      "note": "Alloy M25: leaded version of C17200."
+    },
+    {
+      "name": "Cu-Ni 90/10 C70600 (R290), annealed",
+      "family": "cu",
+      "en": "CuNi10Fe1Mn (EN 12163)",
+      "enNo": "CW352H",
+      "legacyBs": "BS 2874 CN102",
+      "uns": "C70600",
+      "aero": "ASTM B151",
+      "note": "Seawater pipe, brake and hydraulic line."
+    },
+    {
+      "name": "Cu-Ni 70/30 C71500, hot rolled",
+      "family": "cu",
+      "en": "CuNi30Mn1Fe",
+      "enNo": "CW354H",
+      "legacyBs": "CN107",
+      "uns": "C71500",
+      "aero": "—",
+      "note": "Seawater tube, tube plates and valve parts."
+    },
+    {
+      "name": "Nickel silver C75200 (H02), 65-18",
+      "family": "cu",
+      "en": "CuNi18Zn20 (similar)",
+      "enNo": "CW409J (similar)",
+      "legacyBs": "—",
+      "uns": "C75200",
+      "aero": "ASTM B122",
+      "note": "Springs, shields and instrument parts."
+    },
+    {
+      "name": "Nickel silver C75700 (R490), CuNi12Zn24",
+      "family": "cu",
+      "en": "CuNi12Zn24",
+      "enNo": "CW403J",
+      "legacyBs": "—",
+      "uns": "C75700",
+      "aero": "—",
+      "note": "Springs, connectors and deep drawn covers."
+    },
+    {
+      "name": "Phosphor bronze C51000 (H02) rod",
+      "family": "cu",
+      "en": "CuSn5",
+      "enNo": "CW451K",
+      "legacyBs": "BS 2874 PB102",
+      "uns": "C51000",
+      "aero": "ASTM B139",
+      "note": "Springs, fasteners and bushes."
+    },
+    {
+      "name": "Phosphor bronze C54400 (H04), free-cutting",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C54400",
+      "aero": "ASTM B139",
+      "note": "Free-cutting phosphor bronze bushes and washers."
+    },
+    {
+      "name": "Phosphor bronze CuSn8 CW453K (R450)",
+      "family": "cu",
+      "en": "CuSn8 (EN 12163)",
+      "enNo": "CW453K",
+      "legacyBs": "—",
+      "uns": "C52100",
+      "aero": "EN 12163",
+      "note": "Highly loaded bushes and springs."
+    },
+    {
+      "name": "Gunmetal LG2 (CC491K), leaded",
+      "family": "cu",
+      "en": "CuSn5Zn5Pb5-C (EN 1982)",
+      "enNo": "CC491K",
+      "legacyBs": "BS 1400 LG2",
+      "uns": "C83600",
+      "aero": "EN 1982",
+      "note": "Valve bodies and general bushes."
+    },
+    {
+      "name": "Phosphor bronze PB1 (CC481K), cast",
+      "family": "cu",
+      "en": "—",
+      "enNo": "CC481K",
+      "legacyBs": "BS 1400 PB1",
+      "uns": "C90700 (similar)",
+      "aero": "EN 1982",
+      "note": "Worm wheels and heavily loaded bushes."
+    },
+    {
+      "name": "Tin bronze C90500 (gunmetal), cast",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C90500",
+      "aero": "ASTM B505",
+      "note": "Classic 88-10-2 gunmetal."
+    },
+    {
+      "name": "Aluminium bronze C95400, cast",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C95400",
+      "aero": "ASTM B505",
+      "note": "Heavy-duty bushes, wear plates and nuts."
+    },
+    {
+      "name": "Aluminium bronze AB2 (CC333G), cast",
+      "family": "cu",
+      "en": "CuAl10Fe5Ni5-C (EN 1982)",
+      "enNo": "CC333G",
+      "legacyBs": "BS 1400 AB2",
+      "uns": "C95800 (similar)",
+      "aero": "EN 1982",
+      "note": "Seawater pump and valve castings."
+    },
+    {
+      "name": "Nickel aluminium bronze C95800, cast",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C95800",
+      "aero": "ASTM B505",
+      "note": "Seawater pump, valve and propeller castings."
+    },
+    {
+      "name": "Nickel aluminium bronze C95500, cast",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C95500",
+      "aero": "ASTM B505",
+      "note": "Highly loaded bushes, gears and wear plates."
+    },
+    {
+      "name": "Aluminium bronze C62300 (H02) rod",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C62300",
+      "aero": "—",
+      "note": "Bushes, valve guides and low-spark fasteners."
+    },
+    {
+      "name": "Nickel aluminium bronze C63200 (O50) rod",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C63200",
+      "aero": "—",
+      "note": "Seawater shafts, bolts and valve stems."
+    },
+    {
+      "name": "Cu-15Ni-8Sn C72900 (AT110), ToughMet 3",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C72900",
+      "aero": "AMS 4596",
+      "note": "Highly loaded airframe bushes and bearings."
+    },
+    {
+      "name": "Cu-15Ni-8Sn C72900 (TS160U), ToughMet 3",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C72900",
+      "aero": "AMS 4597",
+      "note": "Highly loaded airframe bushes and bearings."
+    },
+    {
+      "name": "Manganese bronze C67500 (H02) rod",
+      "family": "cu",
+      "en": "CuZn40Mn1Pb1AlFeSn (similar)",
+      "enNo": "CW721R (similar)",
+      "legacyBs": "BS 2874 CZ114 (similar)",
+      "uns": "C67500",
+      "aero": "—",
+      "note": "Shafts, pins and valve stems."
+    },
+    {
+      "name": "Silicon bronze C65500 (H02) rod",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "C65500",
+      "aero": "—",
+      "note": "Marine fasteners, tanks and low-spark hardware."
+    },
+    {
+      "name": "Electroformed copper (as formed)",
+      "family": "cu",
+      "en": "—",
+      "enNo": "—",
+      "legacyBs": "—",
+      "uns": "—",
+      "aero": "—",
+      "note": "Channel close-out for regeneratively cooled liners."
     }
   ]
 }

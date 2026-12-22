@@ -97,8 +97,8 @@ export const material = (id: string) => byKey.get(id) ?? byName.get(id);
 
 /** The materials of the site's worked examples, by role. Tools start with these selected. */
 export const DEFAULTS = {
-  caseSteel: slug('D6AC (AMS 6431)'),
-  boltSteel: slug('4340 / EN24T'),
+  caseSteel: slug('D6AC, example motor (illustrative)'), // the steel of the worked examples; D6AC (AMS 6431) has the handbook values
+  boltSteel: slug('4340, example parts (illustrative)'), // 1280 MPa, for the bracket, pins and bolts of the examples
   stainless: slug('Stainless 304L'),
   titanium: slug('Ti-6Al-4V (Gr 5)'),
   aluminium: slug('Al 7075-T6'),

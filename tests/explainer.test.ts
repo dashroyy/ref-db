@@ -1567,7 +1567,7 @@ test('insert: the graphite of the materials library, 27.4 MPa on the cold outsid
   const g = lib.materials.find((x: { name: string }) => x.name === 'Bulk graphite (ATJ / POCO)');
   assert.equal(INSERT.k, g.k);
   assert.equal(INSERT.rho, 1000 * g.density);
-  assert.equal(INSERT.cp, g.cp);
+  assert.ok(INSERT.cp > g.cp, 'a warm mean value: the library holds the room-temperature value'); assert.equal(INSERT.cp, 1000);
   assert.equal(INSERT.E, 1000 * g.E);
   assert.ok(Math.abs(INSERT.alpha - g.cte * 1e-6) < 1e-15);
   assert.equal(INSERT.ft, g.uts);
@@ -2276,7 +2276,7 @@ test('radial pins: each pin carries load only after its gap closes, and the firs
   // the constants are the materials of the closure calculator's default joint
   const d6ac = material('D6AC (AMS 6431)')!;
   const al = material('Al 7075-T73')!;
-  const pin = material('4340 / EN24T')!;
+  const pin = material('4340, example parts (illustrative)')!;
   assert.equal(PINS.E1, d6ac.E);
   assert.equal(PINS.E2, al.E);
   assert.equal(PINS.Ef, pin.E);

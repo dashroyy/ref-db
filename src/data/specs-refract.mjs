@@ -107,7 +107,7 @@ export const SPECS_REFRACT = [
     mfg: REF_MFG,
   },
   {
-    name: 'Tungsten / W-25Re',
+    name: 'Tungsten (pure, wrought)',
     designation: 'Tungsten (unalloyed)',
     family: 'refract',
     base: 'W · unalloyed tungsten · W-25Re (25% rhenium) to the producer specification',

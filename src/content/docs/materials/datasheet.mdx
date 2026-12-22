@@ -36,6 +36,9 @@ to the library, it appears here, in the selection chart and in every tool that c
 | Derived | The figures below, calculated from the library values |
 | Designations | Matching entries of the [designation register](../designations/): EN, UNS and aerospace specifications |
 | Galvanic and specification | The anodic index from [Galvanic corrosion](../galvanic/), and if the [specification builder](../specification/) has the alloy |
+| Condition and basis | Product form, basis of the strengths (typical, minimum or statistical), elongation, heat treatment and a watch point, where the library holds them |
+| Composition and heat | Composition limits, and a chart of strength against temperature, where the library holds them |
+| Sources | The producer datasheet or handbook for the entry |
 
 A value marked **family** is a family default, not a value for the alloy. The library uses it where the entry does not
 give one, for example Poisson's ratio of 0.29 for steels. Use alloy data for a design.
@@ -70,17 +73,18 @@ with the material selected. **Copy datasheet** copies the values as plain text, 
 
 ## Worked example: D6AC or titanium for the 300 mm case
 
-The [case-sizing example](../../motor/case-sizing/#worked-example) uses D6AC. Compare it with Ti-6Al-4V (Grade 5), and
+The [case-sizing example](../../motor/case-sizing/#worked-example) uses D6AC. Here, take the library entry with the
+handbook minimum yield, D6AC (AMS 6431). Compare it with Ti-6Al-4V (Grade 5), and
 then with 7075-T6.
 
-1. **Specific strength.** D6AC gives 185 kN·m/kg and Ti-6Al-4V gives 199 kN·m/kg. Titanium is only 7% better for each
-   kilogram. Both are in the top 15% of the library. On strength for mass alone, the change is not worth much.
-2. **Toughness.** At 60% of yield, the critical surface crack is **1.6 mm** in D6AC and **5.1 mm** in Ti-6Al-4V.
-   A 1.6 mm crack is near the limit of routine NDT, which is why the D6AC case needs a proof test
+1. **Specific strength.** D6AC gives 167 kN·m/kg and Ti-6Al-4V gives 199 kN·m/kg. Titanium is 19% better for each
+   kilogram. On strength for mass alone, the change is worth a look, so read the other rows.
+2. **Toughness.** At 60% of yield, the critical surface crack is **2.0 mm** in D6AC and **5.1 mm** in Ti-6Al-4V.
+   A 2.0 mm crack is near the limit of routine NDT, which is why the D6AC case needs a proof test
    ([Proof testing](../../verify/proof-testing/)). Titanium is much more tolerant of damage.
 3. **Heat.** The thermal diffusivity is 11.4 mm²/s for D6AC and 2.7 mm²/s for titanium. Heat stays near the surface of a
    titanium part, so its surface gets hotter during a burn, and its soak-back is slower. A bar fixed at both ends gets
-   252 MPa per 100 K in D6AC and 98 MPa in titanium. A plate fixed in its plane gets 355 MPa and 149 MPa.
+   271 MPa per 100 K in D6AC and 98 MPa in titanium. A plate fixed in its plane gets 381 MPa and 149 MPa.
 4. **Galvanic.** The anodic indices are 0.85 V and 0.30 V: 0.55 V apart. A titanium closure on a steel case needs
    isolation and sealant ([Galvanic corrosion](../galvanic/)).
 5. **Price.** The indicative price is £12/kg for D6AC and £48/kg for titanium, before the machining cost, which is

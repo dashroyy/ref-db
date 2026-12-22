@@ -2,8 +2,8 @@
 // Margin report builder: one row per failure mode per load case, plus a combined-loading interaction check.
 // Maths in src/lib/margins.ts (unit-tested); this file is UI only.
 const ROWS = [
-  { item: 'Case cylinder', lc: 'MEOP', fail: 'Hoop yield at proof', mode: 'yield', app: 1094, all: 1305, basis: 'A-basis yield × weld 0.9, 20 °C', extra: '', ref: 'Case sizing' },
-  { item: 'Case cylinder', lc: 'MEOP', fail: 'Hoop burst', mode: 'ultimate', app: 1094, all: 1368, basis: 'A-basis ultimate × weld 0.9, 20 °C', extra: '', ref: 'Case sizing' },
+  { item: 'Case cylinder', lc: 'MEOP', fail: 'Hoop yield at proof', mode: 'yield', app: 1094, all: 1305, basis: 'Example minimum yield × weld 0.9, 20 °C', extra: '', ref: 'Case sizing' },
+  { item: 'Case cylinder', lc: 'MEOP', fail: 'Hoop burst', mode: 'ultimate', app: 1094, all: 1368, basis: 'Example minimum ultimate × weld 0.9, 20 °C', extra: '', ref: 'Case sizing' },
   { item: 'Case cylinder (empty)', lc: 'Vacuum check', fail: 'Buckling, external pressure', mode: 'other', app: 0.101, all: 0.1147, basis: 'SP-8007 knocked-down buckling pressure, UG-28 length 1100 mm', extra: '', ref: 'Shell buckling' },
   { item: '', lc: '', fail: '', mode: 'ultimate', app: '', all: '', basis: '', extra: '', ref: '' },
 ];

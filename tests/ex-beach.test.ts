@@ -13,7 +13,7 @@ const num = (x: unknown) => Number(x);
 const K = (sigma: number, a: number) => sigma * Math.sqrt((Math.PI * a) / 1000 / shapeQ(B.ac)) * nrF(B.ac, a / B.t, Math.PI / 2);
 
 test('beach: the inputs are the data of the site', () => {
-  const m = MATERIALS.find((x) => x.name === '4340 / EN24T')!;
+  const m = MATERIALS.find((x) => x.name === '4340, example parts (illustrative)')!;
   assert.equal(B.kic, m.kic);
   assert.equal(B.uts, m.Ftu);
   const p = PARIS_CLASSES.find((x) => x.key === 'mart')!;

@@ -14,7 +14,7 @@ import { SPECS_MG } from '../src/data/specs-mg.mjs';
 import { SPECS_REFRACT } from '../src/data/specs-refract.mjs';
 import xref from '../src/data/xref.json' with { type: 'json' };
 import { MATERIALS } from '../src/lib/materials.ts';
-import { sameAlloy } from '../src/lib/datasheet.ts';
+import { sameAlloy, sheetCovers } from '../src/lib/datasheet.ts';
 
 const sheets = [...(data.specs as SpecSheet[]), ...(SPECS_V2 as SpecSheet[]), ...(SPECS_CU as SpecSheet[]), ...(SPECS_STEEL as SpecSheet[]), ...(SPECS_SS as SpecSheet[]), ...(SPECS_AL as SpecSheet[]), ...(SPECS_TI as SpecSheet[]), ...(SPECS_NI as SpecSheet[]), ...(SPECS_MG as SpecSheet[]), ...(SPECS_REFRACT as SpecSheet[])];
 const sheet = (n: string) => sheets.find((s) => s.name.startsWith(n))!;
@@ -118,8 +118,8 @@ test('hydrogen-embrittlement bake: on for a plated steel, off when the finish al
 
 test('copper-alloy sheets: each matches its library entry and names its product standards', () => {
   for (const sh of SPECS_CU as SpecSheet[]) {
-    const lib = MATERIALS.filter((m) => sameAlloy(m, sh));
-    assert.equal(lib.length, 1, `${sh.name}: one library material, found ${lib.map((m) => m.name).join(', ')}`);
+    const lib = MATERIALS.filter((m) => sheetCovers(m, sh));
+    assert.ok(lib.length >= 1, `${sh.name}: no library material`);
     assert.ok(sh.forms.every((f) => /^(BS EN \d{4,5}|ASTM B\d+|AMS \d{4})$/.test(f.standard)), `${sh.name}: product standards`);
     assert.ok(sh.tempers.length && sh.tips.length && sh.callout.startsWith('MATERIAL: '), sh.name); // a heat-exchanger tube can have no finish
   }
@@ -132,7 +132,7 @@ test('copper-alloy sheets: each matches its library entry and names its product 
 test('every library metal is in the builder: a full sheet, or a skeleton with placeholders', () => {
   const rows = xref.rows as { name: string; family: string; en: string; enNo: string }[];
   const metals = MATERIALS.filter((m) => m.kind === 'metal');
-  const skel = metals.filter((m) => !sheets.some((sh) => sameAlloy(m, sh))).map((m) => skeletonSheet(m, rows.find((r) => sameAlloy(m, r))));
+  const skel = metals.filter((m) => !sheets.some((sh) => sheetCovers(m, sh))).map((m) => skeletonSheet(m, rows.find((r) => sameAlloy(m, r))));
   assert.ok(skel.length > 0 && skel.length < metals.length);
   for (const sk of skel) {
     const out = buildCallout({ sheet: sk, formIndex: 0, standard: parseStandard(sk.forms[0].standard).alternatives[0], temperIndex: 0, finishIndex: 0, afterFinish: true, traceability: false, certificate: true });
@@ -148,10 +148,10 @@ test('every library metal is in the builder: a full sheet, or a skeleton with pl
   assert.doesNotMatch(buildCallout({ sheet: al, formIndex: 0, standard: 'X', temperIndex: 0, finishIndex: -1, afterFinish: false, traceability: false, certificate: false }), /-<CONDITION>/);
 });
 
-test('steel sheets: each matches one library material, with product standards and a full callout', () => {
+test('steel sheets: each matches a library material, with product standards and a full callout', () => {
   for (const sh of SPECS_STEEL as SpecSheet[]) {
-    const lib = MATERIALS.filter((m) => sameAlloy(m, sh));
-    assert.equal(lib.length, 1, `${sh.name}: one library material, found ${lib.map((m) => m.name).join(', ')}`);
+    const lib = MATERIALS.filter((m) => sheetCovers(m, sh));
+    assert.ok(lib.length >= 1, `${sh.name}: no library material`);
     assert.equal(lib[0].family, 'steel', sh.name);
     assert.ok(sh.forms.every((f) => /^(BS (EN (ISO )?)?\d{3,5}(-\d)?|ASTM A\d+|AMS \d{4})/.test(f.standard)), `${sh.name}: product standards`);
     assert.ok(sh.tempers.length && sh.finishes.length && sh.tips.length && sh.callout.startsWith('MATERIAL: '), sh.name);
@@ -166,14 +166,14 @@ test('steel sheets: each matches one library material, with product standards an
   assert.ok(needsBake(s42, s42.finishes.find((f) => /Hard chromium/.test(f.name))!), 'hard chromium is a plating');
 });
 
-test('stainless and aluminium sheets: each matches one library material of its family, and every form builds', () => {
+test('stainless and aluminium sheets: each matches a library material of its family, and every form builds', () => {
   for (const [list, fam, std] of [
     [SPECS_SS, 'ss', /^(BS (EN (ISO )?)?\d{3,5}(-\d)?|BS S\d+|ASTM A\d+|AMS \d{4})/],
     [SPECS_AL, 'al', /^(BS (EN )?\d{3,5}(-\d)?|BS L\d+|ASTM [BF]\d+|AMS \d{4})/],
   ] as const) {
     for (const sh of list as SpecSheet[]) {
-      const lib = MATERIALS.filter((m) => sameAlloy(m, sh));
-      assert.equal(lib.length, 1, `${sh.name}: one library material, found ${lib.map((m) => m.name).join(', ')}`);
+      const lib = MATERIALS.filter((m) => sheetCovers(m, sh));
+      assert.ok(lib.length >= 1, `${sh.name}: no library material`);
       assert.equal(lib[0].family, fam, sh.name);
       assert.ok(sh.forms.every((f) => std.test(f.standard)), `${sh.name}: product standards`);
       assert.ok(sh.tempers.length && sh.finishes.length && sh.tips.length && sh.callout.startsWith('MATERIAL: '), sh.name);
@@ -198,14 +198,14 @@ test('stainless and aluminium sheets: each matches one library material of its f
 });
 
 
-test('titanium and nickel sheets: each matches one library material of its family, and every form builds', () => {
+test('titanium and nickel sheets: each matches a library material of its family, and every form builds', () => {
   for (const [list, fam, std] of [
     [SPECS_TI, 'ti', /^(AMS \d{4}|ASTM B\d+|BS (2)?TA \d+)/],
     [SPECS_NI, 'ni', /^(AMS \d{4}|ASTM [BF]\d+|BS (2)?HR \d+)/],
   ] as const) {
     for (const sh of list as SpecSheet[]) {
-      const lib = MATERIALS.filter((m) => sameAlloy(m, sh));
-      assert.equal(lib.length, 1, `${sh.name}: one library material, found ${lib.map((m) => m.name).join(', ')}`);
+      const lib = MATERIALS.filter((m) => sheetCovers(m, sh));
+      assert.ok(lib.length >= 1, `${sh.name}: no library material`);
       assert.equal(lib[0].family, fam, sh.name);
       assert.ok(sh.forms.every((f) => std.test(f.standard)), `${sh.name}: product standards`);
       assert.ok(sh.tempers.length && sh.finishes.length && sh.tips.length && sh.callout.startsWith('MATERIAL: '), sh.name);
@@ -228,14 +228,14 @@ test('titanium and nickel sheets: each matches one library material of its famil
   }
 });
 
-test('magnesium and refractory sheets: each matches one library material of its family, and every form builds', () => {
+test('magnesium and refractory sheets: each matches a library material of its family, and every form builds', () => {
   for (const [list, fam, std] of [
     [SPECS_MG, 'mg', /^(AMS \d{4}|ASTM B\d+|BS EN \d{4})/],
     [SPECS_REFRACT, 'refract', /^(ASTM B\d+|<PRODUCER SPEC>)/],
   ] as const) {
     for (const sh of list as SpecSheet[]) {
-      const lib = MATERIALS.filter((m) => sameAlloy(m, sh));
-      assert.equal(lib.length, 1, `${sh.name}: one library material, found ${lib.map((m) => m.name).join(', ')}`);
+      const lib = MATERIALS.filter((m) => sheetCovers(m, sh));
+      assert.ok(lib.length >= 1, `${sh.name}: no library material`);
       assert.equal(lib[0].family, fam, sh.name);
       assert.ok(sh.forms.every((f) => std.test(f.standard)), `${sh.name}: product standards`);
       assert.ok(sh.tempers.length && sh.finishes.length && sh.tips.length && sh.callout.startsWith('MATERIAL: '), sh.name);
@@ -250,7 +250,7 @@ test('magnesium and refractory sheets: each matches one library material of its 
   const az = sheet('Mg AZ31B');
   assert.ok(az.finishes.every((f) => !needsBake(az, f)));
   // a form with no public standard keeps the placeholder in the callout
-  const w = sheet('Tungsten / W-25Re');
+  const w = sheet('Tungsten (pure, wrought)');
   const out = buildCallout({ sheet: w, formIndex: 1, standard: parseStandard(w.forms[1].standard).alternatives[0], temperIndex: 2, finishIndex: -1, afterFinish: false, traceability: false, certificate: false });
   assert.equal(out.split('\n')[0], 'MATERIAL: Tungsten (unalloyed) ROD, BAR AND BLANKS TO <PRODUCER SPEC>');
 });
