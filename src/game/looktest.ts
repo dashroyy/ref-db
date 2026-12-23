@@ -23,7 +23,7 @@ import { costOf, roughly } from '../lib/game/cost.ts';
 import { makeGuide } from './guide.ts';
 import { makeReport } from './report.ts';
 import { makeLearn } from './learn.ts';
-import { seen, type Seen } from '../lib/game/lessons.ts';
+import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
 import { makeRange } from './range.ts';
 import { makeCamera, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
@@ -204,7 +204,7 @@ function start() {
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45; ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
-    setView('normal', false); build(); chart(); legend(); tellStats(); autoWas = ''; making_.show(making); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
+    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; making_.show(making); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
 
   // ---- panels ----
@@ -439,7 +439,7 @@ function start() {
     if (phone()) return; const turn = 'Drag to turn, scroll to zoom, right-drag to move.', o = panel.order, own_ = mode === 'studio' || shot === 'own';
     num('st-hint', hinted || onPart || (making ? 'Choose how the case is made and what is inspected. The plan and the schedule follow.' : mode === 'range' ? (firing && t < firing.burnTime ? `Firing at ${deg(cond.tempC)}.` : `Space bar: fire. ${turn}`) : stress.on ? `Point at the wall to read the stress. ${turn}` : layer === 'map' ? `The colour is the time at which the flame arrives. ${turn}` : plain() ? `Drag a white handle to change a size, or beside the motor to turn it. Scroll to zoom, right-drag to move.` : `${turn} Click a part to select it.`));
     num('st-run', mode === 'range' ? (exhaust.solved ? 'Flow solved' : 'Solving the flow') : stress.on ? 'Finite elements, linear' : 'Pressure model: 20 °C, case held'); num('st-pic', `${names[q]}${fps ? `, ${fps.toFixed(0)} fps` : ''}`); num('st-kept', keeps ? 'Saved in this browser' : 'Private window: nothing is saved');
-    const [a, b] = !own_ ? ['Sample motor', shot === 'sound' ? 'as designed' : shot === 'cracked' ? 'cracked charge' : 'missed weld flaw'] : panel.lesson ? ['Lesson', D.name ?? ''] : panel.sandbox ? [D.name ?? 'Sandbox motor', 'Sandbox'] : [o.title, `Order ${o.code}${D.name ? `, ${D.name}` : ''}`], doc = $('doc'); if (doc.dataset.s !== a + b) { doc.dataset.s = a + b; doc.replaceChildren(h('b', {}, a), b); }
+    const [a, b] = !own_ ? ['Sample motor', shot === 'sound' ? 'as designed' : shot === 'cracked' ? 'cracked charge' : 'missed weld flaw'] : panel.lesson ? [LESSONS.find((l) => l.key === panel.lesson)?.title ?? '', 'Lesson'] : panel.sandbox ? [D.name ?? 'Sandbox motor', 'Sandbox'] : [o.title, `Order ${o.code}${D.name ? `, ${D.name}` : ''}`], doc = $('doc'); if (doc.dataset.s !== a + b) { doc.dataset.s = a + b; doc.replaceChildren(h('b', {}, a), b); }
   };
   const dimEls = ['length', 'dia', 'case'].map((k) => { const e = h('span'); $('dims').append(e); return { k: k as 'length' | 'dia' | 'case', e }; });
   let shape: ReturnType<typeof makeShape> | null = null, exploded = false;
@@ -470,8 +470,10 @@ function start() {
   };
   const tags = $('tags'), tagEls = ['t1', 't2', 't3', 't4', 't5'].map((k) => { const e = h('div', { className: `tag ${k}` }, h('i'), h('span')); tags.append(e); return e; }), at3 = new THREE.Vector3();
   const drawTags = () => {
-    tags.hidden = !sensors; if (!sensors) return; setProbes(mode === 'studio' ? D : shotDesign()); const F = mode === 'studio' ? studio : range, hot = mode === 'studio' ? bench : heat, at = mode === 'studio' ? webT : Math.max(0, t), n = F.field.u.uNoz.value.image.data as unknown as Float32Array, W = stage.clientWidth, H = stage.clientHeight; if (mode === 'studio') studio.root.updateMatrixWorld();
-    probes.forEach((p, i) => { at3.set(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)); F.toWorld(at3).project(cam); const e = tagEls[i], off = at3.z > 1 || Math.abs(at3.x) > 1.05 || (mode === 'range' && range.burst); e.style.display = off ? 'none' : ''; if (off) return; const x = (at3.x / 2 + 0.5) * W, y = (0.5 - at3.y / 2) * H; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.classList.toggle('left', x > W - px(p.key === 't3' ? 250 : 215)); const s = `${p.name} `, v = `${(hot ? p.read(hot, at, n) : temp()).toFixed(0)} °C`.replace('-', '−'); const q = e.lastChild as HTMLElement; if (q.textContent !== s + v) q.replaceChildren(s, h('b', { className: 'n' }, v)); });
+    tags.hidden = !sensors; if (!sensors) return; setProbes(mode === 'studio' ? D : shotDesign()); const F = mode === 'studio' ? studio : range, hot = mode === 'studio' ? bench : heat, at = mode === 'studio' ? webT : Math.max(0, t), n = F.field.u.uNoz.value.image.data as unknown as Float32Array, W = stage.clientWidth, H = stage.clientHeight; if (mode === 'studio') studio.root.updateMatrixWorld(); const laid: number[][] = []; // where the words of the others stand
+    probes.forEach((p, i) => { at3.set(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)); F.toWorld(at3).project(cam); const e = tagEls[i], off = at3.z > 1 || Math.abs(at3.x) > 1.05 || (mode === 'range' && range.burst); e.style.display = off ? 'none' : ''; if (off) return; const x = (at3.x / 2 + 0.5) * W, y = (0.5 - at3.y / 2) * H; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; const s = `${p.name} `, v = `${(hot ? p.read(hot, at, n) : temp()).toFixed(0)} °C`.replace('-', '−'), left = x > W - px(p.key === 't3' ? 250 : 215); e.classList.toggle('left', left);
+      if (p.key !== 't3') { const w = px(22 + 6.7 * (s + v).length), x0 = left || p.key === 't2' ? x - px(14) - w : x + px(14), y0 = y + px(12); let y1 = y0; for (const [a, b, c] of [...laid].sort((m, k) => m[2] - k[2])) if (x0 < b && x0 + w > a && y1 < c + px(26) && y1 + px(26) > c) y1 = c + px(26); laid.push([x0, x0 + w, y1]); e.style.setProperty('--dy', `${(y1 - y0).toFixed(0)}px`); }
+      const q = e.lastChild as HTMLElement; if (q.textContent !== s + v) q.replaceChildren(s, h('b', { className: 'n' }, v)); });
   };
 
   /** The coloured part of a slider follows its value. */

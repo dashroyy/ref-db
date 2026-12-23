@@ -139,12 +139,14 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const outline = new THREE.Group(); root.add(outline);
   const hi = new THREE.MeshBasicMaterial({ color: 0x5a9be0, transparent: true, opacity: 0.22, depthWrite: false, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
   // Sizes: lines for the overall length and diameter
-  const size = new THREE.Group(), lineM = new THREE.LineBasicMaterial({ color: 0xdfe9ef }), dims = new THREE.LineSegments(new THREE.BufferGeometry(), lineM); size.add(dims); size.visible = false; root.add(size);
+  const size = new THREE.Group(), lineM = new THREE.LineBasicMaterial({ color: 0xdfe9ef }), dims = new THREE.LineSegments(new THREE.BufferGeometry(), lineM), heads = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xdfe9ef, side: THREE.DoubleSide, transparent: true })); size.add(dims, heads); size.visible = false; root.add(size); // the arrow heads are filled, as on a drawing. "transparent" keeps them out of the infrared view, as the lines are
   const at = { length: new THREE.Vector3(), dia: new THREE.Vector3(), case: new THREE.Vector3() }, ends: V3[] = [];
   const setSize = () => {
-    const o = overall(design), k = sizeOf(design), x0 = o.head / 1000, x1 = o.exitX / 1000, r = o.dia / 2000, y = -r - 0.045 * k, p: number[] = [], t = 0.018 * k;
+    const o = overall(design), k = sizeOf(design), x0 = o.head / 1000, x1 = o.exitX / 1000, r = o.dia / 2000, y = -r - 0.045 * k, p: number[] = [], f: number[] = [], t = 0.018 * k, a = 0.022 * k, b = 0.0036 * k; // a and b: length and half width of an arrow head
     p.push(x0, y, 0, x1, y, 0, x0, y - t, 0, x0, -0.05 * k, 0, x1, y - t, 0, x1, -design.exitD / 2000, 0); const xd = x1 + 0.07 * k, xc = x0 - 0.07 * k, Ro = design.caseOd / 2000, xf = Math.abs(o.dia - design.exitD - 11 * k) < 1e-6 ? x1 : (design.grainLength / 2 + 50 * k) / 1000, xt = domeOf(design).x / 1000;
     for (const [x, from, R] of [[xd, xf, r], [xc, xt, Ro]]) { p.push(x, -R, 0, x, R, 0); for (const y of [-R, R]) p.push(x + Math.sign(x) * t, y, 0, from, y, 0); } // the widest place at the nozzle end, and the case at the front
+    for (const [x, s] of [[x0, 1], [x1, -1]]) f.push(x, y, 0, x + s * a, y + b, 0, x + s * a, y - b, 0); for (const [x, R] of [[xd, r], [xc, Ro]]) for (const s of [-1, 1]) f.push(x, s * R, 0, x + b, s * (R - a), 0, x - b, s * (R - a), 0);
+    heads.geometry.setAttribute('position', new THREE.Float32BufferAttribute(f, 3)); heads.geometry.computeBoundingSphere();
     dims.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); dims.geometry.computeBoundingSphere();
     at.length.set((x0 + x1) / 2, y, 0); at.dia.set(xd, r, 0); at.case.set(xc, Ro, 0); ends.splice(0, 9, [x0, y - t, 0], [x1, y - t, 0], [xd + t, r, 0], [xd + t, -r, 0], [xc - t, Ro, 0], [xc - t, -Ro, 0]);
   };
