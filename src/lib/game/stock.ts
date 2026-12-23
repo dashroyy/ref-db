@@ -47,6 +47,20 @@ export const CONES: Record<string, HotStock> = {
   gphen: { name: 'Glass phenolic', lib: 'Glass phenolic (ablative)', heat: { k: 0.6, rho: 1800, cp: 1150 }, wear: 4.4, look: 'weave', color: 0x8b7a4c },
   cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200 }, wear: 0.4, look: 'weave', color: 0x3c3a3a },
 };
+/**
+ * What the making and the fracture of a case metal need. From the library: yield strength (MPa), K_IC (MPa·√m), E (MPa), Poisson's
+ * ratio, expansion (1/K), if it can be welded, and how easy it is to cut (1 hard, 5 easy). `cold` is the share of K_IC that is left
+ * at −40 °C: 0.8 for the steels, the example of the proof-testing page, and 1 for the others (a game value).
+ */
+export interface Toughness { fty: number; kic: number; E: number; nu: number; alpha: number; weld: boolean; cut: number; cold: number }
+export const TOUGH: Record<string, Toughness> = {
+  d6ac: { fty: 1310, kic: 70, E: 205e3, nu: 0.29, alpha: 13.2e-6, weld: true, cut: 3, cold: 0.8 }, maraging: { fty: 1690, kic: 100, E: 186e3, nu: 0.29, alpha: 9.7e-6, weld: true, cut: 3, cold: 0.8 },
+  s4130: { fty: 517, kic: 110, E: 205e3, nu: 0.29, alpha: 12.2e-6, weld: true, cut: 4, cold: 0.8 }, titanium: { fty: 880, kic: 75, E: 114e3, nu: 0.34, alpha: 8.6e-6, weld: true, cut: 2, cold: 1 },
+  aluminium: { fty: 500, kic: 26, E: 72e3, nu: 0.33, alpha: 23.4e-6, weld: false, cut: 4, cold: 1 }, al2219: { fty: 393, kic: 29.7, E: 73e3, nu: 0.33, alpha: 22.3e-6, weld: true, cut: 4, cold: 1 },
+  inconel: { fty: 1100, kic: 110, E: 200e3, nu: 0.29, alpha: 13e-6, weld: true, cut: 1, cold: 1 },
+};
+/** Stiffness of the fibres of a wound case, MPa: the values of the composite-cases page. */
+export const FIBRE_E: Record<string, number> = { carbon: 230e3, aramid: 124e3, glass: 86.9e3 };
 export interface ClosureStock extends Stock { uts: number; heat: Solid; color: number }
 export const CLOSURES: Record<string, ClosureStock> = {
   al: { name: 'Aluminium 7075-T6', lib: 'Al 7075-T6', uts: 570, heat: { k: 150, rho: 2800, cp: 900 }, color: 0xd8dde0 },

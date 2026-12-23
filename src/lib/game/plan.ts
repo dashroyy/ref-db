@@ -1,0 +1,89 @@
+// The plan of a batch, before anything is made: what it costs, when it is ready and what may be lost. And the batch as it is
+// made, from a seed. The physics is in make.ts and the money in cost.ts.
+//
+//   plan(d, b, mass, qty)                what the player sees while choosing: cost, dates, risk, warnings. No seed
+//   optionsOf(d, b, mass, qty, what)     every option of one choice with its plan, and the change against now
+//   manufacture(d, b, mass, seed, qty)   the motors with what is hidden in them, what the shop reports, the real bill and dates
+//
+// Every number of days is a game value: the site has no lead times. DAYS_NOTE says so for the page.
+
+import { billOf, barStock, sizeOf, type Bill, type Masses } from './cost.ts';
+import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWound, jointEffOf, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
+import type { MotorDesign } from './motor.ts';
+
+export const DAYS_NOTE = 'Every number of days is a game value, to compare choices. Real lead times depend on the supplier and the year.';
+
+/** Working days until the material of the case, the throat insert, the exit cone and the closure blanks arrive. GAME. */
+export const LEAD: { case: Record<string, number>; insert: Record<string, number>; cone: Record<string, number>; closure: Record<string, number> } = {
+  case: { d6ac: 40, maraging: 55, s4130: 10, titanium: 45, aluminium: 15, al2219: 35, inconel: 45, carbon: 20, aramid: 25, glass: 10 },
+  insert: { graphite: 15, cc: 110, tungsten: 60, cphen: 40 }, cone: { cphen: 40, sphen: 35, gphen: 30, cc: 110 }, closure: { al: 15, ti: 40, steel: 10 },
+};
+export interface Step { key: string; name: string; days: number; after: string[] }
+export interface Slot extends Step { start: number; end: number; slack: number; critical: boolean }
+/** The longest path: forward for the dates, then backward for the slack. Every step has to stand after the steps that it needs. */
+export function schedule(steps: Step[]): { slots: Slot[]; days: number } {
+  const end = new Map<string, number>(), slots: Slot[] = steps.map((s) => { const start = Math.max(0, ...s.after.map((k) => end.get(k) ?? 0)); end.set(s.key, start + s.days); return { ...s, start, end: start + s.days, slack: 0, critical: false }; }), days = Math.max(0, ...slots.map((s) => s.end)), late = new Map(slots.map((s) => [s.key, days]));
+  for (const s of [...slots].reverse()) { const e = late.get(s.key)!; s.slack = Math.max(0, e - s.end); s.critical = s.slack < 1e-6; for (const k of s.after) late.set(k, Math.min(late.get(k) ?? days, e - s.days)); } return { slots, days };
+}
+/** The steps of a batch. `shop` is what had to be done again, and may be an expected (broken) number. */
+export function stepsOf(d: MotorDesign, qty: number, shop: Shop = noShop()): Step[] {
+  const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), size = sizeOf(d), run = ([a, b]: [number, number]) => a + b * n * size, lead = (t: Record<string, number>, key: string | undefined, first: string) => t[key ?? first] ?? t[first];
+  const each = m.route === 'bar' ? q.days[2] * size + barStock(d).hours / 8 : q.days[2] * size * tooThin(d, m.route), again = shop.repairs * REPAIR.days + shop.scrapped * (each + 1) + (shop.burst + shop.stretched) * (each + 3), made = m.proof ? 'proof' : m.look !== 'none' ? 'look' : 'case'; // after a burst on the rig someone has to find out why
+  return [
+    { key: 'draw', name: 'Drawings and orders', days: 5, after: [] }, { key: 'stock', name: 'Case material', days: lead(LEAD.case, d.caseMat, 'd6ac'), after: ['draw'] }, { key: 'tool', name: 'Case tooling', days: q.days[0], after: ['draw'] },
+    { key: 'case', name: `Cases: ${q.name.toLowerCase()}`, days: q.days[1] + each * n ** (1 + Math.log2(q.lr)) + again, after: ['stock', 'tool'] },
+    ...(m.look === 'none' ? [] : [{ key: 'look', name: 'Inspection of the cases', days: run(LOOKS[m.look].days), after: ['case'] }]), ...(m.proof ? [{ key: 'proof', name: 'Proof tests', days: run(PROOF.days), after: [m.look === 'none' ? 'case' : 'look'] }] : []),
+    { key: 'rubber', name: 'Insulation material', days: 12, after: ['draw'] }, { key: 'core', name: 'Core for the port', days: d.port.kind === 'circular' ? 15 : 35, after: ['draw'] }, { key: 'line', name: 'Insulate the cases', days: 3 + 0.4 * n * size, after: [made, 'rubber'] },
+    { key: 'cast', name: 'Cast the charges', days: 12 + 0.5 * n * size * Math.sqrt(d.segments ?? 1) + 10 * Math.min(1, shop.recast) + 0.5 * shop.recast, after: ['line', 'core'] }, ...(m.charge === 'none' ? [] : [{ key: 'chargeLook', name: 'Inspection of the charges', days: run(CHARGE_LOOKS[m.charge].days), after: ['cast'] }]),
+    { key: 'throat', name: 'Throat insert', days: lead(LEAD.insert, d.insert, 'graphite'), after: ['draw'] }, { key: 'cone', name: 'Exit cone', days: lead(LEAD.cone, d.coneMat, 'cphen'), after: ['draw'] }, { key: 'nozzle', name: 'Nozzles', days: 4 + 0.4 * n * size, after: ['throat', 'cone'] },
+    { key: 'blank', name: 'Closure material', days: lead(LEAD.closure, d.closureMat, 'al'), after: ['draw'] }, { key: 'closure', name: 'Closures', days: 3 + 0.3 * n * size, after: ['blank'] }, { key: 'fit', name: 'Assemble', days: 2 + 0.5 * n * size, after: [m.charge === 'none' ? 'cast' : 'chargeLook', 'nozzle', 'closure'] }, { key: 'papers', name: 'Papers and delivery', days: 4, after: ['fit'] },
+  ];
+}
+
+/**
+ * `cost`: £ for each motor with all that is expected to be done again. `lost`: motors of the batch that are expected to be lost, and `any`: the chance of at least one.
+ * `missed`: the depth of the largest flaw that the inspection does not promise to find, mm; `critical`: of the smallest that bursts the case; `leaves`: of the largest that passes the proof test.
+ */
+export interface Plan { make: Make; qty: number; cost: number; bill: Bill; days: number; slots: Slot[]; risk: Risk; lost: number; any: number; missed: number | null; critical: number | null; leaves: number | null; warnings: string[] }
+export interface PlanOptions { n?: number; impulse?: number }
+const times = (s: Shop, k: number): Shop => ({ repairs: s.repairs * k, scrapped: s.scrapped * k, burst: s.burst * k, stretched: s.stretched * k, recast: s.recast * k });
+export function plan(d: MotorDesign, b: Basis, mass: Masses, qty: number, o: PlanOptions = {}): Plan {
+  const make = makeOf(d), risk = robustness(d, b, o), shop = times(risk.shop, qty), bill = billOf(d, mass, b.charge, qty, shop), { slots, days } = schedule(stepsOf(d, qty, shop)), all = risk.lost + risk.short + risk.undelivered;
+  return { make, qty, cost: bill.one, bill, days, slots, risk, lost: all * qty, any: 1 - (1 - Math.min(1, all)) ** qty, missed: missedBy(d), critical: criticalFlaw(d, b), leaves: proofLeaves(d, b), warnings: warningsOf(d, b) };
+}
+/** What an engineer would say about this choice, in plain words. Nothing here depends on luck. */
+export function warningsOf(d: MotorDesign, b: Basis): string[] {
+  const m = makeOf(d), out: string[] = [], lim = proofLimits(d, b), thin = thinnest(d, m.route), miss = missedBy(d), crit = criticalFlaw(d, b), f2 = (v: number) => v.toFixed(2);
+  if (m.proof && lim.bursts <= m.proof) out.push(`The proof test at ${f2(m.proof)} would burst a sound case: it holds ${f2(lim.bursts)} × the hottest peak.`);
+  else if (m.proof && lim.yields <= m.proof) out.push(`The proof test at ${f2(m.proof)} would stretch every case for good: this one yields at ${f2(lim.yields)} × the hottest peak.`);
+  else if (m.proof && lim.yields <= m.proof * 1.08) out.push(`The proof test at ${f2(m.proof)} is close to the yield of the case, at ${f2(lim.yields)}. Some cases will stretch and be scrapped.`);
+  if (d.wall < thin) out.push(`A wall of ${f2(d.wall)} mm is thin for this route: below ${f2(thin)} mm it scatters more and takes ${tooThin(d, m.route).toFixed(1)} times the work.`);
+  if (m.route === 'weld' && jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }) > d.jointEff) out.push('Without X-ray or ultrasonic a seam counts for 0.65 instead of 0.90, so the burst factor on paper is lower.');
+  if (crit !== null && miss !== null && miss >= crit) out.push(m.look === 'none' ? `Nobody looks for flaws. One of ${f2(crit)} mm would burst the case.` : m.look === 'pt' ? `Penetrant shows only what reaches a surface. A hidden flaw of ${f2(crit)} mm would burst the case.` : `This inspection is sure only of flaws deeper than ${f2(miss)} mm, and one of ${f2(crit)} mm would burst the case.`);
+  const hottest = Math.max(...b.bare), limit = b.limit; if (hottest > limit && m.charge !== 'both') out.push(`Behind a crack through the charge or a bad bond the case would reach ${hottest.toFixed(0)} °C. Its limit is ${limit} °C. ${m.charge === 'none' ? 'The charge is not inspected.' : m.charge === 'bore' ? 'A borescope does not show the bonds.' : 'X-ray misses fine cracks.'}`);
+  return out;
+}
+
+export type Choice = keyof Make; type Value = Make[Choice];
+export interface Option { value: Value; name: string; about: string; page: string; chosen: boolean; design: MotorDesign; plan: Plan; cost: number; days: number; lost: number } // the last three: the change against the present choice
+/** Every option of one choice, with its plan. The wall stays as it is. */
+export function optionsOf(d: MotorDesign, b: Basis, mass: Masses, qty: number, what: Choice, o: PlanOptions = {}): Option[] {
+  const now = makeOf(d), base = plan(d, b, mass, qty, o), words = (v: Value): { name: string; about: string; page: string } => (what === 'route' ? ROUTES[v as Make['route']] : what === 'look' ? LOOKS[v as Look] : what === 'charge' ? CHARGE_LOOKS[v as ChargeLook] : PROOFS.find((p) => p.factor === v) ?? { name: `${(v as number).toFixed(2)} × the hottest peak`, about: PROOFS[1].about, page: PROOFS[1].page });
+  const all: Value[] = what === 'route' ? routesFor(d.caseMat ?? 'd6ac') : what === 'look' ? looksFor(now.route) : what === 'charge' ? (Object.keys(CHARGE_LOOKS) as ChargeLook[]) : [...new Set([...PROOFS.map((p) => p.factor), now.proof])].sort((x, y) => x - y);
+  return all.map((value) => { const chosen = value === now[what], design = chosen ? d : setMake(d, { [what]: value }), p = chosen ? base : plan(design, b, mass, qty, o), { name, about, page } = words(value); return { value, name, about, page, chosen, design, plan: p, cost: p.cost - base.cost, days: p.days - base.days, lost: p.lost - base.lost }; });
+}
+
+/** `reports`: what the shop says about the batch. It holds nothing that nobody looked for. `extra`: £ and days on top of a batch in which nothing was done again. */
+export interface Batch { units: Unit[]; delivered: number; shop: Shop; bill: Bill; slots: Slot[]; days: number; extra: { cost: number; days: number }; reports: string[] }
+export function manufacture(d: MotorDesign, b: Basis, mass: Masses, seed: number, qty: number): Batch {
+  const units = Array.from({ length: qty }, (_, i) => makeUnit(d, b, seed, i)), shop = noShop(); for (const u of units) for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k];
+  const bill = billOf(d, mass, b.charge, qty, shop), { slots, days } = schedule(stepsOf(d, qty, shop)); return { units, delivered: units.filter((u) => u.delivered).length, shop, bill, slots, days, extra: { cost: bill.rework, days: days - schedule(stepsOf(d, qty)).days }, reports: reportsOf(d, b, units, shop) };
+}
+function reportsOf(d: MotorDesign, b: Basis, units: Unit[], shop: Shop): string[] {
+  const m = makeOf(d), n = units.length, s = (k: number, one: string, more = `${one}s`) => `${k} ${k === 1 ? one : more}`, seam = m.route === 'weld' ? 'seam' : 'case', out: string[] = [], how: Record<Look, string> = { none: '', pt: 'checked with penetrant', rt: 'X-rayed', ut: 'checked by ultrasonic', both: 'X-rayed and checked by ultrasonic' };
+  const mended = units.filter((u) => u.shop.repairs).length, checked = n + shop.scrapped + shop.burst + shop.stretched;
+  out.push(m.look === 'none' ? `The ${seam}s were not inspected.` : `${s(checked, seam)} ${how[m.look]}: ${shop.repairs ? `${s(shop.repairs, 'flaw')} found and repaired, in ${s(mended, 'motor')}` : shop.scrapped ? `${s(shop.scrapped, 'case')} with ${isWound(d) ? 'damage' : 'flaws'} scrapped and made again` : 'nothing found'}.`);
+  if (m.proof) out.push(`Proof test at ${(m.proof * b.hotPeak).toFixed(1)} MPa: ${shop.burst || shop.stretched ? [shop.burst ? `${s(shop.burst, 'case')} burst` : '', shop.stretched ? `${s(shop.stretched, 'case')} stretched for good` : ''].filter(Boolean).join(' and ') + '. New ones were made and tested' : 'all cases held'}.`); else out.push('No proof test. The first full pressure is the firing.');
+  out.push(m.charge === 'none' ? 'The charges were not inspected.' : `${s(n + shop.recast, 'charge')} ${m.charge === 'bore' ? 'checked by borescope' : m.charge === 'xray' ? 'X-rayed' : 'checked by borescope and X-rayed'}: ${shop.recast ? `${s(shop.recast, 'charge')} rejected and cast again` : 'nothing found'}.`);
+  const missing = units.filter((u) => !u.delivered).length; if (missing) out.push(`${s(missing, 'motor')} could not be delivered: none of the cases made for ${missing === 1 ? 'it' : 'them'} passed.`); return out;
+}
