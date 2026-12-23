@@ -14,6 +14,8 @@ import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './stu
 import { SENSOR, VIEW_ID, applyView, iron, onScale, type View } from './views.ts';
 import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, label } from './icons.ts';
+import { explain, startWords } from './words.ts';
+import { PARTS } from '../lib/game/words.ts';
 import { costOf, roughly } from '../lib/game/cost.ts';
 import { makeGuide } from './guide.ts';
 import { makeReport } from './report.ts';
@@ -125,6 +127,7 @@ function start() {
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === m));
     ctl.minDistance = m === 'studio' ? 0.25 : 0.7; ctl.maxDistance = m === 'studio' ? 5 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; verdict('', ''); resetReadout(); }
+    if (!document.activeElement?.getClientRects().length) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
     setView('normal', false); build(); look(viewOf(m === 'studio' ? 'studio.iso' : 'range.wide')); chart(); legend();
   };
 
@@ -137,11 +140,11 @@ function start() {
     return {
       motor: { name: 'Whole motor', page: 'motor/charge-design', short: `${o.dia.toFixed(0)} × ${o.length.toFixed(0)} mm`, rows: [['Largest diameter', mm(o.dia, 0)], ['Overall length', mm(o.length, 0)], ['Mass, as drawn', kg(total)], ['Propellant share', `${((100 * ref.propMass) / total).toFixed(0)}%`], ['Impulse', `${(ref.impulse / 1000).toFixed(1)} kN·s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Peak pressure', mpa(ref.peak)], ['Weakest part', `${WEAK[ref.weakest]}, ${mpa(ref.burstPressure)}`]] },
       case: { name: 'Case', page: metal.look === 'wound' ? 'motor/composite-cases' : 'motor/case-sizing', short: metal.name.split(',')[0], rows: [[metal.look === 'wound' ? 'Strength round the case' : 'Ultimate strength', `${D.uts} MPa`], ['Joint efficiency', String(D.jointEff)], ['Hoop stress at peak', `${max.toFixed(0)} MPa`], ['Tube bursts at', mpa(S.case)], ['Domes burst at', mpa(S.dome)], ['Mass', kg(studio.mass.case)]] },
-      insulation: { name: 'Insulation', page: 'motor/insulation', short: insulOf(D).name.split(',')[0], rows: [['Bore', mm(grainOd(D))], ['Charred, 20 °C firing', mm(bench.char)], ['Peak behind it', `${bench.bondPeak.toFixed(0)} °C`], ['Case good to', `${metal.maxT} °C`], ['Mass', kg(studio.mass.insulation)]] },
+      insulation: { name: 'Insulation', page: 'motor/insulation', short: insulOf(D).name.split(',')[0], rows: [['Inner diameter', mm(grainOd(D))], ['Charred, 20 °C firing', mm(bench.char)], ['Peak behind it', `${bench.bondPeak.toFixed(0)} °C`], ['Case good to', `${metal.maxT} °C`], ['Mass', kg(studio.mass.insulation)]] },
       charge: { name: 'Charge', page: 'motor/propellant-grain', short: { star: 'Star', circular: 'Round bore', slots: 'Slotted' }[D.port.kind as 'star'] + (segs.n > 1 ? `, ${segs.n} segments` : ''), rows: [...(segs.n > 1 ? [['Each segment', mm(segs.each, 0)]] as [string, string][] : []), ['Web', mm(bb.web)], ['Mass', kg(ref.propMass)], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)], ['Burn time', `${ref.burnTime.toFixed(1)} s`]] },
       propellant: { name: 'Propellant', page: 'motor/propellant', short: `${P.name.split(' ').pop()}${D.burn || D.mix ? ', changed' : ''}`, rows: [['Peak pressure', mpa(ref.peak)], ['Burn time', `${ref.burnTime.toFixed(1)} s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Note', 'Invented for this game']] },
-      throat: { name: 'Nozzle throat', page: 'motor/nozzle', short: insertOf(D).name, rows: [['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Wears against graphite', `×${insertOf(D).wear}`], ['Position', mm(throatX, 0)], ['Mass', kg(studio.mass.throat)]] },
-      cone: { name: 'Exit cone', page: 'motor/nozzle', short: coneOf(D).name, rows: [['Area ratio', ((D.exitD / D.throatD) ** 2).toFixed(1)], ['Exit Mach number', studio.machMax.toFixed(2)], ['Exit plane', mm(exitX, 0)], ['Mass', kg(studio.mass.cone)]] },
+      throat: { name: 'Nozzle throat', page: 'motor/nozzle', short: insertOf(D).name, rows: [['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Wear, graphite is 1', String(insertOf(D).wear)], ['Mass', kg(studio.mass.throat)]] },
+      cone: { name: 'Exit cone', page: 'motor/nozzle', short: coneOf(D).name, rows: [['Area ratio', ((D.exitD / D.throatD) ** 2).toFixed(1)], ['Exit Mach number', studio.machMax.toFixed(2)], ['Throat to exit', mm(exitX - throatX, 0)], ['Mass', kg(studio.mass.cone)]] },
       closure: { name: 'Aft closure', page: 'motor/closures', short: closureOf(D).name.split(' ')[0], rows: [['Seal diameter', mm(2 * caseRi(D))], ...(thread ? [['Thread length', mm(threadLength(D))]] as [string, string][] : []), ...held, ['Mass', kg(studio.mass.closure)]] },
       seal: { name: 'O-ring', page: 'seals/o-ring-design', short: seal.name.split(' ')[0], rows: [['Section', mm(size)], ['Usual range', `${deg(seal.min)} to ${deg(seal.max)}`], ['Status', 'Drawn only, not checked']] },
       bolts: { name: thread ? 'Closure thread' : 'Closure bolts', page: 'joints/bolted-joints', short: thread ? 'Thread' : `${b.n} × M${b.size}`, rows: held },
@@ -151,21 +154,22 @@ function start() {
   // ---- the summary in the corner: always there, with the change from the design before ----
   const stats = $<HTMLDetailsElement>('stats'); if (innerWidth <= 860) stats.open = false; let last: number[] | null = null, base: number[] | null = null, sandboxWas: boolean | null = null;
   const summary = (settled: boolean) => {
-    const sb = panel.sandbox, total = Object.values(studio.mass).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => `£${roughly(v).toLocaleString('en-GB')}`;
-    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(sb ? [] : [['Mass scored', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]]), ['Cost, about', costOf(D, studio.mass, ref.propMass).total, money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ...(sb ? [['Burn time', ref.burnTime, (v: number) => `${v.toFixed(1)} s`] as [string, number, (v: number) => string]] : [])];
+    const sb = panel.sandbox, total = Object.values(studio.mass).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => `£${v.toLocaleString('en-GB')}`;
+    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(sb && panel.lesson !== 'whole' ? [] : [[sb ? 'Tube, liner, charge' : 'Mass scored', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]]), ['Cost of one, about', roughly(costOf(D, studio.mass, ref.propMass).total), money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ...(sb ? [['Burn time', ref.burnTime, (v: number) => `${v.toFixed(1)} s`] as [string, number, (v: number) => string]] : [])];
     const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; }
     if (last && now.some((v, i) => Math.abs(v - last![i]) > 1e-9 * Math.abs(v))) base ??= last; const from = base;
     stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
     stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = from ? v - from[i] : 0; return [h('div', {}, h('dt', {}, a), h('dd', {}, text), h('dd', { className: 'ch' }, was === text || !/[1-9]/.test(f(Math.abs(up))) ? '' : `${up > 0 ? '+' : '−'}${f(Math.abs(up)).replace(/[^\d.,£]/g, '')}`))]; }));
     if (settled) { last = now; base = null; }
+    for (const e of stats.querySelectorAll('dt')) explain(e);
   };
   const ITEMS: Item[] = ['motor', 'case', 'insulation', 'charge', 'propellant', 'throat', 'cone', 'closure', 'bolts', 'seal', 'plug']; let item: Item = 'motor', sizes = true;
-  const listParts = (all = parts()) => { for (const b of document.querySelectorAll<HTMLButtonElement>('#tree button')) { const p = all[b.dataset.part as Item]; b.setAttribute('aria-pressed', String(b.dataset.part === item)); if (b.children[0].textContent !== p.name) b.children[0].textContent = p.name; if (b.children[1].textContent !== p.short) b.children[1].textContent = p.short; } };
+  const listParts = (all = parts()) => { for (const b of document.querySelectorAll<HTMLButtonElement>('#tree button')) { const p = all[b.dataset.part as Item]; b.setAttribute('aria-pressed', String(b.dataset.part === item)); if (b.children[0].textContent !== p.name) b.children[0].textContent = b.dataset.word = p.name; if (b.children[1].textContent !== p.short) b.children[1].textContent = p.short; } };
   const showSizes = () => { const on = sizes; studio.setSizes(on); $('dims').hidden = !on; };
   const select = (k: Item | null) => {
     item = k ?? 'motor'; studio.select(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); const all = parts(), p = all[item]; listParts(all); showSizes(); panel.show(item, p.name, p.rows, p.page);
   };
-  $('tree').append(...ITEMS.map((k) => { const b = h('button', { type: 'button', onclick: () => select(item === k ? null : k) }, h('span'), h('small')); b.dataset.part = k; return h('li', {}, b); }));
+  $('tree').append(...ITEMS.map((k) => { const b = h('button', { type: 'button', onclick: () => select(item === k ? null : k) }, h('span'), h('small')); b.dataset.part = k; b.dataset.say = PARTS[k]; return h('li', {}, b); }));
   const ray = new THREE.Raycaster(); let down = [0, 0];
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => {
@@ -296,7 +300,6 @@ function start() {
   /** The coloured part of a slider follows its value. */
   const fill = (e: HTMLInputElement) => { const a = +e.min || 0, b = e.max === '' ? 100 : +e.max; e.style.setProperty('--at', `${(100 * (+e.value - a)) / (b - a || 1)}%`); };
   addEventListener('input', (e) => { const q = e.target as HTMLInputElement; if (q.type === 'range') fill(q); });
-  new MutationObserver(() => { for (const e of document.querySelectorAll<HTMLInputElement>('#props input[type=range]')) fill(e); }).observe($('props'), { childList: true });
   const slider = $<HTMLInputElement>('burn'), setBurn = (v: number) => { webT = v; const e = ref.burnTime, on = v < e, live = on && v > 0, g = frameAt(ref, Math.min(v, e - 1e-6)); studio.setWeb(v > 0 ? g.y + (v >= e ? 1 : 0) : 0, live ? 1 : 0); studio.setNow(v); studio.field.set(bench, v); studio.wear(v > 0 ? (g.throat - D.throatD) / 2 : 0); panel.at(Math.min(v, e)); readout(on ? g.p : 0, on ? g.F : 0, on ? g.hoop : 0); num('r-when', v <= 0 ? 'at ignition' : on ? 'in the burn' : 'burned out'); chart.tick(v); wearText(); num('burn-t', v <= e ? `${v.toFixed(1)} s` : `+${(v - e).toFixed(0)} s`); if (document.activeElement !== slider || playing) slider.value = String(uOf(v, e) * 100); fill(slider); };
   slider.oninput = () => { playing = false; label($('b-play'), 'Play', 'play'); setBurn(tOf(+slider.value / 100, ref.burnTime)); };
   $('b-play').onclick = () => { playing = !playing; if (playing && webT >= ref.burnTime + COOL - 1) webT = 0; label($('b-play'), playing ? 'Pause' : 'Play', playing ? 'pause' : 'play'); };
@@ -446,18 +449,22 @@ function start() {
     select(item); summary(settled); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; } if (settled) wantFlow(D, ref, true);
   };
   const panel = makePanel({
-    site, timeOf, end: () => ref.burnTime, select: (p) => { if (studio.selected !== p) select(p); }, seen: seenNow, lessons: () => learn.open(),
-    mode: (v) => { $('own-contract').hidden = v; $('own-sandbox').hidden = !v; num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); },
+    site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) select(p); }, seen: seenNow, lessons: () => learn.open(), bench: () => { if (mode !== 'studio') go('studio'); },
+    mode: (v) => { $('own-contract').hidden = v; $('own-sandbox').hidden = !v; num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); last = base = null; // another motor: its numbers are no change of the one before
+      if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); },
     change: (d, dragging) => { const fresh = d !== D; D = d; if (fresh) { solve(); panel.burned(bb); chart(); } if (dragging) { if (!later) later = window.setTimeout(() => redraw(false), 160); } else redraw(); },
   });
   // the full results: of the firing that has just ended, or else of the prediction
   const report = makeReport({
-    site, load: (d) => { panel.toSandbox(d); if (mode !== 'studio') go('studio'); }, pinned: (p) => { pin = p; chart(); },
+    site, load: (d) => { panel.toSandbox(d, 'This is one of your saved designs.'); if (mode !== 'studio') go('studio'); }, pinned: (p) => { pin = p; chart(); },
     now: () => { const own_ = mode === 'range' && shot === 'own' && firing && t >= firing.burnTime ? firing : null, mass = { ...studio.mass }; return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${deg(temp())}` : 'Predicted at 20 °C', sandbox: panel.sandbox, checked: panel.checked }; },
   }), learn = makeLearn((key) => { if (mode !== 'studio') go('studio'); panel.learn(key); });
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
   const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio') go('studio'); }); $('b-guide').onclick = () => guide.open();
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
+  $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
+  $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
+  startWords();
   newOrder(); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); document.body.dataset.ready = 'yes';
   const manual = location.hash === '#still'; if (!manual) { renderer.setAnimationLoop(tick); guide.first(); }
