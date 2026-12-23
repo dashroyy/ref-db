@@ -26,12 +26,12 @@ export const CASE_METALS: Record<string, CaseStock> = {
   glass: { name: 'Wound S-2 glass/epoxy', uts: wound(4000), rho: 1956, eff: 1, maxT: 130, heat: { k: 0.6, rho: 1956, cp: 977 }, look: 'wound', color: 0xb9c7ae },
 };
 
-export interface InsulStock extends Stock { heat: Solid; char: number } // °C, onset of charring
+export interface InsulStock extends Stock { heat: Solid; char: number; erosion: number } // °C, onset of charring; mm/s worn away in moderate flow
 export const INSULATION: Record<string, InsulStock> = {
-  epdm: { name: 'EPDM, aramid filled', lib: 'EPDM insulation (aramid filled)', heat: { k: 0.25, rho: 1100, cp: 2000 }, char: 450 },
-  epdmc: { name: 'EPDM, carbon-fibre filled', lib: 'EPDM insulation (carbon-fibre filled)', heat: { k: 0.35, rho: 1150, cp: 1800 }, char: 450 },
-  nbr: { name: 'NBR, silica filled', lib: 'NBR insulation (silica filled)', heat: { k: 0.25, rho: 1250, cp: 1600 }, char: 420 },
-  silicone: { name: 'Silicone, silica filled', lib: 'Silicone insulation (silica filled)', heat: { k: 0.3, rho: 1400, cp: 1250 }, char: 500 },
+  epdm: { name: 'EPDM, aramid filled', lib: 'EPDM insulation (aramid filled)', heat: { k: 0.25, rho: 1100, cp: 2000 }, char: 450, erosion: 0.1 },
+  epdmc: { name: 'EPDM, carbon-fibre filled', lib: 'EPDM insulation (carbon-fibre filled)', heat: { k: 0.35, rho: 1150, cp: 1800 }, char: 450, erosion: 0.07 },
+  nbr: { name: 'NBR, silica filled', lib: 'NBR insulation (silica filled)', heat: { k: 0.25, rho: 1250, cp: 1600 }, char: 420, erosion: 0.12 },
+  silicone: { name: 'Silicone, silica filled', lib: 'Silicone insulation (silica filled)', heat: { k: 0.3, rho: 1400, cp: 1250 }, char: 500, erosion: 0.15 },
 };
 /** `wear`: erosion against bulk graphite. The library has no rate for tungsten: 0.1 is a game value. */
 export interface HotStock extends Stock { heat: Solid; wear: number; look: 'graphite' | 'weave' | 'metal'; color: number }

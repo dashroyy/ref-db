@@ -3,49 +3,58 @@
 // last pass of the picture turns the signal into colour. Motor temperatures are computed (src/lib/game/heat.ts). The
 // surroundings, the exhaust and the UV light are drawn.
 import * as THREE from 'three';
-import { ANGLES, DEPTHS, STATIONS, type Heat } from '../lib/game/heat.ts';
+import { ALONG, ANGLES, DEPTHS, ROWS, RUNS, STATIONS, T_AIR, type Heat } from '../lib/game/heat.ts';
 
 export type View = 'normal' | 'ir' | 'uv' | 'lamp';
 export const VIEW_ID: Record<View, number> = { normal: 0, ir: 1, uv: 2, lamp: 3 };
 
-const field = (h: number) => { const t = new THREE.DataTexture(new Float32Array(h * DEPTHS).fill(20), DEPTHS, h, THREE.RedFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
+const table = (w: number, h: number, format: THREE.PixelFormat = THREE.RedFormat, each = 1, v = 0) => { const t = new THREE.DataTexture(new Float32Array(w * h * each).fill(v), w, h, format, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }, data = (t: THREE.DataTexture) => t.image.data as unknown as Float32Array;
 export const PATH_N = 128;
 
 /** The temperatures of one motor on the graphics card. A scene has one, and its materials read from it. */
 export function makeField() {
-  const path = new THREE.DataTexture(new Float32Array(PATH_N), PATH_N, 1, THREE.RedFormat, THREE.FloatType); path.minFilter = path.magFilter = THREE.NearestFilter;
+  const path = table(PATH_N, 1); let of: Heat | null = null;
   const u = {
-    uCase: { value: field(ANGLES) }, uNoz: { value: field(STATIONS) }, uPath: { value: path },
-    uRad: { value: new THREE.Vector2(0.094, 0.1) }, // bore and outside of the case tube, m
+    uCase: { value: table(DEPTHS, ROWS, THREE.RedFormat, 1, T_AIR) }, uNoz: { value: table(DEPTHS, STATIONS, THREE.RedFormat, 1, T_AIR) }, uPath: { value: path },
+    uAngle: { value: table(ANGLES, 1, THREE.RGFormat, 2) }, uAlong: { value: table(ALONG, 1, THREE.RGBAFormat, 4) }, uReach: { value: new THREE.Vector2(-0.46, 0.49) }, // which row of uCase each place takes, and where uAlong starts and ends, m
+    uSoak: { value: T_AIR }, // °C, of the parts that are not calculated: the temperature of the motor before ignition
+    uRad: { value: new THREE.Vector3(0.094, 0.1, 0.089) }, // bore and outside of the case tube, and bore at the ends, m
     uAx: { value: new THREE.Vector4(-0.46, 0.474, 0.7, 0.0512) }, // head end of the tube, start and end of the nozzle path, depth of the dome, m
     uBurn: { value: 0 }, uFire: { value: new THREE.Vector4(0, 0, 0, 0) }, // flame position and power, for the UV view
     uDev: { value: 0 }, uGlowK: { value: 1 },
   };
   return {
     u,
-    shape(rg: number, ro: number, head: number, x0: number, x1: number, dome: number, wallAt: (x: number) => number) { // mm
-      u.uRad.value.set(rg / 1000, ro / 1000); u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, dome / 1000);
-      const a = path.image.data as unknown as Float32Array; for (let i = 0; i < PATH_N; i++) a[i] = wallAt(x0 + ((x1 - x0) * i) / (PATH_N - 1)) / 1000; path.needsUpdate = true;
+    shape(rg: number, ro: number, re: number, head: number, x0: number, x1: number, dome: number, wallAt: (x: number) => number) { // mm; rg and re: bore of the insulation, in the tube and at the ends
+      u.uRad.value.set(rg / 1000, ro / 1000, re / 1000); u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, dome / 1000);
+      const a = data(path); for (let i = 0; i < PATH_N; i++) a[i] = wallAt(x0 + ((x1 - x0) * i) / (PATH_N - 1)) / 1000; path.needsUpdate = true;
     },
     set(h: Heat | null, t: number) {
-      const c = u.uCase.value, n = u.uNoz.value;
-      if (h) { h.caseAt(t, c.image.data as unknown as Float32Array); h.nozzleAt(t, n.image.data as unknown as Float32Array); u.uBurn.value = t > 0 && t < h.end ? 1 : 0; } else { (c.image.data as unknown as Float32Array).fill(20); (n.image.data as unknown as Float32Array).fill(20); u.uBurn.value = 0; }
+      const c = u.uCase.value, n = u.uNoz.value; if (h && h !== of) { data(u.uAngle.value).set(h.angle); data(u.uAlong.value).set(h.along); u.uAngle.value.needsUpdate = u.uAlong.value.needsUpdate = true; u.uReach.value.set(h.x0 / 1000, h.x1 / 1000); u.uSoak.value = h.tempC; } of = h;
+      if (h) { h.rowsAt(t, data(c)); h.nozzleAt(t, data(n)); u.uBurn.value = t > 0 && t < h.end ? 1 : 0; } else { data(c).fill(u.uSoak.value); data(n).fill(u.uSoak.value); u.uBurn.value = 0; }
       c.needsUpdate = n.needsUpdate = true;
     },
+    /** A motor that has not been fired yet is at this temperature all through. */
+    rest(T: number) { if (of || u.uSoak.value === T) return; u.uSoak.value = T; this.set(null, 0); },
   };
 }
 export type Field = ReturnType<typeof makeField>;
 
 /** GLSL: the computed temperature at a point p of the motor (m, in the axes of the motor). Kind 1: case; 2: nozzle; 3: charge. */
 export const FIELD_GLSL = /* glsl */ `
-uniform sampler2D uCase, uNoz, uPath; uniform vec2 uRad; uniform vec4 uAx; uniform float uBurn;
+uniform sampler2D uCase, uNoz, uPath, uAngle, uAlong; uniform vec2 uReach; uniform vec3 uRad; uniform vec4 uAx; uniform float uBurn, uSoak;
 float lerpF(sampler2D s, vec2 p, ivec2 n, bool wrapY){ vec2 q = vec2(clamp(p.x, 0.0, 1.0) * float(n.x - 1), wrapY ? fract(p.y) * float(n.y) : clamp(p.y, 0.0, 1.0) * float(n.y - 1)); ivec2 i = ivec2(floor(q)); vec2 f = fract(q);
   ivec2 j = ivec2(min(i.x + 1, n.x - 1), wrapY ? (i.y + 1) % n.y : min(i.y + 1, n.y - 1));
   return mix(mix(texelFetch(s, i, 0).r, texelFetch(s, ivec2(j.x, i.y), 0).r, f.x), mix(texelFetch(s, ivec2(i.x, j.y), 0).r, texelFetch(s, j, 0).r, f.x), f.y); }
+float rowF(float row, float d){ return lerpF(uCase, vec2(d, row / ${ROWS - 1}.0), ivec2(${DEPTHS}, ${ROWS}), false); }
 float fieldT(vec3 p, float kind){ float r = length(p.yz);
-  if (kind < 1.5) { float d = (r - uRad.x) / (uRad.y - uRad.x); if (p.x < uAx.x) { float e = length(vec2((p.x - uAx.x) / uAx.w, r / uRad.y)); d = clamp((e - 0.88) / 0.12, 0.0, 1.0); } return lerpF(uCase, vec2(d, atan(p.z, p.y) / 6.2831853), ivec2(${DEPTHS}, ${ANGLES}), true); }
+  if (kind < 1.5) { // the row of the time at which the flame gets here, from the port or from a burning end; then the ends of the motor, and the part inside the closure
+    float d = (r - uRad.x) / (uRad.y - uRad.x), b = uRad.z, q = r; if (p.x < uAx.x) { q = uRad.y * length(vec2((p.x - uAx.x) / uAx.w, r / uRad.y)); d = (q - uRad.x) / (uRad.y - uRad.x); } float de = (q - b) / (uRad.y - b);
+    float s = fract(atan(p.z, p.y) / 6.2831853) * ${ANGLES}.0; int i = int(s) % ${ANGLES}; vec2 w = mix(texelFetch(uAngle, ivec2(i, 0), 0).rg, texelFetch(uAngle, ivec2((i + 1) % ${ANGLES}, 0), 0).rg, fract(s));
+    float l = clamp((p.x - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0) * ${ALONG - 1}.0; int n = min(int(l), ${ALONG - 2}); vec4 a = mix(texelFetch(uAlong, ivec2(n, 0), 0), texelFetch(uAlong, ivec2(n + 1, 0), 0), l - float(n));
+    return mix(mix(rowF(min(mix(w.x, w.y, a.y), a.x), d), rowF(${RUNS}.0, de), a.z), rowF(${RUNS + 1}.0, d), a.w); }
   if (kind < 2.5) { float s = (p.x - uAx.y) / (uAx.z - uAx.y), w = lerpF(uPath, vec2(s, 0.0), ivec2(${PATH_N}, 1), false); return lerpF(uNoz, vec2((r - w) / 0.06, s), ivec2(${DEPTHS}, ${STATIONS}), false); }
-  return 20.0; }`;
+  return uSoak; }`;
 
 const SOLID_V = /* glsl */ `varying vec3 vP, vN, vV, vW; void main(){ vP = position; vN = normalize(normalMatrix * normal);
   #include <begin_vertex>
@@ -91,7 +100,7 @@ export function applyView(scene: THREE.Object3D, view: View, F: Field, warm: { g
       U.lit = (mat as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial;
     }
     const s = (m.material as THREE.ShaderMaterial).uniforms; s.uView.value = id;
-    s.uT.value = U.hot !== undefined ? U.hot : U.lit ? warm.lamp : U.chunk ? 300 + 60 * mat.emissiveIntensity : U.part ? 20 : warm.ground;
+    s.uT.value = U.hot !== undefined ? U.hot : U.lit ? warm.lamp : U.chunk ? 300 + 60 * mat.emissiveIntensity : U.part ? F.u.uSoak.value : warm.ground;
   });
 }
 /** Remove the sensor materials of parts that are about to be thrown away. */
@@ -126,5 +135,7 @@ export const SENSOR = {
 };
 /** The palette of the infrared view, for its legend. */
 export const iron = (x: number) => { let i = 1; while (i < STOPS.length - 1 && x > STOPS[i][0]) i++; const [a, p] = STOPS[i - 1], [b, q] = STOPS[i], k = Math.min(1, Math.max(0, (x - a) / (b - a))); return p.map((v, n) => v + k * (q[n] - v)); };
-/** Where a temperature sits on the scale of a span, 0–1. */
-export const onScale = (T: number, wide: boolean) => (wide ? Math.log(1 + Math.max(0, T + 20) / 40) / Math.log(1 + 3020 / 40) : (T - 10) / 140);
+/** Where a temperature sits on a scale from `lo` to `hi`, 0–1: a logarithmic one for all temperatures, or a plain one for the case. The shader above uses the same. */
+export const onScale = (T: number, [lo, hi]: readonly [number, number], log: boolean) => (log ? Math.log(1 + Math.max(0, T - lo) / 40) / Math.log(1 + (hi - lo) / 40) : (T - lo) / (hi - lo));
+/** The temperature at a share x of such a scale, rounded for a label. */
+export const scaleAt = (x: number, [lo, hi]: readonly [number, number], log: boolean) => { const T = log ? lo + 40 * ((1 + (hi - lo) / 40) ** x - 1) : lo + x * (hi - lo), k = Math.abs(T) >= 200 ? 100 : 10; return `${x === 0 || x === 1 || !log ? Math.round(T) : k * Math.round(T / k)}`.replace('-', '−'); };

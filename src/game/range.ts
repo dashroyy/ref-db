@@ -9,7 +9,7 @@ import { makeSparks, stepPieces, type Piece } from './particles.ts';
 import { makeSmoke } from './smoke.ts';
 import { dress, noise, ownMaterials, rng, texture, normalMap, type Materials } from './materials.ts';
 import type { Heat } from '../lib/game/heat.ts';
-import { caseRi, frameAt, grainOd, propOf, P_AMB, type Firing, type MotorDesign } from '../lib/game/motor.ts';
+import { caseRi, endInsulOf, frameAt, grainOd, propOf, P_AMB, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 export const AXIS = 1.25; // height of the motor above the ground, m
 
@@ -171,7 +171,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   /** Put another motor on the stand. Its head stays on the load cell. */
   const setDesign = (d: MotorDesign) => {
     reset(); if (d !== design) { design = d; dress(M, d); mount(); } web = -1;
-    const { path, exitX } = nozzlePath(d); field.shape(grainOd(d) / 2, d.caseOd / 2, domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
+    const { path, exitX } = nozzlePath(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
     exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; plume.size(d.exitD / 2000 / K, roomOf(0)); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x, exit.x); smoke.u.uFrom.value.copy(exit);
     fires.forEach((l, i) => l.position.copy(exit).add(new THREE.Vector3([0.35, 1.7, 3.7][i] * K, 0.05, 0)));
   };

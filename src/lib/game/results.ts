@@ -3,14 +3,14 @@
 import { divergence, expansionState, machFromPressure, optimumAreaRatio, thrustCoefficient } from '../nozzle.ts';
 import type { BurnBack } from '../grain.ts';
 import { CONTRACT, FIELDS, burnBackOf, caseLimit, fieldsOf, getField, tubeMass } from './contract.ts';
-import { bareCase, bondPeakOf } from './heat.ts';
-import { P_AMB, burnLaw, fire, grainOd, metalOf, propOf, segmentsOf, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { LATE, bareCase, bondOf } from './heat.ts';
+import { P_AMB, burnLaw, endInsulOf, fire, grainOd, metalOf, propOf, segmentsOf, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 
 export const G0 = 9.80665;
 export interface Row { key: string; group: string; label: string; value: string; mark?: 'ok' | 'bad' | 'note'; say: string; how: string[]; page: string; margin?: boolean } // margin: hidden in a contract until the design is checked
 export interface Loss { label: string; isp: number; say: string } // s
 
-const fix = (v: number, k = 1) => (Number.isFinite(v) ? v.toFixed(k) : '–'), rootOf = (D: number) => (Math.PI * D * D) / 4;
+const fix = (v: number, k = 1) => (Number.isFinite(v) ? v.toFixed(k) : '–'), rootOf = (D: number) => (Math.PI * D * D) / 4, deg = (T: number) => `${fix(T, 0)} °C`.replace('-', '−');
 /** Mean of a value over the time in which the pressure is above a tenth of the peak: the action time. */
 export function action(f: Firing) {
   const lim = 0.1 * f.peak, on = f.frames.filter((q) => q.p >= lim), a = on[0], b = on[on.length - 1], time = Math.max(1e-6, b.t - a.t); let F = 0, p = 0;
@@ -48,7 +48,7 @@ export interface Of { d: MotorDesign; f: Firing; bb: BurnBack; tempC: number; dr
 export function resultsOf({ d, f, bb, tempC, dry }: Of): Row[] {
   const P = propOf(d), law = burnLaw(d), act = action(f), A0 = rootOf(d.throatD), eps = (d.exitD / d.throatD) ** 2, metal = metalOf(d), s = segmentsOf(d), hot = fire(d, { tempC: CONTRACT.tHot, holds: true }, bb), cold = fire(d, { tempC: CONTRACT.tCold, holds: true }, bb);
   const burned = burnedMass(d, f), isp = f.impulse / Math.max(1e-9, burned) / G0, all = dry + f.propMass, area = bb.steps.filter((q) => q.burnArea > 0), Kn = Math.max(...area.map((q) => q.burnArea)) / A0, shape = shapeOf(f, bb), pick = expansionState(thrustCoefficient(P.gamma, eps, act.p, P_AMB).pe, P_AMB), best = optimumAreaRatio(P.gamma, act.p, P_AMB);
-  const factor = f.burstPressure / hot.peak, bond = bondPeakOf(d, f.burst ? fire(d, { tempC, holds: true }, bb) : f, metal.heat), limit = caseLimit(d), J = bb.portArea0 / A0, ro = d.caseOd / 2, ri = ro - d.wall, end = f.frames[f.frames.length - 1].throat, k = 1 / (1 - law.n), rate = f.frames.filter((q) => q.p >= 0.1 * f.peak), mean = rate[rate.length - 1].y / act.time;
+  const factor = f.burstPressure / hot.peak, bond = bondOf(d, f.burst ? fire(d, { tempC, holds: true }, bb) : f, metal.heat), worst = bondOf(d, hot, metal.heat), limit = caseLimit(d), J = bb.portArea0 / A0, ro = d.caseOd / 2, ri = ro - d.wall, end = f.frames[f.frames.length - 1].throat, k = 1 / (1 - law.n), rate = f.frames.filter((q) => q.p >= 0.1 * f.peak), mean = rate[rate.length - 1].y / act.time;
   const weak = f.weakest === 'case' ? 'the tube' : f.weakest === 'dome' ? 'the domes' : 'the closure', row = (group: string, key: string, label: string, value: string, page: string, say: string, how: string[], mark?: Row['mark'], margin = false): Row => ({ key, group, label, value, page, say, how, mark, margin });
   return [
     row('Thrust', 'impulse', 'Total impulse', `${fix(f.impulse / 1e3)} kN·s`, 'motor/charge-design', 'The whole push of the motor: thrust multiplied by the time it lasts. It is the first number that a customer asks for.', ['I = ∫ F dt, the area under the thrust trace.', `Mean thrust ${fix(act.F / 1e3)} kN × ${fix(act.time)} s ≈ ${fix((act.F * act.time) / 1e3)} kN·s, and the rest comes from the tail.`]),
@@ -65,7 +65,8 @@ export function resultsOf({ d, f, bb, tempC, dry }: Of): Row[] {
     row('Nozzle', 'wear', 'Throat, before and after', `${fix(d.throatD)} to ${fix(end)} mm`, 'motor/nozzle', 'Hot gas and particles wear the throat. It opens, so the pressure falls towards the end.', [`Area up by ${fix(100 * ((end / d.throatD) ** 2 - 1))}%. The pressure follows that to the power ${fix(k, 2)}.`]),
     row('Strength', 'burst', 'Burst ÷ hottest peak', fix(factor, 2), 'motor/case-sizing', `How much stronger the motor is than it has to be at +60 °C. Here ${weak} would fail first, at ${fix(f.burstPressure)} MPa.`, [`Lamé, at the bore: p = σ (r_o² − r_i²) ÷ (r_o² + r_i²), with σ = ${fix(d.uts * d.jointEff, 0)} MPa.`, `Hoop stress at the peak of this firing: ${fix(Math.max(...f.frames.map((q) => q.hoop)), 0)} MPa. Thin-wall check: p · r ÷ t = ${fix((f.peak * ri) / d.wall, 0)} MPa.`], factor >= CONTRACT.burstFactor ? 'ok' : 'bad', true),
     row('Strength', 'mass', 'Propellant share of the mass', `${fix((100 * f.propMass) / all, 0)}%`, 'motor/mass-properties', 'The part of the motor that does the work. Large motors reach a higher share than small ones.', [`${fix(f.propMass)} kg of propellant in a motor of ${fix(all)} kg, as drawn.`, `Tube, liner and charge alone: ${fix((100 * f.propMass) / tubeMass(d, f.propMass).total, 0)}%.`]),
-    row('Heat', 'bond', 'Case behind the insulation', `${fix(bond, 0)} °C`, 'motor/insulation', `The hottest that the ${metal.look === 'wound' ? 'wound case' : 'metal'} gets, often long after the burn, while heat soaks through.`, [`Limit used here: ${fix(limit, 0)} °C.`, bareCase(d) ? 'The gaps and the burning ends leave some insulation bare from the start, so it has to last for the whole burn.' : 'The charge covers the insulation until the flame gets there, and that saves a lot of thickness.'], bond <= limit ? 'ok' : 'bad', true),
+    row('Heat', 'bond', 'Case behind the charge', deg(bond.tube.peak), 'motor/insulation', `The hottest that the ${metal.look === 'wound' ? 'wound case' : 'metal'} gets behind the charge, often long after the burn, while heat soaks through.`, [`On the hottest day, starting at +60 °C: ${deg(worst.tube.peak)}. Limit used here: ${deg(limit)}.`, bareCase(d) ? 'The gaps and the burning ends leave some insulation bare from the start, so it has to last for the whole burn.' : `The charge covers the insulation until the flame gets there, and that saves a lot of thickness. No charge burns quite evenly, so the flame is taken to be there in the last ${100 * LATE}% of the burn at the latest (a game value).`], worst.tube.peak <= limit ? 'ok' : 'bad', true),
+    row('Heat', 'ends', 'Case at the ends', deg(bond.ends.peak), 'motor/insulation', 'The hottest that the case gets at the front dome and behind the charge. No propellant covers the insulation there, so it is bare from ignition.', [`On the hottest day, starting at +60 °C: ${deg(worst.ends.peak)}. Limit used here: ${deg(limit)}.`, `The gas wears ${fix(bond.ends.worn)} mm of the ${fix(endInsulOf(d))} mm away, with the heat that is in it, and the char goes ${fix(bond.ends.char)} mm deep. The rates of wear are illustrative.`], worst.ends.peak <= limit ? 'ok' : 'bad', true),
   ];
 }
 
@@ -78,7 +79,7 @@ export function whatIfSteps(d: MotorDesign, sandbox: boolean, tempC = 20): (() =
   const row = (key: string, label: string, from: string, to: string, q: ReturnType<typeof run>): Change => ({ key, label, from, to, peak: pct(q.peak, base.peak), impulse: pct(q.impulse, base.impulse), mass: pct(q.mass, base.mass), time: pct(q.time, base.time), burst: pct(q.burst, base.burst) });
   const skip = ['caseOd', 'dome', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma'], out = fieldsOf(d, sandbox).filter((f) => !skip.includes(f.key)).map((f) => () => {
     const v = getField(d, f.key), whole = f.key === 'points' || f.key === 'slots', to = whole ? v + 1 : v * 1.05, e = put(d, f.key, to), show = (x: number) => `${+x.toFixed(whole ? 0 : 2)}${f.unit ? ` ${f.unit}` : ''}`;
-    return row(f.key, f.part === 'insulation' ? 'Insulation' : f.label, show(v), show(to), run(e));
+    return row(f.key, f.key === 'endInsulation' ? 'Insulation at the ends' : f.part === 'insulation' ? 'Insulation' : f.label, show(v), show(to), run(e));
   });
   return [...out, () => row('temp', 'Temperature of the motor', `${tempC} °C`, `${tempC + 20} °C`, run(d, { tempC: tempC + 20, holds: true }))];
 }

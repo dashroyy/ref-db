@@ -66,6 +66,7 @@ export interface FiringConditions {
 export interface Frame { t: number; y: number; p: number; F: number; hoop: number; throat: number; pHead: number; yAft: number; eta: number } // throat: diameter, mm
 export interface Firing {
   frames: Frame[]; // ends at the burst if there is one
+  tempC: number; // °C, of the motor before ignition
   burst: { t: number; p: number; y: number } | null;
   weakest: Weak; // the part that would go first
   burstPressure: number; // MPa, of the case as built
@@ -148,7 +149,7 @@ export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBac
   }
   const main = bb.steps.filter((s) => s.burnArea > 0 && s.y <= bb.web + 1e-9).map((s) => s.burnArea);
   return {
-    frames, burst, weakest, burstPressure, impulse, peak: Math.max(...frames.map((f) => f.p)), burnTime: frames[frames.length - 1].t,
+    frames, tempC: c.tempC, burst, weakest, burstPressure, impulse, peak: Math.max(...frames.map((f) => f.p)), burnTime: frames[frames.length - 1].t,
     propMass: bb.propVolume * 1e-9 * pr.rhoP, areaRatio: Math.max(...main) / Math.min(...main),
   };
 }
