@@ -5,22 +5,23 @@ import { burnBack, type BurnBack, type Port } from '../grain.ts';
 import { expansionState, machFromArea, pressureRatio } from '../nozzle.ts';
 import { bondPeakOf } from './heat.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS } from './stock.ts';
-import { burnLaw, caseRi, closureOf, coneOf, fire, grainOd, insertOf, insulOf, metalOf, propOf, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
+import { burnLaw, caseRi, fire, grainOd, insulOf, metalOf, propOf, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
 
 export const CONTRACT = { customer: 'Halden Dynamics', title: 'Boost motor, demonstration batch', impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, tCold: -40, tHot: 60, qty: 12 };
 export { CASE_METALS, metalOf };
 export const setMetal = (d: MotorDesign, key: string): MotorDesign => { if (!Object.hasOwn(CASE_METALS, key)) return d; const m = CASE_METALS[key]; return { ...d, caseMat: key, uts: m.uts, caseRho: m.rho, jointEff: m.eff }; };
 
 /**
- * What the player can change. The range keeps every shape valid to draw. `wide` is the range in the sandbox, for a motor of
- * 200 mm: with `scales` it grows with the diameter. `within` names the group of the design that holds the value.
+ * What the player can change. `wide` is the range, for a motor of 200 mm: with `scales` it grows with the diameter. `min` and
+ * `max` are the usual sizes, for random designs. The fields marked `sandbox` are closed in a contract: the customer sets the
+ * diameter, and the propellants are used as they are. `within` names the group of the design that holds the value.
  */
 export type FieldPart = 'motor' | 'case' | 'insulation' | 'charge' | 'propellant' | 'throat' | 'cone' | 'closure';
 export interface Field { key: string; part: FieldPart; label: string; unit: string; min: number; max: number; step: number; wide?: [number, number]; scales?: boolean; port?: Port['kind']; sandbox?: boolean; within?: 'burn' | 'mix' }
 export const FIELDS: Field[] = [
   { key: 'caseOd', part: 'motor', label: 'Case diameter', unit: 'mm', min: 80, max: 400, step: 1, sandbox: true },
   { key: 'wall', part: 'case', label: 'Wall', unit: 'mm', min: 0.6, max: 3, step: 0.05, wide: [0.4, 8], scales: true },
-  { key: 'dome', part: 'case', label: 'Dome depth ÷ radius', unit: '', min: 0.3, max: 1, step: 0.05, sandbox: true },
+  { key: 'dome', part: 'case', label: 'Dome depth ÷ radius', unit: '', min: 0.3, max: 1, step: 0.05 },
   { key: 'insulation', part: 'insulation', label: 'Thickness', unit: 'mm', min: 1.5, max: 9, step: 0.1, wide: [0.5, 14], scales: true },
   { key: 'points', part: 'charge', port: 'star', label: 'Star points', unit: '', min: 3, max: 9, step: 1, wide: [3, 12] },
   { key: 'tipD', part: 'charge', port: 'star', label: 'Tip diameter', unit: 'mm', min: 70, max: 160, step: 1, wide: [50, 164], scales: true },
@@ -50,8 +51,8 @@ export const SANDBOX: MotorDesign = { ...LOOK_MOTOR, dome: 0.5, joint: 'flange',
 const num = (o: object) => o as unknown as Record<string, number>, r1 = (v: number, step: number) => +(Math.round(v / step) * step).toFixed(4);
 const scalePort = (p: Port, k: number): Port => Object.fromEntries(Object.entries(p).map(([a, v]) => [a, typeof v === 'number' && a !== 'points' && a !== 'slots' ? r1(v * k, a === 'slotW' ? 0.5 : 1) : v])) as unknown as Port;
 export const fieldsOf = (d: MotorDesign, sandbox: boolean) => FIELDS.filter((f) => (!f.port || f.port === d.port.kind) && (sandbox || !f.sandbox));
-export function rangeOf(f: Field, sandbox: boolean, d?: MotorDesign): [number, number] {
-  const [a, b] = sandbox && f.wide ? f.wide : [f.min, f.max], k = sandbox && f.scales && d ? d.caseOd / 200 : 1;
+export function rangeOf(f: Field, d?: MotorDesign): [number, number] {
+  const [a, b] = f.wide ?? [f.min, f.max], k = f.scales && d ? d.caseOd / 200 : 1;
   return k === 1 ? [a, b] : [+(Math.ceil((a * k) / f.step - 1e-9) * f.step).toFixed(4), +(Math.floor((b * k) / f.step + 1e-9) * f.step).toFixed(4)];
 }
 export function getField(d: MotorDesign, key: string): number {
@@ -61,7 +62,7 @@ export function getField(d: MotorDesign, key: string): number {
   if (FIELDS.some((f) => f.key === key && f.within === 'mix')) return num(propOf(d))[key];
   return key in d.port ? num(d.port)[key] : num(d)[key];
 }
-/** Keep a sandbox design drawable: the port stays inside the charge, and the cone opens after the throat. */
+/** Keep a design drawable: the port stays inside the charge, and the cone opens after the throat. */
 function tidy(d: MotorDesign): MotorDesign {
   const k = d.caseOd / 200, top = Math.floor(grainOd(d) - 4 * k), port = { ...d.port }, whole = (v: number) => Math.floor(v + 1e-9);
   if (port.kind === 'star') { port.tipD = Math.min(port.tipD, top); port.valleyD = Math.min(port.valleyD, whole(port.tipD - 6 * k)); }
@@ -77,22 +78,22 @@ function tidy(d: MotorDesign): MotorDesign {
 export function setField(d: MotorDesign, key: string, v: number, sandbox = false, steady = false): MotorDesign {
   const f = fieldsOf(d, sandbox).find((q) => q.key === key);
   if (!f || !Number.isFinite(v)) return d;
-  const [min, max] = rangeOf(f, sandbox, d), x = +(Math.round(Math.min(max, Math.max(min, v)) / f.step) * f.step).toFixed(4);
+  const [min, max] = rangeOf(f, d), x = +(Math.round(Math.min(max, Math.max(min, v)) / f.step) * f.step).toFixed(4);
   if (f.within === 'burn') return { ...d, burn: { r7: getField(d, 'r7'), n: getField(d, 'n'), [key]: x } };
   if (f.within === 'mix') return { ...d, mix: { ...d.mix, [key]: x } };
-  if (key === 'caseOd' || (key === 'grainLength' && sandbox)) {
-    const k = key === 'caseOd' ? x / d.caseOd : 1, held = (q: string, to: number, e: MotorDesign) => { const g = FIELDS.find((w) => w.key === q)!, [lo, hi] = rangeOf(g, true, e); return +(Math.round(Math.min(hi, Math.max(lo, to)) / g.step) * g.step).toFixed(4); };
+  if (key === 'caseOd' || key === 'grainLength') {
+    const k = key === 'caseOd' ? x / d.caseOd : 1, held = (q: string, to: number, e: MotorDesign) => { const g = FIELDS.find((w) => w.key === q)!, [lo, hi] = rangeOf(g, e); return +(Math.round(Math.min(hi, Math.max(lo, to)) / g.step) * g.step).toFixed(4); };
     let e: MotorDesign = { ...d, [key]: x };
     if (k !== 1) e = { ...e, port: scalePort(d.port, k), wall: held('wall', d.wall * k, e), insulation: held('insulation', d.insulation * k, e), grainLength: held('grainLength', d.grainLength, e) };
     if (k !== 1 && d.bolts) { const sizes = boltSizes(e); e = setBolts(e, { size: sizes.find((q) => q >= d.bolts!.size * k - 0.6) ?? sizes[sizes.length - 1] }); }
     const g = Math.sqrt((k * e.grainLength) / d.grainLength), s = steady ? g : 1;
     return tidy({ ...e, throatD: held('throatD', d.throatD * s, e), exitD: held('exitD', d.exitD * s, e) });
   }
-  if (!f.port) { const e = { ...d, [key]: x }; return sandbox ? tidy(e) : e; }
-  const port = { ...d.port, [key]: x } as Port, gap = Math.ceil(6 * (sandbox ? d.caseOd / 200 : 1) - 1e-9);
+  if (!f.port) return tidy({ ...d, [key]: x });
+  const port = { ...d.port, [key]: x } as Port, gap = Math.ceil(6 * (d.caseOd / 200) - 1e-9);
   if (port.kind === 'star') { if (key === 'valleyD') port.tipD = Math.max(port.tipD, x + gap); else port.valleyD = Math.min(port.valleyD, port.tipD - gap); }
   if (port.kind === 'slots') { if (key === 'coreD') port.slotD = Math.max(port.slotD, x + gap); else port.coreD = Math.min(port.coreD, port.slotD - gap); port.slotW = Math.min(port.slotW, Math.floor(((Math.PI * port.coreD * 0.85) / port.slots) * 2) / 2); }
-  return sandbox ? tidy({ ...d, port }) : { ...d, port };
+  return tidy({ ...d, port });
 }
 
 /** Size the throat, and the exit with it, for a peak pressure (MPa) at 20 °C, as far as the ranges allow. */
@@ -102,20 +103,17 @@ export function sizeThroat(d: MotorDesign, peak: number, bb = burnBackOf(d)): Mo
 }
 
 /**
- * A sandbox design made to fit the contract: scaled to the diameter of the contract, with the sizes that the customer leaves
- * free, held to the contract's ranges. `kept` says what the customer has fixed and is different, for the player to read.
+ * A sandbox design made to fit the contract. The shape, the materials and the closure stay as they are. Only the diameter is
+ * the customer's: the motor is scaled to it, and the charge gets the length that holds the same propellant. Changed
+ * propellant values go back to stock. `kept` says what changed, for the player to read.
  */
 export function toContract(d: MotorDesign): { design: MotorDesign; kept: string[] } {
-  const kept: string[] = [], c0 = LOOK_MOTOR; let from = d;
-  if (d.caseOd !== c0.caseOd) { from = setField(d, 'caseOd', c0.caseOd, true, true); kept.push(`Diameter: ${c0.caseOd} mm, not ${d.caseOd} mm. The motor was scaled.`); }
-  let c = c0; const star = from.port.kind === c0.port.kind, asked = fieldsOf(c0, false).filter((f) => !f.port || star);
-  for (let i = 0; i < 2; i++) for (const f of asked) c = setField(c, f.key, getField(from, f.key)); // twice: the port sizes hold each other
-  const fixed = (label: string, is: string, was: string) => { if (is !== was) kept.push(`${label}: ${is}, not ${was}.`); };
-  if (!star) kept.push(`Port: a star, not ${from.port.kind === 'slots' ? 'slots' : 'a round bore'}.`);
-  fixed('Case', metalOf(c0).name, metalOf(d).name); fixed('Propellant', propOf(c0).name, propOf(d).name); if (d.burn || d.mix) kept.push('Propellant: your changed values were left out.');
-  fixed('Insulation', insulOf(c0).name, insulOf(d).name); fixed('Throat', insertOf(c0).name, insertOf(d).name); fixed('Exit cone', coneOf(c0).name, coneOf(d).name); fixed('Closures', closureOf(c0).name, closureOf(d).name);
-  if (d.joint === 'thread') kept.push('Closure: bolted, not threaded.');
-  for (const f of asked) { const a = getField(from, f.key), b = getField(c, f.key); if (Math.abs(a - b) > f.step * 0.51) kept.push(`${f.label}: ${b}${f.unit ? ` ${f.unit}` : ''}, not ${+a.toFixed(2)}, the nearest that is allowed.`); }
+  const kept: string[] = [], D = LOOK_MOTOR.caseOd; let c = d;
+  if (d.caseOd !== D) {
+    c = setField(d, 'caseOd', D, true, true); c = setField(c, 'grainLength', d.grainLength * (d.caseOd / D) ** 2, true, true);
+    kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge is now ${c.grainLength} mm long instead of ${d.grainLength} mm, for about the same propellant.`);
+  }
+  if (d.burn || d.mix) { c = { ...c }; delete c.burn; delete c.mix; kept.push(`Propellant: ${propOf(c).name} with its stock values. Your changed values stay in the sandbox.`); }
   return { design: c, kept };
 }
 
@@ -190,6 +188,9 @@ export function tubeMass(d: MotorDesign, propMass: number) {
   return { shell, liner, propMass, total: shell + liner + propMass };
 }
 
+/** The hottest that the case may get, °C: the limit of the customer, or of the case material if that is lower. */
+export const caseLimit = (d: MotorDesign) => Math.min(CONTRACT.tCase, metalOf(d).maxT);
+
 export interface Check { key: string; label: string; value: string; limit: string; pass: boolean; working: string[]; page: string }
 export interface Review { checks: Check[]; pass: boolean; nominal: Firing; hot: Firing; cold: Firing; mass: ReturnType<typeof tubeMass> }
 
@@ -198,16 +199,17 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Review {
   const nominal = fire(d, { tempC: T_REF }, bb), hot = fire(d, { tempC: CONTRACT.tHot }, bb), cold = fire(d, { tempC: CONTRACT.tCold }, bb);
   const f = (v: number, k = 1) => v.toFixed(k), P = propOf(d), eps = (d.exitD / d.throatD) ** 2, At = (Math.PI * d.throatD ** 2) / 4;
   const low = Math.min(hot.impulse, cold.impulse), factor = hot.burstPressure / Math.max(...hotPressures(d, bb)), ri = caseRi(d), ro = d.caseOd / 2;
-  const Me = machFromArea(eps, P.gamma), pMin = Math.min(...cold.frames.filter((q) => q.y <= bb.web + 1e-9).map((q) => q.p)), pe = pMin * pressureRatio(Me, P.gamma), ex = expansionState(pe, P_AMB), J = bb.portArea0 / At, bond = bondPeakOf(d, nominal, metalOf(d).heat);
+  const Me = machFromArea(eps, P.gamma), pMin = Math.min(...cold.frames.filter((q) => q.y <= bb.web + 1e-9).map((q) => q.p)), pe = pMin * pressureRatio(Me, P.gamma), ex = expansionState(pe, P_AMB), J = bb.portArea0 / At, hold = strengths(d), weak = hot.weakest, tMax = caseLimit(d);
+  const bond = bondPeakOf(d, nominal.burst ? fire(d, { tempC: T_REF, holds: true }, bb) : nominal, metalOf(d).heat); // as if it held, when it bursts
   const checks: Check[] = [
     { key: 'impulse', label: 'Total impulse', value: `${f(low / 1e3)} kN·s`, limit: `≥ ${CONTRACT.impulse / 1e3}`, pass: low >= CONTRACT.impulse, page: 'motor/propellant-grain',
       working: ['Impulse is the area under the thrust curve: I = ∫ F dt, with F = C_F · p · A_t. The wear of the throat is included.', `At −40 °C: ${f(cold.impulse / 1e3)} kN·s. At +60 °C: ${f(hot.impulse / 1e3)} kN·s. The lower one counts.`, `The charge holds ${f(nominal.propMass)} kg.`] },
     { key: 'area', label: 'Burning area, max ÷ min', value: f(nominal.areaRatio, 2), limit: `≤ ${CONTRACT.areaRatio}`, pass: nominal.areaRatio <= CONTRACT.areaRatio, page: 'motor/propellant-grain',
       working: ['The surface moves back along its own normal, and its area is followed until the flame first reaches the case.', `Web ${f(bb.web)} mm. A long, thin star starts with more area and stays flatter.`] },
     { key: 'burst', label: 'Burst ÷ hottest peak', value: Number.isFinite(factor) ? f(factor, 2) : '–', limit: `≥ ${CONTRACT.burstFactor}`, pass: factor >= CONTRACT.burstFactor, page: 'motor/case-sizing',
-      working: ['Lamé, at the bore: p_burst = σ (r_o² − r_i²) / (r_o² + r_i²).', `σ = ${d.uts} × ${d.jointEff} = ${f(d.uts * d.jointEff, 0)} MPa, r_i = ${f(ri, 2)} mm, r_o = ${f(ro, 1)} mm, so p_burst = ${f(hot.burstPressure)} MPa.`, `The peak at +60 °C is ${f(hot.burstPressure / factor)} MPa.`] },
-    { key: 'heat', label: 'Case behind insulation', value: `${f(bond, 0)} °C`, limit: `≤ ${CONTRACT.tCase}`, pass: bond <= CONTRACT.tCase, page: 'motor/insulation',
-      working: ['Heat flow through the rubber and the metal, in one dimension, where the flame reaches the case first. The gas side comes from the Bartz correlation.', 'The peak comes after the burn, when heat is still soaking through the rubber.'] },
+      working: ['Lamé, at the bore: p_burst = σ (r_o² − r_i²) / (r_o² + r_i²).', `σ = ${d.uts} × ${d.jointEff} = ${f(d.uts * d.jointEff, 0)} MPa, r_i = ${f(ri, 2)} mm, r_o = ${f(ro, 1)} mm, so p_burst = ${f(hold.case)} MPa.`, ...(weak === 'case' ? [] : [`The ${weak === 'dome' ? 'domes fail' : 'closure fails'} first, at ${f(hot.burstPressure)} MPa, and that is what counts.`]), `The peak at +60 °C is ${f(hot.burstPressure / factor)} MPa.`] },
+    { key: 'heat', label: 'Case behind insulation', value: `${f(bond, 0)} °C`, limit: `≤ ${tMax}`, pass: bond <= tMax, page: 'motor/insulation',
+      working: ['Heat flow through the rubber and the metal, in one dimension, where the flame reaches the case first. The gas side comes from the Bartz correlation.', 'The peak comes after the burn, when heat is still soaking through the rubber.', ...(tMax < CONTRACT.tCase ? [`The customer allows ${CONTRACT.tCase} °C, but this case material only ${tMax} °C.`] : [])] },
     { key: 'nozzle', label: 'Exit ÷ outside pressure', value: f(ex.ratio, 2), limit: '≥ 0.4', pass: ex.state !== 'separated', page: 'motor/nozzle',
       working: ['Below about 0.4 of the outside pressure the jet is likely to separate from the cone (Summerfield).', `Area ratio ${f(eps)} gives Mach ${f(Me, 2)} at the exit, and ${f(pe, 3)} MPa at the lowest pressure of a cold firing, ${f(pMin)} MPa.`] },
     { key: 'port', label: 'Port ÷ throat area', value: f(J, 2), limit: '≥ 2', pass: J >= 2, page: 'motor/erosive-burning',
@@ -245,10 +247,14 @@ export function callScore(c: Call, f: Firing) {
   return (one(c.peak, f.peak) + one(c.time, f.burnTime) + one(c.impulse, f.impulse / 1e3)) / 3;
 }
 
-/** The lightest design found by a search over the fields: the 100-point mark for mass. */
-export const REFERENCE: MotorDesign = { ...LOOK_MOTOR, wall: 0.75, insulation: 2.6, grainLength: 765, port: { kind: 'star', points: 7, tipD: 125, valleyD: 54 }, throatD: 44.7, exitD: 121.5, coneDeg: 12 };
-export const REFERENCE_MASS = 37; // kg
-export const massScore = (mass: number) => Math.max(0, Math.min(100, 100 - 250 * (mass / REFERENCE_MASS - 1)));
+/** The lightest design found by a search over the shapes, the materials and the propellants: the 100-point mark for mass. */
+export const REFERENCE: MotorDesign = {
+  ...SANDBOX, ...setMetal(LOOK_MOTOR, 'carbon'), propellant: 'b', insert: 'tungsten', wall: 2.45, insulation: 0.9, grainLength: 630,
+  port: { kind: 'slots', slots: 9, coreD: 70, slotW: 10.5, slotD: 106 }, throatD: 29.8, exitD: 125.7, coneDeg: 10, bolts: { n: 24, size: 10, cls: '10.9' },
+};
+export const REFERENCE_MASS = 29.1; // kg
+/** 100 at the best known mass, falling by 1.5 for each per cent above it. */
+export const massScore = (mass: number) => Math.max(0, Math.min(100, 100 - 150 * (mass / REFERENCE_MASS - 1)));
 
 export const WEIGHTS = { mass: 0.4, call: 0.3, batch: 0.3 };
 /** The score of a contract. A design that misses a requirement scores nothing. */

@@ -1,6 +1,6 @@
 // The design panel: the contract or the sandbox, the dimensions of the selected part, and the cross-section of the charge
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
-import { CASE_METALS, CHOICES, CONTRACT, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, rangeOf, randomDesign, readDesign, review, setBolts, setField, setPort, sizeThroat, toContract, type ChoiceKey, type Field, type Review } from '../lib/game/contract.ts';
+import { CASE_METALS, CHOICES, CONTRACT, SANDBOX, boltRoom, caseLimit, boltSizes, choose, evaluate, fieldsOf, getField, rangeOf, randomDesign, readDesign, review, setBolts, setField, setPort, sizeThroat, toContract, type ChoiceKey, type Field, type Review } from '../lib/game/contract.ts';
 import { LOOK_MOTOR, grainOd, metalOf, propOf, type MotorDesign } from '../lib/game/motor.ts';
 import { BOLT_CLASS } from '../lib/game/stock.ts';
 import type { BurnBack } from '../lib/grain.ts';
@@ -21,8 +21,8 @@ export interface PanelHooks { change(d: MotorDesign, dragging: boolean): void; m
 
 export function makePanel(hooks: PanelHooks) {
   const saved = (() => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { contract: readDesign(s.contract), sandbox: readDesign(s.sandbox), mode: s.mode }; } catch { return { contract: null, sandbox: null, mode: '' }; } })();
-  /** A contract design: the customer has fixed the case steel, the star and the propellant. */
-  const plain = (d: MotorDesign | null) => { if (!d || d.port.kind !== 'star') return LOOK_MOTOR; let c: MotorDesign = LOOK_MOTOR; for (const f of fieldsOf(c, false)) c = setField(c, f.key, getField(d, f.key)); return c; };
+  /** A contract design: the customer has fixed the diameter. */
+  const plain = (d: MotorDesign | null) => toContract(d ?? SANDBOX).design;
   const designs = { contract: plain(saved.contract), sandbox: saved.sandbox ?? SANDBOX };
   let sandbox = saved.mode === 'sandbox', design = designs[sandbox ? 'sandbox' : 'contract'], past: MotorDesign[] = [], future: MotorDesign[] = [], checked: { d: MotorDesign; r: Review } | null = null, part: Item = 'motor', steady = true, bb: BurnBack | null = null, time = 0, facts: [string, string][] = [], sent: { d: MotorDesign; kept: string[] } | null = null, page = '', title = '', drag: string | null = null;
   const shared = /^#d=([\w-]+)$/.exec(location.hash); if (shared) { try { const d = readDesign(JSON.parse(atob(shared[1].replace(/-/g, '+').replace(/_/g, '/')))); if (d) { designs.sandbox = design = d; sandbox = true; } } catch { /* not a design: ignore the link */ } }
@@ -36,7 +36,7 @@ export function makePanel(hooks: PanelHooks) {
   const setMode = (v: boolean) => { save(); sandbox = v; design = designs[v ? 'sandbox' : 'contract']; past = []; future = []; save(); hooks.mode(v); hooks.change(design, false); card(); props(); buttons(); };
   byId('m-contract').onclick = () => setMode(false); byId('m-sandbox').onclick = () => setMode(true);
 
-  /** The sandbox design goes to the contract as far as the customer allows. Undo brings the old contract design back. */
+  /** The sandbox design goes to the contract, at the customer's diameter. Undo brings the old contract design back. */
   const send = () => { const old = designs.contract, { design: d, kept } = toContract(design); designs.contract = d; sent = { d, kept }; setMode(false); if (old !== d) past.push(old); buttons(); byId('card').parentElement!.scrollTop = 0; };
 
   // ---- the contract, or the sandbox ----
@@ -50,10 +50,10 @@ export function makePanel(hooks: PanelHooks) {
       return;
     }
     const now = checked?.d === design ? checked.r : null;
-    box.append(h('p', {}, h('b', {}, CONTRACT.customer), ` needs ${CONTRACT.qty} boost motors, 200 mm in diameter. Meet every line, at the lowest mass.`));
-    if (sent?.d === design) box.append(h('div', { className: 'note', role: 'status' }, h('p', {}, h('b', {}, 'Your sandbox design is here.'), sent.kept.length ? ' The customer allows less than the sandbox, so this changed:' : ' Nothing had to change.'), ...(sent.kept.length ? [h('ul', {}, ...sent.kept.map((k) => h('li', {}, k)))] : []), h('p', {}, 'Undo brings back the contract design you had.')));
+    box.append(h('p', {}, h('b', {}, CONTRACT.customer), ` needs ${CONTRACT.qty} boost motors, 200 mm in diameter. The materials and the shape are up to you. Meet every line, at the lowest mass.`));
+    if (sent?.d === design) box.append(h('div', { className: 'note', role: 'status' }, h('p', {}, h('b', {}, 'Your sandbox design is here.'), sent.kept.length ? ' This had to change for the contract:' : ' Nothing had to change.'), ...(sent.kept.length ? [h('ul', {}, ...sent.kept.map((k) => h('li', {}, k)))] : []), h('p', {}, 'Undo brings back the contract design you had.')));
     const LIMITS = review0.checks, list = h('div', { className: 'checks' });
-    LIMITS.forEach((c0) => { const c = now?.checks.find((q) => q.key === c0.key); const head = [h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', 'aria-label': c ? (c.pass ? 'met' : 'not met') : 'not checked' }), h('span', {}, c0.label), h('span', { className: 'n' }, c ? c.value : '–', h('small', {}, c0.limit))];
+    LIMITS.forEach((c0) => { const c = now?.checks.find((q) => q.key === c0.key); const head = [h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', 'aria-label': c ? (c.pass ? 'met' : 'not met') : 'not checked' }), h('span', {}, c0.label), h('span', { className: 'n' }, c ? c.value : '–', h('small', {}, c0.key === 'heat' ? `≤ ${caseLimit(design)}` : c0.limit))];
       list.append(c ? h('details', { className: c.pass ? 'ok' : 'bad' }, h('summary', {}, ...head), ...c.working.map((w) => h('p', {}, w)), h('a', { href: `${hooks.site}${c.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page')) : h('div', { className: 'todo' }, ...head)); });
     box.append(list); label(act, 'Check the design', 'check'); act.disabled = !!now; act.onclick = () => { checked = { d: design, r: review(design) }; card(); };
     if (!now) state.textContent = checked ? 'The design has changed since the last check.' : 'Not checked yet.';
@@ -67,7 +67,7 @@ export function makePanel(hooks: PanelHooks) {
     const pick = (id: string, label: string, options: [string, string][], value: string, on: (v: string) => void) => { const q = h('select', { id }, ...options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))); q.onchange = () => on(q.value); return h('div', { className: 'field pick' }, h('label', { htmlFor: id }, label), q); };
     const stock = (key: ChoiceKey, label: string) => pick(`p-${key}`, label, Object.entries(CHOICES[key]).map(([k, m]) => [k, 'about' in m ? `${m.name.replace('Training propellant ', '')}: ${m.about.toLowerCase()}` : m.name]), design[key] ?? Object.keys(CHOICES[key])[0], (v) => set(choose(design, key, v)));
     const slider = (f: Field) => {
-      const keep = part === 'motor' && steady, [min, max] = rangeOf(f, sandbox, design), id = `f-${f.key}`, v = getField(design, f.key), text = h('input', { type: 'text', id, value: String(v), inputMode: 'text', autocomplete: 'off', title: 'You can type a sum, such as 120 + 2*1.5' }), slide = h('input', { type: 'range', min: String(min), max: String(max), step: String(f.step), value: String(v), 'aria-label': f.label });
+      const keep = part === 'motor' && steady, [min, max] = rangeOf(f, design), id = `f-${f.key}`, v = getField(design, f.key), text = h('input', { type: 'text', id, value: String(v), inputMode: 'text', autocomplete: 'off', title: 'You can type a sum, such as 120 + 2*1.5' }), slide = h('input', { type: 'range', min: String(min), max: String(max), step: String(f.step), value: String(v), 'aria-label': f.label });
       const put = () => { const n = evaluate(text.value); if (Number.isNaN(n)) { text.setAttribute('aria-invalid', 'true'); return; } text.removeAttribute('aria-invalid'); const d = setField(design, f.key, n, sandbox, keep); if (getField(d, f.key) !== getField(design, f.key)) set(d); else text.value = String(getField(design, f.key)); };
       text.onchange = put; text.onkeydown = (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set(setField(design, f.key, getField(design, f.key) + (e.key === 'ArrowUp' ? 1 : -1) * f.step * (e.shiftKey ? 10 : 1), sandbox, keep)); } };
       // a drag always starts again from the design before it, so that rounding does not add up
@@ -75,16 +75,12 @@ export function makePanel(hooks: PanelHooks) {
       return h('div', { className: 'field' }, h('label', { htmlFor: id }, f.label), text, h('span', {}, f.unit), slide);
     };
     const all = fieldsOf(design, sandbox), of = (...keys: string[]) => keys.flatMap((k) => all.filter((f) => f.key === k)).map(slider), mine = all.filter((f) => f.part === part);
-    if (!sandbox) {
-      if (part === 'motor') box.append(h('p', { className: 'hint' }, 'Drag the handles on the motor, or set its shape here. The customer has fixed the diameter and the dome.'), ...of('grainLength', 'throatD', 'exitD', 'coneDeg'));
-      box.append(...mine.map(slider)); if (part !== 'motor' && (part === 'propellant' || !mine.length)) box.append(h('p', { className: 'hint' }, 'The customer has fixed this part of the design.'));
-      box.append(h('button', { type: 'button', className: 'wide', textContent: 'Copy it to the sandbox', onclick: () => { designs.sandbox = { ...SANDBOX, ...design }; setMode(true); } }));
-    } else if (part === 'motor') {
+    if (part === 'motor') {
       const c = h('input', { type: 'checkbox', id: 'p-steady', checked: steady }); c.onchange = () => { steady = c.checked; };
-      box.append(h('p', { className: 'hint' }, 'Drag the handles on the motor, or set its shape here.'), ...of('caseOd', 'grainLength'), h('label', { className: 'tick' }, c, h('span', {}, 'Resize the nozzle too, to keep the pressure')), ...of('dome', 'throatD', 'exitD', 'coneDeg'));
+      box.append(h('p', { className: 'hint' }, `Drag the handles on the motor, or set its shape here.${sandbox ? '' : ' The customer has fixed the diameter.'}`), ...of('caseOd', 'grainLength'), h('label', { className: 'tick' }, c, h('span', {}, 'Resize the nozzle too, to keep the pressure')), ...of('dome', 'throatD', 'exitD', 'coneDeg'));
     } else if (part === 'case') box.append(pick('p-metal', 'Material', Object.entries(CASE_METALS).map(([k, m]) => [k, m.name]), design.caseMat ?? 'd6ac', (v) => set(choose(design, 'caseMat', v))), ...mine.map(slider));
     else if (part === 'charge') box.append(pick('p-port', 'Port', [['star', 'Star'], ['circular', 'Round bore'], ['slots', 'Slotted']], design.port.kind, (v) => set(setPort(design, v as 'star'))), ...mine.map(slider));
-    else if (part === 'propellant') { box.append(stock('propellant', 'Type'), ...mine.map(slider)); if (design.burn || design.mix) box.append(h('button', { type: 'button', className: 'wide', textContent: `Back to the values of ${propOf(design).name.split(' ').pop()}`, onclick: () => set(choose(design, 'propellant', design.propellant ?? 'a')) })); }
+    else if (part === 'propellant') { box.append(stock('propellant', 'Type'), ...mine.map(slider)); if (!sandbox) box.append(h('p', { className: 'hint' }, 'Its values can be changed in the sandbox only.')); if (design.burn || design.mix) box.append(h('button', { type: 'button', className: 'wide', textContent: `Back to the values of ${propOf(design).name.split(' ').pop()}`, onclick: () => set(choose(design, 'propellant', design.propellant ?? 'a')) })); }
     else if (part === 'closure' || part === 'plug') box.append(stock('closureMat', 'Material'), ...(part === 'closure' ? [joint()] : []));
     else if (part === 'bolts') {
       const b = design.bolts ?? SANDBOX.bolts!; box.append(joint()); if (design.joint !== 'thread') {
@@ -93,8 +89,9 @@ export function makePanel(hooks: PanelHooks) {
         box.append(pick('p-bs', 'Size', boltSizes(design).map((v) => [String(v), `M${v}`]), String(b.size), (v) => set(setBolts(design, { size: +v }))), pick('p-bc', 'Class', Object.keys(BOLT_CLASS).map((v) => [v, v]), b.cls, (v) => set(setBolts(design, { cls: v }))), h('div', { className: 'knob' }, h('label', { htmlFor: 'p-bn' }, 'Number'), out, n));
       }
     } else { const key = ({ insulation: 'insul', throat: 'insert', cone: 'coneMat', seal: 'sealMat' } as const)[part]; box.append(stock(key, part === 'throat' ? 'Insert' : 'Material'), ...mine.map(slider)); }
-    if (sandbox && (part === 'propellant' || part === 'throat')) box.append(h('button', { type: 'button', className: 'wide', textContent: 'Size the nozzle for 8 MPa', onclick: () => set(sizeThroat(design, 8, bb ?? undefined)) }));
+    if (part === 'propellant' || part === 'throat') box.append(h('button', { type: 'button', className: 'wide', textContent: 'Size the nozzle for 8 MPa', onclick: () => set(sizeThroat(design, 8, bb ?? undefined)) }));
     function joint() { return pick('p-joint', 'Held by', [['flange', 'Bolted flange'], ['thread', 'Thread in the case']], design.joint ?? 'flange', (v) => set(choose(design, 'joint', v))); }
+    if (!sandbox) box.append(h('button', { type: 'button', className: 'wide', textContent: 'Copy it to the sandbox', onclick: () => { designs.sandbox = design; setMode(true); } }));
     const dl = h('dl'); for (const [a, b] of facts) dl.append(h('dt', {}, a), h('dd', {}, b)); box.append(h('h3', {}, 'Result'), dl, h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page')); if (at) document.getElementById(at)?.focus();
   };
 

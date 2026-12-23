@@ -53,7 +53,7 @@ test('a design survives a link, and bad input does not', () => {
   let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 40; i++) {
     const d = randomDesign(r), e = readDesign(JSON.parse(JSON.stringify(d)))!;
-    for (const f of fieldsOf(d, true)) { near(getField(e, f.key), getField(d, f.key), 1e-6, `${i} ${f.key}`); const [lo, hi] = rangeOf(f, true, d); assert.ok(getField(d, f.key) >= Math.min(lo, 1e9) - 1e-6 && getField(d, f.key) <= hi + 1e-6 || f.key === 'exitD', `${i} ${f.key} ${getField(d, f.key)} not in ${lo}–${hi}`); }
+    for (const f of fieldsOf(d, true)) { near(getField(e, f.key), getField(d, f.key), 1e-6, `${i} ${f.key}`); const [lo, hi] = rangeOf(f, d); assert.ok(getField(d, f.key) >= Math.min(lo, 1e9) - 1e-6 && getField(d, f.key) <= hi + 1e-6 || f.key === 'exitD', `${i} ${f.key} ${getField(d, f.key)} not in ${lo}–${hi}`); }
     for (const k of Object.keys(CHOICES) as ChoiceKey[]) assert.equal(e[k], d[k]); assert.deepEqual(e.bolts, d.bolts); assert.equal(e.uts, d.uts);
   }
   const old = readDesign({ ...LOOK_MOTOR, caseMat: 'titanium', wall: 2, burn: { r7: 11, n: 0.4 } })!; assert.equal(old.uts, 950); assert.equal(old.wall, 2); assert.equal(getField(old, 'r7'), 11);

@@ -5,7 +5,7 @@ import { h } from './panel.ts';
 const KEY = 'refdb-motor-guide';
 const STEPS: { at: string; title: string; text: string }[] = [
   { at: '', title: 'Build a rocket motor, then fire it', text: 'Design a solid rocket motor on this bench and test it on the range. This takes half a minute to explain.' },
-  { at: '#modes', title: 'Choose how to play', text: 'Contract gives you a customer and limits to meet. Sandbox lets you change everything: size, case, materials and propellant. You can send a sandbox motor to the contract.' },
+  { at: '#modes', title: 'Choose how to play', text: 'Contract gives you a customer, a diameter and limits to meet. Sandbox has no limits. A sandbox motor can be sent to the contract, and it keeps its materials.' },
   { at: '#tree', title: 'Pick a part', text: 'Click a part here, or on the motor itself.' },
   { at: '.right-pane', title: 'Change it', text: 'Its sizes and materials are here. You can also drag the round handles on the motor to change its shape. The pressure curve and the weight follow at once.' },
   { at: '#stats', title: 'Watch the numbers', text: 'Mass, rough cost, impulse and pressure stay in this corner, with the change from your last design in blue.' },

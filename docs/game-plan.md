@@ -235,13 +235,17 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `src/game/smoke.ts`, `plume.ts`, `particles.ts`, `sound.ts` | Smoke, exhaust, sparks and debris, sound |
 | `src/game/looktest.ts` | Camera, controls, chart, sensors, quality levels |
 
-- **Contract:** six lines to meet at the lowest mass, a prediction before the firing, a batch of 12, a score. The best
-  design found by a search weighs 37.0 kg (tube, liner and charge) and marks 100 points for mass. The sample is 43.8 kg.
+- **Contract:** six lines to meet at the lowest mass, a prediction before the firing, a batch of 12, a score. The customer
+  sets the diameter; the shape, the materials, the closure and the propellant type are the player's. The case may get to
+  180 °C, or to the limit of its own material if that is lower. The best design found by a search weighs 29.1 kg (tube,
+  liner and charge: wound carbon, propellant B) and marks 100 points for mass. The steel sample is 43.8 kg. Cost is not
+  scored, so nothing yet speaks against the dear materials.
 - **Failure:** a burst plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure.
   A batch that misses a line gives "Contract lost". The card that follows says why.
 - **Sandbox:** everything can be changed. Size: case diameter 80 to 400 mm and charge length; the nozzle can follow, to
   keep the pressure. Handles on the motor change its shape by dragging: diameter, length, dome, throat, exit and cone.
-  The contract has the handles that the customer allows. Case: seven metals and three wound composites, wall, dome depth,
+  The contract has every handle but the diameter. A design sent there from another diameter is scaled, and its charge gets
+  the length that holds the same propellant. Case: seven metals and three wound composites, wall, dome depth,
   a bolted or threaded closure, number, size and class of the bolts. Materials of the insulation, throat, cone, closures
   and O-ring. Six invented propellants, described by performance numbers only, and each number can be changed. On the
   range: temperature, cracks, a flaw in the case, wear, time of day, wind, humidity. A random design, and a link that holds

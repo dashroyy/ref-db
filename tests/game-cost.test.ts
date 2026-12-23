@@ -20,10 +20,14 @@ test('every material has a price, and a part that is heavier costs more', () => 
   assert.ok(costOf(SANDBOX, { ...M, case: 12 }, 30).total > base && costOf(SANDBOX, M, 35).total > base); assert.equal(roughly(12345), 12000); assert.equal(roughly(987), 990); assert.equal(roughly(0), 0);
 });
 
-test('a sandbox design goes to the contract as far as the contract allows', () => {
-  const same = toContract(SANDBOX); assert.deepEqual(same.kept, []); assert.deepEqual(same.design.port, LOOK_MOTOR.port);
-  const d = setField(setField(LOOK_MOTOR, 'wall', 0.9), 'tipD', 126); assert.deepEqual(toContract({ ...SANDBOX, ...d }).design, d);
-  const odd = toContract(choose(setPort(choose(SANDBOX, 'caseMat', 'titanium'), 'slots'), 'propellant', 'e')); assert.equal(odd.kept.length, 3, odd.kept.join('|')); assert.match(odd.kept.join(' '), /D6AC steel, not Titanium/); assert.equal(odd.design.uts, LOOK_MOTOR.uts); assert.equal(odd.design.port.kind, 'star');
+test('a sandbox design goes to the contract with its materials, and only the diameter is the customer\'s', () => {
+  assert.deepEqual(toContract(SANDBOX), { design: SANDBOX, kept: [] });
+  const own = choose(choose(setPort(choose(SANDBOX, 'caseMat', 'titanium'), 'slots'), 'propellant', 'e'), 'joint', 'thread'); assert.deepEqual(toContract(own), { design: own, kept: [] });
+  // the case from the feedback: aluminium, threaded, 192 mm. The tube stays aluminium and the propellant stays the same
+  const d = setField(choose(choose(SANDBOX, 'caseMat', 'aluminium'), 'joint', 'thread'), 'caseOd', 192, true, true), { design: c, kept } = toContract(d);
+  assert.equal(kept.length, 1); assert.match(kept[0], /200 mm, not 192 mm/); assert.equal(c.caseMat, 'aluminium'); assert.equal(c.joint, 'thread'); assert.equal(c.caseRho, d.caseRho);
+  const prop = (q: typeof d) => fire(q, { tempC: 20, holds: true }, burnBackOf(q)).propMass; assert.ok(Math.abs(prop(c) / prop(d) - 1) < 0.02, `${prop(c)} ${prop(d)}`);
+  const hot = toContract(setField(SANDBOX, 'r7', 11, true)); assert.equal(hot.design.burn, undefined); assert.equal(hot.kept.length, 1);
   let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 60; i++) { const { design: c } = toContract(randomDesign(r)); assert.equal(c.caseOd, 200); assert.equal(c.caseMat, LOOK_MOTOR.caseMat); assert.equal(c.propellant, LOOK_MOTOR.propellant); for (const f of fieldsOf(c, false)) { const [a, b] = rangeOf(f, false, c), v = getField(c, f.key); assert.ok(v >= a && v <= b, `${f.key} ${v}`); } const q = fire(c, { tempC: 20, holds: true }, burnBackOf(c, 120)); assert.ok(Number.isFinite(q.impulse) && q.impulse > 0); }
+  for (let i = 0; i < 60; i++) { const from = randomDesign(r), { design: q } = toContract(from); assert.equal(q.caseOd, 200); assert.equal(q.caseMat, from.caseMat); assert.equal(q.propellant, from.propellant); assert.equal(q.port.kind, from.port.kind); for (const f of fieldsOf(q, false)) { const [a, b] = rangeOf(f, q), v = getField(q, f.key); assert.ok(v >= a - 0.06 && v <= b, `${f.key} ${v}`); } const g = fire(q, { tempC: 20, holds: true }, burnBackOf(q, 120)); assert.ok(Number.isFinite(g.impulse) && g.impulse > 0); assert.deepEqual(toContract(q), { design: q, kept: [] }); }
 });

@@ -19,6 +19,7 @@ test('the sample motor and the reference meet every line, and the reference is l
 test('each line can fail', () => {
   const bad = (d: typeof D) => review(d).checks.filter((c) => !c.pass).map((c) => c.key);
   assert.ok(bad(setField(D, 'grainLength', 750)).includes('impulse'));
+  assert.ok(bad(setMetal(D, 'carbon')).includes('heat')); // a wound case may not get as hot as the customer allows
   assert.ok(bad(setField(D, 'wall', 0.6)).includes('burst'));
   assert.ok(bad(setField(D, 'insulation', 1.5)).includes('heat'));
   assert.ok(bad(setField(setField(D, 'tipD', 70), 'valleyD', 60)).includes('area'));
@@ -30,6 +31,10 @@ test('the burst factor holds even when the hot motor would burst', () => {
   const thin = setField(D, 'wall', 0.6), q = review(thin).checks.find((c) => c.key === 'burst')!;
   const strong = fire({ ...thin, uts: 1e6 }, { tempC: CONTRACT.tHot }, burnBackOf(thin));
   near(+q.value, fire(thin, { tempC: 20 }).burstPressure / strong.peak, 0.01);
+});
+
+test('a case that bursts at ignition still gets a temperature', () => {
+  const q = review(setMetal(D, 'al2219')); assert.ok(!q.pass && q.checks.every((c) => !/NaN/.test(c.value)), q.checks.map((c) => c.value).join());
 });
 
 test('mass is the sum of three tubes', () => {
@@ -46,7 +51,7 @@ test('dimension boxes accept sums, and nothing else', () => {
 
 test('fields stay in range, on their step, and make a port that can be drawn', () => {
   for (const sandbox of [false, true]) for (const port of Object.values(PORTS)) for (const f of fieldsOf({ ...D, port }, sandbox)) for (const v of [-1e6, 0, 57.123, 1e6]) {
-    const d = setField({ ...D, port }, f.key, v, sandbox), [min, max] = rangeOf(f, sandbox), got = getField(d, f.key);
+    const d = setField({ ...D, port }, f.key, v, sandbox), [min, max] = rangeOf(f), got = getField(d, f.key);
     assert.ok(got >= min - 0.06 && got <= max + 1e-9, `${f.key} ${got}`);
     if (d.port.kind === 'star') assert.ok(d.port.tipD >= d.port.valleyD + 6); if (d.port.kind === 'slots') assert.ok(d.port.slotD >= d.port.coreD + 6 && d.port.slotW * d.port.slots < Math.PI * d.port.coreD);
   }
@@ -55,7 +60,7 @@ test('fields stay in range, on their step, and make a port that can be drawn', (
 });
 
 test('every corner of the sandbox can be fired', () => {
-  for (const port of Object.values(PORTS)) for (const end of [0, 1]) { let d = { ...D, port }; for (const f of fieldsOf(d, true)) d = setField(d, f.key, rangeOf(f, true)[end], true);
+  for (const port of Object.values(PORTS)) for (const end of [0, 1]) { let d = { ...D, port }; for (const f of fieldsOf(d, true)) d = setField(d, f.key, rangeOf(f)[end], true);
     const f = fire(d, { tempC: end ? 80 : -60, cracks: { count: 12, depth: 50 }, wear: 0.6 }, burnBackOf(d)); assert.ok(f.frames.every((q) => [q.t, q.p, q.F, q.throat].every(Number.isFinite)), `${port.kind} ${end}`); }
 });
 
