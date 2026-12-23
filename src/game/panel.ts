@@ -1,6 +1,7 @@
 // The design panel: the contract or the sandbox, the dimensions of the selected part, and the cross-section of the charge
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
 import { CASE_METALS, CHOICES, CONTRACT, SANDBOX, boltRoom, caseLimit, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, randomDesign, readDesign, review, setBolts, setField, setPort, sizeThroat, toContract, type ChoiceKey, type Field, type Review } from '../lib/game/contract.ts';
+import { CUSTOMERS, startFor } from '../lib/game/orders.ts';
 import { LOOK_MOTOR, grainOd, metalOf, propOf, type MotorDesign } from '../lib/game/motor.ts';
 import { BOLT_CLASS, PAINTS } from '../lib/game/stock.ts';
 import { LESSONS, type Lesson, type Seen } from '../lib/game/lessons.ts';
@@ -29,7 +30,7 @@ export function makePanel(hooks: PanelHooks) {
   const saved = (() => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'), lesson = LESSONS.find((l) => l.key === s.lesson) ?? null, old = lesson && s.kept; return { contract: readDesign(s.contract), sandbox: readDesign(old || s.sandbox), trial: readDesign(old ? s.sandbox : s.trial), mode: s.mode, lesson }; } catch { return { contract: null, sandbox: null, trial: null, mode: '', lesson: null }; } })(); // `kept` was the player's own design in an older version
   /** Three motors, each with an undo of its own. A lesson has a motor to itself, so it never touches the one in the player's sandbox. */
   interface Slot { d: MotorDesign; past: MotorDesign[]; future: MotorDesign[] }
-  const slot = (d: MotorDesign): Slot => ({ d, past: [], future: [] }), on = { contract: slot(toContract(saved.contract ?? SANDBOX).design), sandbox: slot(saved.sandbox ?? SANDBOX), lesson: slot(saved.trial ?? saved.lesson?.start ?? SANDBOX) };
+  const slot = (d: MotorDesign): Slot => ({ d, past: [], future: [] }), on = { contract: slot(toContract(saved.contract ?? startFor(CONTRACT)).design), sandbox: slot(saved.sandbox ?? SANDBOX), lesson: slot(saved.trial ?? saved.lesson?.start ?? SANDBOX) };
   let sandbox = saved.mode === 'sandbox', lesson: Lesson | null = saved.lesson, hint = 0; // how much help the lesson shows
   const here = () => on[!sandbox ? 'contract' : lesson ? 'lesson' : 'sandbox'];
   let design = here().d, base: MotorDesign | null = null, checked: { d: MotorDesign; r: Review } | null = null, part: Item = 'motor', steady = true, bb: BurnBack | null = null, time = 0, facts: [string, string][] = [], page = '', title = '', grip: string | null = null;
@@ -106,8 +107,8 @@ export function makePanel(hooks: PanelHooks) {
     press('Check the design', 'check', now ? null : () => { checked = { d: design, r: review(design, bb ?? undefined) }; card(); if (innerWidth <= 860) toCard('card'); });
     const lines = review0.checks.map((c0) => { const c = now?.checks.find((q) => q.key === c0.key); const head = [h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', role: 'img', 'aria-label': c ? (c.pass ? 'met' : 'not met') : 'not checked' }), h('span', { className: 'word' }, ...term(c0.label)), h('span', { className: 'n' }, c ? c.value : '–', h('small', {}, c0.key === 'heat' ? `≤ ${caseLimit(design)}` : c0.limit))];
       return c ? h('details', { className: c.pass ? 'ok' : 'bad', 'data-k': c.key, open: open.has(c.key), ontoggle: (e: Event) => { if ((e.currentTarget as HTMLDetailsElement).open) open.add(c.key); else open.delete(c.key); } }, h('summary', {}, ...head), ...c.working.map((w) => h('p', {}, ...rich(w))), h('a', { href: `${hooks.site}${c.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page')) : h('div', { className: 'todo' }, ...head); });
-    return [[...noteBox(), h('p', {}, h('b', {}, CONTRACT.customer), ` needs ${CONTRACT.qty} boost motors, 200 mm in diameter. The materials and the shape are up to you. Meet every line, at the lowest mass.`), h('div', { className: 'checks' }, ...lines)],
-      !now ? [checked ? 'The design has changed since the last check.' : 'Not checked yet.'] : [h('span', { className: now.pass ? 'ok' : 'bad' }, now.pass ? 'Meets the contract' : `${miss} of ${now.checks.length} not met`), '. Scored mass ', h('b', { className: 'n' }, `${now.mass.total.toFixed(1)} kg`)]];
+    return [[...noteBox(), h('p', {}, h('b', {}, CUSTOMERS[CONTRACT.customer].name), ` needs ${CONTRACT.qty} boost motors, 200 mm in diameter. The materials and the shape are up to you. Meet every line, and then beat the bid of a rival on mass, cost, days and reliability.`), h('div', { className: 'checks' }, ...lines)],
+      !now ? [checked ? 'The design has changed since the last check.' : 'Not checked yet.'] : [h('span', { className: now.pass ? 'ok' : 'bad' }, now.pass ? 'Meets the contract' : `${miss} of ${now.checks.length} not met`), '. Mass ', h('b', { className: 'n' }, `${now.mass.total.toFixed(1)} kg`)]];
   };
   const card = () => {
     const box = byId('card'), was = box.contains(document.activeElement); byId('m-contract').setAttribute('aria-pressed', String(!sandbox)); byId('m-sandbox').setAttribute('aria-pressed', String(sandbox));

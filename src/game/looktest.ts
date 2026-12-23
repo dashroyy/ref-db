@@ -38,7 +38,10 @@ import { makeShape } from './shape.ts';
 import { makeInsidePanel, swing, PROFILE, type See } from './insidepanel.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
-import { CONTRACT, REFERENCE_MASS, WEIGHTS, batch, builtFor, burnBackOf, callScore, caseLimit, score, tubeMass, type Call } from '../lib/game/contract.ts';
+import { CONTRACT, batch, bidOf, burnBackOf, callScore, caseLimit, deliver as makeBatch, tempOf, tubeMass, type Call, type Lot } from '../lib/game/contract.ts';
+import { conditions } from '../lib/game/make.ts';
+import { CUSTOMERS } from '../lib/game/orders.ts';
+import { CALL_SHARE, tally } from '../lib/game/score.ts';
 import { COOL, DEPTHS, STATIONS, bareCase, gasTemp, heatOf, webToCase, type Heat } from '../lib/game/heat.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -98,10 +101,10 @@ function start() {
   const cache = new Map<string, Firing>(), sample = (s: Exclude<Shot, 'own'>, T: number) => { const k = `${s}${T}`; let f = cache.get(k); if (!f) { f = fire(LOOK_MOTOR, { ...FIXED[s], tempC: T }, bbS); if (cache.size > 60) cache.clear(); cache.set(k, f); } return f; }, at20 = sample('sound', 20);
   const topF = (f: Firing) => Math.max(1, ...f.frames.map((v) => v.F)), sampleF = topF(at20), Fref = () => (shot === 'own' ? topF(ref) : sampleF);
   const val = (id: string) => +$<HTMLInputElement>(id).value;
-  const order = { seed: Math.floor(Math.random() * 1e6), tempC: 0 }, roll = () => { order.seed = Math.floor(Math.random() * 1e6); order.tempC = Math.round(-30 + 80 * Math.random()); };
+  const order = { tempC: 0, lot: null as Lot | null }, roll = () => { order.tempC = tempOf(CONTRACT, 0); }, lot = () => (order.lot?.design === D ? order.lot : (order.lot = makeBatch(D, CONTRACT, bb))); // the acceptance firing is that of the first motor of the batch
   roll();
   /** The conditions of the player's own firing: from the order in the contract, from the sliders in the sandbox. */
-  const own = (): FiringConditions => (panel.sandbox ? { tempC: temp(), cracks: val('x-cracks') ? { count: val('x-cracks'), depth: val('x-depth') } : undefined, weldFlaw: (val('x-weld') / 100) * D.wall, wear: val('x-wear'), erosion: val('x-erosion') } : { tempC: temp(), built: builtFor(order.seed) });
+  const own = (): FiringConditions => (panel.sandbox ? { tempC: temp(), cracks: val('x-cracks') ? { count: val('x-cracks'), depth: val('x-depth') } : undefined, weldFlaw: (val('x-weld') / 100) * D.wall, wear: val('x-wear'), erosion: val('x-erosion') } : conditions(D, lot().made.units[0], temp(), lot().basis));
   const heats = new WeakMap<Firing, Heat | null>(), heatOfFiring = (d: MotorDesign, f: Firing) => { if (!heats.has(f)) heats.set(f, f.burnTime > 0.05 ? heatFor(d, f) : null); return heats.get(f)!; };
   const shotDesign = () => (shot === 'own' ? D : LOOK_MOTOR), shotFiring = () => (shot === 'own' ? (firing ?? ref) : (firing ?? sample(shot, temp()))), predicted = () => (shot === 'own' ? ref : at20);
   /** The conditioning temperature of the motor, °C. Each kind of motor keeps its own. */
@@ -501,11 +504,11 @@ function start() {
       h('button', { type: 'button', className: 'wide', textContent: `Fire the batch of ${CONTRACT.qty}`, onclick: () => deliver(pts) }), ...(more ? [redesign('Change the design', more.part)] : []));
   };
   const deliver = (pts: number) => {
-    const units = batch(D, order.seed + 1, bb), r = panel.review(), s = score(r, pts, units), good = units.filter((v) => v.ok).length, miss = r.checks.filter((q) => !q.pass).map((q) => q.label.toLowerCase());
-    fan = units.map((v) => v.firing); if (sensors) toggleSensors(false); else chart(); $('b-skip').hidden = true;
-    const card = () => verdict(r.pass ? `Score ${s.total} of 100` : 'Batch rejected', table(['', 'Points', 'Weight'], [[`Mass ${r.mass.total.toFixed(1)} kg, best known ${REFERENCE_MASS.toFixed(1)}`, s.mass.toFixed(0), `${WEIGHTS.mass * 100}%`], ['Your call', s.call.toFixed(0), `${WEIGHTS.call * 100}%`], [`Batch: ${good} of ${units.length} good`, s.batch.toFixed(0), `${WEIGHTS.batch * 100}%`]]),
-      h('p', {}, r.pass ? 'Each motor was built a little different and fired at its own temperature. Cost and lead time are not scored yet.' : `The design misses: ${miss.join(', ')}. It scores nothing until every line is met.`), h('button', { type: 'button', className: 'wide', textContent: 'Back to the design', onclick: () => { newOrder(); go('studio'); } }));
-    if (r.pass) card(); else { verdict('', ''); lose('Contract lost', `${CONTRACT.customer} rejected the batch: ${miss.length} of ${r.checks.length} lines missed`, 'contract', 0, card); }
+    const units = batch(D, undefined, bb), r = panel.review(), bid = bidOf(D, CONTRACT, bb), lost = units.filter((v) => !v.ok).length, s = tally(CONTRACT, { pass: r.pass, bid, call: pts, ended: { lost, qty: units.length } }), miss = r.checks.filter((q) => !q.pass).map((q) => q.label.toLowerCase());
+    fan = units.flatMap((v) => (v.result ? [v.result.firing] : [])); if (sensors) toggleSensors(false); else chart(); $('b-skip').hidden = true;
+    const card = () => verdict(s.state === 'accepted' ? `Score ${s.total} of 100` : 'Batch rejected', table(['', 'Yours', 'Rival', 'Points'], [...s.lines.map((l) => [`${l.key === 'reliability' ? 'Motors lost' : l.name}, ${l.weight}%`, l.said.yours.replace(' lost', ''), l.said.rivals.replace(' lost', ''), l.points.toFixed(0)]), [`Your call, ${100 * CALL_SHARE}% of all`, '', '', s.call.toFixed(0)]]),
+      h('p', {}, r.pass ? `${s.verdict} ${s.advice}` : `The design misses: ${miss.join(', ')}. It scores nothing until every line is met.`), h('button', { type: 'button', className: 'wide', textContent: 'Back to the design', onclick: () => { newOrder(); go('studio'); } }));
+    if (r.pass) card(); else { verdict('', ''); lose('Contract lost', `${CUSTOMERS[CONTRACT.customer].name} rejected the batch: ${miss.length} of ${r.checks.length} lines missed`, 'contract', 0, card); }
   };
   // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
   const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, low, top, ends) => { const u = range.cutU; u.uOf.value = CODE[of]; u.uLow.value = low; u.uTop.value = top; if (ends.join() !== cfdEnds.join() || vr.value !== `cfd-${of}`) { cfdEnds = ends; if (cfd) { menus(); legend(); } } }, inside.root), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;

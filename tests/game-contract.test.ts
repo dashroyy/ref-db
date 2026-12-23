@@ -1,19 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_MOTOR as D, burnLaw, fire, grainOd, GAME_PROPELLANT as P } from '../src/lib/game/motor.ts';
-import { CASE_METALS, CONTRACT, SANDBOX, FIELDS, PORTS, REFERENCE, REFERENCE_MASS, SCATTER, batch, burnBackOf, callScore, evaluate, fieldsOf, getField, massScore, maxExpected, metalOf, rangeOf, readDesign, review, score, setField, setMetal, tubeMass } from '../src/lib/game/contract.ts';
+import { CASE_METALS, CONTRACT, SANDBOX, FIELDS, PORTS, SCATTER, batch, bidOf, burnBackOf, callScore, caseLimit, deliver, evaluate, fieldsOf, fireOne, getField, linesOf, maxExpected, metalOf, randomDesign, rangeOf, readDesign, review, setField, setMetal, tempOf, toContract, tubeMass, type Extra, type Order } from '../src/lib/game/contract.ts';
+import { conditions } from '../src/lib/game/make.ts';
+import { overall } from '../src/lib/game/outline.ts';
+import { CUSTOMERS } from '../src/lib/game/orders.ts';
 import { GRAPHITE, heatOf } from '../src/lib/game/heat.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const bb = burnBackOf(D), r = review(D, bb);
 
-test('the sample motor and the reference meet every line, and the reference is lighter', () => {
-  const best = review(REFERENCE);
-  for (const [n, q] of [['sample', r], ['reference', best]] as const) assert.ok(q.pass, `${n}: ${q.checks.filter((c) => !c.pass).map((c) => `${c.key} ${c.value}`)}`);
-  near(best.mass.total, REFERENCE_MASS, 0.005);
-  assert.ok(best.mass.total < r.mass.total);
-  near(massScore(REFERENCE_MASS), 100, 1e-9); assert.equal(massScore(2 * REFERENCE_MASS), 0);
+test('the rival of the demonstration meets every line with room to spare, and its bid is the one that is written down', () => {
+  const o = CONTRACT, v = o.rival, q = review(v.design), b = bidOf(v.design); assert.deepEqual(q.checks.filter((c) => !c.pass).map((c) => `${c.key} ${c.value}`), []);
+  for (const c of q.checks) assert.ok(c.better === 'more' ? c.is >= 1.02 * c.need : c.is <= 0.98 * c.need, `${c.key} ${c.value} ${c.limit}`);
+  near(b.mass, v.mass, 1e-3); near(b.cost, v.cost, 1e-3); near(b.days, v.days, 1e-3); near(b.lost, v.lost, 1e-6); assert.deepEqual(toContract(v.design).kept, []); assert.equal(o.text[0], CUSTOMERS[o.customer as 'halden'].voice);
 });
 
 test('each line can fail', () => {
@@ -83,13 +84,44 @@ test('a shared design is read back, and anything else is refused or held in rang
   assert.equal(readDesign({ port: { kind: 'star' }, wall: 1e9, throatD: 'x' })!.wall, 8);
 });
 
-test('the batch repeats for a seed, scatters about the design, and the score follows its weights', () => {
-  const a = batch(D, 7, bb), b = batch(D, 7, bb); assert.equal(a.length, CONTRACT.qty);
-  assert.deepEqual(a.map((u) => u.firing.peak), b.map((u) => u.firing.peak)); assert.notEqual(a[0].firing.peak, batch(D, 8, bb)[0].firing.peak);
-  assert.ok(a.every((u) => u.tempC >= CONTRACT.tCold && u.tempC <= CONTRACT.tHot && Math.abs(u.built.rate - 1) <= 0.03001));
+test('the batch repeats for a seed, is made and fired as make.ts says, and its temperatures cover the range', () => {
+  const a = batch(D, 7, bb), b = batch(D, 7, bb), peaks = (x: typeof a) => x.map((u) => u.result?.firing.peak); assert.equal(a.length, CONTRACT.qty); assert.deepEqual(peaks(a), peaks(b)); assert.deepEqual(peaks(a), peaks(batch(D, undefined, bb))); assert.notDeepEqual(peaks(a), peaks(batch(D, 8, bb)));
+  assert.ok(a.every((u) => u.tempC >= CONTRACT.tCold && u.tempC <= CONTRACT.tHot && Math.abs(u.unit.built.rate - 1) <= 0.03001)); const lot = deliver(D), one = fireOne(lot, 3); assert.equal(one.result!.firing.peak, a[3].result!.firing.peak); assert.equal(fire(D, conditions(D, lot.made.units[3], one.tempC, lot.basis), bb).peak, one.result!.firing.peak);
+  for (const u of a) assert.equal(u.ok, u.end === 'good'); for (const u of a) if (u.end === 'good') assert.ok(!u.result!.firing.burst && u.result!.firing.impulse >= CONTRACT.impulse); else if (u.end === 'short') assert.ok(u.result!.firing.impulse < CONTRACT.impulse);
+  // the acceptance firing is never near the 20 °C of the prediction, and the rest of a large batch goes through the whole range
+  const o = { ...CONTRACT, qty: 60 }; let cold = 0; for (let s = 0; s < 200; s++) { const T = tempOf(o, 0, s); assert.ok(T >= o.tCold && T <= o.tHot && Math.abs(T - 20) >= 20, `${T}`); if (T < 20) cold++; } assert.ok(cold > 60 && cold < 140);
+  const all = Array.from({ length: 59 }, (_, i) => tempOf(o, i + 1)).sort((p, q) => p - q); assert.ok(all[0] < -36 && all[58] > 56 && all.every((t, i) => !i || t - all[i - 1] <= 5));
+});
+
+test('a batch that is too short or too weak is told apart from a good one', () => {
+  const short = batch(setField(D, 'grainLength', 780), 7, undefined); assert.ok(short.every((u) => u.end === 'short' && !u.ok));
+  const weak = batch(setField(D, 'wall', 0.4, true), 7, undefined); assert.ok(weak.every((u) => u.end === 'burst'));
+});
+
+test('a call is worth points up to 8% away', () => {
   const f = r.nominal, exact = { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }; near(callScore(exact, f), 100, 1e-9);
-  assert.equal(callScore({ peak: NaN, time: 0, impulse: 1e9 }, f), 0); near(callScore({ ...exact, peak: f.peak * 1.075 }, f), 100 - 50 / 3, 1e-6);
-  assert.equal(score({ ...r, pass: false }, 100, a).total, 0); assert.equal(score({ ...r, mass: { ...r.mass, total: REFERENCE_MASS } }, 100, a.map((u) => ({ ...u, ok: true }))).total, 100);
+  assert.equal(callScore({ peak: NaN, time: 0, impulse: 1e9 }, f), 0); near(callScore({ ...exact, peak: f.peak * 1.04 }, f), 100 - 50 / 3, 1e-6); assert.equal(callScore({ peak: 1.09 * f.peak, time: 0.9 * f.action, impulse: 1.081 * exact.impulse }, f), 0);
+});
+
+const EXTRA: Extra[] = [{ key: 'length', limit: 1400 }, { key: 'ash', limit: 0.06 }, { key: 'burnMin', limit: 5 }, { key: 'burnMax', limit: 9 }, { key: 'wear', limit: 8 }, { key: 'skin', limit: 140 }, { key: 'thrust', limit: 20 }], WIDE: Order = { ...CONTRACT, extra: EXTRA };
+test('the special demands read what the model says, and stand after the usual lines', () => {
+  const q = review(D, bb, WIDE), is = Object.fromEntries(q.checks.map((c) => [c.key, c.is])); assert.deepEqual(q.checks.map((c) => c.key), [...r.checks.map((c) => c.key), ...EXTRA.map((e) => e.key)]);
+  near(is.length, overall(D).length, 1e-9); near(is.ash, 28, 1e-9); assert.ok(!q.checks.find((c) => c.key === 'ash')!.pass); near(is.burnMin, r.nominal.action, 1e-9); assert.equal(is.burnMin, is.burnMax);
+  near(is.thrust, Math.max(...r.hot.frames.map((f) => f.F)) / 1e3, 1e-9); const end = r.nominal.frames.at(-1)!.throat; near(is.wear, 100 * ((end / D.throatD) ** 2 - 1), 1e-9); assert.ok(is.skin > 60 && is.skin <= is.heat + 1e-6, `${is.skin} ${is.heat}`);
+  // a wound wall keeps the heat inside, a metal wall passes it on; a better insert wears less; thicker insulation keeps the outside cooler
+  const skin = (d: typeof D) => { const c = Object.fromEntries(review(d, undefined, WIDE).checks.map((v) => [v.key, v.is])); return [c.skin, c.heat, c.wear]; }, wound = skin(setMetal(D, 'carbon')); assert.ok(is.heat - is.skin < 3 && wound[1] - wound[0] > 3); assert.ok(skin({ ...D, insert: 'tungsten' })[2] < is.wear); assert.ok(skin({ ...D, insulation: 7, endInsulation: 12 })[0] < is.skin);
+});
+
+test('the lines of an order say their limit, unit and condition before anything is fired, and shown values stand on their side of the limit', () => {
+  const o: Order = { ...WIDE, tCold: -54, tHot: 71, burstFactor: 1.75, tCase: 120 }, lines = linesOf(o); assert.equal(lines.find((l) => l.key === 'burst')!.limit, '≥ 1.75'); assert.match(lines.find((l) => l.key === 'impulse')!.when, /−54 to \+71 °C/);
+  for (const l of lines) assert.ok(/^[≥≤] \d/.test(l.limit) && l.when.length > 5 && l.say.length > 40 && !/undefined|NaN/.test(JSON.stringify(l)), l.key); assert.equal(linesOf(o, setMetal(D, 'carbon')).find((l) => l.key === 'heat')!.need, caseLimit(setMetal(D, 'carbon'), o));
+  for (const lim of [1.4, 1.5, 1.6]) for (let k = 0; k < 12; k++) { const d = setField(D, 'wall', 0.9 + 0.05 * k), c = review(d, undefined, { ...o, burstFactor: lim }).checks.find((q) => q.key === 'burst')!; assert.equal(parseFloat(c.value) >= lim, c.pass, `${c.value} ${lim}`); }
+});
+
+test('any design can be checked against any line, also the wild ones', () => {
+  let s = 5; const R = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  for (let i = 0; i < 25; i++) { const d = randomDesign(R), q = review(d, undefined, { ...WIDE, tCold: -54, tHot: 71 }); assert.equal(q.checks.length, 13); for (const c of q.checks) { assert.ok(!/NaN|undefined|Infinity/.test(c.value + c.limit + c.working.join(' ')), `${c.key} ${c.value} ${JSON.stringify(d)}`); if (!Number.isFinite(c.is)) assert.ok(!c.pass); } assert.equal(q.pass, q.checks.every((c) => c.pass)); }
+  for (const od of [80, 110, 310, 400]) { const d = setField(SANDBOX, 'caseOd', od, true, true), q = review(d, undefined, { ...WIDE, od }); assert.ok(q.checks.every((c) => Number.isFinite(c.is)), `${od}`); }
 });
 
 test('random sandbox designs burn out in a finite time and have finite temperatures', () => {

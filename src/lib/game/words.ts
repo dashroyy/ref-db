@@ -22,7 +22,6 @@ const MASS = 'The whole loaded motor as it is drawn: case, insulation, charge, n
 export const WORDS: Record<string, string> = {
   // the summary
   'Total mass': MASS, 'Mass, as drawn': MASS,
-  'Mass scored': 'Only the tube, its insulation and the charge count for the score. The domes, the closures and the nozzle are in the total mass, but not in this number.',
   'Tube, liner, charge': 'The tube, its insulation (the liner) and the charge. The domes, the closures and the nozzle are in the total mass, but not in this number.',
   'Cost of one, about': 'A rough cost of one motor, not of the batch: material by weight, and work. The metal and rubber prices are from this site; the propellant prices and the cost of the work are game values.',
   Impulse: IMPULSE, 'Total impulse': IMPULSE, 'Impulse at −40 °C': 'The whole push of the motor when it is fired cold. A cold charge burns slower and at a lower pressure, so this is the smallest impulse that the customer can get.',
@@ -101,8 +100,16 @@ export const WORDS: Record<string, string> = {
   // comparing
   'Impulse ÷ mass': 'Impulse for each kilogram of the whole motor: a good single number to compare motors of different size.',
   'Mean thrust': 'The average while the pressure is above a tenth of its peak.',
-  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak at +60 °C, with a little more because no two motors are the same.',
+  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak of the hottest firing, with a little more because no two motors are the same.',
   'Burst factor': 'Burst pressure ÷ maximum expected pressure.',
+  // the special demands of an order
+  'Length of the motor': 'From the front plug to the exit of the nozzle, with everything between. The motor has to fit into a place that is already there.',
+  'Particles in the exhaust': 'The share of the exhaust that is solid particles. They make the smoke, and they wear the nozzle.',
+  'Burn time, at least': 'The time while the pressure is above a tenth of its peak, at 20 °C. The customer wants a long push.',
+  'Burn time, at most': 'The time while the pressure is above a tenth of its peak, at 20 °C. The customer wants a short, hard push.',
+  'Growth of the throat': 'How much larger the area of the throat is after the firing. The insert, the pressure and the burn time set it.',
+  'Outside of the case': 'The hottest that the outer surface gets, often long after the burn. Something that cannot take the heat is close to it.',
+  'Peak thrust': 'The highest push at any moment, in the hottest firing. The structure that holds the motor has to take it.',
   // the range
   Conditioning: 'The motor is kept at one temperature until it is the same right through, and is then fired. A warm charge burns faster.',
   'Cracks in the charge': 'Both faces of a crack burn too. More burning surface means a higher pressure.',

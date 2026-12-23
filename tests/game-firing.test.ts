@@ -4,7 +4,8 @@ import { equilibriumPressure } from '../src/lib/ballistics.ts';
 import { MUKUNDA_PAUL, burn1D, section } from '../src/lib/erosive.ts';
 import { LOOK_MOTOR as D, P_AMB, P_THRUST, T_REF, actionOf, fire, frameAt, grainOd, nozzleLoss, propOf, strengths, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
 import { MU, burnPort } from '../src/lib/game/portburn.ts';
-import { CONTRACT, PORTS, REFERENCE, SANDBOX, burnBackOf, choose, fieldsOf, maxExpected, randomDesign, rangeOf, review, setField, sizeThroat, startOf } from '../src/lib/game/contract.ts';
+import { CONTRACT, PORTS, SANDBOX, burnBackOf, choose, fieldsOf, maxExpected, randomDesign, rangeOf, review, setField, sizeThroat, startOf } from '../src/lib/game/contract.ts';
+import { WOUND } from './game-samples.ts';
 import { G0, action, burnedMass, losses, rangeNote, resultsOf, webTimes, whatIf, whatIfSteps, type Effect } from '../src/lib/game/results.ts';
 import { PROPELLANTS } from '../src/lib/game/stock.ts';
 
@@ -17,7 +18,7 @@ const balance = (d: MotorDesign, f: Firing) => { let m = 0; const q = (g: Frame)
 const TIGHT = [{ ...SANDBOX, port: { kind: 'star', points: 9, tipD: 100, valleyD: 44 }, throatD: 45.5, wall: 0.9 }, { ...SANDBOX, port: { kind: 'star', points: 9, tipD: 100, valleyD: 46 }, throatD: 46, grainLength: 1000, wall: 0.95 }] as MotorDesign[];
 
 test('erosive burning: the firing agrees with the finer march of the erosive-burning page', () => {
-  const cases: [string, MotorDesign, number][] = [['sample', D, 20], ['round bore', { ...D, port: { kind: 'circular', d: 60 } }, 20], ['reference', REFERENCE, 20], ['tight star, hot', TIGHT[0], 60]];
+  const cases: [string, MotorDesign, number][] = [['sample', D, 20], ['round bore', { ...D, port: { kind: 'circular', d: 60 } }, 20], ['wound', WOUND, 20], ['tight star, hot', TIGHT[0], 60]];
   for (const [name, d, tempC] of cases) {
     const P = propOf(d), a = P.a * Math.exp(P.sigmaP * (tempC - T_REF)), fine = burn1D({ od: grainOd(d), length: d.grainLength, port: d.port, prop: { ...P, a }, gas: { gamma: P.gamma, cStar: P.cStar, mu: MU }, law: MUKUNDA_PAUL, throatD: d.throatD, sec: section(grainOd(d), d.grainLength, d.port, 240) });
     const f = fire(d, { tempC, wear: 0, holds: true }, burnBackOf(d)), a0 = f.frames[0]; assert.ok(fine.ok);

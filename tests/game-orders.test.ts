@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CONTRACT, bidOf, burnBackOf, linesOf, review, toContract, type Order } from '../src/lib/game/contract.ts';
+import { stream, type Look, type RouteKey } from '../src/lib/game/make.ts';
+import { compare, weighed } from '../src/lib/game/score.ts';
+import { propOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { BRIEFS, CUSTOMERS, LEVELS, briefOf, codeFor, codeOf, dailyOf, dailyOrder, makeOrder, offers, offersOf, orderSteps, readCode, sizeMotor, startFor, type BriefKey, type Idea, type Level } from '../src/lib/game/orders.ts';
+import { wordFor } from '../src/lib/game/words.ts';
+
+const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`), SEEDS = 36 ** 5;
+const ORDERS: Order[] = Array.from({ length: 60 }, (_, i) => makeOrder((1 + (i % 3)) as Level, Math.floor(stream(i, 5)() * SEEDS))); // 20 of each level
+
+test('sixty orders of all levels are sound: the rival meets every line with room to spare, loses few motors, and is a sensible motor', () => {
+  for (const o of ORDERS) {
+    const d = o.rival.design, r = review(d, burnBackOf(d, 40), o), at = `${o.code} ${o.brief}`, is = (k: string) => r.checks.find((c) => c.key === k)!.is; assert.deepEqual(r.checks.filter((c) => !c.pass).map((c) => `${c.key} ${c.value} ${c.limit}`), [], at);
+    assert.ok(is('port') >= 2.1 && is('nozzle') >= 0.42 && r.hot.peak <= 16 && r.hot.peak <= propOf(d).range[1] && r.nominal.peak >= propOf(d).range[0], at); assert.ok(d.caseOd === o.od && o.od >= 110 && o.od <= 310 && o.od % 10 === 0 && d.grainLength / o.od >= 1.5 && d.grainLength / o.od <= 9, at);
+    assert.ok(o.rival.lost >= 0.006 && o.rival.lost <= 0.025 && o.rival.mass > 0 && o.rival.cost > 0 && o.rival.days > 0, at); assert.deepEqual(toContract(d, o).kept, [], at); // it can be built with the tools of a contract
+    // the lines are as far from the rival as the level says, not more than rounding away from it
+    const s = LEVELS[o.level].slack; assert.ok(is('impulse') * 1e3 / o.impulse >= 1 + s / 2 - 1e-9 && is('impulse') * 1e3 / o.impulse < 1 + s / 2 + 0.12, at); assert.ok(o.areaRatio / is('area') >= 1 + s - 1e-9 && o.areaRatio / is('area') < 1 + s + 0.05, at); assert.ok(is('burst') >= 1.01 * o.burstFactor && is('burst') < 1.2 * o.burstFactor, `${at} ${is('burst')}`);
+    const two = o.impulse / 10 ** (Math.floor(Math.log10(o.impulse)) - 1); near(two, Math.round(two), 1e-9, at);
+    const B = BRIEFS[o.brief as BriefKey]; assert.equal(o.extra.length, ('own' in B ? 1 : 0) + o.level - 1, at); assert.equal(new Set(o.extra.map((e) => e.key)).size, o.extra.length); assert.equal(Object.values(o.weights).reduce((a, v) => a + v, 0), 100);
+    assert.ok(o.qty >= B.qty[0] && o.qty <= B.qty[1] && o.tCold < 0 && o.tHot >= 50, at); assert.equal(o.text.length, 3); for (const t of [...o.text, o.title]) assert.ok(t.length > 8 && t.length < 120 && !/undefined|NaN| -\d/.test(t), `${at} ${t}`); assert.ok(o.customer in CUSTOMERS);
+    for (const l of linesOf(o)) { assert.ok(wordFor(l.label), l.label); assert.ok(!/undefined|NaN|\d{6}/.test(l.limit), l.limit); }
+  }
+  assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 8, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
+});
+
+test('the same level and seed give the same order, at once or step by step, and the numbers of the rival are those of its plan', () => {
+  for (const o of [ORDERS[3], ORDERS[16], ORDERS[41]]) {
+    assert.deepEqual(makeOrder(o.level, o.seed), o); const steps = orderSteps(o.level, o.seed); let s = steps.next(), n = 0; while (!s.done) { assert.equal(s.value, ++n); s = steps.next(); } assert.deepEqual(s.value, o); assert.equal(briefOf(o.level, o.seed), o.brief);
+    const b = bidOf(o.rival.design, o); near(b.mass, o.rival.mass, 1e-6); near(b.cost, o.rival.cost, 1e-6); near(b.days, o.rival.days, 1e-6); near(b.lost, o.rival.lost, 1e-6);
+  }
+  assert.equal(makeOrder(0, 5), CONTRACT); assert.equal(orderSteps(0, 1).next().value, CONTRACT);
+});
+
+test('the first draft of the player misses two or three lines by a clear step, and is not the motor of the rival', () => {
+  for (const o of [CONTRACT, ...ORDERS.slice(0, 24)]) {
+    const d = startFor(o), miss = review(d, undefined, o).checks.filter((c) => !c.pass); assert.ok(miss.length >= 2 && miss.length <= 3, `${o.code} ${miss.map((c) => `${c.key} ${c.value}`)}`); assert.equal(d.caseOd, o.od); assert.notEqual(d.port.kind, o.rival.design.port.kind);
+    for (const c of miss) assert.ok(Math.abs(c.is / c.need - 1) > 0.02, `${o.code} ${c.key} ${c.value} ${c.limit}`); assert.deepEqual(toContract(d, o).kept, []); assert.deepEqual(startFor(o), d);
+  }
+});
+
+// a quick look at the balance. The long one is a search of 420 designs for each of 30 orders, by hand after a change of the prices or days: the best got 71 to 97 points of the four lines, 4130 steel won 9 of the 30, and no route more than 9
+test('the rival can be beaten: another plain case for the same charge gets further on every order, and it is not always the same one', () => {
+  const ways: [string, RouteKey, Look][] = [['s4130', 'weld', 'rt'], ['d6ac', 'flow', 'ut'], ['maraging', 'flow', 'none'], ['al2219', 'bar', 'pt'], ['glass', 'wound', 'none'], ['titanium', 'weld', 'ut']], won: string[] = [];
+  for (const o of ORDERS.slice(0, 9)) {
+    const r = o.rival.design, k = o.od / 200, port = Object.fromEntries(Object.entries(r.port).map(([key, v]) => [key, typeof v === 'number' && key !== 'points' && key !== 'slots' ? v / k : v])) as unknown as Idea['port'], skin = o.extra.find((e) => e.key === 'skin')?.limit ?? 999;
+    const task = { od: o.od, impulse: 1.02 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.01 * o.burstFactor, tCase: 0.97 * Math.min(o.tCase, skin), exit: 0.47 }, idea = { propellant: r.propellant!, port, segments: r.segments, ends: r.ends, p20: review(r, undefined, o).nominal.peak, coneDeg: 17, coneMat: 'gphen', joint: 'thread' as const };
+    const bids = ways.flatMap(([caseMat, route, look]) => { const d = sizeMotor({ ...idea, caseMat, make: { route, look } }, task, 5); if (!d) return []; const bb = burnBackOf(d, 40); return review(d, bb, o).pass ? [{ id: `${caseMat} ${route}`, points: weighed(compare(o, bidOf(d, o, bb, undefined, 500))) }] : []; }).sort((a, b) => b.points - a.points);
+    assert.ok(bids.length && bids[0].points > 55 && bids[0].points < 95, `${o.code} ${JSON.stringify(bids[0])}`); won.push(bids[0].id);
+  }
+  assert.ok(new Set(won).size >= 3 && Math.max(...won.map((w) => won.filter((q) => q === w).length)) <= 5, won.join());
+});
+
+test('codes go out and come back, also out of a link, and nonsense is no code', () => {
+  for (const o of ORDERS) assert.deepEqual(readCode(o.code), { level: o.level, seed: o.seed }); for (const s of [0, 1, 35, 36, SEEDS - 1]) { const c = codeFor(2, s); assert.match(c, /^2-[0-9a-z]{5}$/); assert.deepEqual(readCode(c), { level: 2, seed: s }); }
+  assert.equal(codeOf(ORDERS[0]), ORDERS[0].code); assert.deepEqual(readCode('https://rocketengdatabase.com/game/#c=2-k3f9a'), readCode('2-k3f9a')); assert.deepEqual(readCode('  3-K3F9A '), { level: 3, seed: parseInt('k3f9a', 36) }); assert.deepEqual(readCode('1-7'), { level: 1, seed: 7 }); assert.deepEqual(readCode('0-demo'), { level: 0, seed: CONTRACT.seed });
+  for (const t of ['', '2', '4-k3f9a', '2-', '2-k3f9ab', '2 k3f9a', 'x2-k3f9a', '0-k3f9a', '#d=2-k3f9a', '2-k3f9a.', 'c=2-k3f9a#', '2-ä', 'a'.repeat(5000)]) assert.equal(readCode(t), null, t);
+});
+
+test('the daily order follows the day of the week, and is the same as its code', () => {
+  const week = ['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08', '2026-01-09', '2026-01-10', '2026-01-11'].map(dailyOf); assert.deepEqual(week.map((q) => q.level), [1, 2, 2, 2, 3, 3, 3]); assert.equal(new Set(week.map((q) => q.seed)).size, 7); // from a Monday to a Sunday
+  const o = dailyOrder('2026-01-05'), q = readCode(o.code)!; assert.deepEqual(makeOrder(q.level, q.seed), o); assert.throws(() => dailyOf('today')); assert.throws(() => dailyOf('2026-13-40')); assert.throws(() => dailyOf(''));
+  const kinds = new Set<string>(); for (let k = 0; k < 40; k++) { const s = dailyOf(new Date(Date.UTC(2026, 0, 5 + k)).toISOString().slice(0, 10)); assert.ok(s.seed >= 0 && s.seed < SEEDS && Number.isInteger(s.seed)); kinds.add(briefOf(s.level, s.seed)); } assert.equal(kinds.size, 8);
+});
+
+test('three offers, one of each level, all of a different kind', () => {
+  for (let s = 0; s < 50; s++) { const q = offersOf(s); assert.deepEqual(q.map((v) => v.level), [1, 2, 3]); assert.equal(new Set(q.map((v) => briefOf(v.level, v.seed))).size, 3); } const all = offers(4); assert.deepEqual(all.map((o) => o.level), [1, 2, 3]); assert.deepEqual(all.map((o) => o.code), offersOf(4).map((v) => codeFor(v.level, v.seed)));
+});
+
+test('a motor is sized for its task, from the smallest case to the largest, and an impossible task gives none', () => {
+  const idea: Idea = { caseMat: 'd6ac', make: { route: 'weld', look: 'rt' }, propellant: 'a', port: { kind: 'star', points: 6, tipD: 120, valleyD: 60 }, p20: 8 };
+  for (const od of [110, 200, 310]) {
+    const task = { od, impulse: 75e3 * (od / 200) ** 3, tCold: -40, tHot: 60, burstFactor: 1.52, tCase: 160, exit: 0.55 }, d = sizeMotor(idea, task)!, r = review(d, undefined, { ...CONTRACT, od, impulse: 0.99 * task.impulse, tCase: 162, areaRatio: 1.6 });
+    assert.deepEqual(r.checks.filter((c) => !c.pass).map((c) => `${od} ${c.key} ${c.value}`), []); assert.ok(r.checks[0].is * 1e3 < 1.03 * task.impulse); near(r.nominal.peak, 8, 0.06); assert.ok(r.checks.find((c) => c.key === 'burst')!.is < 1.66);
+  }
+  const task = { od: 200, impulse: 75e3, tCold: -40, tHot: 60, burstFactor: 1.5, tCase: 160, exit: 0.5 }; for (const impulse of [1, 1e7, NaN]) assert.equal(sizeMotor(idea, { ...task, impulse }), null, `${impulse}`); assert.equal(sizeMotor({ ...idea, propellant: 'e', port: { kind: 'circular', d: 40 }, p20: 3 } as Idea, task) as MotorDesign | null, null);
+});

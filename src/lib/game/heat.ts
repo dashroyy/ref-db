@@ -100,8 +100,8 @@ function reach(f: Firing, y: number, aft = false) {
   const a = f.frames, of = (i: number) => (aft ? a[i].yAft : a[i].y), late = (f.burst ? 1 : 1 - LATE) * f.burnTime; let lo = 0, hi = a.length - 1; if (y <= of(0)) return 0; if (y >= of(hi)) return late;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (of(m) <= y) lo = m; else hi = m; } return Math.min(late, a[lo].t + ((y - of(lo)) / (of(hi) - of(lo) || 1)) * (a[hi].t - a[lo].t));
 }
-/** The hottest that the case gets behind a piece of insulation (°C), and how deep that is charred and worn (mm). */
-export interface Spot { peak: number; char: number; worn: number }
+/** The hottest that the case gets behind a piece of insulation (°C), and how deep that is charred and worn (mm). `skin`: the hottest that the outside of the case gets there. */
+export interface Spot { peak: number; char: number; worn: number; skin: number }
 interface Place { t: number; from: number; flow: number } // thickness, mm; when the flame arrives, s; how hard the gas wears it
 /** The temperatures of one place at its own times: rows of DEPTHS values at equal depths. */
 interface Run { times: number[]; rows: Float32Array[] }
@@ -110,9 +110,9 @@ function solver(d: MotorDesign, f: Firing, metal: Solid, fine = 1) {
   const P = propOf(d), rubber = insulOf(d), gas = gasIn(d, f), film = bartz(1, d.throatD, P), k0 = GRID.rubber * fine, k1 = GRID.metal * fine;
   return (q: Place, run?: Run): Spot => {
     const from = Math.min(q.from, gas.end), last = gas.end + Math.max(COOL, (0.6 * (q.t / 1000) ** 2 * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k), Rg = caseRi(d) - q.t, hc = film * heatRatio(Math.max(1, (2 * Rg) / d.throatD) ** 2);
-    const times = steps(GRID, from, gas, last, fine), spot: Spot = { peak: f.tempC, char: 0, worn: 0 };
+    const times = steps(GRID, from, gas, last, fine), spot: Spot = { peak: f.tempC, char: 0, worn: 0, skin: f.tempC };
     march([{ m: rubber.heat, t: q.t }, { m: metal, t: d.wall }], [k0, k1], times, (t) => (t >= q.from ? hc * gas.p(t) ** 0.8 : 0), f.tempC, 0.85, P.tFlame - 273, (t) => q.flow * rubber.erosion * (gas.p(t) / THROAT_WEAR.pRef) ** THROAT_WEAR.m, (T, worn, s) => {
-      spot.peak = Math.max(spot.peak, T[k0]); spot.worn = worn;
+      spot.peak = Math.max(spot.peak, T[k0]); spot.skin = Math.max(spot.skin, T[k0 + k1]); spot.worn = worn;
       let i = k0; while (i >= 0 && T[i] < rubber.char) i--; if (i >= 0) spot.char = Math.max(spot.char, worn + ((q.t - worn) * (i === k0 ? k0 : i + (T[i] - rubber.char) / (T[i] - T[i + 1]))) / k0);
       if (!run || (s % 2 && s < times.length - 1)) return; const out = new Float32Array(DEPTHS), step = (q.t + d.wall) / (DEPTHS - 1); run.times.push(times[s]); run.rows.push(out);
       for (let j = 0; j < DEPTHS; j++) { const x = j * step, u = x <= worn ? 0 : x < q.t ? ((x - worn) / (q.t - worn)) * k0 : k0 + Math.min(1, (x - q.t) / d.wall) * k1, n = Math.min(k0 + k1 - 1, Math.floor(u)); out[j] = T[n] + (u - n) * (T[n + 1] - T[n]); }
