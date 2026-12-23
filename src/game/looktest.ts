@@ -99,6 +99,7 @@ function start() {
   } as const;
   const look = (v: readonly (readonly number[])[]) => { const narrow = Math.max(1, 1.25 / cam.aspect), to = new THREE.Vector3(...(v[1] as [number, number, number])); cam.position.set(...(v[0] as [number, number, number])).sub(to).multiplyScalar(narrow).add(to); ctl.target.copy(to); ctl.update(); };
   const go = (m: typeof mode) => {
+    endLost();
     mode = m; document.body.dataset.mode = m; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === m));
     ctl.minDistance = m === 'studio' ? 0.45 : 1; ctl.maxDistance = m === 'studio' ? 5 : 26; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; verdict('', ''); resetReadout(); }
@@ -136,7 +137,7 @@ function start() {
   let cursor: SVGLineElement, dot: SVGCircleElement, sx = (v: number) => v, sy = (v: number) => v;
   /** The time axis when cooling is shown: the burn takes 60% of the width, and the cooling after it is squeezed. */
   const end = () => (mode === 'range' && firing ? firing.burnTime : ref.burnTime), uOf = (v: number, e = end()) => (v <= e ? (0.6 * v) / e : 0.6 + 0.4 * Math.sqrt(Math.min(1, (v - e) / COOL))), tOf = (u: number, e = end()) => (u <= 0.6 ? (u / 0.6) * e : e + COOL * ((u - 0.6) / 0.4) ** 2);
-  const nice = (v: number) => { const p = 10 ** Math.floor(Math.log10(v)); return p * [1, 2, 5, 10].find((q) => q * p >= v * 0.999)!; };
+  const nice = (v: number) => { const p = 10 ** Math.floor(Math.log10(v)); return p * [1, 2, 3, 4, 5, 10].find((q) => q * p >= v * 0.999)!; };
   const chart = () => {
     const W = svg.clientWidth || 600, H = svg.clientHeight || 120, cur = mode === 'range' ? shotFiring() : ref, pre = mode === 'range' ? predicted() : ref, l = 38, r = 12, top = 16, b = 20;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
@@ -217,10 +218,26 @@ function start() {
   const slider = $<HTMLInputElement>('burn'), setBurn = (v: number) => { webT = v; const e = ref.burnTime, on = v > 0 && v < e, g = frameAt(ref, Math.min(v, e - 1e-6)); studio.setWeb(v > 0 ? g.y + (v >= e ? 1 : 0) : 0, on ? 1 : 0); studio.setNow(v); studio.field.set(bench, v); studio.wear(v > 0 ? (g.throat - D.throatD) / 2 : 0); panel.at(Math.min(v, e)); readout(on ? g.p : 0, on ? g.F : 0, on ? g.hoop : 0); chart.tick(v); wearText(); num('burn-t', v <= e ? `${v.toFixed(1)} s` : `+${(v - e).toFixed(0)} s`); if (document.activeElement !== slider || playing) slider.value = String(uOf(v, e) * 100); };
   slider.oninput = () => { playing = false; $('b-play').textContent = 'Play'; setBurn(tOf(+slider.value / 100, ref.burnTime)); };
   $('b-play').onclick = () => { playing = !playing; if (playing && webT >= ref.burnTime + COOL - 1) webT = 0; $('b-play').textContent = playing ? 'Pause' : 'Play'; };
-  const verdict = (title: string, text: string | Node, ...more: Node[]) => { const v = $('verdict'); v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); };
+  // ---- the failure screen: a big title over a grey picture, then the card with the reason ----
+  let lostIn = 0, lostFor = 0, lostText: string[] = [], after: (() => void) | null = null;
+  /** A dry last line. Each list is used in turn, so that it does not repeat at once. */
+  const QUIPS = {
+    ignition: ['The igniter did its job. The case took it personally.', 'Shortest firing of the day. Shortest possible, in fact.', 'The countdown lasted longer than the motor.'],
+    burst: ['The nozzle has been reassigned to down range.', 'The stand has asked for a transfer.', 'One motor went in. Several came out.', 'Good data, right up to the point where it was not.', 'Please return all parts of the case to the design office.'],
+    contract: ['They sent the drawings back with a sad face on them.', 'They have stopped answering the phone.', 'They would like their diameter back.'],
+  }, turn = { ignition: 0, burst: 0, contract: 0 };
+  const quip = (k: keyof typeof QUIPS) => QUIPS[k][turn[k]++ % QUIPS[k].length];
+  const showLost = (on: boolean) => { stage.classList.toggle('lost', on); stage.classList.toggle('calm', calm); const e = $('lost'); e.replaceChildren(); e.hidden = !on; if (on) { e.append(h('b', {}, lostText[0]), h('span', {}, lostText[1]), h('em', {}, lostText[2])); sound.fall(); } };
+  const endLost = () => { lostIn = lostFor = 0; after = null; if (!$('lost').hidden) showLost(false); };
+  /** Show the title after `wait` s. With `then`, it closes itself after 3.4 s; without it, the next card closes it. */
+  const lose = (title: string, why: string, kind: keyof typeof QUIPS, wait: number, then: (() => void) | null = null) => { lostText = [title, why, quip(kind)]; lostIn = wait; lostFor = then ? 3.4 : 0; after = then; if (!wait) showLost(true); };
+  const stepLost = (dt: number) => { if (lostIn > 0) { lostIn -= dt; if (lostIn <= 0) showLost(true); } else if (lostFor > 0) { lostFor -= dt; if (lostFor <= 0) { const f = after; endLost(); f?.(); } } };
+  const redesign = (text: string) => h('button', { type: 'button', className: 'wide', textContent: text, onclick: () => go('studio') });
+  const verdict = (title: string, text: string | Node, ...more: Node[]) => { endLost(); const v = $('verdict'); v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); };
   const pageLink = (p: string, text: string) => h('a', { href: `${site}${p}/`, target: '_blank', rel: 'noopener' }, text);
+  let again_ = false;
   const launch = (again = false) => {
-    sound.start(); sound.mute(muted); range.reset(); fan = []; skip = false; if (!again || !firing) firing = shot === 'own' ? fire(D, own(), bb) : fixed[shot]; verdict('', ''); $('b-skip').hidden = true;
+    again_ = again; sound.start(); sound.mute(muted); range.reset(); fan = []; skip = false; if (!again || !firing) firing = shot === 'own' ? fire(D, own(), bb) : fixed[shot]; verdict('', ''); $('b-skip').hidden = true;
     if (!again && shot === 'own' && !panel.sandbox) call = { peak: val('c-peak'), time: val('c-time'), impulse: val('c-imp') };
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
     if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; look(VIEWS.range.close); range.step(0.3, t - 0.05, firing, Fref, calm, heat); } else { t = again ? 0 : -3; speed = speedTo = again ? 0.25 : 1; }
@@ -250,16 +267,17 @@ function start() {
   const table = (head: string[], rows: string[][]) => h('table', {}, h('tr', {}, ...head.map((c) => h('th', {}, c))), ...rows.map((r) => h('tr', {}, ...r.map((c, i) => h('td', { className: i ? 'n' : '' }, c)))));
   const ownText = (f: Firing) => {
     const was = f.burst ? `The case burst at ${f.burst.t.toFixed(2)} s and ${f.burst.p.toFixed(1)} MPa.` : `Peak ${f.peak.toFixed(1)} MPa and ${(f.impulse / 1000).toFixed(1)} kN·s in ${f.burnTime.toFixed(1)} s.`;
-    if (panel.sandbox) return verdict(f.burst ? 'Case burst' : 'Firing complete', `${was}${heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)} mm, and ${heat.char.toFixed(1)} of ${D.insulation} mm of insulation charred.` : ''}`);
+    if (panel.sandbox) return verdict(f.burst ? 'Case burst' : 'Firing complete', `${was}${heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)} mm, and ${heat.char.toFixed(1)} of ${D.insulation} mm of insulation charred.` : ''}`, ...(f.burst ? [redesign('Change the design')] : []));
     const c = call!, said = (v: number, k: number) => (v > 0 ? v.toFixed(k) : '–'), pts = Math.round(callScore(c, f));
     verdict(f.burst ? 'Case burst' : 'Firing complete', table(['', 'Your call', 'Measured'], [['Peak, MPa', said(c.peak, 1), f.peak.toFixed(1)], ['Time, s', said(c.time, 1), f.burnTime.toFixed(1)], ['Impulse, kN·s', said(c.impulse, 1), (f.impulse / 1000).toFixed(1)]]), h('p', {}, `${f.burst ? `${was} ` : ''}Your call scores ${pts} of 100.`),
-      h('button', { type: 'button', className: 'wide', textContent: `Fire the batch of ${CONTRACT.qty}`, onclick: () => deliver(pts) }));
+      h('button', { type: 'button', className: 'wide', textContent: `Fire the batch of ${CONTRACT.qty}`, onclick: () => deliver(pts) }), ...(f.burst ? [redesign('Change the design')] : []));
   };
   const deliver = (pts: number) => {
     const units = batch(D, order.seed + 1, bb), r = panel.review(), s = score(r, pts, units), good = units.filter((v) => v.ok).length, miss = r.checks.filter((q) => !q.pass).map((q) => q.label.toLowerCase());
     fan = units.map((v) => v.firing); if (sensors) toggleSensors(false); else chart(); $('b-skip').hidden = true;
-    verdict(r.pass ? `Score ${s.total} of 100` : 'Batch rejected', table(['', 'Points', 'Weight'], [[`Mass ${r.mass.total.toFixed(1)} kg, best known ${REFERENCE_MASS.toFixed(1)}`, s.mass.toFixed(0), `${WEIGHTS.mass * 100}%`], ['Your call', s.call.toFixed(0), `${WEIGHTS.call * 100}%`], [`Batch: ${good} of ${units.length} good`, s.batch.toFixed(0), `${WEIGHTS.batch * 100}%`]]),
+    const card = () => verdict(r.pass ? `Score ${s.total} of 100` : 'Batch rejected', table(['', 'Points', 'Weight'], [[`Mass ${r.mass.total.toFixed(1)} kg, best known ${REFERENCE_MASS.toFixed(1)}`, s.mass.toFixed(0), `${WEIGHTS.mass * 100}%`], ['Your call', s.call.toFixed(0), `${WEIGHTS.call * 100}%`], [`Batch: ${good} of ${units.length} good`, s.batch.toFixed(0), `${WEIGHTS.batch * 100}%`]]),
       h('p', {}, r.pass ? 'Each motor was built a little different and fired at its own temperature. Cost and lead time are not scored yet.' : `The design misses: ${miss.join(', ')}. It scores nothing until every line is met.`), h('button', { type: 'button', className: 'wide', textContent: 'Back to the design', onclick: () => { newOrder(); go('studio'); } }));
+    if (r.pass) card(); else { verdict('', ''); lose('Contract lost', `${CONTRACT.customer} rejected the batch: ${miss.length} of ${r.checks.length} lines missed`, 'contract', 0, card); }
   };
   const newOrder = () => { roll(); for (const id of ['c-peak', 'c-time', 'c-imp']) $<HTMLInputElement>(id).value = ''; num('c-temp', `${order.tempC} °C`.replace('-', '−')); };
   newOrder();
@@ -269,7 +287,7 @@ function start() {
   const A = new THREE.Vector3(), B = new THREE.Vector3(), off = new THREE.Vector3();
   let drawn = 0;
   const frame = (dt: number, draw = true) => {
-    clock += dt; ctl.update();
+    clock += dt; ctl.update(); stepLost(dt);
     if (mode === 'studio') {
       if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; $('b-play').textContent = 'Play'; } setBurn(v); }
       studio.step(dt); expo += (1.05 - expo) * 0.2;
@@ -277,7 +295,7 @@ function start() {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed; t += h;
       const hit = range.step(h, t, firing, Fref, calm, heat), dist = cam.position.distanceTo(range.exit);
-      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; sound.boom(dist); told = false; }
+      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; sound.boom(dist); told = false; if (!again_) lose('Motor lost', `The case burst at ${firing!.burst!.t.toFixed(2)} s and ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 0.9); }
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const now = firing && t >= 0 ? frameAt(firing, t) : null, live = !!now && !range.burst; readout(live ? now!.p : 0, live ? now!.F : 0, live ? now!.hoop : 0);
       num('count', firing && t < 0 && t > -4 ? `T − ${Math.ceil(-t)}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');

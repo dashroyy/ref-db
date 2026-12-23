@@ -30,6 +30,11 @@ export function makeSound() {
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.12));
       s.buffer = n; h.gain.value = 0.9; s.connect(h).connect(out); s.start(at);
     },
+    /** two low falling notes, for a lost motor or contract */
+    fall() {
+      if (!ctx) return;
+      for (const [f, when] of [[110, 0], [82, 0.32]]) { const at = ctx.currentTime + when, o = ctx.createOscillator(), q = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 0.5, at + 2.2); q.type = 'lowpass'; q.frequency.value = 320; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, at + 2.2); o.connect(q).connect(g).connect(out); o.start(at); o.stop(at + 2.3); }
+    },
     mute(on: boolean) { if (ctx) out.gain.setTargetAtTime(on ? 0 : 0.8, ctx.currentTime, 0.03); },
   };
 }

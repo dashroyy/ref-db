@@ -232,6 +232,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 
 - **Contract:** six lines to meet at the lowest mass, a prediction before the firing, a batch of 12, a score. The best
   design found by a search weighs 37.0 kg (tube, liner and charge) and marks 100 points for mass. The sample is 43.8 kg.
+- **Failure:** a burst plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure.
+  A batch that misses a line gives "Contract lost". The card that follows says why.
 - **Sandbox:** three port shapes, five case metals, burn rate and exponent, wide dimensions, temperature, cracks, weld
   flaw, throat wear, time of day, wind, smoke, a random design and a link that holds the design.
 - **Studio layers:** burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
