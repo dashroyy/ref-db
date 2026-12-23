@@ -64,12 +64,12 @@ void main(){
     vec3 p = o + d * (tc + 0.5 * w * (e - 1.0 / e)); float ds = 0.5 * w * (e + 1.0 / e) * du; e *= eu;
     float x = p.x, X = x / uR0, r = length(p.yz) / uR0;
     float n1 = texture(uN, vec3(x * 0.42 - uT * 5.2, p.yz * 0.75)).r, n2 = texture(uN, vec3(x * 1.5 - uT * 15.0, p.yz * 2.6 + 0.3)).g;
-    float n3 = texture(uN, vec3(x * 3.4 - uT * 26.0, p.yz * 5.6 + 0.6)).g, ridge = 1.0 - abs(2.0 * n2 - 1.0); // folds in the shear layer
-    float turb = (n1 - 0.5) * mix(1.5, 3.4, smoothstep(25.0, 80.0, X)) * smoothstep(6.0, 40.0, X) + (ridge - 0.62) * 0.75 * smoothstep(1.0, 14.0, X) + (n3 - 0.5) * 0.6 * smoothstep(0.0, 7.0, X);
+    float n3 = texture(uN, vec3(x * 3.4 - uT * 26.0, p.yz * 5.6 + 0.6)).g, ridge = 1.0 - abs(2.0 * n2 - 1.0), c2 = smoothstep(0.03, 0.12, ds), c3 = smoothstep(0.01, 0.05, ds); // folds in the shear layer. Detail finer than a step would turn into dots, so it fades out where the steps are long
+    float turb = (n1 - 0.5) * mix(1.5, 3.4, smoothstep(25.0, 80.0, X)) * smoothstep(6.0, 40.0, X) + (ridge - 0.62) * 0.75 * (1.0 - 0.8 * c2) * smoothstep(1.0, 14.0, X) + (n3 - 0.5) * 0.6 * (1.0 - c3) * smoothstep(0.0, 7.0, X);
     vec4 f = field(X, max(0.0, r * (1.0 + turb * smoothstep(0.1, 1.1, r)) ));
     // the solution is a mean. A real edge is made of eddies: smoke or clean air, and little in between
     float far = max(1.0, X / 37.0), wide = r / far, edge = 0.05 + 0.34 * smoothstep(3.0, 30.0, X) * n1 + 0.16 * smoothstep(1.0, 12.0, X) * (1.0 - n2);
-    float Y = clamp(f.a, 0.0, 1.0); Y *= smoothstep(edge * 0.55, edge * 1.25, Y * far) * smoothstep(1.0, 0.75, r / (1.7 + SLOPE * X)) * smoothstep(6.5, 4.5, wide); if (Y < 0.006) continue;
+    float Y = clamp(f.a, 0.0, 1.0); Y *= smoothstep(edge * (0.55 - 0.25 * c2), edge * (1.25 + 0.9 * c2), Y * far) * smoothstep(1.0, 0.75, r / (1.7 + SLOPE * X)) * smoothstep(6.5, 4.5, wide); if (Y < 0.006) continue;
     float fade = smoothstep(uLen, uLen * 0.4, x), Tk = 1000.0 * f.z + 3400.0 * uFlame * Y * (1.0 - Y) * smoothstep(0.02, 0.3, Y) * exp(-X / 75.0), ef = exp(f.y), rho = 352.0 / Tk * ef;
     float load = Y * rho, cold = 1.0 - smoothstep(330.0, 520.0, Tk), thin = uView > 0.5 ? 1.0 : mix(0.30, 1.0, smoothstep(8.0, 45.0, X)), sig = load * (uAsh * thin + uHaze * cold) + uSoot * Y * 0.2, gas = load * 1.6; // young particles are hot and small, so the flame is clearer than the smoke
     vec3 em;
