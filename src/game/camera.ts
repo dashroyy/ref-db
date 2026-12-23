@@ -63,7 +63,7 @@ export function rangePlace(name: string, m: Shown, fov: number, W: number, H: nu
   if (name === 'range.stand') { // before the firing: from a little down the range, with the shelter behind the motor
     const pts = [m.head - 0.42 - 0.1 * long, m.exit.x + 0.25 * long].flatMap((x): V3[] => [[x, y - Math.max(0.60, 0.48 * long), 0.2], [x, y + Math.max(0.60, 0.48 * long), 0]]), fit = fitView(pts, [0.72, 0.03, 1], fov, W, H, keep); return [fit.pos, fit.target, mid];
   }
-  if (name === 'range.far') { const s = Math.min(2.2, Math.max(1, 1.25 / wide, 0.8 * k)), x = m.exit.x + 3.4 * s; return [[x + 5.2 * s, 1.75, 17.5 * s], [x, 1.70, 0], [mid[0], mid[1] + 0.17 * h]]; } // level, with the picture moved up on the film: the walls stay upright
+  if (name === 'range.far') { const s = Math.min(2.2, Math.max(1, 1.25 / wide, 0.8 * k)), x = m.exit.x + Math.min(3.4 * s, 0.35 * 18.3 * s * Math.tan((fov * Math.PI) / 360) * wide); return [[x + 5.2 * s, 1.75, 17.5 * s], [x, 1.70, 0], [mid[0], mid[1] + 0.17 * h]]; } // level, with the picture moved up on the film: the walls stay upright
   return null;
 }
 /** Which of the two follows a firing by itself, `t` seconds after ignition. A long burn is seen from far away for a while. */
