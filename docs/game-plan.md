@@ -1,6 +1,7 @@
 # Motor design game: plan
 
-Status: planning, December 2026. Nothing is built yet. Working title to be chosen.
+Status: December 2026. A first version of step 0, the look test, is built and waits for a check on a real graphics card.
+Nothing else is built. Working title to be chosen.
 
 ## The idea
 
@@ -211,6 +212,41 @@ Each step ends with something to play or look at, and a reason to stop if it is 
 | 5. Contracts | Generator, difficulty levels, more materials and routes | Thousands of random contracts all have a solution |
 | 6. Campaign | Hand-made contracts and links to the pages | Each phase has its contract |
 | 7. Daily | Leaderboard service and share card | Scores are checked by the service |
+
+### What step 0 holds now
+
+The page is `/game/` (not linked from the site, and marked so that search engines skip it). Run `npm run dev` and open
+`http://localhost:4321/game/`.
+
+| File | Holds |
+|---|---|
+| `src/lib/game/motor.ts` | Motor design, firing, two failures, Mach number; tests in `tests/game-motor.test.ts` |
+| `src/game/geometry.ts` | The 3D motor, built from the design in mm |
+| `src/game/materials.ts` | Metals, rubber, concrete: every texture made in code |
+| `src/game/studio.ts`, `range.ts` | The two scenes |
+| `src/game/plume.ts`, `particles.ts`, `sound.ts` | Exhaust, smoke, sparks, debris and sound |
+| `src/game/looktest.ts` | Camera, panels, chart, quality levels |
+
+- **Computed:** burn-back shape, pressure, thrust, hoop stress, burst pressure and time, 1D Mach number, spacing of the
+  bright cells in the plume.
+- **Drawn only:** the look of the plume and smoke, the paths of the debris, and the bolts, O-ring and closures, which have
+  not been checked for strength.
+- **Found on the way:** the sample motor survives six deep cracks in its charge, because its case has a proper burst
+  factor. The burst therefore comes from a weld flaw that inspection missed.
+- No Blender models are needed yet. They would help most with the stand, the vehicles and the buildings.
+- Speed on a real graphics card is **not known**. The button "Copy speed report" gives the numbers.
+
+## Suggested additions (not agreed yet)
+
+For the first complete contract:
+
+1. **Call your shot:** the player predicts peak pressure, burn time and impulse before firing, and scores for accuracy.
+2. **Show the working:** any number opens its formula, inputs, assumptions and source page.
+3. **Fire the whole batch:** all production motors as a spread of curves, so that thin margins show.
+4. **CAD controls:** shortcuts, sums in dimension boxes, undo, and versions side by side.
+
+Later: events in the middle of a contract (a late supplier, a part out of tolerance), a failure-investigation mode, drawing
+sign-off, a mass-against-cost chart of all valid designs, and a one-page design report.
 
 ## Risks
 
