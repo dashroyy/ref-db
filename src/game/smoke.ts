@@ -43,7 +43,7 @@ export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null
         vec2 q = vec2(vT.x * vQ.x + vT.y * vQ.y, -vT.y * vQ.x + vT.x * vQ.y); if (dot(vQ, vQ) > 0.995) discard;
         float age = vB.w; q += 0.075 * age * vec2(sin(q.y * 5.3 + vS * 2.1 + vT.x * 3.0), sin(q.x * 6.1 + vS * 1.3 + vT.y * 4.0)); q = clamp(q, -0.99, 0.99); // an old puff loses its shape
         float kind = floor(vS + 0.5); /* a whole number again: the card is off by a hair after the triangle is filled in, and took the wrong cloud */ vec2 uv = (vec2(mod(kind, ${NX}.0), floor(kind / ${NX}.0)) + (q / 1.04) * 0.5 + 0.5) / vec2(${NX}.0, ${NY}.0); a = texture2D(uP, uv); b = texture2D(uQ, uv);
-        float er = age * 0.16, al = pow(max(0.0, (a.a - er) / (1.0 - er)), mix(1.35, 1.0, age)) * vB.x * smoothstep(1.0, mix(0.35, 0.0, sqrt(age)), length(vQ)) * smoothstep(-0.02, 0.5, vW.y + 0.05); // it thins, and its edge softens as it ages
+        float th = atan(q.y, q.x + 1e-5), rim = length(vQ) * (1.12 + 0.16 * sin(3.0 * th + vS * 1.7) + 0.11 * sin(5.0 * th + vS * 2.9 + 1.0)); /* no puff is a disc */ float er = age * 0.16, al = pow(max(0.0, (a.a - er) / (1.0 - er)), mix(1.35, 1.0, age)) * vB.x * smoothstep(1.0, mix(0.35, 0.0, sqrt(age)), rim) * smoothstep(-0.02, 0.5, vW.y + 0.05); // it thins, and its edge softens as it ages
         al *= 1.0 - smoothstep(0.65, 0.0, abs(vW.z + 4.55)) * smoothstep(1.35, 0.8, vW.y); if (al < 0.003) discard; // no hard line where a flat card cuts the wall
         if (uSoft > 0.5) { ivec2 at = min(ivec2(gl_FragCoord.xy), textureSize(tD, 0) - 1); al *= smoothstep(0.0, 0.45, uPz.y / min(texelFetch(tD, at, 0).r * 2.0 - 1.0 + uPz.x, -1e-6) - vFar); } // nor where it meets anything else
         if (uView > 1.5) { gl_FragColor = vec4(vec3(0.5, 0.35, 1.0) * vB.y * vB.y * al * 2.0, 0.0); return; }
@@ -52,7 +52,7 @@ export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null
         vec3 c = uC1 * (0.12 + 1.15 * six(normalize(uL1))) + uC2 * (0.12 + 1.1 * six(normalize(uL2))) + uSky * (0.55 + a.g + 0.35 * b.g);
         c += vec3(1.0, 0.52, 0.22) * uGlow * 5.5 / (0.9 + d2) * (0.10 + 0.95 * six(l / sqrt(d2 + 1e-4)));
         vec3 f = uFlashAt - vW; float f2 = dot(f, f); c += vec3(1.0, 0.62, 0.3) * uFlash / (0.6 + f2) * (0.2 + 0.9 * six(f / sqrt(f2 + 1e-4)));
-        c *= vD; float fold = clamp(1.45 - 1.35 * a.b, 0.0, 1.3), h = max(0.0, vB.y * (0.30 + 0.95 * fold * fold) - 0.17 * smoothstep(1.0, 0.2, vB.y)); c += vec3(12.0 * h * h, 3.6 * pow(h, 2.5), 0.5 * pow(h, 3.4)); // fire shows in the folds, and only in the deepest ones as it cools
+        c *= vD; float fold = clamp(1.45 - 1.35 * a.b, 0.0, 1.3), h = max(0.0, vB.y * (0.30 + 0.95 * fold * fold) - 0.17 * smoothstep(1.0, 0.2, vB.y)) * mix(1.0, smoothstep(1.0, 0.25, rim + 0.55 * (a.b - 0.45)), smoothstep(0.8, 0.25, vB.y)); c += vec3(12.0 * h * h, 4.2 * pow(h, 2.2), 0.5 * pow(h, 3.2)); // fire shows in the folds, and only in the deepest ones as it cools, from the rim inwards
         gl_FragColor = vec4(c * al * uAir, al); }`,
   });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 6;
