@@ -1,0 +1,111 @@
+// The design panel: the contract or the sandbox, the dimensions of the selected part, and the cross-section of the charge
+// with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
+import { CASE_METALS, CONTRACT, PORTS, evaluate, fieldsOf, getField, metalOf, rangeOf, readDesign, review, setField, setMetal, type Review } from '../lib/game/contract.ts';
+import { LOOK_MOTOR, grainOd, type MotorDesign } from '../lib/game/motor.ts';
+import type { BurnBack } from '../lib/grain.ts';
+import type { PartKey } from './geometry.ts';
+import { turbo } from './studio.ts';
+
+export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, o: Partial<Omit<HTMLElementTagNameMap[K], 'style' | 'children'>> & Record<string, unknown> = {}, ...kids: (Node | string)[]) => {
+  const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) if (k.includes('-') || k === 'role') e.setAttribute(k, String(v)); else (e as unknown as Record<string, unknown>)[k] = v; e.append(...kids); return e;
+};
+const byId = (id: string) => document.getElementById(id)!;
+const KEY = 'refdb-motor-lab';
+
+export interface PanelHooks { change(d: MotorDesign, dragging: boolean): void; mode(sandbox: boolean): void; site: string; timeOf(y: number): number; end(): number; select(p: PartKey): void }
+
+export function makePanel(hooks: PanelHooks) {
+  const saved = (() => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { contract: readDesign(s.contract), sandbox: readDesign(s.sandbox) }; } catch { return { contract: null, sandbox: null }; } })();
+  /** A contract design: the customer has fixed the case steel, the star and the propellant. */
+  const plain = (d: MotorDesign | null) => { if (!d || d.port.kind !== 'star') return LOOK_MOTOR; let c: MotorDesign = LOOK_MOTOR; for (const f of fieldsOf(c, false)) c = setField(c, f.key, getField(d, f.key)); return c; };
+  const designs = { contract: plain(saved.contract), sandbox: saved.sandbox ?? LOOK_MOTOR };
+  let sandbox = false, design = designs.contract, past: MotorDesign[] = [], future: MotorDesign[] = [], checked: { d: MotorDesign; r: Review } | null = null, part: PartKey = 'case', bb: BurnBack | null = null, time = 0, facts: [string, string][] = [], page = '', title = '', drag: string | null = null;
+  const shared = /^#d=([\w-]+)$/.exec(location.hash); if (shared) { try { const d = readDesign(JSON.parse(atob(shared[1].replace(/-/g, '+').replace(/_/g, '/')))); if (d) { designs.sandbox = design = d; sandbox = true; } } catch { /* not a design: ignore the link */ } }
+  const save = () => { designs[sandbox ? 'sandbox' : 'contract'] = design; try { localStorage.setItem(KEY, JSON.stringify(designs)); } catch { /* private window */ } };
+
+  const set = (d: MotorDesign, keep = true, dragging = false) => { if (d === design) return; if (keep) { past.push(design); if (past.length > 100) past.shift(); future = []; } design = d; save(); hooks.change(d, dragging); card(); if (!dragging) props(); buttons(); };
+  const undo = () => { const d = past.pop(); if (d) { future.push(design); set(d, false); } }, redo = () => { const d = future.pop(); if (d) { past.push(design); set(d, false); } };
+  const buttons = () => { (byId('b-undo') as HTMLButtonElement).disabled = !past.length; (byId('b-redo') as HTMLButtonElement).disabled = !future.length; };
+  byId('b-undo').onclick = undo; byId('b-redo').onclick = redo;
+  addEventListener('keydown', (e) => { if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).closest('input')) return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); (k === 'y' || e.shiftKey ? redo : undo)(); } });
+  const setMode = (v: boolean) => { save(); sandbox = v; design = designs[v ? 'sandbox' : 'contract']; past = []; future = []; hooks.mode(v); hooks.change(design, false); card(); props(); buttons(); };
+  byId('m-contract').onclick = () => setMode(false); byId('m-sandbox').onclick = () => setMode(true);
+
+  // ---- the contract, or the sandbox ----
+  const card = () => {
+    byId('m-contract').setAttribute('aria-pressed', String(!sandbox)); byId('m-sandbox').setAttribute('aria-pressed', String(sandbox));
+    const box = byId('card'); box.replaceChildren();
+    if (sandbox) {
+      const random = () => { let d: MotorDesign = { ...design, port: Object.values(PORTS)[Math.floor(Math.random() * 3)] }; d = setMetal(d, Object.keys(CASE_METALS)[Math.floor(Math.random() * 5)]); for (const f of fieldsOf(d, true)) { const [a, b] = [f.min, f.max]; d = setField(d, f.key, a + (b - a) * (0.15 + 0.7 * Math.random()), true); } set(d); };
+      const link = h('button', { type: 'button', textContent: 'Copy link', onclick: async () => { const s = `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/#d=${btoa(JSON.stringify(design)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`; try { await navigator.clipboard.writeText(s); link.textContent = 'Copied'; } catch { prompt('Copy this link', s); } setTimeout(() => (link.textContent = 'Copy link'), 2500); } });
+      box.append(h('p', {}, 'No customer, wide ranges. Pick a part to change it. Defects, temperature and weather are set on the range.'), h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Random', onclick: random }), h('button', { type: 'button', textContent: 'Reset', onclick: () => set({ ...LOOK_MOTOR }) }), link));
+      return;
+    }
+    const now = checked?.d === design ? checked.r : null;
+    box.append(h('p', {}, h('b', {}, CONTRACT.customer), ` needs ${CONTRACT.qty} boost motors, 200 mm in diameter. Meet every line, at the lowest mass.`));
+    const LIMITS = review0.checks, list = h('div', { className: 'checks' });
+    LIMITS.forEach((c0) => { const c = now?.checks.find((q) => q.key === c0.key); const head = [h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', 'aria-label': c ? (c.pass ? 'met' : 'not met') : 'not checked' }), h('span', {}, c0.label), h('span', { className: 'n' }, c ? c.value : '–', h('small', {}, c0.limit))];
+      list.append(c ? h('details', { className: c.pass ? 'ok' : 'bad' }, h('summary', {}, ...head), ...c.working.map((w) => h('p', {}, w)), h('a', { href: `${hooks.site}${c.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page')) : h('div', { className: 'todo' }, ...head)); });
+    box.append(list, now ? h('p', { className: now.pass ? 'sum ok' : 'sum bad' }, `${now.pass ? 'Meets the contract' : 'Does not meet the contract'}. Tube, liner and charge: `, h('b', { className: 'n' }, `${now.mass.total.toFixed(1)} kg`)) : h('p', { className: 'sum' }, checked ? 'The design has changed since the last check.' : 'Not checked yet.'),
+      h('button', { type: 'button', className: 'wide', textContent: 'Check the design', disabled: !!now, onclick: () => { checked = { d: design, r: review(design) }; card(); } }));
+  };
+  const review0 = review(LOOK_MOTOR); // for the labels and the limits
+
+  // ---- the selected part ----
+  const props = () => {
+    const box = byId('props'), at = document.activeElement?.id; box.replaceChildren(h('h2', {}, title));
+    const F = fieldsOf(design, sandbox).filter((f) => f.part === part);
+    const pick = (id: string, label: string, options: [string, string][], value: string, on: (v: string) => void) => { const s = h('select', { id }, ...options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))); s.onchange = () => on(s.value); return h('div', { className: 'field pick' }, h('label', { htmlFor: id }, label), s); };
+    if (sandbox && part === 'case') box.append(pick('p-metal', 'Metal', Object.entries(CASE_METALS).map(([k, m]) => [k, m.name]), design.caseMat ?? 'd6ac', (v) => set(setMetal(design, v))));
+    if (sandbox && part === 'charge') box.append(pick('p-port', 'Port', [['star', 'Star'], ['circular', 'Round bore'], ['slots', 'Slotted']], design.port.kind, (v) => set({ ...design, port: PORTS[v as keyof typeof PORTS] })));
+    F.forEach((f) => {
+      const [min, max] = rangeOf(f, sandbox), id = `f-${f.key}`, v = getField(design, f.key), text = h('input', { type: 'text', id, value: String(v), inputMode: 'text', autocomplete: 'off', title: 'You can type a sum, such as 120 + 2*1.5' }), slide = h('input', { type: 'range', min: String(min), max: String(max), step: String(f.step), value: String(v), 'aria-label': f.label });
+      const put = () => { const n = evaluate(text.value); if (Number.isNaN(n)) { text.setAttribute('aria-invalid', 'true'); return; } text.removeAttribute('aria-invalid'); const d = setField(design, f.key, n, sandbox); if (getField(d, f.key) !== getField(design, f.key)) set(d); else text.value = String(getField(design, f.key)); };
+      text.onchange = put; text.onkeydown = (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set(setField(design, f.key, getField(design, f.key) + (e.key === 'ArrowUp' ? 1 : -1) * f.step * (e.shiftKey ? 10 : 1), sandbox)); } };
+      let held = false; slide.oninput = () => { const d = setField(design, f.key, +slide.value, sandbox); text.value = String(getField(d, f.key)); set(d, !held, true); held = true; }; slide.onchange = () => { held = false; hooks.change(design, false); props(); };
+      box.append(h('div', { className: 'field' }, h('label', { htmlFor: id }, f.label), text, h('span', {}, f.unit), slide));
+    });
+    const dl = h('dl'); for (const [a, b] of facts) dl.append(h('dt', {}, a), h('dd', {}, b)); box.append(dl, h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page')); if (at) document.getElementById(at)?.focus();
+  };
+
+  // ---- the cross-section: colour is the time at which the flame arrives ----
+  const canvas = byId('section') as HTMLCanvasElement, N = 230, ctx = canvas.getContext('2d')!, px = Math.min(2, devicePixelRatio || 1), S = Math.round(N * px); canvas.width = canvas.height = S;
+  const img = ctx.createImageData(S, S), layer = document.createElement('canvas'); layer.width = layer.height = S; const lc = layer.getContext('2d')!; let when = new Float32Array(S * S);
+  const scale = () => (S / 2 - 6 * px) / 100; // px per mm: the case of 200 mm fills the picture
+  // up in the picture is +y of the motor, which is +x of the port; +z is to the right
+  const place = () => {
+    when.fill(-1); if (!bb?.map) return; const { n, h: cell, dist } = bb.map, R = grainOd(design) / 2, k = scale();
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const z = (i + 0.5 - S / 2) / k, y = (S / 2 - j - 0.5) / k; if (z * z + y * y >= R * R) continue; const u = (y + R) / cell - 0.5, v = (z + R) / cell - 0.5, a = Math.max(0, Math.min(n - 2, Math.floor(u))), b = Math.max(0, Math.min(n - 2, Math.floor(v))), fu = u - a, fv = v - b, near = dist[Math.min(n - 1, Math.round(v)) * n + Math.min(n - 1, Math.round(u))]; let q = dist[b * n + a] * (1 - fu) * (1 - fv) + dist[b * n + a + 1] * fu * (1 - fv) + dist[(b + 1) * n + a] * (1 - fu) * fv + dist[(b + 1) * n + a + 1] * fu * fv; if (Number.isNaN(q)) q = near; when[j * S + i] = Number.isNaN(q) ? -1 : q <= 0 ? 0 : Math.max(1e-3, hooks.timeOf(q)); }
+  };
+  const tipAngle = () => 0, gapAngle = () => (design.port.kind === 'star' ? Math.PI / design.port.points : design.port.kind === 'slots' ? Math.PI / design.port.slots : 0);
+  const handles = (): { key: string; r: number; a: number }[] => { const p = design.port; return p.kind === 'star' ? [{ key: 'tipD', r: p.tipD / 2, a: tipAngle() }, { key: 'valleyD', r: p.valleyD / 2, a: gapAngle() }] : p.kind === 'slots' ? [{ key: 'slotD', r: p.slotD / 2, a: 0 }, { key: 'coreD', r: p.coreD / 2, a: gapAngle() }] : p.kind === 'circular' ? [{ key: 'd', r: p.d / 2, a: 0 }] : []; };
+  const xy = (r: number, a: number) => [S / 2 + r * Math.sin(a) * scale(), S / 2 - r * Math.cos(a) * scale()];
+  const draw = () => {
+    const end = hooks.end(), D = img.data, bands = Math.max(1, end / 0.5);
+    for (let i = 0; i < when.length; i++) {
+      const t = when[i], o = i * 4; if (t < 0) { D[o + 3] = 0; continue; }
+      const gas = t <= 0 || t < time; let c: [number, number, number];
+      if (gas) c = time > 0 && time < end && time - t < 0.07 && t > 0 ? [1, 0.93, 0.8] : t <= 0 ? [0.045, 0.06, 0.075] : [0.1, 0.075, 0.07];
+      else { const b = Math.floor(t / 0.5), right = i % S < S - 1 ? when[i + 1] : t, under = i + S < when.length ? when[i + S] : t, line = (right > 0 && Math.floor(right / 0.5) !== b) || (under > 0 && Math.floor(under / 0.5) !== b); c = turbo(0.06 + (0.88 * (b + 0.5)) / bands); if (line) c = [c[0] * 0.35, c[1] * 0.35, c[2] * 0.35]; }
+      D[o] = c[0] * 255; D[o + 1] = c[1] * 255; D[o + 2] = c[2] * 255; D[o + 3] = 255;
+    }
+    lc.putImageData(img, 0, 0); ctx.clearRect(0, 0, S, S); ctx.drawImage(layer, 0, 0);
+    const k = scale(), ring = (r: number, w: number, c: string) => { ctx.beginPath(); ctx.arc(S / 2, S / 2, r * k, 0, 7); ctx.lineWidth = Math.max(px, w * k); ctx.strokeStyle = c; ctx.stroke(); };
+    ring(grainOd(design) / 2 + design.insulation / 2, design.insulation, '#30363c'); ring(design.caseOd / 2 - design.wall / 2, design.wall, '#c3ced6');
+    for (const q of handles()) { const [x, y] = xy(q.r, q.a); ctx.beginPath(); ctx.arc(x, y, 5.5 * px, 0, 7); ctx.fillStyle = drag === q.key ? '#ff5a3d' : '#fff'; ctx.fill(); ctx.lineWidth = 2 * px; ctx.strokeStyle = '#0b1118'; ctx.stroke(); }
+  };
+  const mouse = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * S, ((e.clientY - b.top) / b.height) * S]; };
+  canvas.onpointerdown = (e) => { const [x, y] = mouse(e), near = handles().map((q) => { const [a, b] = xy(q.r, q.a); return { q, d: Math.hypot(a - x, b - y) }; }).sort((a, b) => a.d - b.d)[0]; if (!near || near.d > 22 * px) return; drag = near.q.key; canvas.setPointerCapture(e.pointerId); past.push(design); future = []; hooks.select('charge'); };
+  canvas.onpointermove = (e) => { if (!drag) return; const q = handles().find((f) => f.key === drag); if (!q) return; const [x, y] = mouse(e), r = ((x - S / 2) * Math.sin(q.a) - (y - S / 2) * Math.cos(q.a)) / scale(); const d = setField(design, drag, 2 * r, sandbox); if (getField(d, drag) !== getField(design, drag)) set(d, false, true); };
+  canvas.onpointerup = canvas.onpointercancel = () => { if (!drag) return; drag = null; if (past[past.length - 1] === design) past.pop(); hooks.change(design, false); props(); buttons(); draw(); };
+
+  return {
+    get design() { return design; }, get sandbox() { return sandbox; }, get metal() { return metalOf(design); },
+    /** The review of the current design, made now if it has not been. */
+    review() { if (checked?.d !== design) { checked = { d: design, r: review(design) }; card(); } return checked!.r; },
+    start() { hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); },
+    show(p: PartKey, t: string, rows: [string, string][], pg: string) { part = p; title = t; facts = rows; page = pg; props(); },
+    facts(rows: [string, string][]) { facts = rows; },
+    burned(b: BurnBack) { bb = b; place(); draw(); }, at(t: number) { if (Math.abs(t - time) < 0.02 && t !== 0) return; time = t; draw(); }, set,
+  };
+}

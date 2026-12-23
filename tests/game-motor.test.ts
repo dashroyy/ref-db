@@ -24,18 +24,18 @@ test('the look-test motor meets the sample contract lines it claims', () => {
 test('the pressure balance holds: p = (rho a c* Kn)^(1/(1-n))', () => {
   const s = bb.steps[40], At = (Math.PI * D.throatD ** 2) / 4;
   const p = ((P.rhoP * P.a * P.cStar * (s.burnArea / At)) / 1e9) ** (1 / (1 - P.n));
-  near(good.frames[40].p, p, 1e-6);
+  near(fire(D, { tempC: 20, wear: 0 }, bb).frames[40].p, p, 1e-6);
 });
 
 test('a hot motor burns faster at a higher pressure, for nearly the same impulse', () => {
-  const hot = fire(D, { tempC: 60 }, bb), cold = fire(D, { tempC: -40 }, bb);
-  near(hot.peak / good.peak, Math.exp((P.sigmaP * 40) / (1 - P.n)), 1e-6);
-  assert.ok(hot.burnTime < good.burnTime && good.burnTime < cold.burnTime);
+  const [hot, mid, cold] = [60, 20, -40].map((tempC) => fire(D, { tempC, wear: 0 }, bb));
+  near(hot.peak / mid.peak, Math.exp((P.sigmaP * 40) / (1 - P.n)), 1e-6);
+  assert.ok(hot.burnTime < mid.burnTime && mid.burnTime < cold.burnTime);
   near(hot.impulse, cold.impulse, 0.04);
 });
 
 test('cracks raise the pressure as the burning area to the power 1/(1-n), and a well-sized case survives them', () => {
-  const bad = fire(D, { tempC: -40, cracks: { count: 6, depth: 26 } }, bb), cold = fire(D, { tempC: -40 }, bb);
+  const bad = fire(D, { tempC: -40, wear: 0, cracks: { count: 6, depth: 26 } }, bb), cold = fire(D, { tempC: -40, wear: 0 }, bb);
   const s = bb.steps[10], k = (s.burnArea + crackArea({ count: 6, depth: 26 }, D.grainLength, bb.web, s.y)) / s.burnArea;
   near(bad.frames[10].p / cold.frames[10].p, k ** (1 / (1 - P.n)), 1e-9);
   assert.ok(bad.peak > 1.4 * cold.peak);

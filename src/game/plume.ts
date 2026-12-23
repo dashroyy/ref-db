@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { rng } from './materials.ts';
 
 /** Tileable 3D noise, two channels: soft and fine. */
-function noise3(size = 48) {
+export function noise3(size = 48) {
   const layer = (cells: number, seed: number) => {
     const g = Float32Array.from({ length: cells ** 3 }, rng(seed)), s = (t: number) => t * t * (3 - 2 * t);
     const at = (x: number, y: number, z: number) => g[(z % cells) * cells * cells + (y % cells) * cells + (x % cells)];
@@ -28,7 +28,7 @@ function noise3(size = 48) {
 
 const FRAG = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uN; uniform float uT, uPower, uShock, uR0, uSteps, uLen; uniform vec3 uCam;
+uniform sampler3D uN; uniform float uT, uPower, uShock, uR0, uSteps, uLen; uniform vec3 uCam; uniform float uView;
 varying vec3 vP;
 const float SLOPE = 0.175;
 float hash(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -50,27 +50,32 @@ void main(){
     vec3 p = o + d * t; t += ds;
     float x = p.x, r = length(p.yz), w = uR0 * 0.95 + 0.085 * x;
     float n1 = texture(uN, vec3(x * 0.42 - uT * 5.2, p.yz * 0.75)).r, n2 = texture(uN, vec3(x * 1.5 - uT * 15.0, p.yz * 2.6 + 0.3)).g;
-    float turb = (n1 - 0.5) * 2.0 * smoothstep(0.2, 2.4, x) + (n2 - 0.5) * 1.5 * smoothstep(0.0, 0.7, x);
+    float n3 = texture(uN, vec3(x * 3.4 - uT * 26.0, p.yz * 5.6 + 0.6)).g;
+    float ridge = 1.0 - abs(2.0 * n2 - 1.0); // folds in the shear layer
+    float turb = (n1 - 0.5) * 2.1 * smoothstep(0.2, 2.4, x) + (ridge - 0.62) * 1.0 * smoothstep(0.05, 0.9, x) + (n3 - 0.5) * 0.9 * smoothstep(0.0, 0.5, x);
     float e = r / w + turb, body = 1.0 - smoothstep(0.25, 1.05, e);
     float cw = uR0 * 0.62 + 0.02 * x, core = exp(-r * r / (cw * cw)) * exp(-x * 0.75);
     float cell = pow(0.5 + 0.5 * cos(6.2832 * (x / uShock - 0.55)), 6.0) * exp(-x / (uShock * 2.6)) * smoothstep(0.0, uShock * 0.25, x);
     float dw = uR0 * 0.42; cell *= exp(-r * r / (dw * dw));
     float fade = exp(-x / 1.9) * smoothstep(uLen, uLen * 0.7, x);
-    vec3 fl = mix(vec3(1.0, 0.36, 0.075), vec3(1.0, 0.13, 0.015), smoothstep(0.1, 0.9, e)) * body * fade * 17.0;
-    vec3 em = fl + core * vec3(1.0, 0.60, 0.28) * 30.0 + cell * vec3(1.0, 0.88, 0.72) * 420.0;
+    vec3 fl = mix(vec3(1.0, 0.52, 0.17), vec3(1.0, 0.17, 0.022), smoothstep(0.05, 0.85, e)) * body * fade * mix(24.0, 12.0, smoothstep(0.2, 0.9, e));
+    vec3 em = fl + core * vec3(1.0, 0.72, 0.42) * 40.0 + cell * vec3(1.0, 0.88, 0.72) * 420.0;
     float smoke = (1.0 - smoothstep(0.4, 1.2, e)) * smoothstep(0.8, 3.6, x) * 1.5;
     // smoke lit from inside by the flame, and a little by the floodlights
     em += smoke * (vec3(1.0, 0.36, 0.09) * 2.4 * exp(-x / 2.6) + vec3(0.05, 0.06, 0.075)) * smoothstep(uLen, uLen * 0.6, x);
     float sig = body * fade * 5.0 + smoke * smoothstep(uLen, uLen * 0.6, x);
     L += T * em * uPower * ds; T *= exp(-sig * min(1.0, uPower * 1.5) * ds);
   }
-  gl_FragColor = vec4(L, 1.0 - T);
+  float al = 1.0 - T, lum = dot(L, vec3(0.3, 0.5, 0.2));
+  if (uView > 1.5) { gl_FragColor = vec4(vec3(0.5, 0.3, 1.0) * min(lum * 0.09, 3.0) + vec3(1.0) * pow(min(lum * 0.055, 1.6), 3.0), 0.0); return; } // UV: flame only, smoke is clear
+  if (uView > 0.5) { float a2 = clamp(1.0 - exp(-lum * 0.55 - al), 0.0, 1.0); gl_FragColor = vec4((90.0 + 2100.0 * (1.0 - exp(-lum * 0.11))) * a2, 0.0, 0.0, a2); return; } // IR: drawn, not measured
+  gl_FragColor = vec4(L, al);
 }`;
 
 export function makePlume(exitR: number, shock: number) {
   const LEN = 9, W = exitR * 1.25 + 0.175 * LEN;
   const geo = new THREE.BoxGeometry(LEN, 2 * W, 2 * W); geo.translate(LEN / 2, 0, 0);
-  const u = { uN: { value: noise3() }, uT: { value: 0 }, uPower: { value: 0 }, uShock: { value: shock }, uR0: { value: exitR }, uSteps: { value: 40 }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() } };
+  const u = { uN: { value: noise3() }, uT: { value: 0 }, uPower: { value: 0 }, uShock: { value: shock }, uR0: { value: exitR }, uSteps: { value: 40 }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() }, uView: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, fragmentShader: FRAG, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.FrontSide,

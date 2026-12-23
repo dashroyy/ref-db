@@ -4,10 +4,12 @@
 // src/data/zones.mjs); on, they show every zone and primer. Its switch is at the top of the rail (Sidebar.astro); the
 // script is here because the header is on every page. The class is set before first paint by ThemeProvider.
 import StarMapButton from '../hud/StarMapButton.astro';
+import GameButton from '../hud/GameButton.astro';
 import Ico from '../hud/Ico.astro';
 ---
 
 <StarMapButton />
+<GameButton />
 <button type="button" class="hud-btn mode-switch" data-mode-switch aria-label="Light theme" title="Switch between the dark and the light theme">
   <Ico name="sun" class="to-light" /><Ico name="moon" class="to-dark" />
 </button>

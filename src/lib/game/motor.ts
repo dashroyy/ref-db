@@ -1,6 +1,6 @@
 // The game's motor: a design, and what happens when it fires. It joins functions that the topic pages already use
 // (burn-back, the pressure balance, Lamé, the ideal nozzle), so a formula is never written twice.
-// Units: mm, MPa, s, N, kg, °C. Quasi-steady: no ignition transient, erosive burning or throat erosion yet.
+// Units: mm, MPa, s, N, kg, °C. Quasi-steady: no ignition transient or erosive burning yet.
 // The propellant is invented for the game, with the textbook-level values of the site's worked example.
 
 import { burnBack, performance, portOutline, type BurnBack, type Port } from '../grain.ts';
@@ -18,14 +18,23 @@ export interface MotorDesign {
   insulation: number; // mm, on the cylinder
   grainLength: number; port: Port;
   throatD: number; exitD: number; coneDeg: number;
+  caseMat?: string; // sandbox: a key of CASE_METALS (contract.ts); the numbers above already hold its properties
+  burn?: { r7: number; n: number }; // sandbox: burn rate at 7 MPa (mm/s) and pressure exponent, in place of the propellant's own
 }
+
+/** The burn law of a design: rate coefficient (mm/s at 1 MPa) and exponent. */
+export const burnLaw = (d: MotorDesign) => (d.burn ? { a: d.burn.r7 / 7 ** d.burn.n, n: d.burn.n } : { a: GAME_PROPELLANT.a, n: GAME_PROPELLANT.n });
 
 /** Cracks that run along the whole charge from the port surface. Both faces burn. */
 export interface Cracks { count: number; depth: number }
+/** Throat erosion, radial: `rate` mm/s at the pressure `pRef`, rising as p^m. The illustrative values of the nozzle page. */
+export const THROAT_WEAR = { rate: 0.1, pRef: 7, m: 0.8 };
 /** `weldFlaw`: depth (mm) of a long lack-of-fusion flaw in the seam. The wall left under it carries the hoop load. */
-export interface FiringConditions { tempC: number; cracks?: Cracks; weldFlaw?: number }
+/** `built`: this motor against its drawing, as ratios (1 is nominal): burn rate, burning area, throat area, wall, strength. */
+export interface Built { rate: number; area: number; throat: number; wall: number; strength: number }
+export interface FiringConditions { tempC: number; cracks?: Cracks; weldFlaw?: number; built?: Built; wear?: number }
 
-export interface Frame { t: number; y: number; p: number; F: number; hoop: number }
+export interface Frame { t: number; y: number; p: number; F: number; hoop: number; throat: number } // throat: diameter, mm
 export interface Firing {
   frames: Frame[]; // ends at the burst if there is one
   burst: { t: number; p: number; y: number } | null;
@@ -58,22 +67,32 @@ export const crackArea = (c: Cracks | undefined, length: number, web: number, y:
  * left under a long weld flaw. That is net-section strength: right for a thin, tough wall, not for a brittle one.
  */
 export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBack({ od: grainOd(d), length: d.grainLength, segments: 1, burningEnds: 0, port: d.port })): Firing {
-  const pr = GAME_PROPELLANT, prop = { rhoP: pr.rhoP, a: pr.a * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar };
-  const steps = bb.steps.map((s) => ({ ...s, burnArea: s.burnArea > 0 ? s.burnArea + crackArea(c.cracks, d.grainLength, bb.web, s.y) : 0 }));
-  const trace = performance({ ...bb, steps }, prop, d.throatD, 1).trace;
-  const ri = caseRi(d), ro = d.caseOd / 2, at = (Math.PI * d.throatD ** 2) / 4, eps = (d.exitD / d.throatD) ** 2;
-  const burstPressure = pLame(d.uts * d.jointEff, ri, ro - Math.min(d.wall, c.weldFlaw ?? 0));
-  const thrust = (p: number) => (p > 4 * P_AMB ? Math.max(0, thrustCoefficient(pr.gamma, eps, p, P_AMB, divergence(d.coneDeg)).cf * p * at) : 0);
-  const at_ = (t: number, y: number, p: number): Frame => ({ t, y, p, F: thrust(p), hoop: hoopLame(p, ri, ro) });
+  const as = c.built ?? { rate: 1, area: 1, throat: 1, wall: 1, strength: 1 };
+  const pr = { ...GAME_PROPELLANT, ...burnLaw(d) }, prop = { rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar };
+  const gone = bb.steps.findIndex((s) => !(s.burnArea > 0)), burning = gone < 0 ? bb.steps : bb.steps.slice(0, gone + 1); // stop at the first step with no charge left
+  const steps = burning.map((s) => ({ ...s, burnArea: s.burnArea > 0 ? s.burnArea * as.area + crackArea(c.cracks, d.grainLength, bb.web, s.y) : 0 }));
+  const throatD = d.throatD * Math.sqrt(as.throat);
+  const trace = performance({ ...bb, steps }, prop, throatD, 1).trace;
+  const ri = caseRi(d), ro = ri + d.wall * as.wall, wear = c.wear ?? THROAT_WEAR.rate;
+  const burstPressure = pLame(d.uts * d.jointEff * as.strength, ri, Math.max(ri, ro - (c.weldFlaw ?? 0)));
+  const thrust = (p: number, D: number) => (p > 4 * P_AMB ? Math.max(0, thrustCoefficient(pr.gamma, (d.exitD / D) ** 2, p, P_AMB, divergence(d.coneDeg)).cf * p * ((Math.PI * D * D) / 4)) : 0);
+  const at_ = (t: number, y: number, p: number, D: number): Frame => ({ t, y, p, F: thrust(p, D), hoop: hoopLame(p, ri, ro), throat: D });
+  // The throat wears: p falls as (D0/D)^(2/(1−n)), and each step of web then takes (p0/p)^n times as long
+  let D = throatD, clock = 0;
+  const worn = trace.map((q, i) => {
+    const drop = (throatD / D) ** (2 / (1 - pr.n)), dt = i ? (q.t - trace[i - 1].t) * drop ** -pr.n : 0, p = q.p * drop;
+    clock += dt; D += 2 * wear * (p / THROAT_WEAR.pRef) ** THROAT_WEAR.m * dt;
+    return { t: clock, y: q.y, p, D };
+  });
 
   const frames: Frame[] = [];
   let burst: Firing['burst'] = null, impulse = 0;
-  for (let i = 0; i < trace.length; i++) {
-    const q = trace[i];
-    let f = at_(q.t, q.y, q.p);
+  for (let i = 0; i < worn.length; i++) {
+    const q = worn[i];
+    let f = at_(q.t, q.y, q.p, q.D);
     if (q.p >= burstPressure) {
-      const b = trace[i - 1], k = b ? (burstPressure - b.p) / (q.p - b.p) : 0;
-      f = b ? at_(b.t + k * (q.t - b.t), b.y + k * (q.y - b.y), burstPressure) : at_(0, 0, burstPressure);
+      const b = worn[i - 1], k = b ? (burstPressure - b.p) / (q.p - b.p) : 0;
+      f = b ? at_(b.t + k * (q.t - b.t), b.y + k * (q.y - b.y), burstPressure, b.D + k * (q.D - b.D)) : at_(0, 0, burstPressure, throatD);
       burst = { t: f.t, p: burstPressure, y: f.y };
     }
     const prev = frames[frames.length - 1];
@@ -96,7 +115,7 @@ export function frameAt(f: Firing, t: number): Frame {
   let lo = 0, hi = a.length - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m].t <= t) lo = m; else hi = m; }
   const k = (t - a[lo].t) / (a[hi].t - a[lo].t || 1), mix = (x: number, y: number) => x + k * (y - x);
-  return { t, y: mix(a[lo].y, a[hi].y), p: mix(a[lo].p, a[hi].p), F: mix(a[lo].F, a[hi].F), hoop: mix(a[lo].hoop, a[hi].hoop) };
+  return { t, y: mix(a[lo].y, a[hi].y), p: mix(a[lo].p, a[hi].p), F: mix(a[lo].F, a[hi].F), hoop: mix(a[lo].hoop, a[hi].hoop), throat: mix(a[lo].throat, a[hi].throat) };
 }
 
 /**

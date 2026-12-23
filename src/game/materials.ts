@@ -55,6 +55,7 @@ export function makeMaterials() {
   });
   const m = {
     steel: metal(0xb9c2ca, 0.5),
+    case: metal(0xb9c2ca, 0.5), // its colour follows the case metal
     alloy: metal(0xd8dde0, 0.42),
     black: new THREE.MeshPhysicalMaterial({ color: 0x17191c, metalness: 0.85, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
     rubber: new THREE.MeshStandardMaterial({ color: 0x15171a, metalness: 0, roughness: 0.82, normalMap: gritN, normalScale: new THREE.Vector2(0.3, 0.3) }),

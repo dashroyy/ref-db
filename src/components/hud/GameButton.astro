@@ -1,0 +1,9 @@
+---
+// The motor look test (/game/): an icon beside the star map, easy to miss on purpose while it is a test.
+import Ico from './Ico.astro';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<a class="hud-btn" href={`${base}game/`} title="Motor look test: fire a motor in 3D">
+  <Ico name="flame" /><span class="sr-only">Motor look test</span>
+</a>

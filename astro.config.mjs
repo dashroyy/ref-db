@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import sitemap from '@astrojs/sitemap';
 import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
@@ -29,6 +30,8 @@ export default defineConfig({
   // the migration roadmap became the site map
   redirects: { '/start/roadmap/': '/start/site-map/' },
   integrations: [
+    // Starlight uses this sitemap in place of its own. The look test of the game stays out of it.
+    sitemap({ filter: (page) => !page.endsWith('/game/') }),
     starlight({
       title: 'REF·DB',
       description:

@@ -2,6 +2,8 @@
 // the design is in mm. The axis is x, with the head end at −x. The angle θ is measured from +y (up) toward +z.
 import * as THREE from 'three';
 import { caseRi, grainOd, portRadii, type MotorDesign } from '../lib/game/motor.ts';
+import { heatRatio } from '../lib/nozzle.ts';
+import { ALLOY, GRAPHITE, PHENOLIC, STATIONS, type Station } from '../lib/game/heat.ts';
 import type { Materials } from './materials.ts';
 
 const MM = 0.001, TAU = 2 * Math.PI;
@@ -82,12 +84,30 @@ export function nozzlePath(d: MotorDesign): { path: Pt[]; throatX: number; exitX
   };
 }
 
+/** The radius of the gas wall at an axial position (mm). */
+export const wallAt = (path: Pt[], x: number) => { for (let i = 1; i < path.length; i++) if (x <= path[i][0]) { const [a, b] = [path[i - 1], path[i]], k = Math.max(0, (x - a[0]) / (b[0] - a[0])); return a[1] + k * (b[1] - a[1]); } return path[path.length - 1][1]; };
+const coneOut = (d: MotorDesign, throatX: number, exitX: number) => (x: number) => 46 + ((x - (throatX + 24)) * (d.exitD / 2 + 5.5 - 46)) / (exitX - throatX - 24);
+
+const SLEEVE = 7; // mm of phenolic between the graphite and the aluminium
+/** The wall behind the gas at places along the nozzle, for the heat model. */
+export function nozzleStations(d: MotorDesign): Station[] {
+  const { path, throatX, exitX } = nozzlePath(d), x0 = path[0][0], out = coneOut(d, throatX, exitX), Rg = grainOd(d) / 2;
+  const back: Pt[] = [[x0, Rg], [throatX - 64, 91], [throatX - 50, 77], [throatX - 36, 61], [throatX + 24, 46]];
+  return Array.from({ length: STATIONS }, (_, i) => {
+    const x = x0 + ((exitX - x0) * i) / (STATIONS - 1), r = wallAt(path, x), t = Math.max(3, (x < throatX + 24 ? wallAt(back, x) : out(x)) - r), carbon = x >= throatX - 36 && x <= throatX + 24;
+    return { ratio: (r / (d.throatD / 2)) ** 2, layers: [...(carbon ? [{ m: GRAPHITE, t: Math.max(2, t - SLEEVE) }, { m: PHENOLIC, t: SLEEVE }] : [{ m: PHENOLIC, t }]), ...(x < throatX + 60 ? [{ m: ALLOY, t: 25 }] : [])] };
+  });
+}
+/** Wear along the nozzle for a radial wear at the throat (mm): it follows the heat transfer. The graphite and the cone wear. */
+export const wearAt = (d: MotorDesign, path: Pt[], throatX: number, atThroat: number) => (x: number) => (x < throatX - 37 ? 0 : atThroat * heatRatio(Math.max(1, (wallAt(path, x) / (d.throatD / 2)) ** 2)));
+
 export type PartKey = 'case' | 'insulation' | 'charge' | 'plug' | 'closure' | 'throat' | 'cone' | 'seal' | 'bolts';
 export interface Motor {
   group: THREE.Group;
   parts: Record<PartKey, THREE.Group>;
   exitX: number; headX: number; // m
   setWeb(y: number, burning: number): void; // mm burned, glow 0–1
+  setWear(atThroat: number): void; // mm, radial, as drawn
   explode(k: number): void;
   dispose(): void;
 }
@@ -105,9 +125,9 @@ export function buildMotor(d: MotorDesign, M: Materials, arc: Arc, seg = 160): M
 
   // Case: a 2:1 dome, the cylinder and the aft flange, in one piece
   const fx = L + 50, dome = ellipse(x0, 50, Ri, rBoss), domeOut = ellipse(x0, 50 + d.wall, Ro, rBoss);
-  solid('case', [...dome.slice().reverse(), [fx, Ri], [fx, Ro + 18], [fx - 24, Ro + 18], [fx - 30, Ro + 9], [fx - 38, Ro + 2], [fx - 46, Ro], ...domeOut], M.steel);
+  solid('case', [...dome.slice().reverse(), [fx, Ri], [fx, Ro + 18], [fx - 24, Ro + 18], [fx - 30, Ro + 9], [fx - 38, Ro + 2], [fx - 46, Ro], ...domeOut], M.case);
   const bx = x0 - 50 * Math.sin(Math.acos(rBoss / Ri));
-  solid('case', [[bx - 1, rBoss - 6], [bx + 6, rBoss - 6], [bx + 6, 46], [bx + 3, 50], [bx - 3, 52], [bx - 16, 50], [bx - 20, 47], [bx - 20, rBoss - 6]], M.steel);
+  solid('case', [[bx - 1, rBoss - 6], [bx + 6, rBoss - 6], [bx + 6, 46], [bx + 3, 50], [bx - 3, 52], [bx - 16, 50], [bx - 20, 47], [bx - 20, rBoss - 6]], M.case);
 
   // Insulation: thicker in the dome, where it is exposed for longer
   const dIn = ellipse(x0, 41, Rg, rBoss + 1), dOut = ellipse(x0, 49.6, Ri - 0.15, rBoss + 1);
@@ -137,12 +157,16 @@ export function buildMotor(d: MotorDesign, M: Materials, arc: Arc, seg = 160): M
   const ri = (i: number) => path[i];
   const housingOuter: Pt[] = [[throatX + 64, 54.5], [throatX + 64, 60], [throatX + 34, 54], [throatX - 18, 70], [throatX - 34, 86], [fx + 14, 102], [fx + 14, Ro + 18], [fx, Ro + 18], [fx, Ri - 0.1], [L + 40, Ri - 0.1], [L + 40, Ri - 4], [L + 34, Ri - 4], [L + 34, Ri - 0.1], [L + 24.4, Ri - 0.1]];
   const inletOuter: Pt[] = [[throatX - 36, 61], [throatX - 50, 77], [throatX - 64, 91], [L + 24.4, Rg - 0.2]];
-  const coneR = (x: number) => 46 + ((x - (throatX + 24)) * (d.exitD / 2 + 5.5 - 46)) / (exitX - throatX - 24);
+  const coneR = coneOut(d, throatX, exitX);
   solid('closure', [...housingOuter, ...inletOuter.slice().reverse(), [throatX + 24, 46], [throatX + 64, coneR(throatX + 64)]], M.alloy);
   solid('throat', [ri(0), ri(1), ri(2), ri(3), ...inletOuter], M.phenolic);
-  solid('throat', [ri(3), ri(4), ri(5), ri(6), ri(7), ri(8), ri(9), [throatX + 24, 45.8], [throatX - 36, 60.8]], M.graphite);
-  const cone = new THREE.Mesh(revolve([ri(9), ri(10), [exitX, coneR(exitX)], [throatX + 24.2, 46]], arc, seg), M.cone);
-  put('cone', cone);
+  const back = (x: number) => (x > throatX + 24.1 ? coneR(x) : 60.8 - SLEEVE - ((x - throatX + 36) * 15) / 60); // outside of the graphite, and of the cone after it
+  solid('throat', [[throatX - 36, 60.7 - SLEEVE + 0.2], [throatX + 24, 45.7 - SLEEVE + 0.2], [throatX + 24, 45.8], [throatX - 36, 60.8]], M.phenolic);
+  const wearing = (k: number) => { const w = wearAt(d, path, throatX, k), q = (i: number): Pt => [path[i][0], Math.min(path[i][1] + w(path[i][0]), back(path[i][0]) - 0.8)]; return [
+    revolve([q(3), q(4), q(5), q(6), q(7), q(8), q(9), [throatX + 24, back(throatX + 24)], [throatX - 36, back(throatX - 36)]], arc, seg), revolve([q(9), q(10), [exitX, coneR(exitX)], [throatX + 24.2, 46]], arc, seg)]; };
+  const [g0, g1] = wearing(0), insert = new THREE.Mesh(g0, M.graphite), cone = new THREE.Mesh(g1, M.cone); let worn = 0;
+  put('throat', insert); put('cone', cone);
+  const setWear = (k: number) => { if (Math.abs(k - worn) < 0.04 && (k > 0 || worn === 0)) return; worn = k; const g = wearing(k); [insert, cone].forEach((m, i) => { m.geometry.dispose(); m.geometry = g[i]; }); };
   bolt('bolts', fx + 14, Ro + 9.5, 24, 8, 1);
 
   const oring = new THREE.TorusGeometry((Ri - 2.05) * MM, 1.95 * MM, 14, seg, arc.to - arc.from);
@@ -175,7 +199,7 @@ export function buildMotor(d: MotorDesign, M: Materials, arc: Arc, seg = 160): M
   // the burning front drawn on the two cut faces: thin bright strips
   const edges = open ? [arc.from, arc.to].map((th, i) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(2 * X, 0.0022, 0.0006), edgeMat);
-    m.rotation.x = th; m.userData.end = i ? N : 0; m.visible = false; group.add(m); return m;
+    m.rotation.x = th; m.userData.end = i ? N : 0; m.userData.hot = 620; m.visible = false; group.add(m); return m;
   }) : [];
   let last = -1;
   const setWeb = (y: number, burning: number) => {
@@ -208,7 +232,7 @@ export function buildMotor(d: MotorDesign, M: Materials, arc: Arc, seg = 160): M
 
   const shift: Partial<Record<PartKey, number>> = { plug: -0.2, insulation: 0, charge: 0, closure: 0.3, throat: 0.3, cone: 0.42, seal: 0.15, bolts: 0.5 };
   return {
-    group, parts, exitX: exitX * MM, headX: (bx - 34) * MM, setWeb,
+    group, parts, exitX: exitX * MM, headX: (bx - 34) * MM, setWeb, setWear,
     explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = v! * k; },
     dispose: () => { group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); burnMat.dispose(); edgeMat.dispose(); },
   };

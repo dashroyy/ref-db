@@ -1,5 +1,6 @@
 ---
-// The look test of the motor design game (docs/game-plan.md, step 0). Not linked from the site and not indexed.
+// The look test of the motor design game (docs/game-plan.md, step 0). Reached from the flame icon beside the star map;
+// not indexed and not in the sitemap.
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/600.css';
 import '@fontsource/ibm-plex-mono/400.css';
@@ -10,14 +11,15 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   <head>
     <meta charset="utf-8" />
     <title>Motor look test</title>
-    <meta name="claude:search" content="A 3D graphics test for a solid rocket motor design game. A person orbits a cutaway motor in a dark studio, explodes it, plays its burn-back and flow, then fires it on a night test range with plume, smoke, sparks and an optional case burst. Dark, CAD-style panels." />
+    <meta name="claude:search" content="A 3D graphics test for a solid rocket motor design game. A person designs a motor against a contract or in a sandbox, studies its burn map, flow, throat wear and heat in a dark studio, then fires it on a test range by night, dusk or day, with infrared and ultraviolet cameras. Dark, CAD-style panels." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
   </head>
   <body data-site={site} data-mode="studio">
     <header>
+      <a class="back" href={site}>REF·DB</a>
       <h1>Motor look test</h1>
-      <nav aria-label="Scene"><button type="button" data-go="studio">Studio</button><button type="button" data-go="range">Night firing</button></nav>
+      <nav aria-label="Scene"><button type="button" data-go="studio">Studio</button><button type="button" data-go="range">Firing range</button></nav>
       <div class="right">
         <span id="fps" class="n"></span>
         <label for="quality">Quality</label>
@@ -26,35 +28,64 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
       </div>
     </header>
     <main>
-      <aside class="left studio" aria-label="Parts"><h2>Parts</h2><ul id="tree"></ul></aside>
+      <aside class="left studio" aria-label="Design">
+        <div class="seg"><button type="button" id="m-contract">Contract</button><button type="button" id="m-sandbox">Sandbox</button></div>
+        <div id="card"></div>
+        <div class="row"><button type="button" id="b-undo" title="Ctrl + Z">Undo</button><button type="button" id="b-redo" title="Ctrl + Shift + Z">Redo</button></div>
+        <h2>Parts</h2><ul id="tree"></ul>
+        <button type="button" id="b-range" class="main wide">Take it to the range</button>
+      </aside>
       <aside class="left range" aria-label="Firing">
         <h2>Firing</h2>
         <fieldset>
           <legend class="sr">Motor to fire</legend>
-          <label><input type="radio" name="shot" id="s1" value="sound" checked /><span>As designed<small>Fired at 20 °C</small></span></label>
-          <label><input type="radio" name="shot" id="s2" value="cracked" /><span>Cracked charge<small>Fired at −40 °C</small></span></label>
-          <label><input type="radio" name="shot" id="s3" value="weld" /><span>Missed weld flaw<small>0.65 mm deep in a 1.2 mm wall</small></span></label>
+          <label><input type="radio" name="shot" id="s-sound" value="sound" checked /><span>Sample motor<small>As designed, 20 °C</small></span></label>
+          <label><input type="radio" name="shot" id="s-cracked" value="cracked" /><span>Cracked charge<small>Sample motor, −40 °C</small></span></label>
+          <label><input type="radio" name="shot" id="s-weld" value="weld" /><span>Missed weld flaw<small>0.65 mm deep in a 1.2 mm wall</small></span></label>
+          <label><input type="radio" name="shot" id="s-own" value="own" /><span id="own-name">Your contract motor</span></label>
         </fieldset>
+        <div id="own" hidden>
+          <div id="own-contract">
+            <p>Fired at <b id="c-temp" class="n"></b>, and built with normal scatter. Call it before you fire:</p>
+            <div class="field"><label for="c-peak">Peak pressure</label><input id="c-peak" type="text" inputmode="decimal" autocomplete="off" /><span>MPa</span></div>
+            <div class="field"><label for="c-time">Burn time</label><input id="c-time" type="text" inputmode="decimal" autocomplete="off" /><span>s</span></div>
+            <div class="field"><label for="c-imp">Impulse</label><input id="c-imp" type="text" inputmode="decimal" autocomplete="off" /><span>kN·s</span></div>
+          </div>
+          <div id="own-sandbox" hidden>
+            <div class="knob"><label for="x-temp">Motor temperature</label><output id="x-temp-o" for="x-temp"></output><input id="x-temp" type="range" min="-60" max="80" step="1" value="20" /></div>
+            <div class="knob"><label for="x-cracks">Cracks in the charge</label><output id="x-cracks-o" for="x-cracks"></output><input id="x-cracks" type="range" min="0" max="12" step="1" value="0" /></div>
+            <div class="knob"><label for="x-depth">Crack depth</label><output id="x-depth-o" for="x-depth"></output><input id="x-depth" type="range" min="1" max="50" step="1" value="20" /></div>
+            <div class="knob"><label for="x-weld">Weld flaw depth</label><output id="x-weld-o" for="x-weld"></output><input id="x-weld" type="range" min="0" max="95" step="1" value="0" /></div>
+            <div class="knob"><label for="x-wear">Throat wear at 7 MPa</label><output id="x-wear-o" for="x-wear"></output><input id="x-wear" type="range" min="0" max="0.6" step="0.01" value="0.1" /></div>
+          </div>
+        </div>
         <button type="button" id="b-fire" class="main">Fire</button>
         <button type="button" id="b-replay" disabled>Replay in slow motion</button>
+        <button type="button" id="b-skip" hidden>Watch the heat soak out</button>
+        <h2 class="gap">Range</h2>
+        <div class="field pick"><label for="w-hour">Time of day</label><select id="w-hour"><option value="0">Night</option><option value="1">Dusk</option><option value="2">Day</option></select></div>
+        <div class="knob"><label for="w-wind">Wind</label><output id="w-wind-o" for="w-wind"></output><input id="w-wind" type="range" min="0" max="8" step="0.5" value="1" /></div>
+        <div class="knob"><label for="w-smoke">Smoke</label><output id="w-smoke-o" for="w-smoke"></output><input id="w-smoke" type="range" min="0" max="2" step="0.05" value="1" /></div>
         <button type="button" id="b-sound">Sound</button>
         <button type="button" id="b-calm">Less shake and flash</button>
       </aside>
       <section id="stage">
         <canvas id="view" aria-label="3D view. Drag to turn, scroll to zoom, right-drag to move."></canvas>
-        <div class="tools studio"><button type="button" id="b-section">Section</button><button type="button" id="b-explode">Explode</button><button type="button" id="b-flow">Flow</button><i></i><button type="button" data-view="studio.iso">Angle</button><button type="button" data-view="studio.side">Side</button><button type="button" data-view="studio.nozzle">Nozzle</button></div>
-        <div class="tools range"><button type="button" data-view="range.wide">Wide</button><button type="button" data-view="range.close">Close</button><button type="button" data-view="range.down">Down range</button></div>
-        <div id="legend" hidden><b>Mach number, 1D solution drawn in 3D</b><div id="l-bar"></div><div class="ends"><span>0</span><span id="l-max"></span></div><small>Square-root scale</small></div>
+        <div class="tools studio"><button type="button" id="b-section">Section</button><button type="button" id="b-explode">Explode</button><i></i><button type="button" id="b-map">Burn map</button><button type="button" id="b-flow">Flow</button><button type="button" id="b-wear">Wear</button><i></i><button type="button" data-cam="ir">Infrared</button><button type="button" data-cam="lamp">UV lamp</button><button type="button" data-sensors>Sensors</button><i></i><button type="button" data-view="studio.iso">Angle</button><button type="button" data-view="studio.side">Side</button><button type="button" data-view="studio.nozzle">Nozzle</button></div>
+        <div class="tools range"><button type="button" data-view="range.wide">Wide</button><button type="button" data-view="range.close">Close</button><button type="button" data-view="range.down">Down range</button><button type="button" data-view="range.far">Far</button><i></i><button type="button" data-cam="ir">Infrared</button><button type="button" data-cam="uv">Ultraviolet</button><button type="button" data-sensors>Sensors</button></div>
+        <div id="tags" hidden></div>
+        <div id="legend" hidden></div>
         <p id="count" class="n range"></p>
         <div id="verdict" class="range" role="status" hidden></div>
         <p id="fail" hidden>The 3D view could not start. Check that hardware acceleration is on in the browser.</p>
       </section>
-      <aside id="props" class="studio" aria-label="Properties"></aside>
+      <aside class="right-pane studio" aria-label="Properties"><h2>Charge section</h2><canvas id="section" aria-label="Cross-section of the charge, coloured by the time at which the flame arrives. Drag the white points to change the port, or type the dimensions below."></canvas><p class="hint">Drag the white points. One band is 0.5 s of burning.</p><div id="props"></div></aside>
       <footer>
         <div class="read"><div><span id="r-p" class="n">0.0</span><small>Pressure, MPa</small></div><div><span id="r-f" class="n">0.0</span><small>Thrust, kN</small></div><div><span id="r-h" class="n">0</span><small>Hoop stress, MPa</small></div></div>
         <div class="plot">
-          <svg id="chart" role="img" aria-label="Chamber pressure in MPa against time, with the burst strength of the case"></svg>
-          <div class="play studio"><button type="button" id="b-play">Play</button><input type="range" id="burn" min="0" max="9" step="0.02" value="0" aria-label="Time in the burn" /><span id="burn-t" class="n">0.0 s</span></div>
+          <small id="chart-t"></small>
+          <svg id="chart" role="img" aria-label="Chamber pressure, or the sensor temperatures, against time"></svg>
+          <div class="play studio"><button type="button" id="b-play">Play</button><input type="range" id="burn" min="0" max="100" step="0.1" value="0" aria-label="Time in the burn, then the cooling after it" /><span id="burn-t" class="n">0.0 s</span></div>
         </div>
       </footer>
     </main>
@@ -71,7 +102,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .n { font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
   .sr { position: absolute; clip-path: inset(50%); }
   h1 { font-size: 16px; font-weight: 600; margin: 0; } h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
-  a { color: var(--blue); }
+  a { color: var(--blue); } .back { color: var(--ink); text-decoration: none; padding: 8px 0; } .back:hover { text-decoration: underline; }
   button, select { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--edge); border-radius: 5px; padding: 6px 11px; min-height: 34px; cursor: pointer; }
   select { background: var(--panel); }
   button:hover, select:hover { background: var(--raise); } button[aria-pressed='true'] { background: rgba(79, 179, 198, 0.2); border-color: var(--blue); }
@@ -79,23 +110,34 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .main { background: var(--red) !important; border-color: var(--red); color: #190502; font-weight: 600; min-height: 44px; } .main:hover { filter: brightness(1.1); }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 8px 14px; background: #0a0f15; border-bottom: 1px solid var(--edge); }
   header nav { display: flex; gap: 6px; } .right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); }
-  main { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / 200px minmax(0, 1fr) 250px; }
-  body[data-mode='range'] main { grid-template-columns: 230px minmax(0, 1fr) 0; }
-  aside { background: var(--panel); padding: 14px; overflow: auto; } .left { border-right: 1px solid var(--edge); } #props { border-left: 1px solid var(--edge); }
-  #tree { list-style: none; margin: 0; padding: 0; } #tree button { width: 100%; text-align: left; border-color: transparent; }
+  main { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / 268px minmax(0, 1fr) 262px; }
+  body[data-mode='range'] main { grid-template-columns: 252px minmax(0, 1fr) 0; }
+  aside { background: var(--panel); padding: 14px; overflow: auto; } .left { border-right: 1px solid var(--edge); } .right-pane { border-left: 1px solid var(--edge); }
+  #tree { list-style: none; margin: 0 0 12px; padding: 0; } #tree button { width: 100%; text-align: left; border-color: transparent; min-height: 30px; padding: 4px 8px; }
+  p { margin: 0 0 10px; } .row { display: flex; gap: 6px; margin: 8px 0 14px; } .row button { flex: 1; padding: 6px 4px; } .wide { width: 100%; } .gap { margin-top: 10px; }
+  .seg { display: flex; margin-bottom: 12px; } .seg button { flex: 1; } .seg button:first-child { border-radius: 5px 0 0 5px; } .seg button:last-child { border-radius: 0 5px 5px 0; margin-left: -1px; }
+  .checks { margin: 0 -6px 10px; } .checks summary, .todo { display: grid; grid-template-columns: 16px 1fr auto; gap: 6px; align-items: baseline; padding: 5px 6px; border-radius: 4px; } .checks summary { list-style: none; cursor: pointer; } .checks summary::-webkit-details-marker { display: none; } .checks summary:hover { background: var(--raise); } .checks .n { text-align: right; } .checks small { display: inline-block; min-width: 46px; margin-left: 8px; font-size: 12px; } .checks details p { margin: 4px 6px 6px 28px; font-size: 13px; color: var(--muted); } .checks details a { margin-left: 28px; font-size: 13px; }
+  .ok .ck, .sum.ok { color: #7fd6a2; } .bad .ck, .sum.bad { color: #ff8a73; } .todo { color: var(--muted); } .sum .n { color: var(--ink); }
+  #section { width: 230px; height: 230px; display: block; margin: 0 auto 6px; touch-action: none; cursor: grab; } .hint { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .field { display: grid; grid-template-columns: 1fr 74px 34px; gap: 2px 7px; align-items: center; margin-bottom: 9px; } .field span { color: var(--muted); font-size: 13px; } .field input[type='range'] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--blue); } .field.pick { grid-template-columns: auto minmax(0, 1fr); gap: 10px; } .field.pick select { width: 100%; }
+  input[type='text'] { font: 14px 'IBM Plex Mono', monospace; color: var(--ink); background: #060a0f; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 7px; width: 100%; min-height: 30px; text-align: right; } input[aria-invalid] { border-color: var(--red); }
+  .knob { display: grid; grid-template-columns: 1fr auto; margin-bottom: 7px; } .knob output { font-family: 'IBM Plex Mono', monospace; } .knob input { grid-column: 1 / -1; width: 100%; margin: 2px 0; accent-color: var(--blue); }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 10px; } th { text-align: right; font-weight: 400; color: var(--muted); font-size: 13px; } td { padding: 3px 0; } td.n { text-align: right; padding-left: 12px; white-space: nowrap; }
+  #tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .tag { position: absolute; left: 0; top: 0; font-size: 13px; white-space: nowrap; } .tag i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid #0b1118; background: var(--c); box-sizing: content-box; } .tag span { position: absolute; left: 14px; top: 12px; background: rgba(9, 14, 20, 0.86); border-left: 3px solid var(--c); padding: 3px 8px; border-radius: 0 4px 4px 0; } .tag.left span { left: auto; right: 14px; } .tag.t3 span { top: -36px; } .tag.t2 span { left: auto; right: 14px; } .tag b { font-weight: 400; }
+  .t1 { --c: #ffb454; } .t2 { --c: #6fc7f2; } .t3 { --c: #ff6f91; } .t4 { --c: #9be08a; } #chart .t { fill: none; stroke: var(--c); stroke-width: 2; } .fan { fill: none; stroke: var(--blue); opacity: 0.6; stroke-width: 1.3; } .fan.bad { stroke: var(--red); opacity: 1; } #chart-t { height: 18px; }
   .left.range { display: flex; flex-direction: column; gap: 9px; } fieldset { border: 0; padding: 0; margin: 0 0 6px; } fieldset label { display: flex; gap: 9px; padding: 7px 0; cursor: pointer; } fieldset input { accent-color: var(--red); margin-top: 4px; } small { display: block; color: var(--muted); font-size: 13px; }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; margin: 0 0 14px; } dt { color: var(--muted); } dd { margin: 0; text-align: right; overflow-wrap: anywhere; max-width: 125px; }
   #stage { position: relative; overflow: hidden; } #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; } #view:active { cursor: grabbing; }
   .tools { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; } .tools button { pointer-events: auto; background-color: rgba(9, 14, 20, 0.78); } .tools button[aria-pressed='true'] { background-color: #16414b; } .tools i { width: 10px; }
-  #legend { position: absolute; left: 12px; bottom: 12px; width: 250px; background: rgba(9, 14, 20, 0.85); border: 1px solid var(--edge); border-radius: 8px; padding: 10px 12px; font-size: 13px; } #legend b { font-weight: 600; } #l-bar { height: 10px; border-radius: 2px; margin: 7px 0 3px; } .ends { display: flex; justify-content: space-between; }
+  #legend { position: absolute; left: 12px; bottom: 12px; width: 270px; background: rgba(9, 14, 20, 0.85); border: 1px solid var(--edge); border-radius: 8px; padding: 10px 12px; font-size: 13px; } #legend b { font-weight: 600; } .bar { height: 10px; border-radius: 2px; margin: 7px 0 3px; } #legend button, #legend select { margin-top: 8px; width: 100%; } .ends { display: flex; justify-content: space-between; }
   #count { position: absolute; right: 18px; top: 10px; margin: 0; font-size: 30px; text-shadow: 0 1px 8px #000; }
-  #verdict { position: absolute; left: 14px; bottom: 14px; width: min(380px, calc(100% - 28px)); background: rgba(9, 14, 20, 0.92); border: 1px solid var(--edge); border-radius: 8px; padding: 14px 16px; } #verdict h2 { font-size: 18px; } #verdict p { margin: 0 0 8px; }
+  #verdict { position: absolute; left: 14px; bottom: 14px; width: min(400px, calc(100% - 28px)); background: rgba(9, 14, 20, 0.92); border: 1px solid var(--edge); border-radius: 8px; padding: 14px 16px; } #verdict h2 { font-size: 18px; } #verdict p { margin: 0 0 8px; }
   #fail { position: absolute; inset: 40% 10% auto; text-align: center; }
   footer { grid-column: 1 / -1; display: flex; gap: 20px; background: var(--panel); border-top: 1px solid var(--edge); padding: 10px 14px; }
   .read { display: flex; flex-direction: column; justify-content: space-between; width: 172px; flex: none; } .read div { display: flex; align-items: baseline; gap: 8px; } .read .n { font-size: 21px; width: 58px; text-align: right; flex: none; }
-  .plot { flex: 1; } #chart { display: block; width: 100%; height: 124px; } .play { display: flex; align-items: center; gap: 12px; } .play input { flex: 1; accent-color: var(--red); } .play button { width: 68px; }
+  .plot { flex: 1; } #chart { display: block; width: 100%; height: 112px; } .play { display: flex; align-items: center; gap: 12px; } .play input { flex: 1; accent-color: var(--red); } .play button { width: 68px; }
   #chart text { fill: var(--muted); font-size: 12px; } .grid { stroke: var(--edge); } .limit { stroke: var(--warn); stroke-dasharray: 5 4; } #chart .limit-t { fill: var(--warn); } .live, .ghost { fill: none; stroke-width: 2; stroke: var(--red); } .ghost { stroke: #5f7480; stroke-dasharray: 3 4; } .cursor { stroke: var(--ink); opacity: 0.4; } .dot { fill: var(--ink); }
   @media (max-width: 860px) {
-    body { overflow: auto; } main, body[data-mode='range'] main { display: flex; flex-direction: column; min-height: auto; flex: none; } #stage { height: 58vh; order: -1; flex: none; } .left, #props { border: 0; border-top: 1px solid var(--edge); } footer { flex-direction: column; order: 0; } .read { flex-direction: row; width: 100%; } .read div { display: block; } .read .n { text-align: left; } #tree { display: flex; flex-wrap: wrap; gap: 4px; } #tree button { border-color: var(--edge); } button, select { min-height: 44px; } #count { top: 64px; } .right { margin-left: 0; }
+    body { overflow: auto; } main, body[data-mode='range'] main { display: flex; flex-direction: column; min-height: auto; flex: none; } #stage { height: 58vh; order: -1; flex: none; } .left, .right-pane { border: 0; border-top: 1px solid var(--edge); } footer { flex-direction: column; order: 0; } .read { flex-direction: row; width: 100%; } .read div { display: block; } .read .n { text-align: left; } #tree { display: flex; flex-wrap: wrap; gap: 4px; } #tree button { border-color: var(--edge); } button, select { min-height: 44px; } #count { top: 64px; } .right { margin-left: 0; }
   }
 </style>

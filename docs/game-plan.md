@@ -215,38 +215,43 @@ Each step ends with something to play or look at, and a reason to stop if it is 
 
 ### What step 0 holds now
 
-The page is `/game/` (not linked from the site, and marked so that search engines skip it). Run `npm run dev` and open
-`http://localhost:4321/game/`.
+The page is `/game/`, reached from the flame icon beside the star map. Search engines are asked to skip it, and it is not
+in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/`.
 
 | File | Holds |
 |---|---|
-| `src/lib/game/motor.ts` | Motor design, firing, two failures, Mach number; tests in `tests/game-motor.test.ts` |
-| `src/game/geometry.ts` | The 3D motor, built from the design in mm |
-| `src/game/materials.ts` | Metals, rubber, concrete: every texture made in code |
+| `src/lib/game/motor.ts` | Motor design, firing, throat wear, defects, Mach number |
+| `src/lib/game/heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s after it |
+| `src/lib/game/contract.ts` | The sample contract, its checks with their working, the batch, the score, the sandbox ranges |
+| `src/game/panel.ts` | Contract or sandbox, dimensions, undo, the cross-section with handles |
+| `src/game/geometry.ts`, `materials.ts` | The 3D motor, built from the design, and every texture, made in code |
 | `src/game/studio.ts`, `range.ts` | The two scenes |
-| `src/game/plume.ts`, `particles.ts`, `sound.ts` | Exhaust, smoke, sparks, debris and sound |
-| `src/game/looktest.ts` | Camera, panels, chart, quality levels |
+| `src/game/views.ts` | Infrared, ultraviolet and UV-lamp views |
+| `src/game/smoke.ts`, `plume.ts`, `particles.ts`, `sound.ts` | Smoke, exhaust, sparks and debris, sound |
+| `src/game/looktest.ts` | Camera, controls, chart, sensors, quality levels |
 
-- **Computed:** burn-back shape, pressure, thrust, hoop stress, burst pressure and time, 1D Mach number, spacing of the
-  bright cells in the plume.
-- **Drawn only:** the look of the plume and smoke, the paths of the debris, and the bolts, O-ring and closures, which have
-  not been checked for strength.
-- **Found on the way:** the sample motor survives six deep cracks in its charge, because its case has a proper burst
-  factor. The burst therefore comes from a weld flaw that inspection missed.
-- No Blender models are needed yet. They would help most with the stand, the vehicles and the buildings.
+- **Contract:** six lines to meet at the lowest mass, a prediction before the firing, a batch of 12, a score. The best
+  design found by a search weighs 37.0 kg (tube, liner and charge) and marks 100 points for mass. The sample is 43.8 kg.
+- **Sandbox:** three port shapes, five case metals, burn rate and exponent, wide dimensions, temperature, cracks, weld
+  flaw, throat wear, time of day, wind, smoke, a random design and a link that holds the design.
+- **Studio layers:** burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
+  infrared, sensors, and a UV lamp with penetrant.
+- **Computed:** burn-back, pressure, thrust, hoop stress, burst, throat wear, Mach number, the temperatures of the case
+  tube and the nozzle, spacing of the bright cells in the plume.
+- **Drawn only:** the look of the plume and smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
+  the debris, the domes in infrared, and the bolts, O-ring and closures, which have not been checked for strength.
+- **Left out of the heat model:** conduction along the wall (it would blur the hot stripes), radiation from the gas, the
+  heat that charring absorbs, and the wall lost to erosion. The outside of the case is always in air at 20 °C.
+- **Fixed for now:** the diameter is 200 mm. The nozzle housing and the stand are drawn for that size.
 - Speed on a real graphics card is **not known**. The button "Copy speed report" gives the numbers.
 
 ## Suggested additions (not agreed yet)
 
-For the first complete contract:
-
-1. **Call your shot:** the player predicts peak pressure, burn time and impulse before firing, and scores for accuracy.
-2. **Show the working:** any number opens its formula, inputs, assumptions and source page.
-3. **Fire the whole batch:** all production motors as a spread of curves, so that thin margins show.
-4. **CAD controls:** shortcuts, sums in dimension boxes, undo, and versions side by side.
+First versions of "call your shot", "show the working", "fire the batch" and the CAD controls are in step 0, to try.
 
 Later: events in the middle of a contract (a late supplier, a part out of tolerance), a failure-investigation mode, drawing
-sign-off, a mass-against-cost chart of all valid designs, and a one-page design report.
+sign-off, a mass-against-cost chart of all valid designs, cost and lead time in the score, other diameters, and a one-page
+design report.
 
 ## Risks
 
