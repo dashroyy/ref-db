@@ -1,0 +1,126 @@
+// The technical words of the game, each explained in one or two short sentences. The key is the label as it stands on the
+// screen, so that a label brings its own explanation wherever it is shown (src/game/words.ts draws the "?").
+
+/** What each part is for. */
+export const PARTS: Record<string, string> = {
+  motor: 'The loaded motor. Its charge burns from the inside, the case holds the pressure, and the nozzle turns the pressure into thrust.',
+  case: 'The pressure vessel: a tube with a dome at each end. It has to hold the peak pressure of the hottest firing with a margin.',
+  insulation: 'Rubber between the charge and the case. It chars slowly and keeps the heat of the gas away from the wall.',
+  charge: 'The block of propellant. It burns on the surface of the port, the hole through its middle, and the surface moves back towards the case.',
+  propellant: 'What the charge is made of, as a set of performance numbers. All of them are invented for this game.',
+  throat: 'The narrowest place of the nozzle. Its area sets the pressure in the motor, and an insert protects it from wear.',
+  cone: 'The part after the throat, where the gas expands and speeds up. It adds a good part of the thrust.',
+  closure: 'The end that carries the nozzle and closes the case. The gas tries to push it off with the pressure on its whole area.',
+  bolts: 'What holds the aft closure on the case. If it fails, the closure and the nozzle leave the motor.',
+  seal: 'A rubber ring in a groove, squeezed between the closure and the case. It keeps the hot gas in.',
+  plug: 'It closes the front end. On the stand, the motor pushes through it on the load cell.',
+};
+
+const IMPULSE = 'Thrust multiplied by the time that it lasts: the whole push of the motor. Without drag and weight, 1 kN·s makes 100 kg faster by 10 m/s.';
+const BEHIND = 'The hottest that the case wall gets under the insulation. It often comes long after the burn, while the heat soaks through.';
+const MASS = 'The whole loaded motor as it is drawn: case, insulation, charge, nozzle and closures.';
+export const WORDS: Record<string, string> = {
+  // the summary
+  'Total mass': MASS, 'Mass, as drawn': MASS,
+  'Mass scored': 'Only the tube, its insulation and the charge count for the score. The domes, the closures and the nozzle are in the total mass, but not in this number.',
+  'Tube, liner, charge': 'The tube, its insulation (the liner) and the charge. The domes, the closures and the nozzle are in the total mass, but not in this number.',
+  'Cost of one, about': 'A rough cost of one motor, not of the batch: material by weight, and work. The metal and rubber prices are from this site; the propellant prices and the cost of the work are game values.',
+  Impulse: IMPULSE, 'Total impulse': IMPULSE, 'Impulse at −40 °C': 'The whole push of the motor when it is fired cold. A cold charge burns slower and at a lower pressure, so this is the smallest impulse that the customer can get.',
+  'Specific impulse': 'Impulse for each unit of propellant weight, in seconds. It says how good the propellant and the nozzle are, whatever the size of the motor.',
+  'Peak pressure': 'The highest pressure in the chamber during the burn. A warm motor goes higher than a cold one, and the case has to hold that.',
+  'Burn time': 'How long the motor burns. A warm charge burns faster, so a hot motor is done sooner and pushes harder.',
+  // the whole motor
+  'Largest diameter': 'Over the widest part. With a bolted closure that is the flange, which is wider than the case.',
+  'Overall length': 'From the front plug to the exit of the nozzle.',
+  'Propellant share': 'Propellant ÷ total mass, also called the mass fraction. The rest is dead weight. Large motors reach more than small ones.',
+  'Weakest part': 'The part that fails first when the pressure rises, and the pressure that it takes.',
+  'Case diameter': 'Outside diameter of the tube. A new diameter scales the wall, the insulation, the port and the bolts with it.',
+  // the case
+  Wall: 'Thickness of the tube. The burst pressure grows in step with it, and so does the weight.',
+  'Dome depth ÷ radius': '1 is a half sphere, and 0.5 is the usual 2:1 ellipse. A dome flatter than that is weaker than the tube.',
+  'Dome wall ÷ tube wall': 'At 1 the domes are as thick as the tube. Thicker domes are stronger where they meet the tube and the closure, and heavier.',
+  'Strength round the case': 'What the wound wall carries round the tube, with the resin and the winding directions counted. The fibre alone is far stronger.',
+  'Ultimate strength': 'The stress at which the metal breaks in a tensile test.',
+  'Joint efficiency': 'The strength of the weld seam as a share of the metal beside it. 1 is a case without a weld.',
+  'Hoop stress at peak': 'Stress round the case at the peak pressure, about pressure × radius ÷ wall. It is twice the stress along the tube.',
+  'Hoop stress, MPa': 'Stress round the case at this moment, about pressure × radius ÷ wall. It is twice the stress along the tube.',
+  'Tube bursts at': 'The pressure that would tear the tube open, from the Lamé equation and the ultimate strength.',
+  'Domes burst at': 'The pressure that would tear a dome at its crown. The domes are as strong as the tube unless they are flatter than half their radius.',
+  'Case tube': 'The straight tube only, without the domes and the closures.',
+  // the insulation
+  Thickness: 'Insulation on the tube, under the charge. Heat needs about four times as long to cross twice the thickness.',
+  'Thickness at the ends': 'Insulation on the domes and behind the charge. The gas reaches it from ignition, so it has to be thicker than on the tube.',
+  'Charred, 20 °C firing': 'How deep the rubber got hot enough to turn into char. What is left has to keep the case cool.',
+  'Peak behind it': BEHIND, 'Case behind insulation': BEHIND,
+  Case: 'The hottest that the case gets behind the insulation, against the limit for its material.',
+  'Case good to': 'The limit used here for this case. Above it the metal, or the resin of a wound case, loses too much strength.',
+  // the charge
+  Port: 'The hole through the charge. Its shape sets how the burning surface changes, and with it the thrust over time.',
+  'Star points': 'Each point adds burning surface at the start. The points then burn away while the bore grows, and the two can balance.',
+  'Tip diameter': 'Across the outer ends of the star. The propellant between them and the case is the web, the part that takes the longest to burn.',
+  'Valley diameter': 'Across the inner ends of the star, where the propellant comes closest to the axis.',
+  Bore: 'Diameter of the round hole through the charge.',
+  Slots: 'Number of slots cut from the core towards the case. Each one adds burning surface at the start.',
+  'Core diameter': 'The round hole in the middle, from which the slots start.',
+  'Slot tip diameter': 'Across the outer ends of the slots. The propellant between them and the case is the web.',
+  'Slot width': 'A wider slot gives the gas more room and holds less propellant.',
+  'Charge length': 'Length of the propellant, with the gaps between its segments. The case gets longer with it.',
+  Segments: 'Pieces that the charge is cast in. At the gaps between them the hot gas touches the insulation from the start.',
+  'Burning ends of each': 'How many ends of each segment may burn. They eat the segment shorter while the bore grows, which can keep the burning surface level.',
+  'Each segment': 'Length of one piece of the charge.',
+  Web: 'The thickness that burns: the shortest way of the flame from the port to the case, or to the middle of a segment if both of its ends burn.',
+  'Burning area, max ÷ min': 'How much the burning surface changes during the burn. Close to 1 the pressure stays level, and the case is used well all the time.',
+  'Port ÷ throat area': 'A port that is small for its throat makes the gas fast, and fast gas makes the charge burn faster near the nozzle. A usual first screen asks for 2 or more.',
+  // the propellant
+  'Burn rate at 7 MPa': 'How fast the burning surface moves back, at 7 MPa and 20 °C.',
+  'Pressure exponent': 'The n in rate = a · pⁿ: how closely the burn rate follows the pressure. With a high n every small fault makes the pressure jump.',
+  Density: 'With a denser propellant more mass fits in the same case.',
+  'Characteristic velocity c*': 'Pressure × throat area ÷ mass flow. It says how much pressure each kilogram of gas makes, and it belongs to the propellant, not to the nozzle.',
+  'Flame temperature': 'Temperature of the gas in the chamber, in kelvin (°C + 273). Here it sets the heating of the insulation and the nozzle. In a real propellant c* would change with it.',
+  'Ratio of specific heats': 'The γ of the gas. With the area ratio it sets how far the gas cools and speeds up in the nozzle.',
+  'Hot peak ÷ cold peak': 'Peak pressure of a motor fired at +60 °C ÷ the peak at −40 °C.',
+  // the nozzle
+  'Throat diameter': 'All the gas has to leave through this hole. A smaller one raises the pressure, and by more than its area shrinks.',
+  'After the burn': 'Throat diameter at the end. Hot gas and particles wear it, so the pressure falls a little during the burn.',
+  'Wear, graphite is 1': 'How fast this insert wears against bulk graphite in the same gas.',
+  Insert: 'The ring at the throat. It meets the hottest and fastest gas, and should keep its shape.',
+  'Exit diameter': 'Inner diameter at the end of the cone. With the throat it sets the area ratio.',
+  'Half-angle': 'Angle between the wall of the cone and the axis; 15° is usual. In a narrow cone less gas leaves sideways, but it is longer and heavier.',
+  'Area ratio': 'Exit area ÷ throat area. A larger one expands the gas further. Near the ground too much of it costs thrust.',
+  'Exit Mach number': 'Speed of the gas at the exit ÷ the speed of sound in that gas.',
+  'Throat to exit': 'Length of the cone along the axis.',
+  'Exit ÷ outside pressure': 'Pressure of the jet at the exit ÷ that of the air outside. 1 is a perfect match. Below about 0.4 the jet is likely to come off the wall of the cone.',
+  // the closures
+  'Held by': 'A bolted flange is wider than the case. A thread stays inside its diameter.',
+  Class: 'Strength class of the bolts. The first number × 100 is about the tensile strength in MPa: 8.8, 10.9 and 12.9 give 800, 1040 and 1220 MPa.',
+  'Seal diameter': 'The bore that the O-ring seals. The pressure pushes on the closure over this whole area.',
+  'Thread length': 'Length of the thread, as drawn. Half of it is counted to carry the load in shear.',
+  'Closure blows off at': 'The pressure that breaks the bolts, or shears the thread. Bending of the flange, prying and preload are left out.',
+  Section: 'Thickness of the ring.',
+  'Usual range': 'Typical temperatures for this rubber in a seal that does not move. A seal that is too cold gets stiff and can leak.',
+  // comparing
+  'Impulse ÷ mass': 'Impulse for each kilogram of the whole motor: a good single number to compare motors of different size.',
+  'Mean thrust': 'The average while the pressure is above a tenth of its peak.',
+  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak at +60 °C, with a little more because no two motors are the same.',
+  'Burst factor': 'Burst pressure ÷ maximum expected pressure.',
+  // the range
+  Conditioning: 'The motor is kept at one temperature until it is the same right through, and is then fired. A warm charge burns faster.',
+  'Cracks in the charge': 'Both faces of a crack burn too. More burning surface means a higher pressure.',
+  'Flaw in the case': 'Depth of a long flaw in the weld seam. The wall that is left under it carries the whole load.',
+  'Graphite wear, 7 MPa': 'How fast the radius of a graphite throat grows at 7 MPa. The other inserts follow from it.',
+  'Erosive burning': 'Fast gas along the port strips more heat into the charge, which then burns faster near the nozzle. 1 is the usual strength, and 0 leaves it out.',
+  'Humidity of the air': 'Part of the exhaust can take up water, and makes a thicker white trail in humid air.',
+};
+/** The explanation of a label, if there is one. A goal such as "Web ≥ 30 mm" is explained by its first words. */
+export const wordFor = (label: string): string | undefined => { const k = Object.hasOwn(WORDS, label) ? label : label.replace(/ (?=[≤≥\d]).*$/, ''); return Object.hasOwn(WORDS, k) ? WORDS[k] : undefined; };
+
+/** A true minus sign for every hyphen that stands before a number and not inside a word: "-40" and "25 to -5", but "Thin-wall" and "Ti-6Al-4V" stay. */
+export const minus = (s: string) => s.replace(/(^|[\s(=×÷→≈~£])-(?=[\d.])/g, '$1−');
+
+/** A formula in plain text, cut into pieces: C_F and r_o have a subscript, p^0.35 and x^(1/(1−n)) a power. */
+export interface Piece { t: string; as?: 'sub' | 'sup' }
+export function pieces(s: string): Piece[] {
+  const out: Piece[] = [], re = /(?<=[\p{L}*])_([A-Za-z0-9]+)|\^(?:\(((?:[^()]|\([^()]*\))*)\)|([−-]?\d+(?:\.\d+)?|[A-Za-z]))/gu; let at = 0;
+  for (const m of s.matchAll(re)) { if (m.index > at) out.push({ t: s.slice(at, m.index) }); out.push(m[1] ? { t: m[1], as: 'sub' } : { t: m[2] ?? m[3], as: 'sup' }); at = m.index + m[0].length; }
+  if (at < s.length) out.push({ t: s.slice(at) }); return out;
+}

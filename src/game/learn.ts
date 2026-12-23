@@ -1,6 +1,6 @@
 // The list of lessons, and which of them are done. The lesson itself is a card in the design panel (panel.ts).
 import { LESSONS } from '../lib/game/lessons.ts';
-import { h } from './panel.ts';
+import { h } from './dom.ts';
 import { makeWindow } from './report.ts';
 
 const KEY = 'refdb-motor-lessons';
