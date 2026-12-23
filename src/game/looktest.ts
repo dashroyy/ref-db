@@ -13,6 +13,7 @@ import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { SENSOR, VIEW_ID, applyView, iron, onScale, type View } from './views.ts';
 import { makePanel, h, type Item } from './panel.ts';
+import { addIcons, label } from './icons.ts';
 import { costOf, roughly } from '../lib/game/cost.ts';
 import { makeGuide } from './guide.ts';
 import { makeRange } from './range.ts';
@@ -137,10 +138,10 @@ function start() {
   const stats = $<HTMLDetailsElement>('stats'); if (innerWidth <= 860) stats.open = false; let last: number[] | null = null, base: number[] | null = null, sandboxWas: boolean | null = null;
   const summary = (settled: boolean) => {
     const sb = panel.sandbox, total = Object.values(studio.mass).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => `£${roughly(v).toLocaleString('en-GB')}`;
-    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(sb ? [] : [['Mass scored', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]]), ['Cost, about', costOf(D, studio.mass, ref.propMass).total, money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Burn time', ref.burnTime, (v) => `${v.toFixed(1)} s`]];
+    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(sb ? [] : [['Mass scored', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]]), ['Cost, about', costOf(D, studio.mass, ref.propMass).total, money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ...(sb ? [['Burn time', ref.burnTime, (v: number) => `${v.toFixed(1)} s`] as [string, number, (v: number) => string]] : [])];
     const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; }
     if (last && now.some((v, i) => Math.abs(v - last![i]) > 1e-9 * Math.abs(v))) base ??= last; const from = base;
-    stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = from ? v - from[i] : 0; return [h('dt', {}, a), h('dd', { className: 'ch' }, was === text || !/[1-9]/.test(f(Math.abs(up))) ? '' : `${up > 0 ? '+' : '−'}${f(Math.abs(up)).replace(/[^\d.,£]/g, '')}`), h('dd', {}, text)]; }));
+    stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = from ? v - from[i] : 0; return [h('div', {}, h('dt', {}, a), h('dd', {}, text), h('dd', { className: 'ch' }, was === text || !/[1-9]/.test(f(Math.abs(up))) ? '' : `${up > 0 ? '+' : '−'}${f(Math.abs(up)).replace(/[^\d.,£]/g, '')}`))]; }));
     if (settled) { last = now; base = null; }
   };
   const ITEMS: Item[] = ['motor', 'case', 'insulation', 'charge', 'propellant', 'throat', 'cone', 'closure', 'bolts', 'seal', 'plug']; let item: Item = 'motor', sizes = false;
@@ -247,9 +248,13 @@ function start() {
     probes.forEach((p, i) => { at3.set(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)); F.toWorld(at3).project(cam); const e = tagEls[i], off = at3.z > 1 || Math.abs(at3.x) > 1.05 || (mode === 'range' && range.burst); e.style.display = off ? 'none' : ''; if (off) return; const x = (at3.x / 2 + 0.5) * W, y = (0.5 - at3.y / 2) * H; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.classList.toggle('left', x > W - (p.key === 't3' ? 270 : 215)); const s = `${p.name} `, v = `${p.read(c, n).toFixed(0)} °C`; const q = e.lastChild as HTMLElement; if (q.textContent !== s + v) q.replaceChildren(s, h('b', { className: 'n' }, v)); });
   };
 
-  const slider = $<HTMLInputElement>('burn'), setBurn = (v: number) => { webT = v; const e = ref.burnTime, on = v > 0 && v < e, g = frameAt(ref, Math.min(v, e - 1e-6)); studio.setWeb(v > 0 ? g.y + (v >= e ? 1 : 0) : 0, on ? 1 : 0); studio.setNow(v); studio.field.set(bench, v); studio.wear(v > 0 ? (g.throat - D.throatD) / 2 : 0); panel.at(Math.min(v, e)); readout(on ? g.p : 0, on ? g.F : 0, on ? g.hoop : 0); chart.tick(v); wearText(); num('burn-t', v <= e ? `${v.toFixed(1)} s` : `+${(v - e).toFixed(0)} s`); if (document.activeElement !== slider || playing) slider.value = String(uOf(v, e) * 100); };
-  slider.oninput = () => { playing = false; $('b-play').textContent = 'Play'; setBurn(tOf(+slider.value / 100, ref.burnTime)); };
-  $('b-play').onclick = () => { playing = !playing; if (playing && webT >= ref.burnTime + COOL - 1) webT = 0; $('b-play').textContent = playing ? 'Pause' : 'Play'; };
+  /** The coloured part of a slider follows its value. */
+  const fill = (e: HTMLInputElement) => { const a = +e.min || 0, b = e.max === '' ? 100 : +e.max; e.style.setProperty('--at', `${(100 * (+e.value - a)) / (b - a || 1)}%`); };
+  addEventListener('input', (e) => { const q = e.target as HTMLInputElement; if (q.type === 'range') fill(q); });
+  new MutationObserver(() => { for (const e of document.querySelectorAll<HTMLInputElement>('#props input[type=range]')) fill(e); }).observe($('props'), { childList: true });
+  const slider = $<HTMLInputElement>('burn'), setBurn = (v: number) => { webT = v; const e = ref.burnTime, on = v < e, live = on && v > 0, g = frameAt(ref, Math.min(v, e - 1e-6)); studio.setWeb(v > 0 ? g.y + (v >= e ? 1 : 0) : 0, live ? 1 : 0); studio.setNow(v); studio.field.set(bench, v); studio.wear(v > 0 ? (g.throat - D.throatD) / 2 : 0); panel.at(Math.min(v, e)); readout(on ? g.p : 0, on ? g.F : 0, on ? g.hoop : 0); num('r-when', v <= 0 ? 'at ignition' : on ? 'in the burn' : 'burned out'); chart.tick(v); wearText(); num('burn-t', v <= e ? `${v.toFixed(1)} s` : `+${(v - e).toFixed(0)} s`); if (document.activeElement !== slider || playing) slider.value = String(uOf(v, e) * 100); fill(slider); };
+  slider.oninput = () => { playing = false; label($('b-play'), 'Play', 'play'); setBurn(tOf(+slider.value / 100, ref.burnTime)); };
+  $('b-play').onclick = () => { playing = !playing; if (playing && webT >= ref.burnTime + COOL - 1) webT = 0; label($('b-play'), playing ? 'Pause' : 'Play', playing ? 'pause' : 'play'); };
   // ---- the failure screen: a big title over a grey picture, then the card with the reason ----
   let lostIn = 0, lostFor = 0, lostText: string[] = [], after: (() => void) | null = null;
   /** A dry last line. Each list is used in turn, so that it does not repeat at once. */
@@ -323,7 +328,7 @@ function start() {
   const frame = (dt: number, draw = true) => {
     clock += dt; ctl.update(); stepLost(dt);
     if (mode === 'studio') {
-      if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; $('b-play').textContent = 'Play'; } setBurn(v); }
+      if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; label($('b-play'), 'Play', 'play'); } setBurn(v); }
       studio.step(dt); expo += (1.05 - expo) * 0.2;
     } else {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
@@ -371,7 +376,7 @@ function start() {
   const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio') go('studio'); }); $('b-guide').onclick = () => guide.open();
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
-  go('studio'); studio.settle(); select(null); setBurn(0); document.body.dataset.ready = 'yes';
+  addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); document.body.dataset.ready = 'yes';
   const manual = location.hash === '#still'; if (!manual) { renderer.setAnimationLoop(tick); guide.first(); }
   // For screenshots: `#still` stops the clock, and this advances it
   Object.assign(window, { lookTest: { frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, set quality(v: Q) { q = v; build(); }, get t() { return t; }, cam } });

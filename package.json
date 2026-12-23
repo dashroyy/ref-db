@@ -18,6 +18,7 @@
     "@astrojs/starlight": "^0.42.6",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/saira-semi-condensed": "^5.3.1",
     "@fontsource/saira-stencil-one": "^5.3.1",
     "astro": "^7.4.2",
     "katex": "0.16.47",

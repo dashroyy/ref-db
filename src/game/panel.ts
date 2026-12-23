@@ -6,6 +6,7 @@ import { BOLT_CLASS } from '../lib/game/stock.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { PartKey } from './geometry.ts';
 import { turbo } from './studio.ts';
+import { label } from './icons.ts';
 
 /** What can be picked in the list: the drawn parts, and two that are not one part. */
 export type Item = PartKey | 'motor' | 'propellant';
@@ -36,16 +37,16 @@ export function makePanel(hooks: PanelHooks) {
   byId('m-contract').onclick = () => setMode(false); byId('m-sandbox').onclick = () => setMode(true);
 
   /** The sandbox design goes to the contract as far as the customer allows. Undo brings the old contract design back. */
-  const send = () => { const old = designs.contract, { design: d, kept } = toContract(design); designs.contract = d; sent = { d, kept }; setMode(false); if (old !== d) past.push(old); buttons(); byId('card').scrollIntoView({ block: 'nearest' }); };
+  const send = () => { const old = designs.contract, { design: d, kept } = toContract(design); designs.contract = d; sent = { d, kept }; setMode(false); if (old !== d) past.push(old); buttons(); byId('card').parentElement!.scrollTop = 0; };
 
   // ---- the contract, or the sandbox ----
   const card = () => {
     byId('m-contract').setAttribute('aria-pressed', String(!sandbox)); byId('m-sandbox').setAttribute('aria-pressed', String(sandbox));
-    const box = byId('card'); box.replaceChildren();
+    const box = byId('card'), state = byId('state'), act = byId('b-check') as HTMLButtonElement; box.replaceChildren(); act.disabled = false;
     if (sandbox) {
       const random = () => set(randomDesign(Math.random));
-      const link = h('button', { type: 'button', textContent: 'Copy link', onclick: async () => { const s = `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/#d=${btoa(JSON.stringify(design)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`; try { await navigator.clipboard.writeText(s); link.textContent = 'Copied'; } catch { prompt('Copy this link', s); } setTimeout(() => (link.textContent = 'Copy link'), 2500); } });
-      box.append(h('p', {}, 'Everything can be changed: pick a part below. When you like the motor, send it to the contract to be checked and scored.'), h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Random', onclick: random }), h('button', { type: 'button', textContent: 'Reset', onclick: () => set({ ...SANDBOX }) }), link), h('button', { type: 'button', id: 'b-send', className: 'wide', textContent: 'Send to the contract', onclick: send }));
+      const link = h('button', { type: 'button', textContent: 'Copy link', title: 'A link to this design', onclick: async () => { const s = `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/#d=${btoa(JSON.stringify(design)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`; try { await navigator.clipboard.writeText(s); link.textContent = 'Copied'; } catch { prompt('Copy this link', s); } setTimeout(() => (link.textContent = 'Copy link'), 2500); } });
+      box.append(h('p', {}, 'Everything can be changed. Pick a part below, or start from a random motor.'), h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Random', onclick: random }), h('button', { type: 'button', textContent: 'Reset', onclick: () => set({ ...SANDBOX }) }), link)); state.textContent = 'When you like it, send it to be checked and scored.'; label(act, 'Send to the contract', 'send'); act.onclick = send;
       return;
     }
     const now = checked?.d === design ? checked.r : null;
@@ -54,8 +55,9 @@ export function makePanel(hooks: PanelHooks) {
     const LIMITS = review0.checks, list = h('div', { className: 'checks' });
     LIMITS.forEach((c0) => { const c = now?.checks.find((q) => q.key === c0.key); const head = [h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', 'aria-label': c ? (c.pass ? 'met' : 'not met') : 'not checked' }), h('span', {}, c0.label), h('span', { className: 'n' }, c ? c.value : '–', h('small', {}, c0.limit))];
       list.append(c ? h('details', { className: c.pass ? 'ok' : 'bad' }, h('summary', {}, ...head), ...c.working.map((w) => h('p', {}, w)), h('a', { href: `${hooks.site}${c.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page')) : h('div', { className: 'todo' }, ...head)); });
-    box.append(list, now ? h('p', { className: now.pass ? 'sum ok' : 'sum bad' }, `${now.pass ? 'Meets the contract' : 'Does not meet the contract'}. Tube, liner and charge: `, h('b', { className: 'n' }, `${now.mass.total.toFixed(1)} kg`)) : h('p', { className: 'sum' }, checked ? 'The design has changed since the last check.' : 'Not checked yet.'),
-      h('button', { type: 'button', className: 'wide', textContent: 'Check the design', disabled: !!now, onclick: () => { checked = { d: design, r: review(design) }; card(); } }));
+    box.append(list); label(act, 'Check the design', 'check'); act.disabled = !!now; act.onclick = () => { checked = { d: design, r: review(design) }; card(); };
+    if (!now) state.textContent = checked ? 'The design has changed since the last check.' : 'Not checked yet.';
+    else { const miss = now.checks.filter((c) => !c.pass).length; state.replaceChildren(h('span', { className: now.pass ? 'ok' : 'bad' }, now.pass ? 'Meets the contract' : `${miss} of ${now.checks.length} not met`), '. Scored mass ', h('b', { className: 'n' }, `${now.mass.total.toFixed(1)} kg`)); }
   };
   const review0 = review(LOOK_MOTOR); // for the labels and the limits
 
