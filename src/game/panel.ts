@@ -9,6 +9,7 @@ import { BOLT_CLASS, PAINTS } from '../lib/game/stock.ts';
 import { LESSONS, type Lesson, type Seen } from '../lib/game/lessons.ts';
 import { linkOf, readLink, sameDesign } from '../lib/game/link.ts';
 import { PARTS } from '../lib/game/words.ts';
+import { QTY, readQty } from '../lib/game/making.ts';
 import { lessonDone } from './learn.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { PartKey } from './geometry.ts';
@@ -27,22 +28,22 @@ const byId = (id: string) => document.getElementById(id)!;
 const KEY = 'refdb-motor-lab';
 
 /** `change` ends with a call of `show`. `bench` leaves the range, for a design that comes from outside. */
-export interface PanelHooks { change(d: MotorDesign, dragging: boolean): void; mode(sandbox: boolean): void; bench(): void; site: string; timeOf(y: number): number; end(): number; select(p: Item): void; seen(): Seen; lessons(): void; board(): void }
+export interface PanelHooks { change(d: MotorDesign, dragging: boolean): void; mode(sandbox: boolean): void; bench(): void; site: string; timeOf(y: number): number; end(): number; select(p: Item): void; seen(): Seen; lessons(): void; board(): void; tab(make: boolean): void }
 
 export function makePanel(hooks: PanelHooks) {
-  const saved = (() => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'), lesson = LESSONS.find((l) => l.key === s.lesson) ?? null, old = lesson && s.kept; return { contract: readDesign(s.contract), sandbox: readDesign(old || s.sandbox), trial: readDesign(old ? s.sandbox : s.trial), mode: s.mode, lesson, desk: readDesk(s) }; } catch { return { contract: null, sandbox: null, trial: null, mode: '', lesson: null, desk: readDesk(null) }; } })(); // `kept` was the player's own design in an older version
+  const saved = (() => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'), lesson = LESSONS.find((l) => l.key === s.lesson) ?? null, old = lesson && s.kept; return { contract: readDesign(s.contract), sandbox: readDesign(old || s.sandbox), trial: readDesign(old ? s.sandbox : s.trial), mode: s.mode, lesson, desk: readDesk(s), qty: readQty(s.qty) }; } catch { return { contract: null, sandbox: null, trial: null, mode: '', lesson: null, desk: readDesk(null), qty: QTY.start }; } })(); // `kept` was the player's own design in an older version
   /** Three motors, each with an undo of its own. A lesson has a motor to itself, so it never touches the one in the player's sandbox. */
   interface Slot { d: MotorDesign; past: MotorDesign[]; future: MotorDesign[] }
   // the order that is worked on, and what the player has for the others. An order is made again from its code, so it is the same for everyone
   const orderOf = (code: string): Order => { const c = readCode(code); return c ? makeOrder(c.level, c.seed) : CONTRACT; }; let desk = saved.desk, order = orderOf(desk.code), fresh = !saved.contract; // fresh: the player sees this order for the first time
   const slot = (d: MotorDesign): Slot => ({ d, past: [], future: [] }), on = { contract: slot(toContract(saved.contract ?? startFor(order), order).design), sandbox: slot(saved.sandbox ?? SANDBOX), lesson: slot(saved.trial ?? saved.lesson?.start ?? SANDBOX) };
-  let sandbox = saved.mode === 'sandbox', lesson: Lesson | null = saved.lesson, hint = 0; // how much help the lesson shows
+  let sandbox = saved.mode === 'sandbox', lesson: Lesson | null = saved.lesson, hint = 0, qty = saved.qty; // how much help the lesson shows
   const here = () => on[!sandbox ? 'contract' : lesson ? 'lesson' : 'sandbox'];
   let design = here().d, base: MotorDesign | null = null, checked: { d: MotorDesign; r: Review } | null = null, part: Item = 'motor', steady = true, bb: BurnBack | null = null, time = 0, facts: [string, string][] = [], page = '', title = '', grip: string | null = null;
   /** A message on the card, for as long as this design is on the bench. */
   let note: { d: MotorDesign; head: string; list?: string[]; text: string } | null = null;
   const open = new Set<string>(), folds = new Set<string>(); // the lines of the contract that the player has opened, and what else is open (`-` before it: closed) on its card
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ contract: on.contract.d, ...desk, sandbox: on.sandbox.d, mode: sandbox ? 'sandbox' : 'contract', ...(lesson ? { lesson: lesson.key, trial: on.lesson.d } : {}) })); } catch { /* private window */ } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ contract: on.contract.d, ...desk, sandbox: on.sandbox.d, qty, mode: sandbox ? 'sandbox' : 'contract', ...(lesson ? { lesson: lesson.key, trial: on.lesson.d } : {}) })); } catch { /* private window */ } };
 
   // ---- changes ----
   // A number typed in a box counts when the box loses the focus, and that is in the middle of the next click. The design
@@ -84,7 +85,7 @@ export function makePanel(hooks: PanelHooks) {
   const BACK = 'Undo brings back the design that you had here.', toSandbox = (d: MotorDesign, head = '') => { lay(true, d, head, BACK); turn(true); };
   byId('m-contract').onclick = () => { if (sandbox) { turn(false); toCard(); } }; byId('m-sandbox').onclick = () => { if (!sandbox) { turn(true); toCard(); } };
   const send = () => { const { design: d, kept } = toContract(design, order); lay(false, d, 'Your sandbox design is here.', 'Undo brings back the contract design you had.', kept); turn(false); toCard(); };
-  const learn = (key: string) => { const l = LESSONS.find((q) => q.key === key); if (!l) return; on.lesson = slot(l.start); hint = 0; turn(true, l); hooks.select(l.part as Item); toCard('card'); byId('lesson-t').focus({ preventScroll: true }); };
+  const learn = (key: string) => { const l = LESSONS.find((q) => q.key === key); if (!l) return; on.lesson = slot(l.start); hint = 0; hooks.tab(!!l.make); turn(true, l); hooks.select(l.part as Item); toCard('card'); byId('lesson-t').focus({ preventScroll: true }); };
   const leave = () => { turn(true, null); byId('m-sandbox').focus({ preventScroll: true }); };
   /** Another order comes on the bench. The design for the one before it is put away, and one that was left for this order comes back. */
   const bring = (o: Order, head = '', text = '') => {
@@ -127,7 +128,7 @@ export function makePanel(hooks: PanelHooks) {
   };
   const contractCard = (): [Node[], (Node | string)[]] => {
     const now = checked?.d === design ? checked.r : null, lines = linesOf(order, design), of = (l: Line) => now?.checks.find((q) => q.key === l.key), miss = lines.filter((l) => now && !of(l)?.pass), met = lines.filter((l) => of(l)?.pass), bid = now ? bidNow() : null, points = bid && now!.pass ? Math.round((1 - CALL_SHARE) * weighed(compare(order, bid))) : null;
-    press('Check the design', 'check', now ? null : () => { checked = { d: design, r: review(design, bb ?? undefined, order) }; if (fresh) { fresh = false; save(); } card(); if (innerWidth <= 860) toCard('card'); });
+    press('Check the design', 'check', now ? null : () => { checked = { d: design, r: review(design, bb ?? undefined, order) }; if (fresh) { fresh = false; save(); } card(); if (innerWidth <= 860 && !document.body.dataset.make) toCard('card'); });
     const link = (key: string, text: string, d = false) => h('button', { type: 'button', className: 'textual', 'data-k': `t-${key}`, textContent: text, 'aria-expanded': String(flag(key, d)), onclick: () => turnFlag(key, d) }), about = flag('about', fresh), rules = flag('rules'), shown = !low() && !miss.length, all = flag('met', shown), few = fresh && low(), due = !few || flag('due'); // few: the text of the order takes the room of its lines, until the first check
     return [[...noteBox(), h('div', { className: 'order' }, badge(order.customer), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, `${CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name}. ${order.qty} motors, ${order.od} mm`))),
       h('div', { className: 'order-links' }, link('about', 'The order', fresh), link('rules', 'How it is scored'), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
@@ -235,5 +236,9 @@ export function makePanel(hooks: PanelHooks) {
     start() { hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); },
     show(p: Item, t: string, rows: [string, string][], pg: string) { part = p; title = t; facts = rows; page = pg; props(); },
     burned(b: BurnBack) { bb = b; place(); draw(); }, at(t: number) { if (Math.abs(t - time) < 0.02 && t !== 0) return; time = t; draw(); }, set,
+    /** Another way to make it. What was checked stays checked, as long as no number of the check changes. */
+    remake(d: MotorDesign) { if (checked?.d === design && d.jointEff === design.jointEff && d.wall === design.wall) checked = { ...checked, d }; set(d); },
+    /** The batch of the sandbox. It is kept with the sandbox, but it is no part of a design. */
+    get qty() { return qty; }, setQty(n: number) { qty = n; save(); },
   };
 }

@@ -32,7 +32,7 @@ function adopt(a: Node, b: Node) {
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !mine(name)) a.setAttribute(name, value);
   for (const k of ON) (a as Loose)[k] = (b as Loose)[k] ?? null;
   morph(a, [...b.childNodes]);
-  if (a instanceof HTMLInputElement) { const n = b as HTMLInputElement; if (a.type === 'checkbox') a.checked = n.checked; else if (fresh && !held.has(a) && a.value !== n.value) a.value = n.value; }
+  if (a instanceof HTMLInputElement) { const n = b as HTMLInputElement; if (a.type === 'checkbox' || a.type === 'radio') a.checked = n.checked; else if (fresh && !held.has(a) && a.value !== n.value) a.value = n.value; }
   if (a instanceof HTMLSelectElement && a.value !== (b as HTMLSelectElement).value) a.value = (b as HTMLSelectElement).value;
 }
 /** A button that has nothing to do now. It keeps the focus, which `disabled` would throw away. */

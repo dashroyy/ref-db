@@ -121,7 +121,10 @@ const PLAIN = /* glsl */ `if (!cutF) totalEmissiveRadiance *= 0.45 + 1.1 * (1.0 
 const SEAM = /* glsl */ `{ float k = uSeam.z * 10.0, s = (atan(vObj.z, vObj.y) - 0.98) * rO / k, a = abs(s), on = step(0.1, uSeam.w) * step(uSeam.z - 0.0004 * k, rO) * smoothstep(uSeam.x, uSeam.x + 0.01 * k, vObj.x) * smoothstep(uSeam.y, uSeam.y - 0.01 * k, vObj.x);
     if (on > 0.0 && a < 0.03 && !cutF) { float bead = smoothstep(0.0036, 0.0026, a) * on, rip = sin(vObj.x / k * 2100.0 + a * a * 5.0e5), far = smoothstep(4.0, 1.0, fwidth(vObj.x / k * 2100.0));
       diffuseColor.rgb *= mix(vec3(1.0), mix(mix(vec3(0.94, 0.80, 0.58), vec3(0.62, 0.66, 0.86), smoothstep(0.004, 0.009, a)), vec3(1.0), smoothstep(0.009, 0.015, a)), 0.75 * on * step(0.6, uSeam.w) * (1.0 - bead));
-      normal = normalize(normal + normalize(vRound) * bead * (s / 0.0032) * 0.55 + normalize(vAlong) * bead * rip * 0.22 * far); roughnessFactor = mix(roughnessFactor, 0.42, bead); } }`;
+      normal = normalize(normal + normalize(vRound) * bead * (s / 0.0032) * 0.55 + normalize(vAlong) * bead * rip * 0.22 * far); roughnessFactor = mix(roughnessFactor, 0.42, bead); }
+    if (uSeam.w < 0.0 && !cutF) { // no seam: the marks of the route. Rollers leave a screw line of shallow bands, and a turning tool fine rings
+      float tube = step(uSeam.z - 0.0004 * k, rO) * smoothstep(uSeam.x, uSeam.x + 0.01 * k, vObj.x) * smoothstep(uSeam.y, uSeam.y - 0.01 * k, vObj.x), roll = step(uSeam.w, -1.5) < 0.5 ? 1.0 : 0.0, q = vObj.x / k * mix(520.0, 125.0, roll) + roll * atan(vObj.z, vObj.y) / 6.2832, w = fwidth(vObj.x / k * mix(520.0, 125.0, roll)), near = tube * smoothstep(0.55, 0.15, w), u = fract(q);
+      normal = normalize(normal + normalize(vAlong) * near * mix(0.10, 0.16, roll) * (roll > 0.5 ? sin(6.2832 * u) + 0.35 * sin(12.566 * u) : sin(6.2832 * u))); diffuseColor.rgb *= 1.0 - near * mix(0.05, 0.13, roll) * smoothstep(0.80, 0.97, u); roughnessFactor *= 1.0 - 0.15 * near * roll; } }`;
 
 type Face = { uCut: { value: THREE.Color }; uHatch: { value: THREE.Vector4 }; uLit: { value: number }; uSeam?: { value: THREE.Vector4 } };
 const FACES = new WeakMap<THREE.Material, Face>();
@@ -179,7 +182,7 @@ export function dress(M: Materials, d: MotorDesign) {
   const p = CHARGE[d.propellant ?? 'a'] ?? CHARGE.a; M.charge.color.set(p); M.burning.color.set(p).multiplyScalar(0.8);
   // section colours: near the colour of the material, but never so dark that two neighbours run together
   const face = (m: THREE.Material, color: number) => { const u = FACES.get(m); if (u) u.uCut.value.set(color); return u; }, k = d.caseOd / 200, L = d.grainLength / 2, seam = face(M.case, isWound ? { aramid: 0xa88a3f, glass: 0x8b9a80 }[d.caseMat!] ?? 0x5d6a72 : SHELL[d.caseMat ?? 'd6ac'] ?? 0x7f98ab)?.uSeam;
-  if (seam) seam.value.set((-L - 10 * k) / 1000, (L + 2 * k) / 1000, d.caseOd / 2000, isWound || d.paint && d.paint !== 'bare' || (d.make ? d.make.route !== 'weld' : d.jointEff >= 1) ? 0 : c.heat.rho < 3500 ? 0.4 : 1);
+  if (seam) seam.value.set((-L - 10 * k) / 1000, (L + 2 * k) / 1000, d.caseOd / 2000, isWound || d.paint && d.paint !== 'bare' ? 0 : d.make?.route === 'flow' ? -1 : d.make?.route === 'bar' ? -2 : !d.make && d.jointEff >= 1 ? 0 : c.heat.rho < 3500 ? 0.4 : 1); // -1 and -2: no seam, but the marks of the rollers or of the tool
   if (isWound) FACES.get(M.case)?.uHatch.value.set(0, 0.0016, 0, 0.7); else FACES.get(M.case)?.uHatch.value.set(1, 0.0032, 0, 0.72);
   face(M.closure, { ti: 0xa39482, steel: 0x8c9aa3 }[d.closureMat ?? 'al'] ?? 0xa9b8ae); face(M.rubber, RUBBER[d.insul ?? 'epdm'] ?? 0x2f3b45); face(M.wrap, (d.coneMat ?? 'cphen') === 'cphen' ? 0x9a6236 : n.color); face(M.seal, sealOf(d).color);
   face(M.backing, 0x59626e); face(M.graphite, { cc: 0x5a5560, tungsten: 0x8f97a6, cphen: 0x6b5140 }[d.insert ?? 'graphite'] ?? 0x59626e); face(M.cone, { sphen: 0xb89a6a, gphen: 0x978a55, cc: 0x5a5560 }[d.coneMat ?? 'cphen'] ?? 0x6b5140);
