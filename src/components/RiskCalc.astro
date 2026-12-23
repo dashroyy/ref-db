@@ -114,6 +114,8 @@ const ROWS = [
   import { classify, fluidEnergy, fmea, sealPair, coverageForPair, PV_ENERGY, CLASSES } from '../lib/risk';
   import { MEDIA } from '../lib/proof';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
+  // text that the reader types, or that comes from a link, never goes into the page as HTML
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
   const NS = 'http://www.w3.org/2000/svg';
   const SUP: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
@@ -233,11 +235,11 @@ const ROWS = [
       const r = fmea(input, thr ?? undefined);
       if (!r.rows.length) { notes.push(['bad', 'Enter at least one failure mode with S, O and D from 1 to 10.']); return null; }
       rows.push({ dt: 'Modes that need a named control', dd: `${r.actions} of ${r.rows.length} <small>severity 9 or 10${thr !== null ? `, or RPN ${f(thr)} and above` : ''}</small>`, primary: true, cls: r.actions ? 'warn' : 'ok' });
-      rows.push({ dt: 'Act on first', dd: `${r.act[0].mode} <small>S ${r.act[0].s} · RPN ${r.act[0].rpn}</small>` });
-      rows.push({ dt: 'Highest RPN', dd: `${r.byRpn[0].mode} <small>RPN ${r.byRpn[0].rpn} · S ${r.byRpn[0].s}</small>` });
+      rows.push({ dt: 'Act on first', dd: `${esc(r.act[0].mode)} <small>S ${r.act[0].s} · RPN ${r.act[0].rpn}</small>` });
+      rows.push({ dt: 'Highest RPN', dd: `${esc(r.byRpn[0].mode)} <small>RPN ${r.byRpn[0].rpn} · S ${r.byRpn[0].s}</small>` });
       if (thr === null) notes.push(['warn', awaitingMessage(['RPN for action'], 'which modes your FMEA procedure flags by RPN')]);
       const lowSevHigh = r.byRpn.findIndex((x) => !x.sev), sevAfter = r.byRpn.slice(lowSevHigh + 1).some((x) => x.sev);
-      if (lowSevHigh >= 0 && sevAfter) notes.push(['bad', `By RPN alone, "${r.byRpn[lowSevHigh].mode}" (S ${r.byRpn[lowSevHigh].s}) ranks above modes with a higher severity. RPN multiplies scores that are not on one scale; act on severity first (AIAG-VDA action priority does the same).`]);
+      if (lowSevHigh >= 0 && sevAfter) notes.push(['bad', `By RPN alone, "${esc(r.byRpn[lowSevHigh].mode)}" (S ${r.byRpn[lowSevHigh].s}) ranks above modes with a higher severity. RPN multiplies scores that are not on one scale; act on severity first (AIAG-VDA action priority does the same).`]);
       notes.push(['', 'For every severity 9 or 10 line, name the design feature or the test that controls it, and the person who owns it.']);
       return () => {
         // the names of the modes stand at the right of the plot, or below it on a narrow card

@@ -133,3 +133,14 @@ test('rings softer than 70 Shore A are outside the extrusion table: design fits 
   assert.equal(at(60), 1, 'a 60 Shore ring is below the table: one back-up ring');
   assert.equal(designGland({ arrangement: 'piston', duty: 'static', mating: 150, pressure: 3, hardness: 60, clearance: 0.05, squeeze: 0.2, fill: 0.75, ids, backups: 0 }).backups, 0, 'a user choice stays');
 });
+
+test('the design selects a section that has a ring of the correct size, in each standard', async () => {
+  const { designFrom, fitError } = await import('../src/lib/oring.ts'), { ringsFor, ISO_A_SECTIONS, JIS_SECTIONS } = await import('../src/lib/oringdb.ts');
+  for (const [std, secs] of [['ISO 3601-1 A', ISO_A_SECTIONS], ['JIS B 2401', JIS_SECTIONS]] as const) for (const bore of [40, 80, 100, 150, 250, 290, 370]) {
+    const want = bore < 50 ? 2.62 : bore < 120 ? 3.53 : bore < 300 ? 5.33 : 6.99;
+    const list = [...secs].sort((a, b) => Math.abs(a - want) - Math.abs(b - want)).map((cs) => ({ cs, ids: ringsFor(cs, std).filter((r) => !r.dash.startsWith('V')).map((r) => r.id) }));
+    const { d, error } = designFrom({ arrangement: 'piston', duty: 'static', mating: bore, pressure: 10, hardness: 70, clearance: 0.1, squeeze: 0.2, fill: 0.75 }, list);
+    assert.equal(error, 0, `${std} ${bore}: ${d.id} x ${d.cs}`); assert.ok(d.stretch > 0.009 && d.stretch < 0.051);
+  }
+  assert.ok(fitError('piston', { id: 49.7, cs: 3.5, groove: 95.97 }, 100) > 0.8, 'the old choice for a 100 mm bore in JIS');
+});

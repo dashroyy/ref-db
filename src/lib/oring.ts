@@ -218,6 +218,25 @@ export function designGland(o: DesignInputs) {
   };
 }
 
+/** How far the ring is outside the usual fit, as a fraction: 0 when it is inside. Piston: 1–5% stretch on the groove root. Rod: 0–3%
+ *  on the rod. Face: 0–3% against the pressure side of the groove. */
+export function fitError(arrangement: Arrangement, d: { id: number; cs: number; groove: number }, mating: number, pressureInside = true) {
+  const [s, lo, hi] = arrangement === 'piston' ? [(d.groove - d.id) / d.id, 0.0095, 0.0505] : arrangement === 'rod' ? [(mating - d.id) / d.id, -1e-6, 0.0305]
+    : pressureInside ? [(d.id + 2 * d.cs - mating) / mating, -1e-6, 0.0305] : [(mating - d.id) / mating, -1e-6, 0.0305];
+  return Math.max(0, lo - s, s - hi);
+}
+/** Design with the first section of the list that has a ring of the correct size, or with the nearest ring of them all. */
+export function designFrom(o: Omit<DesignInputs, 'cs' | 'ids'>, sections: { cs: number; ids: number[] }[]) {
+  let best: { d: ReturnType<typeof designGland>; error: number } | null = null;
+  for (const s of sections) {
+    if (!s.ids.length) continue;
+    const d = designGland({ ...o, cs: s.cs, ids: s.ids }), error = fitError(o.arrangement, d, o.mating, o.pressureInside !== false);
+    if (!best || error < best.error) best = { d, error };
+    if (!error) break;
+  }
+  return best!;
+}
+
 /**
  * The squeeze of one assembly at a temperature, for a Monte Carlo: x = [cs, id, bore, shaft, groove, width, gap].
  * The off-centre offset is half the actual clearance when the parts can sit fully off-centre.

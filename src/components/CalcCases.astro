@@ -1,0 +1,307 @@
+---
+// One bar for every calculator of the site: save a case, compare the saved cases, copy the results, link to the inputs, start
+// again. It works on the markup that all tools share (.calc, named fields, .readout), so a tool needs no code of its own.
+// The saved cases stay in the browser of the reader (localStorage). Rules and text: src/lib/calccases.ts.
+---
+
+<style is:global>
+  .sl-markdown-content .calc .cc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 !important; padding: 0.8rem 1.25rem; border-top: 1px solid var(--rd-line); }
+  .sl-markdown-content .calc :is(.cc-bar, .cc-act) > * { margin: 0 !important; }
+  .sl-markdown-content .calc .cc-say { font-size: var(--sl-text-xs); color: var(--rd-muted); }
+  .cc-panel { margin: 0 !important; padding: 0 1.25rem 1.1rem; }
+  .cc-panel > * { margin: 0 !important; }
+  .cc-wrap { overflow-x: auto; border: 1px solid var(--rd-line); border-radius: var(--r1); }
+  .sl-markdown-content .calc .cc-wrap table { display: table; width: 100%; margin: 0 !important; font-size: var(--sl-text-xs); }
+  .sl-markdown-content .calc .cc-wrap :is(th, td) { padding: 0.4rem 0.65rem; text-align: left; vertical-align: top; min-width: 7.5rem; }
+  .cc-wrap tbody th { font-weight: 400; color: var(--rd-muted); position: sticky; left: 0; background: var(--rd-panel) !important; }
+  .cc-wrap .cc-sec th { font-weight: 600; color: var(--rd-ink); }
+  .cc-wrap td small { display: block; color: var(--rd-muted); }
+  .cc-wrap input { width: 100%; min-width: 7rem; font-size: var(--sl-text-xs) !important; }
+  .cc-wrap .cc-act { display: flex; gap: 0.7rem; margin-top: 0.3rem; }
+  .sl-markdown-content .calc .cc-act button { background: none; border: 0; padding: 0; font: inherit; font-weight: 400; color: var(--rd-accent); text-decoration: underline; cursor: pointer; }
+  .sl-markdown-content .calc .cc-ask { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 0.9rem; }
+  .sl-markdown-content .calc .cc-ask label { flex: 1 1 11rem; max-width: 20rem; margin: 0 !important; }
+  .sl-markdown-content .calc .cc-ask label.cc-s { flex: 0 1 8rem; }
+  .sl-markdown-content .calc .cc-ask > button { margin: 0 !important; }
+  .cc-panel h5 { font-size: 0.95rem; }
+  .cc-panel .cc-out { font-size: var(--sl-text-sm); }
+  .cc-panel[data-cc-study] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+  .cc-panel[hidden], .sl-markdown-content .calc .cc-bar [hidden] { display: none; }
+  .cc-panel[data-cc-study] h5 ~ h5 { padding-top: 0.6rem; }
+  .cc-bars { position: relative; display: block; height: 1.1rem; min-width: 9rem; }
+  .cc-bars::before { content: ''; position: absolute; left: 50%; top: -0.2rem; bottom: -0.2rem; border-left: 1px solid var(--rd-muted); }
+  .cc-bars i { position: absolute; height: 0.48rem; background: var(--rd-accent); }
+  .cc-bars i:first-child { top: 0; background: var(--rd-muted); }
+  .cc-bars i:last-child { bottom: 0; }
+</style>
+
+<script>
+  import { isUnit, moved, numberOf, quantity, raised, rank, seek, unitOf, type Field as Num } from '../lib/calcsolve';
+  import { asText, changes, compare, decode, encode, type Case, type Reading, type State } from '../lib/calccases';
+
+  type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  const MAX = 6, esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const tidy = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+  const shown = (el: Element) => (el as HTMLElement).offsetParent !== null;
+
+  const tools = [...document.querySelectorAll<HTMLElement>('.sl-markdown-content .calc')];
+  // the key of a tool in links and in the saved cases: its own class, which does not change when the page gets another tool
+  const idOf = (calc: HTMLElement) => [...calc.classList].find((c) => !['calc', 'stacked', 'viz'].includes(c)) ?? `t${tools.indexOf(calc)}`;
+  const raw = (k: string) => new RegExp(`[?&]${k}=([^&#]*)`).exec(location.search)?.[1]; // not URLSearchParams: a value can contain an encoded "~"
+
+  tools.forEach((calc) => {
+    const id = idOf(calc);
+    if (!calc.querySelector('form') || !calc.querySelector('.readout, .readouts, [data-head]')) return; // a list or a viewer has no case to save
+    const store = `refdb-cases:${location.pathname}:${id}`;
+
+    // ---- read and set the state
+    const fields = () => [...calc.querySelectorAll<Field>('input[name], select[name], textarea[name]')].filter((f) => !f.closest('.cc-panel') && !(f instanceof HTMLInputElement && ['file', 'button', 'submit', 'search'].includes(f.type)));
+    // a tool that keeps rows or ticks of its own gives them in a hidden field with a name (data-label and data-say: the text for a reader)
+    const keyed = () => { const seen = new Map<string, number>(); return fields().map((f) => { const b = f.name, n = seen.get(b) ?? 0; seen.set(b, n + 1); return [n ? `${b}*${n}` : b, f] as const; }); };
+    const read = (f: Field) => (f instanceof HTMLInputElement && (f.type === 'checkbox' || f.type === 'radio') ? (f.checked ? '1' : '0') : f.value);
+    const tab = () => calc.querySelector<HTMLElement>('[data-tab][aria-selected="true"]')?.dataset.tab;
+    const state = (): State => ({ ...Object.fromEntries(keyed().map(([k, f]) => [k, read(f)])), ...(tab() ? { '@tab': tab()! } : {}) });
+    const put1 = (f: Field, v: string) => {
+      if (f instanceof HTMLInputElement && (f.type === 'checkbox' || f.type === 'radio')) f.checked = v === '1'; else f.value = v;
+      // a hidden field holds rows or ticks: the tool reads it on change, and would write its old rows there on input
+      if (f.type !== 'hidden') f.dispatchEvent(new Event('input', { bubbles: true }));
+      f.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const write = (s: State): string[] => {
+      // a field that this state does not have, for example in a row that the reader added: empty it
+      for (const k of keyed().filter(([k, f]) => s[k] === undefined && f.type !== 'hidden' && f.type !== 'radio' && !(f instanceof HTMLSelectElement)).map(([k]) => k)) {
+        const f = keyed().find(([x]) => x === k)?.[1], none = f?.type === 'checkbox' ? '0' : '';
+        if (f && read(f) !== none) put1(f, none);
+      }
+      if (s['@tab'] && s['@tab'] !== tab()) [...calc.querySelectorAll<HTMLElement>('[data-tab]')].find((b) => b.dataset.tab === s['@tab'])?.click();
+      const more = calc.querySelector<HTMLElement>('[data-add-row]'), lacks = () => { const have = new Set(keyed().map(([k]) => k)); return Object.keys(s).some((k) => k !== '@tab' && s[k] !== '' && !have.has(k)); };
+      for (let n = 0; more && n < 40 && lacks(); n++) more.click();
+      // One field at a time, from the live page: a tool can fill or build other fields again when one changes. Three tries for each.
+      const tries = new Map<string, number>(), off = ([k, f]: readonly [string, Field]) => s[k] !== undefined && read(f) !== s[k];
+      for (let n = 0; n < 600; n++) {
+        // a radio button goes off when another goes on. The fewest tries first: a field that depends on later fields gets its next try after them.
+        const nt = (x: readonly [string, Field]) => tries.get(x[0]) ?? 0, open = keyed().filter((x) => off(x) && nt(x) < 3 && !(x[1].type === 'radio' && s[x[0]] === '0'));
+        const next = open.reduce<(typeof open)[number] | undefined>((b, x) => (!b || nt(x) < nt(b) ? x : b), undefined);
+        if (!next) break;
+        tries.set(next[0], (tries.get(next[0]) ?? 0) + 1); put1(next[1], s[next[0]]);
+      }
+      const now = Object.fromEntries(keyed().map(([k, f]) => [k, read(f)]));
+      return Object.keys(s).filter((k) => k !== '@tab' && now[k] !== s[k] && !(now[k] === undefined && s[k] === ''));
+    };
+
+    // ---- the inputs and the results as the reader sees them
+    const label = (f: Field) => {
+      const l = f.closest('label') ?? (f.id ? calc.querySelector(`label[for="${f.id}"]`) : null);
+      if (!l) return tidy(f.getAttribute('aria-label')) || f.name;
+      const c = l.cloneNode(true) as HTMLElement; c.querySelectorAll('input, select, textarea, small, .hint, output, button, script, style').forEach((x) => x.remove());
+      return tidy(c.textContent) || tidy(f.getAttribute('aria-label')) || f.name;
+    };
+    const text = (f: Field) => (f instanceof HTMLSelectElement ? tidy(f.selectedOptions[0]?.textContent) : f instanceof HTMLInputElement && /checkbox|radio/.test(f.type) ? (f.checked ? 'yes' : 'no') : f.value.trim());
+    const told = () => fields().filter((f) => shown(f) || (f.type === 'hidden' && f.dataset.label));
+    const named = (): [Field, string][] => { const seen = new Map<string, number>(); return told().map((f) => { const l = f.dataset.label ?? label(f), n = (seen.get(l) ?? 0) + 1; seen.set(l, n); return [f, n > 1 ? `${l} [${n}]` : l]; }); };
+    const inputs = (): Reading[] => {
+      const t = calc.querySelector('[data-tab][aria-selected="true"]');
+      return [...(t ? [{ k: 'Tab', v: tidy(t.textContent) }] : []), ...named().map(([f, k]) => { const v = f.dataset.say ?? text(f); return { k, v: f instanceof HTMLTextAreaElement && v.length > 200 ? `${v.split('\n').length} lines` : v }; })];
+    };
+    const flat = (el: Element | null) => { if (!el) return ''; const c = el.cloneNode(true) as Element; c.querySelectorAll('sup').forEach((x) => { if (/^[\d+−-]+$/.test(x.textContent ?? '')) x.textContent = raised(x.textContent!); }); return tidy(c.textContent); };
+    const part = (el: Element | null, drop: string) => { if (!el) return ''; const c = el.cloneNode(true) as HTMLElement; c.querySelectorAll(drop).forEach((x) => x.remove()); return flat(c); };
+    const results = (): Reading[] => {
+      const seen = new Map<string, number>();
+      const list = [...calc.querySelectorAll('.readout')].filter(shown).map((r) => {
+        const small = [...r.querySelectorAll('dd small')], d = small.map(flat).join(' '), v = part(r.querySelector('dd'), 'small'), u = d.split(' ')[0];
+        // "2.5 <small>mm · collapse</small>": the unit belongs to the value
+        const join = /\d$/.test(v) && isUnit(u) && !tidy(small[0]?.nextSibling?.textContent);
+        return { k: part(r.querySelector('dt'), 'small'), v: join ? `${v} ${u}` : v, d: join ? d.slice(u.length).replace(/^\s*·\s*/, '').trim() : d };
+      });
+      if (!list.length) list.push(...[...calc.querySelectorAll('[data-head] > div')].map((d) => ({ k: tidy(d.querySelector('span')?.textContent).replace(/^[a-z]/, (x) => x.toUpperCase()), v: tidy(d.querySelector('b')?.textContent), d: '' })));
+      return list.filter((r) => r.k && r.v).map((r) => { const n = (seen.get(r.k) ?? 0) + 1; seen.set(r.k, n); return n > 1 ? { ...r, k: `${r.k} [${n}]` } : r; });
+    };
+    const title = part(calc.querySelector('.calc-head > span'), 'small');
+
+    // ---- the bar
+    const start = state();
+    const bar = document.createElement('div'); bar.className = 'cc-bar';
+    const own = (k: string) => !!calc.querySelector(`.calc-head [${k}]`);
+    bar.innerHTML = `<button type="button" class="chip" data-cc="save">Save this case</button><button type="button" class="chip" data-cc="study" aria-expanded="false">Find what matters</button><button type="button" class="chip" data-cc="copy">Copy inputs and results</button>${own('data-share') ? '' : '<button type="button" class="chip" data-cc="link">Copy link</button>'}<button type="button" class="chip" data-cc="reset">Start again</button><p class="cc-say" role="status"></p>`;
+    const panel = document.createElement('div'); panel.className = 'cc-panel'; panel.hidden = true;
+    const foot = calc.querySelector(':scope > .calc-foot, :scope > details:last-child');
+    const study = document.createElement('div'); study.className = 'cc-panel'; study.dataset.ccStudy = ''; study.hidden = true;
+    if (foot) foot.before(bar, study, panel); else calc.append(bar, study, panel);
+    const note = bar.querySelector<HTMLElement>('.cc-say')!;
+    let timer = 0;
+    const say = (t: string, ms = 5000) => { note.textContent = t; clearTimeout(timer); if (ms) timer = window.setTimeout(() => (note.textContent = ''), ms); };
+
+    // ---- saved cases
+    let cases: Case[] = [];
+    try { const x = JSON.parse(localStorage.getItem(store) ?? '[]'); if (Array.isArray(x)) cases = x.filter((c) => c && c.state && Array.isArray(c.inputs) && Array.isArray(c.results)); } catch { /* no storage: the cases last until the page closes */ }
+    const keep = () => { try { if (cases.length) localStorage.setItem(store, JSON.stringify(cases)); else localStorage.removeItem(store); } catch { /* as above */ } };
+    const draw = () => {
+      panel.hidden = !cases.length;
+      if (!cases.length) { panel.innerHTML = ''; return; }
+      const t = compare(cases), span = cases.length + 1;
+      panel.innerHTML = `<div class="cc-wrap" tabindex="0" role="region" aria-label="Saved cases"><table><thead><tr><th scope="col">Saved cases</th>${cases.map((c, i) => `<th scope="col"><input aria-label="Name of case ${i + 1}" data-name="${i}" value="${esc(c.name)}" maxlength="40" /><span class="cc-act"><button type="button" data-open="${i}">Open</button><button type="button" data-drop="${i}">Remove</button></span></th>`).join('')}</tr></thead><tbody>`
+        + (cases.length > 1 ? `<tr class="cc-sec"><th colspan="${span}">${t.inputs.length ? 'Inputs that differ' : 'The inputs are the same in all cases'}</th></tr>` : '')
+        + t.inputs.map((r) => `<tr><th scope="row">${esc(r.k)}</th>${r.v.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')
+        + `<tr class="cc-sec"><th colspan="${span}">Results${cases.length > 1 ? ', and the change from the first case' : ''}</th></tr>`
+        + t.results.map((r) => `<tr><th scope="row">${esc(r.k)}</th>${r.v.map((v, i) => `<td>${esc(v)}${r.delta[i] ? `<small>${r.delta[i]}</small>` : ''}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
+    };
+    const apply = (s: State) => {
+      const left = write({ ...start, ...s }); touched = performance.now();
+      say(left.length ? `${left.length} input${left.length > 1 ? 's' : ''} of this case could not be set. Check the inputs before you use the results.` : 'The inputs of this case are set.', left.length ? 0 : 5000);
+    };
+    panel.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLElement>('[data-open], [data-drop]'); if (!b) return;
+      if (b.dataset.open) apply(cases[+b.dataset.open].state); else { cases.splice(+b.dataset.drop!, 1); keep(); draw(); }
+    });
+    // the name fields are not inputs of the tool
+    for (const ev of ['input', 'change']) panel.addEventListener(ev, (e) => { e.stopPropagation(); const f = e.target as HTMLInputElement; if (f.dataset.name) { cases[+f.dataset.name].name = f.value; keep(); } });
+
+    // what differs from the start of this visit or from the page itself: a query or the browser can fill fields before the start is read
+    const own0 = (f: Field) => (f instanceof HTMLSelectElement ? ([...f.options].find((o) => o.defaultSelected) ?? f.options[0])?.value ?? '' : f instanceof HTMLInputElement && /checkbox|radio/.test(f.type) ? (f.defaultChecked ? '1' : '0') : f.defaultValue);
+    const link = () => {
+      const now = state(), s = changes(start, now), left: string[] = [];
+      for (const [k, f] of keyed()) if (read(f) !== own0(f)) s[k] = now[k];
+      // a web address has a limit: leave out the longest values, such as a pasted trace, and say so
+      const size = (k: string) => encodeURIComponent(s[k]).length;
+      for (const k of Object.keys(s).sort((a, b) => size(b) - size(a))) if (size(k) > 2500 || encode(s).length > 6000) { left.push(k); delete s[k]; }
+      const t = encode(s); return { left, url: `${location.origin}${location.pathname}?calc=${encodeURIComponent(id)}${t ? `&set=${t}` : ''}${left.length ? `&left=${left.map(encodeURIComponent).join('.')}` : ''}` };
+    };
+    const nameOf = (keys: string[]) => keyed().filter(([k]) => keys.includes(k)).map(([, f]) => f.dataset.label ?? label(f)).join(', ');
+    // some tools calculate a short time after the last change: do not read the old results with the new inputs
+    let touched = -1e9;
+    for (const ev of ['input', 'change', 'click']) calc.addEventListener(ev, (e) => { if (!(e.target as Element).closest('.cc-bar, .cc-panel')) touched = performance.now(); }, true);
+    const ready = async () => {
+      const wait = 450 - (performance.now() - touched); if (wait <= 0) return;
+      await new Promise((ok) => setTimeout(ok, wait));
+      for (let n = 0, a = ''; n < 60; n++) { const b = JSON.stringify(results()); if (a === b) return; a = b; await new Promise((ok) => setTimeout(ok, 40)); }
+    };
+    const copy = async (t: string, ok: string) => { try { await navigator.clipboard.writeText(t); say(ok); } catch { say('The browser did not permit the copy.'); } };
+    bar.addEventListener('click', async (e) => {
+      const k = (e.target as Element).closest<HTMLElement>('[data-cc]')?.dataset.cc;
+      if (k === 'save') {
+        await ready();
+        if (cases.length >= MAX) { say(`A tool keeps ${MAX} cases. Remove one first.`); return; }
+        const n = Math.max(0, ...cases.map((c) => +(/^Case (\d+)$/.exec(c.name)?.[1] ?? 0))) + 1;
+        cases.push({ name: `Case ${n}`, state: state(), inputs: inputs(), results: results() }); keep(); draw();
+        say(cases.length > 1 ? 'Saved. Compare the cases below.' : 'Saved in this browser. Change an input and save again to compare.');
+      }
+      if (k === 'copy') {
+        await ready(); const l = link(), warn = l.left.length ? [`The link does not carry: ${nameOf(l.left)}. It is too long.`] : [];
+        copy(asText(title, { inputs: inputs(), results: results() }, [...calc.querySelectorAll('[data-notes] li')].filter(shown).map(flat).concat(warn), l.url), 'Copied as text.');
+      }
+      if (k === 'link') { const l = link(); copy(l.url, l.left.length ? `Link copied. It does not carry: ${nameOf(l.left)}. It is too long.` : 'Link copied. It opens this tool with these inputs.'); }
+      if (k === 'reset') { const l = write(start); touched = performance.now(); say(l.length ? `Not set again: ${nameOf(l)}. Load the page again to clear them.` : 'The tool is as it was when the page opened. Saved cases stay.', l.length ? 0 : 5000); }
+    });
+    draw();
+
+    // ---- which inputs drive a result, and which input value gives a target. Both put values in the inputs of the tool and read its results.
+    const q = <T extends HTMLElement>(k: string) => study.querySelector<T>(`[data-${k}]`)!;
+    study.innerHTML = `<h5>Which inputs change the result most</h5>
+      <div class="cc-ask"><label>Result<select data-of></select></label><label class="cc-s">Input change<select data-pct><option value="0.1">±0.1%</option><option value="1">±1%</option><option value="5">±5%</option><option value="10" selected>±10%</option><option value="20">±20%</option></select></label><button type="button" class="chip" data-rank>Compare the inputs</button></div>
+      <div data-table></div>
+      <h5>Which input value gives a target result</h5>
+      <div class="cc-ask"><label class="cc-s">Target value<input data-target type="text" inputmode="decimal" /></label><label>Change this input<select data-by></select></label><button type="button" class="chip" data-seek>Find the value</button></div>
+      <p class="cc-out" data-found role="status"></p>`;
+    const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+    const values = () => results().map((r) => `${r.k}=${r.v}`).join('|');
+    let busy = false, stop = false, halt = false;
+    const lags: number[] = []; // how long this tool took to answer. After three answers, wait only a little longer than the slowest.
+    const longest = () => (lags.length < 3 ? 420 : Math.min(420, Math.max(...lags) * 1.5 + 80));
+    // a tool answers at once or after a short pause: wait for a change, then for two equal readings
+    const settle = async (was: string) => {
+      const t0 = performance.now(), most = longest(); let a = values();
+      while (a === was && performance.now() - t0 < most) { await sleep(15); a = values(); }
+      if (a !== was) lags.push(performance.now() - t0);
+      for (let n = 0; n < 60; n++) { await sleep(30); const b = values(); if (b === a) break; a = b; }
+      return results();
+    };
+    const numeric = () => keyed().filter(([, f]) => f instanceof HTMLInputElement && (f.type === 'number' || f.inputMode === 'decimal') && shown(f) && !f.disabled && !f.readOnly && f.value.trim() !== '' && Number.isFinite(+f.value)) as [string, HTMLInputElement][];
+    const names = () => new Map(named());
+    const lim = (f: HTMLInputElement, k: 'min' | 'max' | 'step') => { const v = f.getAttribute(k); return v === null || v === '' || !Number.isFinite(+v) ? undefined : +v; };
+    const asNum = (f: HTMLInputElement, name: string): Num => {
+      const st = f.step === 'any' ? undefined : lim(f, 'step') ?? 1, x = +f.value, whole = f.type === 'number' && st !== undefined && st >= 1 && Number.isInteger((x - (lim(f, 'min') ?? 0)) / st); // step="any" and 0.1 are free
+      return { x, min: lim(f, 'min'), max: lim(f, 'max'), step: whole ? st : undefined, degrees: /(?:^|[(,\s])°[CF]\)?(?:\s*\[\d+\])?$/.test(name) && !/drift|fall|change|rise|differ|resolution|margin|amplitude|uncertaint|Δ/i.test(name) };
+    };
+    const fill = (sel: HTMLSelectElement, l: [string, string][]) => { const was = sel.value; sel.innerHTML = l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(''); if (l.some(([v]) => v === was)) sel.value = was; };
+    const lists = () => {
+      const n = names();
+      fill(q<HTMLSelectElement>('of'), results().filter((r) => numberOf(r.v) !== undefined).map((r) => [r.k, `${r.k}: ${r.v}`]));
+      fill(q<HTMLSelectElement>('by'), numeric().map(([k, f]) => [k, `${n.get(f)}: ${f.value}`]));
+    };
+    if (calc.querySelector('[name$="Min"][name^="bore"]')) q<HTMLSelectElement>('pct').value = '0.1'; // limits of size: a larger step has no meaning
+    let ran: { deg?: boolean; name: string; from: number; lo?: number; hi?: number; low?: Reading[]; high?: Reading[] }[] = [], first: Reading[] = [], step = 10, cut = '';
+    const pick = (l: Reading[] | undefined, k: string) => l?.find((r) => r.k === k)?.v;
+    const plain = (x: number) => String(x).replace('-', '−');
+    const table = () => {
+      const k = q<HTMLSelectElement>('of').value, base = pick(first, k); if (!ran.length || base === undefined) { q('table').innerHTML = ''; return; }
+      const rows = rank(ran.map((r) => ({ name: r.name, from: r.from, lo: r.lo, hi: r.hi, base, atLo: pick(r.low, k), atHi: pick(r.high, k) }))), max = rows[0]?.span || 1;
+      const act = rows.filter((r) => r.span > 0), none = rows.filter((r) => !r.span);
+      const bar = (d?: number) => (d ? `<i style="${d > 0 ? 'left' : 'right'}:50%;width:${(Math.abs(d) / max * 50).toFixed(1)}%"></i>` : '<i style="width:0"></i>');
+      q('table').innerHTML = (act.length ? `<div class="cc-wrap" tabindex="0" role="region" aria-label="Effect of each input"><table><thead><tr><th scope="col">Input</th><th scope="col">Lower input</th><th scope="col">Higher input</th><th scope="col">Change of the result</th></tr></thead><tbody>${act.map((r) => `<tr><th scope="row">${esc(r.name)}<small> (now ${plain(r.from)})</small></th><td>${r.lo === undefined ? '–' : `${esc(r.atLo ?? 'no result')}<small>at ${plain(r.lo)}</small>`}</td><td>${r.hi === undefined ? '–' : `${esc(r.atHi ?? 'no result')}<small>at ${plain(r.hi)}</small>`}</td><td><span class="cc-bars">${bar(r.dLo)}${bar(r.dHi)}</span></td></tr>`).join('')}</tbody></table></div>` : '')
+        + `<p class="cc-say">${esc(k)} is ${esc(base)} now. ${act.length ? 'One input changes at a time. The grey bar is the lower input, and the coloured bar is the higher input.' : 'No number input changes this result at this step.'}${none.length && act.length ? ` No change that the result shows: ${esc(none.map((r) => r.name).join(', '))}.` : ''} ${ran.some((r) => r.deg) ? ` Temperatures in °C change by ${step} degree${step === 1 ? '' : 's'}.` : ''} Lists and blank inputs are not included.${cut}</p>`;
+    };
+    // The reader uses the tool during a run: stop, put the inputs back at once, and keep what they typed. This is before the tool sees the event.
+    let running: State | null = null;
+    const cutIn = (e: Event) => {
+      const el = e.target as Element; if (!busy || stop || !running || !e.isTrusted || el.closest('.cc-panel, .cc-bar') || (e.type === 'click' && !el.closest('button'))) return;
+      stop = true; const mine = keyed().find(([, f]) => f === el); write(mine ? { ...running, [mine[0]]: read(mine[1]) } : running);
+    };
+    calc.addEventListener('input', cutIn, true); calc.addEventListener('click', cutIn, true);
+    // the other functions wait: during a run the inputs are not those of the reader
+    const others = (off: boolean) => calc.querySelectorAll<HTMLButtonElement>('[data-cc="save"], [data-cc="copy"], [data-cc="link"], [data-cc="reset"], [data-open], [data-share], [data-copy]').forEach((b) => (b.disabled = off));
+    const during = async (b: HTMLButtonElement, work: (base: State) => Promise<void>) => {
+      if (busy) { if (b.hasAttribute('aria-busy')) halt = true; return; } // a second click stops the run and keeps what it found
+      busy = true; stop = false; halt = false; const t = b.textContent, base = state(); b.setAttribute('aria-busy', 'true'); running = base; others(true);
+      try { await ready(); await work(base); } finally { running = null; if (!stop) { const was = values(); write(base); await settle(was); } busy = false; others(false); b.removeAttribute('aria-busy'); b.textContent = t; }
+    };
+    const put = async (base: State, k: string, x: number) => { const was = values(); write({ ...base, [k]: String(x) }); return settle(was); };
+    q('rank').addEventListener('click', () => during(q<HTMLButtonElement>('rank'), async (base) => {
+      const n = names(), l = numeric(); step = +q<HTMLSelectElement>('pct').value; first = results(); ran = [];
+      const todo = l.map(([k, f]) => { const name = n.get(f)!, a = asNum(f, name); return { k, name, a }; });
+      for (let i = 0; i < todo.length && !stop && !halt; i++) {
+        q('rank').textContent = `Stop (${i + 1} of ${todo.length})`;
+        const { k, name, a } = todo[i], lo = moved(a, step, -1), hi = moved(a, step, 1);
+        const low = lo === undefined ? undefined : await put(base, k, lo), high = hi === undefined || stop ? undefined : await put(base, k, hi);
+        ran.push({ deg: a.degrees, name, from: a.x, lo, hi, low, high });
+      }
+      if (stop) { ran = []; q('table').innerHTML = '<p class="cc-say">Stopped, because an input changed. Compare again.</p>'; return; }
+      cut = halt ? ` Stopped after ${ran.length} of ${todo.length} inputs.` : '';
+      table();
+    }));
+    q('seek').addEventListener('click', () => during(q<HTMLButtonElement>('seek'), async (base) => {
+      const out = q('found'), k = q<HTMLSelectElement>('of').value, by = q<HTMLSelectElement>('by').value, raw0 = q<HTMLInputElement>('target').value.replace(/−/g, '-').replace(/,/g, '').trim(), target = Number(raw0);
+      const now = pick(results(), k), f = numeric().find(([x]) => x === by)?.[1];
+      if (!raw0 || !Number.isFinite(target) || !now || !f) { out.textContent = 'Enter the target as a number, in the unit of the result.'; return; }
+      const name = names().get(f)!, q0 = quantity(now)!; let shownAs = now; const texts = new Map<number, string>();
+      q('seek').textContent = 'Stop'; out.textContent = '';
+      const r = await seek(asNum(f, name), target * q0.factor, async (x) => { if (stop || halt) return undefined; const v = pick(await put(base, by, x), k); const y = v === undefined ? undefined : quantity(v); if (!y || y.unit !== q0.unit) return undefined; texts.set(x, v!); return y; });
+      if (stop || halt) { out.textContent = halt ? 'Stopped.' : 'Stopped, because an input changed.'; return; }
+      if (r.ok) {
+        shownAs = texts.get(r.x) ?? now;
+        out.innerHTML = `<b>${esc(name)} = ${plain(r.x)}</b> gives ${esc(k)} = ${esc(shownAs)}. All other inputs stay as they are. <button type="button" class="chip" data-use="${r.x}" data-key="${esc(by)}">Use this value</button>`;
+      } else out.textContent = r.why === 'same' ? `${name} does not change ${k}. Select a different input.`
+        : r.why === 'none' ? `No value of ${name} in the range of the search gives this target. ${k} stayed between ${plain(+(r.lo! / q0.factor).toPrecision(4))} and ${plain(+(r.hi! / q0.factor).toPrecision(4))} ${unitOf(now)}`.trim() + '.'
+        : `${k} jumps past the target near ${name} = ${plain(r.near!)}. A limit or a different failure mode takes over there.`;
+    }));
+    study.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-use]'); if (b && !busy) { write({ ...state(), [b.dataset.key!]: b.dataset.use! }); q('found').textContent = 'The value is in the tool now.'; setTimeout(lists, 400); } });
+    for (const ev of ['input', 'change']) study.addEventListener(ev, (e) => { e.stopPropagation(); if (e.target === q('of')) table(); });
+    calc.addEventListener('input', () => { if (!busy && !study.hidden) setTimeout(() => { if (!busy) lists(); }, 400); });
+    // a tool with no number to study does not show the button; it comes when the first number result comes
+    const opener = bar.querySelector<HTMLElement>('[data-cc="study"]')!;
+    const useful = () => { if (!busy && study.hidden) opener.hidden = !numeric().length || !results().some((r) => numberOf(r.v) !== undefined); };
+    // a tool in a hidden block has no visible results yet: look again when it gets a size
+    let later = 0; const look = () => { clearTimeout(later); later = window.setTimeout(useful, 450); };
+    new ResizeObserver(look).observe(calc); calc.addEventListener('input', look); calc.addEventListener('click', look); useful();
+    opener.addEventListener('click', (e) => { study.hidden = !study.hidden; (e.currentTarget as Element).setAttribute('aria-expanded', String(!study.hidden)); if (!study.hidden) { lists(); if (!q<HTMLSelectElement>('of').options.length) q('found').textContent = 'This tool shows no number result yet. Fill in its inputs first.'; } });
+
+    // ---- a link to a case
+    if (raw('calc') === id) {
+      const s = decode(raw('set') ?? '');
+      const lost = (raw('left') ?? '').split('.').map((k) => { try { return decodeURIComponent(k); } catch { return ''; } }).filter(Boolean);
+      const go = () => { if (Object.keys(s).length) apply(s); if (lost.length) say(`This link does not carry: ${nameOf(lost) || 'one input'}. Enter it before you use the results.`, 0); [0, 150, 450].forEach((ms) => setTimeout(() => calc.scrollIntoView({ block: 'start' }), ms)); };
+      const block = calc.closest<HTMLElement>('[data-adv-block]');
+      if (block && !document.documentElement.classList.contains('adv')) document.dispatchEvent(new CustomEvent('refdb:show', { detail: calc }));
+      setTimeout(go, 60); // after the tool has drawn itself
+    }
+  });
+</script>

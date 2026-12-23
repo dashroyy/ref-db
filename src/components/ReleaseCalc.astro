@@ -54,6 +54,7 @@ const ANS = [{ v: 'yes', t: 'Yes' }, { v: 'no', t: 'No' }, { v: 'unsure', t: 'Un
           <label>Criticality<select name="crit"><option value="none">(not classified)</option><option value="major">Major</option><option value="critical">Critical</option><option value="fracture">Fracture critical</option></select></label>
           <label>Master definition<select name="master"><option value="drawing">The drawing</option><option value="model">The model (model-based definition)</option></select></label>
         </div>
+        <input type="hidden" name="ticks" data-label="Checker's list" />
         <label class="inline"><input type="checkbox" name="analysis" /> The change affects the stress analysis</label>
         <p class="hint" data-classnote></p>
       </fieldset>
@@ -223,7 +224,11 @@ const ANS = [{ v: 'yes', t: 'Yes' }, { v: 'no', t: 'No' }, { v: 'unsure', t: 'Un
       copyText = ['SIGN-OFF ROUTE', ...route.map((r, i) => `${i + 1}. ${r.role}${r.independent ? ' (independent)' : ''}: ${r.checks}`), '', "CHECKER'S LIST", ...CHECKLIST.map((t, i) => `[${checked.has(i) ? 'x' : ' '}] ${t}`)].join('\n');
     }
 
-    const run = () => (mode === 'change' ? runChange() : mode === 'letter' ? runLetter() : runRoute());
+    // the ticks, for a saved case or a link: the list itself is only in the page on its own tab
+    const ticks = field('ticks') as HTMLInputElement;
+    ticks.addEventListener('change', () => { checked.clear(); ticks.value.split(',').filter(Boolean).map(Number).filter((i) => i in CHECKLIST).forEach((i) => checked.add(i)); run(); });
+    const run = () => { ticks.value = [...checked].sort((a, b) => a - b).join(','); ticks.dataset.say = `${checked.size} of ${CHECKLIST.length}`; show(); };
+    const show = () => (mode === 'change' ? runChange() : mode === 'letter' ? runLetter() : runRoute());
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
     const select = (key: string) => {
       mode = key;

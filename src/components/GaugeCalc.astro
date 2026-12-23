@@ -122,6 +122,8 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
 <script>
   import { budget, tur, acceptanceLimits, decisionRisk, gaugeRR, grrBand, parseStudy, limitGauges, functionalPin, thermalError, type Contribution, type Rule } from '../lib/gauging';
   import { readFactor, wireWorkedExample } from '../lib/factors';
+  // text that the reader types, or that comes from a link, never goes into the page as HTML
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');
@@ -178,7 +180,7 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
       const t = tur(lsl, usl, b.U), a = acceptanceLimits(lsl, usl, b.U, rule);
       const big = b.parts.slice().sort((x, y) => y.share - x.share)[0];
       rows.push(
-        { dt: 'Expanded uncertainty U', dd: `±${g3(b.U)} µm <small>u<sub>c</sub> ${g3(b.uc)} µm × k ${f(k, 1)} · largest: ${big.name}, ${f(100 * big.share, 0)}% of the variance</small>`, primary: true },
+        { dt: 'Expanded uncertainty U', dd: `±${g3(b.U)} µm <small>u<sub>c</sub> ${g3(b.uc)} µm × k ${f(k, 1)} · largest: ${esc(big.name)}, ${f(100 * big.share, 0)}% of the variance</small>`, primary: true },
         { dt: 'TUR', dd: `${f(t, 1)} <small>tolerance ÷ 2U${req ? ` · required ${f(req, 1)}` : ''}</small>`, cls: req ? (t >= req ? 'ok' : 'bad') : '' },
         { dt: 'Acceptance limits', dd: a.ok ? `${g3(a.lo)} to ${g3(a.hi)} µm <small>${rule === 'guard' ? `${f((100 * (a.hi - a.lo)) / (usl - lsl), 0)}% of the tolerance is left to manufacture` : 'the tolerance limits: the customer carries the risk at the limits'}</small>` : 'none <small>the guard bands are wider than the tolerance</small>', cls: a.ok ? '' : 'bad' },
       );
@@ -194,7 +196,7 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
         );
         if (sd > 0) rows.push({ dt: 'Process capability', dd: `C<sub>p</sub> ${f((usl - lsl) / (6 * sd), 2)} <small>C<sub>pk</sub> ${f(Math.min(usl - mean, mean - lsl) / (3 * sd), 2)}</small>` });
       }
-      if (big.share > 0.5) notes.push(['warn', `One contribution (${big.name}) is ${f(100 * big.share, 0)}% of the variance. Improve that one first: a smaller change to the others has almost no effect.`]);
+      if (big.share > 0.5) notes.push(['warn', `One contribution (${esc(big.name)}) is ${f(100 * big.share, 0)}% of the variance. Improve that one first: a smaller change to the others has almost no effect.`]);
       if (req && t < req) notes.push(['warn', `A TUR of ${f(t, 1)} is below your ${f(req, 1)}. Guard bands then take a large part of the tolerance, or the risk at the limits is high. Use a better instrument, control the temperature, or measure the part in a different way.`]);
       else if (!req) notes.push(['', `A guard band of U at each of the two limits takes ${f((100 * 2 * b.U) / (usl - lsl), 0)}% of the tolerance (2U divided by the tolerance width).`]);
       notes.push(['', 'ISO 14253-1: the supplier proves conformance with the limits moved in by U, and the customer proves non-conformance with the limits moved out by U. Write the decision rule in the contract or on the drawing (ISO/TR 14253-6, ASME B89.7.3.1).']);

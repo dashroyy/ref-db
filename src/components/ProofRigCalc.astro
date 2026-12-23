@@ -78,7 +78,8 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).filter((
   <script type="application/json" data-data set:html={JSON.stringify({ VESSELS })}></script>
 </div>
 
-<style is:global>  .pr-bars { width: 100%; height: auto; margin-top: 0.8rem !important; font-family: var(--sl-font-mono); }
+<style is:global>
+  .pr-bars { width: 100%; height: auto; margin-top: 0.8rem !important; font-family: var(--sl-font-mono); }
   .prcalc .pv-notes { font-size: var(--sl-text-sm); margin-top: 0.75rem !important; padding-left: 1.1rem; }
   .prcalc .pv-notes li.bad { color: var(--rd-accent); }
   .prcalc .pv-notes li.warn { color: var(--rd-warn); }
@@ -91,7 +92,7 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).filter((
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
-  const J = (e: number) => (e >= 1e6 ? `${f(e / 1e6, 2)} <small>MJ</small>` : e >= 1e3 ? `${f(e / 1e3, 1)} <small>kJ</small>` : `${f(e, 0)} <small>J</small>`);
+  const J = (e: number) => (e >= 1e6 ? `${f(e / 1e6, 2)} MJ` : e >= 1e3 ? `${f(e / 1e3, 1)} kJ` : `${f(e, 0)} J`);
 
   document.querySelectorAll<HTMLElement>('[data-prcalc]').forEach((root) => {
     const { VESSELS } = JSON.parse(root.querySelector('[data-data]')!.textContent!);

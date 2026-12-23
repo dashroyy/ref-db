@@ -190,6 +190,21 @@ export interface StackRow {
   dist?: Dist; group?: string; locked?: boolean; mat?: string;
 }
 
+/** Rows from the text of a saved case or a link. A link can come from anyone: only known fields with the correct type are read. */
+export function rowsFromState(text: string, formats: string[]): StackRow[] | null {
+  let l: unknown; try { l = JSON.parse(text); } catch { return null; }
+  if (!Array.isArray(l) || l.length > 200) return null;
+  const nums = ['sens', 'nom', 'tol', 'plus', 'minus', 'max', 'min', 'zone', 'bonus'] as const, texts = ['gdt', 'group', 'mat'] as const;
+  return l.filter((r) => r && typeof r === 'object' && formats.includes(r.format)).map((r) => {
+    const o: Record<string, unknown> = { name: String(r.name ?? '').slice(0, 80), dir: r.dir === -1 ? -1 : 1, format: r.format, on: r.on !== false };
+    for (const k of nums) if (typeof r[k] === 'number' && Number.isFinite(r[k])) o[k] = r[k];
+    for (const k of texts) if (typeof r[k] === 'string') o[k] = r[k].slice(0, 60);
+    if (r.dist === 'normal' || r.dist === 'uniform') o.dist = r.dist;
+    if (r.locked === true) o.locked = true;
+    return o as unknown as StackRow;
+  });
+}
+
 /** Limits of a row from its drawing format, with the equal-bilateral mean and half, and what the conversion did. */
 export function rowLimits(r: StackRow) {
   const n = (v: number | undefined) => (Number.isFinite(v) ? (v as number) : 0);

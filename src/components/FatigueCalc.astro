@@ -116,7 +116,8 @@ const ROWS = [
   <script type="application/json" data-mats set:html={JSON.stringify(MATS)}></script>
 </div>
 
-<style is:global>  .ftcalc .ft-rows { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 0.35rem 0.4rem; }
+<style is:global>
+  .ftcalc .ft-rows { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 0.35rem 0.4rem; }
   .ftcalc .ft-rows > * { margin: 0 !important; }
   .ftcalc .ft-h { font-size: var(--sl-text-xs); color: var(--rd-muted); }
   /* narrow calculator: block name on its own row, the three numbers beneath */
@@ -159,14 +160,14 @@ const ROWS = [
       return e;
     };
     const fam = () => MATS[field('m').value]?.fam ?? 'steel';
-    // S′e follows the UTS until the user types their own value; a new alloy resets it
-    let seEdited = false;
+    // S′e follows the UTS as long as it has the value of the estimate. A value from the reader or from a saved case stays.
+    let estimate = '';
+    const edited = () => field('se').value !== estimate;
     const applyMat = () => {
       const m = MATS[field('m').value];
       field('u').value = String(m.uts); field('y').value = String(m.y);
       const b = baseFatigueStrength(m.fam, m.uts);
-      field('se').value = String(Math.round(b.se));
-      seEdited = false;
+      field('se').value = estimate = String(Math.round(b.se));
     };
     // invalid input: every readout to a dash, no ok/warn/bad state, no table and no charts
     const clear = () => {
@@ -181,7 +182,7 @@ const ROWS = [
       const uts = num('u'), sy = num('y'), sePrime = num('se');
       const base = baseFatigueStrength(fam(), uts);
       const est = Number.isFinite(base.se) && uts > 0 ? `Estimate from this UTS: ${Math.round(base.se)} MPa. The value entered is used. ` : '';
-      root.querySelector('[data-sehint]')!.textContent = seEdited
+      root.querySelector('[data-sehint]')!.textContent = edited()
         ? `${est}${base.limit ? `This family has an endurance limit at about ${sup(Math.log10(base.nE))} cycles.` : `This family has no true endurance limit: the curve keeps falling after ${base.nE === 5e8 ? '5×10⁸' : sup(Math.log10(base.nE))} cycles.`}`
         : base.limit
           ? `Estimate from UTS for this family, with an endurance limit at about ${sup(Math.log10(base.nE))} cycles. Replace with test data where you have it.`
@@ -388,11 +389,11 @@ const ROWS = [
 
     field('m').addEventListener('change', () => { applyMat(); run(); });
     // a typed S′e is kept; until then S′e follows the UTS (another heat treatment of the same alloy)
-    field('se').addEventListener('input', () => { seEdited = true; });
     field('u').addEventListener('input', () => {
-      if (seEdited) return;
-      const u = num('u'), b = baseFatigueStrength(fam(), u);
-      if (u > 0 && Number.isFinite(b.se)) field('se').value = String(Math.round(b.se));
+      const follow = !edited(), u = num('u'), b = baseFatigueStrength(fam(), u);
+      if (!(u > 0 && Number.isFinite(b.se))) return;
+      estimate = String(Math.round(b.se));
+      if (follow) field('se').value = estimate;
     });
     let timer = 0;
     form.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 100); });

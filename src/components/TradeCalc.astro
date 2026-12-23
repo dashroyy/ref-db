@@ -98,6 +98,8 @@ const CRIT: [string, 'max' | 'min', (number | string)[]][] = [
 <script>
   import { scoreMatrix, totals, ranking, sensitivity, monteCarlo, type Criterion } from '../lib/trade';
   import { readFactor, wireWorkedExample } from '../lib/factors';
+  // text that the reader types, or that comes from a link, never goes into the page as HTML
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 0) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -172,8 +174,8 @@ const CRIT: [string, 'max' | 'min', (number | string)[]][] = [
         };
       }
       const t = totals(m.s, m.w), r = ranking(t), lead = r[0], second = r[1];
-      rows.push({ dt: 'Leader', dd: `${m.opts[lead]}: ${f(t[lead], 1)} <small>${f(t[lead] - t[second], 1)} points ahead of ${m.opts[second]}</small>`, primary: true, cls: t[lead] - t[second] < 5 ? 'warn' : 'ok' });
-      r.slice(1).forEach((j) => rows.push({ dt: m.opts[j], dd: `${f(t[j], 1)}` }));
+      rows.push({ dt: 'Leader', dd: `${esc(m.opts[lead])}: ${f(t[lead], 1)} <small>${f(t[lead] - t[second], 1)} points ahead of ${esc(m.opts[second])}</small>`, primary: true, cls: t[lead] - t[second] < 5 ? 'warn' : 'ok' });
+      r.slice(1).forEach((j) => rows.push({ dt: esc(m.opts[j]), dd: `${f(t[j], 1)}` }));
       if (t[lead] - t[second] < 5) notes.push(['warn', `The first two are within 5 points: a small change of one weight or one score can swap them. Look at the Sensitivity and Uncertainty tabs before you decide.`]);
       notes.push(['', 'The scores are scaled across these options: adding or removing an option changes every scaled score, and can change the order of the others.']);
       return () => {
@@ -207,9 +209,9 @@ const CRIT: [string, 'max' | 'min', (number | string)[]][] = [
       if (!m.haveW) { needW(rows, notes, 'how far each weight can move before the leader changes'); return null; }
       const t = totals(m.s, m.w), lead = ranking(t)[0], sens = sensitivity(m.s, m.w);
       const finite = sens.filter((x) => x.change !== null && Number.isFinite(x.change)).sort((a, b) => Math.abs(a.change!) - Math.abs(b.change!));
-      if (finite.length) rows.push({ dt: 'Most sensitive weight', dd: `${m.crit[finite[0].c].name} <small>${f(finite[0].w, 1)} → ${f(finite[0].tie!.at, 1)} (${finite[0].change! >= 0 ? '+' : '−'}${f(Math.abs(finite[0].change!) * 100)}%) makes ${m.opts[finite[0].tie!.other]} tie with ${m.opts[lead]}</small>`, primary: true, cls: Math.abs(finite[0].change!) < 0.25 ? 'warn' : 'ok' });
-      else rows.push({ dt: 'Most sensitive weight', dd: `none <small>${m.opts[lead]} leads at any single weight</small>`, primary: true, cls: 'ok' });
-      sens.forEach((x) => rows.push({ dt: m.crit[x.c].name, dd: x.tie ? (x.change === null ? `${f(x.w, 1)} → ${f(x.tie.at, 1)} <small>${m.opts[x.tie.other]} ties when this weight reaches ${f(x.tie.at, 1)}</small>` : `${f(x.w, 1)} → ${f(x.tie.at, 1)} <small>${m.opts[x.tie.other]} ties (${x.change >= 0 ? '+' : '−'}${f(Math.abs(x.change) * 100)}%)</small>`) : `${f(x.w, 1)} <small>no single change of this weight moves the leader</small>` }));
+      if (finite.length) rows.push({ dt: 'Most sensitive weight', dd: `${esc(m.crit[finite[0].c].name)} <small>${f(finite[0].w, 1)} → ${f(finite[0].tie!.at, 1)} (${finite[0].change! >= 0 ? '+' : '−'}${f(Math.abs(finite[0].change!) * 100)}%) makes ${esc(m.opts[finite[0].tie!.other])} tie with ${esc(m.opts[lead])}</small>`, primary: true, cls: Math.abs(finite[0].change!) < 0.25 ? 'warn' : 'ok' });
+      else rows.push({ dt: 'Most sensitive weight', dd: `none <small>${esc(m.opts[lead])} leads at any single weight</small>`, primary: true, cls: 'ok' });
+      sens.forEach((x) => rows.push({ dt: esc(m.crit[x.c].name), dd: x.tie ? (x.change === null ? `${f(x.w, 1)} → ${f(x.tie.at, 1)} <small>${esc(m.opts[x.tie.other])} ties when this weight reaches ${f(x.tie.at, 1)}</small>` : `${f(x.w, 1)} → ${f(x.tie.at, 1)} <small>${esc(m.opts[x.tie.other])} ties (${x.change >= 0 ? '+' : '−'}${f(Math.abs(x.change) * 100)}%)</small>`) : `${f(x.w, 1)} <small>no single change of this weight moves the leader</small>` }));
       // the plot selector holds the form row: find that row among the criteria used
       const c = m.rows.indexOf(+field('sc').value);
       if (c < 0) { notes.push(['warn', 'The criterion to plot is not used: it has no name or a missing value. Choose another, or complete that row.']); return null; }
@@ -247,8 +249,8 @@ const CRIT: [string, 'max' | 'min', (number | string)[]][] = [
       if (!m.haveW) { needW(rows, notes, 'how often each option wins when the scores and weights are uncertain'); return null; }
       if (!(u >= 0 && u <= 0.5 && v >= 0 && v <= 1)) { notes.push(['bad', 'Enter a score uncertainty from 0 to 0.5 and a weight uncertainty from 0 to 100%.']); return null; }
       const p = monteCarlo(m.s, m.w, u, v, 4000, 1), r = ranking(p);
-      rows.push({ dt: 'Wins most often', dd: `${m.opts[r[0]]}: ${f(p[r[0]] * 100)}% <small>of 4000 trials · ${m.opts[r[1]]} ${f(p[r[1]] * 100)}%</small>`, primary: true, cls: p[r[0]] < 0.7 ? 'warn' : 'ok' });
-      r.slice(1).forEach((j) => rows.push({ dt: m.opts[j], dd: p[j] > 0 && p[j] < 0.001 ? 'less than 0.1%' : `${f(p[j] * 100, p[j] > 0 && p[j] < 0.01 ? 1 : 0)}%` }));
+      rows.push({ dt: 'Wins most often', dd: `${esc(m.opts[r[0]])}: ${f(p[r[0]] * 100)}% <small>of 4000 trials · ${esc(m.opts[r[1]])} ${f(p[r[1]] * 100)}%</small>`, primary: true, cls: p[r[0]] < 0.7 ? 'warn' : 'ok' });
+      r.slice(1).forEach((j) => rows.push({ dt: esc(m.opts[j]), dd: p[j] > 0 && p[j] < 0.001 ? 'less than 0.1%' : `${f(p[j] * 100, p[j] > 0 && p[j] < 0.01 ? 1 : 0)}%` }));
       if (p[r[0]] < 0.7) notes.push(['warn', 'No option wins in more than 70% of the trials. The matrix cannot separate them: decide on the criteria it does not hold (risk, schedule, programme preference), and record that.']);
       notes.push(['', 'An option that never wins can still be the safe second choice. Keep it alive until the leader is proven.']);
       return () => {

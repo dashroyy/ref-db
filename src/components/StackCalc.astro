@@ -29,6 +29,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
     <form data-form onsubmit="return false">
       <fieldset data-panel="lin">
         <legend>The loop: one row for each arrow</legend>
+        <input type="hidden" name="rows_state" data-label="Rows" />
         <div class="sk-list" data-rows></div>
         <div class="sk-btns">
           <button type="button" class="chip" data-act="add">+ Add a row</button>
@@ -221,7 +222,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
 <script>
   import {
     capability, radialStack, parseOffsets, rowLimits, toContributors, groupedStack, groupedMonteCarlo, thermalShift,
-    allocate, itGrade, rowsToText, rowsFromText, rng, gauss, sigmaOf, type StackRow, type TolFormat, type GdtKey, type AllocMethod,
+    allocate, itGrade, rowsToText, rowsFromState, rowsFromText, rng, gauss, sigmaOf, type StackRow, type TolFormat, type GdtKey, type AllocMethod,
   } from '../lib/stack';
   import { floatingTolerance, fixedTotal, holeWithoutProjection } from '../lib/gdt';
   import { itValue } from '../lib/fits';
@@ -750,7 +751,12 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
       ? 'Each row’s share of the variance (red) and of the worst case (grey). The dashed line is 50%: a row past it controls the stack.'
       : 'Each part varies inside its band, drawn from the nominal (dashed line). An amber band is a uniform part. Press “Build assemblies” to draw assemblies one at a time: each small dot is a part, the large dot is the result, and the histogram builds below against the worst-case and RSS bands and the limits. “Run all” shows the full Monte Carlo.');
 
+    // the rows, for a saved case or a link. Only known fields with the correct type come back.
+    const kept = field('rows_state') as HTMLInputElement;
+    const keepRows = () => { kept.value = JSON.stringify(rows); kept.dataset.say = rowsToText(rows).trim().split('\n').join('; '); };
+    kept.addEventListener('change', () => { const l = rowsFromState(kept.value, OPTS.formats.map((x) => x.key)); if (l) { rows = l; selected = -1; stopPlay(); run(); render(); } });
     function run() {
+      keepRows();
       const out: Row[] = [], notes: [string, string][] = [];
       head.innerHTML = ''; head.className = 'sk-head';
       if (mode !== 'lin' && mode !== 'alloc') table.innerHTML = '';
@@ -766,7 +772,8 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
       if (draw) draw(); else svg.replaceChildren();
       if (mode === 'lin') { // refresh the share bars in the list without rebuilding the editor
         box.querySelectorAll<HTMLElement>('.sk-item').forEach((it) => {
-          const i = +it.dataset.i!, k = rows.slice(0, i + 1).filter((x) => x.on !== false).length - 1;
+          const i = +it.dataset.i!; if (!rows[i]) return; // the list is drawn again after this
+          const k = rows.slice(0, i + 1).filter((x) => x.on !== false).length - 1;
           const bar = it.querySelector<HTMLElement>('.sk-bar i'); if (bar) bar.style.width = `${(100 * (rows[i].on === false ? 0 : varShare[k] ?? 0)).toFixed(1)}%`;
         });
       }

@@ -14,6 +14,7 @@ const sections = [['AS568', SECTIONS], ['BS 4518', METRIC_SECTIONS], ['ISO 3601-
   </div>
   <div class="calc-body">
     <form data-form onsubmit="return false">
+      <input type="hidden" name="pick" value="-222" />
       <fieldset data-panel="find">
         <div class="row2">
           <label>Series<select name="ser"><option value="">All</option>{SERIES.map((s) => <option value={s.key}>{s.name}</option>)}</select></label>
@@ -156,7 +157,13 @@ const sections = [['AS568', SECTIONS], ['BS 4518', METRIC_SECTIONS], ['ISO 3601-
         : '<li>A rod ring sits at or slightly under the rod: its ID up to about 5% smaller. A ring larger than the rod is loose in its groove.</li>');
     }
 
-    const run = () => (mode === 'find' ? runFind() : runGroove());
+    // the selected ring is also a hidden field, so that a saved case or a link brings it back
+    const run = () => {
+      const f = form.elements.namedItem('pick') as HTMLInputElement;
+      if (ring(f.value)) picked = f.value;
+      if (mode === 'find') runFind(); else runGroove();
+      f.value = picked;
+    };
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
     tabs.forEach((b) => b.addEventListener('click', () => {
       mode = b.dataset.tab!;
@@ -164,7 +171,7 @@ const sections = [['AS568', SECTIONS], ['BS 4518', METRIC_SECTIONS], ['ISO 3601-
       root.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== mode));
       run();
     }));
-    root.addEventListener('click', (e) => { const tr = (e.target as Element).closest<HTMLElement>('tr[data-dash]'); if (tr) { picked = tr.dataset.dash!; run(); } });
+    root.addEventListener('click', (e) => { const tr = (e.target as Element).closest<HTMLElement>('tr[data-dash]'); if (tr) { (form.elements.namedItem('pick') as HTMLInputElement).value = tr.dataset.dash!; run(); } });
     form.addEventListener('input', run);
     form.addEventListener('change', run);
     root.querySelector('[data-copy]')!.addEventListener('click', async (ev) => {

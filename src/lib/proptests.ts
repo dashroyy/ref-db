@@ -87,6 +87,15 @@ export function capabilityAt(fit: Fit, L: number, p: number, gamma = 0.95) {
   return { mean, k, h, lower: mean - k * fit.s, inside: L >= fit.range[0] && L <= fit.range[1] };
 }
 
+/** The lower bound along a curve, for a chart. The factor changes smoothly with the leverage, so it is calculated at 12 leverages and
+ *  interpolated between them: a chart of 121 points then takes a tenth of the time. Use capabilityAt for a number that is shown. */
+export function lowerCurve(fit: Fit, grid: number[], p: number, gamma = 0.95): number[] {
+  const hs = grid.map((L) => Math.log(fit.leverage(L))), a = Math.min(...hs), b = Math.max(...hs), n = 11;
+  if (!(b > a)) return grid.map((L) => capabilityAt(fit, L, p, gamma).lower);
+  const ks = Array.from({ length: n + 1 }, (_, i) => regressionK(fit.nu, Math.exp(a + ((b - a) * i) / n), p, gamma));
+  return grid.map((L, j) => { const u = ((hs[j] - a) / (b - a)) * n, i = Math.min(n - 1, Math.floor(u)); return fit.predict(L) - (ks[i] + (ks[i + 1] - ks[i]) * (u - i)) * fit.s; });
+}
+
 export interface Corrections {
   biaxial: number; // ratio of the biaxial to the uniaxial capability, from strip-biaxial tests
   ageing: number; // fraction of the capability left at the end of life, from ageing and surveillance tests

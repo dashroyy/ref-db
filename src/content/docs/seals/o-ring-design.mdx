@@ -94,7 +94,7 @@ Then add the changes that occur after assembly:
 
 ## O-ring sizes and tolerances
 
-Every tool on this site that takes an O-ring reads it from one **O-ring library**. The O-ring calculator uses two standards:
+Every tool on this site that takes an O-ring reads it from one **O-ring library**. The O-ring calculator and the size finder use four standards. These two are the most common for new hardware here:
 
 - **SAE AS568:** all 369 inch sizes. Each dash number has its inside diameter and its ID tolerance; each series has its
   section and its section tolerance. 349 of the sizes are also in ISO 3601-1. The 20 boss-port sizes (-901 to -932) are
@@ -115,8 +115,8 @@ Every tool on this site that takes an O-ring reads it from one **O-ring library*
 | BS 4518 | 5.7 mm | ±0.12 mm | by size range |
 | BS 4518 | 8.4 mm | ±0.15 mm | by size range |
 
-The size finder below also has **ISO 3601-1 Series A** (metric aerospace sizes) and **JIS B 2401** (the sizes in Japanese
-machines). [O-ring data](../o-ring-data/) has all of the tables, with the grooves, back-up rings and compounds.
+The other two are **ISO 3601-1 Series A** (metric aerospace sizes) and **JIS B 2401** (the sizes in Japanese
+machines). Select one in step 2 of the calculator, or in the size finder. [O-ring data](../o-ring-data/) has all of the tables, with the grooves, back-up rings and compounds.
 
 **Name the class when you order to ISO 3601-1.** Class A has the AS568 tolerances. Class B is wider: for a ring of 133 mm
 inside diameter it permits ±1.05 mm, and class A permits ±0.94 mm.
@@ -190,7 +190,9 @@ section from the diameter, a stock ring with 1–5% stretch (or against the pres
 the target squeeze and fill, and back-up rings if the extrusion check needs them, and writes them into the steps.
 
 The housing material comes from the [material library](../../materials/selection/), so its expansion is the same as
-in the other tools. Its section and ID list come from the O-ring library, and the ID tolerance follows the ring you select. For a ring that is not an AS568 size, select **Other** and type the section, the ID and their tolerances.
+in the other tools. Its section and ID list come from the O-ring library, and the ID tolerance follows the ring you select. For a ring that is in none of the four standards, select **Other** and type the section, the ID and their tolerances.
+
+Step 4 has general values for each compound family. You can also select a **named compound**, and the checks then use the temperature limits, the TR-10 and the hardness class of that compound.
 
 <ORingCalc />
 

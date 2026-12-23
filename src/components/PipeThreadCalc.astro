@@ -9,7 +9,7 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
 <div class="calc ptcalc" data-ptcalc>
   <div class="calc-head"><span>Pipe threads: G, R and NPT</span><span class="head-btns"><button type="button" class="chip" data-copy>Copy table</button></span></div>
   <div class="hc-tabs" role="tablist" aria-label="Form">
-    {PIPE_FORMS.map((f, i) => <button type="button" role="tab" class="chip" data-form-key={f.key} aria-selected={i === 0 ? 'true' : 'false'}>{f.key === 'G' ? 'G (BSPP)' : f.key === 'R' ? 'R (BSPT)' : 'NPT'}</button>)}
+    {PIPE_FORMS.map((f, i) => <button type="button" role="tab" class="chip" data-tab={f.key} aria-selected={i === 0 ? 'true' : 'false'}>{f.key === 'G' ? 'G (BSPP)' : f.key === 'R' ? 'R (BSPT)' : 'NPT'}</button>)}
   </div>
   <div class="calc-body">
     <form data-form onsubmit="return false">
@@ -221,9 +221,9 @@ const SIZES = Object.fromEntries(PIPE_FORMS.map((f) => [f.key, sizes(f.key)]));
       $('[data-notes]').innerHTML = notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
     }
 
-    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-form-key]')];
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
     tabs.forEach((b) => b.addEventListener('click', () => {
-      pf = b.dataset.formKey as PipeForm;
+      pf = b.dataset.tab as PipeForm;
       tabs.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
       fillSizes(); run();
     }));

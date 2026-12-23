@@ -126,7 +126,7 @@ const tests = [
 </style>
 
 <script>
-  import { strainRate, logReducedRate, fitCapability, capabilityAt, allowable, loadStrains, type Fit } from '../lib/proptests';
+  import { strainRate, logReducedRate, fitCapability, capabilityAt, lowerCurve, allowable, loadStrains, type Fit } from '../lib/proptests';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
   import { toleranceFactor } from '../lib/allowables';
 
@@ -212,7 +212,7 @@ const tests = [
       const xs = [fit.range[0], fit.range[1], o.Li, o.Lc];
       const x0 = Math.floor(Math.min(...xs) - 0.5), x1 = Math.ceil(Math.max(...xs) + 0.5);
       const grid = Array.from({ length: 121 }, (_, k) => x0 + ((x1 - x0) * k) / 120);
-      const lower = grid.map((L) => capabilityAt(fit, L, o.p).lower);
+      const lower = lowerCurve(fit, grid, o.p);
       const ys = [...pts.map((q) => q.em), ...grid.map((L) => fit.predict(L)), ...lower].filter(Number.isFinite);
       const y0 = Math.max(0, Math.floor(Math.min(...ys) / 5) * 5), y1 = Math.ceil(Math.max(...ys) / 5) * 5 + 2;
       const X = (L: number) => Lm + ((L - x0) / (x1 - x0)) * (W - Lm - R), Y = (e: number) => T + (1 - (e - y0) / (y1 - y0)) * (H - T - B);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { strainRate, logReducedRate, fitCapability, regressionK, capabilityAt, allowable, loadStrains } from '../src/lib/proptests.ts';
+import { strainRate, logReducedRate, fitCapability, regressionK, capabilityAt, lowerCurve, allowable, loadStrains } from '../src/lib/proptests.ts';
 import { toleranceFactor } from '../src/lib/allowables.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -61,4 +61,12 @@ test('the load-case strains: the cool-down part follows the firing temperature',
   // against the generalised plane strain formula of the grain page (α_p 100e-6, α_c 12.3e-6, m = 3)
   const th = (dT: number) => dT * (((3 * 100e-6 - 12.3e-6) / 2) * (1 - 9) + 9 * 12.3e-6) * 100;
   close(warm.coolIgnition / s.coolIgnition, th(-80) / th(-100), 1e-12);
+});
+
+test('the fast lower bound of the chart agrees with the exact one', () => {
+  const L = [-6, -5, -3, -2, 0, 1, 3, 4, 6], fit = fitCapability(L, [18, 21, 27, 31, 36, 40, 38, 35, 30])!;
+  for (const p of [0.9, 0.99]) {
+    const grid = Array.from({ length: 121 }, (_, i) => -9 + (18 * i) / 120), fast = lowerCurve(fit, grid, p);
+    grid.forEach((x, i) => { const e = capabilityAt(fit, x, p); assert.ok(Math.abs(fast[i] - e.lower) < 0.005 * e.k * fit.s, `${x}: ${fast[i]} ${e.lower}`); });
+  }
 });

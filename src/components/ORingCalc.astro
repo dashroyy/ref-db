@@ -7,6 +7,12 @@ import data from '../data/orings.json';
 import MaterialSelect from './MaterialSelect.astro';
 import { withProps, DEFAULTS as D } from '../lib/materials';
 import { SECTIONS, METRIC_SECTIONS } from '../lib/oringdb';
+import ref from '../data/oringref.json';
+// named compounds of the families in the list, only the fields that the checks use
+// The extrusion table uses the hardness class of the name ("NBR 70"), not the measured value of the data sheet (68).
+const GRADES = ref.compounds.filter((c: any) => data.compounds.some((d) => d.code === c.family) && c.tMin != null && c.tMax != null)
+  .map(({ code, family, name, hard, tMin, tMax, tr10, media, note }: any) => ({ code, family, name, tMin, tMax, tr10, media, note,
+    cls: +(/\b(\d{2})\b/.exec(name)?.[1] ?? (hard ? Math.round(hard / 5) * 5 : 0)) || undefined }));
 const HOUSINGS = withProps(['alpha'], ['metal', 'composite']);
 const ALPHA = Object.fromEntries(HOUSINGS.map((m) => [m.key, m.alpha]));
 const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Temperature' }, { key: 'stats', name: 'Statistics' }, { key: 'dwg', name: 'Drawing' }, { key: 'mats', name: 'Compounds' }];
@@ -15,7 +21,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
 <div class="calc orcalc" data-orcalc>
   <div class="calc-head">
     <span>O-ring gland: design and worst-case check</span>
-    <span>AS568 · BS 4518 · screening values</span>
+    <span>AS568 · BS 4518 · ISO 3601-1 · JIS B 2401</span>
   </div>
   <div class="calc-body or-body">
     <div class="or-top">
@@ -78,6 +84,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
         <summary><span class="or-n">2</span> O-ring <small data-sum="ring"></small></summary>
         <div class="or-in">
           <div class="row2">
+            <label>Ring standard<select name="std"><option value="stock">AS568 and BS 4518</option><option value="ISO 3601-1 A">ISO 3601-1, Series A</option><option value="JIS B 2401">JIS B 2401</option></select></label>
             <label>Section (mm)<select name="cs"><optgroup label="AS568 / BS 1806 (inch)">{SECTIONS.map((c) => <option value={c} selected={c === 5.33}>{c.toFixed(2)}</option>)}</optgroup><optgroup label="BS 4518 (metric)">{METRIC_SECTIONS.map((c) => <option value={c}>{c.toFixed(1)}</option>)}</optgroup><option value="other">Other: type it</option></select></label>
             <label>Inside diameter (mm)<select name="id"></select></label>
             <label data-custom hidden>Section (mm)<input name="csX" type="number" min="0.5" step="any" value="5.33" /></label>
@@ -112,6 +119,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
             <label>Coldest (°C)<input name="tMin" type="number" step="any" value="-40" /></label>
             <label>Hottest (°C)<input name="tMax" type="number" step="any" value="60" /></label>
             <label>Compound<select name="cmp">{data.compounds.map((c) => <option value={c.code} selected={c.code === 'FKM'}>{c.code}: {c.name}</option>)}</select></label>
+            <label>Named compound<select name="grade"><option value="">None: general values</option></select></label>
             <label>Medium<select name="med">{data.media.map((m) => <option value={m.key}>{m.name}</option>)}</select></label>
             <label>Hardness (Shore A)<input name="hard" type="number" min="50" max="95" step="5" value="70" /></label>
             <label>Joint opening under pressure (mm)<input name="open" type="number" min="0" step="any" value="0" /></label>
@@ -151,6 +159,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
     fluid at temperature.
   </div>
   <script type="application/json" data-data set:html={JSON.stringify(data)}></script>
+  <script type="application/json" data-grades set:html={JSON.stringify(GRADES)}></script>
   <script type="application/json" data-alpha set:html={JSON.stringify(ALPHA)}></script>
 </div>
 
@@ -232,9 +241,9 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
 </style>
 
 <script>
-  import { analyseGland, nearestId, designGland, pointSqueeze, glandAt, CS_TOL, type ORingInputs, type Arrangement, type Duty, type Corner } from '../lib/oring';
+  import { analyseGland, nearestId, designFrom, pointSqueeze, glandAt, CS_TOL, type ORingInputs, type Arrangement, type Duty, type Corner } from '../lib/oring';
   import { monteCarlo } from '../lib/stack';
-  import { ringsFor, ringAt, idsFor } from '../lib/oringdb';
+  import { ringsFor, ISO_A_SECTIONS, JIS_SECTIONS, type RingStd } from '../lib/oringdb';
 
   const NS = 'http://www.w3.org/2000/svg';
   const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
@@ -261,17 +270,36 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
     let corner: Corner = 'nom', view = 'range', chipSel = -1, sweeping = 0;
     let last: { i: ORingInputs; g: ReturnType<typeof analyseGland>; checks: [string, Status, string][]; cmp: any; med: string } | null = null;
 
-    // Stock rings of the section from the O-ring library (AS568 or BS 4518): the ID tolerance follows the ring.
+    const GRADES: any[] = JSON.parse(root.querySelector('[data-grades]')!.textContent!);
+    const grade = () => GRADES.find((g) => g.code === val('grade') && g.family === val('cmp'));
+    const fillGrades = () => {
+      const l = GRADES.filter((g) => g.family === val('cmp')), sel = field('grade') as HTMLSelectElement, was = sel.value;
+      sel.innerHTML = `<option value="">${l.length ? 'None: general values' : 'None in the library'}</option>` + l.map((g) => `<option value="${g.code}">${g.code}: ${g.name}</option>`).join('');
+      if (l.some((g) => g.code === was)) sel.value = was;
+    };
+    // the standard sets the list of sections; the rings and both tolerances follow it
+    const std = () => (val('std') === 'stock' ? undefined : (val('std') as RingStd));
+    const stock = (field('cs') as HTMLSelectElement).innerHTML;
+    const sections = () => (std() === 'JIS B 2401' ? JIS_SECTIONS : ISO_A_SECTIONS);
+    const fillStd = () => {
+      const sel = field('cs') as HTMLSelectElement, was = sel.value, id = num('id') || 100;
+      sel.innerHTML = std() ? sections().map((c) => `<option value="${c}">${c.toFixed(2)}</option>`).join('') + '<option value="other">Other: type it</option>' : stock;
+      sel.value = was === 'other' ? was : String(nearestId([...sel.options].map((o) => +o.value).filter(Number.isFinite), +was));
+      fillIds(id);
+    };
+    const rings = (cs: number) => ringsFor(cs, std());
+
+    // The rings of the section from the O-ring library: the tolerances follow the ring.
     const fillIds = (keep?: number) => {
       if (custom()) return;
-      const rings = ringsFor(+val('cs')), ids = rings.map((r) => r.id);
+      const list = rings(+val('cs')), ids = list.map((r) => r.id);
       const sel = field('id') as HTMLSelectElement;
-      sel.innerHTML = rings.map((r) => `<option value="${r.id}">${r.dash} · ${r.id.toFixed(2)}</option>`).join('');
+      sel.innerHTML = list.map((r) => `<option value="${r.id}">${r.dash} · ${r.id.toFixed(2)}</option>`).join('');
       if (keep) sel.value = String(nearestId(ids, keep));
-      field('csTol').value = String(CS_TOL[(+val('cs')).toFixed(2)] ?? 0.1);
+      field('csTol').value = String(list[0]?.csTol ?? CS_TOL[(+val('cs')).toFixed(2)] ?? 0.1);
       setIdTol();
     };
-    const setIdTol = () => { const r = ringAt(+val('cs'), +val('id')); if (r) field('idTol').value = r.idTol.toFixed(2); };
+    const setIdTol = () => { const r = rings(+val('cs')).find((x) => Math.abs(x.id - +val('id')) < 0.02); if (r) field('idTol').value = r.idTol.toFixed(2); };
     const labels = () => {
       const a = arr();
       const set = (k: string, t: string, show = true) => {
@@ -337,7 +365,13 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       const missing = required().filter(([n]) => !Number.isFinite(num(n))).map(([, l]) => l);
       if (missing.length) { invalid(missing); return; }
       const i = inputs(), g = analyseGland(i);
-      const cmp = data.compounds.find((c: any) => c.code === val('cmp')), med = val('med');
+      const fam = data.compounds.find((c: any) => c.code === val('cmp')), gr = grade(), med = val('med');
+      // a named compound replaces the limits of its family; a medium that its data does not give stays at the family value
+      const cmp = { ...fam, label: gr ? `${gr.code} (${fam.code})` : fam.code, ...(gr ? { tMin: gr.tMin, tMax: gr.tMax, media: { ...fam.media, ...gr.media } } : {}) };
+      // above the limit of the family, the higher limit of a named compound is often for a short life
+      const longLife = gr && i.tMax > fam.tMax && i.tMax <= cmp.tMax ? ` This is above the usual ${fam.tMax} °C for ${fam.code}: confirm the life at this temperature with the maker.` : '';
+      const note = gr?.note ? ` Data note: ${gr.note}` : '';
+      const recover = Math.max(cmp.tMin + 15, (gr?.tr10 ?? -Infinity) + 10);
       const checks: [string, Status, string][] = [];
       const [nLo, nHi] = g.bands.nom, [wLo, wHi] = g.bands.wc, sqWorstMin = Math.min(g.sqMinEol, g.sqMinPressurised);
       checks.push(['Nominal squeeze', g.sqNom * 100 >= nLo && g.sqNom * 100 <= nHi ? 'ok' : 'warn', `${pct(g.sqNom)} against a ${nLo}–${nHi}% target for this duty.`]);
@@ -353,10 +387,10 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       else if (i.hardness < 70) checks.push(['Extrusion', g.backupNeeded ? 'bad' : 'warn', `The extrusion table covers 70 to 90 Shore A. A ${i.hardness} Shore ring extrudes at a smaller gap than the 70 Shore value${g.extrusionLimit > 0 ? ` (approximately ${g.extrusionLimit.toFixed(2)} mm at ${i.pressure} MPa)` : ''}, and the diametral clearance is up to ${g.clearancePressurised.toFixed(3)} mm. Fit a back-up ring or use the maker's data.`]);
       else checks.push(['Extrusion', !g.backupNeeded ? 'ok' : 'bad', g.extrusionLimit === 0 ? `At ${i.pressure} MPa a ${i.hardness} Shore ring needs a back-up ring at any gap.` : `Diametral clearance up to ${g.clearancePressurised.toFixed(3)} mm against approximately ${g.extrusionLimit.toFixed(2)} mm for ${i.hardness} Shore at ${i.pressure} MPa. Make the fit tighter, use a harder ring, or fit a back-up ring on the low-pressure side.`]);
       const tOk = i.tMin >= cmp.tMin && i.tMax <= cmp.tMax;
-      checks.push(['Temperature', tOk ? 'ok' : 'bad', `${cmp.code} is usually good for ${cmp.tMin} to ${cmp.tMax} °C; the service is ${i.tMin} to ${i.tMax} °C.`]);
+      checks.push(['Temperature', !tOk ? 'bad' : longLife ? 'warn' : 'ok', `${cmp.label} is usually good for ${cmp.tMin} to ${cmp.tMax} °C; the service is ${i.tMin} to ${i.tMax} °C.${longLife}${note}`]);
       const m = cmp.media[med];
-      checks.push(['Medium', m === 'ok' ? 'ok' : m === 'lim' ? 'warn' : 'bad', `${cmp.code} in ${data.media.find((x: any) => x.key === med).name.toLowerCase()}: ${m === 'ok' ? 'usually compatible' : m === 'lim' ? 'limited: check the grade' : 'not compatible'}.${med === 'gox' || med === 'lox' ? ' A rating is not an ignition approval: the exact seal must pass an ignition test in oxygen.' : ''}`]);
-      if (i.opening > 0 && i.tMin < cmp.tMin + 15) checks.push(['Cold recovery', 'bad', 'The joint opens under pressure while the ring is within 15 °C of its low-temperature limit. A cold ring recovers slowly and may not follow the gap: the Challenger failure mechanism. Check recovery at temperature (TR-10), keep the ring warm, or design the joint not to open.']);
+      checks.push(['Medium', m === 'ok' ? 'ok' : m === 'lim' ? 'warn' : 'bad', `${cmp.label} in ${data.media.find((x: any) => x.key === med).name.toLowerCase()}: ${m === 'ok' ? 'usually compatible' : m === 'lim' ? 'limited: check the grade' : 'not compatible'}.${med === 'gox' || med === 'lox' ? ' A rating is not an ignition approval: the exact seal must pass an ignition test in oxygen.' : ''}`]);
+      if (i.opening > 0 && i.tMin < recover) checks.push(['Cold recovery', 'bad', `The joint opens under pressure while the ring is near its low-temperature limit.${gr ? (gr.tr10 != null ? ` The TR-10 of ${gr.code} is ${gr.tr10} °C.` : ` The data gives no TR-10 for ${gr.code}.`) : ''} A cold ring recovers slowly and may not follow the gap: the Challenger failure mechanism. Check recovery at temperature (TR-10), keep the ring warm, or design the joint not to open.`]);
       last = { i, g, checks, cmp, med };
 
       // headline
@@ -375,7 +409,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       sum('type', `${arr() === 'piston' ? 'plug groove' : arr() === 'rod' ? 'bore groove' : 'face'}, ${val('duty')}`);
       sum('ring', `${i.id.toFixed(2)} × ${i.cs.toFixed(2)}`);
       sum('hw', arr() === 'face' ? `depth ${i.groove.min}–${i.groove.max}` : `bore ${i.bore.min}–${i.bore.max}`);
-      sum('svc', `${i.pressure} MPa, ${i.tMin} to ${i.tMax} °C, ${cmp.code}`);
+      sum('svc', `${i.pressure} MPa, ${i.tMin} to ${i.tMax} °C, ${cmp.label}`);
       sum('mat', `α ${(i.alphaM * 1e6).toFixed(1)}, set ${num('cset')}%`);
       root.querySelector('[data-idhint]')!.textContent = i.arrangement === 'piston' ? `Pick the stock ID just below the groove root (${((i.groove.min + i.groove.max) / 2).toFixed(2)} mm) for 1–5% stretch.`
         : i.arrangement === 'rod' ? 'Pick the stock ID at or just below the rod diameter, so that the ring OD sits against the groove.'
@@ -526,11 +560,12 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       } else {
         svg.style.display = 'none';
         const { cmp, med } = last;
-        html.innerHTML = `<div class="tw"><table><thead><tr><th>Compound</th><th>Range °C</th><th>Fit</th><th>Notes</th></tr></thead><tbody>${data.compounds.map((c: any) => {
+        const gr = grade(), list = gr ? [{ ...cmp, code: gr.code, name: gr.name, note: gr.note ?? '', watch: '', named: true }, ...data.compounds] : data.compounds;
+        html.innerHTML = `<div class="tw"><table><thead><tr><th>Compound</th><th>Range °C</th><th>Fit</th><th>Notes</th></tr></thead><tbody>${list.map((c: any) => {
           const tOk = i.tMin >= c.tMin && i.tMax <= c.tMax, m = c.media[med], fit = !tOk || m === 'no' ? 'bad' : m === 'lim' ? 'warn' : 'ok';
-          return `<tr class="${c.code === cmp.code ? 'sel' : ''}"><td><b>${c.code}</b> ${c.name}</td><td>${c.tMin} to ${c.tMax}</td><td class="st-${fit}">${fit === 'ok' ? '✓ suitable' : fit === 'warn' ? '! check grade' : '✗ ' + (!tOk ? 'temperature' : 'medium')}</td><td>${c.note} <em>${c.watch}</em></td></tr>`;
+          return `<tr class="${gr ? (c.named ? 'sel' : '') : c.code === cmp.code ? 'sel' : ''}"><td><b>${c.code}</b> ${c.name}</td><td>${c.tMin} to ${c.tMax}</td><td class="st-${fit}">${fit === 'ok' ? '✓ suitable' : fit === 'warn' ? '! check grade' : '✗ ' + (!tOk ? 'temperature' : 'medium')}</td><td>${c.note} <em>${c.watch}</em></td></tr>`;
         }).join('')}</tbody></table></div>`;
-        cap.textContent = 'Each compound against this temperature range and medium. Select a compound in step 4.';
+        cap.textContent = `Each compound against this temperature range and medium. ${gr ? 'The first row is your named compound. The other rows are general values.' : 'Select a compound in step 4.'}`;
       }
     }
 
@@ -580,25 +615,40 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
         root.querySelector('[data-design-hint]')!.textContent = `Fill in the target squeeze and fill, the pressure, the hardness and ${a === 'face' ? 'the groove OD or ID and the flange gap' : 'the bore and the plug or rod'} first.`;
         return;
       }
-      const csSel = val('dCs'), csUse = csSel === 'auto' ? (mating < 20 ? 1.78 : mating < 50 ? 2.62 : mating < 120 ? 3.53 : mating < 300 ? 5.33 : 6.99) : +csSel;
+      const csSel = val('dCs'); let csUse = csSel === 'auto' ? (mating < 20 ? 1.78 : mating < 50 ? 2.62 : mating < 120 ? 3.53 : mating < 300 ? 5.33 : 6.99) : +csSel;
       const bu = val('dBu');
-      const d = designGland({
+      // with a different standard: the section nearest to the usual one that has a ring of the correct size. JIS V rings are for vacuum flanges.
+      const list = (std() ? [...sections()].sort((x, y) => Math.abs(x - csUse) - Math.abs(y - csUse)) : [csUse]).map((c) => ({ cs: c, ids: rings(c).filter((x) => !x.dash.startsWith('V')).map((x) => x.id) }));
+      const { d, error } = designFrom({
         arrangement: a, duty: i.duty, mating, pressureInside: val('dSide') !== 'out', pressure: i.pressure, hardness: i.hardness,
         clearance: clr, squeeze: num('dSq') / 100, fill: num('dFill') / 100,
-        cs: csUse, ids: idsFor(csUse), backups: bu === 'auto' ? undefined : +bu,
-      });
+        backups: bu === 'auto' ? undefined : +bu,
+      }, list);
       field('cs').value = String(d.cs);
       fillIds(d.id);
       field('id').value = String(d.id);
-      field('csTol').value = String(CS_TOL[d.cs.toFixed(2)] ?? d.csTol);
-      field('idTol').value = d.idTol.toFixed(2);
+      setIdTol();
       field('grooveMin').value = (d.groove - 0.05).toFixed(a === 'face' ? 2 : 3); field('grooveMax').value = (d.groove + 0.05).toFixed(a === 'face' ? 2 : 3);
       field('wMin').value = d.width.toFixed(2); field('wMax').value = (d.width + 0.2).toFixed(2);
       field('buN').value = String(d.backups);
       run();
+      if (error > 0) root.querySelector('[data-design-hint]')!.textContent = `No ring of this list has the usual stretch or fit for this size. The nearest one is ${d.id.toFixed(2)} × ${d.cs.toFixed(2)} mm. Read the checks, or select a different section or standard.`;
     });
     field('cs').addEventListener('change', () => fillIds(num('id') || 100));
     field('id').addEventListener('change', setIdTol);
+    field('std').addEventListener('change', fillStd);
+    // the hardness follows the named compound, and goes back when the compound goes. A value that the reader typed stays.
+    let ownHard = '', setHard = '';
+    const followGrade = () => {
+      const g = grade(), h = field('hard');
+      if (h.value !== setHard) ownHard = h.value;
+      setHard = g?.cls ? String(g.cls) : '';
+      h.value = setHard || ownHard;
+    };
+    ownHard = field('hard').value;
+    field('cmp').addEventListener('change', () => { fillGrades(); followGrade(); });
+    field('grade').addEventListener('change', followGrade);
+    fillGrades();
     let deb = 0;
     form.addEventListener('input', () => { window.clearTimeout(deb); deb = window.setTimeout(run, 120); });
     form.addEventListener('change', run);
