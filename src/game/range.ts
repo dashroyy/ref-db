@@ -18,6 +18,9 @@ import { caseRi, endInsulOf, frameAt, grainOd, propOf, P_AMB, type Firing, type 
 
 export const AXIS = 1.25; // height of the motor above the ground, m
 
+// A lamp, a flash or a flame that is out, or that is in shadow at this point, is worth no sum. The picture is the same, and the range is never without lights that are out
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) RE_Direct( directLight,');
+
 /** `weak`: a computer without a graphics card of its own, which gets a coarser sky. */
 export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE.WebGLRenderer, weak = false) {
   const field = makeField(), M = ownMaterials(shared); glowing(M.cone, field); glowing(M.graphite, field); faces(M, 0.035); field.u.uGlowK.value = 0.1; let design = first;
@@ -28,7 +31,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   const rod = (r: number, l: number, m: THREE.Material) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 16), m);
 
   // Land, sky and wood
-  const { mirror, u: land, world: landLook, far, foot } = makeGround(scene), sky = makeSky(renderer, land.uTile, weak), wood = makeWood(land.uTile), place = makePlace(scene, M); add(sky.mesh, undefined, false); wood.tufts(place.grass, place.shrubs); scene.add(wood.group); far(FAR); land.uRoof.value.set((ROOF.x0 + ROOF.x1) / 2, 0, (ROOF.x1 - ROOF.x0) / 2 - 0.7, ROOF.z - 0.7);
+  const { mirror, u: land, world: landLook, far, foot, quality: fineGround } = makeGround(scene), sky = makeSky(renderer, land.uTile, weak), wood = makeWood(land.uTile), place = makePlace(scene, M); add(sky.mesh, undefined, false); wood.tufts(place.grass, place.shrubs); scene.add(wood.group); far(FAR); land.uRoof.value.set((ROOF.x0 + ROOF.x1) / 2, 0, (ROOF.x1 - ROOF.x0) / 2 - 0.7, ROOF.z - 0.7);
   { const seen = mirror.onBeforeRender; mirror.onBeforeRender = (...a) => { wood.group.visible = false; seen.apply(mirror, a); wood.group.visible = true; }; } // the wet ground does without the wood, which is dark at that hour
 
   // The stand: a thrust block, a load cell, and a painted frame of beams (stand.ts)
@@ -164,8 +167,8 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   return {
     scene, field, setDesign, setWorld, setExhaust, cut: plume.section, cutU: plume.cutU, gasU: plume.gasU, see: plume.see, profile: plume.profile, setOpen, bore: (up: boolean) => motor.bore(open ? (up ? 1 : 0) : up ? 0 : 0.5), get size() { return K; }, get exposure() { return [1.35, 1.05, 2.2][hour]; }, get adapt() { return [1, 0.55, 0.15][hour]; }, exit, smoke, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
     quality(q: { mirror: boolean; mirrorSize: number; steps: number; density: number; fireShadow: boolean; shadow: boolean }) {
-      const level = q.density >= 1.3 ? 3 : q.fireShadow ? 2 : q.mirror ? 1 : 0; wood.quality(level); sky.size([2048, 3072, 4096, 6144][level]); sky.u.uFine.value = level ? 1 : 0; const map = level > 2 ? 4096 : 2048; if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; } stir = 4;
-      mirrors = q.mirror; mirror.visible = mirrors && land.uDamp.value > 0.2; mirror.getRenderTarget().setSize(q.mirrorSize, Math.round((q.mirrorSize * 9) / 16)); plume.u.uSteps.value = Math.round(q.steps * 0.85); /* the steps are closer together where the flame is, so fewer do */ density = q.density; fires[1].castShadow = q.fireShadow; lamps[0].castShadow = q.shadow;
+      const level = q.density >= 1.3 ? 3 : q.fireShadow ? 2 : q.mirror ? 1 : 0; wood.quality(level); fineGround(level); sky.size([2048, 3072, 4096, 6144][level]); sky.u.uFine.value = level ? 1 : 0; const map = level > 2 ? 4096 : 2048; if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; } stir = 4;
+      mirrors = q.mirror; mirror.visible = mirrors && land.uDamp.value > 0.2; mirror.getRenderTarget().setSize(...((n: number): [number, number] => [n, Math.round((n * 9) / 16)])(level === 1 ? 448 : q.mirrorSize)); plume.u.uSteps.value = Math.round(q.steps * 0.85); /* the steps are closer together where the flame is, so fewer do */ density = q.density; fires[1].castShadow = q.fireShadow; lamps[0].castShadow = q.shadow;
     },
     /** Advance by dt (s of motor time) to the time t after ignition, following a computed firing. Returns true at the instant of a burst. */
     step(dt: number, t: number, f: Firing | null, Fref: number, calm: boolean, heat: Heat | null = null) {

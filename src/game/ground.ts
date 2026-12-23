@@ -38,15 +38,15 @@ export function makeGround(scene: THREE.Scene) {
       if (green > 0.0 && inside + 0.05 * (near_.g - 0.5) > 0.0) { // concrete, cast in slabs and brushed across while it was wet
         vec2 g = P - vec2(${X0}, ${Z0}), cell = floor(g / vec2(${SX}, ${SZ})), f = fract(g / vec2(${SX}, ${SZ})), e = min(f, 1.0 - f) * vec2(${SX}, ${SZ}); float d = min(e.x, e.y), own = any2(cell + 3.0);
         bool turn = own > 0.80; vec2 r = turn ? P.yx : P; float w = (turn ? length(vec2(gx.y, gy.y)) : length(vec2(gx.x, gy.x))) / 0.026, rib = smoothstep(0.62, 0.20, w), ph = (r.x + 0.010 * sin(r.y * 1.7 + own * 9.0) + 0.016 * (near_.r - 0.5)) * 241.66; // ribs 26 mm apart. They fade out before they get finer than a pixel
-        float brush = texture2D(uTile, vec2(r.x * 1.9, r.y * 0.085) + own).g, brush2 = texture2D(uTile, vec2(r.x * 6.1, r.y * 0.21) + own * 3.0).g, full = smoothstep(0.02, 0.16, d) * smoothstep(0.30, 0.62, 0.55 * near_.r + 0.45 * patch_ + 0.25 * (near_.g - 0.5)) * 1.25;
+        vec2 both = texture2D(uTile, vec2(r.x * 2.9, r.y * 0.11) + own).rg; float brush = both.g, brush2 = both.r, full = smoothstep(0.02, 0.16, d) * smoothstep(0.30, 0.62, 0.55 * near_.r + 0.45 * patch_ + 0.25 * (near_.g - 0.5)) * 1.25;
         col = vec3(0.375, 0.312, 0.228) * (0.91 + 0.18 * any2(cell)) * (0.80 + 0.40 * patch_) * (0.84 + 0.32 * near_.g) * (0.82 + 0.22 * brush + 0.16 * brush2);
         col *= mix(1.0, 0.91 + 0.19 * sin(ph), rib * full); tilt.x += cos(ph) * 0.20 * rib * full; tilt = turn ? tilt.yx : tilt; tilt += (near_.ba - 0.5) * 0.30 * exp(-away * 0.08);
         col *= 1.0 - 0.26 * smoothstep(0.52, 0.74, near_.r) * smoothstep(0.46, 0.62, wide); col = mix(col, col * vec3(0.80, 0.63, 0.47), 0.40 * smoothstep(0.54, 0.74, texture2D(uTile, P / 5.3 + 0.7).r)); // old stains, dark and rusty
         float moss = smoothstep(0.40, 0.62, wide + 0.3 * (near_.g - 0.5)) * smoothstep(3.0, 7.0, length(P - vec2(1.0, 1.0))); col *= 1.0 - 0.34 * exp(-d / 0.07); col = mix(col, vec3(0.045, 0.052, 0.014), 0.8 * moss * line(d, 0.022 * near_.g + 0.012, px)); col *= 1.0 - 0.80 * line(d, 0.008, px); // dirt gathers along the joints, and weeds grow in them
         vec2 k = abs(P - vec2(0.62, 2.1)); float slot = max(k.x - 0.075, k.y - 6.5), bar = abs(fract(P.y * 7.0) - 0.5) * 0.1429; col = mix(col, vec3(0.115, 0.105, 0.095) * (0.7 + 0.6 * near_.g), 1.0 - smoothstep(-0.5 * px, 0.8 * px, slot)); col *= 1.0 - 0.93 * line(k.x, 0.030, px) * step(k.y, 6.45) * mix(1.0, smoothstep(0.004, 0.012, bar), smoothstep(0.03, 0.01, px)); // the drain: a steel channel with slots
         for (int i = 0; i < 2; i++) { vec2 o = i == 0 ? vec2(-6.0, 31.0) : vec2(27.0, -19.0); float R = i == 0 ? 27.6 : 30.0, a = abs(abs(length(P - o) - R) - 0.82) - 0.105; col *= 1.0 - 0.33 * (1.0 - smoothstep(-0.03, 0.03, a)) * smoothstep(0.30, 0.62, near_.r + 0.5 * (patch_ - 0.4)) * (0.7 + 0.6 * brush2); } // tyre marks
-        vec2 j = P - vec2(uJet.x, 0.0); float jr = length(j) / uJet.w, ja = atan(j.y, max(j.x, 0.01)), ray = texture2D(uTile, vec2(ja * 2.3, jr * 0.030)).r, ray2 = texture2D(uTile, vec2(ja * 7.0, jr * 0.05)).g, fan = smoothstep(0.50, 0.12, abs(ja) + 0.35 * (ray - 0.5)) * smoothstep(1.0, 3.2, jr) * smoothstep(15.0, 4.5, jr); // the fan that many jets have burnt
-        col = mix(col, col * vec3(0.80, 0.62, 0.45), 0.70 * fan * (0.5 + 0.8 * ray)); col *= 1.0 - 0.40 * fan * smoothstep(0.42, 0.68, ray2 * 0.6 + ray * 0.45) * smoothstep(9.0, 3.0, jr);
+        vec2 j = P - vec2(uJet.x, 0.0); float jr = length(j) / uJet.w; if (j.x > 0.0 && jr < 15.0 && abs(j.y) < j.x) { float ja = atan(j.y, max(j.x, 0.01)), ray = texture2D(uTile, vec2(ja * 2.3, jr * 0.030)).r, ray2 = texture2D(uTile, vec2(ja * 7.0, jr * 0.05)).g, fan = smoothstep(0.50, 0.12, abs(ja) + 0.35 * (ray - 0.5)) * smoothstep(1.0, 3.2, jr) * smoothstep(15.0, 4.5, jr); // the fan that many jets have burnt
+        col = mix(col, col * vec3(0.80, 0.62, 0.45), 0.70 * fan * (0.5 + 0.8 * ray)); col *= 1.0 - 0.40 * fan * smoothstep(0.42, 0.68, ray2 * 0.6 + ray * 0.45) * smoothstep(9.0, 3.0, jr); }
         vec2 b = (P - vec2(uJet.y, 0.0)) / vec2(2.3, 1.8); col *= 1.0 - 0.80 * uJet.z * smoothstep(1.15, 0.25, length(b) * (0.72 + 0.56 * near_.r)); // the mark of a burst
         LEAF(0.09)
         sheen = smoothstep(0.55, 0.9, wet); col *= 1.0 - (0.06 + 0.40 * uDamp) * smoothstep(0.0, 0.45, wet) - 0.30 * uDamp; rough = mix(0.90 - 0.25 * (near_.g - 0.5), 0.30, sheen); tilt *= 1.0 - sheen; // the rim of a puddle is damp and dark before it shines
@@ -65,7 +65,7 @@ export function makeGround(scene: THREE.Scene) {
       // shadows of what stands far out, and the shade of the wood on the grass in front of it
       if (uSunS.z > 0.0) { for (int i = 0; i < ${N}; i++) { if (uTall[i] <= 0.0) continue; vec4 b = uBox[i]; vec2 a0 = (b.xy - b.zw - P) / uSunS.xy, a1 = (b.xy + b.zw - P) / uSunS.xy, lo = min(a0, a1), hi = max(a0, a1); float t0 = max(max(lo.x, lo.y), 0.0), t1 = min(min(hi.x, hi.y), uTall[i]); shade *= 1.0 - uSunS.z * smoothstep(-0.03, 0.10, t1 - t0); }
         vec2 q = P + uSunS.xy * 5.5; if (rim > 25.0) shade *= 1.0 - 0.92 * uSunS.z * smoothstep(-2.2, 2.6, length(q - vec2(4.0, 0.0)) - edgeAt(atan(q.y, q.x - 4.0)) + 7.0 * (near_.r - 0.5)); }
-      for (int i = 0; i < 2; i++) open_ *= 1.0 - 0.62 * exp(-boxOff(P, uFoot[i]) / 0.22) * step(0.0, uFoot[i].z); for (int i = 0; i < ${N}; i++) open_ *= 1.0 - (uTall[i] > 0.0 ? 0.5 * exp(-boxOff(P, uBox[i]) / 0.6) : 0.0); open_ *= 1.0 - 0.66 * exp(-boxOff(P, uRoof) / 1.4); // less of the sky reaches the foot of a wall and the floor under the roof
+      for (int i = 0; i < 2; i++) open_ *= 1.0 - 0.62 * exp(-boxOff(P, uFoot[i]) / 0.22) * step(0.0, uFoot[i].z); float foot = 99.0; for (int i = 0; i < ${N}; i++) if (uTall[i] > 0.0) foot = min(foot, boxOff(P, uBox[i])); open_ *= 1.0 - 0.5 * exp(-foot / 0.6); open_ *= 1.0 - 0.66 * exp(-boxOff(P, uRoof) / 1.4); // less of the sky reaches the foot of a wall and the floor under the roof
       diffuseColor.rgb = col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(tilt.x, 1.0, tilt.y, 0.0)).xyz);')
@@ -101,7 +101,9 @@ export function makeGround(scene: THREE.Scene) {
   };
   const hills = [ridge(142, 8, 9, 4, 22, 0.9), ridge(158, 11, 15, 3, 24, 0.5)];
   return {
-    mirror, u, tile: u.uTile,
+    mirror, u,
+    /** Fewer readings of the noise for each point on a weak machine. The ribs and the joints are worked out, so they stay sharp. */
+    quality(level: number) { const n = [1, 2, 6, 6][level]; if (tile.anisotropy !== n) { tile.anisotropy = n; tile.needsUpdate = true; } },
     /** The colours of the ridges, how wet the ground is (1 after rain, 0 nearly dry), and the sun: its direction and how dark its shadows are. */
     world(colours: readonly number[], damp: number, sun: THREE.Vector3, dark: number) { hills.forEach((m, i) => m.color.set(colours[i])); u.uDamp.value = damp; u.uSunS.value.set(sun.x / sun.y, sun.z / sun.y, dark); },
     /** The buildings that stand outside the shadow map: [x, z, half width, half depth, height]. */
