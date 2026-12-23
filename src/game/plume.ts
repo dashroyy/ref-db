@@ -1,7 +1,7 @@
 // The exhaust: a volume that is ray-marched inside a cone from the nozzle exit. Pressure, temperature and the share of
 // exhaust at each point come from the flow solver (cfd.ts), so the bright cells and the length of the flame are results.
-// Glow follows the temperature and smoke follows the load of particles. The ragged edge, and the extra heat where the
-// exhaust burns with the air, are drawn.
+// The glow follows temperature and density, on an eased scale so that the screen does not run into white. Hot particles hide
+// the cells: a clean propellant shows them, a smoky one shows a dense body. The ragged edge and the burning with the air are drawn.
 import * as THREE from 'three';
 import { rng } from './materials.ts';
 import { JET, NOZ, type Level } from '../lib/game/exhaust.ts';
@@ -41,7 +41,7 @@ vec4 field(float x, float r){
 
 const FRAG = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uN; uniform float uT, uPower, uSteps, uLen, uFlame, uAsh, uHaze, uSoot; uniform vec3 uCam, uAmb, uTone; uniform float uView;
+uniform sampler3D uN; uniform float uT, uPower, uSteps, uLen, uFlame, uAsh, uHaze, uSoot, uClean; uniform vec3 uCam, uAmb, uTone; uniform float uView;
 varying vec3 vP; ${FIELD}
 const float SLOPE = 0.24;
 float hash(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -56,23 +56,32 @@ void main(){
   float dx = abs(d.x) < 1e-5 ? 1e-5 : d.x, sa = (0.0 - o.x) / dx, sb = (uLen - o.x) / dx;
   t0 = max(max(t0, min(sa, sb)), 0.0); t1 = min(t1, max(sa, sb));
   if (t1 <= t0) discard;
-  float ds = (t1 - t0) / uSteps, t = t0 + ds * fract(hash(gl_FragCoord.xy) + uT * 7.13);
+  // the steps lie closer together near the axis, where the cells are
+  float aa = max(dot(d.yz, d.yz), 1e-4), tc = clamp(-dot(o.yz, d.yz) / aa, t0, t1), w = uR0 * (1.3 + 0.16 * max(0.0, o.x + d.x * tc) / uR0) / sqrt(aa), ua = asinh((t0 - tc) / w), du = (asinh((t1 - tc) / w) - ua) / uSteps, e = exp(ua + du * fract(hash(gl_FragCoord.xy) + uT * 7.13)), eu = exp(du);
   vec3 L = vec3(0.0); float T = 1.0, on = min(1.0, uPower * 2.2), hot = 0.0;
   for (int i = 0; i < 96; i++){
     if (float(i) >= uSteps || T < 0.02) break;
-    vec3 p = o + d * t; t += ds;
+    vec3 p = o + d * (tc + 0.5 * w * (e - 1.0 / e)); float ds = 0.5 * w * (e + 1.0 / e) * du; e *= eu;
     float x = p.x, X = x / uR0, r = length(p.yz) / uR0;
     float n1 = texture(uN, vec3(x * 0.42 - uT * 5.2, p.yz * 0.75)).r, n2 = texture(uN, vec3(x * 1.5 - uT * 15.0, p.yz * 2.6 + 0.3)).g;
-    float n3 = texture(uN, vec3(x * 3.4 - uT * 26.0, p.yz * 5.6 + 0.6)).g, ridge = 1.0 - abs(2.0 * n2 - 1.0); // folds in the shear layer
-    float turb = (n1 - 0.5) * mix(1.5, 3.4, smoothstep(25.0, 80.0, X)) * smoothstep(6.0, 40.0, X) + (ridge - 0.62) * 0.75 * smoothstep(1.0, 14.0, X) + (n3 - 0.5) * 0.6 * smoothstep(0.0, 7.0, X);
+    float n3 = texture(uN, vec3(x * 3.4 - uT * 26.0, p.yz * 5.6 + 0.6)).g, ridge = 1.0 - abs(2.0 * n2 - 1.0), c2 = smoothstep(0.03, 0.12, ds), c3 = smoothstep(0.01, 0.05, ds); // folds in the shear layer. Detail finer than a step would turn into dots, so it fades out where the steps are long
+    float turb = (n1 - 0.5) * mix(1.5, 3.4, smoothstep(25.0, 80.0, X)) * smoothstep(6.0, 40.0, X) + (ridge - 0.62) * 0.75 * (1.0 - 0.8 * c2) * smoothstep(1.0, 14.0, X) + (n3 - 0.5) * 0.6 * (1.0 - c3) * smoothstep(0.0, 7.0, X);
     vec4 f = field(X, max(0.0, r * (1.0 + turb * smoothstep(0.1, 1.1, r)) ));
     // the solution is a mean. A real edge is made of eddies: smoke or clean air, and little in between
     float far = max(1.0, X / 37.0), wide = r / far, edge = 0.05 + 0.34 * smoothstep(3.0, 30.0, X) * n1 + 0.16 * smoothstep(1.0, 12.0, X) * (1.0 - n2);
-    float Y = clamp(f.a, 0.0, 1.0); Y *= smoothstep(edge * 0.55, edge * 1.25, Y * far) * smoothstep(1.0, 0.75, r / (1.7 + SLOPE * X)) * smoothstep(6.5, 4.5, wide); if (Y < 0.004) continue;
-    float fade = smoothstep(uLen, uLen * 0.4, x), Tk = 1000.0 * f.z + 3400.0 * uFlame * Y * (1.0 - Y) * smoothstep(0.02, 0.3, Y) * exp(-X / 75.0), rho = 352.0 / Tk * exp(f.y);
-    float load = Y * rho, cold = 1.0 - smoothstep(330.0, 520.0, Tk), sig = load * (uAsh + uHaze * cold) + uSoot * Y * 0.2, gas = load * 1.6;
-    vec3 glow = exp(-vec3(13300.0, 15700.0, 19300.0) * (1.0 / Tk - 1.0 / 2400.0)) * vec3(1.0, 0.50, 0.17); // black body, with the contrast eased for the screen
-    vec3 em = (sig * 0.5 + gas) * glow * uFlame * 62.0 + sig * uTone * (uAmb + vec3(1.0, 0.36, 0.09) * 0.55 * uFlame * exp(-X / 26.0));
+    float Y = clamp(f.a, 0.0, 1.0); Y *= smoothstep(edge * (0.55 - 0.25 * c2), edge * (1.25 + 0.9 * c2), Y * far) * smoothstep(1.0, 0.75, r / (1.7 + SLOPE * X)) * smoothstep(6.5, 4.5, wide); if (Y < 0.006) continue;
+    float fade = smoothstep(uLen, uLen * 0.4, x), Tk = 1000.0 * f.z + 3400.0 * uFlame * Y * (1.0 - Y) * smoothstep(0.02, 0.3, Y) * exp(-X / 75.0), ef = exp(f.y), rho = 352.0 / Tk * ef;
+    float load = Y * rho, cold = 1.0 - smoothstep(330.0, 520.0, Tk), thin = uView > 0.5 ? 1.0 : mix(0.30, 1.0, smoothstep(8.0, 45.0, X)), sig = load * (uAsh * thin + uHaze * cold) + uSoot * Y * 0.2, gas = load * 1.6; // young particles are hot and small, so the flame is clearer than the smoke
+    vec3 em;
+    if (uView > 0.5) em = (sig * 0.5 + gas) * exp(-vec3(13300.0, 15700.0, 19300.0) * (1.0 / Tk - 1.0 / 2400.0)) * vec3(1.0, 0.50, 0.17) * uFlame * 62.0; // for the sensors: black body
+    else {
+      float P = clamp(ef, 0.25, 3.0), old = exp(-X / 30.0), Tc = 1000.0 * f.z, core = smoothstep(0.45, 0.95, Y), rim = 4.0 * Y * (1.0 - Y) * smoothstep(0.03, 0.3, Y), lick = 0.35 + 1.5 * n2 * n2 + 0.5 * ridge * ridge;
+      vec3 bb = exp(-vec3(5600.0, 7900.0, 11800.0) * (1.0 / max(Tc, 500.0) - 1.0 / 1750.0)) * vec3(1.0, 0.60, 0.27);
+      em = gas * bb * P * uFlame * mix(26.0, 62.0, uClean) // the gas: brightest where a shock has pressed it together
+        + load * uAsh * thin * vec3(1.0, 0.55, 0.20) * mix(vec3(1.0, 0.92, 0.80), vec3(1.0, 0.60, 0.32), smoothstep(4.0, 34.0, X)) * uFlame * 1.35 * lick * mix(0.45, 1.5, smoothstep(-0.9, 0.7, f.y)) * old * (0.35 + 0.65 * core) // hot particles
+        + rim * vec3(1.0, 0.33, 0.055) * uFlame * lick * mix(5.5, 3.6, uClean) * smoothstep(-2.0, 9.0, X) * old // the outer layer burns with the air
+        + sig * uTone * (uAmb * smoothstep(2.0, 24.0, X) + vec3(1.0, 0.42, 0.13) * 0.42 * uFlame * old);
+    }
     float k = (sig + gas * 0.15) * fade * on;
     L += T * em * fade * on * (1.0 - exp(-k * ds)) / max(k, 1e-4); T *= exp(-k * ds); hot = max(hot, Tk * smoothstep(0.02, 0.25, Y));
   }
@@ -84,13 +93,18 @@ void main(){
 
 /** The section: a flat cut through the chamber, the nozzle and the jet, in the false colours of the flow panel. In the chamber the state of the gas changes along the axis only.
  * `uSee` 1 draws the pressure in the chamber on its own scale, 2 a sound wave, and 3 the hot gas as the eye might see it. */
-const CUT = /* glsl */ `uniform float uOf, uLow, uTop, uOn, uIn, uShift, uGain; uniform float uSee, uHead, uPhase, uSide, uClock; uniform vec3 uRoom; uniform sampler2D nA, nB, tRoom; varying vec3 vP; varying vec2 vS; ${FIELD}
+const CUT = /* glsl */ `uniform float uOf, uLow, uTop, uOn, uIn, uShift, uGain; uniform float uSee, uHead, uPhase, uSide, uClock; uniform vec3 uRoom; uniform vec2 uPort; uniform float uHeat; uniform sampler2D nA, nB, tRoom; varying vec3 vP; varying vec2 vS; ${FIELD}
 vec3 turbo(float t){ t = clamp(t, 0.0, 1.0); vec4 a = vec4(1.0, t, t * t, t * t * t); vec2 b = a.zw * a.z; return clamp(vec3(dot(a, vec4(0.1357, 4.6154, -42.6603, 132.1311)) + dot(b, vec2(-152.9424, 59.2864)), dot(a, vec4(0.0914, 2.1942, 4.843, -14.185)) + dot(b, vec2(4.2773, 2.8296)), dot(a, vec4(0.1067, 12.6419, -60.5820, 110.3628)) + dot(b, vec2(-89.9031, 27.3482))), 0.0, 1.0); }
 float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float n1(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
 vec3 swing(float v){ float a = abs(v); return mix(vec3(0.10, 0.13, 0.17), v > 0.0 ? mix(vec3(0.95, 0.30, 0.16), vec3(1.0, 0.86, 0.62), smoothstep(0.55, 1.0, a)) : mix(vec3(0.13, 0.47, 0.95), vec3(0.70, 0.92, 1.0), smoothstep(0.55, 1.0, a)), smoothstep(0.0, 0.6, a)); }
-void main(){ vec4 f, room = texture2D(tRoom, vec2(1.0 - vP.x / uHead, 0.25)); float al = uOn, rho = abs(vS.y);
-  if (uSee > 2.5) { float w = n1(vec2(vP.x * 8.0 - uClock * 7.0, vS.y * 3.5 + 4.0)) * 0.6 + n1(vec2(vP.x * 20.0 - uClock * 17.0, vS.y * 9.0)) * 0.4, k = 0.55 + 0.75 * w * w + 0.35 * rho * rho * rho; gl_FragColor = vec4(mix(vec3(1.0, 0.27, 0.045), vec3(1.0, 0.52, 0.17), w) * k * al * uGain * 1.5, 0.9 * al); return; }
+void main(){ vec4 f, room = texture2D(tRoom, vec2(1.0 - vP.x / uHead, 0.25)); float al = uOn, rho = min(1.0, abs(vS.y));
+  if (uSee > 2.5) { // the hot gas, mostly clear, so that the charge can be seen as it burns back. The middle of the port runs ahead of the walls, as the flow in a burning port does (cos πρ²/2), and faster towards the nozzle: the wisps bend into arrows
+    float X = clamp((vP.x - uPort.x) / (uPort.y - uPort.x), 0.0, 1.0), M = room.x, v = (0.05 + 0.10 * X + 0.55 * min(M, 0.9)) * (0.12 + 0.88 * cos(1.5708 * rho * rho)), s = 0.0;
+    for (int j = 0; j < 2; j++) { float ph = fract(uClock * 1.7 + 0.5 * float(j)), q = vP.x - v * ph + 7.3 * float(j) - floor(uClock * 1.7 + 0.5 * float(j)) * 0.37, a = n1(vec2(q * 15.0, vP.y * 21.0 + 40.0)), b = n1(vec2(q * 34.0 + 3.0 * a, vP.y * 52.0 + 90.0)); s += (1.0 - abs(2.0 * ph - 1.0)) * (0.62 * a + 0.38 * (1.0 - abs(2.0 * b - 1.0))); }
+    float st = smoothstep(0.40, 0.82, s), choke = smoothstep(0.10, 0.75, M) * smoothstep(3.0, 1.2, M), deep = sqrt(max(0.0, 1.0 - rho * rho)), skin = pow(rho, 7.0);
+    vec3 c = mix(vec3(1.0, 0.25, 0.035), vec3(1.0, 0.56, 0.19), clamp(st * 0.6 + choke, 0.0, 1.0)) * (0.10 + 0.34 * st + 0.10 * skin + 1.25 * choke * (0.55 + 0.7 * s)) * (0.45 + 0.55 * deep);
+    gl_FragColor = vec4(c * al * uGain * uHeat, al * (0.07 + 0.13 * st + 0.40 * choke)); return; }
   if (uSee > 0.5) { vec3 c; if (uSee < 1.5) { c = turbo(clamp((exp(room.y) - uLow) / (uTop - uLow), 0.015, 0.985)); al *= smoothstep(-1.5, -0.4, (exp(room.y) - uLow) / (uTop - uLow)) * 0.96 + 0.04; }
     else c = swing(room.w * uPhase * (uSide != 0.0 ? texture2D(tRoom, vec2(rho, 0.75)).x * (uSide < 0.0 ? sign(vS.y) : 1.0) : 1.0));
     gl_FragColor = vec4(pow(c, vec3(2.2)) * al * uGain, al); return; }
@@ -107,7 +121,7 @@ export function makePlume(exitR: number) {
   const geo = new THREE.BoxGeometry(LEN, 2 * W, 2 * W); geo.translate(LEN / 2, 0, 0);
   const none = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); none.needsUpdate = true;
   const shared = { tA: { value: none as THREE.Texture }, tB: { value: none as THREE.Texture }, uK: { value: 0 }, uFa: { value: 1 }, uFb: { value: 1 }, uR0: { value: exitR }, uPower: { value: 0 } };
-  const u = { ...shared, uN: { value: noise3() }, uT: { value: 0 }, uSteps: { value: 40 }, uFlame: { value: 1 }, uAsh: { value: 30 }, uHaze: { value: 0 }, uSoot: { value: 0 }, uTone: { value: new THREE.Vector3(0.8, 0.79, 0.78) }, uAmb: { value: new THREE.Vector3(0.1, 0.11, 0.14) }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() }, uView: { value: 0 } };
+  const u = { ...shared, uN: { value: noise3() }, uT: { value: 0 }, uSteps: { value: 40 }, uFlame: { value: 1 }, uAsh: { value: 30 }, uHaze: { value: 0 }, uSoot: { value: 0 }, uClean: { value: 0 }, uTone: { value: new THREE.Vector3(0.8, 0.79, 0.78) }, uAmb: { value: new THREE.Vector3(0.1, 0.11, 0.14) }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() }, uView: { value: 0 } };
   const vertexShader = 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   const mat = new THREE.ShaderMaterial({ uniforms: u, fragmentShader: FRAG, vertexShader, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.FrontSide });
   const mesh = new THREE.Mesh(geo, mat), box = new THREE.Box3(new THREE.Vector3(0, -W, -W), new THREE.Vector3(LEN, W, W));
@@ -118,7 +132,7 @@ export function makePlume(exitR: number) {
     mat.side = inside ? THREE.BackSide : THREE.FrontSide; mat.depthTest = !inside;
     mat.uniformsNeedUpdate = true;
   };
-  const cutU = { ...shared, uOf: { value: 0 }, uLow: { value: 0 }, uTop: { value: 4 }, uOn: { value: 1 }, uIn: { value: 0 }, uShift: { value: 0 }, uGain: { value: 1 }, uRoom: { value: new THREE.Vector3() }, uSee: { value: 0 }, uHead: { value: -1 }, uPhase: { value: 0 }, uSide: { value: 0 }, uClock: { value: 0 }, tRoom: { value: none as THREE.Texture }, nA: { value: none as THREE.Texture }, nB: { value: none as THREE.Texture } };
+  const cutU = { ...shared, uOf: { value: 0 }, uLow: { value: 0 }, uTop: { value: 4 }, uOn: { value: 1 }, uIn: { value: 0 }, uShift: { value: 0 }, uGain: { value: 1 }, uRoom: { value: new THREE.Vector3() }, uSee: { value: 0 }, uHead: { value: -1 }, uPhase: { value: 0 }, uSide: { value: 0 }, uClock: { value: 0 }, uPort: { value: new THREE.Vector2(-1, 0) }, uHeat: { value: 1 }, tRoom: { value: none as THREE.Texture }, nA: { value: none as THREE.Texture }, nB: { value: none as THREE.Texture } };
   const cutM = new THREE.ShaderMaterial({ uniforms: cutU, vertexShader: 'attribute vec2 side; varying vec3 vP; varying vec2 vS; void main(){ vP = position; vS = side; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: CUT, transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
   const insideM = cutM.clone(); insideM.uniforms = { ...cutU, uIn: { value: 1 } }; const gasM = cutM.clone(), gasU = { ...cutU, uIn: { value: 1 }, uSee: { value: 0 }, uLow: { value: 0 }, uTop: { value: 1 }, uOn: { value: 1 }, uGain: { value: 1 } }; gasM.uniforms = gasU;
   const jetCut = new THREE.Mesh(new THREE.BufferGeometry(), cutM), inner = new THREE.Mesh(new THREE.BufferGeometry(), insideM), gas = new THREE.Mesh(new THREE.BufferGeometry(), gasM), cut = new THREE.Group(); cut.add(jetCut, inner, gas); cut.visible = false; let showCut = false, ready = false, walls: Level | null = null, room: [number, number][] = [], bore = 0, under = 0, see = 0;
@@ -130,6 +144,7 @@ export function makePlume(exitR: number) {
   const outline = (upTo: number) => room.filter(([x]) => x < upTo).map(([x, r]) => (r < 0 ? [x, bore, under, -1] : [x, r, r, -1]) as [number, number, number, number]);
   /** The inside of the motor as a strip of columns: the chamber as it is cut on the upright plane, then the solved nozzle. */
   const line = () => {
+    const port = room.filter(([, r]) => r < 0); if (port.length) cutU.uPort.value.set(port[0][0], port[port.length - 1][0]);
     strip(gas, outline(Infinity)); if (!walls) return; const l = walls, r0 = shared.uR0.value, from = l.x[0] * r0, pts: [number, number, number, number][] = [...outline(from - 1e-4), [from, l.r[0] * r0, l.r[0] * r0, -1]], n = l.x.length - 1; for (let i = 0; i <= n; i++) pts.push([l.x[i] * r0, l.r[i] * r0, l.r[i] * r0, i / n]); strip(inner, pts);
   };
   const maps = new Map<Float32Array, THREE.Texture>(), tex = (l: Float32Array, w = JET.w, hh = JET.h) => { let t = maps.get(l); if (!t) { t = upload(l, w, hh); maps.set(l, t); if (maps.size > 28) { const [k, old] = maps.entries().next().value!; if (![shared.tA.value, shared.tB.value, cutU.nA.value, cutU.nB.value].includes(old)) { old.dispose(); maps.delete(k); } } } return t; };
@@ -149,7 +164,8 @@ export function makePlume(exitR: number) {
     see(v: number) { see = v; },  gasU,
     section(on: boolean) { showCut = on; },
     /** `still`: no firing yet, so the section shows the flow just after ignition. */
-    set(power: number, t: number, still: boolean) { shared.uPower.value = power; u.uT.value = t % 1000; mesh.visible = power > 0.002 && !(showCut && ready); cutU.uOn.value = still ? 1 : Math.min(1, power * 3); const solved = showCut && ready && cutU.uOn.value > 0.01; jetCut.visible = inner.visible = solved; gasU.uSee.value = see; gasU.uClock.value = t % 1000; gasU.uOn.value = see === 3 ? Math.min(1, power * 1.6) : cutU.uOn.value; gas.visible = see > 0 && gasU.uOn.value > 0.01 && !(showCut && ready && see === 3); cut.visible = solved || gas.visible; },
+    set(power: number, t: number, still: boolean) { shared.uPower.value = power; u.uT.value = t % 1000; mesh.visible = power > 0.002 && !(showCut && ready); cutU.uOn.value = still ? 1 : Math.min(1, power * 3); const solved = showCut && ready && cutU.uOn.value > 0.01; jetCut.visible = inner.visible = solved; gasU.uSee.value = see; gasM.depthTest = see === 3; // the straps and the stand are in front of the gas
+      gasU.uClock.value = t % 1000; gasU.uOn.value = see === 3 ? Math.min(1, power * 1.6) : cutU.uOn.value; gas.visible = see > 0 && gasU.uOn.value > 0.01 && !(showCut && ready && see === 3); cut.visible = solved || gas.visible; },
     dispose() { geo.dispose(); mat.dispose(); cutM.dispose(); insideM.dispose(); jetCut.geometry.dispose(); inner.geometry.dispose(); u.uN.value.dispose(); for (const m of maps.values()) m.dispose(); },
   };
 }

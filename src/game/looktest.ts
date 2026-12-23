@@ -53,8 +53,9 @@ const FINISH = {
       float m = uHaze * exp(-d * d * 90.0) * smoothstep(0.0, 0.06, d + 0.03);
       vec2 w = vec2(sin(p.y * 95.0 + uT * 23.0) + sin(p.x * 71.0 - uT * 31.0), cos(p.x * 88.0 - uT * 27.0) + sin(p.y * 63.0 + uT * 19.0)) * 0.0011 * m;
       vec3 c = texture2D(tDiffuse, vUv + w).rgb; vec2 v = vUv - 0.5; c *= 1.0 - dot(v, v) * 0.75;
-      c += (fract(sin(dot(gl_FragCoord.xy + fract(uT) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.006;
-      gl_FragColor = vec4(max(c, 0.0) * uExp, 1.0); }`,
+      c = max(c, 0.0) * uExp; // the grain is about one step of the screen at any brightness: the tone curve and the gamma come after it, so it is divided by their slope here
+      c += (fract(sin(dot(gl_FragCoord.xy + fract(uT) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * (0.0004 + 0.012 * pow(dot(c, vec3(0.3, 0.6, 0.1)), 0.58));
+      gl_FragColor = vec4(max(c, 0.0), 1.0); }`,
 };
 
 function start() {

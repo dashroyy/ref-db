@@ -1,100 +1,57 @@
-// The test range at night: a horizontal stand on wet concrete, floodlights in haze, and the firing itself.
+// The test range: the stand on its concrete apron, sky, sun and floodlights in haze, and the firing itself.
 import * as THREE from 'three';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { buildMotor, domeOf, nozzlePath, outlineOf, revolve, sizeOf, wallAt, FULL, HALF, type Motor } from './geometry.ts';
 import { dropView, glowing, makeField } from './views.ts';
 import { makePlume } from './plume.ts';
 import type { Level, Smoke } from '../lib/game/exhaust.ts';
 import { makeSparks, stepPieces, type Piece } from './particles.ts';
 import { makeSmoke } from './smoke.ts';
-import { dress, noise, ownMaterials, rng, texture, normalMap, type Materials } from './materials.ts';
+import { makeGround } from './ground.ts';
+import { metres, standParts, torn } from './stand.ts';
+import { clock, dress, faces, ownMaterials, rng, type Materials } from './materials.ts';
 import type { Heat } from '../lib/game/heat.ts';
 import { caseRi, endInsulOf, frameAt, grainOd, propOf, P_AMB, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 export const AXIS = 1.25; // height of the motor above the ground, m
 
 export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Texture) {
-  const field = makeField(), M = ownMaterials(shared); glowing(M.cone, field); glowing(M.graphite, field); let design = first;
+  const field = makeField(), M = ownMaterials(shared); glowing(M.cone, field); glowing(M.graphite, field); faces(M, 0.035); field.u.uGlowK.value = 0.1; let design = first;
   const scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = 0.1; scene.background = new THREE.Color(0x05070b); scene.fog = new THREE.FogExp2(0x0a0e15, 0.021);
   const rand = rng(9), add = <T extends THREE.Object3D>(o: T, p?: [number, number, number], shadow = true) => { if (p) o.position.set(...p); if (shadow) o.traverse((q) => { q.castShadow = q.receiveShadow = true; }); scene.add(o); return o; };
   const box = (w: number, h: number, d: number, m: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  /** A concrete block, with its texture at the same scale on every face. */
-  const slab = (w: number, h: number, d: number) => {
-    const b = box(w, h, d, M.concrete), uv = b.geometry.attributes.uv, size = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-    for (let i = 0; i < uv.count; i++) { const [a, c] = size[i >> 2]; uv.setXY(i, uv.getX(i) * a * 1.3, uv.getY(i) * c * 1.3); }
-    return b;
-  };
+  const slab = (w: number, h: number, d: number) => { const b = box(w, h, d, M.concrete); metres(b.geometry); return b; }; // a concrete block, with its texture at the same scale on every face
   const rod = (r: number, l: number, m: THREE.Material) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 16), m);
 
   // Sky: a dim glow on the horizon and stars
   const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 20), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uView: { value: 0 }, uHour: { value: 0 } }, vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `uniform float uView, uHour; varying vec3 v; float h(vec3 p){ p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uView: { value: 0 }, uHour: { value: 0 }, uTile: { value: null as THREE.Texture | null } }, vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `uniform float uView, uHour; uniform sampler2D uTile; varying vec3 v; float h(vec3 p){ p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main(){ float y = max(v.y, 0.0); if (uView > 1.5) { gl_FragColor = vec4(0.004, 0.003, 0.010, 1.0); return; } if (uView > 0.5) { gl_FragColor = vec4(8.0 - 26.0 * sqrt(y), 0.0, 0.0, 1.0); return; } vec3 c = mix(vec3(0.020, 0.028, 0.046), vec3(0.0022, 0.0034, 0.0075), pow(y, 0.45)) + vec3(0.045, 0.026, 0.012) * exp(-y * 13.0) * (0.45 + 0.55 * v.x);
         vec3 g = floor(v * 210.0); float s = h(g); vec3 f = fract(v * 210.0) - 0.5; c += step(0.9972, s) * smoothstep(0.35, 0.0, length(f)) * smoothstep(0.06, 0.35, y) * vec3(0.75, 0.85, 1.0) * (0.25 + 0.9 * fract(s * 7919.0));
         vec3 S = normalize(vec3(-0.75, 0.13, -0.65)); float sd = max(dot(normalize(v), S), 0.0);
-        vec3 dusk = mix(vec3(0.62, 0.27, 0.12), vec3(0.055, 0.085, 0.19), smoothstep(0.0, 0.5, y)) * (0.55 + 0.45 * sd) + vec3(1.4, 0.5, 0.14) * pow(sd, 14.0) * exp(-y * 5.0);
+        vec3 dusk = mix(vec3(0.62, 0.27, 0.12), vec3(0.055, 0.085, 0.19), smoothstep(0.0, 0.36, y)) * (0.55 + 0.45 * sd) + vec3(1.4, 0.5, 0.14) * pow(sd, 14.0) * exp(-y * 5.0);
         vec3 day = mix(vec3(0.62, 0.72, 0.82), vec3(0.10, 0.24, 0.52), pow(y, 0.55));
+        if (uHour > 0.0) { vec2 q = v.xz / (y + 0.16); float n = texture2D(uTile, q * vec2(0.055, 0.10)).r * 0.62 + texture2D(uTile, q * vec2(0.19, 0.33) + 0.3).r * 0.38, k = smoothstep(0.50, 0.74, n) * smoothstep(0.02, 0.22, y); dusk += k * (vec3(0.17, 0.075, 0.055) + vec3(0.55, 0.22, 0.08) * pow(sd, 4.0)); day = mix(day, vec3(0.86, 0.90, 0.95), 0.55 * k); } // thin high clouds
         c = uHour < 1.0 ? mix(c, dusk, uHour) : mix(dusk, day, uHour - 1.0); gl_FragColor = vec4(c, 1.0); }`,
-  })); add(sky, undefined, false);
-  // Hills on the horizon
-  const hill = new THREE.Shape(); hill.moveTo(-320, -2);
-  for (let i = 0; i <= 160; i++) { const x = -320 + i * 4; hill.lineTo(x, 3.2 + 2.6 * Math.sin(i * 0.21) + 1.7 * Math.sin(i * 0.53 + 2) + rand() * 0.5); }
-  hill.lineTo(320, -2); const hills = new THREE.MeshBasicMaterial({ color: 0x05080c, fog: false }); add(new THREE.Mesh(new THREE.ShapeGeometry(hill), hills), [0, 0, -95], false).userData.hot = 9;
+  })); sky.renderOrder = 3; add(sky, undefined, false);
+  const { mirror, u: land, world: landLook } = makeGround(scene); (sky.material as THREE.ShaderMaterial).uniforms.uTile = land.uTile;
 
-  // Wet concrete: a rough slab with puddles, and a mirrored image of the scene over the wet parts
-  const S = 512, big = noise(S, 5, 5, 31), fine = noise(S, 40, 3, 32), wet = (i: number) => Math.min(1, Math.max(0, (big[i] - 0.5) * 7 + 0.3));
-  const joint = (x: number, y: number) => (x < 3 || y < 3 ? 0.35 : 1);
-  const gCol = texture(S, (i, x, y) => { const v = (0.27 + 0.2 * (fine[i] - 0.5) + 0.12 * (big[i] - 0.5)) * (1 - 0.45 * wet(i)) * joint(x, y); return [v, v * 1.0, v * 1.02]; }, true);
-  const gRough = texture(S, (i) => { const v = 0.86 - 0.68 * wet(i) + 0.1 * (fine[i] - 0.5); return [v, v, v]; }), gNor = normalMap(fine, S, 1.3), gWet = texture(S, (i) => { const w = wet(i); return [w, fine[i], 0]; });
-  for (const t of [gCol, gRough, gNor]) t.repeat.set(28, 28);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ map: gCol, roughnessMap: gRough, normalMap: gNor, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 1, metalness: 0 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const mirror = new Reflector(new THREE.PlaneGeometry(140, 140), {
-    textureWidth: 960, textureHeight: 540, clipBias: 0.002, multisample: 0,
-    shader: {
-      name: 'WetGround', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uWet: { value: gWet } },
-      vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv = textureMatrix * vec4(position, 1.0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: /* glsl */ `uniform sampler2D tDiffuse, uWet; varying vec4 vUv; varying vec3 vW;
-        void main(){ vec2 q = vW.xz / 5.0 * vec2(1.0, -1.0); vec3 w = texture2D(uWet, q).rgb; vec2 n = vec2(texture2D(uWet, q * 3.1).g, texture2D(uWet, q * 3.1 + 0.37).g) - 0.5;
-          vec2 uv = vUv.xy / vUv.w; vec3 V = normalize(cameraPosition - vW); float d = length(cameraPosition - vW), F = 0.03 + 0.97 * pow(1.0 - max(V.y, 0.0), 5.0);
-          float rough = mix(0.055, 0.004, w.r); vec3 c = vec3(0.0); float s = 0.0;
-          for (int i = -3; i <= 3; i++){ float f = float(i) / 3.0, k = 1.0 - 0.6 * f * f; c += k * min(texture2D(tDiffuse, uv + n * rough * 1.6 + vec2(f * 0.25, f) * rough).rgb, vec3(24.0)); s += k; }
-          gl_FragColor = vec4(c / s * F * mix(0.22, 1.0, w.r) * exp(-d * 0.02), 1.0); }`,
-    },
-  });
-  const mm = mirror.material as THREE.ShaderMaterial; mm.transparent = true; mm.blending = THREE.AdditiveBlending; mm.depthWrite = false;
-  mm.uniforms.uWet.value = gWet; mirror.rotation.x = -Math.PI / 2; mirror.position.y = 0.004; mirror.renderOrder = 1; scene.add(mirror);
-
-  // The stand: a thrust block, a load cell, two saddles on a painted frame
+  // The stand: a thrust block, a load cell, and a painted frame of beams (stand.ts)
   let open = false, hidden: string[] = [], motor: Motor = buildMotor(design, M, FULL, 128); motor.group.position.set(0, AXIS, 0); scene.add(motor.group);
   const hx = motor.headX, exit = new THREE.Vector3(motor.exitX, AXIS, 0);
   const block = slab(1.7, 2.1, 1.9); add(block, [hx - 0.42 - 0.85, 1.05, 0]);
   const plate = box(0.06, 0.9, 0.9, M.black); add(plate, [hx - 0.39, AXIS, 0]);
-  const cell = rod(0.075, 0.16, M.alloy); cell.rotation.z = Math.PI / 2; add(cell, [hx - 0.27, AXIS, 0]);
+  const cell = rod(0.075, 0.16, new THREE.MeshStandardMaterial({ color: 0x35506b, metalness: 0.35, roughness: 0.55 })); cell.rotation.z = Math.PI / 2; add(cell, [hx - 0.27, AXIS, 0]);
   const neck = rod(0.034, 0.2, M.steel); neck.rotation.z = Math.PI / 2; add(neck, [hx - 0.1, AXIS, 0]);
   for (const y of [-0.36, 0.36]) for (const z of [-0.36, 0.36]) { const b = rod(0.024, 0.05, M.black); b.rotation.z = Math.PI / 2; add(b, [hx - 0.345, AXIS + y, z]); }
   // what depends on the size of the motor is built again for each design: slab, saddles, frame and cables
-  const stand = new THREE.Group(); scene.add(stand);
+  const scorch = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.98), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uTile: land.uTile }, vertexShader: 'varying vec2 v; void main(){ v = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D uTile; varying vec2 v; void main(){ float r = length(v / vec2(2.2, 1.15)) * (0.62 + 0.76 * texture2D(uTile, v / 2.9 + 0.2).r); gl_FragColor = vec4(vec3(0.008), 0.86 * smoothstep(1.05, 0.15, r)); }' })); scorch.rotation.x = -Math.PI / 2; scorch.visible = false; scene.add(scorch); // the mark that a burst leaves on the slab
+  const stand = new THREE.Group(), frameM = M.paint.clone(), zinc = new THREE.MeshStandardMaterial({ color: 0x8f979d, metalness: 0.9, roughness: 0.48 }); scene.add(stand);
   const standFor = (d: MotorDesign, x0: number, exitX: number) => {
-    stand.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); stand.clear(); const put = (o: THREE.Mesh, p: [number, number, number]) => { o.position.set(...p); o.castShadow = o.receiveShadow = true; stand.add(o); };
-    const Ro = d.caseOd / 2, L = d.grainLength / 2000, R = Ro / 1000, dz = R - 0.1, sx = Math.max(0.05, L * 0.667), right = Math.max(2.4, exitX + 1.7);
-    put(slab(right + 2.2, 0.22, 2.0), [(right - 2.2) / 2, 0.11, 0]);
-    const saddle = revolve([[-28, Ro + 1], [28, Ro + 1], [28, Ro + 26], [-28, Ro + 26]], { from: Math.PI / 2, to: (3 * Math.PI) / 2 }, 96), strap = revolve([[-14, Ro + 1], [14, Ro + 1], [14, Ro + 5], [-14, Ro + 5]], { from: -Math.PI / 2, to: Math.PI / 2 }, 96), n = Math.max(2, Math.ceil((2 * sx) / 1.3) + 1);
-    for (let i = 0; i < n; i++) {
-      const x = x0 - sx + (2 * sx * i) / (n - 1); put(new THREE.Mesh(saddle, M.paint), [x, AXIS, 0]); put(new THREE.Mesh(strap, M.steel), [x, AXIS, 0]);
-      for (const z of [-1, 1]) {
-        const leg = box(0.08, 1.02, 0.08, M.paint); leg.rotation.x = z * -0.2; put(leg, [x, 0.7, z * (0.23 + dz)]);
-        put(box(0.09, 0.05, 0.09, M.paint), [x, AXIS - 0.01, z * (R + 0.035)]); put(box(0.2, 0.03, 0.2, M.steel), [x, 0.235, z * (0.34 + dz)]);
-      }
-      put(box(0.07, 0.07, 0.62 + 2 * dz, M.paint), [x, 0.5, 0]);
-    }
-    for (const z of [-0.29, 0.29]) put(box(2 * sx + 0.1, 0.06, 0.06, M.paint), [x0, 0.5, z + Math.sign(z) * dz]);
-    // instrument cables from the motor to a cabinet
-    for (let i = 0; i < 5; i++) {
-      const z = 0.12 + i * 0.05, a = Math.asin(Math.min(1, (0.03 * i) / R)), c = new THREE.CatmullRomCurve3([new THREE.Vector3(x0 + L * (-0.933 + i * 0.267), AXIS - 0.03 * i, (R + 0.002) * Math.cos(a)), new THREE.Vector3(x0 + L * (-1 + i * 0.222), 0.82, 0.3 + dz + z * 0.4), new THREE.Vector3(-0.6, 0.27, 0.6 + z), new THREE.Vector3(-1.1, 0.24, 0.95 + z * 0.4), new THREE.Vector3(-1.5, 0.4, 1.3)]);
-      put(new THREE.Mesh(new THREE.TubeGeometry(c, 48, 0.007, 6), M.black), [0, 0, 0]);
-    }
+    dropView(stand); stand.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); stand.clear(); const put = (o: THREE.Mesh, p: [number, number, number]) => { o.position.set(...p); o.castShadow = o.receiveShadow = true; stand.add(o); };
+    const R = d.caseOd / 2000, right = Math.max(2.4, exitX + 1.7); put(slab(right + 2.2, 0.22, 2.0), [(right - 2.2) / 2, 0.11, 0]);
+    for (const [k, g] of Object.entries(standParts(AXIS, 0.22, hx - 0.42, x0, d.grainLength / 2000, R, open))) put(new THREE.Mesh(g, k === 'paint' ? frameM : k === 'steel' ? zinc : M.black), [0, 0, 0]);
   };
   add(box(0.55, 0.85, 0.34, new THREE.MeshStandardMaterial({ color: 0x4c5963, roughness: 0.5, metalness: 0.4 })), [-1.7, 0.43, 1.32]);
   const led = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 4, 0.8) }); for (let i = 0; i < 4; i++) add(box(0.018, 0.018, 0.01, led), [-1.82 + i * 0.05, 0.74, 1.495], false);
@@ -140,13 +97,17 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   const burst = () => {
     dropView(motor.group); burstDone = true; flashK = 1;
     for (const k of ['case', 'insulation', 'charge', 'closure', 'throat', 'cone', 'seal', 'bolts'] as const) if (!loose || !['case', 'insulation', 'charge'].includes(k)) { motor.parts[k].visible = false; hidden.push(k); }
-    const s = sizeOf(design), mid = motor.group.position.x, r = caseRi(design), L = design.grainLength / 2, nx = loose ? 0 : 5, nt = 7; fragMat.dispose(); fragMat = M.case.clone(); fragMat.side = THREE.DoubleSide;
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nt; j++) { // plates of the case
+    const s = sizeOf(design), mid = motor.group.position.x, r = caseRi(design), L = design.grainLength / 2, nx = loose ? 0 : 5, nt = 7; fragMat.dispose(); fragMat = M.case.clone(); fragMat.side = THREE.DoubleSide; (fragMat as THREE.MeshPhysicalMaterial).anisotropy = 0; fragMat.color.multiplyScalar(0.55); fragMat.roughness = 0.8; land.uJet.value.z = loose ? 0.35 : 1; scorch.position.set(mid + (loose ? L / 1000 : 0), 0.2215, 0); scorch.visible = true; // blackened
+    if (!loose) for (const [i, c] of motor.parts.case.children.entries()) { // the front end stays in its cradle, torn open
+      const o = c as THREE.Mesh, x = domeOf(design).x / 1000; if (o.material !== M.case && o.material !== M.closure) continue; o.geometry.computeBoundingBox(); if (i && o.geometry.boundingBox!.max.x > x) continue;
+      const m = new THREE.Mesh(i ? o.geometry.clone() : torn(o.geometry, x, design.grainLength / 1000, design.caseOd / 2000, rand), fragMat); m.castShadow = m.receiveShadow = true; m.userData.hot = 65; m.position.copy(motor.group.position); scene.add(m); pieces.push({ mesh: m, v: new THREE.Vector3(), w: new THREE.Vector3(), r: 0, hot: 0, rest: true });
+    }
+    for (let i = 1; i < nx; i++) for (let j = 0; j < nt; j++) { // plates of the case: some land near the stand, where one can look at them
       const x0 = -L + (2 * L * i) / nx, w = (2 * L) / nx, a0 = ((j + 0.4 * (i % 2)) / nt) * 2 * Math.PI, a1 = a0 + (2 * Math.PI) / nt, am = (a0 + a1) / 2, cx = x0 + w / 2, sk = g(26 * s), sj = g(20 * s);
       const outline: [number, number][] = [[-w / 2 + sk, r], [w / 2 - sj, r], [w / 2 - sj, r + design.wall], [-w / 2 + sk, r + design.wall]];
       const geo = revolve(outline, { from: a0, to: a1 }, 60), c = new THREE.Vector3(0, r * 0.9 * Math.cos(am), r * 0.9 * Math.sin(am)).multiplyScalar(0.001); geo.translate(0, -c.y, -c.z);
       const m = new THREE.Mesh(geo, fragMat); m.castShadow = true; m.userData.hot = 65; m.position.set(mid + cx / 1000, AXIS + c.y, c.z); scene.add(m);
-      const v = 21 + rand() * 26; pieces.push({ mesh: m, v: new THREE.Vector3(g(11), Math.cos(am) * v + 5, Math.sin(am) * v), w: new THREE.Vector3(g(40), g(60), g(60)), r: 0.02, hot: 0, rest: false });
+      const v = 5 + 38 * rand() ** 1.7; pieces.push({ mesh: m, v: new THREE.Vector3(g(9), Math.cos(am) * v + 5, Math.sin(am) * v), w: new THREE.Vector3(g(40), g(60), g(60)), r: 0.02, hot: 0, rest: false });
     }
     const tail = new THREE.Group(); for (const k of ['closure', 'throat', 'cone'] as const) for (const c of motor.parts[k].children) { const m = (c as THREE.Mesh).clone(); m.position.x = -motor.exitX + 0.12; tail.add(m); }
     tail.position.set(exit.x - 0.12, AXIS, 0); scene.add(tail); pieces.push({ mesh: tail, v: new THREE.Vector3(33, 7, 2.2), w: new THREE.Vector3(3, 5, -13), r: 0.1, hot: 0, rest: false });
@@ -155,38 +116,39 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
       const m = M.burning.clone(); m.emissiveIntensity = 9; const mesh = Object.assign(new THREE.Mesh(geo, m), { userData: { chunk: true } }), a = rand() * 2 * Math.PI, v = 5 + rand() * 13; mesh.position.set(loose ? mid + L / 1000 + 0.1 : mid + g(L / 1000), AXIS + 0.07 * s * Math.cos(a), 0.07 * s * Math.sin(a)); scene.add(mesh);
       const p: Piece = { mesh, v: new THREE.Vector3(g(9) + (loose ? 16 : 2), Math.abs(Math.cos(a)) * v * 0.9 + 1.5, Math.sin(a) * v), w: new THREE.Vector3(g(30), g(30), g(30)), r: 0.02, hot: 3 + rand() * 5, rest: false }; pieces.push(p); chunks.push({ p, m });
     }
-    for (let i = 0; i < 120 * density; i++) { const a = rand() * 2 * Math.PI, v = 3 + rand() * 15; smoke.add({ x: loose ? mid + L / 1000 + rand() * 0.4 : mid + g(L / 750), y: AXIS + Math.cos(a) * 0.1 * s, z: Math.sin(a) * 0.1 * s, vx: g(12) + (loose ? 14 : 2), vy: Math.cos(a) * v * 0.8 + 1.5, vz: Math.sin(a) * v, size: (0.22 + rand() * 0.25) * Math.max(0.6, s), grow: (1.7 + rand()) * Math.max(0.6, s), life: 5 + rand() * 6, heat: 0.25 + rand() ** 2 * 0.85, alpha: 0.6 }); }
+    for (let i = 0; i < 70 * density; i++) { const a = rand() * 2 * Math.PI, v = 3 + rand() * 15; smoke.add({ x: loose ? mid + L / 1000 + rand() * 0.4 : mid + g(L / 750), y: AXIS + Math.cos(a) * 0.1 * s, z: Math.sin(a) * 0.1 * s, vx: g(12) + (loose ? 14 : 2), vy: Math.cos(a) * v * 0.8 + 1.5, vz: Math.sin(a) * v, size: (0.22 + rand() * 0.25) * Math.max(0.6, s), grow: (1.3 + 0.8 * rand()) * Math.max(0.6, s), life: 1.3 + rand() ** 2 * 3.2, heat: 0.25 + rand() ** 2 * 0.85, alpha: 0.5 }); }
     for (let i = 0; i < 520 * density; i++) { const a = rand() * 2 * Math.PI, v = 8 + rand() * 38; sparks.add(mid + (loose ? L / 1000 : g(L / 750)), AXIS, 0, g(18) + (loose ? 14 : 0), Math.cos(a) * v * 0.8 + 4, Math.sin(a) * v, 0.5 + rand() * 1.8, 0.005 + rand() * 0.007); }
   };
 
   const reset = () => {
+    land.uJet.value.z = 0; scorch.visible = false;
     smoke.clear(); sparks.clear(); for (const p of pieces) { dropView(p.mesh); scene.remove(p.mesh); p.mesh.traverse((o) => { if (p.mesh.type !== 'Group') (o as THREE.Mesh).geometry?.dispose(); }); } for (const c of chunks) c.m.dispose();
     pieces = []; chunks = []; burstDone = false; flashK = power = emitS = emitK = 0; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
   };
 
   /** Make the drawn motor again: whole, or only its far half so that the inside shows. */
   const mount = () => { dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(design, M, open ? HALF : FULL, 128); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); };
-  const setOpen = (v: boolean) => { if (v === open) return; open = v; mount(); for (const k of hidden) motor.parts[k as 'case'].visible = false; if (web >= 0) motor.setWeb(web, burstDone ? 0 : glow); };
+  const setOpen = (v: boolean) => { if (v === open) return; open = v; mount(); standFor(design, motor.group.position.x, exit.x); for (const k of hidden) motor.parts[k as 'case'].visible = false; if (web >= 0) motor.setWeb(web, burstDone ? 0 : glow); };
   let web = -1, glow = 0, roomAt = 0; const roomOf = (y: number): [number, number][] => outlineOf(design, y).map(([x, r]) => [(x - nozzlePath(design).exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K]);
   /** Put another motor on the stand. Its head stays on the load cell. */
   const setDesign = (d: MotorDesign) => {
     reset(); if (d !== design) { design = d; dress(M, d); mount(); } web = -1;
     const { path, exitX } = nozzlePath(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
-    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; plume.size(d.exitD / 2000 / K, roomOf(0)); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x, exit.x); smoke.u.uFrom.value.copy(exit);
+    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; plume.size(d.exitD / 2000 / K, roomOf(0)); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x, exit.x); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
     fires.forEach((l, i) => l.position.copy(exit).add(new THREE.Vector3([0.35, 1.7, 3.7][i] * K, 0.05, 0)));
   };
   dress(M, first); setDesign(first);
   // time of day: sky, sun, haze, floodlights and the light on the smoke
   let hour = 0, beams = 1;
   const HOURS = [
-    { sun: 0, c: 0xffffff, p: [-20, 14, -12], dome: 0, sky: 0xffffff, fog: 0x0a0e15, dens: 0.021, env: 0.1, lamp: 1, beam: 1, l1: [-0.55, 0.6, -0.55], c1: [0.24, 0.28, 0.35], c2: [0.10, 0.12, 0.15], s: [0.024, 0.029, 0.041], hill: 0x05080c },
-    { sun: 1.9, c: 0xffa468, p: [-24, 5.5, -19], dome: 0.42, sky: 0x8fa3d6, fog: 0x4a3a3c, dens: 0.012, env: 0.2, lamp: 0.55, beam: 0.35, l1: [-0.75, 0.2, -0.6], c1: [0.92, 0.46, 0.22], c2: [0.12, 0.15, 0.25], s: [0.075, 0.085, 0.145], hill: 0x15141c },
-    { sun: 3.6, c: 0xfff3e0, p: [-13, 24, 15], dome: 1.5, sky: 0xbcd4f5, fog: 0xa9b8c6, dens: 0.0075, env: 0.5, lamp: 0, beam: 0, l1: [-0.42, 0.78, 0.48], c1: [1.0, 0.96, 0.88], c2: [0.18, 0.22, 0.30], s: [0.34, 0.40, 0.50], hill: 0x55636a },
+    { sun: 0, c: 0xffffff, p: [-20, 14, -12], dome: 0, sky: 0xffffff, fog: 0x0a0e15, dens: 0.021, env: 0.16, lamp: 1, beam: 1, l1: [-0.55, 0.6, -0.55], c1: [0.24, 0.28, 0.35], c2: [0.10, 0.12, 0.15], s: [0.024, 0.029, 0.041], hill: [0x030507, 0x05080c, 0x080c13, 0x0c121b], damp: 1 },
+    { sun: 1.9, c: 0xffa468, p: [-24, 5.5, -19], dome: 0.42, sky: 0x8fa3d6, fog: 0x4a3a3c, dens: 0.012, env: 0.2, lamp: 0.55, beam: 0.35, l1: [-0.75, 0.2, -0.6], c1: [0.92, 0.46, 0.22], c2: [0.12, 0.15, 0.25], s: [0.075, 0.085, 0.145], hill: [0x0d0c10, 0x17151d, 0x2a222b, 0x43313a], damp: 0.85 },
+    { sun: 3.6, c: 0xfff3e0, p: [-13, 24, 15], dome: 1.5, sky: 0xbcd4f5, fog: 0xa9b8c6, dens: 0.0075, env: 0.5, lamp: 0, beam: 0, l1: [-0.42, 0.78, 0.48], c1: [0.72, 0.69, 0.63], c2: [0.14, 0.17, 0.23], s: [0.24, 0.285, 0.36], hill: [0x3a4437, 0x5a685e, 0x7c8d95, 0x9db0bf], damp: 0.3 },
   ] as const;
   const setWorld = (w: { hour: number; wind: number }) => {
     hour = w.hour; wind.set(w.wind * 0.93, 0, -w.wind * 0.37); const q = HOURS[hour];
     (sky.material as THREE.ShaderMaterial).uniforms.uHour.value = hour; sun.intensity = q.sun; sun.color.set(q.c); sun.position.set(...(q.p as unknown as [number, number, number])); sun.castShadow = hour > 0; dome.intensity = q.dome; dome.color.set(q.sky);
-    (scene.fog as THREE.FogExp2).color.set(q.fog); (scene.fog as THREE.FogExp2).density = q.dens; scene.environmentIntensity = q.env; for (const l of lamps) l.intensity = l.userData.full * q.lamp; lampM.color.setRGB(11 * q.lamp + 0.3, 13 * q.lamp + 0.3, 16 * q.lamp + 0.3); beams = q.beam; hills.color.set(q.hill);
+    (scene.fog as THREE.FogExp2).color.set(q.fog); (scene.fog as THREE.FogExp2).density = q.dens; scene.environmentIntensity = q.env; for (const l of lamps) l.intensity = l.userData.full * q.lamp; lampM.color.setRGB(11 * q.lamp + 0.3, 13 * q.lamp + 0.3, 16 * q.lamp + 0.3); beams = q.beam; landLook(q.hill, q.damp);
     smoke.u.uL1.value.set(...(q.l1 as unknown as [number, number, number])); smoke.u.uC1.value.set(...(q.c1 as unknown as [number, number, number])); smoke.u.uC2.value.set(...(q.c2 as unknown as [number, number, number])); smoke.u.uSky.value.set(...(q.s as unknown as [number, number, number])); plume.u.uAmb.value.set(...(q.c1.map((c, i) => 0.55 * c + 0.3 * q.c2[i] + q.s[i]) as [number, number, number]));
   };
   /** What comes out now: the flow, and the smoke worked out from the motor and the air. */
@@ -198,20 +160,20 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   return {
     scene, field, setDesign, setWorld, setExhaust, cut: plume.section, cutU: plume.cutU, gasU: plume.gasU, see: plume.see, profile: plume.profile, setOpen, bore: (up: boolean) => motor.bore(open ? (up ? 1 : 0) : up ? 0 : 0.5), get size() { return K; }, get exposure() { return [1.35, 1.05, 0.78][hour]; }, get adapt() { return [1, 0.55, 0.15][hour]; }, exit, smoke, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
     quality(q: { mirror: boolean; mirrorSize: number; steps: number; density: number; fireShadow: boolean; shadow: boolean }) {
-      mirror.visible = q.mirror; mirror.getRenderTarget().setSize(q.mirrorSize, Math.round((q.mirrorSize * 9) / 16)); plume.u.uSteps.value = q.steps; density = q.density; fires[1].castShadow = q.fireShadow; lamps[0].castShadow = q.shadow;
+      mirror.visible = q.mirror; mirror.getRenderTarget().setSize(q.mirrorSize, Math.round((q.mirrorSize * 9) / 16)); plume.u.uSteps.value = Math.round(q.steps * 0.85); /* the steps are closer together where the flame is, so fewer do */ density = q.density; fires[1].castShadow = q.fireShadow; lamps[0].castShadow = q.shadow;
     },
     /** Advance by dt (s of motor time) to the time t after ignition, following a computed firing. Returns true at the instant of a burst. */
     step(dt: number, t: number, f: Firing | null, Fref: number, calm: boolean, heat: Heat | null = null) {
       if (heat && !burstDone && Math.abs(t - fieldT) > 0.03) { fieldT = t; field.set(heat, Math.max(0, t)); }
-      field.u.uFire.value.set(exit.x + 0.6, AXIS, 0, power);
+      clock.value = (clock.value + dt) % 600; field.u.uFire.value.set(exit.x + 0.6, AXIS, 0, power);
       let hit = false; const now = f ? frameAt(f, t) : null, on = !!f && t >= 0 && !burstDone && t < f.burnTime;
       if (f?.burst && !burstDone && t >= f.burst.t) { loose = f.weakest === 'closure'; burst(); hit = true; }
       // the thrust rises over about a tenth of a second and dies away over a few tenths: eased for the eye, not computed
       const want = on && !hit ? Math.min(1.5, now!.F / Fref) * Math.min(1, t / 0.12) : 0; power += (want - power) * (1 - Math.exp(-dt * (burstDone ? 60 : want > power ? 30 : 7))); if (power < 0.001) power = 0;
       const flick = calm ? 1 : 1 + 0.1 * Math.sin(t * 61) * Math.sin(t * 37.3) + 0.06 * Math.sin(t * 143);
-      if (f && t >= 0) { const over = t >= f.burnTime && !f.burst; web = frameAt(f, t).y + (over ? 1 : 0); glow = burstDone || over ? 0 : Math.min(1, power * 1.5); motor.setWeb(web, glow); if (design.ends && Math.abs(web - roomAt) > 1) { roomAt = web; plume.room(roomOf(web)); } } else web = -1;
-      plume.set(power, t + 20, !f); for (const l of fires) l.intensity = 52 * l.userData.k * K ** 1.4 * prop.glow * power * flick;
-      flashK *= Math.exp(-dt * 13); flash.intensity = (calm ? 160 : 620) * flashK; smoke.u.uFlash.value = (calm ? 3 : 10) * flashK;
+      if (f && t >= 0) { const over = t >= f.burnTime && !f.burst; web = frameAt(f, t).y + (over ? 1 : 0); glow = burstDone || over ? 0 : Math.min(1, power * 1.5) * 0.6; motor.setWeb(web, glow); if (design.ends && Math.abs(web - roomAt) > 1) { roomAt = web; plume.room(roomOf(web)); } } else web = -1;
+      plume.set(power, t + 20, !f); for (const l of fires) l.intensity = 30 * l.userData.k * K ** 1.2 * prop.glow * power * flick;
+      flashK *= Math.exp(-dt * 13); flash.intensity = (calm ? 160 : 420) * flashK; smoke.u.uFlash.value = (calm ? 3 : 6) * flashK;
       smoke.u.uGlow.value = power * flick; beamM.uniforms.uK.value = beams * (1 + 0.6 * Math.min(1, smoke.count() / 500));
       if (power > 0.03) {
         // smoke comes out of the far half of the jet, slower the further it has mixed with the air
@@ -220,10 +182,10 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
         emitK += dt * 190 * density; while (emitK > 1) { emitK--; const v = 16 + rand() * 26; sparks.add(exit.x + 0.1 + rand() * 0.7, AXIS, 0, v, g(5), g(5), 0.25 + rand() * 1.1, 0.003 + rand() * 0.004); }
       }
       else if (f && !burstDone && t > f.burnTime && t < f.burnTime + 14) { // the hot insulation still smokes after the burn
-        emitS += dt * 26 * density; while (emitS > 1) { emitS--; const k = 1 - (t - f.burnTime) / 14; smoke.add({ x: exit.x + 0.02, y: AXIS + g(0.03), z: g(0.03), vx: 0.9 * k + rand() * 0.5, vy: 0.35, vz: g(0.12), size: (0.035 + rand() * 0.02) * K, grow: 0.34, life: 2.5 + rand() * 3, heat: 0, alpha: 0.32 * k }); }
+        emitS += dt * 26 * density; while (emitS > 1) { emitS--; const k = 1 - (t - f.burnTime) / 14; smoke.add({ x: exit.x + 0.02, y: AXIS + g(0.03), z: g(0.03), vx: 0.9 * k + rand() * 0.5, vy: 0.35, vz: g(0.12), size: (0.035 + rand() * 0.02) * K, grow: 0.62, life: 2 + rand() * 2.6, heat: 0, alpha: 0.24 * k }); }
       }
       const h = Math.min(dt, 1 / 50), k = Math.max(1, Math.ceil(dt / h)); for (let i = 0; i < k; i++) stepPieces(pieces, dt / k);
-      for (const c of chunks) { c.p.hot -= dt; c.m.emissiveIntensity = Math.max(0, Math.min(9, c.p.hot * 5)); if (c.p.hot > 0 && rand() < dt * 9 * density) { const q = c.p.mesh.position; smoke.add({ x: q.x, y: q.y, z: q.z, vx: g(0.5), vy: 0.8, vz: g(0.5), size: 0.07, grow: 0.42, life: 2.5 + rand() * 2, heat: 0.42, alpha: 0.34 }); } }
+      for (const c of chunks) { c.p.hot -= dt; c.m.emissiveIntensity = Math.max(0, Math.min(9, c.p.hot * 5)); if (c.p.hot > 0 && rand() < dt * 9 * density) { const q = c.p.mesh.position; smoke.add({ x: q.x, y: q.y, z: q.z, vx: g(0.5), vy: 0.8, vz: g(0.5), size: 0.05, grow: 0.75, life: 1.4 + rand() * 1.6, heat: 0.34, alpha: 0.18 }); } }
       smoke.step(dt, wind); sparks.step(dt);
       const armed = !!f && t < f.burnTime + 3, blink = armed && Math.sin(t * 7) > 0; beacon.intensity = blink ? 5 : 0; beaconM.color.setRGB(blink ? 9 : 0.12, blink ? 0.7 : 0.01, blink ? 0.3 : 0.01);
       return hit;

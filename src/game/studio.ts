@@ -5,7 +5,7 @@ import { buildMotor, domeOf, nozzlePath, overall, piecesOf, sizeOf, wallAt, wear
 import { dropView, glowing, makeField } from './views.ts';
 import { gasTemp } from '../lib/game/heat.ts';
 import { pressureRatio } from '../lib/nozzle.ts';
-import { dress, ownMaterials, type Materials } from './materials.ts';
+import { clock, dress, faces, ownMaterials, type Materials } from './materials.ts';
 import { endInsulOf, grainOd, machAt, portRadii, propOf, caseRi, type MotorDesign } from '../lib/game/motor.ts';
 
 /** Light for the reflections: soft boxes in a dark room, made into an environment map. */
@@ -15,9 +15,9 @@ export function studioEnvironment(renderer: THREE.WebGLRenderer) {
     m.position.set(...p); m.lookAt(0, 0, 0); s.add(m);
   };
   s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ color: 0x07090c, side: THREE.BackSide })));
-  box(11, 2.6, [0, 6.2, 3.4], 0xfff4e6, 11); box(12, 1.1, [0, 1.6, 8], 0xdfe9f5, 2); // the key: a long box above
+  box(11, 2.6, [0, 6.2, 3.4], 0xfff4e6, 7.5); box(12, 1.1, [0, 1.6, 8], 0xdfe9f5, 1.6); // the key: a long box above
   box(1.2, 6, [-7.5, 1.5, 3.5], 0xbfd8ff, 5); box(1.0, 6, [8, 1.2, -1.5], 0xffd9bd, 5); // edges
-  box(10, 0.5, [0, 0.6, -8], 0x9fc4ff, 3); box(8, 1.4, [0, -5, 4], 0x3c5068, 1.6);
+  box(10, 0.5, [0, 0.6, -8], 0x9fc4ff, 3); box(13, 4, [0, -4.4, 5.4], 0xaab8c4, 1.4); box(12, 0.5, [0, -1.2, 8], 0xbfd4ea, 3.5); // from the floor in front, so that the underside of the case shows its shape
   const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, 0.012).texture; g.dispose();
   s.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material)?.dispose(); });
   return t;
@@ -34,15 +34,25 @@ export type FlowOf = 'mach' | 'temp' | 'press';
 export const WEAR_X = 8;
 
 export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Texture) {
-  const field = makeField(), M = ownMaterials(shared); glowing(M.cone, field); glowing(M.graphite, field);
-  const scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = 0.85; scene.background = new THREE.Color(0x05070a); scene.fog = new THREE.Fog(0x05070a, 5, 13);
-  const key = new THREE.SpotLight(0xfff1e0, 95, 0, 0.3, 1, 2); key.position.set(-1.6, 3.6, 2.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0002; key.shadow.normalBias = 0.004; key.shadow.camera.near = 1; key.shadow.camera.far = 9; key.shadow.radius = 5;
-  const rim = new THREE.SpotLight(0xc4d8f0, 9, 0, 0.26, 1, 2); rim.position.set(1.6, 1.0, -3.4);
-  scene.add(key, key.target, rim, rim.target);
+  const field = makeField(), M = ownMaterials(shared); glowing(M.cone, field); glowing(M.graphite, field); faces(M, 0.16);
+  const HORIZON = 0x141e28, scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = 0.85; scene.background = new THREE.Color(HORIZON); scene.fog = new THREE.Fog(HORIZON, 3.2, 10.5);
+  const key = new THREE.SpotLight(0xfff1e0, 52, 0, 0.42, 1, 2); key.position.set(-1.6, 3.6, 2.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0002; key.shadow.normalBias = 0.004; key.shadow.camera.near = 1; key.shadow.camera.far = 9; key.shadow.radius = 5;
+  const rim = new THREE.SpotLight(0xc4d8f0, 16, 0, 0.3, 1, 2); rim.position.set(1.6, 1.0, -3.4);
+  scene.add(key, key.target, rim, rim.target, new THREE.HemisphereLight(0xaec4dc, 0x1c2228, 0.42)); // the last one fills the shadows softly
 
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshPhysicalMaterial({ color: 0x080b10, roughness: 0.6, metalness: 0, envMapIntensity: 0.16 }));
+  // The floor carries its own grid: 100 mm, and a stronger line each 500 mm. The lines keep their width and fade before they run together
+  const gridU = { value: 1 }, floorM = new THREE.MeshStandardMaterial({ color: 0x0f151c, roughness: 0.62, metalness: 0, envMapIntensity: 0.22 });
+  floorM.onBeforeCompile = (q) => {
+    q.uniforms.uGrid = gridU; q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlat = position.xy;');
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
+      varying vec2 vFlat; uniform float uGrid; float rule(vec2 p, float px){ vec2 w = max(fwidth(p), 1e-6), d = abs(fract(p - 0.5) - 0.5) / w; vec2 l = (1.0 - smoothstep(px - 0.6, px + 0.6, d)) * smoothstep(0.32, 0.08, w); return max(l.x, l.y); }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec2 p = vFlat / uGrid; float far = smoothstep(6.5, 0.6, length(vFlat)); totalEmissiveRadiance += far * (vec3(0.015, 0.023, 0.030) * rule(p * 10.0, 0.5) + vec3(0.028, 0.046, 0.058) * rule(p * 2.0, 0.7)); }');
+  };
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), floorM);
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.36; floor.receiveShadow = true; scene.add(floor);
-  const grid = new THREE.GridHelper(24, 240, 0x30424f, 0x182028); grid.position.y = -0.3595; (grid.material as THREE.Material).transparent = true; (grid.material as THREE.Material).opacity = 0.5; scene.add(grid);
+  // a soft horizon: the room is a little lighter where the floor ends
+  const room = new THREE.Mesh(new THREE.SphereGeometry(18, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uView: { value: 0 }, uC: { value: new THREE.Color(HORIZON) } }, vertexShader: 'varying float vY; void main(){ vY = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uC; uniform float uView; varying float vY; void main(){ if (uView > 0.5) { gl_FragColor = vec4(uView < 1.5 ? 4.0 : 0.0, 0.0, 0.0, 1.0); return; } gl_FragColor = vec4(uC * mix(1.15, 0.32, smoothstep(0.0, 0.6, vY)), 1.0); }' })); floor.renderOrder = 1; room.renderOrder = 2; scene.add(room); // last, so that what the motor hides is not drawn twice
 
   let design = first, cut!: Motor, whole!: Motor; const root = new THREE.Group(); root.position.x = -0.1; scene.add(root);
 
@@ -119,7 +129,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     at.length.set((x0 + x1) / 2, y, 0); at.dia.set(xd, 0, 0);
   };
   // any size of motor fills the same part of the picture, and the squares of the grid stay 100 mm
-  let fit = 1, fitTo = 1, mid = 0, held = false; const middle = () => { const o = overall(design); return (o.head + o.exitX) / 2000; }, place = () => { root.scale.setScalar(fit); grid.scale.setScalar(fit); root.position.x = -0.0155 - fit * mid; };
+  let fit = 1, fitTo = 1, mid = 0, held = false; const middle = () => { const o = overall(design); return (o.head + o.exitX) / 2000; }, place = () => { root.scale.setScalar(fit); gridU.value = fit; root.position.x = -0.0155 - fit * mid; };
 
   let selected: PartKey | null = null, explode = 0, explodeTo = 0, section = true, web = 0, bare = false; // bare: the stress view takes the place of the motor
   const active = () => (section ? cut : whole);
@@ -153,9 +163,10 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     setSection(v: boolean) { section = v; if (!v) { flow.visible = mapMesh.visible = false; wearOn = false; setWear(); } show(); }, get section() { return section; }, setExplode(v: boolean) { explodeTo = v ? 1 : 0; },
     setFlow(v: boolean) { flow.visible = v; if (v) { section = true; show(); } }, get machMax() { return machMax; }, get mach() { return { X, mach }; },
     /** Burned web (mm) and whether it burns. The glow is dimmed under the coloured layers, so that they can be read. */
-    setWeb(y: number, b: number) { web = y; const dim = wearOn || flow.visible || mapMesh.visible ? 0.06 : 1; field.u.uGlowK.value = dim === 1 ? 1 : 0; cut.setWeb(y, b * dim); whole.setWeb(y, b); if (flow.visible) updateFlow(y); },
+    setWeb(y: number, b: number) { web = y; const dim = wearOn || flow.visible || mapMesh.visible ? 0.06 : 1; field.u.uGlowK.value = dim === 1 ? 0.10 : 0; cut.setWeb(y, b * dim); whole.setWeb(y, b); if (flow.visible) updateFlow(y); },
     refreshFlow() { updateFlow(web); },
     step(dt: number) {
+      clock.value = (clock.value + dt) % 600;
       hi.opacity += (0 - hi.opacity) * (1 - Math.exp(-2.2 * dt));
       const m = middle(); if (!held && Math.abs(fit / fitTo - 1) + Math.abs(mid - m) > 1e-4) { const k = 1 - Math.exp(-7 * dt); fit += (fitTo - fit) * k; mid += (m - mid) * k; place(); }
       if (Math.abs(explode - explodeTo) > 1e-4) { explode += (explodeTo - explode) * (1 - Math.exp(-5 * dt)); cut.explode(explode); whole.explode(explode); if (selected) outline.position.copy(active().parts[selected].position); }

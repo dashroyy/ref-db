@@ -40,9 +40,11 @@ export function makeSmoke(max: number) {
       float six(vec3 l){ vec3 q = vec3(dot(l, vR), dot(l, vU), dot(l, vN)); q.xy = vec2(vT.x * q.x + vT.y * q.y, -vT.y * q.x + vT.x * q.y); vec3 w = q * q; // into the turned frame of the puff
         return w.x * (q.x > 0.0 ? a.r : b.r) + w.y * (q.y > 0.0 ? a.g : b.g) + w.z * (q.z > 0.0 ? a.b : b.b); }
       void main(){
-        vec2 q = vec2(vT.x * vQ.x + vT.y * vQ.y, -vT.y * vQ.x + vT.x * vQ.y); if (max(abs(q.x), abs(q.y)) > 0.99) discard;
+        vec2 q = vec2(vT.x * vQ.x + vT.y * vQ.y, -vT.y * vQ.x + vT.x * vQ.y); if (dot(vQ, vQ) > 0.995) discard;
+        float age = vB.w; q += 0.075 * age * vec2(sin(q.y * 5.3 + vS * 2.1 + vT.x * 3.0), sin(q.x * 6.1 + vS * 1.3 + vT.y * 4.0)); q = clamp(q, -0.99, 0.99); // an old puff loses its shape
         vec2 uv = (vec2(mod(vS, ${NX}.0), floor(vS / ${NX}.0)) + (q / 1.04) * 0.5 + 0.5) / vec2(${NX}.0, ${NY}.0); a = texture2D(uP, uv); b = texture2D(uQ, uv);
-        float er = vB.w * 0.35, al = pow(max(0.0, (a.a - er) / (1.0 - er)), 1.35) * vB.x * smoothstep(-0.02, 0.5, vW.y + 0.05); if (al < 0.003) discard; // an old puff wears away from its thin parts
+        float er = age * 0.16, al = pow(max(0.0, (a.a - er) / (1.0 - er)), mix(1.35, 1.0, age)) * vB.x * smoothstep(1.0, mix(0.35, 0.0, sqrt(age)), length(vQ)) * smoothstep(-0.02, 0.5, vW.y + 0.05); // it thins, and its edge softens as it ages
+        al *= 1.0 - smoothstep(0.65, 0.0, abs(vW.z + 4.55)) * smoothstep(1.35, 0.8, vW.y); if (al < 0.003) discard; // no hard line where a flat card cuts the wall
         if (uView > 1.5) { gl_FragColor = vec4(vec3(0.5, 0.35, 1.0) * vB.y * vB.y * al * 2.0, 0.0); return; }
         if (uView > 0.5) { gl_FragColor = vec4((26.0 + 1500.0 * vB.y * vB.y + 60.0 * vB.y) * al * 0.7, 0.0, 0.0, al * 0.7); return; }
         vec3 seg = vec3(uFrom.x + clamp(vW.x - uFrom.x, 0.2, 3.4), uFrom.yz), l = seg - vW; float d2 = dot(l, l);
@@ -84,8 +86,8 @@ export function makeSmoke(max: number) {
       key.setFromMatrixPosition(cam.matrixWorld);
       const order = P.map((p) => [(p.x - key.x) ** 2 + (p.y - key.y) ** 2 + (p.z - key.z) ** 2, p] as const).sort((a, b) => b[0] - a[0]);
       order.forEach(([d2, p], i) => {
-        const f = p.age / p.life, near = Math.min(1, Math.sqrt(d2) / (p.size * 1.6)); // thin out in front of the lens
-        A[4 * i] = p.x; A[4 * i + 1] = p.y; A[4 * i + 2] = p.z; A[4 * i + 3] = p.size * 1.25; B[4 * i] = p.alpha * Math.min(1, p.age * 5) * (1 - f * f) * near * near; B[4 * i + 1] = p.heat; B[4 * i + 2] = p.turn; B[4 * i + 3] = f; C[i] = p.kind;
+        const f = p.age / p.life, n0 = Math.min(1, Math.max(0, (Math.sqrt(d2) / p.size - 0.7) / 1.9)), near = n0 * n0 * (3 - 2 * n0); // thin out in front of the lens
+        A[4 * i] = p.x; A[4 * i + 1] = p.y; A[4 * i + 2] = p.z; A[4 * i + 3] = p.size * 1.25; B[4 * i] = p.alpha * Math.min(1, p.age * 5) * (1 - f * f) * near; B[4 * i + 1] = p.heat; B[4 * i + 2] = p.turn; B[4 * i + 3] = f; C[i] = p.kind;
       });
       g.instanceCount = order.length; aA.needsUpdate = aB.needsUpdate = aC.needsUpdate = true; mesh.visible = order.length > 0;
     },
