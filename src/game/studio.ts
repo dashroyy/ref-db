@@ -121,16 +121,16 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   // any size of motor fills the same part of the picture, and the squares of the grid stay 100 mm
   let fit = 1, fitTo = 1, mid = 0, held = false; const middle = () => { const o = overall(design); return (o.head + o.exitX) / 2000; }, place = () => { root.scale.setScalar(fit); grid.scale.setScalar(fit); root.position.x = -0.0155 - fit * mid; };
 
-  let selected: PartKey | null = null, explode = 0, explodeTo = 0, section = true, web = 0;
+  let selected: PartKey | null = null, explode = 0, explodeTo = 0, section = true, web = 0, bare = false; // bare: the stress view takes the place of the motor
   const active = () => (section ? cut : whole);
   const mark = () => {
     dropView(root); outline.clear();
-    if (!selected) return;
+    if (!selected || bare) return;
     const g = active().parts[selected];
     g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; const c = (m as THREE.InstancedMesh).isInstancedMesh ? m.clone() : new THREE.Mesh(m.geometry); c.position.copy(m.position); (c as THREE.Mesh).material = hi; c.castShadow = false; c.renderOrder = 3; outline.add(c); });
     outline.position.copy(g.position);
   };
-  const show = () => { cut.group.visible = section; whole.group.visible = !section; mark(); };
+  const show = () => { cut.group.visible = section && !bare; whole.group.visible = !section && !bare; mark(); };
   const load = (d: MotorDesign) => {
     design = d; for (const m of [cut, whole]) if (m) { dropView(m.group); root.remove(m.group); m.dispose(); }
     const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (d === first) { fit = fitTo; mid = middle(); } place(); setSize(); dress(M, d);
@@ -140,6 +140,8 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   load(first);
   return {
     scene, root, field, load, setMap, size: at, get mass() { return cut.mass; }, get fit() { return fit; }, setSizes(v: boolean) { size.visible = v; },
+    /** Hide the motor: the stress view (stress.ts) draws its own model. */
+    setBare(v: boolean) { bare = v; if (v) section = true; show(); },
     /** A point on the axis (mm) in the scene, after the zoom to the new size has ended. */
     axisAt: (x: number) => { const o = overall(design); return -0.0155 + fitTo * (x / 1000 - (o.head + o.exitX) / 2000); }, get fitTo() { return fitTo; }, settle() { fit = fitTo; mid = middle(); place(); }, hold(v: boolean) { held = v; }, toWorld: (p: THREE.Vector3) => root.localToWorld(p),
     setBurnMap(v: boolean) { mapMesh.visible = v; if (v) { section = true; show(); } }, setNow(t: number) { mapU.uNow.value = t; },
