@@ -8,6 +8,7 @@ import { hoopLame, pLame } from '../pv.ts';
 import { thrustCoefficient, divergence, machFromArea } from '../nozzle.ts';
 import { constantPort } from '../erosive.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS, type Propellant } from './stock.ts';
+import type { Make } from './make.ts';
 
 export const GAME_PROPELLANT = PROPELLANTS.a;
 export const T_REF = 20; // °C, the temperature at which `a` holds
@@ -24,6 +25,9 @@ export interface MotorDesign {
   insul?: string; insert?: string; coneMat?: string; closureMat?: string; sealMat?: string; propellant?: string;
   mix?: Partial<Pick<Propellant, 'rhoP' | 'cStar' | 'gamma' | 'sigmaP' | 'tFlame'>>; // changes to the chosen propellant
   dome?: number; // depth of the domes ÷ their radius; 0.5 is a 2:1 ellipse, 1 a hemisphere
+  domeWall?: number; // wall of the domes ÷ wall of the tube, 1 to 2
+  endInsulation?: number; // mm, on the domes and behind the charge, where the insulation is bare from ignition
+  make?: Make; // how the motor is made and inspected
   joint?: 'flange' | 'thread'; bolts?: { n: number; size: number; cls: string }; // how the aft closure is held
   segments?: number; ends?: 0 | 1 | 2; // pieces that the charge is cast in, and how many ends of each one burn
   name?: string; paint?: string; // for the look only: words on the case, and a key of PAINTS
@@ -55,7 +59,11 @@ export interface FiringConditions {
   holds?: boolean; // for the study of a design: nothing can burst
 }
 
-export interface Frame { t: number; y: number; p: number; F: number; hoop: number; throat: number } // throat: diameter, mm
+/**
+ * `p` is the pressure that drives the nozzle and `pHead` the pressure at the front of the charge, which the case has to hold.
+ * `y` is the web burned at the front and `yAft` at the aft end; `eta` is the burn rate at the aft end ÷ that of still gas.
+ */
+export interface Frame { t: number; y: number; p: number; F: number; hoop: number; throat: number; pHead: number; yAft: number; eta: number } // throat: diameter, mm
 export interface Firing {
   frames: Frame[]; // ends at the burst if there is one
   burst: { t: number; p: number; y: number } | null;
@@ -75,6 +83,8 @@ export const LOOK_MOTOR: MotorDesign = {
 };
 
 export const caseRi = (d: MotorDesign) => d.caseOd / 2 - d.wall;
+/** Insulation on the domes and behind the charge, mm. Without a value of its own it is twice that of the tube. */
+export const endInsulOf = (d: MotorDesign) => d.endInsulation ?? 2 * d.insulation, domeWallOf = (d: MotorDesign) => d.domeWall ?? 1;
 export const grainOd = (d: MotorDesign) => 2 * (caseRi(d) - d.insulation);
 
 /**
@@ -112,7 +122,7 @@ export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBac
   const ri = caseRi(d), ro = ri + d.wall * as.wall, wear = (c.wear ?? THROAT_WEAR.rate) * insertOf(d).wear; // `c.wear` is the rate of graphite
   const strong = strengths(d, as, c.weldFlaw ?? 0), burstPressure = Math.min(strong.case, strong.dome, strong.closure), weakest = (['case', 'dome', 'closure'] as const).find((k) => strong[k] === burstPressure)!;
   const thrust = (p: number, D: number) => (p > 4 * P_AMB ? Math.max(0, thrustCoefficient(pr.gamma, (d.exitD / D) ** 2, p, P_AMB, divergence(d.coneDeg)).cf * p * ((Math.PI * D * D) / 4)) : 0);
-  const at_ = (t: number, y: number, p: number, D: number): Frame => ({ t, y, p, F: thrust(p, D), hoop: hoopLame(p, ri, ro), throat: D });
+  const at_ = (t: number, y: number, p: number, D: number): Frame => ({ t, y, p, F: thrust(p, D), hoop: hoopLame(p, ri, ro), throat: D, pHead: p, yAft: y, eta: 1 });
   // The throat wears: p falls as (D0/D)^(2/(1−n)), and each step of web then takes (p0/p)^n times as long
   let D = throatD, clock = 0; const slowest = prop.a * P_AMB ** prop.n; // the chamber never falls below the outside pressure, so the charge never burns slower than this
   const worn = trace.map((q, i) => {
@@ -146,12 +156,12 @@ export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBac
 /** The state at a time t, by linear interpolation; zero outside the firing. */
 export function frameAt(f: Firing, t: number): Frame {
   const a = f.frames, last = a[a.length - 1];
-  if (t < 0) return { ...a[0], t, p: 0, F: 0, hoop: 0 };
-  if (t >= last.t) return { ...last, t, p: 0, F: 0, hoop: 0 };
+  if (t < 0) return { ...a[0], t, p: 0, F: 0, hoop: 0, pHead: 0 };
+  if (t >= last.t) return { ...last, t, p: 0, F: 0, hoop: 0, pHead: 0 };
   let lo = 0, hi = a.length - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m].t <= t) lo = m; else hi = m; }
   const k = (t - a[lo].t) / (a[hi].t - a[lo].t || 1), mix = (x: number, y: number) => x + k * (y - x);
-  return { t, y: mix(a[lo].y, a[hi].y), p: mix(a[lo].p, a[hi].p), F: mix(a[lo].F, a[hi].F), hoop: mix(a[lo].hoop, a[hi].hoop), throat: mix(a[lo].throat, a[hi].throat) };
+  return { t, y: mix(a[lo].y, a[hi].y), p: mix(a[lo].p, a[hi].p), F: mix(a[lo].F, a[hi].F), hoop: mix(a[lo].hoop, a[hi].hoop), throat: mix(a[lo].throat, a[hi].throat), pHead: mix(a[lo].pHead, a[hi].pHead), yAft: mix(a[lo].yAft, a[hi].yAft), eta: mix(a[lo].eta, a[hi].eta) };
 }
 
 /**
