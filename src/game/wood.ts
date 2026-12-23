@@ -47,7 +47,7 @@ export function makeWood(tile: THREE.IUniform) {
   const cards: Card[][] = Array.from({ length: 10 }, () => []), near: Card[] = [], group = new THREE.Group();
 
   // ---- the trees: four rows, closer together and lower at the front, with bushes at their feet ----
-  const GREEN = [[0.074, 0.098, 0.014], [0.096, 0.112, 0.017], [0.054, 0.080, 0.014], [0.112, 0.120, 0.018], [0.066, 0.092, 0.024]], TURN = [[0.158, 0.106, 0.015], [0.145, 0.076, 0.014], [0.140, 0.118, 0.016], [0.120, 0.062, 0.015]], DARK = [0.028, 0.048, 0.018];
+  const GREEN = [[0.064, 0.098, 0.014], [0.082, 0.112, 0.016], [0.047, 0.080, 0.014], [0.100, 0.120, 0.017], [0.058, 0.092, 0.024]], TURN = [[0.158, 0.106, 0.015], [0.145, 0.076, 0.014], [0.140, 0.118, 0.016], [0.120, 0.062, 0.015]], DARK = [0.028, 0.048, 0.018];
   const trees: { x: number; z: number; y: number; h: number; a: number; row: number; blobs: Blob[]; crown: Blob }[] = [], mix = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k);
   const ROWS = [[1.5, 5.4], [7.2, 5.8], [14, 6.4], [21.5, 7.4]];
   ROWS.forEach(([depth, gap], row) => { for (let a = row * 0.03; a < 2 * Math.PI; ) { const R = edgeAt(a) + depth + g() * 2.6, x = 4 + R * Math.cos(a), z = R * Math.sin(a), low = 0.5 + 0.30 * Math.sin(a * 5 + 2 * Math.sin(a * 3 + 1)) + 0.20 * Math.sin(a * 17 + row), h = (6.4 + 1.5 * row ** 0.7 + 5.2 * low + 2.6 * g()) * (row ? 1 : 0.86); trees.push({ x, z, y: bank(R - edgeAt(a)) - 0.2, h, a, row, blobs: [], crown: [0, 0, 0, 1] }); a += (gap * (0.72 + 0.56 * r())) / R; } });
@@ -63,7 +63,7 @@ export function makeWood(tile: THREE.IUniform) {
   const about = (x: number, z: number): Blob[] => { const o: Blob[] = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of grid.get(cellOf(x + 9 * i, z + 9 * j)) ?? []) if (Math.hypot(t.x - x, t.z - z) < 8.5) o.push(...t.blobs); return o; };
   const sector = (a: number) => cards[Math.floor((((a / (2 * Math.PI)) % 1) + 1) % 1 * cards.length)];
   for (const t of trees) {
-    const k = r(), turned = k > 0.90 ? 0.65 + 0.3 * r() : k > 0.66 ? 0.12 + 0.30 * r() : 0.06 * r(), base = k < 0.07 ? DARK : GREEN[Math.floor(r() * GREEN.length)], gold = TURN[Math.floor(r() * TURN.length)], small = r() < 0.4, hood = about(t.x, t.z), bright = 0.82 + 0.36 * r();
+    const k = r(), turned = k > 0.91 ? 0.65 + 0.3 * r() : k > 0.70 ? 0.12 + 0.30 * r() : 0.06 * r(), base = k < 0.07 ? DARK : GREEN[Math.floor(r() * GREEN.length)], gold = TURN[Math.floor(r() * TURN.length)], small = r() < 0.4, hood = about(t.x, t.z), bright = 0.82 + 0.36 * r();
     const own = t.blobs.map(() => g() * 0.14), tint = (q: number) => (up: number) => { const v = Math.min(1, Math.max(0, turned + (up * 0.20 + g() * 0.18 + own[q]) * (turned > 0.1 ? 1 : 0.3))); return mix(base, gold, v).map((c) => c * bright * (0.84 + 0.32 * r())); }, per = [13, 12, 9, 9][t.row];
     t.blobs.forEach((b, i) => put(sector(t.a), b, t.crown, t.row > 1 && b[1] - t.y < 0.5 * t.h ? 3 : per, (0.42 * b[3] + 0.36) * (t.row > 1 ? 1.3 : 1), tint(i), () => (small ? 3 + Math.floor(r() * 2) : Math.floor(r() * 4)), hood));
   }
