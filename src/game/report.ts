@@ -49,7 +49,7 @@ export function makeReport(hooks: ReportHooks) {
     const table = h('table', { className: 'what' }), note = h('p', { className: 'hint', role: 'status' }, 'Working it out…'), mine = ++job;
     win.body.append(h('p', {}, 'Each line changes one size by 5%, keeps the rest, and fires the motor again at 20 °C. The largest changes show what matters most.'), table, note);
     const show = (rows: Change[]) => {
-      const top = Math.max(5, ...rows.flatMap((r) => COLS.map(([k]) => Math.abs(r[k] as number)))); note.replaceChildren(h('span', { className: 'up' }, 'more'), h('span', { className: 'dn' }, 'less'), ` The mass is that of the tube, the liner and the charge.`);
+      const top = Math.max(5, ...rows.flatMap((r) => COLS.map(([k]) => Math.abs(r[k] as number)))); note.replaceChildren(h('span', { className: 'up' }, 'more'), h('span', { className: 'dn' }, 'less'), ` The mass is that of the whole loaded motor, as drawn.`);
       table.replaceChildren(h('tr', {}, h('th', {}, 'Change'), ...COLS.map(([, t]) => h('th', {}, t))), ...rows.map((r) => h('tr', {}, h('td', {}, r.label, h('small', {}, minus(`${r.from} → ${r.to}`))), ...COLS.map(([k, t]) => {
         const v = r[k] as number, flat = Math.abs(v) < 0.05, bar = h('i', { className: v > 0 ? 'up' : 'dn' }); bar.style.width = `${(50 * Math.abs(v)) / top}%`; bar.style[v > 0 ? 'left' : 'right'] = '50%'; return h('td', { className: 'n', title: `${r.label}, ${r.from} to ${r.to}: ${t.toLowerCase()} ${flat ? 'no change' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`}` }, flat ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`, h('div', {}, ...(flat ? [] : [bar]))); }))));
     };
