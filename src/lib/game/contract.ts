@@ -3,74 +3,149 @@
 
 import { burnBack, type BurnBack, type Port } from '../grain.ts';
 import { expansionState, machFromArea, pressureRatio } from '../nozzle.ts';
-import { ALLOY, STEEL, bondPeakOf, type Solid } from './heat.ts';
-import { burnLaw, caseRi, fire, grainOd, GAME_PROPELLANT as P, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
+import { bondPeakOf } from './heat.ts';
+import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS } from './stock.ts';
+import { burnLaw, caseRi, fire, grainOd, insulOf, metalOf, propOf, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
 
 export const CONTRACT = { customer: 'Halden Dynamics', title: 'Boost motor, demonstration batch', impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, tCold: -40, tHot: 60, qty: 12 };
-export const RHO_LINER = 1100; // kg/m³, an EPDM insulation (illustrative)
+export { CASE_METALS, metalOf };
+export const setMetal = (d: MotorDesign, key: string): MotorDesign => { if (!Object.hasOwn(CASE_METALS, key)) return d; const m = CASE_METALS[key]; return { ...d, caseMat: key, uts: m.uts, caseRho: m.rho, jointEff: m.eff }; };
 
-/** Case metals of the sandbox: ultimate strength (MPa), density and weld efficiency, with the values of the material library. */
-export const CASE_METALS: Record<string, { name: string; uts: number; rho: number; eff: number; heat: Solid }> = {
-  d6ac: { name: 'D6AC steel', uts: 1520, rho: 7850, eff: 0.9, heat: STEEL },
-  maraging: { name: 'Maraging 250 steel', uts: 1725, rho: 8000, eff: 0.9, heat: { k: 25.5, rho: 8000, cp: 450 } },
-  s4130: { name: '4130 steel', uts: 655, rho: 7850, eff: 0.9, heat: { k: 42, rho: 7850, cp: 477 } },
-  titanium: { name: 'Titanium 6Al-4V', uts: 950, rho: 4430, eff: 0.9, heat: { k: 6.7, rho: 4430, cp: 526 } },
-  aluminium: { name: 'Aluminium 7075-T6, no weld', uts: 570, rho: 2810, eff: 1, heat: { ...ALLOY, k: 130 } },
-};
-export const metalOf = (d: MotorDesign) => CASE_METALS[d.caseMat ?? 'd6ac'] ?? CASE_METALS.d6ac;
-export const setMetal = (d: MotorDesign, key: string): MotorDesign => { const m = CASE_METALS[key]; return m ? { ...d, caseMat: key, uts: m.uts, caseRho: m.rho, jointEff: m.eff } : d; };
-
-/** What the player can change. The range keeps every shape valid to draw; `wide` is the range in the sandbox. */
-export interface Field { key: string; part: 'case' | 'insulation' | 'charge' | 'throat' | 'cone'; label: string; unit: string; min: number; max: number; step: number; wide?: [number, number]; port?: Port['kind']; sandbox?: boolean }
+/**
+ * What the player can change. The range keeps every shape valid to draw. `wide` is the range in the sandbox, for a motor of
+ * 200 mm: with `scales` it grows with the diameter. `within` names the group of the design that holds the value.
+ */
+export type FieldPart = 'motor' | 'case' | 'insulation' | 'charge' | 'propellant' | 'throat' | 'cone' | 'closure';
+export interface Field { key: string; part: FieldPart; label: string; unit: string; min: number; max: number; step: number; wide?: [number, number]; scales?: boolean; port?: Port['kind']; sandbox?: boolean; within?: 'burn' | 'mix' }
 export const FIELDS: Field[] = [
-  { key: 'wall', part: 'case', label: 'Wall', unit: 'mm', min: 0.6, max: 3, step: 0.05, wide: [0.4, 8] },
-  { key: 'insulation', part: 'insulation', label: 'Thickness', unit: 'mm', min: 1.5, max: 9, step: 0.1, wide: [0.5, 14] },
+  { key: 'caseOd', part: 'motor', label: 'Case diameter', unit: 'mm', min: 80, max: 400, step: 1, sandbox: true },
+  { key: 'envD', part: 'motor', label: 'Envelope diameter', unit: 'mm', min: 80, max: 600, step: 1, sandbox: true },
+  { key: 'envL', part: 'motor', label: 'Envelope length', unit: 'mm', min: 300, max: 5000, step: 10, sandbox: true },
+  { key: 'wall', part: 'case', label: 'Wall', unit: 'mm', min: 0.6, max: 3, step: 0.05, wide: [0.4, 8], scales: true },
+  { key: 'dome', part: 'case', label: 'Dome depth ÷ radius', unit: '', min: 0.3, max: 1, step: 0.05, sandbox: true },
+  { key: 'insulation', part: 'insulation', label: 'Thickness', unit: 'mm', min: 1.5, max: 9, step: 0.1, wide: [0.5, 14], scales: true },
   { key: 'points', part: 'charge', port: 'star', label: 'Star points', unit: '', min: 3, max: 9, step: 1, wide: [3, 12] },
-  { key: 'tipD', part: 'charge', port: 'star', label: 'Tip diameter', unit: 'mm', min: 70, max: 160, step: 1, wide: [50, 164] },
-  { key: 'valleyD', part: 'charge', port: 'star', label: 'Valley diameter', unit: 'mm', min: 30, max: 100, step: 1, wide: [24, 140] },
-  { key: 'd', part: 'charge', port: 'circular', label: 'Bore', unit: 'mm', min: 40, max: 150, step: 1 },
+  { key: 'tipD', part: 'charge', port: 'star', label: 'Tip diameter', unit: 'mm', min: 70, max: 160, step: 1, wide: [50, 164], scales: true },
+  { key: 'valleyD', part: 'charge', port: 'star', label: 'Valley diameter', unit: 'mm', min: 30, max: 100, step: 1, wide: [24, 140], scales: true },
+  { key: 'd', part: 'charge', port: 'circular', label: 'Bore', unit: 'mm', min: 40, max: 150, step: 1, wide: [40, 150], scales: true },
   { key: 'slots', part: 'charge', port: 'slots', label: 'Slots', unit: '', min: 2, max: 10, step: 1 },
-  { key: 'coreD', part: 'charge', port: 'slots', label: 'Core diameter', unit: 'mm', min: 40, max: 120, step: 1 },
-  { key: 'slotD', part: 'charge', port: 'slots', label: 'Slot tip diameter', unit: 'mm', min: 60, max: 164, step: 1 },
-  { key: 'slotW', part: 'charge', port: 'slots', label: 'Slot width', unit: 'mm', min: 4, max: 24, step: 0.5 },
-  { key: 'grainLength', part: 'charge', label: 'Length', unit: 'mm', min: 750, max: 1000, step: 5, wide: [700, 1100] },
-  { key: 'r7', part: 'charge', label: 'Burn rate at 7 MPa', unit: 'mm/s', min: 4, max: 16, step: 0.1, sandbox: true },
-  { key: 'n', part: 'charge', label: 'Pressure exponent', unit: '', min: 0.1, max: 0.6, step: 0.01, sandbox: true },
-  { key: 'throatD', part: 'throat', label: 'Throat diameter', unit: 'mm', min: 34, max: 54, step: 0.1, wide: [28, 68] },
-  { key: 'exitD', part: 'cone', label: 'Exit diameter', unit: 'mm', min: 100, max: 160, step: 0.1, wide: [90, 190] },
+  { key: 'coreD', part: 'charge', port: 'slots', label: 'Core diameter', unit: 'mm', min: 40, max: 120, step: 1, wide: [40, 120], scales: true },
+  { key: 'slotD', part: 'charge', port: 'slots', label: 'Slot tip diameter', unit: 'mm', min: 60, max: 164, step: 1, wide: [60, 164], scales: true },
+  { key: 'slotW', part: 'charge', port: 'slots', label: 'Slot width', unit: 'mm', min: 4, max: 24, step: 0.5, wide: [4, 24], scales: true },
+  { key: 'grainLength', part: 'charge', label: 'Charge length', unit: 'mm', min: 750, max: 1000, step: 5, wide: [160, 2000], scales: true },
+  { key: 'r7', part: 'propellant', label: 'Burn rate at 7 MPa', unit: 'mm/s', min: 2, max: 30, step: 0.1, sandbox: true, within: 'burn' },
+  { key: 'n', part: 'propellant', label: 'Pressure exponent', unit: '', min: 0.1, max: 0.7, step: 0.01, sandbox: true, within: 'burn' },
+  { key: 'rhoP', part: 'propellant', label: 'Density', unit: 'kg/m³', min: 1400, max: 2000, step: 10, sandbox: true, within: 'mix' },
+  { key: 'cStar', part: 'propellant', label: 'Characteristic velocity c*', unit: 'm/s', min: 1100, max: 1750, step: 5, sandbox: true, within: 'mix' },
+  { key: 'tFlame', part: 'propellant', label: 'Flame temperature', unit: 'K', min: 1800, max: 3800, step: 10, sandbox: true, within: 'mix' },
+  { key: 'gamma', part: 'propellant', label: 'Ratio of specific heats', unit: '', min: 1.12, max: 1.35, step: 0.01, sandbox: true, within: 'mix' },
+  { key: 'throatD', part: 'throat', label: 'Throat diameter', unit: 'mm', min: 34, max: 54, step: 0.1, wide: [14, 68], scales: true },
+  { key: 'exitD', part: 'cone', label: 'Exit diameter', unit: 'mm', min: 100, max: 160, step: 0.1, wide: [60, 190], scales: true },
   { key: 'coneDeg', part: 'cone', label: 'Half-angle', unit: '°', min: 12, max: 20, step: 0.5, wide: [10, 25] },
 ];
 export const PORTS: Record<'star' | 'circular' | 'slots', Port> = { star: { kind: 'star', points: 6, tipD: 120, valleyD: 60 }, circular: { kind: 'circular', d: 80 }, slots: { kind: 'slots', slots: 6, coreD: 60, slotW: 10, slotD: 130 } };
-const num = (o: object) => o as unknown as Record<string, number>;
+/** A port shape drawn for a 200 mm motor, scaled to this one. */
+export const setPort = (d: MotorDesign, kind: keyof typeof PORTS): MotorDesign => tidy({ ...d, port: scalePort(PORTS[kind], d.caseOd / 200) });
+/** Where the sandbox starts: the sample motor, with the choices that the contract leaves out written down. */
+export const SANDBOX: MotorDesign = { ...LOOK_MOTOR, dome: 0.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' }, envD: 240, envL: 1300 };
+
+const num = (o: object) => o as unknown as Record<string, number>, r1 = (v: number, step: number) => +(Math.round(v / step) * step).toFixed(4);
+const scalePort = (p: Port, k: number): Port => Object.fromEntries(Object.entries(p).map(([a, v]) => [a, typeof v === 'number' && a !== 'points' && a !== 'slots' ? r1(v * k, a === 'slotW' ? 0.5 : 1) : v])) as unknown as Port;
 export const fieldsOf = (d: MotorDesign, sandbox: boolean) => FIELDS.filter((f) => (!f.port || f.port === d.port.kind) && (sandbox || !f.sandbox));
-export const rangeOf = (f: Field, sandbox: boolean): [number, number] => (sandbox && f.wide ? f.wide : [f.min, f.max]);
+export function rangeOf(f: Field, sandbox: boolean, d?: MotorDesign): [number, number] {
+  const [a, b] = sandbox && f.wide ? f.wide : [f.min, f.max], k = sandbox && f.scales && d ? d.caseOd / 200 : 1;
+  return k === 1 ? [a, b] : [+(Math.ceil((a * k) / f.step - 1e-9) * f.step).toFixed(4), +(Math.floor((b * k) / f.step + 1e-9) * f.step).toFixed(4)];
+}
 export function getField(d: MotorDesign, key: string): number {
-  if (key === 'n') return burnLaw(d).n;
+  if (key === 'n') return +burnLaw(d).n.toFixed(4);
   if (key === 'r7') { const b = burnLaw(d); return +(b.a * 7 ** b.n).toFixed(2); }
+  if (key === 'dome') return d.dome ?? 0.5;
+  if (FIELDS.some((f) => f.key === key && f.within === 'mix')) return num(propOf(d))[key];
   return key in d.port ? num(d.port)[key] : num(d)[key];
 }
-/** Set one dimension, held to its range and step. A star tip or slot tip stays at least 6 mm (in diameter) outside the core. */
-export function setField(d: MotorDesign, key: string, v: number, sandbox = false): MotorDesign {
+/** Keep a sandbox design drawable: the port stays inside the charge, and the cone opens after the throat. */
+function tidy(d: MotorDesign): MotorDesign {
+  const k = d.caseOd / 200, top = Math.floor(grainOd(d) - 4 * k), port = { ...d.port }, whole = (v: number) => Math.floor(v + 1e-9);
+  if (port.kind === 'star') { port.tipD = Math.min(port.tipD, top); port.valleyD = Math.min(port.valleyD, whole(port.tipD - 6 * k)); }
+  if (port.kind === 'slots') { port.slotD = Math.min(port.slotD, top); port.coreD = Math.min(port.coreD, whole(port.slotD - 6 * k)); port.slotW = Math.min(port.slotW, Math.floor(((Math.PI * port.coreD * 0.85) / port.slots) * 2) / 2); }
+  if (port.kind === 'circular') port.d = Math.min(port.d, top);
+  return { ...d, port, exitD: Math.max(d.exitD, +(d.throatD + 18.4 * k).toFixed(1)) };
+}
+/**
+ * Set one dimension, held to its range and step. A star tip or slot tip stays at least 6 mm (in diameter) outside the core.
+ * A new diameter scales the wall, the port and the insulation with it. `steady` also resizes the nozzle after a change of
+ * diameter or length, so that the ratio of burning area to throat area, and with it the pressure, stays about the same.
+ */
+export function setField(d: MotorDesign, key: string, v: number, sandbox = false, steady = false): MotorDesign {
   const f = fieldsOf(d, sandbox).find((q) => q.key === key);
   if (!f || !Number.isFinite(v)) return d;
-  const [min, max] = rangeOf(f, sandbox), x = +(Math.round(Math.min(max, Math.max(min, v)) / f.step) * f.step).toFixed(4);
-  if (f.sandbox) return { ...d, burn: { r7: getField(d, 'r7'), n: getField(d, 'n'), [key]: x } };
-  if (!f.port) return { ...d, [key]: x };
-  const port = { ...d.port, [key]: x } as Port;
-  if (port.kind === 'star') { if (key === 'valleyD') port.tipD = Math.max(port.tipD, x + 6); else port.valleyD = Math.min(port.valleyD, port.tipD - 6); }
-  if (port.kind === 'slots') { if (key === 'coreD') port.slotD = Math.max(port.slotD, x + 6); else port.coreD = Math.min(port.coreD, port.slotD - 6); port.slotW = Math.min(port.slotW, Math.floor(((Math.PI * port.coreD * 0.85) / port.slots) * 2) / 2); }
-  return { ...d, port };
+  const [min, max] = rangeOf(f, sandbox, d), x = +(Math.round(Math.min(max, Math.max(min, v)) / f.step) * f.step).toFixed(4);
+  if (f.within === 'burn') return { ...d, burn: { r7: getField(d, 'r7'), n: getField(d, 'n'), [key]: x } };
+  if (f.within === 'mix') return { ...d, mix: { ...d.mix, [key]: x } };
+  if (key === 'caseOd' || (key === 'grainLength' && sandbox)) {
+    const k = key === 'caseOd' ? x / d.caseOd : 1, held = (q: string, to: number, e: MotorDesign) => { const g = FIELDS.find((w) => w.key === q)!, [lo, hi] = rangeOf(g, true, e); return +(Math.round(Math.min(hi, Math.max(lo, to)) / g.step) * g.step).toFixed(4); };
+    let e: MotorDesign = { ...d, [key]: x };
+    if (k !== 1) e = { ...e, port: scalePort(d.port, k), wall: held('wall', d.wall * k, e), insulation: held('insulation', d.insulation * k, e), grainLength: held('grainLength', d.grainLength, e) };
+    if (k !== 1 && d.bolts) { const sizes = boltSizes(e); e = setBolts(e, { size: sizes.find((q) => q >= d.bolts!.size * k - 0.6) ?? sizes[sizes.length - 1] }); }
+    const g = Math.sqrt((k * e.grainLength) / d.grainLength), s = steady ? g : 1;
+    return tidy({ ...e, throatD: held('throatD', d.throatD * s, e), exitD: held('exitD', d.exitD * s, e) });
+  }
+  if (!f.port) { const e = { ...d, [key]: x }; return sandbox ? tidy(e) : e; }
+  const port = { ...d.port, [key]: x } as Port, gap = Math.ceil(6 * (sandbox ? d.caseOd / 200 : 1) - 1e-9);
+  if (port.kind === 'star') { if (key === 'valleyD') port.tipD = Math.max(port.tipD, x + gap); else port.valleyD = Math.min(port.valleyD, port.tipD - gap); }
+  if (port.kind === 'slots') { if (key === 'coreD') port.slotD = Math.max(port.slotD, x + gap); else port.coreD = Math.min(port.coreD, port.slotD - gap); port.slotW = Math.min(port.slotW, Math.floor(((Math.PI * port.coreD * 0.85) / port.slots) * 2) / 2); }
+  return sandbox ? tidy({ ...d, port }) : { ...d, port };
 }
+
+/** Size the throat, and the exit with it, for a peak pressure (MPa) at 20 °C, as far as the ranges allow. */
+export function sizeThroat(d: MotorDesign, peak: number, bb = burnBackOf(d)): MotorDesign {
+  let e = d; for (let i = 0; i < 6; i++) { const k = (fire(e, { tempC: T_REF, holds: true }, bb).peak / peak) ** ((1 - propOf(e).n) / 2); e = setField(e, 'throatD', e.throatD * k, true); }
+  return setField(e, 'exitD', (d.exitD * e.throatD) / d.throatD, true);
+}
+
+/** The lists to choose from, and the design key of each. */
+export const CHOICES = { insul: INSULATION, insert: INSERTS, coneMat: CONES, closureMat: CLOSURES, sealMat: SEALS, propellant: PROPELLANTS } as const;
+export type ChoiceKey = keyof typeof CHOICES;
+export function choose(d: MotorDesign, key: ChoiceKey | 'caseMat' | 'joint', v: string): MotorDesign {
+  if (key === 'caseMat') return setMetal(d, v);
+  if (key === 'joint') return v === 'flange' || v === 'thread' ? { ...d, joint: v } : d;
+  if (!Object.hasOwn(CHOICES[key], v)) return d;
+  const e = { ...d, [key]: v }; if (key === 'propellant') { delete e.burn; delete e.mix; } return e; // a new propellant comes with its own numbers
+}
+/** Most bolts that fit round the flange, at 2.2 diameters apart. */
+export const boltRoom = (d: MotorDesign, size: number) => Math.max(4, Math.floor((Math.PI * (d.caseOd + 19 * (d.caseOd / 200))) / (2.2 * size)));
+export const boltSizes = (d: MotorDesign) => Object.keys(BOLT_AREA).map(Number).filter((s) => s <= Math.max(6, 0.062 * d.caseOd)); // the head has to fit on the flange
+export function setBolts(d: MotorDesign, b: Partial<NonNullable<MotorDesign['bolts']>>): MotorDesign {
+  const q = { ...(d.bolts ?? SANDBOX.bolts!), ...b }, sizes = boltSizes(d); if (!sizes.includes(q.size)) q.size = sizes[sizes.length - 1]; if (!Object.hasOwn(BOLT_CLASS, q.cls)) q.cls = '10.9';
+  return { ...d, bolts: { n: Math.max(4, Math.min(boltRoom(d, q.size), Math.round(q.n) || 4)), size: q.size, cls: q.cls } };
+}
+
 /** A design from outside, such as a shared link: every value goes through its range. Returns null if it is not a design. */
 export function readDesign(v: unknown): MotorDesign | null {
   if (!v || typeof v !== 'object') return null;
-  const o = v as Record<string, unknown>, port = (o.port ?? {}) as Record<string, unknown>, kind = port.kind as keyof typeof PORTS;
+  const o = v as Record<string, unknown>, group = (k: string) => (o[k] && typeof o[k] === 'object' ? o[k] : {}) as Record<string, unknown>, port = group('port'), kind = port.kind as keyof typeof PORTS;
   if (!Object.hasOwn(PORTS, String(kind))) return null;
-  let d: MotorDesign = { ...LOOK_MOTOR, port: PORTS[kind] };
-  if (typeof o.caseMat === 'string' && Object.hasOwn(CASE_METALS, o.caseMat)) d = setMetal(d, o.caseMat);
-  const burn = (o.burn ?? {}) as Record<string, unknown>;
-  for (const f of fieldsOf(d, true)) { const q = f.port ? port[f.key] : f.sandbox ? burn[f.key] : o[f.key]; if (typeof q === 'number') d = setField(d, f.key, q, true); }
-  return d;
+  let d: MotorDesign = { ...SANDBOX };
+  if (typeof o.caseOd === 'number') d = setField(d, 'caseOd', o.caseOd, true);
+  d = setPort(d, kind);
+  for (const k of [...Object.keys(CHOICES), 'caseMat', 'joint'] as (ChoiceKey | 'caseMat' | 'joint')[]) if (typeof o[k] === 'string') d = choose(d, k, o[k] as string);
+  // the outer dimensions first, because the inner ones are held inside them
+  for (const f of fieldsOf(d, true)) { if (f.key === 'caseOd') continue; const q = f.port ? port[f.key] : f.within ? group(f.within)[f.key] : o[f.key]; if (typeof q === 'number') d = f.key === 'grainLength' ? { ...d, grainLength: setField(d, f.key, q, true).grainLength } : setField(d, f.key, q, true); }
+  const b = group('bolts'); return setBolts(d, { ...(typeof b.n === 'number' ? { n: b.n } : {}), ...(typeof b.size === 'number' ? { size: b.size } : {}), ...(typeof b.cls === 'string' ? { cls: b.cls } : {}) });
+}
+
+/** A random design for the sandbox, from the whole stock. `r` gives numbers from 0 to 1. */
+export function randomDesign(r: () => number): MotorDesign {
+  const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)]; let d = setField(SANDBOX, 'caseOd', 100 + 220 * r(), true, true);
+  d = setField(d, 'grainLength', d.caseOd * (2 + 5 * r()), true, true); d = setPort(d, pick(Object.keys(PORTS) as (keyof typeof PORTS)[]));
+  for (const k of Object.keys(CHOICES) as ChoiceKey[]) d = choose(d, k, pick(Object.keys(CHOICES[k])));
+  d = choose(choose(d, 'caseMat', pick(Object.keys(CASE_METALS))), 'joint', r() < 0.7 ? 'flange' : 'thread'); d = setField(d, 'dome', 0.4 + 0.6 * r(), true);
+  const k = d.caseOd / 200; for (const f of fieldsOf(d, true)) if (f.part === 'charge' && f.port) d = setField(d, f.key, (f.min + (f.max - f.min) * (0.15 + 0.7 * r())) * (f.scales ? k : 1), true);
+  // a nozzle for about 5 to 10 MPa, and a wall for 1.2 to 2.6 times that
+  const p = propOf(d), want = 5 + 5 * r(), bb = burnBackOf(d, 160), A = Math.max(...bb.steps.map((s) => s.burnArea)), kn = (want * 1e6) ** (1 - p.n) / (p.rhoP * (p.a / 1000 / (1e6 ** p.n)) * p.cStar);
+  d = setField(d, 'throatD', Math.sqrt((4 * A) / kn / Math.PI), true); d = setField(d, 'exitD', d.throatD * (2.2 + 0.9 * r()), true);
+  d = setField(d, 'wall', ((1.2 + 1.4 * r()) * want * d.caseOd) / 2 / (d.uts * d.jointEff), true);
+  d = setBolts(d, { size: pick(boltSizes(d)), cls: pick(Object.keys(BOLT_CLASS)) }); return setBolts(d, { n: boltRoom(d, d.bolts!.size) * (0.4 + 0.6 * r()) });
 }
 
 /** A sum typed into a dimension box: numbers with + − * / and brackets. NaN if it is anything else. */
@@ -95,7 +170,7 @@ export const burnBackOf = (d: MotorDesign, n = 240): BurnBack => burnBack({ od: 
 /** Mass of the case tube, its insulation and the charge, kg. The domes, closures and nozzle are left out. */
 export function tubeMass(d: MotorDesign, propMass: number) {
   const ro = d.caseOd / 2, ri = caseRi(d), rg = grainOd(d) / 2, L = d.grainLength;
-  const shell = Math.PI * (ro * ro - ri * ri) * L * 1e-9 * d.caseRho, liner = Math.PI * (ri * ri - rg * rg) * L * 1e-9 * RHO_LINER;
+  const shell = Math.PI * (ro * ro - ri * ri) * L * 1e-9 * d.caseRho, liner = Math.PI * (ri * ri - rg * rg) * L * 1e-9 * insulOf(d).heat.rho;
   return { shell, liner, propMass, total: shell + liner + propMass };
 }
 
@@ -105,7 +180,7 @@ export interface Review { checks: Check[]; pass: boolean; nominal: Firing; hot: 
 /** Check a design against the contract. Each check carries its own working, in words and numbers. */
 export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Review {
   const nominal = fire(d, { tempC: T_REF }, bb), hot = fire(d, { tempC: CONTRACT.tHot }, bb), cold = fire(d, { tempC: CONTRACT.tCold }, bb);
-  const f = (v: number, k = 1) => v.toFixed(k), eps = (d.exitD / d.throatD) ** 2, At = (Math.PI * d.throatD ** 2) / 4;
+  const f = (v: number, k = 1) => v.toFixed(k), P = propOf(d), eps = (d.exitD / d.throatD) ** 2, At = (Math.PI * d.throatD ** 2) / 4;
   const low = Math.min(hot.impulse, cold.impulse), factor = hot.burstPressure / Math.max(...hotPressures(d, bb)), ri = caseRi(d), ro = d.caseOd / 2;
   const Me = machFromArea(eps, P.gamma), pMin = Math.min(...cold.frames.filter((q) => q.y <= bb.web + 1e-9).map((q) => q.p)), pe = pMin * pressureRatio(Me, P.gamma), ex = expansionState(pe, P_AMB), J = bb.portArea0 / At, bond = bondPeakOf(d, nominal, metalOf(d).heat);
   const checks: Check[] = [
@@ -125,7 +200,7 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Review {
   return { checks, pass: checks.every((c) => c.pass), nominal, hot, cold, mass: tubeMass(d, nominal.propMass) };
 }
 /** The hot pressures of a case that cannot burst, so that the factor is right even when the real one fails. */
-const hotPressures = (d: MotorDesign, bb: BurnBack) => fire({ ...d, uts: 1e6 }, { tempC: CONTRACT.tHot }, bb).frames.map((q) => q.p);
+const hotPressures = (d: MotorDesign, bb: BurnBack) => fire(d, { tempC: CONTRACT.tHot, holds: true }, bb).frames.map((q) => q.p);
 
 /** A repeatable random number generator. */
 const random = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

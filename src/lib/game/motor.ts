@@ -7,8 +7,9 @@ import { burnBack, performance, portOutline, type BurnBack, type Port } from '..
 import { hoopLame, pLame } from '../pv.ts';
 import { thrustCoefficient, divergence, machFromArea } from '../nozzle.ts';
 import { constantPort } from '../erosive.ts';
+import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS, type Propellant } from './stock.ts';
 
-export const GAME_PROPELLANT = { name: 'Training propellant A', rhoP: 1770, a: 4, n: 0.35, cStar: 1540, gamma: 1.2, sigmaP: 0.0013 };
+export const GAME_PROPELLANT = PROPELLANTS.a;
 export const T_REF = 20; // °C, the temperature at which `a` holds
 export const P_AMB = 0.1013; // MPa
 
@@ -18,12 +19,23 @@ export interface MotorDesign {
   insulation: number; // mm, on the cylinder
   grainLength: number; port: Port;
   throatD: number; exitD: number; coneDeg: number;
-  caseMat?: string; // sandbox: a key of CASE_METALS (contract.ts); the numbers above already hold its properties
-  burn?: { r7: number; n: number }; // sandbox: burn rate at 7 MPa (mm/s) and pressure exponent, in place of the propellant's own
+  // The rest is for the sandbox. Without it the motor is the one of the contract. Materials are keys of stock.ts.
+  caseMat?: string; // `uts`, `jointEff` and `caseRho` above already hold its properties
+  insul?: string; insert?: string; coneMat?: string; closureMat?: string; sealMat?: string; propellant?: string;
+  mix?: Partial<Pick<Propellant, 'rhoP' | 'cStar' | 'gamma' | 'sigmaP' | 'tFlame'>>; // changes to the chosen propellant
+  dome?: number; // depth of the domes ÷ their radius; 0.5 is a 2:1 ellipse, 1 a hemisphere
+  joint?: 'flange' | 'thread'; bolts?: { n: number; size: number; cls: string }; // how the aft closure is held
+  envD?: number; envL?: number; // mm, the space that the whole motor has to fit in
+  burn?: { r7: number; n: number }; // burn rate at 7 MPa (mm/s) and pressure exponent, in place of the propellant's own
 }
 
 /** The burn law of a design: rate coefficient (mm/s at 1 MPa) and exponent. */
-export const burnLaw = (d: MotorDesign) => (d.burn ? { a: d.burn.r7 / 7 ** d.burn.n, n: d.burn.n } : { a: GAME_PROPELLANT.a, n: GAME_PROPELLANT.n });
+export const burnLaw = (d: MotorDesign) => { const p = PROPELLANTS[d.propellant ?? 'a'] ?? GAME_PROPELLANT; return d.burn ? { a: d.burn.r7 / 7 ** d.burn.n, n: d.burn.n } : { a: p.a, n: p.n }; };
+/** The propellant of a design, with the player's own changes. */
+export const propOf = (d: MotorDesign): Propellant => ({ ...(PROPELLANTS[d.propellant ?? 'a'] ?? GAME_PROPELLANT), ...d.mix, ...burnLaw(d) });
+export const metalOf = (d: MotorDesign) => CASE_METALS[d.caseMat ?? 'd6ac'] ?? CASE_METALS.d6ac;
+export const insulOf = (d: MotorDesign) => INSULATION[d.insul ?? 'epdm'] ?? INSULATION.epdm, insertOf = (d: MotorDesign) => INSERTS[d.insert ?? 'graphite'] ?? INSERTS.graphite, coneOf = (d: MotorDesign) => CONES[d.coneMat ?? 'cphen'] ?? CONES.cphen;
+export const closureOf = (d: MotorDesign) => CLOSURES[d.closureMat ?? 'al'] ?? CLOSURES.al, sealOf = (d: MotorDesign) => SEALS[d.sealMat ?? 'fkm'] ?? SEALS.fkm;
 
 /** Cracks that run along the whole charge from the port surface. Both faces burn. */
 export interface Cracks { count: number; depth: number }
@@ -32,12 +44,16 @@ export const THROAT_WEAR = { rate: 0.1, pRef: 7, m: 0.8 };
 /** `weldFlaw`: depth (mm) of a long lack-of-fusion flaw in the seam. The wall left under it carries the hoop load. */
 /** `built`: this motor against its drawing, as ratios (1 is nominal): burn rate, burning area, throat area, wall, strength. */
 export interface Built { rate: number; area: number; throat: number; wall: number; strength: number }
-export interface FiringConditions { tempC: number; cracks?: Cracks; weldFlaw?: number; built?: Built; wear?: number }
+export interface FiringConditions {
+  tempC: number; cracks?: Cracks; weldFlaw?: number; built?: Built; wear?: number;
+  holds?: boolean; // for the study of a design: nothing can burst
+}
 
 export interface Frame { t: number; y: number; p: number; F: number; hoop: number; throat: number } // throat: diameter, mm
 export interface Firing {
   frames: Frame[]; // ends at the burst if there is one
   burst: { t: number; p: number; y: number } | null;
+  weakest: Weak; // the part that would go first
   burstPressure: number; // MPa, of the case as built
   peak: number; // MPa, reached
   burnTime: number; impulse: number; // s, N·s, up to the end of the frames
@@ -62,19 +78,33 @@ export const grainOd = (d: MotorDesign) => 2 * (caseRi(d) - d.insulation);
 export const crackArea = (c: Cracks | undefined, length: number, web: number, y: number) =>
   c ? 2 * c.count * length * Math.max(0, Math.min(c.depth, web - y)) : 0;
 
+export type Weak = 'case' | 'dome' | 'closure';
+/**
+ * The pressure at which each part would fail, MPa. Case: Lamé. Dome: at its crown an ellipse of depth ratio r carries
+ * 1/(2r) of the hoop stress of the tube in membrane theory, so a dome flatter than 2:1 fails first. Closure: the bolts in
+ * tension, or half of the length of a thread in shear at 0.577 of the strength of the weaker part. The closure counts
+ * only when the design says how it is held; bending of the flange, prying and preload are left out.
+ */
+export function strengths(d: MotorDesign, as: Pick<Built, 'wall' | 'strength'> = { wall: 1, strength: 1 }, flaw = 0): Record<Weak, number> {
+  const ri = caseRi(d), ro = ri + d.wall * as.wall, s = d.uts * d.jointEff * as.strength, push = Math.PI * ri * ri;
+  const closure = d.joint === 'thread' ? (0.577 * Math.min(d.uts, closureOf(d).uts) * Math.PI * 2 * ri * threadLength(d) * 0.5) / push : d.bolts ? (d.bolts.n * BOLT_AREA[d.bolts.size] * BOLT_CLASS[d.bolts.cls]) / push : Infinity;
+  return { case: pLame(s, ri, Math.max(ri, ro - flaw)), dome: pLame(s, ri, ro) * Math.min(1, 2 * (d.dome ?? 0.5)), closure };
+}
+export const threadLength = (d: MotorDesign) => 0.06 * d.caseOd; // mm, as drawn
+
 /**
  * Fire the motor. The case bursts when the pressure reaches the Lamé burst pressure of the wall, or of the wall that is
  * left under a long weld flaw. That is net-section strength: right for a thin, tough wall, not for a brittle one.
  */
 export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBack({ od: grainOd(d), length: d.grainLength, segments: 1, burningEnds: 0, port: d.port })): Firing {
   const as = c.built ?? { rate: 1, area: 1, throat: 1, wall: 1, strength: 1 };
-  const pr = { ...GAME_PROPELLANT, ...burnLaw(d) }, prop = { rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar };
+  const pr = propOf(d), prop = { rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar };
   const gone = bb.steps.findIndex((s) => !(s.burnArea > 0)), burning = gone < 0 ? bb.steps : bb.steps.slice(0, gone + 1); // stop at the first step with no charge left
   const steps = burning.map((s) => ({ ...s, burnArea: s.burnArea > 0 ? s.burnArea * as.area + crackArea(c.cracks, d.grainLength, bb.web, s.y) : 0 }));
   const throatD = d.throatD * Math.sqrt(as.throat);
   const trace = performance({ ...bb, steps }, prop, throatD, 1).trace;
-  const ri = caseRi(d), ro = ri + d.wall * as.wall, wear = c.wear ?? THROAT_WEAR.rate;
-  const burstPressure = pLame(d.uts * d.jointEff * as.strength, ri, Math.max(ri, ro - (c.weldFlaw ?? 0)));
+  const ri = caseRi(d), ro = ri + d.wall * as.wall, wear = (c.wear ?? THROAT_WEAR.rate) * insertOf(d).wear; // `c.wear` is the rate of graphite
+  const strong = strengths(d, as, c.weldFlaw ?? 0), burstPressure = Math.min(strong.case, strong.dome, strong.closure), weakest = (['case', 'dome', 'closure'] as const).find((k) => strong[k] === burstPressure)!;
   const thrust = (p: number, D: number) => (p > 4 * P_AMB ? Math.max(0, thrustCoefficient(pr.gamma, (d.exitD / D) ** 2, p, P_AMB, divergence(d.coneDeg)).cf * p * ((Math.PI * D * D) / 4)) : 0);
   const at_ = (t: number, y: number, p: number, D: number): Frame => ({ t, y, p, F: thrust(p, D), hoop: hoopLame(p, ri, ro), throat: D });
   // The throat wears: p falls as (D0/D)^(2/(1−n)), and each step of web then takes (p0/p)^n times as long
@@ -90,7 +120,7 @@ export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBac
   for (let i = 0; i < worn.length; i++) {
     const q = worn[i];
     let f = at_(q.t, q.y, q.p, q.D);
-    if (q.p >= burstPressure) {
+    if (!c.holds && q.p >= burstPressure) {
       const b = worn[i - 1], k = b ? (burstPressure - b.p) / (q.p - b.p) : 0;
       f = b ? at_(b.t + k * (q.t - b.t), b.y + k * (q.y - b.y), burstPressure, b.D + k * (q.D - b.D)) : at_(0, 0, burstPressure, throatD);
       burst = { t: f.t, p: burstPressure, y: f.y };
@@ -102,7 +132,7 @@ export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBac
   }
   const main = bb.steps.filter((s) => s.burnArea > 0 && s.y <= bb.web + 1e-9).map((s) => s.burnArea);
   return {
-    frames, burst, burstPressure, impulse, peak: Math.max(...frames.map((f) => f.p)), burnTime: frames[frames.length - 1].t,
+    frames, burst, weakest, burstPressure, impulse, peak: Math.max(...frames.map((f) => f.p)), burnTime: frames[frames.length - 1].t,
     propMass: bb.propVolume * 1e-9 * pr.rhoP, areaRatio: Math.max(...main) / Math.min(...main),
   };
 }
@@ -152,7 +182,7 @@ export function portMach(f: number, Me: number, g: number) {
 
 /** One-dimensional Mach number for a flow area A (mm²): in the port at a fraction f, or in the nozzle on either side of the throat. */
 export function machAt(d: MotorDesign, where: { portArea: number; f: number } | { area: number; downstream: boolean }) {
-  const At = (Math.PI * d.throatD ** 2) / 4, g = GAME_PROPELLANT.gamma;
+  const At = (Math.PI * d.throatD ** 2) / 4, g = propOf(d).gamma;
   if ('portArea' in where) return portMach(where.f, constantPort(Math.max(1, where.portArea / At), g).M, g);
   return machFromArea(Math.max(1, where.area / At), g, where.downstream);
 }

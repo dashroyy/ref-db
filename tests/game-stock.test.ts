@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LOOK_MOTOR, fire, propOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
+import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS, wound } from '../src/lib/game/stock.ts';
+import { CHOICES, FIELDS, SANDBOX, boltRoom, burnBackOf, choose, fieldsOf, getField, randomDesign, rangeOf, readDesign, setBolts, setField, setMetal, setPort, sizeThroat, type ChoiceKey } from '../src/lib/game/contract.ts';
+import { FIBRES } from '../src/lib/composite.ts';
+import { MATERIALS } from '../src/lib/materials.ts';
+
+const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
+const bb0 = burnBackOf(SANDBOX, 160), free = (d: MotorDesign, bb = burnBackOf(d, 160)) => fire(d, { tempC: 20, holds: true }, bb);
+
+test('the values are those of the material library', () => {
+  const lib = (n: string) => MATERIALS.find((m) => m.name === n) ?? assert.fail(`${n} is not in the library`);
+  for (const [k, m] of Object.entries(CASE_METALS)) { if (!m.lib) continue; const q = lib(m.lib); near(m.rho, q.rho!, 0.005, k); assert.equal(m.uts, q.Ftu, k); near(m.heat.k, q.k!, 0.01, k); if (q.cp && !q.defaults.includes('cp')) near(m.heat.cp, q.cp, 0.01, k); assert.equal(m.maxT, q.maxT, k); }
+  for (const [k, m] of Object.entries(INSULATION)) { const q = lib(m.lib!); near(m.heat.rho, q.rho!, 0.005, k); assert.equal(m.heat.k, q.k, k); assert.equal(m.heat.cp, q.cp, k); assert.equal(m.char, q.tPyro, k); }
+  const graphite = lib(INSERTS.graphite.lib!).erosion!;
+  for (const [k, m] of [...Object.entries(INSERTS), ...Object.entries(CONES)]) { const q = lib(m.lib!); near(m.heat.rho, q.rho!, 0.005, k); assert.equal(m.heat.k, q.k, k); if (q.cp && !q.defaults.includes('cp')) assert.equal(m.heat.cp, q.cp, k); if (q.erosion) near(m.wear, q.erosion / graphite, 0.01, k); }
+  for (const [k, m] of Object.entries(CLOSURES)) { const q = lib(m.lib!); assert.equal(m.uts, q.Ftu, k); near(m.heat.rho, q.rho!, 0.005, k); }
+  for (const [k, f] of [['carbon', 't700'], ['aramid', 'aramid'], ['glass', 's2']]) assert.equal(CASE_METALS[k].uts, wound(FIBRES.find((q) => q.key === f)!.strength), k);
+});
+
+test('the sandbox starts as the sample motor', () => {
+  const a = free(LOOK_MOTOR, bb0), b = free(SANDBOX, bb0); near(b.peak, a.peak, 1e-9); near(b.impulse, a.impulse, 1e-9); assert.equal(b.weakest, 'case'); near(b.burstPressure, a.burstPressure, 1e-9);
+});
+
+test('every material and propellant fires, and does what it should', () => {
+  for (const key of Object.keys(CHOICES) as ChoiceKey[]) for (const v of Object.keys(CHOICES[key])) { const f = free(choose(SANDBOX, key, v), bb0); assert.ok(f.burnTime > 0.5 && Number.isFinite(f.impulse + f.peak + f.burstPressure), `${key} ${v}`); }
+  const end = (v: string) => { const f = free(choose(SANDBOX, 'insert', v), bb0); return f.frames[f.frames.length - 1].throat; }; assert.ok(end('tungsten') < end('cc') && end('cc') < end('graphite') && end('graphite') < end('cphen'));
+  const set = (v: string) => { const f = fire(choose(SANDBOX, 'insert', v), { tempC: 20, wear: 0.4, holds: true }, bb0); return f.frames[f.frames.length - 1].throat - SANDBOX.throatD; }; assert.ok(set('tungsten') < 0.2 * set('graphite')); // the slider on the range does not hide the material
+  const isp = (v: string) => { const f = free(choose(SANDBOX, 'propellant', v), bb0); return f.impulse / f.propMass; }; assert.ok(isp('b') > isp('a') && isp('f') < isp('a'));
+  assert.ok(free(choose(SANDBOX, 'propellant', 'e'), bb0).burnTime < free(choose(SANDBOX, 'propellant', 'd'), bb0).burnTime);
+});
+
+test('a new size keeps the pressure when the nozzle follows', () => {
+  const p = free(SANDBOX, bb0).peak;
+  for (const od of [80, 120, 300, 400]) { const d = setField(SANDBOX, 'caseOd', od, true, true); near(free(d).peak, p, 0.06, `${od} mm`); near(Math.min(...Object.values(strengths(d))), strengths(SANDBOX).case, 0.09, `${od} mm`); }
+  for (const l of [500, 1800]) near(free(setField(SANDBOX, 'grainLength', l, true, true)).peak, p, 0.06, `${l} mm long`);
+  const fixed = setField(SANDBOX, 'grainLength', 1800, true, false); assert.equal(fixed.throatD, SANDBOX.throatD); assert.ok(free(fixed).peak > 1.8 * p);
+});
+
+test('the throat can be sized for a pressure', () => {
+  for (const v of ['a', 'd', 'e', 'f']) near(free(sizeThroat(choose(SANDBOX, 'propellant', v), 8, bb0), bb0).peak, 8, 0.02, v);
+});
+
+test('the weakest part fails first', () => {
+  const weak = (d: MotorDesign) => fire(d, { tempC: 20 }, bb0).weakest;
+  assert.equal(weak(setField(SANDBOX, 'dome', 0.3, true)), 'dome'); assert.equal(weak(setBolts(SANDBOX, { n: 6, size: 8, cls: '8.8' })), 'closure'); assert.equal(weak({ ...SANDBOX, joint: 'thread' }), 'case');
+  const s = strengths(setBolts(SANDBOX, { n: 6, size: 8, cls: '8.8' })), ri = 98.8; near(s.closure, (6 * 36.6 * 800) / (Math.PI * ri * ri), 1e-9);
+  assert.ok(fire(setBolts(SANDBOX, { n: 4, size: 8, cls: '8.8' }), { tempC: 20 }, bb0).burst); assert.equal(free(setBolts(SANDBOX, { n: 4, size: 8, cls: '8.8' }), bb0).burst, null);
+});
+
+test('a design survives a link, and bad input does not', () => {
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 40; i++) {
+    const d = randomDesign(r), e = readDesign(JSON.parse(JSON.stringify(d)))!;
+    for (const f of fieldsOf(d, true)) { near(getField(e, f.key), getField(d, f.key), 1e-6, `${i} ${f.key}`); const [lo, hi] = rangeOf(f, true, d); assert.ok(getField(d, f.key) >= Math.min(lo, 1e9) - 1e-6 && getField(d, f.key) <= hi + 1e-6 || f.key === 'exitD', `${i} ${f.key} ${getField(d, f.key)} not in ${lo}–${hi}`); }
+    for (const k of Object.keys(CHOICES) as ChoiceKey[]) assert.equal(e[k], d[k]); assert.deepEqual(e.bolts, d.bolts); assert.equal(e.uts, d.uts);
+  }
+  const old = readDesign({ ...LOOK_MOTOR, caseMat: 'titanium', wall: 2, burn: { r7: 11, n: 0.4 } })!; assert.equal(old.uts, 950); assert.equal(old.wall, 2); assert.equal(getField(old, 'r7'), 11);
+  assert.equal(readDesign({ port: { kind: 'end' } }), null); assert.equal(readDesign({ port: { kind: 'constructor' } }), null); assert.equal(readDesign('x'), null);
+  const odd = readDesign({ port: { kind: 'star', points: 1e9, tipD: -5 }, caseOd: 1e9, caseMat: '__proto__', insul: 'toString', bolts: { n: -3, size: 7, cls: 'x' }, wall: NaN, mix: { cStar: 9e9 } })!;
+  assert.equal(odd.caseOd, 400); assert.equal(odd.caseMat ?? 'd6ac', 'd6ac'); assert.ok(odd.bolts!.n >= 4 && odd.bolts!.n <= boltRoom(odd, odd.bolts!.size)); assert.equal(propOf(odd).cStar, 1750); assert.ok(Number.isFinite(free(odd).impulse));
+});
+
+test('a changed propellant goes back when another is chosen', () => {
+  const d = setField(setField(SANDBOX, 'cStar', 1400, true), 'r7', 12, true); assert.equal(propOf(d).cStar, 1400); near(getField(d, 'r7'), 12, 1e-6);
+  assert.equal(propOf(choose(d, 'propellant', 'b')).cStar, PROPELLANTS.b.cStar); near(getField(choose(d, 'propellant', 'b'), 'r7'), 9.5, 0.001);
+});
+
+test('the lists are complete, and the contract stays as it was', () => {
+  assert.ok(Object.values(SEALS).every((s) => s.min < s.max)); assert.ok(FIELDS.filter((f) => f.sandbox).every((f) => !fieldsOf(LOOK_MOTOR, false).includes(f)));
+  assert.equal(setMetal(SANDBOX, 'nothing'), SANDBOX); assert.equal(setPort(SANDBOX, 'slots').port.kind, 'slots'); assert.equal(strengths(LOOK_MOTOR).closure, Infinity);
+});

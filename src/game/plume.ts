@@ -28,7 +28,7 @@ export function noise3(size = 48) {
 
 const FRAG = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uN; uniform float uT, uPower, uShock, uR0, uSteps, uLen; uniform vec3 uCam; uniform float uView;
+uniform sampler3D uN; uniform float uT, uPower, uShock, uR0, uSteps, uLen, uSmoke, uFlame; uniform vec3 uCam; uniform float uView;
 varying vec3 vP;
 const float SLOPE = 0.175;
 float hash(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -58,9 +58,9 @@ void main(){
     float cell = pow(0.5 + 0.5 * cos(6.2832 * (x / uShock - 0.55)), 6.0) * exp(-x / (uShock * 2.6)) * smoothstep(0.0, uShock * 0.25, x);
     float dw = uR0 * 0.42; cell *= exp(-r * r / (dw * dw));
     float fade = exp(-x / 1.9) * smoothstep(uLen, uLen * 0.7, x);
-    vec3 fl = mix(vec3(1.0, 0.52, 0.17), vec3(1.0, 0.17, 0.022), smoothstep(0.05, 0.85, e)) * body * fade * mix(24.0, 12.0, smoothstep(0.2, 0.9, e));
+    vec3 fl = mix(vec3(1.0, 0.52, 0.17), vec3(1.0, 0.17, 0.022), smoothstep(0.05, 0.85, e)) * body * fade * mix(24.0, 12.0, smoothstep(0.2, 0.9, e)) * uFlame;
     vec3 em = fl + core * vec3(1.0, 0.72, 0.42) * 40.0 + cell * vec3(1.0, 0.88, 0.72) * 420.0;
-    float smoke = (1.0 - smoothstep(0.4, 1.2, e)) * smoothstep(0.8, 3.6, x) * 1.5;
+    float smoke = (1.0 - smoothstep(0.4, 1.2, e)) * smoothstep(0.8, 3.6, x) * 1.5 * uSmoke;
     // smoke lit from inside by the flame, and a little by the floodlights
     em += smoke * (vec3(1.0, 0.36, 0.09) * 2.4 * exp(-x / 2.6) + vec3(0.05, 0.06, 0.075)) * smoothstep(uLen, uLen * 0.6, x);
     float sig = body * fade * 5.0 + smoke * smoothstep(uLen, uLen * 0.6, x);
@@ -75,7 +75,7 @@ void main(){
 export function makePlume(exitR: number, shock: number) {
   const LEN = 9, W = exitR * 1.25 + 0.175 * LEN;
   const geo = new THREE.BoxGeometry(LEN, 2 * W, 2 * W); geo.translate(LEN / 2, 0, 0);
-  const u = { uN: { value: noise3() }, uT: { value: 0 }, uPower: { value: 0 }, uShock: { value: shock }, uR0: { value: exitR }, uSteps: { value: 40 }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() }, uView: { value: 0 } };
+  const u = { uN: { value: noise3() }, uT: { value: 0 }, uPower: { value: 0 }, uShock: { value: shock }, uR0: { value: exitR }, uSteps: { value: 40 }, uSmoke: { value: 1 }, uFlame: { value: 1 }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() }, uView: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, fragmentShader: FRAG, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.FrontSide,

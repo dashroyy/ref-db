@@ -1,12 +1,12 @@
 // The design studio: the motor in a dark room under large soft lights, with a cutaway, an exploded view, the burn-back
 // a one-dimensional flow view, a map of when each part of the charge burns, and the wear of the throat.
 import * as THREE from 'three';
-import { buildMotor, nozzlePath, wallAt, wearAt, SECTION, FULL, type Motor, type PartKey, type Pt } from './geometry.ts';
+import { buildMotor, domeOf, nozzlePath, overall, sizeOf, wallAt, wearAt, SECTION, FULL, type Motor, type PartKey, type Pt } from './geometry.ts';
 import { dropView, glowing, makeField } from './views.ts';
 import { gasTemp } from '../lib/game/heat.ts';
 import { pressureRatio } from '../lib/nozzle.ts';
-import type { Materials } from './materials.ts';
-import { grainOd, machAt, portRadii, caseRi, GAME_PROPELLANT, type MotorDesign } from '../lib/game/motor.ts';
+import { dress, ownMaterials, type Materials } from './materials.ts';
+import { grainOd, machAt, portRadii, propOf, caseRi, type MotorDesign } from '../lib/game/motor.ts';
 
 /** Light for the reflections: soft boxes in a dark room, made into an environment map. */
 export function studioEnvironment(renderer: THREE.WebGLRenderer) {
@@ -34,7 +34,7 @@ export type FlowOf = 'mach' | 'temp' | 'press';
 export const WEAR_X = 8;
 
 export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Texture) {
-  const field = makeField(), M: Materials = { ...shared, cone: shared.cone.clone(), graphite: shared.graphite.clone() }; glowing(M.cone, field); glowing(M.graphite, field);
+  const field = makeField(), M = ownMaterials(shared); glowing(M.cone, field); glowing(M.graphite, field);
   const scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = 0.85; scene.background = new THREE.Color(0x05070a); scene.fog = new THREE.Fog(0x05070a, 5, 13);
   const key = new THREE.SpotLight(0xfff1e0, 95, 0, 0.3, 1, 2); key.position.set(-1.6, 3.6, 2.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0002; key.shadow.normalBias = 0.004; key.shadow.camera.near = 1; key.shadow.camera.far = 9; key.shadow.radius = 5;
   const rim = new THREE.SpotLight(0xc4d8f0, 9, 0, 0.26, 1, 2); rim.position.set(1.6, 1.0, -3.4);
@@ -42,13 +42,13 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
 
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshPhysicalMaterial({ color: 0x080b10, roughness: 0.6, metalness: 0, envMapIntensity: 0.16 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.36; floor.receiveShadow = true; scene.add(floor);
-  const grid = new THREE.GridHelper(8, 80, 0x30424f, 0x182028); grid.position.y = -0.3595; (grid.material as THREE.Material).transparent = true; (grid.material as THREE.Material).opacity = 0.5; scene.add(grid);
+  const grid = new THREE.GridHelper(24, 240, 0x30424f, 0x182028); grid.position.y = -0.3595; (grid.material as THREE.Material).transparent = true; (grid.material as THREE.Material).opacity = 0.5; scene.add(grid);
 
   let design = first, cut!: Motor, whole!: Motor; const root = new THREE.Group(); root.position.x = -0.1; scene.add(root);
 
   // Flow: Mach number on the two cut faces, and streaks that move with it
   let path: Pt[] = [], throatX = 0, exitX = 0, L = 0; const X: number[] = Array(162).fill(0);
-  const axes = () => { ({ path, throatX, exitX } = nozzlePath(design)); L = design.grainLength / 2; for (let i = 0; i <= 70; i++) X[i] = -L + (2 * L * i) / 70; for (let i = 0; i <= 90; i++) X[71 + i] = L + 24.01 + ((exitX - L - 24.01) * i) / 90; };
+  const axes = () => { ({ path, throatX, exitX } = nozzlePath(design)); L = design.grainLength / 2; for (let i = 0; i <= 70; i++) X[i] = -L + (2 * L * i) / 70; for (let i = 0; i <= 90; i++) X[71 + i] = path[0][0] + 0.01 + ((exitX - path[0][0] - 0.01) * i) / 90; };
   axes();
   const wall = (x: number) => wallAt(path, x);
   const TH = [SECTION.from, SECTION.to], flowGeo = new THREE.BufferGeometry(), cols = 2, n = X.length;
@@ -61,7 +61,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const streak = Array.from({ length: S }, (_, i) => ({ x: X[0] + ((exitX - X[0]) * ((i * 0.618) % 1)), s: 0.06 + 0.88 * ((i * 0.377) % 1), e: i % 2 }));
   let mach: number[] = [], rad: number[][] = [], machMax = 3, of: FlowOf = 'mach';
   /** How far along the colour scale a Mach number is: Mach itself on a square-root scale, or the temperature or pressure it goes with. */
-  const tint = (m: number) => (of === 'mach' ? Math.sqrt(m / machMax) : of === 'temp' ? (gasTemp(m) - gasTemp(machMax)) / (gasTemp(0) - gasTemp(machMax)) : pressureRatio(m, GAME_PROPELLANT.gamma));
+  const tint = (m: number) => (of === 'mach' ? Math.sqrt(m / machMax) : of === 'temp' ? (gasT(m) - gasT(machMax)) / (gasT(0) - gasT(machMax)) : pressureRatio(m, propOf(design).gamma)), gasT = (m: number) => gasTemp(m, propOf(design));
   const lookup = (a: number[], x: number) => { let i = X.findIndex((v) => v >= x); if (i <= 0) i = 1; const k = Math.min(1, Math.max(0, (x - X[i - 1]) / (X[i] - X[i - 1]))); return a[i - 1] + k * (a[i] - a[i - 1]); };
   const updateFlow = (y: number) => {
     const R = grainOd(design) / 2, A = Array.from({ length: 360 }, (_, i) => (i * Math.PI) / 180), rs = portRadii(design.port, y, A, R, 1), portArea = rs.reduce((s, r) => s + (r * r * Math.PI) / 360, 0);
@@ -99,7 +99,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   wear.add(new THREE.Mesh(wearGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.16, 0.08), side: THREE.DoubleSide, transparent: true, opacity: 0.8 })), wearLine); wear.visible = false; root.add(wear);
   const setWear = () => {
     const k = wearOn ? wearNow * WEAR_X : 0; cut.setWear(k); wear.visible = wearOn; if (!wearOn) return;
-    const at = wearAt(design, path, throatX, k), p: number[] = [], ix: number[] = [], l: number[] = [], m = 60, x0 = throatX - 36;
+    const at = wearAt(design, path, throatX, k), p: number[] = [], ix: number[] = [], l: number[] = [], m = 60, x0 = throatX - 36 * sizeOf(design);
     TH.forEach((th, e) => { for (let i = 0; i <= m; i++) { const x = x0 + ((exitX - x0) * i) / m, r = wall(x), o = (e * (m + 1) + i) * 2; for (const v of [r, r + at(x)]) p.push(x / 1000, (v / 1000) * Math.cos(th), (v / 1000) * Math.sin(th)); if (i < m) { ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } if (i) { const q = p.length - 6, u = q - 6; l.push(p[u], p[u + 1], p[u + 2], p[q], p[q + 1], p[q + 2]); } } });
     wearGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); wearGeo.setIndex(ix); wearGeo.computeBoundingSphere(); wearLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); wearLine.geometry.computeBoundingSphere();
   };
@@ -107,6 +107,20 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   // highlight of the selected part
   const outline = new THREE.Group(); root.add(outline);
   const hi = new THREE.MeshBasicMaterial({ color: 0x4fb3c6, transparent: true, opacity: 0.2, depthWrite: false, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+  // Sizes: the space that the motor has to fit in, and lines for its overall length and diameter
+  const size = new THREE.Group(), boxM = new THREE.LineBasicMaterial({ color: 0x7fd6a2, transparent: true, opacity: 0.55 }), lineM = new THREE.LineBasicMaterial({ color: 0xdfe9ef }), space = new THREE.LineSegments(new THREE.BufferGeometry(), boxM), dims = new THREE.LineSegments(new THREE.BufferGeometry(), lineM); size.add(space, dims); size.visible = false; root.add(size);
+  const at = { length: new THREE.Vector3(), dia: new THREE.Vector3(), space: new THREE.Vector3() }; let fits = true;
+  const setSize = () => {
+    const o = overall(design), k = sizeOf(design), x0 = o.head / 1000, x1 = o.exitX / 1000, r = o.dia / 2000, y = -r - 0.045 * k, p: number[] = [], q: number[] = [], t = 0.018 * k, R = (design.envD ?? 0) / 2000, e1 = x0 + (design.envL ?? 0) / 1000;
+    p.push(x0, y, 0, x1, y, 0, x0, y - t, 0, x0, -0.05 * k, 0, x1, y - t, 0, x1, -design.exitD / 2000, 0); const xd = x1 + 0.07 * k; p.push(xd, -r, 0, xd, r, 0, xd - t, r, 0, xd + t, r, 0, xd - t, -r, 0, xd + t, -r, 0);
+    fits = !design.envD || !design.envL || (o.dia <= design.envD + 0.05 && o.length <= design.envL + 0.05); boxM.color.set(fits ? 0x7fd6a2 : 0xff6a4d);
+    if (R) for (const x of [x0, e1]) for (let i = 0; i < 72; i++) for (const j of [i, i + 1]) q.push(x, R * Math.cos((j * Math.PI) / 36), R * Math.sin((j * Math.PI) / 36)); if (R) for (let i = 0; i < 8; i++) { const c = R * Math.cos((i * Math.PI) / 4), s = R * Math.sin((i * Math.PI) / 4); q.push(x0, c, s, e1, c, s); }
+    for (const [m, a] of [[dims, p], [space, q]] as const) { m.geometry.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); m.geometry.computeBoundingSphere(); }
+    at.length.set((x0 + x1) / 2, y, 0); at.dia.set(xd, 0, 0); at.space.set(e1, R, 0);
+  };
+  // any size of motor fills the same part of the picture, and the squares of the grid stay 100 mm
+  let fit = 1, fitTo = 1; const place = () => { const o = overall(design); root.scale.setScalar(fit); grid.scale.setScalar(fit); root.position.x = -0.0155 - (fit * (o.head + o.exitX)) / 2000; };
+
   let selected: PartKey | null = null, explode = 0, explodeTo = 0, section = true, web = 0;
   const active = () => (section ? cut : whole);
   const mark = () => {
@@ -119,23 +133,29 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const show = () => { cut.group.visible = section; whole.group.visible = !section; mark(); };
   const load = (d: MotorDesign) => {
     design = d; for (const m of [cut, whole]) if (m) { dropView(m.group); root.remove(m.group); m.dispose(); }
+    const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (d === first) fit = fitTo; place(); setSize(); dress(M, d);
     axes(); cut = buildMotor(d, M, SECTION); whole = buildMotor(d, M, FULL); root.add(cut.group, whole.group); web = 0; if (explode > 1e-3) { cut.explode(explode); whole.explode(explode); }
-    field.shape(grainOd(d) / 2, d.caseOd / 2, -L - 10, path[0][0], exitX, wall); updateFlow(0); setWear(); show();
+    field.shape(grainOd(d) / 2, d.caseOd / 2, domeOf(d).x, path[0][0], exitX, domeOf(d).depth, wall); updateFlow(0); setWear(); show();
   };
   load(first);
   return {
-    scene, root, field, load, setMap, toWorld: (p: THREE.Vector3) => root.localToWorld(p),
+    scene, root, field, load, setMap, size: at, get fits() { return fits; }, get mass() { return cut.mass; }, get fit() { return fit; }, setSizes(v: boolean) { size.visible = v; },
+    /** A point on the axis (mm) in the scene, after the zoom to the new size has ended. */
+    axisAt: (x: number) => { const o = overall(design); return -0.0155 + fitTo * (x / 1000 - (o.head + o.exitX) / 2000); }, get fitTo() { return fitTo; }, settle() { fit = fitTo; place(); }, toWorld: (p: THREE.Vector3) => root.localToWorld(p),
     setBurnMap(v: boolean) { mapMesh.visible = v; if (v) { section = true; show(); } }, setNow(t: number) { mapU.uNow.value = t; },
     setWear(v: boolean) { wearOn = v; if (v) { section = true; show(); } setWear(); }, wear(k: number) { if (Math.abs(k - wearNow) < 0.004 && k > 0) return; wearNow = k; setWear(); },
     setFlowOf(v: FlowOf) { of = v; updateFlow(web); }, get bore() { return caseRi(design); },
     pickable: () => active().group,
-    select(p: PartKey | null) { selected = p; mark(); }, get selected() { return selected; },
+    /** The highlight is bright at first and then almost goes, so that the material of the part can be seen. */
+    select(p: PartKey | null) { if (p !== selected) hi.opacity = 0.32; selected = p; mark(); }, get selected() { return selected; },
     setSection(v: boolean) { section = v; if (!v) { flow.visible = mapMesh.visible = false; wearOn = false; setWear(); } show(); }, get section() { return section; }, setExplode(v: boolean) { explodeTo = v ? 1 : 0; },
     setFlow(v: boolean) { flow.visible = v; if (v) { section = true; show(); } }, get machMax() { return machMax; }, get mach() { return { X, mach }; },
     /** Burned web (mm) and whether it burns. The glow is dimmed under the coloured layers, so that they can be read. */
     setWeb(y: number, b: number) { web = y; const dim = wearOn || flow.visible || mapMesh.visible ? 0.06 : 1; field.u.uGlowK.value = dim === 1 ? 1 : 0; cut.setWeb(y, b * dim); whole.setWeb(y, b); if (flow.visible) updateFlow(y); },
     refreshFlow() { updateFlow(web); },
     step(dt: number) {
+      hi.opacity += (0 - hi.opacity) * (1 - Math.exp(-2.2 * dt));
+      if (Math.abs(fit / fitTo - 1) > 1e-4) { fit += (fitTo - fit) * (1 - Math.exp(-7 * dt)); place(); }
       if (Math.abs(explode - explodeTo) > 1e-4) { explode += (explodeTo - explode) * (1 - Math.exp(-5 * dt)); cut.explode(explode); whole.explode(explode); if (selected) outline.position.copy(active().parts[selected].position); }
       if (flow.visible) {
         const p = lineGeo.attributes.position.array as Float32Array;

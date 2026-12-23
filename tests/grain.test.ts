@@ -109,3 +109,10 @@ test('web limit: worked example on the grain page (SF 1.5, capability 39.6 %)', 
   // An allowable below the strain at m = 1 leaves no web that passes.
   assert.equal(webLimit(ex, { ...allow, combined: 0.001 }).wf, 0);
 });
+
+test('a star whose last slivers go at once still gives a finite burn time and impulse', () => {
+  for (const [points, tipD, valleyD] of [[6, 70, 30], [7, 70, 40], [8, 90, 40], [9, 90, 50]]) {
+    const f = performance(burnBack({ od: 150, length: 600, segments: 1, burningEnds: 0, port: { kind: 'star', points, tipD, valleyD } }, 160, 300), prop, 30, 1.5);
+    assert.ok(Number.isFinite(f.burnTime) && f.burnTime > 0 && Number.isFinite(f.impulse) && f.impulse > 0, `${points} points: ${f.burnTime} s, ${f.impulse} N·s`);
+  }
+});

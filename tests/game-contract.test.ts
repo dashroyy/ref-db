@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_MOTOR as D, burnLaw, fire, grainOd, GAME_PROPELLANT as P } from '../src/lib/game/motor.ts';
-import { CASE_METALS, CONTRACT, FIELDS, PORTS, REFERENCE, REFERENCE_MASS, batch, burnBackOf, callScore, evaluate, fieldsOf, getField, massScore, metalOf, rangeOf, readDesign, review, score, setField, setMetal, tubeMass } from '../src/lib/game/contract.ts';
+import { CASE_METALS, CONTRACT, SANDBOX, FIELDS, PORTS, REFERENCE, REFERENCE_MASS, batch, burnBackOf, callScore, evaluate, fieldsOf, getField, massScore, metalOf, rangeOf, readDesign, review, score, setField, setMetal, tubeMass } from '../src/lib/game/contract.ts';
 import { GRAPHITE, heatOf } from '../src/lib/game/heat.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 
@@ -51,7 +51,7 @@ test('fields stay in range, on their step, and make a port that can be drawn', (
     if (d.port.kind === 'star') assert.ok(d.port.tipD >= d.port.valleyD + 6); if (d.port.kind === 'slots') assert.ok(d.port.slotD >= d.port.coreD + 6 && d.port.slotW * d.port.slots < Math.PI * d.port.coreD);
   }
   assert.equal(setField(D, 'n', 0.5), D); // a sandbox field does nothing in the contract
-  assert.equal(FIELDS.filter((f) => f.sandbox).length, 2);
+  assert.ok(FIELDS.filter((f) => f.sandbox).every((f) => !fieldsOf(D, false).includes(f)));
 });
 
 test('every corner of the sandbox can be fired', () => {
@@ -71,7 +71,7 @@ test('the case metals carry the values of the material library', () => {
 
 test('a shared design is read back, and anything else is refused or held in range', () => {
   const d = setField(setMetal({ ...D, port: PORTS.slots }, 'titanium'), 'r7', 11, true);
-  assert.deepEqual(readDesign(JSON.parse(JSON.stringify(d))), { ...d, burn: { r7: 11, n: 0.35 } });
+  assert.deepEqual(readDesign(JSON.parse(JSON.stringify(d))), { ...SANDBOX, ...d, burn: { r7: 11, n: 0.35 } });
   for (const v of [null, 3, {}, { port: { kind: 'end' } }, { port: { kind: '__proto__' } }, { port: { kind: 'constructor' } }]) assert.equal(readDesign(v), null);
   assert.equal(readDesign({ port: { kind: 'star' }, wall: 1e9, throatD: 'x' })!.wall, 8);
 });

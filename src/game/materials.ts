@@ -1,5 +1,6 @@
 // Materials of the motor and the range. Every texture is made in code, so nothing has to be downloaded.
 import * as THREE from 'three';
+import { closureOf, coneOf, insertOf, metalOf, sealOf, type MotorDesign } from '../lib/game/motor.ts';
 
 /** A repeatable random number generator, so that a texture is the same on every visit. */
 export const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -50,6 +51,9 @@ export function makeMaterials() {
   const turnedN = normalMap(lines, 256, 0.35), gritN = normalMap(grit, 256, 1.6);
   const speck = texture(256, (i) => { const v = 0.74 + 0.5 * (grit[i] - 0.5) + 0.22 * (smudge[i] - 0.5); return [v, v * 0.98, v * 0.95]; }, true);
   const weave = texture(128, (_, x, y) => { const a = ((x >> 3) + (y >> 3)) % 2, s = Math.abs(((a ? x : y) % 8) - 3.5) / 3.5, v = (a ? 0.82 : 0.6) - 0.22 * s * s; return [v, v, v]; }, true);
+  // a wound case: two sets of helical bands that pass over and under each other
+  const band = (x: number, y: number) => { const u = (x + y) / 16, v = (x - y + 256) / 16, over = (Math.floor(u) + Math.floor(v)) % 2, f = over ? u % 1 : v % 1, e = Math.min(f, 1 - f); return { v: (over ? 0.95 : 0.72) * (0.55 + 0.45 * Math.min(1, e * 7)) + 0.12 * (grit[(y % 256) * 256 + (x % 256)] - 0.5), h: Math.min(1, e * 5) }; };
+  const winding = texture(128, (_, x, y) => { const { v } = band(x, y); return [v, v, v]; }, true), windingN = normalMap(Float32Array.from({ length: 128 * 128 }, (_, i) => band(i % 128, i >> 7).h), 128, 0.5);
   const metal = (color: number, roughness: number, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({
     color, metalness: 1, roughness, roughnessMap: turned, normalMap: turnedN, normalScale: new THREE.Vector2(0.35, 0.35), anisotropy: 0.55, ...o,
   });
@@ -57,6 +61,8 @@ export function makeMaterials() {
     steel: metal(0xb9c2ca, 0.5),
     case: metal(0xb9c2ca, 0.5), // its colour follows the case metal
     alloy: metal(0xd8dde0, 0.42),
+    closure: metal(0xd8dde0, 0.42), // closures and plug, in the chosen metal
+    wrap: new THREE.MeshStandardMaterial({ color: 0x6b4327, map: weave, metalness: 0, roughness: 0.6 }), // the ablative round the insert
     black: new THREE.MeshPhysicalMaterial({ color: 0x17191c, metalness: 0.85, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
     rubber: new THREE.MeshStandardMaterial({ color: 0x15171a, metalness: 0, roughness: 0.82, normalMap: gritN, normalScale: new THREE.Vector2(0.3, 0.3) }),
     charge: new THREE.MeshStandardMaterial({ color: 0xa8704a, map: speck, metalness: 0, roughness: 0.78, normalMap: gritN, normalScale: new THREE.Vector2(0.5, 0.5), side: THREE.DoubleSide }),
@@ -69,5 +75,20 @@ export function makeMaterials() {
     paint: new THREE.MeshPhysicalMaterial({ color: 0xc8871c, metalness: 0, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.45, normalMap: gritN, normalScale: new THREE.Vector2(0.12, 0.12) }),
     concrete: new THREE.MeshStandardMaterial({ color: 0x7d7f80, map: speck, roughness: 0.92, normalMap: gritN, normalScale: new THREE.Vector2(0.4, 0.4) }),
   };
-  return m;
+  return Object.assign(m, { maps: { weave, winding, windingN, turned, turnedN, gritN } });
+}
+
+const CHARGE: Record<string, number> = { a: 0xa8704a, b: 0x93897f, c: 0xcbb083, d: 0x8a573d, e: 0x6d4a40, f: 0xd6c39a };
+/** The materials that a design can change, as copies, so that the studio and the range can show different motors. */
+export function ownMaterials(M: Materials): Materials {
+  return { ...M, case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone() };
+}
+/** Give the materials the look of the chosen ones. */
+export function dress(M: Materials, d: MotorDesign) {
+  const { weave, winding, windingN, turned, turnedN, gritN } = M.maps, set = (m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialParameters) => { m.setValues(o); m.needsUpdate = true; };
+  const c = metalOf(d); set(M.case, c.look === 'wound' ? { color: c.color, metalness: 0, roughness: 0.42, map: winding, roughnessMap: null, normalMap: windingN, clearcoat: 0.5, clearcoatRoughness: 0.25, anisotropy: 0 } : { color: c.color, metalness: 1, roughness: 0.5, map: null, roughnessMap: turned, normalMap: turnedN, clearcoat: 0, anisotropy: 0.55 });
+  M.closure.color.set(closureOf(d).color); M.seal.color.set(sealOf(d).color);
+  const i = insertOf(d), n = coneOf(d); set(M.graphite, { color: i.color, map: i.look === 'weave' ? weave : null, metalness: i.look === 'metal' ? 0.95 : i.look === 'weave' ? 0.1 : 0.55, roughness: i.look === 'metal' ? 0.38 : 0.5, normalMap: gritN });
+  M.cone.color.set(n.color); M.wrap.color.set((d.coneMat ?? 'cphen') === 'cphen' ? 0x6b4327 : n.color);
+  const p = CHARGE[d.propellant ?? 'a'] ?? CHARGE.a; M.charge.color.set(p); M.burning.color.set(p).multiplyScalar(0.8);
 }

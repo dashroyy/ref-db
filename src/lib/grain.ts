@@ -390,7 +390,8 @@ export function performance(bb: BurnBack, prop: Propellant, throatD: number, cf:
       // time to burn this web increment at the average burn rate across it
       const rPrev = prop.a * Math.pow(prev.p, prop.n);
       const rNow = p > 0 ? prop.a * Math.pow(p, prop.n) : rPrev;
-      const dt = (s.y - prev.y) / ((rPrev + rNow) / 2);
+      // after the last of the propellant has gone there is nothing to burn, so no time passes
+      const dt = prev.p > 0 || p > 0 ? (s.y - prev.y) / ((rPrev + rNow) / 2) : 0;
       t += dt;
     }
     const F = cf * p * at; // MPa·mm² = N

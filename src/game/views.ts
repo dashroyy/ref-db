@@ -17,14 +17,14 @@ export function makeField() {
   const u = {
     uCase: { value: field(ANGLES) }, uNoz: { value: field(STATIONS) }, uPath: { value: path },
     uRad: { value: new THREE.Vector2(0.094, 0.1) }, // bore and outside of the case tube, m
-    uAx: { value: new THREE.Vector4(-0.46, 0.474, 0.7, 0) }, // head end of the tube, start and end of the nozzle path, m
+    uAx: { value: new THREE.Vector4(-0.46, 0.474, 0.7, 0.0512) }, // head end of the tube, start and end of the nozzle path, depth of the dome, m
     uBurn: { value: 0 }, uFire: { value: new THREE.Vector4(0, 0, 0, 0) }, // flame position and power, for the UV view
     uDev: { value: 0 }, uGlowK: { value: 1 },
   };
   return {
     u,
-    shape(rg: number, ro: number, head: number, x0: number, x1: number, wallAt: (x: number) => number) { // mm
-      u.uRad.value.set(rg / 1000, ro / 1000); u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, 0);
+    shape(rg: number, ro: number, head: number, x0: number, x1: number, dome: number, wallAt: (x: number) => number) { // mm
+      u.uRad.value.set(rg / 1000, ro / 1000); u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, dome / 1000);
       const a = path.image.data as unknown as Float32Array; for (let i = 0; i < PATH_N; i++) a[i] = wallAt(x0 + ((x1 - x0) * i) / (PATH_N - 1)) / 1000; path.needsUpdate = true;
     },
     set(h: Heat | null, t: number) {
@@ -43,7 +43,7 @@ float lerpF(sampler2D s, vec2 p, ivec2 n, bool wrapY){ vec2 q = vec2(clamp(p.x, 
   ivec2 j = ivec2(min(i.x + 1, n.x - 1), wrapY ? (i.y + 1) % n.y : min(i.y + 1, n.y - 1));
   return mix(mix(texelFetch(s, i, 0).r, texelFetch(s, ivec2(j.x, i.y), 0).r, f.x), mix(texelFetch(s, ivec2(i.x, j.y), 0).r, texelFetch(s, j, 0).r, f.x), f.y); }
 float fieldT(vec3 p, float kind){ float r = length(p.yz);
-  if (kind < 1.5) { float d = (r - uRad.x) / (uRad.y - uRad.x); if (p.x < uAx.x) { float e = length(vec2((p.x - uAx.x) / 0.0512, r / uRad.y)); d = clamp((e - 0.88) / 0.12, 0.0, 1.0); } return lerpF(uCase, vec2(d, atan(p.z, p.y) / 6.2831853), ivec2(${DEPTHS}, ${ANGLES}), true); }
+  if (kind < 1.5) { float d = (r - uRad.x) / (uRad.y - uRad.x); if (p.x < uAx.x) { float e = length(vec2((p.x - uAx.x) / uAx.w, r / uRad.y)); d = clamp((e - 0.88) / 0.12, 0.0, 1.0); } return lerpF(uCase, vec2(d, atan(p.z, p.y) / 6.2831853), ivec2(${DEPTHS}, ${ANGLES}), true); }
   if (kind < 2.5) { float s = (p.x - uAx.y) / (uAx.z - uAx.y), w = lerpF(uPath, vec2(s, 0.0), ivec2(${PATH_N}, 1), false); return lerpF(uNoz, vec2((r - w) / 0.06, s), ivec2(${DEPTHS}, ${STATIONS}), false); }
   return 20.0; }`;
 
@@ -67,7 +67,7 @@ void main(){ vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float e = abs(
     gl_FragColor = vec4(vec3(0.42, 0.22, 1.0) * k + vec3(0.004, 0.003, 0.009) * (0.4 + e), 1.0); return; }
   // UV lamp: a dark violet part, and penetrant that glows where it bleeds out of an open flaw
   vec3 c = vec3(0.035, 0.012, 0.11) * (0.25 + 0.75 * e) + vec3(0.10, 0.05, 0.28) * pow(1.0 - e, 3.0);
-  if (uKind > 0.5 && uKind < 1.5 && vP.x > uAx.x && abs(length(vP.yz) - uRad.y) < 0.0004) { float s = (atan(vP.z, vP.y) - 0.98) * uRad.y, x = vP.x;
+  if (uKind > 0.5 && uKind < 1.5 && vP.x > uAx.x && abs(length(vP.yz) - uRad.y) < 0.0004) { float s = (atan(vP.z, vP.y) - 0.98) * uRad.y, x = vP.x * 0.46 / -uAx.x; // the flaw covers the same share of any case
     c += vec3(0.02, 0.05, 0.015) * exp(-s * s / 9e-6); // the weld seam holds a little of the wash
     float on = smoothstep(-0.27, -0.25, x) * smoothstep(0.13, 0.10, x), wob = (n2(vec2(x * 60.0, 3.0)) - 0.5) * 0.0024, w = (0.0004 + 0.0021 * uDev * n2(vec2(x * 150.0, 8.0)));
     float d = abs(s - wob); c += vec3(0.32, 1.9, 0.22) * on * uDev * (exp(-d * d / (w * w)) + 0.16 * exp(-d / 0.004)) * (0.45 + 0.8 * n2(vec2(x * 90.0, 1.0)));

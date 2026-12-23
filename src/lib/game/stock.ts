@@ -1,0 +1,74 @@
+// What the player can build with. Densities, strengths, conductivities and erosion rates are those of the site's material
+// library (a test compares them); a value that the library does not give is marked. The propellants are invented for the
+// game: a set of performance numbers at textbook level, and nothing about what is in them.
+
+export interface Solid { k: number; rho: number; cp: number } // W/m·K, kg/m³, J/kg·K
+
+/** Library name of an entry, for the test that compares the values. */
+interface Stock { name: string; lib?: string }
+export interface CaseStock extends Stock { uts: number; rho: number; eff: number; heat: Solid; maxT: number; look: 'metal' | 'wound'; color: number }
+/**
+ * The hoop strength of a filament-wound tube as if it were one material. In netting analysis a closed tube needs 1.5 pR/σ
+ * of fibre for both directions, so it carries 2/3 of the fibre stress; 0.6 of the wall is fibre, and 0.8 of the published
+ * strength is delivered (both assumed).
+ */
+export const wound = (fibre: number) => Math.round((2 / 3) * 0.6 * 0.8 * fibre);
+export const CASE_METALS: Record<string, CaseStock> = {
+  d6ac: { name: 'D6AC steel', lib: 'D6AC (AMS 6431)', uts: 1520, rho: 7850, eff: 0.9, maxT: 400, heat: { k: 43, rho: 7850, cp: 460 }, look: 'metal', color: 0xb9c2ca },
+  maraging: { name: 'Maraging 250 steel', lib: 'Maraging 18Ni-250', uts: 1725, rho: 8000, eff: 0.9, maxT: 400, heat: { k: 25.5, rho: 8000, cp: 450 }, look: 'metal', color: 0xa9b0b8 },
+  s4130: { name: '4130 steel', lib: '4130 (25CrMo4)', uts: 655, rho: 7850, eff: 0.9, maxT: 400, heat: { k: 42, rho: 7850, cp: 477 }, look: 'metal', color: 0x9aa3ab },
+  titanium: { name: 'Titanium 6Al-4V', lib: 'Ti-6Al-4V (Gr 5)', uts: 950, rho: 4430, eff: 0.9, maxT: 400, heat: { k: 6.7, rho: 4430, cp: 526 }, look: 'metal', color: 0xa89f97 },
+  aluminium: { name: 'Aluminium 7075-T6, no weld', lib: 'Al 7075-T6', uts: 570, rho: 2810, eff: 1, maxT: 120, heat: { k: 130, rho: 2800, cp: 900 }, look: 'metal', color: 0xdfe5ea },
+  al2219: { name: 'Aluminium 2219-T87', lib: 'Al 2219-T87', uts: 476, rho: 2840, eff: 0.65, maxT: 200, heat: { k: 120, rho: 2840, cp: 864 }, look: 'metal', color: 0xd2d8dc },
+  inconel: { name: 'Inconel 718', lib: 'Inconel 718', uts: 1375, rho: 8190, eff: 0.9, maxT: 700, heat: { k: 11.4, rho: 8190, cp: 435 }, look: 'metal', color: 0xb5aa9b },
+  carbon: { name: 'Wound carbon/epoxy (T700)', uts: wound(4900), rho: 1560, eff: 1, maxT: 120, heat: { k: 0.8, rho: 1560, cp: 1000 }, look: 'wound', color: 0x3b3f44 },
+  aramid: { name: 'Wound aramid/epoxy', uts: wound(3600), rho: 1344, eff: 1, maxT: 150, heat: { k: 0.5, rho: 1344, cp: 1200 }, look: 'wound', color: 0xc9a548 },
+  glass: { name: 'Wound S-2 glass/epoxy', uts: wound(4000), rho: 1956, eff: 1, maxT: 130, heat: { k: 0.6, rho: 1956, cp: 977 }, look: 'wound', color: 0xb9c7ae },
+};
+
+export interface InsulStock extends Stock { heat: Solid; char: number } // °C, onset of charring
+export const INSULATION: Record<string, InsulStock> = {
+  epdm: { name: 'EPDM, aramid filled', lib: 'EPDM insulation (aramid filled)', heat: { k: 0.25, rho: 1100, cp: 2000 }, char: 450 },
+  epdmc: { name: 'EPDM, carbon-fibre filled', lib: 'EPDM insulation (carbon-fibre filled)', heat: { k: 0.35, rho: 1150, cp: 1800 }, char: 450 },
+  nbr: { name: 'NBR, silica filled', lib: 'NBR insulation (silica filled)', heat: { k: 0.25, rho: 1250, cp: 1600 }, char: 420 },
+  silicone: { name: 'Silicone, silica filled', lib: 'Silicone insulation (silica filled)', heat: { k: 0.3, rho: 1400, cp: 1250 }, char: 500 },
+};
+/** `wear`: erosion against bulk graphite. The library has no rate for tungsten: 0.1 is a game value. */
+export interface HotStock extends Stock { heat: Solid; wear: number; look: 'graphite' | 'weave' | 'metal'; color: number }
+export const INSERTS: Record<string, HotStock> = {
+  graphite: { name: 'Bulk graphite', lib: 'Bulk graphite (ATJ / POCO)', heat: { k: 95, rho: 1750, cp: 710 }, wear: 1, look: 'graphite', color: 0x3a3d42 },
+  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200 }, wear: 0.4, look: 'weave', color: 0x3c3a3a },
+  tungsten: { name: 'Tungsten', lib: 'Tungsten (pure, wrought)', heat: { k: 170, rho: 19300, cp: 134 }, wear: 0.1, look: 'metal', color: 0x8f949a },
+  cphen: { name: 'Carbon phenolic', lib: 'Carbon phenolic (ablative)', heat: { k: 0.8, rho: 1450, cp: 1600 }, wear: 1.8, look: 'weave', color: 0x33302e },
+};
+export const CONES: Record<string, HotStock> = {
+  cphen: { name: 'Carbon phenolic', lib: 'Carbon phenolic (ablative)', heat: { k: 0.8, rho: 1450, cp: 1600 }, wear: 1.8, look: 'weave', color: 0x33302e },
+  sphen: { name: 'Silica phenolic', lib: 'Silica phenolic (ablative)', heat: { k: 0.6, rho: 1700, cp: 1200 }, wear: 3.2, look: 'weave', color: 0xa98f68 },
+  gphen: { name: 'Glass phenolic', lib: 'Glass phenolic (ablative)', heat: { k: 0.6, rho: 1800, cp: 1150 }, wear: 4.4, look: 'weave', color: 0x8b7a4c },
+  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200 }, wear: 0.4, look: 'weave', color: 0x3c3a3a },
+};
+export interface ClosureStock extends Stock { uts: number; heat: Solid; color: number }
+export const CLOSURES: Record<string, ClosureStock> = {
+  al: { name: 'Aluminium 7075-T6', lib: 'Al 7075-T6', uts: 570, heat: { k: 150, rho: 2800, cp: 900 }, color: 0xd8dde0 },
+  ti: { name: 'Titanium 6Al-4V', lib: 'Ti-6Al-4V (Gr 5)', uts: 950, heat: { k: 6.7, rho: 4430, cp: 526 }, color: 0xa89f97 },
+  steel: { name: '4130 steel', lib: '4130 (25CrMo4)', uts: 655, heat: { k: 42, rho: 7850, cp: 477 }, color: 0x9aa3ab },
+};
+/** O-ring rubbers, with the usual temperature range of a static seal (typical values, not a limit for a real seal). */
+export const SEALS: Record<string, Stock & { min: number; max: number; color: number }> = {
+  fkm: { name: 'FKM (Viton)', min: -20, max: 200, color: 0x7a4a2c }, epdm: { name: 'EPDM', min: -45, max: 150, color: 0x5b3f8f }, nbr: { name: 'Nitrile (NBR)', min: -30, max: 100, color: 0x23262a }, vmq: { name: 'Silicone (VMQ)', min: -55, max: 230, color: 0xd8432a },
+};
+/** Tensile stress area of coarse metric threads, mm², and the strength of the bolt classes, MPa (ISO 898-1). */
+export const BOLT_AREA: Record<number, number> = { 5: 14.2, 6: 20.1, 8: 36.6, 10: 58, 12: 84.3, 16: 157, 20: 245, 24: 353 };
+export const BOLT_CLASS: Record<string, number> = { '8.8': 800, '10.9': 1040, '12.9': 1220 };
+
+export interface Propellant { name: string; about: string; rhoP: number; a: number; n: number; cStar: number; gamma: number; sigmaP: number; tFlame: number; smoke: number; glow: number }
+const mix = (name: string, about: string, rhoP: number, r7: number, n: number, cStar: number, gamma: number, sigmaP: number, tFlame: number, smoke: number, glow: number): Propellant => ({ name, about, rhoP, a: r7 / 7 ** n, n, cStar, gamma, sigmaP, tFlame, smoke, glow });
+/** Density kg/m³, rate mm/s, c* m/s, flame K. `smoke` and `glow` are for the picture: 1 is propellant A. */
+export const PROPELLANTS: Record<string, Propellant> = {
+  a: { name: 'Training propellant A', about: 'Balanced', rhoP: 1770, a: 4, n: 0.35, cStar: 1540, gamma: 1.2, sigmaP: 0.0013, tFlame: 3100, smoke: 1, glow: 1 },
+  b: mix('Training propellant B', 'High energy, very smoky', 1820, 9.5, 0.38, 1590, 1.17, 0.0014, 3450, 1.35, 1.35),
+  c: mix('Training propellant C', 'Low smoke', 1690, 8.5, 0.4, 1510, 1.22, 0.0018, 2950, 0.22, 0.7),
+  d: mix('Training propellant D', 'Slow burning', 1760, 4.5, 0.25, 1520, 1.2, 0.001, 3000, 0.9, 0.9),
+  e: mix('Training propellant E', 'Fast burning', 1780, 18, 0.45, 1550, 1.19, 0.002, 3200, 1.1, 1.15),
+  f: mix('Training propellant F', 'Cool gas, easy on the nozzle', 1620, 6, 0.3, 1330, 1.26, 0.0022, 2150, 0.4, 0.45),
+};

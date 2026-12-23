@@ -6,34 +6,37 @@
 
 import { portOutline, type Port } from '../grain.ts';
 import { heatRatio } from '../nozzle.ts';
-import { frameAt, grainOd, GAME_PROPELLANT as P, type Firing, type MotorDesign } from './motor.ts';
+import { CLOSURES, CASE_METALS, INSERTS, INSULATION, CONES, type Propellant, type Solid } from './stock.ts';
+import { frameAt, grainOd, insulOf, propOf, GAME_PROPELLANT, type Firing, type MotorDesign } from './motor.ts';
 
-// Values of the site's material library (aramid-filled EPDM, D6AC, bulk graphite, carbon phenolic), and a typical aluminium alloy
-export interface Solid { k: number; rho: number; cp: number }
-export const RUBBER: Solid = { k: 0.25, rho: 1100, cp: 2000 }, STEEL: Solid = { k: 43, rho: 7850, cp: 460 }, GRAPHITE: Solid = { k: 95, rho: 1750, cp: 710 }, PHENOLIC: Solid = { k: 0.8, rho: 1450, cp: 1600 }, ALLOY: Solid = { k: 150, rho: 2800, cp: 900 };
-export const T_AIR = 20, T_CHAR = 450; // °C; T_CHAR: the onset of charring in the rubber
+// The materials of the sample motor
+export type { Solid };
+export const RUBBER = INSULATION.epdm.heat, STEEL = CASE_METALS.d6ac.heat, GRAPHITE = INSERTS.graphite.heat, PHENOLIC = CONES.cphen.heat, ALLOY = CLOSURES.al.heat;
+export const T_AIR = 20; // °C
 const H_AIR = 12, H_STILL = 5; // W/m²K, outside in air, and inside after the burn
 
-const R_GAS = (P.cStar ** 2 * P.gamma * (2 / (P.gamma + 1)) ** ((P.gamma + 1) / (P.gamma - 1))) / 3100; // so that c* and 3100 K agree
-export const T_FLAME = 3100 - 273; // °C, invented with the propellant
+type Gas = Pick<Propellant, 'gamma' | 'cStar' | 'tFlame'>;
+/** Gas constant, J/kg·K, that makes c* and the flame temperature agree. */
+export const gasConstant = (P: Gas) => (P.cStar ** 2 * P.gamma * (2 / (P.gamma + 1)) ** ((P.gamma + 1) / (P.gamma - 1))) / P.tFlame;
+export const T_FLAME = GAME_PROPELLANT.tFlame - 273; // °C
 /** Static temperature of the gas, °C, at a Mach number. */
-export const gasTemp = (M: number) => (T_FLAME + 273) / (1 + ((P.gamma - 1) / 2) * M * M) - 273;
+export const gasTemp = (M: number, P: Gas = GAME_PROPELLANT) => P.tFlame / (1 + ((P.gamma - 1) / 2) * M * M) - 273;
 
 /** Bartz heat transfer coefficient at the throat, W/m²K (MPa, mm), without the boundary-layer property factor. */
-export function bartz(p: number, throatD: number) {
-  const g = P.gamma, cp = (g * R_GAS) / (g - 1), Pr = (4 * g) / (9 * g - 5), MW = 8314.5 / R_GAS, mu = 1.184e-7 * Math.sqrt(MW) * 3100 ** 0.6;
+export function bartz(p: number, throatD: number, P: Gas = GAME_PROPELLANT) {
+  const g = P.gamma, R = gasConstant(P), cp = (g * R) / (g - 1), Pr = (4 * g) / (9 * g - 5), MW = 8314.5 / R, mu = 1.184e-7 * Math.sqrt(MW) * P.tFlame ** 0.6;
   return ((0.026 / (throatD / 1000) ** 0.2) * (mu ** 0.2 * cp) / Pr ** 0.6) * ((p * 1e6) / P.cStar) ** 0.8;
 }
 
 /** Wall temperatures at the given times: rows of `cells` + 1 values at equal depths, from the hot face to the back. */
-export function wall(layers: { m: Solid; t: number }[], times: number[], hGas: (t: number) => number, t0 = T_AIR, cells = 48, emissivity = 0.85): Float32Array[] {
+export function wall(layers: { m: Solid; t: number }[], times: number[], hGas: (t: number) => number, t0 = T_AIR, cells = 48, emissivity = 0.85, flame = T_FLAME): Float32Array[] {
   const total = layers.reduce((s, l) => s + l.t, 0), dx = total / cells / 1000, n = cells + 1; // nodes on the faces
   const matAt = (x: number) => { let s = 0; for (const l of layers) { s += l.t; if (x < s) return l.m; } return layers[layers.length - 1].m; };
   const edge = Array.from({ length: cells }, (_, i) => matAt(((i + 0.5) * total) / cells));
   const C = Array.from({ length: n }, (_, i) => ((i ? edge[i - 1].rho * edge[i - 1].cp : 0) + (i < cells ? edge[i].rho * edge[i].cp : 0)) * (dx / 2));
   const G = edge.map((m) => m.k / dx), T = new Float64Array(n).fill(t0), c = new Float64Array(n), d = new Float64Array(n), out = [Float32Array.from(T)];
   for (let s = 1; s < times.length; s++) {
-    const dt = times[s] - times[s - 1], h = hGas((times[s] + times[s - 1]) / 2), hot = h > 0 ? h : H_STILL, Tg = h > 0 ? T_FLAME : T_AIR, a = T[cells] + 273, b0 = T_AIR + 273, out_ = H_AIR + emissivity * 5.67e-8 * (a * a + b0 * b0) * (a + b0); // air and radiation outside
+    const dt = times[s] - times[s - 1], h = hGas((times[s] + times[s - 1]) / 2), hot = h > 0 ? h : H_STILL, Tg = h > 0 ? flame : T_AIR, a = T[cells] + 273, b0 = T_AIR + 273, out_ = H_AIR + emissivity * 5.67e-8 * (a * a + b0 * b0) * (a + b0); // air and radiation outside
     for (let i = 0; i < n; i++) { // implicit, solved by elimination
       const gl = i ? G[i - 1] : 0, gr = i < cells ? G[i] : 0, ext = i === 0 ? hot : i === cells ? out_ : 0;
       const b = C[i] / dt + gl + gr + ext + gl * (i ? c[i - 1] : 0);
@@ -53,9 +56,9 @@ export function webToCase(port: Port, R: number, angles: number[]) {
 
 /** The hottest the steel gets behind the insulation, °C, where the flame arrives first. */
 export function bondPeakOf(d: MotorDesign, f: Firing, metal: Solid = STEEL) {
-  const end = f.burnTime, Rg = grainOd(d) / 2, y = Math.min(...webToCase(d.port, Rg, Array.from({ length: 180 }, (_, i) => (Math.PI * i) / 90))), from = f.frames.find((q) => q.y >= y)?.t ?? end, hc = heatRatio(Rg ** 2 / (d.throatD ** 2 / 4));
+  const P = propOf(d), end = f.burnTime, Rg = grainOd(d) / 2, y = Math.min(...webToCase(d.port, Rg, Array.from({ length: 180 }, (_, i) => (Math.PI * i) / 90))), from = f.frames.find((q) => q.y >= y)?.t ?? end, hc = heatRatio(Rg ** 2 / (d.throatD ** 2 / 4));
   const times = [0, ...Array.from({ length: 60 }, (_, i) => (end * (i + 1)) / 60), ...Array.from({ length: 60 }, (_, i) => end + COOL * ((i + 1) / 60) ** 2.2)], cells = 32, bond = Math.ceil((d.insulation / (d.insulation + d.wall)) * cells);
-  return Math.max(...wall([{ m: RUBBER, t: d.insulation }, { m: metal, t: d.wall }], times, (t) => (t >= from && t < end ? bartz(frameAt(f, t).p, d.throatD) * hc : 0), T_AIR, cells).map((r) => r[bond]));
+  return Math.max(...wall([{ m: insulOf(d).heat, t: d.insulation }, { m: metal, t: d.wall }], times, (t) => (t >= from && t < end ? bartz(frameAt(f, t).p, d.throatD, P) * hc : 0), T_AIR, cells, 0.85, P.tFlame - 273).map((r) => r[bond]));
 }
 
 export const COOL = 300; // s of cooling after the burn
@@ -72,21 +75,21 @@ export interface Heat {
 export interface Station { ratio: number; layers: { m: Solid; t: number }[] }
 
 export function heatOf(d: MotorDesign, f: Firing, stations: Station[], metal: Solid = STEEL): Heat {
-  const end = f.burnTime, times: number[] = [0];
+  const P = propOf(d), rubber = insulOf(d), end = f.burnTime, times: number[] = [0];
   for (let i = 1; i <= 110; i++) times.push((end * i) / 110);
   for (let i = 1; i <= 90; i++) times.push(end + COOL * (i / 90) ** 2.2);
-  const hot = (t: number) => (t < end ? bartz(frameAt(f, t).p, d.throatD) : 0), At = d.throatD ** 2 / 4, Rg = grainOd(d) / 2;
+  const hot = (t: number) => (t < end ? bartz(frameAt(f, t).p, d.throatD, P) : 0), At = d.throatD ** 2 / 4, Rg = grainOd(d) / 2;
   // the case: a few contact times are solved, and every angle takes its value between two of them
   const webs = webToCase(d.port, Rg, Array.from({ length: ANGLES }, (_, i) => (2 * Math.PI * i) / ANGLES));
   const timeOf = (y: number) => { const q = f.frames.find((g) => g.y >= y); return q ? q.t : end; };
   const lo = timeOf(Math.min(...webs)), hi = Math.max(lo + 1e-3, timeOf(Math.max(...webs))), K = 9, hc = heatRatio(Rg ** 2 / At);
-  const layers = [{ m: RUBBER, t: d.insulation }, { m: metal, t: d.wall }];
-  const runs = Array.from({ length: K }, (_, i) => { const from = lo + ((hi - lo) * i) / (K - 1); return wall(layers, times, (t) => (t >= from ? hot(t) * hc : 0), T_AIR, DEPTHS - 1); });
+  const layers = [{ m: rubber.heat, t: d.insulation }, { m: metal, t: d.wall }];
+  const runs = Array.from({ length: K }, (_, i) => { const from = lo + ((hi - lo) * i) / (K - 1); return wall(layers, times, (t) => (t >= from ? hot(t) * hc : 0), T_AIR, DEPTHS - 1, 0.85, P.tFlame - 273); });
   const at = webs.map((y) => ((timeOf(y) - lo) / (hi - lo)) * (K - 1));
-  const noz = stations.map((s) => wall(s.layers, times, (t) => hot(t) * heatRatio(Math.max(1, s.ratio)), T_AIR, DEPTHS - 1)), deep = stations.map((s) => s.layers.reduce((q, l) => q + l.t, 0));
+  const noz = stations.map((s) => wall(s.layers, times, (t) => hot(t) * heatRatio(Math.max(1, s.ratio)), T_AIR, DEPTHS - 1, 0.85, P.tFlame - 273)), deep = stations.map((s) => s.layers.reduce((q, l) => q + l.t, 0));
   const when = (t: number) => { const x = Math.max(0, Math.min(times[times.length - 1] - 1e-9, t)); let a = 0, b = times.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (times[m] <= x) a = m; else b = m; } return [a, (x - times[a]) / (times[b] - times[a])] as const; };
   const total = d.insulation + layers[1].t; let char = 0, bondPeak = T_AIR; const bond = Math.ceil((d.insulation / total) * (DEPTHS - 1));
-  for (const row of runs[0]) for (let i = 0; i < DEPTHS; i++) { if (row[i] >= T_CHAR) char = Math.max(char, Math.min(d.insulation, (i * total) / (DEPTHS - 1))); if (i >= bond) bondPeak = Math.max(bondPeak, row[i]); }
+  for (const row of runs[0]) for (let i = 0; i < DEPTHS; i++) { if (row[i] >= rubber.char) char = Math.max(char, Math.min(d.insulation, (i * total) / (DEPTHS - 1))); if (i >= bond) bondPeak = Math.max(bondPeak, row[i]); }
   return {
     end, char, bondPeak,
     caseAt(t, out = new Float32Array(ANGLES * DEPTHS)) {

@@ -12,13 +12,14 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { SENSOR, VIEW_ID, applyView, iron, onScale, type View } from './views.ts';
-import { makePanel, h } from './panel.ts';
+import { makePanel, h, type Item } from './panel.ts';
+import { makeGuide } from './guide.ts';
 import { makeRange } from './range.ts';
 import { makeSound } from './sound.ts';
-import { nozzlePath, nozzleStations, type PartKey } from './geometry.ts';
+import { nozzlePath, nozzleStations, overall, type PartKey } from './geometry.ts';
 import type { BurnBack } from '../lib/grain.ts';
-import { LOOK_MOTOR, GAME_PROPELLANT, caseRi, fire, frameAt, grainOd, type Firing, type FiringConditions, type MotorDesign } from '../lib/game/motor.ts';
-import { CONTRACT, REFERENCE_MASS, WEIGHTS, batch, builtFor, burnBackOf, callScore, metalOf, score, type Call } from '../lib/game/contract.ts';
+import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type MotorDesign } from '../lib/game/motor.ts';
+import { CONTRACT, REFERENCE_MASS, WEIGHTS, batch, builtFor, burnBackOf, callScore, score, type Call } from '../lib/game/contract.ts';
 import { ANGLES, COOL, DEPTHS, STATIONS, gasTemp, heatOf, webToCase, type Heat } from '../lib/game/heat.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -57,14 +58,15 @@ function start() {
   // ---- the design on the bench. Its curve is for a case that cannot burst, so that all of the burn can be studied ----
   let D: MotorDesign = LOOK_MOTOR, bb: BurnBack = burnBackOf(D), ref!: Firing, bench!: Heat, burstAt: number | null = null;
   const heatFor = (d: MotorDesign, f: Firing) => heatOf(d, f, nozzleStations(d), metalOf(d).heat);
-  const solve = () => { bb = burnBackOf(D); ref = fire({ ...D, uts: 1e6 }, { tempC: 20 }, bb); const real = fire(D, { tempC: 20 }, bb); burstAt = real.burst ? real.burst.t : null; ref.burstPressure = real.burstPressure; };
+  const solve = () => { bb = burnBackOf(D); ref = fire(D, { tempC: 20, holds: true }, bb); const real = fire(D, { tempC: 20 }, bb); burstAt = real.burst ? real.burst.t : null; ref.burstPressure = real.burstPressure; ref.weakest = real.weakest; };
+  const WEAK: Record<Weak, string> = { case: 'case', dome: 'front dome', closure: 'aft closure' }, went = (f: Firing) => ({ case: 'The case burst', dome: 'The front dome burst', closure: 'The aft closure blew off' })[f.weakest], when = (f: Firing) => (f.burst!.t < 0.01 ? 'ignition' : `${f.burst!.t.toFixed(2)} s`);
   solve();
 
   // ---- the firings ----
   type Shot = 'sound' | 'cracked' | 'weld' | 'own';
   const bbS = bb, FIXED: Record<Exclude<Shot, 'own'>, FiringConditions> = { sound: { tempC: 20 }, cracked: { tempC: -40, cracks: { count: 6, depth: 26 } }, weld: { tempC: 20, weldFlaw: 0.65 } };
   const fixed = Object.fromEntries(Object.entries(FIXED).map(([k, c]) => [k, fire(LOOK_MOTOR, c, bbS)])) as Record<Exclude<Shot, 'own'>, Firing>;
-  const Fref = Math.max(...fixed.sound.frames.map((v) => v.F));
+  const topF = (f: Firing) => Math.max(1, ...f.frames.map((v) => v.F)), sampleF = topF(fixed.sound), Fref = () => (shot === 'own' ? topF(ref) : sampleF);
   const val = (id: string) => +$<HTMLInputElement>(id).value;
   const order = { seed: Math.floor(Math.random() * 1e6), tempC: 0 }, roll = () => { order.seed = Math.floor(Math.random() * 1e6); order.tempC = Math.round(-30 + 80 * Math.random()); };
   roll();
@@ -72,7 +74,7 @@ function start() {
   const own = (): FiringConditions => (panel.sandbox ? { tempC: val('x-temp'), cracks: val('x-cracks') ? { count: val('x-cracks'), depth: val('x-depth') } : undefined, weldFlaw: (val('x-weld') / 100) * D.wall, wear: val('x-wear') } : { tempC: order.tempC, built: builtFor(order.seed) });
   const heats = new WeakMap<Firing, Heat | null>(), heatOfFiring = (d: MotorDesign, f: Firing) => { if (!heats.has(f)) heats.set(f, f.burnTime > 0.05 ? heatFor(d, f) : null); return heats.get(f)!; };
   const shotDesign = () => (shot === 'own' ? D : LOOK_MOTOR), shotFiring = () => (shot === 'own' ? (firing ?? ref) : fixed[shot]), predicted = () => (shot === 'own' ? ref : fixed.sound);
-  let mode: 'studio' | 'range' = 'studio', q: Q = 'high', shot: Shot = 'sound', t = -1e9, firing: Firing | null = null, speed = 1, speedTo = 1, shake = 0, clock = 0, expo = 1, calm = reduce, muted = false, playing = false, webT = 0;
+  let mode: 'studio' | 'range' = 'studio', q: Q = 'high', shot: Shot = 'own', t = -1e9, firing: Firing | null = null, speed = 1, speedTo = 1, shake = 0, clock = 0, expo = 1, calm = reduce, muted = false, playing = false, webT = 0;
   let view: View = 'normal', sensors = false, wide = true, skip = false, heat: Heat | null = null, layer: 'none' | 'flow' | 'map' | 'wear' = 'none', flowOf: FlowOf = 'mach', fan: Firing[] = [], call: Call | null = null;
 
   // ---- the picture ----
@@ -93,37 +95,50 @@ function start() {
     renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, cam); renderer.setRenderTarget(null);
   };
 
-  const VIEWS = {
-    studio: { iso: [[-0.62, 0.66, 1.5], [0.03, -0.03, 0]], side: [[0.02, 0.3, 2.05], [0.02, -0.02, 0]], nozzle: [[0.95, 0.42, 0.78], [0.44, -0.01, 0]] },
-    range: { wide: [[-0.5, 1.5, 5.6], [1.55, 1.42, 0]], close: [[-0.35, 1.6, 2.3], [0.72, 1.24, 0]], down: [[8.2, 0.95, 4.0], [0.3, 1.5, 0]], far: [[-3.5, 2.6, 17], [5.5, 3.4, 0]] },
-  } as const;
+  /** Camera and target of each view. They follow the size of the motor: in the studio only the nozzle moves, on the range all do. */
+  const viewOf = (name: string): [number[], number[]] => {
+    const { throatX } = nozzlePath(D), nx = studio.axisAt(throatX), nk = Math.max(0.4, (D.caseOd / 200) * studio.fitTo), dx = range.exit.x - 0.711, k = Math.min(3, Math.max(0.8, (range.exit.x + 0.6) / 1.31, range.size)), near = Math.min(2.2, Math.max(0.65, shotDesign().caseOd / 200, (range.exit.x + 0.6) / 2.6));
+    return ({
+      'studio.iso': [[-0.62, 0.66, 1.5], [0.03, -0.03, 0]], 'studio.side': [[0.02, 0.3, 2.05], [0.02, -0.02, 0]], 'studio.nozzle': [[nx - 0.015 + 0.51 * nk, -0.01 + 0.43 * nk, 0.78 * nk], [nx - 0.015, -0.01, 0]],
+      'range.wide': [[1.55 + dx - 2.05 * k, 1.42 + 0.08 * k, 5.6 * k], [1.55 + dx, 1.42, 0]], 'range.close': [[0.72 + dx - 1.07 * near, 1.24 + 0.36 * near, 2.3 * near], [0.72 + dx, 1.24, 0]], 'range.down': [[0.3 + dx + 7.9 * k, 0.95, 4 * k], [0.3 + dx, 1.5, 0]], 'range.far': [[5.5 + dx - 9 * k, 2.6, 17 * k], [5.5 + dx, 3.4, 0]],
+    } as Record<string, [number[], number[]]>)[name];
+  };
   const look = (v: readonly (readonly number[])[]) => { const narrow = Math.max(1, 1.25 / cam.aspect), to = new THREE.Vector3(...(v[1] as [number, number, number])); cam.position.set(...(v[0] as [number, number, number])).sub(to).multiplyScalar(narrow).add(to); ctl.target.copy(to); ctl.update(); };
   const go = (m: typeof mode) => {
     endLost();
     mode = m; document.body.dataset.mode = m; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === m));
-    ctl.minDistance = m === 'studio' ? 0.45 : 1; ctl.maxDistance = m === 'studio' ? 5 : 26; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
+    ctl.minDistance = m === 'studio' ? 0.25 : 0.7; ctl.maxDistance = m === 'studio' ? 5 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; verdict('', ''); resetReadout(); }
-    setView('normal', false); build(); look(m === 'studio' ? VIEWS.studio.iso : VIEWS.range.wide); chart(); legend();
+    setView('normal', false); build(); look(viewOf(m === 'studio' ? 'studio.iso' : 'range.wide')); chart(); legend();
   };
 
   // ---- panels ----
   const mm = (v: number, d = 1) => `${v.toFixed(d)} mm`, site = document.body.dataset.site ?? '/';
-  const parts = (): Record<PartKey, { name: string; page: string; rows: [string, string][] }> => { const { exitX, throatX } = nozzlePath(D), web = bb.web; return {
-    case: { name: 'Case', page: 'motor/case-sizing', rows: [['Outside diameter', mm(D.caseOd)], ['Material', metalOf(D).name], ['Ultimate strength', `${D.uts} MPa`], ['Joint efficiency', String(D.jointEff)], ['Hoop stress at peak', `${Math.max(...ref.frames.map((f) => f.hoop)).toFixed(0)} MPa`]] },
-    insulation: { name: 'Insulation', page: 'motor/insulation', rows: [['Material', 'EPDM rubber'], ['Bore', mm(grainOd(D))], ['Charred, 20 °C firing', mm(bench.char)], ['Peak behind it', `${bench.bondPeak.toFixed(0)} °C`]] },
-    charge: { name: 'Charge', page: 'motor/propellant-grain', rows: [['Web', mm(web)], ['Mass', `${ref.propMass.toFixed(1)} kg`], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)], ['Propellant', `${GAME_PROPELLANT.name} (invented)`]] },
-    throat: { name: 'Nozzle throat', page: 'motor/nozzle', rows: [['Insert', 'Graphite'], ['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Position', mm(throatX, 0)]] },
-    cone: { name: 'Exit cone', page: 'motor/nozzle', rows: [['Area ratio', ((D.exitD / D.throatD) ** 2).toFixed(1)], ['Exit Mach number', studio.machMax.toFixed(2)], ['Exit plane', mm(exitX, 0)]] },
-    closure: { name: 'Aft closure', page: 'motor/closures', rows: [['Type', 'Bolted flange'], ['Material', 'Aluminium alloy'], ['Seal diameter', mm(2 * caseRi(D))]] },
-    seal: { name: 'O-ring', page: 'seals/o-ring-design', rows: [['Section', mm(3.9)], ['Gland', 'Piston groove'], ['Status', 'Drawn only, not yet checked']] },
-    bolts: { name: 'Closure bolts', page: 'joints/bolted-joints', rows: [['Number', '24'], ['Size', 'M8'], ['Status', 'Drawn only, not yet checked']] },
-    plug: { name: 'Front plug', page: 'motor/closures', rows: [['Bolts', '8'], ['Load path', 'Pushes on the load cell']] },
-  }; };
-  const select = (k: PartKey | null) => {
-    studio.select(k); for (const b of document.querySelectorAll<HTMLButtonElement>('#tree button')) b.setAttribute('aria-pressed', String(b.dataset.part === k));
-    const key = k ?? 'case', p = parts()[key]; panel.show(key, p.name, p.rows, p.page);
+  /** For each part: name, topic page, results, and the few words beside its name in the list. */
+  const parts = (): Record<Item, { name: string; page: string; short: string; rows: [string, string][] }> => {
+    const { exitX, throatX } = nozzlePath(D), o = overall(D), P = propOf(D), dry = Object.values(studio.mass).reduce((a, b) => a + b, 0), total = dry + ref.propMass, S = strengths(D), max = Math.max(...ref.frames.map((f) => f.hoop)), b = D.bolts ?? { n: 24, size: 8, cls: '10.9' }, thread = D.joint === 'thread', kg = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)} kg`, mpa = (v: number) => `${v.toFixed(1)} MPa`, metal = metalOf(D), seal = sealOf(D), size = 3.9 * (D.caseOd / 200), deg = (v: number) => `${v} °C`.replace('-', '−');
+    const held: [string, string][] = Number.isFinite(S.closure) ? [['Closure blows off at', mpa(S.closure)], ['Peak pressure', mpa(ref.peak)]] : [['Status', 'Drawn only, not checked']];
+    return {
+      motor: { name: 'Whole motor', page: 'motor/charge-design', short: `${o.dia.toFixed(0)} × ${o.length.toFixed(0)} mm`, rows: [['Largest diameter', mm(o.dia, 0)], ['Overall length', mm(o.length, 0)], ...(panel.sandbox ? [['Fits the space', studio.fits ? 'Yes' : 'No']] as [string, string][] : []), ['Mass, as drawn', kg(total)], ['Propellant share', `${((100 * ref.propMass) / total).toFixed(0)}%`], ['Impulse', `${(ref.impulse / 1000).toFixed(1)} kN·s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Peak pressure', mpa(ref.peak)], ['Weakest part', `${WEAK[ref.weakest]}, ${mpa(ref.burstPressure)}`]] },
+      case: { name: 'Case', page: metal.look === 'wound' ? 'motor/composite-cases' : 'motor/case-sizing', short: metal.name.split(',')[0], rows: [[metal.look === 'wound' ? 'Strength round the case' : 'Ultimate strength', `${D.uts} MPa`], ['Joint efficiency', String(D.jointEff)], ['Hoop stress at peak', `${max.toFixed(0)} MPa`], ['Tube bursts at', mpa(S.case)], ['Domes burst at', mpa(S.dome)], ['Mass', kg(studio.mass.case)]] },
+      insulation: { name: 'Insulation', page: 'motor/insulation', short: insulOf(D).name.split(',')[0], rows: [['Bore', mm(grainOd(D))], ['Charred, 20 °C firing', mm(bench.char)], ['Peak behind it', `${bench.bondPeak.toFixed(0)} °C`], ['Case good to', `${metal.maxT} °C`], ['Mass', kg(studio.mass.insulation)]] },
+      charge: { name: 'Charge', page: 'motor/propellant-grain', short: { star: 'Star', circular: 'Round bore', slots: 'Slotted' }[D.port.kind as 'star'], rows: [['Web', mm(bb.web)], ['Mass', kg(ref.propMass)], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)], ['Burn time', `${ref.burnTime.toFixed(1)} s`]] },
+      propellant: { name: 'Propellant', page: 'motor/propellant', short: `${P.name.split(' ').pop()}${D.burn || D.mix ? ', changed' : ''}`, rows: [['Peak pressure', mpa(ref.peak)], ['Burn time', `${ref.burnTime.toFixed(1)} s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Note', 'Invented for this game']] },
+      throat: { name: 'Nozzle throat', page: 'motor/nozzle', short: insertOf(D).name, rows: [['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Wears against graphite', `×${insertOf(D).wear}`], ['Position', mm(throatX, 0)], ['Mass', kg(studio.mass.throat)]] },
+      cone: { name: 'Exit cone', page: 'motor/nozzle', short: coneOf(D).name, rows: [['Area ratio', ((D.exitD / D.throatD) ** 2).toFixed(1)], ['Exit Mach number', studio.machMax.toFixed(2)], ['Exit plane', mm(exitX, 0)], ['Mass', kg(studio.mass.cone)]] },
+      closure: { name: 'Aft closure', page: 'motor/closures', short: closureOf(D).name.split(' ')[0], rows: [['Seal diameter', mm(2 * caseRi(D))], ...(thread ? [['Thread length', mm(threadLength(D))]] as [string, string][] : []), ...held, ['Mass', kg(studio.mass.closure)]] },
+      seal: { name: 'O-ring', page: 'seals/o-ring-design', short: seal.name.split(' ')[0], rows: [['Section', mm(size)], ['Usual range', `${deg(seal.min)} to ${deg(seal.max)}`], ['Status', 'Drawn only, not checked']] },
+      bolts: { name: thread ? 'Closure thread' : 'Closure bolts', page: 'joints/bolted-joints', short: thread ? 'Thread' : `${b.n} × M${b.size}`, rows: held },
+      plug: { name: 'Front plug', page: 'motor/closures', short: closureOf(D).name.split(' ')[0], rows: [['Bolts', '8'], ['Load path', 'Pushes on the load cell'], ['Mass', kg(studio.mass.plug)]] },
+    };
   };
-  $('tree').append(...(['case', 'insulation', 'charge', 'throat', 'cone', 'closure', 'seal', 'bolts', 'plug'] as PartKey[]).map((k) => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.dataset.part = k; b.textContent = { case: 'Case', insulation: 'Insulation', charge: 'Charge', throat: 'Nozzle throat', cone: 'Exit cone', closure: 'Aft closure', seal: 'O-ring', bolts: 'Closure bolts', plug: 'Front plug' }[k]; b.onclick = () => select(studio.selected === k ? null : k); li.append(b); return li; }));
+  const ITEMS: Item[] = ['motor', 'case', 'insulation', 'charge', 'propellant', 'throat', 'cone', 'closure', 'bolts', 'seal', 'plug']; let item: Item = 'motor', sizes = false;
+  const listParts = (all = parts()) => { for (const b of document.querySelectorAll<HTMLButtonElement>('#tree button')) { const p = all[b.dataset.part as Item]; b.setAttribute('aria-pressed', String(b.dataset.part === item)); if (b.children[0].textContent !== p.name) b.children[0].textContent = p.name; if (b.children[1].textContent !== p.short) b.children[1].textContent = p.short; } };
+  const showSizes = () => { const on = sizes || item === 'motor'; studio.setSizes(on); $('dims').hidden = !on; };
+  const select = (k: Item | null) => {
+    item = k ?? 'motor'; studio.select(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); const all = parts(), p = all[item]; listParts(all); showSizes(); panel.show(item, p.name, p.rows, p.page);
+  };
+  $('tree').append(...ITEMS.map((k) => { const b = h('button', { type: 'button', onclick: () => select(item === k ? null : k) }, h('span'), h('small')); b.dataset.part = k; return h('li', {}, b); }));
   const ray = new THREE.Raycaster(); let down = [0, 0];
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => {
@@ -153,13 +168,13 @@ function start() {
       chart.tick = (at) => { hide(at < 0 || !hot); cursor.setAttribute('x1', String(sx(Math.max(0, at)))); cursor.setAttribute('x2', String(sx(Math.max(0, at)))); dot.style.display = 'none'; lines.forEach((q, j) => q.setAttribute('d', rows.map((w, i) => (mode === 'studio' || pts[i] <= at ? `${i ? 'L' : 'M'}${sx(pts[i]).toFixed(1)} ${sy(w[j]).toFixed(1)}` : '')).join('') || 'M0 0')); };
       chart.tick(mode === 'range' ? t : webT); return;
     }
-    const tMax = nice(Math.max(pre.burnTime, cur.burnTime, ...fan.map((f) => f.burnTime)) / 5) * 5, peak = Math.max(pre.peak, cur.peak, ...fan.map((f) => f.peak)), pMax = Math.max(peak * 1.12, Math.min(cur.burstPressure * 1.12, peak * 2.4));
+    const tMax = nice(Math.max(0.5, pre.burnTime, cur.burnTime, ...fan.map((f) => f.burnTime)) / 5) * 5, peak = Math.max(pre.peak, cur.peak, ...fan.map((f) => f.peak)), pMax = Math.max(peak * 1.12, Math.min(cur.burstPressure * 1.12, peak * 2.4));
     sx = (v) => l + ((W - l - r) * v) / tMax; sy = (v) => H - b - ((H - top - b) * v) / pMax;
     for (let v = 0; v <= pMax; v += nice(pMax / 4)) { el('line', { x1: l, x2: W - r, y1: sy(v), y2: sy(v), class: 'grid' }); el('text', { x: l - 6, y: sy(v) + 4, 'text-anchor': 'end' }, String(+v.toFixed(2))); }
     for (let i = 0; i <= 5; i++) el('text', { x: sx((tMax * i) / 5), y: H - 5, 'text-anchor': 'middle' }, `${+((tMax * i) / 5).toFixed(1)} s`);
     const path = (f: Firing, upTo = Infinity) => f.frames.filter((g) => g.t <= upTo).map((g, i) => `${i ? 'L' : 'M'}${sx(g.t).toFixed(1)} ${sy(g.p).toFixed(1)}`).join('') || 'M0 0';
     const over = cur.burstPressure > pMax, yb = over ? top : sy(cur.burstPressure); if (!over) el('line', { x1: l, x2: W - r, y1: yb, y2: yb, class: 'limit' });
-    el('text', { x: W - r, y: Math.max(11, yb - 5), 'text-anchor': 'end', class: 'limit-t' }, `${mode === 'range' && shot === 'weld' ? 'Strength of the case as built' : 'Burst strength of the case'}${over ? ` ${cur.burstPressure.toFixed(0)} MPa, above this chart` : mode === 'studio' && burstAt !== null ? `: it would burst at ${burstAt.toFixed(1)} s` : ''}`);
+    el('text', { x: W - r, y: Math.max(11, yb - 5), 'text-anchor': 'end', class: 'limit-t' }, `${mode === 'range' && shot === 'weld' ? 'Strength of the case as built' : `The ${WEAK[cur.weakest]} fails here`}${over ? ` ${cur.burstPressure.toFixed(0)} MPa, above this chart` : mode === 'studio' && burstAt !== null ? `, at ${burstAt.toFixed(1)} s` : ''}`);
     for (const f of fan) el('path', { d: path(f), class: f.burst ? 'fan bad' : 'fan' });
     el('path', { d: path(pre), class: mode === 'range' ? 'ghost' : 'live' }); const live = el('path', { d: 'M0 0', class: 'live' }); svg.append(cursor, dot);
     chart.tick = (at) => { const f = mode === 'range' ? shotFiring() : ref, on = at >= 0 && at <= f.burnTime && !fan.length; for (const e of [cursor, dot]) e.style.display = on ? '' : 'none'; const g = frameAt(f, Math.min(Math.max(at, 0), Math.max(0, f.burnTime - 1e-6))); cursor.setAttribute('x1', String(sx(at))); cursor.setAttribute('x2', String(sx(at))); dot.setAttribute('cx', String(sx(at))); dot.setAttribute('cy', String(sy(g.p))); if (mode === 'range') live.setAttribute('d', at > 0 && firing && !fan.length ? path(f, at) : 'M0 0'); };
@@ -172,17 +187,18 @@ function start() {
   // ---- controls ----
   const press = (id: string, on: (v: boolean) => void, v = false) => { const b = $<HTMLButtonElement>(id); b.setAttribute('aria-pressed', String(v)); b.onclick = () => { const n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(n)); on(n); }; return (n: boolean) => { b.setAttribute('aria-pressed', String(n)); on(n); }; };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.onclick = () => go(b.dataset.go as typeof mode);
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.onclick = () => { const [m, v] = b.dataset.view!.split('.') as ['studio', 'iso']; look(VIEWS[m][v]); };
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.onclick = () => look(viewOf(b.dataset.view!));
   // one layer at a time on the cutaway, and one camera at a time
-  const setLayer = (v: typeof layer) => { layer = v; if (v !== 'none') { setSection(true); if (view !== 'normal') setView('normal'); if (v !== 'wear' && $('b-explode').getAttribute('aria-pressed') === 'true') setExplode(false); } studio.setFlow(v === 'flow'); studio.setBurnMap(v === 'map'); studio.setWear(v === 'wear'); if (v === 'flow') studio.refreshFlow(); for (const [k, id] of [['flow', 'b-flow'], ['map', 'b-map'], ['wear', 'b-wear']]) $(id).setAttribute('aria-pressed', String(v === k)); legend(); setBurn(webT); };
-  for (const [k, id] of [['flow', 'b-flow'], ['map', 'b-map'], ['wear', 'b-wear']] as const) $<HTMLButtonElement>(id).onclick = () => { const on = layer === k; setLayer(on ? 'none' : k); if (!on && k === 'wear') look(VIEWS.studio.nozzle); };
+  const setLayer = (v: typeof layer) => { layer = v; if (v !== 'none') { setSection(true); if (view !== 'normal') setView('normal'); if (v !== 'wear' && $('b-explode').getAttribute('aria-pressed') === 'true') setExplode(false); } studio.setFlow(v === 'flow'); studio.setBurnMap(v === 'map'); studio.setWear(v === 'wear'); if (v === 'flow') studio.refreshFlow(); menus(); legend(); setBurn(webT); };
+  const vs = $<HTMLSelectElement>('v-studio'), vr = $<HTMLSelectElement>('v-range'), menus = () => { vs.value = layer !== 'none' ? layer : view === 'uv' ? '' : view === 'normal' ? '' : view; vr.value = view === 'ir' || view === 'uv' ? view : ''; };
+  vs.onchange = () => { const v = vs.value; if (v === 'ir' || v === 'lamp') { setView(v); return; } if (view !== 'normal') setView('normal'); setLayer((v || 'none') as typeof layer); if (v === 'wear') look(viewOf('studio.nozzle')); }; vr.onchange = () => setView((vr.value || 'normal') as View);
   const setSection = press('b-section', (v) => { studio.setSection(v); if (!v && layer !== 'none') setLayer('none'); if (v && view === 'lamp') setView('normal'); }, true);
   const setExplode = press('b-explode', (v) => { studio.setExplode(v); if (v && layer !== 'none') setLayer('none'); });
   const setView = (v: View, rebuild = true) => {
     if (v !== view) { applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 }); applyView(range.scene, 'normal', range.field, { ground: 14, lamp: 20 }); view = v; dev = 0; if (v !== 'normal' && layer !== 'none') setLayer('none'); if (v === 'lamp') setSection(false); if (rebuild) build(); }
-    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-cam]')) b.setAttribute('aria-pressed', String(b.dataset.cam === v)); legend();
+    menus(); legend();
   };
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-cam]')) b.onclick = () => setView(b.dataset.cam === view ? 'normal' : (b.dataset.cam as View));
+  press('b-sizes', (v) => { sizes = v; showSizes(); });
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sensors]')) b.onclick = () => toggleSensors(!sensors);
   const bar = (f: (x: number) => number[]) => `linear-gradient(90deg, ${Array.from({ length: 16 }, (_, i) => `rgb(${f(i / 15).map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255)).join(',')})`).join(',')})`;
@@ -191,12 +207,12 @@ function start() {
     if (view === 'ir') put('Infrared camera', iron, wide ? ['−20', '100', '700', '3000 °C'] : ['10', '80', '150 °C'], mode === 'studio' ? 'Case, insulation and nozzle are calculated. Move the time to see the heat soak through after the burn.' : 'Case and nozzle are calculated. The exhaust and the ground are drawn.', h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; legend(); } }));
     else if (view === 'uv') put('Ultraviolet camera', (x) => [x * x * 0.8 + 0.1 * x, x * x * 0.7, x], ['Dark', 'Bright'], 'Drawn. The flame is bright in UV, and cool smoke does not hide it here.');
     else if (view === 'lamp') put('UV lamp and penetrant', null, [], 'The case with the missed weld flaw. Dye bleeds out and glows green. It only finds flaws that are open to the surface.', h('a', { href: `${site}make/ndt/`, target: '_blank', rel: 'noopener' }, 'NDT'));
-    else if (mode === 'studio' && layer === 'flow') { const s = h('select', { 'aria-label': 'Flow quantity' }, ...([['mach', 'Mach number'], ['temp', 'Gas temperature'], ['press', 'Pressure ÷ chamber']] as const).map(([v, n]) => h('option', { value: v, selected: v === flowOf }, n))); s.onchange = () => { flowOf = s.value as FlowOf; studio.setFlowOf(flowOf); legend(); }; const m = studio.machMax; put('Flow, 1D solution drawn in 3D', turbo, flowOf === 'mach' ? ['0', `Mach ${m.toFixed(1)}`] : flowOf === 'temp' ? [`${gasTemp(m).toFixed(0)}`, `${gasTemp(0).toFixed(0)} °C`] : ['0', '1'], flowOf === 'mach' ? 'Square-root scale' : 'Linear scale', s); }
+    else if (mode === 'studio' && layer === 'flow') { const s = h('select', { 'aria-label': 'Flow quantity' }, ...([['mach', 'Mach number'], ['temp', 'Gas temperature'], ['press', 'Pressure ÷ chamber']] as const).map(([v, n]) => h('option', { value: v, selected: v === flowOf }, n))); s.onchange = () => { flowOf = s.value as FlowOf; studio.setFlowOf(flowOf); legend(); }; const m = studio.machMax; put('Flow, 1D solution drawn in 3D', turbo, flowOf === 'mach' ? ['0', `Mach ${m.toFixed(1)}`] : flowOf === 'temp' ? [`${gasTemp(m, propOf(D)).toFixed(0)}`, `${gasTemp(0, propOf(D)).toFixed(0)} °C`] : ['0', '1'], flowOf === 'mach' ? 'Square-root scale' : 'Linear scale', s); }
     else if (mode === 'studio' && layer === 'map') put('When the flame arrives', (x) => turbo(0.06 + 0.88 * x), ['0 s', `${ref.burnTime.toFixed(1)} s`], 'One band is 0.5 s. Wide bands burn fast.');
     else if (mode === 'studio' && layer === 'wear') put(`Throat wear, drawn ×${WEAR_X}`, null, [], '');
     wearText();
   };
-  const wearText = () => { if (layer !== 'wear' || mode !== 'studio') return; const g = frameAt(ref, Math.min(webT, ref.burnTime - 1e-6)), k = g.throat / D.throatD, full = ref.frames[ref.frames.length - 1].throat; num('l-note', `Throat ${D.throatD.toFixed(1)} → ${(webT > 0 ? g.throat : D.throatD).toFixed(2)} mm, area +${((webT > 0 ? k * k - 1 : 0) * 100).toFixed(1)}%. At the end ${full.toFixed(2)} mm, which takes ${((1 - (D.throatD / full) ** (2 / (1 - (D.burn?.n ?? GAME_PROPELLANT.n)))) * 100).toFixed(0)}% off the pressure. Red is lost, the line is as drawn.`); };
+  const wearText = () => { if (layer !== 'wear' || mode !== 'studio') return; const g = frameAt(ref, Math.min(webT, ref.burnTime - 1e-6)), k = g.throat / D.throatD, full = ref.frames[ref.frames.length - 1].throat; num('l-note', `Throat ${D.throatD.toFixed(1)} → ${(webT > 0 ? g.throat : D.throatD).toFixed(2)} mm, area +${((webT > 0 ? k * k - 1 : 0) * 100).toFixed(1)}%. At the end ${full.toFixed(2)} mm, which takes ${((1 - (D.throatD / full) ** (2 / (1 - burnLaw(D).n))) * 100).toFixed(0)}% off the pressure. Red is lost, the line is as drawn.`); };
 
   // ---- sensors: places on the motor where the computed temperature is read ----
   interface Probe { key: string; name: string; x: number; r: number; th: number; read(c: Float32Array, n: Float32Array): number }
@@ -205,9 +221,14 @@ function start() {
     if (probesOf === d) return; probesOf = d; const deg = Array.from({ length: 56 }, (_, i) => 118 + i), w = webToCase(d.port, grainOd(d) / 2, deg.map((a) => (a * Math.PI) / 180)), tip = deg[w.indexOf(Math.min(...w))], gap = d.port.kind === 'circular' ? tip + 30 : deg[w.indexOf(Math.max(...w))], { path, throatX, exitX } = nozzlePath(d), x0 = path[0][0];
     const row = (a: number) => (Math.round((a / 360) * ANGLES) % ANGLES) * DEPTHS + DEPTHS - 1, st = (x: number, deep: number) => Math.round(((x - x0) / (exitX - x0)) * (STATIONS - 1)) * DEPTHS + Math.round((deep / 60) * (DEPTHS - 1)), rad = (a: number) => (a * Math.PI) / 180, star = d.port.kind !== 'circular';
     probes = [
-      { key: 't1', name: star ? 'T1 case, over a tip' : 'T1 case', x: 90, r: d.caseOd / 2, th: rad(tip), read: (c) => c[row(tip)] }, { key: 't2', name: star ? 'T2 case, between tips' : 'T2 case', x: -130, r: d.caseOd / 2, th: rad(gap), read: (c) => c[row(gap)] },
+      { key: 't1', name: star ? 'T1 case, over a tip' : 'T1 case', x: 0.2 * (d.grainLength / 2), r: d.caseOd / 2, th: rad(tip), read: (c) => c[row(tip)] }, { key: 't2', name: star ? 'T2 case, between tips' : 'T2 case', x: -0.29 * (d.grainLength / 2), r: d.caseOd / 2, th: rad(gap), read: (c) => c[row(gap)] },
       { key: 't3', name: 'T3 throat insert, 8 mm deep', x: throatX, r: d.throatD / 2 + 8, th: rad(100), read: (_, n) => n[st(throatX, 8)] }, { key: 't4', name: 'T4 exit cone, outside', x: exitX - 14, r: d.exitD / 2 + 5, th: rad(125), read: (_, n) => n[st(exitX - 14, Math.max(3, 5.5))] },
     ];
+  };
+  const dimEls = ['length', 'dia', 'space'].map((k) => { const e = h('span'); $('dims').append(e); return { k: k as 'length' | 'dia' | 'space', e }; });
+  const drawDims = () => {
+    if ($('dims').hidden) return; const o = overall(D), W = stage.clientWidth, H = stage.clientHeight; studio.root.updateMatrixWorld();
+    for (const { k, e } of dimEls) { at3.copy(studio.size[k]); studio.toWorld(at3).project(cam); const text = k === 'length' ? mm(o.length, 0) : k === 'dia' ? `⌀ ${mm(o.dia, 0)}` : !D.envD || !panel.sandbox ? '' : studio.fits ? 'Fits the space' : 'Too big for the space'; e.style.display = text ? '' : 'none'; if (e.textContent !== text) { e.textContent = text; e.className = k === 'space' ? (studio.fits ? 'yes' : 'no') : ''; } const x = Math.min(W - e.offsetWidth - 8, Math.max(8, (at3.x / 2 + 0.5) * W + (k === 'length' ? -e.offsetWidth / 2 : 8))), y = Math.min(H - 30, Math.max(62, (0.5 - at3.y / 2) * H + (k === 'length' ? 6 : k === 'space' ? -26 : -12))); e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
   };
   const tags = $('tags'), tagEls = ['t1', 't2', 't3', 't4'].map((k) => { const e = h('div', { className: `tag ${k}` }, h('i'), h('span')); tags.append(e); return e; }), at3 = new THREE.Vector3();
   const drawTags = () => {
@@ -240,14 +261,14 @@ function start() {
     again_ = again; sound.start(); sound.mute(muted); range.reset(); fan = []; skip = false; if (!again || !firing) firing = shot === 'own' ? fire(D, own(), bb) : fixed[shot]; verdict('', ''); $('b-skip').hidden = true;
     if (!again && shot === 'own' && !panel.sandbox) call = { peak: val('c-peak'), time: val('c-time'), impulse: val('c-imp') };
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
-    if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; look(VIEWS.range.close); range.step(0.3, t - 0.05, firing, Fref, calm, heat); } else { t = again ? 0 : -3; speed = speedTo = again ? 0.25 : 1; }
+    if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; look(viewOf('range.close')); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -3; speed = speedTo = again ? 0.25 : 1; }
     chart(); $<HTMLButtonElement>('b-replay').disabled = true;
   };
   $('b-fire').onclick = () => launch(); $('b-replay').onclick = () => launch(true);
   const clear = () => { firing = null; heat = null; fan = []; skip = false; t = -1e9; range.setDesign(shotDesign()); verdict('', ''); resetReadout(); chart(); $<HTMLButtonElement>('b-replay').disabled = true; $('b-skip').hidden = true; };
   const setShot = (v: Shot) => { shot = v; $<HTMLInputElement>(`s-${v}`).checked = true; $('own').hidden = v !== 'own'; clear(); };
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=shot]')) r.onchange = () => setShot(r.value as Shot);
-  $('b-skip').onclick = () => { skip = true; $('b-skip').hidden = true; verdict('', ''); if (view !== 'ir') setView('ir'); wide = false; legend(); look(VIEWS.range.close); if (!sensors) toggleSensors(true); };
+  $('b-skip').onclick = () => { skip = true; $('b-skip').hidden = true; verdict('', ''); if (view !== 'ir') setView('ir'); wide = false; legend(); look(viewOf('range.close')); if (!sensors) toggleSensors(true); };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
   const world = () => range.setWorld({ hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind'), smoke: val('w-smoke') });
   showVal('w-wind', (v) => `${v} m/s`); showVal('w-smoke', (v) => `${Math.round(v * 100)}%`); showVal('x-temp', (v) => `${v} °C`.replace('-', '−')); showVal('x-cracks', (v) => (v ? String(v) : 'None')); showVal('x-depth', (v) => `${v} mm`); const weldText = showVal('x-weld', (v) => (v ? `${((v / 100) * D.wall).toFixed(2)} mm` : 'None')); showVal('x-wear', (v) => `${v.toFixed(2)} mm/s`);
@@ -255,7 +276,7 @@ function start() {
   $('b-range').onclick = () => { go('range'); setShot('own'); };
   $<HTMLSelectElement>('quality').value = q; $<HTMLSelectElement>('quality').onchange = (e) => { q = (e.target as HTMLSelectElement).value as Q; build(); acc = n = 0; };
   press('b-sound', (v) => { muted = !v; sound.mute(muted); }, true); press('b-calm', (v) => { calm = v; }, calm);
-  addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest('input,select,button,a')) return; if (e.key === '1') go('studio'); if (e.key === '2') go('range'); if (e.key === ' ' && mode === 'range') { e.preventDefault(); launch(); } });
+  addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest('input,select,button,a,summary,#guide')) return; if (e.key === '1') go('studio'); if (e.key === '2') go('range'); if (e.key === ' ' && mode === 'range') { e.preventDefault(); launch(); } });
 
   const finishText = () => {
     const f = firing!; $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat;
@@ -265,9 +286,11 @@ function start() {
     else verdict('Case burst', `At ${f.burst!.t.toFixed(2)} s the pressure reached ${f.burst!.p.toFixed(1)} MPa, the strength of the wall left under a 0.65 mm weld flaw. The seam was not X-rayed or proof tested.`, pageLink('make/ndt', 'NDT'));
   };
   const table = (head: string[], rows: string[][]) => h('table', {}, h('tr', {}, ...head.map((c) => h('th', {}, c))), ...rows.map((r) => h('tr', {}, ...r.map((c, i) => h('td', { className: i ? 'n' : '' }, c)))));
+  /** A remark when the motor was fired outside the usual range of its O-ring. The firing itself does not depend on it. */
+  const cold = () => { const s = sealOf(D), T = val('x-temp'); return T < s.min || T > s.max ? ` At ${T} °C the ${s.name.split(' ')[0]} O-ring was outside its usual range. That is not simulated, but a real one could have leaked.`.replace('-', '−') : ''; };
   const ownText = (f: Firing) => {
-    const was = f.burst ? `The case burst at ${f.burst.t.toFixed(2)} s and ${f.burst.p.toFixed(1)} MPa.` : `Peak ${f.peak.toFixed(1)} MPa and ${(f.impulse / 1000).toFixed(1)} kN·s in ${f.burnTime.toFixed(1)} s.`;
-    if (panel.sandbox) return verdict(f.burst ? 'Case burst' : 'Firing complete', `${was}${heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)} mm, and ${heat.char.toFixed(1)} of ${D.insulation} mm of insulation charred.` : ''}`, ...(f.burst ? [redesign('Change the design')] : []));
+    const was = f.burst ? `${went(f)} at ${when(f)}, at ${f.burst.p.toFixed(1)} MPa.` : `Peak ${f.peak.toFixed(1)} MPa and ${(f.impulse / 1000).toFixed(1)} kN·s in ${f.burnTime.toFixed(1)} s.`;
+    if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : 'Firing complete', `${was}${heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)} mm, and ${heat.char.toFixed(1)} of ${D.insulation} mm of insulation charred.` : ''}${cold()}`, ...(f.burst ? [redesign('Change the design')] : []));
     const c = call!, said = (v: number, k: number) => (v > 0 ? v.toFixed(k) : '–'), pts = Math.round(callScore(c, f));
     verdict(f.burst ? 'Case burst' : 'Firing complete', table(['', 'Your call', 'Measured'], [['Peak, MPa', said(c.peak, 1), f.peak.toFixed(1)], ['Time, s', said(c.time, 1), f.burnTime.toFixed(1)], ['Impulse, kN·s', said(c.impulse, 1), (f.impulse / 1000).toFixed(1)]]), h('p', {}, `${f.burst ? `${was} ` : ''}Your call scores ${pts} of 100.`),
       h('button', { type: 'button', className: 'wide', textContent: `Fire the batch of ${CONTRACT.qty}`, onclick: () => deliver(pts) }), ...(f.burst ? [redesign('Change the design')] : []));
@@ -294,8 +317,8 @@ function start() {
     } else {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed; t += h;
-      const hit = range.step(h, t, firing, Fref, calm, heat), dist = cam.position.distanceTo(range.exit);
-      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; sound.boom(dist); told = false; if (!again_) lose('Motor lost', `The case burst at ${firing!.burst!.t.toFixed(2)} s and ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 0.9); }
+      const hit = range.step(h, t, firing, Fref(), calm, heat), dist = cam.position.distanceTo(range.exit);
+      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; sound.boom(dist); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 0.9); }
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const now = firing && t >= 0 ? frameAt(firing, t) : null, live = !!now && !range.burst; readout(live ? now!.p : 0, live ? now!.F : 0, live ? now!.hoop : 0);
       num('count', firing && t < 0 && t > -4 ? `T − ${Math.ceil(-t)}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
@@ -312,7 +335,7 @@ function start() {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, lamp: 70 });
       const s = sensor!.uniforms; s.uSpan.value.set(wide ? -20 : 10, wide ? 3000 : 150); s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
     }
-    if (draw) { composer.render(); drawTags(); } if (mode === 'range') cam.position.sub(off);
+    if (draw) { composer.render(); drawTags(); if (mode === 'studio') drawDims(); } if (mode === 'range') cam.position.sub(off);
   };
   const tick = () => {
     const now = performance.now(), dt = Math.min(0.1, (now - was) / 1000); was = now; if (document.hidden) return;
@@ -326,19 +349,21 @@ function start() {
   let later = 0; const timeOf = (y: number) => { const f = ref.frames; let a = 0, b = f.length - 1; if (y >= f[b].y) return f[b].t; while (b - a > 1) { const m = (a + b) >> 1; if (f[m].y <= y) a = m; else b = m; } return f[a].t + ((y - f[a].y) / (f[b].y - f[a].y || 1)) * (f[b].t - f[a].t); };
   const redraw = () => {
     clearTimeout(later); later = 0; const was = view; if (was !== 'normal') applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 });
-    M.case.color.set({ d6ac: 0xb9c2ca, maraging: 0xa9b0b8, s4130: 0x9aa3ab, titanium: 0xa89f97, aluminium: 0xdfe5ea }[D.caseMat ?? 'd6ac'] ?? 0xb9c2ca); bench = heatFor(D, ref); studio.load(D); studio.setMap(timeOf, ref.burnTime); if (layer === 'flow') studio.setFlow(true); setBurn(Math.min(webT, ref.burnTime + COOL));
-    const k = studio.selected ?? 'case', p = parts()[k]; panel.show(k, p.name, p.rows, p.page); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; }
+    bench = heatFor(D, ref); studio.load(D); studio.setMap(timeOf, ref.burnTime); if (layer === 'flow') studio.setFlow(true); setBurn(Math.min(webT, ref.burnTime + COOL));
+    select(item); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; }
   };
   const panel = makePanel({
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (studio.selected !== p) select(p); },
     mode: (v) => { $('own-contract').hidden = v; $('own-sandbox').hidden = !v; num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); },
     change: (d, dragging) => { const fresh = d !== D; D = d; if (fresh) { solve(); panel.burned(bb); chart(); } if (dragging) { if (!later) later = window.setTimeout(redraw, 160); } else redraw(); },
   });
+  const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio') go('studio'); }); $('b-guide').onclick = () => guide.open();
+  document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
-  go('studio'); select(null); setBurn(0); document.body.dataset.ready = 'yes';
-  const manual = location.hash === '#still'; if (!manual) renderer.setAnimationLoop(tick);
+  go('studio'); studio.settle(); select(null); setBurn(0); document.body.dataset.ready = 'yes';
+  const manual = location.hash === '#still'; if (!manual) { renderer.setAnimationLoop(tick); guide.first(); }
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { frame, go, look, VIEWS, launch, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, set quality(v: Q) { q = v; build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, set quality(v: Q) { q = v; build(); }, get t() { return t; }, cam } });
 }
 
 try { start(); } catch (e) { console.error(e); $('fail').hidden = false; document.body.dataset.ready = 'failed'; }

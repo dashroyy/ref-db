@@ -221,9 +221,11 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | File | Holds |
 |---|---|
 | `src/lib/game/motor.ts` | Motor design, firing, throat wear, defects, Mach number |
+| `src/lib/game/stock.ts` | The materials and the invented propellants to choose from; a test compares the values with the site's library |
 | `src/lib/game/heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s after it |
 | `src/lib/game/contract.ts` | The sample contract, its checks with their working, the batch, the score, the sandbox ranges |
-| `src/game/panel.ts` | Contract or sandbox, dimensions, undo, the cross-section with handles |
+| `src/game/panel.ts` | Contract or sandbox, dimensions and materials, undo, the cross-section with handles |
+| `src/game/guide.ts` | The pop-up guide for a first visit. The Guide button opens it again |
 | `src/game/geometry.ts`, `materials.ts` | The 3D motor, built from the design, and every texture, made in code |
 | `src/game/studio.ts`, `range.ts` | The two scenes |
 | `src/game/views.ts` | Infrared, ultraviolet and UV-lamp views |
@@ -234,17 +236,25 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   design found by a search weighs 37.0 kg (tube, liner and charge) and marks 100 points for mass. The sample is 43.8 kg.
 - **Failure:** a burst plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure.
   A batch that misses a line gives "Contract lost". The card that follows says why.
-- **Sandbox:** three port shapes, five case metals, burn rate and exponent, wide dimensions, temperature, cracks, weld
-  flaw, throat wear, time of day, wind, smoke, a random design and a link that holds the design.
+- **Sandbox:** everything can be changed. Size: case diameter 80 to 400 mm, charge length, and an envelope that the motor
+  has to fit in; the nozzle can follow, to keep the pressure. Case: seven metals and three wound composites, wall, dome depth,
+  a bolted or threaded closure, number, size and class of the bolts. Materials of the insulation, throat, cone, closures
+  and O-ring. Six invented propellants, described by performance numbers only, and each number can be changed. On the
+  range: temperature, cracks, a flaw in the case, wear, time of day, wind, smoke. A random design, and a link that holds
+  the design.
 - **Studio layers:** burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
   infrared, sensors, and a UV lamp with penetrant.
-- **Computed:** burn-back, pressure, thrust, hoop stress, burst, throat wear, Mach number, the temperatures of the case
+- **Computed:** burn-back, pressure, thrust, hoop stress, burst of the tube, the domes and the closure (the weakest goes
+  first), mass of the parts as drawn, throat wear, Mach number, the temperatures of the case
   tube and the nozzle, spacing of the bright cells in the plume.
 - **Drawn only:** the look of the plume and smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
-  the debris, the domes in infrared, and the bolts, O-ring and closures, which have not been checked for strength.
+  the debris, the domes in infrared, and the O-ring, which only has its usual temperature range as a remark.
+- **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension and threads
+  in shear, without bending, prying or preload; a wound case as one strength from netting analysis. In the contract the
+  closure is not checked.
 - **Left out of the heat model:** conduction along the wall (it would blur the hot stripes), radiation from the gas, the
   heat that charring absorbs, and the wall lost to erosion. The outside of the case is always in air at 20 °C.
-- **Fixed for now:** the diameter is 200 mm. The nozzle housing and the stand are drawn for that size.
+- **Drawn in proportion:** what has no dimension of its own, such as the nozzle housing, grows with the diameter.
 - Speed on a real graphics card is **not known**. The button "Copy speed report" gives the numbers.
 
 ## Suggested additions (not agreed yet)
@@ -252,7 +262,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 First versions of "call your shot", "show the working", "fire the batch" and the CAD controls are in step 0, to try.
 
 Later: events in the middle of a contract (a late supplier, a part out of tolerance), a failure-investigation mode, drawing
-sign-off, a mass-against-cost chart of all valid designs, cost and lead time in the score, other diameters, and a one-page
+sign-off, a mass-against-cost chart of all valid designs, cost and lead time in the score, contracts for other diameters, and a one-page
 design report.
 
 ## Risks
