@@ -1,6 +1,6 @@
 // The design panel: the contract or the sandbox, the dimensions of the selected part, and the cross-section of the charge
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
-import { CASE_METALS, CHOICES, CONTRACT, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, rangeOf, randomDesign, readDesign, review, setBolts, setField, setPort, sizeThroat, type ChoiceKey, type Field, type Review } from '../lib/game/contract.ts';
+import { CASE_METALS, CHOICES, CONTRACT, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, rangeOf, randomDesign, readDesign, review, setBolts, setField, setPort, sizeThroat, toContract, type ChoiceKey, type Field, type Review } from '../lib/game/contract.ts';
 import { LOOK_MOTOR, grainOd, metalOf, propOf, type MotorDesign } from '../lib/game/motor.ts';
 import { BOLT_CLASS } from '../lib/game/stock.ts';
 import type { BurnBack } from '../lib/grain.ts';
@@ -23,7 +23,7 @@ export function makePanel(hooks: PanelHooks) {
   /** A contract design: the customer has fixed the case steel, the star and the propellant. */
   const plain = (d: MotorDesign | null) => { if (!d || d.port.kind !== 'star') return LOOK_MOTOR; let c: MotorDesign = LOOK_MOTOR; for (const f of fieldsOf(c, false)) c = setField(c, f.key, getField(d, f.key)); return c; };
   const designs = { contract: plain(saved.contract), sandbox: saved.sandbox ?? SANDBOX };
-  let sandbox = saved.mode === 'sandbox', design = designs[sandbox ? 'sandbox' : 'contract'], past: MotorDesign[] = [], future: MotorDesign[] = [], checked: { d: MotorDesign; r: Review } | null = null, part: Item = 'motor', steady = true, bb: BurnBack | null = null, time = 0, facts: [string, string][] = [], page = '', title = '', drag: string | null = null;
+  let sandbox = saved.mode === 'sandbox', design = designs[sandbox ? 'sandbox' : 'contract'], past: MotorDesign[] = [], future: MotorDesign[] = [], checked: { d: MotorDesign; r: Review } | null = null, part: Item = 'motor', steady = true, bb: BurnBack | null = null, time = 0, facts: [string, string][] = [], sent: { d: MotorDesign; kept: string[] } | null = null, page = '', title = '', drag: string | null = null;
   const shared = /^#d=([\w-]+)$/.exec(location.hash); if (shared) { try { const d = readDesign(JSON.parse(atob(shared[1].replace(/-/g, '+').replace(/_/g, '/')))); if (d) { designs.sandbox = design = d; sandbox = true; } } catch { /* not a design: ignore the link */ } }
   const save = () => { designs[sandbox ? 'sandbox' : 'contract'] = design; try { localStorage.setItem(KEY, JSON.stringify({ ...designs, mode: sandbox ? 'sandbox' : 'contract' })); } catch { /* private window */ } };
 
@@ -35,6 +35,9 @@ export function makePanel(hooks: PanelHooks) {
   const setMode = (v: boolean) => { save(); sandbox = v; design = designs[v ? 'sandbox' : 'contract']; past = []; future = []; save(); hooks.mode(v); hooks.change(design, false); card(); props(); buttons(); };
   byId('m-contract').onclick = () => setMode(false); byId('m-sandbox').onclick = () => setMode(true);
 
+  /** The sandbox design goes to the contract as far as the customer allows. Undo brings the old contract design back. */
+  const send = () => { const old = designs.contract, { design: d, kept } = toContract(design); designs.contract = d; sent = { d, kept }; setMode(false); if (old !== d) past.push(old); buttons(); byId('card').scrollIntoView({ block: 'nearest' }); };
+
   // ---- the contract, or the sandbox ----
   const card = () => {
     byId('m-contract').setAttribute('aria-pressed', String(!sandbox)); byId('m-sandbox').setAttribute('aria-pressed', String(sandbox));
@@ -42,11 +45,12 @@ export function makePanel(hooks: PanelHooks) {
     if (sandbox) {
       const random = () => set(randomDesign(Math.random));
       const link = h('button', { type: 'button', textContent: 'Copy link', onclick: async () => { const s = `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/#d=${btoa(JSON.stringify(design)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`; try { await navigator.clipboard.writeText(s); link.textContent = 'Copied'; } catch { prompt('Copy this link', s); } setTimeout(() => (link.textContent = 'Copy link'), 2500); } });
-      box.append(h('p', {}, 'Everything can be changed: pick a part below. Defects, temperature and weather are set on the range.'), h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Random', onclick: random }), h('button', { type: 'button', textContent: 'Reset', onclick: () => set({ ...SANDBOX }) }), link));
+      box.append(h('p', {}, 'Everything can be changed: pick a part below. When you like the motor, send it to the contract to be checked and scored.'), h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Random', onclick: random }), h('button', { type: 'button', textContent: 'Reset', onclick: () => set({ ...SANDBOX }) }), link), h('button', { type: 'button', id: 'b-send', className: 'wide', textContent: 'Send to the contract', onclick: send }));
       return;
     }
     const now = checked?.d === design ? checked.r : null;
     box.append(h('p', {}, h('b', {}, CONTRACT.customer), ` needs ${CONTRACT.qty} boost motors, 200 mm in diameter. Meet every line, at the lowest mass.`));
+    if (sent?.d === design) box.append(h('div', { className: 'note', role: 'status' }, h('p', {}, h('b', {}, 'Your sandbox design is here.'), sent.kept.length ? ' The customer allows less than the sandbox, so this changed:' : ' Nothing had to change.'), ...(sent.kept.length ? [h('ul', {}, ...sent.kept.map((k) => h('li', {}, k)))] : []), h('p', {}, 'Undo brings back the contract design you had.')));
     const LIMITS = review0.checks, list = h('div', { className: 'checks' });
     LIMITS.forEach((c0) => { const c = now?.checks.find((q) => q.key === c0.key); const head = [h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', 'aria-label': c ? (c.pass ? 'met' : 'not met') : 'not checked' }), h('span', {}, c0.label), h('span', { className: 'n' }, c ? c.value : '–', h('small', {}, c0.limit))];
       list.append(c ? h('details', { className: c.pass ? 'ok' : 'bad' }, h('summary', {}, ...head), ...c.working.map((w) => h('p', {}, w)), h('a', { href: `${hooks.site}${c.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page')) : h('div', { className: 'todo' }, ...head)); });
@@ -71,7 +75,7 @@ export function makePanel(hooks: PanelHooks) {
     const all = fieldsOf(design, sandbox), of = (...keys: string[]) => keys.flatMap((k) => all.filter((f) => f.key === k)).map(slider), mine = all.filter((f) => f.part === part);
     if (!sandbox) {
       box.append(...mine.map(slider)); if (part === 'motor' || part === 'propellant' || !mine.length) box.append(h('p', { className: 'hint' }, 'The customer has fixed this part of the design.'));
-      box.append(h('button', { type: 'button', className: 'wide', textContent: 'Change it in the sandbox', onclick: () => { designs.sandbox = { ...SANDBOX, ...design }; setMode(true); } }));
+      box.append(h('button', { type: 'button', className: 'wide', textContent: 'Copy it to the sandbox', onclick: () => { designs.sandbox = { ...SANDBOX, ...design }; setMode(true); } }));
     } else if (part === 'motor') {
       const c = h('input', { type: 'checkbox', id: 'p-steady', checked: steady }); c.onchange = () => { steady = c.checked; };
       box.append(...of('caseOd', 'grainLength'), h('label', { className: 'tick' }, c, h('span', {}, 'Resize the nozzle too, to keep the pressure')), h('h3', {}, 'Space it has to fit in'), ...of('envD', 'envL'));

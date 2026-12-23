@@ -13,13 +13,14 @@ import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { SENSOR, VIEW_ID, applyView, iron, onScale, type View } from './views.ts';
 import { makePanel, h, type Item } from './panel.ts';
+import { costOf, roughly } from '../lib/game/cost.ts';
 import { makeGuide } from './guide.ts';
 import { makeRange } from './range.ts';
 import { makeSound } from './sound.ts';
 import { nozzlePath, nozzleStations, overall, type PartKey } from './geometry.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type MotorDesign } from '../lib/game/motor.ts';
-import { CONTRACT, REFERENCE_MASS, WEIGHTS, batch, builtFor, burnBackOf, callScore, score, type Call } from '../lib/game/contract.ts';
+import { CONTRACT, REFERENCE_MASS, WEIGHTS, batch, builtFor, burnBackOf, callScore, score, tubeMass, type Call } from '../lib/game/contract.ts';
 import { ANGLES, COOL, DEPTHS, STATIONS, gasTemp, heatOf, webToCase, type Heat } from '../lib/game/heat.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -106,7 +107,7 @@ function start() {
   const look = (v: readonly (readonly number[])[]) => { const narrow = Math.max(1, 1.25 / cam.aspect), to = new THREE.Vector3(...(v[1] as [number, number, number])); cam.position.set(...(v[0] as [number, number, number])).sub(to).multiplyScalar(narrow).add(to); ctl.target.copy(to); ctl.update(); };
   const go = (m: typeof mode) => {
     endLost();
-    mode = m; document.body.dataset.mode = m; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === m));
+    mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === m));
     ctl.minDistance = m === 'studio' ? 0.25 : 0.7; ctl.maxDistance = m === 'studio' ? 5 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; verdict('', ''); resetReadout(); }
     setView('normal', false); build(); look(viewOf(m === 'studio' ? 'studio.iso' : 'range.wide')); chart(); legend();
@@ -131,6 +132,16 @@ function start() {
       bolts: { name: thread ? 'Closure thread' : 'Closure bolts', page: 'joints/bolted-joints', short: thread ? 'Thread' : `${b.n} × M${b.size}`, rows: held },
       plug: { name: 'Front plug', page: 'motor/closures', short: closureOf(D).name.split(' ')[0], rows: [['Bolts', '8'], ['Load path', 'Pushes on the load cell'], ['Mass', kg(studio.mass.plug)]] },
     };
+  };
+  // ---- the summary in the corner: always there, with the change from the design before ----
+  const stats = $<HTMLDetailsElement>('stats'); if (innerWidth <= 860) stats.open = false; let last: number[] | null = null, base: number[] | null = null, sandboxWas: boolean | null = null;
+  const summary = (settled: boolean) => {
+    const sb = panel.sandbox, total = Object.values(studio.mass).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => `£${roughly(v).toLocaleString('en-GB')}`;
+    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(sb ? [] : [['Mass scored', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]]), ['Cost, about', costOf(D, studio.mass, ref.propMass).total, money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Burn time', ref.burnTime, (v) => `${v.toFixed(1)} s`]];
+    const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; }
+    if (last && now.some((v, i) => Math.abs(v - last![i]) > 1e-9 * Math.abs(v))) base ??= last; const from = base;
+    stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = from ? v - from[i] : 0; return [h('dt', {}, a), h('dd', { className: 'ch' }, was === text || !/[1-9]/.test(f(Math.abs(up))) ? '' : `${up > 0 ? '+' : '−'}${f(Math.abs(up)).replace(/[^\d.,£]/g, '')}`), h('dd', {}, text)]; }));
+    if (settled) { last = now; base = null; }
   };
   const ITEMS: Item[] = ['motor', 'case', 'insulation', 'charge', 'propellant', 'throat', 'cone', 'closure', 'bolts', 'seal', 'plug']; let item: Item = 'motor', sizes = false;
   const listParts = (all = parts()) => { for (const b of document.querySelectorAll<HTMLButtonElement>('#tree button')) { const p = all[b.dataset.part as Item]; b.setAttribute('aria-pressed', String(b.dataset.part === item)); if (b.children[0].textContent !== p.name) b.children[0].textContent = p.name; if (b.children[1].textContent !== p.short) b.children[1].textContent = p.short; } };
@@ -266,7 +277,7 @@ function start() {
   };
   $('b-fire').onclick = () => launch(); $('b-replay').onclick = () => launch(true);
   const clear = () => { firing = null; heat = null; fan = []; skip = false; t = -1e9; range.setDesign(shotDesign()); verdict('', ''); resetReadout(); chart(); $<HTMLButtonElement>('b-replay').disabled = true; $('b-skip').hidden = true; };
-  const setShot = (v: Shot) => { shot = v; $<HTMLInputElement>(`s-${v}`).checked = true; $('own').hidden = v !== 'own'; clear(); };
+  const setShot = (v: Shot) => { shot = v; $<HTMLInputElement>(`s-${v}`).checked = true; $('own').hidden = v !== 'own'; stats.hidden = mode === 'range' && v !== 'own'; clear(); };
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=shot]')) r.onchange = () => setShot(r.value as Shot);
   $('b-skip').onclick = () => { skip = true; $('b-skip').hidden = true; verdict('', ''); if (view !== 'ir') setView('ir'); wide = false; legend(); look(viewOf('range.close')); if (!sensors) toggleSensors(true); };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
@@ -347,15 +358,15 @@ function start() {
   if (weak) { q = 'low'; $<HTMLSelectElement>('quality').value = q; }
   // ---- the design changes: redraw what depends on it. During a drag the 3D follows a moment later ----
   let later = 0; const timeOf = (y: number) => { const f = ref.frames; let a = 0, b = f.length - 1; if (y >= f[b].y) return f[b].t; while (b - a > 1) { const m = (a + b) >> 1; if (f[m].y <= y) a = m; else b = m; } return f[a].t + ((y - f[a].y) / (f[b].y - f[a].y || 1)) * (f[b].t - f[a].t); };
-  const redraw = () => {
+  const redraw = (settled = true) => {
     clearTimeout(later); later = 0; const was = view; if (was !== 'normal') applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 });
     bench = heatFor(D, ref); studio.load(D); studio.setMap(timeOf, ref.burnTime); if (layer === 'flow') studio.setFlow(true); setBurn(Math.min(webT, ref.burnTime + COOL));
-    select(item); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; }
+    select(item); summary(settled); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; }
   };
   const panel = makePanel({
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (studio.selected !== p) select(p); },
     mode: (v) => { $('own-contract').hidden = v; $('own-sandbox').hidden = !v; num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); },
-    change: (d, dragging) => { const fresh = d !== D; D = d; if (fresh) { solve(); panel.burned(bb); chart(); } if (dragging) { if (!later) later = window.setTimeout(redraw, 160); } else redraw(); },
+    change: (d, dragging) => { const fresh = d !== D; D = d; if (fresh) { solve(); panel.burned(bb); chart(); } if (dragging) { if (!later) later = window.setTimeout(() => redraw(false), 160); } else redraw(); },
   });
   const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio') go('studio'); }); $('b-guide').onclick = () => guide.open();
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });

@@ -255,6 +255,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Left out of the heat model:** conduction along the wall (it would blur the hot stripes), radiation from the gas, the
   heat that charring absorbs, and the wall lost to erosion. The outside of the case is always in air at 20 °C.
 - **Drawn in proportion:** what has no dimension of its own, such as the nozzle housing, grows with the diameter.
+- **Cost** is a rough estimate: library prices per kg, with game values for waste, work and propellant. It is not scored.
 - Speed on a real graphics card is **not known**. The button "Copy speed report" gives the numbers.
 
 ## Suggested additions (not agreed yet)
@@ -279,7 +280,7 @@ design report.
 
 1. The name of the game.
 2. Daily challenge: one scored attempt, or best of several?
-3. Real pounds, or a fictional currency? (Suggested: pounds, to match the cost page.)
+3. Real pounds, or a fictional currency? (The summary uses pounds, to match the cost page.)
 4. Can the player fire a cheap development motor before the scored one? (Suggested: yes, at a cost in money and days.)
 5. Sound: free licensed recordings, or generated in code?
 6. Which engineers will play-test step 4?

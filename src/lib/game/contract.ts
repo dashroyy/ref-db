@@ -5,7 +5,7 @@ import { burnBack, type BurnBack, type Port } from '../grain.ts';
 import { expansionState, machFromArea, pressureRatio } from '../nozzle.ts';
 import { bondPeakOf } from './heat.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS } from './stock.ts';
-import { burnLaw, caseRi, fire, grainOd, insulOf, metalOf, propOf, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
+import { burnLaw, caseRi, closureOf, coneOf, fire, grainOd, insertOf, insulOf, metalOf, propOf, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
 
 export const CONTRACT = { customer: 'Halden Dynamics', title: 'Boost motor, demonstration batch', impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, tCold: -40, tHot: 60, qty: 12 };
 export { CASE_METALS, metalOf };
@@ -101,6 +101,24 @@ export function setField(d: MotorDesign, key: string, v: number, sandbox = false
 export function sizeThroat(d: MotorDesign, peak: number, bb = burnBackOf(d)): MotorDesign {
   let e = d; for (let i = 0; i < 6; i++) { const k = (fire(e, { tempC: T_REF, holds: true }, bb).peak / peak) ** ((1 - propOf(e).n) / 2); e = setField(e, 'throatD', e.throatD * k, true); }
   return setField(e, 'exitD', (d.exitD * e.throatD) / d.throatD, true);
+}
+
+/**
+ * A sandbox design made to fit the contract: scaled to the diameter of the contract, with the sizes that the customer leaves
+ * free, held to the contract's ranges. `kept` says what the customer has fixed and is different, for the player to read.
+ */
+export function toContract(d: MotorDesign): { design: MotorDesign; kept: string[] } {
+  const kept: string[] = [], c0 = LOOK_MOTOR; let from = d;
+  if (d.caseOd !== c0.caseOd) { from = setField(d, 'caseOd', c0.caseOd, true, true); kept.push(`Diameter: ${c0.caseOd} mm, not ${d.caseOd} mm. The motor was scaled.`); }
+  let c = c0; const star = from.port.kind === c0.port.kind, asked = fieldsOf(c0, false).filter((f) => !f.port || star);
+  for (let i = 0; i < 2; i++) for (const f of asked) c = setField(c, f.key, getField(from, f.key)); // twice: the port sizes hold each other
+  const fixed = (label: string, is: string, was: string) => { if (is !== was) kept.push(`${label}: ${is}, not ${was}.`); };
+  if (!star) kept.push(`Port: a star, not ${from.port.kind === 'slots' ? 'slots' : 'a round bore'}.`);
+  fixed('Case', metalOf(c0).name, metalOf(d).name); fixed('Propellant', propOf(c0).name, propOf(d).name); if (d.burn || d.mix) kept.push('Propellant: your changed values were left out.');
+  fixed('Insulation', insulOf(c0).name, insulOf(d).name); fixed('Throat', insertOf(c0).name, insertOf(d).name); fixed('Exit cone', coneOf(c0).name, coneOf(d).name); fixed('Closures', closureOf(c0).name, closureOf(d).name);
+  if (d.joint === 'thread') kept.push('Closure: bolted, not threaded.');
+  for (const f of asked) { const a = getField(from, f.key), b = getField(c, f.key); if (Math.abs(a - b) > f.step * 0.51) kept.push(`${f.label}: ${b}${f.unit ? ` ${f.unit}` : ''}, not ${+a.toFixed(2)}, the nearest that is allowed.`); }
+  return { design: c, kept };
 }
 
 /** The lists to choose from, and the design key of each. */
