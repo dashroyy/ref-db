@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FIELDS, SANDBOX, nameIt, randomDesign, readDesign, review, setField } from '../src/lib/game/contract.ts';
+import { linkOf, readLink, readSaved, freeName, sameDesign, MOST_SAVED } from '../src/lib/game/link.ts';
+import { LOOK_MOTOR, type MotorDesign } from '../src/lib/game/motor.ts';
+import { WORDS, PARTS, minus, pieces, wordFor } from '../src/lib/game/words.ts';
+
+const plain = (d: MotorDesign) => JSON.parse(JSON.stringify(d));
+
+test('a link carries a design and its name in any alphabet', () => {
+  for (const name of ['Ракета 7', 'Łódź', '火箭 2', 'Πύραυλος', 'Fusée é', 'ZED', '', '𝔐otor 1']) {
+    const d = nameIt(SANDBOX, name), s = linkOf(d); assert.match(s, /^#d=[\w-]+$/); assert.deepEqual(plain(readLink(s)!), plain(readDesign(plain(d))!)); if (name) assert.equal(readLink(s)!.name, d.name);
+  }
+  let k = 1; const r = () => (k = (Math.imul(k, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  for (let i = 0; i < 12; i++) { const d = randomDesign(r), q = readLink(linkOf(d))!; assert.equal(q.port.kind, d.port.kind); assert.equal(q.throatD, d.throatD); assert.deepEqual(plain(q), plain(readDesign(plain(d))!)); }
+});
+
+test('links from before UTF-8 still open, and broken ones are told from no link at all', () => {
+  const old = (d: object) => `#d=${btoa(JSON.stringify(d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+  assert.equal(readLink(old({ ...SANDBOX, name: 'Fusée é' }))!.name, 'Fusée é'); assert.equal(readLink(old({ ...SANDBOX, name: 'KESTREL 7' }))!.name, 'KESTREL 7');
+  assert.equal(readLink(`${linkOf(SANDBOX)}.`)!.wall, SANDBOX.wall); // a full stop behind a pasted link
+  for (const s of ['#d=', '#d=abc', '#d=%%%', linkOf(SANDBOX).slice(0, 90), old({ port: { kind: '__proto__' } }), old([1])]) assert.equal(readLink(s), null, s);
+  for (const s of ['', '#still', '#design', 'd=abc']) assert.equal(readLink(s), undefined, s);
+});
+
+test('a step that changes nothing is the same design', () => {
+  const top = setField(SANDBOX, 'wall', 99, true); assert.ok(sameDesign(setField(top, 'wall', top.wall + 0.05, true), top)); assert.ok(!sameDesign(setField(top, 'wall', 2, true), top)); assert.ok(!sameDesign(nameIt(top, 'A'), top));
+});
+
+test('the saved list survives broken entries, and is held to its length', () => {
+  const s = { name: 'One', d: SANDBOX, mass: { case: 7, throat: 1 } }, j = (v: unknown) => readSaved(JSON.stringify(v)).map((q) => q.name);
+  assert.deepEqual(j([null, 3, 'x', s, { ...s, d: null }, { ...s, mass: null }, { ...s, mass: {} }, { ...s, mass: { case: 'x' } }, { ...s, name: undefined }, { ...s, name: 'Two' }]), ['One', 'Design', 'Two']);
+  assert.equal(j(Array(20).fill(s)).length, MOST_SAVED); for (const t of [null, '', '{', '{}', 'null', '7']) assert.deepEqual(readSaved(t), []);
+  assert.equal(freeName('One', []), 'One'); assert.equal(freeName('One', [s, { ...s, name: 'One 2' }]), 'One 3'); assert.equal(freeName('Kestrel 7', [{ ...s, name: 'Kestrel 7' }]), 'Kestrel 8');
+});
+
+test('every size and every line of the contract is explained, in few words', () => {
+  for (const f of FIELDS) assert.ok(wordFor(f.label), f.label);
+  for (const c of review(LOOK_MOTOR).checks) assert.ok(wordFor(c.label), c.label);
+  // a label brings its limits along
+  assert.equal(wordFor('Peak pressure 6.8 to 7.2 MPa'), WORDS['Peak pressure']); assert.equal(wordFor('Port ÷ throat area ≥ 2.5'), WORDS['Port ÷ throat area']); assert.equal(wordFor('constructor'), undefined); assert.equal(wordFor('Status'), undefined);
+  for (const [k, s] of [...Object.entries(WORDS), ...Object.entries(PARTS)]) { assert.ok(s.length > 20 && s.length < 260, `${k}: ${s.length}`); assert.match(s, /\.$/, k); assert.ok(!/ -\d|--/.test(s), k); }
+});
+
+test('minus signs stand before numbers only', () => {
+  for (const [a, b] of [['-40 °C', '−40 °C'], ['From -40 to -5', 'From −40 to −5'], ['Thin-wall check', 'Thin-wall check'], ['Ti-6Al-4V', 'Ti-6Al-4V'], ['p = -1.5', 'p = −1.5'], ['x (-3)', 'x (−3)'], ['a → -2', 'a → −2'], ['S-2 glass', 'S-2 glass'], ['-', '-']] as const) assert.equal(minus(a), b);
+});
+
+test('formulas are cut into subscripts and powers', () => {
+  const show = (s: string) => pieces(s).map((p) => (p.as ? `<${p.as} ${p.t}>` : p.t)).join('');
+  assert.equal(show('F = C_F · p · A_t:'), 'F = C<sub F> · p · A<sub t>:'); assert.equal(show('σ (r_o² − r_i²)'), 'σ (r<sub o>² − r<sub i>²)'); assert.equal(show('p^0.35, in mm/s'), 'p<sup 0.35>, in mm/s');
+  assert.equal(show('p = (ρ · K_n)^(1/(1−n)), with'), 'p = (ρ · K<sub n>)<sup 1/(1−n)>, with'); assert.equal(show('a^n and x^−2.'), 'a<sup n> and x<sup −2>.'); assert.equal(show('no formula, 5 % of 3'), 'no formula, 5 % of 3'); assert.equal(show(''), '');
+});
