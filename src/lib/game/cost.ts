@@ -9,8 +9,8 @@ import { TOUGH } from './stock.ts';
 
 /** £ per kg bought, kg bought per kg used, and £ of work on the part for a motor of the sample size. */
 type Rate = [price: number, buy: number, work: number];
-/** £ per kg bought, and the work on the case ÷ that on the sample case (D6AC steel, or carbon for a wound case). */
-export const CASE: Record<string, [price: number, work: number]> = { d6ac: [12, 1], maraging: [40, 1.15], s4130: [4, 0.65], titanium: [48, 1.75], aluminium: [9, 0.6], al2219: [14, 0.85], inconel: [55, 1.6], carbon: [80, 1], aramid: [60, 1], glass: [25, 0.9] };
+/** £ per kg bought, and the work on the case ÷ that on a D6AC case by the same route. The work, and the days in plan.ts, are set so that no case is the best for most orders: a search over 30 orders checked it. */
+export const CASE: Record<string, [price: number, work: number]> = { d6ac: [12, 1], maraging: [40, 1.1], s4130: [4, 1], titanium: [48, 1.4], aluminium: [9, 0.8], al2219: [14, 0.9], inconel: [55, 1.6], carbon: [80, 1.45], aramid: [60, 1.55], glass: [25, 1.35] };
 export const INSUL: Record<string, Rate> = { epdm: [25, 1.3, 500], epdmc: [30, 1.3, 520], nbr: [20, 1.3, 480], silicone: [40, 1.3, 460] };
 export const HOT: Record<string, Rate> = { graphite: [40, 2.5, 220], cc: [500, 1.6, 900], tungsten: [80, 2, 1100], cphen: [120, 1.5, 420], sphen: [60, 1.5, 380], gphen: [90, 1.5, 320] };
 export const CLOSURE: Record<string, Rate> = { al: [9, 2.8, 320], ti: [48, 2.8, 760], steel: [4, 2.4, 380] };

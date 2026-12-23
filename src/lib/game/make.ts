@@ -49,16 +49,16 @@ export const ROUTES: Record<RouteKey, Route> = {
   weld: { name: 'Rolled and welded', about: 'Sheet, rolled into a tube with one seam along it. Cheap tools. The seam can hide a lack of fusion.', page: 'make/welding', flaw: 'lack of fusion in the seam', thin: 0.004, per: 0.4, med: 0.45, sd: 0.4, flat: [0.05, 0.3], open: 0.5, tough: 0.75, tool: 3000, work: 1500, lr: 0.87, buy: 1.8, days: [15, 5, 0.8] },
   flow: { name: 'Flow formed', about: 'Rollers stretch a thick ring into a thin tube without a seam. The tools are dear and take long, but each case is quick.', page: 'make/process-and-am', flaw: 'lap from the rollers', thin: 0.0025, per: 0.3, med: 0.28, sd: 0.5, flat: [0.1, 0.3], open: 0.8, tough: 0.85, tool: 14000, work: 1100, lr: 0.93, buy: 1.5, days: [55, 4, 0.4] },
   bar: { name: 'Machined from bar', about: 'Bored and turned from solid. Ready first, but nearly all of the bar becomes chips, and a thin wall bends away from the tool.', page: 'make/process-and-am', flaw: 'stringer in the bar', thin: 0.01, per: 0.25, med: 0.22, sd: 0.5, flat: [0.05, 0.25], open: 0.5, tough: 0.7, tool: 800, work: 500, lr: 0.95, buy: 0, days: [4, 2, 0.3] },
-  wound: { name: 'Filament wound', about: 'Fibre and resin on a mandrel. No seam. A knock in the shop can break fibres under a surface that looks sound.', page: 'motor/composite-cases', flaw: 'damage under the surface', thin: 0.003, per: 0, med: 0.22, sd: 0.6, flat: [1, 1], open: 0, tough: 1, tool: 8000, work: 1100, lr: 0.85, buy: 1.25, days: [35, 5, 1.2] },
+  wound: { name: 'Filament wound', about: 'Fibre and resin on a mandrel. No seam. A knock in the shop can break fibres under a surface that looks sound.', page: 'motor/composite-cases', flaw: 'damage under the surface', thin: 0.003, per: 0, med: 0.22, sd: 0.6, flat: [1, 1], open: 0, tough: 1, tool: 8000, work: 1100, lr: 0.85, buy: 1.25, days: [35, 5, 1.5] },
 };
-/** The inspections of the case. `days`: once and for each case. Prices and days are GAME. */
+/** The inspections of the case. `days`: once and for each case. Prices and days are GAME: low enough that a look is worth it on some orders, and not on all. */
 export interface Method { name: string; about: string; page: string; cost: number; days: [number, number] }
 export const LOOKS: Record<Look, Method> = {
   none: { name: 'None', about: 'Nothing is looked for. A weld then counts for 0.65 of the metal.', page: 'make/ndt', cost: 0, days: [0, 0] },
-  pt: { name: 'Penetrant', about: 'A dye shows flaws that are open to a surface, and no others. A weld still counts for 0.65.', page: 'make/ndt', cost: 80, days: [1, 0.1] },
-  rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: 90% of those deeper than 0.7 of the wall. Good for a thin wall.', page: 'make/ndt', cost: 300, days: [3, 0.25] },
-  ut: { name: 'Ultrasonic', about: 'Finds 90% of the flaws deeper than 0.76 mm, whatever the wall. Good for a thick wall.', page: 'make/ndt', cost: 260, days: [2, 0.2] },
-  both: { name: 'X-ray and ultrasonic', about: 'What one misses, the other may find.', page: 'make/ndt', cost: 560, days: [5, 0.45] },
+  pt: { name: 'Penetrant', about: 'A dye shows flaws that are open to a surface, and no others. A weld still counts for 0.65.', page: 'make/ndt', cost: 50, days: [1, 0.04] },
+  rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: 90% of those deeper than 0.7 of the wall. Good for a thin wall.', page: 'make/ndt', cost: 180, days: [2, 0.1] },
+  ut: { name: 'Ultrasonic', about: 'Finds 90% of the flaws deeper than 0.76 mm, whatever the wall. Good for a thick wall.', page: 'make/ndt', cost: 160, days: [2, 0.08] },
+  both: { name: 'X-ray and ultrasonic', about: 'What one misses, the other may find.', page: 'make/ndt', cost: 340, days: [4, 0.18] },
 };
 /** The proof factors to choose from. The site recommends none: a contract says which one it wants. */
 export const PROOFS: { factor: number; name: string; about: string; page: string }[] = [
@@ -66,12 +66,12 @@ export const PROOFS: { factor: number; name: string; about: string; page: string
   { factor: 1.1, name: '1.10 × the hottest peak', about: 'Water pressure on every case. A weak one breaks on the rig, not on the stand, and has to be made again.', page: 'verify/proof-testing' },
   { factor: 1.25, name: '1.25 × the hottest peak', about: 'Leaves only small flaws, but breaks more cases, and a case near its yield stretches for good.', page: 'verify/proof-testing' },
 ];
-export const PROOF: { cost: number; rig: number; days: [number, number] } = { cost: 380, rig: 2600, days: [5, 0.5] }; // GAME; the rig is paid once
+export const PROOF: { cost: number; rig: number; days: [number, number] } = { cost: 200, rig: 1000, days: [3, 0.2] }; // GAME; the rig is paid once
 export const CHARGE_LOOKS: Record<ChargeLook, Method> = {
   none: { name: 'None', about: 'Cracks and bad bonds stay unknown.', page: 'make/grain-flaws', cost: 0, days: [0, 0] },
-  bore: { name: 'Borescope', about: 'A camera in the port finds cracks that are open to it. It cannot see the bond to the case.', page: 'make/grain-flaws', cost: 120, days: [1, 0.1] },
-  xray: { name: 'X-ray', about: 'Finds places where the charge came away from the case, and deep cracks. Misses fine ones.', page: 'make/grain-flaws', cost: 480, days: [3, 0.3] },
-  both: { name: 'Borescope and X-ray', about: 'Together they find cracks and bad bonds.', page: 'make/grain-flaws', cost: 600, days: [4, 0.4] },
+  bore: { name: 'Borescope', about: 'A camera in the port finds cracks that are open to it. It cannot see the bond to the case.', page: 'make/grain-flaws', cost: 80, days: [1, 0.04] },
+  xray: { name: 'X-ray', about: 'Finds places where the charge came away from the case, and deep cracks. Misses fine ones.', page: 'make/grain-flaws', cost: 260, days: [2, 0.12] },
+  both: { name: 'Borescope and X-ray', about: 'Together they find cracks and bad bonds.', page: 'make/grain-flaws', cost: 340, days: [3, 0.16] },
 };
 const KNOCK = 0.15; // GAME: the share of wound cases that take a knock
 /** GAME. A repair of a weld: £, days, and the chance that it leaves a new flaw ("a repair weld is a new weld"). */
