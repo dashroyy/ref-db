@@ -1,8 +1,10 @@
 // The design panel: the contract or the sandbox, the dimensions of the selected part, and the cross-section of the charge
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
-import { CASE_METALS, CHOICES, CONTRACT, SANDBOX, boltRoom, caseLimit, boltSizes, choose, evaluate, fieldsOf, getField, rangeOf, randomDesign, readDesign, review, setBolts, setField, setPort, sizeThroat, toContract, type ChoiceKey, type Field, type Review } from '../lib/game/contract.ts';
+import { CASE_METALS, CHOICES, CONTRACT, SANDBOX, boltRoom, caseLimit, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, randomDesign, readDesign, review, setBolts, setField, setPort, sizeThroat, toContract, type ChoiceKey, type Field, type Review } from '../lib/game/contract.ts';
 import { LOOK_MOTOR, grainOd, metalOf, propOf, type MotorDesign } from '../lib/game/motor.ts';
-import { BOLT_CLASS } from '../lib/game/stock.ts';
+import { BOLT_CLASS, PAINTS } from '../lib/game/stock.ts';
+import { LESSONS, type Lesson, type Seen } from '../lib/game/lessons.ts';
+import { lessonDone } from './learn.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { PartKey } from './geometry.ts';
 import { turbo } from './studio.ts';
@@ -17,16 +19,17 @@ export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, o: Partial<Omit
 const byId = (id: string) => document.getElementById(id)!;
 const KEY = 'refdb-motor-lab';
 
-export interface PanelHooks { change(d: MotorDesign, dragging: boolean): void; mode(sandbox: boolean): void; site: string; timeOf(y: number): number; end(): number; select(p: Item): void }
+export interface PanelHooks { change(d: MotorDesign, dragging: boolean): void; mode(sandbox: boolean): void; site: string; timeOf(y: number): number; end(): number; select(p: Item): void; seen(): Seen; lessons(): void }
 
 export function makePanel(hooks: PanelHooks) {
-  const saved = (() => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { contract: readDesign(s.contract), sandbox: readDesign(s.sandbox), mode: s.mode }; } catch { return { contract: null, sandbox: null, mode: '' }; } })();
+  const saved = (() => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { contract: readDesign(s.contract), sandbox: readDesign(s.sandbox), mode: s.mode, lesson: LESSONS.find((l) => l.key === s.lesson) ?? null, kept: readDesign(s.kept) }; } catch { return { contract: null, sandbox: null, mode: '', lesson: null, kept: null }; } })();
   /** A contract design: the customer has fixed the diameter. */
   const plain = (d: MotorDesign | null) => toContract(d ?? SANDBOX).design;
   const designs = { contract: plain(saved.contract), sandbox: saved.sandbox ?? SANDBOX };
   let sandbox = saved.mode === 'sandbox', design = designs[sandbox ? 'sandbox' : 'contract'], past: MotorDesign[] = [], future: MotorDesign[] = [], checked: { d: MotorDesign; r: Review } | null = null, part: Item = 'motor', steady = true, bb: BurnBack | null = null, time = 0, facts: [string, string][] = [], sent: { d: MotorDesign; kept: string[] } | null = null, page = '', title = '', drag: string | null = null;
-  const shared = /^#d=([\w-]+)$/.exec(location.hash); if (shared) { try { const d = readDesign(JSON.parse(atob(shared[1].replace(/-/g, '+').replace(/_/g, '/')))); if (d) { designs.sandbox = design = d; sandbox = true; } } catch { /* not a design: ignore the link */ } }
-  const save = () => { designs[sandbox ? 'sandbox' : 'contract'] = design; try { localStorage.setItem(KEY, JSON.stringify({ ...designs, mode: sandbox ? 'sandbox' : 'contract' })); } catch { /* private window */ } };
+  let lesson: Lesson | null = saved.lesson, kept: MotorDesign = saved.kept ?? SANDBOX, hint = 0; // the lesson, the sandbox design from before it, and how much help is shown
+  const shared = /^#d=([\w-]+)$/.exec(location.hash); if (shared) { try { const d = readDesign(JSON.parse(atob(shared[1].replace(/-/g, '+').replace(/_/g, '/')))); if (d) { designs.sandbox = design = d; sandbox = true; lesson = null; } } catch { /* not a design: ignore the link */ } }
+  const save = () => { designs[sandbox ? 'sandbox' : 'contract'] = design; try { localStorage.setItem(KEY, JSON.stringify({ ...designs, mode: sandbox ? 'sandbox' : 'contract', ...(lesson ? { lesson: lesson.key, kept } : {}) })); } catch { /* private window */ } };
 
   const set = (d: MotorDesign, keep = true, dragging = false) => { if (d === design) return; if (keep) { past.push(design); if (past.length > 100) past.shift(); future = []; } design = d; save(); hooks.change(d, dragging); card(); if (!dragging) props(); buttons(); };
   const undo = () => { const d = past.pop(); if (d) { future.push(design); set(d, false); } }, redo = () => { const d = future.pop(); if (d) { past.push(design); set(d, false); } };
@@ -39,10 +42,24 @@ export function makePanel(hooks: PanelHooks) {
   /** The sandbox design goes to the contract, at the customer's diameter. Undo brings the old contract design back. */
   const send = () => { const old = designs.contract, { design: d, kept } = toContract(design); designs.contract = d; sent = { d, kept }; setMode(false); if (old !== d) past.push(old); buttons(); byId('card').parentElement!.scrollTop = 0; };
 
+  /** Put a design in the sandbox. It ends a lesson. */
+  const toSandbox = (d: MotorDesign) => { const old = designs.sandbox; if (sandbox) design = d; lesson = null; designs.sandbox = d; setMode(true); if (old !== d) past.push(old); buttons(); };
+  const learn = (key: string) => { const l = LESSONS.find((q) => q.key === key); if (!l) return; if (!lesson) kept = sandbox ? design : designs.sandbox; lesson = l; hint = 0; if (sandbox) design = l.start; designs.sandbox = l.start; setMode(true); hooks.select(l.part as Item); byId('card').parentElement!.scrollTop = 0; };
+  const leave = () => { if (sandbox) design = kept; designs.sandbox = kept; lesson = null; setMode(true); };
+  const lessonCard = (l: Lesson, box: HTMLElement, state: HTMLElement, act: HTMLButtonElement) => {
+    const s = hooks.seen(), goals = l.goals.map((g) => ({ g, ok: g.ok(s) })), met = goals.filter((g) => g.ok).length, all = met === goals.length, i = LESSONS.indexOf(l), next = LESSONS[i + 1]; if (all) lessonDone(l.key);
+    box.append(h('div', { className: 'head' }, h('small', {}, `Lesson ${i + 1} of ${LESSONS.length}`), h('button', { type: 'button', className: 'quiet', textContent: 'Leave', title: 'Back to your own sandbox design', onclick: leave })), h('h2', {}, l.title), h('p', {}, l.task),
+      h('div', { className: 'checks goals' }, ...goals.map(({ g, ok }) => h('div', { className: `todo ${ok ? 'ok' : ''}` }, h('span', { className: 'ck', textContent: ok ? '✓' : '·', 'aria-label': ok ? 'met' : 'not met' }), h('span', {}, g.label), h('span', { className: 'n' }, g.now(s))))));
+    if (all) box.append(h('div', { className: 'note done' }, h('p', {}, h('b', {}, 'Done. '), l.why), h('a', { href: `${hooks.site}${l.page}/`, target: '_blank', rel: 'noopener' }, 'Read more')));
+    else { if (hint) box.append(h('div', { className: 'note' }, h('p', {}, l.hint))); box.append(h('div', { className: 'row' }, h('button', { type: 'button', textContent: hint ? 'Show an answer' : 'Give me a hint', onclick: () => { if (hint) set(l.answer); else { hint = 1; card(); } } }), h('button', { type: 'button', textContent: 'Start again', onclick: () => set(l.start) }))); }
+    state.replaceChildren(h('span', { className: all ? 'ok' : '' }, all ? 'Every goal is met.' : `${met} of ${goals.length} goals met.`)); label(act, next ? 'Next lesson' : 'All lessons', 'learn'); act.disabled = !all; act.onclick = () => (next ? learn(next.key) : hooks.lessons());
+  };
+
   // ---- the contract, or the sandbox ----
   const card = () => {
     byId('m-contract').setAttribute('aria-pressed', String(!sandbox)); byId('m-sandbox').setAttribute('aria-pressed', String(sandbox));
     const box = byId('card'), state = byId('state'), act = byId('b-check') as HTMLButtonElement; box.replaceChildren(); act.disabled = false;
+    if (sandbox && lesson) return lessonCard(lesson, box, state, act);
     if (sandbox) {
       const random = () => set(randomDesign(Math.random));
       const link = h('button', { type: 'button', textContent: 'Copy link', title: 'A link to this design', onclick: async () => { const s = `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/#d=${btoa(JSON.stringify(design)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`; try { await navigator.clipboard.writeText(s); link.textContent = 'Copied'; } catch { prompt('Copy this link', s); } setTimeout(() => (link.textContent = 'Copy link'), 2500); } });
@@ -77,9 +94,9 @@ export function makePanel(hooks: PanelHooks) {
     const all = fieldsOf(design, sandbox), of = (...keys: string[]) => keys.flatMap((k) => all.filter((f) => f.key === k)).map(slider), mine = all.filter((f) => f.part === part);
     if (part === 'motor') {
       const c = h('input', { type: 'checkbox', id: 'p-steady', checked: steady }); c.onchange = () => { steady = c.checked; };
-      box.append(h('p', { className: 'hint' }, `Drag the handles on the motor, or set its shape here.${sandbox ? '' : ' The customer has fixed the diameter.'}`), ...of('caseOd', 'grainLength'), h('label', { className: 'tick' }, c, h('span', {}, 'Resize the nozzle too, to keep the pressure')), ...of('dome', 'throatD', 'exitD', 'coneDeg'));
+      box.append(h('p', { className: 'hint' }, `Drag the handles on the motor, or set its shape here.${sandbox ? '' : ' The customer has fixed the diameter.'}`), ...of('caseOd', 'grainLength'), h('label', { className: 'tick' }, c, h('span', {}, 'Resize the nozzle too, to keep the pressure')), ...of('dome', 'throatD', 'exitD', 'coneDeg'), h('h3', {}, 'Look'), words(), pick('p-paint', 'Paint', Object.entries(PAINTS).map(([k, q]) => [k, q.name]), design.paint ?? 'bare', (v) => restyle(paintIt(design, v))));
     } else if (part === 'case') box.append(pick('p-metal', 'Material', Object.entries(CASE_METALS).map(([k, m]) => [k, m.name]), design.caseMat ?? 'd6ac', (v) => set(choose(design, 'caseMat', v))), ...mine.map(slider));
-    else if (part === 'charge') box.append(pick('p-port', 'Port', [['star', 'Star'], ['circular', 'Round bore'], ['slots', 'Slotted']], design.port.kind, (v) => set(setPort(design, v as 'star'))), ...mine.map(slider));
+    else if (part === 'charge') box.append(pick('p-port', 'Port', [['star', 'Star'], ['circular', 'Round bore'], ['slots', 'Slotted']], design.port.kind, (v) => set(setPort(design, v as 'star'))), ...mine.map(slider), ...((design.segments ?? 1) > 1 || design.ends ? [h('p', { className: 'hint' }, 'Hot gas reaches the insulation from the start at the gaps and the burning ends, so it has to be thicker.')] : []));
     else if (part === 'propellant') { box.append(stock('propellant', 'Type'), ...mine.map(slider)); if (!sandbox) box.append(h('p', { className: 'hint' }, 'Its values can be changed in the sandbox only.')); if (design.burn || design.mix) box.append(h('button', { type: 'button', className: 'wide', textContent: `Back to the values of ${propOf(design).name.split(' ').pop()}`, onclick: () => set(choose(design, 'propellant', design.propellant ?? 'a')) })); }
     else if (part === 'closure' || part === 'plug') box.append(stock('closureMat', 'Material'), ...(part === 'closure' ? [joint()] : []));
     else if (part === 'bolts') {
@@ -90,8 +107,11 @@ export function makePanel(hooks: PanelHooks) {
       }
     } else { const key = ({ insulation: 'insul', throat: 'insert', cone: 'coneMat', seal: 'sealMat' } as const)[part]; box.append(stock(key, part === 'throat' ? 'Insert' : 'Material'), ...mine.map(slider)); }
     if (part === 'propellant' || part === 'throat') box.append(h('button', { type: 'button', className: 'wide', textContent: 'Size the nozzle for 8 MPa', onclick: () => set(sizeThroat(design, 8, bb ?? undefined)) }));
+    // the look changes nothing that was checked
+    function restyle(d: MotorDesign) { if (checked?.d === design) checked = { ...checked, d }; if (sent?.d === design) sent = { ...sent, d }; set(d); }
+    function words() { const q = h('input', { type: 'text', id: 'p-name', className: 'words', maxLength: 18, value: design.name ?? '', placeholder: 'Painted on the case', autocomplete: 'off' }); q.onchange = () => { const d = nameIt(design, q.value); if (d.name !== design.name) restyle(d); else q.value = design.name ?? ''; }; return h('div', { className: 'field pick' }, h('label', { htmlFor: 'p-name' }, 'Name'), q); }
     function joint() { return pick('p-joint', 'Held by', [['flange', 'Bolted flange'], ['thread', 'Thread in the case']], design.joint ?? 'flange', (v) => set(choose(design, 'joint', v))); }
-    if (!sandbox) box.append(h('button', { type: 'button', className: 'wide', textContent: 'Copy it to the sandbox', onclick: () => { designs.sandbox = design; setMode(true); } }));
+    if (!sandbox) box.append(h('button', { type: 'button', className: 'wide', textContent: 'Copy it to the sandbox', onclick: () => { const d = design; setMode(true); toSandbox(d); } }));
     const dl = h('dl'); for (const [a, b] of facts) dl.append(h('dt', {}, a), h('dd', {}, b)); box.append(h('h3', {}, 'Result'), dl, h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page')); if (at) document.getElementById(at)?.focus();
   };
 
@@ -132,7 +152,7 @@ export function makePanel(hooks: PanelHooks) {
     canShape: (key: string) => fieldsOf(design, sandbox).some((f) => f.key === key),
     shape(key: string, value: (from: MotorDesign) => number, first: boolean) { if (first) grabbed = design; const d = setField(grabbed!, key, value(grabbed!), sandbox, steady); if (d !== grabbed && getField(d, key) !== getField(design, key)) set(d, past[past.length - 1] !== grabbed, true); },
     shaped() { grabbed = null; hooks.change(design, false); props(); buttons(); },
-    get design() { return design; }, get sandbox() { return sandbox; }, get metal() { return metalOf(design); }, get part() { return part; }, sandboxOn() { if (!sandbox) setMode(true); },
+    get design() { return design; }, get sandbox() { return sandbox; }, get metal() { return metalOf(design); }, get part() { return part; }, sandboxOn() { if (!sandbox) setMode(true); }, toSandbox, learn, get checked() { return checked?.d === design; },
     /** The review of the current design, made now if it has not been. */
     review() { if (checked?.d !== design) { checked = { d: design, r: review(design) }; card(); } return checked!.r; },
     start() { hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); },

@@ -139,6 +139,8 @@ export function makePlume(exitR: number) {
     flow(a: Level, b: Level, k: number, shift: number) { cutU.nA.value = tex(a.noz, NOZ.w, NOZ.h); cutU.nB.value = tex(b.noz, NOZ.w, NOZ.h); cutU.uShift.value = shift; ready = a.solved; if (!walls || walls.key !== a.key || walls.solved !== a.solved) { walls = a; line(); } const L = a.first + (b.first - a.first) * k; shared.tA.value = tex(a.jet); shared.tB.value = tex(b.jet); shared.uK.value = k; shared.uFa.value = a.first / L; shared.uFb.value = b.first / L; },
     /** The radius of the exit, and the outline of the chamber from the head to the nozzle (x from the exit, radius); a radius below 0 stands for the bore of the charge. */
     size(r0: number, chamber: [number, number][]) { shared.uR0.value = r0; room = chamber; walls = null; gasU.uHead.value = cutU.uHead.value = chamber[0][0]; line(); jetCut.geometry.dispose(); jetCut.geometry = new THREE.PlaneGeometry(40 * r0, 14 * r0).translate(20 * r0, 0, 0); },
+    /** The outline of the chamber again, when the ends of the charge have burned back. */
+    room(chamber: [number, number][]) { room = chamber; line(); },
     /** The state of the chamber: ln(p ÷ outside), temperature in 1000 K, and the radius of the bore above and below the axis. */
     chamber(lnp: number, T: number, r: number, s: number) { cutU.uRoom.value.set(lnp, T, 0); if (Math.abs(r - bore) + Math.abs(s - under) > 0.0003) { bore = r; under = s; line(); } },
     /** The gas along the axis: Mach number, ln(p ÷ p at the nozzle), temperature ÷ flame and the shape of the wave; then the wave across the port. */

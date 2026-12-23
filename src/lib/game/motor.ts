@@ -3,7 +3,7 @@
 // Units: mm, MPa, s, N, kg, °C. Quasi-steady: no ignition transient or erosive burning yet.
 // The propellant is invented for the game, with the textbook-level values of the site's worked example.
 
-import { burnBack, performance, portOutline, type BurnBack, type Port } from '../grain.ts';
+import { burnBack, performance, portOutline, type BurnBack, type GrainGeometry, type Port } from '../grain.ts';
 import { hoopLame, pLame } from '../pv.ts';
 import { thrustCoefficient, divergence, machFromArea } from '../nozzle.ts';
 import { constantPort } from '../erosive.ts';
@@ -25,6 +25,8 @@ export interface MotorDesign {
   mix?: Partial<Pick<Propellant, 'rhoP' | 'cStar' | 'gamma' | 'sigmaP' | 'tFlame'>>; // changes to the chosen propellant
   dome?: number; // depth of the domes ÷ their radius; 0.5 is a 2:1 ellipse, 1 a hemisphere
   joint?: 'flange' | 'thread'; bolts?: { n: number; size: number; cls: string }; // how the aft closure is held
+  segments?: number; ends?: 0 | 1 | 2; // pieces that the charge is cast in, and how many ends of each one burn
+  name?: string; paint?: string; // for the look only: words on the case, and a key of PAINTS
   burn?: { r7: number; n: number }; // burn rate at 7 MPa (mm/s) and pressure exponent, in place of the propellant's own
 }
 
@@ -32,6 +34,11 @@ export interface MotorDesign {
 export const burnLaw = (d: MotorDesign) => { const p = PROPELLANTS[d.propellant ?? 'a'] ?? GAME_PROPELLANT; return d.burn ? { a: d.burn.r7 / 7 ** d.burn.n, n: d.burn.n } : { a: p.a, n: p.n }; };
 /** The propellant of a design, with the player's own changes. */
 export const propOf = (d: MotorDesign): Propellant => ({ ...(PROPELLANTS[d.propellant ?? 'a'] ?? GAME_PROPELLANT), ...d.mix, ...burnLaw(d) });
+/** How the charge is divided. The segments share the length of the charge, with a gap of 8 mm (in a 200 mm motor) between them. */
+export function segmentsOf(d: MotorDesign) {
+  const n = d.segments ?? 1, gap = n > 1 ? 0.04 * d.caseOd : 0; return { n, ends: d.ends ?? 0, gap, each: (d.grainLength - (n - 1) * gap) / n };
+}
+export function grainOf(d: MotorDesign): GrainGeometry { const s = segmentsOf(d); return { od: grainOd(d), length: s.each, segments: s.n, burningEnds: s.ends, port: d.port }; }
 export const metalOf = (d: MotorDesign) => CASE_METALS[d.caseMat ?? 'd6ac'] ?? CASE_METALS.d6ac;
 export const insulOf = (d: MotorDesign) => INSULATION[d.insul ?? 'epdm'] ?? INSULATION.epdm, insertOf = (d: MotorDesign) => INSERTS[d.insert ?? 'graphite'] ?? INSERTS.graphite, coneOf = (d: MotorDesign) => CONES[d.coneMat ?? 'cphen'] ?? CONES.cphen;
 export const closureOf = (d: MotorDesign) => CLOSURES[d.closureMat ?? 'al'] ?? CLOSURES.al, sealOf = (d: MotorDesign) => SEALS[d.sealMat ?? 'fkm'] ?? SEALS.fkm;
@@ -95,7 +102,7 @@ export const threadLength = (d: MotorDesign) => 0.06 * d.caseOd; // mm, as drawn
  * Fire the motor. The case bursts when the pressure reaches the Lamé burst pressure of the wall, or of the wall that is
  * left under a long weld flaw. That is net-section strength: right for a thin, tough wall, not for a brittle one.
  */
-export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBack({ od: grainOd(d), length: d.grainLength, segments: 1, burningEnds: 0, port: d.port })): Firing {
+export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBack(grainOf(d))): Firing {
   const as = c.built ?? { rate: 1, area: 1, throat: 1, wall: 1, strength: 1 };
   const pr = propOf(d), prop = { rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar };
   const gone = bb.steps.findIndex((s) => !(s.burnArea > 0)), burning = gone < 0 ? bb.steps : bb.steps.slice(0, gone + 1); // stop at the first step with no charge left
@@ -107,9 +114,9 @@ export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBac
   const thrust = (p: number, D: number) => (p > 4 * P_AMB ? Math.max(0, thrustCoefficient(pr.gamma, (d.exitD / D) ** 2, p, P_AMB, divergence(d.coneDeg)).cf * p * ((Math.PI * D * D) / 4)) : 0);
   const at_ = (t: number, y: number, p: number, D: number): Frame => ({ t, y, p, F: thrust(p, D), hoop: hoopLame(p, ri, ro), throat: D });
   // The throat wears: p falls as (D0/D)^(2/(1−n)), and each step of web then takes (p0/p)^n times as long
-  let D = throatD, clock = 0;
+  let D = throatD, clock = 0; const slowest = prop.a * P_AMB ** prop.n; // the chamber never falls below the outside pressure, so the charge never burns slower than this
   const worn = trace.map((q, i) => {
-    const drop = (throatD / D) ** (2 / (1 - pr.n)), dt = i ? (q.t - trace[i - 1].t) * drop ** -pr.n : 0, p = q.p * drop;
+    const drop = (throatD / D) ** (2 / (1 - pr.n)), dt = i ? Math.min((q.t - trace[i - 1].t) * drop ** -pr.n, (q.y - trace[i - 1].y) / slowest) : 0, p = q.p * drop;
     clock += dt; D += 2 * wear * (p / THROAT_WEAR.pRef) ** THROAT_WEAR.m * dt;
     return { t: clock, y: q.y, p, D };
   });

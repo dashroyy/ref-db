@@ -1,6 +1,7 @@
 // Materials of the motor and the range. Every texture is made in code, so nothing has to be downloaded.
 import * as THREE from 'three';
 import { closureOf, coneOf, insertOf, metalOf, sealOf, type MotorDesign } from '../lib/game/motor.ts';
+import { PAINTS } from '../lib/game/stock.ts';
 
 /** A repeatable random number generator, so that a texture is the same on every visit. */
 export const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -83,10 +84,21 @@ const CHARGE: Record<string, number> = { a: 0xa8704a, b: 0x93897f, c: 0xcbb083, 
 export function ownMaterials(M: Materials): Materials {
   return { ...M, case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone() };
 }
+const LIGHT = ['bare', 'white', 'grey', 'sand', 'orange', 'yellow'], words = new Map<string, { material: THREE.MeshStandardMaterial; ratio: number }>();
+/** The name of the motor as a stencil on the case: dark on light paint, and light on dark. */
+export function lettering(text: string, on: string) {
+  const key = `${LIGHT.includes(on)}${text}`, known = words.get(key); if (known) return known;
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '96px "Saira Stencil One", sans-serif'; g.font = font; const long = g.measureText(text).width; c.height = 128; c.width = Math.ceil(long) + 60; // a new size clears the font
+  const map = new THREE.CanvasTexture(c), draw = () => { g.clearRect(0, 0, c.width, 128); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = LIGHT.includes(on) ? '#15181b' : '#e9ebe8'; g.fillText(text, c.width / 2, 68, c.width - 16); map.needsUpdate = true; };
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; draw(); document.fonts?.load(font, text).then(draw, () => {});
+  const it = { material: new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ratio: c.width / 128 };
+  if (words.size > 40) { const [k, old] = words.entries().next().value!; old.material.map?.dispose(); old.material.dispose(); words.delete(k); } words.set(key, it); return it;
+}
 /** Give the materials the look of the chosen ones. */
 export function dress(M: Materials, d: MotorDesign) {
   const { weave, winding, windingN, turned, turnedN, gritN } = M.maps, set = (m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialParameters) => { m.setValues(o); m.needsUpdate = true; };
   const c = metalOf(d); set(M.case, c.look === 'wound' ? { color: c.color, metalness: 0, roughness: 0.42, map: winding, roughnessMap: null, normalMap: windingN, clearcoat: 0.5, clearcoatRoughness: 0.25, anisotropy: 0 } : { color: c.color, metalness: 1, roughness: 0.5, map: null, roughnessMap: turned, normalMap: turnedN, clearcoat: 0, anisotropy: 0.55 });
+  if (d.paint && PAINTS[d.paint]) set(M.case, { color: PAINTS[d.paint].color, metalness: 0, roughness: 0.48, map: null, roughnessMap: null, normalMap: c.look === 'wound' ? windingN : gritN, clearcoat: 0.35, clearcoatRoughness: 0.4, anisotropy: 0 });
   M.closure.color.set(closureOf(d).color); M.seal.color.set(sealOf(d).color);
   const i = insertOf(d), n = coneOf(d); set(M.graphite, { color: i.color, map: i.look === 'weave' ? weave : null, metalness: i.look === 'metal' ? 0.95 : i.look === 'weave' ? 0.1 : 0.55, roughness: i.look === 'metal' ? 0.38 : 0.5, normalMap: gritN });
   M.cone.color.set(n.color); M.wrap.color.set((d.coneMat ?? 'cphen') === 'cphen' ? 0x6b4327 : n.color);

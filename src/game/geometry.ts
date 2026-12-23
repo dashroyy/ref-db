@@ -2,11 +2,11 @@
 // the design is in mm. The axis is x, with the head end at −x. The angle θ is measured from +y (up) toward +z.
 import * as THREE from 'three';
 import type { Space } from '../lib/game/chamber.ts';
-import { caseRi, grainOd, portRadii, type MotorDesign } from '../lib/game/motor.ts';
+import { caseRi, grainOd, portRadii, segmentsOf, type MotorDesign } from '../lib/game/motor.ts';
 import { heatRatio } from '../lib/nozzle.ts';
 import { STATIONS, type Station } from '../lib/game/heat.ts';
 import { closureOf, coneOf, insertOf, insulOf, metalOf } from '../lib/game/motor.ts';
-import type { Materials } from './materials.ts';
+import { lettering, type Materials } from './materials.ts';
 
 const MM = 0.001, TAU = 2 * Math.PI;
 export type Pt = [x: number, r: number]; // mm
@@ -103,10 +103,14 @@ export function nozzlePath(d: MotorDesign): { path: Pt[]; throatX: number; exitX
 
 /** The free space inside the motor, for the model of the chamber (mm). */
 export const spaceOf = (d: MotorDesign): Space => ({ dome: (1 + domeDepth(d)) * sizeOf(d), length: d.grainLength, bore: grainOd(d) / 2, path: nozzlePath(d).path });
+/** Where each segment lies after a web y has burned (mm), head end first. A burning end moves inwards. */
+export function piecesOf(d: MotorDesign, y = 0): [from: number, to: number][] {
+  const s = segmentsOf(d); return Array.from({ length: s.n }, (_, i): [number, number] => { const x = -d.grainLength / 2 + i * (s.each + s.gap); return [x + (s.ends === 2 ? y : 0), x + s.each - (s.ends ? y : 0)]; }).filter(([a, b]) => b > a);
+}
 /** The outline of that space from the dome to the exit plane, on one side of the axis. A radius below 0 stands for the bore of the charge. */
-export function outlineOf(d: MotorDesign): Pt[] {
+export function outlineOf(d: MotorDesign, y = 0): Pt[] {
   const s = spaceOf(d), L = s.length / 2, x0 = -L - 10 * sizeOf(d), a = s.dome - 10 * sizeOf(d);
-  return [...Array.from({ length: 15 }, (_, i): Pt => { const q = ((14 - i) * Math.PI) / 28; return [x0 - a * Math.sin(q), s.bore * Math.cos(q)]; }), [-L, s.bore], [-L, -1], [L, -1], [L, s.bore], ...s.path];
+  return [...Array.from({ length: 15 }, (_, i): Pt => { const q = ((14 - i) * Math.PI) / 28; return [x0 - a * Math.sin(q), s.bore * Math.cos(q)]; }), [-L, s.bore], ...piecesOf(d, y).flatMap(([a, b]): Pt[] => [[a, s.bore], [a, -1], [b, -1], [b, s.bore]]), [L, s.bore], ...s.path];
 }
 
 /** The radius of the gas wall at an axial position (mm). */
@@ -172,6 +176,14 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   const bx = bossX(d);
   solid('case', [[bx - 1, rBoss - 6], [bx + 6, rBoss - 6], [bx + 6, 46], [bx + 3, 50], [bx - 3, 52], [bx - 16, 50], [bx - 20, 47], [bx - 20, rBoss - 6]], isWound ? M.closure : M.case, isWound ? RHO.shell : real.caseRho);
 
+  // the name, on the side that faces the camera
+  const at_ = arc === FULL ? 1.3 : 2.24, words = real.name && arc.from < at_ - 0.4 && arc.to > at_ + 0.4 ? lettering(real.name, real.paint ? real.paint : isWound ? 'black' : 'bare') : null;
+  if (words) {
+    const tall = 50, wide = Math.min(1.7 * L, tall * words.ratio), r = Ro + 0.3, g = new THREE.PlaneGeometry(wide, wide / words.ratio, 1, 16), p = g.attributes.position as THREE.BufferAttribute, q = g.attributes.normal as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const th = at_ - p.getY(i) / r, c = Math.cos(th), z = Math.sin(th); p.setXYZ(i, p.getX(i) * U, r * c * U, r * z * U); q.setXYZ(i, 0, c, z); }
+    const m = new THREE.Mesh(g, words.material); put('case', m); m.castShadow = false;
+  }
+
   // Insulation: thicker in the dome, where it is exposed for longer
   const dIn = ellipse(x0, aDome - 9, Rg, rBoss + 1), dOut = ellipse(x0, aDome - 0.4, Ri - 0.15, rBoss + 1);
   solid('insulation', [...dIn.slice().reverse(), [L + 24, Rg], [L + 24, Ri - 0.15], ...dOut], M.rubber, insulOf(d).heat.rho);
@@ -224,30 +236,31 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
 
   // Charge: fixed topology, and the radii move as it burns
   const N = Math.max(48, Math.round((288 * (arc.to - arc.from)) / TAU)), ang = Array.from({ length: N + 1 }, (_, i) => arc.from + ((arc.to - arc.from) * i) / N);
-  const open = arc.to - arc.from < TAU - 1e-6, X = L * U, R = (Rg - 0.15) * U;
+  const pieces = segmentsOf(d), mids = Array.from({ length: pieces.n }, (_, i) => (-L + pieces.each / 2 + i * (pieces.each + pieces.gap)) * U), burnsAft = pieces.ends > 0, burnsFore = pieces.ends === 2;
+  const open = arc.to - arc.from < TAU - 1e-6, X = (pieces.each / 2) * U, R = (Rg - 0.15) * U;
   const YS = 60, web = Rg * 1.02 - Math.min(...portRadii(d.port, 0, ang, Rg));
   const table = Array.from({ length: YS + 1 }, (_, k) => portRadii(d.port, (web * k) / YS, ang, Rg - 0.15, 1));
+  // one segment, and every segment is a copy of it. An end that burns belongs to the glowing surface, and the others to the body
   const body = new THREE.BufferGeometry(), bore = new THREE.BufferGeometry();
-  const bp = new Float32Array(((N + 1) * 4 + (N + 1) * 2 + 8) * 3), op = new Float32Array((N + 1) * 2 * 3);
+  const bp = new Float32Array(((N + 1) * 4 + (N + 1) * 2 + 8) * 3), op = new Float32Array((N + 1) * 6 * 3);
   const bi: number[] = [], oi: number[] = [], E0 = (N + 1) * 4, C0 = E0 + (N + 1) * 2;
   for (let i = 0; i < N; i++) {
-    bi.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3); // head face
-    const a = (N + 1) * 2 + 2 * i;
-    bi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); // aft face
+    const a = (N + 1) * 2 + 2 * i, q = (N + 1) * 4 + 2 * i;
+    if (burnsFore) oi.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else bi.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3); // head face
+    if (burnsAft) oi.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); else bi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); // aft face
     bi.push(E0 + 2 * i, E0 + 2 * i + 1, E0 + 2 * i + 2, E0 + 2 * i + 1, E0 + 2 * i + 3, E0 + 2 * i + 2); // outside
-    oi.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3); // burning surface
+    oi.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3); // bore
   }
   if (open) bi.push(C0, C0 + 1, C0 + 2, C0 + 1, C0 + 3, C0 + 2, C0 + 4, C0 + 6, C0 + 5, C0 + 5, C0 + 6, C0 + 7);
   body.setAttribute('position', new THREE.BufferAttribute(bp, 3)); body.setIndex(bi);
   bore.setAttribute('position', new THREE.BufferAttribute(op, 3)); bore.setIndex(oi);
   const buv = new Float32Array((bp.length / 3) * 2), burnMat = M.burning.clone(), edgeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 2.6, 0.5), toneMapped: true });
-  const bodyMesh = new THREE.Mesh(body, M.charge), boreMesh = new THREE.Mesh(bore, burnMat);
-  put('charge', bodyMesh); put('charge', boreMesh);
+  const cast = mids.flatMap((x) => [new THREE.Mesh(body, M.charge), new THREE.Mesh(bore, burnMat)].map((m) => { m.position.x = x; put('charge', m); return m; }));
   // the burning front drawn on the two cut faces: thin bright strips
-  const edges = open ? [arc.from, arc.to].map((th, i) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(2 * X, 2.2 * U, 0.6 * U), edgeMat);
-    m.rotation.x = th; m.userData.end = i ? N : 0; m.userData.hot = 620; m.visible = false; group.add(m); return m;
-  }) : [];
+  const edges = open ? mids.flatMap((x) => [arc.from, arc.to].map((th, i) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 2.2 * U, 0.6 * U), edgeMat);
+    m.rotation.x = th; m.userData.end = i ? N : 0; m.userData.mid = x; m.userData.hot = 620; m.visible = false; group.add(m); return m;
+  })) : [];
   let last = -1, radii: number[] = [];
   const setWeb = (mm: number, burning: number) => {
     const y = mm / size;
@@ -256,25 +269,27 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
     edgeMat.color.setRGB(5 * burning, 1.7 * burning, 0.35 * burning);
     if (Math.abs(y - last) < 1e-4) return;
     last = y;
-    const k = Math.min(YS - 1e-6, Math.max(0, (y / web) * YS)), k0 = Math.floor(k), f = k - k0;
+    const k = Math.min(YS - 1e-6, Math.max(0, (y / web) * YS)), k0 = Math.floor(k), f = k - k0, x0 = Math.min(0, -X + (burnsFore ? y * U : 0)), x1 = Math.max(x0, X - (burnsAft ? y * U : 0));
     const rad = ang.map((_, i) => (table[k0][i] + f * (table[k0 + 1][i] - table[k0][i])) * U);
     radii = rad; const w = (a: Float32Array, i: number, x: number, r: number, th: number) => { a[3 * i] = x; a[3 * i + 1] = r * Math.cos(th); a[3 * i + 2] = r * Math.sin(th); };
     for (let i = 0; i <= N; i++) {
-      const th = ang[i], r = Math.min(rad[i], R);
-      w(bp, 2 * i, -X, r, th); w(bp, 2 * i + 1, -X, R, th);
-      w(bp, (N + 1) * 2 + 2 * i, X, r, th); w(bp, (N + 1) * 2 + 2 * i + 1, X, R, th);
-      w(bp, E0 + 2 * i, -X, R, th); w(bp, E0 + 2 * i + 1, X, R, th);
-      w(op, 2 * i, -X, r, th); w(op, 2 * i + 1, X, r, th);
+      const th = ang[i], r = Math.min(rad[i], R), a = (N + 1) * 2 + 2 * i, q = (N + 1) * 4 + 2 * i;
+      w(bp, 2 * i, x0, r, th); w(bp, 2 * i + 1, x0, R, th);
+      w(bp, a, x1, r, th); w(bp, a + 1, x1, R, th);
+      w(bp, E0 + 2 * i, x0, R, th); w(bp, E0 + 2 * i + 1, x1, R, th);
+      w(op, 2 * i, x0, r, th); w(op, 2 * i + 1, x1, r, th);
+      w(op, a, x0, r, th); w(op, a + 1, x0, R, th); w(op, q, x1, r, th); w(op, q + 1, x1, R, th);
     }
     [0, N].forEach((i, e) => {
       const r = Math.min(rad[i], R), c = C0 + 4 * e;
-      w(bp, c, -X, r, ang[i]); w(bp, c + 1, X, r, ang[i]); w(bp, c + 2, -X, R, ang[i]); w(bp, c + 3, X, R, ang[i]);
+      w(bp, c, x0, r, ang[i]); w(bp, c + 1, x1, r, ang[i]); w(bp, c + 2, x0, R, ang[i]); w(bp, c + 3, x1, R, ang[i]);
     });
     for (let i = 0; i < bp.length / 3; i++) { buv[2 * i] = (bp[3 * i] + bp[3 * i + 1]) * 7; buv[2 * i + 1] = (bp[3 * i + 2] + bp[3 * i + 1] * 0.3) * 7; }
-    edges.forEach((m) => { const r = rad[m.userData.end], th = m.rotation.x; m.position.set(0, (r + 1.1 * U) * Math.cos(th), (r + 1.1 * U) * Math.sin(th)); if (r >= R * 0.999) m.visible = false; });
+    const left = x1 - x0 > 1e-5 && rad.some((r) => r < R * 0.999);
+    edges.forEach((m) => { const r = rad[m.userData.end], th = m.rotation.x; m.scale.x = Math.max(1e-5, x1 - x0); m.position.set(m.userData.mid + (x0 + x1) / 2, (r + 1.1 * U) * Math.cos(th), (r + 1.1 * U) * Math.sin(th)); if (r >= R * 0.999 || !left) m.visible = false; });
     for (const g of [body, bore]) { g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); }
     body.setAttribute('uv', new THREE.BufferAttribute(buv, 2)); body.attributes.uv.needsUpdate = true;
-    bodyMesh.visible = boreMesh.visible = rad.some((r) => r < R * 0.999);
+    for (const m of cast) m.visible = left;
   };
   setWeb(0, 0);
 

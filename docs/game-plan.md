@@ -1,7 +1,7 @@
-# Motor design game: plan
+# Rocket Design Simulator: plan
 
 Status: December 2026. A first version of step 0, the look test, is built and waits for a check on a real graphics card.
-Nothing else is built. Working title to be chosen.
+Nothing else is built. The name is **Rocket Design Simulator**.
 
 ## The idea
 
@@ -226,6 +226,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `src/lib/game/cfd.ts` | The flow solver: nozzle and jet, axisymmetric Euler equations with an eddy viscosity |
 | `src/lib/game/exhaust.ts` | Smoke and noise from the motor, the cases for the solver, its results packed for the graphics card |
 | `src/lib/game/contract.ts` | The sample contract, its checks with their working, the batch, the score, the sandbox ranges |
+| `src/lib/game/results.ts` | Every result with its meaning and working, where the specific impulse goes, and what a change of 5% does |
+| `src/lib/game/lessons.ts` | The ten lessons: a motor with a fault, goals that are measured, a hint, an answer. A test checks both ends |
+| `src/game/report.ts`, `learn.ts` | The window with the results, losses, what if and saved designs, and the list of lessons |
 | `src/game/panel.ts` | Contract or sandbox, dimensions and materials, undo, the cross-section with handles |
 | `src/game/guide.ts` | The pop-up guide for a first visit. The Guide button opens it again |
 | `src/game/geometry.ts`, `materials.ts` | The 3D motor, built from the design, and every texture, made in code |
@@ -235,6 +238,14 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `src/game/smoke.ts`, `plume.ts`, `particles.ts`, `sound.ts` | Smoke, exhaust, sparks and debris, sound |
 | `src/game/looktest.ts` | Camera, controls, chart, sensors, quality levels |
 
+- **Learn:** ten lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
+  works. The player's own design is kept and comes back.
+- **Full results:** each number opens to its meaning, its working and the page of the site. Then the losses, from a perfect
+  nozzle at the peak pressure down to this motor; what 5% more on each size does; and up to eight saved designs side by
+  side, one of them on the chart. In a contract the margins stay hidden until the design is checked.
+- **Charge:** one to eight segments, with no, one or two burning ends on each. The gaps leave the insulation bare from the
+  start, and the heat model takes that into account. The resonance and the gas speed still use one port.
+- **Look:** a name on the case and nine paints.
 - **Contract:** six lines to meet at the lowest mass, a prediction before the firing, a batch of 12, a score. The customer
   sets the diameter; the shape, the materials, the closure and the propellant type are the player's. The case may get to
   180 °C, or to the limit of its own material if that is lower. The best design found by a search weighs 29.1 kg (tube,

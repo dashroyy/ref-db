@@ -1,5 +1,5 @@
 ---
-// The look test of the motor design game (docs/game-plan.md, step 0). Reached from the flame icon beside the star map;
+// Rocket Design Simulator: the first version of the motor design game (docs/game-plan.md, step 0). Reached from the flame icon beside the star map;
 // not indexed and not in the sitemap.
 import '@fontsource/saira-semi-condensed/400.css';
 import '@fontsource/saira-semi-condensed/500.css';
@@ -12,17 +12,18 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Motor look test</title>
-    <meta name="claude:search" content="A 3D graphics test for a solid rocket motor design game. A person designs a motor against a contract or in a sandbox, with its size, case, materials and propellant, studies its burn map, flow, throat wear and heat in a dark studio, then fires it on a test range by night, dusk or day, with infrared and ultraviolet cameras. Dark, CAD-style panels." />
+    <title>Rocket Design Simulator</title>
+    <meta name="claude:search" content="Rocket Design Simulator, a 3D solid rocket motor design game. A person takes short lessons, designs a motor against a contract or in a sandbox, with its size, case, materials and propellant, studies its burn map, flow, throat wear and heat in a dark studio, then fires it on a test range by night, dusk or day, with infrared and ultraviolet cameras. Dark, CAD-style panels." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
   </head>
   <body data-site={site} data-mode="studio">
     <header>
       <a class="back" href={site}>REF·DB</a>
-      <h1>Motor look test</h1>
+      <h1>Rocket Design Simulator</h1>
       <nav aria-label="Steps"><button type="button" data-go="studio" data-icon="design">Design</button><button type="button" data-go="range" data-icon="fire">Fire</button></nav>
       <div class="right">
+        <button type="button" id="b-learn" title="Learn: short lessons" data-icon="learn">Learn</button>
         <button type="button" id="b-guide" title="Guide" data-icon="help">Guide</button>
         <details id="settings"><summary data-icon="settings">Settings</summary><div>
           <div class="field pick"><label for="quality">Picture quality</label><select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></div>
@@ -92,7 +93,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
         <div id="dims" class="studio" hidden></div>
         <div id="tags" hidden></div>
         <div id="legend" hidden></div>
-        <details id="stats" open><summary>Motor summary <small>at 20 °C</small></summary><dl></dl></details>
+        <details id="stats" open><summary>Motor summary <small>at 20 °C</small></summary><dl></dl><div class="row"><button type="button" id="b-report" data-icon="report">Full results</button><button type="button" id="b-compare" data-icon="compare">Compare</button></div></details>
         <p id="count" class="n range"></p>
         <div id="lost" class="range" role="status" hidden></div>
         <div id="verdict" class="range" role="status" hidden></div>
@@ -109,6 +110,8 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
         </div>
       </footer>
     </main>
+    <dialog id="report" class="win"></dialog>
+    <dialog id="learn" class="win"></dialog>
     <div id="guide" hidden></div>
     <script>import '../../game/looktest.ts';</script>
   </body>
@@ -191,6 +194,18 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   #inside { border-bottom: 1px solid var(--line); margin-bottom: 14px; padding-bottom: 8px; } #inside .hint { margin: 0 0 8px; } #notes { display: block; width: 100%; } .keys { margin: 2px 0 8px; } .keys span::before { content: ''; display: inline-block; width: 16px; height: 4px; margin-right: 7px; vertical-align: 3px; background: #5cc0d3; } .keys .grows::before { background: #ff6a4d; } .notes { display: grid; gap: 1px; margin: 0 -8px 10px; } .notes button { display: grid; grid-template-columns: 30px 74px 1fr; gap: 8px; min-height: 32px; padding: 4px 8px; text-align: left; background: none; border-radius: 5px; } .notes button:hover { background: var(--fill); } .notes button[aria-pressed='true'] { background: var(--on); border-color: transparent; box-shadow: inset 3px 0 var(--blue); } .notes .n { font-size: 14px; font-weight: 400; } .notes small { text-align: right; font-weight: 400; } .notes .bad small { color: #ff8a70; }
   #exhaust select { width: 100%; margin-bottom: 9px; } #exhaust dl { gap: 4px 10px; margin-bottom: 8px; font-size: 14px; } #exhaust dd { max-width: none; } #cfd { display: block; width: 100%; border-radius: 4px; cursor: crosshair; touch-action: pan-y; } #cfd-axis { display: block; width: 100%; margin: 2px 0 12px; } #exhaust .ends { font-size: 13px; color: var(--muted); } #exhaust .probe { font-size: 14px; min-height: 40px; margin: 6px 0; } .about { font-size: 14px; } .about summary { color: var(--blue); padding: 4px 0; } .about p { margin: 6px 0; color: var(--muted); }
 
+  .words { font-family: var(--ui) !important; font-size: 15px !important; text-align: left !important; }
+  #stats .row { margin: 0; padding: 8px; } #stats .row button { min-height: 34px; }
+  .win { width: min(1060px, calc(100vw - 24px)); max-width: none; height: min(820px, calc(100dvh - 24px)); max-height: none; padding: 0; margin: auto; color: var(--ink); background: #0f1720; border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 24px 80px #000; overflow: hidden; } .win[open] { display: flex; flex-direction: column; } .win::backdrop { background: rgba(3, 6, 10, 0.72); } #learn { width: min(640px, calc(100vw - 24px)); }
+  .win-t { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 20px 10px; } .win-t h2 { margin: 0; font-size: 20px; } .win-x { flex: none; padding: 0 20px; } .win-x .seg { margin: 0 0 4px; max-width: 520px; } .win-b { flex: 1; min-height: 0; overflow: auto; padding: 12px 20px 20px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; } .win-b > p { max-width: 78ch; }
+  .groups { columns: 2; column-gap: 40px; } .groups section { break-inside: avoid; } .groups h3 { margin: 0; padding: 10px 0 4px; } .win .checks summary { border-bottom: 1px solid var(--line); border-radius: 0; cursor: pointer; } .win .checks .say { color: var(--ink); } .win .checks details { padding-bottom: 2px; } .win .checks details[open] { padding-bottom: 10px; } .row.end { justify-content: flex-end; } .row.end button { flex: none; padding: 7px 14px; }
+  .bars { list-style: none; padding: 0; margin: 14px 0; max-width: 760px; } .bars li { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; margin-bottom: 14px; } .bars b { font-weight: 500; } .bars div, .bars p { grid-column: 1 / -1; } .bars div { height: 12px; border-left: 1px solid var(--line2); } .bars i { display: block; height: 100%; background: #2f9db3; border-radius: 0 4px 4px 0; } .bars p { margin: 0; font-size: 14px; color: var(--muted); }
+  .what th, .cmp th { font-weight: 500; color: var(--ink); padding: 6px 0 8px 12px; } .what th:first-child, .cmp th:first-child { text-align: left; padding-left: 0; } .what tr + tr td, .cmp tr + tr td { border-top: 1px solid var(--line); padding: 7px 0 7px 12px; vertical-align: top; } .what tr + tr td:first-child, .cmp tr + tr td:first-child { padding-left: 0; } .what td:not(:first-child) { width: 15%; } .what div { position: relative; height: 8px; margin-top: 5px; background: linear-gradient(var(--line2), var(--line2)) 50% 0 / 1px 100% no-repeat; } .what i { position: absolute; top: 0; bottom: 0; } .what i.up { background: #2f9db3; border-radius: 0 4px 4px 0; } .what i.dn { background: #d9743a; border-radius: 4px 0 0 4px; }
+  .hint .up, .hint .dn { margin-right: 14px; } .hint .up::before, .hint .dn::before { content: ''; display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 6px; background: #2f9db3; } .hint .dn::before { background: #d9743a; }
+  .save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 16px; } .save input { width: 210px; min-height: 38px; } .wide-t { overflow-x: auto; } .cmp { width: auto; min-width: 420px; } .cmp th { text-align: right; } .cmp td:first-child { white-space: nowrap; color: var(--muted); } .cmp small { min-height: 18px; font-family: var(--mono); font-size: 13px; color: var(--blue); } .cmp .n { min-width: 124px; } .acts { display: grid; gap: 5px; } .acts button { min-height: 32px; padding: 4px 10px; font-size: 14px; }
+  .lessons { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 6px; } .lessons button { width: 100%; justify-content: flex-start; align-items: flex-start; text-align: left; gap: 14px; padding: 11px 14px; } .lessons .ck { flex: none; width: 22px; font-family: var(--mono); color: var(--muted); } .lessons .next { border-color: var(--blue); } .lessons small { font-weight: 400; margin-top: 2px; }
+  #card .head { margin: 0 0 4px; } #card .head small { margin-right: auto; } .goals .ok { color: var(--ink); } .note.done { border-color: var(--good); }
+
   @media (max-width: 1260px) { body[data-mode='range'] #legend:not([hidden]) ~ #stats { display: none; } }
 
   footer { grid-column: 1 / -1; display: flex; gap: 22px; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 16px; }
@@ -202,7 +217,8 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   @media (max-width: 860px) {
     body { overflow: auto; } main, body[data-mode='range'] main { display: flex; flex-direction: column; min-height: auto; flex: none; } #stage { height: 58vh; order: -1; flex: none; } .left, .right-pane { border: 0; border-top: 1px solid var(--line); overflow: visible; } .roll { overflow: visible; } .act { position: sticky; bottom: 0; z-index: 3; grid-template-columns: 1fr 1fr; } #state { grid-column: 1 / -1; } .act .main { font-size: 15px; } #b-skip:not([hidden]) { grid-column: 1 / -1; }
     footer { flex-direction: column; } .read { flex-direction: row; width: 100%; } .read div { display: block; } .read .n { display: block; text-align: left; } #r-when { display: none; }
-    #b-guide { font-size: 0; gap: 0; padding: 7px 11px !important; } header { gap: 4px 14px; }
+    .groups { columns: 1; } .cmp { min-width: 0; } .cmp td, .cmp .n { font-size: 13px; min-width: 88px; } .cmp td:first-child { white-space: normal; } .what div { display: none; } .what th, .what tr + tr td { font-size: 13px; padding-left: 6px; } .what td.n { white-space: nowrap; } .win-b, .win-t, .win-x { padding-left: 14px; padding-right: 14px; } .win-x .seg button { padding: 6px 4px; }
+    #b-guide, #b-learn { font-size: 0; gap: 0; padding: 7px 11px !important; } header { gap: 4px 14px; }
     #tree { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; } #tree button { background: var(--fill); padding: 4px 13px; } #tree small { display: none; }
     button, select, .quiet, .tools button, .show select { min-height: 44px; } header { padding: 4px 12px; } header nav { order: 3; width: 100%; } header nav button { flex: 1; min-height: 46px; } .right > button, #settings summary { padding: 7px 8px; } .tools .set:not(.cams) button { font-size: 0; gap: 0; padding: 5px 12px; } .tools .set:not(.cams) { order: 1; } .cams { margin-left: 0; } .cams button { padding: 5px 9px; } #count { top: 122px; } #stats dl { grid-template-columns: repeat(3, auto); } #stats dl div { padding: 6px 9px; } #stats dd { font-size: 14px; }
   }

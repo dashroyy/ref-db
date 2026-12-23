@@ -7,7 +7,7 @@
 import { portOutline, type Port } from '../grain.ts';
 import { heatRatio } from '../nozzle.ts';
 import { CLOSURES, CASE_METALS, INSERTS, INSULATION, CONES, type Propellant, type Solid } from './stock.ts';
-import { frameAt, grainOd, insulOf, propOf, GAME_PROPELLANT, type Firing, type MotorDesign } from './motor.ts';
+import { frameAt, grainOd, insulOf, propOf, segmentsOf, GAME_PROPELLANT, type Firing, type MotorDesign } from './motor.ts';
 
 // The materials of the sample motor
 export type { Solid };
@@ -54,9 +54,12 @@ export function webToCase(port: Port, R: number, angles: number[]) {
   return angles.map((a) => { const x = R * Math.cos(a), y = R * Math.sin(a); let m = Infinity; for (const [px, py] of pts) m = Math.min(m, (px - x) ** 2 + (py - y) ** 2); return Math.sqrt(m); });
 }
 
+/** With a gap between segments, or with a burning end, some of the insulation meets the flame from the start. */
+export const bareCase = (d: MotorDesign) => { const s = segmentsOf(d); return s.n > 1 || s.ends > 0; };
+
 /** The hottest the steel gets behind the insulation, °C, where the flame arrives first. */
 export function bondPeakOf(d: MotorDesign, f: Firing, metal: Solid = STEEL) {
-  const P = propOf(d), end = f.burnTime, Rg = grainOd(d) / 2, y = Math.min(...webToCase(d.port, Rg, Array.from({ length: 180 }, (_, i) => (Math.PI * i) / 90))), from = f.frames.find((q) => q.y >= y)?.t ?? end, hc = heatRatio(Rg ** 2 / (d.throatD ** 2 / 4));
+  const P = propOf(d), end = f.burnTime, Rg = grainOd(d) / 2, y = bareCase(d) ? 0 : Math.min(...webToCase(d.port, Rg, Array.from({ length: 180 }, (_, i) => (Math.PI * i) / 90))), from = f.frames.find((q) => q.y >= y)?.t ?? end, hc = heatRatio(Rg ** 2 / (d.throatD ** 2 / 4));
   const times = [0, ...Array.from({ length: 60 }, (_, i) => (end * (i + 1)) / 60), ...Array.from({ length: 60 }, (_, i) => end + COOL * ((i + 1) / 60) ** 2.2)], cells = 32, bond = Math.ceil((d.insulation / (d.insulation + d.wall)) * cells);
   return Math.max(...wall([{ m: insulOf(d).heat, t: d.insulation }, { m: metal, t: d.wall }], times, (t) => (t >= from && t < end ? bartz(frameAt(f, t).p, d.throatD, P) * hc : 0), T_AIR, cells, 0.85, P.tFlame - 273).map((r) => r[bond]));
 }
@@ -82,7 +85,7 @@ export function heatOf(d: MotorDesign, f: Firing, stations: Station[], metal: So
   // the case: a few contact times are solved, and every angle takes its value between two of them
   const webs = webToCase(d.port, Rg, Array.from({ length: ANGLES }, (_, i) => (2 * Math.PI * i) / ANGLES));
   const timeOf = (y: number) => { const q = f.frames.find((g) => g.y >= y); return q ? q.t : end; };
-  const lo = timeOf(Math.min(...webs)), hi = Math.max(lo + 1e-3, timeOf(Math.max(...webs))), K = 9, hc = heatRatio(Rg ** 2 / At);
+  const lo = bareCase(d) ? 0 : timeOf(Math.min(...webs)), hi = Math.max(lo + 1e-3, timeOf(Math.max(...webs))), K = 9, hc = heatRatio(Rg ** 2 / At);
   const layers = [{ m: rubber.heat, t: d.insulation }, { m: metal, t: d.wall }];
   const runs = Array.from({ length: K }, (_, i) => { const from = lo + ((hi - lo) * i) / (K - 1); return wall(layers, times, (t) => (t >= from ? hot(t) * hc : 0), T_AIR, DEPTHS - 1, 0.85, P.tFlame - 273); });
   const at = webs.map((y) => ((timeOf(y) - lo) / (hi - lo)) * (K - 1));

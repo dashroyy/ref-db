@@ -1,4 +1,4 @@
-// The look test: a motor to design in the studio and to fire on the range, to judge the graphics and the ideas before the
+// Rocket Design Simulator: a motor to design in the studio and to fire on the range, to judge the graphics and the ideas before the
 // game is built. Step 0 of docs/game-plan.md. The page is src/pages/game/index.astro.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -16,6 +16,9 @@ import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, label } from './icons.ts';
 import { costOf, roughly } from '../lib/game/cost.ts';
 import { makeGuide } from './guide.ts';
+import { makeReport } from './report.ts';
+import { makeLearn } from './learn.ts';
+import { seen, type Seen } from '../lib/game/lessons.ts';
 import { makeRange } from './range.ts';
 import { makeSound } from './sound.ts';
 import { makeFlow } from './flow.ts';
@@ -25,7 +28,7 @@ import { nozzlePath, nozzleStations, overall, wallAt, type PartKey } from './geo
 import { makeShape } from './shape.ts';
 import { makeInsidePanel, swing, PROFILE, type See } from './insidepanel.ts';
 import type { BurnBack } from '../lib/grain.ts';
-import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
+import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
 import { CONTRACT, REFERENCE_MASS, WEIGHTS, batch, builtFor, burnBackOf, callScore, score, tubeMass, type Call } from '../lib/game/contract.ts';
 import { ANGLES, COOL, DEPTHS, STATIONS, gasTemp, heatOf, webToCase, type Heat } from '../lib/game/heat.ts';
 
@@ -67,6 +70,7 @@ function start() {
   const heatFor = (d: MotorDesign, f: Firing) => heatOf(d, f, nozzleStations(d), metalOf(d).heat);
   const solve = () => { bb = burnBackOf(D); ref = fire(D, { tempC: 20, holds: true }, bb); const real = fire(D, { tempC: 20 }, bb); burstAt = real.burst ? real.burst.t : null; ref.burstPressure = real.burstPressure; ref.weakest = real.weakest; };
   const WEAK: Record<Weak, string> = { case: 'case', dome: 'front dome', closure: 'aft closure' }, went = (f: Firing) => ({ case: 'The case burst', dome: 'The front dome burst', closure: 'The aft closure blew off' })[f.weakest], when = (f: Firing) => (f.burst!.t < 0.01 ? 'ignition' : `${f.burst!.t.toFixed(2)} s`);
+  let known: Seen | null = null; const seenNow = () => (known?.d === D ? known : (known = seen(D, ref, bb)));
   solve();
 
   // ---- the firings ----
@@ -128,13 +132,13 @@ function start() {
   const mm = (v: number, d = 1) => `${v.toFixed(d)} mm`, site = document.body.dataset.site ?? '/';
   /** For each part: name, topic page, results, and the few words beside its name in the list. */
   const parts = (): Record<Item, { name: string; page: string; short: string; rows: [string, string][] }> => {
-    const { exitX, throatX } = nozzlePath(D), o = overall(D), P = propOf(D), dry = Object.values(studio.mass).reduce((a, b) => a + b, 0), total = dry + ref.propMass, S = strengths(D), max = Math.max(...ref.frames.map((f) => f.hoop)), b = D.bolts ?? { n: 24, size: 8, cls: '10.9' }, thread = D.joint === 'thread', kg = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)} kg`, mpa = (v: number) => `${v.toFixed(1)} MPa`, metal = metalOf(D), seal = sealOf(D), size = 3.9 * (D.caseOd / 200), deg = (v: number) => `${v} °C`.replace('-', '−');
+    const { exitX, throatX } = nozzlePath(D), o = overall(D), P = propOf(D), dry = Object.values(studio.mass).reduce((a, b) => a + b, 0), total = dry + ref.propMass, S = strengths(D), max = Math.max(...ref.frames.map((f) => f.hoop)), b = D.bolts ?? { n: 24, size: 8, cls: '10.9' }, thread = D.joint === 'thread', kg = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)} kg`, mpa = (v: number) => `${v.toFixed(1)} MPa`, metal = metalOf(D), seal = sealOf(D), size = 3.9 * (D.caseOd / 200), segs = segmentsOf(D), deg = (v: number) => `${v} °C`.replace('-', '−');
     const held: [string, string][] = Number.isFinite(S.closure) ? [['Closure blows off at', mpa(S.closure)], ['Peak pressure', mpa(ref.peak)]] : [['Status', 'Drawn only, not checked']];
     return {
       motor: { name: 'Whole motor', page: 'motor/charge-design', short: `${o.dia.toFixed(0)} × ${o.length.toFixed(0)} mm`, rows: [['Largest diameter', mm(o.dia, 0)], ['Overall length', mm(o.length, 0)], ['Mass, as drawn', kg(total)], ['Propellant share', `${((100 * ref.propMass) / total).toFixed(0)}%`], ['Impulse', `${(ref.impulse / 1000).toFixed(1)} kN·s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Peak pressure', mpa(ref.peak)], ['Weakest part', `${WEAK[ref.weakest]}, ${mpa(ref.burstPressure)}`]] },
       case: { name: 'Case', page: metal.look === 'wound' ? 'motor/composite-cases' : 'motor/case-sizing', short: metal.name.split(',')[0], rows: [[metal.look === 'wound' ? 'Strength round the case' : 'Ultimate strength', `${D.uts} MPa`], ['Joint efficiency', String(D.jointEff)], ['Hoop stress at peak', `${max.toFixed(0)} MPa`], ['Tube bursts at', mpa(S.case)], ['Domes burst at', mpa(S.dome)], ['Mass', kg(studio.mass.case)]] },
       insulation: { name: 'Insulation', page: 'motor/insulation', short: insulOf(D).name.split(',')[0], rows: [['Bore', mm(grainOd(D))], ['Charred, 20 °C firing', mm(bench.char)], ['Peak behind it', `${bench.bondPeak.toFixed(0)} °C`], ['Case good to', `${metal.maxT} °C`], ['Mass', kg(studio.mass.insulation)]] },
-      charge: { name: 'Charge', page: 'motor/propellant-grain', short: { star: 'Star', circular: 'Round bore', slots: 'Slotted' }[D.port.kind as 'star'], rows: [['Web', mm(bb.web)], ['Mass', kg(ref.propMass)], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)], ['Burn time', `${ref.burnTime.toFixed(1)} s`]] },
+      charge: { name: 'Charge', page: 'motor/propellant-grain', short: { star: 'Star', circular: 'Round bore', slots: 'Slotted' }[D.port.kind as 'star'] + (segs.n > 1 ? `, ${segs.n} segments` : ''), rows: [...(segs.n > 1 ? [['Each segment', mm(segs.each, 0)]] as [string, string][] : []), ['Web', mm(bb.web)], ['Mass', kg(ref.propMass)], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)], ['Burn time', `${ref.burnTime.toFixed(1)} s`]] },
       propellant: { name: 'Propellant', page: 'motor/propellant', short: `${P.name.split(' ').pop()}${D.burn || D.mix ? ', changed' : ''}`, rows: [['Peak pressure', mpa(ref.peak)], ['Burn time', `${ref.burnTime.toFixed(1)} s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Note', 'Invented for this game']] },
       throat: { name: 'Nozzle throat', page: 'motor/nozzle', short: insertOf(D).name, rows: [['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Wears against graphite', `×${insertOf(D).wear}`], ['Position', mm(throatX, 0)], ['Mass', kg(studio.mass.throat)]] },
       cone: { name: 'Exit cone', page: 'motor/nozzle', short: coneOf(D).name, rows: [['Area ratio', ((D.exitD / D.throatD) ** 2).toFixed(1)], ['Exit Mach number', studio.machMax.toFixed(2)], ['Exit plane', mm(exitX, 0)], ['Mass', kg(studio.mass.cone)]] },
@@ -151,6 +155,7 @@ function start() {
     const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(sb ? [] : [['Mass scored', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]]), ['Cost, about', costOf(D, studio.mass, ref.propMass).total, money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ...(sb ? [['Burn time', ref.burnTime, (v: number) => `${v.toFixed(1)} s`] as [string, number, (v: number) => string]] : [])];
     const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; }
     if (last && now.some((v, i) => Math.abs(v - last![i]) > 1e-9 * Math.abs(v))) base ??= last; const from = base;
+    stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
     stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = from ? v - from[i] : 0; return [h('div', {}, h('dt', {}, a), h('dd', {}, text), h('dd', { className: 'ch' }, was === text || !/[1-9]/.test(f(Math.abs(up))) ? '' : `${up > 0 ? '+' : '−'}${f(Math.abs(up)).replace(/[^\d.,£]/g, '')}`))]; }));
     if (settled) { last = now; base = null; }
   };
@@ -175,6 +180,7 @@ function start() {
   /** The time axis when cooling is shown: the burn takes 60% of the width, and the cooling after it is squeezed. */
   const end = () => (mode === 'range' && firing ? firing.burnTime : ref.burnTime), uOf = (v: number, e = end()) => (v <= e ? (0.6 * v) / e : 0.6 + 0.4 * Math.sqrt(Math.min(1, (v - e) / COOL))), tOf = (u: number, e = end()) => (u <= 0.6 ? (u / 0.6) * e : e + COOL * ((u - 0.6) / 0.4) ** 2);
   const nice = (v: number) => { const p = 10 ** Math.floor(Math.log10(v)); return p * [1, 2, 3, 4, 5, 10].find((q) => q * p >= v * 0.999)!; };
+  let pin: { name: string; f: Firing } | null = null; // a saved design, drawn behind this one
   const chart = () => {
     svg.style.height = ''; const W = svg.clientWidth || 600, two = !sensors && W < 640, cur = mode === 'range' ? shotFiring() : ref, pre = mode === 'range' ? predicted() : ref, l = 38, r = 12, top = 16, b = 20; if (two) svg.style.height = '250px'; const H = svg.clientHeight || 120;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
@@ -191,16 +197,16 @@ function start() {
       chart.tick(mode === 'range' ? t : webT); return;
     }
     // two plots with the same time axis: beside each other, or on a narrow screen one above the other
-    const cond = expected(), all = [pre, cur, cond, ...fan], tMax = nice(Math.max(0.5, ...all.map((f) => f.burnTime)) / 5) * 5, gap = 52, w = two ? W - l - r : (W - l - r - gap) / 2, h2 = two ? H / 2 : H, ranged = mode === 'range', most = (of: (g: Frame) => number) => Math.max(...all.map((f) => f.frames.reduce((m, g) => Math.max(m, of(g)), 0)));
+    const cond = expected(), kept = mode === 'studio' ? pin : null, all = [pre, cur, cond, ...(kept ? [kept.f] : []), ...fan], tMax = nice(Math.max(0.5, ...all.map((f) => f.burnTime)) / 5) * 5, gap = 52, w = two ? W - l - r : (W - l - r - gap) / 2, h2 = two ? H / 2 : H, ranged = mode === 'range', most = (of: (g: Frame) => number) => Math.max(...all.map((f) => f.frames.reduce((m, g) => Math.max(m, of(g)), 0)));
     const peak = most((g) => g.p), pMax = Math.max(peak * 1.12, Math.min(cur.burstPressure * 1.12, peak * 2.4)), plots = [{ name: 'Chamber pressure, MPa', of: (g: Frame) => g.p, max: pMax, unit: 'MPa', c: 'pp' }, { name: 'Thrust, kN', of: (g: Frame) => g.F / 1000, max: Math.max(0.01, most((g) => g.F / 1000)) * 1.12, unit: 'kN', c: 'pf' }].map((q, i) => {
       const x0 = l + (two ? 0 : i * (w + gap)), y1 = (two ? (i + 1) * h2 : H) - b, y0 = y1 + b - h2 + top + 2, X = (v: number) => x0 + (w * v) / tMax, Y = (v: number) => y1 - ((y1 - y0) * v) / q.max, step = nice(q.max / 4), d = (f: Firing, upTo = Infinity) => f.frames.filter((g) => g.t <= upTo).map((g, j) => `${j ? 'L' : 'M'}${X(g.t).toFixed(1)} ${Y(q.of(g)).toFixed(1)}`).join('') || 'M0 0';
       for (let v = 0; v <= q.max; v += step) { el('line', { x1: x0, x2: x0 + w, y1: Y(v), y2: Y(v), class: 'grid' }); el('text', { x: x0 - 6, y: Y(v) + 4, 'text-anchor': 'end' }, String(+v.toFixed(3))); }
       for (let j = 0; j <= 5; j++) el('text', { x: X((tMax * j) / 5), y: y1 + 15, 'text-anchor': j === 5 ? 'end' : 'middle' }, `${+((tMax * j) / 5).toFixed(1)} s`); el('text', { x: x0, y: y0 - 7, class: 'name' }, q.name); const note = el('text', { x: x0 + w, y: y0 - 7, 'text-anchor': 'end', class: 'note' });
-      if (!i) { const over = cur.burstPressure > pMax, yb = over ? y0 : Y(cur.burstPressure); if (!over) el('line', { x1: x0, x2: x0 + w, y1: yb, y2: yb, class: 'limit' }); el('text', { x: x0 + w, y: over ? y0 + 9 : yb + 14, 'text-anchor': 'end', class: 'limit-t' }, `${ranged && shot === 'weld' ? 'Strength of the case as built' : `The ${WEAK[cur.weakest]} fails here`}${over ? ` ${cur.burstPressure.toFixed(0)} MPa, above this chart` : !ranged && burstAt !== null ? `, at ${burstAt.toFixed(1)} s` : ''}`); }
-      for (const f of fan) el('path', { d: d(f), class: f.burst ? 'fan bad' : 'fan' }); el('path', { d: d(pre), class: ranged ? 'ghost' : `live ${q.c}` }); if (ranged && cond !== pre) el('path', { d: d(cond), class: 'cond' });
+      if (!i) { const over = cur.burstPressure > pMax, yb = over ? y0 : Y(cur.burstPressure); if (!over) el('line', { x1: x0, x2: x0 + w, y1: yb, y2: yb, class: 'limit' }); el('text', { x: x0 + w, y: over ? y0 + 9 : yb + 14, 'text-anchor': 'end', class: 'limit-t' }, `${ranged && shot === 'weld' ? 'Strength of the case as built' : `The ${WEAK[cur.weakest]} fails ${over ? 'at' : 'here'}`}${over ? ` ${cur.burstPressure.toFixed(0)} MPa, above this chart` : !ranged && burstAt !== null ? `, at ${burstAt.toFixed(1)} s` : ''}`); }
+      if (kept) el('path', { d: d(kept.f), class: 'ghost' }); for (const f of fan) el('path', { d: d(f), class: f.burst ? 'fan bad' : 'fan' }); el('path', { d: d(pre), class: ranged ? 'ghost' : `live ${q.c}` }); if (ranged && cond !== pre) el('path', { d: d(cond), class: 'cond' });
       const live = el('path', { d: 'M0 0', class: `live ${q.c}` }), line = el('line', { y1: y0, y2: y1, class: 'cursor' }), spot = el('circle', { r: 4, class: 'dot' }); return { ...q, X, Y, x0, y0, y1, d, live, line, spot, note };
     });
-    $('chart-t').textContent = !ranged ? 'Predicted at 20 °C' : fan.length ? `The batch of ${fan.length}` : `Dashed: predicted at 20 °C${cond !== pre ? `. Dotted: at ${deg(temp())}` : ''}. Line: ${firing ? 'this firing' : 'the firing, when you start it'}.`;
+    $('chart-t').textContent = !ranged ? `Predicted at 20 °C${kept ? `. Dashed: ${kept.name}` : ''}` : fan.length ? `The batch of ${fan.length}` : `Dashed: predicted at 20 °C${cond !== pre ? `. Dotted: at ${deg(temp())}` : ''}. Line: ${firing ? 'this firing' : 'the firing, when you start it'}.`;
     chart.at = (x, y) => { const q = plots.find((v) => x >= v.x0 - 4 && x <= v.x0 + w + 4 && y > v.y0 - 20 && y < v.y1 + 20); return q ? Math.max(0, ((x - q.x0) / w) * tMax) : null; };
     chart.tick = (at) => {
       const f = ranged ? (firing ?? cond) : ref, end = Math.max(0, f.burnTime - 1e-6), seen = !ranged || !firing || t > f.burnTime ? f.burnTime : Math.max(0, t), v = over !== null && over <= seen ? over : at, on = v >= 0 && v <= f.burnTime && !fan.length, g = frameAt(f, Math.min(Math.max(v, 0), end));
@@ -215,7 +221,7 @@ function start() {
   chart.tick = (_: number): void => {}; chart.at = (_x: number, _y: number): number | null => null; let over: number | null = null;
   const point = (e: PointerEvent | null) => { const c = svg.getBoundingClientRect(); over = e ? chart.at(e.clientX - c.left, e.clientY - c.top) : null; chart.tick(mode === 'range' ? (firing ? Math.min(t, firing.burnTime) : -1) : webT); };
   svg.addEventListener('pointermove', point); svg.addEventListener('pointerdown', point); svg.addEventListener('pointerleave', () => point(null));
-  $('b-csv').onclick = () => { const f = firing; if (!f) return; const rows = ['time_s,pressure_MPa,thrust_kN,throat_mm', ...f.frames.map((g) => [g.t.toFixed(4), g.p.toFixed(4), (g.F / 1000).toFixed(4), g.throat.toFixed(3)].join(','))], a = h('a', { href: URL.createObjectURL(new Blob([rows.join('\n') + '\n'], { type: 'text/csv' })), download: `firing-${temp()}C.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  $('b-csv').onclick = () => { const f = firing; if (!f) return; const rows = ['time_s,pressure_MPa,thrust_kN,throat_mm', ...f.frames.map((g) => [g.t.toFixed(4), g.p.toFixed(4), (g.F / 1000).toFixed(4), g.throat.toFixed(3)].join(','))], a = h('a', { href: URL.createObjectURL(new Blob([rows.join('\n') + '\n'], { type: 'text/csv' })), download: `${(D.name && shot === 'own' ? D.name : 'firing').replace(/[^\w-]+/g, '-')}-${temp()}C.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   const num = (id: string, v: string) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
   const readout = (p: number, F: number, hoop: number) => { num('r-p', p.toFixed(1)); num('r-f', (F / 1000).toFixed(1)); num('r-h', hoop.toFixed(0)); }, resetReadout = () => { readout(0, 0, 0); num('count', ''); };
 
@@ -335,7 +341,7 @@ function start() {
   $<HTMLSelectElement>('quality').value = q; $<HTMLSelectElement>('quality').onchange = (e) => { q = (e.target as HTMLSelectElement).value as Q; build(); acc = n = 0; };
   setOpen(true);
   press('b-sound', (v) => { muted = !v; sound.mute(muted); }, true); press('b-calm', (v) => { calm = v; }, calm);
-  addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest('input,select,button,a,summary,#guide')) return; if (e.key === '1') go('studio'); if (e.key === '2') go('range'); if (e.key === ' ' && mode === 'range') { e.preventDefault(); launch(); } });
+  addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest('input,select,button,a,summary,dialog,#guide')) return; if (e.key === '1') go('studio'); if (e.key === '2') go('range'); if (e.key === ' ' && mode === 'range') { e.preventDefault(); launch(); } });
 
   const finishText = () => {
     const f = firing!; $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat;
@@ -351,7 +357,7 @@ function start() {
   const cold = () => { const s = sealOf(D), T = val('x-temp'); return T < s.min || T > s.max ? ` At ${T} °C the ${s.name.split(' ')[0]} O-ring was outside its usual range. That is not simulated, but a real one could have leaked.`.replace('-', '−') : ''; };
   const ownText = (f: Firing) => {
     const was = f.burst ? `${went(f)} at ${when(f)}, at ${f.burst.p.toFixed(1)} MPa.` : `Peak ${f.peak.toFixed(1)} MPa and ${(f.impulse / 1000).toFixed(1)} kN·s in ${f.burnTime.toFixed(1)} s.`;
-    if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : 'Firing complete', `${was}${heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)} mm, and ${heat.char.toFixed(1)} of ${D.insulation} mm of insulation charred.` : ''}${cold()}`, ...(f.burst ? [redesign('Change the design')] : []));
+    if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : 'Firing complete', `${was}${heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)} mm, and ${heat.char.toFixed(1)} of ${D.insulation} mm of insulation charred.` : ''}${cold()}`, h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Full results', onclick: () => report.open('results') }), h('button', { type: 'button', textContent: 'Losses', onclick: () => report.open('losses') })), ...(f.burst ? [redesign('Change the design')] : []));
     const c = call!, said = (v: number, k: number) => (v > 0 ? v.toFixed(k) : '–'), pts = Math.round(callScore(c, f));
     verdict(f.burst ? 'Case burst' : 'Firing complete', table(['', 'Your call', 'Measured'], [['Peak, MPa', said(c.peak, 1), f.peak.toFixed(1)], ['Time, s', said(c.time, 1), f.burnTime.toFixed(1)], ['Impulse, kN·s', said(c.impulse, 1), (f.impulse / 1000).toFixed(1)]]), h('p', {}, `${f.burst ? `${was} ` : ''}Your call scores ${pts} of 100.`),
       h('button', { type: 'button', className: 'wide', textContent: `Fire the batch of ${CONTRACT.qty}`, onclick: () => deliver(pts) }), ...(f.burst ? [redesign('Change the design')] : []));
@@ -430,7 +436,7 @@ function start() {
     frame(dt);
   };
   new ResizeObserver(() => { build(); chart(); }).observe(stage);
-  $('b-copy').onclick = async () => { const text = `Look test: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
+  $('b-copy').onclick = async () => { const text = `Rocket Design Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
   if (weak) { q = 'low'; $<HTMLSelectElement>('quality').value = q; }
   // ---- the design changes: redraw what depends on it. During a drag the 3D follows a moment later ----
   let later = 0; const timeOf = (y: number) => { const f = ref.frames; let a = 0, b = f.length - 1; if (y >= f[b].y) return f[b].t; while (b - a > 1) { const m = (a + b) >> 1; if (f[m].y <= y) a = m; else b = m; } return f[a].t + ((y - f[a].y) / (f[b].y - f[a].y || 1)) * (f[b].t - f[a].t); };
@@ -440,17 +446,23 @@ function start() {
     select(item); summary(settled); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; } if (settled) wantFlow(D, ref, true);
   };
   const panel = makePanel({
-    site, timeOf, end: () => ref.burnTime, select: (p) => { if (studio.selected !== p) select(p); },
+    site, timeOf, end: () => ref.burnTime, select: (p) => { if (studio.selected !== p) select(p); }, seen: seenNow, lessons: () => learn.open(),
     mode: (v) => { $('own-contract').hidden = v; $('own-sandbox').hidden = !v; num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); },
     change: (d, dragging) => { const fresh = d !== D; D = d; if (fresh) { solve(); panel.burned(bb); chart(); } if (dragging) { if (!later) later = window.setTimeout(() => redraw(false), 160); } else redraw(); },
   });
+  // the full results: of the firing that has just ended, or else of the prediction
+  const report = makeReport({
+    site, load: (d) => { panel.toSandbox(d); if (mode !== 'studio') go('studio'); }, pinned: (p) => { pin = p; chart(); },
+    now: () => { const own_ = mode === 'range' && shot === 'own' && firing && t >= firing.burnTime ? firing : null, mass = { ...studio.mass }; return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${deg(temp())}` : 'Predicted at 20 °C', sandbox: panel.sandbox, checked: panel.checked }; },
+  }), learn = makeLearn((key) => { if (mode !== 'studio') go('studio'); panel.learn(key); });
+  $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
   const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio') go('studio'); }); $('b-guide').onclick = () => guide.open();
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   newOrder(); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); document.body.dataset.ready = 'yes';
   const manual = location.hash === '#still'; if (!manual) { renderer.setAnimationLoop(tick); guide.first(); }
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, set quality(v: Q) { q = v; build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { report, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, set quality(v: Q) { q = v; build(); }, get t() { return t; }, cam } });
 }
 
 try { start(); } catch (e) { console.error(e); $('fail').hidden = false; document.body.dataset.ready = 'failed'; }

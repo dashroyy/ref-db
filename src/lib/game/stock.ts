@@ -61,6 +61,12 @@ export const SEALS: Record<string, Stock & { min: number; max: number; color: nu
 export const BOLT_AREA: Record<number, number> = { 5: 14.2, 6: 20.1, 8: 36.6, 10: 58, 12: 84.3, 16: 157, 20: 245, 24: 353 };
 export const BOLT_CLASS: Record<string, number> = { '8.8': 800, '10.9': 1040, '12.9': 1220 };
 
+/** Colours for the case. They change the look only. */
+export const PAINTS: Record<string, { name: string; color: number }> = {
+  bare: { name: 'Bare', color: 0 }, white: { name: 'White', color: 0xb9bdbc }, grey: { name: 'Light grey', color: 0x8d989f }, green: { name: 'Olive green', color: 0x4d5636 }, sand: { name: 'Sand', color: 0xb59b6c },
+  blue: { name: 'Blue', color: 0x1f4f86 }, red: { name: 'Red', color: 0xb3261b }, orange: { name: 'Orange', color: 0xe0701a }, yellow: { name: 'Yellow', color: 0xe3b51f }, black: { name: 'Black', color: 0x191b1d },
+};
+
 export interface Propellant { name: string; about: string; rhoP: number; a: number; n: number; cStar: number; gamma: number; sigmaP: number; tFlame: number; ash: number; vapour: number; glow: number }
 const mix = (name: string, about: string, rhoP: number, r7: number, n: number, cStar: number, gamma: number, sigmaP: number, tFlame: number, ash: number, vapour: number, glow: number): Propellant => ({ name, about, rhoP, a: r7 / 7 ** n, n, cStar, gamma, sigmaP, tFlame, ash, vapour, glow });
 /** Density kg/m³, rate mm/s, c* m/s, flame K. `ash` is the share of the exhaust that is solid particles,

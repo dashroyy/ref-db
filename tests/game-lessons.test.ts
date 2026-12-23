@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
+import { LESSONS, seen } from '../src/lib/game/lessons.ts';
+import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
+import { fire, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
+
+const at = (d: MotorDesign) => { const bb = burnBackOf(d); return { d, bb, f: fire(d, { tempC: 20, holds: true }, bb) }; }, near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
+const page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url));
+
+for (const l of LESSONS) test(`lesson "${l.title}": the start misses a goal, and the answer meets them all`, () => {
+  const show = (d: MotorDesign) => { const { f, bb } = at(d), s = seen(d, f, bb); return l.goals.map((g) => ({ g: g.label, now: g.now(s), ok: g.ok(s) })); };
+  const a = show(l.start), b = show(l.answer); assert.ok(a.some((g) => !g.ok), JSON.stringify(a)); assert.ok(b.every((g) => g.ok), JSON.stringify(b)); assert.ok([...a, ...b].every((g) => !/NaN|Infinity/.test(g.now)));
+  assert.ok(page(l.page), l.page); assert.deepEqual(readDesign(JSON.parse(JSON.stringify(l.start))), readDesign(readDesign(l.start))); // it survives being stored
+});
+
+const round = setPort(SANDBOX, 'circular'), cut = (n: number, ends: number) => setField(setField(round, 'segments', n, true), 'ends', ends, true);
+test('segments hold the propellant that is left between the gaps, and burning ends level a round bore', () => {
+  const one = at(round), three = at(cut(3, 2)); near(three.f.propMass / one.f.propMass, 1 - 16 / 900, 1e-6); assert.deepEqual(segmentsOf(round), { n: 1, ends: 0, gap: 0, each: 900 });
+  assert.ok(one.f.areaRatio > 2.2 && three.f.areaRatio < 1.25); near(at(cut(3, 0)).f.areaRatio, one.f.areaRatio, 1e-6);
+  // the first area of a tube with burning ends, by hand: bores and faces
+  const s = segmentsOf(three.d), R = Math.sqrt(three.bb.caseArea / Math.PI); near(three.bb.steps[0].burnArea, 3 * (Math.PI * 80 * s.each + 2 * Math.PI * (R * R - 1600)), 0.001);
+  assert.ok(seen(cut(3, 2), three.f, three.bb).bond > seen(round, one.f, one.bb).bond + 50); // the gaps leave the insulation bare
+});
+test('a round bore can meet the nozzle line of the contract', () => { assert.ok(review(cut(3, 2)).checks.find((c) => c.key === 'nozzle')!.pass); });
+
+test('the losses add up to the specific impulse of the firing', () => {
+  for (const d of [SANDBOX, round, cut(3, 2), setField(SANDBOX, 'exitD', 90, true), choose(SANDBOX, 'propellant' as ChoiceKey, 'b')]) {
+    const { f } = at(d), l = losses(d, f), isp = f.impulse / f.propMass / 9.80665; near(l.real, isp, 0.004); near(l.ideal - l.steps.reduce((a, s) => a + s.isp, 0), l.real, 1e-9); assert.ok(l.steps.every((s) => s.isp > -0.02), JSON.stringify(l.steps));
+  }
+  const wide = losses(setField(SANDBOX, 'coneDeg', 25, true), at(setField(SANDBOX, 'coneDeg', 25, true)).f), slim = losses(setField(SANDBOX, 'coneDeg', 10, true), at(setField(SANDBOX, 'coneDeg', 10, true)).f); assert.ok(wide.steps[3].isp > 3 * slim.steps[3].isp);
+});
+
+test('the results are finite, linked and true for good and bad motors', () => {
+  for (const d of [SANDBOX, cut(3, 2), choose(SANDBOX, 'caseMat', 'al2219'), setField(SANDBOX, 'throatD', 30, true)]) {
+    const bb = burnBackOf(d), f = fire(d, { tempC: 20 }, bb), rows = resultsOf({ d, f, bb, tempC: 20, dry: 18 }); assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
+    for (const r of rows) { assert.ok(page(r.page), r.page); if (!f.burst) assert.ok(!/NaN|undefined|–/.test(r.value + r.how.join()), `${r.key} ${r.value} ${r.how}`); assert.ok(!/NaN|undefined/.test(r.value + r.say + r.how.join()), `${r.key} ${r.value} ${r.how}`); }
+  }
+  const { f, bb } = at(SANDBOX); assert.equal(shapeOf(f, bb), 'progressive'); const b = at(cut(6, 2)); assert.equal(shapeOf(b.f, b.bb), 'regressive'); const a = action(f); assert.ok(a.time < f.burnTime && a.p < f.peak);
+});
+
+test('what if: the changes follow the simple laws', () => {
+  const q = Object.fromEntries(whatIf(SANDBOX, true).map((c) => [c.key, c])); near(q.throatD.peak, 100 * (1.05 ** (-2 / 0.65) - 1), 0.06, 'throat'); near(q.wall.burst, 5, 0.05, 'wall'); near(q.temp.peak, 100 * (Math.exp(0.0013 * 20 / 0.65) - 1), 0.05, 'temperature'); assert.ok(Math.abs(q.wall.peak) < 0.5);
+  assert.ok(!whatIf(SANDBOX, false).some((c) => c.key === 'r7'));
+});
+
+test('a name and a paint survive a link, and nothing else gets through', () => {
+  const d = { ...SANDBOX, name: 'Test 7', paint: 'white' }; assert.deepEqual(readDesign(JSON.parse(JSON.stringify(d))), d); assert.deepEqual(toContract(d).design, d);
+  const odd = readDesign({ ...SANDBOX, name: '<img src=x>"\u202e' + 'a'.repeat(99), paint: '__proto__', segments: 99, ends: 7 })!; assert.ok(!/[<>"\u202e]/.test(odd.name!) && odd.name!.length <= 18); assert.equal(odd.paint, undefined); assert.equal(odd.segments, 8); assert.equal(odd.ends, 2);
+});

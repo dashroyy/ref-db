@@ -4,8 +4,8 @@
 import { burnBack, type BurnBack, type Port } from '../grain.ts';
 import { expansionState, machFromArea, pressureRatio } from '../nozzle.ts';
 import { bondPeakOf } from './heat.ts';
-import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS } from './stock.ts';
-import { burnLaw, caseRi, fire, grainOd, insulOf, metalOf, propOf, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
+import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
+import { burnLaw, caseRi, fire, grainOd, grainOf, insulOf, metalOf, propOf, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
 
 export const CONTRACT = { customer: 'Halden Dynamics', title: 'Boost motor, demonstration batch', impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, tCold: -40, tHot: 60, qty: 12 };
 export { CASE_METALS, metalOf };
@@ -32,6 +32,8 @@ export const FIELDS: Field[] = [
   { key: 'slotD', part: 'charge', port: 'slots', label: 'Slot tip diameter', unit: 'mm', min: 60, max: 164, step: 1, wide: [60, 164], scales: true },
   { key: 'slotW', part: 'charge', port: 'slots', label: 'Slot width', unit: 'mm', min: 4, max: 24, step: 0.5, wide: [4, 24], scales: true },
   { key: 'grainLength', part: 'charge', label: 'Charge length', unit: 'mm', min: 750, max: 1000, step: 5, wide: [160, 2000], scales: true },
+  { key: 'segments', part: 'charge', label: 'Segments', unit: '', min: 1, max: 4, step: 1, wide: [1, 8] },
+  { key: 'ends', part: 'charge', label: 'Burning ends of each', unit: '', min: 0, max: 2, step: 1 },
   { key: 'r7', part: 'propellant', label: 'Burn rate at 7 MPa', unit: 'mm/s', min: 2, max: 30, step: 0.1, sandbox: true, within: 'burn' },
   { key: 'n', part: 'propellant', label: 'Pressure exponent', unit: '', min: 0.1, max: 0.7, step: 0.01, sandbox: true, within: 'burn' },
   { key: 'rhoP', part: 'propellant', label: 'Density', unit: 'kg/m³', min: 1400, max: 2000, step: 10, sandbox: true, within: 'mix' },
@@ -58,7 +60,7 @@ export function rangeOf(f: Field, d?: MotorDesign): [number, number] {
 export function getField(d: MotorDesign, key: string): number {
   if (key === 'n') return +burnLaw(d).n.toFixed(4);
   if (key === 'r7') { const b = burnLaw(d); return +(b.a * 7 ** b.n).toFixed(2); }
-  if (key === 'dome') return d.dome ?? 0.5;
+  if (key === 'dome') return d.dome ?? 0.5; if (key === 'segments') return d.segments ?? 1; if (key === 'ends') return d.ends ?? 0;
   if (FIELDS.some((f) => f.key === key && f.within === 'mix')) return num(propOf(d))[key];
   return key in d.port ? num(d.port)[key] : num(d)[key];
 }
@@ -134,6 +136,10 @@ export function setBolts(d: MotorDesign, b: Partial<NonNullable<MotorDesign['bol
   return { ...d, bolts: { n: Math.max(4, Math.min(boltRoom(d, q.size), Math.round(q.n) || 4)), size: q.size, cls: q.cls } };
 }
 
+/** Words for the case. An empty name takes them off. */
+export const nameIt = (d: MotorDesign, name: string): MotorDesign => { const { name: _, ...rest } = d, s = name.replace(/[^\p{L}\p{N} .,&+\-/]/gu, '').trim().slice(0, 18); return s ? { ...rest, name: s } : rest; };
+export const paintIt = (d: MotorDesign, key: string): MotorDesign => { const { paint: _, ...rest } = d; return key !== 'bare' && Object.hasOwn(PAINTS, key) ? { ...rest, paint: key } : rest; };
+
 /** A design from outside, such as a shared link: every value goes through its range. Returns null if it is not a design. */
 export function readDesign(v: unknown): MotorDesign | null {
   if (!v || typeof v !== 'object') return null;
@@ -145,6 +151,7 @@ export function readDesign(v: unknown): MotorDesign | null {
   for (const k of [...Object.keys(CHOICES), 'caseMat', 'joint'] as (ChoiceKey | 'caseMat' | 'joint')[]) if (typeof o[k] === 'string') d = choose(d, k, o[k] as string);
   // the outer dimensions first, because the inner ones are held inside them
   for (const f of fieldsOf(d, true)) { if (f.key === 'caseOd') continue; const q = f.port ? port[f.key] : f.within ? group(f.within)[f.key] : o[f.key]; if (typeof q === 'number') d = f.key === 'grainLength' ? { ...d, grainLength: setField(d, f.key, q, true).grainLength } : setField(d, f.key, q, true); }
+  if (typeof o.name === 'string') d = nameIt(d, o.name); if (typeof o.paint === 'string') d = paintIt(d, o.paint);
   const b = group('bolts'); return setBolts(d, { ...(typeof b.n === 'number' ? { n: b.n } : {}), ...(typeof b.size === 'number' ? { size: b.size } : {}), ...(typeof b.cls === 'string' ? { cls: b.cls } : {}) });
 }
 
@@ -179,7 +186,7 @@ export function evaluate(text: string): number {
 }
 
 /** The burn-back of a design, on a grid that is quick enough to follow a drag (within 1.5% of the fine one). */
-export const burnBackOf = (d: MotorDesign, n = 240): BurnBack => burnBack({ od: grainOd(d), length: d.grainLength, segments: 1, burningEnds: 0, port: d.port }, 160, n);
+export const burnBackOf = (d: MotorDesign, n = 240): BurnBack => burnBack(grainOf(d), 160, n);
 
 /** Mass of the case tube, its insulation and the charge, kg. The domes, closures and nozzle are left out. */
 export function tubeMass(d: MotorDesign, propMass: number) {
@@ -199,7 +206,7 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Review {
   const nominal = fire(d, { tempC: T_REF }, bb), hot = fire(d, { tempC: CONTRACT.tHot }, bb), cold = fire(d, { tempC: CONTRACT.tCold }, bb);
   const f = (v: number, k = 1) => v.toFixed(k), P = propOf(d), eps = (d.exitD / d.throatD) ** 2, At = (Math.PI * d.throatD ** 2) / 4;
   const low = Math.min(hot.impulse, cold.impulse), factor = hot.burstPressure / Math.max(...hotPressures(d, bb)), ri = caseRi(d), ro = d.caseOd / 2;
-  const Me = machFromArea(eps, P.gamma), pMin = Math.min(...cold.frames.filter((q) => q.y <= bb.web + 1e-9).map((q) => q.p)), pe = pMin * pressureRatio(Me, P.gamma), ex = expansionState(pe, P_AMB), J = bb.portArea0 / At, hold = strengths(d), weak = hot.weakest, tMax = caseLimit(d);
+  const Me = machFromArea(eps, P.gamma), pMin = Math.min(...cold.frames.filter((q) => q.y <= 0.985 * bb.web).map((q) => q.p)), pe = pMin * pressureRatio(Me, P.gamma), ex = expansionState(pe, P_AMB), J = bb.portArea0 / At, hold = strengths(d), weak = hot.weakest, tMax = caseLimit(d);
   const bond = bondPeakOf(d, nominal.burst ? fire(d, { tempC: T_REF, holds: true }, bb) : nominal, metalOf(d).heat); // as if it held, when it bursts
   const checks: Check[] = [
     { key: 'impulse', label: 'Total impulse', value: `${f(low / 1e3)} kN·s`, limit: `≥ ${CONTRACT.impulse / 1e3}`, pass: low >= CONTRACT.impulse, page: 'motor/propellant-grain',

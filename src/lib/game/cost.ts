@@ -18,7 +18,7 @@ export type Masses = Record<'case' | 'insulation' | 'throat' | 'cone' | 'closure
 export function costOf(d: MotorDesign, mass: Masses, charge: number): Cost {
   const size = (d.caseOd / 200) * (0.5 + d.grainLength / 1720), of = ([price, buy, work]: Rate, kg: number, k = size) => kg * price * buy + work * k, own = (t: Record<string, Rate>, key: string | undefined, first: string) => t[key ?? first] ?? t[first];
   const shut = own(CLOSURE, d.closureMat, 'al'), port = d.port.kind === 'circular' ? 0.8 : 1, joint = d.joint === 'thread' ? 260 * (d.caseOd / 200) : 14 * (d.bolts?.n ?? 24);
-  const parts = { case: of(own(CASE, d.caseMat, 'd6ac'), mass.case), insulation: of(own(INSUL, d.insul, 'epdm'), mass.insulation), charge: of(own(CHARGE, d.propellant, 'a'), charge, size * port), nozzle: of(own(HOT, d.insert, 'graphite'), mass.throat, d.caseOd / 200) + of(own(HOT, d.coneMat, 'cphen'), mass.cone, d.caseOd / 200), closures: of(shut, mass.closure + mass.plug, d.caseOd / 200) + joint, assembly: ASSEMBLY * size };
+  const parts = { case: of(own(CASE, d.caseMat, 'd6ac'), mass.case), insulation: of(own(INSUL, d.insul, 'epdm'), mass.insulation), charge: of(own(CHARGE, d.propellant, 'a'), charge, size * port * (1 + 0.15 * ((d.segments ?? 1) - 1))), nozzle: of(own(HOT, d.insert, 'graphite'), mass.throat, d.caseOd / 200) + of(own(HOT, d.coneMat, 'cphen'), mass.cone, d.caseOd / 200), closures: of(shut, mass.closure + mass.plug, d.caseOd / 200) + joint, assembly: ASSEMBLY * size };
   return { total: Object.values(parts).reduce((a, b) => a + b, 0), parts };
 }
 /** Two figures are all that the estimate is worth. */
