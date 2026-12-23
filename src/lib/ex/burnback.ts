@@ -2,7 +2,7 @@
 // surface moves back at right angles to itself, so after a depth y it is the line at the distance y from the port
 // outline: straight edges move parallel to themselves and the tips open into arcs. That line has a closed form, so this
 // file draws it exactly. tests/ex-burnback.test.ts checks it against burnBack() of src/lib/grain.ts, which finds the
-// same line on a grid. Units: mm. Computed here, for illustration only.
+// same line for any port, in another way. Units: mm. Computed here, for illustration only.
 import { ease, lerp, r2, seg, type State } from '../explainer.ts';
 
 type P = [number, number];

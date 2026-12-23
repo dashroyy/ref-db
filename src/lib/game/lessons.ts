@@ -31,7 +31,7 @@ export const LESSONS: Lesson[] = [
     key: 'throat', title: 'The throat sets the pressure', part: 'throat', page: 'motor/nozzle', start: with_(SANDBOX, { throatD: 39 }),
     task: 'This motor runs at too high a pressure. Bring the peak down to about 7 MPa by changing the throat diameter only.',
     goals: [between('Peak pressure', (s) => s.f.peak, 6.8, 7.2, ' MPa')], hint: 'Gas is made at the burning surface and leaves through the throat. Give it a wider way out: try 45 to 47 mm.',
-    why: 'The pressure settles where the gas made equals the gas that leaves. The burning rate rises with pressure too, so the pressure moves by more than the throat area: here, to the power 1.54. That is why throats are measured to hundredths of a millimetre.', answer: with_(SANDBOX, { throatD: 45.6 }),
+    why: 'The pressure settles where the gas made equals the gas that leaves. The burning rate rises with pressure too, so the pressure moves by more than the throat area: here, to the power 1.54. That is why throats are measured to hundredths of a millimetre.', answer: with_(SANDBOX, { throatD: 46 }),
   },
   {
     key: 'port', title: 'Shape the port, shape the trace', part: 'charge', page: 'motor/propellant-grain', start: round,
@@ -49,7 +49,7 @@ export const LESSONS: Lesson[] = [
     key: 'hot', title: 'Size the case for the hot day', part: 'case', page: 'motor/case-sizing', start: thin,
     task: 'A warm charge burns faster and at a higher pressure. Make this case at least 1.5 times as strong as the peak at +60 °C needs, and no heavier than 5 kg.',
     goals: [between('Burst ÷ hottest peak', burst, 1.5, Infinity, '', 2), between('Case tube', (s) => tubeMass(s.d, 0).shell, -Infinity, 5, ' kg')], hint: 'Pick the case and add wall, a little at a time. The burst pressure grows in step with the wall.',
-    why: 'Hoop stress is pressure × radius ÷ wall. The case is sized at the highest pressure it can ever see, which is the hottest firing, and then a factor covers what is not known: material, flaws and scatter.', answer: with_(SANDBOX, { wall: 1 }),
+    why: 'Hoop stress is pressure × radius ÷ wall. The case is sized at the highest pressure it can ever see, which is the hottest firing, and then a factor covers what is not known: material, flaws and scatter.', answer: with_(SANDBOX, { wall: 1.05 }),
   },
   {
     key: 'metal', title: 'Strength for its weight', part: 'case', page: 'motor/composite-cases', start: heavy,

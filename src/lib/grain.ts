@@ -59,46 +59,6 @@ export function inPort(port: Port, x: number, y: number): boolean {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Burn-back: the burning surface moves normal to itself at uniform speed, so
-// the surface after burning a distance y is the set of points at distance y
-// from the initial port (Huygens / "grass fire").
-//
-// Method: a grid Euclidean distance transform finds, for every cell, the
-// nearest port cell; the distance is then measured exactly to densely sampled
-// points on the true port outline near that cell. The second step removes the
-// staircase error of a pixelated port, which otherwise inflates the burning
-// area at ignition.
-// ---------------------------------------------------------------------------
-
-const FAR = 1e12; // "no port here": finite so the parabola algebra stays exact
-
-/** 1-D squared distance transform with argmin (Felzenszwalb & Huttenlocher 2012). */
-function edt1d(f: Float64Array, n: number, d: Float64Array, arg: Int32Array, v: Int32Array, z: Float64Array) {
-  const sep = (q: number, p: number) => (f[q] + q * q - (f[p] + p * p)) / (2 * q - 2 * p);
-  let k = 0;
-  v[0] = 0;
-  z[0] = -Infinity;
-  z[1] = Infinity;
-  for (let q = 1; q < n; q++) {
-    let s = sep(q, v[k]);
-    while (s <= z[k]) {
-      k--;
-      s = sep(q, v[k]);
-    }
-    k++;
-    v[k] = q;
-    z[k] = s;
-    z[k + 1] = Infinity;
-  }
-  k = 0;
-  for (let q = 0; q < n; q++) {
-    while (z[k + 1] < q) k++;
-    d[q] = (q - v[k]) ** 2 + f[v[k]];
-    arg[q] = v[k];
-  }
-}
-
 /** Points along the true port outline, spaced at most `ds` apart. */
 export function portOutline(port: Port, ds: number): [number, number][] {
   const pts: [number, number][] = [];
@@ -144,8 +104,9 @@ export function portOutline(port: Port, ds: number): [number, number][] {
         const a = (2 * Math.PI * k) / n, c = Math.cos(a), s = Math.sin(a);
         const P = (u: number, v: number): [number, number] => [u * c - v * s, u * s + v * c];
         const keep = (x: number, y: number) => Math.hypot(x, y) > rc && !inSlot(x, y, k);
-        for (const v of [-w, w]) line(...P(0, v), ...P(L, v), keep);
+        line(...P(0, -w), ...P(L, -w), keep); // each line leaves out its last point, so go round: then both corners are in
         line(...P(L, -w), ...P(L, w), keep);
+        line(...P(L, w), ...P(0, w), keep);
       }
       break;
     }
@@ -155,6 +116,150 @@ export function portOutline(port: Port, ds: number): [number, number][] {
   return pts;
 }
 
+// ---------------------------------------------------------------------------
+// Burn-back: the burning surface moves normal to itself at uniform speed, so
+// the surface after burning a distance y is the set of points at distance y
+// from the initial port (Huygens / "grass fire").
+//
+// Method: the front has a closed form. A corner of the port opens into a circle
+// of radius y, a straight edge moves parallel to itself, and a round part grows
+// by y. Seen from the axis, the front is the outermost of these in each
+// direction, cut at the case. That holds for any gap between tips or slots,
+// because each of these ports is seen whole from the axis (star-shaped), and so
+// is its front. The perimeter and the port area are then sums of arcs and
+// straight lines: no grid, no noise, and the corner in the curve where the flame
+// first touches the case stays sharp.
+//
+// The port is its own mirror image about the axis of every tip and every ridge.
+// So the part of the port that is nearest to a point lies in the same half
+// sector, from the axis of a tip to the axis of the ridge beside it, and one
+// half sector is enough.
+// ---------------------------------------------------------------------------
+
+/** The port as cast, in one half sector: the angle of the sector, circles [x, y, radius] (radius 0 at a corner), and straight edges [x1, y1, x2, y2] that run anticlockwise. */
+function halfSector(port: Port): { S: number; circles: number[][]; edges: number[][] } {
+  if (port.kind === 'circular') return { S: Math.PI, circles: [[0, 0, port.d / 2]], edges: [] };
+  if (port.kind === 'star') {
+    const S = Math.PI / port.points, T = port.tipD / 2, x = (port.valleyD / 2) * Math.cos(S), y = (port.valleyD / 2) * Math.sin(S);
+    return { S, circles: [[T, 0, 0], [x, y, 0]], edges: [[T, 0, x, y]] };
+  }
+  if (port.kind === 'slots') {
+    const S = Math.PI / port.slots, L = port.slotD / 2, w = port.slotW / 2, wide = Math.atan2(w, L);
+    // the corners of a slot that is wider than its sector stand between the slots beside it, so those count too
+    const K = wide <= S ? 0 : Math.ceil(wide / (2 * S) + 0.5), circles = [[0, 0, port.coreD / 2]], edges: number[][] = [];
+    for (let k = -K; k <= K; k++) {
+      const c = Math.cos(2 * S * k), s = Math.sin(2 * S * k), P = (u: number, v: number) => [u * c - v * s, u * s + v * c];
+      circles.push([...P(L, -w), 0], [...P(L, w), 0]);
+      edges.push([...P(0, -w), ...P(L, -w)], [...P(L, -w), ...P(L, w)], [...P(L, w), ...P(0, w)]);
+    }
+    return { S, circles, edges };
+  }
+  return { S: Math.PI, circles: [], edges: [] };
+}
+
+/** One part of the front: a circle about (x, y), or the line nx·x + ny·y = d between the angles a0 and a1. */
+type Part = { arc: true; x: number; y: number; r: number } | { arc: false; nx: number; ny: number; d: number; a0: number; a1: number };
+
+function partsAt({ circles, edges }: { circles: number[][]; edges: number[][] }, y: number): Part[] {
+  return [
+    ...circles.map(([cx, cy, r]): Part => ({ arc: true, x: cx, y: cy, r: r + y })),
+    ...edges.map(([x1, y1, x2, y2]): Part => {
+      const l = Math.hypot(x2 - x1, y2 - y1) || 1, nx = (y2 - y1) / l, ny = (x1 - x2) / l;
+      return { arc: false, nx, ny, d: nx * x1 + ny * y1 + y, a0: Math.atan2(y1 + y * ny, x1 + y * nx), a1: Math.atan2(y2 + y * ny, x2 + y * nx) };
+    }),
+  ];
+}
+
+/** How far a part reaches along the ray with the cosine c and the sine s, from the axis outward. */
+function along(q: Part, c: number, s: number) {
+  if (!q.arc) return q.d / (q.nx * c + q.ny * s);
+  const off = q.x * s - q.y * c;
+  return q.x * c + q.y * s + Math.sqrt(Math.max(0, q.r * q.r - off * off));
+}
+/** The same at the angle a, and 0 where the part is not there. */
+const reach = (q: Part, a: number, c: number, s: number) =>
+  (q.arc ? Math.abs(q.x * s - q.y * c) <= q.r * (1 + 1e-9) : a > q.a0 - 1e-9 && a < q.a1 + 1e-9) ? along(q, c, s) : 0;
+
+/** Where two parts cross, if they do. The angles at which a line starts and ends are not checked here. */
+function meet(p: Part, q: Part): number[][] {
+  if (!p.arc && !q.arc) {
+    const k = p.nx * q.ny - p.ny * q.nx;
+    return Math.abs(k) < 1e-12 ? [] : [[(p.d * q.ny - q.d * p.ny) / k, (q.d * p.nx - p.d * q.nx) / k]];
+  }
+  const [c, o] = (p.arc ? [p, q] : [q, p]) as [Extract<Part, { arc: true }>, Part];
+  let nx, ny, s; // the crossings lie on a line with this normal, at the distance s from the centre of c
+  if (o.arc) {
+    const dx = o.x - c.x, dy = o.y - c.y, l = Math.hypot(dx, dy);
+    if (l < 1e-12) return [];
+    nx = dx / l; ny = dy / l; s = (c.r * c.r - o.r * o.r + l * l) / (2 * l);
+  } else { nx = o.nx; ny = o.ny; s = o.d - nx * c.x - ny * c.y; }
+  const h2 = c.r * c.r - s * s;
+  if (!(h2 >= 0)) return [];
+  const h = Math.sqrt(h2), x = c.x + s * nx, y = c.y + s * ny;
+  return [[x - h * ny, y + h * nx], [x + h * ny, y - h * nx]];
+}
+
+/** The burning perimeter inside the case (mm) and the port area (mm²) after a web y has burned, in a case of radius R. Exact. */
+export function frontAt(port: Port, y: number, R: number): { perimeter: number; area: number } {
+  const half = halfSector(port), S = half.S, parts = partsAt(half, y), all: Part[] = [...parts, { arc: true, x: 0, y: 0, r: R }];
+  // between two of these angles, the same part is the outermost one all the way
+  const cuts = [0, S], cut = (a: number) => { if (a > 0 && a < S) cuts.push(a); };
+  for (let i = 0; i < all.length; i++) {
+    const q = all[i];
+    if (!q.arc) { cut(q.a0); cut(q.a1); }
+    for (let j = 0; j < i; j++) for (const [px, py] of meet(all[j], q)) cut(Math.atan2(py, px));
+  }
+  cuts.sort((a, b) => a - b);
+  let perimeter = 0, area = 0;
+  for (let i = 1; i < cuts.length; i++) {
+    const a = cuts[i - 1], b = cuts[i], m = (a + b) / 2;
+    if (b - a < 1e-12) continue;
+    let top = 0, q: Part | null = null;
+    for (const w of parts) { const r = reach(w, m, Math.cos(m), Math.sin(m)); if (r > top) { top = r; q = w; } }
+    if (!q) continue;
+    if (top >= R) { area += (R * R * (b - a)) / 2; continue; } // the flame is at the case here
+    const [p1, p2] = [a, b].map((t) => { const c = Math.cos(t), s = Math.sin(t), r = along(q, c, s); return [r * c, r * s]; });
+    area += (p1[0] * p2[1] - p1[1] * p2[0]) / 2;
+    if (q.arc) {
+      const [ux, uy, vx, vy] = [p1[0] - q.x, p1[1] - q.y, p2[0] - q.x, p2[1] - q.y], turn = Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy));
+      perimeter += q.r * turn;
+      area += (q.r * q.r * (turn - Math.sin(turn))) / 2;
+    } else perimeter += Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+  }
+  const reps = (2 * Math.PI) / S;
+  return { perimeter: perimeter * reps, area: area * reps };
+}
+
+/** Turns an angle into the half sector: 0 on the axis of a tip or slot, S on the axis of a ridge. */
+const fold = (a: number, S: number) => { const b = Math.abs(a) % (2 * S); return b > S ? 2 * S - b : b; };
+
+/** The distance from the axis to the front, at each angle, after a web y has burned (mm). Not cut at the case. */
+export function frontRadii(port: Port, y: number, angles: number[]): number[] {
+  const half = halfSector(port), parts = partsAt(half, y);
+  return angles.map((t) => {
+    const a = fold(t, half.S), c = Math.cos(a), s = Math.sin(a);
+    let r = 0;
+    for (const q of parts) { const v = reach(q, a, c, s); if (v > r) r = v; }
+    return r;
+  });
+}
+
+/** Gives the distance from a point (x, y) of the cross-section to the port as cast, mm: the web that burns before the flame gets there. 0 in the port. */
+export function webTo(port: Port): (x: number, y: number) => number {
+  const { S, circles, edges } = halfSector(port), cast = partsAt({ circles, edges }, 0);
+  return (x, y) => {
+    const rho = Math.hypot(x, y), a = fold(Math.atan2(y, x), S), c = Math.cos(a), s = Math.sin(a), px = rho * c, py = rho * s;
+    let d = Infinity;
+    for (const q of cast) if (rho <= reach(q, a, c, s)) return 0;
+    for (const [cx, cy, r] of circles) d = Math.min(d, Math.hypot(px - cx, py - cy) - r);
+    for (const [x1, y1, x2, y2] of edges) {
+      const ex = x2 - x1, ey = y2 - y1, k = Math.min(1, Math.max(0, ((px - x1) * ex + (py - y1) * ey) / (ex * ex + ey * ey || 1)));
+      d = Math.min(d, Math.hypot(px - x1 - k * ex, py - y1 - k * ey));
+    }
+    return Math.max(0, d);
+  };
+}
+
 export interface BurnMap {
   n: number; // grid cells per side
   h: number; // cell size, mm
@@ -162,63 +267,13 @@ export interface BurnMap {
   dist: Float64Array;
 }
 
+/** The same distance in every cell of a grid, for a picture of the burn. */
 export function burnMap(od: number, port: Port, n = 400): BurnMap {
-  const R = od / 2, h = od / n, N = n * n;
-  const cx = (i: number) => -R + (i + 0.5) * h;
-  const f = new Float64Array(N);
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++)
-      f[j * n + i] = inPort(port, cx(i), cx(j)) && Math.hypot(cx(i), cx(j)) <= R ? 0 : FAR;
-  const inside = Float64Array.from(f);
-
-  // Feature transform: nearest port cell (si, sj) for every cell.
-  const col = new Float64Array(n), out = new Float64Array(n), arg = new Int32Array(n);
-  const v = new Int32Array(n), z = new Float64Array(n + 1);
-  const rowOf = new Int32Array(N), seed = new Int32Array(N);
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) col[j] = f[j * n + i];
-    edt1d(col, n, out, arg, v, z);
-    for (let j = 0; j < n; j++) { f[j * n + i] = out[j]; rowOf[j * n + i] = arg[j]; }
-  }
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) col[i] = f[j * n + i];
-    edt1d(col, n, out, arg, v, z);
-    for (let i = 0; i < n; i++) { f[j * n + i] = out[i]; seed[j * n + i] = rowOf[j * n + arg[i]] * n + arg[i]; }
-  }
-
-  // Bucket outline samples by grid cell (compressed rows).
-  const pts = portOutline(port, h / 4);
-  const start = new Int32Array(N + 1);
-  const cell = (x: number, y: number) => {
-    const i = Math.min(n - 1, Math.max(0, Math.floor((x + R) / h)));
-    const j = Math.min(n - 1, Math.max(0, Math.floor((y + R) / h)));
-    return j * n + i;
-  };
-  for (const [x, y] of pts) start[cell(x, y) + 1]++;
-  for (let k = 0; k < N; k++) start[k + 1] += start[k];
-  const fill = start.slice(0, N), px = new Float64Array(pts.length), py = new Float64Array(pts.length);
-  for (const [x, y] of pts) { const k = fill[cell(x, y)]++; px[k] = x; py[k] = y; }
-
-  const dist = new Float64Array(N);
-  const SEARCH = 2;
+  const R = od / 2, h = od / n, dist = new Float64Array(n * n), web = webTo(port);
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
-      const k = j * n + i, x = cx(i), y = cx(j);
-      if (Math.hypot(x, y) > R) { dist[k] = NaN; continue; }
-      if (inside[k] === 0) { dist[k] = 0; continue; }
-      if (f[k] >= FAR) { dist[k] = Infinity; continue; }
-      const si = seed[k] % n, sj = (seed[k] / n) | 0;
-      let best = Infinity;
-      for (let b = Math.max(0, sj - SEARCH); b <= Math.min(n - 1, sj + SEARCH); b++)
-        for (let a = Math.max(0, si - SEARCH); a <= Math.min(n - 1, si + SEARCH); a++) {
-          const c = b * n + a;
-          for (let p = start[c]; p < start[c + 1]; p++) {
-            const d2 = (px[p] - x) ** 2 + (py[p] - y) ** 2;
-            if (d2 < best) best = d2;
-          }
-        }
-      // Fall back to the grid distance if no outline sample was near the seed.
-      dist[k] = best < Infinity ? Math.sqrt(best) : Math.max(0, Math.sqrt(f[k]) * h - h / 2);
+      const x = -R + (i + 0.5) * h, y = -R + (j + 0.5) * h;
+      dist[j * n + i] = Math.hypot(x, y) > R ? NaN : web(x, y);
     }
   return { n, h, dist };
 }
@@ -231,7 +286,7 @@ export interface BurnStep {
 }
 
 export interface BurnBack {
-  steps: BurnStep[];
+  steps: BurnStep[]; // in even steps of web, and one more at the first contact with the case
   web: number; // distance to first case contact, mm
   burnout: number; // distance at which all propellant is gone, mm
   caseArea: number; // mm²
@@ -239,9 +294,22 @@ export interface BurnBack {
   propVolume: number; // mm³
   volumetricLoading: number;
   sliverFraction: number; // propellant (by area) left at first case contact
+  /** For the picture only. It is made when it is first read, and a copy of this object ({ ...bb }) does not have it. */
   map: BurnMap | null;
 }
 
+/** The web at the last propellant. It is at the case, because the flame moves outward along every ray from the axis. */
+function lastWeb(port: Port, R: number) {
+  const { S } = halfSector(port), web = webTo(port), at = (a: number) => web(R * Math.cos(a), R * Math.sin(a));
+  let k = 0;
+  for (let i = 1; i <= 64; i++) if (at((S * i) / 64) > at((S * k) / 64)) k = i;
+  // golden section round the best of 65 angles
+  let lo = (S * Math.max(0, k - 1)) / 64, hi = (S * Math.min(64, k + 1)) / 64;
+  for (let i = 0; i < 40; i++) { const u = 0.381966 * (hi - lo); if (at(lo + u) < at(hi - u)) lo += u; else hi -= u; }
+  return Math.max(at((S * k) / 64), at((lo + hi) / 2));
+}
+
+/** `n`: cells per side of the picture. The curve does not depend on it. */
 export function burnBack(g: GrainGeometry, steps = 160, n = 400): BurnBack {
   const R = g.od / 2;
   const caseArea = Math.PI * R * R;
@@ -259,85 +327,42 @@ export function burnBack(g: GrainGeometry, steps = 160, n = 400): BurnBack {
     };
   }
 
-  const map = burnMap(g.od, g.port, n);
-  const cellA = map.h * map.h;
-  // Histogram of cell distances → burned area as a function of web.
-  let maxD = 0, web = Infinity, portCells = 0, gridCells = 0;
-  const ds: number[] = [];
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const d = map.dist[j * n + i];
-      if (Number.isNaN(d)) continue;
-      gridCells++;
-      if (d === 0) { portCells++; continue; }
-      ds.push(d);
-      if (d > maxD) maxD = d;
-      const x = -R + (i + 0.5) * map.h, y = -R + (j + 0.5) * map.h;
-      const r = Math.hypot(x, y);
-      // extend cells next to the case out to the case wall
-      if (r > R - map.h) web = Math.min(web, d + (R - r));
-    }
-  ds.sort((a, b) => a - b);
-  // A circular port stays a circle, so its area, perimeter and web are exact. The grid then only gives the picture.
-  const r0 = g.port.kind === 'circular' ? g.port.d / 2 : null;
-  if (r0 !== null) maxD = web = R - r0;
-  // Scale cell counts so the grid circle has exactly the true case area.
-  const scale = caseArea / (gridCells * cellA);
-  const portArea0 = r0 !== null ? Math.PI * r0 * r0 : portCells * cellA * scale;
-  const burned = (y: number) => {
-    if (r0 !== null) return Math.PI * Math.min(R, r0 + y) ** 2;
-    let lo = 0, hi = ds.length;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (ds[mid] <= y) lo = mid + 1; else hi = mid; }
-    return portArea0 + lo * cellA * scale;
+  const port = g.port, ends = g.burningEnds;
+  // the outermost point of the port as cast: the bore, a tip of the star, or a corner of a slot
+  const far = port.kind === 'circular' ? port.d / 2 : port.kind === 'star' ? Math.max(port.tipD, port.valleyD) / 2 : Math.max(port.coreD / 2, Math.hypot(port.slotD, port.slotW) / 2);
+  const touch = Math.max(0, R - far), last = port.kind === 'circular' ? touch : Math.max(touch, lastWeb(port, R));
+  const burnout = ends > 0 ? Math.min(last, g.length / ends) : last, web = Math.min(touch, burnout), dy = burnout / steps;
+  const at = (y: number): BurnStep => {
+    const f = frontAt(port, y, R), len = Math.max(0, g.length - ends * y);
+    return { y, perimeter: f.perimeter, portArea: f.area, burnArea: g.segments * (f.perimeter * len + ends * Math.max(0, caseArea - f.area)) };
   };
 
-  const ends = g.burningEnds;
-  const burnout = ends > 0 ? Math.min(maxD, g.length / ends) : maxD;
-  const dy = burnout / steps;
-  const win = Math.max(dy, 6 * map.h); // differentiate over several cells to average out pixel aliasing
-  const central = (y: number) => (burned(y + win / 2) - burned(y - win / 2)) / win;
-  const out: BurnStep[] = [];
-  for (let s = 0; s <= steps; s++) {
-    const y = s * dy;
-    let perimeter = 0;
-    if (s < steps && r0 !== null) perimeter = 2 * Math.PI * (r0 + y);
-    else if (s < steps) {
-      // A centred difference can't straddle either end of the burn (y = 0 or the
-      // last propellant at maxD), so near the ends extrapolate linearly from inside.
-      const lo = win / 2, hi = maxD - win / 2;
-      // Least-squares line through five centred estimates between ya and yb (averages out pixel noise).
-      const extrap = (ya: number, yb: number) => {
-        const xs = [0, 1, 2, 3, 4].map((k) => ya + ((yb - ya) * k) / 4), ps = xs.map(central);
-        const mx = xs.reduce((a, b) => a + b) / 5, mp = ps.reduce((a, b) => a + b) / 5;
-        const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0);
-        const slope = sxx > 0 ? xs.reduce((a, x, k) => a + (x - mx) * (ps[k] - mp), 0) / sxx : 0;
-        return Math.max(0, mp + slope * (y - mx));
-      };
-      if (hi <= lo) perimeter = central(Math.min(Math.max(y, lo), maxD));
-      else if (y < lo) perimeter = extrap(lo, Math.min(4 * lo, hi));
-      else if (y > hi) perimeter = extrap(Math.max(hi - 3 * lo, lo), hi);
-      else perimeter = central(y);
-    }
-    const portArea = burned(y);
-    const len = Math.max(0, g.length - ends * y);
-    const face = Math.max(0, caseArea - portArea);
-    const burnArea = s === steps || len === 0 ? 0 : g.segments * (perimeter * len + ends * face);
-    out.push({ y, perimeter, portArea, burnArea });
+  const ys = Array.from({ length: steps }, (_, s) => s * dy);
+  // The curve has a corner where the flame first touches the case, and often its peak: put a step there.
+  if (web > 0 && web < burnout - 1e-6 * dy) {
+    const k = ys.findIndex((y) => y > web - 1e-6 * dy);
+    if (k < 0) ys.push(web); else if (ys[k] < web + 1e-6 * dy) ys[k] = web; else ys.splice(k, 0, web);
   }
+  const out = ys.map(at), end = at(burnout * (1 - 1e-9));
+  // A tube burns through everywhere at once, and so does a segment whose ends meet: the area is still there a hair before the end.
+  if (end.burnArea > 1e-3 * out[0].burnArea) out.push(end);
+  out.push({ y: burnout, perimeter: 0, portArea: frontAt(port, burnout, R).area, burnArea: 0 });
 
-  const propArea0 = caseArea - portArea0;
-  return {
+  const portArea0 = out[0].portArea, propArea0 = caseArea - portArea0;
+  const bb: BurnBack = {
     steps: out,
-    web: Math.min(web, burnout),
+    web,
     burnout,
     caseArea,
     portArea0,
     propVolume: propArea0 * g.length * g.segments,
     volumetricLoading: propArea0 / caseArea,
-    // from one and two cells after first contact, back to the contact: a tube has no sliver, and one cell is not lost
-    sliverFraction: Number.isFinite(web) ? Math.max(0, (caseArea - 2 * burned(web + map.h) + burned(web + 2 * map.h)) / propArea0) : 0,
-    map,
+    sliverFraction: propArea0 > 0 ? Math.max(0, caseArea - frontAt(port, touch, R).area) / propArea0 : 0,
+    map: null,
   };
+  let map: BurnMap | null = null;
+  Object.defineProperty(bb, 'map', { enumerable: false, get: () => (map ??= burnMap(g.od, port, n)) });
+  return bb;
 }
 
 // ---------------------------------------------------------------------------
@@ -377,9 +402,16 @@ export function throatForPeak(bb: BurnBack, prop: Propellant, pPeak: number) {
   return 2 * Math.sqrt(abMax / kn / Math.PI);
 }
 
+/**
+ * The burn rate at 1 atm, mm/s. The last of a sliver has almost no area, and with the pressure balance alone it would burn
+ * for ever. But the chamber does not fall below the outside pressure, so the charge does not burn slower than this.
+ */
+export const slowestRate = (prop: Propellant) => prop.a * Math.pow(0.1013, prop.n);
+
 export function performance(bb: BurnBack, prop: Propellant, throatD: number, cf: number): Performance {
   const at = (Math.PI * throatD * throatD) / 4; // mm²
   const trace: TracePoint[] = [];
+  const slowest = slowestRate(prop);
   let t = 0, impulse = 0, pInt = 0, fInt = 0, tMain = 0, prev: TracePoint | null = null;
   // Main burn: up to first contact with the case. After that is sliver tail-off.
   const active = bb.steps.filter((s) => s.burnArea > 0 && s.y <= bb.web + 1e-9);
@@ -391,7 +423,7 @@ export function performance(bb: BurnBack, prop: Propellant, throatD: number, cf:
       const rPrev = prop.a * Math.pow(prev.p, prop.n);
       const rNow = p > 0 ? prop.a * Math.pow(p, prop.n) : rPrev;
       // after the last of the propellant has gone there is nothing to burn, so no time passes
-      const dt = prev.p > 0 || p > 0 ? (s.y - prev.y) / ((rPrev + rNow) / 2) : 0;
+      const dt = prev.p > 0 || p > 0 ? (s.y - prev.y) / Math.max(slowest, (rPrev + rNow) / 2) : 0;
       t += dt;
     }
     const F = cf * p * at; // MPa·mm² = N
@@ -423,9 +455,9 @@ export function performance(bb: BurnBack, prop: Propellant, throatD: number, cf:
     burnTime,
     pMax: Math.max(...trace.map((x) => x.p)),
     mainBurnTime: tMain,
-    pAvg: tMain > 0 ? pInt / tMain : 0,
+    pAvg: tMain > 0 ? pInt / tMain : trace[0].p, // a port that is at the case as cast has no main burn
     fMax: Math.max(...trace.map((x) => x.F)),
-    fAvg: tMain > 0 ? fInt / tMain : 0,
+    fAvg: tMain > 0 ? fInt / tMain : trace[0].F,
     impulse,
     propMass,
     isp: propMass > 0 ? impulse / (propMass * 9.80665) : 0,

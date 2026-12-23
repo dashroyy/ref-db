@@ -136,8 +136,10 @@ gives.
 
 ### Simulator
 
-The simulator finds the burn-back. For each point in the cross-section, it calculates the distance to the original
-port outline. This is the grass-fire rule, done numerically. Try the presets, then change one dimension at a time.
+The simulator finds the burn-back. The map colours each point by its distance to the original port outline: this is the
+grass-fire rule. The burning area comes from the exact shape of the front: straight edges stay parallel to themselves,
+corners open into arcs, and the case cuts the front. In the tail-off, the burn rate does not go below its value at 1 atm.
+Try the presets, then change one dimension at a time.
 
 <BurnbackSim />
 
@@ -146,9 +148,10 @@ Things to try:
 - **Tube → star.** With the same propellant and the same case, the star makes the thrust curve flatter, but it leaves a
   sliver. Look at the burn map. The sliver is the propellant between the star valleys and the case when the flame first
   touches the wall.
-- **Make the star points deeper** (larger tip diameter). The profile changes from neutral to regressive.
+- **Make the star points deeper,** with a tip diameter of 130 mm. The area is almost constant, but only until the flame
+  gets to the case after 10 mm. Then 51% of the propellant is left as sliver, and the pressure falls for most of the burn.
 - **BATES:** change the segment length away from $(3D+d)/2$ and look at the tilt of the trace.
-- **Make the tube port smaller,** to 50 mm. The port-to-throat warning comes on.
+- **Make the tube port smaller,** to 45 mm. The port-to-throat warning comes on.
 
 ### Worked example: tube grain by hand
 
@@ -168,7 +171,7 @@ $C_F = 1.5$. The throat is sized so that the peak pressure is 7 MPa.
 5. **Mass and impulse.** $m_p = \frac{\pi}{4}(150^2 - 80^2) \times 600 \times 1770 \times 10^{-9} = 13.4$ kg, and
    $I_t = 1.5 \times 1540 \times 13.4 = 31.0$ kN·s. Thus the average thrust is approximately 6.1 kN.
 
-The tube preset of the simulator gives these numbers within approximately 1%. The automated tests check the two.
+The tube preset of the simulator gives the same numbers. The automated tests check the two.
 
 <Aside type="caution" title="Where the burn-back model stops">
   Real motors have effects that this model does not include. **Erosive burning:** fast gas along the bore increases

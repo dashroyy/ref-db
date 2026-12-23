@@ -185,7 +185,7 @@ export function evaluate(text: string): number {
   return i === s.length && Number.isFinite(v) ? v : NaN;
 }
 
-/** The burn-back of a design, on a grid that is quick enough to follow a drag (within 1.5% of the fine one). */
+/** The burn-back of a design. `n` is only the fineness of its picture: the curve is exact. */
 export const burnBackOf = (d: MotorDesign, n = 240): BurnBack => burnBack(grainOf(d), 160, n);
 
 /** Mass of the case tube, its insulation and the charge, kg. The domes, closures and nozzle are left out. */

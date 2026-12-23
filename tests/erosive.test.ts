@@ -130,13 +130,13 @@ test('the worked example: the long tube and the star of the grain page', () => {
   // the star preset, its throat sized by the grain page for a 7 MPa peak
   const star = { kind: 'star', points: 7, tipD: 110, valleyD: 40 } as const;
   const Dt = throatForPeak(burnBack({ od: 150, length: 600, segments: 1, burningEnds: 0, port: star }), PROP, 7);
-  close(Dt, 36.50, 0.01);
+  close(Dt, 36.52, 0.01);
   const b = burn1D({ od: 150, length: 600, port: star, prop: PROP, gas: GAS, law: MUKUNDA_PAUL, throatD: Dt });
-  close(b.peak0.p, 7.0, 0.01); close(b.start.p0D, 6.50, 0.01);
+  close(b.peak0.p, 7.0, 0.01); close(b.start.p0D, 6.46, 0.01);
   close(b.sec.dh(0), 25.1, 0.1, 'the hydraulic diameter of the star');
-  close(b.peak.p, 7.94, 0.02, 'the erosive peak at ignition');
+  close(b.peak.p, 7.89, 0.02, 'the erosive peak at ignition');
   assert.equal(b.peak.t, 0);
-  close(b.peak.p / b.peak0.p - 1, 0.134, 0.005, 'the allowance for the MEOP build-up');
+  close(b.peak.p / b.peak0.p - 1, 0.127, 0.005, 'the allowance for the MEOP build-up');
 });
 
 test('a port that opens toward the nozzle end (taper)', () => {

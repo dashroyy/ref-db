@@ -4,7 +4,7 @@
 // grain. Units: mm, MPa, s and kg unless stated; the correlations work in SI. Shown and derived on
 // /motor/erosive-burning/. Screening only: a production prediction calibrates its erosive law on firings.
 
-import { burnBack, performance, type BurnBack, type Port, type Propellant } from './grain.ts';
+import { burnBack, performance, slowestRate, type BurnBack, type Port, type Propellant } from './grain.ts';
 import { equilibriumPressure } from './ballistics.ts';
 
 export const G0 = 9.80665;
@@ -267,7 +267,7 @@ export interface Section {
   A0: number; // port area as cast, mm²
 }
 
-/** Section tables for a grain of diameter od and length L. A round port is exact; other ports use the grid burn-back. */
+/** Section tables for a grain of diameter od and length L. A round port gets finer steps; other ports use burnBack(). */
 export function section(od: number, length: number, port: Port, n = 400): Section {
   const R = od / 2, caseArea = Math.PI * R * R;
   let bb: BurnBack;
@@ -289,8 +289,10 @@ export function section(od: number, length: number, port: Port, n = 400): Sectio
   const lerp = (y: number, f: (s: (typeof st)[number]) => number) => {
     if (y <= 0) return f(st[0]);
     if (y >= last) return f(st[st.length - 1]);
-    const u = (y / last) * (st.length - 1), i = Math.min(st.length - 2, Math.floor(u)), w = u - i;
-    return f(st[i]) * (1 - w) + f(st[i + 1]) * w;
+    let i = 0, hi = st.length - 1; // the steps are not even: burnBack() puts one at the first contact with the case
+    while (hi - i > 1) { const m = (i + hi) >> 1; if (st[m].y <= y) i = m; else hi = m; }
+    const w = (y - st[i].y) / (st[hi].y - st[i].y);
+    return f(st[i]) * (1 - w) + f(st[hi]) * w;
   };
   const P = (y: number) => (y >= bb.burnout ? 0 : lerp(y, (s) => s.perimeter));
   const A = (y: number) => (y >= bb.burnout ? caseArea : Math.min(caseArea, lerp(y, (s) => s.portArea)));
@@ -412,7 +414,7 @@ export function burn1D(i: Burn1DInputs): Burn1D {
   const trace: Burn1DPoint[] = [], profiles: { t: number; r: number[] }[] = [];
   const touch = { head: NaN, aft: NaN };
   let t = 0, mass = 0, guess: number | undefined, prevM = 0, end = NaN;
-  const dy = sec.burnout / steps;
+  const dy = sec.burnout / steps, slow = slowestRate(prop);
   for (let k = 0; k < 20 * steps; k++) {
     const f = flowAt(y, guess);
     if (!f.ok) {
@@ -425,7 +427,7 @@ export function burn1D(i: Burn1DInputs): Burn1D {
     profiles.push({ t, r: y.map((v) => Math.sqrt(sec.A(v) / Math.PI)) });
     if (k > 0) mass += ((f.mdot + prevM) / 2) * (t - trace[trace.length - 2].t);
     prevM = f.mdot;
-    const r1 = f.rates.map((r, j) => (y[j] < sec.burnout ? r : 0));
+    const r1 = f.rates.map((r, j) => (y[j] < sec.burnout ? Math.max(slow, r) : 0));
     const rMax = Math.max(...r1);
     if (!(rMax > 0)) { end = t; break; }
     // a step of dy at the fastest cell, but land on the next burnout of a cell, so that the end of the burn is exact
@@ -434,7 +436,7 @@ export function burn1D(i: Burn1DInputs): Burn1D {
     const yP = y.map((v, j) => v + r1[j] * dt);
     const fP = flowAt(yP, f.pHead);
     // a cell that the predictor takes to burnout still regresses at its rate there; the clamp below ends it
-    const r2 = fP.ok ? fP.rates.map((r, j) => (r1[j] > 0 ? r : 0)) : r1;
+    const r2 = fP.ok ? fP.rates.map((r, j) => (r1[j] > 0 ? Math.max(slow, r) : 0)) : r1;
     const yN = y.map((v, j) => Math.min(sec.burnout, v + ((r1[j] + r2[j]) / 2) * dt));
     for (const [key, j] of [['head', 0], ['aft', N - 1]] as const) {
       if (Number.isNaN(touch[key]) && y[j] < sec.web && yN[j] >= sec.web) {
