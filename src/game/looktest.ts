@@ -110,7 +110,7 @@ function start() {
   // The quality of the picture: chosen by the player and remembered, or automatic. Then it starts high and steps down while the frames are slow
   const Q_KEY = 'refdb-motor-picture', kept_ = (() => { try { return localStorage.getItem(Q_KEY); } catch { return null; } })(), names = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
   let pace: ReturnType<typeof makePace> | null = null;
-  const tellQuality = () => { $<HTMLSelectElement>('quality').value = pace ? 'auto' : q; num('q-auto', pace ? `Automatic (${names[q]})` : 'Automatic'); num('q-note', !pace ? 'Your choice is kept for the next visit.' : pace.heldAt ? `Your screen draws about ${Math.round(1000 / pace.heldAt)} pictures a second, whatever the quality.` : q !== pace.first ? `Lowered from ${names[pace.first]}, because the picture was not smooth. Choose another quality to keep it.` : 'It is lowered by itself when the picture is not smooth.'); };
+  const tellQuality = () => { $<HTMLSelectElement>('quality').value = pace ? 'auto' : q; num('q-auto', pace ? `Automatic (${names[q]})` : 'Automatic'); num('q-note', !pace ? 'Your choice is kept for the next visit.' : pace.heldAt ? `Your screen draws about ${Math.round(1000 / pace.heldAt)} pictures a second, whatever the quality.` : q !== pace.first ? `Lowered from ${names[pace.first]}, because the picture was not smooth. Choose another quality to keep it.` : 'Automatic lowers the quality when the picture is not smooth.'); };
   const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; pace = own_ || manual ? null : makePace(weak ? 'low' : 'high'); q = own_ ? (v as Q) : weak ? 'low' : 'high'; if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
   const build = () => {
     const c = QUALITY[q], w = stage.clientWidth, h = stage.clientHeight, px = Math.min(devicePixelRatio || 1, c.px);
@@ -151,7 +151,7 @@ function start() {
     const R = d.caseOd / 2000, x1 = range.exit.x, x0 = x1 - overall(d).length / 1000, y = range.exit.y, K = range.size, ring = (x: number, r: number): V3[] => Array.from({ length: 8 }, (_, i) => [x, y + r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]);
     if (name === 'range.close') return { points: [...ring(x1 - 0.42 * Math.max(0.5, d.caseOd / 200), R * 1.18), ...ring(x1 + 0.55 * K, 0.16 * K)], room: all(small ? 8 : 20) };
     const motor = [...ring(x0 - 0.06, R * 0.6), ...ring(x0 + 0.1, R), ...ring(x1, Math.max(R, d.exitD / 2000))]; if (name === 'range.motor') return { points: motor, room: all(small ? 14 : 34) };
-    return { points: [...motor, [x0 - 0.35, 0.05, 0.3], [x1, 0.05, 0.3], ...(name === 'range.wide' ? ring(x1 + 3.3 * K, 0.42 * K) : [])], room: all(small ? 8 : 24) };
+    const floor = Math.max(0.05, y - Math.max(0.95 * (x1 - x0), K)); return { points: [...motor, [x0 - Math.min(0.35, 0.3 * (x1 - x0)), floor, 0.3], [x1, floor, 0.3], ...(name === 'range.wide' ? ring(x1 + 3.3 * K, 0.42 * K) : [])], room: all(small ? 8 : 24) };
   };
   /** The cards that lie over the picture now, px. */
   const cards = (): Rect[] => { const s = stage.getBoundingClientRect(), W = s.width; return [...document.querySelectorAll<HTMLElement>('.tools, #stats, #legend, #verdict')].flatMap((e) => { if (e.offsetParent === null) return []; const r = e.getBoundingClientRect(); return r.height && r.top < s.bottom - 4 && r.bottom > s.top + 4 ? [e.className.includes('tools') ? { x0: 0, x1: W, y0: 0, y1: r.bottom - s.top } : { x0: r.left - s.left, x1: r.right - s.left, y0: r.top - s.top, y1: r.bottom - s.top }] : []; }); };
@@ -176,7 +176,7 @@ function start() {
   const go = (m: typeof mode) => {
     endLost(); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === m));
-    ctl.minDistance = m === 'studio' ? 0.25 : 0.7; ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
+    ctl.minDistance = m === 'studio' ? 0.25 : 0.45; ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); } verdict('', '');
     setView('normal', false); build(); chart(); legend(); tellStats(); autoWas = ''; aimAt(m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
@@ -387,7 +387,7 @@ function start() {
       if (k in inner) { const p = onScreen((k === 'charge' ? -0.12 : 0.22) * (D.grainLength / 1000), inner[k as 'charge'] / 1000, 0); return { key: k, name: CALLED[k]!, over: p, under: p }; } // on the cut
       const ring = Array.from({ length: 24 }, (_, i) => onScreen((s.x0 + s.x1) / 2 - (k === 'case' ? 0.3 * (s.x1 - s.x0) : 0), s.r * Math.cos((i * Math.PI) / 12), s.r * Math.sin((i * Math.PI) / 12))); return { key: k, name: CALLED[k]!, over: ring.reduce((a, b) => (b[1] < a[1] ? b : a)), under: ring.reduce((a, b) => (b[1] > a[1] ? b : a)) };
     }).sort((a, b) => a.over[0] - b.over[0]), stage.clientWidth, stage.clientHeight, all.length ? cards() : [], studio.selected);
-    studio.marks.forEach(({ t: v, at }, i) => { const e = (timeEls[i] ??= $('names').appendChild(h('span', { className: 'n' }))), [x, y] = onScreen(at.x, at.y, at.z), s = secs(v); e.hidden = false; if (e.textContent !== s) e.textContent = s; e.style.transform = `translate(${(x + 4).toFixed(1)}px, ${(y - 9).toFixed(1)}px)`; }); for (let i = studio.marks.length; i < timeEls.length; i++) timeEls[i].hidden = true;
+    const times = stage.clientWidth < 560 ? [] : studio.marks; times.forEach(({ t: v, at }, i) => { const e = (timeEls[i] ??= $('names').appendChild(h('span', { className: 'n' }))), [x, y] = onScreen(at.x, at.y, at.z), s = secs(v); e.hidden = false; if (e.textContent !== s) e.textContent = s; e.style.transform = `translate(${(x + 4).toFixed(1)}px, ${(y - 9).toFixed(1)}px)`; }); for (let i = times.length; i < timeEls.length; i++) timeEls[i].hidden = true;
   };
   const tags = $('tags'), tagEls = ['t1', 't2', 't3', 't4'].map((k) => { const e = h('div', { className: `tag ${k}` }, h('i'), h('span')); tags.append(e); return e; }), at3 = new THREE.Vector3();
   const drawTags = () => {
@@ -550,7 +550,7 @@ function start() {
     if (!yard && !soon && now - touched > 2500) { soon = true; rest_(() => { soon = false; if (yard || performance.now() - touched < 1500 || document.hidden) return; renderer.setRenderTarget(composer.renderTarget1); void renderer.compileAsync(theRange().scene, cam); renderer.setRenderTarget(null); pace?.rest(); was = performance.now(); }); }
   };
   let drew = false, soon = false; const rest_ = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f) : setTimeout(f, 200));
-  let sized = ''; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; box.style.setProperty('--under', `${innerWidth > 860 ? document.querySelector<HTMLElement>(`.tools.${mode}`)!.offsetHeight + 20 : 8}px`); if (s === sized) return; const first = !sized; sized = s; if (!first) { build(); chart(); } }).observe(stage);
+  let sized = '', narrow = stage.clientWidth < 560; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; box.style.setProperty('--under', `${innerWidth > 860 ? document.querySelector<HTMLElement>(`.tools.${mode}`)!.offsetHeight + 20 : 8}px`); if (s === sized) return; const first = !sized; sized = s; if (narrow !== stage.clientWidth < 560) { narrow = !narrow; stats.open = !narrow && $('verdict').hidden; folded = !narrow && !stats.open; } if (!first) { build(); chart(); } }).observe(stage);
   $('b-copy').onclick = async () => { const text = `Rocket Design Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
   setQuality(kept_);
   // ---- the design changes: redraw what depends on it. During a drag the 3D follows a moment later ----

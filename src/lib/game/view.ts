@@ -26,14 +26,16 @@ export function fitView(points: readonly V3[], toward: V3, fov: number, W: numbe
   return { pos: at(cz), target: at(zt), size: 1 / Math.max(1e-6, zt - cz) };
 }
 
-/** Every way to keep clear of the cards that lie over the picture: past each one either beside it or above (below) it. */
+/** Every way to keep clear of the cards that lie over the picture: past each one either beside it or above (below) it.
+ * If only a strip would be left, the motor goes behind the largest card: that is better than a motor too small to see. */
 export function freeParts(W: number, H: number, cards: readonly Rect[]): Inset[] {
   let out: Inset[] = [{ l: 0, t: 0, r: 0, b: 0 }];
   for (const c of cards) out = out.flatMap((q) => {
     if (c.x1 <= q.l || c.x0 >= W - q.r || c.y1 <= q.t || c.y0 >= H - q.b) return [q]; // it is out of the way already
     const left = c.x0 + c.x1 < W, top = c.y0 + c.y1 < H; return [left ? { ...q, l: Math.max(q.l, c.x1) } : { ...q, r: Math.max(q.r, W - c.x0) }, top ? { ...q, t: Math.max(q.t, c.y1) } : { ...q, b: Math.max(q.b, H - c.y0) }];
   });
-  const roomy = out.filter((q) => W - q.l - q.r > 0.2 * W && H - q.t - q.b > 0.2 * H); return roomy.length ? roomy : [{ l: 0, t: 0, r: 0, b: 0 }];
+  const roomy = out.filter((q) => W - q.l - q.r > 0.36 * W && H - q.t - q.b > 0.27 * H); if (roomy.length || !cards.length) return roomy.length ? roomy : out;
+  const size = (c: Rect) => (c.x1 - c.x0) * (c.y1 - c.y0), big = cards.reduce((a, b) => (size(b) > size(a) ? b : a)); return freeParts(W, H, cards.filter((c) => c !== big));
 }
 
 /** Seconds of burning in one band of the burn map, so that a burn of any length has about 7 to 17 of them. */

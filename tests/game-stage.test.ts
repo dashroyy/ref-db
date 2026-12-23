@@ -28,6 +28,7 @@ test('the free parts of a picture lie clear of every card', () => {
   const cards = [{ x0: 0, y0: 0, x1: 856, y1: 60 }, { x0: 506, y0: 430, x1: 844, y1: 618 }, { x0: 12, y0: 500, x1: 292, y1: 618 }], all = freeParts(856, 630, cards); assert.ok(all.length > 1);
   for (const q of all) for (const c of cards) assert.ok(c.x1 <= q.l || c.x0 >= 856 - q.r || c.y1 <= q.t || c.y0 >= 630 - q.b);
   assert.deepEqual(freeParts(300, 300, [{ x0: 0, y0: 0, x1: 300, y1: 300 }]), [{ l: 0, t: 0, r: 0, b: 0 }]); // nothing is free: use it all
+  assert.deepEqual(freeParts(520, 430, [{ x0: 0, y0: 0, x1: 520, y1: 110 }, { x0: 170, y0: 190, x1: 508, y1: 418 }]), [{ l: 0, t: 110, r: 0, b: 0 }]); // a strip of a quarter is not enough: go behind the card, not behind the tools
 });
 
 test('the burn map has 7 to 17 bands for every burn time', () => {
