@@ -1,7 +1,8 @@
 # Rocket Design Simulator: plan
 
-Status: December 2026. A first version of step 0, the look test, is built and waits for a check on a real graphics card.
-Nothing else is built. The name is **Rocket Design Simulator**.
+Status: December 2026. Live at `/game/`. Steps 0 to 5 of the build order have a first full version: design, stress view, making and
+inspection, contracts at three levels with a rival's bid, a contract of the day, firing, batch and debrief. The campaign and
+the online ranking are not built.
 
 ## The idea
 
@@ -21,13 +22,14 @@ FEA and CFD software, choose how it is made and inspected, and then watch it fir
 | Warnings | The game shows only the margins the player chose to check |
 | Big moment | A static firing, with a slow-motion replay |
 | Length | 20 to 30 minutes for one contract |
-| Look | Dark studio for design, night test range for the firing |
-| Score | Hard requirements are pass or fail; each contract then sets its own weights |
+| Look | Dark studio for design. A test range in a wooded valley for the firing, by day at first; dusk and night can be chosen |
+| Score | Hard requirements are pass or fail; then the design stands against a rival's bid, with the weights of the customer |
+| Money | Pounds, to match the cost page |
 | Customers | Fictional missile manufacturers |
 | Motor size | About 100 to 500 mm diameter |
 | Devices | Desktop first, with quality settings for ordinary laptops |
 | Leaderboard | Online daily ranking, nickname only, no account |
-| Technology | Three.js in the browser, models from Blender, on the existing site |
+| Technology | Three.js in the browser, on the existing site. Every shape and texture is made in code |
 | First build | One complete contract, polished to near-final quality |
 
 ## One contract, start to finish
@@ -41,16 +43,11 @@ FEA and CFD software, choose how it is made and inspected, and then watch it fir
 | 5. Fire | 1–2 min | Picks the firing temperature, arms the stand and fires | The motor built is not quite the motor drawn |
 | 6. Debrief | 3 min | Replays the firing, sees the cause and the score, redesigns or submits | Links to the exact page behind each result |
 
-### Sample contract (for the first build)
+### The demonstration contract
 
 > **Halden Dynamics: boost motor, demonstration batch**
-> Case outside diameter 200 mm or less. Total impulse 75 kN·s or more. Largest burning area no more than 1.5 times the
-> smallest during the main burn. Fires from −40 °C to +60 °C. 12 units.
-> Weights: lead time 35%, unit cost 30%, robustness 20%, mass 15%.
-
-Checked against `src/lib/grain.ts` with illustrative propellant values and a 900 mm charge: a plain round bore meets the
-impulse but fails the burning-area limit (3.1), while a star port meets both. The case, seals, thermal design, cost and
-schedule are **not** checked yet. The budget and deadline need the new cost and schedule models before they get numbers.
+> 8 motors, 200 mm in diameter, that work from −40 °C to +60 °C. Weights: days 35%, cost 25%, mass 20%, motors lost 20%.
+> The rival bids 53.5 kg, £8,190 a motor, 77 days and 1 motor in 71 lost.
 
 ## The workstation
 
@@ -87,20 +84,20 @@ process capability and part cost. There are 474 materials with a price per kilog
 Measured in this environment: burn-back about 70 ms; the full design chain about 200 ms. Both go in a web worker so
 that the 3D view never stutters. `burn1D` still has to be timed with valid inputs.
 
-### New work
+### Models made for the game
 
-| Model | What it does | How we prove it |
+| Model | What it does | How it is checked |
 |---|---|---|
-| Lengthwise FEA | Stress and heat in the case, closures and nozzle (axisymmetric) | Thick-cylinder theory; `edgeExact` in `fea.ts` |
-| Cross-section FEA | Strain in the charge at star tips and slots, which are not axisymmetric | Published circular-bore and notch solutions |
-| As-built motor | Draws real dimensions, properties and flaws from the chosen processes | Same seed gives the same motor |
-| Failure sequence | Decides what fails first and when, during the burn | One test for each failure type |
-| Whole-motor cost | Adds parts, tooling, tests and batch learning | Worked example by hand |
-| Lead time | A network of steps with queues; the longest path sets the date | Worked example by hand |
-| Contract generator | Random contracts that always have a solution | Solve thousands automatically |
+| Burn-back | Exact front of a tube, star or slot at any depth, in place of a grid | Closed forms; burned volume against area |
+| Erosive burning | Pressure and speed along the port at each moment | The model of the erosive burning page |
+| Case stress | Finite elements over the length of the case, domes and closure (`fem.ts`, `shell.ts`) | Thick-cylinder and thin-shell theory |
+| Heat | Conduction through insulation and wall, at the tube and at the ends, up to 300 s after the burn | One-dimensional conduction |
+| As-built motor | Real sizes, properties and hidden flaws from the route and the inspections (`make.ts`) | The same seed gives the same motor |
+| Batch, cost and days | Every motor of a batch, with work done again; a network of steps, whose longest path sets the date (`plan.ts`, `cost.ts`) | Worked examples by hand |
+| Contracts | Made backwards from a rival whose design meets every line (`orders.ts`) | A test makes orders of every level and checks the rival |
 
-Two points need care. Propellant is almost incompressible, so ordinary elements give wrong stresses and the solver needs a
-mixed formulation. The site has no lead-time data, so every duration will be an illustrative game value and labelled so.
+Not built: strain in the charge at star tips and slots. Propellant is almost incompressible, so that needs a mixed formulation.
+The site has no data on lead times, so every duration is a game value and the page says so. So are flaw rates, tooling and work.
 
 ### What can go wrong on the stand
 
@@ -128,32 +125,39 @@ site already teaches. Proof testing screens large flaws but uses some life.
 
 ## Fair scoring
 
-1. **Gates.** Every hard requirement must be met, or the contract is failed. The player still gets a full debrief.
-2. **Categories.** Mass, unit cost, lead time, performance and robustness each score 0 to 100 against a reference design
-   that the generator found.
-3. **Weights.** The contract sets them and shows them from the start.
-4. **Robustness** comes from many simulated firings of the same design. The firing the player watches is one of them, so a
-   lucky or unlucky run cannot decide the score.
+1. **Lines.** Every line of the order must be met before anything can be delivered.
+2. **Rival.** Mass, cost, days and motors lost are compared with the bid of a rival. As good as the rival is 50 points; 100 points
+   take 12% less mass, 20% less cost, 20% fewer days, or no more than 1 motor in 250 lost. The customer sets the weights.
+3. **Call.** The peak pressure, burn time and impulse of the first firing, called before it, are 10% of the total.
+4. **Batch.** Every motor of the batch is fired. The customer takes one lost motor for every 20. More sends the batch back.
+5. **Medals.** Bronze for an accepted batch, silver from 55 points, gold from 70, platinum from 85.
 
-Reading the website never costs points. Pages open in a side panel without leaving the game.
+The seed belongs to the order, so everyone has the same luck: a flaw waits in the same motor until an inspection looks for it.
+Balance was searched with 420 designs for each of 30 orders: no material and no route won more than 9 of the 30.
+
+Reading the website never costs points.
 
 ## Modes
 
-- **Contracts:** random customer, requirements and weights, in three difficulty levels.
-- **Campaign:** hand-made contracts that follow the site's phases: Select, Design, Size, Join, Verify, Detail, Make and
+- **Contracts:** eight invented customers, each with a kind of motor of its own, at three levels. The code of an order, or a link with
+  `#c=`, gives the same order to everyone.
+- **Contract of the day:** the same for everyone, changed at 00:00 UTC, with a streak. An online ranking is not built.
+- **Career:** medals and five ranks, kept in the browser.
+- **Sandbox** and eleven **lessons**.
+- **Campaign (not built):** hand-made contracts that follow the site's phases: Select, Design, Size, Join, Verify, Detail, Make and
   Release. Each one makes one phase decisive. The finale uses all of them.
-- **Daily:** the same contract for everyone, changed at 00:00 UTC, with an online ranking.
 
 ## The look
 
 - **Studio:** near-black, large soft lights, brushed and machined metal, composite weave, shallow depth of field when idle
   and full sharpness when working.
-- **Range:** night, wet concrete, floodlights, haze. When the motor lights, the plume becomes the main light source.
+- **Range:** a clear day in a wooded valley: blue sky, white clouds, a dense wood behind a concrete apron, an open shelter. By day the
+  jet is short, white and very bright, with little smoke unless the propellant makes it. At night the plume is the main light.
 - **Firing effects:** layered plume with shock diamonds, rolling smoke lit from inside, sparks, heat shimmer, nozzle glow,
   dust, camera shake and sound that arrives late from distance.
 - **Failures:** debris with rigid-body physics, a jet from the joint, a flash, then a slow replay with the case cut away
   and the stress and temperature drawn on it.
-- **Interface:** the site's IBM Plex type and colours, thin lines, no toy-like buttons.
+- **Interface:** Saira type with a stencil title, the site's colours, thin lines, no toy-like buttons.
 
 | Target | Value |
 |---|---|
@@ -161,18 +165,17 @@ Reading the website never costs points. Pages open in a side panel without leavi
 | Office laptop, Low setting | 30 frames per second |
 | First download | 30 MB or less |
 
-Settings are Low, Medium, High and Ultra, plus reduced motion, reduced flashing and separate volume controls. The build
-container has no graphics card, so smoothness must be checked on real computers.
+Settings are Low, Medium, High and Ultra, with an automatic choice, less shake and flash, and sound on or off. The build
+container has no graphics card. On one real card (RTX 5070 Ti, with another program running) the version before this one drew more
+than 140 frames per second at 1920×1080 on every setting, and more than 80 at 5120×1440. Slow laptops are not measured.
 
 ## Technology
 
 | Part | Choice | Reason |
 |---|---|---|
 | 3D | Three.js | Already in the site; uses the tested physics without a rewrite |
-| Models | Blender, scripted, exported as compressed glTF | Checked: modelling, rendering and export work here |
-| Motor shapes | Generated in code from the dimensions | They must change as the player edits |
-| Debris | Rapier physics library | Runs in the browser |
-| Heavy maths | Web workers | Keeps the view smooth |
+| Shapes and textures | Generated in code | The motor must change as the player edits, and the download stays small |
+| Heavy maths | Web workers for the flow and the orders, small steps for the rest | Keeps the view smooth |
 | Page | `/game/`, with code in `src/game/` and physics in `src/lib/` | One source of truth for every formula |
 | Saves | Browser storage, with export to a file | No account |
 | Leaderboard | A small separate service | GitHub Pages cannot store scores |
@@ -213,32 +216,35 @@ Each step ends with something to play or look at, and a reason to stop if it is 
 | 6. Campaign | Hand-made contracts and links to the pages | Each phase has its contract |
 | 7. Daily | Leaderboard service and share card | Scores are checked by the service |
 
-### What step 0 holds now
+### What it holds now
 
 The page is `/game/`, reached from the flame icon beside the star map. Search engines are asked to skip it, and it is not
 in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/`.
 
-| File | Holds |
+| File in `src/lib/game/` | Holds |
 |---|---|
-| `src/lib/game/motor.ts` | Motor design, firing, throat wear, defects, Mach number |
-| `src/lib/game/stock.ts` | The materials and the invented propellants to choose from; a test compares the values with the site's library |
-| `src/lib/game/heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s after it |
-| `src/lib/game/cfd.ts` | The flow solver: nozzle and jet, axisymmetric Euler equations with an eddy viscosity |
-| `src/lib/game/exhaust.ts` | Smoke and noise from the motor, the cases for the solver, its results packed for the graphics card |
-| `src/lib/game/contract.ts` | The sample contract, its checks with their working, the batch, the score, the sandbox ranges |
-| `src/lib/game/results.ts` | Every result with its meaning and working, where the specific impulse goes, and what a change of 5% does |
-| `src/lib/game/lessons.ts` | The ten lessons: a motor with a fault, goals that are measured, a hint, an answer. A test checks both ends |
-| `src/game/report.ts`, `learn.ts` | The window with the results, losses, what if and saved designs, and the list of lessons |
-| `src/game/panel.ts` | Contract or sandbox, dimensions and materials, undo, the cross-section with handles |
-| `src/game/guide.ts` | The pop-up guide for a first visit. The Guide button opens it again |
-| `src/game/geometry.ts`, `materials.ts` | The 3D motor, built from the design, and every texture, made in code |
-| `src/game/studio.ts`, `range.ts` | The two scenes |
-| `src/game/views.ts` | Infrared, ultraviolet and UV-lamp views |
-| `src/game/flow.ts`, `flow.worker.ts`, `flowpanel.ts` | Solving in the background, and the panel beside the range |
-| `src/game/smoke.ts`, `plume.ts`, `particles.ts`, `sound.ts` | Smoke, exhaust, sparks and debris, sound |
-| `src/game/looktest.ts` | Camera, controls, chart, sensors, quality levels |
+| `motor.ts`, `chamber.ts`, `portburn.ts` | Motor design, firing with erosive burning, throat wear, defects, resonance |
+| `stock.ts` | The materials and the invented propellants to choose from; a test compares the values with the site's library |
+| `outline.ts`, `mass.ts` | The outline of every part. The picture, the mass and the mesh all use it |
+| `heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s after it |
+| `fem.ts`, `shell.ts` | The finite-element model of the case, domes and closure |
+| `cfd.ts`, `exhaust.ts` | The flow solver for the nozzle and the jet; smoke and noise |
+| `make.ts`, `plan.ts`, `cost.ts`, `making.ts` | Routes, inspections, hidden flaws, proof test; the batch, its bill and its days; what the Make tab shows |
+| `contract.ts`, `orders.ts`, `score.ts`, `career.ts`, `desk.ts` | The lines of an order and their checks; the generator; the score; the career; the designs kept for each order |
+| `results.ts`, `repair.ts`, `words.ts` | Every result with its meaning and working; why a case burst and what would mend it; the explained words |
+| `lessons.ts`, `view.ts`, `link.ts` | The lessons, camera places, the link that holds a design |
 
-- **Learn:** ten lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
+| File in `src/game/` | Holds |
+|---|---|
+| `looktest.ts` | The page: tabs, quality levels, chart, sensors, the firing |
+| `panel.ts`, `makepage.ts`, `board.ts`, `rack.ts` | The Design pane, the Make tab, the contract board, the batch with its debrief |
+| `report.ts`, `learn.ts`, `guide.ts`, `words.ts` | Results and Compare, the lessons, the guide for a first visit, the small ? |
+| `studio.ts`, `geometry.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
+| `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts`, `sound.ts` | The range, the stand, and what comes out of the motor |
+| `flow.worker.ts`, `orders.worker.ts` | Solving the flow and making the orders beside the page |
+| `camera.ts`, `icons.ts`, `dom.ts`, `flow.ts`, `flowpanel.ts`, `insidepanel.ts` | Camera, icons, small helpers, the panels beside the range |
+
+- **Learn:** eleven lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
   works. The player's own design is kept and comes back.
 - **Full results:** each number opens to its meaning, its working and the page of the site. Then the losses, from a perfect
   nozzle at the peak pressure down to this motor; what 5% more on each size does; and up to eight saved designs side by
@@ -246,13 +252,15 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Charge:** one to eight segments, with no, one or two burning ends on each. The gaps leave the insulation bare from the
   start, and the heat model takes that into account. The resonance and the gas speed still use one port.
 - **Look:** a name on the case and nine paints.
-- **Contract:** six lines to meet at the lowest mass, a prediction before the firing, a batch of 12, a score. The customer
-  sets the diameter; the shape, the materials, the closure and the propellant type are the player's. The case may get to
-  180 °C, or to the limit of its own material if that is lower. The best design found by a search weighs 29.1 kg (tube,
-  liner and charge: wound carbon, propellant B) and marks 100 points for mass. The steel sample is 43.8 kg. Cost is not
-  scored, so nothing yet speaks against the dear materials.
-- **Failure:** a burst plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure.
-  A batch that misses a line gives "Contract lost". The card that follows says why.
+- **Contract:** the lines of the order, checked with their working on demand. The customer sets the diameter; the shape, the
+  materials, the closure, the propellant and the making are the player's. Each order keeps its own design and its own locked call.
+- **Make:** route of the case (rolled and welded, flow formed, from bar, wound), its inspection, a proof test, the inspection of the
+  charge. The page shows cost, days and motors lost for each choice, the wall with the flaw that is found and the flaw that
+  bursts it, and the schedule with its longest path.
+- **Batch:** every motor of the order is fired at its own temperature and stands in a rack with its result. A lost motor opens to its
+  story: what broke, which decision let it through, what would have found it, and the page about it. Any motor can be watched in 3D.
+- **Failure:** a burst plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure. The card
+  that follows says why.
 - **Sandbox:** everything can be changed. Size: case diameter 80 to 400 mm and charge length; the nozzle can follow, to
   keep the pressure. Handles on the motor change its shape by dragging: diameter, length, dome, throat, exit and cone.
   The contract has every handle but the diameter. A design sent there from another diameter is scaled, and its charge gets
@@ -261,7 +269,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   and O-ring. Six invented propellants, described by performance numbers only, and each number can be changed. On the
   range: temperature, cracks, a flaw in the case, wear, time of day, wind, humidity. A random design, and a link that holds
   the design.
-- **Studio layers:** burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
+- **Studio layers:** stress, burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
   infrared, sensors, and a UV lamp with penetrant.
 - **Computed:** burn-back, pressure, thrust, hoop stress, burst of the tube, the domes and the closure (the weakest goes
   first), mass of the parts as drawn, throat wear, Mach number, the temperatures of the case
@@ -282,8 +290,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   the propellant; the strength of the charge and of the case does not change. A contract starts at the temperature that
   the customer asks for, and its prediction at that temperature is not drawn, because calling it is the game.
 - **Pressure in the chamber:** gas added evenly along a port of constant area, no friction, then isentropic to the throat
-  (the model of the erosive burning page). The front of a tight port sees more than the nozzle. The case is still checked
-  at the pressure at the nozzle, and erosive burning is not in the firing.
+  (the model of the erosive burning page). The front of a tight port sees more than the nozzle. The case is checked at the
+  front pressure, and the charge burns faster where the gas is fast (erosive burning).
 - **Resonance:** the three first waves along the chamber, with the real lengths and port area, and 1T, 2T and 1R for a round
   port of the same area. Linear growth: fed by the burning surface with a two-parameter response function (A = 14,
   B = 0.8, the same for every propellant), lost at a short nozzle, in flow turning and to particles of one size. The
@@ -296,8 +304,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Drawn only:** the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
   the debris, and the O-ring, which only has its usual temperature range as a remark.
 - **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension and threads
-  in shear, without bending, prying or preload; a wound case as one strength from netting analysis. In the contract the
-  closure is not checked.
+  in shear, without bending, prying or preload; a wound case as one strength from netting analysis. The stress view adds
+  bending and prying, and takes no points.
 - **Heat:** the motor starts at the temperature of its conditioning, and the contract judges the case at +60 °C, at the
   hotter of two places: behind the charge, and at the ends, where the insulation is bare from ignition. The insulation wears
   at the rate of the material library, a quarter of it along the tube (illustrative). Insulation behind the charge meets the
@@ -305,39 +313,32 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), radiation from the
   gas, and the heat that charring absorbs. The outside of the case is always in air at 20 °C.
 - **Drawn in proportion:** what has no dimension of its own, such as the nozzle housing, grows with the diameter.
-- **Cost** is a rough estimate: library prices per kg, with game values for waste, work and propellant. It is not scored.
-- Speed on a real graphics card is **not known**. The button "Copy speed report" gives the numbers.
+- **Cost** uses library prices per kg, with game values for tools, waste, work, inspection and propellant. The bill of the batch is
+  scored; the summary on the bench shows a rough cost of one motor.
+- "Copy speed report" in Settings gives the frame rate and the graphics card.
 
-## Suggested additions (not agreed yet)
+## Next
 
-First versions of "call your shot", "show the working", "fire the batch" and the CAD controls are in step 0, to try.
+Asked for: many more ways to build the motor (charge bonded or loose, other cases, more nozzles), more materials and kinds of propellant
+(invented numbers only), better result pages, more accurate models with sources, and better graphics.
 
-Later: events in the middle of a contract (a late supplier, a part out of tolerance), a failure-investigation mode, drawing
-sign-off, a mass-against-cost chart of all valid designs, cost and lead time in the score, contracts for other diameters, and a one-page
-design report.
+Ideas, not agreed: a size setting for the interface and a layout for very wide screens, events in the middle of a contract (a late
+supplier, a part out of tolerance), a failure-investigation mode, drawing sign-off, a chart of mass against cost, a one-page design
+report.
 
 ## Risks
 
 | Risk | What we do |
 |---|---|
-| The look falls short in a browser | Step 0 tests it before anything else is built |
-| It feels like homework | Play-test step 4 with real engineers before adding content |
+| The look falls short in a browser | Every round is looked at in pictures, and on a real graphics card |
+| It feels like homework | Play-test it with real engineers |
 | A failure feels unfair | Every failure has a visible cause and a page |
-| One design always wins | The automatic solver looks for it across thousands of contracts |
-| Too much scope | Steps 5 to 7 wait until step 4 is fun |
+| One design always wins | A search over many orders counts which materials and routes win |
+| Too much scope | The campaign and the ranking wait until the contracts are fun |
 
 ## Still to decide
 
-1. The name of the game.
-2. Daily challenge: one scored attempt, or best of several?
-3. Real pounds, or a fictional currency? (The summary uses pounds, to match the cost page.)
-4. Can the player fire a cheap development motor before the scored one? (Suggested: yes, at a cost in money and days.)
-5. Sound: free licensed recordings, or generated in code?
-6. Which engineers will play-test step 4?
-
-## Ready for the first session at the PC
-
-- The graphics card and screen resolution of the PC, and the slowest laptop the game must run on.
-- Two or three screenshots of games or engineering software with the right look.
-- Permission to install Blender on the PC, if you want to edit the models yourself. It is optional.
-- Start with step 0.
+1. Can the player fire a cheap development motor before the scored one? (Suggested: yes, at a cost in money and days.)
+2. Sound: free licensed recordings, or made in code as now?
+3. Which engineers will play-test it?
+4. Is an online ranking worth a separate service?

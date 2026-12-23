@@ -24,8 +24,8 @@ import { BOLT_AREA, BOLT_CLASS } from './stock.ts';
 export type Level = Order['level'];
 /** `slack`: how much room a line leaves beside what the rival does. */
 export const LEVELS: Record<Level, { name: string; about: string; slack: number }> = {
-  0: { name: 'Demonstration', about: 'The same order for everyone, to start with', slack: 0.1 }, 1: { name: 'Apprentice', about: 'Generous limits', slack: 0.15 },
-  2: { name: 'Engineer', about: 'Tight limits and one special demand', slack: 0.08 }, 3: { name: 'Chief engineer', about: 'Very tight limits, two special demands, more heat and more cold', slack: 0.04 },
+  0: { name: 'Demonstration', about: 'The same order for everyone, to start with', slack: 0.1 }, 1: { name: 'Routine', about: 'Generous limits', slack: 0.15 },
+  2: { name: 'Demanding', about: 'Tight limits and one special demand', slack: 0.08 }, 3: { name: 'Severe', about: 'Very tight limits, two special demands, more heat and more cold', slack: 0.04 },
 };
 export interface Customer { name: string; mark: string; hue: number; voice: string }
 export const CUSTOMERS = {
