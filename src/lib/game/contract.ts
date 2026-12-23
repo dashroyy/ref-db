@@ -4,9 +4,10 @@
 import { burnBack, type BurnBack, type Port } from '../grain.ts';
 import { expansionState, machFromArea, pressureRatio } from '../nozzle.ts';
 import { LATE, bareCase, bondOf } from './heat.ts';
+import { massOf, type Mass } from './mass.ts';
 import { setMake, type Make } from './make.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
-import { burnLaw, caseRi, endInsulOf, fire, grainOd, grainOf, insulOf, metalOf, propOf, startPressure, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { burnLaw, caseRi, domeWallOf, endInsulOf, fire, grainOd, grainOf, insulOf, metalOf, propOf, startPressure, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 
 export const CONTRACT = { customer: 'Halden Dynamics', title: 'Boost motor, demonstration batch', impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, tCold: -40, tHot: 60, qty: 12 };
 export { CASE_METALS, metalOf };
@@ -23,6 +24,7 @@ export const FIELDS: Field[] = [
   { key: 'caseOd', part: 'motor', label: 'Case diameter', unit: 'mm', min: 80, max: 400, step: 1, sandbox: true },
   { key: 'wall', part: 'case', label: 'Wall', unit: 'mm', min: 0.6, max: 3, step: 0.05, wide: [0.4, 8], scales: true },
   { key: 'dome', part: 'case', label: 'Dome depth ÷ radius', unit: '', min: 0.3, max: 1, step: 0.05 },
+  { key: 'domeWall', part: 'case', label: 'Dome wall ÷ tube wall', unit: '', min: 1, max: 2, step: 0.05 },
   { key: 'insulation', part: 'insulation', label: 'Thickness', unit: 'mm', min: 1.5, max: 9, step: 0.1, wide: [0.5, 14], scales: true },
   { key: 'endInsulation', part: 'insulation', label: 'Thickness at the ends', unit: 'mm', min: 3, max: 18, step: 0.1, wide: [0.5, 28], scales: true },
   { key: 'points', part: 'charge', port: 'star', label: 'Star points', unit: '', min: 3, max: 9, step: 1, wide: [3, 12] },
@@ -62,7 +64,7 @@ export function rangeOf(f: Field, d?: MotorDesign): [number, number] {
 export function getField(d: MotorDesign, key: string): number {
   if (key === 'n') return +burnLaw(d).n.toFixed(4);
   if (key === 'r7') { const b = burnLaw(d); return +(b.a * 7 ** b.n).toFixed(2); }
-  if (key === 'dome') return d.dome ?? 0.5; if (key === 'segments') return d.segments ?? 1; if (key === 'ends') return d.ends ?? 0; if (key === 'endInsulation') return +endInsulOf(d).toFixed(2);
+  if (key === 'dome') return d.dome ?? 0.5; if (key === 'domeWall') return domeWallOf(d); if (key === 'segments') return d.segments ?? 1; if (key === 'ends') return d.ends ?? 0; if (key === 'endInsulation') return +endInsulOf(d).toFixed(2);
   if (FIELDS.some((f) => f.key === key && f.within === 'mix')) return num(propOf(d))[key];
   return key in d.port ? num(d.port)[key] : num(d)[key];
 }
@@ -170,7 +172,7 @@ export function randomDesign(r: () => number): MotorDesign {
   const p = propOf(d), want = 5 + 5 * r(), bb = burnBackOf(d, 160), A = Math.max(...bb.steps.map((s) => s.burnArea)), kn = (want * 1e6) ** (1 - p.n) / (p.rhoP * (p.a / 1000 / (1e6 ** p.n)) * p.cStar);
   d = setField(d, 'throatD', Math.sqrt((4 * A) / kn / Math.PI), true); d = setField(d, 'exitD', d.throatD * (2.2 + 0.9 * r()), true);
   d = setField(d, 'wall', ((1.2 + 1.4 * r()) * want * d.caseOd) / 2 / (d.uts * d.jointEff), true);
-  d = setBolts(d, { size: pick(boltSizes(d)), cls: pick(Object.keys(BOLT_CLASS)) }); return setBolts(d, { n: boltRoom(d, d.bolts!.size) * (0.4 + 0.6 * r()) });
+  d = setField(d, 'domeWall', Math.max(1, 0.6 + r()), true); d = setBolts(d, { size: pick(boltSizes(d)), cls: pick(Object.keys(BOLT_CLASS)) }); return setBolts(d, { n: boltRoom(d, d.bolts!.size) * (0.4 + 0.6 * r()) });
 }
 
 /** A sum typed into a dimension box: numbers with + − * / and brackets. NaN if it is anything else. */
@@ -192,7 +194,7 @@ export function evaluate(text: string): number {
 /** The burn-back of a design. `n` is only the fineness of its picture: the curve is exact. */
 export const burnBackOf = (d: MotorDesign, n = 240): BurnBack => burnBack(grainOf(d), 160, n);
 
-/** Mass of the case tube, its insulation and the charge, kg. The domes, closures and nozzle are left out. */
+/** Mass of the case tube, its insulation and the charge, kg, for the lessons. The domes, closures and nozzle are left out: massOf has them all. */
 export function tubeMass(d: MotorDesign, propMass: number) {
   const ro = d.caseOd / 2, ri = caseRi(d), rg = grainOd(d) / 2, L = d.grainLength;
   const shell = Math.PI * (ro * ro - ri * ri) * L * 1e-9 * d.caseRho, liner = Math.PI * (ri * ri - rg * rg) * L * 1e-9 * insulOf(d).heat.rho;
@@ -203,7 +205,7 @@ export function tubeMass(d: MotorDesign, propMass: number) {
 export const caseLimit = (d: MotorDesign) => Math.min(CONTRACT.tCase, metalOf(d).maxT);
 
 export interface Check { key: string; label: string; value: string; limit: string; pass: boolean; working: string[]; page: string }
-export interface Review { checks: Check[]; pass: boolean; nominal: Firing; hot: Firing; cold: Firing; mass: ReturnType<typeof tubeMass> }
+export interface Review { checks: Check[]; pass: boolean; nominal: Firing; hot: Firing; cold: Firing; mass: Mass } // mass: the whole loaded motor, as drawn
 
 /** Check a design against the contract. Each check carries its own working, in words and numbers. */
 export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Review {
@@ -226,7 +228,7 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Review {
     { key: 'port', label: 'Port ÷ throat area', value: f(J, 2), limit: '≥ 2', pass: J >= 2, page: 'motor/erosive-burning',
       working: ['A port that is small for its throat makes the gas fast, and the charge then burns faster near the nozzle: erosive burning. The firing counts it, and so does the burst factor.', fast.say, `Port ${f(bb.portArea0, 0)} mm², throat ${f(At, 0)} mm².`, 'Why at least 2: the jump at the start grows steeply as the port gets tighter. In a long star of propellant A erosive burning raises the start by 1.2 times at a ratio of 3, by 1.5 times at 2 and by 1.8 times at 1.5. Below 2 the burst factor would hang on a law that no firing of this motor has checked.'] },
   ];
-  return { checks, pass: checks.every((c) => c.pass), nominal, hot, cold, mass: tubeMass(d, nominal.propMass) };
+  return { checks, pass: checks.every((c) => c.pass), nominal, hot, cold, mass: massOf(d, nominal.propMass) };
 }
 /**
  * The maximum expected pressure of the batch, MPa: the hot peak at the front of the charge and three standard
@@ -275,7 +277,7 @@ export const REFERENCE: MotorDesign = {
   ...SANDBOX, ...setMetal(LOOK_MOTOR, 'carbon'), propellant: 'b', insert: 'tungsten', wall: 2.45, insulation: 0.9, grainLength: 630,
   port: { kind: 'slots', slots: 9, coreD: 70, slotW: 10.5, slotD: 106 }, throatD: 29.8, exitD: 125.7, coneDeg: 10, bolts: { n: 24, size: 10, cls: '10.9' },
 };
-export const REFERENCE_MASS = 29.1; // kg
+export const REFERENCE_MASS = 41.7; // kg, of the whole loaded motor
 /** 100 at the best known mass, falling by 1.5 for each per cent above it. */
 export const massScore = (mass: number) => Math.max(0, Math.min(100, 100 - 150 * (mass / REFERENCE_MASS - 1)));
 

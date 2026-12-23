@@ -101,14 +101,15 @@ export const crackArea = (c: Cracks | undefined, length: number, web: number, y:
 export type Weak = 'case' | 'dome' | 'closure';
 /**
  * The pressure at which each part would fail, MPa. Case: Lamé. Dome: at its crown an ellipse of depth ratio r carries
- * 1/(2r) of the hoop stress of the tube in membrane theory, so a dome flatter than 2:1 fails first. Closure: the bolts in
+ * 1/(2r) of the hoop stress of the tube in membrane theory, so a dome flatter than 2:1 fails first, unless its wall is
+ * thicker. The bending at the edge of the dome yields early but does not burst a tough case (shell.ts). Closure: the bolts in
  * tension, or half of the length of a thread in shear at 0.577 of the strength of the weaker part. The closure counts
  * only when the design says how it is held; bending of the flange, prying and preload are left out.
  */
 export function strengths(d: MotorDesign, as: Pick<Built, 'wall' | 'strength'> = { wall: 1, strength: 1 }, flaw = 0): Record<Weak, number> {
   const ri = caseRi(d), ro = ri + d.wall * as.wall, s = d.uts * d.jointEff * as.strength, push = Math.PI * ri * ri;
   const closure = d.joint === 'thread' ? (0.577 * Math.min(d.uts, closureOf(d).uts) * Math.PI * 2 * ri * threadLength(d) * 0.5) / push : d.bolts ? (d.bolts.n * BOLT_AREA[d.bolts.size] * BOLT_CLASS[d.bolts.cls]) / push : Infinity;
-  return { case: pLame(s, ri, Math.max(ri, ro - flaw)), dome: pLame(s, ri, ro) * Math.min(1, 2 * (d.dome ?? 0.5)), closure };
+  return { case: pLame(s, ri, Math.max(ri, ro - flaw)), dome: pLame(s, ri - d.wall * as.wall * (domeWallOf(d) - 1), ro) * Math.min(1, 2 * (d.dome ?? 0.5)), closure };
 }
 export const threadLength = (d: MotorDesign) => 0.06 * d.caseOd; // mm, as drawn
 

@@ -10,7 +10,7 @@ const STEPS: { at: string; title: string; text: string }[] = [
   { at: '.right-pane', title: 'Change it', text: 'Its sizes and materials are here. You can also drag the round handles on the motor to change its shape. The pressure curve and the weight follow at once.' },
   { at: '#stats', title: 'Watch the numbers', text: 'Mass, rough cost, impulse and pressure stay in this corner, with the change from your last design in blue. Full results shows every number, how it is worked out, and what each size does. Compare keeps designs side by side.' },
   { at: '#b-learn', title: 'New to this?', text: 'Ten short lessons show what each part does. Each one is a motor to put right, with goals that are measured as you work.' },
-  { at: '.tools.studio', title: 'Look inside', text: 'Show the burn map, gas flow, wear or heat. Drag the motor to turn it, and scroll to zoom.' },
+  { at: '.tools.studio', title: 'Look inside', text: 'Show the burn map, gas flow, stress, wear or heat. Drag the motor to turn it, and scroll to zoom.' },
   { at: '#b-range', title: 'Fire it', text: 'When you are happy with it, take it to the range. The motor is cut open there, so you can watch the charge burn back, the pressure and the resonances. If the case is too weak, you will find out.' },
 ];
 

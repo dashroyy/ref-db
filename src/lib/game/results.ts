@@ -4,7 +4,10 @@ import { divergence, expansionState, machFromPressure, optimumAreaRatio, thrustC
 import type { BurnBack } from '../grain.ts';
 import { CONTRACT, FIELDS, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, startOf, tubeMass } from './contract.ts';
 import { LATE, bareCase, bondOf, bondPeakOf } from './heat.ts';
-import { P_AMB, P_THRUST, T_REF, actionOf, burnLaw, endInsulOf, fire, frameAt, grainOd, metalOf, nozzleLoss, propOf, segmentsOf, type Firing, type FiringConditions, type Frame, type MotorDesign } from './motor.ts';
+import { massOf } from './mass.ts';
+import { P_AMB, P_THRUST, T_REF, actionOf, burnLaw, caseRi, endInsulOf, fire, frameAt, grainOd, metalOf, nozzleLoss, propOf, segmentsOf, strengths, type Firing, type FiringConditions, type Frame, type MotorDesign } from './motor.ts';
+import { caseOf, firstLimit } from './shell.ts';
+import { BOLT_AREA, BOLT_CLASS, ELASTIC } from './stock.ts';
 
 export const G0 = 9.80665;
 export interface Row { key: string; group: string; label: string; value: string; mark?: 'ok' | 'bad' | 'note' | 'warn'; say: string; how: string[]; page: string; margin?: boolean } // margin: hidden in a contract until the design is checked
@@ -86,9 +89,26 @@ export function resultsOf(n: Of): Row[] {
     row('Nozzle', 'wear', 'Throat, before and after', `${fix(d.throatD)} to ${fix(end)} mm`, 'motor/nozzle', 'Hot gas and particles wear the throat. It opens, so the pressure falls towards the end.', [`Area up by ${fix(100 * ((end / d.throatD) ** 2 - 1))}%. The pressure follows that to the power ${fix(k, 2)}.`]),
     row('Strength', 'burst', 'Burst ÷ maximum expected', fix(factor, 2), 'motor/case-sizing', `The burst factor: how much stronger the motor is than the maximum expected pressure needs. Here ${weak} would fail first, at ${fix(f.burstPressure)} MPa.`, [`Lamé, at the bore: p = σ (r_o² − r_i²) ÷ (r_o² + r_i²), with σ = ${fix(d.uts * d.jointEff, 0)} MPa.`, `${fix(f.burstPressure, 2)} ÷ ${fix(most.p, 2)} MPa = ${fix(factor, 2)}.`, `Hoop stress at the peak of this firing: ${fix(Math.max(...f.frames.map((q) => q.hoop)), 0)} MPa. Thin-wall check: p · r ÷ t = ${fix((f.peak * ri) / d.wall, 0)} MPa.`], factor >= CONTRACT.burstFactor ? 'ok' : 'bad', true),
     row('Strength', 'mass', 'Total mass and propellant share', `${fix(all)} kg, ${fix((100 * f.propMass) / all, 0)}%`, 'motor/mass-properties', 'The share is the part of the motor that does the work. Large motors reach a higher share than small ones.', [`${fix(f.propMass)} kg of propellant in a motor of ${fix(all)} kg, as drawn.`, `Tube, liner and charge alone: ${fix((100 * f.propMass) / tubeMass(d, f.propMass).total, 0)}%.`]),
+    ...stressRows(d, hot.peak, row),
     row('Heat', 'bond', 'Case behind the charge', deg(bond.tube.peak), 'motor/insulation', `The hottest that the ${metal.look === 'wound' ? 'wound case' : 'metal'} gets behind the charge, often long after the burn, while heat soaks through.`, [`On the hottest day, starting at +60 °C: ${deg(worst.tube.peak)}. Limit used here: ${deg(limit)}.`, bareCase(d) ? 'The gaps and the burning ends leave some insulation bare from the start, so it has to last for the whole burn.' : `The charge covers the insulation until the flame gets there, and that saves a lot of thickness. No charge burns quite evenly, so the flame is taken to be there in the last ${100 * LATE}% of the burn at the latest (a game value).`], worst.tube.peak <= limit ? 'ok' : 'bad', true),
     row('Heat', 'ends', 'Case at the ends', deg(bond.ends.peak), 'motor/insulation', 'The hottest that the case gets at the front dome and behind the charge. No propellant covers the insulation there, so it is bare from ignition.', [`On the hottest day, starting at +60 °C: ${deg(worst.ends.peak)}. Limit used here: ${deg(limit)}.`, `The gas wears ${fix(bond.ends.worn)} mm of the ${fix(endInsulOf(d))} mm away, with the heat that is in it, and the char goes ${fix(bond.ends.char)} mm deep. The rates of wear are illustrative.`], worst.ends.peak <= limit ? 'ok' : 'bad', true),
   ];
+}
+
+type MakeRow = (group: string, key: string, label: string, value: string, page: string, say: string, how: string[], mark?: Row['mark'], margin?: boolean) => Row;
+/** What the finite-element model adds (shell.ts): the first place that yields, and the bolted joint at the back, at the peak of the hottest firing. */
+function stressRows(d: MotorDesign, peak: number, row: MakeRow): Row[] {
+  const c = caseOf(d); if (!c) return [];
+  const first = firstLimit(c), s = c.at(peak), S = strengths(d), burst = Math.min(S.case, S.dome), where = `${first.place}${first.side ? `, on the ${first.side}` : ''}`, share = `${fix((100 * peak) / first.p, 0)}%`, model = 'This comes from the finite-element model that the studio shows under Stress (FEA). It is linear, and it leaves out bolt holes, friction and heat.';
+  const out = [c.wound
+    ? row('Strength', 'yield', 'First fibres to break', `${fix(first.p)} MPa`, 'motor/composite-cases', `They are at this place: ${where}. The wall bends there, and that adds to the pull of the pressure. The burst rule of ${fix(burst)} MPa is for the tube away from its ends.`, [`The hottest peak, ${fix(peak)} MPa, uses ${share} of the strength of these fibres.`, 'The layers are assumed: helical fibres on the shortest path round the bosses, and hoops on the tube only. A real dome gets extra layers. The game takes no points for this.', model], first.p >= peak ? 'ok' : 'note', true)
+    : row('Strength', 'yield', 'First yield', `${fix(first.p)} MPa`, 'motor/case-sizing', `The first place to yield: ${where}. The case still holds up to ${fix(burst)} MPa, because a tough metal that yields in one place shares the load with the metal round it.`, [`The hottest peak, ${fix(peak)} MPa, is ${share} of this. A flat dome bends most at its edge: make the dome deeper, or its wall thicker. Much more than 1.5 times the wall of the tube does not help, because a stiff dome bends the tube beside it.`, `Yield strength of the case: ${fix(ELASTIC[d.caseMat ?? 'd6ac'].fy, 0)} MPa. On the tube it is multiplied by the joint efficiency, ${d.jointEff}, because the seam is there.`, model], first.p >= peak ? 'ok' : 'note', true)];
+  if (!c.preload) return out;
+  const b = d.bolts ?? { n: 24, size: 8, cls: '10.9' }, holds = (BOLT_AREA[b.size] * BOLT_CLASS[b.cls]) / 1e3, push = (peak * Math.PI * caseRi(d) ** 2) / b.n / 1e3, kN = s.bolt / 1e3;
+  out.push(
+    row('Strength', 'joint', 'Joint opening at the seal', `${s.gap >= 0 ? '+' : '−'}${fix(Math.abs(s.gap), 2)} mm`, 'motor/closures', 'How much the gap round the O-ring grows at the hottest peak, in the radius. The flange tilts under the load and the case swells away from the closure, and the rubber has to follow.', [s.touch ? `At the bore, the two faces of the joint part by ${fix(s.open, 2)} mm. Further out they stay pressed together.` : `The two faces of the joint part by ${fix(s.open, 2)} mm at the bore, and they no longer touch anywhere. Use more bolts or stronger ones.`, 'From the same finite-element model. The bolts are tightened to 60% of their strength.'], s.touch ? undefined : 'note', true),
+    row('Strength', 'bolt', 'Force in each bolt', `${fix(kN)} of ${fix(holds)} kN`, 'joints/bolted-joints', 'The force at the hottest peak, and what one bolt can hold. The gas pushes inside the ring of bolts, so the flange tilts and pries on them, and the force grows by more than the push alone.', [`An M${b.size} ${b.cls} bolt is tightened to ${fix(c.preload / 1e3)} kN. The gas pushes with ${fix(push)} kN for each bolt.`, 'The burst check compares only that push with the strength of the bolts: it leaves the prying out.'], kN < holds ? 'ok' : 'bad', true));
+  return out;
 }
 
 export type Effect = 'peak' | 'impulse' | 'mass' | 'time' | 'burst' | 'bond' | 'port';
@@ -99,7 +119,7 @@ export const whatIf = (d: MotorDesign, sandbox: boolean, tempC = T_REF, by = 0.0
 /** The same as a list of small jobs, so that a page can do one at a time and stay quick. */
 export function whatIfSteps(d: MotorDesign, sandbox: boolean, tempC = T_REF, by = 0.05): (() => Change)[] {
   const run = (e: MotorDesign, T = tempC) => {
-    const bb = burnBackOf(e), f = fire(e, { tempC: T, holds: true }, bb), hot = fire(e, { tempC: CONTRACT.tHot, holds: true }, bb), most = maxExpected(e, hot), v = { peak: f.peak, impulse: f.impulse, mass: tubeMass(e, f.propMass).total, time: f.action, burst: f.burstPressure / most.p, bond: bondPeakOf(e, f, metalOf(e).heat), port: (4 * bb.portArea0) / (Math.PI * e.throatD ** 2) };
+    const bb = burnBackOf(e), f = fire(e, { tempC: T, holds: true }, bb), hot = fire(e, { tempC: CONTRACT.tHot, holds: true }, bb), most = maxExpected(e, hot), v = { peak: f.peak, impulse: f.impulse, mass: massOf(e, f.propMass).total, time: f.action, burst: f.burstPressure / most.p, bond: bondPeakOf(e, f, metalOf(e).heat), port: (4 * bb.portArea0) / (Math.PI * e.throatD ** 2) };
     // the limits of the results page. The impulse is a limit only in a contract, and in the cold
     return { v, ok: { burst: v.burst >= CONTRACT.burstFactor, bond: bondPeakOf(e, hot, metalOf(e).heat) <= caseLimit(e), port: v.port >= 2, ...(sandbox ? {} : { impulse: fire(e, { tempC: CONTRACT.tCold, holds: true }, bb).impulse >= CONTRACT.impulse }) } as Partial<Record<Effect, boolean>> };
   };
@@ -107,7 +127,7 @@ export function whatIfSteps(d: MotorDesign, sandbox: boolean, tempC = T_REF, by 
     const was = (base ??= run(d)), q = run(e, T), pct = (k: Effect) => (was.v[k] > 0 ? 100 * (q.v[k] / was.v[k] - 1) : NaN), limit: Change['limit'] = {}; for (const k of Object.keys(q.ok) as Effect[]) if (q.ok[k] !== was.ok[k]) limit[k] = q.ok[k] ? 'meets' : 'breaks';
     return { key, label, from, to, limit, peak: pct('peak'), impulse: pct('impulse'), mass: pct('mass'), time: pct('time'), burst: pct('burst'), port: pct('port'), bond: q.v.bond - was.v.bond };
   };
-  const skip = ['caseOd', 'dome', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma'], whole = (f: { key: string }) => f.key === 'points' || f.key === 'slots', less = by < 0 ? -1 : 1, out = fieldsOf(d, sandbox).filter((f) => !skip.includes(f.key) && !(whole(f) && getField(d, f.key) + less < rangeOf(f, d)[0])).map((f) => () => {
+  const skip = ['caseOd', 'dome', 'domeWall', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma'], whole = (f: { key: string }) => f.key === 'points' || f.key === 'slots', less = by < 0 ? -1 : 1, out = fieldsOf(d, sandbox).filter((f) => !skip.includes(f.key) && !(whole(f) && getField(d, f.key) + less < rangeOf(f, d)[0])).map((f) => () => {
     const v = getField(d, f.key), to = whole(f) ? v + less : v * (1 + by), show = (x: number) => `${+x.toFixed(whole(f) ? 0 : 2)}${f.unit ? ` ${f.unit}` : ''}`;
     return row(f.key, f.key === 'endInsulation' ? 'Insulation at the ends' : f.part === 'insulation' ? 'Insulation' : f.label, show(v), show(to), put(d, f.key, to));
   });

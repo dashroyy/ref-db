@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_MOTOR, fire, propOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
-import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS, wound } from '../src/lib/game/stock.ts';
+import { CASE_METALS, CLOSURES, CONES, ELASTIC, INSERTS, INSULATION, LAYERS, PROPELLANTS, SEALS, wound } from '../src/lib/game/stock.ts';
 import { CHOICES, FIELDS, SANDBOX, boltRoom, burnBackOf, choose, fieldsOf, getField, randomDesign, rangeOf, readDesign, setBolts, setField, setMetal, setPort, sizeThroat, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { FIBRES } from '../src/lib/composite.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
@@ -16,7 +16,9 @@ test('the values are those of the material library', () => {
   const graphite = lib(INSERTS.graphite.lib!).erosion!;
   for (const [k, m] of [...Object.entries(INSERTS), ...Object.entries(CONES)]) { const q = lib(m.lib!); near(m.heat.rho, q.rho!, 0.005, k); assert.equal(m.heat.k, q.k, k); if (q.cp && !q.defaults.includes('cp')) assert.equal(m.heat.cp, q.cp, k); if (q.erosion) near(m.wear, q.erosion / graphite, 0.01, k); }
   for (const [k, m] of Object.entries(CLOSURES)) { const q = lib(m.lib!); assert.equal(m.uts, q.Ftu, k); near(m.heat.rho, q.rho!, 0.005, k); }
-  for (const [k, f] of [['carbon', 't700'], ['aramid', 'aramid'], ['glass', 's2']]) assert.equal(CASE_METALS[k].uts, wound(FIBRES.find((q) => q.key === f)!.strength), k);
+  for (const [k, f] of [['carbon', 't700'], ['aramid', 'aramid'], ['glass', 's2']]) { const q = FIBRES.find((v) => v.key === f)!, l = LAYERS[k]; assert.equal(CASE_METALS[k].uts, wound(q.strength), k); assert.equal(l.fibre, q.strength, k); near(l.Ef, q.E * 1000, 0.001, k); near(l.E1, 0.6 * l.Ef + 1400, 1e-9, k); assert.ok(l.G12 < l.E2 && l.E2 < l.E1, k); }
+  // the stress view: every metal of a case and every closure has its stiffness and its yield strength, and every wound case its layers
+  for (const [k, m] of [...Object.entries(CASE_METALS), ...Object.entries(CLOSURES)]) { if (m.look === 'wound') { assert.ok(LAYERS[k], k); continue; } const e = ELASTIC[k], q = lib(m.lib!); near(e.E, q.E!, 0.001, k); assert.equal(e.nu, q.nu, k); assert.equal(e.fy, q.Fty, k); assert.ok(e.fy < m.uts!, k); }
 });
 
 test('the sandbox starts as the sample motor', () => {

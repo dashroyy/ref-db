@@ -75,6 +75,20 @@ export const SEALS: Record<string, Stock & { min: number; max: number; color: nu
 export const BOLT_AREA: Record<number, number> = { 5: 14.2, 6: 20.1, 8: 36.6, 10: 58, 12: 84.3, 16: 157, 20: 245, 24: 353 };
 export const BOLT_CLASS: Record<string, number> = { '8.8': 800, '10.9': 1040, '12.9': 1220 };
 
+/** Stiffness (MPa), Poisson's ratio and yield strength (MPa) of the metals, for the stress view. The keys are those of CASE_METALS and CLOSURES. */
+export interface Springy { E: number; nu: number; fy: number }
+export const ELASTIC: Record<string, Springy> = {
+  d6ac: { E: 205000, nu: 0.29, fy: 1310 }, maraging: { E: 186000, nu: 0.29, fy: 1690 }, s4130: { E: 205000, nu: 0.29, fy: 517 }, titanium: { E: 114000, nu: 0.34, fy: 880 }, aluminium: { E: 72000, nu: 0.33, fy: 500 }, al2219: { E: 73000, nu: 0.33, fy: 393 }, inconel: { E: 200000, nu: 0.29, fy: 1100 },
+  al: { E: 72000, nu: 0.33, fy: 500 }, ti: { E: 114000, nu: 0.34, fy: 880 }, steel: { E: 205000, nu: 0.29, fy: 517 },
+};
+/**
+ * The layers of a wound case, MPa. The fibre is that of composite.ts and fills 0.6 of the layer, so along it E1 = 0.6 E + 0.4
+ * × 3500 (epoxy). `E2`, `G12` and `nu12` are typical textbook values for such a layer, and are not in the site's library.
+ */
+export interface Layer { fibre: number; Ef: number; E1: number; E2: number; G12: number; nu12: number } // fibre: its strength
+const layer = (fibre: number, Ef: number, E2: number, G12: number, nu12: number): Layer => ({ fibre, Ef, E1: 0.6 * Ef + 0.4 * 3500, E2, G12, nu12 });
+export const LAYERS: Record<string, Layer> = { carbon: layer(4900, 230000, 8500, 4500, 0.3), aramid: layer(3600, 124000, 5500, 2100, 0.34), glass: layer(4000, 86900, 13000, 5000, 0.28) };
+
 /** Colours for the case. They change the look only. */
 export const PAINTS: Record<string, { name: string; color: number }> = {
   bare: { name: 'Bare', color: 0 }, white: { name: 'White', color: 0xb9bdbc }, grey: { name: 'Light grey', color: 0x8d989f }, green: { name: 'Olive green', color: 0x4d5636 }, sand: { name: 'Sand', color: 0xb59b6c },
