@@ -104,7 +104,7 @@ export function makePanel(hooks: PanelHooks) {
   };
   const contractCard = (): [Node[], (Node | string)[]] => {
     const now = checked?.d === design ? checked.r : null, miss = now?.checks.filter((c) => !c.pass).length ?? 0;
-    press('Check the design', 'check', now ? null : () => { checked = { d: design, r: review(design, bb ?? undefined) }; card(); if (innerWidth <= 860) toCard('card'); });
+    press('Check the design', 'check', now ? null : () => { checked = { d: design, r: review(design, bb ?? undefined) }; card(); if (innerWidth <= 860 && !document.body.dataset.make) toCard('card'); });
     const lines = review0.checks.map((c0) => { const c = now?.checks.find((q) => q.key === c0.key); const head = [h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', role: 'img', 'aria-label': c ? (c.pass ? 'met' : 'not met') : 'not checked' }), h('span', { className: 'word' }, ...term(c0.label)), h('span', { className: 'n' }, c ? c.value : '–', h('small', {}, c0.key === 'heat' ? `≤ ${caseLimit(design)}` : c0.limit))];
       return c ? h('details', { className: c.pass ? 'ok' : 'bad', 'data-k': c.key, open: open.has(c.key), ontoggle: (e: Event) => { if ((e.currentTarget as HTMLDetailsElement).open) open.add(c.key); else open.delete(c.key); } }, h('summary', {}, ...head), ...c.working.map((w) => h('p', {}, ...rich(w))), h('a', { href: `${hooks.site}${c.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page')) : h('div', { className: 'todo' }, ...head); });
     return [[...noteBox(), h('p', {}, h('b', {}, CONTRACT.customer), ` needs ${CONTRACT.qty} boost motors, 200 mm in diameter. The materials and the shape are up to you. Meet every line, at the lowest mass.`), h('div', { className: 'checks' }, ...lines)],

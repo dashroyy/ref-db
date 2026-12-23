@@ -37,6 +37,7 @@ import { caseOf } from '../lib/game/shell.ts';
 import { makeShape } from './shape.ts';
 import { makeInsidePanel, swing, PROFILE, type See } from './insidepanel.ts';
 import { makeMaking } from './makepage.ts';
+import { makeOf } from '../lib/game/make.ts';
 import { QTY, planOf, termsOf } from '../lib/game/making.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
@@ -425,6 +426,13 @@ function start() {
     }).sort((a, b) => a.over[0] - b.over[0]), stage.clientWidth, stage.clientHeight, all.length ? cards() : [], studio.selected);
     const times = stage.clientWidth < 560 ? [] : studio.marks; times.forEach(({ t: v, at }, i) => { const e = (timeEls[i] ??= $('names').appendChild(h('span', { className: 'n' }))), [x, y] = onScreen(at.x, at.y, at.z), s = secs(v); e.hidden = false; if (e.textContent !== s) e.textContent = s; e.style.transform = `translate(${(x + 4).toFixed(1)}px, ${(y - 9).toFixed(1)}px)`; }); for (let i = times.length; i < timeEls.length; i++) timeEls[i].hidden = true;
   };
+  // on the Make tab, what the route leaves on the case has a name, on the side where the seam is
+  const routeTag = $('route-tag'), TOLD = { weld: 'Weld seam', flow: 'Marks of the rollers, no seam', bar: 'Turned from bar, no seam', wound: 'Wound fibres, no seam' };
+  const drawRoute = () => {
+    const x = -0.06 * D.grainLength / 1000, r = D.caseOd / 2000, a = 0.98; let on = making && layer === 'none' && view === 'normal' && !exploded && !studio.section; if (!on && routeTag.hidden) return;
+    at3.set(x, 1.1 * r * Math.cos(a), 1.1 * r * Math.sin(a)); studio.toWorld(at3).project(cam); const near = at3.z, [px, py] = onScreen(x, r * Math.cos(a), r * Math.sin(a)); on &&= near < at3.z && py > 60 && px > 20 && px < stage.clientWidth - 20; // not from behind
+    routeTag.hidden = !on; if (!on) return; routeTag.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`; routeTag.classList.toggle('left', px > stage.clientWidth - 230); const s = TOLD[makeOf(D).route]; if (routeTag.lastChild!.textContent !== s) routeTag.lastChild!.textContent = s;
+  };
   const tags = $('tags'), tagEls = ['t1', 't2', 't3', 't4', 't5'].map((k) => { const e = h('div', { className: `tag ${k}` }, h('i'), h('span')); tags.append(e); return e; }), at3 = new THREE.Vector3();
   const drawTags = () => {
     tags.hidden = !sensors; if (!sensors) return; setProbes(mode === 'studio' ? D : shotDesign()); const F = mode === 'studio' ? studio : range, hot = mode === 'studio' ? bench : heat, at = mode === 'studio' ? webT : Math.max(0, t), n = F.field.u.uNoz.value.image.data as unknown as Float32Array, W = stage.clientWidth, H = stage.clientHeight; if (mode === 'studio') studio.root.updateMatrixWorld();
@@ -576,7 +584,7 @@ function start() {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, lamp: 70 });
       const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
     }
-    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; composer.render(); drawTags(); if (mode === 'studio') { drawDims(); drawNames(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
+    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; composer.render(); drawTags(); if (mode === 'studio') { drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
