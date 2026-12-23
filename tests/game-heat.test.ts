@@ -46,8 +46,10 @@ test('the nozzle: graphite is hot right through, and the back of the phenolic st
 test('the throat wears at the rate of the nozzle page, and the pressure falls as (D0/D)^(2/(1-n))', () => {
   const none = fire(D, { tempC: 20, wear: 0 }), last = f.frames[f.frames.length - 1];
   assert.equal(none.frames[none.frames.length - 1].throat, D.throatD);
-  let grown = 0; for (let i = 1; i < f.frames.length; i++) grown += 2 * THROAT_WEAR.rate * (f.frames[i].p / 7) ** THROAT_WEAR.m * (f.frames[i].t - f.frames[i - 1].t);
-  near(last.throat - D.throatD, grown, 1e-9);
-  near(f.frames[80].p / none.frames[80].p, (D.throatD / f.frames[79].throat) ** (2 / (1 - P.n)), 1e-9);
+  const wear = (p: number) => 2 * THROAT_WEAR.rate * (p / 7) ** THROAT_WEAR.m; let grown = 0; for (let i = 1; i < f.frames.length; i++) grown += ((wear(f.frames[i].p) + wear(f.frames[i - 1].p)) / 2) * (f.frames[i].t - f.frames[i - 1].t);
+  near(last.throat - D.throatD, grown, 5e-3); // the firing takes the mean over each step, and the last one ends at no pressure
+  // at the same web the law of the page holds, but for the little that the flow along the port changes with the throat
+  const y = 25, at = (q: typeof f) => { const i = q.frames.findIndex((v) => v.y >= y), a = q.frames[i - 1], b = q.frames[i], k = (y - a.y) / (b.y - a.y); return { p: a.p + k * (b.p - a.p), throat: a.throat + k * (b.throat - a.throat) }; };
+  const [a, b] = [0.1, 0].map((w) => at(fire(D, { tempC: 20, wear: w, erosion: 0 }))); near(a.p / b.p, (D.throatD / a.throat) ** (2 / (1 - P.n)), 1e-3);
   assert.ok(f.burnTime > none.burnTime && f.peak < none.peak);
 });

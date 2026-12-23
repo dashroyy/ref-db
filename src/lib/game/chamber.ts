@@ -16,12 +16,13 @@ export const headOf = (s: Space) => -s.length / 2 - s.dome;
 
 /**
  * Mach number, static pressure ÷ the pressure p of the firing (which is that at the nozzle), and temperature ÷ flame
- * temperature, at x. In the port, gas is added evenly along a constant area; after it the flow is isentropic.
+ * temperature, at x. In the port, gas is added evenly along a constant area; after it the flow is isentropic. `front` is the
+ * pressure at the front of the charge ÷ p, from the firing if there is one, and p(1 + γM²) keeps it along the port.
  */
-export function gasAt(d: MotorDesign, s: Space, portArea: number, throatD: number, x: number): { M: number; p: number; T: number } {
+export function gasAt(d: MotorDesign, s: Space, portArea: number, throatD: number, x: number, front = 0): { M: number; p: number; T: number } {
   const g = propOf(d).gamma, At = circle(throatD / 2), end = constantPort(Math.max(1.0001, portArea / At), g), f = (x + s.length / 2) / s.length, T = (M: number) => 1 / (1 + ((g - 1) / 2) * M * M);
-  if (f <= 0) return { M: 0, p: end.totalDrop, T: 1 };
-  if (f <= 1) { const M = portMach(f, end.M, g); return { M, p: end.totalDrop / (1 + g * M * M), T: T(M) }; }
+  const p0 = front || end.totalDrop; if (f <= 0) return { M: 0, p: p0, T: 1 };
+  if (f <= 1) { const M = portMach(f, end.M, g); return { M, p: p0 / (1 + g * M * M), T: T(M) }; }
   let throat = s.path[0]; for (const q of s.path) if (q[1] < throat[1]) throat = q;
   const a = x < s.path[0][0] ? circle(s.bore) : circle(wall(s.path, x)), M = machFromArea(Math.max(1, a / At), g, x > throat[0]); return { M, p: T(M) ** (g / (g - 1)), T: T(M) };
 }

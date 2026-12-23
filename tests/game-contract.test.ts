@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_MOTOR as D, burnLaw, fire, grainOd, GAME_PROPELLANT as P } from '../src/lib/game/motor.ts';
-import { CASE_METALS, CONTRACT, SANDBOX, FIELDS, PORTS, REFERENCE, REFERENCE_MASS, batch, burnBackOf, callScore, evaluate, fieldsOf, getField, massScore, metalOf, rangeOf, readDesign, review, score, setField, setMetal, tubeMass } from '../src/lib/game/contract.ts';
+import { CASE_METALS, CONTRACT, SANDBOX, FIELDS, PORTS, REFERENCE, REFERENCE_MASS, SCATTER, batch, burnBackOf, callScore, evaluate, fieldsOf, getField, massScore, maxExpected, metalOf, rangeOf, readDesign, review, score, setField, setMetal, tubeMass } from '../src/lib/game/contract.ts';
 import { GRAPHITE, heatOf } from '../src/lib/game/heat.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 
@@ -30,7 +30,9 @@ test('each line can fail', () => {
 test('the burst factor holds even when the hot motor would burst', () => {
   const thin = setField(D, 'wall', 0.6), q = review(thin).checks.find((c) => c.key === 'burst')!;
   const strong = fire({ ...thin, uts: 1e6 }, { tempC: CONTRACT.tHot }, burnBackOf(thin));
-  near(+q.value, fire(thin, { tempC: 20 }).burstPressure / strong.peak, 0.01);
+  const most = maxExpected(thin, strong), k = 1 / (1 - P.n); near(+q.value, fire(thin, { tempC: 20 }).burstPressure / most.p, 0.01);
+  // three standard deviations of rate, burning area and throat area, by hand: 5.0% for propellant A
+  near(most.p / strong.peak, 1 + 3 * k * Math.sqrt(SCATTER.rate ** 2 + SCATTER.area ** 2 + SCATTER.throat ** 2), 1e-12); near(most.p / strong.peak, 1.0501, 1e-3);
 });
 
 test('a case that bursts at ignition still gets a temperature', () => {
@@ -85,7 +87,7 @@ test('the batch repeats for a seed, scatters about the design, and the score fol
   const a = batch(D, 7, bb), b = batch(D, 7, bb); assert.equal(a.length, CONTRACT.qty);
   assert.deepEqual(a.map((u) => u.firing.peak), b.map((u) => u.firing.peak)); assert.notEqual(a[0].firing.peak, batch(D, 8, bb)[0].firing.peak);
   assert.ok(a.every((u) => u.tempC >= CONTRACT.tCold && u.tempC <= CONTRACT.tHot && Math.abs(u.built.rate - 1) <= 0.03001));
-  const f = r.nominal, exact = { peak: f.peak, time: f.burnTime, impulse: f.impulse / 1e3 }; near(callScore(exact, f), 100, 1e-9);
+  const f = r.nominal, exact = { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }; near(callScore(exact, f), 100, 1e-9);
   assert.equal(callScore({ peak: NaN, time: 0, impulse: 1e9 }, f), 0); near(callScore({ ...exact, peak: f.peak * 1.075 }, f), 100 - 50 / 3, 1e-6);
   assert.equal(score({ ...r, pass: false }, 100, a).total, 0); assert.equal(score({ ...r, mass: { ...r.mass, total: REFERENCE_MASS } }, 100, a.map((u) => ({ ...u, ok: true }))).total, 100);
 });
