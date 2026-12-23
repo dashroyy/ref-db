@@ -1,0 +1,88 @@
+// The sums behind the picture: where the camera must stand to show a motor in the part of the picture that no card covers,
+// how wide the bands of the burn map are, where names go beside an exploded motor, and when to lower the picture quality.
+// Pure: no DOM and no three.js, so that the tests can check them.
+
+export type V3 = readonly [number, number, number];
+/** How much of the picture is covered or kept free at each side, px. */
+export interface Inset { l: number; t: number; r: number; b: number }
+export interface Rect { x0: number; y0: number; x1: number; y1: number } // px from the top left corner of the picture
+
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+/**
+ * The nearest place from which every point is inside the free part of the picture. `toward` points from the motor to the
+ * camera and `fov` is the full upright angle, in degrees. The middle of the view is taken to lie in the middle of the free
+ * part (the camera is shifted for that), so the fit is the same as for a smaller picture. It is exact, with perspective: for
+ * a point at (x, z) and a camera at (cx, cz) that looks along z, |x − cx| ≤ k (z − cz) gives one bound on cz for each side.
+ */
+export function fitView(points: readonly V3[], toward: V3, fov: number, W: number, H: number, keep: Inset, near = 0.05): { pos: V3; target: V3; size: number } {
+  const f = unit([-toward[0], -toward[1], -toward[2]]), right = unit(cross(f, Math.abs(f[1]) > 0.999 ? [0, 0, 1] : [0, 1, 0])), up = cross(right, f), k = Math.tan((fov * Math.PI) / 360) / (H / 2);
+  const kx = k * Math.max(20, W - keep.l - keep.r) * 0.5, ky = k * Math.max(20, H - keep.t - keep.b) * 0.5;
+  let ax = -Infinity, bx = Infinity, ay = -Infinity, by = Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const p of points) { const x = dot(p, right), y = dot(p, up), z = dot(p, f); ax = Math.max(ax, x - kx * z); bx = Math.min(bx, x + kx * z); ay = Math.max(ay, y - ky * z); by = Math.min(by, y + ky * z); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const cz = Math.min((bx - ax) / (2 * kx), (by - ay) / (2 * ky), z0 - near), cx = (ax + bx) / 2, cy = (ay + by) / 2, zt = (z0 + z1) / 2;
+  const at = (z: number): V3 => [0, 1, 2].map((i) => cx * right[i] + cy * up[i] + z * f[i]) as unknown as V3;
+  return { pos: at(cz), target: at(zt), size: 1 / Math.max(1e-6, zt - cz) };
+}
+
+/** Every way to keep clear of the cards that lie over the picture: past each one either beside it or above (below) it. */
+export function freeParts(W: number, H: number, cards: readonly Rect[]): Inset[] {
+  let out: Inset[] = [{ l: 0, t: 0, r: 0, b: 0 }];
+  for (const c of cards) out = out.flatMap((q) => {
+    if (c.x1 <= q.l || c.x0 >= W - q.r || c.y1 <= q.t || c.y0 >= H - q.b) return [q]; // it is out of the way already
+    const left = c.x0 + c.x1 < W, top = c.y0 + c.y1 < H; return [left ? { ...q, l: Math.max(q.l, c.x1) } : { ...q, r: Math.max(q.r, W - c.x0) }, top ? { ...q, t: Math.max(q.t, c.y1) } : { ...q, b: Math.max(q.b, H - c.y0) }];
+  });
+  const roomy = out.filter((q) => W - q.l - q.r > 0.2 * W && H - q.t - q.b > 0.2 * H); return roomy.length ? roomy : [{ l: 0, t: 0, r: 0, b: 0 }];
+}
+
+/** Seconds of burning in one band of the burn map, so that a burn of any length has about 7 to 17 of them. */
+export const bandOf = (burnTime: number) => { for (let d = 0.001; d < 1e3; d *= 10) for (const k of [1, 2, 5]) if (burnTime <= 17 * k * d) return +(k * d).toFixed(3); return 1e3; };
+/** A number of seconds without needless zeros: 0.5 s, 0.05 s, 2 s. */
+export const secs = (v: number) => `${+v.toFixed(3)} s`;
+
+/**
+ * Places for the names over or under an exploded motor, px: each as close to its part as it can be, in the same order as the
+ * parts, `gap` apart and inside the picture. `at` is the part, `w` the width of the name. If they do not all fit, they overlap evenly.
+ */
+export function spread(names: readonly { at: number; w: number }[], from: number, to: number, gap = 8): number[] {
+  const order = names.map((_, i) => i).sort((a, b) => names[a].at - names[b].at), need = names.reduce((s, n) => s + n.w + gap, -gap), g = need > to - from && names.length > 1 ? gap - (need - (to - from)) / (names.length - 1) : gap;
+  // blocks that touch move together, to the mean of the places that their names want
+  const blocks: { want: number; n: number; w: number; ids: number[] }[] = [];
+  for (const i of order) {
+    let b = { want: names[i].at - names[i].w / 2, n: 1, w: names[i].w, ids: [i] };
+    for (let last = blocks[blocks.length - 1]; last && last.want + last.w + g > b.want; last = blocks[blocks.length - 1]) { blocks.pop(); const off = last.w + g; b = { want: (last.want * last.n + (b.want - off) * b.n) / (last.n + b.n), n: last.n + b.n, w: off + b.w, ids: [...last.ids, ...b.ids] }; }
+    blocks.push(b);
+  }
+  // hold the row inside the picture, from the left and then from the right
+  const out = Array<number>(names.length).fill(0); for (const b of blocks) { let x = b.want; for (const i of b.ids) { out[i] = x; x += names[i].w + g; } }
+  let x = from; for (const i of order) { out[i] = Math.max(out[i], x); x = out[i] + names[i].w + g; }
+  let e = to; for (const i of [...order].reverse()) { out[i] = Math.min(out[i], e - names[i].w); e = out[i] - g; }
+  return out;
+}
+
+// ---- the picture quality that sets itself ----
+export const STEPS = ['low', 'medium', 'high', 'ultra'] as const;
+export type Step = (typeof STEPS)[number];
+export const SLOW = 22; // ms for a frame. Above it the picture is not smooth
+/**
+ * Watches the time between frames that follow each other. When the middle one of 60 is slow, the quality goes down by one step.
+ * If that does not help although the frames are not very slow, the browser or the screen holds the speed (30 a second on some
+ * batteries), so the step is taken back and the watch ends. It never goes up by itself, because that would make it swing.
+ */
+export function makePace(at: Step, n = 60) {
+  let step = at, before: { step: Step; ms: number } | null = null, times: number[] = [], skip = 10, over = false, held = 0;
+  return {
+    first: at, get step() { return step; }, get done() { return over; }, get heldAt() { return held; }, // ms per frame of a screen that is slow by itself
+    /** Start to count again: after a new picture size, a new motor, or a pause. */
+    rest(frames = 10) { times = []; skip = Math.max(skip, frames); },
+    /** One frame, ms. Returns the new step when the quality should change. */
+    frame(ms: number): Step | null {
+      if (over || skip-- > 0 || !(ms > 0)) return null; skip = 0; times.push(ms); if (times.length < n) return null;
+      const mid = times.sort((a, b) => a - b)[n >> 1], i = STEPS.indexOf(step); times = [];
+      if (before) { const was = before; before = null; if (mid > SLOW && mid > 0.88 * was.ms && mid < 45) { over = true; held = mid; step = was.step; skip = 10; return step; } }
+      if (mid <= SLOW) return null; if (!i) { over = true; return null; }
+      before = { step, ms: mid }; step = STEPS[i - 1]; skip = 20; return step;
+    },
+  };
+}

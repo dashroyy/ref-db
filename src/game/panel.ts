@@ -7,6 +7,7 @@ import { LESSONS, type Lesson, type Seen } from '../lib/game/lessons.ts';
 import { lessonDone } from './learn.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { PartKey } from './geometry.ts';
+import { bandOf, secs } from '../lib/game/view.ts';
 import { turbo } from './studio.ts';
 import { label } from './icons.ts';
 
@@ -80,7 +81,7 @@ export function makePanel(hooks: PanelHooks) {
 
   // ---- the selected part ----
   const props = () => {
-    const box = byId('props'), at = document.activeElement?.id; box.replaceChildren(); byId('part-t').textContent = title; byId('cross').hidden = part !== 'charge';
+    const box = byId('props'), at = document.activeElement?.id; box.replaceChildren(); byId('part-t').textContent = title; byId('cross').hidden = part !== 'charge'; if (part === 'charge' && stale) { place(); draw(); }
     const pick = (id: string, label: string, options: [string, string][], value: string, on: (v: string) => void) => { const q = h('select', { id }, ...options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))); q.onchange = () => on(q.value); return h('div', { className: 'field pick' }, h('label', { htmlFor: id }, label), q); };
     const stock = (key: ChoiceKey, label: string) => pick(`p-${key}`, label, Object.entries(CHOICES[key]).map(([k, m]) => [k, 'about' in m ? `${m.name.replace('Training propellant ', '')}: ${m.about.toLowerCase()}` : m.name]), design[key] ?? Object.keys(CHOICES[key])[0], (v) => set(choose(design, key, v)));
     const slider = (f: Field) => {
@@ -117,28 +118,35 @@ export function makePanel(hooks: PanelHooks) {
 
   // ---- the cross-section: colour is the time at which the flame arrives ----
   const canvas = byId('section') as HTMLCanvasElement, N = 230, ctx = canvas.getContext('2d')!, px = Math.min(2, devicePixelRatio || 1), S = Math.round(N * px); canvas.width = canvas.height = S;
-  const img = ctx.createImageData(S, S), layer = document.createElement('canvas'); layer.width = layer.height = S; const lc = layer.getContext('2d')!; let when = new Float32Array(S * S);
+  const img = ctx.createImageData(S, S), layer = document.createElement('canvas'); layer.width = layer.height = S; const lc = layer.getContext('2d')!; let when = new Float32Array(S * S), stale = true; // stale: the picture is out of date, because nobody could see it
   const scale = () => (S / 2 - 6 * px) / (design.caseOd / 2); // px per mm: the case fills the picture
   // up in the picture is +y of the motor, which is +x of the port; +z is to the right
   const place = () => {
-    when.fill(-1); if (!bb?.map) return; const { n, h: cell, dist } = bb.map, R = grainOd(design) / 2, k = scale();
+    if (byId('cross').hidden) { stale = true; return; } stale = false; when.fill(-1); if (!bb?.map) return; const { n, h: cell, dist } = bb.map, R = grainOd(design) / 2, k = scale();
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const z = (i + 0.5 - S / 2) / k, y = (S / 2 - j - 0.5) / k; if (z * z + y * y >= R * R) continue; const u = (y + R) / cell - 0.5, v = (z + R) / cell - 0.5, a = Math.max(0, Math.min(n - 2, Math.floor(u))), b = Math.max(0, Math.min(n - 2, Math.floor(v))), fu = u - a, fv = v - b, near = dist[Math.min(n - 1, Math.round(v)) * n + Math.min(n - 1, Math.round(u))]; let q = dist[b * n + a] * (1 - fu) * (1 - fv) + dist[b * n + a + 1] * fu * (1 - fv) + dist[(b + 1) * n + a] * (1 - fu) * fv + dist[(b + 1) * n + a + 1] * fu * fv; if (Number.isNaN(q)) q = near; when[j * S + i] = Number.isNaN(q) ? -1 : q <= 0 ? 0 : Math.max(1e-3, hooks.timeOf(q)); }
   };
   const tipAngle = () => 0, gapAngle = () => (design.port.kind === 'star' ? Math.PI / design.port.points : design.port.kind === 'slots' ? Math.PI / design.port.slots : 0);
   const handles = (): { key: string; r: number; a: number }[] => { const p = design.port; return p.kind === 'star' ? [{ key: 'tipD', r: p.tipD / 2, a: tipAngle() }, { key: 'valleyD', r: p.valleyD / 2, a: gapAngle() }] : p.kind === 'slots' ? [{ key: 'slotD', r: p.slotD / 2, a: 0 }, { key: 'coreD', r: p.coreD / 2, a: gapAngle() }] : p.kind === 'circular' ? [{ key: 'd', r: p.d / 2, a: 0 }] : []; };
   const xy = (r: number, a: number) => [S / 2 + r * Math.sin(a) * scale(), S / 2 - r * Math.cos(a) * scale()];
   const draw = () => {
-    const end = hooks.end(), D = img.data, bands = Math.max(1, end / 0.5);
+    if (stale) return; const end = hooks.end(), D = img.data, band = bandOf(end), bands = Math.max(1, end / band); byId('band').textContent = secs(band);
     for (let i = 0; i < when.length; i++) {
       const t = when[i], o = i * 4; if (t < 0) { D[o + 3] = 0; continue; }
       const gas = t <= 0 || t < time; let c: [number, number, number];
       if (gas) c = time > 0 && time < end && time - t < 0.07 && t > 0 ? [1, 0.93, 0.8] : t <= 0 ? [0.045, 0.06, 0.075] : [0.1, 0.075, 0.07];
-      else { const b = Math.floor(t / 0.5), right = i % S < S - 1 ? when[i + 1] : t, under = i + S < when.length ? when[i + S] : t, line = (right > 0 && Math.floor(right / 0.5) !== b) || (under > 0 && Math.floor(under / 0.5) !== b); c = turbo(0.06 + (0.88 * (b + 0.5)) / bands); if (line) c = [c[0] * 0.35, c[1] * 0.35, c[2] * 0.35]; }
+      else {
+        // a dark line between two bands, smoothed over about a point of the screen, and a thicker one at every fifth
+        const s = t / band, b = Math.floor(s), right = i % S < S - 1 && when[i + 1] > 0 ? when[i + 1] : t, under = i + S < when.length && when[i + S] > 0 ? when[i + S] : t, slope = Math.max(1e-4, Math.hypot(right - t, under - t) / band), n = Math.round(s), k = slope > 0.6 ? 1 : Math.min(1, Math.max(0.3, Math.abs(s - n) / slope / px - (n % 5 ? 0 : 0.4) + 0.3)); c = turbo(0.06 + (0.88 * (b + 0.5)) / bands); c = [c[0] * k, c[1] * k, c[2] * k];
+      }
       D[o] = c[0] * 255; D[o + 1] = c[1] * 255; D[o + 2] = c[2] * 255; D[o + 3] = 255;
     }
     lc.putImageData(img, 0, 0); ctx.clearRect(0, 0, S, S); ctx.drawImage(layer, 0, 0);
     const k = scale(), ring = (r: number, w: number, c: string) => { ctx.beginPath(); ctx.arc(S / 2, S / 2, r * k, 0, 7); ctx.lineWidth = Math.max(px, w * k); ctx.strokeStyle = c; ctx.stroke(); };
     ring(grainOd(design) / 2 + design.insulation / 2, design.insulation, '#30363c'); ring(design.caseOd / 2 - design.wall / 2, design.wall, '#c3ced6');
+    // the time beside every fifth line, along the longest way that the flame has
+    let far = 0, best = -1; for (let q = 0; q < 72; q++) { const [x, y] = xy(grainOd(design) / 2 - 2, (q * Math.PI) / 36), v = when[Math.min(S - 1, Math.round(y)) * S + Math.min(S - 1, Math.round(x))]; if (v > best + 1e-3) { best = v; far = (q * Math.PI) / 36; } }
+    ctx.font = `600 ${11 * px}px 'IBM Plex Mono', monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3 * px; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.fillStyle = '#fff';
+    for (let r = 1, last = 0; r < grainOd(design) / 2 - 5 / k; r += 0.5 / k) { const [x, y] = xy(r, far), v = when[Math.round(y) * S + Math.round(x)], n = Math.floor(v / (5 * band)); if (v > 0 && n > last && n * 5 * band > time) { const s = secs(n * 5 * band); ctx.strokeText(s, x, y); ctx.fillText(s, x, y); } last = Math.max(last, n); }
     for (const q of handles()) { const [x, y] = xy(q.r, q.a); ctx.beginPath(); ctx.arc(x, y, 5.5 * px, 0, 7); ctx.fillStyle = drag === q.key ? '#ff5a3d' : '#fff'; ctx.fill(); ctx.lineWidth = 2 * px; ctx.strokeStyle = '#0b1118'; ctx.stroke(); }
   };
   const mouse = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * S, ((e.clientY - b.top) / b.height) * S]; };
