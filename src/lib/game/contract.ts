@@ -324,9 +324,11 @@ export function tempOf(o: Order, i: number, seed = o.seed) {
   const r = stream(seed, 71), span = o.tHot - o.tCold, cold = r() < 0.5, u = r(), [a, b] = cold ? [o.tCold, Math.min(o.tCold + span / 3, 0)] : [Math.max(o.tHot - span / 3, 40), o.tHot];
   return Math.round(i ? o.tCold + span * ((r() + i * 0.6180339887) % 1) : a + (b - a) * u);
 }
+/** The motor of the acceptance firing: the first one that left the shop, or -1 if none did. */
+export const firstOf = (lot: Lot) => lot.made.units.findIndex((u) => u.delivered);
 /** Fire motor `i` of a batch, as it was made. It is good if it did not burst or burn through and gave the impulse of the order. */
 export function fireOne(lot: Lot, i: number): Shot {
-  const unit = lot.made.units[i], tempC = tempOf(lot.order, i, lot.seed); if (!unit.delivered) return { i, unit, tempC, result: null, end: 'undelivered', ok: false };
+  const unit = lot.made.units[i], tempC = tempOf(lot.order, i === firstOf(lot) ? 0 : i, lot.seed); if (!unit.delivered) return { i, unit, tempC, result: null, end: 'undelivered', ok: false };
   const result = fireUnit(lot.design, unit, tempC, lot.basis), end = result.lost || (result.firing.impulse < lot.order.impulse ? 'short' : 'good'); return { i, unit, tempC, result, end, ok: end === 'good' };
 }
 /** Make the batch and fire all of it, about 5 ms for each motor. A page that has to stay alive calls deliver() and fires one at a time. */

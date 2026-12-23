@@ -78,10 +78,10 @@ export function adviceOf(lines: ScoreLine[], call: number, plan?: Plan): string 
     reliability: most === 'charge' ? 'Here most losses start in the charge. What usually moves it: an X-ray of the charge, or insulation that holds even behind a crack.' : most === 'design' ? 'Here sound motors fail too. What usually moves it: more margin in the wall, the bolts and the impulse.' : 'Here most losses start at flaws in the case. What usually moves it: a better inspection, a proof test, a tougher metal or a thicker wall.',
   }[l.key]}`;
 }
-/** Review, plan, make and fire a design for an order. The first motor is the acceptance firing that `call` was made for. About 3 ms for each motor, and 50 ms besides. */
+/** Review, plan, make and fire a design for an order. The first motor that left the shop is the acceptance firing that `call` was made for. About 3 ms for each motor, and 50 ms besides. */
 export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.seed): Score {
   const bb = burnBackOf(d), r = review(d, bb, o), bid = bidOf(d, o, bb); if (!r.pass) return tally(o, { pass: false, bid, call: 0 });
-  const shots = batch(d, seed, bb, o), first = shots[0].result; return tally(o, { pass: true, bid, call: call && first ? callScore(call, first.firing) : 0, ended: { lost: shots.filter((s) => !s.ok).length, qty: o.qty } });
+  const shots = batch(d, seed, bb, o), first = shots.find((s) => s.result)?.result; return tally(o, { pass: true, bid, call: call && first ? callScore(call, first.firing) : 0, ended: { lost: shots.filter((s) => !s.ok).length, qty: o.qty } });
 }
 
 const pct = (v: number) => `${Math.round(100 * v)}%`;

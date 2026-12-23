@@ -1,0 +1,110 @@
+// The batch: every motor as a small tube in a rack, fired one after the other at a quick pace, and then the debrief: the medal,
+// the four lines against the rival, and for each lost motor what broke, which decision allowed it and what would have found it.
+//
+//   makeRack(box, hooks)   run(lot, order, end): makes the show and calls `end` once with all shots. show(), hide(), holds(lot)
+//   storyNodes(story)      the failure card of one motor, also for the card on the range
+
+import { degrees, fireOne, type Lot, type Shot } from '../lib/game/contract.ts';
+import { explain, type Story } from '../lib/game/make.ts';
+import { CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
+import { CALL_SHARE, type Score } from '../lib/game/score.ts';
+import { h } from './dom.ts';
+import { rich, term } from './words.ts';
+import { medal, nameOf, svg } from './board.ts';
+
+type End = Shot['end'];
+/** How a motor ended, for one and for a sentence. */
+export const ENDS: Record<End, [name: string, some: string]> = { good: ['Good', 'good'], short: ['Too little impulse', 'short of impulse'], burst: ['Burst', 'burst'], burned: ['Burned through', 'burned through'], undelivered: ['Scrapped in the shop', 'scrapped in the shop'] };
+const ORDER: End[] = ['good', 'short', 'burst', 'burned', 'undelivered'], pc = (v: number) => (v > 0.995 ? 'certain' : v < 0.005 ? 'no chance' : `${Math.round(100 * v)}%`);
+
+const lower = (s: string) => (/^[A-Z][a-z ]/.test(s) ? `${s[0].toLowerCase()}${s.slice(1)}` : s); // for the middle of a sentence. “X-ray” keeps its capital
+/** What broke, which decision allowed it, and what would have found it. */
+export function storyNodes(s: Story, site: string, fold = false): Node[] {
+  const list = h('ul', { className: 'finders' }, ...s.finders.map((f) => { const bar = h('i'); bar.style.width = `${100 * f.chance}%`; return h('li', { className: f.used ? 'used' : '' }, h('span', {}, f.name, ...(f.used ? [h('small', {}, 'you chose this')] : [])), h('div', { 'aria-hidden': 'true' }, bar), h('span', { className: 'n' }, pc(f.chance))); })), what = 'What would have found it, and its chance';
+  return [...s.what.map((w) => h('p', {}, ...rich(w))), ...(s.decision ? [h('p', { className: 'why' }, ...rich(s.decision))] : []), ...(s.finders.length ? (fold ? [h('details', { className: 'about' }, h('summary', {}, what), list)] : [h('h4', {}, what), list]) : []), ...(s.lost ? [h('p', {}, h('a', { href: `${site}${s.page}/`, target: '_blank', rel: 'noopener' }, 'Read about it on the topic page'))] : [])];
+}
+/** A motor that held, but pushed too little. explain() of make.ts tells only of motors that were lost. */
+export const shortStory = (lot: Lot, s: Shot): string[] => { const f = s.result!.firing; return [`It held, but it gave ${(f.impulse / 1e3).toFixed(1)} kN·s at ${degrees(s.tempC)}. The order asks for ${(lot.order.impulse / 1e3).toFixed(1)}.`, 'No two motors are the same: burn rate, charge and throat all scatter a little. The design needs more room above the impulse of the order.']; };
+
+// ---- the tube of one motor, standing on its nozzle ----
+const BODY = 'M7 22a13 13 0 0 1 26 0v34H7z', NOZZLE = 'M15 56h10v3l5 8H10l5-8z';
+const tube = (end: End | null) => svg('svg', { viewBox: '0 0 40 70', 'aria-hidden': 'true' }, svg('path', { class: 'flame', d: 'M12 68c-1 6 5 9 8 17 3-8 9-11 8-17z' }), ...(end === 'burst' ? [svg('path', { class: 'body', d: 'M7 22a13 13 0 0 1 26 0v9l-6-4-5 6-5-6-5 5-5-4z' }), svg('path', { class: 'body', d: 'M7 56V43l5-5 5 6 5-6 5 6 6-4v16z' }), svg('path', { class: 'body', d: NOZZLE }), svg('path', { class: 'mark', d: 'M2 30l-1-5M38 30l1-6M3 40l-3 3M37 41l3 3' })]
+  : [svg('path', { class: 'body', d: BODY }), svg('path', { class: 'body', d: NOZZLE }), ...(end === 'good' ? [svg('path', { class: 'mark', d: 'M13.500 36l5 5 8.500-10' })] : end === 'short' ? [svg('path', { class: 'fill', d: 'M9 43h22v11H9z' }), svg('path', { class: 'mark', d: 'M20 23v13M15.500 32l4.500 5 4.500-5' })] : end === 'burned' ? [svg('path', { class: 'mark', d: 'M33 33c-5-1-9 2-9 6s4 7 9 6M36 34c4 1 1 4 4 5-3 1 0 4-4 5' })] : end === 'undelivered' ? [svg('path', { class: 'mark', d: 'M13 29l14 16M27 29L13 45' })] : [])]));
+
+export interface RackHooks { site: string; calm(): boolean; watch(i: number): void; design(): void; next(): void; shown(on: boolean): void; left(): void }
+/** What came of a batch. `best`: the total that the player had before, if this order was finished before. `quip`: a last line for a batch that was sent back. */
+export interface Outcome { score: Score; share: string | null; best: number | null; quip: string }
+
+export function makeRack(box: HTMLElement, hooks: RackHooks) {
+  let lot: Lot | null = null, shots: (Shot | null)[] = [], stories: (Story | null)[] = [], out: Outcome | null = null, job = 0; const cells: HTMLButtonElement[] = [];
+  const title = h('h2', { id: 'batch-t', tabIndex: -1 }), count = h('p', { id: 'batch-n', role: 'status' }), rack = h('div', { className: 'rack', role: 'group' }), key = h('ul', { className: 'rack-key' }), unit = h('section', { id: 'unit', 'aria-live': 'polite' }), debrief = h('section', { id: 'debrief' }), shop = h('details', { className: 'about', id: 'shop' });
+  box.setAttribute('aria-labelledby', 'batch-t'); box.append(h('div', { className: 'batch-t' }, title, h('button', { type: 'button', className: 'quiet', id: 'b-stand', textContent: 'Back to the stand', onclick: () => leave() })), h('div', { className: 'batch-b' }, h('div', { className: 'floor' }, count, rack, key, shop, unit), debrief));
+
+  const say = (s: Shot) => `Motor ${s.i + 1}: ${ENDS[s.end][0].toLowerCase()}`, sum = (e: End) => shots.filter((s) => s?.end === e).length;
+  const light = (i: number, state: End | 'fire' | 'wait') => { const c = cells[i]; c.dataset.end = state; c.replaceChildren(tube(state === 'fire' || state === 'wait' ? null : state), h('span', {}, String(i + 1))); const s = shots[i]; c.setAttribute('aria-label', state === 'fire' || state === 'wait' || !s ? `Motor ${i + 1}: waiting` : say(s)); };
+  const tell = () => { const n = shots.filter(Boolean).length, all = shots.length; count.textContent = n < all ? `Fired: ${n} of ${all}` : `${sum('good') === all ? `All ${all} motors are good.` : ORDER.filter((e) => sum(e)).map((e) => `${sum(e)} ${ENDS[e][1]}`).join(', ').replace(/^/, `Of ${all} motors: `)}${sum('good') === all ? '' : '.'}`; };
+  /** The card of one motor. */
+  const pick = (i: number, focus = false) => {
+    cells.forEach((c, k) => { c.setAttribute('aria-pressed', String(k === i)); c.tabIndex = k === i ? 0 : -1; }); const s = shots[i]; if (!s || !lot) { unit.replaceChildren(); return; } if (focus) cells[i].focus();
+    const f = s.result?.firing, cell = (a: string, b: string, bad = false) => h('div', { className: bad ? 'bad' : '' }, h('dt', {}, a), h('dd', {}, b)), t = s.end === 'undelivered' ? null : (stories[i] ??= explain(lot.design, s.unit, s.result!, lot.basis)), heading = s.end === 'burst' ? `Burst, ${lower(t!.title)}` : ENDS[s.end][0];
+    const step = (by: number, text: string, name: string) => h('button', { type: 'button', textContent: text, 'aria-label': name, disabled: i + by < 0 || i + by >= shots.length, onclick: () => { pick(i + by); unit.querySelector<HTMLElement>(by < 0 ? '.to button:first-child' : '.to button:last-child')?.focus({ preventScroll: true }); } });
+    unit.dataset.end = s.end; unit.replaceChildren(h('div', { className: 'head' }, h('h3', {}, `Motor ${i + 1}: ${lower(heading)}`), h('div', { className: 'to' }, step(-1, '‹', 'The motor before'), step(1, '›', 'The next motor'))),
+      ...(f ? [h('dl', { className: 'figures' }, cell('Fired at', degrees(s.tempC)), cell('Peak pressure', `${f.peak.toFixed(1)} MPa`, !!f.burst), cell('Impulse', `${(f.impulse / 1e3).toFixed(1)} kN·s`, f.impulse < lot.order.impulse), cell(f.burst ? 'Burst after' : 'Burn time', `${(f.burst ? f.burst.t : f.action).toFixed(2)} s`, !!f.burst))] : []),
+      ...s.unit.notes.map((n) => h('p', { className: 'hint' }, `In the shop: ${lower(n)}`)),
+      ...(s.end === 'undelivered' ? [h('p', {}, 'None of the cases that were made for this motor passed, so it was never delivered. It counts as lost.'), h('p', { className: 'why' }, 'Either the way of making the case leaves too many flaws, or the proof test asks more of it than it can take.')] : s.end === 'short' ? shortStory(lot, s).map((p) => h('p', {}, p)) : storyNodes(t!, hooks.site)),
+      ...(f ? [h('div', { className: 'row' }, h('button', { type: 'button', id: 'b-watch', textContent: 'Watch this one in 3D', onclick: () => hooks.watch(i) }))] : []));
+  };
+  rack.addEventListener('keydown', (e) => {
+    const i = cells.indexOf(document.activeElement as HTMLButtonElement); if (i < 0) return; const across = Math.max(0, cells.findIndex((c) => c.offsetTop > cells[0].offsetTop)), by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across, Home: -i, End: cells.length - 1 - i }[e.key]; if (by === undefined) return;
+    e.preventDefault(); const to = Math.max(0, Math.min(cells.length - 1, i + by)); cells.forEach((c, k) => { c.tabIndex = k === to ? 0 : -1; }); cells[to].focus();
+  });
+
+  /** One line of the score: its bar is as long as the line counts, and as full as its points. The mark in the middle is the rival. */
+  const bar = (points: number, weight: number, most: number, mark: boolean) => { const track = h('div', { className: `worth${mark ? ' mark' : ''}`, 'aria-hidden': 'true' }), fill = h('i'); fill.style.width = `${points}%`; track.style.width = `${(100 * weight) / most}%`; track.append(fill); return track; };
+  const button = (text: string, go: () => void, id: string, main = false) => h('button', { type: 'button', id, className: main ? 'main' : '', textContent: text, onclick: go });
+  const finish = () => {
+    if (!lot || !out) return; const { score: s, best } = out, who = CUSTOMERS[lot.order.customer as CustomerKey].name, lost = shots.filter((q): q is Shot => !!q && !q.ok), took = s.state === 'accepted', call = 100 * CALL_SHARE, most = Math.max(...s.lines.map((l) => l.weight * (1 - CALL_SHARE)), call);
+    // the lost motors, by what broke. The first of each kind tells the decision
+    const kinds = new Map<string, Shot[]>(); for (const q of lost) { const k = q.end === 'short' || q.end === 'undelivered' ? ENDS[q.end][0] : stories[q.i]!.title; kinds.set(k, [...(kinds.get(k) ?? []), q]); }
+    const losses = lost.length ? [h('h3', {}, lost.length === 1 ? 'The motor that was lost' : 'The motors that were lost'), h('ul', { className: 'losses' }, ...[...kinds].sort((a, b) => b[1].length - a[1].length).map(([name, all]) => h('li', {}, h('p', {}, h('b', {}, `${all.length > 1 ? `${all.length} × ` : ''}${all.length > 1 ? lower(name) : name}`), ...(stories[all[0].i]?.decision && all[0].end !== 'short' ? [`. ${stories[all[0].i]!.decision}`] : ['.'])), h('div', { className: 'chips' }, ...all.slice(0, 14).map((q) => h('button', { type: 'button', textContent: String(q.i + 1), 'aria-label': `Show motor ${q.i + 1}`, onclick: () => { pick(q.i); unit.scrollIntoView({ block: 'nearest' }); } })), ...(all.length > 14 ? [h('span', {}, `and ${all.length - 14} more`)] : [])))))] : [];
+    // the check that was left out and that would have found the most of them
+    const found = new Map<string, { name: string; part: string; n: number }>(); for (const q of lost) { const w = stories[q.i]; for (const f of w?.finders ?? []) if (!f.used) { const part = w!.cause === 'crack' || w!.cause === 'unbond' ? 'charge' : 'case', k = `${part} ${f.name}`, e = found.get(k) ?? { name: f.name, part, n: 0 }; e.n += f.chance; found.set(k, e); } }
+    const most_ = [...found.values()].sort((a, b) => b.n - a.n)[0], n = most_ ? Math.round(most_.n) : 0, worst = [...kinds.values()].sort((a, b) => b.length - a.length)[0]?.[0].end;
+    const advice = took ? s.advice : worst === 'undelivered' ? 'The proof test broke the cases in the shop. Make the wall thicker, or change how the case is made.' : worst === 'short' ? 'Leave more room above the impulse of the order: no two motors are the same.' : n ? `Of the checks that you left out, this one would have found the most: ${lower(most_.name)}, for the ${most_.part}. It finds about ${n} of these ${lost.length}.` : 'Ask for less of the case and of the liner: more wall, or more insulation.';
+    const copy = button('Copy the result', async () => { const b = debrief.querySelector<HTMLElement>('#b-share')!; try { await navigator.clipboard.writeText(out!.share!); b.textContent = 'Copied'; } catch { prompt('Copy this result', out!.share!); } setTimeout(() => { b.textContent = 'Copy the result'; }, 2500); }, 'b-share');
+    const acts = h('div', { className: 'row acts' }, button('Improve this design', hooks.design, 'b-improve', !took), button('Next contract', hooks.next, 'b-next', took), ...(out.share ? [copy] : []));
+    debrief.className = took ? 'won' : 'returned'; debrief.replaceChildren(
+      took ? h('div', { className: 'prize' }, medal(s.medal, 64), h('div', {}, h('p', { className: 'over' }, `Accepted by ${who}`), h('p', { className: 'total' }, h('b', {}, String(s.total)), ' of 100'), h('p', {}, h('b', {}, nameOf(s.medal!)), best === null ? '' : best < s.total ? `. Your best was ${best}.` : `. Your best stays ${best}.`))) : h('div', { className: 'prize' }, h('div', {}, h('p', { className: 'stamp' }, 'Sent back'), h('p', {}, h('i', {}, out.quip)))),
+      h('p', {}, took ? s.verdict : `${who} did not take this batch. ${s.verdict} A batch that is sent back scores nothing.`),
+      ...(took ? [h('table', { className: 'scores' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Line')), h('th', {}, 'Yours'), h('th', {}, ...term('Rival')), h('th', {}, ...term('Points'))), ...s.lines.flatMap((l) => [h('tr', {}, h('th', { scope: 'row' }, ...term(l.name), h('small', {}, ` ${l.weight}%`)), h('td', { className: l.better ? 'ok' : '' }, l.said.yours.replace(' lost', '').replace('fewer than ', '< ')), h('td', {}, l.said.rivals.replace(' lost', '')), h('td', { className: 'n' }, l.points.toFixed(0))), h('tr', { className: 'bar-row' }, h('td', { colSpan: 4 }, bar(l.points, l.weight * (1 - CALL_SHARE), most, true), ...(l.note ? [h('small', {}, l.note)] : [])))]), h('tr', {}, h('th', { scope: 'row' }, ...term('Your call'), h('small', {}, ` ${call}% of all`)), h('td', {}), h('td', {}), h('td', { className: 'n' }, s.call.toFixed(0))), h('tr', { className: 'bar-row' }, h('td', { colSpan: 4 }, bar(s.call, call, most, false)))),
+        h('p', { className: 'hint' }, 'A bar is as long as its line counts, and as full as its points. The mark is the rival, at 50 points. The four lines share ', `${100 - call}%.`)] : []),
+      ...(took ? [h('p', { className: 'why' }, advice), acts, ...losses] : [...losses, h('p', { className: 'why' }, advice), acts]));
+  };
+
+  const leave = () => { hide(); hooks.left(); }; box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.q')) leave(); });
+  const show = () => { box.hidden = false; box.dataset.done = out ? 'yes' : ''; document.body.dataset.batch = 'yes'; hooks.shown(true); if (innerWidth <= 860) box.scrollIntoView({ block: 'start' }); };
+  const hide = () => { if (box.hidden) return; box.hidden = true; document.body.dataset.batch = ''; hooks.shown(false); };
+  return {
+    get on() { return !box.hidden; }, get done() { return !!out; }, show() { show(); title.focus({ preventScroll: true }); }, hide, pick,
+    holds: (l: Lot) => lot === l && !!out,
+    /** Fire a batch in the rack. `end` gets all the shots, says what they come to, and is called once. */
+    run(l: Lot, end: (all: Shot[]) => Outcome) {
+      const mine = ++job, n = l.made.units.length, calm = hooks.calm(); lot = l; shots = Array(n).fill(null); stories = Array(n).fill(null); out = null; cells.length = 0; title.textContent = `The batch for ${CUSTOMERS[l.order.customer as CustomerKey].name}`;
+      rack.style.setProperty('--u', `${n <= 8 ? 60 : n <= 16 ? 56 : n <= 36 ? 48 : n <= 72 ? 38 : 30}px`); rack.setAttribute('aria-label', `${n} motors. The arrow keys move from one to the next.`); rack.classList.toggle('dense', n > 72);
+      for (let i = 0; i < n; i++) { const c = h('button', { type: 'button', className: 'cell', tabIndex: i ? -1 : 0, onclick: () => pick(i) }); cells.push(c); } rack.replaceChildren(...cells); cells.forEach((_, i) => light(i, 'wait')); unit.replaceChildren(); key.replaceChildren(); debrief.className = ''; debrief.replaceChildren(h('h3', {}, 'From the shop'), ...l.made.reports.map((r) => h('p', {}, r)), h('p', { className: 'hint' }, `Now each motor is fired once, at its own temperature between ${degrees(l.order.tCold)} and ${degrees(l.order.tHot)}. The first one keeps the temperature of the acceptance firing.`)); shop.replaceChildren(); shop.hidden = true; show(); tell(); title.focus({ preventScroll: true });
+      // each flame burns for a moment before the result shows. A tube starts every `gap` ms, so that the whole rack takes one to four seconds
+      const gap = Math.max(1300, Math.min(4200, 190 * n)) / n, burn = Math.max(260, gap); let started = 0; const t0 = performance.now(), due: { i: number; t: number }[] = [];
+      const over = () => { const all = shots as Shot[]; tell(); out = end(all); key.replaceChildren(...ORDER.filter((e) => sum(e)).map((e) => { const li = h('li', {}); li.dataset.end = e; li.append(tube(e), h('span', {}, ENDS[e][0])); return li; })); shop.hidden = false; shop.replaceChildren(h('summary', {}, 'What the shop reported'), ...l.made.reports.map((r) => h('p', {}, r))); const first = all.find((s) => !s.ok) ?? all[0]; pick(first.i); finish(); box.dataset.done = 'yes'; if (innerWidth <= 860 && !box.hidden) box.scrollIntoView({ block: 'start' }); };
+      const settle = (i: number) => { const s = fireOne(l, i); shots[i] = s; if (s.end === 'burst' || s.end === 'burned') stories[i] = explain(l.design, s.unit, s.result!, l.basis); light(i, s.end); };
+      const step = () => {
+        if (mine !== job) return; const now = performance.now(), until = now + 14;
+        if (calm) { while (started < n && performance.now() < until) settle(started++); tell(); if (started < n) return void setTimeout(step); return over(); }
+        while (started < n && now - t0 >= started * gap) { if (l.made.units[started].delivered) light(started, 'fire'); due.push({ i: started, t: now + burn }); started++; }
+        while (due.length && due[0].t <= now && performance.now() < until) settle(due.shift()!.i); tell(); if (started < n || due.length) requestAnimationFrame(step); else setTimeout(() => { if (mine === job) over(); }, 450);
+      };
+      if (calm) setTimeout(step); else requestAnimationFrame(step);
+    },
+    /** Nothing of a batch is left: another order has come. */
+    clear() { job++; lot = null; out = null; hide(); },
+  };
+}

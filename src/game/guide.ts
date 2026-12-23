@@ -5,13 +5,14 @@ import { h } from './dom.ts';
 const KEY = 'refdb-motor-guide';
 const STEPS: { at: string; title: string; text: string }[] = [
   { at: '', title: 'Rocket Design Simulator', text: 'Design a solid rocket motor on this bench and test it on the range. This takes half a minute to explain.' },
-  { at: '#modes', title: 'Choose how to play', text: 'Contract gives you a customer, a diameter and limits to meet. Sandbox has no limits. A sandbox motor can be sent to the contract, and it keeps its materials.' },
+  { at: '#modes', title: 'Choose how to play', text: 'A contract is an order from a customer. Meet every line of it, and then beat the bid of a rival. The sandbox has no limits, and a motor from there can be sent to the contract.' },
+  { at: '#b-board', title: 'Pick your order', text: 'You start with the demonstration. The board has a new contract every day, others at three levels, and your career.' },
   { at: '#tree', title: 'Pick a part', text: 'Click a part here, or on the motor itself.' },
   { at: '.right-pane', title: 'Change it', text: 'Its sizes and materials are here. You can also drag the round handles on the motor to change its shape. The pressure curve and the weight follow at once. A small ? explains the word before it.' },
   { at: '#stats', title: 'Watch the numbers', text: 'Mass, rough cost, impulse and pressure are here, with the change from your last design in blue. Full results shows every number, how it is worked out, and what each size does. Compare keeps designs side by side.' },
   { at: '#b-learn', title: 'New to this?', text: 'Ten short lessons show what each part does. Each one is a motor to put right, with goals that are measured as you work.' },
   { at: '.tools.studio', title: 'Look inside', text: 'Show the burn map, gas flow, stress, wear or heat. Drag the motor to turn it, and scroll to zoom.' },
-  { at: '#b-range', title: 'Fire it', text: 'When you are happy with it, take it to the range. The motor is cut open there, so you can watch the charge burn back, the pressure and the resonances. If the case is too weak, you will find out.' },
+  { at: '#b-range', title: 'Fire it', text: 'Before the first firing of an order, call its peak pressure, burn time and impulse. Then watch the motor burn, cut open. After that you deliver the whole batch, and every motor of it is fired. Some may hide a flaw that nobody looked for.' },
 ];
 
 /** On a touch screen there is no click and no wheel. */
