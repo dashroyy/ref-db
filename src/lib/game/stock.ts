@@ -61,14 +61,15 @@ export const SEALS: Record<string, Stock & { min: number; max: number; color: nu
 export const BOLT_AREA: Record<number, number> = { 5: 14.2, 6: 20.1, 8: 36.6, 10: 58, 12: 84.3, 16: 157, 20: 245, 24: 353 };
 export const BOLT_CLASS: Record<string, number> = { '8.8': 800, '10.9': 1040, '12.9': 1220 };
 
-export interface Propellant { name: string; about: string; rhoP: number; a: number; n: number; cStar: number; gamma: number; sigmaP: number; tFlame: number; smoke: number; glow: number }
-const mix = (name: string, about: string, rhoP: number, r7: number, n: number, cStar: number, gamma: number, sigmaP: number, tFlame: number, smoke: number, glow: number): Propellant => ({ name, about, rhoP, a: r7 / 7 ** n, n, cStar, gamma, sigmaP, tFlame, smoke, glow });
-/** Density kg/m³, rate mm/s, c* m/s, flame K. `smoke` and `glow` are for the picture: 1 is propellant A. */
+export interface Propellant { name: string; about: string; rhoP: number; a: number; n: number; cStar: number; gamma: number; sigmaP: number; tFlame: number; ash: number; vapour: number; glow: number }
+const mix = (name: string, about: string, rhoP: number, r7: number, n: number, cStar: number, gamma: number, sigmaP: number, tFlame: number, ash: number, vapour: number, glow: number): Propellant => ({ name, about, rhoP, a: r7 / 7 ** n, n, cStar, gamma, sigmaP, tFlame, ash, vapour, glow });
+/** Density kg/m³, rate mm/s, c* m/s, flame K. `ash` is the share of the exhaust that is solid particles,
+ * `vapour` the share that can turn to droplets in humid air (both game values), and `glow` is for the picture: 1 is propellant A. */
 export const PROPELLANTS: Record<string, Propellant> = {
-  a: { name: 'Training propellant A', about: 'Balanced', rhoP: 1770, a: 4, n: 0.35, cStar: 1540, gamma: 1.2, sigmaP: 0.0013, tFlame: 3100, smoke: 1, glow: 1 },
-  b: mix('Training propellant B', 'High energy, very smoky', 1820, 9.5, 0.38, 1590, 1.17, 0.0014, 3450, 1.35, 1.35),
-  c: mix('Training propellant C', 'Low smoke', 1690, 8.5, 0.4, 1510, 1.22, 0.0018, 2950, 0.22, 0.7),
-  d: mix('Training propellant D', 'Slow burning', 1760, 4.5, 0.25, 1520, 1.2, 0.001, 3000, 0.9, 0.9),
-  e: mix('Training propellant E', 'Fast burning', 1780, 18, 0.45, 1550, 1.19, 0.002, 3200, 1.1, 1.15),
-  f: mix('Training propellant F', 'Cool gas, easy on the nozzle', 1620, 6, 0.3, 1330, 1.26, 0.0022, 2150, 0.4, 0.45),
+  a: { name: 'Training propellant A', about: 'Balanced', rhoP: 1770, a: 4, n: 0.35, cStar: 1540, gamma: 1.2, sigmaP: 0.0013, tFlame: 3100, ash: 0.28, vapour: 0.05, glow: 1 },
+  b: mix('Training propellant B', 'High energy, very smoky', 1820, 9.5, 0.38, 1590, 1.17, 0.0014, 3450, 0.35, 0.05, 1.35),
+  c: mix('Training propellant C', 'Low smoke', 1690, 8.5, 0.4, 1510, 1.22, 0.0018, 2950, 0.015, 0.12, 0.7),
+  d: mix('Training propellant D', 'Slow burning', 1760, 4.5, 0.25, 1520, 1.2, 0.001, 3000, 0.25, 0.05, 0.9),
+  e: mix('Training propellant E', 'Fast burning', 1780, 18, 0.45, 1550, 1.19, 0.002, 3200, 0.3, 0.06, 1.15),
+  f: mix('Training propellant F', 'Cool gas, easy on the nozzle', 1620, 6, 0.3, 1330, 1.26, 0.0022, 2150, 0.05, 0.02, 0.45),
 };

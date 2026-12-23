@@ -18,6 +18,9 @@ import { costOf, roughly } from '../lib/game/cost.ts';
 import { makeGuide } from './guide.ts';
 import { makeRange } from './range.ts';
 import { makeSound } from './sound.ts';
+import { makeFlow } from './flow.ts';
+import { makeFlowPanel, QUANTITIES } from './flowpanel.ts';
+import { jetOf, loudness, noiseOf, smokeOf } from '../lib/game/exhaust.ts';
 import { nozzlePath, nozzleStations, overall, type PartKey } from './geometry.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type MotorDesign } from '../lib/game/motor.ts';
@@ -286,9 +289,9 @@ function start() {
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=shot]')) r.onchange = () => setShot(r.value as Shot);
   $('b-skip').onclick = () => { skip = true; $('b-skip').hidden = true; verdict('', ''); if (view !== 'ir') setView('ir'); wide = false; legend(); look(viewOf('range.close')); if (!sensors) toggleSensors(true); };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
-  const world = () => range.setWorld({ hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind'), smoke: val('w-smoke') });
-  showVal('w-wind', (v) => `${v} m/s`); showVal('w-smoke', (v) => `${Math.round(v * 100)}%`); showVal('x-temp', (v) => `${v} °C`.replace('-', '−')); showVal('x-cracks', (v) => (v ? String(v) : 'None')); showVal('x-depth', (v) => `${v} mm`); const weldText = showVal('x-weld', (v) => (v ? `${((v / 100) * D.wall).toFixed(2)} mm` : 'None')); showVal('x-wear', (v) => `${v.toFixed(2)} mm/s`);
-  for (const id of ['w-hour', 'w-wind', 'w-smoke']) $(id).addEventListener('input', world); for (const id of ['x-temp', 'x-cracks', 'x-depth', 'x-weld', 'x-wear']) $(id).addEventListener('change', () => { if (firing) clear(); });
+  const world = () => range.setWorld({ hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind') });
+  showVal('w-wind', (v) => `${v} m/s`); showVal('w-wet', (v) => `${v}%`); showVal('x-temp', (v) => `${v} °C`.replace('-', '−')); showVal('x-cracks', (v) => (v ? String(v) : 'None')); showVal('x-depth', (v) => `${v} mm`); const weldText = showVal('x-weld', (v) => (v ? `${((v / 100) * D.wall).toFixed(2)} mm` : 'None')); showVal('x-wear', (v) => `${v.toFixed(2)} mm/s`);
+  for (const id of ['w-hour', 'w-wind']) $(id).addEventListener('input', world); for (const id of ['x-temp', 'x-cracks', 'x-depth', 'x-weld', 'x-wear']) $(id).addEventListener('change', () => { if (firing) clear(); });
   $('b-range').onclick = () => { go('range'); setShot('own'); };
   $<HTMLSelectElement>('quality').value = q; $<HTMLSelectElement>('quality').onchange = (e) => { q = (e.target as HTMLSelectElement).value as Q; build(); acc = n = 0; };
   press('b-sound', (v) => { muted = !v; sound.mute(muted); }, true); press('b-calm', (v) => { calm = v; }, calm);
@@ -318,6 +321,18 @@ function start() {
       h('p', {}, r.pass ? 'Each motor was built a little different and fired at its own temperature. Cost and lead time are not scored yet.' : `The design misses: ${miss.join(', ')}. It scores nothing until every line is met.`), h('button', { type: 'button', className: 'wide', textContent: 'Back to the design', onclick: () => { newOrder(); go('studio'); } }));
     if (r.pass) card(); else { verdict('', ''); lose('Contract lost', `${CONTRACT.customer} rejected the batch: ${miss.length} of ${r.checks.length} lines missed`, 'contract', 0, card); }
   };
+  // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
+  const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, top) => { range.cutU.uOf.value = QUANTITIES.findIndex(([v]) => v === of); range.cutU.uTop.value = top; }), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;
+  press('b-cut', (v) => range.cut(v));
+  const wantFlow = (d: MotorDesign, f: Firing, early = false) => { const ig = f.frames.find((v) => v.t > 0.05) ?? f.frames[0]; flow.want(d, f.peak, ig.p, early); };
+  /** Everything that leaves the nozzle at this instant. Returns what the camera hears, dB, and the pitch. */
+  const breathe = () => {
+    const d = shotDesign(), f = firing ?? predicted(); if (d !== exhaustOf || f !== exhaustFor) { if (d !== exhaustOf) exhaust.design = d; exhaustOf = d; exhaustFor = f; exhaust.quiet(); wantFlow(d, f); shownAt = -1; }
+    const live = !!firing && t >= 0 && t < firing.burnTime && !range.burst, g = live ? frameAt(firing!, t) : (f.frames.find((v) => v.t > 0.05) ?? f.frames[0]), jet = jetOf(d, Math.max(0.3, g.p), g.throat), sm = smokeOf(d, jet, val('w-wet'), (heatOfFiring(d, f)?.char ?? 0), f.burnTime), noise = noiseOf(d, jet);
+    TO.copy(cam.position).sub(range.exit); const dist = Math.max(0.3, TO.length()), angle = (Math.acos(Math.max(-1, Math.min(1, TO.x / dist))) * 180) / Math.PI;
+    if (Math.abs(clock - shownAt) > 0.12 || shownAt < 0) { shownAt = clock; exhaust.show(g.p, live && range.power > 0.05, jet, sm, noise, { dist, angle }); }
+    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null); return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz };
+  };
   const newOrder = () => { roll(); for (const id of ['c-peak', 'c-time', 'c-imp']) $<HTMLInputElement>(id).value = ''; num('c-temp', `${order.tempC} °C`.replace('-', '−')); };
   newOrder();
 
@@ -333,12 +348,12 @@ function start() {
     } else {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed; t += h;
-      const hit = range.step(h, t, firing, Fref(), calm, heat), dist = cam.position.distanceTo(range.exit);
+      const heard = breathe(), dist = heard.dist, hit = range.step(h, t, firing, Fref(), calm, heat);
       if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; sound.boom(dist); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 0.9); }
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const now = firing && t >= 0 ? frameAt(firing, t) : null, live = !!now && !range.burst; readout(live ? now!.p : 0, live ? now!.F : 0, live ? now!.hoop : 0);
       num('count', firing && t < 0 && t > -4 ? `T − ${Math.ceil(-t)}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
-      sound.set(range.power, dist, Math.min(1, speed));
+      sound.set(range.power, heard.dB, heard.hz, dist, Math.min(1, speed));
       const over = firing ? firing.burnTime + (firing.burst ? 1.6 : 0.8) : Infinity; if (firing && t > over && !told) { told = true; finishText(); } if (t < 0) told = false;
       if (draw) range.draw(cam); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? (sensors ? t : Math.min(t, firing.burnTime)) : -1); }
       shake *= Math.exp(-dt * 2.2); const k = calm ? 0 : (0.007 * range.power * Math.min(1, 5 / dist) + 0.075 * shake); off.set(Math.sin(clock * 71) + Math.sin(clock * 113), Math.sin(clock * 83) + Math.sin(clock * 127), Math.sin(clock * 97)).multiplyScalar(k * 0.5); cam.position.add(off);
@@ -366,7 +381,7 @@ function start() {
   const redraw = (settled = true) => {
     clearTimeout(later); later = 0; const was = view; if (was !== 'normal') applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 });
     bench = heatFor(D, ref); studio.load(D); studio.setMap(timeOf, ref.burnTime); if (layer === 'flow') studio.setFlow(true); setBurn(Math.min(webT, ref.burnTime + COOL));
-    select(item); summary(settled); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; }
+    select(item); summary(settled); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; } if (settled) wantFlow(D, ref, true);
   };
   const panel = makePanel({
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (studio.selected !== p) select(p); },
@@ -379,7 +394,7 @@ function start() {
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); document.body.dataset.ready = 'yes';
   const manual = location.hash === '#still'; if (!manual) { renderer.setAnimationLoop(tick); guide.first(); }
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, set quality(v: Q) { q = v; build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, set quality(v: Q) { q = v; build(); }, get t() { return t; }, cam } });
 }
 
 try { start(); } catch (e) { console.error(e); $('fail').hidden = false; document.body.dataset.ready = 'failed'; }

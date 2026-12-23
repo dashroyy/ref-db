@@ -10,7 +10,7 @@ const STEPS: { at: string; title: string; text: string }[] = [
   { at: '.right-pane', title: 'Change it', text: 'Its sizes and materials are here. The motor, its pressure curve and its weight follow at once.' },
   { at: '#stats', title: 'Watch the numbers', text: 'Mass, rough cost, impulse and pressure stay in this corner, with the change from your last design in blue.' },
   { at: '.tools.studio', title: 'Look inside', text: 'Show the burn map, gas flow, wear or heat. Drag the motor to turn it, and scroll to zoom.' },
-  { at: '#b-range', title: 'Fire it', text: 'When you are happy with it, take it to the range. If the case is too weak, you will find out.' },
+  { at: '#b-range', title: 'Fire it', text: 'When you are happy with it, take it to the range. You will see the flow in the jet, the smoke and the loudness, and if the case is too weak, you will find out.' },
 ];
 
 export function makeGuide(before: () => void) {

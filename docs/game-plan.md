@@ -223,12 +223,15 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `src/lib/game/motor.ts` | Motor design, firing, throat wear, defects, Mach number |
 | `src/lib/game/stock.ts` | The materials and the invented propellants to choose from; a test compares the values with the site's library |
 | `src/lib/game/heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s after it |
+| `src/lib/game/cfd.ts` | The flow solver: nozzle and jet, axisymmetric Euler equations with an eddy viscosity |
+| `src/lib/game/exhaust.ts` | Smoke and noise from the motor, the cases for the solver, its results packed for the graphics card |
 | `src/lib/game/contract.ts` | The sample contract, its checks with their working, the batch, the score, the sandbox ranges |
 | `src/game/panel.ts` | Contract or sandbox, dimensions and materials, undo, the cross-section with handles |
 | `src/game/guide.ts` | The pop-up guide for a first visit. The Guide button opens it again |
 | `src/game/geometry.ts`, `materials.ts` | The 3D motor, built from the design, and every texture, made in code |
 | `src/game/studio.ts`, `range.ts` | The two scenes |
 | `src/game/views.ts` | Infrared, ultraviolet and UV-lamp views |
+| `src/game/flow.ts`, `flow.worker.ts`, `flowpanel.ts` | Solving in the background, and the panel beside the range |
 | `src/game/smoke.ts`, `plume.ts`, `particles.ts`, `sound.ts` | Smoke, exhaust, sparks and debris, sound |
 | `src/game/looktest.ts` | Camera, controls, chart, sensors, quality levels |
 
@@ -240,14 +243,23 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   has to fit in; the nozzle can follow, to keep the pressure. Case: seven metals and three wound composites, wall, dome depth,
   a bolted or threaded closure, number, size and class of the bolts. Materials of the insulation, throat, cone, closures
   and O-ring. Six invented propellants, described by performance numbers only, and each number can be changed. On the
-  range: temperature, cracks, a flaw in the case, wear, time of day, wind, smoke. A random design, and a link that holds
+  range: temperature, cracks, a flaw in the case, wear, time of day, wind, humidity. A random design, and a link that holds
   the design.
 - **Studio layers:** burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
   infrared, sensors, and a UV lamp with penetrant.
 - **Computed:** burn-back, pressure, thrust, hoop stress, burst of the tube, the domes and the closure (the weakest goes
   first), mass of the parts as drawn, throat wear, Mach number, the temperatures of the case
-  tube and the nozzle, spacing of the bright cells in the plume.
-- **Drawn only:** the look of the plume and smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
+  tube and the nozzle, the flow in the nozzle and the jet (below), smoke and loudness.
+- **Flow in the firing:** solved for the player's nozzle at up to about eight chamber pressures, one after the other in a
+  background worker, about 3 s each on the machine used here. The flame, its bright cells and the false-colour section are
+  drawn from it. The tests hold the thrust coefficient to 1.5% of 1D theory and the shock spacing to 15% of Prandtl and
+  Pack. Left out: boundary layer, separation (below 0.4 of the outside pressure the last case is held), burning in the
+  air, particle drag, throat wear.
+- **Smoke:** particles from the propellant, droplets in air above 50% humidity, and soot from the charred insulation. The
+  shares of each propellant are game values. The optical depth across the jet sets how much the drawn smoke hides.
+- **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 55° from the jet and the
+  loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound.
+- **Drawn only:** the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
   the debris, the domes in infrared, and the O-ring, which only has its usual temperature range as a remark.
 - **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension and threads
   in shear, without bending, prying or preload; a wound case as one strength from netting analysis. In the contract the

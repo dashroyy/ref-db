@@ -4,11 +4,12 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { buildMotor, domeOf, nozzlePath, revolve, sizeOf, wallAt, FULL, type Motor } from './geometry.ts';
 import { dropView, glowing, makeField } from './views.ts';
 import { makePlume } from './plume.ts';
+import type { Level, Smoke } from '../lib/game/exhaust.ts';
 import { makeSparks, stepPieces, type Piece } from './particles.ts';
 import { makeSmoke } from './smoke.ts';
 import { dress, noise, ownMaterials, rng, texture, normalMap, type Materials } from './materials.ts';
 import type { Heat } from '../lib/game/heat.ts';
-import { caseRi, frameAt, grainOd, machAt, propOf, type Firing, type MotorDesign } from '../lib/game/motor.ts';
+import { caseRi, frameAt, grainOd, propOf, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 export const AXIS = 1.25; // height of the motor above the ground, m
 
@@ -122,17 +123,17 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   lamps[0].castShadow = true; lamps[0].shadow.mapSize.set(2048, 2048); lamps[0].shadow.bias = -0.0004; lamps[0].shadow.normalBias = 0.02; lamps[0].shadow.camera.near = 4; lamps[0].shadow.camera.far = 30;
 
   // The exhaust and its light
-  const cell1 = () => { const De = design.exitD / 1000, Me = machAt(design, { area: (Math.PI * design.exitD ** 2) / 4, downstream: true }); return 1.306 * De * Math.sqrt(Me * Me - 1); }; // Prandtl–Pack spacing of the first cells
   let K = 1, prop = propOf(first); // K: size of the exhaust against that of the sample motor
-  const plume = makePlume(design.exitD / 2000, cell1());
-  plume.mesh.position.copy(exit); scene.add(plume.mesh);
+  const plume = makePlume(design.exitD / 2000);
+  plume.mesh.position.copy(exit); scene.add(plume.mesh, plume.cut);
   const fires = [[0.35, 1], [1.7, 1.5], [3.7, 1]].map(([x, k]) => { const l = new THREE.PointLight(0xff7a2c, 0, 0, 2); l.position.copy(exit).add(new THREE.Vector3(x, 0.05, 0)); l.userData.k = k; scene.add(l); return l; });
   fires[1].shadow.mapSize.set(1024, 1024); fires[1].shadow.bias = -0.004; fires[1].shadow.normalBias = 0.03; fires[1].shadow.camera.near = 0.15; fires[1].shadow.camera.far = 22;
   const flash = new THREE.PointLight(0xffb070, 0, 0, 2); flash.position.set(0, AXIS + 0.2, 0.3); scene.add(flash);
   const smoke = makeSmoke(2400), sparks = makeSparks(1200); scene.add(smoke.mesh, sparks.mesh); smoke.u.uFrom.value.copy(exit);
   smoke.u.uFlashAt.value.copy(flash.position);
 
-  const wind = new THREE.Vector3(0.9, 0, -0.35); let density = 1, thick = 1, lit = false, emitS = 0, emitK = 0, flashK = 0, power = 0, burstDone = false, fieldT = -1, chunks: { p: Piece; m: THREE.MeshStandardMaterial }[] = [], pieces: Piece[] = [];
+  const wind = new THREE.Vector3(0.9, 0, -0.35); let density = 1, lit = false, emitS = 0, emitK = 0, flashK = 0, power = 0, burstDone = false, fieldT = -1, chunks: { p: Piece; m: THREE.MeshStandardMaterial }[] = [], pieces: Piece[] = [];
+  let cover = 0; // how much one layer of smoke hides, 0 to 1
   let fragMat = M.case.clone(), loose = false; // loose: only the aft end left
   const g = (s: number) => (rand() + rand() + rand() - 1.5) * s; // near-normal scatter
 
@@ -167,7 +168,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   const setDesign = (d: MotorDesign) => {
     reset(); if (d !== design) { design = d; dress(M, d); dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(d, M, FULL, 128); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); }
     const { path, exitX } = nozzlePath(d); field.shape(grainOd(d) / 2, d.caseOd / 2, domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
-    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.u.uR0.value = d.exitD / 2000 / K; plume.u.uShock.value = cell1() / K; plume.u.uSmoke.value = prop.smoke; plume.u.uFlame.value = prop.glow; flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x, exit.x); smoke.u.uFrom.value.copy(exit);
+    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); plume.size(d.exitD / 2000 / K); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x, exit.x); smoke.u.uFrom.value.copy(exit);
     fires.forEach((l, i) => l.position.copy(exit).add(new THREE.Vector3([0.35, 1.7, 3.7][i] * K, 0.05, 0)));
   };
   dress(M, first); setDesign(first);
@@ -178,14 +179,20 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
     { sun: 1.9, c: 0xffa468, p: [-24, 5.5, -19], dome: 0.42, sky: 0x8fa3d6, fog: 0x4a3a3c, dens: 0.012, env: 0.2, lamp: 0.55, beam: 0.35, l1: [-0.75, 0.2, -0.6], c1: [0.92, 0.46, 0.22], c2: [0.12, 0.15, 0.25], s: [0.075, 0.085, 0.145], hill: 0x15141c },
     { sun: 3.6, c: 0xfff3e0, p: [-13, 24, 15], dome: 1.5, sky: 0xbcd4f5, fog: 0xa9b8c6, dens: 0.0075, env: 0.5, lamp: 0, beam: 0, l1: [-0.42, 0.78, 0.48], c1: [1.0, 0.96, 0.88], c2: [0.18, 0.22, 0.30], s: [0.34, 0.40, 0.50], hill: 0x55636a },
   ] as const;
-  const setWorld = (w: { hour: number; wind: number; smoke: number }) => {
-    hour = w.hour; thick = w.smoke; wind.set(w.wind * 0.93, 0, -w.wind * 0.37); const q = HOURS[hour];
+  const setWorld = (w: { hour: number; wind: number }) => {
+    hour = w.hour; wind.set(w.wind * 0.93, 0, -w.wind * 0.37); const q = HOURS[hour];
     (sky.material as THREE.ShaderMaterial).uniforms.uHour.value = hour; sun.intensity = q.sun; sun.color.set(q.c); sun.position.set(...(q.p as unknown as [number, number, number])); sun.castShadow = hour > 0; dome.intensity = q.dome; dome.color.set(q.sky);
     (scene.fog as THREE.FogExp2).color.set(q.fog); (scene.fog as THREE.FogExp2).density = q.dens; scene.environmentIntensity = q.env; for (const l of lamps) l.intensity = l.userData.full * q.lamp; lampM.color.setRGB(11 * q.lamp + 0.3, 13 * q.lamp + 0.3, 16 * q.lamp + 0.3); beams = q.beam; hills.color.set(q.hill);
-    smoke.u.uL1.value.set(...(q.l1 as unknown as [number, number, number])); smoke.u.uC1.value.set(...(q.c1 as unknown as [number, number, number])); smoke.u.uC2.value.set(...(q.c2 as unknown as [number, number, number])); smoke.u.uSky.value.set(...(q.s as unknown as [number, number, number]));
+    smoke.u.uL1.value.set(...(q.l1 as unknown as [number, number, number])); smoke.u.uC1.value.set(...(q.c1 as unknown as [number, number, number])); smoke.u.uC2.value.set(...(q.c2 as unknown as [number, number, number])); smoke.u.uSky.value.set(...(q.s as unknown as [number, number, number])); plume.u.uAmb.value.set(...(q.c1.map((c, i) => 0.55 * c + 0.3 * q.c2[i] + q.s[i]) as [number, number, number]));
+  };
+  /** What comes out now: the flow, and the smoke worked out from the motor and the air. */
+  const setExhaust = (f: { a: Level; b: Level; k: number } | null, s: Smoke | null) => {
+    if (f) plume.flow(f.a, f.b, f.k); if (!s || !(s.total > 0)) { cover = 0; return; }
+    const m = Math.max(1e-6, s.solids / Math.max(1e-6, prop.ash)), tone = 0.8 - 0.62 * Math.min(1, s.dark * 1.4); // m: the flow of gas, kg/s
+    cover = 1 - Math.exp(-s.depth / 3.8); plume.u.uHaze.value = (3000 * K * s.haze) / m; plume.u.uSoot.value = (5000 * K * s.soot) / m; plume.u.uTone.value.set(tone, tone * 0.985, tone * 0.97); smoke.u.uTint.value.copy(plume.u.uTone.value);
   };
   return {
-    scene, field, setDesign, setWorld, get size() { return K; }, get exposure() { return [1.35, 1.05, 0.78][hour]; }, get adapt() { return [1, 0.55, 0.15][hour]; }, exit, smoke, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
+    scene, field, setDesign, setWorld, setExhaust, cut: plume.section, cutU: plume.cutU, get size() { return K; }, get exposure() { return [1.35, 1.05, 0.78][hour]; }, get adapt() { return [1, 0.55, 0.15][hour]; }, exit, smoke, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
     quality(q: { mirror: boolean; mirrorSize: number; steps: number; density: number; fireShadow: boolean; shadow: boolean }) {
       mirror.visible = q.mirror; mirror.getRenderTarget().setSize(q.mirrorSize, Math.round((q.mirrorSize * 9) / 16)); plume.u.uSteps.value = q.steps; density = q.density; fires[1].castShadow = q.fireShadow; lamps[0].castShadow = q.shadow;
     },
@@ -203,12 +210,12 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
       smoke.u.uGlow.value = power * flick; beamM.uniforms.uK.value = beams * (1 + 0.6 * Math.min(1, smoke.count() / 500));
       if (power > 0.03) {
         // smoke comes out of the far half of the jet, slower the further it has mixed with the air
-        emitS += dt * 170 * density * thick * Math.min(1.3, prop.smoke); while (emitS > 1) { emitS--; const x = 1.2 + rand() ** 1.2 * 5.6, w = 0.08 + 0.075 * x; smoke.add({ x: exit.x + x * K, y: AXIS + g(w * K), z: g(w * K), vx: 38 / (1 + 0.36 * x) + g(5), vy: g(2.4), vz: g(3), size: (0.20 + 0.10 * x + 0.15 * rand()) * K, grow: (1.2 + rand() * 0.8) * Math.sqrt(K), life: 6 + rand() * 6, heat: 0.3 * rand() ** 2 * Math.max(0, 1 - x / 5), alpha: (0.42 + 0.25 * rand()) * Math.min(1.15, 0.45 + 0.55 * prop.smoke) }); }
-        if (!lit) { lit = true; for (let i = 0; i < 34 * density * thick; i++) { const a = rand() * 6.283, v = 1 + rand() * 5; smoke.add({ x: exit.x + 0.1 + rand() * 0.5, y: AXIS, z: 0, vx: 4 + rand() * 13, vy: Math.cos(a) * v, vz: Math.sin(a) * v, size: (0.12 + rand() * 0.12) * K, grow: 1.2 + rand(), life: 3 + rand() * 4, heat: 0.4 * rand(), alpha: 0.5 }); } } // the puff of the igniter
+        emitS += cover > 0.015 ? dt * 170 * density * Math.min(1, 0.35 + cover) : 0; while (emitS > 1) { emitS--; const x = 2.4 + rand() ** 1.1 * 5.6, w = 0.08 + 0.075 * x; smoke.add({ x: exit.x + x * K, y: AXIS + g(w * K), z: g(w * K), vx: 38 / (1 + 0.36 * x) + g(5), vy: g(2.4), vz: g(3), size: (0.20 + 0.10 * x + 0.15 * rand()) * K, grow: (1.2 + rand() * 0.8) * Math.sqrt(K), life: 6 + rand() * 6, heat: 0.3 * rand() ** 2 * Math.max(0, 1 - x / 5), alpha: (0.75 + 0.3 * rand()) * cover * Math.min(1, (x - 1.6) / 3) }); }
+        if (!lit) { lit = true; for (let i = 0; i < 22 * density; i++) { const a = rand() * 6.283, v = 1 + rand() * 5; smoke.add({ x: exit.x + 0.1 + rand() * 0.5, y: AXIS, z: 0, vx: 4 + rand() * 13, vy: Math.cos(a) * v, vz: Math.sin(a) * v, size: (0.12 + rand() * 0.12) * K, grow: 1.2 + rand(), life: 3 + rand() * 4, heat: 0.4 * rand(), alpha: 0.34 }); } } // the puff of the igniter
         emitK += dt * 190 * density; while (emitK > 1) { emitK--; const v = 16 + rand() * 26; sparks.add(exit.x + 0.1 + rand() * 0.7, AXIS, 0, v, g(5), g(5), 0.25 + rand() * 1.1, 0.003 + rand() * 0.004); }
       }
       else if (f && !burstDone && t > f.burnTime && t < f.burnTime + 14) { // the hot insulation still smokes after the burn
-        emitS += dt * 26 * density * thick; while (emitS > 1) { emitS--; const k = 1 - (t - f.burnTime) / 14; smoke.add({ x: exit.x + 0.02, y: AXIS + g(0.03), z: g(0.03), vx: 0.9 * k + rand() * 0.5, vy: 0.35, vz: g(0.12), size: (0.035 + rand() * 0.02) * K, grow: 0.34, life: 2.5 + rand() * 3, heat: 0, alpha: 0.32 * k }); }
+        emitS += dt * 26 * density; while (emitS > 1) { emitS--; const k = 1 - (t - f.burnTime) / 14; smoke.add({ x: exit.x + 0.02, y: AXIS + g(0.03), z: g(0.03), vx: 0.9 * k + rand() * 0.5, vy: 0.35, vz: g(0.12), size: (0.035 + rand() * 0.02) * K, grow: 0.34, life: 2.5 + rand() * 3, heat: 0, alpha: 0.32 * k }); }
       }
       const h = Math.min(dt, 1 / 50), k = Math.max(1, Math.ceil(dt / h)); for (let i = 0; i < k; i++) stepPieces(pieces, dt / k);
       for (const c of chunks) { c.p.hot -= dt; c.m.emissiveIntensity = Math.max(0, Math.min(9, c.p.hot * 5)); if (c.p.hot > 0 && rand() < dt * 9 * density) { const q = c.p.mesh.position; smoke.add({ x: q.x, y: q.y, z: q.z, vx: g(0.5), vy: 0.8, vz: g(0.5), size: 0.07, grow: 0.42, life: 2.5 + rand() * 2, heat: 0.42, alpha: 0.34 }); } }
