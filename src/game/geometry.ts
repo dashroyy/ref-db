@@ -1,6 +1,7 @@
 // The 3D motor, built in code from the design, so that a change of dimension changes the shape. Scene units are metres;
 // the design is in mm. The axis is x, with the head end at −x. The angle θ is measured from +y (up) toward +z.
 import * as THREE from 'three';
+import type { Space } from '../lib/game/chamber.ts';
 import { caseRi, grainOd, portRadii, type MotorDesign } from '../lib/game/motor.ts';
 import { heatRatio } from '../lib/nozzle.ts';
 import { STATIONS, type Station } from '../lib/game/heat.ts';
@@ -11,6 +12,7 @@ const MM = 0.001, TAU = 2 * Math.PI;
 export type Pt = [x: number, r: number]; // mm
 export interface Arc { from: number; to: number }
 export const FULL: Arc = { from: 0, to: TAU };
+export const HALF: Arc = { from: Math.PI, to: TAU }; // the far half, for the section on the range: it is cut on the upright plane
 export const SECTION: Arc = { from: (100 * Math.PI) / 180, to: TAU }; // the part that is left when the cutaway is open
 
 /**
@@ -99,6 +101,14 @@ export function nozzlePath(d: MotorDesign): { path: Pt[]; throatX: number; exitX
   };
 }
 
+/** The free space inside the motor, for the model of the chamber (mm). */
+export const spaceOf = (d: MotorDesign): Space => ({ dome: (1 + domeDepth(d)) * sizeOf(d), length: d.grainLength, bore: grainOd(d) / 2, path: nozzlePath(d).path });
+/** The outline of that space from the dome to the exit plane, on one side of the axis. A radius below 0 stands for the bore of the charge. */
+export function outlineOf(d: MotorDesign): Pt[] {
+  const s = spaceOf(d), L = s.length / 2, x0 = -L - 10 * sizeOf(d), a = s.dome - 10 * sizeOf(d);
+  return [...Array.from({ length: 15 }, (_, i): Pt => { const q = ((14 - i) * Math.PI) / 28; return [x0 - a * Math.sin(q), s.bore * Math.cos(q)]; }), [-L, s.bore], [-L, -1], [L, -1], [L, s.bore], ...s.path];
+}
+
 /** The radius of the gas wall at an axial position (mm). */
 export const wallAt = (path: Pt[], x: number) => { for (let i = 1; i < path.length; i++) if (x <= path[i][0]) { const [a, b] = [path[i - 1], path[i]], k = Math.max(0, (x - a[0]) / (b[0] - a[0])); return a[1] + k * (b[1] - a[1]); } return path[path.length - 1][1]; };
 const coneOut = (d: MotorDesign, throatX: number, exitX: number) => { const k = sizeOf(d); return (x: number) => 46 * k + ((x - (throatX + 24 * k)) * (d.exitD / 2 + (5.5 - 46) * k)) / (exitX - throatX - 24 * k); };
@@ -124,6 +134,7 @@ export interface Motor {
   exitX: number; headX: number; // m
   mass: Record<PartKey, number>; // kg, of the parts as drawn; the charge is left out
   setWeb(y: number, burning: number): void; // mm burned, glow 0–1
+  bore(share: number): number; // m, radius of the port at a share of the arc
   setWear(atThroat: number): void; // mm, radial, as drawn
   explode(k: number): void;
   dispose(): void;
@@ -237,7 +248,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
     const m = new THREE.Mesh(new THREE.BoxGeometry(2 * X, 2.2 * U, 0.6 * U), edgeMat);
     m.rotation.x = th; m.userData.end = i ? N : 0; m.userData.hot = 620; m.visible = false; group.add(m); return m;
   }) : [];
-  let last = -1;
+  let last = -1, radii: number[] = [];
   const setWeb = (mm: number, burning: number) => {
     const y = mm / size;
     burnMat.emissiveIntensity = burning * 1.7;
@@ -247,7 +258,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
     last = y;
     const k = Math.min(YS - 1e-6, Math.max(0, (y / web) * YS)), k0 = Math.floor(k), f = k - k0;
     const rad = ang.map((_, i) => (table[k0][i] + f * (table[k0 + 1][i] - table[k0][i])) * U);
-    const w = (a: Float32Array, i: number, x: number, r: number, th: number) => { a[3 * i] = x; a[3 * i + 1] = r * Math.cos(th); a[3 * i + 2] = r * Math.sin(th); };
+    radii = rad; const w = (a: Float32Array, i: number, x: number, r: number, th: number) => { a[3 * i] = x; a[3 * i + 1] = r * Math.cos(th); a[3 * i + 2] = r * Math.sin(th); };
     for (let i = 0; i <= N; i++) {
       const th = ang[i], r = Math.min(rad[i], R);
       w(bp, 2 * i, -X, r, th); w(bp, 2 * i + 1, -X, R, th);
@@ -269,7 +280,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
 
   const shift: Partial<Record<PartKey, number>> = { plug: -0.2, insulation: 0, charge: 0, closure: 0.3, throat: 0.3, cone: 0.42, seal: 0.15, bolts: 0.5 };
   return {
-    group, parts, mass, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear,
+    group, parts, mass, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore: (s) => Math.min(R, radii[Math.round(s * N)]),
     explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = v! * k * Math.max(size, d.grainLength * size / 1500); },
     dispose: () => { group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); burnMat.dispose(); edgeMat.dispose(); },
   };

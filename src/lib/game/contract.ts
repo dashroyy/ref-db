@@ -19,8 +19,6 @@ export type FieldPart = 'motor' | 'case' | 'insulation' | 'charge' | 'propellant
 export interface Field { key: string; part: FieldPart; label: string; unit: string; min: number; max: number; step: number; wide?: [number, number]; scales?: boolean; port?: Port['kind']; sandbox?: boolean; within?: 'burn' | 'mix' }
 export const FIELDS: Field[] = [
   { key: 'caseOd', part: 'motor', label: 'Case diameter', unit: 'mm', min: 80, max: 400, step: 1, sandbox: true },
-  { key: 'envD', part: 'motor', label: 'Envelope diameter', unit: 'mm', min: 80, max: 600, step: 1, sandbox: true },
-  { key: 'envL', part: 'motor', label: 'Envelope length', unit: 'mm', min: 300, max: 5000, step: 10, sandbox: true },
   { key: 'wall', part: 'case', label: 'Wall', unit: 'mm', min: 0.6, max: 3, step: 0.05, wide: [0.4, 8], scales: true },
   { key: 'dome', part: 'case', label: 'Dome depth ÷ radius', unit: '', min: 0.3, max: 1, step: 0.05, sandbox: true },
   { key: 'insulation', part: 'insulation', label: 'Thickness', unit: 'mm', min: 1.5, max: 9, step: 0.1, wide: [0.5, 14], scales: true },
@@ -47,7 +45,7 @@ export const PORTS: Record<'star' | 'circular' | 'slots', Port> = { star: { kind
 /** A port shape drawn for a 200 mm motor, scaled to this one. */
 export const setPort = (d: MotorDesign, kind: keyof typeof PORTS): MotorDesign => tidy({ ...d, port: scalePort(PORTS[kind], d.caseOd / 200) });
 /** Where the sandbox starts: the sample motor, with the choices that the contract leaves out written down. */
-export const SANDBOX: MotorDesign = { ...LOOK_MOTOR, dome: 0.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' }, envD: 240, envL: 1300 };
+export const SANDBOX: MotorDesign = { ...LOOK_MOTOR, dome: 0.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' } };
 
 const num = (o: object) => o as unknown as Record<string, number>, r1 = (v: number, step: number) => +(Math.round(v / step) * step).toFixed(4);
 const scalePort = (p: Port, k: number): Port => Object.fromEntries(Object.entries(p).map(([a, v]) => [a, typeof v === 'number' && a !== 'points' && a !== 'slots' ? r1(v * k, a === 'slotW' ? 0.5 : 1) : v])) as unknown as Port;

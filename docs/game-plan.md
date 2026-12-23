@@ -239,8 +239,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   design found by a search weighs 37.0 kg (tube, liner and charge) and marks 100 points for mass. The sample is 43.8 kg.
 - **Failure:** a burst plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure.
   A batch that misses a line gives "Contract lost". The card that follows says why.
-- **Sandbox:** everything can be changed. Size: case diameter 80 to 400 mm, charge length, and an envelope that the motor
-  has to fit in; the nozzle can follow, to keep the pressure. Case: seven metals and three wound composites, wall, dome depth,
+- **Sandbox:** everything can be changed. Size: case diameter 80 to 400 mm and charge length; the nozzle can follow, to
+  keep the pressure. Handles on the motor change its shape by dragging: diameter, length, dome, throat, exit and cone.
+  The contract has the handles that the customer allows. Case: seven metals and three wound composites, wall, dome depth,
   a bolted or threaded closure, number, size and class of the bolts. Materials of the insulation, throat, cone, closures
   and O-ring. Six invented propellants, described by performance numbers only, and each number can be changed. On the
   range: temperature, cracks, a flaw in the case, wear, time of day, wind, humidity. A random design, and a link that holds
@@ -256,8 +257,23 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   Pack. Left out: boundary layer, separation (below 0.4 of the outside pressure the last case is held), burning in the
   air, particle drag, throat wear.
 - **CFD view:** in the camera menu, or by its button: Mach number, pressure in the jet, pressure from the chamber to the
-  jet (log scale), temperature or share of exhaust, drawn over the motor and the jet. The pointer reads the values. The
-  chamber has one pressure, and is drawn at its mean bore.
+  jet (log scale), temperature or share of exhaust, drawn over the motor and the jet. The pointer reads the values.
+- **Section on the range:** the motor is cut on the upright plane, and stays cut through the firing and the replay. The
+  charge burns back in it. The space inside shows the hot gas (drawn), the pressure, or a resonance.
+- **Traces:** pressure and thrust against time, with the prediction at 20 °C dashed and the prediction at the chosen
+  temperature dotted. Pointing reads a value, and a finished trace can be saved as CSV. The thrust is one-dimensional,
+  and is set to 0 below four times the outside pressure.
+- **Conditioning:** every motor can be fired from −60 to 80 °C. The burn rate changes by the temperature coefficient of
+  the propellant; the strength of the charge and of the case does not change. A contract starts at the temperature that
+  the customer asks for, and its prediction at that temperature is not drawn, because calling it is the game.
+- **Pressure in the chamber:** gas added evenly along a port of constant area, no friction, then isentropic to the throat
+  (the model of the erosive burning page). The front of a tight port sees more than the nozzle. The case is still checked
+  at the pressure at the nozzle, and erosive burning is not in the firing.
+- **Resonance:** the three first waves along the chamber, with the real lengths and port area, and 1T, 2T and 1R for a round
+  port of the same area. Linear growth: fed by the burning surface with a two-parameter response function (A = 14,
+  B = 0.8, the same for every propellant), lost at a short nozzle, in flow turning and to particles of one size. The
+  player can change the strength of the response and the size of the particles. It is an estimate, and it does not
+  change the firing. The wave is drawn at full size and slowed down.
 - **Smoke:** particles from the propellant, droplets in air above 50% humidity, and soot from the charred insulation. The
   shares of each propellant are game values. The optical depth across the jet sets how much the drawn smoke hides.
 - **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 55° from the jet and the

@@ -1,7 +1,7 @@
 // The test range at night: a horizontal stand on wet concrete, floodlights in haze, and the firing itself.
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
-import { buildMotor, domeOf, nozzlePath, revolve, sizeOf, wallAt, FULL, type Motor } from './geometry.ts';
+import { buildMotor, domeOf, nozzlePath, outlineOf, revolve, sizeOf, wallAt, FULL, HALF, type Motor } from './geometry.ts';
 import { dropView, glowing, makeField } from './views.ts';
 import { makePlume } from './plume.ts';
 import type { Level, Smoke } from '../lib/game/exhaust.ts';
@@ -67,7 +67,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   mm.uniforms.uWet.value = gWet; mirror.rotation.x = -Math.PI / 2; mirror.position.y = 0.004; mirror.renderOrder = 1; scene.add(mirror);
 
   // The stand: a thrust block, a load cell, two saddles on a painted frame
-  let motor: Motor = buildMotor(design, M, FULL, 128); motor.group.position.set(0, AXIS, 0); scene.add(motor.group);
+  let open = false, hidden: string[] = [], motor: Motor = buildMotor(design, M, FULL, 128); motor.group.position.set(0, AXIS, 0); scene.add(motor.group);
   const hx = motor.headX, exit = new THREE.Vector3(motor.exitX, AXIS, 0);
   const block = slab(1.7, 2.1, 1.9); add(block, [hx - 0.42 - 0.85, 1.05, 0]);
   const plate = box(0.06, 0.9, 0.9, M.black); add(plate, [hx - 0.39, AXIS, 0]);
@@ -139,7 +139,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
 
   const burst = () => {
     dropView(motor.group); burstDone = true; flashK = 1;
-    for (const k of ['case', 'insulation', 'charge', 'closure', 'throat', 'cone', 'seal', 'bolts'] as const) if (!loose || !['case', 'insulation', 'charge'].includes(k)) motor.parts[k].visible = false;
+    for (const k of ['case', 'insulation', 'charge', 'closure', 'throat', 'cone', 'seal', 'bolts'] as const) if (!loose || !['case', 'insulation', 'charge'].includes(k)) { motor.parts[k].visible = false; hidden.push(k); }
     const s = sizeOf(design), mid = motor.group.position.x, r = caseRi(design), L = design.grainLength / 2, nx = loose ? 0 : 5, nt = 7; fragMat.dispose(); fragMat = M.case.clone(); fragMat.side = THREE.DoubleSide;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nt; j++) { // plates of the case
       const x0 = -L + (2 * L * i) / nx, w = (2 * L) / nx, a0 = ((j + 0.4 * (i % 2)) / nt) * 2 * Math.PI, a1 = a0 + (2 * Math.PI) / nt, am = (a0 + a1) / 2, cx = x0 + w / 2, sk = g(26 * s), sj = g(20 * s);
@@ -161,14 +161,18 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
 
   const reset = () => {
     smoke.clear(); sparks.clear(); for (const p of pieces) { dropView(p.mesh); scene.remove(p.mesh); p.mesh.traverse((o) => { if (p.mesh.type !== 'Group') (o as THREE.Mesh).geometry?.dispose(); }); } for (const c of chunks) c.m.dispose();
-    pieces = []; chunks = []; burstDone = false; flashK = power = emitS = emitK = 0; lit = false; fieldT = -1; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
+    pieces = []; chunks = []; burstDone = false; flashK = power = emitS = emitK = 0; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
   };
 
+  /** Make the drawn motor again: whole, or only its far half so that the inside shows. */
+  const mount = () => { dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(design, M, open ? HALF : FULL, 128); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); };
+  const setOpen = (v: boolean) => { if (v === open) return; open = v; mount(); for (const k of hidden) motor.parts[k as 'case'].visible = false; if (web >= 0) motor.setWeb(web, burstDone ? 0 : glow); };
+  let web = -1, glow = 0;
   /** Put another motor on the stand. Its head stays on the load cell. */
   const setDesign = (d: MotorDesign) => {
-    reset(); if (d !== design) { design = d; dress(M, d); dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(d, M, FULL, 128); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); }
+    reset(); if (d !== design) { design = d; dress(M, d); mount(); } web = -1;
     const { path, exitX } = nozzlePath(d); field.shape(grainOd(d) / 2, d.caseOd / 2, domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
-    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); plume.size(d.exitD / 2000 / K, ([[-d.grainLength / 2, -1], [d.grainLength / 2, -1], ...path] as [number, number][]).map(([x, r]) => [(x - exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K])); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x, exit.x); smoke.u.uFrom.value.copy(exit);
+    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); plume.size(d.exitD / 2000 / K, outlineOf(d).map(([x, r]) => [(x - exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K])); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x, exit.x); smoke.u.uFrom.value.copy(exit);
     fires.forEach((l, i) => l.position.copy(exit).add(new THREE.Vector3([0.35, 1.7, 3.7][i] * K, 0.05, 0)));
   };
   dress(M, first); setDesign(first);
@@ -186,13 +190,13 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
     smoke.u.uL1.value.set(...(q.l1 as unknown as [number, number, number])); smoke.u.uC1.value.set(...(q.c1 as unknown as [number, number, number])); smoke.u.uC2.value.set(...(q.c2 as unknown as [number, number, number])); smoke.u.uSky.value.set(...(q.s as unknown as [number, number, number])); plume.u.uAmb.value.set(...(q.c1.map((c, i) => 0.55 * c + 0.3 * q.c2[i] + q.s[i]) as [number, number, number]));
   };
   /** What comes out now: the flow, and the smoke worked out from the motor and the air. */
-  const setExhaust = (f: { a: Level; b: Level; k: number; shift: number } | null, s: Smoke | null, p: number, bore: number) => {
-    plume.chamber(Math.log(p / P_AMB), prop.tFlame / 1000, bore / 1000 / K); if (f) plume.flow(f.a, f.b, f.k, f.shift); if (!s || !(s.total > 0)) { cover = 0; return; }
+  const setExhaust = (f: { a: Level; b: Level; k: number; shift: number } | null, s: Smoke | null, p: number) => {
+    plume.chamber(Math.log(p / P_AMB), prop.tFlame / 1000, motor.bore(open ? 1 : 0) / K, motor.bore(open ? 0 : 0.5) / K); if (f) plume.flow(f.a, f.b, f.k, f.shift); if (!s || !(s.total > 0)) { cover = 0; return; }
     const m = Math.max(1e-6, s.solids / Math.max(1e-6, prop.ash)), tone = 0.8 - 0.62 * Math.min(1, s.dark * 1.4); // m: the flow of gas, kg/s
     cover = 1 - Math.exp(-s.depth / 3.8); plume.u.uHaze.value = (3000 * K * s.haze) / m; plume.u.uSoot.value = (5000 * K * s.soot) / m; plume.u.uTone.value.set(tone, tone * 0.985, tone * 0.97); smoke.u.uTint.value.copy(plume.u.uTone.value);
   };
   return {
-    scene, field, setDesign, setWorld, setExhaust, cut: plume.section, cutU: plume.cutU, get size() { return K; }, get exposure() { return [1.35, 1.05, 0.78][hour]; }, get adapt() { return [1, 0.55, 0.15][hour]; }, exit, smoke, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
+    scene, field, setDesign, setWorld, setExhaust, cut: plume.section, cutU: plume.cutU, gasU: plume.gasU, see: plume.see, profile: plume.profile, setOpen, bore: (up: boolean) => motor.bore(open ? (up ? 1 : 0) : up ? 0 : 0.5), get size() { return K; }, get exposure() { return [1.35, 1.05, 0.78][hour]; }, get adapt() { return [1, 0.55, 0.15][hour]; }, exit, smoke, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
     quality(q: { mirror: boolean; mirrorSize: number; steps: number; density: number; fireShadow: boolean; shadow: boolean }) {
       mirror.visible = q.mirror; mirror.getRenderTarget().setSize(q.mirrorSize, Math.round((q.mirrorSize * 9) / 16)); plume.u.uSteps.value = q.steps; density = q.density; fires[1].castShadow = q.fireShadow; lamps[0].castShadow = q.shadow;
     },
@@ -205,6 +209,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
       // the thrust rises over about a tenth of a second and dies away over a few tenths: eased for the eye, not computed
       const want = on && !hit ? Math.min(1.5, now!.F / Fref) * Math.min(1, t / 0.12) : 0; power += (want - power) * (1 - Math.exp(-dt * (burstDone ? 60 : want > power ? 30 : 7))); if (power < 0.001) power = 0;
       const flick = calm ? 1 : 1 + 0.1 * Math.sin(t * 61) * Math.sin(t * 37.3) + 0.06 * Math.sin(t * 143);
+      if (f && t >= 0) { const over = t >= f.burnTime && !f.burst; web = frameAt(f, t).y + (over ? 1 : 0); glow = burstDone || over ? 0 : Math.min(1, power * 1.5); motor.setWeb(web, glow); } else web = -1;
       plume.set(power, t + 20, !f); for (const l of fires) l.intensity = 52 * l.userData.k * K ** 1.4 * prop.glow * power * flick;
       flashK *= Math.exp(-dt * 13); flash.intensity = (calm ? 160 : 620) * flashK; smoke.u.uFlash.value = (calm ? 3 : 10) * flashK;
       smoke.u.uGlow.value = power * flick; beamM.uniforms.uK.value = beams * (1 + 0.6 * Math.min(1, smoke.count() / 500));

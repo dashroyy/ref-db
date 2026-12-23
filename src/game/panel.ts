@@ -76,11 +76,12 @@ export function makePanel(hooks: PanelHooks) {
     };
     const all = fieldsOf(design, sandbox), of = (...keys: string[]) => keys.flatMap((k) => all.filter((f) => f.key === k)).map(slider), mine = all.filter((f) => f.part === part);
     if (!sandbox) {
-      box.append(...mine.map(slider)); if (part === 'motor' || part === 'propellant' || !mine.length) box.append(h('p', { className: 'hint' }, 'The customer has fixed this part of the design.'));
+      if (part === 'motor') box.append(h('p', { className: 'hint' }, 'Drag the handles on the motor, or set its shape here. The customer has fixed the diameter and the dome.'), ...of('grainLength', 'throatD', 'exitD', 'coneDeg'));
+      box.append(...mine.map(slider)); if (part !== 'motor' && (part === 'propellant' || !mine.length)) box.append(h('p', { className: 'hint' }, 'The customer has fixed this part of the design.'));
       box.append(h('button', { type: 'button', className: 'wide', textContent: 'Copy it to the sandbox', onclick: () => { designs.sandbox = { ...SANDBOX, ...design }; setMode(true); } }));
     } else if (part === 'motor') {
       const c = h('input', { type: 'checkbox', id: 'p-steady', checked: steady }); c.onchange = () => { steady = c.checked; };
-      box.append(...of('caseOd', 'grainLength'), h('label', { className: 'tick' }, c, h('span', {}, 'Resize the nozzle too, to keep the pressure')), h('h3', {}, 'Space it has to fit in'), ...of('envD', 'envL'));
+      box.append(h('p', { className: 'hint' }, 'Drag the handles on the motor, or set its shape here.'), ...of('caseOd', 'grainLength'), h('label', { className: 'tick' }, c, h('span', {}, 'Resize the nozzle too, to keep the pressure')), ...of('dome', 'throatD', 'exitD', 'coneDeg'));
     } else if (part === 'case') box.append(pick('p-metal', 'Material', Object.entries(CASE_METALS).map(([k, m]) => [k, m.name]), design.caseMat ?? 'd6ac', (v) => set(choose(design, 'caseMat', v))), ...mine.map(slider));
     else if (part === 'charge') box.append(pick('p-port', 'Port', [['star', 'Star'], ['circular', 'Round bore'], ['slots', 'Slotted']], design.port.kind, (v) => set(setPort(design, v as 'star'))), ...mine.map(slider));
     else if (part === 'propellant') { box.append(stock('propellant', 'Type'), ...mine.map(slider)); if (design.burn || design.mix) box.append(h('button', { type: 'button', className: 'wide', textContent: `Back to the values of ${propOf(design).name.split(' ').pop()}`, onclick: () => set(choose(design, 'propellant', design.propellant ?? 'a')) })); }
@@ -128,7 +129,12 @@ export function makePanel(hooks: PanelHooks) {
   canvas.onpointermove = (e) => { if (!drag) return; const q = handles().find((f) => f.key === drag); if (!q) return; const [x, y] = mouse(e), r = ((x - S / 2) * Math.sin(q.a) - (y - S / 2) * Math.cos(q.a)) / scale(); const d = setField(design, drag, 2 * r, sandbox); if (getField(d, drag) !== getField(design, drag)) set(d, false, true); };
   canvas.onpointerup = canvas.onpointercancel = () => { if (!drag) return; drag = null; if (past[past.length - 1] === design) past.pop(); hooks.change(design, false); props(); buttons(); draw(); };
 
+  let grabbed: MotorDesign | null = null; // the design before a drag of a handle on the motor
   return {
+    /** For the handles on the motor. A drag always starts again from the design before it. */
+    canShape: (key: string) => fieldsOf(design, sandbox).some((f) => f.key === key),
+    shape(key: string, value: (from: MotorDesign) => number, first: boolean) { if (first) grabbed = design; const d = setField(grabbed!, key, value(grabbed!), sandbox, steady); if (d !== grabbed && getField(d, key) !== getField(design, key)) set(d, past[past.length - 1] !== grabbed, true); },
+    shaped() { grabbed = null; hooks.change(design, false); props(); buttons(); },
     get design() { return design; }, get sandbox() { return sandbox; }, get metal() { return metalOf(design); }, get part() { return part; }, sandboxOn() { if (!sandbox) setMode(true); },
     /** The review of the current design, made now if it has not been. */
     review() { if (checked?.d !== design) { checked = { d: design, r: review(design) }; card(); } return checked!.r; },

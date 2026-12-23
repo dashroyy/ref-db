@@ -107,19 +107,17 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   // highlight of the selected part
   const outline = new THREE.Group(); root.add(outline);
   const hi = new THREE.MeshBasicMaterial({ color: 0x4fb3c6, transparent: true, opacity: 0.2, depthWrite: false, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
-  // Sizes: the space that the motor has to fit in, and lines for its overall length and diameter
-  const size = new THREE.Group(), boxM = new THREE.LineBasicMaterial({ color: 0x7fd6a2, transparent: true, opacity: 0.55 }), lineM = new THREE.LineBasicMaterial({ color: 0xdfe9ef }), space = new THREE.LineSegments(new THREE.BufferGeometry(), boxM), dims = new THREE.LineSegments(new THREE.BufferGeometry(), lineM); size.add(space, dims); size.visible = false; root.add(size);
-  const at = { length: new THREE.Vector3(), dia: new THREE.Vector3(), space: new THREE.Vector3() }; let fits = true;
+  // Sizes: lines for the overall length and diameter
+  const size = new THREE.Group(), lineM = new THREE.LineBasicMaterial({ color: 0xdfe9ef }), dims = new THREE.LineSegments(new THREE.BufferGeometry(), lineM); size.add(dims); size.visible = false; root.add(size);
+  const at = { length: new THREE.Vector3(), dia: new THREE.Vector3() };
   const setSize = () => {
-    const o = overall(design), k = sizeOf(design), x0 = o.head / 1000, x1 = o.exitX / 1000, r = o.dia / 2000, y = -r - 0.045 * k, p: number[] = [], q: number[] = [], t = 0.018 * k, R = (design.envD ?? 0) / 2000, e1 = x0 + (design.envL ?? 0) / 1000;
+    const o = overall(design), k = sizeOf(design), x0 = o.head / 1000, x1 = o.exitX / 1000, r = o.dia / 2000, y = -r - 0.045 * k, p: number[] = [], t = 0.018 * k;
     p.push(x0, y, 0, x1, y, 0, x0, y - t, 0, x0, -0.05 * k, 0, x1, y - t, 0, x1, -design.exitD / 2000, 0); const xd = x1 + 0.07 * k; p.push(xd, -r, 0, xd, r, 0, xd - t, r, 0, xd + t, r, 0, xd - t, -r, 0, xd + t, -r, 0);
-    fits = !design.envD || !design.envL || (o.dia <= design.envD + 0.05 && o.length <= design.envL + 0.05); boxM.color.set(fits ? 0x7fd6a2 : 0xff6a4d);
-    if (R) for (const x of [x0, e1]) for (let i = 0; i < 72; i++) for (const j of [i, i + 1]) q.push(x, R * Math.cos((j * Math.PI) / 36), R * Math.sin((j * Math.PI) / 36)); if (R) for (let i = 0; i < 8; i++) { const c = R * Math.cos((i * Math.PI) / 4), s = R * Math.sin((i * Math.PI) / 4); q.push(x0, c, s, e1, c, s); }
-    for (const [m, a] of [[dims, p], [space, q]] as const) { m.geometry.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); m.geometry.computeBoundingSphere(); }
-    at.length.set((x0 + x1) / 2, y, 0); at.dia.set(xd, 0, 0); at.space.set(e1, R, 0);
+    dims.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); dims.geometry.computeBoundingSphere();
+    at.length.set((x0 + x1) / 2, y, 0); at.dia.set(xd, 0, 0);
   };
   // any size of motor fills the same part of the picture, and the squares of the grid stay 100 mm
-  let fit = 1, fitTo = 1; const place = () => { const o = overall(design); root.scale.setScalar(fit); grid.scale.setScalar(fit); root.position.x = -0.0155 - (fit * (o.head + o.exitX)) / 2000; };
+  let fit = 1, fitTo = 1, mid = 0, held = false; const middle = () => { const o = overall(design); return (o.head + o.exitX) / 2000; }, place = () => { root.scale.setScalar(fit); grid.scale.setScalar(fit); root.position.x = -0.0155 - fit * mid; };
 
   let selected: PartKey | null = null, explode = 0, explodeTo = 0, section = true, web = 0;
   const active = () => (section ? cut : whole);
@@ -133,15 +131,15 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const show = () => { cut.group.visible = section; whole.group.visible = !section; mark(); };
   const load = (d: MotorDesign) => {
     design = d; for (const m of [cut, whole]) if (m) { dropView(m.group); root.remove(m.group); m.dispose(); }
-    const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (d === first) fit = fitTo; place(); setSize(); dress(M, d);
+    const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (d === first) { fit = fitTo; mid = middle(); } place(); setSize(); dress(M, d);
     axes(); cut = buildMotor(d, M, SECTION); whole = buildMotor(d, M, FULL); root.add(cut.group, whole.group); web = 0; if (explode > 1e-3) { cut.explode(explode); whole.explode(explode); }
     field.shape(grainOd(d) / 2, d.caseOd / 2, domeOf(d).x, path[0][0], exitX, domeOf(d).depth, wall); updateFlow(0); setWear(); show();
   };
   load(first);
   return {
-    scene, root, field, load, setMap, size: at, get fits() { return fits; }, get mass() { return cut.mass; }, get fit() { return fit; }, setSizes(v: boolean) { size.visible = v; },
+    scene, root, field, load, setMap, size: at, get mass() { return cut.mass; }, get fit() { return fit; }, setSizes(v: boolean) { size.visible = v; },
     /** A point on the axis (mm) in the scene, after the zoom to the new size has ended. */
-    axisAt: (x: number) => { const o = overall(design); return -0.0155 + fitTo * (x / 1000 - (o.head + o.exitX) / 2000); }, get fitTo() { return fitTo; }, settle() { fit = fitTo; place(); }, toWorld: (p: THREE.Vector3) => root.localToWorld(p),
+    axisAt: (x: number) => { const o = overall(design); return -0.0155 + fitTo * (x / 1000 - (o.head + o.exitX) / 2000); }, get fitTo() { return fitTo; }, settle() { fit = fitTo; mid = middle(); place(); }, hold(v: boolean) { held = v; }, toWorld: (p: THREE.Vector3) => root.localToWorld(p),
     setBurnMap(v: boolean) { mapMesh.visible = v; if (v) { section = true; show(); } }, setNow(t: number) { mapU.uNow.value = t; },
     setWear(v: boolean) { wearOn = v; if (v) { section = true; show(); } setWear(); }, wear(k: number) { if (Math.abs(k - wearNow) < 0.004 && k > 0) return; wearNow = k; setWear(); },
     setFlowOf(v: FlowOf) { of = v; updateFlow(web); }, get bore() { return caseRi(design); },
@@ -155,7 +153,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     refreshFlow() { updateFlow(web); },
     step(dt: number) {
       hi.opacity += (0 - hi.opacity) * (1 - Math.exp(-2.2 * dt));
-      if (Math.abs(fit / fitTo - 1) > 1e-4) { fit += (fitTo - fit) * (1 - Math.exp(-7 * dt)); place(); }
+      const m = middle(); if (!held && Math.abs(fit / fitTo - 1) + Math.abs(mid - m) > 1e-4) { const k = 1 - Math.exp(-7 * dt); fit += (fitTo - fit) * k; mid += (m - mid) * k; place(); }
       if (Math.abs(explode - explodeTo) > 1e-4) { explode += (explodeTo - explode) * (1 - Math.exp(-5 * dt)); cut.explode(explode); whole.explode(explode); if (selected) outline.position.copy(active().parts[selected].position); }
       if (flow.visible) {
         const p = lineGeo.attributes.position.array as Float32Array;
