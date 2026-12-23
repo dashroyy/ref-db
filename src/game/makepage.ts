@@ -1,0 +1,121 @@
+// The Make tab: how the case is made, what is inspected, and what that costs in money, days and lost motors. The choices are
+// on the left, the wall with its flaws under the motor, the plan on the right and the schedule at the foot. The sums are in
+// src/lib/game/making.ts and run in small jobs: a value that is not ready yet stays as it was, in grey.
+import type { BurnBack } from '../lib/grain.ts';
+import { GAME_NOTE, makeOf, setMake, usualShape, isWound, type Make } from '../lib/game/make.ts';
+import { DAYS_NOTE, type Choice, type Plan, type Slot } from '../lib/game/plan.ts';
+import { QTY, atLeastOne, causesOf, changeOf, choicesOf, first, knownFit, knownPlan, knownSound, madeBy, oneIn, percent, pounds, readQty, sayFit, sayLeak, sayStep, sayWall, shareLost, work, type Terms } from '../lib/game/making.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
+import { spread } from '../lib/game/view.ts';
+import { h, held, morph, off } from './dom.ts';
+import { term } from './words.ts';
+
+/** `now`: the motor on the bench, and the batch that it is planned for; `own`: the player chooses the batch. `set`: one change, one step to undo. `moved`: the card over the picture has another size. */
+export interface MakeHooks { site: string; now(): { d: MotorDesign; bb: BurnBack; t: Terms; own: boolean }; set(d: MotorDesign): void; setQty(n: number): void; moved(): void }
+
+const byId = (id: string) => document.getElementById(id)!, NS = 'http://www.w3.org/2000/svg';
+const draw = (n: string, a: Record<string, string | number>, ...kids: (Node | string)[]) => { const e = document.createElementNS(NS, n); for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v)); e.append(...kids); return e; };
+const mm = (v: number) => `${v.toFixed(2)} mm`, tens = (v: number) => `£${(v < 995 ? Math.round(v) : Math.round(v / 10) * 10).toLocaleString('en-GB')}`, days = (v: number) => `${Math.round(v)} days`;
+
+export function makeMaking(hooks: MakeHooks) {
+  const left = byId('making'), right = byId('plan'), foot = byId('dates'), card = byId('wall') as HTMLDetailsElement; let on = false, timer = 0, late = 0, shut = innerWidth <= 860 ? ['proof', 'charge'] : [] as string[];
+  /** What is on the page now: the last plan that was ready, and the one before it, for the changes in blue. */
+  let shown: { d: MotorDesign; t: Terms; p: Plan } | null = null, before: Plan | null = null, painted = false, job: ReturnType<typeof work> | null = null; const said = new Map<string, { cost: string; days: string; lost: string }>();
+  const terms = () => hooks.now().t;
+
+  // ---- the jobs ----
+  const stop = () => { clearTimeout(timer); clearTimeout(late); job = null; };
+  /** The motor, the batch or the order has changed. What is known shows at once; the rest follows in jobs of some 10 to 40 ms. `other`: another motor is on the bench, with no change to show. */
+  const update = (other = false) => { stop(); if (other) shown = before = null; if (!on) return; const { d, bb } = hooks.now(); job = work(d, bb, terms()); refresh(); late = window.setTimeout(() => grey(true), 140); timer = window.setTimeout(step, 0); };
+  const step = () => { if (!job) return; const from = performance.now(); let done = false, news = false; while (!done && performance.now() - from < 10) { const s = job.next(); done = !!s.done; if (!s.done && s.value !== 'rest') news = true; } if (done) stop(); if (news || done) refresh(); if (!done) timer = window.setTimeout(step, 0); };
+  const grey = (v: boolean) => { for (const e of [right, foot, card]) e.classList.toggle('old', v); };
+  const refresh = () => {
+    const { d } = hooks.now(), t = terms(), p = knownPlan(d, t); choices(); if (!p) return; clearTimeout(late); grey(false); if (shown?.p === p && painted) return;
+    if (shown && shown.p !== p) before = same(shown.d, d) ? shown.p : null; shown = { d, t, p }; painted = true; plan(); wall(); dates();
+  };
+  /** Is it the same motor, made in another way? Only then is a change worth showing. */
+  const same = (a: MotorDesign, b: MotorDesign) => a.caseOd === b.caseOd && a.grainLength === b.grainLength && a.caseMat === b.caseMat;
+
+  // ---- left: the choices ----
+  const small = () => innerWidth <= 860, pick = (what: Choice, value: Make[Choice]) => { const { d } = hooks.now(); if (makeOf(d)[what] !== value) hooks.set(setMake(d, { [what]: value })); };
+  const lost = (l: string) => (l === '…' ? l : l === 'same' ? 'same losses' : `${l.replace('fewer than', '<')} lost`);
+  const link = (page: string, text: string) => h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, text);
+  const choices = () => {
+    const { d, t, own } = hooks.now(), qty = t.qty, now = knownPlan(d, t), fit = knownFit(d, t);
+    const groups = choicesOf(d).map((c) => {
+      const chosen = c.options.find((o) => o.chosen)!, rows = c.options.map((o) => {
+        const key = `${c.key}-${o.value}`, to = knownPlan(o.design, t); if (now && to) said.set(key, changeOf(now, to)); const say = said.get(key), fresh = !!(now && to), id = `m-${key}`, p = shown?.p;
+        const [a, b, l] = o.chosen ? (p ? [pounds(p.cost), days(p.days), oneIn(shareLost(p), p.risk.n)] : ['…', '…', '…']) : say ? [say.cost, say.days, say.lost] : ['…', '…', '…'], words = o.chosen ? `Now: ${a} for one, ${b}, motors lost: ${l}.` : `Change: ${a} for one, ${b}. Motors lost: ${p ? `${oneIn(shareLost(p), p.risk.n)} now, then ` : ''}${l}.`;
+        return h('label', { className: `opt${o.chosen ? ' on' : ''}`, htmlFor: id, 'data-k': key }, h('input', { type: 'radio', id, name: `m-${c.key}`, value: String(o.value), checked: o.chosen, 'aria-describedby': `${id}-s`, onchange: () => pick(c.key, o.value) }),
+          h('span', { className: 'what' }, h('b', {}, o.name), h('small', {}, o.chosen ? o.about : first(o.about))), h('span', { className: `by n${(o.chosen ? !now : !fresh) ? ' old' : ''}`, 'aria-hidden': 'true' }, h('i', {}, a === 'same' ? 'same cost' : a), h('i', {}, b === 'same' ? 'same days' : b), h('i', {}, lost(l))), h('span', { className: 'sr', id: `${id}-s` }, words));
+      });
+      return h('details', { className: 'part choice', 'data-k': c.key, open: !shut.includes(c.key), ontoggle: (e: Event) => { const v = (e.currentTarget as HTMLDetailsElement).open; shut = shut.filter((k) => k !== c.key); if (!v) shut.push(c.key); } }, h('summary', {}, h('h2', {}, c.title), h('small', {}, chosen.name)), h('fieldset', { role: 'radiogroup', 'aria-label': c.title }, ...rows), link(chosen.page, 'Read about it'));
+    });
+    const size = !own ? h('p', { className: 'hint', 'data-k': 'size' }, `${t.impulse ? 'The contract asks for' : 'This lesson plans'} ${t.qty} motors that work from −${Math.abs(t.cold)} to +${t.hot} °C.`) : h('div', { className: 'field', 'data-k': 'size' }, h('div', { className: 'lab' }, h('label', { htmlFor: 'm-qty' }, 'Motors in the batch')),
+      h('input', { type: 'text', id: 'm-qty', inputMode: 'numeric', autocomplete: 'off', defaultValue: String(qty), onchange: (e: Event) => { const q = e.currentTarget as HTMLInputElement, n = Number(q.value.trim() || NaN); if (!Number.isFinite(n)) { q.setAttribute('aria-invalid', 'true'); return; } q.removeAttribute('aria-invalid'); batch(readQty(n)); q.value = q.defaultValue = String(readQty(n)); } }), h('span', {}, ''), range(qty));
+    const wallBox = h('div', { className: 'fit', 'data-k': 'fit' }, h('h2', {}, 'The wall'), h('p', {}, fit ? sayFit(d, fit, t) : 'Working out the wall.'), h('button', { type: 'button', className: 'wide', id: 'm-fit', onclick: () => { const q = hooks.now().d, f = knownFit(q, terms()); if (f && f.to !== f.from) hooks.set(f.design); } }, fit ? (fit.to === fit.from ? `The wall fits: ${mm(fit.from)}` : `Fit the wall: ${fit.from.toFixed(2)} → ${mm(fit.to)}`) : 'Fit the wall'));
+    off(wallBox.querySelector('button')!, !fit || fit.to === fit.from);
+    morph(left, [size, ...groups.slice(0, 2), wallBox, ...groups.slice(2)]);
+  };
+  let soon = 0; const batch = (n: number) => { clearTimeout(soon); hooks.setQty(n); update(); };
+  const range = (qty: number) => {
+    const e = h('input', { type: 'range', id: 'm-many', min: String(QTY.min), max: String(QTY.max), step: '1', defaultValue: String(qty), 'aria-label': 'Motors in the batch', oninput: (v: Event) => { const q = v.currentTarget as HTMLInputElement, n = +q.value; held.add(q); q.style.setProperty('--at', `${at(n)}%`); (byId('m-qty') as HTMLInputElement).value = q.value; clearTimeout(soon); soon = window.setTimeout(() => batch(n), 160); }, onchange: (v: Event) => { const q = v.currentTarget as HTMLInputElement; held.delete(q); batch(+q.value); } });
+    e.style.setProperty('--at', `${at(qty)}%`); return e;
+  }, at = (n: number) => (100 * (n - QTY.min)) / (QTY.max - QTY.min);
+
+  // ---- right: the plan in numbers ----
+  const plan = () => {
+    const { d, t, p } = shown!, share = shareLost(p), was = before, tile = (name: string, value: string) => h('div', { 'data-k': name }, h('span', {}, ...term(name)), h('b', { className: 'n' }, value));
+    const causes = causesOf(d, p), top = Math.max(0.004, ...causes.map((c) => c.share)), rows = p.bill.rows.filter((r) => r.once + r.each >= 0.5), again = p.bill.rework / t.qty, big = Math.max(again, ...rows.map((r) => r.each + r.once / t.qty));
+    const cells = (key: string, name: string, once: number, each: number) => h('tr', { 'data-k': key }, h('td', {}, name, h('div', { className: 'two-bar', 'aria-hidden': 'true' }, h('i', { className: 'each', style: `width:${(100 * each) / big}%` }), h('i', { className: 'once', style: `width:${(100 * once) / t.qty / big}%` }))), h('td', { className: 'n' }, once >= 0.5 ? tens(once) : ''), h('td', { className: 'n' }, tens(each)));
+    morph(right, [h('h2', {}, 'The plan'), h('p', { className: 'hint' }, `${madeBy(d)}.`),
+      h('div', { className: 'tiles' }, tile('Cost of one motor', pounds(p.cost)), tile('Working days', String(Math.round(p.days))), tile('Motors lost', oneIn(share, p.risk.n).replace('fewer than', '<'))), h('p', { className: 'was', 'data-k': 'was' }, was ? `Before: ${pounds(was.cost)}, ${days(was.days)}, ${lost(oneIn(shareLost(was), was.risk.n))}` : ''),
+      ...p.warnings.map((w, i) => h('p', { className: 'caution', 'data-k': `w${i}` }, w)),
+      h('h3', {}, 'What motors are lost to'), h('ul', { className: 'bars' }, ...causes.map((c) => h('li', { 'data-k': c.key }, h('b', {}, c.name), h('span', { className: 'n' }, percent(c.share)), h('div', {}, h('i', { style: `width:${Math.max(c.share > 0 ? 1 : 0, (100 * c.share) / top)}%` }))))),
+      h('p', { className: 'hint' }, p.risk.undelivered > 0.995 ? 'No case passes its tests, so no motor is delivered.' : `Of ${p.risk.n.toLocaleString('en-GB')} motors made and fired on paper, from −${Math.abs(t.cold)} to +${t.hot} °C. In a batch of ${t.qty} the chance to lose ${t.qty > 1 ? 'at least one' : 'it'} is ${atLeastOne(p)}.`),
+      h('h3', {}, 'What one motor costs'), h('table', { className: 'bill' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Part')), h('th', { className: 'k-once' }, 'Paid once'), h('th', { className: 'k-each' }, 'Each motor')), ...rows.map((r) => cells(r.key, r.name, r.once, r.each)), ...(again >= 0.5 ? [cells('again', 'Done again', 0, again)] : []),
+        h('tr', { className: 'sum' }, h('td', {}, t.qty > 1 ? `One of ${t.qty}` : 'This motor'), h('td', { className: 'n' }, tens(p.bill.once)), h('td', { className: 'n' }, tens(p.bill.each + again)))),
+      h('p', { className: 'hint' }, `${tens(p.bill.once)} ÷ ${t.qty} + ${tens(p.bill.each + again)} = ${tens(p.cost)}. Two figures are all that the estimate is worth.`), h('p', { className: 'hint' }, GAME_NOTE), h('p', { className: 'hint' }, DAYS_NOTE)]);
+  };
+
+  // ---- middle: the wall, drawn to scale ----
+  const pic = draw('svg', { role: 'img', class: 'section' }) as SVGSVGElement, text = h('div', { className: 'say' }); card.append(h('div', { className: 'in' }, pic, text)); card.addEventListener('toggle', () => { if (on) hooks.moved(); if (card.open) wall(); });
+  const wall = () => {
+    if (!shown || !on) return; const { d, t, p } = shown, sound = knownSound(d, t); if (!sound) return; const b = sound.b, wound = isWound(d), seam = makeOf(d).route === 'weld', weak = p.critical !== null && p.critical < 0.05; card.querySelector('summary small')!.textContent = wound ? 'a knock, as an example' : `${mm(d.wall)}, drawn to scale`;
+    morph(text, [h('p', {}, `${sayWall(d, p, b)} ${sayLeak(d, b, p.critical)}`), h('p', { className: 'links' }, link(wound ? 'motor/composite-cases' : 'make/ndt', wound ? 'Composite cases' : 'NDT'), link('verify/proof-testing', 'Proof testing'), link('verify/leak-before-break', 'Leak before break'))]);
+    if (!card.open) return; const W = Math.max(260, pic.clientWidth || 420), below = W < 480 && !wound, side = below ? 6 : Math.min(190, 0.5 * W), x0 = 30, x1 = W - side, mid = (x0 + x1) / 2, ac = usualShape(makeOf(d)), deepest = Math.max(p.critical ?? 0, p.missed ?? 0, p.leaves ?? 0, 0.25 * d.wall), tall = small() || innerHeight >= 850 ? 72 : innerHeight < 750 ? 38 : 46, k = wound ? tall / d.wall : Math.min(tall / d.wall, (0.94 * (x1 - x0)) / ((2 * deepest) / ac)), T = k * d.wall, top = 20, y1 = top + T, H = below ? top + T + 26 + 19 * [p.missed, p.critical !== null && p.critical < d.wall && !weak ? 1 : null, p.leaves].filter((v) => v !== null).length : Math.max(top + T + 21, 74);
+    pic.setAttribute('viewBox', `0 0 ${W} ${H}`); pic.style.height = `${H}px`; const out: Node[] = [draw('defs', {}, draw('pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, draw('line', { x1: 0, x2: 0, y1: 0, y2: 7, class: 'ruled' }))), draw('rect', { x: x0, y: top, width: x1 - x0, height: T, class: 'metal' }), draw('rect', { x: x0, y: top, width: x1 - x0, height: T, fill: 'url(#hatch)' }),
+      draw('text', { x: x0, y: top - 6 }, 'Outside'), draw('text', { x: x0, y: y1 + 15 }, 'Inside, hot gas'), draw('path', { d: `M${x0 - 9} ${top}h6M${x0 - 6} ${top}V${y1}M${x0 - 9} ${y1}h6`, class: 'size' }), draw('text', { x: x0 - 12, y: (top + y1) / 2, 'text-anchor': 'middle', transform: `rotate(-90 ${x0 - 12} ${(top + y1) / 2})` }, T > 46 ? mm(d.wall) : d.wall.toFixed(1))];
+    if (wound) { for (let i = 1; i < 8; i++) out.push(draw('line', { x1: x0, x2: x1, y1: top + (T * i) / 8, y2: top + (T * i) / 8, class: 'ply' })); out.push(draw('path', { d: `M${mid - 60} ${top + 0.5 * T}q60 -${0.3 * T} 120 0q-60 ${0.3 * T} -120 0`, class: 'crit' }), draw('text', { x: x1 + 12, y: top + 0.5 * T - 4 }, 'Broken fibres under'), draw('text', { x: x1 + 12, y: top + 0.5 * T + 11 }, 'a smooth surface')); pic.setAttribute('aria-label', 'The wall of a wound case with broken fibres under a smooth surface, as an example.'); pic.replaceChildren(...out); return; }
+    // the flaw as a half ellipse in its own plane, from the inside, in the usual shape for this route
+    const marks: { a: number; cls: string; name: string }[] = [...(p.missed !== null ? [{ a: p.missed, cls: 'seen', name: p.missed >= d.wall ? 'any depth can be missed' : 'found 9 in 10' }] : []), ...(p.critical !== null && p.critical < d.wall && !weak ? [{ a: p.critical, cls: 'crit', name: 'bursts the case' }] : []), ...(p.leaves !== null ? [{ a: p.leaves, cls: 'left', name: 'left by the test' }] : [])].sort((a, b) => b.a - a.a);
+    const heights = spread(marks.map((m) => ({ at: y1 - k * m.a, w: 15 })), 6, H - 4, 1).map((y) => y + 7.5);
+    marks.forEach((m, i) => { const a = k * m.a, c = Math.min(a / ac, (x1 - x0) / 2), y = below ? y1 + 35 + 19 * i : heights[i], x = below ? x0 + 26 : x1 + 25; out.push(draw('path', { d: `M${mid - c} ${y1}A${c} ${a} 0 0 1 ${mid + c} ${y1}`, class: m.cls }), draw('path', { d: below ? `M${x0} ${y}h18` : `M${mid} ${y1 - a}H${x1 + 3}L${x1 + 14} ${y}h7`, class: below ? m.cls : `to ${m.cls}` }), draw('text', { x, y: y + 4 }, draw('tspan', { class: 'v' }, `${m.a >= d.wall ? '' : `${m.a.toFixed(2)} mm `}`), m.name)); });
+    const one = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20].filter((v) => v * k < 0.3 * (x1 - x0)).pop() ?? 0.1; out.push(draw('path', { d: `M${x1 - one * k} ${y1 + 6}v5h${one * k}v-5`, class: 'size' }), draw('text', { x: x1 - one * k - 6, y: y1 + 15, 'text-anchor': 'end' }, `${one} mm`));
+    pic.setAttribute('aria-label', `Section along the ${seam ? 'seam' : 'wall'}, ${mm(d.wall)} thick. ${marks.map((m) => `${m.a >= d.wall ? 'A flaw of' : `${mm(m.a)}:`} ${m.name}.`).join(' ')}`); pic.replaceChildren(...out);
+  };
+
+  // ---- foot: the dates ----
+  const head = h('div', { className: 'plot-t' }), svg = draw('svg', { tabindex: 0, class: 'gantt' }) as SVGSVGElement, line = h('p', { className: 'step', role: 'status' }), table = h('div', { className: 'sr away' }); foot.append(head, svg, line, table);
+  let over = -1, slots: Slot[] = [], rowAt = (_y: number) => -1;
+  const dates = () => {
+    if (!shown || !on) return; slots = shown.p.slots; const total = shown.p.days, W = Math.max(280, svg.clientWidth || 700), n = slots.length, rh = small() ? 24 : Math.max(12.5, Math.min(19, (0.28 * innerHeight - 22) / n)), names = small() ? 132 : Math.min(200, 0.27 * W), x0 = names + 10, x1 = W - 14, H = n * rh + 22, X = (v: number) => x0 + ((x1 - x0) * v) / total, Y = (i: number) => (i + 0.5) * rh, bar = Math.min(10, rh - 4);
+    const gap = [1, 2, 5, 10, 20, 50, 100].find((v) => total / v <= (small() ? 5 : 11)) ?? 200, out: Node[] = [];
+    for (let v = 0; v <= total + 1e-6; v += gap) out.push(draw('line', { x1: X(v), x2: X(v), y1: 0, y2: n * rh, class: 'grid' }), ...(X(total) - X(v) > 34 ? [draw('text', { x: X(v), y: H - 6, 'text-anchor': 'middle' }, v ? String(v) : 'Day 0')] : [])); out.push(draw('text', { x: x1, y: H - 6, 'text-anchor': 'end', class: 'end' }, String(Math.round(total))), draw('line', { x1: X(total), x2: X(total), y1: 0, y2: n * rh, class: 'goal' }));
+    slots.forEach((s, i) => { for (const k of s.after) { const j = slots.findIndex((q) => q.key === k), a = slots[j]; if (a && s.critical && a.critical && Math.abs(a.end - s.start) < 1e-6) out.push(draw('path', { d: `M${X(a.end) - 0.75} ${Y(j)}V${Y(i)}`, class: 'tie' })); } });
+    slots.forEach((s, i) => { const y = Y(i), a = X(s.start), b = Math.max(a + 2, X(s.end)); out.push(draw('g', { class: `row${s.critical ? ' path' : ''}${i === over ? ' on' : ''}`, 'data-i': i }, draw('rect', { x: 0, y: y - rh / 2, width: W, height: rh, class: 'hit' }), draw('text', { x: names, y: y + 4, 'text-anchor': 'end' }, small() ? short(s.name) : s.name), ...(s.slack > 0.5 ? [draw('path', { d: `M${b} ${y}H${X(s.end + s.slack)}m0 -3v6`, class: 'slack' })] : []), draw('rect', { x: a, y: y - bar / 2, width: b - a, height: bar, rx: 2.5, class: 'bar' }))); });
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = `${H}px`; svg.classList.toggle('dense', rh < 14.5); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Schedule: ${days(total)}. These steps set the date: ${slots.filter((s) => s.critical).map((s) => s.name).join(', ')}. The arrow keys read each step.`); svg.replaceChildren(...out); rowAt = (y) => { const i = Math.floor((y * H) / (svg.clientHeight || H) / rh); return i >= 0 && i < n ? i : -1; };
+    const batch = shown.t.qty; morph(head, [h('b', {}, `${days(total)} for ${batch > 1 ? `${batch} motors` : 'one motor'}`), h('span', { className: 'hint' }, h('span', { className: 'up' }, 'Sets the date'), h('span', { className: 'rest' }, 'Has time to spare'), h('span', { className: 'thin' }, 'The time to spare'))]);
+    morph(table, [h('table', {}, h('caption', {}, `Schedule in working days, ${days(total)} in all`), h('tr', {}, ...['Step', 'From day', 'To day', 'Days to spare'].map((s) => h('th', { scope: 'col' }, s))), ...slots.map((s) => h('tr', { 'data-k': s.key }, h('td', {}, s.name), h('td', {}, String(Math.round(s.start))), h('td', {}, String(Math.round(s.end))), h('td', {}, s.critical ? 'none, it sets the date' : String(Math.round(s.slack))))))]); tell();
+  };
+  const short = (s: string) => s.replace(/^Cases: .*/, 'Make the cases').replace('Inspection of the', 'Inspect the').replace('Drawings and orders', 'Drawings, orders').replace('Papers and delivery', 'Papers, delivery');
+  const tell = () => { const s = slots[over]; line.textContent = s ? sayStep(s) : `Every number of days is a game value. ${small() ? 'Touch' : 'Point at'} a step to read about it.`; for (const g of svg.querySelectorAll('.row')) g.classList.toggle('on', +g.getAttribute('data-i')! === over); }, point = (i: number) => { if (i === over) return; over = i; tell(); };
+  svg.addEventListener('pointermove', (e) => point(rowAt(e.clientY - svg.getBoundingClientRect().top))); svg.addEventListener('pointerdown', (e) => point(rowAt(e.clientY - svg.getBoundingClientRect().top))); svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && document.activeElement !== svg) point(-1); }); svg.addEventListener('blur', () => point(-1)); svg.addEventListener('focus', () => { if (over < 0 && svg.matches(':focus-visible')) point(0); });
+  svg.addEventListener('keydown', (e) => { const to = { ArrowDown: over + 1, ArrowUp: over - 1, Home: 0, End: slots.length - 1 }[e.key]; if (to === undefined || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); point(Math.max(0, Math.min(slots.length - 1, to))); });
+  let wide = 0; new ResizeObserver(() => { const w = foot.clientWidth + innerHeight / 1e4; if (!on || !shown || w === wide) return; wide = w; dates(); wall(); }).observe(foot);
+
+  return {
+    update, /** Open or leave the tab. */ show(v: boolean) { if (v === on) return; on = v; if (v) { before = null; painted = false; update(); } else stop(); }, get open() { return on; },
+    /** Do all that is waiting at once: for the tests of the page. */ finish() { while (job) step(); },
+  };
+}

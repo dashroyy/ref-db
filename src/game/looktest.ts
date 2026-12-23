@@ -36,6 +36,8 @@ import { domeOf, nozzlePath, nozzleStations, overall, piecesOf, wallAt, type Par
 import { caseOf } from '../lib/game/shell.ts';
 import { makeShape } from './shape.ts';
 import { makeInsidePanel, swing, PROFILE, type See } from './insidepanel.ts';
+import { makeMaking } from './makepage.ts';
+import { QTY, planOf, termsOf } from '../lib/game/making.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
 import { CONTRACT, REFERENCE_MASS, WEIGHTS, batch, builtFor, burnBackOf, callScore, caseLimit, score, tubeMass, type Call } from '../lib/game/contract.ts';
@@ -139,9 +141,10 @@ function start() {
   const angleOf = (name: string): [number[], number[]] => {
     const range = name.startsWith('range') ? theRange() : { exit: new THREE.Vector3(0.711, 1.24, 0), size: 1 }; // the views of the bench do without the range
     const { throatX } = nozzlePath(D), nx = studio.axisAt(throatX), nk = Math.max(0.4, (D.caseOd / 200) * studio.fitTo), dx = range.exit.x - 0.711, k = Math.min(3, Math.max(0.8, (range.exit.x + 0.6) / 1.31, range.size)), Lm = overall(shotDesign()).length / 1000, wide_ = 1.02 * Lm + 0.35 * (shotDesign().caseOd / 200), near = Math.min(2.2, Math.max(0.65, shotDesign().caseOd / 200, (range.exit.x + 0.6) / 2.6));
-    const domeAt = studio.axisAt(domeOf(D).x), jointAt = studio.axisAt(D.grainLength / 2 + 0.24 * D.caseOd);
+    const tubeR = (D.caseOd / 2000) * studio.fitTo, domeAt = studio.axisAt(domeOf(D).x), jointAt = studio.axisAt(D.grainLength / 2 + 0.24 * D.caseOd);
     return ({
       'studio.iso': [[-0.62, 0.66, 1.5], [0.03, -0.03, 0]], 'studio.side': [[0.02, 0.3, 2.05], [0.02, -0.02, 0]], 'studio.nozzle': [[nx - 0.015 + 0.51 * nk, -0.01 + 0.43 * nk, 0.78 * nk], [nx - 0.015, -0.01, 0]],
+      'studio.case': [[-0.18, 0.66, 1.3], [0, 0, 0]], 'studio.seam': [[-0.1 * nk, 0.2 * nk + 0.557 * tubeR, 0.3 * nk + 0.83 * tubeR], [0, 0.557 * tubeR, 0.83 * tubeR]],
       'studio.dome': [[domeAt - 0.13 * nk, 0.2 * nk, 0.38 * nk], [domeAt - 0.012 * nk, 0.066 * nk, 0]], 'studio.joint': [[jointAt + 0.13 * nk, 0.21 * nk, 0.34 * nk], [jointAt + 0.02 * nk, 0.082 * nk, 0]],
       'range.wide': [[1.55 + dx - 2.05 * k, 1.42 + 0.08 * k, 5.6 * k], [1.55 + dx, 1.42, 0]], 'range.motor': [[range.exit.x - 0.46 * Lm, range.exit.y + 0.2 * wide_, 1.28 * wide_], [range.exit.x - 0.46 * Lm, range.exit.y - 0.02 * Lm, 0]], 'range.close': [[0.72 + dx - 1.07 * near, 1.24 + 0.36 * near, 2.3 * near], [0.72 + dx, 1.24, 0]], 'range.down': [[0.3 + dx + 7.9 * k, 0.95, 4 * k], [0.3 + dx, 1.5, 0]], 'range.far': [[5.5 + dx - 9 * k, 2.6, 17 * k], [5.5 + dx, 3.4, 0]],
       'studio.map': [[1.25, 0.62, 1.15], [0, 0, 0]], 'range.stand': [[range.exit.x - 0.46 * Lm - 0.5, range.exit.y + 0.12, 1.28 * wide_ + 1], [range.exit.x - 0.46 * Lm, range.exit.y - 0.1, 0]], 'range.after': [[2.2 + dx - 3.4 * k, 2.1, 9.4 * k], [2.2 + dx, 1.5, 0]],
@@ -154,7 +157,7 @@ function start() {
   const shown = (name: string): { points: V3[]; room: Inset } | null => {
     const W = stage.clientWidth, small = W < 560, out = exploded ? 1 : 0, lines = plain() && !small, all = (e: number, x = e): Inset => ({ l: x, r: x, t: e, b: e }), d = shotDesign();
     if (name === 'studio.nozzle') return { points: studio.around(out, ['closure', 'throat', 'cone', 'bolts'], false), room: all(small ? 18 : 44) };
-    if (name === 'studio.map') return { points: studio.around(0, ['case'], false), room: all(small ? 14 : 34) };
+    if (name === 'studio.map' || name === 'studio.case') return { points: studio.around(0, ['case'], false), room: all(small ? 14 : 34) };
     if (/^studio.(iso|side|here)$/.test(name)) return { points: studio.around(out, null, lines), room: out ? all(small ? 30 : 52, small ? 12 : 30) : lines ? { l: 52, r: 58, t: 36, b: 40 } : all(small ? 16 : 34) };
     if (!/^range.(motor|stand|wide|close)$/.test(name)) return null;
     const R = d.caseOd / 2000, x1 = range.exit.x, x0 = x1 - overall(d).length / 1000, y = range.exit.y, K = range.size, ring = (x: number, r: number): V3[] => Array.from({ length: 8 }, (_, i) => [x, y + r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]);
@@ -163,7 +166,7 @@ function start() {
     const floor = Math.max(0.05, y - Math.max(0.95 * (x1 - x0), K)); return { points: [...motor, [x0 - Math.min(0.35, 0.3 * (x1 - x0)), floor, 0.3], [x1, floor, 0.3], ...(name === 'range.wide' ? ring(x1 + 3.3 * K, 0.42 * K) : [])], room: all(small ? 8 : 24) };
   };
   /** The cards that lie over the picture now, px. */
-  const cards = (): Rect[] => { const s = stage.getBoundingClientRect(), W = s.width; return [...document.querySelectorAll<HTMLElement>('.tools, #stats, #legend, #verdict')].flatMap((e) => { if (e.offsetParent === null) return []; const r = e.getBoundingClientRect(); return r.height && r.top < s.bottom - 4 && r.bottom > s.top + 4 ? [e.className.includes('tools') ? { x0: 0, x1: W, y0: 0, y1: r.bottom - s.top } : { x0: r.left - s.left, x1: r.right - s.left, y0: r.top - s.top, y1: r.bottom - s.top }] : []; }); };
+  const cards = (): Rect[] => { const s = stage.getBoundingClientRect(), W = s.width; return [...document.querySelectorAll<HTMLElement>('.tools, #stats, #legend, #verdict, #wall')].flatMap((e) => { if (e.offsetParent === null) return []; const r = e.getBoundingClientRect(); return r.height && r.top < s.bottom - 4 && r.bottom > s.top + 4 ? [e.className.includes('tools') ? { x0: 0, x1: W, y0: 0, y1: r.bottom - s.top } : { x0: r.left - s.left, x1: r.right - s.left, y0: r.top - s.top, y1: r.bottom - s.top }] : []; }); };
   /** Where the camera must stand for a view, with the motor as large as the free part of the picture allows. */
   const viewOf = (name: string): Place => {
     if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
@@ -182,13 +185,16 @@ function start() {
     if (seat === 'range.auto') { const n = autoOf(); if (n !== autoWas) { const first = !autoWas; autoWas = n; eye.go(viewOf(n), first ? 0 : n === 'range.wide' ? 0.9 : calm ? 3 : 2); fitSoon = false; } } else autoWas = '';
     if (fitSoon && !eye.held && !shape?.busy) { fitSoon = false; if (seat) { const p = viewOf(seat); if (eye.off(p) > 0.012) eye.go(p, 0.45); } }
   };
-  const go = (m: typeof mode) => {
-    endLost(); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
-    mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === m));
+  // Make is the bench with other panes round it: the motor is closed there and without paint, so that the seam or the marks of the route can be seen
+  let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: undefined } : D);
+  const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name) studio.restyle(worn()); select(v ? null : item); };
+  const go = (tab: typeof mode | 'make') => {
+    const m = tab === 'make' ? 'studio' : tab; endLost(); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
+    mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45; ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
-    setView('normal', false); build(); chart(); legend(); tellStats(); autoWas = ''; aimAt(m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
+    setView('normal', false); build(); chart(); legend(); tellStats(); autoWas = ''; making_.show(making); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
 
   // ---- panels ----
@@ -217,7 +223,7 @@ function start() {
   const stats = $<HTMLDetailsElement>('stats'); if (stage.clientWidth < 560) stats.open = false; let last: number[] | null = null, base: number[] | null = null, sandboxWas: boolean | null = null;
   const summary = (settled: boolean) => {
     const sb = panel.sandbox, total = Object.values(studio.mass).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => `£${v.toLocaleString('en-GB')}`, num = (t: string) => +t.replace(/[^\d.]/g, ''); // a change is the difference of the two numbers as they stand on the screen
-    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(panel.lesson === 'whole' ? [['Tube, liner, charge', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]] : []), ['Cost of one, about', roughly(costOf(D, studio.mass, ref.propMass).total), money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Burn time', ref.action, (v) => `${v.toFixed(1)} s`]];
+    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(panel.lesson === 'whole' ? [['Tube, liner, charge', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]] : []), ['Cost of one, about', roughly(costOf(D, studio.mass, ref.propMass, batchOf().qty).total), money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Burn time', ref.action, (v) => `${v.toFixed(1)} s`]];
     const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; }
     if (last && now.some((v, i) => Math.abs(v - last![i]) > 1e-9 * Math.abs(v))) base ??= last; const from = base;
     stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
@@ -242,7 +248,7 @@ function start() {
   const listParts = (all = parts()) => { for (const b of document.querySelectorAll<HTMLButtonElement>('#tree button')) { const p = all[b.dataset.part as Item]; b.setAttribute('aria-pressed', String(b.dataset.part === item)); if (b.children[0].textContent !== p.name) b.children[0].textContent = b.dataset.word = p.name; if (b.children[1].textContent !== p.short) b.children[1].textContent = p.short; } };
   const showSizes = () => { const on = plain(); studio.setSizes(on && stage.clientWidth >= 560); $('dims').hidden = !on; };
   /** The motor as it is, without a layer, another camera or an explosion: only then its sizes are drawn. */
-  const plain = () => sizes && !exploded && layer === 'none' && view === 'normal';
+  const plain = () => sizes && !making && !exploded && layer === 'none' && view === 'normal';
   /** The player picks a part. One that lies inside the case opens the motor. */
   const pick = (k: Item | null) => { if (k && ['charge', 'propellant', 'insulation'].includes(k) && !studio.section) setSection(true); select(k); };
   const select = (k: Item | null) => {
@@ -252,7 +258,7 @@ function start() {
   const ray = new THREE.Raycaster(); let down = [0, 0];
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => {
-    if (mode !== 'studio' || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    if (mode !== 'studio' || making || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
     const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
     const hit = stress.on ? null : ray.intersectObject(studio.pickable(), true)[0]; if (stress.on) stress.point(ray); if (stress.on) select(stress.under(ray)?.part ?? null); else pick((hit?.object.userData.part as PartKey) ?? null);
   });
@@ -323,9 +329,9 @@ function start() {
 
   // ---- controls ----
   const press = (id: string, on: (v: boolean) => void, v = false) => { const b = $<HTMLButtonElement>(id); b.setAttribute('aria-pressed', String(v)); b.onclick = () => { const n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(n)); on(n); }; return (n: boolean) => { b.setAttribute('aria-pressed', String(n)); on(n); }; };
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.onclick = () => go(b.dataset.go as typeof mode);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.onclick = () => go(b.dataset.go as typeof mode | 'make');
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.onclick = () => { borrowed = false; aimAt(b.dataset.view!); };
-  canvas.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === '0') aimAt(mode === 'studio' ? 'studio.iso' : 'range.auto'); else if (!eye.key(e.key, e.shiftKey && e.key.startsWith('Arrow') ? 3 : 1)) return; e.preventDefault(); });
+  canvas.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === '0') aimAt(making ? 'studio.case' : mode === 'studio' ? 'studio.iso' : 'range.auto'); else if (!eye.key(e.key, e.shiftKey && e.key.startsWith('Arrow') ? 3 : 1)) return; e.preventDefault(); });
   // one layer at a time on the cutaway, and one camera at a time
   const setLayer = (v: typeof layer) => { layer = v; if (v !== 'none') { setSection(true); if (view !== 'normal') setView('normal'); if (v !== 'wear' && $('b-explode').getAttribute('aria-pressed') === 'true') setExplode(false); } studio.setFlow(v === 'flow'); studio.setBurnMap(v === 'map'); studio.setWear(v === 'wear'); setStress(v === 'stress'); if (v === 'flow') studio.refreshFlow(); menus(); legend(); showSizes(); setBurn(webT); refit(); };
   const setStress = (v: boolean) => { if (v === stress.on) return; studio.setBare(v); document.body.dataset.fea = v ? 'yes' : ''; if (mode === 'studio') ctl.minDistance = v ? 0.07 : 0.25; if (v && !stress.show(true)) { setLayer('none'); return; } if (!v) { stress.show(false); if (/dome|joint/.test(seat)) aimAt('studio.iso'); } if (v && item === 'motor') select('case'); };
@@ -477,7 +483,7 @@ function start() {
   $<HTMLSelectElement>('quality').onchange = (e) => { setQuality((e.target as HTMLSelectElement).value, true); build(); acc = n = 0; };
   setOpen(true);
   press('b-sound', (v) => { muted = !v; sound.mute(muted); }, true); press('b-calm', (v) => { calm = v; }, calm);
-  addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest('input,select,button,a,summary,dialog,#guide')) return; if (e.key === '1') go('studio'); if (e.key === '2') go('range'); if (e.key === ' ' && mode === 'range') { e.preventDefault(); launch(); } });
+  addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest('input,select,button,a,summary,dialog,#guide')) return; if (e.key === '1') go('studio'); if (e.key === '2') go('make'); if (e.key === '3') go('range'); if (e.key === ' ' && mode === 'range') { e.preventDefault(); launch(); } });
 
   const finishText = () => {
     const f = firing!; $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat; tellStats();
@@ -586,28 +592,30 @@ function start() {
   setQuality(kept_);
   // ---- the design changes: redraw what depends on it. During a drag the 3D follows a moment later ----
   let later = 0; const timeOf = (y: number) => { const f = ref.frames; let a = 0, b = f.length - 1; if (y >= f[b].y) return f[b].t; while (b - a > 1) { const m = (a + b) >> 1; if (f[m].y <= y) a = m; else b = m; } return f[a].t + ((y - f[a].y) / (f[b].y - f[a].y || 1)) * (f[b].t - f[a].t); };
-  const redraw = (settled = true) => {
+  const redraw = (settled = true, same = false) => { // same: no part and no firing has changed
     clearTimeout(later); later = 0; const was = view; if (was !== 'normal') applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 });
-    bench = heatFor(D, ref); studio.load(D); if (!stress.load({ d: D, hot: hotPeak, hotC: CONTRACT.tHot })) setLayer('none'); studio.setMap(timeOf, ref.burnTime, bb.map ?? null); if (layer === 'flow') studio.setFlow(true); setBurn(Math.min(webT, ref.burnTime + COOL));
+    if (same) studio.restyle(worn()); else { bench = heatFor(D, ref); studio.load(worn()); } if (!stress.load({ d: D, hot: hotPeak, hotC: CONTRACT.tHot })) setLayer('none'); studio.setMap(timeOf, ref.burnTime, bb.map ?? null); if (layer === 'flow') studio.setFlow(true); setBurn(Math.min(webT, ref.burnTime + COOL));
     select(item); summary(settled); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; } if (settled) wantFlow(D, ref, true); pace?.rest(); refit();
   };
-  const bare = ({ name: _n, paint: _p, ...d }: MotorDesign) => JSON.stringify(d);
+  const bare = ({ name: _n, paint: _p, make: _m, ...d }: MotorDesign) => JSON.stringify(d);
   const panel = makePanel({
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: () => learn.open(), bench: () => { if (mode !== 'studio') go('studio'); },
-    mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-contract').hidden = v; $('own-sandbox').hidden = !v; num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); },
+    mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-contract').hidden = v; $('own-sandbox').hidden = !v; num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); }, tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); },
     change: (d, dragging) => {
-      // another name or paint leaves the motor, the firing and every number as they are
-      if (d !== D && !dragging && !later && !firing && bare(d) === bare(D)) { D = d; known = null; studio.restyle(d); summary(true); listParts(); probesOf = null; setProbes(D); wake(); return; }
-      const fresh = d !== D; D = d; if (fresh) { solve(); panel.burned(bb); chart(); } if (dragging) { if (!later) later = window.setTimeout(() => redraw(false), 160); } else redraw(); wake();
+      // another name or paint leaves the motor, the firing and every number as they are. So does another way to make it, if its joint efficiency (a number of its own in the design) is the same
+      if (d !== D && !dragging && !later && !firing && bare(d) === bare(D)) { D = d; known = null; studio.restyle(worn()); summary(true); making_.update(); listParts(); probesOf = null; setProbes(D); wake(); return; }
+      const fresh = d !== D, same = fresh && !later && bare({ ...d, jointEff: 1 }) === bare({ ...D, jointEff: 1 }); D = d; if (fresh) { solve(); panel.burned(bb); chart(); } if (dragging) { if (!later) later = window.setTimeout(() => redraw(false), 160); } else redraw(true, same); making_.update(); wake();
     },
   });
+  // the Make tab. In a lesson the batch is that of the contract
+  const batchOf = () => termsOf(panel.sandbox ? (panel.lesson ? QTY.start : panel.qty) : null), making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson }), set: panel.remake, setQty: panel.setQty, moved: () => refit() });
   // the full results: of the firing that has just ended, or else of the prediction
   const report = makeReport({
     site, load: (d) => { panel.toSandbox(d, 'This is one of your saved designs.'); if (mode !== 'studio') go('studio'); }, pinned: (p) => { pin = p; chart(); },
-    now: () => { const own_ = mode === 'range' && shot === 'own' && firing && t >= firing.burnTime ? firing : null, mass = { ...studio.mass }; return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, cond: own_ ? own() : undefined, dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${deg(temp())}` : 'Predicted at 20 °C', sandbox: panel.sandbox, checked: panel.checked }; },
+    now: () => { const own_ = mode === 'range' && shot === 'own' && firing && t >= firing.burnTime ? firing : null, mass = { ...studio.mass }; return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, cond: own_ ? own() : undefined, dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${deg(temp())}` : 'Predicted at 20 °C', sandbox: panel.sandbox, checked: panel.checked, made: { p: planOf(D, bb, batchOf()), t: batchOf() } }; },
   }), learn = makeLearn((key) => { if (mode !== 'studio') go('studio'); panel.learn(key); });
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
-  const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio') go('studio'); }); $('b-guide').onclick = () => guide.open();
+  const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio' || making) go('studio'); }); $('b-guide').onclick = () => guide.open();
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });

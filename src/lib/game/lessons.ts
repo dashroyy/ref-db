@@ -6,15 +6,18 @@ import { CONTRACT, SANDBOX, caseLimit, choose, maxExpected, setField, setPort, s
 import { bondOf, type Bond } from './heat.ts';
 import { P_AMB, fire, metalOf, propOf, type Firing, type MotorDesign } from './motor.ts';
 import { action } from './results.ts';
+import { setMake } from './make.ts';
+import { oneIn, planOf, shareLost, termsOf } from './making.ts';
+import type { Plan } from './plan.ts';
 
 /** What a goal can read: the design, its firing at 20 °C and its burn-back. The rest is worked out once, when it is asked for. `bond` is for the hottest firing. */
-export interface Seen { d: MotorDesign; f: Firing; bb: BurnBack; hot: Firing; cold: Firing; bond: Bond }
+export interface Seen { d: MotorDesign; f: Firing; bb: BurnBack; hot: Firing; cold: Firing; bond: Bond; plan: Plan } // plan: of a batch of 12
 export function seen(d: MotorDesign, f: Firing, bb: BurnBack): Seen {
-  let hot: Firing | null = null, cold: Firing | null = null, bond: Bond | null = null;
-  return { d, f, bb, get hot() { return (hot ??= fire(d, { tempC: CONTRACT.tHot, holds: true }, bb)); }, get cold() { return (cold ??= fire(d, { tempC: CONTRACT.tCold, holds: true }, bb)); }, get bond() { return (bond ??= bondOf(d, this.hot, metalOf(d).heat)); } };
+  let hot: Firing | null = null, cold: Firing | null = null, bond: Bond | null = null, plan: Plan | null = null;
+  return { d, f, bb, get hot() { return (hot ??= fire(d, { tempC: CONTRACT.tHot, holds: true }, bb)); }, get cold() { return (cold ??= fire(d, { tempC: CONTRACT.tCold, holds: true }, bb)); }, get bond() { return (bond ??= bondOf(d, this.hot, metalOf(d).heat)); }, get plan() { return (plan ??= planOf(d, bb, termsOf(12))); } };
 }
 export interface Goal { label: string; now(s: Seen): string; ok(s: Seen): boolean }
-export interface Lesson { key: string; title: string; part: string; task: string; hint: string; why: string; page: string; start: MotorDesign; goals: Goal[]; answer: MotorDesign }
+export interface Lesson { key: string; title: string; part: string; task: string; hint: string; why: string; page: string; start: MotorDesign; goals: Goal[]; answer: MotorDesign; make?: boolean } // make: it is done in the Make tab
 
 const with_ = (d: MotorDesign, o: Record<string, number>) => Object.entries(o).reduce((e, [k, v]) => setField(e, k, v, true), d);
 const between = (label: string, of: (s: Seen) => number, lo: number, hi: number, unit = '', k = 1): Goal => ({
@@ -82,6 +85,14 @@ export const LESSONS: Lesson[] = [
     task: 'The port is so tight that the gas rushes through it, and the charge near the nozzle burns twice as fast. Look at the chart: the pressure starts 1.7 times as high as it would without that (the dotted line). Bring this jump down to 1.2 times, and keep 80 kN·s.',
     goals: [between('Erosive jump at the start', jump, -Infinity, 1.2, ' times', 2), between('Total impulse', impulse, 80, Infinity, ' kN·s')], hint: 'Drag the white points of the cross-section outwards, until the port has about 2.5 times the area of the throat. Open it too far and you lose propellant.',
     why: 'Propellant is only useful if the gas can get out. Fast gas along the port strips heat into the charge, and the end near the nozzle burns faster (erosive burning). The pressure jumps at the start, and that end burns through first. A smaller throat hardly helps, although it makes the ratio look better: the higher pressure makes more gas, which rushes just as much.', answer: with_(SANDBOX, { valleyD: 50, tipD: 110, throatD: 45 }),
+  },
+  {
+    key: 'seam', title: 'The seam nobody X-rayed', part: 'case', page: 'make/ndt', make: true, start: setMake(SANDBOX, { look: 'none' }),
+    task: 'This case is rolled and welded, and nobody has looked into the seam. One motor in ten is lost, although each of them looks sound. Bring that below 1 in 200 and the burst factor to 1.5, for no more than £8,400 a motor in a batch of 12. The choices are in the Make tab.',
+    goals: [{ label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLost(s.plan), s.plan.risk.n), ok: (s) => shareLost(s.plan) <= 1 / 200 }, between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), { label: 'Cost of one motor ≤ £8,400', now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= 8400 }],
+    hint: 'Compare two numbers on the drawing of the wall: the flaw that the inspection finds, and the smaller one that bursts the case. The first has to come below the second. Two inspections do it. So does ultrasonic, which finds 0.76 mm in any wall, if you make the wall a little thicker in Design.',
+    why: 'A burst factor covers what is not known, but a deep flaw in a seam takes more than the whole factor. What counts is whether the inspection finds a flaw before it is large enough to burst the case. A thicker wall helps twice: the stress falls, and the critical flaw gets deeper. A proof test does the same job another way, because a case that has held more than the hottest peak has no flaw that would burst it there.',
+    answer: setMake(with_(SANDBOX, { wall: 1.4 }), { look: 'ut' }),
   },
   {
     key: 'whole', title: 'Put it together', part: 'motor', page: 'motor/charge-design', start: with_(round, { wall: 0.9, insulation: 2.5, throatD: 40 }),

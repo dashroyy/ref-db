@@ -184,7 +184,7 @@ export const chanceOf = (l: Look, f: Pick<CaseFlaw, 'a' | 'open'>, wall: number)
 const sees = (l: Look, f: CaseFlaw, wall: number) => eyes(l).some((e) => f.u[e] < eyeChance(e, f, wall)), seesLoss = (l: Look, c: CaseTruth) => c.loss > 0 && eyes(l).some((e) => c.u[e] < lossChance(e, c.loss));
 /** The depth of the largest flaw that the inspection does not promise to find, mm: the depth it finds 9 times out of 10, or the whole wall. Null for a wound case. */
 export function missedBy(d: MotorDesign, l: Look = makeOf(d).look) { if (isWound(d)) return null; const e = eyes(l).filter((q) => q !== 'pt'); return Math.min(d.wall, ...e.map((q) => a90(q, d.wall))); }
-const usualShape = (m: Make) => (ROUTES[m.route].flat[0] + ROUTES[m.route].flat[1]) / 2;
+export const usualShape = (m: Make) => (ROUTES[m.route].flat[0] + ROUTES[m.route].flat[1]) / 2;
 /** The depth, mm, at which a flaw of the usual shape fails this case at a pressure and temperature. The whole wall if none of up to 0.9 of the wall does. */
 function deepest(d: MotorDesign, m: Make, p: number, T: number) {
   const ri = caseRi(d), s = d.uts * realShare(matOf(d), m.route), sf = hoopLame(p, ri, ri + d.wall), k = kicAt(d, m, T), ac = usualShape(m), fails = (a: number) => flawStress(a, ac, d.wall, ri, s, k) <= sf;

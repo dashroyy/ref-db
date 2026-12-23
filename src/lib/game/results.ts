@@ -4,9 +4,11 @@ import { divergence, expansionState, machFromPressure, optimumAreaRatio, thrustC
 import type { BurnBack } from '../grain.ts';
 import { CONTRACT, FIELDS, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, startOf, tubeMass } from './contract.ts';
 import { LATE, bareCase, bondOf, bondPeakOf } from './heat.ts';
+import { makingRows, type Terms } from './making.ts';
 import { massOf } from './mass.ts';
 import { P_AMB, P_THRUST, T_REF, actionOf, burnLaw, caseRi, endInsulOf, fire, frameAt, grainOd, metalOf, nozzleLoss, propOf, segmentsOf, strengths, type Firing, type FiringConditions, type Frame, type MotorDesign } from './motor.ts';
 import { caseOf, firstLimit } from './shell.ts';
+import type { Plan } from './plan.ts';
 import { BOLT_AREA, BOLT_CLASS, ELASTIC } from './stock.ts';
 
 export const G0 = 9.80665;
@@ -62,7 +64,7 @@ const SHAPE = (start: number, peak: number, late: number) => (peak / Math.min(st
 /** Is the pressure level, climbing or falling up to the first contact with the case? */
 export function shapeOf(f: Firing, bb: BurnBack) { const on = f.frames.filter((q) => Math.max(q.y, q.yAft) <= bb.web * 0.97 + 1e-9), a = on[0].pHead, b = on[on.length - 1].pHead; return SHAPE(a, Math.max(...on.map((q) => q.pHead)), b); }
 
-export interface Of { d: MotorDesign; f: Firing; bb: BurnBack; tempC: number; dry: number; cond?: FiringConditions } // dry: mass of the motor without its charge, kg. cond: how it was fired, if not just at tempC
+export interface Of { d: MotorDesign; f: Firing; bb: BurnBack; tempC: number; dry: number; cond?: FiringConditions; made?: { p: Plan; t: Terms } } // dry: mass of the motor without its charge, kg. cond: how it was fired, if not just at tempC. made: the plan of its batch, for the group Making
 /** The firing to read means and times from. After a burst it is the same firing in a case that holds, because a burst at ignition has no means. */
 export const heldOf = ({ d, f, bb, tempC, cond }: Of) => (f.burst ? fire(d, { ...(cond ?? { tempC }), holds: true }, bb) : f);
 export function resultsOf(n: Of): Row[] {
@@ -92,6 +94,7 @@ export function resultsOf(n: Of): Row[] {
     ...stressRows(d, hot.peak, row),
     row('Heat', 'bond', 'Case behind the charge', deg(bond.tube.peak), 'motor/insulation', `The hottest that the ${metal.look === 'wound' ? 'wound case' : 'metal'} gets behind the charge, often long after the burn, while heat soaks through.`, [`On the hottest day, starting at +60 °C: ${deg(worst.tube.peak)}. Limit used here: ${deg(limit)}.`, bareCase(d) ? 'The gaps and the burning ends leave some insulation bare from the start, so it has to last for the whole burn.' : `The charge covers the insulation until the flame gets there, and that saves a lot of thickness. No charge burns quite evenly, so the flame is taken to be there in the last ${100 * LATE}% of the burn at the latest (a game value).`], worst.tube.peak <= limit ? 'ok' : 'bad', true),
     row('Heat', 'ends', 'Case at the ends', deg(bond.ends.peak), 'motor/insulation', 'The hottest that the case gets at the front dome and behind the charge. No propellant covers the insulation there, so it is bare from ignition.', [`On the hottest day, starting at +60 °C: ${deg(worst.ends.peak)}. Limit used here: ${deg(limit)}.`, `The gas wears ${fix(bond.ends.worn)} mm of the ${fix(endInsulOf(d))} mm away, with the heat that is in it, and the char goes ${fix(bond.ends.char)} mm deep. The rates of wear are illustrative.`], worst.ends.peak <= limit ? 'ok' : 'bad', true),
+    ...(n.made ? makingRows(d, n.made, row) : []),
   ];
 }
 
