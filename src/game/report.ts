@@ -1,6 +1,6 @@
 // The window with the full results: every number with its meaning and its working, where the specific impulse goes, what a
 // small change of each size would do, and saved designs side by side.
-import { CONTRACT, burnBackOf, caseLimit, review } from '../lib/game/contract.ts';
+import { CONTRACT, burnBackOf, caseLimit, review, type Order } from '../lib/game/contract.ts';
 import { costOf, roughly, type Masses } from '../lib/game/cost.ts';
 import { fire, metalOf, propOf, segmentsOf, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 import { action, heldOf, losses, resultsOf, whatIfSteps, type Change, type Effect, type Of, type Row } from '../lib/game/results.ts';
@@ -26,7 +26,7 @@ export function makeWindow(id: string, title: string) {
 }
 
 export function makeReport(hooks: ReportHooks) {
-  const win = makeWindow('report', 'Full results'); let tab: Tab = 'results', job = 0, pin: Saved | null = null, page: Tab | null = null, known: { d: MotorDesign; sandbox: boolean; by: number; rows: Change[] } | null = null, by = 0.05;
+  const win = makeWindow('report', 'Full results'); let tab: Tab = 'results', job = 0, pin: Saved | null = null, page: Tab | null = null, known: { d: MotorDesign; sandbox: boolean; by: number; o: Order; rows: Change[] } | null = null, by = 0.05, terms: Order = CONTRACT; // terms: whose temperatures and limits count
   const link = (p: string) => h('a', { href: `${hooks.site}${p}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page');
   // the list is read again before each change, because another tab may have changed it too
   let kept = true; const read = () => { try { return kept ? readSaved(localStorage.getItem(KEY)) : null; } catch { return null; } }; let saved = read() ?? [];
@@ -59,13 +59,13 @@ export function makeReport(hooks: ReportHooks) {
     win.body.append(h('p', {}, `Each line makes one size 5% ${by > 0 ? 'larger' : 'smaller'}, keeps the rest, and fires the motor again at 20 °C. The largest changes show what matters most. The burst factor is always that of the hot motor.`), pick, table, note);
     const show = (rows: Change[]) => {
       const size = (r: Change, k: Effect) => (Number.isFinite(r[k]) ? Math.abs(r[k]) : 0), tops = (k: Effect) => Math.max(5, ...rows.flatMap((r) => (k === 'bond' ? [size(r, k)] : COLS.map(([q]) => (q === 'bond' ? 0 : size(r, q)))))), marks = hide ? [] : rows.flatMap((r) => Object.values(r.limit));
-      note.replaceChildren(h('span', { className: 'up' }, 'more'), h('span', { className: 'dn' }, 'less'), ` The mass is that of the whole loaded motor, as drawn.${marks.includes('breaks') ? ' “Too far”: the change would break a limit that this motor meets now.' : ''}${marks.includes('meets') ? ' “Meets it”: the change would meet a limit that this motor misses now.' : ''}${hide ? ' Check the design to see here which changes would break a limit.' : ` Limits: burst factor ${CONTRACT.burstFactor}, port ÷ throat 2, case ${caseLimit(n.d)} °C${n.sandbox ? '' : `, and ${CONTRACT.impulse / 1e3} kN·s in the cold`}.`}`);
+      note.replaceChildren(h('span', { className: 'up' }, 'more'), h('span', { className: 'dn' }, 'less'), ` The mass is that of the whole loaded motor, as drawn.${marks.includes('breaks') ? ' “Too far”: the change would break a limit that this motor meets now.' : ''}${marks.includes('meets') ? ' “Meets it”: the change would meet a limit that this motor misses now.' : ''}${hide ? ' Check the design to see here which changes would break a limit.' : ` Limits: burst factor ${terms.burstFactor}, port ÷ throat 2, case ${caseLimit(n.d, terms)} °C${n.sandbox ? '' : `, and ${terms.impulse / 1e3} kN·s, cold and hot`}.`}`);
       table.replaceChildren(h('tr', {}, h('th', {}, 'Change'), ...COLS.map(([, t]) => h('th', {}, t))), ...rows.map((r) => h('tr', {}, h('td', {}, r.label, h('small', {}, minus(`${r.from} → ${r.to}`))), ...COLS.map(([k, t, unit]) => {
         const v = r[k], none = !Number.isFinite(v), dp = k === 'bond' ? 0 : 1, flat = !none && Math.abs(v) < 0.5 / 10 ** dp, said = none ? '–' : flat ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(dp)}${unit}`, bar = h('i', { className: v > 0 ? 'up' : 'dn' }), lim = hide ? undefined : r.limit[k]; bar.style.width = `${(50 * size(r, k)) / tops(k)}%`; bar.style[v > 0 ? 'left' : 'right'] = '50%';
         const cell = h('td', { className: 'n', title: `${r.label}, ${r.from} to ${r.to}: ${t.toLowerCase()} ${none ? 'cannot be compared' : flat ? 'no change' : said}${lim ? (lim === 'breaks' ? ', and that breaks a limit' : ', and that meets the limit') : ''}` }, said, h('div', {}, ...(flat || none ? [] : [bar])), ...(lim ? [h('small', { className: lim === 'breaks' ? 'lim' : 'lim met' }, lim === 'breaks' ? 'Too far' : 'Meets it')] : [])); cell.dataset.t = k === 'bond' ? 'Case temp.' : t; return cell; }))));
     };
-    if (known?.d === n.d && known.sandbox === n.sandbox && known.by === by) return show(known.rows);
-    const steps = whatIfSteps(n.d, n.sandbox, 20, by), rows: Change[] = [], next = () => { if (mine !== job || !win.box.open) return; rows.push(steps[rows.length]()); if (rows.length < steps.length) setTimeout(next); else { known = { d: n.d, sandbox: n.sandbox, by, rows }; show(rows); } }; setTimeout(next);
+    if (known?.d === n.d && known.sandbox === n.sandbox && known.by === by && known.o === terms) return show(known.rows);
+    const steps = whatIfSteps(n.d, n.sandbox, 20, by, terms), rows: Change[] = [], next = () => { if (mine !== job || !win.box.open) return; rows.push(steps[rows.length]()); if (rows.length < steps.length) setTimeout(next); else { known = { d: n.d, sandbox: n.sandbox, by, o: terms, rows }; show(rows); } }; setTimeout(next);
   };
 
   // ---- saved designs ----
@@ -75,7 +75,7 @@ export function makeReport(hooks: ReportHooks) {
   const PORT: Record<string, string> = { star: 'Star', circular: 'Round bore', slots: 'Slotted' };
   const bare = ({ name: _n, paint: _p, ...d }: MotorDesign) => d; // the look changes no number
   const factsOf = (s: Saved, bb?: BurnBack): Facts => {
-    const id = idOf(s); let k = facts.get(id); if (k) return k; bb ??= burnBackOf(s.d); const f = fire(s.d, { tempC: 20, holds: true }, bb), all = sum(s.mass) + f.propMass, g = segmentsOf(s.d), burst = review(s.d, bb).checks.find((c) => c.key === 'burst');
+    const id = idOf(s); let k = facts.get(id); if (k) return k; bb ??= burnBackOf(s.d); const f = fire(s.d, { tempC: 20, holds: true }, bb), all = sum(s.mass) + f.propMass, g = segmentsOf(s.d), burst = review(s.d, bb, terms).checks.find((c) => c.key === 'burst');
     k = { f, rows: [all, f.propMass, roughly(costOf(s.d, s.mass as unknown as Masses, f.propMass).total), f.impulse / 1e3, f.impulse / 1e3 / all, f.impulse / f.propMass / 9.80665, action(f).F / 1e3, f.peak, f.action, burst ? parseFloat(burst.value) : NaN, metalOf(s.d).name.split(/,|\/epoxy/)[0], `${PORT[s.d.port.kind] ?? s.d.port.kind}${g.n > 1 ? ` × ${g.n}` : ''}`, propOf(s.d).name.split(' ').pop()!] }; if (facts.size > 60) facts.clear(); facts.set(id, k); return k;
   };
   /** The saved designs beside the one on the bench. Each takes a while to work out, so the columns fill one after the other. */
@@ -97,7 +97,7 @@ export function makeReport(hooks: ReportHooks) {
   };
 
   const paint = () => {
-    job++; const n = hooks.now(), at = (document.activeElement as HTMLElement | null)?.dataset?.tab; if (tab !== 'compare' || page !== tab) win.body.replaceChildren(); page = tab; win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => { const b = h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(); win.body.scrollTop = 0; } }); b.dataset.tab = k; return b; })));
+    job++; const n = hooks.now(); if ((n.order ?? CONTRACT) !== terms) { terms = n.order ?? CONTRACT; facts.clear(); } const at = (document.activeElement as HTMLElement | null)?.dataset?.tab; if (tab !== 'compare' || page !== tab) win.body.replaceChildren(); page = tab; win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => { const b = h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(); win.body.scrollTop = 0; } }); b.dataset.tab = k; return b; })));
     ({ results, losses: lost, what, compare })[tab](n); if (at) win.top.querySelector<HTMLElement>(`[data-tab=${at}]`)?.focus();
   };
   return { open(t: Tab) { tab = t; win.open(); paint(); }, get isOpen() { return win.box.open; } };

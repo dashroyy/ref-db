@@ -36,9 +36,10 @@ export function whyItBurst(d: MotorDesign, c: FiringConditions, bb: BurnBack = b
   return { peak: f.peak, holds: f.burstPressure, weak, part: weak === 'closure' ? 'bolts' : 'case', page, cause, repairs };
 }
 const NAME: Record<Weak, string> = { case: 'case', dome: 'front dome', closure: 'aft closure' };
+const sayFactor = (v: number) => (Math.abs(10 * v - Math.round(10 * v)) < 1e-9 ? v.toFixed(1) : v.toFixed(2));
 /** The same in words, with the repairs or without them. */
 export function sayWhy(w: Why, fixes = true, factor = CONTRACT.burstFactor) {
   const [a, ...more] = w.repairs.map((r) => r.text), up = (s: string) => s[0].toUpperCase() + s.slice(1);
   const reason = `${w.cause ? `${w.cause} ` : ''}The pressure was on its way to ${w.peak.toFixed(1)} MPa, and the ${NAME[w.weak]} holds ${w.holds.toFixed(1)}.`; if (!fixes) return reason;
-  return `${reason} ${a ? `${up([a, ...more].join(', or '))}${more.length ? ',' : ''} would hold it with a factor of ${factor.toFixed(1)}.` : `No single size would hold it with a factor of ${factor.toFixed(1)}: a stronger material or a slower propellant is needed.`}`;
+  return `${reason} ${a ? `${up([a, ...more].join(', or '))}${more.length ? ',' : ''} would hold it with a factor of ${sayFactor(factor)}.` : `No single size would hold it with a factor of ${sayFactor(factor)}: a stronger material or a slower propellant is needed.`}`;
 }

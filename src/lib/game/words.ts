@@ -22,10 +22,9 @@ const MASS = 'The whole loaded motor as it is drawn: case, insulation, charge, n
 export const WORDS: Record<string, string> = {
   // the summary
   'Total mass': MASS, 'Mass, as drawn': MASS,
-  'Mass scored': 'Only the tube, its insulation and the charge count for the score. The domes, the closures and the nozzle are in the total mass, but not in this number.',
   'Tube, liner, charge': 'The tube, its insulation (the liner) and the charge. The domes, the closures and the nozzle are in the total mass, but not in this number.',
   'Cost of one, about': 'A rough cost of one motor, not of the batch: material by weight, and work. The metal and rubber prices are from this site; the propellant prices and the cost of the work are game values.',
-  Impulse: IMPULSE, 'Total impulse': IMPULSE, 'Impulse at −40 °C': 'The whole push of the motor when it is fired cold. A cold charge burns slower and at a lower pressure, so this is the smallest impulse that the customer can get.',
+  Impulse: IMPULSE, 'Total impulse': IMPULSE,
   'Specific impulse': 'Impulse for each unit of propellant weight, in seconds. It says how good the propellant and the nozzle are, whatever the size of the motor.',
   'Peak pressure': 'The highest pressure in the chamber during the burn. A warm motor goes higher than a cold one, and the case has to hold that.',
   'Burn time': 'How long the motor burns. A warm charge burns faster, so a hot motor is done sooner and pushes harder.',
@@ -101,9 +100,25 @@ export const WORDS: Record<string, string> = {
   // comparing
   'Impulse ÷ mass': 'Impulse for each kilogram of the whole motor: a good single number to compare motors of different size.',
   'Mean thrust': 'The average while the pressure is above a tenth of its peak.',
-  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak at +60 °C, with a little more because no two motors are the same.',
+  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak of the hottest firing, with a little more because no two motors are the same.',
   'Burst factor': 'Burst pressure ÷ maximum expected pressure.',
+  // the special demands of an order
+  'Length of the motor': 'From the front plug to the exit of the nozzle, with everything between. The motor has to fit into a place that is already there.',
+  'Particles in the exhaust': 'The share of the exhaust that is solid particles. They make the smoke, and they wear the nozzle.',
+  'Burn time, at least': 'The time while the pressure is above a tenth of its peak, at 20 °C. The customer wants a long push.',
+  'Burn time, at most': 'The time while the pressure is above a tenth of its peak, at 20 °C. The customer wants a short, hard push.',
+  'Growth of the throat': 'How much larger the area of the throat is after the firing. The insert, the pressure and the burn time set it.',
+  'Outside of the case': 'The hottest that the outer surface gets, often long after the burn. Something that cannot take the heat is close to it.',
+  'Peak thrust': 'The highest push at any moment, in the hottest firing. The structure that holds the motor has to take it.',
   // the range
+  // the order, the call and the score
+  'Your call': 'What you expect from the first motor: peak pressure, burn time and impulse. It is 10% of the score. Only the first firing of an order counts, so work it out before you fire.',
+  Rival: 'Another maker with a sound design for the same order. A line that is as good as the rival has 50 points, and a better one has up to 100.',
+  Points: 'From 0 to 100 for each line. The customer has said how much each line counts, and the weighed points make the total.',
+  Cost: 'The bill of the batch divided by its motors: material, tools, work, checks, and what the shop has to make again. The summary shows a rougher cost of a single motor.',
+  Days: 'Working days until the whole batch is ready. The longest chain of steps sets it, from the material to the last test. All of them are game values.',
+  Reliability: 'How many motors this plan is likely to lose, worked out from the flaws that its checks and tests let through. 1 in 100 means one motor in a hundred.',
+  'Acceptance firing': 'The first motor of the batch, fired at a temperature that the customer has set. It shows what the design does, and it takes your call.',
   Conditioning: 'The motor is kept at one temperature until it is the same right through, and is then fired. A warm charge burns faster.',
   'Cracks in the charge': 'Both faces of a crack burn too. More burning surface means a higher pressure.',
   'Flaw in the case': 'Depth of a long flaw in the weld seam. The wall that is left under it carries the whole load.',

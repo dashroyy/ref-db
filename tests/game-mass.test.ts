@@ -6,7 +6,8 @@ import { FULL, buildMotor } from '../src/game/geometry.ts';
 import type { Materials } from '../src/game/materials.ts';
 import { densityOf, massOf } from '../src/lib/game/mass.ts';
 import { caseWall, closurePlateOf, hotParts, nozzlePath, sizeOf, solidsOf, volumeOf, type Pt } from '../src/lib/game/outline.ts';
-import { REFERENCE, SANDBOX, choose, randomDesign, setField, tubeMass } from '../src/lib/game/contract.ts';
+import { SANDBOX, choose, randomDesign, setField, tubeMass } from '../src/lib/game/contract.ts';
+import { WOUND } from './game-samples.ts';
 import { LOOK_MOTOR, caseRi, type MotorDesign } from '../src/lib/game/motor.ts';
 import { whatIf } from '../src/lib/game/results.ts';
 
@@ -17,7 +18,7 @@ const M = new Proxy({}, { get: () => new THREE.MeshStandardMaterial() }) as Mate
 function inside(g: THREE.BufferGeometry) { const p = g.attributes.position, ix = g.index!, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let v = 0; for (let i = 0; i < ix.count; i += 3) { a.fromBufferAttribute(p, ix.getX(i)); b.fromBufferAttribute(p, ix.getX(i + 1)); c.fromBufferAttribute(p, ix.getX(i + 2)); v += a.dot(b.cross(c)) / 6; } return v; }
 
 test('the motor weighs what the picture shows', () => {
-  const r = random(11), list: [string, MotorDesign][] = [['sample', LOOK_MOTOR], ['reference', REFERENCE], ['thread', choose(SANDBOX, 'joint', 'thread')], ['80 mm', setField(SANDBOX, 'caseOd', 80, true, true)], ['400 mm', setField(SANDBOX, 'caseOd', 400, true, true)], ...Array.from({ length: 6 }, (_, i): [string, MotorDesign] => [`random ${i}`, randomDesign(r)])];
+  const r = random(11), list: [string, MotorDesign][] = [['sample', LOOK_MOTOR], ['wound', WOUND], ['thread', choose(SANDBOX, 'joint', 'thread')], ['80 mm', setField(SANDBOX, 'caseOd', 80, true, true)], ['400 mm', setField(SANDBOX, 'caseOd', 400, true, true)], ...Array.from({ length: 6 }, (_, i): [string, MotorDesign] => [`random ${i}`, randomDesign(r)])];
   for (const [name, d] of list) {
     const { group, parts, mass } = buildMotor({ ...d, name: undefined }, M, FULL, 160), m = massOf(d, 30); assert.deepEqual(mass, massOf(d, 0).parts); near(m.total, m.dry + 30, 1e-12); near(Object.values(m.parts).reduce((a, b) => a + b, 0), m.total, 1e-12);
     // each solid of the list is one mesh, in the same order within its part
@@ -28,7 +29,7 @@ test('the motor weighs what the picture shows', () => {
 });
 
 test('every part counts, and pressure costs mass', () => {
-  const m = massOf(REFERENCE, 0), t = tubeMass(REFERENCE, 0).total; assert.ok(m.dry > 3 * t && Object.entries(m.parts).every(([k, v]) => v > 0 || k === 'charge')); assert.ok(closurePlateOf(REFERENCE) > closurePlateOf(SANDBOX) + 4); assert.ok(massOf(setField(SANDBOX, 'wall', 2.4, true), 0).parts.closure > massOf(SANDBOX, 0).parts.closure);
+  const m = massOf(WOUND, 0), t = tubeMass(WOUND, 0).total; assert.ok(m.dry > 3 * t && Object.entries(m.parts).every(([k, v]) => v > 0 || k === 'charge')); assert.ok(closurePlateOf(WOUND) > closurePlateOf(SANDBOX) + 4); assert.ok(massOf(setField(SANDBOX, 'wall', 2.4, true), 0).parts.closure > massOf(SANDBOX, 0).parts.closure);
   const more = (key: string, v: number) => massOf(setField(SANDBOX, key, v, true), 0).dry / massOf(SANDBOX, 0).dry - 1; for (const [key, v] of [['domeWall', 1.5], ['dome', 0.8], ['insulation', 6], ['exitD', LOOK_MOTOR.exitD + 10]] as const) assert.ok(more(key, v) > 0.002, key);
   const rows = whatIf(LOOK_MOTOR, false); assert.ok(Math.abs(rows.find((q) => q.key === 'exitD')!.mass) > 0.05 && rows.find((q) => q.key === 'coneDeg')!.mass < -0.05); // the nozzle used to be free
 });

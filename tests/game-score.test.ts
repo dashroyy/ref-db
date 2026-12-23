@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CONTRACT, bidOf, review, setField, type Order } from '../src/lib/game/contract.ts';
+import { setMake } from '../src/lib/game/make.ts';
+import { startFor } from '../src/lib/game/orders.ts';
+import { CALL_SHARE, LOST, MEDALS, RULES, SPAN, accepted, compare, fullAt, kept, mayLose, medalFor, oneIn, pointsOf, sayLine, scoreOf, tally, type LineKey, type Score } from '../src/lib/game/score.ts';
+import { CAREER_KEY, RANKS, dayOf, linkTo, newCareer, rankOf, readCareer, record, resultOf, shareText, streakOn, type Career, type Done } from '../src/lib/game/career.ts';
+
+const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`), o = CONTRACT, v = o.rival, KEYS = Object.keys(o.weights) as LineKey[];
+
+test('as good as the rival is 50 points, a fixed share better is 100, and every step down is worth more', () => {
+  for (const k of KEYS) { const mid = k === 'reliability' ? v.lost : v[k as 'mass' | 'cost' | 'days']; near(pointsOf(k, mid, mid), 50, 1e-9, k); near(pointsOf(k, fullAt(k, mid), mid), 100, 1e-9, k); let last = 101; for (let q = 0; q <= 40; q++) { const p = pointsOf(k, mid * 2.5 * (q / 40), mid); assert.ok(p >= 0 && p <= 100 && p <= last, k); if (last < 100 && last > 0) assert.ok(p < last, k); last = p; } assert.equal(last, 0); for (const bad of [NaN, Infinity]) assert.equal(pointsOf(k, bad, mid), 0); }
+  // the value of a rival who loses almost nothing, or a lot, is held in a band
+  assert.equal(pointsOf('reliability', LOST.rival[0], 0), 50); assert.equal(pointsOf('reliability', LOST.rival[1], 0.3), 50); assert.equal(pointsOf('reliability', 0, 0), 100);
+});
+
+test('the total follows the weights of the customer, and the call is a tenth of it', () => {
+  const same = { pass: true, bid: v, call: 0 }; assert.equal(tally(o, same).total, 45); assert.equal(tally(o, { ...same, call: 100 }).total, 55); assert.equal(tally(o, { ...same, bid: { mass: 0, cost: 0, days: 0, lost: 0 }, call: 100 }).total, 100); assert.equal(tally(o, { ...same, bid: { mass: 1e9, cost: 1e9, days: 1e9, lost: 1 } }).total, 0);
+  for (const k of ['mass', 'cost', 'days'] as const) { const s = tally(o, { ...same, bid: { ...v, [k]: v[k] * (1 - SPAN[k]) } }); near(s.total, 45 + (1 - CALL_SHARE) * 0.5 * o.weights[k], 0.02, k); } for (const bad of [NaN, -5, 1e9]) { const c = tally(o, { ...same, call: bad }).call; assert.ok(c === 0 || c === 100); }
+  let last = -1; for (let c = 100; c >= 60; c -= 4) { const s = tally(o, { ...same, bid: { mass: (v.mass * c) / 100, cost: (v.cost * c) / 100, days: (v.days * c) / 100, lost: (v.lost * c) / 100 } }).total; assert.ok(s >= last); last = s; }
+});
+
+test('a design that misses a line, or a batch that is sent back, has no points beside it', () => {
+  const miss = tally(o, { pass: false, bid: v, call: 100 }); assert.deepEqual([miss.state, miss.total, miss.medal, miss.advice], ['misses', 0, null, '']); assert.ok(miss.lines.every((l) => l.points === 0 && l.said.yours)); assert.ok(compare(o, v).every((l) => l.points > 49)); // the comparison stays open while one designs
+  for (const [qty, most] of [[4, 1], [8, 1], [20, 1], [21, 2], [36, 2], [144, 8]]) { assert.equal(mayLose(qty), most); assert.ok(accepted({ qty }, most) && !accepted({ qty }, most + 1)); }
+  const back = tally(o, { pass: true, bid: v, call: 100, ended: { lost: 2, qty: 8 } }), one = tally(o, { pass: true, bid: v, call: 100, ended: { lost: 1, qty: 8 } }), none = tally(o, { pass: true, bid: v, call: 100, ended: { lost: 0, qty: 8 } });
+  assert.deepEqual([back.state, back.total, back.medal], ['rejected', 0, null]); assert.ok(back.lines.every((l) => l.points === 0)); assert.match(back.verdict, /2 of 8 motors were lost.*at most 1 lost in a batch of 8, so it was sent back/); assert.equal(one.state, 'accepted'); assert.match(one.verdict, /1 of 8 motors was lost/); near(one.lines[3].points, 25, 1e-9); assert.match(one.lines[3].note, /takes 50%/);
+  assert.equal(none.total, 55); assert.equal(one.total, 51); assert.match(none.verdict, /None of the 8/); near(kept({ lost: 2, qty: 100 }), 2 / 3, 1e-9); assert.equal(kept({ lost: 0, qty: 8 }), 1); let last = 101; for (let k = 0; k <= 8; k++) { const s = tally(o, { pass: true, bid: v, call: 0, ended: { lost: k, qty: 144 } }); assert.ok(s.total <= last && s.medal); last = s.total; }
+});
+
+test('medals, shares and rules are said in plain words', () => {
+  assert.deepEqual(MEDALS.map((m) => medalFor(m.from)), MEDALS.map((m) => m.key)); assert.equal(medalFor(0), 'bronze'); assert.equal(medalFor(100), 'platinum'); assert.equal(medalFor(MEDALS[1].from - 1), 'silver');
+  assert.equal(oneIn(1 / 80), '1 in 80'); assert.equal(oneIn(0.0123), '1 in 81'); assert.equal(oneIn(0.004), '1 in 250'); assert.equal(oneIn(1 / 1234), '1 in 1,200'); assert.equal(oneIn(0), 'fewer than 1 in 2,000'); assert.equal(oneIn(1), '1 in 1'); assert.equal(oneIn(0.4), '1 in 2.5'); assert.equal(sayLine('cost', 8309), '£8,310'); assert.equal(sayLine('days', 93.9), '94 days'); assert.equal(sayLine('mass', NaN), '–'); assert.equal(sayLine('reliability', 0.0125), '1 in 80 lost');
+  assert.ok(RULES.length >= 4 && RULES.length <= 6); for (const r of RULES) assert.ok(r.length > 40 && r.length < 260 && /\.$/.test(r) && !/undefined|NaN/.test(r), r); assert.match(RULES[5], new RegExp(`Silver: ${MEDALS[2].from}.*Gold: ${MEDALS[1].from}.*Platinum: ${MEDALS[0].from}`));
+});
+
+test('the whole way: the first draft misses, the rival is accepted at about 50, and an X-ray or a proof test shows in the score', () => {
+  const start = scoreOf(o, startFor(o), null); assert.equal(start.state, 'misses'); assert.match(start.verdict, /misses a line/);
+  const d = v.design, s = scoreOf(o, d, null), f = review(d).nominal; assert.equal(s.state, 'accepted'); assert.ok(s.total >= 35 && s.total <= 46, `${s.total}`); assert.equal(s.medal, 'bronze'); assert.deepEqual(scoreOf(o, d, null), s); assert.equal(s.lines.filter((l) => l.better).length, 0);
+  assert.ok(scoreOf(o, d, { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }).call < 100); // the first motor is not at 20 °C
+  const proof = bidOf(setMake(d, { proof: 1.1 }), o), t = tally(o, { pass: true, bid: proof, call: 0 }); assert.equal(t.lines[3].points, 100); assert.ok(t.lines[1].points < 50 && t.lines[2].points < 50);
+  const lines = (q: Score) => q.advice; for (const [bid, word] of [[{ ...bidOf(d, o), days: 200 }, /The most to win is in the time.*days/], [{ ...bidOf(d, o), cost: 3e4 }, /in the cost.*£/], [{ ...bidOf(d, o), mass: 90, days: 60 }, /in the mass/], [{ ...bidOf(d, o), lost: 0.09, mass: 40, cost: 5000, days: 50 }, /in the reliability.*flaws in the case/]] as const) { const q = lines(tally(o, { pass: true, bid, call: 100 })); assert.match(q, word); assert.ok(q.length < 330 && !/undefined|NaN/.test(q), q); }
+  assert.match(lines(tally(o, { pass: true, bid: { mass: 40, cost: 5000, days: 50, lost: 0 }, call: 0 })), /your call/); assert.ok(lines(tally(o, { pass: true, bid: v, call: 100 })).length > 40); // also without a plan
+});
+
+test('an extreme design is scored without a crash', () => {
+  const big: Order = { ...o, impulse: 1, areaRatio: 99, burstFactor: 0.01, tCase: 5000, qty: 4 }; for (const d of [setField(v.design, 'wall', 8, true), setField(v.design, 'grainLength', 160, true), setMake(setField(v.design, 'wall', 0.4, true), { proof: 1.25 })]) { const s = scoreOf(big, d, { peak: NaN, time: 1, impulse: 1 }); assert.ok(Number.isFinite(s.total) && s.total >= 0 && s.total <= 100); assert.ok(!/NaN|undefined/.test(JSON.stringify(s.lines.map((l) => [l.said, l.note])))); }
+});
+
+// ---- the career ----
+
+const done = (code: string, total: number, more: Partial<Done> = {}): Done => ({ code, title: 'A motor', customer: 'halden', level: +code[0], total, medal: medalFor(total), when: '2026-03-02T10:00:00.000Z', ...more });
+test('a career keeps the best result of each order, and the rank follows the orders at silver or better', () => {
+  let c = newCareer(); assert.deepEqual(rankOf(c), { name: 'Apprentice', index: 0, count: 0, next: { name: 'Engineer', from: 3, left: 3 } }); c = record(c, done('1-aaaaa', 40)); c = record(c, done('1-aaaaa', 80)); const same = record(c, done('1-aaaaa', 60)); assert.deepEqual(same.done, [done('1-aaaaa', 80)]); assert.equal(rankOf(same).count, 1);
+  for (let i = 0; i < 49; i++) { c = record(c, done(`2-${String(i).padStart(5, '0')}`, 70)); c = record(c, done(`1-${String(i).padStart(5, '0')}`, 20)); } const r = rankOf(c); assert.equal(r.name, 'Chief engineer'); assert.equal(r.count, 50); assert.equal(r.next, null);
+  for (const [i, q] of RANKS.entries()) { const e = { ...newCareer(), done: Array.from({ length: q.from }, (_, k) => done(`1-${String(k).padStart(5, '0')}`, 90)) }; assert.equal(rankOf(e).index, i); if (q.from) assert.equal(rankOf({ ...e, done: e.done.slice(1) }).index, i - 1); }
+  assert.equal(CAREER_KEY, 'refdb-motor-career');
+});
+
+test('the streak counts daily orders on their own day', () => {
+  const day = (d: string, on = d, code = `3-${d.replaceAll('-', '').slice(3)}`) => done(code, 60, { daily: d, when: `${on}T23:59:00.000Z` }); let c = newCareer(); for (const d of ['2026-02-27', '2026-02-28', '2026-03-01']) c = record(c, day(d)); assert.deepEqual(c.streak, { n: 3, best: 3, last: '2026-03-01' });
+  assert.deepEqual(record(c, day('2026-03-01')).streak, c.streak); assert.deepEqual(record(c, day('2026-02-20', '2026-03-02')).streak, c.streak); // twice on a day, and an old one played later
+  assert.equal(streakOn(c, '2026-03-01'), 3); assert.equal(streakOn(c, '2026-03-02'), 3); assert.equal(streakOn(c, '2026-03-03'), 0); const gap = record(c, day('2026-03-05')); assert.deepEqual(gap.streak, { n: 1, best: 3, last: '2026-03-05' }); assert.equal(streakOn(newCareer(), '2026-03-03'), 0);
+  assert.equal(dayOf(Date.UTC(2026, 11, 31, 23, 59)), '2026-12-31'); const later = record(record(newCareer(), done('3-abcde', 90)), day('2026-03-01', '2026-03-01', '3-abcde')); assert.equal(later.done[0].total, 90); assert.equal(later.done[0].daily, '2026-03-01');
+});
+
+test('what was stored comes back, and anything else is taken for what it is', () => {
+  let c = newCareer(); c = record(c, done('1-aaaaa', 80, { daily: '2026-03-02' })); c = record(c, done('2-bbbbb', 30)); assert.deepEqual(readCareer(JSON.stringify(c)), c);
+  for (const t of [null, undefined, '', '{', 'null', '7', '"x"', '[]', '{}', '{"done":7}', '{"done":[null,3,"x",{}],"streak":[]}', '{"done":{"length":3}}', '{"streak":{"n":"x","best":-3,"last":"gestern"}}']) assert.deepEqual(readCareer(t), newCareer(), String(t));
+  const bad = [{ code: '9-x' }, { total: 101 }, { total: '80' }, { total: NaN }, { medal: 'wood' }, { code: '__proto__' }], good = done('3-ccccc', 71); const q = readCareer(JSON.stringify({ done: [...bad.map((b) => ({ ...good, ...b })), good, good, { ...good, code: '3-ddddd', when: 'x', title: 5, daily: '2026-02-31' }] }));
+  assert.equal(q.done.length, 2); assert.deepEqual(q.done[0], good); assert.deepEqual([q.done[1].title, q.done[1].when, q.done[1].daily], ['', '1970-01-01T00:00:00.000Z', undefined]); assert.deepEqual(readCareer('{"streak":{"n":4,"best":2,"last":"2026-03-01"}}').streak, { n: 4, best: 4, last: '2026-03-01' });
+});
+
+test('only an accepted batch is a result, and the text to share is three short lines with a link', () => {
+  const ok = tally(o, { pass: true, bid: { ...v, days: 60 }, call: 50, ended: { lost: 0, qty: 8 } }), when = Date.UTC(2026, 2, 2, 10); for (const s of [tally(o, { pass: false, bid: v, call: 0 }), tally(o, { pass: true, bid: v, call: 0 }), tally(o, { pass: true, bid: v, call: 0, ended: { lost: 5, qty: 8 } })]) assert.equal(resultOf(o, s, when), null);
+  const r = resultOf(o, ok, when, '2026-03-02')!; assert.deepEqual([r.code, r.total, r.medal, r.when, r.daily], ['0-demo', ok.total, ok.medal, '2026-03-02T10:00:00.000Z', '2026-03-02']); const text = shareText(r, ok), lines = text.split('\n'); assert.equal(lines.length, 3); assert.match(lines[0], /^Daily motor of 2026-03-02: Boost motor.*of 100$/); assert.match(lines[1], /^Mass ■■■□□  Cost/); assert.equal(lines[2], 'https://rocketengdatabase.com/game/#c=0-demo'); assert.equal(linkTo('2-k3f9a').split('#')[1], 'c=2-k3f9a'); assert.ok(text.length < 280);
+  const c: Career = record(newCareer(), r); assert.equal(c.streak.n, 1); assert.deepEqual(readCareer(JSON.stringify(c)), c);
+});

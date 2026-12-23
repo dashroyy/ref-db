@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { femOf, isotropic, laminate, mesher, press, vonMises, type Spring } from '../src/lib/game/fem.ts';
 import { caseModel, caseOf, firstLimit, highest, membrane, wallLine, type CaseModel } from '../src/lib/game/shell.ts';
-import { REFERENCE, SANDBOX, choose, randomDesign, rangeOf, readDesign, fieldsOf, setBolts, setField } from '../src/lib/game/contract.ts';
+import { SANDBOX, choose, randomDesign, rangeOf, readDesign, fieldsOf, setBolts, setField } from '../src/lib/game/contract.ts';
+import { WOUND } from './game-samples.ts';
 import { metalOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
 import { ELASTIC, LAYERS } from '../src/lib/game/stock.ts';
 import { edgeExact } from '../src/lib/fea.ts';
@@ -66,7 +67,7 @@ test('the motor is in balance, and its bolts carry the load', () => {
 test('a flat dome yields at its knuckle, on the inside, and a thicker or deeper one later', () => {
   const at = (d: MotorDesign) => firstLimit(caseOf(d)!), a = at(SANDBOX), S = strengths(SANDBOX); assert.match(a.place, /knuckle/); assert.equal(a.side, 'inside'); assert.ok(a.p < S.case && a.p > 0.5 * S.case); near(highest(caseOf(SANDBOX)!.values(caseOf(SANDBOX)!.at(a.p), 'use')).value, 1, 0.001);
   assert.ok(at(setField(SANDBOX, 'domeWall', 1.4, true)).p > 1.25 * a.p); assert.ok(at(setField(SANDBOX, 'dome', 0.7, true)).p > 1.3 * a.p); assert.ok(at(setField(SANDBOX, 'dome', 0.35, true)).p < 0.7 * a.p);
-  const f = at(REFERENCE); assert.ok(caseOf(REFERENCE)!.wound && f.p < strengths(REFERENCE).case); assert.ok(at(setField(REFERENCE, 'dome', 0.6, true)).p > 1.2 * f.p); // wound domes like to be deeper
+  const f = at(WOUND); assert.ok(caseOf(WOUND)!.wound && f.p < strengths(WOUND).case); assert.ok(at(setField(WOUND, 'dome', 0.6, true)).p > 1.2 * f.p); // wound domes like to be deeper
 });
 
 test('the thickness of the dome is part of the design', () => {

@@ -13,9 +13,9 @@ import type { MotorDesign } from './motor.ts';
 
 export const DAYS_NOTE = 'Every number of days is a game value, to compare choices. Real lead times depend on the supplier and the year.';
 
-/** Working days until the material of the case, the throat insert, the exit cone and the closure blanks arrive. GAME. */
+/** Working days until the material of the case, the throat insert, the exit cone and the closure blanks arrive. GAME, balanced over many orders: see CASE in cost.ts. */
 export const LEAD: { case: Record<string, number>; insert: Record<string, number>; cone: Record<string, number>; closure: Record<string, number> } = {
-  case: { d6ac: 40, maraging: 55, s4130: 10, titanium: 45, aluminium: 15, al2219: 35, inconel: 45, carbon: 20, aramid: 25, glass: 10 },
+  case: { d6ac: 25, maraging: 35, s4130: 22, titanium: 28, aluminium: 20, al2219: 25, inconel: 35, carbon: 28, aramid: 30, glass: 20 },
   insert: { graphite: 15, cc: 110, tungsten: 60, cphen: 40 }, cone: { cphen: 40, sphen: 35, gphen: 30, cc: 110 }, closure: { al: 15, ti: 40, steel: 10 },
 };
 export interface Step { key: string; name: string; days: number; after: string[] }
