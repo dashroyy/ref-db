@@ -32,7 +32,8 @@ test('every material and propellant fires, and does what it should', () => {
 });
 
 test('a new size keeps the pressure when the nozzle follows', () => {
-  const p = free(SANDBOX, bb0).peak;
+  // in slow gas. A thin, long motor has a tight port, and erosive burning adds a jump at the start that no nozzle can take away
+  const free = (d: MotorDesign, bb = burnBackOf(d, 160)) => fire(d, { tempC: 20, holds: true, erosion: 0 }, bb), p = free(SANDBOX, bb0).peak;
   for (const od of [80, 120, 300, 400]) { const d = setField(SANDBOX, 'caseOd', od, true, true); near(free(d).peak, p, 0.06, `${od} mm`); near(Math.min(...Object.values(strengths(d))), strengths(SANDBOX).case, 0.09, `${od} mm`); }
   for (const l of [500, 1800]) near(free(setField(SANDBOX, 'grainLength', l, true, true)).peak, p, 0.06, `${l} mm long`);
   const fixed = setField(SANDBOX, 'grainLength', 1800, true, false); assert.equal(fixed.throatD, SANDBOX.throatD); assert.ok(free(fixed).peak > 1.8 * p);

@@ -6,7 +6,7 @@ import { expansionState, machFromArea, pressureRatio } from '../nozzle.ts';
 import { LATE, bareCase, bondOf } from './heat.ts';
 import { setMake, type Make } from './make.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
-import { burnLaw, caseRi, endInsulOf, fire, grainOd, grainOf, insulOf, metalOf, propOf, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
+import { burnLaw, caseRi, endInsulOf, fire, grainOd, grainOf, insulOf, metalOf, propOf, startPressure, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 
 export const CONTRACT = { customer: 'Halden Dynamics', title: 'Boost motor, demonstration batch', impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, tCold: -40, tHot: 60, qty: 12 };
 export { CASE_METALS, metalOf };
@@ -209,27 +209,39 @@ export interface Review { checks: Check[]; pass: boolean; nominal: Firing; hot: 
 export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Review {
   const nominal = fire(d, { tempC: T_REF }, bb), hot = fire(d, { tempC: CONTRACT.tHot }, bb), cold = fire(d, { tempC: CONTRACT.tCold }, bb);
   const f = (v: number, k = 1) => v.toFixed(k), P = propOf(d), eps = (d.exitD / d.throatD) ** 2, At = (Math.PI * d.throatD ** 2) / 4;
-  const low = Math.min(hot.impulse, cold.impulse), factor = hot.burstPressure / Math.max(...hotPressures(d, bb)), ri = caseRi(d), ro = d.caseOd / 2;
-  const Me = machFromArea(eps, P.gamma), pMin = Math.min(...cold.frames.filter((q) => q.y <= 0.985 * bb.web).map((q) => q.p)), pe = pMin * pressureRatio(Me, P.gamma), ex = expansionState(pe, P_AMB), J = bb.portArea0 / At, hold = strengths(d), weak = hot.weakest, tMax = caseLimit(d);
-  const bond = bondOf(d, hot.burst ? fire(d, { tempC: CONTRACT.tHot, holds: true }, bb) : hot, metalOf(d).heat); // as if it held, when it bursts
+  const low = Math.min(hot.impulse, cold.impulse), held = hot.burst ? fire(d, { tempC: CONTRACT.tHot, holds: true }, bb) : hot, most = maxExpected(d, held), factor = hot.burstPressure / most.p, still = nominal.burst ? fire(d, { tempC: T_REF, holds: true }, bb) : nominal, fast = startOf(d, still, bb), ri = caseRi(d), ro = d.caseOd / 2;
+  const Me = machFromArea(eps, P.gamma), pMin = Math.min(...cold.frames.filter((q) => Math.max(q.y, q.yAft) <= 0.985 * bb.web).map((q) => q.p)), pe = pMin * pressureRatio(Me, P.gamma), ex = expansionState(pe, P_AMB), J = bb.portArea0 / At, hold = strengths(d), weak = hot.weakest, tMax = caseLimit(d);
+  const bond = bondOf(d, held, metalOf(d).heat); // as if it held, when it bursts
   const checks: Check[] = [
     { key: 'impulse', label: 'Total impulse', value: `${f(low / 1e3)} kN·s`, limit: `≥ ${CONTRACT.impulse / 1e3}`, pass: low >= CONTRACT.impulse, page: 'motor/propellant-grain',
       working: ['Impulse is the area under the thrust curve: I = ∫ F dt, with F = C_F · p · A_t. The wear of the throat is included.', `At −40 °C: ${f(cold.impulse / 1e3)} kN·s. At +60 °C: ${f(hot.impulse / 1e3)} kN·s. The lower one counts.`, `The charge holds ${f(nominal.propMass)} kg.`] },
     { key: 'area', label: 'Burning area, max ÷ min', value: f(nominal.areaRatio, 2), limit: `≤ ${CONTRACT.areaRatio}`, pass: nominal.areaRatio <= CONTRACT.areaRatio, page: 'motor/propellant-grain',
       working: ['The surface moves back along its own normal, and its area is followed until the flame first reaches the case.', `Web ${f(bb.web)} mm. A long, thin star starts with more area and stays flatter.`] },
-    { key: 'burst', label: 'Burst ÷ hottest peak', value: Number.isFinite(factor) ? f(factor, 2) : '–', limit: `≥ ${CONTRACT.burstFactor}`, pass: factor >= CONTRACT.burstFactor, page: 'motor/case-sizing',
-      working: ['Lamé, at the bore: p_burst = σ (r_o² − r_i²) / (r_o² + r_i²).', `σ = ${d.uts} × ${d.jointEff} = ${f(d.uts * d.jointEff, 0)} MPa, r_i = ${f(ri, 2)} mm, r_o = ${f(ro, 1)} mm, so p_burst = ${f(hold.case)} MPa.`, ...(weak === 'case' ? [] : [`The ${weak === 'dome' ? 'domes fail' : 'closure fails'} first, at ${f(hot.burstPressure)} MPa, and that is what counts.`]), `The peak at +60 °C is ${f(hot.burstPressure / factor)} MPa.`] },
+    { key: 'burst', label: 'Burst ÷ maximum expected', value: Number.isFinite(factor) ? f(factor, 2) : '–', limit: `≥ ${CONTRACT.burstFactor}`, pass: factor >= CONTRACT.burstFactor, page: 'motor/case-sizing',
+      working: ['Lamé, at the bore: p_burst = σ (r_o² − r_i²) / (r_o² + r_i²).', `σ = ${d.uts} × ${d.jointEff} = ${f(d.uts * d.jointEff, 0)} MPa, r_i = ${f(ri, 2)} mm, r_o = ${f(ro, 1)} mm, so p_burst = ${f(hold.case)} MPa.`, ...(weak === 'case' ? [] : [`The ${weak === 'dome' ? 'domes fail' : 'closure fails'} first, at ${f(hot.burstPressure)} MPa, and that is what counts.`]), `At +60 °C the pressure at the front of the charge peaks at ${f(most.hot)} MPa. Motors differ, and three standard deviations of their pressure are ${f(300 * most.sigma)}%, so the maximum expected pressure is ${f(most.p)} MPa. The factor is ${f(hot.burstPressure)} ÷ ${f(most.p)}.`] },
     { key: 'heat', label: 'Case behind insulation', value: `${f(bond.peak, 0)} °C`, limit: `≤ ${tMax}`, pass: bond.peak <= tMax, page: 'motor/insulation',
       working: [`Judged on the hottest day: the motor starts at +60 °C, and the air outside is at 20 °C. The hotter of two places counts, and here that is ${bond.at === 'ends' ? 'at the ends' : 'behind the charge'}.`, `Behind the charge: ${f(bond.tube.peak, 0)} °C under ${f(d.insulation)} mm, ${bareCase(d) ? 'which is bare from ignition at the gaps or the burning ends' : `from the moment the flame gets there, in the last ${100 * LATE}% of the burn at the latest (a game value)`}.`, `At the ends: ${f(bond.ends.peak, 0)} °C under ${f(endInsulOf(d))} mm, bare from ignition. The gas wears ${f(bond.ends.worn)} mm away, with the heat that is in it, and the char goes ${f(bond.ends.char)} mm deep.`, 'Heat flow through the insulation and the wall, in one dimension, with the gas side from the Bartz correlation. The peak comes after the burn, when heat is still soaking through.', 'Left out: heat along the wall, radiation from the gas, and the heat that charring takes up.', ...(tMax < CONTRACT.tCase ? [`The customer allows ${CONTRACT.tCase} °C, but this case material only ${tMax} °C.`] : [])] },
     { key: 'nozzle', label: 'Exit ÷ outside pressure', value: f(ex.ratio, 2), limit: '≥ 0.4', pass: ex.state !== 'separated', page: 'motor/nozzle',
       working: ['Below about 0.4 of the outside pressure the jet is likely to separate from the cone (Summerfield).', `Area ratio ${f(eps)} gives Mach ${f(Me, 2)} at the exit, and ${f(pe, 3)} MPa at the lowest pressure of a cold firing, ${f(pMin)} MPa.`] },
     { key: 'port', label: 'Port ÷ throat area', value: f(J, 2), limit: '≥ 2', pass: J >= 2, page: 'motor/erosive-burning',
-      working: ['A port that is small for its throat makes the gas fast, and the charge then burns faster near the nozzle. This model leaves that out, so it asks for a ratio of 2 or more.', `Port ${f(bb.portArea0, 0)} mm², throat ${f(At, 0)} mm².`] },
+      working: ['A port that is small for its throat makes the gas fast, and the charge then burns faster near the nozzle: erosive burning. The firing counts it, and so does the burst factor.', fast.say, `Port ${f(bb.portArea0, 0)} mm², throat ${f(At, 0)} mm².`, 'Why at least 2: the jump at the start grows steeply as the port gets tighter. In a long star of propellant A erosive burning raises the start by 1.2 times at a ratio of 3, by 1.5 times at 2 and by 1.8 times at 1.5. Below 2 the burst factor would hang on a law that no firing of this motor has checked.'] },
   ];
   return { checks, pass: checks.every((c) => c.pass), nominal, hot, cold, mass: tubeMass(d, nominal.propMass) };
 }
-/** The hot pressures of a case that cannot burst, so that the factor is right even when the real one fails. */
-const hotPressures = (d: MotorDesign, bb: BurnBack) => fire(d, { tempC: CONTRACT.tHot, holds: true }, bb).frames.map((q) => q.p);
+/**
+ * The maximum expected pressure of the batch, MPa: the hot peak at the front of the charge and three standard
+ * deviations above it. The pressure goes as (burn rate × burning area ÷ throat area)^(1/(1−n)), so the scatter of those three
+ * grows by that power. `hot` is the firing at +60 °C of a case that cannot burst.
+ */
+export function maxExpected(d: MotorDesign, hot: Firing) {
+  const sigma = Math.hypot(SCATTER.rate, SCATTER.area, SCATTER.throat) / (1 - propOf(d).n); return { hot: hot.peak, sigma, p: hot.peak * (1 + 3 * sigma) };
+}
+/** What the fast gas in the port does at the start. `even` is the pressure at the front with no erosive burning, MPa. `c`: how the motor was fired. */
+export function startOf(d: MotorDesign, f: Firing, bb: BurnBack, c: FiringConditions = { tempC: T_REF }) {
+  const a = f.frames[0], even = startPressure(d, { ...c, erosion: 0 }, bb), n = (v: number, k = 1) => v.toFixed(k), is = `At the start the pressure at the front is ${n(a.pHead)} MPa`;
+  const say = c.erosion === 0 ? `${is}. Erosive burning is switched off in this firing.` : a.eta < 1.02 ? `${is}. The gas is too slow to change the burning.` : `${is}, and it would be ${n(even)} MPa without erosive burning. The end of the charge at the nozzle burns ${n(a.eta, 2)} times as fast as in slow gas.${a.eta > 2.5 ? ' That is far outside the firings behind the law, so take it as a trend, not a prediction.' : ''}`;
+  return { p: a.pHead, even, eta: a.eta, say };
+}
 
 /** A repeatable random number generator. */
 const random = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -255,7 +267,7 @@ export interface Call { peak: number; time: number; impulse: number } // MPa, s,
 /** Points for a prediction: 100 for exact, falling to 0 at 15% away, averaged over the three. A blank scores 0. */
 export function callScore(c: Call, f: Firing) {
   const one = (said: number, was: number) => (Number.isFinite(said) && said > 0 ? Math.max(0, 100 * (1 - Math.abs(said / was - 1) / 0.15)) : 0);
-  return (one(c.peak, f.peak) + one(c.time, f.burnTime) + one(c.impulse, f.impulse / 1e3)) / 3;
+  return (one(c.peak, f.peak) + one(c.time, f.action) + one(c.impulse, f.impulse / 1e3)) / 3;
 }
 
 /** The lightest design found by a search over the shapes, the materials and the propellants: the 100-point mark for mass. */

@@ -155,51 +155,65 @@ export interface PortFlow {
 
 const fail = (why: string): PortFlow => ({ ok: false, why, pHead: NaN, pAft: NaN, p0: NaN, M: NaN, mdot: NaN, points: [], rates: [] });
 
-/**
- * March from the head end at a head-end pressure pH (MPa). Each cell adds ρp·r·P·Δx of gas with no axial momentum, at the
- * mean of its inlet and outlet states (predictor, corrector), and a step in area between two cells takes p·ΔA into the
- * momentum flux F = pA + ṁu. M follows from ṁ/F in closed form. Returns null if the port chokes.
- */
-function march(pH: number, c: FlowCase, keep: boolean) {
-  const g = c.gas.gamma, cg = Math.sqrt(rt0(c.gas.cStar, g) / g), N = c.cells.length, dx = c.length / N / 1000;
-  const { rhoP, a, n } = c.prop, mu = c.gas.mu;
-  const rate = (p: number, G: number, dh: number) => {
-    const r0 = (a * Math.pow(Math.max(p, 0) / 1e6, n)) / 1000;
-    const eta = c.law && G > 0 ? mukundaPaul(G, rhoP, r0, dh, mu, c.law).eta : 1;
-    return { r: r0 * eta, eta };
-  };
-  const state = (mdot: number, F: number, A: number) => {
-    const M = mdot > 0 ? machOfPhi((mdot * cg) / F, g) : 0;
-    return { M, p: F / (A * (1 + g * M * M)) };
-  };
-  let p = pH * 1e6, M = 0, mdot = 0, Aprev = c.cells[0].A * 1e-6, F = p * Aprev;
-  const points: FlowPoint[] = [], rates: number[] = new Array(N);
-  for (let i = 0; i < N; i++) {
-    const cell = c.cells[i], A = cell.A * 1e-6, P = cell.P * 1e-3, dh = cell.dh * 1e-3;
-    if (A !== Aprev) {
-      const F0 = F;
-      let pm = p, s = { M, p };
-      for (let k = 0; k < 3; k++) {
-        F = F0 + pm * (A - Aprev);
-        s = state(mdot, F, A);
-        if (Number.isNaN(s.M)) return null;
-        pm = (p + s.p) / 2;
-      }
-      p = s.p; M = s.M; Aprev = A;
-    }
-    let q = rate(p, mdot / A, dh), mo = mdot + rhoP * q.r * P * dx, so = state(mo, F, A);
-    if (Number.isNaN(so.M)) return null;
-    q = rate((p + so.p) / 2, (mdot + mo) / (2 * A), dh);
-    mo = mdot + rhoP * q.r * P * dx;
-    so = state(mo, F, A);
-    if (Number.isNaN(so.M)) return null;
-    rates[i] = q.r * 1000;
-    mdot = mo; M = so.M; p = so.p;
-    if (keep) points.push({ x: ((i + 1) * c.length) / N, p: p / 1e6, M, G: mdot / A, r: q.r * 1000, eta: q.eta, mdot });
-  }
-  const p0 = p * Math.pow(1 + ((g - 1) / 2) * M * M, g / (g - 1));
-  return { mdot, p0, M, p, points, rates };
+/** What the march along the port needs: N lengths of the port, from the head end to the nozzle end, and the propellant and its gas. */
+export interface PortMarch {
+  N: number;
+  A: ArrayLike<number>; // flow area of each length, mm²
+  S: ArrayLike<number>; // burning area of each length, mm²
+  dh: ArrayLike<number>; // hydraulic diameter, mm
+  rhoP: number; a: number; n: number; // kg/m³, mm/s at 1 MPa
+  gamma: number; cg: number; // √(R·T0/γ) of the gas, m/s (portSpeed)
+  mu: number; // Pa·s
+  law: ErosiveLaw | null;
+  floor?: number; // the propellant never burns slower than at this pressure, MPa
 }
+/** √(R·T0/γ), m/s: the scale of speed in φ(M) = (ṁ/F)·√(R·T0/γ). */
+export const portSpeed = (cStar: number, g: number) => Math.sqrt(rt0(cStar, g) / g);
+
+/**
+ * March from the head end at a head-end pressure pH (MPa). Each length adds ρp·r·S of gas with no axial momentum, at the
+ * mean of its inlet and outlet states (predictor, corrector), and a step in area between two lengths takes p·ΔA into the
+ * momentum flux F = pA + ṁu. M follows from ṁ/F in closed form. The burn rate of each length (mm/s) goes into `rates`, and
+ * its η into `etas`. Returns null if the port chokes. The game marches some hundreds of times for one firing, so nothing
+ * is allocated on the way.
+ */
+export function marchPort(pH: number, c: PortMarch, rates: number[] | Float64Array, etas?: number[] | Float64Array, points?: FlowPoint[], dx = 0) {
+  const { N, A: area, S, dh, rhoP, a, n, gamma: g, cg, mu, law } = c, floor = c.floor ?? 0;
+  let p = pH, M = 0, mdot = 0, A = area[0], F = p * A; // F in N (MPa·mm²), ṁ in kg/s
+  for (let i = 0; i < N; i++) {
+    if (area[i] !== A) {
+      const F0 = F, was = p, step = area[i] - A; A = area[i];
+      let pm = p;
+      for (let k = 0; k < 3; k++) {
+        F = F0 + pm * step;
+        M = mdot > 0 ? machOfPhi((mdot * cg) / F, g) : 0;
+        if (Number.isNaN(M)) return null;
+        p = F / (A * (1 + g * M * M));
+        pm = (was + p) / 2;
+      }
+    }
+    const make = (rhoP * S[i]) / 1e9; // kg of gas for each mm of web
+    let eta = 1, r = 0, mo = mdot, po = p;
+    for (let k = 0; k < 2; k++) { // from the inlet state, then from the mean of inlet and outlet
+      const at = k ? (p + po) / 2 : p, m = k ? (mdot + mo) / 2 : mdot, r0 = a * Math.pow(Math.max(at, floor), n);
+      eta = law && m > 0 ? mukundaPaul(m / (A * 1e-6), rhoP, r0 / 1000, dh[i] / 1000, mu, law).eta : 1;
+      r = r0 * eta; mo = mdot + make * r;
+      M = mo > 0 ? machOfPhi((mo * cg) / F, g) : 0;
+      if (Number.isNaN(M)) return null;
+      po = F / (A * (1 + g * M * M));
+    }
+    rates[i] = r; if (etas) etas[i] = eta;
+    mdot = mo; p = po;
+    if (points) points.push({ x: (i + 1) * dx, p, M, G: mdot / (A * 1e-6), r, eta, mdot });
+  }
+  return { mdot, p0: p * Math.pow(1 + ((g - 1) / 2) * M * M, g / (g - 1)), M, p };
+}
+
+/** A flow case as the march wants it. */
+const marchOf = (c: FlowCase): PortMarch => ({
+  N: c.cells.length, A: c.cells.map((q) => q.A), S: c.cells.map((q) => (q.P * c.length) / c.cells.length), dh: c.cells.map((q) => q.dh),
+  rhoP: c.prop.rhoP, a: c.prop.a, n: c.prop.n, gamma: c.gas.gamma, cg: portSpeed(c.gas.cStar, c.gas.gamma), mu: c.gas.mu, law: c.law,
+});
 
 /** Total burning area of the cells, mm². */
 const burningArea = (c: FlowCase) => c.cells.reduce((s, x) => s + x.P, 0) * (c.length / c.cells.length);
@@ -217,10 +231,10 @@ export function portFlow(c: FlowCase, guess?: number): PortFlow {
   if (!(Ab > 0)) return fail('nothing is burning');
   const p0D = equilibriumPressure({ rhoP: c.prop.rhoP, a: c.prop.a, n: c.prop.n, cStar: c.gas.cStar, kn: Ab / c.At });
   if (!Number.isFinite(p0D)) return fail('n must be below 1');
-  const At = c.At * 1e-6, cs = c.gas.cStar;
+  const cs = c.gas.cStar, port = marchOf(c), rates: number[] = new Array(port.N);
   const res = (pH: number) => {
-    const m = march(pH, c, false);
-    return m ? m.mdot - (m.p0 * At) / cs : Infinity;
+    const m = marchPort(pH, port, rates);
+    return m ? m.mdot - (m.p0 * c.At) / cs : Infinity;
   };
   let lo = guess && guess > 0 ? guess : p0D, hi = lo, flo = res(lo), fhi = flo;
   let k = 0;
@@ -246,9 +260,9 @@ export function portFlow(c: FlowCase, guess?: number): PortFlow {
     if (fm === 0) { lo = hi = m; break; }
   }
   const pH = hi; // the side that the throat can pass: never choked
-  const m = march(pH, c, true);
+  const points: FlowPoint[] = [], m = marchPort(pH, port, rates, undefined, points, c.length / port.N);
   if (!m) return fail('the port chokes');
-  return { ok: true, pHead: pH, pAft: m.p / 1e6, p0: m.p0 / 1e6, M: m.M, mdot: m.mdot, points: m.points, rates: m.rates };
+  return { ok: true, pHead: pH, pAft: m.p, p0: m.p0, M: m.M, mdot: m.mdot, points, rates };
 }
 
 // ---------------------------------------------------------------------------

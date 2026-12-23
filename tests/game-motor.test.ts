@@ -23,21 +23,24 @@ test('the look-test motor meets the sample contract lines it claims', () => {
 
 test('the pressure balance holds: p = (rho a c* Kn)^(1/(1-n))', () => {
   const s = bb.steps[40], At = (Math.PI * D.throatD ** 2) / 4;
-  const p = ((P.rhoP * P.a * P.cStar * (s.burnArea / At)) / 1e9) ** (1 / (1 - P.n));
-  near(fire(D, { tempC: 20, wear: 0 }, bb).frames[40].p, p, 1e-6);
+  const p = (kn: number) => ((P.rhoP * P.a * P.cStar * kn) / 1e9) ** (1 / (1 - P.n)), plain = fire(D, { tempC: 20, wear: 0, erosion: 0 }, bb);
+  // with no erosive burning only the fall of the pressure along the port is left, and it takes 1 to 2% off
+  const at = plain.frames.reduce((m, q) => (Math.abs(q.y - s.y) < Math.abs(m.y - s.y) ? q : m)); near(at.p, p(s.burnArea / At), 0.01);
+  // a port much larger than the throat: the balance itself
+  const small = { ...D, throatD: 15 }, a = fire(small, { tempC: 20, wear: 0, erosion: 0, holds: true }, bb).frames[0]; near(a.p, p(bb.steps[0].burnArea / ((Math.PI * 15 ** 2) / 4)), 1e-3); near(a.pHead, a.p, 1e-3);
 });
 
 test('a hot motor burns faster at a higher pressure, for nearly the same impulse', () => {
-  const [hot, mid, cold] = [60, 20, -40].map((tempC) => fire(D, { tempC, wear: 0 }, bb));
-  near(hot.peak / mid.peak, Math.exp((P.sigmaP * 40) / (1 - P.n)), 1e-6);
+  const [hot, mid, cold] = [60, 20, -40].map((tempC) => fire(D, { tempC, wear: 0 }, bb)), [hot0, mid0] = [60, 20].map((tempC) => fire(D, { tempC, wear: 0, erosion: 0 }, bb));
+  near(hot0.peak / mid0.peak, Math.exp((P.sigmaP * 40) / (1 - P.n)), 1e-4); near(hot.peak / mid.peak, Math.exp((P.sigmaP * 40) / (1 - P.n)), 2e-3); // a law with no erosive burning; with it the ends of the charge do not burn in step
   assert.ok(hot.burnTime < mid.burnTime && mid.burnTime < cold.burnTime);
   near(hot.impulse, cold.impulse, 0.04);
 });
 
 test('cracks raise the pressure as the burning area to the power 1/(1-n), and a well-sized case survives them', () => {
-  const bad = fire(D, { tempC: -40, wear: 0, cracks: { count: 6, depth: 26 } }, bb), cold = fire(D, { tempC: -40, wear: 0 }, bb);
-  const s = bb.steps[10], k = (s.burnArea + crackArea({ count: 6, depth: 26 }, D.grainLength, bb.web, s.y)) / s.burnArea;
-  near(bad.frames[10].p / cold.frames[10].p, k ** (1 / (1 - P.n)), 1e-9);
+  const bad = fire(D, { tempC: -40, wear: 0, cracks: { count: 6, depth: 26 } }, bb), cold = fire(D, { tempC: -40, wear: 0 }, bb), [bad0, cold0] = [{ count: 6, depth: 26 }, undefined].map((cracks) => fire(D, { tempC: -40, wear: 0, erosion: 0, cracks }, bb));
+  const s = bb.steps[0], k = (s.burnArea + crackArea({ count: 6, depth: 26 }, D.grainLength, bb.web, 0)) / s.burnArea;
+  near(bad0.frames[0].p / cold0.frames[0].p, k ** (1 / (1 - P.n)), 1e-3); // the same flow pattern in the port, so the same share is lost along it
   assert.ok(bad.peak > 1.4 * cold.peak);
   assert.equal(bad.burst, null);
 });
@@ -49,7 +52,7 @@ test('a long weld flaw leaves less wall, and the case bursts when the pressure r
   assert.ok(f.burst && f.burst.t > 0 && f.burst.t < good.burnTime);
   near(f.burst!.p, f.burstPressure, 1e-9);
   assert.equal(f.frames[f.frames.length - 1].t, f.burst!.t);
-  near(frameAt(good, f.burst!.t).p, f.burstPressure, 1e-3); // on the sound motor's curve until it lets go
+  near(frameAt(good, f.burst!.t).pHead, f.burstPressure, 1e-3); // on the sound motor's curve until it lets go
 });
 
 test('the crack area falls to zero as the web burns away', () => {
@@ -61,8 +64,8 @@ test('the crack area falls to zero as the web burns away', () => {
 
 test('frames interpolate, and the pressure is zero before and after the burn', () => {
   const a = good.frames[20], b = good.frames[21], m = frameAt(good, (a.t + b.t) / 2);
-  near(m.p, (a.p + b.p) / 2, 1e-9);
-  assert.equal(frameAt(good, -0.1).p, 0);
+  for (const k of ['p', 'pHead', 'y', 'yAft', 'eta', 'throat', 'F', 'hoop'] as const) near(m[k], (a[k] + b[k]) / 2, 1e-9, k);
+  assert.equal(frameAt(good, -0.1).p, 0); assert.equal(frameAt(good, -0.1).pHead, 0);
   assert.equal(frameAt(good, good.burnTime + 1).F, 0);
 });
 

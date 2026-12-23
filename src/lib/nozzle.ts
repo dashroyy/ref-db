@@ -21,6 +21,7 @@ export function machFromArea(eps: number, g: number, supersonic = true) {
   let lo = supersonic ? 1 : 1e-9, hi = supersonic ? 100 : 1;
   for (let i = 0; i < 200; i++) {
     const m = (lo + hi) / 2, a = areaRatio(m, g);
+    if (m === lo || m === hi) break; // nothing is left between them, so more steps would change nothing
     // A/A* falls with M below 1 and rises above it
     if (supersonic ? a < eps : a > eps) lo = m; else hi = m;
   }
