@@ -191,8 +191,14 @@ export function evaluate(text: string): number {
   return i === s.length && Number.isFinite(v) ? v : NaN;
 }
 
-/** The burn-back of a design. `n` is only the fineness of its picture: the curve is exact. */
-export const burnBackOf = (d: MotorDesign, n = 240): BurnBack => burnBack(grainOf(d), 160, n);
+const burns = new Map<string, BurnBack>();
+/**
+ * The burn-back of a design. `n` is only the fineness of its picture: the curve is exact. The last few are
+ * kept, by the shape of the charge: a new nozzle, material, name or paint leaves it as it was. The result is shared, so do not write into it.
+ */
+export const burnBackOf = (d: MotorDesign, n = 240): BurnBack => {
+  const g = grainOf(d), key = `${n} ${JSON.stringify(g)}`, b = burns.get(key) ?? burnBack(g, 160, n); burns.delete(key); burns.set(key, b); if (burns.size > 8) burns.delete(burns.keys().next().value!); return b;
+};
 
 /** Mass of the case tube, its insulation and the charge, kg, for the lessons. The domes, closures and nozzle are left out: massOf has them all. */
 export function tubeMass(d: MotorDesign, propMass: number) {

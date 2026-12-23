@@ -82,8 +82,12 @@ export interface Motor {
   bore(share: number): number; // m, radius of the port at a share of the arc
   setWear(atThroat: number): void; // mm, radial, as drawn
   explode(k: number): void;
+  spans(k: number): Partial<Record<PartKey, Span>>;
+  letter(name: string | undefined, paint: string | undefined): void;
   dispose(): void;
 }
+export interface Span { x0: number; x1: number; r: number } // m
+const rows = new Map<string, number[][]>(), rowsFor = (key: string) => { const t = rows.get(key) ?? []; rows.delete(key); rows.set(key, t); if (rows.size > 6) rows.delete(rows.keys().next().value!); return t; };
 
 export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160): Motor {
   const size = sizeOf(real), U = MM * size, d = at200(real), isWound = metalOf(d).look === 'wound', { L, Ro, bx, thread } = caseWall(real), Rg = grainOd(d) / 2;
@@ -98,13 +102,16 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   const made: Record<Stuff, THREE.Material> = { case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone }, wearing: Partial<Record<Stuff, THREE.Mesh>> = {};
   for (const s of solidsOf(real)) { const m = new THREE.Mesh(revolve(s.outline, arc, seg, U), made[s.stuff]); if (s.stuff === 'insert' || s.stuff === 'cone') wearing[s.stuff] = m; put(s.part, m); }
 
-  // the name, on the side that faces the camera
-  const at_ = arc === FULL ? 1.3 : 2.24, words = real.name && arc.from < at_ - 0.4 && arc.to > at_ + 0.4 ? lettering(real.name, real.paint ? real.paint : isWound ? 'black' : 'bare') : null;
-  if (words) {
+  // the name, on the side that faces the camera. It can be changed without building the motor again
+  let sign: THREE.Mesh | null = null;
+  const letter = (name: string | undefined, on: string | undefined) => {
+    if (sign) { parts.case.remove(sign); sign.geometry.dispose(); sign = null; }
+    const at_ = arc === FULL ? 1.3 : 2.24, words = name && arc.from < at_ - 0.4 && arc.to > at_ + 0.4 ? lettering(name, on ? on : isWound ? 'black' : 'bare') : null; if (!words) return;
     const tall = 50, wide = Math.min(1.7 * L, tall * words.ratio), r = Ro + 0.3, g = new THREE.PlaneGeometry(wide, wide / words.ratio, 1, 16), p = g.attributes.position as THREE.BufferAttribute, q = g.attributes.normal as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) { const th = at_ - p.getY(i) / r, c = Math.cos(th), z = Math.sin(th); p.setXYZ(i, p.getX(i) * U, r * c * U, r * z * U); q.setXYZ(i, 0, c, z); }
-    const m = new THREE.Mesh(g, words.material); put('case', m); m.castShadow = false;
-  }
+    const m = new THREE.Mesh(g, words.material); put('case', m); m.castShadow = false; sign = m;
+  };
+  letter(real.name, real.paint);
 
   const bolt = (key: PartKey, x: number, pcd: number, n: number, dia: number, dir: 1 | -1) => {
     const head = revolve([[0, 0], [0, dia * 0.72], [0.6, dia * 0.78], [dia - 0.8, dia * 0.78], [dia, dia * 0.7], [dia, dia * 0.42], [dia * 0.45, dia * 0.42], [dia * 0.45, 0]], FULL, 24, U);
@@ -137,7 +144,8 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   const pieces = segmentsOf(d), mids = Array.from({ length: pieces.n }, (_, i) => (-L + pieces.each / 2 + i * (pieces.each + pieces.gap)) * U), burnsAft = pieces.ends > 0, burnsFore = pieces.ends === 2;
   const open = arc.to - arc.from < TAU - 1e-6, X = (pieces.each / 2) * U, R = (Rg - 0.15) * U;
   const YS = 60, web = Rg * 1.02 - Math.min(...portRadii(d.port, 0, ang, Rg));
-  const table = Array.from({ length: YS + 1 }, (_, k) => portRadii(d.port, (web * k) / YS, ang, Rg - 0.15, 1));
+  // the radii at 61 depths of burn. Each row is worked out when the picture first needs it, and motors with the same charge share it
+  const table = rowsFor(`${JSON.stringify(d.port)} ${Rg} ${arc.from} ${arc.to}`), row = (k: number) => (table[k] ??= portRadii(d.port, (web * k) / YS, ang, Rg - 0.15, 1));
   // one segment, and every segment is a copy of it. An end that burns belongs to the glowing surface, and the others to the body
   const body = new THREE.BufferGeometry(), bore = new THREE.BufferGeometry();
   const bp = new Float32Array(((N + 1) * 4 + (N + 1) * 2 + 8) * 3), op = new Float32Array((N + 1) * 6 * 3);
@@ -163,7 +171,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
     if (Math.abs(y - last) < 1e-4) return;
     last = y;
     const k = Math.min(YS - 1e-6, Math.max(0, (y / web) * YS)), k0 = Math.floor(k), f = k - k0, x0 = Math.min(0, -X + (burnsFore ? y * U : 0)), x1 = Math.max(x0, X - (burnsAft ? y * U : 0));
-    const rad = ang.map((_, i) => (table[k0][i] + f * (table[k0 + 1][i] - table[k0][i])) * U);
+    const r0 = row(k0), r1 = f > 0 ? row(k0 + 1) : r0, rad = ang.map((_, i) => (r0[i] + f * (r1[i] - r0[i])) * U);
     radii = rad; const w = (a: Float32Array, i: number, x: number, r: number, th: number) => { a[3 * i] = x; a[3 * i + 1] = r * Math.cos(th); a[3 * i + 2] = r * Math.sin(th); };
     for (let i = 0; i <= N; i++) {
       const th = ang[i], r = Math.min(rad[i], R), a = (N + 1) * 2 + 2 * i, q = (N + 1) * 4 + 2 * i;
@@ -195,10 +203,16 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
 
   if (open) joints(parts, U);
 
-  const shift: Partial<Record<PartKey, number>> = { plug: -0.2, insulation: 0, charge: 0, closure: 0.3, throat: 0.3, cone: 0.42, seal: 0.15, bolts: 0.5 };
+  // in the order in which the parts are put together: seal, insert, closure, bolts, cone
+  const shift: Partial<Record<PartKey, number>> = { plug: -0.14, insulation: 0, charge: 0, seal: 0.045, throat: 0.1, closure: 0.25, bolts: 0.4, cone: 0.37 }, far = Math.max(size, d.grainLength * size / 1500);
+  /** Two rings round each part, for the camera and the names: ends along the axis and the largest radius, m, when the motor is exploded by k. */
+  const spans = (k: number) => Object.fromEntries((Object.keys(parts) as PartKey[]).flatMap((p) => {
+    const b = new THREE.Box3(), one = new THREE.Box3(); for (const o of parts[p].children as THREE.Mesh[]) { if (!o.geometry) continue; const im = o as THREE.InstancedMesh; if (im.isInstancedMesh) { if (!im.count) continue; im.computeBoundingBox(); one.copy(im.boundingBox!); } else { o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox!); } b.union(one.translate(o.position)); }
+    const s = (shift[p] ?? 0) * k * far; return b.isEmpty() ? [] : [[p, { x0: b.min.x + s, x1: b.max.x + s, r: Math.max(b.max.y, -b.min.y, b.max.z, -b.min.z) }]]; // a threaded closure has no bolts
+  })) as Partial<Record<PartKey, Span>>;
   return {
-    group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore: (s) => Math.min(R, radii[Math.round(s * N)]),
-    explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = v! * k * Math.max(size, d.grainLength * size / 1500); },
+    letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore: (s) => Math.min(R, radii[Math.round(s * N)]),
+    explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = v! * k * far; },
     dispose: () => { group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); },
   };
 }
