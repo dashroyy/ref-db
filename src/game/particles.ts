@@ -14,7 +14,7 @@ export function makeSparks(max: number) {
       void main(){ vQ = position.xy; vH = aA.w; vec4 c = viewMatrix * vec4(aA.xyz, 1.0); vec3 v = (viewMatrix * vec4(aB.xyz, 0.0)).xyz;
         vec2 d = length(v.xy) > 1e-5 ? normalize(v.xy) : vec2(1.0, 0.0), n = vec2(-d.y, d.x);
         c.xyz += v * position.x * 0.5; c.xy += (d * position.x + n * position.y) * aB.w; gl_Position = projectionMatrix * c; }`,
-    fragmentShader: /* glsl */ `uniform float uView; varying vec2 vQ; varying float vH; void main(){ float a = (1.0 - vQ.y * vQ.y) * (1.0 - vQ.x * vQ.x); a *= a; if (uView > 1.5) { gl_FragColor = vec4(vec3(0.7, 0.5, 1.0) * vH * a, 1.0); return; } if (uView > 0.5) { gl_FragColor = vec4(1300.0 * vH * a, 0.0, 0.0, 1.0); return; } gl_FragColor = vec4(vec3(16.0, 6.5 * vH, 2.2 * vH * vH) * vH * a, 1.0); }`,
+    fragmentShader: /* glsl */ `uniform float uView; varying vec2 vQ; varying float vH; void main(){ float a = max(0.0, 1.0 - vQ.y * vQ.y) * max(0.0, 1.0 - vQ.x * vQ.x); a *= a; /* with several samples per pixel vQ can run past the edge of a thin streak */ if (uView > 1.5) { gl_FragColor = vec4(vec3(0.7, 0.5, 1.0) * vH * a, 1.0); return; } if (uView > 0.5) { gl_FragColor = vec4(1300.0 * vH * a, 0.0, 0.0, 1.0); return; } gl_FragColor = vec4(vec3(16.0, 6.5 * vH, 2.2 * vH * vH) * vH * a, 1.0); }`,
   });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 7;
   const S: { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; age: number; w: number }[] = [];

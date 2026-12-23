@@ -54,7 +54,9 @@ export function makeMaterials() {
   // the charge: fine, even grains (red), and a soft pattern for the flame on its surface (green)
   const grain = noise(256, 90, 2, 7), soft = noise(256, 6, 4, 8), speck = texture(256, (i) => [0.5 + 1.5 * (grain[i] - 0.5) + 0.25 * (smudge[i] - 0.5), soft[i], 0]);
   // cast concrete, 2.4 m to a tile: pores, stains that ran down, and the faint lines of the boards
-  const run = noise(256, 5, 4, 12, 0.3), pore = noise(256, 60, 2, 13), concrete = texture(256, (i, _, y) => { const v = 0.8 + 0.2 * (smudge[i] - 0.5) + 0.26 * (run[i] - 0.5) + 0.1 * (grit[i] - 0.5) - (pore[i] > 0.74 ? 0.1 : 0) - (y % 32 === 0 ? 0.07 : 0); return [v, v * 0.985, v * 0.955]; }, true);
+  const run = noise(256, 5, 4, 12, 0.3), pore = noise(256, 60, 2, 13), concrete = texture(256, (i, _, y) => { const v = 0.8 + 0.2 * (smudge[i] - 0.5) + 0.26 * (run[i] - 0.5) + 0.1 * (grit[i] - 0.5) - 0.16 * Math.max(0, pore[i] - 0.66) - (y % 32 === 0 ? 0.07 : 0); return [v, v * 0.985, v * 0.955]; }, true); concrete.repeat.set(1 / 2.4, 1 / 2.4);
+  // old paint, 1 m to a tile: dull patches, dirt in runs, and chips down to grey primer
+  const chip = noise(256, 40, 3, 14), worn = texture(256, (i) => { const c = Math.min(1, Math.max(0, (chip[i] + 0.25 * (smudge[i] - 0.5) - 0.725) * 20)), v = 0.93 + 0.22 * (smudge[i] - 0.5) + 0.22 * (run[i] - 0.5) + 0.08 * (grit[i] - 0.5); return [v * (1 - 0.5 * c), v * (1 - 0.42 * c), v * (1 - 0.1 * c)]; }, true);
   const weave = texture(128, (_, x, y) => { const a = ((x >> 3) + (y >> 3)) % 2, s = Math.abs(((a ? x : y) % 8) - 3.5) / 3.5, v = (a ? 0.82 : 0.6) - 0.22 * s * s; return [v, v, v]; }, true);
   // a wound case: flat bands of tow that cross in a diamond pattern, each with its strands along it
   const band = (x: number, y: number) => { const u = (x + y) / 64, v = (x - y + 256) / 64, over = (Math.floor(u) + Math.floor(v)) % 2, f = over ? u % 1 : v % 1, e = Math.min(f, 1 - f), tow = Math.sin(f * Math.PI * 2 * 6); return { v: (over ? 0.92 : 0.84) * (0.94 + 0.05 * tow) * (0.78 + 0.22 * Math.min(1, e * 14)) + 0.08 * (grit[y * 256 + x] - 0.5), h: 0.6 * Math.min(1, e * 9) + 0.12 * tow }; };
@@ -77,7 +79,7 @@ export function makeMaterials() {
     // the exit cone heats up in the firing: `emissiveIntensity` is driven by the scene
     cone: new THREE.MeshStandardMaterial({ color: 0x33302e, map: weave, metalness: 0.15, roughness: 0.55, emissive: new THREE.Color(1, 0.22, 0.04), emissiveIntensity: 0 }),
     seal: new THREE.MeshStandardMaterial({ color: 0xd8432a, metalness: 0, roughness: 0.45 }),
-    paint: new THREE.MeshPhysicalMaterial({ color: 0xc8871c, metalness: 0, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.45, normalMap: gritN, normalScale: new THREE.Vector2(0.12, 0.12) }),
+    paint: new THREE.MeshStandardMaterial({ color: 0xb98a34, map: worn, metalness: 0, roughness: 0.58, normalMap: gritN, normalScale: new THREE.Vector2(0.04, 0.04) }), // the frame of the stand
     concrete: new THREE.MeshStandardMaterial({ color: 0x8b8c8a, map: concrete, roughness: 0.92, normalMap: gritN, normalScale: new THREE.Vector2(0.14, 0.14) }),
   };
   return Object.assign(m, { maps: { weave, winding, windingN, turned, turnedN, gritN, speck } });
@@ -100,17 +102,17 @@ function patch(m: THREE.MeshStandardMaterial, key: string, uniforms: Record<stri
 // A cut face is the only surface of a revolved part whose normal points round the axis, so the shader can find it by itself.
 // It gets the section colour of its material and ruled lines, as in a drawing: fine, and never closer than some 8 pixels.
 const SECTION = /* glsl */ `uniform vec3 uCut; uniform vec4 uHatch; uniform float uLit;
-float ruled(float q, float gap){ float w = max(length(vec2(dFdx(q), dFdy(q))), 1e-7), l = max(0.0, log2(8.0 * w / gap)), s = gap * exp2(floor(l)); vec2 k = s * vec2(1.0, 2.0), d = 1.0 - smoothstep(0.35, 1.2, abs(fract(q / k - 0.5) - 0.5) * k / w); return max(d.y, d.x * (1.0 - fract(l))); }`;
+float ruled(float q, float w, float gap){ float l = max(0.0, log2(8.0 * w / gap)), s = gap * exp2(floor(l)); vec2 k = s * vec2(1.0, 2.0), d = 1.0 - smoothstep(0.35, 1.2, abs(fract(q / k - 0.5) - 0.5) * k / w); return max(d.y, d.x * (1.0 - fract(l))); }`;
 const FACE = /* glsl */ `float rO = length(vObj.yz); bool cutF = abs(dot(vObjN.yz, vec2(-vObj.z, vObj.y))) > 0.7 * rO;
-  { float h = max(ruled(vObj.x * uHatch.x + rO, uHatch.y), uHatch.z * ruled(rO - vObj.x * uHatch.x, uHatch.y));
-    if (cutF) { diffuseColor.rgb = uCut * (1.0 + (uHatch.w - 1.0) * h); roughnessFactor = 0.9; metalnessFactor = 0.0; normal = nonPerturbedNormal; totalEmissiveRadiance += diffuseColor.rgb * uLit; } }`;
+  { vec2 hq = vec2(rO + vObj.x * uHatch.x, rO - vObj.x * uHatch.x), hw = max(sqrt(dFdx(hq) * dFdx(hq) + dFdy(hq) * dFdy(hq)), 1e-7);
+    if (cutF) { float h = max(ruled(hq.x, hw.x, uHatch.y), uHatch.z * ruled(hq.y, hw.y, uHatch.y)); diffuseColor.rgb = uCut * (1.0 + (uHatch.w - 1.0) * h); roughnessFactor = 0.9; metalnessFactor = 0.0; normal = nonPerturbedNormal; totalEmissiveRadiance += diffuseColor.rgb * uLit; } }`;
 const PLAIN = /* glsl */ `if (!cutF) totalEmissiveRadiance *= 0.45 + 1.1 * (1.0 - abs(dot(normal, normalize(vViewPosition)))); // a hot wall is brighter towards its edge, which shows its form
   if (cutF) { material.specularColor *= 0.4;
   #ifdef USE_CLEARCOAT
     material.clearcoat = 0.0;
   #endif
   #ifdef USE_ANISOTROPY
-    material.anisotropy = 0.0; material.alphaT = pow2(material.roughness);
+    material.anisotropy = 0.0; material.alphaT = pow2(material.roughness); material.anisotropyB = normalize(cross(normal, vec3(0.31, 0.71, 0.63))); material.anisotropyT = cross(material.anisotropyB, normal); // the texture gives no direction here, and a length of zero would make the picture burst
   #endif
   }`;
 // The weld of a rolled case: a low bead with ripples, and the colours that the heat leaves beside it on steel and titanium.
@@ -140,7 +142,7 @@ export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boo
   if (front) patch(m, 'front', u, head, /* glsl */ `vec2 w2 = vObjN.yz * vObjN.yz; bool endF = abs(vObjN.x) > 0.6; float gr = endF ? texture2D(uSpeck, vObj.yz * 9.0).r : (texture2D(uSpeck, vObj.xz * 9.0).r * w2.x + texture2D(uSpeck, vObj.xy * 9.0).r * w2.y) / max(w2.x + w2.y, 1e-4);
     diffuseColor.rgb *= 0.62 + 0.42 * gr;
     if (uFire > 0.001) { float s = endF ? vObj.y : vObj.y * vObjN.z - vObj.z * vObjN.y, x = endF ? vObj.z : vObj.x, a = texture2D(uSpeck, vec2(x * 5.0 - uClock * 1.9, s * 8.0)).g, b = texture2D(uSpeck, vec2(x * 13.0 - uClock * 4.1, s * 19.0 + 0.4)).g, n = smoothstep(0.25, 0.75, 0.45 * a + 0.55 * b), g = 1.0 - abs(dot(normal, normalize(vViewPosition))), form = 0.72 + 0.5 * dot(vObjN, vec3(0.0, 0.5, 0.85));
-      totalEmissiveRadiance = uFire * form * (vec3(1.0, 0.31, 0.05) * (0.62 + 0.55 * n + 0.8 * g * g) + vec3(1.0, 0.60, 0.20) * 1.5 * n * n * n * (0.5 + g)); } else totalEmissiveRadiance = vec3(0.0);`);
+      totalEmissiveRadiance = uFire * form * (vec3(1.0, 0.29, 0.045) * (0.36 + 0.34 * n + 0.7 * g * g) + vec3(1.0, 0.56, 0.18) * 0.9 * n * n * n * (0.5 + g)); } else totalEmissiveRadiance = vec3(0.0);`);
   else patch(m, 'grain', u, `${head} varying vec3 vFront;`, /* glsl */ `float rO = length(vObj.yz); bool cutF = abs(dot(vObjN.yz, vec2(-vObj.z, vObj.y))) > 0.7 * rO; vec2 q = cutF ? vec2(vObj.x, rO) : abs(vObjN.x) > 0.6 ? vObj.yz : vec2(vObj.x, atan(vObj.z, vObj.y) * rO);
     diffuseColor.rgb *= 0.72 + 0.56 * texture2D(uSpeck, q * 9.0).r;
     { float d = max(0.0, min(vFront.x, min(vFront.y, vFront.z))), px = fwidth(d); if (uFire > 0.001) { float n = texture2D(uSpeck, vec2(q.x * 3.0 - uClock * 1.3, q.y * 3.0 + uClock * 0.21)).g, w = clamp(1.1 * px, 0.0009, 0.003), l = d / w;
