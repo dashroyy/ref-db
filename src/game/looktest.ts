@@ -519,7 +519,7 @@ function start() {
   $<HTMLSelectElement>('quality').onchange = (e) => { setQuality((e.target as HTMLSelectElement).value, true); build(); acc = n = 0; };
   setOpen(true);
   press('b-sound', (v) => { muted = !v; sound.mute(muted); }, true); press('b-calm', (v) => { calm = v; }, calm);
-  addEventListener('keydown', (e) => { if ((e.target as HTMLElement).closest('input,select,button,a,summary,dialog,#guide,#batch')) return; if (e.key === '1') go('studio'); if (e.key === '2') go('make'); if (e.key === '3') go('range'); if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); watched = null; launch(); } });
+  addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=radio], [type=checkbox], [type=range]),select,dialog,#guide,#batch')) return; const tab = ({ 1: 'studio', 2: 'make', 3: 'range' } as const)[e.key as '1' | '2' | '3']; if (tab) go(tab); if (at.closest('input,button,a,summary')) return; if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); watched = null; launch(); } });
 
   const finishText = () => {
     const f = firing!; tellCall(); $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat; tellStats();
