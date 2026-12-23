@@ -81,7 +81,7 @@ export function makeGround(scene: THREE.Scene) {
       name: 'WetGround', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTile: u.uTile, uDamp: u.uDamp },
       vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv = textureMatrix * vec4(position, 1.0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */ `uniform sampler2D tDiffuse; varying vec4 vUv; varying vec3 vW; ${LAND}
-        void main(){ vec2 rim = min(vW.xz - vec2(${MX0}.0, ${MZ0}), vec2(${MX1}.0, ${MZ1}.0) - vW.xz); float w = smoothstep(0.55, 0.9, puddle(vW.xz)), d = length(cameraPosition - vW), F = 0.03 + 0.97 * pow(1.0 - max((cameraPosition.y - vW.y) / d, 0.0), 5.0), k0 = F * mix(0.15 * uDamp, 1.0, w) * exp(-d * 0.028) * smoothstep(0.0, 2.5, min(rim.x, rim.y)); if (k0 < 0.002) discard;
+        void main(){ vec2 rim = min(vW.xz - vec2(${MX0}.0, ${MZ0}), vec2(${MX1}.0, ${MZ1}.0) - vW.xz); float w = smoothstep(0.55, 0.9, puddle(vW.xz)), d = length(cameraPosition - vW), F = 0.03 + 0.97 * pow(1.0 - max((cameraPosition.y - vW.y) / d, 0.0), 5.0), k0 = F * mix(0.15 * uDamp, 1.0, w) * exp(-d * 0.028) * smoothstep(0.0, 2.5, min(rim.x, rim.y)) * step(0.0, isle(vW.xz)); if (k0 < 0.002) discard;
           vec2 n = texture2D(uTile, vW.xz / 1.7).ba - 0.5, uv = vUv.xy / vUv.w; float rough = mix(0.055, 0.004, w); vec3 c = vec3(0.0); float s = 0.0;
           for (int i = -2; i <= 2; i++){ float f = float(i) / 2.0, k = 1.0 - 0.6 * f * f; c += k * min(texture2D(tDiffuse, uv + n * rough * 1.6 + vec2(f * 0.25, f) * rough).rgb, vec3(24.0)); s += k; }
           gl_FragColor = vec4(c / s * k0, 1.0); }`,
