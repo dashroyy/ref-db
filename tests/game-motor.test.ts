@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { burnBack } from '../src/lib/grain.ts';
+import { burnBack, portOutline, type Port } from '../src/lib/grain.ts';
 import { constantPort } from '../src/lib/erosive.ts';
 import { LOOK_MOTOR as D, GAME_PROPELLANT as P, fire, frameAt, grainOd, portRadii, portMach, machAt, crackArea } from '../src/lib/game/motor.ts';
 
@@ -76,6 +76,32 @@ test('the drawn burning surface has the port area of the burn-back', () => {
   }
   assert.ok(portRadii({ kind: 'circular', d: 60 }, 12, [0, 1, 2], 94).every((r) => Math.abs(r - 42) < 0.05));
   assert.ok(portRadii(D.port, 60, ang, R).every((r) => r === R));
+});
+
+test('portRadii: the same surface as the outline points spread one by one, on random ports, many times quicker', () => {
+  // the older method: each point of the outline spreads as a circle of radius y, and the surface is the outermost of them
+  const slow = (port: Port, y: number, angles: number[], R: number, ds: number) => {
+    const pts = portOutline(port, ds);
+    return angles.map((a) => { const ex = Math.cos(a), ey = Math.sin(a); let r = 0; for (const [px, py] of pts) { const c = px * ey - py * ex; if (Math.abs(c) <= y) r = Math.max(r, px * ex + py * ey + Math.sqrt(y * y - c * c)); } return Math.min(R, r); });
+  };
+  let seed = 5; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 30; i++) {
+    const R = 40 + 160 * r(), k = R / 94, tipD = k * (60 + 100 * r()), slotD = k * (60 + 100 * r()), coreD = Math.min(slotD - 6 * k, k * (40 + 80 * r())), slots = 2 + Math.floor(9 * r());
+    const port: Port = i % 3 === 0 ? { kind: 'star', points: 3 + Math.floor(10 * r()), tipD, valleyD: Math.min(tipD - 6 * k, k * (24 + 116 * r())) } : i % 3 === 1 ? { kind: 'slots', slots, coreD, slotD, slotW: Math.min(k * (4 + 20 * r()), (Math.PI * coreD * 0.85) / slots) } : { kind: 'circular', d: tipD };
+    const ang = Array.from({ length: 90 }, () => 20 * r() - 10); // any turn, in any order
+    for (const y of [1.5, 6, 20, 45].map((v) => v * k)) { const a = portRadii(port, y, ang, R), b = slow(port, y, ang, R, 0.1 * k); a.forEach((v, j) => assert.ok(Math.abs(v - b[j]) < 0.01 * k, `${JSON.stringify(port)} y ${y} at ${ang[j]}: ${v} against ${b[j]}`)); }
+  }
+  const table = () => { const t0 = performance.now(); for (let k = 0; k <= 60; k++) portRadii(D.port, k, Array.from({ length: 289 }, (_, i) => (i * Math.PI) / 144), 94); return performance.now() - t0; };
+  assert.ok(Math.min(...Array.from({ length: 5 }, table)) < 30, 'the 61 steps of the 3D charge, about 100 ms in the older method');
+});
+
+test('what leaves through the nozzle is the charge, also with a worn throat and a slotted port', () => {
+  const slotted = { ...D, port: { kind: 'slots', slots: 9, coreD: 70, slotW: 10.5, slotD: 106 } as const, throatD: 48 };
+  for (const d of [D, slotted, { ...D, port: { kind: 'circular', d: 80 } as const }]) for (const tempC of [-40, 60]) {
+    const f = fire(d, { tempC, holds: true });
+    let kg = 0; f.frames.forEach((q, i) => { if (i) { const b = f.frames[i - 1]; kg += (((q.p * q.throat ** 2 + b.p * b.throat ** 2) / 2) * (Math.PI / 4) * (q.t - b.t)) / P.cStar; } });
+    near(kg, f.propMass, 0.004, `${d.port.kind} at ${tempC} °C`);
+  }
 });
 
 test('Mach number: zero at the head end, continuous from the port into the nozzle, one at the throat', () => {

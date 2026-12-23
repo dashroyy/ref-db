@@ -3,7 +3,7 @@
 // Units: mm, MPa, s, N, kg, °C. Quasi-steady: no ignition transient or erosive burning yet.
 // The propellant is invented for the game, with the textbook-level values of the site's worked example.
 
-import { burnBack, performance, portOutline, type BurnBack, type GrainGeometry, type Port } from '../grain.ts';
+import { burnBack, frontRadii, performance, type BurnBack, type GrainGeometry, type Port } from '../grain.ts';
 import { hoopLame, pLame } from '../pv.ts';
 import { thrustCoefficient, divergence, machFromArea } from '../nozzle.ts';
 import { constantPort } from '../erosive.ts';
@@ -165,25 +165,10 @@ export function frameAt(f: Firing, t: number): Frame {
 }
 
 /**
- * The radius of the burning surface at each angle after a web y has burned, for drawing the charge. Each point of the
- * port outline spreads as a circle of radius y (Huygens), and the surface is the outermost of them, cut at the case.
+ * The radius of the burning surface at each angle after a web y has burned, for drawing the charge, cut at the case. It is the
+ * exact front of the burn-back. `_ds` was the spacing of the points of an older method; it does nothing now.
  */
-export function portRadii(port: Port, y: number, angles: number[], R: number, ds = 0.5): number[] {
-  const pts = portOutline(port, ds);
-  const polar = pts.map(([px, py]) => ({ a: Math.atan2(py, px), r: Math.hypot(px, py) })).sort((u, v) => u.a - v.a);
-  return angles.map((ang) => {
-    const a = Math.atan2(Math.sin(ang), Math.cos(ang)), ex = Math.cos(a), ey = Math.sin(a);
-    let i = polar.findIndex((q) => q.a >= a);
-    if (i < 0) i = 0;
-    const q = polar[i], b = polar[(i + polar.length - 1) % polar.length], span = (q.a - b.a + 2 * Math.PI) % (2 * Math.PI);
-    let r = span > 0 ? b.r + ((q.r - b.r) * ((a - b.a + 2 * Math.PI) % (2 * Math.PI))) / span : q.r;
-    if (y > 0) for (const [px, py] of pts) {
-      const c = px * ey - py * ex;
-      if (Math.abs(c) <= y) r = Math.max(r, px * ex + py * ey + Math.sqrt(y * y - c * c));
-    }
-    return Math.min(R, r);
-  });
-}
+export const portRadii = (port: Port, y: number, angles: number[], R: number, _ds?: number): number[] => frontRadii(port, y, angles).map((r) => Math.min(R, r));
 
 /**
  * Mach number in a port of constant area at a fraction f of its length, with gas added evenly along it and a Mach number
