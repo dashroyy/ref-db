@@ -156,7 +156,7 @@ function start() {
     if (name === 'studio.nozzle') return { points: studio.around(out, ['closure', 'throat', 'cone', 'bolts'], false), room: all(small ? 18 : 44) };
     if (name === 'studio.map') return { points: studio.around(0, ['case'], false), room: all(small ? 14 : 34) };
     if (/^studio.(iso|side|here)$/.test(name)) return { points: studio.around(out, null, lines), room: out ? all(small ? 30 : 52, small ? 12 : 30) : lines ? { l: 52, r: 58, t: 36, b: 40 } : all(small ? 16 : 34) };
-    if (!/^range.(motor|stand|close)$/.test(name)) return null;
+    if (!/^range.(motor|close)$/.test(name)) return null;
     const R = d.caseOd / 2000, x1 = range.exit.x, x0 = x1 - overall(d).length / 1000, y = range.exit.y, K = range.size, ring = (x: number, r: number): V3[] => Array.from({ length: 8 }, (_, i) => [x, y + r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]);
     if (name === 'range.close') return { points: [...ring(x1 - 0.42 * Math.max(0.5, d.caseOd / 200), R * 1.18), ...ring(x1 + 0.55 * K, 0.16 * K)], room: all(small ? 8 : 20) };
     const motor = [...ring(x0 - 0.06, R * 0.6), ...ring(x0 + 0.1, R), ...ring(x1, Math.max(R, d.exitD / 2000))]; if (name === 'range.motor') return { points: motor, room: all(small ? 14 : 34) };
@@ -167,7 +167,7 @@ function start() {
   /** Where the camera must stand for a view, with the motor as large as the free part of the picture allows. */
   const viewOf = (name: string): Place => {
     if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
-    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return rangePlace(name, { exit: name.startsWith('range') ? range.exit : { x: 0, y: 0 }, head: name.startsWith('range') ? range.exit.x - overall(d).length / 1000 : 0, R: d.caseOd / 2000, K: name.startsWith('range') ? range.size : 1 }, cam.fov, W, H, q) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
+    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return (name.startsWith('range') ? rangePlace(name, { exit: range.exit, head: range.exit.x - overall(d).length / 1000, R: d.caseOd / 2000, K: range.size }, cam.fov, W, H, q) : null) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
     const fits = free.map((q) => { const keep = { l: q.l + see.room.l, r: q.r + see.room.r, t: q.t + see.room.t, b: q.b + see.room.b }; return { keep, ...fitView(see.points, [p[0] - to[0], p[1] - to[1], p[2] - to[2]], cam.fov, W, H, keep) }; }), best = fits.reduce((a, b) => (b.size > a.size ? b : a));
     return [best.pos, best.target, mid(best.keep)];
   };

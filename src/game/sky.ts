@@ -28,7 +28,7 @@ const CLOUDS = /* glsl */ `precision highp float; precision highp sampler3D; uni
     float mu = dot(d, uSun), face = 0.80 + 0.45 * pow(max(mu, 0.0), 6.0) + 0.20 * pow(max(-mu, 0.0), 2.0);
     for (int i = 0; i < 160; i++){ if (float(i) >= n || T < 0.02) break; vec3 p = d * t; float k = dens(p, 1.0); if (k > 0.004){
         float od = 0.0, s = 0.045; vec3 q = p; for (int j = 0; j < 6; j++){ q += uSun * s; od += dens(q, j < 3 ? 1.0 : 0.0) * s; s *= 1.55; } // the way of the light through the cloud
-        float y = clamp((p.y - BASE) / DEEP, 0.0, 1.0), lit = 0.72 * exp(-od * 13.0) + 0.28 * exp(-od * 2.6), rim = 1.0 - 0.45 * exp(-k * 3.0) * (1.0 - max(mu, 0.0));
+        float y = clamp((p.y - BASE) / DEEP, 0.0, 1.0), lit = 0.74 * exp(-od * 17.0) + 0.26 * exp(-od * 3.2), rim = 1.0 - 0.45 * exp(-k * 3.0) * (1.0 - max(mu, 0.0));
         vec3 c = uLit * lit * face * rim + uShade * (0.62 + 0.75 * sqrt(y)); float a = 1.0 - exp(-k * dt * 15.0); L += T * a * c; far += T * a * t; T *= 1.0 - a; }
       t += dt; }
     float A = 1.0 - T; if (A < 0.004) { gl_FragColor = vec4(0.0); return; } gl_FragColor = vec4(L, A) * exp(-max(0.0, far / A - 3.0) / 21.0); }`; // air in front of a distant cloud: it runs into the colour of the sky

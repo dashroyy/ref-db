@@ -49,7 +49,7 @@ export type Camera = ReturnType<typeof makeCamera>;
 /** What the camera of the range looks at: the motor from its head at `head` to the exit (m), its radius, and the size of its exhaust against that of the sample motor. */
 export interface Shown { exit: { x: number; y: number }; head: number; R: number; K: number }
 /**
- * The two pictures that show a firing off, or null for any other view. `keep` is the part of the picture that cards cover, px.
+ * The pictures that show the range off, or null for any other view. `keep` is the part of the picture that cards cover, px.
  * Side: a camera on a tripod five metres to the side, at the height of the motor, turned a little down the range. The motor
  * comes in from the left and the jet runs through the rest of the picture. Far: a person on the asphalt, the shelter with the
  * motor in its mouth on the left, the wood behind the smoke, and much sky.
@@ -60,7 +60,10 @@ export function rangePlace(name: string, m: Shown, fov: number, W: number, H: nu
     const jet = m.exit.x + (wide < 1.25 ? 2.3 : 3.7) * k, from = m.head + (wide < 1.25 ? 0.05 : -0.10) * long, tall = Math.max(0.80 * k, 0.55 * long, m.R + 0.5), pts = [from, m.exit.x, jet].flatMap((x): V3[] => [[x, y - tall, 0], [x, y + tall, 0]]);
     const fit = fitView(pts, [-0.27, 0.035, 1], fov, W, H, keep); return [fit.pos, fit.target, mid];
   }
-  if (name === 'range.far') { const s = Math.min(2.2, Math.max(1, 1.25 / wide, 0.8 * k)), x = m.exit.x + 3.4 * s; return [[x + 5.2 * s, 1.72, 17.5 * s], [x, 1.72 + 1.75 * s, 0], mid]; }
+  if (name === 'range.stand') { // before the firing: from a little down the range, with the shelter behind the motor
+    const pts = [m.head - 0.42 - 0.1 * long, m.exit.x + 0.25 * long].flatMap((x): V3[] => [[x, y - Math.max(0.60, 0.48 * long), 0.2], [x, y + Math.max(0.60, 0.48 * long), 0]]), fit = fitView(pts, [0.72, 0.03, 1], fov, W, H, keep); return [fit.pos, fit.target, mid];
+  }
+  if (name === 'range.far') { const s = Math.min(2.2, Math.max(1, 1.25 / wide, 0.8 * k)), x = m.exit.x + 3.4 * s; return [[x + 5.2 * s, 1.75, 17.5 * s], [x, 1.70, 0], [mid[0], mid[1] + 0.17 * h]]; } // level, with the picture moved up on the film: the walls stay upright
   return null;
 }
 /** Which of the two follows a firing by itself, `t` seconds after ignition. A long burn is seen from far away for a while. */

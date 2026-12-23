@@ -74,7 +74,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
           </div>
         </div>
         <h2 class="gap">Weather</h2>
-        <div class="field pick"><label for="w-hour">Time of day</label><select id="w-hour"><option value="0">Night</option><option value="1">Dusk</option><option value="2">Day</option></select></div>
+        <div class="field pick"><label for="w-hour">Time of day</label><select id="w-hour"><option value="0">Night</option><option value="1">Dusk</option><option value="2" selected>Day</option></select></div>
         <div class="knob"><label for="w-wind">Wind</label><output id="w-wind-o" for="w-wind"></output><input id="w-wind" type="range" min="0" max="8" step="0.5" value="1" /></div>
         <div class="knob"><label for="w-wet">Humidity of the air</label><output id="w-wet-o" for="w-wet"></output><input id="w-wet" type="range" min="0" max="100" step="5" value="50" /></div>
         </div>
@@ -89,7 +89,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
         <div class="tools range">
           <label class="show">Show <select id="v-range"><option value="">Normal</option><optgroup label="Inside the motor"></optgroup><optgroup label="CFD"></optgroup><option value="ir">Infrared</option><option value="uv">Ultraviolet</option></select></label>
           <div class="set"><button type="button" id="b-open" title="Section: cut the motor open" data-icon="section">Section</button><button type="button" id="b-cut" title="Show the solved flow on the motor" data-icon="flow" aria-pressed="false">CFD view</button><button type="button" data-sensors title="Sensors" data-icon="sensors">Sensors</button></div>
-          <div class="set cams" role="group" aria-label="View from"><span title="Where the camera stands">View from</span><button type="button" data-view="range.auto" title="Follows the firing: near the motor, back for the flame, further back after a burst">Auto</button><button type="button" data-view="range.wide">Wide</button><button type="button" data-view="range.motor">Motor</button><button type="button" data-view="range.close">Nozzle</button><button type="button" data-view="range.down">Down range</button><button type="button" data-view="range.far">Far</button></div>
+          <div class="set cams" role="group" aria-label="View from"><span title="Where the camera stands">View from</span><button type="button" data-view="range.auto" title="Follows the firing: near the motor, back for the flame, further back after a burst">Auto</button><button type="button" data-view="range.wide">Side</button><button type="button" data-view="range.motor">Motor</button><button type="button" data-view="range.close">Nozzle</button><button type="button" data-view="range.down">Down range</button><button type="button" data-view="range.far">Far</button></div>
         </div>
         <section id="stage" aria-label="Motor">
         <canvas id="view" tabindex="0" role="application" aria-label="3D view of the motor. Drag or use the arrow keys to turn, scroll or use plus and minus to zoom, press 0 for the first view. Right-drag to move."></canvas>

@@ -2,6 +2,7 @@
 // draw. The colour of a piece goes into its vertices. Lengths are in metres.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { noise, texture } from './materials.ts';
 
 export type V3 = [number, number, number];
 /** Texture coordinates in metres, projected along the largest part of the normal. The scale is the same on every face; `off` moves the pattern, so that two pieces do not show the same marks. */
@@ -34,8 +35,14 @@ export function tinted<T extends THREE.MeshStandardMaterial>(m: T): T {
   m.customProgramCacheKey = () => 'tinted'; return m;
 }
 
+/** Paint that has stood outdoors, one metre to a tile: grey where water has run, and with `rust` 1 brown in the chips. */
+export function weather(rust: number) {
+  const run = noise(256, 6, 4, 51, 0.25), blot = noise(256, 5, 4, 52), chip = noise(256, 34, 3, 53);
+  return texture(256, (i) => { const c = Math.min(1, Math.max(0, (chip[i] + 0.3 * (blot[i] - 0.5) - 0.735) * 14)) * rust, v = 0.97 + 0.16 * (blot[i] - 0.5) + 0.16 * (run[i] - 0.5) + 0.06 * (chip[i] - 0.5); return [v * (1 - 0.42 * c), v * (0.995 - 0.60 * c), v * (0.97 - 0.72 * c)]; }, true);
+}
+
 /** A corrugated sheet as long as `l` along x, `w` wide across the waves. It lies flat, with the waves along x. */
-export function corrugated(l: number, w: number, pitch = 0.1, deep = 0.019) {
+export function corrugated(l: number, w: number, pitch = 0.1, deep = 0.0125) {
   const n = Math.round(w / pitch) * 6, pos: number[] = [], nor: number[] = [], idx: number[] = []; for (let i = 0; i <= n; i++) { const z = -w / 2 + (w * i) / n, a = (z / pitch) * 2 * Math.PI, s = (-deep * 2 * Math.PI * Math.cos(a)) / pitch, k = Math.hypot(1, s); for (const x of [-l / 2, l / 2]) { pos.push(x, deep * Math.sin(a), z); nor.push(0, 1 / k, s / k); } if (i < n) idx.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)); g.setIndex(idx); return g;
 }

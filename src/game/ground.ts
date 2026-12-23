@@ -8,7 +8,7 @@ import { noise, normalMap, rng, texture } from './materials.ts';
 import { EDGE_GLSL } from './wood.ts';
 
 const X0 = -10.05, X1 = 23.95, Z0 = -4.4, Z1 = 8.6, SX = 4.25, SZ = 4.3333; // the apron and its slabs, m
-export const ISLES = [{ x: 16.5, z: -12.4, w: 10.4, d: 1.0, r: 1.5 }, { x: 18.5, z: 13.6, w: 5.2, d: 0.9, r: 1.4 }] as const; // two strips of grass: middle, half sizes of the core, and the round of the ends
+export const ISLES = [{ x: 16.5, z: -12.4, w: 10.4, d: 1.0, r: 1.5 }, { x: 15.8, z: 9.1, w: 8.4, d: 1.8, r: 1.9 }] as const; // two strips of grass: middle, half sizes of the core, and the round of the ends
 const N = 6; // buildings with a shadow of their own
 
 export function makeGround(scene: THREE.Scene) {
@@ -28,18 +28,19 @@ export function makeGround(scene: THREE.Scene) {
       varying vec2 vLand; uniform vec4 uJet, uBox[${N}], uFoot[2], uRoof; uniform float uTall[${N}]; uniform vec3 uSunS; ${LAND} ${EDGE_GLSL}
       float any2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float line(float d, float w, float px){ return (1.0 - smoothstep(w - 0.5 * px, w + 0.8 * px, d)) * min(1.0, 2.0 * w / px); }
+      #define LEAF(many) { vec2 g = P / 0.105, c = floor(g), h = vec2(any2(c), any2(c + 5.0)), f = fract(g) - 0.5 - 0.5 * (h - 0.5); float a = h.y * 6.28, on = step(1.0 - 0.13 * many * smoothstep(0.35, 0.75, patch_ + 0.5 * exp(-abs(green - 0.3) * 0.7)), fract(h.x * 91.7)) * smoothstep(0.035, 0.012, px); f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f; on *= smoothstep(0.36, 0.28, length(f * vec2(1.0, 1.9 + 0.8 * sin(f.x * 9.0)))); col = mix(col, mix(vec3(0.24, 0.12, 0.022), vec3(0.13, 0.055, 0.016), h.x), on); }
       float boxOff(vec2 p, vec4 b){ vec2 q = abs(p - b.xy) - b.zw; return length(max(q, 0.0)); }`)
       .replace('#include <map_fragment>', /* glsl */ `
       vec2 P = vLand, gx = dFdx(P), gy = dFdy(P); float away = length(vViewPosition), px = max(length(gx), length(gy)) + 1e-5, inside = onApron(P), green = isle(P), rough = 1.0, sheen = 0.0, shade = 1.0, open_ = 1.0; vec2 tilt = vec2(0.0);
       vec4 near_ = texture2D(uTile, P / 2.3); float wide = texture2D(uTile, mat2(0.6, -0.8, 0.8, 0.6) * P / 19.0).r; vec3 col; float wet = puddle(P);
       vec2 e4 = (P - vec2(5.0, -4.0)) / vec2(40.0, 29.0); e4 *= e4; float hard = 1.0 - sqrt(sqrt(dot(e4, e4))); // above 0 on the hard ground
-      float rim = length(P - vec2(4.0, 0.0)), wood = rim - edgeAt(atan(P.y, P.x - 4.0)); // m inside the wood
-      if (inside + 0.05 * (near_.g - 0.5) > 0.0) { // concrete, cast in slabs and brushed across while it was wet
+      float rim = length(P - vec2(4.0, 0.0)), wood = rim > 25.0 ? rim - edgeAt(atan(P.y, P.x - 4.0)) : -40.0; // m inside the wood
+      if (green > 0.0 && inside + 0.05 * (near_.g - 0.5) > 0.0) { // concrete, cast in slabs and brushed across while it was wet
         vec2 g = P - vec2(${X0}, ${Z0}), cell = floor(g / vec2(${SX}, ${SZ})), f = fract(g / vec2(${SX}, ${SZ})), e = min(f, 1.0 - f) * vec2(${SX}, ${SZ}); float d = min(e.x, e.y), own = any2(cell + 3.0);
         bool turn = own > 0.80; vec2 r = turn ? P.yx : P; float w = (turn ? length(vec2(gx.y, gy.y)) : length(vec2(gx.x, gy.x))) / 0.026, rib = smoothstep(0.62, 0.20, w), ph = (r.x + 0.010 * sin(r.y * 1.7 + own * 9.0) + 0.016 * (near_.r - 0.5)) * 241.66; // ribs 26 mm apart. They fade out before they get finer than a pixel
-        float brush = texture2D(uTile, vec2(r.x * 1.9, r.y * 0.085) + own).g, brush2 = texture2D(uTile, vec2(r.x * 6.1, r.y * 0.21) + own * 3.0).g, full = smoothstep(0.02, 0.16, d) * (0.55 + 0.9 * near_.r);
+        float brush = texture2D(uTile, vec2(r.x * 1.9, r.y * 0.085) + own).g, brush2 = texture2D(uTile, vec2(r.x * 6.1, r.y * 0.21) + own * 3.0).g, full = smoothstep(0.02, 0.16, d) * smoothstep(0.30, 0.62, 0.55 * near_.r + 0.45 * patch_ + 0.25 * (near_.g - 0.5)) * 1.25;
         col = vec3(0.375, 0.312, 0.228) * (0.91 + 0.18 * any2(cell)) * (0.80 + 0.40 * patch_) * (0.84 + 0.32 * near_.g) * (0.82 + 0.22 * brush + 0.16 * brush2);
-        col *= mix(1.0, 0.86 + 0.30 * sin(ph), rib * full); tilt.x += cos(ph) * 0.30 * rib * full; tilt = turn ? tilt.yx : tilt; tilt += (near_.ba - 0.5) * 0.30 * exp(-away * 0.08);
+        col *= mix(1.0, 0.91 + 0.19 * sin(ph), rib * full); tilt.x += cos(ph) * 0.20 * rib * full; tilt = turn ? tilt.yx : tilt; tilt += (near_.ba - 0.5) * 0.30 * exp(-away * 0.08);
         col *= 1.0 - 0.26 * smoothstep(0.52, 0.74, near_.r) * smoothstep(0.46, 0.62, wide); col = mix(col, col * vec3(0.80, 0.63, 0.47), 0.40 * smoothstep(0.54, 0.74, texture2D(uTile, P / 5.3 + 0.7).r)); // old stains, dark and rusty
         float moss = smoothstep(0.40, 0.62, wide + 0.3 * (near_.g - 0.5)) * smoothstep(3.0, 7.0, length(P - vec2(1.0, 1.0))); col *= 1.0 - 0.34 * exp(-d / 0.07); col = mix(col, vec3(0.045, 0.052, 0.014), 0.8 * moss * line(d, 0.022 * near_.g + 0.012, px)); col *= 1.0 - 0.80 * line(d, 0.008, px); // dirt gathers along the joints, and weeds grow in them
         vec2 k = abs(P - vec2(0.62, 2.1)); float slot = max(k.x - 0.075, k.y - 6.5), bar = abs(fract(P.y * 7.0) - 0.5) * 0.1429; col = mix(col, vec3(0.115, 0.105, 0.095) * (0.7 + 0.6 * near_.g), 1.0 - smoothstep(-0.5 * px, 0.8 * px, slot)); col *= 1.0 - 0.93 * line(k.x, 0.030, px) * step(k.y, 6.45) * mix(1.0, smoothstep(0.004, 0.012, bar), smoothstep(0.03, 0.01, px)); // the drain: a steel channel with slots
@@ -47,22 +48,23 @@ export function makeGround(scene: THREE.Scene) {
         vec2 j = P - vec2(uJet.x, 0.0); float jr = length(j) / uJet.w, ja = atan(j.y, max(j.x, 0.01)), ray = texture2D(uTile, vec2(ja * 2.3, jr * 0.030)).r, ray2 = texture2D(uTile, vec2(ja * 7.0, jr * 0.05)).g, fan = smoothstep(0.50, 0.12, abs(ja) + 0.35 * (ray - 0.5)) * smoothstep(1.0, 3.2, jr) * smoothstep(15.0, 4.5, jr); // the fan that many jets have burnt
         col = mix(col, col * vec3(0.80, 0.62, 0.45), 0.70 * fan * (0.5 + 0.8 * ray)); col *= 1.0 - 0.40 * fan * smoothstep(0.42, 0.68, ray2 * 0.6 + ray * 0.45) * smoothstep(9.0, 3.0, jr);
         vec2 b = (P - vec2(uJet.y, 0.0)) / vec2(2.3, 1.8); col *= 1.0 - 0.80 * uJet.z * smoothstep(1.15, 0.25, length(b) * (0.72 + 0.56 * near_.r)); // the mark of a burst
+        LEAF(0.09)
         sheen = smoothstep(0.55, 0.9, wet); col *= 1.0 - (0.06 + 0.40 * uDamp) * smoothstep(0.0, 0.45, wet) - 0.30 * uDamp; rough = mix(0.90 - 0.25 * (near_.g - 0.5), 0.30, sheen); tilt *= 1.0 - sheen; // the rim of a puddle is damp and dark before it shines
       } else if (green > 0.0 && hard * 30.0 + 1.6 * (wide - 0.5) + 0.7 * (near_.r - 0.5) > 0.0) { // asphalt
         vec4 stone = texture2D(uTile, P / 0.61); vec2 cell = floor(P / vec2(6.3, 4.1) + 0.3 * wide); float mend = step(0.80, any2(cell + 7.0)), crack = texture2D(uTile, P / 8.7 + 0.13).r, cw = 0.0012 + 0.05 * px; float grit = mix(1.0, 0.55 + 0.90 * stone.g, smoothstep(0.05, 0.008, px));
-        col = mix(vec3(0.088, 0.082, 0.086), vec3(0.108, 0.100, 0.102), smoothstep(0.36, 0.62, wide)) * (0.86 + 0.28 * patch_) * grit; col *= mix(1.0, 0.74, mend) * (1.0 - 0.45 * (1.0 - smoothstep(cw, cw + 0.004, abs(crack - 0.52))) * smoothstep(0.46, 0.56, wide) * smoothstep(0.05, 0.015, px));
+        col = mix(vec3(0.092, 0.087, 0.088), vec3(0.110, 0.104, 0.103), smoothstep(0.36, 0.62, wide)) * (0.86 + 0.28 * patch_) * grit; col *= mix(1.0, 0.88, mend) * (1.0 - 0.45 * (1.0 - smoothstep(cw, cw + 0.004, abs(crack - 0.52))) * smoothstep(0.46, 0.56, wide) * smoothstep(0.05, 0.015, px));
         float edge = min(-inside, green); col = mix(col, vec3(0.120, 0.105, 0.074) * (0.6 + 0.8 * near_.g), 0.75 * smoothstep(0.65, 0.0, edge + 0.5 * (near_.r - 0.5))); // grit and dust along the edges
         col = mix(col, vec3(0.52, 0.50, 0.44) * (0.7 + 0.5 * near_.g), 0.72 * line(abs(P.y + 5.35), 0.055, px) * smoothstep(0.33, 0.50, near_.g + 0.4 * near_.r) * step(-9.0, P.x) * step(P.x, 24.0)); // a worn white line
-        vec2 leafAt = floor(P / 0.13); float leaf = step(0.988, any2(leafAt)) * smoothstep(0.05, 0.02, px) * (0.4 + 0.6 * step(0.0, 6.0 - green)); col = mix(col, vec3(0.17, 0.075, 0.018), leaf * step(length(fract(P / 0.13) - 0.5), 0.33)); // leaves from the wood
+        LEAF(0.25) // leaves from the wood
         tilt = (stone.ba - 0.5) * 0.7 * exp(-away * 0.07); sheen = smoothstep(0.55, 0.9, wet); col *= 1.0 - 0.45 * uDamp - 0.10 * smoothstep(0.0, 0.45, wet); rough = mix(0.86 - 0.22 * uDamp, 0.30, sheen); tilt *= 1.0 - sheen;
       } else { // grass: short in the strip, rough and full of leaves towards the wood
         vec4 blade = texture2D(uTile, P / vec2(0.71, 0.93)); float far_ = green > 0.0 ? 1.0 : 0.0, dry = smoothstep(0.42, 0.66, wide * 0.6 + near_.r * 0.4 + 0.05 * far_), clump = 0.45 + 0.75 * blade.g + 0.35 * (near_.g - 0.5);
-        col = mix(vec3(0.090, 0.128, 0.017), vec3(0.128, 0.134, 0.030), dry) * clump * (0.75 + 0.5 * near_.r); col = mix(col, vec3(0.105, 0.062, 0.020) * clump, 0.75 * smoothstep(-13.0, -1.0, wood + 7.0 * (near_.r - 0.5)) * far_); // fallen leaves near the trees
-        col = mix(col, vec3(0.105, 0.085, 0.055) * (0.6 + 0.8 * blade.g), smoothstep(0.24, 0.02, far_ > 0.5 ? hard * -30.0 + 0.3 * (near_.r - 0.3) : -green + 0.05) * 0.8); tilt = (blade.ba - 0.5) * 1.5 * exp(-away * 0.03); col *= 1.0 - 0.35 * uDamp;
+        col = mix(vec3(0.082, 0.124, 0.016), vec3(0.118, 0.128, 0.026), dry) * clump * (0.75 + 0.5 * near_.r); col = mix(col, vec3(0.105, 0.062, 0.020) * clump, 0.75 * smoothstep(-13.0, -1.0, wood + 7.0 * (near_.r - 0.5)) * far_); // fallen leaves near the trees
+        col = mix(col, vec3(0.105, 0.085, 0.055) * (0.6 + 0.8 * blade.g), smoothstep(0.14, 0.02, far_ > 0.5 ? hard * -30.0 + 0.3 * (near_.r - 0.3) : -green + 0.05) * 0.8); tilt = (blade.ba - 0.5) * 1.5 * exp(-away * 0.03); col *= 1.0 - 0.35 * uDamp;
       }
       // shadows of what stands far out, and the shade of the wood on the grass in front of it
       if (uSunS.z > 0.0) { for (int i = 0; i < ${N}; i++) { if (uTall[i] <= 0.0) continue; vec4 b = uBox[i]; vec2 a0 = (b.xy - b.zw - P) / uSunS.xy, a1 = (b.xy + b.zw - P) / uSunS.xy, lo = min(a0, a1), hi = max(a0, a1); float t0 = max(max(lo.x, lo.y), 0.0), t1 = min(min(hi.x, hi.y), uTall[i]); shade *= 1.0 - uSunS.z * smoothstep(-0.03, 0.10, t1 - t0); }
-        vec2 q = P + uSunS.xy * 5.5; shade *= 1.0 - 0.92 * uSunS.z * smoothstep(-2.2, 2.6, length(q - vec2(4.0, 0.0)) - edgeAt(atan(q.y, q.x - 4.0)) + 7.0 * (near_.r - 0.5)); }
+        vec2 q = P + uSunS.xy * 5.5; if (rim > 25.0) shade *= 1.0 - 0.92 * uSunS.z * smoothstep(-2.2, 2.6, length(q - vec2(4.0, 0.0)) - edgeAt(atan(q.y, q.x - 4.0)) + 7.0 * (near_.r - 0.5)); }
       for (int i = 0; i < 2; i++) open_ *= 1.0 - 0.62 * exp(-boxOff(P, uFoot[i]) / 0.22) * step(0.0, uFoot[i].z); for (int i = 0; i < ${N}; i++) open_ *= 1.0 - (uTall[i] > 0.0 ? 0.5 * exp(-boxOff(P, uBox[i]) / 0.6) : 0.0); open_ *= 1.0 - 0.66 * exp(-boxOff(P, uRoof) / 1.4); // less of the sky reaches the foot of a wall and the floor under the roof
       diffuseColor.rgb = col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
