@@ -50,7 +50,7 @@ export function makeInsidePanel(site: string, on: { see(v: See): void; mode(): v
     const spans = grow.map((g) => { const a = g.t[0], b = g.t[g.t.length - 1]; return `${g.k} ${a <= map[0].t && b >= map[map.length - 1].t ? 'through the whole burn' : b - a < 0.1 ? `near ${a.toFixed(1)} s` : `between ${a.toFixed(1)} and ${b.toFixed(1)} s`}`; }); return `By this estimate a wave would grow: ${spans.join(', ')}. A real motor would shake there, and its pressure could rise. More particles, a slower response or another port would help.`;
   };
   return {
-    root, get see() { return see; }, set see(v: See) { see = v; [...seg.children].forEach((b, i) => b.setAttribute('aria-pressed', String(SEE[i][0] === v))); }, get mode() { return chosen(); },
+    root, get see() { return see; }, set see(v: See) { see = v; [...seg.children].forEach((b, i) => b.setAttribute('aria-pressed', String(SEE[i][0] === v))); }, get mode() { return chosen(); }, /** All of them, as they are now: they can be heard. */ get modes() { return modes; },
     /** The two ends of the pressure scale, as shares of the pressure at the nozzle. */
     get low() { return low; }, get top() { return top; }, get p() { return now?.p ?? 0; },
     /** Another motor or another firing. */

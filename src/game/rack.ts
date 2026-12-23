@@ -9,6 +9,7 @@ import { explain, type Story } from '../lib/game/make.ts';
 import { CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
 import { CALL_SHARE, type Score } from '../lib/game/score.ts';
 import { h } from './dom.ts';
+import { cue } from './sound/cue.ts';
 import { rich, term } from './words.ts';
 import { medal, nameOf, svg } from './board.ts';
 
@@ -94,8 +95,8 @@ export function makeRack(box: HTMLElement, hooks: RackHooks) {
       for (let i = 0; i < n; i++) { const c = h('button', { type: 'button', className: 'cell', tabIndex: i ? -1 : 0, onclick: () => pick(i) }); cells.push(c); } rack.replaceChildren(...cells); cells.forEach((_, i) => light(i, 'wait')); unit.replaceChildren(); key.replaceChildren(); debrief.className = ''; debrief.replaceChildren(h('h3', {}, 'From the shop'), ...l.made.reports.map((r) => h('p', {}, r)), h('p', { className: 'hint' }, `Now each motor is fired once, at its own temperature between ${degrees(l.order.tCold)} and ${degrees(l.order.tHot)}. The first one keeps the temperature of the acceptance firing.`)); shop.replaceChildren(); shop.hidden = true; show(); tell(); title.focus({ preventScroll: true });
       // each flame burns for a moment before the result shows. A tube starts every `gap` ms, so that the whole rack takes one to four seconds
       const gap = Math.max(1300, Math.min(4200, 190 * n)) / n, burn = Math.max(260, gap); let started = 0; const t0 = performance.now(), due: { i: number; t: number }[] = [];
-      const over = () => { const all = shots as Shot[]; tell(); out = end(all); key.replaceChildren(...ORDER.filter((e) => sum(e)).map((e) => { const li = h('li', {}); li.dataset.end = e; li.append(tube(e), h('span', {}, ENDS[e][0])); return li; })); shop.hidden = false; shop.replaceChildren(h('summary', {}, 'What the shop reported'), ...l.made.reports.map((r) => h('p', {}, r))); const first = all.find((s) => !s.ok) ?? all[0]; pick(first.i); finish(); box.dataset.done = 'yes'; if (innerWidth <= 860 && !box.hidden) box.scrollIntoView({ block: 'start' }); };
-      const settle = (i: number) => { const s = fireOne(l, i); shots[i] = s; if (s.end === 'burst' || s.end === 'burned') stories[i] = explain(l.design, s.unit, s.result!, l.basis); light(i, s.end); };
+      const over = () => { const all = shots as Shot[]; tell(); out = end(all); key.replaceChildren(...ORDER.filter((e) => sum(e)).map((e) => { const li = h('li', {}); li.dataset.end = e; li.append(tube(e), h('span', {}, ENDS[e][0])); return li; })); shop.hidden = false; shop.replaceChildren(h('summary', {}, 'What the shop reported'), ...l.made.reports.map((r) => h('p', {}, r))); const first = all.find((s) => !s.ok) ?? all[0]; pick(first.i); finish(); box.dataset.done = 'yes'; const won = out.score.state === 'accepted'; cue(won ? 'accepted' : 'returned', { wait: 0.05 }); if (won && out.score.medal) cue('medal', { wait: 0.6 }); if (innerWidth <= 860 && !box.hidden) box.scrollIntoView({ block: 'start' }); };
+      const settle = (i: number) => { const s = fireOne(l, i); shots[i] = s; if (s.end === 'burst' || s.end === 'burned') stories[i] = explain(l.design, s.unit, s.result!, l.basis); light(i, s.end); if (!calm) cue(s.end, { pan: n > 1 ? (1.2 * i) / (n - 1) - 0.6 : 0, many: n }); };
       const step = () => {
         if (mine !== job) return; const now = performance.now(), until = now + 14;
         if (calm) { while (started < n && performance.now() < until) settle(started++); tell(); if (started < n) return void setTimeout(step); return over(); }

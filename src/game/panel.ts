@@ -18,6 +18,7 @@ import { badge, bidTable, rulesList } from './board.ts';
 import { turbo } from './studio.ts';
 import { label } from './icons.ts';
 import { h, held, morph, off } from './dom.ts';
+import { cue, feel } from './sound/cue.ts';
 import { rich, term, tied } from './words.ts';
 
 export { h };
@@ -103,8 +104,9 @@ export function makePanel(hooks: PanelHooks) {
 
   const act = byId('b-check'), press = (text: string, icon: string, go: (() => void) | null, main = false) => { label(act, text, icon); off(act, !go); act.onclick = go; act.classList.toggle('main', main); };
   const noteBox = () => (note?.d !== design ? [] : [h('div', { className: 'note', role: 'status' }, h('p', {}, h('b', {}, note.head), note.list ? (note.list.length ? ' This had to change for the contract:' : ' Nothing had to change.') : ''), ...(note.list?.length ? [h('ul', {}, ...note.list.map((k) => h('li', {}, k)))] : []), ...(note.text ? [h('p', {}, note.text)] : []))]);
+  let goalsWere = ''; // the lesson and whether all of its goals were met, to hear when the last one is
   const lessonCard = (l: Lesson): [Node[], (Node | string)[]] => {
-    const s = hooks.seen(), goals = l.goals.map((g) => ({ g, ok: g.ok(s) })), met = goals.filter((g) => g.ok).length, all = met === goals.length, i = LESSONS.indexOf(l), next = LESSONS[i + 1], miss = goals.find((g) => !g.ok)?.g; if (all) lessonDone(l.key);
+    const s = hooks.seen(), goals = l.goals.map((g) => ({ g, ok: g.ok(s) })), met = goals.filter((g) => g.ok).length, all = met === goals.length, i = LESSONS.indexOf(l), next = LESSONS[i + 1], miss = goals.find((g) => !g.ok)?.g; if (all) lessonDone(l.key); if (all && goalsWere === `${l.key} open`) cue('pass'); goalsWere = `${l.key} ${all ? 'met' : 'open'}`;
     press(next ? 'Next lesson' : 'Go to the contract', next ? 'learn' : 'check', !all ? null : next ? () => learn(next.key) : () => { turn(false, null); toCard(); }, all);
     return [[...noteBox(), h('div', { className: 'head' }, h('small', {}, `Lesson ${i + 1} of ${LESSONS.length}`), h('button', { type: 'button', className: 'quiet', textContent: 'All lessons', onclick: hooks.lessons }), h('button', { type: 'button', className: 'quiet', textContent: 'Leave', title: 'Back to your own sandbox design', onclick: leave })), h('h2', { id: 'lesson-t', tabIndex: -1 }, l.title), h('p', {}, l.task),
       h('div', { className: 'checks goals' }, ...goals.map(({ g, ok }) => h('div', { className: `todo ${ok ? 'ok' : ''}` }, h('span', { className: 'ck', textContent: ok ? '✓' : '·', role: 'img', 'aria-label': ok ? 'met' : 'not met' }), h('span', { className: 'word' }, ...term(g.label)), h('span', { className: 'n' }, g.now(s))))),
@@ -128,7 +130,7 @@ export function makePanel(hooks: PanelHooks) {
   };
   const contractCard = (): [Node[], (Node | string)[]] => {
     const now = checked?.d === design ? checked.r : null, lines = linesOf(order, design), of = (l: Line) => now?.checks.find((q) => q.key === l.key), miss = lines.filter((l) => now && !of(l)?.pass), met = lines.filter((l) => of(l)?.pass), bid = now ? bidNow() : null, points = bid && now!.pass ? Math.round((1 - CALL_SHARE) * weighed(compare(order, bid))) : null;
-    press('Check the design', 'check', now ? null : () => { checked = { d: design, r: review(design, bb ?? undefined, order) }; if (fresh) { fresh = false; save(); } card(); if (innerWidth <= 860 && !document.body.dataset.make) toCard('card'); });
+    press('Check the design', 'check', now ? null : () => { checked = { d: design, r: review(design, bb ?? undefined, order) }; if (fresh) { fresh = false; save(); } card(); cue(checked.r.pass ? 'pass' : 'fail'); if (innerWidth <= 860 && !document.body.dataset.make) toCard('card'); });
     const link = (key: string, text: string, d = false) => h('button', { type: 'button', className: 'textual', 'data-k': `t-${key}`, textContent: text, 'aria-expanded': String(flag(key, d)), onclick: () => turnFlag(key, d) }), about = flag('about', fresh), rules = flag('rules'), shown = !low() && !miss.length, all = flag('met', shown), few = fresh && low(), due = !few || flag('due'); // few: the text of the order takes the room of its lines, until the first check
     return [[...noteBox(), h('div', { className: 'order' }, badge(order.customer), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, `${CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name}. ${order.qty} motors, ${order.od} mm`))),
       h('div', { className: 'order-links' }, link('about', 'The order', fresh), link('rules', 'How it is scored'), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
@@ -183,6 +185,8 @@ export function makePanel(hooks: PanelHooks) {
   };
 
   // ---- the cross-section: colour is the time at which the flame arrives ----
+  /** The hand feels the steps and the ends of a size that it drags by a handle. */
+  const sense = (key: string) => { const f = fieldsOf(design, sandbox).find((q) => q.key === key); if (f) feel(`h-${key}`, getField(design, key), ...rangeOf(f, design), f.step); };
   const canvas = byId('section') as HTMLCanvasElement, N = 230, ctx = canvas.getContext('2d')!, px = Math.min(2, devicePixelRatio || 1), S = Math.round(N * px); canvas.width = canvas.height = S;
   const img = ctx.createImageData(S, S), layer = document.createElement('canvas'); layer.width = layer.height = S; const lc = layer.getContext('2d')!; let when = new Float32Array(S * S), stale = true; // stale: the picture is out of date, because nobody could see it
   const scale = () => (S / 2 - 6 * px) / (design.caseOd / 2); // px per mm: the case fills the picture
@@ -217,13 +221,13 @@ export function makePanel(hooks: PanelHooks) {
   };
   const mouse = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * S, ((e.clientY - b.top) / b.height) * S]; };
   canvas.onpointerdown = (e) => { const [x, y] = mouse(e), near = handles().map((q) => { const [a, b] = xy(q.r, q.a); return { q, d: Math.hypot(a - x, b - y) }; }).sort((a, b) => a.d - b.d)[0]; if (!near || near.d > 22 * px) return; grip = near.q.key; base = null; canvas.setPointerCapture(e.pointerId); hooks.select('charge'); };
-  canvas.onpointermove = (e) => { const q = grip && handles().find((f) => f.key === grip); if (!q) return; const [x, y] = mouse(e), r = ((x - S / 2) * Math.sin(q.a) - (y - S / 2) * Math.cos(q.a)) / scale(); drag((from) => setField(from, q.key, 2 * r, sandbox)); };
+  canvas.onpointermove = (e) => { const q = grip && handles().find((f) => f.key === grip); if (!q) return; const [x, y] = mouse(e), r = ((x - S / 2) * Math.sin(q.a) - (y - S / 2) * Math.cos(q.a)) / scale(); drag((from) => setField(from, q.key, 2 * r, sandbox)); sense(q.key); };
   canvas.onpointerup = canvas.onpointercancel = () => { if (!grip) return; grip = null; drop(); draw(); };
 
   return {
     canShape: (key: string) => fieldsOf(design, sandbox).some((f) => f.key === key),
     /** For the handles on the motor. */
-    shape(key: string, value: (from: MotorDesign) => number, first: boolean) { if (first) base = null; drag((from) => setField(from, key, value(from), sandbox, steady)); }, shaped: drop,
+    shape(key: string, value: (from: MotorDesign) => number, first: boolean) { if (first) base = null; drag((from) => setField(from, key, value(from), sandbox, steady)); sense(key); }, shaped: drop,
     get design() { return design; }, get sandbox() { return sandbox; }, get lesson() { return sandbox ? (lesson?.key ?? '') : ''; }, get metal() { return metalOf(design); }, get part() { return part; }, sandboxOn() { if (!sandbox) turn(true); }, toSandbox, learn, get checked() { return checked?.d === design; },
     /** The review of the current design, made now if it has not been. */
     /** How many lines of the order the design misses, or null before the check. */

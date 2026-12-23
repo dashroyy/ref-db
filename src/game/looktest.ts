@@ -29,13 +29,16 @@ import { bandOf, fitView, freeParts, makePace, secs, type Inset, type Rect, type
 import { sayWhy, whyItBurst, type Why } from '../lib/game/repair.ts';
 import { burnedMass } from '../lib/game/results.ts';
 import { makeSound } from './sound.ts';
+import { cue, feel } from './sound/cue.ts';
+import { makeFall } from './sound/fall.ts';
+import { VOLUME_KEY, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
 import { makeFlow } from './flow.ts';
 import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
 import { jetOf, loudness, noiseOf, smokeOf } from '../lib/game/exhaust.ts';
 import { domeOf, nozzlePath, nozzleStations, overall, piecesOf, wallAt, type PartKey } from './geometry.ts';
 import { caseOf } from '../lib/game/shell.ts';
 import { makeShape } from './shape.ts';
-import { makeInsidePanel, swing, PROFILE, type See } from './insidepanel.ts';
+import { makeInsidePanel, portAt, swing, PROFILE, type See } from './insidepanel.ts';
 import { makeMaking } from './makepage.ts';
 import { makeOf } from '../lib/game/make.ts';
 import { QTY, planOf, termsOf } from '../lib/game/making.ts';
@@ -80,7 +83,7 @@ function start() {
   THREE.ColorManagement.enabled = true;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const M = makeMaterials(), env = studioEnvironment(renderer), studio = makeStudio(LOOK_MOTOR, M, env), sound = makeSound(), stress = makeStress(studio.root, $('marks'));
+  const M = makeMaterials(), env = studioEnvironment(renderer), studio = makeStudio(LOOK_MOTOR, M, env), sound = makeSound(readVolumes((() => { try { return localStorage.getItem(VOLUME_KEY); } catch { return null; } })())), stress = makeStress(studio.root, $('marks'));
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
   // the range is built when something first asks for it, or while the player rests at the bench
   let yard: ReturnType<typeof makeRange> | null = null;
@@ -103,6 +106,9 @@ function start() {
   let known: Seen | null = null; const seenNow = () => (known?.d === D ? known : (known = seen(D, ref, bb)));
   solve();
 
+  /** Where a place in the scene is heard, from −1 at the left to 1 at the right. */
+  const panOf = (p: THREE.Vector3) => { const m = cam.matrixWorld.elements, q = cam.position; return ((p.x - q.x) * m[0] + (p.y - q.y) * m[1] + (p.z - q.z) * m[2]) / Math.max(0.5, q.distanceTo(p)); }, fall = makeFall((kind, v, at, turf) => sound.land(kind, v, cam.position.distanceTo(at), panOf(at), turf));
+
   // ---- the firings ----
   type Shot = 'sound' | 'cracked' | 'weld' | 'own';
   const bbS = bb, FIXED: Record<Exclude<Shot, 'own'>, FiringConditions> = { sound: { tempC: 20 }, cracked: { tempC: -40, cracks: { count: 6, depth: 26 } }, weld: { tempC: 20, weldFlaw: 0.65 } };
@@ -119,7 +125,7 @@ function start() {
   /** What to expect at that temperature. In a contract that is for the player to call. */
   let hoped: { d: MotorDesign; T: number; f: Firing } | null = null;
   const expected = (): Firing => { const T = temp(); if (mode !== 'range' || T === 20 || whose() === 'contract') return predicted(); if (shot !== 'own') return sample('sound', T); if (hoped?.d !== D || hoped.T !== T) hoped = { d: D, T, f: fire(D, { tempC: T, holds: true }, bb) }; return hoped.f; };
-  let mode: 'studio' | 'range' = 'studio', q: Q = 'high', shot: Shot = 'own', t = -1e9, firing: Firing | null = null, speed = 1, speedTo = 1, shake = 0, clock = 0, expo = 1, calm = reduce, muted = false, playing = false, webT = 0;
+  let mode: 'studio' | 'range' = 'studio', q: Q = 'high', shot: Shot = 'own', t = -1e9, firing: Firing | null = null, speed = 1, speedTo = 1, shake = 0, clock = 0, expo = 1, calm = reduce, playing = false, webT = 0;
   let view: View = 'normal', sensors = false, wide = true, skip = false, heat: Heat | null = null, layer: 'none' | 'flow' | 'map' | 'wear' | 'stress' = 'none', flowOf: FlowOf = 'mach', fan: Firing[] = [];
 
   // ---- the picture ----
@@ -197,7 +203,7 @@ function start() {
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: undefined } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name) studio.restyle(worn()); select(v ? null : item); };
   const go = (tab: typeof mode | 'make') => {
-    const m = tab === 'make' ? 'studio' : tab; endLost(); rack.hide(); watched = null; setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
+    const m = tab === 'make' ? 'studio' : tab; endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45; ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
@@ -461,7 +467,7 @@ function start() {
     contract: ['They sent the drawings back with a sad face on them.', 'They have stopped answering the phone.', 'They would like their diameter back.'],
   }, turn = { ignition: 0, burst: 0, contract: 0 };
   const quip = (k: keyof typeof QUIPS) => QUIPS[k][turn[k]++ % QUIPS[k].length];
-  const showLost = (on: boolean) => { stage.classList.toggle('lost', on); stage.classList.toggle('calm', calm); const e = $('lost'); e.replaceChildren(); e.hidden = !on; e.classList.toggle('top', !after); if (on) { e.append(h('b', {}, lostText[0]), h('span', {}, lostText[1]), h('em', {}, lostText[2])); sound.fall(); } };
+  const showLost = (on: boolean) => { stage.classList.toggle('lost', on); stage.classList.toggle('calm', calm); const e = $('lost'); e.replaceChildren(); e.hidden = !on; e.classList.toggle('top', !after); if (on) { e.append(h('b', {}, lostText[0]), h('span', {}, lostText[1]), h('em', {}, lostText[2])); sound.lost(); } };
   const endLost = () => { lostIn = lostFor = 0; after = null; if (!$('lost').hidden) showLost(false); };
   /** Show the title after `wait` s. With `then`, it closes itself after 3.4 s; without it, the next card closes it. */
   const lose = (title: string, why: string, kind: keyof typeof QUIPS, wait: number, then: (() => void) | null = null) => { lostText = [title, why, quip(kind)]; lostIn = wait; lostFor = then ? 3.4 : 0; after = then; if (!wait) showLost(true); };
@@ -482,21 +488,22 @@ function start() {
       if (contract) { unit = onStand(); if (!unit?.result) return noneToFire(); cond = unit.result.conditions; firing = unit.result.firing; setTemp(temps.contract = unit.tempC); } else { unit = null; firing = shot === 'own' ? fire(D, (cond = sandboxFiring()), bb) : sample(shot, temp()); }
     }
     // the first firing of an order takes the call, and keeps it. It is locked before the countdown, so that nobody can stop the firing and call again
-    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(); panel.lockCall({ call, was: { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }, points: callScore(call, f) }); locking = f; }
-    sound.start(); sound.mute(muted); range.reset(); fan = []; skip = false; verdict('', ''); $('b-skip').hidden = true;
+    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(); panel.lockCall({ call, was: { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }, points: callScore(call, f) }); locking = f; cue('lock'); }
+    sound.wake(); range.reset(); fall.clear(); fan = []; skip = false; verdict('', ''); $('b-skip').hidden = true;
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
     if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt('range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -3; speed = speedTo = again ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
+    { const d = shotDesign(), b = shot === 'own' ? bb : bbS; sound.launch({ f: firing, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, firing.burst?.y ?? 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma }, t); }
     chart(); $<HTMLButtonElement>('b-replay').disabled = true; tellStats(); tellCall(); toStage(); if (firing.burst && shot === 'own') setTimeout(reason, 400); // worked out during the countdown, where nothing moves
   };
   /** Why the player's motor burst, and what would hold. Worked out once for each firing. */
   let why: Why | null = null, whyOf: Firing | null = null; const reason = () => { if (firing?.burst && whyOf !== firing) { whyOf = firing; why = whyItBurst(D, cond, bb, terms().burstFactor); } return why!; };
   $('b-fire').onclick = () => { watched = null; launch(); }; $('b-replay').onclick = () => launch(true);
-  const clear = () => { firing = null; unit = null; watched = null; heat = null; fan = []; skip = false; t = -1e9; range.setDesign(shotDesign()); verdict('', ''); resetReadout(); chart(); tellStats(); $<HTMLButtonElement>('b-replay').disabled = true; $('b-skip').hidden = true; tellCall(); };
+  const clear = () => { sound.still(0.12); fall.clear(); firing = null; unit = null; watched = null; heat = null; fan = []; skip = false; t = -1e9; range.setDesign(shotDesign()); verdict('', ''); resetReadout(); chart(); tellStats(); $<HTMLButtonElement>('b-replay').disabled = true; $('b-skip').hidden = true; tellCall(); };
   const setShot = (v: Shot) => { shot = v; $<HTMLInputElement>(`s-${v}`).checked = true; $('own').hidden = v !== 'own'; stats.hidden = mode === 'range' && v !== 'own'; setTemp(temps[whose()]); clear(); };
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=shot]')) r.onchange = () => setShot(r.value as Shot);
   $('b-skip').onclick = () => { skip = true; $('b-skip').hidden = true; verdict('', ''); if (view !== 'ir') setView('ir'); wide = false; legend(); aimAt('range.close'); if (!sensors) toggleSensors(true); };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
-  const world = () => yard?.setWorld({ hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind') });
+  const world = () => { const w = { hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind') }; yard?.setWorld(w); sound.world(w.hour, w.wind); };
   showVal('w-wind', (v) => `${v} m/s`); showVal('w-wet', (v) => `${v}%`); const tempText = showVal('x-temp', deg); showVal('x-cracks', (v) => (v ? String(v) : 'None')); showVal('x-depth', (v) => `${v} mm`); const weldText = showVal('x-weld', (v) => (v ? `${((v / 100) * D.wall).toFixed(2)} mm` : 'None')); showVal('x-wear', (v) => `${v.toFixed(2)} mm/s`); showVal('x-erosion', (v) => (v ? `×${v.toFixed(1)}` : 'Off'));
   /** Condition the motor to a temperature. The old firing goes, and the prediction follows. */
   const setTemp = (v: number | null) => { const e = $<HTMLInputElement>('x-temp'); if (v !== null) e.value = String(v); temps[whose()] = +e.value; tempText(); fill(e); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-temp]')) b.setAttribute('aria-pressed', String(+b.dataset.temp! === +e.value)); };
@@ -518,7 +525,12 @@ function start() {
   $('b-range').onclick = () => { go('range'); setShot('own'); };
   $<HTMLSelectElement>('quality').onchange = (e) => { setQuality((e.target as HTMLSelectElement).value, true); build(); acc = n = 0; };
   setOpen(true);
-  press('b-sound', (v) => { muted = !v; sound.mute(muted); }, true); press('b-calm', (v) => { calm = v; }, calm);
+  press('b-calm', (v) => { calm = sound.calm = v; }, calm); sound.calm = calm;
+  // the volumes are kept for the next visit
+  const setVolumes = (v: Volumes) => { sound.volumes = v; $('volumes').hidden = !v.on; try { localStorage.setItem(VOLUME_KEY, JSON.stringify(v)); } catch { /* private window */ } };
+  press('b-sound', (on) => setVolumes({ ...sound.volumes, on }), sound.volumes.on); $('volumes').hidden = !sound.volumes.on;
+  for (const [id, k] of [['vol-all', 'all'], ['vol-range', 'range'], ['vol-place', 'place'], ['vol-tools', 'tools']] as const) { const e = $<HTMLInputElement>(id); e.value = String(sound.volumes[k]); showVal(id, (v) => `${v}%`); e.addEventListener('input', () => setVolumes({ ...sound.volumes, [k]: +e.value })); }
+  document.addEventListener('input', (e) => { const q = e.target; if (q instanceof HTMLInputElement && q.type === 'range') feel(q.id, +q.value, +q.min, +q.max, +q.step || 1); });
   addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=radio], [type=checkbox], [type=range]),select,dialog,#guide,#batch')) return; const tab = ({ 1: 'studio', 2: 'make', 3: 'range' } as const)[e.key as '1' | '2' | '3']; if (tab) go(tab); if (at.closest('input,button,a,summary')) return; if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); watched = null; launch(); } });
 
   const finishText = () => {
@@ -548,13 +560,14 @@ function start() {
   const noneToFire = () => { const o = lot(); verdict('No motor to fire', 'None of the cases that were made for this batch passed, so the shop has nothing to deliver.', ...o.made.reports.map((r) => h('p', {}, r)), redesign('Change the design', 'case')); };
   // ---- the batch: every motor is fired, and then the customer decides ----
   const deliver = () => {
-    sound.set(0, 100, 100, 1, 1); if (rack.holds(lot())) return rack.show(); const r = panel.review(), o = panel.order, who = CUSTOMERS[o.customer as CustomerKey].name; clear();
+    sound.still(); if (rack.holds(lot())) return rack.show(); const r = panel.review(), o = panel.order, who = CUSTOMERS[o.customer as CustomerKey].name; clear();
     if (!r.pass) { // a gate: nothing is made, and nothing is scored
+      cue('fail');
       const miss = r.checks.filter((c) => !c.pass); return verdict('Not ready to deliver', `${who} takes only a design that meets every line of the order. This one misses ${miss.length === 1 ? 'one' : miss.length} of ${r.checks.length}, so the batch is not made and there is no score yet.`, h('div', { className: 'checks' }, ...miss.map((c) => h('div', { className: 'todo bad' }, h('span', { className: 'ck', textContent: '✕', role: 'img', 'aria-label': 'not met' }), h('span', {}, c.label), h('span', { className: 'n' }, c.value, h('small', {}, c.limit))))), h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: 'Back to the design', onclick: () => go('studio') })));
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0;
     rack.run(lot(), (all) => {
-      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }), before = board.career().done.find((d) => d.code === o.code)?.total ?? null, done = resultOf(o, score, Date.now(), board.dailyDate(o.code)); if (done) board.keep(done); else sound.fall();
+      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }), before = board.career().done.find((d) => d.code === o.code)?.total ?? null, done = resultOf(o, score, Date.now(), board.dailyDate(o.code)); if (done) board.keep(done);
       fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); tellCall(); return { score, best: before, share: done ? shareText(done, score) : null, quip: done ? '' : quip('contract') };
     });
   };
@@ -586,7 +599,7 @@ function start() {
     TO.copy(cam.position).sub(range.exit); const dist = Math.max(0.3, TO.length()), angle = (Math.acos(Math.max(-1, Math.min(1, TO.x / dist))) * 180) / Math.PI;
     if (Math.abs(clock - shownAt) > 0.12 || shownAt < 0) { shownAt = clock; exhaust.show(g.p, live && range.power > 0.05, jet, sm, noise, { dist, angle }); if (live) lastLive = g; range.profile(inside.show(!live && firing && t > 0 && lastLive ? lastLive : g, live), PROFILE); range.gasU.uLow.value = inside.low; range.gasU.uTop.value = inside.top; range.gasU.uSide.value = inside.mode.alpha ? (inside.mode.m % 2 ? -1 : 1) : 0; }
     range.gasU.uPhase.value = Math.cos(2 * Math.PI * beat() * clock); if (cfd) readFlow(g.p, !firing || live); else if (inside.see !== 'gas') readInside(!firing);
-    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p); range.cutU.uGain.value = 1 / Math.max(0.3, expo); range.gasU.uGain.value = range.cutU.uGain.value; return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz };
+    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p); range.cutU.uGain.value = 1 / Math.max(0.3, expo); range.gasU.uGain.value = range.cutU.uGain.value; return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz, pan: panOf(range.exit), wet: val('w-wet'), modes: inside.modes };
   };
   /** Another order: its temperature, and a call of its own. */
   let orderIs = ''; const newOrder = () => { const o = panel.order; temps.contract = tempOf(o, 0); watched = null; if (o.code === orderIs) return; orderIs = o.code; $('call').dataset.state = ''; rack.clear(); if (whose() === 'contract') setTemp(temps.contract); };
@@ -606,12 +619,12 @@ function start() {
     } else {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed; t += h;
-      const heard = breathe(), dist = heard.dist, hit = range.step(h, t, firing, Fref(), calm, heat);
-      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; sound.boom(dist); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 2.5); }
+      const heard = breathe(), dist = heard.dist, before = range.scene.children.length, hit = range.step(h, t, firing, Fref(), calm, heat);
+      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 2.5); }
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const now = firing && t >= 0 ? frameAt(firing, t) : null, live = !!now && !range.burst; readout(live ? now!.pHead : 0, live ? now!.F : 0, live ? now!.hoop : 0);
       num('count', firing && t < 0 && t > -4 ? `T − ${Math.ceil(-t)}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
-      sound.set(range.power, heard.dB, heard.hz, dist, Math.min(1, speed));
+      sound.frame({ ...heard, t: firing ? t : -1e9, speed: Math.min(1, speed), inside: opened || seat === 'range.close', hit, gone: range.burst }); fall.step(h);
       const over = firing ? firing.burnTime + (firing.burst ? 1.6 : 0.8) : Infinity; if (firing && t > over && !told) { told = true; finishText(); } if (t < 0) told = false;
       if (draw !== false) range.draw(cam); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? (sensors ? t : Math.min(t, firing.burnTime)) : -1); }
       shake *= Math.exp(-dt * 2.2); const k = calm ? 0 : (0.007 * range.power * Math.min(1, 5 / dist) + 0.075 * shake); off.set(Math.sin(clock * 71) + Math.sin(clock * 113), Math.sin(clock * 83) + Math.sin(clock * 127), Math.sin(clock * 97)).multiplyScalar(k * 0.5); cam.position.add(off);
@@ -674,7 +687,7 @@ function start() {
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); document.body.dataset.ready = 'yes';
   if (!manual) { renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

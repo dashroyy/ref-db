@@ -29,6 +29,12 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
         <details id="settings"><summary data-icon="settings">Settings</summary><div>
           <div class="field pick"><label for="quality">Picture quality</label><select id="quality"><option value="auto" id="q-auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></div><p id="q-note"></p>
           <button type="button" id="b-sound" data-icon="sound">Sound</button>
+          <div id="volumes">
+            <div class="knob"><label for="vol-all">Volume</label><output id="vol-all-o" for="vol-all"></output><input id="vol-all" type="range" min="0" max="100" step="5" value="70" /></div>
+            <div class="knob"><label for="vol-range">Range</label><output id="vol-range-o" for="vol-range"></output><input id="vol-range" type="range" min="0" max="100" step="5" value="100" /></div>
+            <div class="knob"><label for="vol-place">Surroundings</label><output id="vol-place-o" for="vol-place"></output><input id="vol-place" type="range" min="0" max="100" step="5" value="70" /></div>
+            <div class="knob"><label for="vol-tools">Controls of this page</label><output id="vol-tools-o" for="vol-tools"></output><input id="vol-tools" type="range" min="0" max="100" step="5" value="40" /></div>
+          </div>
           <button type="button" id="b-calm" data-icon="calm">Less shake and flash</button>
           <p>Speed: <span id="fps" class="n">–</span><span id="fps-now"></span></p>
           <button type="button" id="b-copy" data-icon="copy">Copy speed report</button>
