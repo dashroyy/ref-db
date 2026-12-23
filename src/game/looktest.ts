@@ -58,7 +58,7 @@ const FINISH = {
   fragmentShader: /* glsl */ `uniform sampler2D tDiffuse; uniform vec2 uA, uB; uniform float uHaze, uT, uAsp, uExp, uVig; varying vec2 vUv;
     void main(){ vec2 k = vec2(uAsp, 1.0), p = vUv * k, a = uA * k, ab = uB * k - a; float len = max(length(ab), 0.05), along = dot(p - a, ab) / (len * len), s = clamp(along, 0.0, 1.7); vec2 off = (p - a - ab * s) / len - vec2(0.0, 0.05 * s); // in lengths of the jet, so that it is as strong from near and from far
       float m = uHaze * exp(-dot(off, off) / (0.004 + 0.011 * s)) * smoothstep(0.0, 0.12, along) * smoothstep(1.7, 1.1, along); vec2 g = (p - a) / len;
-      vec2 w = vec2(sin(g.y * 95.0 + g.x * 31.0 - uT * 23.0) + sin(g.x * 71.0 - g.y * 40.0 - uT * 47.0), cos(g.x * 88.0 + g.y * 23.0 - uT * 41.0) + sin(g.y * 63.0 - g.x * 50.0 - uT * 19.0)) * 0.0021 * len * m;
+      vec2 w = vec2(sin(g.y * 95.0 + g.x * 31.0 - uT * 23.0) + sin(g.x * 71.0 - g.y * 40.0 - uT * 47.0), cos(g.x * 88.0 + g.y * 23.0 - uT * 41.0) + sin(g.y * 63.0 - g.x * 50.0 - uT * 19.0)) * 0.0011 * len * m;
       vec3 c = texture2D(tDiffuse, vUv + w / k).rgb; vec2 v = vUv - 0.5; c *= 1.0 - dot(v, v) * uVig;
       c = max(c, 0.0) * uExp; // the grain is about one step of the screen at any brightness: the tone curve and the gamma come after it, so it is divided by their slope here
       c += (fract(sin(dot(gl_FragCoord.xy + fract(uT) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * (0.0004 + 0.012 * pow(dot(c, vec3(0.3, 0.6, 0.1)), 0.58));

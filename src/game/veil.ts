@@ -17,7 +17,7 @@ const PLACE = /* glsl */ `uniform vec3 uO, uS; const vec2 BEND = vec2(0.4, 0.5);
   vec3 place(vec3 p){ vec3 q = clamp((p - uO) / uS, 0.0, 1.0); q.xy = (sqrt(BEND * BEND + 4.0 * (1.0 - BEND) * q.xy) - BEND) / (2.0 * (1.0 - BEND)); return q; }`;
 const DEPTH = /* glsl */ `uniform sampler2D tD; uniform vec2 uPz; uniform float uSoft; float away(vec2 uv){ return uSoft < 0.5 ? 1e4 : uPz.y / min(texture2D(tD, uv).r * 2.0 - 1.0 + uPz.x, -1e-6); }`; // m in front of the camera
 
-const WALK = /* glsl */ `precision highp sampler3D; uniform sampler3D tG, uN; uniform vec3 uEye, uX, uY, uZ, uLo, uHi, uDrift, uL1, uC1, uC2, uSky, uTone, uFrom, uFlashAt; uniform vec4 uRay; uniform vec2 uGo; uniform float uN_, uGlow, uFlash, uReach, uK, uWide, uTime, uCoarse, uView, uFine; varying vec2 vUv; ${PLACE} ${DEPTH}
+const WALK = /* glsl */ `precision highp sampler3D; uniform sampler3D tG, uN; uniform vec3 uEye, uX, uY, uZ, uLo, uHi, uDrift, uL1, uC1, uC2, uSky, uTone, uFrom, uFlashAt; uniform vec4 uRay; uniform vec2 uGo; uniform float uN_, uGlow, uFlash, uReach, uK, uWide, uTime, uCoarse, uView, uFine, uAir; varying vec2 vUv; ${PLACE} ${DEPTH}
   float lobe(float c, float g){ return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5); }
   void main(){
     vec2 s = vUv * 2.0 - 1.0; vec3 v = vec3((s + uRay.zw) * uRay.xy, -1.0), d = normalize(uX * v.x + uY * v.y + uZ * v.z), i = 1.0 / (abs(d) + 1e-5) * (step(0.0, d) * 2.0 - 1.0), a = (uLo - uEye) * i, b = (uHi - uEye) * i, n = min(a, b), f = max(a, b);
@@ -25,18 +25,19 @@ const WALK = /* glsl */ `precision highp sampler3D; uniform sampler3D tG, uN; un
     // the jet hides what is behind it
     vec2 e = uEye.yz - uFrom.yz; float tj = -dot(e, d.yz) / max(dot(d.yz, d.yz), 1e-5), xj = (uEye.x + d.x * tj - uFrom.x) / uReach, body = smoothstep(0.2, 0.1, length(e + d.yz * tj) / uK) * smoothstep(-0.02, 0.02, xj) * smoothstep(1.0, 0.7, xj) * step(0.02, uGlow);
     vec2 o = floor(mod(gl_FragCoord.xy, 2.0)); float ds = (t1 - t0) / uN_, t = t0 + ds * (0.125 + 0.25 * mod(2.0 * o.x + 3.0 * o.y, 4.0) + 0.1 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5)), T = 1.0, sun = dot(d, uL1), ph = 0.62 + 0.42 * lobe(sun, 0.55) + 0.10 * lobe(sun, -0.3); // smoke is brightest when the sun is behind it
-    vec3 L = vec3(0.0), ext = mix(vec3(0.66, 1.0, 1.42), vec3(0.94, 1.0, 1.06), uCoarse); vec2 g2 = fract(uTime / 0.8 + vec2(0.0, 0.5)), w2 = 1.0 - abs(2.0 * g2 - 1.0);
+    vec3 L = vec3(0.0), ext = mix(vec3(0.76, 1.0, 1.28), vec3(0.94, 1.0, 1.06), uCoarse); vec2 g2 = fract(uTime / 0.6 + vec2(0.0, 0.5)), w2 = 1.0 - abs(2.0 * g2 - 1.0);
     for (int j = 0; j < 64; j++){ if (float(j) >= uN_ || T < 0.02) break; float at = t; t += ds;
       vec3 p = uEye + d * at, q = place(p); vec4 g = texture(tG, q); float m = g.r * g.r * ${TOP}.0; if (m < 0.0015) continue;
       // the folds ride with the smoke: two copies of the noise, each carried along for a moment and then faded for the other
-      float fast = g.b * g.b * ${FAST}.0 - uGo.x; vec3 c = p - uDrift; c += 0.30 * sin(c.yzx * vec3(1.3, 0.9, 1.1) + uTime * vec3(0.31, 0.23, 0.27)); vec3 along = vec3(fast * 0.8, 0.0, 0.0);
-      vec2 na = texture(uN, (c - along * (g2.x - 0.5)) / uWide).rg, nb = texture(uN, (c - along * (g2.y - 0.5)) / uWide + 0.37 * step(3.0, fast)).rg, nn = na * w2.x + nb * w2.y; float z = dot(nn, vec2(0.52, 0.48));
+      float fast = g.b * g.b * ${FAST}.0 - uGo.x; vec3 c = p - uDrift; c += 0.30 * sin(c.yzx * vec3(1.3, 0.9, 1.1) + uTime * vec3(0.31, 0.23, 0.27)); vec3 along = vec3(4.8 * (1.0 - exp(-fast / 9.0)), 0.0, 0.0); // never so far that a change of speed shows as an edge
+     
+      vec2 na = texture(uN, (c - along * (g2.x - 0.5)) / uWide).rg, nb = texture(uN, (c - along * (g2.y - 0.5)) / uWide + 0.37 * smoothstep(1.0, 14.0, fast)).rg, nn = na * w2.x + nb * w2.y; float z = dot(nn, vec2(0.52, 0.48));
       float full = 1.0 - exp(-1.7 * m), edge = mix(mix(0.60, 0.33, full), 0.36, smoothstep(4.0, 18.0, fast)), k = m * smoothstep(edge - 0.17, edge + 0.13, z) * 1.55 * smoothstep(0.3, 2.6, at) * (at > tj ? 1.0 - body : 1.0); if (k < 0.001) continue;
       float shade = g.g; if (uFine > 0.5) shade *= mix(1.0, clamp(1.0 + 5.0 * (z - dot(texture(uN, (c - along * (g2.x - 0.5) + uL1 * 0.32) / uWide).rg, vec2(0.52, 0.48))), 0.35, 1.7), full); // folds that face the sun are lighter
       vec3 l = vec3(uFrom.x + clamp(p.x - uFrom.x, 0.2, uReach), uFrom.yz) - p, h = uFlashAt - p; float far = dot(l, l), hd = dot(h, h);
-      vec3 J = (uC1 * ph * shade + uC2 * (0.35 + 0.4 * shade) + uSky * (0.55 + 0.65 * q.y + 0.35 * shade) * (0.55 + 0.45 * sqrt(shade))) * (g.a < 0.5 ? mix(uTone, vec3(0.66, 0.55, 0.42), 2.0 * g.a) : mix(vec3(0.66, 0.55, 0.42), vec3(0.09, 0.082, 0.078), sqrt(2.0 * g.a - 1.0))) + (vec3(1.0, 0.52, 0.22) * uGlow * 3.4 / (0.8 + far) * exp(-0.16 * sqrt(far)) + vec3(1.0, 0.66, 0.36) * uFlash / (0.8 + hd)) * mix(1.0, 0.35, g.a);
+      vec3 J = (uC1 * ph * shade + uC2 * (0.35 + 0.4 * shade) + uSky * (0.55 + 0.65 * q.y + 0.35 * shade) * (0.55 + 0.45 * sqrt(shade))) * (g.a < 0.5 ? mix(uTone, vec3(0.66, 0.55, 0.42), 2.0 * g.a) : mix(vec3(0.66, 0.55, 0.42), vec3(0.09, 0.082, 0.078), sqrt(2.0 * g.a - 1.0))) + (vec3(1.0, 0.52, 0.22) * uGlow * 2.0 / (1.3 + 0.6 * pow(far, 0.72)) + vec3(1.0, 0.66, 0.36) * uFlash / (0.8 + hd)) * mix(1.0, 0.35, g.a);
       vec3 part = 1.0 - exp(-k * ds * ext); L += T * J * part; T *= 1.0 - part.g; }
-    float al = 1.0 - T; if (uView > 0.5) { gl_FragColor = vec4(27.0 * al * 0.7, 0.0, 0.0, al * 0.7); return; } gl_FragColor = vec4(L, al); }`;
+    float al = 1.0 - T; if (uView > 0.5) { gl_FragColor = vec4(27.0 * al * 0.7, 0.0, 0.0, al * 0.7); return; } gl_FragColor = vec4(L * uAir, al); }`;
 
 const LAY = /* glsl */ `uniform sampler2D tS; uniform vec2 uLow; uniform float uFar; varying vec2 vUv; ${DEPTH}
   void main(){ float z = min(uFar, away(vUv)), sum = 1e-5; vec4 s = vec4(0.0); // four soft samples of the small picture, which together even out the pattern of the steps. Those at the same depth count most; what lies behind all the smoke (uFar) is all one depth
@@ -47,7 +48,7 @@ export function makeVeil() {
   const P: (Parcel & { age: number; seed: number })[] = [], rand = rng(15), noise = noise3(), tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) }), n1 = (value = 0) => ({ value }), none = { value: null as THREE.Texture | null };
   const box = { uO: v3(), uS: v3(44, 9, 17) }, deep = { tD: { value: null as THREE.Texture | null }, uPz: { value: new THREE.Vector2() }, uSoft: n1() }, tG = { value: null as THREE.Data3DTexture | null };
-  const u = { ...box, ...deep, tG, uN: { value: noise }, uEye: v3(), uX: v3(), uY: v3(), uZ: v3(), uRay: { value: new THREE.Vector4() }, uLo: v3(), uHi: v3(), uDrift: v3(), uGo: { value: new THREE.Vector2() }, uL1: v3(-0.55, 0.6, -0.55), uC1: v3(), uC2: v3(), uSky: v3(), uTone: v3(0.8, 0.79, 0.78), uFrom: v3(), uFlashAt: v3(), uN_: n1(24), uGlow: n1(), uFlash: n1(), uReach: n1(3), uK: n1(1), uWide: n1(6.4), uTime: n1(), uCoarse: n1(), uView: n1(), uFine: n1() };
+  const u = { ...box, ...deep, tG, uN: { value: noise }, uEye: v3(), uX: v3(), uY: v3(), uZ: v3(), uRay: { value: new THREE.Vector4() }, uLo: v3(), uHi: v3(), uDrift: v3(), uGo: { value: new THREE.Vector2() }, uL1: v3(-0.55, 0.6, -0.55), uC1: v3(), uC2: v3(), uSky: v3(), uTone: v3(0.8, 0.79, 0.78), uFrom: v3(), uFlashAt: v3(), uN_: n1(24), uGlow: n1(), uFlash: n1(), uReach: n1(3), uK: n1(1), uWide: n1(6.4), uTime: n1(), uCoarse: n1(), uView: n1(), uFine: n1(), uAir: n1(1) };
   const walkM = new THREE.ShaderMaterial({ uniforms: u, vertexShader: V, fragmentShader: WALK, depthTest: false, depthWrite: false }), inner = new THREE.Scene(), eye = new THREE.Camera(), quad = new THREE.Mesh(tri, walkM); quad.frustumCulled = false; inner.add(quad);
   const layU = { ...deep, tS: none, uFar: n1(99), uLow: { value: new THREE.Vector2(1, 1) }, uView: u.uView }, mesh = new THREE.Mesh(tri, new THREE.ShaderMaterial({ uniforms: layU, vertexShader: V, fragmentShader: LAY, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); mesh.frustumCulled = false; mesh.renderOrder = 5.5; mesh.visible = false;
   // its shadow on the ground: what is left of the light in the lowest cells
@@ -55,9 +56,9 @@ export function makeVeil() {
     fragmentShader: `precision highp sampler3D; uniform sampler3D tG; uniform float uK; varying vec3 vW; ${PLACE} void main(){ vec3 q = place(vW); vec2 e = min(q.xz, 1.0 - q.xz); float s = (1.0 - texture(tG, vec3(q.x, 0.02, q.z)).g) * uK * smoothstep(0.0, 0.08, min(e.x, e.y)); if (s < 0.004) discard; gl_FragColor = vec4(vec3(0.0), s); }` })); shade.renderOrder = 1.4; shade.visible = false;
 
   // the box of cells
-  let NX = 0, NY = 0, NZ = 0, X: Float32Array, Y: Float32Array, Z: Float32Array, D: Float32Array, F: Float32Array, S: Float32Array, light: Float32Array, bytes: Uint8Array<ArrayBuffer>, every = 2, turn = 0, part = 2, steps = 24, bare = true, clock = 0;
+  let NX = 0, NY = 0, NZ = 0, X: Float32Array, Y: Float32Array, Z: Float32Array, D: Float32Array, F: Float32Array, S: Float32Array, light: Float32Array, bytes: Uint8Array<ArrayBuffer>, pace: Float32Array, every = 0.025, due = 0, part = 2, steps = 24, bare = true, clock = 0;
   const bendX = 0.4, bendY = 0.5, out = (s: number, b: number) => b * s + (1 - b) * s * s, back = (q: number, b: number) => (Math.sqrt(b * b + 4 * (1 - b) * Math.max(0, q)) - b) / (2 * (1 - b));
-  const cells = (nx: number, ny: number, nz: number) => { if (nx === NX) return; NX = nx; NY = ny; NZ = nz; const n = nx * ny * nz; D = new Float32Array(n); F = new Float32Array(n); S = new Float32Array(n); light = new Float32Array(n); bytes = new Uint8Array(4 * n); X = new Float32Array(nx); Y = new Float32Array(ny); Z = new Float32Array(nz); tG.value?.dispose(); const t = new THREE.Data3DTexture(bytes, nx, ny, nz); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; tG.value = t; rule(); bare = false; pour(); };
+  const cells = (nx: number, ny: number, nz: number) => { if (nx === NX) return; NX = nx; NY = ny; NZ = nz; const n = nx * ny * nz; D = new Float32Array(n); F = new Float32Array(n); S = new Float32Array(n); light = new Float32Array(n); bytes = new Uint8Array(4 * n); pace = new Float32Array(n); X = new Float32Array(nx); Y = new Float32Array(ny); Z = new Float32Array(nz); tG.value?.dispose(); const t = new THREE.Data3DTexture(bytes, nx, ny, nz); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; tG.value = t; rule(); bare = false; pour(); };
   const rule = () => { const o = box.uO.value, s = box.uS.value; for (let i = 0; i < NX; i++) X[i] = o.x + s.x * out((i + 0.5) / NX, bendX); for (let i = 0; i < NY; i++) Y[i] = o.y + s.y * out((i + 0.5) / NY, bendY); for (let i = 0; i < NZ; i++) Z[i] = o.z + (s.z * (i + 0.5)) / NZ; shade.position.set(o.x, 0.016, o.z); shade.scale.set(s.x, 1, s.z); };
   const wx = new Float32Array(160), wy = new Float32Array(64);
   /** Pour the parcels into the cells, let the light down through them, and send the box to the graphics card. */
@@ -65,11 +66,11 @@ export function makeVeil() {
     if (!P.length && bare) return; bare = !P.length; const o = box.uO.value, s = box.uS.value, lo = u.uLo.value.set(1e9, 1e9, 1e9), hi = u.uHi.value.set(-1e9, -1e9, -1e9), rowOf = (y: number) => Math.min(NY - 1, Math.max(0, Math.floor(back((y - o.y) / s.y, bendY) * NY))), colOf = (x: number) => Math.min(NX - 1, Math.max(0, Math.floor(back((x - o.x) / s.x, bendX) * NX)));
     D.fill(0); F.fill(0); S.fill(0);
     for (const p of P) {
-      const f = p.age / p.life, i0 = colOf(p.x), R = Math.max(p.r, 1.3 * (X[Math.min(NX - 1, i0 + 1)] - X[Math.max(0, i0 - 1)]) * 0.5, (1.2 * s.z) / NZ, 0.35), m = (p.m * Math.min(1, p.age * 6) * (1 - f * f) ** 1.5) / (1.2136 * R ** 3); if (p.x + R < o.x || p.x - R > o.x + s.x || p.z + R < o.z || p.z - R > o.z + s.z) continue;
-      const a0 = colOf(p.x - R), a1 = colOf(p.x + R), b1 = rowOf(p.y + R), b0 = rowOf(p.y - R), c0 = Math.max(0, Math.floor(((p.z - R - o.z) / s.z) * NZ)), c1 = Math.min(NZ - 1, Math.floor(((p.z + R - o.z) / s.z) * NZ)), bell = (d: number) => { const q = 1 - (d * d) / (R * R); return q > 0 ? q * q : 0; };
-      for (let i = a0; i <= a1; i++) wx[i] = bell(X[i] - p.x) * m; for (let j = b0; j <= b1; j++) wy[j] = bell(Y[j] - p.y) + bell(Y[j] + p.y); // the ground turns the lower half of a parcel back up
+      const f = p.age / p.life, i0 = colOf(p.x), R = Math.max(p.r, 1.3 * (X[Math.min(NX - 1, i0 + 1)] - X[Math.max(0, i0 - 1)]) * 0.5, (1.2 * s.z) / NZ, 0.35), L = R * (1 + Math.abs(p.vx) / 13), m = (p.m * Math.min(1, p.age * 14) * (1 - f * f) ** 1.5) / (1.2136 * R * R * L); /* fast smoke is drawn out along its way */ if (p.x + L < o.x || p.x - L > o.x + s.x || p.z + R < o.z || p.z - R > o.z + s.z) continue;
+      const a0 = colOf(p.x - L), a1 = colOf(p.x + L), b1 = rowOf(p.y + R), b0 = rowOf(p.y - R), c0 = Math.max(0, Math.floor(((p.z - R - o.z) / s.z) * NZ)), c1 = Math.min(NZ - 1, Math.floor(((p.z + R - o.z) / s.z) * NZ)), bell = (d: number, r = R) => { const q = 1 - (d * d) / (r * r); return q > 0 ? q * q : 0; };
+      for (let i = a0; i <= a1; i++) wx[i] = bell(X[i] - p.x, L) * m; for (let j = b0; j <= b1; j++) wy[j] = bell(Y[j] - p.y) + bell(Y[j] + p.y); // the ground turns the lower half of a parcel back up
       for (let k = c0; k <= c1; k++) { const wz = bell(Z[k] - p.z); if (!wz) continue; for (let j = b0; j <= b1; j++) { const w = wz * wy[j], n = NX * (j + NY * k); if (!w) continue; for (let i = a0; i <= a1; i++) { const q = w * wx[i]; D[n + i] += q; F[n + i] += q * p.vx; S[n + i] += q * p.soot; } } }
-      lo.x = Math.min(lo.x, p.x - R); lo.y = Math.min(lo.y, p.y - R); lo.z = Math.min(lo.z, p.z - R); hi.x = Math.max(hi.x, p.x + R); hi.y = Math.max(hi.y, p.y + R); hi.z = Math.max(hi.z, p.z + R);
+      lo.x = Math.min(lo.x, p.x - L); lo.y = Math.min(lo.y, p.y - R); lo.z = Math.min(lo.z, p.z - R); hi.x = Math.max(hi.x, p.x + L); hi.y = Math.max(hi.y, p.y + R); hi.z = Math.max(hi.z, p.z + R);
     }
     lo.max(o); hi.x = Math.min(hi.x, o.x + s.x); hi.y = Math.min(hi.y, o.y + s.y); hi.z = Math.min(hi.z, o.z + s.z);
     const l = u.uL1.value, ly = Math.max(0.16, l.y), row = NX * NY, si = new Int32Array(NX), sf = new Float32Array(NX);
@@ -77,7 +78,7 @@ export function makeVeil() {
       const top = j === NY - 1, dy = top ? 0.5 : Y[j + 1] - Y[j], path = dy / ly, kz = ((l.z * path) / s.z) * NZ, kf = Math.floor(kz), kw = kz - kf; for (let i = 0; i < NX; i++) { const q = Math.min(NX - 1.001, Math.max(0, back((X[i] + l.x * path - o.x) / s.x, bendX) * NX - 0.5)); si[i] = q | 0; sf[i] = q - (q | 0); }
       for (let k = 0; k < NZ; k++) { const n = NX * (j + NY * k), a = NX * (j + 1) + row * Math.min(NZ - 1, Math.max(0, k + kf)), b = NX * (j + 1) + row * Math.min(NZ - 1, Math.max(0, k + kf + 1)); for (let i = 0; i < NX; i++) { const o = D[n + i] * path * 0.55, q = a + si[i], r = b + si[i], w = sf[i]; light[n + i] = (top ? 1 : (light[q] * (1 - w) + light[q + 1] * w) * (1 - kw) + (light[r] * (1 - w) + light[r + 1] * w) * kw) / (1 + o + 0.5 * o * o); } }
     }
-    for (let k = 0, n = 0; k < NZ; k++) { const ez = Math.min(1, 6 * Math.min(k + 0.5, NZ - k - 0.5) / NZ); for (let j = 0; j < NY; j++) { const ey = ez * Math.min(1, (5 * (NY - j - 0.5)) / NY); for (let i = 0; i < NX; i++, n++) { const d = D[n], e = ey * Math.min(1, (8 * (NX - i - 0.5)) / NX, (i + 0.5) / 4), q = 4 * n; bytes[q] = 255 * Math.min(1, Math.sqrt((d * e) / TOP)) + 0.5; bytes[q + 1] = 255 * light[n]; bytes[q + 2] = d > 1e-5 ? 255 * Math.sqrt(Math.min(1, Math.max(0, F[n] / d / FAST))) : bytes[q + 2]; bytes[q + 3] = d > 1e-5 ? 255 * Math.min(1, S[n] / d) : 0; } } } // it fades out before the walls of the box
+    for (let k = 0, n = 0; k < NZ; k++) { const ez = Math.min(1, 6 * Math.min(k + 0.5, NZ - k - 0.5) / NZ); for (let j = 0; j < NY; j++) { const ey = ez * Math.min(1, (5 * (NY - j - 0.5)) / NY); for (let i = 0; i < NX; i++, n++) { const d = D[n], e = ey * Math.min(1, (8 * (NX - i - 0.5)) / NX, (i + 0.5) / 4), q = 4 * n; bytes[q] = 255 * Math.min(1, Math.sqrt((d * e) / TOP)) + 0.5; bytes[q + 1] = 255 * light[n]; if (d > 1e-5) { const v = 255 * Math.sqrt(Math.min(1, Math.max(0, F[n] / d / FAST))), was = pace[n]; bytes[q + 2] = pace[n] = was ? was + 0.15 * (v - was) : v; } /* evened out in time: a speed that jumps from cell to cell draws stripes */ bytes[q + 3] = d > 1e-5 ? 255 * Math.min(1, S[n] / d) : 0; } } } // it fades out before the walls of the box
     tG.value!.needsUpdate = true;
   };
 
@@ -102,22 +103,22 @@ export function makeVeil() {
   return {
     mesh, shade, u, shadeU, count: () => P.length, deep,
     /** What the quality costs: size of the box, steps along each line of sight, and the share of the picture's size at which it is worked out. */
-    quality(level: number) { const q = ([[52, 15, 24, 9, 4], [64, 18, 28, 12, 3], [92, 24, 40, 24, 2], [112, 28, 48, 44, 2]] as const)[level]; steps = q[3]; part = q[4]; every = level > 1 ? 2 : 3; u.uFine.value = level > 1 ? 1 : 0; cells(q[0], q[1], q[2]); },
+    quality(level: number) { const q = ([[52, 15, 24, 9, 4], [64, 18, 28, 12, 3], [92, 24, 40, 24, 2], [112, 28, 48, 44, 2]] as const)[level]; steps = q[3]; part = q[4]; every = level > 1 ? 1 / 40 : 1 / 24; u.uFine.value = level > 1 ? 1 : 0; cells(q[0], q[1], q[2]); },
     /** Where the box stands: the exit of the nozzle, the size of the jet, the wind that will carry the smoke, and how far it reaches behind the exit, m. */
     stand(exit: THREE.Vector3, K: number, wind: THREE.Vector3, behind = 1.5) { const k = Math.min(2, Math.max(0.85, K ** 0.7)), side = Math.min(5, Math.max(-5, wind.z * 3)); box.uS.value.set(46 * k, 9 * k, 18 * k); box.uO.value.set(exit.x - behind, 0, -9 * k - 1 + side * k); u.uFrom.value.copy(exit); u.uK.value = K; u.uWide.value = 6.4 * Math.sqrt(k); if (NX) { rule(); bare = false; } },
     /** Work out one empty box now, so that the first smoke does not make the picture stutter. */
     warm(r: THREE.WebGLRenderer) { walk(r, new THREE.PerspectiveCamera(), small[1], 1); },
-    add(p: Parcel) { if (P.length >= 900) P.shift(); P.push({ ...p, age: 0, seed: rand() * 40 }); }, clear() { P.length = 0; if (NX) { bare = false; pour(); } mesh.visible = shade.visible = false; },
+    add(p: Parcel) { if (P.length >= 900) P.shift(); P.push({ ...p, age: 0, seed: rand() * 40 }); }, clear() { P.length = 0; if (NX) { pace.fill(0); bare = false; pour(); } mesh.visible = shade.visible = false; },
     step(dt: number, wind: THREE.Vector3) {
-      clock += dt; u.uTime.value = clock % 400; u.uDrift.value.addScaledVector(wind, dt); u.uDrift.value.y += 0.10 * dt; u.uGo.value.set(wind.x, wind.z); const drag = Math.exp(-1.25 * dt);
+      clock += dt; due += dt; u.uTime.value = clock % 400; u.uDrift.value.addScaledVector(wind, dt); u.uDrift.value.y += 0.10 * dt; u.uGo.value.set(wind.x, wind.z); const drag = Math.exp(-1.25 * dt);
       for (let i = P.length - 1; i >= 0; i--) {
         const p = P[i]; p.age += dt; if (p.age > p.life) { P[i] = P[P.length - 1]; P.pop(); continue; }
-        const s = Math.hypot(p.vx - wind.x, p.vy, p.vz - wind.z), e = (0.45 + 0.30 * s) * dt * 2.2, w = 1.3 / Math.max(0.6, p.r), c = clock * 0.8, rise = p.rise ?? 0.10; // the same large eddies carry parcels that are close together
+        const s = Math.hypot(p.vx - wind.x, p.vy, p.vz - wind.z), e = (0.45 + 0.30 * s) * dt * 2.2, w = 1.3 / Math.max(0.6, p.r), c = clock * 0.8, rise = p.rise ?? 0.16; // the same large eddies carry parcels that are close together
         p.vx += e * 0.5 * Math.sin(p.y * w + p.seed * 0.3 + c); p.vy += e * 0.6 * (Math.sin(p.x * w * 0.8 - c * 1.3 + p.seed) + 0.3 * Math.sin(p.z * w * 1.9 + c)); p.vz += e * Math.sin(p.x * w * 0.7 + c * 0.9 + p.seed * 1.7);
         p.vx = wind.x + (p.vx - wind.x) * drag; p.vz = wind.z + (p.vz - wind.z) * drag; p.vy = rise + (p.vy - rise) * drag; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         const floor = p.r * 0.22; if (p.y < floor) { p.y = floor; if (p.vy < 0) { p.vz += Math.sign(Math.sin(p.seed * 7)) * -p.vy * 0.6; p.vy *= 0.1; } } p.r += (dt * (p.grow * 0.5 + 0.045 * s)) / (0.7 + 0.10 * p.age);
       }
     },
-    draw(cam: THREE.Camera) { seen = cam; if (!P.length) { mesh.visible = shade.visible = false; deep.uSoft.value = 0; return; } if (++turn >= every || !mesh.visible) { turn = 0; pour(); } mesh.visible = true; layU.uFar.value = Math.hypot(...(['x', 'y', 'z'] as const).map((k) => Math.max(Math.abs(cam.position[k] - u.uLo.value[k]), Math.abs(cam.position[k] - u.uHi.value[k])))); shade.visible = shadeU.uK.value > 0.02; },
+    draw(cam: THREE.Camera) { seen = cam; if (!P.length) { mesh.visible = shade.visible = false; deep.uSoft.value = 0; return; } if (due >= every || !mesh.visible) { due = 0; pour(); } mesh.visible = true; layU.uFar.value = Math.hypot(...(['x', 'y', 'z'] as const).map((k) => Math.max(Math.abs(cam.position[k] - u.uLo.value[k]), Math.abs(cam.position[k] - u.uHi.value[k])))); shade.visible = shadeU.uK.value > 0.02; },
   };
 }

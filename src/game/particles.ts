@@ -57,13 +57,13 @@ export function makeGrit(max: number) {
 }
 
 /** Thin trails of smoke behind the pieces of a burst: one ribbon each, turned to the camera, that widens, drifts and fades. One draw call. */
-export function makeTrails(max: number, light: Record<'uC1' | 'uSky', { value: THREE.Vector3 }>) {
+export function makeTrails(max: number, light: Record<'uC1' | 'uSky', { value: THREE.Vector3 }> & { uAir: { value: number } }) {
   const LEN = 30, n = max * LEN * 2, A = new Float32Array(n * 4), B = new Float32Array(n * 4), g = new THREE.BufferGeometry(), idx: number[] = []; for (let t = 0; t < max; t++) for (let i = 0; i < LEN - 1; i++) { const a = 2 * (t * LEN + i); idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const aA = new THREE.BufferAttribute(A, 4).setUsage(THREE.DynamicDrawUsage), aB = new THREE.BufferAttribute(B, 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aA', aA); g.setAttribute('aB', aB); g.setIndex(idx);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: light, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     vertexShader: /* glsl */ `attribute vec4 aA, aB; varying vec4 vC; void main(){ // aA: place, width; aB: the way along the ribbon, alpha. The side is the parity of the vertex
       float side = float(gl_VertexID & 1) * 2.0 - 1.0; vec4 c = viewMatrix * vec4(aA.xyz, 1.0); vec3 v = (viewMatrix * vec4(aB.xyz, 0.0)).xyz; vec2 d = length(v.xy) > 1e-4 ? normalize(v.xy) : vec2(1.0, 0.0); c.xy += vec2(-d.y, d.x) * side * aA.w; vC = vec4(side, aB.w, aA.x * 2.1 + aA.y * 3.7, aA.z * 2.9); gl_Position = projectionMatrix * c; }`,
-    fragmentShader: /* glsl */ `uniform vec3 uC1, uSky; varying vec4 vC; void main(){ float e = 1.0 - vC.x * vC.x, a = e * e * vC.y * (0.62 + 0.38 * sin(vC.z * 3.1 + vC.x) * sin(vC.w * 4.3 + vC.z)); if (a < 0.004) discard; gl_FragColor = vec4((uC1 * 0.42 + uSky * 1.1) * 0.17, a); }` })); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 6.5;
+    fragmentShader: /* glsl */ `uniform vec3 uC1, uSky; uniform float uAir; varying vec4 vC; void main(){ float e = 1.0 - vC.x * vC.x, a = e * e * vC.y * (0.62 + 0.38 * sin(vC.z * 3.1 + vC.x) * sin(vC.w * 4.3 + vC.z)); if (a < 0.004) discard; gl_FragColor = vec4((uC1 * 0.42 + uSky * 1.1) * 0.17 * uAir, a); }` })); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 6.5;
   type Trail = { on: THREE.Vector3; left: number; p: { x: number; y: number; z: number; age: number; s: number }[] }; let T: Trail[] = [];
   return {
     mesh, clear() { T = []; mesh.visible = false; }, follow(on: THREE.Vector3, left: number) { if (T.length < max) T.push({ on, left, p: [] }); },
