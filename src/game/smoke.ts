@@ -43,7 +43,7 @@ export function makeSmoke(max: number) {
         vec2 q = vec2(vT.x * vQ.x + vT.y * vQ.y, -vT.y * vQ.x + vT.x * vQ.y); if (dot(vQ, vQ) > 0.995) discard;
         float age = vB.w; q += 0.075 * age * vec2(sin(q.y * 5.3 + vS * 2.1 + vT.x * 3.0), sin(q.x * 6.1 + vS * 1.3 + vT.y * 4.0)); q = clamp(q, -0.99, 0.99); // an old puff loses its shape
         vec2 uv = (vec2(mod(vS, ${NX}.0), floor(vS / ${NX}.0)) + (q / 1.04) * 0.5 + 0.5) / vec2(${NX}.0, ${NY}.0); a = texture2D(uP, uv); b = texture2D(uQ, uv);
-        float er = age * 0.16, al = pow(max(0.0, (a.a - er) / (1.0 - er)), mix(1.35, 1.0, age)) * vB.x * smoothstep(1.0, mix(0.50, 0.0, sqrt(age)), length(vQ)) * smoothstep(-0.02, 0.5, vW.y + 0.05); // it thins, and its edge softens as it ages
+        float er = age * 0.16, al = pow(max(0.0, (a.a - er) / (1.0 - er)), mix(1.35, 1.0, age)) * vB.x * smoothstep(1.0, mix(0.35, 0.0, sqrt(age)), length(vQ)) * smoothstep(-0.02, 0.5, vW.y + 0.05); // it thins, and its edge softens as it ages
         al *= 1.0 - smoothstep(0.65, 0.0, abs(vW.z + 4.55)) * smoothstep(1.35, 0.8, vW.y); if (al < 0.003) discard; // no hard line where a flat card cuts the wall
         if (uView > 1.5) { gl_FragColor = vec4(vec3(0.5, 0.35, 1.0) * vB.y * vB.y * al * 2.0, 0.0); return; }
         if (uView > 0.5) { gl_FragColor = vec4((26.0 + 1500.0 * vB.y * vB.y + 60.0 * vB.y) * al * 0.7, 0.0, 0.0, al * 0.7); return; }

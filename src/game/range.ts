@@ -45,6 +45,8 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   const neck = rod(0.034, 0.2, M.steel); neck.rotation.z = Math.PI / 2; add(neck, [hx - 0.1, AXIS, 0]);
   for (const y of [-0.36, 0.36]) for (const z of [-0.36, 0.36]) { const b = rod(0.024, 0.05, M.black); b.rotation.z = Math.PI / 2; add(b, [hx - 0.345, AXIS + y, z]); }
   // what depends on the size of the motor is built again for each design: slab, saddles, frame and cables
+  const scorch = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.98), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uTile: land.uTile }, vertexShader: 'varying vec2 v; void main(){ v = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D uTile; varying vec2 v; void main(){ float r = length(v / vec2(2.2, 1.15)) * (0.62 + 0.76 * texture2D(uTile, v / 2.9 + 0.2).r); gl_FragColor = vec4(vec3(0.008), 0.86 * smoothstep(1.05, 0.15, r)); }' })); scorch.rotation.x = -Math.PI / 2; scorch.visible = false; scene.add(scorch); // the mark that a burst leaves on the slab
   const stand = new THREE.Group(), frameM = M.paint.clone(), zinc = new THREE.MeshStandardMaterial({ color: 0x8f979d, metalness: 0.9, roughness: 0.48 }); scene.add(stand);
   const standFor = (d: MotorDesign, x0: number, exitX: number) => {
     dropView(stand); stand.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); stand.clear(); const put = (o: THREE.Mesh, p: [number, number, number]) => { o.position.set(...p); o.castShadow = o.receiveShadow = true; stand.add(o); };
@@ -95,7 +97,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   const burst = () => {
     dropView(motor.group); burstDone = true; flashK = 1;
     for (const k of ['case', 'insulation', 'charge', 'closure', 'throat', 'cone', 'seal', 'bolts'] as const) if (!loose || !['case', 'insulation', 'charge'].includes(k)) { motor.parts[k].visible = false; hidden.push(k); }
-    const s = sizeOf(design), mid = motor.group.position.x, r = caseRi(design), L = design.grainLength / 2, nx = loose ? 0 : 5, nt = 7; fragMat.dispose(); fragMat = M.case.clone(); fragMat.side = THREE.DoubleSide; (fragMat as THREE.MeshPhysicalMaterial).anisotropy = 0; fragMat.color.multiplyScalar(0.55); fragMat.roughness = 0.8; land.uJet.value.z = loose ? 0.35 : 1; // blackened
+    const s = sizeOf(design), mid = motor.group.position.x, r = caseRi(design), L = design.grainLength / 2, nx = loose ? 0 : 5, nt = 7; fragMat.dispose(); fragMat = M.case.clone(); fragMat.side = THREE.DoubleSide; (fragMat as THREE.MeshPhysicalMaterial).anisotropy = 0; fragMat.color.multiplyScalar(0.55); fragMat.roughness = 0.8; land.uJet.value.z = loose ? 0.35 : 1; scorch.position.set(mid + (loose ? L / 1000 : 0), 0.2215, 0); scorch.visible = true; // blackened
     if (!loose) for (const [i, c] of motor.parts.case.children.entries()) { // the front end stays in its cradle, torn open
       const o = c as THREE.Mesh, x = domeOf(design).x / 1000; if (o.material !== M.case && o.material !== M.closure) continue; o.geometry.computeBoundingBox(); if (i && o.geometry.boundingBox!.max.x > x) continue;
       const m = new THREE.Mesh(i ? o.geometry.clone() : torn(o.geometry, x, design.grainLength / 1000, design.caseOd / 2000, rand), fragMat); m.castShadow = m.receiveShadow = true; m.userData.hot = 65; m.position.copy(motor.group.position); scene.add(m); pieces.push({ mesh: m, v: new THREE.Vector3(), w: new THREE.Vector3(), r: 0, hot: 0, rest: true });
@@ -119,7 +121,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   };
 
   const reset = () => {
-    land.uJet.value.z = 0;
+    land.uJet.value.z = 0; scorch.visible = false;
     smoke.clear(); sparks.clear(); for (const p of pieces) { dropView(p.mesh); scene.remove(p.mesh); p.mesh.traverse((o) => { if (p.mesh.type !== 'Group') (o as THREE.Mesh).geometry?.dispose(); }); } for (const c of chunks) c.m.dispose();
     pieces = []; chunks = []; burstDone = false; flashK = power = emitS = emitK = 0; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
   };
@@ -139,7 +141,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   // time of day: sky, sun, haze, floodlights and the light on the smoke
   let hour = 0, beams = 1;
   const HOURS = [
-    { sun: 0, c: 0xffffff, p: [-20, 14, -12], dome: 0, sky: 0xffffff, fog: 0x0a0e15, dens: 0.021, env: 0.1, lamp: 1, beam: 1, l1: [-0.55, 0.6, -0.55], c1: [0.24, 0.28, 0.35], c2: [0.10, 0.12, 0.15], s: [0.024, 0.029, 0.041], hill: [0x030507, 0x05080c, 0x080c13, 0x0c121b], damp: 1 },
+    { sun: 0, c: 0xffffff, p: [-20, 14, -12], dome: 0, sky: 0xffffff, fog: 0x0a0e15, dens: 0.021, env: 0.16, lamp: 1, beam: 1, l1: [-0.55, 0.6, -0.55], c1: [0.24, 0.28, 0.35], c2: [0.10, 0.12, 0.15], s: [0.024, 0.029, 0.041], hill: [0x030507, 0x05080c, 0x080c13, 0x0c121b], damp: 1 },
     { sun: 1.9, c: 0xffa468, p: [-24, 5.5, -19], dome: 0.42, sky: 0x8fa3d6, fog: 0x4a3a3c, dens: 0.012, env: 0.2, lamp: 0.55, beam: 0.35, l1: [-0.75, 0.2, -0.6], c1: [0.92, 0.46, 0.22], c2: [0.12, 0.15, 0.25], s: [0.075, 0.085, 0.145], hill: [0x0d0c10, 0x17151d, 0x2a222b, 0x43313a], damp: 0.85 },
     { sun: 3.6, c: 0xfff3e0, p: [-13, 24, 15], dome: 1.5, sky: 0xbcd4f5, fog: 0xa9b8c6, dens: 0.0075, env: 0.5, lamp: 0, beam: 0, l1: [-0.42, 0.78, 0.48], c1: [0.72, 0.69, 0.63], c2: [0.14, 0.17, 0.23], s: [0.24, 0.285, 0.36], hill: [0x3a4437, 0x5a685e, 0x7c8d95, 0x9db0bf], damp: 0.3 },
   ] as const;
@@ -170,7 +172,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
       const want = on && !hit ? Math.min(1.5, now!.F / Fref) * Math.min(1, t / 0.12) : 0; power += (want - power) * (1 - Math.exp(-dt * (burstDone ? 60 : want > power ? 30 : 7))); if (power < 0.001) power = 0;
       const flick = calm ? 1 : 1 + 0.1 * Math.sin(t * 61) * Math.sin(t * 37.3) + 0.06 * Math.sin(t * 143);
       if (f && t >= 0) { const over = t >= f.burnTime && !f.burst; web = frameAt(f, t).y + (over ? 1 : 0); glow = burstDone || over ? 0 : Math.min(1, power * 1.5) * 0.6; motor.setWeb(web, glow); if (design.ends && Math.abs(web - roomAt) > 1) { roomAt = web; plume.room(roomOf(web)); } } else web = -1;
-      plume.set(power, t + 20, !f); for (const l of fires) l.intensity = 30 * l.userData.k * K ** 1.4 * prop.glow * power * flick;
+      plume.set(power, t + 20, !f); for (const l of fires) l.intensity = 30 * l.userData.k * K ** 1.2 * prop.glow * power * flick;
       flashK *= Math.exp(-dt * 13); flash.intensity = (calm ? 160 : 420) * flashK; smoke.u.uFlash.value = (calm ? 3 : 6) * flashK;
       smoke.u.uGlow.value = power * flick; beamM.uniforms.uK.value = beams * (1 + 0.6 * Math.min(1, smoke.count() / 500));
       if (power > 0.03) {
@@ -180,10 +182,10 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
         emitK += dt * 190 * density; while (emitK > 1) { emitK--; const v = 16 + rand() * 26; sparks.add(exit.x + 0.1 + rand() * 0.7, AXIS, 0, v, g(5), g(5), 0.25 + rand() * 1.1, 0.003 + rand() * 0.004); }
       }
       else if (f && !burstDone && t > f.burnTime && t < f.burnTime + 14) { // the hot insulation still smokes after the burn
-        emitS += dt * 26 * density; while (emitS > 1) { emitS--; const k = 1 - (t - f.burnTime) / 14; smoke.add({ x: exit.x + 0.02, y: AXIS + g(0.03), z: g(0.03), vx: 0.9 * k + rand() * 0.5, vy: 0.35, vz: g(0.12), size: (0.035 + rand() * 0.02) * K, grow: 0.34, life: 2.5 + rand() * 3, heat: 0, alpha: 0.32 * k }); }
+        emitS += dt * 26 * density; while (emitS > 1) { emitS--; const k = 1 - (t - f.burnTime) / 14; smoke.add({ x: exit.x + 0.02, y: AXIS + g(0.03), z: g(0.03), vx: 0.9 * k + rand() * 0.5, vy: 0.35, vz: g(0.12), size: (0.035 + rand() * 0.02) * K, grow: 0.62, life: 2 + rand() * 2.6, heat: 0, alpha: 0.24 * k }); }
       }
       const h = Math.min(dt, 1 / 50), k = Math.max(1, Math.ceil(dt / h)); for (let i = 0; i < k; i++) stepPieces(pieces, dt / k);
-      for (const c of chunks) { c.p.hot -= dt; c.m.emissiveIntensity = Math.max(0, Math.min(9, c.p.hot * 5)); if (c.p.hot > 0 && rand() < dt * 9 * density) { const q = c.p.mesh.position; smoke.add({ x: q.x, y: q.y, z: q.z, vx: g(0.5), vy: 0.8, vz: g(0.5), size: 0.05, grow: 0.75, life: 1.4 + rand() * 1.6, heat: 0.34, alpha: 0.26 }); } }
+      for (const c of chunks) { c.p.hot -= dt; c.m.emissiveIntensity = Math.max(0, Math.min(9, c.p.hot * 5)); if (c.p.hot > 0 && rand() < dt * 9 * density) { const q = c.p.mesh.position; smoke.add({ x: q.x, y: q.y, z: q.z, vx: g(0.5), vy: 0.8, vz: g(0.5), size: 0.05, grow: 0.75, life: 1.4 + rand() * 1.6, heat: 0.34, alpha: 0.18 }); } }
       smoke.step(dt, wind); sparks.step(dt);
       const armed = !!f && t < f.burnTime + 3, blink = armed && Math.sin(t * 7) > 0; beacon.intensity = blink ? 5 : 0; beaconM.color.setRGB(blink ? 9 : 0.12, blink ? 0.7 : 0.01, blink ? 0.3 : 0.01);
       return hit;

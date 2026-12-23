@@ -6,17 +6,17 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { revolve } from './geometry.ts';
 
 type V3 = [number, number, number];
-/** Texture coordinates in metres, projected along the largest part of the normal. The scale is the same on every face. */
-export function metres(g: THREE.BufferGeometry) {
+/** Texture coordinates in metres, projected along the largest part of the normal. The scale is the same on every face; `off` moves the pattern, so that two pieces do not show the same marks. */
+export function metres(g: THREE.BufferGeometry, off = 0) {
   const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { const a = [n.getX(i), n.getY(i), n.getZ(i)].map(Math.abs), k = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2; uv.set(k === 0 ? [p.getZ(i), p.getY(i)] : k === 1 ? [p.getX(i), p.getZ(i)] : [p.getX(i), p.getY(i)], 2 * i); }
+  for (let i = 0; i < p.count; i++) { const a = [n.getX(i), n.getY(i), n.getZ(i)].map(Math.abs), k = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2; const [s, t] = k === 0 ? [p.getZ(i), p.getY(i)] : k === 1 ? [p.getX(i), p.getZ(i)] : [p.getX(i), p.getY(i)]; uv.set([s + off, t + 1.7 * off], 2 * i); }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
 }
 
 /** The frame, the cradles and the straps for a motor of radius `R` and grain length 2·`L`, with its middle at `x0`, from the thrust block at `from`. `open` leaves the near half of the cradles out, as the section does with the motor. */
 export function standParts(axis: number, floor: number, from: number, x0: number, L: number, R: number, open: boolean) {
   const kit: Record<'paint' | 'steel' | 'black', THREE.BufferGeometry[]> = { paint: [], steel: [], black: [] };
-  const put = (m: keyof typeof kit, g: THREE.BufferGeometry, at: V3 = [0, 0, 0], turn: V3 = [0, 0, 0]) => { const q = g.index ? g.toNonIndexed() : g; if (q !== g) g.dispose(); q.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(1, 1, 1))); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); kit[m].push(metres(q)); };
+  const put = (m: keyof typeof kit, g: THREE.BufferGeometry, at: V3 = [0, 0, 0], turn: V3 = [0, 0, 0]) => { const q = g.index ? g.toNonIndexed() : g; if (q !== g) g.dispose(); q.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(1, 1, 1))); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); kit[m].push(metres(q, 0.377 * kit[m].length)); };
   const box = (m: keyof typeof kit, w: number, h: number, d: number, at: V3, turn?: V3) => put(m, new THREE.BoxGeometry(w, h, d), at, turn);
   const poly = (pts: number[][], depth: number) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
   /** A rolled beam with its length along z before it is turned: height h, width b. */

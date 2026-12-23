@@ -140,9 +140,9 @@ export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boo
   const fire = { value: 0 }, u = { uSpeck: { value: M.maps.speck }, uClock: clock, uFire: fire };
   const head = 'uniform sampler2D uSpeck; uniform float uClock, uFire;';
   if (front) patch(m, 'front', u, head, /* glsl */ `vec2 w2 = vObjN.yz * vObjN.yz; bool endF = abs(vObjN.x) > 0.6; float gr = endF ? texture2D(uSpeck, vObj.yz * 9.0).r : (texture2D(uSpeck, vObj.xz * 9.0).r * w2.x + texture2D(uSpeck, vObj.xy * 9.0).r * w2.y) / max(w2.x + w2.y, 1e-4);
-    diffuseColor.rgb *= 0.62 + 0.42 * gr;
+    diffuseColor.rgb *= (0.62 + 0.42 * gr) * (1.0 - 0.75 * uFire);
     if (uFire > 0.001) { float s = endF ? vObj.y : vObj.y * vObjN.z - vObj.z * vObjN.y, x = endF ? vObj.z : vObj.x, a = texture2D(uSpeck, vec2(x * 5.0 - uClock * 1.9, s * 8.0)).g, b = texture2D(uSpeck, vec2(x * 13.0 - uClock * 4.1, s * 19.0 + 0.4)).g, n = smoothstep(0.25, 0.75, 0.45 * a + 0.55 * b), g = 1.0 - abs(dot(normal, normalize(vViewPosition))), form = 0.72 + 0.5 * dot(vObjN, vec3(0.0, 0.5, 0.85));
-      totalEmissiveRadiance = uFire * form * (vec3(1.0, 0.29, 0.045) * (0.36 + 0.34 * n + 0.7 * g * g) + vec3(1.0, 0.56, 0.18) * 0.9 * n * n * n * (0.5 + g)); } else totalEmissiveRadiance = vec3(0.0);`);
+      totalEmissiveRadiance = uFire * form * (vec3(1.0, 0.19, 0.018) * (0.42 + 0.40 * n + 0.8 * g * g) + vec3(1.0, 0.40, 0.07) * 0.8 * n * n * n * (0.5 + g)); } else totalEmissiveRadiance = vec3(0.0);`);
   else patch(m, 'grain', u, `${head} varying vec3 vFront;`, /* glsl */ `float rO = length(vObj.yz); bool cutF = abs(dot(vObjN.yz, vec2(-vObj.z, vObj.y))) > 0.7 * rO; vec2 q = cutF ? vec2(vObj.x, rO) : abs(vObjN.x) > 0.6 ? vObj.yz : vec2(vObj.x, atan(vObj.z, vObj.y) * rO);
     diffuseColor.rgb *= 0.72 + 0.56 * texture2D(uSpeck, q * 9.0).r;
     { float d = max(0.0, min(vFront.x, min(vFront.y, vFront.z))), px = fwidth(d); if (uFire > 0.001) { float n = texture2D(uSpeck, vec2(q.x * 3.0 - uClock * 1.3, q.y * 3.0 + uClock * 0.21)).g, w = clamp(1.1 * px, 0.0009, 0.003), l = d / w;

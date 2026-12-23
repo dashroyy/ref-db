@@ -64,11 +64,11 @@ export function makeGround(scene: THREE.Scene) {
 
   // Hills all round, the far ones higher and closer to the colour of the sky, and a dark edge of trees at their foot
   const ridge = (R: number, base: number, high: number, waves: number, seed: number, rag: number) => {
-    const N = rag > 1 ? 1500 : 540, r = rng(seed), a = [1, 1.7, 2.9, 5.3, 9.1].map((f) => [Math.round(f * waves), r() * 6.28, (0.55 + 0.45 * r()) / f ** 0.9]), sum = a.reduce((s, q) => s + q[2], 0), pos: number[] = [], col: number[] = [], idx: number[] = [];
+    const N = rag > 1 ? 1500 : 540, r = rng(seed), a = [1, 1.7, 2.9, 5.3, 9.1].map((f) => [Math.round(f * waves), r() * 6.28, (0.55 + 0.45 * r()) / f ** 0.9]), sum = a.reduce((s, q) => s + q[2], 0), pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
     const top = Array.from({ length: N }, (_, i) => { const t = (i / N) * 2 * Math.PI; return base + high * (0.5 + 0.5 * a.reduce((s, [f, p, k]) => s + k * Math.sin(f * t + p), 0) / sum) ** 1.3 + rag * (0.45 * r() + 0.55 * Math.abs(Math.sin(i * 0.31) * Math.sin(i * 0.113 + 1))); }); // rag: the crowns of the trees
-    for (let i = 0; i <= N; i++) { const t = (i / N) * 2 * Math.PI, h = top[i % N], slope = (top[(i + 2) % N] - top[(i + N - 2) % N]) * 0.16; for (const [k, c] of [[0, 1.16], [0.55, 1 + slope], [1, 0.94 + slope]]) { pos.push(R * Math.cos(t), -1.5 + (h + 1.5) * k, R * Math.sin(t)); col.push(c, c, c); } }
+    for (let i = 0; i <= N; i++) { const t = (i / N) * 2 * Math.PI, h = top[i % N], slope = (top[(i + 2) % N] - top[(i + N - 2) % N]) * 0.16; for (const [k, c] of [[0, 1.16], [0.55, 1 + slope], [1, 0.94 + slope]]) { pos.push(R * Math.cos(t), -1.5 + (h + 1.5) * k, R * Math.sin(t)); nor.push(-0.8 * Math.cos(t), 0.6, -0.8 * Math.sin(t)); col.push(c, c, c); } }
     for (let i = 0; i < N; i++) for (const k of [0, 1]) { const q = 3 * i + k; idx.push(q, q + 1, q + 3, q + 1, q + 4, q + 3); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }), o = new THREE.Mesh(g, m); o.userData.hot = 9; scene.add(o); return m;
   };
   const hills = [ridge(96, 0.2, 1.3, 7, 21, 1.3), ridge(122, 1.0, 8, 4, 22, 0.35), ridge(140, 3.5, 12, 3, 23, 0), ridge(158, 8, 17, 2, 24, 0)];
