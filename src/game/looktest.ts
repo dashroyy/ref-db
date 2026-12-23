@@ -23,7 +23,7 @@ import { makeReport } from './report.ts';
 import { makeLearn } from './learn.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
 import { makeRange } from './range.ts';
-import { makeCamera, type Place } from './camera.ts';
+import { following, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
 import { bandOf, fitView, freeParts, makePace, secs, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
 import { sayWhy, whyItBurst, type Why } from '../lib/game/repair.ts';
@@ -74,7 +74,7 @@ function start() {
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
   // the range is built when something first asks for it, or while the player rests at the bench
   let yard: ReturnType<typeof makeRange> | null = null;
-  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, env); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); world(); seeing(); yard.quality(QUALITY[q]); } return yard; };
+  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, renderer, weak); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); yard.quality(QUALITY[q]); world(); seeing(); } return yard; };
   const range = new Proxy({} as ReturnType<typeof makeRange>, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(34, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
@@ -156,7 +156,7 @@ function start() {
     if (name === 'studio.nozzle') return { points: studio.around(out, ['closure', 'throat', 'cone', 'bolts'], false), room: all(small ? 18 : 44) };
     if (name === 'studio.map') return { points: studio.around(0, ['case'], false), room: all(small ? 14 : 34) };
     if (/^studio.(iso|side|here)$/.test(name)) return { points: studio.around(out, null, lines), room: out ? all(small ? 30 : 52, small ? 12 : 30) : lines ? { l: 52, r: 58, t: 36, b: 40 } : all(small ? 16 : 34) };
-    if (!/^range.(motor|stand|wide|close)$/.test(name)) return null;
+    if (!/^range.(motor|stand|close)$/.test(name)) return null;
     const R = d.caseOd / 2000, x1 = range.exit.x, x0 = x1 - overall(d).length / 1000, y = range.exit.y, K = range.size, ring = (x: number, r: number): V3[] => Array.from({ length: 8 }, (_, i) => [x, y + r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]);
     if (name === 'range.close') return { points: [...ring(x1 - 0.42 * Math.max(0.5, d.caseOd / 200), R * 1.18), ...ring(x1 + 0.55 * K, 0.16 * K)], room: all(small ? 8 : 20) };
     const motor = [...ring(x0 - 0.06, R * 0.6), ...ring(x0 + 0.1, R), ...ring(x1, Math.max(R, d.exitD / 2000))]; if (name === 'range.motor') return { points: motor, room: all(small ? 14 : 34) };
@@ -167,7 +167,7 @@ function start() {
   /** Where the camera must stand for a view, with the motor as large as the free part of the picture allows. */
   const viewOf = (name: string): Place => {
     if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
-    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); return [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
+    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return rangePlace(name, { exit: name.startsWith('range') ? range.exit : { x: 0, y: 0 }, head: name.startsWith('range') ? range.exit.x - overall(d).length / 1000 : 0, R: d.caseOd / 2000, K: name.startsWith('range') ? range.size : 1 }, cam.fov, W, H, q) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
     const fits = free.map((q) => { const keep = { l: q.l + see.room.l, r: q.r + see.room.r, t: q.t + see.room.t, b: q.b + see.room.b }; return { keep, ...fitView(see.points, [p[0] - to[0], p[1] - to[1], p[2] - to[2]], cam.fov, W, H, keep) }; }), best = fits.reduce((a, b) => (b.size > a.size ? b : a));
     return [best.pos, best.target, mid(best.keep)];
   };
@@ -175,7 +175,7 @@ function start() {
   /** Take a view by name, and stay fitted to it. */
   const aimAt = (name: string, time = 0.5) => { if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); } eye.go(viewOf(name), time); seat = name; marks(); };
   /** The camera that follows the firing: the motor on its stand, back for the flame, and further back after a burst. */
-  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < 560 ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : t > f.burnTime + 0.5 ? 'range.motor' : 'range.wide'; };
+  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < 560 ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : t > f.burnTime + 0.5 ? 'range.motor' : following(t, f.burnTime); };
   let autoWas = '';
   /** Once in each frame: follow the firing, and fit again if something has asked for it. */
   const keepSeat = () => {

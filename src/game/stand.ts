@@ -1,60 +1,64 @@
-// The test stand: a welded frame of rolled beams on base plates, with cradles that hold the motor. It is built again for each
-// motor, and all pieces of one material are joined into one mesh, so a finer stand does not cost more to draw.
-// Lengths are in metres here.
+// The test stand: a grey steel bed on a concrete plinth, dark clamp rings on brackets that hold the motor, and what hangs on it:
+// the instrument cables, a reel of orange cable, and tape on the edges. It is built again for each motor, and all pieces of
+// one material are joined into one mesh. Lengths are in metres here.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { revolve } from './geometry.ts';
+import { makeKit, type V3 } from './kit.ts';
+import { rng } from './materials.ts';
 
-type V3 = [number, number, number];
-/** Texture coordinates in metres, projected along the largest part of the normal. The scale is the same on every face; `off` moves the pattern, so that two pieces do not show the same marks. */
-export function metres(g: THREE.BufferGeometry, off = 0) {
-  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { const a = [n.getX(i), n.getY(i), n.getZ(i)].map(Math.abs), k = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2; const [s, t] = k === 0 ? [p.getZ(i), p.getY(i)] : k === 1 ? [p.getX(i), p.getZ(i)] : [p.getX(i), p.getY(i)]; uv.set([s + off, t + 1.7 * off], 2 * i); }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+/** The sizes of the stand for a motor of radius `R` whose grain, 2·`L` long, has its middle at `x0`. The plinth starts at the thrust block, at `from`. */
+export function standSize(axis: number, from: number, x0: number, L: number, R: number) {
+  const top = axis - R - 0.055 - 0.28 * R, H = 0.2, half = Math.max(0.19, R + 0.10), end = x0 + L * 0.80 + 0.12; return { top, H, half, end, plinth: top - H - 0.085, from };
 }
-
-/** The frame, the cradles and the straps for a motor of radius `R` and grain length 2·`L`, with its middle at `x0`, from the thrust block at `from`. `open` leaves the near half of the cradles out, as the section does with the motor. */
-export function standParts(axis: number, floor: number, from: number, x0: number, L: number, R: number, open: boolean) {
-  const kit: Record<'paint' | 'steel' | 'black', THREE.BufferGeometry[]> = { paint: [], steel: [], black: [] };
-  const put = (m: keyof typeof kit, g: THREE.BufferGeometry, at: V3 = [0, 0, 0], turn: V3 = [0, 0, 0]) => { const q = g.index ? g.toNonIndexed() : g; if (q !== g) g.dispose(); q.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(1, 1, 1))); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); kit[m].push(metres(q, 0.377 * kit[m].length)); };
-  const box = (m: keyof typeof kit, w: number, h: number, d: number, at: V3, turn?: V3) => put(m, new THREE.BoxGeometry(w, h, d), at, turn);
+/** The bed, the clamps and all that hangs on them. `open` leaves the near half of the rings out, as the section does with the motor. */
+export function standParts(axis: number, from: number, x0: number, L: number, R: number, open: boolean) {
+  const kit = makeKit(), { put, box, rod } = kit, r = rng(7), { top, H, half, end, plinth } = standSize(axis, from, x0, L, R), GREY = 0x8b9192, DARK = 0x2b2e31, ZINC = 0xa7adb0;
   const poly = (pts: number[][], depth: number) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
-  /** A rolled beam with its length along z before it is turned: height h, width b. */
-  const beam = (h: number, b: number, len: number, at: V3, turn: V3) => { const t = h * 0.075, w = h * 0.055; put('paint', poly([[-b / 2, -h / 2], [b / 2, -h / 2], [b / 2, -h / 2 + t], [w / 2, -h / 2 + t], [w / 2, h / 2 - t], [b / 2, h / 2 - t], [b / 2, h / 2], [-b / 2, h / 2], [-b / 2, h / 2 - t], [-w / 2, h / 2 - t], [-w / 2, -h / 2 + t], [-b / 2, -h / 2 + t]], len), at, turn); };
-  const bolt = (x: number, y: number, z: number, r = 0.011, turn: V3 = [0, 0, 0]) => put('steel', new THREE.CylinderGeometry(r, r, r * 1.3, 6), [x, y, z], turn);
-  const rod = (m: keyof typeof kit, a: THREE.Vector3, b: THREE.Vector3, r: number) => { const d = b.clone().sub(a), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); put(m, new THREE.CylinderGeometry(r, r, d.length(), 10), a.clone().add(b).multiplyScalar(0.5).toArray() as V3, [e.x, e.y, e.z]); };
+  const bolt = (x: number, y: number, z: number, d = 0.011, turn: V3 = [0, 0, 0]) => put('steel', new THREE.CylinderGeometry(d, d, d * 1.3, 6), ZINC, [x, y, z], turn);
 
-  const sx = Math.max(0.05, L * 0.667), n = Math.max(2, Math.ceil((2 * sx) / 1.3) + 1), at = Array.from({ length: n }, (_, i) => x0 - sx + (2 * sx * i) / (n - 1));
-  const seat = 0.05 + 0.25 * R, top = axis - R - seat, H = 0.12, zr = Math.max(0.16, R + 0.045), end = x0 + sx + 0.24, low = top - H, foot = floor + 0.018; // top of the rails, their height and place
+  // the bed: a thick plate with T-slots on two deep channels, stiffened, and bolted to the block and to the plinth
+  const long = end - from, mid = (from + end) / 2; box('bed', GREY, long, 0.026, 2 * half, [mid, top - 0.013, 0]); for (const z of [-0.36, 0, 0.36]) box('dark', 0x17191b, long - 0.02, 0.004, 0.018, [mid, top - 0.0005, z * half * 2]);
   for (const s of [-1, 1]) {
-    beam(H, 0.1, end - from, [(from + end) / 2, top - H / 2, s * zr], [0, Math.PI / 2, 0]);
-    box('paint', 0.02, H + 0.1, 0.2, [from + 0.01, top - H / 2, s * zr]); for (const y of [-0.075, 0.075]) for (const z of [-0.07, 0.07]) bolt(from + 0.026, top - H / 2 + y, s * zr + z, 0.012, [0, 0, Math.PI / 2]); // the end plate on the thrust block
-    // posts, base plates with gussets and anchor bolts
-    const posts = [...at]; if (at[0] - from > 1.1) posts.unshift((at[0] + from) / 2);
-    posts.forEach((x, i) => {
-      beam(0.11, 0.1, low - foot, [x, (low + foot) / 2, s * zr], [Math.PI / 2, 0, Math.PI / 2]); box('steel', 0.24, 0.018, 0.22, [x, floor + 0.009, s * zr]);
-      for (const a of [-0.095, 0.095]) for (const b of [-0.085, 0.085]) bolt(x + a, foot + 0.008, s * zr + b);
-      for (const e of [-1, 1]) { put('paint', poly([[0, 0], [0.055, 0], [0, 0.09]], 0.008), [x + e * 0.055, foot, s * zr], [0, e > 0 ? 0 : Math.PI, 0]); put('paint', poly([[0, 0], [0.09, 0], [0, -0.1]], 0.008), [x + e * 0.055, low, s * zr], [0, e > 0 ? 0 : Math.PI, 0]); }
-      if (i) { const p = posts[i - 1]; if (s < 0 || !open) { rod('steel', new THREE.Vector3(p + 0.06, foot + 0.1, s * zr), new THREE.Vector3(x - 0.06, low - 0.06, s * zr), 0.009); rod('steel', new THREE.Vector3(p + 0.06, low - 0.06, s * zr + 0.02 * s), new THREE.Vector3(x - 0.06, foot + 0.1, s * zr + 0.02 * s), 0.009); } }
-      if (s > 0) { beam(0.08, 0.07, 2 * zr - 0.02, [x, low - 0.06, 0], [0, 0, 0]); beam(0.08, 0.07, 2 * zr - 0.02, [x, foot + 0.13, 0], [0, 0, 0]); }
-    });
+    const z = s * (half - 0.05); box('bed', GREY, long, H - 0.026, 0.012, [mid, top - 0.013 - H / 2, z]); box('bed', GREY, long, 0.016, 0.085, [mid, top - H + 0.008, z + s * 0.03]);
+    const n = Math.max(3, Math.round(long / 0.34)); for (let i = 0; i <= n; i++) box('bed', GREY, 0.012, H - 0.04, 0.05, [from + 0.02 + ((long - 0.04) * i) / n, top - H / 2 - 0.005, z + s * 0.027]);
+    const feet = Math.max(2, Math.ceil(long / 0.9)); for (let i = 0; i <= feet; i++) { const x = from + 0.14 + ((long - 0.28) * i) / feet; box('dark', DARK, 0.16, 0.085, 0.13, [x, plinth + 0.0425, z + s * 0.02]); for (const e of [-0.055, 0.055]) bolt(x + e, top - H + 0.022, z + s * 0.055); }
   }
-  // cradles: two plates cut to the round of the case, a rubber seat between them, a strap over the top
-  const w = R + 0.052, hollow = R + 0.004, arc = (a: number, b: number, m: number) => Array.from({ length: m + 1 }, (_, i) => { const t = a + ((b - a) * i) / m; return [hollow * Math.sin(t), hollow * Math.cos(t)]; });
-  const plate = open ? [[-w, 0], ...arc(-Math.PI / 2, -Math.PI, 20), [0, -R - seat + 0.012], [-w, -R - seat + 0.012]] : [[-w, 0], ...arc(-Math.PI / 2, (-3 * Math.PI) / 2, 40), [w, 0], [w, -R - seat + 0.012], [-w, -R - seat + 0.012]], mm = R * 1000;
+  box('bed', GREY, 0.02, H + 0.12, 2 * half + 0.1, [from + 0.01, top - H / 2, 0]); for (const y of [-0.12, 0.09]) for (const z of [-half + 0.02, -half / 3, half / 3, half - 0.02]) bolt(from + 0.026, top - H / 2 + y, z, 0.012, [0, 0, Math.PI / 2]);
+  { const w = 0.055, n = Math.max(6, Math.round((2 * half) / w)), k = (2 * half) / n; for (let i = 0; i < n; i++) put('soft', poly([[0, 0], [k, 0], [k, 0.05], [0, 0.05]], 0.003), i % 2 ? 0x14140f : 0xe8c414, [end + 0.0015, top - 0.052, half - i * k], [0, Math.PI / 2, 0]); // yellow and black tape on the edge that people walk into
+    const m = Math.min(14, Math.floor(long / 0.09)); for (let i = 0; i < m; i++) put('soft', poly([[0, 0], [0.055, 0], [0.055, 0.03], [0, 0.03]], 0.003), i % 2 ? 0x14140f : 0xe8c414, [end - 0.055 * (i + 1), top - 0.029, half + 0.0015]); }
+
+  { const a = Math.max(from + 0.7, x0 - 0.10 * L); for (const s of [-1, 1]) rod('dark', DARK, [a + 0.01, Math.max(0.12, plinth - 0.42), s * (half - 0.05)], [Math.min(a + 0.42, end - 0.06), top - H, s * (half - 0.05)], 0.02); } // struts under the end that reaches out
+
+  // clamp rings: a thick dark ring round the case with a black liner, split at the sides, on a bracket with gussets
+  const mm = R * 1000, wide = 16 + 5 * (R / 0.1), rim = 0.030 + 0.10 * R, sx = Math.max(0.05, L * 0.70), n = Math.max(2, Math.ceil((2 * sx) / 1.25) + 1), at = Array.from({ length: n }, (_, i) => x0 - sx + (2 * sx * i) / (n - 1)), arc = { from: open ? Math.PI : 0, to: 2 * Math.PI };
   for (const x of at) {
-    for (const e of [-0.026, 0.026]) put('paint', poly(plate, 0.012), [x + e, axis, 0], [0, -Math.PI / 2, 0]);
-    box('paint', 0.13, 0.012, 2 * zr + 0.1, [x, top + 0.006, 0]); for (const e of [-0.048, 0.048]) for (const z of [-1, 1]) bolt(x + e, top + 0.018, z * (zr + 0.032), 0.009);
-    put('black', revolve([[-20, mm + 0.5], [20, mm + 0.5], [20, mm + 4], [-20, mm + 4]], { from: open ? Math.PI : Math.PI / 2, to: (3 * Math.PI) / 2 }, 96), [x, axis, 0]);
-    put('steel', revolve([[-15, mm + 1], [15, mm + 1], [15, mm + 4], [-15, mm + 4]], { from: -Math.PI / 2, to: open ? 0 : Math.PI / 2 }, 96), [x, axis, 0]);
-    for (const z of open ? [-1] : [-1, 1]) { box('paint', 0.064, 0.012, 0.05, [x, axis - 0.006, z * (R + 0.029)]); box('steel', 0.03, 0.006, 0.044, [x, axis + 0.004, z * (R + 0.026)]); bolt(x, axis + 0.013, z * (R + 0.03), 0.009); }
+    put('soft', revolve([[-wide - 2, mm + 0.5], [wide + 2, mm + 0.5], [wide + 2, mm + 4], [-wide - 2, mm + 4]], arc, 96), 0x101112, [x, axis, 0]); put('dark', revolve([[-wide, mm + 4], [wide, mm + 4], [wide, mm + rim * 1000 - 3], [wide - 3, mm + rim * 1000], [3 - wide, mm + rim * 1000], [-wide, mm + rim * 1000 - 3]], arc, 96), DARK, [x, axis, 0]);
+    for (const s of open ? [-1] : [-1, 1]) { box('dark', DARK, 0.052, 0.07, 0.044, [x, axis, s * (R + rim + 0.016)]); box('dark', 0x0c0d0e, 0.054, 0.004, 0.047, [x, axis, s * (R + rim + 0.016)]); for (const y of [-0.042, 0.042]) bolt(x, axis + y, s * (R + rim + 0.018), 0.011); }
+    const w = R * 0.80 + 0.03, yb = top - axis, cheek = Array.from({ length: 19 }, (_, i) => { const a = Math.PI / 2 + 0.42 + ((Math.PI - 0.84) * i) / 18; return [(R + rim - 0.004) * Math.sin(a), (R + rim - 0.004) * Math.cos(a)]; }).filter(([z]) => !open || z < 0); if (open) cheek.push([0, -(R + rim)]); // the bracket: one plate cut to the round of the ring
+    const lo = open ? [[0, yb + 0.02], [-w, yb + 0.02]] : [[w, yb + 0.02], [-w, yb + 0.02]], plate = open ? [...cheek.map(([z, y]) => [z, y]).sort((a, b) => a[0] - b[0]), ...lo] : [...[...cheek].reverse(), ...lo]; put('dark', poly(plate.map(([z, y]) => [-z, y]), 0.022), DARK, [x, axis, 0], [0, Math.PI / 2, 0]);
+    box('dark', DARK, 0.27, 0.02, 2 * half - 0.05, [x, top + 0.01, 0]); for (const e of [-0.105, 0.105]) for (const z of [-1, 1]) bolt(x + e, top + 0.026, z * (half - 0.06), 0.012);
+    for (const z of open ? [-0.7] : [-0.7, 0.7]) for (const e of [-1, 1]) put('dark', poly([[0, 0], [0.105, 0], [0.02, Math.max(0.05, 0.26 * R + 0.075)], [0, Math.max(0.05, 0.26 * R + 0.075)]], 0.012), DARK, [x + e * 0.011, top + 0.02, z * w], [0, e > 0 ? 0 : Math.PI, 0]);
   }
-  // instrument cables from under the motor to the cabinet
-  for (let i = 0; i < 5; i++) {
-    const a = Math.PI + 0.10 + 0.07 * i, x = x0 + L * (-0.9 + 0.36 * i), z = -0.02 + 0.03 * i, c = new THREE.CatmullRomCurve3([new THREE.Vector3(x, axis + (R + 0.002) * Math.cos(a), (R + 0.002) * Math.sin(a)), new THREE.Vector3(x - 0.04, top - 0.06, z), new THREE.Vector3(x - 0.2, low - 0.03, z), new THREE.Vector3(Math.min(x - 0.45, from + 0.5), low - 0.07, z), new THREE.Vector3(-0.62, 0.3, 0.42 + z), new THREE.Vector3(-1.1, 0.24, 0.98 + z * 0.6), new THREE.Vector3(-1.52, 0.4, 1.28)]);
-    put('black', new THREE.TubeGeometry(c, 60, 0.006, 6));
-  }
-  return Object.fromEntries(Object.entries(kit).map(([k, list]) => { const g = mergeGeometries(list)!; for (const q of list) q.dispose(); return [k, g]; })) as Record<keyof typeof kit, THREE.BufferGeometry>;
+
+  // cables: thin, loose, and they hang. From the motor over the edge of the bed to a box on it, and on to the cabinet behind the block
+  const cable = (pts: V3[], color: number, d: number, seg = 14) => put('soft', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal'), seg * (pts.length - 1), d, 5), color);
+  const hang = (a: V3, b: V3, sag: number, k = 5): V3[] => Array.from({ length: k + 1 }, (_, i) => { const t = i / k, s = 4 * t * (1 - t); return [a[0] + (b[0] - a[0]) * t + (i % k ? 0.016 * (r() - 0.5) : 0), Math.max(0.006 + 0.004 * r(), a[1] + (b[1] - a[1]) * t - sag * s), a[2] + (b[2] - a[2]) * t + (i % k ? 0.03 * (r() - 0.5) : 0)]; });
+  const edge = half + 0.02, jx = x0 - L * 0.36, jy = top - H * 0.52, jb: V3 = [jx, jy, edge + 0.045], WHITE = 0xdedcd2, RED = 0xa81f14, BLACK = 0x141517, side = (x: number, th: number): V3 => [x, axis + (R + 0.004) * Math.cos(th), (R + 0.004) * Math.sin(th)];
+  box('bed', 0xb9bdb9, 0.17, 0.12, 0.075, [jx, jy, edge + 0.037]); for (let i = 0; i < 4; i++) put('dark', new THREE.CylinderGeometry(0.008, 0.008, 0.02, 8), 0x17191b, [jx - 0.055 + 0.036 * i, jy - 0.068, edge + 0.045]);
+  if (!open) for (const [k, th, color, d, sag] of [[0.93, 1.9, WHITE, 0.0042, 0.30], [0.52, 1.75, WHITE, 0.0036, 0.13], [0.30, 2.05, RED, 0.0034, 0.09], [-0.12, 1.8, BLACK, 0.004, 0.06], [-0.48, 1.95, WHITE, 0.0034, 0.05]] as const) { // from sensors on the case
+    const x = x0 + L * k, p = side(x, th); box('soft', 0xd8d2bd, 0.045, 0.02, 0.0015, [p[0], p[1], p[2] + 0.001], [Math.PI / 2 - th, 0, 0]); cable([p, [x + 0.01, p[1] - 0.03 - 0.3 * R, Math.max(p[2], half * 0.8)], ...hang([x + 0.015, top + 0.012, edge + 0.01], [jb[0] + 0.05 * k, jy - 0.08, jb[2]], sag), [jb[0] + 0.05 * k, jy - 0.055, jb[2]]], color, d); }
+  cable([[x0 + L + 0.05, axis - R * 0.9, 0.03], [x0 + L + 0.04, top - 0.02, half * 0.75], ...hang([end + 0.03, top - 0.06, half + 0.03], [jx + 0.14, jy + 0.01, jb[2]], 0.36, 6)], WHITE, 0.0055); // the long loop from the nozzle end
+  for (const [dz, color, d] of [[0, BLACK, 0.008], [0.03, RED, 0.0045], [0.055, WHITE, 0.0045], [0.08, BLACK, 0.006]] as const) cable([[jx - 0.04 - dz * 0.4, jy - 0.07, jb[2]], [jx - 0.06 - dz, plinth * 0.45, edge + 0.09 + dz], [jx - 0.16 - dz, 0.012, edge + 0.15 + dz * 1.4], [Math.min(jx - 0.5, from + 0.55) - 2 * dz, 0.009, edge + 0.20 + dz * 1.6 + 0.05 * Math.sin(40 * dz)], [from - 0.35, 0.009, 1.12 + dz], [-1.52 - dz, 0.03, 1.36], [-1.56 - dz, 0.24, 1.34]], color, d);
+  for (let i = 0; i < 3; i++) cable([[-1.9 - 0.05 * i, 0.2, 1.16], [-2.05 - 0.05 * i, 0.012, 1.02], [-3.1, 0.010, 1.22 + 0.05 * i], [-5.2, 0.010, 0.6 + 0.08 * i], [-7.6, 0.010, -2.2 + 0.06 * i], [-9.1 + 0.1 * i, 0.02, -5.7]], [BLACK, BLACK, 0xc4571a][i], 0.011); // the trunk line to the cabin
+
+  // the reel of orange cable, hung on the bed by its frame
+  const ox = Math.max(from + 0.30, x0 - L * 0.62), rr = 0.15, oz = edge + rr + 0.02, oy = top - 0.10, turn: V3 = [0, 0.20, 0], reel = new THREE.Matrix4().makeRotationY(0.20), on = (x: number, y: number, z: number): V3 => { const v = new THREE.Vector3(x, y, z).applyMatrix4(reel); return [ox + v.x, oy + v.y, oz + v.z]; };
+  for (const s of [-1, 1]) put('soft', revolve([[-3, 30], [-3, rr * 1000 - 3], [-5, rr * 1000], [5, rr * 1000], [3, rr * 1000 - 3], [3, 30]], { from: 0, to: 2 * Math.PI }, 48), 0xb8461e, on(s * 0.058, 0, 0), turn);
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 8 - k; i++) put('soft', new THREE.TorusGeometry(0.092 + 0.0125 * k + 0.003 * r(), 0.0066, 5, 30).rotateY(Math.PI / 2), [0xc4602a, 0xb05424, 0xd0702e][(i + k) % 3], on(-0.043 + 0.0062 * k + 0.0122 * i, 0.003 * (r() - 0.5), 0.003 * (r() - 0.5)), [0, 0.20 + 0.05 * (r() - 0.5), 0.05 * (r() - 0.5)]);
+  put('dark', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.078, 0, 0], [-0.080, 0.14, 0.01], [-0.070, 0.212, 0.01], [-0.02, 0.226, 0], [0.04, 0.226, 0], [0.074, 0.20, 0.01], [0.080, 0.12, 0.01], [0.078, 0, 0]].map(([x, y, z]) => new THREE.Vector3(...on(x, y, z))), false), 40, 0.0085, 7), 0x101214); rod('dark', 0x101214, on(-0.09, 0, 0), on(0.09, 0, 0), 0.022, 14); rod('dark', 0x101214, on(-0.02, 0.226, 0), [ox, top - 0.02, half - 0.02], 0.008);
+  cable([on(0.02, -0.11, 0.03), on(0.05, -0.24, 0.05), [ox + 0.07, plinth * 0.35, oz + 0.05], [ox - 0.06, 0.012, oz + 0.16], [ox - 0.42, 0.010, oz + 0.36], [ox - 1.05, 0.010, oz + 0.28], [from - 1.2, 0.012, oz + 0.70], [-2.9, 0.010, 1.75]], 0xc4602a, 0.0066);
+  rod('steel', ZINC, [x0 - L - 0.02, axis + R * 0.5, 0], [x0 - L - 0.05, axis + R + 0.11, 0], 0.006); rod('steel', ZINC, [x0 - L - 0.05, axis + R + 0.11, 0], [from + 0.02, axis + R + 0.12, 0.05], 0.006); put('steel', new THREE.CylinderGeometry(0.017, 0.017, 0.09, 12), 0xb8bdc0, [x0 - L - 0.05, axis + R + 0.16, 0]); // the pressure line and its gauge
+  return kit.done();
 }
 
 /** What is left of a burst case on the stand: everything in front of `from` stays (the front dome), and behind it the wall ends at a ragged line, bent outward. m. */
