@@ -294,12 +294,16 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 55° from the jet and the
   loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound.
 - **Drawn only:** the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
-  the debris, the domes in infrared, and the O-ring, which only has its usual temperature range as a remark.
+  the debris, and the O-ring, which only has its usual temperature range as a remark.
 - **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension and threads
   in shear, without bending, prying or preload; a wound case as one strength from netting analysis. In the contract the
   closure is not checked.
-- **Left out of the heat model:** conduction along the wall (it would blur the hot stripes), radiation from the gas, the
-  heat that charring absorbs, and the wall lost to erosion. The outside of the case is always in air at 20 °C.
+- **Heat:** the motor starts at the temperature of its conditioning, and the contract judges the case at +60 °C, at the
+  hotter of two places: behind the charge, and at the ends, where the insulation is bare from ignition. The insulation wears
+  at the rate of the material library, a quarter of it along the tube (illustrative). Insulation behind the charge meets the
+  flame in the last 2% of the burn at the latest (a game value), and then the chamber empties.
+- **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), radiation from the
+  gas, and the heat that charring absorbs. The outside of the case is always in air at 20 °C.
 - **Drawn in proportion:** what has no dimension of its own, such as the nozzle housing, grows with the diameter.
 - **Cost** is a rough estimate: library prices per kg, with game values for waste, work and propellant. It is not scored.
 - Speed on a real graphics card is **not known**. The button "Copy speed report" gives the numbers.

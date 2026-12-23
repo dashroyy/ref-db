@@ -11,7 +11,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
-import { SENSOR, VIEW_ID, applyView, iron, onScale, type View } from './views.ts';
+import { SENSOR, VIEW_ID, applyView, iron, onScale, scaleAt, type View } from './views.ts';
 import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, label } from './icons.ts';
 import { costOf, roughly } from '../lib/game/cost.ts';
@@ -24,13 +24,13 @@ import { makeSound } from './sound.ts';
 import { makeFlow } from './flow.ts';
 import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
 import { jetOf, loudness, noiseOf, smokeOf } from '../lib/game/exhaust.ts';
-import { nozzlePath, nozzleStations, overall, wallAt, type PartKey } from './geometry.ts';
+import { domeOf, nozzlePath, nozzleStations, overall, wallAt, type PartKey } from './geometry.ts';
 import { makeShape } from './shape.ts';
 import { makeInsidePanel, swing, PROFILE, type See } from './insidepanel.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
-import { CONTRACT, REFERENCE_MASS, WEIGHTS, batch, builtFor, burnBackOf, callScore, score, tubeMass, type Call } from '../lib/game/contract.ts';
-import { ANGLES, COOL, DEPTHS, STATIONS, gasTemp, heatOf, webToCase, type Heat } from '../lib/game/heat.ts';
+import { CONTRACT, REFERENCE_MASS, WEIGHTS, batch, builtFor, burnBackOf, callScore, caseLimit, score, tubeMass, type Call } from '../lib/game/contract.ts';
+import { COOL, DEPTHS, STATIONS, bareCase, gasTemp, heatOf, webToCase, type Heat } from '../lib/game/heat.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
@@ -137,7 +137,7 @@ function start() {
     return {
       motor: { name: 'Whole motor', page: 'motor/charge-design', short: `${o.dia.toFixed(0)} × ${o.length.toFixed(0)} mm`, rows: [['Largest diameter', mm(o.dia, 0)], ['Overall length', mm(o.length, 0)], ['Mass, as drawn', kg(total)], ['Propellant share', `${((100 * ref.propMass) / total).toFixed(0)}%`], ['Impulse', `${(ref.impulse / 1000).toFixed(1)} kN·s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Peak pressure', mpa(ref.peak)], ['Weakest part', `${WEAK[ref.weakest]}, ${mpa(ref.burstPressure)}`]] },
       case: { name: 'Case', page: metal.look === 'wound' ? 'motor/composite-cases' : 'motor/case-sizing', short: metal.name.split(',')[0], rows: [[metal.look === 'wound' ? 'Strength round the case' : 'Ultimate strength', `${D.uts} MPa`], ['Joint efficiency', String(D.jointEff)], ['Hoop stress at peak', `${max.toFixed(0)} MPa`], ['Tube bursts at', mpa(S.case)], ['Domes burst at', mpa(S.dome)], ['Mass', kg(studio.mass.case)]] },
-      insulation: { name: 'Insulation', page: 'motor/insulation', short: insulOf(D).name.split(',')[0], rows: [['Bore', mm(grainOd(D))], ['Charred, 20 °C firing', mm(bench.char)], ['Peak behind it', `${bench.bondPeak.toFixed(0)} °C`], ['Case good to', `${metal.maxT} °C`], ['Mass', kg(studio.mass.insulation)]] },
+      insulation: { name: 'Insulation', page: 'motor/insulation', short: insulOf(D).name.split(',')[0], rows: [['Bore', mm(grainOd(D))], ['Case behind the charge', `${bench.bond.tube.peak.toFixed(0)} °C`], ['Case at the ends', `${bench.bond.ends.peak.toFixed(0)} °C`], ...(panel.sandbox || panel.checked ? [['Hottest case, at +60 °C', `${seenNow().bond.peak.toFixed(0)} °C`]] as [string, string][] : []), ['Limit for the case', `${caseLimit(D)} °C`], ['Charred behind the charge', mm(bench.char)], ['Charred at the ends', mm(bench.bond.ends.char)], ['Mass', kg(studio.mass.insulation)]] },
       charge: { name: 'Charge', page: 'motor/propellant-grain', short: { star: 'Star', circular: 'Round bore', slots: 'Slotted' }[D.port.kind as 'star'] + (segs.n > 1 ? `, ${segs.n} segments` : ''), rows: [...(segs.n > 1 ? [['Each segment', mm(segs.each, 0)]] as [string, string][] : []), ['Web', mm(bb.web)], ['Mass', kg(ref.propMass)], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)], ['Burn time', `${ref.burnTime.toFixed(1)} s`]] },
       propellant: { name: 'Propellant', page: 'motor/propellant', short: `${P.name.split(' ').pop()}${D.burn || D.mix ? ', changed' : ''}`, rows: [['Peak pressure', mpa(ref.peak)], ['Burn time', `${ref.burnTime.toFixed(1)} s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Note', 'Invented for this game']] },
       throat: { name: 'Nozzle throat', page: 'motor/nozzle', short: insertOf(D).name, rows: [['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Wears against graphite', `×${insertOf(D).wear}`], ['Position', mm(throatX, 0)], ['Mass', kg(studio.mass.throat)]] },
@@ -188,11 +188,11 @@ function start() {
     const hot = sensors ? (mode === 'studio' ? bench : heat) : null; if (sensors) { $('chart-t').textContent = 'Temperature, °C. The cooling after the burn is squeezed.'; $('b-csv').hidden = true; }
     if (sensors) {
     cursor = el('line', { y1: top, y2: H - b, class: 'cursor' }) as SVGLineElement; dot = el('circle', { r: 4, class: 'dot' }) as SVGCircleElement; const hide = (v: boolean) => { cursor.style.display = v ? 'none' : ''; }; chart.at = () => null;
-      const e = hot ? hot.end : end(); sx = (v) => l + (W - l - r) * uOf(v, e); sy = (v) => H - b - (H - top - b) * Math.max(0, (onScale(v, true) - onScale(10, true)) / (1 - onScale(10, true)));
-      for (const v of [20, 100, 300, 1000, 3000]) { el('line', { x1: l, x2: W - r, y1: sy(v), y2: sy(v), class: 'grid' }); el('text', { x: l - 6, y: sy(v) + 4, 'text-anchor': 'end' }, String(v)); }
+      const e = hot ? hot.end : end(); sx = (v) => l + (W - l - r) * uOf(v, e); sy = (v) => { const s: [number, number] = [Math.min(-20, soak() - 20), 3000], low = onScale(Math.min(10, soak() - 10), s, true); return H - b - (H - top - b) * Math.max(0, (onScale(v, s, true) - low) / (1 - low)); };
+      for (const v of [...(soak() < -15 ? [-20] : []), 20, 100, 300, 1000, 3000]) { el('line', { x1: l, x2: W - r, y1: sy(v), y2: sy(v), class: 'grid' }); el('text', { x: l - 6, y: sy(v) + 4, 'text-anchor': 'end' }, deg(v).slice(0, -3)); }
       for (const v of [0, 0.5, 1]) el('text', { x: sx(e * v), y: H - 5, 'text-anchor': 'middle' }, `${(e * v).toFixed(1)} s`); for (const v of [30, 100, 300]) el('text', { x: Math.min(W - r - 14, sx(e + v)), y: H - 5, 'text-anchor': 'middle' }, `+${v} s`);
       const lines = probes.map((p) => el('path', { d: 'M0 0', class: `t ${p.key}` })), pts: number[] = Array.from({ length: 90 }, (_, i) => tOf(i / 89, e));
-      const rows = hot ? pts.map((v) => { const c = hot.caseAt(v), n = hot.nozzleAt(v); return probes.map((p) => p.read(c, n)); }) : [];
+      const rows = hot ? pts.map((v) => { const n = hot.nozzleAt(v); return probes.map((p) => p.read(hot, v, n)); }) : [];
       chart.tick = (at) => { hide(at < 0 || !hot); cursor.setAttribute('x1', String(sx(Math.max(0, at)))); cursor.setAttribute('x2', String(sx(Math.max(0, at)))); dot.style.display = 'none'; lines.forEach((q, j) => q.setAttribute('d', rows.map((w, i) => (mode === 'studio' || pts[i] <= at ? `${i ? 'L' : 'M'}${sx(pts[i]).toFixed(1)} ${sy(w[j]).toFixed(1)}` : '')).join('') || 'M0 0')); };
       chart.tick(mode === 'range' ? t : webT); return;
     }
@@ -256,7 +256,7 @@ function start() {
   const seeEnds = () => { const p = Math.max(0.3, inside.p), k = inside.top - inside.low < 0.01 ? 3 : 2; return [`${(p * inside.low).toFixed(k)}`, `${(p * inside.top).toFixed(k)} MPa`]; };
   const legend = () => {
     const box = $('legend'); box.hidden = true; const put = (title: string, scale: ((x: number) => number[]) | null, ends: string[], note: string, ...more: Node[]) => { box.hidden = false; box.replaceChildren(h('b', {}, title), ...(scale ? [Object.assign(h('div', { className: 'bar' }), {}), h('div', { className: 'ends' }, ...ends.map((e) => h('span', {}, e)))] : []), h('small', { id: 'l-note' }, note), ...more); if (scale) (box.querySelector('.bar') as HTMLElement).style.background = bar(scale); };
-    if (view === 'ir') put('Infrared camera', iron, wide ? ['−20', '100', '700', '3000 °C'] : ['10', '80', '150 °C'], mode === 'studio' ? 'Case, insulation and nozzle are calculated. Move the time to see the heat soak through after the burn.' : 'Case and nozzle are calculated. The exhaust and the ground are drawn.', h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; legend(); } }));
+    if (view === 'ir') put('Infrared camera', iron, (wide ? [0, 1 / 3, 2 / 3, 1] : [0, 0.5, 1]).map((x) => `${scaleAt(x, span(), wide)}${x === 1 ? ' °C' : ''}`), `${mode === 'studio' ? 'Calculated for a firing at 20 °C. Move the time to see the heat soak through.' : 'Case and nozzle are calculated. The exhaust and the ground are drawn.'}${bareCase(mode === 'studio' ? D : shotDesign()) ? ' Hot bands: bare insulation at gaps and burning ends. Real bands are wider and cooler.' : ''}`, h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; legend(); } }));
     else if (view === 'uv') put('Ultraviolet camera', (x) => [x * x * 0.8 + 0.1 * x, x * x * 0.7, x], ['Dark', 'Bright'], 'Drawn. The flame is bright in UV, and cool smoke does not hide it here.');
     else if (view === 'lamp') put('UV lamp and penetrant', null, [], 'The case with the missed weld flaw. Dye bleeds out and glows green. It only finds flaws that are open to the surface.', h('a', { href: `${site}make/ndt/`, target: '_blank', rel: 'noopener' }, 'NDT'));
     else if (mode === 'range' && cfd) put(QUANTITIES.find(([v]) => v === exhaust.quantity)![1], turbo, cfdEnds, pointed || CFD_NOTE);
@@ -269,15 +269,20 @@ function start() {
   };
   const wearText = () => { if (layer !== 'wear' || mode !== 'studio') return; const g = frameAt(ref, Math.min(webT, ref.burnTime - 1e-6)), k = g.throat / D.throatD, full = ref.frames[ref.frames.length - 1].throat; num('l-note', `Throat ${D.throatD.toFixed(1)} → ${(webT > 0 ? g.throat : D.throatD).toFixed(2)} mm, area +${((webT > 0 ? k * k - 1 : 0) * 100).toFixed(1)}%. At the end ${full.toFixed(2)} mm, which takes ${((1 - (D.throatD / full) ** (2 / (1 - burnLaw(D).n))) * 100).toFixed(0)}% off the pressure. Red is lost, the line is as drawn.`); };
 
+  /** The temperature of the motor before ignition, and the ends of the colour scale of the infrared camera, °C. The scale opens for a cold motor and for a hot case. */
+  const soak = () => (mode === 'studio' ? 20 : (heat?.tempC ?? temp())), span = (): [number, number] => [Math.min(wide ? -20 : 10, soak() - (wide ? 20 : 10)), wide ? 3000 : Math.max(150, 50 * Math.ceil(((mode === 'studio' ? bench : heat)?.bondPeak ?? 0) / 50))];
   // ---- sensors: places on the motor where the computed temperature is read ----
-  interface Probe { key: string; name: string; x: number; r: number; th: number; read(c: Float32Array, n: Float32Array): number }
+  interface Probe { key: string; name: string; x: number; r: number; th: number; read(h: Heat, t: number, n: Float32Array): number }
   let probes: Probe[] = [], probesOf: MotorDesign | null = null;
   const setProbes = (d: MotorDesign) => {
     if (probesOf === d) return; probesOf = d; const deg = Array.from({ length: 56 }, (_, i) => 118 + i), w = webToCase(d.port, grainOd(d) / 2, deg.map((a) => (a * Math.PI) / 180)), tip = deg[w.indexOf(Math.min(...w))], gap = d.port.kind === 'circular' ? tip + 30 : deg[w.indexOf(Math.max(...w))], { path, throatX, exitX } = nozzlePath(d), x0 = path[0][0];
-    const row = (a: number) => (Math.round((a / 360) * ANGLES) % ANGLES) * DEPTHS + DEPTHS - 1, st = (x: number, deep: number) => Math.round(((x - x0) / (exitX - x0)) * (STATIONS - 1)) * DEPTHS + Math.round((deep / 60) * (DEPTHS - 1)), rad = (a: number) => (a * Math.PI) / 180, star = d.port.kind !== 'circular';
+    const noz = nozzleStations(d), row = (x: number) => Math.round(((x - x0) / (exitX - x0)) * (STATIONS - 1)), inNozzle = (x: number, deep: number) => { const v = Math.min(DEPTHS - 1, (deep / 60) * (DEPTHS - 1)), i = Math.min(DEPTHS - 2, Math.floor(v)), j = row(x) * DEPTHS + i; return (_: Heat, _t: number, n: Float32Array) => n[j] + (v - i) * (n[j + 1] - n[j]); }, rad = (a: number) => (a * Math.PI) / 180, star = d.port.kind !== 'circular', points = d.port.kind === 'slots' ? ['over a slot', 'between slots'] : ['over a tip', 'between tips'];
+    const s = segmentsOf(d), half = d.grainLength / 2, dome = domeOf(d), nearest = (a: number[], x: number) => a.reduce((p, q) => (Math.abs(q - x) < Math.abs(p - x) ? q : p)), piece = (i: number) => -half + i * (s.each + s.gap), on = (key: string, name: string, x: number, r: number, th: number): Probe => ({ key, name, x, r, th, read: (h, t) => h.outside(t, x, th) });
+    const x1 = nearest(Array.from({ length: s.n }, (_, i) => piece(i) + s.each / 2), 0.2 * half), x2 = s.n > 1 ? nearest(Array.from({ length: s.n - 1 }, (_, i) => piece(i + 1) - s.gap / 2), -0.29 * half) : s.ends ? half - 4 * (d.caseOd / 200) : -0.29 * half; // T2 is where the insulation is bare, if there is such a place
+    const deep = Math.max(1, Math.min(8, Math.floor(0.6 * noz[row(throatX)].layers[0].t))), xc = exitX - 14 * (d.caseOd / 200), skin = noz[row(xc)].layers.reduce((a, l) => a + l.t, 0); // small motors have thin inserts, and large ones thick cones
     probes = [
-      { key: 't1', name: star ? 'T1 case, over a tip' : 'T1 case', x: 0.2 * (d.grainLength / 2), r: d.caseOd / 2, th: rad(tip), read: (c) => c[row(tip)] }, { key: 't2', name: star ? 'T2 case, between tips' : 'T2 case', x: -0.29 * (d.grainLength / 2), r: d.caseOd / 2, th: rad(gap), read: (c) => c[row(gap)] },
-      { key: 't3', name: 'T3 throat insert, 8 mm deep', x: throatX, r: d.throatD / 2 + 8, th: rad(100), read: (_, n) => n[st(throatX, 8)] }, { key: 't4', name: 'T4 exit cone, outside', x: exitX - 14, r: d.exitD / 2 + 5, th: rad(125), read: (_, n) => n[st(exitX - 14, Math.max(3, 5.5))] },
+      on('t1', `T1 case${star ? `, ${points[0]}` : s.n > 1 ? ', over the charge' : ''}`, s.n > 1 ? x1 : (s.ends ? -0.2 : 0.2) * half, d.caseOd / 2, rad(tip)), on('t2', `T2 case${s.n > 1 ? ', over a gap' : s.ends ? ', at the burning end' : star ? `, ${points[1]}` : ''}`, x2, d.caseOd / 2, rad(gap)),
+      { key: 't3', name: `T3 throat insert, ${deep} mm deep`, x: throatX, r: d.throatD / 2 + deep, th: rad(100), read: inNozzle(throatX, deep) }, { key: 't4', name: 'T4 exit cone, outside', x: xc, r: wallAt(path, xc) + skin, th: rad(125), read: inNozzle(xc, skin) }, on('t5', 'T5 front dome', dome.x - dome.depth * Math.sin(0.5), (d.caseOd / 2) * Math.cos(0.5), rad(98)),
     ];
   };
   const dimEls = ['length', 'dia'].map((k) => { const e = h('span'); $('dims').append(e); return { k: k as 'length' | 'dia', e }; });
@@ -287,10 +292,10 @@ function start() {
     if (plain) (shape ??= makeShape($('dims'), { design: () => D, can: panel.canShape, inside: () => studio.section, hold: studio.hold, move: panel.shape, drop: panel.shaped, screen: (x, r) => { at3.set(x / 1000, r / 1000, 0); studio.toWorld(at3).project(cam); return [(at3.x / 2 + 0.5) * stage.clientWidth, (0.5 - at3.y / 2) * stage.clientHeight]; } })).place(W, H);
     for (const { k, e } of dimEls) { at3.copy(studio.size[k]); studio.toWorld(at3).project(cam); const text = k === 'length' ? mm(o.length, 0) : `⌀ ${mm(o.dia, 0)}`; if (e.textContent !== text) e.textContent = text; const x = Math.min(W - e.offsetWidth - 8, Math.max(8, (at3.x / 2 + 0.5) * W + (k === 'length' ? -e.offsetWidth / 2 : 8))), y = Math.min(H - 30, Math.max(62, (0.5 - at3.y / 2) * H + (k === 'length' ? 6 : -12))); e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
   };
-  const tags = $('tags'), tagEls = ['t1', 't2', 't3', 't4'].map((k) => { const e = h('div', { className: `tag ${k}` }, h('i'), h('span')); tags.append(e); return e; }), at3 = new THREE.Vector3();
+  const tags = $('tags'), tagEls = ['t1', 't2', 't3', 't4', 't5'].map((k) => { const e = h('div', { className: `tag ${k}` }, h('i'), h('span')); tags.append(e); return e; }), at3 = new THREE.Vector3();
   const drawTags = () => {
-    tags.hidden = !sensors; if (!sensors) return; setProbes(mode === 'studio' ? D : shotDesign()); const F = mode === 'studio' ? studio : range, c = F.field.u.uCase.value.image.data as unknown as Float32Array, n = F.field.u.uNoz.value.image.data as unknown as Float32Array, W = stage.clientWidth, H = stage.clientHeight; if (mode === 'studio') studio.root.updateMatrixWorld();
-    probes.forEach((p, i) => { at3.set(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)); F.toWorld(at3).project(cam); const e = tagEls[i], off = at3.z > 1 || Math.abs(at3.x) > 1.05 || (mode === 'range' && range.burst); e.style.display = off ? 'none' : ''; if (off) return; const x = (at3.x / 2 + 0.5) * W, y = (0.5 - at3.y / 2) * H; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.classList.toggle('left', x > W - (p.key === 't3' ? 270 : 215)); const s = `${p.name} `, v = `${p.read(c, n).toFixed(0)} °C`; const q = e.lastChild as HTMLElement; if (q.textContent !== s + v) q.replaceChildren(s, h('b', { className: 'n' }, v)); });
+    tags.hidden = !sensors; if (!sensors) return; setProbes(mode === 'studio' ? D : shotDesign()); const F = mode === 'studio' ? studio : range, hot = mode === 'studio' ? bench : heat, at = mode === 'studio' ? webT : Math.max(0, t), n = F.field.u.uNoz.value.image.data as unknown as Float32Array, W = stage.clientWidth, H = stage.clientHeight; if (mode === 'studio') studio.root.updateMatrixWorld();
+    probes.forEach((p, i) => { at3.set(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)); F.toWorld(at3).project(cam); const e = tagEls[i], off = at3.z > 1 || Math.abs(at3.x) > 1.05 || (mode === 'range' && range.burst); e.style.display = off ? 'none' : ''; if (off) return; const x = (at3.x / 2 + 0.5) * W, y = (0.5 - at3.y / 2) * H; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.classList.toggle('left', x > W - (p.key === 't3' ? 270 : 215)); const s = `${p.name} `, v = `${(hot ? p.read(hot, at, n) : temp()).toFixed(0)} °C`.replace('-', '−'); const q = e.lastChild as HTMLElement; if (q.textContent !== s + v) q.replaceChildren(s, h('b', { className: 'n' }, v)); });
   };
 
   /** The coloured part of a slider follows its value. */
@@ -404,6 +409,7 @@ function start() {
   let drawn = 0;
   const frame = (dt: number, draw = true) => {
     clock += dt; ctl.update(); stepLost(dt);
+    if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'studio') {
       if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; label($('b-play'), 'Play', 'play'); } setBurn(v); }
       studio.step(dt); expo += (1.05 - expo) * 0.2;
@@ -426,7 +432,7 @@ function start() {
     finish.uniforms.uHaze.value = mode === 'range' && !calm && A.z < 1 && B.z < 1 ? range.power : 0; finish.uniforms.uT.value = clock % 100; finish.uniforms.uExp.value = expo;
     if (view !== 'normal') {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, lamp: 70 });
-      const s = sensor!.uniforms; s.uSpan.value.set(wide ? -20 : 10, wide ? 3000 : 150); s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
+      const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
     }
     if (draw) { composer.render(); drawTags(); if (mode === 'studio') drawDims(); } if (mode === 'range') cam.position.sub(off);
   };

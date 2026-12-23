@@ -6,7 +6,7 @@ import { dropView, glowing, makeField } from './views.ts';
 import { gasTemp } from '../lib/game/heat.ts';
 import { pressureRatio } from '../lib/nozzle.ts';
 import { dress, ownMaterials, type Materials } from './materials.ts';
-import { grainOd, machAt, portRadii, propOf, caseRi, type MotorDesign } from '../lib/game/motor.ts';
+import { endInsulOf, grainOd, machAt, portRadii, propOf, caseRi, type MotorDesign } from '../lib/game/motor.ts';
 
 /** Light for the reflections: soft boxes in a dark room, made into an environment map. */
 export function studioEnvironment(renderer: THREE.WebGLRenderer) {
@@ -135,7 +135,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     design = d; for (const m of [cut, whole]) if (m) { dropView(m.group); root.remove(m.group); m.dispose(); }
     const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (d === first) { fit = fitTo; mid = middle(); } place(); setSize(); dress(M, d);
     axes(); cut = buildMotor(d, M, SECTION); whole = buildMotor(d, M, FULL); root.add(cut.group, whole.group); web = 0; if (explode > 1e-3) { cut.explode(explode); whole.explode(explode); }
-    field.shape(grainOd(d) / 2, d.caseOd / 2, domeOf(d).x, path[0][0], exitX, domeOf(d).depth, wall); updateFlow(0); setWear(); show();
+    field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, wall); updateFlow(0); setWear(); show();
   };
   load(first);
   return {

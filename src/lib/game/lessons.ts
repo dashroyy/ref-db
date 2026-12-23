@@ -3,15 +3,15 @@
 import type { BurnBack } from '../grain.ts';
 import { expansionState, thrustCoefficient } from '../nozzle.ts';
 import { CONTRACT, SANDBOX, caseLimit, choose, setField, setPort, tubeMass } from './contract.ts';
-import { bondPeakOf } from './heat.ts';
+import { bondOf, type Bond } from './heat.ts';
 import { P_AMB, fire, metalOf, propOf, type Firing, type MotorDesign } from './motor.ts';
 import { action } from './results.ts';
 
-/** What a goal can read: the design, its firing at 20 °C and its burn-back. The rest is worked out once, when it is asked for. */
-export interface Seen { d: MotorDesign; f: Firing; bb: BurnBack; hot: Firing; cold: Firing; bond: number }
+/** What a goal can read: the design, its firing at 20 °C and its burn-back. The rest is worked out once, when it is asked for. `bond` is for the hottest firing. */
+export interface Seen { d: MotorDesign; f: Firing; bb: BurnBack; hot: Firing; cold: Firing; bond: Bond }
 export function seen(d: MotorDesign, f: Firing, bb: BurnBack): Seen {
-  let hot: Firing | null = null, cold: Firing | null = null, bond: number | null = null;
-  return { d, f, bb, get hot() { return (hot ??= fire(d, { tempC: CONTRACT.tHot, holds: true }, bb)); }, get cold() { return (cold ??= fire(d, { tempC: CONTRACT.tCold, holds: true }, bb)); }, get bond() { return (bond ??= bondPeakOf(d, f, metalOf(d).heat)); } };
+  let hot: Firing | null = null, cold: Firing | null = null, bond: Bond | null = null;
+  return { d, f, bb, get hot() { return (hot ??= fire(d, { tempC: CONTRACT.tHot, holds: true }, bb)); }, get cold() { return (cold ??= fire(d, { tempC: CONTRACT.tCold, holds: true }, bb)); }, get bond() { return (bond ??= bondOf(d, this.hot, metalOf(d).heat)); } };
 }
 export interface Goal { label: string; now(s: Seen): string; ok(s: Seen): boolean }
 export interface Lesson { key: string; title: string; part: string; task: string; hint: string; why: string; page: string; start: MotorDesign; goals: Goal[]; answer: MotorDesign }
@@ -21,6 +21,8 @@ const between = (label: string, of: (s: Seen) => number, lo: number, hi: number,
   label: `${label} ${lo === -Infinity ? `≤ ${hi}` : hi === Infinity ? `≥ ${lo}` : `${lo} to ${hi}`}${unit}`, now: (s) => of(s).toFixed(k), ok: (s) => { const v = +of(s).toFixed(k); return v >= lo && v <= hi; },
 });
 const J = (s: Seen) => s.bb.portArea0 / ((Math.PI * s.d.throatD ** 2) / 4), burst = (s: Seen) => s.f.burstPressure / s.hot.peak, impulse = (s: Seen) => s.f.impulse / 1e3;
+/** The limit belongs to the material of the case, so it stands beside the value. */
+const cool: Goal = { label: 'Case within its limit, at +60 °C', now: (s) => `${s.bond.peak.toFixed(0)} of ${caseLimit(s.d)} °C`, ok: (s) => s.bond.peak <= caseLimit(s.d) };
 const exit = (s: Seen) => expansionState(thrustCoefficient(propOf(s.d).gamma, (s.d.exitD / s.d.throatD) ** 2, action(s.f).p, P_AMB).pe, P_AMB).ratio;
 
 const round = setPort(SANDBOX, 'circular'), thin = with_(SANDBOX, { wall: 0.8 }), bare = with_(SANDBOX, { insulation: 1.6 }), quick: MotorDesign = with_(with_(SANDBOX, { n: 0.6 }), { throatD: 46.5 }), heavy = with_(choose(SANDBOX, 'caseMat', 's4130'), { wall: 3 });
@@ -55,13 +57,13 @@ export const LESSONS: Lesson[] = [
     key: 'metal', title: 'Strength for its weight', part: 'case', page: 'motor/composite-cases', start: heavy,
     task: 'The case of this motor is a mild steel, and heavy. Keep the burst factor at 1.5 or more, and bring the tube below 2.5 kg.',
     goals: [between('Burst ÷ hottest peak', burst, 1.5, Infinity, '', 2), between('Case tube', (s) => tubeMass(s.d, 0).shell, -Infinity, 2.5, ' kg')], hint: 'What counts is strength ÷ density. Try titanium and the wound cases, then make the wall as thin as the factor allows.',
-    why: 'A wound carbon case is about as strong as a very good steel at a fifth of the density. The catch is heat: its resin softens near 120 °C, so it needs better insulation.', answer: with_(choose(SANDBOX, 'caseMat', 'carbon'), { wall: 1 }),
+    why: 'A wound carbon case is about as strong as a very good steel at a fifth of the density. The catch is heat: its resin softens near 120 °C, and with this insulation it would reach about 160 °C after a firing on the hottest day. It needs more insulation than steel does.', answer: with_(choose(SANDBOX, 'caseMat', 'carbon'), { wall: 1 }),
   },
   {
     key: 'insulation', title: 'Keep the case cool', part: 'insulation', page: 'motor/insulation', start: bare,
-    task: 'The insulation is too thin, and the case gets too hot. Protect it, but use no more than 3 kg of insulation.',
-    goals: [{ label: 'Case ≤ 150 °C', now: (s) => s.bond.toFixed(0), ok: (s) => s.bond <= Math.min(150, caseLimit(s.d)) }, between('Insulation', (s) => tubeMass(s.d, 0).liner, -Infinity, 3, ' kg')], hint: 'Two things help: thickness, and the material. Watch the result "Peak behind it".',
-    why: 'Heat soaks through rubber slowly. The case is often hottest long after the burn, while the charred layer cools through it. Twice the thickness takes about four times as long to cross.', answer: with_(SANDBOX, { insulation: 4 }),
+    task: 'The insulation is too thin, and the case gets too hot after a firing on the hottest day. Protect it, behind the charge and at the ends, but use no more than 3 kg of insulation.',
+    goals: [cool, between('Insulation', (s) => tubeMass(s.d, 0).liner, -Infinity, 3, ' kg')], hint: 'Two things help: thickness, and the material. The panel of the insulation shows the hottest case at +60 °C. The ends are bare from ignition, so they need about twice as much.',
+    why: 'Heat soaks through rubber slowly. The case is often hottest long after the burn, while the charred layer cools through it. Twice the thickness takes about four times as long to cross. The charge covers the insulation until the flame gets there, but nothing covers it at the ends.', answer: with_(SANDBOX, { insulation: 4 }),
   },
   {
     key: 'cone', title: 'Match the exit cone', part: 'cone', page: 'motor/nozzle', start: with_(SANDBOX, { exitD: 88, coneDeg: 20 }),
@@ -84,7 +86,7 @@ export const LESSONS: Lesson[] = [
   {
     key: 'whole', title: 'Put it together', part: 'motor', page: 'motor/charge-design', start: with_(round, { wall: 0.9, insulation: 2.5, throatD: 40 }),
     task: 'Now the whole motor. Meet every goal at once. Each change moves more than one of them.',
-    goals: [between('Impulse at −40 °C', (s) => s.cold.impulse / 1e3, 75, Infinity, ' kN·s'), between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.5, '', 2), between('Burst ÷ hottest peak', burst, 1.5, Infinity, '', 2), { label: 'Case not too hot', now: (s) => `${s.bond.toFixed(0)} °C`, ok: (s) => s.bond <= caseLimit(s.d) }, between('Port ÷ throat area', J, 2, Infinity, '', 2), between('Tube, liner and charge', (s) => tubeMass(s.d, s.f.propMass).total, -Infinity, 42, ' kg')],
+    goals: [between('Impulse at −40 °C', (s) => s.cold.impulse / 1e3, 75, Infinity, ' kN·s'), between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.5, '', 2), between('Burst ÷ hottest peak', burst, 1.5, Infinity, '', 2), cool, between('Port ÷ throat area', J, 2, Infinity, '', 2), between('Tube, liner and charge', (s) => tubeMass(s.d, s.f.propMass).total, -Infinity, 42, ' kg')],
     hint: 'Go in this order: port, throat, wall, insulation. Then take off mass where a goal has room to spare. "What if" in the full results shows which size does what.',
     why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the contract.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 850, throatD: 42 }),
   },

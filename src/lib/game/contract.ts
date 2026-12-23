@@ -3,10 +3,10 @@
 
 import { burnBack, type BurnBack, type Port } from '../grain.ts';
 import { expansionState, machFromArea, pressureRatio } from '../nozzle.ts';
-import { bondPeakOf } from './heat.ts';
+import { LATE, bareCase, bondOf } from './heat.ts';
 import { setMake, type Make } from './make.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
-import { burnLaw, caseRi, fire, grainOd, grainOf, insulOf, metalOf, propOf, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
+import { burnLaw, caseRi, endInsulOf, fire, grainOd, grainOf, insulOf, metalOf, propOf, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
 
 export const CONTRACT = { customer: 'Halden Dynamics', title: 'Boost motor, demonstration batch', impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, tCold: -40, tHot: 60, qty: 12 };
 export { CASE_METALS, metalOf };
@@ -24,6 +24,7 @@ export const FIELDS: Field[] = [
   { key: 'wall', part: 'case', label: 'Wall', unit: 'mm', min: 0.6, max: 3, step: 0.05, wide: [0.4, 8], scales: true },
   { key: 'dome', part: 'case', label: 'Dome depth ÷ radius', unit: '', min: 0.3, max: 1, step: 0.05 },
   { key: 'insulation', part: 'insulation', label: 'Thickness', unit: 'mm', min: 1.5, max: 9, step: 0.1, wide: [0.5, 14], scales: true },
+  { key: 'endInsulation', part: 'insulation', label: 'Thickness at the ends', unit: 'mm', min: 3, max: 18, step: 0.1, wide: [0.5, 28], scales: true },
   { key: 'points', part: 'charge', port: 'star', label: 'Star points', unit: '', min: 3, max: 9, step: 1, wide: [3, 12] },
   { key: 'tipD', part: 'charge', port: 'star', label: 'Tip diameter', unit: 'mm', min: 70, max: 160, step: 1, wide: [50, 164], scales: true },
   { key: 'valleyD', part: 'charge', port: 'star', label: 'Valley diameter', unit: 'mm', min: 30, max: 100, step: 1, wide: [24, 140], scales: true },
@@ -61,7 +62,7 @@ export function rangeOf(f: Field, d?: MotorDesign): [number, number] {
 export function getField(d: MotorDesign, key: string): number {
   if (key === 'n') return +burnLaw(d).n.toFixed(4);
   if (key === 'r7') { const b = burnLaw(d); return +(b.a * 7 ** b.n).toFixed(2); }
-  if (key === 'dome') return d.dome ?? 0.5; if (key === 'segments') return d.segments ?? 1; if (key === 'ends') return d.ends ?? 0;
+  if (key === 'dome') return d.dome ?? 0.5; if (key === 'segments') return d.segments ?? 1; if (key === 'ends') return d.ends ?? 0; if (key === 'endInsulation') return +endInsulOf(d).toFixed(2);
   if (FIELDS.some((f) => f.key === key && f.within === 'mix')) return num(propOf(d))[key];
   return key in d.port ? num(d.port)[key] : num(d)[key];
 }
@@ -87,7 +88,7 @@ export function setField(d: MotorDesign, key: string, v: number, sandbox = false
   if (key === 'caseOd' || key === 'grainLength') {
     const k = key === 'caseOd' ? x / d.caseOd : 1, held = (q: string, to: number, e: MotorDesign) => { const g = FIELDS.find((w) => w.key === q)!, [lo, hi] = rangeOf(g, e); return +(Math.round(Math.min(hi, Math.max(lo, to)) / g.step) * g.step).toFixed(4); };
     let e: MotorDesign = { ...d, [key]: x };
-    if (k !== 1) e = { ...e, port: scalePort(d.port, k), wall: held('wall', d.wall * k, e), insulation: held('insulation', d.insulation * k, e), grainLength: held('grainLength', d.grainLength, e) };
+    if (k !== 1) e = { ...e, port: scalePort(d.port, k), wall: held('wall', d.wall * k, e), insulation: held('insulation', d.insulation * k, e), grainLength: held('grainLength', d.grainLength, e), ...(d.endInsulation !== undefined ? { endInsulation: held('endInsulation', d.endInsulation * k, e) } : {}) };
     if (k !== 1 && d.bolts) { const sizes = boltSizes(e); e = setBolts(e, { size: sizes.find((q) => q >= d.bolts!.size * k - 0.6) ?? sizes[sizes.length - 1] }); }
     const g = Math.sqrt((k * e.grainLength) / d.grainLength), s = steady ? g : 1;
     return tidy({ ...e, throatD: held('throatD', d.throatD * s, e), exitD: held('exitD', d.exitD * s, e) });
@@ -164,6 +165,7 @@ export function randomDesign(r: () => number): MotorDesign {
   for (const k of Object.keys(CHOICES) as ChoiceKey[]) d = choose(d, k, pick(Object.keys(CHOICES[k])));
   d = choose(choose(d, 'caseMat', pick(Object.keys(CASE_METALS))), 'joint', r() < 0.7 ? 'flange' : 'thread'); d = setField(d, 'dome', 0.4 + 0.6 * r(), true);
   const k = d.caseOd / 200; for (const f of fieldsOf(d, true)) if (f.part === 'charge' && f.port) d = setField(d, f.key, (f.min + (f.max - f.min) * (0.15 + 0.7 * r())) * (f.scales ? k : 1), true);
+  if (r() < 0.5) d = setField(d, 'endInsulation', d.insulation * (1.5 + r()), true);
   // a nozzle for about 5 to 10 MPa, and a wall for 1.2 to 2.6 times that
   const p = propOf(d), want = 5 + 5 * r(), bb = burnBackOf(d, 160), A = Math.max(...bb.steps.map((s) => s.burnArea)), kn = (want * 1e6) ** (1 - p.n) / (p.rhoP * (p.a / 1000 / (1e6 ** p.n)) * p.cStar);
   d = setField(d, 'throatD', Math.sqrt((4 * A) / kn / Math.PI), true); d = setField(d, 'exitD', d.throatD * (2.2 + 0.9 * r()), true);
@@ -209,7 +211,7 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Review {
   const f = (v: number, k = 1) => v.toFixed(k), P = propOf(d), eps = (d.exitD / d.throatD) ** 2, At = (Math.PI * d.throatD ** 2) / 4;
   const low = Math.min(hot.impulse, cold.impulse), factor = hot.burstPressure / Math.max(...hotPressures(d, bb)), ri = caseRi(d), ro = d.caseOd / 2;
   const Me = machFromArea(eps, P.gamma), pMin = Math.min(...cold.frames.filter((q) => q.y <= 0.985 * bb.web).map((q) => q.p)), pe = pMin * pressureRatio(Me, P.gamma), ex = expansionState(pe, P_AMB), J = bb.portArea0 / At, hold = strengths(d), weak = hot.weakest, tMax = caseLimit(d);
-  const bond = bondPeakOf(d, nominal.burst ? fire(d, { tempC: T_REF, holds: true }, bb) : nominal, metalOf(d).heat); // as if it held, when it bursts
+  const bond = bondOf(d, hot.burst ? fire(d, { tempC: CONTRACT.tHot, holds: true }, bb) : hot, metalOf(d).heat); // as if it held, when it bursts
   const checks: Check[] = [
     { key: 'impulse', label: 'Total impulse', value: `${f(low / 1e3)} kN·s`, limit: `≥ ${CONTRACT.impulse / 1e3}`, pass: low >= CONTRACT.impulse, page: 'motor/propellant-grain',
       working: ['Impulse is the area under the thrust curve: I = ∫ F dt, with F = C_F · p · A_t. The wear of the throat is included.', `At −40 °C: ${f(cold.impulse / 1e3)} kN·s. At +60 °C: ${f(hot.impulse / 1e3)} kN·s. The lower one counts.`, `The charge holds ${f(nominal.propMass)} kg.`] },
@@ -217,8 +219,8 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Review {
       working: ['The surface moves back along its own normal, and its area is followed until the flame first reaches the case.', `Web ${f(bb.web)} mm. A long, thin star starts with more area and stays flatter.`] },
     { key: 'burst', label: 'Burst ÷ hottest peak', value: Number.isFinite(factor) ? f(factor, 2) : '–', limit: `≥ ${CONTRACT.burstFactor}`, pass: factor >= CONTRACT.burstFactor, page: 'motor/case-sizing',
       working: ['Lamé, at the bore: p_burst = σ (r_o² − r_i²) / (r_o² + r_i²).', `σ = ${d.uts} × ${d.jointEff} = ${f(d.uts * d.jointEff, 0)} MPa, r_i = ${f(ri, 2)} mm, r_o = ${f(ro, 1)} mm, so p_burst = ${f(hold.case)} MPa.`, ...(weak === 'case' ? [] : [`The ${weak === 'dome' ? 'domes fail' : 'closure fails'} first, at ${f(hot.burstPressure)} MPa, and that is what counts.`]), `The peak at +60 °C is ${f(hot.burstPressure / factor)} MPa.`] },
-    { key: 'heat', label: 'Case behind insulation', value: `${f(bond, 0)} °C`, limit: `≤ ${tMax}`, pass: bond <= tMax, page: 'motor/insulation',
-      working: ['Heat flow through the rubber and the metal, in one dimension, where the flame reaches the case first. The gas side comes from the Bartz correlation.', 'The peak comes after the burn, when heat is still soaking through the rubber.', ...(tMax < CONTRACT.tCase ? [`The customer allows ${CONTRACT.tCase} °C, but this case material only ${tMax} °C.`] : [])] },
+    { key: 'heat', label: 'Case behind insulation', value: `${f(bond.peak, 0)} °C`, limit: `≤ ${tMax}`, pass: bond.peak <= tMax, page: 'motor/insulation',
+      working: [`Judged on the hottest day: the motor starts at +60 °C, and the air outside is at 20 °C. The hotter of two places counts, and here that is ${bond.at === 'ends' ? 'at the ends' : 'behind the charge'}.`, `Behind the charge: ${f(bond.tube.peak, 0)} °C under ${f(d.insulation)} mm, ${bareCase(d) ? 'which is bare from ignition at the gaps or the burning ends' : `from the moment the flame gets there, in the last ${100 * LATE}% of the burn at the latest (a game value)`}.`, `At the ends: ${f(bond.ends.peak, 0)} °C under ${f(endInsulOf(d))} mm, bare from ignition. The gas wears ${f(bond.ends.worn)} mm away, with the heat that is in it, and the char goes ${f(bond.ends.char)} mm deep.`, 'Heat flow through the insulation and the wall, in one dimension, with the gas side from the Bartz correlation. The peak comes after the burn, when heat is still soaking through.', 'Left out: heat along the wall, radiation from the gas, and the heat that charring takes up.', ...(tMax < CONTRACT.tCase ? [`The customer allows ${CONTRACT.tCase} °C, but this case material only ${tMax} °C.`] : [])] },
     { key: 'nozzle', label: 'Exit ÷ outside pressure', value: f(ex.ratio, 2), limit: '≥ 0.4', pass: ex.state !== 'separated', page: 'motor/nozzle',
       working: ['Below about 0.4 of the outside pressure the jet is likely to separate from the cone (Summerfield).', `Area ratio ${f(eps)} gives Mach ${f(Me, 2)} at the exit, and ${f(pe, 3)} MPa at the lowest pressure of a cold firing, ${f(pMin)} MPa.`] },
     { key: 'port', label: 'Port ÷ throat area', value: f(J, 2), limit: '≥ 2', pass: J >= 2, page: 'motor/erosive-burning',

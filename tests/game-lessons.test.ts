@@ -21,7 +21,16 @@ test('segments hold the propellant that is left between the gaps, and burning en
   assert.ok(one.f.areaRatio > 2.2 && three.f.areaRatio < 1.25); near(at(cut(3, 0)).f.areaRatio, one.f.areaRatio, 1e-6);
   // the first area of a tube with burning ends, by hand: bores and faces
   const s = segmentsOf(three.d), R = Math.sqrt(three.bb.caseArea / Math.PI); near(three.bb.steps[0].burnArea, 3 * (Math.PI * 80 * s.each + 2 * Math.PI * (R * R - 1600)), 0.001);
-  assert.ok(seen(cut(3, 2), three.f, three.bb).bond > seen(round, one.f, one.bb).bond + 50); // the gaps leave the insulation bare
+  assert.ok(seen(cut(3, 2), three.f, three.bb).bond.tube.peak > seen(round, one.f, one.bb).bond.tube.peak + 50); // the gaps leave the insulation bare
+});
+test('the heat goals judge the case on the hottest day, against the limit of its own material', () => {
+  const l = LESSONS.find((q) => q.key === 'insulation')!, goal = l.goals[0], look = (d: MotorDesign) => { const { f, bb } = at(d), s = seen(d, f, bb); return { now: goal.now(s), ok: goal.ok(s), peak: s.bond.peak }; };
+  const steel = look(l.answer), wound = look(choose(l.answer, 'caseMat', 'carbon')); assert.match(steel.now, /^\d+ of 180 °C$/); assert.match(wound.now, /^\d+ of 120 °C$/); assert.ok(steel.ok && !wound.ok, JSON.stringify([steel, wound]));
+  assert.ok(!goal.ok(seen(l.start, at(l.start).f, at(l.start).bb)));
+  // the text of the lesson about wound cases gives a temperature
+  const metal = LESSONS.find((q) => q.key === 'metal')!; near(look(metal.answer).peak, +metal.why.match(/about (\d+) °C after/)![1], 0.03);
+  // a round bore meets the flame last, but its case does get warm, and the ends of the motor do not wait for the flame
+  const w = LESSONS.find((q) => q.key === 'whole')!, s = seen(w.start, at(w.start).f, at(w.start).bb); assert.ok(s.bond.tube.peak > 75 && s.bond.ends.peak > 180 && s.bond.at === 'ends', JSON.stringify(s.bond)); assert.ok(!w.goals.find((g) => g.label.startsWith('Case within'))!.ok(s));
 });
 test('a round bore can meet the nozzle line of the contract', () => { assert.ok(review(cut(3, 2)).checks.find((c) => c.key === 'nozzle')!.pass); });
 

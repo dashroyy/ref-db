@@ -96,6 +96,6 @@ test('random sandbox designs burn out in a finite time and have finite temperatu
     let d = setMetal({ ...D, port: pick(Object.values(PORTS)) }, pick(Object.keys(CASE_METALS)));
     for (const f of fieldsOf(d, true)) d = setField(d, f.key, f.min + (f.max - f.min) * (0.15 + 0.7 * R()), true);
     const f = fire({ ...d, uts: 1e6 }, { tempC: 20 }, burnBackOf(d)); assert.ok(f.burnTime > 0 && f.burnTime < 100 && Number.isFinite(f.peak) && Number.isFinite(f.impulse), JSON.stringify(d));
-    if (i % 6 === 0) { const h = heatOf(d, f, [{ ratio: 1, layers: [{ m: GRAPHITE, t: 20 }] }], metalOf(d).heat); assert.ok([...h.caseAt(f.burnTime + 50), ...h.nozzleAt(3), h.bondPeak].every(Number.isFinite), JSON.stringify(d)); }
+    if (i % 6 === 0) { const h = heatOf(d, f, [{ ratio: 1, layers: [{ m: GRAPHITE, t: 20 }] }], metalOf(d).heat); assert.ok([...h.rowsAt(f.burnTime + 50), ...h.nozzleAt(3), ...h.angle, ...h.along, h.bondPeak, h.outside(f.burnTime + 50, 0, 1)].every(Number.isFinite), JSON.stringify(d)); }
   }
 });
