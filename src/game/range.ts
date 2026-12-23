@@ -9,7 +9,7 @@ import { makeSparks, stepPieces, type Piece } from './particles.ts';
 import { makeSmoke } from './smoke.ts';
 import { dress, noise, ownMaterials, rng, texture, normalMap, type Materials } from './materials.ts';
 import type { Heat } from '../lib/game/heat.ts';
-import { caseRi, frameAt, grainOd, propOf, type Firing, type MotorDesign } from '../lib/game/motor.ts';
+import { caseRi, frameAt, grainOd, propOf, P_AMB, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 export const AXIS = 1.25; // height of the motor above the ground, m
 
@@ -168,7 +168,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   const setDesign = (d: MotorDesign) => {
     reset(); if (d !== design) { design = d; dress(M, d); dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(d, M, FULL, 128); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); }
     const { path, exitX } = nozzlePath(d); field.shape(grainOd(d) / 2, d.caseOd / 2, domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
-    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); plume.size(d.exitD / 2000 / K); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x, exit.x); smoke.u.uFrom.value.copy(exit);
+    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); plume.size(d.exitD / 2000 / K, ([[-d.grainLength / 2, -1], [d.grainLength / 2, -1], ...path] as [number, number][]).map(([x, r]) => [(x - exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K])); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x, exit.x); smoke.u.uFrom.value.copy(exit);
     fires.forEach((l, i) => l.position.copy(exit).add(new THREE.Vector3([0.35, 1.7, 3.7][i] * K, 0.05, 0)));
   };
   dress(M, first); setDesign(first);
@@ -186,8 +186,8 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
     smoke.u.uL1.value.set(...(q.l1 as unknown as [number, number, number])); smoke.u.uC1.value.set(...(q.c1 as unknown as [number, number, number])); smoke.u.uC2.value.set(...(q.c2 as unknown as [number, number, number])); smoke.u.uSky.value.set(...(q.s as unknown as [number, number, number])); plume.u.uAmb.value.set(...(q.c1.map((c, i) => 0.55 * c + 0.3 * q.c2[i] + q.s[i]) as [number, number, number]));
   };
   /** What comes out now: the flow, and the smoke worked out from the motor and the air. */
-  const setExhaust = (f: { a: Level; b: Level; k: number } | null, s: Smoke | null) => {
-    if (f) plume.flow(f.a, f.b, f.k); if (!s || !(s.total > 0)) { cover = 0; return; }
+  const setExhaust = (f: { a: Level; b: Level; k: number; shift: number } | null, s: Smoke | null, p: number, bore: number) => {
+    plume.chamber(Math.log(p / P_AMB), prop.tFlame / 1000, bore / 1000 / K); if (f) plume.flow(f.a, f.b, f.k, f.shift); if (!s || !(s.total > 0)) { cover = 0; return; }
     const m = Math.max(1e-6, s.solids / Math.max(1e-6, prop.ash)), tone = 0.8 - 0.62 * Math.min(1, s.dark * 1.4); // m: the flow of gas, kg/s
     cover = 1 - Math.exp(-s.depth / 3.8); plume.u.uHaze.value = (3000 * K * s.haze) / m; plume.u.uSoot.value = (5000 * K * s.soot) / m; plume.u.uTone.value.set(tone, tone * 0.985, tone * 0.97); smoke.u.uTint.value.copy(plume.u.uTone.value);
   };
@@ -205,7 +205,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
       // the thrust rises over about a tenth of a second and dies away over a few tenths: eased for the eye, not computed
       const want = on && !hit ? Math.min(1.5, now!.F / Fref) * Math.min(1, t / 0.12) : 0; power += (want - power) * (1 - Math.exp(-dt * (burstDone ? 60 : want > power ? 30 : 7))); if (power < 0.001) power = 0;
       const flick = calm ? 1 : 1 + 0.1 * Math.sin(t * 61) * Math.sin(t * 37.3) + 0.06 * Math.sin(t * 143);
-      plume.set(power, t + 20); for (const l of fires) l.intensity = 52 * l.userData.k * K ** 1.4 * prop.glow * power * flick;
+      plume.set(power, t + 20, !f); for (const l of fires) l.intensity = 52 * l.userData.k * K ** 1.4 * prop.glow * power * flick;
       flashK *= Math.exp(-dt * 13); flash.intensity = (calm ? 160 : 620) * flashK; smoke.u.uFlash.value = (calm ? 3 : 10) * flashK;
       smoke.u.uGlow.value = power * flick; beamM.uniforms.uK.value = beams * (1 + 0.6 * Math.min(1, smoke.count() / 500));
       if (power > 0.03) {

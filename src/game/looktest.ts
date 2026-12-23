@@ -19,7 +19,7 @@ import { makeGuide } from './guide.ts';
 import { makeRange } from './range.ts';
 import { makeSound } from './sound.ts';
 import { makeFlow } from './flow.ts';
-import { makeFlowPanel, QUANTITIES } from './flowpanel.ts';
+import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
 import { jetOf, loudness, noiseOf, smokeOf } from '../lib/game/exhaust.ts';
 import { nozzlePath, nozzleStations, overall, type PartKey } from './geometry.ts';
 import type { BurnBack } from '../lib/grain.ts';
@@ -205,11 +205,15 @@ function start() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.onclick = () => look(viewOf(b.dataset.view!));
   // one layer at a time on the cutaway, and one camera at a time
   const setLayer = (v: typeof layer) => { layer = v; if (v !== 'none') { setSection(true); if (view !== 'normal') setView('normal'); if (v !== 'wear' && $('b-explode').getAttribute('aria-pressed') === 'true') setExplode(false); } studio.setFlow(v === 'flow'); studio.setBurnMap(v === 'map'); studio.setWear(v === 'wear'); if (v === 'flow') studio.refreshFlow(); menus(); legend(); setBurn(webT); };
-  const vs = $<HTMLSelectElement>('v-studio'), vr = $<HTMLSelectElement>('v-range'), menus = () => { vs.value = layer !== 'none' ? layer : view === 'uv' ? '' : view === 'normal' ? '' : view; vr.value = view === 'ir' || view === 'uv' ? view : ''; };
-  vs.onchange = () => { const v = vs.value; if (v === 'ir' || v === 'lamp') { setView(v); return; } if (view !== 'normal') setView('normal'); setLayer((v || 'none') as typeof layer); if (v === 'wear') look(viewOf('studio.nozzle')); }; vr.onchange = () => setView((vr.value || 'normal') as View);
+  const vs = $<HTMLSelectElement>('v-studio'), vr = $<HTMLSelectElement>('v-range'), menus = () => { vs.value = layer !== 'none' ? layer : view === 'uv' ? '' : view === 'normal' ? '' : view; vr.value = view === 'ir' || view === 'uv' ? view : cfd ? `cfd-${exhaust.quantity}` : ''; };
+  let cfd = false, cfdEnds: string[] = [], pointed = ''; vr.querySelector('optgroup')!.replaceChildren(...QUANTITIES.map(([v, n]) => h('option', { value: `cfd-${v}` }, n)));
+  /** The solved flow, drawn over the motor and the jet in place of the flame. */
+  const setCfd = (of: Quantity | null) => { cfd = !!of; if (of) exhaust.quantity = of; range.cut(cfd); $('b-cut').setAttribute('aria-pressed', String(cfd)); };
+  vs.onchange = () => { const v = vs.value; if (v === 'ir' || v === 'lamp') { setView(v); return; } if (view !== 'normal') setView('normal'); setLayer((v || 'none') as typeof layer); if (v === 'wear') look(viewOf('studio.nozzle')); }; vr.onchange = () => { const v = vr.value, of = v.startsWith('cfd-') ? (v.slice(4) as Quantity) : null; setCfd(of); setView((of ? 'normal' : v || 'normal') as View); };
   const setSection = press('b-section', (v) => { studio.setSection(v); if (!v && layer !== 'none') setLayer('none'); if (v && view === 'lamp') setView('normal'); }, true);
   const setExplode = press('b-explode', (v) => { studio.setExplode(v); if (v && layer !== 'none') setLayer('none'); });
   const setView = (v: View, rebuild = true) => {
+    if (v !== 'normal' && cfd) setCfd(null);
     if (v !== view) { applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 }); applyView(range.scene, 'normal', range.field, { ground: 14, lamp: 20 }); view = v; dev = 0; if (v !== 'normal' && layer !== 'none') setLayer('none'); if (v === 'lamp') setSection(false); if (rebuild) build(); }
     menus(); legend();
   };
@@ -217,11 +221,13 @@ function start() {
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sensors]')) b.onclick = () => toggleSensors(!sensors);
   const bar = (f: (x: number) => number[]) => `linear-gradient(90deg, ${Array.from({ length: 16 }, (_, i) => `rgb(${f(i / 15).map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255)).join(',')})`).join(',')})`;
+  const CFD_NOTE = 'Solved for this motor. Point at the flow to read it.';
   const legend = () => {
     const box = $('legend'); box.hidden = true; const put = (title: string, scale: ((x: number) => number[]) | null, ends: string[], note: string, ...more: Node[]) => { box.hidden = false; box.replaceChildren(h('b', {}, title), ...(scale ? [Object.assign(h('div', { className: 'bar' }), {}), h('div', { className: 'ends' }, ...ends.map((e) => h('span', {}, e)))] : []), h('small', { id: 'l-note' }, note), ...more); if (scale) (box.querySelector('.bar') as HTMLElement).style.background = bar(scale); };
     if (view === 'ir') put('Infrared camera', iron, wide ? ['−20', '100', '700', '3000 °C'] : ['10', '80', '150 °C'], mode === 'studio' ? 'Case, insulation and nozzle are calculated. Move the time to see the heat soak through after the burn.' : 'Case and nozzle are calculated. The exhaust and the ground are drawn.', h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; legend(); } }));
     else if (view === 'uv') put('Ultraviolet camera', (x) => [x * x * 0.8 + 0.1 * x, x * x * 0.7, x], ['Dark', 'Bright'], 'Drawn. The flame is bright in UV, and cool smoke does not hide it here.');
     else if (view === 'lamp') put('UV lamp and penetrant', null, [], 'The case with the missed weld flaw. Dye bleeds out and glows green. It only finds flaws that are open to the surface.', h('a', { href: `${site}make/ndt/`, target: '_blank', rel: 'noopener' }, 'NDT'));
+    else if (mode === 'range' && cfd) put(QUANTITIES.find(([v]) => v === exhaust.quantity)![1], turbo, cfdEnds, pointed || CFD_NOTE);
     else if (mode === 'studio' && layer === 'flow') { const s = h('select', { 'aria-label': 'Flow quantity' }, ...([['mach', 'Mach number'], ['temp', 'Gas temperature'], ['press', 'Pressure ÷ chamber']] as const).map(([v, n]) => h('option', { value: v, selected: v === flowOf }, n))); s.onchange = () => { flowOf = s.value as FlowOf; studio.setFlowOf(flowOf); legend(); }; const m = studio.machMax; put('Flow, 1D solution drawn in 3D', turbo, flowOf === 'mach' ? ['0', `Mach ${m.toFixed(1)}`] : flowOf === 'temp' ? [`${gasTemp(m, propOf(D)).toFixed(0)}`, `${gasTemp(0, propOf(D)).toFixed(0)} °C`] : ['0', '1'], flowOf === 'mach' ? 'Square-root scale' : 'Linear scale', s); }
     else if (mode === 'studio' && layer === 'map') put('When the flame arrives', (x) => turbo(0.06 + 0.88 * x), ['0 s', `${ref.burnTime.toFixed(1)} s`], 'One band is 0.5 s. Wide bands burn fast.');
     else if (mode === 'studio' && layer === 'wear') put(`Throat wear, drawn ×${WEAR_X}`, null, [], '');
@@ -322,8 +328,15 @@ function start() {
     if (r.pass) card(); else { verdict('', ''); lose('Contract lost', `${CONTRACT.customer} rejected the batch: ${miss.length} of ${r.checks.length} lines missed`, 'contract', 0, card); }
   };
   // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
-  const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, top) => { range.cutU.uOf.value = QUANTITIES.findIndex(([v]) => v === of); range.cutU.uTop.value = top; }), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;
-  press('b-cut', (v) => range.cut(v));
+  const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, low, top, ends) => { const u = range.cutU; u.uOf.value = CODE[of]; u.uLow.value = low; u.uTop.value = top; if (ends.join() !== cfdEnds.join() || vr.value !== `cfd-${of}`) { cfdEnds = ends; if (cfd) { menus(); legend(); } } }), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;
+  $('b-cut').onclick = () => { const on = !cfd; setCfd(on ? exhaust.quantity : null); setView('normal'); };
+  // the pointer reads the flow in the 3D view, on the upright plane through the axis
+  const aim = new THREE.Raycaster(), wall0 = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), spot = new THREE.Vector3(), at2 = new THREE.Vector2(); let hover: [number, number] | null = null;
+  canvas.addEventListener('pointermove', (e) => { hover = [e.offsetX, e.offsetY]; }); canvas.addEventListener('pointerdown', (e) => { hover = [e.offsetX, e.offsetY]; }); canvas.addEventListener('pointerleave', () => { hover = null; });
+  const readFlow = (p: number, showing: boolean) => {
+    let s = ''; if (hover && showing) { at2.set((hover[0] / canvas.clientWidth) * 2 - 1, 1 - (hover[1] / canvas.clientHeight) * 2); aim.setFromCamera(at2, cam); if (aim.ray.intersectPlane(wall0, spot)) { const d = shotDesign(), re = d.exitD / 2000, x = (spot.x - range.exit.x) / re, r = Math.abs(spot.y - range.exit.y) / re; s = exhaust.readAt(x, r); if (!s && x < exhaust.nozzleFrom && x > -(d.grainLength + 400 * (d.caseOd / 200)) / 1000 / re && r < d.caseOd / d.exitD) s = `Chamber: ${p.toFixed(2)} MPa, ${Math.round(propOf(d).tFlame - 273)} °C`; } }
+    pointed = s || (!exhaust.solved ? 'Solving the flow. The flame shows until it is ready.' : !firing ? 'The flow just after ignition. Fire the motor to see it change.' : CFD_NOTE); num('l-note', pointed);
+  };
   const wantFlow = (d: MotorDesign, f: Firing, early = false) => { const ig = f.frames.find((v) => v.t > 0.05) ?? f.frames[0]; flow.want(d, f.peak, ig.p, early); };
   /** Everything that leaves the nozzle at this instant. Returns what the camera hears, dB, and the pitch. */
   const breathe = () => {
@@ -331,7 +344,8 @@ function start() {
     const live = !!firing && t >= 0 && t < firing.burnTime && !range.burst, g = live ? frameAt(firing!, t) : (f.frames.find((v) => v.t > 0.05) ?? f.frames[0]), jet = jetOf(d, Math.max(0.3, g.p), g.throat), sm = smokeOf(d, jet, val('w-wet'), (heatOfFiring(d, f)?.char ?? 0), f.burnTime), noise = noiseOf(d, jet);
     TO.copy(cam.position).sub(range.exit); const dist = Math.max(0.3, TO.length()), angle = (Math.acos(Math.max(-1, Math.min(1, TO.x / dist))) * 180) / Math.PI;
     if (Math.abs(clock - shownAt) > 0.12 || shownAt < 0) { shownAt = clock; exhaust.show(g.p, live && range.power > 0.05, jet, sm, noise, { dist, angle }); }
-    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null); return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz };
+    const burnt = shot === 'own' ? bb : bbS, i = burnt.steps.findIndex((v) => v.y >= g.y), port = burnt.steps[i < 0 ? burnt.steps.length - 1 : i].portArea; if (cfd) readFlow(g.p, !firing || live);
+    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p, Math.sqrt(port / Math.PI)); range.cutU.uGain.value = 1 / Math.max(0.3, expo); return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz };
   };
   const newOrder = () => { roll(); for (const id of ['c-peak', 'c-time', 'c-imp']) $<HTMLInputElement>(id).value = ''; num('c-temp', `${order.tempC} °C`.replace('-', '−')); };
   newOrder();

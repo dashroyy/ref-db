@@ -7,9 +7,12 @@ import { h } from './panel.ts';
 import type { Flow } from './flow.ts';
 import { turbo } from './studio.ts';
 
-export type Quantity = 'mach' | 'press' | 'temp' | 'gas';
-export const QUANTITIES: [Quantity, string][] = [['mach', 'Mach number'], ['press', 'Pressure'], ['temp', 'Gas temperature'], ['gas', 'Share of exhaust']];
-type Mix = { a: Level; b: Level; k: number };
+export type Quantity = 'mach' | 'press' | 'whole' | 'temp' | 'gas';
+/** What the shader of the section calls them. */
+export const CODE: Record<Quantity, number> = { mach: 0, press: 1, temp: 2, gas: 3, whole: 4 };
+export const QUANTITIES: [Quantity, string][] = [['mach', 'Mach number'], ['press', 'Pressure in the jet'], ['whole', 'Pressure, chamber to jet'], ['temp', 'Gas temperature'], ['gas', 'Share of exhaust']];
+type Mix = { a: Level; b: Level; k: number; shift: number };
+const mpa = (v: number) => v.toFixed(v < 1 ? 3 : v < 10 ? 2 : 1), times = (v: number) => v.toFixed(v < 10 ? 2 : 0);
 const W = 432, H = 150, HALF = 4.2, REACH = 24; // picture, px; and what it shows, exit radii
 
 const pick = (data: Float32Array, w: number, hh: number, x: number, y: number, out: number[], k: number) => { // bilinear, x and y in cells
@@ -21,13 +24,13 @@ export function flowAt(f: Mix, x: number, r: number): number[] | null {
   const out = [0, 0, 0, 0];
   if (x < 0) {
     const X = f.a.x, n = NOZ.w; if (x < X[0]) return null; let i = 0; while (i < n - 1 && X[i + 1] < x) i++; const s = (x - X[i]) / (X[i + 1] - X[i]), wall = f.a.r[i] + s * (f.a.r[i + 1] - f.a.r[i]); if (r > wall) return null;
-    for (const [l, k] of [[f.a, 1 - f.k], [f.b, f.k]] as const) pick(l.noz, NOZ.w, NOZ.h, i + s - 0.5, (r / wall) * NOZ.h - 0.5, out, k); return out;
+    for (const [l, k] of [[f.a, 1 - f.k], [f.b, f.k]] as const) pick(l.noz, NOZ.w, NOZ.h, i + s - 0.5, (r / wall) * NOZ.h - 0.5, out, k); out[1] += f.shift; return out;
   }
   const L = f.a.first + (f.b.first - f.a.first) * f.k, y = Math.min(1, r / HEIGHT) ** (1 / JET.bend) * JET.h - 0.5;
   for (const [l, k] of [[f.a, 1 - f.k], [f.b, f.k]] as const) pick(l.jet, JET.w, JET.h, ((x * l.first) / L / LENGTH) * JET.w - 0.5, y, out, k); return out;
 }
 
-export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, changed: (q: Quantity, top: number) => void) {
+export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, changed: (q: Quantity, low: number, top: number, ends: string[]) => void) {
   let of: Quantity = 'mach', d!: MotorDesign, drawn = '', mix: Mix | null = null, solved = false, loudest = 0, mouse: [number, number] | null = null;
   const pic = h('canvas', { width: W, height: H, id: 'cfd', 'aria-label': 'Section through the nozzle and the jet, in false colour' }) as HTMLCanvasElement, line = h('canvas', { width: W, height: 92, id: 'cfd-axis', 'aria-label': 'Pressure along the axis of the jet' }) as HTMLCanvasElement;
   const sel = h('select', { id: 'cfd-of', 'aria-label': 'Quantity shown' }, ...QUANTITIES.map(([v, n]) => h('option', { value: v }, n))) as HTMLSelectElement, bar = h('div', { className: 'bar' }), ends = h('div', { className: 'ends' }), probe = h('p', { className: 'probe', role: 'status' }), dl = h('dl'), says = h('p', { className: 'hint' }), smokeDl = h('dl'), smokeSays = h('p', { className: 'hint' }), noiseDl = h('dl'), noiseSays = h('p', { className: 'hint' });
@@ -38,17 +41,18 @@ export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, change
     h('details', { className: 'about' }, h('summary', {}, 'What is solved, and what is not'), h('p', {}, 'The Euler equations for a round nozzle and jet, second order, on 248 by 52 cells, with an eddy viscosity for the mixing. Your nozzle is solved at a row of chamber pressures, and the picture moves between them as the pressure changes.'), h('p', {}, 'Left out: the boundary layer, flow that leaves the wall, burning of the exhaust in the air, drag of the particles, and the wear of the throat. The strength of the shocks far down the jet depends on the mixing model.'), link('perform/nozzle', 'Nozzle page')),
     h('h2', { className: 'gap' }, 'Smoke'), smokeDl, smokeSays, h('h2', { className: 'gap' }, 'Noise'), noiseDl, noiseSays);
   const rows = (e: HTMLElement, r: [string, string][]) => { const s = JSON.stringify(r); if (e.dataset.s === s) return; e.dataset.s = s; e.replaceChildren(...r.flatMap(([a, b]) => [h('dt', {}, a), h('dd', { className: 'n' }, b)])); }, say = (e: HTMLElement, t: string) => { if (e.textContent !== t) e.textContent = t; };
-  const top = () => (of === 'mach' ? Math.ceil(2 * Math.max(mix?.a.n.machMax ?? 4, mix?.b.n.machMax ?? 4)) / 2 : of === 'press' ? Math.log(4) : of === 'temp' ? Math.ceil((mix?.a.tc ?? 3000) / 250) / 4 : 1);
-  const share = (v: number[], t: number) => (of === 'mach' ? v[0] / t : of === 'press' ? 0.5 + v[1] / (2 * t) : of === 'temp' ? v[2] / t : v[3]);
+  const top = () => (of === 'mach' ? Math.ceil(2 * Math.max(mix?.a.n.machMax ?? 4, mix?.b.n.machMax ?? 4)) / 2 : of === 'press' ? Math.log(4) : of === 'whole' ? Math.log(Math.ceil(flow.peak) / P_AMB) : of === 'temp' ? Math.ceil((mix?.a.tc ?? 3000) / 250) / 4 : 1);
+  const low = () => (of === 'press' ? -Math.log(4) : of === 'whole' ? Math.log(0.02 / P_AMB) : 0), share = (v: number[], l: number, t: number) => (v[CODE[of] === 4 ? 1 : CODE[of]] - l) / (t - l);
+  const tell = (v: number[]) => `Mach ${v[0].toFixed(2)}, ${mpa(P_AMB * Math.exp(v[1]))} MPa (${times(Math.exp(v[1]))} × outside), ${Math.round(v[2] * 1000 - 273)} °C, ${Math.round(100 * Math.min(1, v[3]))}% exhaust`;
   const x0 = () => mix!.a.x[0], toX = (px: number) => x0() + (px / W) * (REACH - x0());
   const paint = () => {
-    if (!mix) return; const g = pic.getContext('2d')!, im = g.createImageData(W, H), t = top();
+    if (!mix) return; const g = pic.getContext('2d')!, im = g.createImageData(W, H), t = top(), l = low();
     for (let i = 0; i < W; i++) for (let j = 0; j < H / 2; j++) {
-      const v = flowAt(mix, toX(i + 0.5), ((j + 0.5) / (H / 2)) * HALF), c = v ? turbo(Math.min(0.985, Math.max(0.015, share(v, t)))) : [0.13, 0.17, 0.21];
+      const v = flowAt(mix, toX(i + 0.5), ((j + 0.5) / (H / 2)) * HALF), c = v ? turbo(Math.min(0.985, Math.max(0.015, share(v, l, t)))) : [0.13, 0.17, 0.21];
       for (const q of [H / 2 + j, H / 2 - 1 - j]) { const n = 4 * (q * W + i); im.data[n] = 255 * c[0]; im.data[n + 1] = 255 * c[1]; im.data[n + 2] = 255 * c[2]; im.data[n + 3] = solved || !v ? 255 : 70; }
     }
     g.putImageData(im, 0, 0);
-    ends.replaceChildren(...(of === 'mach' ? ['0', `Mach ${t.toFixed(1)}`] : of === 'press' ? ['¼ of outside', 'Outside', '4 times'] : of === 'temp' ? ['−273', `${Math.round(t * 1000 - 273)} °C`] : ['Air', 'Exhaust']).map((s) => h('span', {}, s))); changed(of, t);
+    const marks = of === 'whole' ? ['0.02 MPa', mpa(Math.sqrt(0.02 * Math.ceil(flow.peak))), `${Math.ceil(flow.peak)} MPa`] : of === 'mach' ? ['0', `Mach ${t.toFixed(1)}`] : of === 'press' ? ['¼ of outside', 'Outside', '4 times'] : of === 'temp' ? ['−273', `${Math.round(t * 1000 - 273)} °C`] : ['Air', 'Exhaust']; ends.replaceChildren(...marks.map((s) => h('span', {}, s))); changed(of, l, t, marks);
     // pressure along the axis
     const c = line.getContext('2d')!, hh = line.height, Y = (lnp: number) => hh / 2 - (Math.min(1.75, Math.max(-1.75, lnp)) / 1.75) * (hh / 2 - 5); c.clearRect(0, 0, W, hh); c.lineWidth = 1.5; c.strokeStyle = 'rgba(150,182,200,.35)'; c.fillStyle = '#a3b3bd'; c.font = '19px Saira Semi Condensed, sans-serif';
     for (const [p, n] of [[4, '4'], [1, '1'], [0.25, '¼']] as const) { const y = Y(Math.log(p)); c.beginPath(); c.moveTo(22, y); c.lineTo(W, y); c.stroke(); c.fillText(n, 4, y + 7); }
@@ -57,18 +61,21 @@ export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, change
   };
   const read = () => {
     const [x, r] = mouse ?? [0, 0], v = mouse && solved && mix ? flowAt(mix, x, r) : null;
-    say(probe, !solved ? '' : v ? `Mach ${v[0].toFixed(2)}, ${Math.exp(v[1]).toFixed(2)} × outside pressure, ${Math.round(v[2] * 1000 - 273)} °C, ${Math.round(100 * Math.min(1, v[3]))}% exhaust` : mouse ? 'Nozzle wall' : 'Point at the picture to read the flow there.');
+    say(probe, !solved ? '' : v ? tell(v) : mouse ? 'Nozzle wall' : 'Point at the picture to read the flow there.');
   };
   const point = (e: PointerEvent) => { if (!mix) return; const b = pic.getBoundingClientRect(); mouse = [toX(((e.clientX - b.left) / b.width) * W), Math.abs(((e.clientY - b.top) / b.height) * 2 - 1) * HALF]; read(); };
   pic.onpointermove = point; pic.onpointerdown = point; pic.onpointerleave = () => { mouse = null; read(); }; sel.onchange = () => { of = sel.value as Quantity; drawn = ''; };
   return {
-    get quantity() { return of; },
+    get quantity() { return of; }, set quantity(v: Quantity) { of = v; sel.value = v; drawn = ''; },
+    /** The flow in words at a point in exit radii from the exit, for the pointer in the 3D view. */
+    readAt(x: number, r: number) { const v = mix && solved ? flowAt(mix, x, r) : null; return v && (x < 0 || (r < HEIGHT && x < LENGTH)) ? tell(v) : ''; },
+    get nozzleFrom() { return mix ? mix.a.x[0] : 0; }, get solved() { return solved; },
     set design(v: MotorDesign) { d = v; drawn = ''; loudest = 0; },
     quiet() { loudest = 0; },
     /** Bring the panel to a chamber pressure. `live` while the motor burns; `heard` is the noise and where the camera is. */
     show(p: number, live: boolean, jet: Jet, s: Smoke, noise: Noise, at: { dist: number; angle: number }) {
       const now = flow.at(p), st = flow.state, near = now && (Math.abs(Math.log(p / now.a.p)) < Math.abs(Math.log(p / now.b.p)) ? now.a : now.b), eps = (d.exitD / d.throatD) ** 2, exitP = near?.solved ? (near.n.exitP * p) / near.p : jet.exitRatio, parted = exitP < SEPARATION_RATIO; // inside the nozzle the flow ÷ chamber pressure is always the same
-      if (now) { mix = now; solved = now.solved; const key = `${now.a.p}/${now.b.p}/${now.k.toFixed(2)}/${solved}/${of}`; if (key !== drawn) { drawn = key; paint(); read(); } }
+      if (now) { mix = now; solved = now.solved; const key = `${now.a.p}/${now.b.p}/${now.k.toFixed(2)}/${now.shift.toFixed(1)}/${solved}/${of}/${Math.ceil(flow.peak)}`; if (key !== drawn) { drawn = key; paint(); read(); } }
       const n = (f: (l: Level) => number) => { if (!mix) return NaN; const a = f(mix.a), b = f(mix.b); return a + (b - a) * mix.k; }, De = d.exitD, one = thrustCoefficient(mix?.a.gamma ?? 1.2, eps, p, P_AMB, divergence(d.coneDeg)), ok = solved && !parted, f = (v: number, k: number) => (ok && Number.isFinite(v) ? v.toFixed(k) : '–');
       rows(dl, [['Chamber pressure', `${p.toFixed(1)} MPa`], ['Exit Mach number', f(n((l) => l.n.exitMach), 2)], ['Exit pressure ÷ outside', f(exitP, 2)], ['Thrust coefficient', f(near ? near.n.cf + eps * P_AMB * (1 / near.p - 1 / p) : NaN, 3)], ['By 1D theory', one.cf.toFixed(3)], ['Mass flow', `${jet.mdot.toFixed(2)} kg/s`], ['Exhaust speed', `${Math.round(jet.speed)} m/s`], ['First shock on the axis', ok ? `${Math.round(n((l) => l.n.peaks[0] ?? l.first / 2) * De)} mm` : '–'], ['Undisturbed core', ok ? `${(n((l) => l.n.core) * De / 1000).toFixed(2)} m` : '–']]);
       const kind = expansionState(exitP, 1).state;

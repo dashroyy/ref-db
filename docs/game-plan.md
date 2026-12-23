@@ -255,6 +255,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   drawn from it. The tests hold the thrust coefficient to 1.5% of 1D theory and the shock spacing to 15% of Prandtl and
   Pack. Left out: boundary layer, separation (below 0.4 of the outside pressure the last case is held), burning in the
   air, particle drag, throat wear.
+- **CFD view:** in the camera menu, or by its button: Mach number, pressure in the jet, pressure from the chamber to the
+  jet (log scale), temperature or share of exhaust, drawn over the motor and the jet. The pointer reads the values. The
+  chamber has one pressure, and is drawn at its mean bore.
 - **Smoke:** particles from the propellant, droplets in air above 50% humidity, and soot from the charred insulation. The
   shares of each propellant are game values. The optical depth across the jet sets how much the drawn smoke hides.
 - **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 55° from the jet and the
