@@ -33,7 +33,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
         vec3 day = mix(vec3(0.62, 0.72, 0.82), vec3(0.10, 0.24, 0.52), pow(y, 0.55));
         if (uHour > 0.0) { vec2 q = v.xz / (y + 0.16); float n = texture2D(uTile, q * vec2(0.055, 0.10)).r * 0.62 + texture2D(uTile, q * vec2(0.19, 0.33) + 0.3).r * 0.38, k = smoothstep(0.50, 0.74, n) * smoothstep(0.02, 0.22, y); dusk += k * (vec3(0.17, 0.075, 0.055) + vec3(0.55, 0.22, 0.08) * pow(sd, 4.0)); day = mix(day, vec3(0.86, 0.90, 0.95), 0.55 * k); } // thin high clouds
         c = uHour < 1.0 ? mix(c, dusk, uHour) : mix(dusk, day, uHour - 1.0); gl_FragColor = vec4(c, 1.0); }`,
-  })); add(sky, undefined, false);
+  })); sky.renderOrder = 3; add(sky, undefined, false);
   const { mirror, u: land, world: landLook } = makeGround(scene); (sky.material as THREE.ShaderMaterial).uniforms.uTile = land.uTile;
 
   // The stand: a thrust block, a load cell, and a painted frame of beams (stand.ts)

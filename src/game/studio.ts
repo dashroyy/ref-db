@@ -52,7 +52,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.36; floor.receiveShadow = true; scene.add(floor);
   // a soft horizon: the room is a little lighter where the floor ends
   const room = new THREE.Mesh(new THREE.SphereGeometry(18, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uView: { value: 0 }, uC: { value: new THREE.Color(HORIZON) } }, vertexShader: 'varying float vY; void main(){ vY = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 uC; uniform float uView; varying float vY; void main(){ if (uView > 0.5) { gl_FragColor = vec4(uView < 1.5 ? 4.0 : 0.0, 0.0, 0.0, 1.0); return; } gl_FragColor = vec4(uC * mix(1.15, 0.32, smoothstep(0.0, 0.6, vY)), 1.0); }' })); room.renderOrder = -1; scene.add(room);
+    fragmentShader: 'uniform vec3 uC; uniform float uView; varying float vY; void main(){ if (uView > 0.5) { gl_FragColor = vec4(uView < 1.5 ? 4.0 : 0.0, 0.0, 0.0, 1.0); return; } gl_FragColor = vec4(uC * mix(1.15, 0.32, smoothstep(0.0, 0.6, vY)), 1.0); }' })); floor.renderOrder = 1; room.renderOrder = 2; scene.add(room); // last, so that what the motor hides is not drawn twice
 
   let design = first, cut!: Motor, whole!: Motor; const root = new THREE.Group(); root.position.x = -0.1; scene.add(root);
 

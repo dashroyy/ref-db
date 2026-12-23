@@ -45,7 +45,7 @@ export function makeGround(scene: THREE.Scene) {
       .replace('#include <normal_fragment_maps>', '{ vec2 n = (slope * 2.0 - 1.0) * bumpy; normal = normalize((viewMatrix * vec4(n.x, 1.0, n.y, 0.0)).xyz); }')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= mix(0.35, 1.0, sheen * sheen);');
   };
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 72), groundM); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 72), groundM); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 1; scene.add(ground); // ground, hills and sky are drawn last, near to far, so that nothing hidden is worked out
 
   const mirror = new Reflector(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), {
     textureWidth: 960, textureHeight: 540, clipBias: 0.002, multisample: 0,
@@ -69,7 +69,7 @@ export function makeGround(scene: THREE.Scene) {
     for (let i = 0; i <= N; i++) { const t = (i / N) * 2 * Math.PI, h = top[i % N], slope = (top[(i + 2) % N] - top[(i + N - 2) % N]) * 0.16; for (const [k, c] of [[0, 1.16], [0.55, 1 + slope], [1, 0.94 + slope]]) { pos.push(R * Math.cos(t), -1.5 + (h + 1.5) * k, R * Math.sin(t)); nor.push(-0.8 * Math.cos(t), 0.6, -0.8 * Math.sin(t)); col.push(c, c, c); } }
     for (let i = 0; i < N; i++) for (const k of [0, 1]) { const q = 3 * i + k; idx.push(q, q + 1, q + 3, q + 1, q + 4, q + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }), o = new THREE.Mesh(g, m); o.userData.hot = 9; scene.add(o); return m;
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }), o = new THREE.Mesh(g, m); o.userData.hot = 9; o.renderOrder = 2 + seed / 100; scene.add(o); return m;
   };
   const hills = [ridge(96, 0.2, 1.3, 7, 21, 1.3), ridge(122, 1.0, 8, 4, 22, 0.35), ridge(140, 3.5, 12, 3, 23, 0), ridge(158, 8, 17, 2, 24, 0)];
   return {
