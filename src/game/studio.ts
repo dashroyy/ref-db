@@ -37,18 +37,18 @@ export const WEAR_X = 8;
 
 export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Texture) {
   const field = makeField(), M = ownMaterials(shared); glowing(M.cone, field); glowing(M.graphite, field); faces(M, 0.16);
-  const HORIZON = 0x141e28, scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = 0.85; scene.background = new THREE.Color(HORIZON); scene.fog = new THREE.Fog(HORIZON, 3.2, 10.5);
+  const HORIZON = 0x1d1f21, scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = 0.85; scene.background = new THREE.Color(HORIZON); scene.fog = new THREE.Fog(HORIZON, 3.2, 10.5);
   const key = new THREE.SpotLight(0xfff1e0, 52, 0, 0.42, 1, 2); key.position.set(-1.6, 3.6, 2.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0002; key.shadow.normalBias = 0.004; key.shadow.camera.near = 1; key.shadow.camera.far = 9; key.shadow.radius = 5;
   const rim = new THREE.SpotLight(0xc4d8f0, 16, 0, 0.3, 1, 2); rim.position.set(1.6, 1.0, -3.4);
-  scene.add(key, key.target, rim, rim.target, new THREE.HemisphereLight(0xaec4dc, 0x1c2228, 0.42)); // the last one fills the shadows softly
+  scene.add(key, key.target, rim, rim.target, new THREE.HemisphereLight(0xc2c9d0, 0x202224, 0.42)); // the last one fills the shadows softly
 
   // The floor carries its own grid: 100 mm, and a stronger line each 500 mm. The lines keep their width and fade before they run together
-  const gridU = { value: 1 }, floorM = new THREE.MeshStandardMaterial({ color: 0x0f151c, roughness: 0.62, metalness: 0, envMapIntensity: 0.22 });
+  const gridU = { value: 1 }, floorM = new THREE.MeshStandardMaterial({ color: 0x141516, roughness: 0.62, metalness: 0, envMapIntensity: 0.22 });
   floorM.onBeforeCompile = (q) => {
     q.uniforms.uGrid = gridU; q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlat = position.xy;');
     q.fragmentShader = q.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
       varying vec2 vFlat; uniform float uGrid; float rule(vec2 p, float px){ vec2 w = max(fwidth(p), 1e-6), d = abs(fract(p - 0.5) - 0.5) / w; vec2 l = (1.0 - smoothstep(px - 0.6, px + 0.6, d)) * smoothstep(0.32, 0.08, w); return max(l.x, l.y); }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec2 p = vFlat / uGrid; float far = smoothstep(6.5, 0.6, length(vFlat)); totalEmissiveRadiance += far * (vec3(0.015, 0.023, 0.030) * rule(p * 10.0, 0.5) + vec3(0.028, 0.046, 0.058) * rule(p * 2.0, 0.7)); }');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec2 p = vFlat / uGrid; float far = smoothstep(6.5, 0.6, length(vFlat)); totalEmissiveRadiance += far * (vec3(0.017, 0.018, 0.019) * rule(p * 10.0, 0.5) + vec3(0.036, 0.038, 0.041) * rule(p * 2.0, 0.7)); }');
   };
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), floorM);
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.36; floor.receiveShadow = true; scene.add(floor);
@@ -126,7 +126,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   };
 
   // Wear: the material that has gone, in red on the cut faces, and the nozzle as it was drawn, as a line
-  const wearGeo = new THREE.BufferGeometry(), wear = new THREE.Group(), wearLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x9be7f5 })); let wearOn = false, wearNow = 0;
+  const wearGeo = new THREE.BufferGeometry(), wear = new THREE.Group(), wearLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4f4f1 })); let wearOn = false, wearNow = 0;
   wear.add(new THREE.Mesh(wearGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.16, 0.08), side: THREE.DoubleSide, transparent: true, opacity: 0.8 })), wearLine); wear.visible = false; root.add(wear);
   const setWear = () => {
     const k = wearOn ? wearNow * WEAR_X : 0; cut?.setWear(k); wear.visible = wearOn; if (!wearOn) return;
@@ -137,7 +137,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
 
   // highlight of the selected part
   const outline = new THREE.Group(); root.add(outline);
-  const hi = new THREE.MeshBasicMaterial({ color: 0x4fb3c6, transparent: true, opacity: 0.2, depthWrite: false, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+  const hi = new THREE.MeshBasicMaterial({ color: 0x5a9be0, transparent: true, opacity: 0.22, depthWrite: false, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
   // Sizes: lines for the overall length and diameter
   const size = new THREE.Group(), lineM = new THREE.LineBasicMaterial({ color: 0xdfe9ef }), dims = new THREE.LineSegments(new THREE.BufferGeometry(), lineM); size.add(dims); size.visible = false; root.add(size);
   const at = { length: new THREE.Vector3(), dia: new THREE.Vector3(), case: new THREE.Vector3() }, ends: V3[] = [];

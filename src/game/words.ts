@@ -1,12 +1,13 @@
-// The "?" beside a technical word. It shows the explanation of src/lib/game/words.ts on hover, on keyboard focus, or on a
-// click or tap. One small box serves the whole page, the windows too.
+// The technical words. Each has a dotted line under it: rest the mouse on it, or go to it with Tab, and it is explained. On a touch
+// screen a "?" stands behind the word. The explanations are those of src/lib/game/words.ts. One small box serves the whole page, the
+// windows too. The button with the "?" is always there: it is what the keyboard and a screen reader find.
 import { pieces, wordFor } from '../lib/game/words.ts';
 import { h } from './dom.ts';
 
 /** A label that does not part a number from its sign or its unit at the end of a line. */
 export const tied = (s: string) => s.replace(/([\d≤≥]) (?=\S)/g, '$1\u00a0');
 /** A label, with a "?" behind it if there is something to explain. */
-export const term = (label: string, say = wordFor(label)): (Node | string)[] => (say ? [h('span', { className: 't' }, tied(label)), mark(label, say)] : [tied(label)]); // .t keeps room for the "?", or it would go to a line of its own
+export const term = (label: string, say = wordFor(label)): (Node | string)[] => (say ? [h('span', { className: 't' }, tied(label)), mark(label, say)] : [tied(label)]); // .t has the dotted line
 const mark = (label: string, say: string) => h('button', { type: 'button', className: 'q', textContent: '?', 'data-word': label, 'data-say': say, 'aria-label': `${label}: ${say}` });
 /** The same for a label that is on the page already. The "?" stands beside the label of a box, not in it, or it would become a part of its name. */
 export function explain(e: Element) {
@@ -27,7 +28,7 @@ export function startWords() {
   };
   /** The word that the pointer is on: its "?", the label beside that, or an element that brings its own words. */
   const under = (t: EventTarget | null) => { const e = t as Element | null; return e?.closest<HTMLElement>('[data-say]') ?? e?.closest('dt, th, h2, small, .lab, .word')?.querySelector<HTMLElement>(':scope > .q') ?? null; };
-  document.addEventListener('pointerover', (e) => { const at = `${e.clientX} ${e.clientY}`, still = at === spot; spot = at; if (e.pointerType !== 'mouse' || pinned || (still && !of)) return; /* the page moved, not the mouse */ const q = under(e.target), on = tip.contains(e.target as Node); clearTimeout(timer); if (q && q !== of) timer = window.setTimeout(() => show(q), q.matches('.q') && e.target === q ? 120 : 500); else if (!q && !on && of) timer = window.setTimeout(hide, 180); });
+  document.addEventListener('pointerover', (e) => { const at = `${e.clientX} ${e.clientY}`, still = at === spot; spot = at; if (e.pointerType !== 'mouse' || pinned || (still && !of)) return; /* the page moved, not the mouse */ const q = under(e.target), on = tip.contains(e.target as Node); clearTimeout(timer); if (q && q !== of) timer = window.setTimeout(() => show(q), q.matches('.q') && e.target === q ? 120 : 380); else if (!q && !on && of) timer = window.setTimeout(hide, 180); });
   document.addEventListener('focusin', (e) => { const q = e.target as HTMLElement; if (q.matches('.q:focus-visible')) show(q); else if (of) hide(); });
   document.addEventListener('focusout', (e) => { if (e.target === of) hide(); });
   document.addEventListener('click', (e) => { const q = (e.target as Element).closest<HTMLElement>('.q'); if (q) { e.preventDefault(); if (of === q && pinned) hide(); else show(q, true); } });

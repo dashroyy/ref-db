@@ -5,6 +5,7 @@ import { frameAt, propOf, type Firing, type Frame, type MotorDesign } from '../l
 import type { BurnBack } from '../lib/grain.ts';
 import { spaceOf } from './geometry.ts';
 import { h } from './panel.ts';
+import { pen, phone } from './size.ts';
 
 /** What the section on the range shows inside the motor. */
 export type See = 'gas' | 'press' | 'wave';
@@ -12,16 +13,16 @@ export const SEE: [See, string][] = [['gas', 'Hot gas'], ['press', 'Pressure'], 
 export const PROFILE = 256; // places along the axis
 /** Two-ended scale of a wave: below the mean, no change, above the mean. The same colours as in the section. */
 export const swing = (x: number) => { const v = 2 * x - 1, a = Math.abs(v), s = (q: number) => q * q * (3 - 2 * q), k = s(Math.min(1, a / 0.6)), m = s(Math.min(1, Math.max(0, (a - 0.55) / 0.45))), c = v > 0 ? [[0.95, 0.3, 0.16], [1, 0.86, 0.62]] : [[0.13, 0.47, 0.95], [0.7, 0.92, 1]]; return [0.1, 0.13, 0.17].map((b, i) => b + (c[0][i] + (c[1][i] - c[0][i]) * m - b) * k); };
-const W = 432, H = 230, L = 46, GROWS = '#ff6a4d', DIES = '#5cc0d3', hz = (f: number) => (f < 1000 ? `${Math.round(f)} Hz` : `${(f / 1000).toFixed(1)} kHz`), per = (v: number) => (Math.abs(v) < 0.5 ? '0 /s' : `${v < 0 ? '−' : '+'}${Math.abs(Math.round(v))} /s`), ms = (v: number) => (v < 0.01 ? `${(v * 1000).toFixed(1)} ms` : `${Math.round(v * 1000)} ms`);
+const H = 154, L = 32, GROWS = '#ff927c', DIES = '#4a8fdf', hz = (f: number) => (f < 1000 ? `${Math.round(f)} Hz` : `${(f / 1000).toFixed(1)} kHz`), per = (v: number) => (Math.abs(v) < 0.5 ? '0 /s' : `${v < 0 ? '−' : '+'}${Math.abs(Math.round(v))} /s`), ms = (v: number) => (v < 0.01 ? `${(v * 1000).toFixed(1)} ms` : `${Math.round(v * 1000)} ms`);
 export const portAt = (bb: BurnBack, y: number) => { const i = bb.steps.findIndex((v) => v.y >= y); return bb.steps[i < 0 ? bb.steps.length - 1 : i].portArea; };
 
 export function makeInsidePanel(site: string, on: { see(v: See): void; mode(): void }) {
   let d!: MotorDesign, f!: Firing, bb!: BurnBack, space!: Space, see: See = 'gas', key: ModeKey = '1L', feed: Feed = { ...FEED }, map: { t: number; modes: Mode[] }[] = [], modes: Mode[] = [], now: Frame | null = null, port = 0, front = 0, low = 1, top = 1, drawn = '';
-  const seg = h('div', { className: 'seg', role: 'group', 'aria-label': 'Show in the section' }, ...SEE.map(([v, n]) => h('button', { type: 'button', onclick: () => on.see(v) }, n))), dl = h('dl'), says = h('p', { className: 'hint' }), pic = h('canvas', { width: W, height: H, id: 'notes', role: 'img', 'aria-label': 'Frequency of each resonance through the burn' }) as HTMLCanvasElement;
+  const seg = h('div', { className: 'seg', role: 'group', 'aria-label': 'Show in the section' }, ...SEE.map(([v, n]) => h('button', { type: 'button', onclick: () => on.see(v) }, n))), dl = h('dl'), says = h('p', { className: 'hint' }), pic = h('canvas', { id: 'notes', role: 'img', 'aria-label': 'Frequency of each resonance through the burn' }) as HTMLCanvasElement;
   const list = h('div', { className: 'notes' }, ...MODES.map(([k, n]) => { const b = h('button', { type: 'button', title: n, onclick: () => { key = k; drawn = ''; on.see('wave'); on.mode(); } }, h('b', {}, k), h('span', { className: 'n' }), h('small')); b.dataset.k = k; return b; })), split = h('dl'), verdict = h('p', { className: 'hint' });
   const slide = (id: string, name: string, min: number, max: number, step: number, value: number, text: (v: number) => string, set: (v: number) => void) => { const out = h('output', { className: 'n' }, text(value)), i = h('input', { type: 'range', id, min: String(min), max: String(max), step: String(step), value: String(value), oninput: () => { set(+i.value); out.textContent = text(+i.value); }, onchange: () => sweep() }) as HTMLInputElement; return h('div', { className: 'knob' }, h('label', { htmlFor: id }, name), out, i); };
   // on a phone the two parts start closed, so that the way down to the smoke and the noise is short
-  const wide = innerWidth > 860, part = (name: string, ...kids: Node[]) => h('details', { className: 'part', open: wide }, h('summary', {}, h('h2', {}, name)), ...kids);
+  const wide = !phone(), part = (name: string, ...kids: Node[]) => h('details', { className: 'part', open: wide }, h('summary', {}, h('h2', {}, name)), ...kids);
   const root = h('section', { id: 'inside', 'aria-label': 'Inside the motor' }, part('Inside the motor', seg, dl, says), part('Resonance', pic, h('div', { className: 'ends keys' }, h('span', { className: 'dies' }, 'Dies out'), h('span', { className: 'grows' }, 'Grows')), verdict, list, split,
     slide('in-r', 'Response of the burning', 0.5, 5, 0.1, feed.response, (v) => `×${v.toFixed(1)}`, (v) => { feed = { ...feed, response: v }; }), slide('in-d', 'Size of the particles', 0.5, 20, 0.5, feed.size, (v) => `${v} µm`, (v) => { feed = { ...feed, size: v }; }),
     h('details', { className: 'about' }, h('summary', {}, 'How this is worked out, and its limits'), h('p', {}, 'The pressure is that of gas added evenly along a port with no friction, then a flow without losses to the throat. The case is checked at the pressure at the front.'), h('p', {}, 'Each resonance is a small wave in the real length and port area. The burning feeds it, because it speeds up when the pressure rises. The nozzle, the new gas that must be turned, and the particles take energy out.'), h('p', {}, 'It is an estimate. How strongly a propellant responds has to be measured. Waves do not change this firing, whatever the estimate says. A star port counts as a round one of the same area.'), h('a', { href: `${site}motor/combustion-instability/`, target: '_blank', rel: 'noopener' }, 'Combustion instability'))));
@@ -31,17 +32,18 @@ export function makeInsidePanel(site: string, on: { see(v: See): void; mode(): v
   const at = (g: Frame) => modesAt(d, space, { p: Math.max(0.3, g.p), throat: g.throat, portArea: portAt(bb, g.y), rate: rateAt(g.t) }, feed);
   /** The notes over the whole burn. The last moments, when the pressure falls away, are left out. */
   const sweep = () => { map = []; drawn = ''; if (f.burnTime < 0.05) return; const most = f.peak; for (let i = 0; i <= 48; i++) { const g = frameAt(f, 0.02 + ((f.burnTime * 0.998 - 0.02) * i) / 48); if (g.pHead > 0.15 * most) map.push({ t: g.t, modes: at(g) }); } };
-  const paint = (t: number) => {
-    const c = pic.getContext('2d')!; c.clearRect(0, 0, W, H); if (!map.length) return; const all = map.flatMap((m) => m.modes.map((v) => v.f)), lo = Math.log(Math.min(...all) * 0.75), hi = Math.log(Math.max(...all) * 1.2), X = (v: number) => L + ((W - L - 30) * Math.min(1, v / map[map.length - 1].t)), Y = (v: number) => H - 8 - ((H - 16) * (Math.log(v) - lo)) / (hi - lo);
-    c.font = '19px Saira Semi Condensed, sans-serif'; c.lineWidth = 1; c.strokeStyle = 'rgba(150,182,200,.25)'; c.fillStyle = '#a3b3bd'; c.textBaseline = 'middle';
-    for (const v of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000]) if (Math.log(v) > lo && Math.log(v) < hi) { c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(W - 30, Y(v)); c.stroke(); c.textAlign = 'right'; c.fillText(v < 1000 ? String(v) : `${v / 1000}k`, L - 6, Y(v)); }
-    const ends = map[map.length - 1].modes.map((m, j) => ({ j, y: Y(m.f) })).sort((a, b) => b.y - a.y), names: number[] = []; ends.forEach((q, i) => { if (i) q.y = Math.min(q.y, ends[i - 1].y - 19); names[q.j] = q.y; });
+  let last = -1; const paint = (t: number) => {
+    last = t; const [c, W] = pen(pic, H); if (!map.length) return; const all = map.flatMap((m) => m.modes.map((v) => v.f)), lo = Math.log(Math.min(...all) * 0.75), hi = Math.log(Math.max(...all) * 1.2), X = (v: number) => L + ((W - L - 24) * Math.min(1, v / map[map.length - 1].t)), Y = (v: number) => H - 8 - ((H - 16) * (Math.log(v) - lo)) / (hi - lo);
+    c.font = `12px 'Barlow Semi Condensed', sans-serif`; c.lineWidth = 1; c.strokeStyle = 'rgba(190,192,194,.25)'; c.fillStyle = '#c6c8c8'; c.textBaseline = 'middle';
+    for (const v of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000]) if (Math.log(v) > lo && Math.log(v) < hi) { c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(W - 24, Y(v)); c.stroke(); c.textAlign = 'right'; c.fillText(v < 1000 ? String(v) : `${v / 1000}k`, L - 6, Y(v)); }
+    const ends = map[map.length - 1].modes.map((m, j) => ({ j, y: Y(m.f) })).sort((a, b) => b.y - a.y), names: number[] = []; ends.forEach((q, i) => { if (i) q.y = Math.min(q.y, ends[i - 1].y - 12); names[q.j] = q.y; });
     map[0].modes.forEach((m, j) => {
-      for (let i = 1; i < map.length; i++) { const a = map[i - 1].modes[j], b = map[i].modes[j]; c.strokeStyle = b.rate > 0 ? GROWS : DIES; c.globalAlpha = m.key === key ? 1 : 0.5; c.lineWidth = m.key === key ? 5 : 2.5; c.beginPath(); c.moveTo(X(map[i - 1].t), Y(a.f)); c.lineTo(X(map[i].t), Y(b.f)); c.stroke(); }
-      const e = map[map.length - 1]; c.globalAlpha = 1; c.fillStyle = m.key === key ? '#fff' : '#a3b3bd'; c.textAlign = 'left'; c.fillText(m.key, X(e.t) + 6, names[j]);
+      for (let i = 1; i < map.length; i++) { const a = map[i - 1].modes[j], b = map[i].modes[j]; c.strokeStyle = b.rate > 0 ? GROWS : DIES; c.globalAlpha = m.key === key ? 1 : 0.5; c.lineWidth = m.key === key ? 3 : 1.5; c.beginPath(); c.moveTo(X(map[i - 1].t), Y(a.f)); c.lineTo(X(map[i].t), Y(b.f)); c.stroke(); }
+      const e = map[map.length - 1]; c.globalAlpha = 1; c.fillStyle = m.key === key ? '#fff' : '#c6c8c8'; c.textAlign = 'left'; c.fillText(m.key, X(e.t) + 5, names[j]);
     });
-    if (t >= 0) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(X(t), 4); c.lineTo(X(t), H - 4); c.stroke(); }
+    if (t >= 0) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(t), 4); c.lineTo(X(t), H - 4); c.stroke(); }
   };
+  new ResizeObserver(() => { if (pic.clientWidth && map.length) paint(last); }).observe(pic); // sharp at each size
   const chosen = () => modes.find((m) => m.key === key)!, place = (s: number) => headOf(space) + s * (space.path[space.path.length - 1][0] - headOf(space));
   const word = () => {
     if (!map.length) return 'The motor fails at once, so there is no burn to look at.';

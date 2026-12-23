@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SECTION } from './geometry.ts';
 import { h } from './panel.ts';
+import { px } from './size.ts';
 import { turbo } from './studio.ts';
 import { REGIONS, caseOf, firstLimit, highest, placeOf, sideOf, wallLine, type CaseModel, type CaseState, type First, type Line, type Quantity } from '../lib/game/shell.ts';
 import { BOLT_AREA, BOLT_CLASS, ELASTIC } from '../lib/game/stock.ts';
@@ -93,7 +94,7 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
   const NAMES: Record<Quantity, string> = { vm: 'von Mises', hoop: 'Hoop, round the case', along: 'Axial, along the wall', use: 'Share of yield' }, pick = <T extends string>(label: string, on: (v: T) => void) => { const s = h('select', { 'aria-label': label }); s.onchange = () => on(s.value as T); return s; };
   const sq = pick<Quantity>('What the colours show', (v) => { q = v; scale(); }), sg = pick<string>('Movement', (v) => { grow = +v; own = true; paint(); }), sl = pick<Load>('Load case', (v) => { load = v; scale(); }), lines = h('input', { type: 'checkbox', checked: true }), key = h('div', { className: 'key' }), title = h('b'), note = h('small', { id: 'l-note' }), facts = h('small', { className: 'facts' });
   sg.append(...GROW.map((v) => h('option', { value: String(v) }, v === 1 ? 'Movement as it is' : `Movement ×${v}`))); lines.onchange = () => { u.uMesh.value = lines.checked ? 1 : 0; };
-  const NS = 'http://www.w3.org/2000/svg', plot = document.createElementNS(NS, 'svg'), wallBox = h('details', { open: innerHeight > 640 && innerWidth > 1140 }, h('summary', {}, 'From the front to the back'), plot); plot.setAttribute('role', 'img');
+  const NS = 'http://www.w3.org/2000/svg', plot = document.createElementNS(NS, 'svg'), wallBox = h('details', { open: innerHeight > px(640) && innerWidth > px(1140) }, h('summary', {}, 'From the front to the back'), plot); plot.setAttribute('role', 'img');
   const panel = h('div', { className: 'fea' }, h('div', { className: 'scale' }, title, key, note, facts), h('div', { className: 'picks' }, sq, sl, sg, h('label', { className: 'check' }, lines, 'Mesh lines')), wallBox);
   const tag = h('div', { className: 'tag worst', hidden: true }, h('i'), h('span')); marks.append(tag);
   const show = (v: number) => (q === 'use' ? `${minus(100 * v)}%` : `${minus(v)} MPa`);
@@ -106,7 +107,7 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
     const cap = q === 'use', cs = Array.from({ length: bands }, (_, i) => band(i, bands)); uC.forEach((k, i) => k.copy(untone(i < bands ? cs[i] : cap ? OVER : cs[bands - 1]))); u.uN.value = bands;
     if (!own) { const far = c.at(p).U.reduce((m, w) => Math.max(m, Math.abs(w)), 0); grow = GROW.filter((g) => g * far < 0.09 * c!.d.caseOd).at(-1) ?? 1; sg.value = String(grow); } // until the player chooses, as much as can be seen without folding the shape
     const css = (k: readonly number[]) => `rgb(${k.map((w) => Math.round(255 * w)).join(',')})`, num = (w: number) => (q === 'use' ? `${Math.round(100 * w)}` : minus(w, step < 1 ? 1 : 0)); // the numbers stand at the edges of the bands
-    const wide = Math.max(num(lo).length, num(hi).length) * 7.3 + 7, every = Math.max(1, Math.ceil((wide * bands) / (key.clientWidth || 160))), last = bands % every, part = (k: readonly number[], cls = '') => { const e = h('i', { className: cls }); e.style.background = css(k); return e; }, mark = (i: number, text: string) => { const e = h('span', {}, text); e.style.left = `${(100 * i) / (bands + (cap ? 1.6 : 0))}%`; if (!i) e.className = 'first'; return e; };
+    const wide = Math.max(num(lo).length, num(hi).length) * px(7.3) + px(7), every = Math.max(1, Math.ceil((wide * bands) / (key.clientWidth || 160))), last = bands % every, part = (k: readonly number[], cls = '') => { const e = h('i', { className: cls }); e.style.background = css(k); return e; }, mark = (i: number, text: string) => { const e = h('span', {}, text); e.style.left = `${(100 * i) / (bands + (cap ? 1.6 : 0))}%`; if (!i) e.className = 'first'; return e; };
     key.replaceChildren(h('div', {}, ...cs.map((k) => part(k)), ...(cap ? [part(OVER, 'past')] : [])), ...Array.from({ length: bands + 1 }, (_, i) => i).filter((i) => i % every === last && !(cap && i === bands)).map((i) => mark(i, num(lo + i * step))), ...(cap ? [mark(bands + 1.1, '>100')] : []), h('em', {}, cap ? '%' : 'MPa'));
     solve();
   };

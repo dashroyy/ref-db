@@ -6,6 +6,7 @@ import { P_AMB, type MotorDesign } from '../lib/game/motor.ts';
 import { h } from './panel.ts';
 import type { Flow } from './flow.ts';
 import { turbo } from './studio.ts';
+import { pen } from './size.ts';
 
 export type Quantity = 'mach' | 'press' | 'whole' | 'temp' | 'gas';
 /** What the shader of the section calls them. */
@@ -32,10 +33,10 @@ export function flowAt(f: Mix, x: number, r: number): number[] | null {
 
 export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, changed: (q: Quantity, low: number, top: number, ends: string[]) => void, inside: HTMLElement) {
   let of: Quantity = 'mach', d!: MotorDesign, drawn = '', mix: Mix | null = null, solved = false, loudest = 0, mouse: [number, number] | null = null;
-  const pic = h('canvas', { width: W, height: H, id: 'cfd', 'aria-label': 'Section through the nozzle and the jet, in false colour' }) as HTMLCanvasElement, line = h('canvas', { width: W, height: 92, id: 'cfd-axis', 'aria-label': 'Pressure along the axis of the jet' }) as HTMLCanvasElement;
+  const pic = h('canvas', { width: W, height: H, id: 'cfd', 'aria-label': 'Section through the nozzle and the jet, in false colour' }) as HTMLCanvasElement, line = h('canvas', { id: 'cfd-axis', 'aria-label': 'Pressure along the axis of the jet' }) as HTMLCanvasElement;
   const sel = h('select', { id: 'cfd-of', 'aria-label': 'Quantity shown' }, ...QUANTITIES.map(([v, n]) => h('option', { value: v }, n))) as HTMLSelectElement, bar = h('div', { className: 'bar' }), ends = h('div', { className: 'ends' }), probe = h('p', { className: 'probe', role: 'status' }), dl = h('dl'), says = h('p', { className: 'hint' }), smokeDl = h('dl'), smokeSays = h('p', { className: 'hint' }), noiseDl = h('dl'), noiseSays = h('p', { className: 'hint' });
   const link = (p: string, t: string) => h('a', { href: `${site}${p}/`, target: '_blank', rel: 'noopener' }, t);
-  bar.style.background = `linear-gradient(90deg, ${Array.from({ length: 16 }, (_, i) => `rgb(${turbo(i / 15).map((c) => Math.round(c * 255)).join(',')})`).join(',')})`;
+  bar.style.background = `linear-gradient(90deg, ${Array.from({ length: 12 }, (_, i) => `rgb(${turbo((i + 0.5) / 12).map((c) => Math.round(c * 255)).join(',')}) ${(100 * i) / 12}% ${(100 * (i + 1)) / 12}%`).join(',')})`;
   const loud = h('b', { className: 'n' }), smoky = h('b');
   box.replaceChildren(h('div', { className: 'two' }, h('div', {}, h('small', {}, 'Loudness at camera'), loud), h('div', {}, h('small', {}, 'Smoke'), smoky)), inside, h('h2', {}, 'Flow (CFD)'), sel, h('div', { className: 'wide-pic' }, pic), bar, ends, probe, h('small', {}, 'Pressure on the axis ÷ outside'), line, dl, says,
     h('details', { className: 'about' }, h('summary', {}, 'What is solved, and what is not'), h('p', {}, 'The Euler equations for a round nozzle and jet, second order, on 248 by 52 cells, with an eddy viscosity for the mixing. Your nozzle is solved at a row of chamber pressures, and the picture moves between them as the pressure changes.'), h('p', {}, 'Left out: the boundary layer, flow that leaves the wall, burning of the exhaust in the air, drag of the particles, and the wear of the throat. The strength of the shocks far down the jet depends on the mixing model.'), link('perform/nozzle', 'Nozzle page')),
@@ -48,17 +49,20 @@ export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, change
   const paint = () => {
     if (!mix) return; const g = pic.getContext('2d')!, im = g.createImageData(W, H), t = top(), l = low();
     for (let i = 0; i < W; i++) for (let j = 0; j < H / 2; j++) {
-      const v = flowAt(mix, toX(i + 0.5), ((j + 0.5) / (H / 2)) * HALF), c = v ? turbo(Math.min(0.985, Math.max(0.015, share(v, l, t)))) : [0.13, 0.17, 0.21];
+      const v = flowAt(mix, toX(i + 0.5), ((j + 0.5) / (H / 2)) * HALF), c = v ? turbo(Math.min(0.985, Math.max(0.015, share(v, l, t)))) : [0.29, 0.3, 0.31];
       for (const q of [H / 2 + j, H / 2 - 1 - j]) { const n = 4 * (q * W + i); im.data[n] = 255 * c[0]; im.data[n + 1] = 255 * c[1]; im.data[n + 2] = 255 * c[2]; im.data[n + 3] = solved || !v ? 255 : 70; }
     }
     g.putImageData(im, 0, 0);
-    const marks = of === 'whole' ? ['0.02 MPa', mpa(Math.sqrt(0.02 * Math.ceil(flow.peak))), `${Math.ceil(flow.peak)} MPa`] : of === 'mach' ? ['0', `Mach ${t.toFixed(1)}`] : of === 'press' ? ['¼ of outside', 'Outside', '4 times'] : of === 'temp' ? ['−273', `${Math.round(t * 1000 - 273)} °C`] : ['Air', 'Exhaust']; ends.replaceChildren(...marks.map((s) => h('span', {}, s))); changed(of, l, t, marks);
-    // pressure along the axis
-    const c = line.getContext('2d')!, hh = line.height, Y = (lnp: number) => hh / 2 - (Math.min(1.75, Math.max(-1.75, lnp)) / 1.75) * (hh / 2 - 5); c.clearRect(0, 0, W, hh); c.lineWidth = 1.5; c.strokeStyle = 'rgba(150,182,200,.35)'; c.fillStyle = '#a3b3bd'; c.font = '19px Saira Semi Condensed, sans-serif';
-    for (const [p, n] of [[4, '4'], [1, '1'], [0.25, '¼']] as const) { const y = Y(Math.log(p)); c.beginPath(); c.moveTo(22, y); c.lineTo(W, y); c.stroke(); c.fillText(n, 4, y + 7); }
-    const e = ((0 - x0()) / (REACH - x0())) * W; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(e, 0); c.lineTo(e, hh); c.stroke(); c.setLineDash([]); if (!solved) return;
-    c.strokeStyle = '#5cc0d3'; c.lineWidth = 3; c.beginPath(); for (let i = 24; i < W; i++) { const v = flowAt(mix, toX(i), 0.03); if (v) c.lineTo(i, Y(v[1])); } c.stroke();
+    const marks = of === 'whole' ? ['0.02 MPa', mpa(Math.sqrt(0.02 * Math.ceil(flow.peak))), `${Math.ceil(flow.peak)} MPa`] : of === 'mach' ? ['0', `Mach ${t.toFixed(1)}`] : of === 'press' ? ['¼ of outside', 'Outside', '4 times'] : of === 'temp' ? ['−273', `${Math.round(t * 1000 - 273)} °C`] : ['Air', 'Exhaust']; ends.replaceChildren(...marks.map((s) => h('span', {}, s))); changed(of, l, t, marks); axis();
   };
+  /** The pressure along the axis of the jet, under the picture. */
+  const axis = () => {
+    if (!mix) return; const hh = 62, [c, W] = pen(line, hh), along = (x: number) => x0() + (x / W) * (REACH - x0()), Y = (lnp: number) => hh / 2 - (Math.min(1.75, Math.max(-1.75, lnp)) / 1.75) * (hh / 2 - 5); c.lineWidth = 1; c.strokeStyle = 'rgba(190,192,194,.35)'; c.fillStyle = '#c6c8c8'; c.font = `12px 'Barlow Semi Condensed', sans-serif`;
+    for (const [p, n] of [[4, '4'], [1, '1'], [0.25, '¼']] as const) { const y = Y(Math.log(p)); c.beginPath(); c.moveTo(16, y); c.lineTo(W, y); c.stroke(); c.fillText(n, 3, y + 4); }
+    const e = ((0 - x0()) / (REACH - x0())) * W; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(e, 0); c.lineTo(e, hh); c.stroke(); c.setLineDash([]); if (!solved) return;
+    c.strokeStyle = '#dd7a30'; c.lineWidth = 2; c.beginPath(); for (let i = 17; i < W; i++) { const v = flowAt(mix, along(i), 0.03); if (v) c.lineTo(i, Y(v[1])); } c.stroke();
+  };
+  new ResizeObserver(() => { if (line.clientWidth) axis(); }).observe(line);
   const read = () => {
     const [x, r] = mouse ?? [0, 0], v = mouse && solved && mix ? flowAt(mix, x, r) : null;
     say(probe, !solved ? '' : v ? tell(v) : mouse ? 'Nozzle wall' : 'Point at the picture to read the flow there.');
