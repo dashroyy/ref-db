@@ -1,15 +1,16 @@
 // The sample contract of the look test: its requirements, checks that show their working, the batch and the score.
-// Customer and contract are invented. Scatter values are illustrative. Cost and lead time are not modelled yet.
+// Customer and contract are invented. Scatter values are illustrative. Cost is in cost.ts, dates and risk in plan.ts.
 
 import { burnBack, type BurnBack, type Port } from '../grain.ts';
 import { expansionState, machFromArea, pressureRatio } from '../nozzle.ts';
 import { bondPeakOf } from './heat.ts';
+import { setMake, type Make } from './make.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
 import { burnLaw, caseRi, fire, grainOd, grainOf, insulOf, metalOf, propOf, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type MotorDesign } from './motor.ts';
 
 export const CONTRACT = { customer: 'Halden Dynamics', title: 'Boost motor, demonstration batch', impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, tCold: -40, tHot: 60, qty: 12 };
 export { CASE_METALS, metalOf };
-export const setMetal = (d: MotorDesign, key: string): MotorDesign => { if (!Object.hasOwn(CASE_METALS, key)) return d; const m = CASE_METALS[key]; return { ...d, caseMat: key, uts: m.uts, caseRho: m.rho, jointEff: m.eff }; };
+export const setMetal = (d: MotorDesign, key: string): MotorDesign => { if (!Object.hasOwn(CASE_METALS, key)) return d; const m = CASE_METALS[key], e = { ...d, caseMat: key, uts: m.uts, caseRho: m.rho, jointEff: m.eff }; return d.make ? setMake(e, {}) : e; }; // a chosen make stays as far as the new material allows it
 
 /**
  * What the player can change. `wide` is the range, for a motor of 200 mm: with `scales` it grows with the diameter. `min` and
@@ -116,7 +117,7 @@ export function toContract(d: MotorDesign): { design: MotorDesign; kept: string[
     kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge is now ${c.grainLength} mm long instead of ${d.grainLength} mm, for about the same propellant.`);
   }
   if (d.burn || d.mix) { c = { ...c }; delete c.burn; delete c.mix; kept.push(`Propellant: ${propOf(c).name} with its stock values. Your changed values stay in the sandbox.`); }
-  return { design: c, kept };
+  return { design: c.make ? setMake(c, {}) : c, kept };
 }
 
 /** The lists to choose from, and the design key of each. */
@@ -149,6 +150,7 @@ export function readDesign(v: unknown): MotorDesign | null {
   if (typeof o.caseOd === 'number') d = setField(d, 'caseOd', o.caseOd, true);
   d = setPort(d, kind);
   for (const k of [...Object.keys(CHOICES), 'caseMat', 'joint'] as (ChoiceKey | 'caseMat' | 'joint')[]) if (typeof o[k] === 'string') d = choose(d, k, o[k] as string);
+  if (o.make && typeof o.make === 'object') d = setMake(d, o.make as Partial<Make>); // after the material, which says what is allowed
   // the outer dimensions first, because the inner ones are held inside them
   for (const f of fieldsOf(d, true)) { if (f.key === 'caseOd') continue; const q = f.port ? port[f.key] : f.within ? group(f.within)[f.key] : o[f.key]; if (typeof q === 'number') d = f.key === 'grainLength' ? { ...d, grainLength: setField(d, f.key, q, true).grainLength } : setField(d, f.key, q, true); }
   if (typeof o.name === 'string') d = nameIt(d, o.name); if (typeof o.paint === 'string') d = paintIt(d, o.paint);

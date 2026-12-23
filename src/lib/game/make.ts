@@ -1,7 +1,339 @@
-// How the motor is made: the route of the case, what is inspected and how, and the proof test.
+// How the motor is made: the route of the case, what is inspected and how, and the proof test. And what can hide in it: a
+// flaw in the case, a knock in a wound case, a crack in the charge or a place where it came away from the case. Pure, and
+// the same for the same seed. Money is in cost.ts; the plan, the dates and the batch as it is made are in plan.ts.
+//
+//   Choosing   makeOf(d), routesFor(material), looksFor(route), setMake(d, change): a legal make, with its joint efficiency
+//              ROUTES, LOOKS, PROOFS, CHARGE_LOOKS: name, one line and page of each option, for the controls
+//              wallFor(d, factor, pressure): the wall that a burst factor needs, for after a change of route or inspection
+//   Making     b = basisOf(d, bb, cold, hot): the pressures and temperatures of the sound motor. It does not depend on the make
+//              makeUnit(d, b, seed, i): motor i of the batch: `truth` and `crack` are hidden, `notes` may be shown
+//   Firing     conditions(d, u, tempC, b) for fire(); burnsThrough(d, c, firing, b); fireUnit(...) does all three
+//   After      explain(d, u, result, b): what broke, which decision allowed it, what would have found it, and the page
+//   Before     robustness(d, b): the share of motors lost, by cause. missedBy(d) and criticalFlaw(d, b): the sizes, mm
+//
+// SITE marks a value or a function of the site. Everything marked GAME has no source here: flaw rates and sizes, what an
+// inspection of a wound case or a charge finds, prices, days. GAME_NOTE says so in words for the page.
+// Left out: girth welds (they carry about half the stress of the seam), the domes, closures and nozzle, false calls of an
+// inspection, voids in the charge, and flaws that grow in use. Every flaw that is found is repaired or scrapped, also a harmless one.
+// Units: mm, MPa, MPa·√m, °C, kg, £, days.
+
+import { boreStrainFromCase, strainCapability, thermalBoreStrain, PROPELLANT_CLASSES, type BurnBack, type GrainStructInputs } from '../grain.ts';
+import { criticalCrack, mechanicalBoreStrain, openingStress } from '../grainflaws.ts';
+import { partThroughFailStress, surfaceK } from '../lbb.ts';
+import { METHODS, normCdf, pod } from '../ndt.ts';
+import { process, sizeScale } from '../process.ts';
+import { hoopLame, pLame, tLame } from '../pv.ts';
+import { gauss, rng } from '../stack.ts';
+import { bondPeakOf } from './heat.ts';
+import { caseRi, fire, grainOd, metalOf, strengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { CASE_METALS, FIBRE_E, TOUGH } from './stock.ts';
 
 export type RouteKey = 'weld' | 'flow' | 'bar' | 'wound';
 export type Look = 'none' | 'pt' | 'rt' | 'ut' | 'both';
 export type ChargeLook = 'none' | 'bore' | 'xray' | 'both';
 /** `proof` is the proof pressure ÷ the hottest predicted peak; 0 is no proof test. */
 export interface Make { route: RouteKey; look: Look; proof: number; charge: ChargeLook }
+
+export const GAME_NOTE = 'Flaw rates, flaw sizes, prices and days are game values for comparing choices. The strength of a flawed wall, what each method finds in metal and the joint efficiencies are those of the site.';
+
+// ---- the options ----
+
+/**
+ * The routes. All GAME. `thin`: the thinnest wall that it makes well ÷ the diameter. `per`: flaws for each metre of tube; `med`, `sd`: their
+ * depth as a share of the wall, log-normal; `flat`: depth ÷ half-length; `open`: the share that reaches a surface; `tough`: K_IC there ÷ K_IC
+ * of the metal. `tool` £ once, `work` £ for the first case of a 200 mm motor in D6AC, `lr` its learning rate, `buy` kg bought ÷ kg used,
+ * `days`: tooling, set-up and each case.
+ */
+export interface Route { name: string; about: string; page: string; flaw: string; thin: number; per: number; med: number; sd: number; flat: [number, number]; open: number; tough: number; tool: number; work: number; lr: number; buy: number; days: [number, number, number] }
+export const ROUTES: Record<RouteKey, Route> = {
+  weld: { name: 'Rolled and welded', about: 'Sheet, rolled into a tube with one seam along it. Cheap tools. The seam can hide a lack of fusion.', page: 'make/welding', flaw: 'lack of fusion in the seam', thin: 0.004, per: 0.4, med: 0.45, sd: 0.4, flat: [0.05, 0.3], open: 0.5, tough: 0.75, tool: 3000, work: 1500, lr: 0.87, buy: 1.8, days: [15, 5, 0.8] },
+  flow: { name: 'Flow formed', about: 'Rollers stretch a thick ring into a thin tube without a seam. The tools are dear and take long, but each case is quick.', page: 'make/process-and-am', flaw: 'lap from the rollers', thin: 0.0025, per: 0.3, med: 0.28, sd: 0.5, flat: [0.1, 0.3], open: 0.8, tough: 0.85, tool: 14000, work: 1100, lr: 0.93, buy: 1.5, days: [55, 4, 0.4] },
+  bar: { name: 'Machined from bar', about: 'Bored and turned from solid. Ready first, but nearly all of the bar becomes chips, and a thin wall bends away from the tool.', page: 'make/process-and-am', flaw: 'stringer in the bar', thin: 0.01, per: 0.25, med: 0.22, sd: 0.5, flat: [0.05, 0.25], open: 0.5, tough: 0.7, tool: 800, work: 500, lr: 0.95, buy: 0, days: [4, 2, 0.3] },
+  wound: { name: 'Filament wound', about: 'Fibre and resin on a mandrel. No seam. A knock in the shop can break fibres under a surface that looks sound.', page: 'motor/composite-cases', flaw: 'damage under the surface', thin: 0.003, per: 0, med: 0.22, sd: 0.6, flat: [1, 1], open: 0, tough: 1, tool: 8000, work: 1100, lr: 0.85, buy: 1.25, days: [35, 5, 1.2] },
+};
+/** The inspections of the case. `days`: once and for each case. Prices and days are GAME. */
+export interface Method { name: string; about: string; page: string; cost: number; days: [number, number] }
+export const LOOKS: Record<Look, Method> = {
+  none: { name: 'None', about: 'Nothing is looked for. A weld then counts for 0.65 of the metal.', page: 'make/ndt', cost: 0, days: [0, 0] },
+  pt: { name: 'Penetrant', about: 'A dye shows flaws that are open to a surface, and no others. A weld still counts for 0.65.', page: 'make/ndt', cost: 80, days: [1, 0.1] },
+  rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: 90% of those deeper than 0.7 of the wall. Good for a thin wall.', page: 'make/ndt', cost: 300, days: [3, 0.25] },
+  ut: { name: 'Ultrasonic', about: 'Finds 90% of the flaws deeper than 0.76 mm, whatever the wall. Good for a thick wall.', page: 'make/ndt', cost: 260, days: [2, 0.2] },
+  both: { name: 'X-ray and ultrasonic', about: 'What one misses, the other may find.', page: 'make/ndt', cost: 560, days: [5, 0.45] },
+};
+/** The proof factors to choose from. The site recommends none: a contract says which one it wants. */
+export const PROOFS: { factor: number; name: string; about: string; page: string }[] = [
+  { factor: 0, name: 'None', about: 'The first full pressure is the firing.', page: 'verify/proof-testing' },
+  { factor: 1.1, name: '1.10 × the hottest peak', about: 'Water pressure on every case. A weak one breaks on the rig, not on the stand, and has to be made again.', page: 'verify/proof-testing' },
+  { factor: 1.25, name: '1.25 × the hottest peak', about: 'Leaves only small flaws, but breaks more cases, and a case near its yield stretches for good.', page: 'verify/proof-testing' },
+];
+export const PROOF: { cost: number; rig: number; days: [number, number] } = { cost: 380, rig: 2600, days: [5, 0.5] }; // GAME; the rig is paid once
+export const CHARGE_LOOKS: Record<ChargeLook, Method> = {
+  none: { name: 'None', about: 'Cracks and bad bonds stay unknown.', page: 'make/grain-flaws', cost: 0, days: [0, 0] },
+  bore: { name: 'Borescope', about: 'A camera in the port finds cracks that are open to it. It cannot see the bond to the case.', page: 'make/grain-flaws', cost: 120, days: [1, 0.1] },
+  xray: { name: 'X-ray', about: 'Finds places where the charge came away from the case, and deep cracks. Misses fine ones.', page: 'make/grain-flaws', cost: 480, days: [3, 0.3] },
+  both: { name: 'Borescope and X-ray', about: 'Together they find cracks and bad bonds.', page: 'make/grain-flaws', cost: 600, days: [4, 0.4] },
+};
+const KNOCK = 0.15; // GAME: the share of wound cases that take a knock
+/** GAME. A repair of a weld: £, days, and the chance that it leaves a new flaw ("a repair weld is a new weld"). */
+export const REPAIR = { cost: 600, days: 1.5, again: 0.1 };
+
+const matOf = (d: MotorDesign) => (Object.hasOwn(CASE_METALS, d.caseMat ?? 'd6ac') ? d.caseMat ?? 'd6ac' : 'd6ac'), USUAL_LOOK: Record<RouteKey, Look> = { weld: 'rt', flow: 'pt', bar: 'pt', wound: 'ut' };
+export const isWound = (d: MotorDesign) => metalOf(d).look === 'wound';
+/** The routes for a material: a weld needs a metal that can be welded (SITE), and titanium is not flow formed here (GAME). */
+export const routesFor = (mat: string): RouteKey[] => (!Object.hasOwn(TOUGH, mat) ? ['wound'] : [...(TOUGH[mat].weld ? ['weld' as const] : []), ...(mat === 'titanium' ? [] : ['flow' as const]), 'bar']);
+/** Penetrant needs a metal surface. */
+export const looksFor = (route: RouteKey): Look[] => (route === 'wound' ? ['none', 'rt', 'ut', 'both'] : ['none', 'pt', 'rt', 'ut', 'both']);
+/** What a material gets when the player has not chosen: welded and X-rayed, or without a seam if it cannot be welded. */
+export const usualMake = (mat: string): Make => { const route = routesFor(mat)[0]; return { route, look: USUAL_LOOK[route], proof: 0, charge: 'none' }; };
+export const makeOf = (d: MotorDesign): Make => d.make ?? usualMake(matOf(d));
+/** Any input as a make that this material allows. */
+export function legalMake(mat: string, v: Partial<Record<keyof Make, unknown>>): Make {
+  const usual = usualMake(mat), route = routesFor(mat).includes(v.route as RouteKey) ? (v.route as RouteKey) : usual.route, p = typeof v.proof === 'number' ? v.proof : usual.proof;
+  return { route, look: looksFor(route).includes(v.look as Look) ? (v.look as Look) : USUAL_LOOK[route], proof: p >= 1 ? Math.min(1.5, Math.round(p * 100) / 100) : 0, charge: Object.hasOwn(CHARGE_LOOKS, String(v.charge)) ? (v.charge as ChargeLook) : usual.charge };
+}
+/** Joint efficiency of a seam. SITE: ASME VIII-1 UW-12, single-welded with a backing strip, 0.90 with full X-ray and 0.65 with none. GAME: ultrasonic counts as X-ray. */
+const ETA: Record<Look, number> = { none: 0.65, pt: 0.65, rt: 0.9, ut: 0.9, both: 0.9 };
+/**
+ * The strength that the metal really has after the route ÷ that of the library. The weld of 2219 loses 28% to the heat: the 0.65 of its stock
+ * entry, read as this loss × the 0.90 of an X-rayed joint (GAME reading). Thick aluminium bar cools slowly in the quench: 0.88 (GAME).
+ */
+export const realShare = (mat: string, route: RouteKey) => (route === 'weld' ? CASE_METALS[mat].eff / 0.9 : route === 'bar' && (mat === 'aluminium' || mat === 'al2219') ? 0.88 : 1);
+export const jointEffOf = (mat: string, m: Make) => +(realShare(mat, m.route) * (m.route === 'weld' ? ETA[m.look] : 1)).toFixed(4);
+/** Change how the motor is made. The result is always legal for the material, and carries the joint efficiency of the route and its inspection. */
+export function setMake(d: MotorDesign, change: Partial<Make>): MotorDesign { const mat = matOf(d), make = legalMake(mat, { ...makeOf(d), ...change }); return { ...d, make, jointEff: jointEffOf(mat, make) }; }
+/** The wall, mm, at which the tube bursts at `factor` × a pressure (MPa), rounded up to 0.05. The outer diameter stays. */
+export function wallFor(d: MotorDesign, factor: number, pressure: number) { const s = d.uts * d.jointEff, q = Math.min(0.9 * s, factor * pressure), ro = d.caseOd / 2; return +(Math.ceil((ro - ro * Math.sqrt((s - q) / (s + q))) / 0.05 - 1e-6) * 0.05).toFixed(2); }
+/** The thinnest wall that a route makes well, mm. A thinner one can be ordered: it scatters more and takes longer. */
+export const thinnest = (d: MotorDesign, route: RouteKey) => ROUTES[route].thin * d.caseOd;
+export const tooThin = (d: MotorDesign, route: RouteKey) => Math.max(1, thinnest(d, route) / d.wall);
+
+// ---- the sound motor, once for a design ----
+
+/** Pressure, impulse and heat of the sound motor, cold, between and hot. Any make can use it, as long as the design itself stays the same. */
+export interface Basis {
+  bb: BurnBack; cold: number; hot: number; temps: number[];
+  peak: number[]; impulse: number[]; bare: number[]; // at the temperatures: MPa at the front of the charge, N·s, and °C of a case whose insulation is bare from ignition
+  hotPeak: number; charge: number; limit: number; // MPa, kg, and °C that the case can take
+  pRate: number; pArea: number; iRate: number; iArea: number; // exponents: how pressure and impulse follow the burn rate and the burning area
+}
+const load = (f: Firing) => f.frames.reduce((m, q) => Math.max(m, q.pHead), 0);
+/** The hottest the case gets, °C, behind a crack whose tip runs `depth` mm ahead of the burning surface. */
+export const wallHeat = (d: MotorDesign, f: Firing, depth: number) => bondPeakOf(d, depth > 0 ? { ...f, frames: f.frames.map((q) => ({ ...q, y: q.y + depth, yAft: q.yAft + depth })) } : f, metalOf(d).heat);
+/** `limit` is where a case is lost to heat: the limit of its material, or a lower one of the customer. */
+export function basisOf(d: MotorDesign, bb: BurnBack, cold: number, hot: number, limit = metalOf(d).maxT): Basis {
+  const temps = [cold, (cold + hot) / 2, hot], run = (tempC: number, k: Partial<Built> = {}) => fire(d, { tempC, holds: true, built: { rate: 1, area: 1, throat: 1, wall: 1, strength: 1, ...k } }, bb), f = temps.map((T) => run(T));
+  const rate = run(temps[1], { rate: 1.02 }), area = run(temps[1], { area: 1.02 }), slope = (a: number, b: number) => (a > 0 && b > 0 ? Math.log(a / b) / Math.log(1.02) : 0);
+  return { bb, cold, hot, temps, peak: f.map(load), impulse: f.map((q) => q.impulse), bare: f.map((q) => wallHeat(d, q, bb.web)), hotPeak: Math.max(...f.map(load)), charge: f[1].propMass, limit, pRate: slope(load(rate), load(f[1])), pArea: slope(load(area), load(f[1])), iRate: slope(rate.impulse, f[1].impulse), iArea: slope(area.impulse, f[1].impulse) };
+}
+const between = (b: Basis, v: number[], T: number) => { const i = T <= b.temps[1] ? 0 : 1, w = b.temps[i + 1] - b.temps[i], k = w > 0 ? (T - b.temps[i]) / w : 0; return v[i] + k * (v[i + 1] - v[i]); };
+/** The peak of the sound motor at a temperature, MPa: its logarithm is straight in the temperature. */
+export const peakAt = (b: Basis, T: number) => Math.exp(between(b, b.peak.map((p) => Math.log(Math.max(1e-6, p))), T));
+/** The peak with these cracks ÷ the peak without them. */
+export function crackRise(d: MotorDesign, b: Basis, c: Cracks | undefined) {
+  if (!c) return 1; let top = 0, most = 0; for (const s of b.bb.steps) if (s.burnArea > 0) { top = Math.max(top, s.burnArea); most = Math.max(most, s.burnArea + 2 * c.count * d.grainLength * Math.max(0, Math.min(c.depth, b.bb.web - s.y))); }
+  return top > 0 ? (most / top) ** b.pArea : 1;
+}
+
+// ---- what can hide in a case ----
+
+export type Eye = 'pt' | 'rt' | 'ut';
+export interface CaseFlaw { a: number; ac: number; open: boolean; u: Record<Eye, number> } // depth mm; depth ÷ half-length; does it reach a surface; the luck of each method, drawn with the flaw
+/** Ratios to the drawing. `loss`: strength that a wound case lost to damage. `made`: the scatter of the metal itself, for the yield. */
+export interface CaseTruth { wall: number; strength: number; flaws: CaseFlaw[]; loss: number; u: Record<Eye, number> }
+
+/** An own stream for every subject, motor and attempt, so that another inspection does not change the flaws. */
+export const stream = (seed: number, ...k: number[]) => { let h = seed | 0; for (const x of k) { h = Math.imul(h ^ (x + 0x9e3779b9), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; } return rng(h); };
+const SUBJECT = { case: 1, flaws: 2, repair: 3, burn: 4, temp: 5, charge: 6 };
+const g3 = (r: () => number) => Math.max(-3, Math.min(3, gauss(r))), poisson = (r: () => number, mean: number) => { let n = 0, p = r(); const q = Math.exp(-mean); while (p > q && n < 50) { p *= r(); n++; } return n; };
+/** One standard deviation of burn rate, burning area and throat area: those of SCATTER in contract.ts (a test compares them). */
+export const BURN_SCATTER = { rate: 0.01, area: 0.003, throat: 0.003 };
+/** One standard deviation of the wall as a ratio. SITE: the tolerance of the process, taken as ±3σ (the reading is GAME). Wound: 2%, GAME. */
+export function wallSd(d: MotorDesign, route: RouteKey) {
+  const tol = route === 'wound' ? 0.06 * d.wall : route === 'weld' ? process('sheet')!.tol[0] : route === 'flow' ? process('flow')!.tol[1] : process('turn')!.tol[1] * sizeScale(d.caseOd); return Math.min(0.06, (tol / 3 / d.wall) * tooThin(d, route));
+}
+const flawFrom = (r: () => number, q: Route, t: number): CaseFlaw => ({ a: Math.min(0.9, q.med * Math.exp(q.sd * g3(r))) * t, ac: q.flat[0] + (q.flat[1] - q.flat[0]) * r(), open: r() < q.open, u: { pt: r(), rt: r(), ut: r() } });
+/** One case as it comes from the shop, before anyone has looked at it. */
+export function newCase(d: MotorDesign, m: Make, seed: number, unit: number, go: number): CaseTruth {
+  const r = stream(seed, SUBJECT.case, unit, go), q = ROUTES[m.route], wound = m.route === 'wound', wall = 1 + wallSd(d, m.route) * g3(r), k = 1 + (wound ? 0.03 : 0.02) * g3(r); // 0.03: SITE, the delivered strength of 0.70 to 0.85 as ±3σ; 0.02 as in SCATTER
+  const u = { pt: r(), rt: r(), ut: r() }, knock = r() < KNOCK, loss = wound && knock ? Math.min(0.35, q.med * Math.exp(q.sd * g3(r))) : 0; // GAME; the cap is SITE: damage that is barely visible leaves 0.65 of the strength
+  const f = stream(seed, SUBJECT.flaws, unit, go), flaws = Array.from({ length: wound ? 0 : poisson(f, (q.per * d.grainLength) / 1000) }, () => flawFrom(f, q, d.wall * wall));
+  return { wall, strength: (realShare(matOf(d), m.route) / d.jointEff) * k * (1 - loss), flaws, loss, u }; // the joint efficiency is an allowance for flaws that nobody knows. The flaws are here, so the allowance is taken out again
+}
+/** Toughness at the place of the flaw. SITE: 20% less at −40 °C for the steels (example of the proof-testing page). GAME: a straight line, to 25% less. */
+export const kicAt = (d: MotorDesign, m: Make, T: number) => { const q = TOUGH[matOf(d)]; return q ? q.kic * ROUTES[m.route].tough * (1 - (1 - q.cold) * Math.max(0, Math.min(1.25, (20 - T) / 60))) : Infinity; };
+/** The hoop stress at which a flaw fails the wall: fracture (Newman–Raju) or collapse of the metal under it (NG-18). SITE. */
+export function flawStress(a: number, ac: number, t: number, ri: number, uts: number, kic: number) { const k = surfaceK(1, a, a / ac, t); return Math.min(kic / Math.max(k.KA, k.KC), partThroughFailStress(a, a / ac, ri + t / 2, t, uts)); }
+/** The depth of the long flaw (`weldFlaw` of fire()) that fails at the same pressure as the worst real, short one. */
+export function asWeldFlaw(d: MotorDesign, m: Make, c: CaseTruth, T: number) {
+  if (!c.flaws.length) return 0; const ri = caseRi(d), t = d.wall * c.wall, s = d.uts * d.jointEff * c.strength, sf = Math.min(...c.flaws.map((f) => flawStress(f.a, f.ac, t, ri, s, kicAt(d, m, T)))); return sf >= s ? 0 : Math.max(0, t - tLame(pLame(sf, ri, ri + t), ri, s));
+}
+/** The pressure at which this case fails at a temperature, MPa. The dome counts, the closure does not. */
+export const casePressure = (d: MotorDesign, m: Make, c: CaseTruth, T: number) => { const s = strengths(d, c, asWeldFlaw(d, m, c, T)); return Math.min(s.case, s.dome); };
+
+// ---- inspection and proof ----
+
+const eyes = (l: Look): Eye[] => (l === 'none' ? [] : l === 'both' ? ['rt', 'ut'] : [l]), SPREAD = 0.4; // SITE: the spread of the worked example of the NDT page
+/** The depth, mm, that a method finds 9 times out of 10. SITE. */
+export const a90 = (e: Eye, wall: number) => METHODS.find((q) => q.key === e)!.depth(wall)!;
+/** The chance that a method finds a flaw. Penetrant finds only what reaches a surface. */
+const eyeChance = (e: Eye, f: Pick<CaseFlaw, 'a' | 'open'>, wall: number) => (e === 'pt' && !f.open ? 0 : pod(f.a, a90(e, wall), SPREAD));
+/** The same for the damage of a wound case, sized by the strength that it costs: 90% found at a loss of 0.10 by ultrasonic and 0.25 by X-ray. GAME. */
+const lossChance = (e: Eye, loss: number) => (e === 'pt' ? 0 : pod(loss, e === 'ut' ? 0.1 : 0.25, 0.5));
+const either = (p: number[]) => 1 - p.reduce((q, v) => q * (1 - v), 1);
+export const chanceOf = (l: Look, f: Pick<CaseFlaw, 'a' | 'open'>, wall: number) => either(eyes(l).map((e) => eyeChance(e, f, wall)));
+const sees = (l: Look, f: CaseFlaw, wall: number) => eyes(l).some((e) => f.u[e] < eyeChance(e, f, wall)), seesLoss = (l: Look, c: CaseTruth) => c.loss > 0 && eyes(l).some((e) => c.u[e] < lossChance(e, c.loss));
+/** The depth of the largest flaw that the inspection does not promise to find, mm: the depth it finds 9 times out of 10, or the whole wall. Null for a wound case. */
+export function missedBy(d: MotorDesign, l: Look = makeOf(d).look) { if (isWound(d)) return null; const e = eyes(l).filter((q) => q !== 'pt'); return Math.min(d.wall, ...e.map((q) => a90(q, d.wall))); }
+const usualShape = (m: Make) => (ROUTES[m.route].flat[0] + ROUTES[m.route].flat[1]) / 2;
+/** The depth, mm, at which a flaw of the usual shape fails this case at a pressure and temperature. The whole wall if none of up to 0.9 of the wall does. */
+function deepest(d: MotorDesign, m: Make, p: number, T: number) {
+  const ri = caseRi(d), s = d.uts * realShare(matOf(d), m.route), sf = hoopLame(p, ri, ri + d.wall), k = kicAt(d, m, T), ac = usualShape(m), fails = (a: number) => flawStress(a, ac, d.wall, ri, s, k) <= sf;
+  if (!fails(0.9 * d.wall)) return d.wall; let lo = 0, hi = 0.9 * d.wall; for (let i = 0; i < 30; i++) { const a = (lo + hi) / 2; if (fails(a)) hi = a; else lo = a; } return hi;
+}
+/** The smallest flaw that would burst this case in a firing, cold or hot, mm. Null for a wound case, which has no single crack. */
+export const criticalFlaw = (d: MotorDesign, b: Basis) => (isWound(d) ? null : Math.min(...b.temps.map((T, i) => deepest(d, makeOf(d), b.peak[i], T))));
+/** The largest flaw that can pass the proof test, mm. Null without a test, and for a wound case. */
+export const proofLeaves = (d: MotorDesign, b: Basis) => { const m = makeOf(d); return m.proof && !isWound(d) ? deepest(d, m, m.proof * b.hotPeak, T_REF) : null; };
+/** The proof factor at which a nominal case would be stretched for good (SITE: Fty of the library against the Lamé stress at the bore), and at which it, or its domes, would burst. */
+export function proofLimits(d: MotorDesign, b: Basis) {
+  const m = makeOf(d), q = TOUGH[matOf(d)], ri = caseRi(d), s = { wall: 1, strength: realShare(matOf(d), m.route) / d.jointEff }, w = strengths(d, s); return { yields: q ? pLame(q.fty * realShare(matOf(d), m.route), ri, ri + d.wall) / b.hotPeak : Infinity, bursts: Math.min(w.case, w.dome) / b.hotPeak };
+}
+const stretched = (d: MotorDesign, c: CaseTruth, p: number) => { const q = TOUGH[matOf(d)], ri = caseRi(d); return !!q && hoopLame(p, ri, ri + d.wall * c.wall) > q.fty * d.jointEff * c.strength; };
+
+// ---- the charge ----
+
+/** A crack set at the bore, or a place where the charge came away from the case. `share`: of the length of the charge. `depth`: mm, of a crack; `arc`: degrees, of a bad bond. */
+export interface ChargeFlaw { kind: 'crack' | 'unbond'; count: number; share: number; depth: number; arc: number; u: { bore: number; xray: number } }
+const BOND = 0.03, KT = 1.8; // GAME: the share of charges with a bad bond, and the strain at the tips of a star or slots ÷ that of a round bore
+const equalBore = (b: Basis) => 2 * Math.sqrt(b.bb.portArea0 / Math.PI), expand = (d: MotorDesign) => TOUGH[matOf(d)]?.alpha ?? 2e-6; // 2e-6: SITE, the wound case of the library
+/** Bore strain of the coldest day. SITE: strain, expansion, stress-free at 60 °C and strain capability of the propellant-grain page. */
+export function coldStrain(d: MotorDesign, b: Basis) {
+  const dT = Math.min(0, b.cold - 60), strain = thermalBoreStrain({ boreD: equalBore(b), od: grainOd(d), alphaP: 1e-4, alphaC: expand(d), dT } as GrainStructInputs) * (d.port.kind === 'circular' ? 1 : KT); return { strain, capability: strainCapability(b.cold, PROPELLANT_CLASSES[0]) / 100 };
+}
+/** The chance that a charge comes out with a crack: 4% from handling, and more when a thick web shrinks far from its case. GAME, on the strain above. */
+export const crackChance = (d: MotorDesign, b: Basis) => { const s = coldStrain(d, b); return 0.04 + 0.4 * normCdf(Math.log(Math.max(1e-9, (1.5 * s.strain) / s.capability)) / 0.4); };
+export function newCharge(d: MotorDesign, b: Basis, seed: number, unit: number, go: number, chance = crackChance(d, b)): ChargeFlaw | null {
+  const r = stream(seed, SUBJECT.charge, unit, go), k = r(), u = { bore: r(), xray: r() }, n = 1 + Math.floor(3 * r()), s = r(), g = g3(r), arc = 40 + 100 * r();
+  if (k < chance) return { kind: 'crack', count: n, share: 0.2 + 0.8 * s, depth: Math.min(b.bb.web, 0.012 * d.caseOd * Math.exp(0.8 * g)), arc: 0, u };
+  return k > 1 - BOND ? { kind: 'unbond', count: 1, share: 0.05 + 0.2 * s, depth: b.bb.web, arc, u } : null;
+}
+/** The chance that an inspection finds it. GAME: 90% of cracks deeper than 1% of the diameter from the bore, or 4% by X-ray (twice the 2% of the NDT page); 90% of bad bonds longer than 0.3 of the diameter, by X-ray only. */
+export function chargeChance(l: ChargeLook, d: MotorDesign, f: Pick<ChargeFlaw, 'kind' | 'depth' | 'share'>) { const D = d.caseOd, bore = f.kind === 'crack' ? pod(f.depth, 0.01 * D, SPREAD) : 0, xray = f.kind === 'crack' ? pod(f.depth, 0.04 * D, SPREAD) : pod(f.share * d.grainLength, 0.3 * D, SPREAD); return { bore: l === 'bore' || l === 'both' ? bore : 0, xray: l === 'xray' || l === 'both' ? xray : 0 }; }
+const seesCharge = (l: ChargeLook, d: MotorDesign, f: ChargeFlaw) => { const p = chargeChance(l, d, f); return f.u.bore < p.bore || f.u.xray < p.xray; };
+/**
+ * The depth, mm, at which a crack at the bore runs at ignition. SITE: the functions and example values of the grain-flaws page: 3.6 MPa relaxed, 40 MPa at the
+ * cold ignition, 1000 J/m². GAME: how that modulus falls with the temperature. A case that gives more under pressure stretches the bore more.
+ */
+export function crackLimit(d: MotorDesign, b: Basis, T: number, p = peakAt(b, T)) {
+  const od = grainOd(d), boreD = Math.min(0.98 * od, equalBore(b)), q = TOUGH[matOf(d)], m2 = (od / boreD) ** 2, dT = Math.min(0, T - 60), alphaC = expand(d), s = (p * od) / 2 / d.wall;
+  const hoop = q ? (s / q.E) * (1 - q.nu / 2) : s / ((2 / 3) * 0.6 * FIBRE_E[matOf(d)]), axial = q ? (s / q.E) * (0.5 - q.nu) : hoop; // wound: netting, the same fibre strain both ways, with the 0.6 of fibre of stock.ts
+  const cool = dT < 0 ? thermalBoreStrain({ boreD, od, alphaP: 1e-4, alphaC, dT } as GrainStructInputs) : 0, E = 40 * Math.exp(-0.02 * (T + 40));
+  return criticalCrack(openingStress(3.6, mechanicalBoreStrain(cool, alphaC * dT, boreD, od), E, mechanicalBoreStrain(boreStrainFromCase(m2, hoop, axial, p, 3500), hoop, boreD, od)), E, 1000);
+}
+/** Does the gas reach the case at ignition? A bad bond always lets it through, a crack when it runs. */
+export const opens = (d: MotorDesign, b: Basis, f: ChargeFlaw, T: number) => f.kind === 'unbond' || f.depth >= Math.min(b.bb.web, crackLimit(d, b, T));
+/** The burning surface that a flaw adds, as the cracks of fire(). A bad bond counts as the crack with the same surface at ignition. */
+export function asCracks(d: MotorDesign, b: Basis, f: ChargeFlaw, T: number): Cracks {
+  const w = b.bb.web; return f.kind === 'unbond' ? { count: ((f.arc / 360) * Math.PI * (grainOd(d) / 2) * f.share) / w, depth: w } : { count: f.count * f.share, depth: opens(d, b, f, T) ? w : f.depth };
+}
+
+// ---- one motor of the batch ----
+
+/** What the shop had to do again, as numbers: repaired welds, cases scrapped after inspection, burst or stretched in the proof test, and charges cast again. */
+export interface Shop { repairs: number; scrapped: number; burst: number; stretched: number; recast: number }
+export const noShop = (): Shop => ({ repairs: 0, scrapped: 0, burst: 0, stretched: 0, recast: 0 });
+export interface Unit { id: number; built: Built; truth: CaseTruth; crack: ChargeFlaw | null; delivered: boolean; shop: Shop; notes: string[] }
+const TRIES = 8, mm = (v: number, k = 2) => `${v.toFixed(k)} mm`;
+/** Make motor `i`: cases until one passes, and then a charge. After 8 cases the shop gives up, and the motor is not delivered. */
+export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance = crackChance(d, b)): Unit {
+  const m = makeOf(d), shop = noShop(), notes: string[] = [], proof = m.proof * b.hotPeak; let truth!: CaseTruth, delivered = false;
+  for (let go = 0; go < TRIES && !delivered; go++) {
+    truth = newCase(d, m, seed, i, go); const t = d.wall * truth.wall, found = truth.flaws.filter((f) => sees(m.look, f, t));
+    if (seesLoss(m.look, truth)) { shop.scrapped++; notes.push('Damage under the surface of a case: scrapped, and another one wound.'); continue; }
+    if (found.length && m.route !== 'weld') { shop.scrapped++; notes.push(`A ${ROUTES[m.route].flaw}, ${mm(Math.max(...found.map((f) => f.a)))} deep: case scrapped, and another one made.`); continue; }
+    if (found.length) { // ground out and welded again, and inspected again
+      const r = stream(seed, SUBJECT.repair, i, go); shop.repairs += found.length; notes.push(`${found.length > 1 ? `${found.length} flaws` : 'A flaw'} in the seam, ${found.length > 1 ? 'up to ' : ''}${mm(Math.max(...found.map((f) => f.a)))} deep: repaired.`);
+      truth.flaws = truth.flaws.filter((f) => !found.includes(f)); for (const _ of found) { const bad = r() < REPAIR.again, f = flawFrom(r, ROUTES.weld, t); if (bad) { if (sees(m.look, f, t)) shop.repairs++; else truth.flaws.push(f); } }
+    }
+    if (m.proof) {
+      const at = casePressure(d, m, truth, T_REF); if (at <= proof) { shop.burst++; notes.push(`A case burst in the proof test, at ${at.toFixed(1)} of ${proof.toFixed(1)} MPa. Another one was made.`); continue; }
+      if (stretched(d, truth, proof)) { shop.stretched++; notes.push('A case stretched for good in the proof test: scrapped, and another one made.'); continue; }
+    }
+    delivered = true;
+  }
+  let crack: ChargeFlaw | null = null; for (let go = 0; go < TRIES; go++) { crack = newCharge(d, b, seed, i, go, chance); if (!crack || !seesCharge(m.charge, d, crack)) break; shop.recast++; notes.push(crack.kind === 'crack' ? 'A crack in the charge: cast again.' : 'The charge had come away from the case at one place: cast again.'); crack = null; }
+  const r = stream(seed, SUBJECT.burn, i), g = (sd: number) => 1 + sd * g3(r); return { id: i, truth, crack, delivered, shop, notes, built: { rate: g(BURN_SCATTER.rate), area: g(BURN_SCATTER.area), throat: g(BURN_SCATTER.throat), wall: truth.wall, strength: truth.strength } };
+}
+
+// ---- the firing ----
+
+/** What fire() needs for this motor. A flaw acts only through `built`, `weldFlaw` and `cracks`. */
+export function conditions(d: MotorDesign, u: Unit, tempC: number, b: Basis): FiringConditions { const flaw = asWeldFlaw(d, makeOf(d), u.truth, tempC); return { tempC, built: u.built, ...(flaw > 0 ? { weldFlaw: flaw } : {}), ...(u.crack ? { cracks: asCracks(d, b, u.crack, tempC) } : {}) }; }
+/**
+ * Where a crack or a bad bond lets the gas through to the case at ignition, the insulation is bare for the whole burn. Null if there is no such place or
+ * the case burst before. Above the limit of the basis the motor is lost. The heat may come after the burn, when it has soaked through; the model leaves
+ * out that a jet of gas also eats the insulation away, which is why it is judged on the hottest moment.
+ */
+export function burnsThrough(d: MotorDesign, c: FiringConditions, f: Firing, b: Basis): { temp: number; limit: number; lost: boolean } | null {
+  if (!c.cracks || c.cracks.depth < 0.999 * b.bb.web || f.burst) return null; const temp = wallHeat(d, f, b.bb.web); return { temp, limit: b.limit, lost: temp > b.limit };
+}
+export interface Result { conditions: FiringConditions; firing: Firing; heat: ReturnType<typeof burnsThrough>; lost: '' | 'burst' | 'burned' }
+/** Fire motor `u` at a temperature. */
+export function fireUnit(d: MotorDesign, u: Unit, tempC: number, b: Basis): Result { const c = conditions(d, u, tempC, b), firing = fire(d, c, b.bb), heat = burnsThrough(d, c, firing, b); return { conditions: c, firing, heat, lost: firing.burst ? 'burst' : heat?.lost ? 'burned' : '' }; }
+
+/** The seed of the big sample, and the temperature of its motor `i`: spread evenly over the range of the contract. */
+export const SAMPLE = 20261, sampleTemp = (b: Basis, i: number) => b.cold + (b.hot - b.cold) * ((0.5 + i * 0.6180339887) % 1);
+/** The share of a very large batch that is lost, by what it was lost to. `flaw`: a flaw or damage of the case. `charge`: a crack or a bad bond. `design`: a sound motor that is too weak. `short`: too little impulse. `undelivered`: no case passed. */
+export interface Risk { n: number; lost: number; by: { flaw: number; charge: number; design: number }; short: number; undelivered: number; shop: Shop }
+/**
+ * Make and fire a big sample, without fire(): the peak follows the pressure and burn-rate exponents of the basis (a test compares both). The same motors for every
+ * call with the same seed, so two makes differ by what the inspection found and not by luck.
+ */
+export function robustness(d: MotorDesign, b: Basis, o: { n?: number; seed?: number; impulse?: number } = {}): Risk {
+  const n = o.n ?? 2500, seed = o.seed ?? SAMPLE, m = makeOf(d), by = { flaw: 0, charge: 0, design: 0 }, shop = noShop(), chance = crackChance(d, b), lnP = b.peak.map((p) => Math.log(Math.max(1e-6, p))); let short = 0, undelivered = 0;
+  for (let i = 0; i < n; i++) {
+    const u = makeUnit(d, b, seed, i, chance), T = sampleTemp(b, i); for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k] / n;
+    if (!u.delivered) { undelivered++; continue; }
+    const k = u.built, still = Math.exp(between(b, lnP, T)) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea, cracks = u.crack ? asCracks(d, b, u.crack, T) : undefined, p = still * crackRise(d, b, cracks), s = strengths(d, u.truth, asWeldFlaw(d, m, u.truth, T)), holds = Math.min(s.case, s.dome, s.closure);
+    if (p >= holds) { if (still < holds) by.charge++; else { const w = strengths(d, { wall: k.wall, strength: k.strength / (1 - u.truth.loss) }); if (still < Math.min(w.case, w.dome, w.closure)) by.flaw++; else by.design++; } }
+    else if (cracks && cracks.depth >= 0.999 * b.bb.web && between(b, b.bare, T) > b.limit) by.charge++;
+    else if (o.impulse && between(b, b.impulse, T) * (k.rate / k.throat) ** b.iRate * k.area ** b.iArea < o.impulse) short++;
+  }
+  for (const k of Object.keys(by) as (keyof typeof by)[]) by[k] /= n; return { n, by, lost: by.flaw + by.charge + by.design, short: short / n, undelivered: undelivered / n, shop };
+}
+
+// ---- after the firing ----
+
+export type Cause = 'flaw' | 'damage' | 'crack' | 'unbond' | 'thin' | 'dome' | 'closure' | 'none';
+export interface Finder { key: string; name: string; chance: number; found: boolean; used: boolean } // would this inspection have found it: its chance, and with the luck of this motor
+export interface Story { lost: Result['lost']; cause: Cause; title: string; what: string[]; decision: string; finders: Finder[]; page: string }
+const pc = (p: number) => (p > 0.995 ? 'more than 99%' : p < 0.005 ? 'less than 1%' : `${Math.round(100 * p)}%`);
+/** The true story of a motor, for after its firing. */
+export function explain(d: MotorDesign, u: Unit, r: Result, b: Basis): Story {
+  const m = makeOf(d), q = ROUTES[m.route], f = r.firing, T = r.conditions.tempC, deg = `${T < 0 ? '−' : ''}${Math.abs(T).toFixed(0)} °C`, t = d.wall * u.truth.wall, ri = caseRi(d), kic = kicAt(d, m, T), sound = strengths(d, { wall: u.built.wall, strength: u.built.strength / (1 - u.truth.loss) }), holds = Math.min(sound.case, sound.dome, sound.closure);
+  const worst = [...u.truth.flaws].sort((x, y) => flawStress(x.a, x.ac, t, ri, d.uts, kic) - flawStress(y.a, y.ac, t, ri, d.uts, kic))[0], c = u.crack, calm = r.lost === 'burst' && c ? fire(d, { ...r.conditions, cracks: undefined }, b.bb) : f; // without the crack
+  const cause: Cause = r.lost === 'burned' ? c!.kind : r.lost === 'burst' ? (c && !calm.burst ? c.kind : f.weakest === 'case' && f.burst!.p < holds * (1 - 1e-9) ? (u.truth.loss > 0 ? 'damage' : 'flaw') : f.weakest === 'case' ? 'thin' : f.weakest) : worst ? 'flaw' : u.truth.loss > 0 ? 'damage' : c ? c.kind : 'none';
+  const looks = (list: Look[], chance: (l: Look) => number, found: (l: Look) => boolean): Finder[] => list.filter((l) => l !== 'none').map((l) => ({ key: l, name: LOOKS[l].name, chance: chance(l), found: found(l), used: l === m.look }));
+  const at20 = casePressure(d, m, u.truth, T_REF), proofs: Finder[] = [...new Set([...PROOFS.map((p) => p.factor), m.proof])].filter((k) => k > 0).sort((x, y) => x - y).map((k) => ({ key: `proof${k}`, name: `Proof test, ${k.toFixed(2)} × the hottest peak`, chance: at20 <= k * b.hotPeak ? 1 : 0, found: at20 <= k * b.hotPeak, used: m.proof === k }));
+  const story = (title: string, what: string[], decision: string, finders: Finder[], page: string): Story => ({ lost: r.lost, cause, title, what, decision, finders, page }), held = r.lost === '';
+  const burst = f.burst ? `It burst ${f.burst.t < 0.005 ? 'at ignition' : `${f.burst.t.toFixed(2)} s after ignition`}, at ${f.burst.p.toFixed(1)} MPa. The motor was at ${deg}.` : '', used = (fs: Finder[]) => fs.find((x) => x.used), missed = (fs: Finder[], what: string) => { const x = used(fs); return x ? `${x.name} was chosen. It finds ${what} ${pc(x.chance)} of the time, and missed this one.` : ''; };
+  if (cause === 'flaw') {
+    const fs = [...looks(looksFor(m.route), (l) => chanceOf(l, worst, t), (l) => sees(l, worst, t)), ...proofs], depth = `${mm(worst.a)} deep and ${mm((2 * worst.a) / worst.ac, 0)} long, in a wall of ${mm(t)}`, fails = casePressure(d, m, { ...u.truth, flaws: [worst] }, T);
+    return story(held ? 'It held, with a flaw inside' : `A ${q.flaw}`, held ? [`There was a ${q.flaw}: ${depth}.`, `It would have burst at ${fails.toFixed(1)} MPa. The peak was ${load(f).toFixed(1)} MPa.`] : [burst, `There was a ${q.flaw}: ${depth}${worst.open ? ', open to a surface' : ', below the surface'}.`, `A sound case would have held ${sound.case.toFixed(1)} MPa.`],
+      m.look === 'none' ? `The ${m.route === 'weld' ? 'seam' : 'case'} was not inspected${m.proof ? '' : ' or proof tested'}.` : m.look === 'pt' && !worst.open ? 'Penetrant was chosen. It cannot show a flaw that does not reach a surface.' : missed(fs, 'a flaw of this depth'), fs, 'make/ndt');
+  }
+  if (cause === 'damage') {
+    const fs = [...looks(looksFor('wound'), (l) => either(eyes(l).map((e) => lossChance(e, u.truth.loss))), (l) => seesLoss(l, u.truth)), ...proofs], lost = `${Math.round(100 * u.truth.loss)}% of its strength`;
+    return story(held ? 'It held, with damage inside' : 'Damage under the surface', held ? [`A knock had cost the case ${lost}. Nothing showed on the outside.`, `It would have burst at ${at20.toFixed(1)} MPa. The peak was ${load(f).toFixed(1)} MPa.`] : [burst, `A knock had cost the case ${lost}. Nothing showed on the outside.`, `Without it the case would have held ${sound.case.toFixed(1)} MPa.`], m.look === 'none' ? `The case was not inspected${m.proof ? '' : ' or proof tested'}.` : missed(fs, 'damage of this size'), fs, 'motor/composite-cases');
+  }
+  if (cause === 'crack' || cause === 'unbond') {
+    const fs = (['bore', 'xray', 'both'] as ChargeLook[]).map((l): Finder => { const p = chargeChance(l, d, c!); return { key: l, name: CHARGE_LOOKS[l].name, chance: either([p.bore, p.xray]), found: seesCharge(l, d, c!), used: l === m.charge }; }), crack = cause === 'crack', through = opens(d, b, c!, T);
+    const is = crack ? `${c!.count > 1 ? `${c!.count} cracks` : 'A crack'} at the bore, ${c!.depth.toFixed(1)} mm deep, along ${Math.round(100 * c!.share)}% of the charge.` : `The charge had come away from the case over ${Math.round(c!.share * d.grainLength)} mm of its length and ${c!.arc.toFixed(0)}° round it.`;
+    const ran = crack ? (through ? `At ${deg} a crack runs from ${crackLimit(d, b, T).toFixed(1)} mm, so it went through to the case when the pressure rose.` : `At ${deg} a crack runs only from ${crackLimit(d, b, T).toFixed(1)} mm, so it stayed as it was.`) : 'The gas was behind the charge from ignition.';
+    const heat = r.heat ? `The case behind it reached ${r.heat.temp.toFixed(0)} °C. Its limit is ${r.heat.limit} °C.` : '', none = m.charge === 'none' ? 'The charge was not inspected.' : !crack && m.charge === 'bore' ? 'Only the bore was looked at. The bond to the case cannot be seen from there.' : missed(fs, crack ? 'a crack of this depth' : 'a bad bond of this size');
+    return story(held ? 'It held, with a flaw in the charge' : r.lost === 'burned' ? 'Burned through' : crack ? 'Cracks in the charge' : 'A bad bond', held ? [is, ran, heat].filter(Boolean) : [burst, is, ran, r.lost === 'burned' ? heat : `The extra burning surface raised the peak by ${Math.round(100 * (crackRise(d, b, r.conditions.cracks) - 1))}%.`].filter(Boolean), none, fs, 'make/grain-flaws');
+  }
+  if (cause === 'none') return story('A sound motor', ['No flaw in the case or in the charge.'], '', [], 'make/process-and-am');
+  const part = { thin: ['The wall was too thin', 'case', 'motor/case-sizing'], dome: ['The domes were too weak', 'domes', 'motor/case-sizing'], closure: ['The closure was too weak', 'closure', 'motor/closures'] }[cause as 'thin' | 'dome' | 'closure'];
+  return story(part[0], [burst, `There was no flaw. The ${part[1]} of this design hold${part[1] === 'domes' ? '' : 's'} ${f.burst!.p.toFixed(1)} MPa as built, and the firing went higher.`], 'The design had too little margin for the hottest day and the usual scatter.', cause === 'closure' ? [] : proofs, part[2]);
+}
