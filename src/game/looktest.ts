@@ -128,7 +128,7 @@ function start() {
     finish = new ShaderPass(FINISH); finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
     if (view !== 'normal') { sensor = new ShaderPass(SENSOR); sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); return; }
     if (c.ao && mode === 'studio') { ao = new GTAOPass(scene, cam, w * px, h * px); ao.updateGtaoMaterial({ radius: 0.09, distanceExponent: 1.4, thickness: 1, scale: 1.25, samples: 16 }); composer.addPass(ao); }
-    if (c.bloom) composer.addPass((bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.65, 1.2))); // the range sets its own, by the time of day
+    if (c.bloom) composer.addPass((bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.65, 1.2))); for (const m of bloom?.separableBlurMaterials ?? []) { const g = m.uniforms.gaussianCoefficients.value as number[]; g.forEach((_, i) => { g[i] = Math.exp(-0.5 * ((2.5 * i) / g.length) ** 2); }); } // the range sets its own, by the time of day. The blur is made to fade to nothing: as it comes, a lamp has a square glow
     composer.addPass(finish); composer.addPass(new OutputPass()); if (c.samples) composer.addPass(new SMAAPass(w * px, h * px));
     if (mode === 'range') range.quality(c); studio.shadows(c.shadow);
     // compile every effect now, the hidden ones too, so that nothing stutters at ignition

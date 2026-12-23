@@ -24,13 +24,12 @@ const WALK = /* glsl */ `precision highp sampler3D; uniform sampler3D tG, uN; un
     float t0 = max(max(n.x, n.y), max(n.z, 0.25)), t1 = min(min(f.x, f.y), min(f.z, away(vUv) * length(v))); gl_FragColor = vec4(0.0); if (t1 <= t0 || uView > 1.5) return;
     // the jet hides what is behind it
     vec2 e = uEye.yz - uFrom.yz; float tj = -dot(e, d.yz) / max(dot(d.yz, d.yz), 1e-5), xj = (uEye.x + d.x * tj - uFrom.x) / uReach, body = smoothstep(0.2, 0.1, length(e + d.yz * tj) / uK) * smoothstep(-0.02, 0.02, xj) * smoothstep(1.0, 0.7, xj) * step(0.02, uGlow);
-    vec2 o = floor(mod(gl_FragCoord.xy, 2.0)); float ds = (t1 - t0) / uN_, t = t0 + ds * (0.125 + 0.25 * mod(2.0 * o.x + 3.0 * o.y, 4.0) + 0.1 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5)), T = 1.0, sun = dot(d, uL1), ph = 0.62 + 0.42 * lobe(sun, 0.55) + 0.10 * lobe(sun, -0.3); // smoke is brightest when the sun is behind it
+    vec2 o = floor(mod(gl_FragCoord.xy, 2.0)); float ds = (t1 - t0) / uN_, t = t0 + ds * (0.125 + 0.25 * mod(2.0 * o.x + 3.0 * o.y, 4.0)), T = 1.0, sun = dot(d, uL1), ph = 0.62 + 0.42 * lobe(sun, 0.55) + 0.10 * lobe(sun, -0.3); // smoke is brightest when the sun is behind it
     vec3 L = vec3(0.0), ext = mix(vec3(0.76, 1.0, 1.28), vec3(0.94, 1.0, 1.06), uCoarse); vec2 g2 = fract(uTime / 0.6 + vec2(0.0, 0.5)), w2 = 1.0 - abs(2.0 * g2 - 1.0);
     for (int j = 0; j < 64; j++){ if (float(j) >= uN_ || T < 0.02) break; float at = t; t += ds;
       vec3 p = uEye + d * at, q = place(p); vec4 g = texture(tG, q); float m = g.r * g.r * ${TOP}.0; if (m < 0.0015) continue;
       // the folds ride with the smoke: two copies of the noise, each carried along for a moment and then faded for the other
       float fast = g.b * g.b * ${FAST}.0 - uGo.x; vec3 c = p - uDrift; c += 0.30 * sin(c.yzx * vec3(1.3, 0.9, 1.1) + uTime * vec3(0.31, 0.23, 0.27)); vec3 along = vec3(4.8 * (1.0 - exp(-fast / 9.0)), 0.0, 0.0); // never so far that a change of speed shows as an edge
-     
       vec2 na = texture(uN, (c - along * (g2.x - 0.5)) / uWide).rg, nb = texture(uN, (c - along * (g2.y - 0.5)) / uWide + 0.37 * smoothstep(1.0, 14.0, fast)).rg, nn = na * w2.x + nb * w2.y; float z = dot(nn, vec2(0.52, 0.48));
       float full = 1.0 - exp(-1.7 * m), edge = mix(mix(0.60, 0.33, full), 0.36, smoothstep(4.0, 18.0, fast)), k = m * smoothstep(edge - 0.17, edge + 0.13, z) * 1.55 * smoothstep(0.3, 2.6, at) * (at > tj ? 1.0 - body : 1.0); if (k < 0.001) continue;
       float shade = g.g; if (uFine > 0.5) shade *= mix(1.0, clamp(1.0 + 5.0 * (z - dot(texture(uN, (c - along * (g2.x - 0.5) + uL1 * 0.32) / uWide).rg, vec2(0.52, 0.48))), 0.35, 1.7), full); // folds that face the sun are lighter
