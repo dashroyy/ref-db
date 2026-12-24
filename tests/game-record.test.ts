@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { parseTrace, rampOvershoot, reduceFiring, series, standFrequency } from '../src/lib/firing.ts';
 import { CONTRACT, SANDBOX, burnBackOf, randomDesign, setField, setPort } from '../src/lib/game/contract.ts';
-import { P_AMB, fire, propOf, type Firing, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
-import { RIG, chamber, csvOf, driveOf, onStand, onTheStand, rangeFor, record, reportOf, reportRows, thrustFor, type Num, type Report } from '../src/lib/game/record.ts';
+import { P_AMB, THROAT_WEAR, fire, propOf, type Firing, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
+import { RIG, chamber, csvOf, driveOf, onStand, onTheStand, rangeFor, record, reportOf, reportRows, say, thrustFor, type Num, type Report } from '../src/lib/game/record.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m}: ${a}, not ${b}`);
 const TIGHT = setField(setField(SANDBOX, 'caseOd', 120, true), 'grainLength', 1500, true); // a long charge with a tight port
@@ -31,7 +31,7 @@ test('the record of four motors: the numbers that a separate integration of the 
 });
 
 test('the gas that is made leaves or stays, and the charge burns once', () => {
-  for (const [k, { f, record: r }] of Object.entries(all)) { near(r.gas.out + r.gas.left, r.gas.made, 1e-3, `${k}: out + left`); near(r.gas.made, f.propMass, 1e-3, `${k}: made against the charge`); assert.ok(r.gas.left >= 0 && r.gas.left < 0.01, `${k}: ${r.gas.left} kg stay`); }
+  for (const [k, { f, record: r }] of Object.entries(all)) { near(r.gas.out + r.gas.left, r.gas.made, 2e-5, `${k}: out + left`); near(r.gas.made, f.propMass, 1e-3, `${k}: made against the charge`); assert.ok(r.gas.left >= 0 && r.gas.left < 0.01, `${k}: ${r.gas.left} kg stay`); }
 });
 
 test('it does not hang on the sample rate, and it stays below the quasi-steady peak', () => {
@@ -50,7 +50,7 @@ test('the stated uncertainty covers what 60 measurements of one motor give', () 
   const N = 60, runs = Array.from({ length: N }, (_, seed) => onTheStand(SANDBOX, box.f, box.bb, { seed }).report), share = (n: Num) => (100 * n.u) / n.v;
   for (const k of ['peak', 'action', 'burn', 'integral', 'impulse', 'isp', 'cStar', 'cF', 'etaF', 'wear', 'mp', 'dPre'] as const) { const inside = runs.filter((r) => Math.abs(r[k].v - box.report[k].v) <= r[k].u).length; assert.ok(inside >= 0.87 * N, `${k}: ${inside} of ${N} inside ±`); }
   for (const k of ['peak', 'impulse', 'isp'] as const) { const sd = Math.sqrt(runs.reduce((m, r) => m + (r[k].v - box.report[k].v) ** 2, 0) / N); near(2 * sd, runs[0][k].u, 0.3, `${k}: not wider than it has to be`); }
-  const r = runs[0]; near(share(r.impulse), 1.0, 0.01, 'impulse, %'); near(share(r.isp), 1.15, 0.03, 'Isp, %'); near(share(r.cStar), 1.54, 0.04, 'c*, %'); near(share(r.cF), 1.75, 0.04, 'C_F, %');
+  const r = runs[0]; near(share(r.impulse), 1.0, 0.01, 'impulse, %'); near(share(r.isp), 1.047, 0.03, 'Isp, %: 1% of thrust and 0.31% of weighing'); near(share(r.cStar), 1.46, 0.04, 'c*, %'); near(share(r.cF), 1.75, 0.04, 'C_F, %');
 });
 
 test('the thrust of the record is that of the model at the pressure and the throat of each moment', () => {
@@ -92,10 +92,44 @@ test('a knee that is not the end of the web gives no burn rate', () => {
 test('a case that bursts leaves a record that stops, and the report says no more than it can', () => {
   const weak = (strength: number) => fire(SANDBOX, { tempC: 20, built: { rate: 1, area: 1, throat: 1, wall: 1, strength } }, box.bb);
   for (const [f, what] of [[weak(0.5), 'in the burn'], [weak(0.2), 'at ignition']] as const) {
-    assert.ok(f.burst, what); const { record: r, report: x } = onTheStand(SANDBOX, f, box.bb, { seed: 1 }), i = Math.round(r.burst!.t * r.hz); near(r.burst!.p, f.burst.p, 0.03, `${what}: the pressure at the burst`); assert.ok(Math.abs(r.burst!.t - f.burst.t) < 0.15, `${what}: ${r.burst!.t} s against ${f.burst.t}`);
-    assert.ok(r.p[i + 40] < 0.1 * r.p[i], `${what}: 20 ms later the case is empty, ${r.p[i + 40]} MPa`); assert.ok(r.t[r.t.length - 1] < r.burst!.t + 0.3); assert.ok(Math.abs(r.gas.out + r.gas.left - r.gas.made) < 0.002 + 1e-4 * r.gas.made, `${what}: the gas, within 2 g`);
+    assert.ok(f.burst, what); const { record: r, report: x } = onTheStand(SANDBOX, f, box.bb, { seed: 1 }), i = Math.round(r.burst!.t * r.hz); near(r.burst!.p, f.burst.p, 0.012, `${what}: the pressure at the burst`); near(r.burst!.p, record(SANDBOX, f).p.reduce((a, b) => Math.max(a, b)), 1e-3, `${what}: it opens at the highest pressure that it has seen`); assert.ok(Math.abs(r.burst!.t - f.burst.t) < 0.15, `${what}: ${r.burst!.t} s against ${f.burst.t}`);
+    assert.ok(r.p[i + 40] < 0.1 * r.p[i], `${what}: 20 ms later the case is empty, ${r.p[i + 40]} MPa`); assert.ok(r.t[r.t.length - 1] < r.burst!.t + 0.3); assert.ok(Math.abs(r.gas.out + r.gas.left - r.gas.made) < 2e-4 + 1e-4 * r.gas.made, `${what}: the gas, ${r.gas.out} + ${r.gas.left} of ${r.gas.made}`);
     for (const k of ['action', 'burn', 'isp', 'cStar', 'cF', 'rate'] as const) assert.ok(Number.isNaN(x[k].v), `${what}: ${k}`); assert.ok(x.peak.v > 1 && x.impulse.v > 0); const rows = reportRows(box.report, x); clean(rows, what); assert.match(rows.find((q) => q.key === 'r-isp')!.how[0], /burst at/);
   }
+});
+
+test('a burst just after ignition: the chamber fills first, and the case opens at the pressure that it cannot hold', () => {
+  const open = (d: MotorDesign, bb: typeof box.bb, share: number, of: Firing) => { const f = fire(d, { tempC: 20, built: { rate: 1, area: 1, throat: 1, wall: 1, strength: (share * of.frames[0].pHead) / of.burstPressure } }, bb), r = record(d, f); assert.ok(f.burst && r.burst); near(r.burst.p, f.burst.p, 0.012, `share ${share}`); near(r.p.reduce((a, b) => Math.max(a, b)), r.burst.p, 1e-3, 'no reading above it'); return { f, r }; };
+  assert.equal(open(TIGHT, tight.bb, 0.9, tight.f).f.frames.length, 1, 'a tight port, where the front is 10% above the nozzle'); // a plain bore climbs from its first frame on, so this one bursts in a frame soon after it
+  const d = setPort(SANDBOX, 'circular'), m = at20(d), { f, r } = open(d, m.bb, 1.001, m.f); assert.ok(f.frames.length > 1 && f.burst.t < 0.06, `${f.frames.length} frames, ${f.burst!.t} s`); near(r.clock[r.clock.length - 1], f.frames[f.frames.length - 1].t, 1e-9, 'the picture waits at the last frame'); assert.ok(r.burst!.t > r.spread);
+});
+
+test('segments with burning ends: the prediction and the measurement read one knee, or neither has one', () => {
+  // the numbers of the model's own web are 3.96 to 4.03 s for the stars and 2.89 to 2.96 s for the slots
+  const go = (port: 'star' | 'circular' | 'slots', segments: number, ends: 1 | 2) => { const d: MotorDesign = { ...setPort(SANDBOX, port), segments, ends }, m = at20(d); return { m, p: m.report, seeds: [1, 2, 3, 4].map((seed) => onTheStand(d, m.f, m.bb, { seed }).report), tag: `${port}, ${segments} segments, ${ends} ends` }; };
+  for (const [port, segments, burn] of [['slots', 3, 3.034], ['star', 4, 4.128], ['slots', 4, 3.041], ['star', 6, 4.165], ['circular', 4, 7.828]] as const) { const { p, seeds, tag } = go(port, segments, 2); near(p.burn.v, burn, 2e-3, tag); for (const s of seeds) assert.ok(Math.abs(s.burn.v - p.burn.v) < Math.min(s.burn.u, 0.01 * p.burn.v), `${tag}: ${s.burn.v} ± ${s.burn.u} against ${p.burn.v}`); }
+  for (const port of ['star', 'circular', 'slots'] as const) { const { m, p, seeds, tag } = go(port, 8, 2); for (const r of [p, ...seeds]) { for (const v of [r.burn.v, r.pBurn.v, r.rate.v, r.tail.time, r.tail.share, r.level]) assert.ok(Number.isNaN(v), `${tag}: no knee, so nothing that needs one`); assert.ok(r.action.v > 3 && r.isp.v > 200, 'the rest is there'); } const rows = reportRows(p, seeds[0]); clean(rows, tag); assert.match(rows.find((r) => r.key === 'r-burn')!.how[0], /no knee/); assert.match(rows.find((r) => r.key === 'r-rate')!.how[0], /no knee/); assert.ok(m.f.burst === null); }
+  let s = 21; const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647); let apart = 0; for (let i = 0; i < 24; i++) { const d = setField(setField(randomDesign(rnd), 'segments', 2 + Math.floor(3 * rnd()), true), 'ends', 2, true), bb = burnBackOf(d), f = fire(d, { tempC: 20, holds: true }, bb), a = onTheStand(d, f, bb), b = onTheStand(d, f, bb, { seed: i }).report; near(a.record.gas.out + a.record.gas.left, a.record.gas.made, 1e-4, `design ${i}: gas`); clean(reportRows(a.report, b), `design ${i}`); if (!(Math.abs(a.report.burn.v - b.burn.v) < 0.01 * a.report.burn.v) && !(Number.isNaN(a.report.burn.v) && Number.isNaN(b.burn.v))) apart++; } assert.ok(apart <= 1, `${apart} of 24 motors in segments read differently with noise`);
+});
+
+test('the scale fits the motor: a small motor has a specific impulse that is worth reading', () => {
+  near(box.record.scale, 0.001 * (box.f.propMass + 19.6), 0.02, 'a thousandth of the loaded motor, kg'); assert.equal(record(SANDBOX, box.f, { dry: 200 }).scale, RIG.uMass, 'never more than the scale of the page');
+  for (const [L, kg] of [[300, 1.9], [150, 0.95]]) { const d = setField(setField(SANDBOX, 'caseOd', 80, true, true), 'grainLength', L, true, true), m = at20(d); near(m.f.propMass, kg, 0.01, 'kg'); let in2 = 0; for (let seed = 0; seed < 40; seed++) { const r = onTheStand(d, m.f, m.bb, { seed }).report; assert.ok(r.isp.u / r.isp.v < 0.012, `${L} mm: Isp ±${(100 * r.isp.u) / r.isp.v}%`); assert.ok(r.cStar.u / r.cStar.v < 0.025, 'c*'); if (Math.abs(r.isp.v - m.report.isp.v) <= r.isp.u) in2++; } assert.ok(in2 >= 35, `${in2} of 40 inside ±`); assert.match(reportRows(m.report).find((r) => r.key === 'r-isp')!.how[0], /the weighing \(±\d+ g\)/); }
+});
+
+test('the wear of the throat is that of the wear law, at the mean pressure of the time that it is spread over', () => {
+  for (const port of ['star', 'circular', 'slots'] as const) { const r = at20(setPort(SANDBOX, port)).report; near(r.wear.v, THROAT_WEAR.rate * (r.pAction.v / THROAT_WEAR.pRef) ** THROAT_WEAR.m, 0.05, `${port}, mm/s`); assert.match(reportRows(r).find((q) => q.key === 'r-throat')!.how[0], /over the action time, at a mean of \d\.\d\d MPa/); }
+  const r = box.report; near((r.dPost.v - r.dPre.v) / 2 / r.burn.v / (THROAT_WEAR.rate * (r.pBurn.v / THROAT_WEAR.pRef) ** THROAT_WEAR.m), 1.28, 0.02, 'as on the page: divided by the burn time it reads almost 30% too high');
+});
+
+test('a firing into a vacuum comes to an end, and agrees with the vacuum value of the firing at sea level', () => {
+  const v = onTheStand(SANDBOX, box.f, box.bb, { outside: 0 }); near(v.report.isp.v, box.report.ispVac.v, 3e-3, 'Isp in a vacuum'); near(v.record.gas.out + v.record.gas.left, v.record.gas.made, 1e-4, 'gas'); clean(reportRows(v.report), 'vacuum'); assert.ok(v.record.t[v.record.t.length - 1] < 20);
+  for (const x of [NaN, Infinity]) assert.throws(() => rangeFor(x), /not a number/); assert.throws(() => onTheStand(SANDBOX, box.f, box.bb, { outside: NaN }), /not a number/);
+});
+
+test('a ± is never printed as nothing', () => {
+  assert.equal(say({ v: 8.0308, u: 0.00055 }, 's'), '8.031 ± 0.001 s'); assert.equal(say({ v: 7.9594, u: 0.0017 }, 's'), '7.959 ± 0.002 s'); assert.equal(say({ v: 8.0308, u: 0 }, 's'), '8.03 s'); assert.equal(say({ v: 8.44, u: 0.084 }, 'MPa'), '8.44 ± 0.08 MPa'); assert.equal(say({ v: NaN, u: NaN }, 's'), '–');
+  const d = setPort(SANDBOX, 'circular'), m = at20(d), r = onTheStand(d, m.f, m.bb, { seed: 1 }).report; assert.ok(r.burn.u >= 1 / RIG.hz, 'no better than the time between two readings'); for (const q of reportRows(m.report, r)) assert.doesNotMatch(`${q.measured} ${q.how.join(' ')}`, /± 0(\.0+)?(?![\d.])/, q.key);
 });
 
 test('the rows: two columns, the page behind each, and a mark only where the difference is more than the ±', () => {
@@ -105,7 +139,7 @@ test('the rows: two columns, the page behind each, and a mark only where the dif
 });
 
 test('designs drawn at random: every one can be read, and no row holds a hole', () => {
-  let s = 99; const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647), off: number[] = []; for (let i = 0; i < 24; i++) { const d = randomDesign(rnd), bb = burnBackOf(d), f = fire(d, { tempC: 20, holds: true }, bb), { record: r, report: x } = onTheStand(d, f, bb, { seed: i }); clean(reportRows(reportOf(d, f, bb, record(d, f)), x), `design ${i}`); near(r.gas.out + r.gas.left, r.gas.made, 3e-3, `design ${i}: gas`); assert.ok(Number.isFinite(x.burn.v) && x.burn.v < x.action.v, `design ${i}: burn time`); if (!x.webOut.knee) off.push(i); }
+  let s = 99; const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647), off: number[] = []; for (let i = 0; i < 24; i++) { const d = randomDesign(rnd), bb = burnBackOf(d), f = fire(d, { tempC: 20, holds: true }, bb), { record: r, report: x } = onTheStand(d, f, bb, { seed: i }); clean(reportRows(reportOf(d, f, bb, record(d, f)), x), `design ${i}`); near(r.gas.out + r.gas.left, r.gas.made, 1e-4, `design ${i}: gas`); assert.ok(Number.isFinite(x.burn.v) && x.burn.v < x.action.v, `design ${i}: burn time`); if (!x.webOut.knee) off.push(i); }
   assert.ok(off.length <= 3, `the knee is the end of the web in nearly all: not in ${off}`);
   const slots = at20(setPort(SANDBOX, 'slots')); clean(reportRows(slots.report), 'slots');
 });

@@ -62,6 +62,21 @@ test('a steep fall at ignition is not the tail-off', () => {
   close(r.tWb, 5, 0.02, 'web burnout'); assert.ok(r.tangent2.m > -5, `the tail-off falls at 3.3 MPa/s, not at 50: ${r.tangent2.m}`);
 });
 
+test('a main burn that falls all the way: the knee is where the slope changes, and a small change is no knee', () => {
+  // a charge in segments with burning ends: from 12 MPa down to 4.9 in 4 s along a curve, then a tail-off that starts at 7.9 MPa/s, and noise of 0.2% of 12 MPa
+  let s = 3; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647, hiss = () => 0.024 * Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd()), t = Array.from({ length: 14001 }, (_, k) => k / 2000), rise = (x: number) => Math.min(1, x / 0.05);
+  const main = (x: number) => rise(x) * 12 * Math.exp(-x / 4.5), y = t.map((x) => (x < 4 ? main(x) : main(4) * Math.exp(-(x - 4) / 0.625))), exact = readTrace({ t, y }); close(exact.tWb, 4, 0.02, 'web burnout');
+  for (let i = 0; i < 6; i++) close(readTrace({ t, y: y.map((v) => v + hiss()) }).tWb, exact.tWb, 0.02, `with noise, record ${i}`);
+  // a tail-off that is less than twice as steep as the main burn, 2.5 against 1.75 MPa/s. The curve of a main burn can do as much, so the reader does not call it a knee
+  const flat = readTrace({ t, y: t.map((x) => (x < 4 ? rise(x) * (12 - 1.75 * x) : Math.max(0, 5 - 2.5 * (x - 4)))) }); assert.ok(Number.isNaN(flat.tWb) && Number.isNaN(flat.burnTime) && Number.isNaN(flat.knee.y), `no knee: ${flat.tWb}`); close(flat.t1, 4 + 3.8 / 2.5, 0.01, 'the action time is there all the same');
+});
+
+test('a record that is fast at the start and slow later is read like an even one', () => {
+  const at = (x: number) => (x < 0.1 ? 40 * x : x < 6 ? 4 + (4 * (x - 0.1)) / 5.9 : 8 * Math.exp(-(x - 6) / 0.2)), even = Array.from({ length: 16001 }, (_, k) => k / 2000), two = even.filter((x, k) => x < 2 || k % 40 === 0), a = readTrace({ t: even, y: even.map(at) }), b = readTrace({ t: two, y: two.map(at) });
+  close(b.burnTime, a.burnTime, 0.01, 'burn time'); close(b.yMax, 8, 0.01, 'peak'); close(b.actionTime, a.actionTime, 0.01, 'action time');
+  const y = two.map(at), m = runningMean(two, y); two.forEach((x, k) => { if (x > 2.01) assert.equal(m[k], y[k], 'at 50 samples a second a sample stands for itself'); }); const zig = two.map((_, k) => (k % 2 ? 1 : -1)); assert.ok(Math.abs(runningMean(two, zig)[2000]) < 0.05, 'at 2000 a second it is a mean of 21');
+});
+
 test('noise does not move the burn time of the worked example', () => {
   const burn = (seed: number, noise: number) => { const s = syntheticFiring({ ...EXAMPLE_FIRING, seed, noise }); return readTrace({ t: s.trace.t, y: s.trace.p }).burnTime; };
   close(burn(7, 0.003), 11.963, 0.0015, 'as on the page'); for (const seed of [1, 2, 3]) { const b = burn(seed, 0.01); assert.ok(b > 11.955 && b < 11.98, `1% noise, seed ${seed}: ${b}`); }
