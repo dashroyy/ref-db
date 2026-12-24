@@ -131,12 +131,13 @@ site already teaches. Proof testing screens large flaws but uses some life.
    take 12% less mass, 20% less cost, 20% fewer days, or no more than 1 motor in 250 lost. The customer sets the weights.
 3. **Call.** The peak pressure, action time and impulse of the first firing, called before it, are 10% of the total.
 4. **Batch.** Every motor of the batch is fired. The customer takes one lost motor for every 20. More sends the batch back.
-5. **Medals.** Bronze for an accepted batch, silver from 55 points, gold from 70, platinum from 85.
+5. **Medals.** Bronze for an accepted batch, silver from 60 points, gold from 80, platinum from 94.
 
 The seed belongs to the order, so everyone has the same luck: a flaw waits in the same motor until an inspection looks for it.
-Balance was searched with 170 designs for each of 150 orders: no case material won more than 32 and no route more than 49, and the
-best design had a thread on 62. Three choices still have one right answer: an aluminium closure, a graphite insert and, on nearly
-every order, no proof test.
+Balance was searched on 120 orders. Of the best designs, 49% had a case of aluminium 6061 and none of the other metals and composites
+more than 13%; 63% were turned from bar; 41% had a slotted bore and 39% a round one; 40% had more than one nozzle, and 13% a nozzle
+inside the case. Clear favourites are left: an aluminium closure, a graphite insert and a nitrile seal. Inconel, aged titanium,
+carbon-carbon parts and a titanium closure won nothing, and stay for the sandbox.
 
 Reading the website never costs points.
 
@@ -149,7 +150,7 @@ Reading the website never costs points.
   switched off: it needs the small service in `service/`, and the steps are in `service/README.md`.
 - **Company:** a name and a mark, a fixed price for each order, accounts, a standing with each customer, five sizes.
 - **Career:** medals and five ranks, kept in the browser.
-- **Sandbox** and eleven **lessons**.
+- **Sandbox** and fifteen **lessons**.
 - **Campaign (not built):** hand-made contracts that follow the site's phases: Select, Design, Size, Join, Verify, Detail, Make and
   Release. Each one makes one phase decisive. The finale uses all of them.
 
@@ -260,7 +261,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `flow.worker.ts`, `orders.worker.ts` | Solving the flow and making the orders beside the page |
 | `camera.ts`, `icons.ts`, `dom.ts`, `flow.ts`, `flowpanel.ts`, `insidepanel.ts` | Camera, icons, small helpers, the panels beside the range |
 
-- **Learn:** eleven lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
+- **Learn:** fifteen lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
   works. The player's own design is kept and comes back.
 - **Full results:** each number opens to its meaning, its working and the page of the site. Then the losses, from a perfect
   nozzle at the peak pressure down to this motor; what 5% more on each size does; and up to four of 24 saved designs side by
