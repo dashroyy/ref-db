@@ -63,6 +63,8 @@ import { moneyOf } from '../lib/game/company.ts';
 import { firm } from './company.ts';
 import { readCall } from '../lib/game/desk.ts';
 import { makeBoard, makeOrders } from './board.ts';
+import { SERVICE } from '../data/league.ts';
+import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
 import { LOOKS, axisOf, explained, foreseen, gapOf, lastOf, lineOf, marksOf, meterAt, pathOf, readFor, runs, spanOf, standOf, whyApart, windowOf, type Line, type Look, type Stand as Taken } from './trace.ts';
 import { csvOf } from '../lib/game/record.ts';
@@ -708,6 +710,7 @@ function start() {
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
   const orders = makeOrders(), board = makeBoard({ orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes() }); $('b-board').onclick = () => board.open();
+  watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }); // in the bar along the foot, and in words above the weekly table
   const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: () => board.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
   // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
   const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, low, top, ends) => { const u = range.cutU; u.uOf.value = CODE[of]; u.uLow.value = low; u.uTop.value = top; if (ends.join() !== cfdEnds.join() || vr.value !== `cfd-${of}`) { cfdEnds = ends; if (cfd) { menus(); legend(); } } }, inside.root), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;

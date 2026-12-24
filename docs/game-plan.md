@@ -148,6 +148,7 @@ Reading the website never costs points.
 - **Contract of the day:** the same for everyone, changed at 00:00 UTC, with a streak.
 - **Weekly table:** the seven contracts of the day of a week, the best five count, empty again every Monday. It is built and
   switched off: it needs the small service in `service/`, and the steps are in `service/README.md`.
+- **People online:** the bar along the foot and the page “This week” say how many people have the game open now. The same service counts them.
 - **Company:** a name and a mark, a fixed price for each order, accounts, a standing with each customer, five sizes.
 - **Career:** medals and five ranks, kept in the browser.
 - **Sandbox** and fifteen **lessons**.
@@ -254,6 +255,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `report.ts`, `learn.ts`, `guide.ts`, `words.ts` | Results and Compare, the lessons, the guide for a first visit, the small ? |
 | `picker.ts`, `cross.ts`, `find.ts`, `start.ts`, `saved.ts`, `compare.ts` | The list of options tried live, the section, the search, the window to start from, saved designs, the comparison |
 | `company.ts`, `league.ts` | The company's windows and papers, the weekly table |
+| `online.ts` | How many people have the game open now, counted by the service |
 | `print.ts`, `printbox.ts` | The motor as a printable display model, never above half size, behind a small button by the summary |
 | `studio.ts`, `geometry.ts`, `chargemesh.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
 | `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts` | The range, the stand, and what comes out of the motor |

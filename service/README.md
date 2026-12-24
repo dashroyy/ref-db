@@ -1,10 +1,10 @@
-# The weekly table
+# The weekly table, and the count of the people online
 
 The shared table of Rocket Design Simulator: companies are ranked by their points for the seven contracts of the week, and
 every Monday at 00:00 UTC it starts again from nothing. GitHub Pages cannot store scores, so this small service does it. It
-runs on Cloudflare Workers.
+runs on Cloudflare Workers. It also counts how many people have the game open now.
 
-**The game works without it.** While `SERVICE` in `src/data/league.ts` is empty, the game shows no table and sends nothing.
+**The game works without it.** While `SERVICE` in `src/data/league.ts` is empty, the game shows neither, and sends nothing.
 
 ## Switching it on
 
@@ -33,6 +33,16 @@ the contracts of the week again. The points that are already on the table stay.
   and fires the batch with the code of the game, and works the points out itself.
 - The points are those of the bid against the rival's, from 0 to 100 for each contract. The best five of seven count.
 - The player's call before the first firing is left out, because only the player's own browser saw it.
+
+## How many are online
+
+The bar along the foot of the game says, for example, “3 online”. Each page that somebody looks at holds a line to the service (a WebSocket to
+`/here`), and the object `Room` counts the lines. A page lets go when it is closed, or has been in the background for a minute. A line that
+is silent for two and a half minutes is cut, because that computer sleeps or has lost its network. Nothing goes over it but a dot every 50
+seconds, and the count. Nothing is stored. The address of a caller marks its lines while they are open, so that one computer cannot
+pretend to be a crowd: 40 lines for each address, 5000 in all.
+
+One visit costs one request, and each twenty dots another one. The room sleeps in between.
 
 ## What it keeps
 

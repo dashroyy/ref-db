@@ -165,7 +165,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
         </div>
       </footer>
     </main>
-    <div id="bar" aria-hidden="true"><span id="st-hint"></span><span id="st-run"></span><span>mm · MPa · °C</span><span id="st-pic"></span><span id="st-kept"></span></div>
+    <div id="bar" aria-hidden="true"><span id="st-hint"></span><span id="st-run"></span><span>mm · MPa · °C</span><span id="st-pic"></span><span id="st-kept"></span><span id="st-online" title="People who have the game open now, you included"></span></div>
     <ul id="found" role="listbox" aria-label="Found" hidden></ul>
     <dialog id="start" class="win"></dialog>
     <dialog id="report" class="win"></dialog>
@@ -248,7 +248,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .show { display: grid; gap: 0.1rem; align-content: center; height: 4rem; font-size: var(--small); color: var(--muted); } .show select { width: 17rem; min-height: 2.4rem; height: 2.4rem; font-weight: 400; color: var(--ink); }
   .short .set { padding-bottom: 0.4rem; } .short .set::after { display: none; }
   .tools > .set:not(.find) { flex: none; } .set.find { flex: 0 1 35.2rem; min-width: 8rem; border-right: 0; } #find { width: 100%; max-width: 34rem; height: 2.8rem; min-height: 0; margin-top: 0.6rem; text-align: left; } #found { position: fixed; z-index: 40; width: 44rem; max-width: calc(100vw - 0.8rem); max-height: 60vh; overflow: auto; margin: 0; padding: 0; list-style: none; background: var(--panel); border: 1px solid #63666a; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); } #found li { display: flex; gap: 1.2rem; align-items: baseline; justify-content: space-between; min-height: var(--row); padding: 0.3rem 1rem; border-bottom: 1px solid var(--line); cursor: pointer; } #found b { font-weight: 500; } #found small { color: var(--muted); text-align: right; } #found li:hover { background: var(--hover); } #found li[aria-selected='true'] { background: var(--sel); color: #fff; } #found li[aria-selected='true'] small { color: #fff; } #found .none { cursor: default; color: var(--muted); background: none; }
-  #bar { flex: none; display: flex; height: 2.2rem; background: var(--app); border-top: 1px solid #111213; color: var(--muted); font-size: var(--small); line-height: 2.1rem; white-space: nowrap; } #bar span { padding: 0 1rem; border-left: 1px solid #323436; } #bar span:first-child { flex: 1; border: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); } #bar span:empty { display: none; }
+  #bar { flex: none; display: flex; height: 2.2rem; background: var(--app); border-top: 1px solid #111213; color: var(--muted); font-size: var(--small); line-height: 2.1rem; white-space: nowrap; } #bar span { padding: 0 1rem; border-left: 1px solid #323436; } #bar span:first-child { flex: 1; border: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); } #bar span:empty { display: none; } #bar #st-online { color: var(--ink); } #st-online::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.6rem; border-radius: 50%; background: var(--good); vertical-align: 0.05em; }
 
   /* ---- docks ---- */
   main { flex: 1; min-height: 0; display: grid; grid-template: 'bar bar bar' auto 'left box dock' minmax(0, 1fr) 'left foot dock' auto / var(--l) minmax(0, 1fr) var(--r); }

@@ -1,8 +1,9 @@
-// The weekly table on the page: joining and leaving it, the table, and sending a delivered motor. Without an address of the service there is none. Nothing is sent before the player has joined.
+// The weekly table on the page: joining and leaving it, the table, and sending a delivered motor. Without an address of the service there is none. No company, name or motor is sent before the player has joined.
 import { COUNTED, MOST, slotFor, slotsOf, type Place, type Slot, type Table, type Told } from '../lib/game/league.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { h } from './dom.ts';
+import { sayOnline } from './online.ts';
 
 const KEY = 'refdb-motor-league', NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], DAY = 864e5;
 /** What this browser keeps: the secret that makes the row the player's own, the name and mark that the table has (`as`), and the motors that could not be sent yet, one for each contract. */
@@ -44,7 +45,7 @@ export function makeLeague(hooks: LeagueHooks) {
   const paint = () => {
     if (!box?.isConnected) return; const t = now(), me = mine(), rows = table?.rows ?? [], week = slotsOf(table?.week ?? weekNow(), t), focus = (document.activeElement as HTMLElement | null)?.id;
     box.hidden = false; box.replaceChildren(
-      h('div', { className: 'lead' }, h('h3', {}, 'Weekly table'), h('p', { className: 'hint' }, `Starts again from nothing in ${left(week0(week) + 7 * DAY - t)}`)),
+      h('div', { className: 'lead' }, h('h3', {}, 'Weekly table'), h('p', { className: 'hint' }, `Starts again from nothing in ${left(week0(week) + 7 * DAY - t)}`)), h('p', { id: 'lg-online', className: 'hint' }, sayOnline()),
       h('p', {}, `Seven contracts, one opens each day, the same for every company. Your best ${COUNTED} count, up to ${MOST} points. The points are those of your bid against the rival’s; your call is left out, because the table cannot check it.`),
       h('ol', { className: 'slots' }, ...week.map((s, i) => { const b = hooks.best(s.code); return h('li', { className: s.open ? '' : 'shut' }, h('b', {}, NAMES[i]), h('small', {}, `Level ${s.level}`), s.open ? h('button', { type: 'button', textContent: b === null ? 'Open' : 'Again', 'aria-label': `${b === null ? 'Open' : 'Again'}: contract of ${NAMES[i]}, level ${s.level}`, onclick: (e: Event) => { const b_ = e.currentTarget as HTMLButtonElement, was = b_.textContent; b_.textContent = 'Wait …'; b_.disabled = true; hooks.take(s, () => { b_.textContent = was; b_.disabled = false; }); } }) : h('small', {}, 'Not open yet')); })),
       ...(rows.length ? [h('div', { className: 'league-t' }, h('table', {}, h('caption', { className: 'sr' }, 'The companies of this week, with their points for each day'), h('thead', {}, h('tr', {}, ...['Place', 'Company', ...NAMES, 'Points'].map((n, i) => h('th', { scope: 'col', className: i > 1 && i < 9 ? 'day' : '' } as never, n)))), h('tbody', {}, ...rows.map(row)))), ...(table!.count > rows.length ? [h('p', { className: 'hint' }, `The first ${rows.length} of ${table!.count} companies.`)] : [])] : [h('p', { className: 'hint' }, wrong ? '' : table ? 'No company has points yet this week.' : 'Asking for the table …')]),
