@@ -26,7 +26,7 @@ import { hoopLame, pLame, tLame } from '../pv.ts';
 import { gauss, rng } from '../stack.ts';
 import { bondPeakOf } from './heat.ts';
 import { LOST_AFTER, NO_JET, bothWalls, burnsOut, counts, getsWarm, hotWall, sayLost, type HotWall, type Kept, type Where } from './hotwall.ts';
-import { aheadOf, burningAreas, cracksIn, caseRi, closureStrength, endInsulOf, fire, grainOd, metalOf, strengths, wallStrengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { aheadOf, areasWith, caseRi, closureStrength, endInsulOf, fire, grainOd, metalOf, strengths, wallStrengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 import { CASE_METALS, FIBRE_E, TOUGH, familyOf } from './stock.ts';
 
 export type RouteKey = 'weld' | 'flow' | 'bar' | 'wound';
@@ -139,7 +139,7 @@ const curved = (b: Basis, v: number[], T: number) => { const w = b.temps[2] - b.
 export const peakAt = (b: Basis, T: number) => Math.exp(between(b, b.peak.map((p) => Math.log(Math.max(1e-6, p))), T));
 /** The peak with these cracks ÷ the peak without them. */
 export function crackRise(d: MotorDesign, b: Basis, c: Cracks | undefined) {
-  if (!c) return 1; let most = 0; const all = burningAreas(b.bb, d.grainLength, cracksIn(d, c)); b.bb.steps.forEach((s, i) => { if (s.burnArea > 0) most = Math.max(most, b.level[i] * (all[i] / s.burnArea) ** b.power[i]); }); return most || 1;
+  if (!c) return 1; let most = 0; const { all } = areasWith(d, b.bb, c); b.bb.steps.forEach((s, i) => { if (s.burnArea > 0) most = Math.max(most, b.level[i] * (all[i] / s.burnArea) ** b.power[i]); }); return most || 1;
 }
 
 // ---- what can hide in a case ----
@@ -210,7 +210,10 @@ const stretched = (d: MotorDesign, c: CaseTruth, p: number) => { const q = TOUGH
 
 // ---- the charge ----
 
-/** A crack set at the bore, or a place where the charge came away from the case. `share`: of the length of the charge. `depth`: mm, of a crack; `arc`: degrees, of a bad bond. */
+/**
+ * A crack set at the bore, or a place where the charge came away from the case. `share`: of the length of the charge. `depth`: mm, of a crack; `arc`: degrees, of a bad bond.
+ * In an end burner a crack is set in the burning face, and `share` is that of the diameter that it crosses; a bad bond starts at the face and goes forwards.
+ */
 export interface ChargeFlaw { kind: 'crack' | 'unbond'; count: number; share: number; depth: number; arc: number; u: { bore: number; xray: number } }
 const BOND = 0.03, KT = 1.8; // GAME: the share of charges with a bad bond, and the strain at the tips of a star or slots ÷ that of a round bore
 const equalBore = (b: Basis) => 2 * Math.sqrt(b.bb.portArea0 / Math.PI), expand = (d: MotorDesign) => TOUGH[matOf(d)]?.alpha ?? 2e-6; // 2e-6: SITE, the wound case of the library
@@ -218,8 +221,9 @@ const equalBore = (b: Basis) => 2 * Math.sqrt(b.bb.portArea0 / Math.PI), expand 
 export function coldStrain(d: MotorDesign, b: Basis) {
   const dT = Math.min(0, b.cold - 60), strain = thermalBoreStrain({ boreD: equalBore(b), od: grainOd(d), alphaP: 1e-4, alphaC: expand(d), dT } as GrainStructInputs) * (d.port.kind === 'circular' ? 1 : KT); return { strain, capability: strainCapability(b.cold, PROPELLANT_CLASSES[0]) / 100 };
 }
-/** The chance that a charge comes out with a crack: 4% from handling, and more when a thick web shrinks far from its case. GAME, on the strain above. */
-export const crackChance = (d: MotorDesign, b: Basis) => { if (d.port.kind === 'end') return 0.04; const s = coldStrain(d, b); return 0.04 + 0.4 * normCdf(Math.log(Math.max(1e-9, (1.5 * s.strain) / s.capability)) / 0.4); };
+/** The chance that a charge comes out with a crack: 4% from handling, and more when a thick web shrinks far from its case. GAME, on the strain above. An end burner has no bore that could be strained, so only the handling is left. */
+const HANDLED = 0.04, noBore = (d: MotorDesign) => d.port.kind === 'end';
+export const crackChance = (d: MotorDesign, b: Basis) => { if (noBore(d)) return HANDLED; const s = coldStrain(d, b); return HANDLED + 0.4 * normCdf(Math.log(Math.max(1e-9, (1.5 * s.strain) / s.capability)) / 0.4); };
 export function newCharge(d: MotorDesign, b: Basis, seed: number, unit: number, go: number, chance = crackChance(d, b)): ChargeFlaw | null {
   const r = stream(seed, SUBJECT.charge, unit, go), k = r(), u = { bore: r(), xray: r() }, n = 1 + Math.floor(3 * r()), s = r(), g = g3(r), arc = 40 + 100 * r();
   if (k < chance) return { kind: 'crack', count: n, share: 0.2 + 0.8 * s, depth: Math.min(b.bb.web, 0.012 * d.caseOd * Math.exp(0.8 * g)), arc: 0, u };
@@ -238,12 +242,16 @@ export function crackLimit(d: MotorDesign, b: Basis, T: number, p = peakAt(b, T)
   const cool = dT < 0 ? thermalBoreStrain({ boreD, od, alphaP: 1e-4, alphaC, dT } as GrainStructInputs) : 0, E = 40 * Math.exp(-0.02 * (T + 40));
   return criticalCrack(openingStress(3.6, mechanicalBoreStrain(cool, alphaC * dT, boreD, od), E, mechanicalBoreStrain(boreStrainFromCase(m2, hoop, axial, p, 3500), hoop, boreD, od)), E, 1000);
 }
-/** Does the gas reach the case at ignition? A bad bond always lets it through, a crack when it runs. */
-export const opens = (d: MotorDesign, b: Basis, f: ChargeFlaw, T: number) => f.kind === 'unbond' || (d.port.kind !== 'end' && f.depth >= Math.min(b.bb.web, crackLimit(d, b, T))); // a crack in the face of an end burner stays as deep as it is
-/** The burning surface that a flaw adds, as the cracks of fire(). A bad bond counts as the crack with the same surface at ignition. */
+/** Does the gas reach the case at ignition? A bad bond always lets it through, a crack when it runs. A crack in the face of an end burner keeps its depth: nothing stretches it open there (GAME). */
+export const opens = (d: MotorDesign, b: Basis, f: ChargeFlaw, T: number) => f.kind === 'unbond' || (!noBore(d) && f.depth >= Math.min(b.bb.web, crackLimit(d, b, T)));
+/**
+ * The burning surface that a flaw adds, as the cracks of fire(). A bad bond counts as the crack with the same surface at ignition; where the web changes along the charge, a crack through it is as deep as the web of
+ * each length. In an end burner a bad bond is the wall that came away, one face from the burning face forwards, and it gets shorter as the face comes along.
+ */
 export function asCracks(d: MotorDesign, b: Basis, f: ChargeFlaw, T: number): Cracks {
-  if (d.port.kind === 'end') { const L = d.grainLength, od = grainOd(d); return f.kind === 'unbond' ? { count: 0.5, across: (f.arc / 360) * Math.PI * od, depth: f.share * L, to: f.share * L } : { count: f.count * f.share, depth: f.depth }; } // the wall that came away, from the burning face forwards; or a crack in the face
-  const w = b.bb.web; return f.kind === 'unbond' ? { count: ((f.arc / 360) * Math.PI * (grainOd(d) / 2) * f.share) / w, depth: w } : { count: f.count * f.share, depth: opens(d, b, f, T) ? w : f.depth };
+  if (noBore(d)) { const L = d.grainLength, od = grainOd(d); return f.kind === 'unbond' ? { count: 0.5, across: (f.arc / 360) * Math.PI * od, depth: f.share * L, to: f.share * L } : { count: f.count * f.share, depth: f.depth }; }
+  const { web, cells, burnout } = b.bb, through = cells ? burnout : web, mean = cells ? cells.reduce((s, q) => s + q.web * (q.to - q.from), 0) / d.grainLength : web;
+  return f.kind === 'unbond' ? { count: ((f.arc / 360) * Math.PI * (grainOd(d) / 2) * f.share) / mean, depth: through } : { count: f.count * f.share, depth: opens(d, b, f, T) ? through : f.depth };
 }
 
 // ---- one motor of the batch ----
@@ -346,9 +354,9 @@ export function explain(d: MotorDesign, u: Unit, r: Result, b: Basis): Story {
   }
   if (cause === 'crack' || cause === 'unbond') {
     const fs = (['bore', 'xray', 'both'] as ChargeLook[]).map((l): Finder => { const p = chargeChance(l, d, c!); return { key: l, name: CHARGE_LOOKS[l].name, chance: either([p.bore, p.xray]), found: seesCharge(l, d, c!), used: l === m.charge }; }), crack = cause === 'crack', through = opens(d, b, c!, T);
-    const is = crack ? `${c!.count > 1 ? `${c!.count} cracks` : 'A crack'} at the bore, ${c!.depth.toFixed(1)} mm deep, along ${Math.round(100 * c!.share)}% of the charge.` : `The charge had come away from the case over ${Math.round(c!.share * d.grainLength)} mm of its length and ${c!.arc.toFixed(0)}° round it.`;
-    const ran = crack ? (through ? `At ${deg} a crack runs from ${crackLimit(d, b, T).toFixed(1)} mm, so it went through to the case when the pressure rose.` : `At ${deg} a crack runs only from ${crackLimit(d, b, T).toFixed(1)} mm, so it stayed as it was.`) : 'The gas was behind the charge from ignition.';
-    const heat = r.heat ? `The case behind it reached ${r.heat.temp.toFixed(0)} °C. Its limit is ${r.heat.limit} °C.` : '', none = m.charge === 'none' ? 'The charge was not inspected.' : !crack && m.charge === 'bore' ? 'Only the bore was looked at. The bond to the case cannot be seen from there.' : missed(fs, crack ? 'a crack of this depth' : 'a bad bond of this size');
+    const face = noBore(d), is = crack ? `${c!.count > 1 ? `${c!.count} cracks` : 'A crack'} ${face ? 'in the burning face' : 'at the bore'}, ${c!.depth.toFixed(1)} mm deep, ${face ? `across ${Math.round(100 * c!.share)}% of it` : `along ${Math.round(100 * c!.share)}% of the charge`}.` : `The charge had come away from the case over ${Math.round(c!.share * d.grainLength)} mm of its length${face ? ', from the burning face forwards,' : ''} and ${c!.arc.toFixed(0)}° round it.`;
+    const ran = face ? (crack ? 'The face and the bottom of a crack burn back together, so it stays as deep as it is and adds surface for nearly the whole burn.' : 'The flame ran along that wall at ignition, so it burned as well as the face.') : crack ? (through ? `At ${deg} a crack runs from ${crackLimit(d, b, T).toFixed(1)} mm, so it went through to the case when the pressure rose.` : `At ${deg} a crack runs only from ${crackLimit(d, b, T).toFixed(1)} mm, so it stayed as it was.`) : 'The gas was behind the charge from ignition.';
+    const heat = r.heat ? `The case behind it reached ${r.heat.temp.toFixed(0)} °C. Its limit is ${r.heat.limit} °C.` : '', none = m.charge === 'none' ? 'The charge was not inspected.' : !crack && m.charge === 'bore' ? `Only the ${face ? 'face' : 'bore'} was looked at. The bond to the case cannot be seen from there.` : missed(fs, crack ? 'a crack of this depth' : 'a bad bond of this size');
     return story(held ? 'It held, with a flaw in the charge' : gone ? gone.title : crack ? 'Cracks in the charge' : 'A bad bond', held ? [is, ran, heat].filter(Boolean) : [burst, is, ran, gone ? NO_JET : `The extra burning surface raised the peak by ${Math.round(100 * (crackRise(d, b, r.conditions.cracks) - 1))}%.`].filter(Boolean), none, fs, 'make/grain-flaws');
   }
   if (cause === 'none') return story('A sound motor', ['No flaw in the case or in the charge.'], '', [], 'make/process-and-am');

@@ -41,7 +41,7 @@ export interface MotorDesign {
   pins?: { n: number; size: number }; // of a pinned joint: how many, and their diameter, mm
   hotInsulation?: number; // mm, thicker insulation where the flame comes to the case early: under the port with the smaller web, and beside gaps, burning ends and grooves
   segments?: number; ends?: 0 | 1 | 2; // pieces that the charge is cast in, and how many ends of each one burn
-  // More than one shape along the charge. Without these it is one port from end to end, as `port` says. A `port` of the kind 'end' is no port at all: the charge burns from its aft face
+  // More than one shape along the charge. Without these it is one port from end to end, as `port` says. A `port` of the kind 'end' is no port at all: the charge is solid and burns from its aft face
   rear?: { port: Port; share: number }; // another port at the nozzle end, and the share of the length that it takes, 0.1 to 0.8
   grooves?: { n: number; width: number; d: number }; // rings cut into the bore, evenly spaced: how many, width and diameter, mm
   draft?: number; // the core is this much thicker at the nozzle end, mm on the radius, so that it comes out
@@ -67,12 +67,12 @@ export function chargeOf(d: MotorDesign): Charge {
   const s = segmentsOf(d), L = d.grainLength, main: Port | null = d.port.kind === 'end' ? null : d.port, rear = main && d.rear, back = rear ? L * (1 - rear.share) : L, G = main && d.grooves, R = grainOd(d) / 2, hot = main && d.hotInsulation ? 2 * (caseRi(d) - d.hotInsulation) : 0;
   let lengths: Length[] = [{ from: 0, to: back, port: main }, ...(rear ? [{ from: back, to: L, port: rear.port }] : [])]; const real = (q: Length) => q.to - q.from > 1e-6, cuts: [number, number][] = [];
   for (let i = 1; G && i <= G.n; i++) { const m = (L * i) / (G.n + 1), a = m - G.width / 2, b = m + G.width / 2; cuts.push([a, b]); lengths = lengths.flatMap((l) => [{ ...l, to: Math.min(l.to, a) }, { ...l, from: Math.max(l.from, b) }].filter(real)).concat({ from: a, to: b, port: { kind: 'circular', d: G.d }, groove: true }).sort((p, q) => p.from - q.from); }
-  // The lengths are also divided there without a second thickness: the flame comes to the case there first, and a length of the march that lies half in such a place rounds off the peak (1.7% with three grooves).
+  // The lengths are also divided there without a second thickness: the flame comes to the case there first, and a length of the march that lies half in such a place rounds off the peak (1.7% with three grooves). A groove itself is never divided.
   // Where the flame comes early: a length whose web is the shorter one, a groove, and a flat face that burns, each with one web of the other length beside it
   const w0 = main ? webIn(main, R) : 0, w1 = rear ? webIn(rear.port, R) : w0, w = Math.max(0, w0, w1), early = (a: number, b: number): [number, number][] => [...cuts.map(([u, v]): [number, number] => [u - w, v + w]), ...(rear ? [(w1 <= w0 ? [back - w, L] : [0, back + w]) as [number, number]] : []), ...(s.ends === 2 ? [[a, a + w] as [number, number]] : []), ...(s.ends ? [[b - w, b] as [number, number]] : [])];
   return { od: 2 * R, length: L, taper: d.draft, pieces: Array.from({ length: s.n }, (_, i) => {
     const a = i * (s.each + s.gap), b = a + s.each, own = lengths.map((l) => ({ ...l, from: Math.max(a, l.from), to: Math.min(b, l.to) })).filter(real), E = main ? early(a, b) : [];
-    return { from: a, to: b, fore: s.ends === 2, aft: s.ends > 0 || !main, lengths: own.flatMap((l) => { const x = [l.from, ...[...new Set(E.flat())].filter((v) => v > l.from + 1e-6 && v < l.to - 1e-6).sort((p, q) => p - q), l.to]; return x.slice(1).map((to, k): Length => { const m = (x[k] + to) / 2; return { ...l, from: x[k], to, ...(hot && E.some(([u, v]) => m > u && m < v) ? { od: hot } : {}) }; }); }) };
+    return { from: a, to: b, fore: s.ends === 2, aft: s.ends > 0 || !main, lengths: own.flatMap((l) => { const x = [l.from, ...(l.groove ? [] : [...new Set(E.flat())]).filter((v) => v > l.from + 1e-6 && v < l.to - 1e-6).sort((p, q) => p - q), l.to]; return x.slice(1).map((to, k): Length => { const m = (x[k] + to) / 2; return { ...l, from: x[k], to, ...(hot && E.some(([u, v]) => m > u && m < v) ? { od: hot } : {}) }; }); }) };
   }) };
 }
 /** The insulation of the tube along the charge, mm from its front end: one zone, or several where the flame comes early to some places. The gaps between segments belong to those. Mass, cost, section and 3D read this. */
@@ -90,8 +90,8 @@ export function portToThroat(d: MotorDesign, bb: BurnBack): number {
   const At = (Math.PI * d.throatD ** 2) / 4; if (!bb.cells) return bb.portArea0 / At; const all = bb.cells.reduce((s, q) => s + q.steps[0].burnArea, 0); let sum = 0, least = Infinity;
   for (const q of bb.cells) { sum += q.steps[0].burnArea; if (q.portArea0 > 1e-6 * q.caseArea && !q.groove && sum > 0) least = Math.min(least, q.portArea0 / At / (sum / all)); } return least;
 }
-/** The burn-back of the charge of a design, whatever its shape. */
-export const burnBackFor = (d: MotorDesign, steps = 160, n = 400): BurnBack => (isPlain(d) ? burnBack(grainOf(d), steps, n) : burnBack3(chargeOf(d)));
+/** The burn-back of the charge of a design, whatever its shape. `n`: the cells of its picture. Below 100 nobody looks at it (a drag, the search for a rival), and then a charge that changes along the way takes 32 steps over the web instead of 96. */
+export const burnBackFor = (d: MotorDesign, steps = 160, n = 400): BurnBack => (isPlain(d) ? burnBack(grainOf(d), steps, n) : burnBack3(chargeOf(d), 12, n < 100 ? 32 : 96));
 export const metalOf = (d: MotorDesign) => CASE_METALS[d.caseMat ?? 'd6ac'] ?? CASE_METALS.d6ac;
 export const insulOf = (d: MotorDesign) => INSULATION[d.insul ?? 'epdm'] ?? INSULATION.epdm, insertOf = (d: MotorDesign) => INSERTS[d.insert ?? 'graphite'] ?? INSERTS.graphite, coneOf = (d: MotorDesign) => CONES[d.coneMat ?? 'cphen'] ?? CONES.cphen;
 export const closureOf = (d: MotorDesign) => CLOSURES[d.closureMat ?? 'al'] ?? CLOSURES.al, sealOf = (d: MotorDesign) => SEALS[d.sealMat ?? 'fkm'] ?? SEALS.fkm;
@@ -174,6 +174,16 @@ export function burningAreas(bb: BurnBack, length: number, c?: Cracks, k = 1): n
     if (i) { const was = bb.steps[i - 1], h = (s.y - was.y) / 2, a = was.burnArea * k, b = s.burnArea * k, next = Math.max(0, left - h * (a + b)), all = next + h * b; u = u > 0 && all > 0 ? Math.max(0, (u * (left - h * a) - h * (add(was) + add(s))) / all) : 0; left = next; }
     return s.burnArea > 0 && u > 0 ? u * s.burnArea * k + add(s) : 0;
   });
+}
+
+/**
+ * The same for the charge of a design: `all` of it, and for one that changes along the way `each` of its lengths. There a crack lies in every length, as deep as the web of that length lets it.
+ * In an end burner the cracks stand in the face, so they go with it from length to length.
+ */
+export function areasWith(d: MotorDesign, bb: BurnBack, c?: Cracks, k = 1): { all: number[]; each?: number[][] } {
+  if (!bb.cells) return { all: burningAreas(bb, d.grainLength, c, k) };
+  if (d.port.kind === 'end') { const all = burningAreas(bb, d.grainLength, cracksIn(d, c), k); return { all, each: bb.cells.map((q) => q.steps.map((s, i) => (bb.steps[i].burnArea > 0 ? (s.burnArea * all[i]) / bb.steps[i].burnArea : 0))) }; }
+  const each = bb.cells.map((q) => burningAreas(q, q.to - q.from, c, k)); return { each, all: bb.steps.map((_, i) => each.reduce((s, a) => s + (a[i] ?? 0), 0)) };
 }
 
 export type Weak = 'case' | 'dome' | 'closure';
@@ -290,9 +300,9 @@ export function actionOf(frames: Frame[], peak = frames.reduce((m, f) => Math.ma
 
 /** A motor and its conditions, as the burn along the port takes them. */
 function burnOf(d: MotorDesign, c: FiringConditions, bb: BurnBack): PortBurn {
-  const as = c.built ?? AS_DRAWN, pr = propOf(d), index = new Map(bb.steps.map((s, i) => [s, i])), face = d.port.kind === 'end', whole = bb.cells && !face ? [] : burningAreas(bb, d.grainLength, cracksIn(d, c.cracks), as.area), byLength = (bb.cells ?? []).map((q) => new Map(face ? q.steps.map((s, i) => [s, bb.steps[i].burnArea > 0 ? (s.burnArea * whole[i]) / bb.steps[i].burnArea : 0]) : burningAreas(q, q.to - q.from, c.cracks, as.area).map((v, i) => [q.steps[i], v]))), on = (t: Term) => !c.off?.includes(t), one = wearRate(d, THROAT_WEAR.pRef, THROAT_WEAR.dRef, c.wear), N = Math.sqrt(nozzlesOf(d)), rate = (on('wear') ? one.rate : one.rate / one.gas) * N; // the wall of each nozzle wears as before, and the throat that stands for all of them opens \u221aN times as fast
+  const as = c.built ?? AS_DRAWN, pr = propOf(d), areas = areasWith(d, bb, c.cracks, as.area), table = (steps: BurnBack['steps'], a: number[]) => new Map(steps.map((s, i) => [s, a[i]])), tables = bb.cells ? bb.cells.map((q, j) => table(q.steps, areas.each![j])) : [table(bb.steps, areas.all)], on = (t: Term) => !c.off?.includes(t), one = wearRate(d, THROAT_WEAR.pRef, THROAT_WEAR.dRef, c.wear), N = Math.sqrt(nozzlesOf(d)), rate = (on('wear') ? one.rate : one.rate / one.gas) * N; // the wall of each nozzle wears as before, and the throat that stands for all of them opens √N times as fast
   return {
-    bb, area: (s, cell) => (bb.cells ? byLength[cell].get(s)! : whole[index.get(s)!]),
+    bb, area: (s, cell) => tables[cell].get(s)!,
     rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar, gamma: pr.gamma, erosion: c.erosion ?? 1,
     throatD: d.throatD * Math.sqrt(as.throat), wear: (p, D) => rate * throatHeatScaling(p, on('wear') ? D / N : THROAT_WEAR.dRef, THROAT_WEAR.pRef, THROAT_WEAR.dRef), floor: c.outside ?? P_AMB, held: on('floor'),
     space: freeSpace(d, bb), pipe: d.tubeL ? (D) => tubeLoss(d, D) : undefined, cEff: on('combustion') ? (stay) => burnedShare(pr, 1000 * stay) : undefined,
