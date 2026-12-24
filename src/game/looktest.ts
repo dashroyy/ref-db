@@ -34,6 +34,7 @@ import { makeRange } from './range.ts';
 import { following, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
 import { makePrintBox } from './printbox.ts';
+import { makeSheet } from './datasheet.ts';
 import { makeDims } from './dims.ts';
 import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
 import { sayWhy, whyItBurst, type Why } from '../lib/game/repair.ts';
@@ -55,12 +56,12 @@ import { makeOf } from '../lib/game/make.ts';
 import { QTY, planOf, termsOf } from '../lib/game/making.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
-import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, evaluate, fireOne, firstOf, maxExpected, tempOf, tubeMass, type Lot, type Order, type Shot as Fired } from '../lib/game/contract.ts';
+import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, evaluate, fireOne, firstOf, maxExpected, review, tempOf, tubeMass, type Lot, type Order, type Shot as Fired } from '../lib/game/contract.ts';
 import { explain as explainLoss } from '../lib/game/make.ts';
 import { CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
 import { sayLine, tally } from '../lib/game/score.ts';
 import { holds, resultOf, sentOf, shareText } from '../lib/game/career.ts';
-import { moneyOf } from '../lib/game/company.ts';
+import { growthOf, moneyOf } from '../lib/game/company.ts';
 import { roomOn } from '../lib/game/livery.ts';
 import { firm } from './company.ts';
 import { readCall } from '../lib/game/desk.ts';
@@ -713,7 +714,7 @@ function start() {
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
   const orders = makeOrders(), board = makeBoard({ orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }) }); $('b-board').onclick = () => board.open();
   watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }); // in the bar along the foot, and in words above the weekly table
-  const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: () => board.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
+  const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: () => board.open(), sheet: () => sheet.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
   // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
   const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, low, top, ends) => { const u = range.cutU; u.uOf.value = CODE[of]; u.uLow.value = low; u.uTop.value = top; if (ends.join() !== cfdEnds.join() || vr.value !== `cfd-${of}`) { cfdEnds = ends; if (cfd) { menus(); legend(); } } }, inside.root), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;
   $('b-cut').onclick = () => { const on = !cfd; setCfd(on ? exhaust.quantity : null); setView('normal'); };
@@ -835,10 +836,12 @@ function start() {
   const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty), load: (d, head) => { panel.toSandbox(d, head); if (mode !== 'studio' || making) go('studio'); select(null); } });
   $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); say(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
   const print = makePrintBox(() => D); $('b-print').onclick = () => print.open();
-  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order }), go: (hit) => { if (hit.print) return print.open(); if (hit.firm) return firm().edit(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
+  // the data sheet shows no more than the page does: in a contract the margins come with the check, and the cold and the hot firing with the call
+  const sheet = makeSheet({ growth: () => growthOf(board.career()), now: () => ({ d: D, bb, order: terms(), sandbox: panel.sandbox, review: panel.sandbox ? review(D, bb, CONTRACT) : panel.checked ? panel.review() : null, called: panel.sandbox || !!panel.call, shots: !panel.sandbox && rack.holds(lot()) ? rack.shots : null }) });
+  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order }), go: (hit) => { if (hit.print) return print.open(); if (hit.sheet) return sheet.open(); if (hit.firm) return firm().edit(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
   // the full results: of the firing that has just ended, or else of the prediction
   const report = makeReport({
-    site, load: (d) => { panel.toSandbox(d, 'This is one of your saved designs.'); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); },
+    site, load: (d) => { panel.toSandbox(d, 'This is one of your saved designs.'); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); }, sheet: () => sheet.open(),
     now: () => { const own_ = mode === 'range' && shot === 'own' && ended() ? firing : null, mass = { ...studio.mass }, as_ = own_ ? plan! : standOf(D, ref, bb); return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, cond: own_ ? cond : undefined, order: terms(), dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${firedSo()}` : 'Predicted at 20 °C', plan: as_, report: as_.report, taken: own_ ? taken : null, outside: own_ ? airOf(own_) : P_AMB, motor: unit && own_ ? `No. ${unit.i + 1} of the batch, as built` : own_ ? 'As built in the sandbox' : 'As drawn', save: saveTrace, burn: own_ ? burn : null, sandbox: panel.sandbox, checked: panel.checked, made: { p: planOf(D, bb, batchOf()), t: batchOf() } }; },
   }), learn = makeLearn((key) => { if (mode !== 'studio') go('studio'); panel.learn(key); });
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
@@ -852,7 +855,7 @@ function start() {
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

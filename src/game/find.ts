@@ -6,7 +6,7 @@ import { h } from './dom.ts';
 import { labelOf } from './picker.ts';
 
 /** Where a hit leads: to a part, and there to the list of a choice (on one option of it), or to a size. */
-export interface Hit { part: Part; choice?: string; v?: string; size?: string; print?: true; firm?: true }
+export interface Hit { part: Part; choice?: string; v?: string; size?: string; print?: true; sheet?: true; firm?: true }
 interface Entry extends Hit { name: string; at: string; words: string }
 /** Other words for the same thing. */
 const ALSO: Record<string, string> = { port: 'grain core bore hole', insul: 'liner rubber', hotInsulation: 'liner', insulation: 'liner', contour: 'bell', caseMat: 'metal steel alloy', closureMat: 'metal alloy', throatD: 'nozzle', exitD: 'nozzle', coneDeg: 'nozzle angle', insert: 'nozzle', segments: 'grain pieces', grainLength: 'grain', nozzles: 'cluster', joint: 'thread flange pins bolts', wall: 'thickness', charge: 'grain', seal: 'gasket' };
@@ -15,7 +15,7 @@ const MOST = 12;
 /** All that can be found for this motor. */
 export function entriesOf(d: MotorDesign, order: Order | null): Entry[] {
   const e = (hit: Hit, name: string, at: string, key: string): Entry => ({ ...hit, name, at, words: `${name} ${at} ${ALSO[key] ?? ''}`.toLowerCase() }), parts = Object.entries(PART_NAMES) as [Part, string][];
-  return [...parts.map(([part, name]) => e({ part }, name, 'Part', part)), { ...e({ part: 'motor', print: true }, 'Print this motor', 'every part as a 3MF file', ''), words: 'print this motor 3d 3mf stl model download' }, { ...e({ part: 'motor', firm: true }, 'Company name and logo', 'on every motor, bid and report', ''), words: 'company name and logo mark brand firm lettering colour paint sticker' },
+  return [...parts.map(([part, name]) => e({ part }, name, 'Part', part)), { ...e({ part: 'motor', print: true }, 'Print this motor', 'every part as a 3MF file', ''), words: 'print this motor 3d 3mf stl model download' }, { ...e({ part: 'motor', sheet: true }, 'Data sheet', 'two pages to print or to keep as a PDF', ''), words: 'data sheet datasheet pdf print drawing section specification report' }, { ...e({ part: 'motor', firm: true }, 'Company name and logo', 'on every motor, bid and report', ''), words: 'company name and logo mark brand firm lettering colour paint sticker' },
     ...CHOICES.filter((c) => !c.shown || c.shown(d)).map((c) => e({ part: c.part, choice: c.key }, labelOf(c), `now: ${optionOf(c, d).name}`, c.key)),
     ...CHOICES.flatMap((c) => offered(c, d, order ?? undefined).map(({ option: o, no }) => e({ part: c.part, choice: c.key, v: o.v }, o.name, c.shown && !c.shown(d) ? 'not for this port' : no ? `${labelOf(c)}, not now` : optionOf(c, d) === o ? `${labelOf(c)}, in use` : labelOf(c), c.key))),
     ...parts.flatMap(([part, name]) => sizesOf(part, d, !order).map((s) => e({ part, size: s.key }, s.label, `${name}, ${s.shut ? 'locked' : 'size'}`, s.key)))];
