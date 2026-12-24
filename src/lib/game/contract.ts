@@ -121,7 +121,7 @@ const knFor = (p: ReturnType<typeof propOf>, want: number) => (want * 1e6) ** (1
 /** The port that the nozzle end starts with: it carries on from the front port, and reaches further out. */
 export function rearPort(d: MotorDesign, kind: 'star' | 'circular' | 'slots'): Port {
   const k = d.caseOd / 200, p = d.port, in_ = p.kind === 'circular' ? p.d : p.kind === 'star' ? p.valleyD : p.kind === 'slots' ? p.coreD : 80 * k, of = (key: string, v: number) => hold(d, key, v), out = 0.72 * d.caseOd;
-  return kind === 'slots' ? { kind, slots: countOf(p) || 8, coreD: of('coreD', in_), slotW: of('slotW', 12 * k), slotD: of('slotD', out) } : kind === 'star' ? { kind, points: countOf(p) || 6, tipD: of('tipD', out), valleyD: of('valleyD', in_) } : { kind, d: of('d', p.kind === 'circular' ? 1.25 * in_ : in_) };
+  return kind === 'slots' ? { kind, slots: countOf(p) || 8, coreD: of('coreD', in_), slotW: of('slotW', 12 * k), slotD: of('slotD', out) } : kind === 'star' ? { kind, points: countOf(p) || 6, tipD: of('tipD', out), valleyD: of('valleyD', in_) } : { kind, d: of('d', p.kind === 'circular' ? 1.25 * in_ : p.kind === 'star' ? (in_ + p.tipD) / 2 : p.kind === 'slots' ? (in_ + p.slotD) / 2 : in_) };
 }
 /** Where the sandbox starts: the sample motor, with the choices that the contract leaves out written down. */
 export const SANDBOX: MotorDesign = { ...LOOK_MOTOR, dome: 0.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' } };
@@ -170,7 +170,7 @@ const NEW = ['rear', 'grooves', 'draft', 'hotInsulation', 'nozzles', 'contour', 
  * a second port over grooves, both over segments, several nozzles over a submerged one, and that over a blast tube. What goes with a choice goes when the choice does.
  */
 export function tidy(d: MotorDesign): MotorDesign {
-  const k = d.caseOd / 200, exit = (v: number) => Math.max(v, +(d.throatD + 18.4 * k).toFixed(1)); if (d.port.kind !== 'end' && !NEW.some((q) => d[q] !== undefined)) return { ...d, port: inside(d.port, topOf(d), k), exitD: exit(d.exitD) };
+  const k = d.caseOd / 200, exit = (v: number) => Math.max(v, +(d.throatD + 18.4 * k).toFixed(1)); if (d.port.kind !== 'end' && d.joint !== 'pins' && !NEW.some((q) => d[q] !== undefined)) return { ...d, port: inside(d.port, topOf(d), k), exitD: exit(d.exitD) };
   const e: MotorDesign = { ...d }, drop = (...keys: (keyof MotorDesign)[]) => { for (const q of keys) delete e[q]; }, on = (v?: number) => v !== undefined && v > 0;
   if (e.port.kind === 'end') drop('rear', 'grooves', 'draft', 'hotInsulation', 'segments', 'ends'); if (e.rear) drop('grooves', 'segments'); if (e.grooves && (e.port.kind !== 'circular' || !(e.grooves.n >= 1))) drop('grooves'); if (e.grooves) drop('segments');
   if (!on(e.draft) || (e.segments ?? 1) > 1) drop('draft'); if (!on(e.hotInsulation) || !((e.segments ?? 1) > 1 || e.ends || e.rear || e.grooves)) drop('hotInsulation');
