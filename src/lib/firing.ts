@@ -74,6 +74,11 @@ export const EXAMPLE_FIRING: SyntheticInputs = {
   p0: 8.8, d0: 45.65, n: 0.35, web: 100, a: 4.05, erosion: 0.1, cStar: 1494, etaCf: 0.935, eps: 8, g: 1.2, pa: 0.101325, thetaDeg: 15,
 };
 
+/** The same motor with inputs that are not the predicted ones, each as a ratio. The pressure at the start follows with the power 1/(1 − n), and the erosion with p^0.8. */
+export const refired = (s: SyntheticInputs, q: { rate: number; cStar: number; cF: number }, seed = 11): SyntheticInputs => { const up = (q.rate * q.cStar) ** (1 / (1 - s.n)); return { ...s, a: s.a * q.rate, cStar: s.cStar * q.cStar, etaCf: s.etaCf * q.cF, p0: s.p0 * up, erosion: s.erosion * up ** 0.8, seed }; };
+/** The example of a firing that is held against its prediction, EXAMPLE_FIRING: a burn rate 5% higher, a c* 0.5% lower and a C_F 2.5% lower (not test data). */
+export const EXAMPLE_FIRED = refired(EXAMPLE_FIRING, { rate: 1.05, cStar: 0.995, cF: 0.975 });
+
 // ---------------------------------------------------------------------------
 // Reading a trace
 // ---------------------------------------------------------------------------
@@ -264,4 +269,4 @@ export const standFrequency = (kKNmm: number, m: number) => Math.sqrt((kKNmm * 1
 export const rampOvershoot = (fn: number, tr: number) => (tr > 0 ? Math.abs(Math.sin(Math.PI * fn * tr)) / (Math.PI * fn * tr) : 1);
 
 /** Root-sum-square of relative uncertainties. */
-export const rss = (...u: number[]) => Math.sqrt(u.reduce((s, x) => s + x * x, 0));
+export { rss } from './spread.ts';

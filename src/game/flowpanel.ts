@@ -1,6 +1,6 @@
 // The panel beside the range: a section through the nozzle and the jet from the flow solver, the numbers that belong to it,
 // the smoke and the noise.
-import { NOZ, JET, HEIGHT, LENGTH, likened, loudness, tooClose, LOUDEST, TOO_CLOSE, type Jet, type Level, type Noise, type Smoke } from '../lib/game/exhaust.ts';
+import { NOZ, JET, HEIGHT, LENGTH, likened, loudness, quietFrom, tooClose, LOUDEST, TOO_CLOSE, type Jet, type Level, type Noise, type Smoke } from '../lib/game/exhaust.ts';
 import { expansionState, separatedThrust, SEPARATION_RATIO } from '../lib/nozzle.ts';
 import { each, exitLoss, nozzlesOf, P_AMB, type MotorDesign } from '../lib/game/motor.ts'; // P_AMB: at sea level
 import { h } from './panel.ts';
@@ -92,7 +92,7 @@ export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, change
       const kg = (v: number) => `${(v * 1000).toFixed(v < 0.01 ? 1 : 0)} g/s`;
       rows(smokeDl, asRead([['Smoke', s.word], ['Particles', kg(s.solids)], ['Droplets', kg(s.haze)], ['Soot from insulation', kg(s.soot)], ['Light that gets through', s.through < 0.01 ? 'Under 1%' : `${Math.round(s.through * 100)}%`]]));
       say(smokeSays, spent ? 'What hangs in the air was made during the burn.' : s.haze > s.solids && s.depth > 0.35 ? 'Most of it is water droplets that form in the damp air. In dry air it would nearly vanish.' : s.depth > 1.2 ? 'It comes from the propellant. A low-smoke one clears it, at some cost in energy.' : 'Seen across the jet, 60 exit diameters out.');
-      const near0 = tooClose(noise, at.dist), here = live ? loudness(noise, at.dist, at.angle) : 0, said = !live ? '–' : near0 ? TOO_CLOSE[0].toUpperCase() + TOO_CLOSE.slice(1) : `${Math.round(here)} dB`; if (!near0) loudest = Math.max(loudest, here); let safe = 10; while (safe < 30000 && loudness(noise, safe, LOUDEST) > 85) safe *= 1.05;
+      const near0 = tooClose(noise, at.dist), here = live ? loudness(noise, at.dist, at.angle) : 0, said = !live ? '–' : near0 ? TOO_CLOSE[0].toUpperCase() + TOO_CLOSE.slice(1) : `${Math.round(here)} dB`; if (!near0) loudest = Math.max(loudest, here); const safe = quietFrom(noise);
       rows(noiseDl, [['At the camera', said], ['Camera to nozzle', `${at.dist.toFixed(at.dist < 10 ? 1 : 0)} m`], ['Loudest so far', loudest ? `${Math.round(loudest)} dB` : '–'], ['At 100 m, loudest side', `${Math.round(loudness(noise, 100, LOUDEST))} dB`], ['Loudest pitch', `${Math.round(noise.peakHz)} Hz`], ['Below 85 dB from', safe > 995 ? `${(safe / 1000).toFixed(1)} km` : `${Math.round(safe / 10) * 10} m`]]);
       say(noiseSays, air < 0.08 ? 'Worked out for air at sea level. Thin air carries less of it.' : live && !near0 ? `At the camera: ${likened(here)}.` : 'Half a percent of the jet’s power, spread over hard ground. Good to about 5 dB.');
       say(loud, said); say(smoky, spent ? '–' : s.word); return here;

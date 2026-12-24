@@ -1,0 +1,29 @@
+---
+// One firing of the 300 mm motor held against its prediction: the ± of the prediction for each result, and the measured difference inside it. The numbers are those of the calculator
+// below it (its defaults). Sums in src/lib/spread.ts, drawing in src/lib/bands.ts.
+import { bandsSvg } from '../lib/bands';
+import { EXAMPLE_CHECK, checkFiring } from '../lib/spread';
+
+const q = checkFiring(EXAMPLE_CHECK), W = 860;
+const { H, body } = bandsSvg(q.rows.map((r) => ({ name: r.name, motors: 200 * r.motors, all: 200 * r.all, seen: 100 * (r.ratio - 1), gauge: 200 * r.gauge, ok: r.ok })), W);
+const [p, t, F, J, I] = q.rows.map((r) => ({ seen: Math.abs(100 * (r.ratio - 1)).toFixed(1), all: (200 * r.all).toFixed(1) }));
+---
+
+<figure class="viz pred-bands">
+  <p class="viz-title">One firing against its prediction (300 mm motor, a calculated example)</p>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="pb-desc">
+    <desc id="pb-desc">
+      Five rows, one for each result, on a scale of the difference from the prediction in percent. A wide bar round zero
+      shows the spread of the prediction, and a narrower bar inside it shows the part that motors of one design differ
+      by. A point shows the measured value. The pressure is {p.seen} percent high, and its bar goes to {p.all}
+      percent. The burn time is {t.seen} percent short, with a bar to {t.all} percent, and the thrust is {F.seen}
+      percent high, with a bar to {F.all} percent. The pressure integral is {J.seen} percent low and the total impulse
+      {I.seen} percent low. Their bars go only to {J.all} and {I.all} percent.
+    </desc>
+    <g set:html={body} />
+  </svg>
+  <figcaption>
+    The bars are ± two standard deviations, before the first firing. The inner part is what motors of one design differ by. The outer
+    part is what the model does not know, with the gauges. All five points lie inside, so this firing agrees with the prediction.
+  </figcaption>
+</figure>
