@@ -87,8 +87,8 @@ test('the ports of a rotor give a strong row of harmonics, and their differences
   assert.ok(sum(even, (m) => m > 10) > 0.15 && power(even, 20) > 0.02 && power(even, 40) > 1e-3, 'the harmonics carry it on a small loudspeaker');
 });
 
-test('the beeps of the countdown, the birds and the clicks of a slider', () => {
-  assert.deepEqual([[-A.LEAD, -3.1], [-3.1, -2.5], [-2.5, -1.5], [-1.5, 0.1], [0, 9], [-4.2, -1]].map(([a, b]) => A.counted(a, b)), [false, true, true, true, false, true]); assert.ok(A.hush(true) > A.hush(false));
+test('how loud the siren is, the birds and the clicks of a slider', () => {
+  for (const firing of [-40, -30, -26, -24, -22, -20, -10]) { const u = A.sirenUnder(firing), siren = A.FULL + u; assert.ok(u <= 0 && u >= A.LEAST, `${firing}`); if (firing >= A.FULL + A.LEAST + A.GAP) assert.ok(siren <= firing - A.GAP + 1e-9 && siren >= Math.min(A.FULL, firing - 3), `it goes with the firing, a little under it: ${siren} for ${firing}`); else assert.equal(u, A.LEAST, 'and it stays strong with a small motor'); } assert.ok(A.hush(true) > A.hush(false));
   assert.equal(A.detent(5, 5, 0, 10, 1), ''); assert.equal(A.detent(5, 6, 0, 10, 1), 'step'); assert.equal(A.detent(9, 10, 0, 10, 1), 'stop'); assert.equal(A.detent(1, 0, 0, 10, 1), 'stop'); assert.equal(A.detent(10, 9, 0, 10, 1), 'step'); assert.equal(A.detent(12, 13, 0, 100, 1), ''); assert.equal(A.detent(19, 21, 0, 100, 1), 'step'); assert.equal(A.detent(1, 2, 3, 3, 1), '');
 });
 

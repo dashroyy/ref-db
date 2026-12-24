@@ -172,7 +172,7 @@ function draft(level: Level, seed: number, go: number): Order | null {
   // what is inspected and tested, in any order: the first plan that loses a few motors in a hundred. It leaves the joint efficiency as it is, and a look at the charge is only worth it where a crack can burn through
   const basis = basisOf(d, bb, tCold, tHot), burns = Math.max(...basis.bare) > basis.limit, bid = (e: MotorDesign, n?: number) => bidOf(e, o, bb, basis, n), fits = (b: Bid) => b.lost >= FEW && b.lost <= MANY;
   const plans = looksFor(route).flatMap((l) => (['none', ...(burns ? ['bore', 'xray', 'both'] : [])] as ChargeLook[]).flatMap((charge) => [0, 1.1].map((proof) => ({ at: r(), e: setMake(d, { look: l, proof, charge }) })))).filter((v) => v.e.jointEff === d.jointEff); if (bid(plans[0].e, 500).lost < FEW || bid(plans[plans.length - 1].e, 500).lost > MANY) return null; plans.sort((p, q) => p.at - q.at); // the first plan checks the least, and the last one the most: together they nearly always show at once that no plan fits
-  let others: Bid[] | null = null; const beaten = (b: Bid) => { const v = Math.max(0, ...(others ??= othersOf(d, o, bb, basis)).map((q) => weighed(compare({ ...o, rival: b }, q)))); return v >= BEATEN[0] && v <= BEATEN[1]; };
+  let others: Bid[] | null = null; const beaten = (b: Bid) => { const v = Math.max(0, ...(others ??= othersOf(d, o, bb, basis)).map((q) => weighed(compare({ ...o, rival: b }, q, null, true)))); return v >= BEATEN[0] && v <= BEATEN[1]; };
   for (const { e } of plans) { if (!fits(bid(e, 500))) continue; const b = bid(e); if (!fits(b) || !beaten(b) || !review(e, bb, o).pass) continue; return { ...o, rival: { design: e, mass: b.mass, cost: b.cost, days: b.days, lost: b.lost } }; }
   return null;
 }

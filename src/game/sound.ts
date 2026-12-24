@@ -4,7 +4,7 @@
 //
 //   makeSound()        launch(), frame(), land() and lost() for the range; at() says where the player is; volumes and calm are settings
 //   cue('tab')         a small sound of the page, from any file (sound/cue.ts)
-import { AIR, HOLDS, LEAD, SIREN, SIRENS, amp, blast, counted, endOf, flutter, hush, ignition, jetMix, lastGas, loudest, puffs, pushAt, slowed, swell, ticks, type Volumes } from '../lib/game/acoustics.ts';
+import { AIR, HOLDS, LEAD, SIREN, SIRENS, amp, blast, endOf, flutter, hush, ignition, jetMix, lastGas, loudest, puffs, pushAt, sirenUnder, slowed, swell, ticks, type Volumes } from '../lib/game/acoustics.ts';
 import type { Mode } from '../lib/game/chamber.ts';
 import type { Firing } from '../lib/game/motor.ts';
 import { cuesTo, type Cue, type CueHow } from './sound/cue.ts';
@@ -18,8 +18,8 @@ import { work } from './sound/work.ts';
 
 /** One moment on the range: the time of the motor, how fast it runs, and what reaches the camera from the nozzle. `pan`: −1 left, 1 right. `hit`: it burst just now. `gone`: it has burst. */
 export interface Moment { t: number; speed: number; dist: number; dB: number; hz: number; pan: number; wet: number; modes: Mode[]; inside: boolean; hit: boolean; gone: boolean }
-/** What a firing needs beside its curve: how long the pressure takes to rise (s), and the gas that a burst sets free (litres). */
-export interface Charge { f: Firing; rise: number; litres: number; gamma: number }
+/** What a firing needs beside its curve: how long the pressure takes to rise (s), the gas that a burst sets free (litres), and how loud it will be in the wide view (LUFS), which the siren goes by. */
+export interface Charge { f: Firing; rise: number; litres: number; gamma: number; loud: number }
 
 /** How loud each small sound is, and how long the same one has to wait, ms. The motors of a batch have the volume of the range, the rest that of the tools. */
 const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = { tab: [0.34, 120], step: [0.26, 75], stop: [0.34, 160], pass: [0.38, 200], fail: [0.40, 200], lock: [0.42, 300], good: [0.13, 22, true], short: [0.17, 30, true], burned: [0.10, 45, true], burst: [0.26, 45, true], undelivered: [0.15, 40, true], accepted: [0.32, 400, true], returned: [0.33, 400, true], medal: [0.055, 400, true] };
@@ -61,7 +61,7 @@ export function makeSound(volumes: Volumes) {
       const deaf = !heard(), end = c && endOf(c.f), far = 20 * Math.log10(Math.max(1, m.dist)); if (end && m.t >= 0 && m.t < end.gone && m.dB + far > loud) { loud = m.dB + far; pitch = m.hz; }
       if (deaf) { if (c) { t = m.t; lit ||= t >= 0; dark ||= m.hit || m.gone; } return; } // what nobody hears is over when the sound comes back. A siren that would still wail is heard from there on
       const { ctx } = desk, now = ctx.currentTime, real = Math.min(0.1, Math.max(0, now - was)), at = now + m.dist / AIR, slow = slowed(m.speed), near = Math.min(1, 3 / Math.max(1, m.dist)); was = now; place.world(hour, wind); place.step(); if (!c || !end) return; const { f, rise } = c, before = t, dt = Math.min(1, Math.max(0, m.t - before)); t = m.t;
-      siren.turn(t, calm); if (counted(before, t)) desk.play('beep', { at: now + 0.01, gain: 0.04, pan: -0.35, echo: 0.35 }); if (t < 0) return;
+      siren.turn(t, calm, sirenUnder(c.loud)); if (t < 0) return;
       if (!lit) { lit = true; const i = ignition(rise, calm), g = amp(jetLoud(m)); if (!(f.burst && f.burst.t < 0.02)) { desk.play('crack', { at, gain: 0.62 * g * i.crack, rate: slow, pan: 0.5 * m.pan, echo: 0.55 }); desk.play('thump', { at: at + 0.35 * rise / m.speed, gain: 0.62 * g * i.thump, rate: (i.hz / 100) * slow, pan: 0.3 * m.pan, echo: 0.35 }); } }
       if (m.hit) { burst(m, at); return; }
       if (m.gone) return;

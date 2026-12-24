@@ -133,3 +133,7 @@ test('only an accepted batch is a result, and the text to share is three short l
   const r = resultOf(o, ok, when, '2026-03-02')!; assert.deepEqual([r.code, r.total, r.medal, r.when, r.daily], ['0-demo', ok.total, ok.medal, '2026-03-02T10:00:00.000Z', '2026-03-02']); const text = shareText(r, ok), lines = text.split('\n'); assert.equal(lines.length, 3); assert.match(lines[0], /^Daily motor of 2026-03-02: Boost motor.*of 100$/); assert.match(lines[1], /^Mass ■■■□□  Cost [■□]{5}  Days [■□]{5}  Reliability [■□]{5}$/); assert.equal(lines[2], 'https://rocketengdatabase.com/game/#c=0-demo'); assert.equal(linkTo('2-k3f9a').split('#')[1], 'c=2-k3f9a'); assert.ok(text.length < 280);
   const c: Career = record(newCareer(), r); assert.equal(c.streak.n, 1); assert.deepEqual(readCareer(JSON.stringify(c)), c);
 });
+
+test('days are scored as they are shown, in whole days', () => {
+  const q = { ...o, rival: { ...v, days: 76.7 } }, line = (days: number) => compare(q, { ...v, days }).find((l) => l.key === 'days')!; assert.equal(line(77.2).points, 50, 'both say 77 days'); assert.equal(line(77.2).said.yours, line(77.2).said.rivals); assert.ok(line(76.4).points > 50); assert.ok(compare(q, { ...v, days: 77.2 }, null, true).find((l) => l.key === 'days')!.points < 50);
+});
