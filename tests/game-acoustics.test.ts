@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as A from '../src/lib/game/acoustics.ts';
 import { SOUNDS, BIRDS, JET_HZ, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
 import { burnBackOf } from '../src/lib/game/contract.ts';
-import { LOOK_MOTOR, fire } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR, fire, type MotorDesign } from '../src/lib/game/motor.ts';
 
 const near = (a: number, b: number, share: number, what: string) => assert.ok(Math.abs(a / b - 1) < share, `${what}: ${a}, not ${b}`);
 const rising = (v: number[], what: string) => v.slice(1).forEach((x, i) => assert.ok(x >= v[i], `${what}: ${v.map((q) => q.toPrecision(4)).join(' ')}`)), all = <T,>(g: Made<T>): T => { let q = g.next(); while (!q.done) q = g.next(); return q.value; };
@@ -27,6 +27,7 @@ test('a small motor roars, a big one tears, and a large nozzle is heard lower', 
   const small = A.jetMix(heard({ dB: 128 })), big = A.jetMix(heard({ dB: 156 })); assert.ok(small.torn < small.soft && big.torn > big.soft && big.tear > 5 * small.tear);
   assert.ok(A.jetMix(heard({ hz: 150 })).low > A.jetMix(heard({ hz: 900 })).low && A.jetMix(heard({ hz: 1200 })).torn < 0.7 * A.jetMix(heard({ hz: 400 })).torn); assert.equal(A.jetMix(heard({ hz: 400 })).peak, 400); // the pitch of the model is the pitch that is played
   assert.ok(A.jetMix(heard({ dist: 8, inside: true })).tear > A.jetMix(heard({ dist: 8 })).tear);
+  const loud = (o: Partial<A.Heard>) => { const m = A.jetMix(heard(o)); return 20 * Math.log10(Math.hypot(m.soft, m.torn)); }, close = loud({ dB: 164, dist: 1 }) - loud({ dB: 147, dist: 7 }); assert.ok(close > 0 && close < 3, `${close}`); // close up it is louder, but a burst still has room above it
 });
 
 test('slow time is heard lower, and never faster than it is', () => {
@@ -39,8 +40,18 @@ test('ignition: a fast rise cracks, a slow one thumps', () => {
 });
 
 test('the charge flutters and hisses only when the pressure is gone', () => {
-  assert.equal(A.flutter(5).depth, 0); assert.ok(A.flutter(0.4).depth > 0.5); assert.equal(A.lastGas(5, -1), 0); assert.ok(A.lastGas(0.2, -0.1) > 0.3 && A.lastGas(0.1, 6) < 0.02);
+  assert.equal(A.flutter(5).depth, 0); assert.ok(A.flutter(0.4).depth > 0.5);
   const f = fire(LOOK_MOTOR, { tempC: 20 }), a = A.pushAt(f, 1), b = A.pushAt(f, f.burnTime - 0.01); assert.ok(a.share > 0.5 && a.share <= 1 && b.share < 0.05 && b.p < a.p); assert.equal(A.ticks(0.5), 0); assert.ok(A.ticks(6) > 1.5 && A.ticks(90) < 0.1);
+});
+
+test('the hiss of the last gas is loudest when the thrust has gone, and nothing comes back after it', () => {
+  const small = { ...LOOK_MOTOR, caseOd: 100, insulation: 2.6, grainLength: 260, port: { kind: 'circular', d: 40 }, throatD: 14, exitD: 38 } as MotorDesign;
+  for (const d of [LOOK_MOTOR, { ...LOOK_MOTOR, throatD: 55 }, { ...LOOK_MOTOR, throatD: 38 }, small]) {
+    const f = fire(d, { tempC: 20, holds: true }), { top, fades, gone } = A.endOf(f), at = (t: number) => A.lastGas(f, t), h = 0.005; assert.ok(top > 100 && fades > 0.4 * f.burnTime && fades <= gone && gone <= f.burnTime, `${fades} ${gone} ${f.burnTime}`); assert.equal(at(0.5 * fades), 0); assert.ok(at(gone + h) > 0.45 && at(f.burnTime + 7) < 0.01);
+    for (let t = fades; t < f.burnTime + 4; t += h) { const was = at(t - h), now = at(t); assert.ok(t < gone + h || now < was, `grows again at ${t}`); if (gone - fades > 0.1) assert.ok(Math.abs(now - was) < 0.06, `jumps at ${t}: ${was} ${now}`); } // the sound has no jump at the end of the burn either
+  }
+  assert.equal(A.lastGas({ ...fire(LOOK_MOTOR, { tempC: 20 }), burst: { t: 2, p: 9, y: 0 } }, 20), 0); // a burst leaves nothing that could hiss
+  const p = [-0.1, 0.1, 1, 2.3].map(A.puffs); rising(p.map((q) => -q.g), 'puffs grow weaker'); rising(p.map((q) => q.wait[0]), 'and rarer'); assert.equal(A.puffs(3).g, 0); assert.ok(p.every((q) => q.wait[0] < q.wait[1]));
 });
 
 test('a wave that grows is heard, one that dies out only colours the roar', () => {
@@ -50,7 +61,6 @@ test('a wave that grows is heard, one that dies out only colours the roar', () =
 
 test('the wave of a burst weakens with distance and grows with the gas', () => {
   const b = A.blast(8, 6, 6); assert.ok(b.tnt > 0.01 && b.tnt < 0.2 && b.kPa > 1 && b.kPa < 30 && b.plus > 5e-4 && b.plus < 0.01, JSON.stringify(b)); assert.ok(A.blast(8, 6, 20).kPa < b.kPa && A.blast(16, 6, 6).kPa > b.kPa && A.blast(8, 6, 20).plus > b.plus);
-  let s = 5; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), l = A.landings(r); assert.ok(l.length > 60); rising(l.map((q) => q.t), 'one after the other'); assert.ok(l.every((q) => q.speed >= 0.6 && q.t > 0 && q.t < 9) && l.some((q) => q.kind === 'tail'));
 });
 
 test('the valley answers: close walls first, hills last and dull', () => {

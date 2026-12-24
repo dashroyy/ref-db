@@ -206,7 +206,7 @@ function start() {
     const m = tab === 'make' ? 'studio' : tab; endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45; ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
-    if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
+    if (m === 'range') { sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
     setView('normal', false); build(); chart(); legend(); tellStats(); autoWas = ''; making_.show(making); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
@@ -483,15 +483,15 @@ function start() {
   /** The motor of the order that goes on the stand: the one that is watched, or else the first one that was delivered. Null if the shop delivered none. */
   const onStand = (): Fired | null => { const l = lot(), i = watched ?? firstOf(l); return i < 0 ? null : fireOne(l, i); };
   const launch = (again = false) => {
-    rack.hide(); again_ = again; const contract = shot === 'own' && !panel.sandbox;
+    rack.hide(); again_ = again; let lead = 3; const contract = shot === 'own' && !panel.sandbox;
     if (!again || !firing) {
       if (contract) { unit = onStand(); if (!unit?.result) return noneToFire(); cond = unit.result.conditions; firing = unit.result.firing; setTemp(temps.contract = unit.tempC); } else { unit = null; firing = shot === 'own' ? fire(D, (cond = sandboxFiring()), bb) : sample(shot, temp()); }
     }
     // the first firing of an order takes the call, and keeps it. It is locked before the countdown, so that nobody can stop the firing and call again
-    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(); panel.lockCall({ call, was: { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }, points: callScore(call, f) }); locking = f; cue('lock'); }
+    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(); panel.lockCall({ call, was: { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }, points: callScore(call, f) }); locking = f; cue('lock'); lead = 3.4; } // the bolt lands first, and then the horn sounds
     sound.wake(); range.reset(); fall.clear(); fan = []; skip = false; verdict('', ''); $('b-skip').hidden = true;
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
-    if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt('range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -3; speed = speedTo = again ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
+    if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt('range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -lead; speed = speedTo = again ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
     { const d = shotDesign(), b = shot === 'own' ? bb : bbS; sound.launch({ f: firing, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, firing.burst?.y ?? 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma }, t); }
     chart(); $<HTMLButtonElement>('b-replay').disabled = true; tellStats(); tellCall(); toStage(); if (firing.burst && shot === 'own') setTimeout(reason, 400); // worked out during the countdown, where nothing moves
   };
@@ -623,7 +623,7 @@ function start() {
       if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 2.5); }
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const now = firing && t >= 0 ? frameAt(firing, t) : null, live = !!now && !range.burst; readout(live ? now!.pHead : 0, live ? now!.F : 0, live ? now!.hoop : 0);
-      num('count', firing && t < 0 && t > -4 ? `T − ${Math.ceil(-t)}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
+      num('count', firing && t < 0 && t > -4 ? `T − ${Math.min(3, Math.ceil(-t))}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
       sound.frame({ ...heard, t: firing ? t : -1e9, speed: Math.min(1, speed), inside: opened || seat === 'range.close', hit, gone: range.burst }); fall.step(h);
       const over = firing ? firing.burnTime + (firing.burst ? 1.6 : 0.8) : Infinity; if (firing && t > over && !told) { told = true; finishText(); } if (t < 0) told = false;
       if (draw !== false) range.draw(cam); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? (sensors ? t : Math.min(t, firing.burnTime)) : -1); }

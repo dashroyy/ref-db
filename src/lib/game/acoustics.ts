@@ -39,8 +39,9 @@ export const crackle = (dB: number, dist: number) => ease(146, 163, dB + 20 * Ma
 export function jetMix(h: Heard): JetMix {
   const slow = slowed(h.slow), d = Math.max(0.5, h.dist), near = 1 - ease(2, 14, d), share = clamp(h.share, 0, 1.2), full = h.inside ? 1 : near; // full: close to the nozzle, or inside the motor
   // the ear is keener on a high pitch than on a low one, so a small motor would sound as loud as a big one: `even` takes that back. And half
-  // of the fall in loudness is in the dB already. The other half is played too, because within one firing the ear should hear all of it
-  const even = clamp((400 / clamp(h.hz, 45, 1600)) ** 0.4, 0.5, 1.3), a = share > 0 ? amp(played(h.dB)) * even * share ** 0.25 * ease(0, 0.03, share) : 0, k = crackle(h.dB, d), calm = h.slow < 1 ? 0.75 : 1, peak = clamp(h.hz, 45, 1600) * slow;
+  // of the fall in loudness is in the dB already. The other half is played too, because within one firing the ear should hear all of it.
+  // Close up the jet is fuller, brighter and wider, but hardly louder: a burst still has to stand out from it
+  const even = clamp((400 / clamp(h.hz, 45, 1600)) ** 0.4, 0.5, 1.3), a = share > 0 ? amp(played(h.dB)) * even * share ** 0.25 * ease(0, 0.03, share) * (1 - 0.24 * near) : 0, k = crackle(h.dB, d), calm = h.slow < 1 ? 0.75 : 1, peak = clamp(h.hz, 45, 1600) * slow;
   return {
     soft: a * calm * Math.sqrt(1 - 0.96 * k), torn: a * calm * Math.sqrt(0.96 * k), tear: a * k * (0.35 + 0.65 * full) * (h.slow < 1 ? 0.25 : 1),
     low: a * calm * clamp((330 / clamp(h.hz, 90, 900)) ** 0.6, 0.35, 1.7) * (1 + 0.5 * full), hiss: a * (0.35 + 0.65 * near) * (h.slow < 1 ? 0.2 : 1),
@@ -51,8 +52,25 @@ export function jetMix(h: Heard): JetMix {
 export const HOLDS = 0.9;
 /** How unsteady the jet is as the pressure falls away: depth 0–1, and beats per second. */
 export const flutter = (p: number) => ({ depth: 0.75 * (1 - ease(0.35, HOLDS * 2, p)), rate: 7 + 11 * clamp(p / HOLDS) });
-/** The hiss of the last gas, 0–1: what still flows when there is no thrust to speak of. `since`: s after the end of the burn. */
-export const lastGas = (p: number, since: number) => (since > 0 ? 0.55 * Math.exp(-since / 1.4) : 0.55 * (1 - ease(0.15, HOLDS, p)) * clamp(0.4 + p / 0.2));
+/** The end of a burn: the highest thrust, N, when the thrust falls below a seventh of it for the last time, and when there is none left to speak of, s. */
+export interface End { top: number; fades: number; gone: number }
+const ends = new WeakMap<Firing, End>();
+export function endOf(f: Firing): End {
+  let e = ends.get(f); if (e) return e; const top = f.frames.reduce((m, g) => Math.max(m, g.F), 1), last = (share: number) => { let i = f.frames.length - 1; while (i > 0 && f.frames[i].F < share * top) i--; return Math.min(f.frames[i].t, f.burnTime); };
+  ends.set(f, (e = { top, fades: last(0.15), gone: last(0.01) })); return e;
+}
+/** The pressure, and the share of the highest thrust, at a time of a firing. */
+export function pushAt(f: Firing, t: number) { const g = frameAt(f, t); return { p: g.p, share: g.F / endOf(f).top }; }
+/**
+ * The hiss of the last gas, 0–1. It comes out from under the jet as the thrust goes, is strongest when there is none left, and dies away
+ * from there, however long the chamber still takes to empty: many a motor has no thrust for two seconds before its curve is at zero.
+ */
+export function lastGas(f: Firing, t: number) {
+  const { fades, gone } = endOf(f); if (f.burst || t < fades) return 0;
+  return 0.5 * (t < gone ? 1 - ease(0.01, 0.15, pushAt(f, t).share) : Math.exp(-(t - gone) / clamp(0.7 * (f.burnTime - gone), 0.5, 1.6)));
+}
+/** The puffs of a charge that goes out and lights again, `over` s after the last thrust: how strong, 0–1, and the shortest and the longest wait for the next one, s. They grow weaker and rarer. */
+export const puffs = (over: number) => (over < 0 ? { g: 1, wait: [0.10, 0.34] } : { g: over < 2.2 ? Math.exp(-over / 0.6) : 0, wait: [0.18 + 0.25 * over, 0.45 + 0.35 * over] });
 
 // ---- ignition ----
 /**
@@ -83,14 +101,6 @@ export interface Blast { tnt: number; kPa: number; plus: number; dB: number }
 export function blast(p: number, V: number, dist: number, gamma = 1.2): Blast {
   const tnt = Math.max(1e-4, (0.5 * p * 1e6 * V * 1e-3) / (gamma - 1) / 4.5e6), Z = Math.max(0.6, dist / Math.cbrt(tnt)), kPa = 100 * Math.max(0.004, 0.975 / Z + 1.455 / Z ** 2 + 5.85 / Z ** 3 - 0.019);
   return { tnt, kPa, plus: 1.35e-3 * tnt ** (1 / 6) * Math.sqrt(Math.max(0.5, dist)), dB: 20 * Math.log10((kPa * 1000) / 2e-5) };
-}
-export interface Landing { t: number; speed: number; x: number; z: number; kind: 'plate' | 'piece' | 'tail' }
-/** Pieces of a burst that come down: each flies, lands, and hops a few times with a third of its speed. The page follows the drawn ones; this is for a burst without a picture. */
-export function landings(rand: () => number): Landing[] {
-  const out: Landing[] = [], g = (s: number) => (rand() + rand() + rand() - 1.5) * s, fly = (kind: Landing['kind'], y: number, vx: number, vy: number, vz: number) => { let t = 0, x = 0, z = 0; for (let i = 0; i < 6; i++) { const up = (vy + Math.sqrt(vy * vy + 2 * 9.81 * y)) / 9.81, hit = 9.81 * up - vy; t += up; x += vx * up; z += vz * up; y = 0; if (hit < 0.6) break; out.push({ t, speed: Math.hypot(hit, 0.3 * Math.hypot(vx, vz)), x, z, kind }); vy = 0.32 * hit; vx *= 0.66; vz *= 0.66; } };
-  for (let i = 0; i < 28; i++) { const a = 2 * Math.PI * rand(), v = 5 + 38 * rand() ** 1.7; fly('plate', 1.25, g(9), Math.cos(a) * v + 5, Math.sin(a) * v); }
-  for (let i = 0; i < 26; i++) { const a = 2 * Math.PI * rand(), v = 5 + rand() * 13; fly('piece', 1.25, g(9) + 2, Math.abs(Math.cos(a)) * v * 0.9 + 1.5, Math.sin(a) * v); }
-  fly('tail', 1.25, 33, 7, 2.2); return out.filter((l) => Number.isFinite(l.t)).sort((a, b) => a.t - b.t);
 }
 
 // ---- after the burn ----
@@ -128,14 +138,10 @@ export function detent(was: number, now: number, min: number, max: number, step:
 // ---- the settings ----
 /** Volumes in %, as the sliders show them. `all` is the master. The tools of the page start low. */
 export interface Volumes { on: boolean; all: number; range: number; place: number; tools: number }
-export const VOLUMES: Volumes = { on: true, all: 70, range: 100, place: 70, tools: 40 }, VOLUME_KEY = 'refdb-motor-sound';
+export const VOLUMES: Volumes = { on: true, all: 80, range: 100, place: 70, tools: 35 }, VOLUME_KEY = 'refdb-motor-sound';
 export function readVolumes(text: string | null): Volumes {
   let s: Record<string, unknown> = {}; try { const v = JSON.parse(text ?? '{}'); if (v && typeof v === 'object') s = v; } catch { /* not ours */ }
   const n = (k: 'all' | 'range' | 'place' | 'tools') => { const v = s[k]; return typeof v === 'number' && Number.isFinite(v) ? clamp(Math.round(v), 0, 100) : VOLUMES[k]; }; return { on: typeof s.on === 'boolean' ? s.on : true, all: n('all'), range: n('range'), place: n('place'), tools: n('tools') };
 }
 /** The gain of a volume: the ear hears each step of the slider as about the same. */
 export const gainOf = (v: number) => clamp(v / 100) ** 2;
-
-/** The pressure and the share of the highest thrust at a time of a firing, for the sound. */
-const tops = new WeakMap<Firing, number>();
-export function pushAt(f: Firing, t: number) { let top = tops.get(f); if (top === undefined) tops.set(f, (top = f.frames.reduce((m, g) => Math.max(m, g.F), 1))); const g = frameAt(f, t); return { p: g.p, share: g.F / top }; }
