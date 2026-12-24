@@ -1,0 +1,24 @@
+// How the camera of the range is set at night, at dusk and by day, and what it makes of the light of the flame. Pure: range.ts sets the scene by this, and the shader of the flame (plume.ts) takes its last lines from here,
+// so that a test can say which colour a flame has on the screen.
+import { glow } from './radiate.ts';
+import { tone } from './tone.ts';
+
+/** At night it closes for the flame, and the cells and folds in it show. By day it is set for the sun, and the flame, a hundred times brighter than the ground, runs into white with a thin rim of yellow: so there most of its light is not held back (`keep`), or it would come out as cream. */
+export const SEEN = [ // expo, adapt: exposure, and how much it closes for the flame; gain, spark: how bright flame and sparks are; keep: how much of the light and dark inside the flame is kept instead of running into white; thin: how much less light a clean flame gives, by day only, so that its cells still show; warm: the light of the flame on its own smoke; long: the share of its length that is seen, for the dim end of it is lost in daylight; light, smoke: what the flame throws on the ground and on the smoke; lit: how bright the smoke is beside the concrete; shade: its shadow; shutter: s
+  { expo: 1.35, adapt: 1, gain: 20, keep: 0.7, thin: 0, warm: 1, long: 1, light: 1, smoke: 1, lit: 1, shade: 0.2, shutter: 1 / 60, spark: 0.8, vignette: 0.75, bloom: { threshold: 1.2, strength: 0.2, radius: 0.6 } },
+  { expo: 1.05, adapt: 0.5, gain: 28, keep: 0.85, thin: 0, warm: 1.4, long: 1, light: 0.5, smoke: 0.5, lit: 1, shade: 0.3, shutter: 1 / 80, spark: 0.9, vignette: 0.6, bloom: { threshold: 2.2, strength: 0.13, radius: 0.45 } },
+  { expo: 1.95, adapt: 0.15, gain: 160, keep: 0.45, thin: 0.6, warm: 2, long: 0.74, light: 0.08, smoke: 0.12, lit: 1.1, shade: 0.42, shutter: 1 / 320, spark: 0.3, vignette: 0.35, bloom: { threshold: 5, strength: 0.11, radius: 0.4 } },
+];
+const JUDGED = [1.35, 1.05, 0.78];
+/** All that is drawn here (flame, smoke, sparks) was matched at the exposures of JUDGED. Set `expo` to what the place needs, and it follows. */
+export const air = (hour: number) => JUDGED[hour] / SEEN[hour].expo;
+/** How bright the flame of a propellant is, and how much of its light and dark is kept. `clean`: 1 for one that leaves no ash. With reduced motion (`calm`) the folds that run through the flame are fainter. */
+export const flameLight = (hour: number, clean: number, calm = false) => { const s = SEEN[hour], clear = s.thin * clean; return { gain: s.gain * (1 - clear), keep: (calm ? 0.5 : 1) * (s.keep + (1 - s.keep) * clear) }; };
+
+const WELL = 14, KNEE = 1.25, SCALE = 0.96, f = (v: number) => v.toFixed(3);
+/** What the sensor makes of the light L of the flame. Each colour of it fills up, and what is much too bright turns white. On a scale of ratios the cells and folds inside the white still show: `keep` is the share of that. */
+export const caught = (L: readonly number[], keep: number) => L.map((v) => (1 - keep) * WELL * (1 - Math.exp(-v / WELL)) + keep * SCALE * Math.log(1 + v / KNEE));
+/** GLSL: the same, and in the last place what is hidden of what lies behind, of which the flame lets T through. That goes through the same curve, on top of the light of the flame: behind a bright flame it is lost. */
+export const CAUGHT_GLSL = `vec4 caught(vec3 L, float T, float keep){ return vec4(mix(${f(WELL)} * (1.0 - exp(-L / ${f(WELL)})), ${f(SCALE)} * log(1.0 + L / ${f(KNEE)}), keep), 1.0 - T / (1.0 + keep * dot(L, vec3(0.3, 0.5, 0.2)) / ${f(KNEE)})); }`;
+/** The colour on the screen, sRGB 0 to 1, of a flame at K kelvin that nothing can be seen through, while the motor burns at its full thrust. */
+export const flameOnScreen = (hour: number, K: number, clean = 0) => { const { gain, keep } = flameLight(hour, clean), k = (air(hour) * SEEN[hour].expo) / (1 + 0.85 * SEEN[hour].adapt); return tone(caught(glow(K).map((v) => v * gain), keep).map((v) => v * k)); };
