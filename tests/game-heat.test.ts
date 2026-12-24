@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { erfc, thetaMoving } from '../src/lib/insulation.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 import { solve } from '../src/lib/thermal.ts';
-import { SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, randomDesign, readDesign, review, setField, setPort, toContract } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, randomDesign, readDesign, review, setField, setPort, toContract } from '../src/lib/game/contract.ts';
 import { INSULATION } from '../src/lib/game/stock.ts';
+import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
 import { LOOK_MOTOR as D, THROAT_WEAR, endInsulOf, fire, grainOd, metalOf, segmentsOf, GAME_PROPELLANT as P, type MotorDesign } from '../src/lib/game/motor.ts';
-import { ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, gasIn, gasTemp, heatOf, wall, webToCase } from '../src/lib/game/heat.ts';
+import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, gasIn, gasTemp, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const f = fire(D, { tempC: 20 }), H = heatOf(D, f, [{ ratio: 1, layers: [{ m: GRAPHITE, t: 40 }] }, { ratio: 6, layers: [{ m: PHENOLIC, t: 8 }] }]);
@@ -123,4 +125,78 @@ test('random motors and the extremes of the sandbox give finite temperatures bet
   for (const od of [40, 600]) for (const end of [0, 1]) { let d: MotorDesign = setField(SANDBOX, 'caseOd', od, true); for (const q of fieldsOf(d, true)) if (q.part === 'insulation' || q.key === 'wall') d = setField(d, q.key, end ? 1e6 : 0, true); all.push(d); }
   assert.ok(new Set(all.map((d) => (endInsulOf(d) / d.insulation).toFixed(2))).size > 10);
   for (const d of all) for (const t of [-40, 60]) { const b = bondOf(d, fire(d, { tempC: t }, burnBackOf(d)), metalOf(d).heat); for (const q of [b.tube, b.ends]) assert.ok(q.peak >= Math.min(t, T_AIR) - 0.01 && q.peak < 3600 && q.char >= q.worn && q.worn >= 0, JSON.stringify([d, t, b])); }
+});
+
+// ---- the wall round the throat is a ring ----
+/** Times that end a step at `te`: short steps after the flame comes and after it goes. */
+const span = (te: number, last: number, n: number) => [0, ...Array.from({ length: n }, (_, i) => te * ((i + 1) / n) ** 1.5), ...Array.from({ length: n }, (_, i) => te + (last - te) * ((i + 1) / n) ** 2.2)];
+const THROAT = [{ m: GRAPHITE, t: 23.4, n: 48 }, { m: PHENOLIC, t: 7, n: 28 }, { m: ALLOY, t: 25, n: 25 }];
+
+test('a ring in a steady state has the logarithmic profile of the textbook, and a flat wall the straight one', () => {
+  const h = 800, rows = wall([{ m: GRAPHITE, t: 20, n: 40 }, { m: PHENOLIC, t: 10, n: 40 }], [0, 1e5, 1e6, 1e8], () => h, T_AIR, 48, 0, T_FLAME, () => 0, 15), last = rows[3]; // no radiation, so the outside has 12 W/m²K
+  const [r0, r1, r2] = [0.015, 0.035, 0.045], q = (T_FLAME - T_AIR) / (1 / h + (r0 * Math.log(r1 / r0)) / GRAPHITE.k + (r0 * Math.log(r2 / r1)) / PHENOLIC.k + r0 / (r2 * 12)), face = T_FLAME - q / h; // per m² of bore
+  for (const i of [0, 10, 40]) near(last[i], face - (q * r0 * Math.log((r0 + i * 0.0005) / r0)) / GRAPHITE.k, 1e-5, `node ${i}`); near(last[80], T_AIR + (q * r0) / (r2 * 12), 1e-4);
+  const flat = wall([{ m: GRAPHITE, t: 20, n: 40 }], [0, 1e5, 1e6, 1e8], () => h, T_AIR, 48, 0)[3]; near(flat[0] - flat[20], flat[20] - flat[40], 1e-3); assert.ok(last[0] < flat[0]); // the ring loses more outside than it takes in on the same bore
+});
+
+test('in a ring no heat is lost: what goes in at the bore is stored or goes out at the back', () => {
+  for (const r0 of [0, 21.5, 5]) {
+    const times = span(8, 600, 150), of = (t: number) => (t < 8 ? 15000 : 0), rows = wall(THROAT, times, of, T_AIR, 48, 0.85, T_FLAME, () => 0, r0), area = (x: number) => (r0 ? (r0 + x) / r0 : 1), end = rows[rows.length - 1]; let into = 0, out = 0, stored = 0, i = 0, x = 0;
+    for (let s = 1; s < times.length; s++) { const dt = times[s] - times[s - 1], hot = of((times[s] + times[s - 1]) / 2), back = rows[s - 1][101] + 273, air = T_AIR + 273; into += dt * (hot ? hot * (T_FLAME - rows[s][0]) : 5 * (T_AIR - rows[s][0])); out += dt * area(55.4) * (12 + 0.85 * 5.67e-8 * (back ** 2 + air ** 2) * (back + air)) * (rows[s][101] - T_AIR); }
+    for (const l of THROAT) for (let q = 0; q < l.n; q++, i++) { const w = l.t / l.n, c = (l.m.rho * l.m.cp * w) / 2000; stored += c * (area(x + w / 4) * (end[i] - T_AIR) + area(x + (3 * w) / 4) * (end[i + 1] - T_AIR)); x += w; }
+    near(stored + out, into, 1e-5, `bore ${r0 || 'flat'}`); assert.ok(out > 0.02 * into);
+  }
+});
+
+test('a very wide ring is a flat wall, and without a radius nothing has changed', () => {
+  const times = span(8, 300, 60), of = (t: number) => (t < 8 ? 15000 : 0), at = (r0?: number) => wall(THROAT, times, of, T_AIR, 48, 0.85, T_FLAME, () => 0, r0), flat = at(), wide = at(1e8); assert.deepEqual(at(0), flat); wide.forEach((row, s) => row.forEach((v, i) => assert.ok(Math.abs(v - flat[s][i]) < 0.01)));
+  const st = nozzleStations(SANDBOX), g = hold(SANDBOX, 20), T = (q: Partial<(typeof st)[0]>) => heatOf(SANDBOX, g, st.map((v) => ({ ...v, ...q }))).nozzleAt(g.burnTime), plain = heatOf(SANDBOX, g, st.map(({ ratio, layers }) => ({ ratio, layers }))); assert.equal(plain.behind, null); assert.deepEqual(plain.nozzleAt(g.burnTime), T({ r: 0 })); assert.ok(T({})[8 * DEPTHS + 8] < plain.nozzleAt(g.burnTime)[8 * DEPTHS + 8] - 300);
+});
+
+test('the stations of the nozzle know their radius, and one of them is at the throat', () => {
+  for (const d of [SANDBOX, D, setField(SANDBOX, 'caseOd', 80, true), choose(SANDBOX, 'insert', 'tungsten')]) {
+    const st = nozzleStations(d), { path, throatX, exitX } = nozzlePath(d), x0 = path[0][0]; assert.equal(st.length, STATIONS); assert.equal(st.filter((q) => q.throat).length, 1); const j = st.findIndex((q) => q.throat); assert.equal(j, Math.round(((throatX - x0) / (exitX - x0)) * (STATIONS - 1)));
+    for (const q of st) near(q.r!, (d.throatD / 2) * Math.sqrt(q.ratio), 1e-9); near(st[j].r!, d.throatD / 2, 0.01); assert.ok(st[j].layers.length >= 3); // the insert, its sleeve, and the metal of the closure
+  }
+});
+
+test('as the ring it is, the throat insert is some 400 °C cooler than as a plate, and the metal behind it 130 to 190 °C', () => {
+  // an explicit solver of its own, with cells of 0.25 mm, gave these: 8 mm deep in the insert when the burn ends and at its hottest, and the hottest metal within 300 s of the burn; plate, then ring
+  const small = setField(SANDBOX, 'caseOd', 80, true), rows: [MotorDesign, number, number[], number[]][] = [[SANDBOX, 8, [1898, 1943, 413], [1483, 1558, 230]], [CONTRACT.rival.design, 8, [1933, 1976, 419], [1530, 1598, 237]], [small, 2, [2322, 2560, 484], [2197, 2464, 341]]];
+  for (const [d, deep, plate, ring] of rows) { const g = hold(d, 20), st = nozzleStations(d), j = st.findIndex((q) => q.throat); for (const [as, want] of [[st.map((q) => ({ ...q, r: undefined })), plate], [st, ring]] as const) {
+    const h = heatOf(d, g, [...as]), v = (deep / 60) * (DEPTHS - 1), i = Math.floor(v), read = (t: number) => { const n = h.nozzleAt(t); return n[j * DEPTHS + i] + (v - i) * (n[j * DEPTHS + i + 1] - n[j * DEPTHS + i]); }; let top = 0, metal = 0; for (let t = 0; t <= h.end + 300; t += 0.5) { top = Math.max(top, read(t)); metal = Math.max(metal, h.behind!.at(t)); }
+    near(read(h.end), want[0], 0.012); near(top, want[1], 0.012); near(metal, want[2], 0.012); } }
+});
+
+test('the metal behind the throat is read inside the metal, and at its hottest, however late that comes', () => {
+  const small = setField(SANDBOX, 'caseOd', 80, true), g = hold(small, 20), st = nozzleStations(small), j = st.findIndex((q) => q.throat), h = heatOf(small, g, st), b = h.behind!, n = h.nozzleAt(h.end), sleeve = st[j].layers.slice(0, -1).reduce((s, l) => s + l.t, 0), k = (sleeve / 60) * (DEPTHS - 1), i = Math.floor(k);
+  assert.ok(n[j * DEPTHS + i] > 300 && b.end < 45, `${n[j * DEPTHS + i]} in the sleeve, ${b.end} in the metal`); // between two points of the picture the sleeve would mix in
+  near(b.at(h.end), b.end, 1e-6); near(b.at(b.when), b.peak, 2e-3); assert.ok(b.at(1e9) < b.peak && b.at(0) === 20);
+  // a large closure is at its hottest long after the pictures end
+  const late = throatMetal(SANDBOX, hold(SANDBOX), nozzleStations(SANDBOX))!; assert.ok(late.when > 400 && late.when < 600, String(late.when)); near(late.peak, 268, 0.02); near(late.end, 60, 0.02); assert.ok(late.at(308) < late.peak - 8); // 268 °C at 477 s from the same second solver
+  for (const od of [40, 600]) { const d = setField(SANDBOX, 'caseOd', od, true), t = throatMetal(d, hold(d), nozzleStations(d))!; assert.ok(t.when > 5 && t.at(t.when * 3) < t.peak, `${od} mm: ${t.when} s`); }
+  assert.deepEqual({ ...heatOf(SANDBOX, hold(SANDBOX), nozzleStations(SANDBOX)).behind!, at: 0 }, { ...late, at: 0 }); assert.equal(throatMetal(SANDBOX, hold(SANDBOX), []), null);
+});
+
+test('the case is cold while it works: its temperature when the burn ends, and its hottest moment minutes later', () => {
+  const b = peaks(SANDBOX), g = hold(SANDBOX); near(b.tube.end, 59, 0.02); near(b.ends.end, 59, 0.02); near(b.tube.peak, 142, 0.01); near(b.tube.when, 114, 0.02); near(b.ends.peak, 128, 0.01); near(b.ends.when, 280, 0.02);
+  const h = heatOf(SANDBOX, g, []), T = (t: number) => h.outside(t, 0, 0); assert.ok(T(b.tube.when) > T(b.tube.when - 60) && T(b.tube.when) > T(b.tube.when + 60)); // T1 of the page sees the same moment
+  for (const at of ['tube', 'ends'] as const) near(peaks(SANDBOX, 60, 4)[at].when, b[at].when, 0.02); const c = peaks(SANDBOX, -40); assert.ok(c.tube.end < -30 && c.tube.when > 100);
+  // a warm case behind very thick insulation only cools: it was never hotter than at the start
+  const deep = peaks({ ...SANDBOX, insulation: 14, endInsulation: 28 }); assert.equal(deep.ends.when, 0); assert.equal(deep.ends.peak, 60);
+});
+
+test('a hottest moment that is only the end of the calculation says so: a cold case that drifts to the air is still rising', () => {
+  for (const [od, tempC, tube, ends] of [[200, 60, false, false], [200, -40, false, false], [200, 20, false, false], [300, -40, true, false], [400, -40, true, true], [400, 60, false, false]] as [number, number, boolean, boolean][]) {
+    const d = setField(SANDBOX, 'caseOd', od, true), f = fire(d, { tempC, holds: true }, burnBackOf(d)), keep = { tube: { t: [], T: new Float64Array() } as Trace, ends: { t: [], T: new Float64Array() } as Trace }, b = bondOf(d, f, STEEL, 1, keep);
+    assert.deepEqual([b.tube.rising, b.ends.rising], [tube, ends], `${od} mm at ${tempC} °C`); for (const at of ['tube', 'ends'] as const) { const { t, T } = keep[at], last = T.length - 1; assert.equal(b[at].rising, T[last] === b[at].peak && b[at].when === t[last]); }
+  }
+  const throat = (tempC: number, od: number) => { const d = setField(SANDBOX, 'caseOd', od, true); return throatMetal(d, fire(d, { tempC, holds: true }, burnBackOf(d)), nozzleStations(d))!; }; for (const od of [60, 200, 600]) for (const T of [-54, 20, 60]) assert.equal(throat(T, od).rising, false); // the metal behind the throat is followed for long enough in these
+});
+
+test('the example of the transient thermal page: the same wall as a plate and as a ring', () => {
+  const page = readFileSync(new URL('../src/content/docs/motor/transient-thermal.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' '), times = span(8, 1200, 400), ri = 21.5, ro = ri + 23.4; assert.ok(page.includes('### A ring is not a plate')); assert.ok(page.includes(`has ${((ro ** 2 - ri ** 2) / (2 * ri)).toFixed(0)} mm³ of graphite. A plate has 23 mm³`));
+  const of = (r0: number) => { const rows = wall(THROAT, times, (t) => (t < 8 ? 15000 : 0), 20, 48, 0.85, 2800, () => 0, r0), j = times.findIndex((t) => t >= 8 - 1e-9), metal = rows.map((r) => r[48 + 28 + 1]), top = Math.max(...metal), v = (8 / 23.4) * 48, i = Math.floor(v); return { deep: rows[j][i] + (v - i) * (rows[j][i + 1] - rows[j][i]), top, when: times[metal.indexOf(top)] }; }, plate = of(0), ring = of(ri), ten = (v: number) => `${Math.round(v / 10) * 10} °C`;
+  assert.ok(page.includes(`| Insert, 8 mm deep, as the gas stops | ${ten(plate.deep)} | ${ten(ring.deep)} |`), `${plate.deep} ${ring.deep}`); assert.ok(page.includes(`| Housing, at its hottest | ${ten(plate.top)} | ${ten(ring.top)} |`), `${plate.top} ${ring.top}`); near(ring.when, 494, 0.03); assert.ok(plate.top - ring.top > 200); assert.ok(Math.abs((ring.when - 8) / 60 - 8) < 0.3);
+  const calc = readFileSync(new URL('../src/components/ThermalCalc.astro', import.meta.url), 'utf8'); assert.deepEqual([...calc.matchAll(/<option value="(slab|cylinder|sphere|\w*ring\w*|tube)">/g)].map((m) => m[1]), ['slab', 'cylinder', 'sphere']); assert.ok(page.includes('has plates, solid cylinders and solid spheres, but no rings')); // the page says what its calculator offers
 });
