@@ -149,4 +149,10 @@ export const PROPELLANTS: Record<string, Propellant> = {
   d: mix('Training propellant D', 'Slow burning', 1760, 4.5, 0.25, 1520, 1.2, 0.001, 3000, 0.25, 0.05, 0.9, [1.5, 15], 0.95),
   e: mix('Training propellant E', 'Fast burning', 1780, 18, 0.45, 1550, 1.19, 0.002, 3200, 0.3, 0.06, 1.15, [3, 15], 1.1),
   f: mix('Training propellant F', 'Cool gas, easy on the nozzle', 1620, 6, 0.3, 1330, 1.26, 0.0022, 2150, 0.05, 0.02, 0.45, [1.5, 12], 0.4),
+  g: mix('Training propellant G', 'Dense and hot: much push from a short case', 1870, 8, 0.36, 1580, 1.16, 0.0016, 3600, 0.4, 0.05, 1.45, [2, 18], 1.6),
+  h: mix('Training propellant H', 'No smoke to see, and little energy', 1650, 7, 0.48, 1450, 1.25, 0.0017, 2550, 0.004, 0.02, 0.4, [4, 20], 0.7),
+  i: mix('Training propellant I', 'Slow and cool, for a long burn', 1680, 3, 0.3, 1400, 1.25, 0.0014, 2350, 0.1, 0.03, 0.5, [1, 12], 0.5),
+  j: mix('Training propellant J', 'Hardly reacts to the temperature', 1740, 6.5, 0.2, 1510, 1.21, 0.0008, 2900, 0.22, 0.05, 0.85, [2, 18], 0.95),
+  k: mix('Training propellant K', 'High energy with little smoke, and dear', 1700, 11, 0.5, 1555, 1.2, 0.0019, 3400, 0.03, 0.12, 0.9, [5, 20], 1.4),
+  l: mix('Training propellant L', 'Cheap, with less energy', 1720, 5.5, 0.42, 1485, 1.21, 0.0019, 2800, 0.18, 0.08, 0.8, [2, 12], 1.05),
 };

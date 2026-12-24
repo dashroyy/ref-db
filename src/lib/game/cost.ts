@@ -21,7 +21,7 @@ export const SEAL: Record<string, number> = { fkm: 0, epdm: -4, nbr: -6, vmq: 12
 /** For the throat, the cone and the closures: GAME values for the work. A steel closure is forged close to its shape, so there is less to cut. */
 export const HOT: Record<string, Rate> = { graphite: [40, 2.5, 220], fine: [90, 2.5, 220], cc: [500, 1.6, 900], tungsten: [80, 2, 900], cphen: [120, 1.5, 420], sphen: [60, 1.5, 380], gphen: [90, 1.5, 320], moulded: [60, 1.1, 130], wcu: [130, 1.6, 420], moly: [180, 1.6, 480], pyro: [1500, 1.4, 500], cotton: [20, 6, 480], block: [40, 5, 620] };
 export const CLOSURE: Record<string, Rate> = { al: [9, 2.8, 320], ti: [48, 2.8, 760], steel: [4, 2.4, 210], al7068: [25, 2.8, 330], al6082: [4.5, 2.8, 290], mg: [15, 2.8, 460], d6ac: [12, 2.4, 420] };
-const CHARGE: Record<string, Rate> = { a: [24, 1.06, 900], b: [30, 1.06, 950], c: [38, 1.06, 1000], d: [22, 1.06, 900], e: [40, 1.06, 1050], f: [27, 1.06, 900] };
+export const CHARGE: Record<string, Rate> = { a: [24, 1.06, 900], b: [30, 1.06, 950], c: [38, 1.06, 1000], d: [22, 1.06, 900], e: [40, 1.06, 1050], f: [27, 1.06, 900], g: [42, 1.06, 1000], h: [23, 1.06, 950], i: [21, 1.06, 900], j: [34, 1.06, 950], k: [72, 1.06, 1100], l: [12, 1.06, 800] };
 const ASSEMBLY = 2350, CORE = { round: 1500, shaped: 3600 }; // the first motor of a batch, put together and checked; the core that forms the port, once
 /** GAME. What a shop asks ÷ what the metal, the hours and the tools come to: its rent, its paperwork and its profit. Everyone pays it, the rival too, so it makes motors dear and no order harder. */
 export const PRICE = 2;

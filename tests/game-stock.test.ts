@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_MOTOR, fire, propOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
-import { CASE_METALS, CLOSURES, CONES, ELASTIC, FIBRE_E, INSERTS, INSULATION, LAYERS, PROPELLANTS, SEALS, isGame, taped, wound, type Stock } from '../src/lib/game/stock.ts';
-import { CLOSURE, HOT, INSUL, LINING } from '../src/lib/game/cost.ts';
+import { CASE_METALS, CLOSURES, CONES, ELASTIC, FIBRE_E, INSERTS, INSULATION, LAYERS, PROPELLANTS, SEALS, isGame, taped, wound, type Propellant, type Stock } from '../src/lib/game/stock.ts';
+import { CHARGE, CLOSURE, HOT, INSUL, LINING } from '../src/lib/game/cost.ts';
+import { gasConstant } from '../src/lib/game/heat.ts';
 import { LEAD } from '../src/lib/game/plan.ts';
 import { CHOICES, FIELDS, SANDBOX, boltRoom, burnBackOf, choose, fieldsOf, getField, randomDesign, rangeOf, readDesign, setBolts, setField, setMetal, setPort, sizeThroat, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { FIBRES } from '../src/lib/composite.ts';
@@ -102,7 +103,19 @@ test('the lists are complete, and the contract stays as it was', () => {
 });
 
 test('what the gas of each propellant does to a throat is a value of its own, against propellant A', () => {
-  assert.deepEqual(Object.fromEntries(Object.entries(PROPELLANTS).map(([k, p]) => [k, p.attack])), { a: 1, b: 1.3, c: 0.9, d: 0.95, e: 1.1, f: 0.4 });
+  assert.deepEqual(Object.fromEntries(Object.entries(PROPELLANTS).map(([k, p]) => [k, p.attack])), { a: 1, b: 1.3, c: 0.9, d: 0.95, e: 1.1, f: 0.4, g: 1.6, h: 0.7, i: 0.5, j: 0.95, k: 1.4, l: 1.05 });
   // the words on the card agree with it: the cool gas is easy on the nozzle
   assert.match(PROPELLANTS.f.about, /easy on the nozzle/); assert.ok(Object.values(PROPELLANTS).every((p) => p.attack >= PROPELLANTS.f.attack && p.attack > 0));
+});
+
+test('the invented propellants: each has a character of its own, the numbers agree with each other, and none is better than another in everything', () => {
+  const P = Object.entries(PROPELLANTS), pi = (p: Propellant) => p.sigmaP / (1 - p.n), r7 = (p: Propellant) => p.a * 7 ** p.n, most = (v: (p: Propellant) => number) => [...P].sort((x, y) => v(y[1]) - v(x[1]))[0][0]; assert.deepEqual(P.map(([k]) => k), [...'abcdefghijkl']);
+  // what the words on the cards say of them
+  assert.equal(most((p) => p.rhoP * p.cStar), 'g'); assert.equal(most((p) => p.rhoP), 'g'); assert.equal(most((p) => p.ash), 'g'); assert.equal(most((p) => p.attack), 'g'); assert.equal(most((p) => p.tFlame), 'g'); assert.equal(most((p) => p.cStar), 'b'); assert.equal(most((p) => -p.ash - p.vapour), 'h'); assert.equal(most((p) => -r7(p)), 'i'); assert.equal(most((p) => -pi(p)), 'j'); assert.equal(most((p) => -p.n), 'j'); assert.equal(most((p) => p.cStar * (1 - p.ash)), 'k'); assert.equal(most(r7), 'e'); assert.equal(most((p) => -p.tFlame), 'f'); assert.equal(most((p) => -p.cStar), 'f'); assert.equal(most((p) => -p.rhoP), 'f');
+  const price = (k: string) => CHARGE[k][0]; for (const k of Object.keys(PROPELLANTS)) assert.ok(k === 'l' || price(k) > 1.5 * price('l'), k); for (const k of Object.keys(PROPELLANTS)) assert.ok(k === 'k' || price(k) < price('k'), k);
+  for (const [k, p] of P) {
+    for (const [key, v] of Object.entries({ r7: r7(p), n: p.n, rhoP: p.rhoP, cStar: p.cStar, tFlame: p.tFlame, gamma: p.gamma })) { const f = FIELDS.find((q) => q.key === key)!; assert.ok(v >= f.min && v <= f.max, `${k} ${key} ${v}`); } // what the sandbox allows
+    const molar = 8314.5 / gasConstant(p); assert.ok(molar > 22 && molar < 31, `${k}: ${molar} g/mol`); assert.ok(pi(p) >= 0.00095 && pi(p) < 0.004, `${k}: ${pi(p)} /K`); assert.ok(p.ash + p.vapour < 0.5 && p.range[0] >= 1 && p.range[1] <= 20, k);
+  }
+  const worth = (k: string, p: Propellant) => [p.cStar, p.rhoP * p.cStar, -pi(p), -p.n, -p.tFlame, -p.ash, -p.attack, -price(k)]; for (const [k, p] of P) for (const [j, q] of P) assert.ok(k === j || !worth(k, p).every((v, i) => v >= worth(j, q)[i]), `${k} is better than ${j} in everything`);
 });
