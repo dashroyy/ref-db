@@ -1,11 +1,13 @@
 // The 3D motor, built in code from the design, so that a change of dimension changes the shape. Scene units are metres;
 // the design is in mm. The axis is x, with the head end at −x. The angle θ is measured from +y (up) toward +z.
 import * as THREE from 'three';
-import { grainOd, metalOf, portRadii, segmentsOf, type MotorDesign } from '../lib/game/motor.ts';
+import { grainOd, isPlain, metalOf, nozzlesOf, portRadii, segmentsOf, type MotorDesign } from '../lib/game/motor.ts';
 import { massOf } from '../lib/game/mass.ts';
-import { at200, boltsOf, caseWall, hotParts, nozzlePath, oringOf, sizeOf, solidsOf, type PartKey, type Pt, type Stuff } from '../lib/game/outline.ts';
+import { at200, boltsOf, caseWall, hotParts, nozzlePath, oringOf, pinsAt, sizeOf, solidsOf, type PartKey, type Piece, type Pt, type Stuff } from '../lib/game/outline.ts';
+import { oneOf, wallAt } from '../lib/game/nozzlepath.ts';
 import { burnable, lettering, type Materials } from './materials.ts';
-import { joints } from './joints.ts';
+import { chargeMesh, webGrid } from './chargemesh.ts';
+import { joints, type Face } from './joints.ts';
 
 // the outlines themselves are pure: they live in outline.ts, and are handed on here
 export { domeOf, nozzlePath, nozzleStations, outlineOf, overall, piecesOf, sizeOf, spaceOf, wallAt, wearAt, type PartKey, type Pt } from '../lib/game/outline.ts';
@@ -15,6 +17,10 @@ export interface Arc { from: number; to: number }
 export const FULL: Arc = { from: 0, to: TAU };
 export const HALF: Arc = { from: Math.PI, to: TAU }; // the far half, for the section on the range: it is cut on the upright plane
 export const SECTION: Arc = { from: (100 * Math.PI) / 180, to: TAU }; // the part that is left when the cutaway is open
+/** The same for a design. With several nozzles both planes go through the axis of a nozzle, or past all of them, so that each one is whole or cut in half, as on a drawing. */
+export const sectionOf = (d: MotorDesign): Arc => ({ from: ({ 2: 90, 3: 120, 4: 90, 5: 108, 6: 120 }[nozzlesOf(d)] ?? 100) * (Math.PI / 180), to: TAU });
+/** The radius of the gas at a place along the axis, mm, about the axis of one real nozzle: the temperatures of the nozzle are drawn from there. */
+export const gasWall = (d: MotorDesign) => { const { path } = nozzlePath(d), o = oneOf(d), x0 = o.path[o.lip][0] * sizeOf(d), k = 1 / Math.sqrt(o.n); return (x: number) => wallAt(path, x) * (x >= x0 - 1e-6 ? k : 1); };
 
 /**
  * Revolve a closed outline (x, r) about the axis. The two cut faces of a partial arc are closed, so a cutaway shows
@@ -23,54 +29,73 @@ export const SECTION: Arc = { from: (100 * Math.PI) / 180, to: TAU }; // the par
 export function revolve(outline: Pt[], arc: Arc = FULL, seg = 160, unit = MM): THREE.BufferGeometry {
   const pts = outline.map(([x, r]) => new THREE.Vector2(x * unit, Math.max(0, r) * unit));
   if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+  for (let i = pts.length - 1; i >= 0 && pts.length > 3; i--) { const p = pts[i], a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length], l = a.distanceTo(b); if (l > 1e-9 && (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y) > 0 && (p.x - b.x) * (a.x - b.x) + (p.y - b.y) * (a.y - b.y) > 0 && Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) < 1e-9 * l) pts.splice(i, 1); } // a point on a straight line: the cut face would leave it out, and be open there
   const n = pts.length, open = arc.to - arc.from < TAU - 1e-6, k = Math.max(8, Math.round((seg * (arc.to - arc.from)) / TAU));
   // outward normal of each edge of an anticlockwise outline
   const en = pts.map((p, i) => { const q = pts[(i + 1) % n], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1; return new THREE.Vector2(dy / l, -dx / l); });
   const smooth = (a: THREE.Vector2, b: THREE.Vector2) => (a.dot(b) > 0.82 ? a.clone().add(b).normalize() : a);
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], round = Math.max(1, Math.round(8 * TAU * Math.max(...pts.map((p) => p.y)))) / TAU; // whole tiles round the part, so that there is no seam
-  let s = 0;
+  const round = Math.max(1, Math.round(8 * TAU * Math.max(...pts.map((p) => p.y)))) / TAU, turn = Array.from({ length: k + 1 }, (_, j) => { const th = arc.from + ((arc.to - arc.from) * j) / k; return [th, Math.cos(th), Math.sin(th)]; }); // whole tiles round the part, so that there is no seam
+  const size = 2 * n * (k + 1) + (open ? 2 * n : 0), pos = new Float64Array(3 * size), nor = new Float64Array(3 * size), uv = new Float32Array(2 * size), idx: number[] = [];
+  let s = 0, o = 0; const put = (x: number, y: number, z: number, a: number, b: number, c: number, u: number, v: number) => { pos[3 * o] = x; pos[3 * o + 1] = y; pos[3 * o + 2] = z; nor[3 * o] = a; nor[3 * o + 1] = b; nor[3 * o + 2] = c; uv[2 * o] = u; uv[2 * o + 1] = v; o++; };
   for (let i = 0; i < n; i++) {
     const a = pts[i], b = pts[(i + 1) % n], len = a.distanceTo(b);
     if (len < 1e-9 || (a.y < 1e-9 && b.y < 1e-9)) continue;
-    const na = smooth(en[i], en[(i + n - 1) % n]), nb = smooth(en[i], en[(i + 1) % n]), base = pos.length / 3;
-    for (let j = 0; j <= k; j++) {
-      const th = arc.from + ((arc.to - arc.from) * j) / k, c = Math.cos(th), z = Math.sin(th);
-      for (const [p, m, v] of [[a, na, s], [b, nb, s + len]] as const) {
-        pos.push(p.x, p.y * c, p.y * z); nor.push(m.x, m.y * c, m.y * z); uv.push(th * round, v * 8);
-      }
-    }
+    const na = smooth(en[i], en[(i + n - 1) % n]), nb = smooth(en[i], en[(i + 1) % n]), base = o;
+    for (const [th, c, z] of turn) { put(a.x, a.y * c, a.y * z, na.x, na.y * c, na.y * z, th * round, s * 8); put(b.x, b.y * c, b.y * z, nb.x, nb.y * c, nb.y * z, th * round, (s + len) * 8); }
     for (let j = 0; j < k; j++) { const q = base + 2 * j; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
     s += len;
   }
   if (open) {
     const tri = THREE.ShapeUtils.triangulateShape(pts, []);
     for (const [th, dir] of [[arc.from, -1], [arc.to, 1]] as const) {
-      const c = Math.cos(th), z = Math.sin(th), base = pos.length / 3;
-      for (const p of pts) { pos.push(p.x, p.y * c, p.y * z); nor.push(0, -z * dir, c * dir); uv.push(p.x * 8, p.y * 8); }
+      const c = Math.cos(th), z = Math.sin(th), base = o;
+      for (const p of pts) put(p.x, p.y * c, p.y * z, 0, -z * dir, c * dir, p.x * 8, p.y * 8);
       for (const t of tri) dir < 0 ? idx.push(base + t[0], base + t[1], base + t[2]) : idx.push(base + t[2], base + t[1], base + t[0]);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(orient(idx, pos, nor));
-  return g;
+  return solid(pos.subarray(0, 3 * o), nor.subarray(0, 3 * o), uv.slice(0, 2 * o), idx);
+}
+const solid = (pos: ArrayLike<number>, nor: ArrayLike<number>, uv: ArrayLike<number>, idx: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(uv), 2)); g.setIndex(orient(idx, pos, nor)); return g; };
+
+/** Order each triangle so that it faces along its vertex normals, and leave out those without an area. */
+function orient(idx: number[], p: ArrayLike<number>, n: ArrayLike<number>) {
+  const out: number[] = []; for (let t = 0; t < idx.length; t += 3) {
+    const a = 3 * idx[t], b = 3 * idx[t + 1], c = 3 * idx[t + 2], ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    if (x * x + y * y + z * z < 1e-22) continue; if (x * (n[a] + n[b] + n[c]) + y * (n[a + 1] + n[b + 1] + n[c + 1]) + z * (n[a + 2] + n[b + 2] + n[c + 2]) >= 0) out.push(idx[t], idx[t + 1], idx[t + 2]); else out.push(idx[t], idx[t + 2], idx[t + 1]);
+  } return out;
 }
 
-/** Order each triangle so that it faces along its vertex normals. */
-function orient(idx: number[], pos: number[], nor: number[]) {
-  const P = (i: number) => new THREE.Vector3(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
-  const out: number[] = [], ab = new THREE.Vector3(), ac = new THREE.Vector3();
-  for (let t = 0; t < idx.length; t += 3) {
-    const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]], A = P(a);
-    const f = ab.copy(P(b)).sub(A).cross(ac.copy(P(c)).sub(A));
-    if (f.lengthSq() < 1e-22) continue;
-    let d = 0;
-    for (const v of [a, b, c]) d += f.x * nor[3 * v] + f.y * nor[3 * v + 1] + f.z * nor[3 * v + 2];
-    out.push(a, ...(d >= 0 ? [b, c] : [c, b]));
-  }
-  return out;
+/** The arc of one nozzle about its own axis, when it stands at the angle `th` of the motor: whole, half where a cut goes through it, or null where the cutaway has taken it off. */
+function arcAt(th: number, arc: Arc): Arc | null {
+  if (arc.to - arc.from > TAU - 1e-6) return FULL; const same = (a: number) => Math.abs(Math.sin((th - a) / 2)) < 1e-6; if (same(arc.from)) return { from: arc.from, to: arc.from + Math.PI }; if (same(arc.to)) return { from: arc.to + Math.PI, to: arc.to + TAU };
+  const t = arc.from + ((((th - arc.from) % TAU) + TAU) % TAU); return t < arc.to ? FULL : null;
+}
+/** A flat plate from the axis to its edge with round holes on a circle, the first one at the angle 0. A cut goes through the middle of a hole, or past all of them. `faces`: the parts of the two cuts that show metal. */
+function pierced(p: Piece, arc: Arc, seg: number, U: number): { g: THREE.BufferGeometry; faces: Face[] } {
+  const xs = p.outline.map((q) => q[0]), [xa, xb] = [Math.min(...xs) * U, Math.max(...xs) * U], R = Math.max(...p.outline.map((q) => q[1])) * U, h = p.holes!, r = h.r * U, at = h.at * U, open = arc.to - arc.from < TAU - 1e-6, faces: Face[] = [], pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+  const line: THREE.Vector2[] = [], holes: THREE.Vector2[][] = [], add = (x: number, y: number, z: number, n: readonly number[], u: number, v: number) => { pos.push(x, y, z); nor.push(...n); uv.push(u * 8, v * 8); return pos.length / 3 - 1; };
+  /** A strip of wall from front to back along points (y, z), each with its normal. */
+  const wall = (pts: THREE.Vector2[], n: (q: THREE.Vector2) => [number, number]) => { let s = 0; pts.forEach((q, i) => { if (i) s += q.distanceTo(pts[i - 1]); const [b, c] = n(q), o = add(xa, q.x, q.y, [0, b, c], s, xa); add(xb, q.x, q.y, [0, b, c], s, xb); if (i) idx.push(o - 2, o - 1, o, o, o - 1, o + 1); }); };
+  const round = (cy: number, cz: number, rad: number, a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return new THREE.Vector2(cy + rad * Math.cos(t), cz + rad * Math.sin(t)); }), into = (cy: number, cz: number) => (q: THREE.Vector2): [number, number] => [(cy - q.x) / r, (cz - q.y) / r];
+  /** One side of the sector, from the axis outwards: straight, or round half a hole. */
+  const side = (th: number, dir: 1 | -1) => {
+    const c = Math.cos(th), z = Math.sin(th), P = (d: number) => new THREE.Vector2(d * c, d * z), through = Array.from({ length: h.n }, (_, i) => (i * TAU) / h.n).some((a) => Math.abs(Math.sin((a - th) / 2)) < 1e-6), part = (a: number, b: number) => { wall([P(a), P(b)], () => [-z * dir, c * dir]); faces.push({ th, dir, x0: xa, x1: xb, r0: a, r1: b }); };
+    if (!through) { part(0, R); return [P(0), P(R)]; } part(0, at - r); part(at + r, R); const half = round(at * c, at * z, r, th + Math.PI, th + Math.PI + dir * Math.PI, 32); wall(half, into(at * c, at * z)); return [P(0), ...half, P(R)];
+  };
+  const k = Math.max(8, Math.round((seg * (arc.to - arc.from)) / TAU)), rim = round(0, 0, R, arc.from, arc.to, k); wall(rim, (q) => [q.x / R, q.y / R]);
+  if (open) { const a = side(arc.from, -1), b = side(arc.to, 1); line.push(...a, ...rim.slice(1, -1), ...b.reverse().slice(0, -1)); } else line.push(...rim.slice(0, -1));
+  for (let i = 0; i < h.n; i++) { const th = (i * TAU) / h.n, own = arcAt(th, arc); if (own !== FULL) continue; const cy = at * Math.cos(th), cz = at * Math.sin(th), ring = round(cy, cz, r, 0, TAU, 64); wall(ring, into(cy, cz)); holes.push(ring.slice(0, -1)); }
+  if (THREE.ShapeUtils.isClockWise(line)) line.reverse(); for (const q of holes) if (!THREE.ShapeUtils.isClockWise(q)) q.reverse(); const all = [line, ...holes].flat(), tri = THREE.ShapeUtils.triangulateShape(line, holes);
+  for (const [x, n] of [[xa, -1], [xb, 1]] as const) { const o = pos.length / 3; for (const q of all) add(x, q.x, q.y, [n, 0, 0], q.x, q.y); for (const t of tri) idx.push(o + t[0], o + t[1], o + t[2]); }
+  return { g: solid(pos, nor, uv, idx), faces };
+}
+/** A pin that a cut goes through, in the axes of the motor: what is left of it, and the flat face on the cut. `th`: the angle of the pin, `cut` that of the plane, `dir` the side that was taken off. */
+function cutPin(p: { x: number; dia: number; from: number; to: number }, th: number, cut: number, dir: 1 | -1, U: number): THREE.BufferGeometry {
+  const a = p.dia / 2, d = Math.sin(th - cut) / Math.cos(th - cut), g = revolve([[p.from, 0], [p.from, a], [p.to - 0.6, a], [p.to, a - 0.6], [p.to, 0]], FULL, 32, U), P = g.attributes.position, N = g.attributes.normal, pos: number[] = [], nor: number[] = [], flat: boolean[] = [], c = Math.cos(th), z = Math.sin(th), nc = [0, -Math.sin(cut) * dir, Math.cos(cut) * dir];
+  for (let i = 0; i < P.count; i++) { const u = P.getX(i), v = P.getY(i); let t = P.getZ(i); const edge = -u * d; flat.push((t - edge) * dir >= -1e-9); if (flat[i]) t = edge; pos.push(p.x * U + v, u * c - t * z, u * z + t * c); nor.push(N.getY(i), N.getX(i) * c - N.getZ(i) * z, N.getX(i) * z + N.getZ(i) * c); }
+  // what was pressed flat is the cut face, so the pin stays closed
+  const from = g.index!.array, idx: number[] = []; for (let i = 0; i < from.length; i += 3) { const t = [from[i], from[i + 1], from[i + 2]]; if (t.every((q) => flat[q])) for (const q of t) { idx.push(pos.length / 3); pos.push(pos[3 * q], pos[3 * q + 1], pos[3 * q + 2]); nor.push(...nc); } else idx.push(...t); }
+  g.dispose(); return solid(pos, nor, new Float32Array((pos.length / 3) * 2), idx);
 }
 
 export interface Motor {
@@ -78,7 +103,8 @@ export interface Motor {
   parts: Record<PartKey, THREE.Group>;
   exitX: number; headX: number; // m
   mass: Record<PartKey, number>; // kg, of the parts as drawn; the charge is left out
-  setWeb(y: number, burning: number): void; // mm burned, glow 0–1
+  /** mm burned, glow 0–1, and the web of each length of the charge (`webs` of a Frame), if it has several. `y` may be more than the first of them, so that nothing is left after the burn. */
+  setWeb(y: number, burning: number, webs?: ArrayLike<number>): void;
   bore(share: number): number; // m, radius of the port at a share of the arc
   setWear(atThroat: number): void; // mm, radial, as drawn
   explode(k: number): void;
@@ -99,14 +125,21 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
     parts[key].add(mesh);
   };
   // Every solid that is a body of revolution. A wound case has a metal end ring and a metal boss
-  const made: Record<Stuff, THREE.Material> = { case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone }, wearing: Partial<Record<Stuff, THREE.Mesh>> = {};
-  for (const s of solidsOf(real)) { const m = new THREE.Mesh(revolve(s.outline, arc, seg, U), made[s.stuff]); if (s.stuff === 'insert' || s.stuff === 'cone') wearing[s.stuff] = m; put(s.part, m); }
+  const made: Record<Stuff, THREE.Material> = { case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
+  // One that stands several times is turned about its own axis, and all the whole ones share their shape. In a cutaway the first is cut in half, and those on the side that is taken off are left out
+  for (const s of solidsOf(real)) {
+    const mat = made[s.stuff]; if (s.holes) { const { g, faces } = pierced(s, arc, seg, U), m = new THREE.Mesh(g, mat); m.userData.faces = faces; put(s.part, m); continue; }
+    const shapes = new Map<Arc, THREE.BufferGeometry>(); for (let i = 0; i < (s.n ?? 1); i++) {
+      const th = s.n ? (i * TAU) / s.n : 0, own = s.n ? arcAt(th, arc) : arc; if (!own) continue; let g = shapes.get(own); if (!g) shapes.set(own, (g = revolve(s.outline, own, s.n ? small : seg, U)));
+      const m = new THREE.Mesh(g, mat); if (s.n) m.position.set(0, s.at! * U * Math.cos(th), s.at! * U * Math.sin(th)); if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m);
+    }
+  }
 
   // the name, on the side that faces the camera. It can be changed without building the motor again
   let sign: THREE.Mesh | null = null;
   const letter = (name: string | undefined, on: string | undefined) => {
     if (sign) { parts.case.remove(sign); sign.geometry.dispose(); sign = null; }
-    const at_ = arc === FULL ? 1.3 : 2.24, words = name && arc.from < at_ - 0.4 && arc.to > at_ + 0.4 ? lettering(name, on ? on : isWound ? 'black' : 'bare') : null; if (!words) return;
+    const at_ = arc === FULL ? 1.3 : Math.max(2.24, arc.from + 0.45), words = name && arc.from < at_ - 0.4 && arc.to > at_ + 0.4 ? lettering(name, on ? on : isWound ? 'black' : 'bare') : null; if (!words) return;
     const tall = 50, wide = Math.min(1.7 * L, tall * words.ratio), r = Ro + 0.3, g = new THREE.PlaneGeometry(wide, wide / words.ratio, 1, 16), p = g.attributes.position as THREE.BufferAttribute, q = g.attributes.normal as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) { const th = at_ - p.getY(i) / r, c = Math.cos(th), z = Math.sin(th); p.setXYZ(i, p.getX(i) * U, r * c * U, r * z * U); q.setXYZ(i, 0, c, z); }
     const m = new THREE.Mesh(g, words.material); put('case', m); m.castShadow = false; sign = m;
@@ -130,8 +163,15 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
     }
   };
   for (const b of boltsOf(real)) bolt(b.part, b.x, b.pcd, b.n, b.dia, b.dir); if (thread) put('bolts', new THREE.Group());
+  // Round pins, from outside through the ring into the closure. One that a cut goes through shows its flat half there. Exploded, each comes out the way it went in
+  const pins = pinsAt(real), rows_: { m: THREE.Object3D; at: number[] }[] = []; if (pins) {
+    const whole: number[] = [], ends: [number, 1 | -1][] = arc.to - arc.from < TAU - 1e-6 ? [[arc.from, -1], [arc.to, 1]] : [], wide = pins.dia / 2 / pins.to; put('bolts', new THREE.Group());
+    for (let i = 0; i < pins.n; i++) { const th = (i * TAU) / pins.n, hit = ends.find(([a]) => Math.abs(Math.sin((th - a) / 2)) < Math.sin(wide / 2)); if (hit) { const m = new THREE.Mesh(cutPin(pins, th, hit[0], hit[1], U), M.pin); put('bolts', m); rows_.push({ m, at: [th] }); } else { const t = arc.from + ((((th - arc.from) % TAU) + TAU) % TAU); if (t < arc.to) whole.push(th); } }
+    if (whole.length) { const a = pins.dia / 2, m = new THREE.InstancedMesh(revolve([[pins.from, 0], [pins.from, a], [pins.to - 0.6, a], [pins.to + 0.1, a - 0.7], [pins.to + 0.1, 0]], FULL, 28, U), M.pin, whole.length); put('bolts', m); rows_.push({ m, at: whole }); }
+  }
+  const pull = (k: number) => { const out = 0.62 * k * 200 * U * 0.45; for (const q of rows_) { const im = q.m as THREE.InstancedMesh; if (!im.isInstancedMesh) { im.position.set(0, out * Math.cos(q.at[0]), out * Math.sin(q.at[0])); continue; } q.at.forEach((th, i) => { const c = Math.cos(th), z = Math.sin(th); im.setMatrixAt(i, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, c, z), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, z, -c)).setPosition(pins!.x * U, out * c, out * z)); }); im.instanceMatrix.needsUpdate = true; im.boundingBox = im.boundingSphere = null; } }; pull(0);
   let worn = 0;
-  const setWear = (mm: number) => { const k = mm / size; if (Math.abs(k - worn) < 0.04 && (k > 0 || worn === 0)) return; worn = k; const hot = hotParts(real, k); for (const key of ['insert', 'cone'] as const) { const m = wearing[key]!; m.geometry.dispose(); m.geometry = revolve(hot[key], arc, seg, U); } };
+  const setWear = (mm: number) => { const k = mm / size; if (Math.abs(k - worn) < 0.04 && (k > 0 || worn === 0)) return; worn = k; const hot = hotParts(real, k), made_ = new Map<string, THREE.BufferGeometry>(); for (const { stuff, own, m } of wearing) { const id = `${stuff} ${own.from}`; let g = made_.get(id); if (!g) { made_.set(id, (g = revolve(hot[stuff], own, small, U))); m.geometry.dispose(); } m.geometry = g; } };
 
   const o = oringOf(real), oring = new THREE.TorusGeometry(o.r * U, o.section * U, 14, seg, arc.to - arc.from);
   // a torus lies in x–y from +x: turn it so that it runs about the motor axis from θ = arc.from
@@ -139,6 +179,20 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   oring.translate(o.x * U, 0, 0);
   put('seal', new THREE.Mesh(oring, M.seal));
 
+  const flame = burnable(M.burning.clone(), M, true); let solid_: ReturnType<typeof burnable>, setWeb: Motor['setWeb'], bore: Motor['bore'], early: ReturnType<typeof setTimeout> | undefined;
+  if (!isPlain(d)) {
+    // A charge that changes along its length, from chargemesh.ts. The bright line of the flame on the cut faces reads the web that burns before it comes there: a small table, made a moment after the motor, or at ignition
+    const q = chargeMesh(real, arc), nx = 512, nr = 64, grid = new THREE.DataTexture(new Float32Array(nx * nr * 2).fill(9), nx, nr * 2, THREE.RedFormat, THREE.FloatType); grid.minFilter = grid.magFilter = THREE.NearestFilter;
+    let ready = false; const table = () => { if (ready) return; ready = true; clearTimeout(early); (grid.image.data as unknown as Float32Array).set(webGrid(q.charge, [arc.from, arc.to], nx, nr, Rg).map((v) => Math.min(9, v * U))); grid.needsUpdate = true; }; if (typeof window !== 'undefined') early = setTimeout(table, 150);
+    solid_ = burnable(M.charge.clone(), M, false, { map: grid, x: -L * U, length: 2 * L * U, r: Rg * U });
+    const skins = q.blocks.map((b) => ([[b.skin, solid_.m], [b.fire, flame.m]] as const).map(([s, mat]) => { const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', s.pos], ['normal', s.nor], ['aFront', s.front]] as const) g.setAttribute(n, new THREE.BufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(s.index, 1)); const m = new THREE.Mesh(g, mat); put('charge', m); return { s, g, m }; }));
+    let last = NaN, was: ArrayLike<number> | undefined; bore = (s) => q.mouth(s) * U;
+    setWeb = (mm, burning, webs) => {
+      flame.fire.value = solid_.fire.value = burning; if (burning > 0) table(); if (Math.abs(mm - last) < 1e-4 * size && !!webs === !!was) return; last = mm; was = webs;
+      const more = webs ? mm - webs[0] : 0; q.move(mm, webs && more > 1e-6 ? Array.from(webs, (w) => w + more) : webs);
+      q.blocks.forEach((b, i) => { for (const { s, g, m } of skins[i]) { m.visible = b.there && s.index.length > 0; if (!m.visible) continue; for (const n of ['position', 'normal', 'aFront']) g.attributes[n].needsUpdate = true; if (s.changed) { g.index!.needsUpdate = true; s.changed = false; } g.boundingBox = null; (g.boundingSphere ??= new THREE.Sphere()).set(new THREE.Vector3((b.x0 + b.x1) / 2, 0, 0), Math.hypot((b.x1 - b.x0) / 2, Rg * U)); } });
+    }; setWeb(0, 0);
+  } else {
   // Charge: fixed topology, and the radii move as it burns
   const N = Math.max(48, Math.round((288 * (arc.to - arc.from)) / TAU)), ang = Array.from({ length: N + 1 }, (_, i) => arc.from + ((arc.to - arc.from) * i) / N);
   const pieces = segmentsOf(d), mids = Array.from({ length: pieces.n }, (_, i) => (-L + pieces.each / 2 + i * (pieces.each + pieces.gap)) * U), burnsAft = pieces.ends > 0, burnsFore = pieces.ends === 2;
@@ -147,7 +201,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   // the radii at 61 depths of burn. Each row is worked out when the picture first needs it, and motors with the same charge share it
   const table = rowsFor(`${JSON.stringify(d.port)} ${Rg} ${arc.from} ${arc.to}`), row = (k: number) => (table[k] ??= portRadii(d.port, (web * k) / YS, ang, Rg - 0.15, 1));
   // one segment, and every segment is a copy of it. An end that burns belongs to the glowing surface, and the others to the body
-  const body = new THREE.BufferGeometry(), bore = new THREE.BufferGeometry();
+  const body = new THREE.BufferGeometry(), port = new THREE.BufferGeometry();
   const bp = new Float32Array(((N + 1) * 4 + (N + 1) * 2 + 8) * 3), op = new Float32Array((N + 1) * 6 * 3);
   const bi: number[] = [], oi: number[] = [], E0 = (N + 1) * 4, C0 = E0 + (N + 1) * 2;
   for (let i = 0; i < N; i++) {
@@ -159,13 +213,13 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   }
   if (open) bi.push(C0, C0 + 1, C0 + 2, C0 + 1, C0 + 3, C0 + 2, C0 + 4, C0 + 6, C0 + 5, C0 + 5, C0 + 6, C0 + 7);
   body.setAttribute('position', new THREE.BufferAttribute(bp, 3)); body.setIndex(bi);
-  bore.setAttribute('position', new THREE.BufferAttribute(op, 3)); bore.setIndex(oi);
+  port.setAttribute('position', new THREE.BufferAttribute(op, 3)); port.setIndex(oi);
   // on the body, the distance from the burning surface in the port, and from a burning end in front and behind (m)
   const front = new Float32Array(bp.length).fill(9); body.setAttribute('aFront', new THREE.BufferAttribute(front, 3));
-  const flame = burnable(M.burning.clone(), M, true), solid_ = burnable(M.charge.clone(), M, false), gone = new Uint8Array(N); // gone: sectors where the flame has reached the insulation
-  const cast = mids.flatMap((x) => [new THREE.Mesh(body, solid_.m), new THREE.Mesh(bore, flame.m)].map((m) => { m.position.x = x; put('charge', m); return m; }));
-  let last = -1, radii: number[] = [];
-  const setWeb = (mm: number, burning: number) => {
+  const gone = new Uint8Array(N); solid_ = burnable(M.charge.clone(), M, false); // gone: sectors where the flame has reached the insulation
+  const cast = mids.flatMap((x) => [new THREE.Mesh(body, solid_.m), new THREE.Mesh(port, flame.m)].map((m) => { m.position.x = x; put('charge', m); return m; }));
+  let last = -1, radii: number[] = []; bore = (s) => Math.min(R, radii[Math.round(s * N)]);
+  setWeb = (mm, burning) => {
     const y = mm / size;
     flame.fire.value = solid_.fire.value = burning;
     if (Math.abs(y - last) < 1e-4) return;
@@ -193,26 +247,27 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
     }
     // where the charge has gone the insulation shows, and only what is left still glows
     let changed = false; const spent = rad.map((r) => r >= R * 0.999);
-    for (let i = 0; i < N; i++) { const g = spent[i] && spent[i + 1] ? 1 : 0; if (g !== gone[i]) { gone[i] = g; changed = true; for (const [a, from] of [[body.index!.array, bi], [bore.index!.array, oi]] as const) { const n = Math.floor(from.length / N); for (let j = i * n; j < (i + 1) * n; j++) a[j] = g ? 0 : from[j]; } } }
-    if (changed) body.index!.needsUpdate = bore.index!.needsUpdate = true;
+    for (let i = 0; i < N; i++) { const g = spent[i] && spent[i + 1] ? 1 : 0; if (g !== gone[i]) { gone[i] = g; changed = true; for (const [a, from] of [[body.index!.array, bi], [port.index!.array, oi]] as const) { const n = Math.floor(from.length / N); for (let j = i * n; j < (i + 1) * n; j++) a[j] = g ? 0 : from[j]; } } }
+    if (changed) body.index!.needsUpdate = port.index!.needsUpdate = true;
     const left = x1 - x0 > 1e-5 && !spent.every(Boolean);
-    body.attributes.aFront.needsUpdate = true; for (const g of [body, bore]) { g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); }
+    body.attributes.aFront.needsUpdate = true; for (const g of [body, port]) { g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.boundingBox = null; }
     for (const m of cast) m.visible = left;
   };
   setWeb(0, 0);
+  }
 
-  if (open) joints(parts, U);
+  if (arc.to - arc.from < TAU - 1e-6) joints(parts, U);
 
   // in the order in which the parts are put together: seal, insert, closure, bolts, cone
   const shift: Partial<Record<PartKey, number>> = { plug: -0.14, insulation: 0, charge: 0, seal: 0.045, throat: 0.1, closure: 0.25, bolts: 0.4, cone: 0.37 }, far = Math.max(size, d.grainLength * size / 1500);
   /** Two rings round each part, for the camera and the names: ends along the axis and the largest radius, m, when the motor is exploded by k. */
   const spans = (k: number) => Object.fromEntries((Object.keys(parts) as PartKey[]).flatMap((p) => {
-    const b = new THREE.Box3(), one = new THREE.Box3(); for (const o of parts[p].children as THREE.Mesh[]) { if (!o.geometry) continue; const im = o as THREE.InstancedMesh; if (im.isInstancedMesh) { if (!im.count) continue; im.computeBoundingBox(); one.copy(im.boundingBox!); } else { o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox!); } b.union(one.translate(o.position)); }
-    const s = (shift[p] ?? 0) * k * far; return b.isEmpty() ? [] : [[p, { x0: b.min.x + s, x1: b.max.x + s, r: Math.max(b.max.y, -b.min.y, b.max.z, -b.min.z) }]]; // a threaded closure has no bolts
+    const b = new THREE.Box3(), one = new THREE.Box3(); for (const o of parts[p].children as THREE.Mesh[]) { if (!o.geometry) continue; const im = o as THREE.InstancedMesh; if (im.isInstancedMesh) { if (!im.count) continue; im.computeBoundingBox(); one.copy(im.boundingBox!); } else { if (!o.visible) continue; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox!); } b.union(one.translate(o.position)); }
+    const s = (pins && p === 'bolts' ? 0 : (shift[p] ?? 0)) * k * far; return b.isEmpty() ? [] : [[p, { x0: b.min.x + s, x1: b.max.x + s, r: Math.max(b.max.y, -b.min.y, b.max.z, -b.min.z) }]]; // a threaded closure has no bolts
   })) as Partial<Record<PartKey, Span>>;
   return {
-    letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore: (s) => Math.min(R, radii[Math.round(s * N)]),
-    explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = v! * k * far; },
-    dispose: () => { group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); },
+    letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore,
+    explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = (pins && p === 'bolts' ? 0 : v!) * k * far; pull(k); },
+    dispose: () => { clearTimeout(early); solid_.dispose(); group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); },
   };
 }
