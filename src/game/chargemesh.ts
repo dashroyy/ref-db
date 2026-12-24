@@ -88,7 +88,7 @@ export function chargeMesh(real: MotorDesign, arc: { from: number; to: number })
     // the two ends: a bonded one belongs to the skin, a burning one to the fire
     for (const [s, dir, burns] of [[0, -1, p.fore], [M - 1, 1, p.aft]] as const) {
       const K = burns ? F : S, X = (x[s] - half) * U; let o = burns ? w : v, n = burns ? fi : si; for (let i = 0; i < N; i++) {
-        const a = r[s][at[i]], g = q.solid ? 0 : slope(s, i), far = burns ? 0 : (((R[s] - a) * a) / (Math.hypot(a, g) || 1)) * U; put(K, o + 2 * i, X, a, i, 0, 0, dir, 0, 0, 0); put(K, o + 2 * i + 1, X, R[s], i, 0, 0, dir, far, 0, 0);
+        const a = r[s][at[i]], g = q.solid ? 0 : slope(s, i), far = burns ? 0 : q.solid ? 9 : (((R[s] - a) * a) / (Math.hypot(a, g) || 1)) * U; put(K, o + 2 * i, X, a, i, 0, 0, dir, q.solid && !burns ? 9 : 0, 0, 0); put(K, o + 2 * i + 1, X, R[s], i, 0, 0, dir, far, 0, 0);
         if (other && i < N - 1) { const e = o + 2 * i, shut = !q.solid && r[s][at[i]] >= R[s] && r[s][at[i + 1]] >= R[s]; if (dir > 0) quad(K, n + 6 * i, e, e + 1, e + 2, e + 3, shut); else quad(K, n + 6 * i, e, e + 2, e + 1, e + 3, shut); }
       } if (burns) { w += 2 * N; fi += 6 * (N - 1); } else { v += 2 * N; si += 6 * (N - 1); }
     }
