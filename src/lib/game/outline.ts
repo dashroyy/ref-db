@@ -123,13 +123,13 @@ export function hotParts(real: MotorDesign, wear = 0): { insert: Pt[]; backing: 
   const q = path.map(([x, r]): Pt => [x, Math.min(r + w(x), out(x) - 0.8)]), line = path.slice(3, 10).reverse().map(([x, r]): Pt => [x, r + share * (insertOut(T, x) - r)]), rim: Pt[] = [[T + 24, insertOut(T, T + 24)], [T - 36, insertOut(T, T - 36)]];
   return { insert: [...q.slice(3, 10), ...(share < 1 ? line : rim)], backing: share < 1 ? [...line.slice().reverse(), ...rim] : null, cone: [q[9], q[10], [exitX, cone(exitX)], [T + 24.2, 46]] };
 }
-/** The wall behind the gas at places along the nozzle, for the heat model. */
+/** The wall behind the gas at places along the nozzle, for the heat model: rings round the gas, and one of them at the throat. */
 export function nozzleStations(d: MotorDesign): Station[] {
-  const k = sizeOf(d), insert = insertOf(d).heat, wrap = coneOf(d).heat, shell = closureOf(d).heat, { path, throatX, exitX } = nozzlePath(d), x0 = path[0][0], out = coneOut(d, throatX, exitX), Rg = grainOd(d) / 2, share = liningOf(at200(d));
+  const k = sizeOf(d), insert = insertOf(d).heat, wrap = coneOf(d).heat, shell = closureOf(d).heat, { path, throatX, exitX } = nozzlePath(d), x0 = path[0][0], out = coneOut(d, throatX, exitX), Rg = grainOd(d) / 2, share = liningOf(at200(d)), atThroat = Math.round(((throatX - x0) / (exitX - x0)) * (STATIONS - 1));
   const back: Pt[] = [[x0, Rg], [throatX - 64 * k, inletR(d)], [throatX - 50 * k, 77 * k], [throatX - 36 * k, 61 * k], [throatX + 24 * k, 46 * k]];
   return Array.from({ length: STATIONS }, (_, i) => {
     const x = x0 + ((exitX - x0) * i) / (STATIONS - 1), r = wallAt(path, x), t = Math.max(3, (x < throatX + 24 * k ? wallAt(back, x) : out(x)) - r), carbon = x >= throatX - 36 * k && x <= throatX + 24 * k, body = Math.max(2, t - SLEEVE * k);
-    return { ratio: (r / (d.throatD / 2)) ** 2, layers: [...(carbon ? [{ m: insert, t: share * body }, ...(share < 1 ? [{ m: INSERTS.graphite.heat, t: (1 - share) * body }] : []), { m: wrap, t: SLEEVE * k }] : [{ m: wrap, t }]), ...(x < throatX + 60 * k ? [{ m: shell, t: 25 * k }] : [])] };
+    return { ratio: (r / (d.throatD / 2)) ** 2, r, throat: i === atThroat, layers: [...(carbon ? [{ m: insert, t: share * body }, ...(share < 1 ? [{ m: INSERTS.graphite.heat, t: (1 - share) * body }] : []), { m: wrap, t: SLEEVE * k }] : [{ m: wrap, t }]), ...(x < throatX + 60 * k ? [{ m: shell, t: 25 * k }] : [])] };
   });
 }
 

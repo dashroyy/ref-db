@@ -98,6 +98,32 @@ the order of $L^2/\alpha$ to heat through.
 | EPDM insulation, 6 mm | $1.1 \times 10^{-7}$ | 5 min |
 | Propellant, 150 mm | $1.7 \times 10^{-7}$ | 36 h |
 
+### A ring is not a plate
+
+A wall around a hot bore, such as a throat insert, is heated at its inside radius $r_i$. The heat goes outward, through
+an area that grows with the radius. Thus a ring has more material behind each mm² of hot surface than a plate of the
+same thickness $t$:
+
+$$
+\frac{V}{A} = \frac{r_o^2 - r_i^2}{2\,r_i} = t\left(1 + \frac{t}{2\,r_i}\right)
+$$
+
+A graphite insert that is 23.4 mm thick, around a throat with a radius of 21.5 mm, has 36 mm³ of graphite. A plate has
+23 mm³. Put 7 mm of carbon phenolic and an aluminium housing of 25 mm behind the insert. Then heat the bore for 8 s with
+gas at 2800 °C and $h$ = 15 000 W/m²K, from a start at 20 °C (illustrative values):
+
+| Temperature | As a plate | As a ring |
+| --- | --- | --- |
+| Insert, 8 mm deep, as the gas stops | 2290 °C | 1950 °C |
+| Housing, at its hottest | 510 °C | 290 °C |
+
+The housing gets to its hottest temperature approximately 8 minutes after the gas has stopped, when no pressure loads
+it. A plate model puts it more than 200 °C too high. For a thin wall, the difference is small: a case with 6 mm of wall and
+insulation on a radius of 100 mm has only 3% more material than the plate. Calculate it as a plate. The calculator on
+this page has plates and solid cylinders, but no rings.
+
+### The numerical solution
+
 The calculator solves this equation numerically for one or two layers. It uses an implicit finite-volume scheme, which
 is stable at all time steps. Its automated tests compare it with the exact series solutions for the three shapes. The
 difference is less than 0.2%. Each cell of the calculator keeps its heat capacity at its centre (a lumped capacity),
