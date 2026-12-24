@@ -288,8 +288,8 @@ export function endSpaces(d: MotorDesign): [front: number, aft: number] {
   const bore = grainOd(d) / 2, dome = 0.05 * d.caseOd + domeRoom(d) - endsOf(d); let aft = 0, x = 0, r = bore; for (const [X, R] of entranceOf(d)) { aft += (Math.PI / 3) * (X - x) * (r * r + r * R + R * R); x = X; r = R; }
   return [(2 / 3) * dome * Math.PI * bore * bore, aft];
 }
-/** The free volume before ignition, mm³: the port, the gaps between segments and the two ends. */
-export const freeSpace = (d: MotorDesign, bb: BurnBack) => { const [front, aft] = endSpaces(d); return front + aft + (Math.PI / 4) * grainOd(d) ** 2 * d.grainLength - bb.propVolume; };
+/** The free volume before ignition, mm³: the port, the gaps between segments and the two ends. No gas gets past the charge of an end burner, so the space in front of it does not count. */
+export const freeSpace = (d: MotorDesign, bb: BurnBack) => { const [front, aft] = endSpaces(d); return (d.port.kind === 'end' ? 0 : front) + aft + (Math.PI / 4) * grainOd(d) ** 2 * d.grainLength - bb.propVolume; };
 
 /** The action time of a trace: when the pressure at the front first and last crosses a tenth of its peak, s. */
 export function actionOf(frames: Frame[], peak = frames.reduce((m, f) => Math.max(m, f.pHead), 0)): [number, number] {
