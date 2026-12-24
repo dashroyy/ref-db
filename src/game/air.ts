@@ -4,13 +4,14 @@
 // is follows from the humidity (hazeOf in scatter.ts) and the lamps that are on; one factor for all of it is set by eye (range.ts).
 // One picture's worth of sums in the pass that lays the smoke over the picture (veil.ts), at high and ultra quality.
 import * as THREE from 'three';
+import { CONE_GLSL } from '../lib/game/scatter.ts';
 
 export const AIR = /* glsl */ `uniform vec3 uLampP[3], uLampD[3], uLampC, uFlameC; uniform float uLampI[3], uMist, uFlameI; uniform vec4 uBody; uniform vec2 uCone; // uBody: start of the flame and its length; uCone: cosine at the edge of a lamp's light, and where it is full
+  ${CONE_GLSL}
   float droplets(float c){ float q = 1.0 - 0.75 * c; return 0.0278 / (q * q) + 0.0159; } // most goes on forwards: a beam that comes towards you is brighter than one that goes away
   vec3 inAir(vec3 eye, vec3 d, float far){ float lamps = 0.0;
-    for (int i = 0; i < 3; i++){ if (uLampI[i] <= 0.0) continue; vec3 w = eye - uLampP[i]; float wa = dot(w, uLampD[i]), da = dot(d, uLampD[i]), wd = dot(w, d), c2 = uCone.x * uCone.x, a = da * da - c2, b = wa * da - wd * c2, q = b * b - a * (wa * wa - dot(w, w) * c2); if (q <= 0.0) continue;
-      q = sqrt(q); float r0 = (-b - q) / a, r1 = (-b + q) / a, lo = max(0.0, min(r0, r1)), hi = min(far, max(r0, r1)); if (a > 0.0) { if (da > 0.0) { lo = max(0.0, max(r0, r1)); hi = far; } else { hi = min(far, min(r0, r1)); lo = 0.0; } } if (hi <= lo || wa + 0.5 * (lo + hi) * da <= 0.0) continue;
-      float D = sqrt(max(dot(w, w) - wd * wd, 0.0) + 0.05), u0 = atan((lo + wd) / D), du = (atan((hi + wd) / D) - u0) * 0.25, sum = 0.0;
+    for (int i = 0; i < 3; i++){ if (uLampI[i] <= 0.0) continue; vec3 w = eye - uLampP[i]; float wa = dot(w, uLampD[i]), da = dot(d, uLampD[i]), wd = dot(w, d); vec2 way = inCone(w, d, uLampD[i], uCone.x, far); if (way.y <= way.x) continue;
+      float D = sqrt(max(dot(w, w) - wd * wd, 0.0) + 0.05), u0 = atan((way.x + wd) / D), du = (atan((way.y + wd) / D) - u0) * 0.25, sum = 0.0;
       for (int k = 0; k < 4; k++){ float u = u0 + (float(k) + 0.5) * du, s = sin(u), r = D / max(cos(u), 1e-3); sum += smoothstep(uCone.x, uCone.y, (wa + (r * s - wd) * da) / r) * droplets(-s); }
       lamps += uLampI[i] * sum * du / D; }
     vec3 o = eye - vec3(uBody.x, uBody.zw); float s = sqrt(max(dot(d.yz, d.yz), 2e-3)), tc = -dot(o.yz, d.yz) / (s * s); vec2 e = o.yz + d.yz * tc; float D = sqrt(dot(e, e) + 0.02), v0 = clamp(asinh(-tc * s / D), -3.0, 3.0), dv = (clamp(asinh((far - tc) * s / D), -3.0, 3.0) - v0) / 6.0, flame = 0.0; // the same for a line of light: by the angle along the line first, and then along the line of sight

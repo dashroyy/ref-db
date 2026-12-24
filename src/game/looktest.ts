@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { makeBloom } from './bloom.ts';
 import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { makeStress } from './stress.ts';
@@ -161,7 +161,7 @@ function start() {
   let view: View = 'normal', sensors = false, wide = true, asRead = false, camE = 0.95 /* the infrared camera shows what it reads, and the emissivity that is set in it */, skip = false, heat: Heat | null = null, layer: 'none' | 'flow' | 'map' | 'wear' | 'stress' = 'none', flowOf: FlowOf = 'mach', fan: Firing[] = [];
 
   // ---- the picture ----
-  let composer!: EffectComposer, renderPass!: RenderPass, finish!: ShaderPass, shade: Shade | null = null, sensor: ShaderPass | null = null, bloom: UnrealBloomPass | null = null;
+  let composer!: EffectComposer, renderPass!: RenderPass, finish!: ShaderPass, shade: Shade | null = null, sensor: ShaderPass | null = null, bloom: ReturnType<typeof makeBloom> | null = null;
   // The quality of the picture: chosen by the player and remembered, or automatic. Then it starts high and steps down while the frames are slow
   const Q_KEY = 'refdb-motor-picture', kept_ = (() => { try { return localStorage.getItem(Q_KEY); } catch { return null; } })(), names = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
   let pace: ReturnType<typeof makePace> | null = null;
@@ -178,7 +178,7 @@ function start() {
     shade = shadeOf(mode); shade?.size(w * px, h * px, q === 'ultra', mode === 'studio' ? 0.14 : 0.5); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); shade?.ready();
     finish = new ShaderPass(FINISH); finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
     if (view !== 'normal') { sensor = new ShaderPass(SENSOR); sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
-    if (c.bloom) composer.addPass((bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.65, 1.2))); for (const m of bloom?.separableBlurMaterials ?? []) { const g = m.uniforms.gaussianCoefficients.value as number[]; g.forEach((_, i) => { g[i] = Math.exp(-0.5 * ((2.5 * i) / g.length) ** 2); }); } // the range sets its own, by the time of day. The blur is made to fade to nothing: as it comes, a lamp has a square glow
+    if (c.bloom) composer.addPass((bloom = makeBloom(w, h))); // the range sets its own, by the time of day
     composer.addPass(finish); if (c.samples) composer.addPass(new SMAAPass(w * px, h * px));
     // compile every effect now, the hidden ones too, so that nothing stutters at ignition
     renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, cam); renderer.setRenderTarget(null);

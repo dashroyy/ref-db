@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hazeOf, lineFace, lineSum, makeSpread, type Glow } from '../src/lib/game/scatter.ts';
+import { hazeOf, inCone, lineFace, lineSum, makeSpread, type Glow } from '../src/lib/game/scatter.ts';
 
 const near = (a: number, b: number, share: number, what: string) => assert.ok(Math.abs(a / b - 1) < share, `${what}: ${a}, not ${b}`);
 const N = [30, 15, 15] as const, row = (n: number, d: number, o = 0) => Float32Array.from({ length: n }, (_, i) => o + d * (i + 0.5));
@@ -48,4 +48,14 @@ test('a few sweeps are enough to follow smoke that moves', () => {
 
 test('damp air is hazier, and never ends in fog', () => {
   assert.ok(hazeOf(90) > 2.4 * hazeOf(50) && hazeOf(50) > hazeOf(30)); near(3.9 / hazeOf(50), 15000, 1e-6, 'it is clear for 15 km at 50 %'); assert.equal(hazeOf(100), hazeOf(98)); assert.ok(3.9 / hazeOf(100) > 2000);
+});
+
+test('the light of a lamp in the air: from where to where a line of sight lies in it', () => {
+  let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, unit = () => { const z = 2 * r() - 1, f = 2 * Math.PI * r(), h = Math.sqrt(1 - z * z); return [h * Math.cos(f), z, h * Math.sin(f)]; }, N = 4000, far = 30; let hits = 0;
+  for (let i = 0; i < 400; i++) { const w = [16 * r() - 8, 12 * r() - 9, 16 * r() - 8], d = unit(), u = unit(), c = 0.3 + 0.65 * r(), got = inCone(w, d, u, c, far); let n = 0, first = -1; // by trying points on the line, one after the other
+    for (let k = 0; k < N; k++) { const t = ((k + 0.5) / N) * far, p = w.map((v, j) => v + t * d[j]); if (p[0] * u[0] + p[1] * u[1] + p[2] * u[2] > c * Math.hypot(...p)) { n++; if (first < 0) first = t; } }
+    assert.ok(Math.abs((got ? got[1] - got[0] : 0) - (n / N) * far) < 0.03, `line ${i}: ${got}, tried: ${(n / N) * far} m from ${first}`); if (n) { hits++; assert.ok(Math.abs(got![0] - first) < 0.03, `line ${i} starts at ${got![0]}, tried: ${first}`); } }
+  assert.ok(hits > 60, `${hits} lines cross the light`);
+  // a line of sight that runs along the edge of the light. One such pixel without a number, spread by the glow round lights, made the whole picture black
+  for (const w of [[-1, -1, 0], [2, -4, 0.5], [0, 3, 0], [-6, 2, 1]]) for (const d of [[0.6, -0.8, 0], [-0.6, 0.8, 0]]) { const got = inCone(w, d, [0, -1, 0], 0.8, far) ?? [0, 0], by = inCone(w, [d[0], d[1], 1e-3], [0, -1, 0], 0.8, far) ?? [0, 0]; assert.ok(got.every(Number.isFinite) && Math.abs(got[0] - by[0]) < 0.05 && Math.abs(got[1] - by[1]) < 0.05, `from ${w} along ${d}: ${got}, and beside it ${by}`); }
 });

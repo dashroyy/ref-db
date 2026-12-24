@@ -16,6 +16,15 @@ export function lineFace(a: readonly number[], b: readonly number[], n: readonly
   let s = 0, e = 1; if (nd > 0) s = Math.min(1, Math.max(0, cut)); else if (nd < 0 && cut >= 0) e = Math.min(1, cut); if (e <= s || na + nd * 0.5 * (s + e) <= 0) return 0;
   const c = dot(a, a), m = dot(a, d), l = dot(d, d), D = Math.max(c * l - m * m, 1e-6 * l), at = (t: number) => (na * (l * t + m) - nd * (m * t + c)) / Math.sqrt(c + 2 * m * t + l * t * t); return Math.max(0, (at(e) - at(s)) / D); // R² = c + 2mt + lt²
 }
+/** The part of a line of sight that lies in the light of a lamp, as [from, to] in m along it, or null. w: the eye as seen from the lamp, d: where it looks, u: where the lamp shines (both of length 1), c: cosine at the edge of its light, far: where the line ends. */
+export function inCone(w: readonly number[], d: readonly number[], u: readonly number[], c: number, far: number): [number, number] | null {
+  const dot = (p: readonly number[], q: readonly number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], wa = dot(w, u), da = dot(d, u), wd = dot(w, d), c2 = c * c, b = wa * da - wd * c2, e = wa * wa - dot(w, w) * c2, k = da * da - c2, a = Math.abs(k) < 1e-6 ? 1e-6 : k, q = b * b - k * e; if (q <= 0) return null; // the edge of the light: a·t² + 2b·t + e = 0
+  const r = b < 0 ? Math.sqrt(q) - b : -Math.sqrt(q) - b, p0 = Math.min(r / a, e / r), p1 = Math.max(r / a, e / r); // this way round neither root is the small difference of two large numbers, and a line that runs along the edge (a = 0) gives no 0 ÷ 0
+  const s = a < 0 ? Math.max(0, p0) : da > 0 ? Math.max(0, p1) : 0, t = a < 0 ? Math.min(far, p1) : da > 0 ? far : Math.min(far, p0); return t <= s || wa + 0.5 * (s + t) * da <= 0 ? null : [s, t]; // the last: the other half of the double cone, behind the lamp
+}
+/** The same for the graphics card. x ≥ y: nowhere. */
+export const CONE_GLSL = /* glsl */ `vec2 inCone(vec3 w, vec3 d, vec3 u, float c, float far){ vec2 s = vec2(0.0); float wa = dot(w, u), da = dot(d, u), c2 = c * c, b = wa * da - dot(w, d) * c2, e = wa * wa - dot(w, w) * c2, k = da * da - c2, a = abs(k) < 1e-6 ? 1e-6 : k, q = b * b - k * e;
+    if (q > 0.0) { float r = b < 0.0 ? sqrt(q) - b : -sqrt(q) - b, p0 = min(r / a, e / r), p1 = max(r / a, e / r); s = a < 0.0 ? vec2(max(0.0, p0), min(far, p1)) : da > 0.0 ? vec2(max(0.0, p1), far) : vec2(0.0, min(far, p0)); if (wa + 0.5 * (s.x + s.y) * da <= 0.0) s = vec2(0.0); } return s; }`;
 /** What haze scatters, 1/m: country air is clear for about 15 km (a game value; 3.9 ÷ the distance at which a dark hill is lost, Koschmieder), and its droplets swell as the air gets damp (Hänel, 1976, with a growth of 0.6). At 100 % the formula would end in fog: it is held at 98 %. */
 export const hazeOf = (humidity: number) => (3.9 / 15000) * (0.5 / (1 - Math.min(98, Math.max(20, humidity)) / 100)) ** 0.6;
 
