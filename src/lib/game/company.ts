@@ -36,8 +36,10 @@ export function readCompany(text: string | null | undefined): Company | null {
   const name = cleanName(o.name), m = (o.mark && typeof o.mark === 'object' ? o.mark : {}) as Record<string, unknown>; return { name, mark: readMark({ ...m, text: cleanLetters(m.text) || lettersOf(name || UNNAMED) }), founded: isDay(o.founded) ? o.founded : '' };
 }
 export const titleOf = (c: Company | null) => c?.name || UNNAMED;
-// Invented, all of them: a place that is on no map that we know, and what a small firm calls itself
-const PLACES = ['Tarnwick', 'Skerrow', 'Dunmarrow', 'Eskgarth', 'Quernby', 'Larkfell', 'Ormsgarth', 'Thornholt', 'Wexmoor', 'Harrowby', 'Penhallick', 'Brackendale', 'Fennimoor', 'Strathmarl', 'Cawdale', 'Millrigg'], TRADES = ['Motors', 'Motor Company', 'Rocket Works', 'Propulsion', 'Rocketry', '& Sons, Motors', '& Sisters', 'Thrust Co.'];
+// Invented, all of them: a place that is on no map that we know, and what a small firm calls itself. The weekly table takes each name once, so there are many: with 40 companies one or two are refused, and with 80 about six
+const PLACES = ['Tarnwick', 'Skerrow', 'Dunmarrow', 'Eskgarth', 'Quernby', 'Larkfell', 'Ormsgarth', 'Thornholt', 'Wexmoor', 'Harrowby', 'Penhallick', 'Brackendale', 'Fennimoor', 'Strathmarl', 'Cawdale', 'Millrigg',
+  'Aldscar', 'Birkmarrow', 'Carrowfell', 'Dunskerrow', 'Elderigg', 'Fallowgarth', 'Gorsemarl', 'Hawkmarrow', 'Inverquern', 'Kelderrow', 'Lathermoor', 'Oxenmarl', 'Pellgarth', 'Quarrowby', 'Rushenfell', 'Wraymarl'];
+const TRADES = ['Motors', 'Motor Company', 'Rocket Works', 'Propulsion', 'Rocketry', '& Sons, Motors', '& Sisters', 'Thrust Co.', 'Rocket Motors', 'Solid Motors', 'Motor Works', 'Rocket Company', 'Propellants', 'Thrust Works', 'Test Works', 'Motor Builders'];
 /** An invented name with a logo, for a player who does not want to think of one. `dice`: 0 to 1. */
 export function ideaFor(dice: () => number): { name: string; mark: Mark } { const pick = <T,>(a: readonly T[]) => a[Math.min(a.length - 1, Math.floor(dice() * a.length))], name = `${pick(PLACES)} ${pick(TRADES)}`; return { name, mark: ideasFor(name, 1, dice)[0] }; }
 

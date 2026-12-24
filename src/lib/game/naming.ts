@@ -11,9 +11,10 @@ const letters = (s: string): string[] => (typeof Intl !== 'undefined' && 'Segmen
 const UNSEEN = /[\p{Cc}\p{Co}\p{Cs}\p{Cn}\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0\ufff9-\ufffc\u{e0000}-\u{e0fff}]/gu, JOINED = /^[\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}]/u;
 /** A name as a person may type it, made fit to show: one line, at most 28 characters, nothing unseen. '' if nothing is left. It is still only text, and never HTML. */
 export function cleanName(text: unknown, most = LONGEST): string {
-  if (typeof text !== 'string') return ''; let s = text.slice(0, 4000).normalize('NFC').replace(/\s+/gu, ' ').replace(UNSEEN, '').replace(/(\p{M}{3})\p{M}+/gu, '$1'); // no towers of accents
+  if (typeof text !== 'string') return ''; let s = text.slice(0, 4000).normalize('NFC').replace(/\s+/gu, ' ').replace(UNSEEN, '').replace(/((?:[\u200c\u200d]*\p{M}){3})(?:[\u200c\u200d]*\p{M})+/gu, '$1'); // no towers of accents
   s = s.replace(/[\u200c\u200d]/g, (m, at: number) => (at && JOINED.test(s.slice(at + 1)) ? m : '')).replace(/ +/g, ' ').trim(); // a joiner stays only where it joins
-  s = letters(s).slice(0, most).join('').replace(/[\u200c\u200d\s]+$/u, ''); return /[\p{L}\p{N}\p{S}\p{P}]/u.test(s) ? s : '';
+  let room = 5 * most + 20; s = letters(s).slice(0, most).filter((q) => (room -= q.length) >= 0).join('').replace(/[\u200c\u200d\s]+$/u, ''); // what counts as one character can be made of thousands, joined, so its parts are counted too: five for each, which is an emoji of two
+  return /[\p{L}\p{N}\p{S}\p{P}]/u.test(s) ? s : '';
 }
 /** One or two letters for the logo, in capitals. */
 export const cleanLetters = (text: unknown) => (typeof text === 'string' ? cleanName(cleanName(text.replace(/\s/gu, ''), 2).toLocaleUpperCase('en'), 2) : '');

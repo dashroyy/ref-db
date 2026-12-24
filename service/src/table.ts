@@ -4,16 +4,17 @@ import { drawOrder } from '../../src/lib/game/desk.ts';
 import { idOf } from '../../src/lib/game/contract.ts';
 import type { Order } from '../../src/lib/game/contract.ts';
 import { GENERATOR, codeFor, dailyOf } from '../../src/lib/game/orders.ts';
-import { KEPT_WEEKS, SHOWN, daysOf, endOf, judge, motorFor, placed, slotFor, sumOf, type Place, type Row, type Slot, type Table, type Told } from '../../src/lib/game/league.ts';
-import { badMark, mixed, rude } from './names.ts';
+import { KEPT_WEEKS, LATER, NEVER, SHOWN, daysOf, endOf, judge, motorFor, placed, slotNear, sumOf, type Place, type Row, type Slot, type Table, type Told } from '../../src/lib/game/league.ts';
+import { badMark, folded, mixed, rude } from './names.ts';
 
 export type Sql = (query: string, ...values: (string | number | null)[]) => Record<string, unknown>[];
-/** A refusal, in words that the page can show. */
+/** A refusal, in words that the page can show. The status tells the page what to do with a motor: see NEVER in league.ts. */
 export class No extends Error { status: number; constructor(status: number, text: string) { super(text); this.status = status; } }
 const DAY = 864e5, dateOf = (t: number) => new Date(t).toISOString().slice(0, 10), hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
 const hash = async (text: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-/** Names that look alike count as the same name. */
-const folded = (name: string) => name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const keyOf = (token: unknown) => { if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) throw new No(NEVER, 'This browser has no key for the table.'); return hash(token); };
+/** What stays of a company that was taken off by hand and has gone: only its tag and its name, in the form in which names are compared, so that the next one cannot bring it back. */
+const BARE = "UPDATE company SET key = 'gone ' || tag, name = '', mark = '{}', seen = 0 WHERE hidden = 1 AND name <> ''";
 
 export class League {
   sql: Sql; build: string; judged = new Map<string, number[]>(); held = new Map<string, Row[]>();
@@ -36,7 +37,8 @@ export class League {
   daily(now: number) {
     for (const t of [now, now + DAY]) { const { level, seed } = dailyOf(dateOf(t)); this.order({ level, seed, code: codeFor(level, seed) }); }
     const from = dateOf(Date.parse(weekOf(dateOf(now))) - (KEPT_WEEKS - 1) * 7 * DAY); this.sql('DELETE FROM result WHERE week < ?', from); this.sql('DELETE FROM drawn WHERE build <> ?', this.build);
-    this.sql('DELETE FROM company WHERE hidden = 0 AND seen < ? AND key NOT IN (SELECT key FROM result)', Date.parse(from)); this.held.clear();
+    for (const c of this.sql("SELECT key, name, folded FROM company WHERE name <> ''")) { const like = folded(String(c.name)); if (like !== c.folded) this.sql('UPDATE OR IGNORE company SET folded = ? WHERE key = ?', like, String(c.key)); } // this version may compare names in another way
+    const idle = 'seen < ? AND key NOT IN (SELECT key FROM result)', then = now - 7 * DAY; this.sql(`DELETE FROM company WHERE hidden = 0 AND ${idle}`, then); this.sql(`${BARE} AND ${idle}`, then); this.held.clear(); // a company without a result keeps its name from the others for a week
   }
 
   /** The companies of a week. They stay in memory until something changes, because the free plan counts every row that is read. */
@@ -47,32 +49,36 @@ export class League {
   }
   table(now: number): Table {
     const week = weekOf(dateOf(now)), before = dateOf(Date.parse(week) - 7 * DAY), all = placed(this.rows(week)), old = placed(this.rows(before)).filter((r) => r.place <= 3).slice(0, 5);
-    return { week, ends: endOf(week), count: all.length, rows: all.slice(0, SHOWN), last: old.length ? { week: before, rows: old.map(({ place, name, mark, points, tag }) => ({ place, name, mark, points, tag })) } : null };
+    return { week, ends: endOf(week), count: all.length, rows: all.slice(0, SHOWN).map(({ at: _, ...r }) => r), last: old.length ? { week: before, rows: old.map(({ place, name, mark, points, tag }) => ({ place, name, mark, points, tag })) } : null };
   }
 
   /** The company behind a secret, put on the books or with its new name. */
   async company(q: Record<string, unknown>, now: number) {
-    if (typeof q.token !== 'string' || !/^[0-9a-f]{32}$/.test(q.token)) throw new No(400, 'This browser has no key for the table.');
-    const key = await hash(q.token), tag = key.slice(0, 12), name = cleanName(q.name), like = folded(name), logo = readMark(q.mark), mark = JSON.stringify(logo.art ? { ...logo, text: 'RM' } : logo), known = this.sql('SELECT name, mark FROM company WHERE key = ?', key)[0];
-    if (!like) throw new No(422, 'The company needs a name with a letter or a number in it.'); if (mixed(name)) throw new No(422, 'The table takes names in one alphabet only. This one mixes two.'); const letters = logo.art ? '' : logo.text; if (badMark(letters)) throw new No(422, 'The table takes letters and digits in a logo, and nothing else.'); if (rude(name) || rude(letters)) throw new No(422, 'The table does not take this name. Please choose another one.');
+    const key = await keyOf(q.token), tag = key.slice(0, 12), name = cleanName(q.name), like = folded(name), logo = readMark(q.mark), mark = JSON.stringify(logo.art ? { ...logo, text: 'RM' } : logo), known = this.sql('SELECT name, mark FROM company WHERE key = ?', key)[0];
+    if (!like) throw new No(422, 'The company needs a name with a letter or a number in it.'); if (mixed(name)) throw new No(422, 'A word of this name mixes the letters of two alphabets. Please write it in one.'); const letters = logo.art ? '' : logo.text; if (badMark(letters)) throw new No(422, 'The table takes letters and digits in a logo, and nothing else.'); if (rude(name) || rude(letters)) throw new No(422, 'The table does not take this name. Please choose another one.');
     if (this.sql('SELECT 1 FROM company WHERE folded = ? AND key <> ?', like, key).length) throw new No(409, 'Another company on the table has this name. Please choose another one.');
     if (known) this.sql('UPDATE company SET name = ?, folded = ?, mark = ?, seen = ? WHERE key = ?', name, like, mark, now, key); else this.sql('INSERT INTO company (key, tag, name, folded, mark, seen) VALUES (?, ?, ?, ?, ?, ?)', key, tag, name, like, mark, now);
-    if (known?.name !== name || known.mark !== mark) this.held.clear(); return { key, tag };
+    if (known && (known.name !== name || known.mark !== mark)) this.held.clear(); /* a new company has no row yet */ return { key, tag };
   }
   /** A motor for one of the contracts of this week. The service works its points out itself and believes no number that is sent. */
   async result(q: Record<string, unknown>, now: number): Promise<Told> {
-    if (q.v !== GENERATOR) throw new No(409, 'The game has been updated. Load the page again, then deliver the batch once more.');
-    const slot = slotFor(q.code, now); if (!slot) throw new No(400, 'This contract is not one of this week.');
-    const { key, tag } = await this.company(q, now), week = weekOf(dateOf(now)), day = daysOf(week).indexOf(slot.date), was = this.sql('SELECT points, motor FROM result WHERE week = ? AND key = ? AND day = ?', week, key, day)[0];
-    const o = this.order(slot), d = motorFor(o, q.design); if (!d) throw new No(400, 'This motor does not fit the contract.'); const id = (await hash(idOf(d))).slice(0, 24); let points = Number(was?.points ?? 0);
+    if (q.v !== GENERATOR) throw Number(q.v) > GENERATOR ? new No(LATER, 'The table is being updated now.') /* the page was published first */ : new No(NEVER, 'The game has been updated since this motor was made. Load the page again, and deliver the batch once more.');
+    const slot = slotNear(q.code, now); if (!slot) throw new No(NEVER, 'This contract is not one of this week.'); if (!slot.open) throw Date.parse(slot.date) > now ? new No(LATER, 'This contract is not open yet.') /* a clock that is ahead */ : new No(NEVER, 'The week of this contract is over.');
+    const o = this.order(slot), d = motorFor(o, q.design); if (!d) throw new No(NEVER, 'This motor does not fit the contract.');
+    // a company on the books keeps the name that it has there. A new one comes on its own, and if the table refuses it, no motor is refused with it
+    const key = await keyOf(q.token), tag = key.slice(0, 12), known = this.sql('SELECT seen FROM company WHERE key = ?', key)[0]; if (!known) await this.company(q, now); else if (Number(known.seen) < now - DAY) this.sql('UPDATE company SET seen = ? WHERE key = ?', now, key);
+    const week = weekOf(dateOf(now)), day = daysOf(week).indexOf(slot.date), was = this.sql('SELECT points, motor FROM result WHERE week = ? AND key = ? AND day = ?', week, key, day)[0], id = (await hash(this.build + idOf(d))).slice(0, 24); /* another version can give the same motor other points */ let points = Number(was?.points ?? 0);
     if (was?.motor !== id) {
       const lately = (this.judged.get(key) ?? []).filter((t) => t > now - 36e5); if (lately.length >= 60) throw new No(429, 'That is a lot of motors in one hour. Please try again later.'); this.judged.set(key, [...lately, now]); if (this.judged.size > 5000) this.judged.clear();
-      points = judge(o, d); if (points > 0) this.sql('INSERT INTO result VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET points = excluded.points, motor = excluded.motor, at = excluded.at WHERE excluded.points > points', week, key, day, points, id, now); /* only ever upwards */ this.held.clear();
+      points = judge(o, d); if (points > Number(was?.points ?? 0)) { this.sql('INSERT INTO result VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET points = excluded.points, motor = excluded.motor, at = excluded.at WHERE excluded.points > points', week, key, day, points, id, now); /* only ever upwards */ this.held.delete(week); }
     }
     const all = placed(this.rows(week)), mine: Place | undefined = all.find((r) => r.tag === tag); return { points, best: Math.max(points, Number(was?.points ?? 0)), total: mine?.points ?? sumOf([]), place: mine?.place ?? 0, count: all.length };
   }
-  /** The company leaves the table, and all that was kept of it is deleted. A hidden one stays hidden: only its results go. */
-  async leave(q: Record<string, unknown>) { const key = await hash(String(q.token)); this.sql('DELETE FROM result WHERE key = ?', key); this.sql('DELETE FROM company WHERE key = ? AND hidden = 0', key); this.held.clear(); }
+  /** The company leaves the table, and all that was kept of it is deleted. */
+  async leave(q: Record<string, unknown>) {
+    const key = await keyOf(q.token), known = this.sql('SELECT hidden FROM company WHERE key = ?', key)[0]; if (!known) return; // nobody: the results of the others need not be read again
+    this.sql('DELETE FROM result WHERE key = ?', key); this.sql(known.hidden ? `${BARE} AND key = ?` : 'DELETE FROM company WHERE key = ?', key); this.judged.delete(key); this.held.clear();
+  }
   /** For the owner of the site: take a company off the table, or put it back. */
   hide(tag: string, hidden: boolean) { this.sql('UPDATE company SET hidden = ? WHERE tag = ?', hidden ? 1 : 0, tag); this.held.clear(); return this.sql('SELECT tag, name, hidden FROM company WHERE tag = ?', tag)[0] ?? null; }
 }

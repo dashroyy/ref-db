@@ -1,6 +1,7 @@
 // The window in which a company gets its name and its logo: suggestions for the name, each part of the logo as a row of pictures, and how it all looks on paper and on the
 // side of a motor. Everything a person typed goes in as text, never as HTML. The company itself is kept in company.ts.
 
+import { SERVICE } from '../data/league.ts';
 import { ideaFor } from '../lib/game/company.ts';
 import type { Room } from '../lib/game/livery.ts';
 import { FACES, FILLS, INKS, PANEL, SHAPES, WEARS, ideasFor, paintOf, readMark, sameMark, type FaceKey, type FillKey, type Mark, type ShapeKey, type WearKey } from '../lib/game/mark.ts';
@@ -61,7 +62,7 @@ export function makeMaker(o: MakerHooks): { form: HTMLElement; shown(): void } {
   const form = h('form', { className: `maker${o.first ? ' brief' : ''}`, noValidate: true, onsubmit: (e: Event) => { e.preventDefault(); if (late) follow(); const n = called(); if (n) return o.save(n, m); name.setAttribute('aria-invalid', 'true'); say('A name needs at least one letter or number.', true); name.focus(); } },
     h('div', { className: 'mk-l' }, h('div', { className: 'co-row' }, h('label', { htmlFor: 'co-name' }, 'Name'), name, h('button', { type: 'button', textContent: 'Invent one', title: 'A name and a logo made up for you. Undo brings yours back', 'aria-label': 'Invent one: a name and a logo made up for you', onclick: () => { past.push({ m, name: name.value, text: text.value }); typing = false; const i = ideaFor(dice); name.value = i.name; text.value = ''; m = readMark({ ...i.mark, wear: m.wear }); suggest(); draw(); } })), said, sheet, side,
       h('div', { className: 'mk-h' }, h('h3', {}, 'Suggestions'), h('button', { type: 'button', textContent: 'More', 'aria-label': 'More suggestions', onclick: suggest }), back, ...(o.first ? [more] : [])), box), parts,
-    h('p', { className: 'hint' }, 'Name and logo stand on your bids and reports, over the range, and on every motor unless you choose “Not at all”. They are kept in this browser, and you can change them at any time.'),
+    h('p', { className: 'hint' }, 'Name and logo stand on your bids and reports, over the range, and on every motor unless you choose “Not at all”. They are kept in this browser, and you can change them at any time.', ...(SERVICE ? [' If your company is on the weekly table, they are sent there too, for everyone to see.'] : [])),
     h('div', { className: 'row' }, h('button', { type: 'button', textContent: o.first ? 'Skip' : 'Cancel', onclick: o.cancel }), h('button', { type: 'submit', className: 'main', textContent: o.known ? 'Save' : 'Found the company' })));
   suggest(); return { form, shown() { draw(); name.focus(); name.select(); } };
 }

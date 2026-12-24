@@ -5,7 +5,7 @@ import { idOf, readDesign, toContract, type Order } from './contract.ts';
 import { PROOFS } from './make.ts';
 import type { MotorDesign } from './motor.ts';
 import { codeFor, dailyOf, readCode, type Level } from './orders.ts';
-import { scoreOf, weighed } from './score.ts';
+import { scoreOf, weighed, type ScoreLine } from './score.ts';
 
 export const COUNTED = 5, MOST = 100 * COUNTED, SHOWN = 50, KEPT_WEEKS = 5;
 const dayAt = (t: number) => new Date(t).toISOString().slice(0, 10), DAY = 864e5;
@@ -16,13 +16,17 @@ export const endOf = (week: string) => Date.parse(week) + 7 * DAY;
 export interface Slot { date: string; level: Level; seed: number; code: string; open: boolean }
 /** The seven contracts of a week. One opens on its own day, and stays open until the week is over. */
 export const slotsOf = (week: string, now: number): Slot[] => daysOf(week).map((date) => { const { level, seed } = dailyOf(date); return { date, level, seed, code: codeFor(level, seed), open: Date.parse(date) <= now && now < endOf(week) }; });
-/** The open contract of this week that a code stands for, or null. */
-export function slotFor(code: unknown, now: number): Slot | null { const c = typeof code === 'string' ? readCode(code) : null; return c ? (slotsOf(weekOf(dayAt(now)), now).find((s) => s.open && s.level === c.level && s.seed === c.seed) ?? null) : null; }
+/** The contract of this week, the next or the last one that a code stands for, open or not, or null. The clock of a player can be wrong and a motor can come late, so a motor is told apart from one that never belonged here. */
+export function slotNear(code: unknown, now: number): Slot | null { const c = typeof code === 'string' ? readCode(code) : null, week = Date.parse(weekOf(dayAt(now))); return c ? ([0, 7, -7].flatMap((d) => slotsOf(dayAt(week + d * DAY), now)).find((s) => s.level === c.level && s.seed === c.seed) ?? null) : null; }
+/** The same, if it is open now. */
+export const slotFor = (code: unknown, now: number): Slot | null => { const s = slotNear(code, now); return s?.open ? s : null; };
 
 /** The motor as the order allows it, or null if it is none or has something that a contract does not allow, such as a propellant with other values. */
 export function motorFor(o: Order, v: unknown): MotorDesign | null { const d = readDesign(v); return d && PROOFS.some((p) => p.factor === (d.make?.proof ?? 0)) && idOf(toContract(d, o).design) === idOf(d) ? d : null; }
-/** Points on the table: the four lines against the rival, 0 to 100 with one decimal. The call is left out, because nobody but the player's own browser saw it. 0 if the design misses a line or the batch is sent back. */
-export function judge(o: Order, d: MotorDesign): number { const s = scoreOf(o, d, null); return s.state === 'accepted' ? Math.round(10 * weighed(s.lines)) / 10 : 0; }
+/** Points on the table: the four lines against the rival, 0 to 100 with one decimal. The call is left out, because nobody but the player's own browser saw it. */
+export const worth = (lines: ScoreLine[]) => Math.round(10 * weighed(lines)) / 10;
+/** The points of a design, worked out from nothing. 0 if it misses a line or the batch is sent back. */
+export function judge(o: Order, d: MotorDesign): number { const s = scoreOf(o, d, null); return s.state === 'accepted' ? worth(s.lines) : 0; }
 /** The points of a week out of those of its days. */
 export const sumOf = (days: readonly (number | null)[]) => Math.round(10 * days.filter((p): p is number => p !== null).sort((a, b) => b - a).slice(0, COUNTED).reduce((a, b) => a + b, 0)) / 10;
 
@@ -34,7 +38,11 @@ export function placed(rows: readonly Row[]): Place[] {
   const all = rows.map((r) => ({ ...r, points: sumOf(r.days), place: 0 })).filter((r) => r.points > 0).sort((a, b) => b.points - a.points || a.at - b.at || (a.tag < b.tag ? -1 : 1));
   all.forEach((r, i) => { r.place = i && all[i - 1].points === r.points ? all[i - 1].place : i + 1; }); return all;
 }
+/** A row as everyone sees it. When its points came is nobody's business. */
+export type Shown = Omit<Place, 'at'>;
 /** What the service answers when it is asked for the table. `last`: the first three of the week before. */
-export interface Table { week: string; ends: number; count: number; rows: Place[]; last: { week: string; rows: Pick<Place, 'place' | 'name' | 'mark' | 'points' | 'tag'>[] } | null }
+export interface Table { week: string; ends: number; count: number; rows: Shown[]; last: { week: string; rows: Pick<Place, 'place' | 'name' | 'mark' | 'points' | 'tag'>[] } | null }
 /** What it answers to a result. `points`: of this motor. `best`: of this contract so far. */
 export interface Told { points: number; best: number; total: number; place: number; count: number }
+/** The status of a refusal says what becomes of a motor. 400: it will never be taken. Any other, or no answer at all: not now, so the page keeps the motor and sends it again. The first pages of the table keep it only for 429 and from 500 on, so the service says "not now" with one of these. */
+export const NEVER = 400, LATER = 503;
