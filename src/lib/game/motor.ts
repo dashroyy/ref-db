@@ -1,11 +1,11 @@
 // The game's motor: a design, and what happens when it fires. It joins functions that the topic pages already use
 // (burn-back, the flow along the port with erosive burning, Lamé, the nozzle), so a formula is never written twice.
-// Units: mm, MPa, s, N, kg, °C. Quasi-steady: no ignition transient.
+// Units: mm, MPa, s, N, kg, °C. Quasi-steady: no ignition transient, and no gas stored in the chamber.
 // The propellant is invented for the game, with the textbook-level values of the site's worked example.
 
 import { burnBack, frontRadii, type BurnBack, type GrainGeometry, type Port } from '../grain.ts';
 import { hoopLame, pLame } from '../pv.ts';
-import { thrustCoefficient, divergence, machFromArea } from '../nozzle.ts';
+import { thrustCoefficient, separatedThrust, separationStart, throatHeatScaling, divergence, machFromArea } from '../nozzle.ts';
 import { constantPort } from '../erosive.ts';
 import { threadedClosure } from '../closures.ts';
 import { burnPort, type PortBurn } from './portburn.ts';
@@ -14,7 +14,7 @@ import type { Make } from './make.ts';
 
 export const GAME_PROPELLANT = PROPELLANTS.a;
 export const T_REF = 20; // °C, the temperature at which `a` holds
-export const P_AMB = 0.1013; // MPa
+export const P_AMB = 0.1013; // MPa, the outside pressure at sea level
 
 export interface MotorDesign {
   caseOd: number; wall: number; // mm
@@ -51,13 +51,23 @@ export const closureOf = (d: MotorDesign) => CLOSURES[d.closureMat ?? 'al'] ?? C
 
 /** Cracks that run along the whole charge from the port surface. Both faces burn. */
 export interface Cracks { count: number; depth: number }
-/** Throat erosion, radial: `rate` mm/s at the pressure `pRef`, rising as p^m. The illustrative values of the nozzle page. */
-export const THROAT_WEAR = { rate: 0.1, pRef: 7, m: 0.8 };
+/** Throat erosion, radial: `rate` mm/s of graphite behind propellant A at the pressure `pRef` in a throat of `dRef` mm, the illustrative values of the nozzle page. It rises as p^m, and as the heat does in a smaller throat (wearRate). */
+export const THROAT_WEAR = { rate: 0.1, pRef: 7, m: 0.8, dRef: 50 };
 /** `weldFlaw`: depth (mm) of a long lack-of-fusion flaw in the seam. The wall left under it carries the hoop load. */
 /** `built`: this motor against its drawing, as ratios (1 is nominal): burn rate, burning area, throat area, wall, strength. */
 export interface Built { rate: number; area: number; throat: number; wall: number; strength: number }
+/**
+ * The parts of the model that can be switched off, so that the effect of each one alone can be tested and shown (`erosion: 0` does it for erosive
+ * burning). separation: the thrust once the jet has left the wall (off: a cone that always flows full, and no thrust below P_THRUST). combustion:
+ * c* is not all delivered. wear: the throat wears with the gas and with its size. mass: a motor with more burning area holds more charge.
+ * floor: the chamber stays above the outside pressure while the charge burns.
+ */
+export type Term = 'separation' | 'combustion' | 'wear' | 'mass' | 'floor';
+export const TERMS: readonly Term[] = ['separation', 'combustion', 'wear', 'mass', 'floor'];
 export interface FiringConditions {
-  tempC: number; cracks?: Cracks; weldFlaw?: number; built?: Built; wear?: number;
+  tempC: number; cracks?: Cracks; weldFlaw?: number; built?: Built; wear?: number; // wear: the rate of graphite in mm/s, in place of THROAT_WEAR.rate
+  outside?: number; // MPa, the pressure outside: P_AMB by default. The burst of the case is still judged as at sea level, a simplification of at most 0.1 MPa
+  off?: readonly Term[]; // what to leave out
   holds?: boolean; // for the study of a design: nothing can burst
   erosion?: number; // scale of the erosive burning: 1 by default, 0 is off (the gas still speeds up along the port)
 }
@@ -65,8 +75,10 @@ export interface FiringConditions {
 /**
  * `p` is the pressure that drives the nozzle and `pHead` the pressure at the front of the charge, which the case has to hold.
  * `y` is the web burned at the front and `yAft` at the aft end; `eta` is the burn rate at the aft end ÷ that of still gas.
+ * `mdot` is the gas through the throat, kg/s: use it and not p·At/c*, because c* is not all delivered (`cEff` is the share of it) and because the
+ * throat does not choke in the last of the tail. `free` is the free volume of the chamber, mm³. The last frame only marks the end: no pressure and no gas.
  */
-export interface Frame { t: number; y: number; p: number; F: number; hoop: number; throat: number; pHead: number; yAft: number; eta: number } // throat: diameter, mm
+export interface Frame { t: number; y: number; p: number; F: number; hoop: number; throat: number; pHead: number; yAft: number; eta: number; mdot: number; free: number; cEff: number } // throat: diameter, mm
 export interface Firing {
   frames: Frame[]; // ends at the burst if there is one
   tempC: number; // °C, of the motor before ignition
@@ -76,7 +88,7 @@ export interface Firing {
   peak: number; // MPa, reached, at the front of the charge
   burnTime: number; impulse: number; // s, N·s, up to the end of the frames
   action: number; // s, the burn time to quote: from 10% of the peak on the way up to 10% on the way down
-  propMass: number;
+  propMass: number; // kg, as built: the burning area summed over the web is the volume of the charge, so more area at every web is more charge
   areaRatio: number; // largest ÷ smallest burning area over the main burn, without cracks
 }
 
@@ -153,8 +165,49 @@ export function ringOf(d: MotorDesign): number {
  * less time to speed up. The slow layer of gas along the wall takes about 1%.
  */
 export const nozzleLoss = (d: MotorDesign) => ({ particles: Math.min(0.15, 0.04 * (propOf(d).ash / 0.3) * Math.sqrt(50 / d.throatD)), wall: 0.01 });
-/** Below this chamber pressure, MPa, the thrust of the nozzle is not counted. */
+/** The old cut: no thrust was counted below this chamber pressure, MPa. The firing uses it only with the term `separation` switched off. */
 export const P_THRUST = 4 * P_AMB;
+/**
+ * Thrust in N at a chamber pressure p, with the throat as worn and any pressure outside: what the nozzle loses comes off, and the jet may have left the wall.
+ * Never below zero: with a cone a hundred times as large as its throat the formula ends below it in the last of the tail, where it is an extrapolation.
+ */
+export function thrustOf(d: MotorDesign, p: number, throatD = d.throatD, outside = P_AMB): number {
+  const lost = nozzleLoss(d); return (1 - lost.particles - lost.wall) * Math.max(0, separatedThrust(propOf(d).gamma, (d.exitD / throatD) ** 2, p, outside, divergence(d.coneDeg)).cf) * p * ((Math.PI * throatD * throatD) / 4);
+}
+/** The chamber pressure below which the jet is off the wall of the cone, MPa. */
+export const leavesWall = (d: MotorDesign, throatD = d.throatD, outside = P_AMB) => separationStart(propOf(d).gamma, (d.exitD / throatD) ** 2, outside);
+
+/**
+ * Combustion that is not finished. The c* of the table is that of gas in which all has burned. Particles burn slowly, and in a chamber that is small for its
+ * throat the gas leaves before they are done. The trend with the stay time is in NASA SP-8039 (section 2.3.1.1, p. 40-42), which has no general law for it; `loss` and `tau` (ms) are
+ * game values, good for 2 to 60 ms. They stand for the slow burning of particles: with almost none in the exhaust the loss vanishes.
+ */
+export const COMBUSTION = { loss: 0.07, tau: 12 };
+/** Delivered c* ÷ that of the table, for gas that stays `ms` milliseconds. */
+export const burnedShare = (P: Pick<Propellant, 'ash'>, ms: number) => 1 - COMBUSTION.loss * Math.min(1.2, P.ash / 0.3) * Math.exp(-ms / COMBUSTION.tau);
+
+/** Radial wear of the throat, mm/s, and its parts as ratios. It goes with the heat transfer at the throat, p^0.8 ÷ D^0.2 (nozzle.ts), and with what the insert is made of; `gas` is a game value of each propellant. */
+export function wearRate(d: MotorDesign, p: number, throatD = d.throatD, rate = THROAT_WEAR.rate) {
+  const insert = insertOf(d).wear, gas = propOf(d).attack, size = throatHeatScaling(1, throatD, 1, THROAT_WEAR.dRef), pressure = throatHeatScaling(p, 1, THROAT_WEAR.pRef, 1); return { rate: rate * insert * gas * size * pressure, insert, gas, size, pressure };
+}
+
+/**
+ * The entrance of the nozzle, from the end of the charge to the throat, mm: x from the end of the charge, and the radius. It starts where the
+ * insulation behind the charge ends, and leaves room for the seal groove. It is never tighter than the throat. The start of nozzlePath (outline.ts), which a test compares.
+ */
+export function entranceOf(d: MotorDesign): [x: number, r: number][] {
+  const k = d.caseOd / 200, rt = d.throatD / 2, Ri = grainOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, endsOf(d) - d.insulation), caseRi(d) - 9 * k), r3 = Math.max(Ri * 0.43, rt + 7 * k), r2 = Math.max(Ri * 0.66, r3 + 5 * k);
+  return [[24 * k, start], [34 * k, Math.min(start - 3 * k, Ri - 12 * k)], [50 * k, r2], [70 * k, r3], [88 * k, rt + 4.4 * k], [98 * k, rt + 0.7 * k], [106 * k, rt]];
+}
+const domeRoom = (d: MotorDesign) => d.caseOd * 0.5 * (d.dome ?? 0.5) - (domeWallOf(d) - 1) * d.wall; // depth of the dome inside its metal
+const endsOf = (d: MotorDesign) => Math.min(endInsulOf(d), d.insulation + 0.1 * grainOd(d), domeRoom(d) - 0.02 * d.caseOd); // insulation of the ends as drawn
+/** The free volumes in front of the charge (a round dome) and behind it, up to the throat, mm³. The model of the chamber (`spaces` in chamber.ts) has the same two, and a test compares them; this file cannot take them from there, because that one starts from here. */
+export function endSpaces(d: MotorDesign): [front: number, aft: number] {
+  const bore = grainOd(d) / 2, dome = 0.05 * d.caseOd + domeRoom(d) - endsOf(d); let aft = 0, x = 0, r = bore; for (const [X, R] of entranceOf(d)) { aft += (Math.PI / 3) * (X - x) * (r * r + r * R + R * R); x = X; r = R; }
+  return [(2 / 3) * dome * Math.PI * bore * bore, aft];
+}
+/** The free volume before ignition, mm³: the port, the gaps between segments and the two ends. */
+export const freeSpace = (d: MotorDesign, bb: BurnBack) => { const [front, aft] = endSpaces(d); return front + aft + (Math.PI / 4) * grainOd(d) ** 2 * d.grainLength - bb.propVolume; };
 
 /** The action time of a trace: when the pressure at the front first and last crosses a tenth of its peak, s. */
 export function actionOf(frames: Frame[], peak = frames.reduce((m, f) => Math.max(m, f.pHead), 0)): [number, number] {
@@ -165,11 +218,12 @@ export function actionOf(frames: Frame[], peak = frames.reduce((m, f) => Math.ma
 
 /** A motor and its conditions, as the burn along the port takes them. */
 function burnOf(d: MotorDesign, c: FiringConditions, bb: BurnBack): PortBurn {
-  const as = c.built ?? AS_DRAWN, pr = propOf(d), wear = (c.wear ?? THROAT_WEAR.rate) * insertOf(d).wear, all = burningAreas(bb, d.grainLength, c.cracks, as.area); // `c.wear` is the rate of graphite
+  const as = c.built ?? AS_DRAWN, pr = propOf(d), all = burningAreas(bb, d.grainLength, c.cracks, as.area), on = (t: Term) => !c.off?.includes(t), one = wearRate(d, THROAT_WEAR.pRef, THROAT_WEAR.dRef, c.wear), rate = on('wear') ? one.rate : one.rate / one.gas;
   return {
     bb, area: (s) => all[bb.steps.indexOf(s)],
     rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar, gamma: pr.gamma, erosion: c.erosion ?? 1,
-    throatD: d.throatD * Math.sqrt(as.throat), wear: (p) => wear * (p / THROAT_WEAR.pRef) ** THROAT_WEAR.m, floor: P_AMB,
+    throatD: d.throatD * Math.sqrt(as.throat), wear: (p, D) => rate * throatHeatScaling(p, on('wear') ? D : THROAT_WEAR.dRef, THROAT_WEAR.pRef, THROAT_WEAR.dRef), floor: c.outside ?? P_AMB, held: on('floor'),
+    space: freeSpace(d, bb), cEff: on('combustion') ? (stay) => burnedShare(pr, 1000 * stay) : undefined,
   };
 }
 const AS_DRAWN: Built = { rate: 1, area: 1, throat: 1, wall: 1, strength: 1 };
@@ -183,15 +237,15 @@ export function startPressure(d: MotorDesign, c: FiringConditions, bb: BurnBack)
 export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBack(grainOf(d))): Firing {
   const as = c.built ?? AS_DRAWN, pr = propOf(d), ri = caseRi(d), ro = ri + d.wall * as.wall;
   const strong = strengths(d, as, c.weldFlaw ?? 0), burstPressure = Math.min(strong.case, strong.dome, strong.closure), weakest = (['case', 'dome', 'closure'] as const).find((k) => strong[k] === burstPressure)!;
-  const lost = nozzleLoss(d), good = 1 - lost.particles - lost.wall, lambda = divergence(d.coneDeg);
-  const thrust = (p: number, D: number) => (p > P_THRUST ? Math.max(0, good * thrustCoefficient(pr.gamma, (d.exitD / D) ** 2, p, P_AMB, lambda).cf * p * ((Math.PI * D * D) / 4)) : 0);
+  const off = (t: Term) => c.off?.includes(t), outside = c.outside ?? P_AMB, lost = nozzleLoss(d), full = (p: number, D: number) => (p > P_THRUST ? Math.max(0, (1 - lost.particles - lost.wall) * thrustCoefficient(pr.gamma, (d.exitD / D) ** 2, p, outside, divergence(d.coneDeg)).cf * p * ((Math.PI * D * D) / 4)) : 0); // `full`: the cone that never lets go
+  const thrust = (p: number, D: number) => (off('separation') ? full(p, D) : thrustOf(d, p, D, outside));
 
   const frames: Frame[] = [];
   let burst: Firing['burst'] = null, impulse = 0;
   burnPort(burnOf(d, c, bb), (m) => {
     const prev = frames[frames.length - 1], over = !c.holds && m.pHead >= burstPressure;
-    if (over && !prev) { m.p *= burstPressure / m.pHead; m.pHead = burstPressure; }
-    let f: Frame = { t: m.t, y: m.y, p: m.p, F: thrust(m.p, m.throat), hoop: hoopLame(m.pHead, ri, ro), throat: m.throat, pHead: m.pHead, yAft: m.yAft, eta: m.eta };
+    if (over && !prev) { const k = burstPressure / m.pHead; m.p *= k; m.mdot *= k; m.pHead = burstPressure; }
+    let f: Frame = { t: m.t, y: m.y, p: m.p, F: thrust(m.p, m.throat), hoop: hoopLame(m.pHead, ri, ro), throat: m.throat, pHead: m.pHead, yAft: m.yAft, eta: m.eta, mdot: m.mdot, free: m.free, cEff: m.cEff };
     if (over && prev) f = { ...mixed(prev, f, (burstPressure - prev.pHead) / (m.pHead - prev.pHead)), pHead: burstPressure };
     if (over) burst = { t: f.t, p: burstPressure, y: f.y };
     if (prev) impulse += ((f.F + prev.F) / 2) * (f.t - prev.t);
@@ -200,17 +254,17 @@ export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBac
   const main = bb.steps.filter((s) => s.burnArea > 0 && s.y <= bb.web + 1e-9).map((s) => s.burnArea), peak = Math.max(...frames.map((f) => f.pHead)), [from, to] = actionOf(frames, peak);
   return {
     frames, tempC: c.tempC, burst, weakest, burstPressure, impulse, peak, burnTime: frames[frames.length - 1].t, action: to - from,
-    propMass: bb.propVolume * 1e-9 * pr.rhoP, areaRatio: Math.max(...main) / Math.min(...main),
+    propMass: bb.propVolume * 1e-9 * pr.rhoP * (off('mass') ? 1 : as.area), areaRatio: Math.max(...main) / Math.min(...main),
   };
 }
 /** The state between two frames, at a share k of the way. */
-const mixed = (a: Frame, b: Frame, k: number): Frame => { const mix = (x: number, y: number) => x + k * (y - x); return { t: mix(a.t, b.t), y: mix(a.y, b.y), p: mix(a.p, b.p), F: mix(a.F, b.F), hoop: mix(a.hoop, b.hoop), throat: mix(a.throat, b.throat), pHead: mix(a.pHead, b.pHead), yAft: mix(a.yAft, b.yAft), eta: mix(a.eta, b.eta) }; };
+const mixed = (a: Frame, b: Frame, k: number): Frame => { const mix = (x: number, y: number) => x + k * (y - x); return { t: mix(a.t, b.t), y: mix(a.y, b.y), p: mix(a.p, b.p), F: mix(a.F, b.F), hoop: mix(a.hoop, b.hoop), throat: mix(a.throat, b.throat), pHead: mix(a.pHead, b.pHead), yAft: mix(a.yAft, b.yAft), eta: mix(a.eta, b.eta), mdot: mix(a.mdot, b.mdot), free: mix(a.free, b.free), cEff: mix(a.cEff, b.cEff) }; };
 
 /** The state at a time t, by linear interpolation; zero outside the firing. */
 export function frameAt(f: Firing, t: number): Frame {
   const a = f.frames, last = a[a.length - 1];
-  if (t < 0) return { ...a[0], t, p: 0, F: 0, hoop: 0, pHead: 0 };
-  if (t >= last.t) return { ...last, t, p: 0, F: 0, hoop: 0, pHead: 0 };
+  if (t < 0) return { ...a[0], t, p: 0, F: 0, hoop: 0, pHead: 0, mdot: 0 };
+  if (t >= last.t) return { ...last, t, p: 0, F: 0, hoop: 0, pHead: 0, mdot: 0 };
   let lo = 0, hi = a.length - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m].t <= t) lo = m; else hi = m; }
   return { ...mixed(a[lo], a[hi], (t - a[lo].t) / (a[hi].t - a[lo].t || 1)), t };

@@ -25,11 +25,12 @@ test('the look-test motor meets the sample contract lines it claims', () => {
 
 test('the pressure balance holds: p = (rho a c* Kn)^(1/(1-n))', () => {
   const s = bb.steps[40], At = (Math.PI * D.throatD ** 2) / 4;
-  const p = (kn: number) => ((P.rhoP * P.a * P.cStar * kn) / 1e9) ** (1 / (1 - P.n)), plain = fire(D, { tempC: 20, wear: 0, erosion: 0 }, bb);
+  const p = (kn: number, cEff: number) => ((P.rhoP * P.a * cEff * P.cStar * kn) / 1e9) ** (1 / (1 - P.n)), // the c* that is delivered
+     plain = fire(D, { tempC: 20, wear: 0, erosion: 0 }, bb);
   // with no erosive burning only the fall of the pressure along the port is left, and it takes 1 to 2% off
-  const at = plain.frames.reduce((m, q) => (Math.abs(q.y - s.y) < Math.abs(m.y - s.y) ? q : m)); near(at.p, p(s.burnArea / At), 0.01);
+  const at = plain.frames.reduce((m, q) => (Math.abs(q.y - s.y) < Math.abs(m.y - s.y) ? q : m)); near(at.p, p(s.burnArea / At, at.cEff), 0.01);
   // a port much larger than the throat: the balance itself
-  const small = { ...D, throatD: 15 }, a = fire(small, { tempC: 20, wear: 0, erosion: 0, holds: true }, bb).frames[0]; near(a.p, p(bb.steps[0].burnArea / ((Math.PI * 15 ** 2) / 4)), 1e-3); near(a.pHead, a.p, 1e-3);
+  const small = { ...D, throatD: 15 }, a = fire(small, { tempC: 20, wear: 0, erosion: 0, holds: true }, bb).frames[0]; near(a.p, p(bb.steps[0].burnArea / ((Math.PI * 15 ** 2) / 4), a.cEff), 1e-3); near(a.pHead, a.p, 1e-3);
 });
 
 test('a hot motor burns faster at a higher pressure, for nearly the same impulse', () => {
@@ -74,9 +75,9 @@ test('the crack area falls to zero as the web burns away', () => {
 
 test('frames interpolate, and the pressure is zero before and after the burn', () => {
   const a = good.frames[20], b = good.frames[21], m = frameAt(good, (a.t + b.t) / 2);
-  for (const k of ['p', 'pHead', 'y', 'yAft', 'eta', 'throat', 'F', 'hoop'] as const) near(m[k], (a[k] + b[k]) / 2, 1e-9, k);
+  for (const k of ['p', 'pHead', 'y', 'yAft', 'eta', 'throat', 'F', 'hoop', 'mdot', 'free', 'cEff'] as const) near(m[k], (a[k] + b[k]) / 2, 1e-9, k);
   assert.equal(frameAt(good, -0.1).p, 0); assert.equal(frameAt(good, -0.1).pHead, 0);
-  assert.equal(frameAt(good, good.burnTime + 1).F, 0);
+  assert.equal(frameAt(good, good.burnTime + 1).F, 0); assert.equal(frameAt(good, good.burnTime + 1).mdot, 0);
 });
 
 test('the drawn burning surface has the port area of the burn-back', () => {
@@ -112,8 +113,8 @@ test('what leaves through the nozzle is the charge, also with a worn throat and 
   const slotted = { ...D, port: { kind: 'slots', slots: 9, coreD: 70, slotW: 10.5, slotD: 106 } as const, throatD: 48 };
   for (const d of [D, slotted, { ...D, port: { kind: 'circular', d: 80 } as const }]) for (const tempC of [-40, 60]) {
     const f = fire(d, { tempC, holds: true });
-    let kg = 0; f.frames.forEach((q, i) => { if (i) { const b = f.frames[i - 1]; kg += (((q.p * q.throat ** 2 + b.p * b.throat ** 2) / 2) * (Math.PI / 4) * (q.t - b.t)) / P.cStar; } });
-    near(kg, f.propMass, 0.004, `${d.port.kind} at ${tempC} °C`);
+    let kg = 0; f.frames.forEach((q, i) => { if (i) { const b = f.frames[i - 1]; kg += ((q.mdot + b.mdot) / 2) * (q.t - b.t); if (q.p > 0.2) near(q.mdot, (q.p * (Math.PI / 4) * q.throat ** 2) / (q.cEff * P.cStar), 1e-9, 'p·At ÷ delivered c*'); } });
+    near(kg, f.propMass, 0.002, `${d.port.kind} at ${tempC} °C`);
   }
 });
 

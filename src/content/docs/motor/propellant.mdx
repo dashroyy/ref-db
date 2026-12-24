@@ -47,6 +47,32 @@ exactly which numbers to ask for.
 | Temperature sensitivity of burn rate | $\sigma_p$ | % change in burn rate for each kelvin of grain temperature, at constant pressure | Hot-day MEOP (below) |
 | Temperature sensitivity of pressure | $\pi_K$ | % change in chamber pressure for each kelvin, at constant $K_n$ | MEOP and burn time (below) |
 | Density, characteristic velocity | $\rho_p$, $c^*$ | Mass for each volume; gas made for each unit of throat flow | Pressure, thrust, mass fraction |
+| Efficiency of $c^*$ | $\eta_{c^*}$ | The part of the table value that the motor delivers, because the combustion does not finish in the chamber | Pressure, thrust, specific impulse (below) |
+
+### How much of c\* the motor delivers
+
+The $c^*$ in a data sheet is a table value: that of gas in which all the propellant has burned. The 1540 m/s of the
+examples on this site is a value of this kind. A motor delivers a little less. The worked example of
+[Static firing](../../verify/static-firing/#worked-example-a-synthetic-firing-of-the-300-mm-motor) has 1494 m/s, which
+is 97%. The efficiency goes into the pressure balance as well: with $n = 0.35$, a $c^*$ that is 3% lower gives a pressure that is 4.6% lower.
+
+What decides the loss is the time that the gas stays in the chamber before it leaves through the throat. A particle that
+is still burning there has given only part of its heat. The **stay time** is the mass of gas in the chamber divided by the mass flow:
+
+$$
+\tau = \frac{\rho_{\text{gas}}\,V}{\dot m} = \frac{V}{\Gamma^2\,c^* A_t}
+\qquad
+\Gamma^2 = \gamma\left(\frac{2}{\gamma+1}\right)^{\frac{\gamma+1}{\gamma-1}}
+$$
+
+where $V$ is the free volume. The pressure cancels: only the free volume and the throat area count. For $\gamma = 1.2$,
+$\Gamma^2 = 0.421$. The port of the 300 mm motor (100 mm bore, 1.0 m long) with its 50 mm throat gives 6.2 ms at
+ignition. When the web has burned to 300 mm the volume is nine times as large, and the gas stays 56 ms.
+
+NASA SP-8039 describes small motors that delivered clearly less than the sum of the other losses predicted. The short
+stay time was the cause: with the same propellant and the same nozzle, a stay time 1.75 times as long let more of the
+particles burn. Thus expect the lowest efficiency at ignition, in a small motor, and in a tight port with a large
+throat. The monograph gives no general law, and says that this efficiency comes from firings. Use motors with a stay time like that of yours.
 
 ### Temperature: why the hot day sets MEOP
 
@@ -398,7 +424,8 @@ the approved list of your programme applies.
   and propellant mechanical properties).
 - NASA SP-8064, *Solid Propellant Selection and Characterization* (1971).
 - NASA SP-8073, *Solid Propellant Grain Structural Integrity Analysis* (1973).
-- NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971).
+- NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (free on NTRS, 19720011135) (the stay time
+  of the gas and the combustion efficiency: section 2.3.1.1, eq. 39).
 - *ICRPG/JANNAF Solid Propellant Mechanical Behavior Manual*, CPIA Publication 21.
 - M. L. Williams, R. F. Landel & J. D. Ferry, "The temperature dependence of relaxation mechanisms in amorphous
   polymers and other glass-forming liquids", *J. Am. Chem. Soc.* 77 (1955) 3701–3707.

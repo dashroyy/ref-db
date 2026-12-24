@@ -138,6 +138,42 @@ and the Ariane 5 boosters both had low-frequency pressure and thrust oscillation
 it, because the frequencies are low. The cures are in the geometry: the size, shape and stiffness of the inhibitors,
 and the shape of the steps in the port.
 
+## The bulk mode and L\*
+
+At a low pressure there is one more way to oscillate, and it is not a sound wave. The pressure in the whole chamber
+rises and falls together. The motor burns in puffs, a few to some tens in a second, and it can go out between them.
+This is the **bulk mode**, also called chuffing or $L^*$ instability.
+
+It follows from the mass balance of the chamber. The gas made, less the gas that leaves, stays in the free volume $V$.
+For a small change that grows as $e^{st}$:
+
+$$
+\tau\,s = R_p(s) - 1
+\qquad
+\tau = \frac{L^*}{\Gamma^2\,c^*}
+\qquad
+L^* = \frac{V}{A_t}
+$$
+
+$\tau$ is the time that the gas stays in the chamber ([Propellant](../propellant/#how-much-of-c-the-motor-delivers)), and
+$L^*$, the free volume over the throat area, is the usual way to give it. The 1 is the nozzle, which passes gas in
+proportion to the pressure. On the edge of steady burning, $s = i\omega$. The part of $R_p$ in phase with the pressure
+is 1 there, and that gives the frequency. The part ahead of the pressure gives the shortest stay time that keeps the burning steady.
+
+- **A small free volume is the danger.** With a long stay time the chamber evens out the changes of the burn rate. With a
+  short one it follows them. Thus the risk is highest at ignition, when the port is at its smallest.
+- **A low pressure makes it worse.** The response of the propellant goes with $\omega\kappa/r^2$, where $\kappa$ is the
+  thermal diffusivity of the solid and $r$ the burn rate: a slow flame has a thick heated layer, and this layer is slow
+  to follow. The $L^*$ that is needed goes as $1/r^2$, so as $p^{-2n}$. With $n = 0.35$, a motor at 1 MPa needs five
+  times the $L^*$ that it needs at 10 MPa.
+- **Most motors have plenty.** The port of the 300 mm motor (100 mm bore, 1.0 m long, 50 mm throat) has $L^* = 4.0$ m at
+  ignition, and more with each millimetre of web. The ones to check are a low-pressure motor with a large throat, a
+  short charge, and a start at the cold limit.
+
+There is no table value for the $L^*$ that is needed. $R_p$ has to be measured for the propellant, at the pressure of
+the motor, or the limit found in small motors with a variable free volume. The balance holds for small changes, for a gas
+that stays at the same temperature, and only while the throat is choked. It does not say if a motor goes out for good.
+
 ## Mitigation
 
 - **Break the symmetry of the port.** A tangential mode needs a round, symmetrical port. Radial slots, star points or
@@ -225,6 +261,7 @@ response between 1.5 and 3.5 kHz (an illustrative band). Push **Load worked exam
 - **Particle damping** is for one particle size in this tool. Real oxide has a distribution of sizes, which changes
   along the motor.
 - **Vortex shedding** needs a flow analysis of the port and of the inhibitors.
+- **The bulk mode** is not in the calculator, because it needs the measured response at low frequency.
 
 ## In the specifications
 

@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acrossAt, alongModes, gasAt, headOf, modesAt, responseOf, spaces, FEED, type Space } from '../src/lib/game/chamber.ts';
-import { readDesign, setField, SANDBOX, FIELDS } from '../src/lib/game/contract.ts';
+import { acrossAt, alongModes, bulkEdge, bulkMode, gasAt, headOf, modesAt, responseAt, responseOf, spaces, stayTime, FEED, type Space } from '../src/lib/game/chamber.ts';
+import { burnBackOf, choose, randomDesign, readDesign, setField, setPort, SANDBOX, FIELDS } from '../src/lib/game/contract.ts';
 import { gripsOf } from '../src/game/shape.ts';
 import { outlineOf, spaceOf } from '../src/game/geometry.ts';
 import { constantPort } from '../src/lib/erosive.ts';
 import { gasConstant } from '../src/lib/game/heat.ts';
 import { longitudinal, soundSpeed, transverse } from '../src/lib/instability.ts';
-import { propOf } from '../src/lib/game/motor.ts';
+import { endSpaces, entranceOf, fire, freeSpace, frameAt, propOf, TERMS } from '../src/lib/game/motor.ts';
 
 const near = (a: number, b: number, share: number, what: string) => assert.ok(Math.abs(a - b) <= share * Math.abs(b), `${what}: ${a}, not ${b}`);
 const s = spaceOf(SANDBOX), At = (Math.PI * SANDBOX.throatD ** 2) / 4, P = propOf(SANDBOX), now = { p: 7, throat: SANDBOX.throatD, portArea: 7000 };
@@ -56,4 +56,29 @@ test('a handle on the motor moves its size by what the pointer moved', () => {
 
 test('the envelope is gone, and an old link that has one still opens', () => {
   assert.ok(!FIELDS.some((f) => f.key.startsWith('env'))); const d = readDesign({ ...SANDBOX, envD: 240, envL: 1300 })!; assert.ok(d && !('envD' in d) && !('envL' in d));
+});
+
+test('the free volumes at the ends of the charge are those of the drawn chamber', () => {
+  let seed = 11; const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  for (const d of [SANDBOX, setField(SANDBOX, 'dome', 0.3, true), setField(SANDBOX, 'endInsulation', 14, true), setField(SANDBOX, 'throatD', 68, true), choose(SANDBOX, 'caseMat', 'carbon'), ...Array.from({ length: 60 }, () => randomDesign(r))]) {
+    const v = spaceOf(d), bb = burnBackOf(d, 160), t = spaces(v, bb.portArea0), [front, aft] = endSpaces(d), m = JSON.stringify(d); near(front, t[0][0] * t[0][1], 1e-9, `front ${m}`); near(aft, t[2][0] * t[2][1], 1e-9, `aft ${m}`);
+    entranceOf(d).forEach(([x, rad], i) => { near(d.grainLength / 2 + x, v.path[i][0], 1e-9, 'x'); near(rad, v.path[i][1], 1e-9, 'r'); }); if ((d.segments ?? 1) === 1) near(freeSpace(d, bb), t.reduce((q, [l, a]) => q + l * a, 0), 0.002, m);
+  }
+});
+
+test('how long the gas stays: gas held ÷ flow, whatever the pressure', () => {
+  const V = 7.2e6; for (const p of [1, 7, 15]) near(stayTime(V, At, P.cStar, P.gamma), (V * 1e-9 * p * 1e6) / (gasConstant(P) * P.tFlame) / ((p * At) / P.cStar), 1e-6, `${p} MPa`); near(1000 * stayTime(V, At, P.cStar, P.gamma), 7.69, 1e-3, 'ms');
+});
+
+test('the bulk mode: the edge of the balance, and which chambers are too small', () => {
+  for (const [n, O, tau] of [[0.25, 6.7, 0.068], [0.35, 4.51, 0.142], [0.45, 3.15, 0.224]]) { const e = bulkEdge(n)!; near(e.O, O, 0.002, `Ω at n ${n}`); near(e.tau, tau, 0.004, `stay time at n ${n}`); near(responseAt(e.O, n)[0], 1, 1e-6, 'in step'); near(responseAt(e.O, n)[1], e.O * e.tau, 1e-9, 'ahead'); }
+  assert.equal(bulkEdge(0.1), null, 'a burn rate that hardly follows the pressure never puffs'); near(responseAt((2 * Math.PI * 658 * 1.8e-7) / 0.008 ** 2, 0.35)[0], responseOf(658, 8, 0.35), 1e-12, 'the same response as the notes of the chamber'); near(responseAt(1e-9, 0.35)[0], 0.35, 1e-6, 'slow change');
+  // which side is the unstable one: τ·s = R(s) − 1 has a root that grows just below the edge. R along the real direction from its values on the imaginary axis (it is analytic: dR/ds = dR/d(iω))
+  const e = bulkEdge(0.35)!, h = 1e-5, a = responseAt(e.O - h, 0.35), b = responseAt(e.O + h, 0.35), dR = [(b[1] - a[1]) / (2 * h), -(b[0] - a[0]) / (2 * h)], grows = (tau: number) => { const x = [dR[0] - tau, dR[1]], f = [0, responseAt(e.O, 0.35)[1] - tau * e.O]; return -(f[0] * x[0] + f[1] * x[1]) / (x[0] ** 2 + x[1] ** 2); }; assert.ok(grows(0.95 * e.tau) > 0 && grows(1.05 * e.tau) < 0);
+  const rate = (d: typeof SANDBOX, p: number, tempC: number) => { const q = propOf(d); return q.a * Math.exp(q.sigmaP * (tempC - 20)) * p ** q.n; };
+  const f = fire(SANDBOX, { tempC: 20, holds: true }), g = f.frames[0], ok = bulkMode(SANDBOX, s, { p: g.p, throat: g.throat, portArea: 0, rate: rate(SANDBOX, g.p, 20), free: g.free }); assert.ok(ok.margin > 10 && ok.choked, `${ok.margin}`); near(ok.lStar / ok.lStarNeeded, ok.margin, 1e-9, 'L*'); near(ok.lStar, 4.97, 0.005, 'L* of the sandbox, m'); near(ok.stay, 7.7, 0.01, 'ms');
+  let d = setPort(SANDBOX, 'circular'); for (const [k, v] of [['d', 40], ['grainLength', 500], ['throatD', 60]] as const) d = setField(d, k, v, true);
+  const g0 = fire(d, { tempC: -40, holds: true, off: TERMS }).frames[0], old = bulkMode(d, spaceOf(d), { p: g0.p, throat: 60, portArea: 0, rate: rate(d, g0.p, -40), free: g0.free }); near(old.margin, 0.249, 0.005, 'too small, at the 0.167 MPa of a motor that delivers all of its c*'); near(old.f, 15.6, 0.005, 'puffs in a second'); near(old.lStarNeeded, 4.25, 0.005, 'L* needed');
+  const q = fire(d, { tempC: -40, holds: true }), at = (t: number) => { const w = frameAt(q, t); return bulkMode(d, spaceOf(d), { p: w.p, throat: w.throat, portArea: 0, rate: rate(d, w.p, -40), free: w.free }); }; near(at(0).margin, 0.241, 0.005, 'too small, at 0.159 MPa'); near(at(0).f, 15.1, 0.005, 'puffs in a second'); near(at(0).lStar, 1.06, 0.005, 'L*'); near(at(0).lStarNeeded, 4.38, 0.005, 'L* needed'); assert.ok(!at(0).choked && at(6).choked && at(6).margin < 1 && at(25).margin > 1, 'the throat chokes later, and the chamber grows out of it');
+  const p1 = bulkMode(SANDBOX, s, now), p2 = bulkMode(SANDBOX, s, { ...now, p: 3.5 }); near(p2.lStarNeeded / p1.lStarNeeded, 2 ** (2 * P.n), 1e-9, 'p^−2n'); assert.equal(bulkMode(SANDBOX, s, now, { ...FEED, response: 0.4 }).margin, Infinity, 'a weak response'); assert.equal(bulkMode(SANDBOX, s, now, { ...FEED, response: 3 }).margin, 0, 'more gas than the throat takes, even for a slow change');
 });

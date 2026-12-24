@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FlowSolver } from '../src/lib/game/cfd.ts';
-import { between, jetOf, jobsFor, loudness, noiseOf, pack, smokeOf, JET } from '../src/lib/game/exhaust.ts';
-import { SANDBOX, choose } from '../src/lib/game/contract.ts';
+import { airAt, airTemp, between, jetOf, jobsFor, loudness, noiseOf, pack, smokeOf, tooClose, JET, LOUDEST, TOO_CLOSE } from '../src/lib/game/exhaust.ts';
+import { SANDBOX, burnBackOf, choose } from '../src/lib/game/contract.ts';
 import { divergence, thrustCoefficient } from '../src/lib/nozzle.ts';
-import { P_AMB, propOf } from '../src/lib/game/motor.ts';
+import { P_AMB, fire, propOf } from '../src/lib/game/motor.ts';
 
 const near = (a: number, b: number, share: number, what: string) => assert.ok(Math.abs(a / b - 1) < share, `${what}: ${a}, not ${b}`);
 const jobs = jobsFor(SANDBOX, 8.4, 5.5, { x: 155, blend: 24 }), solver = new FlowSolver(jobs[0].c); while (!solver.work()); const first = pack(solver, jobs[0]);
@@ -40,6 +40,24 @@ test('smoke follows the propellant, the air and the charred insulation', () => {
 
 test('loudness follows the power of the jet, the distance and the side', () => {
   const j = jetOf(SANDBOX, 7), n = noiseOf(SANDBOX, j); near(n.power, 10 * Math.log10((0.005 * 0.5 * j.thrust * j.speed) / 1e-12), 1e-9, 'power'); near(j.mdot, (7 * Math.PI * SANDBOX.throatD ** 2) / 4 / propOf(SANDBOX).cStar, 1e-9, 'mass flow');
-  assert.ok(Math.abs(loudness(n, 10, 90) - loudness(n, 20, 90) - 6) < 0.1); assert.ok(loudness(n, 50, 55) > loudness(n, 50, 170) + 8); assert.equal(loudness(noiseOf(SANDBOX, { ...j, thrust: 0, speed: 0 }), 10, 90), 0);
+  assert.ok(Math.abs(loudness({ ...n, core: 0 }, 10, 90) - loudness({ ...n, core: 0 }, 20, 90) - 6) < 0.1, 'from a point'); assert.ok(loudness(n, 50, 55) > loudness(n, 50, 170) + 8); assert.equal(loudness(noiseOf(SANDBOX, { ...j, thrust: 0, speed: 0 }), 10, 90), 0);
   assert.ok(n.peakHz > 150 && n.peakHz < 900);
+});
+
+test('the sound starts down the jet, and near it the rule says nothing', () => {
+  const j = jetOf(SANDBOX, 7), n = noiseOf(SANDBOX, j), De = SANDBOX.exitD / 1000; near(j.exitMach, 3.12, 2e-3, 'exit Mach number'); near(n.core / De, 16.5, 2e-3, 'core in exit diameters'); near(n.core, 2, 0.01, 'core, m');
+  assert.equal(LOUDEST, 50); assert.ok(tooClose(n, 3.9) && !tooClose(n, 4.1)); assert.match(TOO_CLOSE, /too close to say/); assert.equal(loudness(n, 1, 90), loudness(n, 3, 90), 'held at two core lengths');
+  // far away it is nearly the point at the nozzle, on the side by under 0.3 dB, and the loudest direction is about 50° from the jet
+  const point = { ...n, core: 0 }; for (let a = 0; a <= 180; a += 5) assert.ok(Math.abs(loudness(n, 100, a) - loudness(point, 100, a)) < (a >= 50 ? 0.3 : 0.4), `${a}°`);
+  const all = Array.from({ length: 181 }, (_, a) => loudness(n, 2000, a)); assert.ok(Math.abs(all.indexOf(Math.max(...all)) - 50) <= 1);
+});
+
+test('the jet of the flow panel is the jet of the firing', () => {
+  const f = fire(SANDBOX, { tempC: 20, holds: true }, burnBackOf(SANDBOX)); for (const g of f.frames.filter((q) => q.p > 0)) { const j = jetOf(SANDBOX, g.p, g.throat, P_AMB, g.cEff); assert.ok(Math.abs(j.thrust - g.F) <= 1e-9 * Math.max(1, g.F)); if (g.mdot > 0.01) near(j.mdot, g.mdot, 1e-6, `gas at ${g.p} MPa`); }
+});
+
+test('the air at a height, and a solved case that belongs to it', () => {
+  near(airAt(1.5).p, 0.08456, 1e-3, 'at 1.5 km'); near(airAt(10).p, 0.02644, 1e-3, 'at 10 km'); near(airAt(10).T, 223.15, 1e-4, 'K at 10 km'); assert.deepEqual(airAt(0), { p: P_AMB, T: 293 }); for (const km of [0.5, 3, 7, 11]) near(airTemp(airAt(km).p), airAt(km).T, 1e-4, `${km} km`);
+  const high = jobsFor(SANDBOX, 8.4, 5.5, { x: 155, blend: 24 }, airAt(10).p); assert.ok(high.every((j) => j.key !== jobs[0].key) && high.length > jobs.length, 'a jet in thin air leaves the wall later'); assert.equal(jobsFor(SANDBOX, 8.4, 5.5, { x: 155, blend: 24 }, P_AMB)[0].key, jobs[0].key); near(high[0].c.pa * high[0].p, airAt(10).p, 1e-9, 'outside pressure of the case');
+  assert.ok(jobsFor(SANDBOX, 8.4, 5.5, { x: 155, blend: 24 }, 0).every((j) => Object.values(j.c).every((v) => typeof v !== 'number' || Number.isFinite(v))), 'no air at all');
 });

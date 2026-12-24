@@ -74,3 +74,9 @@ test('the lists are complete, and the contract stays as it was', () => {
   assert.ok(Object.values(SEALS).every((s) => s.min < s.max)); assert.ok(FIELDS.filter((f) => f.sandbox).every((f) => !fieldsOf(LOOK_MOTOR, false).includes(f)));
   assert.equal(setMetal(SANDBOX, 'nothing'), SANDBOX); assert.equal(setPort(SANDBOX, 'slots').port.kind, 'slots'); assert.equal(strengths(LOOK_MOTOR).closure, Infinity);
 });
+
+test('what the gas of each propellant does to a throat is a value of its own, against propellant A', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(PROPELLANTS).map(([k, p]) => [k, p.attack])), { a: 1, b: 1.3, c: 0.9, d: 0.95, e: 1.1, f: 0.4 });
+  // the words on the card agree with it: the cool gas is easy on the nozzle
+  assert.match(PROPELLANTS.f.about, /easy on the nozzle/); assert.ok(Object.values(PROPELLANTS).every((p) => p.attack >= PROPELLANTS.f.attack && p.attack > 0));
+});
