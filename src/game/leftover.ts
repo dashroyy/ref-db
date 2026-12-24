@@ -34,11 +34,11 @@ export function makeTrace(scene: THREE.Scene, ground: { uTrace: { value: THREE.V
   let front = 0, busy = false; const D = { x: 0.7, size: 1 };
   return {
     smut, mesh, get soot() { return T.x; },
-    /** A new motor stands there, with a clean nozzle. `x`: its exit on the range, `own`: the same in the axes of the motor, m. The marks on the ground stay. */
-    motor(x: number, own: number, size: number) { D.x = x; D.size = size; smut.uSmut.value.set(own, 0.27 * size, 0); if (!T.z) T.w = x; },
+    /** Another motor, or a new one: its nozzle is clean. The marks on the ground stay. */
     clean() { smut.uSmut.value.z = 0; },
-    /** `dt`: seconds of the firing, `own`: seconds for the player. `power`: thrust over the greatest. `thick`: how dense the smoke is (exhaust.ts). */
-    step(dt: number, own: number, power: number, thick: number) {
+    /** `dt`: seconds of the firing, `own`: seconds for the player. `power`: thrust over the greatest. `thick`: how dense the smoke is (exhaust.ts). `x`: the exit on the range, `tip`: the same in the axes of the motor, m. `size`: of the jet. */
+    step(dt: number, own: number, power: number, thick: number, x: number, tip: number, size: number) {
+      D.x = x; D.size = size; smut.uSmut.value.x = tip; smut.uSmut.value.y = 0.27 * size; if (!T.z) T.w = x;
       if (power > 0.03) { const smoky = 1 - Math.exp(-0.45 * thick); if (Math.abs(T.w - D.x) > 1e-3) T.w += (D.x - T.w) * Math.min(1, dt * 0.5); T.x = stained(T.x, dt * Math.min(1, power), smoky); T.y = baked(T.y, dt, Math.min(1, power)); front = Math.min(20 * D.size, front + dt * 26 * power); T.z = Math.max(T.z, front); smut.uSmut.value.z = stained(smut.uSmut.value.z, dt * Math.min(1, power) * 2.6, 0.25 + 0.75 * smoky); busy = true; } else front = 0;
       if (!busy || own <= 0) return; let moved = false; const h = Math.min(own, 0.05); L.forEach((p, i) => { const x = p.x - D.x, w = power > 0.03 && x < front + 4 ? washAt(x, p.z, D.size, power, high) : 0; if (p.lies && w < 3) return; moved = true; drift(p, h, w, Math.sign(p.z || 1), (0.618034 * (i + 1) * (1 + Math.floor(p.turn))) % 1); put(p, i); }); if (moved) mesh.instanceMatrix.needsUpdate = true; else if (power <= 0.03) busy = false;
     },
