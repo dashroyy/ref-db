@@ -58,7 +58,7 @@ export function makeVeil() {
   // the box of cells, and a second one with cells twice as large for the big old parcels, which have no fine shape: an eighth of the work
   interface Box { nx: number; ny: number; nz: number; X: Float32Array; Y: Float32Array; Z: Float32Array; D: Float32Array; F: Float32Array; S: Float32Array; used: number } // D: smoke, F: smoke times speed, S: smoke times soot; used: 1 smoke in it, 2 fast smoke, 4 soot
   const boxOf = (nx: number, ny: number, nz: number): Box => { const f = (n: number) => new Float32Array(n), n = nx * ny * nz; return { nx, ny, nz, X: f(nx), Y: f(ny), Z: f(nz), D: f(n), F: f(n), S: f(n), used: 0 }; };
-  let NX = 0, NY = 0, NZ = 0, fine = boxOf(2, 2, 2), wide = fine, light = new Float32Array(1), bytes = new Uint8Array(4), pace = light, every = 0.025, due = 0, part = 2, steps = 24, bare = true, clock = 0, gust = 0;
+  let NX = 0, NY = 0, NZ = 0, fine = boxOf(2, 2, 2), wide = fine, light = new Float32Array(1), bytes = new Uint8Array(4), pace = light, every = 0.025, due = 0, part = 2, steps = 24, bare = true, clock = 0, gust = 0, last = 0;
   const bendX = 0.4, bendY = 0.5, out = (s: number, b: number) => b * s + (1 - b) * s * s, back = (q: number, b: number) => (Math.sqrt(b * b + 4 * (1 - b) * Math.max(0, q)) - b) / (2 * (1 - b));
   const cells = (nx: number, ny: number, nz: number) => { if (nx === NX) return; NX = nx; NY = ny; NZ = nz; const n = nx * ny * nz; fine = boxOf(nx, ny, nz); wide = boxOf(nx / 2, ny / 2, nz / 2); light = new Float32Array(n); bytes = new Uint8Array(4 * n); pace = new Float32Array(n); tG.value?.dispose(); const t = new THREE.Data3DTexture(bytes, nx, ny, nz); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; tG.value = t; was = NY - 1; rule(); bare = false; pour(); };
   const rule = () => { at = -1; const o = box.uO.value, s = box.uS.value; for (const b of [fine, wide]) { for (let i = 0; i < b.nx; i++) b.X[i] = o.x + s.x * out((i + 0.5) / b.nx, bendX); for (let i = 0; i < b.ny; i++) b.Y[i] = o.y + s.y * out((i + 0.5) / b.ny, bendY); for (let i = 0; i < b.nz; i++) b.Z[i] = o.z + (s.z * (i + 0.5)) / b.nz; } shade.position.set(o.x, 0.016, o.z); shade.scale.set(s.x, 1, s.z); };
@@ -128,7 +128,8 @@ export function makeVeil() {
     warm(r: THREE.WebGLRenderer) { walk(r, new THREE.PerspectiveCamera(), small[1], 1); },
     add(p: Parcel) { if (P.length >= 900) P.shift(); P.push({ ...p, age: 0, seed: rand() * 40 }); }, clear() { P.length = 0; if (NX) { pace.fill(0); bare = false; at = -1; pour(); } mesh.visible = shade.visible = false; },
     step(dt: number, wind: THREE.Vector3) {
-      clock += dt; due += dt; u.uTime.value = clock % 400; u.uDrift.value.addScaledVector(wind, dt); u.uDrift.value.y += 0.10 * dt; gust = wind.x; const drag = Math.exp(-1.25 * dt);
+      const now = performance.now(); if (dt > 0) { due += Math.max(dt, Math.min(0.1, (now - last) / 1000)); last = now; } // in slow motion the box is still poured as often in real time, or the smoke would move in jumps
+      clock += dt; u.uTime.value = clock % 400; u.uDrift.value.addScaledVector(wind, dt); u.uDrift.value.y += 0.10 * dt; gust = wind.x; const drag = Math.exp(-1.25 * dt);
       for (let i = P.length - 1; i >= 0; i--) {
         const p = P[i]; p.age += dt; if (p.age > p.life) { P[i] = P[P.length - 1]; P.pop(); continue; }
         const s = Math.hypot(p.vx - wind.x, p.vy, p.vz - wind.z), e = (0.45 + 0.30 * s) * dt * 2.2, w = 1.3 / Math.max(0.6, p.r), c = clock * 0.8, rise = p.rise ?? 0.16; // the same large eddies carry parcels that are close together
