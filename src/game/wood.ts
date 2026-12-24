@@ -43,7 +43,7 @@ type Blob = [x: number, y: number, z: number, r: number];
 interface Card { x: number; y: number; z: number; s: number; n: [number, number, number]; cell: number; tint: number[]; sun: number; sky: number; up: number; near: Blob[]; more: boolean; key: number }
 
 export function makeWood(tile: THREE.IUniform) {
-  const r = rng(2024), g = () => r() + r() + r() - 1.5, U = { uLeaf: { value: sprays() }, uTile: tile, uT: { value: 0 }, uSway: { value: 1 }, uGrow: { value: 1 }, uLamp: { value: 0 }, uHard: { value: 0 }, uView: { value: 0 }, uSun: { value: new THREE.Vector3(0.45, 0.7, 0.55) }, uSunC: { value: new THREE.Vector3(1, 1, 1) }, uSkyC: { value: new THREE.Vector3(0.2, 0.25, 0.3) }, uFog: { value: new THREE.Color(0) }, uDens: { value: 0 }, uFire: { value: new THREE.Vector4() } };
+  const r = rng(2024), g = () => r() + r() + r() - 1.5, U = { uLeaf: { value: sprays() }, uTile: tile, uT: { value: 0 }, uSway: { value: 1 }, uGrow: { value: 1 }, uLamp: { value: 0 }, uHard: { value: 0 }, uView: { value: 0 }, uSun: { value: new THREE.Vector3(0.45, 0.7, 0.55) }, uSunC: { value: new THREE.Vector3(1, 1, 1) }, uSkyC: { value: new THREE.Vector3(0.2, 0.25, 0.3) }, uFog: { value: new THREE.Color(0) }, uDens: { value: 0 }, uFire: { value: new THREE.Vector4() }, uBlow: { value: 0 } };
   const cards: Card[][] = Array.from({ length: 10 }, () => []), near: Card[] = [], group = new THREE.Group();
 
   // ---- the trees: four rows, closer together and lower at the front, with bushes at their feet ----
@@ -78,14 +78,15 @@ export function makeWood(tile: THREE.IUniform) {
 
   const mat = new THREE.ShaderMaterial({
     uniforms: U, alphaToCoverage: true,
-    vertexShader: /* glsl */ `attribute vec4 aP, aN, aL, aT; uniform float uT, uSway, uGrow, uLamp; varying vec4 vUv, vS; varying vec3 vC, vG, vY; varying float vF; ${LIGHT.split('bool sensed')[0]}
+    vertexShader: /* glsl */ `attribute vec4 aP, aN, aL, aT; uniform float uT, uSway, uGrow, uLamp, uBlow; varying vec4 vUv, vS; varying vec3 vC, vG, vY; varying float vF; ${LIGHT.split('bool sensed')[0]}
       void main(){ // aP: place, size; aN: outward, turn; aL: sun, sky, which spray, phase; aT: colour, stands upright. What is the same all over a spray is worked out here, once for each corner
-        float up = aT.w, ph = aL.w * 6.2832, gust = 0.6 + 0.4 * sin(uT * 0.37 + aP.x * 0.05 + aP.z * 0.04), roll = (1.0 - up) * (aN.w * 3.1416 + uSway * gust * 0.07 * sin(uT * 2.7 + ph)), c = cos(roll), s = sin(roll);
+        float up = aT.w, ph = aL.w * 6.2832, out_ = max(aP.x - uFire.x, 0.0), jet = min(60.0 * uSway, 1.0) * uBlow * smoothstep(1.0, 12.0, out_) * exp(-aP.z * aP.z / (9.0 + 0.09 * out_ * out_)), gust = 0.6 + 0.4 * sin(uT * 0.37 + aP.x * 0.05 + aP.z * 0.04), roll = (1.0 - up) * (aN.w * 3.1416 + uSway * gust * 0.07 * sin(uT * 2.7 + ph) + jet * 0.18 * sin(uT * 9.0 + 1.7 * ph)), c = cos(roll), s = sin(roll);
         vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Up = mix(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), vec3(0.0, 1.0, 0.0), up); if (up > 0.5) R = normalize(vec3(R.x, 0.0, R.z)) * (aN.w > 0.0 ? 1.0 : -1.0);
         vec2 q = position.xy; vec3 A = R * c + Up * s, B = Up * c - R * s, F = cross(A, B); float size = aP.w * mix(uGrow, 1.0, up); vec3 p = aP.xyz + (A * q.x + B * (q.y + up)) * size;
-        float w = uSway * gust * (sin(uT * 1.25 + aP.x * 0.35 + ph * 0.3) + 0.5 * sin(uT * 2.3 + aP.z * 0.6 + ph)); p += vec3(1.0, 0.0, -0.4) * w * mix(0.0045 * aP.y, 0.16 * size * (q.y + 1.0) * 0.5, up);
+        float w = uSway * gust * (sin(uT * 1.25 + aP.x * 0.35 + ph * 0.3) + 0.5 * sin(uT * 2.3 + aP.z * 0.6 + ph)); p += vec3(1.0, 0.0, -0.4) * w * mix(0.0045 * aP.y, 0.16 * size * (q.y + 1.0) * 0.5, up); p.x += jet * (0.75 + 0.25 * sin(uT * 3.1 + aP.z * 0.5 + ph * 0.5)) * mix(0.040 * aP.y, 0.5 * size * (q.y + 1.0) * 0.5, up); // where the jet blows into the wood, the crowns lean away from it and the leaves flutter, on a still day too
         float cell = floor(aL.z * 255.0 + 0.5); vUv = vec4((vec2(mod(cell, ${NX}.0), floor(cell / ${NX}.0)) + 0.5 + q * 0.496) / vec2(${NX}.0, ${NY}.0), q); vC = aT.rgb * aT.rgb; vec4 m = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m;
-        vS = vec4(dot(A, uSun), dot(B, uSun), 0.55 * dot(F, uSun), up); vG = vec3(aL.x * mix(0.30 + 0.70 * smoothstep(-0.75, 0.60, dot(aN.xyz, uSun)), 1.0, up), 0.10 + 0.90 * aL.y, aL.x * 0.28 * max(-dot(normalize(cameraPosition - p), uSun), 0.0)); vY = vec3(A.y, B.y, mix(aN.y, 1.0, 0.75 * up)); // the sun as a spray sees it; what reaches the spray of sun, sky and light from behind; and which way is up
+        float back = max(-dot(normalize(cameraPosition - p), uSun), 0.0); // 1 where the sun stands behind the leaf: a leaf lets about as much light through as it throws back, most of it straight on
+        vS = vec4(dot(A, uSun), dot(B, uSun), 0.55 * dot(F, uSun), up); vG = vec3(aL.x * mix(0.30 + 0.70 * smoothstep(-0.75, 0.60, dot(aN.xyz, uSun)), 1.0, up), 0.10 + 0.90 * aL.y, aL.x * (0.34 * back + 1.15 * back * back * back * back * back * back)); vY = vec3(A.y, B.y, mix(aN.y, 1.0, 0.75 * up)); // the sun as a spray sees it; what reaches the spray of sun, sky and light from behind; and which way is up
         float f = m.z * uDens; vF = exp(-f * f); vFire = uFire.w > 0.0 ? fire(p, aN.xyz) : vec3(0.0); if (uLamp > 0.0 && up > 0.5) { vec2 l = p.xz - vec2(8.0, 4.0); vFire += uLamp * vec3(0.30, 0.34, 0.38) * exp(-dot(l, l) / 120.0); } }`.replace('varying float vF;', 'varying float vF; varying vec3 vFire;'),
     fragmentShader: /* glsl */ `uniform sampler2D uLeaf; uniform float uHard; varying vec4 vUv, vS; varying vec3 vC, vG, vY, vFire; varying float vF; ${LIGHT}
       void main(){ vec4 t = texture2D(uLeaf, vUv.xy, uHard > 0.5 ? 0.0 : -0.6); float a = uHard > 0.5 ? step(0.5, t.a) : clamp((t.a - 0.5) / max(1.7 * fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); /* finer than the size on the screen asks for, with a soft edge: leaves and no flakes */ if (a < 0.04) discard; if (sensed(10.5 + 2.2 * vG.x + 0.8 * t.r)) return;
@@ -127,8 +128,8 @@ export function makeWood(tile: THREE.IUniform) {
       known.copy(sun); U.uSun.value.copy(sun); U.uSunC.value.set(c[0], c[1], c[2]); U.uSkyC.value.set(sky[0], sky[1], sky[2]); U.uFog.value.copy(fog); U.uDens.value = dens;
     },
     /** 0 low, 1 medium, 2 high, 3 ultra: how many of the cards are drawn, and whether they move. */
-    quality(level: number) { for (const q of meshes) (q.m.geometry as THREE.InstancedBufferGeometry).instanceCount = level > 1 ? q.list.length : q.main; U.uGrow.value = level > 1 ? 1 : 1.22; U.uHard.value = level ? 0 : 1; mat.alphaToCoverage = level > 0; U.uSway.value = level > 1 ? 1 : 0; if (tufts) tufts.visible = level > 0; },
-    /** How strong the wind is that the trees show, 0–1, and the light of the jet. */
-    step(dt: number, sway: number, x: number, y: number, power: number) { U.uT.value = (U.uT.value + dt) % 1000; if (U.uSway.value > 0) U.uSway.value = Math.max(0.02, sway); U.uFire.value.set(x, y, 0, power); },
+    quality(level: number) { for (const q of meshes) (q.m.geometry as THREE.InstancedBufferGeometry).instanceCount = level > 1 ? q.list.length : q.main; U.uGrow.value = level > 1 ? 1 : 1.22; U.uHard.value = level ? 0 : 1; mat.alphaToCoverage = level > 0; U.uSway.value = level > 0 ? 1 : 0; if (tufts) tufts.visible = level > 0; },
+    /** How strong the wind is that the trees show, 0–1, and the light of the jet, whose blow reaches the trees behind it some seconds later. */
+    step(dt: number, sway: number, x: number, y: number, power: number) { U.uT.value = (U.uT.value + dt) % 1000; if (U.uSway.value > 0) U.uSway.value = Math.max(0.02, sway); U.uFire.value.set(x, y, 0, power); U.uBlow.value += (Math.min(1, power / 260) - U.uBlow.value) * (1 - Math.exp(-dt / 1.6)); },
   };
 }

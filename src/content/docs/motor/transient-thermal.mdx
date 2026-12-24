@@ -150,6 +150,53 @@ These items decide the peak:
 - **What occurs at the hot face after burnout.** If the face can radiate or convect heat away, less heat goes inward.
   An insulated hot face gives the upper limit. The [insulation page](../insulation/) gives the two limits.
 
+## What an infrared camera reads
+
+An infrared camera does not measure temperature. It measures the radiation that comes from a surface, usually in the
+band from 8 to 14 µm, and calculates a temperature from it. Two properties of the surface change the result:
+
+- **Emissivity.** At the same temperature, a real surface sends out less radiation than a perfect emitter (a black
+  body). The ratio is the emissivity $\varepsilon$. Paint, rubber and carbon are near 0.9. Bare machined metal is near 0.1.
+- **Reflection.** An opaque surface reflects the part $1 - \varepsilon$ of the radiation from its surroundings. Thus bare
+  metal acts as a mirror: the camera sees the sky, the operator or the exhaust in it.
+
+The signal is the sum of the two, where $L$ is the black-body radiation in the band of the camera:
+
+$$
+S = \varepsilon\,L(T) + (1 - \varepsilon)\,L(T_\text{surr})
+$$
+
+The camera calculates the temperature from $S$ with the emissivity and the surroundings that the operator sets. Example:
+a case is at 100 °C, the surroundings are at 20 °C, and the camera is set to an emissivity of 0.95.
+
+- **Painted** ($\varepsilon = 0.90$): the camera reads **97 °C**.
+- **Bare aluminium** ($\varepsilon = 0.08$): the camera reads **29 °C**.
+
+The correct emissivity in the camera does not solve the problem for bare metal. Set 0.08 for the aluminium, and the camera
+reads 100 °C. But if the real surroundings are at 30 °C and not at 20 °C, it reads **159 °C**. For the painted case, set to
+0.90, the same error gives 101 °C. Thus paint a patch on the metal, or put on a tape with a known emissivity, and measure
+there. Or use a thermocouple.
+
+Emissivity also changes with the wavelength and with the condition of the surface. Oxide on hot steel increases it, and a
+polish decreases it. The [design game](../../game/) on this site uses the values in this table for its infrared view and for
+the glow of hot parts:
+
+| Surface | 8–14 µm, as made | 8–14 µm, after high heat | Red light, after high heat |
+| --- | --- | --- | --- |
+| Aluminium, machined | 0.08 | 0.15 | 0.20 |
+| Steel, machined | 0.14 (a) | 0.75 (b) | 0.80 |
+| Inconel, machined | 0.15 | 0.75 (b) | 0.80 |
+| Titanium, machined | 0.25 | 0.50 | 0.70 |
+| Tungsten, machined | 0.05 (c) | 0.05 (c) | 0.43 (c) |
+| Paint, any colour | 0.90 (a) | 0.90 | 0.92 (d) |
+| Rubber insulation, carbon phenolic | 0.90 | 0.90 | 0.92 (d) |
+| Graphite | 0.85 | 0.85 | 0.93 (d) |
+
+The letters show the reports, in the references below, on which a value is based: (a) NASA RP-1121, which gives values
+at room temperature for all wavelengths together, (b) NASA Memo 4-9-59W, (c) NASA TN D-2902, (d) NASA TN D-2704. The values
+for steel come from stainless steel. The values without a letter are typical sizes that were chosen for the game. Do not use
+the table for a measurement: measure the emissivity of the real surface.
+
 ## Calculator
 
 <ThermalCalc />
@@ -241,6 +288,8 @@ liner is.
   [Pressure decay, done correctly](../../make/leak-testing/#pressure-decay-done-correctly).
 - **Put thermocouples where the peaks are** (behind the liners, at the seals and at the bondlines), and continue to
   record after burnout. The important peak can be ten minutes later.
+- **For an infrared camera, specify the surface.** Give the painted or taped patch, its emissivity and the temperature of
+  the surroundings: see [What an infrared camera reads](#what-an-infrared-camera-reads).
 
 ## References and further reading
 
@@ -257,6 +306,14 @@ liner is.
   Applied Meteorology* 35 (1996) 601–609; also NOAA/NCDC report DOE/ER/61011-T6 (OSTI 548871).
 - MIL-STD-810H, *Environmental Engineering Considerations and Laboratory Tests*, US Department of Defense (2019),
   Method 502.7 (Low Temperature).
+- J. H. Henninger, *Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings*, NASA
+  RP-1121 (1984) ([NTRS](https://ntrs.nasa.gov/citations/19840015630)).
+- J. C. Richmond & J. E. Stewart, *Spectral Emittance of Uncoated and Ceramic-Coated Inconel and Type 321 Stainless
+  Steel*, NASA Memo 4-9-59W (1959) ([NTRS](https://ntrs.nasa.gov/citations/19980231975)).
+- J. R. Branstetter, *Formulas for Radiant Heat Transfer Between Nongray Parallel Plates of Polished Refractory Metals*,
+  NASA TN D-2902 (1965) ([NTRS](https://ntrs.nasa.gov/citations/19650017949)).
+- R. G. Wilson, *Hemispherical Spectral Emittance of Ablation Chars, Carbon, and Zirconia to 3700 K*, NASA TN D-2704
+  (1965) ([NTRS](https://ntrs.nasa.gov/citations/19650009006)).
 
 <Aside type="note">
   This is a screening method. A real transient analysis uses temperature-dependent properties, contact resistance,

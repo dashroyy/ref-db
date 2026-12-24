@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { rng } from './materials.ts';
 import { noise3 } from './plume.ts';
+import { PLACE } from './veil.ts';
 
 const QUAD = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; grow: number; life: number; heat: number; alpha: number; tone?: number[]; calm?: number } // tone: its colour, else that of the smoke of this motor; calm: 1 for smoke that hangs in the air
@@ -19,7 +20,7 @@ const BAKE = /* glsl */ `precision highp sampler3D; uniform sampler3D uN; unifor
       vec3 l = uSide > 0.0 ? vec3(lit(q, vec3(1, 0, 0), s), lit(q, vec3(0, 1, 0), s), lit(q, vec3(0, 0, 1), s)) : vec3(lit(q, vec3(-1, 0, 0), s), lit(q, vec3(0, -1, 0), s), lit(q, vec3(0, 0, -1), s)); L += T * a * l; T *= 1.0 - a; if (T < 0.02) break; }
     float al = 1.0 - T; gl_FragColor = vec4(L / max(al, 1e-3), al); }`;
 
-export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null }; uPz: { value: THREE.Vector2 }; uSoft: { value: number } }) { // deep: the depth of the picture, where veil.ts has read it
+export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null }; uPz: { value: THREE.Vector2 }; uSoft: { value: number }; uO: { value: THREE.Vector3 }; uS: { value: THREE.Vector3 }; tI: { value: THREE.Texture | null } }) { // deep: the depth of the picture, where veil.ts has read it, and the light of the flame in its box of cells
   const g = QUAD(), A = new Float32Array(max * 4), B = new Float32Array(max * 4), C = new Float32Array(max), D = new Float32Array(max * 3);
   const at = (a: Float32Array, n: number) => new THREE.InstancedBufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage), aA = at(A, 4), aB = at(B, 4), aC = at(C, 1), aD = at(D, 3);
   g.setAttribute('aA', aA); g.setAttribute('aB', aB); g.setAttribute('aC', aC); g.setAttribute('aD', aD);
@@ -30,12 +31,12 @@ export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, premultipliedAlpha: true, depthWrite: false,
-    vertexShader: /* glsl */ `attribute vec4 aA, aB; attribute float aC; attribute vec3 aD; varying vec3 vD; varying float vFar; varying vec2 vQ, vT; varying vec4 vB; varying vec3 vW, vR, vU, vN; varying float vS;
-      void main(){ // aA: centre, size; aB: alpha, heat, turn, age 0–1; aC: which cloud
-        float c = cos(aB.z), s = sin(aB.z); vQ = position.xy; vB = aB; vD = aD; vT = vec2(c, s); vS = aC;
+    vertexShader: /* glsl */ `attribute vec4 aA, aB; attribute float aC; attribute vec3 aD; varying vec3 vD; varying float vFar; varying vec2 vQ, vT; varying vec4 vB; varying vec3 vW, vR, vU, vN; varying float vS, vBig; varying vec2 vI; uniform highp sampler3D tI; ${PLACE}
+      void main(){ vI = texture(tI, place(aA.xyz)).rg; vI.r *= vI.r; // aA: centre, size; aB: alpha, heat, turn, age 0–1; aC: which cloud
+        float c = cos(aB.z), s = sin(aB.z); vQ = position.xy; vB = aB; vD = aD; vT = vec2(c, s); vS = aC; vBig = aA.w;
         vR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); vU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vN = cross(vR, vU);
         vW = aA.xyz + (vR * vQ.x + vU * vQ.y) * aA.w; vec4 e = viewMatrix * vec4(vW, 1.0); vFar = -e.z; gl_Position = projectionMatrix * e; }`,
-    fragmentShader: /* glsl */ `uniform sampler2D uP, uQ, tD; uniform vec2 uPz; uniform float uSoft; varying vec3 vD; varying float vFar; uniform vec3 uFrom, uFlashAt, uL1, uC1, uL2, uC2, uSky; uniform float uGlow, uFlash, uView, uAir; varying vec2 vQ, vT; varying vec4 vB; varying vec3 vW, vR, vU, vN; varying float vS;
+    fragmentShader: /* glsl */ `uniform sampler2D uP, uQ, tD; uniform vec2 uPz; uniform float uSoft; varying vec3 vD; varying float vFar; uniform vec3 uFrom, uFlashAt, uL1, uC1, uL2, uC2, uSky; uniform float uGlow, uFlash, uView, uAir; varying vec2 vQ, vT; varying vec4 vB; varying vec3 vW, vR, vU, vN; varying float vS, vBig; varying vec2 vI;
       vec4 a, b;
       float six(vec3 l){ vec3 q = vec3(dot(l, vR), dot(l, vU), dot(l, vN)); q.xy = vec2(vT.x * q.x + vT.y * q.y, -vT.y * q.x + vT.x * q.y); vec3 w = q * q; // into the turned frame of the puff
         return w.x * (q.x > 0.0 ? a.r : b.r) + w.y * (q.y > 0.0 ? a.g : b.g) + w.z * (q.z > 0.0 ? a.b : b.b); }
@@ -45,12 +46,12 @@ export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null
         float kind = floor(vS + 0.5); /* a whole number again: the card is off by a hair after the triangle is filled in, and took the wrong cloud */ vec2 uv = (vec2(mod(kind, ${NX}.0), floor(kind / ${NX}.0)) + (q / 1.04) * 0.5 + 0.5) / vec2(${NX}.0, ${NY}.0); a = texture2D(uP, uv); b = texture2D(uQ, uv);
         float th = atan(q.y, q.x + 1e-5), rim = length(vQ) * (1.12 + 0.16 * sin(3.0 * th + vS * 1.7) + 0.11 * sin(5.0 * th + vS * 2.9 + 1.0)); /* no puff is a disc */ float er = age * 0.16, al = pow(max(0.0, (a.a - er) / (1.0 - er)), mix(1.35, 1.0, age)) * vB.x * smoothstep(1.0, mix(0.35, 0.0, sqrt(age)), rim) * smoothstep(-0.02, 0.5, vW.y + 0.05); // it thins, and its edge softens as it ages
         if (al < 0.003) discard;
-        if (uSoft > 0.5) { ivec2 at = min(ivec2(gl_FragCoord.xy), textureSize(tD, 0) - 1); al *= smoothstep(0.0, 0.45, uPz.y / min(texelFetch(tD, at, 0).r * 2.0 - 1.0 + uPz.x, -1e-6) - vFar); } // no hard line where a flat card cuts something
+        if (uSoft > 0.5) { ivec2 at = min(ivec2(gl_FragCoord.xy), textureSize(tD, 0) - 1); al *= smoothstep(0.0, clamp(1.6 * vBig, 0.03, 0.45), uPz.y / min(texelFetch(tD, at, 0).r * 2.0 - 1.0 + uPz.x, -1e-6) - vFar); } // no hard line where a flat card cuts something. A small puff fades over its own size, or a flame on the ground would not be seen
         if (uView > 1.5) { gl_FragColor = vec4(vec3(0.5, 0.35, 1.0) * vB.y * vB.y * al * 2.0, 0.0); return; }
         if (uView > 0.5) { gl_FragColor = vec4((26.0 + 1500.0 * vB.y * vB.y + 60.0 * vB.y) * al * 0.7, 0.0, 0.0, al * 0.7); return; }
         vec3 seg = vec3(uFrom.x + clamp(vW.x - uFrom.x, 0.2, 3.4), uFrom.yz), l = seg - vW; float d2 = dot(l, l);
         vec3 c = uC1 * (0.12 + 1.15 * six(normalize(uL1))) + uC2 * (0.12 + 1.1 * six(normalize(uL2))) + uSky * (0.55 + a.g + 0.35 * b.g);
-        c += vec3(1.0, 0.52, 0.22) * uGlow * 5.5 / (0.9 + d2) * (0.10 + 0.95 * six(l / sqrt(d2 + 1e-4)));
+        c += vec3(1.0, 0.52, 0.22) * uGlow * (vI.g * 5.5 / (0.9 + d2) * (0.10 + 0.95 * six(l / sqrt(d2 + 1e-4))) + 5.0 * vI.r); // vI: diffused light, and what the smoke between leaves of the straight light (veil.ts)
         vec3 f = uFlashAt - vW; float f2 = dot(f, f); c += vec3(1.0, 0.62, 0.3) * uFlash / (0.6 + f2) * (0.2 + 0.9 * six(f / sqrt(f2 + 1e-4)));
         c *= vD; float fold = clamp(1.45 - 1.35 * a.b, 0.0, 1.3), h = max(0.0, vB.y * (0.30 + 0.95 * fold * fold) - 0.17 * smoothstep(1.0, 0.2, vB.y)) * mix(1.0, smoothstep(1.0, 0.25, rim + 0.55 * (a.b - 0.45)), smoothstep(0.8, 0.25, vB.y)); c += vec3(12.0 * h * h, 4.2 * pow(h, 2.2), 0.5 * pow(h, 3.2)); // fire shows in the folds, and only in the deepest ones as it cools, from the rim inwards
         gl_FragColor = vec4(c * al * uAir, al); }`,

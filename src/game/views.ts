@@ -1,60 +1,89 @@
 // The sensor views: an infrared camera, an ultraviolet camera, and a UV lamp for the inspection of the case. In a sensor
 // view every solid gets a plain material that writes a signal (a temperature in °C for infrared, light for UV) and the
 // last pass of the picture turns the signal into colour. Motor temperatures are computed (src/lib/game/heat.ts). The
-// surroundings, the exhaust and the UV light are drawn.
+// surroundings, the exhaust and the UV light are drawn. Here too: the light that hot parts send out in the normal view, by their
+// temperature and by what their surface is made of (src/lib/game/radiate.ts).
 import * as THREE from 'three';
 import { ALONG, ANGLES, DEPTHS, ROWS, RUNS, STATIONS, T_AIR, type Heat } from '../lib/game/heat.ts';
+import { NOZZLE_GLSL, POINTS, nozzleWay, readNozzle } from '../lib/game/nozzleread.ts';
+import { BURNT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SURFACES, TEMPER, TEMPER_GLSL, glow, openTo, skinsOf, slopeFor, temperOf, type Has, type Skin } from '../lib/game/radiate.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
+import type { Materials } from './materials.ts';
+import { DISC } from './firelight.ts';
 
 export type View = 'normal' | 'ir' | 'uv' | 'lamp';
 export const VIEW_ID: Record<View, number> = { normal: 0, ir: 1, uv: 2, lamp: 3 };
 
 const table = (w: number, h: number, format: THREE.PixelFormat = THREE.RedFormat, each = 1, v = 0) => { const t = new THREE.DataTexture(new Float32Array(w * h * each).fill(v), w, h, format, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }, data = (t: THREE.DataTexture) => t.image.data as unknown as Float32Array;
-export const PATH_N = 128;
 
-/** The temperatures of one motor on the graphics card. A scene has one, and its materials read from it. */
+/** The temperatures of one motor on the graphics card. A scene has one, and its materials read from it. Each place has two: °C now, and the hottest so far. */
 export function makeField() {
-  const path = table(PATH_N, 1); let of: Heat | null = null;
+  const path = table(POINTS, 2, THREE.RGBAFormat, 4), two = (h: number) => table(DEPTHS, h, THREE.RGFormat, 2, T_AIR), now = [new Float32Array(ROWS * DEPTHS), new Float32Array(STATIONS * DEPTHS)], top = now.map((a) => new Float32Array(a)); let of: Heat | null = null, seen = 0;
   const u = {
-    uCase: { value: table(DEPTHS, ROWS, THREE.RedFormat, 1, T_AIR) }, uNoz: { value: table(DEPTHS, STATIONS, THREE.RedFormat, 1, T_AIR) }, uPath: { value: path },
+    uCase: { value: two(ROWS) }, uNoz: { value: two(STATIONS) }, uPath: { value: path },
     uAngle: { value: table(ANGLES, 1, THREE.RGFormat, 2) }, uAlong: { value: table(ALONG, 1, THREE.RGBAFormat, 4) }, uReach: { value: new THREE.Vector2(-0.46, 0.49) }, // which row of uCase each place takes, and where uAlong starts and ends, m
     uSoak: { value: T_AIR }, // °C, of the parts that are not calculated: the temperature of the motor before ignition
     uRad: { value: new THREE.Vector3(0.094, 0.1, 0.089) }, // bore and outside of the case tube, and bore at the ends, m
     uAx: { value: new THREE.Vector4(-0.46, 0.474, 0.7, 0.0512) }, // head end of the tube, start and end of the nozzle path, depth of the dome, m
-    uBurn: { value: 0 }, uFire: { value: new THREE.Vector4(0, 0, 0, 0) }, // flame position and power, for the UV view
-    uDev: { value: 0 }, uGlowK: { value: 1 },
+    uBurn: { value: 0 }, uFire: { value: new THREE.Vector4(0, 0, 0, 0) }, uJet: { value: new THREE.Vector2(2.8, 0.12) }, // flame position and power, for the UV view; its length and half width, m, for what mirrors it
+    uDev: { value: 0 }, uGlow: { value: new THREE.Vector2(0, 1) }, uTinted: { value: 0 }, // uGlow: how bright the light of the hot parts is in this picture, 0 while none is hot enough to be seen, and the slope of its shoulder. uTinted: the hottest that the metal of the case has been, °C
+    uRead: { value: 0 }, uRound: { value: new THREE.Vector2(20, 20) }, // the emissivity that is set in the infrared camera, or 0 for the temperature itself; what bare metal mirrors from below and from above, °C
   };
+  const skins = {} as Record<Has, { skin: Skin; eye: { value: THREE.Vector4 }; camera: { value: THREE.Vector4 }; metal: { value: number }; temper: { value: THREE.Vector2 } }>, stuff = new WeakMap<THREE.Material, Has>(), parts: THREE.Mesh[] = [];
+  const skin = (d: MotorDesign | null) => { for (const [k, s] of Object.entries(d ? skinsOf(d) : skinsOf({} as MotorDesign)) as [Has, Skin][]) { const q = (skins[k] ??= { skin: s, eye: { value: new THREE.Vector4() }, camera: { value: new THREE.Vector4() }, metal: { value: 0 }, temper: { value: new THREE.Vector2() } }), f = SURFACES[s]; q.skin = s; q.eye.value.set(f.fresh.eye, f.hot.eye, f.from, f.to); q.camera.value.set(f.fresh.camera, f.hot.camera, f.from, f.to); q.metal.value = +f.metal; q.temper.value.set(...temperOf(s)); } }; skin(null);
+  /** The hottest so far. It goes on from the last time, and starts again when the time goes back or the motor changes. */
+  const climb = (h: Heat, t: number, again: boolean) => { if (again || t < seen) { seen = 0; for (const a of top) a.fill(-273); } const n = Math.min(24, Math.max(1, Math.ceil((t - seen) / 0.3))); for (let i = 1; i <= n; i++) { const s = seen + (t - seen) * (i / n) ** 2.5; h.rowsAt(s, now[0]); h.nozzleAt(s, now[1]); now.forEach((a, k) => { const b = top[k]; for (let j = 0; j < a.length; j++) if (a[j] > b[j]) b[j] = a[j]; }); } seen = t; };
+  const send = () => [u.uCase.value, u.uNoz.value].forEach((q, k) => { const o = data(q), a = now[k], b = top[k]; for (let j = 0; j < a.length; j++) { o[2 * j] = a[j]; o[2 * j + 1] = b[j]; } q.needsUpdate = true; });
+  /** The value between the points of a table, as the shader reads it. */
+  const read = (a: Float32Array, w: number, x: number, y: number) => { const n = a.length / w, p = Math.min(1, Math.max(0, x)) * (w - 1), q = Math.min(n - 1, Math.max(0, y)), i = Math.min(w - 2, Math.floor(p)), j = Math.min(Math.max(0, n - 2), Math.floor(q)), f = p - i, g = q - j, k = Math.min(n - 1, j + 1); return (a[j * w + i] * (1 - f) + a[j * w + i + 1] * f) * (1 - g) + (a[k * w + i] * (1 - f) + a[k * w + i + 1] * f) * g; };
   return {
-    u,
-    shape(rg: number, ro: number, re: number, head: number, x0: number, x1: number, dome: number, wallAt: (x: number) => number) { // mm; rg and re: bore of the insulation, in the tube and at the ends
+    u, skins, stuff, /** The parts of the motor in a sensor view, for the pointer. */ parts, skin,
+    shape(rg: number, ro: number, re: number, head: number, x0: number, x1: number, dome: number, d: MotorDesign) { // mm; rg and re: bore of the insulation, in the tube and at the ends
       u.uRad.value.set(rg / 1000, ro / 1000, re / 1000); u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, dome / 1000);
-      const a = data(path); for (let i = 0; i < PATH_N; i++) a[i] = wallAt(x0 + ((x1 - x0) * i) / (PATH_N - 1)) / 1000; path.needsUpdate = true;
+      nozzleWay(d, data(path) as Float32Array<ArrayBuffer>); path.needsUpdate = true;
     },
     set(h: Heat | null, t: number) {
-      const c = u.uCase.value, n = u.uNoz.value; if (h && h !== of) { data(u.uAngle.value).set(h.angle); data(u.uAlong.value).set(h.along); u.uAngle.value.needsUpdate = u.uAlong.value.needsUpdate = true; u.uReach.value.set(h.x0 / 1000, h.x1 / 1000); u.uSoak.value = h.tempC; } of = h;
-      if (h) { h.rowsAt(t, data(c)); h.nozzleAt(t, data(n)); u.uBurn.value = t > 0 && t < h.end ? 1 : 0; } else { data(c).fill(u.uSoak.value); data(n).fill(u.uSoak.value); u.uBurn.value = 0; }
-      c.needsUpdate = n.needsUpdate = true;
+      const again = h !== of; if (h && again) { data(u.uAngle.value).set(h.angle); data(u.uAlong.value).set(h.along); u.uAngle.value.needsUpdate = u.uAlong.value.needsUpdate = true; u.uReach.value.set(h.x0 / 1000, h.x1 / 1000); u.uSoak.value = h.tempC; } of = h;
+      if (h) { climb(h, t, again); u.uBurn.value = t > 0 && t < h.end ? 1 : 0; } else { for (const a of [...now, ...top]) a.fill(u.uSoak.value); u.uBurn.value = 0; seen = 0; }
+      let m = 0; for (let r = 0; r < ROWS; r++) m = Math.max(m, top[0][r * DEPTHS + DEPTHS - 1], top[0][r * DEPTHS + DEPTHS - 5]); u.uTinted.value = m; send();
     },
     /** A motor that has not been fired yet is at this temperature all through. */
     rest(T: number) { if (of || u.uSoak.value === T) return; u.uSoak.value = T; this.set(null, 0); },
+    /** The hottest wall that the gas has touched, °C: the brightest place of the motor. */
+    hottest() { let m = -273; for (const a of now) for (let i = 0; i < a.length; i += DEPTHS) m = Math.max(m, a[i]); return m; },
+    /** Set how bright the hot parts are. `open`: the light of `glow` in this picture, with the camera set for what lies round the motor. It closes for a part that is far too bright, as an automatic one does, and the hottest place comes out no brighter than `hold`: so a hot nozzle keeps its form and its colour. */
+    shine(open: number, hold: number, most = 100) { const T = this.hottest(), top = glow(T + 273)[0], k = Math.min(open, most / top); /* most: how far too bright it may be */ u.uGlow.value.set(T < 480 ? 0 : k, slopeFor(k * top, hold)); },
+    /** The light, red, green and blue, that leaves the wall of the cone `far` of the way from the throat to the exit. */
+    mouth(far = 0.6) { const s = u.uAx.value, x = s.y + (s.z - s.y) * (1 / 3 + (2 / 3) * far), T = readNozzle(now[1], data(path), (x - s.y) / (s.z - s.y), 0); return glow(T + 273).map((v) => v * 0.9) as [number, number, number]; },
+    /** The computed temperature at a point of a part, in the axes of the motor (m): °C now, and the hottest so far. The same sums as in the shader below. */
+    at(p: THREE.Vector3, k: Has): [now: number, top: number] {
+      const x = u.uAx.value, q = u.uRad.value, r = Math.hypot(p.y, p.z); if (k === 'bolts' || k === 'seal' || k === 'charge') return [u.uSoak.value, u.uSoak.value];
+      if (k !== 'case' && k !== 'insulation' && k !== 'coat') { if (p.x < 0) return [u.uSoak.value, u.uSoak.value]; const s = (p.x - x.y) / (x.z - x.y); return [now, top].map((a) => readNozzle(a[1], data(path), s, r)) as [number, number]; }
+      let d = (r - q.x) / (q.y - q.x), e = r; if (p.x < x.x) { e = q.y * Math.hypot((p.x - x.x) / x.w, r / q.y); d = (e - q.x) / (q.y - q.x); } const de = (e - q.z) / (q.y - q.z), an = data(u.uAngle.value), al = data(u.uAlong.value), f = ((((Math.atan2(p.z, p.y) / (2 * Math.PI)) % 1) + 1) % 1) * ANGLES, i = Math.floor(f) % ANGLES, j = (i + 1) % ANGLES, mix = (a: number, b: number, c: number) => a + c * (b - a);
+      const l = Math.min(1, Math.max(0, (p.x - u.uReach.value.x) / (u.uReach.value.y - u.uReach.value.x))) * (ALONG - 1), n = Math.min(ALONG - 2, Math.floor(l)), a = (c: number) => mix(al[4 * n + c], al[4 * n + 4 + c], l - n), w = (c: number) => mix(an[2 * i + c], an[2 * j + c], f - Math.floor(f));
+      return [now, top].map((t) => mix(mix(read(t[0], DEPTHS, d, Math.min(mix(w(0), w(1), a(1)), a(0))), read(t[0], DEPTHS, de, RUNS), a(2)), read(t[0], DEPTHS, d, RUNS + 1), a(3))) as [number, number];
+    },
   };
 }
 export type Field = ReturnType<typeof makeField>;
 
-/** GLSL: the computed temperature at a point p of the motor (m, in the axes of the motor). Kind 1: case; 2: nozzle; 3: charge. */
-export const FIELD_GLSL = /* glsl */ `
-uniform sampler2D uCase, uNoz, uPath, uAngle, uAlong; uniform vec2 uReach; uniform vec3 uRad; uniform vec4 uAx; uniform float uBurn, uSoak;
-float lerpF(sampler2D s, vec2 p, ivec2 n, bool wrapY){ vec2 q = vec2(clamp(p.x, 0.0, 1.0) * float(n.x - 1), wrapY ? fract(p.y) * float(n.y) : clamp(p.y, 0.0, 1.0) * float(n.y - 1)); ivec2 i = ivec2(floor(q)); vec2 f = fract(q);
-  ivec2 j = ivec2(min(i.x + 1, n.x - 1), wrapY ? (i.y + 1) % n.y : min(i.y + 1, n.y - 1));
-  return mix(mix(texelFetch(s, i, 0).r, texelFetch(s, ivec2(j.x, i.y), 0).r, f.x), mix(texelFetch(s, ivec2(i.x, j.y), 0).r, texelFetch(s, j, 0).r, f.x), f.y); }
-float rowF(float row, float d){ return lerpF(uCase, vec2(d, row / ${ROWS - 1}.0), ivec2(${DEPTHS}, ${ROWS}), false); }
-float fieldT(vec3 p, float kind){ float r = length(p.yz);
-  if (kind < 1.5) { // the row of the time at which the flame gets here, from the port or from a burning end; then the ends of the motor, and the part inside the closure
+/** GLSL: the computed temperature at a point p of the motor (m, in the axes of the motor), now and the hottest so far. Each has a start value and one return, or Direct3D warns. `nozF`: the nozzle and the closure round it; `caseF`: the case and its insulation. */
+const LERP_GLSL = /* glsl */ `uniform vec4 uAx; uniform float uSoak;
+vec2 lerpF(sampler2D s, vec2 p, ivec2 n){ vec2 q = clamp(p, 0.0, 1.0) * vec2(n - 1); ivec2 i = ivec2(q), j = min(i + 1, n - 1); vec2 f = fract(q);
+  return mix(mix(texelFetch(s, i, 0).rg, texelFetch(s, ivec2(j.x, i.y), 0).rg, f.x), mix(texelFetch(s, ivec2(i.x, j.y), 0).rg, texelFetch(s, j, 0).rg, f.x), f.y); }`;
+const CASE_GLSL = /* glsl */ `uniform sampler2D uCase, uAngle, uAlong; uniform vec2 uReach; uniform vec3 uRad;
+vec2 rowF(float row, float d){ return lerpF(uCase, vec2(d, row / ${ROWS - 1}.0), ivec2(${DEPTHS}, ${ROWS})); }
+vec2 caseF(vec3 p){ float r = length(p.yz); // the row of the time at which the flame gets here, from the port or from a burning end; then the ends of the motor, and the part inside the closure
     float d = (r - uRad.x) / (uRad.y - uRad.x), b = uRad.z, q = r; if (p.x < uAx.x) { q = uRad.y * length(vec2((p.x - uAx.x) / uAx.w, r / uRad.y)); d = (q - uRad.x) / (uRad.y - uRad.x); } float de = (q - b) / (uRad.y - b);
     float s = fract(atan(p.z, p.y) / 6.2831853) * ${ANGLES}.0; int i = int(s) % ${ANGLES}; vec2 w = mix(texelFetch(uAngle, ivec2(i, 0), 0).rg, texelFetch(uAngle, ivec2((i + 1) % ${ANGLES}, 0), 0).rg, fract(s));
     float l = clamp((p.x - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0) * ${ALONG - 1}.0; int n = min(int(l), ${ALONG - 2}); vec4 a = mix(texelFetch(uAlong, ivec2(n, 0), 0), texelFetch(uAlong, ivec2(n + 1, 0), 0), l - float(n));
-    return mix(mix(rowF(min(mix(w.x, w.y, a.y), a.x), d), rowF(${RUNS}.0, de), a.z), rowF(${RUNS + 1}.0, d), a.w); }
-  if (kind < 2.5) { float s = (p.x - uAx.y) / (uAx.z - uAx.y), w = lerpF(uPath, vec2(s, 0.0), ivec2(${PATH_N}, 1), false); return lerpF(uNoz, vec2((r - w) / 0.06, s), ivec2(${DEPTHS}, ${STATIONS}), false); }
-  return uSoak; }`;
+    vec2 T = vec2(0.0); if (a.w < 0.999) T = rowF(min(mix(w.x, w.y, a.y), a.x), d); if (a.z > 0.001) T = mix(T, rowF(${RUNS}.0, de), a.z); if (a.w > 0.001) T = mix(T, rowF(${RUNS + 1}.0, d), a.w); return T; }`;
+
+/** GLSL: no surface takes the heat evenly. A slow noise over the case, to be read with `caseF`, so that the edge of a colour is not ruled. Drawn. */
+const UNEVEN_GLSL = /* glsl */ `float bitOf(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } vec2 overCase(vec3 p){ return vec2(p.x / uRad.y, atan(p.z, p.y)); }
+float softOf(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bitOf(i), bitOf(i + vec2(1.0, 0.0)), f.x), mix(bitOf(i + vec2(0.0, 1.0)), bitOf(i + vec2(1.0, 1.0)), f.x), f.y); }
+float flakes(vec2 p){ return 0.5 * softOf(p) + 0.3 * softOf(mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3) + 0.2 * softOf(mat2(1.5, -3.7, 3.7, 1.5) * p + 2.9); } // three layers, each turned against the last, or one sees the squares that they are made of
+float hottestF(vec3 p){ return caseF(p).y + 44.0 * (flakes(overCase(p) * 5.0) - 0.5); }`;
 
 const SOLID_V = /* glsl */ `varying vec3 vP, vN, vV, vW; void main(){ vP = position; vN = normalize(normalMatrix * normal);
   #include <begin_vertex>
@@ -64,18 +93,24 @@ const SOLID_V = /* glsl */ `varying vec3 vP, vN, vV, vW; void main(){ vP = posit
     w = instanceMatrix * w; vP = w.xyz; vN = normalize(normalMatrix * mat3(instanceMatrix) * normal);
   #endif
   vW = (modelMatrix * w).xyz; }`;
-const SOLID_F = /* glsl */ `varying vec3 vP, vN, vV, vW; uniform float uView, uKind, uT, uDev; uniform vec4 uFire; ${FIELD_GLSL}
+const SOLID_F = /* glsl */ `varying vec3 vP, vN, vV, vW; uniform float uView, uKind, uT, uDev, uBurn, uRead, uBare; uniform vec2 uJet, uRound; uniform vec4 uFire, uSkin; ${LERP_GLSL} ${NOZZLE_GLSL} ${CASE_GLSL} ${RADIATE_GLSL}
 float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+// what a surface mirrors, as the camera gets it: the ground below, the roof and a cold sky above, and the flame, blurred by the marks of the tool. Drawn
+float mirrored(vec3 n, vec3 v){ vec3 r = reflect(-v, n), a = vec3(uFire.x - 0.6, uFire.yz), w = vW - a; float s = inBand(mix(uRound.x, uRound.y, smoothstep(-0.2, 0.7, r.y))); if (uFire.w >= 0.02) {
+  float t = max(0.0, (r.x * w.x - dot(r, w)) / max(1.0 - r.x * r.x, 1e-3)); vec3 q = a + vec3(clamp(w.x + r.x * t, 0.0, uJet.x), 0.0, 0.0); t = max(0.0, dot(q - vW, r)); float wide = uJet.y + 0.3 * t, d = length(vW + r * t - q) / wide;
+  s = mix(s, inBand(1500.0), min(1.0, uFire.w) * uJet.y / wide * exp(-d * d)); } return s; }
 void main(){ vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float e = abs(dot(N, normalize(vV)));
   if (uView < 1.5) { // infrared: temperature, with a little shape so that a cold part can still be read
-    float T = uKind > 0.5 && uKind < 2.5 ? fieldT(vP, uKind) : uT; if (uKind > 3.5) T = uBurn > 0.5 ? 620.0 : uT;
-    vec3 nw = normalize((vec4(N, 0.0) * viewMatrix).xyz); T += (nw.y * 3.0 + e * 4.0 - 4.0); gl_FragColor = vec4(T, 0.0, 0.0, 1.0); return; }
+    vec2 F = uKind < 0.5 || uKind > 2.5 ? vec2(uT) : uKind < 1.5 ? caseF(vP) : nozF(vP); float T = F.x; if (uKind > 2.5 && uKind < 3.5) T = uSoak; if (uKind > 3.5) T = uBurn > 0.5 ? 620.0 : uT;
+    vec3 nw = normalize((vec4(N, 0.0) * viewMatrix).xyz); T += (nw.y * 3.0 + e * 4.0 - 4.0);
+    if (uRead > 0.0) { float k = aslant(mix(uSkin.x, uSkin.y, smoothstep(uSkin.z, uSkin.w, F.y)), e, uBare); T = fromBand((k * inBand(T) + (1.0 - k) * mirrored(nw, normalize(cameraPosition - vW)) - (1.0 - uRead) * inBand(20.0)) / uRead); } // what the camera reads, by the emissivity that is set in it
+    gl_FragColor = vec4(T, 0.0, 0.0, 1.0); return; }
   if (uView < 2.5) { // ultraviolet camera: only what the flame lights
     vec3 l = uFire.xyz - vW; vec3 nw = normalize((vec4(N, 0.0) * viewMatrix).xyz); float k = uFire.w * max(0.0, dot(nw, normalize(l)) + 0.15) * 0.5 / (0.3 + dot(l, l));
     gl_FragColor = vec4(vec3(0.42, 0.22, 1.0) * k + vec3(0.004, 0.003, 0.009) * (0.4 + e), 1.0); return; }
-  // UV lamp: a dark violet part, and penetrant that glows where it bleeds out of an open flaw
-  vec3 c = vec3(0.035, 0.012, 0.11) * (0.25 + 0.75 * e) + vec3(0.10, 0.05, 0.28) * pow(1.0 - e, 3.0);
+  // UV lamp: a dark violet part, and penetrant that glows where it bleeds out of an open flaw. The lamp is held over the motor, on the side of the viewer, so the floor and the room behind it are nearly black
+  vec3 lw = vec3(-0.35, 1.25, 1.35) - vW, no = normalize((vec4(N, 0.0) * viewMatrix).xyz); float near = 2.4 * max(0.0, dot(no, normalize(lw))) / dot(lw, lw); vec3 c = vec3(0.036, 0.012, 0.115) * (uKind < 0.5 ? 0.10 * exp(-0.3 * dot(vW, vW)) + 0.30 * near : 0.10 + near); if (uKind > 0.5) c += vec3(0.07, 0.035, 0.2) * pow(1.0 - e, 3.0);
   if (uKind > 0.5 && uKind < 1.5 && vP.x > uAx.x && abs(length(vP.yz) - uRad.y) < 0.0004) { float s = (atan(vP.z, vP.y) - 0.98) * uRad.y, x = vP.x * 0.46 / -uAx.x; // the flaw covers the same share of any case
     c += vec3(0.02, 0.05, 0.015) * exp(-s * s / 9e-6); // the weld seam holds a little of the wash
     float on = smoothstep(-0.27, -0.25, x) * smoothstep(0.13, 0.10, x), wob = (n2(vec2(x * 60.0, 3.0)) - 0.5) * 0.0024, w = (0.0004 + 0.0021 * uDev * n2(vec2(x * 150.0, 8.0)));
@@ -85,36 +120,80 @@ void main(){ vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float e = abs(
 
 const NOZZLE = ['throat', 'cone', 'closure', 'bolts', 'seal'];
 /** Put a scene in a sensor view, or back. Called on every frame of a sensor view, so that new pieces are caught too. */
-export function applyView(scene: THREE.Object3D, view: View, F: Field, warm: { ground: number; lamp: number }) {
-  const id = VIEW_ID[view];
+export function applyView(scene: THREE.Object3D, view: View, F: Field, warm: { ground: number; lamp: number; sky?: number; read?: number }) {
+  const id = VIEW_ID[view]; F.parts.length = 0; F.u.uRead.value = warm.read ?? 0; F.u.uRound.value.set(warm.ground, warm.sky ?? warm.ground);
   scene.traverse((o) => {
     const m = o as THREE.Mesh, U = m.userData; if (!(m.material || (o as THREE.LineSegments).isLine)) return;
     const own = ((U.plain ?? m.material) as THREE.ShaderMaterial).uniforms?.uView;
     if (own) { own.value = id; return; }
     if (view === 'normal') { if (U.plain) { m.material = U.plain; delete U.plain; } if (U.off) { o.layers.enable(0); delete U.off; } return; }
-    const mat = (U.plain ?? m.material) as THREE.MeshStandardMaterial;
-    if ((mat as unknown as THREE.ShaderMaterial).isShaderMaterial || !m.isMesh || mat.transparent) { if (!U.off) { U.off = true; o.layers.disable(0); } return; }
+    const all = U.plain ?? m.material, mat = (Array.isArray(all) ? all[0] : all) as THREE.MeshStandardMaterial, coat = U.coat as string | undefined; // a plate or a band can only be told from its case by what it sends out, so it is there in the picture of what the camera reads. The UV lamp looks at the case before anything stands on it
+    if ((mat as unknown as THREE.ShaderMaterial).isShaderMaterial || !m.isMesh || (coat ? coat === 'paint' || id !== 1 || !(warm.read! > 0) : mat.transparent)) { if (!U.off) { U.off = true; o.layers.disable(0); } return; }
+    if (U.off) { delete U.off; o.layers.enable(0); }
     if (!U.plain) {
       const part = U.part as string | undefined, kind = part === 'case' || part === 'insulation' ? 1 : part && NOZZLE.includes(part) ? 2 : part === 'charge' ? (mat.emissive ? (mat.emissive.r > 0.5 ? 4 : 3) : 4) : 0;
-      U.plain = mat; m.material = new THREE.ShaderMaterial({ vertexShader: SOLID_V, fragmentShader: SOLID_F, side: mat.side, uniforms: { ...F.u, uView: { value: id }, uKind: { value: kind }, uT: { value: 20 } } });
+      const has = part === 'charge' ? 'charge' : F.stuff.get(mat), own = has && F.skins[has]; // what stands on the range is painted, wood, stone or bare metal
+      U.plain = all; /* a board has a material for each side, and a sensor sees one thing */ m.material = new THREE.ShaderMaterial({ vertexShader: SOLID_V, fragmentShader: SOLID_F, side: mat.side, polygonOffset: mat.polygonOffset, polygonOffsetFactor: mat.polygonOffsetFactor, polygonOffsetUnits: mat.polygonOffsetUnits, uniforms: { ...F.u, uView: { value: id }, uKind: { value: kind }, uT: { value: 20 }, uSkin: own ? own.camera : { value: new THREE.Vector4(0.92 - 0.72 * (mat.metalness ?? 0), 0.92, 1e4, 2e4) }, uBare: own ? own.metal : { value: mat.metalness > 0.6 ? 1 : 0 } } });
       U.lit = (mat as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial;
     }
-    const s = (m.material as THREE.ShaderMaterial).uniforms; s.uView.value = id;
+    if (U.part) F.parts.push(m); const s = (m.material as THREE.ShaderMaterial).uniforms; s.uView.value = id;
     s.uT.value = U.hot !== undefined ? U.hot : U.lit ? warm.lamp : U.chunk ? 300 + 60 * mat.emissiveIntensity : U.part ? F.u.uSoak.value : warm.ground;
   });
 }
 /** Remove the sensor materials of parts that are about to be thrown away. */
 export const dropView = (root: THREE.Object3D) => root.traverse((o) => { const m = o as THREE.Mesh, U = m.userData; if (U.plain) { (m.material as THREE.Material).dispose(); m.material = U.plain; delete U.plain; } });
 
-/** Light from hot carbon and graphite, added to a normal material: it glows where the computed temperature is high. */
-export function glowing(m: THREE.MeshStandardMaterial, F: Field) {
+/**
+ * The light of the hot parts, added to their normal materials: Planck's law for three colours, times the emissivity of the surface, at the computed temperature of every point. A bore shows its own light many
+ * times over, so it acts like a blacker body the deeper one looks into it. Steel and titanium keep the colours of a thin oxide where they have been hot enough. Drawn, not computed: fine streaks of ±1% in
+ * the temperature along the flow, and the weaker glow of a cut face, which is not there on a real motor.
+ */
+export function radiating(M: Materials, F: Field) {
+  cases.set(M, F); for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts']] as [THREE.MeshStandardMaterial, Has][]) {
+    F.stuff.set(m, k); if (k === 'seal' || k === 'bolts') continue; const s_ = F.skins[k], tube = k === 'case' || k === 'insulation', at = tube ? 'caseF' : 'nozF', tints = k === 'case';
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, F.u, { uSkin: s_.eye, uBare: s_.metal, uTemper: s_.temper });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMot, vMotN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMot = position; vMotN = normal;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMot, vMotN; uniform float uTinted, uBare; uniform vec2 uGlow, uTemper; uniform vec4 uSkin; ${LERP_GLSL} ${tube ? CASE_GLSL : NOZZLE_GLSL} ${RADIATE_GLSL} ${tints ? `${UNEVEN_GLSL} ${TEMPER_GLSL} ${SCORCH_GLSL} float charF = 0.0;` : ''}
+      float streakF(float a){ float i = floor(a), f = fract(a); vec2 h = fract(sin(vec2(i, i + 1.0) * 12.9898) * 43758.5453); return mix(h.x, h.y, f * f * (3.0 - 2.0 * f)) - 0.5; }`)
+        .replace('#include <roughnessmap_fragment>', `${tints ? `if (uTinted > ${TEMPER[0][0]}.0 && uTemper.y != 0.0) { float T = hottestF(vMot); if (uTemper.y > 0.0) diffuseColor.rgb *= temper(uTemper.x + uTemper.y * T); else { charF = smoothstep(240.0, 350.0, T); diffuseColor.rgb = scorched(diffuseColor.rgb, T) * mix(1.0, 0.5 + flakes(overCase(vMot) * 6.0), charF); } }` : ''}\n#include <roughnessmap_fragment>${tints ? '\nroughnessFactor = mix(roughnessFactor, 0.95, charF);' : ''}`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${tints ? '\n#ifdef USE_CLEARCOAT\n material.clearcoat *= 1.0 - charF;\n#endif' : ''}`)
+        .replace('#include <opaque_fragment>', `if (uGlow.x > 0.0${k === 'case' ? ' && uTinted > 480.0' : ''}) { vec2 F = ${at}(vMot); if (F.x > 480.0) {
+          float r = length(vMot.yz), e = aslant(mix(uSkin.x, uSkin.y, smoothstep(uSkin.z, uSkin.w, F.y)), abs(dot(normal, normalize(vViewPosition))), uBare), k = 1.0, K = F.x + 273.0;
+          if (abs(dot(vMotN.yz, vec2(-vMot.z, vMot.y))) > 0.7 * r) k = 0.55; // a cut face
+          else { float a = atan(vMot.z, vMot.y) / 6.2832; K *= 1.0 + 0.016 * streakF((a + 0.5) * 61.0) + 0.012 * streakF((a + 0.5) * 173.0 + 3.0 * vMot.x); if (dot(vMotN.yz, vMot.yz) < 0.1 * r) e = cavityOf(e, ${tube ? '0.05' : 'openingOf((uAx.z - vMot.x) / (2.0 * r))'}); }
+          outgoingLight += k * shoulderOf(e * uGlow.x * glowOf(K), uGlow.y); } }\n#include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => `glow ${at} ${tints}`; m.needsUpdate = true;
+  }
+}
+const cases = new WeakMap<Materials, Field>(); // whose heat the case of a set of materials shows
+/** What stands on a case, such as the name of its maker: it takes the heat of the case below it. It turns brown and black, and then flakes and burns off, so that the hot metal shows. It gives no light of its own, for it is gone before one could see that. */
+export function onCase<T extends THREE.MeshStandardMaterial>(M: Materials, m: T): T {
+  const F = cases.get(M); if (!F) return m; F.stuff.set(m, 'coat');
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, F.u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMot = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMot; uniform float uGlowK;${FIELD_GLSL}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float T = fieldT(vMot, 2.0), k = clamp((T - 520.0) / 1500.0, 0.0, 1.0); totalEmissiveRadiance += (mix(vec3(1.0, 0.13, 0.015), vec3(1.0, 0.55, 0.2), k) * k * k * 8.0 + vec3(1.0, 0.1, 0.01) * k * 0.6) * uGlowK; }`);
+    Object.assign(s.uniforms, F.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMot = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMot; uniform float uTinted; ${LERP_GLSL} ${CASE_GLSL} ${UNEVEN_GLSL} ${SCORCH_GLSL}`)
+      .replace('#include <roughnessmap_fragment>', `if (uTinted > ${SCORCH[0][0]}.0) { float T = hottestF(vMot); diffuseColor.rgb = scorched(diffuseColor.rgb, T); if (T > ${BURNT[0]}.0) { if (flakes(overCase(vMot) * 26.0) < mix(0.12, 1.01, smoothstep(${BURNT[0]}.0, ${BURNT[1]}.0, T))) discard; } }\n#include <roughnessmap_fragment>`);
   };
-  m.customProgramCacheKey = () => 'glow'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => 'on the case'; return m;
+}
+
+/** What the light of each hour on the range is, lux, beside its strength in the scene (night: the floodlights, 1710 cd at 20 m). The flame is far brighter than that, and the picture shows it closed down; without it the camera opens, and hot parts show against what these lamps light. Game values: usual ones for floodlights, for dusk and for the sun. */
+const HOURS = [openTo(200, 4.3), openTo(400, 1.9), openTo(1e5, 3.5)];
+/** The bench stands in a bright room. */
+export const BENCH = openTo(1000, 3);
+/** The camera after the burn, and the light that the hot nozzle throws on what is beside it. It borrows a lamp of the scene that is out then, so no picture gets dearer before that. */
+export function makeEmber(F: Field, lamp: THREE.PointLight) {
+  let opened = 0, on = false; const was = lamp.color.clone(), home = lamp.position.clone(), spot = new THREE.Vector3();
+  return {
+    /** `closed`: how bright `glow` is while the flame burns; `expo`: the exposure of the hour; `free`: the lamp is out; `K`: size of the exhaust; `reach`: length of the flame, m. */
+    step(dt: number, hour: number, power: number, closed: number, expo: number, free: boolean, exit: THREE.Vector3, K: number, reach: number) {
+      opened = power > 0.02 ? 0 : Math.min(1, opened + dt / 4); const s = opened * opened * (3 - 2 * opened); F.u.uJet.value.set(reach, 0.12 * K); F.shine(Math.exp(Math.log(closed) * (1 - s) + Math.log(HOURS[hour]) * s), 7 / expo);
+      const c = free && power < 0.02 && F.u.uGlow.value.x > 0 ? F.mouth() : null, area = Math.PI * (0.061 * K) ** 2; // the candela of a disc: what it sends out × its area. It lights the floor behind the nozzle. In the first seconds it would outshine the lamps, and is held back
+      if (c && c[0] * HOURS[hour] > 1) { if (!on) { on = true; was.copy(lamp.color); home.copy(lamp.position); lamp.decay = DISC; } lamp.color.setRGB(1, c[1] / c[0], c[2] / c[0]); lamp.intensity = s * Math.min(14, c[0] * HOURS[hour] * area); spot.copy(exit).x += 0.02 * K; lamp.position.copy(spot); } else if (on) { on = false; lamp.decay = 2; lamp.color.copy(was); if (lamp.position.equals(spot)) lamp.position.copy(home); } // another motor may have moved it by now
+    },
+  };
 }
 
 /** An iron-bow palette: position on the scale, colour. */
@@ -131,7 +210,7 @@ export const SENSOR = {
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
       if (uMode < 1.5) { float T = (c.r * 2.0 + texture2D(tDiffuse, vUv + vec2(uPx.x, 0.0)).r + texture2D(tDiffuse, vUv - vec2(uPx.x, 0.0)).r + texture2D(tDiffuse, vUv + vec2(0.0, uPx.y)).r + texture2D(tDiffuse, vUv - vec2(0.0, uPx.y)).r) / 6.0;
         float x = uLog > 0.5 ? log(1.0 + max(T - uSpan.x, 0.0) / 40.0) / log(1.0 + (uSpan.y - uSpan.x) / 40.0) : (T - uSpan.x) / (uSpan.y - uSpan.x); gl_FragColor = vec4(iron(x + (hash(gl_FragCoord.xy) - 0.5) * 0.012), 1.0); return; }
-      c = 1.0 - exp(-c * 1.5); c += (hash(gl_FragCoord.xy) - 0.5) * (uMode < 2.5 ? 0.02 : 0.012); vec2 v = vUv - 0.5; gl_FragColor = vec4(pow(max(c, 0.0), vec3(0.4545)) * (1.0 - dot(v, v) * 0.5), 1.0); }`,
+      vec2 v = vUv - 0.5; c = pow(1.0 - exp(-c * 1.5), vec3(0.4545)) * (1.0 - dot(v, v) * 0.5); gl_FragColor = vec4(c + (hash(gl_FragCoord.xy) - 0.5) * (uMode < 2.5 ? 0.034 : 0.022), 1.0); }`, // the grain is that of the finished picture: under the root it would be coarse in the dark, and most of the picture is dark
 };
 /** The palette of the infrared view, for its legend. */
 export const iron = (x: number) => { let i = 1; while (i < STOPS.length - 1 && x > STOPS[i][0]) i++; const [a, p] = STOPS[i - 1], [b, q] = STOPS[i], k = Math.min(1, Math.max(0, (x - a) / (b - a))); return p.map((v, n) => v + k * (q[n] - v)); };

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { noise, normalMap, rng, texture } from './materials.ts';
+import { TRACE_GLSL } from './leftover.ts';
 import { EDGE_GLSL } from './wood.ts';
 
 const X0 = -10.05, X1 = 23.95, Z0 = -4.4, Z1 = 8.6, SX = 4.25, SZ = 4.3333; // the apron and its slabs, m
@@ -15,7 +16,7 @@ export function makeGround(scene: THREE.Scene) {
   const S = 512, fine = noise(S, 40, 3, 32), broad = noise(S, 5, 5, 31);
   const nor = normalMap(fine, S, 1.3), n8 = nor.image.data as Uint8Array, tile = texture(S, (i) => [broad[i], fine[i], n8[4 * i] / 255, n8[4 * i + 1] / 255]); nor.dispose(); tile.anisotropy = 6; // wide patches, fine grain, and the slope of the grain, in one read
   const v4 = (n: number) => ({ value: Array.from({ length: n }, () => new THREE.Vector4(0, 0, -1, 0)) });
-  const u = { uTile: { value: tile }, uJet: { value: new THREE.Vector4(0.71, 0, 0, 1) }, uDamp: { value: 1 }, uSunS: { value: new THREE.Vector3(0, 0, 0) }, uBox: v4(N), uTall: { value: new Array(N).fill(0) }, uFoot: v4(2), uRoof: { value: new THREE.Vector4(0, 0, 1, 1) } }; // uJet: x of the exit, x of the middle of the motor, burn mark of a burst, size of the jet. uSunS: way along the ground of a shadow for each metre of height, and how dark it is
+  const u = { uTile: { value: tile }, uJet: { value: new THREE.Vector4(0.71, 0, 0, 1) }, uTrace: { value: new THREE.Vector4(0, 0, 0, 0.71) }, uDamp: { value: 1 }, uSunS: { value: new THREE.Vector3(0, 0, 0) }, uBox: v4(N), uTall: { value: new Array(N).fill(0) }, uFoot: v4(2), uRoof: { value: new THREE.Vector4(0, 0, 1, 1) } }; // uJet: x of the exit, x of the middle of the motor, burn mark of a burst, size of the jet. uSunS: way along the ground of a shadow for each metre of height, and how dark it is
   const LAND = /* glsl */ `uniform sampler2D uTile; uniform float uDamp;
     float onApron(vec2 p){ vec2 a = min(p - vec2(${X0}, ${Z0}), vec2(${X1}, ${Z1}) - p); return min(a.x, a.y); } // m inside the edge of the concrete
     float isle(vec2 p){ float o = 99.0; ${ISLES.map((i) => `{ vec2 q = abs(p - vec2(${i.x}, ${i.z})) - vec2(${i.w}, ${i.d.toFixed(2)}); o = min(o, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ${i.r}); }`).join(' ')} return o; } // m outside the strips of grass
@@ -25,13 +26,13 @@ export function makeGround(scene: THREE.Scene) {
     Object.assign(q.uniforms, u);
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = vec2(position.x, -position.y);');
     q.fragmentShader = q.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
-      varying vec2 vLand; uniform vec4 uJet, uBox[${N}], uFoot[2], uRoof; uniform float uTall[${N}]; uniform vec3 uSunS; ${LAND} ${EDGE_GLSL}
+      varying vec2 vLand; uniform vec4 uJet, uTrace, uBox[${N}], uFoot[2], uRoof; uniform float uTall[${N}]; uniform vec3 uSunS; ${LAND} ${EDGE_GLSL}
       float any2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float line(float d, float w, float px){ return (1.0 - smoothstep(w - 0.5 * px, w + 0.8 * px, d)) * min(1.0, 2.0 * w / px); }
       #define LEAF(many) { vec2 g = P / 0.105, c = floor(g), h = vec2(any2(c), any2(c + 5.0)), f = fract(g) - 0.5 - 0.5 * (h - 0.5); float a = h.y * 6.28, on = step(1.0 - 0.13 * many * smoothstep(0.35, 0.75, patch_ + 0.5 * exp(-abs(green - 0.3) * 0.7)), fract(h.x * 91.7)) * smoothstep(0.035, 0.012, px); f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f; on *= smoothstep(0.36, 0.28, length(f * vec2(1.0, 1.9 + 0.8 * sin(f.x * 9.0)))); col = mix(col, mix(vec3(0.24, 0.12, 0.022), vec3(0.13, 0.055, 0.016), h.x), on); }
       float boxOff(vec2 p, vec4 b){ vec2 q = abs(p - b.xy) - b.zw; return length(max(q, 0.0)); }`)
       .replace('#include <map_fragment>', /* glsl */ `
-      vec2 P = vLand, gx = dFdx(P), gy = dFdy(P); float away = length(vViewPosition), px = max(length(gx), length(gy)) + 1e-5, inside = onApron(P), green = isle(P), rough = 1.0, sheen = 0.0, shade = 1.0, open_ = 1.0; vec2 tilt = vec2(0.0);
+      vec2 P = vLand, gx = dFdx(P), gy = dFdy(P); float away = length(vViewPosition), px = max(length(gx), length(gy)) + 1e-5, inside = onApron(P), green = isle(P), rough = 1.0, sheen = 0.0, shade = 1.0, open_ = 1.0, gloss = 1.0; vec2 tilt = vec2(0.0);
       vec4 near_ = texture2D(uTile, P / 2.3); float wide = texture2D(uTile, mat2(0.6, -0.8, 0.8, 0.6) * P / 19.0).r; vec3 col; float wet = puddle(P);
       vec2 e4 = (P - vec2(5.0, -4.0)) / vec2(40.0, 29.0); e4 *= e4; float hard = 1.0 - sqrt(sqrt(dot(e4, e4))); // above 0 on the hard ground
       float rim = length(P - vec2(4.0, 0.0)), wood = rim > 25.0 ? rim - edgeAt(atan(P.y, P.x - 4.0)) : -40.0; // m inside the wood
@@ -40,7 +41,7 @@ export function makeGround(scene: THREE.Scene) {
         bool turn = own > 0.80; vec2 r = turn ? P.yx : P; float w = (turn ? length(vec2(gx.y, gy.y)) : length(vec2(gx.x, gy.x))) / 0.026, rib = smoothstep(0.62, 0.20, w), ph = (r.x + 0.010 * sin(r.y * 1.7 + own * 9.0) + 0.016 * (near_.r - 0.5)) * 241.66; // ribs 26 mm apart. They fade out before they get finer than a pixel
         vec2 both = texture2D(uTile, vec2(r.x * 2.9, r.y * 0.11) + own).rg; float brush = both.g, brush2 = both.r, full = smoothstep(0.02, 0.16, d) * smoothstep(0.30, 0.62, 0.55 * near_.r + 0.45 * patch_ + 0.25 * (near_.g - 0.5)) * 1.25;
         col = vec3(0.375, 0.312, 0.228) * (0.91 + 0.18 * any2(cell)) * (0.80 + 0.40 * patch_) * (0.84 + 0.32 * near_.g) * (0.82 + 0.22 * brush + 0.16 * brush2);
-        col *= mix(1.0, 0.91 + 0.19 * sin(ph), rib * full); tilt.x += cos(ph) * 0.20 * rib * full; tilt = turn ? tilt.yx : tilt; tilt += (near_.ba - 0.5) * 0.30 * exp(-away * 0.08);
+        float comb = rib * full * smoothstep(0.25, 0.75, brush2); col *= mix(1.0, 0.95 + 0.11 * sin(ph), comb); tilt.x += cos(ph) * 0.12 * comb; /* the broom pressed harder in some strokes than in others: with the same depth everywhere the slab looks like corduroy */ tilt = turn ? tilt.yx : tilt; tilt += (near_.ba - 0.5) * 0.30 * exp(-away * 0.08);
         col *= 1.0 - 0.26 * smoothstep(0.52, 0.74, near_.r) * smoothstep(0.46, 0.62, wide); col = mix(col, col * vec3(0.80, 0.63, 0.47), 0.40 * smoothstep(0.54, 0.74, texture2D(uTile, P / 5.3 + 0.7).r)); // old stains, dark and rusty
         float moss = smoothstep(0.40, 0.62, wide + 0.3 * (near_.g - 0.5)) * smoothstep(3.0, 7.0, length(P - vec2(1.0, 1.0))); col *= 1.0 - 0.34 * exp(-d / 0.07); col = mix(col, vec3(0.045, 0.052, 0.014), 0.8 * moss * line(d, 0.022 * near_.g + 0.012, px)); col *= 1.0 - 0.80 * line(d, 0.008, px); // dirt gathers along the joints, and weeds grow in them
         vec2 k = abs(P - vec2(0.62, 2.1)); float slot = max(k.x - 0.075, k.y - 6.5), bar = abs(fract(P.y * 7.0) - 0.5) * 0.1429; col = mix(col, vec3(0.115, 0.105, 0.095) * (0.7 + 0.6 * near_.g), 1.0 - smoothstep(-0.5 * px, 0.8 * px, slot)); col *= 1.0 - 0.93 * line(k.x, 0.030, px) * step(k.y, 6.45) * mix(1.0, smoothstep(0.004, 0.012, bar), smoothstep(0.03, 0.01, px)); // the drain: a steel channel with slots
@@ -48,7 +49,8 @@ export function makeGround(scene: THREE.Scene) {
         vec2 j = P - vec2(uJet.x, 0.0); float jr = length(j) / uJet.w; if (j.x > 0.0 && jr < 15.0 && abs(j.y) < j.x) { float ja = atan(j.y, max(j.x, 0.01)), ray = texture2D(uTile, vec2(ja * 2.3, jr * 0.030)).r, ray2 = texture2D(uTile, vec2(ja * 7.0, jr * 0.05)).g, fan = smoothstep(0.50, 0.12, abs(ja) + 0.35 * (ray - 0.5)) * smoothstep(1.0, 3.2, jr) * smoothstep(15.0, 4.5, jr); // the fan that many jets have burnt
         col = mix(col, col * vec3(0.80, 0.62, 0.45), 0.70 * fan * (0.5 + 0.8 * ray)); col *= 1.0 - 0.40 * fan * smoothstep(0.42, 0.68, ray2 * 0.6 + ray * 0.45) * smoothstep(9.0, 3.0, jr); }
         vec2 b = (P - vec2(uJet.y, 0.0)) / vec2(2.3, 1.8); col *= 1.0 - 0.80 * uJet.z * smoothstep(1.15, 0.25, length(b) * (0.72 + 0.56 * near_.r)); // the mark of a burst
-        LEAF(0.09)
+        float clean = 0.0; ${TRACE_GLSL}
+        LEAF(0.09 * (1.0 - clean))
         sheen = smoothstep(0.55, 0.9, wet); col *= 1.0 - (0.06 + 0.40 * uDamp) * smoothstep(0.0, 0.45, wet) - 0.30 * uDamp; rough = mix(0.90 - 0.25 * (near_.g - 0.5), 0.30, sheen); tilt *= 1.0 - sheen; // the rim of a puddle is damp and dark before it shines
       } else if (green > 0.0 && hard * 30.0 + 1.6 * (wide - 0.5) + 0.7 * (near_.r - 0.5) > 0.0) { // asphalt
         vec4 stone = texture2D(uTile, P / 0.61); vec2 cell = floor(P / vec2(6.3, 4.1) + 0.3 * wide); float mend = step(0.80, any2(cell + 7.0)), crack = texture2D(uTile, P / 8.7 + 0.13).r, cw = 0.0012 + 0.05 * px; float grit = mix(1.0, 0.55 + 0.90 * stone.g, smoothstep(0.05, 0.008, px));
@@ -60,7 +62,7 @@ export function makeGround(scene: THREE.Scene) {
       } else { // grass: short in the strip, rough and full of leaves towards the wood
         vec4 blade = texture2D(uTile, P / vec2(0.71, 0.93)); float far_ = green > 0.0 ? 1.0 : 0.0, dry = smoothstep(0.42, 0.66, wide * 0.6 + near_.r * 0.4 + 0.05 * far_), clump = 0.45 + 0.75 * blade.g + 0.35 * (near_.g - 0.5);
         col = mix(vec3(0.082, 0.124, 0.016), vec3(0.118, 0.128, 0.026), dry) * clump * (0.75 + 0.5 * near_.r); col = mix(col, vec3(0.105, 0.062, 0.020) * clump, 0.75 * smoothstep(-13.0, -1.0, wood + 7.0 * (near_.r - 0.5)) * far_); // fallen leaves near the trees
-        col = mix(col, vec3(0.105, 0.085, 0.055) * (0.6 + 0.8 * blade.g), smoothstep(0.14, 0.02, far_ > 0.5 ? hard * -30.0 + 0.3 * (near_.r - 0.3) : -green + 0.05) * 0.8); tilt = (blade.ba - 0.5) * 1.5 * exp(-away * 0.03); col *= 1.0 - 0.35 * uDamp;
+        col = mix(col, vec3(0.105, 0.085, 0.055) * (0.6 + 0.8 * blade.g), smoothstep(0.14, 0.02, far_ > 0.5 ? hard * -30.0 + 0.3 * (near_.r - 0.3) : -green + 0.05) * 0.8); tilt = (blade.ba - 0.5) * 1.5 * exp(-away * 0.03); col *= 1.0 - 0.35 * uDamp; gloss = 0.14; // blades stand up and shade each other, so a low sun makes no sheet of light on them as it does on the asphalt
       }
       // shadows of what stands far out, and the shade of the wood on the grass in front of it
       if (uSunS.z > 0.0) { for (int i = 0; i < ${N}; i++) { if (uTall[i] <= 0.0) continue; vec4 b = uBox[i]; vec2 a0 = (b.xy - b.zw - P) / uSunS.xy, a1 = (b.xy + b.zw - P) / uSunS.xy, lo = min(a0, a1), hi = max(a0, a1); float t0 = max(max(lo.x, lo.y), 0.0), t1 = min(min(hi.x, hi.y), uTall[i]); shade *= 1.0 - uSunS.z * smoothstep(-0.03, 0.10, t1 - t0); }
@@ -70,7 +72,7 @@ export function makeGround(scene: THREE.Scene) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(tilt.x, 1.0, tilt.y, 0.0)).xyz);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= mix(0.30, 1.0, max(sheen * sheen, 0.5 * uDamp));')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse *= shade; reflectedLight.directSpecular *= shade * (1.0 - 0.94 * sheen); /* a puddle shows the lamp as a small glint, which the mirror draws, and not as a white sheet */ reflectedLight.indirectDiffuse *= open_; reflectedLight.indirectSpecular *= open_;');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse *= shade; reflectedLight.directSpecular *= shade * gloss * (1.0 - 0.94 * smoothstep(0.0, 0.30, sheen)); /* cut before the ground gets smooth, or the lamp draws a white line round every wet patch */ /* a puddle shows the lamp as a small glint, which the mirror draws, and not as a white sheet */ reflectedLight.indirectDiffuse *= open_; reflectedLight.indirectSpecular *= open_ * mix(gloss, 1.0, 0.3);');
   };
   const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 72), groundM); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 1; scene.add(ground); // ground, hills and sky are drawn last, near to far, so that nothing hidden is worked out
 

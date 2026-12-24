@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { layoutOf, paintAt, type Layout, type Room } from '../lib/game/livery.ts';
 import { BLACK, FACES, LETTERS, PAPER, onTop, paintOf, type Mark } from '../lib/game/mark.ts';
 import { faceOf, fontOf, fontsOf, paintLogo, ready, spelt } from './logo.ts';
+import type { Materials } from './materials.ts';
+import { onCase } from './views.ts';
 
 export interface Maker { name: string; mark: Mark }
 let maker: Maker | null = null, late: () => void = () => {};
@@ -28,14 +30,16 @@ function write(g: CanvasRenderingContext2D, q: Layout, who: Maker | null, ground
 
 /** A place on a case of 200 mm, in mm: the middle and the length along the motor, the angle of its middle from the top, and the room round the case. `back`: read from the other side. */
 export interface Field { x: number; wide: number; at: number; tall: number; back?: boolean }
-export interface Side extends Pick<Room, 'r' | 'bare' | 'metal'> { U: number; arc: { from: number; to: number }; fields: Field[]; put(m: THREE.Mesh): void; drop(m: THREE.Mesh): void }
+export interface Side extends Pick<Room, 'r' | 'bare' | 'metal'> { M: Materials; U: number; arc: { from: number; to: number }; fields: Field[]; put(m: THREE.Mesh): void; drop(m: THREE.Mesh): void }
 type How = 'paint' | 'plate' | 'band';
 /** How a company stands on a motor. Bare metal mirrors, so letters straight on it are lost where it is dark: there it gets a plate, unless the player has chosen something else. */
 const howOn = (who: Maker | null, paint: string | null, metal: boolean): How => { const w = who?.mark.wear; return w === 'band' || w === 'paint' || w === 'plate' ? w : !paint && metal ? 'plate' : 'paint'; };
 const fontsFor = (who: Maker | null, own: string) => fontsOf([STENCIL, ...(who ? [faceOf(who.mark, 'stencil'), faceOf(who.mark)] : [])], `${who ? spelt(who.name, who.mark) + who.mark.text : ''}${own}`);
-interface Strip { material: THREE.MeshStandardMaterial; w: number; h: number; used: number; out?: true } // used: by how many fields of motors; out: no longer in the list, so the last one that uses it takes it away
-const bin = (s: Strip) => { s.material.map?.dispose(); s.material.dispose(); }, strips = new Map<string, Strip>(), keep = (key: string, make: () => Strip) => { const known = strips.get(key); if (known) { strips.delete(key); strips.set(key, known); return known; } if (strips.size > 9) { const [k, old] = strips.entries().next().value!; strips.delete(k); if (old.used) old.out = true; else bin(old); } const it = make(); strips.set(key, it); return it; };
-const skin = (map: THREE.Texture | null, color: THREE.ColorRepresentation, roughness: number, off: number) => new THREE.MeshStandardMaterial({ map, color, roughness, metalness: 0, transparent: !!map, depthWrite: !map, polygonOffset: true, polygonOffsetFactor: -off, polygonOffsetUnits: -off });
+interface Strip { map: THREE.CanvasTexture; w: number; h: number; worn: Worn; used: number; out?: true } // used: by how many fields of motors; out: no longer in the list, so the last one that uses it takes it away
+/** The bench and the range share a picture, or a colour, but each has a material of its own for it: it takes the shadows of its scene and the heat of its motor. */
+type Worn = Map<Materials, THREE.MeshStandardMaterial>;
+const coat = (worn: Worn, M: Materials, map: THREE.Texture | null, color: THREE.ColorRepresentation, roughness: number, off: number) => { let m = worn.get(M); if (!m) worn.set(M, (m = onCase(M, new THREE.MeshStandardMaterial({ map, color, roughness, metalness: 0, transparent: !!map, depthWrite: !map, polygonOffset: true, polygonOffsetFactor: -off, polygonOffsetUnits: -off })))); return m; };
+const bin = (s: Strip) => { s.map.dispose(); for (const m of s.worn.values()) m.dispose(); }, strips = new Map<string, Strip>(), keep = (key: string, make: () => Strip) => { const known = strips.get(key); if (known) { strips.delete(key); strips.set(key, known); return known; } if (strips.size > 9) { const [k, old] = strips.entries().next().value!; strips.delete(k); if (old.used) old.out = true; else bin(old); } const it = make(); strips.set(key, it); return it; };
 function strip(who: Maker | null, own: string, how: How, ground: string, W: number, H: number): Strip | null {
   const plate = how === 'plate', edge = plate ? 0.17 * Math.min(H, 62) : 0, q = plan(who, own, W - 2.3 * edge, H - 2 * edge, 'stencil'); if (!q) return null;
   const size = Math.max(...q.rows.map((r) => r.size)), mx = plate ? 1.15 * edge : 0.18 * size, my = plate ? edge : 0.24 * size, w = q.w + 2 * mx, h = q.h + 2 * my, key = JSON.stringify([who?.mark, who?.name, own, how, ground, q.w.toFixed(1), q.h.toFixed(1)]);
@@ -43,10 +47,10 @@ function strip(who: Maker | null, own: string, how: How, ground: string, W: numb
     const k = Math.min(5.5, (matchMedia('(pointer: coarse)').matches ? 2048 : 4096) / w), c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); g.scale(k, k);
     if (plate) { const shine = g.createLinearGradient(0, 0, 0, h); for (const [t, c] of [[0, '#e2e1da'], [0.45, PLATE], [1, '#c6c6c0']] as const) shine.addColorStop(t, c); g.fillStyle = shine; g.beginPath(); g.roundRect(0.4, 0.4, w - 0.8, h - 0.8, 3); g.fill(); g.strokeStyle = 'rgba(27, 30, 32, 0.6)'; g.lineWidth = 0.6; g.stroke(); // a plate of light metal, held by four rivets
       const e = Math.min(4.6, 0.5 * edge); for (const x of [e, w - e]) for (const y of [e, h - e]) { g.fillStyle = 'rgba(27, 30, 32, 0.5)'; g.beginPath(); g.arc(x, y + 0.3, 1.75, 0, 7); g.fill(); g.fillStyle = '#a9aaa6'; g.beginPath(); g.arc(x, y, 1.45, 0, 7); g.fill(); g.fillStyle = 'rgba(255, 255, 255, 0.75)'; g.beginPath(); g.arc(x - 0.4, y - 0.5, 0.5, 0, 7); g.fill(); } }
-    g.translate(mx, my); write(g, q, who, plate ? PLATE : ground, plate ? BLACK : onTop(ground, LETTERS), 'stencil'); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return { material: skin(map, 0xffffff, 0.6, 2), w, h, used: 0 };
+    g.translate(mx, my); write(g, q, who, plate ? PLATE : ground, plate ? BLACK : onTop(ground, LETTERS), 'stencil'); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return { map, w, h, worn: new Map(), used: 0 };
   });
 }
-const bands = new Map<number, THREE.MeshStandardMaterial>(), bandOf = (hue: number) => { let m = bands.get(hue); if (!m) bands.set(hue, (m = skin(null, paintOf(hue), 0.48, 1))); return m; };
+const bands = new Map<number, Worn>(), bandOf = (M: Materials, hue: number) => { let worn = bands.get(hue); if (!worn) bands.set(hue, (worn = new Map())); return coat(worn, M, null, paintOf(hue), 0.48, 1); };
 /** A patch on the case: `w` long, from the angle `a` to `b`, with its picture upright for somebody who stands on that side. */
 function wrapped(x: number, w: number, r: number, a: number, b: number, U: number, back = false) {
   const g = new THREE.PlaneGeometry(1, 1, 1, Math.max(8, Math.ceil(((b - a) * 180) / Math.PI / 3))), p = g.attributes.position as THREE.BufferAttribute, n = g.attributes.normal as THREE.BufferAttribute, way = back ? -1 : 1;
@@ -54,16 +58,16 @@ function wrapped(x: number, w: number, r: number, a: number, b: number, U: numbe
 }
 /** Letters for one motor. `letter`: what stands on it from now on: its own name (undefined if it has none, and '' for a motor that shows nothing at all, not even its maker) and its paint. */
 export function lettering(o: Side) {
-  let on: THREE.Mesh[] = [], held: Strip[] = [], job = 0; const clear = () => { for (const m of on) { o.drop(m); m.geometry.dispose(); } for (const s of held) if (!--s.used && s.out) bin(s); on = []; held = []; }, add = (m: THREE.Mesh) => { m.userData.sign = true; o.put(m); m.castShadow = false; on.push(m); };
+  let on: THREE.Mesh[] = [], held: Strip[] = [], job = 0; const clear = () => { for (const m of on) { o.drop(m); m.geometry.dispose(); } for (const s of held) if (!--s.used && s.out) bin(s); on = []; held = []; }, add = (m: THREE.Mesh, how: How) => { m.userData.coat = how; o.put(m); m.castShadow = false; on.push(m); };
   const letter = (own: string | undefined, paint: string | undefined) => {
     clear(); const mine = ++job; if (own === '') return; const who = maker?.mark.wear === 'none' ? null : maker; if (!who && !own) return; const wait = ready(fontsFor(who, own ?? '')); if (wait) return void wait.then(() => { if (mine === job) { letter(own, paint); late(); } });
     const painted = paintAt(paint), how = howOn(who, painted, o.metal), ground = how === 'band' ? paintOf(who!.mark.hue) : painted ?? o.bare; let band = 0;
     for (const f of o.fields) {
-      const s = strip(who, own ?? '', how, ground, how === 'band' ? f.wide - Math.min(32, 0.15 * f.wide) : f.wide, f.tall); if (!s) continue; const half = Math.min(s.h / 2 / o.r, 1.2); s.used++; held.push(s); add(new THREE.Mesh(wrapped(f.x, s.w, o.r + 0.35, f.at - half, f.at + half, o.U, f.back), s.material)); // a band is wider than its letters, and has a line at each end
+      const s = strip(who, own ?? '', how, ground, how === 'band' ? f.wide - Math.min(32, 0.15 * f.wide) : f.wide, f.tall); if (!s) continue; const half = Math.min(s.h / 2 / o.r, 1.2); s.used++; held.push(s); add(new THREE.Mesh(wrapped(f.x, s.w, o.r + 0.35, f.at - half, f.at + half, o.U, f.back), coat(s.worn, o.M, s.map, 0xffffff, 0.6, 2)), how); // a band is wider than its letters, and has a line at each end
       if (how === 'band' && s.w > band) band = s.w;
     }
     if (band) { // the colour runs round the whole case, with a line of the second colour at each end
-      const x = o.fields[0].x, w = band + 14, two = who!.mark.two, ring = (at: number, long: number, m: THREE.Material) => add(new THREE.Mesh(wrapped(at, long, o.r + 0.18, o.arc.from, o.arc.to, o.U), m)); ring(x, w, bandOf(who!.mark.hue)); if (two !== undefined) for (const s of [-1, 1]) ring(x + s * (w / 2 + 6), 6, bandOf(two));
+      const x = o.fields[0].x, w = band + 14, two = who!.mark.two, ring = (at: number, long: number, m: THREE.Material) => add(new THREE.Mesh(wrapped(at, long, o.r + 0.18, o.arc.from, o.arc.to, o.U), m), how); ring(x, w, bandOf(o.M, who!.mark.hue)); if (two !== undefined) for (const s of [-1, 1]) ring(x + s * (w / 2 + 6), 6, bandOf(o.M, two));
     }
   };
   return { letter, stop() { job++; clear(); } };
@@ -75,7 +79,7 @@ export function paintSide(c: HTMLCanvasElement, W: number, who: Maker | null, ow
   const how = howOn(on, room.paint, room.metal), base = room.paint ?? room.bare, ground = how === 'band' && on ? paintOf(on.mark.hue) : base, s = !wait && (on || own) ? strip(on, own, how, ground, how === 'band' ? room.wide - Math.min(32, 0.15 * room.wide) : room.wide, room.tall) : null; g.fillStyle = base; g.fillRect(0, 0, W, H);
   if (s) {
     if (how === 'band' && on) { const w = (s.w + 14) * k; g.fillStyle = ground; g.fillRect((W - w) / 2, 0, w, H); if (on.mark.two !== undefined) { g.fillStyle = paintOf(on.mark.two); for (const x of [(W - w) / 2 - 9 * k, (W + w) / 2 + 3 * k]) g.fillRect(x, 0, 6 * k, H); } }
-    const pic = (s.material.map as THREE.CanvasTexture).image as HTMLCanvasElement, n = 40, half = s.h / 2 / room.r, y = (t: number) => H / 2 + room.r * k * Math.sin((2 * t - 1) * half); for (let i = 0; i < n; i++) g.drawImage(pic, 0, (i * pic.height) / n, pic.width, pic.height / n, (W - s.w * k) / 2, y(i / n), s.w * k, y((i + 1) / n) - y(i / n) + 0.4); // it goes round the case
+    const pic = s.map.image as HTMLCanvasElement, n = 40, half = s.h / 2 / room.r, y = (t: number) => H / 2 + room.r * k * Math.sin((2 * t - 1) * half); for (let i = 0; i < n; i++) g.drawImage(pic, 0, (i * pic.height) / n, pic.width, pic.height / n, (W - s.w * k) / 2, y(i / n), s.w * k, y((i + 1) / n) - y(i / n) + 0.4); // it goes round the case
   }
   const light = g.createLinearGradient(0, 0, 0, H), m = !room.paint && room.metal ? 1.5 : 1; for (const [t, v] of [[0, -0.5], [0.14, 0.02], [0.27, 0.3], [0.4, 0.06], [0.62, -0.14], [0.85, -0.42], [1, -0.72]] as const) light.addColorStop(t, v < 0 ? `rgba(8, 10, 12, ${Math.min(0.85, -v * m)})` : `rgba(255, 255, 255, ${Math.min(0.6, v * m)})`); g.fillStyle = light; g.fillRect(0, 0, W, H);
   if (!wait) c.dataset.on = '1'; return wait;
