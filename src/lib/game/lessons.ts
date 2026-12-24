@@ -1,11 +1,9 @@
 // Short lessons at the bench. Each one starts from a motor with one fault and has goals that are measured on the design.
 // `answer` is one way to meet them; a test checks that the start misses a goal and the answer meets them all.
 import type { BurnBack } from '../grain.ts';
-import { expansionState, thrustCoefficient } from '../nozzle.ts';
-import { CONTRACT, SANDBOX, caseLimit, choose, maxExpected, setField, setPort, startOf, tubeMass } from './contract.ts';
+import { CONTRACT, SANDBOX, caseLimit, choose, maxExpected, setField, setPort, startOf, tubeMass, weakJet } from './contract.ts';
 import { bondOf, type Bond } from './heat.ts';
-import { P_AMB, fire, metalOf, propOf, type Firing, type MotorDesign } from './motor.ts';
-import { action } from './results.ts';
+import { fire, metalOf, type Firing, type MotorDesign } from './motor.ts';
 import { setMake } from './make.ts';
 import { oneIn, planOf, shareLost, termsOf } from './making.ts';
 import type { Plan } from './plan.ts';
@@ -26,7 +24,7 @@ const between = (label: string, of: (s: Seen) => number, lo: number, hi: number,
 const J = (s: Seen) => s.bb.portArea0 / ((Math.PI * s.d.throatD ** 2) / 4), burst = (s: Seen) => s.f.burstPressure / maxExpected(s.d, s.hot).p, jump = (s: Seen) => { const a = startOf(s.d, s.f, s.bb); return a.p / a.even; }, impulse = (s: Seen) => s.f.impulse / 1e3;
 /** The limit belongs to the material of the case, so it stands beside the value. */
 const cool: Goal = { label: 'Case within its limit, at +60 °C', now: (s) => `${s.bond.peak.toFixed(0)} of ${caseLimit(s.d)} °C`, ok: (s) => s.bond.peak <= caseLimit(s.d) };
-const exit = (s: Seen) => expansionState(thrustCoefficient(propOf(s.d).gamma, (s.d.exitD / s.d.throatD) ** 2, action(s.f).p, P_AMB).pe, P_AMB).ratio;
+const exit = (s: Seen) => weakJet(s.d, s.cold, s.bb).ratio; // the same number as in the order and in the full results
 
 const round = setPort(SANDBOX, 'circular'), thin = with_(SANDBOX, { wall: 0.8 }), bare = with_(SANDBOX, { insulation: 1.6 }), quick: MotorDesign = with_(with_(SANDBOX, { n: 0.6 }), { throatD: 46.5 }), heavy = with_(choose(SANDBOX, 'caseMat', 's4130'), { wall: 3 });
 const pieces = with_(round, { segments: 3, ends: 2, throatD: 40 });
@@ -70,9 +68,9 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'cone', title: 'Match the exit cone', part: 'cone', page: 'motor/nozzle', start: with_(SANDBOX, { exitD: 88, coneDeg: 20 }),
-    task: 'The jet leaves with pressure to spare. Change the cone until it leaves at 0.9 to 1.1 times the outside pressure, and raise the impulse to 79.3 kN·s.',
+    task: 'The jet leaves with pressure to spare. Change the cone until the jet at its weakest, in a cold firing, leaves at 0.9 to 1.1 times the outside pressure, and raise the impulse to 79.3 kN·s.',
     goals: [between('Exit ÷ outside pressure', exit, 0.9, 1.1, '', 2), between('Total impulse', impulse, 79.3, Infinity, ' kN·s')], hint: 'A wider exit lets the gas expand further. Then make the half-angle smaller, about 12°, so that less gas leaves sideways.',
-    why: 'The nozzle turns pressure into speed. Too small a cone wastes pressure; too large a one drops below the outside air and is pulled back. The best size depends on the pressure outside, so nozzles for high altitude are much larger.', answer: with_(SANDBOX, { exitD: 119, coneDeg: 12 }),
+    why: 'The nozzle turns pressure into speed. Too small a cone wastes pressure; too large a one drops below the outside air and is pulled back. The best size depends on the pressure outside, so nozzles for high altitude are much larger.', answer: with_(SANDBOX, { exitD: 116, coneDeg: 12 }),
   },
   {
     key: 'exponent', title: 'A touchy propellant', part: 'propellant', page: 'motor/propellant', start: quick,

@@ -104,13 +104,15 @@ function richer(d: MotorDesign, o: Order | undefined, p: number) {
 }
 /** The way out of the largest loss. */
 function lossHint({ plan, basis, d, o }: Known): string {
-  if (!plan || !d) return 'What usually moves it: a better inspection, a proof test, or more margin.'; const m = plan.make, wound = isWound(d), thicker = room(d, 'wall') && 'a thicker wall', usually = 'What usually moves it:';
+  if (!plan || !d) return 'What usually moves it: a better inspection, a proof test, or more margin.'; const m = plan.make, wound = isWound(d), usually = 'What usually moves it:', { short } = plan.risk;
+  const longer = room(d, 'grainLength') && overall(d).length + 0.02 * d.grainLength <= (limitOf(o, 'length') ?? Infinity), tuned = short > 0; // motors that miss the impulse already: a thicker wall alone takes room from the charge, and then more of them do
+  const thicker = room(d, 'wall') && (tuned ? `a thicker wall with ${longer ? 'a slightly longer charge' : 'a little more propellant in the same length'}` : 'a thicker wall');
   switch (worstOf(plan.risk)) {
     case null: return `On paper this plan loses ${oneIn(0, plan.risk.n)}, so what was lost was bad luck.`;
     case 'flaw': { const kic = TOUGH[d.caseMat ?? 'd6ac']?.kic; return `Here most losses start at ${wound ? 'damage' : 'flaws'} in the case. ${usually} ${either(m.look === 'none' ? 'an inspection of the case' : m.look !== 'both' && 'a better inspection', !m.proof && 'a proof test', !wound && Object.values(TOUGH).some((q) => q.kic > kic) && 'a tougher metal', thicker)}.`; }
     case 'charge': { const burns = !basis || Math.max(...basis.bare) > basis.limit; return `Here most losses start in the charge. ${usually} ${either(m.charge === 'xray' ? 'a borescope besides the X-ray' : m.charge !== 'both' && 'an X-ray of the charge', !burns ? thicker : !basis || shields(d, o, basis) ? 'insulation that holds even behind a crack' : metalOf(d).maxT < 400 && 'a case that stands more heat') || 'more insulation and a thicker wall'}.`; }
     case 'design': return `Here sound motors fail too. ${usually} more margin in the wall and in the closure.`;
-    case 'short': { const long = limitOf(o, 'length') ?? Infinity; return `Here most losses are motors with too little impulse. ${usually} ${room(d, 'grainLength') && overall(d).length + 0.02 * d.grainLength <= long ? 'a slightly longer charge' : 'a little more propellant in the same length, with a smaller port or thinner insulation'}.`; }
+    case 'short': return `Here most losses are motors with too little impulse. ${usually} ${longer ? 'a slightly longer charge' : 'a little more propellant in the same length, with a smaller port or thinner insulation'}.`;
     case 'undelivered': return `Here most losses are motors that the shop cannot deliver, because no case passes its tests. ${usually} ${either(thicker, m.proof > 1.1 ? 'a milder proof test' : m.proof > 0 && 'no proof test')}.`;
   }
 }

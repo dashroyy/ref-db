@@ -43,6 +43,11 @@ test('the numbers in the texts of the lessons are those of the model, and what a
   // the bands stand for the same time of burning, whatever it is, and the steel of the metal lesson is the low-alloy one
   assert.match(of('port').hint, /each one is the same time of burning/); assert.equal(of('metal').start.caseMat, 's4130'); assert.match(of('metal').task, /low-alloy steel/);
 });
+test('a goal that has the label of a row in the full results shows the same number', () => {
+  const labels = new Set<string>(), cone = LESSONS.find((q) => q.key === 'cone')!, sizes = [112, 114, 120, 122].map((mm) => setField(cone.answer, 'exitD', mm, true)); for (const l of LESSONS) for (const d of [l.start, l.answer, ...(l === cone ? sizes : [])]) {
+    const { f, bb } = at(d), s = seen(d, f, bb), rows = resultsOf({ d, f, bb, tempC: 20, dry: 18 }); for (const g of l.goals) { const r = rows.find((q) => g.label.startsWith(q.label)); if (!r) continue; labels.add(r.key); assert.equal(parseFloat(g.now(s)), parseFloat(r.value), `${l.key}, ${g.label}`); }
+  } assert.deepEqual([...labels].sort(), ['burst', 'exit', 'impulse', 'port']);
+});
 test('a round bore can meet the nozzle line of the contract', () => { assert.ok(review(cut(3, 2)).checks.find((c) => c.key === 'nozzle')!.pass); });
 
 test('the losses add up to the specific impulse of the firing', () => {

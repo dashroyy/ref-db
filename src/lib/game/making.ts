@@ -76,6 +76,7 @@ export function* fitSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<voi
   let e = d, p = p0, w = need(p0);
   for (let i = 0; i < 6 && w !== e.wall; i++) { e = setField(d, 'wall', w, true); yield; p = maxExpected(e, fire(e, { tempC: t.hot, holds: true }, burnBackOf(e))).p; const n = need(p); if (n < w && i) break; w = n; } // it may swing between two steps: then the thicker one stays
   const end = shell(e) < t.factor * p, most = (q: MotorDesign) => maxExpected(q, fire(q, { tempC: t.hot, holds: true }, burnBackOf(q))).p; let stop: Fit['stop'] = null;
+  if (e.wall < d.wall && s0.closure < t.factor * p0) { e = d; p = p0; } // a closure that is too weak already holds still less behind a thinner wall, so its bolts come first
   if (e.wall !== d.wall) {
     yield; const now = meets(d, p0, t), spoils = (q: MotorDesign, at: number) => { const m = meets(q, at, t); return now.filter((k) => !m.includes(k)); }; yield; const lines = spoils(e, p);
     if (lines.length) { // the present wall spoils nothing. Halve the way back to it; a thicker wall that cannot go all the way would give nothing, so that one stays as it is
