@@ -9,7 +9,7 @@ import { burnBack, type BurnBack } from '../src/lib/grain.ts';
 import { burnBack3 } from '../src/lib/grain3d.ts';
 import { divergence, separatedThrust, thrustCoefficient } from '../src/lib/nozzle.ts';
 import { FlowSolver } from '../src/lib/game/cfd.ts';
-import { RUBBER, STEEL, bondOf, contacts, gasIn, wall } from '../src/lib/game/heat.ts';
+import { RUBBER, STEEL, bondOf, contacts, gasIn, wall, webToCase } from '../src/lib/game/heat.ts';
 import { burnPort, type Moment } from '../src/lib/game/portburn.ts';
 import { action, resultsOf } from '../src/lib/game/results.ts';
 import { linkOf, readLink } from '../src/lib/game/link.ts';
@@ -126,4 +126,10 @@ test('one motor, one set of numbers: the firing, the check, the bid, the results
     // the stand has a chamber that has to fill, so it reads a little lower. Most where the peak comes at the moment of ignition: a tight port has opened a little by the time that the chamber is full
     const seen = onTheStand(d, f, bb).report; assert.ok(seen.peak.v <= f.peak && seen.peak.v > (f.peak === f.frames[0].pHead ? 0.95 : 0.985) * f.peak, `${name}: the stand reads ${seen.peak.v} MPa, the model ${f.peak} MPa`); close(seen.impulse.v, f.impulse / 1e3, 4e-3, `${name}: impulse on the stand`); close(seen.action.v, f.action, 0.015, `${name}: action time on the stand`);
   }
+});
+
+test('the flame comes to the case where the drawn port says, also from wide and rounded points', () => {
+  // The hot stripes of the picture and the sensors on the case hang on this. A star with wide points once counted here as a sharp one, and its flame came up to 18 mm too late between two points
+  const R = 94, turn = Array.from({ length: 180 }, (_, i) => (i * 2 * Math.PI) / 180), star = { kind: 'star', points: 5, tipD: 120, valleyD: 60 } as const;
+  for (const port of [star, { ...star, open: 0.3 }, { ...star, open: 0.6 }, { ...star, fillet: 4 }, { ...star, points: 8, open: 0.5, fillet: 4 }, { kind: 'slots', slots: 6, coreD: 60, slotW: 10, slotD: 130 }, { kind: 'circular', d: 80 }] as Hole[]) { const second = gapTo(port), game = webToCase(port as MotorDesign['port'], R, turn); turn.forEach((a, i) => assert.ok(Math.abs(game[i] - second(R * Math.cos(a), R * Math.sin(a))) < 0.02, `${JSON.stringify(port)} at ${(180 * a) / Math.PI} degrees: ${game[i]} mm, and ${second(R * Math.cos(a), R * Math.sin(a))} by the second way`)); }
 });

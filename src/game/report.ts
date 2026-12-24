@@ -3,6 +3,7 @@
 import { CONTRACT, caseLimit, type Order } from '../lib/game/contract.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
 import { heldOf, losses, resultsOf, whatIfSteps, type Change, type Effect, type Of, type Row } from '../lib/game/results.ts';
+import { withSure } from '../lib/game/sure.ts';
 import { termsOf } from '../lib/game/making.ts';
 import { minus } from '../lib/game/words.ts';
 import { h, svg } from './dom.ts';
@@ -36,12 +37,12 @@ export function makeReport(hooks: ReportHooks) {
   const flip = (rows: Row[], hide: boolean) => rows.map((r) => (r.margin && hide ? { ...r, value: '–', mark: undefined, hidden: true } : { ...r, hidden: false }));
 
   const results = (n: Now) => {
-    const rows = flip(resultsOf({ ...n, report: n.plan.report, read: undefined } as Of).filter((r) => !['Test report', 'The stand and the chamber'].includes(r.group)), !n.sandbox && !n.checked), /* the readings of the stand have a sheet of their own */ groups = [...new Set(rows.map((r) => r.group))], bad = rows.filter((r) => r.mark === 'bad' || r.mark === 'warn');
+    const rows = withSure(flip(resultsOf({ ...n, report: n.plan.report, read: undefined } as Of).filter((r) => !['Test report', 'The stand and the chamber'].includes(r.group)), !n.sandbox && !n.checked), n, !n.sandbox && !n.checked), /* the readings of the stand have a sheet of their own */ groups = [...new Set(rows.map((r) => r.group))], bad = rows.filter((r) => r.mark === 'bad' || r.mark === 'warn');
     const text = () => [`${n.d.name ?? 'Motor'}: ${n.when}`, ...rows.map((r) => `${r.label}: ${r.value}`)].join('\n'), copy = h('button', { type: 'button', textContent: 'Copy as text', onclick: async () => { try { await navigator.clipboard.writeText(text()); copy.textContent = 'Copied'; } catch { prompt('Copy these results', text()); } setTimeout(() => (copy.textContent = 'Copy as text'), 2500); } });
     const all = h('button', { type: 'button', textContent: 'Open all', onclick: () => { const v = all.textContent === 'Open all'; for (const d of win.body.querySelectorAll('details')) d.open = v; all.textContent = v ? 'Close all' : 'Open all'; } });
     win.body.append(h('div', { className: 'lead' }, h('p', {}, `${n.when}${n.taken ? ', as the model has it. What the gauges read is in the test report' : ''}. Open a line to see what it means and how it is worked out.${rows.some((r) => r.hidden) ? ' In a contract the margins show once you have checked the design.' : bad.length ? ` ${bad.length === 1 ? 'One line needs' : `${bad.length} lines need`} attention.` : ''}`), h('div', { className: 'row end' }, all, copy)),
       h('div', { className: 'groups' }, ...groups.map((g) => h('section', {}, h('h3', {}, g), h('div', { className: 'checks' }, ...rows.filter((r) => r.group === g).map((r) => h('details', { className: r.mark === 'note' ? '' : (r.mark ?? ''), open: r.mark === 'bad' || r.mark === 'warn' || r === rows[0] },
-        h('summary', {}, h('span', { className: 'ck', textContent: r.mark === 'ok' ? '✓' : r.mark === 'bad' ? '✕' : r.mark === 'warn' ? '!' : '', ...(r.mark === 'ok' || r.mark === 'bad' || r.mark === 'warn' ? { role: 'img', 'aria-label': r.mark === 'ok' ? 'good' : 'needs attention' } : {}) }), h('span', {}, r.label), h('span', { className: 'n' }, minus(r.value))), ...(r.hidden ? [h('p', {}, 'Check the design first.')] : [h('p', { className: 'say' }, ...rich(r.say)), ...r.how.map((w) => h('p', {}, ...rich(minus(w))))]), link(r.page))))))));
+        h('summary', {}, h('span', { className: 'ck', textContent: r.mark === 'ok' ? '✓' : r.mark === 'bad' ? '✕' : r.mark === 'warn' ? '!' : '', ...(r.mark === 'ok' || r.mark === 'bad' || r.mark === 'warn' ? { role: 'img', 'aria-label': r.mark === 'ok' ? 'good' : 'needs attention' } : {}) }), h('span', {}, r.label), h('span', { className: 'n' }, minus(r.sure?.[0] ?? r.value), ...(r.sure ? [h('small', {}, r.sure[1])] : []))), ...(r.hidden ? [h('p', {}, 'Check the design first.')] : [h('p', { className: 'say' }, ...rich(r.say)), ...r.how.map((w) => h('p', {}, ...rich(minus(w))))]), link(r.page))))))));
   };
 
   // ---- the test report: a sheet of paper ----

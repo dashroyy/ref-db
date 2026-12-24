@@ -8,7 +8,7 @@
 // Left out: conduction along the wall, radiation from the gas, the heat that charring absorbs, the wear of the nozzle.
 // Units: mm, MPa, s, °C in the interface; SI inside.
 
-import { portOutline, type Port } from '../grain.ts';
+import { portOutline, webTo, type Port } from '../grain.ts';
 import { heatRatio } from '../nozzle.ts';
 import { CLOSURES, CASE_METALS, INSERTS, INSULATION, CONES, type Propellant, type Solid } from './stock.ts';
 import { sectorOf, webAt } from '../grain3d.ts';
@@ -69,11 +69,8 @@ export function wall(layers: Layer[], times: number[], hGas: (t: number) => numb
   const out: Float32Array[] = []; march(layers, cellsOf(layers, cells), times, hGas, t0, emissivity, flame, wear, (T) => out.push(Float32Array.from(T)), r0); return out;
 }
 
-/** The web that has burned when the flame reaches the case at each angle: the distance from there to the port outline. */
-export function webToCase(port: Port, R: number, angles: number[]) {
-  const pts = portOutline(port, 1);
-  return angles.map((a) => { const x = R * Math.cos(a), y = R * Math.sin(a); let m = Infinity; for (const [px, py] of pts) m = Math.min(m, (px - x) ** 2 + (py - y) ** 2); return Math.sqrt(m); });
-}
+/** The web that has burned when the flame reaches the case at each angle: the distance from there to the port, with the wide and the rounded points of a star. */
+export function webToCase(port: Port, R: number, angles: number[]) { const web = webTo(port); return angles.map((a) => web(R * Math.cos(a), R * Math.sin(a))); }
 
 /** With a gap between segments, or with a burning end, some of the insulation behind the charge meets the flame from the start. So it does in an end burner. */
 export const bareCase = (d: MotorDesign) => { const s = segmentsOf(d); return s.n > 1 || s.ends > 0 || d.port.kind === 'end'; };
@@ -161,9 +158,12 @@ export function contacts(d: MotorDesign, f: Firing): { usual: number; early?: nu
 
 /** Where the case gets hottest: behind the charge, or at the ends of the motor, where the insulation is bare from ignition. `early`: under the thicker insulation where the flame comes early, if there is any; `at` counts it as behind the charge. */
 export interface Bond { tube: Spot; early?: Spot; ends: Spot; peak: number; at: 'tube' | 'ends' }
-/** `keep`: takes the temperatures of the metal at both places, for what a hot wall still holds (hotwall.ts). `known`: the ends of the motor, where they are solved already. A crack in the charge changes nothing there. */
-export function bondOf(d: MotorDesign, f: Firing, metal: Solid = STEEL, fine = 1, keep?: { tube: Trace; early?: Trace; ends: Trace }, known?: Spot): Bond {
-  const solve = solver(d, f, metal, fine), at = contacts(d, f), tube = solve({ t: d.insulation, from: at.usual, flow: FLOW.tube }, undefined, keep?.tube), early = at.early === undefined ? undefined : solve({ t: d.hotInsulation!, from: at.early, flow: FLOW.tube }, undefined, keep?.early), top = Math.max(tube.peak, early?.peak ?? 0), ends = known ?? solve({ t: endInsulOf(d), from: 0, flow: FLOW.ends }, undefined, keep?.ends); return { tube, ...(early ? { early } : {}), ends, peak: Math.max(top, ends.peak), at: ends.peak > top ? 'ends' : 'tube' };
+/**
+ * `keep`: takes the temperatures of the metal at both places, for what a hot wall still holds (hotwall.ts). `known`: the ends of the motor, where they are solved already. A crack in the charge changes nothing there.
+ * `off`: a real motor against the model, for sure.ts. Its insulation does the work of `thick` times what is drawn, and the flame gets to the case `sooner`, s.
+ */
+export function bondOf(d: MotorDesign, f: Firing, metal: Solid = STEEL, fine = 1, keep?: { tube: Trace; early?: Trace; ends: Trace }, known?: Spot, { thick = 1, sooner = 0 }: { thick?: number; sooner?: number } = {}): Bond {
+  const solve = solver(d, f, metal, fine), at = contacts(d, f), from = (t: number) => (t > 0 ? Math.max(0, t - sooner) : t), tube = solve({ t: thick * d.insulation, from: from(at.usual), flow: FLOW.tube }, undefined, keep?.tube), early = at.early === undefined ? undefined : solve({ t: thick * d.hotInsulation!, from: from(at.early), flow: FLOW.tube }, undefined, keep?.early), top = Math.max(tube.peak, early?.peak ?? 0), ends = known ?? solve({ t: thick * endInsulOf(d), from: 0, flow: FLOW.ends }, undefined, keep?.ends); return { tube, ...(early ? { early } : {}), ends, peak: Math.max(top, ends.peak), at: ends.peak > top ? 'ends' : 'tube' };
 }
 /** The hottest the case gets behind its insulation, °C, for a firing that starts at the temperature of the motor. */
 export const bondPeakOf = (d: MotorDesign, f: Firing, metal: Solid = STEEL) => bondOf(d, f, metal).peak;

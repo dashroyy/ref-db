@@ -66,6 +66,10 @@ export function loudness(n: Noise, dist: number, angle: number) {
   if (n.power <= 0) return 0; const D = Math.max(1, 2 * n.core, dist), t = (angle * Math.PI) / 180, x = D * Math.cos(t) - 1.5 * n.core, y = D * Math.sin(t), r = Math.hypot(x, y), a = (Math.abs(Math.atan2(y, x)) * 180) / Math.PI;
   return Math.max(0, n.power - 10 * Math.log10(2 * Math.PI * r * r) + 5 * Math.exp(-(((a - LOUDEST) / 30) ** 2)) - 7 * Math.min(1, Math.max(0, (a - 80) / 100)) - 0.004 * r);
 }
+/** The noise of a motor at a chamber pressure (MPa) and a throat (mm), and how loud it is 100 m away on its loudest side, dB. */
+export const at100 = (d: MotorDesign, p: number, throatD: number, outside = P_AMB, cEff = 1) => { const noise = noiseOf(d, jetOf(d, p, throatD, outside, cEff)); return { noise, dB: loudness(noise, 100, LOUDEST) }; };
+/** From how far away it is below 85 dB on the loudest side, m. */
+export const quietFrom = (n: Noise) => { let safe = 10; while (safe < 30000 && loudness(n, safe, LOUDEST) > 85) safe *= 1.05; return safe; };
 export const likened = (dB: number) => (dB < 85 ? 'safe without ear protection' : dB < 105 ? 'like a power saw' : dB < 120 ? 'like the front of a rock concert' : dB < 135 ? 'painful' : dB < 150 ? 'hurts ears at once' : 'can burst an eardrum');
 
 // ---- the cases for the flow solver ----
