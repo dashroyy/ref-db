@@ -1,16 +1,21 @@
 // The motor in 3D: every design that the pure code takes is drawn closed, and what is drawn is what burns.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { FULL, HALF, buildMotor, closureMetal, gasWall, sectionOf, type Arc } from '../src/game/geometry.ts';
 import { chargeMesh, webField, webGrid, type Block } from '../src/game/chargemesh.ts';
 import { gripsOf } from '../src/game/shape.ts';
 import type { Materials } from '../src/game/materials.ts';
 import { SANDBOX, getField } from '../src/lib/game/contract.ts';
+import { radialPins } from '../src/lib/closures.ts';
+import { oneOf } from '../src/lib/game/nozzlepath.ts';
+import { plateByHand } from '../src/lib/game/nozzleset.ts';
+import { PIN, EDGE } from '../src/lib/game/pins.ts';
 import { randomMotor } from '../src/lib/game/options.ts';
 import { at200, sizeOf } from '../src/lib/game/size.ts';
 import { solidsOf, volumeOfPiece } from '../src/lib/game/outline.ts';
-import { burnBackFor, chargeOf, fire, frameAt, grainOd, isPlain, nozzlesOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { burnBackFor, chargeOf, fire, frameAt, grainOd, isPlain, nozzlesOf, pinsOf, ringOf, wallStrengths, type MotorDesign } from '../src/lib/game/motor.ts';
 import { frontRadii } from '../src/lib/grain.ts';
 import { radiiAt, webAt } from '../src/lib/grain3d.ts';
 import { sizeLines } from '../src/lib/game/view.ts';
@@ -102,4 +107,13 @@ test('the size lines of a second port, a blast tube and a circle of nozzles come
   const body = { x0: -0.6, x1: 0.65, tail: 0.06, wide: { x: 0.5, r: 0.118 }, case: { x: -0.45, r: 0.1 }, k: 1 }, eye = [0.4, 0.8, 2.4] as const; assert.deepEqual(sizeLines(body, eye).map((q) => q.key).sort(), ['case', 'dia', 'length']);
   const all = sizeLines({ ...body, more: [{ key: 'rear', x0: 0.2, x1: 0.45, text: 'second port 250 mm' }], circle: { x: 0.65, r: 0.05, text: 'circle ⌀ 100 mm' }, ring: 'ring ⌀ 236 mm' }, eye); assert.deepEqual(all.map((q) => q.key).sort(), ['case', 'circle', 'dia', 'length', 'rear']); assert.equal(all.find((q) => q.key === 'dia')!.text, 'ring ⌀ 236 mm');
   const rear = all.find((q) => q.key === 'rear')!, length = all.find((q) => q.key === 'length')!; assert.ok(Math.abs(rear.b[0] - rear.a[0] - 0.25) < 1e-12); assert.ok(rear.a[1] * length.a[1] + rear.a[2] * length.a[2] < 0, 'on the other side of the motor');
+});
+
+test('the closures page: the pins with and without their ring, and the plate with its holes', () => {
+  const page = readFileSync(new URL('../src/content/docs/motor/closures.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ').replaceAll('**', ''), says = (...t: string[]) => { for (const q of t) assert.ok(page.includes(q), `the page says ${q}`); }, d: MotorDesign = { ...S, joint: 'pins' }, j = pinsOf(d), w = wallStrengths(d), P = Math.min(w.case, w.dome), rise = ringOf(d);
+  const of = (up: number, n = j.n) => { const q = radialPins({ ds: 2 * j.Ri, D: 2 * j.Ri, t: j.wall + up, caseMat: j.case, closureMat: j.closure, n, d: j.size, e: EDGE * j.size, t2: j.skirt, e2: EDGE * j.size, pinMat: PIN }).checks; return { by: Object.fromEntries(q.map((c) => [c.key, c])), least: q.reduce((a, b) => (b.allow.u / b.s < a.allow.u / a.s ? b : a)) }; }, bare = of(0), ring = of(rise), many = of(rise, 24), holds = (c: { s: number; allow: { u: number } }) => (c.allow.u / c.s).toFixed(1), F = (Math.PI * j.Ri ** 2 * P) / 1000;
+  says(`a ${d.wall} mm wall and a bore of ${2 * j.Ri} mm`, `strength of ${d.uts} MPa at ${P.toFixed(1)} MPa`, `an ${j.skirt} mm skirt`, `end load is ${F.toFixed(0)} kN, or ${(F / 12).toFixed(1)} kN`, `With a ring: ${(j.wall + rise).toFixed(1)} mm`, `A ring only ${rise.toFixed(0)} mm thicker`); assert.deepEqual([j.n, j.size, bare.least.key, ring.least.key, many.least.key], [12, 10, 'sc', 'pin', 'net']);
+  for (const [name, key] of [['Pin shear', 'pin'], ['Bearing in the case', 'bc'], ['Shear-out to the end of the case', 'sc'], ['Net section of the case between the holes', 'net'], ['Bearing in the skirt', 'bk']]) says(`| ${name} | ${(bare.by[key].s * P).toFixed(0)} MPa | ${(ring.by[key].s * P).toFixed(0)} MPa | ${ring.by[key].allow.u.toFixed(0)} MPa |`); says(`tear out of the end of the case at ${holds(bare.least)} MPa`, `to the pins, at ${holds(ring.least)} MPa`, `governs, at ${holds(many.least)} MPa`);
+  const [one, two, four] = [1, 2, 4].map((nozzles) => plateByHand({ ...S, nozzles })), o = oneOf({ ...S, nozzles: 4 }); assert.ok(Math.abs(one.t - j.Ri * Math.sqrt((0.75 * P) / 570)) < 1e-9); assert.ok(Math.abs(four.t - one.t / Math.sqrt(1 - (4 * 2 * o.hole) / (2 * Math.PI * o.pitch))) < 1e-9);
+  says(`must be ${one.t.toFixed(1)} mm thick`, `holes of ${(2 * o.hole).toFixed(1)} mm on a circle of ${o.pitch.toFixed(1)} mm radius`, `leave ${(100 * four.left).toFixed(0)}% of the metal`, `must be ${four.t.toFixed(1)} mm thick, ${(four.t / one.t).toFixed(1)} times`, `Two nozzles leave ${(100 * two.left).toFixed(0)}%, and need ${two.t.toFixed(1)} mm`, `is only ${(Math.SQRT2 * o.pitch - 2 * o.hole).toFixed(1)} mm wide`);
 });
