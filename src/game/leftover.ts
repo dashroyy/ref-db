@@ -18,7 +18,7 @@ export function sooty(m: THREE.MeshStandardMaterial, u: { uSmut: { value: THREE.
   m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSmut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSmut = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSmut; uniform vec3 uSmut; float sh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float sn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh(i), sh(i + vec2(1, 0)), f.x), mix(sh(i + vec2(0, 1)), sh(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
-      if (uSmut.z > 0.0) { vec2 q = vSmut.yz / max(length(vSmut.yz), 1e-5); float up = (uSmut.x - vSmut.x) / uSmut.y, n = 0.6 * sn(vec2(q.x * 7.0 + 11.0, q.y * 7.0 + up * 1.3)) + 0.4 * sn(vec2(q.x * 19.0 + 40.0, q.y * 19.0 + up * 3.0)), k = clamp(uSmut.z * smoothstep(1.0, 0.0, up + 0.7 * (n - 0.5)) * (0.55 + 0.7 * n), 0.0, 0.94); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.017, 0.016, 0.015), k); metalnessFactor *= 1.0 - k; roughnessFactor = mix(roughnessFactor, 0.93, k); }`); };
+      if (uSmut.z > 0.0) { vec2 q = vSmut.yz / max(length(vSmut.yz), 1e-5); float up = (uSmut.x - vSmut.x) / uSmut.y, n = 0.6 * sn(vec2(q.x * 7.0 + 11.0, q.y * 7.0 + up * 1.3)) + 0.4 * sn(vec2(q.x * 19.0 + 40.0, q.y * 19.0 + up * 3.0)), k = clamp(uSmut.z * smoothstep(1.0, 0.0, up + 0.7 * (n - 0.5)) * (0.55 + 0.7 * n), 0.0, 0.94), d = 1.0 - (1.0 - k) * (1.0 - k); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.017, 0.016, 0.015), d); metalnessFactor *= 1.0 - smoothstep(0.75, 0.98, d); roughnessFactor = mix(roughnessFactor, 0.9, d); }`); };
   m.customProgramCacheKey = () => `${old.call(m)}|smut`; m.needsUpdate = true;
 }
 
@@ -35,7 +35,7 @@ export function makeTrace(scene: THREE.Scene, ground: { uTrace: { value: THREE.V
   return {
     smut, mesh, get soot() { return T.x; },
     /** A new motor stands there, with a clean nozzle. `x`: its exit on the range, `own`: the same in the axes of the motor, m. The marks on the ground stay. */
-    motor(x: number, own: number, size: number) { D.x = x; D.size = size; smut.uSmut.value.set(own, 0.52 * size, 0); if (!T.z) T.w = x; },
+    motor(x: number, own: number, size: number) { D.x = x; D.size = size; smut.uSmut.value.set(own, 0.27 * size, 0); if (!T.z) T.w = x; },
     clean() { smut.uSmut.value.z = 0; },
     /** `dt`: seconds of the firing, `own`: seconds for the player. `power`: thrust over the greatest. `thick`: how dense the smoke is (exhaust.ts). */
     step(dt: number, own: number, power: number, thick: number) {

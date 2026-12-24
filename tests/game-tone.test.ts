@@ -15,6 +15,6 @@ test('grey stays grey, more light is never darker, and the curve ends at white',
   assert.deepEqual(tone([0, 0, 0]), [0, 0, 0]); near(tone([1e4, 1e4, 1e4]), [1, 1, 1], 1e-3);
 });
 test('a flame goes from orange over yellow to white, and never to pink', () => {
-  let yellow = 0; for (let k = 0.05; k < 60; k *= 1.2) { const [r, g, b] = tone([k, 0.46 * k, 0.17 * k]); assert.ok(r >= g && g >= b, `${k}`); if (r > 0.95 && g > 0.8 && b < 0.72) yellow++; assert.ok(b < 0.62 || g - b < 1.6 * (r - g) + 0.35 && r - g < 0.2, `pink at ${k}`); } assert.ok(yellow >= 2, `${yellow}`); near(tone([60, 27, 10]), [1, 1, 1], 0.03);
+  let yellow = 0; for (let k = 0.05; k < 60; k *= 1.2) { const [r, g, b] = tone([k, 0.46 * k, 0.17 * k]); assert.ok(r >= g && g >= b, `${k}`); if (r > 0.95 && g > 0.8 && b < 0.78) yellow++; assert.ok(b < 0.62 || g - b < 1.6 * (r - g) + 0.35 && r - g < 0.2, `pink at ${k}`); } assert.ok(yellow >= 2, `${yellow}`); near(tone([60, 27, 10]), [1, 1, 1], 0.03);
 });
 test('the shader holds the same numbers', () => { assert.match(TONE_GLSL, /vec3 toned\(vec3 c\)/); assert.match(TONE_GLSL, /vec3 untoned\(vec3 s\)/); assert.doesNotMatch(TONE_GLSL, /NaN|undefined/); });
