@@ -213,7 +213,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     dropView(root); outline.clear();
     if (!selected || bare) return;
     const g = active().parts[selected]; if (!g.visible) return;
-    g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; const c = (m as THREE.InstancedMesh).isInstancedMesh ? m.clone() : new THREE.Mesh(m.geometry); c.position.copy(m.position); (c as THREE.Mesh).material = hi; c.castShadow = false; c.renderOrder = 3; outline.add(c); });
+    g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; if (m.userData.coat && (m.material as THREE.Material).transparent) { m.renderOrder = 4; return; } /* a plate and letters are drawn over the mark, or they turn blue with the case */ const c = (m as THREE.InstancedMesh).isInstancedMesh ? m.clone() : new THREE.Mesh(m.geometry); c.position.copy(m.position); (c as THREE.Mesh).material = hi; c.castShadow = false; c.renderOrder = 3; outline.add(c); });
     outline.position.copy(g.position);
   };
   const NOZZLE: PartKey[] = ['closure', 'throat', 'cone', 'seal', 'bolts'];
