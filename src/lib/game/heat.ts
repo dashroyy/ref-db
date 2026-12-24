@@ -9,7 +9,7 @@
 // Units: mm, MPa, s, °C in the interface; SI inside.
 
 import { portOutline, webTo, type Port } from '../grain.ts';
-import { heatRatio } from '../nozzle.ts';
+import { gasConstant, heatRatio, throatFilm } from '../nozzle.ts';
 import { CLOSURES, CASE_METALS, INSERTS, INSULATION, CONES, type Propellant, type Solid } from './stock.ts';
 import { sectorOf, webAt } from '../grain3d.ts';
 import { chargeOf, isPlain, each, caseRi, endInsulOf, grainOd, insulOf, propOf, segmentsOf, GAME_PROPELLANT, P_AMB, THROAT_WEAR, type Firing, type MotorDesign } from './motor.ts';
@@ -21,17 +21,13 @@ export const T_AIR = 20; // °C
 const H_AIR = 12, H_STILL = 5; // W/m²K, outside in air, and inside after the burn
 
 type Gas = Pick<Propellant, 'gamma' | 'cStar' | 'tFlame'>;
-/** Gas constant, J/kg·K, that makes c* and the flame temperature agree. */
-export const gasConstant = (P: Gas) => (P.cStar ** 2 * P.gamma * (2 / (P.gamma + 1)) ** ((P.gamma + 1) / (P.gamma - 1))) / P.tFlame;
+export { gasConstant };
 export const T_FLAME = GAME_PROPELLANT.tFlame - 273; // °C
 /** Static temperature of the gas, °C, at a Mach number. */
 export const gasTemp = (M: number, P: Gas = GAME_PROPELLANT) => P.tFlame / (1 + ((P.gamma - 1) / 2) * M * M) - 273;
 
-/** Bartz heat transfer coefficient at the throat, W/m²K (MPa, mm), without the boundary-layer property factor. */
-export function bartz(p: number, throatD: number, P: Gas = GAME_PROPELLANT) {
-  const g = P.gamma, R = gasConstant(P), cp = (g * R) / (g - 1), Pr = (4 * g) / (9 * g - 5), MW = 8314.5 / R, mu = 1.184e-7 * Math.sqrt(MW) * P.tFlame ** 0.6;
-  return ((0.026 / (throatD / 1000) ** 0.2) * (mu ** 0.2 * cp) / Pr ** 0.6) * ((p * 1e6) / P.cStar) ** 0.8;
-}
+/** Bartz heat transfer coefficient at the throat, W/m²K (MPa, mm). As on the nozzle page, without its two small factors (the curvature of the throat and σ). */
+export const bartz = (p: number, throatD: number, P: Gas = GAME_PROPELLANT) => throatFilm(p, throatD, P);
 
 export interface Layer { m: Solid; t: number; n?: number } // t: mm; n: cells
 /** Whole cells for each layer. Without a number of its own a layer gets its share of `cells`. */

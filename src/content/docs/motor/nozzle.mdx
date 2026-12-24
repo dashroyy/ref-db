@@ -223,10 +223,82 @@ for the change of properties across the boundary layer. Three results are import
 
 <NozzleSection />
 
+**The formula is an estimate.** It is for rough sizing, not for the final analysis (NASA SP-8115, p. 80). Its author
+compared it with measurements later. At the throat and in the exit cone, 70 to 100% of the calculated heat was measured,
+so the result is on the safe side there. At the wall of a wide chamber, nearly twice the calculated heat was measured.
+
+**Radiation comes on top.** The formula counts only the heat that the flow brings to the wall. But the hot gas and its
+particles also glow. At the throat this is little against the flow. In the entrance of the nozzle it is normally 25 to 50%
+of the heat (NASA SP-8115, p. 106), and in the chamber it was measured at two to three times the heat of the flow (NASA
+SP-8093, p. 35). Thus do not scale the heat at the throat down with the area to size the insulation of the case: that
+gives much too little.
+
 Two more mechanisms remove material from a carbon throat. **Chemical erosion:** the oxidising species in the exhaust
 (water vapour, carbon dioxide and the OH radical) react with the hot carbon surface. This is usually the main
 mechanism for graphite and carbon-carbon throats. **Mechanical erosion:** the particles in the flow strike the
 entrance and the throat. Submerged nozzles also collect molten slag in the cavity around the entrance.
+
+<Adv label="Heat to the wall: the range of the formula, and radiation">
+
+## Heat to the wall in numbers
+
+**The properties.** Without data for your exhaust, take $c_p = \gamma R/(\gamma - 1)$, $Pr = 4\gamma/(9\gamma - 5)$ and
+$\mu = 1.18 \times 10^{-7}\,\mathcal{M}^{0.5}\,T_c^{0.6}$ Pa·s. $R$ is the gas constant that makes $c^*$ and the flame
+temperature $T_c$ agree, and $\mathcal{M} = 8314.5/R$ is the molar mass in g/mol. The last factor is
+
+$$
+\sigma = \left[\frac{1}{2}\,\frac{T_w}{T_c}\,k + \frac{1}{2}\right]^{-0.68} k^{-0.12}
+$$
+
+with $k = 1 + \frac{\gamma - 1}{2} M^2$, the temperature $T_w$ of the surface and the Mach number $M$ of the gas. The flow
+brings the heat flux $h\,(T_{aw} - T_w)$. $T_{aw}$ is the
+[recovery temperature](../external-heating/#the-recovery-temperature), the temperature of a wall that loses no heat. In the
+chamber it is $T_c$, and at the exit of an $\varepsilon = 8$ cone it is 3% lower.
+
+**The range.** Bartz gives these comparisons with cooled test chambers and nozzles in his report of 1963:
+
+| Place | Measured ÷ formula | What it means |
+| --- | --- | --- |
+| Throat | 0.70 to 0.85 with heated air (p. 57) | The formula is on the safe side for a smooth flow. Obstacles in front of the throat raised its heat by 25 to 55% |
+| Exit cone, up to an area ratio of 3.5 | 0.8 to 1.0 in rocket chambers (p. 66) | The formula fits |
+| Chamber wall, 8 times the throat area | nearly 2 (p. 64) | The gas at the wall can be much faster than the mean flow of the formula |
+
+A later NASA monograph says the same: the constant 0.026 gives too little in the chamber and in the first part of the
+entrance, and too much at the throat (NASA SP-8124, p. 52). In a chamber with only 1.6 times the area of the throat, the
+heat in front of the throat was also well above the formula (p. 64 of the report). A tail pipe is such a narrow chamber.
+
+**Radiation.** The analysis behind the formula takes radiation as negligible (p. 14 of the report). In a solid motor, it
+is not. The radiant heat flux is
+
+$$
+q_r = \varepsilon\,\sigma_{SB}\,\left(T_c^4 - T_w^4\right)
+$$
+
+with the temperatures in kelvin and $\sigma_{SB} = 5.67 \times 10^{-8}$ W/m²K⁴. The effective emissivity $\varepsilon$ is near
+1 for a large motor at a high pressure. A value of 0.2 was found in small motors at a low pressure (NASA SP-8093, p. 35). In
+the entrance, 0.8 covers all the heat that the flow does not bring. At the back of a submerged nozzle, nearly all the heat is
+radiation: use 1 there (NASA SP-8115, p. 106). Radiation does not depend on the speed of the gas. So it counts where the
+flow is slow, below about Mach 0.8.
+
+**The 300 mm motor.** The table is for the [worked example](#worked-example-the-300-mm-motors-nozzle), with a flame
+temperature of 3100 K and a surface at 2300 K (both illustrative). It gives the heat flux in MW/m²: that of the flow by the
+formula, that of radiation, and the two together, with the flow as low and as high as measured:
+
+| Place, $A/A_t$ | Flow | Radiation | Together |
+| --- | --- | --- | --- |
+| Chamber wall, 36 | 0.60 | 2.92 | 3.5 to 4.1 |
+| Entrance, 3 | 5.60 | 2.92 | 7.7 to 11.0 |
+| Throat, 1 | 14.20 | – | 9.9 to 14.2 |
+| Exit, 8 | 1.49 | – | 1.0 to 1.5 |
+
+The chamber wall gets a quarter of the heat flux of the throat. The area alone would give $36^{-0.9} = 4\%$.
+
+**The liner answers back.** These values are for a surface that does not char. Gas that leaves a charring liner keeps some
+of the heat away from the wall, and charring takes up heat. Both are hard to calculate. Thus the thickness of a liner comes
+from measured erosion and char depths ([Insulation](../insulation/)), and a new motor usually gets 25 to 50% more than was
+calculated (NASA SP-8093, p. 39).
+
+</Adv>
 
 <Adv label="Throat erosion through the burn">
 
@@ -321,11 +393,13 @@ Thermal loads, the side loads of separation, steering loads on a movable nozzle 
 
 <NozzleCalc />
 
-The calculator has three tabs. **Performance** gives the exit conditions, $C_F$, the thrust and the separation check,
+The calculator has four tabs. **Performance** gives the exit conditions, $C_F$, the thrust and the separation check,
 with $C_F$ against the area ratio. **Throat erosion** runs a neutral burn with an eroding throat. **Loads** gives the
 axial loads on the joint and the exit cone at the chamber pressure that you enter. No factors are applied: apply your
 programme's factors in the [bolted-joint calculator](../../joints/bolted-joints/#calculator). Enter your programme's
 proof test pressure to get the plugged-throat load in the proof test. Without it, that load is at the chamber pressure.
+**Heat to the wall** gives the heat flux of the flow and of radiation from the chamber to the exit, with the range of the
+measurements.
 
 ## Worked example: the 300 mm motor's nozzle
 
@@ -354,6 +428,10 @@ at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP)
    $(11.0 - 0.101) \times 9503 =$ **103.6 kN**, 66% more than in firing. The exit cone is pushed forward with 7.3 kN.
    The load-path page estimated 65.6 kN for the firing, with the delivered $C_F$ of 1.5 and without the ambient
    pressure.
+8. **Heat to the wall.** The flame temperature is 3100 K, the surface is at 2300 K, and the throat contour has a radius of
+   50 mm (illustrative). $R = 322$ J/kg·K makes $c^*$ and the flame temperature agree. Then $c_p = 1931$ J/kg·K, $Pr = 0.83$ and
+   $\mu = 7.5 \times 10^{-5}$ Pa·s. At the throat, $\sigma = 1.06$ and $h = 18.1$ kW/m²K. The recovery temperature is 3083 K, so the
+   heat flux is $18.1 \times (3083 - 2300) / 1000 = 14.2$ MW/m². Measurements say 70 to 100% of this.
 
 <Aside type="tip" title="What the example shows">
   Two results are not obvious. First, the throat erosion changes the shape of the burn much more than its impulse: the
@@ -377,7 +455,9 @@ at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP)
   extrapolation at the lowest pressures. The side loads need test data or a detailed analysis.
 - **Erosion.** One rate law, a neutral grain, and the same rate around the throat. Real throats erode unevenly, and
   the rate changes with the temperature, the propellant and the throat material.
-- **Thermal and structural analysis.** The heat flux, the char depth and the thermal stresses in the insert need a
+- **Heat to the wall.** The correlation is for a fully turbulent flow without swirl, separation or obstacles, and for a surface
+  that does not char. Get the heat flux of a new motor from thermocouples in the liners of its first firings.
+- **Thermal and structural analysis.** The char depth and the thermal stresses in the insert need a
   transient thermal model and FEA. See [Insulation](../insulation/) and [Transient thermal](../transient-thermal/).
 - **Movable nozzles.** A flexible bearing for thrust vector control adds actuation loads, a seal under motion and its
   own thermal protection. See [Thrust vector control](../thrust-vector-control/).
@@ -399,7 +479,15 @@ at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP)
 
 ## References and further reading
 
-- NASA SP-8115, *Solid Rocket Motor Nozzles* (1975) (free on NTRS).
+- NASA SP-8115, *Solid Rocket Motor Nozzles* (1975) (free on NTRS, 19760013126) (the use of the Bartz formula: pp. 80 and 105;
+  radiation: pp. 82 and 106).
+- D. R. Bartz, *Turbulent Boundary-Layer Heat Transfer from Rapidly Accelerating Flow of Rocket Combustion Gases and of Heated
+  Air*, Jet Propulsion Laboratory (December 1963) (free on NTRS, 19650013685) (the formula: eqs. 49 and 50; its range: pp. 57
+  to 66).
+- NASA SP-8093, *Solid Rocket Motor Internal Insulation* (1976) (free on NTRS, 19770023227) (radiation: pp. 34 to 35; the margin
+  of a new motor: p. 39).
+- NASA SP-8124, *Liquid Rocket Engine Self-Cooled Combustion Chambers* (1977) (free on NTRS, 19780013268) (the range of the Bartz
+  formula: pp. 52 to 54).
 - NASA SP-8114, *Solid Rocket Thrust Vector Control* (1974) (free on NTRS).
 - NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (free on NTRS, 19720011135) (separation:
   eq. 32; the thrust of a separated nozzle: eqs. 66 to 67).
