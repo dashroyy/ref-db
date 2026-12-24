@@ -159,7 +159,7 @@ export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boo
   return { m, fire, dispose: () => ahead?.map.dispose() };
 }
 
-const CHARGE: Record<string, number> = { a: 0xa8704a, b: 0x93897f, c: 0xcbb083, d: 0x8a573d, e: 0x6d4a40, f: 0xd6c39a };
+export const CHARGE: Record<string, number> = { a: 0xa8704a, b: 0x93897f, c: 0xcbb083, d: 0x8a573d, e: 0x6d4a40, f: 0xd6c39a };
 /** The materials that a design can change, as copies, so that the studio and the range can show different motors. */
 export function ownMaterials(M: Materials): Materials {
   return { ...M, case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone(), rubber: M.rubber.clone(), backing: M.backing.clone(), pin: M.pin.clone() };

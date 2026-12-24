@@ -66,7 +66,7 @@ function orient(idx: number[], p: ArrayLike<number>, n: ArrayLike<number>) {
 }
 
 /** The arc of one nozzle about its own axis, when it stands at the angle `th` of the motor: whole, half where a cut goes through it, or null where the cutaway has taken it off. */
-function arcAt(th: number, arc: Arc): Arc | null {
+export function arcAt(th: number, arc: Arc): Arc | null {
   if (arc.to - arc.from > TAU - 1e-6) return FULL; const same = (a: number) => Math.abs(Math.sin((th - a) / 2)) < 1e-6; if (same(arc.from)) return { from: arc.from, to: arc.from + Math.PI }; if (same(arc.to)) return { from: arc.to + Math.PI, to: arc.to + TAU };
   const t = arc.from + ((((th - arc.from) % TAU) + TAU) % TAU); return t < arc.to ? FULL : null;
 }
