@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ideaFor, readCompany } from '../src/lib/game/company.ts';
 import { CONTRACT, SANDBOX, setField } from '../src/lib/game/contract.ts';
-import { clampsOn, layoutOf, paintAt, roomOn, type Words } from '../src/lib/game/livery.ts';
+import { clampsOn, layoutOf, loneClamp, paintAt, roomOn, type Words } from '../src/lib/game/livery.ts';
 import { FACES, FILLS, INKS, PANEL, PAPER, SHAPES, WEARS, LETTERS, contrast, ideasFor, layersOf, lum, onTop, paintOf, readMark, sameMark, type Mark } from '../src/lib/game/mark.ts';
 import { ARTS, ART_GROUPS, type ArtKey } from '../src/lib/game/signs.ts';
 import { PAINTS } from '../src/lib/game/stock.ts';
@@ -21,7 +21,7 @@ function reach(d: string) {
 
 test('a logo from before there was a choice stays as it was', () => {
   const old = { text: 'SP', shape: 'shield', hue: 22 }; assert.deepEqual(readMark(old), old); assert.equal(JSON.stringify(readMark(old)), '{"text":"SP","shape":"shield","hue":22}');
-  const [frame, letters] = layersOf(readMark(old)); assert.equal(layersOf(readMark(old)).length, 2); assert.equal(frame.line, 'hsl(22 45% 30%)'); assert.equal(frame.wide, 2); assert.equal(frame.fill, undefined); assert.equal(letters.text, 'SP'); assert.equal(letters.fill, 'hsl(22 45% 30%)'); assert.equal(letters.size, 16 * 0.95);
+  const [frame, letters] = layersOf(readMark(old)); assert.equal(layersOf(readMark(old)).length, 2); assert.equal(frame.line, 'hsl(22 45% 30%)'); assert.equal(frame.wide, 2); assert.equal(frame.fill, undefined); assert.equal(letters.text, 'SP'); assert.equal(letters.fill, 'hsl(22 45% 30%)'); assert.equal(letters.size, 16 * 0.95); assert.equal(layersOf(readMark({ ...old, text: 'W' }))[1].size, 16 * 0.95, 'one letter was as large as two');
   assert.equal(layersOf(readMark(old), PANEL)[0].line, 'hsl(22 38% 76%)'); for (const h of [4, 22, 44, 82, 140, 175, 205, 228, 270, 315]) assert.ok(INKS.some((i) => i.hue === h), `the old colour ${h} can still be chosen`);
   const co = readCompany(JSON.stringify({ name: 'Skerrow Propulsion', mark: old, founded: '2026-12-01' })); assert.deepEqual(co!.mark, old); assert.equal(readCompany('{"name":"Skerrow Propulsion"}')!.mark.text, 'SP');
 });
@@ -38,6 +38,14 @@ test('every symbol stands in one group and inside its box', () => {
   for (const [k, s] of Object.entries(SHAPES)) { if (k === 'bare') continue; const [x0, y0, x1, y1] = reach(s.d); assert.ok(x0 >= 0 && y0 >= 0 && x1 <= 36 && y1 <= 36, `${k}: ${[x0, y0, x1, y1]}`); }
 });
 
+test('a symbol without a frame fits into its box in every finish, and no two finishes are the same', () => {
+  for (const k of Object.keys(ARTS) as ArtKey[]) { const [x0, y0, x1, y1] = reach(ARTS[k].d), seen = new Set<string>(); for (const fill of Object.keys(FILLS) as (keyof typeof FILLS)[]) { const all = layersOf(readMark({ text: 'A', shape: 'bare', fill, art: k, hue: 205 })); seen.add(JSON.stringify(all)); for (const l of all) { const e = (l.wide ?? 0) / 2; assert.ok(l.x + x0 * l.k - e >= -0.2 && l.y + y0 * l.k - e >= -0.2 && l.x + x1 * l.k + e <= 36.2 && l.y + y1 * l.k + e <= 36.2, `${k} ${fill}`); } } assert.equal(seen.size, Object.keys(FILLS).length, k); }
+});
+
+test('letters stand on the base of a frame, and are not cut by it', () => {
+  for (const shape of Object.keys(SHAPES) as (keyof typeof SHAPES)[]) for (const face of Object.keys(FACES) as (keyof typeof FACES)[]) for (const text of ['W', 'WM']) { if (shape === 'bare') continue; const l = layersOf(readMark({ text, shape, face, fill: 'base', hue: 160 })).find((q) => q.text && !q.clip)!; assert.ok(l.y <= 22.6 && l.y - FACES[face].cap * l.size! > 2, `${shape} ${face} ${text}: ${l.y}`); }
+});
+
 test('every frame, finish and colour gives a picture in which the middle can be seen', () => {
   let n = 0; for (const shape of Object.keys(SHAPES) as (keyof typeof SHAPES)[]) for (const fill of Object.keys(FILLS) as (keyof typeof FILLS)[]) for (const [i, ink] of INKS.entries()) for (const two of [undefined, INKS[(i + 7) % INKS.length].hue]) for (const ground of [PAPER, PANEL]) {
     const m = readMark({ text: 'WM', shape, fill, hue: ink.hue, two, art: i % 2 ? 'port' : undefined }), all = layersOf(m, ground); n++; assert.ok(all.length >= 1 && all.length <= 6);
@@ -50,6 +58,9 @@ test('every frame, finish and colour gives a picture in which the middle can be 
 test('suggestions: different, valid, the same for the same dice, and a symbol for the words of the name', () => {
   for (const [name, seed] of [['Skerrow Propulsion', 3], ['Brackendale & Sons, Motors', 8], ['X', 1], ['Луна', 5]] as const) { const a = ideasFor(name, 8, dice(seed)), b = ideasFor(name, 8, dice(seed)); assert.deepEqual(a, b); assert.equal(new Set(a.map((m) => JSON.stringify(m))).size, 8); assert.equal(new Set(a.map((m) => `${m.shape} ${m.fill}`)).size, 8); for (const m of a) { assert.deepEqual(readMark(m), m); assert.ok(!(m.caps && m.face === 'script')); assert.ok(m.face); } assert.ok(a.some((m) => !m.art) && a.some((m) => m.art)); }
   for (const [name, arts] of [['Phoenix Rocketry', ['flame', 'fire', 'burn']], ['Rubber Duck Motors', ['duck']], ['Kestrel Propulsion', ['swift', 'bird', 'feather']], ['Smith Rocketry', ['rocket', 'liftoff', 'delta']]] as const) for (let s = 1; s < 9; s++) assert.ok((arts as readonly string[]).includes(ideasFor(name, 8, dice(s)).find((m) => m.art)!.art!), `${name} ${s}`);
+  const sober = ['Skerrow Propulsion', 'Smith & Sons', 'Halvorsen Rocket Works', 'Red Star Motors', 'Blue Compass Rocketry', 'Phoenix Rocketry']; for (const name of sober) for (let s = 1; s < 120; s++) for (const m of ideasFor(name, 12, dice(s))) { // nothing that reads badly, is a toy, or looks like the sign of somebody real
+    const at = `${name} ${s}: ${JSON.stringify(m)}`; if (m.art) assert.ok(!['hare', 'kettle'].includes(m.art), at); else assert.ok(m.fill !== 'quarters' && !(m.shape === 'bare' && m.fill === 'stripes') && !/^(SS|KK|BS)$/.test(m.text), at); if (['star', 'north', 'compass', 'port'].includes(m.art!)) assert.ok(m.hue !== 228 && m.hue !== 205, at); if (m.fill === 'quarters' || m.fill === 'halves') assert.ok(!['nozzle', 'motor', 'propeller', 'shock', 'compass', 'winding'].includes(m.art!), at); }
+  for (const [name, hue] of [['Red Lion Rocketry', 4], ['Black Knight Missiles', 360], ['Silverdale Motors', 361], ['Goldcrest Rockets', 50]] as const) for (let s = 1; s < 40; s++) assert.ok(ideasFor(name, 8, dice(s)).filter((m) => m.hue === hue).length >= 3, `${name}: a colour in the name counts`);
   for (let s = 1; s < 200; s++) { const i = ideaFor(dice(s)); assert.ok(i.name.length <= 28 && i.name); assert.deepEqual(readMark(i.mark), i.mark); }
 });
 
@@ -64,7 +75,8 @@ test('the layout uses its field and never leaves it', () => {
 });
 
 test('there is room for a name on every motor, clear of the clamps', () => {
-  for (const base of [CONTRACT.start ?? SANDBOX, SANDBOX]) for (const D of [80, 120, 200, 400]) for (const L of [160, 300, 500, 875, 2000]) { let d = setField(base, 'caseOd', D, true, true); d = setField(d, 'grainLength', L, true, true); const r = roomOn(d), k = d.caseOd / 200, half = d.grainLength / 2 / k, n = clampsOn(d.grainLength / 2000); assert.ok(r.wide > 60, `${D}×${L}: ${r.wide}`); assert.ok(Math.abs(r.x) + r.wide / 2 <= half * 0.86, `${D}×${L} stays on the straight part`);
+  for (const base of [CONTRACT.start ?? SANDBOX, SANDBOX]) for (const D of [80, 120, 200, 400]) for (const L of [160, 200, 290, 300, 500, 875, 2000]) { let d = setField(base, 'caseOd', D, true, true); d = setField(d, 'grainLength', L, true, true); const r = roomOn(d), k = d.caseOd / 200, half = d.grainLength / 2 / k, n = clampsOn(d.grainLength / 2000), s = roomOn(d, true); assert.ok(r.wide > 60, `${D}×${L}: ${r.wide}`); assert.ok(Math.abs(r.x) + r.wide / 2 <= half * 0.86, `${D}×${L} stays on the straight part`);
+    if (n === 1) { const c = loneClamp(d.grainLength / 2000, d.caseOd / 2000), end = (1000 * (c.x + c.half)) / k; assert.ok(s.x - s.wide / 2 > end + 5 / k, `${D}×${L}: beside the one clamp`); assert.ok(s.x + s.wide / 2 <= half * 0.86 && s.wide > (D > 300 ? 25 : 60), `${D}×${L}: ${s.wide.toFixed(0)} mm for the name`); assert.ok(1000 * (c.x - c.half) >= -0.86 * half * k - 1e-6, 'the clamp is on the straight part'); } else assert.deepEqual(s, r);
     if (n > 1) for (let i = 0; i < n; i++) { const at = -0.7 * half + (1.4 * half * i) / (n - 1); const gap = Math.abs(at - r.x) - r.wide / 2; assert.ok(gap > 20 / k, `${D}×${L}: clamp ${i}`); if (r.wide > 330) assert.ok((gap * k - 16 - D / 40) / (30 + D / 20) > 0.95, `${D}×${L}: clamp ${i} hides a letter from 45° down the range`); } assert.equal(r.r, 100); assert.ok(r.tall / 2 < 0.6 * r.r); }
   assert.equal(paintAt('bare'), null); assert.equal(paintAt(undefined), null); assert.equal(paintAt('toString'), null); assert.match(paintAt('white')!, /^#[0-9a-f]{6}$/); assert.equal(roomOn({ ...SANDBOX, paint: 'red' }).paint, paintAt('red')); assert.equal(roomOn(SANDBOX).metal, true); assert.equal(roomOn({ ...SANDBOX, caseMat: 'carbon' }).metal, false); assert.ok(Object.keys(WEARS).length === 4 && Object.keys(FACES).length === 10);
 });
