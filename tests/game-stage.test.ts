@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { burnBack } from '../src/lib/grain.ts';
-import { bandOf, fitView, freeParts, makePace, secs, spread, SLOW, type Inset, type V3 } from '../src/lib/game/view.ts';
+import { bandOf, fitView, freeParts, makePace, secs, sizeLines, spread, SLOW, type Body, type Inset, type V3 } from '../src/lib/game/view.ts';
 import { CONTRACT, SANDBOX, burnBackOf, nameIt, paintIt, randomDesign, setField } from '../src/lib/game/contract.ts';
 import { fire, grainOf, LOOK_MOTOR, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
 import { marginOf, sayWhy, whyItBurst } from '../src/lib/game/repair.ts';
@@ -29,6 +29,21 @@ test('the free parts of a picture lie clear of every card', () => {
   for (const q of all) for (const c of cards) assert.ok(c.x1 <= q.l || c.x0 >= 856 - q.r || c.y1 <= q.t || c.y0 >= 630 - q.b);
   assert.deepEqual(freeParts(300, 300, [{ x0: 0, y0: 0, x1: 300, y1: 300 }]), [{ l: 0, t: 0, r: 0, b: 0 }]); // nothing is free: use it all
   assert.deepEqual(freeParts(520, 430, [{ x0: 0, y0: 0, x1: 520, y1: 110 }, { x0: 170, y0: 190, x1: 508, y1: 418 }]), [{ l: 0, t: 110, r: 0, b: 0 }]); // a strip of a quarter is not enough: go behind the card, not behind the tools
+});
+
+test('the size lines stand clear of the motor, and are seen at their full length from every side', () => {
+  const o: Body = { x0: -0.55, x1: 0.68, tail: 0.055, wide: { x: 0.5, r: 0.118 }, case: { x: -0.48, r: 0.1 }, k: 1 }, len = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), r = rng(7); let end = 0;
+  for (let n = 0; n < 400; n++) {
+    const eye: V3 = [6 * (r() - 0.5), 4 * (r() - 0.4), 6 * (r() - 0.5)]; if (Math.hypot(eye[1], eye[2]) < 0.4 && Math.abs(eye[0]) < 1.4) continue; const all = sizeLines(o, eye), mid = (o.x0 + o.x1) / 2, s = [eye[0] - mid, eye[1], eye[2]].map((v) => v / Math.hypot(eye[0] - mid, eye[1], eye[2]));
+    for (const { key, a, b, ext } of all) {
+      const want = key === 'length' ? 1.23 : key === 'dia' ? 0.236 : 0.2, d = [0, 1, 2].map((i) => (b[i] - a[i]) / len(a, b)); assert.ok(Math.abs(len(a, b) - want) < 1e-9, `${key} ${len(a, b)}`); assert.equal(ext.length, 2);
+      if (Math.hypot(s[1], s[2]) > 0.15) assert.ok(Math.abs(d[0] * s[0] + d[1] * s[1] + d[2] * s[2]) < 0.966 && (key === 'length' || Math.abs(d[1] * s[1] + d[2] * s[2]) < 1e-9), `${key} runs away from the eye`);
+      for (let i = 0; i <= 10; i++) { const p = [0, 1, 2].map((j) => a[j] + (i / 10) * (b[j] - a[j])), rad = Math.hypot(p[1], p[2]); assert.ok(rad > 0.118 + 0.01 || p[0] < o.x0 - 0.01 || p[0] > o.x1 + 0.01, `${key} lies in the motor`); }
+      for (const [p, q] of ext) assert.ok(Math.min(len(q, a), len(q, b)) < 0.025, 'each thin line runs just past the end of its size line'); // 18 mm at a case of 200 mm
+    }
+    if (!all.some((l) => l.key === 'length')) { end++; assert.ok(all.length <= 1 && all.every((l) => l.key === (eye[0] > 0 ? 'dia' : 'case'))); } else assert.equal(all[0].key, 'length');
+  }
+  assert.ok(end > 5);
 });
 
 test('the burn map has 7 to 17 bands for every burn time', () => {

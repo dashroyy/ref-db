@@ -157,7 +157,8 @@ Reading the website never costs points.
   dust, camera shake and sound that arrives late from distance.
 - **Failures:** debris with rigid-body physics, a jet from the joint, a flash, then a slow replay with the case cut away
   and the stress and temperature drawn on it.
-- **Interface:** Saira type with a stencil title, the site's colours, thin lines, no toy-like buttons.
+- **Interface:** docked panels in neutral greys, as in engineering software: Barlow type, tables of name, value and unit,
+  square corners, hairlines. One colour marks what is selected, and only firing is red.
 
 | Target | Value |
 |---|---|

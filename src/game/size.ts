@@ -8,6 +8,8 @@ if (page) fit();
 /** A length that is `n` px at the size 100%, for what is drawn by code. */
 export const px = (n: number) => n * unit;
 export const phone = () => page && root.classList.contains('phone');
+/** So little height that text gives way to numbers. */
+export const short = () => page && root.classList.contains('short');
 /** Little height for a long list. */
 export const tight = () => !phone() && innerHeight / unit < 1000;
 /** A small plot on a canvas `H` high: it gets the pixels that its box has on the screen, and a pen that draws in px of the size 100%. Returns the pen and the width. */

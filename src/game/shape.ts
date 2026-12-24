@@ -26,6 +26,7 @@ export function makeShape(box: HTMLElement, on: {
   design(): MotorDesign; can(key: string): boolean; inside(): boolean; hold(v: boolean): void;
   move(key: string, value: (from: MotorDesign) => number, first: boolean): void; drop(): void;
   screen(x: number, r: number): [number, number]; // px in the box, from mm on the motor
+  seen(x: number, along: boolean): boolean; // false when the eye looks almost along the way of a handle, so that a drag would mean nothing
 }) {
   let busy: string | null = null; const els = new Map<string, HTMLButtonElement>();
   const text = (key: string) => { const f = FIELDS.find((q) => q.key === key)!, v = getField(on.design(), key); return `${NAME[key]} ${v}${f.unit === '°' ? '°' : f.unit ? ` ${f.unit}` : ''}`; };
@@ -45,7 +46,7 @@ export function makeShape(box: HTMLElement, on: {
     /** Put the handles where the motor is now. The one for the throat needs the motor to be open. */
     place(W: number, H: number) {
       const d = on.design(); for (const g of gripsOf(d)) {
-        const b = els.get(g.key)!, show = on.can(g.key) && (g.key !== 'throatD' || on.inside()), [x, y] = on.screen(...g.at); b.style.display = show && x > 0 && y > 0 && x < W && y < H ? '' : 'none'; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('left', x > W * 0.5);
+        const b = els.get(g.key)!, show = on.can(g.key) && (g.key !== 'throatD' || on.inside()) && on.seen(g.at[0], g.along), [x, y] = on.screen(...g.at); b.style.display = show && x > 0 && y > 0 && x < W && y < H ? '' : 'none'; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('left', x > W * 0.5);
         const t = text(g.key); if (b.lastChild!.textContent !== t) { b.lastChild!.textContent = t; b.setAttribute('aria-label', `${t}. Drag, or use the arrow keys.`); } const a = on.screen(g.at[0] + (g.along ? 40 : 0), g.at[1] + (g.along ? 0 : 40)), turn = `rotate(${Math.atan2(a[1] - y, a[0] - x).toFixed(3)}rad)`; (b.firstChild as HTMLElement).style.transform = turn;
       }
     },
