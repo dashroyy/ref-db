@@ -3,14 +3,14 @@
 import { DurableObject } from 'cloudflare:workers';
 import { League as Books, No, type Sql } from './table.ts';
 
-interface Env { LEAGUE: DurableObjectNamespace<League>; ADMIN?: string; ORIGINS: string }
+interface Env { LEAGUE: DurableObjectNamespace<League>; ADMIN?: string; ORIGINS: string; VERSION?: WorkerVersionMetadata }
 const DAY = 864e5, LONGEST = 12_000;
 
 export class League extends DurableObject<Env> {
   books: Books; calls = new Map<string, number[]>();
   constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env); const sql: Sql = (q, ...v) => ctx.storage.sql.exec(q, ...v).toArray() as Record<string, unknown>[]; this.books = new Books(sql);
-    void ctx.blockConcurrencyWhile(async () => { if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 1000); });
+    super(ctx, env); const sql: Sql = (q, ...v) => ctx.storage.sql.exec(q, ...v).toArray() as Record<string, unknown>[]; this.books = new Books(sql, env.VERSION?.id);
+    void ctx.blockConcurrencyWhile(async () => { if (this.books.blank || (await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 1000); });
   }
   async alarm() { const now = Date.now(); await this.ctx.storage.setAlarm((Math.floor(now / DAY) + 1) * DAY + 5000); this.books.daily(now); }
   /** `from`: the address of the caller. It is kept in memory for ten minutes to stop a flood, and is never written down. */
