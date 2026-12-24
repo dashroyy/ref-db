@@ -18,10 +18,10 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d
 export function resultOf(o: Order, s: Score, when: Date | number = Date.now(), daily?: string): Done | null {
   return s.state === 'accepted' && s.medal ? { code: o.code, title: o.title, customer: o.customer, level: o.level, total: s.total, medal: s.medal, when: new Date(when).toISOString(), ...(daily ? { daily } : {}) } : null;
 }
-/** Adds a result. An order counts once, with its best total. A daily order counts for the streak only if it was delivered on its own day. */
+/** Adds a result. An order counts once, with its best total. A daily order counts for the streak only if it was delivered on its own day. A last day in the future comes from a wrong clock, and the streak starts again. */
 export function record(c: Career, r: Done): Career {
   const old = c.done.find((q) => q.code === r.code), best = !old || r.total > old.total ? { ...r, ...(old?.daily && !r.daily ? { daily: old.daily } : {}) } : r.daily && !old.daily ? { ...old, daily: r.daily } : old, done = old ? c.done.map((q) => (q === old ? best : q)) : [...c.done, best], s = c.streak;
-  if (!r.daily || r.when.slice(0, 10) !== r.daily || r.daily <= s.last) return { ...c, done }; const n = s.last === before(r.daily) ? s.n + 1 : 1; return { ...c, done, streak: { n, best: Math.max(s.best, n), last: r.daily } };
+  if (!r.daily || r.when.slice(0, 10) !== r.daily || r.daily === s.last) return { ...c, done }; const n = s.last === before(r.daily) ? s.n + 1 : 1; return { ...c, done, streak: { n, best: Math.max(s.best, n), last: r.daily } };
 }
 /** The streak as it stands on a date: it lives until a whole day has passed without a daily order. */
 export const streakOn = (c: Career, day = dayOf()) => (c.streak.last === day || c.streak.last === before(day) ? c.streak.n : 0);
@@ -46,5 +46,5 @@ export function readCareer(text: string | null | undefined): Career {
 
 const bar = (points: number) => { const n = Math.max(0, Math.min(5, Math.round(points / 20))); return '■'.repeat(n) + '□'.repeat(5 - n); };
 export const linkTo = (code: string) => `${PAGE}#c=${code}`;
-/** Three lines to share: what it was, how it went, and a link to the same order. */
-export const shareText = (r: Done, s: Pick<Score, 'lines'>) => [`${r.daily ? `Daily motor of ${r.daily}` : 'Rocket motor'}: ${r.title}. ${MEDALS.find((m) => m.key === r.medal)!.name}, ${r.total} of 100`, s.lines.map((l) => `${l.name} ${bar(l.points)}`).join('  '), linkTo(r.code)].join('\n');
+/** Three lines to share: what it was, how it went, and a link to the same order. A full bar beside "Motors lost" would say the opposite of what it means, so that line is called reliability here. */
+export const shareText = (r: Done, s: Pick<Score, 'lines'>) => [`${r.daily ? `Daily motor of ${r.daily}` : 'Rocket motor'}: ${r.title}. ${MEDALS.find((m) => m.key === r.medal)!.name}, ${r.total} of 100`, s.lines.map((l) => `${l.key === 'reliability' ? 'Reliability' : l.name} ${bar(l.points)}`).join('  '), linkTo(r.code)].join('\n');

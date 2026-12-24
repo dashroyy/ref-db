@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTRACT, bidOf, review, setField, type Order } from '../src/lib/game/contract.ts';
-import { setMake } from '../src/lib/game/make.ts';
+import { CALL_SPAN, CONTRACT, bidOf, choose, review, setField, setMetal, setPort, type Extra, type Order } from '../src/lib/game/contract.ts';
+import { looksFor, makeOf, setMake, type ChargeLook, type Make } from '../src/lib/game/make.ts';
+import { oneIn } from '../src/lib/game/making.ts';
+import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { startFor } from '../src/lib/game/orders.ts';
-import { CALL_SHARE, LOST, MEDALS, RULES, SPAN, accepted, compare, fullAt, kept, mayLose, medalFor, oneIn, pointsOf, sayLine, scoreOf, tally, type LineKey, type Score } from '../src/lib/game/score.ts';
+import { CALL_SHARE, LOST, MEDALS, RULES, SPAN, accepted, compare, fullAt, kept, mayLose, medalFor, pointsOf, sayLine, scoreOf, tally, worstOf, type LineKey, type Score } from '../src/lib/game/score.ts';
 import { CAREER_KEY, RANKS, dayOf, linkTo, newCareer, rankOf, readCareer, record, resultOf, shareText, streakOn, type Career, type Done } from '../src/lib/game/career.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`), o = CONTRACT, v = o.rival, KEYS = Object.keys(o.weights) as LineKey[];
@@ -30,7 +32,8 @@ test('a design that misses a line, or a batch that is sent back, has no points b
 
 test('medals, shares and rules are said in plain words', () => {
   assert.deepEqual(MEDALS.map((m) => medalFor(m.from)), MEDALS.map((m) => m.key)); assert.equal(medalFor(0), 'bronze'); assert.equal(medalFor(100), 'platinum'); assert.equal(medalFor(MEDALS[1].from - 1), 'silver');
-  assert.equal(oneIn(1 / 80), '1 in 80'); assert.equal(oneIn(0.0123), '1 in 81'); assert.equal(oneIn(0.004), '1 in 250'); assert.equal(oneIn(1 / 1234), '1 in 1,200'); assert.equal(oneIn(0), 'fewer than 1 in 2,000'); assert.equal(oneIn(1), '1 in 1'); assert.equal(oneIn(0.4), '1 in 2.5'); assert.equal(sayLine('cost', 8309), '£8,310'); assert.equal(sayLine('days', 93.9), '94 days'); assert.equal(sayLine('mass', NaN), '–'); assert.equal(sayLine('reliability', 0.0125), '1 in 80 lost');
+  assert.equal(oneIn(1 / 80), '1 in 80'); assert.equal(oneIn(0.0123), '1 in 81'); assert.equal(oneIn(0.004), '1 in 250'); assert.equal(oneIn(1 / 1234), '1 in 1,200'); assert.equal(oneIn(0), 'fewer than 1 in 830'); assert.equal(oneIn(1), 'all of them'); assert.equal(oneIn(0.4), '1 in 2.5'); assert.equal(sayLine('cost', 8309), '£8,310'); assert.equal(sayLine('days', 93.9), '94 days'); assert.equal(sayLine('mass', NaN), '–'); assert.equal(sayLine('reliability', 0.0125), '1 in 80 lost'); assert.deepEqual([sayLine('reliability', 0), sayLine('reliability', 1), sayLine('reliability', 0.41)], ['fewer than 1 in 830 lost', 'all of them lost', '41 in 100 lost']); // the same words as on the Make page
+  assert.equal(compare(o, v)[3].name, 'Motors lost'); assert.match(RULES[4], new RegExp(`100 points when it is exact, and none when it is ${100 * CALL_SPAN}% off`));
   assert.ok(RULES.length >= 4 && RULES.length <= 6); for (const r of RULES) assert.ok(r.length > 40 && r.length < 260 && /\.$/.test(r) && !/undefined|NaN/.test(r), r); assert.match(RULES[5], new RegExp(`Silver: ${MEDALS[2].from}.*Gold: ${MEDALS[1].from}.*Platinum: ${MEDALS[0].from}`));
 });
 
@@ -41,6 +44,49 @@ test('the whole way: the first draft misses, the rival is accepted at about 50, 
   const proof = bidOf(setMake(d, { proof: 1.1 }), o), t = tally(o, { pass: true, bid: proof, call: 0 }); assert.equal(t.lines[3].points, 100); assert.ok(t.lines[1].points < 50 && t.lines[2].points < 50);
   const lines = (q: Score) => q.advice; for (const [bid, word] of [[{ ...bidOf(d, o), days: 200 }, /The most to win is in the time.*days/], [{ ...bidOf(d, o), cost: 3e4 }, /in the cost.*£/], [{ ...bidOf(d, o), mass: 90, days: 60 }, /in the mass/], [{ ...bidOf(d, o), lost: 0.09, mass: 40, cost: 5000, days: 50 }, /in the reliability.*flaws in the case/]] as const) { const q = lines(tally(o, { pass: true, bid, call: 100 })); assert.match(q, word); assert.ok(q.length < 330 && !/undefined|NaN/.test(q), q); }
   assert.match(lines(tally(o, { pass: true, bid: { mass: 40, cost: 5000, days: 50, lost: 0 }, call: 0 })), /your call/); assert.ok(lines(tally(o, { pass: true, bid: v, call: 100 })).length > 40); // also without a plan
+});
+
+// ---- the advice ----
+
+/** An order for which the line `key` has the most to win, and the advice for a design that is delivered for it. */
+const adviceFor = (key: LineKey, d: MotorDesign, order: Order = o, change: object = {}, b = bidOf(d, order)) => { const q: Order = { ...order, weights: { mass: 1, cost: 1, days: 1, reliability: 1, [key]: 97 } }; return tally(q, { pass: true, bid: { ...b, ...(key === 'reliability' ? { lost: 0.09 } : { [key]: 2 * order.rival[key] }), ...change }, call: 100 }, d).advice; };
+const extra = (key: Extra['key'], limit: number): Order => ({ ...o, extra: [{ key, limit }] });
+
+test('the advice names the largest loss, also when that is motors with too little impulse', () => {
+  // every line is met, and 3 of 100 motors are a little short
+  const d = setField(v.design, 'grainLength', 855), b = bidOf(d, o), s = tally(o, { pass: review(d).pass, bid: b, call: 100, ended: { lost: 0, qty: 8 } }, d); assert.equal(s.state, 'accepted'); assert.ok(b.plan.risk.short > 2 * b.plan.risk.by.flaw && b.plan.risk.by.flaw > 0); assert.match(s.advice, /in the reliability. Here most losses are motors with too little impulse.*a slightly longer charge/); assert.doesNotMatch(s.advice, /flaws/);
+  const none = { by: { flaw: 0, charge: 0, design: 0 }, short: 0, undelivered: 0 }; assert.equal(worstOf(none), null); for (const k of ['flaw', 'charge', 'design'] as const) assert.equal(worstOf({ ...none, short: 0.01, by: { ...none.by, [k]: 0.02 } }), k); for (const k of ['short', 'undelivered'] as const) assert.equal(worstOf({ ...none, by: { flaw: 0.01, charge: 0.02, design: 0 }, [k]: 0.03 }), k);
+  // where the length is full, more propellant has to come from somewhere else
+  assert.match(adviceFor('reliability', d, extra('length', 1000)), /in the same length/); assert.match(adviceFor('reliability', d, extra('length', 3000)), /a slightly longer charge/);
+});
+
+test('the advice never asks for a check, a metal or a port that the design has already', () => {
+  const by = { flaw: 0, charge: 0, design: 0 }, risks = { flaw: { by: { ...by, flaw: 0.05 } }, charge: { by: { ...by, charge: 0.05 } }, design: { by: { ...by, design: 0.05 } }, short: { short: 0.05 }, undelivered: { undelivered: 0.05 }, none: {} };
+  for (const mat of ['d6ac', 's4130', 'carbon', 'glass']) { const base = setMetal(v.design, mat), b = bidOf(base, o), route = makeOf(base).route;
+    for (const look of looksFor(route)) for (const proof of [0, 1.1, 1.25]) for (const charge of ['none', 'bore', 'xray', 'both'] as ChargeLook[]) for (const [cause, r] of Object.entries(risks)) {
+      const d = setMake(base, { look, proof, charge }), risk = { ...b.plan.risk, by, short: 0, undelivered: 0, ...r }, a = adviceFor('reliability', d, o, { plan: { ...b.plan, make: makeOf(d), risk } }, b), m: Make = makeOf(d), id = `${mat} ${JSON.stringify(m)} ${cause}: ${a}`; assert.match(a, cause === 'none' ? /bad luck/ : /What usually moves it: [^.]{10,}\.$/, id); assert.doesNotMatch(a, /undefined|NaN|: ,|, ,|: \.|or \./, id); assert.ok(a.length < 330, id);
+      assert.match(a, { flaw: /in the case/, charge: /in the charge/, design: /sound motors/, short: /too little impulse/, undelivered: /no case passes/, none: /fewer than 1 in 830/ }[cause]!, id);
+      if (m.look === 'both') assert.doesNotMatch(a, /inspection/, id); if (m.look !== 'none') assert.doesNotMatch(a, /an inspection of the case/, id); if (m.proof) assert.doesNotMatch(a, /a proof test/, id); if (m.charge === 'xray' || m.charge === 'both') assert.doesNotMatch(a, /an X-ray/, id); if (m.charge === 'both') assert.doesNotMatch(a, /borescope/, id); if (route === 'wound' || mat === 's4130') assert.doesNotMatch(a, /tougher/, id); if (cause === 'undelivered' && m.proof < 1.2) assert.doesNotMatch(a, /milder/, id);
+    } }
+  // the port: a round bore is no news to a round bore, no help for a short burn, and in a large batch its core saves next to nothing
+  const star = v.design, round = { ...setPort(star, 'circular'), segments: 3, ends: 2 as const }; assert.match(adviceFor('cost', star), /and a round bore/); assert.doesNotMatch(adviceFor('cost', round), /round bore/); assert.doesNotMatch(adviceFor('cost', star, extra('burnMax', 9)), /round bore/); assert.doesNotMatch(adviceFor('cost', star, { ...o, qty: 120 }), /round bore/); assert.doesNotMatch(adviceFor('cost', star), /assembly/);
+  // the mass: the best case, the richest propellant that the lines allow, and insulation without room to spare
+  const light = /more strength for its weight/, rich = /more impulse for each kg/, thick = /only as thick/; assert.match(adviceFor('mass', star), light); assert.doesNotMatch(adviceFor('mass', setMetal(star, 'carbon')), light); assert.match(adviceFor('mass', star), rich); assert.doesNotMatch(adviceFor('mass', choose(star, 'propellant', 'b')), rich); assert.doesNotMatch(adviceFor('mass', choose(star, 'propellant', 'c'), extra('ash', 0.06)), rich); assert.doesNotMatch(adviceFor('mass', choose(star, 'propellant', 'd'), extra('burnMin', 3)), rich);
+  const heat = (d: MotorDesign) => review(d).checks.find((c) => c.key === 'heat')!.is; let lean = star; for (const key of ['insulation', 'endInsulation']) for (;;) { const q = setField(lean, key, (key === 'insulation' ? lean.insulation : lean.endInsulation!) - 0.1); if (heat(q) > o.tCase - 1) break; lean = q; } assert.match(adviceFor('mass', setField(setField(star, 'insulation', 6), 'endInsulation', 12)), thick); assert.doesNotMatch(adviceFor('mass', lean), thick);
+});
+
+test('the step that the advice names is one that can be shortened, and the date moves with it', () => {
+  const days = (d: MotorDesign) => bidOf(d, o).days, step = (d: MotorDesign, order = o) => { const a = adviceFor('days', d, order).toLowerCase(); return bidOf(d, order).plan.slots.find((q) => a.includes(`here the ${q.name.toLowerCase()} (`))?.key; }, bar = setMake(setMetal(v.design, 'aluminium'), { route: 'bar', look: 'both' });
+  assert.equal(step(v.design), 'stock'); assert.ok(days(setMake(bar, { look: 'rt' })) < days(v.design)); assert.equal(step(setMake(v.design, { route: 'flow' })), 'tool'); assert.equal(step(bar), 'look'); assert.ok(days(setMake(bar, { look: 'none' })) < days(bar)); // aluminium bar is the quickest already
+  assert.equal(step({ ...v.design, insert: 'cc' }), 'throat'); assert.equal(step({ ...v.design, coneMat: 'cc' }), 'cone'); assert.ok(days(v.design) < days({ ...v.design, insert: 'cc' }) && days(v.design) < days({ ...v.design, coneMat: 'cc' }));
+  assert.match(adviceFor('days', { ...v.design, insert: 'cc', coneMat: 'cc' }), /no single one does/); // two that take equally long
+  // an insert that is got sooner, but wears more than the order allows, is no advice
+  assert.equal(step({ ...v.design, insert: 'cc' }, extra('wear', 0.01)), undefined);
+});
+
+test('the advice on the call comes with the best of the four lines', () => {
+  const b = bidOf(v.design, o), of = (bid: object, call: number) => tally(o, { pass: true, bid: { ...b, ...bid }, call }, v.design).advice, best = { mass: 30, cost: 4000, days: 40, lost: 0 };
+  assert.match(of({ mass: 0.9 * v.mass, cost: 0.84 * v.cost, days: 0.84 * v.days, lost: 0 }, 0), /^The most that was left to win was your call: before the first firing.* After that, the most to win is in the (cost|time) \(/); assert.match(of({}, 0), /^The most to win is in the time/); assert.doesNotMatch(of({}, 100), /your call/); assert.match(of(best, 0), /your call[^.]*\.$/); assert.equal(of(best, 100), 'There is nothing left to win on this order.');
 });
 
 test('an extreme design is scored without a crash', () => {
@@ -59,6 +105,7 @@ test('a career keeps the best result of each order, and the rank follows the ord
 
 test('the streak counts daily orders on their own day', () => {
   const day = (d: string, on = d, code = `3-${d.replaceAll('-', '').slice(3)}`) => done(code, 60, { daily: d, when: `${on}T23:59:00.000Z` }); let c = newCareer(); for (const d of ['2026-02-27', '2026-02-28', '2026-03-01']) c = record(c, day(d)); assert.deepEqual(c.streak, { n: 3, best: 3, last: '2026-03-01' });
+  { let q: Career = { ...c, streak: { n: 4, best: 9, last: '2030-01-01' } }; for (const [i, d] of ['2026-12-23', '2026-12-24', '2026-12-25'].entries()) { q = record(q, day(d)); assert.deepEqual(q.streak, { n: i + 1, best: 9, last: d }); assert.equal(streakOn(q, d), i + 1); } } // a clock that was once wrong
   assert.deepEqual(record(c, day('2026-03-01')).streak, c.streak); assert.deepEqual(record(c, day('2026-02-20', '2026-03-02')).streak, c.streak); // twice on a day, and an old one played later
   assert.equal(streakOn(c, '2026-03-01'), 3); assert.equal(streakOn(c, '2026-03-02'), 3); assert.equal(streakOn(c, '2026-03-03'), 0); const gap = record(c, day('2026-03-05')); assert.deepEqual(gap.streak, { n: 1, best: 3, last: '2026-03-05' }); assert.equal(streakOn(newCareer(), '2026-03-03'), 0);
   assert.equal(dayOf(Date.UTC(2026, 11, 31, 23, 59)), '2026-12-31'); const later = record(record(newCareer(), done('3-abcde', 90)), day('2026-03-01', '2026-03-01', '3-abcde')); assert.equal(later.done[0].total, 90); assert.equal(later.done[0].daily, '2026-03-01');
@@ -73,6 +120,6 @@ test('what was stored comes back, and anything else is taken for what it is', ()
 
 test('only an accepted batch is a result, and the text to share is three short lines with a link', () => {
   const ok = tally(o, { pass: true, bid: { ...v, days: 60 }, call: 50, ended: { lost: 0, qty: 8 } }), when = Date.UTC(2026, 2, 2, 10); for (const s of [tally(o, { pass: false, bid: v, call: 0 }), tally(o, { pass: true, bid: v, call: 0 }), tally(o, { pass: true, bid: v, call: 0, ended: { lost: 5, qty: 8 } })]) assert.equal(resultOf(o, s, when), null);
-  const r = resultOf(o, ok, when, '2026-03-02')!; assert.deepEqual([r.code, r.total, r.medal, r.when, r.daily], ['0-demo', ok.total, ok.medal, '2026-03-02T10:00:00.000Z', '2026-03-02']); const text = shareText(r, ok), lines = text.split('\n'); assert.equal(lines.length, 3); assert.match(lines[0], /^Daily motor of 2026-03-02: Boost motor.*of 100$/); assert.match(lines[1], /^Mass ■■■□□  Cost/); assert.equal(lines[2], 'https://rocketengdatabase.com/game/#c=0-demo'); assert.equal(linkTo('2-k3f9a').split('#')[1], 'c=2-k3f9a'); assert.ok(text.length < 280);
+  const r = resultOf(o, ok, when, '2026-03-02')!; assert.deepEqual([r.code, r.total, r.medal, r.when, r.daily], ['0-demo', ok.total, ok.medal, '2026-03-02T10:00:00.000Z', '2026-03-02']); const text = shareText(r, ok), lines = text.split('\n'); assert.equal(lines.length, 3); assert.match(lines[0], /^Daily motor of 2026-03-02: Boost motor.*of 100$/); assert.match(lines[1], /^Mass ■■■□□  Cost [■□]{5}  Days [■□]{5}  Reliability [■□]{5}$/); assert.equal(lines[2], 'https://rocketengdatabase.com/game/#c=0-demo'); assert.equal(linkTo('2-k3f9a').split('#')[1], 'c=2-k3f9a'); assert.ok(text.length < 280);
   const c: Career = record(newCareer(), r); assert.equal(c.streak.n, 1); assert.deepEqual(readCareer(JSON.stringify(c)), c);
 });
