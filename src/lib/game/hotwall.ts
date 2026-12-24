@@ -38,7 +38,7 @@ export interface Kept { left: number; most: number }
  * limit, s.
  */
 export interface Hot extends Spot, Kept { least: number; at: Moment; through: Moment | null; over: number | null }
-/** How a motor is lost to heat. `through`: the hot wall gives way in the firing. `over`: it held, but passed its limit. `after`: s after the end of the burn, below 0 when it is still burning. The end is that of the thin tail too, so it is later than the action time, which the game quotes as the burn time. */
+/** How a motor is lost to heat. `through`: the hot wall gives way in the firing. `over`: it held, but passed its limit. `after`: s after the end of the burn, below 0 when it is still burning. The end is that of the thin tail too, so it is later than the end of the action time. */
 export interface Lost extends Moment { how: 'through' | 'over'; where: Where; after: number }
 export interface HotWall {
   tube: Hot; ends: Hot; start: number; burnEnd: number; limit: number; // start: °C of the motor before ignition
@@ -46,6 +46,13 @@ export interface HotWall {
   end: number; peak: number; when: number; hot: Where; // the hotter of the two at its hottest, and that place when the burn ends
   lost: Lost | null;
 }
+/**
+ * DECISION of the game, in this one place. A crack or a bad bond has laid the insulation bare, and the motor gives all of its impulse, but its case passes its limit after the
+ * burn, when nothing loads it any more. true: such a motor counts as lost, with a name of its own (sayLost). false: only what happens while the pressure is on loses a motor.
+ */
+export const LOST_AFTER: boolean = true;
+/** Does this end of a motor count as a loss? */
+export const counts = (q: Lost | null, after = LOST_AFTER): boolean => !!q && (q.how === 'through' || q.p > 0 || after);
 /** GAME. The pressure counts as long as it is above this share of its peak. In the thin tail after that even a glowing wall would hold it. */
 export const LOADED = 0.1;
 /** GAME. The burn has to warm the case by this much, °C, before a failure counts as one of heat. In most motors it does not: the heat comes through after the burn. */
@@ -73,8 +80,8 @@ const flawed = (f: Firing, depth: number): Firing => (depth > 0 ? { ...f, frames
  * where the insulation is bare from ignition. `limit`: that of the material, or a lower one of the customer. `holds`: what the cold case and its domes
  * hold at 20 °C, MPa: as drawn, or as this one was built. Its `peak` is the wallHeat() of make.ts. Behind the charge the tube carries the pressure; beyond the charge the weaker of the domes and the tube.
  */
-export function hotWall(d: MotorDesign, f: Firing, depth = 0, limit = metalOf(d).maxT, holds: Record<Exclude<Weak, 'closure'>, number> = wallStrengths(d), fine = 1): HotWall {
-  const keep = { tube: {} as Trace, ends: {} as Trace }, g = flawed(f, depth), bond = bondOf(d, g, metalOf(d).heat, fine, keep), gas = gasIn(d, f), most = LOADED * f.peak;
+export function hotWall(d: MotorDesign, f: Firing, depth = 0, limit = metalOf(d).maxT, holds: Record<Exclude<Weak, 'closure'>, number> = wallStrengths(d), fine = 1, ends: { spot?: Spot; trace: Trace } = { trace: {} as Trace }): HotWall {
+  const keep = { tube: {} as Trace, ends: ends.trace }, g = flawed(f, depth), bond = bondOf(d, g, metalOf(d).heat, fine, keep, ends.spot), gas = gasIn(d, f), most = LOADED * f.peak;
   const load = [...f.frames.map((q) => [q.t, q.pHead]), ...Array.from({ length: 20 }, (_, i) => gas.end + ((gas.off - gas.end) * (i + 1)) / 20).map((t) => [t, gas.p(t)])].filter(([, p]) => p > most), top = load.reduce((m, [, p]) => Math.max(m, p), 0), start = strengthLeft(d, f.tempC); // the frames of the burn, and the moment in which the chamber empties
   const judge = (where: Where): Hot => {
     const { t, T } = keep[where], cold = where === 'tube' ? holds.case : Math.min(holds.case, holds.dome); let j = 0, least = Infinity, left = 1, most = f.tempC, at: Moment = { t: 0, temp: f.tempC, p: 0 }, through: Moment | null = null, was: Moment | null = null, burst = false; const share = (q: Moment) => (cold * strengthLeft(d, q.temp)) / q.p, enough = Math.min(1, (cold * start) / top), gives = (q: Moment) => q.temp > f.tempC + WARM && share(q) < enough; // the rule of givesWay(), moment by moment
@@ -85,10 +92,12 @@ export function hotWall(d: MotorDesign, f: Firing, depth = 0, limit = metalOf(d)
     }
     const i = T.findIndex((v) => v > limit); return { ...bond[where], least, at, left, most, through, over: i < 0 ? null : i ? t[i - 1] + ((limit - T[i - 1]) / (T[i] - T[i - 1])) * (t[i] - t[i - 1]) : 0 };
   };
-  const tube = judge('tube'), ends = judge('ends'), of = { tube, ends }, weak: Where = ends.least < tube.least ? 'ends' : 'tube', hot = bond.at, first = (time: (h: Hot) => number | null | undefined) => (['tube', 'ends'] as const).filter((w) => time(of[w]) != null).sort((a, b) => time(of[a])! - time(of[b])!)[0];
+  ends.spot = bond.ends; const tube = judge('tube'), tip = judge('ends'), of = { tube, ends: tip }, weak: Where = tip.least < tube.least ? 'ends' : 'tube', hot = bond.at, first = (time: (h: Hot) => number | null | undefined) => (['tube', 'ends'] as const).filter((w) => time(of[w]) != null).sort((a, b) => time(of[a])! - time(of[b])!)[0];
   const gone = first((h) => h.through?.t), past = first((h) => h.over), lost: Lost | null = gone ? { how: 'through', where: gone, after: of[gone].through!.t - gas.end, ...of[gone].through! } : past ? { how: 'over', where: past, t: of[past].over!, after: of[past].over! - gas.end, temp: limit, p: gas.p(of[past].over!) } : null;
-  return { tube, ends, start: f.tempC, burnEnd: gas.end, limit, least: of[weak].least, at: of[weak].at, weak, end: of[hot].end, peak: of[hot].peak, when: of[hot].when, hot, lost };
+  return { tube, ends: tip, start: f.tempC, burnEnd: gas.end, limit, least: of[weak].least, at: of[weak].at, weak, end: of[hot].end, peak: of[hot].peak, when: of[hot].when, hot, lost };
 }
+/** The case of a sound motor and of one whose insulation is bare from ignition, `web` mm deep: the ends of the motor are the same in both, so they are solved once. */
+export function bothWalls(d: MotorDesign, f: Firing, web: number, limit = metalOf(d).maxT): { sound: HotWall; bare: HotWall } { const ends = { trace: {} as Trace }, sound = hotWall(d, f, 0, limit, undefined, 1, ends); return { sound, bare: hotWall(d, f, web, limit, undefined, 1, ends) }; }
 /** The metal behind the throat of a design in a firing, without the rest of the heat model. */
 export const behindThroat = (d: MotorDesign, f: Firing): ThroatMetal => throatMetal(d, f, nozzleStations(d))!;
 
@@ -100,7 +109,7 @@ export const NO_JET = 'The model has no jet of gas in the flaw, which would eat 
 export function sayLost(h: HotWall): { title: string; say: string } | null {
   const q = h.lost; if (!q) return null; const spot = h[q.where], hottest = `It got to ${deg(spot.peak)} at ${secs(spot.when)}`;
   if (q.how === 'through') return { title: 'Burned through', say: `At ${secs(q.t)} the case ${place[q.where]} was at ${deg(q.temp)}, and so weak that it could no longer hold the ${q.p.toFixed(1)} MPa inside it. ${q.after < -0.05 ? `The last of the thrust was still ${secs(-q.after)} away.` : q.after < 0.05 ? 'It was the last moment of the burn.' : 'The burn was over, and the chamber was still emptying.'}` };
-  return q.p === 0 ? { title: 'It worked, but the case got too hot afterwards', say: `${q.after < 1 ? 'Just' : later(q.after)} after the burn the case ${place[q.where]} passed its limit of ${deg(h.limit)}. ${hottest}, while the heat in the insulation soaked through. Nothing loaded the case then.` }
+  return q.p === 0 ? { title: 'It worked, but the case got too hot afterwards', say: `It gave its impulse, but the case ${place[q.where]} passed its limit of ${deg(h.limit)} ${q.after < 1 ? 'just' : later(q.after)} after the burn. ${hottest}, while the heat in the insulation soaked through. Nothing loaded the case then${LOST_AFTER ? ', but a case past its limit counts as lost' : ''}.` }
     : { title: 'It held, but the case got too hot', say: `At ${secs(q.t)}, with the pressure still on it, the case ${place[q.where]} passed its limit of ${deg(h.limit)}. ${hottest}.${h.least >= 1 ? ` It always held at least ${h.least.toFixed(2)} times the pressure on it.` : ''}` };
 }
 
@@ -110,7 +119,7 @@ type AddRow = (group: string, key: string, label: string, value: string, page: s
  * and the metal behind the throat. `f`: the firing to read, and `hot`: the hottest of the order, both in a case that holds. `web`: mm. `tHot`: the temperature of `hot`, in words.
  */
 export function heatRows({ d, f, hot, web, limit, tHot }: { d: MotorDesign; f: Firing; hot: Firing; web: number; limit: number; tHot: string }, row: AddRow): Row[] {
-  const now = bondOf(d, f, metalOf(d).heat), worst = hotWall(d, hot, 0, limit), bare = hotWall(d, hot, web, limit), end = gasIn(d, f).end, wound = isWound(d), throat = behindThroat(d, f), warm = behindThroat(d, hot), m = wallStrengths(d), cold = worst.weak === 'tube' ? m.case : Math.min(m.case, m.dome), fix = (v: number, k = 1) => v.toFixed(k), thin = worst.least < 1 && worst.lost?.how !== 'through';
+  const now = bondOf(d, f, metalOf(d).heat), { sound: worst, bare } = bothWalls(d, hot, web, limit), end = gasIn(d, f).end, wound = isWound(d), throat = behindThroat(d, f), warm = behindThroat(d, hot), m = wallStrengths(d), cold = worst.weak === 'tube' ? m.case : Math.min(m.case, m.dome), fix = (v: number, k = 1) => v.toFixed(k), thin = worst.least < 1 && worst.lost?.how !== 'through';
   const air = (s: { peak: number; when: number }, from: number) => s.when > from + 0.5 && s.peak < T_AIR + 3, passed = (s: { when: number; rising: boolean }, from: number) => `${s.rising ? 'more than ' : ''}${later(Math.max(0, s.when - from))} after the burn`, drifts = `After that it only goes slowly to the temperature of the air outside, ${T_AIR} °C`; // a cold motor warms up in the end, burn or no burn
   const two = (s: Spot, from: number) => (air(s, from) ? deg(s.end) : s.when > from + 0.5 ? `${deg(s.end)}, then ${deg(s.peak)}` : deg(s.peak)), when = (s: Spot, from: number) => (air(s, from) ? `when the burn ends. ${drifts}` : s.when > from + 0.5 ? `when the burn ends, and at its hottest, ${passed(s, from)}, while the heat that is left in the insulation soaks through. Nothing loads it by then` : s.when > 0 ? 'at its hottest, which here is in the burn itself' : 'at its hottest, which here is before the firing');
   const day = (w: Where) => `On the hottest day, starting at ${tHot}: ${deg(worst[w].end)} when the burn ends, and ${worst[w].when > 0 ? `${deg(worst[w].peak)} at ${secs(worst[w].when)}${worst[w].rising ? ' or later' : ''}` : 'never hotter than at the start'}. Limit used here: ${deg(limit)}.`, fam = familyOf(d), curve = RETENTION[fam].slice(-3), ring = nozzleStations(d).find((q) => q.throat)!, r = ring.r!, metal = closureOf(d).name.split(' ')[0].toLowerCase(), insert = ring.layers.slice(0, -2).reduce((s, l) => s + l.t, 0); // the insert, its sleeve, and the metal

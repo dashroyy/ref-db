@@ -28,7 +28,7 @@ test('sixty orders of all levels are sound: the rival meets every line with room
 });
 
 test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
-  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [1, 1, 7, 4, 5, 7, 7, 3, 5, 6, 1, 2, 1, 2, 15, 4, 1, 3, 1, 2, 1, 3, 1, 8, 9, 1, 8, 1, 3, 13, 5, 3, 4, 6, 5, 1, 3, 1, 2, 9, 1, 19, 5, 3, 1, 1, 9, 1, 3, 2, 5, 4, 3, 1, 2, 1, 2, 2, 1, 1, 4]);
+  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [2, 1, 7, 4, 5, 3, 9, 6, 5, 6, 1, 2, 1, 2, 8, 4, 1, 1, 1, 5, 5, 12, 2, 8, 7, 1, 8, 1, 1, 13, 5, 6, 4, 6, 5, 1, 3, 1, 2, 9, 1, 19, 5, 3, 1, 1, 7, 1, 3, 2, 5, 4, 3, 1, 2, 1, 5, 2, 1, 1, 4]);
 });
 
 test('a design as good as the rival has 50 points on every line, and no row of its full results is red: the drawn motor and those that are fired', () => {
@@ -62,12 +62,14 @@ test('the first draft of the player misses two or three lines by a clear step, a
 
 // a quick look at the balance. The long one is a search of 170 designs for each of 150 orders, by hand after a change of the prices or days: the best got 55 to 98 points of the four lines, half of them 84 or more. Of 149 orders 4130 steel won 32, bar 49, slots 74 and a bolted flange 87. A graphite insert and an aluminium closure still win nearly always
 test('the rival can be beaten: another plain case for the same charge gets further on every order, and it is not always the same one', () => {
-  const ways: [string, RouteKey, Look][] = [['s4130', 'weld', 'rt'], ['d6ac', 'flow', 'ut'], ['maraging', 'flow', 'none'], ['al2219', 'bar', 'pt'], ['glass', 'wound', 'none'], ['titanium', 'weld', 'ut']], won: string[] = [], held: string[] = [];
+  const ways: [string, RouteKey, Look][] = [['s4130', 'weld', 'rt'], ['s4130', 'bar', 'none'], ['d6ac', 'flow', 'ut'], ['maraging', 'flow', 'none'], ['al2219', 'bar', 'pt'], ['glass', 'wound', 'none'], ['titanium', 'weld', 'ut']], won: string[] = [], held: string[] = [];
   for (const o of ORDERS.slice(0, 9)) {
     const r = o.rival.design, k = o.od / 200, port = Object.fromEntries(Object.entries(r.port).map(([key, v]) => [key, typeof v === 'number' && key !== 'points' && key !== 'slots' ? v / k : v])) as unknown as Idea['port'], skin = o.extra.find((e) => e.key === 'skin')?.limit ?? 999;
     const task = { od: o.od, impulse: 1.02 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.01 * o.burstFactor, tCase: 0.97 * Math.min(o.tCase, skin), exit: 0.47 }, idea = { propellant: r.propellant!, port, segments: r.segments, ends: r.ends, p20: review(r, undefined, o).nominal.peak, coneDeg: 17, coneMat: 'gphen' };
-    const bids = ways.flatMap(([caseMat, route, look]) => (['thread', 'flange'] as const).flatMap((joint) => { const d = sizeMotor({ ...idea, caseMat, make: { route, look }, joint }, task, 5); if (!d) return []; const bb = burnBackOf(d, 40); return review(d, bb, o).pass ? (['none', 'both'] as const).map((charge) => ({ id: `${caseMat} ${route}`, joint, points: weighed(compare(o, bidOf(setMake(d, { charge }), o, bb, undefined, 500))) })) : []; })).sort((a, b) => b.points - a.points);
-    assert.ok(bids.length && bids[0].points > 55 && bids[0].points < 95, `${o.code} ${JSON.stringify(bids[0])}`); won.push(bids[0].id); held.push(bids[0].joint);
+    // where the outside has to stay cool, the insulation settles late: then one of three goes meets the lines. And a rival that the same pressure does not beat is beaten at a higher one
+    const look = (up: number, goes: number[]) => ways.flatMap(([caseMat, route, look]) => (['thread', 'flange'] as const).flatMap((joint) => { const d = goes.map((n) => sizeMotor({ ...idea, p20: up * idea.p20, caseMat, make: { route, look }, joint }, task, n)).find((e) => e && review(e, burnBackOf(e, 40), o).pass); if (!d) return []; const bb = burnBackOf(d, 40); return (['none', 'both'] as const).map((charge) => ({ id: `${caseMat} ${route}`, joint, points: weighed(compare(o, bidOf(setMake(d, { charge }), o, bb, undefined, 500))) })); })).sort((a, b) => b.points - a.points);
+    let bids = look(1, [5]); for (const up of [1.3, 1.6]) if (!(bids[0]?.points > 55)) bids = look(up, [5, 6, 7]);
+    assert.ok(bids.length && bids[0].points > 55 && bids[0].points < 95, `${o.code} ${JSON.stringify(bids.slice(0, 3))}`); won.push(bids[0].id); held.push(bids[0].joint);
   }
   assert.ok(new Set(won).size >= 3 && Math.max(...won.map((w) => won.filter((q) => q === w).length)) <= 5, won.join()); assert.equal(new Set(held).size, 2, 'neither closure is always right');
 });

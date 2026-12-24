@@ -145,9 +145,9 @@ const first = (d: MotorDesign, f: Firing) => (bareCase(d) ? 0 : reach(f, grainOd
 
 /** Where the case gets hottest: behind the charge, or at the ends of the motor, where the insulation is bare from ignition. */
 export interface Bond { tube: Spot; ends: Spot; peak: number; at: 'tube' | 'ends' }
-/** `keep`: takes the temperatures of the metal at both places, for what a hot wall still holds (hotwall.ts). */
-export function bondOf(d: MotorDesign, f: Firing, metal: Solid = STEEL, fine = 1, keep?: { tube: Trace; ends: Trace }): Bond {
-  const solve = solver(d, f, metal, fine), tube = solve({ t: d.insulation, from: first(d, f), flow: FLOW.tube }, undefined, keep?.tube), ends = solve({ t: endInsulOf(d), from: 0, flow: FLOW.ends }, undefined, keep?.ends); return { tube, ends, peak: Math.max(tube.peak, ends.peak), at: ends.peak > tube.peak ? 'ends' : 'tube' };
+/** `keep`: takes the temperatures of the metal at both places, for what a hot wall still holds (hotwall.ts). `known`: the ends of the motor, where they are solved already. A crack in the charge changes nothing there. */
+export function bondOf(d: MotorDesign, f: Firing, metal: Solid = STEEL, fine = 1, keep?: { tube: Trace; ends: Trace }, known?: Spot): Bond {
+  const solve = solver(d, f, metal, fine), tube = solve({ t: d.insulation, from: first(d, f), flow: FLOW.tube }, undefined, keep?.tube), ends = known ?? solve({ t: endInsulOf(d), from: 0, flow: FLOW.ends }, undefined, keep?.ends); return { tube, ends, peak: Math.max(tube.peak, ends.peak), at: ends.peak > tube.peak ? 'ends' : 'tube' };
 }
 /** The hottest the case gets behind its insulation, °C, for a firing that starts at the temperature of the motor. */
 export const bondPeakOf = (d: MotorDesign, f: Firing, metal: Solid = STEEL) => bondOf(d, f, metal).peak;

@@ -1,12 +1,14 @@
 // The desk of the player in the motor game: which order is worked on, the designs of the others, and the first call of each.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTRACT, SANDBOX, deliver, fireOne, firstOf, setField, tempOf } from '../src/lib/game/contract.ts';
-import { MOST_JOBS, aboutOf, callOf, demandsOf, drawOrder, joined, lockCall, readCall, readDesk, readDraw, tidyCode, turnTo, type Desk, type First, type Job } from '../src/lib/game/desk.ts';
-import { LEVELS, codeFor, makeOrder, type Level } from '../src/lib/game/orders.ts';
+import { readFileSync } from 'node:fs';
+import { holds, rankOf, readCareer, record, sayBest, type Done } from '../src/lib/game/career.ts';
+import { CONTRACT, SANDBOX, bidOf, burnBackOf, deliver, fireOne, firstOf, readDesign, review, setField, tempOf, toContract } from '../src/lib/game/contract.ts';
+import { AGAIN, MOST_JOBS, aboutOf, callOf, demandsOf, drawOrder, isOld, joined, lockCall, readCall, readDesk, readDraw, tidyCode, turnTo, versionOf, type Desk, type First, type Job } from '../src/lib/game/desk.ts';
+import { GENERATOR, LEVELS, codeFor, makeOrder, type Level } from '../src/lib/game/orders.ts';
 import { shortStory } from '../src/game/rack.ts';
 
-const wall = (v: number) => setField(SANDBOX, 'wall', v), first = (points: number): First => ({ call: { peak: 8, time: 3, impulse: 80 }, was: { peak: 8.1, time: 3.1, impulse: 79 }, points });
+const wall = (v: number) => setField(SANDBOX, 'wall', v), first = (points: number): First => ({ call: { peak: 8, time: 3, impulse: 80 }, was: { peak: 8.1, time: 3.1, impulse: 79 }, points, v: GENERATOR });
 
 test('an order that is put away keeps its design, and gives it back', () => {
   let desk = readDesk(undefined); assert.deepEqual(desk, { code: CONTRACT.code, jobs: [], calls: {} });
@@ -44,6 +46,23 @@ test('two tabs: a call that is locked in one can not be made again in the other'
   const old = desk('0-demo', [], { '1-00009': first(7) }), r = joined(old, store(desk('0-demo', [], { '0-demo': first(0) }))).desk; assert.equal(callOf(r, '0-demo')!.points, 0); assert.equal(callOf(lockCall(r, '0-demo', first(99)), '0-demo')!.points, 0); assert.equal(callOf(r, '1-00009')!.points, 7, 'a call of this tab stays too');
   assert.equal(callOf(joined(desk('1-00001', [], { '0-demo': first(99) }), store(desk('0-demo', [], { '0-demo': first(0) }))).desk, '0-demo')!.points, 0, 'the stored one counts');
 });
+// ---- an earlier version of the orders ----
+/** What the page wrote before December 2026, made by its own code then: four orders with the rival's design, its call, and the medal for its batch. */
+const V1 = JSON.parse(readFileSync(new URL('./game-desk-v1.json', import.meta.url), 'utf8')) as { desk: Record<string, unknown> & { contract: unknown; code: string; jobs: Job[]; calls: Record<string, First> }; career: { done: Done[] }; orders: { code: string; impulse: number; rival: { mass: number; cost: number; days: number; lost: number } }[] };
+test('a desk of an earlier version: every design loads, and no old call and no old draw counts for the order as it is now', () => {
+  const s = V1.desk, old = readDesk(s); assert.ok(GENERATOR > 1); assert.equal(old.code, s.code); assert.deepEqual(old.jobs, s.jobs); assert.equal(old.jobs.length, 3); assert.deepEqual(readDesign(s.contract), s.contract); assert.equal((s.draw as { v: number }).v, 1); assert.equal(readDraw(s.draw), 1, 'the draw that worked then does not count');
+  assert.ok(isOld(s)); assert.ok(!isOld({ ...s, v: GENERATOR })); for (const v of [null, undefined, 3, {}, { code: '1-00001' }]) assert.ok(!isOld(v), 'nothing was kept, so there is nothing to tell'); assert.match(AGAIN.text, /designs are all here.*medals stay.*bids are new/);
+  let desk = old; assert.equal(Object.keys(desk.calls).length, 4); for (const { code } of V1.orders) { assert.equal(versionOf(desk.calls[code]), 1); assert.equal(callOf(desk, code), null, `${code}: the call was for another motor`); } assert.deepEqual(readDesk(JSON.parse(JSON.stringify(desk))), desk);
+  desk = lockCall(desk, s.code, { call: s.calls[s.code].call, was: s.calls[s.code].was, points: 12 }); assert.equal(callOf(desk, s.code)!.points, 12, 'a new call is locked'); assert.equal(callOf(lockCall(desk, s.code, first(99)), s.code)!.points, 12); assert.equal(callOf(readDesk(JSON.parse(JSON.stringify(desk))), s.code)!.points, 12);
+  assert.equal(callOf(joined(desk, s).desk, s.code)!.points, 12, 'a tab that still has the old page open does not bring the old call back');
+  // the designs belong on the desk of the order as it is now. Its lines and its rival are new, and the bid of the rival is that of its plan today
+  for (const { code, rival } of V1.orders) { const o = code === '0-demo' ? CONTRACT : makeOrder(+code[0] as Level, parseInt(code.slice(2), 36)), d = readDesign(code === s.code ? s.contract : s.jobs.find((j) => j.code === code)!.d)!, c = toContract(d, o), r = review(c.design, burnBackOf(c.design), o), b = bidOf(o.rival.design, o); assert.equal(c.design.caseOd, o.od); assert.ok(r.checks.every((q) => Number.isFinite(q.is))); for (const k of ['mass', 'cost', 'days', 'lost'] as const) assert.ok(Math.abs(b[k] / o.rival[k] - 1) < 1e-3, `${code} ${k}`); if (code !== '0-demo') assert.ok(Math.abs(o.rival.mass / rival.mass - 1) > 1e-4, `${code}: the old bid does not hold`); }
+});
+test('a career of an earlier version keeps its medals, and says that the order was another one', () => {
+  const c = readCareer(JSON.stringify(V1.career)); assert.deepEqual(c.done, V1.career.done); assert.equal(c.done.length, 4); for (const r of c.done) { assert.ok(!holds(r)); assert.equal(sayBest(r), `On an earlier version of this order: ${r.total}, ${r.medal}`); }
+  const was = c.done[1], now = (total: number): Done => ({ ...was, total, medal: 'silver', v: GENERATOR }), low = record(c, now(was.total - 5)), top = record(c, now(was.total + 5)), same = record(c, now(was.total)); assert.equal(low.done[1], was, 'the better one stays, whichever version it is of'); assert.ok(holds(top.done[1]) && holds(same.done[1])); assert.match(sayBest(top.done[1]), /^Your best: \d+, silver$/); assert.equal(rankOf(top).count, rankOf(c).count + 1); assert.deepEqual(readCareer(JSON.stringify(top)), top);
+});
+
 test('a store that holds nothing, or rubbish, takes nothing from the desk of this tab', () => {
   const mine = desk('1-00001', [['0-demo', 2]], { '0-demo': first(40) }); for (const v of [undefined, null, 0, 'x', [], {}, { contract: 7, jobs: 'no', calls: 3 }, { code: '9-?', contract: { port: 1 }, jobs: [null, { code: '0-demo', d: null }], calls: { '0-demo': { call: 1 } } }]) assert.deepEqual(joined(mine, v), { desk: mine, back: null }, JSON.stringify(v));
 });

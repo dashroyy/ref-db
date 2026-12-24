@@ -87,7 +87,7 @@ export interface Firing {
   burstPressure: number; // MPa, of the case as built
   peak: number; // MPa, reached, at the front of the charge
   burnTime: number; impulse: number; // s, N·s, up to the end of the frames
-  action: number; // s, the burn time to quote: from 10% of the peak on the way up to 10% on the way down
+  action: number; // s, the action time: from 10% of the peak on the way up to 10% on the way down
   propMass: number; // kg, as built: the burning area summed over the web is the volume of the charge, so more area at every web is more charge
   areaRatio: number; // largest ÷ smallest burning area over the main burn, without cracks
 }

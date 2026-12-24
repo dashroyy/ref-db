@@ -2,7 +2,7 @@
 // tangent-bisector method), reducing them to delivered c*, C_F, specific impulse and burn rate, the dynamics of the
 // thrust stand, and the uncertainty of the results. A synthetic firing of the 300 mm motor (clearly synthetic) is the
 // example. Units: s, MPa, kN, mm, kg. Shown and derived on /verify/static-firing/.
-import { erodingThroat, thrustCoefficient, divergence } from './nozzle.ts';
+import { erodingThroat, separatedThrust, thrustCoefficient, divergence } from './nozzle.ts';
 
 const G0 = 9.80665;
 export interface Trace { t: number[]; p: number[]; F: number[] }
@@ -58,7 +58,7 @@ export function syntheticFiring(s: SyntheticInputs) {
       p = e.pEnd * Math.exp(-(x ** 1.8)); d = e.dEnd;
     }
     const at = (Math.PI * d * d) / 4; // mm²
-    const cf = p > 0.02 ? s.etaCf * thrustCoefficient(s.g, (s.eps * s.d0 * s.d0) / (d * d), p, s.pa, lambda).cf : 0;
+    const cf = p > 0.02 ? s.etaCf * separatedThrust(s.g, (s.eps * s.d0 * s.d0) / (d * d), p, s.pa, lambda).cf : 0;
     const mdot = (p * at) / s.cStar; // kg/s
     if (prev) mass += ((mdot + prev.m) / 2) * (t - prev.t);
     prev = { t, m: mdot };

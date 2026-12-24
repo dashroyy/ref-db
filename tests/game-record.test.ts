@@ -14,19 +14,21 @@ const box = at20(SANDBOX), rival = at20(CONTRACT.rival.design), tight = at20(TIG
 const clean = (rows: unknown, m: string) => { const s = JSON.stringify(rows); assert.doesNotMatch(s, /NaN|undefined|Infinity|null/, m); };
 
 test('the record of four motors: the numbers that a separate integration of the same balance gave', () => {
-  // these belong to the firing model as it is now (c* delivered in full, thrust cut below four times the outside pressure): if fire() changes, they change with it
+  // these belong to the firing model as it is now (c* by the time that the gas stays, and a jet that leaves the wall of the cone at a low pressure): if fire() changes, they change with it.
+  // The other integration followed the mass and the heat of the gas one by one, let it out by the isentropic flow, and took the thrust from the nozzle functions of the site
   // peak at the front and that of the quasi-steady firing, MPa; action time, burn time, s; c* from the front gauge, m/s; C_F
-  const want: [keyof typeof all, number, number, number, number, number, number][] = [['box', 8.444, 8.528, 6.519, 4.298, 1548, 1.438], ['rival', 7.426, 7.491, 7.0, 4.791, 1549, 1.409], ['tight', 8.107, 8.514, 3.832, 2.363, 1572, 1.393]];
+  const want: [keyof typeof all, number, number, number, number, number, number][] = [['box', 8.32, 8.403, 6.58, 4.345, 1522.4, 1.4469], ['rival', 7.31, 7.373, 7.071, 4.848, 1521, 1.4235], ['tight', 7.52, 7.898, 3.922, 2.407, 1521.9, 1.402], ['long', 9.004, 9.098, 3.535, 2.574, 1515.9, 1.452]];
   for (const [k, peak, steady, action, burn, c, cf] of want) { const r = all[k].report; near(r.peak.v, peak, 2e-3, `${k} peak`); near(r.steady, steady, 1e-3, `${k} steady`); near(r.action.v, action, 1e-3, `${k} action time`); near(r.burn.v, burn, 1e-3, `${k} burn time`); near(r.cStar.v, c, 1e-3, `${k} c*`); near(r.cF.v, cf, 1e-3, `${k} C_F`); }
-  for (const m of [box, rival, long]) near(m.report.ispStd.v, 234.8, 2e-3, 'standard Isp'); // the three agree within 0.3%, because this model burns the propellant completely in each
-  near(box.report.ispVac.v, 251.2, 2e-3, 'vacuum'); near(box.record.gas.made, 35.64, 1e-3, 'kg of gas');
+  for (const [m, v] of [[box, 233.1], [rival, 233.9], [tight, 228.3], [long, 229.4]] as const) near(m.report.ispStd.v, v, 1e-3, 'standard Isp'); // the narrow motors have the lower one: their gas leaves sooner, and less of it has burned
+  near(box.report.ispVac.v, 247.3, 2e-3, 'vacuum'); near(box.record.gas.made, 35.62, 1e-3, 'kg of gas');
   const first = (share: number) => box.record.p.findIndex((v) => v >= share * box.f.frames[0].pHead) / RIG.hz; near(first(0.1), 0.016, 0.05, '10% of the first level'); near(first(0.9), 0.05, 0.05, '90% of it');
   // a tight port gives a short peak at ignition, which the chamber is too slow to reach. That hardly depends on the time that the flame takes
   for (const s of [0.015, 0.03, 0.06]) { const p = record(TIGHT, tight.f, { rig: { ...RIG, first: s, flame: 1e9 } }).p.reduce((a, b) => Math.max(a, b)) / tight.f.peak; assert.ok(p > 0.9445 && p < 0.9565, `flame spread ${1000 * s} ms: ${p}`); }
   near(box.report.rise.to - box.report.rise.from, first(0.9) - first(0.1), 0.05, 'and the report reads the same rise off the trace');
   const high = ({ f }: { f: Firing }) => { const a = [0, 0]; f.frames.forEach((q, i) => { if (i) { const o = f.frames[i - 1], h = q.t - o.t; a[0] += h * (q.pHead * q.throat ** 2 + o.pHead * o.throat ** 2); a[1] += h * (q.p * q.throat ** 2 + o.p * o.throat ** 2); } }); return a[0] / a[1]; }; // ∫ p·A_t dt with the pressure at the front ÷ with that at the nozzle: as on the page, for a port 3.7 and 1.5 times the throat
   near(high(box), 1.003, 4e-4, 'port 3.7'); near(box.report.port.ratio, 3.7, 0.02); near(high(tight), 1.018, 4e-4, 'port 1.5'); near(tight.report.port.ratio, 1.5, 0.02);
-  near(box.report.etaC.v, 1.005, 1e-3); near(tight.report.etaC.v, 1.021, 1e-3); // the reduction adds 0.2 to 0.3% of its own: at the end of a long tail the gauge still reads the outside pressure
+  const gives = ({ f }: { f: Firing }) => { let a = 0, b = 0; f.frames.forEach((q, i) => { if (i) { const o = f.frames[i - 1], h = q.t - o.t; a += h * (q.mdot * q.cEff + o.mdot * o.cEff); b += h * (q.mdot + o.mdot); } }); return a / b; }; // the share of the c* in the table that the gas of this firing gives
+  near(gives(box), 0.9835, 1e-3); near(gives(tight), 0.9678, 1e-3); near(box.report.etaC.v / gives(box), 1.005, 1e-3); near(tight.report.etaC.v / gives(tight), 1.021, 1e-3); // the reduction adds 0.2 to 0.3% of its own: at the end of a long tail the gauge still reads the outside pressure
   near(box.report.isp.v * 9.80665, box.report.cF.v * box.report.cStar.v, 1e-9, 'C_F·c*/g0 = Isp');
 });
 

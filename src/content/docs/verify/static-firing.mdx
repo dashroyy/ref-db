@@ -207,7 +207,7 @@ A firing is one of the loudest things that an engineer meets. NASA SP-8072 gives
   the fast core mixes with the air. Thus a microphone near the motor is not at the distance from the nozzle that you
   measure on the ground.
 
-For the motor of the worked example, 20.2 kN at 2208 m/s is a jet of 22.3 MW. The sound is about 112 kW, which is a
+For the motor of the worked example, 20.2 kN at 2209 m/s is a jet of 22.3 MW. The sound is about 112 kW, which is a
 sound power level of 170 dB. Its loudest pitch is near 340 Hz. Spread evenly over a half sphere, that is 122 dB at
 100 m, and more in the loudest direction. The distances and the hearing protection come from the approved procedures of
 the test site.
@@ -249,7 +249,8 @@ carries the motor values, not the trace: paste the trace again.
 
 The tool makes a firing from the models of this site. **It is synthetic, not test data.** The grain is neutral, with
 a 100 mm web and the burn-rate law of the grain page ($r = 4.05\,p^{0.35}$). The throat starts at 45.65 mm and erodes at
-0.10 mm/s at 8.8 MPa. The delivered c\* is 1494 m/s (97% of 1540) and the nozzle delivers 93.5% of its ideal
+0.10 mm/s at 8.8 MPa. The delivered c\* is 1494 m/s
+([97% of 1540](../../motor/propellant/#how-much-of-c-the-motor-delivers)) and the nozzle delivers 93.5% of its ideal
 $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples per second. Push
 **Load the synthetic firing**.
 
@@ -257,11 +258,11 @@ $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples
    throat grows from 45.65 to 47.88 mm.
 2. **Times.** The 10% points are at 0.02 and 12.60 s, so the action time is **12.58 s**. The tangent-bisector puts web
    burnout at 11.99 s: the burn time is **11.96 s**.
-3. **Impulse.** $I_t = 254.4$ kN·s, so $I_{sp} = 254\,364 / (115.2 \times 9.807) = $ **225.2 s**.
-4. **c\* and C<sub>F</sub>.** With the area history, c\* = **1493 m/s** and $C_F$ = **1.479**. The firing was made with
+3. **Impulse.** $I_t = 254.5$ kN·s, so $I_{sp} = 254\,514 / (115.2 \times 9.807) = $ **225.3 s**.
+4. **c\* and C<sub>F</sub>.** With the area history, c\* = **1493 m/s** and $C_F$ = **1.480**. The firing was made with
    1494 m/s: the reduction gets it back within 0.1%. The ideal $C_F$ at the mean pressure of 7.95 MPa and the mean area
    ratio of 7.62 is 1.583, so the nozzle efficiency is **93.5%**, as it was made. At the four standard conditions the
-   area ratio is 8.87 and the ideal $C_F$ is 1.597, so the standard specific impulse is $225.2 \times 1.597/1.583 = $
+   area ratio is 8.87 and the ideal $C_F$ is 1.597, so the standard specific impulse is $225.3 \times 1.597/1.583 = $
    **227 s**.
 5. **Burn rate.** $100 / 11.96 = 8.36$ mm/s at the burn-time mean of 8.15 MPa. The law gives 8.44 mm/s at that pressure.
    The reduction is 1% low, because the knee of the trace is rounded and the tangent-bisector point is a definition, not

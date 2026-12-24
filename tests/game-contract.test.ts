@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_MOTOR as D, burnLaw, fire, grainOd, GAME_PROPELLANT as P } from '../src/lib/game/motor.ts';
 import { CASE_METALS, CONTRACT, SANDBOX, FIELDS, PORTS, SCATTER, batch, bidOf, burnBackOf, callScore, caseLimit, deliver, evaluate, fieldsOf, fireOne, getField, linesOf, maxExpected, metalOf, randomDesign, rangeOf, readDesign, review, setField, setMetal, tempOf, toContract, tubeMass, type Extra, type Order } from '../src/lib/game/contract.ts';
-import { conditions } from '../src/lib/game/make.ts';
+import { hotWall } from '../src/lib/game/hotwall.ts';
+import { conditions, wallFor } from '../src/lib/game/make.ts';
 import { overall } from '../src/lib/game/outline.ts';
 import { CUSTOMERS } from '../src/lib/game/orders.ts';
 import { GRAPHITE, heatOf } from '../src/lib/game/heat.ts';
@@ -116,6 +117,19 @@ test('the lines of an order say their limit, unit and condition before anything 
   const o: Order = { ...WIDE, tCold: -54, tHot: 71, burstFactor: 1.75, tCase: 120 }, lines = linesOf(o); assert.equal(lines.find((l) => l.key === 'burst')!.limit, '≥ 1.75'); assert.match(lines.find((l) => l.key === 'impulse')!.when, /−54 to \+71 °C/);
   for (const l of lines) assert.ok(/^[≥≤] \d/.test(l.limit) && l.when.length > 5 && l.say.length > 40 && !/undefined|NaN/.test(JSON.stringify(l)), l.key); assert.equal(linesOf(o, setMetal(D, 'carbon')).find((l) => l.key === 'heat')!.need, caseLimit(setMetal(D, 'carbon'), o));
   for (const lim of [1.4, 1.5, 1.6]) for (let k = 0; k < 12; k++) { const d = setField(D, 'wall', 0.9 + 0.05 * k), c = review(d, undefined, { ...o, burstFactor: lim }).checks.find((q) => q.key === 'burst')!; assert.equal(parseFloat(c.value) >= lim, c.pass, `${c.value} ${lim}`); }
+});
+
+test('one line for the heat is enough: a case that keeps its limit at its hottest keeps it while the pressure is on, and holds that pressure with its hot strength', () => {
+  let s = 77; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, mats = ['d6ac', 'titanium', 'aluminium', 'al2219', 'maraging', 'carbon', 'aramid', 'glass']; let near_ = 0;
+  for (let i = 0; i < 16; i++) {
+    let d = setMetal(randomDesign(R), mats[i % 8]); const o = { ...CONTRACT, burstFactor: 1.4, tCase: [120, 150, 180][i % 3] }, limit = caseLimit(d, o), k = d.caseOd / 200; d = { ...d, dome: 0.5, domeWall: 1, endInsulation: 20 * k, wall: wallFor(d, 1.4, maxExpected(d, fire(d, { tempC: 60, holds: true }, burnBackOf(d))).p) };
+    // the thinnest insulation that keeps the limit, on the tube and at the ends: there the two are as far apart as they get
+    const hot = (e: typeof d) => hotWall(e, fire(e, { tempC: 60, holds: true }, burnBackOf(e)), 0, limit), thinnest = (key: 'insulation' | 'endInsulation', top: number) => { let lo = 0.2, hi = top; for (let n = 0; n < 9; n++) { const m = (lo + hi) / 2, h = hot({ ...d, [key]: m }); if ((key === 'insulation' ? h.tube : h.ends).peak <= limit) hi = m; else lo = m; } return hi; };
+    d = { ...d, insulation: thinnest('insulation', 14 * k) }; d = { ...d, endInsulation: thinnest('endInsulation', 20 * k) }; const h = hot(d), q = review(d, undefined, o), line = q.checks.find((c) => c.key === 'heat')!; if (h.peak > limit || h.peak < 0.9 * limit) continue; near_++;
+    assert.equal(line.is, h.peak); assert.ok(line.pass); assert.ok(Math.max(h.tube.most, h.ends.most) <= h.peak); assert.ok(h.least > 1, `${d.caseMat} at ${limit} °C: ${h.least}`); assert.equal(h.lost, null);
+    assert.match(line.working.join(' '), /While the pressure is on, the case gets to \d+ °C at the most.*The limit is for both.*the hot case holds at least \d\.\d\d times the pressure on it/);
+  }
+  assert.ok(near_ >= 10, String(near_));
 });
 
 test('any design can be checked against any line, also the wild ones', () => {

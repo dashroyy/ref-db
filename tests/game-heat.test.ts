@@ -7,7 +7,7 @@ import { solve } from '../src/lib/thermal.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, randomDesign, readDesign, review, setField, setPort, toContract } from '../src/lib/game/contract.ts';
 import { INSULATION } from '../src/lib/game/stock.ts';
 import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
-import { LOOK_MOTOR as D, THROAT_WEAR, endInsulOf, fire, grainOd, metalOf, segmentsOf, GAME_PROPELLANT as P, type MotorDesign } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR as D, endInsulOf, fire, grainOd, metalOf, segmentsOf, wearRate, GAME_PROPELLANT as P, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
 import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, gasIn, gasTemp, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
@@ -51,11 +51,11 @@ test('the nozzle: graphite is hot right through, and the back of the phenolic st
 test('the throat wears at the rate of the nozzle page, and the pressure falls as (D0/D)^(2/(1-n))', () => {
   const none = fire(D, { tempC: 20, wear: 0 }), last = f.frames[f.frames.length - 1];
   assert.equal(none.frames[none.frames.length - 1].throat, D.throatD);
-  const wear = (p: number) => 2 * THROAT_WEAR.rate * (p / 7) ** THROAT_WEAR.m; let grown = 0; for (let i = 1; i < f.frames.length; i++) grown += ((wear(f.frames[i].p) + wear(f.frames[i - 1].p)) / 2) * (f.frames[i].t - f.frames[i - 1].t);
+  const wear = (g: Frame) => 2 * wearRate(D, g.p, g.throat).rate; let grown = 0; for (let i = 1; i < f.frames.length; i++) grown += ((wear(f.frames[i]) + wear(f.frames[i - 1])) / 2) * (f.frames[i].t - f.frames[i - 1].t);
   near(last.throat - D.throatD, grown, 5e-3); // the firing takes the mean over each step, and the last one ends at no pressure
   // at the same web the law of the page holds, but for the little that the flow along the port changes with the throat
   const y = 25, at = (q: typeof f) => { const i = q.frames.findIndex((v) => v.y >= y), a = q.frames[i - 1], b = q.frames[i], k = (y - a.y) / (b.y - a.y); return { p: a.p + k * (b.p - a.p), throat: a.throat + k * (b.throat - a.throat) }; };
-  const [a, b] = [0.1, 0].map((w) => at(fire(D, { tempC: 20, wear: w, erosion: 0 }))); near(a.p / b.p, (D.throatD / a.throat) ** (2 / (1 - P.n)), 1e-3);
+  const [a, b] = [0.1, 0].map((w) => at(fire(D, { tempC: 20, wear: w, erosion: 0, off: ['combustion'] }))); near(a.p / b.p, (D.throatD / a.throat) ** (2 / (1 - P.n)), 1e-3);
   assert.ok(f.burnTime > none.burnTime && f.peak < none.peak);
 });
 

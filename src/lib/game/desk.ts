@@ -6,13 +6,15 @@ import { CONTRACT, readDesign, type Call, type Order } from './contract.ts';
 import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, orderSteps, readCode, type Brief, type Level } from './orders.ts';
 import type { MotorDesign } from './motor.ts';
 
-/** The call of the first firing of an order, what was measured then, and its points, 0 to 100. */
-export interface First { call: Call; was: Call; points: number }
+/** The call of the first firing of an order, what was measured then, and its points, 0 to 100. `v`: the version of the orders at that time (GENERATOR). The first players had no number: that was version 1. */
+export interface First { call: Call; was: Call; points: number; v?: number }
 export interface Job { code: string; d: MotorDesign }
 /** `jobs`: the designs of the other orders, the last one first. `calls`: by the code of the order. */
 export interface Desk { code: string; jobs: Job[]; calls: Record<string, First> }
 export const MOST_JOBS = 100, MOST_CALLS = 500;
 
+/** The version that a stored thing was made with: 1 if it carries none. */
+export const versionOf = (v: unknown) => { const n = v && typeof v === 'object' ? (v as { v?: unknown }).v : 0; return typeof n === 'number' && Number.isInteger(n) && n > 0 && n < 1e6 ? n : 1; };
 const nums = (v: unknown): Call | null => { const o = v as Record<string, unknown> | null, n = (k: string) => { const q = o && typeof o === 'object' ? o[k] : NaN; return typeof q === 'number' && Number.isFinite(q) && q >= 0 ? q : NaN; }, c = { peak: n('peak'), time: n('time'), impulse: n('impulse') }; return Object.values(c).some(Number.isNaN) ? null : c; };
 /** A code in the one way that it is written, or '' if it is none. */
 export const tidyCode = (v: unknown) => { const c = typeof v === 'string' ? readCode(v) : null; return c ? codeFor(c.level, c.seed) : ''; };
@@ -20,25 +22,29 @@ export const tidyCode = (v: unknown) => { const c = typeof v === 'string' ? read
 export function readDesk(v: unknown): Desk {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, desk: Desk = { code: tidyCode(o.code) || CONTRACT.code, jobs: [], calls: {} };
   for (const q of Array.isArray(o.jobs) ? o.jobs.slice(0, MOST_JOBS) : []) { const code = tidyCode(q?.code), d = readDesign(q?.d); if (code && code !== desk.code && d && desk.jobs.length < MOST_JOBS && !desk.jobs.some((j) => j.code === code)) desk.jobs.push({ code, d }); }
-  if (o.calls && typeof o.calls === 'object') for (const [k, q] of Object.entries(o.calls as Record<string, Record<string, unknown> | null>).slice(-MOST_CALLS)) { const code = tidyCode(k), call = nums(q?.call), was = nums(q?.was); if (code && call && was) desk.calls[code] = { call, was, points: typeof q!.points === 'number' ? Math.max(0, Math.min(100, q!.points)) || 0 : 0 }; }
+  if (o.calls && typeof o.calls === 'object') for (const [k, q] of Object.entries(o.calls as Record<string, Record<string, unknown> | null>).slice(-MOST_CALLS)) { const code = tidyCode(k), call = nums(q?.call), was = nums(q?.was); if (code && call && was) desk.calls[code] = { call, was, points: typeof q!.points === 'number' ? Math.max(0, Math.min(100, q!.points)) || 0 : 0, ...(versionOf(q) > 1 ? { v: versionOf(q) } : {}) }; }
   return desk;
 }
+/** Was this store written with an earlier version of the orders? The designs in it all load, but the lines, the rivals and their bids are new. The page says so once (AGAIN), and writes `v: GENERATOR` with its state from then on. */
+export const isOld = (v: unknown) => { const s = v && typeof v === 'object' ? (v as Record<string, unknown>) : null; return !!s && versionOf(s) < GENERATOR && (!!readDesign(s.contract) || readDesk(s).jobs.length > 0); };
+export const AGAIN = { head: 'The orders have been drawn up again.', text: 'Your designs are all here, and your medals stay. But the lines, the rivals and their bids are new, so check each design again.' };
 /**
  * The desk of this tab together with what the store holds now (`v`), which another tab may have written. This tab can have older copies of all but the order on its desk, so for every other order the stored design
- * counts, and so does every stored call. `back`: the design that the store has for the order on this desk, on the other desk or put away there. It is the newer one as long as this tab has not changed its own.
+ * counts, and so does every stored call, unless it is one of an earlier version of the orders. `back`: the design that the store has for the order on this desk, on the other desk or put away there. It is the newer one as long as this tab has not changed its own.
  */
 export function joined(desk: Desk, v: unknown): { desk: Desk; back: MotorDesign | null } {
   const s = readDesk(v), d = v && typeof v === 'object' ? readDesign((v as Record<string, unknown>).contract) : null, stored = [...(d ? [{ code: s.code, d }] : []), ...s.jobs], others = [...stored, ...desk.jobs.filter((j) => !stored.some((q) => q.code === j.code))].filter((j) => j.code !== desk.code);
-  return { desk: { code: desk.code, jobs: others.slice(0, MOST_JOBS), calls: Object.fromEntries(Object.entries({ ...desk.calls, ...s.calls }).slice(-MOST_CALLS)) }, back: stored.find((j) => j.code === desk.code)?.d ?? null };
+  return { desk: { code: desk.code, jobs: others.slice(0, MOST_JOBS), calls: Object.fromEntries(Object.entries({ ...desk.calls, ...Object.fromEntries(Object.entries(s.calls).filter(([k, q]) => !Object.hasOwn(desk.calls, k) || versionOf(q) >= versionOf(desk.calls[k]))) }).slice(-MOST_CALLS)) }, back: stored.find((j) => j.code === desk.code)?.d ?? null };
 }
 /** Another order comes on the desk. The design of the one before it (`d`) is put away, and the oldest one goes. `back`: the design that the player had left for the new one. */
 export function turnTo(desk: Desk, code: string, d: MotorDesign): { desk: Desk; back: MotorDesign | null } {
   if (code === desk.code) return { desk, back: d }; const back = desk.jobs.find((j) => j.code === code)?.d ?? null;
   return { desk: { ...desk, code, jobs: [{ code: desk.code, d }, ...desk.jobs.filter((j) => j.code !== code && j.code !== desk.code)].slice(0, MOST_JOBS) }, back };
 }
-/** The first call of an order is kept for good: a second one changes nothing, whatever the design. */
-export function lockCall(desk: Desk, code: string, first: First): Desk { return Object.hasOwn(desk.calls, code) ? desk : { ...desk, calls: Object.fromEntries([...Object.entries(desk.calls), [code, first] as const].slice(-MOST_CALLS)) }; }
-export const callOf = (desk: Desk, code: string): First | null => (Object.hasOwn(desk.calls, code) ? desk.calls[code] : null);
+/** The first call of an order is kept for good: a second one changes nothing, whatever the design. A call that was made for an earlier version of the order was for another motor, so it makes way. */
+export function lockCall(desk: Desk, code: string, first: First): Desk { return callOf(desk, code) ? desk : { ...desk, calls: Object.fromEntries([...Object.entries(desk.calls).filter(([k]) => k !== code), [code, { ...first, v: GENERATOR }] as const].slice(-MOST_CALLS)) }; }
+/** The locked call of an order as it is now. */
+export const callOf = (desk: Desk, code: string): First | null => (Object.hasOwn(desk.calls, code) && versionOf(desk.calls[code]) === GENERATOR ? desk.calls[code] : null);
 /** What a player typed in a box of the call: a number, with a point or a comma. 0 stands for an empty box. */
 export const readCall = (text: string) => { const v = parseFloat(String(text).trim().replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
 

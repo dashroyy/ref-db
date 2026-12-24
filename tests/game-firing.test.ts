@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { equilibriumPressure } from '../src/lib/ballistics.ts';
 import { MUKUNDA_PAUL, burn1D, constantPort, section } from '../src/lib/erosive.ts';
-import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, leavesWall, nozzleLoss, propOf, strengths, thrustOf, wearRate, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burnLaw, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, leavesWall, nozzleLoss, propOf, strengths, thrustOf, wearRate, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
 import { MU, burnPort, stayTime } from '../src/lib/game/portburn.ts';
 import { airAt } from '../src/lib/game/exhaust.ts';
 import { CONTRACT, PORTS, SANDBOX, burnBackOf, choose, fieldsOf, maxExpected, randomDesign, rangeOf, review, setField, sizeThroat, startOf } from '../src/lib/game/contract.ts';
 import { WOUND } from './game-samples.ts';
-import { G0, action, burnedMass, losses, rangeNote, resultsOf, webTimes, whatIf, whatIfSteps, type Effect } from '../src/lib/game/results.ts';
+import { bulkMode } from '../src/lib/game/chamber.ts';
+import { spaceOf } from '../src/lib/game/outline.ts';
+import { onTheStand } from '../src/lib/game/record.ts';
+import { G0, action, burnedMass, losses, puffing, rangeNote, resultsOf, webTimes, whatIf, whatIfSteps, type Effect } from '../src/lib/game/results.ts';
 import { PROPELLANTS } from '../src/lib/game/stock.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
@@ -98,9 +102,21 @@ test('mean thrust, mean mass flow and specific impulse agree, and so do web, rat
   for (const d of [SANDBOX, ...TIGHT, set(SANDBOX, { segments: 3, ends: 2 }), choose(SANDBOX, 'propellant', 'e')]) {
     const o = at(d, { holds: true }), rows = Object.fromEntries(resultsOf(o).map((r) => [r.key, r])), n = (k: string) => rows[k].value.match(/[\d.]+/g)!.map(Number), act = action(o.f);
     const isp = (1000 * n('thrust')[0]) / n('flow')[0] / G0; near(isp, n('isp')[0], 0.03, 'mean thrust ÷ mean flow'); near(act.time, o.f.action, 1e-9); assert.ok(Math.abs(n('time')[1] - o.f.action) <= 0.051);
-    assert.ok(Math.abs(n('web')[0] / n('web')[1] - n('time')[0]) <= 0.09, 'web ÷ rate'); near(losses(d, o.f).real, o.f.impulse / o.f.propMass / G0, 1e-9); assert.equal(rows.isp.value, `${losses(d, o.f).real.toFixed(0)} s`);
+    assert.ok(Math.abs(n('web')[0] / n('web')[1] - +rows.time.how[0].match(/case at ([\d.]+) s\.$/)![1]) <= 0.09, 'web ÷ rate'); assert.equal(rows.time.value.split(',')[0], onTheStand(d, o.f, o.bb, {}).report.burn.v.toFixed(1)); // the flame at the case, and the knee of the trace near(losses(d, o.f).real, o.f.impulse / o.f.propMass / G0, 1e-9); assert.equal(rows.isp.value, `${losses(d, o.f).real.toFixed(0)} s`);
   }
   const low = at(set(SANDBOX, { grainLength: 160 })), l = losses(low.d, low.f); near(l.real, low.f.impulse / low.f.propMass / G0, 1e-9); assert.ok(l.steps.every((s) => s.isp > -1e-6)); // thrust below zero counts as none in both
+  for (const outside of [airAt(10).p, 1e-4, 0]) { const f = fire(SANDBOX, { tempC: 20, holds: true, outside }, bb), q = losses(SANDBOX, f, outside); near(q.real, f.impulse / f.propMass / G0, 1e-9); near(q.ideal - q.steps.reduce((a, s) => a + s.isp, 0), q.real, 1e-9); assert.ok(q.steps.every((s) => s.isp > -1e-6), `${outside} MPa outside: ${q.steps.map((s) => s.isp)}`); } // in a vacuum there is no best cone, and every line still has a number
+});
+
+test('where the specific impulse goes: seven steps, down to the impulse for each kilogram that burned, to a billionth', () => {
+  const never = set(SANDBOX, { throatD: 68, r7: 2, grainLength: 300 }), names = ['Combustion not finished', 'Pressure below the peak', 'Jet off the wall', 'Exit cone not matched', 'Gas leaving at an angle', 'Particles lag behind the gas', 'Slow gas along the wall'];
+  assert.ok(at(never, { holds: true }).f.peak < P_AMB / 0.55); // its throat never chokes
+  for (const d of [SANDBOX, CONTRACT.rival.design, TIGHT[0], never]) for (const c of [{}, { tempC: -40 }, { tempC: 60, built: { rate: 1.03, area: 1.02, throat: 1.01, wall: 1, strength: 1 } }] as Partial<FiringConditions>[]) {
+    const { f } = at(d, { ...c, holds: true }), l = losses(d, f), sum = l.steps.reduce((a, s) => a + s.isp, 0); assert.deepEqual(l.steps.map((s) => s.label), names); near(l.ideal - sum, f.impulse / (f.propMass * G0), 1e-9); near(l.real, f.impulse / (f.propMass * G0), 1e-9); assert.ok(l.steps.every((s) => s.isp > -1e-6), l.steps.map((s) => s.isp.toFixed(3)).join());
+  }
+  // each step answers to the one thing that it is called after
+  const step = (o: Record<string, number>, i: number) => { const d = set(SANDBOX, o); return losses(d, at(d, { holds: true }).f).steps[i].isp; }; assert.ok(step({ exitD: 170 }, 2) > 2 * step({}, 2) && step({ exitD: 90 }, 3) > 2 * step({}, 3) && step({ coneDeg: 20 }, 4) > 1.5 * step({}, 4));
+  const all = losses(SANDBOX, fire(SANDBOX, { tempC: 20, off: ['combustion'] }, bb)).steps[0].isp; assert.ok(Math.abs(all) < 1e-9 && step({}, 0) > 3);
 });
 
 test('the sliver that is left, with burning ends', () => {
@@ -120,6 +136,18 @@ test('a burst at ignition and a motor with no thrust still give results without 
   const cond = { tempC: 60, cracks: { count: 6, depth: 26 } }, own = { ...at(set(SANDBOX, { wall: 0.6 }), cond), tempC: 60, cond }; assert.ok(own.f.burst); const peak = +resultsOf(own).find((r) => r.key === 'peak')!.value.match(/[\d.]+/)![0]; near(peak, fire(own.d, { ...cond, holds: true }, own.bb).peak, 0.02, 'held with its own cracks');
 });
 
+test('no row of the results or of the reports has a hole in it, and each leads to a page: a good motor, one that burst, one that burst at once, and one that hardly pushes', () => {
+  const run = (d: MotorDesign, c: Partial<FiringConditions> = {}) => { const bb = burnBackOf(d), tempC = c.tempC ?? 20, f = fire(d, { ...c, tempC }, bb), held = fire(d, { ...c, tempC, holds: true }, bb); return { d, bb, tempC, dry: 12, f, cond: { ...c, tempC }, report: onTheStand(d, f, bb).report, read: onTheStand(d, f, bb, { seed: 4 }).report, held }; };
+  const motors = { good: run(SANDBOX), hot: run(CONTRACT.rival.design, { tempC: 60 }), burst: run(set(SANDBOX, { wall: 0.6 }), { tempC: 60 }), 'burst at once': run(set(SANDBOX, { wall: 0.4, throatD: 30 })), weak: run(set(SANDBOX, { throatD: 68, r7: 2 })), 'hardly any push': run(set(SANDBOX, { throatD: 68, r7: 2, grainLength: 160 })), 'no push': run(set(SANDBOX, { throatD: 68, r7: 2, grainLength: 160 }), { off: ['separation'] }), 'in thin air': run(SANDBOX, { outside: airAt(12).p }) };
+  assert.ok(motors.burst.f.burst!.t > 0 && motors['burst at once'].f.burst!.t === 0 && motors['no push'].f.impulse === 0 && motors['hardly any push'].f.impulse > 0);
+  for (const [name, o] of Object.entries(motors)) {
+    const rows = resultsOf(o); for (const k of ['bond', 'ends', 'hotwall', 'throatmetal', 'cstar', 'lstar', 'r-peak', 'r-std', 'r-rise']) assert.ok(rows.some((r) => r.key === k), `${name}: ${k}`); assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
+    for (const r of rows) { const all = [r.label, r.value, r.say, ...r.how].join(' '); assert.doesNotMatch(all, /NaN|Infinity|undefined|null|\[object| -\d/, `${name}: ${r.key} ${all}`); assert.ok(r.say.length > 20 && r.value, `${name}: ${r.key}`); assert.ok(existsSync(new URL(`../src/content/docs/${r.page}.mdx`, import.meta.url)), r.page); }
+    for (const s of losses(o.d, o.f, o.cond.outside).steps) assert.ok(Number.isFinite(s.isp) && !/NaN|undefined/.test(s.say), `${name}: ${s.label}`);
+  }
+  assert.equal(resultsOf({ ...motors.good, report: undefined, read: undefined }).filter((r) => r.key.startsWith('r-')).length, 0, 'the report comes only with a record');
+});
+
 test('the full results judge the design: the made motor is only told, the jet is taken at its weakest, and the prying takes no points', () => {
   const row = (o: Parameters<typeof resultsOf>[0], k: string) => resultsOf(o).find((r) => r.key === k)!, built = { rate: 1, throat: 1, area: 1, wall: 0.97, strength: 0.94 }, plain = at(SANDBOX), made = { ...at(SANDBOX, { built }), tempC: 20, cond: { tempC: 20, built } }, card = review(SANDBOX, bb).checks;
   assert.ok(made.f.burstPressure < 0.95 * plain.f.burstPressure); assert.equal(row(made, 'burst').value, row(plain, 'burst').value); assert.equal(row(made, 'burst').value, card.find((c) => c.key === 'burst')!.value.match(/[\d.]+/)![0]); assert.equal(row(made, 'burst').mark, row(plain, 'burst').mark);
@@ -129,18 +157,22 @@ test('the full results judge the design: the made motor is only told, the jet is
   const thread = row(at(choose(SANDBOX, 'joint', 'thread')), 'thread'); assert.equal(thread.mark, 'ok'); near(parseFloat(thread.value), strengths(choose(SANDBOX, 'joint', 'thread')).closure, 0.02); assert.equal(resultsOf(plain).some((r) => r.key === 'thread'), false);
 });
 
-test('what if: signs, limits, and nothing to compare with', () => {
+test('what if: signs, limits, and a motor that hardly pushes', () => {
   const keys: Effect[] = ['peak', 'impulse', 'mass', 'time', 'burst', 'bond', 'port'], up = Object.fromEntries(whatIf(SANDBOX, true).map((c) => [c.key, c])), down = Object.fromEntries(whatIf(SANDBOX, true, 20, -0.05).map((c) => [c.key, c]));
   near(up.throatD.port, 100 * (1.05 ** -2 - 1), 1e-6); assert.ok(up.insulation.bond < -2 && down.insulation.bond > 2 && up.throatD.peak < 0 && down.throatD.peak > 0); assert.equal(down.points.to, '5'); assert.equal(up.temp.to, '40 °C'); assert.equal(down.temp.to, '0 °C'); assert.equal(up.temp.burst, 0); // the factor is always taken at +60 °C
-  const edge = set(SANDBOX, { wall: 1.1 }), c = Object.fromEntries(whatIf(edge, true, 20, -0.05).map((q) => [q.key, q])); assert.equal(c.wall.limit.burst, 'breaks'); assert.equal(c.exitD.limit.burst, undefined); const poor = set(SANDBOX, { wall: 1.04 }), m = Object.fromEntries(whatIf(poor, true).map((q) => [q.key, q])); assert.equal(m.wall.limit.burst, 'meets');
-  const none = whatIf(set(SANDBOX, { throatD: 68, r7: 2 }), true); assert.ok(none.every((q) => Number.isNaN(q.impulse) && Number.isFinite(q.peak) && Number.isFinite(q.bond)));
+  const edge = set(SANDBOX, { wall: 1.1 }), c = Object.fromEntries(whatIf(edge, true, 20, -0.05).map((q) => [q.key, q])); assert.equal(c.wall.limit.burst, 'breaks'); assert.equal(c.exitD.limit.burst, undefined); const poor = set(SANDBOX, { wall: 1.02 }), m = Object.fromEntries(whatIf(poor, true).map((q) => [q.key, q])); assert.equal(m.wall.limit.burst, 'meets');
+  const poorest = set(SANDBOX, { throatD: 68, r7: 2, grainLength: 160 }), none = whatIf(poorest, true); assert.ok(at(poorest, { holds: true }).f.peak < 0.104); assert.ok(none.every((q) => keys.every((k) => Number.isFinite(q[k])))); // its throat never chokes, and still the gas pushes a little, since the jet may leave the wall
   const r = rng(5); for (let i = 0; i < 6; i++) { const d = randomDesign(r), jobs = whatIfSteps(d, true, 20, i % 2 ? 0.05 : -0.05); for (const job of jobs) { const q = job(); assert.ok(keys.every((k) => Number.isFinite(q[k])), `${q.key} ${JSON.stringify(q)}`); } }
 });
 
 test('outside the range of the burn law, and below 1 MPa, the results say so', () => {
-  assert.equal(rangeNote(SANDBOX, 8), null); assert.match(rangeNote(SANDBOX, 174)!, /above/); assert.match(rangeNote(SANDBOX, 1.5)!, /below/); assert.match(rangeNote(SANDBOX, 0.5)!, /may not keep burning/);
+  assert.equal(rangeNote(SANDBOX, 8), null); assert.match(rangeNote(SANDBOX, 174)!, /above/); assert.match(rangeNote(SANDBOX, 1.5)!, /below/); assert.match(rangeNote(SANDBOX, 0.5)!, /below/);
   for (const P of Object.values(PROPELLANTS)) assert.ok(P.range[0] >= 1 && P.range[1] > 8 && P.range[1] <= 20);
   const row = resultsOf(at(set(SANDBOX, { throatD: 14 }), { holds: true })).find((q) => q.key === 'peak')!; assert.equal(row.mark, 'warn'); assert.match(row.say, /a guess/);
+  // at a low pressure the margin of L* says how near a motor is to burning in puffs. It takes the worst moment of the firing, while the throat still chokes
+  const low = (o: Record<string, number>) => { const d = set(SANDBOX, o), q = at(d, { holds: true }); return { q, puff: puffing(d, q.f), row: resultsOf(q).find((r) => r.key === 'lstar')! }; }, calm = low({}), wide = low({ throatD: 90 }), none = low({ throatD: 68, r7: 2, grainLength: 300 });
+  assert.equal(calm.row.mark, 'ok'); assert.ok(calm.puff!.margin > 5 && calm.puff!.p < 1); assert.match(calm.row.value, /^5\.0 m, 6\.\d times$/); assert.ok(wide.puff!.margin < calm.puff!.margin); for (const v of calm.q.f.frames) if (v.p > 0.2) assert.ok(bulkMode(SANDBOX, spaceOf(SANDBOX), { p: v.p, throat: v.throat, portArea: 0, rate: burnLaw(SANDBOX).a * v.p ** burnLaw(SANDBOX).n, free: v.free }).margin >= calm.puff!.margin - 1e-9);
+  assert.equal(none.puff, null); assert.equal(none.row.mark, 'warn'); assert.match(none.row.say, /never chokes.*may not keep burning/);
 });
 
 test('the start of the firing in words', () => {

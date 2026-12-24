@@ -9,10 +9,10 @@ import { chamberTime } from '../ballistics.ts';
 import { constantPort, thresholdFlux } from '../erosive.ts';
 import { rampOvershoot, reduceFiring, rss, runningMean, series, standFrequency, READ_WINDOW, type Trace } from '../firing.ts';
 import type { BurnBack } from '../grain.ts';
-import { divergence, expansionState, optimumAreaRatio, thrustCoefficient } from '../nozzle.ts';
+import { expansionState, optimumAreaRatio, thrustCoefficient } from '../nozzle.ts';
 import { spaces } from './chamber.ts';
 import { massOf } from './mass.ts';
-import { P_AMB, T_REF, burnLaw, caseRi, grainOd, nozzleLoss, propOf, type Firing, type Frame, type MotorDesign } from './motor.ts';
+import { P_AMB, T_REF, burnLaw, caseRi, grainOd, propOf, thrustOf, type Firing, type Frame, type MotorDesign } from './motor.ts';
 import { spaceOf } from './outline.ts';
 import { MU } from './portburn.ts';
 import type { Row } from './results.ts';
@@ -35,10 +35,7 @@ export type Rig = typeof RIG;
 /** Thrust, N, at a pressure at the nozzle (MPa), a throat diameter (mm) and an outside pressure (MPa). */
 export type Thrust = (p: number, throatD: number, outside: number) => number;
 /** The thrust that fire() works out for a design. */
-export function thrustFor(d: MotorDesign): Thrust {
-  const g = propOf(d).gamma, lost = nozzleLoss(d), good = 1 - lost.particles - lost.wall, lambda = divergence(d.coneDeg);
-  return (p, D, outside) => (p > 4 * outside && p > 0 ? Math.max(0, good * thrustCoefficient(g, (d.exitD / D) ** 2, p, outside, lambda).cf * p * disc(D)) : 0);
-}
+export const thrustFor = (d: MotorDesign): Thrust => (p, D, outside) => thrustOf(d, p, D, outside);
 
 // ---------- The chamber as one volume ----------
 

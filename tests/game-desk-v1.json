@@ -1,0 +1,338 @@
+{
+ "desk": {
+  "contract": {
+   "caseOd": 140,
+   "wall": 0.85,
+   "uts": 1280,
+   "jointEff": 1,
+   "caseRho": 1956,
+   "insulation": 9,
+   "grainLength": 940,
+   "port": {
+    "kind": "star",
+    "points": 5,
+    "tipD": 84,
+    "valleyD": 45
+   },
+   "throatD": 38.6,
+   "exitD": 128.8,
+   "coneDeg": 17,
+   "dome": 0.5,
+   "joint": "flange",
+   "bolts": {
+    "n": 16,
+    "size": 5,
+    "cls": "10.9"
+   },
+   "propellant": "b",
+   "insert": "graphite",
+   "caseMat": "glass",
+   "make": {
+    "route": "wound",
+    "look": "none",
+    "proof": 0,
+    "charge": "xray"
+   },
+   "segments": 1,
+   "ends": 0,
+   "endInsulation": 11.1
+  },
+  "code": "3-0000z",
+  "jobs": [
+   {
+    "code": "2-0000y",
+    "d": {
+     "caseOd": 140,
+     "wall": 3.5,
+     "uts": 476,
+     "jointEff": 0.65,
+     "caseRho": 2840,
+     "insulation": 1.1,
+     "grainLength": 755,
+     "port": {
+      "kind": "slots",
+      "slots": 9,
+      "coreD": 53,
+      "slotW": 7,
+      "slotD": 81
+     },
+     "throatD": 34.2,
+     "exitD": 108.4,
+     "coneDeg": 15,
+     "dome": 0.5,
+     "joint": "flange",
+     "bolts": {
+      "n": 15,
+      "size": 5,
+      "cls": "10.9"
+     },
+     "propellant": "a",
+     "insert": "graphite",
+     "caseMat": "al2219",
+     "make": {
+      "route": "weld",
+      "look": "rt",
+      "proof": 0,
+      "charge": "xray"
+     },
+     "segments": 1,
+     "ends": 0,
+     "endInsulation": 6.2
+    }
+   },
+   {
+    "code": "1-0000x",
+    "d": {
+     "caseOd": 280,
+     "wall": 4.3,
+     "uts": 476,
+     "jointEff": 0.65,
+     "caseRho": 2840,
+     "insulation": 3.3,
+     "grainLength": 915,
+     "port": {
+      "kind": "slots",
+      "slots": 7,
+      "coreD": 112,
+      "slotW": 14,
+      "slotD": 182
+     },
+     "throatD": 63.3,
+     "exitD": 174,
+     "coneDeg": 17,
+     "dome": 0.6,
+     "joint": "flange",
+     "bolts": {
+      "n": 15,
+      "size": 8,
+      "cls": "10.9"
+     },
+     "propellant": "c",
+     "insert": "graphite",
+     "caseMat": "al2219",
+     "make": {
+      "route": "weld",
+      "look": "rt",
+      "proof": 1.1,
+      "charge": "none"
+     },
+     "segments": 1,
+     "ends": 0,
+     "endInsulation": 10.2
+    }
+   },
+   {
+    "code": "0-demo",
+    "d": {
+     "caseOd": 200,
+     "wall": 1,
+     "uts": 1520,
+     "jointEff": 0.9,
+     "caseRho": 7850,
+     "insulation": 3.9,
+     "grainLength": 875,
+     "port": {
+      "kind": "star",
+      "points": 6,
+      "tipD": 118,
+      "valleyD": 58
+     },
+     "throatD": 44.3,
+     "exitD": 140,
+     "coneDeg": 15,
+     "dome": 0.5,
+     "joint": "flange",
+     "bolts": {
+      "n": 20,
+      "size": 6,
+      "cls": "10.9"
+     },
+     "endInsulation": 7.6,
+     "segments": 1,
+     "ends": 0,
+     "propellant": "a",
+     "insert": "graphite",
+     "caseMat": "d6ac",
+     "make": {
+      "route": "weld",
+      "look": "rt",
+      "proof": 0,
+      "charge": "none"
+     }
+    }
+   }
+  ],
+  "calls": {
+   "0-demo": {
+    "call": {
+     "peak": 7.7,
+     "time": 7,
+     "impulse": 79
+    },
+    "was": {
+     "peak": 7.49,
+     "time": 6.97,
+     "impulse": 78.7
+    },
+    "points": 85
+   },
+   "1-0000x": {
+    "call": {
+     "peak": 5.4,
+     "time": 7.7,
+     "impulse": 138
+    },
+    "was": {
+     "peak": 5.25,
+     "time": 7.75,
+     "impulse": 138.3
+    },
+    "points": 84
+   },
+   "2-0000y": {
+    "call": {
+     "peak": 9.9,
+     "time": 3.4,
+     "impulse": 31
+    },
+    "was": {
+     "peak": 9.66,
+     "time": 3.39,
+     "impulse": 31.2
+    },
+    "points": 86
+   },
+   "3-0000z": {
+    "call": {
+     "peak": 9.2,
+     "time": 3.6,
+     "impulse": 33
+    },
+    "was": {
+     "peak": 8.96,
+     "time": 3.62,
+     "impulse": 32.8
+    },
+    "points": 84
+   }
+  },
+  "draw": {
+   "v": 1,
+   "n": 6
+  },
+  "sandbox": {
+   "caseOd": 200,
+   "wall": 1.2,
+   "uts": 1520,
+   "jointEff": 0.9,
+   "caseRho": 7850,
+   "insulation": 4.8,
+   "grainLength": 900,
+   "port": {
+    "kind": "star",
+    "points": 6,
+    "tipD": 120,
+    "valleyD": 60
+   },
+   "throatD": 42.9,
+   "exitD": 121.4,
+   "coneDeg": 15,
+   "dome": 0.5,
+   "joint": "flange",
+   "bolts": {
+    "n": 24,
+    "size": 8,
+    "cls": "10.9"
+   }
+  },
+  "qty": 12,
+  "mode": "contract"
+ },
+ "career": {
+  "done": [
+   {
+    "code": "0-demo",
+    "title": "Boost motor, demonstration batch",
+    "customer": "halden",
+    "level": 0,
+    "total": 53,
+    "medal": "bronze",
+    "when": "2026-12-20T12:00:00.000Z"
+   },
+   {
+    "code": "1-0000x",
+    "title": "Low-smoke sled motor",
+    "customer": "ilmar",
+    "level": 1,
+    "total": 42,
+    "medal": "bronze",
+    "when": "2026-12-20T12:00:00.000Z"
+   },
+   {
+    "code": "2-0000y",
+    "title": "Gas source, series order",
+    "customer": "corrow",
+    "level": 2,
+    "total": 48,
+    "medal": "bronze",
+    "when": "2026-12-20T12:00:00.000Z"
+   },
+   {
+    "code": "3-0000z",
+    "title": "Gas source, series order",
+    "customer": "corrow",
+    "level": 3,
+    "total": 49,
+    "medal": "bronze",
+    "when": "2026-12-20T12:00:00.000Z"
+   }
+  ],
+  "streak": {
+   "n": 0,
+   "best": 0,
+   "last": ""
+  }
+ },
+ "orders": [
+  {
+   "code": "0-demo",
+   "impulse": 75000,
+   "rival": {
+    "mass": 53.52,
+    "cost": 8188,
+    "days": 76.7,
+    "lost": 0.014
+   }
+  },
+  {
+   "code": "1-0000x",
+   "impulse": 120000,
+   "rival": {
+    "mass": 97.2106481108,
+    "cost": 11967.1078767,
+    "days": 146.568000687,
+    "lost": 0.0196
+   }
+  },
+  {
+   "code": "2-0000y",
+   "impulse": 29000,
+   "rival": {
+    "mass": 20.363455928,
+    "cost": 3994.05134307,
+    "days": 164.341341242,
+    "lost": 0.0148
+   }
+  },
+  {
+   "code": "3-0000z",
+   "impulse": 31000,
+   "rival": {
+    "mass": 22.0987987467,
+    "cost": 4100.80989354,
+    "days": 240.02874478,
+    "lost": 0.0096
+   }
+  }
+ ]
+}

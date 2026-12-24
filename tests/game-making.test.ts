@@ -61,7 +61,7 @@ test('the wall that is offered meets the burst factor, and the next thinner one 
 const tight = (d: MotorDesign, o: Order, k: number): Order => { const keys = ['thrust', 'skin', 'burnMax', 'wear', 'length'] as const, q = Object.fromEntries(review(d, burnBackOf(d), { ...o, extra: keys.map((key) => ({ key, limit: 1e9 })) }).checks.map((c) => [c.key, c.is])); return { ...o, impulse: q.impulse * 1e3 * (1 - k), areaRatio: q.area * (1 + k), tCase: q.heat * (1 + k), extra: keys.map((key) => ({ key, limit: q[key] * (1 + k) })) }; };
 test('after "Fit the wall" no line of the order that was met is missed', () => {
   // the designs of the report: the closure holds 1.51 now, and would hold 1.49 behind the thinner wall that the tube alone allows
-  const star = setField(setField(setPort(startFor(CONTRACT), 'star'), 'wall', 1.3), 'insulation', 5), burst = (e: MotorDesign) => review(e).checks.find((c) => c.key === 'burst')!;
+  const star = setField(setField(setField(setPort(startFor(CONTRACT), 'star'), 'wall', 1.3), 'insulation', 5), 'throatD', 45.3), burst = (e: MotorDesign) => review(e).checks.find((c) => c.key === 'burst')!;
   for (const e of [star, made(wall(star, 1.5), { route: 'flow' })]) for (const t of [termsOf(null), box]) { const f = fitted(e, t), s = sayFit(e, f, t); assert.ok(burst(e).pass && f.to < f.from && burst(f.design).pass, `${burst(e).value} ${f.from} ${f.to} ${burst(f.design).value}`); assert.deepEqual(f.stop?.lines, ['Burst ÷ maximum expected']); assert.match(s, /holds 1\.5[12] × .*A thinner wall would do.*Thinner than 1\.\d\d mm it would spoil “Burst/); assert.doesNotMatch(s, /weakest part/); }
   const roll = dice(11), seen = new Set<string>(); let stops = 0, moved = 0;
   for (let i = 0; i < 24; i++) {
@@ -84,7 +84,7 @@ test('no wall helps a closure that is too weak, and the sentence names what does
 });
 
 test('leak or burst: a crack through the wall is stable up to the length where its stress intensity meets the toughness', () => {
-  const { d, b, p } = look(SANDBOX), c = throughCrack(d, b, p.critical!)!; assert.ok(!c.holds && c.half > c.stable); near(2 * c.stable, 2.9, 0.03); near(2 * c.half, 7.2, 0.03); assert.match(sayLeak(d, b, p.critical), /7\.2 mm long.*only 2\.9 mm.*bursts, with no leak/);
+  const { d, b, p } = look(SANDBOX), c = throughCrack(d, b, p.critical!)!; assert.ok(!c.holds && c.half > c.stable); near(2 * c.stable, 3, 0.03); near(2 * c.half, 7.2, 0.03); assert.match(sayLeak(d, b, p.critical), /7\.3 mm long.*only 3\.0 mm.*bursts, with no leak/);
   assert.equal(throughCrack(metal('carbon'), b, 0.5), null);
 });
 
