@@ -28,7 +28,8 @@ FEA and CFD software, choose how it is made and inspected, and then watch it fir
 | Customers | Fictional missile manufacturers |
 | Motor size | About 100 to 500 mm diameter |
 | Devices | Desktop first, with quality settings for ordinary laptops |
-| Leaderboard | Online daily ranking, nickname only, no account |
+| Leaderboard | A shared weekly table of companies that starts again every Monday, invented names only, no account |
+| Company | The player names and runs a rocket motor company. It grows with its record, and nothing is ever locked |
 | Technology | Three.js in the browser, on the existing site. Every shape and texture is made in code |
 | First build | One complete contract, polished to near-final quality |
 
@@ -143,7 +144,10 @@ Reading the website never costs points.
 
 - **Contracts:** eight invented customers, each with a kind of motor of its own, at three levels. The code of an order, or a link with
   `#c=`, gives the same order to everyone.
-- **Contract of the day:** the same for everyone, changed at 00:00 UTC, with a streak. An online ranking is not built.
+- **Contract of the day:** the same for everyone, changed at 00:00 UTC, with a streak.
+- **Weekly table:** the seven contracts of the day of a week, the best five count, empty again every Monday. It is built and
+  switched off: it needs the small service in `service/`, and the steps are in `service/README.md`.
+- **Company:** a name and a mark, a fixed price for each order, accounts, a standing with each customer, five sizes.
 - **Career:** medals and five ranks, kept in the browser.
 - **Sandbox** and eleven **lessons**.
 - **Campaign (not built):** hand-made contracts that follow the site's phases: Select, Design, Size, Join, Verify, Detail, Make and
@@ -181,7 +185,7 @@ than 140 frames per second at 1920×1080 on every setting, and more than 80 at 5
 | Heavy maths | Web workers for the flow and the orders, small steps for the rest | Keeps the view smooth |
 | Page | `/game/`, with code in `src/game/` and physics in `src/lib/` | One source of truth for every formula |
 | Saves | Browser storage, with export to a file | No account |
-| Leaderboard | A small separate service | GitHub Pages cannot store scores |
+| Weekly table | A small separate service on Cloudflare, in `service/` | GitHub Pages cannot store scores |
 
 **Why not Unreal?** It has no official browser export now. Running it on a website means streaming video from a rented
 graphics server for each player.
@@ -189,9 +193,11 @@ graphics server for each player.
 **Hosting.** GitHub Pages is enough to begin with. Its soft limit is about 100 GB a month, or about 3,000 first-time loads
 of 30 MB. If the game outgrows that, move the large files or the whole site to a host with a bigger allowance.
 
-**Leaderboard.** The browser sends the design and the seed, never the score. The service runs the same physics code and
-works out the score itself, which stops most cheating. Nicknames are filtered, and no email address or other personal
-detail is collected.
+**Weekly table.** The browser sends the design, never the score. The service runs the same code and works out the points
+itself, which stops most cheating. The names of companies are filtered, and no email address or other personal detail is kept.
+
+**Visits.** A small count of the visits of the last seven days at the foot of each page, by GoatCounter, without cookies. It
+is off until its site code stands in `src/data/visits.ts`.
 
 ## Content boundaries
 
@@ -217,7 +223,7 @@ Each step ends with something to play or look at, and a reason to stop if it is 
 | 4. Make, fire, debrief | Processes, inspection, firing, failures, replay, score | **First complete contract: engineers play it** |
 | 5. Contracts | Generator, difficulty levels, more materials and routes | Thousands of random contracts all have a solution |
 | 6. Campaign | Hand-made contracts and links to the pages | Each phase has its contract |
-| 7. Daily | Leaderboard service and share card | Scores are checked by the service |
+| 7. Weekly table | The service and share card | Scores are checked by the service |
 
 ### What it holds now
 
@@ -236,13 +242,19 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `contract.ts`, `orders.ts`, `score.ts`, `career.ts`, `desk.ts` | The lines of an order and their checks; the generator; the score; the career; the designs kept for each order |
 | `results.ts`, `repair.ts`, `words.ts` | Every result with its meaning and working; why a case burst and what would mend it; the explained words |
 | `lessons.ts`, `view.ts`, `link.ts` | The lessons, camera places, the link that holds a design |
+| `options.ts`, `nozzleset.ts`, `nozzlepath.ts`, `pins.ts`, `templates.ts` | The choices of the motor with their prices, several nozzles, the bell and the tube, the pinned joint, the motors to start from |
+| `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
+| `threemf.ts` | The file for a 3D printer |
 
 | File in `src/game/` | Holds |
 |---|---|
 | `looktest.ts` | The page: tabs, quality levels, chart, sensors, the firing |
 | `panel.ts`, `makepage.ts`, `board.ts`, `rack.ts` | The Design pane, the Make tab, the contract board, the batch with its debrief |
 | `report.ts`, `learn.ts`, `guide.ts`, `words.ts` | Results and Compare, the lessons, the guide for a first visit, the small ? |
-| `studio.ts`, `geometry.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
+| `picker.ts`, `cross.ts`, `find.ts`, `start.ts`, `saved.ts`, `compare.ts` | The list of options tried live, the section, the search, the window to start from, saved designs, the comparison |
+| `company.ts`, `league.ts` | The company's windows and papers, the weekly table |
+| `print.ts`, `printbox.ts` | The motor as a printable display model, never above half size, behind a small button by the summary |
+| `studio.ts`, `geometry.ts`, `chargemesh.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
 | `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts` | The range, the stand, and what comes out of the motor |
 | `sound.ts`, `sound/*` (numbers in `src/lib/game/acoustics.ts`) | The firing, the siren, the place, the small sounds of the page |
 | `flow.worker.ts`, `orders.worker.ts` | Solving the flow and making the orders beside the page |
@@ -251,11 +263,15 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Learn:** eleven lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
   works. The player's own design is kept and comes back.
 - **Full results:** each number opens to its meaning, its working and the page of the site. Then the losses, from a perfect
-  nozzle at the peak pressure down to this motor; what 5% more on each size does; and up to eight saved designs side by
-  side, one of them on the chart. In a contract the margins stay hidden until the design is checked.
+  nozzle at the peak pressure down to this motor; what 5% more on each size does; and up to four of 24 saved designs side by
+  side on one chart. In a contract the margins stay hidden until the design is checked.
 - **Charge:** one to eight segments, with no, one or two burning ends on each. The gaps leave the insulation bare from the
   start, and the heat model takes that into account. The resonance and the gas speed still use one port.
-- **Look:** a name on the case and nine paints.
+- **Ways to build it:** a second port shape at the nozzle end, grooves, a tapered core, open or rounded star tips, zones of insulation,
+  bolts, a thread or a row of pins, one to six nozzles, a nozzle inside the case, a bell, a slim tail tube, and the materials
+  of every part. Each choice opens a list that tries an option live on the motor and says what it costs. A search over many
+  orders holds that none always wins. Left out: a charge that is potted or loose, and a ring joint.
+- **Look:** a name on the case and nine paints. A motor without a name carries that of the company.
 - **Contract:** the lines of the order, checked with their working on demand. The customer sets the diameter; the shape, the
   materials, the closure, the propellant and the making are the player's. Each order keeps its own design and its own locked call.
 - **Make:** route of the case (rolled and welded, flow formed, from bar, wound), its inspection, a proof test, the inspection of the
@@ -323,8 +339,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 
 ## Next
 
-Asked for: many more ways to build the motor (charge bonded or loose, other cases, more nozzles), more materials and kinds of propellant
-(invented numbers only), better result pages, more accurate models with sources, and better graphics.
+Asked for: more materials and kinds of propellant (invented numbers only), better result pages, more accurate models with sources, and
+better graphics.
 
 Ideas, not agreed: events in the middle of a contract (a late
 supplier, a part out of tolerance), a failure-investigation mode, drawing sign-off, a chart of mass against cost, a one-page design
@@ -338,7 +354,7 @@ report.
 | It feels like homework | Play-test it with real engineers |
 | A failure feels unfair | Every failure has a visible cause and a page |
 | One design always wins | A search over many orders counts which materials and routes win |
-| Too much scope | The campaign and the ranking wait until the contracts are fun |
+| Too much scope | The campaign waits until the contracts are fun |
 
 ## Still to decide
 
