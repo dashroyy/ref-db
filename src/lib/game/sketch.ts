@@ -14,8 +14,10 @@ import { caseRi, chargeOf, grainOd, insulationZones, nozzlesOf, type Firing, typ
 import { oneOf, setOf } from './nozzlepath.ts';
 import { sizeOf } from './size.ts';
 import { overall, solidsOf, type Piece } from './outline.ts';
-import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS } from './stock.ts';
+import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS, isGame, type Stock } from './stock.ts';
 
+/** The numbers of a propellant in the list: those of the stock, or of the player's own. */
+const lawOf = (c: Choice, v: string) => c.options.find((o) => o.v === v)?.made ?? PROPELLANTS[v];
 type Pt = [number, number];
 const f1 = (v: number) => +v.toFixed(1), at = (a: number, r: number): Pt => [r * Math.cos(a), r * Math.sin(a)], poly = (p: Pt[], close = true) => (p.length ? `M${p.map(([x, y]) => `${f1(x)} ${f1(-y)}`).join('L')}${close ? 'Z' : ''}` : ''), box = (x0: number, r0: number, x1: number, r1: number) => poly([[x0, r0], [x1, r0], [x1, r1], [x0, r1]]);
 const disc = (r: number, x = 0, y = 0) => `M${f1(x - r)} ${f1(-y)}a${f1(r)} ${f1(r)} 0 1 0 ${f1(2 * r)} 0a${f1(r)} ${f1(r)} 0 1 0 ${f1(-2 * r)} 0Z`, path = (cls: string, d: string) => (d ? `<path class="${cls}" fill-rule="evenodd" d="${d}"/>` : '');
@@ -88,17 +90,19 @@ export function sketch(c: Choice, v: string, d: MotorDesign, was: MotorDesign): 
   if (c.key === 'rear') { const r = d.caseOd / 2 + 2, w = d.caseOd * 1.08; return svg([-r, -r, 2 * r + w, 2 * r], section(d, 0.02 * d.grainLength) + section(d, end, w)); }
   if (c.key === 'nozzles') return behind(d); if (c.key === 'joint') return tailEnd(d, true); if (c.key === 'seat') return tailEnd(d); if (c.key === 'contour') { const { contour: _, ...plain } = d; return cones(d, v === 'cone' ? (was.contour ? was : { ...d, contour: 0.8 }) : { ...plain, coneDeg: 15 }); }
   if (c.key === 'caseMat') { const s = CASE_METALS[v], w = (d.wall / sizeOf(d)) * 5; return svg([0, 0, 56, 56], `<path class="k-ins" d="M0 0h56v56H0z"/><path fill="${hex(s.color)}" d="M0 ${f1(28 - w / 2)}h56v${f1(w)}H0z"/>${s.look === 'wound' ? `<path class="k-weave" d="${Array.from({ length: 12 }, (_, i) => `M${-6 + i * 6} ${f1(28 + w / 2)}l${f1(w)} ${f1(-w)}`).join('')}"/>` : ''}`); }
-  if (c.key === 'propellant') { const P = PROPELLANTS[v], X = (p: number) => 4 + (p / 20) * 50, Y = (r: number) => 52 - (r / 30) * 46; return svg([0, 0, 56, 56], `<path class="k-axis" d="M4 2V52H56"/><path class="k-rate" d="M${Array.from({ length: 20 }, (_, i) => { const p = P.range[0] + ((P.range[1] - P.range[0]) * i) / 19; return `${f1(X(p))} ${f1(Y(P.a * p ** P.n))}`; }).join('L')}"/>`); }
+  if (c.key === 'propellant') { const P = lawOf(c, v), X = (p: number) => 4 + (50 * Math.log(p)) / Math.log(20), Y = (r: number) => 52 - (46 * Math.log(r / 1.5)) / Math.log(30); /* both axes in logarithms, 1 to 20 MPa and 1.5 to 45 mm/s: a burn law is a straight line there, and its slope is the exponent */ return svg([0, 0, 56, 56], `<path class="k-axis" d="M4 2V52H56"/><path class="k-rate" d="M${Array.from({ length: 20 }, (_, i) => { const p = P.range[0] + ((P.range[1] - P.range[0]) * i) / 19; return `${f1(X(p))} ${f1(Y(P.a * p ** P.n))}`; }).join('L')}"/>`); }
   if (c.key === 'closureMat') return bars(share(CLOSURES, v, (s) => s.uts), share(CLOSURES, v, (s) => s.heat.rho)); if (c.key === 'insul') return bars(share(INSULATION, v, (s) => s.erosion), share(INSULATION, v, (s) => s.heat.k));
   if (c.key === 'insert') return bars(share(INSERTS, v, (s) => s.wear), share(INSERTS, v, (s) => s.heat.rho)); if (c.key === 'coneMat') return bars(share(CONES, v, (s) => s.wear), share(CONES, v, (s) => s.heat.rho));
-  if (c.key === 'sealMat') { const s = SEALS[v], X = (t: number) => ((t + 60) / 300) * 56; return svg([0, 0, 56, 56], `<rect class="k-ins" x="0" y="24" width="56" height="8"/><rect class="k-bar" x="${f1(X(s.min))}" y="24" width="${f1(X(s.max) - X(s.min))}" height="8"/><path class="k-mark" d="M${f1(X(-20))} 18v20M${f1(X(60))} 18v20"/>`); } // the two marks: −20 and +60 °C
+  if (c.key === 'sealMat') { const s = SEALS[v], X = (t: number) => ((t + 60) / 340) * 56; return svg([0, 0, 56, 56], `<rect class="k-ins" x="0" y="24" width="56" height="8"/><rect class="k-bar" x="${f1(X(s.min))}" y="24" width="${f1(X(s.max) - X(s.min))}" height="8"/><path class="k-mark" d="M${f1(X(-20))} 18v20M${f1(X(60))} 18v20"/>`); } // the two marks: −20 and +60 °C
   return '';
 }
-/** The numbers of a material, in words. The two bars of closureMat, insul, insert and coneMat are the first two of them, against the largest in the list. */
+/** The numbers of a material, in words. The two bars of closureMat, insul, insert and coneMat are the first two of them, against the largest in the list. A star marks a game value, and the list says so above it (STAR). */
+export const STAR = '* a game value: the material library has none, or another one';
 export function numbers(c: Choice, v: string): string {
-  if (c.key === 'caseMat') { const s = CASE_METALS[v]; return `${s.uts} MPa, ${s.rho} kg/m³, to ${s.maxT} °C`; } if (c.key === 'closureMat') { const s = CLOSURES[v]; return `${s.uts} MPa, ${s.heat.rho} kg/m³`; }
-  if (c.key === 'insul') { const s = INSULATION[v]; return `wears ${s.erosion} mm/s, conducts ${s.heat.k} W/m·K, chars at ${s.char} °C`; } if (c.key === 'insert' || c.key === 'coneMat') { const s = (c.key === 'insert' ? INSERTS : CONES)[v]; return `wear × ${s.wear}, ${s.heat.rho} kg/m³`; }
-  if (c.key === 'sealMat') return `${SEALS[v].min} to ${SEALS[v].max} °C`.replace('-', '−'); if (c.key === 'propellant') { const p = PROPELLANTS[v]; return `${(p.a * 7 ** p.n).toFixed(1)} mm/s at 7 MPa, exponent ${p.n}`; } return '';
+  const g = (s: Stock, key: string) => (isGame(s, key) ? '*' : '');
+  if (c.key === 'caseMat') { const s = CASE_METALS[v]; return `${s.uts} MPa, ${s.rho} kg/m³, to ${s.maxT}${g(s, 'maxT')} °C`; } if (c.key === 'closureMat') { const s = CLOSURES[v]; return `${s.uts} MPa, ${s.heat.rho} kg/m³`; }
+  if (c.key === 'insul') { const s = INSULATION[v]; return `wear ${s.erosion}${g(s, 'erosion')} mm/s, ${s.heat.k} W/m·K, char at ${s.char}${g(s, 'char')} °C`; } if (c.key === 'insert' || c.key === 'coneMat') { const s = (c.key === 'insert' ? INSERTS : CONES)[v]; return `wear × ${s.wear}${g(s, 'wear')}, ${s.heat.rho} kg/m³, ${s.heat.k} W/m·K`; }
+  if (c.key === 'sealMat') return `${SEALS[v].min} to ${SEALS[v].max} °C`.replace('-', '−'); if (c.key === 'propellant') { const p = lawOf(c, v); return `${(p.a * 7 ** p.n).toFixed(1)} mm/s at 7 MPa, exponent ${p.n}`; } return '';
 }
 /** Thrust against time. `T` s and `F` kN are the ends of the axes, which all options share. */
 export function trace(f: Firing, T: number, F: number, w = 64, h = 26, cls = 'tr'): string { const q = f.frames, n = Math.max(1, Math.floor(q.length / 60)); return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path class="k-base" d="M0 ${h - 0.5}H${w}"/><path class="k-tr" d="M0 ${h}${q.filter((_, i) => i % n === 0 || i === q.length - 1).map((p) => `L${f1((p.t / T) * w)} ${f1(h - 1 - (p.F / 1e3 / F) * (h - 3))}`).join('')}"/></svg>`; }

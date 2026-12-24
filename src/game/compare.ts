@@ -4,7 +4,7 @@ import { burnBackOf, getField, review, type Order } from '../lib/game/contract.t
 import { sameDesign } from '../lib/game/link.ts';
 import { madeBy, planOf, type Terms } from '../lib/game/making.ts';
 import { fire, type Firing, type MotorDesign } from '../lib/game/motor.ts';
-import { CHOICES, PART_NAMES, optionOf, sizesOf, type Part } from '../lib/game/options.ts';
+import { CHOICES, PART_NAMES, nameOf, sizesOf, type Part } from '../lib/game/options.ts';
 import { overall } from '../lib/game/outline.ts';
 import { action } from '../lib/game/results.ts';
 import { motorSvg } from '../lib/game/sketch.ts';
@@ -41,7 +41,7 @@ export function makeCompare(body: HTMLElement, hooks: CompareHooks) {
   };
   /** The choices and the sizes of the motors in the columns, in words. A part of the table for each. */
   const rowsOf = (all: MotorDesign[]) => {
-    const out: { group: string; label: string; cells: string[] }[] = CHOICES.map((c) => ({ group: 'Choices', label: labelOf(c), cells: all.map((d) => (c.shown && !c.shown(d) ? '–' : optionOf(c, d).name)) })), n = out.length;
+    const out: { group: string; label: string; cells: string[] }[] = CHOICES.map((c) => ({ group: 'Choices', label: labelOf(c), cells: all.map((d) => (c.shown && !c.shown(d) ? '–' : nameOf(c, d))) })), n = out.length;
     for (const part of Object.keys(PART_NAMES) as Part[]) for (const d of all) for (const s of sizesOf(part, d, true)) { const label = part === 'insulation' ? `Insulation, ${s.label[0].toLowerCase()}${s.label.slice(1)}` : s.label; let row = out.slice(n).find((q) => q.label === label); if (!row) out.push((row = { group: 'Sizes', label, cells: all.map(() => '–') })); all.forEach((e, i) => { if (e === d) row!.cells[i] = `${String(getField(d, s.key)).replace('-', '−')}${s.unit ? ` ${s.unit}` : ''}`; }); }
     const bolts = all.map((d) => (!d.bolts || (d.joint ?? 'flange') !== 'flange' ? '–' : `${d.bolts.n} × M${d.bolts.size}, ${d.bolts.cls}`)); out.push({ group: 'Sizes', label: 'Closure bolts', cells: bolts });
     return differ ? out.filter((q) => new Set(q.cells).size > 1) : out;

@@ -5,7 +5,7 @@ import { erfc, thetaMoving } from '../src/lib/insulation.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 import { solve } from '../src/lib/thermal.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, randomDesign, readDesign, review, setField, setPort, toContract } from '../src/lib/game/contract.ts';
-import { INSULATION } from '../src/lib/game/stock.ts';
+import { INSULATION, isGame } from '../src/lib/game/stock.ts';
 import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
 import { LOOK_MOTOR as D, endInsulOf, fire, grainOd, metalOf, segmentsOf, wearRate, GAME_PROPELLANT as P, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
 import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, gasIn, gasTemp, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
@@ -65,7 +65,7 @@ test('a surface that wears away at a steady rate follows the moving-boundary sol
   // with no heat a warm wall stays as it is, however fast the surface goes
   const still = wall([{ m: RUBBER, t: 5 }, { m: STEEL, t: 1 }], times, () => 1e-9, T_AIR, 40, 0, T_AIR, () => 0.4)[400]; for (const q of still) near(q, T_AIR, 1e-6);
 });
-test('the wear of the insulation is that of the material library', () => { for (const s of Object.values(INSULATION)) assert.equal(s.erosion, (MATERIALS.find((m) => m.name === s.lib) as { erosion?: number }).erosion, s.name); });
+test('the wear of the insulation is that of the material library', () => { for (const s of Object.values(INSULATION)) { const is = (MATERIALS.find((m) => m.name === s.lib) as { erosion?: number }).erosion; if (is === undefined) assert.ok(isGame(s, 'erosion') && s.erosion > 0.15, s.name); /* the library has none for the two light ones: they wear faster than every rubber */ else assert.equal(s.erosion, is, s.name); } });
 
 const hold = (d: MotorDesign, tempC = 60) => fire(d, { tempC, holds: true }, burnBackOf(d)), peaks = (d: MotorDesign, tempC = 60, fine = 1) => bondOf(d, hold(d, tempC), metalOf(d).heat, fine);
 const round = setPort(SANDBOX, 'circular'), pieces = setField(setField(setField(round, 'segments', 3, true), 'ends', 2, true), 'throatD', 40, true), oneEnd = setField(SANDBOX, 'ends', 1, true);

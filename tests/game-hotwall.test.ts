@@ -19,7 +19,8 @@ const hot = (d: MotorDesign, tempC = 60) => { const bb = burnBackOf(d); return {
 test('the strength that is left follows the curve of the family of the material library, and then falls to nothing', () => {
   for (const [k, m] of Object.entries(CASE_METALS)) {
     const d = choose(SANDBOX, 'caseMat', k); if (!m.lib) { assert.equal(strengthLeft(d, m.maxT), 1); assert.equal(strengthLeft(d, m.maxT + 0.1), 0); continue; } // wound: whole up to the fixed limit
-    const fam = MATERIALS.find((q) => q.name === m.lib)!.family, [end, last] = RETENTION[fam].at(-1)!, none = NOTHING_LEFT[fam]; for (const T of [-40, 20, 60, 130, end]) assert.equal(strengthLeft(d, T), retention(fam, T), `${k} ${T}`);
+    if (m.look === 'wound') { assert.equal(strengthLeft(d, m.maxT), 1); assert.equal(strengthLeft(d, m.maxT + 0.1), 0); continue; } // a tape has no curve either
+    const own = MATERIALS.find((q) => q.name === m.lib)!.family, fam = own === 'mg' ? 'al' : own, [end, last] = RETENTION[fam].at(-1)!, none = NOTHING_LEFT[fam]; for (const T of [-40, 20, 60, 130, end]) assert.equal(strengthLeft(d, T), retention(fam, T), `${k} ${T}`);
     assert.ok(Number.isNaN(retention(fam, end + 1))); near(strengthLeft(d, end + 1e-6), last, 1e-6); near(strengthLeft(d, (end + none) / 2), last / 2, 1e-9); assert.equal(strengthLeft(d, none), 0); assert.equal(strengthLeft(d, 3000), 0); assert.ok(none > end);
   }
 });

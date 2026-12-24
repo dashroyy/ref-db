@@ -16,8 +16,8 @@ export const DAYS_NOTE = 'Every number of days is a game value, to compare choic
 
 /** Working days until the material of the case, the throat insert, the exit cone and the closure blanks arrive. GAME, balanced over many orders: see CASE in cost.ts. */
 export const LEAD: { case: Record<string, number>; insert: Record<string, number>; cone: Record<string, number>; closure: Record<string, number> } = {
-  case: { d6ac: 25, maraging: 35, s4130: 22, titanium: 28, aluminium: 20, al2219: 28, cdv: 25, tista: 28, al6061: 30, inconel: 35, carbon: 28, aramid: 30, glass: 20 },
-  insert: { graphite: 15, fine: 18, cc: 110, tungsten: 50, cphen: 32 }, cone: { cphen: 40, sphen: 35, gphen: 30, cc: 110 }, closure: { al: 15, ti: 40, steel: 10 },
+  case: { d6ac: 25, maraging: 35, s4130: 22, titanium: 28, aluminium: 20, al2219: 28, cdv: 25, tista: 28, al6061: 30, inconel: 35, carbon: 28, aramid: 30, glass: 20, s300m: 26, hp9430: 32, ph174: 22, al7068: 24, alli: 34, mg: 30, t800: 29, bmi: 34 },
+  insert: { graphite: 15, fine: 18, cc: 110, tungsten: 50, cphen: 32, moulded: 10, wcu: 34, moly: 36, pyro: 80 }, cone: { cphen: 40, sphen: 35, gphen: 30, cc: 110, cotton: 34, block: 20 }, closure: { al: 15, ti: 40, steel: 10, al7068: 28, al6082: 8, mg: 25, d6ac: 25 },
 };
 export interface Step { key: string; name: string; days: number; after: string[] }
 export interface Slot extends Step { start: number; end: number; slack: number; critical: boolean }

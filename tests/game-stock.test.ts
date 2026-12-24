@@ -1,24 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_MOTOR, fire, propOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
-import { CASE_METALS, CLOSURES, CONES, ELASTIC, INSERTS, INSULATION, LAYERS, PROPELLANTS, SEALS, wound } from '../src/lib/game/stock.ts';
+import { CASE_METALS, CLOSURES, CONES, ELASTIC, FIBRE_E, INSERTS, INSULATION, LAYERS, PROPELLANTS, SEALS, isGame, taped, wound, type Propellant, type Stock } from '../src/lib/game/stock.ts';
+import { CHARGE, CLOSURE, HOT, INSUL, LINING } from '../src/lib/game/cost.ts';
+import { gasConstant } from '../src/lib/game/heat.ts';
+import { LEAD } from '../src/lib/game/plan.ts';
 import { CHOICES, FIELDS, SANDBOX, boltRoom, burnBackOf, choose, fieldsOf, getField, randomDesign, rangeOf, readDesign, setBolts, setField, setMetal, setPort, sizeThroat, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { FIBRES } from '../src/lib/composite.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
+import orings from '../src/data/orings.json' with { type: 'json' };
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const bb0 = burnBackOf(SANDBOX, 160), free = (d: MotorDesign, bb = burnBackOf(d, 160)) => fire(d, { tempC: 20, holds: true }, bb);
 
 test('the values are those of the material library', () => {
   const lib = (n: string) => MATERIALS.find((m) => m.name === n) ?? assert.fail(`${n} is not in the library`);
-  for (const [k, m] of Object.entries(CASE_METALS)) { if (!m.lib) continue; const q = lib(m.lib); near(m.rho, q.rho!, 0.005, k); assert.equal(m.uts, q.Ftu, k); near(m.heat.k, q.k!, 0.01, k); if (q.cp && !q.defaults.includes('cp')) near(m.heat.cp, q.cp, 0.01, k); assert.equal(m.maxT, q.maxT, k); }
-  for (const [k, m] of Object.entries(INSULATION)) { const q = lib(m.lib!); near(m.heat.rho, q.rho!, 0.005, k); assert.equal(m.heat.k, q.k, k); assert.equal(m.heat.cp, q.cp, k); assert.equal(m.char, q.tPyro, k); }
+  for (const [k, m] of Object.entries(CASE_METALS)) { if (!m.lib) continue; const q = lib(m.lib); near(m.rho, q.rho!, 0.005, k); assert.equal(m.uts, m.look === 'wound' ? taped(q.Ftu!) : q.Ftu, k); if (m.look === 'metal' || q.k) near(m.heat.k, q.k!, 0.01, k); if (q.cp && !q.defaults.includes('cp')) near(m.heat.cp, q.cp, 0.01, k); assert.equal(m.maxT, q.maxT, k); }
+  for (const [k, m] of Object.entries(INSULATION)) { const q = lib(m.lib!); near(m.heat.rho, q.rho!, 0.005, k); assert.equal(m.heat.k, q.k, k); if (!isGame(m, 'cp')) assert.equal(m.heat.cp, q.cp, k); if (!isGame(m, 'char')) assert.equal(m.char, q.tPyro, k); }
   const graphite = lib(INSERTS.graphite.lib!).erosion!;
   for (const [k, m] of [...Object.entries(INSERTS), ...Object.entries(CONES)]) { const q = lib(m.lib!); near(m.heat.rho, q.rho!, 0.005, k); assert.equal(m.heat.k, q.k, k); if (q.cp && !q.defaults.includes('cp')) assert.equal(m.heat.cp, q.cp, k); if (q.erosion) near(m.wear, q.erosion / graphite, 0.01, k); }
   for (const [k, m] of Object.entries(CLOSURES)) { const q = lib(m.lib!); assert.equal(m.uts, q.Ftu, k); near(m.heat.rho, q.rho!, 0.005, k); }
-  for (const [k, f] of [['carbon', 't700'], ['aramid', 'aramid'], ['glass', 's2']]) { const q = FIBRES.find((v) => v.key === f)!, l = LAYERS[k]; assert.equal(CASE_METALS[k].uts, wound(q.strength), k); assert.equal(l.fibre, q.strength, k); near(l.Ef, q.E * 1000, 0.001, k); near(l.E1, 0.6 * l.Ef + 1400, 1e-9, k); assert.ok(l.G12 < l.E2 && l.E2 < l.E1, k); }
+  for (const [k, f] of [['carbon', 't700'], ['t800', 't800'], ['aramid', 'aramid'], ['glass', 's2']]) { const q = FIBRES.find((v) => v.key === f)!, l = LAYERS[k]; assert.equal(CASE_METALS[k].uts, wound(q.strength), k); assert.equal(l.fibre, q.strength, k); near(l.Ef, q.E * 1000, 0.001, k); near(l.E1, 0.6 * l.Ef + 1400, 1e-9, k); assert.ok(l.G12 < l.E2 && l.E2 < l.E1, k); }
   // the stress view: every metal of a case and every closure has its stiffness and its yield strength, and every wound case its layers
   for (const [k, m] of [...Object.entries(CASE_METALS), ...Object.entries(CLOSURES)]) { if (m.look === 'wound') { assert.ok(LAYERS[k], k); continue; } const e = ELASTIC[k], q = lib(m.lib!); near(e.E, q.E!, 0.001, k); assert.equal(e.nu, q.nu, k); assert.equal(e.fy, q.Fty, k); assert.ok(e.fy < m.uts!, k); }
+  // the tape has no fibre of its own in the library: what is written down gives back its strength and its stiffness
+  const tape = lib(CASE_METALS.bmi.lib!), l = LAYERS.bmi; near(0.6 * 0.8 * l.fibre, tape.Ftu!, 0.001); near(l.E1, tape.E!, 0.001); near(0.6 * l.Ef + 1400, l.E1, 0.001); assert.equal(FIBRE_E.bmi, l.Ef); assert.ok(l.G12 < l.E2 && l.E2 < l.E1);
+  for (const [k, s] of Object.entries(SEALS)) if (s.code) { const q = orings.compounds.find((v) => v.code === s.code) ?? assert.fail(k); assert.deepEqual([s.min, s.max], [q.tMin, q.tMax], k); }
+});
+
+test('a number that is not the one of the material library is marked as a game value, and no other is', () => {
+  const like: Record<string, string> = { carbon: 'Carbon/epoxy, filament-wound case (hoop)', t800: 'Carbon/epoxy, filament-wound case (hoop)', aramid: 'Aramid/epoxy (Kevlar)', glass: 'S-glass/epoxy' }, graphite = MATERIALS.find((m) => m.name === INSERTS.graphite.lib)!.erosion!;
+  type Any = Stock & { heat: { k: number; cp: number }; maxT?: number; char?: number; erosion?: number; wear?: number }; let marked = 0;
+  for (const [t, list] of Object.entries({ CASE_METALS, INSULATION, INSERTS, CONES, CLOSURES })) for (const [k, m] of Object.entries(list) as [string, Any][]) {
+    const q = MATERIALS.find((v) => v.name === (m.lib ?? like[k])) ?? assert.fail(`${t} ${k}`), has = (p: 'k' | 'cp' | 'maxT' | 'tPyro' | 'erosion') => (q.defaults.includes(p) ? undefined : (q[p] as number | undefined)), through = m.lib ? has('k') : ((q as { kz?: number }).kz ?? has('k')); // a wound wall passes its heat across the layers
+    const pairs: [string, number | undefined, number | undefined][] = [['k', m.heat.k, through], ['cp', m.heat.cp, has('cp')], ['maxT', m.maxT, has('maxT')], ['char', m.char, has('tPyro')], ['erosion', m.erosion, has('erosion')], ['wear', m.wear, has('erosion') && has('erosion')! / graphite]];
+    const off = pairs.filter(([, is, want]) => is !== undefined && (want === undefined || Math.abs(is - want) > 0.01 * Math.abs(want))).map((v) => v[0]); assert.deepEqual((m.game ?? '').split(' ').filter(Boolean).sort(), off.sort(), `${t} ${k}`); marked += off.length;
+  }
+  assert.ok(marked > 20); assert.ok(isGame(CONES.cotton, 'wear') && !isGame(CONES.cotton, 'rho') && !isGame(INSERTS.graphite, 'wear'));
+});
+
+test('the stock gives a choice: each list is as long as it says, no two entries have the same numbers or name, and none beats another in everything', () => {
+  assert.deepEqual([CASE_METALS, INSULATION, INSERTS, CONES, CLOSURES, SEALS].map((t) => Object.keys(t).length), [21, 6, 9, 6, 7, 7]);
+  for (const t of [CASE_METALS, INSULATION, INSERTS, CONES, CLOSURES, SEALS]) { const all = Object.values(t).map((s) => s.name); assert.equal(new Set(all).size, all.length); }
+  const beats = (a: number[], b: number[]) => a.every((v, i) => v <= b[i]) && a.some((v, i) => v < b[i]), free = (t: Record<string, number[]>) => { for (const [k, a] of Object.entries(t)) for (const [j, b] of Object.entries(t)) assert.ok(k === j || !beats(a, b), `${k} is better than ${j} in everything`); }; // lower is better in each
+  free(Object.fromEntries(Object.entries(INSULATION).map(([k, s]) => [k, [s.heat.k, s.heat.rho, s.erosion, -s.char, INSUL[k][0], INSUL[k][2], LINING[k][0] + LINING[k][1]]])));
+  free(Object.fromEntries(Object.entries(CLOSURES).map(([k, s]) => [k, [-s.uts, s.heat.rho, CLOSURE[k][0], CLOSURE[k][2], LEAD.closure[k]]])));
+  for (const t of [INSERTS, CONES]) free(Object.fromEntries(Object.entries(t).map(([k, s]) => [k, [s.wear, s.heat.rho, s.heat.k, HOT[k][0] * HOT[k][1], HOT[k][2], (t === INSERTS ? LEAD.insert : LEAD.cone)[k]]])));
 });
 
 test('the sandbox starts as the sample motor', () => {
@@ -76,7 +103,19 @@ test('the lists are complete, and the contract stays as it was', () => {
 });
 
 test('what the gas of each propellant does to a throat is a value of its own, against propellant A', () => {
-  assert.deepEqual(Object.fromEntries(Object.entries(PROPELLANTS).map(([k, p]) => [k, p.attack])), { a: 1, b: 1.3, c: 0.9, d: 0.95, e: 1.1, f: 0.4 });
+  assert.deepEqual(Object.fromEntries(Object.entries(PROPELLANTS).map(([k, p]) => [k, p.attack])), { a: 1, b: 1.3, c: 0.9, d: 0.95, e: 1.1, f: 0.4, g: 1.6, h: 0.7, i: 0.5, j: 0.95, k: 1.4, l: 1.05 });
   // the words on the card agree with it: the cool gas is easy on the nozzle
   assert.match(PROPELLANTS.f.about, /easy on the nozzle/); assert.ok(Object.values(PROPELLANTS).every((p) => p.attack >= PROPELLANTS.f.attack && p.attack > 0));
+});
+
+test('the invented propellants: each has a character of its own, the numbers agree with each other, and none is better than another in everything', () => {
+  const P = Object.entries(PROPELLANTS), pi = (p: Propellant) => p.sigmaP / (1 - p.n), r7 = (p: Propellant) => p.a * 7 ** p.n, most = (v: (p: Propellant) => number) => [...P].sort((x, y) => v(y[1]) - v(x[1]))[0][0]; assert.deepEqual(P.map(([k]) => k), [...'abcdefghijkl']);
+  // what the words on the cards say of them
+  assert.equal(most((p) => p.rhoP * p.cStar), 'g'); assert.equal(most((p) => p.rhoP), 'g'); assert.equal(most((p) => p.ash), 'g'); assert.equal(most((p) => p.attack), 'g'); assert.equal(most((p) => p.tFlame), 'g'); assert.equal(most((p) => p.cStar), 'b'); assert.equal(most((p) => -p.ash - p.vapour), 'h'); assert.equal(most((p) => -r7(p)), 'i'); assert.equal(most((p) => -pi(p)), 'j'); assert.equal(most((p) => -p.n), 'j'); assert.equal(most((p) => p.cStar * (1 - p.ash)), 'k'); assert.equal(most(r7), 'e'); assert.equal(most((p) => -p.tFlame), 'f'); assert.equal(most((p) => -p.cStar), 'f'); assert.equal(most((p) => -p.rhoP), 'f');
+  const price = (k: string) => CHARGE[k][0]; for (const k of Object.keys(PROPELLANTS)) assert.ok(k === 'l' || price(k) > 1.5 * price('l'), k); for (const k of Object.keys(PROPELLANTS)) assert.ok(k === 'k' || price(k) < price('k'), k);
+  for (const [k, p] of P) {
+    for (const [key, v] of Object.entries({ r7: r7(p), n: p.n, rhoP: p.rhoP, cStar: p.cStar, tFlame: p.tFlame, gamma: p.gamma })) { const f = FIELDS.find((q) => q.key === key)!; assert.ok(v >= f.min && v <= f.max, `${k} ${key} ${v}`); } // what the sandbox allows
+    const molar = 8314.5 / gasConstant(p); assert.ok(molar > 22 && molar < 31, `${k}: ${molar} g/mol`); assert.ok(pi(p) >= 0.00095 && pi(p) < 0.004, `${k}: ${pi(p)} /K`); assert.ok(p.ash + p.vapour < 0.5 && p.range[0] >= 1 && p.range[1] <= 20, k);
+  }
+  const worth = (k: string, p: Propellant) => [p.cStar, p.rhoP * p.cStar, -pi(p), -p.n, -p.tFlame, -p.ash, -p.attack, -price(k)]; for (const [k, p] of P) for (const [j, q] of P) assert.ok(k === j || !worth(k, p).every((v, i) => v >= worth(j, q)[i]), `${k} is better than ${j} in everything`);
 });

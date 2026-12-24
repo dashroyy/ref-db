@@ -14,6 +14,7 @@ import { hotWall, strengthLeft } from './hotwall.ts';
 import { massOf, type Mass } from './mass.ts';
 import { basisOf, fireUnit, setMake, stream, type Basis, type Make, type Result, type Unit } from './make.ts';
 import type { BriefKey, CustomerKey } from './orders.ts';
+import { cleanName } from './naming.ts';
 import { exitMax, setOf, special } from './nozzlepath.ts';
 import { overall } from './outline.ts';
 import { pinRoom } from './pins.ts';
@@ -238,7 +239,7 @@ export function toContract(d: MotorDesign, o: Order = CONTRACT): { design: Motor
     c = setField(d, 'caseOd', D, true, true); c = setField(c, 'grainLength', d.grainLength * (d.caseOd / D) ** 2, true, true);
     kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge is now ${c.grainLength} mm long instead of ${d.grainLength} mm, for about the same propellant.`);
   }
-  if (d.burn || d.mix) { c = { ...c }; delete c.burn; delete c.mix; kept.push(`Propellant: ${propOf(c).name} with its stock values. Your changed values stay in the sandbox.`); }
+  if (d.burn || d.mix) { c = { ...c }; delete c.burn; delete c.mix; delete c.mixName; kept.push(`Propellant: ${propOf(c).name} with its stock values. A contract allows only the listed ones, so ${d.mixName ? `“${d.mixName}” stays` : 'your changed values stay'} in the sandbox.`); }
   return { design: c.make ? setMake(c, {}) : c, kept };
 }
 
@@ -249,7 +250,7 @@ export function choose(d: MotorDesign, key: ChoiceKey | 'caseMat' | 'joint', v: 
   if (key === 'caseMat') return setMetal(d, v);
   if (key === 'joint') { if (v !== 'flange' && v !== 'thread' && v !== 'pins') return d; const { pins: _, ...e } = d; return v === 'pins' ? tidy({ ...e, joint: v }) : { ...e, joint: v }; } // the pins come and go with their joint
   if (!Object.hasOwn(CHOICES[key], v)) return d;
-  const e = { ...d, [key]: v }; if (key === 'propellant') { delete e.burn; delete e.mix; } return e; // a new propellant comes with its own numbers
+  const e = { ...d, [key]: v }; if (key === 'propellant') { delete e.burn; delete e.mix; delete e.mixName; } return e; // a new propellant comes with its own numbers
 }
 /** Most bolts that fit round the flange, at 2.2 diameters apart. */
 export const boltRoom = (d: MotorDesign, size: number) => Math.max(4, Math.floor((Math.PI * (d.caseOd + 19 * (d.caseOd / 200))) / (2.2 * size)));
@@ -283,20 +284,22 @@ export function readDesign(v: unknown): MotorDesign | null {
   if (is(cut.n) && cut.n >= 1) d = { ...d, grooves: { n: of('grooves.n', cut.n, 1), width: of('grooves.width', cut.width, 10 * (d.caseOd / 200)), d: of('grooves.d', cut.d, 0.75 * d.caseOd) } };
   for (const key of ['draft', 'hotInsulation', 'contour', 'submerged', 'tubeL'] as const) if (is(o[key]) && (o[key] as number) > 0) d = { ...d, [key]: hold(d, key, o[key] as number), ...(key === 'tubeL' ? { tubeA: of('tubeA', o.tubeA, 3) } : {}) };
   d = tidy(d);
-  if (typeof o.name === 'string') d = nameIt(d, o.name); if (typeof o.paint === 'string') d = paintIt(d, o.paint);
+  const own = (d.burn || d.mix) && cleanName(o.mixName); if (own) d = { ...d, mixName: own }; if (typeof o.name === 'string') d = nameIt(d, o.name); if (typeof o.paint === 'string') d = paintIt(d, o.paint);
   const b = group('bolts'), pins = group('pins'); if (d.joint === 'pins') { d = tidy({ ...d, pins: { n: 8, size: of('pins.size', pins.size, 0.05 * d.caseOd) } }); d = tidy({ ...d, pins: { ...d.pins!, n: of('pins.n', pins.n, 12) } }); }
   return setBolts(d, { ...(typeof b.n === 'number' ? { n: b.n } : {}), ...(typeof b.size === 'number' ? { size: b.size } : {}), ...(typeof b.cls === 'string' ? { cls: b.cls } : {}) });
 }
 
-/** One text for one motor: the keys in alphabetical order, without name and paint. The order in which the choices were made does not count. For comparing, and for whatever keeps results. */
-export const idOf = (d: MotorDesign): string => { const { name: _n, paint: _p, ...r } = d; return JSON.stringify(r, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)); };
+/** One text for one motor: the keys in alphabetical order, without name and paint, and without the name of its propellant. The order in which the choices were made does not count. For comparing, and for whatever keeps results. */
+export const idOf = (d: MotorDesign): string => { const { name: _n, paint: _p, mixName: _m, ...r } = d; return JSON.stringify(r, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)); };
 
-/** A random design for the sandbox, with a charge of one plain shape (randomMotor of options.ts takes the other choices too), from the whole stock. `r` gives numbers from 0 to 1. */
-export function randomDesign(r: () => number): MotorDesign {
-  const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]; let d = setField(SANDBOX, 'caseOd', 100 + 220 * r(), true, true);
+/** The stock of the first games. A random design picks from it, so that the same numbers go on giving the same motors: a test compares 3000 of them with those of that time. */
+const FIRST: Record<ChoiceKey | 'caseMat', string> = { caseMat: 'd6ac maraging s4130 titanium aluminium al2219 cdv tista al6061 inconel carbon aramid glass', insul: 'epdm epdmc nbr silicone', insert: 'graphite fine cc tungsten cphen', coneMat: 'cphen sphen gphen cc', closureMat: 'al ti steel', sealMat: 'fkm epdm nbr vmq', propellant: 'a b c d e f' };
+/** A random design for the sandbox, with a charge of one plain shape. randomMotor of options.ts takes the other choices too, and `all` of the stock. `r` gives numbers from 0 to 1. */
+export function randomDesign(r: () => number, all = false): MotorDesign {
+  const of = (key: ChoiceKey | 'caseMat') => (all ? Object.keys(key === 'caseMat' ? CASE_METALS : CHOICES[key]) : FIRST[key].split(' ')), pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]; let d = setField(SANDBOX, 'caseOd', 100 + 220 * r(), true, true);
   d = setField(d, 'grainLength', d.caseOd * (2 + 5 * r()), true, true); d = setPort(d, pick(['star', 'circular', 'slots'] as const));
-  for (const k of Object.keys(CHOICES) as ChoiceKey[]) d = choose(d, k, pick(Object.keys(CHOICES[k])));
-  d = choose(choose(d, 'caseMat', pick(Object.keys(CASE_METALS))), 'joint', r() < 0.7 ? 'flange' : 'thread'); d = setField(d, 'dome', 0.4 + 0.6 * r(), true);
+  for (const k of Object.keys(CHOICES) as ChoiceKey[]) d = choose(d, k, pick(of(k)));
+  d = choose(choose(d, 'caseMat', pick(of('caseMat'))), 'joint', r() < 0.7 ? 'flange' : 'thread'); d = setField(d, 'dome', 0.4 + 0.6 * r(), true);
   const k = d.caseOd / 200; for (const f of fieldsOf(d, true)) if (f.part === 'charge' && f.port) d = setField(d, f.key, (f.min + (f.max - f.min) * (0.15 + 0.7 * r())) * (f.scales ? k : 1), true);
   if (r() < 0.5) d = setField(d, 'endInsulation', d.insulation * (1.5 + r()), true);
   // a nozzle for about 5 to 10 MPa, and a wall for 1.2 to 2.6 times that

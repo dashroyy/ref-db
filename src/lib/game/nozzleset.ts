@@ -8,7 +8,7 @@ import { at200, caseRi, grainOd, sizeOf } from './size.ts';
 import { bellOnly, oneOf, special, volumeOf, wallAt, type One, type Pt } from './nozzlepath.ts';
 import type { Piece } from './outline.ts';
 import { EDGE } from './pins.ts';
-import { INSERTS } from './stock.ts';
+import { INSERTS, metalWord } from './stock.ts';
 
 const Ro = 100, held = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -49,7 +49,7 @@ export function plateOf(real: MotorDesign): { t: number; hole: number; left: num
  */
 export function plateByHand(real: MotorDesign): { t: number; left: number; p: number; say: string } {
   const { t, left } = plateOf(real), k = sizeOf(real), m = closureOf(real), uts = m.uts, p = (uts * left) / closurePlate(2 * caseRi(real), t * k, 0.33, 'fixed', { uts, yield: uts }).s, n = oneOf(real).n;
-  return { t: t * k, left, p, say: `A flat plate of ${m.name.toLowerCase().replace(/^(.*?) .*/, '$1')}, ${(t * k).toFixed(1)} mm thick and held at its edge${n > 1 ? `, of which the ${n} holes leave ${Math.round(100 * left)}% on the circle through them` : ''}, reaches its strength of ${uts} MPa at ${p.toFixed(1)} MPa.` };
+  return { t: t * k, left, p, say: `A flat plate of ${metalWord(m)}, ${(t * k).toFixed(1)} mm thick and held at its edge${n > 1 ? `, of which the ${n} holes leave ${Math.round(100 * left)}% on the circle through them` : ''}, reaches its strength of ${uts} MPa at ${p.toFixed(1)} MPa.` };
 }
 /** The wall of a blast tube, of a 200 mm motor: as strong as the case, in the metal of the closure, and at least 1.5 mm in the real size. */
 export const tubeWall = (real: MotorDesign) => { const d = at200(real), o = oneOf(real), S = strengths(real), p = Math.min(S.case, S.dome), r = o.bore + o.liner; return Math.max(1.5 / sizeOf(real), r * (Math.exp(p / closureOf(d).uts) - 1)); };
@@ -65,9 +65,9 @@ export function closureShape(real: MotorDesign) {
 }
 
 // ---- the parts that see the gas ----
-/** A tungsten insert is a sleeve in a graphite block, because a solid one would be very heavy: 30% of the insert is tungsten. */
-const LINING = 0.3, lined = (d: MotorDesign) => d.insert === 'tungsten';
-/** The share of the way through the insert at which the tungsten ends, from its share of the volume. 1 for an insert of one material. */
+/** An insert of a heavy metal is a sleeve in a graphite block, because a solid one would be very heavy: 30% of the insert is the metal. */
+const LINING = 0.3, lined = (d: MotorDesign) => insertOf(d).heat.rho > 5000;
+/** The share of the way through the insert at which the metal ends, from its share of the volume. 1 for an insert of one material. */
 function liningOf(d: MotorDesign, o: One) {
   if (!lined(d)) return 1; const own = o.path.slice(o.lip, o.after + 1), part = (k: number) => volumeOf([...own, ...own.slice().reverse().map(([x, r]): Pt => [x, r + k * (o.ins(x) - r)])]), all = part(1); let lo = 0, hi = 1;
   for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (part(m) < LINING * all) lo = m; else hi = m; } return hi;
