@@ -82,6 +82,22 @@ design parameter.
   still becomes stable. If the tap won ($n \geq 1$), the bath would overflow, for any size of plug hole.
 </Analogy>
 
+**How fast it settles.** The chamber must fill before the two rates are equal. The gas that the chamber holds, divided
+by the gas that leaves, is its time constant:
+
+$$
+\tau = \frac{V}{\Gamma^2\,c^*\,A_t}
+\qquad
+\tau\,\frac{dp_c}{dt} = \underbrace{p_{eq}^{\,1-n}\,p_c^{\,n}}_{\text{gas made}} - \underbrace{p_c}_{\text{gas leaving}}
+$$
+
+Both rates are written here as pressures. $V$ is the free volume of the chamber, $p_{eq}$ is the pressure of the
+balance above, and $\Gamma^2$ is 0.42 for a gas with $\gamma = 1.2$. With 7.2 litres, a throat of 42.9 mm and
+$c^* = 1540$ m/s, $\tau$ is 7.7 ms. A small difference from the balance pressure disappears with the time constant
+$\tau/(1-n)$, which is 12 ms for $n = 0.35$. That is short compared with a burn of seconds, so the balance describes
+the main burn. It does not describe the first moments and the tail-off
+([Static firing](../../verify/static-firing/#the-start-and-the-end-of-a-trace)).
+
 The animation shows one full burn: the balance, the climb and the end.
 
 <OneBurn />
