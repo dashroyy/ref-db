@@ -319,7 +319,7 @@ export function startPressure(d: MotorDesign, c: FiringConditions, bb: BurnBack)
 export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBackFor(d)): Firing {
   const as = c.built ?? AS_DRAWN, pr = propOf(d), ri = caseRi(d), ro = ri + d.wall * as.wall;
   const strong = strengths(d, as, c.weldFlaw ?? 0), burstPressure = Math.min(strong.case, strong.dome, strong.closure), weakest = (['case', 'dome', 'closure'] as const).find((k) => strong[k] === burstPressure)!;
-  const off = (t: Term) => c.off?.includes(t), outside = c.outside ?? P_AMB, lost = nozzleLoss(d), full = (p: number, D: number) => (p > P_THRUST ? Math.max(0, (1 - lost.particles - lost.wall) * thrustCoefficient(pr.gamma, (d.exitD / D) ** 2, p, outside, divergence(d.coneDeg)).cf * p * ((Math.PI * D * D) / 4)) : 0); // `full`: the cone that never lets go
+  const off = (t: Term) => c.off?.includes(t), outside = c.outside ?? P_AMB, lost = nozzleLoss(d), full = (p: number, D: number) => (p > P_THRUST ? Math.max(0, (1 - lost.particles - lost.wall) * thrustCoefficient(pr.gamma, (d.exitD / D) ** 2, p, outside, exitLoss(d, (d.exitD / D) ** 2)).cf * p * ((Math.PI * D * D) / 4)) : 0); // `full`: the cone that never lets go
   const thrust = (p: number, D: number) => (off('separation') ? full(p, D) : thrustOf(d, p, D, outside));
 
   const frames: Frame[] = [];
