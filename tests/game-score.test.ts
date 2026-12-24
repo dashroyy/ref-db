@@ -135,5 +135,5 @@ test('only an accepted batch is a result, and the text to share is three short l
 });
 
 test('days are scored as they are shown, in whole days', () => {
-  const q = { ...o, rival: { ...v, days: 76.7 } }, line = (days: number) => compare(q, { ...v, days }).find((l) => l.key === 'days')!; assert.equal(line(77.2).points, 50, 'both say 77 days'); assert.equal(line(77.2).said.yours, line(77.2).said.rivals); assert.ok(line(76.4).points > 50); assert.ok(compare(q, { ...v, days: 77.2 }, null, true).find((l) => l.key === 'days')!.points < 50);
+  const q = { ...o, rival: { ...v, days: 76.7 } }, line = (days: number) => compare(q, { ...v, days }).find((l) => l.key === 'days')!; assert.equal(line(77.2).points, 50, 'both say 77 days'); assert.equal(line(77.2).said.yours, line(77.2).said.rivals); assert.ok(line(76.4).points > 50);
 });

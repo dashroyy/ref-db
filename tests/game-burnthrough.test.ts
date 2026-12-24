@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SANDBOX, burnBackOf, caseLimit, choose, setField } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, bidOf, burnBackOf, caseLimit, choose, deliver, setField } from '../src/lib/game/contract.ts';
 import { LOST_AFTER, counts, getsWarm, heatRows, hotWall, sayLost } from '../src/lib/game/hotwall.ts';
 import * as K from '../src/lib/game/make.ts';
+import { planOf, termsOf } from '../src/lib/game/making.ts';
 import { fire, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
 import { warningsOf } from '../src/lib/game/plan.ts';
 import type { Row } from '../src/lib/game/results.ts';
@@ -22,8 +23,8 @@ test('a sound motor whose insulation is too thin burns through on the stand, as 
     const q = both(d, 60, limit); assert.ok(q.sound > 30 && q.lost === q.sound, `${name}: ${q.lost} of ${q.sound}`); assert.ok(Math.abs(q.paper.all - q.all) <= 1); assert.ok(Math.abs(q.paper.heat - q.of(':heat')) <= 1 && q.paper.design === 0); const s = q.says['burned:heat']; assert.equal(s.title, 'Burned through'); assert.equal(s.page, 'motor/insulation'); assert.match(s.what.join(' '), /the case at the ends was at \d+ °C.*(no flaw|no flaw for that)\. The insulation at the ends is \d\.\d mm thick as drawn/); assert.match(s.decision, /too thin for its burn/); assert.deepEqual(s.finders, []);
     assert.ok(warningsOf(q.d, q.b).some((w) => /Even a sound motor burns through/.test(w)));
   }
-  // the limit alone does not lose a sound motor: it is a line of the order, for the design
-  const warm = both(al(1.6), 80, 120); assert.ok(warm.b.walls[2].sound.lost?.how === 'over' && getsWarm(warm.b.walls[2].sound)); assert.equal(warm.lost, 0); assert.equal(warm.paper.heat, 0);
+  // the limit alone loses a sound motor too, after the burn: the owner of the game decided so, and the plan says the same as the stand
+  const warm = both(al(1.6), 80, 120); assert.ok(warm.b.walls[2].sound.lost?.how === 'over' && getsWarm(warm.b.walls[2].sound)); assert.ok(warm.lost > 0.5 * warm.sound); assert.ok(Math.abs(warm.paper.heat - warm.of(':heat')) <= 2, JSON.stringify([warm.by, warm.paper])); assert.match(warm.says['burned:heat'].title, /^It (held|worked), but the case got too hot/); assert.match(warm.says['burned:heat'].what.join(' '), /the heat came through (after the burn|while the pressure was on)/); const fine = both(al(1.6), 40, 400); assert.equal(fine.lost, 0); assert.equal(fine.paper.heat, 0);
 });
 
 test('the quick sample loses as many motors to heat as the stand, and for the same reasons', () => {
@@ -31,7 +32,7 @@ test('the quick sample loses as many motors to heat as the stand, and for the sa
     const q = both(d, 200, limit), say = `${name}: ${JSON.stringify([q.by, q.paper])}`; assert.ok(Math.abs(q.paper.all - q.all) <= 2, say); assert.ok(Math.abs(q.paper.charge - q.of(':crack') - q.of(':unbond')) <= 1, say); assert.ok(Math.abs(q.paper.heat - q.of(':heat')) <= 2 && Math.abs(q.paper.design - q.of(':thin')) <= 2, say);
   }
   // a flaw that only the heat turns into a failure: the case is weaker for the flaw, and a sound one would have held
-  const q = both(ends(0.8), 120, 400), s = q.says['burned:flaw']; assert.ok(q.by['burned:flaw'] > 3 && !q.by['burned:heat']); assert.match(s.what.join(' '), /^At \d\.\d s the case at the ends was at \d+ °C.*There was a .*A sound case would have held/); assert.ok(s.decision && s.finders.length > 0);
+  const q = both(ends(0.8), 120, 5000) /* no limit, so only the load counts */, s = q.says['burned:flaw']; assert.ok(q.by['burned:flaw'] > 3 && !q.by['burned:heat']); assert.match(s.what.join(' '), /^At \d\.\d s the case at the ends was at \d+ °C.*There was a .*A sound case would have held/); assert.ok(s.decision && s.finders.length > 0);
 });
 
 test('a motor that gave its impulse and passed its limit after the burn is lost by the decision of the game, in its own words', () => {
@@ -45,7 +46,7 @@ test('a motor that gave its impulse and passed its limit after the burn is lost 
 test('the row of the results and the stand agree on a motor that is made as drawn', () => {
   const row = (group: string, key: string, label: string, value: string, page: string, say: string, how: string[], mark?: Row['mark'], margin = false): Row => ({ key, group, label, value, page, say, how, mark, margin });
   for (const [d, gone] of [[ends(0.5), true], [ends(0.6), true], [ends(1.5), false], [SANDBOX, false], [al(0.8), true], [carbon(1.2), true], [carbon(6), false], [set(SANDBOX, { insulation: 0.5, endInsulation: 6 }), false]] as [MotorDesign, boolean][]) {
-    const b = K.basisOf(d, burnBackOf(d), -40, 60), f = fire(d, { tempC: 60, holds: true }, b.bb), value = heatRows({ d, f, hot: f, web: b.bb.web, limit: caseLimit(d), tHot: '+60 °C' }, row)[2], r = K.burnsThrough(d, { tempC: 60 }, fire(d, { tempC: 60 }, b.bb), b); assert.equal(+value.value < 1, gone); assert.equal(!!r?.lost, gone, value.say); assert.equal(hotWall(d, f, 0).lost?.how === 'through', gone);
+    const b = K.basisOf(d, burnBackOf(d), -40, 60), f = fire(d, { tempC: 60, holds: true }, b.bb), value = heatRows({ d, f, hot: f, web: b.bb.web, limit: caseLimit(d), tHot: '+60 °C' }, row)[2], r = K.burnsThrough(d, { tempC: 60 }, fire(d, { tempC: 60 }, b.bb), b); assert.equal(+value.value < 1, gone); assert.equal(r?.wall.lost?.how === 'through', gone, value.say); assert.equal(hotWall(d, f, 0).lost?.how === 'through', gone); assert.equal(!!r?.lost, counts(hotWall(d, f, 0).lost));
   }
   // too thin a wall is a burst for both, not a burn-through
   const thin = set(SANDBOX, { wall: 0.6 }), b = K.basisOf(thin, burnBackOf(thin), -40, 60), f = fire(thin, { tempC: 60 }, b.bb); assert.ok(f.burst && strengths(thin).case < b.peak[2]); assert.equal(K.burnsThrough(thin, { tempC: 60 }, f, b), null); assert.ok(b.walls.every((w) => w.sound.lost?.how !== 'through' && w.bare.lost?.how !== 'through'));
@@ -54,4 +55,10 @@ test('the row of the results and the stand agree on a motor that is made as draw
 test('every sensor of the page has its label and its colour', () => {
   const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), from = page.indexOf('    probes = ['), probes = [...page.slice(from, page.indexOf('    ];', from)).matchAll(/(?:on\(|key: )'(t\d)'/g)].map((m) => m[1]), labels = [...page.match(/tagEls = \[([^\]]*)\]/)![1].matchAll(/'(t\d)'/g)].map((m) => m[1]);
   assert.ok(probes.length >= 5); assert.deepEqual(probes, probes.map((_, i) => `t${i + 1}`)); assert.deepEqual(labels, probes); const colours = probes.map((k) => css.match(new RegExp(`\\.${k} \\{ --c: (#[0-9a-f]{6}); \\}`))?.[1]); assert.ok(colours.every(Boolean)); assert.equal(new Set(colours).size, probes.length);
+});
+
+test('a batch is judged by the limit of the customer, in the plan, on the stand and in the rival’s bid', () => {
+  const o = CONTRACT, d = set(SANDBOX, { insulation: 3 }), b = bidOf(d, o).basis; assert.equal(b.limit, Math.min(o.tCase, 400)); assert.equal(deliver(d, o).basis.limit, b.limit);
+  const t = termsOf(null, o), p = planOf(d, burnBackOf(d), t); assert.ok(p.risk.by.heat > 0.05 && p.risk.by.heat < 0.25, `${p.risk.by.heat}: some of these motors pass 180 °C after a hot firing`); assert.equal(planOf(d, burnBackOf(d), termsOf(12)).risk.by.heat, 0, 'in the sandbox the metal decides');
+  const q = both(d, 200, b.limit); assert.ok(Math.abs(q.paper.heat - q.of(':heat')) <= 2, JSON.stringify([q.by, q.paper])); // and at the edge the quick sample still agrees with the stand
 });

@@ -8,10 +8,10 @@ import { throughCritical } from '../lbb.ts';
 import { hoopLame } from '../pv.ts';
 import type { BurnBack } from '../grain.ts';
 import { roughly, type Masses } from './cost.ts';
-import { CONTRACT, FIELDS, burnBackOf, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
+import { CONTRACT, FIELDS, burnBackOf, caseLimit, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
 import { CHARGE_LOOKS, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Make } from './make.ts';
 import { massOf } from './mass.ts';
-import { caseRi, fire, strengths, type Firing, type MotorDesign } from './motor.ts';
+import { caseRi, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
 import { plan, type Choice, type Plan, type Slot } from './plan.ts';
 import { TOUGH } from './stock.ts';
 
@@ -32,10 +32,12 @@ const looks = ({ name: _n, paint: _p, ...d }: MotorDesign) => d, body = (d: Moto
 /** Keeps the last `most` values that were asked for, so that nothing of the page on the screen can fall out. */
 const memo = <T>(most: number) => { const m = new Map<string, T>(); return { get: (k: string) => { const v = m.get(k); if (v !== undefined) { m.delete(k); m.set(k, v); } return v; }, put: (k: string, v: T) => { if (m.size >= most) m.delete(m.keys().next().value!); m.set(k, v); return v; } }; };
 const sounds = memo<Sound>(6), plans = memo<Plan>(120), fits = memo<Fit>(20);
-const soundKey = (d: MotorDesign, t: Terms) => JSON.stringify([body(d), t.cold, t.hot]), planKey = (d: MotorDesign, t: Terms) => JSON.stringify([looks(d), makeOf(d), { ...t, order: undefined }]);
+/** Where a case of this batch is lost to heat, °C: the limit of its material, or a lower one of the customer. */
+const limitFor = (d: MotorDesign, t: Terms) => (t.order ? caseLimit(d, t.order) : metalOf(d).maxT);
+const soundKey = (d: MotorDesign, t: Terms) => JSON.stringify([body(d), t.cold, t.hot, limitFor(d, t)]), planKey = (d: MotorDesign, t: Terms) => JSON.stringify([looks(d), makeOf(d), { ...t, order: undefined }, limitFor(d, t)]);
 const fitKey = (d: MotorDesign, t: Terms) => { const o = t.order; return planKey(d, { ...t, qty: 0 }) + (o ? JSON.stringify([o.areaRatio, o.tCase, o.extra]) : ''); }; // a plan does not need the other lines of the order, but the wall does
 export function soundOf(d: MotorDesign, bb: BurnBack, t: Terms): Sound {
-  const k = soundKey(d, t), old = sounds.get(k); if (old) return old; const b = basisOf(d, bb, t.cold, t.hot);
+  const k = soundKey(d, t), old = sounds.get(k); if (old) return old; const b = basisOf(d, bb, t.cold, t.hot, limitFor(d, t));
   return sounds.put(k, { b, most: maxExpected(d, { peak: b.peak[2] } as Firing).p, mass: massOf(d, b.charge).parts }); // of the hot firing only its peak is used
 }
 export const knownPlan = (d: MotorDesign, t: Terms) => plans.get(planKey(d, t)), knownSound = (d: MotorDesign, t: Terms) => sounds.get(soundKey(d, t));

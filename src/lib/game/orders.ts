@@ -14,7 +14,7 @@
 
 import type { BurnBack, Port } from '../grain.ts';
 import { areaRatio, machFromPressure } from '../nozzle.ts';
-import { CONTRACT, FIELDS, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, choose, degrees, maxExpected, rangeOf, review, setBolts, setField, type Bid, type Extra, type Order, type Weights } from './contract.ts';
+import { CONTRACT, FIELDS, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, degrees, maxExpected, rangeOf, review, setBolts, setField, type Bid, type Extra, type Order, type Weights } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { bothWalls } from './hotwall.ts';
 import { basisOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
@@ -150,7 +150,7 @@ const BEATEN: [number, number] = [70, 87];
 function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] {
   const hot = fire(d0, { tempC: o.tHot, holds: true }, bb), most = maxExpected(d0, hot).p, less = (1.01 * o.impulse) / Math.min(...basis.impulse), skin = o.extra.find((e) => e.key === 'skin')?.limit ?? 999; // `less`: the rival gives more than the order asks for
   return OTHERS.flatMap(([mat, route, looks]) => {
-    let d = setMake(choose(choose(choose(choose(d0, 'caseMat', mat), 'joint', 'thread'), 'closureMat', 'al'), 'coneMat', 'gphen'), { route, look: looks[0], proof: 0, charge: 'none' }); const limit = metalOf(d).maxT; d = put(d, 'wall', wallFor(d, 1.005 * o.burstFactor, most)); const [tube, ends] = linersFor(d, hot, Math.min(0.985 * o.tCase, 0.97 * limit, 0.985 * skin), 5); d = put(put(d, 'insulation', tube), 'endInsulation', ends);
+    let d = setMake(choose(choose(choose(choose(d0, 'caseMat', mat), 'joint', 'thread'), 'closureMat', 'al'), 'coneMat', 'gphen'), { route, look: looks[0], proof: 0, charge: 'none' }); const limit = caseLimit(d, o); d = put(d, 'wall', wallFor(d, 1.005 * o.burstFactor, most)); const [tube, ends] = linersFor(d, hot, Math.min(0.93 * limit, 0.985 * skin) /* closer to the limit, some motors of the batch pass it */, 5); d = put(put(d, 'insulation', tube), 'endInsulation', ends);
     d = put(put(d, 'grainLength', (d.grainLength * less * bb.propVolume) / burnBackOf(d, 30).propVolume), 'throatD', d.throatD * Math.sqrt(less)); const walls = bothWalls(d, hot, bb.web, limit), bare = walls.bare.peak, b: Basis = { ...basis, impulse: basis.impulse.map((v) => v * less), charge: basis.charge * less, limit, bare: [bare, bare, bare], walls: [walls, walls, walls], fast: null };
     return [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].flatMap((e) => looks.flatMap((look) => (bare > limit ? (['none', 'both'] as ChargeLook[]) : (['none'] as ChargeLook[])).map((charge) => bidOf(setMake(e, { look, charge }), o, bb, b, 300)))).filter((v) => v.lost < 0.03);
   });
@@ -170,15 +170,15 @@ function draft(level: Level, seed: number, go: number): Order | null {
   const impulse = twoDown((is('impulse') * 1e3) / (1 + s / 2)), side: Record<Extra['key'], () => number> = { ash: () => 0.06, length: () => up(is('length') * (1 + s), 10), burnMin: () => down(is('burnMin') * (1 - s), 0.1), burnMax: () => up(is('burnMax') * (1 + s), 0.1), wear: () => up(is('wear') * (1 + s), 0.5), skin: () => up(is('skin') * (1 + s), 1), thrust: () => up(is('thrust') * (1 + s), is('thrust') < 20 ? 0.5 : 1) };
   const o: Order = { ...limits, code: codeFor(level, seed), seed, level, customer: B.customer, brief: key, title, text: [CUSTOMERS[B.customer].voice, use, `We need ${qty} motors of ${od} mm. They have to work from ${degrees(tCold).replace(' °C', '')} to ${degrees(tHot)}.`], qty, impulse, areaRatio: up(is('area') * (1 + s), 0.05), burstFactor, extra: special.map((k) => ({ key: k, limit: side[k]() })), weights: B.weights };
   // what is inspected and tested, in any order: the first plan that loses a few motors in a hundred. It leaves the joint efficiency as it is, and a look at the charge is only worth it where a crack can burn through
-  const basis = basisOf(d, bb, tCold, tHot), burns = Math.max(...basis.bare) > basis.limit, bid = (e: MotorDesign, n?: number) => bidOf(e, o, bb, basis, n), fits = (b: Bid) => b.lost >= FEW && b.lost <= MANY;
+  const basis = basisOf(d, bb, tCold, tHot, caseLimit(d, o)), burns = Math.max(...basis.bare) > basis.limit, bid = (e: MotorDesign, n?: number) => bidOf(e, o, bb, basis, n), fits = (b: Bid) => b.lost >= FEW && b.lost <= MANY;
   const plans = looksFor(route).flatMap((l) => (['none', ...(burns ? ['bore', 'xray', 'both'] : [])] as ChargeLook[]).flatMap((charge) => [0, 1.1].map((proof) => ({ at: r(), e: setMake(d, { look: l, proof, charge }) })))).filter((v) => v.e.jointEff === d.jointEff); if (bid(plans[0].e, 500).lost < FEW || bid(plans[plans.length - 1].e, 500).lost > MANY) return null; plans.sort((p, q) => p.at - q.at); // the first plan checks the least, and the last one the most: together they nearly always show at once that no plan fits
-  let others: Bid[] | null = null; const beaten = (b: Bid) => { const v = Math.max(0, ...(others ??= othersOf(d, o, bb, basis)).map((q) => weighed(compare({ ...o, rival: b }, q, null, true)))); return v >= BEATEN[0] && v <= BEATEN[1]; };
+  let others: Bid[] | null = null; const beaten = (b: Bid) => { const v = Math.max(0, ...(others ??= othersOf(d, o, bb, basis)).map((q) => weighed(compare({ ...o, rival: b }, q)))); return v >= BEATEN[0] && v <= BEATEN[1]; };
   for (const { e } of plans) { if (!fits(bid(e, 500))) continue; const b = bid(e); if (!fits(b) || !beaten(b) || !review(e, bb, o).pass) continue; return { ...o, rival: { design: e, mass: b.mass, cost: b.cost, days: b.days, lost: b.lost } }; }
   return null;
 }
 /** The version of the generator. A page keeps the number of the draw that worked together with it, so raise it by one with every change, here or in the model, after which any order comes from another draw. A test counts the draws of sixty orders. With a new version the same code gives another
- * order: designs that were kept for the old one still load (desk.ts), its medal stays in the career (career.ts), and its bid and its call count no more. Version 2: thrust, c*, throat wear and the heat of the case as they are since December 2026. */
-export const GENERATOR = 2;
+ * order: designs that were kept for the old one still load (desk.ts), its medal stays in the career (career.ts), and its bid and its call count no more. Version 2: thrust, c*, throat wear and the heat of the case as they are since December 2026. Version 3: a batch is judged by the limit of the customer, also for a motor without a flaw. */
+export const GENERATOR = 3;
 /** Makes an order one draw at a time. It yields the number of draws so far, and returns the order. `from`: the first draw to make, for a page that knows which one worked. */
 export function* orderSteps(level: Level, seed: number, from = 1): Generator<number, Order> { for (let go = from; level; go++) { const o = draft(level, seed, go); if (o) return o; yield go; } return CONTRACT; }
 /** The order of a level and a seed, always the same. Level 0 is the demonstration. */

@@ -53,10 +53,10 @@ export const kept = (e: Ended) => Math.max(0, 1 - e.lost / (mayLose(e.qty) + 1))
 
 /** A line of the score. `yours` and `rivals` are kg, £ for each motor, days, and the share of motors lost; `said` is the same in words. `full` brings 100 points. */
 export interface ScoreLine { key: LineKey; name: string; yours: number; rivals: number; full: number; said: { yours: string; rivals: string; full: string }; points: number; weight: number; better: boolean; note: string } // better: than the rival, by more than rounding
-/** The four lines against the rival, whether or not the design may be delivered yet. A customer counts whole days. `exact`: only the drawing of an order asks for the days as they were worked out, or orders that were drawn before would come out otherwise. */
-export function compare(o: Order, bid: Pick<Bid, LineKeyOfBid>, ended?: Ended | null, exact = false): ScoreLine[] {
+/** The four lines against the rival, whether or not the design may be delivered yet. A customer counts whole days. */
+export function compare(o: Order, bid: Pick<Bid, LineKeyOfBid>, ended?: Ended | null): ScoreLine[] {
   return KEYS.map((key) => {
-    const of = (b: Pick<Bid, LineKeyOfBid>) => (key === 'reliability' ? b.lost : key === 'days' && !exact ? Math.round(b.days) : b[key]), yours = of(bid), rivals = of(o.rival), full = fullAt(key, rivals), hit = key === 'reliability' && ended && ended.lost > 0;
+    const of = (b: Pick<Bid, LineKeyOfBid>) => (key === 'reliability' ? b.lost : key === 'days' ? Math.round(b.days) : b[key]), yours = of(bid), rivals = of(o.rival), full = fullAt(key, rivals), hit = key === 'reliability' && ended && ended.lost > 0;
     return { key, name: NAMES[key], yours, rivals, full, said: { yours: sayLine(key, yours), rivals: sayLine(key, rivals), full: sayLine(key, full) }, points: pointsOf(key, yours, rivals) * (hit ? kept(ended) : 1), weight: o.weights[key], better: yours < 0.999 * rivals, note: hit ? `${ended.lost} of ${ended.qty} motors ${ended.lost === 1 ? 'was' : 'were'} lost, and that takes ${Math.round(100 * (1 - kept(ended)))}% of these points.` : '' };
   });
 }
