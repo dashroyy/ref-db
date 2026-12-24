@@ -1,7 +1,7 @@
 // Light in the air itself. A lamp or a flame is seen from the side because droplets and dust scatter a little of its light. For
 // even haze the sum along a line of sight has a closed form once it is taken by the angle at which the lamp sees each point
 // (dt ÷ r² = du ÷ D): only the edge of the cone and the lobe of the droplets are left to be read at a few points. How much there
-// is follows from the humidity (hazeOf in scatter.ts) and the lamps that are on: nothing here is set by hand but the lobe.
+// is follows from the humidity (hazeOf in scatter.ts) and the lamps that are on; one factor for all of it is set by eye (range.ts).
 // One picture's worth of sums in the pass that lays the smoke over the picture (veil.ts), at high and ultra quality.
 import * as THREE from 'three';
 
