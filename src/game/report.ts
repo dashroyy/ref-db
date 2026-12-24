@@ -12,6 +12,8 @@ import type { HotWall } from '../lib/game/hotwall.ts';
 import { explained, marksOf, pathOf, spanOf, whyApart, windowOf, type Look, type Stand } from './trace.ts';
 import { makeCompare } from './compare.ts';
 import { makeOverTemp } from './overtemp.ts';
+import { apartOf, type Apart } from '../lib/game/apart.ts';
+import { QUANTITIES } from '../lib/game/sweep.ts';
 import type { Shelf } from './saved.ts';
 import { phone } from './size.ts';
 import { firm } from './company.ts';
@@ -57,6 +59,13 @@ export function makeReport(hooks: ReportHooks) {
     if (look === 'whole') for (const q of marksOf((m ?? n.plan).report, X, Y, [l, W - r, top, y1], a, b)) { if (q.d) kids.push(svg('path', { d: q.d, class: q.cls, 'clip-path': `url(#${id})` })); if (q.at) kids.push(svg('circle', { cx: q.at[0], cy: q.at[1], r: 3, class: q.cls }), svg('text', { x: q.at[0] + (q.end === 'end' ? -7 : 7), y: q.at[1] + (q.end === 'end' ? 13 : -6), 'text-anchor': q.end ?? 'start', class: 'mk-n' }, q.text!)); }
     kids.push(svg('path', { d: `M${l} ${top}V${y1}H${W - r}`, class: 'axis' })); return svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Pressure against time, ${look}` }, ...kids);
   };
+  // ---- predicted against measured: a step for each reason ----
+  const parted = new WeakMap<Stand, Apart>();
+  const steps = (n: Now): HTMLElement[] => {
+    const m = n.taken; if (!m || !n.cond || n.f.burst || m.report.burst) return []; const box = h('section', { className: 'ap' }, h('h3', {}, 'Predicted against measured'), h('p', { className: 'hint', role: 'status' }, 'Working it out…')), mine = job;
+    const show = (a: Apart) => box.replaceChildren(h('h3', {}, 'Predicted against measured'), h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'From the prediction to the reading'), ...QUANTITIES.map((q) => h('th', { scope: 'col' }, q.name, h('small', {}, q.unit))))), h('tbody', {}, ...a.lines.map((l) => h('tr', { className: l.value ? 'v' : '' }, h('th', { scope: 'row' }, l.label, h('small', {}, l.why)), ...QUANTITIES.map((q) => h('td', { className: 'n' }, l.text[q.key])))))), ...a.notes.map((t) => h('p', { className: 'hint' }, t)));
+    const had = parted.get(m); if (had) { show(had); return [box]; } const work = apartOf(n.d, n.bb, n.f, n.cond, m.report), next = () => { if (mine !== job || !win.box.open) return; const r = work.next(); if (!r.done) return void setTimeout(next); if (r.value) { parted.set(m, r.value); show(r.value); } }; setTimeout(next); return [box];
+  };
   const deg = (v: number) => minus(`${v} °C`), air = (p: number) => (p < 0.01 ? `${(1000 * p).toFixed(p < 0.001 ? 2 : 1)} kPa` : `${p.toFixed(3)} MPa`);
   const test = (n: Now) => {
     const m = n.taken, r = m?.record ?? n.plan.record, q = m?.report ?? n.plan.report, rows = reportRows(n.plan.report, m?.report), groups = [...new Set(rows.map((v) => v.group))], fact = (a: string, b: string, ...more: Node[]) => h('div', {}, h('dt', {}, a), h('dd', {}, b, ...more)), off = rows.filter((v) => v.mark === 'note');
@@ -67,6 +76,7 @@ export function makeReport(hooks: ReportHooks) {
       ...(q.burst ? [h('p', { className: 'lost' }, `The case burst at ${q.burst.t.toFixed(2)} s, at ${q.burst.p.toFixed(1)} MPa. The record ends there, so most lines have no answer.`)] : n.burn?.lost?.how === 'through' ? [h('p', { className: 'lost' }, `The case burned through at ${n.burn.lost.t.toFixed(1)} s. From there on the numbers are those of a case that had held.`)] : []),
       h('figure', {}, h('figcaption', {}, h('b', {}, 'Pressure at the front of the charge, MPa'), ...(m ? [h('span', { className: 'k live' }, 'Measured')] : []), h('span', { className: 'k cond' }, 'Predicted')), trace(n, 'whole', phone() ? 340 : 900, phone() ? 220 : 260)!, h('ol', { className: 'marks' }, ...explained(q).map(([c, name, says]) => h('li', {}, h('b', { className: 'n' }, c), h('span', {}, h('b', {}, name), ` ${says}`))))),
       ...(m ? [h('div', { className: 'near' }, ...near.map(([k, pic]) => h('figure', {}, pic, h('p', {}, whyApart(k, m, n.plan)))))] : [h('p', { className: 'hint' }, 'Fire the motor on the range, and the measured trace and its column appear here.')]),
+      ...steps(n),
       ...groups.map((g) => h('section', {}, h('h3', {}, g === 'Test report' ? 'Results' : g), h('table', { className: 'twin' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Quantity'), h('th', { scope: 'col' }, 'Predicted'), h('th', { scope: 'col' }, 'Measured'))), h('tbody', {}, ...rows.filter((v) => v.group === g).map((v) => h('tr', { className: v.mark === 'note' ? 'off' : '' }, h('th', { scope: 'row' }, ...term(v.label, v.say)), h('td', { className: 'n' }, v.predicted), h('td', { className: 'n' }, v.measured))))))),
       ...(m ? [h('p', { className: 'hint' }, `The ± are two standard deviations of the measurement, and for the burn time how far the knee may lie off. ${off.length ? `${off.length === 1 ? 'One line is' : `${off.length} lines are`} shaded: there the measurement lies further from the prediction than its ±. Good gauges do that in about 1 report in 5, and then every line that comes from that gauge is off.${m.drawn ? '' : ' Or the motor is not quite as drawn.'}` : 'No line lies further from the prediction than its ±.'}`)] : []),
       h('section', {}, h('h3', {}, 'The instruments'), h('dl', { className: 'facts' }, fact('Pressure gauge', `up to ${r.range.p} MPa`, h('small', {}, `calibration ±${pc(2 * RIG.uP)}`)), fact('Load cell', `up to ${r.range.F} kN`, h('small', {}, `calibration ±${pc(2 * RIG.uF)}`)), fact('Readings', `${r.hz.toLocaleString('en-GB')} a second`, h('small', {}, `noise ${(100 * RIG.noise).toFixed(2)}% of the range, a game value`)), fact('Scale', `±${(1000 * q.weigh).toFixed(0)} g`, h('small', {}, 'the motor before and after')), fact('Throat gauge', `±${(2 * RIG.uThroat).toFixed(2)} mm`, h('small', {}, 'before and after')))),
