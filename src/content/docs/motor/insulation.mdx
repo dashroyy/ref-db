@@ -86,6 +86,44 @@ the motor:
 
 </Adv>
 
+### One thickness, or two
+
+One thickness for the whole cylinder is easy to make, but the place that the flame reaches first sets it. In some
+charges that place is small:
+
+- the gaps between segments, and the ends that burn: the insulation is bare there from ignition;
+- grooves in the bore, and a second port shape near the nozzle: the web is thinner there, so the flame comes early.
+
+If you make the insulation thick only at these places, the charge can have a larger diameter everywhere else.
+
+<Adv label="Worked example: two segments with burning ends">
+
+The motor is invented. The case has an outside diameter of 200 mm. The charge is 900 mm long, in two segments with a
+round bore of 66 mm, and both ends of each segment burn. The insulation is aramid-filled EPDM. The limit for the steel
+behind it is 150 °C, for a firing that starts at 50 °C.
+
+| Insulation | Case at the gap and the ends | Case under the rest of the charge | Propellant | Total impulse at 20 °C |
+| --- | --- | --- | --- | --- |
+| 9.5 mm everywhere | 150 °C | cooler than at the gap | 34.2 kg | 74.0 kN·s |
+| 10.2 mm there, 1.6 mm elsewhere | 149 °C | 74 °C | 39.2 kg | 85.4 kN·s |
+
+1. **The gap sets the thickness.** The insulation at the gap sees the gas for the full burn. Under the charge, the flame
+   arrives 8.7 s after ignition, only 0.1 s before the pressure falls to a tenth of its peak.
+2. **The thin part pays with propellant.** The propellant has 15% more mass, and the impulse is 15% higher, in the same
+   case.
+3. **The thick part becomes a little thicker.** With more propellant, the burn is about 1 s longer, so the gap needs
+   10.2 mm and not 9.5 mm.
+
+**The price is less protection against a bad bond.** An unbond can let the flame reach the thin insulation at ignition.
+With 9.5 mm everywhere, the case behind it stays at 150 °C or less, and the motor survives. With 1.6 mm, the steel gets
+hotter than 550 °C. In a calculation with 2500 motors, a motor was lost if its steel got hotter than 400 °C. Bad bonds
+and cracks caused the loss of 3.2% of the motors without an X-ray inspection, and of 0.1% with it. The rate of these flaws
+is an invented value of the [design game](../../game/). Do not use the percentages. Use the conclusion: thin insulation
+makes the inspection of the bond necessary
+([Grain flaws](../../make/grain-flaws/#an-unbond-at-the-end-of-the-bond-is-the-worst)).
+
+</Adv>
+
 ## The physics of charring
 
 ### Heat soaks in as the square root of time

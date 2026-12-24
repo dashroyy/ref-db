@@ -158,8 +158,8 @@ export interface Change extends Record<Effect, number> { key: string; label: str
 export const whatIf = (d: MotorDesign, sandbox: boolean, tempC = T_REF, by = 0.05, o: Order = CONTRACT): Change[] => whatIfSteps(d, sandbox, tempC, by, o).map((f) => f());
 /** The same as a list of small jobs, so that a page can do one at a time and stay quick. */
 export function whatIfSteps(d: MotorDesign, sandbox: boolean, tempC = T_REF, by = 0.05, o: Order = CONTRACT): (() => Change)[] {
-  const run = (e: MotorDesign, T = tempC) => {
-    const bb = burnBackOf(e), f = fire(e, { tempC: T, holds: true }, bb), hot = fire(e, { tempC: o.tHot, holds: true }, bb), most = maxExpected(e, hot), v = { peak: f.peak, impulse: f.impulse, mass: massOf(e, f.propMass).total, time: f.action, burst: f.burstPressure / most.p, bond: bondPeakOf(e, f, metalOf(e).heat), port: portToThroat(e, bb) };
+  const run = (e: MotorDesign, T = tempC) => { // both sides with the quick march of a charge that changes along the way
+    const bb = burnBackOf(e, 240, 32), f = fire(e, { tempC: T, holds: true }, bb), hot = fire(e, { tempC: o.tHot, holds: true }, bb), most = maxExpected(e, hot), v = { peak: f.peak, impulse: f.impulse, mass: massOf(e, f.propMass).total, time: f.action, burst: f.burstPressure / most.p, bond: bondPeakOf(e, f, metalOf(e).heat), port: portToThroat(e, bb) };
     // the limits of the results page. The impulse is a limit only in a contract, and in the cold
     return { v, ok: { burst: v.burst >= o.burstFactor, bond: bondPeakOf(e, hot, metalOf(e).heat) <= caseLimit(e, o), port: v.port >= 2, ...(sandbox ? {} : { impulse: fire(e, { tempC: o.tCold, holds: true }, bb).impulse >= o.impulse }) } as Partial<Record<Effect, boolean>> };
   };

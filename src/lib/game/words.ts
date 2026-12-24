@@ -59,6 +59,9 @@ export const WORDS: Record<string, string> = {
   // the insulation
   Thickness: 'Insulation on the tube, under the charge. Heat needs about four times as long to cross twice the thickness.',
   'Thickness at the ends': 'Insulation at the front dome and at the nozzle end, beyond the charge. The gas reaches it from ignition, so it has to be thicker than on the tube.',
+  'Where it is thick': 'The case needs the thickest insulation where the flame reaches it first: beside gaps, burning ends and grooves, and behind the shape with the thinner web. Elsewhere it can be thin.',
+  'Thickness where the flame is early': 'Insulation beside gaps, burning ends and grooves, and behind the shape with the thinner web. The other thickness is for the rest of the case.',
+  'Case where the flame is early': 'The hottest that the case gets under the thicker insulation, where the flame comes long before the end. The best split makes it as hot as the case behind the thin part.',
   'Hot case: strength ÷ pressure': 'What the case still holds at its temperature ÷ the pressure on it, at the worst moment of the burn. Below 1 it burns through. How a metal ends above the site’s curves is a game value.',
   'Charred, 20 °C firing': 'How deep the rubber got hot enough to turn into char. What is left has to keep the case cool.',
   'Peak behind it': BEHIND, 'Case behind insulation': BEHIND,
@@ -78,6 +81,17 @@ export const WORDS: Record<string, string> = {
   Segments: 'Pieces that the charge is cast in. At the gaps between them the hot gas touches the insulation from the start.',
   'Burning ends of each': 'How many ends of each segment may burn. They eat the segment shorter while the bore grows, which can keep the burning surface level.',
   'Each segment': 'Length of one piece of the charge.',
+  'Port shape': 'The shape of the hole through the charge. The flame moves away from it at the same speed everywhere, so the shape sets how the burning surface changes.',
+  'Points of the star': 'Sharp points hold the most propellant. Wide points with round corners give the gas more room, and keep the burning surface more level.',
+  'Width of a point ÷ pitch': 'How much of the way round one point takes, against the distance to the next. At 0 the point is sharp.',
+  'Corner radius of the points': 'Rounds the two corners of a wide point. A charge cracks first at a sharp corner. It gets smaller by itself where a point has no room for it.',
+  'Port at the nozzle end': 'A second shape near the nozzle, where all the gas comes together. It gives the thrust two levels, or makes room for the gas. The charge is then one piece.',
+  'Share of the length, nozzle end': 'How much of the charge has the second shape. A longer part makes a stronger start, and bares more of the case early.',
+  Grooves: 'Rings cut into a round bore. Their two faces burn as well, so the thrust starts higher. Behind each one the flame is at the case early.',
+  'Groove width': 'Along the motor. A wide groove holds less propellant. The faces burn away from each other, so the width hardly changes the thrust.',
+  'Groove diameter': 'Across the bottom of the groove. A deep one adds more burning surface, and the flame reaches the case behind it sooner.',
+  Core: 'The tool that leaves the port in the charge. With draught it is a little thicker at the nozzle end.',
+  'Draught at the nozzle end': 'How much further out the port is at the nozzle end than at the front, on each side. The charge there is thinner, so it burns out first.',
   Web: 'The thickness that burns: the shortest way of the flame from the port to the case, or to the middle of a segment if both of its ends burn.',
   'Burning area, max ÷ min': 'How much the burning surface changes during the burn. Close to 1 the pressure stays level, and the case is used well all the time.',
   'Port ÷ throat area': 'A port that is small for its throat makes the gas fast, and fast gas makes the charge burn faster near the nozzle. A usual first screen asks for 2 or more.',
@@ -103,6 +117,13 @@ export const WORDS: Record<string, string> = {
   'Area ratio': 'Exit area ÷ throat area. A larger one expands the gas further. Near the ground too much of it costs thrust.',
   'Exit Mach number': 'Speed of the gas at the exit ÷ the speed of sound in that gas.',
   'Throat to exit': 'Length of the cone along the axis.',
+  'Number of nozzles': 'Several small nozzles have short cones, so the motor is shorter. They have more wall for the same gas, and small throats wear faster.',
+  Shape: 'A straight cone lets some gas leave sideways. A contoured one opens fast and then turns the gas back to the axis, so it can be shorter for the same thrust.',
+  'Length ÷ straight 15° cone': 'Length of the contoured cone against a straight one with a half-angle of 15° and the same exit. A short one turns the gas harder and loses a little more.',
+  'Place of the nozzle': 'Behind the case, partly inside it, or at the end of a blast tube. Inside, the motor is shorter, but hot gas is on both sides of the nozzle.',
+  'Nozzle inside the case ÷ diameter': 'How far the throat moves into the case. The motor gets shorter by it, and a little of the thrust is lost.',
+  'Tube length ÷ diameter': 'Length of the blast tube against the case diameter. Something else can stand round it, but the tube adds mass, and its wall is hot from ignition.',
+  'Tube area ÷ throat area': 'A wide tube keeps the gas slow, so little pressure is lost. A narrow one leaves more room round it.',
   'Exit ÷ outside pressure': 'Pressure of the jet at the exit ÷ that of the air outside. 1 is a perfect match. Below about 0.4 the jet comes off the wall of the cone, and the rest of the cone does nothing. That happens in the tail of nearly every firing.',
   'Jet off the wall': 'At a low pressure the air outside pushes in behind the jet, which then leaves the wall of the cone (separation). The cone beyond that place gives no thrust.',
   'Combustion not finished': 'Some of the gas leaves before all in it has burned. The longer it stays in the chamber, the less is lost. The size of this loss is a game value.',
@@ -112,6 +133,10 @@ export const WORDS: Record<string, string> = {
   Class: 'Strength class of the bolts. The first number × 100 is about the tensile strength in MPa: 8.8, 10.9 and 12.9 give 800, 1040 and 1220 MPa.',
   'Seal diameter': 'The bore that the O-ring seals. The pressure pushes on the closure over this whole area.',
   'Thread length': 'Length of the thread, as drawn. Half of it is counted to carry the load in shear.',
+  Joint: 'What holds the aft closure on the case: bolts through a flange, a thread, or a row of pins.',
+  Pins: 'Number of pins round the case. More of them share the load, but each one needs a hole, and the metal between two holes must not tear.',
+  'Pin diameter': 'A thick pin holds more in shear, but its hole takes more out of the ring and the closure.',
+  'Pinned joint': 'The pressure at which the first part of the joint goes: the pins in shear, a hole that is crushed, or the ring between two holes.',
   'Closure blows off at': 'The pressure that breaks the bolts, or shears the thread, or opens the ring round the thread. Bending of the flange, prying and preload are left out.',
   Section: 'Thickness of the ring.',
   'Usual range': 'Typical temperatures for this rubber in a seal that does not move. A seal that is too cold gets stiff and can leak.',
@@ -128,6 +153,9 @@ export const WORDS: Record<string, string> = {
   'Growth of the throat': 'How much larger the area of the throat is after the firing. The insert, the gas, the pressure and the time set it.',
   'Outside of the case': 'The hottest that the outer surface gets, often long after the burn. Something that cannot take the heat is close to it.',
   'Peak thrust': 'The highest push at any moment, in the hottest firing. The structure that holds the motor has to take it.',
+  'Boost ÷ sustain thrust': 'Mean thrust while the first quarter of the impulse is made ÷ mean thrust from 40 to 90% of it, at 20 °C. Two shapes in one charge make two levels.',
+  'Evenness of the sustain': 'Largest ÷ smallest thrust while the motor makes 40 to 90% of its impulse, at 20 °C. 1 is a perfectly level push.',
+  'Slim tail behind the case': 'Something has to fit round the back of the motor. A blast tube sets the nozzle that far behind the case, and is much thinner than the case.',
   // the range
   // the order, the call and the score
   'Your call': `What you expect from the first motor: peak pressure, action time and impulse. Each of the three numbers has 100 points when it is exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score, and only the first firing of an order counts.`,
@@ -144,8 +172,8 @@ export const WORDS: Record<string, string> = {
   'Erosive burning': 'Fast gas along the port strips more heat into the charge, which then burns faster near the nozzle. 1 is the usual strength, and 0 leaves it out.',
   'Humidity of the air': 'Part of the exhaust can take up water, and makes a thicker white trail in humid air.',
 };
-/** The explanation of a label, if there is one. A goal such as "Web ≥ 30 mm" is explained by its first words. */
-export const wordFor = (label: string): string | undefined => { const k = Object.hasOwn(WORDS, label) ? label : label.replace(/ (?=[≤≥\d]).*$/, ''); return Object.hasOwn(WORDS, k) ? WORDS[k] : undefined; };
+/** The explanation of a label, if there is one. A goal such as "Web ≥ 30 mm" is explained by its first words, and a size of the port at the nozzle end as the same size of any port. */
+export const wordFor = (label: string): string | undefined => { const k = Object.hasOwn(WORDS, label) ? label : label.replace(/, nozzle end$| (?=[≤≥\d]).*$/, ''); return Object.hasOwn(WORDS, k) ? WORDS[k] : undefined; };
 
 /** A true minus sign for every hyphen that stands before a number and not inside a word: "-40" and "25 to -5", but "Thin-wall" and "Ti-6Al-4V" stay. */
 export const minus = (s: string) => s.replace(/(^|[\s(=×÷→≈~£])-(?=[\d.])/g, '$1−');

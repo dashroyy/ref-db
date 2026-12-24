@@ -3,8 +3,10 @@
 import { idOf, readDesign } from './contract.ts';
 import type { MotorDesign } from './motor.ts';
 
-/** The same motor, down to the name and the paint. The order in which its choices were made does not count. (The motor alone: compare idOf.) */
+/** The same motor, down to the name and the paint. The order in which its choices were made does not count. */
 export const sameDesign = (a: MotorDesign, b: MotorDesign) => a === b || (a.name === b.name && a.paint === b.paint && idOf(a) === idOf(b));
+/** The same motor to build and fire, whatever its name and paint. */
+export const sameMotor = (a: MotorDesign, b: MotorDesign) => a === b || idOf(a) === idOf(b);
 
 /** The end of a link, from the #: the design in UTF-8, so that a name in any alphabet gets through, as base64 that is safe in an address. */
 export function linkOf(d: MotorDesign): string {
