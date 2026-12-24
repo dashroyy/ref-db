@@ -12,14 +12,15 @@ export interface Dot { o: Option; no: string | null }
 /** `changed`: the player has chosen another axis. */
 export function makePlot(changed: () => void) {
   const kept: { on: boolean; axes: Record<string, unknown> } = (() => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { on: v?.on === true, axes: v?.axes && typeof v.axes === 'object' ? v.axes : {} }; } catch { return { on: false, axes: {} }; } })(), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* private window */ } };
-  const side = (id: string, label: string) => { const s = h('select', { id, onchange: () => { kept.axes[c!.key] = [low.value, up.value]; keep(); draw(); changed(); } }); return [s, h('div', { className: 'field pick' }, h('label', { htmlFor: id }, label), s)] as const; };
+  let had: [x: string, y: string] = ['', ''];
+  const side = (id: string, label: string) => { const s = h('select', { id, onchange: () => { if (low.value === up.value) (s === low ? up : low).value = had[s === low ? 0 : 1]; /* the two change places */ kept.axes[c!.key] = had = [low.value, up.value]; keep(); draw(); changed(); } }); return [s, h('div', { className: 'field pick' }, h('label', { htmlFor: id }, label), s)] as const; };
   const [up, upRow] = side('pick-y', 'Vertical axis'), [low, lowRow] = side('pick-x', 'Horizontal axis'), plot = h('div', { id: 'pick-p', role: 'listbox', tabIndex: -1, 'aria-describedby': 'pick-k' }), note = h('div', { id: 'pick-n' });
   const el = h('div', { id: 'pick-c', hidden: true }, upRow, plot, lowRow, note, h('p', { id: 'pick-k', className: 'sr' }, 'The arrows left and right follow the horizontal axis, up and down the vertical one.'));
   let c: Choice | null = null, dots: Dot[] = [], now = '', at = '', motor: Axis[] = [], chart: Chart | null = null;
 
   const all = () => [...axesOf(c!), ...motor], axis = (key: string) => all().find((a) => a.key === key)!;
   /** The two axes of this list: those of last time, or the first ones. */
-  const chosen = (): [string, string] => { const v = kept.axes[c!.key]; return Array.isArray(v) && v.length === 2 && v.every((k) => all().some((a) => a.key === k)) ? [v[0], v[1]] : FIRST[c!.key]; };
+  const chosen = (): [string, string] => { const v = kept.axes[c!.key]; return Array.isArray(v) && v.length === 2 && v[0] !== v[1] && v.every((k) => all().some((a) => a.key === k)) ? [v[0], v[1]] : FIRST[c!.key]; };
   const own = (a: Axis) => motor.includes(a), value = (a: Axis, o: Option) => `${sayValue(a.of(o)!)}${a.star?.(o) ? '*' : ''}`;
   const pen = document.createElement('canvas').getContext('2d')!, wide = (text: string) => pen.measureText(text).width;
 
@@ -65,7 +66,7 @@ export function makePlot(changed: () => void) {
     /** The points of a list. `is`: the option that the motor has. `here`: the axes that depend on this motor, undefined until they are worked out. */
     fill(q: Choice, list: Dot[], is: string, here: Axis[]) {
       const first = c?.key !== q.key; c = q; dots = list; now = at = is; motor = here; const [x, y] = first ? chosen() : [low.value, up.value], group = (label: string, some: Axis[]) => h('optgroup', { label }, ...some.map((a) => h('option', { value: a.key }, a.label)));
-      for (const [s, v] of [[low, x], [up, y]] as const) { s.replaceChildren(group('Properties', axesOf(q)), group('This motor with each', here)); s.value = v; } draw();
+      for (const [s, v] of [[low, x], [up, y]] as const) { s.replaceChildren(group('Properties', axesOf(q)), group('This motor with each', here)); s.value = v; } had = [x, y]; draw();
     },
     /** One more number of this motor is worked out. The chart is drawn when it has them all. */
     fresh() { if (c && !chart && [low, up].some((s) => own(axis(s.value)))) draw(); },

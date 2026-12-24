@@ -10,7 +10,7 @@
 import { SANDBOX, choose, getField, readDesign } from './contract.ts';
 import { freeName } from './link.ts';
 import { propOf, type MotorDesign } from './motor.ts';
-import { cleanName } from './naming.ts';
+import { LONGEST, cleanName } from './naming.ts';
 import type { Choice, Option } from './options.ts';
 
 /** `base`: the listed propellant that it was made from. What is not in `burn` and `mix` is still that of the base: its smoke, its wear of the throat and its answer to the temperature. */
@@ -31,11 +31,13 @@ export function readMixes(text: string | null): OwnMix[] {
   let all: unknown; try { all = JSON.parse(text ?? '[]'); } catch { return []; } if (!Array.isArray(all)) return [];
   let out: OwnMix[] = []; for (const v of all) { const s = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, d = readDesign({ ...SANDBOX, propellant: s.base, burn: s.burn, mix: s.mix, mixName: s.name }), m = d && mixOf(d); if (m?.name) out = keepMix(out, m).all; } return out;
 }
+/** This name, or the next that is free. A long one gives up its end for the number, because a name that is longer than cleanName allows would be cut when a design with it is read. */
+const nextName = (name: string, all: OwnMix[]): string => { let as = freeName(name, all); for (let most = LONGEST - 2; cleanName(as) !== as; most--) as = freeName(`${cleanName(name, most)} 2`, all); return as; };
 /** One more, under its own name or the next that is free. `as` is that name, or null if the list is full. */
-export function keepMix(all: OwnMix[], m: OwnMix): { all: OwnMix[]; as: string | null } { if (all.length >= MOST_OWN) return { all, as: null }; const as = freeName(cleanName(m.name) || UNNAMED_MIX, all); return { all: [...all, { ...m, name: as }], as }; }
+export function keepMix(all: OwnMix[], m: OwnMix): { all: OwnMix[]; as: string | null } { if (all.length >= MOST_OWN) return { all, as: null }; const as = nextName(cleanName(m.name) || UNNAMED_MIX, all); return { all: [...all, { ...m, name: as }], as }; }
 /** Other numbers under the same name. */
 export const putMix = (all: OwnMix[], m: OwnMix): OwnMix[] => all.map((q) => (q.name === m.name ? m : q));
-export function renameMix(all: OwnMix[], from: string, to: string): { all: OwnMix[]; as: string } { const name = cleanName(to), as = name && name !== from ? freeName(name, all.filter((q) => q.name !== from)) : from; return { all: all.map((q) => (q.name === from ? { ...q, name: as } : q)), as }; }
+export function renameMix(all: OwnMix[], from: string, to: string): { all: OwnMix[]; as: string } { const name = cleanName(to), as = name && name !== from ? nextName(name, all.filter((q) => q.name !== from)) : from; return { all: all.map((q) => (q.name === from ? { ...q, name: as } : q)), as }; }
 export const dropMix = (all: OwnMix[], name: string): OwnMix[] => all.filter((q) => q.name !== name);
 
 /** The option of each is `own0`, `own1` … A named one that only this design has, from a link for example, stands among them too. */
