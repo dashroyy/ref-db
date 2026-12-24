@@ -4,7 +4,7 @@
 // the cells: a clean propellant shows them, a smoky one shows a dense body. The ragged edge and the burning with the air are drawn.
 import * as THREE from 'three';
 import { rng } from './materials.ts';
-import { JET, NOZ, type Level } from '../lib/game/exhaust.ts';
+import { HEIGHT, JET, LENGTH, NOZ, type Level } from '../lib/game/exhaust.ts';
 
 /** Tileable 3D noise, two channels: soft and fine. */
 export function noise3(size = 48) {
@@ -41,10 +41,12 @@ vec4 field(float x, float r){
 
 const FRAG = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uN; uniform float uT, uPower, uSteps, uLen, uFlame, uAsh, uHaze, uSoot, uClean; uniform vec3 uCam, uAmb, uTone; uniform float uView;
+uniform sampler3D uN; uniform float uT, uPower, uSteps, uLen, uFlame, uAsh, uHaze, uSoot, uClean, uReach, uGrow, uCool, uHot, uThin, uVeil, uGain, uRag, uAir; uniform vec3 uCam, uAmb, uTone, uTint; uniform float uView;
 varying vec3 vP; ${FIELD}
 const float SLOPE = 0.24;
 float hash(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+// the light of a glowing body in red, green and blue, 1 in red at 2500 K. It falls ten times by 2000 K: so a camera that is set for daylight sees white, then a thin rim of yellow and orange, and then nothing
+vec3 glow(float K){ return exp(-vec3(23600.0, 26400.0, 31200.0) * (1.0 / K - 1.0 / 2500.0)) * vec3(1.0, 0.44, 0.125); }
 void main(){
   vec3 o = uCam, d = normalize(vP - uCam);
   // the part of the ray inside the cone r = SLOPE (x - xa) and the slab 0 < x < uLen
@@ -57,38 +59,40 @@ void main(){
   t0 = max(max(t0, min(sa, sb)), 0.0); t1 = min(t1, max(sa, sb));
   if (t1 <= t0) discard;
   // the steps lie closer together near the axis, where the cells are
-  float aa = max(dot(d.yz, d.yz), 1e-4), tc = clamp(-dot(o.yz, d.yz) / aa, t0, t1), w = uR0 * (1.3 + 0.16 * max(0.0, o.x + d.x * tc) / uR0) / sqrt(aa), ua = asinh((t0 - tc) / w), du = (asinh((t1 - tc) / w) - ua) / uSteps, e = exp(ua + du * fract(hash(gl_FragCoord.xy) + uT * 7.13)), eu = exp(du);
-  vec3 L = vec3(0.0); float T = 1.0, on = min(1.0, uPower * 2.2), hot = 0.0;
+  float aa = max(dot(d.yz, d.yz), 1e-4), tc = clamp(-dot(o.yz, d.yz) / aa, t0, t1), w = uR0 * (1.3 + 0.16 * max(0.0, o.x + d.x * tc) / uR0) / sqrt(aa), ua = asinh((t0 - tc) / w), du = (asinh((t1 - tc) / w) - ua) / uSteps, h = fract(hash(gl_FragCoord.xy) + uT * 7.13), e = exp(ua + du * (uView < 0.5 ? 0.375 + 0.25 * h : h)), eu = exp(du); // a full step of chance would show as a hatch along the rim
+  vec3 L = vec3(0.0); float T = 1.0, on = min(1.0, uPower * 2.2), reach = uReach * uGrow;
   for (int i = 0; i < 96; i++){
     if (float(i) >= uSteps || T < 0.02) break;
     vec3 p = o + d * (tc + 0.5 * w * (e - 1.0 / e)); float ds = 0.5 * w * (e + 1.0 / e) * du; e *= eu;
-    float x = p.x, X = x / uR0, r = length(p.yz) / uR0;
-    float n1 = texture(uN, vec3(x * 0.42 - uT * 5.2, p.yz * 0.75)).r, n2 = texture(uN, vec3(x * 1.5 - uT * 15.0, p.yz * 2.6 + 0.3)).g;
-    float n3 = texture(uN, vec3(x * 3.4 - uT * 26.0, p.yz * 5.6 + 0.6)).g, ridge = 1.0 - abs(2.0 * n2 - 1.0), c2 = smoothstep(0.03, 0.12, ds), c3 = smoothstep(0.01, 0.05, ds); // folds in the shear layer. Detail finer than a step would turn into dots, so it fades out where the steps are long
+    float x = p.x, X = x / uR0, q = X / reach; if (uView < 0.5) p.yz += uR0 * min(0.016 * X, 0.7) * uRag * vec2(sin(x * 3.1 - uT * 41.0) + 0.6 * sin(x * 7.7 - uT * 83.0), 0.8 * cos(x * 3.7 - uT * 47.0)); // the jet snakes a little
+    float r = length(p.yz) / uR0;
+    float n1 = texture(uN, vec3(x * (uView < 0.5 ? 0.34 : 0.42) - uT * 5.2, p.yz * 0.75)).r, n2 = texture(uN, vec3(x * (uView < 0.5 ? 0.95 : 1.5) - uT * 15.0, p.yz * 2.6 + 0.3)).g;
+    float n3 = texture(uN, vec3(x * (uView < 0.5 ? 1.7 : 3.4) - uT * 26.0, p.yz * 5.6 + 0.6)).g, ridge = 1.0 - abs(2.0 * n2 - 1.0), c2 = smoothstep(0.03, 0.12, ds), c3 = smoothstep(0.01, 0.05, ds); // folds in the shear layer. Detail finer than a step would turn into dots, so it fades out where the steps are long
     float turb = (n1 - 0.5) * mix(1.5, 3.4, smoothstep(25.0, 80.0, X)) * smoothstep(6.0, 40.0, X) + (ridge - 0.62) * 0.75 * (1.0 - 0.8 * c2) * smoothstep(1.0, 14.0, X) + (n3 - 0.5) * 0.6 * (1.0 - c3) * smoothstep(0.0, 7.0, X);
+    if (uView < 0.5) { // as the eye sees it
+      turb = ((n1 - 0.5) * mix(0.55, 1.5, smoothstep(12.0, 44.0, X)) + (n2 - 0.5) * 0.62 * (1.0 - 0.6 * c2) + (n3 - 0.5) * 0.34 * (1.0 - c3)) * smoothstep(0.0, 12.0, X); if (turb < 0.0) turb *= 1.0 - 0.7 * smoothstep(0.42, 0.85, q); /* outwards the folds get weaker towards the tail, or the flame would open like a trumpet */ vec4 f = field(X / uGrow, max(0.0, r * (1.0 + turb * uRag * smoothstep(0.1, 1.1, r)))); float Y = clamp(f.a, 0.0, 1.0) * smoothstep(1.0, 0.8, r / (1.7 + SLOPE * X)); if (Y < 0.004) continue;
+      // the exhaust burns with the air where enough of it is left. That share rises along the jet, so the outline of the flame closes, and its end is torn
+      float rho = 0.352 / f.z * exp(f.y), load = Y * rho, tear = (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.8 * (1.0 - 0.6 * c2), th = max(0.03, (0.050 + 0.20 * q * q * q) * (1.0 + tear * uRag * smoothstep(0.3, 1.0, q) * 1.2));
+      float hot = smoothstep(th, th * 2.6, Y) * smoothstep(1.22, 0.98, q), core = smoothstep(0.80, 0.98, Y) * exp(-X / 24.0);
+      float K = mix(1500.0, uHot, sqrt(hot)) + 170.0 * (n2 - 0.5) - 420.0 * smoothstep(0.6, 1.1, q) - 1150.0 * uCool; K = mix(K, clamp(mix(uHot - 60.0 + 300.0 * (f.z - 1.45), uHot - 820.0 + 1000.0 * (f.z - 1.2), uClean), 1300.0, 2900.0) - 1150.0 * uCool, 0.85 * core); // in the core, before it burns, the cells of the solver: hot where a shock has pressed the gas together
+      float kh = hot * mix(mix(0.5 + 0.6 * smoothstep(2.0, 18.0, X), 0.16 + 1.1 * pow(smoothstep(1.0, 18.0, X), 1.4), uClean), 1.0, core) * (uThin + uAsh * load * (1.0 - 0.75 * smoothstep(0.6, 1.0, q))) * mix(1.0, clamp(exp(0.8 * f.y), 0.25, 2.0), core) * (0.55 + 0.9 * n2), ks = uVeil * Y * (1.0 - hot) * smoothstep(0.35, 1.0, q) * smoothstep(0.02, 0.10 + 0.2 * n1, Y); // ks: what the flame leaves is smoke
+      float k = (kh + ks) * smoothstep(uLen, uLen * 0.45, x) * on, near = exp(-max(0.0, q - 0.75) * 2.6);
+      vec3 em = kh * glow(max(K, 900.0)) * uTint * uGain + ks * uTone * (uAmb * (0.75 + 0.5 * n1) + vec3(1.0, 0.46, 0.17) * 0.05 * uGain * near * near);
+      L += T * em * on * smoothstep(uLen, uLen * 0.45, x) * (1.0 - exp(-k * ds)) / max(k, 1e-4); T *= exp(-k * ds); continue;
+    }
     vec4 f = field(X, max(0.0, r * (1.0 + turb * smoothstep(0.1, 1.1, r)) ));
-    // the solution is a mean. A real edge is made of eddies: smoke or clean air, and little in between
+    // for the sensors. The solution is a mean. A real edge is made of eddies: smoke or clean air, and little in between
     float far = max(1.0, X / 37.0), wide = r / far, edge = 0.05 + 0.34 * smoothstep(3.0, 30.0, X) * n1 + 0.16 * smoothstep(1.0, 12.0, X) * (1.0 - n2);
     float Y = clamp(f.a, 0.0, 1.0); Y *= smoothstep(edge * (0.55 - 0.25 * c2), edge * (1.25 + 0.9 * c2), Y * far) * smoothstep(1.0, 0.75, r / (1.7 + SLOPE * X)) * smoothstep(6.5, 4.5, wide); if (Y < 0.006) continue;
-    float fade = smoothstep(uLen, uLen * 0.4, x), Tk = 1000.0 * f.z + 3400.0 * uFlame * Y * (1.0 - Y) * smoothstep(0.02, 0.3, Y) * exp(-X / 75.0), ef = exp(f.y), rho = 352.0 / Tk * ef;
-    float load = Y * rho, cold = 1.0 - smoothstep(330.0, 520.0, Tk), thin = uView > 0.5 ? 1.0 : mix(0.30, 1.0, smoothstep(8.0, 45.0, X)), sig = load * (uAsh * thin + uHaze * cold) + uSoot * Y * 0.2, gas = load * 1.6; // young particles are hot and small, so the flame is clearer than the smoke
-    vec3 em;
-    if (uView > 0.5) em = (sig * 0.5 + gas) * exp(-vec3(13300.0, 15700.0, 19300.0) * (1.0 / Tk - 1.0 / 2400.0)) * vec3(1.0, 0.50, 0.17) * uFlame * 62.0; // for the sensors: black body
-    else {
-      float P = clamp(ef, 0.25, 3.0), old = exp(-X / 30.0), Tc = 1000.0 * f.z, core = smoothstep(0.45, 0.95, Y), rim = 4.0 * Y * (1.0 - Y) * smoothstep(0.03, 0.3, Y), lick = 0.35 + 1.5 * n2 * n2 + 0.5 * ridge * ridge;
-      vec3 bb = exp(-vec3(5600.0, 7900.0, 11800.0) * (1.0 / max(Tc, 500.0) - 1.0 / 1750.0)) * vec3(1.0, 0.60, 0.27);
-      em = gas * bb * P * uFlame * mix(26.0, 62.0, uClean) // the gas: brightest where a shock has pressed it together
-        + load * uAsh * thin * vec3(1.0, 0.55, 0.20) * mix(vec3(1.0, 0.92, 0.80), vec3(1.0, 0.60, 0.32), smoothstep(4.0, 34.0, X)) * uFlame * 1.35 * lick * mix(0.45, 1.5, smoothstep(-0.9, 0.7, f.y)) * old * (0.35 + 0.65 * core) // hot particles
-        + rim * vec3(1.0, 0.33, 0.055) * uFlame * lick * mix(5.5, 3.6, uClean) * smoothstep(-2.0, 9.0, X) * old // the outer layer burns with the air
-        + sig * uTone * (uAmb * smoothstep(2.0, 24.0, X) + vec3(1.0, 0.42, 0.13) * 0.42 * uFlame * old);
-    }
-    float k = (sig + gas * 0.15) * fade * on;
-    L += T * em * fade * on * (1.0 - exp(-k * ds)) / max(k, 1e-4); T *= exp(-k * ds); hot = max(hot, Tk * smoothstep(0.02, 0.25, Y));
+    float fade = smoothstep(uLen, uLen * 0.4, x), Tk = 1000.0 * f.z + 3400.0 * uFlame * Y * (1.0 - Y) * smoothstep(0.02, 0.3, Y) * exp(-X / 75.0), rho = 352.0 / Tk * exp(f.y);
+    float load = Y * rho, cold = 1.0 - smoothstep(330.0, 520.0, Tk), sig = load * (uAsh + uHaze * cold) + uSoot * Y * 0.2, gas = load * 1.6, k = (sig + gas * 0.15) * fade * on;
+    vec3 em = (sig * 0.5 + gas) * exp(-vec3(13300.0, 15700.0, 19300.0) * (1.0 / Tk - 1.0 / 2400.0)) * vec3(1.0, 0.50, 0.17) * uFlame * 62.0; // black body
+    L += T * em * fade * on * (1.0 - exp(-k * ds)) / max(k, 1e-4); T *= exp(-k * ds);
   }
   float al = 1.0 - T, lum = dot(L, vec3(0.3, 0.5, 0.2));
   if (uView > 1.5) { gl_FragColor = vec4(vec3(0.5, 0.3, 1.0) * min(lum * 0.09, 3.0) + vec3(1.0) * pow(min(lum * 0.055, 1.6), 3.0), 0.0); return; } // UV: flame only, smoke is clear
   if (uView > 0.5) { float a2 = clamp(1.0 - exp(-lum * 0.55 - al), 0.0, 1.0); gl_FragColor = vec4((90.0 + 2100.0 * (1.0 - exp(-lum * 0.11))) * a2, 0.0, 0.0, a2); return; } // IR: drawn, not measured
-  gl_FragColor = vec4(L, al);
+  gl_FragColor = vec4(uAir * 14.0 * (1.0 - exp(-L / 14.0)), al); // each colour of the sensor fills up, and what is much too bright turns white
 }`;
 
 /** The section: a flat cut through the chamber, the nozzle and the jet, in the false colours of the flow panel. In the chamber the state of the gas changes along the axis only.
@@ -121,7 +125,7 @@ export function makePlume(exitR: number) {
   const geo = new THREE.BoxGeometry(LEN, 2 * W, 2 * W); geo.translate(LEN / 2, 0, 0);
   const none = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); none.needsUpdate = true;
   const shared = { tA: { value: none as THREE.Texture }, tB: { value: none as THREE.Texture }, uK: { value: 0 }, uFa: { value: 1 }, uFb: { value: 1 }, uR0: { value: exitR }, uPower: { value: 0 } };
-  const u = { ...shared, uN: { value: noise3() }, uT: { value: 0 }, uSteps: { value: 40 }, uFlame: { value: 1 }, uAsh: { value: 30 }, uHaze: { value: 0 }, uSoot: { value: 0 }, uClean: { value: 0 }, uTone: { value: new THREE.Vector3(0.8, 0.79, 0.78) }, uAmb: { value: new THREE.Vector3(0.1, 0.11, 0.14) }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() }, uView: { value: 0 } };
+  const u = { ...shared, uN: { value: noise3() }, uT: { value: 0 }, uSteps: { value: 40 }, uFlame: { value: 1 }, uAsh: { value: 30 }, uHaze: { value: 0 }, uSoot: { value: 0 }, uClean: { value: 0 }, uAir: { value: 1 }, uReach: { value: 44 }, uGrow: { value: 1 }, uCool: { value: 0 }, uHot: { value: 2500 }, uThin: { value: 6 }, uVeil: { value: 0 }, uGain: { value: 40 }, uRag: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector3(0.8, 0.79, 0.78) }, uAmb: { value: new THREE.Vector3(0.1, 0.11, 0.14) }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() }, uView: { value: 0 } };
   const vertexShader = 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   const mat = new THREE.ShaderMaterial({ uniforms: u, fragmentShader: FRAG, vertexShader, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.FrontSide });
   const mesh = new THREE.Mesh(geo, mat), box = new THREE.Box3(new THREE.Vector3(0, -W, -W), new THREE.Vector3(LEN, W, W));
@@ -147,11 +151,15 @@ export function makePlume(exitR: number) {
     const port = room.filter(([, r]) => r < 0); if (port.length) cutU.uPort.value.set(port[0][0], port[port.length - 1][0]);
     strip(gas, outline(Infinity)); if (!walls) return; const l = walls, r0 = shared.uR0.value, from = l.x[0] * r0, pts: [number, number, number, number][] = [...outline(from - 1e-4), [from, l.r[0] * r0, l.r[0] * r0, -1]], n = l.x.length - 1; for (let i = 0; i <= n; i++) pts.push([l.x[i] * r0, l.r[i] * r0, l.r[i] * r0, i / n]); strip(inner, pts);
   };
+  // The stand-in of the solver keeps a core of 22 exit radii, where a solved jet has mixed after about 10, and it has no long shoulders: the flame would open like a cone until the first case is solved. So its mixing is drawn again here, after the solved ones
+  const drafts = new WeakMap<Float32Array, Float32Array>(), mixed = (l: Level) => {
+    if (l.solved) return l.jet; let d = drafts.get(l.jet); if (d) return d; drafts.set(l.jet, (d = l.jet.slice()));
+    for (let a = 0; a < JET.w; a++) for (let b = 0; b < JET.h; b++) { const q = 4 * (b * JET.w + a), x = (LENGTH * (a + 0.5)) / JET.w, r = Math.max(0, HEIGHT * ((b + 0.5) / JET.h) ** JET.bend - Math.max(0, 1.1 - 0.065 * x)) / (0.05 + 0.053 * x), y = 1 / (1 + r * r) / (1 + (x / 27) ** 2.6), old = l.jet[q + 3], own = old > 0.05 ? (l.jet[q + 2] - (1 - old) * 0.293) / old : 0.55 * (l.tc / 1000); d[q] = l.jet[0] * y; d[q + 2] = y * own + (1 - y) * 0.293; d[q + 3] = y; } return d; };
   const maps = new Map<Float32Array, THREE.Texture>(), tex = (l: Float32Array, w = JET.w, hh = JET.h) => { let t = maps.get(l); if (!t) { t = upload(l, w, hh); maps.set(l, t); if (maps.size > 28) { const [k, old] = maps.entries().next().value!; if (![shared.tA.value, shared.tB.value, cutU.nA.value, cutU.nB.value].includes(old)) { old.dispose(); maps.delete(k); } } } return t; };
   return {
     mesh, cut, u, cutU,
     /** The flow to draw: two solved cases and the place between them. */
-    flow(a: Level, b: Level, k: number, shift: number) { cutU.nA.value = tex(a.noz, NOZ.w, NOZ.h); cutU.nB.value = tex(b.noz, NOZ.w, NOZ.h); cutU.uShift.value = shift; ready = a.solved; if (!walls || walls.key !== a.key || walls.solved !== a.solved) { walls = a; line(); } const L = a.first + (b.first - a.first) * k; shared.tA.value = tex(a.jet); shared.tB.value = tex(b.jet); shared.uK.value = k; shared.uFa.value = a.first / L; shared.uFb.value = b.first / L; },
+    flow(a: Level, b: Level, k: number, shift: number) { cutU.nA.value = tex(a.noz, NOZ.w, NOZ.h); cutU.nB.value = tex(b.noz, NOZ.w, NOZ.h); cutU.uShift.value = shift; ready = a.solved; if (!walls || walls.key !== a.key || walls.solved !== a.solved) { walls = a; line(); } const L = a.first + (b.first - a.first) * k; shared.tA.value = tex(mixed(a)); shared.tB.value = tex(mixed(b)); shared.uK.value = k; shared.uFa.value = a.first / L; shared.uFb.value = b.first / L; },
     /** The radius of the exit, and the outline of the chamber from the head to the nozzle (x from the exit, radius); a radius below 0 stands for the bore of the charge. */
     size(r0: number, chamber: [number, number][]) { shared.uR0.value = r0; room = chamber; walls = null; gasU.uHead.value = cutU.uHead.value = chamber[0][0]; line(); jetCut.geometry.dispose(); jetCut.geometry = new THREE.PlaneGeometry(40 * r0, 14 * r0).translate(20 * r0, 0, 0); },
     /** The outline of the chamber again, when the ends of the charge have burned back. */

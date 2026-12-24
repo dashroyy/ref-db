@@ -25,7 +25,7 @@ import { makeReport } from './report.ts';
 import { makeLearn } from './learn.ts';
 import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
 import { makeRange } from './range.ts';
-import { makeCamera, type Place } from './camera.ts';
+import { following, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
 import { makeDims } from './dims.ts';
 import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
@@ -67,15 +67,15 @@ const QUALITY = {
 };
 type Q = keyof typeof QUALITY;
 
-// The end of the picture: heat haze round the plume, a soft vignette and a little grain
+// The end of the picture: the air shakes behind and above the jet (uA to uB is the jet on the screen), a soft vignette and a little grain
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, uA: { value: new THREE.Vector2() }, uB: { value: new THREE.Vector2() }, uHaze: { value: 0 }, uT: { value: 0 }, uAsp: { value: 1.6 }, uExp: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, uA: { value: new THREE.Vector2() }, uB: { value: new THREE.Vector2() }, uHaze: { value: 0 }, uT: { value: 0 }, uAsp: { value: 1.6 }, uExp: { value: 1 }, uVig: { value: 0.75 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: /* glsl */ `uniform sampler2D tDiffuse; uniform vec2 uA, uB; uniform float uHaze, uT, uAsp, uExp; varying vec2 vUv;
-    void main(){ vec2 k = vec2(uAsp, 1.0), p = vUv * k, a = uA * k, b = uB * k, ab = b - a; float s = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0), d = length(p - a - ab * s);
-      float m = uHaze * exp(-d * d * 90.0) * smoothstep(0.0, 0.06, d + 0.03);
-      vec2 w = vec2(sin(p.y * 95.0 + uT * 23.0) + sin(p.x * 71.0 - uT * 31.0), cos(p.x * 88.0 - uT * 27.0) + sin(p.y * 63.0 + uT * 19.0)) * 0.0011 * m;
-      vec3 c = texture2D(tDiffuse, vUv + w).rgb; vec2 v = vUv - 0.5; c *= 1.0 - dot(v, v) * 0.75;
+  fragmentShader: /* glsl */ `uniform sampler2D tDiffuse; uniform vec2 uA, uB; uniform float uHaze, uT, uAsp, uExp, uVig; varying vec2 vUv;
+    void main(){ vec2 k = vec2(uAsp, 1.0), p = vUv * k, a = uA * k, ab = uB * k - a; float len = max(length(ab), 0.05), along = dot(p - a, ab) / (len * len), s = clamp(along, 0.0, 1.7); vec2 off = (p - a - ab * s) / len - vec2(0.0, 0.05 * s); // in lengths of the jet, so that it is as strong from near and from far
+      float m = uHaze * exp(-dot(off, off) / (0.004 + 0.011 * s)) * smoothstep(0.0, 0.12, along) * smoothstep(1.7, 1.1, along); vec2 g = (p - a) / len;
+      vec2 w = vec2(sin(g.y * 95.0 + g.x * 31.0 - uT * 23.0) + sin(g.x * 71.0 - g.y * 40.0 - uT * 47.0), cos(g.x * 88.0 + g.y * 23.0 - uT * 41.0) + sin(g.y * 63.0 - g.x * 50.0 - uT * 19.0)) * 0.0008 * len * m;
+      vec3 c = texture2D(tDiffuse, vUv + w / k).rgb; vec2 v = vUv - 0.5; c *= 1.0 - dot(v, v) * uVig;
       c = max(c, 0.0) * uExp; // the grain is about one step of the screen at any brightness: the tone curve and the gamma come after it, so it is divided by their slope here
       c += (fract(sin(dot(gl_FragCoord.xy + fract(uT) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * (0.0004 + 0.012 * pow(dot(c, vec3(0.3, 0.6, 0.1)), 0.58));
       gl_FragColor = vec4(max(c, 0.0), 1.0); }`,
@@ -90,7 +90,7 @@ function start() {
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
   // the range is built when something first asks for it, or while the player rests at the bench
   let yard: ReturnType<typeof makeRange> | null = null;
-  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, env); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); world(); seeing(); yard.quality(QUALITY[q]); } return yard; };
+  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, renderer, weak); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); yard.quality(QUALITY[q]); world(); seeing(); } return yard; };
   const range = new Proxy({} as ReturnType<typeof makeRange>, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(34, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
@@ -132,7 +132,7 @@ function start() {
   let view: View = 'normal', sensors = false, wide = true, skip = false, heat: Heat | null = null, layer: 'none' | 'flow' | 'map' | 'wear' | 'stress' = 'none', flowOf: FlowOf = 'mach', fan: Firing[] = [];
 
   // ---- the picture ----
-  let composer!: EffectComposer, renderPass!: RenderPass, ao: GTAOPass | null = null, finish!: ShaderPass, sensor: ShaderPass | null = null;
+  let composer!: EffectComposer, renderPass!: RenderPass, ao: GTAOPass | null = null, finish!: ShaderPass, sensor: ShaderPass | null = null, bloom: UnrealBloomPass | null = null;
   // The quality of the picture: chosen by the player and remembered, or automatic. Then it starts high and steps down while the frames are slow
   const Q_KEY = 'refdb-motor-picture', kept_ = (() => { try { return localStorage.getItem(Q_KEY); } catch { return null; } })(), names = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
   let pace: ReturnType<typeof makePace> | null = null;
@@ -144,10 +144,10 @@ function start() {
     renderer.setPixelRatio(px); renderer.setSize(w, h, false); eye.size(w, h); stale = true; pace?.rest(); refit();
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * px, h * px, { type: THREE.HalfFloatType, samples: c.samples })); composer.setPixelRatio(px); composer.setSize(w, h);
     const scene = mode === 'studio' ? studio.scene : range.scene; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
-    finish = new ShaderPass(FINISH); finish.uniforms.uAsp.value = w / h; sensor = null;
+    finish = new ShaderPass(FINISH); finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
     if (view !== 'normal') { sensor = new ShaderPass(SENSOR); sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); return; }
     if (c.ao && mode === 'studio') { ao = new GTAOPass(scene, cam, w * px, h * px); ao.updateGtaoMaterial({ radius: 0.09, distanceExponent: 1.4, thickness: 1, scale: 1.25, samples: 16 }); ao.setSceneClipBox(new THREE.Box3(new THREE.Vector3(-3, -0.27, -3), new THREE.Vector3(3, 3, 3))); /* the motor only: on the floor it would be a dark line at the horizon */ composer.addPass(ao); }
-    if (c.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), mode === 'studio' ? 0.22 : 0.42, 0.65, mode === 'studio' ? 1.2 : 1.05));
+    if (c.bloom) composer.addPass((bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.65, 1.2))); for (const m of bloom?.separableBlurMaterials ?? []) { const g = m.uniforms.gaussianCoefficients.value as number[]; g.forEach((_, i) => { g[i] = Math.exp(-0.5 * ((2.5 * i) / g.length) ** 2); }); } // the range sets its own, by the time of day. The blur is made to fade to nothing: as it comes, a lamp has a square glow
     composer.addPass(finish); composer.addPass(new OutputPass()); if (c.samples) composer.addPass(new SMAAPass(w * px, h * px));
     if (mode === 'range') range.quality(c); studio.shadows(c.shadow);
     // compile every effect now, the hidden ones too, so that nothing stutters at ignition
@@ -176,7 +176,7 @@ function start() {
     if (name === 'studio.nozzle') return { points: studio.around(out, ['closure', 'throat', 'cone', 'bolts'], lines ? toward : null), room: lines ? { l: px(30), r: px(58), t: px(26), b: px(20) } : all(small ? 18 : 44) };
     if (name === 'studio.map' || name === 'studio.case') return { points: studio.around(0, ['case'], null), room: all(small ? 14 : 34) };
     if (/^studio.(iso|side|here)$/.test(name)) return { points: studio.around(out, null, lines ? toward : null), room: out ? all(small ? 30 : 52, small ? 12 : 30) : lines ? { l: px(52), r: px(58), t: px(30), b: px(24) } : all(small ? 16 : 34) };
-    if (!/^range.(motor|stand|wide|close)$/.test(name)) return null;
+    if (!/^range.(motor|close)$/.test(name)) return null;
     const R = d.caseOd / 2000, x1 = range.exit.x, x0 = x1 - overall(d).length / 1000, y = range.exit.y, K = range.size, ring = (x: number, r: number): V3[] => Array.from({ length: 8 }, (_, i) => [x, y + r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]);
     if (name === 'range.close') return { points: [...ring(x1 - 0.42 * Math.max(0.5, d.caseOd / 200), R * 1.18), ...ring(x1 + 0.55 * K, 0.16 * K)], room: all(small ? 8 : 20) };
     const motor = [...ring(x0 - 0.06, R * 0.6), ...ring(x0 + 0.1, R), ...ring(x1, Math.max(R, d.exitD / 2000))]; if (name === 'range.motor') return { points: motor, room: all(small ? 14 : 34) };
@@ -187,7 +187,7 @@ function start() {
   /** Where the camera must stand for a view, with the motor as large as the free part of the picture allows. */
   const viewOf = (name: string): Place => {
     if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name, [p[0] - to[0], p[1] - to[1], p[2] - to[2]]), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
-    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); return [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
+    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return (name.startsWith('range') ? rangePlace(name, { exit: range.exit, head: range.exit.x - overall(d).length / 1000, R: d.caseOd / 2000, K: range.size }, cam.fov, W, H, q) : null) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
     const fits = free.map((q) => { const keep = { l: q.l + see.room.l, r: q.r + see.room.r, t: q.t + see.room.t, b: q.b + see.room.b }; return { keep, ...fitView(see.points, [p[0] - to[0], p[1] - to[1], p[2] - to[2]], cam.fov, W, H, keep) }; }), best = fits.reduce((a, b) => (b.size > a.size ? b : a));
     return [best.pos, best.target, mid(best.keep)];
   };
@@ -195,7 +195,7 @@ function start() {
   /** Take a view by name, and stay fitted to it. */
   const aimAt = (name: string, time = 0.5) => { if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); } eye.go(viewOf(name), time); seat = name; marks(); };
   /** The camera that follows the firing: the motor on its stand, back for the flame, and further back after a burst. */
-  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < px(560) ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : t > f.burnTime + 0.5 ? 'range.motor' : 'range.wide'; };
+  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < px(560) ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : t > f.burnTime + 0.5 ? 'range.motor' : following(t, f.burnTime); };
   let autoWas = '';
   /** Once in each frame: follow the firing, and fit again if something has asked for it. */
   const keepSeat = () => {
@@ -677,20 +677,20 @@ function start() {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed; t += h;
       const heard = breathe(), dist = heard.dist, before = range.scene.children.length, hit = range.step(h, t, firing, Fref(), calm, heat);
-      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 2.5); }
+      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 3.4); }
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const now = firing && t >= 0 ? frameAt(firing, t) : null, live = !!now && !range.burst; readout(live ? now!.pHead : 0, live ? now!.F : 0, live ? now!.hoop : 0);
       if (counted !== counting()) { if (counted && firing) litAt = performance.now(); tellCall(); }
       num('count', firing && t < 0 && t > -LEAD - 1 ? `T − ${Math.min(LEAD, Math.ceil(-t))}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
       sound.frame({ ...heard, t: firing ? t : -1e9, speed: Math.min(1, speed), inside: opened || seat === 'range.close', hit, gone: range.burst }); fall.step(h);
       const over = firing ? firing.burnTime + (firing.burst ? 1.6 : 0.8) : Infinity; if (firing && t > over && !told) { told = true; finishText(); } if (t < 0) told = false;
-      if (draw !== false) range.draw(cam); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? (sensors ? t : Math.min(t, firing.burnTime)) : -1); }
+      if (draw !== false) range.draw(cam, canvas.height); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? (sensors ? t : Math.min(t, firing.burnTime)) : -1); }
       shake *= Math.exp(-dt * 2.2); const k = calm ? 0 : (0.007 * range.power * Math.min(1, 5 / dist) + 0.075 * shake); off.set(Math.sin(clock * 71) + Math.sin(clock * 113), Math.sin(clock * 83) + Math.sin(clock * 127), Math.sin(clock * 97)).multiplyScalar(k * 0.5); cam.position.add(off);
       // the eye adapts: the picture darkens a little when the plume lights up
       const want = range.exposure / (1 + range.adapt * (0.85 * range.power + 1.8 * range.flash)); expo += (want - expo) * (1 - Math.exp(-dt * 7));
-      A.copy(range.exit).project(cam); B.copy(range.exit).add(off.clone().set(3.2, 0, 0)).project(cam); finish.uniforms.uA.value.set(A.x / 2 + 0.5, A.y / 2 + 0.5); finish.uniforms.uB.value.set(B.x / 2 + 0.5, B.y / 2 + 0.5);
+      A.copy(range.exit).project(cam); B.copy(range.exit).add(off.clone().set(range.reach, 0, 0)).project(cam); finish.uniforms.uA.value.set(A.x / 2 + 0.5, A.y / 2 + 0.5); finish.uniforms.uB.value.set(B.x / 2 + 0.5, B.y / 2 + 0.5);
     }
-    finish.uniforms.uHaze.value = mode === 'range' && !calm && A.z < 1 && B.z < 1 ? range.power : 0; finish.uniforms.uT.value = clock % 100; finish.uniforms.uExp.value = expo;
+    finish.uniforms.uHaze.value = mode === 'range' && !calm && A.z < 1 && B.z < 1 ? range.power : 0; finish.uniforms.uT.value = (mode === 'range' ? t + 60 : clock) % 100; finish.uniforms.uExp.value = expo; if (mode === 'range') { const l = range.lens; finish.uniforms.uVig.value = l.vignette; if (bloom) Object.assign(bloom, l.bloom); }
     since += dt; draw ??= mode === 'range' || busy || asked > 0 || turning > 0 || (view !== 'normal' && dev < 1) || since > 1;
     if (view !== 'normal' && draw) {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, lamp: 70 });
