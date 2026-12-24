@@ -34,7 +34,7 @@ export function makeGuide(before: () => void) {
     const [x, y] = right ? [x1 + 14, mid] : left ? [x0 - 14 - w, mid] : [Math.max(12, Math.min(W - w - 12, (x0 + x1 - w) / 2)), y1 + 14 + t < H ? y1 + 14 : y0 - 14 - t > 0 ? y0 - 14 - t : H - t - 12];
     card.style.left = `${x}px`; card.style.top = `${y}px`;
   };
-  const close = () => { veil.hidden = true; try { localStorage.setItem(KEY, '1'); } catch { /* private window */ } removeEventListener('resize', place); if (was) { stats.open = was.stats; roll.scrollTop = was.roll; scrollTo(0, was.page); was = null; } back?.focus({ preventScroll: true }); }; // the page is as it was before
+  const close = () => { veil.hidden = true; try { localStorage.setItem(KEY, '1'); } catch { /* private window */ } removeEventListener('resize', place); if (was) { stats.open = was.stats; roll.scrollTop = was.roll; scrollTo(0, was.page); was = null; } (back && back !== document.body ? back : document.getElementById('b-check'))?.focus({ preventScroll: true }); }; // the page is as it was before
   const show = (n: number) => {
     i = n; const s = STEPS[n], last = n === STEPS.length - 1, next = h('button', { type: 'button', className: 'main', textContent: last ? 'Start' : 'Next', onclick: () => (last ? close() : show(n + 1)) });
     card.replaceChildren(h('h2', { id: 'g-title' }, s.title), h('p', {}, words(s.text)), h('div', { className: 'row' }, h('span', { className: 'n' }, `${n + 1} of ${STEPS.length}`), ...(n ? [h('button', { type: 'button', textContent: 'Back', onclick: () => show(n - 1) })] : [h('button', { type: 'button', textContent: 'Skip', onclick: close })]), next));

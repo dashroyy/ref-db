@@ -154,7 +154,7 @@ export function whatIfSteps(d: MotorDesign, sandbox: boolean, tempC = T_REF, by 
     return { key, label, from, to, limit, peak: pct('peak'), impulse: pct('impulse'), mass: pct('mass'), time: pct('time'), burst: pct('burst'), port: pct('port'), bond: q.v.bond - was.v.bond };
   };
   const skip = ['caseOd', 'dome', 'domeWall', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma'], whole = (f: { key: string }) => f.key === 'points' || f.key === 'slots', less = by < 0 ? -1 : 1, out = fieldsOf(d, sandbox).filter((f) => !skip.includes(f.key) && !(whole(f) && getField(d, f.key) + less < rangeOf(f, d)[0])).map((f) => () => {
-    const v = getField(d, f.key), to = whole(f) ? v + less : v * (1 + by), show = (x: number) => `${+x.toFixed(whole(f) ? 0 : 2)}${f.unit ? ` ${f.unit}` : ''}`;
+    const v = getField(d, f.key), to = whole(f) ? v + less : v * (1 + by), show = (x: number) => `${+x.toFixed(whole(f) ? 0 : 2)}${f.unit ? (f.unit === '°' ? '°' : ` ${f.unit}`) : ''}`;
     return row(f.key, f.key === 'endInsulation' ? 'Insulation at the ends' : f.part === 'insulation' ? 'Insulation' : f.label, show(v), show(to), put(d, f.key, to));
   });
   return [...out, () => row('temp', 'Temperature of the motor', `${tempC} °C`, `${tempC + 20 * less} °C`, d, tempC + 20 * less)];

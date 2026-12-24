@@ -168,7 +168,7 @@ Reading the website never costs points.
 | Office laptop, Low setting | 30 frames per second |
 | First download | 30 MB or less |
 
-Settings are Low, Medium, High and Ultra, with an automatic choice, less shake and flash, and sound on or off. The build
+Settings are Low, Medium, High and Ultra, with an automatic choice, less shake and flash, and sound on or off with four volumes. The build
 container has no graphics card. On one real card (RTX 5070 Ti, with another program running) the version before this one drew more
 than 140 frames per second at 1920×1080 on every setting, and more than 80 at 5120×1440. Slow laptops are not measured.
 
@@ -243,7 +243,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `panel.ts`, `makepage.ts`, `board.ts`, `rack.ts` | The Design pane, the Make tab, the contract board, the batch with its debrief |
 | `report.ts`, `learn.ts`, `guide.ts`, `words.ts` | Results and Compare, the lessons, the guide for a first visit, the small ? |
 | `studio.ts`, `geometry.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
-| `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts`, `sound.ts` | The range, the stand, and what comes out of the motor |
+| `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts` | The range, the stand, and what comes out of the motor |
+| `sound.ts`, `sound/*` (numbers in `src/lib/game/acoustics.ts`) | The firing, the siren, the place, the small sounds of the page |
 | `flow.worker.ts`, `orders.worker.ts` | Solving the flow and making the orders beside the page |
 | `camera.ts`, `icons.ts`, `dom.ts`, `flow.ts`, `flowpanel.ts`, `insidepanel.ts` | Camera, icons, small helpers, the panels beside the range |
 

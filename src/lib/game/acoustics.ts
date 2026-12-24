@@ -124,8 +124,12 @@ export const echoes = (from: [number, number], to: [number, number], place = PLA
 // ---- before a firing ----
 /** How long the count runs, s: long enough for the siren to be heard as one. A second press starts the last second at once. */
 export const LEAD = 6, LAST = 1;
-/** Is there a beep between two moments of the count? One for each of the last three seconds, and only one when a second press skips some of them. */
-export const counted = (from: number, to: number) => [-3, -2, -1].some((t) => t > from && t <= to);
+/** How soon the motor of the siren brings the rotor up when the count is cut short, s. It has only that last second to find its voice. */
+export const HASTE = 0.4;
+/** How loud a firing is, LUFS at full volume, where the loudest three seconds of it are what `mix` says. */
+export const loudOf = (mix: JetMix) => 20 * Math.log10(Math.hypot(mix.soft, mix.torn, 1e-3)) - 21;
+/** The siren is the alarm for this firing, so it goes with it: `GAP` LU softer than the firing in the wide view, never louder than its full voice, `FULL` LUFS, and never more than `LEAST` dB under that, for a small motor needs a strong siren too. */
+export const FULL = -21, GAP = 1, LEAST = -3, sirenUnder = (firing: number) => clamp(firing - GAP - FULL, LEAST, 0);
 /**
  * The warning siren. A motor turns a rotor, and the ports in it chop the air: each rotor has rows of ports, and a row with n of them
  * gives n puffs in one turn. `hz`: pitch of the first row of the first rotor at full speed. `loud`: gain, which makes one siren as loud as

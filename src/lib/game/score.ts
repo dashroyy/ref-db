@@ -53,10 +53,10 @@ export const kept = (e: Ended) => Math.max(0, 1 - e.lost / (mayLose(e.qty) + 1))
 
 /** A line of the score. `yours` and `rivals` are kg, £ for each motor, days, and the share of motors lost; `said` is the same in words. `full` brings 100 points. */
 export interface ScoreLine { key: LineKey; name: string; yours: number; rivals: number; full: number; said: { yours: string; rivals: string; full: string }; points: number; weight: number; better: boolean; note: string } // better: than the rival, by more than rounding
-/** The four lines against the rival, whether or not the design may be delivered yet. */
-export function compare(o: Order, bid: Pick<Bid, LineKeyOfBid>, ended?: Ended | null): ScoreLine[] {
+/** The four lines against the rival, whether or not the design may be delivered yet. A customer counts whole days. `exact`: only the drawing of an order asks for the days as they were worked out, or orders that were drawn before would come out otherwise. */
+export function compare(o: Order, bid: Pick<Bid, LineKeyOfBid>, ended?: Ended | null, exact = false): ScoreLine[] {
   return KEYS.map((key) => {
-    const of = (b: Pick<Bid, LineKeyOfBid>) => (key === 'reliability' ? b.lost : b[key]), yours = of(bid), rivals = of(o.rival), full = fullAt(key, rivals), hit = key === 'reliability' && ended && ended.lost > 0;
+    const of = (b: Pick<Bid, LineKeyOfBid>) => (key === 'reliability' ? b.lost : key === 'days' && !exact ? Math.round(b.days) : b[key]), yours = of(bid), rivals = of(o.rival), full = fullAt(key, rivals), hit = key === 'reliability' && ended && ended.lost > 0;
     return { key, name: NAMES[key], yours, rivals, full, said: { yours: sayLine(key, yours), rivals: sayLine(key, rivals), full: sayLine(key, full) }, points: pointsOf(key, yours, rivals) * (hit ? kept(ended) : 1), weight: o.weights[key], better: yours < 0.999 * rivals, note: hit ? `${ended.lost} of ${ended.qty} motors ${ended.lost === 1 ? 'was' : 'were'} lost, and that takes ${Math.round(100 * (1 - kept(ended)))}% of these points.` : '' };
   });
 }
@@ -143,7 +143,7 @@ function hint(key: LineKey, k: Known): string {
 /** Where the most was left to win for this customer, and what usually moves it. The call is locked after the first firing, so the best of the four lines always comes with it. */
 export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): string {
   const left = (q: ScoreLine) => ((1 - CALL_SHARE) * q.weight * (100 - q.points)) / 100, l = [...lines].sort((a, b) => left(b) - left(a))[0], more = left(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this order.';
-  const rest = more < 0.5 ? '' : `most to win is in the ${l.key === 'days' ? 'time' : l.key}${l.key === 'reliability' ? '' : ` (${l.said.yours}, the rival ${l.said.rivals})`}. ${hint(l.key, k)}`;
+  const rest = more < 0.5 ? '' : `most to win is in the ${l.key === 'days' ? 'time' : l.key}${l.key === 'reliability' ? '' : l.said.yours === l.said.rivals ? ` (${l.said.yours}, as the rival)` : ` (${l.said.yours}, the rival ${l.said.rivals})`}. ${hint(l.key, k)}`;
   return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the peak and to the action time.${rest && ` After that, the ${rest}`}`;
 }
 /** Review, plan, make and fire a design for an order. The first motor that left the shop is the acceptance firing that `call` was made for. About 3 ms for each motor, and 50 ms besides. */
