@@ -1,8 +1,8 @@
 // The panel beside the range: a section through the nozzle and the jet from the flow solver, the numbers that belong to it,
 // the smoke and the noise.
-import { NOZ, JET, HEIGHT, LENGTH, likened, loudness, type Jet, type Level, type Noise, type Smoke } from '../lib/game/exhaust.ts';
-import { divergence, expansionState, thrustCoefficient, SEPARATION_RATIO } from '../lib/nozzle.ts';
-import { P_AMB, type MotorDesign } from '../lib/game/motor.ts';
+import { NOZ, JET, HEIGHT, LENGTH, likened, loudness, tooClose, LOUDEST, TOO_CLOSE, type Jet, type Level, type Noise, type Smoke } from '../lib/game/exhaust.ts';
+import { divergence, expansionState, separatedThrust, SEPARATION_RATIO } from '../lib/nozzle.ts';
+import { P_AMB, type MotorDesign } from '../lib/game/motor.ts'; // P_AMB: at sea level
 import { h } from './panel.ts';
 import type { Flow } from './flow.ts';
 import { turbo } from './studio.ts';
@@ -32,19 +32,20 @@ export function flowAt(f: Mix, x: number, r: number): number[] | null {
 }
 
 export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, changed: (q: Quantity, low: number, top: number, ends: string[]) => void, inside: HTMLElement) {
-  let of: Quantity = 'mach', d!: MotorDesign, drawn = '', mix: Mix | null = null, solved = false, loudest = 0, mouse: [number, number] | null = null;
+  let of: Quantity = 'mach', d!: MotorDesign, drawn = '', mix: Mix | null = null, solved = false, loudest = 0, air = P_AMB, mouse: [number, number] | null = null; // air: MPa outside
   const pic = h('canvas', { width: W, height: H, id: 'cfd', 'aria-label': 'Section through the nozzle and the jet, in false colour' }) as HTMLCanvasElement, line = h('canvas', { id: 'cfd-axis', 'aria-label': 'Pressure along the axis of the jet' }) as HTMLCanvasElement;
   const sel = h('select', { id: 'cfd-of', 'aria-label': 'Quantity shown' }, ...QUANTITIES.map(([v, n]) => h('option', { value: v }, n))) as HTMLSelectElement, bar = h('div', { className: 'bar' }), ends = h('div', { className: 'ends' }), probe = h('p', { className: 'probe', role: 'status' }), dl = h('dl'), says = h('p', { className: 'hint' }), smokeDl = h('dl'), smokeSays = h('p', { className: 'hint' }), noiseDl = h('dl'), noiseSays = h('p', { className: 'hint' });
   const link = (p: string, t: string) => h('a', { href: `${site}${p}/`, target: '_blank', rel: 'noopener' }, t);
   bar.style.background = `linear-gradient(90deg, ${Array.from({ length: 12 }, (_, i) => `rgb(${turbo((i + 0.5) / 12).map((c) => Math.round(c * 255)).join(',')}) ${(100 * i) / 12}% ${(100 * (i + 1)) / 12}%`).join(',')})`;
   const loud = h('b', { className: 'n' }), smoky = h('b');
   box.replaceChildren(h('h2', {}, 'Exhaust'), h('div', { className: 'two' }, h('div', {}, h('small', {}, 'Loudness at camera'), loud), h('div', {}, h('small', {}, 'Smoke'), smoky)), inside, h('h2', {}, 'Flow (CFD)'), sel, h('div', { className: 'wide-pic' }, pic), bar, ends, probe, h('small', {}, 'Pressure on the axis ÷ outside'), line, dl, says,
-    h('details', { className: 'about' }, h('summary', {}, 'What is solved, and what is not'), h('p', {}, 'The Euler equations for a round nozzle and jet, second order, on 248 by 52 cells, with an eddy viscosity for the mixing. Your nozzle is solved at a row of chamber pressures, and the picture moves between them as the pressure changes.'), h('p', {}, 'Left out: the boundary layer, flow that leaves the wall, burning of the exhaust in the air, drag of the particles, and the wear of the throat. The strength of the shocks far down the jet depends on the mixing model.'), link('perform/nozzle', 'Nozzle page')),
+    h('details', { className: 'about' }, h('summary', {}, 'What is solved, and what is not'), h('p', {}, 'The Euler equations for a round nozzle and jet, second order, on 248 by 52 cells, with an eddy viscosity for the mixing. Your nozzle is solved at a row of chamber pressures, and the picture moves between them as the pressure changes.'), h('p', {}, 'Left out: the boundary layer, flow that leaves the wall, burning of the exhaust in the air, drag of the particles, and the wear of the throat. The strength of the shocks far down the jet depends on the mixing model.'), link('motor/nozzle', 'Nozzle page')),
     h('h2', { className: 'gap' }, 'Smoke'), smokeDl, smokeSays, h('h2', { className: 'gap' }, 'Noise'), noiseDl, noiseSays);
   const rows = (e: HTMLElement, r: [string, string][]) => { const s = JSON.stringify(r); if (e.dataset.s === s) return; e.dataset.s = s; e.replaceChildren(...r.flatMap(([a, b]) => [h('dt', {}, a), h('dd', { className: 'n' }, b)])); }, say = (e: HTMLElement, t: string) => { if (e.textContent !== t) e.textContent = t; };
-  const top = () => (of === 'mach' ? Math.ceil(2 * Math.max(mix?.a.n.machMax ?? 4, mix?.b.n.machMax ?? 4)) / 2 : of === 'press' ? Math.log(4) : of === 'whole' ? Math.log(Math.ceil(flow.peak) / P_AMB) : of === 'temp' ? Math.ceil((mix?.a.tc ?? 3000) / 250) / 4 : 1);
-  const low = () => (of === 'press' ? -Math.log(4) : of === 'whole' ? Math.log(0.02 / P_AMB) : 0), share = (v: number[], l: number, t: number) => (v[CODE[of] === 4 ? 1 : CODE[of]] - l) / (t - l);
-  const tell = (v: number[]) => `Mach ${v[0].toFixed(2)}, ${mpa(P_AMB * Math.exp(v[1]))} MPa (${times(Math.exp(v[1]))} × outside), ${Math.round(v[2] * 1000 - 273)} °C, ${Math.round(100 * Math.min(1, v[3]))}% exhaust`;
+  const foot = () => (air > 0.08 ? 0.02 : +(air / 5).toPrecision(1)); // MPa, the low end of the scale of the whole pressure
+  const top = () => (of === 'mach' ? Math.ceil(2 * Math.max(mix?.a.n.machMax ?? 4, mix?.b.n.machMax ?? 4)) / 2 : of === 'press' ? Math.log(4) : of === 'whole' ? Math.log(Math.ceil(flow.peak) / air) : of === 'temp' ? Math.ceil((mix?.a.tc ?? 3000) / 250) / 4 : 1);
+  const low = () => (of === 'press' ? -Math.log(4) : of === 'whole' ? Math.log(foot() / air) : 0), share = (v: number[], l: number, t: number) => (v[CODE[of] === 4 ? 1 : CODE[of]] - l) / (t - l);
+  const tell = (v: number[]) => `Mach ${v[0].toFixed(2)}, ${mpa(air * Math.exp(v[1]))} MPa (${times(Math.exp(v[1]))} × outside), ${Math.round(v[2] * 1000 - 273)} °C, ${Math.round(100 * Math.min(1, v[3]))}% exhaust`;
   const x0 = () => mix!.a.x[0], toX = (px: number) => x0() + (px / W) * (REACH - x0());
   const paint = () => {
     if (!mix) return; const g = pic.getContext('2d')!, im = g.createImageData(W, H), t = top(), l = low();
@@ -53,7 +54,7 @@ export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, change
       for (const q of [H / 2 + j, H / 2 - 1 - j]) { const n = 4 * (q * W + i); im.data[n] = 255 * c[0]; im.data[n + 1] = 255 * c[1]; im.data[n + 2] = 255 * c[2]; im.data[n + 3] = solved || !v ? 255 : 70; }
     }
     g.putImageData(im, 0, 0);
-    const marks = of === 'whole' ? ['0.02 MPa', mpa(Math.sqrt(0.02 * Math.ceil(flow.peak))), `${Math.ceil(flow.peak)} MPa`] : of === 'mach' ? ['0', `Mach ${t.toFixed(1)}`] : of === 'press' ? ['¼ of outside', 'Outside', '4 times'] : of === 'temp' ? ['−273', `${Math.round(t * 1000 - 273)} °C`] : ['Air', 'Exhaust']; ends.replaceChildren(...marks.map((s) => h('span', {}, s))); changed(of, l, t, marks); axis();
+    const marks = of === 'whole' ? [`${foot()} MPa`, mpa(Math.sqrt(foot() * Math.ceil(flow.peak))), `${Math.ceil(flow.peak)} MPa`] : of === 'mach' ? ['0', `Mach ${t.toFixed(1)}`] : of === 'press' ? ['¼ of outside', 'Outside', '4 times'] : of === 'temp' ? ['−273', `${Math.round(t * 1000 - 273)} °C`] : ['Air', 'Exhaust']; ends.replaceChildren(...marks.map((s) => h('span', {}, s))); changed(of, l, t, marks); axis();
   };
   /** The pressure along the axis of the jet, under the picture. */
   const axis = () => {
@@ -74,23 +75,23 @@ export function makeFlowPanel(box: HTMLElement, flow: Flow, site: string, change
     /** The flow in words at a point in exit radii from the exit, for the pointer in the 3D view. */
     readAt(x: number, r: number) { const v = mix && solved ? flowAt(mix, x, r) : null; return v && (x < 0 || (r < HEIGHT && x < LENGTH)) ? tell(v) : ''; },
     get nozzleFrom() { return mix ? mix.a.x[0] : 0; }, get solved() { return solved; },
-    set design(v: MotorDesign) { d = v; drawn = ''; loudest = 0; },
+    set design(v: MotorDesign) { d = v; drawn = ''; loudest = 0; }, /** The pressure outside, MPa. */ set outside(v: number) { if (v !== air) { air = v; drawn = ''; loudest = 0; } },
     quiet() { loudest = 0; },
-    /** Bring the panel to a chamber pressure. `live` while the motor burns; `heard` is the noise and where the camera is. */
-    show(p: number, live: boolean, jet: Jet, s: Smoke, noise: Noise, at: { dist: number; angle: number }) {
+    /** Bring the panel to a chamber pressure. `live` while the motor burns, `spent` when it has burned out and nothing is left to read; `heard` is the noise and where the camera is. */
+    show(p: number, live: boolean, jet: Jet, s: Smoke, noise: Noise, at: { dist: number; angle: number }, spent = false) {
       const now = flow.at(p), st = flow.state, near = now && (Math.abs(Math.log(p / now.a.p)) < Math.abs(Math.log(p / now.b.p)) ? now.a : now.b), eps = (d.exitD / d.throatD) ** 2, exitP = near?.solved ? (near.n.exitP * p) / near.p : jet.exitRatio, parted = exitP < SEPARATION_RATIO; // inside the nozzle the flow ÷ chamber pressure is always the same
       if (now) { mix = now; solved = now.solved; const key = `${now.a.p}/${now.b.p}/${now.k.toFixed(2)}/${now.shift.toFixed(1)}/${solved}/${of}/${Math.ceil(flow.peak)}`; if (key !== drawn) { drawn = key; paint(); read(); } }
-      const n = (f: (l: Level) => number) => { if (!mix) return NaN; const a = f(mix.a), b = f(mix.b); return a + (b - a) * mix.k; }, De = d.exitD, one = thrustCoefficient(mix?.a.gamma ?? 1.2, eps, p, P_AMB, divergence(d.coneDeg)), ok = solved && !parted, f = (v: number, k: number) => (ok && Number.isFinite(v) ? v.toFixed(k) : '–');
-      rows(dl, [['Chamber pressure', `${p.toFixed(1)} MPa`], ['Exit Mach number', f(n((l) => l.n.exitMach), 2)], ['Exit pressure ÷ outside', f(exitP, 2)], ['Thrust coefficient', f(near ? near.n.cf + eps * P_AMB * (1 / near.p - 1 / p) : NaN, 3)], ['By 1D theory', one.cf.toFixed(3)], ['Mass flow', `${jet.mdot.toFixed(2)} kg/s`], ['Exhaust speed', `${Math.round(jet.speed)} m/s`], ['First shock on the axis', ok ? `${Math.round(n((l) => l.n.peaks[0] ?? l.first / 2) * De)} mm` : '–'], ['Undisturbed core', ok ? `${(n((l) => l.n.core) * De / 1000).toFixed(2)} m` : '–']]);
+      const n = (f: (l: Level) => number) => { if (!mix) return NaN; const a = f(mix.a), b = f(mix.b); return a + (b - a) * mix.k; }, De = d.exitD, one = separatedThrust(mix?.a.gamma ?? 1.2, eps, p, air, divergence(d.coneDeg)), ok = solved && !parted, f = (v: number, k: number) => (ok && Number.isFinite(v) ? v.toFixed(k) : '–');
+      const asRead = (all: [string, string][]): [string, string][] => (spent ? all.map(([k]) => [k, '–']) : all); rows(dl, asRead([['Chamber pressure', `${p.toFixed(1)} MPa`], ['Exit Mach number', f(n((l) => l.n.exitMach), 2)], ['Exit pressure ÷ outside', f(exitP, 2)], ['Thrust coefficient', f(near ? near.n.cf + eps * air * (1 / near.p - 1 / p) : NaN, 3)], ['By 1D theory', one.cf.toFixed(3)], ['Mass flow', `${jet.mdot.toFixed(2)} kg/s`], ['Exhaust speed', `${Math.round(jet.speed)} m/s`], ['First shock on the axis', ok ? `${Math.round(n((l) => l.n.peaks[0] ?? l.first / 2) * De)} mm` : '–'], ['Undisturbed core', ok ? `${(n((l) => l.n.core) * De / 1000).toFixed(2)} m` : '–']]));
       const kind = expansionState(exitP, 1).state;
-      say(says, !st.n ? 'At every pressure of this burn the flow would leave the nozzle wall, so there is nothing to solve. Make the exit smaller or the pressure higher.' : !solved ? `Solving the flow: ${Math.round(st.share * 100)}% of the first case.` : `${parted ? 'Below 0.4 of the outside pressure the flow leaves the nozzle wall. That is not solved: the picture holds the last case.' : kind === 'over' ? 'Over-expanded: the outside air squeezes the jet as it leaves, and shocks start at the lip.' : kind === 'under' ? 'Under-expanded: the jet still has pressure to lose, and swells as it leaves.' : 'Close to ideal: the jet leaves at about the outside pressure.'}${st.busy ? ` Solved ${st.done} of ${st.n} pressures.` : ''}`);
+      say(says, spent ? 'The motor has burned out, so nothing leaves the nozzle. The picture holds the flow just after ignition.' : !st.n ? 'At every pressure of this burn the flow would leave the nozzle wall, so there is nothing to solve. Make the exit smaller or the pressure higher.' : !solved ? `Solving the flow: ${Math.round(st.share * 100)}% of the first case.` : `${parted ? 'Below 0.4 of the outside pressure the flow leaves the nozzle wall. That is not solved: the picture holds the last case.' : kind === 'over' ? 'Over-expanded: the outside air squeezes the jet as it leaves, and shocks start at the lip.' : kind === 'under' ? 'Under-expanded: the jet still has pressure to lose, and swells as it leaves.' : 'Close to ideal: the jet leaves at about the outside pressure.'}${st.busy ? ` Solved ${st.done} of ${st.n} pressures.` : ''}`);
       const kg = (v: number) => `${(v * 1000).toFixed(v < 0.01 ? 1 : 0)} g/s`;
-      rows(smokeDl, [['Smoke', s.word], ['Particles', kg(s.solids)], ['Droplets', kg(s.haze)], ['Soot from insulation', kg(s.soot)], ['Light that gets through', s.through < 0.01 ? 'Under 1%' : `${Math.round(s.through * 100)}%`]]);
-      say(smokeSays, s.haze > s.solids && s.depth > 0.35 ? 'Most of it is water droplets that form in the damp air. In dry air it would nearly vanish.' : s.depth > 1.2 ? 'It comes from the propellant. A low-smoke one clears it, at some cost in energy.' : 'Seen across the jet, 60 exit diameters out.');
-      const here = live ? loudness(noise, at.dist, at.angle) : 0; loudest = Math.max(loudest, here); let safe = 10; while (safe < 30000 && loudness(noise, safe, 55) > 85) safe *= 1.05;
-      rows(noiseDl, [['At the camera', live ? `${Math.round(here)} dB` : '–'], ['Camera to nozzle', `${at.dist.toFixed(at.dist < 10 ? 1 : 0)} m`], ['Loudest so far', loudest ? `${Math.round(loudest)} dB` : '–'], ['At 100 m, loudest side', `${Math.round(loudness(noise, 100, 55))} dB`], ['Loudest pitch', `${Math.round(noise.peakHz)} Hz`], ['Below 85 dB from', safe > 995 ? `${(safe / 1000).toFixed(1)} km` : `${Math.round(safe / 10) * 10} m`]]);
-      say(noiseSays, live ? `At the camera: ${likened(here)}.` : 'Half a percent of the jet’s power, spread over hard ground. Good to about 5 dB.');
-      say(loud, live ? `${Math.round(here)} dB` : '–'); say(smoky, s.word); return here;
+      rows(smokeDl, asRead([['Smoke', s.word], ['Particles', kg(s.solids)], ['Droplets', kg(s.haze)], ['Soot from insulation', kg(s.soot)], ['Light that gets through', s.through < 0.01 ? 'Under 1%' : `${Math.round(s.through * 100)}%`]]));
+      say(smokeSays, spent ? 'What hangs in the air was made during the burn.' : s.haze > s.solids && s.depth > 0.35 ? 'Most of it is water droplets that form in the damp air. In dry air it would nearly vanish.' : s.depth > 1.2 ? 'It comes from the propellant. A low-smoke one clears it, at some cost in energy.' : 'Seen across the jet, 60 exit diameters out.');
+      const near0 = tooClose(noise, at.dist), here = live ? loudness(noise, at.dist, at.angle) : 0, said = !live ? '–' : near0 ? TOO_CLOSE[0].toUpperCase() + TOO_CLOSE.slice(1) : `${Math.round(here)} dB`; if (!near0) loudest = Math.max(loudest, here); let safe = 10; while (safe < 30000 && loudness(noise, safe, LOUDEST) > 85) safe *= 1.05;
+      rows(noiseDl, [['At the camera', said], ['Camera to nozzle', `${at.dist.toFixed(at.dist < 10 ? 1 : 0)} m`], ['Loudest so far', loudest ? `${Math.round(loudest)} dB` : '–'], ['At 100 m, loudest side', `${Math.round(loudness(noise, 100, LOUDEST))} dB`], ['Loudest pitch', `${Math.round(noise.peakHz)} Hz`], ['Below 85 dB from', safe > 995 ? `${(safe / 1000).toFixed(1)} km` : `${Math.round(safe / 10) * 10} m`]]);
+      say(noiseSays, air < 0.08 ? 'Worked out for air at sea level. Thin air carries less of it.' : live && !near0 ? `At the camera: ${likened(here)}.` : 'Half a percent of the jet’s power, spread over hard ground. Good to about 5 dB.');
+      say(loud, said); say(smoky, spent ? '–' : s.word); return here;
     },
   };
 }
