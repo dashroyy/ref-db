@@ -57,7 +57,7 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
       const t = tab[j], { Y, B, C, P, H } = t; if (many || !j) was = sum(j, el[j], t); const next = sum(N + j, er[j], t), wide = er[j] - el[j], v = w[j], i = seek(2 * N + j, v, t), f = Math.min(1, (v - Y[i]) / (Y[i + 1] - Y[i]));
       port.S[j] = (Math.abs(wide) > 1e-4 * out ? Math.max(0, (next - was) / wide) : v >= t.out ? 0 : B[i] + f * (B[i + 1] - B[i])) * share; port.A[j] = P[i] + f * (P[i + 1] - P[i]); port.dh[j] = H[i] + f * (H[i + 1] - H[i]); all += port.S[j]; was = next; burned += (C[i] + (B[i] + (f * (B[i + 1] - B[i])) / 2) * f * (Y[i + 1] - Y[i])) * share;
     }
-    if (many) { // the gas of a front that was cast solid leaves through its mouth, and a jet runs straight over a groove that is shorter than three times its depth
+    if (many) { // an end burner has no port: its gas leaves over the whole bore behind the face. And a jet runs straight over a groove that is shorter than three times its depth
       if (many[N - 1].portArea0 < 1) { port.A[N - 1] = many[N - 1].caseArea; port.dh[N - 1] = 2 * Math.sqrt(many[N - 1].caseArea / Math.PI); } for (let j = N - 2; j >= 0; j--) if (many[j].portArea0 < 1 && port.A[j] < port.A[j + 1]) { port.A[j] = port.A[j + 1]; port.dh[j] = port.dh[j + 1]; }
       for (const g of rings) { // the whole hollow round a groove: the lengths that are wider than the narrowest place beside it
         let a = Infinity, l = g, r = g; for (let j = g; j >= 0 && (j === g || !many[j].groove); j--) if (port.A[j] < a) { a = port.A[j]; l = j; } let c = Infinity; for (let j = g; j < N && (j === g || !many[j].groove); j++) if (port.A[j] < c) { c = port.A[j]; r = j; } a = Math.max(a, c);

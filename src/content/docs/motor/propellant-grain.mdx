@@ -79,7 +79,8 @@ This has two direct results:
   a high-thrust boost. It is usually **regressive** as the slots open. The spokes of a wagon wheel are structurally weak
   and can crack, and the loading of the case is low.
 - **End burner.** It burns face-on, like a cigarette. It is perfectly neutral, with the longest burn time and the most
-  propellant for the case, but low thrust. Also, the case wall behind the face has hot gas on it for the full burn.
+  propellant for the case, but low thrust. Also, the case wall behind the face has hot gas on it for the full burn. See
+  [Shapes that change along the charge](#shapes-that-change-along-the-charge).
 
 - **BATES (stacked short tubes, ends burning).** The bore increases while the ends become smaller. The two effects
   almost cancel.
@@ -89,7 +90,8 @@ This has two direct results:
   suit thick webs and longer burns. The slot ends are the classic sites of stress concentration and cracks, so they get
   stress-relief boots.
 - **Dual thrust (boost and sustain).** A high-thrust boost, then a lower sustain, made by the geometry, by two
-  propellants, or both. Two propellants add a bonded interface between them that must be inspected.
+  propellants, or both. Two propellants add a bonded interface between them that must be inspected. A boost and sustain
+  by geometry alone is [an example below](#shapes-that-change-along-the-charge).
 
 The port shape also sets the acoustic modes of the chamber, and a round, symmetrical port is the easiest shape for a
 tangential mode. See [Combustion instability](../combustion-instability/).
@@ -131,6 +133,87 @@ $$
 
 This is true for all grain shapes. The geometry changes *when* the motor gives the impulse, not how much impulse it
 gives.
+
+### Shapes that change along the charge
+
+One profile over the full length gives one curve. If the profile changes along the charge, the motor can have two levels
+of thrust. A charge without a bore can burn for a minute. The two examples below use the case, the propellant and the
+peak pressure of [the worked example](#worked-example-tube-grain-by-hand): 150 mm × 600 mm, 7 MPa.
+
+<figure class="viz">
+  <p class="viz-title">Two charges for the same case, and the pressure that each one gives</p>
+  <svg viewBox="0 0 860 330" role="img" aria-labelledby="cac-desc">
+    <desc id="cac-desc">Two charges in section, each above its curve of chamber pressure against time. Left: a round bore with slots in the last part, at the nozzle end. The pressure starts near 6 MPa, climbs to 7 MPa in 0.6 seconds, falls to 2 MPa at 2.9 seconds, and climbs slowly to 3.4 MPa at 8.1 seconds. Right: a solid charge that burns only on its end face. The pressure stays at 7 MPa for 75 seconds. The time axes are different.</desc>
+    <rect x="80.0" y="19.1" width="252.0" height="53.8" fill="var(--rd-steel)" />
+    <rect x="80.0" y="22.0" width="252.0" height="48.0" fill="var(--rd-propellant)" />
+    <rect x="256.4" y="23.6" width="75.6" height="44.8" fill="var(--rd-hot)" fill-opacity="0.35" />
+    <rect x="80.0" y="38.0" width="252.0" height="16.0" fill="var(--rd-panel2)" />
+    <path d="M332.0 19.1L348.8 40.7L369.8 32.2V59.8L348.8 51.3L332.0 72.9Z" fill="var(--rd-panel2)" stroke="var(--rd-ink)" stroke-opacity="0.6" />
+    <rect x="510.0" y="19.1" width="252.0" height="53.8" fill="var(--rd-steel)" />
+    <rect x="510.0" y="22.0" width="252.0" height="48.0" fill="var(--rd-propellant)" />
+    <line x1="762.0" x2="762.0" y1="22.0" y2="70.0" stroke="var(--rd-hot)" stroke-width="3" />
+    <path d="M745.2 46H707.4m9 -5l-9 5l9 5" fill="none" stroke="var(--rd-ink)" stroke-width="1.6" />
+    <path d="M762.0 19.1L778.8 44.4L799.8 41.8V50.2L778.8 47.6L762.0 72.9Z" fill="var(--rd-panel2)" stroke="var(--rd-ink)" stroke-opacity="0.6" />
+    <text class="halo" x="168.2" y="50" font-size="12" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">round bore</text>
+    <text class="halo" x="294.2" y="50" font-size="12" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">slots</text>
+    <text class="halo" x="606.6" y="50" font-size="12" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">solid, burns on this face</text>
+    <path d="M52 290.0h360M52 246.0h360M52 202.0h360M52 158.0h360M52 114.0h360" stroke="var(--rd-line)" />
+    <g font-size="11.5" text-anchor="end" fill="var(--rd-muted)"><text x="45" y="294">0</text><text x="45" y="250">2</text><text x="45" y="206">4</text><text x="45" y="162">6</text><text x="45" y="118">8</text></g>
+    <g font-size="11.5" text-anchor="middle" fill="var(--rd-muted)"><text x="52" y="306">0</text><text x="124" y="306">2</text><text x="196" y="306">4</text><text x="268" y="306">6</text><text x="340" y="306">8</text><text x="412" y="306">10</text></g>
+    <text x="232" y="323" font-size="12" text-anchor="middle" fill="var(--rd-ink)">time, s</text>
+    <text x="26" y="98" font-size="12" fill="var(--rd-ink)">chamber pressure, MPa</text>
+    <path d="M500 290.0h340M500 246.0h340M500 202.0h340M500 158.0h340M500 114.0h340" stroke="var(--rd-line)" />
+    <g font-size="11.5" text-anchor="end" fill="var(--rd-muted)"><text x="493" y="294">0</text><text x="493" y="250">2</text><text x="493" y="206">4</text><text x="493" y="162">6</text><text x="493" y="118">8</text></g>
+    <g font-size="11.5" text-anchor="middle" fill="var(--rd-muted)"><text x="500" y="306">0</text><text x="580" y="306">20</text><text x="660" y="306">40</text><text x="740" y="306">60</text><text x="820" y="306">80</text></g>
+    <text x="670" y="323" font-size="12" text-anchor="middle" fill="var(--rd-ink)">time, s</text>
+    <text x="474" y="98" font-size="12" fill="var(--rd-ink)">chamber pressure, MPa</text>
+    <path id="trace-boost" d="M52.0 152.2L59.3 147.0L66.4 141.6L71.2 137.9L73.5 136.0L74.6 136.7L74.6 136.7L75.9 149.3L83.2 155.0L90.6 165.8L98.3 176.6L106.3 187.3L114.6 197.8L123.1 208.3L132.1 218.6L141.6 228.7L151.6 238.5L158.0 244.0L165.7 242.9L176.3 241.5L186.8 239.8L197.1 238.0L207.3 236.3L217.4 234.7L227.5 233.1L237.4 231.6L247.2 230.1L256.9 228.8L266.6 227.5L276.2 226.3L285.8 225.1L295.2 223.6L304.6 222.0L313.9 220.3L320.1 219.2L329.3 217.6L338.4 216.0L344.5 214.9L344.5 290.0" fill="none" stroke="var(--rd-hot)" stroke-width="2.8" stroke-linejoin="round" />
+    <path id="trace-end" d="M500 136.0L800 136.0V290.0" fill="none" stroke="var(--rd-hot)" stroke-width="2.8" stroke-linejoin="round" />
+    <text class="halo" x="109.6" y="140" font-size="12" font-weight="600" text-anchor="start" fill="var(--rd-ink)">boost, 9.1 kN</text>
+    <text class="halo" x="253.6" y="210.8" font-size="12" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">sustain, 2.7 to 4.5 kN</text>
+    <text class="halo" x="648" y="158" font-size="12" font-weight="600" text-anchor="middle" fill="var(--rd-ink)">0.58 kN for 75 s</text>
+  </svg>
+  <figcaption>Computed here for this example only, with the pressure equation above and $C_F$ = 1.5. The pressure scale is the same in the two plots, but the time scale is not. The erosive burning, the wear of the throat and the ignition are left out.</figcaption>
+</figure>
+
+| | Boost and sustain | End burner |
+| --- | --- | --- |
+| Burning area | 278,900 mm² at the peak, 127,200 mm² when the slotted part is gone | 17,670 mm² |
+| Throat diameter | 33.3 mm | 8.4 mm |
+| Chamber pressure | 7.0 MPa, then 2.1 MPa, and 3.4 MPa at the end | 7.0 MPa |
+| Thrust | 9.1 kN, then 2.7 kN, and 4.5 kN at the end | 0.58 kN |
+| Burn time | 8.1 s | 75 s |
+| Propellant | 15.8 kg | 18.8 kg |
+| Total impulse | 36.5 kN·s | 43.4 kN·s |
+
+**Boost and sustain.** The first charge has a round bore of 50 mm. In the last 180 mm there are also 10 slots, 6 mm
+wide, that go out to a diameter of 140 mm. The propellant between two slots burns from its two sides, so all of it is
+gone after a web of 20 mm. Only the front part continues to burn.
+
+The step in the pressure is larger than the step in the area, because $p_c \propto A_b^{1/(1-n)}$. The area decreases
+2.2 times. With $n = 0.35$ the exponent is 1.54, so the pressure decreases $2.19^{1.54} = 3.3$ times. A propellant with a
+higher $n$ gives a larger step from the same shape. Three more points:
+
+- **The slots are at the nozzle end.** Their gas goes directly to the nozzle. If the slots were at the front, all of this
+  gas would flow along the bore and could cause [erosive burning](../erosive-burning/).
+- **The case behind the slots gets the heat first.** The flame gets there after 0.6 s, but in the front part only at the
+  end of the burn, after 8.1 s. Thus the [insulation](../insulation/) is usually thicker behind the slots.
+- **The sustain has a lower thrust coefficient.** One nozzle must serve the two pressures. The table keeps $C_F$ = 1.5,
+  so the real sustain thrust is a little lower.
+
+**End burner.** The second charge has no bore. It burns only on its end face, so the burning area is the cross-section of
+the charge, and the length sets only the time: $600 / 8.00 = 75$ s. It holds the most propellant, but the small area
+needs a very small throat. It has three weak points:
+
+- **The throat.** Wear of 1 mm on the radius of an 8.4 mm throat makes its area 1.5 times larger, and the pressure
+  decreases to approximately half. A throat material that resists wear is more important here than in a motor with a bore.
+- **The case wall.** The insulation at the nozzle end is bare from ignition and must last for the full 75 s. Nearer the
+  front, the flame lays it bare later.
+- **The bond.** If the charge comes away from the wall at the face, the flame goes into the gap. A gap that is 100 mm long
+  and goes round a quarter of the circumference adds 11,800 mm² of burning area, 67% of the face. The pressure increases
+  $1.67^{1.54} = 2.2$ times. See [Grain flaws](../../make/grain-flaws/).
+
+The automated tests check the table and the two curves.
 
 <Adv label="Burn-back simulator and worked example">
 
