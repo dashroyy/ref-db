@@ -37,8 +37,8 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesFor(e.d!, at!.order, NODES))));
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
   const work = () => {
-    const mine = ++run, left = all.filter((e) => !e.no), jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), () => { frame(); tags(); }, ...left.map((e) => () => { plan(e); if (e === near) told(e); }), ...(at!.order ? left.map((e) => () => { lines(e); if (e === near) say(); }) : [])];
-    const next = () => { if (mine !== run) return; const job = jobs.shift(); if (!job) return; job(); idle(next); }; idle(next);
+    const mine = ++run, left = all.filter((e) => !e.no), jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...left.map((e) => () => { plan(e); if (e === near) told(e); }), tags, ...(at!.order ? left.map((e) => () => { lines(e); if (e === near) say(); }) : [])];
+    const next = () => { if (mine !== run) return; if (want && want !== near) { if (!want.no) facts(want); idle(next); return; } /* the pointer is on its way to be answered: only that option counts now */ const job = jobs.shift(); if (!job) return; job(); idle(next); }; idle(next);
   };
 
   // ---- the list ----
@@ -51,8 +51,8 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const frame = () => { const got = all.filter((e) => e.facts), n = now().facts!, most = (v: (f: Facts) => number) => Math.min(2.4 * v(n), Math.max(...got.map((e) => v(e.facts!)))); T = 1.04 * most((f) => f.f.burnTime); F = 1.08 * most((f) => f.thrust); got.forEach(curve); };
   /** The best of the list in one number each, if it leads by more than a hundredth. */
   const tags = () => {
-    const got = all.filter((e) => e.facts), best = (word: string, v: (f: Facts) => number, low = false) => { const s = [...got].sort((a, b) => (low ? 1 : -1) * (v(a.facts!) - v(b.facts!))); if (s.length > 1 && Math.abs(v(s[0].facts!) / v(s[1].facts!) - 1) > 0.01) words.set(s[0], [...(words.get(s[0]) ?? []), word]); }, words = new Map<Entry, string[]>();
-    best('lightest', (f) => f.mass, true); best('cheapest', (f) => f.cost, true); best('most impulse', (f) => f.impulse); best('longest burn', (f) => f.time); best('most thrust', (f) => f.thrust); best('shortest', (f) => f.length, true);
+    const got = all.filter((e) => e.facts), best = (word: string, v: (f: Facts, e: Entry) => number, low = false) => { const s = [...got].sort((a, b) => (low ? 1 : -1) * (v(a.facts!, a) - v(b.facts!, b))); if (s.length > 1 && Math.abs(v(s[0].facts!, s[0]) / v(s[1].facts!, s[1]) - 1) > 0.01) words.set(s[0], [...(words.get(s[0]) ?? []), word]); }, words = new Map<Entry, string[]>();
+    best('lightest', (f) => f.mass, true); best('cheapest', (_f, e) => plan(e).cost, true); best('most impulse', (f) => f.impulse); best('longest burn', (f) => f.time); best('most thrust', (f) => f.thrust); best('shortest', (f) => f.length, true);
     for (const e of got) e.row.querySelector('.lead')!.textContent = (words.get(e) ?? []).slice(0, c!.look === 'stock' ? 1 : 2).join(', ');
   };
   const row = ({ option: o, no }: { option: Option; no: string | null }): Entry => {
@@ -92,7 +92,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   /** The price of the option that is tried has come. */
   const told = (e: Entry) => { if (tried === e) show(e); say(); };
   const attempt = (e: Entry) => {
-    clearTimeout(timer); clearTimeout(late); if (!c || (near === e && (tried === e || !!e.no || e === now()))) return; near = e; mark();
+    clearTimeout(timer); clearTimeout(late); want = e; if (!c || (near === e && (tried === e || !!e.no || e === now()))) return; near = e; mark();
     if (e.no || e === now()) { if (tried) { tried = null; hooks.trial(null); } } else show(e);
     say(); if (!e.no && (!e.plan || (at!.order && !e.lines))) late = window.setTimeout(() => { if (near !== e) return; const had = !!e.plan; plan(e); lines(e); if (had) say(); else told(e); }, 60); // the price and the order a moment after the picture
   };
@@ -126,6 +126,6 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
     fill(); const e = all.find((o) => o.o.v === v) ?? now(); stop(e); e.row.focus({ preventScroll: true }); e.row.scrollIntoView({ block: 'nearest' }); if (v && e !== now()) attempt(e);
   };
   /** The rows, for the motor on the bench. */
-  const fill = () => { if (tried) { tried = null; hooks.trial(null); } near = null; T = F = 0; all = offered(c!, at!.d, at!.order ?? undefined).map(row); list.replaceChildren(...all.map((e) => e.row)); const e = all.find((q) => q.o.v === c!.now(at!.d))!; e.d = at!.d; facts(e); for (const q of all) if (q.no) put(q, 'pic', sketch(c!, q.o.v, c!.set(at!.d, q.o.v), at!.d)); stop(e); say(); work(); };
+  const fill = () => { if (tried) { tried = null; hooks.trial(null); } near = want = null; T = F = 0; all = offered(c!, at!.d, at!.order ?? undefined).map(row); list.replaceChildren(...all.map((e) => e.row)); const e = all.find((q) => q.o.v === c!.now(at!.d))!; e.d = at!.d; facts(e); for (const q of all) if (q.no) put(q, 'pic', sketch(c!, q.o.v, c!.set(at!.d, q.o.v), at!.d)); stop(e); say(); work(); };
   return { open, leave, rest, get key() { return c?.key ?? ''; }, get trying() { return tried?.o.name ?? ''; }, get busy() { return all.some((e) => !e.no && (!e.plan || (!!at?.order && !e.lines))); } };
 }

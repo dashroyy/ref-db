@@ -1,27 +1,26 @@
 // The window with the full results: every number with its meaning and its working, where the specific impulse goes, what a
 // small change of each size would do, and saved designs side by side.
-import { CONTRACT, burnBackOf, caseLimit, review, type Order } from '../lib/game/contract.ts';
-import { fire, metalOf, propOf, segmentsOf, type Firing, type MotorDesign } from '../lib/game/motor.ts';
-import { action, heldOf, losses, resultsOf, whatIfSteps, type Change, type Effect, type Of, type Row } from '../lib/game/results.ts';
-import { MOST_SAVED as MOST, freeName, readSaved, sameDesign, type Saved } from '../lib/game/link.ts';
-import { madeBy, planOf, termsOf, type Terms } from '../lib/game/making.ts';
+import { CONTRACT, caseLimit, type Order } from '../lib/game/contract.ts';
+import type { Firing, MotorDesign } from '../lib/game/motor.ts';
+import { heldOf, losses, resultsOf, whatIfSteps, type Change, type Effect, type Of, type Row } from '../lib/game/results.ts';
+import { termsOf } from '../lib/game/making.ts';
 import { minus } from '../lib/game/words.ts';
-import type { BurnBack } from '../lib/grain.ts';
-import { h, morph } from './dom.ts';
+import { h } from './dom.ts';
 import { rich, term } from './words.ts';
 import { RIG, reportRows } from '../lib/game/record.ts';
 import type { HotWall } from '../lib/game/hotwall.ts';
 import { explained, marksOf, pathOf, spanOf, whyApart, windowOf, type Look, type Stand } from './trace.ts';
 import { svg } from './board.ts';
+import { makeCompare } from './compare.ts';
+import type { Shelf } from './saved.ts';
 import { phone } from './size.ts';
 
 export type Tab = 'test' | 'results' | 'losses' | 'what' | 'compare';
 /** `plan` and `taken`: the record of the drawn motor, and that of the firing on the stand if there is one. `outside`: MPa. `motor`: which one it was. `burn`: what the heat did to its case. */
 export interface Now extends Of { when: string; sandbox: boolean; checked: boolean; mass: Record<string, number>; plan: Stand; taken: Stand | null; outside: number; motor: string; save(): void; burn: HotWall | null }
-export interface ReportHooks { site: string; now(): Now; load(d: MotorDesign): void; pinned(p: { name: string; f: Firing } | null): void }
+export interface ReportHooks { site: string; now(): Now; load(d: MotorDesign): void; pinned(p: { name: string; f: Firing } | null): void; shelf: Shelf }
 
-const KEY = 'refdb-motor-saved', TABS: [Tab, string][] = [['test', 'Test report'], ['results', 'Results'], ['losses', 'Losses'], ['what', 'What if'], ['compare', 'Compare']];
-const sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
+const TABS: [Tab, string][] = [['test', 'Test report'], ['results', 'Results'], ['losses', 'Losses'], ['what', 'What if'], ['compare', 'Compare']];
 
 /** A window over the page: a title, a close button and a body. Escape and a click outside close it. */
 export function makeWindow(id: string, title: string) {
@@ -32,12 +31,8 @@ export function makeWindow(id: string, title: string) {
 }
 
 export function makeReport(hooks: ReportHooks) {
-  const win = makeWindow('report', 'Full results'); let tab: Tab = 'results', job = 0, pin: Saved | null = null, page: Tab | null = null, known: { d: MotorDesign; sandbox: boolean; by: number; o: Order; rows: Change[] } | null = null, by = 0.05, terms: Order = CONTRACT; // terms: whose temperatures and limits count
+  const win = makeWindow('report', 'Full results'); let tab: Tab = 'results', job = 0, page: Tab | null = null, known: { d: MotorDesign; sandbox: boolean; by: number; o: Order; rows: Change[] } | null = null, by = 0.05, terms: Order = CONTRACT; // terms: whose temperatures and limits count
   const link = (p: string) => h('a', { href: `${hooks.site}${p}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page');
-  // the list is read again before each change, because another tab may have changed it too
-  let kept = true; const read = () => { try { return kept ? readSaved(localStorage.getItem(KEY)) : null; } catch { return null; } }; let saved = read() ?? [];
-  const change = (to: (all: Saved[]) => Saved[]) => { saved = to(read() ?? saved).slice(0, MOST); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { kept = false; /* private window: the list lives as long as the page */ } };
-  addEventListener('storage', (e) => { if (e.key !== KEY) return; saved = readSaved(e.newValue); if (pin && !saved.some((s) => idOf(s) === idOf(pin!))) { pin = null; hooks.pinned(null); } if (win.box.open && tab === 'compare') paint(); });
   const flip = (rows: Row[], hide: boolean) => rows.map((r) => (r.margin && hide ? { ...r, value: '–', mark: undefined, hidden: true } : { ...r, hidden: false }));
 
   const results = (n: Now) => {
@@ -105,37 +100,10 @@ export function makeReport(hooks: ReportHooks) {
   };
 
   // ---- saved designs ----
-  interface Facts { f: Firing; rows: (number | string)[] }
-  const idOf = (s: Saved) => JSON.stringify([s.d, s.mass]), facts = new Map<string, Facts>(), BURST = 'Burst ÷ maximum expected';
-  const LINES: [string, string, number][] = [['Total mass', 'kg', 1], ['Propellant', 'kg', 1], ['Cost of one', '£', 0], ['Impulse', 'kN·s', 1], ['Impulse ÷ mass', 'kN·s/kg', 2], ['Specific impulse', 's', 0], ['Mean thrust', 'kN', 1], ['Peak pressure', 'MPa', 1], ['Action time', 's', 1], [BURST, '', 2], ['Case', '', 0], ['Port', '', 0], ['Propellant type', '', 0], ['Made by', '', 0]];
-  const PORT: Record<string, string> = { star: 'Star', circular: 'Round bore', slots: 'Slotted' };
-  const bare = ({ name: _n, paint: _p, ...d }: MotorDesign) => d; // the look changes no number
-  let batch: Terms = termsOf(12); // what the costs are for: the order, or the batch of the sandbox
-  const factsOf = (s: Saved, bb?: BurnBack): Facts => {
-    const id = idOf(s); let k = facts.get(id); if (k) return k; bb ??= burnBackOf(s.d); const f = fire(s.d, { tempC: 20, holds: true }, bb), all = sum(s.mass) + f.propMass, g = segmentsOf(s.d), burst = review(s.d, bb, terms).checks.find((c) => c.key === 'burst');
-    k = { f, rows: [all, f.propMass, Math.round(planOf(s.d, bb, batch).cost / 10) * 10, f.impulse / 1e3, f.impulse / 1e3 / all, f.impulse / f.propMass / 9.80665, action(f).F / 1e3, f.peak, f.action, burst ? parseFloat(burst.value) : NaN, metalOf(s.d).name.split(/,|\/epoxy/)[0], `${PORT[s.d.port.kind] ?? s.d.port.kind}${g.n > 1 ? ` × ${g.n}` : ''}`, propOf(s.d).name.split(' ').pop()!, madeBy(s.d)] }; if (facts.size > 60) facts.clear(); facts.set(id, k); return k;
-  };
-  /** The saved designs beside the one on the bench. Each takes a while to work out, so the columns fill one after the other. */
-  const compare = (n: Now) => {
-    if (n.made && JSON.stringify(n.made.t) !== JSON.stringify(batch)) { batch = n.made.t; facts.clear(); }
-    const now: Saved = { name: 'Now', d: n.d, mass: n.mass }, mine = job, full = saved.length >= MOST, name = freeName(n.d.name ?? 'Design 1', saved), hide = !n.sandbox && !n.checked, box = () => win.body.querySelector<HTMLInputElement>('#save-name');
-    const num = (v: number, i: number) => +v.toFixed(LINES[i][2]); // a difference is that of the two numbers as they stand in the table
-    const keep = () => { if (full) return; const as = box()!.value.trim() || name; change((all) => [...all, { name: as, d: n.d, mass: { ...n.mass } }]); box()!.defaultValue = ''; paint(); };
-    const draw = () => {
-      const show = (v: number | string | undefined, i: number) => { const [, unit, k] = LINES[i]; return v === undefined ? '…' : typeof v === 'string' ? v : !Number.isFinite(v) ? '–' : unit === '£' ? `£${v.toLocaleString('en-GB')}` : `${v.toFixed(k)}${unit ? ` ${unit}` : ''}`; };
-      const own = facts.get(idOf(now))?.rows, cols = saved.map((s) => ({ s, rows: facts.get(idOf(s))?.rows, same: sameDesign(bare(s.d), bare(n.d)) })), was = win.body.contains(document.activeElement);
-      morph(win.body, [h('p', {}, 'Save this design, change it, and see what you gained. Saved designs stay in this browser.'), h('div', { className: 'save' }, h('label', { htmlFor: 'save-name' }, 'Name'), h('input', { type: 'text', className: 'words', id: 'save-name', maxLength: 24, defaultValue: name, autocomplete: 'off', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') keep(); } }), h('button', { type: 'button', textContent: 'Save this design', disabled: full, onclick: keep })), ...(full ? [h('p', { className: 'hint', 'data-k': 'full' }, `${MOST} designs is the most. Delete one to save another.`)] : []),
-        ...(!saved.length ? [] : [h('div', { className: 'wide-t' }, h('table', { className: 'cmp' }, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, 'Now'), ...cols.map(({ s }) => h('th', { scope: 'col' }, s.name))),
-          h('tr', {}, h('td', {}), h('td', {}), ...cols.map(({ s }) => h('td', {}, h('div', { className: 'acts' }, h('button', { type: 'button', textContent: 'Open', title: `Open ${s.name} in the sandbox`, onclick: () => { hooks.load(s.d); win.close(); } }), h('button', { type: 'button', textContent: 'On the chart', title: `Draw the firing of ${s.name} behind the one on the bench`, 'aria-pressed': String(!!pin && idOf(pin) === idOf(s) && pin.name === s.name), onclick: (e: Event) => { const on = (e.currentTarget as HTMLElement).getAttribute('aria-pressed') !== 'true'; pin = on ? s : null; hooks.pinned(pin && { name: pin.name, f: factsOf(pin).f }); draw(); } }), h('button', { type: 'button', textContent: 'Delete', title: `Delete ${s.name}`, onclick: () => { const id = idOf(s); if (pin && idOf(pin) === id) { pin = null; hooks.pinned(null); } change((all) => { const i = all.findIndex((q) => q.name === s.name && idOf(q) === id); return all.filter((_, j) => j !== i); }); paint(); } }))))),
-          ...LINES.map(([label], i) => { const veil = hide && label === BURST; return h('tr', {}, h('td', { className: 'word' }, ...term(label)), h('td', { className: typeof own?.[i] === 'string' ? 'n text' : 'n' }, veil ? '–' : show(own?.[i], i)), ...cols.map(({ rows, same }) => { const v = rows?.[i], a = own?.[i], by = typeof v === 'number' && typeof a === 'number' && !veil ? num(v, i) - num(a, i) : 0, t = show(Math.abs(by), i).replace(/ .*/, ''); return h('td', { className: typeof v === 'string' ? 'n text' : 'n' }, veil && same ? '–' : show(v, i), h('small', {}, /[1-9]/.test(t) && by ? `${by > 0 ? '+' : '−'}${t}` : '')); })); }))), h('p', { className: 'hint', 'data-k': 'small' }, `Small numbers show the difference from the design you have now.${hide ? ' In a contract, its burst factor shows once you have checked the design.' : ''}`)])]);
-      if (was && !win.body.contains(document.activeElement)) box()?.focus({ preventScroll: true });
-    };
-    const next = () => { if (mine !== job || !win.box.open) return; const s = [now, ...saved].find((q) => !facts.has(idOf(q))); if (!s) return; factsOf(s, s === now ? n.bb : undefined); draw(); setTimeout(next); };
-    draw(); if (saved.length) setTimeout(next);
-  };
+  const sides = makeCompare(win.body, { shelf: hooks.shelf, load: (d) => { win.close(); hooks.load(d); }, pinned: hooks.pinned }), compare = (n: Now) => sides.paint({ d: n.d, mass: n.mass, bb: n.bb, order: terms, terms: n.made?.t ?? termsOf(12), hide: !n.sandbox && !n.checked });
 
   const paint = () => {
-    job++; const n = hooks.now(); if ((n.order ?? CONTRACT) !== terms) { terms = n.order ?? CONTRACT; facts.clear(); } const at = (document.activeElement as HTMLElement | null)?.dataset?.tab; if (tab !== 'compare' || page !== tab) win.body.replaceChildren(); page = tab; win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => { const b = h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(); win.body.scrollTop = 0; } }); b.dataset.tab = k; return b; })));
+    job++; const n = hooks.now(); terms = n.order ?? CONTRACT; sides.stop(); const at = (document.activeElement as HTMLElement | null)?.dataset?.tab; if (tab !== 'compare' || page !== tab) win.body.replaceChildren(); page = tab; win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => { const b = h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(); win.body.scrollTop = 0; } }); b.dataset.tab = k; return b; })));
     ({ test, results, losses: lost, what, compare })[tab](n); if (at) win.top.querySelector<HTMLElement>(`[data-tab=${at}]`)?.focus();
   };
   return { open(t: Tab) { tab = t; win.open(); paint(); }, get isOpen() { return win.box.open; } };

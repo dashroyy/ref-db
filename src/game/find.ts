@@ -1,0 +1,48 @@
+// The search in the command bar: every part, choice, option and size by its name. A hit opens the place where it is changed, and changes nothing itself.
+import type { Order } from '../lib/game/contract.ts';
+import { CHOICES, PART_NAMES, offered, optionOf, sizesOf, type Part } from '../lib/game/options.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
+import { h } from './dom.ts';
+import { labelOf } from './picker.ts';
+
+/** Where a hit leads: to a part, and there to the list of a choice (on one option of it), or to a size. */
+export interface Hit { part: Part; choice?: string; v?: string; size?: string }
+interface Entry extends Hit { name: string; at: string; words: string }
+/** Other words for the same thing. */
+const ALSO: Record<string, string> = { port: 'grain core bore hole', insul: 'liner rubber', hotInsulation: 'liner', insulation: 'liner', contour: 'bell', caseMat: 'metal steel alloy', closureMat: 'metal alloy', throatD: 'nozzle', exitD: 'nozzle', coneDeg: 'nozzle angle', insert: 'nozzle', segments: 'grain pieces', grainLength: 'grain', nozzles: 'cluster', joint: 'thread flange pins bolts', wall: 'thickness', charge: 'grain', seal: 'gasket' };
+const MOST = 12;
+
+/** All that can be found for this motor. */
+export function entriesOf(d: MotorDesign, order: Order | null): Entry[] {
+  const e = (hit: Hit, name: string, at: string, key: string): Entry => ({ ...hit, name, at, words: `${name} ${at} ${ALSO[key] ?? ''}`.toLowerCase() }), parts = Object.entries(PART_NAMES) as [Part, string][];
+  return [...parts.map(([part, name]) => e({ part }, name, 'Part', part)),
+    ...CHOICES.filter((c) => !c.shown || c.shown(d)).map((c) => e({ part: c.part, choice: c.key }, labelOf(c), `now: ${optionOf(c, d).name}`, c.key)),
+    ...CHOICES.flatMap((c) => offered(c, d, order ?? undefined).map(({ option: o, no }) => e({ part: c.part, choice: c.key, v: o.v }, o.name, c.shown && !c.shown(d) ? 'not for this port' : no ? `${labelOf(c)}, not now` : optionOf(c, d) === o ? `${labelOf(c)}, in use` : labelOf(c), c.key))),
+    ...parts.flatMap(([part, name]) => sizesOf(part, d, !order).map((s) => e({ part, size: s.key }, s.label, `${name}, ${s.shut ? 'locked' : 'size'}`, s.key)))];
+}
+/** The hits for a text, the best first: all of its words have to be there. A name that begins with the text stands before one that holds it. */
+export function search(all: Entry[], text: string): Entry[] {
+  const q = text.trim().toLowerCase(), want = q.split(/\s+/).filter(Boolean); if (!want.length) return [];
+  const rank = (e: Entry) => { const n = e.name.toLowerCase(), first = want[0]; return n.startsWith(q) ? 0 : n.split(/[\s-]/).some((w) => w.startsWith(first)) ? 1 : n.includes(first) ? 2 : 3; };
+  return all.filter((e) => want.every((w) => e.words.includes(w))).map((e, i) => ({ e, i, r: rank(e) })).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, MOST).map((v) => v.e);
+}
+
+export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null }; go(hit: Hit): void }) {
+  const box = document.getElementById('find') as HTMLInputElement, list = document.getElementById('found')!; let hits: Entry[] = [], at = 0, all: Entry[] | null = null, back: HTMLElement | null = null;
+  const shut = () => { list.hidden = true; box.setAttribute('aria-expanded', 'false'); box.removeAttribute('aria-activedescendant'); };
+  const mark = () => { [...list.children].forEach((li, i) => { li.setAttribute('aria-selected', String(i === at)); if (i === at) { li.scrollIntoView({ block: 'nearest' }); box.setAttribute('aria-activedescendant', li.id); } }); };
+  const show = () => {
+    const now = hooks.now(); all ??= entriesOf(now.d, now.order); hits = search(all, box.value); at = 0; if (!box.value.trim()) return shut(); list.hidden = false; box.setAttribute('aria-expanded', 'true');
+    list.replaceChildren(...(hits.length ? hits.map((e, i) => h('li', { id: `hit-${i}`, role: 'option' }, h('b', {}, e.name), h('small', {}, e.at))) : [h('li', { className: 'none' }, 'Nothing has this name.')])); mark();
+    const r = box.getBoundingClientRect(); list.style.left = `${Math.max(0, Math.min(r.left, innerWidth - list.offsetWidth - 4))}px`; list.style.top = `${r.bottom + 2}px`;
+  };
+  const take = (e?: Entry) => { if (!e) return; box.value = ''; shut(); box.blur(); hooks.go(e); };
+  box.addEventListener('focus', () => { all = null; if (box.value) show(); }); box.addEventListener('input', show); box.addEventListener('blur', () => { shut(); });
+  box.addEventListener('keydown', (e) => {
+    const n = hits.length, to = { ArrowDown: at + 1, ArrowUp: at - 1 }[e.key]; e.stopPropagation(); if (to !== undefined && n) { e.preventDefault(); at = (to + n) % n; mark(); } else if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) take(hits[at]); }
+    else if (e.key === 'Escape') { e.preventDefault(); box.value = ''; shut(); box.blur(); if (back?.isConnected) back.focus(); /* where the player was before */ }
+  });
+  list.addEventListener('pointerdown', (e) => e.preventDefault()); /* the field keeps the focus */ list.addEventListener('click', (e) => take(hits[[...list.children].indexOf((e.target as Element).closest('li')!)]));
+  // the key: not where a text is typed, because a size takes a sum such as 120/2
+  addEventListener('keydown', (e) => { if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input:not([type=radio], [type=checkbox], [type=range]), select, dialog, #guide') || !box.getClientRects().length) return; e.preventDefault(); back = document.activeElement as HTMLElement; box.focus(); box.select(); });
+}

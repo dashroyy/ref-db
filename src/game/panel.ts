@@ -1,7 +1,7 @@
 // The design panel: the contract or the sandbox, the dimensions of the selected part, and the cross-section of the charge
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
-import { CONTRACT, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, randomDesign, readDesign, review, setBolts, setField, sizeThroat, toContract, bidOf, linesOf, type Bid, type Line, type Order, type Review } from '../lib/game/contract.ts';
-import { CHOICES, choiceOf, choicesOf, optionOf, sizesOf, wordsOf, type Choice, type SizeRow } from '../lib/game/options.ts';
+import { CONTRACT, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, readDesign, review, setBolts, setField, sizeThroat, toContract, bidOf, linesOf, type Bid, type Line, type Order, type Review } from '../lib/game/contract.ts';
+import { CHOICES, choiceOf, choicesOf, optionOf, randomMotor, sizesOf, wordsOf, type Choice, type SizeRow } from '../lib/game/options.ts';
 import { CUSTOMERS, GENERATOR, codeFor, readCode, startFor } from '../lib/game/orders.ts';
 import { callOf, drawOrder, joined, lockCall, readDesk, readDraw, turnTo, type First } from '../lib/game/desk.ts';
 import { CALL_SHARE, compare, weighed } from '../lib/game/score.ts';
@@ -31,7 +31,7 @@ const byId = (id: string) => document.getElementById(id)!;
 const KEY = 'refdb-motor-lab';
 
 /** `change` ends with a call of `show`. `bench` leaves the range, for a design that comes from outside. `called`: the call of this order has been locked in another tab. `trial`: a motor to show while the picker tries it, or null for the one on the bench. `batch`: what the price is for. */
-export interface PanelHooks { change(d: MotorDesign, dragging: boolean): void; mode(sandbox: boolean): void; bench(): void; site: string; timeOf(y: number, cell?: number): number; end(): number; select(p: Item): void; seen(): Seen; lessons(): void; board(): void; tab(make: boolean): void; called?(): void; trial(t: Tried | null): void; batch(): Terms }
+export interface PanelHooks { change(d: MotorDesign, dragging: boolean): void; mode(sandbox: boolean): void; bench(): void; site: string; timeOf(y: number, cell?: number): number; end(): number; select(p: Item): void; seen(): Seen; lessons(): void; board(): void; tab(make: boolean): void; called?(): void; trial(t: Tried | null): void; batch(): Terms; say(text: string): void; start(): void }
 
 export function makePanel(hooks: PanelHooks) {
   // the store is shared by all tabs, so what is known of it is read again before each change
@@ -87,7 +87,7 @@ export function makePanel(hooks: PanelHooks) {
   /** What differs between two motors, in one line. */
   const change = (a: MotorDesign, b: MotorDesign) => { const w = wordsOf(a, b); return !w.length ? 'the look' : w.length > 2 ? `${w[0]}, and ${w.length - 1} more changes` : w.join(', '); };
   const buttons = () => { for (const [id, list, name, key] of [['b-undo', 'past', 'Undo', 'Ctrl + Z'], ['b-redo', 'future', 'Redo', 'Ctrl + Shift + Z']] as const) { const q = here()[list], b = byId(id), to = q[q.length - 1]; off(b, !to); b.title = !to ? `${name}: nothing to ${name.toLowerCase()} (${key})` : `${name}: ${list === 'past' ? change(to, design) : change(design, to)} (${key})`; } };
-  const back = (go: () => void, word: string, from: 'past' | 'future') => { const q = here()[from], to = q[q.length - 1]; if (!to) return; const s = from === 'past' ? change(to, design) : change(design, to); go(); byId('said').textContent = `${word}: ${s}`; };
+  const back = (go: () => void, word: string, from: 'past' | 'future') => { const q = here()[from], to = q[q.length - 1]; if (!to) return; const s = from === 'past' ? change(to, design) : change(design, to); go(); hooks.say(`${word}: ${s}`); };
   byId('b-undo').onclick = () => back(undo, 'Undone', 'past'); byId('b-redo').onclick = () => back(redo, 'Done again', 'future');
   addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase(); if (!(e.ctrlKey || e.metaKey) || e.altKey || (k !== 'z' && k !== 'y')) return;
@@ -139,7 +139,7 @@ export function makePanel(hooks: PanelHooks) {
   };
   const sandboxCard = (): [Node[], (Node | string)[]] => {
     const copy = async (e: Event) => { const b = e.currentTarget as HTMLElement, s = `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/${linkOf(design)}`; try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; } catch { prompt('Copy this link', s); } setTimeout(() => (b.textContent = 'Copy link'), 2500); };
-    press('Send to the contract', 'send', send); return [[...noteBox(), h('p', {}, 'Everything can be changed. Pick a part below, or start from a random motor.'), h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Random', onclick: () => set(randomDesign(Math.random)) }), h('button', { type: 'button', textContent: 'Reset', title: 'Back to the motor that the sandbox starts with', onclick: () => set({ ...SANDBOX }) }), h('button', { type: 'button', textContent: 'Copy link', title: 'A link to this design', onclick: copy }))], ['When you like it, send it to be checked and scored.']];
+    press('Send to the contract', 'send', send); return [[...noteBox(), h('p', {}, 'Everything can be changed: the list at the right has every choice. Or start from another motor.'), h('div', { className: 'row', 'data-k': 'ready' }, h('button', { type: 'button', textContent: 'Ready-made and saved motors', onclick: hooks.start })), h('div', { className: 'row', 'data-k': 'more' }, h('button', { type: 'button', textContent: 'Random', title: 'A motor with any of the choices', onclick: () => set(randomMotor(Math.random)) }), h('button', { type: 'button', textContent: 'Reset', title: 'Back to the motor that the sandbox starts with', onclick: () => set({ ...SANDBOX }) }), h('button', { type: 'button', textContent: 'Copy link', title: 'A link to this design', onclick: copy }))], ['When you like it, send it to be checked and scored.']];
   };
   /** The bid of a design that has been checked: its mass and its plan. Worked out once, about 30 ms. */
   let bidder: { d: MotorDesign; o: Order; b: Bid } | null = null; const bidNow = () => { if (bidder?.d !== design || bidder.o !== order) bidder = { d: design, o: order, b: bidOf(design, order, bb ?? undefined) }; return bidder.b; };

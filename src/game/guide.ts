@@ -9,8 +9,9 @@ const STEPS: { at: string; title: string; text: string }[] = [
   { at: '#modes', title: 'Choose how to play', text: 'A contract is an order from a customer. Meet every line of it, and then beat the bid of a rival. The sandbox has no limits, and a motor from there can be sent to the contract.' },
   { at: '#b-board', title: 'Pick your order', text: 'You start with the demonstration. The board has a new contract every day, others at three levels, and your career.' },
   { at: '#model', title: 'Pick a part', text: 'Click a part here, or on the motor itself.' },
-  { at: '.right-pane', title: 'Change it', text: 'Its sizes and materials are here. You can also drag the white handles on the motor to change its shape. The pressure curve and the weight follow at once. A word with dots under it is explained when you rest the mouse on it.' },
-  { at: '#stats', title: 'Watch the numbers', text: 'Mass, cost, impulse and pressure are here, with the change from your last design in blue. The curves are under the picture. Full results shows every number, how it is worked out, and what each size does. Compare keeps designs side by side.' },
+  { at: '.right-pane', title: 'Change it', text: 'Each row with three points is a choice: the shape of the hole in the charge, the metal of the case, the number of nozzles. Click it for its list. Rest the mouse on an option and the whole page shows your motor with it. Click to use it, or leave, and nothing has changed. The sizes stand under each choice. A word with dots under it is explained when you rest the mouse on it.' },
+  { at: '#stats', title: 'Watch the numbers', text: 'Mass, cost, impulse and pressure are here, with the change from your last design in blue. The curves are under the picture. Full results shows every number, how it is worked out, and what each size does. Compare puts saved designs side by side.' },
+  { at: '#b-start', title: 'Start from another motor', text: 'Ten ready-made motors show what can be built, from a burn of one second to one of a minute. Each opens in the sandbox. Save keeps your own designs in the same window.' },
   { at: '#b-learn', title: 'New to this?', text: 'Eleven short lessons show what each part does. Each one is a motor to put right, with goals that are measured as you work.' },
   { at: '.tools.studio', title: 'Look inside', text: 'Show the burn map, gas flow, stress, wear or heat. Drag the motor to turn it, and scroll to zoom.' },
   { at: '[data-go=make]', title: 'Say how it is made', text: 'Choose here how the case is made and what is inspected. The page shows what that costs, how many days it takes and how many motors would be lost to a hidden flaw.' },
@@ -20,7 +21,8 @@ const STEPS: { at: string; title: string; text: string }[] = [
 /** On a touch screen there is no click and no wheel. */
 const touch = () => matchMedia('(pointer: coarse)').matches || phone(), words = (s: string) => (touch() ? s.replace('Click', 'Tap').replace('scroll to zoom', 'pinch to zoom').replace(/A word with dots .*/, 'A small ? explains the word before it.') : s);
 
-export function makeGuide(before: () => void) {
+/** `first`: after the tour of a first visit, or when it was skipped. */
+export function makeGuide(before: () => void, first: () => void) {
   const veil = document.getElementById('guide')!, ring = h('div', { className: 'ring' }), card = h('div', { className: 'card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'g-title', tabIndex: -1 });
   veil.append(ring, card); let i = 0, back: HTMLElement | null = null, was: { roll: number; page: number; stats: boolean } | null = null;
   const roll = document.querySelector('.left.studio .roll')!, stats = document.getElementById('stats') as HTMLDetailsElement, bar = document.querySelector('.left.studio .act')!, narrow = phone;
@@ -34,7 +36,7 @@ export function makeGuide(before: () => void) {
     const [x, y] = right ? [x1 + 14, mid] : left ? [x0 - 14 - w, mid] : [Math.max(12, Math.min(W - w - 12, (x0 + x1 - w) / 2)), y1 + 14 + t < H ? y1 + 14 : y0 - 14 - t > 0 ? y0 - 14 - t : H - t - 12];
     card.style.left = `${x}px`; card.style.top = `${y}px`;
   };
-  const close = () => { veil.hidden = true; try { localStorage.setItem(KEY, '1'); } catch { /* private window */ } removeEventListener('resize', place); if (was) { stats.open = was.stats; roll.scrollTop = was.roll; scrollTo(0, was.page); was = null; } (back && back !== document.body ? back : document.getElementById('b-check'))?.focus({ preventScroll: true }); }; // the page is as it was before
+  let visit = false; const close = () => { veil.hidden = true; try { localStorage.setItem(KEY, '1'); } catch { /* private window */ } removeEventListener('resize', place); if (was) { stats.open = was.stats; roll.scrollTop = was.roll; scrollTo(0, was.page); was = null; } (back && back !== document.body ? back : document.getElementById('b-check'))?.focus({ preventScroll: true }); if (visit) { visit = false; first(); } }; // the page is as it was before
   const show = (n: number) => {
     i = n; const s = STEPS[n], last = n === STEPS.length - 1, next = h('button', { type: 'button', className: 'main', textContent: last ? 'Start' : 'Next', onclick: () => (last ? close() : show(n + 1)) });
     card.replaceChildren(h('h2', { id: 'g-title' }, s.title), h('p', {}, words(s.text)), h('div', { className: 'row' }, h('span', { className: 'n' }, `${n + 1} of ${STEPS.length}`), ...(n ? [h('button', { type: 'button', textContent: 'Back', onclick: () => show(n - 1) })] : [h('button', { type: 'button', textContent: 'Skip', onclick: close })]), next));
@@ -44,9 +46,9 @@ export function makeGuide(before: () => void) {
   };
   const open = () => { before(); back = document.activeElement as HTMLElement | null; was = { roll: roll.scrollTop, page: scrollY, stats: stats.open }; veil.hidden = false; addEventListener('resize', place); show(0); };
   veil.addEventListener('keydown', (e) => {
-    e.stopPropagation(); if (e.key === 'Escape') return close(); if (e.key === 'ArrowRight' && i < STEPS.length - 1) return show(i + 1); if (e.key === 'ArrowLeft' && i) return show(i - 1);
+    e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); /* or the same key would close the window that opens next */ return close(); } if (e.key === 'ArrowRight' && i < STEPS.length - 1) return show(i + 1); if (e.key === 'ArrowLeft' && i) return show(i - 1);
     if (e.key === 'Tab') { const all = [...card.querySelectorAll('button')], a = all.indexOf(document.activeElement as HTMLButtonElement), n = (a + (e.shiftKey ? -1 : 1) + all.length) % all.length; e.preventDefault(); all[n].focus(); }
   });
   const seen = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };
-  return { open, close, first() { if (!seen()) open(); } };
+  return { open, close, first() { if (!seen()) { visit = true; open(); } } };
 }
