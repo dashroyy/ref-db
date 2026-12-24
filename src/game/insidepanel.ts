@@ -1,7 +1,7 @@
 // The panel for the inside of the motor on the range: the pressure along the chamber, and the notes that the gas can ring
 // at. It also makes the profile that the section draws.
-import { acrossAt, gasAt, headOf, modesAt, FEED, MODES, type Feed, type Mode, type ModeKey, type Space } from '../lib/game/chamber.ts';
-import { frameAt, propOf, type Firing, type Frame, type MotorDesign } from '../lib/game/motor.ts';
+import { acrossAt, boresAt, gasAt, headOf, modesAt, FEED, MODES, type Bore, type Feed, type Mode, type ModeKey, type Space } from '../lib/game/chamber.ts';
+import { frameAt, isPlain, propOf, type Firing, type Frame, type MotorDesign } from '../lib/game/motor.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { spaceOf } from './geometry.ts';
 import { h } from './panel.ts';
@@ -17,7 +17,7 @@ const H = 154, L = 32, GROWS = '#ff927c', DIES = '#4a8fdf', hz = (f: number) => 
 export const portAt = (bb: BurnBack, y: number) => { const i = bb.steps.findIndex((v) => v.y >= y); return bb.steps[i < 0 ? bb.steps.length - 1 : i].portArea; };
 
 export function makeInsidePanel(site: string, on: { see(v: See): void; mode(): void }) {
-  let d!: MotorDesign, f!: Firing, bb!: BurnBack, space!: Space, see: See = 'gas', key: ModeKey = '1L', feed: Feed = { ...FEED }, map: { t: number; modes: Mode[] }[] = [], modes: Mode[] = [], now: Frame | null = null, port = 0, front = 0, low = 1, top = 1, drawn = '';
+  let d!: MotorDesign, f!: Firing, bb!: BurnBack, space!: Space, see: See = 'gas', key: ModeKey = '1L', feed: Feed = { ...FEED }, map: { t: number; modes: Mode[] }[] = [], modes: Mode[] = [], now: Frame | null = null, port = 0, flow: number | Bore[] = 0, front = 0, low = 1, top = 1, drawn = '';
   const seg = h('div', { className: 'seg', role: 'group', 'aria-label': 'Show in the section' }, ...SEE.map(([v, n]) => h('button', { type: 'button', onclick: () => on.see(v) }, n))), moment = h('p', { className: 'hint' }), dl = h('dl'), says = h('p', { className: 'hint' }), pic = h('canvas', { id: 'notes', role: 'img', 'aria-label': 'Frequency of each resonance through the burn' }) as HTMLCanvasElement;
   const list = h('div', { className: 'notes' }, ...MODES.map(([k, n]) => { const b = h('button', { type: 'button', title: n, onclick: () => { key = k; drawn = ''; on.see('wave'); on.mode(); } }, h('b', {}, k), h('span', { className: 'n' }), h('small')); b.dataset.k = k; return b; })), split = h('dl'), verdict = h('p', { className: 'hint' });
   const slide = (id: string, name: string, min: number, max: number, step: number, value: number, text: (v: number) => string, set: (v: number) => void) => { const out = h('output', { className: 'n' }, text(value)), i = h('input', { type: 'range', id, min: String(min), max: String(max), step: String(step), value: String(value), oninput: () => { set(+i.value); out.textContent = text(+i.value); }, onchange: () => sweep() }) as HTMLInputElement; return h('div', { className: 'knob' }, h('label', { htmlFor: id }, name), out, i); };
@@ -29,7 +29,8 @@ export function makeInsidePanel(site: string, on: { see(v: See): void; mode(): v
   const rows = (e: HTMLElement, r: [string, string][]) => { const s = JSON.stringify(r); if (e.dataset.s === s) return; e.dataset.s = s; e.replaceChildren(...r.flatMap(([a, b]) => [h('dt', {}, a), h('dd', { className: 'n' }, b)])); }, say = (e: HTMLElement, t: string) => { if (e.textContent !== t) e.textContent = t; };
   /** Burn rate of the firing at a time, at the front or at the nozzle end of the charge, mm/s. */
   const rateAt = (t: number, of: 'y' | 'yAft' = 'y') => { const e = f.burnTime; if (!(e > 0)) { const g = f.frames[0], pr = propOf(d); return pr.a * g.pHead ** pr.n * (of === 'y' ? 1 : g.eta); } /* it burst at once: the law at 20 °C, near enough for the waves */ const a = Math.max(0, Math.min(t, e * 0.995) - e * 0.004), b = a + e * 0.008; return Math.max(0.05, (frameAt(f, Math.min(b, e * 0.9999))[of] - frameAt(f, a)[of]) / (Math.min(b, e * 0.9999) - a)); };
-  const at = (g: Frame) => modesAt(d, space, { p: Math.max(0.05, g.p), throat: g.throat, portArea: portAt(bb, g.y), rate: rateAt(g.t) }, feed);
+  const flowAt = (g: Frame) => (isPlain(d) ? portAt(bb, g.y) : boresAt(d, bb, g));
+  const at = (g: Frame) => modesAt(d, space, { p: Math.max(0.05, g.p), throat: g.throat, portArea: flowAt(g), rate: rateAt(g.t) }, feed);
   /** The notes over the whole burn. The last moments, when the pressure falls away, are left out. */
   const sweep = () => { map = []; drawn = ''; if (f.burnTime < 0.05) return; const most = f.peak; for (let i = 0; i <= 48; i++) { const g = frameAt(f, 0.02 + ((f.burnTime * 0.998 - 0.02) * i) / 48); if (g.pHead > 0.15 * most) map.push({ t: g.t, modes: at(g) }); } };
   let last = -1; const paint = (t: number) => {
@@ -59,8 +60,8 @@ export function makeInsidePanel(site: string, on: { see(v: See): void; mode(): v
     bring(design: MotorDesign, firing: Firing, burn: BurnBack) { d = design; f = firing; bb = burn; space = spaceOf(d); sweep(); },
     /** Bring the panel to an instant of the firing, and return the profile for the section. `running` while the motor burns; or else `which` says what instant it is. `spent`: the motor has burned out, so the profile stays that of its last moment and nothing is left to read. */
     show(g: Frame, running: boolean, which = '', spent = false): Float32Array {
-      now = g; port = portAt(bb, g.y); modes = at(g); front = g.p > 0 ? g.pHead / g.p : 0; const a = gasAt(d, space, port, g.throat, headOf(space), front), e = gasAt(d, space, port, g.throat, space.length / 2, front), P = g.p, rate = rateAt(g.t), aft = rateAt(g.t, 'yAft'), wave = chosen(), out = new Float32Array(PROFILE * 8); top = a.p; low = Math.min(e.p, a.p * 0.9999);
-      for (let i = 0; i < PROFILE; i++) { const x = place((i + 0.5) / PROFILE), v = gasAt(d, space, port, g.throat, x, front); out.set([v.M, Math.log(Math.max(1e-6, v.p)), v.T, wave.along(x)], 4 * i); out[4 * (PROFILE + i)] = acrossAt(wave, (i + 0.5) / PROFILE); }
+      now = g; port = portAt(bb, g.y); flow = flowAt(g); modes = at(g); front = g.p > 0 ? g.pHead / g.p : 0; const a = gasAt(d, space, flow, g.throat, headOf(space), front), e = gasAt(d, space, flow, g.throat, space.length / 2, front), P = g.p, rate = rateAt(g.t), aft = rateAt(g.t, 'yAft'), wave = chosen(), out = new Float32Array(PROFILE * 8); top = a.p; low = Math.min(e.p, a.p * 0.9999);
+      for (let i = 0; i < PROFILE; i++) { const x = place((i + 0.5) / PROFILE), v = gasAt(d, space, flow, g.throat, x, front); out.set([v.M, Math.log(Math.max(1e-6, v.p)), v.T, wave.along(x)], 4 * i); out[4 * (PROFILE + i)] = acrossAt(wave, (i + 0.5) / PROFILE); }
       say(moment, which || '\u00a0'); // an empty line keeps its place, so that nothing jumps at ignition
       const fall = P * (a.p - e.p), kpa = (v: number) => (v < 0.1 ? `${(v * 1000).toFixed(v < 0.01 ? 1 : 0)} kPa` : `${v.toFixed(2)} MPa`);
       const reading = (s: string) => (spent ? '–' : s); rows(dl, [['Pressure at the front', reading(`${(P * a.p).toFixed(2)} MPa`)], ['At the end of the charge', reading(`${(P * e.p).toFixed(2)} MPa`)], ['Fall along the charge', reading(`${kpa(fall)}, ${((100 * (a.p - e.p)) / a.p).toFixed(1)}%`)], ['Gas at the end of the charge', reading(`Mach ${e.M.toFixed(3)}`)], ['Port ÷ throat area', (port / ((Math.PI * g.throat ** 2) / 4)).toFixed(1)], ['Burned', `${Math.min(g.y, bb.web).toFixed(1)} of ${bb.web.toFixed(1)} mm`], ['Burn rate, front and nozzle end', spent ? '–' : f.burnTime > 0 ? `${[rate, aft].map((v) => (v > 0.05 ? v.toFixed(1) : '0')).join(' and ')} mm/s` : '–']]);
@@ -71,7 +72,7 @@ export function makeInsidePanel(site: string, on: { see(v: See): void; mode(): v
     },
     /** What the section shows at a point: x mm along the axis from the middle of the charge, r mm from it, and which side. */
     readAt(x: number, r: number, inPort: number) {
-      if (!now || x < headOf(space) || x > space.path[space.path.length - 1][0]) return ''; const v = gasAt(d, space, port, now.throat, x, front), m = chosen(), P = now.p;
+      if (!now || x < headOf(space) || x > space.path[space.path.length - 1][0]) return ''; const v = gasAt(d, space, flow, now.throat, x, front), m = chosen(), P = now.p;
       if (see === 'wave') { const w = Math.abs(m.along(x) * acrossAt(m, Math.min(1, r / inPort))); return `${m.key}: the pressure swings by ${Math.round(100 * w)}% of the most${w < 0.08 ? '. A quiet place' : ''}`; }
       return `${Math.round(x - headOf(space))} mm from the front: ${(P * v.p).toFixed(P * v.p < 1 ? 3 : 2)} MPa, Mach ${v.M.toFixed(v.M < 0.2 ? 3 : 2)}`;
     },

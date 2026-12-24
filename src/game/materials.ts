@@ -79,6 +79,7 @@ export function makeMaterials() {
     phenolic: new THREE.MeshStandardMaterial({ color: 0x6b4327, map: weave, metalness: 0, roughness: 0.6 }),
     // the exit cone heats up in the firing: `emissiveIntensity` is driven by the scene
     cone: new THREE.MeshStandardMaterial({ color: 0x33302e, map: weave, metalness: 0.15, roughness: 0.55, emissive: new THREE.Color(1, 0.22, 0.04), emissiveIntensity: 0 }),
+    pin: new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 1, roughness: 0.52, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // ground pins of a pinned joint. Their cut faces lie on those of the case, so they are drawn a little in front
     seal: new THREE.MeshStandardMaterial({ color: 0xd8432a, metalness: 0, roughness: 0.45 }),
     paint: new THREE.MeshStandardMaterial({ color: 0xb98a34, map: worn, metalness: 0, roughness: 0.58, normalMap: gritN, normalScale: new THREE.Vector2(0.04, 0.04) }), // the frame of the stand
     concrete: new THREE.MeshStandardMaterial({ color: 0x8b8c8a, map: concrete, roughness: 0.92, normalMap: gritN, normalScale: new THREE.Vector2(0.14, 0.14) }),
@@ -131,33 +132,37 @@ const FACES = new WeakMap<THREE.Material, Face>();
 /** Section colours for the cut faces of a set of materials. `lit` is the share of its colour that a face shows without light, so that a section can always be read. */
 export function faces(M: Materials, lit: number) {
   const metal = [1, 0.0032, 0, 0.72], back = [-1, 0.0032, 0, 0.72], rubber = [1, 0.0026, 1, 1.75], ply = [0, 0.0022, 0, 0.72];
-  for (const [m, h] of [[M.case, metal], [M.closure, back], [M.rubber, rubber], [M.wrap, ply], [M.graphite, back], [M.backing, metal], [M.cone, ply], [M.seal, metal]] as const) {
+  for (const [m, h] of [[M.case, metal], [M.closure, back], [M.rubber, rubber], [M.wrap, ply], [M.graphite, back], [M.backing, metal], [M.cone, ply], [M.seal, metal], [M.pin, back]] as const) {
     const u: Face = { uCut: { value: new THREE.Color(1, 1, 1) }, uHatch: { value: new THREE.Vector4(...(h as [number, number, number, number])) }, uLit: { value: lit } }; FACES.set(m, u);
     if (m === M.case) { u.uSeam = { value: new THREE.Vector4() }; patch(m, 'seam', u, `${SECTION} uniform vec4 uSeam; varying vec3 vRound, vAlong;`, `${FACE}\n${SEAM}`, PLAIN, ['varying vec3 vRound, vAlong;', 'vRound = normalMatrix * vec3(0.0, -position.z, position.y); vAlong = normalMatrix * vec3(1.0, 0.0, 0.0);']); }
     else patch(m, 'face', u, SECTION, FACE, PLAIN);
   }
 }
 
+/** GLSL: the web, m, that burns before the flame comes to a place on a cut face (x, radius): a table with one block for each of the two faces, read between its points. */
+const AHEAD = /* glsl */ ` uniform sampler2D uAhead; uniform vec3 uGrid;
+  float ahead(vec2 p){ ivec2 n = textureSize(uAhead, 0); int h = n.y / 2; vec2 q = clamp(vec2((p.x - uGrid.x) / uGrid.y, p.y / uGrid.z), 0.0, 1.0) * vec2(float(n.x - 1), float(h - 1)); ivec2 i = min(ivec2(q), ivec2(n.x - 2, h - 2)); vec2 f = q - vec2(i); i.y += vFront.z > 0.5 ? h : 0;
+    return mix(mix(texelFetch(uAhead, i, 0).r, texelFetch(uAhead, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(uAhead, i + ivec2(0, 1), 0).r, texelFetch(uAhead, i + ivec2(1, 1), 0).r, f.x), f.y); }`;
 /** The charge: fine grain that stays in place as the surface moves back, with no texture coordinates, and the fire. On the
  * `front` (the burning surface) flames lie over it. On the body the front is a thin bright line, at the distance `aFront` (m). */
-export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boolean) {
-  const fire = { value: 0 }, u = { uSpeck: { value: M.maps.speck }, uClock: clock, uFire: fire };
+export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boolean, ahead?: { map: THREE.DataTexture; x: number; length: number; r: number }) {
+  const fire = { value: 0 }, u = { uSpeck: { value: M.maps.speck }, uClock: clock, uFire: fire, ...(ahead ? { uAhead: { value: ahead.map }, uGrid: { value: new THREE.Vector3(ahead.x, ahead.length, ahead.r) } } : {}) };
   const head = 'uniform sampler2D uSpeck; uniform float uClock, uFire;';
   if (front) patch(m, 'front', u, head, /* glsl */ `vec2 w2 = vObjN.yz * vObjN.yz; bool endF = abs(vObjN.x) > 0.6; float gr = endF ? texture2D(uSpeck, vObj.yz * 9.0).r : (texture2D(uSpeck, vObj.xz * 9.0).r * w2.x + texture2D(uSpeck, vObj.xy * 9.0).r * w2.y) / max(w2.x + w2.y, 1e-4);
     diffuseColor.rgb *= (0.62 + 0.42 * gr) * (1.0 - 0.75 * uFire);
     if (uFire > 0.001) { float s = endF ? vObj.y : vObj.y * vObjN.z - vObj.z * vObjN.y, x = endF ? vObj.z : vObj.x, a = texture2D(uSpeck, vec2(x * 5.0 - uClock * 1.9, s * 8.0)).g, b = texture2D(uSpeck, vec2(x * 13.0 - uClock * 4.1, s * 19.0 + 0.4)).g, n = smoothstep(0.25, 0.75, 0.45 * a + 0.55 * b), g = 1.0 - abs(dot(normal, normalize(vViewPosition))), form = 0.72 + 0.5 * dot(vObjN, vec3(0.0, 0.5, 0.85));
       totalEmissiveRadiance = uFire * form * (vec3(1.0, 0.19, 0.018) * (0.42 + 0.40 * n + 0.8 * g * g) + vec3(1.0, 0.40, 0.07) * 0.8 * n * n * n * (0.5 + g)); } else totalEmissiveRadiance = vec3(0.0);`);
-  else patch(m, 'grain', u, `${head} varying vec3 vFront;`, /* glsl */ `float rO = length(vObj.yz); bool cutF = abs(dot(vObjN.yz, vec2(-vObj.z, vObj.y))) > 0.7 * rO; vec2 q = cutF ? vec2(vObj.x, rO) : abs(vObjN.x) > 0.6 ? vObj.yz : vec2(vObj.x, atan(vObj.z, vObj.y) * rO);
+  else patch(m, ahead ? 'grain3' : 'grain', u, `${head} varying vec3 vFront;${ahead ? AHEAD : ''}`, /* glsl */ `float rO = length(vObj.yz); bool cutF = abs(dot(vObjN.yz, vec2(-vObj.z, vObj.y))) > 0.7 * rO; vec2 q = cutF ? vec2(vObj.x, rO) : abs(vObjN.x) > 0.6 ? vObj.yz : vec2(vObj.x, atan(vObj.z, vObj.y) * rO);
     diffuseColor.rgb *= 0.72 + 0.56 * texture2D(uSpeck, q * 9.0).r;
-    { float d = max(0.0, min(vFront.x, min(vFront.y, vFront.z))), px = fwidth(d); if (uFire > 0.001) { float n = texture2D(uSpeck, vec2(q.x * 3.0 - uClock * 1.3, q.y * 3.0 + uClock * 0.21)).g, w = clamp(1.1 * px, 0.0009, 0.003), l = d / w;
+    { float d = ${ahead ? 'max(0.0, vFront.x < 0.0 ? ahead(vec2(vObj.x, rO)) - vFront.y : vFront.x)' : 'max(0.0, min(vFront.x, min(vFront.y, vFront.z)))'}, px = fwidth(d); if (uFire > 0.001) { float n = texture2D(uSpeck, vec2(q.x * 3.0 - uClock * 1.3, q.y * 3.0 + uClock * 0.21)).g, w = clamp(1.1 * px, 0.0009, 0.003), l = d / w;
       diffuseColor.rgb *= 1.0 - 0.45 * uFire * exp(-d / 0.0035); totalEmissiveRadiance += uFire * (vec3(6.5, 3.1, 0.95) * exp(-l * l) * (0.55 + 0.9 * n) * min(1.0, 0.003 / max(px, 1e-5)) + vec3(1.0, 0.24, 0.035) * 0.5 * exp(-d / 0.0065) * (0.4 + 1.2 * n)); } }`, '', ['attribute vec3 aFront; varying vec3 vFront;', 'vFront = aFront;']);
-  return { m, fire };
+  return { m, fire, dispose: () => ahead?.map.dispose() };
 }
 
 const CHARGE: Record<string, number> = { a: 0xa8704a, b: 0x93897f, c: 0xcbb083, d: 0x8a573d, e: 0x6d4a40, f: 0xd6c39a };
 /** The materials that a design can change, as copies, so that the studio and the range can show different motors. */
 export function ownMaterials(M: Materials): Materials {
-  return { ...M, case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone(), rubber: M.rubber.clone(), backing: M.backing.clone() };
+  return { ...M, case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone(), rubber: M.rubber.clone(), backing: M.backing.clone(), pin: M.pin.clone() };
 }
 const LIGHT = ['bare', 'white', 'grey', 'sand', 'orange', 'yellow'], words = new Map<string, { material: THREE.MeshStandardMaterial; ratio: number }>();
 /** The name of the motor as a stencil on the case: dark on light paint, and light on dark. */
@@ -170,7 +175,7 @@ export function lettering(text: string, on: string) {
   if (words.size > 40) { const [k, old] = words.entries().next().value!; old.material.map?.dispose(); old.material.dispose(); words.delete(k); } words.set(key, it); return it;
 }
 /** Surface roughness of the metals, as a tool leaves them. */
-const FINE: Record<string, number> = { d6ac: 0.5, maraging: 0.46, s4130: 0.56, titanium: 0.54, aluminium: 0.42, al2219: 0.46, inconel: 0.48 };
+const FINE: Record<string, number> = { d6ac: 0.5, maraging: 0.46, s4130: 0.56, cdv: 0.52, titanium: 0.54, tista: 0.5, aluminium: 0.42, al6061: 0.44, al2219: 0.46, inconel: 0.48 };
 /** Give the materials the look of the chosen ones. */
 export function dress(M: Materials, d: MotorDesign) {
   const { weave, winding, windingN, turned, turnedN, gritN } = M.maps, set = (m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialParameters) => { m.setValues(o); m.needsUpdate = true; }, bump = (k: number) => new THREE.Vector2(k, k);
@@ -184,7 +189,7 @@ export function dress(M: Materials, d: MotorDesign) {
   const face = (m: THREE.Material, color: number) => { const u = FACES.get(m); if (u) u.uCut.value.set(color); return u; }, k = d.caseOd / 200, L = d.grainLength / 2, seam = face(M.case, isWound ? { aramid: 0xa88a3f, glass: 0x8b9a80 }[d.caseMat!] ?? 0x5d6a72 : SHELL[d.caseMat ?? 'd6ac'] ?? 0x7f98ab)?.uSeam;
   if (seam) seam.value.set((-L - 10 * k) / 1000, (L + 2 * k) / 1000, d.caseOd / 2000, isWound || d.paint && d.paint !== 'bare' ? 0 : d.make?.route === 'flow' ? -1 : d.make?.route === 'bar' ? -2 : !d.make && d.jointEff >= 1 ? 0 : c.heat.rho < 3500 ? 0.4 : 1); // -1 and -2: no seam, but the marks of the rollers or of the tool
   if (isWound) FACES.get(M.case)?.uHatch.value.set(0, 0.0016, 0, 0.7); else FACES.get(M.case)?.uHatch.value.set(1, 0.0032, 0, 0.72);
-  face(M.closure, { ti: 0xa39482, steel: 0x8c9aa3 }[d.closureMat ?? 'al'] ?? 0xa9b8ae); face(M.rubber, RUBBER[d.insul ?? 'epdm'] ?? 0x2f3b45); face(M.wrap, (d.coneMat ?? 'cphen') === 'cphen' ? 0x9a6236 : n.color); face(M.seal, sealOf(d).color);
-  face(M.backing, 0x59626e); face(M.graphite, { cc: 0x5a5560, tungsten: 0x8f97a6, cphen: 0x6b5140 }[d.insert ?? 'graphite'] ?? 0x59626e); face(M.cone, { sphen: 0xb89a6a, gphen: 0x978a55, cc: 0x5a5560 }[d.coneMat ?? 'cphen'] ?? 0x6b5140);
+  face(M.closure, { ti: 0xa39482, steel: 0x8c9aa3 }[d.closureMat ?? 'al'] ?? 0xa9b8ae); face(M.rubber, RUBBER[d.insul ?? 'epdm'] ?? 0x2f3b45); face(M.wrap, (d.coneMat ?? 'cphen') === 'cphen' ? 0x9a6236 : n.color); face(M.seal, sealOf(d).color); face(M.pin, 0x7d8c99);
+  face(M.backing, 0x59626e); face(M.graphite, { cc: 0x5a5560, fine: 0x4b545f, tungsten: 0x8f97a6, cphen: 0x6b5140 }[d.insert ?? 'graphite'] ?? 0x59626e); face(M.cone, { sphen: 0xb89a6a, gphen: 0x978a55, cc: 0x5a5560 }[d.coneMat ?? 'cphen'] ?? 0x6b5140);
 }
-const SHELL: Record<string, number> = { d6ac: 0x7f98ab, maraging: 0x7d8fa8, s4130: 0x8496a0, titanium: 0xa5937f, aluminium: 0xabb9bd, al2219: 0xa3b0b2, inconel: 0xa8977c }, RUBBER: Record<string, number> = { epdm: 0x2f3b45, epdmc: 0x2b3036, nbr: 0x3c3f3a, silicone: 0x6b4a42 };
+const SHELL: Record<string, number> = { d6ac: 0x7f98ab, maraging: 0x7d8fa8, s4130: 0x8496a0, cdv: 0x78909c, titanium: 0xa5937f, tista: 0xaa9088, aluminium: 0xabb9bd, al6061: 0xb0bbb6, al2219: 0xa3b0b2, inconel: 0xa8977c }, RUBBER: Record<string, number> = { epdm: 0x2f3b45, epdmc: 0x2b3036, nbr: 0x3c3f3a, silicone: 0x6b4a42 };
