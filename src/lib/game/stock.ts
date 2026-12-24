@@ -49,7 +49,7 @@ export const INSULATION: Record<string, InsulStock> = {
   epdmc: { name: 'EPDM, carbon-fibre filled', lib: 'EPDM insulation (carbon-fibre filled)', heat: { k: 0.35, rho: 1150, cp: 1800 }, char: 450, erosion: 0.07 },
   nbr: { name: 'NBR, silica filled', lib: 'NBR insulation (silica filled)', heat: { k: 0.25, rho: 1250, cp: 1600 }, char: 420, erosion: 0.12 },
   silicone: { name: 'Silicone, silica filled', lib: 'Silicone insulation (silica filled)', heat: { k: 0.3, rho: 1400, cp: 1250 }, char: 500, erosion: 0.15 },
-  cork: { name: 'Cork phenolic', lib: 'Cork phenolic (Norcoat type)', game: 'cp char erosion', heat: { k: 0.09, rho: 470, cp: 1900 }, char: 300, erosion: 0.35 },
+  cork: { name: 'Cork phenolic', lib: 'Cork phenolic (Norcoat type)', game: 'cp char erosion', heat: { k: 0.09, rho: 470, cp: 1700 }, char: 200, erosion: 0.8 }, // cp and char: those of the site's heating calculator, for cork on the outside of a case. Inside, its light char goes fast
   cotton: { name: 'Cotton phenolic tube', lib: 'Tufnol Carp cotton/phenolic (PF CC 305)', game: 'char erosion', heat: { k: 0.37, rho: 1360, cp: 1500 }, char: 300, erosion: 0.3 },
 };
 /** `wear`: erosion against bulk graphite. The library has a rate for few of them; the others are game values. */

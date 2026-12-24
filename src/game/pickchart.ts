@@ -30,8 +30,8 @@ export function makePlot(changed: () => void) {
     const can = dots.filter((q) => !q.no), done = can.filter((q) => [x, y].every((a) => !own(a) || a.of(q.o) !== undefined)).length;
     chart = done < can.length ? null : chartOf({ ...c, options: dots.map((q) => q.o) }, x, y, { W, H, k }, wide, now);
     morph(plot, [chart ? picture(chart, W, H, k) : h('p', { className: 'wait' }, done < can.length ? `Working out this motor with each option: ${done} of ${can.length}.` : 'Fewer than two options have both numbers.')]);
-    const missing = chart?.without.map((o) => briefOf(c!, o)) ?? [], all = [...(chart?.guide ? [chart.guide.say] : []), ...(missing.length ? [`No such number for ${missing.join(', ')}.`] : []), ...(c.key === 'propellant' ? ['Every number of a propellant is invented for this game.'] : [])];
-    morph(note, all.map((s, i) => h('p', { 'data-k': String(i) }, s))); mark(at);
+    const missing = chart?.without.map((o) => briefOf(c!, o)) ?? [], more = h('a', { href: `${document.body.dataset.site ?? '/'}materials/selection/`, target: '_blank', rel: 'noopener' }, 'How this works');
+    morph(note, [...(chart?.guide ? [h('p', { 'data-k': 'guide' }, `${chart.guide.say} `, more)] : []), ...(missing.length ? [h('p', { 'data-k': 'without' }, `No such number for ${missing.join(', ')}.`)] : []), ...(c.key === 'propellant' ? [h('p', { 'data-k': 'game' }, 'Every number of a propellant is invented for this game.')] : [])]); mark(at);
     const old = document.activeElement, one = stop((plot.contains(old) && old!.getAttribute('data-v')) || at); if (old === plot) one?.focus({ preventScroll: true }); // it waited for the points
   };
   const f1 = (v: number) => v.toFixed(1), path = (cls: string, d: string) => svg('path', { class: cls, d });
@@ -70,9 +70,9 @@ export function makePlot(changed: () => void) {
     /** One more number of this motor is worked out. The chart is drawn when it has them all. */
     fresh() { if (c && !chart && [low, up].some((s) => own(axis(s.value)))) draw(); },
     focus: (v: string) => (stop(v) ?? plot).focus({ preventScroll: true }),
-    /** The option that is meant by a place on the screen: the one whose name is there, or the nearest point. */
+    /** The option whose point is the nearest to a place on the screen. None: all are too far away to be meant. */
     hit(ev: MouseEvent): string | null {
-      if (!chart) return null; const r = plot.getBoundingClientRect(), u = px(1), x = (ev.clientX - r.left) / u, y = (ev.clientY - r.top) / u; let is: string | null = null, least = REACH; for (const p of chart.points) { const d = Math.abs(x - p.tx) <= p.w / 2 + 3 && Math.abs(y - p.ty) <= LINE / 2 ? 0 : Math.hypot(x - p.x, y - p.y); if (d < least) { least = d; is = p.o.v; } } return is;
+      if (!chart) return null; const r = plot.getBoundingClientRect(), u = px(1), x = (ev.clientX - r.left) / u, y = (ev.clientY - r.top) / u; let is: string | null = null, least = REACH; for (const p of chart.points) { const d = Math.hypot(x - p.x, y - p.y); if (d < least) { least = d; is = p.o.v; } } return is;
     },
     next: (v: string, key: string) => (chart ? nextOf(chart, v, key) : null),
     /** Does one of the two axes have a game value? Then the page says what the star means. */

@@ -14,8 +14,8 @@ type Rate = [price: number, buy: number, work: number];
 export const CASE: Record<string, [price: number, work: number]> = { d6ac: [12, 1], maraging: [40, 1], s4130: [4, 0.95], titanium: [48, 1.15], aluminium: [9, 0.8], cdv: [14, 0.92], tista: [55, 1.1], al6061: [5, 1.15], al2219: [14, 1.1], inconel: [55, 1.6], carbon: [80, 1.45], aramid: [60, 1.55], glass: [25, 1.35],
   s300m: [15, 1.1], hp9430: [30, 1.05], ph174: [13, 1], al7068: [25, 0.85], alli: [38, 1.2], mg: [15, 0.9], t800: [120, 1.5], bmi: [160, 1.7] };
 /** `lining`: the days to insulate a batch, for the set-up and for each case. Carbon-filled EPDM and silicone have to be thicker than the other two for the same case temperature, so what they save is work and days: a game value, set so that they win a few orders and not most. */
-export const INSUL: Record<string, Rate> = { epdm: [25, 1.3, 500], epdmc: [30, 1.3, 250], nbr: [20, 1.3, 480], silicone: [40, 1.3, 200], cork: [400, 1.2, 420], cotton: [20, 1.5, 280] };
-export const LINING: Record<string, [number, number]> = { epdm: [3, 0.4], epdmc: [2, 0.25], nbr: [3, 0.4], silicone: [2, 0.15], cork: [3, 0.35], cotton: [2, 0.12] };
+export const INSUL: Record<string, Rate> = { epdm: [25, 1.3, 500], epdmc: [30, 1.3, 250], nbr: [20, 1.3, 480], silicone: [40, 1.3, 200], cork: [400, 1.2, 650], cotton: [20, 1.5, 280] };
+export const LINING: Record<string, [number, number]> = { epdm: [3, 0.4], epdmc: [2, 0.25], nbr: [3, 0.4], silicone: [2, 0.15], cork: [3, 0.6], cotton: [2, 0.12] };
 /** £ for the O-rings of a motor of 200 mm, against those of FKM, which are in the work of the assembly. GAME. A rubber with a wider range of temperature costs more, but only a little: no check looks at that range yet, so the choice should not decide an order. */
 export const SEAL: Record<string, number> = { fkm: 0, epdm: -4, nbr: -6, vmq: 12, hnbr: 3, fvmq: 18, ffkm: 240 };
 /** For the throat, the cone and the closures: GAME values for the work. A steel closure is forged close to its shape, so there is less to cut. */
