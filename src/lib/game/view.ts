@@ -67,6 +67,10 @@ export function spread(names: readonly { at: number; w: number }[], from: number
 /** What is measured, m, in the axes of the motor (x runs along it): its ends, the radius at the exit, and the widest place and the case, each with its radius. k: the size against a case of 200 mm. */
 export interface Body { x0: number; x1: number; tail: number; wide: { x: number; r: number }; case: { x: number; r: number }; k: number }
 export interface SizeLine { key: 'length' | 'dia' | 'case'; a: V3; b: V3; ext: [V3, V3][] } // from a to b, and the thin lines that run out to it from what is measured
+/** Is this place hidden behind the end of the motor that is nearer to the eye? So it is when the motor is looked at along its axis. */
+export function behind(o: Body, eye: V3, p: V3): boolean {
+  const near = eye[0] < (o.x0 + o.x1) / 2 ? o.case : o.wide, t = (near.x - p[0]) / (eye[0] - p[0]); return t > 0.05 && t < 1 && Math.hypot(p[1] + t * (eye[1] - p[1]), p[2] + t * (eye[2] - p[2])) < near.r;
+}
 /**
  * The three size lines, laid out for the eye. They stand on `u`, which is square to the motor and to the line of sight, so that a size is seen
  * at its full length and never lies across the motor. Seen along the motor, the diameter of the nearer end stands beside the disc. The other
@@ -78,8 +82,9 @@ export function sizeLines(o: Body, eye: V3): SizeLine[] {
   const w = cross([1, 0, 0], u), at = (x: number, r: number, q = 0): V3 => [x, r * u[1] + q * w[1], r * u[2] + q * w[2]], lines: SizeLine[] = [];
   if (out > 0.26) { const r = rim + 0.045 * k, line = (x: number, r0: number): [V3, V3] => [at(x, r0 + gap), at(x, r + over)]; lines.push({ key: 'length', a: at(o.x0, r), b: at(o.x1, r), ext: [line(o.x0, 0.05 * k), line(o.x1, o.tail)] }); }
   for (const [key, { x, r }, x1, side] of [['dia', o.wide, o.x1, 1], ['case', o.case, o.x0, -1]] as const) {
-    const e = from(x); if (Math.abs(e[0]) < 0.77) { const xd = x1 + side * 0.07 * k; lines.push({ key, a: at(xd, r), b: at(xd, -r), ext: [r, -r].map((q): [V3, V3] => [at(x + side * gap, q), at(xd + side * over, q)]) }); continue; }
-    if (side * e[0] < 0) continue; const far = side * (dot(w, out > 0.15 ? [1 - e[0] * e[0], -e[0] * e[1], -e[0] * e[2]] : right) < 0 ? -1 : 1), q = rim + 0.07 * k, q0 = Math.sqrt(Math.max(0, rim * rim - r * r)) + 0.012 * k; // the widest place on the side to which the nozzle points
+    if (behind(o, eye, at(x, r)) || behind(o, eye, at(x, -r))) continue;
+    const e = from(x); if (side * e[0] < 0.77) { const xd = x1 + side * 0.07 * k; lines.push({ key, a: at(xd, r), b: at(xd, -r), ext: [r, -r].map((q): [V3, V3] => [at(x + side * gap, q), at(xd + side * over, q)]) }); continue; }
+    const far = side * (dot(w, out > 0.15 ? [1 - e[0] * e[0], -e[0] * e[1], -e[0] * e[2]] : right) < 0 ? -1 : 1), q = rim + 0.07 * k, q0 = Math.sqrt(Math.max(0, rim * rim - r * r)) + 0.012 * k; // the widest place on the side to which the nozzle points
     lines.push({ key, a: at(x, r, far * q), b: at(x, -r, far * q), ext: [r, -r].map((v): [V3, V3] => [at(x, v, far * q0), at(x, v, far * (q + over))]) });
   }
   return lines;

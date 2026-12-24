@@ -58,9 +58,9 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     Object.assign(q.uniforms, backU, { uGrid: gridU }); q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlat, vClip;').replace('#include <project_vertex>', '#include <project_vertex>\nvFlat = position.xy; vClip = gl_Position.yw;');
     q.fragmentShader = q.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
       ${BACK_GLSL} varying vec2 vFlat; uniform float uGrid; float rule(vec2 p, float px){ vec2 w = max(fwidth(p), 1e-6), d = abs(fract(p - 0.5) - 0.5) / w; vec2 l = (1.0 - smoothstep(px - 0.6, px + 0.6, d)) * smoothstep(0.32, 0.08, w); return max(l.x, l.y); }`)
-      .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>').replace('#include <opaque_fragment>', '{ vec2 p = vFlat / uGrid; float far = smoothstep(4.0, 0.4, length(vFlat)); outgoingLight = back() * mix(0.62, 1.0, getShadowMask()) + far * (0.0045 * rule(p * 10.0, 0.5) + 0.011 * rule(p * 2.0, 0.6)); }\n#include <opaque_fragment>');
+      .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>').replace('#include <opaque_fragment>', '{ vec2 p = vFlat / uGrid; float far = smoothstep(4.0, 0.4, length(vFlat)); outgoingLight = back() * mix(0.72, 1.0, getShadowMask()) + far * (0.0045 * rule(p * 10.0, 0.5) + 0.011 * rule(p * 2.0, 0.6)); }\n#include <opaque_fragment>');
   };
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), floorM);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(18, 64), floorM); // as far as the room behind it, so that no edge is seen where it ends
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.36; floor.receiveShadow = true; scene.add(floor);
   const room = new THREE.Mesh(new THREE.SphereGeometry(18, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uView: { value: 0 }, ...backU }, vertexShader: 'varying vec2 vClip; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vClip = gl_Position.yw; }',
     fragmentShader: `${BACK_GLSL} uniform float uView; void main(){ if (uView > 0.5) { gl_FragColor = vec4(uView < 1.5 ? 4.0 : 0.0, 0.0, 0.0, 1.0); return; } gl_FragColor = vec4(back(), 1.0); }` })); floor.renderOrder = 1; room.renderOrder = 2; scene.add(room); // last, so that what the motor hides is not drawn twice
@@ -75,7 +75,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const wall = (x: number) => wallAt(path, x);
   const TH = [SECTION.from, SECTION.to], flowGeo = new THREE.BufferGeometry(), cols = 2, n = X.length;
   flowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * cols * 2 * 3), 3)); flowGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * cols * 2 * 3), 3));
-  const fi: number[] = []; for (let s = 0; s < 2; s++) for (let i = 0; i < n - 1; i++) { const q = (s * n + i) * 2; fi.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } flowGeo.setIndex(fi);
+  const fi: number[] = []; for (let s = 0; s < 2; s++) for (let i = 0; i < n - 1; i++) { const q = (s * n + i) * 2; if (s) fi.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); else fi.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } flowGeo.setIndex(fi); // both halves turn their back to the eye: the corner shading of the higher qualities then passes them over, and does not blacken their colours
   const flow = new THREE.Group(), sheet = new THREE.Mesh(flowGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })); sheet.renderOrder = 1;
   const S = 220, lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(S * 6), 3));
   const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })); lines.frustumCulled = false; lines.renderOrder = 2;

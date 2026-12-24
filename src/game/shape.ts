@@ -26,7 +26,7 @@ export function makeShape(box: HTMLElement, on: {
   design(): MotorDesign; can(key: string): boolean; inside(): boolean; hold(v: boolean): void;
   move(key: string, value: (from: MotorDesign) => number, first: boolean): void; drop(): void;
   screen(x: number, r: number): [number, number]; // px in the box, from mm on the motor
-  seen(x: number, along: boolean): boolean; // false when the eye looks almost along the way of a handle, so that a drag would mean nothing
+  seen(x: number, along: boolean): boolean; // false when the eye looks almost along the way of a handle, so that a drag would mean nothing, or when the other end of the motor hides it
 }) {
   let busy: string | null = null; const els = new Map<string, HTMLButtonElement>();
   const text = (key: string) => { const f = FIELDS.find((q) => q.key === key)!, v = getField(on.design(), key); return `${NAME[key]} ${v}${f.unit === '°' ? '°' : f.unit ? ` ${f.unit}` : ''}`; };

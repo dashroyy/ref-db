@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { burnBack } from '../src/lib/grain.ts';
-import { bandOf, fitView, freeParts, makePace, secs, sizeLines, spread, SLOW, type Body, type Inset, type V3 } from '../src/lib/game/view.ts';
+import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, spread, SLOW, type Body, type Inset, type V3 } from '../src/lib/game/view.ts';
 import { CONTRACT, SANDBOX, burnBackOf, nameIt, paintIt, randomDesign, setField } from '../src/lib/game/contract.ts';
 import { fire, grainOf, LOOK_MOTOR, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
 import { marginOf, sayWhy, whyItBurst } from '../src/lib/game/repair.ts';
@@ -41,9 +41,10 @@ test('the size lines stand clear of the motor, and are seen at their full length
       for (let i = 0; i <= 10; i++) { const p = [0, 1, 2].map((j) => a[j] + (i / 10) * (b[j] - a[j])), rad = Math.hypot(p[1], p[2]); assert.ok(rad > 0.118 + 0.01 || p[0] < o.x0 - 0.01 || p[0] > o.x1 + 0.01, `${key} lies in the motor`); }
       for (const [p, q] of ext) assert.ok(Math.min(len(q, a), len(q, b)) < 0.025, 'each thin line runs just past the end of its size line'); // 18 mm at a case of 200 mm
     }
-    if (!all.some((l) => l.key === 'length')) { end++; assert.ok(all.length <= 1 && all.every((l) => l.key === (eye[0] > 0 ? 'dia' : 'case'))); } else assert.equal(all[0].key, 'length');
+    if (!all.some((l) => l.key === 'length')) { end++; assert.ok(all.some((l) => l.key === (eye[0] > mid ? 'dia' : 'case')), 'the nearer end has its size'); } else assert.equal(all[0].key, 'length');
   }
-  assert.ok(end > 5);
+  assert.ok(end > 5); assert.deepEqual([-3, 3].map((x) => sizeLines(o, [x, 0.01, 0.01]).map((l) => l.key).join()), ['case', 'dia']); // from either end the other one is hidden
+  assert.ok(behind(o, [-3, 0, 0], [0.5, 0.05, 0]) && !behind(o, [-3, 0, 0], [0.5, 0.3, 0]) && !behind(o, [0.2, 0.5, 1.5], [0.5, 0, 0]));
 });
 
 test('the burn map has 7 to 17 bands for every burn time', () => {
