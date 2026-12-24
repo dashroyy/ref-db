@@ -128,7 +128,7 @@ site already teaches. Proof testing screens large flaws but uses some life.
 1. **Lines.** Every line of the order must be met before anything can be delivered.
 2. **Rival.** Mass, cost, days and motors lost are compared with the bid of a rival. As good as the rival is 50 points; 100 points
    take 12% less mass, 20% less cost, 20% fewer days, or no more than 1 motor in 250 lost. The customer sets the weights.
-3. **Call.** The peak pressure, burn time and impulse of the first firing, called before it, are 10% of the total.
+3. **Call.** The peak pressure, action time and impulse of the first firing, called before it, are 10% of the total.
 4. **Batch.** Every motor of the batch is fired. The customer takes one lost motor for every 20. More sends the batch back.
 5. **Medals.** Bronze for an accepted batch, silver from 55 points, gold from 70, platinum from 85.
 
