@@ -43,6 +43,14 @@ export function plateOf(real: MotorDesign): { t: number; hole: number; left: num
   const t0 = closurePlateOf(real), o = oneOf(real); if (o.n < 2) return { t: t0, hole: 0, left: 1 }; const face = at200(real).grainLength / 2 + 38, room = caseRi(at200(real)) - 6 - o.pitch; let t = t0, hole = o.hole, left = 1, most = Math.min(45, o.exitX - 1 - face); while (most > 7 && face + most > o.throatX + 24 * o.q && o.out(face + most) > room) most -= 0.5;
   for (let i = 0; i < 6; i++) { hole = Math.max(o.hole, face + t > o.throatX + 24 * o.q ? o.out(Math.min(o.exitX, face + t)) + 0.5 : 0); left = Math.max(0.15, 1 - (o.n * hole) / (Math.PI * o.pitch)); t = Math.min(most, t0 / Math.sqrt(left)); } return { t, hole, left };
 }
+/**
+ * The closure by hand, for those that the finite-element model leaves out: a flat plate held at its edge, with the metal that the holes leave. `t`: mm in the real size. `p`: the pressure at which its stress reaches
+ * the strength of the metal, MPa. `say`: how that was worked out. Nothing in the game is judged by it.
+ */
+export function plateByHand(real: MotorDesign): { t: number; left: number; p: number; say: string } {
+  const { t, left } = plateOf(real), k = sizeOf(real), m = closureOf(real), uts = m.uts, p = (uts * left) / closurePlate(2 * caseRi(real), t * k, 0.33, 'fixed', { uts, yield: uts }).s, n = oneOf(real).n;
+  return { t: t * k, left, p, say: `A flat plate of ${m.name.toLowerCase().replace(/^(.*?) .*/, '$1')}, ${(t * k).toFixed(1)} mm thick and held at its edge${n > 1 ? `, of which the ${n} holes leave ${Math.round(100 * left)}% on the circle through them` : ''}, reaches its strength of ${uts} MPa at ${p.toFixed(1)} MPa.` };
+}
 /** The wall of a blast tube, of a 200 mm motor: as strong as the case, in the metal of the closure, and at least 1.5 mm in the real size. */
 export const tubeWall = (real: MotorDesign) => { const d = at200(real), o = oneOf(real), S = strengths(real), p = Math.min(S.case, S.dome), r = o.bore + o.liner; return Math.max(1.5 / sizeOf(real), r * (Math.exp(p / closureOf(d).uts) - 1)); };
 

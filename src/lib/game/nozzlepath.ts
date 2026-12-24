@@ -43,7 +43,8 @@ export function oneOf(real: MotorDesign): One {
   const d = at200(real), n = nozzlesOf(d), q = 1 / Math.sqrt(n), L = d.grainLength / 2, rt = (d.throatD / 2) * q, re = (d.exitD / 2) * q, Ri = grainOd(d) / 2, S = 200 * (d.submerged ?? 0), long = 200 * (d.tubeL ?? 0), bore = (d.throatD / 2) * Math.sqrt(d.tubeA ?? 3), s = Math.sin(Math.PI / n), t1 = lipOf(q);
   // a wide blast tube comes together in front of the insert, over 16 mm
   const neck = long && bore > 50 ? 16 : 0, r3 = long ? (neck ? Math.max(50, rt + 7) : bore) : n > 1 ? Math.min(rt + 19 * q, 50 * q) : Math.max(Ri * 0.43, rt + 7), r2 = Math.max(Ri * 0.66, r3 + 5), T = n > 1 ? L + FACE + 36 * q : L + 106 - S + long, lipX = T - 36 * q, r1 = rt + 4.2 * q;
-  const cone15 = 24 * q + (re - r1) / T15, X = T + (d.contour ? d.contour * cone15 : 24 * q + (re - r1) / Math.tan(d.coneDeg * RAD));
+  // the length of a contoured cone is a share of that of the ideal cone of 15 degrees with the same arc behind the throat, as in the published fits; a very short one still has to get past the insert
+  const cone15 = (re - rt + 0.382 * rt * (1 / Math.cos(15 * RAD) - 1)) / T15, X = T + (d.contour ? Math.max(d.contour * cone15, 26 * q) : 24 * q + (re - r1) / Math.tan(d.coneDeg * RAD));
   // a contoured cone opens faster at first, and a wide throat leaves little insert behind it: the insert, its sleeve and the start of the cone are that much wider there. Today's nozzle stays as it is
   const bell = d.contour ? bellOf(rt, re, X - T, d.contour) : null, extra = special(d) ? Math.max(0, (bell ? bell.wall(24 * q) : r1) - 36 * q) : 0, hole = holeOf(q) + extra / 6, pitch = n > 1 ? (Math.max(re + t1, hole) + GAP / 2) / s : 0;
   const start = n > 1 ? Math.min(caseRi(d) - 9, Math.max(startOf(d), pitch + r3 + 2)) : S ? Math.max(startOf(d), 70) : startOf(d); // the insulation never stands in front of an inlet, or against the nose

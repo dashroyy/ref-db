@@ -5,9 +5,15 @@
 // Left out: yielding and large movements, the round holes of the bolts (they are a ring with the same area), friction in the
 // joint, the seal groove, the strength of the nozzle parts, heat, and the weight of the motor. The end load is that of a
 // closed vessel, as in a proof test: in a firing the thrust takes some of it off the closure.
+//
+// Only today's closure is in the mesh: one nozzle with its funnel, behind a flange or a thread. A closure with several nozzles is not round, and a dished one, one with a blast tube and one held by pins have
+// other shapes. For those the case is solved alone, held where the closure holds it, `left` says so in words, and the plate of the closure gets a value by hand (plateByHand in nozzleset.ts).
 import { femOf, isotropic, laminate, mesher, press, vonMises, type Block, type Elastic, type Fem, type Mesh, type Spring } from './fem.ts';
 import { at200, boltsOf, caseWall, closureShape, oringOf, sizeOf, wallAt, WOUND, type CaseWall, type Pt } from './outline.ts';
 import { metalOf, type MotorDesign } from './motor.ts';
+import { bellOnly, special } from './nozzlepath.ts';
+import { plateByHand } from './nozzleset.ts';
+import { nozzlesOf } from './size.ts';
 import { BOLT_AREA, BOLT_CLASS, ELASTIC, LAYERS } from './stock.ts';
 
 /** The regions of the model, for names and for the strength that counts there. */
@@ -28,6 +34,8 @@ export interface CaseState {
 export interface CaseModel {
   d: MotorDesign; size: number; wound: boolean; wall: CaseWall; mesh: Mesh; fem: Fem; strip: Block; blocks: Block[]; stations: number[]; // stations: distance along the wall of each half step of the strip, of a 200 mm case
   preload: number; // N in each bolt with no pressure
+  left: string | null; // why the closure is not in the mesh, in words. Then there is nothing to say about its bolts, the joint or the gap at the seal, and `bolt`, `open` and `gap` are 0
+  plate: ReturnType<typeof plateByHand> | null; // and what its plate holds by hand
   at(p: number): CaseState;
   /** One value for each node of each element. A place on the border of two regions has a value for each. */
   values(s: CaseState, q: Quantity): Float64Array;
@@ -38,6 +46,12 @@ function spread(length: number, h: (s: number) => number) {
   const s = [0]; let at = 0; while (at < length - 1e-6 && s.length < 2000) { const a = h(at); at += Math.min(a, 1.25 * h(at + a), 1.1 * h(at + a / 2)); s.push(at); } return s.map((v) => v / at);
 }
 const lerp = (a: Pt, b: Pt, u: number): Pt => [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])], even = (n: number) => Array.from({ length: n + 1 }, (_, i) => i / n), steps = (n: number) => Array.from({ length: n + 1 }, (_, i) => i);
+
+/** Why the closure of a design is not in the mesh, or null if it is. */
+export function leftOut(d: MotorDesign): string | null {
+  const what = nozzlesOf(d) > 1 ? 'A closure with several nozzles is not a body of revolution' : d.submerged ? 'The dished closure of a submerged nozzle has another shape than the mesh' : d.tubeL ? 'A closure with a blast tube has another shape than the mesh' : d.joint === 'pins' ? 'A closure held by pins has no face against the end of the case, which the mesh of the joint needs' : ''; if (!what || !(special(d) && !bellOnly(d)) && d.joint !== 'pins') return null;
+  return `${what}, so it is not in this model. The case is solved alone, and ${d.joint === 'pins' ? 'it cannot move along the axis at the row of pins' : d.joint === 'thread' ? 'its thread cannot move along the axis' : 'the face of its flange is held flat'}, as by a stiff closure.`;
+}
 
 /** The mesh and the answers. `fine` divides the length of the elements and `nv` is their number through the wall (an even one): the tests use them to study the mesh. */
 export function caseModel(real: MotorDesign, fine = 1, nv = 4): CaseModel {
@@ -52,7 +66,9 @@ export function caseModel(real: MotorDesign, fine = 1, nv = 4): CaseModel {
   const stops = [0, at.boss, at.dome, at.ring, at.full, at.end], us = [0]; for (let i = 1; i < stops.length; i++) for (const v of spread(stops[i] - stops[i - 1], (s) => long(stops[i - 1] + s)).slice(1)) us.push((stops[i - 1] + v * (stops[i] - stops[i - 1])) / at.end);
   // half of the elements across a wound end ring are in the winding and the others in the metal round it
   const across = (v: number, a: Pt, b: Pt): Pt => { const t = b[1] - a[1]; if (!wound || a[0] < x0 || t <= w.wall) return lerp(a, b, v); const m = Math.min(w.wall, t / 2) / t; return lerp(a, b, v < 0.5 ? 2 * v * m : m + (2 * v - 1) * (1 - m)); };
-  const strip = block(0, us, nv, (u, v) => across(v, ...w.at(u * at.end)), (x, r) => { const g = x < x0 ? (r < WOUND.split + (wound ? 0 : 8) ? BOSS : DOME) : x < fx - (thread ? 30 : 40) ? TUBE : RING; return [wound && (g === BOSS || (g === RING && r > Ro)) ? 1 : 0, g]; }), last = 2 * strip.nu;
+  const strip = block(0, us, nv, (u, v) => across(v, ...w.at(u * at.end)), (x, r) => { const g = x < x0 ? (r < WOUND.split + (wound ? 0 : 8) ? BOSS : DOME) : x < fx - (thread ? 30 : w.joint.pin ? w.s.end - w.s.full + 6 : 40) ? TUBE : RING; return [wound && (g === BOSS || (g === RING && r > Ro)) ? 1 : 0, g]; }), last = 2 * strip.nu;
+
+  const left = leftOut(real); if (left) return caseAlone(real, w, mesh, strip, us, left);
 
   // The closure: the ring under the bolts, the plate, the spigot in the bore, and the housing down to the cone
   const c = closureShape(real), { rim } = c, shut = (): [number, number] => [1, SHUT], rTop = Ro + (thread ? 3 : w.fw), bend: Pt = [fx, wallAt(c.inner, fx)];
@@ -64,9 +80,7 @@ export function caseModel(real: MotorDesign, fine = 1, nv = 4): CaseModel {
   const r1 = plate.nu, spigot = block(1, grid, r1, (u, v) => { const x = c.start + u * (fx - c.start), r = wallAt(c.inner, x); return [x, r + (1 - halves(Math.round((1 - v) * 2 * r1))) * (Ri - r)]; }, shut);
   const inside: Pt[] = [bend, ...c.inner.slice(2)], outside: Pt[] = [back(bend[1]), ...c.outer], house = [2, 4, 10, 4].map((n, i) => block(1, even(n * n1), n2, (u, v) => lerp(lerp(inside[i], inside[i + 1], u), lerp(outside[i], outside[i + 1], u), v), shut));
 
-  // Materials
-  const k = ELASTIC[d.closureMat ?? 'al'] ?? ELASTIC.al, own = ELASTIC[d.caseMat ?? 'd6ac'] ?? ELASTIC.d6ac, ply = LAYERS[d.caseMat ?? ''] ?? LAYERS.carbon, metal = isotropic(k.E, k.nu), alpha = (r: number) => Math.asin(Math.min(1, WOUND.pole / r)), tan2 = Math.tan(alpha(Ro)) ** 2;
-  const helical = (1 + tan2) / 3, known = new Map<number, Elastic>(), winding = (x: number, r: number) => { const key = x >= x0 ? 0 : Math.round(2 * r); let m = known.get(key); if (!m) known.set(key, (m = key ? laminate(ply, alpha(key / 2), 1) : laminate(ply, alpha(Ro), helical))); return m; };
+  const M = metalsOf(d, w), { winding, own, metal } = M;
   // Springs that are always there. The closure is held to the case at the ring of bolts, or along the thread
   const pcd = Ro + w.fw * 0.528, pairs = steps(2 * nv).map((j): [number, number] => [strip.id(last, 2 * nv - j), ring.id(j, 0)]), mid = pairs.reduce((p, q, i) => (Math.abs(mesh.r[q[0]] - pcd) < Math.abs(mesh.r[pairs[p][0]] - pcd) ? i : p), 0), soft = 1e7, stiff = 1e9;
   const bore = steps(last).map((i) => strip.id(i, 0)), stem = steps(2 * spigot.nu).map((i) => spigot.id(i, 2 * r1)), plugFace = steps(last).map((i) => strip.id(i, 2 * nv)).filter((v) => mesh.r[v] < 46.5 && mesh.x[v] < x0), springs: Spring[] = [{ a: plugFace[0], b: -1, dir: 0, k: 1e10 }];
@@ -103,23 +117,43 @@ export function caseModel(real: MotorDesign, fine = 1, nv = 4): CaseModel {
   const tight = thread ? 1 : F0 / joint(0, F0)[m], S = cols.map((u) => fem.stress(u)), mix = (parts: Float64Array[], by: number[], k_: number) => { const o = new Float64Array(parts[0].length); parts.forEach((v, j) => { const f = by[j] * k_; if (f) for (let i = 0; i < o.length; i++) o[i] += f * v[i]; }); return o; };
   const along = (ids: number[], U: Float64Array, x: number) => { for (let i = 1; i < ids.length; i++) if (mesh.x[ids[i]] >= x) { const [a, b] = [ids[i - 1], ids[i]], t = (x - mesh.x[a]) / (mesh.x[b] - mesh.x[a]); return U[2 * a + 1] + t * (U[2 * b + 1] - U[2 * a + 1]); } return 0; }, tubeBore = bore.filter((v) => mesh.x[v] >= x0);
 
-  const fyShut = k.fy, share = 0.8 * ply.fibre, group = (i: number) => mesh.group[i >> 3];
   return {
-    d: real, size, wound, wall: w, mesh, fem, strip, blocks: [strip, ring, plate, spigot, ...house], stations: steps(last).map((i) => ((us[Math.floor(i / 2)] + us[Math.ceil(i / 2)]) / 2) * at.end), preload: thread ? 0 : (2 * Math.PI * F0 * size ** 2) / B.n,
+    d: real, size, wound, wall: w, mesh, fem, strip, blocks: [strip, ring, plate, spigot, ...house], stations: steps(last).map((i) => ((us[Math.floor(i / 2)] + us[Math.ceil(i / 2)]) / 2) * at.end), preload: thread ? 0 : (2 * Math.PI * F0 * size ** 2) / B.n, left: null, plate: null,
     at(p) {
       const q = thread ? [] : joint(p, F0 * tight), by = thread ? [p] : [p, ...q.slice(0, m).map((v, i) => v + (i === mid ? q[m + 1] : 0)), q[m]], U = mix(cols, by, size), press_ = q.slice(0, m);
       return { p, U, S: mix(S, by, 1), bolt: thread ? 0 : (2 * Math.PI * q[m] * size ** 2) / B.n, open: thread ? 0 : Math.max(0, U[2 * pairs[m - 1][1]] - U[2 * pairs[m - 1][0]]), gap: along(tubeBore, U, seal) - along(stem, U, seal), touch: thread ? 1 : press_.filter((v) => v > 0).length / m };
     },
-    values({ S: s }, q) {
-      const out = new Float64Array(fem.point.length);
-      for (let i = 0; i < out.length; i++) {
-        const o = 8 * fem.point[i], g = group(i), inWinding = wound && mesh.mat[i >> 3] === 0;
-        if (q === 'hoop') out[i] = s[o + 2]; else if (q === 'along') out[i] = s[o]; else if (q === 'use' && inWinding) { const tube = g === TUBE || g === RING, a = alpha(tube ? Ro : mesh.r[mesh.el[i]]), e = s[o + 4] * Math.cos(a) ** 2 + s[o + 6] * Math.sin(a) ** 2; out[i] = (ply.Ef * (tube ? Math.max(e, s[o + 6]) : e)) / share; }
-        else { const v = vonMises(s[o], s[o + 1], s[o + 2], s[o + 3]); out[i] = q === 'vm' ? v : v / (wound || g === SHUT ? fyShut : own.fy * (g === TUBE ? d.jointEff : 1)); }
-      }
-      return out;
-    },
+    values: valuesOf(d, w, mesh, fem, M),
   };
+}
+
+/** The materials of the case and of the metal round it. */
+function metalsOf(d: MotorDesign, { Ro, x0 }: CaseWall) {
+  const k = ELASTIC[d.closureMat ?? 'al'] ?? ELASTIC.al, own = ELASTIC[d.caseMat ?? 'd6ac'] ?? ELASTIC.d6ac, ply = LAYERS[d.caseMat ?? ''] ?? LAYERS.carbon, metal = isotropic(k.E, k.nu), alpha = (r: number) => Math.asin(Math.min(1, WOUND.pole / r)), tan2 = Math.tan(alpha(Ro)) ** 2;
+  const helical = (1 + tan2) / 3, known = new Map<number, Elastic>(), winding = (x: number, r: number) => { const key = x >= x0 ? 0 : Math.round(2 * r); let m = known.get(key); if (!m) known.set(key, (m = key ? laminate(ply, alpha(key / 2), 1) : laminate(ply, alpha(Ro), helical))); return m; };
+  return { k, own, ply, metal, alpha, winding };
+}
+/** One value for each node of each element, from the stresses. */
+function valuesOf(d: MotorDesign, { Ro }: CaseWall, mesh: Mesh, fem: Fem, { k, own, ply, alpha }: ReturnType<typeof metalsOf>): CaseModel['values'] {
+  const wound = metalOf(d).look === 'wound', fyShut = k.fy, share = 0.8 * ply.fibre, group = (i: number) => mesh.group[i >> 3];
+  return ({ S: s }, q) => {
+    const out = new Float64Array(fem.point.length);
+    for (let i = 0; i < out.length; i++) {
+      const o = 8 * fem.point[i], g = group(i), inWinding = wound && mesh.mat[i >> 3] === 0;
+      if (q === 'hoop') out[i] = s[o + 2]; else if (q === 'along') out[i] = s[o]; else if (q === 'use' && inWinding) { const tube = g === TUBE || g === RING, a = alpha(tube ? Ro : mesh.r[mesh.el[i]]), e = s[o + 4] * Math.cos(a) ** 2 + s[o + 6] * Math.sin(a) ** 2; out[i] = (ply.Ef * (tube ? Math.max(e, s[o + 6]) : e)) / share; }
+      else { const v = vonMises(s[o], s[o + 1], s[o + 2], s[o + 3]); out[i] = q === 'vm' ? v : v / (wound || g === SHUT ? fyShut : own.fy * (g === TUBE ? d.jointEff : 1)); }
+    }
+    return out;
+  };
+}
+/** The case without its closure. It is held along the axis where the closure holds it, so what holds it there takes the whole end load. All of it goes with the pressure. */
+function caseAlone(real: MotorDesign, w: CaseWall, mesh: Mesh, strip: Block, us: number[], left: string): CaseModel {
+  const d = at200(real), size = sizeOf(real), wound = metalOf(d).look === 'wound', M = metalsOf(d, w), { fx, x0, joint } = w, last = 2 * strip.nu, top = 2 * strip.nv, bore = steps(last).map((i) => strip.id(i, 0)), seal = oringOf(d).x;
+  const across = steps(last).flatMap((i) => steps(top).map((j) => strip.id(i, j))).filter((v) => v >= 0), pin = joint.pin, held = pin ? across.filter((v) => Math.abs(mesh.x[v] - pin.x) < 0.5 * pin.dia) : w.thread ? bore.filter((v) => mesh.x[v] > fx - 12.1) : steps(top).map((j) => strip.id(last, j));
+  const fem = femOf(mesh, [wound ? M.winding : isotropic(M.own.E, M.own.nu), M.metal], held.map((a): Spring => ({ a, b: -1, dir: 0, k: 1e9 }))), load = new Float64Array(2 * fem.n), plugFace = steps(last).map((i) => strip.id(i, top)).filter((v) => mesh.r[v] < 46.5 && mesh.x[v] < x0);
+  press(load, mesh, bore, 1, (x) => x < seal); for (const v of plugFace) load[2 * v] -= WOUND.bore ** 2 / 2 / plugFace.length;
+  const one = fem.solve(load), S1 = fem.stress(one);
+  return { d: real, size, wound, wall: w, mesh, fem, strip, blocks: [strip], stations: steps(last).map((i) => ((us[Math.floor(i / 2)] + us[Math.ceil(i / 2)]) / 2) * w.s.end), preload: 0, left, plate: plateByHand(real), at: (p) => ({ p, U: one.map((v) => v * p * size), S: S1.map((v) => v * p), bolt: 0, open: 0, gap: 0, touch: 1 }), values: valuesOf(d, w, mesh, fem, M) };
 }
 
 /** The highest value of a list, and where it is: a node of an element. */
