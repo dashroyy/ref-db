@@ -1,0 +1,14 @@
+---
+// "123 visits this week", small, at the foot of the page. It stays hidden until there is a number to show.
+import { CODE, weekUrl } from '../data/visits.ts';
+---
+{CODE && <p class="rf-visits" data-url={weekUrl} title="Visits in the last seven days, counted without cookies by GoatCounter" hidden></p>}
+
+<script>
+  const p = document.querySelector<HTMLElement>('.rf-visits');
+  // asked for only when the foot of the page comes near, so most pages ask for nothing
+  if (p?.dataset.url) new IntersectionObserver(async ([e], o) => {
+    if (!e.isIntersecting) return; o.disconnect();
+    try { const r = await fetch(p.dataset.url!), n = r.ok ? String((await r.json()).count ?? '').trim() : ''; if (!/^\d[\d,.\s\u2009\u202f]*$/.test(n) || !/[1-9]/.test(n)) return; p.textContent = `${n} ${n === '1' ? 'visit' : 'visits'} this week`; p.hidden = false; } catch { /* no count, no line */ }
+  }, { rootMargin: '600px' }).observe(p.parentElement!);
+</script>

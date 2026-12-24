@@ -1,0 +1,10 @@
+---
+// Counts a visit to this page (src/data/visits.ts). public/count.js is GoatCounter's own script, kept here so that no script comes from another site.
+import { CODE, HOST, countUrl } from '../data/visits.ts';
+const src = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}count.js`;
+---
+{CODE && (
+  <script is:inline define:vars={{ HOST, countUrl, src }}>
+    if (location.hostname === HOST) { const s = document.createElement('script'); s.async = true; s.dataset.goatcounter = countUrl; s.src = src; document.head.append(s); }
+  </script>
+)}

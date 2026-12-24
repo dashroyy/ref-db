@@ -7,6 +7,7 @@ import '@fontsource/barlow-semi-condensed/600.css';
 import '@fontsource/barlow-condensed/500.css';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/saira-stencil-one/400.css';
+import Count from '../../components/Count.astro';
 const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
 <!doctype html>
@@ -17,6 +18,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
     <meta name="claude:search" content="Rocket Design Simulator, a 3D solid rocket motor design game. A person takes short lessons, designs a motor against a contract or in a sandbox, with its size, case, materials and propellant, studies its burn map, flow, throat wear and heat in a dark studio, then fires it on a test range by night, dusk or day, with infrared and ultraviolet cameras. Dark, CAD-style panels." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
+    <Count />
   </head>
   <body data-site={site} data-mode="studio">
     <script is:inline>

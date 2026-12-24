@@ -5,6 +5,8 @@
 // topic plan.
 import LastUpdated from '@astrojs/starlight/components/LastUpdated.astro';
 import Ico from '../hud/Ico.astro';
+import Count from '../Count.astro';
+import Visits from '../Visits.astro';
 import { PHASES, route, around, hrefOf, toSlug, word } from '../../data/zones.mjs';
 
 const base = import.meta.env.BASE_URL;
@@ -63,4 +65,6 @@ const phaseOfItem = (k: string) => PHASES.find((p) => p.k === k)!;
     Reference aid for learning and early design. Values are typical published data and screening methods. Before release, verify against the
     current issue of the applicable standard, the approved data of your organisation and the requirements of your programme.
   </p>
+  <Visits />
 </footer>
+<Count />
