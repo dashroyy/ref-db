@@ -27,6 +27,7 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v5
       - run: npm ci
+      - run: npm ci --omit=dev --prefix service
       - run: npm test
       - run: npm run build
         env:
