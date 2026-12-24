@@ -11,11 +11,14 @@ import { LESSONS, type Lesson, type Seen } from '../lib/game/lessons.ts';
 import { linkOf, readLink, sameDesign } from '../lib/game/link.ts';
 import { PARTS } from '../lib/game/words.ts';
 import { QTY, readQty, type Terms } from '../lib/game/making.ts';
+import { PANEL } from '../lib/game/mark.ts';
 import { lessonDone } from './learn.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { PartKey } from './geometry.ts';
 import { badge, bidTable, makeOrders, rulesList } from './board.ts';
+import { firm } from './company.ts';
 import { payOf, pounds } from '../lib/game/company.ts';
+import { logo } from './logo.ts';
 import { labelOf, makePicker, type Tried } from './picker.ts';
 import { makeCross } from './cross.ts';
 import { icon, label } from './icons.ts';
@@ -209,9 +212,10 @@ export function makePanel(hooks: PanelHooks) {
     const wide = (text: string, go: () => void) => h('button', { type: 'button', className: 'wide', textContent: text, 'data-k': text.slice(0, 12), onclick: go });
     // the look changes nothing that was checked
     const restyle = (d: MotorDesign) => { if (sameDesign(d, design)) return; if (checked?.d === design) checked = { ...checked, d }; if (note?.d === design) note = { ...note, d }; set(d); };
-    const words = () => h('div', { className: 'field pick', 'data-k': 'k-name' }, h('label', { htmlFor: 'p-name' }, 'Name'), h('input', { type: 'text', id: 'p-name', className: 'words', maxLength: 18, defaultValue: design.name ?? '', placeholder: 'Painted on the case', autocomplete: 'off', onchange: (e: Event) => { restyle(nameIt(design, field(e).value)); field(e).value = field(e).defaultValue = design.name ?? ''; } }));
+    const words = () => h('div', { className: 'field pick', 'data-k': 'k-name' }, h('label', { htmlFor: 'p-name' }, 'Name'), h('input', { type: 'text', id: 'p-name', className: 'words', maxLength: 18, defaultValue: design.name ?? '', placeholder: firm().name ? 'Painted under the company' : 'Painted on the case', autocomplete: 'off', onchange: (e: Event) => { restyle(nameIt(design, field(e).value)); field(e).value = field(e).defaultValue = design.name ?? ''; } }));
+    const owner = () => { const c = firm().company; return h('div', { className: 'field pick', 'data-k': 'k-firm' }, h('label', { htmlFor: 'p-firm' }, 'Company'), h('button', { type: 'button', id: 'p-firm', className: 'open', 'aria-haspopup': 'dialog', title: 'Its name and logo stand on every motor', onclick: () => firm().edit() }, ...(c?.name ? [logo(c.mark, 20, PANEL)] : []), h('span', {}, c?.name || 'Give it a name and a logo'), h('i', { 'aria-hidden': 'true' }, '…'))); };
     const kids: Node[] = [];
-    if (part === 'motor') kids.push(h('p', { className: 'hint' }, 'Each row opens a list with every option.'), ...CHOICES.filter((c) => !c.shown || c.shown(design)).map((c) => choice(c, labelOf(c))), h('h2', {}, 'Sizes'), ...of('caseOd', 'grainLength'), h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'p-steady', checked: steady, onchange: (e: Event) => { steady = field(e).checked; } }), h('span', {}, 'Resize the nozzle too, to keep the pressure')), ...of('throatD', 'exitD', 'coneDeg'), h('h2', {}, 'Look'), words(), pick('p-paint', 'Paint', Object.entries(PAINTS).map(([k, q]) => [k, q.name]), design.paint ?? 'bare', (v) => restyle(paintIt(design, v))));
+    if (part === 'motor') kids.push(h('p', { className: 'hint' }, 'Each row opens a list with every option.'), ...CHOICES.filter((c) => !c.shown || c.shown(design)).map((c) => choice(c, labelOf(c))), h('h2', {}, 'Sizes'), ...of('caseOd', 'grainLength'), h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'p-steady', checked: steady, onchange: (e: Event) => { steady = field(e).checked; } }), h('span', {}, 'Resize the nozzle too, to keep the pressure')), ...of('throatD', 'exitD', 'coneDeg'), h('h2', {}, 'Look'), owner(), words(), pick('p-paint', 'Paint', Object.entries(PAINTS).map(([k, q]) => [k, q.name]), design.paint ?? 'bare', (v) => restyle(paintIt(design, v))));
     else if (part === 'plug') kids.push(choice(choiceOf('closureMat')));
     else if (part === 'bolts') {
       const b = design.bolts ?? SANDBOX.bolts!; kids.push(choice(choiceOf('joint'))); if ((design.joint ?? 'flange') === 'flange') kids.push(pick('p-bs', 'Size', boltSizes(design).map((v) => [String(v), `M${v}`]), String(b.size), (v) => set(setBolts(design, { size: +v })), String((began.bolts ?? b).size)), pick('p-bc', 'Class', Object.keys(BOLT_CLASS).map((v) => [v, v]), b.cls, (v) => set(setBolts(design, { cls: v })), (began.bolts ?? b).cls),
@@ -230,6 +234,7 @@ export function makePanel(hooks: PanelHooks) {
   const sense = (key: string) => { const f = fieldsOf(design, sandbox).find((q) => q.key === key); if (f) feel(`h-${key}`, getField(design, key), ...rangeOf(f, design), f.step); };
   const cross = makeCross({ now: () => design, burned: () => bb, end: hooks.end, timeOf: hooks.timeOf, grab: () => { base = null; hooks.select('charge'); }, drag: (key, to) => { drag((from) => setField(from, key, to(from), sandbox)); sense(key); }, drop });
 
+  firm().on(() => { if (begun && part === 'motor') props(); });
   return {
     canShape: (key: string) => fieldsOf(design, sandbox).some((f) => f.key === key),
     /** For the handles on the motor. */

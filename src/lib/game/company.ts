@@ -1,8 +1,8 @@
-// The player's rocket motor company: its name and mark, what an order pays, its books, its standing with the customers, its size, and
+// The player's rocket motor company: its name and logo, what an order pays, its books, its standing with the customers, its size, and
 // its best results of a week. Pure: no page and no store. The page keeps the text under COMPANY_KEY and gives it back to readCompany,
 // which takes anything and never throws. The results themselves are in the career (career.ts).
 //
-//   Name    cleanName(text), lettersOf(name), readMark(v), readCompany(text), ideaFor(dice): an invented name with its mark
+//   Name    readCompany(text), ideaFor(dice): an invented name with its logo. What a name and a logo may be is in naming.ts and mark.ts
 //   Money   payOf(order): what each motor pays, before anyone has bid; moneyOf(order, bill, lost, score): what a delivery came to; netOf(money)
 //   Books   ledgerOf(career): a line for each contract; booksOf(career): their sum; bankSays(books)
 //   Record  standingOf(career, customer), growthOf(career): five sizes. They change words and paper, and never what may be built
@@ -15,43 +15,17 @@ import type { Order } from './contract.ts';
 import { PRICE, type Bill } from './cost.ts';
 import { versionOf } from './desk.ts';
 import { linkOf } from './link.ts';
+import { ideasFor, readMark, type Mark } from './mark.ts';
 import type { MotorDesign } from './motor.ts';
+import { cleanLetters, cleanName, lettersOf } from './naming.ts';
 import { CUSTOMERS, type CustomerKey } from './orders.ts';
 import type { Medal, Score } from './score.ts';
 
-export const COMPANY_KEY = 'refdb-motor-company', LONGEST = 28, UNNAMED = 'Your company';
+export { cleanName, readMark, type Mark }; // the service for the weekly table takes them from here
 
-// ---- the name ----
+export const COMPANY_KEY = 'refdb-motor-company', UNNAMED = 'Your company';
 
-/** The characters of a text as a reader counts them: a letter with its accents is one, and so is an emoji of several parts. */
-const letters = (s: string): string[] => (typeof Intl !== 'undefined' && 'Segmenter' in Intl ? Array.from(new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s), (q) => q.segment) : Array.from(s));
-/** What nobody can see, or what turns the text around it: control, private and direction characters, blanks that count as letters, and halves of a character. */
-const UNSEEN = /[\p{Cc}\p{Co}\p{Cs}\p{Cn}\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0\ufff9-\ufffc\u{e0000}-\u{e0fff}]/gu, JOINED = /^[\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}]/u;
-/** A name as a person may type it, made fit to show: one line, at most 28 characters, nothing unseen. '' if nothing is left. It is still only text, and never HTML. */
-export function cleanName(text: unknown, most = LONGEST): string {
-  if (typeof text !== 'string') return ''; let s = text.slice(0, 4000).normalize('NFC').replace(/\s+/gu, ' ').replace(UNSEEN, '').replace(/(\p{M}{3})\p{M}+/gu, '$1'); // no towers of accents
-  s = s.replace(/[\u200c\u200d]/g, (m, at: number) => (at && JOINED.test(s.slice(at + 1)) ? m : '')).replace(/ +/g, ' ').trim(); // a joiner stays only where it joins
-  s = letters(s).slice(0, most).join('').replace(/[\u200c\u200d\s]+$/u, ''); return /[\p{L}\p{N}\p{S}\p{P}]/u.test(s) ? s : '';
-}
-/** One or two letters for the mark, in capitals. */
-export const cleanLetters = (text: unknown) => (typeof text === 'string' ? cleanName(cleanName(text.replace(/\s/gu, ''), 2).toLocaleUpperCase('en'), 2) : '');
-/** The letters that a name suggests: the first of its first two words, or the first two of its only one. */
-export function lettersOf(name: string): string { const words = cleanName(name).split(/[^\p{L}\p{N}\p{M}\u200c\u200d]+/u).filter(Boolean); return cleanLetters(words.length > 1 ? letters(words[0])[0] + letters(words[1])[0] : words[0] ?? '') || 'RM'; }
-
-// ---- the mark ----
-
-/** Six plain shapes, each drawn in a box of 36 by 36. `y`: the middle of the letters, and `k`: how large they are against those in the square. */
-export const SHAPES = {
-  plate: { name: 'Square', d: 'M1 1h34v34H1z', y: 18, k: 1 }, disc: { name: 'Circle', d: 'M18 1a17 17 0 1 1 0 34a17 17 0 1 1 0-34z', y: 18, k: 0.92 }, shield: { name: 'Shield', d: 'M2 1h32v18c0 8-7 13-16 16C9 32 2 27 2 19z', y: 16, k: 0.95 },
-  hex: { name: 'Hexagon', d: 'M10 2h16l9 16-9 16H10L1 18z', y: 18, k: 0.92 }, nose: { name: 'Nose cone', d: 'M18 1c8 6 14 14 14 22v12H4V23C4 15 10 7 18 1z', y: 23, k: 0.86 }, flag: { name: 'Flag', d: 'M1 4h34l-7 14 7 14H1z', y: 18, k: 0.86 },
-} as const;
-export type ShapeKey = keyof typeof SHAPES;
-export const HUES: [name: string, hue: number][] = [['Red', 4], ['Rust', 22], ['Ochre', 44], ['Moss', 82], ['Green', 140], ['Teal', 175], ['Blue', 205], ['Navy', 228], ['Violet', 270], ['Plum', 315]];
-export interface Mark { text: string; shape: ShapeKey; hue: number }
-/** A mark out of anything: what is wrong in it is replaced. */
-export function readMark(v: unknown): Mark {
-  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, hue = typeof o.hue === 'number' && Number.isFinite(o.hue) ? ((Math.round(o.hue) % 360) + 360) % 360 : HUES[6][1]; return { text: cleanLetters(o.text) || 'RM', shape: typeof o.shape === 'string' && Object.hasOwn(SHAPES, o.shape) ? (o.shape as ShapeKey) : 'plate', hue };
-}
+// ---- the company ----
 
 /** `name`: '' for a company that the player did not want to name. `founded`: the date in UTC, YYYY-MM-DD. */
 export interface Company { name: string; mark: Mark; founded: string }
@@ -64,8 +38,8 @@ export function readCompany(text: string | null | undefined): Company | null {
 export const titleOf = (c: Company | null) => c?.name || UNNAMED;
 // Invented, all of them: a place that is on no map that we know, and what a small firm calls itself
 const PLACES = ['Tarnwick', 'Skerrow', 'Dunmarrow', 'Eskgarth', 'Quernby', 'Larkfell', 'Ormsgarth', 'Thornholt', 'Wexmoor', 'Harrowby', 'Penhallick', 'Brackendale', 'Fennimoor', 'Strathmarl', 'Cawdale', 'Millrigg'], TRADES = ['Motors', 'Motor Company', 'Rocket Works', 'Propulsion', 'Rocketry', '& Sons, Motors', '& Sisters', 'Thrust Co.'];
-/** An invented name with a mark, for a player who does not want to think of one. `dice`: 0 to 1. */
-export function ideaFor(dice: () => number): { name: string; mark: Mark } { const pick = <T,>(a: readonly T[]) => a[Math.min(a.length - 1, Math.floor(dice() * a.length))], name = `${pick(PLACES)} ${pick(TRADES)}`; return { name, mark: { text: lettersOf(name), shape: pick(Object.keys(SHAPES) as ShapeKey[]), hue: pick(HUES)[1] } }; }
+/** An invented name with a logo, for a player who does not want to think of one. `dice`: 0 to 1. */
+export function ideaFor(dice: () => number): { name: string; mark: Mark } { const pick = <T,>(a: readonly T[]) => a[Math.min(a.length - 1, Math.floor(dice() * a.length))], name = `${pick(PLACES)} ${pick(TRADES)}`; return { name, mark: ideasFor(name, 1, dice)[0] }; }
 
 // ---- what an order pays ----
 

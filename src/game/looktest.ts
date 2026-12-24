@@ -44,7 +44,8 @@ import { LAST, LEAD, LONG, paceAt, VOLUME_KEY, jetMix, loudOf, readVolumes, rise
 import { makeFlow } from './flow.ts';
 import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
 import { airAt, jetOf, loudness, noiseOf, smokeOf } from '../lib/game/exhaust.ts';
-import { domeOf, nozzlePath, nozzleStations, overall, piecesOf, setMaker, wallAt, type PartKey } from './geometry.ts';
+import { domeOf, nozzlePath, nozzleStations, overall, piecesOf, wallAt, type PartKey } from './geometry.ts';
+import { setMaker, whenLettered } from './livery.ts';
 import { caseOf } from '../lib/game/shell.ts';
 import { makeShape } from './shape.ts';
 import { makeInsidePanel, portAt, swing, PROFILE, type See } from './insidepanel.ts';
@@ -61,9 +62,12 @@ import { TONE_GLSL } from '../lib/game/tone.ts';
 import { sayLine, tally } from '../lib/game/score.ts';
 import { holds, resultOf, sentOf, shareText } from '../lib/game/career.ts';
 import { moneyOf } from '../lib/game/company.ts';
+import { roomOn } from '../lib/game/livery.ts';
 import { firm } from './company.ts';
 import { readCall } from '../lib/game/desk.ts';
 import { makeBoard, makeOrders } from './board.ts';
+import { SERVICE } from '../data/league.ts';
+import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
 import { LOOKS, axisOf, explained, foreseen, gapOf, lastOf, lineOf, marksOf, meterAt, pathOf, readFor, runs, spanOf, standOf, whyApart, windowOf, type Line, type Look, type Stand as Taken } from './trace.ts';
 import { csvOf } from '../lib/game/record.ts';
@@ -102,7 +106,7 @@ function start() {
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
   // the range is built when something first asks for it, or while the player rests at the bench
   let yard: ReturnType<typeof makeRange> | null = null;
-  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, renderer, weak); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); yard.quality(QUALITY[q]); signIt(); world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready(); } return yard; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ?? '', c?.mark); };
+  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, renderer, weak); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); yard.quality(QUALITY[q]); signIt(); world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready(); } return yard; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
   const range = new Proxy({} as ReturnType<typeof makeRange>, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(34, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
@@ -718,7 +722,8 @@ function start() {
     });
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
-  const orders = makeOrders(), board = makeBoard({ orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes() }); $('b-board').onclick = () => board.open();
+  const orders = makeOrders(), board = makeBoard({ orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }) }); $('b-board').onclick = () => board.open();
+  watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }); // in the bar along the foot, and in words above the weekly table
   const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: () => board.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
   // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
   const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, low, top, ends) => { const u = range.cutU; u.uOf.value = CODE[of]; u.uLow.value = low; u.uTop.value = top; if (ends.join() !== cfdEnds.join() || vr.value !== `cfd-${of}`) { cfdEnds = ends; if (cfd) { menus(); legend(); } } }, inside.root), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;
@@ -841,7 +846,7 @@ function start() {
   const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty), load: (d, head) => { panel.toSandbox(d, head); if (mode !== 'studio' || making) go('studio'); select(null); } });
   $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); say(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
   const print = makePrintBox(() => D); $('b-print').onclick = () => print.open();
-  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order }), go: (hit) => { if (hit.print) return print.open(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
+  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order }), go: (hit) => { if (hit.print) return print.open(); if (hit.firm) return firm().edit(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
   // the full results: of the firing that has just ended, or else of the prediction
   const report = makeReport({
     site, load: (d) => { panel.toSandbox(d, 'This is one of your saved designs.'); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); },
@@ -852,7 +857,7 @@ function start() {
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); firm().on((c) => { setMaker(c?.name ?? ''); if (yard) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
+  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { setMaker(c?.name ? c : null); if (yard) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second

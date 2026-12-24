@@ -1,0 +1,51 @@
+Work by others that this site and its game Rocket Design Simulator use.
+The site itself is under the MIT License: https://github.com/dashroyy/ref-db/blob/main/LICENSE
+
+SYMBOLS
+
+Phosphor Icons (https://phosphoricons.com): most symbols of the company logos in the game.
+MIT License. Copyright (c) 2023 Phosphor Icons
+
+Tabler Icons (https://tabler.io/icons): the icons of the site.
+MIT License. Copyright (c) 2020-2026 Paweł Kuna
+
+LIBRARIES
+
+three.js (https://threejs.org): the 3D pictures of the game.
+MIT License. Copyright (c) 2010-2024 three.js authors
+
+KaTeX (https://katex.org): the formulas of the site, with their fonts.
+MIT License. Copyright (c) 2013-2020 Khan Academy and other contributors
+
+Starlight and Astro (https://astro.build): the pages of the site.
+MIT License. Copyright (c) 2021 Fred K. Schott, and Astro contributors
+
+TYPEFACES
+
+Under the SIL Open Font License, Version 1.1 (https://openfontlicense.org):
+Archivo Black. Copyright 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack)
+Barlow Condensed and Barlow Semi Condensed. Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+Besley. Copyright 2020 The Besley Project Authors (https://github.com/indestructible-type/Besley)
+Cinzel. Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+IBM Plex Sans and IBM Plex Mono. Copyright 2017, 2019 IBM Corp. All rights reserved.
+Krona One. Copyright (c) 2011, Sorkin Type Co (www.sorkintype.com) with Reserved Font Name "Krona"
+Michroma. Copyright 2011 The Michroma Project Authors (https://github.com/googlefonts/Michroma-font)
+Russo One. Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name "Russo"
+Saira Stencil One. Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira)
+
+Under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
+Yellowtail. Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)
+
+THE MIT LICENSE
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -1,16 +1,16 @@
-// The service behind the weekly table (Cloudflare Workers). GET /week: the table. POST /result, /company, /leave: from the game. POST /hide: for the owner.
-// All of it runs in one Durable Object, because an ordinary request of the free plan has 10 ms of computing time and one batch of motors takes some hundred.
+// The service behind the weekly table (Cloudflare Workers). GET /week: the table. POST /result, /company, /leave: from the game. POST /hide: for the owner. A WebSocket to /here: how many people have the game open.
+// All of the table runs in one Durable Object, because an ordinary request of the free plan has 10 ms of computing time and one batch of motors takes some hundred.
 import { DurableObject } from 'cloudflare:workers';
 import { League as Books, No, type Sql } from './table.ts';
 
-interface Env { LEAGUE: DurableObjectNamespace<League>; ADMIN?: string; ORIGINS: string }
-const DAY = 864e5, LONGEST = 12_000;
+interface Env { LEAGUE: DurableObjectNamespace<League>; ADMIN?: string; ORIGINS: string; VERSION?: WorkerVersionMetadata; ROOM: DurableObjectNamespace<Room> }
+const DAY = 864e5, LONGEST = 12_000, ROUND = 120_000, SILENT = 150_000;
 
 export class League extends DurableObject<Env> {
   books: Books; calls = new Map<string, number[]>();
   constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env); const sql: Sql = (q, ...v) => ctx.storage.sql.exec(q, ...v).toArray() as Record<string, unknown>[]; this.books = new Books(sql);
-    void ctx.blockConcurrencyWhile(async () => { if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 1000); });
+    super(ctx, env); const sql: Sql = (q, ...v) => ctx.storage.sql.exec(q, ...v).toArray() as Record<string, unknown>[]; this.books = new Books(sql, env.VERSION?.id);
+    void ctx.blockConcurrencyWhile(async () => { if (this.books.blank || (await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 1000); });
   }
   async alarm() { const now = Date.now(); await this.ctx.storage.setAlarm((Math.floor(now / DAY) + 1) * DAY + 5000); this.books.daily(now); }
   /** `from`: the address of the caller. It is kept in memory for ten minutes to stop a flood, and is never written down. */
@@ -28,6 +28,27 @@ export class League extends DurableObject<Env> {
   }
 }
 
+/**
+ * How many people have the game open now. Each page holds a line, and here the lines are counted. Nothing is stored and nothing is known of the players; the address of a caller only marks its lines while they are open, so that one
+ * computer cannot pretend to be a crowd. The object sleeps between two events and keeps the lines, so a quiet room costs nothing.
+ */
+export class Room extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) { super(ctx, env); ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('.', '.')); } // a page says every 50 seconds that it is still there. The answer comes without waking the object
+  async fetch(request: Request) {
+    const ip = request.headers.get('CF-Connecting-IP') || '-', from = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip; if (this.ctx.getWebSockets(from).length >= 40 || this.ctx.getWebSockets().length >= 5000) return new Response(null, { status: 429 });
+    const { 0: page, 1: line } = new WebSocketPair(); this.ctx.acceptWebSocket(line, [from]); line.serializeAttachment({ at: Date.now(), told: 0 }); this.tell(); if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + ROUND); return new Response(null, { status: 101, webSocket: page });
+  }
+  webSocketMessage(line: WebSocket) { line.close(1008); this.tell(line); } // the game never says anything else
+  webSocketClose(line: WebSocket) { this.tell(line); }
+  webSocketError(line: WebSocket) { this.tell(line); }
+  async alarm() { if (this.tell()) await this.ctx.storage.setAlarm(Date.now() + ROUND); }
+  /** Tells each page the count, if it is another one than it heard last. A line that has been silent for long is cut: that computer sleeps, or has lost its network. */
+  tell(gone?: WebSocket) {
+    const now = Date.now(), here: [WebSocket, { at: number; told: number }][] = []; for (const l of this.ctx.getWebSockets()) { if (l === gone || l.readyState !== WebSocket.OPEN) continue; const a = l.deserializeAttachment() as { at: number; told: number }; if (now - Math.max(a.at, this.ctx.getWebSocketAutoResponseTimestamp(l)?.getTime() ?? 0) > SILENT) l.close(1000); else here.push([l, a]); }
+    for (const [l, a] of here) if (a.told !== here.length) try { l.send(String(here.length)); l.serializeAttachment({ ...a, told: here.length }); } catch { /* it is closing at this moment */ } return here.length;
+  }
+}
+
 let kept: { at: number; text: string } | null = null; // the table, for half a minute, so that many readers cost one question
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -37,6 +58,7 @@ export default {
       if (!kept || Date.now() - kept.at > 30_000 || /no-cache/.test(request.headers.get('Cache-Control') ?? '')) /* a player who has just changed something asks past the copy */ { const a = await books().ask('week', '', ''); if (a.status !== 200) return say(a.status, a.text); kept = { at: Date.now(), text: a.text }; }
       return say(200, kept.text, { 'Cache-Control': 'public, max-age=30' });
     }
+    if (what === 'here' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') return known ? env.ROOM.get(env.ROOM.idFromName('one')).fetch(request) : say(403, { error: 'Only the game can do this.' });
     if (request.method !== 'POST' || !['result', 'company', 'leave', 'hide'].includes(what)) return say(404, { error: 'Not found.' });
     if (what !== 'hide' && !known) return say(403, { error: 'Only the game can do this.' }); // a page elsewhere cannot write in a player's name
     const text = await request.text(); if (text.length > LONGEST) return say(413, { error: 'This is too long.' });

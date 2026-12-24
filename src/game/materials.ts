@@ -184,16 +184,6 @@ export const CHARGE: Record<string, number> = { a: 0xa8704a, b: 0x93897f, c: 0xc
 export function ownMaterials(M: Materials): Materials {
   return { ...M, case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone(), rubber: M.rubber.clone(), backing: M.backing.clone(), pin: M.pin.clone() };
 }
-const LIGHT = ['bare', 'white', 'grey', 'sand', 'orange', 'yellow'], words = new Map<string, { material: THREE.MeshStandardMaterial; ratio: number }>();
-/** The name of the motor as a stencil on the case: dark on light paint, and light on dark. */
-export function lettering(text: string, on: string) {
-  const key = `${LIGHT.includes(on)}${text}`, known = words.get(key); if (known) return known;
-  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '96px "Saira Stencil One", sans-serif'; g.font = font; const long = g.measureText(text).width; c.height = 128; c.width = Math.ceil(long) + 60; // a new size clears the font
-  const map = new THREE.CanvasTexture(c), draw = () => { g.clearRect(0, 0, c.width, 128); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = LIGHT.includes(on) ? '#15181b' : '#e9ebe8'; g.fillText(text, c.width / 2, 68, c.width - 16); map.needsUpdate = true; };
-  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; draw(); document.fonts?.load(font, text).then(draw, () => {});
-  const it = { material: new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ratio: c.width / 128 };
-  if (words.size > 40) { const [k, old] = words.entries().next().value!; old.material.map?.dispose(); old.material.dispose(); words.delete(k); } words.set(key, it); return it;
-}
 /** How each metal looks as it comes from the shop, so that it can be told at a glance: `rough`; `tint` on its own colour; `pull`: how far the lines of the tool stretch the light; `along`: lines of a die along
  * the part instead of the rings of a lathe; `skin`: the clouded skin of the furnace. Drawn from how such parts usually look: maraging steel is brown and purple from its ageing, 4130 dark from the furnace,
  * 2219 has the pale gold of a conversion coat, 6061 comes drawn through a die, and aged titanium is etched dull. */

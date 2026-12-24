@@ -148,7 +148,10 @@ Reading the website never costs points.
 - **Contract of the day:** the same for everyone, changed at 00:00 UTC, with a streak.
 - **Weekly table:** the seven contracts of the day of a week, the best five count, empty again every Monday. It is built and
   switched off: it needs the small service in `service/`, and the steps are in `service/README.md`.
-- **Company:** a name and a mark, a fixed price for each order, accounts, a standing with each customer, five sizes.
+- **People online:** the bar along the foot and the page “This week” say how many people have the game open now. The same service counts them.
+- **Company:** a name and a logo, a fixed price for each order, accounts, a standing with each customer, five sizes.
+- **Logo:** one of 72 symbols or two letters, 19 frames, 11 finishes, two colours of 20, ten letterings, and suggestions that fit the
+  name. Name and logo stand on every motor by themselves, on both sides, and on the boards of the range.
 - **Career:** medals and five ranks, kept in the browser.
 - **Sandbox** and fifteen **lessons**.
 - **Campaign (not built):** hand-made contracts that follow the site's phases: Select, Design, Size, Join, Verify, Detail, Make and
@@ -245,6 +248,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `lessons.ts`, `view.ts`, `link.ts` | The lessons, camera places, the link that holds a design |
 | `options.ts`, `nozzleset.ts`, `nozzlepath.ts`, `pins.ts`, `templates.ts` | The choices of the motor with their prices, several nozzles, the bell and the tube, the pinned joint, the motors to start from |
 | `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
+| `naming.ts`, `mark.ts`, `signs.ts`, `livery.ts` | Names that people type; the logo as data and the layers to draw; its symbols; where name and logo stand on a motor |
 | `threemf.ts` | The file for a 3D printer |
 
 | File in `src/game/` | Holds |
@@ -254,6 +258,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `report.ts`, `learn.ts`, `guide.ts`, `words.ts` | Results and Compare, the lessons, the guide for a first visit, the small ? |
 | `picker.ts`, `cross.ts`, `find.ts`, `start.ts`, `saved.ts`, `compare.ts` | The list of options tried live, the section, the search, the window to start from, saved designs, the comparison |
 | `company.ts`, `league.ts` | The company's windows and papers, the weekly table |
+| `maker.ts`, `logo.ts`, `livery.ts` | The window that makes a logo; the logo as SVG and on a canvas; name and logo on the motors and the boards |
+| `online.ts` | How many people have the game open now, counted by the service |
 | `print.ts`, `printbox.ts` | The motor as a printable display model, never above half size, behind a small button by the summary |
 | `studio.ts`, `geometry.ts`, `chargemesh.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
 | `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts` | The range, the stand, and what comes out of the motor |
@@ -272,7 +278,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   bolts, a thread or a row of pins, one to six nozzles, a nozzle inside the case, a bell, a slim tail tube, and the materials
   of every part. Each choice opens a list that tries an option live on the motor and says what it costs. A search over many
   orders holds that none always wins. Left out: a charge that is potted or loose, and a ring joint.
-- **Look:** a name on the case and nine paints. A motor without a name carries that of the company.
+- **Look:** nine paints, and a name for the motor. The name and the logo of the company stand on the case, straight on the paint, on a
+  plate where the metal is bare, or on a band in the company's colour. The motor's own name stands under them in small.
 - **Contract:** the lines of the order, checked with their working on demand. The customer sets the diameter; the shape, the
   materials, the closure, the propellant and the making are the player's. Each order keeps its own design and its own locked call.
 - **Make:** route of the case (rolled and welded, flow formed, from bar, wound), its inspection, a proof test, the inspection of the
