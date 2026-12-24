@@ -33,7 +33,7 @@ export interface Extra { key: 'length' | 'ash' | 'burnMin' | 'burnMax' | 'wear' 
 export type Weights = Record<'mass' | 'cost' | 'days' | 'reliability', number>;
 /** What someone offers: the loaded motor in kg, £ for each motor, working days for the batch, and the share of motors that are lost (0–1). */
 export interface Bid { design: MotorDesign; mass: number; cost: number; days: number; lost: number }
-/** An order. `level` 0 is the demonstration. `text` is what the customer says. N·s, mm, °C. The rival's motor meets every line: that is how the order was made. */
+/** An order. `level` 0 is written by hand: the demonstration and the campaign. `text` is what the customer says. N·s, mm, °C. The rival's motor meets every line: that is how the order was made. */
 export interface Order {
   code: string; seed: number; level: 0 | 1 | 2 | 3; customer: CustomerKey; brief: BriefKey; title: string; text: string[];
   od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid;

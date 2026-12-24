@@ -40,6 +40,12 @@ const WAYS: [number, string, Partial<Way>, (keyof Way)[]][] = [
 ];
 for (const [n, name, start, keep] of WAYS) test(`${at(n).name}: ${name} earns no silver`, () => { const m = at(n), r = around(m, way(start), keep); if (process.env.TELL) console.log(tell(m, r), r.n); assert.ok(r.p < SILVER, tell(m, r)); assert.ok(r.p > 0, 'one of them must meet the lines, or the search shows nothing'); });
 
+test('the decision alone turns an order: half of it is not enough, and the whole of it earns silver', () => {
+  const pts = (n: number, d: MotorDesign) => { const s = sideOf(d, at(n).order); return s.r.pass ? pointsFor(at(n).order, s) : 0; }, wall = (d: MotorDesign, v: number) => setField(d, 'wall', v, true), check = (d: MotorDesign, v: Partial<Make>): MotorDesign => ({ ...d, make: { ...d.make!, ...v } });
+  const s = at(3), ut = check(s.draft, { look: 'ut' }); assert.ok(pts(3, ut) < SILVER, 'Size: a better check of a thin wall'); assert.ok(pts(3, wall(s.draft, s.chief.wall)) < SILVER, 'a thicker wall that the X-ray does not cover'); assert.ok(pts(3, wall(ut, s.chief.wall)) >= SILVER, 'both');
+  const c = at(4).chief; assert.ok(pts(4, { ...c, joint: 'thread' }) < SILVER - 5, 'Join: the same motor with a thread'); const f = at(6), long = setField(f.draft, 'grainLength', f.draft.grainLength + 12, true); assert.ok(pts(6, long) > 0 && pts(6, long) < SILVER, 'Detail: room, but one thickness of insulation from end to end');
+  const r = at(8), all = check(r.draft, { look: 'both', charge: 'xray' }); assert.ok(pts(8, check(r.draft, { charge: 'xray' })) < SILVER, 'Release: only the charge'); assert.ok(pts(8, check(r.draft, { look: 'both' })) < SILVER, 'only the case'); assert.ok(pts(8, wall(all, r.chief.wall)) >= SILVER, 'the checks, and a wall for what they miss');
+});
 test('Select: no metal earns silver, however it is made', () => {
   const m = at(1); let best = { p: 0, name: '' }, n = 0;
   for (const caseMat of Object.keys(CASE_METALS).filter((k) => routesFor(k)[0] !== 'wound')) for (const route of routesFor(caseMat)) for (const port of [slots(8, 80, 10, 130), slots(8, 70, 10, 115)]) for (const p20 of [10, 12]) for (const look of ['none', 'ut'] as const) {

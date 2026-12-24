@@ -75,7 +75,7 @@ const WRITTEN: Written[] = [
     after: [page('motor/closures', 'Case closures', 'Choosing the joint'), page('joints/threads', 'Threads', 'Thread stripping')] },
 
   { phase: 'verify', name: 'Verify', seed: 1015, customer: 'norrvik', brief: 'coldstore', title: 'Line thrower for the coast stations',
-    text: ['Our stores have no heating. The motor has to work anyway.', 'It carries a rescue line out to a ship, from a hut in January at −54 °C or from a deck in the sun at +71 °C, and nobody can choose the day.', 'The line tears above 16 kN, so the thrust may never be higher.', 'The crew stands close by, so we ask for a burst factor of 1.6 and a case that stays below 170 °C.', 'We need 16 motors of 160 mm, one for each station.'],
+    text: ['Our stores have no heating, and the motor has to work anyway.', 'It carries a rescue line out to a ship, from a hut in January at −54 °C or from a deck in the sun at +71 °C, and nobody can choose the day.', 'The line tears above 16 kN, so the thrust may never be higher.', 'The crew stands close by, so we ask for a burst factor of 1.6 and a case that stays below 170 °C.', 'We need 16 motors of 160 mm, one for each station.'],
     od: 160, qty: 16, from: [-54, 71], impulse: 38e3, burstFactor: 1.6, tCase: 170, extra: { thrust: 16 }, weights: w(30, 20, 15, 35),
     bid: [29.91, 12080, 106.9, 0.0036], rival: { caseOd: 160, make: { look: 'both', proof: 1.1, charge: 'xray' }, propellant: 'd', wall: 0.7, insul: 'nbr', insulation: 6.4, endInsulation: 9.1, grainLength: 850, port: star(6, 104, 54), throatD: 31, exitD: 104, joint: 'flange', bolts: { n: 17, size: 5, cls: '10.9' } },
     bench: 'On the bench is a first draft. It was worked out for a mild day at +20 °C, and there it does all that the order asks.',
@@ -105,7 +105,7 @@ const WRITTEN: Written[] = [
     after: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
 
   { phase: 'spec', name: 'Release', seed: 1018, customer: 'sollen', brief: 'endurance', title: 'Motors for the far stations',
-    text: ['Take your time. That is what we are paying for.', 'These sixty go to weather stations that a ship reaches once a year, and a motor that fails there leaves a gap of a year in the record.', 'Nobody out there can look inside a motor, so what leaves your shop is what flies.', 'The launch tube takes 200 mm and 1,400 mm, and its lining takes 170 °C.', 'It stands far from the huts, so a burst factor of 1.4 is enough, from −40 to +60 °C.'],
+    text: ['Take your time, because that is what we pay for.', 'These sixty go to weather stations that a ship reaches once a year, and a motor that fails there leaves a gap of a year in the record.', 'Nobody out there can look inside a motor, so what leaves your shop is what flies.', 'The launch tube takes 200 mm and 1,400 mm, and its lining takes 170 °C.', 'It stands far from the huts, so a burst factor of 1.4 is enough, from −40 to +60 °C.'],
     od: 200, qty: 60, from: [-40, 60], impulse: 75e3, burstFactor: 1.4, tCase: 170, extra: { length: 1400 }, weights: w(20, 15, 15, 50),
     bid: [53.93, 14867, 228.1, 0.0084], rival: { make: { look: 'ut', charge: 'both' }, wall: 1.1, insul: 'nbr', insulation: 5.4, endInsulation: 8.1, grainLength: 990, port: star(6, 130, 68), throatD: 48.1, exitD: 156.4, joint: 'pins', pins: { n: 8, size: 10 } },
     bench: 'On the bench is a first draft. It meets every line of the order, and its seams are X-rayed.',

@@ -22,7 +22,7 @@ const points = (m: Mission, d = draftOf(m)) => Object.fromEntries(compare(m.orde
 test('nine orders, eight of them in the order of the phases of the site', () => {
   assert.deepEqual(MISSIONS.map((m) => m.code), ['c-1', 'c-2', 'c-3', 'c-4', 'c-5', 'c-6', 'c-7', 'c-8', 'c-9']); const phases = PHASES.filter((p) => p.k !== 'orient');
   assert.deepEqual(MISSIONS.slice(0, 8).map((m) => [m.phase, m.name]), phases.map((p) => [p.k, word(p.n)])); assert.deepEqual([at(9).phase, at(9).name], ['', 'Finale']);
-  for (const m of MISSIONS) { const o = m.order; assert.ok(o.customer in CUSTOMERS && o.brief in BRIEFS, m.code); assert.equal(o.weights.mass + o.weights.cost + o.weights.days + o.weights.reliability, 100, m.code); assert.ok(o.text.length >= 3 && o.text.length <= 5, m.code); assert.equal(o.level, 0); assert.ok(o.qty >= 4 && o.qty <= 60); }
+  for (const m of MISSIONS) { const o = m.order; assert.ok(o.customer in CUSTOMERS && o.brief in BRIEFS, m.code); assert.equal(o.weights.mass + o.weights.cost + o.weights.days + o.weights.reliability, 100, m.code); const said = o.text.join(' ').split(/(?<=\.)\s+(?=[A-Z])/).length; assert.ok(said >= 3 && said <= 5, `${m.code}: ${said} sentences`); assert.equal(o.level, 0); assert.ok(o.qty >= 4 && o.qty <= 60); }
   for (const f of [(m: Mission) => m.order.customer, (m: Mission) => m.order.title, (m: Mission) => String(m.order.seed)]) assert.equal(new Set(MISSIONS.map(f)).size, 9);
 });
 test('a code and a link give the order of the campaign, and every other code what it gave before', () => {
