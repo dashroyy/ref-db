@@ -77,8 +77,7 @@ export function makeMaterials() {
     graphite: new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.55, roughness: 0.5, normalMap: gritN, normalScale: new THREE.Vector2(0.15, 0.15) }),
     backing: new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.55, roughness: 0.5 }), // the graphite behind a tungsten sleeve
     phenolic: new THREE.MeshStandardMaterial({ color: 0x6b4327, map: weave, metalness: 0, roughness: 0.6 }),
-    // the exit cone heats up in the firing: `emissiveIntensity` is driven by the scene
-    cone: new THREE.MeshStandardMaterial({ color: 0x33302e, map: weave, metalness: 0.15, roughness: 0.55, emissive: new THREE.Color(1, 0.22, 0.04), emissiveIntensity: 0 }),
+    cone: new THREE.MeshStandardMaterial({ color: 0x33302e, map: weave, metalness: 0.15, roughness: 0.55 }),
     pin: new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 1, roughness: 0.52, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // ground pins of a pinned joint. Their cut faces lie on those of the case, so they are drawn a little in front
     seal: new THREE.MeshStandardMaterial({ color: 0xd8432a, metalness: 0, roughness: 0.45 }),
     paint: new THREE.MeshStandardMaterial({ color: 0xb98a34, map: worn, metalness: 0, roughness: 0.58, normalMap: gritN, normalScale: new THREE.Vector2(0.04, 0.04) }), // the frame of the stand
