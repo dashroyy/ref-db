@@ -33,7 +33,9 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
 
   // Land, sky and wood
   const { mirror, u: land, world: landLook, far, foot, quality: fineGround } = makeGround(scene), sky = makeSky(renderer, land.uTile, weak), wood = makeWood(land.uTile), place = makePlace(scene, M); add(sky.mesh, undefined, false); wood.tufts(place.grass, place.shrubs); scene.add(wood.group); far(FAR); land.uRoof.value.set((ROOF.x0 + ROOF.x1) / 2, 0, (ROOF.x1 - ROOF.x0) / 2 - 0.7, ROOF.z - 0.7);
-  { const seen = mirror.onBeforeRender; mirror.onBeforeRender = (...a) => { wood.group.visible = false; seen.apply(mirror, a); wood.group.visible = true; }; } // the wet ground does without the wood, which is dark at that hour
+  { const seen = mirror.onBeforeRender, at = new THREE.Matrix4(), film = new THREE.Matrix4(); let kept = 0;
+    mirror.onBeforeRender = (...a) => { // the wet ground does without the wood, which is dark at that hour. While nothing burns or flies and the camera stands still, one picture in six is enough
+      const c = a[2]; if (stir < 1 && power + flashK < 0.01 && !veil.count() && ++kept < 6 && at.equals(c.matrixWorld) && film.equals(c.projectionMatrix) && pieces.every((p) => p.rest)) return; kept = 0; at.copy(c.matrixWorld); film.copy(c.projectionMatrix); wood.group.visible = false; seen.apply(mirror, a); wood.group.visible = true; }; }
 
   // The stand: a thrust block, a load cell, and a painted frame of beams (stand.ts)
   let open = false, hidden: string[] = [], motor: Motor = buildMotor(design, M, FULL, 128); motor.group.position.set(0, AXIS, 0); scene.add(motor.group);

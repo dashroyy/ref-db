@@ -9,7 +9,7 @@ import { rng, type Materials } from './materials.ts';
 
 export const ROOF = { x0: -7.9, x1: 0.32, z: 3.55, low: 2.72, high: 3.2 } as const; // the shelter: ends along the axis, half width, height of the roof at the back and at the mouth
 /** Buildings that stand outside the shadow map: [x, z, half width, half depth, height]. */
-export const FAR = [[-2.5, -31.5, 6.4, 2.8, 2.5], [-13.6, -33.4, 3.6, 2.6, 3.1], [-20.4, -30.4, 1.8, 1.6, 2.1], [17.4, -7.0, 1.15, 0.55, 1.45], [-12.2, -9.6, 1.9, 1.5, 2.5]] as const;
+export const FAR = [[-2.5, -31.5, 6.4, 2.8, 2.5], [-13.6, -33.4, 3.6, 2.6, 3.1], [-20.4, -30.4, 1.8, 1.6, 2.1], [21.6, -7.6, 1.15, 0.55, 1.45], [-12.2, -9.6, 1.9, 1.5, 2.5]] as const;
 
 export function makePlace(scene: THREE.Scene, M: Materials) {
   const kit = makeKit(), { put, box, rod, beam } = kit, r = rng(41), WHITE = 0xe9e8e2, OFF = 0xd9d6cc, STEEL = 0xcfd2cf, SHEET = 0xb9bfc2, DARK = 0x23282b;
@@ -39,7 +39,7 @@ export function makePlace(scene: THREE.Scene, M: Materials) {
   };
   house(FAR[0], [-4.4, 4.6], [[-1.9, 1.6], [0.9, 1.6]]); house(FAR[1], [2.1], [[-1.3, 1.2]]); house(FAR[2], [0], []); house(FAR[4], [-1.1], [[0.75, 1.5]], 0.12);
   box('wall', OFF, 5.2, 0.5, 2.6, [-1.6, 2.9, -32.2]); box('steel', 0xa9adab, 0.9, 0.7, 0.7, [-6.4, 3.02, -31.2]); box('steel', 0xa9adab, 0.62, 0.5, 0.26, [-10.9, 0.85, -8.0]); rod('steel', 0xa9adab, [-13.6, 0, -8.4], [-13.6, 4.6, -8.4], 0.035); // plant on the roof, the air conditioner of the cabin, and its aerial
-  { const [x, z, w, d, h] = FAR[3]; box('wall', 0xefeee9, 2 * w, h - 0.12, 2 * d, [x, h / 2 + 0.06, z]); box('wall', 0x9b998f, 2 * w + 0.5, 0.12, 2 * d + 0.4, [x, 0.06, z]); } // the white block, on its foot
+  { const [x, z, w, d, h] = FAR[3]; box('wall', 0xd8d6cd, 2 * w, h - 0.12, 2 * d, [x, h / 2 + 0.06, z]); box('wall', 0x9b998f, 2 * w + 0.5, 0.12, 2 * d + 0.4, [x, 0.06, z]); } // the white block, on its foot
   box('wall', 0xa8a69c, 1.5, 0.42, 1.0, [-9.6, 0.21, -6.6]); // the lid of a cable pit
 
   // ---- the end of the range: a row of barriers across it ----
@@ -54,7 +54,7 @@ export function makePlace(scene: THREE.Scene, M: Materials) {
 
   // ---- a fence in front of the wood, and small things ----
   for (let a = -2.75; a < -0.10; ) { const e = edgeAt(a) - 6.5, x = 4 + e * Math.cos(a), z = e * Math.sin(a), b = a + 2.9 / e, e2 = edgeAt(b) - 6.5, x2 = 4 + e2 * Math.cos(b), z2 = e2 * Math.sin(b), t = Math.atan2(z - z2, x2 - x), l = Math.hypot(x2 - x, z2 - z); box('wall', 0x8d8577, 0.13, 1.25, 0.13, [x, 0.6, z], [0, t, 0]); for (const y of [0.55, 1.05]) box('wall', 0x9a9284, l, 0.11, 0.045, [(x + x2) / 2, y + 0.03 * (r() - 0.5), (z + z2) / 2], [0, t, 0]); a = b; }
-  for (const [x, z] of [[7.6, -5.0], [20.8, -7.7], [-5.6, 5.6], [24.6, 9.4]]) { put('steel', new THREE.CylinderGeometry(0.035, 0.13, 0.62, 14), 0xd8481a, [x, 0.33, z]); put('steel', new THREE.CylinderGeometry(0.068, 0.092, 0.13, 14), 0xf0efe9, [x, 0.40, z]); box('steel', 0xd8481a, 0.34, 0.03, 0.34, [x, 0.015, z]); } // cones
+  for (const [x, z] of [[7.6, -5.0], [18.6, -6.9], [-5.6, 5.6], [24.6, 9.4]]) { put('steel', new THREE.CylinderGeometry(0.035, 0.13, 0.62, 14), 0xd8481a, [x, 0.33, z]); put('steel', new THREE.CylinderGeometry(0.068, 0.092, 0.13, 14), 0xf0efe9, [x, 0.40, z]); box('steel', 0xd8481a, 0.34, 0.03, 0.34, [x, 0.015, z]); } // cones
   box('steel', 0xb01c12, 0.5, 0.72, 0.28, [-9.6, 0.78, -6.6]); rod('steel', 0xb8bcbc, [27.5, 0, -14.6], [27.5, 5.2, -14.6], 0.035); // the fire point, and the pole of the wind sock
 
   const g = kit.done(), add = (geo: THREE.BufferGeometry, m: THREE.Material, cast = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); return o; };
