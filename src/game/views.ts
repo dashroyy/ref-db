@@ -5,7 +5,7 @@
 // temperature and by what their surface is made of (src/lib/game/radiate.ts).
 import * as THREE from 'three';
 import { ALONG, ANGLES, DEPTHS, ROWS, RUNS, STATIONS, T_AIR, type Heat } from '../lib/game/heat.ts';
-import { RADIATE_GLSL, SURFACES, TEMPER_GLSL, glow, openTo, skinsOf, slopeFor, temperOf, type Has, type Skin } from '../lib/game/radiate.ts';
+import { BURNT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SURFACES, TEMPER, TEMPER_GLSL, glow, openTo, skinsOf, slopeFor, temperOf, type Has, type Skin } from '../lib/game/radiate.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { Materials } from './materials.ts';
 
@@ -57,7 +57,7 @@ export function makeField() {
     /** The computed temperature at a point of a part, in the axes of the motor (m): °C now, and the hottest so far. The same sums as in the shader below. */
     at(p: THREE.Vector3, k: Has): [now: number, top: number] {
       const x = u.uAx.value, q = u.uRad.value, r = Math.hypot(p.y, p.z); if (k === 'bolts' || k === 'seal' || k === 'charge') return [u.uSoak.value, u.uSoak.value];
-      if (k !== 'case' && k !== 'insulation') { if (p.x < 0) return [u.uSoak.value, u.uSoak.value]; const s = Math.min(1, Math.max(0, (p.x - x.y) / (x.z - x.y))), w = read(data(path), PATH_N, s, 0); return [now, top].map((a) => read(a[1], DEPTHS, (r - w) / 0.06, s * (STATIONS - 1))) as [number, number]; }
+      if (k !== 'case' && k !== 'insulation' && k !== 'coat') { if (p.x < 0) return [u.uSoak.value, u.uSoak.value]; const s = Math.min(1, Math.max(0, (p.x - x.y) / (x.z - x.y))), w = read(data(path), PATH_N, s, 0); return [now, top].map((a) => read(a[1], DEPTHS, (r - w) / 0.06, s * (STATIONS - 1))) as [number, number]; }
       let d = (r - q.x) / (q.y - q.x), e = r; if (p.x < x.x) { e = q.y * Math.hypot((p.x - x.x) / x.w, r / q.y); d = (e - q.x) / (q.y - q.x); } const de = (e - q.z) / (q.y - q.z), an = data(u.uAngle.value), al = data(u.uAlong.value), f = ((((Math.atan2(p.z, p.y) / (2 * Math.PI)) % 1) + 1) % 1) * ANGLES, i = Math.floor(f) % ANGLES, j = (i + 1) % ANGLES, mix = (a: number, b: number, c: number) => a + c * (b - a);
       const l = Math.min(1, Math.max(0, (p.x - u.uReach.value.x) / (u.uReach.value.y - u.uReach.value.x))) * (ALONG - 1), n = Math.min(ALONG - 2, Math.floor(l)), a = (c: number) => mix(al[4 * n + c], al[4 * n + 4 + c], l - n), w = (c: number) => mix(an[2 * i + c], an[2 * j + c], f - Math.floor(f));
       return [now, top].map((t) => mix(mix(read(t[0], DEPTHS, d, Math.min(mix(w(0), w(1), a(1)), a(0))), read(t[0], DEPTHS, de, RUNS), a(2)), read(t[0], DEPTHS, d, RUNS + 1), a(3))) as [number, number];
@@ -80,6 +80,12 @@ vec2 caseF(vec3 p){ float r = length(p.yz); // the row of the time at which the 
     float s = fract(atan(p.z, p.y) / 6.2831853) * ${ANGLES}.0; int i = int(s) % ${ANGLES}; vec2 w = mix(texelFetch(uAngle, ivec2(i, 0), 0).rg, texelFetch(uAngle, ivec2((i + 1) % ${ANGLES}, 0), 0).rg, fract(s));
     float l = clamp((p.x - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0) * ${ALONG - 1}.0; int n = min(int(l), ${ALONG - 2}); vec4 a = mix(texelFetch(uAlong, ivec2(n, 0), 0), texelFetch(uAlong, ivec2(n + 1, 0), 0), l - float(n));
     vec2 T = vec2(0.0); if (a.w < 0.999) T = rowF(min(mix(w.x, w.y, a.y), a.x), d); if (a.z > 0.001) T = mix(T, rowF(${RUNS}.0, de), a.z); if (a.w > 0.001) T = mix(T, rowF(${RUNS + 1}.0, d), a.w); return T; }`;
+
+/** GLSL: no surface takes the heat evenly. A slow noise over the case, to be read with `caseF`, so that the edge of a colour is not ruled. Drawn. */
+const UNEVEN_GLSL = /* glsl */ `float bitOf(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } vec2 overCase(vec3 p){ return vec2(p.x / uRad.y, atan(p.z, p.y)); }
+float softOf(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bitOf(i), bitOf(i + vec2(1.0, 0.0)), f.x), mix(bitOf(i + vec2(0.0, 1.0)), bitOf(i + vec2(1.0, 1.0)), f.x), f.y); }
+float flakes(vec2 p){ return 0.5 * softOf(p) + 0.3 * softOf(mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3) + 0.2 * softOf(mat2(1.5, -3.7, 3.7, 1.5) * p + 2.9); } // three layers, each turned against the last, or one sees the squares that they are made of
+float hottestF(vec3 p){ return caseF(p).y + 44.0 * (flakes(overCase(p) * 5.0) - 0.5); }`;
 
 const SOLID_V = /* glsl */ `varying vec3 vP, vN, vV, vW; void main(){ vP = position; vN = normalize(normalMatrix * normal);
   #include <begin_vertex>
@@ -105,8 +111,8 @@ void main(){ vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float e = abs(
   if (uView < 2.5) { // ultraviolet camera: only what the flame lights
     vec3 l = uFire.xyz - vW; vec3 nw = normalize((vec4(N, 0.0) * viewMatrix).xyz); float k = uFire.w * max(0.0, dot(nw, normalize(l)) + 0.15) * 0.5 / (0.3 + dot(l, l));
     gl_FragColor = vec4(vec3(0.42, 0.22, 1.0) * k + vec3(0.004, 0.003, 0.009) * (0.4 + e), 1.0); return; }
-  // UV lamp: a dark violet part, and penetrant that glows where it bleeds out of an open flaw
-  vec3 c = vec3(0.035, 0.012, 0.11) * (0.25 + 0.75 * e) + vec3(0.10, 0.05, 0.28) * pow(1.0 - e, 3.0);
+  // UV lamp: a dark violet part, and penetrant that glows where it bleeds out of an open flaw. The lamp is held over the motor, on the side of the viewer, so the floor and the room behind it are nearly black
+  vec3 lw = vec3(-0.35, 1.25, 1.35) - vW, no = normalize((vec4(N, 0.0) * viewMatrix).xyz); float near = 2.4 * max(0.0, dot(no, normalize(lw))) / dot(lw, lw); vec3 c = vec3(0.036, 0.012, 0.115) * (uKind < 0.5 ? 0.10 * exp(-0.3 * dot(vW, vW)) + 0.30 * near : 0.10 + near); if (uKind > 0.5) c += vec3(0.07, 0.035, 0.2) * pow(1.0 - e, 3.0);
   if (uKind > 0.5 && uKind < 1.5 && vP.x > uAx.x && abs(length(vP.yz) - uRad.y) < 0.0004) { float s = (atan(vP.z, vP.y) - 0.98) * uRad.y, x = vP.x * 0.46 / -uAx.x; // the flaw covers the same share of any case
     c += vec3(0.02, 0.05, 0.015) * exp(-s * s / 9e-6); // the weld seam holds a little of the wash
     float on = smoothstep(-0.27, -0.25, x) * smoothstep(0.13, 0.10, x), wob = (n2(vec2(x * 60.0, 3.0)) - 0.5) * 0.0024, w = (0.0004 + 0.0021 * uDev * n2(vec2(x * 150.0, 8.0)));
@@ -123,12 +129,13 @@ export function applyView(scene: THREE.Object3D, view: View, F: Field, warm: { g
     const own = ((U.plain ?? m.material) as THREE.ShaderMaterial).uniforms?.uView;
     if (own) { own.value = id; return; }
     if (view === 'normal') { if (U.plain) { m.material = U.plain; delete U.plain; } if (U.off) { o.layers.enable(0); delete U.off; } return; }
-    const mat = (U.plain ?? m.material) as THREE.MeshStandardMaterial;
-    if ((mat as unknown as THREE.ShaderMaterial).isShaderMaterial || !m.isMesh || mat.transparent) { if (!U.off) { U.off = true; o.layers.disable(0); } return; }
+    const mat = (U.plain ?? m.material) as THREE.MeshStandardMaterial, coat = U.coat as string | undefined; // a plate or a band can only be told from its case by what it sends out, so it is there in the picture of what the camera reads. The UV lamp looks at the case before anything stands on it
+    if ((mat as unknown as THREE.ShaderMaterial).isShaderMaterial || !m.isMesh || (coat ? coat === 'paint' || id !== 1 || !(warm.read! > 0) : mat.transparent)) { if (!U.off) { U.off = true; o.layers.disable(0); } return; }
+    if (U.off) { delete U.off; o.layers.enable(0); }
     if (!U.plain) {
       const part = U.part as string | undefined, kind = part === 'case' || part === 'insulation' ? 1 : part && NOZZLE.includes(part) ? 2 : part === 'charge' ? (mat.emissive ? (mat.emissive.r > 0.5 ? 4 : 3) : 4) : 0;
       const has = part === 'charge' ? 'charge' : F.stuff.get(mat), own = has && F.skins[has]; // what stands on the range is painted, wood, stone or bare metal
-      U.plain = mat; m.material = new THREE.ShaderMaterial({ vertexShader: SOLID_V, fragmentShader: SOLID_F, side: mat.side, uniforms: { ...F.u, uView: { value: id }, uKind: { value: kind }, uT: { value: 20 }, uSkin: own ? own.camera : { value: new THREE.Vector4(0.92 - 0.72 * (mat.metalness ?? 0), 0.92, 1e4, 2e4) }, uBare: own ? own.metal : { value: mat.metalness > 0.6 ? 1 : 0 } } });
+      U.plain = mat; m.material = new THREE.ShaderMaterial({ vertexShader: SOLID_V, fragmentShader: SOLID_F, side: mat.side, polygonOffset: mat.polygonOffset, polygonOffsetFactor: mat.polygonOffsetFactor, polygonOffsetUnits: mat.polygonOffsetUnits, uniforms: { ...F.u, uView: { value: id }, uKind: { value: kind }, uT: { value: 20 }, uSkin: own ? own.camera : { value: new THREE.Vector4(0.92 - 0.72 * (mat.metalness ?? 0), 0.92, 1e4, 2e4) }, uBare: own ? own.metal : { value: mat.metalness > 0.6 ? 1 : 0 } } });
       U.lit = (mat as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial;
     }
     if (U.part) F.parts.push(m); const s = (m.material as THREE.ShaderMaterial).uniforms; s.uView.value = id;
@@ -144,14 +151,15 @@ export const dropView = (root: THREE.Object3D) => root.traverse((o) => { const m
  * the temperature along the flow, and the weaker glow of a cut face, which is not there on a real motor.
  */
 export function radiating(M: Materials, F: Field) {
-  for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts']] as [THREE.MeshStandardMaterial, Has][]) {
+  cases.set(M, F); for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts']] as [THREE.MeshStandardMaterial, Has][]) {
     F.stuff.set(m, k); if (k === 'seal' || k === 'bolts') continue; const s_ = F.skins[k], tube = k === 'case' || k === 'insulation', at = tube ? 'caseF' : 'nozF', tints = k === 'case';
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, F.u, { uSkin: s_.eye, uBare: s_.metal, uTemper: s_.temper });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMot, vMotN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMot = position; vMotN = normal;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMot, vMotN; uniform float uTinted, uBare; uniform vec2 uGlow, uTemper; uniform vec4 uSkin; ${LERP_GLSL} ${tube ? CASE_GLSL : NOZ_GLSL} ${RADIATE_GLSL} ${tints ? TEMPER_GLSL : ''}
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMot, vMotN; uniform float uTinted, uBare; uniform vec2 uGlow, uTemper; uniform vec4 uSkin; ${LERP_GLSL} ${tube ? CASE_GLSL : NOZ_GLSL} ${RADIATE_GLSL} ${tints ? `${UNEVEN_GLSL} ${TEMPER_GLSL} ${SCORCH_GLSL} float charF = 0.0;` : ''}
       float streakF(float a){ float i = floor(a), f = fract(a); vec2 h = fract(sin(vec2(i, i + 1.0) * 12.9898) * 43758.5453); return mix(h.x, h.y, f * f * (3.0 - 2.0 * f)) - 0.5; }`)
-        .replace('#include <roughnessmap_fragment>', `${tints ? `if (uTinted > 195.0 && uTemper.y > 0.0) diffuseColor.rgb *= temper(uTemper.x + uTemper.y * ${at}(vMot).y);` : ''}\n#include <roughnessmap_fragment>`)
+        .replace('#include <roughnessmap_fragment>', `${tints ? `if (uTinted > ${TEMPER[0][0]}.0 && uTemper.y != 0.0) { float T = hottestF(vMot); if (uTemper.y > 0.0) diffuseColor.rgb *= temper(uTemper.x + uTemper.y * T); else { charF = smoothstep(240.0, 350.0, T); diffuseColor.rgb = scorched(diffuseColor.rgb, T) * mix(1.0, 0.5 + flakes(overCase(vMot) * 6.0), charF); } }` : ''}\n#include <roughnessmap_fragment>${tints ? '\nroughnessFactor = mix(roughnessFactor, 0.95, charF);' : ''}`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${tints ? '\n#ifdef USE_CLEARCOAT\n material.clearcoat *= 1.0 - charF;\n#endif' : ''}`)
         .replace('#include <opaque_fragment>', `if (uGlow.x > 0.0${k === 'case' ? ' && uTinted > 480.0' : ''}) { vec2 F = ${at}(vMot); if (F.x > 480.0) {
           float r = length(vMot.yz), e = aslant(mix(uSkin.x, uSkin.y, smoothstep(uSkin.z, uSkin.w, F.y)), abs(dot(normal, normalize(vViewPosition))), uBare), k = 1.0, K = F.x + 273.0;
           if (abs(dot(vMotN.yz, vec2(-vMot.z, vMot.y))) > 0.7 * r) k = 0.55; // a cut face
@@ -160,6 +168,17 @@ export function radiating(M: Materials, F: Field) {
     };
     m.customProgramCacheKey = () => `glow ${at} ${tints}`; m.needsUpdate = true;
   }
+}
+const cases = new WeakMap<Materials, Field>(); // whose heat the case of a set of materials shows
+/** What stands on a case, such as the name of its maker: it takes the heat of the case below it. It turns brown and black, and then flakes and burns off, so that the hot metal shows. It gives no light of its own, for it is gone before one could see that. */
+export function onCase<T extends THREE.MeshStandardMaterial>(M: Materials, m: T): T {
+  const F = cases.get(M); if (!F) return m; F.stuff.set(m, 'coat');
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, F.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMot = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMot; uniform float uTinted; ${LERP_GLSL} ${CASE_GLSL} ${UNEVEN_GLSL} ${SCORCH_GLSL}`)
+      .replace('#include <roughnessmap_fragment>', `if (uTinted > ${SCORCH[0][0]}.0) { float T = hottestF(vMot); diffuseColor.rgb = scorched(diffuseColor.rgb, T); if (T > ${BURNT[0]}.0) { if (flakes(overCase(vMot) * 26.0) < mix(0.12, 1.01, smoothstep(${BURNT[0]}.0, ${BURNT[1]}.0, T))) discard; } }\n#include <roughnessmap_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'on the case'; return m;
 }
 
 /** What the light of each hour on the range is, lux, beside its strength in the scene (night: the floodlights, 1710 cd at 20 m). The flame is far brighter than that, and the picture shows it closed down; without it the camera opens, and hot parts show against what these lamps light. Game values: usual ones for floodlights, for dusk and for the sun. */
@@ -193,7 +212,7 @@ export const SENSOR = {
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
       if (uMode < 1.5) { float T = (c.r * 2.0 + texture2D(tDiffuse, vUv + vec2(uPx.x, 0.0)).r + texture2D(tDiffuse, vUv - vec2(uPx.x, 0.0)).r + texture2D(tDiffuse, vUv + vec2(0.0, uPx.y)).r + texture2D(tDiffuse, vUv - vec2(0.0, uPx.y)).r) / 6.0;
         float x = uLog > 0.5 ? log(1.0 + max(T - uSpan.x, 0.0) / 40.0) / log(1.0 + (uSpan.y - uSpan.x) / 40.0) : (T - uSpan.x) / (uSpan.y - uSpan.x); gl_FragColor = vec4(iron(x + (hash(gl_FragCoord.xy) - 0.5) * 0.012), 1.0); return; }
-      c = 1.0 - exp(-c * 1.5); c += (hash(gl_FragCoord.xy) - 0.5) * (uMode < 2.5 ? 0.02 : 0.012); vec2 v = vUv - 0.5; gl_FragColor = vec4(pow(max(c, 0.0), vec3(0.4545)) * (1.0 - dot(v, v) * 0.5), 1.0); }`,
+      vec2 v = vUv - 0.5; c = pow(1.0 - exp(-c * 1.5), vec3(0.4545)) * (1.0 - dot(v, v) * 0.5); gl_FragColor = vec4(c + (hash(gl_FragCoord.xy) - 0.5) * (uMode < 2.5 ? 0.034 : 0.022), 1.0); }`, // the grain is that of the finished picture: under the root it would be coarse in the dark, and most of the picture is dark
 };
 /** The palette of the infrared view, for its legend. */
 export const iron = (x: number) => { let i = 1; while (i < STOPS.length - 1 && x > STOPS[i][0]) i++; const [a, p] = STOPS[i - 1], [b, q] = STOPS[i], k = Math.min(1, Math.max(0, (x - a) / (b - a))); return p.map((v, n) => v + k * (q[n] - v)); };

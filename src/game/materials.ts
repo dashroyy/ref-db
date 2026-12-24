@@ -180,9 +180,9 @@ export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boo
 }
 
 export const CHARGE: Record<string, number> = { a: 0xa8704a, b: 0x93897f, c: 0xcbb083, d: 0x8a573d, e: 0x6d4a40, f: 0xd6c39a };
-/** The materials that a design can change, as copies, so that the studio and the range can show different motors. */
+/** The materials of a motor, as copies: the studio and the range can show different ones, and each takes the shadows of its own scene (shade.ts). */
 export function ownMaterials(M: Materials): Materials {
-  return { ...M, case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone(), rubber: M.rubber.clone(), backing: M.backing.clone(), pin: M.pin.clone() };
+  return { ...M, steel: M.steel.clone(), black: M.black.clone(), case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone(), rubber: M.rubber.clone(), backing: M.backing.clone(), pin: M.pin.clone() };
 }
 /** How each metal looks as it comes from the shop, so that it can be told at a glance: `rough`; `tint` on its own colour; `pull`: how far the lines of the tool stretch the light; `along`: lines of a die along
  * the part instead of the rings of a lathe; `skin`: the clouded skin of the furnace. Drawn from how such parts usually look: maraging steel is brown and purple from its ageing, 4130 dark from the furnace,

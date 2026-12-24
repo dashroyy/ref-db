@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BANDS, GLOW_AT, KNEE, NIT, RADIATE_GLSL, SOURCES, SURFACES, TEMPER, WHITE, cavity, changed, emissivity, fromBand, glow, inBand, openTo, openingOf, reads, shoulder, skinsOf, slopeFor, temperOf, type Skin } from '../src/lib/game/radiate.ts';
+import { BANDS, BURNT, CHARRED, GLOW_AT, KNEE, NIT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SOURCES, SURFACES, TEMPER, WHITE, cavity, changed, emissivity, fromBand, glow, inBand, openTo, openingOf, reads, shoulder, skinsOf, slopeFor, temperOf, type Skin } from '../src/lib/game/radiate.ts';
 import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS } from '../src/lib/game/stock.ts';
 import { LOOK_MOTOR, type MotorDesign } from '../src/lib/game/motor.ts';
 
@@ -61,6 +61,12 @@ test('every material that can be chosen has a surface, and every surface has two
 test('temper colours: straw comes before blue, and titanium takes them later', () => {
   for (let i = 1; i < TEMPER.length; i++) assert.ok(TEMPER[i][0] > TEMPER[i - 1][0]); const at = (T: number) => TEMPER.find(([t]) => t === T)![1], straw = at(235), blue = at(295); assert.ok(straw[0] > 2 * straw[2]); assert.ok(blue[2] > 2 * blue[0]);
   const same = (skin: Skin, T: number) => { const [a, b] = temperOf(skin); return a + b * T; }; assert.equal(same('steel', 295), 295); assert.ok(same('ti', 295) < 195); near(same('ti', 370), 195, 1e-9); assert.deepEqual(temperOf('al'), [0, 0]);
+});
+
+test('paint turns brown, then black, then grey ash, and what stands on a case is gone before it gives light', () => {
+  let was = 0; for (const [T] of SCORCH) { assert.ok(T > was); was = T; } const brown = SCORCH[SCORCH.length - 1][1], [[a, b, char], [c, d, ash]] = CHARRED, lum = (v: readonly number[]) => 0.3 * v[0] + 0.6 * v[1] + 0.1 * v[2]; assert.ok(brown[0] > 2 * brown[2]); assert.ok(a < b && b < c && c < d); assert.ok(lum(char) < 0.04 && lum(ash) > 1.5 * lum(char));
+  for (const skin of ['paint', 'wound'] as const) assert.deepEqual(temperOf(skin), [0, -1]); assert.equal(SCORCH[0][0], TEMPER[0][0], 'one test for both in the shader'); assert.equal(skinsOf(LOOK_MOTOR).coat, 'paint'); assert.match(SCORCH_GLSL, /vec3 brownOf\(float T\)/); assert.match(SCORCH_GLSL, /vec3 scorched\(vec3 c, float T\)/); assert.doesNotMatch(SCORCH_GLSL, /NaN|undefined/);
+  assert.ok(BURNT[0] > b && BURNT[0] < BURNT[1]); assert.ok(glow(BURNT[1] + 273)[0] * openTo(200, 4.3) < 0.02, 'under the floodlights of the night its light cannot be seen yet');
 });
 
 test('the page of the site has the same numbers and the same table', () => {

@@ -205,7 +205,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   // For the infrared camera, where a motor that is still cold is as dark as the room: the edges of the parts, a little warmer than what is behind them
   const edgeM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uView: { value: 0 } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z -= 4e-4 * gl_Position.w; }', fragmentShader: 'uniform float uView; void main(){ if (abs(uView - 1.0) > 0.5) discard; gl_FragColor = vec4(60.0, 0.0, 0.0, 1.0); }' }); // the picture of that camera holds °C
   let tracing = false; const traced = new WeakSet<Motor>(), trace = (m: Motor) => {
-    if (traced.has(m)) return; traced.add(m); for (const k of ['case', 'closure', 'throat', 'cone', 'plug'] as PartKey[]) for (const q of [...m.parts[k].children] as THREE.Mesh[]) if (q.isMesh && !(q as THREE.InstancedMesh).isInstancedMesh && !(q.material as THREE.Material).transparent) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(q.geometry, 38), edgeM); l.position.copy(q.position); l.raycast = () => {}; m.parts[k].add(l); }
+    if (traced.has(m)) return; traced.add(m); for (const k of ['case', 'closure', 'throat', 'cone', 'plug'] as PartKey[]) for (const q of [...m.parts[k].children] as THREE.Mesh[]) if (q.isMesh && !(q as THREE.InstancedMesh).isInstancedMesh && !q.userData.coat && !(q.material as THREE.Material).transparent) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(q.geometry, 38), edgeM); l.position.copy(q.position); l.raycast = () => {}; m.parts[k].add(l); }
   };
   let burning = 0; const dim = () => (wearOn || flow.visible || mapMesh.visible ? 0.06 : 1);
   const mark = () => {
@@ -238,7 +238,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     /** The angles of the two cuts, rad. */
     get cuts() { return TH; },
     /** Another name or paint. The shape stays, so nothing is built again. */
-    restyle(d: MotorDesign) { design = d; dress(M, d); for (const m of made()) m.letter(d.name, d.paint); fresh = true; mark(); },
+    restyle(d: MotorDesign) { design = d; field.skin(d); dress(M, d); for (const m of made()) m.letter(d.name, d.paint); fresh = true; mark(); },
     /** Times on the end of the charge, for the labels of the burn map: every fifth line. */
     get marks() { return mapMesh.visible ? marks : []; },
     /** Points round the motor in the scene, as it will stand after the zoom to its size: all of it, or some of its parts; whole or exploded; with its size lines, as they stand for a camera that looks from `toward`, or without. */
