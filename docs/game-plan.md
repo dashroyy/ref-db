@@ -310,7 +310,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **CFD view:** in the camera menu, or by its button: Mach number, pressure in the jet, pressure from the chamber to the
   jet (log scale), temperature or share of exhaust, drawn over the motor and the jet. The pointer reads the values. After the burn this view, the
   pressure and the resonance hold the moment of the highest pressure, with the charge as it was then.
-- **Section on the range:** the motor is cut on the upright plane, and stays cut through the firing and the replay. The
+- **Section on the range:** the motor comes to the stand whole, with the name of its maker on it, and the page remembers who likes it open. It is cut on the upright plane, and stays cut through the firing and the replay. The
   charge burns back in it. The space inside shows the hot gas (drawn), the pressure, or a resonance.
 - **Traces:** pressure and thrust against time, with the prediction at 20 °C dashed and the prediction at the chosen
   temperature dotted. Pointing reads a value, and a finished trace can be saved as CSV. The thrust is one-dimensional,

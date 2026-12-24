@@ -42,6 +42,12 @@ test('a symbol without a frame fits into its box in every finish, and no two fin
   for (const k of Object.keys(ARTS) as ArtKey[]) { const [x0, y0, x1, y1] = reach(ARTS[k].d), seen = new Set<string>(); for (const fill of Object.keys(FILLS) as (keyof typeof FILLS)[]) { const all = layersOf(readMark({ text: 'A', shape: 'bare', fill, art: k, hue: 205 })); seen.add(JSON.stringify(all)); for (const l of all) { const e = (l.wide ?? 0) / 2; assert.ok(l.x + x0 * l.k - e >= -0.2 && l.y + y0 * l.k - e >= -0.2 && l.x + x1 * l.k + e <= 36.2 && l.y + y1 * l.k + e <= 36.2, `${k} ${fill}`); } } assert.equal(seen.size, Object.keys(FILLS).length, k); }
 });
 
+test('a logo can be seen on every paint and on a band of every colour, and without a frame it keeps its colour as far as it can', () => {
+  const grounds = [PAPER, PANEL, ...Object.keys(PAINTS).map((k) => paintAt(k)).filter((c) => c !== null), ...INKS.map((i) => i.full)], hex = (c: string) => { const q = /^hsl\((\d+) (\d+)% (\d+)%\)$/.exec(c); if (!q) return c; const [h, s, l] = [+q[1], +q[2] / 100, +q[3] / 100], f = (n: number) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
+  for (const g of grounds) for (const i of INKS) for (const art of [undefined, 'swift'] as const) { for (const l of layersOf(readMark({ text: 'SP', shape: 'shield', hue: i.hue, art }), g)) assert.ok(contrast(hex(l.line ?? l.fill!), g) >= 2.7, `an outline in ${i.name} on ${g}`); assert.ok(contrast(layersOf(readMark({ text: 'SP', shape: 'bare', fill: 'solid', hue: i.hue, art }), g)[0].fill!, g) >= 2.7, `${i.name} without a frame on ${g}`); }
+  const orange = layersOf(readMark({ shape: 'bare', fill: 'solid', hue: 30, art: 'leaf' }), PAPER)[0].fill!, n = parseInt(orange.slice(1), 16); assert.ok((n >> 16) - (n & 255) > 150, `orange stays orange on paper: ${orange}`);
+});
+
 test('letters stand on the base of a frame, and are not cut by it', () => {
   for (const shape of Object.keys(SHAPES) as (keyof typeof SHAPES)[]) for (const face of Object.keys(FACES) as (keyof typeof FACES)[]) for (const text of ['W', 'WM']) { if (shape === 'bare') continue; const l = layersOf(readMark({ text, shape, face, fill: 'base', hue: 160 })).find((q) => q.text && !q.clip)!; assert.ok(l.y <= 22.6 && l.y - FACES[face].cap * l.size! > 2, `${shape} ${face} ${text}: ${l.y}`); }
 });

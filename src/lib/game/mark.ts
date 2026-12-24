@@ -79,6 +79,11 @@ const blend = (a: string, b: string, t: number) => { const p = parseInt(a.slice(
 export const paintOf = (hue: number) => INKS.find((i) => i.hue === hue)?.full ?? toHex(hue, 0.55, 0.36);
 /** A colour as a line or a letter, which has to be seen on the ground. */
 export const inkOf = (hue: number, dark: boolean) => (GREYS[hue] ? GREYS[hue][dark ? 1 : 0] : `hsl(${hue} ${dark ? '38% 76%' : '45% 30%'})`);
+const inkHex = (hue: number, dark: boolean) => (GREYS[hue] ? GREYS[hue][dark ? 1 : 0] : toHex(hue, dark ? 0.38 : 0.45, dark ? 0.76 : 0.3));
+/** The same, but white or black on a ground that is neither light nor dark, such as orange paint, where neither of the two lines would be seen. */
+const lineOn = (hue: number, ground: string) => { const dark = lum(ground) < 0.18; return contrast(inkHex(hue, dark), ground) >= 2.8 ? inkOf(hue, dark) : onTop(ground, LETTERS); };
+/** A colour as it is, or only as much darker (on a dark ground lighter) as it takes to be seen. */
+const seenOn = (hex: string, ground: string, least: number) => { const to = lum(ground) < 0.18 ? WHITE : BLACK; for (let t = 0; t < 1; t += 0.06) { const c = blend(hex, to, t); if (contrast(c, ground) >= least) return c; } return to; };
 /** White or black, whichever is seen on this colour. White wins where its contrast is `least` or more: that is enough for a symbol, and letters need more. */
 export const onTop = (hex: string, least = 2.6) => (contrast(WHITE, hex) >= least ? WHITE : BLACK), LETTERS = 3.2;
 
@@ -88,17 +93,17 @@ export const onTop = (hex: string, least = 2.6) => (contrast(WHITE, hex) >= leas
 export interface Layer { d?: string; text?: string; size?: number; x: number; y: number; k: number; fill?: string; line?: string; wide?: number; clip?: string }
 const INNER = 0.8;
 export function layersOf(m: Mark, ground = PAPER): Layer[] {
-  const f: Frame = SHAPES[m.shape], x = f.x ?? 18, dark = lum(ground) < 0.18, A = paintOf(m.hue), B = paintOf(m.two ?? 363), fill = m.fill ?? 'line', { area, swap } = FILLS[fill] as { area?: string; swap?: boolean }, apart = contrast(A, B) >= 2.4, out: Layer[] = [], F = FACES[m.face ?? 'plain'];
+  const f: Frame = SHAPES[m.shape], x = f.x ?? 18, A = paintOf(m.hue), B = paintOf(m.two ?? 363), fill = m.fill ?? 'line', { area, swap } = FILLS[fill] as { area?: string; swap?: boolean }, apart = contrast(A, B) >= 2.4, out: Layer[] = [], F = FACES[m.face ?? 'plain'];
   const lined = m.shape === 'bare' ? { edge: 3.4, ring: 1.3, line: 1.5 }[fill as string] ?? 0 : 0, a = f.a - lined, size = m.art ? 0 : Math.min(16, 20 / F.pair) * f.k * (Array.from(m.text).length > 1 || (!m.fill && !m.face && m.two === undefined) ? 1 : 1.25), foot = f.y + (F.cap * size) / 2; // one letter may be larger than two, but not in a logo from before there was a choice. Without a frame the outline goes round the symbol itself, and has to fit into the box with it
   const mid = (o: Partial<Layer>): Layer => (m.art ? { d: ARTS[m.art].d, x: x - a / 2, y: f.y - a / 2, k: a / 256, ...o } : { text: m.text, size, x, y: fill === 'base' && m.shape !== 'bare' ? Math.min(foot, BASE - 0.5) : foot, k: 1, ...o }); // letters stand on the base, not in it
   if (m.shape === 'bare') { // no frame: the finish is on the symbol itself
-    const one = contrast(A, ground) >= 2.8 ? A : inkOf(m.hue, dark), two = m.two === undefined ? (contrast(blend(A, WHITE, 0.5), ground) >= 1.4 ? blend(A, WHITE, 0.5) : blend(A, BLACK, 0.45)) : contrast(B, ground) >= 1.5 ? B : inkOf(m.two, dark);
-    if (fill === 'line') return [mid({ ...(m.two === undefined ? {} : { fill: two }), line: inkOf(m.hue, dark), wide: lined })]; if (fill === 'stripes') return [mid({ fill: one, clip: 'M-1-1h38v18H-1zM-1 18.200h38v3.200H-1zM-1 22.800h38v2.600H-1zM-1 27h38v2H-1zM-1 30.800h38v1.400H-1zM-1 34.200h38v3H-1z' })];
+    const one = seenOn(A, ground, 2.8), two = m.two === undefined ? (contrast(blend(A, WHITE, 0.5), ground) >= 1.4 ? blend(A, WHITE, 0.5) : blend(A, BLACK, 0.45)) : seenOn(B, ground, 1.5);
+    if (fill === 'line') return [mid({ ...(m.two === undefined ? {} : { fill: two }), line: one, wide: lined })]; if (fill === 'stripes') return [mid({ fill: one, clip: 'M-1-1h38v18H-1zM-1 18.200h38v3.200H-1zM-1 22.800h38v2.600H-1zM-1 27h38v2H-1zM-1 30.800h38v1.400H-1zM-1 34.200h38v3H-1z' })];
     if (fill === 'ring' || fill === 'edge') return [mid({ fill: two, line: two, wide: lined }), mid({ fill: one })]; return area ? [mid({ fill: one }), mid({ fill: two, clip: area })] : [mid({ fill: one })];
   }
   const line = (o: Partial<Layer>): Layer => ({ d: f.d, x: 0, y: 0, k: 1, ...o }), inner = (o: Partial<Layer>) => line({ x: x * (1 - INNER), y: f.y * (1 - INNER), k: INNER, ...o });
-  if (fill === 'line') return [line({ line: inkOf(m.hue, dark), wide: 2 }), mid({ fill: inkOf(m.two ?? m.hue, dark) })];
-  out.push(line({ fill: A })); if (area) out.push({ d: area, x: 0, y: 0, k: 1, fill: B, clip: f.d }); const lost = contrast(A, ground) < 1.4; if (lost || (area && contrast(B, ground) < 1.4)) out.push(line({ line: lost ? inkOf(m.hue, dark) : A, wide: 1.6 })); // a frame that has the colour of the ground gets an edge
+  if (fill === 'line') return [line({ line: lineOn(m.hue, ground), wide: 2 }), mid({ fill: lineOn(m.two ?? m.hue, ground) })];
+  out.push(line({ fill: A })); if (area) out.push({ d: area, x: 0, y: 0, k: 1, fill: B, clip: f.d }); const lost = contrast(A, ground) < 1.4; if (lost || (area && contrast(B, ground) < 1.4)) out.push(line({ line: lost ? lineOn(m.hue, ground) : A, wide: 1.6 })); // a frame that has the colour of the ground gets an edge
   if (fill === 'edge') { out.push(inner({ fill: B }), mid({ fill: apart ? A : onTop(B) })); return out; }
   const top = apart ? B : onTop(A); if (fill === 'ring') out.push(inner({ line: top, wide: 1.2 })); if (area && !swap) out.push(mid({ fill: A, line: A, wide: 3.2 })); // a gap round it, so that it stands clear of the pattern
   out.push(mid({ fill: top })); if (area && swap) out.push(mid({ fill: apart ? A : onTop(B), clip: area })); return out;
@@ -124,7 +129,7 @@ const CLEAR = new Set<ArtKey>(['delta', 'star', 'north', 'pine', 'flame', 'fire'
 /** If a frame and its finish suit letters (no symbol) or a symbol. Thin strokes are lost in stripes, and a flame in a diamond with a border is a sign for dangerous goods. */
 const suits = ([shape, fill]: [ShapeKey, FillKey], art?: ArtKey) => (art ? !((fill === 'halves' || fill === 'quarters') && !CLEAR.has(art)) && !(shape === 'diamond' && (art === 'flame' || art === 'fire')) : fill !== 'quarters' && !(shape === 'bare' && fill === 'stripes'));
 /** Colours in which a symbol comes close to the sign of somebody real. They are not suggested; who wants them can still choose them. */
-const TAKEN: Partial<Record<ArtKey, number[]>> = { compass: [228, 205, 196], north: [228, 205, 196], star: [228, 205, 4], port: [228, 205], bird: [205, 196], burn: [22, 30], propeller: [50, 205], horse: [50, 4], bull: [4] };
+const TAKEN: Partial<Record<ArtKey, number[]>> = { compass: [228, 205, 196, 4], north: [228, 205, 196], star: [228, 205, 4], port: [228, 205], bird: [205, 196], burn: [22, 30], propeller: [50, 205], horse: [50, 4], bull: [4] };
 /** Words that say which colour a company would have. */
 const TINTS: [RegExp, number][] = [[/\bred\b|scarlet|crimson|ruby/i, 4], [/brick/i, 14], [/copper|bronze|rust/i, 22], [/orange|amber|saffron/i, 30], [/gold|yellow|brass/i, 50], [/green|emerald/i, 140], [/teal|turquoise/i, 175], [/navy|midnight/i, 228], [/blue|azure|cobalt|sapphire/i, 205], [/violet|purple/i, 270], [/plum\b/i, 315], [/pink|rose/i, 340], [/black|raven|coal|ebony|onyx/i, 360], [/silver|steel|gr[ea]y|iron/i, 361], [/\bsand/i, 362]];
 /** `n` different logos for a name. `dice`: 0 to 1. Each third one has the letters of the name, the first symbols go with its words, and every second one has the colour that it names. */
