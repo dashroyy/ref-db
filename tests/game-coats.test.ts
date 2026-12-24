@@ -11,7 +11,7 @@ import { SANDBOX } from '../src/lib/game/contract.ts';
 import type { Mark } from '../src/lib/game/mark.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 
-const pen = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? (t: string) => ({ width: 55 * t.length }) : () => undefined), set: () => true });
+const pen = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? (t: string) => ({ width: 55 * t.length }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => undefined), set: () => true });
 Object.assign(globalThis, { document: { createElement: () => ({ width: 0, height: 0, getContext: () => pen }) }, matchMedia: () => ({ matches: false }), Path2D: class {} });
 const shared = makeMaterials(), scene = () => { const field = makeField(), M = ownMaterials(shared); radiating(M, field); return { field, M }; }, mark = (o: Partial<Mark>): Mark => ({ text: 'SP', shape: 'shield', hue: 205, ...o }), D: MotorDesign = { ...SANDBOX, bolts: { n: 24, size: 8, cls: '10.9' }, joint: 'flange' };
 const lit = (m: Motor) => { const all = new Set<THREE.MeshStandardMaterial>(); m.group.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if (q?.isMeshStandardMaterial) all.add(q); }); return all; }, coats = (m: Motor) => m.parts.case.children.filter((o) => o.userData.coat) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[];
@@ -21,6 +21,12 @@ test('the bench and the range share the pictures of a company, and no lit materi
   assert.ok(one.size > 8); for (const q of one) assert.ok(!two.has(q), `the two scenes share a material of the colour ${q.color.getHexString()}`);
   const [p, q] = [coats(m), coats(n)]; assert.equal(p.length, 5, 'letters on both sides, the band and its two lines'); p.forEach((c, i) => { assert.equal(c.material.map, q[i].material.map); assert.notEqual(c.material, q[i].material); assert.equal(a.field.stuff.get(c.material), 'coat'); assert.equal(b.field.stuff.get(c.material), undefined); });
   m.letter('Test 4', undefined); assert.ok(coats(m).every((c) => a.field.stuff.get(c.material) === 'coat')); m.letter(undefined, undefined); assert.deepEqual(coats(m).map((c) => c.material), p.map((c) => c.material), 'the same letters again take the same materials'); m.dispose(); n.dispose();
+});
+
+test('a picture is thrown away with its materials when it is old and nobody uses it any more, and not before', () => {
+  setMaker({ name: 'Skerrow Propulsion', mark: mark({ wear: 'plate' }) }); const a = scene(), b = scene(), m = buildMotor({ ...D, name: 'First' }, a.M, FULL), n = buildMotor({ ...D, name: 'First' }, b.M, FULL), gone: string[] = [], [p, q] = [coats(m)[0].material, coats(n)[0].material];
+  p.map!.addEventListener('dispose', () => gone.push('picture')); for (const [k, c] of [['bench', p], ['range', q]] as const) c.addEventListener('dispose', () => gone.push(k)); assert.equal(p.map, q.map);
+  const o = buildMotor(D, scene().M, FULL); for (let i = 0; i < 14; i++) o.letter(`Other ${i}`, undefined); assert.deepEqual(gone, [], 'two motors still show it'); m.dispose(); m.letter('', undefined); assert.deepEqual(gone, [], 'one still shows it'); n.letter('', undefined); assert.deepEqual(gone.sort(), ['bench', 'picture', 'range']); n.dispose(); o.dispose();
 });
 
 test('a plate and a band show in what the infrared camera reads, and in no other view of the sensors', () => {

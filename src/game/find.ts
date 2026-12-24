@@ -36,7 +36,7 @@ export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null }
     list.replaceChildren(...(hits.length ? hits.map((e, i) => h('li', { id: `hit-${i}`, role: 'option' }, h('b', {}, e.name), h('small', {}, e.at))) : [h('li', { className: 'none' }, 'Nothing has this name.')])); mark();
     const r = box.getBoundingClientRect(); list.style.left = `${Math.max(0, Math.min(r.left, innerWidth - list.offsetWidth - 4))}px`; list.style.top = `${r.bottom + 2}px`;
   };
-  const take = (e?: Entry) => { if (!e) return; box.value = ''; shut(); box.blur(); hooks.go(e); };
+  const take = (e?: Entry) => { if (!e) return; box.value = ''; shut(); if (!e.print && !e.firm) box.blur(); hooks.go(e); }; // a window gives the focus back to where it was, so the field keeps it for one
   box.addEventListener('focus', () => { all = null; if (box.value) show(); }); box.addEventListener('input', show); box.addEventListener('blur', () => { shut(); });
   box.addEventListener('keydown', (e) => {
     const n = hits.length, to = { ArrowDown: at + 1, ArrowUp: at - 1 }[e.key]; e.stopPropagation(); if (to !== undefined && n) { e.preventDefault(); at = (to + n) % n; mark(); } else if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) take(hits[at]); }

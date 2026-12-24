@@ -673,7 +673,8 @@ function start() {
   $('x-air').addEventListener('change', () => { airText(); if (firing) clear(); else { chart(); tellStats(); } }); $('x-km').addEventListener('input', () => { airText(); if (firing) clear(); else chart(); });
   $('b-range').onclick = () => { go('range'); setShot('own'); cameAt = performance.now(); toStage(); };
   $<HTMLSelectElement>('quality').onchange = (e) => { setQuality((e.target as HTMLSelectElement).value, true); build(); acc = n = 0; };
-  setOpen(true);
+  // the motor comes to the stand whole, with the name of its maker on it. Whoever wants to see into it presses Section, and finds it open the next time too
+  const OPEN_KEY = 'refdb-motor-open'; setOpen((() => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } })()); $('b-open').addEventListener('click', () => { try { localStorage.setItem(OPEN_KEY, opened ? '1' : '0'); } catch { /* private window */ } });
   press('b-calm', (v) => { calm = sound.calm = v; }, calm); sound.calm = calm;
   // the volumes are kept for the next visit
   const setVolumes = (v: Volumes) => { sound.volumes = v; $('volumes').hidden = !v.on; try { localStorage.setItem(VOLUME_KEY, JSON.stringify(v)); } catch { /* private window */ } };

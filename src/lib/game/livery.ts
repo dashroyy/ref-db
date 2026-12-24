@@ -32,12 +32,17 @@ export function layoutOf(q: Words, W: number, H: number): Layout | null {
 
 /** How many clamps of the stand hold a motor whose charge is 2·`L` long, in metres. They stand from −0.7 L to 0.7 L, evenly. */
 export const clampsOn = (L: number) => (0.7 * L < 0.105 ? 1 : Math.max(2, Math.ceil((1.4 * L) / 1.25) + 1));
+/** The one clamp of a motor that is too short for two: its middle, from that of the charge, and half its width, in metres. It stands towards the front, so that a name has room beside it. `R`: the radius of the case. */
+export const loneClamp = (L: number, R: number) => { const slim = 0.016 + 0.05 * R, half = Math.max(slim, Math.min(1.5 * slim, 0.4 * L)); return { x: -Math.min(0.45 * L, 0.85 * L - half), half }; };
 /** Where a name can stand on the case, in mm as if it were 200 mm wide: the middle and the length, clear of the clamps, and the height round the case. `r`: its outside; `bare`: its colour without paint; `metal`: it mirrors; `paint`: the colour of its paint, or null. */
 export interface Room { x: number; wide: number; tall: number; r: number; bare: string; metal: boolean; paint: string | null }
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 /** The colour of a paint by its key. Null for bare metal, and for a key that is none. */
 export const paintAt = (key: string | undefined) => (key && key !== 'bare' && Object.hasOwn(PAINTS, key) ? hex(PAINTS[key].color) : null);
-export function roomOn(real: MotorDesign): Room {
-  const { L, Ro } = caseWall(real), size = sizeOf(real), n = clampsOn((L * size) / 1000), step = n > 1 ? (1.4 * L) / (n - 1) : 0, wide = n > 1 ? step - (60 + (Ro * size) / 10) / size : 1.7 * L, m = metalOf(real);
-  return { x: n > 2 && n % 2 ? -step / 2 : 0, wide, tall: wide < 240 ? 96 : 62, r: Ro, bare: hex(m.color), metal: m.look !== 'wound', paint: paintAt(real.paint) }; // three clamps have one in the middle, so the name stands beside it
+/** `stand`: the motor lies on the stand of the range. Only a very short one has its name in another place there, because its one clamp would cover it. */
+export function roomOn(real: MotorDesign, stand = false): Room {
+  const { L, Ro } = caseWall(real), size = sizeOf(real), R = Ro * size, n = clampsOn((L * size) / 1000), step = n > 1 ? (1.4 * L) / (n - 1) : 0, free = step - (60 + R / 10) / size, m = metalOf(real);
+  const less = n > 1 ? Math.max(0, Math.min(0.24 * free, (44 + R / 5) / size, free - 90)) : 0, wide = n > 1 ? free - less : 1.7 * L; // a clamp stands well proud of the case, and seen from down the range it hides what is close beside it. So most of the room that is left free is at the nozzle end
+  if (n === 1 && stand) { const c = loneClamp((L * size) / 1000, R / 1000), from = ((c.x + c.half) * 1000 + 8) / size, to = 0.85 * L; return { ...roomOn(real), x: (from + to) / 2, wide: to - from, tall: 96 }; }
+  return { x: (n > 2 && n % 2 ? -step / 2 : 0) - 0.35 * less, wide, tall: wide < 240 ? 96 : 62, r: Ro, bare: hex(m.color), metal: m.look !== 'wound', paint: paintAt(real.paint) }; // three clamps have one in the middle, so the name stands beside it
 }

@@ -46,7 +46,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
       const c = a[2]; if (stir < 1 && power + flashK < 0.01 && !veil.count() && ++kept < 6 && at.equals(c.matrixWorld) && film.equals(c.projectionMatrix) && pieces.every((p) => p.rest)) return; kept = 0; at.copy(c.matrixWorld); film.copy(c.projectionMatrix); wood.group.visible = false; seen.apply(mirror, a); wood.group.visible = true; }; }
 
   // The stand: a thrust block, a load cell, and a painted frame of beams (stand.ts)
-  let open = false, hidden: string[] = [], motor: Motor = buildMotor(design, M, FULL, 128); motor.group.position.set(0, AXIS, 0); scene.add(motor.group);
+  let open = false, hidden: string[] = [], motor: Motor = buildMotor(design, M, FULL, 128, true); motor.group.position.set(0, AXIS, 0); scene.add(motor.group);
   const hx = motor.headX, exit = new THREE.Vector3(motor.exitX, AXIS, 0);
   let held: Frame | null = null; // see hold()
   let stir = 4; // pictures for which the shadows are still to be drawn again: they are kept while nothing moves
@@ -151,7 +151,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   };
 
   /** Make the drawn motor again: whole, or only its far half so that the inside shows. */
-  const mount = () => { dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(design, M, open ? HALF : FULL, 128); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); };
+  const mount = () => { dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(design, M, open ? HALF : FULL, 128, true); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); };
   const setOpen = (v: boolean) => { if (v === open) return; open = v; mount(); standFor(design, motor.group.position.x); for (const k of hidden) motor.parts[k as 'case'].visible = false; if (web >= 0) motor.setWeb(web, burstDone ? 0 : glow, webs); };
   let web = -1, webs: ArrayLike<number> | undefined, glow = 0, roomAt = 0; let lips = Infinity; const fromExit = (p: Pt[]) => { const { exitX } = nozzlePath(design); return p.map(([x, r]): [number, number] => [(x - exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K]); }, roomOf = (y: number) => fromExit(outlineOf(design, y).filter(([x]) => x < lips)); // lips: where the chamber ends and several nozzles begin, mm
   /** Put another motor on the stand. Its head stays on the load cell. */

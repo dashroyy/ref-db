@@ -20,13 +20,15 @@ export const SHAPES = {
   shield: { name: 'Shield', d: 'M2 1h32v18c0 8-7 13-16 16C9 32 2 27 2 19z', y: 16, k: 0.95, a: 25 }, crest: { name: 'Crest', d: 'M18 1c4 3 9 4 15 3.500 1.500 6 1.500 11 .5 16C31.500 27 26 32 18 35 10 32 4.500 27 2.500 20.500c-1-5-1-10 .5-16C9 5 14 4 18 1z', y: 17.5, k: 0.88, a: 24 },
   home: { name: 'Pentagon', d: 'M2 2h32v19L18 35 2 21z', y: 15.5, k: 0.92, a: 23 }, hex: { name: 'Hexagon', d: 'M10 2h16l9 16-9 16H10L1 18z', y: 18, k: 0.92, a: 25 }, bolt: { name: 'Bolt head', d: 'M18 .8l15 8.600v17.200l-15 8.600-15-8.600V9.400z', y: 18, k: 0.92, a: 26 }, octagon: { name: 'Octagon', d: 'M11 1h14l10 10v14L25 35H11L1 25V11z', y: 18, k: 1, a: 28 },
   diamond: { name: 'Diamond', d: 'M18 .5L35.500 18 18 35.500.5 18z', y: 18, k: 0.76, a: 20 }, triangle: { name: 'Triangle', d: 'M18 2l17 31H1z', y: 23.6, k: 0.62, a: 17 }, arch: { name: 'Arch', d: 'M3 35V16a15 15 0 0 1 30 0v19z', y: 19.5, k: 0.92, a: 26 }, nose: { name: 'Nose cone', d: 'M18 1c8 6 14 14 14 22v12H4V23C4 15 10 7 18 1z', y: 23, k: 0.86, a: 22 },
-  flag: { name: 'Flag', d: 'M1 4h34l-7 14 7 14H1z', y: 18, k: 0.86, a: 22 }, pennant: { name: 'Pennant', d: 'M1 3l34 15L1 33z', x: 12, y: 18, k: 0.66, a: 17 }, speed: { name: 'Slanted plate', d: 'M9 4h26l-8 28H1z', y: 18, k: 0.92, a: 23 }, bare: { name: 'No frame', d: '', y: 18, k: 1.6, a: 43 },
+  flag: { name: 'Flag', d: 'M1 4h34l-7 14 7 14H1z', y: 18, k: 0.86, a: 22 }, pennant: { name: 'Pennant', d: 'M1 3l34 15L1 33z', x: 12, y: 18, k: 0.66, a: 17 }, speed: { name: 'Slanted plate', d: 'M9 4h26l-8 28H1z', y: 18, k: 0.92, a: 23 }, bare: { name: 'No frame', d: '', y: 18, k: 1.6, a: 36 },
 } satisfies Record<string, Frame>;
 export type ShapeKey = keyof typeof SHAPES;
 
+/** Where the base of a frame begins. */
+const BASE = 23;
 /** How the frame is filled. `area`: where the second colour stands, and `swap`: what stands in the frame changes its colour there. */
 export const FILLS = {
-  line: { name: 'Outline' }, solid: { name: 'Solid' }, ring: { name: 'Inner line' }, edge: { name: 'Border' }, halves: { name: 'Halves', area: 'M18-1h19v38H18z', swap: true }, slant: { name: 'Diagonal', area: 'M37-1v38H-1z', swap: true }, base: { name: 'Base', area: 'M-1 23h38v14H-1z', swap: true }, quarters: { name: 'Quarters', area: 'M18-1h19v19H18zM-1 18h19v19H-1z', swap: true },
+  line: { name: 'Outline' }, solid: { name: 'Solid' }, ring: { name: 'Inner line' }, edge: { name: 'Border' }, halves: { name: 'Halves', area: 'M18-1h19v38H18z', swap: true }, slant: { name: 'Diagonal', area: 'M37-1v38H-1z', swap: true }, base: { name: 'Base', area: `M-1 ${BASE}h38v14H-1z`, swap: true }, quarters: { name: 'Quarters', area: 'M18-1h19v19H18zM-1 18h19v19H-1z', swap: true },
   sash: { name: 'Sash', area: 'M-2 27L27-2h11L-2 38z', swap: false }, chevron: { name: 'Chevron', area: 'M-2 35l20-14 20 14v9L18 30-2 44z', swap: false }, stripes: { name: 'Stripes', area: 'M-1 17.500h38v1H-1zM-1 20.500h38v1.600H-1zM-1 24h38v2.300H-1zM-1 28.200h38v3H-1zM-1 33.200h38v4H-1z', swap: false },
 } satisfies Record<string, { name: string; area?: string; swap?: boolean }>;
 export type FillKey = keyof typeof FILLS;
@@ -77,6 +79,11 @@ const blend = (a: string, b: string, t: number) => { const p = parseInt(a.slice(
 export const paintOf = (hue: number) => INKS.find((i) => i.hue === hue)?.full ?? toHex(hue, 0.55, 0.36);
 /** A colour as a line or a letter, which has to be seen on the ground. */
 export const inkOf = (hue: number, dark: boolean) => (GREYS[hue] ? GREYS[hue][dark ? 1 : 0] : `hsl(${hue} ${dark ? '38% 76%' : '45% 30%'})`);
+const inkHex = (hue: number, dark: boolean) => (GREYS[hue] ? GREYS[hue][dark ? 1 : 0] : toHex(hue, dark ? 0.38 : 0.45, dark ? 0.76 : 0.3));
+/** The same, but white or black on a ground that is neither light nor dark, such as orange paint, where neither of the two lines would be seen. */
+const lineOn = (hue: number, ground: string) => { const dark = lum(ground) < 0.18; return contrast(inkHex(hue, dark), ground) >= 2.8 ? inkOf(hue, dark) : onTop(ground, LETTERS); };
+/** A colour as it is, or only as much darker (on a dark ground lighter) as it takes to be seen. */
+const seenOn = (hex: string, ground: string, least: number) => { const to = lum(ground) < 0.18 ? WHITE : BLACK; for (let t = 0; t < 1; t += 0.06) { const c = blend(hex, to, t); if (contrast(c, ground) >= least) return c; } return to; };
 /** White or black, whichever is seen on this colour. White wins where its contrast is `least` or more: that is enough for a symbol, and letters need more. */
 export const onTop = (hex: string, least = 2.6) => (contrast(WHITE, hex) >= least ? WHITE : BLACK), LETTERS = 3.2;
 
@@ -86,16 +93,17 @@ export const onTop = (hex: string, least = 2.6) => (contrast(WHITE, hex) >= leas
 export interface Layer { d?: string; text?: string; size?: number; x: number; y: number; k: number; fill?: string; line?: string; wide?: number; clip?: string }
 const INNER = 0.8;
 export function layersOf(m: Mark, ground = PAPER): Layer[] {
-  const f: Frame = SHAPES[m.shape], x = f.x ?? 18, dark = lum(ground) < 0.18, A = paintOf(m.hue), B = paintOf(m.two ?? 363), fill = m.fill ?? 'line', { area, swap } = FILLS[fill] as { area?: string; swap?: boolean }, apart = contrast(A, B) >= 2.4, out: Layer[] = [], F = FACES[m.face ?? 'plain'];
-  const size = m.art ? 0 : Math.min(16, 20 / F.pair) * f.k * (Array.from(m.text).length > 1 ? 1 : 1.25), mid = (o: Partial<Layer>): Layer => (m.art ? { d: ARTS[m.art].d, x: x - f.a / 2, y: f.y - f.a / 2, k: f.a / 256, ...o } : { text: m.text, size, x, y: f.y + (F.cap * size) / 2, k: 1, ...o });
+  const f: Frame = SHAPES[m.shape], x = f.x ?? 18, A = paintOf(m.hue), B = paintOf(m.two ?? 363), fill = m.fill ?? 'line', { area, swap } = FILLS[fill] as { area?: string; swap?: boolean }, apart = contrast(A, B) >= 2.4, out: Layer[] = [], F = FACES[m.face ?? 'plain'];
+  const lined = m.shape === 'bare' ? { edge: 3.4, ring: 1.3, line: 1.5 }[fill as string] ?? 0 : 0, a = f.a - lined, size = m.art ? 0 : Math.min(16, 20 / F.pair) * f.k * (Array.from(m.text).length > 1 || (!m.fill && !m.face && m.two === undefined) ? 1 : 1.25), foot = f.y + (F.cap * size) / 2; // one letter may be larger than two, but not in a logo from before there was a choice. Without a frame the outline goes round the symbol itself, and has to fit into the box with it
+  const mid = (o: Partial<Layer>): Layer => (m.art ? { d: ARTS[m.art].d, x: x - a / 2, y: f.y - a / 2, k: a / 256, ...o } : { text: m.text, size, x, y: fill === 'base' && m.shape !== 'bare' ? Math.min(foot, BASE - 0.5) : foot, k: 1, ...o }); // letters stand on the base, not in it
   if (m.shape === 'bare') { // no frame: the finish is on the symbol itself
-    const one = contrast(A, ground) >= 2.8 ? A : inkOf(m.hue, dark), two = m.two === undefined ? (contrast(blend(A, WHITE, 0.5), ground) >= 1.4 ? blend(A, WHITE, 0.5) : blend(A, BLACK, 0.45)) : contrast(B, ground) >= 1.5 ? B : inkOf(m.two, dark);
-    if (fill === 'line') return [mid({ fill: inkOf(m.hue, dark) })]; if (fill === 'stripes') return [mid({ fill: one, clip: 'M-1-1h38v18H-1zM-1 18.200h38v3.200H-1zM-1 22.800h38v2.600H-1zM-1 27h38v2H-1zM-1 30.800h38v1.400H-1zM-1 34.200h38v3H-1z' })];
-    if (fill === 'ring' || fill === 'edge') return [mid({ fill: two, line: two, wide: 3.4 }), mid({ fill: one })]; return area ? [mid({ fill: one }), mid({ fill: two, clip: area })] : [mid({ fill: one })];
+    const one = seenOn(A, ground, 2.8), two = m.two === undefined ? (contrast(blend(A, WHITE, 0.5), ground) >= 1.4 ? blend(A, WHITE, 0.5) : blend(A, BLACK, 0.45)) : seenOn(B, ground, 1.5);
+    if (fill === 'line') return [mid({ ...(m.two === undefined ? {} : { fill: two }), line: one, wide: lined })]; if (fill === 'stripes') return [mid({ fill: one, clip: 'M-1-1h38v18H-1zM-1 18.200h38v3.200H-1zM-1 22.800h38v2.600H-1zM-1 27h38v2H-1zM-1 30.800h38v1.400H-1zM-1 34.200h38v3H-1z' })];
+    if (fill === 'ring' || fill === 'edge') return [mid({ fill: two, line: two, wide: lined }), mid({ fill: one })]; return area ? [mid({ fill: one }), mid({ fill: two, clip: area })] : [mid({ fill: one })];
   }
   const line = (o: Partial<Layer>): Layer => ({ d: f.d, x: 0, y: 0, k: 1, ...o }), inner = (o: Partial<Layer>) => line({ x: x * (1 - INNER), y: f.y * (1 - INNER), k: INNER, ...o });
-  if (fill === 'line') return [line({ line: inkOf(m.hue, dark), wide: 2 }), mid({ fill: inkOf(m.two ?? m.hue, dark) })];
-  out.push(line({ fill: A })); if (area) out.push({ d: area, x: 0, y: 0, k: 1, fill: B, clip: f.d }); const lost = contrast(A, ground) < 1.4; if (lost || (area && contrast(B, ground) < 1.4)) out.push(line({ line: lost ? inkOf(m.hue, dark) : A, wide: 1.6 })); // a frame that has the colour of the ground gets an edge
+  if (fill === 'line') return [line({ line: lineOn(m.hue, ground), wide: 2 }), mid({ fill: lineOn(m.two ?? m.hue, ground) })];
+  out.push(line({ fill: A })); if (area) out.push({ d: area, x: 0, y: 0, k: 1, fill: B, clip: f.d }); const lost = contrast(A, ground) < 1.4; if (lost || (area && contrast(B, ground) < 1.4)) out.push(line({ line: lost ? lineOn(m.hue, ground) : A, wide: 1.6 })); // a frame that has the colour of the ground gets an edge
   if (fill === 'edge') { out.push(inner({ fill: B }), mid({ fill: apart ? A : onTop(B) })); return out; }
   const top = apart ? B : onTop(A); if (fill === 'ring') out.push(inner({ line: top, wide: 1.2 })); if (area && !swap) out.push(mid({ fill: A, line: A, wide: 3.2 })); // a gap round it, so that it stands clear of the pattern
   out.push(mid({ fill: top })); if (area && swap) out.push(mid({ fill: apart ? A : onTop(B), clip: area })); return out;
@@ -115,10 +123,22 @@ const FAMILY = /&|\bsons\b|daughters|sisters|brothers|\bbros|company|\bco\b|work
 /** Frame, finish, first and second colour that look well together. */
 const LOOKS: [ShapeKey, FillKey][] = [['disc', 'solid'], ['shield', 'halves'], ['bolt', 'solid'], ['bare', 'solid'], ['round', 'slant'], ['disc', 'ring'], ['crest', 'edge'], ['speed', 'solid'], ['plate', 'solid'], ['shield', 'chevron'], ['hex', 'ring'], ['disc', 'stripes'], ['seal', 'solid'], ['bare', 'slant'], ['nose', 'solid'], ['octagon', 'edge'], ['arch', 'base'], ['flag', 'solid'], ['round', 'solid'], ['disc', 'edge'], ['shield', 'sash'], ['bare', 'stripes'], ['gear', 'solid'], ['home', 'ring'], ['plate', 'quarters'], ['disc', 'halves'], ['diamond', 'edge'], ['crest', 'solid'], ['bolt', 'line'], ['disc', 'base']];
 const PAIRS: [number, number?][] = [[228], [4], [360, 30], [160, 44], [205], [22, 362], [175], [360, 50], [315], [30, 360], [140, 362], [228, 4], [14, 362], [361, 4], [270], [196, 228], [50, 360], [205, 50], [82, 362], [4, 228], [360], [160, 30], [340, 360], [228, 196]];
-const LONE: ArtKey[] = ['port', 'rocket', 'swift', 'shock', 'gear', 'nozzle', 'delta', 'liftoff', 'flange', 'planet', 'burn', 'north', 'mountains', 'motor', 'slots', 'compass', 'curve', 'winding', 'bird', 'anchor', 'bars', 'lightning', 'comet', 'horse', 'chevrons', 'hare', 'kettle', 'crown', 'propeller', 'tower'];
-/** `n` different logos for a name. `dice`: 0 to 1. Each third one has the letters of the name, and the first symbols go with its words. */
+const LONE: ArtKey[] = ['port', 'rocket', 'swift', 'shock', 'gear', 'nozzle', 'delta', 'liftoff', 'flange', 'planet', 'burn', 'north', 'mountains', 'motor', 'slots', 'compass', 'curve', 'winding', 'bird', 'anchor', 'bars', 'lightning', 'comet', 'chevrons', 'propeller', 'tower', 'flame', 'pine'];
+/** Symbols that stay clear where two colours meet in the middle of them. */
+const CLEAR = new Set<ArtKey>(['delta', 'star', 'north', 'pine', 'flame', 'fire', 'drop', 'crown', 'bell', 'chevrons', 'gear', 'nut', 'acorn', 'leaf', 'sun', 'planet', 'lightning', 'clover', 'flower', 'swift']);
+/** If a frame and its finish suit letters (no symbol) or a symbol. Thin strokes are lost in stripes, and a flame in a diamond with a border is a sign for dangerous goods. */
+const suits = ([shape, fill]: [ShapeKey, FillKey], art?: ArtKey) => (art ? !((fill === 'halves' || fill === 'quarters') && !CLEAR.has(art)) && !(shape === 'diamond' && (art === 'flame' || art === 'fire')) : fill !== 'quarters' && !(shape === 'bare' && fill === 'stripes'));
+/** Colours in which a symbol comes close to the sign of somebody real. They are not suggested; who wants them can still choose them. */
+const TAKEN: Partial<Record<ArtKey, number[]>> = { compass: [228, 205, 196, 4], north: [228, 205, 196], star: [228, 205, 4], port: [228, 205], bird: [205, 196], burn: [22, 30], propeller: [50, 205], horse: [50, 4], bull: [4] };
+/** Words that say which colour a company would have. */
+const TINTS: [RegExp, number][] = [[/\bred\b|scarlet|crimson|ruby/i, 4], [/brick/i, 14], [/copper|bronze|rust/i, 22], [/orange|amber|saffron/i, 30], [/gold|yellow|brass/i, 50], [/green|emerald/i, 140], [/teal|turquoise/i, 175], [/navy|midnight/i, 228], [/blue|azure|cobalt|sapphire/i, 205], [/violet|purple/i, 270], [/plum\b/i, 315], [/pink|rose/i, 340], [/black|raven|coal|ebony|onyx/i, 360], [/silver|steel|gr[ea]y|iron/i, 361], [/\bsand/i, 362]];
+/** `n` different logos for a name. `dice`: 0 to 1. Each third one has the letters of the name, the first symbols go with its words, and every second one has the colour that it names. */
 export function ideasFor(name: string, n: number, dice: () => number): Mark[] {
   const mix = <T>(a: readonly T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.min(i, Math.floor(dice() * (i + 1))); [b[i], b[j]] = [b[j], b[i]]; } return b; }, fits = HINTS.filter(([r]) => r.test(name)), hint = [...new Set([false, true].flatMap((trade) => mix(fits.filter((q) => !!q[2] === trade).flatMap((q) => q[1]))))];
+  const next = <T>(left: T[], all: readonly T[], ok: (q: T) => boolean): T => { if (!left.some(ok)) left.push(...mix(all)); return left.splice(Math.max(0, left.findIndex(ok)), 1)[0]; }, tint = TINTS.find(([r]) => r.test(name))?.[1], tints = tint === undefined ? [] : [...PAIRS.filter((p) => p[0] === tint), [tint], [tint, tint === 362 ? 360 : 362]] as [number, number?][];
   const looks = mix(LOOKS), pairs = mix(PAIRS), faces = mix(FAMILY.test(name) ? [...OLD, ...OLD, ...NEW] : [...NEW, ...NEW, ...OLD]), arts = [...hint.slice(0, Math.ceil(n / 2)), ...mix(LONE.filter((a) => !hint.includes(a)))], text = lettersOf(name), from = Math.floor(dice() * 3); let a = 0;
-  return Array.from({ length: n }, (_, i) => { const [shape, fill] = looks[i % looks.length], [hue, two] = pairs[i % pairs.length], art = (i + from) % 3 === 2 ? undefined : arts[a++ % arts.length], face = faces[i % faces.length]; return readMark({ text, shape, hue, art, fill: !art && fill === 'quarters' ? 'solid' : fill, two, face, caps: dice() < 0.4 && face !== 'script' }); });
+  return Array.from({ length: n }, (_, i) => {
+    const art = (i + from) % 3 === 2 ? undefined : arts[a++ % arts.length], [shape, fill] = next(looks, LOOKS, (q) => suits(q, art)), own = i % 2 ? undefined : tints[(i / 2) % tints.length], fine = ([h]: [number, number?]) => !(art && TAKEN[art]?.includes(h)), [hue, two] = own && fine(own) ? own : next(pairs, PAIRS, fine), face = faces[i % faces.length];
+    return readMark({ text, shape, hue, art, fill, two, face, caps: dice() < 0.4 && face !== 'script' });
+  });
 }

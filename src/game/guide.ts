@@ -16,7 +16,7 @@ const STEPS: { at: string; title: string; text: string; tap?: string }[] = [
   { at: '#b-learn', title: 'New to this?', text: 'Fifteen short lessons show what each part does. Each one is a motor to put right, with goals that are measured as you work.' },
   { at: '.tools.studio', title: 'Look inside', text: 'Show the burn map, gas flow, stress, wear or heat. Drag the motor to turn it, and scroll to zoom.' },
   { at: '[data-go=make]', title: 'Say how it is made', text: 'Choose here how the case is made and what is inspected. The page shows what that costs, how many days it takes and how many motors would be lost to a hidden flaw.' },
-  { at: '#b-range', title: 'Fire it', text: 'Before the first firing of an order, call its peak pressure, action time and impulse. Then watch the motor burn, cut open. After that you deliver the whole batch, and every motor of it is fired. Some may hide a flaw that nobody looked for.' },
+  { at: '#b-range', title: 'Fire it', text: 'Before the first firing of an order, call its peak pressure, action time and impulse. Then watch the motor burn. Section cuts it open. After that you deliver the whole batch, and every motor of it is fired. Some may hide a flaw that nobody looked for.' },
 ];
 
 /** On a touch screen there is no click and no wheel. */
