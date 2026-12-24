@@ -61,8 +61,10 @@ const metal = (name: string, fresh: Finish, hot: Finish, from: number, to: numbe
 const CHAR: Finish = { eye: 0.92, camera: 0.9, eyeFrom: 'wilson' };
 export const SURFACES = {
   steel: metal('Steel, machined', { eye: 0.4, camera: 0.14, cameraFrom: 'henninger' }, { eye: 0.8, camera: 0.75, cameraFrom: 'richmond' }, 250, 600), // the sources measured stainless steel
+  ss: metal('Stainless steel, machined', { eye: 0.4, camera: 0.14, cameraFrom: 'henninger' }, { eye: 0.8, camera: 0.75, cameraFrom: 'richmond' }, 400, 900),
   ti: metal('Titanium, machined', { eye: 0.5, camera: 0.25 }, { eye: 0.7, camera: 0.5 }, 400, 800),
   al: metal('Aluminium, machined', { eye: 0.15, camera: 0.08 }, { eye: 0.2, camera: 0.15 }, 300, 600), // buffed it has 0.03 (NASA RP-1121)
+  mg: metal('Magnesium, machined', { eye: 0.2, camera: 0.1 }, { eye: 0.3, camera: 0.25 }, 250, 500),
   ni: metal('Inconel, machined', { eye: 0.4, camera: 0.15 }, { eye: 0.8, camera: 0.75, cameraFrom: 'richmond' }, 400, 900),
   wound: dull('Wound fibre and epoxy', { eye: 0.85, camera: 0.88 }, CHAR),
   paint: dull('Paint, any colour', { eye: 0.85, camera: 0.9, cameraFrom: 'henninger' }, CHAR),
@@ -72,17 +74,20 @@ export const SURFACES = {
   graphite: dull('Graphite', { eye: 0.93, camera: 0.85, eyeFrom: 'wilson' }),
   cc: dull('Carbon-carbon', { eye: 0.93, camera: 0.85 }),
   tungsten: metal('Tungsten, machined', { eye: 0.43, camera: 0.05, eyeFrom: 'branstetter', cameraFrom: 'branstetter' }, { eye: 0.43, camera: 0.05, eyeFrom: 'branstetter', cameraFrom: 'branstetter' }, 3000, 3100),
+  moly: metal('Molybdenum, machined', { eye: 0.37, camera: 0.06 }, { eye: 0.37, camera: 0.06 }, 3000, 3100),
   black: dull('Black oxide on bolts', { eye: 0.8, camera: 0.7 }),
   charge: dull('Propellant', { eye: 0.9, camera: 0.9 }),
 } satisfies Record<string, Surface>;
 export type Skin = keyof typeof SURFACES;
 /** The parts with a surface of their own. The first seven are the `Stuff` of outline.ts. `coat`: a plate or a band that stands on the case. */
 export type Has = 'case' | 'closure' | 'insulation' | 'wrap' | 'insert' | 'backing' | 'cone' | 'bolts' | 'seal' | 'charge' | 'coat';
+/** The surface that belongs to each material of the nozzle, of the closures and of the insulation (stock.ts). A test looks that none is missing. A case goes by the family of its metal. */
+export const HOT_SKIN: Record<string, Skin> = { graphite: 'graphite', fine: 'graphite', pyro: 'graphite', block: 'graphite', cc: 'cc', tungsten: 'tungsten', wcu: 'tungsten', moly: 'moly', cphen: 'phenolic', cotton: 'phenolic', sphen: 'glassy', gphen: 'glassy', moulded: 'glassy' };
+export const END_SKIN: Record<string, Skin> = { al: 'al', al7068: 'al', al6082: 'al', mg: 'mg', ti: 'ti', steel: 'steel', d6ac: 'steel' }, LINER_SKIN: Record<string, Skin> = { epdm: 'rubber', epdmc: 'rubber', nbr: 'rubber', silicone: 'rubber', cork: 'phenolic', cotton: 'phenolic' };
 /** The surface of each part of a design. */
 export function skinsOf(d: MotorDesign): Record<Has, Skin> {
-  const fam = familyOf(d.caseMat ?? 'd6ac'), hot = (key: string): Skin => (({ graphite: 'graphite', fine: 'graphite', cc: 'cc', tungsten: 'tungsten', cphen: 'phenolic', sphen: 'glassy', gphen: 'glassy' }) as Record<string, Skin>)[key] ?? 'phenolic';
-  const cone = hot(d.coneMat ?? 'cphen');
-  return { case: d.paint && d.paint !== 'bare' ? 'paint' : fam, closure: (({ al: 'al', ti: 'ti', steel: 'steel' }) as Record<string, Skin>)[d.closureMat ?? 'al'] ?? 'al', insulation: 'rubber', wrap: cone === 'glassy' ? 'glassy' : 'phenolic', insert: hot(d.insert ?? 'graphite'), backing: 'graphite', cone, bolts: 'black', seal: 'rubber', charge: 'charge', coat: 'paint' };
+  const fam = familyOf(d.caseMat ?? 'd6ac'), hot = (key: string): Skin => HOT_SKIN[key] ?? 'phenolic', cone = hot(d.coneMat ?? 'cphen');
+  return { case: d.paint && d.paint !== 'bare' ? 'paint' : fam, closure: END_SKIN[d.closureMat ?? 'al'] ?? 'al', insulation: LINER_SKIN[d.insul ?? 'epdm'] ?? 'rubber', wrap: cone === 'glassy' ? 'glassy' : 'phenolic', insert: hot(d.insert ?? 'graphite'), backing: 'graphite', cone, bolts: 'black', seal: 'rubber', charge: 'charge', coat: 'paint' };
 }
 /** How far heat has changed a surface for good, 0–1, from the hottest that it has been, °C. */
 export const changed = (s: Surface, peak: number) => { const k = Math.min(1, Math.max(0, (peak - s.from) / (s.to - s.from))); return k * k * (3 - 2 * k); };
@@ -91,7 +96,7 @@ export const emissivity = (s: Surface, band: 'eye' | 'camera', peak = 20) => { c
 
 /**
  * Temper colours: a thin oxide shows as straw, then brown, purple and blue, by the hottest that the metal has been. The temperatures of steel are the usual ones of a workshop
- * chart, which holds for minutes at heat; titanium takes the same colours later (its two ends are game values). Each colour multiplies that of the metal.
+ * chart, which holds for minutes at heat; titanium takes the same colours later (its two ends are game values), and so does stainless steel: straw near 290 °C and blue near 600 °C, the usual chart for grade 304. Each colour multiplies that of the metal.
  */
 export const TEMPER: [number, [number, number, number]][] = [[195, [1, 1, 1]], [215, [0.98, 0.93, 0.76]], [235, [0.92, 0.76, 0.42]], [255, [0.7, 0.45, 0.36]], [275, [0.5, 0.34, 0.58]], [295, [0.27, 0.36, 0.78]], [320, [0.46, 0.62, 0.86]], [370, [0.66, 0.7, 0.74]]];
 /** What heat does to paint and to the resin of a wound case, by the hottest that they have been. First it turns yellow and brown: these colours multiply its own. Then, from one °C to another, it takes a colour that hangs on
@@ -100,6 +105,6 @@ export const SCORCH: typeof TEMPER = [[195, [1, 1, 1]], [240, [0.96, 0.84, 0.58]
 /** Letters, a plate and a band on a case are thin. Between these two, °C, they flake and burn off, before they are hot enough to give light, and what they stood on shows again. Game values. */
 export const BURNT = [470, 620] as const;
 /** The temperature on the scale of steel that gives the same colour is a + b T. [0, −1]: paint or resin, which chars. [0, 0]: a surface that keeps its colour. */
-export const temperOf = (skin: Skin): [a: number, b: number] => (skin === 'steel' ? [0, 1] : skin === 'ti' ? [195 - 370 * 0.6, 0.6] : skin === 'paint' || skin === 'wound' ? [0, -1] : [0, 0]);
+export const temperOf = (skin: Skin): [a: number, b: number] => (skin === 'steel' ? [0, 1] : skin === 'ss' ? [116, 0.34] : skin === 'ti' ? [195 - 370 * 0.6, 0.6] : skin === 'paint' || skin === 'wound' ? [0, -1] : [0, 0]);
 const ramp = (name: string, of: typeof TEMPER) => `vec3 ${name}(float T){ vec3 c = vec3(1.0); ${of.slice(1).map(([b, q], i) => `c = mix(c, vec3(${q.map((v) => v.toFixed(3)).join()}), clamp((T - ${of[i][0].toFixed(1)}) / ${(b - of[i][0]).toFixed(1)}, 0.0, 1.0));`).join(' ')} return c; }`;
 export const TEMPER_GLSL = ramp('temper', TEMPER), SCORCH_GLSL = `${ramp('brownOf', SCORCH)} vec3 scorched(vec3 c, float T){ c *= brownOf(T); ${CHARRED.map(([a, b, q]) => `c = mix(c, vec3(${q.join()}), smoothstep(${a.toFixed(1)}, ${b.toFixed(1)}, T));`).join(' ')} return c; }`;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BANDS, BURNT, CHARRED, GLOW_AT, KNEE, NIT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SOURCES, SURFACES, TEMPER, WHITE, cavity, changed, emissivity, fromBand, glow, inBand, openTo, openingOf, reads, shoulder, skinsOf, slopeFor, temperOf, type Skin } from '../src/lib/game/radiate.ts';
+import { BANDS, BURNT, CHARRED, END_SKIN, GLOW_AT, HOT_SKIN, KNEE, LINER_SKIN, NIT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SOURCES, SURFACES, TEMPER, WHITE, cavity, changed, emissivity, fromBand, glow, inBand, openTo, openingOf, reads, shoulder, skinsOf, slopeFor, temperOf, type Skin } from '../src/lib/game/radiate.ts';
 import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS } from '../src/lib/game/stock.ts';
 import { LOOK_MOTOR, type MotorDesign } from '../src/lib/game/motor.ts';
 
@@ -25,6 +25,14 @@ test('the glow follows Planck’s law for red light and for its brightness', () 
   // where a black wall is as bright as a white one in the light of the hour: near 1540 K in the sun, near 1100 K under floodlights
   const same = (lux: number) => { for (let K = 600; K < 3000; K += 5) if (glow(K)[0] * openTo(lux, 1) > 1 / Math.PI) return K; return 0; };
   near(same(1e5), 1540, 60); near(same(200), 1100, 60);
+});
+
+test('every material of the lists has its own surface, and a metal has that of its family', () => {
+  for (const [list, skins] of [[{ ...INSERTS, ...CONES }, HOT_SKIN], [CLOSURES, END_SKIN], [INSULATION, LINER_SKIN]] as const) assert.deepEqual(Object.keys(skins).sort(), Object.keys(list).sort());
+  for (const [k, m] of Object.entries({ ...INSERTS, ...CONES })) assert.equal(SURFACES[HOT_SKIN[k]].metal, m.look === 'metal', k);
+  for (const [k, m] of Object.entries(CLOSURES)) assert.equal(END_SKIN[k], m.heat.rho < 2000 ? 'mg' : m.heat.rho < 3000 ? 'al' : m.heat.rho < 5000 ? 'ti' : 'steel', k);
+  assert.equal(skinsOf({ ...LOOK_MOTOR, caseMat: 'ph174' }).case, 'ss'); assert.equal(skinsOf({ ...LOOK_MOTOR, caseMat: 'mg' }).case, 'mg'); assert.equal(skinsOf({ ...LOOK_MOTOR, caseMat: 't800' }).case, 'wound');
+  const [a, b] = temperOf('ss'); near(a + b * 290, 215, 3, 'the first straw of stainless steel'); near(a + b * 600, 320, 3, 'and its blue');
 });
 
 test('a bright part keeps its order, its start and its limit in the picture', () => {
