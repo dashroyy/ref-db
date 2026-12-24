@@ -1,8 +1,8 @@
 # Rocket Design Simulator: plan
 
-Status: December 2026. Live at `/game/`. Steps 0 to 5 of the build order have a first full version: design, stress view, making and
-inspection, contracts at three levels with a rival's bid, a contract of the day, firing, batch and debrief. The campaign and
-the online ranking are not built.
+Status: December 2026. Live at `/game/`. Steps 0 to 6 of the build order have a first full version: design, stress view, making and
+inspection, contracts at three levels with a rival's bid, a contract of the day, a campaign, firing, batch and debrief. The weekly
+table is built too, and switched off until its service has an address.
 
 ## The idea
 
@@ -96,6 +96,10 @@ that the 3D view never stutters. `burn1D` still has to be timed with valid input
 | As-built motor | Real sizes, properties and hidden flaws from the route and the inspections (`make.ts`) | The same seed gives the same motor |
 | Batch, cost and days | Every motor of a batch, with work done again; a network of steps, whose longest path sets the date (`plan.ts`, `cost.ts`) | Worked examples by hand |
 | Contracts | Made backwards from a rival whose design meets every line (`orders.ts`) | A test makes orders of every level and checks the rival |
+| How sure a number is | Each input that is not known exactly is moved by one standard deviation, and the changes add up as the root of the sum of their squares (`sure.ts`) | 300 firings with every input at random; the table of real motors in NASA SP-8039 |
+| Predicted against measured | One step for each reason, from the motor on the bench to what the gauges read (`apart.ts`) | The steps add up to the reading, as they are printed |
+| Glow and infrared | Emissivity of each surface in red light and in the band of an infrared camera (`radiate.ts`) | Planck's law; the table of the transient thermal page |
+| Light in smoke and haze | Light that is scattered many times diffuses like heat (`scatter.ts`) | The closed form for a line of light; what is scattered is swallowed or leaves |
 
 Not built: strain in the charge at star tips and slots. Propellant is almost incompressible, so that needs a mixed formulation.
 The site has no data on lead times, so every duration is a game value and the page says so. So are flaw rates, tooling and work.
@@ -154,8 +158,9 @@ Reading the website never costs points.
   name. Name and logo stand on every motor by themselves, on both sides, and on the boards of the range.
 - **Career:** medals and five ranks, kept in the browser.
 - **Sandbox** and fifteen **lessons**.
-- **Campaign (not built):** hand-made contracts that follow the site's phases: Select, Design, Size, Join, Verify, Detail, Make and
-  Release. Each one makes one phase decisive. The finale uses all of them.
+- **Campaign:** nine contracts written by hand. Eight follow the phases of the site: Select, Design, Size, Join, Verify, Detail, Make and
+  Release. Each turns on one decision of its phase, and the finale needs all of them. They can be played in any order. The debrief says what
+  decided the order, what a chief engineer would have done, and where to read on.
 
 ## The look
 
@@ -165,6 +170,10 @@ Reading the website never costs points.
   jet is short, white and very bright, with little smoke unless the propellant makes it. At night the plume is the main light.
 - **Firing effects:** layered plume with shock diamonds, rolling smoke lit from inside, sparks, heat shimmer, nozzle glow,
   dust, camera shake and sound that arrives late from distance.
+- **Light:** the flame lights the place as a glowing line. Its light diffuses in the smoke (computed). Shafts and halos follow the humidity,
+  with a strength set by eye. Hot parts glow by their computed temperature and the emissivity of their surface.
+- **Picture:** one tone curve for the scene and the legends (`tone.ts`), so a flame goes from orange over yellow to white. High and Ultra add
+  shade where parts meet and shadows that widen with distance (`shade.ts`).
 - **Failures:** debris with rigid-body physics, a jet from the joint, a flash, then a slow replay with the case cut away
   and the stress and temperature drawn on it.
 - **Interface:** docked panels in neutral greys, as in engineering software: Barlow type, tables of name, value and unit,
@@ -250,6 +259,12 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
 | `naming.ts`, `mark.ts`, `signs.ts`, `livery.ts` | Names that people type; the logo as data and the layers to draw; its symbols; where name and logo stand on a motor |
 | `threemf.ts` | The file for a 3D printer |
+| `missions.ts`, `campaign.ts` | The nine orders of the campaign; what the debrief says about the decision on which each one turned |
+| `sure.ts`, `apart.ts`, `sweep.ts` | How sure each result is; where a firing and its prediction part; the motor from its coldest to its hottest day |
+| `sheet.ts`, `drawing.ts`, `files.ts` | The data sheet, its drawing to scale, the tables that can be saved |
+| `ownmix.ts`, `ashby.ts` | A propellant with the player's own numbers; the options of a list as points on a chart |
+| `radiate.ts`, `nozzleread.ts`, `scatter.ts`, `tone.ts`, `seen.ts`, `leftover.ts` | Glow and emissivity, reading the nozzle's temperatures, light in smoke and haze, the tone curve, the camera of the range, what a firing leaves behind |
+| `waiting.ts` | Motors on their way to the weekly table |
 
 | File in `src/game/` | Holds |
 |---|---|
@@ -263,6 +278,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `print.ts`, `printbox.ts` | The motor as a printable display model, never above half size, behind a small button by the summary |
 | `studio.ts`, `geometry.ts`, `chargemesh.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
 | `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts` | The range, the stand, and what comes out of the motor |
+| `campaign.ts`, `overtemp.ts`, `datasheet.ts`, `savefile.ts` | The campaign's list and debrief, the page Temperature, the data sheet to print, saving a file |
+| `pickchart.ts`, `mixes.ts` | The chart of the picker, the player's own propellants |
+| `air.ts`, `firelight.ts`, `shade.ts`, `bloom.ts`, `leftover.ts` | Light in the air, the flame as a lamp, shade close to things, the glow round bright parts, soot and leaves |
 | `sound.ts`, `sound/*` (numbers in `src/lib/game/acoustics.ts`) | The firing, the siren, the place, the small sounds of the page |
 | `flow.worker.ts`, `orders.worker.ts` | Solving the flow and making the orders beside the page |
 | `camera.ts`, `icons.ts`, `dom.ts`, `flow.ts`, `flowpanel.ts`, `insidepanel.ts` | Camera, icons, small helpers, the panels beside the range |
@@ -271,7 +289,12 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   works. The player's own design is kept and comes back.
 - **Full results:** each number opens to its meaning, its working and the page of the site. Then the losses, from a perfect
   nozzle at the peak pressure down to this motor; what 5% more on each size does; and up to four of 24 saved designs side by
-  side on one chart. In a contract the margins stay hidden until the design is checked.
+  side on one chart. In a contract the margins stay hidden until the design is checked. The main numbers carry a ±, two standard
+  deviations, and say what it comes from and which test would make it smaller.
+- **Temperature:** peak pressure, thrust, action time and impulse from the coldest to the hottest day, with the limits of the order.
+- **Test report:** what the gauges read in a firing, where it parts from the prediction and why, one step for each reason.
+- **Data sheet:** two printed pages with a drawing to scale, the parts and their masses, the performance and the lines of the order. It says
+  that nothing on it was measured on a real motor or is a design to build from. Traces and results can be saved as tables (CSV).
 - **Charge:** one to eight segments, with no, one or two burning ends on each. The gaps leave the insulation bare from the
   start, and the heat model takes that into account. The resonance and the gas speed still use one port.
 - **Ways to build it:** a second port shape at the nozzle end, grooves, a tapered core, open or rounded star tips, zones of insulation,
@@ -292,9 +315,10 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Sandbox:** everything can be changed. Size: case diameter 80 to 400 mm and charge length; the nozzle can follow, to
   keep the pressure. Handles on the motor change its shape by dragging: diameter, length, dome, throat, exit and cone.
   The contract has every handle but the diameter. A design sent there from another diameter is scaled, and its charge gets
-  the length that holds the same propellant. Case: seven metals and three wound composites, wall, dome depth,
-  a bolted or threaded closure, number, size and class of the bolts. Materials of the insulation, throat, cone, closures
-  and O-ring. Six invented propellants, described by performance numbers only, and each number can be changed. On the
+  the length that holds the same propellant. Case: sixteen metals and five wound composites, wall, dome depth,
+  a bolted or threaded closure, number, size and class of the bolts. Materials of the insulation (6), throat (9), cone (6), closures (7)
+  and O-ring (7). Twelve invented propellants, described by performance numbers only. Each number can be changed, and the changed
+  propellant can be kept under a name. Every list of materials opens as a chart too, with two properties as its axes. On the
   range: temperature, cracks, a flaw in the case, wear, time of day, wind, humidity. A random design, and a link that holds
   the design.
 - **Studio layers:** stress, burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
@@ -330,7 +354,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   shares of each propellant are game values. The optical depth across the jet sets how much the drawn smoke hides.
 - **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 55° from the jet and the
   loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound.
-- **Drawn only:** the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
+- **Drawn only:** soot, baked concrete, blown leaves and the bending of the trees, the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
   the debris, and the O-ring, which only has its usual temperature range as a remark.
 - **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension, and a thread by
   its shear and by the ring round it (net section), without bending, prying or preload; a wound case as one strength from netting
@@ -348,12 +372,13 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 
 ## Next
 
-Asked for: more materials and kinds of propellant (invented numbers only), better result pages, more accurate models with sources, and
-better graphics.
+Only the owner can give two things: the address of the weekly table's service (`SERVICE` in `src/data/league.ts`) and the site code of
+GoatCounter (`CODE` in `src/data/visits.ts`). Both are switched off until then.
 
-Ideas, not agreed: events in the middle of a contract (a late
-supplier, a part out of tolerance), a failure-investigation mode, drawing sign-off, a chart of mass against cost, a one-page design
-report.
+Not yet looked at: Firefox and Safari, a real phone, a slow laptop, a screen reader.
+
+Ideas, not agreed: events in the middle of a contract (a late supplier, a part out of tolerance), a failure-investigation mode, drawing
+sign-off, a chart of mass against cost.
 
 ## Risks
 
@@ -363,10 +388,9 @@ report.
 | It feels like homework | Play-test it with real engineers |
 | A failure feels unfair | Every failure has a visible cause and a page |
 | One design always wins | A search over many orders counts which materials and routes win |
-| Too much scope | The campaign waits until the contracts are fun |
+| Too much scope | Each round is finished, checked and live before the next one starts |
 
 ## Still to decide
 
 1. Can the player fire a cheap development motor before the scored one? (Suggested: yes, at a cost in money and days.)
 2. Which engineers will play-test it?
-3. Is an online ranking worth a separate service?
