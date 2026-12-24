@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTRACT, bidOf, burnBackOf, deliver, fireOne, linesOf, review, toContract, type Order } from '../src/lib/game/contract.ts';
 import { setMake, stream, type Look, type RouteKey } from '../src/lib/game/make.ts';
+import { drawOrder } from '../src/lib/game/desk.ts';
 import { compare, weighed } from '../src/lib/game/score.ts';
 import { fire, propOf, type MotorDesign } from '../src/lib/game/motor.ts';
-import { BRIEFS, CUSTOMERS, LEVELS, briefOf, codeFor, codeOf, dailyOf, dailyOrder, makeOrder, offers, offersOf, orderSteps, readCode, sizeMotor, startFor, type BriefKey, type Idea, type Level } from '../src/lib/game/orders.ts';
+import { BRIEFS, CUSTOMERS, GENERATOR, LEVELS, briefOf, codeFor, codeOf, dailyOf, dailyOrder, makeOrder, offers, offersOf, orderSteps, readCode, sizeMotor, startFor, type BriefKey, type Idea, type Level } from '../src/lib/game/orders.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
 import { wordFor } from '../src/lib/game/words.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`), SEEDS = 36 ** 5;
-const ORDERS: Order[] = Array.from({ length: 60 }, (_, i) => makeOrder((1 + (i % 3)) as Level, Math.floor(stream(i, 5)() * SEEDS))); // 20 of each level
+const DRAWN = Array.from({ length: 60 }, (_, i) => drawOrder((1 + (i % 3)) as Level, Math.floor(stream(i, 5)() * SEEDS))), ORDERS: Order[] = DRAWN.map((q) => q.o); // 20 of each level
 
 test('sixty orders of all levels are sound: the rival meets every line with room to spare, loses few motors, and is a sensible motor', () => {
   for (const o of ORDERS) {
@@ -24,6 +25,10 @@ test('sixty orders of all levels are sound: the rival meets every line with room
     for (const l of linesOf(o)) { assert.ok(wordFor(l.label), l.label); assert.ok(!/undefined|NaN|\d{6}/.test(l.limit), l.limit); }
   }
   assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 8, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
+});
+
+test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
+  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [1, 1, 7, 4, 5, 7, 7, 3, 5, 6, 1, 2, 1, 2, 15, 4, 1, 3, 1, 2, 1, 3, 1, 8, 9, 1, 8, 1, 3, 13, 5, 3, 4, 6, 5, 1, 3, 1, 2, 9, 1, 19, 5, 3, 1, 1, 9, 1, 3, 2, 5, 4, 3, 1, 2, 1, 2, 2, 1, 1, 4]);
 });
 
 test('a design as good as the rival has 50 points on every line, and no row of its full results is red: the drawn motor and those that are fired', () => {

@@ -98,11 +98,11 @@ export const WORDS: Record<string, string> = {
   'Throat to exit': 'Length of the cone along the axis.',
   'Exit ÷ outside pressure': 'Pressure of the jet at the exit ÷ that of the air outside. 1 is a perfect match. Below about 0.4 the jet is likely to come off the wall of the cone.',
   // the closures
-  'Held by': 'A bolted flange is wider than the case. A thread stays inside its diameter.',
+  'Held by': 'A bolted flange is heavier than a thread, and usually wider. A thread needs a thick ring round it, and cutting it costs more money and days on a wide case. Those prices and days are game values.',
   Class: 'Strength class of the bolts. The first number × 100 is about the tensile strength in MPa: 8.8, 10.9 and 12.9 give 800, 1040 and 1220 MPa.',
   'Seal diameter': 'The bore that the O-ring seals. The pressure pushes on the closure over this whole area.',
   'Thread length': 'Length of the thread, as drawn. Half of it is counted to carry the load in shear.',
-  'Closure blows off at': 'The pressure that breaks the bolts, or shears the thread. Bending of the flange, prying and preload are left out.',
+  'Closure blows off at': 'The pressure that breaks the bolts, or shears the thread, or opens the ring round the thread. Bending of the flange, prying and preload are left out.',
   Section: 'Thickness of the ring.',
   'Usual range': 'Typical temperatures for this rubber in a seal that does not move. A seal that is too cold gets stiff and can leak.',
   // comparing

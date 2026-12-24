@@ -561,7 +561,7 @@ function start() {
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0;
     rack.run(lot(), (all) => {
-      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }), before = board.career().done.find((d) => d.code === o.code)?.total ?? null, done = resultOf(o, score, Date.now(), board.dailyDate(o.code)); if (done) board.keep(done); else sound.fall();
+      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, D), before = board.career().done.find((d) => d.code === o.code)?.total ?? null, done = resultOf(o, score, Date.now(), board.dailyDate(o.code)); if (done) board.keep(done); else sound.fall();
       fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); tellCall(); return { score, best: before, share: done ? shareText(done, score) : null, quip: done ? '' : quip('contract') };
     });
   };
@@ -656,7 +656,7 @@ function start() {
   };
   const bare = ({ name: _n, paint: _p, make: _m, ...d }: MotorDesign) => JSON.stringify(d);
   const panel = makePanel({
-    site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: () => learn.open(), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); },
+    site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: () => learn.open(), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
     mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
     change: (d, dragging) => {
       // another name or paint leaves the motor, the firing and every number as they are. So does another way to make it, if its joint efficiency (a number of its own in the design) is the same

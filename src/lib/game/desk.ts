@@ -3,8 +3,7 @@
 // Two tabs share one store, so each brings its desk together with the stored one (joined) before it writes.
 
 import { CONTRACT, readDesign, type Call, type Order } from './contract.ts';
-import * as orders from './orders.ts';
-import { BRIEFS, LEVELS, briefOf, codeFor, orderSteps, readCode, type Brief, type Level } from './orders.ts';
+import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, orderSteps, readCode, type Brief, type Level } from './orders.ts';
 import type { MotorDesign } from './motor.ts';
 
 /** The call of the first firing of an order, what was measured then, and its points, 0 to 100. */
@@ -49,13 +48,11 @@ export const readCall = (text: string) => { const v = parseFloat(String(text).tr
  * made from the first one, as for everyone else.
  */
 export function drawOrder(level: Level, seed: number, from = 1): { o: Order; n: number } {
-  const draws: (level: Level, seed: number, from?: number) => Generator<number, Order> = orderSteps; let steps = draws(level, seed, from), n = from;
-  for (;;) { const s = steps.next(); if (s.done) return { o: s.value, n }; if (from > 1 && s.value === from) { from = n = 1; steps = draws(level, seed); } else n = s.value + 1; }
+  let steps = orderSteps(level, seed, from), n = from;
+  for (;;) { const s = steps.next(); if (s.done) return { o: s.value, n }; if (from > 1 && s.value === from) { from = n = 1; steps = orderSteps(level, seed); } else n = s.value + 1; }
 }
-/** The version of the generator. 0 stands for none, and then no number of a draw is kept. */
-export const VERSION: number = (orders as { GENERATOR?: number }).GENERATOR ?? 0;
 /** The number of a draw out of what was stored, or 1. With another `version` of the generator it may lead to another order than everyone else has, so it does not count. */
-export function readDraw(v: unknown, version = VERSION): number { const q = v as { v?: unknown; n?: unknown } | null, n = q && typeof q === 'object' && version && q.v === version ? q.n : 1; return typeof n === 'number' && Number.isInteger(n) && n > 1 && n < 1e4 ? n : 1; }
+export function readDraw(v: unknown, version = GENERATOR): number { const q = v as { v?: unknown; n?: unknown } | null, n = q && typeof q === 'object' && version && q.v === version ? q.n : 1; return typeof n === 'number' && Number.isInteger(n) && n > 1 && n < 1e4 ? n : 1; }
 /** How many special demands an order has. The code tells it, before the order is made: the one that belongs to its kind, and one more for each level above the first. */
 export const demandsOf = (level: Level, seed: number) => { const B: Brief = BRIEFS[briefOf(level, seed)]; return level ? level - 1 + (B.own ? 1 : 0) : 0; };
 /** What the board says of a level: how tight the limits are, and the count of the special demands. */

@@ -175,8 +175,10 @@ function draft(level: Level, seed: number, go: number): Order | null {
   for (const { e } of plans) { if (!fits(bid(e, 500))) continue; const b = bid(e); if (!fits(b) || !beaten(b) || !review(e, bb, o).pass) continue; return { ...o, rival: { design: e, mass: b.mass, cost: b.cost, days: b.days, lost: b.lost } }; }
   return null;
 }
-/** Makes an order one draw at a time. It yields the number of draws so far, and returns the order. */
-export function* orderSteps(level: Level, seed: number): Generator<number, Order> { for (let go = 1; level; go++) { const o = draft(level, seed, go); if (o) return o; yield go; } return CONTRACT; }
+/** The version of the generator. A page keeps the number of the draw that worked together with it, so raise it by one with every change, here or in the model, after which any order comes from another draw. A test counts the draws of sixty orders. */
+export const GENERATOR = 1;
+/** Makes an order one draw at a time. It yields the number of draws so far, and returns the order. `from`: the first draw to make, for a page that knows which one worked. */
+export function* orderSteps(level: Level, seed: number, from = 1): Generator<number, Order> { for (let go = from; level; go++) { const o = draft(level, seed, go); if (o) return o; yield go; } return CONTRACT; }
 /** The order of a level and a seed, always the same. Level 0 is the demonstration. */
 export function makeOrder(level: Level, seed: number): Order { const steps = orderSteps(level, seed); for (;;) { const s = steps.next(); if (s.done) return s.value; } }
 export const dailyOrder = (date: string) => { const { level, seed } = dailyOf(date); return makeOrder(level, seed); };

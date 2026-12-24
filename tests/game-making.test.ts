@@ -76,6 +76,11 @@ test('a factor that falls short is not rounded up to the one that is asked for',
   let d = made(metal('al2219'), { look: 'none' }), short = 0; for (let w = 5.6; w < 6.4; w += 0.05) { const e = wall(d, w), f = fitted(e), s = sayFit(e, f, box); if (f.factor < box.factor) { assert.doesNotMatch(s, /(holds|at) 1\.50 ×/, s); if (f.factor > 1.495) short++; } else assert.doesNotMatch(s, /1\.4\d ×/, s); } assert.ok(short, 'one of them is just short');
 });
 
+test('no wall helps a closure that is too weak, and the sentence names what does: other bolts, or for a thread less pressure', () => {
+  const tight = setField(setField(wall(SANDBOX, 7), 'throatD', 26, true), 'exitD', 60, true), thread = choose(tight, 'joint', 'thread'); for (const [d, way] of [[tight, 'change its bolts in Design'], [thread, 'lower the pressure in Design']] as const) { const f = fitted(d); assert.ok(f.weak === 'closure' && f.factor < box.factor); assert.ok(sayFit(d, f, box).endsWith(`no wall helps with that: ${way}.`), sayFit(d, f, box)); }
+  assert.ok(fitted(setField(thread, 'throatD', 32, true)).factor >= box.factor); assert.ok(fitted(setBolts(tight, { n: 28, size: 12, cls: '12.9' })).factor >= box.factor);
+});
+
 test('leak or burst: a crack through the wall is stable up to the length where its stress intensity meets the toughness', () => {
   const { d, b, p } = look(SANDBOX), c = throughCrack(d, b, p.critical!)!; assert.ok(!c.holds && c.half > c.stable); near(2 * c.stable, 2.9, 0.03); near(2 * c.half, 7.2, 0.03); assert.match(sayLeak(d, b, p.critical), /7\.2 mm long.*only 2\.9 mm.*bursts, with no leak/);
   assert.equal(throughCrack(metal('carbon'), b, 0.5), null);
@@ -95,7 +100,7 @@ test('the words fit the numbers for every kind of motor', () => {
 test('numbers in words', () => {
   assert.deepEqual([oneIn(0), oneIn(1 / 58), oneIn(0.42), oneIn(1), oneIn(0.36)], ['fewer than 1 in 830', '1 in 58', '42 in 100', 'all of them', '1 in 2.8']);
   assert.deepEqual([percent(0), percent(0.0001), percent(0.017), percent(0.42), percent(0.999), percent(1)], ['0%', 'under 0.1%', '1.7%', '42%', 'over 99%', '100%']);
-  assert.deepEqual([more(690, pounds), more(-12, pounds), more(0.2, (v) => String(Math.round(v)))], ['+£690', '−£12', 'same']); assert.equal(pounds(8612), '£8,600');
+  assert.deepEqual([more(690, pounds), more(-12, pounds), more(0.2, (v) => String(Math.round(v)))], ['+£690', '−£10', 'same']); assert.equal(pounds(8612), '£8,610');
 });
 
 test('the full results have a group Making when the batch is known, and its sums are right', () => {

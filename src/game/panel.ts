@@ -1,8 +1,8 @@
 // The design panel: the contract or the sandbox, the dimensions of the selected part, and the cross-section of the charge
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
 import { CASE_METALS, CHOICES, CONTRACT, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, randomDesign, readDesign, review, setBolts, setField, setPort, sizeThroat, toContract, bidOf, linesOf, type Bid, type ChoiceKey, type Field, type Line, type Order, type Review } from '../lib/game/contract.ts';
-import { CUSTOMERS, codeFor, readCode, startFor } from '../lib/game/orders.ts';
-import { VERSION, callOf, drawOrder, joined, lockCall, readDesk, readDraw, turnTo, type First } from '../lib/game/desk.ts';
+import { CUSTOMERS, GENERATOR, codeFor, readCode, startFor } from '../lib/game/orders.ts';
+import { callOf, drawOrder, joined, lockCall, readDesk, readDraw, turnTo, type First } from '../lib/game/desk.ts';
 import { CALL_SHARE, compare, weighed } from '../lib/game/score.ts';
 import { grainOd, metalOf, propOf, type MotorDesign } from '../lib/game/motor.ts';
 import { BOLT_CLASS, PAINTS } from '../lib/game/stock.ts';
@@ -54,7 +54,7 @@ export function makePanel(hooks: PanelHooks) {
   const join = () => { const now = stored(); if (!now || now === kept) return; kept = now; saved = read(now); const r = joined(desk, saved.s); desk = r.desk; saved.contract = r.back; if (!own.has('qty')) qty = saved.qty; for (const k of ['contract', 'sandbox'] as const) if (k !== which()) adopt(k); };
   const save = () => {
     join(); loose = false; const was = full, n = orders.draws.get(desk.code) ?? 1, mine = own.has('lesson'); saved = { ...saved, contract: own.has('contract') ? on.contract.d : (saved.contract ?? on.contract.d), sandbox: own.has('sandbox') ? on.sandbox.d : (saved.sandbox ?? on.sandbox.d), lesson: mine ? lesson : saved.lesson, trial: mine ? on.lesson.d : saved.trial, qty };
-    try { const s = JSON.stringify({ contract: saved.contract, ...desk, ...(VERSION && n > 1 ? { draw: { v: VERSION, n } } : {}), sandbox: saved.sandbox, qty, mode: sandbox ? 'sandbox' : 'contract', ...(saved.lesson ? { lesson: saved.lesson.key, trial: saved.trial ?? saved.lesson.start } : {}) }); localStorage.setItem(KEY, s); kept = s; own.clear(); full = false; } catch { full = true; /* private window, or no room */ } if (full !== was && begun) card();
+    try { const s = JSON.stringify({ contract: saved.contract, ...desk, ...(n > 1 ? { draw: { v: GENERATOR, n } } : {}), sandbox: saved.sandbox, qty, mode: sandbox ? 'sandbox' : 'contract', ...(saved.lesson ? { lesson: saved.lesson.key, trial: saved.trial ?? saved.lesson.start } : {}) }); localStorage.setItem(KEY, s); kept = s; own.clear(); full = false; } catch { full = true; /* private window, or no room */ } if (full !== was && begun) card();
   };
   addEventListener('storage', (e) => { if (e.key !== KEY) return; const was = callOf(desk, order.code); join(); if (!begun) return; card(); if (!was && callOf(desk, order.code)) hooks.called?.(); });
   // back in this tab, after another one has gone on with the motor that is on the bench here
@@ -117,7 +117,7 @@ export function makePanel(hooks: PanelHooks) {
     if (c) { if (o) bring(o, CAME); else { sandbox = false; design = here().d; note = { d: design, head: 'The link to a contract could not be read.', text: 'It may have been cut short on the way. The contract that you had is still here.' }; } save(); return true; }
     if (d) lay(true, d, 'This design came with the link.', BACK); else note = { d: design, head: 'The link could not be read.', text: 'It may have been cut short on the way. Ask for it again.' }; save(); return true;
   };
-  if (VERSION && made.n !== saved.draw && saved.contract) save(); linked(); addEventListener('hashchange', () => { if (!linked()) return; for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); hooks.bench(); if (waiting) card(); else turn(sandbox); toCard(); });
+  if (made.n !== saved.draw && saved.contract) save(); linked(); addEventListener('hashchange', () => { if (!linked()) return; for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); hooks.bench(); if (waiting) card(); else turn(sandbox); toCard(); });
 
   const act = byId('b-check'), press = (text: string, icon: string, go: (() => void) | null, main = false) => { label(act, text, icon); off(act, !go); act.onclick = go; act.classList.toggle('main', main); };
   const line = (key: string, head: string, text: string) => h('div', { className: 'note', role: 'status', 'data-k': key }, h('p', {}, h('b', {}, head), ` ${text}`));

@@ -55,5 +55,5 @@ export function costOf(d: MotorDesign, mass: Masses, charge: number, qty = 12): 
   const b = billOf(d, mass, charge, qty), of = (...keys: string[]) => b.rows.filter((r) => keys.includes(r.key)).reduce((s, r) => s + r.each + r.once / Math.max(1, Math.round(qty)), 0);
   const parts = { case: of('case', 'look', 'proof'), insulation: of('insulation'), charge: of('charge', 'chargeLook'), nozzle: of('nozzle'), closures: of('closures'), assembly: of('assembly') }; return { total: Object.values(parts).reduce((a, v) => a + v, 0), parts };
 }
-/** Two figures are all that the estimate is worth. */
+/** Two figures, for a number that is worth no more. */
 export const roughly = (v: number) => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - 1); return Math.round(v / k) * k; };

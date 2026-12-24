@@ -89,7 +89,7 @@ const f2 = (v: number) => v.toFixed(2);
 export function sayFit(d: MotorDesign, f: Fit, t: Terms): string {
   const m = makeOf(d), share = jointEffOf(d.caseMat ?? 'd6ac', m), counts = m.route === 'weld' ? `The seam counts for ${f2(d.jointEff)} of the metal${m.look === 'none' || m.look === 'pt' ? ', because nobody has looked inside it' : ''}.` : m.route === 'wound' ? 'A wound case has no seam.' : `Without a seam the wall counts in full${share < 1 ? `, less what the thick bar loses in the heat treatment: ${f2(share)}` : ''}.`;
   const has = f2(f.factor < t.factor ? Math.floor(100 * f.factor + 1e-9) / 100 : f.factor), now = `The case holds ${has} × the maximum expected pressure`, asks = `${f2(t.factor)} is asked for`; // a factor that falls short is never rounded up to the one that is asked for
-  if (f.weak === 'closure' && f.factor < t.factor) return `${counts} The closure is the weakest part, at ${has} × the maximum expected pressure. ${asks}, and no wall helps with that: change ${d.joint === 'thread' ? 'how it is held' : 'its bolts'} in Design.`;
+  if (f.weak === 'closure' && f.factor < t.factor) return `${counts} The closure is the weakest part, at ${has} × the maximum expected pressure. ${asks}, and no wall helps with that: ${d.joint === 'thread' ? 'lower the pressure' : 'change its bolts'} in Design.`;
   if (f.end) return `${counts} ${now}, and ${asks}. No wall in the range gives that: use a stronger material or lower the pressure.`;
   const spoils = f.stop ? `“${f.stop.lines.join('” and “')}”, which this motor meets now` : '';
   if (f.stop && f.stop.at > f.from) return `${counts} ${now}, and ${asks}. A wall of ${f2(f.stop.at)} mm would hold it, but it would spoil ${spoils}. Make room for that first.`;
@@ -120,11 +120,11 @@ export function oneIn(p: number, n = 2500): string { if (p > 0.995) return 'all 
 export const percent = (p: number) => (p <= 0 ? '0%' : p < 0.0005 ? 'under 0.1%' : p > 0.995 && p < 1 ? 'over 99%' : `${(100 * p).toFixed(p < 0.0995 ? 1 : 0)}%`);
 /** The chance to lose at least one motor of the batch. None lost on paper is not none at all, so then it is a limit. */
 export const atLeastOne = (p: Plan) => (shareLost(p) > 0 ? percent(p.any) : `below ${percent(1 - (1 - 3 / p.risk.n) ** p.qty)}`);
-export const pounds = (v: number) => `£${roughly(v).toLocaleString('en-GB')}`;
+export const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}`;
 /** A change with its sign. What rounds to nothing is "same". */
 export const more = (v: number, to: (v: number) => string) => { const s = to(Math.abs(v)); return /[1-9]/.test(s) ? `${v < 0 ? '−' : '+'}${s}` : 'same'; };
 const days = (v: number) => `${Math.round(v)} day${Math.round(v) === 1 ? '' : 's'}`;
-export const changeOf = (now: Plan, to: Plan) => ({ cost: more(to.cost - now.cost, (v) => `£${(v < 995 ? Math.round(v / 10) * 10 : roughly(v)).toLocaleString('en-GB')}`), days: more(to.days - now.days, days), lost: oneIn(shareLost(to), to.risk.n) });
+export const changeOf = (now: Plan, to: Plan) => ({ cost: more(to.cost - now.cost, pounds), days: more(to.days - now.days, days), lost: oneIn(shareLost(to), to.risk.n) });
 /** The first sentence, for a row with little room. */
 export const first = (s: string) => /^.*?[.](?= |$)/.exec(s)?.[0] ?? s;
 /** The name of a choice inside a sentence: "X-ray" keeps its capital. */
