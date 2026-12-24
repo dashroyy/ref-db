@@ -221,7 +221,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     const start = !cut && !whole; design = d; for (const m of made()) { dropView(m.group); root.remove(m.group); m.dispose(); } cut = whole = null;
     const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (start) { fit = fitTo; mid = middle(); } place(); dress(M, d);
     firing = null; axes(); web = burning = 0; webs = undefined; active();
-    field.skin(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, bell); updateFlow(0); setWear(); mark3(); show();
+    field.skin(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, d); updateFlow(0); setWear(); mark3(); show();
   };
   // One station of the charge, for a panel that shows its cross-section: a line on both cut faces and round the case, and the edge of the port there
   let station: number | null = null; const ruler = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: new THREE.Color(0.5, 1.5, 3) })); ruler.visible = false; ruler.frustumCulled = false; ruler.raycast = () => {}; root.add(ruler);
