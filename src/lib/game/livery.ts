@@ -42,7 +42,7 @@ export const paintAt = (key: string | undefined) => (key && key !== 'bare' && Ob
 /** `stand`: the motor lies on the stand of the range. Only a very short one has its name in another place there, because its one clamp would cover it. */
 export function roomOn(real: MotorDesign, stand = false): Room {
   const { L, Ro } = caseWall(real), size = sizeOf(real), R = Ro * size, n = clampsOn((L * size) / 1000), step = n > 1 ? (1.4 * L) / (n - 1) : 0, free = step - (60 + R / 10) / size, m = metalOf(real);
-  const wide = n > 1 ? free - Math.max(0, Math.min(0.24 * free, (44 + R / 5) / size, free - 90)) : 1.7 * L; // a clamp stands well proud of the case, and seen from down the range it hides what is close beside it
+  const less = n > 1 ? Math.max(0, Math.min(0.24 * free, (44 + R / 5) / size, free - 90)) : 0, wide = n > 1 ? free - less : 1.7 * L; // a clamp stands well proud of the case, and seen from down the range it hides what is close beside it. So most of the room that is left free is at the nozzle end
   if (n === 1 && stand) { const c = loneClamp((L * size) / 1000, R / 1000), from = ((c.x + c.half) * 1000 + 8) / size, to = 0.85 * L; return { ...roomOn(real), x: (from + to) / 2, wide: to - from, tall: 96 }; }
-  return { x: n > 2 && n % 2 ? -step / 2 : 0, wide, tall: wide < 240 ? 96 : 62, r: Ro, bare: hex(m.color), metal: m.look !== 'wound', paint: paintAt(real.paint) }; // three clamps have one in the middle, so the name stands beside it
+  return { x: (n > 2 && n % 2 ? -step / 2 : 0) - 0.35 * less, wide, tall: wide < 240 ? 96 : 62, r: Ro, bare: hex(m.color), metal: m.look !== 'wound', paint: paintAt(real.paint) }; // three clamps have one in the middle, so the name stands beside it
 }
