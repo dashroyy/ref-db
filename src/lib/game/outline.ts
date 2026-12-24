@@ -8,7 +8,7 @@ import { closurePlate } from '../closures.ts';
 import { heatRatio } from '../nozzle.ts';
 import type { Space } from './chamber.ts';
 import { STATIONS, type Station } from './heat.ts';
-import { caseRi, closureOf, coneOf, domeWallOf, endInsulOf, grainOd, insertOf, metalOf, segmentsOf, strengths, type MotorDesign } from './motor.ts';
+import { caseRi, closureOf, coneOf, domeWallOf, endInsulOf, grainOd, insertOf, metalOf, ringOf, segmentsOf, strengths, type MotorDesign } from './motor.ts';
 import { INSERTS } from './stock.ts';
 
 export type Pt = [x: number, r: number]; // mm
@@ -30,8 +30,8 @@ export const at200 = (d: MotorDesign): MotorDesign => {
 const domeDepth = (d: MotorDesign) => 100 * (d.dome ?? 0.5); // of a 200 mm case
 /** Depth of the outside of the dome, and the far end of the tube at the head (mm). */
 export const domeOf = (d: MotorDesign) => ({ depth: domeDepth(d) * sizeOf(d) + d.wall, x: -d.grainLength / 2 - 10 * sizeOf(d) });
-/** Width of the bolted flange outside the case, of a 200 mm case. */
-export const flangeOf = (d: MotorDesign) => (d.joint === 'thread' ? 4 : Math.max(18, 2.25 * ((d.bolts?.size ?? 8) / sizeOf(d))));
+/** Width of the bolted flange, or of the ring round a thread, outside the case, of a 200 mm case. */
+export const flangeOf = (d: MotorDesign) => (d.joint === 'thread' ? ringOf(d) / sizeOf(d) : Math.max(18, 2.25 * ((d.bolts?.size ?? 8) / sizeOf(d))));
 
 // ---- the case, of a 200 mm motor ----
 const BOSS = 30, BORE = 24, PLUG = 34; // radius at which the dome meets the boss, of the hole in it, and how far the plug stands out in front
@@ -58,7 +58,7 @@ export function caseWall(real: MotorDesign): CaseWall {
   const N = 400, q0 = Math.acos(BORE / Ro), sum = [0]; for (let i = 1; i <= N; i++) { const p = (q0 * (i - 1)) / N, q = (q0 * i) / N; sum.push(sum[i - 1] + Math.hypot((a + w) * (Math.sin(q) - Math.sin(p)), Ro * (Math.cos(q) - Math.cos(p)))); }
   const dome = sum[N], of = (r: number) => dome - sum[Math.round((N * Math.acos(r / Ro)) / q0)], end = dome + fx - x0;
   const angle = (g: number) => { let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (sum[m] <= g) lo = m; else hi = m; } return (q0 * (lo + (g - sum[lo]) / (sum[hi] - sum[lo]))) / N; };
-  const rise = (x: number) => (thread ? 4 * ease((x - fx + 34) / 12) : fw * held((x - fx + 50) / 26, 0, 1) ** 3); // the ring grows out of the tube without a sharp corner
+  const rise = (x: number) => (thread ? fw * ease((x - fx + 34) / 12) : fw * held((x - fx + 50) / 26, 0, 1) ** 3); // the ring grows out of the tube without a sharp corner
   return {
     L, Ri, Ro, wall: w, x0, fx, bx, fw, thread, s: { boss: of(FOOT.out + BLEND.out), split: of(SPLIT), dome, ring: end - (thread ? 34 : 50), full: end - (thread ? 22 : 24), end },
     at(s) {

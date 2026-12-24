@@ -25,7 +25,7 @@ import { process, sizeScale } from '../process.ts';
 import { hoopLame, pLame, tLame } from '../pv.ts';
 import { gauss, rng } from '../stack.ts';
 import { bondPeakOf } from './heat.ts';
-import { caseRi, fire, grainOd, metalOf, strengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { burningAreas, caseRi, closureStrength, fire, grainOd, metalOf, strengths, wallStrengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 import { CASE_METALS, FIBRE_E, TOUGH } from './stock.ts';
 
 export type RouteKey = 'weld' | 'flow' | 'bar' | 'wound';
@@ -34,7 +34,7 @@ export type ChargeLook = 'none' | 'bore' | 'xray' | 'both';
 /** `proof` is the proof pressure ÷ the hottest predicted peak; 0 is no proof test. */
 export interface Make { route: RouteKey; look: Look; proof: number; charge: ChargeLook }
 
-export const GAME_NOTE = 'Flaw rates, flaw sizes, prices and days are game values for comparing choices. The strength of a flawed wall, what each method finds in metal and the joint efficiencies are those of the site.';
+export const GAME_NOTE = 'Flaw rates, flaw sizes, prices, the work on bolts and threads, and days are game values for comparing choices. The strength of a flawed wall, what each method finds in metal and the joint efficiencies are those of the site.';
 
 // ---- the options ----
 
@@ -54,8 +54,8 @@ export const ROUTES: Record<RouteKey, Route> = {
 /** The inspections of the case. `days`: once and for each case. Prices and days are GAME: low enough that a look is worth it on some orders, and not on all. */
 export interface Method { name: string; about: string; page: string; cost: number; days: [number, number] }
 export const LOOKS: Record<Look, Method> = {
-  none: { name: 'None', about: 'Nothing is looked for. A weld then counts for 0.65 of the metal.', page: 'make/ndt', cost: 0, days: [0, 0] },
-  pt: { name: 'Penetrant', about: 'A dye shows flaws that are open to a surface, and no others. A weld still counts for 0.65.', page: 'make/ndt', cost: 50, days: [1, 0.04] },
+  none: { name: 'None', about: 'Nothing is looked for. A weld then counts for less of the metal.', page: 'make/ndt', cost: 0, days: [0, 0] },
+  pt: { name: 'Penetrant', about: 'A dye shows flaws that are open to a surface, and no others. A weld still counts for less of the metal.', page: 'make/ndt', cost: 50, days: [1, 0.04] },
   rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: 90% of those deeper than 0.7 of the wall. Good for a thin wall.', page: 'make/ndt', cost: 180, days: [2, 0.1] },
   ut: { name: 'Ultrasonic', about: 'Finds 90% of the flaws deeper than 0.76 mm, whatever the wall. Good for a thick wall.', page: 'make/ndt', cost: 160, days: [2, 0.08] },
   both: { name: 'X-ray and ultrasonic', about: 'What one misses, the other may find.', page: 'make/ndt', cost: 340, days: [4, 0.18] },
@@ -114,24 +114,25 @@ export interface Basis {
   bb: BurnBack; cold: number; hot: number; temps: number[];
   peak: number[]; impulse: number[]; bare: number[]; // at the temperatures: MPa at the front of the charge, N·s, and °C of a case whose insulation is bare from ignition
   hotPeak: number; charge: number; limit: number; // MPa, kg, and °C that the case can take
+  level: number[]; power: number[]; // at each step of the burn-back: the pressure of the sound motor ÷ its peak, and the power by which it follows the burning area. At the start that is more, because the gas then rushes through a narrow port
   pRate: number; pArea: number; iRate: number; iArea: number; // exponents: how pressure and impulse follow the burn rate and the burning area
 }
 const load = (f: Firing) => f.frames.reduce((m, q) => Math.max(m, q.pHead), 0);
 /** The hottest the case gets, °C, behind a crack whose tip runs `depth` mm ahead of the burning surface. */
 export const wallHeat = (d: MotorDesign, f: Firing, depth: number) => bondPeakOf(d, depth > 0 ? { ...f, frames: f.frames.map((q) => ({ ...q, y: q.y + depth, yAft: q.yAft + depth })) } : f, metalOf(d).heat);
+const headsOf = (bb: BurnBack, f: Firing) => { const q = f.frames; let i = 0; return bb.steps.map((s) => { while (i < q.length - 2 && q[i + 1].y <= s.y) i++; const a = q[i], c = q[i + 1] ?? a; return a.pHead + (c.pHead - a.pHead) * Math.min(1, Math.max(0, (s.y - a.y) / (c.y - a.y || 1))); }); };
 /** `limit` is where a case is lost to heat: the limit of its material, or a lower one of the customer. */
 export function basisOf(d: MotorDesign, bb: BurnBack, cold: number, hot: number, limit = metalOf(d).maxT): Basis {
   const temps = [cold, (cold + hot) / 2, hot], run = (tempC: number, k: Partial<Built> = {}) => fire(d, { tempC, holds: true, built: { rate: 1, area: 1, throat: 1, wall: 1, strength: 1, ...k } }, bb), f = temps.map((T) => run(T));
-  const rate = run(temps[1], { rate: 1.02 }), area = run(temps[1], { area: 1.02 }), slope = (a: number, b: number) => (a > 0 && b > 0 ? Math.log(a / b) / Math.log(1.02) : 0);
-  return { bb, cold, hot, temps, peak: f.map(load), impulse: f.map((q) => q.impulse), bare: f.map((q) => wallHeat(d, q, bb.web)), hotPeak: Math.max(...f.map(load)), charge: f[1].propMass, limit, pRate: slope(load(rate), load(f[1])), pArea: slope(load(area), load(f[1])), iRate: slope(rate.impulse, f[1].impulse), iArea: slope(area.impulse, f[1].impulse) };
+  const rate = run(temps[1], { rate: 1.02 }), area = run(temps[1], { area: 1.02 }), slope = (a: number, b: number) => (a > 0 && b > 0 ? Math.log(a / b) / Math.log(1.02) : 0), heads = headsOf(bb, f[1]);
+  return { bb, cold, hot, temps, peak: f.map(load), impulse: f.map((q) => q.impulse), bare: f.map((q) => wallHeat(d, q, bb.web)), hotPeak: Math.max(...f.map(load)), charge: f[1].propMass, limit, level: heads.map((p) => p / load(f[1])), power: headsOf(bb, area).map((p, i) => Math.min(3, Math.max(1, slope(p, heads[i])))), pRate: slope(load(rate), load(f[1])), pArea: slope(load(area), load(f[1])), iRate: slope(rate.impulse, f[1].impulse), iArea: slope(area.impulse, f[1].impulse) };
 }
 const between = (b: Basis, v: number[], T: number) => { const i = T <= b.temps[1] ? 0 : 1, w = b.temps[i + 1] - b.temps[i], k = w > 0 ? (T - b.temps[i]) / w : 0; return v[i] + k * (v[i + 1] - v[i]); };
 /** The peak of the sound motor at a temperature, MPa: its logarithm is straight in the temperature. */
 export const peakAt = (b: Basis, T: number) => Math.exp(between(b, b.peak.map((p) => Math.log(Math.max(1e-6, p))), T));
 /** The peak with these cracks ÷ the peak without them. */
 export function crackRise(d: MotorDesign, b: Basis, c: Cracks | undefined) {
-  if (!c) return 1; let top = 0, most = 0; for (const s of b.bb.steps) if (s.burnArea > 0) { top = Math.max(top, s.burnArea); most = Math.max(most, s.burnArea + 2 * c.count * d.grainLength * Math.max(0, Math.min(c.depth, b.bb.web - s.y))); }
-  return top > 0 ? (most / top) ** b.pArea : 1;
+  if (!c) return 1; let most = 0; const all = burningAreas(b.bb, d.grainLength, c); b.bb.steps.forEach((s, i) => { if (s.burnArea > 0) most = Math.max(most, b.level[i] * (all[i] / s.burnArea) ** b.power[i]); }); return most || 1;
 }
 
 // ---- what can hide in a case ----
@@ -168,7 +169,7 @@ export function asWeldFlaw(d: MotorDesign, m: Make, c: CaseTruth, T: number) {
   if (!c.flaws.length) return 0; const ri = caseRi(d), t = d.wall * c.wall, s = d.uts * d.jointEff * c.strength, sf = Math.min(...c.flaws.map((f) => flawStress(f.a, f.ac, t, ri, s, kicAt(d, m, T)))); return sf >= s ? 0 : Math.max(0, t - tLame(pLame(sf, ri, ri + t), ri, s));
 }
 /** The pressure at which this case fails at a temperature, MPa. The dome counts, the closure does not. */
-export const casePressure = (d: MotorDesign, m: Make, c: CaseTruth, T: number) => { const s = strengths(d, c, asWeldFlaw(d, m, c, T)); return Math.min(s.case, s.dome); };
+export const casePressure = (d: MotorDesign, m: Make, c: CaseTruth, T: number) => { const s = wallStrengths(d, c, asWeldFlaw(d, m, c, T)); return Math.min(s.case, s.dome); };
 
 // ---- inspection and proof ----
 
@@ -182,7 +183,7 @@ const lossChance = (e: Eye, loss: number) => (e === 'pt' ? 0 : pod(loss, e === '
 const either = (p: number[]) => 1 - p.reduce((q, v) => q * (1 - v), 1);
 export const chanceOf = (l: Look, f: Pick<CaseFlaw, 'a' | 'open'>, wall: number) => either(eyes(l).map((e) => eyeChance(e, f, wall)));
 const sees = (l: Look, f: CaseFlaw, wall: number) => eyes(l).some((e) => f.u[e] < eyeChance(e, f, wall)), seesLoss = (l: Look, c: CaseTruth) => c.loss > 0 && eyes(l).some((e) => c.u[e] < lossChance(e, c.loss));
-/** The depth of the largest flaw that the inspection does not promise to find, mm: the depth it finds 9 times out of 10, or the whole wall. Null for a wound case. */
+/** The depth of flaw that the inspection finds 9 times out of 10, mm, or the whole wall if nobody looks inside it. One in ten of that size is missed, and more of the smaller ones. Null for a wound case. */
 export function missedBy(d: MotorDesign, l: Look = makeOf(d).look) { if (isWound(d)) return null; const e = eyes(l).filter((q) => q !== 'pt'); return Math.min(d.wall, ...e.map((q) => a90(q, d.wall))); }
 export const usualShape = (m: Make) => (ROUTES[m.route].flat[0] + ROUTES[m.route].flat[1]) / 2;
 /** The depth, mm, at which a flaw of the usual shape fails this case at a pressure and temperature. The whole wall if none of up to 0.9 of the wall does. */
@@ -196,7 +197,7 @@ export const criticalFlaw = (d: MotorDesign, b: Basis) => (isWound(d) ? null : M
 export const proofLeaves = (d: MotorDesign, b: Basis) => { const m = makeOf(d); return m.proof && !isWound(d) ? deepest(d, m, m.proof * b.hotPeak, T_REF) : null; };
 /** The proof factor at which a nominal case would be stretched for good (SITE: Fty of the library against the Lamé stress at the bore), and at which it, or its domes, would burst. */
 export function proofLimits(d: MotorDesign, b: Basis) {
-  const m = makeOf(d), q = TOUGH[matOf(d)], ri = caseRi(d), s = { wall: 1, strength: realShare(matOf(d), m.route) / d.jointEff }, w = strengths(d, s); return { yields: q ? pLame(q.fty * realShare(matOf(d), m.route), ri, ri + d.wall) / b.hotPeak : Infinity, bursts: Math.min(w.case, w.dome) / b.hotPeak };
+  const m = makeOf(d), q = TOUGH[matOf(d)], ri = caseRi(d), s = { wall: 1, strength: realShare(matOf(d), m.route) / d.jointEff }, w = wallStrengths(d, s); return { yields: q ? pLame(q.fty * realShare(matOf(d), m.route), ri, ri + d.wall) / b.hotPeak : Infinity, bursts: Math.min(w.case, w.dome) / b.hotPeak };
 }
 const stretched = (d: MotorDesign, c: CaseTruth, p: number) => { const q = TOUGH[matOf(d)], ri = caseRi(d); return !!q && hoopLame(p, ri, ri + d.wall * c.wall) > q.fty * d.jointEff * c.strength; };
 
@@ -290,12 +291,12 @@ export interface Risk { n: number; lost: number; by: { flaw: number; charge: num
  * call with the same seed, so two makes differ by what the inspection found and not by luck.
  */
 export function robustness(d: MotorDesign, b: Basis, o: { n?: number; seed?: number; impulse?: number } = {}): Risk {
-  const n = o.n ?? 2500, seed = o.seed ?? SAMPLE, m = makeOf(d), by = { flaw: 0, charge: 0, design: 0 }, shop = noShop(), chance = crackChance(d, b), lnP = b.peak.map((p) => Math.log(Math.max(1e-6, p))); let short = 0, undelivered = 0;
+  const n = o.n ?? 2500, seed = o.seed ?? SAMPLE, m = makeOf(d), by = { flaw: 0, charge: 0, design: 0 }, shop = noShop(), chance = crackChance(d, b), lnP = b.peak.map((p) => Math.log(Math.max(1e-6, p))), shut = closureStrength(d); let short = 0, undelivered = 0;
   for (let i = 0; i < n; i++) {
     const u = makeUnit(d, b, seed, i, chance), T = sampleTemp(b, i); for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k] / n;
     if (!u.delivered) { undelivered++; continue; }
-    const k = u.built, still = Math.exp(between(b, lnP, T)) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea, cracks = u.crack ? asCracks(d, b, u.crack, T) : undefined, p = still * crackRise(d, b, cracks), s = strengths(d, u.truth, asWeldFlaw(d, m, u.truth, T)), holds = Math.min(s.case, s.dome, s.closure);
-    if (p >= holds) { if (still < holds) by.charge++; else { const w = strengths(d, { wall: k.wall, strength: k.strength / (1 - u.truth.loss) }); if (still < Math.min(w.case, w.dome, w.closure)) by.flaw++; else by.design++; } }
+    const k = u.built, still = Math.exp(between(b, lnP, T)) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea, cracks = u.crack ? asCracks(d, b, u.crack, T) : undefined, p = still * crackRise(d, b, cracks), s = wallStrengths(d, u.truth, asWeldFlaw(d, m, u.truth, T)), holds = Math.min(s.case, s.dome, shut);
+    if (p >= holds) { if (still < holds) by.charge++; else { const w = wallStrengths(d, { wall: k.wall, strength: k.strength / (1 - u.truth.loss) }); if (still < Math.min(w.case, w.dome, shut)) by.flaw++; else by.design++; } }
     else if (cracks && cracks.depth >= 0.999 * b.bb.web && between(b, b.bare, T) > b.limit) by.charge++;
     else if (o.impulse && between(b, b.impulse, T) * (k.rate / k.throat) ** b.iRate * k.area ** b.iArea < o.impulse) short++;
   }

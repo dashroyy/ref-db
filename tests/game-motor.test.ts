@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { burnBack, portOutline, type Port } from '../src/lib/grain.ts';
 import { constantPort } from '../src/lib/erosive.ts';
-import { LOOK_MOTOR as D, GAME_PROPELLANT as P, fire, frameAt, grainOd, portRadii, portMach, machAt, crackArea } from '../src/lib/game/motor.ts';
+import { threadedClosure } from '../src/lib/closures.ts';
+import { SANDBOX, choose, setField } from '../src/lib/game/contract.ts';
+import { LOOK_MOTOR as D, GAME_PROPELLANT as P, caseRi, closureOf, crackArea, fire, frameAt, grainOd, machAt, metalOf, portMach, portRadii, ringOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const bb = burnBack({ od: grainOd(D), length: D.grainLength, segments: 1, burningEnds: 0, port: D.port });
@@ -53,6 +55,14 @@ test('a long weld flaw leaves less wall, and the case bursts when the pressure r
   near(f.burst!.p, f.burstPressure, 1e-9);
   assert.equal(f.frames[f.frames.length - 1].t, f.burst!.t);
   near(frameAt(good, f.burst!.t).pHead, f.burstPressure, 1e-3); // on the sound motor's curve until it lets go
+});
+
+test('a thread holds what its half in shear and the ring round it hold, and the ring grows with what the case holds', () => {
+  const own = (d: MotorDesign, rise: number) => { const ri = caseRi(d), wound = metalOf(d).look === 'wound', uts = wound ? closureOf(d).uts : d.uts, m = { uts, yield: uts }, c = threadedClosure({ ds: 2 * ri, dT: wound ? d.caseOd : 2 * ri, t: wound ? rise : d.wall + rise, pitch: 0.01 * d.caseOd, Le: 0.06 * d.caseOd, caseMat: m, closureMat: m }).checks.find((q) => q.key === 'net')!; return uts / c.s; };
+  for (const caseMat of ['d6ac', 'aluminium', 'al2219', 'maraging', 'carbon', 'glass']) for (const caseOd of [100, 200, 350]) { const d = setField(choose(choose(SANDBOX, 'caseMat', caseMat), 'joint', 'thread'), 'caseOd', caseOd, true, true), s = strengths(d), wound = metalOf(d).look === 'wound', at = `${caseMat} ${caseOd}`, shear = (0.577 * Math.min(d.uts, closureOf(d).uts) * 0.06 * d.caseOd) / caseRi(d);
+    near(s.closure, Math.min(shear, own(d, ringOf(d))), 1e-9, at); assert.ok(s.closure >= 1.04 * Math.min(s.case, s.dome), `${at}: the case goes first`); assert.ok(ringOf(d) >= 0.02 * d.caseOd && ringOf(d) <= 0.09 * d.caseOd, at); assert.ok(own(d, wound ? 1 : 0.1) < own(d, ringOf(d)), at);
+    const thick = setField(d, 'wall', 1.6 * d.wall, true); assert.ok(ringOf(thick) >= ringOf(d), at); if (wound) { assert.ok(ringOf(d) > 0.03 * d.caseOd, at); assert.ok(ringOf(choose(d, 'closureMat', 'steel')) < ringOf(d), `${at}: a stronger ring is thinner`); } }
+  const al = choose(choose(SANDBOX, 'caseMat', 'aluminium'), 'joint', 'thread'); assert.ok(ringOf(setField(al, 'wall', 8, true)) > 1.2 * 4, 'the 4 mm that every thread had was too thin'); assert.ok(own(setField(al, 'wall', 8, true), 4) < Math.min(strengths(setField(al, 'wall', 8, true)).case, strengths(setField(al, 'wall', 8, true)).dome));
 });
 
 test('the crack area falls to zero as the web burns away', () => {
