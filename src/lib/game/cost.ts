@@ -17,6 +17,8 @@ export const CLOSURE: Record<string, Rate> = { al: [9, 2.8, 320], ti: [48, 2.8, 
 const CHARGE: Record<string, Rate> = { a: [24, 1.06, 900], b: [30, 1.06, 950], c: [38, 1.06, 1000], d: [22, 1.06, 900], e: [40, 1.06, 1050], f: [27, 1.06, 900] };
 const ASSEMBLY = 2350, CORE = { round: 1500, shaped: 3600 }; // the first motor of a batch, put together and checked; the core that forms the port, once
 export const HOUR = 90; // £, the example of the cost page
+/** The joint at the aft closure. GAME: £ for each bolt with its two holes; £ for a thread cut in the case and on the closure, and gauged, which goes with the cube of the diameter; and the days that the thread takes, for the set-up and for each case (plan.ts). */
+export const JOINT = { bolt: 14, thread: 600, days: [1, 0.1] as [number, number] };
 /** cm³ of metal cut away in a minute, by how easy the library says that it is to cut (1 to 5). Game values. */
 const CUT = [0, 12, 30, 60, 110, 300];
 
@@ -39,7 +41,7 @@ export function billOf(d: MotorDesign, mass: Masses, charge: number, qty: number
   const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), k = d.caseOd / 200, size = sizeOf(d), avg = (first: number, lr: number) => cumulativeCost(first, n, lr) / n, buy = ([price, more, work]: Rate, kg: number, s = size) => kg * price * more + work * s;
   const [price, hard] = own(CASE, d.caseMat, 'd6ac'), bar = m.route === 'bar' ? barStock(d) : null, rest = bar ? Math.max(0, mass.case - bar.tube) : 0; // the domes of a turned case are forgings
   const metal = bar ? bar.kg * price + rest * 2.2 * price : mass.case * q.buy * price, work = avg(bar ? (q.work * size + bar.hours * HOUR) : q.work * hard * size * tooThin(d, m.route), q.lr), newCase = metal + work, look = LOOKS[m.look], seen = CHARGE_LOOKS[m.charge];
-  const [per, more, cast] = own(CHARGE, d.propellant, 'a'), round = d.port.kind === 'circular', newCharge = charge * per * more + avg(cast * size * (round ? 0.8 : 1) * (1 + 0.15 * ((d.segments ?? 1) - 1)), 0.95), shut = own(CLOSURE, d.closureMat, 'al'), joint = d.joint === 'thread' ? 260 * k : 14 * (d.bolts?.n ?? 24);
+  const [per, more, cast] = own(CHARGE, d.propellant, 'a'), round = d.port.kind === 'circular', newCharge = charge * per * more + avg(cast * size * (round ? 0.8 : 1) * (1 + 0.15 * ((d.segments ?? 1) - 1)), 0.95), shut = own(CLOSURE, d.closureMat, 'al'), joint = d.joint === 'thread' ? JOINT.thread * k ** 3 : JOINT.bolt * (d.bolts?.n ?? 24);
   const rows: Row[] = [
     { key: 'case', name: 'Case', once: q.tool * k * (0.5 + 0.5 * hard), each: newCase }, { key: 'look', name: 'Inspection of the case', once: 0, each: look.cost * size }, { key: 'proof', name: 'Proof test', once: m.proof ? PROOF.rig * k : 0, each: m.proof ? PROOF.cost * size : 0 },
     { key: 'insulation', name: 'Insulation', once: 0, each: buy(own(INSUL, d.insul, 'epdm'), mass.insulation) }, { key: 'charge', name: 'Charge', once: (round ? CORE.round : CORE.shaped) * k, each: newCharge }, { key: 'chargeLook', name: 'Inspection of the charge', once: 0, each: seen.cost * size },
@@ -53,5 +55,5 @@ export function costOf(d: MotorDesign, mass: Masses, charge: number, qty = 12): 
   const b = billOf(d, mass, charge, qty), of = (...keys: string[]) => b.rows.filter((r) => keys.includes(r.key)).reduce((s, r) => s + r.each + r.once / Math.max(1, Math.round(qty)), 0);
   const parts = { case: of('case', 'look', 'proof'), insulation: of('insulation'), charge: of('charge', 'chargeLook'), nozzle: of('nozzle'), closures: of('closures'), assembly: of('assembly') }; return { total: Object.values(parts).reduce((a, v) => a + v, 0), parts };
 }
-/** Two figures are all that the estimate is worth. */
+/** Two figures, for a number that is worth no more. */
 export const roughly = (v: number) => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - 1); return Math.round(v / k) * k; };

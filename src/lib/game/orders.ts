@@ -18,14 +18,14 @@ import { CONTRACT, FIELDS, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, choo
 import { bondOf } from './heat.ts';
 import { basisOf, setMake, stream, looksFor, thinnest, wallFor, wallHeat, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
 import { fire, metalOf, propOf, P_AMB, type Firing, type MotorDesign } from './motor.ts';
-import { compare, weighed } from './score.ts';
+import { LOST, compare, weighed } from './score.ts';
 import { BOLT_AREA, BOLT_CLASS } from './stock.ts';
 
 export type Level = Order['level'];
 /** `slack`: how much room a line leaves beside what the rival does. */
 export const LEVELS: Record<Level, { name: string; about: string; slack: number }> = {
   0: { name: 'Demonstration', about: 'The same order for everyone, to start with', slack: 0.1 }, 1: { name: 'Routine', about: 'Generous limits', slack: 0.15 },
-  2: { name: 'Demanding', about: 'Tight limits and one special demand', slack: 0.08 }, 3: { name: 'Severe', about: 'Very tight limits, two special demands, more heat and more cold', slack: 0.04 },
+  2: { name: 'Demanding', about: 'Tight limits', slack: 0.08 }, 3: { name: 'Severe', about: 'Very tight limits', slack: 0.04 },
 };
 export interface Customer { name: string; mark: string; hue: number; voice: string }
 export const CUSTOMERS = {
@@ -47,13 +47,13 @@ export interface Brief { name: string; customer: CustomerKey; weights: Weights; 
 const w = (mass: number, cost: number, days: number, reliability: number): Weights => ({ mass, cost, days, reliability });
 const WELD: RouteKey[] = ['weld'], FLOW: RouteKey[] = ['flow'], BAR: RouteKey[] = ['bar'], WIND: RouteKey[] = ['wound'];
 export const BRIEFS = {
-  demonstration: { name: 'Demonstration', customer: 'halden', weights: w(20, 25, 35, 20), qty: [4, 8, 1], factors: [1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', WELD, 3], ['al2219', WELD, 1], ['aluminium', BAR, 1]], ports: 'any', for: [['Boost motor, demonstration batch', 'They push a test vehicle off its rail.'], ['Sled motor, demonstration batch', 'They push a sled along our test track.'], ['Sounding rocket booster, demonstration batch', 'They lift a weather instrument off the pad.']] },
+  demonstration: { name: 'Demonstration', customer: 'halden', weights: w(20, 25, 35, 20), qty: [4, 8, 1], factors: [1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', WELD, 3], ['al2219', WELD, 1], ['aluminium', BAR, 1]], ports: 'any', for: [['Boost motor, trial batch', 'They push a test vehicle off its rail.'], ['Sled motor, trial batch', 'They push a sled along our test track.'], ['Sounding rocket booster, trial batch', 'They lift a weather instrument off the pad.']] },
   production: { name: 'Production', customer: 'corrow', weights: w(20, 45, 15, 20), qty: [60, 144, 12], od: [110, 200], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', [...WELD, ...FLOW], 3], ['glass', WIND, 2], ['al2219', WELD, 1]], ports: 'any', for: [['Booster, series order', 'They start a family of small sounding rockets, one a week.'], ['Sled motor, yearly lot', 'They drive the sleds of three test tracks for a year.'], ['Gas source, series order', 'They fill the tanks of our blow-down tunnels.']] },
   lightweight: { name: 'Lightweight', customer: 'tessaly', weights: w(50, 10, 15, 25), qty: [8, 24, 2], factors: [1.4, 1.5], propellants: 'abbe', p20: [7, 11], ways: [['titanium', WELD, 2], ['aluminium', FLOW, 2], ['maraging', [...WELD, ...FLOW], 2], ['glass', WIND, 1]], ports: 'any', own: 'length', for: [['Sounding rocket upper stage', 'It lights at height, and its own mass comes off the instruments.'], ['Boost stage for a research rocket', 'It has to fit between the fins and the payload.'], ['Kick stage for a high-altitude probe', 'It rides up under another motor, so it must be short as well.']] },
   coldstore: { name: 'Cold store', customer: 'norrvik', weights: w(20, 20, 15, 45), qty: [12, 36, 2], factors: [1.6, 1.75], propellants: 'aabd', p20: [6, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', WELD, 2], ['aluminium', FLOW, 1]], ports: 'any', temps: [-54, 71], for: [['Boost motor for an unheated store', 'They carry rescue lines out to ships.'], ['Weather rocket motor for the far north', 'They lie in a shed all winter and fly in the summer.'], ['Line-throwing motor, cold store', 'They wait for years, and then they have to work once.']] },
-  clean: { name: 'Clean exhaust', customer: 'ilmar', weights: w(25, 30, 20, 25), qty: [24, 48, 4], factors: [1.4, 1.5], propellants: 'ccf', p20: [5, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['aluminium', FLOW, 1], ['al2219', WELD, 2]], ports: 'any', own: 'ash', for: [['Low-smoke sled motor', 'They push a sled past a row of high-speed cameras.'], ['Low-smoke boost motor', 'We film every launch from behind, and we want to see it.'], ['Clean gas source', 'The gas goes through our instruments, so there must be nothing in it.']] },
+  clean: { name: 'Clean exhaust', customer: 'ilmar', weights: w(25, 30, 20, 25), qty: [24, 48, 4], factors: [1.4, 1.5], propellants: 'ccf', p20: [5, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['aluminium', FLOW, 1], ['al2219', WELD, 2]], ports: 'any', own: 'ash', for: [['Low-smoke sled motor', 'They push a sled past a row of high-speed cameras.'], ['Low-smoke boost motor', 'We film every launch from behind, and we want to see it.'], ['Clean gas source', 'The gas goes through our instruments, so there must be very little in it.']] },
   longburn: { name: 'Long burn', customer: 'brannock', weights: w(35, 25, 15, 25), qty: [12, 48, 4], factors: [1.4, 1.5], propellants: 'ddfa', p20: [5, 8], ways: [['d6ac', [...WELD, ...FLOW], 3], ['titanium', WELD, 2], ['glass', WIND, 1]], ports: 'thick', own: 'burnMin', for: [['Sustainer for a long track', 'They hold a sled at one speed while it is measured.'], ['Sounding rocket sustainer', 'The instruments do not like a hard push.'], ['Gas source, long run', 'They turn a test turbine for as long as they burn.']] },
-  shortpulse: { name: 'Short pulse', customer: 'quillon', weights: w(35, 20, 25, 20), qty: [8, 24, 2], factors: [1.5, 1.6], propellants: 'eebc', p20: [7, 11], ways: [['maraging', [...WELD, ...FLOW], 2], ['d6ac', WELD, 3], ['titanium', WELD, 2]], ports: 'thin', own: 'burnMax', for: [['Sled pusher, short pulse', 'The sled has to be at full speed before the first gate.'], ['Launch boost motor, short pulse', 'It is done before the rocket leaves the rail.'], ['Drop-test accelerator', 'It helps gravity for a moment, and then lets go.']] },
+  shortpulse: { name: 'Short pulse', customer: 'quillon', weights: w(35, 20, 25, 20), qty: [8, 24, 2], factors: [1.5, 1.6], propellants: 'eebc', p20: [7, 11], ways: [['maraging', [...WELD, ...FLOW], 2], ['d6ac', WELD, 3], ['titanium', WELD, 2]], ports: 'thin', own: 'burnMax', for: [['Sled pusher, short pulse', 'The sled has to be at full speed before the first gate.'], ['Launch boost motor, short pulse', 'It gives all its push at the start of the flight.'], ['Drop-test accelerator', 'It helps gravity for a moment, and then lets go.']] },
   rush: { name: 'Rush order', customer: 'osmund', weights: w(20, 20, 45, 15), qty: [4, 12, 1], od: [110, 260], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['aluminium', BAR, 3], ['d6ac', [...WELD, ...BAR], 2], ['glass', WIND, 1]], ports: 'any', own: 'length', for: [['Replacement boost motor', 'The bay is built, so the motor has to fit it.'], ['Sled motor, wanted soon', 'The track is ours for one week, and the week is fixed.'], ['Sounding rocket motor, late order', 'The launch window opens whether we are there or not.']] },
 } satisfies Record<string, Brief>;
 export type BriefKey = keyof typeof BRIEFS;
@@ -138,10 +138,10 @@ const TEMPS: Record<Level, [number, number][]> = { 0: [[-40, 60]], 1: [[-20, 50]
 const up = (v: number, step: number) => +(Math.ceil(v / step - 1e-9) * step).toFixed(4), down = (v: number, step: number) => +(Math.floor(v / step + 1e-9) * step).toFixed(4);
 /** Two figures, rounded down. */
 const twoDown = (v: number) => down(v, 10 ** (Math.floor(Math.log10(v)) - 1));
-const FEW = 0.006, MANY = 0.025; // the share of motors that a rival is content to lose
+const [FEW, MANY] = LOST.rival; // the share of motors that a rival is content to lose: inside what the score counts as a rival's value, so that an equal design always has 50 points
 const PLAIN: Order = { ...CONTRACT, areaRatio: 9, burstFactor: 1, impulse: 1 }; // lines that any motor meets, to read its values
 
-/** Other cases that anyone would think of, for the same charge and nozzle. */
+/** Other cases that anyone would think of, for the same charge and nozzle, each with a thread and with a bolted flange. */
 const OTHERS: [mat: string, route: RouteKey, looks: Look[]][] = [['s4130', 'bar', ['none', 'pt']], ['s4130', 'weld', ['rt', 'ut']], ['d6ac', 'flow', ['none', 'ut']], ['d6ac', 'weld', ['ut']], ['aluminium', 'bar', ['none', 'pt']], ['al2219', 'bar', ['none', 'pt']], ['maraging', 'flow', ['none', 'ut']], ['titanium', 'weld', ['ut']], ['glass', 'wound', ['none']], ['carbon', 'wound', ['none']]];
 /** The points that the best of them has to reach against a rival, before the call. A real design gets about ten points further, because it changes the charge as well: so no order is hopeless, and none is a gift. */
 const BEATEN: [number, number] = [70, 87];
@@ -151,7 +151,7 @@ function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] 
   return OTHERS.flatMap(([mat, route, looks]) => {
     let d = setMake(choose(choose(choose(choose(d0, 'caseMat', mat), 'joint', 'thread'), 'closureMat', 'al'), 'coneMat', 'gphen'), { route, look: looks[0], proof: 0, charge: 'none' }); const limit = metalOf(d).maxT; d = put(d, 'wall', wallFor(d, 1.005 * o.burstFactor, most)); const [tube, ends] = linersFor(d, hot, Math.min(0.985 * o.tCase, 0.97 * limit, 0.985 * skin), 5); d = put(put(d, 'insulation', tube), 'endInsulation', ends);
     d = put(put(d, 'grainLength', (d.grainLength * less * bb.propVolume) / burnBackOf(d, 30).propVolume), 'throatD', d.throatD * Math.sqrt(less)); const bare = wallHeat(d, hot, bb.web), b: Basis = { ...basis, impulse: basis.impulse.map((v) => v * less), charge: basis.charge * less, limit, bare: [bare, bare, bare] };
-    return looks.flatMap((look) => (bare > limit ? (['none', 'both'] as ChargeLook[]) : (['none'] as ChargeLook[])).map((charge) => bidOf(setMake(d, { look, charge }), o, bb, b, 300))).filter((v) => v.lost < 0.03);
+    return [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].flatMap((e) => looks.flatMap((look) => (bare > limit ? (['none', 'both'] as ChargeLook[]) : (['none'] as ChargeLook[])).map((charge) => bidOf(setMake(e, { look, charge }), o, bb, b, 300)))).filter((v) => v.lost < 0.03);
   });
 }
 
@@ -161,7 +161,7 @@ function draft(level: Level, seed: number, go: number): Order | null {
   const od = whole(r, ...(B.od ?? [110, 310]), 10), qty = whole(r, ...B.qty), [tCold, tHot] = B.temps ?? pick(r, TEMPS[level]), burstFactor = pick(r, B.factors), ways = B.ways.flatMap((v) => Array<Way>(v[2]).fill(v)), [caseMat, routes] = pick(r, ways), route = pick(r, routes), propellant = pick(r, [...B.propellants]);
   // the special demands: those of the brief, and one or two more. A motor for a cool skin is insulated for it
   const more: Extra['key'][] = [], pool: Extra['key'][] = ['skin', 'thrust', 'wear']; for (let n = 1; n < level; n++) more.push(...pool.splice(Math.floor(r() * pool.length), 1)); const special = [...(B.own ? [B.own] : []), ...more];
-  const tCase = pick(r, [120, 150, 180]), most = Math.min(tCase, metalOf(choose(SANDBOX, 'caseMat', caseMat)).maxT), idea: Idea = { caseMat, make: { route }, propellant, ...portFor(r, B.ports), p20: B.p20[0] + (B.p20[1] - B.p20[0]) * r(), coneDeg: whole(r, 13, 17), dome: pick(r, [0.5, 0.5, 0.55, 0.6]), joint: r() < 0.8 ? 'flange' : 'thread' };
+  const tCase = pick(r, [120, 150, 180]), most = Math.min(tCase, metalOf(choose(SANDBOX, 'caseMat', caseMat)).maxT), idea: Idea = { caseMat, make: { route }, propellant, ...portFor(r, B.ports), p20: B.p20[0] + (B.p20[1] - B.p20[0]) * r(), coneDeg: whole(r, 13, 17), dome: pick(r, [0.5, 0.5, 0.55, 0.6]), joint: r() < 0.5 ? 'flange' : 'thread' };
   const task: Task = { od, impulse: 75e3 * (od / 200) ** 3 * (0.5 + 1.1 * r()), tCold, tHot, burstFactor: burstFactor * (1.02 + 0.04 * r()), tCase: more.includes('skin') ? Math.min(0.93 * most, tHot + 20 + 25 * r()) : (0.88 + 0.08 * r()) * most, exit: 0.46 + 0.2 * r(), liner: 0.0075 * od }; // a rival does not trust a very thin sheet of rubber
   let d = sizeMotor(idea, task); if (!d) return null; if (d.wall < thinnest(d, route)) d = put(d, 'wall', up(thinnest(d, route), 0.05)); const bb = burnBackOf(d, FINE), limits: Order = { ...PLAIN, od, tCold, tHot, tCase, extra: special.map((k) => ({ key: k, limit: k === 'burnMin' ? 0 : 1e9 })) }, seen = review(d, bb, limits), is = (k: string) => seen.checks.find((c) => c.key === k)!.is, range = propOf(d).range;
   if (!seen.pass || is('port') < 2.1 || is('nozzle') < 0.42 || is('area') > 2 || is('burst') < 1.01 * burstFactor || is('burst') > 1.2 * burstFactor || seen.hot.peak > Math.min(16, range[1]) || seen.nominal.peak < range[0] || d.grainLength > 9 * od || d.grainLength < 1.5 * od) return null;
@@ -175,8 +175,10 @@ function draft(level: Level, seed: number, go: number): Order | null {
   for (const { e } of plans) { if (!fits(bid(e, 500))) continue; const b = bid(e); if (!fits(b) || !beaten(b) || !review(e, bb, o).pass) continue; return { ...o, rival: { design: e, mass: b.mass, cost: b.cost, days: b.days, lost: b.lost } }; }
   return null;
 }
-/** Makes an order one draw at a time. It yields the number of draws so far, and returns the order. */
-export function* orderSteps(level: Level, seed: number): Generator<number, Order> { for (let go = 1; level; go++) { const o = draft(level, seed, go); if (o) return o; yield go; } return CONTRACT; }
+/** The version of the generator. A page keeps the number of the draw that worked together with it, so raise it by one with every change, here or in the model, after which any order comes from another draw. A test counts the draws of sixty orders. */
+export const GENERATOR = 1;
+/** Makes an order one draw at a time. It yields the number of draws so far, and returns the order. `from`: the first draw to make, for a page that knows which one worked. */
+export function* orderSteps(level: Level, seed: number, from = 1): Generator<number, Order> { for (let go = from; level; go++) { const o = draft(level, seed, go); if (o) return o; yield go; } return CONTRACT; }
 /** The order of a level and a seed, always the same. Level 0 is the demonstration. */
 export function makeOrder(level: Level, seed: number): Order { const steps = orderSteps(level, seed); for (;;) { const s = steps.next(); if (s.done) return s.value; } }
 export const dailyOrder = (date: string) => { const { level, seed } = dailyOf(date); return makeOrder(level, seed); };

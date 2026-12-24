@@ -7,6 +7,7 @@ import { burnBack, frontRadii, type BurnBack, type GrainGeometry, type Port } fr
 import { hoopLame, pLame } from '../pv.ts';
 import { thrustCoefficient, divergence, machFromArea } from '../nozzle.ts';
 import { constantPort } from '../erosive.ts';
+import { threadedClosure } from '../closures.ts';
 import { burnPort, type PortBurn } from './portburn.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS, type Propellant } from './stock.ts';
 import type { Make } from './make.ts';
@@ -97,21 +98,53 @@ export const grainOd = (d: MotorDesign) => 2 * (caseRi(d) - d.insulation);
  */
 export const crackArea = (c: Cracks | undefined, length: number, web: number, y: number) =>
   c ? 2 * c.count * length * Math.max(0, Math.min(c.depth, web - y)) : 0;
+/**
+ * The burning area at each step of the burn-back, with the cracks. They burn propellant that the port surface does not find later: a share u of
+ * that surface is left, so that all that burns is the charge (trapezia, like the burn itself).
+ */
+export function burningAreas(bb: BurnBack, length: number, c?: Cracks, k = 1): number[] {
+  if (!c) return bb.steps.map((s) => s.burnArea * k);
+  let u = 1, left = bb.propVolume * k; const add = (s: BurnBack['steps'][number]) => crackArea(c, length, bb.web, s.y);
+  return bb.steps.map((s, i) => {
+    if (i) { const was = bb.steps[i - 1], h = (s.y - was.y) / 2, a = was.burnArea * k, b = s.burnArea * k, next = Math.max(0, left - h * (a + b)), all = next + h * b; u = u > 0 && all > 0 ? Math.max(0, (u * (left - h * a) - h * (add(was) + add(s))) / all) : 0; left = next; }
+    return s.burnArea > 0 && u > 0 ? u * s.burnArea * k + add(s) : 0;
+  });
+}
 
 export type Weak = 'case' | 'dome' | 'closure';
 /**
  * The pressure at which each part would fail, MPa. Case: Lamé. Dome: at its crown an ellipse of depth ratio r carries
  * 1/(2r) of the hoop stress of the tube in membrane theory, so a dome flatter than 2:1 fails first, unless its wall is
  * thicker. The bending at the edge of the dome yields early but does not burst a tough case (shell.ts). Closure: the bolts in
- * tension, or half of the length of a thread in shear at 0.577 of the strength of the weaker part. The closure counts
- * only when the design says how it is held; bending of the flange, prying and preload are left out.
+ * tension, or for a thread the lower of two: half of its length in shear at 0.577 of the strength of the weaker part, and the ring
+ * round it at its strength (threadHolds). The closure counts only when the design says how it is held; bending of the flange,
+ * prying and preload are left out.
  */
-export function strengths(d: MotorDesign, as: Pick<Built, 'wall' | 'strength'> = { wall: 1, strength: 1 }, flaw = 0): Record<Weak, number> {
-  const ri = caseRi(d), ro = ri + d.wall * as.wall, s = d.uts * d.jointEff * as.strength, push = Math.PI * ri * ri;
-  const closure = d.joint === 'thread' ? (0.577 * Math.min(d.uts, closureOf(d).uts) * Math.PI * 2 * ri * threadLength(d) * 0.5) / push : d.bolts ? (d.bolts.n * BOLT_AREA[d.bolts.size] * BOLT_CLASS[d.bolts.cls]) / push : Infinity;
-  return { case: pLame(s, ri, Math.max(ri, ro - flaw)), dome: pLame(s, ri - d.wall * as.wall * (domeWallOf(d) - 1), ro) * Math.min(1, 2 * (d.dome ?? 0.5)), closure };
+export const strengths = (d: MotorDesign, as?: Pick<Built, 'wall' | 'strength'>, flaw = 0): Record<Weak, number> => ({ ...wallStrengths(d, as, flaw), closure: closureStrength(d) });
+/** The case and its domes alone, for the big samples: the closure does not depend on how a case came out. */
+export function wallStrengths(d: MotorDesign, as: Pick<Built, 'wall' | 'strength'> = { wall: 1, strength: 1 }, flaw = 0): Record<'case' | 'dome', number> {
+  const ri = caseRi(d), ro = ri + d.wall * as.wall, s = d.uts * d.jointEff * as.strength;
+  return { case: pLame(s, ri, Math.max(ri, ro - flaw)), dome: pLame(s, ri - d.wall * as.wall * (domeWallOf(d) - 1), ro) * Math.min(1, 2 * (d.dome ?? 0.5)) };
+}
+export function closureStrength(d: MotorDesign): number {
+  const ri = caseRi(d), push = Math.PI * ri * ri; if (d.joint !== 'thread') return d.bolts ? (d.bolts.n * BOLT_AREA[d.bolts.size] * BOLT_CLASS[d.bolts.cls]) / push : Infinity;
+  return Math.min((0.577 * Math.min(d.uts, closureOf(d).uts) * Math.PI * 2 * ri * threadLength(d) * 0.5) / push, threadHolds(d));
 }
 export const threadLength = (d: MotorDesign) => 0.06 * d.caseOd; // mm, as drawn
+/**
+ * The pressure, MPa, at which the ring round the thread reaches its strength: the net section of the closures page, with the gas pressure
+ * and the push of the 30° flanks, which is the larger part of it. `rise` is how far the ring stands out from the case, mm. The ring has no
+ * seam. That of a wound case is a metal ring round the fibres, of the metal of the closure, and only the metal counts.
+ */
+export function threadHolds(d: MotorDesign, rise = ringOf(d)): number {
+  const isWound = metalOf(d).look === 'wound', shut = closureOf(d).uts, uts = isWound ? shut : d.uts, ds = 2 * caseRi(d), of = (u: number) => ({ uts: u, yield: u });
+  const net = threadedClosure({ ds, dT: isWound ? d.caseOd : ds, t: isWound ? rise : d.wall + rise, pitch: 0.01 * d.caseOd, Le: threadLength(d), caseMat: of(uts), closureMat: of(shut) }).checks.find((c) => c.key === 'net')!; return net.allow.u / net.s;
+}
+/** How far the ring round the thread stands out from the case, mm: 5% stronger than the case needs, so that the case goes first. Between 0.02 and 0.09 of the diameter, about the width of a flange. */
+export function ringOf(d: MotorDesign): number {
+  const w = wallStrengths(d), want = 1.05 * Math.min(w.case, w.dome), inner = metalOf(d).look === 'wound' ? 0 : d.wall, lo = 0.02 * d.caseOd, hi = 0.09 * d.caseOd; let r = lo;
+  for (let i = 0; i < 4; i++) r = Math.max(lo, ((inner + r) * want) / threadHolds(d, r) - inner); return Math.min(hi, r); // the stress goes nearly as 1 ÷ the thickness
+}
 
 /**
  * What a real nozzle loses against an ideal one, as shares of the thrust. Both are game values: the site says only "a few per
@@ -132,9 +165,9 @@ export function actionOf(frames: Frame[], peak = frames.reduce((m, f) => Math.ma
 
 /** A motor and its conditions, as the burn along the port takes them. */
 function burnOf(d: MotorDesign, c: FiringConditions, bb: BurnBack): PortBurn {
-  const as = c.built ?? AS_DRAWN, pr = propOf(d), wear = (c.wear ?? THROAT_WEAR.rate) * insertOf(d).wear; // `c.wear` is the rate of graphite
+  const as = c.built ?? AS_DRAWN, pr = propOf(d), wear = (c.wear ?? THROAT_WEAR.rate) * insertOf(d).wear, all = burningAreas(bb, d.grainLength, c.cracks, as.area); // `c.wear` is the rate of graphite
   return {
-    bb, area: (s) => (s.burnArea > 0 ? s.burnArea * as.area + crackArea(c.cracks, d.grainLength, bb.web, s.y) : 0),
+    bb, area: (s) => all[bb.steps.indexOf(s)],
     rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar, gamma: pr.gamma, erosion: c.erosion ?? 1,
     throatD: d.throatD * Math.sqrt(as.throat), wear: (p) => wear * (p / THROAT_WEAR.pRef) ** THROAT_WEAR.m, floor: P_AMB,
   };

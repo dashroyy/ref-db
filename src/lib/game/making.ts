@@ -8,7 +8,7 @@ import { throughCritical } from '../lbb.ts';
 import { hoopLame } from '../pv.ts';
 import type { BurnBack } from '../grain.ts';
 import { roughly, type Masses } from './cost.ts';
-import { CONTRACT, FIELDS, burnBackOf, maxExpected, rangeOf, setField } from './contract.ts';
+import { CONTRACT, FIELDS, burnBackOf, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
 import { CHARGE_LOOKS, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Make } from './make.ts';
 import { massOf } from './mass.ts';
 import { caseRi, fire, strengths, type Firing, type MotorDesign } from './motor.ts';
@@ -17,10 +17,10 @@ import { TOUGH } from './stock.ts';
 
 // ---- what the plan is for ----
 
-/** `factor`: burst ÷ maximum expected pressure. `impulse`: the least impulse, N·s; the sandbox has none. A case is lost to heat at the limit of its material, as in a delivered batch, not at the lower one that a customer may ask for. */
-export interface Terms { qty: number; factor: number; cold: number; hot: number; impulse?: number }
+/** `factor`: burst ÷ maximum expected pressure. `impulse`: the least impulse, N·s; the sandbox has none. A case is lost to heat at the limit of its material, as in a delivered batch, not at the lower one that a customer may ask for. `order`: the lines that the wall has to leave as they are; the sandbox has none. */
+export interface Terms { qty: number; factor: number; cold: number; hot: number; impulse?: number; order?: Order }
 /** The only place where the Make page reads the order. `qty` null: the contract. A number: a batch of that size in the sandbox. */
-export const termsOf = (qty: number | null, c: Pick<typeof CONTRACT, 'qty' | 'burstFactor' | 'tCold' | 'tHot' | 'impulse'> = CONTRACT): Terms => ({ qty: qty ?? c.qty, factor: c.burstFactor, cold: c.tCold, hot: c.tHot, ...(qty === null ? { impulse: c.impulse } : {}) });
+export const termsOf = (qty: number | null, c: Order = CONTRACT): Terms => ({ qty: qty ?? c.qty, factor: c.burstFactor, cold: c.tCold, hot: c.tHot, ...(qty === null ? { impulse: c.impulse, order: c } : {}) });
 /** The batch of the sandbox. */
 export const QTY = { min: 1, max: 200, start: 12 }, readQty = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(QTY.max, Math.max(QTY.min, Math.round(v))) : QTY.start);
 
@@ -32,7 +32,8 @@ const looks = ({ name: _n, paint: _p, ...d }: MotorDesign) => d, body = (d: Moto
 /** Keeps the last `most` values that were asked for, so that nothing of the page on the screen can fall out. */
 const memo = <T>(most: number) => { const m = new Map<string, T>(); return { get: (k: string) => { const v = m.get(k); if (v !== undefined) { m.delete(k); m.set(k, v); } return v; }, put: (k: string, v: T) => { if (m.size >= most) m.delete(m.keys().next().value!); m.set(k, v); return v; } }; };
 const sounds = memo<Sound>(6), plans = memo<Plan>(120), fits = memo<Fit>(20);
-const soundKey = (d: MotorDesign, t: Terms) => JSON.stringify([body(d), t.cold, t.hot]), planKey = (d: MotorDesign, t: Terms) => JSON.stringify([looks(d), makeOf(d), t]);
+const soundKey = (d: MotorDesign, t: Terms) => JSON.stringify([body(d), t.cold, t.hot]), planKey = (d: MotorDesign, t: Terms) => JSON.stringify([looks(d), makeOf(d), { ...t, order: undefined }]);
+const fitKey = (d: MotorDesign, t: Terms) => { const o = t.order; return planKey(d, { ...t, qty: 0 }) + (o ? JSON.stringify([o.areaRatio, o.tCase, o.extra]) : ''); }; // a plan does not need the other lines of the order, but the wall does
 export function soundOf(d: MotorDesign, bb: BurnBack, t: Terms): Sound {
   const k = soundKey(d, t), old = sounds.get(k); if (old) return old; const b = basisOf(d, bb, t.cold, t.hot);
   return sounds.put(k, { b, most: maxExpected(d, { peak: b.peak[2] } as Firing).p, mass: massOf(d, b.charge).parts }); // of the hot firing only its peak is used
@@ -57,25 +58,44 @@ export function* work(d: MotorDesign, bb: BurnBack, t: Terms): Generator<'plan' 
 
 // ---- the wall after a change of route or inspection ----
 
-/** `factor`: burst ÷ maximum expected pressure now, and `after` with the wall of `design`. `weak` is what holds least now: another wall does not help a closure. `end`: the range of the wall is too small. */
-export interface Fit { from: number; to: number; factor: number; after: number; closure: number; weak: 'tube' | 'dome' | 'closure'; end: boolean; design: MotorDesign }
+/**
+ * `factor`: burst ÷ maximum expected pressure now, and `after` with the wall of `design`. `weak` is what holds least now: another wall does not help a closure. `end`: the range of the wall is too small.
+ * `stop`: the wall that the tube alone would take, and what that wall would spoil: lines that this motor meets now. The fit stays on this side of it.
+ */
+export interface Fit { from: number; to: number; factor: number; after: number; closure: number; weak: 'tube' | 'dome' | 'closure'; end: boolean; stop: { at: number; lines: string[] } | null; design: MotorDesign }
 const shell = (d: MotorDesign) => { const s = strengths(d); return Math.min(s.case, s.dome); };
-export const knownFit = (d: MotorDesign, t: Terms) => fits.get(planKey(d, { ...t, qty: 0 }));
-/** The thinnest wall, in steps of 0.05 mm, with which the tube and the domes have the burst factor. Another wall changes the charge a little, and with it the pressure, so it is worked out again until it fits. */
+export const knownFit = (d: MotorDesign, t: Terms) => fits.get(fitKey(d, t));
+/** What a design meets: the lines of the order, or in the sandbox the burst factor alone. `p`: its maximum expected pressure. */
+const meets = (d: MotorDesign, p: number, t: Terms): string[] => (t.order ? review(d, burnBackOf(d), t.order).checks.filter((c) => c.pass).map((c) => c.label) : Math.min(shell(d), strengths(d).closure) >= t.factor * p ? ['Burst ÷ maximum expected'] : []);
+/**
+ * The thinnest wall, in steps of 0.05 mm, with which the tube and the domes have the burst factor. Another wall changes the charge a little, and with it the pressure, so it is worked out again until it fits.
+ * It also moves everything else: a thinner wall gives the closure a larger area to hold and the heat less metal, and a thicker one leaves less room for the charge. So the fit goes only as far as every line that is met stays met.
+ */
 export function* fitSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<void, Fit> {
   const f = FIELDS.find((q) => q.key === 'wall')!, [lo, hi] = rangeOf(f, d), s0 = strengths(d), p0 = soundOf(d, bb, t).most, need = (p: number) => { let w = Math.min(hi, Math.max(lo, wallFor(d, t.factor, p))); while (w < hi && shell({ ...d, wall: w }) < t.factor * p) w = +(w + f.step).toFixed(2); return w; };
   let e = d, p = p0, w = need(p0);
   for (let i = 0; i < 6 && w !== e.wall; i++) { e = setField(d, 'wall', w, true); yield; p = maxExpected(e, fire(e, { tempC: t.hot, holds: true }, burnBackOf(e))).p; const n = need(p); if (n < w && i) break; w = n; } // it may swing between two steps: then the thicker one stays
-  const s = strengths(e), least = Math.min(s0.case, s0.dome, s0.closure); return fits.put(planKey(d, { ...t, qty: 0 }), { from: d.wall, to: e.wall, factor: least / p0, after: Math.min(s.case, s.dome, s.closure) / p, closure: s.closure / p, weak: least === s0.closure ? 'closure' : least === s0.dome && s0.dome < s0.case ? 'dome' : 'tube', end: shell(e) < t.factor * p, design: e });
+  const end = shell(e) < t.factor * p, most = (q: MotorDesign) => maxExpected(q, fire(q, { tempC: t.hot, holds: true }, burnBackOf(q))).p; let stop: Fit['stop'] = null;
+  if (e.wall < d.wall && s0.closure < t.factor * p0) { e = d; p = p0; } // a closure that is too weak already holds still less behind a thinner wall, so its bolts come first
+  if (e.wall !== d.wall) {
+    yield; const now = meets(d, p0, t), spoils = (q: MotorDesign, at: number) => { const m = meets(q, at, t); return now.filter((k) => !m.includes(k)); }; yield; const lines = spoils(e, p);
+    if (lines.length) { // the present wall spoils nothing. Halve the way back to it; a thicker wall that cannot go all the way would give nothing, so that one stays as it is
+      stop = { at: e.wall, lines }; e = d; p = p0; let bad = stop.at; const steps = () => Math.round((e.wall - bad) / f.step); while (steps() > 1) { yield; const q = setField(d, 'wall', bad + Math.floor(steps() / 2) * f.step, true), at = most(q); if (spoils(q, at).length) bad = q.wall; else { e = q; p = at; } }
+    }
+  }
+  const s = strengths(e), least = Math.min(s0.case, s0.dome, s0.closure); return fits.put(fitKey(d, t), { from: d.wall, to: e.wall, factor: least / p0, after: Math.min(s.case, s.dome, s.closure) / p, closure: s.closure / p, weak: least === s0.closure ? 'closure' : least === s0.dome && s0.dome < s0.case ? 'dome' : 'tube', end, stop, design: e });
 }
 const f2 = (v: number) => v.toFixed(2);
 /** What the wall has to do with the choice, in one or two sentences. */
 export function sayFit(d: MotorDesign, f: Fit, t: Terms): string {
   const m = makeOf(d), share = jointEffOf(d.caseMat ?? 'd6ac', m), counts = m.route === 'weld' ? `The seam counts for ${f2(d.jointEff)} of the metal${m.look === 'none' || m.look === 'pt' ? ', because nobody has looked inside it' : ''}.` : m.route === 'wound' ? 'A wound case has no seam.' : `Without a seam the wall counts in full${share < 1 ? `, less what the thick bar loses in the heat treatment: ${f2(share)}` : ''}.`;
-  const now = `The case holds ${f2(f.factor)} × the maximum expected pressure`, asks = `${f2(t.factor)} is asked for`;
-  if (f.weak === 'closure' && f.closure < t.factor) return `${counts} The closure is the weakest part, at ${f2(f.closure)} × the maximum expected pressure. ${asks}, and no wall helps with that: change its bolts in Design.`;
+  const has = f2(f.factor < t.factor ? Math.floor(100 * f.factor + 1e-9) / 100 : f.factor), now = `The case holds ${has} × the maximum expected pressure`, asks = `${f2(t.factor)} is asked for`; // a factor that falls short is never rounded up to the one that is asked for
+  if (f.weak === 'closure' && f.factor < t.factor) return `${counts} The closure is the weakest part, at ${has} × the maximum expected pressure. ${asks}, and no wall helps with that: ${d.joint === 'thread' ? 'lower the pressure' : 'change its bolts'} in Design.`;
   if (f.end) return `${counts} ${now}, and ${asks}. No wall in the range gives that: use a stronger material or lower the pressure.`;
-  return f.to === f.from ? `${counts} ${now}, and ${asks}: this wall fits.` : `${counts} ${now}, and ${asks}. ${f.to < f.from ? `A thinner wall would do. It is lighter, but ${isWound(d) ? 'a knock' : 'a flaw'} takes a larger part of it.` : 'The wall has to be thicker.'}`;
+  const spoils = f.stop ? `“${f.stop.lines.join('” and “')}”, which this motor meets now` : '';
+  if (f.stop && f.stop.at > f.from) return `${counts} ${now}, and ${asks}. A wall of ${f2(f.stop.at)} mm would hold it, but it would spoil ${spoils}. Make room for that first.`;
+  if (f.to === f.from) return `${counts} ${now}, and ${asks}: this wall fits.${f.stop ? ` A thinner one would spoil ${spoils}.` : ''}`;
+  return `${counts} ${now}, and ${asks}. ${f.to < f.from ? `A thinner wall would do. It is lighter, but ${isWound(d) ? 'a knock' : 'a flaw'} takes a larger part of it.${f.stop ? ` Thinner than ${f2(f.to)} mm it would spoil ${spoils}.` : ''}` : 'The wall has to be thicker.'}`;
 }
 
 // ---- leak or burst ----
@@ -101,11 +121,11 @@ export function oneIn(p: number, n = 2500): string { if (p > 0.995) return 'all 
 export const percent = (p: number) => (p <= 0 ? '0%' : p < 0.0005 ? 'under 0.1%' : p > 0.995 && p < 1 ? 'over 99%' : `${(100 * p).toFixed(p < 0.0995 ? 1 : 0)}%`);
 /** The chance to lose at least one motor of the batch. None lost on paper is not none at all, so then it is a limit. */
 export const atLeastOne = (p: Plan) => (shareLost(p) > 0 ? percent(p.any) : `below ${percent(1 - (1 - 3 / p.risk.n) ** p.qty)}`);
-export const pounds = (v: number) => `£${roughly(v).toLocaleString('en-GB')}`;
+export const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}`;
 /** A change with its sign. What rounds to nothing is "same". */
 export const more = (v: number, to: (v: number) => string) => { const s = to(Math.abs(v)); return /[1-9]/.test(s) ? `${v < 0 ? '−' : '+'}${s}` : 'same'; };
 const days = (v: number) => `${Math.round(v)} day${Math.round(v) === 1 ? '' : 's'}`;
-export const changeOf = (now: Plan, to: Plan) => ({ cost: more(to.cost - now.cost, (v) => `£${(v < 995 ? Math.round(v / 10) * 10 : roughly(v)).toLocaleString('en-GB')}`), days: more(to.days - now.days, days), lost: oneIn(shareLost(to), to.risk.n) });
+export const changeOf = (now: Plan, to: Plan) => ({ cost: more(to.cost - now.cost, pounds), days: more(to.days - now.days, days), lost: oneIn(shareLost(to), to.risk.n) });
 /** The first sentence, for a row with little room. */
 export const first = (s: string) => /^.*?[.](?= |$)/.exec(s)?.[0] ?? s;
 /** The name of a choice inside a sentence: "X-ray" keeps its capital. */
@@ -125,7 +145,7 @@ export function sayWall(d: MotorDesign, p: Plan, b: Basis): string {
   const m = makeOf(d), where = m.route === 'weld' ? 'seam' : 'wall'; if (p.missed === null || p.critical === null) return `Ultrasonic finds 9 of 10 cases that lost a tenth of their strength, and X-ray 9 of 10 that lost a quarter (game values).${m.look === 'none' ? ' Nobody looks here.' : ''}`;
   if (p.critical < TINY) return `This case is too weak for its hottest peak, ${b.hotPeak.toFixed(1)} MPa, even without a flaw. The wall has to come first.`;
   if (p.critical >= d.wall) return 'No flaw that stays inside the wall bursts this case, cold or hot.'; const crit = f2(p.critical), least = `A flaw of ${crit} mm or more bursts the case`;
-  if (p.leaves !== null && p.leaves <= p.critical) return `A flaw of ${crit} mm bursts the case in its worst firing, but the proof test leaves none deeper than ${f2(p.leaves)} mm.`;
+  if (p.leaves !== null && p.leaves <= p.critical) return `A flaw of ${crit} mm bursts the case in its worst firing, but one of more than ${f2(p.leaves)} mm would already fail the proof test (both of the usual shape).`;
   if (m.look === 'none') return `Nobody looks into the ${where}. ${least}, and it goes out unseen.`; if (m.look === 'pt') return `Penetrant shows only what reaches a surface. ${least}, and inside the wall it goes out unseen.`;
   return p.missed > p.critical ? `A flaw between ${crit} and ${f2(p.missed)} mm deep can pass the inspection and still burst the case.` : `${least}. The inspection finds smaller ones, so it is likely to stop such a case.`;
 }
@@ -141,6 +161,6 @@ export function makingRows<R>(d: MotorDesign, made: { p: Plan; t: Terms }, row: 
     add('ready', 'Days for the batch', days(p.days), 'make/cost', 'Working days from the order to the delivery. Every number of days is a game value.', [`These steps follow each other without a gap, and so set the date: ${p.slots.filter((s) => s.critical).map((s) => `${s.name.toLowerCase()} ${Math.round(s.days)}`).join(', ')}.`]),
     add('gone', 'Motors lost', oneIn(shareLost(p), p.risk.n), 'verify/reliability', `Of ${p.risk.n.toLocaleString('en-GB')} motors that were made and fired on paper, from −${Math.abs(t.cold)} to +${t.hot} °C. The flaw rates are game values.`, [...causesOf(d, p).map((c) => `${c.name}: ${percent(c.share)}.`), `In a batch of ${t.qty} the chance to lose at least one is ${atLeastOne(p)}.`]),
     add('found', 'Smallest flaw found', p.missed === null ? 'No single size' : m.look === 'none' ? 'Not inspected' : m.look === 'pt' ? 'At the surface only' : `${f2(p.missed)} mm`, 'make/ndt', p.missed === null ? 'In a wound case an inspection looks for damage over an area, not for a crack of one depth.' : 'The depth of a flaw that the chosen inspection finds 9 times out of 10.', [seen.about]),
-    add('deadly', 'Critical flaw', p.critical === null ? 'No single size' : p.critical < TINY ? 'Too weak without one' : p.critical >= d.wall ? 'None inside the wall' : `${f2(p.critical)} mm`, 'verify/leak-before-break', 'The depth of the smallest flaw that bursts this case in the worst firing, cold or hot.', p.critical === null ? ['Broken fibres take away strength, and there is no crack that grows.'] : ['The flaw has the usual shape for this route. It fails by fracture (Newman and Raju) or when the metal under it gives way (NG-18), whichever comes first.', ...(p.leaves !== null ? [`The proof test leaves none deeper than ${f2(p.leaves)} mm.`] : [])]),
+    add('deadly', 'Critical flaw', p.critical === null ? 'No single size' : p.critical < TINY ? 'Too weak without one' : p.critical >= d.wall ? 'None inside the wall' : `${f2(p.critical)} mm`, 'verify/leak-before-break', 'The depth of the smallest flaw that bursts this case in the worst firing, cold or hot.', p.critical === null ? ['Broken fibres take away strength, and there is no crack that grows.'] : ['The flaw has the usual shape for this route. It fails by fracture (Newman and Raju) or when the metal under it gives way (NG-18), whichever comes first.', ...(p.leaves !== null ? [p.leaves >= d.wall ? 'No flaw of the usual shape that stays inside the wall would fail the proof test.' : `A flaw of the usual shape deeper than ${f2(p.leaves)} mm would fail the proof test.`] : [])]),
   ];
 }

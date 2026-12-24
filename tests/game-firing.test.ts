@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { equilibriumPressure } from '../src/lib/ballistics.ts';
 import { MUKUNDA_PAUL, burn1D, section } from '../src/lib/erosive.ts';
-import { LOOK_MOTOR as D, P_AMB, P_THRUST, T_REF, actionOf, fire, frameAt, grainOd, nozzleLoss, propOf, strengths, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR as D, P_AMB, P_THRUST, T_REF, actionOf, burningAreas, crackArea, fire, frameAt, grainOd, nozzleLoss, propOf, strengths, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
 import { MU, burnPort } from '../src/lib/game/portburn.ts';
 import { CONTRACT, PORTS, SANDBOX, burnBackOf, choose, fieldsOf, maxExpected, randomDesign, rangeOf, review, setField, sizeThroat, startOf } from '../src/lib/game/contract.ts';
 import { WOUND } from './game-samples.ts';
@@ -57,11 +57,18 @@ test('every design fires: the gas is the propellant, and nothing runs backwards'
   for (const [name, d, c] of all) {
     const f = fire(d, { ...c, holds: true }, burnBackOf(d, 160)), q = f.frames; assert.ok(q.length > 20 && q.every((g) => Object.values(g).every(Number.isFinite)), name);
     assert.ok(q.every((g, i) => !i || (g.t >= q[i - 1].t && g.y >= q[i - 1].y - 1e-9 && g.yAft >= q[i - 1].yAft - 1e-9 && g.throat >= q[i - 1].throat)), `${name}: something goes back`); assert.ok(q.every((g) => g.pHead >= g.p * 0.9999 && g.eta >= 1), `${name}: front below the nozzle`);
-    if (!c.cracks) near(balance(d, f), 1, 0.08, `${name}: mass`); assert.ok(f.action > 0 && f.action <= f.burnTime + 1e-9 && f.impulse >= 0, name); assert.equal(q[q.length - 1].p, 0);
+    near(balance(d, f), 1, 0.08, `${name}: mass`); assert.ok(f.action > 0 && f.action <= f.burnTime + 1e-9 && f.impulse >= 0, name); assert.equal(q[q.length - 1].p, 0);
     const g = frameAt(f, f.burnTime / 2); assert.ok(Object.values(g).every(Number.isFinite));
   }
   // the usual sizes close much better than the corners of the sandbox
   for (const d of [SANDBOX, ...TIGHT, set(SANDBOX, { throatD: 60 }), { ...SANDBOX, port: { kind: 'circular', d: 40 } } as MotorDesign]) near(balance(d, fire(d, { tempC: 20, holds: true }, burnBackOf(d))), 1, 0.01, JSON.stringify(d.port));
+});
+
+test('cracks make more gas sooner, but no gas out of nothing', () => {
+  for (const d of [SANDBOX, { ...SANDBOX, port: { kind: 'circular', d: 80 } } as MotorDesign, WOUND]) { const b = burnBackOf(d), sound = fire(d, { tempC: 20, holds: true }, b); assert.deepEqual(burningAreas(b, d.grainLength), b.steps.map((s) => s.burnArea));
+    for (const [count, depth] of [[1, 10], [3, 10], [6, 20], [6, 26], [12, 50]]) { const c = { count, depth }, f = fire(d, { tempC: 20, holds: true, cracks: c }, b), all = burningAreas(b, d.grainLength, c), at = `${d.port.kind} ${count} × ${depth} mm`;
+      near(balance(d, f), 1, 0.005, `${at}: gas ÷ propellant`); near(all.reduce((v, a, i) => (i ? v + ((a + all[i - 1]) / 2) * (b.steps[i].y - b.steps[i - 1].y) : 0), 0), b.propVolume, 0.01, `${at}: volume`); assert.ok(f.frames[0].pHead > sound.frames[0].pHead, at); near(f.impulse, sound.impulse, depth > 30 ? 0.1 : 0.03, `${at}: impulse`); near(all[0], b.steps[0].burnArea + crackArea(c, d.grainLength, b.web, 0), 1e-9); }
+  }
 });
 
 test('a port smaller than the throat: the port sets the flow, and the front of the charge pays for it', () => {
@@ -109,6 +116,15 @@ test('a burst at ignition and a motor with no thrust still give results without 
   for (const o of [boom, still]) for (const r of resultsOf(o)) assert.doesNotMatch(`${r.value} ${r.say} ${r.how.join(' ')}`, /NaN|Infinity|undefined|–/, r.key);
   const rows = Object.fromEntries(resultsOf(boom).map((r) => [r.key, r])); assert.match(rows.flow.label, /if it had held/); assert.equal(rows.impulse.value, '0.0 kN·s'); assert.notEqual(rows.exit.mark, 'bad'); assert.ok(losses(still.d, still.f).steps.every((s) => Number.isFinite(s.isp)));
   const cond = { tempC: 60, cracks: { count: 6, depth: 26 } }, own = { ...at(set(SANDBOX, { wall: 0.6 }), cond), tempC: 60, cond }; assert.ok(own.f.burst); const peak = +resultsOf(own).find((r) => r.key === 'peak')!.value.match(/[\d.]+/)![0]; near(peak, fire(own.d, { ...cond, holds: true }, own.bb).peak, 0.02, 'held with its own cracks');
+});
+
+test('the full results judge the design: the made motor is only told, the jet is taken at its weakest, and the prying takes no points', () => {
+  const row = (o: Parameters<typeof resultsOf>[0], k: string) => resultsOf(o).find((r) => r.key === k)!, built = { rate: 1, throat: 1, area: 1, wall: 0.97, strength: 0.94 }, plain = at(SANDBOX), made = { ...at(SANDBOX, { built }), tempC: 20, cond: { tempC: 20, built } }, card = review(SANDBOX, bb).checks;
+  assert.ok(made.f.burstPressure < 0.95 * plain.f.burstPressure); assert.equal(row(made, 'burst').value, row(plain, 'burst').value); assert.equal(row(made, 'burst').value, card.find((c) => c.key === 'burst')!.value.match(/[\d.]+/)![0]); assert.equal(row(made, 'burst').mark, row(plain, 'burst').mark);
+  assert.ok(row(made, 'burst').how.includes(`That is the motor as drawn. The motor of this firing, as it was built, holds ${made.f.burstPressure.toFixed(2)} MPa.`)); assert.doesNotMatch(row(plain, 'burst').how.join(), /as it was built/);
+  for (const exitD of [100, 125, 150, 175]) { const o = at(set(SANDBOX, { exitD })), c = review(o.d, o.bb).checks.find((q) => q.key === 'nozzle')!, q = row(o, 'exit'); assert.equal(q.value, c.value, `${exitD} mm`); assert.equal(q.mark === 'bad', !c.pass, `${exitD} mm`); assert.match(q.how[1], /mean pressure of this firing/); }
+  const pried = at(choose(set(SANDBOX, { wall: 1.6 }), 'joint', 'flange')); for (const n of [12, 14, 16, 18, 20, 24, 28]) { const q = row({ ...pried, d: { ...pried.d, bolts: { ...pried.d.bolts!, n } } }, 'bolt'); if (q.mark !== 'ok') { assert.equal(q.mark, 'note'); assert.match(q.how.join(' '), /takes no points for this/); } }
+  const thread = row(at(choose(SANDBOX, 'joint', 'thread')), 'thread'); assert.equal(thread.mark, 'ok'); near(parseFloat(thread.value), strengths(choose(SANDBOX, 'joint', 'thread')).closure, 0.02); assert.equal(resultsOf(plain).some((r) => r.key === 'thread'), false);
 });
 
 test('what if: signs, limits, and nothing to compare with', () => {

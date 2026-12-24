@@ -16,8 +16,8 @@ export function gripsOf(d: MotorDesign): Grip[] {
     { key: 'dome', at: [dome.x - dome.depth * sine, (d.caseOd / 2) * sine], along: true, value: (f, m) => (f.dome ?? 0.5) - m / sine / (100 * sizeOf(f)) },
     { key: 'throatD', at: [throatX, d.throatD / 2], along: false, value: twice('throatD') },
     { key: 'exitD', at: [exitX, d.exitD / 2 + 4 * k], along: false, value: twice('exitD') },
-    // the cone runs from a fixed place to the exit: a longer one is a narrower one
-    { key: 'coneDeg', at: [exitX, 0], along: true, value: (f, m) => { const n = nozzlePath(f), [x1, r1] = n.path[n.path.length - 2]; return (Math.atan((f.exitD / 2 - r1) / Math.max(1, n.exitX - x1 + m)) * 180) / Math.PI; } },
+    // the cone runs from a fixed place to the exit: a longer one is a narrower one. This handle is on the lower rim, clear of the one above
+    { key: 'coneDeg', at: [exitX, -d.exitD / 2 - 4 * k], along: true, value: (f, m) => { const n = nozzlePath(f), [x1, r1] = n.path[n.path.length - 2]; return (Math.atan((f.exitD / 2 - r1) / Math.max(1, n.exitX - x1 + m)) * 180) / Math.PI; } },
   ];
 }
 const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle' };
@@ -26,6 +26,7 @@ export function makeShape(box: HTMLElement, on: {
   design(): MotorDesign; can(key: string): boolean; inside(): boolean; hold(v: boolean): void;
   move(key: string, value: (from: MotorDesign) => number, first: boolean): void; drop(): void;
   screen(x: number, r: number): [number, number]; // px in the box, from mm on the motor
+  seen(x: number, along: boolean): boolean; // false when the eye looks almost along the way of a handle, so that a drag would mean nothing, or when the other end of the motor hides it
 }) {
   let busy: string | null = null; const els = new Map<string, HTMLButtonElement>();
   const text = (key: string) => { const f = FIELDS.find((q) => q.key === key)!, v = getField(on.design(), key); return `${NAME[key]} ${v}${f.unit === '°' ? '°' : f.unit ? ` ${f.unit}` : ''}`; };
@@ -45,7 +46,7 @@ export function makeShape(box: HTMLElement, on: {
     /** Put the handles where the motor is now. The one for the throat needs the motor to be open. */
     place(W: number, H: number) {
       const d = on.design(); for (const g of gripsOf(d)) {
-        const b = els.get(g.key)!, show = on.can(g.key) && (g.key !== 'throatD' || on.inside()), [x, y] = on.screen(...g.at); b.style.display = show && x > 0 && y > 0 && x < W && y < H ? '' : 'none'; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('left', x > W * 0.5);
+        const b = els.get(g.key)!, show = on.can(g.key) && (g.key !== 'throatD' || on.inside()) && on.seen(g.at[0], g.along), [x, y] = on.screen(...g.at); b.style.display = show && x > 0 && y > 0 && x < W && y < H ? '' : 'none'; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('left', x > W * 0.5);
         const t = text(g.key); if (b.lastChild!.textContent !== t) { b.lastChild!.textContent = t; b.setAttribute('aria-label', `${t}. Drag, or use the arrow keys.`); } const a = on.screen(g.at[0] + (g.along ? 40 : 0), g.at[1] + (g.along ? 0 : 40)), turn = `rotate(${Math.atan2(a[1] - y, a[0] - x).toFixed(3)}rad)`; (b.firstChild as HTMLElement).style.transform = turn;
       }
     },

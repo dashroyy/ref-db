@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { SECTION } from './geometry.ts';
 import { h } from './panel.ts';
-import { turbo } from './studio.ts';
+import { px } from './size.ts';
+import { turbo, untone } from './studio.ts';
 import { REGIONS, caseOf, firstLimit, highest, placeOf, sideOf, wallLine, type CaseModel, type CaseState, type First, type Line, type Quantity } from '../lib/game/shell.ts';
 import { BOLT_AREA, BOLT_CLASS, ELASTIC } from '../lib/game/stock.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
@@ -15,12 +16,6 @@ const EDGES = [[0, 4, 1], [1, 5, 2], [2, 6, 3], [3, 7, 0]], FAN = [0, 4, 7, 1, 5
 const GROW = [1, 3, 10, 30, 100]; // how much the movement can be drawn larger
 const OVER: [number, number, number] = [0.86, 0.2, 0.72]; // past the limit: a colour that the scale does not have
 
-/** The light that comes out as this sRGB colour after the tone mapping of the picture (ACES, as three.js has it), so that the model has the colours of its legend. */
-const untone = (() => {
-  const A = new THREE.Matrix3(0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777).invert(), B = new THREE.Matrix3(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602).invert();
-  const back = (y: number) => { const a = 1 - 0.983729 * y, b = 0.0245786 - 0.432951 * y, c = -0.000090537 - 0.238081 * y; return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a); };
-  return (rgb: readonly number[]) => { const c = new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace), v = new THREE.Vector3(c.r, c.g, c.b).applyMatrix3(B); v.set(back(v.x), back(v.y), back(v.z)).applyMatrix3(A).multiplyScalar(0.6 / 1.05); return v.max(new THREE.Vector3()); };
-})();
 /** Colour of a band on the screen. It stays a little off the brightest, so that it never glows. */
 const band = (i: number, n: number) => turbo(0.07 + (0.86 * i) / Math.max(1, n - 1)).map((v) => 0.05 + 0.85 * v);
 
@@ -93,7 +88,7 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
   const NAMES: Record<Quantity, string> = { vm: 'von Mises', hoop: 'Hoop, round the case', along: 'Axial, along the wall', use: 'Share of yield' }, pick = <T extends string>(label: string, on: (v: T) => void) => { const s = h('select', { 'aria-label': label }); s.onchange = () => on(s.value as T); return s; };
   const sq = pick<Quantity>('What the colours show', (v) => { q = v; scale(); }), sg = pick<string>('Movement', (v) => { grow = +v; own = true; paint(); }), sl = pick<Load>('Load case', (v) => { load = v; scale(); }), lines = h('input', { type: 'checkbox', checked: true }), key = h('div', { className: 'key' }), title = h('b'), note = h('small', { id: 'l-note' }), facts = h('small', { className: 'facts' });
   sg.append(...GROW.map((v) => h('option', { value: String(v) }, v === 1 ? 'Movement as it is' : `Movement ×${v}`))); lines.onchange = () => { u.uMesh.value = lines.checked ? 1 : 0; };
-  const NS = 'http://www.w3.org/2000/svg', plot = document.createElementNS(NS, 'svg'), wallBox = h('details', { open: innerHeight > 640 && innerWidth > 1140 }, h('summary', {}, 'From the front to the back'), plot); plot.setAttribute('role', 'img');
+  const NS = 'http://www.w3.org/2000/svg', plot = document.createElementNS(NS, 'svg'), wallBox = h('details', { open: innerHeight > px(640) && innerWidth > px(1140) }, h('summary', {}, 'From the front to the back'), plot); plot.setAttribute('role', 'img');
   const panel = h('div', { className: 'fea' }, h('div', { className: 'scale' }, title, key, note, facts), h('div', { className: 'picks' }, sq, sl, sg, h('label', { className: 'check' }, lines, 'Mesh lines')), wallBox);
   const tag = h('div', { className: 'tag worst', hidden: true }, h('i'), h('span')); marks.append(tag);
   const show = (v: number) => (q === 'use' ? `${minus(100 * v)}%` : `${minus(v)} MPa`);
@@ -106,13 +101,17 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
     const cap = q === 'use', cs = Array.from({ length: bands }, (_, i) => band(i, bands)); uC.forEach((k, i) => k.copy(untone(i < bands ? cs[i] : cap ? OVER : cs[bands - 1]))); u.uN.value = bands;
     if (!own) { const far = c.at(p).U.reduce((m, w) => Math.max(m, Math.abs(w)), 0); grow = GROW.filter((g) => g * far < 0.09 * c!.d.caseOd).at(-1) ?? 1; sg.value = String(grow); } // until the player chooses, as much as can be seen without folding the shape
     const css = (k: readonly number[]) => `rgb(${k.map((w) => Math.round(255 * w)).join(',')})`, num = (w: number) => (q === 'use' ? `${Math.round(100 * w)}` : minus(w, step < 1 ? 1 : 0)); // the numbers stand at the edges of the bands
-    const wide = Math.max(num(lo).length, num(hi).length) * 7.3 + 7, every = Math.max(1, Math.ceil((wide * bands) / (key.clientWidth || 160))), last = bands % every, part = (k: readonly number[], cls = '') => { const e = h('i', { className: cls }); e.style.background = css(k); return e; }, mark = (i: number, text: string) => { const e = h('span', {}, text); e.style.left = `${(100 * i) / (bands + (cap ? 1.6 : 0))}%`; if (!i) e.className = 'first'; return e; };
-    key.replaceChildren(h('div', {}, ...cs.map((k) => part(k)), ...(cap ? [part(OVER, 'past')] : [])), ...Array.from({ length: bands + 1 }, (_, i) => i).filter((i) => i % every === last && !(cap && i === bands)).map((i) => mark(i, num(lo + i * step))), ...(cap ? [mark(bands + 1.1, '>100')] : []), h('em', {}, cap ? '%' : 'MPa'));
+    const wide = Math.max(num(lo).length, num(hi).length) * px(7.3) + px(7), every = Math.max(1, Math.ceil((wide * bands) / (key.clientWidth || 160))), zero = Math.round(-lo / step), part = (k: readonly number[], cls = '') => { const e = h('i', { className: cls }); e.style.background = css(k); return e; }, mark = (i: number, text: string) => { const e = h('span', {}, text); e.style.left = `${(100 * i) / (bands + (cap ? 1.6 : 0))}%`; if (!i) e.className = 'first'; return e; };
+    key.replaceChildren(h('div', {}, ...cs.map((k) => part(k)), ...(cap ? [part(OVER, 'past')] : [])), ...Array.from({ length: bands + 1 }, (_, i) => i).filter((i) => (cap ? i % every === 0 && i < bands : i === 0 || i === bands || ((i - zero) % every === 0 && i >= every && bands - i >= every))).map((i) => mark(i, num(lo + i * step))), ...(cap ? [mark(bands + 1.1, '>100')] : []), h('em', {}, cap ? '%' : 'MPa'), ...points);
     solve();
   };
+  /** Two marks over the scale: the highest stress of now, and yield. The lower one has its words on its left and the higher one on its right, so they never meet. */
+  const points = [h('span', { className: 'at' }), h('span', { className: 'at yield' })], limit = () => (q === 'vm' && !c!.wound ? ELASTIC[c!.d.caseMat ?? 'd6ac'].fy : 0);
+  const point = () => { const cap = q === 'use', v = cap ? worst.value : Math.max(worst.value, lo), fy = limit(), at = (w: number) => (100 * (cap && w > 1 ? bands + 0.8 : ((w - lo) / (hi - lo)) * bands)) / (bands + (cap ? 1.6 : 0)); points.forEach((e, i) => { const w = i ? fy : v, on = i ? fy > 0 && fy <= hi : true; e.hidden = !on; if (!on) return; const x = Math.min(100, Math.max(0, at(w))); e.style.left = `${x}%`; e.classList.toggle('before', x > 30 && (i ? fy <= v : !(fy > 0 && fy <= hi) || v < fy)); e.textContent = `${i ? 'yield' : 'highest'} ${cap ? `${Math.round(100 * w)}%` : minus(w)}`; }); };
   /** The answer at the pressure of now. */
   const solve = () => {
     if (!c || !loads || !group.visible) return; const p = pressure(); state = c.at(p); vals = c.values(state, q) as Float64Array<ArrayBuffer>; worst = highest(vals, load === 'yield' && q === 'use' && c.wound ? (i) => c!.mesh.mat[i >> 3] === 0 : undefined); line = wallLine(c, state, q); yields = q !== 'use' && !c.wound && highest(c.values(state, 'use')).value > 1; paint(); said = ''; words(); draw();
+    point();
     title.textContent = load === 'time' ? `${slid.when}, ${p.toFixed(1)} MPa` : load === 'yield' ? `${c.wound ? 'First fibres break' : 'First yield'}, ${p.toFixed(1)} MPa` : `+${loads.hotC} °C firing, ${p.toFixed(1)} MPa`;
     const side = sideOf(c, worst.at), t = tag.lastChild as HTMLElement; t.replaceChildren(h('b', { className: 'n' }, show(worst.value)), ` ${placeOf(c, worst.at)}${side ? `, ${side}` : ''}`);
   };
@@ -120,20 +119,21 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
   let said = '', yields = false; const fibre = () => c!.wound && c!.mesh.mat[worst.at >> 3] === 0;
 
   // the values along the wall, with one step for each element, so that the short ones at the bends get room
-  const W = 300, H = 118, X0 = 36, Y0 = 18, Y1 = 99; plot.setAttribute('viewBox', `0 0 ${W} ${H}`); let spot = -1;
+  let W = 300, spot = -1; const H = 134, X0 = 36, Y0 = 34, Y1 = 115; // px of the size 100%, as wide as its box is
   const draw = () => {
     if (!c || !line || !wallBox.open) return; const el = (n: string, a: Record<string, string | number>, text?: string) => { const e = document.createElementNS(NS, n); for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v)); if (text) e.textContent = text; plot.append(e); return e; };
-    const l = line, n = l.s.length, m = q === 'use' ? 100 : 1, all = [l.inside, l.middle, l.outside, l.hand].flat().filter(Number.isFinite), a = Math.min(0, ...all) * m, b = Math.max(1e-6, ...all) * m, st = stepOf(a, b, 5), bot = Math.floor(a / st) * st, top = Math.ceil(b / st) * st, X = (i: number) => X0 + ((W - X0 - 4) * i) / (n - 1), Y = (v: number) => Y1 - ((Y1 - Y0) * (v * m - bot)) / (top - bot), path = (v: number[]) => v.map((w, i) => (Number.isFinite(w) ? `${i && Number.isFinite(v[i - 1]) ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(w).toFixed(1)}` : '')).join('');
+    W = Math.max(240, plot.clientWidth / px(1) || 300); plot.setAttribute('viewBox', `0 0 ${W} ${H}`); const l = line, n = l.s.length, m = q === 'use' ? 100 : 1, all = [l.inside, l.middle, l.outside, l.hand].flat().filter(Number.isFinite), a = Math.min(0, ...all) * m, b = Math.max(1e-6, ...all) * m, st = stepOf(a, b, 5), bot = Math.floor(a / st) * st, top = Math.ceil(b / st) * st, X = (i: number) => X0 + ((W - X0 - 4) * i) / (n - 1), Y = (v: number) => Y1 - ((Y1 - Y0) * (v * m - bot)) / (top - bot), path = (v: number[]) => v.map((w, i) => (Number.isFinite(w) ? `${i && Number.isFinite(v[i - 1]) ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(w).toFixed(1)}` : '')).join('');
     plot.replaceChildren(); for (let v = bot; v <= top + 1e-9; v += st) { el('line', { x1: X0, x2: W - 4, y1: Y(v / m), y2: Y(v / m), class: 'grid' }); el('text', { x: X0 - 5, y: Y(v / m) + 4, 'text-anchor': 'end' }, minus(v, st < 1 ? 1 : 0)); }
     const s = c.wall.s, x = (d: number) => X(Math.max(0, c!.stations.findIndex((w) => w >= d - 1e-6))), marks_: [number, number, string][] = [[0, s.boss, 'boss'], [s.boss, s.dome, 'dome'], [s.dome, s.ring, 'tube'], [s.ring, s.end, 'ring']];
     for (const [f, t, name] of marks_) { if (f) el('line', { x1: x(f), x2: x(f), y1: Y0, y2: Y1, class: 'part' }); el('text', { x: f ? (x(f) + x(t)) / 2 : X0, y: H - 4, 'text-anchor': f ? 'middle' : 'start' }, name); }
-    const fy = q === 'vm' && !c.wound ? ELASTIC[c.d.caseMat ?? 'd6ac'].fy : q === 'use' ? 1 : 0; if (fy && fy * m < top) el('line', { x1: X0, x2: W - 4, y1: Y(fy), y2: Y(fy), class: 'limit' });
+    const fy = q === 'use' ? 1 : limit(), on = fy * m < top, word = q === 'use' ? (fibre() ? 'strength of the fibres' : 'yield') : `yield ${minus(fy)} MPa`; if (fy && on) el('line', { x1: X0, x2: W - 4, y1: Y(fy), y2: Y(fy), class: 'limit' });
     for (const [k, v] of [['hand', l.hand], ['mid', l.middle], ['out', l.outside], ['in', l.inside]] as const) el('path', { d: path(v) || 'M0 0', class: k });
-    let tx = X0; for (const [k, t] of [['in', 'inside'], ['mid', 'middle'], ['out', 'outside'], ['hand', 'thin-wall theory']]) { el('line', { x1: tx, x2: tx + 9, y1: 5, y2: 5, class: k }); el('text', { x: tx + 12, y: 9, class: 'k' }, t); tx += 20 + t.length * 5.8; }
+    let tx = W < 296 ? 2 : X0; for (const [k, t] of [['in', 'inside'], ['mid', 'middle'], ['out', 'outside'], ['hand', W < 290 ? 'theory' : 'thin-wall theory']]) { el('line', { x1: tx, x2: tx + 9, y1: 5, y2: 5, class: k }); el('text', { x: tx + 12, y: 9, class: 'k' }, t); tx += 22 + t.length * 5.4; }
+    el('text', { x: X0, y: 26, class: 'name' }, q === 'use' ? 'Share of yield, %' : `${NAMES[q].split(',')[0]}, MPa`); if (fy) el('text', { x: W - 4, y: on ? Math.max(26, Y(fy) - 4) : 26, 'text-anchor': 'end', class: 'limit-t' }, on ? word : `${word}, above this plot`);
     if (spot >= 0) el('line', { x1: X(spot), x2: X(spot), y1: Y0, y2: Y1, class: 'cursor' });
     plot.setAttribute('aria-label', `${NAMES[q]}, from the front boss to the end ring. Highest inside ${show(Math.max(...l.inside))}, outside ${show(Math.max(...l.outside))}.`);
   };
-  wallBox.ontoggle = draw;
+  wallBox.ontoggle = draw; new ResizeObserver(() => draw()).observe(plot);
   /** The three values at a station of the wall, in words. */
   const wallText = (i: number, place: string) => { const l = line!, hand = l.hand[i]; return `${place[0].toUpperCase()}${place.slice(1)}: inside ${show(l.inside[i])}, outside ${show(l.outside[i])}${Number.isFinite(hand) ? `, thin-wall theory ${show(hand)}` : ''}.`; }, say = (text: string, i: number) => { said = text; words(); if (i !== spot) { spot = i; draw(); } };
   const over = (e: PointerEvent | null) => { if (!c || !line) return; const b = plot.getBoundingClientRect(), n = line.s.length, i = e ? Math.round((((e.clientX - b.left) / b.width) * W - X0) / ((W - X0 - 4) / (n - 1))) : -1; if (i < 0 || i >= n) return say('', -1); const node = c.strip.id(i, 0), k = through[i].find((v) => c!.mesh.el[v] === node)!; say(wallText(i, placeOf(c, k)), i); };

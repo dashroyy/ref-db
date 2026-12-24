@@ -14,37 +14,43 @@ import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './stu
 import { makeStress } from './stress.ts';
 import { SENSOR, VIEW_ID, applyView, iron, onScale, scaleAt, type View } from './views.ts';
 import { makePanel, h, type Item } from './panel.ts';
-import { addIcons, label } from './icons.ts';
+import { addIcons, icon, label } from './icons.ts';
+import { makeCube } from './cube.ts';
+import { phone, px, startSize } from './size.ts';
 import { explain, startWords, term } from './words.ts';
 import { PARTS } from '../lib/game/words.ts';
-import { costOf, roughly } from '../lib/game/cost.ts';
+import { costOf } from '../lib/game/cost.ts';
 import { makeGuide } from './guide.ts';
 import { makeReport } from './report.ts';
 import { makeLearn } from './learn.ts';
-import { seen, type Seen } from '../lib/game/lessons.ts';
+import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
 import { makeRange } from './range.ts';
 import { makeCamera, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
-import { bandOf, fitView, freeParts, makePace, secs, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
+import { makeDims } from './dims.ts';
+import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
 import { sayWhy, whyItBurst, type Why } from '../lib/game/repair.ts';
 import { burnedMass } from '../lib/game/results.ts';
 import { makeSound } from './sound.ts';
+import { cue, feel } from './sound/cue.ts';
+import { makeFall } from './sound/fall.ts';
+import { VOLUME_KEY, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
 import { makeFlow } from './flow.ts';
 import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
 import { jetOf, loudness, noiseOf, smokeOf } from '../lib/game/exhaust.ts';
 import { domeOf, nozzlePath, nozzleStations, overall, piecesOf, wallAt, type PartKey } from './geometry.ts';
 import { caseOf } from '../lib/game/shell.ts';
 import { makeShape } from './shape.ts';
-import { makeInsidePanel, swing, PROFILE, type See } from './insidepanel.ts';
+import { makeInsidePanel, portAt, swing, PROFILE, type See } from './insidepanel.ts';
 import { makeMaking } from './makepage.ts';
 import { makeOf } from '../lib/game/make.ts';
 import { QTY, planOf, termsOf } from '../lib/game/making.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
-import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, fireOne, firstOf, tempOf, tubeMass, type Lot, type Order, type Shot as Fired } from '../lib/game/contract.ts';
+import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, evaluate, fireOne, firstOf, tempOf, tubeMass, type Lot, type Order, type Shot as Fired } from '../lib/game/contract.ts';
 import { explain as explainLoss } from '../lib/game/make.ts';
 import { CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
-import { tally } from '../lib/game/score.ts';
+import { sayLine, tally } from '../lib/game/score.ts';
 import { resultOf, shareText } from '../lib/game/career.ts';
 import { readCall } from '../lib/game/desk.ts';
 import { makeBoard, makeOrders } from './board.ts';
@@ -80,7 +86,7 @@ function start() {
   THREE.ColorManagement.enabled = true;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const M = makeMaterials(), env = studioEnvironment(renderer), studio = makeStudio(LOOK_MOTOR, M, env), sound = makeSound(), stress = makeStress(studio.root, $('marks'));
+  const M = makeMaterials(), env = studioEnvironment(renderer), studio = makeStudio(LOOK_MOTOR, M, env), sound = makeSound(readVolumes((() => { try { return localStorage.getItem(VOLUME_KEY); } catch { return null; } })())), stress = makeStress(studio.root, $('marks'));
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
   // the range is built when something first asks for it, or while the player rests at the bench
   let yard: ReturnType<typeof makeRange> | null = null;
@@ -103,6 +109,9 @@ function start() {
   let known: Seen | null = null; const seenNow = () => (known?.d === D ? known : (known = seen(D, ref, bb)));
   solve();
 
+  /** Where a place in the scene is heard, from −1 at the left to 1 at the right. */
+  const panOf = (p: THREE.Vector3) => { const m = cam.matrixWorld.elements, q = cam.position; return ((p.x - q.x) * m[0] + (p.y - q.y) * m[1] + (p.z - q.z) * m[2]) / Math.max(0.5, q.distanceTo(p)); }, fall = makeFall((kind, v, at, turf) => sound.land(kind, v, cam.position.distanceTo(at), panOf(at), turf));
+
   // ---- the firings ----
   type Shot = 'sound' | 'cracked' | 'weld' | 'own';
   const bbS = bb, FIXED: Record<Exclude<Shot, 'own'>, FiringConditions> = { sound: { tempC: 20 }, cracked: { tempC: -40, cracks: { count: 6, depth: 26 } }, weld: { tempC: 20, weldFlaw: 0.65 } };
@@ -117,9 +126,9 @@ function start() {
   /** The conditioning temperature of the motor, °C. Each kind of motor keeps its own. */
   const temp = () => val('x-temp'), temps: Record<string, number> = { sandbox: 20, sound: 20, cracked: -40, weld: 20 }, whose = () => (shot === 'own' ? (panel.sandbox ? 'sandbox' : 'contract') : shot), deg = (v: number) => `${v} °C`.replace('-', '−');
   /** What to expect at that temperature. In a contract that is for the player to call. */
-  let hoped: { d: MotorDesign; T: number; f: Firing } | null = null;
-  const expected = (): Firing => { const T = temp(); if (mode !== 'range' || T === 20 || whose() === 'contract') return predicted(); if (shot !== 'own') return sample('sound', T); if (hoped?.d !== D || hoped.T !== T) hoped = { d: D, T, f: fire(D, { tempC: T, holds: true }, bb) }; return hoped.f; };
-  let mode: 'studio' | 'range' = 'studio', q: Q = 'high', shot: Shot = 'own', t = -1e9, firing: Firing | null = null, speed = 1, speedTo = 1, shake = 0, clock = 0, expo = 1, calm = reduce, muted = false, playing = false, webT = 0;
+  let hoped: { d: MotorDesign; T: number; f: Firing } | null = null; const drawnAt = (T: number): Firing => { if (T === 20) return ref; if (hoped?.d !== D || hoped.T !== T) hoped = { d: D, T, f: fire(D, { tempC: T, holds: true }, bb) }; return hoped.f; };
+  const expected = (): Firing => { const T = temp(); if (mode !== 'range' || T === 20 || whose() === 'contract') return predicted(); return shot !== 'own' ? sample('sound', T) : drawnAt(T); };
+  let mode: 'studio' | 'range' = 'studio', q: Q = 'high', shot: Shot = 'own', t = -1e9, firing: Firing | null = null, speed = 1, speedTo = 1, shake = 0, clock = 0, expo = 1, calm = reduce, playing = false, webT = 0;
   let view: View = 'normal', sensors = false, wide = true, skip = false, heat: Heat | null = null, layer: 'none' | 'flow' | 'map' | 'wear' | 'stress' = 'none', flowOf: FlowOf = 'mach', fan: Firing[] = [];
 
   // ---- the picture ----
@@ -137,7 +146,7 @@ function start() {
     const scene = mode === 'studio' ? studio.scene : range.scene; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
     finish = new ShaderPass(FINISH); finish.uniforms.uAsp.value = w / h; sensor = null;
     if (view !== 'normal') { sensor = new ShaderPass(SENSOR); sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); return; }
-    if (c.ao && mode === 'studio') { ao = new GTAOPass(scene, cam, w * px, h * px); ao.updateGtaoMaterial({ radius: 0.09, distanceExponent: 1.4, thickness: 1, scale: 1.25, samples: 16 }); composer.addPass(ao); }
+    if (c.ao && mode === 'studio') { ao = new GTAOPass(scene, cam, w * px, h * px); ao.updateGtaoMaterial({ radius: 0.09, distanceExponent: 1.4, thickness: 1, scale: 1.25, samples: 16 }); ao.setSceneClipBox(new THREE.Box3(new THREE.Vector3(-3, -0.27, -3), new THREE.Vector3(3, 3, 3))); /* the motor only: on the floor it would be a dark line at the horizon */ composer.addPass(ao); }
     if (c.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), mode === 'studio' ? 0.22 : 0.42, 0.65, mode === 'studio' ? 1.2 : 1.05));
     composer.addPass(finish); composer.addPass(new OutputPass()); if (c.samples) composer.addPass(new SMAAPass(w * px, h * px));
     if (mode === 'range') range.quality(c); studio.shadows(c.shadow);
@@ -162,11 +171,11 @@ function start() {
   // `seat` is the view in use. It is fitted again when the motor, the picture or a card over it changes. '' when the player has turned it
   let seat = '', fitSoon = false, hereDir = [0, 0, 1]; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === seat)); };
   /** What a view has to show, as points in the scene, and the room that it leaves round them, px. Null for a view with a place of its own. */
-  const shown = (name: string): { points: V3[]; room: Inset } | null => {
-    const W = stage.clientWidth, small = W < 560, out = exploded ? 1 : 0, lines = plain() && !small, all = (e: number, x = e): Inset => ({ l: x, r: x, t: e, b: e }), d = shotDesign();
-    if (name === 'studio.nozzle') return { points: studio.around(out, ['closure', 'throat', 'cone', 'bolts'], false), room: all(small ? 18 : 44) };
-    if (name === 'studio.map' || name === 'studio.case') return { points: studio.around(0, ['case'], false), room: all(small ? 14 : 34) };
-    if (/^studio.(iso|side|here)$/.test(name)) return { points: studio.around(out, null, lines), room: out ? all(small ? 30 : 52, small ? 12 : 30) : lines ? { l: 52, r: 58, t: 36, b: 40 } : all(small ? 16 : 34) };
+  const shown = (name: string, toward: V3): { points: V3[]; room: Inset } | null => {
+    const W = stage.clientWidth, small = W < px(560), out = exploded ? 1 : 0, lines = plain() && lined(), all = (e: number, x = e): Inset => ({ l: x, r: x, t: e, b: e }), d = shotDesign();
+    if (name === 'studio.nozzle') return { points: studio.around(out, ['closure', 'throat', 'cone', 'bolts'], lines ? toward : null), room: lines ? { l: px(30), r: px(58), t: px(26), b: px(20) } : all(small ? 18 : 44) };
+    if (name === 'studio.map' || name === 'studio.case') return { points: studio.around(0, ['case'], null), room: all(small ? 14 : 34) };
+    if (/^studio.(iso|side|here)$/.test(name)) return { points: studio.around(out, null, lines ? toward : null), room: out ? all(small ? 30 : 52, small ? 12 : 30) : lines ? { l: px(52), r: px(58), t: px(30), b: px(24) } : all(small ? 16 : 34) };
     if (!/^range.(motor|stand|wide|close)$/.test(name)) return null;
     const R = d.caseOd / 2000, x1 = range.exit.x, x0 = x1 - overall(d).length / 1000, y = range.exit.y, K = range.size, ring = (x: number, r: number): V3[] => Array.from({ length: 8 }, (_, i) => [x, y + r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]);
     if (name === 'range.close') return { points: [...ring(x1 - 0.42 * Math.max(0.5, d.caseOd / 200), R * 1.18), ...ring(x1 + 0.55 * K, 0.16 * K)], room: all(small ? 8 : 20) };
@@ -174,10 +183,10 @@ function start() {
     const floor = Math.max(0.05, y - Math.max(0.95 * (x1 - x0), K)); return { points: [...motor, [x0 - Math.min(0.35, 0.3 * (x1 - x0)), floor, 0.3], [x1, floor, 0.3], ...(name === 'range.wide' ? ring(x1 + 3.3 * K, 0.42 * K) : [])], room: all(small ? 8 : 24) };
   };
   /** The cards that lie over the picture now, px. */
-  const cards = (): Rect[] => { const s = stage.getBoundingClientRect(), W = s.width; return [...document.querySelectorAll<HTMLElement>('.tools, #stats, #legend, #verdict, #wall')].flatMap((e) => { if (e.offsetParent === null) return []; const r = e.getBoundingClientRect(); return r.height && r.top < s.bottom - 4 && r.bottom > s.top + 4 ? [e.className.includes('tools') ? { x0: 0, x1: W, y0: 0, y1: r.bottom - s.top } : { x0: r.left - s.left, x1: r.right - s.left, y0: r.top - s.top, y1: r.bottom - s.top }] : []; }); };
+  const cards = (all = '#legend, #verdict, #wall'): Rect[] => { const s = stage.getBoundingClientRect(); return [...document.querySelectorAll<HTMLElement>(all)].flatMap((e) => { if (e.offsetParent === null) return []; const r = e.getBoundingClientRect(); return r.height && r.top < s.bottom - 4 && r.bottom > s.top + 4 && r.left < s.right && r.right > s.left ? [{ x0: r.left - s.left, x1: r.right - s.left, y0: r.top - s.top, y1: r.bottom - s.top }] : []; }); };
   /** Where the camera must stand for a view, with the motor as large as the free part of the picture allows. */
   const viewOf = (name: string): Place => {
-    if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
+    if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name, [p[0] - to[0], p[1] - to[1], p[2] - to[2]]), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
     if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); return [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
     const fits = free.map((q) => { const keep = { l: q.l + see.room.l, r: q.r + see.room.r, t: q.t + see.room.t, b: q.b + see.room.b }; return { keep, ...fitView(see.points, [p[0] - to[0], p[1] - to[1], p[2] - to[2]], cam.fov, W, H, keep) }; }), best = fits.reduce((a, b) => (b.size > a.size ? b : a));
     return [best.pos, best.target, mid(best.keep)];
@@ -186,7 +195,7 @@ function start() {
   /** Take a view by name, and stay fitted to it. */
   const aimAt = (name: string, time = 0.5) => { if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); } eye.go(viewOf(name), time); seat = name; marks(); };
   /** The camera that follows the firing: the motor on its stand, back for the flame, and further back after a burst. */
-  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < 560 ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : t > f.burnTime + 0.5 ? 'range.motor' : 'range.wide'; };
+  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < px(560) ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : t > f.burnTime + 0.5 ? 'range.motor' : 'range.wide'; };
   let autoWas = '';
   /** Once in each frame: follow the firing, and fit again if something has asked for it. */
   const keepSeat = () => {
@@ -197,28 +206,28 @@ function start() {
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: undefined } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name) studio.restyle(worn()); select(v ? null : item); };
   const go = (tab: typeof mode | 'make') => {
-    const m = tab === 'make' ? 'studio' : tab; endLost(); rack.hide(); watched = null; setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
+    const m = tab === 'make' ? 'studio' : tab; endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45; ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
-    if (m === 'range') { range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
-    if (!document.activeElement?.getClientRects().length) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
-    setView('normal', false); build(); chart(); legend(); tellStats(); autoWas = ''; making_.show(making); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
+    if (m === 'range') { sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
+    if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
+    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; making_.show(making); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
 
   // ---- panels ----
   const mm = (v: number, d = 1) => `${v.toFixed(d)} mm`, site = document.body.dataset.site ?? '/';
   /** What makes the largest diameter of the motor: the flange, the ring of a threaded closure, or the lip of the cone. */
   const widest = (dia: number) => (Math.abs(dia - D.exitD - 11 * (D.caseOd / 200)) < 1e-6 ? 'exit cone' : D.joint === 'thread' ? 'end ring' : 'flange');
-  /** For each part: name, topic page, results, and the few words beside its name in the list. */
+  /** For each part: name, topic page, results, and the few words beside its name in the list. The results leave out what the summary under them says. */
   const parts = (): Record<Item, { name: string; page: string; short: string; rows: [string, string][] }> => {
     const { exitX, throatX } = nozzlePath(D), o = overall(D), P = propOf(D), dry = Object.values(studio.mass).reduce((a, b) => a + b, 0), total = dry + ref.propMass, S = strengths(D), max = Math.max(...ref.frames.map((f) => f.hoop)), b = D.bolts ?? { n: 24, size: 8, cls: '10.9' }, thread = D.joint === 'thread', kg = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)} kg`, mpa = (v: number) => `${v.toFixed(1)} MPa`, metal = metalOf(D), seal = sealOf(D), size = 3.9 * (D.caseOd / 200), segs = segmentsOf(D), deg = (v: number) => `${v} °C`.replace('-', '−');
     const held: [string, string][] = Number.isFinite(S.closure) ? [['Closure blows off at', mpa(S.closure)], ['Peak pressure', mpa(ref.peak)]] : [['Status', 'Drawn only, not checked']];
     return {
-      motor: { name: 'Whole motor', page: 'motor/charge-design', short: `⌀ ${D.caseOd.toFixed(0)} × ${o.length.toFixed(0)} mm`, rows: [['Case diameter', mm(D.caseOd, 0)], [`Widest, at the ${widest(o.dia)}`, mm(o.dia, 0)], ['Overall length', mm(o.length, 0)], ['Mass, as drawn', kg(total)], ['Propellant share', `${((100 * ref.propMass) / total).toFixed(0)}%`], ['Impulse', `${(ref.impulse / 1000).toFixed(1)} kN·s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Peak pressure', mpa(ref.peak)], ['Weakest part', `${WEAK[ref.weakest]}, ${mpa(ref.burstPressure)}`]] },
+      motor: { name: 'Whole motor', page: 'motor/charge-design', short: `⌀ ${D.caseOd.toFixed(0)} × ${o.length.toFixed(0)} mm`, rows: [['Case diameter', mm(D.caseOd, 0)], [`Widest, at the ${widest(o.dia)}`, mm(o.dia, 0)], ['Overall length', mm(o.length, 0)], ['Propellant share', `${((100 * ref.propMass) / total).toFixed(0)}%`], ['Weakest part', `${WEAK[ref.weakest]}, ${mpa(ref.burstPressure)}`]] },
       case: { name: 'Case', page: metal.look === 'wound' ? 'motor/composite-cases' : 'motor/case-sizing', short: metal.name.split(',')[0], rows: [[metal.look === 'wound' ? 'Strength round the case' : 'Ultimate strength', `${D.uts} MPa`], ['Joint efficiency', String(D.jointEff)], ['Hoop stress at peak', `${max.toFixed(0)} MPa`], ['Tube bursts at', mpa(S.case)], ['Domes burst at', mpa(S.dome)], ...(stress.on && stress.first ? [[metal.look === 'wound' ? 'First fibres break at' : 'First yield at', mpa(stress.first.p)]] as [string, string][] : []), ['Mass', kg(studio.mass.case)]] },
       insulation: { name: 'Insulation', page: 'motor/insulation', short: insulOf(D).name.split(',')[0], rows: [['Inner diameter', mm(grainOd(D))], ['Case behind the charge', `${bench.bond.tube.peak.toFixed(0)} °C`], ['Case at the ends', `${bench.bond.ends.peak.toFixed(0)} °C`], ...(panel.sandbox || panel.checked ? [[`Hottest case, at ${degrees(terms().tHot)}`, `${(panel.sandbox ? seenNow().bond.peak : panel.review().checks.find((c) => c.key === 'heat')!.is).toFixed(0)} °C`]] as [string, string][] : []), ['Limit for the case', `${caseLimit(D, terms())} °C`], ['Charred behind the charge', mm(bench.char)], ['Charred at the ends', mm(bench.bond.ends.char)], ['Mass', kg(studio.mass.insulation)]] },
-      charge: { name: 'Charge', page: 'motor/propellant-grain', short: { star: 'Star', circular: 'Round bore', slots: 'Slotted' }[D.port.kind as 'star'] + (segs.n > 1 ? `, ${segs.n} segments` : ''), rows: [...(segs.n > 1 ? [['Each segment', mm(segs.each, 0)]] as [string, string][] : []), ['Web', mm(bb.web)], ['Mass', kg(ref.propMass)], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)], ['Burn time', `${ref.action.toFixed(1)} s`]] },
-      propellant: { name: 'Propellant', page: 'motor/propellant', short: `${P.name.split(' ').pop()}${D.burn || D.mix ? ', changed' : ''}`, rows: [['Peak pressure', mpa(ref.peak)], ['Burn law measured', `${P.range[0]} to ${P.range[1]} MPa`], ['Burn time', `${ref.action.toFixed(1)} s`], ['Specific impulse', `${(ref.impulse / ref.propMass / 9.80665).toFixed(0)} s`], ['Note', 'Invented for this game']] },
+      charge: { name: 'Charge', page: 'motor/propellant-grain', short: { star: 'Star', circular: 'Round bore', slots: 'Slotted' }[D.port.kind as 'star'] + (segs.n > 1 ? `, ${segs.n} segments` : ''), rows: [...(segs.n > 1 ? [['Each segment', mm(segs.each, 0)]] as [string, string][] : []), ['Web', mm(bb.web)], ['Mass', kg(ref.propMass)], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)]] },
+      propellant: { name: 'Propellant', page: 'motor/propellant', short: `${P.name.split(' ').pop()}${D.burn || D.mix ? ', changed' : ''}`, rows: [['Peak pressure', mpa(ref.peak)], ['Burn law measured', `${P.range[0]} to ${P.range[1]} MPa`], ['Note', 'Invented for this game']] },
       throat: { name: 'Nozzle throat', page: 'motor/nozzle', short: insertOf(D).name, rows: [['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Wear, graphite is 1', String(insertOf(D).wear)], ['Mass', kg(studio.mass.throat)]] },
       cone: { name: 'Exit cone', page: 'motor/nozzle', short: coneOf(D).name, rows: [['Area ratio', ((D.exitD / D.throatD) ** 2).toFixed(1)], ['Exit Mach number', studio.machMax.toFixed(2)], ['Throat to exit', mm(exitX - throatX, 0)], ['Mass', kg(studio.mass.cone)]] },
       closure: { name: 'Aft closure', page: 'motor/closures', short: closureOf(D).name.split(' ')[0], rows: [['Seal diameter', mm(2 * caseRi(D))], ...(thread ? [['Thread length', mm(threadLength(D))]] as [string, string][] : []), ...held, ['Mass', kg(studio.mass.closure)]] },
@@ -227,11 +236,13 @@ function start() {
       plug: { name: 'Front plug', page: 'motor/closures', short: closureOf(D).name.split(' ')[0], rows: [['Bolts', '8'], ['Load path', 'Pushes on the load cell'], ['Mass', kg(studio.mass.plug)]] },
     };
   };
-  // ---- the summary in the corner: always there, with the change from the design before ----
-  const stats = $<HTMLDetailsElement>('stats'); if (stage.clientWidth < 560) stats.open = false; let last: number[] | null = null, base: number[] | null = null, sandboxWas: boolean | null = null;
+  // ---- the summary beside the picture: always there, with the change from the design before ----
+  const stats = $<HTMLDetailsElement>('stats'); if (phone()) stats.open = false; let last: number[] | null = null, base: number[] | null = null, sandboxWas: boolean | null = null;
+  /** The cost of one motor of the batch, as in its plan. A plan takes some 40 ms, so while a size is dragged the quick sum stands in for it, times what the plan came to against it the last time. */
+  let again = 1; const costNow = (settled: boolean) => { const quick = costOf(D, studio.mass, ref.propMass, batchOf().qty).total; if (settled) again = planOf(D, bb, batchOf()).cost / quick; return quick * again; };
   const summary = (settled: boolean) => {
-    const sb = panel.sandbox, total = Object.values(studio.mass).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => `£${v.toLocaleString('en-GB')}`, num = (t: string) => +t.replace(/[^\d.]/g, ''); // a change is the difference of the two numbers as they stand on the screen
-    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(panel.lesson === 'whole' ? [['Tube, liner, charge', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]] : []), ['Cost of one, about', roughly(costOf(D, studio.mass, ref.propMass, batchOf().qty).total), money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Burn time', ref.action, (v) => `${v.toFixed(1)} s`]];
+    const sb = panel.sandbox, total = Object.values(studio.mass).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => sayLine('cost', v), num = (t: string) => +t.replace(/[^\d.]/g, ''); // a change is the difference of the two numbers as they stand on the screen
+    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(panel.lesson === 'whole' ? [['Tube, liner, charge', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]] : []), ['Cost of one', Math.round(costNow(settled) / 10) * 10, money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Burn time', ref.action, (v) => `${v.toFixed(1)} s`]];
     const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; }
     if (last && now.some((v, i) => Math.abs(v - last![i]) > 1e-9 * Math.abs(v))) base ??= last; const from = base;
     stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
@@ -239,22 +250,25 @@ function start() {
     if (settled) { last = now; base = null; } for (const e of stats.querySelectorAll('dt')) explain(e); told_ = false; tellStats();
   };
   // Over the range the same box tells how the firing went, once it has ended. At the bench it warns of a peak that the motor cannot hold
-  let told_ = false, folded = false; stats.addEventListener('toggle', () => refit()); stats.querySelector('summary')!.addEventListener('click', () => { folded = false; });
+  let told_ = false;
   const tellStats = () => {
     const f = mode === 'range' && shot === 'own' && firing && t >= firing.burnTime ? firing : null, head = stats.querySelector('summary')!, dl = stats.querySelector('dl')!, small = head.querySelector('small')!, title = (a: string, b: string) => { head.firstChild!.textContent = `${a} `; small.textContent = b; };
     svg.setAttribute('aria-label', `Chamber pressure and thrust against time. ${f ? 'This firing' : 'Predicted at 20 °C'}: peak ${(f ?? ref).peak.toFixed(1)} MPa, ${(f ?? ref).action.toFixed(1)} s, ${((f ?? ref).impulse / 1000).toFixed(1)} kN·s.`);
     if (f) {
-      const row = (a: string, v: string, was: string, bad = false) => h('div', { className: bad ? 'bad' : '' }, h('dt', {}, a), h('dd', {}, v), h('dd', { className: 'ch' }, was)), kn = (v: number) => `${(v / 1000).toFixed(1)} kN·s`, burned = burnedMass(D, f), s = (v: number) => `${v.toFixed(v < 1 ? 2 : 1)} s`;
-      title('This firing', `at ${deg(temp())}`); dl.replaceChildren(row('Impulse', kn(f.impulse), `predicted ${(ref.impulse / 1000).toFixed(1)}`), row('Peak pressure', `${f.peak.toFixed(1)} MPa`, `predicted ${ref.peak.toFixed(1)}`, !!f.burst), row(f.burst ? 'Burst after' : 'Burn time', s(f.burst ? f.burst.t : f.action), `predicted ${ref.action.toFixed(1)}`, !!f.burst),
-        row('Specific impulse', burned > 0 ? `${(f.impulse / burned / 9.80665).toFixed(0)} s` : '–', f.burst ? 'of what burned' : `predicted ${(ref.impulse / ref.propMass / 9.80665).toFixed(0)}`), row('Throat', mm(f.frames[f.frames.length - 1].throat, 2), `new ${D.throatD.toFixed(1)}`), row('Holds, as built', `${f.burstPressure.toFixed(1)} MPa`, `drawn ${ref.burstPressure.toFixed(1)}`)); told_ = true; for (const e of stats.querySelectorAll('dt')) explain(e); return;
+      const row = (a: string, v: string, was: string, bad = false) => h('div', { className: bad ? 'bad' : '' }, h('dt', {}, a), h('dd', {}, v), h('dd', { className: 'ch' }, was)), kn = (v: number) => `${(v / 1000).toFixed(1)} kN·s`, burned = burnedMass(D, f), p = drawnAt(temp()), s = (v: number) => `${v.toFixed(v < 1 ? 2 : 1)} s`;
+      title('This firing', `at ${deg(temp())}`); dl.replaceChildren(row('Impulse', kn(f.impulse), `predicted ${(p.impulse / 1000).toFixed(1)}`), row('Peak pressure', `${f.peak.toFixed(1)} MPa`, `predicted ${p.peak.toFixed(1)}`, !!f.burst), row(f.burst ? 'Burst after' : 'Burn time', s(f.burst ? f.burst.t : f.action), `predicted ${p.action.toFixed(1)}`, !!f.burst),
+        row('Specific impulse', burned > 0 ? `${(f.impulse / burned / 9.80665).toFixed(0)} s` : '–', f.burst ? 'of what burned' : `predicted ${(p.impulse / p.propMass / 9.80665).toFixed(0)}`), row('Throat', mm(f.frames[f.frames.length - 1].throat, 2), `new ${D.throatD.toFixed(1)}`), row('Holds, as built', `${f.burstPressure.toFixed(1)} MPa`, `drawn ${ref.burstPressure.toFixed(1)}`)); told_ = true; for (const e of stats.querySelectorAll('dt')) explain(e); return;
     }
     if (told_) { summary(true); return; } // the box still holds a firing
     if (!f) title(D.name ?? 'Motor summary', mode === 'range' ? 'predicted at 20 °C' : 'at 20 °C');
     const peak = [...dl.children].find((e) => /^Peak/.test(e.firstChild!.textContent!)); peak?.classList.toggle('bad', panel.sandbox && burstAt !== null); if (peak && panel.sandbox && burstAt !== null) peak.lastChild!.textContent = burstAt < 0.01 ? 'Bursts at ignition' : `Bursts at ${burstAt.toFixed(1)} s`;
   };
-  const ITEMS: Item[] = ['motor', 'case', 'insulation', 'charge', 'propellant', 'throat', 'cone', 'closure', 'bolts', 'seal', 'plug']; let item: Item = 'motor', sizes = true;
-  const listParts = (all = parts()) => { for (const b of document.querySelectorAll<HTMLButtonElement>('#tree button')) { const p = all[b.dataset.part as Item]; b.setAttribute('aria-pressed', String(b.dataset.part === item)); if (b.children[0].textContent !== p.name) b.children[0].textContent = b.dataset.word = p.name; if (b.children[1].textContent !== p.short) b.children[1].textContent = p.short; } };
-  const showSizes = () => { const on = plain(); studio.setSizes(on && stage.clientWidth >= 560); $('dims').hidden = !on; };
+  /** The parts as they hang together: what stands under a part is held by it. */
+  const ITEMS: [key: Item, depth: number][] = [['motor', 0], ['plug', 1], ['case', 1], ['insulation', 2], ['charge', 2], ['propellant', 3], ['closure', 1], ['bolts', 2], ['seal', 2], ['throat', 2], ['cone', 2]]; let item: Item = 'motor', sizes = true;
+  const listParts = (all = parts()) => { for (const b of document.querySelectorAll<HTMLButtonElement>('#tree button')) { const p = all[b.dataset.part as Item]; b.setAttribute('aria-pressed', String(b.dataset.part === item)); const [, name, short, mark] = b.children; if (name.textContent !== p.name) name.textContent = b.dataset.word = p.name; if (short.textContent !== p.short) short.textContent = p.short; const bad = burstAt !== null && b.dataset.part === (ref.weakest === 'closure' ? 'closure' : 'case') ? 'fails' : ''; if (mark.textContent !== bad) mark.textContent = bad; } if (!$('tree').contains(document.activeElement)) stopAt(partKeys().find((b) => b.dataset.part === item) ?? partKeys()[0]); };
+  /** Room for the size lines and for every handle. On a phone the handles would lie over each other. */
+  const lined = () => stage.clientWidth >= px(phone() ? 560 : 340);
+  const showSizes = () => { const on = plain(); $('dims').hidden = !on; $('b-sizes').setAttribute('aria-pressed', String(on)); }; // the button is lit only while the handles are there. A press then brings the plain motor back with them
   /** The motor as it is, without a layer, another camera or an explosion: only then its sizes are drawn. */
   const plain = () => sizes && !making && !exploded && layer === 'none' && view === 'normal';
   /** The player picks a part. One that lies inside the case opens the motor. */
@@ -262,7 +276,10 @@ function start() {
   const select = (k: Item | null) => {
     item = k ?? 'motor'; studio.select(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); const all = parts(), p = all[item]; listParts(all); showSizes(); panel.show(item, p.name, p.rows, p.page);
   };
-  $('tree').append(...ITEMS.map((k) => { const b = h('button', { type: 'button', onclick: () => pick(item === k ? null : k) }, h('span'), h('small')); b.dataset.part = k; b.dataset.say = PARTS[k]; return h('li', {}, b); }));
+  $('tree').append(...ITEMS.map(([k, deep], i) => { const b = h('button', { type: 'button', onclick: () => pick(item === k ? null : k) }, icon(`p-${k}`), h('span'), h('small'), h('em')), li = h('li', {}, b), rest = ITEMS.slice(i + 1), next = rest.findIndex((q) => q[1] <= deep), more = next >= 0 && rest[next][1] === deep; b.style.setProperty('--d', String(deep)); b.dataset.part = k; b.dataset.say = PARTS[k]; if (deep && !more) li.className = 'last'; if (deep > 1 && rest.some((q) => q[1] === 1)) li.dataset.run = ''; return li; }));
+  // the list is one stop of the Tab key, and the arrow keys go from part to part
+  const partKeys = () => [...document.querySelectorAll<HTMLButtonElement>('#tree button')], stopAt = (at: HTMLElement) => { for (const b of partKeys()) b.tabIndex = b === at ? 0 : -1; }; $('tree').setAttribute('aria-label', 'Parts of the motor. The arrow keys move from one to the next.'); $('tree').addEventListener('focusin', (e) => stopAt(e.target as HTMLElement));
+  $('tree').addEventListener('keydown', (e) => { const all = partKeys(), i = all.indexOf(e.target as HTMLButtonElement), to = all[{ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key] ?? -1]; if (!to) return; e.preventDefault(); e.stopPropagation(); to.focus(); });
   const ray = new THREE.Raycaster(); let down = [0, 0];
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => {
@@ -278,58 +295,72 @@ function start() {
   const svg = $<SVGSVGElement>('chart'), NS = 'http://www.w3.org/2000/svg';
   let cursor: SVGLineElement, dot: SVGCircleElement, sx = (v: number) => v, sy = (v: number) => v;
   /** The time axis when cooling is shown: the burn takes 60% of the width, and the cooling after it is squeezed. */
-  const end = () => (mode === 'range' && firing ? firing.burnTime : ref.burnTime), uOf = (v: number, e = end()) => (v <= e ? (0.6 * v) / e : 0.6 + 0.4 * Math.sqrt(Math.min(1, (v - e) / COOL))), tOf = (u: number, e = end()) => (u <= 0.6 ? (u / 0.6) * e : e + COOL * ((u - 0.6) / 0.4) ** 2);
+  const end = () => (mode === 'range' && firing ? firing.burnTime : ref.burnTime), uOf = (v: number, e = end()) => (v <= e ? (0.6 * v) / (e || 1) : 0.6 + 0.4 * Math.sqrt(Math.min(1, (v - e) / COOL))), tOf = (u: number, e = end()) => (u <= 0.6 ? (u / 0.6) * e : e + COOL * ((u - 0.6) / 0.4) ** 2);
   const nice = (v: number) => { const p = 10 ** Math.floor(Math.log10(v)); return p * [1, 2, 3, 4, 5, 10].find((q) => q * p >= v * 0.999)!; };
   let pin: { name: string; f: Firing } | null = null; // a saved design, drawn behind this one
   let calmGas: { of: Firing; f: Firing } | null = null; /** The same firing with no erosive burning, when the gas is fast enough for a clear difference. */
   const slowGas = () => { if (ref.frames[0].eta < 1.25) return null; if (calmGas?.of !== ref) calmGas = { of: ref, f: fire(D, { tempC: 20, holds: true, erosion: 0 }, bb) }; return calmGas.f; };
+  let which = 0; // the plot that is shown where only one fits
   const chart = () => {
-    svg.style.height = ''; const W = svg.clientWidth || 600, two = !sensors && W < 640, cur = mode === 'range' ? shotFiring() : ref, pre = mode === 'range' ? predicted() : ref, l = 38, r = 12, top = 16, b = 20; if (two) svg.style.height = '250px'; const H = svg.clientHeight || 120;
+    const u = px(1), W = svg.clientWidth / u || 600, slim = !sensors && phone(), one = !sensors && !slim && W < 540; svg.style.height = slim ? '25rem' : ''; $('which').hidden = !one; const H = svg.clientHeight / u || 120; // all of it is drawn in px of the size 100%, and the view box scales it
+    const cur = mode === 'range' ? shotFiring() : ref, pre = mode === 'range' ? predicted() : ref, l = 38, r = 12, top = 17, b = 20;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
     const el = (n: string, a: Record<string, string | number>, txt?: string) => { const e = document.createElementNS(NS, n); for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v)); if (txt) e.textContent = txt; svg.append(e); return e; };
-    const hot = sensors ? (mode === 'studio' ? bench : heat) : null; if (sensors) { $('chart-t').textContent = 'Temperature, °C. The cooling after the burn is squeezed.'; $('b-csv').hidden = true; }
+    /** The frame of a plot, with its marks on the inside. */
+    const box_ = (x0: number, x1: number, y0: number, y1: number, xs: number[], ys: number[]) => el('path', { d: `M${x0} ${y0}H${x1}V${y1}H${x0}Z${xs.map((x) => `M${x} ${y1}v-5M${x} ${y0}v4`).join('')}${ys.map((y) => `M${x0} ${y}h5M${x1} ${y}h-4`).join('')}`, class: 'axis' });
+    const key = (lead: string, all: [cls: string, name: string][]) => $('chart-t').replaceChildren(lead, ...all.map(([c, n]) => h('span', { className: `k ${c}` }, n)));
+    const hot = sensors ? (mode === 'studio' ? bench : heat) : null; if (sensors) { key('Temperature, °C. The cooling after the burn is squeezed.', []); $('b-csv').hidden = true; }
     if (sensors) {
-    cursor = el('line', { y1: top, y2: H - b, class: 'cursor' }) as SVGLineElement; dot = el('circle', { r: 4, class: 'dot' }) as SVGCircleElement; const hide = (v: boolean) => { cursor.style.display = v ? 'none' : ''; }; chart.at = () => null;
-      const e = hot ? hot.end : end(); sx = (v) => l + (W - l - r) * uOf(v, e); sy = (v) => { const s: [number, number] = [Math.min(-20, soak() - 20), 3000], low = onScale(Math.min(10, soak() - 10), s, true); return H - b - (H - top - b) * Math.max(0, (onScale(v, s, true) - low) / (1 - low)); };
-      for (const v of [...(soak() < -15 ? [-20] : []), 20, 100, 300, 1000, 3000]) { el('line', { x1: l, x2: W - r, y1: sy(v), y2: sy(v), class: 'grid' }); el('text', { x: l - 6, y: sy(v) + 4, 'text-anchor': 'end' }, deg(v).slice(0, -3)); }
-      for (const v of [0, 0.5, 1]) el('text', { x: sx(e * v), y: H - 5, 'text-anchor': 'middle' }, `${(e * v).toFixed(1)} s`); for (const v of [30, 100, 300]) el('text', { x: Math.min(W - r - 14, sx(e + v)), y: H - 5, 'text-anchor': 'middle' }, `+${v} s`);
-      const lines = probes.map((p) => el('path', { d: 'M0 0', class: `t ${p.key}` })), pts: number[] = Array.from({ length: 90 }, (_, i) => tOf(i / 89, e));
+      cursor = el('line', { y1: top, y2: H - b, class: 'cursor' }) as SVGLineElement; dot = el('circle', { r: 4, class: 'dot' }) as SVGCircleElement; const hide = (v: boolean) => { cursor.style.display = v ? 'none' : ''; }, R = r + 18; chart.at = () => null;
+      const e = hot ? hot.end : end(); sx = (v) => l + (W - l - R) * uOf(v, e); sy = (v) => { const s: [number, number] = [Math.min(-20, soak() - 20), 3000], low = onScale(Math.min(10, soak() - 10), s, true); return H - b - (H - top - b) * Math.max(0, (onScale(v, s, true) - low) / (1 - low)); };
+      const ys = [...(soak() < -15 ? [-20] : []), 20, 100, 300, 1000, 3000]; for (const v of ys) { el('line', { x1: l, x2: W - R, y1: sy(v), y2: sy(v), class: 'grid' }); el('text', { x: l - 6, y: sy(v) + 4, 'text-anchor': 'end' }, deg(v).slice(0, -3)); }
+      const none = mode === 'range' && firing && !hot ? el('text', { x: (l + W - R) / 2, y: (top + H - b) / 2 + 4, 'text-anchor': 'middle', class: 'name' }, 'It burst at ignition, so there is nothing to read.') : null;
+      if (!none) for (const v of [0, 0.5, 1]) el('text', { x: sx(e * v), y: H - 5, 'text-anchor': 'middle' }, `${(e * v).toFixed(1)} s`); for (const v of [30, 100, 300]) el('text', { x: Math.min(W - R - 14, sx(e + v)), y: H - 5, 'text-anchor': 'middle' }, `+${v} s`);
+      box_(l, W - R, top, H - b, [0, e / 2, e, e + 30, e + 100].map(sx), ys.map(sy)); el('line', { x1: sx(e), x2: sx(e), y1: top, y2: H - b, class: 'grid' });
+      const lines = probes.map((p) => el('path', { d: 'M0 0', class: `t ${p.key}` })), names_ = probes.map((p) => el('text', { class: 'end' }, p.key.toUpperCase())), pts: number[] = Array.from({ length: 90 }, (_, i) => tOf(i / 89, e));
       const rows = hot ? pts.map((v) => { const n = hot.nozzleAt(v); return probes.map((p) => p.read(hot, v, n)); }) : [];
-      chart.tick = (at) => { hide(at < 0 || !hot); cursor.setAttribute('x1', String(sx(Math.max(0, at)))); cursor.setAttribute('x2', String(sx(Math.max(0, at)))); dot.style.display = 'none'; lines.forEach((q, j) => q.setAttribute('d', rows.map((w, i) => (mode === 'studio' || pts[i] <= at ? `${i ? 'L' : 'M'}${sx(pts[i]).toFixed(1)} ${sy(w[j]).toFixed(1)}` : '')).join('') || 'M0 0')); };
+      chart.tick = (at) => {
+        if (none) (none as SVGElement).style.display = at < 0 ? 'none' : ''; hide(at < 0 || !hot); cursor.setAttribute('x1', String(sx(Math.max(0, at)))); cursor.setAttribute('x2', String(sx(Math.max(0, at)))); dot.style.display = 'none'; const upTo = mode === 'studio' ? rows.length : pts.filter((v) => v <= at).length; lines.forEach((q, j) => q.setAttribute('d', rows.slice(0, upTo).map((w, i) => `${i ? 'L' : 'M'}${sx(pts[i]).toFixed(1)} ${sy(w[j]).toFixed(1)}`).join('') || 'M0 0'));
+        const last = rows[upTo - 1]; let y = -99; probes.map((_, j) => j).sort((a, c) => (last ? last[c] - last[a] : 0)).forEach((j) => { names_[j].style.display = last ? '' : 'none'; if (!last) return; y = Math.max(y + 11, sy(last[j]) + 4); names_[j].setAttribute('x', String(sx(pts[upTo - 1]) + 4)); names_[j].setAttribute('y', String(y)); }); // each line has its name at its end
+      };
       chart.tick(mode === 'range' ? t : webT); return;
     }
-    // two plots with the same time axis: beside each other, or on a narrow screen one above the other
-    const cond = expected(), kept = mode === 'studio' ? pin : null, plain = mode === 'studio' ? slowGas() : null, all = [pre, cur, cond, ...(kept ? [kept.f] : []), ...(plain ? [plain] : []), ...fan], tMax = nice(Math.max(0.5, ...all.map((f) => f.burnTime)) / 5) * 5, gap = 52, w = two ? W - l - r : (W - l - r - gap) / 2, h2 = two ? H / 2 : H, ranged = mode === 'range', most = (of: (g: Frame) => number) => Math.max(...all.map((f) => f.frames.reduce((m, g) => Math.max(m, of(g)), 0)));
-    const peak = most((g) => g.pHead), pMax = Math.max(peak * 1.12, Math.min(cur.burstPressure * 1.12, peak * 2.4)), plots = [{ name: 'Pressure at the front, MPa', of: (g: Frame) => g.pHead, max: pMax, unit: 'MPa', c: 'pp' }, { name: 'Thrust, kN', of: (g: Frame) => g.F / 1000, max: Math.max(0.01, most((g) => g.F / 1000)) * 1.12, unit: 'kN', c: 'pf' }].map((q, i) => {
-      const x0 = l + (two ? 0 : i * (w + gap)), y1 = (two ? (i + 1) * h2 : H) - b, y0 = y1 + b - h2 + top + 2, X = (v: number) => x0 + (w * v) / tMax, Y = (v: number) => y1 - ((y1 - y0) * v) / q.max, step = nice(q.max / 4), d = (f: Firing, upTo = Infinity) => f.frames.filter((g) => g.t <= upTo).map((g, j) => `${j ? 'L' : 'M'}${X(g.t).toFixed(1)} ${Y(q.of(g)).toFixed(1)}`).join('') || 'M0 0';
-      for (let v = 0; v <= q.max; v += step) { el('line', { x1: x0, x2: x0 + w, y1: Y(v), y2: Y(v), class: 'grid' }); el('text', { x: x0 - 6, y: Y(v) + 4, 'text-anchor': 'end' }, String(+v.toFixed(3))); }
-      for (let j = 0; j <= 5; j++) el('text', { x: X((tMax * j) / 5), y: y1 + 15, 'text-anchor': j === 5 ? 'end' : 'middle' }, `${+((tMax * j) / 5).toFixed(1)} s`); el('text', { x: x0, y: y0 - 7, class: 'name' }, q.name); const note = el('text', { x: x0 + w, y: y0 - 7, 'text-anchor': 'end', class: 'note' });
-      const [lo, hi] = propOf(ranged ? shotDesign() : D).range, wild = i ? '' : cur.peak < 1 ? 'Too low: a real motor may not keep burning' : cur.peak > hi ? `Above ${hi} MPa the burn law is a guess` : cur.peak < lo ? `Below ${lo} MPa the burn law is a guess` : '';
+    // the plots share their time axis: beside each other, or one above the other on a phone and on a very wide screen. With room for a third, the stress in the case. Without room for two, one at a time
+    const tall = slim || H > 320, N = one ? 1 : tall ? (H > 460 ? 3 : 2) : W > 1500 ? 3 : 2, cond = expected(), kept = mode === 'studio' ? pin : null, plain = mode === 'studio' ? slowGas() : null, all = [pre, cur, cond, ...(kept ? [kept.f] : []), ...(plain ? [plain] : []), ...fan], tMax = nice(Math.max(0.5, ...all.map((f) => f.burnTime)) / 5) * 5, gap = 54, w = tall ? W - l - r : Math.min(1000, (W - l - r - gap * (N - 1)) / N), h2 = tall ? H / N : H, ranged = mode === 'range', most = (of: (g: Frame) => number) => Math.max(...all.map((f) => f.frames.reduce((m, g) => Math.max(m, of(g)), 0)));
+    // what each line is: at the ends of the lines if there is room after the burn, or else over the plots
+    const lines: [f: Firing, cls: string, name: string][] = ranged ? (fan.length ? [[pre, 'ghost', 'Predicted, 20 °C'], [fan[0], 'fan', `The batch of ${fan.length}`]] : [[pre, 'ghost', 'Predicted, 20 °C'], ...(cond !== pre ? [[cond, 'cond', `At ${deg(temp())}`] as [Firing, string, string]] : []), [cur, 'live', firing ? 'This firing' : 'The firing, when you start it']]) : [[ref, 'live', 'This design'], ...(kept ? [[kept.f, 'ghost', kept.name] as [Firing, string, string]] : []), ...(plain ? [[plain, 'cond', 'Without erosive burning'] as [Firing, string, string]] : [])];
+    const last = Math.max(...all.map((f) => f.burnTime)), fits = lines.length > 1 && (w * (tMax - last)) / tMax > 34 + 5.8 * Math.max(...lines.map((q) => q[2].length)); key(ranged ? '' : 'Predicted at 20 °C', lines.length > 1 && !fits ? lines.map((q) => [q[1], q[2]]) : []);
+    const peak = most((g) => g.pHead), pMax = Math.max(peak * 1.12, Math.min(cur.burstPressure * 1.12, peak * 2.4)), plots = [{ name: w < 330 ? 'Pressure, MPa' : 'Pressure at the front, MPa', of: (g: Frame) => g.pHead, max: pMax, unit: 'MPa', c: 'pp', k: 1 }, { name: 'Thrust, kN', of: (g: Frame) => g.F / 1000, max: Math.max(0.01, most((g) => g.F / 1000)) * 1.12, unit: 'kN', c: 'pf', k: 1 }, { name: 'Hoop stress in the case, MPa', of: (g: Frame) => g.hoop, max: Math.max(1, most((g) => g.hoop)) * 1.12, unit: 'MPa', c: 'ph', k: 0 }].slice(one ? which : 0, one ? which + 1 : N).map((q, i) => {
+      const first = q.c === 'pp', x0 = l + (tall ? 0 : i * (w + gap)), y1 = (tall ? (i + 1) * h2 : H) - b, y0 = y1 + b - h2 + top + 2, X = (v: number) => x0 + (w * v) / tMax, Y = (v: number) => y1 - ((y1 - y0) * v) / q.max, step = nice(q.max / (y1 - y0 > 200 ? 6 : 4)), d = (f: Firing, upTo = Infinity) => f.frames.filter((g) => g.t <= upTo).map((g, j) => `${j ? 'L' : 'M'}${X(g.t).toFixed(1)} ${Y(q.of(g)).toFixed(1)}`).join('') || 'M0 0', ys: number[] = [], xs = Array.from({ length: 11 }, (_, j) => X((tMax * j) / 10));
+      for (let v = 0; v <= q.max; v += step) { ys.push(Y(v)); el('line', { x1: x0, x2: x0 + w, y1: Y(v), y2: Y(v), class: 'grid' }); el('text', { x: x0 - 6, y: Y(v) + 4, 'text-anchor': 'end' }, String(+v.toFixed(3))); }
+      for (let j = 0; j <= 5; j++) { if (j && j < 5) el('line', { x1: xs[2 * j], x2: xs[2 * j], y1: y0, y2: y1, class: 'grid' }); el('text', { x: xs[2 * j], y: y1 + 15, 'text-anchor': j === 5 ? 'end' : 'middle' }, `${+((tMax * j) / 5).toFixed(1)}${j === 5 ? ' s' : ''}`); } el('text', { x: x0, y: y0 - 6, class: 'name' }, q.name); const note = el('text', { x: x0 + w, y: y0 - 6, 'text-anchor': 'end', class: 'note' });
+      const [lo, hi] = propOf(ranged ? shotDesign() : D).range, wild = !first ? '' : cur.peak < 1 ? 'Too low: a real motor may not keep burning' : cur.peak > hi ? `Above ${hi} MPa the burn law is a guess` : cur.peak < lo ? `Below ${lo} MPa the burn law is a guess` : '';
       if (wild) { const at = cur.peak > hi ? [y0, Y(hi)] : [Math.max(y0, Y(Math.max(1, lo))), y1]; el('rect', { x: x0, y: at[0], width: w, height: Math.max(0, at[1] - at[0]), class: 'beyond' });
-        const yb = cur.burstPressure > pMax ? y0 - 5 : Y(cur.burstPressure), from = tMax * (1 - (6.6 * wild.length) / w), free = (y: number) => (y < yb - (yb + 14 > y1 ? 16 : 0) || y > yb + 27) && !all.some((f) => f.frames.some((g) => g.t > from && Math.abs(Y(q.of(g)) - y + 4) < 10)); /* the first height that is clear of the burst line, its label and the curves */ let y = y0 + 11; while (y < y1 - 7 && !free(y)) y += 7; el('text', { x: x0 + w, y: Math.min(y, y1 - 7), 'text-anchor': 'end', class: 'limit-t' }, wild); }
-      if (!i) { const over = cur.burstPressure > pMax, yb = over ? y0 : Y(cur.burstPressure); if (!over) el('line', { x1: x0, x2: x0 + w, y1: yb, y2: yb, class: 'limit' }); el('text', { x: x0 + w, y: over ? y0 + 9 : yb + 14 > y1 ? yb - 5 : yb + 14, 'text-anchor': 'end', class: 'limit-t' }, `${ranged && shot === 'weld' ? 'Strength of the case as built' : `The ${WEAK[cur.weakest]} fails ${over ? 'at' : 'here'}`}${over ? ` ${cur.burstPressure.toFixed(0)} MPa, above this chart` : !ranged && burstAt !== null ? `, at ${burstAt.toFixed(1)} s` : ''}`); }
+        const yb = cur.burstPressure > pMax ? y0 - 5 : Y(cur.burstPressure), from = tMax * (1 - (5.4 * wild.length) / w), free = (y: number) => (y < yb - (yb + 14 > y1 ? 16 : 0) || y > yb + 27) && !all.some((f) => f.frames.some((g) => g.t > from && Math.abs(Y(q.of(g)) - y + 4) < 10)); /* the first height that is clear of the burst line, its label and the curves */ let y = y0 + 13; while (y < y1 - 7 && !free(y)) y += 7; if (y >= y1 - 7) y = yb + 14 > y1 ? yb - 20 : yb + 27 > y1 - 7 ? yb - 6 : y1 - 7; /* or else clear of the line and its label */ el('text', { x: x0 + w - 8, y, 'text-anchor': 'end', class: 'limit-t' }, wild); }
+      if (first) { const over = cur.burstPressure > pMax, yb = over ? y0 : Y(cur.burstPressure); if (!over) el('line', { x1: x0, x2: x0 + w, y1: yb, y2: yb, class: 'limit' }); el('text', { x: x0 + w - 8, y: over ? y0 + 13 : yb + 14 > y1 ? yb - 5 : yb + 14, 'text-anchor': 'end', class: 'limit-t' }, `${ranged && shot === 'weld' ? 'Strength of the case as built' : `The ${WEAK[cur.weakest]} fails ${over ? 'at' : 'here'}`}${over ? ` ${cur.burstPressure.toFixed(0)} MPa, above this chart` : !ranged && burstAt !== null ? `, at ${burstAt.toFixed(1)} s` : ''}`); }
       if (plain) { // what the fast gas adds at the start
         el('path', { d: d(plain), class: 'cond' }); const a = ref.frames[0], b = plain.frames[0], up = ref.frames.findIndex((g) => q.of(g) <= q.of(frameAt(plain, g.t))), n = up < 0 ? ref.frames.length : up;
-        if (!i && n > 1) { const part = ref.frames.slice(0, n), T = part[n - 1].t; el('path', { d: `${part.map((g, j) => `${j ? 'L' : 'M'}${X(g.t).toFixed(1)} ${Y(g.pHead).toFixed(1)}`).join('')}${plain.frames.filter((g) => g.t <= T).reverse().map((g) => `L${X(g.t).toFixed(1)} ${Y(g.pHead).toFixed(1)}`).join('')}Z`, class: 'jump' });
-          const said = `Erosive start: ${b.pHead.toFixed(b.pHead < 1 ? 2 : 1)} → ${a.pHead.toFixed(b.pHead < 1 ? 2 : 1)} MPa`, wide = (tMax * (7 * said.length)) / w, free = all.every((f) => f.frames.every((g) => g.t > wide || g.t < 0.04 * tMax || Y(q.of(g)) > Y(a.pHead) + 6)); /* beside the start if no curve runs there, or else under the curves */ el('text', { x: X(0) + 9, y: free ? Math.max(y0 + 26, Y(a.pHead) + 4) : y1 - 7, class: 'jump-t' }, said); }
+        if (first && n > 1) { const part = ref.frames.slice(0, n), T = part[n - 1].t; el('path', { d: `${part.map((g, j) => `${j ? 'L' : 'M'}${X(g.t).toFixed(1)} ${Y(g.pHead).toFixed(1)}`).join('')}${plain.frames.filter((g) => g.t <= T).reverse().map((g) => `L${X(g.t).toFixed(1)} ${Y(g.pHead).toFixed(1)}`).join('')}Z`, class: 'jump' });
+          const said = `Erosive start: ${b.pHead.toFixed(b.pHead < 1 ? 2 : 1)} → ${a.pHead.toFixed(b.pHead < 1 ? 2 : 1)} MPa`, wide = (tMax * (7 * said.length)) / w, free = all.every((f) => f.frames.every((g) => g.t > wide || g.t < 0.04 * tMax || Y(q.of(g)) > Y(a.pHead) + 6)); /* beside the start if no curve runs there, or else under the curves */ el('text', { x: X(0) + 11, y: free ? Math.max(y0 + 26, Y(a.pHead) + 4) : y1 - 7, class: 'jump-t' }, said); }
       }
+      if (fits) lines.forEach(([, c, name], j) => { const y = y1 - 14 - 15 * (lines.length - 1 - j), x = X(last) + 10; el('path', { d: `M${x} ${y}h16`, class: c === 'live' ? `live ${q.c}` : c }); el('text', { x: x + 21, y: y + 4, class: 'end' }, name); });
       if (kept) el('path', { d: d(kept.f), class: 'ghost' }); for (const f of fan) el('path', { d: d(f), class: f.burst ? 'fan bad' : 'fan' }); el('path', { d: d(pre), class: ranged ? 'ghost' : `live ${q.c}` }); if (ranged && cond !== pre) el('path', { d: d(cond), class: 'cond' });
-      const live = el('path', { d: 'M0 0', class: `live ${q.c}` }), line = el('line', { y1: y0, y2: y1, class: 'cursor' }), spot = el('circle', { r: 4, class: 'dot' }); return { ...q, X, Y, x0, y0, y1, d, live, line, spot, note };
+      const live = el('path', { d: 'M0 0', class: `live ${q.c}` }), line = el('line', { y1: y0, y2: y1, class: 'cursor' }), spot = el('circle', { r: 3.5, class: 'dot' }); box_(x0, x0 + w, y0, y1, xs, ys); return { ...q, X, Y, x0, y0, y1, d, live, line, spot, note };
     });
-    $('chart-t').textContent = !ranged ? `Predicted at 20 °C${kept ? `. Dashed: ${kept.name}` : ''}${plain ? '. Dotted: without erosive burning' : ''}` : fan.length ? `The batch of ${fan.length}` : `Dashed: predicted at 20 °C${cond !== pre ? `. Dotted: at ${deg(temp())}` : ''}. Line: ${firing ? 'this firing' : 'the firing, when you start it'}.`;
     chart.at = (x, y) => { const q = plots.find((v) => x >= v.x0 - 4 && x <= v.x0 + w + 4 && y > v.y0 - 20 && y < v.y1 + 20); return q ? Math.max(0, ((x - q.x0) / w) * tMax) : null; };
     chart.tick = (at) => {
       const f = ranged ? (firing ?? cond) : ref, end = Math.max(0, f.burnTime - 1e-6), seen = !ranged || !firing || t > f.burnTime ? f.burnTime : Math.max(0, t), v = over !== null && over <= seen ? over : at, on = v >= 0 && v <= f.burnTime && !fan.length, g = frameAt(f, Math.min(Math.max(v, 0), end));
       $('b-csv').hidden = !(ranged && firing && at >= f.burnTime - 1e-6 && !fan.length);
       for (const q of plots) {
         for (const e of [q.line, q.spot]) (e as SVGElement).style.display = on ? '' : 'none'; q.line.setAttribute('x1', String(q.X(v))); q.line.setAttribute('x2', String(q.X(v))); q.spot.setAttribute('cx', String(q.X(v))); q.spot.setAttribute('cy', String(q.Y(q.of(g)))); if (ranged) q.live.setAttribute('d', at > 0 && firing && !fan.length ? q.d(f, at) : 'M0 0');
-        const done = ranged ? !!firing && at >= f.burnTime - 1e-6 && !fan.length : true, top_ = done ? f.frames.reduce((m, c) => (q.of(c) > q.of(m) ? c : m)) : null, s = on && over !== null && v === over ? `${q.of(g).toFixed(1)} ${q.unit} at ${v.toFixed(2)} s` : top_ ? `Peak ${q.of(top_).toFixed(1)} ${q.unit} at ${top_.t.toFixed(1)} s` : ''; if (q.note.textContent !== s) q.note.textContent = s;
+        const done = ranged ? !!firing && at >= f.burnTime - 1e-6 && !fan.length : true, top_ = done ? f.frames.reduce((m, c) => (q.of(c) > q.of(m) ? c : m)) : null, s = on && over !== null && v === over ? `${q.of(g).toFixed(q.k)} ${q.unit} at ${v.toFixed(2)} s` : top_ ? `Peak ${q.of(top_).toFixed(q.k)} ${q.unit} at ${top_.t.toFixed(1)} s` : ''; if (q.note.textContent !== s) q.note.textContent = s;
       }
     };
     chart.tick(mode === 'range' ? t : webT);
   };
   chart.tick = (_: number): void => {}; chart.at = (_x: number, _y: number): number | null => null; let over: number | null = null;
-  const point = (e: PointerEvent | null) => { const c = svg.getBoundingClientRect(); over = e ? chart.at(e.clientX - c.left, e.clientY - c.top) : null; chart.tick(mode === 'range' ? (firing ? Math.min(t, firing.burnTime) : -1) : webT); };
+  const point = (e: PointerEvent | null) => { const c = svg.getBoundingClientRect(); over = e ? chart.at((e.clientX - c.left) / px(1), (e.clientY - c.top) / px(1)) : null; chart.tick(mode === 'range' ? (firing ? Math.min(t, firing.burnTime) : -1) : webT); };
+  [...$('which').children].forEach((b, i, all) => { (b as HTMLButtonElement).onclick = () => { which = i; all.forEach((q, j) => q.setAttribute('aria-pressed', String(i === j))); chart(); }; });
   svg.addEventListener('pointermove', point); svg.addEventListener('pointerdown', point); svg.addEventListener('pointerleave', () => point(null));
   $('b-csv').onclick = () => { const f = firing; if (!f) return; const rows = ['time_s,front_pressure_MPa,nozzle_pressure_MPa,thrust_kN,throat_mm', ...f.frames.map((g) => [g.t.toFixed(4), g.pHead.toFixed(4), g.p.toFixed(4), (g.F / 1000).toFixed(4), g.throat.toFixed(3)].join(','))], a = h('a', { href: URL.createObjectURL(new Blob([rows.join('\n') + '\n'], { type: 'text/csv' })), download: `${(D.name && shot === 'own' ? D.name : 'firing').replace(/[^\w-]+/g, '-')}-${temp()}C.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   const num = (id: string, v: string) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
@@ -378,21 +409,23 @@ function start() {
   press('b-sizes', (v) => { sizes = v; if (v) { setExplode(false); if (layer !== 'none') setLayer('none'); if (view !== 'normal') setView('normal'); } showSizes(); refit(); }, true);
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sensors]')) b.onclick = () => toggleSensors(!sensors);
-  const bar = (f: (x: number) => number[]) => `linear-gradient(90deg, ${Array.from({ length: 16 }, (_, i) => `rgb(${f(i / 15).map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255)).join(',')})`).join(',')})`;
+  /** The colours of a scale in steps, as a post-processor prints them. A camera has a scale without steps. */
+  const steps = (f: (x: number) => number[]) => { const n = f === iron ? 60 : 12; return Array.from({ length: n }, (_, i) => `rgb(${f((i + 0.5) / n).map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255)).join(',')}) ${((100 * i) / n).toFixed(1)}% ${((100 * (i + 1)) / n).toFixed(1)}%`).join(','); };
   const CFD_NOTE = 'Solved for this motor. Point at the flow to read it.';
-  const seeEnds = () => { const p = Math.max(0.3, inside.p), k = inside.top - inside.low < 0.01 ? 3 : 2; return [`${(p * inside.low).toFixed(k)}`, `${(p * inside.top).toFixed(k)} MPa`]; };
+  const seeEnds = () => { const p = inside.p, k = inside.top - inside.low < 0.01 ? 3 : 2; return [`${(p * inside.low).toFixed(k)}`, `${(p * inside.top).toFixed(k)} MPa`]; };
   const legend = () => {
-    const box = $('legend'); box.hidden = true; const put = (title: string, scale: ((x: number) => number[]) | null, ends: string[], note: string, ...more: Node[]) => { box.hidden = false; box.replaceChildren(h('b', {}, title), ...(scale ? [Object.assign(h('div', { className: 'bar' }), {}), h('div', { className: 'ends' }, ...ends.map((e) => h('span', {}, e)))] : []), h('small', { id: 'l-note' }, note), ...more); if (scale) (box.querySelector('.bar') as HTMLElement).style.background = bar(scale); };
-    if (view === 'ir') put('Infrared camera', iron, (wide ? [0, 1 / 3, 2 / 3, 1] : [0, 0.5, 1]).map((x) => `${scaleAt(x, span(), wide)}${x === 1 ? ' °C' : ''}`), `${mode === 'studio' ? 'Calculated for a firing at 20 °C. Move the time to see the heat soak through.' : 'Case and nozzle are calculated. The exhaust and the ground are drawn.'}${bareCase(mode === 'studio' ? D : shotDesign()) ? ' Hot bands: bare insulation at gaps and burning ends. Real bands are wider and cooler.' : ''}`, h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; legend(); } }));
-    else if (view === 'uv') put('Ultraviolet camera', (x) => [x * x * 0.8 + 0.1 * x, x * x * 0.7, x], ['Dark', 'Bright'], 'Drawn. The flame is bright in UV, and cool smoke does not hide it here.');
-    else if (view === 'lamp') put('UV lamp and penetrant', null, [], 'Example: a case with a missed weld flaw, not your motor. Dye bleeds out of the flaw and glows green. It only finds flaws that are open to the surface.', h('a', { href: `${site}make/ndt/`, target: '_blank', rel: 'noopener' }, 'NDT'));
-    else if (mode === 'range' && cfd) put(QUANTITIES.find(([v]) => v === exhaust.quantity)![1], turbo, cfdEnds, pointed || CFD_NOTE);
-    else if (mode === 'range' && inside.see === 'press') put('Pressure in the chamber', turbo, seeEnds(), pointed);
-    else if (mode === 'range' && inside.see === 'wave') put(`Resonance ${inside.mode?.key ?? ''}`, swing, ['Below', 'No change', 'Above'], pointed);
-    else if (mode === 'studio' && layer === 'flow') { const s = h('select', { 'aria-label': 'Flow quantity' }, ...([['mach', 'Mach number'], ['temp', 'Gas temperature'], ['press', 'Pressure ÷ chamber']] as const).map(([v, n]) => h('option', { value: v, selected: v === flowOf }, n))); s.onchange = () => { flowOf = s.value as FlowOf; studio.setFlowOf(flowOf); legend(); }; const m = studio.machMax; put('Flow, 1D solution drawn in 3D', turbo, flowOf === 'mach' ? ['0', `Mach ${m.toFixed(1)}`] : flowOf === 'temp' ? [`${gasTemp(m, propOf(D)).toFixed(0)}`, `${gasTemp(0, propOf(D)).toFixed(0)} °C`] : ['0', '1'], flowOf === 'mach' ? 'Square-root scale' : 'Linear scale', s); }
-    else if (mode === 'studio' && layer === 'map') put('When the flame arrives', (x) => turbo(0.06 + 0.88 * x), ['0 s', `${ref.burnTime.toFixed(1)} s`], `One band is ${secs(bandOf(ref.burnTime))} of burning. Wide bands burn fast.`);
+    const box = $('legend'); box.hidden = true; const Q5 = [0, 0.25, 0.5, 0.75, 1]; /** The key of a plot: its name, what is shown for which case, the colours with their numbers from low to high, and a note. */
+    const put = (title: string, of: string, scale: ((x: number) => number[]) | null, ends: string[], note: string, ...more: Node[]) => { box.hidden = false; box.replaceChildren(h('b', {}, title), ...(of ? [h('div', { className: 'case' }, of)] : []), ...(scale ? [h('div', { className: 'plot-key' }, h('div', { className: 'bar' }), h('div', { className: 'ends' }, ...ends.map((e) => h('span', {}, e))))] : []), h('small', { id: 'l-note' }, note), ...more); if (scale) (box.querySelector('.bar') as HTMLElement).style.setProperty('--steps', steps(scale)); };
+    if (view === 'ir') put('Infrared camera', `Temperature, ${mode === 'studio' ? 'firing at 20 °C' : `motor at ${deg(soak())}`}`, iron, Q5.map((x) => `${scaleAt(x, span(), wide)}${x === 1 ? ' °C' : ''}`), `${mode === 'studio' ? `Calculated for a firing at 20 °C. ${making ? 'In Design you can move the time and see' : 'Move the time to see'} the heat soak through.` : 'Case and nozzle are calculated. The exhaust and the ground are drawn.'}${bareCase(mode === 'studio' ? D : shotDesign()) ? ' Hot bands: bare insulation at gaps and burning ends. Real bands are wider and cooler.' : ''}`, h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; legend(); } }));
+    else if (view === 'uv') put('Ultraviolet camera', '', (x) => [x * x * 0.8 + 0.1 * x, x * x * 0.7, x], ['Dark', 'Bright'], 'Drawn. The flame is bright in UV, and cool smoke does not hide it here.');
+    else if (view === 'lamp') put('UV lamp and penetrant', '', null, [], 'Example: a case with a missed weld flaw, not your motor. Dye bleeds out of the flaw and glows green. It only finds flaws that are open to the surface.', h('a', { href: `${site}make/ndt/`, target: '_blank', rel: 'noopener' }, 'NDT'));
+    else if (mode === 'range' && cfd) put(QUANTITIES.find(([v]) => v === exhaust.quantity)![1], 'CFD of this motor', turbo, cfdEnds, pointed || CFD_NOTE);
+    else if (mode === 'range' && inside.see === 'press') put('Pressure in the chamber', 'From the nozzle end to the front', turbo, seeEnds(), pointed);
+    else if (mode === 'range' && inside.see === 'wave') put(`Resonance ${inside.mode?.key ?? ''}`, 'Pressure against its mean', swing, ['Below', 'No change', 'Above'], pointed);
+    else if (mode === 'studio' && layer === 'flow') { const s = h('select', { 'aria-label': 'Flow quantity' }, ...([['mach', 'Mach number'], ['temp', 'Gas temperature'], ['press', 'Pressure ÷ chamber']] as const).map(([v, n]) => h('option', { value: v, selected: v === flowOf }, n))); s.onchange = () => { flowOf = s.value as FlowOf; studio.setFlowOf(flowOf); legend(); }; const m = studio.machMax; put('Flow', '1D solution drawn in 3D', turbo, flowOf === 'mach' ? Q5.map((x) => `${x === 1 ? 'Mach ' : ''}${(m * x * x).toFixed(1)}`) : flowOf === 'temp' ? Q5.map((x) => `${(gasTemp(m, propOf(D)) * (1 - x) + gasTemp(0, propOf(D)) * x).toFixed(0)}${x === 1 ? ' °C' : ''}`) : Q5.map(String), flowOf === 'mach' ? 'Square-root scale' : 'Linear scale', s); }
+    else if (mode === 'studio' && layer === 'map') put('When the flame arrives', 'Firing at 20 °C', (x) => turbo(0.06 + 0.88 * x), Q5.map((x) => `${(ref.burnTime * x).toFixed(1)}${x === 1 ? ' s' : ''}`), `One band is ${secs(bandOf(ref.burnTime))} of burning. Wide bands burn fast.`);
     else if (mode === 'studio' && layer === 'stress') { box.hidden = false; box.replaceChildren(stress.panel); }
-    else if (mode === 'studio' && layer === 'wear') put(`Throat wear, drawn ×${WEAR_X}`, null, [], '');
+    else if (mode === 'studio' && layer === 'wear') put('Throat wear', `Drawn ×${WEAR_X}`, null, [], '');
     wearText();
   };
   const wearText = () => { if (layer !== 'wear' || mode !== 'studio') return; const g = frameAt(ref, Math.min(webT, ref.burnTime - 1e-6)), k = g.throat / D.throatD, full = ref.frames[ref.frames.length - 1].throat; num('l-note', `Throat ${D.throatD.toFixed(1)} → ${(webT > 0 ? g.throat : D.throatD).toFixed(2)} mm, area +${((webT > 0 ? k * k - 1 : 0) * 100).toFixed(1)}%. At the end ${full.toFixed(2)} mm, which takes ${((1 - (D.throatD / full) ** (2 / (1 - burnLaw(D).n))) * 100).toFixed(0)}% off the pressure. Red is lost, the line is as drawn.`); };
@@ -413,12 +446,23 @@ function start() {
       { key: 't3', name: `T3 throat insert, ${deep} mm deep`, x: throatX, r: d.throatD / 2 + deep, th: rad(100), read: inNozzle(throatX, deep) }, { key: 't4', name: 'T4 exit cone, outside', x: xc, r: wallAt(path, xc) + skin, th: rad(125), read: inNozzle(xc, skin) }, on('t5', 'T5 front dome', dome.x - dome.depth * Math.sin(0.5), (d.caseOd / 2) * Math.cos(0.5), rad(98)),
     ];
   };
-  const dimEls = ['length', 'dia', 'case'].map((k) => { const e = h('span'); $('dims').append(e); return { k: k as 'length' | 'dia' | 'case', e }; });
-  let shape: ReturnType<typeof makeShape> | null = null, exploded = false;
+  const cube = makeCube($('cube'), (from) => { hereDir = from; eye.go(viewOf('studio.here'), 0.5); seat = 'studio.here'; marks(); });
+  // ---- the bar along the foot of the window: what the pointer is on, or else what can be done here; the state of the models; the picture ----
+  let hinted = '', onPart = '', resting = 0; const keeps = (() => { try { localStorage.setItem('refdb-motor-try', '1'); localStorage.removeItem('refdb-motor-try'); return true; } catch { return false; } })();
+  const hint = (t: EventTarget | null) => { const e = (t as Element | null)?.closest?.<HTMLElement>('[title], [data-say]:not(.q)'); hinted = !e ? '' : e.dataset.say ? `${e.dataset.word}: ${e.dataset.say}` : e.title; wake(1); };
+  document.addEventListener('pointerover', (e) => hint(e.target)); document.addEventListener('focusin', (e) => hint(e.target)); canvas.addEventListener('pointerleave', () => { clearTimeout(resting); onPart = ''; });
+  canvas.addEventListener('pointermove', (e) => { clearTimeout(resting); if (mode === 'studio' && !making && !stress.on && !e.buttons) resting = window.setTimeout(() => { toRay(e); const k = ray.intersectObject(studio.pickable(), true)[0]?.object.userData.part as PartKey | undefined, p = k && parts()[k]; onPart = p ? `${p.name}: ${p.short}. Click to select it.` : ''; wake(1); }, 90); });
+  const tellBar = () => {
+    if (phone()) return; const turn = 'Drag to turn, scroll to zoom, right-drag to move.', o = panel.order, own_ = mode === 'studio' || shot === 'own';
+    num('st-hint', hinted || (rack.on ? 'Choose a motor to read what became of it. The arrow keys go to the next one.' : '') || onPart || (making ? 'Choose how the case is made and what is inspected. The plan and the schedule follow.' : mode === 'range' ? (firing && t < firing.burnTime ? `Firing at ${deg(cond.tempC)}.` : `Space bar: fire. ${turn}`) : stress.on ? `Point at the wall to read the stress. ${turn}` : layer === 'map' ? `The colour is the time at which the flame arrives. ${turn}` : plain() ? `Drag a white handle to change a size, or beside the motor to turn it. Scroll to zoom, right-drag to move.` : `${turn} Click a part to select it.`));
+    num('st-run', rack.on ? `Batch of ${o.qty}` : mode === 'range' ? (exhaust.solved ? 'Flow solved' : 'Solving the flow') : stress.on ? 'Finite elements, linear' : 'Pressure model: 20 °C, case held'); num('st-pic', `${names[q]}${fps ? `, ${fps.toFixed(0)} fps` : ''}`); num('st-kept', !keeps ? 'Private window: nothing is saved' : panel.full ? 'Nothing is saved now' : 'Saved in this browser');
+    const [a, b] = !own_ ? ['Sample motor', shot === 'sound' ? 'as designed' : shot === 'cracked' ? 'cracked charge' : 'missed weld flaw'] : panel.lesson ? [LESSONS.find((l) => l.key === panel.lesson)?.title ?? '', 'Lesson'] : panel.sandbox ? [D.name ?? 'Sandbox motor', 'Sandbox'] : [o.title, `Order ${o.code}${D.name ? `, ${D.name}` : ''}`], doc = $('doc'); if (doc.dataset.s !== a + b) { doc.dataset.s = a + b; doc.replaceChildren(h('b', {}, a), b); }
+  };
+  let shape: ReturnType<typeof makeShape> | null = null, exploded = false; const lines_ = makeDims($('dims')), eyeAt = new THREE.Vector3();
   const drawDims = () => {
-    if ($('dims').hidden) return; const o = overall(D), W = stage.clientWidth, H = stage.clientHeight, small = W < 560; studio.root.updateMatrixWorld();
-    (shape ??= makeShape($('dims'), { design: () => D, can: (k) => panel.canShape(k) && (stage.clientWidth >= 560 || (GRIPS[item] ?? []).includes(k)), inside: () => studio.section, hold: studio.hold, move: panel.shape, drop: panel.shaped, screen: (x, r) => { at3.set(x / 1000, r / 1000, 0); studio.toWorld(at3).project(cam); return [(at3.x / 2 + 0.5) * stage.clientWidth, (0.5 - at3.y / 2) * stage.clientHeight]; } })).place(W, H);
-    for (const { k, e } of dimEls) { e.hidden = small; if (small) continue; at3.copy(studio.size[k]); studio.toWorld(at3).project(cam); const text = k === 'length' ? mm(o.length, 0) : k === 'case' ? `case ⌀ ${mm(D.caseOd, 0)}` : `${widest(o.dia)} ⌀ ${mm(o.dia, 0)}`; if (e.textContent !== text) e.textContent = text; const x = Math.min(W - e.offsetWidth - 8, Math.max(8, (at3.x / 2 + 0.5) * W - e.offsetWidth / 2)), y = Math.min(H - 30, Math.max(62, (0.5 - at3.y / 2) * H + (k === 'length' ? 6 : -30))); e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
+    if ($('dims').hidden) return; const W = stage.clientWidth, H = stage.clientHeight; studio.root.updateMatrixWorld(); const E = studio.root.worldToLocal(eyeAt.setFromMatrixPosition(cam.matrixWorld)), at = (x: number, y: number, z: number): [number, number] | null => { at3.set(x, y, z); studio.toWorld(at3).project(cam); return at3.z > 1 ? null : [(at3.x / 2 + 0.5) * W, (0.5 - at3.y / 2) * H]; };
+    (shape ??= makeShape($('dims'), { design: () => D, can: (k) => panel.canShape(k) && (lined() || (GRIPS[item] ?? []).includes(k)), inside: () => studio.section, hold: studio.hold, move: panel.shape, drop: panel.shaped, screen: (x, r) => onScreen(x / 1000, r / 1000, 0), seen: (x, along) => { const v = eyeAt, a = v.x - x / 1000; return Math.abs(along ? a : v.y) < 0.966 * Math.hypot(a, v.y, v.z) && !behind(studio.body, [v.x, v.y, v.z], [x / 1000, 0, 0]); } })).place(W, H);
+    lines_.place(lined() ? sizeLines(studio.body, [E.x, E.y, E.z]) : [], (k) => { const o = overall(D); return k === 'length' ? mm(o.length, 0) : k === 'case' ? `case ⌀ ${mm(D.caseOd, 0)}` : `${widest(o.dia)} ⌀ ${mm(o.dia, 0)}`; }, (p) => at(...(p as [number, number, number])), W, H);
   };
   // on a phone the handles would lie over each other, so only those of the chosen part are there
   const GRIPS: Partial<Record<Item, string[]>> = { motor: ['caseOd', 'grainLength'], case: ['caseOd', 'dome'], charge: ['grainLength'], throat: ['throatD'], cone: ['exitD', 'coneDeg'] };
@@ -430,20 +474,24 @@ function start() {
     named.place(all.filter(([k]) => CALLED[k] && (studio.section || !(k in inner))).map(([k, s]) => {
       if (k in inner) { const p = onScreen((k === 'charge' ? -0.12 : 0.22) * (D.grainLength / 1000), inner[k as 'charge'] / 1000, 0); return { key: k, name: CALLED[k]!, over: p, under: p }; } // on the cut
       const ring = Array.from({ length: 24 }, (_, i) => onScreen((s.x0 + s.x1) / 2 - (k === 'case' ? 0.3 * (s.x1 - s.x0) : 0), s.r * Math.cos((i * Math.PI) / 12), s.r * Math.sin((i * Math.PI) / 12))); return { key: k, name: CALLED[k]!, over: ring.reduce((a, b) => (b[1] < a[1] ? b : a)), under: ring.reduce((a, b) => (b[1] > a[1] ? b : a)) };
-    }).sort((a, b) => a.over[0] - b.over[0]), stage.clientWidth, stage.clientHeight, all.length ? cards() : [], studio.selected);
-    const times = stage.clientWidth < 560 ? [] : studio.marks; times.forEach(({ t: v, at }, i) => { const e = (timeEls[i] ??= $('names').appendChild(h('span', { className: 'n' }))), [x, y] = onScreen(at.x, at.y, at.z), s = secs(v); e.hidden = false; if (e.textContent !== s) e.textContent = s; e.style.transform = `translate(${(x + 4).toFixed(1)}px, ${(y - 9).toFixed(1)}px)`; }); for (let i = times.length; i < timeEls.length; i++) timeEls[i].hidden = true;
+    }).sort((a, b) => a.over[0] - b.over[0]), stage.clientWidth, stage.clientHeight, all.length ? cards('#legend, #verdict, #wall, #cube') : [], studio.selected);
+    const times: { t: number; x: number; y: number }[] = []; for (const { t: v, at } of stage.clientWidth < px(560) ? [] : [...studio.marks].reverse()) { const [x, y] = onScreen(at.x, at.y, at.z), l = times.at(-1); if (!l || Math.abs(y - l.y) > px(17) || Math.abs(x - l.x) > px(42)) times.push({ t: v, x, y }); } // from the case inwards, and only as many as stand clear of each other
+    times.forEach(({ t: v, x, y }, i) => { const e = (timeEls[i] ??= $('names').appendChild(h('span', { className: 'n' }))), s = secs(v); e.hidden = false; if (e.textContent !== s) e.textContent = s; e.style.transform = `translate(${(x + px(4)).toFixed(1)}px, ${(y - px(8)).toFixed(1)}px)`; }); for (let i = times.length; i < timeEls.length; i++) timeEls[i].hidden = true;
   };
   // on the Make tab, what the route leaves on the case has a name, on the side where the seam is
   const routeTag = $('route-tag'), TOLD = { weld: 'Weld seam', flow: 'Marks of the rollers, no seam', bar: 'Turned from bar, no seam', wound: 'Wound fibres, no seam' };
   const drawRoute = () => {
     const x = -0.06 * D.grainLength / 1000, r = D.caseOd / 2000, a = 0.98; let on = making && layer === 'none' && view === 'normal' && !exploded && !studio.section; if (!on && routeTag.hidden) return;
-    at3.set(x, 1.1 * r * Math.cos(a), 1.1 * r * Math.sin(a)); studio.toWorld(at3).project(cam); const near = at3.z, [px, py] = onScreen(x, r * Math.cos(a), r * Math.sin(a)); on &&= near < at3.z && py > 60 && px > 20 && px < stage.clientWidth - 20; // not from behind
-    routeTag.hidden = !on; if (!on) return; routeTag.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`; routeTag.classList.toggle('left', px > stage.clientWidth - 230); const s = TOLD[makeOf(D).route]; if (routeTag.lastChild!.textContent !== s) routeTag.lastChild!.textContent = s;
+    at3.set(x, 1.1 * r * Math.cos(a), 1.1 * r * Math.sin(a)); studio.toWorld(at3).project(cam); const near = at3.z, [at_, py] = onScreen(x, r * Math.cos(a), r * Math.sin(a)); on &&= near < at3.z && py > 20 && at_ > 20 && at_ < stage.clientWidth - 20; // not from behind
+    routeTag.hidden = !on; if (!on) return; routeTag.style.transform = `translate(${at_.toFixed(1)}px, ${py.toFixed(1)}px)`; routeTag.classList.toggle('left', at_ > stage.clientWidth - px(230)); const s = TOLD[makeOf(D).route]; if (routeTag.lastChild!.textContent !== s) routeTag.lastChild!.textContent = s;
   };
   const tags = $('tags'), tagEls = ['t1', 't2', 't3', 't4', 't5'].map((k) => { const e = h('div', { className: `tag ${k}` }, h('i'), h('span')); tags.append(e); return e; }), at3 = new THREE.Vector3();
   const drawTags = () => {
-    tags.hidden = !sensors; if (!sensors) return; setProbes(mode === 'studio' ? D : shotDesign()); const F = mode === 'studio' ? studio : range, hot = mode === 'studio' ? bench : heat, at = mode === 'studio' ? webT : Math.max(0, t), n = F.field.u.uNoz.value.image.data as unknown as Float32Array, W = stage.clientWidth, H = stage.clientHeight; if (mode === 'studio') studio.root.updateMatrixWorld();
-    probes.forEach((p, i) => { at3.set(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)); F.toWorld(at3).project(cam); const e = tagEls[i], off = at3.z > 1 || Math.abs(at3.x) > 1.05 || (mode === 'range' && range.burst); e.style.display = off ? 'none' : ''; if (off) return; const x = (at3.x / 2 + 0.5) * W, y = (0.5 - at3.y / 2) * H; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.classList.toggle('left', x > W - (p.key === 't3' ? 270 : 215)); const s = `${p.name} `, v = `${(hot ? p.read(hot, at, n) : temp()).toFixed(0)} °C`.replace('-', '−'); const q = e.lastChild as HTMLElement; if (q.textContent !== s + v) q.replaceChildren(s, h('b', { className: 'n' }, v)); });
+    tags.hidden = !sensors; if (!sensors) return; setProbes(mode === 'studio' ? D : shotDesign()); const F = mode === 'studio' ? studio : range, hot = mode === 'studio' ? bench : heat, at = mode === 'studio' ? webT : Math.max(0, t), n = F.field.u.uNoz.value.image.data as unknown as Float32Array, W = stage.clientWidth, H = stage.clientHeight; if (mode === 'studio') studio.root.updateMatrixWorld(); const laid: number[][] = []; // where the words of the others stand
+    probes.forEach((p, i) => { at3.set(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)); F.toWorld(at3).project(cam); const e = tagEls[i], off = at3.z > 1 || Math.abs(at3.x) > 1.05 || (mode === 'range' && range.burst); e.style.display = off ? 'none' : ''; if (off) return; const x = (at3.x / 2 + 0.5) * W, y = (0.5 - at3.y / 2) * H; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; const s = `${p.name} `, v = `${(hot ? p.read(hot, at, n) : temp()).toFixed(0)} °C`.replace('-', '−'), left = x > W - px(p.key === 't3' ? 250 : 215); e.classList.toggle('left', left);
+      const w = px(22 + 6.7 * (s + v).length), beside = left || p.key === 't2' ? x - px(14) - w : x + px(14), x0 = Math.max(px(4), Math.min(W - w - px(4), beside)); e.style.setProperty('--dx', `${(x0 - beside).toFixed(0)}px`); // the words stay in the picture
+      if (p.key !== 't3') { const y0 = y + px(12); let y1 = y0; for (const [a, b, c] of [...laid].sort((m, k) => m[2] - k[2])) if (x0 < b && x0 + w > a && y1 < c + px(26) && y1 + px(26) > c) y1 = c + px(26); laid.push([x0, x0 + w, y1]); e.style.setProperty('--dy', `${(y1 - y0).toFixed(0)}px`); }
+      const q = e.lastChild as HTMLElement; if (q.textContent !== s + v) q.replaceChildren(s, h('b', { className: 'n' }, v)); });
   };
 
   /** The coloured part of a slider follows its value. */
@@ -461,68 +509,84 @@ function start() {
     contract: ['They sent the drawings back with a sad face on them.', 'They have stopped answering the phone.', 'They would like their diameter back.'],
   }, turn = { ignition: 0, burst: 0, contract: 0 };
   const quip = (k: keyof typeof QUIPS) => QUIPS[k][turn[k]++ % QUIPS[k].length];
-  const showLost = (on: boolean) => { stage.classList.toggle('lost', on); stage.classList.toggle('calm', calm); const e = $('lost'); e.replaceChildren(); e.hidden = !on; e.classList.toggle('top', !after); if (on) { e.append(h('b', {}, lostText[0]), h('span', {}, lostText[1]), h('em', {}, lostText[2])); sound.fall(); } };
+  const showLost = (on: boolean) => { stage.classList.toggle('lost', on); stage.classList.toggle('calm', calm); const e = $('lost'); e.replaceChildren(); e.hidden = !on; e.classList.toggle('top', !after); if (on) { e.append(h('b', {}, lostText[0]), h('span', {}, lostText[1]), h('em', {}, lostText[2])); sound.lost(); } };
   const endLost = () => { lostIn = lostFor = 0; after = null; if (!$('lost').hidden) showLost(false); };
   /** Show the title after `wait` s. With `then`, it closes itself after 3.4 s; without it, the next card closes it. */
   const lose = (title: string, why: string, kind: keyof typeof QUIPS, wait: number, then: (() => void) | null = null) => { lostText = [title, why, quip(kind)]; lostIn = wait; lostFor = then ? 3.4 : 0; after = then; if (!wait) showLost(true); };
   const stepLost = (dt: number) => { if (lostIn > 0) { lostIn -= dt; if (lostIn <= 0) showLost(true); } else if (lostFor > 0) { lostFor -= dt; if (lostFor <= 0) { const f = after; endLost(); f?.(); } } };
   const redesign = (text: string, part: Item | null = null) => h('button', { type: 'button', className: `wide${part ? ' main' : ''}`, textContent: text, onclick: () => { go('studio'); if (part) pick(part); } });
-  const verdict = (title: string, text: string | Node, ...more: Node[]) => { endLost(); const v = $('verdict'); v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); box.classList.toggle('card', !!title); if (title) toStage(); fold(!!title); refit(); };
-  // The card needs its room: on a small picture the summary closes for as long as the card is there. On a phone the page goes to the picture
-  const box = $('box'), fold = (v: boolean) => { if (v && stats.open && box.clientWidth < 860) { folded = true; stats.open = false; } else if (!v && folded) { folded = false; stats.open = true; } };
-  const toStage = () => { if (innerWidth > 860 || manual) return; const r = stage.getBoundingClientRect(); if (r.top < -4 || r.top > innerHeight * 0.25) scrollTo({ top: scrollY + r.top, behavior: reduce ? 'auto' : 'smooth' }); };
+  const verdict = (title: string, text: string | Node, ...more: Node[]) => { endLost(); $('b-batch').classList.toggle('main', !title); /* the next step stands in the report while it is open */ const v = $('verdict'), had = document.activeElement; v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); if (title) toStage(); if (had !== document.body && !had?.getClientRects().length) $('b-fire').focus({ preventScroll: true }); /* the button that had the focus has gone */ refit(); };
+  /** On a phone the page goes to the picture. */
+  const toStage = () => { if (!phone() || manual) return; const r = stage.getBoundingClientRect(); if (r.top < -4 || r.top > innerHeight * 0.25) scrollTo({ top: scrollY + r.top, behavior: reduce ? 'auto' : 'smooth' }); };
   const pageLink = (p: string, text: string) => h('a', { href: `${site}${p}/`, target: '_blank', rel: 'noopener' }, text);
   let again_ = false, borrowed = false, cond: FiringConditions = { tempC: 20 }; // borrowed: the slow replay of a burst has taken the camera from its automatic place
   let locking: Firing | null = null; // the firing that the call was made for, while it runs
   /** The motor of the order that goes on the stand: the one that is watched, or else the first one that was delivered. Null if the shop delivered none. */
   const onStand = (): Fired | null => { const l = lot(), i = watched ?? firstOf(l); return i < 0 ? null : fireOne(l, i); };
   const launch = (again = false) => {
-    rack.hide(); again_ = again; const contract = shot === 'own' && !panel.sandbox;
+    rack.hide(); again_ = again; told = false; lastLive = null; let lead = 3; const contract = shot === 'own' && !panel.sandbox;
     if (!again || !firing) {
       if (contract) { unit = onStand(); if (!unit?.result) return noneToFire(); cond = unit.result.conditions; firing = unit.result.firing; setTemp(temps.contract = unit.tempC); } else { unit = null; firing = shot === 'own' ? fire(D, (cond = sandboxFiring()), bb) : sample(shot, temp()); }
     }
     // the first firing of an order takes the call, and keeps it. It is locked before the countdown, so that nobody can stop the firing and call again
-    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(); panel.lockCall({ call, was: { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }, points: callScore(call, f) }); locking = f; }
-    sound.start(); sound.mute(muted); range.reset(); fan = []; skip = false; verdict('', ''); $('b-skip').hidden = true;
+    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(); panel.lockCall({ call, was: { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }, points: callScore(call, f) }); locking = f; cue('lock'); lead = 3.4; } // the bolt lands first, and then the horn sounds
+    sound.wake(); range.reset(); fall.clear(); fan = []; skip = false; verdict('', ''); quiet(); $('b-skip').hidden = true;
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
-    if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt('range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -3; speed = speedTo = again ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
+    if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt('range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -lead; speed = speedTo = again ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
+    { const d = shotDesign(), b = shot === 'own' ? bb : bbS; sound.launch({ f: firing, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, firing.burst?.y ?? 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma }, t); }
     chart(); $<HTMLButtonElement>('b-replay').disabled = true; tellStats(); tellCall(); toStage(); if (firing.burst && shot === 'own') setTimeout(reason, 400); // worked out during the countdown, where nothing moves
   };
   /** Why the player's motor burst, and what would hold. Worked out once for each firing. */
   let why: Why | null = null, whyOf: Firing | null = null; const reason = () => { if (firing?.burst && whyOf !== firing) { whyOf = firing; why = whyItBurst(D, cond, bb, terms().burstFactor); } return why!; };
-  $('b-fire').onclick = () => { watched = null; launch(); }; $('b-replay').onclick = () => launch(true);
-  const clear = () => { firing = null; unit = null; watched = null; heat = null; fan = []; skip = false; t = -1e9; range.setDesign(shotDesign()); verdict('', ''); resetReadout(); chart(); tellStats(); $<HTMLButtonElement>('b-replay').disabled = true; $('b-skip').hidden = true; tellCall(); };
+  let firedAt = -1e9, cameAt = -1e9; $('b-fire').onclick = (e) => { if (e.timeStamp - cameAt < 800) return; /* a double press on the button that leads here ends on this one, and would lock an empty call */ watched = null; launch(); firedAt = performance.now(); }; $('b-fire').onkeydown = (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; /* an Enter that is still down from a box does not fire */ $('b-replay').onclick = () => launch(true);
+  const clear = () => { sound.still(0.12); fall.clear(); firing = null; unit = null; watched = null; heat = null; fan = []; skip = false; t = -1e9; range.setDesign(shotDesign()); verdict('', ''); resetReadout(); chart(); tellStats(); $<HTMLButtonElement>('b-replay').disabled = true; $('b-skip').hidden = true; tellCall(); };
   const setShot = (v: Shot) => { shot = v; $<HTMLInputElement>(`s-${v}`).checked = true; $('own').hidden = v !== 'own'; stats.hidden = mode === 'range' && v !== 'own'; setTemp(temps[whose()]); clear(); };
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=shot]')) r.onchange = () => setShot(r.value as Shot);
-  $('b-skip').onclick = () => { skip = true; $('b-skip').hidden = true; verdict('', ''); if (view !== 'ir') setView('ir'); wide = false; legend(); aimAt('range.close'); if (!sensors) toggleSensors(true); };
+  $('b-skip').onclick = () => { skip = true; $('b-fire').focus({ preventScroll: true }); $('b-skip').hidden = true; verdict('', ''); if (view !== 'ir') setView('ir'); wide = false; legend(); aimAt('range.close'); if (!sensors) toggleSensors(true); };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
-  const world = () => yard?.setWorld({ hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind') });
-  showVal('w-wind', (v) => `${v} m/s`); showVal('w-wet', (v) => `${v}%`); const tempText = showVal('x-temp', deg); showVal('x-cracks', (v) => (v ? String(v) : 'None')); showVal('x-depth', (v) => `${v} mm`); const weldText = showVal('x-weld', (v) => (v ? `${((v / 100) * D.wall).toFixed(2)} mm` : 'None')); showVal('x-wear', (v) => `${v.toFixed(2)} mm/s`); showVal('x-erosion', (v) => (v ? `×${v.toFixed(1)}` : 'Off'));
+  const world = () => { const w = { hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind') }; yard?.setWorld(w); sound.world(w.hour, w.wind); };
+  /** The words under the number boxes go with the next thing that is done. */
+  const quiet = () => { for (const e of document.querySelectorAll('.left .held')) e.remove(); };
+  /** A row with a slider and a number box: each follows the other. A typed number moves the slider, which then tells everything that listens to it. `k` is what one step of the slider's scale is worth in the box. */
+  const showBox = (id: string, places = 0, k: () => number = () => 1) => {
+    const e = $<HTMLInputElement>(id), box = $<HTMLInputElement>(`${id}-o`), row = box.parentElement!, go = () => { row.querySelector('.held')?.remove(); box.value = (+e.value * k()).toFixed(places).replace('-', '−'); }, stop = (text: string) => row.append(h('p', { className: 'held', role: 'status' }, text));
+    const to = (v: number) => { const was = e.value; e.value = String(v / k()); if (e.value !== was) for (const n of ['input', 'change']) e.dispatchEvent(new Event(n, { bubbles: true })); go(); return +e.value * k(); };
+    box.onchange = () => { quiet(); const n = evaluate(box.value); if (Number.isNaN(n)) { go(); stop('Type a number'); return; } const [lo, hi] = [+e.min * k(), +e.max * k()], got = to(n); if (n < lo - 1e-9 || n > hi + 1e-9) stop(`${n > hi ? 'Not more' : 'Not less'} than ${got.toFixed(places).replace('-', '−')} ${row.children[2].textContent}`); };
+    box.onkeydown = (v) => { const s = { ArrowUp: 1, ArrowDown: -1 }[v.key]; if (v.key === 'Escape') go(); if (s) { quiet(); v.preventDefault(); to((+e.value + s * +e.step * (v.shiftKey ? 10 : 1)) * k()); } }; e.addEventListener('input', go); go(); return go;
+  };
+  showBox('w-wind', 1); showBox('w-wet'); const tempText = showBox('x-temp'); showBox('x-cracks'); showBox('x-depth'); const weldText = showBox('x-weld', 2, () => D.wall / 100); showBox('x-wear', 2); showBox('x-erosion', 1);
   /** Condition the motor to a temperature. The old firing goes, and the prediction follows. */
   const setTemp = (v: number | null) => { const e = $<HTMLInputElement>('x-temp'); if (v !== null) e.value = String(v); temps[whose()] = +e.value; tempText(); fill(e); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-temp]')) b.setAttribute('aria-pressed', String(+b.dataset.temp! === +e.value)); };
   // ---- the call of an order: three numbers before its first firing, and then what became of them ----
   const boxes: [id: string, name: string, unit: string][] = [['c-peak', 'Peak', 'MPa'], ['c-time', 'Burn time', 's'], ['c-imp', 'Impulse', 'kN·s']], callNow = () => { const v = (id: string) => readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? ''); return { peak: v('c-peak'), time: v('c-time'), impulse: v('c-imp') }; };
   const callNote = () => { const e = document.getElementById('call-note'); if (!e) return; const empty = boxes.filter(([id]) => !readCall($<HTMLInputElement>(id).value)).length, m = panel.misses; e.className = empty || m !== 0 ? 'caution' : ''; e.textContent = `${empty ? `${empty === 3 ? 'The boxes are' : empty === 2 ? 'Two boxes are' : 'One box is'} empty, and score${empty > 1 ? '' : 's'} nothing. ` : ''}Only the first firing of this order counts.${m === null ? ' The design is not checked yet.' : m ? ` The design misses ${m} ${m === 1 ? 'line' : 'lines'} of the order.` : ''}`; };
+  /** Where Enter goes from a box: to the next empty one, and from a box that is filled also back to one before it. After that to the Fire button, which it never presses. */
+  const nextBox = (id: string) => { const all = boxes.map(([k]) => k), i = all.indexOf(id), empty = (k: string) => !readCall($<HTMLInputElement>(k).value); return all.slice(i + 1).find(empty) ?? (empty(id) ? null : all.slice(0, i).find(empty)) ?? 'b-fire'; };
   const tellCall = () => {
     const own_ = shot === 'own' && !panel.sandbox, o = panel.order, T = tempOf(o, 0), c = own_ ? panel.call : null, first = !!firing && locking === firing && t < firing.burnTime, fire_ = $('b-fire'), all = $('b-batch'), box = $('call'); box.hidden = !own_; all.hidden = !c || rack.on; fire_.classList.toggle('main', !c); label(fire_, !own_ ? 'Fire' : c ? 'Fire the first motor again' : 'Fire the first motor'); if (c) label(all, rack.holds(lot()) ? 'See the batch again' : `Deliver the batch of ${o.qty}`);
     $('temp-free').hidden = own_; $('temp-set').hidden = !own_; if (!own_) return; const mean = Math.abs(T - 20);
     $('temp-set').replaceChildren(h('b', {}, ...term('Acceptance firing')), ': the customer has set it to ', h('b', {}, degrees(T)), `. The predictions are for 20 °C${mean ? `, so work out what ${mean} ${mean === 1 ? 'degree' : 'degrees'} ${T < 20 ? 'less' : 'more'} will do` : ' too'}. The rest of the batch is fired from ${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}.`);
     if (!c) {
-      if (box.dataset.state === o.code) return callNote(); box.dataset.state = o.code; box.replaceChildren(h('h2', {}, ...term('Your call'), h('span', { className: 'n' }, `at ${degrees(T)}`)), h('div', { className: 'boxes' }, ...boxes.map(([id, name, unit_]) => h('div', {}, h('label', { htmlFor: id }, `${name}, ${unit_}`), h('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', oninput: callNote, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') $('b-fire').focus(); } })))), h('p', { id: 'call-note', role: 'status' })); callNote(); return;
+      if (box.dataset.state === o.code) return callNote(); box.dataset.state = o.code; box.replaceChildren(h('h2', {}, ...term('Your call'), h('span', { className: 'n' }, `at ${degrees(T)}`)), h('div', { className: 'boxes' }, ...boxes.map(([id, name, unit_]) => h('div', {}, h('label', { htmlFor: id }, `${name}, ${unit_}`), h('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', oninput: callNote, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) $(nextBox(id)).focus(); } } })))), h('p', { id: 'call-note', role: 'status' })); callNote(); return;
     }
-    const was_ = box.querySelector('details'), key = `${o.code} locked`, open = box.dataset.state === key && was_ ? was_.open : innerWidth > 860; box.dataset.state = key; /* on a phone the numbers are folded, since these buttons stay over the page */ const said = (v: number, k: number) => (v > 0 ? v.toFixed(k) : '–'), k = [1, 2, 1], call = [c.call.peak, c.call.time, c.call.impulse], was = [c.was.peak, c.was.time, c.was.impulse];
+    const was_ = box.querySelector('details'), key = `${o.code} locked`, open = box.dataset.state === key && was_ ? was_.open : !phone(); box.dataset.state = key; /* on a phone the numbers are folded, since these buttons stay over the page */ const said = (v: number, k: number) => (v > 0 ? v.toFixed(k) : '–'), k = [1, 2, 1], call = [c.call.peak, c.call.time, c.call.impulse], was = [c.was.peak, c.was.time, c.was.impulse];
     box.replaceChildren(h('details', { open }, h('summary', {}, h('b', {}, 'Your call'), h('span', { className: 'n' }, first ? 'locked' : `${c.points.toFixed(0)} of 100`)), table(['', 'Called', 'Measured'], boxes.map(([, name, unit_], i) => [`${name}, ${unit_}`, said(call[i], k[i]), first ? '–' : was[i].toFixed(k[i])])), h('p', {}, first ? 'It is locked. The points come when the firing is over.' : 'Locked at the first firing of this order. To fire again, or to change the design, does not change it.')));
   };
   $('x-temp').addEventListener('input', () => { setTemp(null); if (firing) clear(); else chart(); }); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-temp]')) b.onclick = () => { setTemp(+b.dataset.temp!); clear(); };
   for (const id of ['w-hour', 'w-wind']) $(id).addEventListener('input', world); for (const id of ['x-cracks', 'x-depth', 'x-weld', 'x-wear', 'x-erosion']) $(id).addEventListener('change', () => { if (firing) clear(); });
-  $('b-range').onclick = () => { go('range'); setShot('own'); };
+  $('b-range').onclick = () => { go('range'); setShot('own'); cameAt = performance.now(); };
   $<HTMLSelectElement>('quality').onchange = (e) => { setQuality((e.target as HTMLSelectElement).value, true); build(); acc = n = 0; };
   setOpen(true);
-  press('b-sound', (v) => { muted = !v; sound.mute(muted); }, true); press('b-calm', (v) => { calm = v; }, calm);
-  addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=radio], [type=checkbox], [type=range]),select,dialog,#guide,#batch')) return; const tab = ({ 1: 'studio', 2: 'make', 3: 'range' } as const)[e.key as '1' | '2' | '3']; if (tab) go(tab); if (at.closest('input,button,a,summary')) return; if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); watched = null; launch(); } });
+  press('b-calm', (v) => { calm = sound.calm = v; }, calm); sound.calm = calm;
+  // the volumes are kept for the next visit
+  const setVolumes = (v: Volumes) => { sound.volumes = v; $('volumes').hidden = !v.on; try { localStorage.setItem(VOLUME_KEY, JSON.stringify(v)); } catch { /* private window */ } };
+  press('b-sound', (on) => setVolumes({ ...sound.volumes, on }), sound.volumes.on); $('volumes').hidden = !sound.volumes.on;
+  for (const [id, k] of [['vol-all', 'all'], ['vol-range', 'range'], ['vol-place', 'place'], ['vol-tools', 'tools']] as const) { const e = $<HTMLInputElement>(id); e.value = String(sound.volumes[k]); showVal(id, (v) => `${v}%`); e.addEventListener('input', () => setVolumes({ ...sound.volumes, [k]: +e.value })); }
+  document.addEventListener('input', (e) => { const q = e.target; if (q instanceof HTMLInputElement && q.type === 'range') feel(q.id, +q.value, +q.min, +q.max, +q.step || 1); });
+  addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=radio], [type=checkbox], [type=range]),select,dialog,#guide')) return; const tab = ({ 1: 'studio', 2: 'make', 3: 'range' } as const)[e.key as '1' | '2' | '3']; if (tab) go(tab); if (at.closest('input,button,a,summary')) return; if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); watched = null; launch(); } });
 
   const finishText = () => {
-    const f = firing!; tellCall(); $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat; tellStats();
+    const f = firing!; tellCall(); $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat || unit?.end === 'burned'; tellStats();
     if (shot === 'own') return ownText(f);
     const T = temp(), plain = sample('sound', T), sum = `${f.peak.toFixed(1)} MPa and ${(f.impulse / 1000).toFixed(1)} kN·s in ${f.action.toFixed(1)} s`;
     if (f.burst) { const why = shot === 'weld' ? `the strength of the wall left under a 0.65 mm weld flaw. The seam was not X-rayed or proof tested.` : `more than the ${WEAK[f.weakest]} can take. ${shot === 'cracked' ? 'The cracks added burning surface, and a warm charge burns faster still.' : ''}`; verdict('Motor lost', `At ${f.burst.t.toFixed(2)} s the pressure reached ${f.burst.p.toFixed(1)} MPa, ${why}`, shot === 'weld' ? pageLink('make/ndt', 'NDT') : pageLink('make/grain-flaws', 'Grain flaws')); }
@@ -536,31 +600,33 @@ function start() {
   const PAGES: Record<string, string> = { 'motor/case-sizing': 'Case sizing', 'motor/composite-cases': 'Composite cases', 'motor/closures': 'Closures', 'make/grain-flaws': 'Grain flaws', 'make/ndt': 'NDT' };
   const ownText = (f: Firing) => {
     const was = f.burst ? `${went(f)} at ${when(f)}, at ${f.burst.p.toFixed(1)} MPa.` : `Peak ${f.peak.toFixed(1)} MPa and ${(f.impulse / 1000).toFixed(1)} kN·s in ${f.action.toFixed(1)} s.`;
+    const T = f.burst ? 0 : (heat?.bond.peak ?? 0), limit = caseLimit(D, terms()), hot = T > limit ? ` The case ${heat!.bond.at === 'ends' ? 'at the ends' : 'behind the charge'} reached ${T.toFixed(0)}\u00a0°C. Its limit is ${limit}\u00a0°C.` : '', held = hot ? 'It held, but the case got too hot' : 'Firing complete';
     const more = f.burst ? reason() : null, page = more && pageLink(more.page, PAGES[more.page] ?? 'Read more');
-    if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : 'Firing complete', `${was}${more ? ` ${sayWhy(more)}` : heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)} mm, and ${heat.char.toFixed(1)} of ${D.insulation} mm of insulation charred.` : ''}${cold()}`, h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Full results', onclick: () => report.open('results') }), h('button', { type: 'button', textContent: 'Losses', onclick: () => report.open('losses') })), ...(more ? [page!, redesign('Change the design', more.part)] : []));
+    if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : held, `${was}${hot}${more ? ` ${sayWhy(more)}` : heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)} mm, and ${heat.char.toFixed(1)} of ${D.insulation} mm of insulation charred.` : ''}${cold()}`, h('div', { className: 'row' }, ...(more ? [page!] : []), h('button', { type: 'button', textContent: 'Full results', onclick: () => report.open('results') }), h('button', { type: 'button', textContent: 'Losses', onclick: () => report.open('losses') }), ...(more ? [redesign('Change the design', more.part)] : [])));
     // a motor of the order: the first one with the call, or another one of the batch that is watched again
-    const u = unit!, end = u.end, i = u.i + 1, l = lot(), c = panel.call, ended = rack.holds(l), story = u.result!.lost ? explainLoss(D, u.unit, u.result!, l.basis) : null, thin = story && ['thin', 'dome', 'closure'].includes(story.cause), name = end === 'burst' ? 'Case burst' : end === 'good' ? 'Firing complete' : ENDS[end][0];
+    const u = unit!, end = u.end, i = u.i + 1, l = lot(), c = panel.call, ended = rack.holds(l), story = u.result!.lost ? explainLoss(D, u.unit, u.result!, l.basis) : null, thin = story && ['thin', 'dome', 'closure'].includes(story.cause), name = end === 'burst' ? 'Case burst' : end === 'good' ? held : ENDS[end][0];
     const on = h('button', { type: 'button', className: ended || end === 'good' ? 'main' : '', textContent: ended ? 'Back to the batch' : `Deliver the batch of ${l.order.qty}`, onclick: () => deliver() }), back = redesign('Change the design', more ? more.part : 'motor'); back.className = on.className ? '' : 'main';
-    verdict(watched === null ? name : `Motor ${i}: ${name.toLowerCase()}`, `${watched === null ? '' : `Fired at ${degrees(u.tempC)}. `}${was}${end === 'good' ? '' : end === 'short' ? ` ${shortStory(l, u)[0]}` : ''}${cold()}`, ...(watched === null && c ? [h('p', {}, 'Your call is worth ', h('b', {}, `${c.points.toFixed(0)} of 100 points`), '. It was locked at the first firing of this order.')] : []),
+    verdict(watched === null ? name : `Motor ${i}: ${name.toLowerCase()}`, `${watched === null ? '' : `Fired at ${degrees(u.tempC)}. `}${was}${end === 'good' ? hot : end === 'short' ? ` ${shortStory(l, u)[0]}${hot}` : end === 'burned' ? ' The heat came through the case behind the flaw. That is not drawn in 3D.' : ''}${cold()}`, ...(watched === null && c ? [h('p', {}, 'Your call is worth ', h('b', {}, `${c.points.toFixed(0)} of 100 points`), '. It was locked at the first firing of this order.')] : []),
       ...(story ? [...storyNodes({ ...story, what: story.what.filter((w) => !w.startsWith('It burst')) }, site, true), ...(thin ? [h('p', {}, sayWhy(more!, true, l.order.burstFactor))] : [])] : []), h('div', { className: 'row' }, on, back));
   };
   /** Nothing of the batch left the shop, so nothing can be fired. */
   const noneToFire = () => { const o = lot(); verdict('No motor to fire', 'None of the cases that were made for this batch passed, so the shop has nothing to deliver.', ...o.made.reports.map((r) => h('p', {}, r)), redesign('Change the design', 'case')); };
   // ---- the batch: every motor is fired, and then the customer decides ----
   const deliver = () => {
-    sound.set(0, 100, 100, 1, 1); if (rack.holds(lot())) return rack.show(); const r = panel.review(), o = panel.order, who = CUSTOMERS[o.customer as CustomerKey].name; clear();
+    sound.still(); if (rack.holds(lot())) return rack.show(); const r = panel.review(), o = panel.order, who = CUSTOMERS[o.customer as CustomerKey].name; clear();
     if (!r.pass) { // a gate: nothing is made, and nothing is scored
+      cue('fail');
       const miss = r.checks.filter((c) => !c.pass); return verdict('Not ready to deliver', `${who} takes only a design that meets every line of the order. This one misses ${miss.length === 1 ? 'one' : miss.length} of ${r.checks.length}, so the batch is not made and there is no score yet.`, h('div', { className: 'checks' }, ...miss.map((c) => h('div', { className: 'todo bad' }, h('span', { className: 'ck', textContent: '✕', role: 'img', 'aria-label': 'not met' }), h('span', {}, c.label), h('span', { className: 'n' }, c.value, h('small', {}, c.limit))))), h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: 'Back to the design', onclick: () => go('studio') })));
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0;
     rack.run(lot(), (all) => {
-      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }), before = board.career().done.find((d) => d.code === o.code)?.total ?? null, done = resultOf(o, score, Date.now(), board.dailyDate(o.code)); if (done) board.keep(done); else sound.fall();
+      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, D), before = board.career().done.find((d) => d.code === o.code)?.total ?? null, done = resultOf(o, score, Date.now(), board.dailyDate(o.code)); if (done) board.keep(done);
       fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); tellCall(); return { score, best: before, share: done ? shareText(done, score) : null, quip: done ? '' : quip('contract') };
     });
   };
-  $('b-batch').onclick = () => deliver();
+  $('b-batch').onclick = (e) => { if (e.timeStamp - firedAt > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
   const orders = makeOrders(), board = makeBoard({ orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code) }); $('b-board').onclick = () => board.open();
-  const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: () => board.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
+  const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: () => board.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
   // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
   const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, low, top, ends) => { const u = range.cutU; u.uOf.value = CODE[of]; u.uLow.value = low; u.uTop.value = top; if (ends.join() !== cfdEnds.join() || vr.value !== `cfd-${of}`) { cfdEnds = ends; if (cfd) { menus(); legend(); } } }, inside.root), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;
   $('b-cut').onclick = () => { const on = !cfd; setCfd(on ? exhaust.quantity : null); setView('normal'); };
@@ -584,9 +650,9 @@ function start() {
     const d = shotDesign(), f = firing ?? expected(); if (d !== exhaustOf || f !== exhaustFor) { if (d !== exhaustOf) exhaust.design = d; exhaustOf = d; exhaustFor = f; exhaust.quiet(); inside.bring(d, f, shot === 'own' ? bb : bbS); wantFlow(d, f); shownAt = -1; }
     const live = !!firing && t >= 0 && t < firing.burnTime && !range.burst, g = live ? frameAt(firing!, t) : (f.frames.find((v) => v.t > 0.05) ?? f.frames[0]), jet = jetOf(d, Math.max(0.3, g.p), g.throat), sm = smokeOf(d, jet, val('w-wet'), (heatOfFiring(d, f)?.char ?? 0), f.burnTime), noise = noiseOf(d, jet);
     TO.copy(cam.position).sub(range.exit); const dist = Math.max(0.3, TO.length()), angle = (Math.acos(Math.max(-1, Math.min(1, TO.x / dist))) * 180) / Math.PI;
-    if (Math.abs(clock - shownAt) > 0.12 || shownAt < 0) { shownAt = clock; exhaust.show(g.p, live && range.power > 0.05, jet, sm, noise, { dist, angle }); if (live) lastLive = g; range.profile(inside.show(!live && firing && t > 0 && lastLive ? lastLive : g, live), PROFILE); range.gasU.uLow.value = inside.low; range.gasU.uTop.value = inside.top; range.gasU.uSide.value = inside.mode.alpha ? (inside.mode.m % 2 ? -1 : 1) : 0; }
+    if (Math.abs(clock - shownAt) > 0.12 || shownAt < 0) { shownAt = clock; exhaust.show(g.p, live && range.power > 0.05, jet, sm, noise, { dist, angle }); if (live) lastLive = g; const after = !live && t > 0 ? firing : null, last = after?.burst ? after.frames[after.frames.length - 1] : after && lastLive; range.profile(inside.show(last || g, live, live ? '' : after?.burst ? `Just before the burst at ${when(after)}` : last ? `At the last moment of the burn, ${last.t.toFixed(1)} s` : `Just after ignition${firing ? '' : `, as predicted at ${deg(f.tempC)}`}`), PROFILE); range.gasU.uLow.value = inside.low; range.gasU.uTop.value = inside.top; range.gasU.uSide.value = inside.mode.alpha ? (inside.mode.m % 2 ? -1 : 1) : 0; }
     range.gasU.uPhase.value = Math.cos(2 * Math.PI * beat() * clock); if (cfd) readFlow(g.p, !firing || live); else if (inside.see !== 'gas') readInside(!firing);
-    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p); range.cutU.uGain.value = 1 / Math.max(0.3, expo); range.gasU.uGain.value = range.cutU.uGain.value; return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz };
+    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p); range.cutU.uGain.value = 1 / Math.max(0.3, expo); range.gasU.uGain.value = range.cutU.uGain.value; return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz, pan: panOf(range.exit), wet: val('w-wet'), modes: inside.modes };
   };
   /** Another order: its temperature, and a call of its own. */
   let orderIs = ''; const newOrder = () => { const o = panel.order; temps.contract = tempOf(o, 0); watched = null; if (o.code === orderIs) return; orderIs = o.code; $('call').dataset.state = ''; rack.clear(); if (whose() === 'contract') setTemp(temps.contract); };
@@ -606,12 +672,12 @@ function start() {
     } else {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed; t += h;
-      const heard = breathe(), dist = heard.dist, hit = range.step(h, t, firing, Fref(), calm, heat);
-      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; sound.boom(dist); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 2.5); }
+      const heard = breathe(), dist = heard.dist, before = range.scene.children.length, hit = range.step(h, t, firing, Fref(), calm, heat);
+      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 2.5); }
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const now = firing && t >= 0 ? frameAt(firing, t) : null, live = !!now && !range.burst; readout(live ? now!.pHead : 0, live ? now!.F : 0, live ? now!.hoop : 0);
-      num('count', firing && t < 0 && t > -4 ? `T − ${Math.ceil(-t)}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
-      sound.set(range.power, heard.dB, heard.hz, dist, Math.min(1, speed));
+      num('count', firing && t < 0 && t > -4 ? `T − ${Math.min(3, Math.ceil(-t))}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
+      sound.frame({ ...heard, t: firing ? t : -1e9, speed: Math.min(1, speed), inside: opened || seat === 'range.close', hit, gone: range.burst }); fall.step(h);
       const over = firing ? firing.burnTime + (firing.burst ? 1.6 : 0.8) : Infinity; if (firing && t > over && !told) { told = true; finishText(); } if (t < 0) told = false;
       if (draw !== false) range.draw(cam); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? (sensors ? t : Math.min(t, firing.burnTime)) : -1); }
       shake *= Math.exp(-dt * 2.2); const k = calm ? 0 : (0.007 * range.power * Math.min(1, 5 / dist) + 0.075 * shake); off.set(Math.sin(clock * 71) + Math.sin(clock * 113), Math.sin(clock * 83) + Math.sin(clock * 127), Math.sin(clock * 97)).multiplyScalar(k * 0.5); cam.position.add(off);
@@ -625,19 +691,20 @@ function start() {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, lamp: 70 });
       const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
     }
-    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; composer.render(); drawTags(); if (mode === 'studio') { drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
+    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; composer.render(); drawTags(); tellBar(); if (mode === 'studio') { cube.turn(cam); drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
-    if (rack.on) { was = performance.now(); drew = false; pace?.rest(); return; } // the batch covers the picture
+    if (rack.on) { tellBar(); was = performance.now(); drew = false; pace?.rest(); return; } // the batch covers the picture
     const now = performance.now(), ms = now - was, dt = Math.min(0.1, ms / 1000), run = drew; was = now; drew = false; if (document.hidden) { pace?.rest(); return; }
     drew = frame(dt, null); num('fps-now', drew ? '' : ', resting now');
     // only pictures that follow each other tell how fast this computer draws them
-    if (drew && run) { acc += dt; n++; if (acc >= 1) { fps = n / acc; acc = n = 0; num('fps', `${fps.toFixed(0)} fps`); } if (pace) { const held = pace.heldAt, to = pace.frame(ms); if (to) { q = to; build(); } if (to || pace.heldAt !== held) tellQuality(); } } else pace?.rest(2);
+    if (drew && run) { acc += dt; n++; if (acc >= 1) { fps = n / acc; acc = n = 0; num('fps', `${fps.toFixed(0)} fps`); tellBar(); } if (pace) { const held = pace.heldAt, to = pace.frame(ms); if (to) { q = to; build(); } if (to || pace.heldAt !== held) tellQuality(); } } else pace?.rest(2);
     if (!yard && !soon && now - touched > 2500) { soon = true; rest_(() => { soon = false; if (yard || performance.now() - touched < 1500 || document.hidden) return; renderer.setRenderTarget(composer.renderTarget1); void renderer.compileAsync(theRange().scene, cam); renderer.setRenderTarget(null); pace?.rest(); was = performance.now(); }); }
   };
   let drew = false, soon = false; const rest_ = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f) : setTimeout(f, 200));
-  let sized = '', narrow = stage.clientWidth < 560; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; box.style.setProperty('--under', `${innerWidth > 860 ? document.querySelector<HTMLElement>(`.tools.${mode}`)!.offsetHeight + 20 : 8}px`); if (s === sized || !stage.clientWidth || !stage.clientHeight) return; const first = !sized; sized = s; if (narrow !== stage.clientWidth < 560) { narrow = !narrow; stats.open = !narrow && $('verdict').hidden; folded = !narrow && !stats.open; } if (!first) { build(); chart(); } }).observe(stage);
+  let sized = ''; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; if (s === sized || !stage.clientWidth || !stage.clientHeight) return; const first = !sized; sized = s; if (!first) { build(); showSizes(); chart(); } }).observe(stage);
+  const resized = () => { named.fresh(); lines_.fresh(); showSizes(); panel.resized(); making_.update(); chart(); legend(); refit(); wake(20); }; startSize(resized); void document.fonts?.ready.then(resized); // what is drawn by code follows the size, and the letters when they have come
   $('b-copy').onclick = async () => { const text = `Rocket Design Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
   setQuality(kept_);
   // ---- the design changes: redraw what depends on it. During a drag the 3D follows a moment later ----
@@ -649,7 +716,7 @@ function start() {
   };
   const bare = ({ name: _n, paint: _p, make: _m, ...d }: MotorDesign) => JSON.stringify(d);
   const panel = makePanel({
-    site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: () => learn.open(), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); },
+    site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: () => learn.open(), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
     mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
     change: (d, dragging) => {
       // another name or paint leaves the motor, the firing and every number as they are. So does another way to make it, if its joint efficiency (a number of its own in the design) is the same
@@ -658,7 +725,7 @@ function start() {
     },
   });
   // the Make tab. In a lesson the batch is that of the contract
-  const batchOf = () => termsOf(panel.sandbox ? (panel.lesson ? QTY.start : panel.qty) : null, terms()), making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson }), set: panel.remake, setQty: panel.setQty, moved: () => refit() });
+  const batchOf = () => termsOf(panel.sandbox ? (panel.lesson ? QTY.start : panel.qty) : null, terms()), making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit() });
   // the full results: of the firing that has just ended, or else of the prediction
   const report = makeReport({
     site, load: (d) => { panel.toSandbox(d, 'This is one of your saved designs.'); if (mode !== 'studio') go('studio'); }, pinned: (p) => { pin = p; chart(); },
@@ -674,7 +741,7 @@ function start() {
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); document.body.dataset.ready = 'yes';
   if (!manual) { renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

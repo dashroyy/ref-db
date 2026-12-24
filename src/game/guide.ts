@@ -1,15 +1,16 @@
 // The pop-up guide for a first visit: a few short cards, each beside the thing it is about. It is remembered in the
 // browser, and the Guide button opens it again.
 import { h } from './dom.ts';
+import { phone } from './size.ts';
 
 const KEY = 'refdb-motor-guide';
 const STEPS: { at: string; title: string; text: string }[] = [
   { at: '', title: 'Rocket Design Simulator', text: 'Design a solid rocket motor on this bench and test it on the range. This takes half a minute to explain.' },
   { at: '#modes', title: 'Choose how to play', text: 'A contract is an order from a customer. Meet every line of it, and then beat the bid of a rival. The sandbox has no limits, and a motor from there can be sent to the contract.' },
   { at: '#b-board', title: 'Pick your order', text: 'You start with the demonstration. The board has a new contract every day, others at three levels, and your career.' },
-  { at: '#tree', title: 'Pick a part', text: 'Click a part here, or on the motor itself.' },
-  { at: '.right-pane', title: 'Change it', text: 'Its sizes and materials are here. You can also drag the round handles on the motor to change its shape. The pressure curve and the weight follow at once. A small ? explains the word before it.' },
-  { at: '#stats', title: 'Watch the numbers', text: 'Mass, rough cost, impulse and pressure are here, with the change from your last design in blue. Full results shows every number, how it is worked out, and what each size does. Compare keeps designs side by side.' },
+  { at: '#model', title: 'Pick a part', text: 'Click a part here, or on the motor itself.' },
+  { at: '.right-pane', title: 'Change it', text: 'Its sizes and materials are here. You can also drag the white handles on the motor to change its shape. The pressure curve and the weight follow at once. A word with dots under it is explained when you rest the mouse on it.' },
+  { at: '#stats', title: 'Watch the numbers', text: 'Mass, cost, impulse and pressure are here, with the change from your last design in blue. The curves are under the picture. Full results shows every number, how it is worked out, and what each size does. Compare keeps designs side by side.' },
   { at: '#b-learn', title: 'New to this?', text: 'Eleven short lessons show what each part does. Each one is a motor to put right, with goals that are measured as you work.' },
   { at: '.tools.studio', title: 'Look inside', text: 'Show the burn map, gas flow, stress, wear or heat. Drag the motor to turn it, and scroll to zoom.' },
   { at: '[data-go=make]', title: 'Say how it is made', text: 'Choose here how the case is made and what is inspected. The page shows what that costs, how many days it takes and how many motors would be lost to a hidden flaw.' },
@@ -17,12 +18,12 @@ const STEPS: { at: string; title: string; text: string }[] = [
 ];
 
 /** On a touch screen there is no click and no wheel. */
-const touch = () => matchMedia('(pointer: coarse), (max-width: 860px)').matches, words = (s: string) => (touch() ? s.replace('Click', 'Tap').replace('scroll to zoom', 'pinch to zoom') : s);
+const touch = () => matchMedia('(pointer: coarse)').matches || phone(), words = (s: string) => (touch() ? s.replace('Click', 'Tap').replace('scroll to zoom', 'pinch to zoom').replace(/A word with dots .*/, 'A small ? explains the word before it.') : s);
 
 export function makeGuide(before: () => void) {
   const veil = document.getElementById('guide')!, ring = h('div', { className: 'ring' }), card = h('div', { className: 'card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'g-title', tabIndex: -1 });
   veil.append(ring, card); let i = 0, back: HTMLElement | null = null, was: { roll: number; page: number; stats: boolean } | null = null;
-  const roll = document.querySelector('.left.studio .roll')!, stats = document.getElementById('stats') as HTMLDetailsElement, bar = document.querySelector('.left.studio .act')!, narrow = () => innerWidth <= 860;
+  const roll = document.querySelector('.left.studio .roll')!, stats = document.getElementById('stats') as HTMLDetailsElement, bar = document.querySelector('.left.studio .act')!, narrow = phone;
   const place = () => {
     const target = STEPS[i].at ? document.querySelector<HTMLElement>(STEPS[i].at) : null, W = innerWidth, H = innerHeight; ring.hidden = !target;
     if (!target) { card.style.left = `${(W - card.offsetWidth) / 2}px`; card.style.top = `${(H - card.offsetHeight) / 2}px`; veil.classList.add('plain'); return; }

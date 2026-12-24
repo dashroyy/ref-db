@@ -1,15 +1,15 @@
 // The contract board: the order of the day, three offers, the demonstration and a box for a code, and the career of the player.
 // Each order is a card. An order takes a moment to make, so the card shows at once what is known, and the rest when it is ready.
 //
-//   makeOrders()            makes orders beside the page, and keeps them: ask(level, seed, then)
+//   makeOrders()            makes orders beside the page, and keeps them: ask(level, seed, then). There is one for the whole page
 //   makeBoard(hooks)        the window: open(tab), and the career: career(), keep(done)
 //   badge, medal, bidTable  the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
 import { CONTRACT, degrees, linesOf, type Bid, type Order } from '../lib/game/contract.ts';
-import { BRIEFS, CUSTOMERS, LEVELS, briefOf, codeFor, dailyOf, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
+import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
 import { MEDALS, RULES, sayLine, type Medal } from '../lib/game/score.ts';
 import { CAREER_KEY, RANKS, dayOf, linkTo, rankOf, readCareer, record, streakOn, type Career, type Done } from '../lib/game/career.ts';
-import { tidyCode } from '../lib/game/desk.ts';
+import { aboutOf, tidyCode } from '../lib/game/desk.ts';
 import { h } from './dom.ts';
 import { makeWindow } from './report.ts';
 
@@ -21,8 +21,8 @@ export const badge = (key: string) => { const c = CUSTOMERS[key as CustomerKey],
 const DISC: Record<Medal, [string, string, string]> = { bronze: ['#c4824f', '#8d5630', '#f3cdaa'], silver: ['#b9c6cd', '#7f8f99', '#f5fafc'], gold: ['#e3b341', '#a3761a', '#fff0be'], platinum: ['#a9dfe6', '#5f9fae', '#f2feff'] };
 /** A medal on its ribbon. Null is an empty place for one. */
 export function medal(key: Medal | null, size = 48) {
-  const [face, edge, light] = key ? DISC[key] : ['none', '#3b4a55', '#3b4a55'], star = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 4.6 : 10.6, a = (i * Math.PI) / 5; return `${(24 + r * Math.sin(a)).toFixed(1)},${(39 - r * Math.cos(a)).toFixed(1)}`; }).join(' ');
-  const s = svg('svg', { viewBox: '0 0 48 60', width: size, height: size * 1.25, class: 'medal', 'aria-hidden': 'true' }, ...(key ? [svg('path', { d: 'M12 2h10l5 17-8 5zM36 2H26l-5 17 8 5z', fill: '#a2392a' }), svg('path', { d: 'M15.500 2h3l5.600 19-2.500 1.500zM32.500 2h-3l-5.600 19 2.500 1.500z', fill: '#e9e4da' })] : []),
+  const [face, edge, light] = key ? DISC[key] : ['none', '#8a8d90', '#8a8d90'], star = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 4.6 : 10.6, a = (i * Math.PI) / 5; return `${(24 + r * Math.sin(a)).toFixed(1)},${(39 - r * Math.cos(a)).toFixed(1)}`; }).join(' ');
+  const s = svg('svg', { viewBox: '0 0 48 60', style: `width: ${size / 10}rem; height: ${size / 8}rem`, class: 'medal', 'aria-hidden': 'true' }, ...(key ? [svg('path', { d: 'M12 2h10l5 17-8 5zM36 2H26l-5 17 8 5z', fill: '#a2392a' }), svg('path', { d: 'M15.500 2h3l5.600 19-2.500 1.500zM32.500 2h-3l-5.600 19 2.500 1.500z', fill: '#e9e4da' })] : []),
     svg('circle', { cx: 24, cy: 39, r: 18, fill: face, stroke: edge, 'stroke-width': 2, ...(key ? {} : { 'stroke-dasharray': '4 3' }) }), ...(key ? [svg('circle', { cx: 24, cy: 39, r: 14, fill: 'none', stroke: light, 'stroke-width': 1, opacity: 0.8 }), svg('polygon', { points: star, fill: light })] : [])); return s;
 }
 export const nameOf = (m: Medal) => MEDALS.find((q) => q.key === m)!.name;
@@ -38,24 +38,26 @@ export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 
 export const rulesList = () => h('ol', { className: 'rules' }, ...RULES.map((r) => h('li', {}, r)));
 
 // ---- making orders ----
-/** Orders by their code. Each is made once, one after the other: beside the page, or in small steps on it where that cannot be. */
-export function makeOrders() {
-  const known = new Map<string, Order>([[CONTRACT.code, CONTRACT]]), waits = new Map<string, ((o: Order) => void)[]>(), queue: { level: Level; seed: number }[] = []; let busy = false, worker: Worker | null | undefined;
-  const done = (o: Order) => { known.set(o.code, o); busy = false; const all = waits.get(o.code) ?? []; waits.delete(o.code); for (const f of all) f(o); next(); };
-  const here = (q: { level: Level; seed: number }) => { const steps = orderSteps(q.level, q.seed), step = () => { const s = steps.next(); if (s.done) done(s.value); else setTimeout(step, 20); }; setTimeout(step, 20); };
+type Then = (o: Order) => void;
+/** Orders by their code. Each is made once, one after the other: beside the page, or in small steps on it where that cannot be. `draws`: the number of the draw that made each. */
+let maker: ReturnType<typeof startOrders> | null = null; export const makeOrders = () => (maker ??= startOrders());
+function startOrders() {
+  const known = new Map<string, Order>([[CONTRACT.code, CONTRACT]]), draws = new Map<string, number>(), waits = new Map<string, { then: Then; stay: boolean }[]>(), queue: { level: Level; seed: number }[] = []; let busy = false, worker: Worker | null | undefined;
+  const done = (o: Order, n: number) => { known.set(o.code, o); draws.set(o.code, n); busy = false; const all = waits.get(o.code) ?? []; waits.delete(o.code); for (const w of all) w.then(o); next(); };
+  const here = (q: { level: Level; seed: number }) => { const steps = orderSteps(q.level, q.seed); let n = 1; const step = () => { const s = steps.next(); if (s.done) done(s.value, n); else { n = s.value + 1; setTimeout(step, 20); } }; setTimeout(step, 20); };
   const next = () => {
     if (busy) return; const q = queue.shift(); if (!q) return; if (known.has(codeFor(q.level, q.seed))) return next(); busy = true;
-    if (worker === undefined) try { worker = new Worker(new URL('./orders.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e: MessageEvent<Order>) => done(e.data); } catch { worker = null; }
+    if (worker === undefined) try { worker = new Worker(new URL('./orders.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e: MessageEvent<{ o: Order; n: number }>) => done(e.data.o, e.data.n); } catch { worker = null; }
     if (!worker) return here(q); worker.onerror = () => { worker!.terminate(); worker = null; here(q); }; worker.postMessage(q);
   };
   return {
-    known, keep: (o: Order) => { known.set(o.code, o); },
-    /** `first`: before all others that still wait. */
-    ask(level: Level, seed: number, then: (o: Order) => void, first = false) {
-      const code = codeFor(level, seed), o = known.get(code); if (o) return then(o); const w = waits.get(code); if (w) w.push(then); else { waits.set(code, [then]); queue[first ? 'unshift' : 'push']({ level, seed }); } next();
+    known, draws, keep: (o: Order, n = 0) => { known.set(o.code, o); if (n) draws.set(o.code, n); },
+    /** `first`: before all others that still wait. `stay`: whoever asks still waits when the board is closed. */
+    ask(level: Level, seed: number, then: Then, first = false, stay = false) {
+      const code = codeFor(level, seed), o = known.get(code); if (o) return then(o); const w = waits.get(code); if (w) w.push({ then, stay }); else { waits.set(code, [{ then, stay }]); queue[first ? 'unshift' : 'push']({ level, seed }); } next();
     },
-    /** Nobody waits for these any more. One that is being made is still kept. */
-    drop() { for (const q of queue) waits.delete(codeFor(q.level, q.seed)); queue.length = 0; for (const k of [...waits.keys()]) waits.set(k, []); },
+    /** The board waits for these no more. One that is being made is still kept. */
+    drop() { for (const [code, w] of waits) waits.set(code, w.filter((q) => q.stay)); for (const q of queue.splice(0)) { const code = codeFor(q.level, q.seed); if (waits.get(code)?.length) queue.push(q); else waits.delete(code); } },
   };
 }
 
@@ -63,7 +65,7 @@ export function makeOrders() {
 export type BoardTab = 'contracts' | 'career';
 /** `take` puts an order on the bench. `has`: is there a design of the player for this code? */
 export interface BoardHooks { orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean }
-const OFFERS = 'refdb-motor-offers', TABS: [BoardTab, string][] = [['contracts', 'Contracts'], ['career', 'Career']], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w}px`; return s; };
+const OFFERS = 'refdb-motor-offers', TABS: [BoardTab, string][] = [['contracts', 'Contracts'], ['career', 'Career']], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w / 10}rem`; return s; };
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 export function makeBoard(hooks: BoardHooks) {
@@ -76,12 +78,12 @@ export function makeBoard(hooks: BoardHooks) {
   const take = (o: Order) => { win.close(); hooks.take(o); };
   /** The card of an order. What the code tells stands there at once; the rest follows. */
   const deal = (q: { level: Level; seed: number }, kind: 'wide' | 'offer', over = '', first = false) => {
-    const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal ${kind}`, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code), cell = (name: string, value: Node | string) => h('div', {}, h('dt', {}, name), h('dd', {}, value));
+    const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal sheet ${kind}`, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code), cell = (name: string, value: Node | string) => h('div', {}, h('dt', {}, name), h('dd', {}, value));
     const fill = (o: Order | null) => {
       const now = hooks.now().code === code, has = hooks.has(code), more = o ? linesOf(o).filter((l) => o.extra.some((e) => e.key === l.key)) : [];
       const go = h('button', { type: 'button', className: kind === 'wide' ? 'main' : '', textContent: !o ? 'Being drawn up…' : now ? 'Go on with it' : has ? 'Go back to it' : 'Take it', disabled: !o, 'aria-label': o ? `${now ? 'Go on with' : has ? 'Go back to' : 'Take'} the contract: ${o.title}` : 'Being drawn up', onclick: () => o && take(o) });
-      box.replaceChildren(
-        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, badge(B.customer), h('div', {}, h('h3', {}, o ? o.title : blank(170)), h('small', {}, CUSTOMERS[B.customer].name))), h('p', { className: 'level' }, h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' }))), `${q.level ? `Level ${q.level}. ` : ''}${LEVELS[q.level].about}`), h('p', { className: 'use' }, o ? o.text[1] : blank(210))),
+      box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Order ${code}`), h('span', {}, h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' }))), q.level ? `Level ${q.level}` : 'Demonstration')),
+        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, badge(B.customer), h('div', {}, h('h3', {}, o ? o.title : blank(170)), h('small', {}, CUSTOMERS[B.customer].name))), h('p', { className: 'use' }, o ? o.text[1] : blank(210)), h('p', { className: 'level' }, aboutOf(q.level, q.seed))),
         h('dl', { className: 'figures' }, cell('Diameter', o ? `${o.od} mm` : blank(50)), cell('Impulse, at least', o ? `${(o.impulse / 1e3).toFixed(o.impulse % 1e3 ? 1 : 0)} kN·s` : blank(60)), cell('Motors', o ? String(o.qty) : blank(26)), cell('Fired from', o ? `${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}` : blank(90)), ...more.map((l) => cell(l.label, l.limit))),
         h('div', { className: 'end' }, o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('div', { className: 'row' }, ...(done ? [h('p', { className: 'best' }, medal(done.medal, 20), `Your best: ${done.total}, ${nameOf(done.medal).toLowerCase()}`)] : []), go)));
       box.setAttribute('aria-busy', String(!o));
@@ -108,7 +110,7 @@ export function makeBoard(hooks: BoardHooks) {
     const again = (d: Done) => h('button', { type: 'button', textContent: hooks.now().code === d.code ? 'Go on' : 'Again', 'aria-label': `Again: ${d.title}`, onclick: (e: Event) => { const b = e.currentTarget as HTMLButtonElement, q = readCode(d.code); if (!q) return; b.textContent = 'Wait…'; hooks.orders.ask(q.level, q.seed, (o) => { if (win.box.open && b.isConnected) take(o); }, true); } });
     const copy = (d: Done) => h('button', { type: 'button', className: 'quiet', textContent: 'Copy link', 'aria-label': `Copy a link to: ${d.title}`, onclick: async (e: Event) => { const b = e.currentTarget as HTMLElement; try { await navigator.clipboard.writeText(linkTo(d.code)); b.textContent = 'Copied'; } catch { prompt('Copy this link', linkTo(d.code)); } setTimeout(() => (b.textContent = 'Copy link'), 2500); } });
     win.body.replaceChildren(
-      h('section', { className: 'rank' }, h('div', {}, h('small', {}, 'Your rank'), h('b', {}, r.name), h('div', { className: 'meter', role: 'img', 'aria-label': r.next ? `${r.count} of ${r.next.from} contracts at silver or better` : 'The highest rank' }, bar), h('p', { className: 'hint' }, r.next ? `${r.next.left} more ${r.next.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.next.name.toLowerCase()}.` : 'There is no higher rank.')),
+      h('section', { className: 'rank sheet' }, h('div', {}, h('small', {}, 'Your rank'), h('b', {}, r.name), h('div', { className: 'meter', role: 'img', 'aria-label': r.next ? `${r.count} of ${r.next.from} contracts at silver or better` : 'The highest rank' }, bar), h('p', { className: 'hint' }, r.next ? `${r.next.left} more ${r.next.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.next.name.toLowerCase()}.` : 'There is no higher rank.')),
         h('ul', { className: 'medals' }, ...[...MEDALS].reverse().map((m) => { const k = c.done.filter((d) => d.medal === m.key).length; return h('li', { className: k ? '' : 'none' }, medal(k ? m.key : null, 40), h('b', { className: 'n' }, String(k)), h('small', {}, m.name)); })),
         h('div', {}, h('small', {}, 'Contracts of the day, in a row'), h('b', {}, days(n)), h('p', { className: 'hint' }, `${c.streak.best > n ? `Your best is ${days(c.streak.best)}. ` : ''}It counts when the batch is accepted on the day of the contract (UTC).`))),
       h('h3', {}, 'Finished contracts'), all.length ? h('ul', { className: 'finished' }, ...all.map((d) => h('li', {}, medal(d.medal, 28), h('div', {}, h('b', {}, d.title), h('small', {}, `${CUSTOMERS[d.customer as CustomerKey]?.name ?? 'Customer'}. ${d.level ? `Level ${d.level}` : 'Demonstration'}, ${dateOf(d.when)}${d.daily ? ', contract of the day' : ''}`)), h('span', {}, h('b', { className: 'n' }, String(d.total)), h('small', {}, nameOf(d.medal))), h('div', { className: 'acts' }, again(d), copy(d))))) : h('p', { className: 'hint' }, 'None yet. When a customer accepts a batch, its contract stands here with your best score.'),

@@ -1,5 +1,6 @@
 // The technical words of the game, each explained in one or two short sentences. The key is the label as it stands on the
 // screen, so that a label brings its own explanation wherever it is shown (src/game/words.ts draws the "?").
+import { CALL_SPAN } from './contract.ts';
 
 /** What each part is for. */
 export const PARTS: Record<string, string> = {
@@ -23,7 +24,7 @@ export const WORDS: Record<string, string> = {
   // the summary
   'Total mass': MASS, 'Mass, as drawn': MASS,
   'Tube, liner, charge': 'The tube, its insulation (the liner) and the charge. The domes, the closures and the nozzle are in the total mass, but not in this number.',
-  'Cost of one, about': 'A rough cost of one motor with its share of the tools, if no work has to be done again. The Make tab counts that too. The metal and rubber prices are from this site; the propellant prices and the cost of the work are game values.',
+  'Cost of one': 'One motor of the batch, with its share of the tools and of the work that has to be done again. The metal and rubber prices are from this site; the propellant prices and the cost of the work are game values.',
   // how it is made
   'Cost of one motor': 'All that the batch costs, shared by its motors: tools that are paid once, what each motor takes, and what has to be done again. Work, prices of tools and flaw rates are game values.',
   'Working days': 'From the order to the delivery of the last motor. The longest chain of steps sets the date. Every number of days is a game value.',
@@ -55,7 +56,7 @@ export const WORDS: Record<string, string> = {
   'Case tube': 'The straight tube only, without the domes and the closures.',
   // the insulation
   Thickness: 'Insulation on the tube, under the charge. Heat needs about four times as long to cross twice the thickness.',
-  'Thickness at the ends': 'Insulation on the domes and behind the charge. The gas reaches it from ignition, so it has to be thicker than on the tube.',
+  'Thickness at the ends': 'Insulation at the front dome and at the nozzle end, beyond the charge. The gas reaches it from ignition, so it has to be thicker than on the tube.',
   'Charred, 20 °C firing': 'How deep the rubber got hot enough to turn into char. What is left has to keep the case cool.',
   'Peak behind it': BEHIND, 'Case behind insulation': BEHIND,
   Case: 'The hottest that the case gets behind the insulation, against the limit for its material.',
@@ -97,11 +98,11 @@ export const WORDS: Record<string, string> = {
   'Throat to exit': 'Length of the cone along the axis.',
   'Exit ÷ outside pressure': 'Pressure of the jet at the exit ÷ that of the air outside. 1 is a perfect match. Below about 0.4 the jet is likely to come off the wall of the cone.',
   // the closures
-  'Held by': 'A bolted flange is wider than the case. A thread stays inside its diameter.',
+  'Held by': 'A bolted flange is heavier than a thread, and usually wider. A thread needs a thick ring round it, and cutting it costs more money and days on a wide case. Those prices and days are game values.',
   Class: 'Strength class of the bolts. The first number × 100 is about the tensile strength in MPa: 8.8, 10.9 and 12.9 give 800, 1040 and 1220 MPa.',
   'Seal diameter': 'The bore that the O-ring seals. The pressure pushes on the closure over this whole area.',
   'Thread length': 'Length of the thread, as drawn. Half of it is counted to carry the load in shear.',
-  'Closure blows off at': 'The pressure that breaks the bolts, or shears the thread. Bending of the flange, prying and preload are left out.',
+  'Closure blows off at': 'The pressure that breaks the bolts, or shears the thread, or opens the ring round the thread. Bending of the flange, prying and preload are left out.',
   Section: 'Thickness of the ring.',
   'Usual range': 'Typical temperatures for this rubber in a seal that does not move. A seal that is too cold gets stiff and can leak.',
   // comparing
@@ -119,10 +120,10 @@ export const WORDS: Record<string, string> = {
   'Peak thrust': 'The highest push at any moment, in the hottest firing. The structure that holds the motor has to take it.',
   // the range
   // the order, the call and the score
-  'Your call': 'What you expect from the first motor: peak pressure, burn time and impulse. It is 10% of the score. Only the first firing of an order counts, so work it out before you fire.',
+  'Your call': `What you expect from the first motor: peak pressure, burn time and impulse. Each of the three numbers has 100 points when it is exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score, and only the first firing of an order counts.`,
   Rival: 'Another maker with a sound design for the same order. A line that is as good as the rival has 50 points, and a better one has up to 100.',
-  Points: 'From 0 to 100 for each line. The customer has said how much each line counts, and the weighed points make the total.',
-  Cost: 'The bill of the batch divided by its motors: material, tools, work, checks, and what the shop has to make again. The summary shows a rougher cost of a single motor.',
+  Points: 'From 0 to 100 for each line. The customer has said how much each line counts, and the weighted points make the total.',
+  Cost: 'The bill of the batch divided by its motors: material, tools, work, checks, and what the shop has to make again. The prices of work and propellant are game values.',
   Days: 'Working days until the whole batch is ready. The longest chain of steps sets it, from the material to the last test. All of them are game values.',
   Reliability: 'How many motors this plan is likely to lose, worked out from the flaws that its checks and tests let through. 1 in 100 means one motor in a hundred.',
   'Acceptance firing': 'The first motor of the batch, fired at a temperature that the customer has set. It shows what the design does, and it takes your call.',

@@ -8,7 +8,7 @@ import { densityOf, massOf } from '../src/lib/game/mass.ts';
 import { caseWall, closurePlateOf, hotParts, nozzlePath, sizeOf, solidsOf, volumeOf, type Pt } from '../src/lib/game/outline.ts';
 import { SANDBOX, choose, randomDesign, setField, tubeMass } from '../src/lib/game/contract.ts';
 import { WOUND } from './game-samples.ts';
-import { LOOK_MOTOR, caseRi, type MotorDesign } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR, caseRi, ringOf, type MotorDesign } from '../src/lib/game/motor.ts';
 import { whatIf } from '../src/lib/game/results.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
@@ -34,6 +34,11 @@ test('every part counts, and pressure costs mass', () => {
   const rows = whatIf(LOOK_MOTOR, false); assert.ok(Math.abs(rows.find((q) => q.key === 'exitD')!.mass) > 0.05 && rows.find((q) => q.key === 'coneDeg')!.mass < -0.05); // the nozzle used to be free
 });
 
+test('the ring round a thread is drawn as thick as it has to be, and its mass counts', () => {
+  const at = (wall: number) => setField(choose(choose(SANDBOX, 'caseMat', 'aluminium'), 'joint', 'thread'), 'wall', wall, true), outer = (d: MotorDesign) => Math.max(...solidsOf(d).filter((s) => s.part === 'case').flatMap((s) => s.outline.map((p) => p[1]))) * sizeOf(d) - d.caseOd / 2;
+  for (const d of [at(4), at(8), choose(WOUND, 'joint', 'thread')]) near(outer(d), ringOf(d), 0.01); assert.ok(outer(at(8)) > outer(at(4)) + 1); const extra = (wall: number) => massOf(at(wall), 0).parts.case - massOf(choose(at(wall), 'joint', 'flange'), 0).parts.case; assert.ok(extra(8) > extra(4));
+});
+
 test('a tungsten insert is a sleeve in graphite', () => {
   const g = hotParts(choose(SANDBOX, 'insert', 'graphite')), w = hotParts(choose(SANDBOX, 'insert', 'tungsten')); assert.equal(g.backing, null); near(volumeOf(w.insert), 0.3 * volumeOf(g.insert), 0.01); near(volumeOf(w.insert) + volumeOf(w.backing!), volumeOf(g.insert), 0.002);
   const a = massOf(choose(SANDBOX, 'insert', 'graphite'), 0).parts.throat, b = massOf(choose(SANDBOX, 'insert', 'tungsten'), 0).parts.throat; assert.ok(b > 2 * a && b < 4 * a, `${a} and ${b} kg`);
@@ -42,7 +47,7 @@ test('a tungsten insert is a sleeve in graphite', () => {
 test('no outline crosses itself or turns inside out', () => {
   const cross = (a: Pt, b: Pt, c: Pt, d: Pt) => { const s = (p: Pt, q: Pt, r: Pt) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < -1e-9 && s(c, d, a) * s(c, d, b) < -1e-9; }, r = random(3);
   for (let i = 0; i < 120; i++) {
-    const d = randomDesign(r), w = caseWall(d); for (const s of solidsOf(d)) { const o = s.outline, n = o.length; assert.ok(o.every(([x, y]) => Number.isFinite(x) && y >= -1e-9), `${i} ${s.part}`); for (let a = 0; a < n; a++) for (let b = a + 2; b < n; b++) if ((b + 1) % n !== a) assert.ok(!cross(o[a], o[a + 1], o[b], o[(b + 1) % n]), `${i} ${s.part} ${s.stuff} ${a} ${b}: ${JSON.stringify(d)}`); }
+    const one = randomDesign(r), d = i % 4 ? one : choose(one, 'joint', 'thread'), w = caseWall(d); for (const s of solidsOf(d)) { const o = s.outline, n = o.length; assert.ok(o.every(([x, y]) => Number.isFinite(x) && y >= -1e-9), `${i} ${s.part}`); for (let a = 0; a < n; a++) for (let b = a + 2; b < n; b++) if ((b + 1) % n !== a) assert.ok(!cross(o[a], o[a + 1], o[b], o[(b + 1) % n]), `${i} ${s.part} ${s.stuff} ${a} ${b}: ${JSON.stringify(d)}`); }
     // the wall is as thick as the design says: the tube, and the dome before its taper
     const thick = (s: number) => { const [[x, y], [X, Y]] = w.at(s); return Math.hypot(X - x, Y - y); }; near(thick((w.s.dome + w.s.ring) / 2), w.wall, 0.001, `${i} tube`); near(caseRi(d) / sizeOf(d), w.Ri, 1e-9); const p = nozzlePath(d).path; assert.equal(Math.min(...p.map((q) => q[1])), d.throatD / 2, `${i} the throat is the narrowest place`);
   }

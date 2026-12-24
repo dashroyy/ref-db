@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
+import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
-import { fire, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { fire, propOf, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
 
 const at = (d: MotorDesign) => { const bb = burnBackOf(d); return { d, bb, f: fire(d, { tempC: 20, holds: true }, bb) }; }, near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url));
@@ -31,6 +31,22 @@ test('the heat goals judge the case on the hottest day, against the limit of its
   const metal = LESSONS.find((q) => q.key === 'metal')!; near(look(metal.answer).peak, +metal.why.match(/about (\d+) °C after/)![1], 0.03);
   // a round bore meets the flame last, but its case does get warm, and the ends of the motor do not wait for the flame
   const w = LESSONS.find((q) => q.key === 'whole')!, s = seen(w.start, at(w.start).f, at(w.start).bb); assert.ok(s.bond.tube.peak > 75 && s.bond.ends.peak > 180 && s.bond.at === 'ends', JSON.stringify(s.bond)); assert.ok(!w.goals.find((g) => g.label.startsWith('Case within'))!.ok(s));
+});
+test('the numbers in the texts of the lessons are those of the model, and what a hint names meets the goal', () => {
+  const of = (key: string) => LESSONS.find((q) => q.key === key)!, num = (s: string, r: RegExp) => { const m = s.match(r); assert.ok(m, `${r} in ${s}`); return +m[1]; }, met = (key: string, d: MotorDesign) => { const { f, bb } = at(d), s = seen(d, f, bb); return of(key).goals.map((g) => g.ok(s)); };
+  // the throat: every throat that the hint names brings the peak into the band, and the power is 1 / (1 − n)
+  const t = of('throat'), named = [...t.hint.matchAll(/(\d+) (?:to (\d+) )?mm/g)].flatMap((m) => m.slice(1).filter(Boolean).map(Number)); assert.ok(named.length); for (const mm of named) assert.deepEqual(met('throat', setField(t.start, 'throatD', mm, true)), [true], `${mm} mm`);
+  assert.equal(num(t.why, /to the power (\d\.\d+)/), +(1 / (1 - propOf(t.start).n)).toFixed(2));
+  // the port that is too tight: the pressure at the start, against the same charge without erosive burning
+  const l = of('loading'), { f, bb } = at(l.start), a = startOf(l.start, f, bb); assert.equal(num(l.task, /starts (\d\.\d) times as high/), +(a.p / a.even).toFixed(1)); assert.ok(num(l.task, /down to (\d\.\d) times/) === 1.2 && met('loading', l.answer).every(Boolean));
+  { const e = at(l.answer); near(e.bb.portArea0 / ((Math.PI * l.answer.throatD ** 2) / 4), num(l.hint, /about (\d\.\d) times the area/), 0.12); }
+  // the bands stand for the same time of burning, whatever it is, and the steel of the metal lesson is the low-alloy one
+  assert.match(of('port').hint, /each one is the same time of burning/); assert.equal(of('metal').start.caseMat, 's4130'); assert.match(of('metal').task, /low-alloy steel/);
+});
+test('a goal that has the label of a row in the full results shows the same number', () => {
+  const labels = new Set<string>(), cone = LESSONS.find((q) => q.key === 'cone')!, sizes = [112, 114, 120, 122].map((mm) => setField(cone.answer, 'exitD', mm, true)); for (const l of LESSONS) for (const d of [l.start, l.answer, ...(l === cone ? sizes : [])]) {
+    const { f, bb } = at(d), s = seen(d, f, bb), rows = resultsOf({ d, f, bb, tempC: 20, dry: 18 }); for (const g of l.goals) { const r = rows.find((q) => g.label.startsWith(q.label)); if (!r) continue; labels.add(r.key); assert.equal(parseFloat(g.now(s)), parseFloat(r.value), `${l.key}, ${g.label}`); }
+  } assert.deepEqual([...labels].sort(), ['burst', 'exit', 'impulse', 'port']);
 });
 test('a round bore can meet the nozzle line of the contract', () => { assert.ok(review(cut(3, 2)).checks.find((c) => c.key === 'nozzle')!.pass); });
 

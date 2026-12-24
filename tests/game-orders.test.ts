@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTRACT, bidOf, burnBackOf, linesOf, review, toContract, type Order } from '../src/lib/game/contract.ts';
-import { stream, type Look, type RouteKey } from '../src/lib/game/make.ts';
+import { CONTRACT, bidOf, burnBackOf, deliver, fireOne, linesOf, review, toContract, type Order } from '../src/lib/game/contract.ts';
+import { setMake, stream, type Look, type RouteKey } from '../src/lib/game/make.ts';
+import { drawOrder } from '../src/lib/game/desk.ts';
 import { compare, weighed } from '../src/lib/game/score.ts';
-import { propOf, type MotorDesign } from '../src/lib/game/motor.ts';
-import { BRIEFS, CUSTOMERS, LEVELS, briefOf, codeFor, codeOf, dailyOf, dailyOrder, makeOrder, offers, offersOf, orderSteps, readCode, sizeMotor, startFor, type BriefKey, type Idea, type Level } from '../src/lib/game/orders.ts';
+import { fire, propOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { BRIEFS, CUSTOMERS, GENERATOR, LEVELS, briefOf, codeFor, codeOf, dailyOf, dailyOrder, makeOrder, offers, offersOf, orderSteps, readCode, sizeMotor, startFor, type BriefKey, type Idea, type Level } from '../src/lib/game/orders.ts';
+import { resultsOf } from '../src/lib/game/results.ts';
 import { wordFor } from '../src/lib/game/words.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`), SEEDS = 36 ** 5;
-const ORDERS: Order[] = Array.from({ length: 60 }, (_, i) => makeOrder((1 + (i % 3)) as Level, Math.floor(stream(i, 5)() * SEEDS))); // 20 of each level
+const DRAWN = Array.from({ length: 60 }, (_, i) => drawOrder((1 + (i % 3)) as Level, Math.floor(stream(i, 5)() * SEEDS))), ORDERS: Order[] = DRAWN.map((q) => q.o); // 20 of each level
 
 test('sixty orders of all levels are sound: the rival meets every line with room to spare, loses few motors, and is a sensible motor', () => {
   for (const o of ORDERS) {
     const d = o.rival.design, r = review(d, burnBackOf(d, 40), o), at = `${o.code} ${o.brief}`, is = (k: string) => r.checks.find((c) => c.key === k)!.is; assert.deepEqual(r.checks.filter((c) => !c.pass).map((c) => `${c.key} ${c.value} ${c.limit}`), [], at);
     assert.ok(is('port') >= 2.1 && is('nozzle') >= 0.42 && r.hot.peak <= 16 && r.hot.peak <= propOf(d).range[1] && r.nominal.peak >= propOf(d).range[0], at); assert.ok(d.caseOd === o.od && o.od >= 110 && o.od <= 310 && o.od % 10 === 0 && d.grainLength / o.od >= 1.5 && d.grainLength / o.od <= 9, at);
-    assert.ok(o.rival.lost >= 0.006 && o.rival.lost <= 0.025 && o.rival.mass > 0 && o.rival.cost > 0 && o.rival.days > 0, at); assert.deepEqual(toContract(d, o).kept, [], at); // it can be built with the tools of a contract
+    assert.ok(o.rival.lost >= 0.008 && o.rival.lost <= 0.025 && o.rival.mass > 0 && o.rival.cost > 0 && o.rival.days > 0, at); assert.deepEqual(toContract(d, o).kept, [], at); // it can be built with the tools of a contract
     // the lines are as far from the rival as the level says, not more than rounding away from it
     const s = LEVELS[o.level].slack; assert.ok(is('impulse') * 1e3 / o.impulse >= 1 + s / 2 - 1e-9 && is('impulse') * 1e3 / o.impulse < 1 + s / 2 + 0.12, at); assert.ok(o.areaRatio / is('area') >= 1 + s - 1e-9 && o.areaRatio / is('area') < 1 + s + 0.05, at); assert.ok(is('burst') >= 1.01 * o.burstFactor && is('burst') < 1.2 * o.burstFactor, `${at} ${is('burst')}`);
     const two = o.impulse / 10 ** (Math.floor(Math.log10(o.impulse)) - 1); near(two, Math.round(two), 1e-9, at);
@@ -23,6 +25,24 @@ test('sixty orders of all levels are sound: the rival meets every line with room
     for (const l of linesOf(o)) { assert.ok(wordFor(l.label), l.label); assert.ok(!/undefined|NaN|\d{6}/.test(l.limit), l.limit); }
   }
   assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 8, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
+});
+
+test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
+  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [1, 1, 7, 4, 5, 7, 7, 3, 5, 6, 1, 2, 1, 2, 15, 4, 1, 3, 1, 2, 1, 3, 1, 8, 9, 1, 8, 1, 3, 13, 5, 3, 4, 6, 5, 1, 3, 1, 2, 9, 1, 19, 5, 3, 1, 1, 9, 1, 3, 2, 5, 4, 3, 1, 2, 1, 2, 2, 1, 1, 4]);
+});
+
+test('a design as good as the rival has 50 points on every line, and no row of its full results is red: the drawn motor and those that are fired', () => {
+  for (const o of ORDERS) for (const l of compare(o, { ...o.rival })) near(l.points, 50, 1e-9, `${o.code} ${l.key}`);
+  let fired = 0; for (const o of [CONTRACT, ...ORDERS.slice(0, 15)]) {
+    const d = o.rival.design, bb = burnBackOf(d), card = review(d, bb, o).checks, lot = deliver(d, o, bb), shots = [0, 1, 2].map((i) => fireOne(lot, i)).filter((s) => s.end === 'good').map((s) => ({ f: s.result!.firing, tempC: s.tempC, cond: s.result!.conditions })); fired += shots.length;
+    for (const c of [{ f: fire(d, { tempC: 20, holds: true }, bb), tempC: 20 }, ...shots]) for (const r of resultsOf({ d, bb, dry: 10, order: o, ...c })) { assert.notEqual(r.mark, 'bad', `${o.code} at ${c.tempC} °C: ${r.label} ${r.value}`); const line = card.find((q) => q.key === { burst: 'burst', exit: 'nozzle' }[r.key]); if (line) assert.equal(r.value, line.value.match(/[\d.]+/)![0], `${o.code} ${r.key}`); }
+  }
+  assert.ok(fired > 30, String(fired));
+});
+
+test('the words of an order fit their place and do not promise more than its lines', () => {
+  for (const o of [CONTRACT, ...ORDERS]) for (const l of linesOf(o, o.rival.design)) assert.ok(`${l.limit}, ${l.when}`.length <= 42, `${l.limit}, ${l.when}`);
+  for (const l of Object.values(LEVELS)) assert.doesNotMatch(l.about, /demand|\d/); for (const B of Object.values(BRIEFS)) for (const [title, say] of B.for) { assert.doesNotMatch(title, /demonstration/); assert.doesNotMatch(say, /nothing|before the rocket leaves/); }
 });
 
 test('the same level and seed give the same order, at once or step by step, and the numbers of the rival are those of its plan', () => {
@@ -40,16 +60,16 @@ test('the first draft of the player misses two or three lines by a clear step, a
   }
 });
 
-// a quick look at the balance. The long one is a search of 420 designs for each of 30 orders, by hand after a change of the prices or days: the best got 71 to 97 points of the four lines, 4130 steel won 9 of the 30, and no route more than 9
+// a quick look at the balance. The long one is a search of 170 designs for each of 150 orders, by hand after a change of the prices or days: the best got 55 to 98 points of the four lines, half of them 84 or more. Of 149 orders 4130 steel won 32, bar 49, slots 74 and a bolted flange 87. A graphite insert and an aluminium closure still win nearly always
 test('the rival can be beaten: another plain case for the same charge gets further on every order, and it is not always the same one', () => {
-  const ways: [string, RouteKey, Look][] = [['s4130', 'weld', 'rt'], ['d6ac', 'flow', 'ut'], ['maraging', 'flow', 'none'], ['al2219', 'bar', 'pt'], ['glass', 'wound', 'none'], ['titanium', 'weld', 'ut']], won: string[] = [];
+  const ways: [string, RouteKey, Look][] = [['s4130', 'weld', 'rt'], ['d6ac', 'flow', 'ut'], ['maraging', 'flow', 'none'], ['al2219', 'bar', 'pt'], ['glass', 'wound', 'none'], ['titanium', 'weld', 'ut']], won: string[] = [], held: string[] = [];
   for (const o of ORDERS.slice(0, 9)) {
     const r = o.rival.design, k = o.od / 200, port = Object.fromEntries(Object.entries(r.port).map(([key, v]) => [key, typeof v === 'number' && key !== 'points' && key !== 'slots' ? v / k : v])) as unknown as Idea['port'], skin = o.extra.find((e) => e.key === 'skin')?.limit ?? 999;
-    const task = { od: o.od, impulse: 1.02 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.01 * o.burstFactor, tCase: 0.97 * Math.min(o.tCase, skin), exit: 0.47 }, idea = { propellant: r.propellant!, port, segments: r.segments, ends: r.ends, p20: review(r, undefined, o).nominal.peak, coneDeg: 17, coneMat: 'gphen', joint: 'thread' as const };
-    const bids = ways.flatMap(([caseMat, route, look]) => { const d = sizeMotor({ ...idea, caseMat, make: { route, look } }, task, 5); if (!d) return []; const bb = burnBackOf(d, 40); return review(d, bb, o).pass ? [{ id: `${caseMat} ${route}`, points: weighed(compare(o, bidOf(d, o, bb, undefined, 500))) }] : []; }).sort((a, b) => b.points - a.points);
-    assert.ok(bids.length && bids[0].points > 55 && bids[0].points < 95, `${o.code} ${JSON.stringify(bids[0])}`); won.push(bids[0].id);
+    const task = { od: o.od, impulse: 1.02 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.01 * o.burstFactor, tCase: 0.97 * Math.min(o.tCase, skin), exit: 0.47 }, idea = { propellant: r.propellant!, port, segments: r.segments, ends: r.ends, p20: review(r, undefined, o).nominal.peak, coneDeg: 17, coneMat: 'gphen' };
+    const bids = ways.flatMap(([caseMat, route, look]) => (['thread', 'flange'] as const).flatMap((joint) => { const d = sizeMotor({ ...idea, caseMat, make: { route, look }, joint }, task, 5); if (!d) return []; const bb = burnBackOf(d, 40); return review(d, bb, o).pass ? (['none', 'both'] as const).map((charge) => ({ id: `${caseMat} ${route}`, joint, points: weighed(compare(o, bidOf(setMake(d, { charge }), o, bb, undefined, 500))) })) : []; })).sort((a, b) => b.points - a.points);
+    assert.ok(bids.length && bids[0].points > 55 && bids[0].points < 95, `${o.code} ${JSON.stringify(bids[0])}`); won.push(bids[0].id); held.push(bids[0].joint);
   }
-  assert.ok(new Set(won).size >= 3 && Math.max(...won.map((w) => won.filter((q) => q === w).length)) <= 5, won.join());
+  assert.ok(new Set(won).size >= 3 && Math.max(...won.map((w) => won.filter((q) => q === w).length)) <= 5, won.join()); assert.equal(new Set(held).size, 2, 'neither closure is always right');
 });
 
 test('codes go out and come back, also out of a link, and nonsense is no code', () => {
