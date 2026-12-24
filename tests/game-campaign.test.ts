@@ -5,14 +5,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import GithubSlugger from 'github-slugger';
 import { PHASES, route, word } from '../src/data/zones.mjs';
-import { answered, campaignOf, chiefOf, debriefOf, draftOf, guardOf, holdsOf, pointsFor, pushOn, sideOf, stagesOf, withCampaign, type Debrief } from '../src/lib/game/campaign.ts';
+import { answered, campaignOf, chiefOf, debriefOf, draftOf, guardOf, holdsOf, lightness, pointsFor, pushOn, sideOf, stagesOf, withCampaign, type Debrief } from '../src/lib/game/campaign.ts';
 import { linkTo, newCareer, rankOf, readCareer, record, resultOf, sentOf, type Career, type Done } from '../src/lib/game/career.ts';
 import { booksOf, moneyOf, standingOf } from '../src/lib/game/company.ts';
-import { CONTRACT, SANDBOX, batch, readDesign, review, setField, toContract, type Shot } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, batch, choose, readDesign, review, setField, toContract, type Shot } from '../src/lib/game/contract.ts';
 import { aboutOf, callOf, joined, lockCall, readDesk, stowed, tidyCode, turnTo, unstowed, type Desk } from '../src/lib/game/desk.ts';
 import { slotFor } from '../src/lib/game/league.ts';
-import { explain } from '../src/lib/game/make.ts';
+import { explain, isWound } from '../src/lib/game/make.ts';
 import { MISSIONS, anchorOf, missionAt, missionOf, type Mission } from '../src/lib/game/missions.ts';
+import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { BRIEFS, CUSTOMERS, GENERATOR, briefOf, codeFor, dailyOf, makeOrder, readCode, startFor } from '../src/lib/game/orders.ts';
 import { compare, medalFor, scoreOf } from '../src/lib/game/score.ts';
 import { CASE_METALS } from '../src/lib/game/stock.ts';
@@ -76,6 +77,19 @@ test('a debrief tells what this design did, with its own numbers', () => {
   const metal = told(at(1), { ...at(1).draft, caseMat: 'titanium' }); assert.match(metal.said[1], /^You took titanium/); assert.equal(metal.facts[0].yours, 'Titanium 6Al-4V'); assert.ok(!metal.answered);
   for (const k of Object.keys(CASE_METALS)) { const t = told(at(1), { ...at(1).draft, caseMat: k }); assert.doesNotMatch(t.said[1], /(took|the|and) (Wound|Titanium|Aluminium|Magnesium|Maraging|.*\/)/, `${k}: ${t.said[1]}`); assert.equal(t.said.some((s) => /^Its weak side is heat: the resin takes \d/.test(s)), t.answered, `${k}: the weak side of a wound case, and only of that`); }
   const fin = told(at(9), at(9).order.rival.design); assert.deepEqual(fin.facts.map((f) => f.name), MISSIONS.slice(0, 8).map((m) => m.name)); assert.match(fin.said[1], /^Five of your eight answers stand: Select, Design, Verify, Detail and Make\. Size, Join and Release do not yet\./); assert.deepEqual(fin.facts.map((f) => f.ok), [true, true, false, false, true, true, true, false]);
+});
+test('a wall that only a long flaw bursts is not called safe while the plan still loses motors to one', () => {
+  const m = at(8), steel = choose(m.chief, 'caseMat', 'maraging'), d = setField({ ...steel, make: { ...steel.make!, route: 'weld', look: 'none', charge: 'xray' } }, 'wall', 1.2), s = sideOf(d, m.order); assert.equal(guardOf(s), 'any'); assert.ok(s.plan.risk.by.flaw > 0.005); assert.ok(!answered(m, s) && !answered(at(3), sideOf(d, at(3).order)));
+  const t = debriefOf(m, s, shotsOf(m, d)); assert.match(t.said[2], /Only a long one bursts the wall, and the plan loses 1 in \d+ that way\.$/); assert.equal(t.facts.find((f) => f.name === 'Flaw that bursts it')!.yours, 'Only a long one'); assert.match(debriefOf(at(3), s, []).said[1], /^Inside your wall of 1\.20\u00a0mm only a long flaw bursts it\. In this batch none burst from one, and in a large one 1 in \d+ would\.$/);
+  const thin = { ...m.chief, make: { ...m.chief.make!, look: 'pt' as const } }, u = told(m, thin); assert.match(u.said[3], /^In this batch \w+ went at a flaw in the case\.$/);
+});
+test('what the chief engineer says about the things that he left out is true', () => {
+  const [a, , , d, , , , , f] = MISSIONS.map(chiefOf), fit = (c: MotorDesign, v: Record<string, number>) => Object.entries(v).reduce((q, [k, x]) => setField(q, k, x, true), c);
+  // Select: carbon is stronger for its mass, its resin takes less heat, and a good motor can be made with it too
+  const carbon = sideOf(fit({ ...choose(a.d, 'caseMat', 'carbon'), make: a.d.make }, { wall: 2.3, insulation: 2.6, endInsulation: 6.8, grainLength: 740 }), at(1).order); assert.ok(lightness(carbon.d) > lightness(a.d) && CASE_METALS.carbon.maxT < CASE_METALS.aramid.maxT); assert.ok(carbon.r.pass && pointsFor(at(1).order, carbon) >= 60, `${pointsFor(at(1).order, carbon)} points`);
+  for (const k of Object.keys(CASE_METALS).filter((q) => q !== 'aramid')) { const c = { ...a.d, ...choose(a.d, 'caseMat', k) }; if (!isWound(c)) assert.ok(lightness(a.d) > 3 * lightness(c), k); }
+  // Join: an X-ray of the charge finds next to nothing here, and costs points. Finale: maraging steel
+  assert.ok(d.plan.risk.by.charge <= 0.001); assert.ok(pointsFor(at(4).order, sideOf({ ...d.d, make: { ...d.d.make!, charge: 'xray' } }, at(4).order)) < pointsFor(at(4).order, d)); const g = sideOf(setField({ ...choose(f.d, 'caseMat', 'maraging'), make: f.d.make }, 'wall', 1.3, true), at(9).order); assert.ok(g.r.pass && g.mass < f.mass && g.cost > f.cost && g.days > f.days && pointsFor(at(9).order, g) < pointsFor(at(9).order, f));
 });
 test('a design that answers its question and still comes back is told so', () => {
   const m = at(4), d = { ...m.chief, make: { ...m.chief.make!, look: 'none' as const } }, s = sideOf(d, m.order), shots = shotsOf(m, d); assert.ok(answered(m, s)); const back = shots.map((q, i) => (i < 5 ? { ...q, ok: false } : q)); assert.match(debriefOf(m, s, back).said.at(-1)!, /^You answered that question\. The batch came back for another reason/); assert.doesNotMatch(debriefOf(m, s, shots.map((q) => ({ ...q, ok: true }))).said.at(-1)!, /came back/);
