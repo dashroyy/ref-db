@@ -28,7 +28,7 @@ test('sixty orders of all levels are sound: the rival meets every line with room
 });
 
 test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
-  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [2, 1, 7, 4, 5, 3, 9, 6, 5, 6, 1, 2, 1, 2, 8, 4, 1, 1, 1, 5, 5, 12, 2, 8, 7, 1, 8, 1, 1, 13, 5, 6, 4, 6, 5, 1, 3, 1, 2, 9, 1, 19, 5, 3, 1, 1, 7, 1, 3, 2, 5, 4, 3, 1, 2, 1, 5, 2, 1, 1, 4]);
+  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [3, 1, 2, 5, 5, 3, 11, 2, 6, 6, 1, 2, 1, 2, 5, 4, 1, 1, 1, 5, 8, 7, 2, 7, 1, 1, 2, 3, 3, 3, 5, 2, 6, 5, 5, 11, 9, 1, 1, 5, 2, 7, 5, 3, 6, 7, 1, 1, 3, 2, 5, 4, 2, 1, 3, 1, 2, 2, 1, 1, 1]);
 });
 
 test('a design as good as the rival has 50 points on every line, and no row of its full results is red: the drawn motor and those that are fired', () => {
