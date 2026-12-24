@@ -2,7 +2,7 @@
 // the instrument cables, a reel of orange cable, and tape on the edges. It is built again for each motor, and all pieces of
 // one material are joined into one mesh. Lengths are in metres here.
 import * as THREE from 'three';
-import { revolve } from './geometry.ts';
+import { clampsOn, revolve } from './geometry.ts';
 import { makeKit, type V3 } from './kit.ts';
 import { rng } from './materials.ts';
 
@@ -31,7 +31,7 @@ export function standParts(axis: number, from: number, x0: number, L: number, R:
       put('dark', new THREE.ExtrudeGeometry(tri, { depth: 0.014, bevelEnabled: false }).translate(0, 0, -0.007), DARK, [a + 0.012, top - H, s * (half - 0.05)]); box('dark', DARK, 0.012, k + 0.03, 0.10, [a + 0.006, top - H - k / 2, s * (half - 0.05)]); for (const y of [0.13, k - 0.04]) for (const e of [-0.032, 0.032]) bolt(a + 0.016, top - H - y, s * (half - 0.05) + e, 0.010, [0, 0, Math.PI / 2]); } }
 
   // clamp rings: a thick dark ring round the case with a black liner, split at the sides, on a bracket with gussets
-  const mm = R * 1000, sx = L * 0.70, one = sx < 0.105, slim = 16 + 5 * (R / 0.1), wide = one ? Math.max(slim, Math.min(2 * slim, 800 * L)) : slim, rim = 0.030 + 0.10 * R, n = one ? 1 : Math.max(2, Math.ceil((2 * sx) / 1.25) + 1), at = one ? [x0] : Array.from({ length: n }, (_, i) => x0 - sx + (2 * sx * i) / (n - 1)), foot = one ? 0.135 : Math.min(0.135, sx - 0.004), // a very short motor has room for one clamp only, a broad one, and on a short one the feet of the two do not run into each other
+  const mm = R * 1000, sx = L * 0.70, one = sx < 0.105, slim = 16 + 5 * (R / 0.1), wide = one ? Math.max(slim, Math.min(2 * slim, 800 * L)) : slim, rim = 0.030 + 0.10 * R, n = clampsOn(L), at = one ? [x0] : Array.from({ length: n }, (_, i) => x0 - sx + (2 * sx * i) / (n - 1)), foot = one ? 0.135 : Math.min(0.135, sx - 0.004), // a very short motor has room for one clamp only, a broad one, and on a short one the feet of the two do not run into each other
     arc = { from: open ? Math.PI : 0, to: 2 * Math.PI };
   for (const x of at) {
     put('soft', revolve([[-wide - 2, mm + 0.5], [wide + 2, mm + 0.5], [wide + 2, mm + 4], [-wide - 2, mm + 4]], arc, 96), 0x101112, [x, axis, 0]); put('dark', revolve([[-wide, mm + 4], [wide, mm + 4], [wide, mm + rim * 1000 - 3], [wide - 3, mm + rim * 1000], [3 - wide, mm + rim * 1000], [-wide, mm + rim * 1000 - 3]], arc, 96), DARK, [x, axis, 0]);

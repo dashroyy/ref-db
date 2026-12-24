@@ -11,11 +11,21 @@ function opened(p: Part): Pt[] {
   if (p.key !== 'charge') return p.o; const least = new Map<number, number>(); for (const { v } of p.meshes) for (let i = 0; i < v.length; i += 3) { const x = Math.round(v[i] * 50) / 50, r = Math.hypot(v[i + 1], v[i + 2]); least.set(x, Math.min(least.get(x) ?? Infinity, r)); }
   const o = p.o.filter(([, r]) => r > 1e-3), port = [...least].sort((a, b) => a[0] - b[0]), end = o.at(-1)!; if (!port.length) return p.o; if (Math.abs(end[0] - port[0][0]) > Math.abs(end[0] - port.at(-1)![0])) port.reverse(); return [...o, ...port];
 }
+/** A plate with holes for several nozzles, cut through the axis of one of them: what stands above and below the axis of the motor. */
+function pierced(p: Part, ring: number, n: number): Pt[][] | null {
+  const hole = p.own[0], box = p.main[0] ?? p.o; if (!hole || hole[2][1] < 9e3) return null; const a = hole[0][0], b = hole[1][0], r = hole[0][1], R = Math.max(...box.map((q) => q[1])), slab = (u: number, v: number, up: 1 | -1): Pt[] => [[a, up * u], [b, up * u], [b, up * v], [a, up * v]];
+  return [slab(0, ring - r, 1), slab(ring + r, R, 1), ...(n % 2 ? [slab(0, R, -1)] : [slab(0, ring - r, -1), slab(ring + r, R, -1)])];
+}
 /** The model cut along its axis, to scale, or drawn apart: every part in its colour. */
 function drawing(s: PrintSet): string {
   const f = (v: number) => v.toFixed(2), all = s.parts.flatMap((p) => p.o.map(([x, r]): Pt => [x, r + p.ring])), x0 = Math.min(...all.map((q) => q[0])), x1 = Math.max(...all.map((q) => q[0])), R = Math.max(...all.map((q) => q[1])), pad = R * 0.12;
   const outline = new Map(s.parts.map((p) => [p, opened(p)])), line = (p: Part, up: 1 | -1, mid: number, side: 1 | -1) => `<path d="M${outline.get(p)!.map(([x, r]) => `${f(x)} ${f(-up * (mid + side * r))}`).join('L')}Z" fill="${p.color}"/>`;
-  const shapes = s.parts.map((p) => (p.n > 1 ? ([1, -1] as const).flatMap((side) => (p.n % 2 ? [line(p, 1, p.ring, side)] : [line(p, 1, p.ring, side), line(p, -1, p.ring, side)])).join('') : line(p, 1, 0, 1) + line(p, -1, 0, 1))).join('');
+  const many = s.parts.find((p) => p.n > 1), path = (o: Pt[], fill: string) => `<path d="M${o.map(([x, r]) => `${f(x)} ${f(-r)}`).join('L')}Z" fill="${fill}"/>`, ways = many && many.n % 2 ? [1] : [1, -1];
+  const shapes = s.parts.map((p) => {
+    if (p.n > 1) return ([1, -1] as const).flatMap((side) => (p.n % 2 ? [line(p, 1, p.ring, side)] : [line(p, 1, p.ring, side), line(p, -1, p.ring, side)])).join('');
+    const plate = many && pierced(p, many.ring, many.n), house = plate && p.key === 'closure' ? p.own[1] : null; // the closure of several nozzles has a plate, and a housing for each
+    return (plate && p.key !== 'closure' ? '' : line(p, 1, 0, 1) + line(p, -1, 0, 1)) + (plate ?? []).map((o) => path(o, p.color)).join('') + (house ? ways.flatMap((up) => [1, -1].map((side) => path(house.map(([x, r]): Pt => [x, up * (many!.ring + side * r)]), p.color))).join('') : '');
+  }).join('');
   return `<svg viewBox="${f(x0 - pad)} ${f(-R - pad)} ${f(x1 - x0 + 2 * pad)} ${f(2 * (R + pad))}" role="img" aria-label="The model cut along its axis, every part in its own colour"><g stroke="#17191b" stroke-width="0.7" vector-effect="non-scaling-stroke" stroke-linejoin="round">${shapes}</g></svg>`;
 }
 const HOW: Record<string, string> = { case: 'Start with it', closure: 'Into the case from the rear, with all that is in it' };
@@ -28,7 +38,7 @@ export function makePrintBox(design: () => MotorDesign) {
   const name = () => design().name || 'Motor';
   const paint = () => { const mine = ++job; save.disabled = true; facts.textContent = 'Working it out …'; setTimeout(() => {
     if (mine !== job || !win.box.open) return; try { set = printSet(design(), o); } catch { set = null; } if (!set) { facts.textContent = 'This motor cannot be made into a model.'; pic.replaceChildren(); rows.replaceChildren(); return; } const s = set, n = s.parts.reduce((q, p) => q + (p.n > 1 ? p.meshes.length : 1), 0);
-    pic.innerHTML = drawing(s); facts.textContent = `Scale 1:${(1 / s.scale).toFixed(1)}. ${n} parts, a case of ${s.size.toFixed(0)} mm across. The thinnest wall is ${s.thinnest.mm.toFixed(1)} mm (${s.thinnest.name.toLowerCase()})${s.thinnest.mm < 0.8 ? ': print it larger, or with a fine nozzle or in resin' : ''}.`;
+    pic.innerHTML = drawing(s); facts.textContent = `Scale 1:${(1 / s.scale).toFixed(1)}. ${n} parts, a case of ${s.size.toFixed(0)} mm across. The thinnest wall is ${s.thinnest.mm.toFixed(1)} mm (no. ${s.parts.findIndex((p) => p.name === s.thinnest.name) + 1}, ${s.thinnest.name.toLowerCase()})${+s.thinnest.mm.toFixed(1) < 0.8 ? ': print it larger, or with a fine nozzle or in resin' : ''}.`;
     rows.replaceChildren(...s.parts.map((p, i) => h('tr', {}, h('td', {}, String(i + 1)), h('td', {}, h('i', { className: 'chip', 'aria-hidden': 'true', style: `background:${p.color}` } as never), p.name), h('td', { className: 'n' }, p.n > 1 ? String(p.meshes.length) : '1'), h('td', {}, HOW[p.key] ?? (p.from ? `Into the ${p.inside} from the ${p.from}` : 'Print it in place')))));
     said.replaceChildren(...s.notes.map((t) => h('p', {}, t))); said.hidden = !s.notes.length; save.disabled = false;
   }, 20); };

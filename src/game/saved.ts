@@ -11,7 +11,7 @@ export function makeShelf() {
   addEventListener('storage', (e) => { if (e.key !== KEY) return; all = readSaved(e.newValue); tell(); });
   const same = (a: Saved, b: Saved) => a.name === b.name && sameDesign(a.d, b.d);
   return {
-    get all() { return all; }, get full() { return all.length >= MOST_SAVED; }, changed: (f: () => void) => { told.push(f); },
+    get all() { return all; }, get full() { return all.length >= MOST_SAVED; }, /** False once the browser has refused to store them. */ get kept() { return kept; }, changed: (f: () => void) => { told.push(f); },
     /** The next name that is free for this design. */
     nameFor: (d: MotorDesign) => freeName(d.name ?? 'Design 1', all),
     /** The name under which it was saved, or null if there is no room. */

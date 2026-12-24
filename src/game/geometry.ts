@@ -129,6 +129,8 @@ export interface Span { x0: number; x1: number; r: number } // m
 const rows = new Map<string, number[][]>(), rowsFor = (key: string) => { const t = rows.get(key) ?? []; rows.delete(key); rows.set(key, t); if (rows.size > 6) rows.delete(rows.keys().next().value!); return t; };
 
 /** Whose name stands on a motor that has none: the player's company. It holds for each motor that is built or lettered after this. */
+/** How many clamps of the stand hold a motor whose charge is 2·`L` long, in metres. They stand from −0.7 L to 0.7 L, evenly. */
+export const clampsOn = (L: number) => (0.7 * L < 0.105 ? 1 : Math.max(2, Math.ceil((1.4 * L) / 1.25) + 1));
 let maker = ''; export const setMaker = (name: string) => { maker = name; };
 
 export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160): Motor {
@@ -149,8 +151,9 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   const letter = (own: string | undefined, on: string | undefined) => {
     if (sign) { parts.case.remove(sign); sign.geometry.dispose(); sign = null; }
     const at_ = arc === FULL ? 1.3 : Math.max(2.24, arc.from + 0.45), name = own ?? maker, words = name && arc.from < at_ - 0.4 && arc.to > at_ + 0.4 ? lettering(name, on ? on : isWound ? 'black' : 'bare') : null; if (!words) return;
-    const tall = 50, wide = Math.min(1.7 * L, tall * words.ratio), r = Ro + 0.3, g = new THREE.PlaneGeometry(wide, wide / words.ratio, 1, 16), p = g.attributes.position as THREE.BufferAttribute, q = g.attributes.normal as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) { const th = at_ - p.getY(i) / r, c = Math.cos(th), z = Math.sin(th); p.setXYZ(i, p.getX(i) * U, r * c * U, r * z * U); q.setXYZ(i, 0, c, z); }
+    const n = clampsOn((L * size) / 1000), step = (1.4 * L) / (n - 1), aside = n > 2 && n % 2 ? -step / 2 : 0; // three clamps have one in the middle, so the name stands beside it
+    const tall = 50, wide = Math.min(aside ? 0.8 * step : 1.7 * L, tall * words.ratio), r = Ro + 0.3, g = new THREE.PlaneGeometry(wide, wide / words.ratio, 1, 16), p = g.attributes.position as THREE.BufferAttribute, q = g.attributes.normal as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const th = at_ - p.getY(i) / r, c = Math.cos(th), z = Math.sin(th); p.setXYZ(i, (p.getX(i) + aside) * U, r * c * U, r * z * U); q.setXYZ(i, 0, c, z); }
     const m = new THREE.Mesh(g, words.material); put('case', m); m.castShadow = false; sign = m;
   };
   letter(real.name, real.paint);
