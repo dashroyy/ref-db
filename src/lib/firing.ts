@@ -202,6 +202,7 @@ export interface ReduceInputs {
   dPre: number; dPost: number; // throat diameter before and after the firing, mm
   web?: number; // mm, for the burn rate
   de?: number; g?: number; pa?: number; thetaDeg?: number; // the nozzle exit, for the ideal C_F
+  lambda?: number; // share of the momentum thrust along the axis, for a nozzle that is no straight cone: it takes the place of the half-angle
 }
 
 /**
@@ -237,7 +238,7 @@ export function reduceFiring(tr: Trace, r: ReduceInputs) {
   let fMax = 0; for (const v of runningMean(tr.t, tr.F)) fMax = Math.max(fMax, v); // on the same running mean as the pressure
   // ideal C_F at the action-time average pressure, with the mean throat
   const epsAvg = r.de ? (r.de * r.de) / ((r.dPre ** 2 + r.dPost ** 2) / 2) : NaN;
-  const cfIdeal = r.de && r.g ? thrustCoefficient(r.g, epsAvg, pAction, r.pa ?? 0.101325, divergence(r.thetaDeg ?? 0)).cf : NaN;
+  const cfIdeal = r.de && r.g ? thrustCoefficient(r.g, epsAvg, pAction, r.pa ?? 0.101325, r.lambda ?? divergence(r.thetaDeg ?? 0)).cf : NaN;
   return {
     read, impulse, isp, cStar, cf, cStarMean, cfMean, cfIdeal, etaCf: cf / cfIdeal, epsAvg,
     pMax: read.yMax, fMax, pAction, pBurn, fAction,

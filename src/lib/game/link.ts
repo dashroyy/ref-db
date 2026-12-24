@@ -1,10 +1,10 @@
 // A design as text: in a link, and in the list of saved designs. Whatever comes back goes through readDesign, so that every
 // value is held in its range.
-import { readDesign } from './contract.ts';
+import { idOf, readDesign } from './contract.ts';
 import type { MotorDesign } from './motor.ts';
 
-/** The same motor, down to the name and the paint. */
-export const sameDesign = (a: MotorDesign, b: MotorDesign) => a === b || JSON.stringify(a) === JSON.stringify(b);
+/** The same motor, down to the name and the paint. The order in which its choices were made does not count. (The motor alone: compare idOf.) */
+export const sameDesign = (a: MotorDesign, b: MotorDesign) => a === b || (a.name === b.name && a.paint === b.paint && idOf(a) === idOf(b));
 
 /** The end of a link, from the #: the design in UTF-8, so that a name in any alphabet gets through, as base64 that is safe in an address. */
 export function linkOf(d: MotorDesign): string {
