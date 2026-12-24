@@ -11,11 +11,14 @@
 // Units inside: length ÷ exit radius, pressure ÷ chamber pressure, density ÷ chamber density, velocity ÷ √(p/ρ) of the
 // chamber. The flow in the nozzle is then the same at any chamber pressure, and only the outside pressure changes.
 
+import { bellOf } from './nozzlepath.ts';
+
 export interface FlowCase {
   gamma: number;
   rt: number; re: number; // throat and exit radius, same unit
   x: number; // throat to exit
   coneDeg: number;
+  bell?: number; // a contoured cone in place of the straight one: its length against a cone of 15 degrees. The wall is then that of bellOf in nozzlepath.ts
   blend: number; // throat to the start of the straight cone, about
   pa: number; // outside pressure ÷ chamber pressure
   rhoA: number; // outside density ÷ chamber density
@@ -37,12 +40,12 @@ export const MIXING = { at: 0.0035, grow: 0.0005 };
 export const MARCH = { wide: 12, move: 3, each: 100 }; // columns in the window, columns per move, steps per move
 const id = (i: number, j: number) => i * NJ + j;
 
-/** The wall of the nozzle for the solver: arcs round the throat and a straight cone. x = 0 at the exit, in exit radii. */
+/** The wall of the nozzle for the solver: arcs round the throat, and a straight cone or a contoured one. x = 0 at the exit, in exit radii. */
 export function contour(c: FlowCase) {
   const s = 1 / c.re, rt = c.rt * s, xt = -c.x * s, th = (c.coneDeg * Math.PI) / 180, up = 2 * rt, a = (42 * Math.PI) / 180, top = Math.min(2.3 * rt, rt + 1.2);
   const rd = Math.min((c.blend * s) / Math.sin(th), Math.max(0.5 * rt, 1.4 * rt)), x1 = xt + rd * Math.sin(th), r1 = rt + rd * (1 - Math.cos(th));
   const xa = xt - up * Math.sin(a), ra = rt + up * (1 - Math.cos(a)), x0 = xa - Math.max(0, top - ra) / Math.tan(a) - 0.6 * rt;
-  const wall = (x: number) => (x >= x1 ? r1 + ((1 - r1) * (x - x1)) / (0 - x1) : x >= xt ? rt + rd - Math.sqrt(rd * rd - (x - xt) ** 2) : x >= xa ? rt + up - Math.sqrt(up * up - (x - xt) ** 2) : Math.min(Math.max(ra, top), ra + (xa - x) * Math.tan(a)));
+  const bell = c.bell ? bellOf(rt, 1, c.x * s, c.bell) : null, wall = (x: number) => (bell && x >= xt ? bell.wall(x - xt) : x >= x1 ? r1 + ((1 - r1) * (x - x1)) / (0 - x1) : x >= xt ? rt + rd - Math.sqrt(rd * rd - (x - xt) ** 2) : x >= xa ? rt + up - Math.sqrt(up * up - (x - xt) ** 2) : Math.min(Math.max(ra, top), ra + (xa - x) * Math.tan(a)));
   return { wall, xt, x0 };
 }
 

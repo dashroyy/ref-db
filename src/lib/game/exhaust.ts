@@ -5,7 +5,7 @@ import { atmosphere } from '../aeroheating.ts';
 import { expansionState, machFromArea, pressureRatio, throatShare } from '../nozzle.ts';
 import { FlowSolver, HEIGHT, LENGTH, SIZE, contour, type FlowCase, type FlowNumbers } from './cfd.ts';
 import { gasConstant } from './heat.ts';
-import { caseRi, insulOf, propOf, thrustOf, P_AMB, type MotorDesign } from './motor.ts';
+import { caseRi, each, insulOf, nozzlesOf, propOf, thrustOf, P_AMB, type MotorDesign } from './motor.ts';
 
 const T_AMB = 293, R_AIR = 287, RHO_AIR = 1.2;
 
@@ -48,9 +48,10 @@ export interface Noise { power: number; peakHz: number; core: number } // dB re 
 /**
  * Half a percent of the power of the jet becomes sound, and the loudest pitch is at a Strouhal number of 0.02. `core` is the length of the supersonic core, 3.45 (1 + 0.38 M)²
  * exit diameters: most of the sound comes from one to two core lengths down the jet. All from NASA SP-8072 (NTRS 19710023719), sections 2.1.1 to 2.1.4 and fig. 11.
+ * Several nozzles have the same power, because they have the same thrust, but each jet is smaller by √N: the pitch is √N higher and the core √N shorter. That their jets grow together further down is left out.
  */
 export function noiseOf(d: MotorDesign, jet: Jet): Noise {
-  const w = 0.005 * 0.5 * jet.thrust * jet.speed, De = d.exitD / 1000; return { power: w > 0 ? 10 * Math.log10(w / 1e-12) : 0, peakHz: (0.02 * jet.speed) / De, core: 3.45 * De * (1 + 0.38 * jet.exitMach) ** 2 };
+  const w = 0.005 * 0.5 * jet.thrust * jet.speed, De = each(d, d.exitD) / 1000; return { power: w > 0 ? 10 * Math.log10(w / 1e-12) : 0, peakHz: (0.02 * jet.speed) / De, core: 3.45 * De * (1 + 0.38 * jet.exitMach) ** 2 };
 }
 /** The direction in which a rocket is loudest, degrees from the direction of its jet: about 50° (SP-8072). The width of the lobe is a game value. */
 export const LOUDEST = 50;
@@ -70,14 +71,14 @@ export const likened = (dB: number) => (dB < 85 ? 'safe without ear protection' 
 // ---- the cases for the flow solver ----
 /** The pressures at which the flow is solved lie on one fixed row, so that firings of the same nozzle share them. */
 const STEP = 1.28, row = (k: number) => STEP ** k;
-/** `nozzle` is the distance from throat to exit and the length of the curve after the throat, mm. A solved case holds for one outside pressure, so its key has it. The solver needs some air: 1 kPa is the least. */
+/** `nozzle` is the distance from throat to exit, as drawn, and the length of the curve after the throat, mm. Several nozzles have one flow: that of a nozzle as large as all, which is √N times as long as one of them. A solved case holds for one outside pressure, so its key has it. The solver needs some air: 1 kPa is the least. */
 export interface FlowJob { key: string; p: number; c: FlowCase; tc: number; rgas: number }
 export function jobsFor(d: MotorDesign, peak: number, start: number, nozzle: { x: number; blend: number }, outside = P_AMB): FlowJob[] {
-  const P = propOf(d), rgas = gasConstant(P), air = Math.max(1e-3, outside), key = [d.throatD, d.exitD, d.coneDeg, P.gamma, P.cStar, P.tFlame, air].join('/');
+  const P = propOf(d), rgas = gasConstant(P), air = Math.max(1e-3, outside), key = [d.throatD, d.exitD, d.contour ? `c${d.contour}` : d.coneDeg, P.gamma, P.cStar, P.tFlame, air].join('/'), long = nozzle.x * Math.sqrt(nozzlesOf(d));
   const low = (0.42 * peak) / (jetOf(d, peak, d.throatD, air).exitRatio || 1), a = Math.log(Math.max(low, 0.12 * peak)) / Math.log(STEP), b = Math.log(peak) / Math.log(STEP), ks: number[] = [];
   for (let k = Math.ceil(a - 0.2); k <= Math.ceil(b - 0.25); k++) ks.push(k); if (!ks.length) return []; // the flow would leave the wall at every pressure
   const s = Math.log(Math.max(start, row(ks[0]))) / Math.log(STEP); ks.sort((i, j) => Math.abs(i - s) - Math.abs(j - s));
-  return ks.map((k) => { const p = row(k), pa = air / p; return { key, p, tc: P.tFlame, rgas, c: { gamma: P.gamma, rt: d.throatD / 2, re: d.exitD / 2, x: nozzle.x, coneDeg: d.coneDeg, blend: nozzle.blend, pa, rhoA: (pa * rgas * P.tFlame) / (R_AIR * airTemp(air)) } }; });
+  return ks.map((k) => { const p = row(k), pa = air / p; return { key, p, tc: P.tFlame, rgas, c: { gamma: P.gamma, rt: d.throatD / 2, re: d.exitD / 2, x: long, coneDeg: d.coneDeg, ...(d.contour ? { bell: d.contour } : {}), blend: nozzle.blend, pa, rhoA: (pa * rgas * P.tFlame) / (R_AIR * airTemp(air)) } }; });
 }
 
 // ---- the results, packed ----

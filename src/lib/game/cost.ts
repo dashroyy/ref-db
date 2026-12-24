@@ -4,21 +4,40 @@
 // every motor, and material does not.
 import { cumulativeCost, stockMass } from '../cost.ts';
 import { CHARGE_LOOKS, LOOKS, PROOF, REPAIR, ROUTES, makeOf, noShop, tooThin, type Shop } from './make.ts';
-import type { MotorDesign } from './motor.ts';
+import type { Port } from '../grain.ts';
+import { insulationZones, nozzlesOf, pinsOf, type MotorDesign } from './motor.ts';
 import { TOUGH } from './stock.ts';
 
 /** £ per kg bought, kg bought per kg used, and £ of work on the part for a motor of the sample size. */
 type Rate = [price: number, buy: number, work: number];
 /** £ per kg bought, and the work on the case ÷ that on a D6AC case by the same route. The work, and the days in plan.ts, are set so that no case is the best for most orders: a search over 30 orders checked it. */
 export const CASE: Record<string, [price: number, work: number]> = { d6ac: [12, 1], maraging: [40, 1.1], s4130: [4, 1], titanium: [48, 1.4], aluminium: [9, 0.8], cdv: [14, 1], tista: [55, 1.55], al6061: [5, 0.85], al2219: [14, 0.9], inconel: [55, 1.6], carbon: [80, 1.45], aramid: [60, 1.55], glass: [25, 1.35] };
-export const INSUL: Record<string, Rate> = { epdm: [25, 1.3, 500], epdmc: [30, 1.3, 520], nbr: [20, 1.3, 480], silicone: [40, 1.3, 460] };
+/** `lining`: the days to insulate a batch, for the set-up and for each case. Carbon-filled EPDM and silicone have to be thicker than the other two for the same case temperature, so what they save is work and days: a game value, set so that they win a few orders and not most. */
+export const INSUL: Record<string, Rate> = { epdm: [25, 1.3, 500], epdmc: [30, 1.3, 300], nbr: [20, 1.3, 480], silicone: [40, 1.3, 200] };
+export const LINING: Record<string, [number, number]> = { epdm: [3, 0.4], epdmc: [2, 0.25], nbr: [3, 0.4], silicone: [2, 0.15] };
+/** £ for the O-rings of a motor of 200 mm, against those of FKM, which are in the work of the assembly. GAME. A rubber with a wider range of temperature costs more: that range is all that sets them apart here. */
+export const SEAL: Record<string, number> = { fkm: 0, epdm: -20, nbr: -35, vmq: 60 };
 export const HOT: Record<string, Rate> = { graphite: [40, 2.5, 220], fine: [90, 2.5, 240], cc: [500, 1.6, 900], tungsten: [80, 2, 1100], cphen: [120, 1.5, 420], sphen: [60, 1.5, 380], gphen: [90, 1.5, 320] };
 export const CLOSURE: Record<string, Rate> = { al: [9, 2.8, 320], ti: [48, 2.8, 760], steel: [4, 2.4, 380] };
 const CHARGE: Record<string, Rate> = { a: [24, 1.06, 900], b: [30, 1.06, 950], c: [38, 1.06, 1000], d: [22, 1.06, 900], e: [40, 1.06, 1050], f: [27, 1.06, 900] };
 const ASSEMBLY = 2350, CORE = { round: 1500, shaped: 3600 }; // the first motor of a batch, put together and checked; the core that forms the port, once
 export const HOUR = 90; // £, the example of the cost page
 /** The joint at the aft closure. GAME: £ for each bolt with its two holes; £ for a thread cut in the case and on the closure, and gauged, which goes with the cube of the diameter; and the days that the thread takes, for the set-up and for each case (plan.ts). */
-export const JOINT = { bolt: 14, thread: 600, days: [1, 0.1] as [number, number] };
+export const JOINT = { bolt: 14, thread: 600, days: [1, 0.1] as [number, number], pins: 300, pin: 45 }; // pins: £ for the ring and the skirt, bored together, with the square of the diameter, and £ for each pin with its hole. With £30 a pin and fewer days nearly every order would want pins
+/** What the other shapes of the aft end and of the charge cost, £ for a motor of 200 mm, and the working days that they take. GAME, all of it. `once`: tooling. The days of a contour are those of the plies laid along the curve, once. */
+export const NOZZLE = { contour: 1.7, contourDays: 5, submerged: 1.2, hole: 60, tube: 150, tubeEach: 200 };
+export const SHAPE = { wide: 1.15, two: 900, twoDays: 6, apart: 3, ring: 700, groove: 60, grooveDays: 0.4, draft: 400, draftDays: 0.05, draftFrom: 2, hot: 250, step: 45, stepDays: 0.5 };
+/** Room inside a port for the core of another one, and what the core of a port takes: diameters, mm. */
+const inner = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? p.valleyD : p.kind === 'slots' ? p.coreD : 0), outer = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? Math.max(p.tipD, p.valleyD) : p.kind === 'slots' ? Math.hypot(p.slotD, p.slotW) : 0);
+/** Can the core of `a` be drawn out through `b`? Yes if it fits in the round part of b, or if both have the same points or slots and those of a are the smaller ones. */
+const passes = (a: Port, b: Port) => outer(a) <= inner(b) || (a.kind === 'star' && b.kind === 'star' && a.points === b.points && a.tipD <= b.tipD && a.valleyD <= b.valleyD && (a.open ?? 0) <= (b.open ?? 0)) || (a.kind === 'slots' && b.kind === 'slots' && a.slots === b.slots && a.slotD <= b.slotD && a.slotW <= b.slotW && a.coreD <= b.coreD);
+/** The tooling for the port: £ for a motor of 200 mm, the days until it is there, and if a front and a rear core have to come out at two ends. A charge that burns from one end has none. */
+export function coreOf(d: MotorDesign): { cost: number; days: number; apart: boolean } {
+  const one = (p: Port): [number, number] => (p.kind === 'end' ? [0, 0] : p.kind === 'circular' ? [CORE.round, 15] : [CORE.shaped * (p.kind === 'star' && (p.open || p.fillet) ? SHAPE.wide : 1), 35]), a = one(d.port), r = d.port.kind !== 'end' && d.rear?.port, b = r ? one(r) : null, apart = !!r && !passes(d.port, r) && !passes(r, d.port);
+  return { cost: a[0] + (b ? b[0] + SHAPE.two : 0) + (d.grooves?.n ?? 0) * SHAPE.ring + (d.draft ? SHAPE.draft : 0), days: Math.max(a[1], b?.[1] ?? 0) + (b ? SHAPE.twoDays : 0) + (apart ? SHAPE.apart : 0), apart };
+}
+/** How often the insulation changes its thickness along the tube. */
+export const stepsIn = (d: MotorDesign) => (d.hotInsulation ? insulationZones(d).length - 1 : 0);
 /** cm³ of metal cut away in a minute, by how easy the library says that it is to cut (1 to 5). Game values. */
 const CUT = [0, 12, 30, 60, 110, 300];
 
@@ -41,11 +60,12 @@ export function billOf(d: MotorDesign, mass: Masses, charge: number, qty: number
   const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), k = d.caseOd / 200, size = sizeOf(d), avg = (first: number, lr: number) => cumulativeCost(first, n, lr) / n, buy = ([price, more, work]: Rate, kg: number, s = size) => kg * price * more + work * s;
   const [price, hard] = own(CASE, d.caseMat, 'd6ac'), bar = m.route === 'bar' ? barStock(d) : null, rest = bar ? Math.max(0, mass.case - bar.tube) : 0; // the domes of a turned case are forgings
   const metal = bar ? bar.kg * price + rest * 2.2 * price : mass.case * q.buy * price, work = avg(bar ? (q.work * size + bar.hours * HOUR) : q.work * hard * size * tooThin(d, m.route), q.lr), newCase = metal + work, look = LOOKS[m.look], seen = CHARGE_LOOKS[m.charge];
-  const [per, more, cast] = own(CHARGE, d.propellant, 'a'), round = d.port.kind === 'circular', newCharge = charge * per * more + avg(cast * size * (round ? 0.8 : 1) * (1 + 0.15 * ((d.segments ?? 1) - 1)), 0.95), shut = own(CLOSURE, d.closureMat, 'al'), joint = d.joint === 'thread' ? JOINT.thread * k ** 3 : JOINT.bolt * (d.bolts?.n ?? 24);
+  const [per, more, cast] = own(CHARGE, d.propellant, 'a'), round = [d.port, ...(d.rear ? [d.rear.port] : [])].every((p) => p.kind === 'circular' || p.kind === 'end'), newCharge = charge * per * more + avg(cast * size * (round ? 0.8 : 1) * (1 + 0.15 * ((d.segments ?? 1) - 1)), 0.95) + (d.grooves?.n ? SHAPE.groove * k : 0), shut = own(CLOSURE, d.closureMat, 'al'), joint = d.joint === 'thread' ? JOINT.thread * k ** 3 : d.joint === 'pins' ? JOINT.pins * k ** 2 + JOINT.pin * pinsOf(d).n : JOINT.bolt * (d.bolts?.n ?? 24);
+  const steps = stepsIn(d), N = nozzlesOf(d), wn = k * Math.sqrt(N); // √N: several small nozzles are less work than as many large ones, and more than one
   const rows: Row[] = [
     { key: 'case', name: 'Case', once: q.tool * k * (0.5 + 0.5 * hard), each: newCase }, { key: 'look', name: 'Inspection of the case', once: 0, each: look.cost * size }, { key: 'proof', name: 'Proof test', once: m.proof ? PROOF.rig * k : 0, each: m.proof ? PROOF.cost * size : 0 },
-    { key: 'insulation', name: 'Insulation', once: 0, each: buy(own(INSUL, d.insul, 'epdm'), mass.insulation) }, { key: 'charge', name: 'Charge', once: (round ? CORE.round : CORE.shaped) * k, each: newCharge }, { key: 'chargeLook', name: 'Inspection of the charge', once: 0, each: seen.cost * size },
-    { key: 'nozzle', name: 'Nozzle', once: 0, each: buy(own(HOT, d.insert, 'graphite'), mass.throat, k) + buy(own(HOT, d.coneMat, 'cphen'), mass.cone, k) }, { key: 'closures', name: 'Closures', once: 0, each: buy(shut, mass.closure + mass.plug, k) + joint }, { key: 'assembly', name: 'Assembly', once: 0, each: avg(ASSEMBLY * size, 0.85) },
+    { key: 'insulation', name: 'Insulation', once: steps ? SHAPE.hot * k : 0, each: buy(own(INSUL, d.insul, 'epdm'), mass.insulation) + SHAPE.step * k * steps }, { key: 'charge', name: 'Charge', once: coreOf(d).cost * k, each: newCharge }, { key: 'chargeLook', name: 'Inspection of the charge', once: 0, each: seen.cost * size },
+    { key: 'nozzle', name: 'Nozzle', once: 0, each: buy(own(HOT, d.insert, 'graphite'), mass.throat, wn * (d.submerged ? NOZZLE.submerged : 1)) + buy(own(HOT, d.coneMat, 'cphen'), mass.cone, wn * (d.contour ? NOZZLE.contour : 1)) + (d.tubeL ? (NOZZLE.tube + NOZZLE.tubeEach * d.tubeL) * k : 0) }, { key: 'closures', name: 'Closures', once: 0, each: buy(shut, mass.closure + mass.plug, k) + joint + (N > 1 ? NOZZLE.hole * N : 0) + own(SEAL, d.sealMat, 'fkm') * k }, { key: 'assembly', name: 'Assembly', once: 0, each: avg(ASSEMBLY * size, 0.85) },
   ];
   const once = rows.reduce((s, r) => s + r.once, 0), each = rows.reduce((s, r) => s + r.each, 0), rework = shop.repairs * REPAIR.cost * k + shop.scrapped * (newCase + look.cost * size) + (shop.burst + shop.stretched) * (newCase + (look.cost + PROOF.cost) * size) + shop.recast * (newCharge + seen.cost * size), total = once + each * n + rework;
   return { rows, once, each, rework, total, one: total / n, newCase, newCharge };
