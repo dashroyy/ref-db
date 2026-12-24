@@ -1,0 +1,8 @@
+{
+  "name": "motor-table",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "try": "wrangler deploy --dry-run --outdir dist" },
+  "dependencies": { "obscenity": "0.4.6" },
+  "devDependencies": { "@cloudflare/workers-types": "5.20261217.1", "wrangler": "4.177.0" }
+}
