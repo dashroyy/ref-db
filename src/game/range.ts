@@ -145,8 +145,8 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
 
   /** Make the drawn motor again: whole, or only its far half so that the inside shows. */
   const mount = () => { dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(design, M, open ? HALF : FULL, 128); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); };
-  const setOpen = (v: boolean) => { if (v === open) return; open = v; mount(); standFor(design, motor.group.position.x); for (const k of hidden) motor.parts[k as 'case'].visible = false; if (web >= 0) motor.setWeb(web, burstDone ? 0 : glow); };
-  let web = -1, glow = 0, roomAt = 0; let lips = Infinity; const fromExit = (p: Pt[]) => { const { exitX } = nozzlePath(design); return p.map(([x, r]): [number, number] => [(x - exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K]); }, roomOf = (y: number) => fromExit(outlineOf(design, y).filter(([x]) => x < lips)); // lips: where the chamber ends and several nozzles begin, mm
+  const setOpen = (v: boolean) => { if (v === open) return; open = v; mount(); standFor(design, motor.group.position.x); for (const k of hidden) motor.parts[k as 'case'].visible = false; if (web >= 0) motor.setWeb(web, burstDone ? 0 : glow, webs); };
+  let web = -1, webs: ArrayLike<number> | undefined, glow = 0, roomAt = 0; let lips = Infinity; const fromExit = (p: Pt[]) => { const { exitX } = nozzlePath(design); return p.map(([x, r]): [number, number] => [(x - exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K]); }, roomOf = (y: number) => fromExit(outlineOf(design, y).filter(([x]) => x < lips)); // lips: where the chamber ends and several nozzles begin, mm
   /** Put another motor on the stand. Its head stays on the load cell. */
   const setDesign = (d: MotorDesign) => {
     reset(); if (d !== design) { design = d; dress(M, d); mount(); } web = -1;
@@ -202,7 +202,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
       // the thrust rises over about a tenth of a second and dies away over a few tenths: eased for the eye, not computed
       const want = on && !hit ? Math.min(1.5, now!.F / Fref) * Math.min(1, t / 0.12) : 0; power += (want - power) * (1 - Math.exp(-dt * (burstDone ? 60 : want > power ? 30 : 7))); if (power < 0.001) power = 0;
       const flick = calm ? 1 : 1 + 0.1 * Math.sin(at * 61) * Math.sin(at * 37.3) + 0.06 * Math.sin(at * 143);
-      if (f && t >= 0) { const over = t >= f.burnTime && !f.burst; web = frameAt(f, t).y + (over ? 1 : 0); glow = burstDone || over ? 0 : Math.min(1, power * 1.5) * 0.6; motor.setWeb(web, glow); if (design.ends && Math.abs(web - roomAt) > 1) { roomAt = web; plume.room(roomOf(web)); } } else web = -1;
+      if (f && t >= 0) { const over = t >= f.burnTime && !f.burst; web = now!.y + (over ? 1 : 0); webs = now!.webs; glow = burstDone || over ? 0 : Math.min(1, power * 1.5) * 0.6; motor.setWeb(web, glow, webs); if (design.ends && Math.abs(web - roomAt) > 1) { roomAt = web; plume.room(roomOf(web)); } } else web = -1;
       // a weak chamber gives a short, cooler flame that flutters: the end of the burn, or a motor that hardly burns
       const see = SEEN[hour], weak = t < 0.4 ? 0 : now && t < f!.burnTime ? Math.min(1, Math.max(0, (1.6 - now.p) / 1.2)) : 1, U = plume.u;
       U.uCool.value = weak * 0.8; U.uRag.value = 1 + 1.1 * weak; U.uGrow.value = Math.max(0.1, power) ** 0.4 * (calm ? 1 : 1 + 0.03 * Math.sin(at * 53) + 0.22 * weak * Math.sin(at * 47) * Math.sin(at * 29.3)); U.uGain.value = see.gain; U.uAir.value = air(); smoke.u.uAir.value = air() * see.lit; flameL = (U.uReach.value * U.uGrow.value * design.exitD) / 2000; veil.u.uReach.value = Math.max(0.4, flameL); veil.shadeU.uK.value = see.shade; sparks.u.uGain.value = see.spark * air();
