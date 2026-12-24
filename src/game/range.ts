@@ -27,7 +27,8 @@ import { boardReady, paintBoard, type Maker } from './livery.ts';
 export const AXIS = 1.25; // height of the motor above the ground, m
 
 // A lamp, a flash or a flame that is out, or that is in shadow at this point, is worth no sum. The picture is the same, and the range is never without lights that are out
-THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) RE_Direct( directLight,');
+// (THIN: a sheet without a back of its own. Where light only grazes the top of a wave, the shadow map just misses the sheet, and the dark side would show a bright thread on every wave)
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', '\n#ifdef THIN\ndirectLight.color *= smoothstep( 0.0, THIN, dot( geometryNormal, directLight.direction ) );\n#endif\nif ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) RE_Direct( directLight,');
 
 /** `weak`: a computer without a graphics card of its own, which gets a coarser sky. */
 export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE.WebGLRenderer, weak = false) {
