@@ -200,8 +200,8 @@ export function makePlume(exitR: number) {
     /** What the space in the motor shows: 0 nothing, 1 pressure, 2 a wave, 3 the hot gas. */
     see(v: number) { see = v; },  gasU,
     section(on: boolean) { showCut = on; },
-    /** `still`: no firing yet, so the section shows the flow just after ignition. */
-    set(power: number, t: number, still: boolean) { shared.uPower.value = power; u.uT.value = t % 1000; mesh.visible = power > 0.002 && !(showCut && ready); cutU.uOn.value = still ? 1 : Math.min(1, power * 3); const solved = showCut && ready && cutU.uOn.value > 0.01; jetCut.visible = inner.visible = solved; gasU.uSee.value = see; gasM.depthTest = see === 3; // the straps and the stand are in front of the gas
+    /** `still`: no firing yet, so the section shows the flow just after ignition. `whole`: the thrust that says how solid the flame looks. */
+    set(power: number, t: number, still: boolean, whole = power) { shared.uPower.value = whole; u.uT.value = t % 1000; mesh.visible = power > 0.002 && !(showCut && ready); cutU.uOn.value = still ? 1 : Math.min(1, power * 3); const solved = showCut && ready && cutU.uOn.value > 0.01; jetCut.visible = inner.visible = solved; gasU.uSee.value = see; gasM.depthTest = see === 3; // the straps and the stand are in front of the gas
       gasU.uClock.value = t % 1000; gasU.uOn.value = see === 3 ? Math.min(1, power * 1.6) : cutU.uOn.value; gas.visible = see > 0 && gasU.uOn.value > 0.01 && !(showCut && ready && see === 3); cut.visible = solved || gas.visible; },
     dispose() { geo.dispose(); mat.dispose(); cutM.dispose(); insideM.dispose(); jetCut.geometry.dispose(); inner.geometry.dispose(); u.uN.value.dispose(); for (const m of maps.values()) m.dispose(); },
   };
