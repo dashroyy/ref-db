@@ -325,7 +325,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 Asked for: many more ways to build the motor (charge bonded or loose, other cases, more nozzles), more materials and kinds of propellant
 (invented numbers only), better result pages, more accurate models with sources, and better graphics.
 
-Ideas, not agreed: a size setting for the interface and a layout for very wide screens, events in the middle of a contract (a late
+Ideas, not agreed: events in the middle of a contract (a late
 supplier, a part out of tolerance), a failure-investigation mode, drawing sign-off, a chart of mass against cost, a one-page design
 report.
 
@@ -342,6 +342,5 @@ report.
 ## Still to decide
 
 1. Can the player fire a cheap development motor before the scored one? (Suggested: yes, at a cost in money and days.)
-2. Sound: free licensed recordings, or made in code as now?
-3. Which engineers will play-test it?
-4. Is an online ranking worth a separate service?
+2. Which engineers will play-test it?
+3. Is an online ranking worth a separate service?
