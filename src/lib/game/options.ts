@@ -20,7 +20,7 @@ export interface Option {
   can?(d: MotorDesign): string | null; // null: it can be had. Else why not, and what would make room for it
   only?(d: MotorDesign, o?: Order): boolean; // absent: always in the list
   group?: string; // the heading that it stands under, in a long list
-  made?: Propellant; // the numbers of a propellant of the player's own, which is in no list of stock.ts
+  made?: Propellant; base?: string; // the numbers of a propellant of the player's own, which is in no list of stock.ts, and the listed one that it was made from
 }
 export interface Choice {
   key: string; part: Part; label: string; ask: string; page: string;

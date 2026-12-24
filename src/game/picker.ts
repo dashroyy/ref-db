@@ -1,6 +1,7 @@
 // The picker: all options of one choice, in the place of the property grid. Rest the pointer on one, or go to it with the arrow keys, and the
 // charts, the numbers and the model show the motor with it. Leave it, and the motor is as it was. Only "use" changes the design, as one step of Undo.
-// It never touches the design itself: what is tried goes to `trial`, and what is taken to `use`.
+// It never touches the design itself: what is tried goes to `trial`, and what is taken to `use`. The options of a material stand as rows or as
+// points on a chart (pickchart.ts), as the player likes: trying, using and leaving are the same for both.
 import { type Order, type Review } from '../lib/game/contract.ts';
 import { planOf, type Terms } from '../lib/game/making.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
@@ -8,7 +9,9 @@ import { PART_NAMES, choiceOf, offered, type Choice, type Option } from '../lib/
 import { STAR, numbers, sketch, trace } from '../lib/game/sketch.ts';
 import { withMixes, type OwnMix } from '../lib/game/ownmix.ts';
 import { factsOf, linesFor, swap, type Facts } from '../lib/game/swap.ts';
+import { axesOf, type Axis } from '../lib/game/ashby.ts';
 import { h } from './dom.ts';
+import { makePlot } from './pickchart.ts';
 import { phone } from './size.ts';
 import { term } from './words.ts';
 
@@ -29,8 +32,9 @@ export const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleStri
 
 export function makePicker(box: HTMLElement, hooks: PickHooks) {
   let c: Choice | null = null, at: Bench | null = null, all: Entry[] = [], fair = true, run = 0, timer = 0, late = 0, tried: Entry | null = null, near: Entry | null = null, want: Entry | null = null, spot = '', finger = false; // near: whose price is shown. want: under the pointer, and not tried yet
-  const list = h('div', { id: 'pick-l', role: 'listbox' }), strip = h('div', { id: 'pick-s', role: 'status' }), head = h('div', { className: 'pick-h' }), foot = h('div', { className: 'pick-f' }); box.append(head, list, strip, foot);
-  const of = (t: EventTarget | null) => { const r = (t as Element | null)?.closest?.('.opt'); return all.find((e) => e.row === r) ?? null; }, now = () => all.find((e) => e.d === at!.d)!;
+  const list = h('div', { id: 'pick-l', role: 'listbox' }), strip = h('div', { id: 'pick-s', role: 'status' }), head = h('div', { className: 'pick-h' }), foot = h('div', { className: 'pick-f' }), plot = makePlot(() => star()); box.append(head, list, plot.el, strip, foot);
+  const entry = (v: string | null | undefined) => all.find((e) => e.o.v === v) ?? null, of = (t: EventTarget | null) => entry((t as Element | null)?.closest?.('.opt, .pt')?.getAttribute('data-v')), now = () => all.find((e) => e.d === at!.d)!;
+  let charted = false; const hit = (ev: MouseEvent) => (charted ? entry(plot.hit(ev)) : of(ev.target)); // between the points of a chart the nearest one is meant
 
   // ---- what an option is worth. Each step is worked out once, when it is asked for or when the page has nothing else to do ----
   const facts = (e: Entry) => { if (!e.facts) { if (e.o.v === c!.now(at!.d)) { e.d = at!.d; e.said = null; } else { const r = swap(at!.d, c!, e.o.v, fair, NODES); e.d = r.design; e.said = r.said; } e.facts = factsOf(e.d, NODES); draw(e); } return e.facts; };
@@ -38,7 +42,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesFor(e.d!, at!.order, NODES))));
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
   const work = () => {
-    const mine = ++run, left = all.filter((e) => !e.no), jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...left.map((e) => () => { plan(e); if (e === near) told(e); }), tags, ...(at!.order ? left.map((e) => () => { lines(e); if (e === near) say(); }) : [])];
+    const mine = ++run, left = all.filter((e) => !e.no), jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...left.map((e) => () => { plan(e); if (e === near) told(e); if (charted) plot.fresh(); }), tags, ...(at!.order ? left.map((e) => () => { lines(e); if (e === near) say(); }) : [])];
     const next = () => { if (mine !== run) return; if (want && want !== near) { if (!want.no) facts(want); idle(next); return; } /* the pointer is on its way to be answered: only that option counts now */ const job = jobs.shift(); if (!job) return; job(); idle(next); }; idle(next);
   };
 
@@ -49,7 +53,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   let T = 0, F = 0; const curve = (e: Entry) => { if (e.facts && curves()) put(e, 'curve', trace(e.facts.f, T, F, 64, 26)); };
   const draw = (e: Entry) => { put(e, 'pic', sketch(c!, e.o.v, e.d!, at!.d)); frame(); };
   /** All traces stand on the same scale. One that burns or pushes for far longer than the motor of now runs out of its frame, or the others would be a dot. */
-  const frame = () => { const got = all.filter((e) => e.facts), n = now().facts!, most = (v: (f: Facts) => number) => Math.min(2.4 * v(n), Math.max(...got.map((e) => v(e.facts!)))); T = 1.04 * most((f) => f.f.burnTime); F = 1.08 * most((f) => f.thrust); got.forEach(curve); };
+  const frame = () => { const got = all.filter((e) => e.facts), n = now().facts!, most = (v: (f: Facts) => number) => Math.min(2.4 * v(n), Math.max(...got.map((e) => v(e.facts!)))); T = 1.04 * most((f) => f.f.burnTime); F = 1.08 * most((f) => f.thrust); got.forEach(curve); if (charted) plot.fresh(); };
   /** The best of the list in one number each, if it leads by more than a hundredth. */
   const tags = () => {
     const got = all.filter((e) => e.facts), best = (word: string, v: (f: Facts, e: Entry) => number, low = false) => { const s = [...got].sort((a, b) => (low ? 1 : -1) * (v(a.facts!, a) - v(b.facts!, b))); if (s.length > 1 && Math.abs(v(s[0].facts!, s[0]) / v(s[1].facts!, s[1]) - 1) > 0.01) words.set(s[0], [...(words.get(s[0]) ?? []), word]); }, words = new Map<Entry, string[]>();
@@ -62,21 +66,27 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   };
   /** The rows, each under the heading of its group if the options have one. */
   const grouped = (rows: Entry[]) => { const out: HTMLElement[] = []; for (const e of rows) { const g = e.o.group, last = out[out.length - 1]; if (!g) out.push(e.row); else if (last?.dataset.g === g) last.append(e.row); else out.push(h('div', { role: 'group', 'aria-label': g, 'data-g': g }, h('div', { className: 'opt-g', 'aria-hidden': 'true' }, g), e.row)); } return out; };
-  const stop = (e: Entry) => { for (const q of all) q.row.tabIndex = q === e ? 0 : -1; };
+  const stop = (e: Entry) => { if (charted) plot.stop(e.o.v); for (const q of all) q.row.tabIndex = q === e ? 0 : -1; };
+  /** What each option makes of this motor, as axes of the chart: undefined until it is worked out. */
+  const here = (): Axis[] => { const a = (key: string, label: string, unit: string, of: (e: Entry) => number | undefined): Axis => ({ key, label, unit, of: (o) => { const e = entry(o.v); return e ? of(e) : undefined; } }); return [a('mass', 'Total mass', 'kg', (e) => e.facts?.mass), a('cost', 'Cost of one', '£', (e) => e.plan && Math.round(e.plan.cost / 10) * 10), ...(c!.fit === 'pressure' ? [a('impulse', 'Impulse', 'kN·s', (e) => e.facts?.impulse), a('time', 'Action time', 's', (e) => e.facts?.time)] : [])]; };
+  /** The options as rows, or as points on the chart. */
+  const lay = () => { list.hidden = charted; plot.el.hidden = !charted; if (charted) { list.replaceChildren(); plot.fill(c!, all, now().o.v, here()); } else { plot.shut(); list.replaceChildren(...grouped(all)); } star(); mark(); };
+  /** The line that says what a star means, where there is one. */
+  const star = () => { const s = head.querySelector<HTMLElement>('.star'); if (s) s.hidden = !(charted ? plot.starred : c!.options.some((o) => numbers(c!, o.v).includes('*'))); };
 
   // ---- what the option at hand costs, and what it does to the order ----
   const say = () => {
     const e = near ?? now(); if (!e || !at) return; const bad: string[] = [], good: string[] = [], was = lines(now()), is = e.no || e === now() ? null : e.lines;
     if (was && is) for (const q of is.checks) { const p = was.checks.find((v) => v.key === q.key); if (p && p.pass !== q.pass) (q.pass ? good : bad).push(`${q.label.toLowerCase()} ${q.value}`); }
     const missed = is?.checks.filter((q) => !q.pass).length ?? 0, days = e.plan && now().plan ? e.plan.days - now().plan!.days : 0, n = at.terms.qty;
-    strip.replaceChildren(h('p', {}, h('b', {}, `${e.o.name}: `), e.no ?? `${e.o.price[0].toLowerCase()}${e.o.price.slice(1)}`),
+    strip.replaceChildren(charted && !e.no ? h('p', {}, h('b', {}, e.o.name), `. ${e.o.why} ${e.o.price}`) : h('p', {}, h('b', {}, `${e.o.name}: `), e.no ?? `${e.o.price[0].toLowerCase()}${e.o.price.slice(1)}`),
       ...(e.said ? [h('p', { className: 'm' }, e.said)] : []), ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`)] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
       ...(e !== now() && e.plan && Math.round(days) ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(Math.round(days))} ${days > 0 ? 'more' : 'fewer'} than now.`)] : []));
     if (foot.childElementCount) keys(e);
   };
   /** On a phone the sheet covers the page, so it has the trace, four numbers and the two keys. A tablet has the keys only. */
   const keys = (e: Entry) => {
-    const a = now().facts, b = e.facts, use = foot.querySelector<HTMLButtonElement>('.main')!; use.textContent = e === now() ? 'In use now' : `Use ${e.o.name.toLowerCase()}`; if (e.no || e === now()) use.setAttribute('aria-disabled', 'true'); else use.removeAttribute('aria-disabled');
+    const a = now().facts, b = e.facts, use = foot.querySelector<HTMLButtonElement>('.main')!; use.textContent = e === now() ? 'In use now' : `Use ${e.o.made || !/^[A-Z][a-z]/.test(e.o.name) ? e.o.name : e.o.name[0].toLowerCase() + e.o.name.slice(1)}`; if (e.no || e === now()) use.setAttribute('aria-disabled', 'true'); else use.removeAttribute('aria-disabled');
     if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${v.toFixed(1)} kg`], ['Cost of one', e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${v.toFixed(1)} kN`]];
     foot.querySelector('.four')!.replaceChildren(...four.map(([t, v, w, f]) => h('div', {}, h('dt', {}, t), h('dd', {}, f(v)), h('dd', { className: 'ch' }, e === now() ? '' : signed(v - w, f))))); foot.querySelector('.big')!.innerHTML = both(a.f, b.f, e === now());
   };
@@ -88,7 +98,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   };
 
   // ---- trying, going back, using ----
-  const mark = () => { for (const e of all) e.row.classList.toggle('at', e === near); };
+  const mark = () => { for (const e of all) e.row.classList.toggle('at', e === near); if (charted) plot.mark((near ?? now()).o.v); };
   /** The motor as it is comes back. */
   const rest = () => { clearTimeout(timer); clearTimeout(late); want = null; if (near) { near = null; mark(); say(); } if (tried) { tried = null; hooks.trial(null); } };
   const show = (e: Entry) => { tried = e; const f = facts(e); hooks.trial({ d: e.d!, facts: f, name: e.o.name, cost: e.plan?.cost }); };
@@ -104,31 +114,38 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
     if (!c || !e || e.no) return; facts(e); const d = e.d!, key = c.key, words = `${labelOf(c)}: ${e.o.name}`, same = e === now(); tried = null; shut(); // the design that was tried is the one that is taken, to the last figure
     if (same) hooks.trial(null); else hooks.use(d, words); hooks.closed(key, true);
   };
-  const shut = () => { clearTimeout(timer); clearTimeout(late); run++; want = null; c = null; at = null; all = []; near = null; box.hidden = true; delete document.body.dataset.pick; list.replaceChildren(); strip.replaceChildren(); foot.replaceChildren(); };
+  const shut = () => { clearTimeout(timer); clearTimeout(late); run++; want = null; c = null; at = null; all = []; near = null; box.hidden = true; delete document.body.dataset.pick; list.replaceChildren(); plot.shut(); strip.replaceChildren(); foot.replaceChildren(); };
   const leave = (focus = false) => { if (!c) return; const key = c.key; if (tried) { tried = null; hooks.trial(null); } shut(); hooks.closed(key, focus); };
 
   // The pointer has to move onto an option: a list that scrolls or opens under a pointer that rests tries nothing
-  for (const k of ['pointermove', 'pointerdown']) addEventListener(k, (ev) => { if (!list.contains(ev.target as Node) || k === 'pointerdown') spot = `${(ev as PointerEvent).clientX} ${(ev as PointerEvent).clientY}`; }, true);
-  list.addEventListener('pointermove', (ev) => { const s = `${ev.clientX} ${ev.clientY}`, e = of(ev.target); if (ev.pointerType !== 'mouse' || s === spot || !e) return; spot = s; if (e !== want) soon(e); });
-  list.addEventListener('pointerleave', (ev) => { if (ev.pointerType !== 'mouse') return; want = null; clearTimeout(timer); timer = window.setTimeout(rest, BACK); });
-  list.addEventListener('focusin', (ev) => { const e = of(ev.target); if (!e) return; stop(e); if (e.row.matches(':focus-visible')) soon(e); });
-  list.addEventListener('pointerdown', (ev) => { finger = ev.pointerType !== 'mouse'; });
-  list.addEventListener('click', (ev) => { const e = of(ev.target); if (!e) return; if (finger && near !== e) attempt(e); else if (!finger) use(e); });
-  list.addEventListener('keydown', (ev) => {
-    const e = of(ev.target), i = all.indexOf(e!), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[ev.key]; if (i < 0 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (to !== undefined) { ev.preventDefault(); all[to]?.row.focus(); all[to]?.row.scrollIntoView({ block: 'nearest' }); } else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) use(want ?? e); /* the one that the page shows, which the pointer may have chosen */ }
-  });
+  for (const k of ['pointermove', 'pointerdown']) addEventListener(k, (ev) => { if (![list, plot.plot].some((q) => q.contains(ev.target as Node)) || k === 'pointerdown') spot = `${(ev as PointerEvent).clientX} ${(ev as PointerEvent).clientY}`; }, true);
+  const left = () => { want = null; clearTimeout(timer); timer = window.setTimeout(rest, BACK); };
+  for (const q of [list, plot.plot]) {
+    q.addEventListener('pointermove', (ev) => { const s = `${ev.clientX} ${ev.clientY}`; if (ev.pointerType !== 'mouse' || s === spot) return; const e = hit(ev); if (charted) q.classList.toggle('on', !!e); if (!e) { if (charted && want) left(); return; } spot = s; if (e !== want) soon(e); });
+    q.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') left(); });
+    q.addEventListener('focusin', (ev) => { const e = of(ev.target); if (!e) return; stop(e); if ((ev.target as Element).matches(':focus-visible')) soon(e); });
+    q.addEventListener('pointerdown', (ev) => { finger = ev.pointerType !== 'mouse'; });
+    q.addEventListener('click', (ev) => { const e = hit(ev); if (!e) return; if (finger && near !== e) attempt(e); else if (!finger) use(e); });
+    q.addEventListener('keydown', (ev) => {
+      const e = of(ev.target), i = all.indexOf(e!); if (!e || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) use(want ?? e); /* the one that the page shows, which the pointer may have chosen */ return; }
+      if (charted) { const v = plot.next(e.o.v, ev.key); if (v !== null) { ev.preventDefault(); plot.focus(v); } return; }
+      const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[ev.key]; if (to !== undefined) { ev.preventDefault(); all[to]?.row.focus(); all[to]?.row.scrollIntoView({ block: 'nearest' }); }
+    });
+  }
   box.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || ev.defaultPrevented) return; ev.preventDefault(); ev.stopPropagation(); leave(true); });
   // whatever is done elsewhere is done to the motor as it is, so the one that is tried goes first
   for (const k of ['pointerdown', 'focusin']) document.addEventListener(k, (ev) => { if (c && !box.contains(ev.target as Node)) rest(); }, true);
 
   const open = (key: string, v = '') => {
-    if (c) leave(); at = hooks.now(); const q = at.order ? choiceOf(key) : withMixes(choiceOf(key), at.mixes, at.d); c = q; T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
-    head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label))), h('p', { className: 'ask' }, q.ask, ...(q.options.some((o) => numbers(q, o.v).includes('*')) ? [h('small', {}, STAR)] : []), ...(key === 'propellant' ? [h('small', {}, at.order ? 'Contracts and the weekly table allow only these, with these numbers.' : 'Change the numbers of one, and you can keep it as your own.')] : [])), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
-    list.setAttribute('aria-label', q.ask); if (phone() || document.documentElement.classList.contains('touch')) foot.replaceChildren(...(phone() ? [h('div', { className: 'big' }), h('dl', { className: 'four' })] : []), h('button', { type: 'button', textContent: 'Back', onclick: () => leave(true) }), h('button', { type: 'button', className: 'main', onclick: () => { if (near) use(near); } }));
-    fill(); const e = all.find((o) => o.o.v === v) ?? now(); stop(e); e.row.focus({ preventScroll: true }); e.row.scrollIntoView({ block: 'nearest' }); if (v && e !== now()) attempt(e);
+    if (c) leave(); at = hooks.now(); const q = at.order ? choiceOf(key) : withMixes(choiceOf(key), at.mixes, at.d); c = q; charted = plot.on(q); T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
+    head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label)), ...(axesOf(q).length > 1 ? [how()] : [])), h('p', { className: 'ask' }, q.ask, h('small', { className: 'star', hidden: true }, STAR), ...(key === 'propellant' ? [h('small', {}, at.order ? 'Contracts and the weekly table allow only these, with these numbers.' : 'Change the numbers of one, and you can keep it as your own.')] : [])), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
+    for (const l of [list, plot.plot]) l.setAttribute('aria-label', q.ask); if (phone() || document.documentElement.classList.contains('touch')) foot.replaceChildren(...(phone() ? [h('div', { className: 'big' }), h('dl', { className: 'four' })] : []), h('button', { type: 'button', textContent: 'Back', onclick: () => leave(true) }), h('button', { type: 'button', className: 'main', onclick: () => { if (near) use(near); } }));
+    fill(); const e = entry(v) ?? now(); stop(e); if (charted) plot.focus(e.o.v); else { e.row.focus({ preventScroll: true }); e.row.scrollIntoView({ block: 'nearest' }); } if (v && e !== now()) attempt(e);
   };
+  /** Rows or a chart: two keys at the end of the title. */
+  const how = () => { const key = (text: string, on: boolean) => h('button', { type: 'button', textContent: text, 'aria-pressed': String(charted === on), onclick: () => { if (charted === on) return; charted = on; plot.turn(on); head.querySelector('.how')!.replaceWith(how()); [...head.querySelectorAll<HTMLElement>('.how button')][on ? 1 : 0].focus(); lay(); stop(near ?? now()); say(); } }); return h('div', { className: 'how', role: 'group', 'aria-label': 'Show the options as' }, key('List', false), key('Chart', true)); };
   /** The rows, for the motor on the bench. */
-  const fill = () => { if (tried) { tried = null; hooks.trial(null); } near = want = null; T = F = 0; all = offered(c!, at!.d, at!.order ?? undefined).map(row); list.replaceChildren(...grouped(all)); const e = all.find((q) => q.o.v === c!.now(at!.d))!; e.d = at!.d; facts(e); for (const q of all) if (q.no) put(q, 'pic', sketch(c!, q.o.v, c!.set(at!.d, q.o.v), at!.d)); stop(e); say(); work(); };
+  const fill = () => { if (tried) { tried = null; hooks.trial(null); } near = want = null; T = F = 0; all = offered(c!, at!.d, at!.order ?? undefined).map(row); const e = entry(c!.now(at!.d))!; e.d = at!.d; lay(); facts(e); for (const q of all) if (q.no) put(q, 'pic', sketch(c!, q.o.v, c!.set(at!.d, q.o.v), at!.d)); stop(e); say(); work(); };
   return { open, leave, rest, get key() { return c?.key ?? ''; }, get trying() { return tried?.o.name ?? ''; }, get busy() { return all.some((e) => !e.no && (!e.plan || (!!at?.order && !e.lines))); } };
 }
