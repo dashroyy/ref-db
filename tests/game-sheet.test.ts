@@ -9,6 +9,7 @@ import { CHOICES, randomMotor } from '../src/lib/game/options.ts';
 import { makeOrder } from '../src/lib/game/orders.ts';
 import { overall, type Pt } from '../src/lib/game/outline.ts';
 import { aboutOf, chargeWords, sheetOf } from '../src/lib/game/sheet.ts';
+import { axisOf } from '../src/game/trace.ts';
 
 const near = (a: number, b: number, tol: number, m = '') => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a}, not ${b}`), clean = (v: unknown, m = '') => assert.doesNotMatch(JSON.stringify(v), /NaN|undefined|Infinity/, m);
 const set = (d: MotorDesign, k: string, v: string) => CHOICES.find((c) => c.key === k)!.set(d, v), size = (d: MotorDesign, k: Parameters<typeof setField>[1], v: number) => setField(d, k, v, true, true);
@@ -76,4 +77,10 @@ test('the batch on the sheet is the batch that was fired', () => {
 test('the sheet says what the motor is, in words that fit it', () => {
   assert.equal(chargeWords(MOTORS.end), 'End burner'); assert.match(chargeWords(MOTORS.rear), /^Round bore, \d+ slots at the nozzle end/); assert.match(aboutOf(MOTORS.six), /six nozzles\.$/); assert.match(aboutOf(MOTORS.tube), /one nozzle behind a blast tube\.$/); assert.match(aboutOf(MOTORS.inside), /reaches into the case\.$/); assert.match(aboutOf(MOTORS.thread), /threaded closure/); assert.match(aboutOf(MOTORS.long), /^Solid rocket motor of 400 mm\. .* aluminium 7075-T6, with a pinned closure/);
   const thin = { ...SANDBOX, wall: 0.5 }, s = sheetOf({ d: thin, bb: burnBackOf(thin), order: CONTRACT, sandbox: true, review: null, called: true }); assert.ok(s.runs.some((r) => r.f.burst)); assert.ok(s.said.some((t) => /^The motor bursts at −40 °C \(after [\d.]+ s, at [\d.]+ MPa\), at \+20 °C \([^)]*\) and at \+60 °C /.test(t)), `a burst is said in words: ${s.said}`); assert.ok(s.table.some((r) => r.v.includes('burst'))); assert.ok(grainOd(thin) > 0);
+});
+
+test('an axis always ends, also for a motor that bursts at ignition', () => {
+  // the sheet of a motor that burst at every temperature before its first frame had passed kept the page busy for ever
+  assert.deepEqual(axisOf(0, 0), [0, 1]); assert.deepEqual(axisOf(2, 2), [2, 3]); assert.deepEqual(axisOf(0, NaN), [0, 1]); for (const top of [1e-6, 0.03, 0.9, 7.94, 8, 8.01, 63, 4100]) { const [a, b] = axisOf(0, top); assert.equal(a, 0); assert.ok(b >= top && b <= 1.4 * top, `${b} for ${top}`); }
+  const d = size(MOTORS.long, 'throatD', 128), bb = burnBackOf(d), s = sheetOf({ d, bb, order: CONTRACT, sandbox: true, review: review(d, bb, CONTRACT), called: true }); assert.ok(s.runs.every((r) => r.f.burst && r.f.burst.t < 0.01), 'this one does'); clean(s, 'burst at ignition'); assert.match(s.said.join(' '), /The motor bursts at −40 °C \(after 0\.00 s, at [\d.]+ MPa\), at \+20 °C .* and at \+60 °C/);
 });

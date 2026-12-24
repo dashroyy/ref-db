@@ -51,8 +51,8 @@ export function windowOf(look: Look, { record: r, report: q }: Stand): [number, 
   const end = lastOf(r), a = q.rise.end, z = Number.isFinite(q.read.tWb) ? q.read.tWb : q.burst ? end : a + 0.6 * (q.read.t1 - a), w = Math.min(0.3, (z - a) / 3), m = a + 0.55 * (z - a); // z: the end of the main burn, or a guess where the trace has no knee
   return look === 'whole' ? [0, end] : look === 'rise' ? [0, Math.min(end, Math.max(0.08, 2.2 * a))] : look === 'main' ? (w > 0.03 ? [m - w / 2, m + w / 2] : null) : q.burst || !(z > a) ? null : [Math.max(a, z - 0.25 * (end - z)), end];
 }
-/** An axis of five even steps that holds the times from a to b and starts on a round number. */
-export function axisOf(a: number, b: number): [number, number] { for (let e = 10 ** Math.floor(Math.log10((b - a) / 5)); ; e *= 10) for (const k of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) { const s = k * e, from = Math.floor(a / s + 1e-9) * s; if (s * 5 >= b - a && from + 5 * s >= b - 1e-9) return [from, from + 5 * s]; } }
+/** An axis of five even steps that holds the times from a to b and starts on a round number. Without a span, as after a burst at ignition, it is 1 long: no step would ever be wide enough. */
+export function axisOf(a: number, b: number): [number, number] { if (!(b - a > 1e-9 && b - a < 1e9)) return [a, a + 1]; for (let e = 10 ** Math.floor(Math.log10((b - a) / 5)); ; e *= 10) for (const k of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) { const s = k * e, from = Math.floor(a / s + 1e-9) * s; if (s * 5 >= b - a && from + 5 * s >= b - 1e-9) return [from, from + 5 * s]; } }
 /** The lowest and the highest value of some lines between two times. */
 export function spanOf(all: { t: ArrayLike<number>; v: ArrayLike<number>; k?: number }[], a: number, b: number): [number, number] { let lo = Infinity, hi = -Infinity; for (const { t, v, k = 1 } of all) for (let i = 0; i < t.length; i++) if (t[i] >= a && t[i] <= b) { const x = v[i] * k; if (x < lo) lo = x; if (x > hi) hi = x; } return lo <= hi ? [lo, hi] : [0, 1]; }
 
