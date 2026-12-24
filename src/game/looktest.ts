@@ -33,6 +33,7 @@ import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
 import { makeRange } from './range.ts';
 import { following, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
+import { makePrintBox } from './printbox.ts';
 import { makeDims } from './dims.ts';
 import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
 import { sayWhy, whyItBurst, type Why } from '../lib/game/repair.ts';
@@ -530,8 +531,8 @@ function start() {
   const drawNames = () => {
     const all = exploded && studio.explosion > 0.5 ? Object.entries(studio.spans()) as [PartKey, { x0: number; x1: number; r: number }][] : [], inner = { charge: grainOd(D) * 0.43, insulation: grainOd(D) / 2 + D.insulation / 2 }; studio.root.updateMatrixWorld();
     named.place(all.filter(([k]) => CALLED[k] && (studio.section || !(k in inner))).map(([k, s]) => {
-      if (k in inner) { const p = onScreen((k === 'charge' ? -0.12 : 0.22) * (D.grainLength / 1000), inner[k as 'charge'] / 1000, 0); return { key: k, name: CALLED[k]!, over: p, under: p }; } // on the cut
-      const ring = Array.from({ length: 24 }, (_, i) => onScreen((s.x0 + s.x1) / 2 - (k === 'case' ? 0.3 * (s.x1 - s.x0) : 0), s.r * Math.cos((i * Math.PI) / 12), s.r * Math.sin((i * Math.PI) / 12))); return { key: k, name: CALLED[k]!, over: ring.reduce((a, b) => (b[1] < a[1] ? b : a)), under: ring.reduce((a, b) => (b[1] > a[1] ? b : a)) };
+      if (k in inner) { const p = onScreen((k === 'charge' ? -0.12 : 0.22) * (D.grainLength / 1000), inner[k as 'charge'] / 1000, 0); return { key: k, name: k === 'bolts' && D.joint === 'pins' ? 'Pins' : CALLED[k]!, over: p, under: p }; } // on the cut
+      const ring = Array.from({ length: 24 }, (_, i) => onScreen((s.x0 + s.x1) / 2 - (k === 'case' ? 0.3 * (s.x1 - s.x0) : 0), s.r * Math.cos((i * Math.PI) / 12), s.r * Math.sin((i * Math.PI) / 12))); return { key: k, name: k === 'bolts' && D.joint === 'pins' ? 'Pins' : CALLED[k]!, over: ring.reduce((a, b) => (b[1] < a[1] ? b : a)), under: ring.reduce((a, b) => (b[1] > a[1] ? b : a)) };
     }).sort((a, b) => a.over[0] - b.over[0]), stage.clientWidth, stage.clientHeight, all.length ? cards('#legend, #verdict, #wall, #cube') : [], studio.selected);
     const times: { t: number; x: number; y: number }[] = []; for (const { t: v, at } of stage.clientWidth < px(560) ? [] : [...studio.marks].reverse()) { const [x, y] = onScreen(at.x, at.y, at.z), l = times.at(-1); if (!l || Math.abs(y - l.y) > px(17) || Math.abs(x - l.x) > px(42)) times.push({ t: v, x, y }); } // from the case inwards, and only as many as stand clear of each other
     times.forEach(({ t: v, x, y }, i) => { const e = (timeEls[i] ??= $('names').appendChild(h('span', { className: 'n' }))), s = secs(v); e.hidden = false; if (e.textContent !== s) e.textContent = s; e.style.transform = `translate(${(x + px(4)).toFixed(1)}px, ${(y - px(8)).toFixed(1)}px)`; }); for (let i = times.length; i < timeEls.length; i++) timeEls[i].hidden = true;
@@ -823,7 +824,8 @@ function start() {
   // saved designs, the motors to start from, and the search
   const shelf = makeShelf(), start_ = makeStart({ shelf, terms: () => termsOf(panel.qty), load: (d, head) => { panel.toSandbox(d, head); if (mode !== 'studio' || making) go('studio'); select(null); } });
   $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); say(name ? `Saved as ${name}. Start from and Compare have it in their lists.` : 'The list of saved designs is full. Delete one in Start from.'); };
-  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order }), go: (hit) => { if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
+  const print = makePrintBox(() => D); $('b-print').onclick = () => print.open();
+  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order }), go: (hit) => { if (hit.print) return print.open(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
   // the full results: of the firing that has just ended, or else of the prediction
   const report = makeReport({
     site, load: (d) => { panel.toSandbox(d, 'This is one of your saved designs.'); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); },

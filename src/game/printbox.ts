@@ -6,10 +6,15 @@ import { ABOUT, PRINT, printFile, printSet, type Part, type PrintSet } from './p
 import { makeWindow } from './report.ts';
 
 const LENGTHS = [100, 150, 200, 250, 300], GAPS: [number, string][] = [[0.1, '0.1 mm, tight'], [0.2, '0.2 mm, usual'], [0.3, '0.3 mm, loose'], [0.4, '0.4 mm, very loose']];
+/** The outline of a part as it is drawn. The outline of a charge is solid, because its port need not be round: here it is opened as far as the solid is, at its narrowest place. */
+function opened(p: Part): Pt[] {
+  if (p.key !== 'charge') return p.o; const least = new Map<number, number>(); for (const { v } of p.meshes) for (let i = 0; i < v.length; i += 3) { const x = Math.round(v[i] * 50) / 50, r = Math.hypot(v[i + 1], v[i + 2]); least.set(x, Math.min(least.get(x) ?? Infinity, r)); }
+  const o = p.o.filter(([, r]) => r > 1e-3), port = [...least].sort((a, b) => a[0] - b[0]), end = o.at(-1)!; if (!port.length) return p.o; if (Math.abs(end[0] - port[0][0]) > Math.abs(end[0] - port.at(-1)![0])) port.reverse(); return [...o, ...port];
+}
 /** The model cut along its axis, to scale, or drawn apart: every part in its colour. */
 function drawing(s: PrintSet): string {
   const f = (v: number) => v.toFixed(2), all = s.parts.flatMap((p) => p.o.map(([x, r]): Pt => [x, r + p.ring])), x0 = Math.min(...all.map((q) => q[0])), x1 = Math.max(...all.map((q) => q[0])), R = Math.max(...all.map((q) => q[1])), pad = R * 0.12;
-  const line = (p: Part, up: 1 | -1, mid: number, side: 1 | -1) => `<path d="M${p.o.map(([x, r]) => `${f(x)} ${f(-up * (mid + side * r))}`).join('L')}Z" fill="${p.color}"/>`;
+  const outline = new Map(s.parts.map((p) => [p, opened(p)])), line = (p: Part, up: 1 | -1, mid: number, side: 1 | -1) => `<path d="M${outline.get(p)!.map(([x, r]) => `${f(x)} ${f(-up * (mid + side * r))}`).join('L')}Z" fill="${p.color}"/>`;
   const shapes = s.parts.map((p) => (p.n > 1 ? ([1, -1] as const).flatMap((side) => (p.n % 2 ? [line(p, 1, p.ring, side)] : [line(p, 1, p.ring, side), line(p, -1, p.ring, side)])).join('') : line(p, 1, 0, 1) + line(p, -1, 0, 1))).join('');
   return `<svg viewBox="${f(x0 - pad)} ${f(-R - pad)} ${f(x1 - x0 + 2 * pad)} ${f(2 * (R + pad))}" role="img" aria-label="The model cut along its axis, every part in its own colour"><g stroke="#17191b" stroke-width="0.7" vector-effect="non-scaling-stroke" stroke-linejoin="round">${shapes}</g></svg>`;
 }
@@ -18,7 +23,7 @@ const HOW: Record<string, string> = { case: 'Start with it', closure: 'Into the 
 /** `design`: the motor on the bench, asked for when the window opens. */
 export function makePrintBox(design: () => MotorDesign) {
   const win = makeWindow('print', 'Print this motor'), o = { ...PRINT }; let job = 0, set: PrintSet | null = null;
-  const pick = (label: string, list: [string, string][], now: string, to: (v: string) => void) => h('label', { className: 'field' }, h('span', {}, label), h('select', { onchange: (e: Event) => { to((e.currentTarget as HTMLSelectElement).value); paint(); } }, ...list.map(([v, t]) => h('option', { value: v, selected: v === now }, t))));
+  const pick = (label: string, list: [string, string][], now: string, to: (v: string) => void) => h('label', { className: 'field pick' }, h('span', {}, label), h('select', { onchange: (e: Event) => { to((e.currentTarget as HTMLSelectElement).value); paint(); } }, ...list.map(([v, t]) => h('option', { value: v, selected: v === now }, t))));
   const pic = h('div', { className: 'print-pic' }), facts = h('p', { 'aria-live': 'polite' }), rows = h('tbody'), said = h('div'), save = h('button', { type: 'button', className: 'main', onclick: () => void give() }, 'Download 3MF');
   const name = () => design().name || 'Motor';
   const paint = () => { const mine = ++job; save.disabled = true; facts.textContent = 'Working it out …'; setTimeout(() => {
@@ -30,7 +35,7 @@ export function makePrintBox(design: () => MotorDesign) {
   const give = async () => { if (!set) return; save.disabled = true; const b = await printFile(set, o, name()), a = h('a', { href: URL.createObjectURL(new Blob([b as BlobPart], { type: 'model/3mf' })), download: `${name().replace(/[^\w-]+/g, '-')}.3mf` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); save.disabled = false; };
   const build = () => win.body.replaceChildren(
     h('p', {}, 'One file with every part as a separate solid, in its own colour and in millimetres. Open it in the program of your printer.'), pic, facts,
-    h('div', { className: 'print-set' }, pick('Longest part', LENGTHS.map((v) => [String(v), `${v} mm`]), String(o.longest), (v) => { o.longest = +v; }), pick('Shape', [['cut', 'Cut open, a sector out'], ['whole', 'Whole']], o.cut ? 'cut' : 'whole', (v) => { o.cut = v === 'cut'; }), pick('Lying', [['plate', 'Side by side, to print'], ['together', 'Put together, to look at']], o.together ? 'together' : 'plate', (v) => { o.together = v === 'together'; }), pick('Gap between parts', GAPS.map(([v, t]) => [String(v), t]), String(o.gap), (v) => { o.gap = +v; }), save),
+    h('div', { className: 'print-set' }, pick('Longest part', LENGTHS.map((v) => [String(v), `${v} mm`]), String(o.longest), (v) => { o.longest = +v; }), pick('Shape', [['cut', 'Cut open, a sector out'], ['whole', 'Whole']], o.cut ? 'cut' : 'whole', (v) => { o.cut = v === 'cut'; }), pick('Lying', [['plate', 'Side by side, to print'], ['together', 'Put together, to look at']], o.together ? 'together' : 'plate', (v) => { o.together = v === 'together'; }), pick('Gap between parts', GAPS.map(([v, t]) => [String(v), t]), String(o.gap), (v) => { o.gap = +v; })), h('div', { className: 'print-go' }, save),
     h('table', { className: 'print-parts' }, h('caption', {}, 'In the order in which they go together'), h('thead', {}, h('tr', {}, ...['No.', 'Part', 'Pieces', 'How it goes in'].map((t) => h('th', { scope: 'col' } as never, t)))), rows), said, h('p', { className: 'note' }, ABOUT));
   return { open() { build(); win.open(); paint(); save.focus({ preventScroll: true }); } };
 }
