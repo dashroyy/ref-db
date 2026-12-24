@@ -29,7 +29,7 @@ float flameShadow(sampler2D map, vec2 size, float bias, vec3 v, float near, floa
   float lit = 1.0, d = max(length(v), 1e-4), ty = 0.5 / size.y, dp = (d - near) / (far - near) + bias, h = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0, many = 0.0, look = wide * min(1.6 / d, 0.9); vec3 n = v / d, up = normalize(vec3(0.0, n.z, -n.y) + 1e-4);
   if (d < far && d > near) { for (int i = 0; i < 6; i++){ float s = (float(i) + h) / 3.0 - 1.0, z = unpackRGBAToDepth(textureLod(map, cubeToUV(n + vec3(s * look, 0.0, 0.0), ty), 0.0)); if (z < dp) { sum += z; many += 1.0; } } // what stands between, on average
     if (many > 0.5) { float at = max(near + sum / many * (far - near), 0.1), soft = clamp(1.0 / at - 1.0 / d, 0.0, 1.2), open_ = 0.0; vec3 along = vec3(max(wide * soft, 0.004), 0.0, 0.0); up *= 0.10 * soft + 0.003;
-      for (int i = 0; i < 8; i++){ float s = (float(i) + h) * 0.25 - 1.0; open_ += step(dp, unpackRGBAToDepth(textureLod(map, cubeToUV(n + along * s + up * (fract(float(i) * 0.618034 + h) * 2.0 - 1.0), ty), 0.0))); } lit = open_ * 0.125; } } return lit; }
+      for (int i = 0; i < 16; i++){ float s = (float(i) + h) * 0.125 - 1.0; open_ += step(dp, unpackRGBAToDepth(textureLod(map, cubeToUV(n + along * s + up * (fract(float(i) * 0.618034 + h) * 2.0 - 1.0), ty), 0.0))); } lit = open_ * 0.0625; } } return lit; }
 #endif`;
 
 C.lights_fragment_begin = swap(swap(C.lights_fragment_begin, 'getPointLightInfo( pointLight, geometryPosition, directLight );', `if ( pointLight.decay < 0.0 ) { if ( pointLight.color.r > 0.0 ) {

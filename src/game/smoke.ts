@@ -31,12 +31,12 @@ export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, premultipliedAlpha: true, depthWrite: false,
-    vertexShader: /* glsl */ `attribute vec4 aA, aB; attribute float aC; attribute vec3 aD; varying vec3 vD; varying float vFar; varying vec2 vQ, vT; varying vec4 vB; varying vec3 vW, vR, vU, vN; varying float vS; varying vec2 vI; uniform highp sampler3D tI; ${PLACE}
+    vertexShader: /* glsl */ `attribute vec4 aA, aB; attribute float aC; attribute vec3 aD; varying vec3 vD; varying float vFar; varying vec2 vQ, vT; varying vec4 vB; varying vec3 vW, vR, vU, vN; varying float vS, vBig; varying vec2 vI; uniform highp sampler3D tI; ${PLACE}
       void main(){ vI = texture(tI, place(aA.xyz)).rg; vI.r *= vI.r; // aA: centre, size; aB: alpha, heat, turn, age 0–1; aC: which cloud
-        float c = cos(aB.z), s = sin(aB.z); vQ = position.xy; vB = aB; vD = aD; vT = vec2(c, s); vS = aC;
+        float c = cos(aB.z), s = sin(aB.z); vQ = position.xy; vB = aB; vD = aD; vT = vec2(c, s); vS = aC; vBig = aA.w;
         vR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); vU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vN = cross(vR, vU);
         vW = aA.xyz + (vR * vQ.x + vU * vQ.y) * aA.w; vec4 e = viewMatrix * vec4(vW, 1.0); vFar = -e.z; gl_Position = projectionMatrix * e; }`,
-    fragmentShader: /* glsl */ `uniform sampler2D uP, uQ, tD; uniform vec2 uPz; uniform float uSoft; varying vec3 vD; varying float vFar; uniform vec3 uFrom, uFlashAt, uL1, uC1, uL2, uC2, uSky; uniform float uGlow, uFlash, uView, uAir; varying vec2 vQ, vT; varying vec4 vB; varying vec3 vW, vR, vU, vN; varying float vS; varying vec2 vI;
+    fragmentShader: /* glsl */ `uniform sampler2D uP, uQ, tD; uniform vec2 uPz; uniform float uSoft; varying vec3 vD; varying float vFar; uniform vec3 uFrom, uFlashAt, uL1, uC1, uL2, uC2, uSky; uniform float uGlow, uFlash, uView, uAir; varying vec2 vQ, vT; varying vec4 vB; varying vec3 vW, vR, vU, vN; varying float vS, vBig; varying vec2 vI;
       vec4 a, b;
       float six(vec3 l){ vec3 q = vec3(dot(l, vR), dot(l, vU), dot(l, vN)); q.xy = vec2(vT.x * q.x + vT.y * q.y, -vT.y * q.x + vT.x * q.y); vec3 w = q * q; // into the turned frame of the puff
         return w.x * (q.x > 0.0 ? a.r : b.r) + w.y * (q.y > 0.0 ? a.g : b.g) + w.z * (q.z > 0.0 ? a.b : b.b); }
@@ -46,7 +46,7 @@ export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null
         float kind = floor(vS + 0.5); /* a whole number again: the card is off by a hair after the triangle is filled in, and took the wrong cloud */ vec2 uv = (vec2(mod(kind, ${NX}.0), floor(kind / ${NX}.0)) + (q / 1.04) * 0.5 + 0.5) / vec2(${NX}.0, ${NY}.0); a = texture2D(uP, uv); b = texture2D(uQ, uv);
         float th = atan(q.y, q.x + 1e-5), rim = length(vQ) * (1.12 + 0.16 * sin(3.0 * th + vS * 1.7) + 0.11 * sin(5.0 * th + vS * 2.9 + 1.0)); /* no puff is a disc */ float er = age * 0.16, al = pow(max(0.0, (a.a - er) / (1.0 - er)), mix(1.35, 1.0, age)) * vB.x * smoothstep(1.0, mix(0.35, 0.0, sqrt(age)), rim) * smoothstep(-0.02, 0.5, vW.y + 0.05); // it thins, and its edge softens as it ages
         if (al < 0.003) discard;
-        if (uSoft > 0.5) { ivec2 at = min(ivec2(gl_FragCoord.xy), textureSize(tD, 0) - 1); al *= smoothstep(0.0, 0.45, uPz.y / min(texelFetch(tD, at, 0).r * 2.0 - 1.0 + uPz.x, -1e-6) - vFar); } // no hard line where a flat card cuts something
+        if (uSoft > 0.5) { ivec2 at = min(ivec2(gl_FragCoord.xy), textureSize(tD, 0) - 1); al *= smoothstep(0.0, clamp(1.6 * vBig, 0.03, 0.45), uPz.y / min(texelFetch(tD, at, 0).r * 2.0 - 1.0 + uPz.x, -1e-6) - vFar); } // no hard line where a flat card cuts something. A small puff fades over its own size, or a flame on the ground would not be seen
         if (uView > 1.5) { gl_FragColor = vec4(vec3(0.5, 0.35, 1.0) * vB.y * vB.y * al * 2.0, 0.0); return; }
         if (uView > 0.5) { gl_FragColor = vec4((26.0 + 1500.0 * vB.y * vB.y + 60.0 * vB.y) * al * 0.7, 0.0, 0.0, al * 0.7); return; }
         vec3 seg = vec3(uFrom.x + clamp(vW.x - uFrom.x, 0.2, 3.4), uFrom.yz), l = seg - vW; float d2 = dot(l, l);

@@ -163,6 +163,11 @@ export function faces(M: Materials, lit: number) {
 const AHEAD = /* glsl */ ` uniform sampler2D uAhead; uniform vec3 uGrid;
   float ahead(vec2 p){ ivec2 n = textureSize(uAhead, 0); int h = n.y / 2; vec2 q = clamp(vec2((p.x - uGrid.x) / uGrid.y, p.y / uGrid.z), 0.0, 1.0) * vec2(float(n.x - 1), float(h - 1)); ivec2 i = min(ivec2(q), ivec2(n.x - 2, h - 2)); vec2 f = q - vec2(i); i.y += vFront.z > 0.5 ? h : 0;
     return mix(mix(texelFetch(uAhead, i, 0).r, texelFetch(uAhead, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(uAhead, i + ivec2(0, 1), 0).r, texelFetch(uAhead, i + ivec2(1, 1), 0).r, f.x), f.y); }`;
+/** A burning piece of the charge that a burst has thrown out: a dark crust with bright gaps, and not one even light that has no form. For a material of its own. */
+export function lump(m: THREE.MeshStandardMaterial) {
+  patch(m, 'lump', { uClock: clock }, 'uniform float uClock;', /* glsl */ `{ vec3 q = vObj * 105.0; float w = sin(q.x + 2.1 * sin(q.y * 0.7 + 1.0)) * sin(q.y * 1.1 + 1.9 * sin(q.z * 0.8)) + 0.7 * sin(q.z * 1.7 + 2.3 * sin(q.x * 0.9)) * sin(q.x * 1.3 + q.y + 0.6), fine = sin(q.x * 4.3 + 3.0 * w) * sin(q.y * 4.9 - 2.0 * w) * sin(q.z * 4.1 + 1.7), gap = smoothstep(-0.85, 0.95, w + 0.45 * fine + 0.10 * sin(9.0 * uClock + 3.0 * q.x));
+    diffuseColor.rgb *= mix(0.05, 0.35, gap); totalEmissiveRadiance *= mix(vec3(0.022, 0.012, 0.008), vec3(1.5, 1.7, 1.9), gap * gap * gap) * (0.55 + 0.45 * abs(dot(normal, normalize(vViewPosition)))); }`); return m;
+}
 /** The charge: fine grain that stays in place as the surface moves back, with no texture coordinates, and the fire. On the
  * `front` (the burning surface) flames lie over it. On the body the front is a thin bright line, at the distance `aFront` (m). */
 export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boolean, ahead?: { map: THREE.DataTexture; x: number; length: number; r: number }) {
