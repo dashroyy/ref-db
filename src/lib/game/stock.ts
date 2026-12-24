@@ -95,16 +95,18 @@ export const PAINTS: Record<string, { name: string; color: number }> = {
   blue: { name: 'Blue', color: 0x1f4f86 }, red: { name: 'Red', color: 0xb3261b }, orange: { name: 'Orange', color: 0xe0701a }, yellow: { name: 'Yellow', color: 0xe3b51f }, black: { name: 'Black', color: 0x191b1d },
 };
 
-export interface Propellant { name: string; about: string; rhoP: number; a: number; n: number; cStar: number; gamma: number; sigmaP: number; tFlame: number; ash: number; vapour: number; glow: number; range: [number, number] }
-const mix = (name: string, about: string, rhoP: number, r7: number, n: number, cStar: number, gamma: number, sigmaP: number, tFlame: number, ash: number, vapour: number, glow: number, range: [number, number]): Propellant => ({ name, about, rhoP, a: r7 / 7 ** n, n, cStar, gamma, sigmaP, tFlame, ash, vapour, glow, range });
+export interface Propellant { name: string; about: string; rhoP: number; a: number; n: number; cStar: number; gamma: number; sigmaP: number; tFlame: number; ash: number; vapour: number; glow: number; range: [number, number]; attack: number }
+const mix = (name: string, about: string, rhoP: number, r7: number, n: number, cStar: number, gamma: number, sigmaP: number, tFlame: number, ash: number, vapour: number, glow: number, range: [number, number], attack: number): Propellant => ({ name, about, rhoP, a: r7 / 7 ** n, n, cStar, gamma, sigmaP, tFlame, ash, vapour, glow, range, attack });
 /** Density kg/m³, rate mm/s, c* m/s, flame K. `ash` is the share of the exhaust that is solid particles,
  * `vapour` the share that can turn to droplets in humid air (both game values), and `glow` is for the picture: 1 is propellant A.
- * `range`: the pressures, MPa, over which the burn law counts as measured, also game values. Outside them it is a guess. */
+ * `range`: the pressures, MPa, over which the burn law counts as measured, also game values. Outside them it is a guess.
+ * `attack`: how fast the gas wears a throat against propellant A at the same pressure. A game value that stands for heat and chemistry together:
+ * what wears a carbon throat is the part of the gas that reacts with it, and these propellants say nothing about what is in them. */
 export const PROPELLANTS: Record<string, Propellant> = {
-  a: { name: 'Training propellant A', about: 'Balanced', rhoP: 1770, a: 4, n: 0.35, cStar: 1540, gamma: 1.2, sigmaP: 0.0013, tFlame: 3100, ash: 0.28, vapour: 0.05, glow: 1, range: [2, 15] },
-  b: mix('Training propellant B', 'High energy, very smoky', 1820, 9.5, 0.38, 1590, 1.17, 0.0014, 3450, 0.35, 0.05, 1.35, [2, 20]),
-  c: mix('Training propellant C', 'Low smoke', 1690, 8.5, 0.4, 1510, 1.22, 0.0018, 2950, 0.015, 0.12, 0.7, [3, 20]),
-  d: mix('Training propellant D', 'Slow burning', 1760, 4.5, 0.25, 1520, 1.2, 0.001, 3000, 0.25, 0.05, 0.9, [1.5, 15]),
-  e: mix('Training propellant E', 'Fast burning', 1780, 18, 0.45, 1550, 1.19, 0.002, 3200, 0.3, 0.06, 1.15, [3, 15]),
-  f: mix('Training propellant F', 'Cool gas, easy on the nozzle', 1620, 6, 0.3, 1330, 1.26, 0.0022, 2150, 0.05, 0.02, 0.45, [1.5, 12]),
+  a: { name: 'Training propellant A', about: 'Balanced', rhoP: 1770, a: 4, n: 0.35, cStar: 1540, gamma: 1.2, sigmaP: 0.0013, tFlame: 3100, ash: 0.28, vapour: 0.05, glow: 1, range: [2, 15], attack: 1 },
+  b: mix('Training propellant B', 'High energy, very smoky', 1820, 9.5, 0.38, 1590, 1.17, 0.0014, 3450, 0.35, 0.05, 1.35, [2, 20], 1.3),
+  c: mix('Training propellant C', 'Low smoke', 1690, 8.5, 0.4, 1510, 1.22, 0.0018, 2950, 0.015, 0.12, 0.7, [3, 20], 0.9),
+  d: mix('Training propellant D', 'Slow burning', 1760, 4.5, 0.25, 1520, 1.2, 0.001, 3000, 0.25, 0.05, 0.9, [1.5, 15], 0.95),
+  e: mix('Training propellant E', 'Fast burning', 1780, 18, 0.45, 1550, 1.19, 0.002, 3200, 0.3, 0.06, 1.15, [3, 15], 1.1),
+  f: mix('Training propellant F', 'Cool gas, easy on the nozzle', 1620, 6, 0.3, 1330, 1.26, 0.0022, 2150, 0.05, 0.02, 0.45, [1.5, 12], 0.4),
 };

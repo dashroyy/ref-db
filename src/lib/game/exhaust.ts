@@ -1,19 +1,29 @@
 // What comes out of the nozzle, for the picture, the numbers and the sound: how much smoke, how thick it looks, how loud the
 // jet is, and the cases for the flow solver (cfd.ts) with its results packed for the graphics card.
 // Units: MPa, mm, K, kg/s, m/s, dB.
-import { divergence, expansionState, thrustCoefficient } from '../nozzle.ts';
+import { atmosphere } from '../aeroheating.ts';
+import { expansionState, machFromArea, pressureRatio, throatShare } from '../nozzle.ts';
 import { FlowSolver, HEIGHT, LENGTH, SIZE, contour, type FlowCase, type FlowNumbers } from './cfd.ts';
 import { gasConstant } from './heat.ts';
-import { caseRi, insulOf, propOf, P_AMB, type MotorDesign } from './motor.ts';
+import { caseRi, insulOf, propOf, thrustOf, P_AMB, type MotorDesign } from './motor.ts';
 
 const T_AMB = 293, R_AIR = 287, RHO_AIR = 1.2;
 
+// ---- the air outside ----
+/** The air at a height in km: pressure in MPa and temperature in K, of the U.S. Standard Atmosphere 1976 (geopotential height). At 0 it is the air of the range: P_AMB and 20 °C. */
+export const airAt = (km: number): { p: number; T: number } => { if (!(km > 0)) return { p: P_AMB, T: T_AMB }; const a = atmosphere(km); return { p: a.p / 1e6, T: a.T }; };
+/** The temperature that goes with an outside pressure, K: that of the range at sea level, and of the same atmosphere above it, where p goes as T^5.2559 up to 11 km. */
+export const airTemp = (outside: number) => (outside >= P_AMB ? T_AMB : Math.max(216.65, 288.15 * (outside / 0.101325) ** (1 / 5.2559)));
+
 // ---- the jet as a whole ----
 export interface Jet { mdot: number; speed: number; thrust: number; exitMach: number; exitRatio: number; state: ReturnType<typeof expansionState>['state'] }
-/** The one-dimensional jet at a chamber pressure. `exitRatio` is the exit pressure against the outside. */
-export function jetOf(d: MotorDesign, p: number, throatD = d.throatD): Jet {
-  const P = propOf(d), At = (Math.PI * throatD ** 2) / 4, c = thrustCoefficient(P.gamma, (d.exitD / throatD) ** 2, p, P_AMB, divergence(d.coneDeg)), ex = expansionState(c.pe, P_AMB), mdot = (p * At) / P.cStar, thrust = Math.max(0, c.cf * p * At);
-  return { mdot, speed: mdot > 0 ? thrust / mdot : 0, thrust, exitMach: c.Me, exitRatio: ex.ratio, state: ex.state };
+/**
+ * The jet at a chamber pressure. The thrust is that of the firing (thrustOf), with what the nozzle loses, and `speed` is thrust ÷ mass flow. The exit Mach
+ * number and `exitRatio`, the exit pressure against the outside, are those of a cone that flows full. `cEff` is the delivered share of c*, from a frame.
+ */
+export function jetOf(d: MotorDesign, p: number, throatD = d.throatD, outside = P_AMB, cEff = 1): Jet {
+  const P = propOf(d), At = (Math.PI * throatD ** 2) / 4, exitMach = machFromArea((d.exitD / throatD) ** 2, P.gamma), ex = expansionState(p * pressureRatio(exitMach, P.gamma), outside), mdot = (p * At * throatShare(P.gamma, p, outside)) / (P.cStar * cEff), thrust = thrustOf(d, p, throatD, outside);
+  return { mdot, speed: mdot > 0 ? thrust / mdot : 0, thrust, exitMach, exitRatio: ex.ratio, state: ex.state };
 }
 
 // ---- smoke ----
@@ -34,29 +44,40 @@ export function smokeOf(d: MotorDesign, jet: Jet, humidity: number, char: number
 }
 
 // ---- noise ----
-export interface Noise { power: number; peakHz: number } // dB re 1 pW; Hz
-/** Half a percent of the power of the jet becomes sound, and the loudest pitch is at a Strouhal number of 0.02 (the usual screening values for rockets). */
+export interface Noise { power: number; peakHz: number; core: number } // dB re 1 pW; Hz; m
+/**
+ * Half a percent of the power of the jet becomes sound, and the loudest pitch is at a Strouhal number of 0.02. `core` is the length of the supersonic core, 3.45 (1 + 0.38 M)²
+ * exit diameters: most of the sound comes from one to two core lengths down the jet. All from NASA SP-8072 (NTRS 19710023719), sections 2.1.1 to 2.1.4 and fig. 11.
+ */
 export function noiseOf(d: MotorDesign, jet: Jet): Noise {
-  const w = 0.005 * 0.5 * jet.thrust * jet.speed; return { power: w > 0 ? 10 * Math.log10(w / 1e-12) : 0, peakHz: (0.02 * jet.speed) / (d.exitD / 1000) };
+  const w = 0.005 * 0.5 * jet.thrust * jet.speed, De = d.exitD / 1000; return { power: w > 0 ? 10 * Math.log10(w / 1e-12) : 0, peakHz: (0.02 * jet.speed) / De, core: 3.45 * De * (1 + 0.38 * jet.exitMach) ** 2 };
 }
-/** Loudness in dB at a distance (m) and an angle from the direction of the jet: loudest at about 55°, weakest behind the motor. The ground is hard. */
+/** The direction in which a rocket is loudest, degrees from the direction of its jet: about 50° (SP-8072). The width of the lobe is a game value. */
+export const LOUDEST = 50;
+/** Nearer to the nozzle than two core lengths the sound comes from all round, and one source says nothing: print TOO_CLOSE and not a number. */
+export const tooClose = (n: Noise, dist: number) => dist < 2 * n.core;
+export const TOO_CLOSE = 'too close to say';
+/**
+ * Loudness in dB at a distance (m) from the nozzle and an angle from the direction of the jet: loudest at about 50°, weakest behind the motor. The ground is
+ * hard. The sound starts 1.5 core lengths behind the exit. Where it is `tooClose` it is the value at two core lengths, for the ear and not to be read.
+ */
 export function loudness(n: Noise, dist: number, angle: number) {
-  if (n.power <= 0) return 0; const a = Math.abs(angle), lobe = 5 * Math.exp(-(((a - 55) / 30) ** 2)) - 7 * Math.min(1, Math.max(0, (a - 80) / 100)), r = Math.max(1, dist);
-  return Math.max(0, n.power - 10 * Math.log10(2 * Math.PI * r * r) + lobe - 0.004 * r);
+  if (n.power <= 0) return 0; const D = Math.max(1, 2 * n.core, dist), t = (angle * Math.PI) / 180, x = D * Math.cos(t) - 1.5 * n.core, y = D * Math.sin(t), r = Math.hypot(x, y), a = (Math.abs(Math.atan2(y, x)) * 180) / Math.PI;
+  return Math.max(0, n.power - 10 * Math.log10(2 * Math.PI * r * r) + 5 * Math.exp(-(((a - LOUDEST) / 30) ** 2)) - 7 * Math.min(1, Math.max(0, (a - 80) / 100)) - 0.004 * r);
 }
 export const likened = (dB: number) => (dB < 85 ? 'safe without ear protection' : dB < 105 ? 'like a power saw' : dB < 120 ? 'like the front of a rock concert' : dB < 135 ? 'painful' : dB < 150 ? 'hurts ears at once' : 'can burst an eardrum');
 
 // ---- the cases for the flow solver ----
 /** The pressures at which the flow is solved lie on one fixed row, so that firings of the same nozzle share them. */
 const STEP = 1.28, row = (k: number) => STEP ** k;
-/** `nozzle` is the distance from throat to exit and the length of the curve after the throat, mm. */
+/** `nozzle` is the distance from throat to exit and the length of the curve after the throat, mm. A solved case holds for one outside pressure, so its key has it. The solver needs some air: 1 kPa is the least. */
 export interface FlowJob { key: string; p: number; c: FlowCase; tc: number; rgas: number }
-export function jobsFor(d: MotorDesign, peak: number, start: number, nozzle: { x: number; blend: number }): FlowJob[] {
-  const P = propOf(d), rgas = gasConstant(P), key = [d.throatD, d.exitD, d.coneDeg, P.gamma, P.cStar, P.tFlame].join('/');
-  const low = (0.42 * P_AMB * peak) / (jetOf(d, peak).exitRatio * P_AMB || 1), a = Math.log(Math.max(low, 0.12 * peak)) / Math.log(STEP), b = Math.log(peak) / Math.log(STEP), ks: number[] = [];
+export function jobsFor(d: MotorDesign, peak: number, start: number, nozzle: { x: number; blend: number }, outside = P_AMB): FlowJob[] {
+  const P = propOf(d), rgas = gasConstant(P), air = Math.max(1e-3, outside), key = [d.throatD, d.exitD, d.coneDeg, P.gamma, P.cStar, P.tFlame, air].join('/');
+  const low = (0.42 * peak) / (jetOf(d, peak, d.throatD, air).exitRatio || 1), a = Math.log(Math.max(low, 0.12 * peak)) / Math.log(STEP), b = Math.log(peak) / Math.log(STEP), ks: number[] = [];
   for (let k = Math.ceil(a - 0.2); k <= Math.ceil(b - 0.25); k++) ks.push(k); if (!ks.length) return []; // the flow would leave the wall at every pressure
   const s = Math.log(Math.max(start, row(ks[0]))) / Math.log(STEP); ks.sort((i, j) => Math.abs(i - s) - Math.abs(j - s));
-  return ks.map((k) => { const p = row(k), pa = P_AMB / p; return { key, p, tc: P.tFlame, rgas, c: { gamma: P.gamma, rt: d.throatD / 2, re: d.exitD / 2, x: nozzle.x, coneDeg: d.coneDeg, blend: nozzle.blend, pa, rhoA: (pa * rgas * P.tFlame) / (R_AIR * T_AMB) } }; });
+  return ks.map((k) => { const p = row(k), pa = air / p; return { key, p, tc: P.tFlame, rgas, c: { gamma: P.gamma, rt: d.throatD / 2, re: d.exitD / 2, x: nozzle.x, coneDeg: d.coneDeg, blend: nozzle.blend, pa, rhoA: (pa * rgas * P.tFlame) / (R_AIR * airTemp(air)) } }; });
 }
 
 // ---- the results, packed ----
