@@ -18,7 +18,7 @@ export function explain(e: Element) {
 export const rich = (s: string): (Node | string)[] => pieces(s).map((p) => (p.as ? h(p.as, {}, p.t) : p.t));
 
 export function startWords() {
-  const tip = h('div', { id: 'tip', hidden: true, 'aria-hidden': 'true' }); let of: HTMLElement | null = null, pinned = false, timer = 0, spot = '';
+  const tip = h('div', { id: 'tip', hidden: true, 'aria-hidden': 'true' }); let of: HTMLElement | null = null, pinned = false, timer = 0, spot = '', finger = false; // finger: the last touch was not a mouse, though the browser still sends the page a mouse at that place
   const hide = () => { clearTimeout(timer); of = null; pinned = false; tip.hidden = true; };
   const show = (e: HTMLElement, pin = false) => {
     clearTimeout(timer); if (!e.isConnected) return hide(); of = e; pinned = pin; const home = e.closest('dialog') ?? document.body; if (tip.parentNode !== home) home.append(tip); // a window hides what is outside it
@@ -28,12 +28,12 @@ export function startWords() {
   };
   /** The word that the pointer is on: its "?", the label beside that, or an element that brings its own words. */
   const under = (t: EventTarget | null) => { const e = t as Element | null; return e?.closest<HTMLElement>('[data-say]') ?? e?.closest('dt, th, h2, small, .lab, .word')?.querySelector<HTMLElement>(':scope > .q') ?? null; };
-  document.addEventListener('pointerover', (e) => { const at = `${e.clientX} ${e.clientY}`, still = at === spot; spot = at; if (e.pointerType !== 'mouse' || pinned || (still && !of)) return; /* the page moved, not the mouse */ const q = under(e.target), on = tip.contains(e.target as Node); clearTimeout(timer); if (q && q !== of) timer = window.setTimeout(() => show(q), q.matches('.q') && e.target === q ? 120 : 380); else if (!q && !on && of) timer = window.setTimeout(hide, 180); });
+  document.addEventListener('pointerover', (e) => { const at = `${e.clientX} ${e.clientY}`, still = at === spot; spot = at; if (e.pointerType !== 'mouse' || finger || pinned || (still && !of)) return; /* the page moved, not the mouse */ const q = under(e.target), on = tip.contains(e.target as Node); clearTimeout(timer); if (q && q !== of) timer = window.setTimeout(() => show(q), q.matches('.q') && e.target === q ? 120 : 380); else if (!q && !on && of) timer = window.setTimeout(hide, 180); });
   document.addEventListener('focusin', (e) => { const q = e.target as HTMLElement; if (q.matches('.q:focus-visible')) show(q); else if (of) hide(); });
   document.addEventListener('focusout', (e) => { if (e.target === of) hide(); });
   document.addEventListener('click', (e) => { const q = (e.target as Element).closest<HTMLElement>('.q'); if (q) { e.preventDefault(); if (of === q && pinned) hide(); else show(q, true); } });
-  document.addEventListener('pointermove', (e) => { spot = `${e.clientX} ${e.clientY}`; });
-  document.addEventListener('pointerdown', (e) => { clearTimeout(timer); if (of && !tip.contains(e.target as Node) && !(e.target as Element).closest('.q')) hide(); }, true);
+  document.addEventListener('pointermove', (e) => { spot = `${e.clientX} ${e.clientY}`; if (e.pointerType === 'mouse') finger = false; });
+  document.addEventListener('pointerdown', (e) => { finger = e.pointerType !== 'mouse'; clearTimeout(timer); if (of && !tip.contains(e.target as Node) && !(e.target as Element).closest('.q')) hide(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && of) { e.preventDefault(); e.stopPropagation(); hide(); } }, true); // only the box: the window behind it stays
   addEventListener('scroll', () => { if (of?.matches(':focus-visible')) show(of, pinned); else if (of) hide(); }, true); // Tab may have scrolled the word into view
   addEventListener('resize', hide);

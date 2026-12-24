@@ -1,6 +1,6 @@
 ---
 title: Trade study
-description: How to run a weighted trade study that supports a decision instead of disguising one. Musts and wants, criteria and scales, weights, the weighted sum, rank reversal, sensitivity to the weights, uncertainty by Monte Carlo, and the decision record, with a calculator and a worked example on the case-material shortlist of the 300 mm motor.
+description: How to run a weighted trade study that supports a decision instead of disguising one. Musts and wants, criteria and scales, a fair basis with four motors compared at the same pressure and strength, weights, the weighted sum, rank reversal, sensitivity to the weights, uncertainty by Monte Carlo, and the decision record, with a calculator and a worked example on the case-material shortlist of the 300 mm motor.
 sidebar:
   order: 0
 ---
@@ -61,6 +61,52 @@ T_i = 100\,\frac{\sum_k w_k\,s_{ik}}{\sum_k w_k}
 $$
 
 Here $w_k$ is the weight of criterion $k$ and $s_{ik}$ the scaled score of option $i$ on it.
+
+## The same basis for every option
+
+A score is only fair if every option does the same job. Before you compare designs, write down what stays the same,
+and size each option again so that it does:
+
+- **The same limits.** One case diameter, one charge length, one temperature.
+- **The same peak pressure.** The case, the closure and the joint are sized for the peak. An option that runs at a
+  higher pressure gets its extra impulse from the margin of the case. Size its throat again until the peak is the same.
+- **The same strength.** A stronger material in the same wall is a stronger case, not only a lighter one. Size its wall
+  again until each case fails at the same pressure.
+- **One change at a time.** With two changes at once, you cannot say which one brought the difference.
+
+This site's [design game](../../game/) shows what this does to four motors. The first is its ready-made motor
+*Workhorse*: a case of 200 mm, a charge of 900 mm with a star-shaped port. Each of the others differs in one choice. The
+model is simple and the propellant is invented, so these are **game values**: use the method, not the numbers.
+
+First, each option is put in and nothing else is changed. The margin is the pressure at which the case fails, divided
+by the peak pressure at 20 °C.
+
+| Motor | Peak, MPa | Margin | Mass, kg | Impulse, kN·s | Impulse ÷ mass, kN·s/kg |
+| --- | --- | --- | --- | --- | --- |
+| Star, steel case | 8.5 | 2.02 | 55.3 | 77.2 | 1.397 |
+| Round bore | 7.8 | 2.21 | 55.9 | 77.5 | 1.387 |
+| Slotted | 11.1 | 1.55 | 56.0 | 80.4 | 1.436 |
+| Wound carbon case | 8.5 | 2.32 | 47.6 | 77.2 | 1.620 |
+
+The slotted port seems to give 2.8% more impulse for each kilogram, and the round bore seems to be the worst. But the
+slotted motor runs at 11.1 MPa, and a quarter of its margin is gone. Now the throat is sized for the same peak pressure,
+and the wall for the same strength:
+
+| Motor | Throat, mm | Wall, mm | Peak, MPa | Margin | Mass, kg | Impulse, kN·s | Impulse ÷ mass, kN·s/kg | Mean thrust, kN | Action time, s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Star, steel case | 42.6 | 1.25 | 8.5 | 2.02 | 55.3 | 77.2 | 1.397 | 12.0 | 6.4 |
+| Round bore | 41.3 | 1.25 | 8.5 | 2.02 | 55.9 | 78.3 | 1.402 | 10.2 | 7.7 |
+| Slotted | 46.6 | 1.25 | 8.5 | 2.02 | 56.1 | 78.7 | 1.403 | 14.8 | 5.3 |
+| Wound carbon case | 42.6 | 1.10 | 8.5 | 2.03 | 47.5 | 77.5 | 1.633 | 12.0 | 6.5 |
+
+- **The lead of the slotted port was pressure.** At the same peak it falls from 2.8% to 0.5%, and the round bore is now
+  ahead of the star. The three ports are equal within 0.5%. What the port does choose is the shape of the push: 14.8 kN
+  for 5.3 s, or 10.2 kN for 7.7 s. That is a requirement, not a score.
+- **The lead of the carbon case is real.** It stays when the strength is the same: 16.9% more impulse for each kilogram.
+  Its price and its longer schedule are the other side of the trade, and they belong in the matrix too.
+
+To repeat it, choose **Start from** and *Workhorse* in the game, open the port shape, and switch the tick for the same
+peak pressure on and off. **Compare** puts four saved designs side by side.
 
 ## Weights
 
@@ -173,6 +219,8 @@ A trade study does not go on the drawing, but its result does:
 - T. L. Saaty, *The Analytic Hierarchy Process*, McGraw-Hill (1980).
 - R. L. Keeney and H. Raiffa, *Decisions with Multiple Objectives*, Wiley (1976).
 - NASA, *Systems Engineering Handbook*, NASA/SP-2016-6105 Rev. 2 (decision analysis).
+- G. P. Sutton and O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017) (throat area, burning area and
+  chamber pressure).
 - M. F. Ashby, *Materials Selection in Mechanical Design*, 5th ed., Butterworth-Heinemann (2017).
 
 <Aside type="note">

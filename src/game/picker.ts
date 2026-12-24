@@ -1,0 +1,131 @@
+// The picker: all options of one choice, in the place of the property grid. Rest the pointer on one, or go to it with the arrow keys, and the
+// charts, the numbers and the model show the motor with it. Leave it, and the motor is as it was. Only "use" changes the design, as one step of Undo.
+// It never touches the design itself: what is tried goes to `trial`, and what is taken to `use`.
+import { type Order, type Review } from '../lib/game/contract.ts';
+import { planOf, type Terms } from '../lib/game/making.ts';
+import type { Firing, MotorDesign } from '../lib/game/motor.ts';
+import { PART_NAMES, choiceOf, offered, type Choice, type Option } from '../lib/game/options.ts';
+import { numbers, sketch, trace } from '../lib/game/sketch.ts';
+import { factsOf, linesFor, swap, type Facts } from '../lib/game/swap.ts';
+import { h } from './dom.ts';
+import { phone } from './size.ts';
+import { term } from './words.ts';
+
+/** A motor that is tried. */
+export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
+/** The motor on the bench. `order`: in a contract, the order whose lines count. `terms`: the batch that the price is for. */
+export interface Bench { d: MotorDesign; order: Order | null; terms: Terms }
+export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void }
+interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesign; said?: string | null; facts?: Facts; plan?: { cost: number; days: number }; lines?: Review }
+
+/** Fewer lengths of a charge that changes along the way than in the finished design: every number on the screen comes out the same, in half the time. */
+const NODES = 32, REST = 70, BACK = 250;
+const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 16));
+/** What a choice is called outside its part: 'Case material', not 'Material'. */
+export const labelOf = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'Where it is thick': 'Insulation thickness', 'Port at the nozzle end': 'Port at nozzle end', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint' })[c.label] ?? c.label;
+const signed = (v: number, of: (v: number) => string) => { const s = of(Math.abs(v)); return /[1-9]/.test(s) ? `${v > 0 ? '+' : '−'}${s}` : ''; };
+export const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}`;
+
+export function makePicker(box: HTMLElement, hooks: PickHooks) {
+  let c: Choice | null = null, at: Bench | null = null, all: Entry[] = [], fair = true, run = 0, timer = 0, late = 0, tried: Entry | null = null, near: Entry | null = null, want: Entry | null = null, spot = '', finger = false; // near: whose price is shown. want: under the pointer, and not tried yet
+  const list = h('div', { id: 'pick-l', role: 'listbox' }), strip = h('div', { id: 'pick-s', role: 'status' }), head = h('div', { className: 'pick-h' }), foot = h('div', { className: 'pick-f' }); box.append(head, list, strip, foot);
+  const of = (t: EventTarget | null) => { const r = (t as Element | null)?.closest?.('.opt'); return all.find((e) => e.row === r) ?? null; }, now = () => all.find((e) => e.d === at!.d)!;
+
+  // ---- what an option is worth. Each step is worked out once, when it is asked for or when the page has nothing else to do ----
+  const facts = (e: Entry) => { if (!e.facts) { if (e.o.v === c!.now(at!.d)) { e.d = at!.d; e.said = null; } else { const r = swap(at!.d, c!, e.o.v, fair, NODES); e.d = r.design; e.said = r.said; } e.facts = factsOf(e.d, NODES); draw(e); } return e.facts; };
+  const plan = (e: Entry) => { if (!e.plan) { const p = planOf(e.d!, facts(e).bb, at!.terms); e.plan = { cost: p.cost, days: p.days }; } return e.plan; };
+  const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesFor(e.d!, at!.order, NODES))));
+  /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
+  const work = () => {
+    const mine = ++run, left = all.filter((e) => !e.no), jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...left.map((e) => () => { plan(e); if (e === near) told(e); }), tags, ...(at!.order ? left.map((e) => () => { lines(e); if (e === near) say(); }) : [])];
+    const next = () => { if (mine !== run) return; if (want && want !== near) { if (!want.no) facts(want); idle(next); return; } /* the pointer is on its way to be answered: only that option counts now */ const job = jobs.shift(); if (!job) return; job(); idle(next); }; idle(next);
+  };
+
+  // ---- the list ----
+  const put = (e: Entry, cls: string, html: string) => { const q = e.row.querySelector(`.${cls}`)!; q.innerHTML = html; }; // drawings made by sketch.ts from numbers, never from a text of the player
+  /** The thrust is drawn where it can differ. A case or a seal leaves it as it is. */
+  const curves = () => c!.fit === 'pressure' || c!.key === 'insert' || c!.look === 'nozzles';
+  let T = 0, F = 0; const curve = (e: Entry) => { if (e.facts && curves()) put(e, 'curve', trace(e.facts.f, T, F, 64, 26)); };
+  const draw = (e: Entry) => { put(e, 'pic', sketch(c!, e.o.v, e.d!, at!.d)); frame(); };
+  /** All traces stand on the same scale. One that burns or pushes for far longer than the motor of now runs out of its frame, or the others would be a dot. */
+  const frame = () => { const got = all.filter((e) => e.facts), n = now().facts!, most = (v: (f: Facts) => number) => Math.min(2.4 * v(n), Math.max(...got.map((e) => v(e.facts!)))); T = 1.04 * most((f) => f.f.burnTime); F = 1.08 * most((f) => f.thrust); got.forEach(curve); };
+  /** The best of the list in one number each, if it leads by more than a hundredth. */
+  const tags = () => {
+    const got = all.filter((e) => e.facts), best = (word: string, v: (f: Facts, e: Entry) => number, low = false) => { const s = [...got].sort((a, b) => (low ? 1 : -1) * (v(a.facts!, a) - v(b.facts!, b))); if (s.length > 1 && Math.abs(v(s[0].facts!, s[0]) / v(s[1].facts!, s[1]) - 1) > 0.01) words.set(s[0], [...(words.get(s[0]) ?? []), word]); }, words = new Map<Entry, string[]>();
+    best('lightest', (f) => f.mass, true); best('cheapest', (_f, e) => plan(e).cost, true); best('most impulse', (f) => f.impulse); best('longest burn', (f) => f.time); best('most thrust', (f) => f.thrust); best('shortest', (f) => f.length, true);
+    for (const e of got) e.row.querySelector('.lead')!.textContent = (words.get(e) ?? []).slice(0, c!.look === 'stock' ? 1 : 2).join(', ');
+  };
+  const row = ({ option: o, no }: { option: Option; no: string | null }): Entry => {
+    const is = c!.now(at!.d) === o.v, num = numbers(c!, o.v);
+    return { o, no, row: h('div', { className: `opt ${c!.look}`, role: 'option', id: `o-${o.v}`, 'data-v': o.v, tabIndex: -1, 'aria-selected': String(is), ...(no ? { 'aria-disabled': 'true' } : {}) }, h('span', { className: 'pic', 'aria-hidden': 'true' }), h('div', { className: 'name' }, h('b', {}, o.name), ...(is ? [h('span', { className: 'now' }, 'now')] : [])), ...(curves() ? [h('span', { className: 'curve', 'aria-hidden': 'true' })] : []), h('p', {}, no ?? o.why), h('p', { className: 'num' }, num), h('span', { className: 'lead' })) };
+  };
+  const stop = (e: Entry) => { for (const q of all) q.row.tabIndex = q === e ? 0 : -1; };
+
+  // ---- what the option at hand costs, and what it does to the order ----
+  const say = () => {
+    const e = near ?? now(); if (!e || !at) return; const bad: string[] = [], good: string[] = [], was = lines(now()), is = e.no || e === now() ? null : e.lines;
+    if (was && is) for (const q of is.checks) { const p = was.checks.find((v) => v.key === q.key); if (p && p.pass !== q.pass) (q.pass ? good : bad).push(`${q.label.toLowerCase()} ${q.value}`); }
+    const missed = is?.checks.filter((q) => !q.pass).length ?? 0, days = e.plan && now().plan ? e.plan.days - now().plan!.days : 0, n = at.terms.qty;
+    strip.replaceChildren(h('p', {}, h('b', {}, `${e.o.name}: `), e.no ?? `${e.o.price[0].toLowerCase()}${e.o.price.slice(1)}`),
+      ...(e.said ? [h('p', { className: 'm' }, e.said)] : []), ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`)] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
+      ...(e !== now() && e.plan && Math.round(days) ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(Math.round(days))} ${days > 0 ? 'more' : 'fewer'} than now.`)] : []));
+    if (foot.childElementCount) keys(e);
+  };
+  /** On a phone the sheet covers the page, so it has the trace, four numbers and the two keys. A tablet has the keys only. */
+  const keys = (e: Entry) => {
+    const a = now().facts, b = e.facts, use = foot.querySelector<HTMLButtonElement>('.main')!; use.textContent = e === now() ? 'In use now' : `Use ${e.o.name.toLowerCase()}`; if (e.no || e === now()) use.setAttribute('aria-disabled', 'true'); else use.removeAttribute('aria-disabled');
+    if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${v.toFixed(1)} kg`], ['Cost of one', e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${v.toFixed(1)} kN`]];
+    foot.querySelector('.four')!.replaceChildren(...four.map(([t, v, w, f]) => h('div', {}, h('dt', {}, t), h('dd', {}, f(v)), h('dd', { className: 'ch' }, e === now() ? '' : signed(v - w, f))))); foot.querySelector('.big')!.innerHTML = both(a.f, b.f, e === now());
+  };
+  /** The thrust of the motor as it is, dashed, and with the option. */
+  const both = (a: Firing, b: Firing, same: boolean) => {
+    const W = 340, H = 88, l = 26, t = 1.04 * Math.max(a.burnTime, b.burnTime), f = 1.1 * Math.max(...a.frames.map((q) => q.F), ...b.frames.map((q) => q.F)), X = (v: number) => l + ((W - l) * v) / t, Y = (v: number) => H - 14 - ((H - 18) * v) / f, d = (q: Firing) => q.frames.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)} ${Y(p.F).toFixed(1)}`).join('');
+    const step = (m: number) => { const p = 10 ** Math.floor(Math.log10(m)); return [1, 2, 5, 10].map((k) => k * p).find((s) => m / s <= 3.4)!; }, sy = step(f / 1e3), sx = step(t), ys = Array.from({ length: Math.floor(f / 1e3 / sy) + 1 }, (_, i) => +(i * sy).toFixed(3)), xs = Array.from({ length: Math.floor(t / sx) + 1 }, (_, i) => +(i * sx).toFixed(3));
+    return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${ys.map((v) => `<path class="grid" d="M${l} ${Y(v * 1e3).toFixed(1)}H${W}"/><text x="${l - 4}" y="${(Y(v * 1e3) + 4).toFixed(1)}" text-anchor="end">${v}</text>`).join('')}${xs.map((v) => `<text x="${X(v).toFixed(1)}" y="${H - 2}" text-anchor="${v ? 'middle' : 'start'}">${v}${v === xs[xs.length - 1] ? ' s' : ''}</text>`).join('')}${same ? '' : `<path class="ghost" d="${d(a)}"/>`}<path class="live pf" d="${d(b)}"/></svg>`;
+  };
+
+  // ---- trying, going back, using ----
+  const mark = () => { for (const e of all) e.row.classList.toggle('at', e === near); };
+  /** The motor as it is comes back. */
+  const rest = () => { clearTimeout(timer); clearTimeout(late); want = null; if (near) { near = null; mark(); say(); } if (tried) { tried = null; hooks.trial(null); } };
+  const show = (e: Entry) => { tried = e; const f = facts(e); hooks.trial({ d: e.d!, facts: f, name: e.o.name, cost: e.plan?.cost }); };
+  /** The price of the option that is tried has come. */
+  const told = (e: Entry) => { if (tried === e) show(e); say(); };
+  const attempt = (e: Entry) => {
+    clearTimeout(timer); clearTimeout(late); want = e; if (!c || (near === e && (tried === e || !!e.no || e === now()))) return; near = e; mark();
+    if (e.no || e === now()) { if (tried) { tried = null; hooks.trial(null); } } else show(e);
+    say(); if (!e.no && (!e.plan || (at!.order && !e.lines))) late = window.setTimeout(() => { if (near !== e) return; const had = !!e.plan; plan(e); lines(e); if (had) say(); else told(e); }, 60); // the price and the order a moment after the picture
+  };
+  const soon = (e: Entry) => { want = e; clearTimeout(timer); timer = window.setTimeout(() => attempt(e), REST); };
+  const use = (e: Entry | null) => {
+    if (!c || !e || e.no) return; facts(e); const d = e.d!, key = c.key, words = `${labelOf(c)}: ${e.o.name}`, same = e === now(); tried = null; shut(); // the design that was tried is the one that is taken, to the last figure
+    if (same) hooks.trial(null); else hooks.use(d, words); hooks.closed(key, true);
+  };
+  const shut = () => { clearTimeout(timer); clearTimeout(late); run++; want = null; c = null; at = null; all = []; near = null; box.hidden = true; delete document.body.dataset.pick; list.replaceChildren(); strip.replaceChildren(); foot.replaceChildren(); };
+  const leave = (focus = false) => { if (!c) return; const key = c.key; if (tried) { tried = null; hooks.trial(null); } shut(); hooks.closed(key, focus); };
+
+  // The pointer has to move onto an option: a list that scrolls or opens under a pointer that rests tries nothing
+  for (const k of ['pointermove', 'pointerdown']) addEventListener(k, (ev) => { if (!list.contains(ev.target as Node) || k === 'pointerdown') spot = `${(ev as PointerEvent).clientX} ${(ev as PointerEvent).clientY}`; }, true);
+  list.addEventListener('pointermove', (ev) => { const s = `${ev.clientX} ${ev.clientY}`, e = of(ev.target); if (ev.pointerType !== 'mouse' || s === spot || !e) return; spot = s; if (e !== want) soon(e); });
+  list.addEventListener('pointerleave', (ev) => { if (ev.pointerType !== 'mouse') return; want = null; clearTimeout(timer); timer = window.setTimeout(rest, BACK); });
+  list.addEventListener('focusin', (ev) => { const e = of(ev.target); if (!e) return; stop(e); if (e.row.matches(':focus-visible')) soon(e); });
+  list.addEventListener('pointerdown', (ev) => { finger = ev.pointerType !== 'mouse'; });
+  list.addEventListener('click', (ev) => { const e = of(ev.target); if (!e) return; if (finger && near !== e) attempt(e); else if (!finger) use(e); });
+  list.addEventListener('keydown', (ev) => {
+    const e = of(ev.target), i = all.indexOf(e!), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[ev.key]; if (i < 0 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (to !== undefined) { ev.preventDefault(); all[to]?.row.focus(); all[to]?.row.scrollIntoView({ block: 'nearest' }); } else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) use(want ?? e); /* the one that the page shows, which the pointer may have chosen */ }
+  });
+  box.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || ev.defaultPrevented) return; ev.preventDefault(); ev.stopPropagation(); leave(true); });
+  // whatever is done elsewhere is done to the motor as it is, so the one that is tried goes first
+  for (const k of ['pointerdown', 'focusin']) document.addEventListener(k, (ev) => { if (c && !box.contains(ev.target as Node)) rest(); }, true);
+
+  const open = (key: string, v = '') => {
+    const q = choiceOf(key); if (c) leave(); c = q; at = hooks.now(); T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
+    head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label))), h('p', { className: 'ask' }, q.ask), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
+    list.setAttribute('aria-label', q.ask); if (phone() || document.documentElement.classList.contains('touch')) foot.replaceChildren(...(phone() ? [h('div', { className: 'big' }), h('dl', { className: 'four' })] : []), h('button', { type: 'button', textContent: 'Back', onclick: () => leave(true) }), h('button', { type: 'button', className: 'main', onclick: () => { if (near) use(near); } }));
+    fill(); const e = all.find((o) => o.o.v === v) ?? now(); stop(e); e.row.focus({ preventScroll: true }); e.row.scrollIntoView({ block: 'nearest' }); if (v && e !== now()) attempt(e);
+  };
+  /** The rows, for the motor on the bench. */
+  const fill = () => { if (tried) { tried = null; hooks.trial(null); } near = want = null; T = F = 0; all = offered(c!, at!.d, at!.order ?? undefined).map(row); list.replaceChildren(...all.map((e) => e.row)); const e = all.find((q) => q.o.v === c!.now(at!.d))!; e.d = at!.d; facts(e); for (const q of all) if (q.no) put(q, 'pic', sketch(c!, q.o.v, c!.set(at!.d, q.o.v), at!.d)); stop(e); say(); work(); };
+  return { open, leave, rest, get key() { return c?.key ?? ''; }, get trying() { return tried?.o.name ?? ''; }, get busy() { return all.some((e) => !e.no && (!e.plan || (!!at?.order && !e.lines))); } };
+}

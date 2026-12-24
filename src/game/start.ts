@@ -1,0 +1,36 @@
+// The window to start from: ten motors that show what can be built, and the designs that the player has saved. Each is a row with its section, its
+// thrust and its numbers. It opens in the sandbox, where Undo brings back the motor that was there.
+import { planOf, type Terms } from '../lib/game/making.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
+import { motorSection, trace } from '../lib/game/sketch.ts';
+import { factsOf } from '../lib/game/swap.ts';
+import { TEMPLATES, buildTemplate } from '../lib/game/templates.ts';
+import { h } from './dom.ts';
+import { pounds } from './picker.ts';
+import { makeWindow } from './report.ts';
+import { MOST_SAVED, type Shelf } from './saved.ts';
+
+/** `terms`: the batch of the sandbox, which the costs are for. */
+export interface StartHooks { load(d: MotorDesign, head: string): void; shelf: Shelf; terms(): Terms }
+const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 300 }) : setTimeout(f, 16));
+/** The motor cut along its axis. All of the list are drawn to one scale, `span` mm wide, unless one is longer. */
+const drawn = (d: MotorDesign, span = 1620, tall = 360) => { const { svg, box: [x, y, w, t] } = motorSection(d), W = Math.max(span, w), H = Math.max(tall, t); return `<svg class="side" viewBox="${x} ${y - (H - t) / 2} ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${svg}</svg>`; };
+const COLS = ['Motor', 'Cut open, all to one scale', 'Thrust', 'Size', 'Mass', 'Impulse', 'Burn', 'Peak thrust', 'Cost of one'];
+
+export function makeStart(hooks: StartHooks) {
+  const win = makeWindow('start', 'Start from'); let tab: 'ready' | 'saved' = 'ready', run = 0;
+  /** One motor. Its pictures and numbers come when the page has a moment for them. */
+  const row = (name: string, say: string, learn: string, of: () => MotorDesign, open: (d: MotorDesign) => void, more: Node[] = []) => {
+    const cell = (c: string) => h('span', { className: c }), pic = cell('pic'), line = cell('curve'), nums = COLS.slice(3).map((t) => h('span', { className: 'n', 'data-t': t }, '…')), b = h('button', { type: 'button', className: 'mot', onclick: () => open(of()) }, h('span', { className: 'what' }, h('b', {}, name), ...(say ? [h('span', {}, say)] : []), ...(learn ? [h('small', {}, learn)] : [])), pic, line, ...nums);
+    return { li: h('li', {}, b, ...more), fill() { const d = of(), f = factsOf(d), T = 1.04 * f.f.burnTime; pic.innerHTML = drawn(d); line.innerHTML = trace(f.f, T, 1.1 * f.thrust, 80, 34); [`⌀ ${Math.round(d.caseOd)} × ${Math.round(f.length)} mm`, `${f.mass.toFixed(f.mass < 10 ? 1 : 0)} kg`, `${f.impulse.toFixed(f.impulse < 20 ? 1 : 0)} kN·s`, `${f.time.toFixed(1)} s`, `${f.thrust.toFixed(1)} kN`, pounds(planOf(d, f.bb, hooks.terms()).cost)].forEach((t, i) => { nums[i].textContent = t; }); } };
+  };
+  const paint = (focus = false) => {
+    const mine = ++run, all = hooks.shelf.all, ready = tab === 'ready'; win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Where to start' }, ...([['ready', 'Ready-made motors'], ['saved', `Saved designs (${all.length})`]] as const).map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(true); } }))));
+    const rows = ready ? TEMPLATES.map((t) => row(t.name, t.say, t.learn, () => buildTemplate(t), (d) => { win.close(); hooks.load(d, `${t.name} is on the bench.`); }))
+      : all.map((s) => row(s.name, '', '', () => s.d, (d) => { win.close(); hooks.load(d, `${s.name} is on the bench.`); }, [h('span', { className: 'acts' }, h('input', { type: 'text', className: 'words', defaultValue: s.name, maxLength: 24, autocomplete: 'off', title: 'Give it another name', 'aria-label': `Another name for ${s.name}`, onchange: (e: Event) => hooks.shelf.rename(s, (e.currentTarget as HTMLInputElement).value) }), h('button', { type: 'button', textContent: 'Delete', 'aria-label': `Delete ${s.name}`, onclick: () => hooks.shelf.remove(s) }))]));
+    win.body.replaceChildren(h('p', {}, ready ? 'Take one of these motors and make it yours: every part of it can be changed. It opens in the sandbox. The motor of your contract stays as it is.' : all.length ? `Your designs stay in this browser, ${MOST_SAVED} at the most. Compare in the results puts up to four of them side by side.` : 'Nothing is saved yet. Save, beside Start from, keeps the motor on the bench.'), ...(rows.length ? [h('div', { className: 'mot-h', 'aria-hidden': 'true' }, ...COLS.map((c) => h('span', {}, c))), h('ul', { className: `motors ${tab}` }, ...rows.map((r) => r.li))] : []));
+    if (focus) win.top.querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); let i = 0; const next = () => { if (mine !== run || !win.box.open || i >= rows.length) return; rows[i++].fill(); idle(next); }; idle(next);
+  };
+  hooks.shelf.changed(() => { if (win.box.open && tab === 'saved') paint(); }); win.box.addEventListener('close', () => { run++; });
+  return { open(t: 'ready' | 'saved' = 'ready') { tab = t; win.open(); paint(); win.body.querySelector<HTMLElement>('.mot')?.focus({ preventScroll: true }); } };
+}
