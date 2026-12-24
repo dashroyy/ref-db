@@ -11,16 +11,18 @@ import { RIG, reportRows } from '../lib/game/record.ts';
 import type { HotWall } from '../lib/game/hotwall.ts';
 import { explained, marksOf, pathOf, spanOf, whyApart, windowOf, type Look, type Stand } from './trace.ts';
 import { makeCompare } from './compare.ts';
+import { makeOverTemp } from './overtemp.ts';
 import type { Shelf } from './saved.ts';
 import { phone } from './size.ts';
 import { firm } from './company.ts';
 
-export type Tab = 'test' | 'results' | 'losses' | 'what' | 'compare';
+export type Tab = 'test' | 'results' | 'temps' | 'losses' | 'what' | 'compare';
 /** `plan` and `taken`: the record of the drawn motor, and that of the firing on the stand if there is one. `outside`: MPa. `motor`: which one it was. `burn`: what the heat did to its case. */
-export interface Now extends Of { when: string; sandbox: boolean; checked: boolean; mass: Record<string, number>; plan: Stand; taken: Stand | null; outside: number; motor: string; save(): void; burn: HotWall | null }
+export interface Now extends Of { when: string; sandbox: boolean; checked: boolean; called: boolean; // called: the first firing has locked the call, or there is none
+  mass: Record<string, number>; plan: Stand; taken: Stand | null; outside: number; motor: string; save(): void; burn: HotWall | null }
 export interface ReportHooks { site: string; now(): Now; /** The data sheet, in a window of its own. */ sheet(): void; load(d: MotorDesign): void; pinned(p: { name: string; f: Firing } | null): void; shelf: Shelf }
 
-const TABS: [Tab, string][] = [['test', 'Test report'], ['results', 'Results'], ['losses', 'Losses'], ['what', 'What if'], ['compare', 'Compare']];
+const TABS: [Tab, string][] = [['test', 'Test report'], ['results', 'Results'], ['temps', 'Temperature'], ['losses', 'Losses'], ['what', 'What if'], ['compare', 'Compare']];
 
 /** A window over the page: a title, a close button and a body. Escape and a click outside close it. */
 export function makeWindow(id: string, title: string) {
@@ -99,12 +101,15 @@ export function makeReport(hooks: ReportHooks) {
     const steps = whatIfSteps(n.d, n.sandbox, 20, by, terms), rows: Change[] = [], next = () => { if (mine !== job || !win.box.open) return; rows.push(steps[rows.length]()); if (rows.length < steps.length) setTimeout(next); else { known = { d: n.d, sandbox: n.sandbox, by, o: terms, rows }; show(rows); } }; setTimeout(next);
   };
 
+  // ---- the motor over temperature ----
+  const warm = makeOverTemp(() => win.box.open && tab === 'temps'), temps = (n: Now) => warm.paint(win.body, { d: n.d, bb: n.bb, order: terms, sandbox: n.sandbox, checked: n.checked, called: n.called });
+
   // ---- saved designs ----
   const sides = makeCompare(win.body, { shelf: hooks.shelf, load: (d) => { win.close(); hooks.load(d); }, pinned: hooks.pinned }), compare = (n: Now) => sides.paint({ d: n.d, mass: n.mass, bb: n.bb, order: terms, terms: n.made?.t ?? termsOf(12), hide: !n.sandbox && !n.checked });
 
   const paint = () => {
-    job++; const n = hooks.now(); terms = n.order ?? CONTRACT; sides.stop(); const at = (document.activeElement as HTMLElement | null)?.dataset?.tab; if (tab !== 'compare' || page !== tab) win.body.replaceChildren(); page = tab; win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => { const b = h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(); win.body.scrollTop = 0; } }); b.dataset.tab = k; return b; })));
-    ({ test, results, losses: lost, what, compare })[tab](n); if (at) win.top.querySelector<HTMLElement>(`[data-tab=${at}]`)?.focus();
+    job++; const n = hooks.now(); terms = n.order ?? CONTRACT; sides.stop(); warm.stop(); const at = (document.activeElement as HTMLElement | null)?.dataset?.tab; if (tab !== 'compare' || page !== tab) win.body.replaceChildren(); page = tab; win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => { const b = h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(); win.body.scrollTop = 0; } }); b.dataset.tab = k; return b; })));
+    ({ test, results, temps, losses: lost, what, compare })[tab](n); if (at) win.top.querySelector<HTMLElement>(`[data-tab=${at}]`)?.focus();
   };
   return { open(t: Tab) { tab = t; win.open(); paint(); }, get isOpen() { return win.box.open; } };
 }
