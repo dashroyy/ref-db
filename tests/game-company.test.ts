@@ -27,13 +27,13 @@ test('a name is cut by characters', () => {
 
 test('the mark', () => {
   assert.deepEqual(['Tarnwick Motors', 'Skerrow', 'corrow & vale', '7 Hills', 'X', '&&&', '', '🚀', 'Ångström works', 'ßen'].map(lettersOf), ['TM', 'SK', 'CV', '7H', 'X', 'RM', 'RM', 'RM', 'ÅW', 'SS']); assert.equal(cleanLetters(' a b c'), 'AB'); assert.equal(cleanLetters(3), '');
-  assert.deepEqual(readMark({ letters: 'tm', shape: 'nose', hue: 725 }), { letters: 'TM', shape: 'nose', hue: 5 }); for (const v of [null, 1, 'x', [], {}, { shape: 'constructor', hue: NaN, letters: {} }, { shape: '__proto__', hue: Infinity }]) assert.deepEqual(readMark(v), { letters: 'RM', shape: 'plate', hue: 205 });
+  assert.deepEqual(readMark({ text: 'tm', shape: 'nose', hue: 725 }), { text: 'TM', shape: 'nose', hue: 5 }); for (const v of [null, 1, 'x', [], {}, { shape: 'constructor', hue: NaN, text: {} }, { shape: '__proto__', hue: Infinity }]) assert.deepEqual(readMark(v), { text: 'RM', shape: 'plate', hue: 205 });
   assert.equal(Object.keys(SHAPES).length, 6); assert.equal(readMark({ hue: -10 }).hue, 350);
 });
 
 test('the company out of a store: anything goes in, nothing is thrown', () => {
-  for (const s of JUNK) assert.equal(readCompany(s as string), null, String(s)); const c = { name: 'Tarnwick Motors', mark: { letters: 'TM', shape: 'hex' as const, hue: 140 }, founded: '2026-12-24' }; assert.deepEqual(readCompany(JSON.stringify(c)), c);
-  assert.deepEqual(readCompany('{"name":"  Skerrow\\u202e ","mark":7,"founded":"2026-02-31","x":1}'), { name: 'Skerrow', mark: { letters: 'SK', shape: 'plate', hue: 205 }, founded: '' }); const none = readCompany('{"name":""}')!; assert.equal(none.name, ''); assert.equal(titleOf(none), 'Your company'); assert.equal(titleOf(null), 'Your company'); assert.equal(none.mark.letters, 'YC');
+  for (const s of JUNK) assert.equal(readCompany(s as string), null, String(s)); const c = { name: 'Tarnwick Motors', mark: { text: 'TM', shape: 'hex' as const, hue: 140 }, founded: '2026-12-24' }; assert.deepEqual(readCompany(JSON.stringify(c)), c);
+  assert.deepEqual(readCompany('{"name":"  Skerrow\\u202e ","mark":7,"founded":"2026-02-31","x":1}'), { name: 'Skerrow', mark: { text: 'SK', shape: 'plate', hue: 205 }, founded: '' }); const none = readCompany('{"name":""}')!; assert.equal(none.name, ''); assert.equal(titleOf(none), 'Your company'); assert.equal(titleOf(null), 'Your company'); assert.equal(none.mark.text, 'YC');
   const seen = new Set<string>(); for (let i = 0; i < 400; i++) { const q = ideaFor(stream(i, 3)); seen.add(q.name); assert.equal(cleanName(q.name), q.name); assert.deepEqual(readMark(q.mark), q.mark); } assert.ok(seen.size > 80); assert.ok(ideaFor(() => 1).name && ideaFor(() => 0).name); assert.ok(HUES.length >= 6);
 });
 
@@ -104,7 +104,7 @@ test('the size of the company grows with its record, and standing with the medal
 });
 
 test('what a table for everyone would need, and what a link never carries', () => {
-  const c = readCompany(JSON.stringify({ name: 'Tarnwick Motors', mark: { letters: 'TM', shape: 'hex', hue: 5 }, founded: '2026-12-24' }))!, d = CONTRACT.rival.design, e = entryOf(c, done('2-aaaaa', 70), d); assert.deepEqual({ ...e, design: '' }, { company: 'Tarnwick Motors', mark: c.mark, code: '2-aaaaa', v: GENERATOR, design: '' }); assert.deepEqual(readLink(e.design), readLink(entryOf(null, done('2-aaaaa', 70), d).design)); assert.ok(readLink(e.design)); assert.ok(!('total' in e)); assert.ok(!JSON.stringify(readLink(e.design)).includes('Tarnwick')); assert.equal(entryOf(null, done('2-aaaaa', 70), d).company, 'Your company');
+  const c = readCompany(JSON.stringify({ name: 'Tarnwick Motors', mark: { text: 'TM', shape: 'hex', hue: 5 }, founded: '2026-12-24' }))!, d = CONTRACT.rival.design, e = entryOf(c, done('2-aaaaa', 70), d); assert.deepEqual({ ...e, design: '' }, { company: 'Tarnwick Motors', mark: c.mark, code: '2-aaaaa', v: GENERATOR, design: '' }); assert.deepEqual(readLink(e.design), readLink(entryOf(null, done('2-aaaaa', 70), d).design)); assert.ok(readLink(e.design)); assert.ok(!('total' in e)); assert.ok(!JSON.stringify(readLink(e.design)).includes('Tarnwick')); assert.equal(entryOf(null, done('2-aaaaa', 70), d).company, 'Your company');
   const s = { lines: [] } as unknown as Score, plain = shareText(done('2-aaaaa', 70), s), named = shareText(done('2-aaaaa', 70), s, 'Tarnwick Motors'); assert.equal(named, `Tarnwick Motors. ${plain}`); assert.ok(!named.split('\n')[2].includes('Tarnwick'));
 });
 

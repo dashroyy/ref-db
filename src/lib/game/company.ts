@@ -47,10 +47,10 @@ export const SHAPES = {
 } as const;
 export type ShapeKey = keyof typeof SHAPES;
 export const HUES: [name: string, hue: number][] = [['Red', 4], ['Rust', 22], ['Ochre', 44], ['Moss', 82], ['Green', 140], ['Teal', 175], ['Blue', 205], ['Navy', 228], ['Violet', 270], ['Plum', 315]];
-export interface Mark { letters: string; shape: ShapeKey; hue: number }
+export interface Mark { text: string; shape: ShapeKey; hue: number }
 /** A mark out of anything: what is wrong in it is replaced. */
 export function readMark(v: unknown): Mark {
-  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, hue = typeof o.hue === 'number' && Number.isFinite(o.hue) ? ((Math.round(o.hue) % 360) + 360) % 360 : HUES[6][1]; return { letters: cleanLetters(o.letters) || 'RM', shape: typeof o.shape === 'string' && Object.hasOwn(SHAPES, o.shape) ? (o.shape as ShapeKey) : 'plate', hue };
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, hue = typeof o.hue === 'number' && Number.isFinite(o.hue) ? ((Math.round(o.hue) % 360) + 360) % 360 : HUES[6][1]; return { text: cleanLetters(o.text) || 'RM', shape: typeof o.shape === 'string' && Object.hasOwn(SHAPES, o.shape) ? (o.shape as ShapeKey) : 'plate', hue };
 }
 
 /** `name`: '' for a company that the player did not want to name. `founded`: the date in UTC, YYYY-MM-DD. */
@@ -59,13 +59,13 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d
 /** The company out of what was stored. Null if there is none yet, and then the page asks. */
 export function readCompany(text: string | null | undefined): Company | null {
   let v: unknown; try { v = JSON.parse(text ?? ''); } catch { return null; } if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const o = v as Record<string, unknown>; if (typeof o.name !== 'string') return null;
-  const name = cleanName(o.name), m = (o.mark && typeof o.mark === 'object' ? o.mark : {}) as Record<string, unknown>; return { name, mark: readMark({ ...m, letters: cleanLetters(m.letters) || lettersOf(name || UNNAMED) }), founded: isDay(o.founded) ? o.founded : '' };
+  const name = cleanName(o.name), m = (o.mark && typeof o.mark === 'object' ? o.mark : {}) as Record<string, unknown>; return { name, mark: readMark({ ...m, text: cleanLetters(m.text) || lettersOf(name || UNNAMED) }), founded: isDay(o.founded) ? o.founded : '' };
 }
 export const titleOf = (c: Company | null) => c?.name || UNNAMED;
 // Invented, all of them: a place that is on no map that we know, and what a small firm calls itself
 const PLACES = ['Tarnwick', 'Skerrow', 'Dunmarrow', 'Eskgarth', 'Quernby', 'Larkfell', 'Ormsgarth', 'Thornholt', 'Wexmoor', 'Harrowby', 'Penhallick', 'Brackendale', 'Fennimoor', 'Strathmarl', 'Cawdale', 'Millrigg'], TRADES = ['Motors', 'Motor Company', 'Rocket Works', 'Propulsion', 'Rocketry', '& Sons, Motors', '& Sisters', 'Thrust Co.'];
 /** An invented name with a mark, for a player who does not want to think of one. `dice`: 0 to 1. */
-export function ideaFor(dice: () => number): { name: string; mark: Mark } { const pick = <T,>(a: readonly T[]) => a[Math.min(a.length - 1, Math.floor(dice() * a.length))], name = `${pick(PLACES)} ${pick(TRADES)}`; return { name, mark: { letters: lettersOf(name), shape: pick(Object.keys(SHAPES) as ShapeKey[]), hue: pick(HUES)[1] } }; }
+export function ideaFor(dice: () => number): { name: string; mark: Mark } { const pick = <T,>(a: readonly T[]) => a[Math.min(a.length - 1, Math.floor(dice() * a.length))], name = `${pick(PLACES)} ${pick(TRADES)}`; return { name, mark: { text: lettersOf(name), shape: pick(Object.keys(SHAPES) as ShapeKey[]), hue: pick(HUES)[1] } }; }
 
 // ---- what an order pays ----
 
