@@ -13,6 +13,7 @@ import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { makeStress } from './stress.ts';
 import { SENSOR, VIEW_ID, applyView, iron, onScale, scaleAt, type View } from './views.ts';
+import { SURFACES, emissivity, reads } from '../lib/game/radiate.ts';
 import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, icon, label } from './icons.ts';
 import { makeCube } from './cube.ts';
@@ -155,7 +156,7 @@ function start() {
     const open = !!cond.cracks && cond.cracks.depth >= 0.999 * bb.web; /* a crack through to the insulation leaves it bare from ignition */ burn = !own_ || f.burst || f.burnTime < 0.05 ? null : ((unit?.result?.heat as { wall?: HotWall } | null | undefined)?.wall ?? hotWall(D, f, open ? bb.web : 0, caseLimit(D, terms()), strengths(D, cond.built, cond.weldFlaw ?? 0)));
   };
   let mode: 'studio' | 'range' = 'studio', q: Q = 'high', shot: Shot = 'own', t = -1e9, firing: Firing | null = null, speed = 1, speedTo = 1, shake = 0, clock = 0, expo = 1, calm = reduce, playing = false, webT = 0;
-  let view: View = 'normal', sensors = false, wide = true, skip = false, heat: Heat | null = null, layer: 'none' | 'flow' | 'map' | 'wear' | 'stress' = 'none', flowOf: FlowOf = 'mach', fan: Firing[] = [];
+  let view: View = 'normal', sensors = false, wide = true, asRead = false, camE = 0.95 /* the infrared camera shows what it reads, and the emissivity that is set in it */, skip = false, heat: Heat | null = null, layer: 'none' | 'flow' | 'map' | 'wear' | 'stress' = 'none', flowOf: FlowOf = 'mach', fan: Firing[] = [];
 
   // ---- the picture ----
   let composer!: EffectComposer, renderPass!: RenderPass, ao: GTAOPass | null = null, finish!: ShaderPass, sensor: ShaderPass | null = null, bloom: UnrealBloomPass | null = null;
@@ -470,10 +471,21 @@ function start() {
   /** When and where the case is hottest, for the infrared camera, and the moment that the sensor plot marks. */
   const peakOf = () => { const x = mode === 'studio' ? bench : heat; return x && x.bond.peak > x.tempC + 5 ? { ...x.bond, t: x.bond[x.bond.at].when, end: x.end } : null; };
   const caseSays = () => { const q = peakOf(); if (!q) return ''; const by = q.t - q.end; return ` The case is hottest ${q.at === 'ends' ? 'at the ends' : 'behind the charge'}, under its insulation: ${q.peak.toFixed(0)} °C, ${by > 1 ? `${by.toFixed(0)} s after the burn` : `at ${q.t.toFixed(1)} s`}. A dot marks it on the sensor plot.`; };
+  /** The two pictures of the infrared camera: the temperature itself, or what a camera makes of it that has one emissivity set for all that it sees. */
+  const irChoice = () => {
+    const pick = h('select', { 'aria-label': 'Shown by the infrared camera' }, ...([['', 'Temperature'], ['1', 'What the camera reads']] as const).map(([v, n]) => h('option', { value: v, selected: !!v === asRead }, n))); pick.onchange = () => { asRead = !!pick.value; legend(); wake(20); };
+    if (!asRead) return h('div', { className: 'ir' }, pick); const set = h('input', { type: 'text', id: 'ir-e', inputMode: 'decimal', autocomplete: 'off', value: camE.toFixed(2) }); set.onchange = () => { const v = Number(set.value.replace(',', '.')); if (set.value.trim() && Number.isFinite(v)) camE = Math.min(1, Math.max(0.1, v)); set.value = camE.toFixed(2); wake(20); };
+    return h('div', { className: 'ir' }, pick, h('label', { htmlFor: 'ir-e' }, 'Emissivity set'), set, h('p', {}, 'Bare metal sends out little heat and mirrors what is round it, so it reads wrong. Paint and carbon read nearly right. ', h('a', { href: `${site}motor/transient-thermal/#what-an-infrared-camera-reads`, target: '_blank', rel: 'noopener' }, 'Emissivity')));
+  };
+  /** What the infrared picture holds at the place under the pointer. */
+  const irAt = (name: string, hit: THREE.Intersection): string => {
+    const F = (mode === 'studio' ? studio : range).field, m = hit.object as THREE.Mesh, has = m.userData.part === 'charge' ? 'charge' : F.stuff.get((m.userData.plain ?? m.material) as THREE.Material); if (!has) return ''; const [T, top] = F.at(m.worldToLocal(hit.point.clone()), has), e = emissivity(SURFACES[F.skins[has].skin], 'camera', top);
+    return `${name}: ${deg(Math.round(T))}, reads ${deg(Math.round(reads(T, e, camE)))} with ${camE.toFixed(2)} set, emissivity ${e.toFixed(2)}, ${SURFACES[F.skins[has].skin].name.toLowerCase()}`;
+  };
   const legend = () => {
     const box = $('legend'); box.hidden = true; const Q5 = [0, 0.25, 0.5, 0.75, 1]; /** The key of a plot: its name, what is shown for which case, the colours with their numbers from low to high, and a note. */
     const put = (title: string, of: string, scale: ((x: number) => number[]) | null, ends: string[], note: string, ...more: Node[]) => { box.hidden = false; box.replaceChildren(h('b', {}, title), ...(of ? [h('div', { className: 'case' }, of)] : []), ...(scale ? [h('div', { className: 'plot-key' }, h('div', { className: 'bar' }), h('div', { className: 'ends' }, ...ends.map((e) => h('span', {}, e))))] : []), h('small', { id: 'l-note' }, note), ...more); if (scale) (box.querySelector('.bar') as HTMLElement).style.setProperty('--steps', steps(scale)); };
-    if (view === 'ir') put('Infrared camera', `Temperature, ${mode === 'studio' ? 'firing at 20 °C' : `motor at ${deg(soak())}`}`, iron, Q5.map((x) => `${scaleAt(x, span(), wide)}${x === 1 ? ' °C' : ''}`), `${mode === 'studio' ? `Calculated for a firing at 20 °C. ${making ? 'In Design you can move the time and see' : 'Move the time to see'} the heat soak through.` : 'Case and nozzle are calculated. The exhaust and the ground are drawn.'}${bareCase(mode === 'studio' ? D : shotDesign()) ? ' Hot bands: bare insulation at gaps and burning ends. Real bands are wider and cooler.' : ''}${caseSays()}`, h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; legend(); } }));
+    if (view === 'ir') put('Infrared camera', `${asRead ? 'What the camera reads' : 'Temperature'}, ${mode === 'studio' ? 'firing at 20 °C' : `motor at ${deg(soak())}`}`, iron, Q5.map((x) => `${scaleAt(x, span(), wide)}${x === 1 ? ' °C' : ''}`), asRead ? 'Worked out from the calculated temperatures. What bare metal mirrors is drawn.' : `${mode === 'studio' ? `Calculated for a firing at 20 °C. ${making ? 'In Design you can move the time and see' : 'Move the time to see'} the heat soak through.` : 'Case and nozzle are calculated. The exhaust and the ground are drawn.'}${bareCase(mode === 'studio' ? D : shotDesign()) ? ' Hot bands: bare insulation at gaps and burning ends. Real bands are wider and cooler.' : ''}${caseSays()}`, irChoice(), h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; legend(); } }));
     else if (view === 'uv') put('Ultraviolet camera', '', (x) => [x * x * 0.8 + 0.1 * x, x * x * 0.7, x], ['Dark', 'Bright'], 'Drawn. The flame is bright in UV, and cool smoke does not hide it here.');
     else if (view === 'lamp') put('UV lamp and penetrant', '', null, [], 'Example: a case with a missed weld flaw, not your motor. Dye bleeds out of the flaw and glows green. It only finds flaws that are open to the surface.', h('a', { href: `${site}make/ndt/`, target: '_blank', rel: 'noopener' }, 'NDT'));
     else if (mode === 'range' && cfd) put(QUANTITIES.find(([v]) => v === exhaust.quantity)![1], 'CFD of this motor', turbo, cfdEnds, pointed || CFD_NOTE);
@@ -510,7 +522,7 @@ function start() {
   let room = true /* until the browser refuses to store a design */, hinted = '', onPart = '', resting = 0; const keeps = (() => { try { localStorage.setItem('refdb-motor-try', '1'); localStorage.removeItem('refdb-motor-try'); return true; } catch { return false; } })();
   const hint = (t: EventTarget | null) => { const e = (t as Element | null)?.closest?.<HTMLElement>('[title], [data-say]:not(.q)'); hinted = !e ? '' : e.dataset.say ? `${e.dataset.word}: ${e.dataset.say}` : e.title; wake(1); };
   document.addEventListener('pointerover', (e) => hint(e.target)); document.addEventListener('focusin', (e) => hint(e.target)); canvas.addEventListener('pointerleave', () => { clearTimeout(resting); onPart = ''; });
-  canvas.addEventListener('pointermove', (e) => { clearTimeout(resting); if (mode === 'studio' && !making && !stress.on && !e.buttons) resting = window.setTimeout(() => { toRay(e); const k = ray.intersectObject(studio.pickable(), true)[0]?.object.userData.part as PartKey | undefined, p = k && parts()[k]; onPart = p ? `${p.name}: ${brief()[k]}. Click to select it.` : ''; wake(1); }, 90); });
+  canvas.addEventListener('pointermove', (e) => { clearTimeout(resting); if (view === 'ir' && !making && !e.buttons) resting = window.setTimeout(() => { toRay(e); const q = ray.intersectObjects((mode === 'studio' ? studio : range).field.parts, false).find((v) => v.object.visible && v.object.parent?.visible !== false), k = q?.object.userData.part as PartKey | undefined; onPart = q && k ? irAt(parts()[k]?.name ?? '', q) : ''; wake(1); }, 90); else if (mode === 'studio' && !making && !stress.on && !e.buttons) resting = window.setTimeout(() => { toRay(e); const k = ray.intersectObject(studio.pickable(), true)[0]?.object.userData.part as PartKey | undefined, p = k && parts()[k]; onPart = p ? `${p.name}: ${brief()[k]}. Click to select it.` : ''; wake(1); }, 90); });
   /** A word on what has just been done, in the bar at the bottom and for a screen reader. */
   let spoken = { s: '', until: 0 }; const say = (s: string) => { num('said', s); spoken = { s, until: performance.now() + 6000 }; wake(1); };
   const tellBar = () => {
@@ -772,7 +784,7 @@ function start() {
     finish.uniforms.uHaze.value = mode === 'range' && !calm && A.z < 1 && B.z < 1 ? range.power : 0; finish.uniforms.uT.value = (mode === 'range' ? t + 60 : clock) % 100; finish.uniforms.uExp.value = expo; if (mode === 'range') { const l = range.lens; finish.uniforms.uVig.value = l.vignette; if (bloom) Object.assign(bloom, l.bloom); }
     since += dt; draw ??= mode === 'range' || busy || asked > 0 || turning > 0 || (view !== 'normal' && dev < 1) || since > 1;
     if (view !== 'normal' && draw) {
-      dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, lamp: 70 });
+      dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, sky: mode === 'studio' ? 20 : -5, lamp: 70, read: asRead ? camE : 0 });
       const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
     }
     if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; composer.render(); drawTags(); tellBar(); if (mode === 'studio') { cube.turn(cam); drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows

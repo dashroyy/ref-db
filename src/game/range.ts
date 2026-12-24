@@ -1,7 +1,7 @@
 // The test range: the stand under its shelter, sky, sun and floodlights, the wood round it, and the firing itself.
 import * as THREE from 'three';
 import { buildMotor, domeOf, nozzlePath, outlineOf, revolve, sizeOf, wallAt, FULL, HALF, type Motor } from './geometry.ts';
-import { dropView, glowing, makeField } from './views.ts';
+import { dropView, makeEmber, makeField, radiating } from './views.ts';
 import { crowdOf, makePlume } from './plume.ts';
 import type { Level, Smoke } from '../lib/game/exhaust.ts';
 import { makeGrit, makeSparks, makeTrails, stepPieces, type Piece } from './particles.ts';
@@ -26,7 +26,7 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
 
 /** `weak`: a computer without a graphics card of its own, which gets a coarser sky. */
 export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE.WebGLRenderer, weak = false) {
-  const field = makeField(), M = ownMaterials(shared); glowing(M.cone, field); glowing(M.graphite, field); faces(M, 0.035); field.u.uGlowK.value = 0.1; let design = first;
+  const field = makeField(), M = ownMaterials(shared); radiating(M, field); faces(M, 0.035); let design = first;
   const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0a0e15, 0.021);
   const rand = rng(9), add = <T extends THREE.Object3D>(o: T, p?: [number, number, number], shadow = true) => { if (p) o.position.set(...p); if (shadow) o.traverse((q) => { q.castShadow = q.receiveShadow = true; }); scene.add(o); return o; };
   const box = (w: number, h: number, d: number, m: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m), cast = M.concrete.clone(); cast.color.set(0xd2ccbe);
@@ -99,6 +99,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   const fires = [[0.35, 1], [1.7, 1.5], [3.7, 1]].map(([x, k]) => { const l = new THREE.PointLight(0xff9c4c, 0, 0, 2); l.position.copy(exit).add(new THREE.Vector3(x, 0.05, 0)); l.userData.k = k; scene.add(l); return l; });
   fires[1].shadow.mapSize.set(1024, 1024); fires[1].shadow.bias = -0.004; fires[1].shadow.normalBias = 0.03; fires[1].shadow.camera.near = 0.15; fires[1].shadow.camera.far = 22;
   const flash = new THREE.PointLight(0xffb070, 0, 0, 2); flash.position.set(0, AXIS + 0.2, 0.3); scene.add(flash);
+  const ember = makeEmber(field, flash); // hot parts in the picture, and the light of the hot nozzle after the burn
   const veil = makeVeil(), smoke = makeSmoke(1800, veil.deep), sparks = makeSparks(1200), grit = makeGrit(110), trails = makeTrails(24, smoke.u); scene.add(veil.mesh, veil.shade, smoke.mesh, sparks.mesh, grit.mesh, trails.mesh); // veil: the smoke of the burn; smoke: puffs that are small or on fire
   const blaze = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 0 }, uSize: { value: 1 } }, vertexShader: 'uniform float uSize; varying vec2 v; void main(){ v = position.xy; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += v * uSize; gl_Position = projectionMatrix * c; }', fragmentShader: 'uniform float uK; varying vec2 v; void main(){ float r = dot(v, v), a = max(0.0, 1.0 - r); gl_FragColor = vec4(vec3(1.0, 0.86, 0.62) * uK * a * a * exp(-r * 6.0), 1.0); }' })); blaze.visible = false; blaze.renderOrder = 7; scene.add(blaze); // the white flash of a burst, as the lens sees it: over everything
   smoke.u.uFrom.value.copy(exit);
@@ -161,7 +162,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   /** Put another motor on the stand. Its head stays on the load cell. */
   const setDesign = (d: MotorDesign) => {
     reset(); if (d !== design) { design = d; dress(M, d); mount(); } web = -1;
-    const { path, exitX } = nozzlePath(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
+    const { path, exitX } = nozzlePath(d); field.skin(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
     exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; { const c = crowdOf(d), o = c.n > 1 ? oneOf(d) : null, k = d.caseOd / 200, leg = o ? o.path.slice(o.lip).map(([x, r]): Pt => [x * k, r * k]) : []; lips = o ? leg[0][0] - 0.1 : Infinity; plume.size(d.exitD / 2000 / K, roomOf(0), c, fromExit(leg)); } plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); plume.u.uHot.value = 2500 + 0.45 * (prop.tFlame - 3100); plume.u.uReach.value = 51 * prop.glow ** 0.3; const clean = plume.u.uClean.value; plume.u.uThin.value = 6 + 9 * clean; plume.u.uTint.value.set(...((prop as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean])); /* a propellant may name the colour of its flame; without one, bare gas burns a little yellower than bright oxide */ flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
     fires.forEach((l, i) => l.position.copy(exit).add(new THREE.Vector3([0.35, 1.7, 3.7][i] * K, 0.05, 0)));
   };
@@ -220,6 +221,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
       // after a boost a low thrust that holds its level is a whole flame, only a smaller one. One that falls away gets thin
       const part = (x: number) => Math.min(1, Math.max(0, x)); high = Math.max(high, power); steady += (power - steady) * (1 - Math.exp(-dt / 0.5)); const holds = now && on && now.p > 1.5 && steady > 0 ? part((power / steady - 0.85) / 0.12) * part((0.75 - power / high) / 0.15) : 0; plume.set(power, at + 20, !f, Math.max(power, 0.5 * holds)); for (const l of fires) l.intensity = 30 * l.userData.k * K ** 1.2 * prop.glow * power * flick * see.light;
       flashK *= Math.exp(-dt * 16); flash.intensity = (calm ? 160 : 420) * flashK; smoke.u.uFlash.value = (calm ? 3 : 6) * flashK;
+      ember.step(own, hour, power, see.gain * air(), see.expo, flashK < 0.001 && !burstDone, exit, K, flameL);
       blaze.visible = flashK > 0.01; (blaze.material as THREE.ShaderMaterial).uniforms.uK.value = (calm ? 7 : 34) * flashK * air(); (blaze.material as THREE.ShaderMaterial).uniforms.uSize.value = sizeOf(design) * (3.6 - 0.8 * flashK); smoke.u.uGlow.value = power * flick * see.smoke; beamM.uniforms.uK.value = beams * (1 + 0.6 * Math.min(1, veil.count() / 300));
       if (power > 0.03) {
         // where the flame ends, what is left of it is smoke. It is thin while it is fast, and gathers further down the range

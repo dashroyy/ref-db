@@ -5,7 +5,7 @@ import { buildMotor, domeOf, gasWall, nozzlePath, overall, piecesOf, sectionOf, 
 import { chargeMesh, webField, webGrid, type ChargeMesh, type Cut } from './chargemesh.ts';
 import { bandOf, sizeLines, type Body, type V3 } from '../lib/game/view.ts';
 import type { BurnMap } from '../lib/grain.ts';
-import { dropView, glowing, makeField } from './views.ts';
+import { BENCH, dropView, makeField, radiating } from './views.ts';
 import { gasTemp } from '../lib/game/heat.ts';
 import { sectorOf } from '../lib/grain3d.ts';
 import { pressureRatio } from '../lib/nozzle.ts';
@@ -49,7 +49,7 @@ const BACK = [[0.145, 0.153, 0.161], [0.235, 0.247, 0.259]]; // the background, 
 export const WEAR_X = 8;
 
 export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Texture) {
-  const field = makeField(), M = ownMaterials(shared); glowing(M.cone, field); glowing(M.graphite, field); faces(M, 0.16);
+  const field = makeField(), M = ownMaterials(shared); radiating(M, field); faces(M, 0.16);
   const scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = 0.85; scene.background = new THREE.Color(0x1d1f21);
   const key = new THREE.SpotLight(0xfff1e0, 52, 0, 0.42, 1, 2); key.position.set(-1.6, 3.6, 2.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0002; key.shadow.normalBias = 0.004; key.shadow.camera.near = 1; key.shadow.camera.far = 9; key.shadow.radius = 5;
   const rim = new THREE.SpotLight(0xc4d8f0, 16, 0, 0.3, 1, 2); rim.position.set(1.6, 1.0, -3.4);
@@ -224,7 +224,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     const start = !cut && !whole; design = d; for (const m of made()) { dropView(m.group); root.remove(m.group); m.dispose(); } cut = whole = null;
     const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (start) { fit = fitTo; mid = middle(); } place(); dress(M, d);
     firing = null; axes(); web = burning = 0; webs = undefined; active();
-    field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, bell); updateFlow(0); setWear(); mark3(); show();
+    field.skin(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, bell); updateFlow(0); setWear(); mark3(); show();
   };
   // One station of the charge, for a panel that shows its cross-section: a line on both cut faces and round the case, and the edge of the port there
   let station: number | null = null; const ruler = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: new THREE.Color(0.5, 1.5, 3) })); ruler.visible = false; ruler.frustumCulled = false; ruler.raycast = () => {}; root.add(ruler);
@@ -264,10 +264,11 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     setSection(v: boolean) { section = v; mark3(); if (!v) { flow.visible = mapMesh.visible = false; wearOn = false; setWear(); } show(); }, get section() { return section; }, setExplode(v: boolean, jump = false) { explodeTo = v ? 1 : 0; if (jump) { explode = explodeTo; for (const m of made()) m.explode(explode); show(); } },
     setFlow(v: boolean) { flow.visible = v; if (v) { section = true; show(); } }, get machMax() { return machMax; }, get mach() { return { X, mach }; },
     /** Burned web (mm), whether it burns, and the web of each length (`webs` of the frame). The glow is dimmed under the coloured layers, so that they can be read. */
-    setWeb(y: number, b: number, of?: ArrayLike<number>) { web = y; webs = of; burning = b; field.u.uGlowK.value = dim() === 1 ? 0.10 : 0; active(); fresh = true; if (flow.visible) updateFlow(y); },
+    setWeb(y: number, b: number, of?: ArrayLike<number>) { web = y; webs = of; burning = b; active(); fresh = true; if (flow.visible) updateFlow(y); },
     refreshFlow() { updateFlow(web); },
     /** One step of what moves by itself: the zoom, the explosion, the highlight and the flow. Returns true while something does. */
     step(dt: number): boolean {
+      field.shine(dim() < 1 ? 0 : burning ? 20 : BENCH, 2, 60); // hot parts: held back while the motor burns, then as in a bright room
       clock.value = (clock.value + dt) % 600;
       let busy = flow.visible || hi.opacity > 0.004; hi.opacity += (0 - hi.opacity) * (1 - Math.exp(-2.2 * dt));
       const m = middle(); if (!held && Math.abs(fit / fitTo - 1) + Math.abs(mid - m) > 1e-4) { const k = 1 - Math.exp(-7 * dt); fit += (fitTo - fit) * k; mid += (m - mid) * k; place(); busy = fresh = true; }
