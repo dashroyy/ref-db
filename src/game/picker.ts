@@ -113,7 +113,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   list.addEventListener('click', (ev) => { const e = of(ev.target); if (!e) return; if (finger && near !== e) attempt(e); else if (!finger) use(e); });
   list.addEventListener('keydown', (ev) => {
     const e = of(ev.target), i = all.indexOf(e!), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[ev.key]; if (i < 0 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (to !== undefined) { ev.preventDefault(); all[to]?.row.focus(); all[to]?.row.scrollIntoView({ block: 'nearest' }); } else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) use(e); }
+    if (to !== undefined) { ev.preventDefault(); all[to]?.row.focus(); all[to]?.row.scrollIntoView({ block: 'nearest' }); } else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) use(want ?? e); /* the one that the page shows, which the pointer may have chosen */ }
   });
   box.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || ev.defaultPrevented) return; ev.preventDefault(); ev.stopPropagation(); leave(true); });
   // whatever is done elsewhere is done to the motor as it is, so the one that is tried goes first
