@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
+import { choiceOf } from '../src/lib/game/options.ts';
+import { overall } from '../src/lib/game/outline.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
 import { setMake } from '../src/lib/game/make.ts';
 import { fire, propOf, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
@@ -49,10 +51,21 @@ test('the numbers in the texts of the lessons are those of the model, and what a
   // the bands stand for the same time of burning, whatever it is, and the steel of the metal lesson is the low-alloy one
   assert.match(of('port').hint, /each one is the same time of burning/); assert.equal(of('metal').start.caseMat, 's4130'); assert.match(of('metal').task, /low-alloy steel/);
 });
+test('the lessons on the new choices: the numbers in their texts, and the easy way out does not meet the goals', () => {
+  const of = (key: string) => LESSONS.find((q) => q.key === key)!, look = (d: MotorDesign) => { const { f, bb } = at(d); return seen(d, f, bb); }, met = (key: string, d: MotorDesign) => { const s = look(d); return of(key).goals.map((g) => g.ok(s)); }, set = (d: MotorDesign, key: string, v: string) => choiceOf(key).set(d, v);
+  // two shapes: slots of the usual size are a start, and those of the hint do it
+  const two = of('levels'), slots = set(two.start, 'rear', 'slots'); assert.equal(met('levels', slots)[0], false); const p = two.answer.rear!.port as { slots: number; slotD: number }; assert.match(two.hint, new RegExp(`${p.slots} slots out to ${p.slotD} mm, over ${100 * two.answer.rear!.share}% of the length`)); assert.deepEqual(met('levels', { ...slots, rear: { share: 0.3, port: { ...slots.rear!.port, slots: p.slots, slotD: p.slotD } as typeof slots.port } }), [true, true]);
+  // the end burner: with the sizes that it comes with it is too hot, and with graphite the jet is too weak
+  const end = of('endburner'), burns = look(end.start).f.action; assert.ok(burns > 6 && burns < 7.5); assert.deepEqual(met('endburner', set(end.start, 'port', 'end')), [true, false, false]); assert.deepEqual(met('endburner', choose(end.answer, 'insert', 'graphite')), [true, false, true]); assert.match(end.hint, new RegExp(`about ${end.answer.insulation} mm, and the charge ${end.answer.grainLength} mm`));
+  // four nozzles: 120 mm too long before, and no steeper or contoured cone is short enough
+  const four = of('cluster'), long = overall(four.start).length - 1130; assert.ok(long > 120 && long < 125, String(long)); for (const d of [setField(four.start, 'coneDeg', 24, true), setField(four.start, 'coneDeg', 30, true), set(four.start, 'contour', 'bell'), set(four.start, 'nozzles', '2')]) assert.equal(met('cluster', d)[0], false); const lost = 100 * (1 - look(four.answer).f.impulse / look(four.start).f.impulse); assert.ok(lost > 2 && lost < 3, String(lost));
+  // two thicknesses: 2 mm without a look at the charge loses too many, and with X-ray it does not
+  const zones = of('zones'), thin = { ...setField(zones.answer, 'insulation', 2, true), hotInsulation: 9 }; assert.deepEqual(met('zones', zones.start), [false, true, true]); assert.deepEqual(met('zones', thin), [true, true, false]); assert.deepEqual(met('zones', setMake(thin, { charge: 'xray' })), [true, true, true]); assert.ok(look(zones.answer).f.propMass > look(zones.start).f.propMass + 3);
+});
 test('a goal that has the label of a row in the full results shows the same number', () => {
   const labels = new Set<string>(), cone = LESSONS.find((q) => q.key === 'cone')!, sizes = [112, 114, 120, 122].map((mm) => setField(cone.answer, 'exitD', mm, true)); for (const l of LESSONS) for (const d of [l.start, l.answer, ...(l === cone ? sizes : [])]) {
     const { f, bb } = at(d), s = seen(d, f, bb), rows = resultsOf({ d, f, bb, tempC: 20, dry: 18 }); for (const g of l.goals) { const r = rows.find((q) => g.label.startsWith(q.label)); if (!r) continue; labels.add(r.key); assert.equal(parseFloat(g.now(s)), parseFloat(r.value), `${l.key}, ${g.label}`); }
-  } assert.deepEqual([...labels].sort(), ['burst', 'exit', 'impulse', 'port']);
+  } assert.deepEqual([...labels].sort(), ['burst', 'exit', 'impulse', 'levels', 'port']);
 });
 test('a round bore can meet the nozzle line of the contract', () => { assert.ok(review(cut(3, 2)).checks.find((c) => c.key === 'nozzle')!.pass); });
 

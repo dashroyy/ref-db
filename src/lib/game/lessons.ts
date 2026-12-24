@@ -1,11 +1,12 @@
 // Short lessons at the bench. Each one starts from a motor with one fault and has goals that are measured on the design.
 // `answer` is one way to meet them; a test checks that the start misses a goal and the answer meets them all.
 import type { BurnBack } from '../grain.ts';
-import { CONTRACT, SANDBOX, caseLimit, choose, maxExpected, setField, setPort, startOf, tubeMass, weakJet } from './contract.ts';
+import { CONTRACT, SANDBOX, caseLimit, choose, maxExpected, setField, setPort, startOf, tidy, tubeMass, twoLevels, weakJet } from './contract.ts';
 import { bondOf, type Bond } from './heat.ts';
 import { fire, metalOf, type Firing, type MotorDesign } from './motor.ts';
 import { setMake } from './make.ts';
 import { oneIn, planOf, shareLost, termsOf } from './making.ts';
+import { overall } from './outline.ts';
 import type { Plan } from './plan.ts';
 
 /** What a goal can read: the design, its firing at 20 °C and its burn-back. The rest is worked out once, when it is asked for. `bond` is for the hottest firing. */
@@ -27,6 +28,9 @@ const cool: Goal = { label: 'Case within its limit, at +60 °C', now: (s) => `${
 const exit = (s: Seen) => weakJet(s.d, s.cold, s.bb).ratio; // the same number as in the order and in the full results
 
 const round = setPort(SANDBOX, 'circular'), thin = with_(SANDBOX, { wall: 0.8 }), bare = with_(SANDBOX, { insulation: 1.6 }), quick: MotorDesign = with_(with_(SANDBOX, { n: 0.6 }), { throatD: 46.5 }), heavy = with_(choose(SANDBOX, 'caseMat', 's4130'), { wall: 3 });
+const few: Goal = { label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLost(s.plan), s.plan.risk.n), ok: (s) => shareLost(s.plan) <= 1 / 200 };
+/** A round bore with room for a second shape, a charge in three pieces with thick insulation all along, and a charge without a port. */
+const slim = with_(round, { d: 60 }), thick = with_(round, { segments: 3, ends: 2, throatD: 40, insulation: 9, endInsulation: 11 }), full = choose(setPort(SANDBOX, 'end'), 'insert', 'tungsten');
 const pieces = with_(round, { segments: 3, ends: 2, throatD: 40 });
 
 export const LESSONS: Lesson[] = [
@@ -87,7 +91,7 @@ export const LESSONS: Lesson[] = [
   {
     key: 'seam', title: 'The seam nobody X-rayed', part: 'case', page: 'make/ndt', make: true, start: setMake(SANDBOX, { look: 'none' }),
     task: 'This case is rolled and welded, and nobody has looked into the seam. One motor in ten is lost, although each of them looks sound. Bring that below 1 in 200 and the burst factor to 1.5, for no more than £8,100 a motor in a batch of 12. The choices are in the Make tab.',
-    goals: [{ label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLost(s.plan), s.plan.risk.n), ok: (s) => shareLost(s.plan) <= 1 / 200 }, between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), { label: 'Cost of one motor ≤ £8,100', now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= 8100 }],
+    goals: [few, between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), { label: 'Cost of one motor ≤ £8,100', now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= 8100 }],
     hint: 'Compare two numbers on the drawing of the wall: the flaw that the inspection finds, and the smaller one that bursts the case. The first has to come below the second. Two inspections do it. So does ultrasonic, which finds 0.76 mm in any wall, if you make the wall a little thicker in Design.',
     why: 'A burst factor covers what is not known, but a deep flaw in a seam takes more than the whole factor. What counts is whether the inspection finds a flaw before it is large enough to burst the case. A thicker wall helps twice: the stress falls, and the critical flaw gets deeper. A proof test does the same job another way, because a case that has held more than the hottest peak has no flaw that would burst it at that temperature. A cold case is less tough, and the proof factor has to cover that too.',
     answer: setMake(with_(SANDBOX, { wall: 1.4 }), { look: 'ut' }),
@@ -98,5 +102,31 @@ export const LESSONS: Lesson[] = [
     goals: [between('Impulse at −40 °C', (s) => s.cold.impulse / 1e3, 75, Infinity, ' kN·s'), between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.5, '', 2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), cool, between('Port ÷ throat area', J, 2, Infinity, '', 2), between('Tube, liner, charge', (s) => tubeMass(s.d, s.f.propMass).total, -Infinity, 42, ' kg')],
     hint: 'Go in this order: port, throat, wall, insulation. Then take off mass where a goal has room to spare. "What if" in the full results shows which size does what.',
     why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the contract.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 855, throatD: 42 }),
+  },
+  {
+    key: 'levels', title: 'First a shove, then a steady push', part: 'charge', page: 'motor/propellant-grain', start: slim,
+    task: 'Some customers want two levels of thrust from one motor: a boost to get going, and a sustain to keep going. A round bore does the opposite and climbs. Give the nozzle end another shape, until the boost is at least twice the sustain and the sustain stays even.',
+    goals: [between('Boost ÷ sustain thrust', (s) => twoLevels(s.f).boost, 2, Infinity, '', 2), between('Evenness of the sustain', (s) => twoLevels(s.f).sustain, -Infinity, 2, '', 2)],
+    hint: 'Pick the charge and put slots at the nozzle end. They start with a large burning area and are gone early, and then the round bore burns on alone. For more boost, make them more and deeper: 10 slots out to 152 mm, over 30% of the length.',
+    why: 'Thrust follows the burning area. The slots add a lot of it at the start, for a short time, and the thick web of the round bore carries the rest of the burn. The price is a second core, and a case that is bare early behind the slots, so the insulation there has to be thick from the start.',
+    answer: tidy({ ...slim, rear: { share: 0.3, port: { kind: 'slots', slots: 10, coreD: 60, slotW: 12, slotD: 152 } } }),
+  },
+  {
+    key: 'endburner', title: 'Half a minute of thrust', part: 'charge', page: 'motor/charge-design', start: SANDBOX,
+    task: 'This motor is done in seven seconds. Make one of the same diameter that pushes gently for half a minute or more, with a jet that never leaves far below the outside pressure and a case within its limit.',
+    goals: [between('Action time', (s) => s.f.action, 30, Infinity, ' s'), between('Exit ÷ outside pressure', exit, 0.4, Infinity, '', 2), cool], hint: 'Pick the charge and choose the end burner: it burns like a cigarette, from the nozzle end to the front. Now a small throat has to last ten times as long, so choose tungsten for it. Then make the insulation about 11 mm, and the charge 250 mm.',
+    why: 'Without a port the flame has the whole length of the charge to cross, not only the web, so the time follows the length. The burning area is only the end face, so the thrust is low and the throat is small. In half a minute graphite would wear so far that the pressure falls away. And the case wall behind the flame is bare for longer and longer, so the insulation is thick.', answer: with_(full, { insulation: 11, endInsulation: 11, grainLength: 250 }),
+  },
+  {
+    key: 'cluster', title: 'Short of room', part: 'closure', page: 'motor/nozzle', start: SANDBOX,
+    task: 'The place for this motor is 1,130 mm long, and the motor is over 120 mm longer. Make it fit, and keep 76 kN·s. The charge can stay as it is.',
+    goals: [between('Length of the motor', (s) => overall(s.d).length, -Infinity, 1130, ' mm', 0), between('Total impulse', impulse, 76, Infinity, ' kN·s')], hint: 'The exit cone is the part to shorten. A steeper cone is shorter, but not by enough. Pick the closure and give it four nozzles: each cone has half the diameter, so it needs half the length.',
+    why: 'Four small throats together let out as much gas as one large one, and each has a cone of half the size. The price is more wall for the same gas: more friction, more heat, and throats that open faster because the same wear takes more of a small throat. That costs two or three parts in a hundred of the impulse, and more work.', answer: tidy({ ...SANDBOX, nozzles: 4 }),
+  },
+  {
+    key: 'zones', title: 'Thick only where it has to be', part: 'insulation', page: 'motor/insulation', start: thick,
+    task: 'Between the segments of this charge the insulation is bare from ignition, so it has to be thick there. Behind the segments the charge covers it for most of the burn, and there the thick rubber only takes the place of propellant. Get 35 kg of propellant into the same case, with the case within its limit and no more than 1 motor in 200 lost.',
+    goals: [between('Propellant', (s) => s.f.propMass, 35, Infinity, ' kg'), cool, few], hint: 'Pick the insulation and choose two thicknesses. Keep 9 mm where the flame is early, and thin the rest to 3 mm. At 2 mm more motors are lost: behind a bad bond the flame gets to the thin part at once, and it does not last.',
+    why: 'Insulation has to last as long as the flame is on it, and that is different from place to place. Two thicknesses follow that. But the thin part trusts the charge to cover it. If the charge has come loose there, gas gets behind it from the start. Either the thin part can take that for one burn, or somebody has to look at the bonds of every charge with X-ray.', answer: { ...with_(thick, { insulation: 3 }), hotInsulation: 9 },
   },
 ];

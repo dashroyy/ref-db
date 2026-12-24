@@ -37,8 +37,8 @@ test('designs from before the choices read as they did, byte for byte', () => {
   for (const p of Object.keys(PORTS)) { const d = setPort(SANDBOX, p as 'star'); assert.ok(isPlain(d)); assert.deepEqual(fieldsOf(d, true), FIELDS.filter((f) => !f.port || f.port === p)); }
 });
 
-test('the orders and their rivals stay as they are while the generator does', { skip: GENERATOR !== 2 }, () => {
-  const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => text(makeOrder((1 + (i % 3)) as 1, 900 + i)))), '29fb88f4aec51848');
+test('the orders and their rivals stay as they are while the generator does', { skip: GENERATOR !== 3 }, () => {
+  const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => text(makeOrder((1 + (i % 3)) as 1, 900 + i)))), '77526c3688ef094c');
 });
 
 test('junk gives a design that can be drawn and fired, or none, and never a hole', () => {

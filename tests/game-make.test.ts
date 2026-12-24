@@ -38,7 +38,7 @@ test('a design that says nothing about its making is made the usual way: same jo
   for (const k of all) { const d = setMetal(SANDBOX, k), m = K.makeOf(d); assert.equal(d.make, undefined); assert.equal(K.jointEffOf(k, m), CASE_METALS[k].eff, k); assert.deepEqual(K.setMake(d, {}), { ...d, make: m }); assert.ok(K.routesFor(k).includes(m.route)); }
   assert.deepEqual(K.makeOf(LOOK_MOTOR), { route: 'weld', look: 'rt', proof: 0, charge: 'none' }); assert.equal(K.makeOf(setMetal(SANDBOX, 'carbon')).route, 'wound'); assert.equal(K.makeOf(setMetal(SANDBOX, 'aluminium')).route, 'flow');
   // the cost of one motor, £, for the masses of the picture. The work on a case and the prices of the inspections were set again with the orders, so that no case is the best for most of them: 4130, 7075 and the wound cases went up, titanium went down
-  const now: Record<string, number> = { d6ac: 7682, maraging: 8340, s4130: 7533, titanium: 8457, aluminium: 7824, cdv: 7718, tista: 8715, al6061: 7306, al2219: 7430, inconel: 9267, carbon: 8221, aramid: 8259, glass: 7986 };
+  const now: Record<string, number> = { d6ac: 7682, maraging: 8217, s4130: 7472, titanium: 8148, aluminium: 7824, cdv: 7619, tista: 8159, al6061: 7676, al2219: 7677, inconel: 9267, carbon: 8221, aramid: 8259, glass: 7986 };
   for (const k of all) { const d = setMetal(SANDBOX, k); near(costOf(d, massOf(d), 35.6).total, now[k], 0.01, k); }
 });
 

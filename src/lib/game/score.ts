@@ -17,7 +17,7 @@ import { billOf, type Masses } from './cost.ts';
 import { bondOf } from './heat.ts';
 import { isWound, routesFor, setMake, wallHeat, type Basis } from './make.ts';
 import { oneIn } from './making.ts';
-import { P_AMB, T_REF, burnedShare, fire, metalOf, nozzleLoss, propOf, type MotorDesign } from './motor.ts';
+import { P_AMB, T_REF, burnedShare, exitLoss, fire, insulationZones, metalOf, nozzleLoss, propOf, type MotorDesign } from './motor.ts';
 import { overall } from './outline.ts';
 import { schedule, stepsOf, type Plan } from './plan.ts';
 import { stayTime } from './portburn.ts';
@@ -26,20 +26,21 @@ import { CASE_METALS, CLOSURES, CONES, INSERTS, PROPELLANTS, TOUGH } from './sto
 export type LineKey = keyof Weights;
 /** How much better than the rival a value has to be for 100 points, as a share of the rival's: about as far as a very good design gets. */
 export const SPAN: Record<Exclude<LineKey, 'reliability'>, number> = { mass: 0.12, cost: 0.2, days: 0.2 };
-/** The share of motors lost for 100 points, and the least and the most that counts as the value of a rival. */
-export const LOST = { best: 0.004, rival: [0.008, 0.025] as [number, number] };
+/** The share of motors lost for 100 points, and the least and the most that counts as the value of a rival. Some rivals lose so few that half of their share is less than `best`: then that brings the 100. */
+export const LOST = { best: 0.004, rival: [0.002, 0.025] as [number, number] };
 export const CALL_SHARE = 0.1, ONE_IN = 20; // of the total; and a customer takes one lost motor for every 20, or part of 20
 export type Medal = 'bronze' | 'silver' | 'gold' | 'platinum';
-/** Bronze is any batch that the customer takes. The others need a total. */
-export const MEDALS: { key: Medal; name: string; from: number }[] = [{ key: 'platinum', name: 'Platinum', from: 85 }, { key: 'gold', name: 'Gold', from: 70 }, { key: 'silver', name: 'Silver', from: 55 }, { key: 'bronze', name: 'Bronze', from: 0 }];
+/** Bronze is any batch that the customer takes. The others need a total. Set so that the best designs of 120 orders reach gold and platinum about as often as they did before there were so many choices, when the limits were 55, 70 and 85. */
+export const MEDALS: { key: Medal; name: string; from: number }[] = [{ key: 'platinum', name: 'Platinum', from: 94 }, { key: 'gold', name: 'Gold', from: 80 }, { key: 'silver', name: 'Silver', from: 60 }, { key: 'bronze', name: 'Bronze', from: 0 }];
 const NAMES: Record<LineKey, string> = { mass: 'Mass', cost: 'Cost', days: 'Days', reliability: 'Motors lost' }, KEYS = Object.keys(NAMES) as LineKey[];
 
 /** Points of a line for a value, 0 to 100. For the reliability the values are shares of motors lost. */
 export function pointsOf(key: LineKey, yours: number, rivals: number) {
-  const mid = key === 'reliability' ? Math.min(LOST.rival[1], Math.max(LOST.rival[0], rivals)) : rivals; return Number.isFinite(yours) ? Math.max(0, Math.min(100, 50 + (50 * (mid - yours)) / (mid - fullAt(key, rivals)))) : 0;
+  const mid = key === 'reliability' ? held(rivals) : rivals; return Number.isFinite(yours) ? Math.max(0, Math.min(100, 50 + (50 * (mid - yours)) / (mid - fullAt(key, rivals)))) : 0;
 }
+const held = (lost: number) => Math.min(LOST.rival[1], Math.max(LOST.rival[0], lost));
 /** The value that brings 100 points. */
-export const fullAt = (key: LineKey, rivals: number) => (key === 'reliability' ? LOST.best : rivals * (1 - SPAN[key]));
+export const fullAt = (key: LineKey, rivals: number) => (key === 'reliability' ? Math.min(LOST.best, held(rivals) / 2) : rivals * (1 - SPAN[key]));
 /** The value of a line in words, with its unit. */
 export const sayLine = (key: LineKey, v: number) => (!Number.isFinite(v) ? '–' : key === 'mass' ? `${v.toFixed(1)} kg` : key === 'cost' ? `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}` : key === 'days' ? `${Math.round(v)} days` : `${oneIn(v)} lost`);
 
@@ -85,22 +86,26 @@ export function worstOf({ by, short, undelivered }: Pick<Plan['risk'], 'by' | 's
 /** "a", "a, or b", "a, b, or c". Whatever is false is left out: the design has it already, or it cannot be done. */
 const either = (...v: (string | false | undefined)[]) => { const q = v.filter(Boolean); return q.length < 2 ? q[0] || '' : `${q.slice(0, -1).join(', ')}, or ${q[q.length - 1]}`; };
 const limitOf = (o: Order | undefined, key: Extra['key']) => o?.extra.find((e) => e.key === key)?.limit, room = (d: MotorDesign, key: 'wall' | 'grainLength') => d[key] < rangeOf(FIELDS.find((f) => f.key === key)!, d)[1];
-/** The same motor with a round bore, in as many segments as keep it level enough for the order. Null if that cannot be, if it has one, or if the customer wants a short burn: a round bore leaves a thick web. */
+/** The same motor with a round bore from end to end, in as many segments as keep it level enough for the order. Null if that cannot be, if it has one or no port at all, or if the customer wants a short burn or two levels: a round bore leaves a thick web, and makes one level. */
 function roundOf(d: MotorDesign, o?: Order): MotorDesign | null {
-  if (d.port.kind === 'circular' || limitOf(o, 'burnMax') !== undefined) return null;
-  return [2, 3, 4].map((segments): MotorDesign => ({ ...setPort(d, 'circular'), segments, ends: 2 })).find((e) => !o || fire(e, { tempC: T_REF, holds: true }, burnBackOf(e)).areaRatio <= o.areaRatio) ?? null;
+  if (d.port.kind === 'end' || (d.port.kind === 'circular' && !d.rear && !d.grooves) || limitOf(o, 'burnMax') !== undefined || limitOf(o, 'boost') !== undefined) return null; const { rear: _r, grooves: _g, draft: _d, hotInsulation: _h, ...one } = d;
+  return [2, 3, 4].map((segments): MotorDesign => ({ ...setPort(one, 'circular'), segments, ends: 2 })).find((e) => !o || fire(e, { tempC: T_REF, holds: true }, burnBackOf(e)).areaRatio <= o.areaRatio) ?? null;
 }
 /** Can thicker insulation, up to twice of what there is, hold where a crack or a bad bond lets the gas through to it from ignition? */
 function shields(d: MotorDesign, o: Order | undefined, basis: Basis) {
   const e = { ...d, insulation: Math.min(2 * d.insulation, rangeOf(FIELDS.find((f) => f.key === 'insulation')!, d)[1]) }, bb = burnBackOf(e); return wallHeat(e, fire(e, { tempC: o?.tHot ?? basis.hot, holds: true }, bb), bb.web) < basis.limit;
 }
-/** Could some of the insulation be thinner, on the tube or at the ends? Then it stays 5 °C below every limit, which is about what 0.1 mm is worth. */
+/** Is there a place where the flame comes early, so that only that has to have thick insulation? */
+const early = (d: MotorDesign) => !d.hotInsulation && insulationZones({ ...d, hotInsulation: 2 * d.insulation }).length > 1;
+/** Some motors of a batch run hotter than the drawing. So the case of the hottest firing should stay 3% under its limit: then hardly one of them is lost to the heat after the burn. Of 16 orders, with the insulation cut until the case was just at its limit, up to 1.2% of the motors were lost to it, and none with 2% to spare. */
+const CALM = 0.97;
+/** Could some of the insulation be thinner, on the tube or at the ends? Then the case still stays as far under its limit as the scatter of a batch asks for, and 5 °C under the limit of its outside, which is about what 0.1 mm is worth. */
 function spare(d: MotorDesign, o: Order) {
-  const b = bondOf(d, fire(d, { tempC: o.tHot, holds: true }, burnBackOf(d)), metalOf(d).heat), most = caseLimit(d, o) - 5, skin = (limitOf(o, 'skin') ?? Infinity) - 5; return [b.tube, b.ends].some((s) => s.peak < most && s.skin < skin);
+  const b = bondOf(d, fire(d, { tempC: o.tHot, holds: true }, burnBackOf(d)), metalOf(d).heat), most = CALM * caseLimit(d, o), skin = (limitOf(o, 'skin') ?? Infinity) - 5; return [b.tube, b.ends].some((s) => s.peak < most && s.skin < skin);
 }
 /** Is there a propellant with more impulse for each kg in this nozzle, by 1% or more, that the lines on the exhaust and the action time allow? Each with the part of its c* that burns in the time that its gas stays inside. */
 function richer(d: MotorDesign, o: Order | undefined, p: number) {
-  const isp = (key?: string) => { const e = { ...d, propellant: key ?? d.propellant }, q = propOf(e); return q.cStar * burnedShare(q, stay) * thrustCoefficient(q.gamma, (d.exitD / d.throatD) ** 2, p, P_AMB).cf * (1 - nozzleLoss(e).particles); }, rate = (q: { a: number; n: number }) => q.a * 7 ** q.n, now = rate(propOf(d)), bb = burnBackOf(d), half = bb.steps[Math.floor(bb.steps.length / 2)], own = propOf(d), stay = 1000 * stayTime(half.portArea * d.grainLength, (Math.PI / 4) * d.throatD ** 2, own.cStar, own.gamma), ash = limitOf(o, 'ash') ?? 1;
+  const isp = (key?: string) => { const e = { ...d, propellant: key ?? d.propellant }, q = propOf(e); return q.cStar * burnedShare(q, stay) * thrustCoefficient(q.gamma, (d.exitD / d.throatD) ** 2, p, P_AMB, exitLoss(d, (d.exitD / d.throatD) ** 2)).cf * (1 - nozzleLoss(e).particles); }, rate = (q: { a: number; n: number }) => q.a * 7 ** q.n, now = rate(propOf(d)), bb = burnBackOf(d), half = bb.steps[Math.floor(bb.steps.length / 2)], own = propOf(d), stay = 1000 * stayTime(half.portArea * d.grainLength, (Math.PI / 4) * d.throatD ** 2, own.cStar, own.gamma), ash = limitOf(o, 'ash') ?? 1;
   return Object.entries(PROPELLANTS).some(([key, q]) => q.ash <= ash && !(limitOf(o, 'burnMin') && rate(q) > 1.5 * now) && !(limitOf(o, 'burnMax') && rate(q) < now / 1.5) && isp(key) > 1.01 * isp());
 }
 /** The way out of the largest loss. */
@@ -111,18 +116,20 @@ function lossHint({ plan, basis, d, o }: Known): string {
   switch (worstOf(plan.risk)) {
     case null: return `On paper this plan loses ${oneIn(0, plan.risk.n)}, so what was lost was bad luck.`;
     case 'flaw': { const kic = TOUGH[d.caseMat ?? 'd6ac']?.kic; return `Here most losses start at ${wound ? 'damage' : 'flaws'} in the case. ${usually} ${either(m.look === 'none' ? 'an inspection of the case' : m.look !== 'both' && 'a better inspection', !m.proof && 'a proof test', !wound && Object.values(TOUGH).some((q) => q.kic > kic) && 'a tougher metal', thicker)}.`; }
-    case 'charge': { const burns = !basis || Math.max(...basis.bare) > basis.limit; return `Here most losses start in the charge. ${usually} ${either(m.charge === 'xray' ? 'a borescope besides the X-ray' : m.charge !== 'both' && 'an X-ray of the charge', !burns ? thicker : !basis || shields(d, o, basis) ? 'insulation that holds even behind a crack' : metalOf(d).maxT < 400 && 'a case that stands more heat') || 'more insulation and a thicker wall'}.`; }
-    case 'heat': { const ends = basis?.walls[basis.walls.length - 1].sound.hot === 'ends', wound = isWound(d); return `Here sound motors burn through on hot days: the heat comes through the insulation${basis ? (ends ? ' at the ends' : ' behind the charge') : ''} while the pressure is on${wound ? `, and the resin of a wound case stands only ${metalOf(d).maxT} °C` : ''}. ${usually} ${either('thicker insulation there', metalOf(d).maxT < 200 && 'a case that stands more heat')}. No check of the case finds this.`; }
+    case 'charge': { const burns = !basis || Math.max(...basis.bare) > basis.limit; return `Here most losses start in the charge${burns && d.hotInsulation ? ', where a crack or a bad bond lays the thin insulation bare' : ''}. ${usually} ${either(m.charge === 'xray' ? 'a borescope besides the X-ray' : m.charge !== 'both' && 'an X-ray of the charge', !burns ? thicker : d.hotInsulation ? 'thick insulation everywhere' : !basis || shields(d, o, basis) ? 'insulation that holds even behind a crack' : metalOf(d).maxT < 400 && 'a case that stands more heat') || 'more insulation and a thicker wall'}.`; }
+    case 'heat': { const last = basis?.walls[basis.walls.length - 1].sound, ends = last?.hot === 'ends', wound = isWound(d), limit = basis?.limit ?? Infinity;
+      if (last && last.when > last.burnEnd) return `Here sound motors are lost after the burn: heat soaks through the insulation${ends ? ' at the ends' : ' behind the charge'}, and the case passes its limit of ${limit} °C. ${usually} ${either(`thicker insulation there, to stay ${Math.round(100 * (1 - CALM))}% under it on hot days`, metalOf(d).maxT <= limit && metalOf(d).maxT < (o?.tCase ?? 200) && 'a case that stands more heat')}. No check of the case finds this.`; return `Here sound motors burn through on hot days: the heat comes through the insulation${basis ? (ends ? ' at the ends' : ' behind the charge') : ''} while the pressure is on${wound ? `, and the resin of a wound case stands only ${metalOf(d).maxT} °C` : ''}. ${usually} ${either('thicker insulation there', metalOf(d).maxT < 200 && 'a case that stands more heat')}. No check of the case finds this.`; }
     case 'design': return `Here sound motors fail too. ${usually} more margin in the wall and in the closure.`;
     case 'short': return `Here most losses are motors with too little impulse. ${usually} ${longer ? 'a slightly longer charge' : 'a little more propellant in the same length, with a smaller port or thinner insulation'}.`;
     case 'undelivered': return `Here most losses are motors that the shop cannot deliver, because no case passes its tests. ${usually} ${either(thicker, m.proof > 1.1 ? 'a milder proof test' : m.proof > 0 && 'no proof test')}.`;
   }
 }
+const without = (d: MotorDesign, key: 'nozzles' | 'hotInsulation' | 'grooves' | 'contour'): MotorDesign => { const e = { ...d }; delete e[key]; return e; };
 /** The step that holds up the date most: for every part that could be got or made sooner, the days that the whole batch gains by it. Only what the order allows counts. */
 function slowest(d: MotorDesign, plan: Plan, o?: Order) {
   const days = (e: MotorDesign) => schedule(stepsOf(e, plan.qty)).days, now = days(d), wear = limitOf(o, 'wear'), worn = () => { const f = fire(d, { tempC: T_REF, holds: true }, burnBackOf(d)); return (100 * ((f.frames[f.frames.length - 1].throat / d.throatD) ** 2 - 1)) / INSERTS[d.insert ?? 'graphite'].wear; }, soft = wear === undefined ? 0 : worn(), round = roundOf(d, o);
   const ways: [string[], MotorDesign[]][] = [[['stock', 'tool', 'case'], Object.keys(CASE_METALS).flatMap((mat) => routesFor(mat).map((route) => setMake(setMetal(d, mat), { route })))], [['look'], [setMake(d, { look: 'none' })]], [['proof'], [setMake(d, { proof: 0 })]], [['chargeLook'], [setMake(d, { charge: 'none' })]], [['core'], round ? [round] : []],
-    [['throat'], Object.keys(INSERTS).filter((k) => wear === undefined || soft * INSERTS[k].wear <= wear).map((insert) => ({ ...d, insert }))], [['cone'], Object.keys(CONES).map((coneMat) => ({ ...d, coneMat }))], [['blank'], Object.keys(CLOSURES).map((closureMat) => ({ ...d, closureMat }))]];
+    [['nozzle'], [without(d, 'nozzles')]], [['line'], [without(d, 'hotInsulation')]], [['cast'], [without(d, 'grooves')]], [['throat'], Object.keys(INSERTS).filter((k) => wear === undefined || soft * INSERTS[k].wear <= wear).map((insert) => ({ ...d, insert }))], [['cone'], Object.keys(CONES).flatMap((coneMat) => [{ ...d, coneMat }, { ...without(d, 'contour'), coneMat }])], [['blank'], Object.keys(CLOSURES).map((closureMat) => ({ ...d, closureMat }))]];
   return ways.map(([keys, to]) => ({ step: plan.slots.filter((s) => s.critical && keys.includes(s.key)).sort((a, b) => b.days - a.days)[0], gain: now - Math.min(now, ...to.map(days)) })).filter((w) => w.step && w.gain >= 1).sort((a, b) => b.gain - a.gain)[0]?.step;
 }
 const NOTHING = { case: 0, insulation: 0, throat: 0, cone: 0, closure: 0, plug: 0 } satisfies Masses;
@@ -131,12 +138,12 @@ function hint(key: LineKey, k: Known): string {
   const { plan, basis, d, o } = k; if (key === 'reliability') return lossHint(k);
   if (key === 'mass') {
     const light = (q: { uts: number; eff: number; rho: number }) => (q.uts * q.eff) / q.rho, now = d && light(metalOf(d)); // strength for its weight
-    return `What usually moves it: ${either(!now || Object.values(CASE_METALS).some((q) => light(q) > 1.05 * now) ? 'a case with more strength for its weight' : false, (!d || !o || spare(d, o)) && 'insulation that is only as thick as it must be', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more impulse for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
+    return `What usually moves it: ${either(!now || Object.values(CASE_METALS).some((q) => light(q) > 1.05 * now) ? 'a case with more strength for its weight' : false, (!d || !o || spare(d, o)) && 'insulation that is only as thick as it must be', !!d && early(d) && 'insulation that is thick only where the flame comes early', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more impulse for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
   }
   if (key === 'cost') {
     const rows = plan ? [...plan.bill.rows.filter((r) => r.key !== 'assembly').map((r) => ({ name: r.name.toLowerCase(), one: r.each + r.once / plan.qty })), { name: 'work done again', one: plan.bill.rework / plan.qty }].sort((a, b) => b.one - a.one) : []; // the assembly goes with the size of the motor alone
     const round = d && roundOf(d, o), core = (e: MotorDesign) => billOf(e, NOTHING, basis?.charge ?? 0, plan!.qty).one, simple = !d || (round && (!plan || core(d) - core(round) > 0.02 * plan.cost)); // in a large batch the core costs next to nothing
-    return `What usually moves it: ${rows.length ? `the largest parts of your bill, here the ${rows[0].name} (${sayLine('cost', rows[0].one)} for each motor) and the ${rows[1].name} (${sayLine('cost', rows[1].one)})` : 'a cheaper route for the case'}${simple ? ', and a round bore, because its core is simple' : ''}.`;
+    return `What usually moves it: ${rows.length ? `the largest parts of your bill, here the ${rows[0].name} (${sayLine('cost', rows[0].one)} for each motor) and the ${rows[1].name} (${sayLine('cost', rows[1].one)})` : 'a cheaper route for the case'}${simple ? `, and a round bore${d?.rear || d?.grooves ? ' from end to end' : ''}, because its core is simple` : ''}.`;
   }
   const s = d && plan && slowest(d, plan, o); return s ? `What usually moves it: the step that the date waits for, here the ${s.name[0].toLowerCase()}${s.name.slice(1)} (${Math.round(s.days)} days).` : 'What usually moves it: all the steps that set the date together, because no single one does. The Make tab shows them.';
 }
@@ -157,7 +164,7 @@ const pct = (v: number) => `${Math.round(100 * v)}%`;
 export const RULES = [
   'A design has to meet every line of the order before it can be delivered.',
   'Then your bid stands against that of a rival, on mass, cost, days and reliability. As good as the rival is 50 points, and the customer says how much each of them counts.',
-  `100 points take ${pct(SPAN.mass)} less mass, ${pct(SPAN.cost)} less cost, ${pct(SPAN.days)} fewer days, or a plan that loses no more than ${oneIn(LOST.best)}.`,
+  `100 points take ${pct(SPAN.mass)} less mass, ${pct(SPAN.cost)} less cost, ${pct(SPAN.days)} fewer days, or a plan that loses no more than ${oneIn(LOST.best)}, or half as many as the rival if that is fewer.`,
   `The whole batch is fired. The customer takes one lost motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one takes its share of the points for reliability, and one more than that sends the batch back.`,
   `Your call of the first firing is ${pct(CALL_SHARE)} of the total. Each of the three numbers has 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. Only the first firing of an order counts, and a motor that bursts counts as it was measured.`,
   `Bronze: a batch that was accepted. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,

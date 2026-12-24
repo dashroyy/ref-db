@@ -194,6 +194,24 @@ inherits most of them from the ballistic design, so know what they do to the har
 | Throat erosion | The throat grows during the burn | A property of the insert material | Pressure and thrust decrease over the burn. The insert material trades erosion against cost, mass and thermal-shock resistance |
 | Ignition transient | The pressure rise from ignition to steady burning | A fast and repeatable start | The case, closures and grain see this peak first. It is part of the pressure design case |
 
+The next table is about choices that change the layout of the motor. Its values are calculated with the model of this site's
+[design game](../../game/) for one sample motor: a 200 mm steel case with a total impulse of approximately 79 kN·s and an
+invented propellant. The prices are invented too. Each cost is for one motor in a batch of 12. Use the values to compare
+the choices with each other. Do not use them for a design.
+
+| Choice | What it is | What it gives in the sample motor | What it costs the hardware |
+| --- | --- | --- | --- |
+| Grain shape | The shape of the port. It can be the same along the grain, or different at the nozzle end | The largest burning area is 2.35 times the smallest with a round bore, 1.39 times with a star, and 1.17 times with a round bore in three segments. Slots at the nozzle end only give two levels: the boost thrust is 2.2 times the sustain thrust | Where a port is deep or a segment ends, the insulation is bare from ignition. A second shape needs a second core, which adds 7% to the cost of a motor with a round bore. A grain with no port burns for 35 s, not 6.5 s, but needs 11 mm of insulation and a throat insert that erodes very slowly |
+| Number of nozzles | One throat, or several with the same total area | Four nozzles make the motor 137 mm shorter (11%), because each cone has half the diameter | The total impulse is 2.4% lower: there is more wall for the same gas, and small throats open faster in proportion. There are also more joints to seal and inspect. The cost is 8% higher |
+| Contoured exit cone | A cone that opens quickly and then turns the gas back toward the axis | At 80% of the length of the straight cone, the motor is 37 mm shorter with the same total impulse | The curve is more work to machine and to inspect, and its liner erodes more where it turns the gas. The cost is 4% higher |
+| Insulation in two thicknesses | Thick insulation only where the flame arrives early | With 9 mm at the gaps of a grain in three segments and 3 mm behind the grain, the case holds 3.4 kg more propellant (11%) | The thin part relies on the bond. With 2 mm, cracks and debonds cause the loss of 3.2% of the motors if nobody inspects the grain, and 0.3% after an X-ray inspection. The model assumes the rate of these defects. The cost is 4% higher |
+| Aft joint: bolted flange | A ring outside the case, with axial bolts | It is strong, and it opens again for inspection | It is the heaviest and the widest: 236 mm across on a 200 mm case |
+| Aft joint: threaded closure | A thread in the end of the case | 3.2 kg less mass than the flange (6% of the motor), and 208 mm across | A large thread is difficult to cut and to gauge, and it can seize. The cost is 2% higher than with the flange |
+| Aft joint: radial pins | Pins through the case and the closure, loaded in shear | 3.3 kg less mass than the flange, and 204 mm across | Each hole must fit in both parts, and the ring around the holes carries the full end load on less metal. The cost is 3% higher than with the flange |
+
+[Closures](../closures/) compares the joints, [Nozzle](../nozzle/) the cones and the number of nozzles, and
+[Insulation](../insulation/) shows how to size each thickness.
+
 <Adv label="Material history: why the materials changed">
 
 ## Then and now: why the materials changed

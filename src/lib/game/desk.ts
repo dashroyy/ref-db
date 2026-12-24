@@ -3,7 +3,7 @@
 // Two tabs share one store, so each brings its desk together with the stored one (joined) before it writes.
 
 import { CONTRACT, readDesign, type Call, type Order } from './contract.ts';
-import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, orderSteps, readCode, type Brief, type Level } from './orders.ts';
+import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, demandsIn, orderSteps, readCode, type Level } from './orders.ts';
 import type { MotorDesign } from './motor.ts';
 
 /** The call of the first firing of an order, what was measured then, and its points, 0 to 100. `v`: the version of the orders at that time (GENERATOR). The first players had no number: that was version 1. */
@@ -59,7 +59,7 @@ export function drawOrder(level: Level, seed: number, from = 1): { o: Order; n: 
 }
 /** The number of a draw out of what was stored, or 1. With another `version` of the generator it may lead to another order than everyone else has, so it does not count. */
 export function readDraw(v: unknown, version = GENERATOR): number { const q = v as { v?: unknown; n?: unknown } | null, n = q && typeof q === 'object' && version && q.v === version ? q.n : 1; return typeof n === 'number' && Number.isInteger(n) && n > 1 && n < 1e4 ? n : 1; }
-/** How many special demands an order has. The code tells it, before the order is made: the one that belongs to its kind, and one more for each level above the first. */
-export const demandsOf = (level: Level, seed: number) => { const B: Brief = BRIEFS[briefOf(level, seed)]; return level ? level - 1 + (B.own ? 1 : 0) : 0; };
+/** How many special demands an order has. The code tells it, before the order is made: those that belong to its kind, and one more for each level above the first, up to four. */
+export const demandsOf = (level: Level, seed: number) => demandsIn(level, BRIEFS[briefOf(level, seed)]);
 /** What the board says of a level: how tight the limits are, and the count of the special demands. */
-export const aboutOf = (level: Level, seed: number) => { const n = demandsOf(level, seed); return `${LEVELS[level].about}${n ? ` and ${['no', 'one', 'two', 'three'][n]} special demand${n > 1 ? 's' : ''}` : ''}`; };
+export const aboutOf = (level: Level, seed: number) => { const n = demandsOf(level, seed); return `${LEVELS[level].about}${n ? ` and ${['no', 'one', 'two', 'three', 'four'][n]} special demand${n > 1 ? 's' : ''}` : ''}`; };
