@@ -48,9 +48,9 @@ export const briefOf = (c: Choice, o: Option, most = 16) => BRIEF[c.key]?.[o.v] 
 // ---- the scales ----
 /** `at`: the px of a value. `back`: the value at a px. */
 export interface Scale { axis: Axis; log: boolean; at(v: number): number; back(p: number): number; ticks: { at: number; v: number }[] }
-/** Logarithmic where the numbers span more than a factor of four, as on the selection page. From `p0` to `p1` px, with `edge` px left free at both ends, and at least `room` px between two marks. */
-function scaleOf(axis: Axis, all: number[], p0: number, p1: number, room: number, edge: number): Scale {
-  const lo = Math.min(...all), hi = Math.max(...all), log = !axis.even && lo > 0 && hi / lo > 4, f = (v: number) => (log ? Math.log10(v) : v), span = f(hi) - f(lo) || Math.abs(f(hi)) || 1, pad = (edge / (Math.abs(p1 - p0) - 2 * edge)) * span, a = f(lo) - pad, b = f(hi) + pad, at = (v: number) => p0 + ((f(v) - a) / (b - a)) * (p1 - p0), back = (p: number) => { const u = a + ((p - p0) / (p1 - p0)) * (b - a); return log ? 10 ** u : u; };
+/** Logarithmic where the numbers span more than a factor of four, as on the selection page. From `p0` to `p1` px, with `edge` px left free at the first end and `last` px at the other, and at least `room` px between two marks. */
+function scaleOf(axis: Axis, all: number[], p0: number, p1: number, room: number, edge: number, last = edge): Scale {
+  const lo = Math.min(...all), hi = Math.max(...all), log = !axis.even && lo > 0 && hi / lo > 4, f = (v: number) => (log ? Math.log10(v) : v), span = f(hi) - f(lo) || Math.abs(f(hi)) || 1, px = span / (Math.abs(p1 - p0) - edge - last), a = f(lo) - edge * px, b = f(hi) + last * px, at = (v: number) => p0 + ((f(v) - a) / (b - a)) * (p1 - p0), back = (p: number) => { const u = a + ((p - p0) / (p1 - p0)) * (b - a); return log ? 10 ** u : u; };
   const ticks: Scale['ticks'] = [], put = (v: number) => { if ((!log || v > 0) && f(v) >= a && f(v) <= b && ticks.every((t) => Math.abs(t.at - at(v)) >= room)) ticks.push({ at: at(v), v }); };
   if (log) for (const some of [[1], [3], [2, 5], [4, 7]]) for (let d = Math.floor(a); d <= b; d++) for (const m of some) put(+(m * 10 ** d).toPrecision(2)); // the round ones first, and more of them where there is room
   else { const least = ((b - a) * room) / Math.abs(p1 - p0), p = 10 ** Math.floor(Math.log10(least)), step = [1, 2, 5, 10].map((m) => m * p).find((s) => s >= least)!; for (let i = Math.ceil(a / step); i * step <= b; i++) put(+(i * step).toFixed(6)); }
@@ -85,11 +85,14 @@ const GUIDES: { low: string; up: string; say(name: string): string }[] = [
  */
 export function chartOf(c: Choice, ax: Axis, ay: Axis, { W, H, k = 1 }: { W: number; H: number; k?: number }, wide: (text: string) => number, now = ''): Chart | null {
   const all = c.options.map((o) => ({ o, vx: ax.of(o), vy: ay.of(o) })), has = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v), have = all.filter((q): q is { o: Option; vx: number; vy: number } => has(q.vx) && has(q.vy)), without = all.filter((q) => !has(q.vx) || !has(q.vy)).map((q) => q.o); if (have.length < 2) return null;
-  const box: Box = [8 * k + Math.max(14, ...have.map((q) => wide(`${sayValue(q.vy)}${ay.star?.(q.o) ? '*' : ''}`))), 17 * k, W - 6 * k, H - 19 * k], x = scaleOf(ax, have.map((q) => q.vx), box[0], box[2], 40 * k, 0.09 * (box[2] - box[0])), y = scaleOf(ay, have.map((q) => q.vy), box[3], box[1], Math.max(26 * k, (box[3] - box[1]) / 10), 0.07 * (box[3] - box[1])), own = have.find((q) => q.o.v === now);
+  const box: Box = [8 * k + Math.max(14, ...have.map((q) => wide(`${sayValue(q.vy)}${ay.star?.(q.o) ? '*' : ''}`))), 17 * k, W - 6 * k, H - 19 * k], own = have.find((q) => q.o.v === now), long = box[2] - box[0], says = (q: { o: Option }, most: number) => `${briefOf(c, q.o, most)}${ax.star?.(q.o) || ay.star?.(q.o) ? '*' : ''}`, broad = (q: { o: Option }, s: string) => wide(s) + (q === own ? wide(' now') + 2 * k : 0);
+  // where points crowd at the end of the lower axis, as the steels do on the density, there is room for their names to the right of them
+  const across = (last?: number) => scaleOf(ax, have.map((q) => q.vx), box[0], box[2], 40 * k, 0.09 * long, last), even = have.map((q) => ({ px: across().at(q.vx), w: broad(q, says(q, 16)) })), end = Math.max(...even.map((q) => q.px)), crowd = even.filter((q) => q.px > end - 0.2 * long);
+  const x = across(crowd.length > 2 ? Math.max(0.09 * long, Math.min(0.3 * long, 9 * k + Math.max(...crowd.map((q) => q.w - (end - q.px))))) : undefined), y = scaleOf(ay, have.map((q) => q.vy), box[3], box[1], Math.max(26 * k, (box[3] - box[1]) / 10), 0.07 * (box[3] - box[1]));
   const name = GUIDES.find((g) => g.low === ax.key && g.up === ay.key), line: [number, number][] = [];
   if (name && own) for (let i = 0; i <= 200; i++) { const px = box[0] + ((box[2] - box[0]) * i) / 200, py = y.at((own.vy / own.vx) * x.back(px)); if (Number.isFinite(py) && py >= box[1] && py <= box[3]) line.push([px, py]); }
   let points: Point[] = []; for (const most of [16, 12, 9]) { // if the names do not find room beside each other: another try, with more places, and with shorter names for those of the player's own
-    points = have.map((q): Point => { const s = `${briefOf(c, q.o, most)}${ax.star?.(q.o) || ay.star?.(q.o) ? '*' : ''}`, px = x.at(q.vx), py = y.at(q.vy); return { ...q, name: s, x: px, y: py, tx: 0, ty: 0, w: wide(s) + (q === own ? wide(' now') + 2 * k : 0), line: null }; });
+    points = have.map((q): Point => { const s = says(q, most); return { ...q, name: s, x: x.at(q.vx), y: y.at(q.vy), tx: 0, ty: 0, w: broad(q, s), line: null }; });
     apart(points, 2.3 * DOT * k); if (place(points, box, k, most, most === 16 ? 16 : 32, now)) break;
   }
   return { x, y, box, points, without, guide: line.length > 1 ? { line, say: name!.say(briefOf(c, own!.o)) } : null };
@@ -101,24 +104,35 @@ function apart(points: Point[], gap: number) {
 interface Spot { tx: number; ty: number; b: Box; line: Line | null; cost: number; bad: boolean } // bad: on a point that is not its own
 /**
  * A place for each name. It stands beside its point where there is room. Where points crowd it moves away, with a line to its point. One name after the
- * other takes the place that disturbs the least, again and again until none wants to move. That depends on who goes first, so a few orders are tried and the best
- * is kept: always the same ones, by the `seed`, so that a chart looks the same each time. `round`: how many places there are round a point, at each distance. True: no name lies on another, or on a point that is not its own.
+ * other takes the place that disturbs the least, again and again until none wants to move. That depends on who goes first, so a few orders are tried. Then a name that
+ * still disturbs chooses again together with those round it, which none of them can do alone. The best plan is kept: always the same one, by the `seed`, so that a chart looks the same each time. `round`: how many places there are round a point, at each distance. True: no name lies on another, or on a point that is not its own.
  */
 function place(points: Point[], box: Box, k: number, seed: number, round: number, now: string): boolean {
   const h = LINE * k, r = DOT * k, dots = points.map((p): Box => [p.x - r - k, p.y - r - k, p.x + r + k, p.y + r + k]), off = (b: Box, p: Point) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[2]), Math.max(b[1] - p.y, 0, p.y - b[3]));
-  const spots = points.map((p, me): Spot[] => { const out: Spot[] = []; [6.5, 11, 17, 25, 35, 47, 61, 77, 95].forEach((d, far) => { for (let i = 0; i < round; i++) {
-    const cx = Math.cos((2 * i * Math.PI) / round), cy = Math.sin((2 * i * Math.PI) / round), side = Math.abs(cx) > 0.3, tx = p.x + d * k * cx + (side ? (Math.sign(cx) * p.w) / 2 : 0), ty = p.y + d * k * cy + (Math.abs(cy) > 0.3 ? Math.sign(cy) * (side ? 0.3 : 0.5) * h : 0), b: Box = [tx - p.w / 2, ty - h / 2, tx + p.w / 2, ty + h / 2]; if (b[0] < box[0] + 1 || b[2] > box[2] || b[1] < box[1] || b[3] > box[3] - 1) continue;
-    const nx = Math.max(b[0], Math.min(b[2], p.x)), ny = Math.max(b[1], Math.min(b[3], p.y)), gap = off(b, p), ux = (nx - p.x) / (gap || 1), uy = (ny - p.y) / (gap || 1), line: Line | null = gap <= 9 * k ? null : [p.x + (r + 1.5 * k) * ux, p.y + (r + 1.5 * k) * uy, nx - 1.5 * k * ux, ny - 1.5 * k * uy];
-    let cost = (far * far * 1.6 + far * 3) * (p.o.v === now ? 4 : 1) + (i === 0 ? 0 : 2 * i === round ? 0.6 : cy > 0 ? 1.2 : 1), bad = false; // right of the point is best, then left of it, then over and under it. The one that the motor has is the last to move away
-    points.forEach((q, j) => { if (j === me) return; if (meet(b, dots[j])) { bad = true; cost += 3000; } else if (off(b, q) < Math.min(gap + 2 * k, 14 * k)) cost += 45; if (line && through(line, dots[j])) cost += 60; }); out.push({ tx, ty, b, line, cost, bad }); // a name that stands nearer to another point would be read as the name of that one
-  } }); return out; });
-  const at = points.map(() => -1), price = (i: number, q: Spot) => { let sum = q.cost; for (let j = 0; j < at.length; j++) { if (j === i || at[j] < 0) continue; const o = spots[j][at[j]]; if (meet(q.b, o.b, AIR * k)) sum += 3000; if (q.line && through(q.line, o.b)) sum += 120; if (o.line && through(o.line, q.b)) sum += 120; if (q.line && o.line && crossed(q.line, o.line)) sum += 90; } return sum; };
+  const spots = points.map((p, me): Spot[] => {
+    const out: Spot[] = [], add = (tx: number, ty: number, base: number) => {
+      const b: Box = [tx - p.w / 2, ty - h / 2, tx + p.w / 2, ty + h / 2]; if (b[0] < box[0] + 1 || b[2] > box[2] || b[1] < box[1] || b[3] > box[3] - 1) return;
+      const nx = Math.max(b[0], Math.min(b[2], p.x)), ny = Math.max(b[1], Math.min(b[3], p.y)), gap = off(b, p), ux = (nx - p.x) / (gap || 1), uy = (ny - p.y) / (gap || 1), line: Line | null = gap <= 9 * k ? null : [p.x + (r + 1.5 * k) * ux, p.y + (r + 1.5 * k) * uy, nx - 1.5 * k * ux, ny - 1.5 * k * uy];
+      let cost = base, bad = false; points.forEach((q, j) => { if (j === me) return; if (meet(b, dots[j])) { bad = true; cost += 3000; } else if (off(b, q) < Math.min(gap + 2 * k, 14 * k)) cost += 45; if (line && through(line, dots[j])) cost += 120; }); out.push({ tx, ty, b, line, cost, bad }); // a name that stands nearer to another point would be read as the name of that one
+    };
+    [6.5, 11, 17, 25, 35, 47, 61, 77, 95].forEach((d, far) => { for (let i = 0; i < round; i++) { // right of the point is best, then left of it, then over and under it. The one that the motor has is the last to move away
+      const cx = Math.cos((2 * i * Math.PI) / round), cy = Math.sin((2 * i * Math.PI) / round), side = Math.abs(cx) > 0.3; add(p.x + d * k * cx + (side ? (Math.sign(cx) * p.w) / 2 : 0), p.y + d * k * cy + (Math.abs(cy) > 0.3 ? Math.sign(cy) * (side ? 0.3 : 0.5) * h : 0), (far * far * 1.6 + far * 3) * (p.o.v === now ? 4 : 1) + (i === 0 ? 0 : 2 * i === round ? 0.6 : cy > 0 ? 1.2 : 1));
+    } });
+    for (const to of [1, -1]) for (const dy of [-5, -2.5, 2.5, 5]) add(p.x + to * (6.5 * k + p.w / 2), p.y + dy * k, to > 0 ? 0.3 : 0.8); return out; // beside the point, a little higher or lower: so the names of points that stand close over each other find room
+  });
+  const at = points.map(() => -1), price = (i: number, q: Spot) => { let sum = q.cost; for (let j = 0; j < at.length; j++) { if (j === i || at[j] < 0) continue; const o = spots[j][at[j]]; if (meet(q.b, o.b, AIR * k)) sum += 3000; if (q.line && through(q.line, o.b)) sum += 160; if (o.line && through(o.line, q.b)) sum += 160; if (q.line && o.line && crossed(q.line, o.line)) sum += 90; } return sum; };
   const best = (i: number) => { let b = -1, least = Infinity; spots[i].forEach((q, s) => { if (q.cost < least) { const v = price(i, q); if (v < least) { least = v; b = s; } } }); return b; };
-  const first = points.map((p, i) => ({ i, near: points.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 60 * k).length })).sort((a, b) => b.near - a.near || a.i - b.i).map((q) => q.i); let least = Infinity, keep = at.slice(), clear = false; // the crowded ones choose first
-  for (let go = 0; go < 24; go++) {
-    const order = go ? first.map((i) => ({ i, r: (seed = (seed * 16807) % 2147483647) })).sort((a, b) => a.r - b.r).map((q) => q.i) : first; at.fill(-1); for (const i of order) at[i] = best(i);
-    for (let turn = 0, moved = true; moved && turn < 12; turn++) { moved = false; for (const i of order) { const b = best(i); if (b !== at[i] && price(i, spots[i][b]) < price(i, spots[i][at[i]]) - 1e-6) { at[i] = b; moved = true; } } }
-    const sum = points.reduce((s, _, i) => s + (at[i] < 0 ? 1e5 : price(i, spots[i][at[i]])), 0); if (sum < least - 1e-6) { least = sum; keep = at.slice(); clear = at.every((s, i) => s >= 0 && !spots[i][s].bad && at.every((t, j) => j === i || (t >= 0 && !meet(spots[i][s].b, spots[j][t].b)))); } if (go >= 3 && clear) break;
+  const first = points.map((p, i) => ({ i, near: points.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 60 * k).length })).sort((a, b) => b.near - a.near || a.i - b.i).map((q) => q.i); // the crowded ones choose first
+  const next = () => (seed = (seed * 16807) % 2147483647), mixed = (all: number[]) => all.map((i) => ({ i, r: next() })).sort((a, b) => a.r - b.r).map((q) => q.i), cost = (i: number) => (at[i] < 0 ? 1e5 : price(i, spots[i][at[i]]));
+  let least = Infinity, keep = at.slice(), clear = false; const quiet = () => clear && least < 5 * points.length;
+  const settle = (order: number[]) => {
+    for (let turn = 0, moved = true; moved && turn < 12; turn++) { moved = false; for (const i of order) { const b = best(i); if (b >= 0 && b !== at[i] && (at[i] < 0 || price(i, spots[i][b]) < cost(i) - 1e-6)) { at[i] = b; moved = true; } } }
+    const sum = points.reduce((v, _, i) => v + cost(i), 0); if (sum < least - 1e-6) { least = sum; keep = at.slice(); clear = at.every((v, i) => v >= 0 && !spots[i][v].bad && at.every((t, j) => j === i || (t >= 0 && !meet(spots[i][v].b, spots[j][t].b)))); }
+  };
+  for (let go = 0; go < 6 && !quiet(); go++) { const order = go ? mixed(first) : first; at.fill(-1); for (const i of order) at[i] = best(i); settle(order); }
+  for (let go = 0; go < 40 && !quiet(); go++) {
+    keep.forEach((v, i) => { at[i] = v; }); const loud = first.map((i) => ({ i, c: cost(i) })).sort((p, q) => q.c - p.c), one = loud[next() % Math.min(6, loud.length)].i, a = spots[one][at[one]], far = (i: number) => { const b = spots[i][at[i]]; return Math.min(Math.hypot(points[i].x - points[one].x, points[i].y - points[one].y), a && b ? Math.hypot(b.tx - a.tx, b.ty - a.ty) : Infinity); };
+    const some = mixed([one, ...first.filter((i) => i !== one).sort((p, q) => far(p) - far(q)).slice(0, 4 + (go % 3))]); for (const i of some) at[i] = -1; for (const i of some) at[i] = best(i); settle(mixed(first));
   }
   points.forEach((p, i) => { const s = spots[i][keep[i]]; if (s) Object.assign(p, { tx: s.tx, ty: s.ty, line: s.line }); else { p.tx = Math.max(box[0] + p.w / 2, Math.min(box[2] - p.w / 2, p.x)); p.ty = p.y; } });
   return clear;
