@@ -60,7 +60,7 @@ test('a design survives a link, and bad input does not', () => {
     for (const k of Object.keys(CHOICES) as ChoiceKey[]) assert.equal(e[k], d[k]); assert.deepEqual(e.bolts, d.bolts); assert.equal(e.uts, d.uts);
   }
   const old = readDesign({ ...LOOK_MOTOR, caseMat: 'titanium', wall: 2, burn: { r7: 11, n: 0.4 } })!; assert.equal(old.uts, 950); assert.equal(old.wall, 2); assert.equal(getField(old, 'r7'), 11);
-  assert.equal(readDesign({ port: { kind: 'end' } }), null); assert.equal(readDesign({ port: { kind: 'constructor' } }), null); assert.equal(readDesign('x'), null);
+  assert.equal(readDesign({ port: { kind: 'wheel' } }), null); assert.equal(readDesign({ port: { kind: 'constructor' } }), null); assert.equal(readDesign('x'), null);
   const odd = readDesign({ port: { kind: 'star', points: 1e9, tipD: -5 }, caseOd: 1e9, caseMat: '__proto__', insul: 'toString', bolts: { n: -3, size: 7, cls: 'x' }, wall: NaN, mix: { cStar: 9e9 } })!;
   assert.equal(odd.caseOd, 400); assert.equal(odd.caseMat ?? 'd6ac', 'd6ac'); assert.ok(odd.bolts!.n >= 4 && odd.bolts!.n <= boltRoom(odd, odd.bolts!.size)); assert.equal(propOf(odd).cStar, 1750); assert.ok(Number.isFinite(free(odd).impulse));
 });

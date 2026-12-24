@@ -81,7 +81,7 @@ test('the case metals carry the values of the material library', () => {
 test('a shared design is read back, and anything else is refused or held in range', () => {
   const d = setField(setMetal({ ...D, port: PORTS.slots }, 'titanium'), 'r7', 11, true);
   assert.deepEqual(readDesign(JSON.parse(JSON.stringify(d))), { ...SANDBOX, ...d, burn: { r7: 11, n: 0.35 } });
-  for (const v of [null, 3, {}, { port: { kind: 'end' } }, { port: { kind: '__proto__' } }, { port: { kind: 'constructor' } }]) assert.equal(readDesign(v), null);
+  for (const v of [null, 3, {}, { port: { kind: 'wheel' } }, { port: { kind: '__proto__' } }, { port: { kind: 'constructor' } }]) assert.equal(readDesign(v), null);
   assert.equal(readDesign({ port: { kind: 'star' }, wall: 1e9, throatD: 'x' })!.wall, 8);
 });
 
