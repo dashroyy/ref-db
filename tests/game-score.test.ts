@@ -5,6 +5,7 @@ import { looksFor, makeOf, setMake, type ChargeLook, type Make } from '../src/li
 import { oneIn } from '../src/lib/game/making.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { startFor } from '../src/lib/game/orders.ts';
+import { overall } from '../src/lib/game/outline.ts';
 import { CALL_SHARE, LOST, MEDALS, RULES, SPAN, accepted, compare, fullAt, kept, mayLose, medalFor, pointsOf, sayLine, scoreOf, tally, worstOf, type LineKey, type Score } from '../src/lib/game/score.ts';
 import { CAREER_KEY, RANKS, dayOf, linkTo, newCareer, rankOf, readCareer, record, resultOf, shareText, streakOn, type Career, type Done } from '../src/lib/game/career.ts';
 
@@ -58,6 +59,15 @@ test('the advice names the largest loss, also when that is motors with too littl
   const none = { by: { flaw: 0, charge: 0, design: 0 }, short: 0, undelivered: 0 }; assert.equal(worstOf(none), null); for (const k of ['flaw', 'charge', 'design'] as const) assert.equal(worstOf({ ...none, short: 0.01, by: { ...none.by, [k]: 0.02 } }), k); for (const k of ['short', 'undelivered'] as const) assert.equal(worstOf({ ...none, by: { flaw: 0.01, charge: 0.02, design: 0 }, [k]: 0.03 }), k);
   // where the length is full, more propellant has to come from somewhere else
   assert.match(adviceFor('reliability', d, extra('length', 1000)), /in the same length/); assert.match(adviceFor('reliability', d, extra('length', 3000)), /a slightly longer charge/);
+});
+
+test('the advice says what a thicker wall needs besides, once the wall takes the impulse that some motors lack', () => {
+  // trimmed close to the impulse line: most losses start at flaws, and a few motors are short already
+  const lean: Order = { ...o, impulse: 1.003 * o.impulse }, d = setField(v.design, 'grainLength', 860), of = (e: MotorDesign, q = lean) => { const b = bidOf(e, q); assert.ok(review(e, undefined, q).pass); return b; }, b = of(d), wall = setField(d, 'wall', d.wall + 0.1); assert.ok(b.plan.risk.by.flaw > b.plan.risk.short && b.plan.risk.short > 0);
+  assert.match(adviceFor('reliability', d, lean), /flaws in the case.*or a thicker wall with a slightly longer charge\.$/); assert.ok(of(wall).lost > 1.5 * b.lost, 'the wall alone loses more'); assert.ok(of(setField(wall, 'grainLength', 870)).lost < 0.8 * b.lost, 'with the charge it loses fewer');
+  const full: Order = { ...lean, extra: [{ key: 'length', limit: overall(d).length + 5 }] }; assert.match(adviceFor('reliability', d, full), /or a thicker wall with a little more propellant in the same length\.$/); assert.ok(of({ ...wall, port: { ...wall.port, valleyD: 57 } as MotorDesign['port'] }, full).lost < 0.8 * b.lost, 'a smaller port does it too');
+  // with impulse to spare the wall does it alone
+  assert.match(adviceFor('reliability', v.design), /or a thicker wall\.$/); assert.ok(bidOf(setField(v.design, 'wall', 1.1), o).lost < bidOf(v.design, o).lost);
 });
 
 test('the advice never asks for a check, a metal or a port that the design has already', () => {

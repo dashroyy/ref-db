@@ -67,7 +67,7 @@ test('after "Fit the wall" no line of the order that was met is missed', () => {
   for (let i = 0; i < 24; i++) {
     const mat = ['d6ac', 'al2219', 'aluminium', 'carbon', 'maraging', 'titanium'][i % 6], routes = routesFor(mat), route = routes[Math.floor(i / 6) % routes.length], looks = looksFor(route); let d = setMake(setMetal(i % 2 ? CONTRACT.rival.design : SANDBOX, mat), { route, look: looks[Math.floor(roll() * looks.length)] });
     d = setField(setBolts(d, { n: 14 + 12 * roll() }), 'insulation', 3 + 3 * roll(), true); d = setField(d, 'wall', wallFor(d, CONTRACT.burstFactor, 10) * (0.8 + 0.8 * roll()), true); const o = tight(d, CONTRACT, [0, 0.002, 0.01, 0.05][i % 4]), t = termsOf(null, o), f = fitted(d, t), met = (e: MotorDesign) => review(e, burnBackOf(e), o).checks.filter((c) => c.pass).map((c) => c.key), was = met(d), now = met(f.design);
-    for (const k of was) assert.ok(now.includes(k), `${mat} ${route}: ${k} was met with ${f.from} mm and is missed with ${f.to} mm`); assert.doesNotMatch(sayFit(d, f, t), /NaN|undefined/); if (f.stop) { stops++; if (f.factor >= t.factor) assert.match(sayFit(d, f, t), /spoil “/); } if (f.to !== f.from) moved++; seen.add(route);
+    for (const k of was) assert.ok(now.includes(k), `${mat} ${route}: ${k} was met with ${f.from} mm and is missed with ${f.to} mm`); assert.ok(was.includes('burst') || f.after >= f.factor, `${mat} ${route}: the burst factor was missed at ${f.factor}, and is ${f.after} now`); assert.doesNotMatch(sayFit(d, f, t), /NaN|undefined/); if (f.stop) { stops++; if (f.factor >= t.factor) assert.match(sayFit(d, f, t), /spoil “/); } if (f.to !== f.from) moved++; seen.add(route);
   }
   assert.ok(stops > 7 && moved > 7 && seen.size === 4, `${stops} ${moved} ${[...seen]}`);
 });
@@ -78,6 +78,8 @@ test('a factor that falls short is not rounded up to the one that is asked for',
 
 test('no wall helps a closure that is too weak, and the sentence names what does: other bolts, or for a thread less pressure', () => {
   const tight = setField(setField(wall(SANDBOX, 7), 'throatD', 26, true), 'exitD', 60, true), thread = choose(tight, 'joint', 'thread'); for (const [d, way] of [[tight, 'change its bolts in Design'], [thread, 'lower the pressure in Design']] as const) { const f = fitted(d); assert.ok(f.weak === 'closure' && f.factor < box.factor); assert.ok(sayFit(d, f, box).endsWith(`no wall helps with that: ${way}.`), sayFit(d, f, box)); }
+  // the tube has metal to spare, but a thinner wall would give the closure still more to hold, so none is offered until the bolts are right
+  const few = setBolts(wall(CONTRACT.rival.design, 1.4), { n: 18 }), hold = (e: MotorDesign) => review(e).checks.find((c) => c.key === 'burst')!; for (const t of [termsOf(null), box]) { const f = fitted(few, t); assert.ok(f.weak === 'closure' && !hold(few).pass && hold(wall(few, 1.2)).is < hold(few).is); assert.ok(f.to === f.from && f.design === few && !f.end && !f.stop, `${f.from} ${f.to}`); assert.match(sayFit(few, f, t), /no wall helps with that: change its bolts/); const g = fitted(setBolts(few, { n: 28 }), t); assert.ok(g.to < g.from && hold(g.design).pass, `${g.from} ${g.to}`); }
   assert.ok(fitted(setField(thread, 'throatD', 32, true)).factor >= box.factor); assert.ok(fitted(setBolts(tight, { n: 28, size: 12, cls: '12.9' })).factor >= box.factor);
 });
 
