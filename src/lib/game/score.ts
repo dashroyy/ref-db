@@ -26,8 +26,8 @@ import { CASE_METALS, CLOSURES, CONES, INSERTS, PROPELLANTS, TOUGH } from './sto
 export type LineKey = keyof Weights;
 /** How much better than the rival a value has to be for 100 points, as a share of the rival's: about as far as a very good design gets. */
 export const SPAN: Record<Exclude<LineKey, 'reliability'>, number> = { mass: 0.12, cost: 0.2, days: 0.2 };
-/** The share of motors lost for 100 points, and the least and the most that counts as the value of a rival. */
-export const LOST = { best: 0.004, rival: [0.008, 0.025] as [number, number] };
+/** The share of motors lost for 100 points, and the least and the most that counts as the value of a rival. Some rivals lose so few that half of their share is less than `best`: then that brings the 100. */
+export const LOST = { best: 0.004, rival: [0.002, 0.025] as [number, number] };
 export const CALL_SHARE = 0.1, ONE_IN = 20; // of the total; and a customer takes one lost motor for every 20, or part of 20
 export type Medal = 'bronze' | 'silver' | 'gold' | 'platinum';
 /** Bronze is any batch that the customer takes. The others need a total. */
@@ -36,10 +36,11 @@ const NAMES: Record<LineKey, string> = { mass: 'Mass', cost: 'Cost', days: 'Days
 
 /** Points of a line for a value, 0 to 100. For the reliability the values are shares of motors lost. */
 export function pointsOf(key: LineKey, yours: number, rivals: number) {
-  const mid = key === 'reliability' ? Math.min(LOST.rival[1], Math.max(LOST.rival[0], rivals)) : rivals; return Number.isFinite(yours) ? Math.max(0, Math.min(100, 50 + (50 * (mid - yours)) / (mid - fullAt(key, rivals)))) : 0;
+  const mid = key === 'reliability' ? held(rivals) : rivals; return Number.isFinite(yours) ? Math.max(0, Math.min(100, 50 + (50 * (mid - yours)) / (mid - fullAt(key, rivals)))) : 0;
 }
+const held = (lost: number) => Math.min(LOST.rival[1], Math.max(LOST.rival[0], lost));
 /** The value that brings 100 points. */
-export const fullAt = (key: LineKey, rivals: number) => (key === 'reliability' ? LOST.best : rivals * (1 - SPAN[key]));
+export const fullAt = (key: LineKey, rivals: number) => (key === 'reliability' ? Math.min(LOST.best, held(rivals) / 2) : rivals * (1 - SPAN[key]));
 /** The value of a line in words, with its unit. */
 export const sayLine = (key: LineKey, v: number) => (!Number.isFinite(v) ? '–' : key === 'mass' ? `${v.toFixed(1)} kg` : key === 'cost' ? `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}` : key === 'days' ? `${Math.round(v)} days` : `${oneIn(v)} lost`);
 
@@ -157,7 +158,7 @@ const pct = (v: number) => `${Math.round(100 * v)}%`;
 export const RULES = [
   'A design has to meet every line of the order before it can be delivered.',
   'Then your bid stands against that of a rival, on mass, cost, days and reliability. As good as the rival is 50 points, and the customer says how much each of them counts.',
-  `100 points take ${pct(SPAN.mass)} less mass, ${pct(SPAN.cost)} less cost, ${pct(SPAN.days)} fewer days, or a plan that loses no more than ${oneIn(LOST.best)}.`,
+  `100 points take ${pct(SPAN.mass)} less mass, ${pct(SPAN.cost)} less cost, ${pct(SPAN.days)} fewer days, or a plan that loses no more than ${oneIn(LOST.best)}, or half as many as the rival if that is fewer.`,
   `The whole batch is fired. The customer takes one lost motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one takes its share of the points for reliability, and one more than that sends the batch back.`,
   `Your call of the first firing is ${pct(CALL_SHARE)} of the total. Each of the three numbers has 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. Only the first firing of an order counts, and a motor that bursts counts as it was measured.`,
   `Bronze: a batch that was accepted. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,
