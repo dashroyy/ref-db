@@ -11,21 +11,21 @@ import { TOUGH } from './stock.ts';
 /** £ per kg bought, kg bought per kg used, and £ of work on the part for a motor of the sample size. */
 type Rate = [price: number, buy: number, work: number];
 /** £ per kg bought, and the work on the case ÷ that on a D6AC case by the same route. The work, and the days in plan.ts, are set so that no case is the best for most orders: a search over 30 orders checked it. */
-export const CASE: Record<string, [price: number, work: number]> = { d6ac: [12, 1], maraging: [40, 1.1], s4130: [4, 1], titanium: [48, 1.4], aluminium: [9, 0.8], cdv: [14, 1], tista: [55, 1.55], al6061: [5, 0.85], al2219: [14, 0.9], inconel: [55, 1.6], carbon: [80, 1.45], aramid: [60, 1.55], glass: [25, 1.35] };
+export const CASE: Record<string, [price: number, work: number]> = { d6ac: [12, 1], maraging: [40, 1], s4130: [4, 0.95], titanium: [48, 1.3], aluminium: [9, 0.85], cdv: [14, 1], tista: [55, 1.35], al6061: [5, 1.05], al2219: [14, 0.9], inconel: [55, 1.6], carbon: [80, 1.45], aramid: [60, 1.55], glass: [25, 1.35] };
 /** `lining`: the days to insulate a batch, for the set-up and for each case. Carbon-filled EPDM and silicone have to be thicker than the other two for the same case temperature, so what they save is work and days: a game value, set so that they win a few orders and not most. */
-export const INSUL: Record<string, Rate> = { epdm: [25, 1.3, 500], epdmc: [30, 1.3, 300], nbr: [20, 1.3, 480], silicone: [40, 1.3, 200] };
+export const INSUL: Record<string, Rate> = { epdm: [25, 1.3, 500], epdmc: [30, 1.3, 250], nbr: [20, 1.3, 480], silicone: [40, 1.3, 200] };
 export const LINING: Record<string, [number, number]> = { epdm: [3, 0.4], epdmc: [2, 0.25], nbr: [3, 0.4], silicone: [2, 0.15] };
 /** £ for the O-rings of a motor of 200 mm, against those of FKM, which are in the work of the assembly. GAME. A rubber with a wider range of temperature costs more: that range is all that sets them apart here. */
-export const SEAL: Record<string, number> = { fkm: 0, epdm: -20, nbr: -35, vmq: 60 };
-export const HOT: Record<string, Rate> = { graphite: [40, 2.5, 220], fine: [90, 2.5, 240], cc: [500, 1.6, 900], tungsten: [80, 2, 1100], cphen: [120, 1.5, 420], sphen: [60, 1.5, 380], gphen: [90, 1.5, 320] };
-export const CLOSURE: Record<string, Rate> = { al: [9, 2.8, 320], ti: [48, 2.8, 760], steel: [4, 2.4, 380] };
+export const SEAL: Record<string, number> = { fkm: 0, epdm: -4, nbr: -6, vmq: 12 };
+export const HOT: Record<string, Rate> = { graphite: [40, 2.5, 220], fine: [90, 2.5, 240], cc: [500, 1.6, 600], tungsten: [80, 2, 1100], cphen: [120, 1.5, 420], sphen: [60, 1.5, 380], gphen: [90, 1.5, 320] };
+export const CLOSURE: Record<string, Rate> = { al: [9, 2.8, 320], ti: [48, 2.8, 560], steel: [4, 2.4, 340] };
 const CHARGE: Record<string, Rate> = { a: [24, 1.06, 900], b: [30, 1.06, 950], c: [38, 1.06, 1000], d: [22, 1.06, 900], e: [40, 1.06, 1050], f: [27, 1.06, 900] };
 const ASSEMBLY = 2350, CORE = { round: 1500, shaped: 3600 }; // the first motor of a batch, put together and checked; the core that forms the port, once
 export const HOUR = 90; // £, the example of the cost page
 /** The joint at the aft closure. GAME: £ for each bolt with its two holes; £ for a thread cut in the case and on the closure, and gauged, which goes with the cube of the diameter; and the days that the thread takes, for the set-up and for each case (plan.ts). */
 export const JOINT = { bolt: 14, thread: 600, days: [1, 0.1] as [number, number], pins: 300, pin: 45 }; // pins: £ for the ring and the skirt, bored together, with the square of the diameter, and £ for each pin with its hole. With £30 a pin and fewer days nearly every order would want pins
 /** What the other shapes of the aft end and of the charge cost, £ for a motor of 200 mm, and the working days that they take. GAME, all of it. `once`: tooling. The days of a contour are those of the plies laid along the curve, once. */
-export const NOZZLE = { contour: 1.7, contourDays: 5, submerged: 1.2, hole: 60, tube: 150, tubeEach: 200 };
+export const NOZZLE = { contour: 1.9, contourDays: 5, submerged: 1.2, hole: 60, tube: 150, tubeEach: 200 };
 export const SHAPE = { wide: 1.15, two: 900, twoDays: 6, apart: 3, ring: 700, groove: 60, grooveDays: 0.4, draft: 400, draftDays: 0.05, draftFrom: 2, hot: 250, step: 45, stepDays: 0.5 };
 /** Room inside a port for the core of another one, and what the core of a port takes: diameters, mm. */
 const inner = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? p.valleyD : p.kind === 'slots' ? p.coreD : 0), outer = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? Math.max(p.tipD, p.valleyD) : p.kind === 'slots' ? Math.hypot(p.slotD, p.slotW) : 0);
