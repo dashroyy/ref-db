@@ -217,15 +217,16 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   // one segment, and every segment is a copy of it. An end that burns belongs to the glowing surface, and the others to the body
   const body = new THREE.BufferGeometry(), port = new THREE.BufferGeometry();
   const bp = new Float32Array(((N + 1) * 4 + (N + 1) * 2 + 8) * 3), op = new Float32Array((N + 1) * 6 * 3);
+  // Every face is wound so that it looks out of the charge. The contact shadows leave out what looks away, and would then shade what lies behind a cut
   const bi: number[] = [], oi: number[] = [], E0 = (N + 1) * 4, C0 = E0 + (N + 1) * 2;
   for (let i = 0; i < N; i++) {
     const a = (N + 1) * 2 + 2 * i, q = (N + 1) * 4 + 2 * i;
     if (burnsFore) oi.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else bi.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3); // head face
     if (burnsAft) oi.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); else bi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); // aft face
-    bi.push(E0 + 2 * i, E0 + 2 * i + 1, E0 + 2 * i + 2, E0 + 2 * i + 1, E0 + 2 * i + 3, E0 + 2 * i + 2); // outside
-    oi.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3); // bore
+    bi.push(E0 + 2 * i, E0 + 2 * i + 2, E0 + 2 * i + 1, E0 + 2 * i + 1, E0 + 2 * i + 2, E0 + 2 * i + 3); // outside
+    oi.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); // bore
   }
-  if (open) bi.push(C0, C0 + 1, C0 + 2, C0 + 1, C0 + 3, C0 + 2, C0 + 4, C0 + 6, C0 + 5, C0 + 5, C0 + 6, C0 + 7);
+  if (open) bi.push(C0, C0 + 2, C0 + 1, C0 + 1, C0 + 2, C0 + 3, C0 + 4, C0 + 5, C0 + 6, C0 + 5, C0 + 7, C0 + 6);
   body.setAttribute('position', new THREE.BufferAttribute(bp, 3)); body.setIndex(bi);
   port.setAttribute('position', new THREE.BufferAttribute(op, 3)); port.setIndex(oi);
   // on the body, the distance from the burning surface in the port, and from a burning end in front and behind (m)

@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { CONTRACT, SANDBOX, burnBackOf, choose, maxExpected, randomDesign, review, setBolts, setField, setMetal, setPort, type ChoiceKey, type Order } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, burnBackOf, choose, maxExpected, randomDesign, review, setBolts, setField, setMetal, setPort, type ChoiceKey, type Order, readDesign } from '../src/lib/game/contract.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
 import { looksFor, makeOf, routesFor, setMake, wallFor, type Make } from '../src/lib/game/make.ts';
 import { QTY, atLeastOne, causesOf, changeOf, choicesOf, fitSteps, knownFit, knownPlan, knownSound, madeBy, more, oneIn, percent, planOf, pounds, readQty, sayFit, sayLeak, sayStep, sayWall, shareLost, soundOf, termsOf, throughCrack, work, type Fit, type Terms } from '../src/lib/game/making.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
-import { startFor } from '../src/lib/game/orders.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + 1e-9, `${m} ${a} vs ${b}`), wall = (d: MotorDesign, v: number) => setField(d, 'wall', v, true), made = (d: MotorDesign, m: Partial<Make>) => setMake(d, m), metal = (k: string) => choose(SANDBOX, 'caseMat' as ChoiceKey, k);
@@ -61,7 +60,8 @@ test('the wall that is offered meets the burst factor, and the next thinner one 
 const tight = (d: MotorDesign, o: Order, k: number): Order => { const keys = ['thrust', 'skin', 'burnMax', 'wear', 'length'] as const, q = Object.fromEntries(review(d, burnBackOf(d), { ...o, extra: keys.map((key) => ({ key, limit: 1e9 })) }).checks.map((c) => [c.key, c.is])); return { ...o, impulse: q.impulse * 1e3 * (1 - k), areaRatio: q.area * (1 + k), tCase: q.heat * (1 + k), extra: keys.map((key) => ({ key, limit: q[key] * (1 + k) })) }; };
 test('after "Fit the wall" no line of the order that was met is missed', () => {
   // the designs of the report: the closure holds 1.51 now, and would hold 1.49 behind the thinner wall that the tube alone allows
-  const star = setField(setField(setField(setPort(startFor(CONTRACT), 'star'), 'wall', 1.3), 'insulation', 5), 'throatD', 45.3), burst = (e: MotorDesign) => review(e).checks.find((c) => c.key === 'burst')!;
+  const draft = readDesign({ caseOd: 200, wall: 0.8, insulation: 0.6, grainLength: 935, port: { kind: 'circular', d: 84 }, throatD: 45.4, exitD: 100.5, coneDeg: 15, dome: 0.5, joint: 'flange', bolts: { n: 19, size: 6, cls: '10.9' }, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', make: { route: 'weld', look: 'rt' }, endInsulation: 6.9 })!; // the first draft of that day
+  const star = setField(setField(setField(setPort(draft, 'star'), 'wall', 1.3), 'insulation', 5), 'throatD', 45.3), burst = (e: MotorDesign) => review(e).checks.find((c) => c.key === 'burst')!;
   for (const e of [star, made(wall(star, 1.5), { route: 'flow' })]) for (const t of [termsOf(null), box]) { const f = fitted(e, t), s = sayFit(e, f, t); assert.ok(burst(e).pass && f.to < f.from && burst(f.design).pass, `${burst(e).value} ${f.from} ${f.to} ${burst(f.design).value}`); assert.deepEqual(f.stop?.lines, ['Burst ÷ maximum expected']); assert.match(s, /holds 1\.5[12] × .*A thinner wall would do.*Thinner than 1\.\d\d mm it would spoil “Burst/); assert.doesNotMatch(s, /weakest part/); }
   const roll = dice(11), seen = new Set<string>(); let stops = 0, moved = 0;
   for (let i = 0; i < 24; i++) {

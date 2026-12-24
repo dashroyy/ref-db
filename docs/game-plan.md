@@ -24,7 +24,7 @@ FEA and CFD software, choose how it is made and inspected, and then watch it fir
 | Length | 20 to 30 minutes for one contract |
 | Look | Dark studio for design. A test range in a wooded valley for the firing, by day at first; dusk and night can be chosen |
 | Score | Hard requirements are pass or fail; then the design stands against a rival's bid, with the weights of the customer |
-| Money | Pounds, to match the cost page |
+| Money | Pounds, to match the cost page. Everything costs twice its material, hours and tools (`PRICE` in `cost.ts`), for the rival too |
 | Customers | Fictional missile manufacturers |
 | Motor size | About 100 to 500 mm diameter |
 | Devices | Desktop first, with quality settings for ordinary laptops |
@@ -48,7 +48,7 @@ FEA and CFD software, choose how it is made and inspected, and then watch it fir
 
 > **Halden Dynamics: boost motor, demonstration batch**
 > 8 motors, 200 mm in diameter, that work from −40 °C to +60 °C. Weights: days 35%, cost 25%, mass 20%, motors lost 20%.
-> The rival bids 53.5 kg, £8,190 a motor, 77 days and 1 motor in 71 lost.
+> The rival bids 53.5 kg, £17,060 a motor, 83 days and 1 motor in 69 lost.
 
 ## The workstation
 
@@ -173,7 +173,7 @@ Reading the website never costs points.
 | Office laptop, Low setting | 30 frames per second |
 | First download | 30 MB or less |
 
-Settings are Low, Medium, High and Ultra, with an automatic choice, less shake and flash, and sound on or off with four volumes. The build
+Settings are Low, Medium, High and Ultra, with an automatic choice that starts at Ultra and steps down where the picture is not smooth, less shake and flash, and sound on or off with four volumes. The build
 container has no graphics card. On one real card (RTX 5070 Ti, with another program running) the version before this one drew more
 than 140 frames per second at 1920×1080 on every setting, and more than 80 at 5120×1440. Slow laptops are not measured.
 
@@ -301,7 +301,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   Pack. Left out: boundary layer, separation (below 0.4 of the outside pressure the last case is held), burning in the
   air, particle drag, throat wear.
 - **CFD view:** in the camera menu, or by its button: Mach number, pressure in the jet, pressure from the chamber to the
-  jet (log scale), temperature or share of exhaust, drawn over the motor and the jet. The pointer reads the values.
+  jet (log scale), temperature or share of exhaust, drawn over the motor and the jet. The pointer reads the values. After the burn this view, the
+  pressure and the resonance hold the moment of the highest pressure, with the charge as it was then.
 - **Section on the range:** the motor is cut on the upright plane, and stays cut through the firing and the replay. The
   charge burns back in it. The space inside shows the hot gas (drawn), the pressure, or a resonance.
 - **Traces:** pressure and thrust against time, with the prediction at 20 °C dashed and the prediction at the chosen

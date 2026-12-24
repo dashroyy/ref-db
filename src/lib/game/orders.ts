@@ -14,7 +14,7 @@
 
 import type { BurnBack, Port } from '../grain.ts';
 import { areaRatio, machFromPressure } from '../nozzle.ts';
-import { CONTRACT, FIELDS, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, degrees, isWide, maxExpected, rangeOf, review, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
+import { CONTRACT, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, degrees, isWide, maxExpected, rangeOf, review, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { bothWalls } from './hotwall.ts';
 import { basisOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
@@ -222,24 +222,23 @@ export const offers = (seed: number) => offersOf(seed).map((q) => makeOrder(q.le
 
 // ---- the first draft of the player ----
 
-type Slip = 'round' | 'wall' | 'heat' | 'short';
-const SLIPS: Slip[][] = [['round', 'wall'], ['wall', 'heat'], ['round', 'heat'], ['heat', 'short'], ['round', 'wall', 'heat'], ['wall', 'short'], ['round'], ['wall'], ['heat'], ['short'], []];
+type Slip = 'wall' | 'heat' | 'short';
+const SLIPS: Slip[][] = [['wall', 'heat'], ['heat', 'short'], ['wall', 'short'], ['wall', 'heat', 'short'], ['wall'], ['heat'], ['short'], []];
 /**
- * What the player starts from: a motor of the right diameter that somebody sized in a hurry. A plain steel case, propellant A and a port that the rival did not take. Then the usual slips
- * of a first draft: a round bore, a wall that is sized for a mild day, thin insulation, a charge that is too short. The insulation is only a little too thin: a case past its limit is a lost motor, and a first plan that loses all of them teaches nothing. It misses two or three lines of the order by a clear step, and every one can be put right.
+ * What the player starts from: a motor of the right diameter that somebody sized in a hurry. A plain steel case, propellant A, a slotted charge and a closure that is screwed in. Then the usual slips
+ * of a first draft: a wall that is sized for a mild day, thin insulation, a charge that is too short. The insulation is only a little too thin: a case past its limit is a lost motor, and a first plan that loses all of them teaches nothing. It misses two or three lines of the order by a clear step, and every one can be put right.
  */
 export function startFor(o: Order): MotorDesign {
-  const coolest = Math.min(o.tCase, o.extra.find((e) => e.key === 'skin')?.limit ?? 999), r = stream(o.seed, o.level, 9), k = o.rival.design, port: Pick<Idea, 'port' | 'segments' | 'ends'> = k.port.kind === 'star' ? { port: { kind: 'slots', slots: whole(r, 6, 8), coreD: 70, slotW: 10, slotD: 115 } } : { port: { kind: 'star', points: whole(r, 6, 8), tipD: 120, valleyD: 62 } };
-  const task: Task = { od: o.od, impulse: 1.05 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.04 * o.burstFactor, tCase: 0.92 * coolest, exit: 0.6, liner: 0.0075 * o.od }, idea = { caseMat: 'd6ac', make: { route: 'weld', look: 'rt' } as Partial<Make>, propellant: 'a', p20: 7 };
-  const sound = [port, { port: { kind: 'star', points: 6, tipD: 130, valleyD: 75 } }, { port: { kind: 'slots', slots: 7, coreD: 85, slotW: 10, slotD: 125 } }] as (typeof port)[], made = new Map<boolean, MotorDesign | null>();
-  const sized = (round: boolean) => { if (!made.has(round)) { let d: MotorDesign | null = null; for (const p of round ? [84, 100].map((v) => ({ port: { kind: 'circular', d: v } }) as typeof port) : sound) if ((d = sizeMotor({ ...idea, ...p }, task, 2))) break; made.set(round, d); } return made.get(round)!; };
-  let best: { d: MotorDesign; off: number } | null = null; const order = o.level ? SLIPS.map((s, i) => ({ s, at: i < 6 ? r() : i })).sort((a, b) => a.at - b.at).map((v) => v.s) : [['round', 'wall', 'heat'] as Slip[], ...SLIPS];
-  for (const slips of order) {
-    if (k.port.kind === 'circular' && slips.includes('round')) continue; // the bore of the rival is round
-    let d = sized(slips.includes('round')); if (!d) continue;
+  const coolest = Math.min(o.tCase, o.extra.find((e) => e.key === 'skin')?.limit ?? 999), r = stream(o.seed, o.level, 9), slots = (n: number, coreD: number, slotD: number): Pick<Idea, 'port'> => ({ port: { kind: 'slots', slots: n, coreD, slotW: 10, slotD } });
+  const task: Task = { od: o.od, impulse: 1.05 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.04 * o.burstFactor, tCase: 0.92 * coolest, exit: 0.6, liner: 0.0075 * o.od }, idea = { caseMat: 'd6ac', joint: 'thread' as const, make: { route: 'weld', look: 'rt' } as Partial<Make>, propellant: 'a', p20: 7 };
+  const shapes = [slots(whole(r, 6, 8), 70, 115), slots(6, 75, 130), slots(7, 85, 125), slots(6, 100, 140), slots(8, 60, 100)];
+  let best: { d: MotorDesign; off: number } | null = null; const order = o.level ? SLIPS.map((s, i) => ({ s, at: i < 4 ? r() : i })).sort((a, b) => a.at - b.at).map((v) => v.s) : SLIPS;
+  for (const p of shapes) { const sized = sizeMotor({ ...idea, ...p }, task, 2); if (sized) for (const slips of order) { // the next shape only where no slip of this one gives a clear miss
+    let d = sized;
     if (slips.includes('wall')) d = put(d, 'wall', 0.82 * d.wall); if (slips.includes('short')) d = put(d, 'grainLength', 0.86 * d.grainLength);
     if (slips.includes('heat')) for (let n = 0; n < 3; n++) { const [tube, ends] = linersFor(d, fire(d, { tempC: o.tHot, holds: true }, quick(d)), 1.045 * coolest); d = put(put(d, 'insulation', Math.max(0.75 * d.insulation, tube)), 'endInsulation', Math.max(0.75 * d.endInsulation!, ends)); } // last, because the wall and the length change the heat too. In small steps: thinner rubber makes a thicker charge, and that burns longer
-    const lines = review(d, burnBackOf(d, FINE), o).checks, miss = lines.filter((c) => !c.pass), clear = miss.every((c) => c.need === 0 || Math.abs(c.is / c.need - 1) > 0.03), off = (miss.length < 2 ? 2 - miss.length : Math.max(0, miss.length - 3)) + (clear ? 0 : 0.5); if (!best || off < best.off) best = { d, off }; if (!off) break;
-  }
-  return best?.d ?? put({ ...SANDBOX }, 'caseOd', o.od);
+    const lines = review(d, burnBackOf(d, FINE), o).checks, miss = lines.filter((c) => !c.pass), clear = miss.every((c) => c.need === 0 || (Math.abs(c.is / c.need - 1) > 0.03 && !(c.key === 'heat' && c.is > (c.need < 150 ? 1.25 : 1.1) * c.need))), // not by a hair, and not so hot that most of the batch is lost
+      off = (miss.length < 2 ? 2 - miss.length : Math.max(0, miss.length - 3)) + (clear ? 0 : 0.5); if (!best || off < best.off) best = { d, off }; if (!off) return d;
+  } }
+  return best?.d ?? put({ ...OPENING }, 'caseOd', o.od);
 }

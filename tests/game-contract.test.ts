@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_MOTOR as D, burnLaw, fire, grainOd, GAME_PROPELLANT as P } from '../src/lib/game/motor.ts';
-import { CASE_METALS, CONTRACT, SANDBOX, FIELDS, PORTS, SCATTER, batch, bidOf, burnBackOf, callScore, caseLimit, deliver, evaluate, fieldsOf, fireOne, getField, linesOf, maxExpected, metalOf, randomDesign, rangeOf, readDesign, review, setField, setMetal, tempOf, toContract, tubeMass, type Extra, type Order } from '../src/lib/game/contract.ts';
+import { CASE_METALS, CONTRACT, OPENING, SANDBOX, FIELDS, PORTS, SCATTER, batch, bidOf, burnBackOf, callScore, caseLimit, deliver, evaluate, fieldsOf, fireOne, getField, idOf, linesOf, maxExpected, metalOf, randomDesign, rangeOf, readDesign, review, setField, setMetal, tempOf, toContract, tubeMass, type Extra, type Order } from '../src/lib/game/contract.ts';
 import { hotWall } from '../src/lib/game/hotwall.ts';
 import { conditions, wallFor } from '../src/lib/game/make.ts';
 import { overall } from '../src/lib/game/outline.ts';
@@ -146,4 +146,8 @@ test('random sandbox designs burn out in a finite time and have finite temperatu
     const f = fire({ ...d, uts: 1e6 }, { tempC: 20 }, burnBackOf(d)); assert.ok(f.burnTime > 0 && f.burnTime < 100 && Number.isFinite(f.peak) && Number.isFinite(f.impulse), JSON.stringify(d));
     if (i % 6 === 0) { const h = heatOf(d, f, [{ ratio: 1, layers: [{ m: GRAPHITE, t: 20 }] }], metalOf(d).heat); assert.ok([...h.rowsAt(f.burnTime + 50), ...h.nozzleAt(3), ...h.angle, ...h.along, h.bondPeak, h.outside(f.burnTime + 50, 0, 1)].every(Number.isFinite), JSON.stringify(d)); }
   }
+});
+
+test('the motor that a new player finds in the sandbox is slotted, screwed together, and meets every line', () => {
+  assert.equal(OPENING.port.kind, 'slots'); assert.equal(OPENING.joint, 'thread'); assert.deepEqual(review(OPENING).checks.filter((c) => !c.pass), []); assert.equal(idOf(readDesign(JSON.parse(JSON.stringify(OPENING)))!), idOf(OPENING));
 });

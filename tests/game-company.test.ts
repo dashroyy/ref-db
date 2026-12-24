@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { record, readCareer, newCareer, rankOf, resultOf, sentOf, shareText, type Career, type Done } from '../src/lib/game/career.ts';
-import { HUES, LONGEST, MARGIN, SHAPES, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, cleanLetters, cleanName, entryOf, growthOf, ideaFor, incomeOf, ledgerOf, lettersOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
+import { HUES, LONGEST, MARGIN, SHAPES, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, cleanLetters, cleanName, entryOf, growthOf, ideaFor, incomeOf, ledgerOf, lettersOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
+import { PRICE } from '../src/lib/game/cost.ts';
 import { CONTRACT, deliver, fireOne } from '../src/lib/game/contract.ts';
 import { readLink } from '../src/lib/game/link.ts';
 import { stream } from '../src/lib/game/make.ts';
@@ -45,12 +46,12 @@ test('weeks: Monday to Sunday in UTC, also over New Year and a leap day', () => 
 
 // ---- money ----
 const bill = (total: number): Record<string, number> => ({ case: total }), at = (day: string) => `${day}T12:00:00.000Z`;
-const paid = (total: number, made = 90e3, o: Partial<Money> = {}): Money => ({ pays: 10e3, qty: 10, lost: 0, bill: bill(made), again: 0, taken: true, total, when: at('2026-12-24'), ...o });
+const paid = (total: number, made = 90e3, o: Partial<Money> = {}): Money => ({ pays: 10e3, qty: 10, lost: 0, bill: bill(made), again: 0, taken: true, total, when: at('2026-12-24'), rate: PRICE, ...o });
 const done = (code: string, total: number, o: Partial<Done> = {}): Done => ({ code, title: 'Sled motor', customer: 'corrow', level: +code[0], total, medal: medalFor(total), when: at('2026-12-24'), v: GENERATOR, ...o });
 const sent = (code: string, made = 100e3) => sentOf({ code, title: 'Sled motor', customer: 'corrow', level: +code[0] as 1 }, paid(0, made, { taken: false, lost: 4 }));
 
 test('what an order pays comes from the order alone, and lies a little above the cost of the rival', () => {
-  assert.equal(payOf(CONTRACT), 9080); const o = { rival: { ...CONTRACT.rival, cost: 10e3 }, weights: { mass: 25, cost: 0, days: 25, reliability: 50 } }; assert.equal(payOf(o), 11e3); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 50 } }), 10300); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 90 } }), 10e3 * (1 + MARGIN.least));
+  assert.equal(payOf(CONTRACT), 18170); const o = { rival: { ...CONTRACT.rival, cost: 10e3 }, weights: { mass: 25, cost: 0, days: 25, reliability: 50 } }; assert.equal(payOf(o), 11e3); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 50 } }), 10300); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 90 } }), 10e3 * (1 + MARGIN.least));
 });
 
 test('the statement of a real batch adds up to the bill of the shop', () => {
@@ -114,4 +115,8 @@ test('points, medals and orders do not know the money', () => {
     const a = resultOf(o, s, 0), b = resultOf(o, s, 0, undefined, m); if (a && b) { assert.deepEqual({ ...b, money: undefined }, { ...a, money: undefined }); const p = record(newCareer(), a), q = record(newCareer(), b); assert.deepEqual(rankOf(p), rankOf(q)); assert.deepEqual(p.streak, q.streak); }
   }
   assert.equal(better(undefined, undefined), undefined); assert.equal(typeof tally, 'function'); const c: Career = record(newCareer(), done('1-aaaaa', 70)); assert.deepEqual(Object.keys(c), ['done', 'streak'], 'without money nothing new is stored');
+});
+
+test('motors cost twice what they did, the pay went up with them, and old books are read at the new prices, once', () => {
+  const { rate: _r, ...old } = { ...paid(70, 88e3), again: 7e3 }, now = readMoney(old)!; assert.equal(PRICE, 2); assert.deepEqual([now.pays, now.again, madeFor(now), now.rate], [20e3, 14e3, 176e3, 2]); assert.equal(netOf(now), 2 * netOf(old)); assert.deepEqual(readMoney(now), now); assert.deepEqual(readMoney(JSON.parse(JSON.stringify(now))), now);
 });
