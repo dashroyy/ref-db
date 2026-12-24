@@ -69,8 +69,26 @@ test('the valley answers: close walls first, hills last and dull', () => {
   const [a, b] = all(valley(SR, e)), energy = (d: Float32Array, i: number, j: number) => { let t = 0; for (let k = Math.round(i * SR); k < j * SR && k < d.length; k++) t += d[k] ** 2; return t; }; near(energy(a, 0, 9) + energy(b, 0, 9), 1, 0.01, 'energy'); assert.ok(energy(a, 0, 0.5) > energy(a, 0.5, 1) && energy(a, 0.5, 1.5) > energy(a, 2.5, 3.4) && energy(a, 0, 0.02) === 0);
 });
 
-test('the countdown and the clicks of a slider', () => {
-  assert.deepEqual(A.counted(-3.1, -2.5), ['horn']); assert.deepEqual(A.counted(-2.5, 0.1), ['beep', 'beep']); assert.deepEqual(A.counted(0, 9), []); assert.ok(A.hush(true) > A.hush(false));
+test('the siren is a heavy rotor: it winds up slowly, wails, and has its full voice in the last second', () => {
+  assert.ok(A.LEAD >= 5 && A.LEAD <= 7 && A.LAST < 1.5 && A.SIREN in A.SIRENS); const semis = (a: number, b: number) => 12 * Math.log2(a / b);
+  for (const [name, v] of Object.entries(A.SIRENS) as [string, A.SirenVoice][]) {
+    const T = Array.from({ length: 1201 }, (_, i) => -A.LEAD + (i * (A.LEAD + 6)) / 1200), w = T.map((t) => A.rotorAt(v, t)), at = (t: number) => A.rotorAt(v, t), top = Math.max(...w);
+    assert.equal(at(-A.LEAD - 0.1), 0); assert.equal(v.drive[0][0], -A.LEAD); assert.equal(A.driven(v, -A.LEAD - 0.1), 0); v.drive.forEach(([t, on], i) => assert.ok(t < 0 && on === (i % 2 ? 0 : 1), `${name}: switched on and off in turn`)); assert.equal(A.driven(v, -A.LAST), 1, `${name}: a count that is cut short finds its motor on`); assert.equal(A.driven(v, 0), 0); assert.ok(at(-A.LAST) > 0.8 && at(-0.2) > 0.9 && at(-0.2) > 0.98 * top, `${name}: ${at(-A.LAST)} ${at(-0.2)}`);
+    for (let i = 1; i < T.length; i++) { assert.ok(Math.abs(w[i] - w[i - 1]) < 0.02, `${name}: no jump`); if (T[i] > -A.LEAD + 1.5) assert.ok(Math.abs(semis(w[i], w[i - 1])) / 0.01 < (name === A.SIREN ? 9 : 15), `${name}: no quick sweep at ${T[i]}`); } assert.ok(at(-A.LEAD + 0.7) < 0.7 * top && at(5) < 0.25 && at(1) > 0.5, `${name}: slow up, slow down`);
+    let low = 1; for (let t = -4.2; t < -1.5; t += 0.01) low = Math.min(low, at(t) / top); if (v.drive.length > 2) assert.ok(low < 0.8 && low > 0.6, `${name}: it falls and rises again, ${low}`); else assert.ok(low > 0.8, `${name}: it holds`); assert.ok(at(-3) > A.rotorAt(v, -3, 0) - 1e-9 && A.rotorAt(v, -5.9, 0.14) > at(-5.9));
+  }
+  const { wail, heavy } = A.SIRENS, down = semis(wail.hz, heavy.hz); assert.ok(down >= 7 && down <= 12 && heavy.up > wail.up && heavy.rough > wail.rough, `${down} semitones lower`); rising([0, 0.2, 0.5, 0.8, 1].map(A.throws), 'faster is louder'); assert.equal(A.throws(1), 1); assert.equal(A.throws(-1), 0);
+});
+
+test('the ports of a rotor give a strong row of harmonics, and their differences a growl between them', () => {
+  let n = 7; const chance = () => (n = (n * 48271) % 2147483647) / 2147483647, power = (c: ReturnType<typeof A.chopped>, m: number) => (c.cos[m] ** 2 + c.sin[m] ** 2) / 2, sum = (c: ReturnType<typeof A.chopped>, f: (m: number) => boolean) => Array.from(c.cos, (_, m) => (f(m) ? power(c, m) : 0)).reduce((a, b) => a + b, 0);
+  const even = A.chopped([[10, 1]], 0, chance), rough = A.chopped([[10, 1]], 0.3, chance), two = A.chopped([[10, 1], [12, 0.8]], 0.3, chance); for (const c of [even, rough, two]) { near(sum(c, () => true), 1, 1e-4, 'strength'); assert.equal(c.cos[0], 0); }
+  assert.ok(sum(even, (m) => m % 10 !== 0) < 1e-9, 'ports that are all alike sound at their own pitch only'); const between = sum(rough, (m) => m % 10 !== 0); assert.ok(between > 0.001 && between < 0.1, `${between}`); assert.ok(sum(two, (m) => m % 10 === 0 || m % 12 === 0) > 0.9);
+  assert.ok(sum(even, (m) => m > 10) > 0.15 && power(even, 20) > 0.02 && power(even, 40) > 1e-3, 'the harmonics carry it on a small loudspeaker');
+});
+
+test('the beeps of the countdown, the birds and the clicks of a slider', () => {
+  assert.deepEqual([[-A.LEAD, -3.1], [-3.1, -2.5], [-2.5, -1.5], [-1.5, 0.1], [0, 9], [-4.2, -1]].map(([a, b]) => A.counted(a, b)), [false, true, true, true, false, true]); assert.ok(A.hush(true) > A.hush(false));
   assert.equal(A.detent(5, 5, 0, 10, 1), ''); assert.equal(A.detent(5, 6, 0, 10, 1), 'step'); assert.equal(A.detent(9, 10, 0, 10, 1), 'stop'); assert.equal(A.detent(1, 0, 0, 10, 1), 'stop'); assert.equal(A.detent(10, 9, 0, 10, 1), 'step'); assert.equal(A.detent(12, 13, 0, 100, 1), ''); assert.equal(A.detent(19, 21, 0, 100, 1), 'step'); assert.equal(A.detent(1, 2, 3, 3, 1), '');
 });
 

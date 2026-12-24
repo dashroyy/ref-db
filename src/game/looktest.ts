@@ -34,7 +34,7 @@ import { burnedMass } from '../lib/game/results.ts';
 import { makeSound } from './sound.ts';
 import { cue, feel } from './sound/cue.ts';
 import { makeFall } from './sound/fall.ts';
-import { VOLUME_KEY, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
+import { LAST, LEAD, VOLUME_KEY, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
 import { makeFlow } from './flow.ts';
 import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
 import { jetOf, loudness, noiseOf, smokeOf } from '../lib/game/exhaust.ts';
@@ -524,12 +524,12 @@ function start() {
   /** The motor of the order that goes on the stand: the one that is watched, or else the first one that was delivered. Null if the shop delivered none. */
   const onStand = (): Fired | null => { const l = lot(), i = watched ?? firstOf(l); return i < 0 ? null : fireOne(l, i); };
   const launch = (again = false) => {
-    rack.hide(); again_ = again; told = false; lastLive = null; let lead = 3; const contract = shot === 'own' && !panel.sandbox;
+    rack.hide(); again_ = again; told = false; lastLive = null; firedAt = performance.now(); let lead = LEAD; const contract = shot === 'own' && !panel.sandbox;
     if (!again || !firing) {
       if (contract) { unit = onStand(); if (!unit?.result) return noneToFire(); cond = unit.result.conditions; firing = unit.result.firing; setTemp(temps.contract = unit.tempC); } else { unit = null; firing = shot === 'own' ? fire(D, (cond = sandboxFiring()), bb) : sample(shot, temp()); }
     }
     // the first firing of an order takes the call, and keeps it. It is locked before the countdown, so that nobody can stop the firing and call again
-    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(); panel.lockCall({ call, was: { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }, points: callScore(call, f) }); locking = f; cue('lock'); lead = 3.4; } // the bolt lands first, and then the horn sounds
+    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(); panel.lockCall({ call, was: { peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }, points: callScore(call, f) }); locking = f; cue('lock'); lead = LEAD + 0.4; } // the bolt lands first, and then the siren starts
     sound.wake(); range.reset(); fall.clear(); fan = []; skip = false; verdict('', ''); quiet(); $('b-skip').hidden = true;
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
     if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt('range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -lead; speed = speedTo = again ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
@@ -538,7 +538,11 @@ function start() {
   };
   /** Why the player's motor burst, and what would hold. Worked out once for each firing. */
   let why: Why | null = null, whyOf: Firing | null = null; const reason = () => { if (firing?.burst && whyOf !== firing) { whyOf = firing; why = whyItBurst(D, cond, bb, terms().burstFactor); } return why!; };
-  let firedAt = -1e9, cameAt = -1e9; $('b-fire').onclick = (e) => { if (e.timeStamp - cameAt < 800) return; /* a double press on the button that leads here ends on this one, and would lock an empty call */ watched = null; launch(); firedAt = performance.now(); }; $('b-fire').onkeydown = (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; /* an Enter that is still down from a box does not fire */ $('b-replay').onclick = () => launch(true);
+  let firedAt = -1e9, litAt = -1e9, cameAt = -1e9; // when a count began, when one ended, and when "Take it to the range" was pressed: the buttons change with them, and the second press of a double one, or a late one, is not meant for what they say now
+  let counted = false; const counting = () => mode === 'range' && !!firing && !again_ && t < 0; // `counted`: what the buttons say now. The replay of a burst at ignition starts before 0 too, but it is no count
+  /** Fire, or while the siren wails for that: go to the last second at once. Who fires twenty motors does not want to wait for each of them. */
+  const fireOrHurry = () => { const now = performance.now(); if (counting()) { if (now - firedAt > 800) t = Math.max(t, -LAST); return; } if (now - litAt < 800) return; watched = null; launch(); };
+  $('b-fire').onclick = (e) => { if (e.timeStamp - cameAt >= 800) fireOrHurry(); /* else it would lock an empty call */ }; $('b-fire').onkeydown = (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; /* an Enter that is still down from a box does not fire */ $('b-replay').onclick = () => launch(true);
   const clear = () => { sound.still(0.12); fall.clear(); firing = null; unit = null; watched = null; heat = null; fan = []; skip = false; t = -1e9; range.setDesign(shotDesign()); verdict('', ''); resetReadout(); chart(); tellStats(); $<HTMLButtonElement>('b-replay').disabled = true; $('b-skip').hidden = true; tellCall(); };
   const setShot = (v: Shot) => { shot = v; $<HTMLInputElement>(`s-${v}`).checked = true; $('own').hidden = v !== 'own'; stats.hidden = mode === 'range' && v !== 'own'; setTemp(temps[whose()]); clear(); };
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=shot]')) r.onchange = () => setShot(r.value as Shot);
@@ -563,7 +567,7 @@ function start() {
   /** Where Enter goes from a box: to the next empty one, and from a box that is filled also back to one before it. After that to the Fire button, which it never presses. */
   const nextBox = (id: string) => { const all = boxes.map(([k]) => k), i = all.indexOf(id), empty = (k: string) => !readCall($<HTMLInputElement>(k).value); return all.slice(i + 1).find(empty) ?? (empty(id) ? null : all.slice(0, i).find(empty)) ?? 'b-fire'; };
   const tellCall = () => {
-    const own_ = shot === 'own' && !panel.sandbox, o = panel.order, T = tempOf(o, 0), c = own_ ? panel.call : null, first = !!firing && locking === firing && t < firing.burnTime, fire_ = $('b-fire'), all = $('b-batch'), box = $('call'); box.hidden = !own_; all.hidden = !c || rack.on; fire_.classList.toggle('main', !c); label(fire_, !own_ ? 'Fire' : c ? 'Fire the first motor again' : 'Fire the first motor'); if (c) label(all, rack.holds(lot()) ? 'See the batch again' : `Deliver the batch of ${o.qty}`);
+    const own_ = shot === 'own' && !panel.sandbox, o = panel.order, T = tempOf(o, 0), c = own_ ? panel.call : null, first = !!firing && locking === firing && t < firing.burnTime, fire_ = $('b-fire'), all = $('b-batch'), box = $('call'), wait = (counted = counting()), ours = !c || (wait && watched === null); box.hidden = !own_; all.hidden = ours || rack.on; fire_.classList.toggle('main', ours); label(fire_, wait ? 'Fire now' : !own_ ? 'Fire' : c ? 'Fire the first motor again' : 'Fire the first motor'); if (c) label(all, rack.holds(lot()) ? 'See the batch again' : `Deliver the batch of ${o.qty}`);
     $('temp-free').hidden = own_; $('temp-set').hidden = !own_; if (!own_) return; const mean = Math.abs(T - 20);
     $('temp-set').replaceChildren(h('b', {}, ...term('Acceptance firing')), ': the customer has set it to ', h('b', {}, degrees(T)), `. The predictions are for 20 °C${mean ? `, so work out what ${mean} ${mean === 1 ? 'degree' : 'degrees'} ${T < 20 ? 'less' : 'more'} will do` : ' too'}. The rest of the batch is fired from ${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}.`);
     if (!c) {
@@ -583,7 +587,7 @@ function start() {
   press('b-sound', (on) => setVolumes({ ...sound.volumes, on }), sound.volumes.on); $('volumes').hidden = !sound.volumes.on;
   for (const [id, k] of [['vol-all', 'all'], ['vol-range', 'range'], ['vol-place', 'place'], ['vol-tools', 'tools']] as const) { const e = $<HTMLInputElement>(id); e.value = String(sound.volumes[k]); showVal(id, (v) => `${v}%`); e.addEventListener('input', () => setVolumes({ ...sound.volumes, [k]: +e.value })); }
   document.addEventListener('input', (e) => { const q = e.target; if (q instanceof HTMLInputElement && q.type === 'range') feel(q.id, +q.value, +q.min, +q.max, +q.step || 1); });
-  addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=radio], [type=checkbox], [type=range]),select,dialog,#guide')) return; const tab = ({ 1: 'studio', 2: 'make', 3: 'range' } as const)[e.key as '1' | '2' | '3']; if (tab) go(tab); if (at.closest('input,button,a,summary')) return; if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); watched = null; launch(); } });
+  addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=radio], [type=checkbox], [type=range]),select,dialog,#guide')) return; const tab = ({ 1: 'studio', 2: 'make', 3: 'range' } as const)[e.key as '1' | '2' | '3']; if (tab) go(tab); if (at.closest('input,button,a,summary')) return; if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); if (!e.repeat) fireOrHurry(); } });
 
   const finishText = () => {
     const f = firing!; tellCall(); $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat || unit?.end === 'burned'; tellStats();
@@ -613,7 +617,7 @@ function start() {
   const noneToFire = () => { const o = lot(); verdict('No motor to fire', 'None of the cases that were made for this batch passed, so the shop has nothing to deliver.', ...o.made.reports.map((r) => h('p', {}, r)), redesign('Change the design', 'case')); };
   // ---- the batch: every motor is fired, and then the customer decides ----
   const deliver = () => {
-    sound.still(); if (rack.holds(lot())) return rack.show(); const r = panel.review(), o = panel.order, who = CUSTOMERS[o.customer as CustomerKey].name; clear();
+    sound.still(); if (rack.holds(lot())) { if (counting()) clear(); /* or it would go on without its siren when the player comes back */ return rack.show(); } const r = panel.review(), o = panel.order, who = CUSTOMERS[o.customer as CustomerKey].name; clear();
     if (!r.pass) { // a gate: nothing is made, and nothing is scored
       cue('fail');
       const miss = r.checks.filter((c) => !c.pass); return verdict('Not ready to deliver', `${who} takes only a design that meets every line of the order. This one misses ${miss.length === 1 ? 'one' : miss.length} of ${r.checks.length}, so the batch is not made and there is no score yet.`, h('div', { className: 'checks' }, ...miss.map((c) => h('div', { className: 'todo bad' }, h('span', { className: 'ck', textContent: '✕', role: 'img', 'aria-label': 'not met' }), h('span', {}, c.label), h('span', { className: 'n' }, c.value, h('small', {}, c.limit))))), h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: 'Back to the design', onclick: () => go('studio') })));
@@ -624,7 +628,7 @@ function start() {
       fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); tellCall(); return { score, best: before, share: done ? shareText(done, score) : null, quip: done ? '' : quip('contract') };
     });
   };
-  $('b-batch').onclick = (e) => { if (e.timeStamp - firedAt > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
+  $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
   const orders = makeOrders(), board = makeBoard({ orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code) }); $('b-board').onclick = () => board.open();
   const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: () => board.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
   // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
@@ -676,7 +680,8 @@ function start() {
       if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 2.5); }
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const now = firing && t >= 0 ? frameAt(firing, t) : null, live = !!now && !range.burst; readout(live ? now!.pHead : 0, live ? now!.F : 0, live ? now!.hoop : 0);
-      num('count', firing && t < 0 && t > -4 ? `T − ${Math.min(3, Math.ceil(-t))}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
+      if (counted !== counting()) { if (counted && firing) litAt = performance.now(); tellCall(); }
+      num('count', firing && t < 0 && t > -LEAD - 1 ? `T − ${Math.min(LEAD, Math.ceil(-t))}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');
       sound.frame({ ...heard, t: firing ? t : -1e9, speed: Math.min(1, speed), inside: opened || seat === 'range.close', hit, gone: range.burst }); fall.step(h);
       const over = firing ? firing.burnTime + (firing.burst ? 1.6 : 0.8) : Infinity; if (firing && t > over && !told) { told = true; finishText(); } if (t < 0) told = false;
       if (draw !== false) range.draw(cam); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? (sensors ? t : Math.min(t, firing.burnTime)) : -1); }

@@ -5,8 +5,8 @@ import { BIRDS, SOUNDS, crickets, hiss, jetNoise, leaves, valley, type Made } fr
 export interface Ware { name: string; data: Float32Array<ArrayBuffer>[] }
 type Job = [name: string, make: (sr: number) => Made<Float32Array | Float32Array[]>];
 const JOBS: Job[] = [
-  ...['tab', 'step', 'stop', 'pass', 'fail', 'lock', 'horn', 'beep', 'tick'].flatMap((k) => SOUNDS[k].map((m): Job => [k, m])), ['hiss', (sr) => hiss(sr, 5.3, 3)], ['torn', (sr) => jetNoise(sr, 6.1, 2, 2)], ['soft', (sr) => jetNoise(sr, 7.3, 0, 1)],
-  ['valley', (sr) => valley(sr, echoes([0.7, 0], [1.5, 6]))], ...Object.entries(SOUNDS).filter(([k]) => !['tab', 'step', 'stop', 'pass', 'fail', 'lock', 'horn', 'beep', 'tick'].includes(k)).flatMap(([k, l]) => l.map((m): Job => [k, m])),
+  ...['tab', 'step', 'stop', 'pass', 'fail', 'lock', 'beep', 'tick'].flatMap((k) => SOUNDS[k].map((m): Job => [k, m])), ['hiss', (sr) => hiss(sr, 5.3, 3)], ['torn', (sr) => jetNoise(sr, 6.1, 2, 2)], ['soft', (sr) => jetNoise(sr, 7.3, 0, 1)],
+  ['valley', (sr) => valley(sr, echoes([0.7, 0], [1.5, 6]))], ...Object.entries(SOUNDS).filter(([k]) => !['tab', 'step', 'stop', 'pass', 'fail', 'lock', 'beep', 'tick'].includes(k)).flatMap(([k, l]) => l.map((m): Job => [k, m])),
   ['leaves', (sr) => leaves(sr, 7.1, 4)], ['crickets', (sr) => crickets(sr, 6.7)], ...Object.entries(BIRDS).map(([k, b]): Job => [k, b.make]),
 ];
 /** All of it, one small step after the other. */
