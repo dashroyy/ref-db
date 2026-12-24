@@ -80,7 +80,7 @@ export const REPAIR = { cost: 600, days: 1.5, again: 0.1 };
 
 const matOf = (d: MotorDesign) => (Object.hasOwn(CASE_METALS, d.caseMat ?? 'd6ac') ? d.caseMat ?? 'd6ac' : 'd6ac'), USUAL_LOOK: Record<RouteKey, Look> = { weld: 'rt', flow: 'pt', bar: 'pt', wound: 'ut' };
 export const isWound = (d: MotorDesign) => metalOf(d).look === 'wound';
-/** The routes for a material: a weld needs a metal that can be welded (SITE), and titanium and magnesium, which crack when they are rolled cold, are not flow formed here (GAME). */
+/** The routes for a material: a weld needs a metal that can be welded (SITE), and titanium and magnesium are not flow formed here (GAME). */
 export const routesFor = (mat: string): RouteKey[] => (!Object.hasOwn(TOUGH, mat) ? ['wound'] : [...(TOUGH[mat].weld ? ['weld' as const] : []), ...(['ti', 'mg'].includes(familyOf(mat)) ? [] : ['flow' as const]), 'bar']);
 /** Penetrant needs a metal surface. */
 export const looksFor = (route: RouteKey): Look[] => (route === 'wound' ? ['none', 'rt', 'ut', 'both'] : ['none', 'pt', 'rt', 'ut', 'both']);
