@@ -8,7 +8,7 @@ import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, r
 import { INSULATION } from '../src/lib/game/stock.ts';
 import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
 import { LOOK_MOTOR as D, THROAT_WEAR, endInsulOf, fire, grainOd, metalOf, segmentsOf, GAME_PROPELLANT as P, type MotorDesign } from '../src/lib/game/motor.ts';
-import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, gasIn, gasTemp, heatOf, throatMetal, wall, webToCase } from '../src/lib/game/heat.ts';
+import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, gasIn, gasTemp, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const f = fire(D, { tempC: 20 }), H = heatOf(D, f, [{ ratio: 1, layers: [{ m: GRAPHITE, t: 40 }] }, { ratio: 6, layers: [{ m: PHENOLIC, t: 8 }] }]);
@@ -186,8 +186,17 @@ test('the case is cold while it works: its temperature when the burn ends, and i
   const deep = peaks({ ...SANDBOX, insulation: 14, endInsulation: 28 }); assert.equal(deep.ends.when, 0); assert.equal(deep.ends.peak, 60);
 });
 
+test('a hottest moment that is only the end of the calculation says so: a cold case that drifts to the air is still rising', () => {
+  for (const [od, tempC, tube, ends] of [[200, 60, false, false], [200, -40, false, false], [200, 20, false, false], [300, -40, true, false], [400, -40, true, true], [400, 60, false, false]] as [number, number, boolean, boolean][]) {
+    const d = setField(SANDBOX, 'caseOd', od, true), f = fire(d, { tempC, holds: true }, burnBackOf(d)), keep = { tube: { t: [], T: new Float64Array() } as Trace, ends: { t: [], T: new Float64Array() } as Trace }, b = bondOf(d, f, STEEL, 1, keep);
+    assert.deepEqual([b.tube.rising, b.ends.rising], [tube, ends], `${od} mm at ${tempC} °C`); for (const at of ['tube', 'ends'] as const) { const { t, T } = keep[at], last = T.length - 1; assert.equal(b[at].rising, T[last] === b[at].peak && b[at].when === t[last]); }
+  }
+  const throat = (tempC: number, od: number) => { const d = setField(SANDBOX, 'caseOd', od, true); return throatMetal(d, fire(d, { tempC, holds: true }, burnBackOf(d)), nozzleStations(d))!; }; for (const od of [60, 200, 600]) for (const T of [-54, 20, 60]) assert.equal(throat(T, od).rising, false); // the metal behind the throat is followed for long enough in these
+});
+
 test('the example of the transient thermal page: the same wall as a plate and as a ring', () => {
   const page = readFileSync(new URL('../src/content/docs/motor/transient-thermal.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' '), times = span(8, 1200, 400), ri = 21.5, ro = ri + 23.4; assert.ok(page.includes('### A ring is not a plate')); assert.ok(page.includes(`has ${((ro ** 2 - ri ** 2) / (2 * ri)).toFixed(0)} mm³ of graphite. A plate has 23 mm³`));
   const of = (r0: number) => { const rows = wall(THROAT, times, (t) => (t < 8 ? 15000 : 0), 20, 48, 0.85, 2800, () => 0, r0), j = times.findIndex((t) => t >= 8 - 1e-9), metal = rows.map((r) => r[48 + 28 + 1]), top = Math.max(...metal), v = (8 / 23.4) * 48, i = Math.floor(v); return { deep: rows[j][i] + (v - i) * (rows[j][i + 1] - rows[j][i]), top, when: times[metal.indexOf(top)] }; }, plate = of(0), ring = of(ri), ten = (v: number) => `${Math.round(v / 10) * 10} °C`;
   assert.ok(page.includes(`| Insert, 8 mm deep, as the gas stops | ${ten(plate.deep)} | ${ten(ring.deep)} |`), `${plate.deep} ${ring.deep}`); assert.ok(page.includes(`| Housing, at its hottest | ${ten(plate.top)} | ${ten(ring.top)} |`), `${plate.top} ${ring.top}`); near(ring.when, 494, 0.03); assert.ok(plate.top - ring.top > 200); assert.ok(Math.abs((ring.when - 8) / 60 - 8) < 0.3);
+  const calc = readFileSync(new URL('../src/components/ThermalCalc.astro', import.meta.url), 'utf8'); assert.deepEqual([...calc.matchAll(/<option value="(slab|cylinder|sphere|\w*ring\w*|tube)">/g)].map((m) => m[1]), ['slab', 'cylinder', 'sphere']); assert.ok(page.includes('has plates, solid cylinders and solid spheres, but no rings')); // the page says what its calculator offers
 });

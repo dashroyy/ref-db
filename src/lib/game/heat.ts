@@ -114,11 +114,14 @@ function topOf({ t, T }: Trace) {
   let i = 0; for (let j = 1; j < T.length; j++) if (T[j] > T[i]) i = j; if (i === 0 || i === T.length - 1) return t[i];
   const a = (T[i] - T[i - 1]) / (t[i] - t[i - 1]), b = (T[i + 1] - T[i]) / (t[i + 1] - t[i]), k = (2 * (a - b)) / (t[i + 1] - t[i - 1]); return k > 0 ? Math.min(t[i + 1], Math.max(t[i - 1], (t[i - 1] + t[i]) / 2 + a / k)) : t[i]; // the slope falls from a, halfway into the first step, at the rate k
 }
+/** Is a trace at its hottest at its last step? */
+const stillUp = ({ T }: Trace) => { const top = T[T.length - 1]; for (let i = 0; i < T.length - 1; i++) if (T[i] >= top) return false; return true; };
 /**
  * The hottest that the case gets behind a piece of insulation (°C), and how deep that is charred and worn (mm). `skin`: the hottest that the
  * outside of the case gets there. `end`: the case when the burn ends, °C. `when`: its hottest moment, s from ignition, often long after the burn.
+ * `rising`: that is only the end of the calculation, and the case is still getting warmer. After a cold firing it mostly drifts to the 20 °C of the air then.
  */
-export interface Spot { peak: number; char: number; worn: number; skin: number; end: number; when: number }
+export interface Spot { peak: number; char: number; worn: number; skin: number; end: number; when: number; rising: boolean }
 interface Place { t: number; from: number; flow: number } // thickness, mm; when the flame arrives, s; how hard the gas wears it
 /** The temperatures of one place at its own times: rows of DEPTHS values at equal depths. */
 interface Run { times: number[]; rows: Float32Array[] }
@@ -127,14 +130,14 @@ function solver(d: MotorDesign, f: Firing, metal: Solid, fine = 1) {
   const P = propOf(d), rubber = insulOf(d), gas = gasIn(d, f), film = bartz(1, d.throatD, P), k0 = GRID.rubber * fine, k1 = GRID.metal * fine;
   return (q: Place, run?: Run, trace?: Trace): Spot => {
     const from = Math.min(q.from, gas.end), last = gas.end + Math.max(COOL, (0.6 * (q.t / 1000) ** 2 * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k), Rg = caseRi(d) - q.t, hc = film * heatRatio(Math.max(1, (2 * Rg) / d.throatD) ** 2);
-    const times = steps(GRID, from, gas, last, fine), spot: Spot = { peak: f.tempC, char: 0, worn: 0, skin: f.tempC, end: f.tempC, when: 0 }, metalT: Trace = { t: times, T: new Float64Array(times.length) };
+    const times = steps(GRID, from, gas, last, fine), spot: Spot = { peak: f.tempC, char: 0, worn: 0, skin: f.tempC, end: f.tempC, when: 0, rising: false }, metalT: Trace = { t: times, T: new Float64Array(times.length) };
     march([{ m: rubber.heat, t: q.t }, { m: metal, t: d.wall }], [k0, k1], times, (t) => (t >= q.from ? hc * gas.p(t) ** 0.8 : 0), f.tempC, 0.85, P.tFlame - 273, (t) => q.flow * rubber.erosion * (gas.p(t) / THROAT_WEAR.pRef) ** THROAT_WEAR.m, (T, worn, s) => {
       metalT.T[s] = T[k0]; if (times[s] <= gas.end + 1e-9) spot.end = T[k0]; spot.peak = Math.max(spot.peak, T[k0]); spot.skin = Math.max(spot.skin, T[k0 + k1]); spot.worn = worn;
       let i = k0; while (i >= 0 && T[i] < rubber.char) i--; if (i >= 0) spot.char = Math.max(spot.char, worn + ((q.t - worn) * (i === k0 ? k0 : i + (T[i] - rubber.char) / (T[i] - T[i + 1]))) / k0);
       if (!run || (s % 2 && s < times.length - 1)) return; const out = new Float32Array(DEPTHS), step = (q.t + d.wall) / (DEPTHS - 1); run.times.push(times[s]); run.rows.push(out);
       for (let j = 0; j < DEPTHS; j++) { const x = j * step, u = x <= worn ? 0 : x < q.t ? ((x - worn) / (q.t - worn)) * k0 : k0 + Math.min(1, (x - q.t) / d.wall) * k1, n = Math.min(k0 + k1 - 1, Math.floor(u)); out[j] = T[n] + (u - n) * (T[n + 1] - T[n]); }
     });
-    spot.char = Math.max(spot.char, spot.worn); spot.when = topOf(metalT); if (trace) Object.assign(trace, metalT); return spot;
+    spot.char = Math.max(spot.char, spot.worn); spot.when = topOf(metalT); spot.rising = stillUp(metalT); if (trace) Object.assign(trace, metalT); return spot;
   };
 }
 /** The first contact of the flame with the insulation behind the charge, s: at once where a part of it is bare, or else over the outermost points of the port, at the aft end. */
@@ -168,8 +171,9 @@ export interface Station { ratio: number; layers: Layer[]; r?: number; throat?: 
  * The metal of the closure behind the throat insert and its sleeve, °C: when the burn ends, and at its hottest, `when` s from ignition. It is read at a
  * node inside the metal, so the steep step through the sleeve beside it never mixes in. `at` gives it at any time, for a sensor. For information only:
  * the model is one-dimensional, and nothing loads this metal when it is hot. Heat that runs along the closure is left out, so it reads on the high side.
+ * `rising`: as for a Spot.
  */
-export interface ThroatMetal { end: number; peak: number; when: number; at(t: number): number }
+export interface ThroatMetal { end: number; peak: number; when: number; rising: boolean; at(t: number): number }
 /** Where a time lies between the steps of a solution: the step before it, and the share of the way to the next. */
 const when = (times: number[], t: number) => { const x = Math.max(0, Math.min(times[times.length - 1] - 1e-9, t)); let a = 0, b = times.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (times[m] <= x) a = m; else b = m; } return [a, (x - times[a]) / (times[b] - times[a])] as const; };
 /** Solves places of the nozzle of one motor. The metal behind the throat gets hottest late, so that place is followed for longer than the pictures need. */
@@ -183,7 +187,7 @@ function nozzleSolver(d: MotorDesign, f: Firing) {
       metal.T[s] = T[node]; if (times[s] <= gas.end + 1e-9) end = T[node]; if (s >= shown.length) return;
       const out = new Float32Array(DEPTHS); for (let i = 0; i < DEPTHS; i++) { const j = at[i]; out[i] = T[j - 1] + share[i] * (T[j] - T[j - 1]); } rows.push(out);
     }, q.r);
-    return { times: shown, rows, behind: q.throat ? { end, peak: metal.T.reduce((a, b) => Math.max(a, b)), when: topOf(metal), at(t) { const [a, k] = when(times, t); return metal.T[a] + k * (metal.T[a + 1] - metal.T[a]); } } : null };
+    return { times: shown, rows, behind: q.throat ? { end, peak: metal.T.reduce((a, b) => Math.max(a, b)), when: topOf(metal), rising: stillUp(metal), at(t) { const [a, k] = when(times, t); return metal.T[a] + k * (metal.T[a + 1] - metal.T[a]); } } : null };
   };
 }
 /** The metal behind the throat alone, without the rest of the heat model: one wall of the nozzle. */

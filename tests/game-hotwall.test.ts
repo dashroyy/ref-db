@@ -6,7 +6,7 @@ import { MATERIALS } from '../src/lib/materials.ts';
 import { pLame } from '../src/lib/pv.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, randomDesign, setField } from '../src/lib/game/contract.ts';
 import { RUBBER, STEEL, bondOf, wall } from '../src/lib/game/heat.ts';
-import { LOADED, NOTHING_LEFT, behindThroat, heatRows, hotWall, sayLost, strengthLeft } from '../src/lib/game/hotwall.ts';
+import { LOADED, NOTHING_LEFT, behindThroat, burnsOut, getsWarm, givesWay, heatRows, hotWall, sayLost, strengthLeft } from '../src/lib/game/hotwall.ts';
 import { wallHeat } from '../src/lib/game/make.ts';
 import { fire, metalOf, wallStrengths, type MotorDesign } from '../src/lib/game/motor.ts';
 import type { Row } from '../src/lib/game/results.ts';
@@ -48,11 +48,30 @@ test('strength against pressure, moment by moment: what the case holds as built,
 
 test('which of the two ends it was, when and where', () => {
   const said = (h: ReturnType<typeof bare>) => { const q = sayLost(h)!; return `${q.title}. ${q.say}`; };
-  assert.equal(sayLost(bare(SANDBOX)), null); assert.match(said(bare(steel(0.6))), /^Burned through\. At 3\.9 s the case behind the charge was at 5\d\d °C.* MPa inside it\. The burn would have gone on for 4\.\d s\.$/);
+  assert.equal(sayLost(bare(SANDBOX)), null); assert.match(said(bare(steel(0.6))), /^Burned through\. At 3\.9 s the case behind the charge was at 5\d\d °C.* MPa inside it\. The last of the thrust was still 4\.\d s away\.$/);
   const al = bare(of('aluminium', 3.5)); assert.ok(al.lost!.after > 20 && al.lost!.p === 0); assert.match(said(al), /^It worked, but the case got too hot afterwards\. \d+ s after the burn the case behind the charge passed its limit of 120 °C\. It got to 20\d °C at 13\d s.*Nothing loaded the case then\.$/);
   const st = bare(steel(1)); assert.ok(st.lost!.how === 'over' && st.lost!.after < 0 && st.lost!.p > 2); assert.match(said(st), /^It held, but the case got too hot\. At 5\.\d s, with the pressure still on it.*always held at least 1\.50 times the pressure on it\.$/);
   // a lower limit of the customer is passed as well, and sooner; a wall under thin insulation at the ends says so
   const { d, bb, f } = hot(SANDBOX); assert.equal(hotWall(d, f, bb.web, 400).lost, null); const low = hotWall(d, f, bb.web, 120).lost!; assert.ok(low.how === 'over' && low.temp === 120); assert.ok(hotWall(d, f, bb.web, 100).lost!.t < low.t); const e = { ...SANDBOX, insulation: 6, endInsulation: 1.5 }, q = hot(e); assert.equal(hotWall(e, q.f).lost!.where, 'ends');
+});
+
+test('a wall that is too weak before it gets warm does not burn through', () => {
+  const thin = setField(SANDBOX, 'wall', 0.6, true), big = setField(SANDBOX, 'caseOd', 400, true); for (const d of [thin, big]) { const { bb, f } = hot(d); assert.ok(fire(d, { tempC: 60 }, bb).burst); for (const depth of [0, bb.web]) { const h = hotWall(d, f, depth); assert.ok(h.least < 0.9 && h.at.temp < 61 && h.end < 61); assert.equal(h.tube.through, null); assert.equal(h.ends.through, null); assert.equal(sayLost(h), null); } }
+  // fire() takes the strength at 20 °C for a hot motor as well. A case that holds 1% more than the peak there is 1% too weak at +60 °C, and still it is not the heat of the firing. With less insulation it is
+  const at = (insulation: number, margin: number) => { const d = steel(insulation), { bb, f } = hot(d), S = wallStrengths(d), k = (margin * f.peak) / S.case; return hotWall(d, f, bb.web, 400, { case: k * S.case, dome: k * S.dome }); }, start = strengthLeft(SANDBOX, 60); near(start, 0.98, 1e-9);
+  const cool = at(4.8, 1.01); assert.ok(cool.least < 1 && !cool.tube.through && !cool.lost); assert.equal(cool.tube.left, 1); assert.ok(!getsWarm(cool)); const warm = at(1.5, 1.01); assert.equal(warm.lost!.how, 'through'); assert.ok(warm.lost!.temp > 120 && getsWarm(warm)); assert.equal(at(4.8, 1.03).lost, null); assert.equal(at(1.5, 1.5).lost!.how, 'over');
+  // a stronger case never burns through where a weaker one does not
+  for (const insulation of [0.6, 1, 1.5, 2.5]) { const gone = [1.001, 1.01, 1.0205, 1.03, 1.06, 1.1, 1.3, 1.6, 2, 3].map((m) => at(insulation, m).lost?.how === 'through'); assert.deepEqual(gone, [...gone].sort((a, b) => +b - +a), `${insulation} ${gone}`); }
+  assert.ok(!givesWay(1.01, 0.98, 1) && givesWay(1.01, 0.98, 0.99) && !givesWay(1.03, 0.98, 1) && givesWay(1.03, 0.98, 0.98) && !givesWay(1.5, 0.98, 0.7) && givesWay(1.5, 0.98, 0.6));
+});
+
+test('a burn-through in the last moment of the burn: the words never count below zero', () => {
+  // what is left is counted to the end of the total time, not of the action time that the page quotes beside it
+  { const f = fire(SANDBOX, { tempC: 20 }), q = hotWall(setField(SANDBOX, 'endInsulation', 0.6, true), f, 0).lost!; assert.equal(q.how, 'through'); assert.ok(Math.abs(q.t - q.after - f.burnTime) < 1e-9 && f.burnTime > f.action + 1); }
+  const h = bare(steel(0.6)), say = (after: number) => sayLost({ ...h, lost: { ...h.lost!, after } })!.say; assert.match(say(-0.06), /still 0\.1 s away\.$/); for (const after of [-0.049, -0.001, 0, 0.0085, 0.049]) assert.match(say(after), /It was the last moment of the burn\.$/); assert.match(say(0.2), /The burn was over, and the chamber was still emptying\.$/);
+  // a wound case, which gives way at a fixed temperature, with insulation that lets it get there just as the burn ends, or while the chamber empties. In a round bore the pressure stays up to the end
+  const wound = (t: number) => bare({ ...of('carbon', 1.2), port: { kind: 'circular', d: 100 }, insulation: t }), last: number[] = []; let lo = 1, hi = 3; for (let i = 0; i < 25; i++) { const m = (lo + hi) / 2; if (wound(m).lost!.how === 'through') lo = m; else hi = m; } for (let i = 0; i < 12; i++) { const q = wound(lo - 0.004 * i); assert.equal(q.lost!.how, 'through'); last.push(q.lost!.after); assert.doesNotMatch(sayLost(q)!.say, /-\d|for 0\.0 s/); } assert.ok(last[0] > 0 && last[11] < -0.05 && last.some((v) => Math.abs(v) < 0.05), String(last));
+  const over = { ...h, lost: { ...h.lost!, how: 'over' as const, p: 0, after: 0.3 } }; assert.match(sayLost(over)!.say, /^Just after the burn the case/); assert.doesNotMatch(sayLost({ ...over, lost: { ...over.lost, p: 3 }, least: 0.99 })!.say, /always held/);
 });
 
 test('a wound case has no curve: its fixed limit counts in the burn as well', () => {
@@ -60,11 +79,14 @@ test('a wound case has no curve: its fixed limit counts in the burn as well', ()
 });
 
 test('random designs with thin insulation: always one clear answer, and no number is missing', () => {
-  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, seen = new Set<string>();
+  let seed = 7, weak = 0; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, seen = new Set<string>();
   for (let i = 0; i < 60; i++) { const e = randomDesign(r), d = { ...e, insulation: Math.max(0.3, e.insulation * (0.15 + 0.85 * r())), endInsulation: undefined }, { bb, f } = hot(d, i % 2 ? 60 : -40);
     for (const depth of [0, bb.web]) { const h = hotWall(d, f, depth); seen.add(h.lost?.how ?? 'held'); for (const v of [h.least, h.end, h.peak, h.when, h.at.t, h.at.temp, h.at.p]) assert.ok(Number.isFinite(v)); assert.ok(h.when >= 0 && h.end <= h.peak + 1e-9 && h.least >= 0);
-      assert.equal(h.lost?.how === 'through', h.least < 1); if (h.least >= 1) assert.equal(!!h.lost, h.peak > h.limit); if (h.lost) { near(h.lost.after, h.lost.t - h.burnEnd, 1e-9); assert.ok(sayLost(h)!.say.length > 60); } } }
-  assert.deepEqual([...seen].sort(), ['held', 'over', 'through']);
+      const S = wallStrengths(d), start = strengthLeft(d, f.tempC), holds = Math.min(S.case, S.dome) * start >= f.peak; if (!holds) weak++; else assert.equal(h.lost?.how === 'through', h.least < 1); // a wall that holds the pressure while it is cold can only fail by the heat
+      for (const at of ['tube', 'ends'] as const) { const q = h[at], cold = at === 'tube' ? S.case : Math.min(S.case, S.dome); if (q.at.temp > f.tempC + 11) near(q.least, (cold / f.peak) * start * q.left, 1e-9); else assert.ok(q.left <= 1 && q.least <= (cold / f.peak) * 1.001); if (cold > f.peak) assert.equal(!!q.through, givesWay(cold / f.peak, start, q.left)); if (q.through) assert.ok(strengthLeft(d, q.through.temp) < start && q.through.p <= cold); }
+      if (S.case > f.peak && S.dome > f.peak) assert.equal(h.lost?.how === 'through', burnsOut(d, h, f.tempC, S, f.peak)); if (!getsWarm(h)) assert.ok(h.lost?.how !== 'through');
+      if (h.least >= 1) assert.equal(!!h.lost, h.peak > h.limit); if (h.lost) { near(h.lost.after, h.lost.t - h.burnEnd, 1e-9); assert.ok(sayLost(h)!.say.length > 60); } } }
+  assert.ok(weak > 0 && weak < 20, String(weak)); assert.deepEqual([...seen].sort(), ['held', 'over', 'through']);
   const boom = fire({ ...SANDBOX, uts: 300 }, { tempC: 20 }); assert.ok(boom.burst); const h = hotWall(SANDBOX, boom, 40); assert.ok(Number.isFinite(h.least) && Number.isFinite(h.peak)); // a motor that burst at once
 });
 
@@ -74,8 +96,20 @@ test('the rows of the results: both moments side by side, the least margin of th
   const rows = rowsOf(SANDBOX), by = Object.fromEntries(rows.map((q) => [q.key, q])), b = bondOf(SANDBOX, hot(SANDBOX, 20).f), worst = hotWall(SANDBOX, hot(SANDBOX).f, 0, caseLimit(SANDBOX)); assert.deepEqual(rows.map((q) => q.key), ['bond', 'ends', 'hotwall', 'throatmetal']); assert.ok(rows.every((q) => q.group === 'Heat'));
   assert.equal(by.bond.value, `${b.tube.end.toFixed(0)} °C, then ${b.tube.peak.toFixed(0)} °C`); assert.equal(by.ends.value, `${b.ends.end.toFixed(0)} °C, then ${b.ends.peak.toFixed(0)} °C`); assert.match(by.bond.how[0], /\+60 °C: 59 °C when the burn ends, and 142 °C at 11\d s\. Limit used here: \d+ °C/); assert.equal(by.hotwall.value, worst.least.toFixed(2)); assert.match(by.hotwall.how[1], /0\.80 at 400 °C, 0\.62 at 500 °C, 0\.38 at 600 °C.*900 °C \(a game value\)/); assert.match(by.hotwall.how[2], /no jet of gas/);
   const throat = behindThroat(SANDBOX, hot(SANDBOX, 20).f); assert.equal(by.throatmetal.value, `${throat.peak.toFixed(0)} °C`); assert.equal(by.throatmetal.mark, undefined); assert.match(by.throatmetal.say, /one-dimensional; nothing loads the metal then/); assert.match(by.throatmetal.how[1], /there are 36 mm³ of insert\. A flat plate as thick would have 23\./);
-  assert.equal(by.bond.mark, 'ok'); assert.equal(Object.fromEntries(rowsOf(steel(0.6)).map((q) => [q.key, q])).bond.mark, 'bad'); assert.match(rowsOf(of('carbon', 1.2))[2].how[1], /no curve/); assert.match(rowsOf({ ...SANDBOX, insulation: 14 }, 60)[1].say, /before the firing/); assert.match(rowsOf(steel(0.6))[2].how[2], /burns through at \d/);
+  assert.equal(by.bond.mark, 'ok'); assert.equal(Object.fromEntries(rowsOf(steel(0.6)).map((q) => [q.key, q])).bond.mark, 'bad'); assert.match(rowsOf(of('carbon', 1.2))[2].how[1], /no curve/); assert.match(rowsOf({ ...SANDBOX, insulation: 14 }, 60)[1].say, /before the firing/); assert.match(rowsOf(steel(0.6))[2].how[2], /burns through there at \d/); assert.match(by.hotwall.say, /a tenth of its peak \(a game value\).*Below 1 the case, as it is drawn, burns through/); assert.match(by.hotwall.how[0], /with the joint efficiency of 0\.90/);
   for (const d of [SANDBOX, steel(0.6), of('carbon', 1.2), of('inconel', 1.2), CONTRACT.rival.design]) for (const T of [-40, 60]) for (const q of rowsOf(d, T)) assert.doesNotMatch(`${q.value} ${q.say} ${q.how.join(' ')}`, /NaN|Infinity|undefined|null|-\d/, q.key);
+});
+
+test('after a cold firing the case mostly just warms up to the air: then the rows give no hottest moment', () => {
+  const row = (group: string, key: string, label: string, value: string, page: string, say: string, how: string[], mark?: Row['mark'], margin = false): Row => ({ key, group, label, value, page, say, how, mark, margin });
+  const rowsOf = (d: MotorDesign, tempC: number) => { const bb = burnBackOf(d), at = (T: number) => fire(d, { tempC: T, holds: true }, bb), f = at(tempC); return { b: bondOf(d, f, metalOf(d).heat), throat: behindThroat(d, f), by: Object.fromEntries(heatRows({ d, f, hot: at(60), web: bb.web, limit: caseLimit(d), tHot: '+60 °C' }, row).map((q) => [q.key, q])) }; };
+  const size = (od: number) => setField(SANDBOX, 'caseOd', od, true), big = rowsOf(size(400), -40); assert.ok(big.b.ends.rising && big.b.ends.peak < 20); for (const k of ['bond', 'ends']) { assert.equal(big.by[k].value, '−39 °C'); assert.match(big.by[k].say, /when the burn ends\. After that it only goes slowly to the temperature of the air outside, 20 °C\./); assert.doesNotMatch(big.by[k].say, /minutes|soak|hottest/); }
+  const mid = rowsOf(size(300), -40); assert.ok(mid.b.tube.rising && mid.b.tube.peak > 30); assert.equal(mid.by.bond.value, '−39 °C, then 37 °C'); assert.match(mid.by.bond.say, /at its hottest, more than 5 minutes after the burn/); assert.ok(!mid.b.ends.rising); assert.match(mid.by.ends.say, /at its hottest, 15 minutes after the burn/); // the heat of the burn gets it above the air
+  const cold = rowsOf(SANDBOX, -40); assert.ok(!cold.b.tube.rising && cold.b.tube.peak > 70); assert.match(cold.by.bond.say, /at its hottest, 2\.\d minutes after the burn/); assert.doesNotMatch(JSON.stringify(cold.by), /more than|slowly/);
+  // the metal behind the throat of a random design that hardly warms up, and the row of a wall that is too thin
+  let seed = 4321, slow = 0; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 40; i++) { const q = rowsOf(randomDesign(r), -40); if (q.throat.peak < 20) { slow++; assert.ok(q.throat.rising); assert.match(q.by.throatmetal.value, /^−\d+ °C$/); assert.match(q.by.throatmetal.say, /slowly to the temperature of the air/); } for (const v of Object.values(q.by)) assert.doesNotMatch(`${v.value} ${v.say} ${v.how.join(' ')}`, /NaN|Infinity|undefined|null|-\d/); } assert.ok(slow > 2, String(slow));
+  const weak = rowsOf(setField(SANDBOX, 'wall', 0.6, true), 20).by.hotwall; assert.equal(weak.value, '0.87'); assert.equal(weak.mark, 'bad'); assert.match(weak.say, /that is not the heat: the wall is too weak even before the burn warms it\. See “Burst ÷ maximum expected”/); assert.doesNotMatch(`${weak.say} ${weak.how.join(' ')}`, /burns through[,:]|burns through at|burns through there/); assert.match(weak.how[2], /too weak even before it gets warm/);
+  assert.match(readFileSync(new URL('../src/lib/game/results.ts', import.meta.url), 'utf8'), /'Burst ÷ maximum expected'/); // the row it points to
 });
 
 test('the insulation page: its retention curves are those of the allowables calculator, and its worked example is this heat model', () => {
