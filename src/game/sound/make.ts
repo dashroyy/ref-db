@@ -120,8 +120,7 @@ function* thump(sr: number): Made { const n = Math.round(sr * 0.55), d = new Flo
 /** A puff of a charge that goes out and lights again. */
 const chuff = (seed: number) => function* (sr: number): Made { const n = Math.round(sr * 0.30), d = new Float32Array(n), r = rng(seed), body = filter('band', 210, 0.7, sr), air = filter('band', 1100, 0.5, sr); for (let i = 0; i < n; i++) { const t = i / sr, w = bell(r); d[i] = (1 - Math.exp(-t / 0.007)) * (3 * body(w) * Math.exp(-t / 0.055) + 0.8 * air(w) * Math.exp(-t / 0.032)); if (!(i & PART)) yield; } return single(d, sr, 0.1); };
 
-/** The warning horn of the range: two tones in turn, twice, through a horn on a pole. */
-function* horn(sr: number): Made { const secs = 0.93, n = Math.round(sr * secs), d = new Float32Array(n), body = filter('band', 960, 0.9, sr), low = filter('low', 3400, 0.7, sr), r = rng(41); let ph = 0, f = 466, was = 0; for (let i = 0; i < n; i++) { const t = i / sr, k = Math.min(3, Math.floor(t / 0.225)); f += ((k % 2 ? 370 : 466) - f) * (1 - Math.exp(-1 / (sr * 0.004))); ph = (ph + f / sr) % 1; const flap = ph < 0.36 ? 1 : -0.56, x = 0.6 * flap + 0.4 * was; was = x; d[i] = low(body(x * (1 + 0.05 * bell(r)))) * Math.min(1, t / 0.012) * Math.min(1, (0.905 - t) / 0.03 > 0 ? (0.905 - t) / 0.03 : 0); if (!(i & PART)) yield; } return single(d, sr, 0.02); }
+/** The short beep of the last three seconds. It is higher than the voice of the siren, so it is heard over it. */
 function* beep(sr: number): Made { const n = Math.round(sr * 0.075), d = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / sr; d[i] = Math.min(1, t / 0.003, (0.072 - t) / 0.006 > 0 ? (0.072 - t) / 0.006 : 0) * (Math.sin(TAU * 988 * t) + 0.22 * Math.sin(TAU * 2964 * t)); } yield; return single(d, sr, 0.004); }
 
 /** For a lost motor: three plucked steps down on a double bass, a muted trombone that cannot hold its last note, and a washer that is the last thing to lie down. */
@@ -143,7 +142,7 @@ const join = (sr: number, parts: Float32Array[], gains: number[], at: number[] =
 
 /** Every short sound by name, each with a few versions, so that two in a row are never the same. */
 export const SOUNDS: Record<string, ((sr: number) => Made)[]> = {
-  crack: [crack], thump: [thump], chuff: [chuff(61), chuff(62), chuff(63)], horn: [horn], beep: [beep],
+  crack: [crack], thump: [thump], chuff: [chuff(61), chuff(62), chuff(63)], beep: [beep],
   front: [(sr) => front(sr, FRONT, 0.3, 4, 0.7)], rolling: [rolling], ripped: [ripped],
   plate: [71, 72, 73, 74, 75].map(plate), piece: [81, 82, 83].map(lump), tail: [(sr) => struck(sr, 1.5, 91, [{ tones: [[262, 1, 0.20], [617, 0.7, 0.24], [1131, 0.5, 0.17], [1843, 0.35, 0.11], [2710, 0.25, 0.07], [92, 0.9, 0.03]], rush: [0.8, 0.003, 600, 9000] }, { at: 0.13, g: 0.35, tones: [[262, 0.7, 0.10], [617, 1, 0.14], [1843, 0.6, 0.07]], rush: [0.8, 0.002, 900, 9000] }, { at: 0.21, g: 0.16, tones: [[617, 1, 0.10], [1131, 0.8, 0.09]], rush: [0.8, 0.002, 900, 9000] }], 0.2)],
   turf: [(sr) => struck(sr, 0.2, 95, [{ tones: [[88, 1, 0.022]], rush: [1.2, 0.018, 60, 700] }])], tick: [101, 102, 103, 104, 105, 106].map(tick), lost: [lost],

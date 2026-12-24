@@ -122,9 +122,47 @@ export const echoes = (from: [number, number], to: [number, number], place = PLA
   return place.map((m) => { const a = Math.hypot(m.x - from[0], m.z - from[1]), b = Math.hypot(m.x - to[0], m.z - to[1]), side = Math.atan2(m.z - to[1], m.x - to[0]) - look; return { late: (a + b - straight) / AIR, gain: amp(-m.loss) / (a + b), pan: Math.sin(side), smear: m.smear, top: m.top }; }).sort((p, q) => p.late - q.late); };
 
 // ---- before a firing ----
-/** The warning horn and the short beeps of the last seconds: what sounds between two moments of the countdown. */
-export const COUNT = [{ t: -3, what: 'horn' }, { t: -2, what: 'beep' }, { t: -1, what: 'beep' }] as const;
-export const counted = (from: number, to: number) => COUNT.filter((c) => c.t > from && c.t <= to).map((c) => c.what);
+/** How long the count runs, s: long enough for the siren to be heard as one. A second press starts the last second at once. */
+export const LEAD = 6, LAST = 1;
+/** Is there a beep between two moments of the count? One for each of the last three seconds, and only one when a second press skips some of them. */
+export const counted = (from: number, to: number) => [-3, -2, -1].some((t) => t > from && t <= to);
+/**
+ * The warning siren. A motor turns a rotor, and the ports in it chop the air: each rotor has rows of ports, and a row with n of them
+ * gives n puffs in one turn. `hz`: pitch of the first row of the first rotor at full speed. `loud`: gain, which makes one siren as loud as
+ * another. `rotors`: speed against the first one, strength, and its rows as [ports, strength]. `up` and `down`: how slowly it takes speed and
+ * loses it, s (it is heavy: the motor is only switched on and off, and the wail comes from that). `rough`: how unlike each other the ports
+ * are, 0–1, which is the growl. `mouth`: the lowest pitch that the horn passes and the two that it favours, Hz. `drive`: when the motor is
+ * switched on (1) and off (0), s of the count.
+ */
+export interface SirenVoice { hz: number; loud: number; rotors: [speed: number, strength: number, rows: [ports: number, strength: number][]][]; up: number; down: number; rough: number; mouth: [number, number, number]; drive: [t: number, on: 0 | 1][] }
+export const SIRENS = {
+  /** Two rotors, 6 to 5, that beat against each other. It wails. */
+  wail: { hz: 415, loud: 0.73, rotors: [[1, 1, [[10, 1]]], [1.199, 0.85, [[10, 1]]]], up: 0.8, down: 2.6, rough: 0.12, mouth: [210, 780, 1750], drive: [[-LEAD, 1], [-3.9, 0], [-2.8, 1], [-0.15, 0]] },
+  /** One big rotor with two rows of ports: deeper, slower and rougher. It wails too. */
+  heavy: { hz: 235, loud: 1, rotors: [[1, 1, [[10, 1], [12, 0.8]]]], up: 1.2, down: 3.6, rough: 0.4, mouth: [180, 620, 1500], drive: [[-LEAD, 1], [-3.5, 0], [-2.4, 1], [-0.15, 0]] },
+  /** Two rotors that run almost alike. It winds up and holds one note, with a slow beat in it. */
+  steady: { hz: 330, loud: 0.62, rotors: [[1, 1, [[10, 1]]], [1.0036, 0.9, [[10, 1]]]], up: 0.9, down: 2.8, rough: 0.16, mouth: [170, 700, 1650], drive: [[-LEAD, 1], [-0.15, 0]] },
+} satisfies Record<string, SirenVoice>;
+/** The one that is heard on the range. */
+export const SIREN: keyof typeof SIRENS = 'heavy';
+/** Is the motor of the siren switched on at this time of the count? */
+export const driven = (v: SirenVoice, t: number) => v.drive.reduce((on, [at, to]) => (at <= t ? to : on), 0);
+/** The speed of the rotor, 0–1, if the count has run from its start until now. `first`: the speed that the motor gives it at once. */
+export function rotorAt(v: SirenVoice, t: number, first = 0) {
+  let w = first; v.drive.forEach(([at, on], i) => { if (t > at) w = on + (w - on) * Math.exp(-(Math.min(t, v.drive[i + 1]?.[0] ?? Infinity) - at) / (on ? v.up : v.down)); }); return t > v.drive[0][0] ? w : 0;
+}
+/** How loud it is at a speed, 0–1. The faster the rotor, the harder it throws the air. */
+export const throws = (w: number) => clamp(w) ** 1.2;
+/**
+ * One turn of a rotor as harmonics of the turn itself (cosine and sine parts, with a strength of 1 together). A port lets the air through for `OPEN` of
+ * the way to the next one and needs `EDGE` of it to open and to close, which gives a strong row of harmonics. If all ports were the same,
+ * only every tenth harmonic would sound: the small differences fill the gaps, and that is heard as a growl at the pace of the turn.
+ */
+export function chopped(rows: [ports: number, strength: number][], rough: number, chance: () => number, most = 420) {
+  const OPEN = 0.3, EDGE = 0.08, sinc = (x: number) => (x ? Math.sin(Math.PI * x) / (Math.PI * x) : 1), cos = new Float32Array(most + 1), sin = new Float32Array(most + 1);
+  for (const [n, strength] of rows) { const port = Array.from({ length: n }, (_, i) => ({ g: 1 + rough * (2 * chance() - 1), at: (i + 0.12 * rough * (2 * chance() - 1)) / n })); for (let m = 1; m <= most; m++) { const k = m / n, a = strength * sinc(OPEN * k) * sinc(EDGE * k); for (const { g, at } of port) { cos[m] += (a * g * Math.cos(2 * Math.PI * m * at)) / n; sin[m] += (a * g * Math.sin(2 * Math.PI * m * at)) / n; } } }
+  let e = 0; for (let m = 1; m <= most; m++) e += (cos[m] ** 2 + sin[m] ** 2) / 2; const k = 1 / Math.sqrt(e); return { cos: cos.map((v) => v * k), sin: sin.map((v) => v * k) };
+}
 /** Birds are quiet while people are busy, for half a minute after a firing, and for longer after a burst, s. */
 export const hush = (burst: boolean) => (burst ? 45 : 26);
 
