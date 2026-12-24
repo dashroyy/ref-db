@@ -26,8 +26,8 @@ export function resultOf(o: Order, s: Score, when: Date | number = Date.now(), d
 }
 /** A batch that was sent back, for the books. It is no result: it has no points and no medal. */
 export const sentOf = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, money: Money): Sent => ({ code: o.code, title: o.title, customer: o.customer, level: o.level, money, v: GENERATOR });
-/** The same order in the same version: what was drawn under a code before was another contract. The demonstration is written by hand, so it stays the same one. */
-export const sameOrder = (a: { code: string; v?: unknown }, b: { code: string; v?: unknown }) => a.code === b.code && (a.code === '0-demo' || versionOf(a) === versionOf(b));
+/** The same order in the same version: what was drawn under a code before was another contract. The demonstration and the campaign are written by hand, so they stay the same ones. */
+export const sameOrder = (a: { code: string; v?: unknown }, b: { code: string; v?: unknown }) => a.code === b.code && (!/^[1-3]-/.test(a.code) || versionOf(a) === versionOf(b));
 /** Was this result won against the order as it is now? A medal from an earlier version stays, but that order had other lines and another rival, so its points say nothing about the bid of today. */
 export const holds = (r: Done) => versionOf(r) === GENERATOR;
 /** The best result of an order in words, for its card. */
@@ -51,7 +51,8 @@ export function rankOf(c: Career): { name: string; index: number; count: number;
   const count = c.done.filter((r) => r.medal !== 'bronze').length, index = RANKS.filter((r) => count >= r.from).length - 1, up = RANKS[index + 1]; return { name: RANKS[index].name, index, count, next: up ? { ...up, left: up.from - count } : null };
 }
 
-const CODE = /^[0-3]-[0-9a-z]{1,5}$/, medalIn = (v: unknown) => MEDALS.find((m) => m.key === v)?.key;
+/** A letter in front, as in c-3, is an order of the campaign. One that this page does not know yet stays too: a newer page may have written it. */
+const CODE = /^[0-3a-z]-[0-9a-z]{1,5}$/, levelIn = (code: string) => +code[0] || 0, medalIn = (v: unknown) => MEDALS.find((m) => m.key === v)?.key;
 /** The career out of what was stored. Whatever is not a career, or not a result, is left out. */
 export function readCareer(text: string | null | undefined): Career {
   let v: unknown; try { v = JSON.parse(text ?? ''); } catch { return newCareer(); } if (!v || typeof v !== 'object') return newCareer();
@@ -59,9 +60,9 @@ export function readCareer(text: string | null | undefined): Career {
   let c = newCareer(); for (const q of Array.isArray(o.done) ? (o.done as unknown[]).slice(0, 5000) : []) {
     if (!q || typeof q !== 'object') continue; const r = q as Record<string, unknown>, code = word(r.code, 12), total = Number(r.total), medal = medalIn(r.medal), when = Date.parse(word(r.when, 40)), money = readMoney(r.money), w = (r.week && typeof r.week === 'object' ? r.week : {}) as Record<string, unknown>, at = Date.parse(word(w.when, 40)), late = medalIn(w.medal);
     if (!CODE.test(code) || typeof r.total !== 'number' || !(total >= 0 && total <= 100) || !medal || c.done.some((d) => sameOrder(d, { code, v: r.v }))) continue;
-    c = { ...c, done: [...c.done, { code, title: word(r.title, 80), customer: word(r.customer, 40), level: +code[0], total: Math.round(total), medal, when: new Date(sane(when) ? when : 0).toISOString(), ...(isDay(r.daily) ? { daily: r.daily } : {}), ...(versionOf(r) > 1 ? { v: versionOf(r) } : {}), ...(money?.taken ? { money } : {}), ...(late && sane(at) && typeof w.total === 'number' && w.total >= 0 && w.total <= 100 ? { week: { total: Math.round(w.total), medal: late, when: new Date(at).toISOString() } } : {}) }] };
+    c = { ...c, done: [...c.done, { code, title: word(r.title, 80), customer: word(r.customer, 40), level: levelIn(code), total: Math.round(total), medal, when: new Date(sane(when) ? when : 0).toISOString(), ...(isDay(r.daily) ? { daily: r.daily } : {}), ...(versionOf(r) > 1 ? { v: versionOf(r) } : {}), ...(money?.taken ? { money } : {}), ...(late && sane(at) && typeof w.total === 'number' && w.total >= 0 && w.total <= 100 ? { week: { total: Math.round(w.total), medal: late, when: new Date(at).toISOString() } } : {}) }] };
   }
-  const back: Sent[] = []; for (const q of Array.isArray(o.back) ? (o.back as unknown[]).slice(0, 5000) : []) { const r = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, code = word(r.code, 12), money = readMoney(r.money); if (CODE.test(code) && money && !money.taken && !back.some((b) => sameOrder(b, { code, v: r.v })) && !c.done.some((d) => sameOrder(d, { code, v: r.v }) && d.money)) back.push({ code, title: word(r.title, 80), customer: word(r.customer, 40), level: +code[0], money, ...(versionOf(r) > 1 ? { v: versionOf(r) } : {}) }); }
+  const back: Sent[] = []; for (const q of Array.isArray(o.back) ? (o.back as unknown[]).slice(0, 5000) : []) { const r = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, code = word(r.code, 12), money = readMoney(r.money); if (CODE.test(code) && money && !money.taken && !back.some((b) => sameOrder(b, { code, v: r.v })) && !c.done.some((d) => sameOrder(d, { code, v: r.v }) && d.money)) back.push({ code, title: word(r.title, 80), customer: word(r.customer, 40), level: levelIn(code), money, ...(versionOf(r) > 1 ? { v: versionOf(r) } : {}) }); }
   const last = isDay(s.last) ? s.last : '', n = last ? Math.max(1, whole(s.n)) : 0; return withBack({ ...c, streak: { n, best: Math.max(n, whole(s.best)), last } }, back);
 }
 
