@@ -1,0 +1,91 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as A from '../src/lib/game/acoustics.ts';
+import { SOUNDS, BIRDS, JET_HZ, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
+import { burnBackOf } from '../src/lib/game/contract.ts';
+import { LOOK_MOTOR, fire, type MotorDesign } from '../src/lib/game/motor.ts';
+
+const near = (a: number, b: number, share: number, what: string) => assert.ok(Math.abs(a / b - 1) < share, `${what}: ${a}, not ${b}`);
+const rising = (v: number[], what: string) => v.slice(1).forEach((x, i) => assert.ok(x >= v[i], `${what}: ${v.map((q) => q.toPrecision(4)).join(' ')}`)), all = <T,>(g: Made<T>): T => { let q = g.next(); while (!q.done) q = g.next(); return q.value; };
+const heard = (o: Partial<A.Heard> = {}): A.Heard => ({ dB: 147, hz: 400, dist: 6, share: 1, slow: 1, humidity: 50, inside: false, ...o });
+const SR = 24000, rms = (d: Float32Array, a = 0, b = d.length) => { let s = 0; for (let i = a; i < b; i++) s += d[i] * d[i]; return Math.sqrt(s / (b - a)); };
+/** Strength of one pitch in a row of samples (Goertzel, over many short pieces). */
+const tone = (d: Float32Array, f: number, n = 2048) => { let all = 0, m = 0; const k = 2 * Math.cos((2 * Math.PI * f) / SR); for (let i = 0; i + n < d.length; i += n) { let a = 0, b = 0; for (let j = 0; j < n; j++) { const c = d[i + j] * (0.5 - 0.5 * Math.cos((2 * Math.PI * j) / n)) + k * a - b; b = a; a = c; } all += a * a + b * b - k * a * b; m++; } return all / m; };
+
+test('a louder motor is played louder, but never more than 6 dB above the sample motor', () => {
+  rising([60, 110, 130, 140, 147, 150, 160, 200].map(A.played), 'played'); assert.equal(A.played(A.REF), 0); assert.equal(A.played(A.REF - 20), -10); assert.ok(A.played(250) <= 6 && A.played(0) >= -34);
+  assert.equal(A.jetMix(heard({ share: 0 })).soft, 0); rising([0.01, 0.1, 0.5, 1].map((share) => A.jetMix(heard({ share })).soft), 'with the thrust');
+  for (const dB of [40, 147, 300]) for (const hz of [1, 400, 1e5]) for (const dist of [0, 6, 1e3]) for (const slow of [0, 0.12, 1]) for (const v of Object.values(A.jetMix(heard({ dB, hz, dist, slow })))) assert.ok(Number.isFinite(v) && v >= 0, `${dB} dB, ${hz} Hz, ${dist} m, ${slow}: ${v}`);
+});
+
+test('the air takes the treble as ISO 9613-1 says', () => {
+  for (const [f, perKm] of [[1000, 4.98], [2000, 9.02], [4000, 22.9], [8000, 76.6]]) near(A.airLoss(f, 70, 20) * 1000, perKm, 0.03, `${f} Hz at 20 °C and 70%`);
+  assert.ok(A.airLoss(8000, 20) > A.airLoss(8000, 80)); rising([100, 40, 19, 12, 6, 2].map((d) => A.brightTo(d)), 'brighter when closer'); rising([60, 25, 12, 4, 1].map((dist) => A.jetMix(heard({ dist })).wide), 'wider when closer');
+});
+
+test('a small motor roars, a big one tears, and a large nozzle is heard lower', () => {
+  const small = A.jetMix(heard({ dB: 128 })), big = A.jetMix(heard({ dB: 156 })); assert.ok(small.torn < small.soft && big.torn > big.soft && big.tear > 5 * small.tear);
+  assert.ok(A.jetMix(heard({ hz: 150 })).low > A.jetMix(heard({ hz: 900 })).low && A.jetMix(heard({ hz: 1200 })).torn < 0.7 * A.jetMix(heard({ hz: 400 })).torn); assert.equal(A.jetMix(heard({ hz: 400 })).peak, 400); // the pitch of the model is the pitch that is played
+  assert.ok(A.jetMix(heard({ dist: 8, inside: true })).tear > A.jetMix(heard({ dist: 8 })).tear);
+  const loud = (o: Partial<A.Heard>) => { const m = A.jetMix(heard(o)); return 20 * Math.log10(Math.hypot(m.soft, m.torn)); }, close = loud({ dB: 164, dist: 1 }) - loud({ dB: 147, dist: 7 }); assert.ok(close > 0 && close < 3, `${close}`); // close up it is louder, but a burst still has room above it
+});
+
+test('slow time is heard lower, and never faster than it is', () => {
+  rising([0, 0.05, 0.12, 0.25, 0.5, 1].map(A.slowed), 'slowed'); assert.equal(A.slowed(1), 1); assert.equal(A.slowed(15), 1); const q = A.jetMix(heard({ slow: 0.25 })), v = A.jetMix(heard()); assert.ok(q.peak < 0.7 * v.peak && q.bright < v.bright && q.torn < v.torn);
+});
+
+test('ignition: a fast rise cracks, a slow one thumps', () => {
+  const port = burnBackOf(LOOK_MOTOR).steps[0].portArea, small = A.riseTime({ ...LOOK_MOTOR, throatD: 60 }, port), mid = A.riseTime(LOOK_MOTOR, port), wide = A.riseTime(LOOK_MOTOR, 2 * port); assert.ok(small < mid && mid < wide && mid > 0.005 && mid < 0.08, `${small} ${mid} ${wide}`);
+  const fast = A.ignition(0.008, false), slow = A.ignition(0.08, false), calm = A.ignition(0.008, true); assert.ok(fast.crack > 1.8 * slow.crack && fast.hz > slow.hz && calm.crack < 0.5 * fast.crack && calm.thump < fast.thump);
+});
+
+test('the charge flutters and hisses only when the pressure is gone', () => {
+  assert.equal(A.flutter(5).depth, 0); assert.ok(A.flutter(0.4).depth > 0.5);
+  const f = fire(LOOK_MOTOR, { tempC: 20 }), a = A.pushAt(f, 1), b = A.pushAt(f, f.burnTime - 0.01); assert.ok(a.share > 0.5 && a.share <= 1 && b.share < 0.05 && b.p < a.p); assert.equal(A.ticks(0.5), 0); assert.ok(A.ticks(6) > 1.5 && A.ticks(90) < 0.1);
+});
+
+test('the hiss of the last gas is loudest when the thrust has gone, and nothing comes back after it', () => {
+  const small = { ...LOOK_MOTOR, caseOd: 100, insulation: 2.6, grainLength: 260, port: { kind: 'circular', d: 40 }, throatD: 14, exitD: 38 } as MotorDesign;
+  for (const d of [LOOK_MOTOR, { ...LOOK_MOTOR, throatD: 55 }, { ...LOOK_MOTOR, throatD: 38 }, small]) {
+    const f = fire(d, { tempC: 20, holds: true }), { top, fades, gone } = A.endOf(f), at = (t: number) => A.lastGas(f, t), h = 0.005; assert.ok(top > 100 && fades > 0.4 * f.burnTime && fades <= gone && gone <= f.burnTime, `${fades} ${gone} ${f.burnTime}`); assert.equal(at(0.5 * fades), 0); assert.ok(at(gone + h) > 0.45 && at(f.burnTime + 7) < 0.01);
+    for (let t = fades; t < f.burnTime + 4; t += h) { const was = at(t - h), now = at(t); assert.ok(t < gone + h || now < was, `grows again at ${t}`); if (gone - fades > 0.1) assert.ok(Math.abs(now - was) < 0.06, `jumps at ${t}: ${was} ${now}`); } // the sound has no jump at the end of the burn either
+  }
+  assert.equal(A.lastGas({ ...fire(LOOK_MOTOR, { tempC: 20 }), burst: { t: 2, p: 9, y: 0 } }, 20), 0); // a burst leaves nothing that could hiss
+  const p = [-0.1, 0.1, 1, 2.3].map(A.puffs); rising(p.map((q) => -q.g), 'puffs grow weaker'); rising(p.map((q) => q.wait[0]), 'and rarer'); assert.equal(A.puffs(3).g, 0); assert.ok(p.every((q) => q.wait[0] < q.wait[1]));
+});
+
+test('a wave that grows is heard, one that dies out only colours the roar', () => {
+  assert.ok(A.ring(-700) < 0.005 && A.ring(0) < 0.13 && A.ring(60) > 0.7); rising([-400, -50, -5, 0, 5, 50, 500].map(A.ring), 'ring'); let v = 0; for (let i = 0; i < 300; i++) v = A.swell(v, 60, 1 / 60); near(v, A.ring(60), 0.02, 'gets there');
+  const mode = (f: number, rate: number) => ({ f, rate }) as never, two = A.loudest([mode(500, -10), mode(900, 30), mode(20, 99), mode(700, 5)]); assert.deepEqual(two.map((m) => m.f), [900, 700]);
+});
+
+test('the wave of a burst weakens with distance and grows with the gas', () => {
+  const b = A.blast(8, 6, 6); assert.ok(b.tnt > 0.01 && b.tnt < 0.2 && b.kPa > 1 && b.kPa < 30 && b.plus > 5e-4 && b.plus < 0.01, JSON.stringify(b)); assert.ok(A.blast(8, 6, 20).kPa < b.kPa && A.blast(16, 6, 6).kPa > b.kPa && A.blast(8, 6, 20).plus > b.plus);
+});
+
+test('the valley answers: close walls first, hills last and dull', () => {
+  const e = A.echoes([0.7, 0], [1.5, 6]); assert.equal(e.length, A.PLACE.length); rising(e.map((q) => q.late), 'one after the other'); assert.ok(e[0].late > 0.03 && e.at(-1)!.late > 1.5 && e[0].top > 6 * e.at(-1)!.top); for (const q of e) assert.ok(q.gain > 0 && q.gain < 0.1 && Math.abs(q.pan) <= 1);
+  const near2 = A.echoes([0, 0], [0, 6], [{ x: 0, z: -34.3, loss: 0, smear: 0, top: 9000 }])[0]; near(near2.late, 0.2, 1e-9, 'a wall 34.3 m behind the stand');
+  const [a, b] = all(valley(SR, e)), energy = (d: Float32Array, i: number, j: number) => { let t = 0; for (let k = Math.round(i * SR); k < j * SR && k < d.length; k++) t += d[k] ** 2; return t; }; near(energy(a, 0, 9) + energy(b, 0, 9), 1, 0.01, 'energy'); assert.ok(energy(a, 0, 0.5) > energy(a, 0.5, 1) && energy(a, 0.5, 1.5) > energy(a, 2.5, 3.4) && energy(a, 0, 0.02) === 0);
+});
+
+test('the countdown and the clicks of a slider', () => {
+  assert.deepEqual(A.counted(-3.1, -2.5), ['horn']); assert.deepEqual(A.counted(-2.5, 0.1), ['beep', 'beep']); assert.deepEqual(A.counted(0, 9), []); assert.ok(A.hush(true) > A.hush(false));
+  assert.equal(A.detent(5, 5, 0, 10, 1), ''); assert.equal(A.detent(5, 6, 0, 10, 1), 'step'); assert.equal(A.detent(9, 10, 0, 10, 1), 'stop'); assert.equal(A.detent(1, 0, 0, 10, 1), 'stop'); assert.equal(A.detent(10, 9, 0, 10, 1), 'step'); assert.equal(A.detent(12, 13, 0, 100, 1), ''); assert.equal(A.detent(19, 21, 0, 100, 1), 'step'); assert.equal(A.detent(1, 2, 3, 3, 1), '');
+});
+
+test('volumes that were kept are read back, and nonsense is not', () => {
+  for (const t of [null, '', 'x', '[]', 'null', '7', '{"all":"loud","range":null,"on":3}']) assert.deepEqual(A.readVolumes(t), A.VOLUMES, String(t)); const v = { on: false, all: 0, range: 35, place: 5, tools: 100 }; assert.deepEqual(A.readVolumes(JSON.stringify(v)), v); assert.equal(A.readVolumes('{"all":900,"tools":-4}').all, 100); assert.equal(A.readVolumes('{"all":900,"tools":-4}').tools, 0);
+  assert.equal(A.gainOf(0), 0); assert.equal(A.gainOf(100), 1); rising([0, 10, 40, 70, 100].map(A.gainOf), 'gain'); assert.ok(A.VOLUMES.tools < A.VOLUMES.place && A.VOLUMES.place < A.VOLUMES.range);
+});
+
+test('the noise of the jet has its peak where it should, and the loud one tears', () => {
+  const soft = all(jetNoise(SR, 3, 0, 1)), torn = all(jetNoise(SR, 3, 1.2, 2)), fronts = (d: Float32Array) => { let a = 0, b = 0, m = 0; for (let i = 1; i < d.length; i++) m += d[i] - d[i - 1]; m /= d.length; for (let i = 1; i < d.length; i++) { const x = d[i] - d[i - 1] - m; a += x * x; b += x ** 3; } return b / d.length / (a / d.length) ** 1.5; };
+  for (const d of [soft, torn]) { near(rms(d), 0.2, 0.05, 'loudness'); const at = (f: number) => tone(d, f) + tone(d, f * 1.06) + tone(d, f * 0.94), top = at(JET_HZ); assert.ok(top > 4 * at(JET_HZ / 8) && top > 4 * at(JET_HZ * 8), `${at(JET_HZ / 8)} ${top} ${at(JET_HZ * 8)}`); }
+  // crackle is heard when the skewness of the slope of the pressure is above 3 or so: sudden fronts, slow falls
+  assert.ok(Math.abs(fronts(soft)) < 0.3 && fronts(torn) > 3, `${fronts(soft)} ${fronts(torn)}`);
+});
+
+test('every single sound starts and ends without a click', () => {
+  for (const [name, list] of [...Object.entries(SOUNDS), ...Object.entries(BIRDS).map(([k, b]) => [k, [b.make]] as const)]) for (const make of list) { const d = all(make(SR)); let top = 0; for (const v of d) { assert.ok(Number.isFinite(v), name); top = Math.max(top, Math.abs(v)); } near(top, 1, 1e-3, `${name}, its highest point`); assert.ok(Math.abs(d[0]) < 0.02 && Math.abs(d.at(-1)!) < 0.02, `${name}: ${d[0]} … ${d.at(-1)}`); assert.ok(d.length < 4.5 * SR, name); }
+});
