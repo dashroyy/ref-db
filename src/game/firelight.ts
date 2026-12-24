@@ -10,6 +10,8 @@ import * as THREE from 'three';
 const C = THREE.ShaderChunk, swap = (s: string, a: string | RegExp, b: string) => { const t = s.replace(a, () => b); if (t === s) console.error('firelight: three.js has changed'); return t; };
 const HIGH = 1.25, SENT = 'vec3(0.27, 0.225, 0.165)'; // height of the flame above the floor, m, and what concrete sends back of the light
 
+/** The `decay` of a point light that stands for a glowing disc which looks down the range (+x): it lights nothing behind it, and to the side it fades with the cosine. So the hot mouth of a nozzle does not light its own closure. */
+export const DISC = 2.001;
 /** The flame, as a light that the range can put into its scene. */
 export function makeFire() {
   const l = new THREE.PointLight(0xff9c4c, 0, 0, -1); l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.004; l.shadow.normalBias = 0.03; l.shadow.camera.near = 0.15; l.shadow.camera.far = 22; l.shadow.autoUpdate = false;
@@ -42,5 +44,5 @@ C.lights_fragment_begin = swap(swap(C.lights_fragment_begin, 'getPointLightInfo(
 			vec3 low_ = lineA - up_ * ${(1.45 * HIGH).toFixed(3)}; float rise_ = - dot( up_, low_ + lineD * clamp( - dot( low_, lineD ) / ld, 0.0, 1.0 ) ); vec3 near_l = low_ + lineD * clamp( - dot( low_, lineD ) / ld, 0.0, 1.0 );
 			reflectedLight.directDiffuse = was_ + pointLight.color * ( open_f * lineFace( lineA, lineD, geometryNormal ) + 2.0 * ${SENT} * lineFace( low_, lineD, geometryNormal ) * max( 0.0, rise_ ) * inversesqrt( dot( near_l, near_l ) + 0.6 ) ) * BRDF_Lambert( material.diffuseColor );
 		} } else {
-		getPointLightInfo( pointLight, geometryPosition, directLight );`), /\}\s*#pragma unroll_loop_end/, `} }
+		getPointLightInfo( pointLight, geometryPosition, directLight ); if ( pointLight.decay > ${(DISC - 0.0005).toFixed(4)} ) directLight.color *= max( 0.0, - dot( directLight.direction, viewMatrix[ 0 ].xyz ) );`), /\}\s*#pragma unroll_loop_end/, `} }
 	#pragma unroll_loop_end`); // the first loop is that of the point lights

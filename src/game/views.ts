@@ -9,6 +9,7 @@ import { NOZZLE_GLSL, POINTS, nozzleWay, readNozzle } from '../lib/game/nozzlere
 import { BURNT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SURFACES, TEMPER, TEMPER_GLSL, glow, openTo, skinsOf, slopeFor, temperOf, type Has, type Skin } from '../lib/game/radiate.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { Materials } from './materials.ts';
+import { DISC } from './firelight.ts';
 
 export type View = 'normal' | 'ir' | 'uv' | 'lamp';
 export const VIEW_ID: Record<View, number> = { normal: 0, ir: 1, uv: 2, lamp: 3 };
@@ -189,8 +190,8 @@ export function makeEmber(F: Field, lamp: THREE.PointLight) {
     /** `closed`: how bright `glow` is while the flame burns; `expo`: the exposure of the hour; `free`: the lamp is out; `K`: size of the exhaust; `reach`: length of the flame, m. */
     step(dt: number, hour: number, power: number, closed: number, expo: number, free: boolean, exit: THREE.Vector3, K: number, reach: number) {
       opened = power > 0.02 ? 0 : Math.min(1, opened + dt / 4); const s = opened * opened * (3 - 2 * opened); F.u.uJet.value.set(reach, 0.12 * K); F.shine(Math.exp(Math.log(closed) * (1 - s) + Math.log(HOURS[hour]) * s), 7 / expo);
-      const c = free && power < 0.02 && F.u.uGlow.value.x > 0 ? F.mouth() : null, area = Math.PI * (0.061 * K) ** 2; // the candela of a disc: what it sends out × its area. In the first seconds it would outshine the lamps, and is held back
-      if (c && c[0] * HOURS[hour] > 1) { if (!on) { on = true; was.copy(lamp.color); home.copy(lamp.position); } lamp.color.setRGB(1, c[1] / c[0], c[2] / c[0]); lamp.intensity = s * Math.min(0.7, c[0] * HOURS[hour] * area); spot.copy(exit).x += 0.18 * K; lamp.position.copy(spot); } else if (on) { on = false; lamp.color.copy(was); if (lamp.position.equals(spot)) lamp.position.copy(home); } // another motor may have moved it by now
+      const c = free && power < 0.02 && F.u.uGlow.value.x > 0 ? F.mouth() : null, area = Math.PI * (0.061 * K) ** 2; // the candela of a disc: what it sends out × its area. It lights the floor behind the nozzle. In the first seconds it would outshine the lamps, and is held back
+      if (c && c[0] * HOURS[hour] > 1) { if (!on) { on = true; was.copy(lamp.color); home.copy(lamp.position); lamp.decay = DISC; } lamp.color.setRGB(1, c[1] / c[0], c[2] / c[0]); lamp.intensity = s * Math.min(14, c[0] * HOURS[hour] * area); spot.copy(exit).x += 0.02 * K; lamp.position.copy(spot); } else if (on) { on = false; lamp.decay = 2; lamp.color.copy(was); if (lamp.position.equals(spot)) lamp.position.copy(home); } // another motor may have moved it by now
     },
   };
 }
