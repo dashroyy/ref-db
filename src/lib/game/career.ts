@@ -1,34 +1,45 @@
 // The career of a player: the best result of every order, the rank that they add up to, and the run of daily orders. Pure: the
 // page keeps the text under CAREER_KEY and gives it back to readCareer, which takes anything and never throws.
 
+import { better, readMoney, sane, weekOf, type Money } from './company.ts';
 import { versionOf } from './desk.ts';
 import { GENERATOR } from './orders.ts';
 import { MEDALS, type Medal, type Score } from './score.ts';
 import type { Order } from './contract.ts';
 
 export const CAREER_KEY = 'refdb-motor-career', PAGE = 'https://rocketengdatabase.com/game/';
-/** The best result of one order. `when`: ISO time in UTC. `daily`: the date, if it was the daily order of that day. `v`: the version of the orders at that time, or none for version 1. */
-export interface Done { code: string; title: string; customer: string; level: number; total: number; medal: Medal; when: string; daily?: string; v?: number }
-/** `streak`: daily orders delivered on their own day, one day after another. `last` is the date of the last one, '' if there was none. */
-export interface Career { done: Done[]; streak: { n: number; best: number; last: string } }
+/** The best result of one order. `when`: ISO time in UTC. `daily`: the date, if it was the daily order of that day. `v`: the version of the orders at that time, or none for version 1.
+ * `money`: what the delivery came to that stands in the books. That is the best one since the books were opened, so its own total may be lower than an older best; results from before have none. `week`: the best result of a later week, if it was not the best of all. */
+export interface Done { code: string; title: string; customer: string; level: number; total: number; medal: Medal; when: string; daily?: string; v?: number; money?: Money; week?: { total: number; medal: Medal; when: string } }
+/** A batch that was sent back, of an order that no customer has taken since the books were opened. */
+export interface Sent { code: string; title: string; customer: string; level: number; money: Money }
+/** `streak`: daily orders delivered on their own day, one day after another. `last` is the date of the last one, '' if there was none. `back` is there only while a batch that was sent back stands in the books. */
+export interface Career { done: Done[]; streak: { n: number; best: number; last: string }; back?: Sent[] }
 export const newCareer = (): Career => ({ done: [], streak: { n: 0, best: 0, last: '' } });
 
 /** The UTC date of a moment, as YYYY-MM-DD: the date of the daily order. */
 export const dayOf = (t: Date | number = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v)) && dayOf(Date.parse(v)) === v, before = (day: string) => dayOf(Date.parse(day) - 864e5);
-/** The result of a score, to keep. Null if the customer did not take the batch. `daily`: the date of the daily order that it was. */
-export function resultOf(o: Order, s: Score, when: Date | number = Date.now(), daily?: string): Done | null {
-  return s.state === 'accepted' && s.medal ? { code: o.code, title: o.title, customer: o.customer, level: o.level, total: s.total, medal: s.medal, when: new Date(when).toISOString(), ...(daily ? { daily } : {}), v: GENERATOR } : null;
+/** The result of a score, to keep. Null if the customer did not take the batch. `daily`: the date of the daily order that it was. `money`: what it came to (moneyOf of company.ts). */
+export function resultOf(o: Order, s: Score, when: Date | number = Date.now(), daily?: string, money?: Money): Done | null {
+  return s.state === 'accepted' && s.medal ? { code: o.code, title: o.title, customer: o.customer, level: o.level, total: s.total, medal: s.medal, when: new Date(when).toISOString(), ...(daily ? { daily } : {}), v: GENERATOR, ...(money ? { money } : {}) } : null;
 }
+/** A batch that was sent back, for the books. It is no result: it has no points and no medal. */
+export const sentOf = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, money: Money): Sent => ({ code: o.code, title: o.title, customer: o.customer, level: o.level, money });
 /** Was this result won against the order as it is now? A medal from an earlier version stays, but that order had other lines and another rival, so its points say nothing about the bid of today. */
 export const holds = (r: Done) => versionOf(r) === GENERATOR;
 /** The best result of an order in words, for its card. */
 export const sayBest = (r: Done) => `${holds(r) ? 'Your best' : 'On an earlier version of this order'}: ${r.total}, ${MEDALS.find((m) => m.key === r.medal)!.name.toLowerCase()}`;
-/** Adds a result. An order counts once, with its best total. A daily order counts for the streak only if it was delivered on its own day. A last day in the future comes from a wrong clock, and the streak starts again. */
-export function record(c: Career, r: Done): Career {
-  const old = c.done.find((q) => q.code === r.code), best = !old || r.total > old.total || (r.total === old.total && versionOf(r) > versionOf(old)) ? { ...r, ...(old?.daily && !r.daily ? { daily: old.daily } : {}) } : r.daily && !old.daily ? { ...old, daily: r.daily } : old, done = old ? c.done.map((q) => (q === old ? best : q)) : [...c.done, best], s = c.streak;
+/** Adds a result. An order counts once, with its best total. A daily order counts for the streak only if it was delivered on its own day. A last day in the future comes from a wrong clock, and the streak starts again.
+ * In the books an order counts once too: the best delivery that was taken, or, until there is one, the best batch that was sent back. So nobody earns twice on an order, and a loss goes when the order is delivered after all. */
+export function record(c0: Career, r: Done | Sent): Career {
+  if (!('medal' in r)) { if (c0.done.some((q) => q.code === r.code && q.money)) return c0; const was = c0.back?.find((q) => q.code === r.code), keep = better(was?.money, r.money); return was && keep === was.money ? c0 : { ...c0, back: [...(c0.back ?? []).filter((q) => q !== was), r] }; }
+  const c = r.money && c0.back?.some((q) => q.code === r.code) ? withBack(c0, c0.back.filter((q) => q.code !== r.code)) : c0, old = c.done.find((q) => q.code === r.code), up = !old || r.total > old.total || (r.total === old.total && versionOf(r) > versionOf(old)), top: Done = up ? { ...r, ...(old?.daily && !r.daily ? { daily: old.daily } : {}) } : r.daily && !old.daily ? { ...old, daily: r.daily } : old;
+  const money = better(old?.money, r.money), paid = money === top.money ? top : { ...top, money }, week = (q: { when: string }) => weekOf(q.when.slice(0, 10)), late = !up && week(r) > week(old) && (!old.week || week(r) > week(old.week) || (week(r) === week(old.week) && r.total > old.week.total)); // a result of a later week that was not the best of all counts for its week
+  const best = late ? { ...paid, week: { total: r.total, medal: r.medal, when: r.when } } : paid, done = old ? c.done.map((q) => (q === old ? best : q)) : [...c.done, best], s = c.streak;
   if (!r.daily || r.when.slice(0, 10) !== r.daily || r.daily === s.last) return { ...c, done }; const n = s.last === before(r.daily) ? s.n + 1 : 1; return { ...c, done, streak: { n, best: Math.max(s.best, n), last: r.daily } };
 }
+const withBack = ({ back: _, ...c }: Career, back: Sent[]): Career => (back.length ? { ...c, back } : c);
 /** The streak as it stands on a date: it lives until a whole day has passed without a daily order. */
 export const streakOn = (c: Career, day = dayOf()) => (c.streak.last === day || c.streak.last === before(day) ? c.streak.n : 0);
 
@@ -38,19 +49,22 @@ export function rankOf(c: Career): { name: string; index: number; count: number;
   const count = c.done.filter((r) => r.medal !== 'bronze').length, index = RANKS.filter((r) => count >= r.from).length - 1, up = RANKS[index + 1]; return { name: RANKS[index].name, index, count, next: up ? { ...up, left: up.from - count } : null };
 }
 
+const CODE = /^[0-3]-[0-9a-z]{1,5}$/, medalIn = (v: unknown) => MEDALS.find((m) => m.key === v)?.key;
 /** The career out of what was stored. Whatever is not a career, or not a result, is left out. */
 export function readCareer(text: string | null | undefined): Career {
   let v: unknown; try { v = JSON.parse(text ?? ''); } catch { return newCareer(); } if (!v || typeof v !== 'object') return newCareer();
   const o = v as Record<string, unknown>, s = (o.streak && typeof o.streak === 'object' ? o.streak : {}) as Record<string, unknown>, whole = (q: unknown) => (typeof q === 'number' && Number.isFinite(q) && q > 0 ? Math.min(1e5, Math.floor(q)) : 0), word = (q: unknown, n: number) => (typeof q === 'string' ? q.slice(0, n) : '');
   let c = newCareer(); for (const q of Array.isArray(o.done) ? (o.done as unknown[]).slice(0, 5000) : []) {
-    if (!q || typeof q !== 'object') continue; const r = q as Record<string, unknown>, code = word(r.code, 12), total = Number(r.total), medal = MEDALS.find((m) => m.key === r.medal)?.key, when = Date.parse(word(r.when, 40));
-    if (!/^[0-3]-[0-9a-z]{1,5}$/.test(code) || typeof r.total !== 'number' || !(total >= 0 && total <= 100) || !medal || c.done.some((d) => d.code === code)) continue;
-    c = { ...c, done: [...c.done, { code, title: word(r.title, 80), customer: word(r.customer, 40), level: +code[0], total: Math.round(total), medal, when: new Date(Number.isFinite(when) ? when : 0).toISOString(), ...(isDay(r.daily) ? { daily: r.daily } : {}), ...(versionOf(r) > 1 ? { v: versionOf(r) } : {}) }] };
+    if (!q || typeof q !== 'object') continue; const r = q as Record<string, unknown>, code = word(r.code, 12), total = Number(r.total), medal = medalIn(r.medal), when = Date.parse(word(r.when, 40)), money = readMoney(r.money), w = (r.week && typeof r.week === 'object' ? r.week : {}) as Record<string, unknown>, at = Date.parse(word(w.when, 40)), late = medalIn(w.medal);
+    if (!CODE.test(code) || typeof r.total !== 'number' || !(total >= 0 && total <= 100) || !medal || c.done.some((d) => d.code === code)) continue;
+    c = { ...c, done: [...c.done, { code, title: word(r.title, 80), customer: word(r.customer, 40), level: +code[0], total: Math.round(total), medal, when: new Date(sane(when) ? when : 0).toISOString(), ...(isDay(r.daily) ? { daily: r.daily } : {}), ...(versionOf(r) > 1 ? { v: versionOf(r) } : {}), ...(money?.taken ? { money } : {}), ...(late && sane(at) && typeof w.total === 'number' && w.total >= 0 && w.total <= 100 ? { week: { total: Math.round(w.total), medal: late, when: new Date(at).toISOString() } } : {}) }] };
   }
-  const last = isDay(s.last) ? s.last : '', n = last ? Math.max(1, whole(s.n)) : 0; return { ...c, streak: { n, best: Math.max(n, whole(s.best)), last } };
+  const back: Sent[] = []; for (const q of Array.isArray(o.back) ? (o.back as unknown[]).slice(0, 5000) : []) { const r = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, code = word(r.code, 12), money = readMoney(r.money); if (CODE.test(code) && money && !money.taken && !back.some((b) => b.code === code) && !c.done.some((d) => d.code === code && d.money)) back.push({ code, title: word(r.title, 80), customer: word(r.customer, 40), level: +code[0], money }); }
+  const last = isDay(s.last) ? s.last : '', n = last ? Math.max(1, whole(s.n)) : 0; return withBack({ ...c, streak: { n, best: Math.max(n, whole(s.best)), last } }, back);
 }
 
 const bar = (points: number) => { const n = Math.max(0, Math.min(5, Math.round(points / 20))); return '■'.repeat(n) + '□'.repeat(5 - n); };
 export const linkTo = (code: string) => `${PAGE}#c=${code}`;
-/** Three lines to share: what it was, how it went, and a link to the same order. A full bar beside "Motors lost" would say the opposite of what it means, so that line is called reliability here. */
-export const shareText = (r: Done, s: Pick<Score, 'lines'>) => [`${r.daily ? `Daily motor of ${r.daily}` : 'Rocket motor'}: ${r.title}. ${MEDALS.find((m) => m.key === r.medal)!.name}, ${r.total} of 100`, s.lines.map((l) => `${l.key === 'reliability' ? 'Reliability' : l.name} ${bar(l.points)}`).join('  '), linkTo(r.code)].join('\n');
+/** Three lines to share: what it was, how it went, and a link to the same order. A full bar beside "Motors lost" would say the opposite of what it means, so that line is called reliability here.
+ * `by`: the name of the company, if it has one. The player sends this text; the link in it never carries the name. */
+export const shareText = (r: Done, s: Pick<Score, 'lines'>, by = '') => [`${by ? `${by}. ` : ''}${r.daily ? `Daily motor of ${r.daily}` : 'Rocket motor'}: ${r.title}. ${MEDALS.find((m) => m.key === r.medal)!.name}, ${r.total} of 100`, s.lines.map((l) => `${l.key === 'reliability' ? 'Reliability' : l.name} ${bar(l.points)}`).join('  '), linkTo(r.code)].join('\n');
