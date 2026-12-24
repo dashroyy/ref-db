@@ -10,7 +10,7 @@
 //
 // Every £ here is a game value.
 
-import type { Career, Done } from './career.ts';
+import { sameOrder, type Career, type Done } from './career.ts';
 import type { Order } from './contract.ts';
 import type { Bill } from './cost.ts';
 import { versionOf } from './desk.ts';
@@ -105,7 +105,7 @@ export interface Entry { code: string; title: string; customer: string; level: n
 /** Every contract once, the last one first. */
 export function ledgerOf(c: Career): Entry[] {
   const of = (r: { code: string; title: string; customer: string; level: number }) => ({ code: r.code, title: r.title, customer: r.customer, level: r.level });
-  const back = c.back ?? []; return [...c.done.filter((r) => r.money || !back.some((b) => b.code === r.code)).map((r): Entry => ({ ...of(r), when: r.money?.when ?? r.when, money: r.money ?? null, total: r.total, medal: r.medal })), ...back.map((r): Entry => ({ ...of(r), when: r.money.when, money: r.money, total: 0, medal: null }))].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));
+  const back = c.back ?? []; return [...c.done.filter((r) => r.money || !back.some((b) => sameOrder(b, r))).map((r): Entry => ({ ...of(r), when: r.money?.when ?? r.when, money: r.money ?? null, total: r.total, medal: r.medal })), ...back.map((r): Entry => ({ ...of(r), when: r.money.when, money: r.money, total: 0, medal: null }))].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));
 }
 /** `delivered`: motors that a customer has. Every one that was lost was made again, so a batch that was taken is delivered in full. `before`: contracts from before the books. */
 export interface Books { contracts: number; turnover: number; made: number; again: number; result: number; delivered: number; lost: number; back: number; before: number }

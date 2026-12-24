@@ -106,7 +106,7 @@ export const LESSONS: Lesson[] = [
   {
     key: 'levels', title: 'First a shove, then a steady push', part: 'charge', page: 'motor/propellant-grain', start: slim,
     task: 'Some customers want two levels of thrust from one motor: a boost to get going, and a sustain to keep going. A round bore does the opposite and climbs. Give the nozzle end another shape, until the boost is at least twice the sustain and the sustain stays even.',
-    goals: [between('Boost ÷ sustain thrust', (s) => twoLevels(s.f).boost, 2, Infinity, '', 2), between('Evenness of the sustain', (s) => twoLevels(s.f).sustain, -Infinity, 2, '', 2)],
+    goals: [between('Boost ÷ sustain thrust', (s) => twoLevels(s.f).boost, 2, Infinity, '', 2), between('Evenness of the sustain', (s) => twoLevels(s.f).sustain, -Infinity, 2, '', 2), { label: 'Another shape at the nozzle end', now: (s) => (s.d.rear ? 'yes' : 'no'), ok: (s) => !!s.d.rear }],
     hint: 'Pick the charge and put slots at the nozzle end. They start with a large burning area and are gone early, and then the round bore burns on alone. For more boost, make them more and deeper: 10 slots out to 152 mm, over 30% of the length.',
     why: 'Thrust follows the burning area. The slots add a lot of it at the start, for a short time, and the thick web of the round bore carries the rest of the burn. The price is a second core, and a case that is bare early behind the slots, so the insulation there has to be thick from the start.',
     answer: tidy({ ...slim, rear: { share: 0.3, port: { kind: 'slots', slots: 10, coreD: 60, slotW: 12, slotD: 152 } } }),
@@ -126,7 +126,7 @@ export const LESSONS: Lesson[] = [
   {
     key: 'zones', title: 'Thick only where it has to be', part: 'insulation', page: 'motor/insulation', start: thick,
     task: 'Between the segments of this charge the insulation is bare from ignition, so it has to be thick there. Behind the segments the charge covers it for most of the burn, and there the thick rubber only takes the place of propellant. Get 35 kg of propellant into the same case, with the case within its limit and no more than 1 motor in 200 lost.',
-    goals: [between('Propellant', (s) => s.f.propMass, 35, Infinity, ' kg'), cool, few], hint: 'Pick the insulation and choose two thicknesses. Keep 9 mm where the flame is early, and thin the rest to 3 mm. At 2 mm more motors are lost: behind a bad bond the flame gets to the thin part at once, and it does not last.',
+    goals: [between('Propellant', (s) => s.f.propMass, 35, Infinity, ' kg'), cool, few, { label: 'Insulation in two thicknesses', now: (s) => (s.d.hotInsulation ? 'yes' : 'no'), ok: (s) => !!s.d.hotInsulation }], hint: 'Pick the insulation and choose two thicknesses. Keep 9 mm where the flame is early, and thin the rest to 3 mm. At 2 mm more motors are lost: behind a bad bond the flame gets to the thin part at once, and it does not last.',
     why: 'Insulation has to last as long as the flame is on it, and that is different from place to place. Two thicknesses follow that. But the thin part trusts the charge to cover it. If the charge has come loose there, gas gets behind it from the start. Either the thin part can take that for one burn, or somebody has to look at the bonds of every charge with X-ray.', answer: { ...with_(thick, { insulation: 3 }), hotInsulation: 9 },
   },
 ];

@@ -5,7 +5,7 @@ import { idOf } from '../../src/lib/game/contract.ts';
 import type { Order } from '../../src/lib/game/contract.ts';
 import { GENERATOR, codeFor, dailyOf } from '../../src/lib/game/orders.ts';
 import { KEPT_WEEKS, SHOWN, daysOf, endOf, judge, motorFor, placed, slotFor, sumOf, type Place, type Row, type Slot, type Table, type Told } from '../../src/lib/game/league.ts';
-import { rude } from './names.ts';
+import { badMark, mixed, rude } from './names.ts';
 
 export type Sql = (query: string, ...values: (string | number | null)[]) => Record<string, unknown>[];
 /** A refusal, in words that the page can show. */
@@ -50,7 +50,7 @@ export class League {
   async company(q: Record<string, unknown>, now: number) {
     if (typeof q.token !== 'string' || !/^[0-9a-f]{32}$/.test(q.token)) throw new No(400, 'This browser has no key for the table.');
     const key = await hash(q.token), tag = key.slice(0, 12), name = cleanName(q.name), like = folded(name), mark = JSON.stringify(readMark(q.mark)), known = this.sql('SELECT name, hidden FROM company WHERE key = ?', key)[0];
-    if (!like) throw new No(422, 'The company needs a name with a letter or a number in it.'); if (rude(name) || rude(String((readMark(q.mark) as { text?: unknown }).text ?? ''))) throw new No(422, 'The table does not take this name. Please choose another one.');
+    if (!like) throw new No(422, 'The company needs a name with a letter or a number in it.'); if (mixed(name)) throw new No(422, 'The table takes names in one alphabet only. This one mixes two.'); const letters = String((readMark(q.mark) as { text?: unknown }).text ?? ''); if (badMark(letters)) throw new No(422, 'The table takes letters and digits in a mark, and nothing else.'); if (rude(name) || rude(letters)) throw new No(422, 'The table does not take this name. Please choose another one.');
     if (this.sql('SELECT 1 FROM company WHERE folded = ? AND key <> ?', like, key).length) throw new No(409, 'Another company on the table has this name. Please choose another one.');
     if (known) this.sql('UPDATE company SET name = ?, folded = ?, mark = ?, seen = ? WHERE key = ?', name, like, mark, now, key); else this.sql('INSERT INTO company (key, tag, name, folded, mark, seen) VALUES (?, ?, ?, ?, ?, ?)', key, tag, name, like, mark, now);
     return { key, tag };

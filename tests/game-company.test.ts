@@ -77,9 +77,9 @@ const OLD = JSON.stringify({ done: [{ code: '0-demo', title: 'Boost motor, demon
 
 test('a career from before the books keeps every byte, and its results have no money instead of 0', () => {
   const c = readCareer(OLD); assert.equal(JSON.stringify(c), OLD); assert.ok(ledgerOf(c).every((e) => e.money === null)); const b = booksOf(c); assert.deepEqual([b.contracts, b.before, b.turnover, b.result], [0, 3, 0, 0]); assert.equal(growthOf(c).index, 1, 'its contracts count for the size'); assert.equal(standingOf(c, 'corrow').say, 'Asks you to bid');
-  // the same order again, with a poorer score: the old medal stays as it was, and the new delivery comes into the books beside it
-  const was = c.done[1], n = record(c, done('2-0k3f9', 60, { money: paid(60) })); assert.deepEqual({ ...n.done[1], money: undefined }, { ...was, money: undefined }); assert.equal(n.done[1].total, 88); assert.equal(n.done[1].money!.total, 60); assert.equal(booksOf(n).result, 10e3); assert.equal(booksOf(n).before, 2); assert.deepEqual(readCareer(JSON.stringify(n)), n);
-  const m = record(c, sent('2-0k3f9')); assert.equal(booksOf(m).back, 1); assert.equal(m.done[1], c.done[1]); assert.equal(ledgerOf(m).length, 3); assert.deepEqual(readCareer(JSON.stringify(m)), m);
+  // the same number again: it was drawn anew since, so it is another contract. The old medal stays as it was, and the new delivery has a line of its own
+  const was = c.done[1], n = record(c, done('2-0k3f9', 60, { money: paid(60) })); assert.equal(n.done[1], was); assert.equal(n.done.length, 4); assert.equal(n.done[3].total, 60); assert.equal(n.done[3].money!.total, 60); assert.equal(booksOf(n).result, 10e3); assert.equal(booksOf(n).before, 3); assert.deepEqual(readCareer(JSON.stringify(n)), n);
+  const m = record(c, sent('2-0k3f9')); assert.equal(booksOf(m).back, 1); assert.equal(m.done[1], c.done[1]); assert.equal(ledgerOf(m).length, 4); assert.deepEqual(readCareer(JSON.stringify(m)), m);
 });
 
 test('broken money, weeks and lists are left out, and the results stay', () => {

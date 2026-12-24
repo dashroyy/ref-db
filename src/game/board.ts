@@ -8,7 +8,7 @@
 import { CONTRACT, degrees, linesOf, type Bid, type Order } from '../lib/game/contract.ts';
 import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
 import { MEDALS, RULES, sayLine, type Medal } from '../lib/game/score.ts';
-import { CAREER_KEY, RANKS, dayOf, linkTo, rankOf, readCareer, record, sayBest, streakOn, type Career, type Done, type Sent } from '../lib/game/career.ts';
+import { CAREER_KEY, RANKS, dayOf, holds, linkTo, rankOf, readCareer, record, sayBest, streakOn, type Career, type Done, type Sent } from '../lib/game/career.ts';
 import { aboutOf, tidyCode } from '../lib/game/desk.ts';
 import { h } from './dom.ts';
 import { makeWindow } from './report.ts';
@@ -83,10 +83,10 @@ export function makeBoard(hooks: BoardHooks) {
   const take = (o: Order) => { win.close(); hooks.take(o); };
   firm().wire({ career, orders: hooks.orders, codes: hooks.codes, kept: () => kept });
   /** The table that all companies share. It stands on the page "This week", if there is a service for it. */
-  const league = makeLeague({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark }), found: (then) => firm().edit(then), mark: (v, size) => mark(readMark(v), size), take: (s, done) => hooks.orders.ask(s.level, s.seed, (o) => { done(); if (win.box.open) take(o); }, true), best: (code) => career().done.find((d) => d.code === code)?.total ?? null });
+  const league = makeLeague({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark }), found: (then) => firm().edit(then), mark: (v, size) => mark(readMark(v), size), take: (s, done) => hooks.orders.ask(s.level, s.seed, (o) => { done(); if (win.box.open) take(o); }, true), best: (code) => career().done.find((d) => d.code === code && holds(d))?.total ?? null });
   /** The card of an order. What the code tells stands there at once; the rest follows. */
   const deal = (q: { level: Level; seed: number }, kind: 'wide' | 'offer', over = '', first = false) => {
-    const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal sheet ${kind}`, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code), cell = (name: string, value: Node | string) => h('div', {}, h('dt', {}, name), h('dd', {}, value));
+    const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal sheet ${kind}`, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code && holds(r)) ?? career().done.find((r) => r.code === code), cell = (name: string, value: Node | string) => h('div', {}, h('dt', {}, name), h('dd', {}, value));
     const fill = (o: Order | null) => {
       const now = hooks.now().code === code, has = hooks.has(code), more = o ? linesOf(o).filter((l) => o.extra.some((e) => e.key === l.key)) : [];
       const go = h('button', { type: 'button', className: kind === 'wide' ? 'main' : '', textContent: !o ? 'Being drawn up…' : now ? 'Go on with it' : has ? 'Go back to it' : 'Take it', disabled: !o, 'aria-label': o ? `${now ? 'Go on with' : has ? 'Go back to' : 'Take'} the contract: ${o.title}` : 'Being drawn up', onclick: () => o && take(o) });

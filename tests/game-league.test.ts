@@ -26,10 +26,13 @@ test('the best five of seven count, and equal points share a place', () => {
 
 const here = existsSync(new URL('../service/node_modules/obscenity', import.meta.url)); // the packages of the service are its own; the site is tested without them
 test('the service: honest points, one row for each company, and what it refuses', { skip: !here && 'the packages of service/ are not installed' }, async () => {
-  const { League } = await import('../service/src/table.ts'), db = new DatabaseSync(':memory:'), sql = (q: string, ...v: (string | number | null)[]) => (/^\s*SELECT/.test(q) ? db.prepare(q).all(...v) : (db.prepare(q).run(...v), [])) as Record<string, unknown>[], L = new League(sql);
+  const { League } = await import('../service/src/table.ts'), names = await import('../service/src/names.ts'), db = new DatabaseSync(':memory:'), sql = (q: string, ...v: (string | number | null)[]) => (/^\s*SELECT/.test(q) ? db.prepare(q).all(...v) : (db.prepare(q).run(...v), [])) as Record<string, unknown>[], L = new League(sql);
   const now = at('2026-12-24T12:00Z'), [mon, , , thu, fri] = slotsOf('2026-12-21', now), o = drawOrder(thu.level, thu.seed).o, good = o.rival.design, me = 'a'.repeat(32), you = 'b'.repeat(32), q = { token: me, name: 'Tin Shed Rockets', mark: { text: 'TS' }, v: GENERATOR, code: thu.code, design: good };
   const no = async (change: object, status: number, when = now) => assert.rejects(L.result({ ...q, ...change }, when), (e: { status: number }) => (assert.equal(e.status, status, `${JSON.stringify(change).slice(0, 80)}: ${e}`), true));
   await no({ v: GENERATOR - 1 }, 409); await no({ token: 'x' }, 400); await no({ code: fri.code }, 400); await no({ code: '1-zzzz' }, 400); await no({}, 400, at('2026-12-28T00:00:01Z')); await no({ design: null }, 400); await no({ name: ' . ' }, 422); await no({ name: 'Sh1t Rockets' }, 422);
+  // a copy with a letter of another alphabet, a sign that is no letter in the mark, and a proof test that the page does not offer
+  await no({ name: 'Tin Shed R\u043eckets' }, 422); for (const text of ['\u5350', '++']) assert.ok(names.badMark(text)); for (const name of ['KKK Motors', 'Fuc k Works', 'Kurwa Ltd']) assert.ok(names.rude(name), name); for (const name of ['Wankel Motors', 'Cockpit Works', 'Smith & Sons', 'Push It Ltd', 'Heilbronn Motoren']) assert.ok(!names.rude(name) && !names.mixed(name), name);
+  await no({ design: { ...good, make: { ...good.make!, proof: 1 } } }, 400);
   for (const d of [setField(good, 'caseOd', good.caseOd + 10, true), setField(good, 'r7', 25, true), { ...good, burn: { r7: 20, n: 0.2 } }]) await no({ design: d }, 400); // another diameter, another propellant
   assert.equal(L.table(now).count, 0, 'nothing of all that is on the table');
   // the points are those of the game, without the call; whatever else is sent does not count

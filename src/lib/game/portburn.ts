@@ -27,7 +27,7 @@ export interface PortBurn {
   floor: number; // outside pressure: the charge never burns slower than there
   held?: boolean; // the chamber does not fall below the outside pressure either: where the throat no longer chokes, a subsonic jet carries the gas out
   pipe?: (D: number) => number; // share of the pressure lost between the charge and the throat
-  space?: number; cEff?: (stay: number) => number; // free volume at ignition, mm³; delivered c* ÷ that of the table, from the time that the gas stays, s
+  space?: number; hurried?: number; cEff?: (stay: number) => number; // free volume at ignition, mm³; the part of it that the gas hurries through, which gives it no time to burn out; delivered c* ÷ that of the table, from the time that the gas stays, s
   lengths?: number; steps?: number; // of the port, and over the web
 }
 /** Viscosity of the gas in the erosive law, Pa·s: the illustrative value of /motor/erosive-burning/. heat.ts estimates about 7.5e-5 from the flame temperature, which would change the flux in the law by under 2%. */
@@ -85,7 +85,7 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
   };
   const throat = (D: number) => (Math.PI * D * D) / 4, pace = (w: number) => { const p = q.bb.pace; if (!p) return out / STEPS; let by = p[0][1]; for (const [from, v] of p) if (w >= from) by = v; return by; }; let t = 0, D = q.throatD, all = look(y), x = equilibriumPressure({ rhoP: q.rhoP, a: q.a, n: q.n, cStar: q.cStar, kn: all / throat(D) });
   for (let s = 0; s < 12 * STEPS && all > 0; s++) {
-    const free = (q.space ?? 0) + burned, cEff = q.cEff ? q.cEff(stayTime(free, throat(D), q.cStar, q.gamma)) : 1; cs = q.cStar * cEff; port.cg = portSpeed(cs, q.gamma); if (q.pipe) keep = 1 - q.pipe(D);
+    const free = (q.space ?? 0) + burned, cEff = q.cEff ? q.cEff(stayTime(free - (q.hurried ?? 0), throat(D), q.cStar, q.gamma)) : 1; cs = q.cStar * cEff; port.cg = portSpeed(cs, q.gamma); if (q.pipe) keep = 1 - q.pipe(D);
     const now = solve(throat(D), x, r1); if (!now) break; x = now.x; const p = behind(now.mdot, throat(D)); // what the throat passes sets the pressure at the nozzle, also when the port chokes
     let aft = N - 1; while (aft && !(port.S[aft] > 0)) aft--; if (see({ t, y: Math.min(out, y[0]), yAft: Math.min(out, y[N - 1]), p: p * keep, pHead: Math.max(p, x), eta: eta[aft], throat: D, mdot: now.mdot, free, cEff, ...(many ? { webs: y } : {}) })) return;
     // the fastest length moves one step, or an edge of a length comes to the case, to the end of its charge or to the last full step before that

@@ -305,7 +305,7 @@ function burnOf(d: MotorDesign, c: FiringConditions, bb: BurnBack): PortBurn {
     bb, area: (s, cell) => tables[cell].get(s)!,
     rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar, gamma: pr.gamma, erosion: c.erosion ?? 1,
     throatD: d.throatD * Math.sqrt(as.throat), wear: (p, D) => rate * throatHeatScaling(p, on('wear') ? D / N : THROAT_WEAR.dRef, THROAT_WEAR.pRef, THROAT_WEAR.dRef), floor: c.outside ?? P_AMB, held: on('floor'),
-    space: freeSpace(d, bb), pipe: d.tubeL ? (D) => tubeLoss(d, D) : undefined, cEff: on('combustion') ? (stay) => burnedShare(pr, 1000 * stay) : undefined,
+    space: freeSpace(d, bb), hurried: d.tubeL ? (Math.PI / 4) * d.throatD ** 2 * (d.tubeA ?? 3) * d.tubeL * d.caseOd : 0, pipe: d.tubeL ? (D) => tubeLoss(d, D) : undefined, cEff: on('combustion') ? (stay) => burnedShare(pr, 1000 * stay) : undefined,
   };
 }
 const AS_DRAWN: Built = { rate: 1, area: 1, throat: 1, wall: 1, strength: 1 };
