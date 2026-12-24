@@ -1,8 +1,9 @@
 // What lies on the player's desk: which order is worked on, the designs for the orders before it, and the first call of each
 // order. Pure: the page keeps it with the rest of its state and gives it back to readDesk, which takes anything and never throws.
-// Two tabs share one store, so each brings its desk together with the stored one (joined) before it writes.
+// Two tabs share one store, so each brings its desk together with the stored one (joined) before it writes. A page from before the campaign may be one of them: see stowed.
 
 import { CONTRACT, readDesign, type Call, type Order } from './contract.ts';
+import { MISSIONS, missionAt, missionOf } from './missions.ts';
 import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, demandsIn, orderSteps, readCode, type Level } from './orders.ts';
 import type { MotorDesign } from './motor.ts';
 
@@ -36,6 +37,19 @@ export function joined(desk: Desk, v: unknown): { desk: Desk; back: MotorDesign 
   const s = readDesk(v), d = v && typeof v === 'object' ? readDesign((v as Record<string, unknown>).contract) : null, stored = [...(d ? [{ code: s.code, d }] : []), ...s.jobs], others = [...stored, ...desk.jobs.filter((j) => !stored.some((q) => q.code === j.code))].filter((j) => j.code !== desk.code);
   return { desk: { code: desk.code, jobs: others.slice(0, MOST_JOBS), calls: Object.fromEntries(Object.entries({ ...desk.calls, ...Object.fromEntries(Object.entries(s.calls).filter(([k, q]) => !Object.hasOwn(desk.calls, k) || versionOf(q) >= versionOf(desk.calls[k]))) }).slice(-MOST_CALLS)) }, back: stored.find((j) => j.code === desk.code)?.d ?? null };
 }
+/**
+ * The desk as it goes into the store, with the design of its order. A page from before the campaign knows no code such as c-3, and would take the design for a mission as one for the demonstration. So while
+ * a mission is on the desk, the last other order stands where such a page looks. `on` names the mission, and its design lies with the others.
+ */
+export function stowed(desk: Desk, d: MotorDesign | null): Record<string, unknown> {
+  if (!d || !missionOf(desk.code)) return { contract: d, ...desk }; const last = desk.jobs.find((j) => !missionOf(j.code));
+  return { contract: last?.d ?? null, code: last?.code ?? CONTRACT.code, jobs: [{ code: desk.code, d }, ...desk.jobs.filter((j) => j !== last)], calls: desk.calls, on: desk.code };
+}
+/** What was stored, with the mission back on the desk. Without `on`, or if its design has gone, it stays as it is: then an older page wrote last. */
+export function unstowed(v: unknown): unknown {
+  const s = v as Record<string, unknown> | null, jobs = s && typeof s === 'object' && Array.isArray(s.jobs) ? (s.jobs as (Partial<Job> | null)[]) : [], on = s && typeof s === 'object' && typeof s.on === 'string' && missionOf(s.on) ? jobs.find((j) => j?.code === s.on) : null; if (!s || !on) return v;
+  const { on: _, ...rest } = s; return { ...rest, code: on.code, contract: on.d, jobs: [...(s.contract ? [{ code: s.code, d: s.contract }] : []), ...jobs.filter((j) => j !== on)] };
+}
 /** Another order comes on the desk. The design of the one before it (`d`) is put away, and the oldest one goes. `back`: the design that the player had left for the new one. */
 export function turnTo(desk: Desk, code: string, d: MotorDesign): { desk: Desk; back: MotorDesign | null } {
   if (code === desk.code) return { desk, back: d }; const back = desk.jobs.find((j) => j.code === code)?.d ?? null;
@@ -60,6 +74,6 @@ export function drawOrder(level: Level, seed: number, from = 1): { o: Order; n: 
 /** The number of a draw out of what was stored, or 1. With another `version` of the generator it may lead to another order than everyone else has, so it does not count. */
 export function readDraw(v: unknown, version = GENERATOR): number { const q = v as { v?: unknown; n?: unknown } | null, n = q && typeof q === 'object' && version && q.v === version ? q.n : 1; return typeof n === 'number' && Number.isInteger(n) && n > 1 && n < 1e4 ? n : 1; }
 /** How many special demands an order has. The code tells it, before the order is made: those that belong to its kind, and one more for each level above the first, up to four. */
-export const demandsOf = (level: Level, seed: number) => demandsIn(level, BRIEFS[briefOf(level, seed)]);
+export const demandsOf = (level: Level, seed: number) => (level ? demandsIn(level, BRIEFS[briefOf(level, seed)]) : (missionAt(seed)?.order.extra.length ?? 0));
 /** What the board says of a level: how tight the limits are, and the count of the special demands. */
-export const aboutOf = (level: Level, seed: number) => { const n = demandsOf(level, seed); return `${LEVELS[level].about}${n ? ` and ${['no', 'one', 'two', 'three', 'four'][n]} special demand${n > 1 ? 's' : ''}` : ''}`; };
+export const aboutOf = (level: Level, seed: number) => { const n = demandsOf(level, seed), m = level ? null : missionAt(seed); return `${m ? `Campaign, ${m.n} of ${MISSIONS.length}: ${m.name}` : LEVELS[level].about}${n ? `${m ? ', with' : ' and'} ${['no', 'one', 'two', 'three', 'four'][n]} special demand${n > 1 ? 's' : ''}` : ''}`; };
