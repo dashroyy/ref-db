@@ -98,7 +98,7 @@ export const STEPS = ['low', 'medium', 'high', 'ultra'] as const;
 export type Step = (typeof STEPS)[number];
 export const SLOW = 22; // ms for a frame. Above it the picture is not smooth
 /**
- * Watches the time between frames that follow each other. When the middle one of 60 is slow, the quality goes down by one step.
+ * Watches the time between frames that follow each other. When the middle one of 60 is slow, the quality goes down by one step, or by two when it is very slow.
  * If that does not help although the frames are not very slow, the browser or the screen holds the speed (30 a second on some
  * batteries), so the step is taken back and the watch ends. It never goes up by itself, because that would make it swing.
  */
@@ -114,7 +114,7 @@ export function makePace(at: Step, n = 60) {
       const mid = times.sort((a, b) => a - b)[n >> 1], i = STEPS.indexOf(step); times = [];
       if (before) { const was = before; before = null; if (mid > SLOW && mid > 0.88 * was.ms && mid < 45) { over = true; held = mid; step = was.step; skip = 10; return step; } }
       if (mid <= SLOW) return null; if (!i) { over = true; return null; }
-      before = { step, ms: mid }; step = STEPS[i - 1]; skip = 20; return step;
+      before = { step, ms: mid }; step = STEPS[Math.max(0, i - (mid > 3 * SLOW ? 2 : 1))]; skip = 20; return step;
     },
   };
 }

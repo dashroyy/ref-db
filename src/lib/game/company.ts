@@ -12,7 +12,7 @@
 
 import { sameOrder, type Career, type Done } from './career.ts';
 import type { Order } from './contract.ts';
-import type { Bill } from './cost.ts';
+import { PRICE, type Bill } from './cost.ts';
 import { versionOf } from './desk.ts';
 import { linkOf } from './link.ts';
 import type { MotorDesign } from './motor.ts';
@@ -74,13 +74,13 @@ export const MARGIN = { least: 0.03, more: 0.07, all: 50 };
 /** What the customer pays for each motor, £. It comes from the order alone, so it is known before anyone has bid. */
 export const payOf = (o: Pick<Order, 'rival' | 'weights'>) => Math.round((o.rival.cost * (1 + MARGIN.least + MARGIN.more * Math.max(0, 1 - o.weights.cost / MARGIN.all))) / 10) * 10;
 
-/** What a delivery came to, whole £. `pays`: for each motor. `bill`: what the batch cost to make, by the rows of the shop's bill. `again`: motors made anew for those that were lost. `taken`: false for a batch that was sent back, which pays nothing. `total`: its score. */
-export interface Money { pays: number; qty: number; lost: number; bill: Record<string, number>; again: number; taken: boolean; total: number; when: string }
+/** What a delivery came to, whole £. `pays`: for each motor. `bill`: what the batch cost to make, by the rows of the shop's bill. `again`: motors made anew for those that were lost. `taken`: false for a batch that was sent back, which pays nothing. `total`: its score. `rate`: the PRICE of that day (cost.ts); books from before it have none, and are read at today's prices. */
+export interface Money { pays: number; qty: number; lost: number; bill: Record<string, number>; again: number; taken: boolean; total: number; when: string; rate?: number }
 export const ROWS: Record<string, string> = { case: 'Cases', look: 'Inspection of the cases', proof: 'Proof tests', insulation: 'Insulation', charge: 'Charges', chargeLook: 'Inspection of the charges', nozzle: 'Nozzles', closures: 'Closures', assembly: 'Assembly', redone: 'Work done again in the shop' };
 /** The money of a batch that was fired. A lost motor is made again at what one motor of this batch cost without its tooling. */
 export function moneyOf(o: Pick<Order, 'rival' | 'weights' | 'qty'>, b: Pick<Bill, 'rows' | 'rework' | 'each'>, lost: number, s: Pick<Score, 'state' | 'total'>, when: Date | number = Date.now()): Money {
   const taken = s.state === 'accepted', bill: Record<string, number> = {}; for (const r of b.rows) { const v = Math.round(r.once + r.each * o.qty); if (v) bill[r.key] = v; } if (Math.round(b.rework)) bill.redone = Math.round(b.rework);
-  return { pays: payOf(o), qty: o.qty, lost, bill, again: taken ? Math.round(lost * b.each) : 0, taken, total: taken ? s.total : 0, when: new Date(when).toISOString() };
+  return { pays: payOf(o), qty: o.qty, lost, bill, again: taken ? Math.round(lost * b.each) : 0, taken, total: taken ? s.total : 0, when: new Date(when).toISOString(), rate: PRICE };
 }
 export const incomeOf = (m: Money) => (m.taken ? m.pays * m.qty : 0), madeFor = (m: Money) => Object.values(m.bill).reduce((a, v) => a + v, 0);
 /** The result of a contract, £: income − what the batch cost − the motors that were made again. */
@@ -90,8 +90,8 @@ export const sane = (ms: number) => ms >= 0 && ms < 2.5e14;
 /** Money out of what was stored, or null. */
 export function readMoney(v: unknown): Money | null {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, num = (q: unknown, most: number) => (typeof q === 'number' && Number.isFinite(q) && q >= 0 && q <= most ? Math.round(q) : NaN), qty = num(o.qty, 1e4), lost = num(o.lost, qty), pays = num(o.pays, 1e7), again = num(o.again, 1e9), total = num(o.total, 100), when = typeof o.when === 'string' ? Date.parse(o.when.slice(0, 40)) : NaN;
-  if (!(qty > 0) || !sane(when) || [lost, pays, again, total].some(Number.isNaN) || !o.bill || typeof o.bill !== 'object') return null; const bill: Record<string, number> = {}; for (const k of Object.keys(ROWS)) { if (!Object.hasOwn(o.bill, k)) continue; const q = num((o.bill as Record<string, unknown>)[k], 1e9); if (Number.isNaN(q)) return null; bill[k] = q; }
-  return { pays, qty, lost, bill, again, taken: o.taken === true, total, when: new Date(when).toISOString() };
+  if (!(qty > 0) || !sane(when) || [lost, pays, again, total].some(Number.isNaN) || !o.bill || typeof o.bill !== 'object') return null; const up = o.rate === PRICE ? 1 : PRICE, bill: Record<string, number> = {}; for (const k of Object.keys(ROWS)) { if (!Object.hasOwn(o.bill, k)) continue; const q = num((o.bill as Record<string, unknown>)[k], 1e9); if (Number.isNaN(q)) return null; bill[k] = up * q; }
+  return { pays: up * pays, qty, lost, bill, again: up * again, taken: o.taken === true, total, when: new Date(when).toISOString(), rate: PRICE };
 }
 /** Of two deliveries of one order the books keep one: the one with the better score, and of two with the same score the one that earned more. A batch that was taken goes before one that was sent back. */
 export const better = (a: Money | undefined, b: Money | undefined) => (!a ? b : !b ? a : b.taken !== a.taken ? (b.taken ? b : a) : b.total > a.total || (b.total === a.total && netOf(b) > netOf(a)) ? b : a);

@@ -67,6 +67,7 @@ test('the picture quality steps down when it helps, and only then', () => {
   assert.equal(play((s) => ({ ultra: 60, high: 38, medium: 24, low: 12 })[s]!).p.step, 'low');
   assert.equal(play((s) => (s === 'high' ? 30 : 15)).p.step, 'medium');
   const slow = play(() => 33.3); assert.equal(slow.p.step, 'high'); assert.ok(slow.p.heldAt > SLOW); // a screen of 30 a second: a lower quality would not help
+  const far = makePace('ultra'); for (let i = 0; i < 90; i++) far.frame(far.step === 'ultra' ? 120 : 15); assert.equal(far.step, 'medium'); // very slow: two steps at once
   const p = makePace('high'); for (let i = 0; i < 2000; i++) { p.frame(i % 60 < 20 ? 400 : 16); } assert.equal(p.step, 'high'); // a few slow frames are no reason
 });
 

@@ -1,7 +1,7 @@
 // A rough cost of the motors, for comparing designs in the game. The prices per kg are those of the site's material library (a
 // test compares them). The £90 an hour and the learning curve are those of the cost page. The propellant prices, the kg bought
 // per kg used, the tooling and the work are game values. Tooling is paid once and shared by the batch; work gets cheaper with
-// every motor, and material does not.
+// every motor, and material does not. What comes out is doubled: see PRICE.
 import { cumulativeCost, stockMass } from '../cost.ts';
 import { CHARGE_LOOKS, LOOKS, PROOF, REPAIR, ROUTES, makeOf, noShop, tooThin, type Shop } from './make.ts';
 import type { Port } from '../grain.ts';
@@ -22,6 +22,8 @@ export const HOT: Record<string, Rate> = { graphite: [40, 2.5, 220], fine: [90, 
 export const CLOSURE: Record<string, Rate> = { al: [9, 2.8, 320], ti: [48, 2.8, 760], steel: [4, 2.4, 210] };
 const CHARGE: Record<string, Rate> = { a: [24, 1.06, 900], b: [30, 1.06, 950], c: [38, 1.06, 1000], d: [22, 1.06, 900], e: [40, 1.06, 1050], f: [27, 1.06, 900] };
 const ASSEMBLY = 2350, CORE = { round: 1500, shaped: 3600 }; // the first motor of a batch, put together and checked; the core that forms the port, once
+/** GAME. What a shop asks ÷ what the metal, the hours and the tools come to: its rent, its paperwork and its profit. Everyone pays it, the rival too, so it makes motors dear and no order harder. */
+export const PRICE = 2;
 export const HOUR = 90; // £, the example of the cost page
 /** The joint at the aft closure. GAME: £ for each bolt with its two holes; £ for a thread cut in the case and on the closure, and gauged, which goes with the cube of the diameter; and the days that the thread takes, for the set-up and for each case (plan.ts). */
 export const JOINT = { bolt: 14, thread: 500, days: [1, 0.1] as [number, number], pins: 240, pin: 42 }; // pins: £ for the ring and the skirt, bored together, with the square of the diameter, and £ for each pin with its hole. With £30 a pin and fewer days nearly every order would want pins
@@ -63,13 +65,13 @@ export function billOf(d: MotorDesign, mass: Masses, charge: number, qty: number
   const metal = bar ? bar.kg * price + rest * 2.2 * price : mass.case * q.buy * price, work = avg(bar ? (q.work * size + bar.hours * HOUR) : q.work * hard * size * tooThin(d, m.route), q.lr), newCase = metal + work, look = LOOKS[m.look], seen = CHARGE_LOOKS[m.charge];
   const [per, more, cast] = own(CHARGE, d.propellant, 'a'), round = [d.port, ...(d.rear ? [d.rear.port] : [])].every((p) => p.kind === 'circular' || p.kind === 'end'), newCharge = charge * per * more + avg(cast * size * (round ? 0.8 : 1) * (1 + 0.15 * ((d.segments ?? 1) - 1)), 0.95) + (d.grooves?.n ? SHAPE.groove * k : 0), shut = own(CLOSURE, d.closureMat, 'al'), joint = d.joint === 'thread' ? JOINT.thread * k ** 3 : d.joint === 'pins' ? JOINT.pins * k ** 2 + JOINT.pin * pinsOf(d).n : JOINT.bolt * (d.bolts?.n ?? 24);
   const steps = stepsIn(d), N = nozzlesOf(d), wn = k * Math.sqrt(N); // √N: several small nozzles are less work than as many large ones, and more than one
-  const rows: Row[] = [
+  const rows: Row[] = ([
     { key: 'case', name: 'Case', once: q.tool * k * (0.5 + 0.5 * hard), each: newCase }, { key: 'look', name: 'Inspection of the case', once: 0, each: look.cost * size }, { key: 'proof', name: 'Proof test', once: m.proof ? PROOF.rig * k : 0, each: m.proof ? PROOF.cost * size : 0 },
     { key: 'insulation', name: 'Insulation', once: steps ? SHAPE.hot * k : 0, each: buy(own(INSUL, d.insul, 'epdm'), mass.insulation) + SHAPE.step * k * steps }, { key: 'charge', name: 'Charge', once: coreOf(d).cost * k, each: newCharge }, { key: 'chargeLook', name: 'Inspection of the charge', once: 0, each: seen.cost * size },
     { key: 'nozzle', name: 'Nozzle', once: 0, each: buy(own(HOT, d.insert, 'graphite'), mass.throat, wn * (d.submerged ? NOZZLE.submerged : 1)) + buy(own(HOT, d.coneMat, 'cphen'), mass.cone, wn * (d.contour ? NOZZLE.contour : 1)) + (d.tubeL ? (NOZZLE.tube + NOZZLE.tubeEach * d.tubeL) * k : 0) }, { key: 'closures', name: 'Closures', once: 0, each: buy(shut, mass.closure + mass.plug, k) + joint + (N > 1 ? NOZZLE.hole * N : 0) + own(SEAL, d.sealMat, 'fkm') * k }, { key: 'assembly', name: 'Assembly', once: 0, each: avg(ASSEMBLY * size, 0.85) },
-  ];
-  const once = rows.reduce((s, r) => s + r.once, 0), each = rows.reduce((s, r) => s + r.each, 0), rework = shop.repairs * REPAIR.cost * k + shop.scrapped * (newCase + look.cost * size) + (shop.burst + shop.stretched) * (newCase + (look.cost + PROOF.cost) * size) + shop.recast * (newCharge + seen.cost * size), total = once + each * n + rework;
-  return { rows, once, each, rework, total, one: total / n, newCase, newCharge };
+  ] as Row[]).map((r) => ({ ...r, once: PRICE * r.once, each: PRICE * r.each }));
+  const once = rows.reduce((s, r) => s + r.once, 0), each = rows.reduce((s, r) => s + r.each, 0), rework = PRICE * (shop.repairs * REPAIR.cost * k + shop.scrapped * (newCase + look.cost * size) + (shop.burst + shop.stretched) * (newCase + (look.cost + PROOF.cost) * size) + shop.recast * (newCharge + seen.cost * size)), total = once + each * n + rework;
+  return { rows, once, each, rework, total, one: total / n, newCase: PRICE * newCase, newCharge: PRICE * newCharge };
 }
 /** The cost of one motor, £, in a batch, from the mass of its parts and its charge, kg: tooling shared, nothing done again. */
 export function costOf(d: MotorDesign, mass: Masses, charge: number, qty = 12): Cost {

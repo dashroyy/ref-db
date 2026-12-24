@@ -7,7 +7,7 @@ import '../src/lib/game/heat.ts';
 import { thrustCoefficient } from '../src/lib/nozzle.ts';
 import { FlowSolver, SIZE } from '../src/lib/game/cfd.ts';
 import { FIELDS, SANDBOX, burnBackOf, choose, rangeOf, setField } from '../src/lib/game/contract.ts';
-import { INSUL, JOINT, LINING, SEAL, billOf, coreOf, stepsIn } from '../src/lib/game/cost.ts';
+import { PRICE, INSUL, JOINT, LINING, SEAL, billOf, coreOf, stepsIn } from '../src/lib/game/cost.ts';
 import { jetOf, jobsFor, noiseOf } from '../src/lib/game/exhaust.ts';
 import { massOf } from '../src/lib/game/mass.ts';
 import { caseRi, closureStrength, each, exitLoss, fire, insulationZones, nozzleLoss, nozzlesOf, pinsOf, strengths, thrustOf, tubeLoss, type MotorDesign } from '../src/lib/game/motor.ts';
@@ -117,8 +117,8 @@ test('cost and days of what is new', () => {
   const slots = { kind: 'slots' as const, slots: 8, coreD: 90, slotW: 12, slotD: 144 }; assert.deepEqual(coreOf({ ...ROUND, rear: { port: slots, share: 0.25 } }), { cost: 1500 + 3600 + 900, days: 41, apart: false }); assert.deepEqual(coreOf({ ...S, rear: { port: slots, share: 0.25 } }), { cost: 8100, days: 44, apart: true }, 'a star of 120 mm does not pass through a core of 90');
   assert.equal(coreOf(k3).cost - coreOf(ROUND).cost, 2100); assert.equal(coreOf({ ...S, draft: 2 }).cost - coreOf(S).cost, 400); assert.equal(coreOf({ ...S, port: { ...(S.port as { kind: 'star'; points: number; tipD: number; valleyD: number }), open: 0.4 } }).cost, 3600 * 1.15);
   const end: MotorDesign = { ...S, port: { kind: 'end' }, grainLength: 300, throatD: 14, exitD: 40 }; assert.equal(coreOf(end).cost, 0); assert.ok(!stepsOf(end, 12).some((s) => s.key === 'core')); assert.ok(schedule(stepsOf(end, 12)).days < schedule(stepsOf({ ...end, port: S.port }, 12)).days + 1e-9);
-  const two: MotorDesign = { ...S, segments: 2, ends: 2, insulation: 3, hotInsulation: 6 }; assert.equal(stepsIn(two), insulationZones(two).length - 1); assert.equal(row(two, 'insulation').once, 250); near(days(two, 'line') - days({ ...two, hotInsulation: undefined }, 'line'), 0.5 * stepsIn(two), 1e-9, 'half a day for each step');
-  near(days({ ...S, contour: 0.8 }, 'cone') - days(S, 'cone'), 5, 1e-9, 'contour'); near(row({ ...S, joint: 'pins' }, 'closures').each - row({ ...S, joint: 'thread' }, 'closures').each, JOINT.pins + JOINT.pin * 12 - JOINT.thread, 12, 'pins against a thread'); near(days({ ...S, joint: 'pins' }, 'case'), days({ ...S, joint: 'thread' }, 'case'), 1e-9, 'with the days of a thread');
+  const two: MotorDesign = { ...S, segments: 2, ends: 2, insulation: 3, hotInsulation: 6 }; assert.equal(stepsIn(two), insulationZones(two).length - 1); assert.equal(row(two, 'insulation').once, PRICE * 250); near(days(two, 'line') - days({ ...two, hotInsulation: undefined }, 'line'), 0.5 * stepsIn(two), 1e-9, 'half a day for each step');
+  near(days({ ...S, contour: 0.8 }, 'cone') - days(S, 'cone'), 5, 1e-9, 'contour'); near(row({ ...S, joint: 'pins' }, 'closures').each - row({ ...S, joint: 'thread' }, 'closures').each, PRICE * (JOINT.pins + JOINT.pin * 12 - JOINT.thread), 12, 'pins against a thread'); near(days({ ...S, joint: 'pins' }, 'case'), days({ ...S, joint: 'thread' }, 'case'), 1e-9, 'with the days of a thread');
   for (const [name, e] of KINDS) { const d = { ...S, ...e }; assert.ok(Number.isFinite(bill(d).one) && bill(d).one > 0, name); if (e.nozzles || e.contour || e.tubeL || e.submerged) assert.ok(row(d, 'nozzle').each > row(S, 'nozzle').each, `${name} costs more`); }
   for (const k of Object.keys(INSULATION)) assert.ok(k in INSUL && k in LINING, k); for (const k of Object.keys(SEALS)) assert.ok(k in SEAL, k); assert.ok(LINING.silicone[1] < LINING.epdmc[1] && LINING.epdmc[1] < LINING.epdm[1]); assert.ok(SEAL.nbr < SEAL.epdm && SEAL.epdm < SEAL.fkm && SEAL.fkm < SEAL.vmq);
   assert.equal(nozzlesOf(S), 1); assert.ok(burnBackOf(S).web > 0 && wallAt([[0, 1], [2, 3]], 1) === 2);

@@ -3,7 +3,8 @@
 // The light on a face is the closed form of lineFace in scatter.ts, the gleam comes from the place on the line that the mirror
 // image shows, and a second, fainter line under the floor stands for what the lit apron throws back up (it reaches the underside
 // of the shelter and of the bed). Its shadow is sharp where the edge that casts it is near and soft further away, and softer along
-// the jet than across it, as a long flame has it. One such light costs less than the three points it replaced.
+// the jet than across it, as a long flame has it. One such light costs less than the three points it replaced. Each function has one
+// way out and each value a start, and the maps are read without gradients: Direct3D warns of, or slows down on, anything else.
 import * as THREE from 'three';
 
 const C = THREE.ShaderChunk, swap = (s: string, a: string | RegExp, b: string) => { const t = s.replace(a, () => b); if (t === s) console.error('firelight: three.js has changed'); return t; };
@@ -18,17 +19,17 @@ export function makeFire() {
 C.lights_pars_begin = `${C.lights_pars_begin}
 #if NUM_POINT_LIGHTS > 0
 float lineFace(vec3 a, vec3 d, vec3 n){ // light on a face from the line a … a + d (seen from the point, 1 cd in all): the integral of cos ÷ r² along it, without the part behind the face
-  float na = dot(n, a), nd = dot(n, d), cut = clamp(-na / (nd < 0.0 ? min(nd, -1e-6) : max(nd, 1e-6)), 0.0, 1.0), s = nd > 0.0 && na < 0.0 ? cut : 0.0, e = nd < 0.0 && na > 0.0 ? cut : 1.0; if (na + nd * 0.5 * (s + e) <= 0.0) return 0.0;
-  float c = dot(a, a), m = dot(a, d), l = dot(d, d), D = max(c * l - m * m, 0.004 * l); vec2 t = vec2(s, e), v = (na * (l * t + m) - nd * (m * t + c)) * inversesqrt(max(c + 2.0 * m * t + l * t * t, 1e-4)); return max(0.0, (v.y - v.x) / D); }
+  float light = 0.0, na = dot(n, a), nd = dot(n, d), cut = clamp(-na / (nd < 0.0 ? min(nd, -1e-6) : max(nd, 1e-6)), 0.0, 1.0), s = nd > 0.0 && na < 0.0 ? cut : 0.0, e = nd < 0.0 && na > 0.0 ? cut : 1.0; 
+  if (na + nd * 0.5 * (s + e) > 0.0) { float c = dot(a, a), m = dot(a, d), l = dot(d, d), D = max(c * l - m * m, 0.004 * l); vec2 t = vec2(s, e), v = (na * (l * t + m) - nd * (m * t + c)) * inversesqrt(max(c + 2.0 * m * t + l * t * t, 1e-4)); light = max(0.0, (v.y - v.x) / D); } return light; }
 #endif`;
 
 C.shadowmap_pars_fragment = `${C.shadowmap_pars_fragment}
 #if defined(USE_SHADOWMAP) && NUM_POINT_LIGHT_SHADOWS > 0
 float flameShadow(sampler2D map, vec2 size, float bias, vec3 v, float near, float far, float wide){ // wide: half the length of the flame, m
-  float d = length(v); if (d > far || d < near) return 1.0; vec3 n = v / d, up = normalize(vec3(0.0, n.z, -n.y) + 1e-4); float ty = 0.5 / size.y, dp = (d - near) / (far - near) + bias, h = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0, many = 0.0;
-  float look = wide * min(1.6 / d, 0.9); for (int i = 0; i < 6; i++){ float s = (float(i) + h) / 3.0 - 1.0, z = unpackRGBAToDepth(texture2D(map, cubeToUV(n + vec3(s * look, 0.0, 0.0), ty))); if (z < dp) { sum += z; many++; } } // what stands between, on average
-  if (many < 0.5) return 1.0; float at = max(near + sum / many * (far - near), 0.1), soft = clamp(1.0 / at - 1.0 / d, 0.0, 1.2), lit = 0.0; vec3 along = vec3(max(wide * soft, 0.004), 0.0, 0.0); up *= 0.10 * soft + 0.003;
-  for (int i = 0; i < 8; i++){ float s = (float(i) + h) * 0.25 - 1.0; lit += step(dp, unpackRGBAToDepth(texture2D(map, cubeToUV(n + along * s + up * (fract(float(i) * 0.618034 + h) * 2.0 - 1.0), ty)))); } return lit * 0.125; }
+  float lit = 1.0, d = max(length(v), 1e-4), ty = 0.5 / size.y, dp = (d - near) / (far - near) + bias, h = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0, many = 0.0, look = wide * min(1.6 / d, 0.9); vec3 n = v / d, up = normalize(vec3(0.0, n.z, -n.y) + 1e-4);
+  if (d < far && d > near) { for (int i = 0; i < 6; i++){ float s = (float(i) + h) / 3.0 - 1.0, z = unpackRGBAToDepth(textureLod(map, cubeToUV(n + vec3(s * look, 0.0, 0.0), ty), 0.0)); if (z < dp) { sum += z; many += 1.0; } } // what stands between, on average
+    if (many > 0.5) { float at = max(near + sum / many * (far - near), 0.1), soft = clamp(1.0 / at - 1.0 / d, 0.0, 1.2), open_ = 0.0; vec3 along = vec3(max(wide * soft, 0.004), 0.0, 0.0); up *= 0.10 * soft + 0.003;
+      for (int i = 0; i < 8; i++){ float s = (float(i) + h) * 0.25 - 1.0; open_ += step(dp, unpackRGBAToDepth(textureLod(map, cubeToUV(n + along * s + up * (fract(float(i) * 0.618034 + h) * 2.0 - 1.0), ty), 0.0))); } lit = open_ * 0.125; } } return lit; }
 #endif`;
 
 C.lights_fragment_begin = swap(swap(C.lights_fragment_begin, 'getPointLightInfo( pointLight, geometryPosition, directLight );', `if ( pointLight.decay < 0.0 ) { if ( pointLight.color.r > 0.0 ) {

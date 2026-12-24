@@ -117,3 +117,11 @@ test('the closures page: the pins with and without their ring, and the plate wit
   const [one, two, four] = [1, 2, 4].map((nozzles) => plateByHand({ ...S, nozzles })), o = oneOf({ ...S, nozzles: 4 }); assert.ok(Math.abs(one.t - j.Ri * Math.sqrt((0.75 * P) / 570)) < 1e-9); assert.ok(Math.abs(four.t - one.t / Math.sqrt(1 - (4 * 2 * o.hole) / (2 * Math.PI * o.pitch))) < 1e-9);
   says(`must be ${one.t.toFixed(1)} mm thick`, `holes of ${(2 * o.hole).toFixed(1)} mm on a circle of ${o.pitch.toFixed(1)} mm radius`, `leave ${(100 * four.left).toFixed(0)}% of the metal`, `must be ${four.t.toFixed(1)} mm thick, ${(four.t / one.t).toFixed(1)} times`, `Two nozzles leave ${(100 * two.left).toFixed(0)}%, and need ${two.t.toFixed(1)} mm`, `is only ${(Math.SQRT2 * o.pitch - 2 * o.hole).toFixed(1)} mm wide`);
 });
+
+test('a charge of one plain shape looks outwards on every face too, or the contact shadows would shade what lies behind a cut', () => {
+  const k = SANDBOX, shapes: MotorDesign[] = [{ ...k, port: { kind: 'slots', slots: 6, coreD: 60, slotW: 10, slotD: 130 } }, k, { ...k, port: { kind: 'circular', d: 80 } }, { ...k, port: { kind: 'circular', d: 80 }, segments: 3, ends: 2 }, { ...k, port: { kind: 'circular', d: 80 }, segments: 2, ends: 1 }];
+  for (const d of shapes) for (const arc of [FULL, HALF, sectionOf(d)]) for (const y of [0, 12]) {
+    const m = buildMotor(d, M, arc); m.setWeb(y, 0); const left = burnBackFor(d), kids = m.parts.charge.children as THREE.Mesh[], have = kids.reduce((s, o) => { const p = o.geometry.attributes.position, ix = o.geometry.index!; let v = 0; const at = (i: number) => [p.getX(i) + o.position.x, p.getY(i), p.getZ(i)]; for (let t = 0; t < ix.count; t += 3) { const [a, b, c] = [0, 1, 2].map((q) => at(ix.getX(t + q))); v += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; } return s + v; }, 0) * 1e9;
+    if (!y && arc === FULL) assert.ok(Math.abs(have / left.propVolume - 1) < 0.01, `${JSON.stringify(d.port)}: ${have / left.propVolume}`); else assert.ok(have > 0.2 * left.propVolume, `${JSON.stringify(d.port)} ${y}: ${have / left.propVolume}`);
+  }
+});

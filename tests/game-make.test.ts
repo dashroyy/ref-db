@@ -9,7 +9,7 @@ import { hoopLame, pLame } from '../src/lib/pv.ts';
 import { CASE_METALS, FIBRE_E, TOUGH } from '../src/lib/game/stock.ts';
 import { CONTRACT, SANDBOX, SCATTER, burnBackOf, choose, fieldsOf, randomDesign, rangeOf, readDesign, setField, setMetal, toContract, tubeMass } from '../src/lib/game/contract.ts';
 import { WOUND } from './game-samples.ts';
-import { barStock, billOf, costOf, type Masses } from '../src/lib/game/cost.ts';
+import { PRICE, barStock, billOf, costOf, type Masses } from '../src/lib/game/cost.ts';
 import * as K from '../src/lib/game/make.ts';
 import * as P from '../src/lib/game/plan.ts';
 import { bondPeakOf } from '../src/lib/game/heat.ts';
@@ -38,8 +38,8 @@ test('a design that says nothing about its making is made the usual way: same jo
   for (const k of all) { const d = setMetal(SANDBOX, k), m = K.makeOf(d); assert.equal(d.make, undefined); assert.equal(K.jointEffOf(k, m), CASE_METALS[k].eff, k); assert.deepEqual(K.setMake(d, {}), { ...d, make: m }); assert.ok(K.routesFor(k).includes(m.route)); }
   assert.deepEqual(K.makeOf(LOOK_MOTOR), { route: 'weld', look: 'rt', proof: 0, charge: 'none' }); assert.equal(K.makeOf(setMetal(SANDBOX, 'carbon')).route, 'wound'); assert.equal(K.makeOf(setMetal(SANDBOX, 'aluminium')).route, 'flow');
   // the cost of one motor, £, for the masses of the picture. The work on a case and the prices of the inspections were set again with the orders, so that no case is the best for most of them: 4130, 7075 and the wound cases went up, titanium went down
-  const now: Record<string, number> = { d6ac: 7682, maraging: 8217, s4130: 7472, titanium: 8148, aluminium: 7824, cdv: 7619, tista: 8159, al6061: 7676, al2219: 7677, inconel: 9267, carbon: 8221, aramid: 8259, glass: 7986 };
-  for (const k of all) { const d = setMetal(SANDBOX, k); near(costOf(d, massOf(d), 35.6).total, now[k], 0.01, k); }
+  const now: Record<string, number> = { d6ac: 7682, maraging: 8217, s4130: 7472, titanium: 8148, aluminium: 7824, cdv: 7619, tista: 8159, al6061: 7676, al2219: 7677, inconel: 9267, carbon: 8221, aramid: 8259, glass: 7986 }; // before the prices were doubled
+  for (const k of all) { const d = setMetal(SANDBOX, k); near(costOf(d, massOf(d), 35.6).total, PRICE * now[k], 0.01, k); }
 });
 
 test('the joint efficiency follows the inspection: UW-12, and the loss of 2219 in the weld', () => {
@@ -135,7 +135,7 @@ test('the longest path: dates forward, slack backward', () => {
 
 test('the bill: tooling once, work that learns, and everything that is done again', () => {
   const d = SANDBOX, m = massOf(d), b = (n: number, c: Partial<K.Make> = {}, shop?: K.Shop) => billOf(K.setMake(d, c), m, 35.6, n, shop); near(b(12).total, 12 * b(12).one, 1e-12); near(b(12).total, b(12).once + 12 * b(12).each, 1e-12); assert.ok(b(4).one > b(12).one && b(12).one > b(50).one);
-  const shop = { repairs: 2, scrapped: 1, burst: 1, stretched: 0, recast: 1 }, again = b(12, { proof: 1.1, charge: 'xray' }, shop), once = b(12, { proof: 1.1, charge: 'xray' }), size = 0.5 + 900 / 1720; near(again.total - once.total, again.rework, 1e-9); const rt = K.LOOKS.rt.cost * size; near(again.rework, 1200 + (again.newCase + rt) + (again.newCase + rt + K.PROOF.cost * size) + (again.newCharge + K.CHARGE_LOOKS.xray.cost * size), 1e-9);
+  const shop = { repairs: 2, scrapped: 1, burst: 1, stretched: 0, recast: 1 }, again = b(12, { proof: 1.1, charge: 'xray' }, shop), once = b(12, { proof: 1.1, charge: 'xray' }), size = 0.5 + 900 / 1720; near(again.total - once.total, again.rework, 1e-9); const rt = K.LOOKS.rt.cost * size; near(again.rework, 2 * again.newCase + again.newCharge + PRICE * (1200 + 2 * rt + K.PROOF.cost * size + K.CHARGE_LOOKS.xray.cost * size), 1e-9);
   near(costOf(d, m, 35.6).total, b(12).one, 1e-9); const bar = barStock(setMetal(SANDBOX, 's4130')); assert.ok(bar.kg > 25 * bar.tube && bar.hours > 3 && bar.hours < 12, JSON.stringify(bar)); // nearly all of a bar becomes chips
 });
 
