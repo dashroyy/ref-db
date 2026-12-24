@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syntheticFiring, EXAMPLE_FIRING, parseTrace, readTrace, reduceFiring, series, standFrequency, rampOvershoot, rss } from '../src/lib/firing.ts';
+import { chamberTime } from '../src/lib/ballistics.ts';
+import { optimumAreaRatio, thrustCoefficient } from '../src/lib/nozzle.ts';
+import { syntheticFiring, EXAMPLE_FIRING, parseTrace, readTrace, reduceFiring, runningMean, series, standFrequency, rampOvershoot, rss } from '../src/lib/firing.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -45,4 +47,38 @@ test('the synthetic firing refuses a throat that runs away', () => {
   // 1 − 2·e0·tb0/d0 reaches zero (tb0 = 3.49 s here, so at e0 above 6.5 mm/s). At 20 mm/s it is −2.06: no numbers.
   assert.throws(() => syntheticFiring({ ...EXAMPLE_FIRING, n: 0.9, erosion: 20 }), /runs away/);
   assert.doesNotThrow(() => syntheticFiring(EXAMPLE_FIRING));
+});
+
+test('a plain bore: the pressure climbs to a sharp knee, and the knee is the peak', () => {
+  // up in 0.1 s, a climb from 4 to 8 MPa until 6 s, then the chamber empties with a time constant of 25 ms
+  const t = Array.from({ length: 3201 }, (_, k) => k / 500), y = t.map((x) => (x < 0.1 ? 40 * x : x < 6 ? 4 + (4 * (x - 0.1)) / 5.9 : 8 * Math.exp(-(x - 6) / 0.025))), r = readTrace({ t, y });
+  close(r.tWb, 6, 0.004, 'web burnout at the peak'); close(r.t0, 0.02, 0.001, 'first 10% point'); close(r.t1, 6 + 0.025 * Math.log(10), 0.002, 'last 10% point');
+  assert.ok(r.knee.y > 7.6 && r.knee.y <= 8, `the knee is on the trace, ${r.knee.y}`);
+});
+
+test('a steep fall at ignition is not the tail-off', () => {
+  // a spike to 12 MPa that is gone in 0.1 s, a main burn that falls from 7 to 5 MPa until 5 s, and a tail-off over 1.5 s
+  const t = Array.from({ length: 1501 }, (_, k) => k / 200), y = t.map((x) => (x < 0.05 ? 240 * x : x < 0.15 ? 12 - 50 * (x - 0.05) : x < 5 ? 7 - (2 * (x - 0.15)) / 4.85 : Math.max(0, 5 - (5 * (x - 5)) / 1.5))), r = readTrace({ t, y });
+  close(r.tWb, 5, 0.02, 'web burnout'); assert.ok(r.tangent2.m > -5, `the tail-off falls at 3.3 MPa/s, not at 50: ${r.tangent2.m}`);
+});
+
+test('noise does not move the burn time of the worked example', () => {
+  const burn = (seed: number, noise: number) => { const s = syntheticFiring({ ...EXAMPLE_FIRING, seed, noise }); return readTrace({ t: s.trace.t, y: s.trace.p }).burnTime; };
+  close(burn(7, 0.003), 11.963, 0.0015, 'as on the page'); for (const seed of [1, 2, 3]) { const b = burn(seed, 0.01); assert.ok(b > 11.955 && b < 11.98, `1% noise, seed ${seed}: ${b}`); }
+});
+
+test('the running mean leaves a slow record and a straight line alone, and takes the noise down', () => {
+  const t = Array.from({ length: 2001 }, (_, k) => k / 2000), line = t.map((x) => 3 + 2 * x); let s = 1; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647 - 0.5;
+  runningMean(t, line).forEach((v, i) => close(v, line[i], 1e-9, 'a line'));
+  const rough = t.map(() => rnd()), sd = (a: number[]) => Math.sqrt(a.reduce((m, v) => m + v * v, 0) / a.length); close(sd(runningMean(t, rough)) / sd(rough), 1 / Math.sqrt(21), 0.05, '21 readings in a mean');
+  const slow = t.filter((_, i) => i % 20 === 0), y = slow.map(() => rnd()); assert.equal(runningMean(slow, y), y, '100 samples a second come back as they are');
+});
+
+test('the numbers of the pages: the time constant, the standard specific impulse and the noise', () => {
+  const s = syntheticFiring(EXAMPLE_FIRING), de = 45.65 * Math.sqrt(8), r = reduceFiring(s.trace, { mp: s.mass, dPre: 45.65, dPost: s.dEnd, web: 100, de, g: 1.2, pa: 0.101325, thetaDeg: 15 }), disc = (d: number) => (Math.PI / 4) * (d / 1000) ** 2;
+  // a 100 mm bore in a 300 mm charge, 1 m long
+  close(1770 * (disc(300) - disc(100)), 111.2, 0.05, 'kg in the web'); close(1000 * disc(100), 7.9, 0.05, 'litres at ignition'); close(1000 * disc(300), 70.7, 0.05, 'litres at web burnout'); const tau = [chamberTime(disc(100), disc(45.65), 1494, 1.2), chamberTime(disc(300), disc(47.88), 1494, 1.2)]; close(1000 * tau[0], 7.6, 0.05, 'ms'); close(1000 * tau[1], 62, 0.6, 'ms'); close(tau[1] * Math.log(10), 0.14, 0.005, 's to a tenth'); close(r.read.t1 - r.read.tWb, 0.6, 0.02, 's of tail-off in the example');
+  close(1000 * chamberTime(0.0072, disc(42.9), 1540, 1.2), 7.7, 0.05, 'ms, how a solid motor works'); close((1000 * chamberTime(0.0072, disc(42.9), 1540, 1.2)) / 0.65, 12, 0.3, 'ms');
+  const e = optimumAreaRatio(1.2, 6.895, 0.1013), std = thrustCoefficient(1.2, e, 6.895, 0.1013, 1).cf; close(e, 8.87, 0.005, 'area ratio'); close(std, 1.597, 5e-4, 'ideal C_F'); close(r.cfIdeal, 1.583, 5e-4); close((r.isp * std) / r.cfIdeal, 227, 0.4, 's');
+  const U = r.isp * 9.80665, power = (r.fAction * 1000 * U) / 2, W = 0.005 * power, dB = 10 * Math.log10(W / 1e-12); close(U, 2208, 0.5, 'm/s'); close(power / 1e6, 22.3, 0.05, 'MW'); close(W / 1000, 112, 0.5, 'kW'); close(dB, 170, 0.6, 'dB'); close((0.02 * U) / (de / 1000), 342, 1, 'Hz'); close(dB - 10 * Math.log10(2 * Math.PI * 100 ** 2), 122, 0.6, 'dB at 100 m');
 });

@@ -70,7 +70,50 @@ standard definitions (NASA SP-8039; Sutton) are:
 - **Total impulse,** the integral of the thrust over the whole trace: $I_t = \int F\,dt$.
 
 The tangent-bisector point depends on how the trace is drawn. The firing calculator (ADVANCED) builds it with time scaled by the action time and pressure scaled by its maximum. Thus the result does not depend on the units. Whatever method you use, state it,
-and use the same one for every firing.
+and use the same one for every firing. Three rules help the calculator with traces of other
+shapes:
+
+- **A sharp knee is its own web burnout.** The pressure of a plain bore climbs to the end and then falls at once. There
+  the corner of the two tangents lies on the trace, and the calculator takes the point of the trace that is nearest to
+  the corner on the bisector.
+- **The tail-off is looked for after half of the pressure integral.** A steep fall just after ignition is not a
+  tail-off.
+- **Noise is not a peak.** The maximum and the marks are read on a running mean over 10 ms, for a record with 200
+  samples per second or more. A slower record is read as it is.
+
+<Adv label="How the chamber fills and empties">
+
+## The start and the end of a trace
+
+The main burn follows the balance of gas made and gas that leaves. The start and the end do not, because the chamber
+must fill and empty. The gas in the chamber divided by the gas that leaves is a time, the **time constant** of the
+chamber:
+
+$$
+\tau = \frac{V}{\Gamma^2\,c^*\,A_t} = \frac{L^*}{\Gamma^2\,c^*}
+\qquad
+\Gamma^2 = \gamma\left(\frac{2}{\gamma+1}\right)^{\frac{\gamma+1}{\gamma-1}}
+$$
+
+$V$ is the free volume and $L^* = V/A_t$. With the whole chamber as one volume, the pressure goes to the balance
+pressure $p_{eq}$ of the moment (NASA SP-8039):
+
+$$
+\tau\,\frac{dp}{dt} = p_{eq}^{\,1-n}\,p^{\,n} - p
+$$
+
+- **The volume grows as the grain burns,** so the chamber is slower at the end. The motor of the worked example below
+  has a 100 mm bore and 1 m of grain, which is 7.9 litres of port and a time constant of 7.6 ms at ignition. At web
+  burnout the case holds 70.7 litres of gas, and the time constant is 62 ms.
+- **The rise** takes a few time constants, and also the time that the flame needs to cover the grain. The second is
+  usually the longer one.
+- **The tail-off.** When nothing burns, the pressure falls as $e^{-t/\tau}$: to a tenth in 2.3 time constants, which is
+  0.14 s for this motor. A tail-off that takes longer, such as the 0.6 s of the example, is propellant that still burns:
+  the slivers, or a web that ends at the front and at the nozzle at different times.
+- **A short peak is cut.** The chamber follows the balance with a delay of about $\tau/(1-n)$. A peak that lasts only
+  as long as that, such as an erosive peak at ignition, comes out lower in the record than the balance gives.
+
+</Adv>
 
 ## From traces to performance
 
@@ -93,14 +136,28 @@ $$
   check.
 - **Know where the pressure is measured.** While the port is small, the head-end pressure is above the stagnation
   pressure at the nozzle, so c\* from the head-end pressure is a little high early in the burn
-  ([Erosive burning](../../motor/erosive-burning/#the-head-end-and-the-nozzle)).
+  ([Erosive burning](../../motor/erosive-burning/#the-head-end-and-the-nozzle)). In the motors of this site's
+  [design game](../../game/), this makes c\* 0.3% high with a port 3.7 times the throat, and 1.8% high with a long
+  charge and a port 1.5 times the throat.
 - **Their product is the specific impulse:** $C_F\,c^* = I_{sp}\,g_0$. This is a check of the arithmetic, because the
   three come from the same two integrals.
+- **The standard specific impulse** makes two propellants comparable, because a delivered value holds the pressure and
+  the nozzle of its own motor. Multiply the delivered value by the ideal $C_F$ at four fixed conditions, and divide it
+  by the ideal $C_F$ of the firing. The conditions are a chamber pressure of 6.895 MPa (1000 psia), an outside pressure
+  of 0.1013 MPa (14.7 psia), the area ratio that fits the two, and a cone half-angle of 0° (NASA SP-8039). Report it
+  only together with the delivered value and a description of the motor.
 - **Efficiencies** compare the results with the ideal values: $\eta_{c^*}$ against the thermochemical $c^*$ of the
   propellant, and $\eta_{C_F}$ against the ideal nozzle ([Nozzle design](../../motor/nozzle/#the-exit-cone-from-pressure-to-speed)).
-- **The burn rate** is the web divided by the burn time, at the mean pressure of the burn time. One firing gives one
+- **The burn rate** is the web divided by the burn time, at the mean pressure of the burn time. This holds only if the
+  knee is the end of the web. If the flame reaches the case much earlier at one end than at the other, the knee lies
+  between the two, and the trace gives no burn rate. One firing gives one
   point of $r = a\,p^n$. Firings at two or more pressures (with different throats) give $a$ and $n$, and firings at the
   hot and the cold conditioning temperatures give the temperature sensitivity.
+
+**A motor that is built to test a propellant** has a shape that makes the reduction easy. NASA SP-8039 asks for a trace
+that stays within ±10% of its level, a burn time of at least 0.87 of the action time, less than 5% of the pressure
+integral in the tail-off, a port at least six times the throat, a length of no more than two diameters, and a burn of 2
+to 10 s. A flight motor meets few of these, and does not have to: they make a good measurement, not a good motor.
 
 ## The thrust stand
 
@@ -130,6 +187,24 @@ $$
   ringing of the stand: kilohertz, with an anti-aliasing filter below half the sample rate. Filter only copies of the
   data for averages, and keep the raw records.
 
+## How loud
+
+A firing is one of the loudest things that an engineer meets. NASA SP-8072 gives rules for a first estimate:
+
+- **About 0.5% of the power of the jet becomes sound.** The power of the jet is $\tfrac{1}{2} F\,U_e$, with $U_e$ the
+  speed of the jet. For an estimate, $I_{sp}\,g_0$ is close enough to it.
+- **The loudest pitch** is where $f\,d_e/U_e \approx 0.02$, with $d_e$ the exit diameter. A larger motor has a deeper
+  sound.
+- **The loudest direction** is about 50° from the axis of the jet, not straight behind it.
+- **The sound comes from the jet, not from the nozzle.** Most of it is made one to two core lengths down the jet, where
+  the fast core mixes with the air. Thus a microphone near the motor is not at the distance from the nozzle that you
+  measure on the ground.
+
+For the motor of the worked example, 20.2 kN at 2208 m/s is a jet of 22.3 MW. The sound is about 112 kW, which is a
+sound power level of 170 dB. Its loudest pitch is near 340 Hz. Spread evenly over a half sphere, that is 122 dB at
+100 m, and more in the loudest direction. The distances and the hearing protection come from the approved procedures of
+the test site.
+
 <Adv label="Uncertainty, calculator and a worked firing">
 
 ## Uncertainty
@@ -156,6 +231,7 @@ $$
 
 The **Reduce a firing** tab reads three columns (time in s, pressure in MPa, thrust in kN), from your own firing or
 from the synthetic firing that the tool makes. Paste the data from a spreadsheet: commas, tabs and spaces all work.
+You can also fire a motor in the [design game](../../game/) and paste the CSV of its record here.
 The **Thrust stand** tab gives the natural frequency, the ringing and the weight correction. The **Uncertainty** tab
 combines the measurement uncertainties for the results of the first tab, the total impulse included. A copied link
 carries the motor values, not the trace: paste the trace again.
@@ -175,7 +251,9 @@ $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples
 3. **Impulse.** $I_t = 254.4$ kN·s, so $I_{sp} = 254\,364 / (115.2 \times 9.807) = $ **225.2 s**.
 4. **c\* and C<sub>F</sub>.** With the area history, c\* = **1493 m/s** and $C_F$ = **1.479**. The firing was made with
    1494 m/s: the reduction gets it back within 0.1%. The ideal $C_F$ at the mean pressure of 7.95 MPa and the mean area
-   ratio of 7.62 is 1.583, so the nozzle efficiency is **93.5%**, as it was made.
+   ratio of 7.62 is 1.583, so the nozzle efficiency is **93.5%**, as it was made. At the four standard conditions the
+   area ratio is 8.87 and the ideal $C_F$ is 1.597, so the standard specific impulse is $225.2 \times 1.597/1.583 = $
+   **227 s**.
 5. **Burn rate.** $100 / 11.96 = 8.36$ mm/s at the burn-time mean of 8.15 MPa. The law gives 8.44 mm/s at that pressure.
    The reduction is 1% low, because the knee of the trace is rounded and the tangent-bisector point is a definition, not
    the instant that the flame reaches the case.
@@ -229,6 +307,8 @@ $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples
 
 - NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (definitions, data reduction and the
   scatter of real motors; free on NTRS).
+- NASA SP-8072, *Acoustic Loads Generated by the Propulsion System* (1971) (sections 2.1.1 to 2.1.4: the sound power, its
+  pitch, its direction and where it comes from; free on NTRS, 19710023719).
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017) (performance parameters, burn time
   and action time, testing).
 - A. Davenas (ed.), *Solid Rocket Propulsion Technology*, Pergamon (1993).
