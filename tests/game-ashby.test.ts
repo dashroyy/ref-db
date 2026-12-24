@@ -43,6 +43,14 @@ test('every option is named on every chart, and no name lies on another, on a fo
   assert.ok(n > 500 && away > 100, `${n} ${away}`);
 });
 
+test('at the size of the page a chart reads like one in a book: names beside their points, few lines, and none of them across a name', () => {
+  const c = choiceOf('caseMat'), size = { W: 303, H: 313 }, crosses = ([x0, y0, x1, y1]: number[], b: number[]) => Array.from({ length: 41 }, (_, i) => [x0 + ((x1 - x0) * i) / 40, y0 + ((y1 - y0) * i) / 40]).some(([x, y]) => x > b[0] + 0.5 && x < b[2] - 0.5 && y > b[1] + 0.5 && y < b[3] - 0.5); let n = 0, away = 0, over = 0;
+  for (const x of axesOf(c)) for (const y of axesOf(c)) { if (x === y) continue; const q = chartOf(c, x, y, size, wide, 'd6ac')!; n++; q.points.forEach((p, i) => { if (!p.line) return; away++; q.points.forEach((_, j) => { if (j !== i && crosses(p.line!, box(q, j, 1))) over++; }); }); }
+  assert.ok(away < 4 * n && over < 0.05 * n, `${n} charts, ${away} lines, ${over} across a name`);
+  // the steels stand over each other at the heavy end of the first chart, and their names have room to the right of them
+  const q = chartOf(c, axis(c, 'density'), axis(c, 'strength'), size, wide, 'd6ac')!, steels = q.points.filter((p) => p.vx > 7000); assert.equal(steels.length, 8); assert.ok(steels.filter((p) => !p.line && p.tx - p.w / 2 > p.x).length >= 6, steels.map((p) => `${p.name} ${(p.tx - p.x).toFixed(0)}`).join()); assert.ok(q.points.filter((p) => p.line).length <= 3);
+});
+
 test('names of the player\'s own are cut before they crowd the chart, and a listed one never is', () => {
   const [first, long] = many.options; assert.equal(briefOf(many, first), 'Slow grey'); assert.equal(briefOf(many, long), 'A name of twent…'); assert.equal(briefOf(many, long, 9), 'A name o…'); assert.equal(briefOf(many, option(many, 'a')), 'A');
   for (const c of lists) for (const o of c.options) assert.ok(!briefOf(c, o, 9).includes('…') && Array.from(briefOf(c, o)).length <= 16, `${c.key} ${o.v}`); for (const c of lists) assert.equal(new Set(c.options.map((o) => briefOf(c, o))).size, c.options.length, `${c.key}: two options with one name`);
