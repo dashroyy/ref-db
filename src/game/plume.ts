@@ -59,7 +59,7 @@ void main(){
   t0 = max(max(t0, min(sa, sb)), 0.0); t1 = min(t1, max(sa, sb));
   if (t1 <= t0) discard;
   // the steps lie closer together near the axis, where the cells are
-  float aa = max(dot(d.yz, d.yz), 1e-4), tc = clamp(-dot(o.yz, d.yz) / aa, t0, t1), w = uR0 * (1.3 + 0.16 * max(0.0, o.x + d.x * tc) / uR0) / sqrt(aa), ua = asinh((t0 - tc) / w), du = (asinh((t1 - tc) / w) - ua) / uSteps, e = exp(ua + du * fract(hash(gl_FragCoord.xy) + uT * 7.13)), eu = exp(du);
+  float aa = max(dot(d.yz, d.yz), 1e-4), tc = clamp(-dot(o.yz, d.yz) / aa, t0, t1), w = uR0 * (1.3 + 0.16 * max(0.0, o.x + d.x * tc) / uR0) / sqrt(aa), ua = asinh((t0 - tc) / w), du = (asinh((t1 - tc) / w) - ua) / uSteps, h = fract(hash(gl_FragCoord.xy) + uT * 7.13), e = exp(ua + du * (uView < 0.5 ? 0.375 + 0.25 * h : h)), eu = exp(du); // a full step of chance would show as a hatch along the rim
   vec3 L = vec3(0.0); float T = 1.0, on = min(1.0, uPower * 2.2), reach = uReach * uGrow;
   for (int i = 0; i < 96; i++){
     if (float(i) >= uSteps || T < 0.02) break;
@@ -72,7 +72,7 @@ void main(){
     if (uView < 0.5) { // as the eye sees it
       turb = ((n1 - 0.5) * mix(0.55, 1.5, smoothstep(12.0, 44.0, X)) + (n2 - 0.5) * 0.62 * (1.0 - 0.6 * c2) + (n3 - 0.5) * 0.34 * (1.0 - c3)) * smoothstep(0.0, 12.0, X); vec4 f = field(X / uGrow, max(0.0, r * (1.0 + turb * uRag * smoothstep(0.1, 1.1, r)))); float Y = clamp(f.a, 0.0, 1.0) * smoothstep(1.0, 0.8, r / (1.7 + SLOPE * X)); if (Y < 0.004) continue;
       // the exhaust burns with the air where enough of it is left. That share rises along the jet, so the outline of the flame closes, and its end is torn
-      float rho = 0.352 / f.z * exp(f.y), load = Y * rho, tear = (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.8 * (1.0 - 0.6 * c2), th = max(0.03, (0.050 + 0.29 * q * q * q) * (1.0 + tear * uRag * smoothstep(0.3, 1.0, q) * 1.2));
+      float rho = 0.352 / f.z * exp(f.y), load = Y * rho, tear = (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.8 * (1.0 - 0.6 * c2), th = max(0.03, (0.050 + 0.20 * q * q * q) * (1.0 + tear * uRag * smoothstep(0.3, 1.0, q) * 1.2));
       float hot = smoothstep(th, th * 2.6, Y) * smoothstep(1.22, 0.98, q), core = smoothstep(0.80, 0.98, Y) * exp(-X / 24.0);
       float K = mix(1500.0, uHot, sqrt(hot)) + 170.0 * (n2 - 0.5) - 420.0 * smoothstep(0.6, 1.1, q) - 1150.0 * uCool; K = mix(K, clamp(mix(uHot - 60.0 + 300.0 * (f.z - 1.45), uHot - 820.0 + 1000.0 * (f.z - 1.2), uClean), 1300.0, 2900.0) - 1150.0 * uCool, 0.85 * core); // in the core, before it burns, the cells of the solver: hot where a shock has pressed the gas together
       float kh = hot * mix(mix(0.5 + 0.6 * smoothstep(2.0, 18.0, X), 0.16 + 1.1 * pow(smoothstep(1.0, 18.0, X), 1.4), uClean), 1.0, core) * (uThin + uAsh * load * (1.0 - 0.75 * smoothstep(0.6, 1.0, q))) * mix(1.0, clamp(exp(0.8 * f.y), 0.25, 2.0), core) * (0.55 + 0.9 * n2), ks = uVeil * Y * (1.0 - hot) * smoothstep(0.35, 1.0, q) * smoothstep(0.02, 0.10 + 0.2 * n1, Y); // ks: what the flame leaves is smoke

@@ -17,22 +17,23 @@ const PLACE = /* glsl */ `uniform vec3 uO, uS; const vec2 BEND = vec2(0.4, 0.5);
   vec3 place(vec3 p){ vec3 q = clamp((p - uO) / uS, 0.0, 1.0); q.xy = (sqrt(BEND * BEND + 4.0 * (1.0 - BEND) * q.xy) - BEND) / (2.0 * (1.0 - BEND)); return q; }`;
 const DEPTH = /* glsl */ `uniform sampler2D tD; uniform vec2 uPz; uniform float uSoft; float away(vec2 uv){ return uSoft < 0.5 ? 1e4 : uPz.y / min(texture2D(tD, uv).r * 2.0 - 1.0 + uPz.x, -1e-6); }`; // m in front of the camera
 
-const WALK = /* glsl */ `precision highp sampler3D; uniform sampler3D tG, uN; uniform vec3 uEye, uX, uY, uZ, uLo, uHi, uDrift, uL1, uC1, uC2, uSky, uTone, uFrom, uFlashAt; uniform vec4 uRay; uniform vec2 uGo; uniform float uN_, uGlow, uFlash, uReach, uK, uWide, uTime, uCoarse, uView, uFine, uAir; varying vec2 vUv; ${PLACE} ${DEPTH}
+const WALK = /* glsl */ `precision highp sampler3D; uniform sampler3D tG, uN; uniform vec3 uEye, uX, uY, uZ, uLo, uHi, uDrift, uL1, uC1, uC2, uSky, uTone, uFrom, uFlashAt; uniform vec4 uRay; uniform vec2 uGo; uniform float uN_, uGlow, uFlash, uReach, uK, uWide, uTime, uCoarse, uView, uFine, uAir, uPix; varying vec2 vUv; ${PLACE} ${DEPTH}
+  const mat3 TURN = mat3(0.6465, 0.3964, -0.6518, -0.1025, 0.8918, 0.4406, 0.7560, -0.2181, 0.6172); // the noise is made of rows of points: turned away from the lines of sight, the rows do not show as stripes
   float lobe(float c, float g){ return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5); }
   void main(){
     vec2 s = vUv * 2.0 - 1.0; vec3 v = vec3((s + uRay.zw) * uRay.xy, -1.0), d = normalize(uX * v.x + uY * v.y + uZ * v.z), i = 1.0 / (abs(d) + 1e-5) * (step(0.0, d) * 2.0 - 1.0), a = (uLo - uEye) * i, b = (uHi - uEye) * i, n = min(a, b), f = max(a, b);
     float t0 = max(max(n.x, n.y), max(n.z, 0.25)), t1 = min(min(f.x, f.y), min(f.z, away(vUv) * length(v))); gl_FragColor = vec4(0.0); if (t1 <= t0 || uView > 1.5) return;
     // the jet hides what is behind it
     vec2 e = uEye.yz - uFrom.yz; float tj = -dot(e, d.yz) / max(dot(d.yz, d.yz), 1e-5), xj = (uEye.x + d.x * tj - uFrom.x) / uReach, body = smoothstep(0.2, 0.1, length(e + d.yz * tj) / uK) * smoothstep(-0.02, 0.02, xj) * smoothstep(1.0, 0.7, xj) * step(0.02, uGlow);
-    vec2 o = floor(mod(gl_FragCoord.xy, 2.0)); float ds = (t1 - t0) / uN_, t = t0 + ds * (0.125 + 0.25 * mod(2.0 * o.x + 3.0 * o.y, 4.0)), T = 1.0, sun = dot(d, uL1), ph = 0.62 + 0.42 * lobe(sun, 0.55) + 0.10 * lobe(sun, -0.3); // smoke is brightest when the sun is behind it
+    vec2 o = floor(mod(gl_FragCoord.xy, 2.0)); float ds = (t1 - t0) / uN_, t = t0 + ds * (0.3125 + 0.125 * mod(2.0 * o.x + 3.0 * o.y, 4.0)), T = 1.0, sun = dot(d, uL1), ph = 0.62 + 0.42 * lobe(sun, 0.55) + 0.10 * lobe(sun, -0.3); // smoke is brightest when the sun is behind it
     vec3 L = vec3(0.0), ext = mix(vec3(0.76, 1.0, 1.28), vec3(0.94, 1.0, 1.06), uCoarse); vec2 g2 = fract(uTime / 0.6 + vec2(0.0, 0.5)), w2 = 1.0 - abs(2.0 * g2 - 1.0);
     for (int j = 0; j < 64; j++){ if (float(j) >= uN_ || T < 0.02) break; float at = t; t += ds;
       vec3 p = uEye + d * at, q = place(p); vec4 g = texture(tG, q); float m = g.r * g.r * ${TOP}.0; if (m < 0.0015) continue;
       // the folds ride with the smoke: two copies of the noise, each carried along for a moment and then faded for the other
-      float fast = g.b * g.b * ${FAST}.0 - uGo.x; vec3 c = p - uDrift; c += 0.30 * sin(c.yzx * vec3(1.3, 0.9, 1.1) + uTime * vec3(0.31, 0.23, 0.27)); vec3 along = vec3(4.8 * (1.0 - exp(-fast / 9.0)), 0.0, 0.0); // never so far that a change of speed shows as an edge
-      vec2 na = texture(uN, (c - along * (g2.x - 0.5)) / uWide).rg, nb = texture(uN, (c - along * (g2.y - 0.5)) / uWide + 0.37 * smoothstep(1.0, 14.0, fast)).rg, nn = na * w2.x + nb * w2.y; float z = dot(nn, vec2(0.52, 0.48));
+      float fast = g.b * g.b * ${FAST}.0 - uGo.x; vec3 c = p - uDrift; c += 0.30 * sin(c.yzx * vec3(1.3, 0.9, 1.1) + uTime * vec3(0.31, 0.23, 0.27)); c = TURN * c / uWide; float lod = max(0.0, log2(uPix * at / uWide) + 0.4); /* folds finer than a pixel of the small picture would show as stripes */ vec3 along = TURN[0] * (4.8 * (1.0 - exp(-fast / 9.0)) / uWide); // never so far that a change of speed shows as an edge
+      vec2 na = textureLod(uN, c - along * (g2.x - 0.5), lod).rg, nb = textureLod(uN, c - along * (g2.y - 0.5) + 0.37 * smoothstep(1.0, 14.0, fast), lod).rg, nn = na * w2.x + nb * w2.y; float z = dot(nn, vec2(0.52, 0.48));
       float full = 1.0 - exp(-1.7 * m), edge = mix(mix(0.60, 0.33, full), 0.36, smoothstep(4.0, 18.0, fast)), k = m * smoothstep(edge - 0.17, edge + 0.13, z) * 1.55 * smoothstep(0.3, 2.6, at) * (at > tj ? 1.0 - body : 1.0); if (k < 0.001) continue;
-      float shade = g.g; if (uFine > 0.5) shade *= mix(1.0, clamp(1.0 + 5.0 * (z - dot(texture(uN, (c - along * (g2.x - 0.5) + uL1 * 0.32) / uWide).rg, vec2(0.52, 0.48))), 0.35, 1.7), full); // folds that face the sun are lighter
+      float shade = g.g; if (uFine > 0.5) shade *= mix(1.0, clamp(1.0 + 5.0 * (z - dot(textureLod(uN, c - along * (g2.x - 0.5) + TURN * uL1 * 0.32 / uWide, lod).rg, vec2(0.52, 0.48))), 0.35, 1.7), full); // folds that face the sun are lighter
       vec3 l = vec3(uFrom.x + clamp(p.x - uFrom.x, 0.2, uReach), uFrom.yz) - p, h = uFlashAt - p; float far = dot(l, l), hd = dot(h, h);
       vec3 J = (uC1 * ph * shade + uC2 * (0.35 + 0.4 * shade) + uSky * (0.55 + 0.65 * q.y + 0.35 * shade) * (0.55 + 0.45 * sqrt(shade))) * (g.a < 0.5 ? mix(uTone, vec3(0.66, 0.55, 0.42), 2.0 * g.a) : mix(vec3(0.66, 0.55, 0.42), vec3(0.09, 0.082, 0.078), sqrt(2.0 * g.a - 1.0))) + (vec3(1.0, 0.52, 0.22) * uGlow * 2.0 / (1.3 + 0.6 * pow(far, 0.72)) + vec3(1.0, 0.66, 0.36) * uFlash / (0.8 + hd)) * mix(1.0, 0.35, g.a);
       vec3 part = 1.0 - exp(-k * ds * ext); L += T * J * part; T *= 1.0 - part.g; }
@@ -45,9 +46,9 @@ const LAY = /* glsl */ `uniform sampler2D tS; uniform vec2 uLow; uniform float u
 
 export function makeVeil() {
   const P: (Parcel & { age: number; seed: number })[] = [], rand = rng(15), noise = noise3(), tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) }), n1 = (value = 0) => ({ value }), none = { value: null as THREE.Texture | null };
+  noise.minFilter = THREE.LinearMipmapNearestFilter; noise.generateMipmaps = true; const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) }), n1 = (value = 0) => ({ value }), none = { value: null as THREE.Texture | null };
   const box = { uO: v3(), uS: v3(44, 9, 17) }, deep = { tD: { value: null as THREE.Texture | null }, uPz: { value: new THREE.Vector2() }, uSoft: n1() }, tG = { value: null as THREE.Data3DTexture | null };
-  const u = { ...box, ...deep, tG, uN: { value: noise }, uEye: v3(), uX: v3(), uY: v3(), uZ: v3(), uRay: { value: new THREE.Vector4() }, uLo: v3(), uHi: v3(), uDrift: v3(), uGo: { value: new THREE.Vector2() }, uL1: v3(-0.55, 0.6, -0.55), uC1: v3(), uC2: v3(), uSky: v3(), uTone: v3(0.8, 0.79, 0.78), uFrom: v3(), uFlashAt: v3(), uN_: n1(24), uGlow: n1(), uFlash: n1(), uReach: n1(3), uK: n1(1), uWide: n1(6.4), uTime: n1(), uCoarse: n1(), uView: n1(), uFine: n1(), uAir: n1(1) };
+  const u = { ...box, ...deep, tG, uN: { value: noise }, uEye: v3(), uX: v3(), uY: v3(), uZ: v3(), uRay: { value: new THREE.Vector4() }, uLo: v3(), uHi: v3(), uDrift: v3(), uGo: { value: new THREE.Vector2() }, uL1: v3(-0.55, 0.6, -0.55), uC1: v3(), uC2: v3(), uSky: v3(), uTone: v3(0.8, 0.79, 0.78), uFrom: v3(), uFlashAt: v3(), uN_: n1(24), uGlow: n1(), uFlash: n1(), uReach: n1(3), uK: n1(1), uWide: n1(6.4), uTime: n1(), uCoarse: n1(), uView: n1(), uFine: n1(), uAir: n1(1), uPix: n1() };
   const walkM = new THREE.ShaderMaterial({ uniforms: u, vertexShader: V, fragmentShader: WALK, depthTest: false, depthWrite: false }), inner = new THREE.Scene(), eye = new THREE.Camera(), quad = new THREE.Mesh(tri, walkM); quad.frustumCulled = false; inner.add(quad);
   const layU = { ...deep, tS: none, uFar: n1(99), uLow: { value: new THREE.Vector2(1, 1) }, uView: u.uView }, mesh = new THREE.Mesh(tri, new THREE.ShaderMaterial({ uniforms: layU, vertexShader: V, fragmentShader: LAY, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); mesh.frustumCulled = false; mesh.renderOrder = 5.5; mesh.visible = false;
   // its shadow on the ground: what is left of the light in the lowest cells
@@ -91,7 +92,7 @@ export function makeVeil() {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw); return fits;
   };
   const walk = (r: THREE.WebGLRenderer, cam: THREE.Camera, to: THREE.WebGLRenderTarget, n: number) => {
-    const m = cam.projectionMatrix.elements; u.uEye.value.setFromMatrixPosition(cam.matrixWorld); cam.matrixWorld.extractBasis(u.uX.value, u.uY.value, u.uZ.value); u.uRay.value.set(1 / m[0], 1 / m[5], m[8], m[9]); u.uPz.value.set(m[10], m[14]); u.uN_.value = n;
+    const m = cam.projectionMatrix.elements; u.uEye.value.setFromMatrixPosition(cam.matrixWorld); cam.matrixWorld.extractBasis(u.uX.value, u.uY.value, u.uZ.value); u.uRay.value.set(1 / m[0], 1 / m[5], m[8], m[9]); u.uPz.value.set(m[10], m[14]); u.uN_.value = n; u.uPix.value = 96 / (to.height * m[5]); /* cells of the noise (48 wide) in a pixel, at 1 m */
     const was = r.getRenderTarget(), shadows = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(to); r.render(inner, eye); r.setRenderTarget(was); r.shadowMap.autoUpdate = shadows;
   };
   mesh.onBeforeRender = (r, _s, cam) => {
@@ -102,7 +103,7 @@ export function makeVeil() {
   return {
     mesh, shade, u, shadeU, count: () => P.length, deep,
     /** What the quality costs: size of the box, steps along each line of sight, and the share of the picture's size at which it is worked out. */
-    quality(level: number) { const q = ([[52, 15, 24, 9, 4], [64, 18, 28, 12, 3], [92, 24, 40, 24, 2], [112, 28, 48, 44, 2]] as const)[level]; steps = q[3]; part = q[4]; every = level > 1 ? 1 / 40 : 1 / 24; u.uFine.value = level > 1 ? 1 : 0; cells(q[0], q[1], q[2]); },
+    quality(level: number) { const q = ([[52, 15, 24, 16, 4], [64, 18, 28, 20, 3], [92, 24, 40, 28, 2], [112, 28, 48, 44, 2]] as const)[level]; steps = q[3]; part = q[4]; every = level > 1 ? 1 / 40 : 1 / 24; u.uFine.value = level > 1 ? 1 : 0; cells(q[0], q[1], q[2]); },
     /** Where the box stands: the exit of the nozzle, the size of the jet, the wind that will carry the smoke, and how far it reaches behind the exit, m. */
     stand(exit: THREE.Vector3, K: number, wind: THREE.Vector3, behind = 1.5) { const k = Math.min(2, Math.max(0.85, K ** 0.7)), side = Math.min(5, Math.max(-5, wind.z * 3)); box.uS.value.set(46 * k, 9 * k, 18 * k); box.uO.value.set(exit.x - behind, 0, -9 * k - 1 + side * k); u.uFrom.value.copy(exit); u.uK.value = K; u.uWide.value = 6.4 * Math.sqrt(k); if (NX) { rule(); bare = false; } },
     /** Work out one empty box now, so that the first smoke does not make the picture stutter. */
