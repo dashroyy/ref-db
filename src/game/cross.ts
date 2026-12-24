@@ -56,7 +56,7 @@ export function makeCross(hooks: CrossHooks) {
   };
   const xy = (r: number, a: number) => [S / 2 + r * Math.sin(a) * scale(), S / 2 - r * Math.cos(a) * scale()];
   const draw = () => {
-    if (stale) return; const d = hooks.now(), end = hooks.end(), D = img.data, band = bandOf(end), bands = Math.max(1, end / band); byId('band').textContent = secs(band);
+    if (stale) return; const d = hooks.now(), end = hooks.end(), D = img.data, band = bandOf(end), bands = Math.max(1, end / band); byId('band').textContent = secs(band); byId('grab').hidden = d.port.kind === 'end';
     for (let i = 0; i < when.length; i++) {
       const t = when[i], o = i * 4; if (t < 0) { D[o + 3] = 0; continue; } let c: [number, number, number];
       if (t < time) c = time < end && time - t < 0.07 ? [1, 0.93, 0.8] : [0.12, 0.1, 0.095];

@@ -11,7 +11,7 @@ export function makeLearn(start: (key: string) => void) {
   const win = makeWindow('learn', 'Learn at the bench');
   return { open() {
     const done = doneLessons(), next = LESSONS.find((l) => !done.includes(l.key));
-    win.body.replaceChildren(h('p', {}, `Each lesson gives you a motor with a fault and a goal to reach. The goals are measured as you change it. Your own design is kept safe.${done.length ? ` You have done ${done.length} of ${LESSONS.length}.` : ''}`),
+    win.body.replaceChildren(h('p', {}, `Each lesson gives you a motor with a fault and a goal to reach. The goals are measured as you change it. Your own design is kept safe. To see what else can be built, close this and choose Start from.${done.length ? ` You have done ${done.length} of ${LESSONS.length}.` : ''}`),
       h('ol', { className: 'lessons' }, ...LESSONS.map((l, i) => h('li', {}, h('button', { type: 'button', className: l === next ? 'next' : '', onclick: () => { win.close(); start(l.key); } }, h('span', { className: 'ck' }, done.includes(l.key) ? '✓' : String(i + 1)), h('span', {}, l.title, h('small', {}, l.task)), l === next ? h('b', {}, i ? 'Next' : 'Start here') : '')))));
     win.open(); win.body.querySelector<HTMLElement>('.next')?.focus({ preventScroll: true });
   } };
