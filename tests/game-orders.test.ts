@@ -24,7 +24,7 @@ test('sixty orders of all levels are sound: the rival meets every line with room
     assert.ok(o.qty >= B.qty[0] && o.qty <= B.qty[1] && o.tCold < 0 && o.tHot >= 50, at); assert.equal(o.text.length, 3); for (const t of [...o.text, o.title]) assert.ok(t.length > 8 && t.length < 120 && !/undefined|NaN| -\d/.test(t), `${at} ${t}`); assert.ok(o.customer in CUSTOMERS);
     for (const l of linesOf(o)) { assert.ok(wordFor(l.label), l.label); assert.ok(!/undefined|NaN|\d{6}/.test(l.limit), l.limit); }
   }
-  assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 10, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
+  assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 11, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
 });
 
 test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
@@ -53,10 +53,11 @@ test('the same level and seed give the same order, at once or step by step, and 
   assert.equal(makeOrder(0, 5), CONTRACT); assert.equal(orderSteps(0, 1).next().value, CONTRACT);
 });
 
-test('an order for a boost and a sustain, or for a very long burn, needs the charge that was made for it, and the rival meets its lines with room', () => {
+test('an order for a boost and a sustain, for a very long burn, or for a slim tail, needs the motor that was made for it, and the rival meets its lines with room', () => {
   const some = (kind: BriefKey, n: number) => { const out: Order[] = []; for (let s = 1; out.length < n; s++) { const level = (1 + (s % 3)) as Level; if (briefOf(level, s) === kind) out.push(makeOrder(level, s)); } return out; };
   for (const o of some('boost', 6)) { const d = o.rival.design, c = review(d, burnBackOf(d, 40), o).checks, is = (k: string) => c.find((q) => q.key === k)!.is, limit = (k: string) => o.extra.find((e) => e.key === k)!.limit; assert.ok(d.rear && d.port.kind === 'circular', o.code); assert.equal(limit('boost'), BOOST[o.level]); assert.equal(limit('sustain'), SUSTAIN); assert.ok(is('boost') >= 1.03 * limit('boost') && is('sustain') <= 0.985 * SUSTAIN, `${o.code} ${is('boost')} ${is('sustain')}`); assert.ok(is('length') * 1.01 <= limit('length'), o.code); }
   for (const o of some('endurance', 6)) { const d = o.rival.design, c = review(d, burnBackOf(d, 40), o).checks, least = o.extra.find((e) => e.key === 'burnMin')!.limit, plain = c.find((q) => q.key === 'burnMin')!.is; assert.equal(d.port.kind, 'end'); assert.ok(plain >= least && least >= 18 && least < 80, `${o.code} ${least}`); assert.notEqual(d.insert, 'graphite'); }
+  for (const o of some('tail', 4)) { const d = o.rival.design, c = review(d, burnBackOf(d, 40), o).checks.find((q) => q.key === 'tail')!; assert.ok(d.tubeL && c.is >= 1.03 * c.need && c.need >= 80, `${o.code} ${c.value} ${c.limit}`); }
 });
 
 test('the first draft of the player misses two or three lines by a clear step, and is not the motor of the rival', () => {
@@ -69,15 +70,15 @@ test('the first draft of the player misses two or three lines by a clear step, a
 // a quick look at the balance. The long one is a search of 170 designs for each of 150 orders, by hand after a change of the prices or days: the best got 55 to 98 points of the four lines, half of them 84 or more. Of 149 orders 4130 steel won 32, bar 49, slots 74 and a bolted flange 87. A graphite insert and an aluminium closure still win nearly always
 test('the rival can be beaten: another plain case for the same charge gets further on every order, and it is not always the same one', () => {
   const ways: [string, RouteKey, Look][] = [['s4130', 'weld', 'rt'], ['s4130', 'bar', 'none'], ['d6ac', 'flow', 'ut'], ['maraging', 'flow', 'none'], ['al2219', 'bar', 'pt'], ['glass', 'wound', 'none'], ['titanium', 'weld', 'ut']], won: string[] = [], held: string[] = [];
-  for (const o of ORDERS.slice(0, 9)) {
+  for (const o of ORDERS.filter((o, i) => ORDERS.findIndex((q) => q.brief === o.brief) === i)) { // one of each kind
     const r = o.rival.design, k = o.od / 200, small = (p: object) => Object.fromEntries(Object.entries(p).map(([key, v]) => [key, typeof v === 'number' && !['points', 'slots', 'open'].includes(key) ? v / k : v])) as unknown as Idea['port'], port = small(r.port), skin = o.extra.find((e) => e.key === 'skin')?.limit ?? 999;
-    const task = { od: o.od, impulse: 1.02 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.01 * o.burstFactor, tCase: 0.92 * Math.min(o.tCase, skin) /* closer to the limit, some motors of the batch pass it */, exit: 0.47 }, idea = { propellant: r.propellant!, port, insert: r.port.kind === 'end' ? r.insert : undefined, ...(r.rear ? { rear: { share: r.rear.share, port: small(r.rear.port) as NonNullable<MotorDesign['rear']>['port'] } } : {}), two: !!r.hotInsulation, nozzles: r.nozzles, contour: r.contour, submerged: r.submerged, segments: r.segments, ends: r.ends, p20: review(r, undefined, o).nominal.peak, coneDeg: 17, coneMat: 'gphen' };
+    const task = { od: o.od, impulse: 1.02 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.01 * o.burstFactor, tCase: 0.92 * Math.min(o.tCase, skin) /* closer to the limit, some motors of the batch pass it */, exit: 0.47 }, idea = { propellant: r.propellant!, port, insert: r.insert, ...(r.rear ? { rear: { share: r.rear.share, port: small(r.rear.port) as NonNullable<MotorDesign['rear']>['port'] } } : {}), two: !!r.hotInsulation, nozzles: r.nozzles, contour: r.contour, submerged: r.submerged, tubeL: r.tubeL, tubeA: r.tubeA, segments: r.segments, ends: r.ends, p20: review(r, undefined, o).nominal.peak, coneDeg: 17, coneMat: 'gphen' };
     // where the outside has to stay cool, the insulation settles late: then one of three goes meets the lines. And a rival that the same pressure does not beat is beaten at a higher one
     const look = (up: number, goes: number[]) => ways.flatMap(([caseMat, route, look]) => (['thread', 'flange'] as const).flatMap((joint) => { const d = goes.map((n) => sizeMotor({ ...idea, p20: up * idea.p20, caseMat, make: { route, look }, joint }, task, n)).find((e) => e && review(e, burnBackOf(e, 40), o).pass); if (!d) return []; const bb = burnBackOf(d, 40); return (['none', 'both'] as const).map((charge) => ({ id: `${caseMat} ${route}`, joint, points: weighed(compare(o, bidOf(setMake(d, { charge }), o, bb, undefined, 500))) })); })).sort((a, b) => b.points - a.points);
     let bids = look(1, [5]); for (const up of [1.3, 1.6]) if (!(bids[0]?.points > 55)) bids = look(up, [5, 6, 7]);
     assert.ok(bids.length && bids[0].points > 55 && bids[0].points < 95, `${o.code} ${JSON.stringify(bids.slice(0, 3))}`); won.push(bids[0].id); held.push(bids[0].joint);
   }
-  assert.ok(new Set(won).size >= 3 && Math.max(...won.map((w) => won.filter((q) => q === w).length)) <= 5, won.join()); assert.equal(new Set(held).size, 2, 'neither closure is always right');
+  assert.ok(new Set(won).size >= 3 && Math.max(...won.map((w) => won.filter((q) => q === w).length)) <= 6, won.join()); assert.equal(new Set(held).size, 2, 'neither closure is always right');
 });
 
 test('codes go out and come back, also out of a link, and nonsense is no code', () => {
@@ -89,7 +90,7 @@ test('codes go out and come back, also out of a link, and nonsense is no code', 
 test('the daily order follows the day of the week, and is the same as its code', () => {
   const week = ['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08', '2026-01-09', '2026-01-10', '2026-01-11'].map(dailyOf); assert.deepEqual(week.map((q) => q.level), [1, 2, 2, 2, 3, 3, 3]); assert.equal(new Set(week.map((q) => q.seed)).size, 7); // from a Monday to a Sunday
   const o = dailyOrder('2026-01-05'), q = readCode(o.code)!; assert.deepEqual(makeOrder(q.level, q.seed), o); assert.throws(() => dailyOf('today')); assert.throws(() => dailyOf('2026-13-40')); assert.throws(() => dailyOf(''));
-  const kinds = new Set<string>(); for (let k = 0; k < 40; k++) { const s = dailyOf(new Date(Date.UTC(2026, 0, 5 + k)).toISOString().slice(0, 10)); assert.ok(s.seed >= 0 && s.seed < SEEDS && Number.isInteger(s.seed)); kinds.add(briefOf(s.level, s.seed)); } assert.equal(kinds.size, 10);
+  const kinds = new Set<string>(); for (let k = 0; k < 40; k++) { const s = dailyOf(new Date(Date.UTC(2026, 0, 5 + k)).toISOString().slice(0, 10)); assert.ok(s.seed >= 0 && s.seed < SEEDS && Number.isInteger(s.seed)); kinds.add(briefOf(s.level, s.seed)); } assert.equal(kinds.size, 11);
 });
 
 test('three offers, one of each level, all of a different kind', () => {
