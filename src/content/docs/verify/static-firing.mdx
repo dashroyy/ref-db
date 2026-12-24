@@ -118,6 +118,52 @@ $$
 
 </Adv>
 
+## Traces that are not one level
+
+The rules above fit a motor that burns at about one pressure. Two kinds of motor need more care. The numbers are those of
+the two example charges of the [grain page](../../motor/propellant-grain/#shapes-that-change-along-the-charge), which
+have the same case and the same propellant. They are computed, not measured.
+
+### Boost and sustain
+
+The pressure climbs to 7.0 MPa, falls to 2.1 MPa when the slotted part of the charge is gone, and climbs again to
+3.4 MPa at the end.
+
+- **The step is not a tail-off.** Web burnout is at the last knee of the trace, at 8.1 s, not at the end of the boost.
+  The calculator looks for the tail-off after half of the pressure integral. In this motor the boost gives 49% of the
+  impulse. If a boost gives much more than half, check which knee the calculator took.
+- **The sustain must be above the 10% level.** Here the level is 0.7 MPa. A sustain at less than a tenth of the boost
+  would fall outside the action time, and most of the burn with it. Then use a lower level, and state it.
+- **Reduce the two parts apart.** One burn rate for the whole burn is 50 mm in 8.1 s, 6.2 mm/s at a mean of 3.5 MPa.
+  That mixes two levels. The boost burns 20.2 mm in 2.94 s, 6.87 mm/s at a mean of 4.71 MPa. The sustain burns the other
+  29.8 mm in 5.18 s, 5.75 mm/s at 2.74 MPa. Thus one firing gives two points of $r = a\,p^n$, and
+  $n = \ln(6.87/5.75)/\ln(4.71/2.74) = 0.33$. The charge was computed with 0.35: the pressure is not constant in either
+  part, and the mean hides that. The web of the boost comes from the burn-back, not from the trace.
+- **The thrust falls more than the pressure.** One nozzle serves both levels. With $\gamma$ = 1.2, an area ratio of 6 and
+  a 15° cone at sea level, the ideal $C_F$ is 1.56 at 7.0 MPa and 1.36 at 2.1 MPa. The pressure falls 3.3 times and the
+  thrust 3.8 times. Compare $C_F$ with its ideal value at each level, not at the mean pressure. Also check the sustain
+  for [flow separation](../../motor/nozzle/#flow-separation).
+
+### End burner
+
+The burning area is the cross-section of the charge from start to finish, so the pressure stays at 7.0 MPa for 75 s. A
+flat trace is the easiest one to reduce: 600 mm in 75 s is 8.0 mm/s at 7.0 MPa. The slope of the trace is then a
+measurement too.
+
+- **A pressure that falls slowly is a throat that wears.** The burning area is fixed, so
+  $p \propto A_t^{-1/(1-n)}$. If the pressure falls by 10%, the throat area has grown by 7.1% and the diameter by 3.5%.
+  That is only 0.29 mm on a throat of 8.4 mm. The thrust falls by only 3.6%.
+- **A pressure that climbs is more burning surface.** A flame in a gap along the wall adds area, and so does a face that
+  burns into a cone. With 10% more area the pressure is 16% higher.
+- **Thrust divided by pressure tells the two apart.** $F/p = C_F\,A_t$. It climbs when the throat wears. It stays almost
+  constant when the burning area grows. This check works for every motor.
+- **The end is slow, but the knee is sharp.** The whole face gets to the front end at the same time. Then the empty case
+  holds 10.6 litres of gas, and it can leave only through a throat of 8.4 mm. The time constant is 0.30 s, so the
+  pressure takes 0.7 s to fall to a tenth. A knee that is round shows that the face was not flat.
+- **The stand must be good at a small force for a long time.** The thrust is 0.58 kN. A zero that drifts by 5 N in the
+  75 s is an error of 0.9%, so record the zero before and after. On a vertical stand, the 18.8 kg of propellant that
+  leaves is 184 N, which is 32% of the thrust. Correct for it at each moment, not with the mean.
+
 ## From traces to performance
 
 With the propellant mass $m_p$ that burned and the throat area $A_t$:
