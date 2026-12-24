@@ -3,7 +3,8 @@
 // The flow is the march of erosive.ts, the same as on /motor/erosive-burning/; the burning area and the port come from the
 // burn-back, so segments, burning ends and cracks stay exact in total. Units: mm, MPa, s, kg/m³, m/s.
 // Quasi-steady: no filling of the chamber and no igniter. A star or a slotted port counts with one mean hydraulic diameter.
-// Combustion that is not finished lowers c* in the balance of the throat. The gas along the port keeps the speed that the c* of the table gives.
+// Combustion that is not finished lowers c* for all of the gas: in the balance of the throat, and as the slower gas along the port. Both with the same
+// value, because in one dimension the drop of pressure along the port hangs on port area ÷ throat area alone, however hot the gas is (constantPort).
 import { equilibriumPressure } from '../ballistics.ts';
 import { MUKUNDA_PAUL, marchPort, portSpeed, type PortMarch } from '../erosive.ts';
 import type { BurnBack, BurnStep } from '../grain.ts';
@@ -71,7 +72,7 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
   };
   const throat = (D: number) => (Math.PI * D * D) / 4, marks = [q.bb.web, Y[m - 1], out]; let t = 0, D = q.throatD, all = look(y), x = equilibriumPressure({ rhoP: q.rhoP, a: q.a, n: q.n, cStar: q.cStar, kn: all / throat(D) });
   for (let s = 0; s < 12 * STEPS && all > 0; s++) {
-    const free = (q.space ?? 0) + burned, cEff = q.cEff ? q.cEff(stayTime(free, throat(D), q.cStar, q.gamma)) : 1; cs = q.cStar * cEff;
+    const free = (q.space ?? 0) + burned, cEff = q.cEff ? q.cEff(stayTime(free, throat(D), q.cStar, q.gamma)) : 1; cs = q.cStar * cEff; port.cg = portSpeed(cs, q.gamma);
     const now = solve(throat(D), x, r1); if (!now) break; x = now.x; const p = behind(now.mdot, throat(D)); // what the throat passes sets the pressure at the nozzle, also when the port chokes
     let aft = N - 1; while (aft && !(port.S[aft] > 0)) aft--; if (see({ t, y: Math.min(out, y[0]), yAft: Math.min(out, y[N - 1]), p, pHead: Math.max(p, x), eta: eta[aft], throat: D, mdot: now.mdot, free, cEff })) return;
     // the fastest length moves one step, or an edge of a length comes to the case, to the end of its charge or to the last full step before that

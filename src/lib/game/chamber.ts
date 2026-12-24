@@ -97,7 +97,8 @@ export interface Bulk { margin: number; f: number; lStar: number; lStarNeeded: n
  * that grows as e^(st) has τ·s = R(s) − 1, with τ the time that the gas stays and R the response of the burning. On the edge of steady burning s = iω: the
  * part of R in step is 1 there, which gives Ω₀, and τ is the part ahead ÷ ω. The least L* goes as r^−2, so as p^−2n. Linear, with gas that stays as hot
  * as it is, only while the throat chokes, and with the same invented response for every propellant: a trend. It does not say if a motor goes out for good.
- * `now` is that of modesAt; `free` is the free volume of a frame, mm³, and without it the one of `spaces` counts.
+ * `now` is that of modesAt; `free` is the free volume of a frame, mm³, and without it the one of `spaces` counts. Look at the whole burn: the least margin is
+ * usually in the tail, just before the throat stops choking, where the pressure is low, and not at ignition, where the volume is small.
  */
 export function bulkMode(d: MotorDesign, s: Space, now: { p: number; throat: number; portArea: number; rate?: number; free?: number; outside?: number }, feed: Feed = FEED): Bulk {
   const P = propOf(d), At = circle(now.throat / 2), V = now.free ?? spaces(s, now.portArea).reduce((v, [l, A]) => v + l * A, 0), tau = stayTime(V, At, P.cStar, P.gamma), slow = TWO.solid / ((now.rate ?? P.a * now.p ** P.n) / 1000) ** 2, edge = bulkEdge(P.n, feed.response), least = edge ? edge.tau * slow : 0; // slow: κ/r², s

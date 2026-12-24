@@ -169,7 +169,8 @@ export const nozzleLoss = (d: MotorDesign) => ({ particles: Math.min(0.15, 0.04 
 export const P_THRUST = 4 * P_AMB;
 /**
  * Thrust in N at a chamber pressure p, with the throat as worn and any pressure outside: what the nozzle loses comes off, and the jet may have left the wall.
- * Never below zero: with a cone a hundred times as large as its throat the formula ends below it in the last of the tail, where it is an extrapolation.
+ * Never below zero: from an area ratio of about 45 the formula ends below it in the last of the tail, where it is an extrapolation. A cone of 75 then gives
+ * nothing below 0.24 MPa, and one of 184 (the widest in the sandbox) nothing below 0.47 MPa, although a jet from the throat alone would still push there.
  */
 export function thrustOf(d: MotorDesign, p: number, throatD = d.throatD, outside = P_AMB): number {
   const lost = nozzleLoss(d); return (1 - lost.particles - lost.wall) * Math.max(0, separatedThrust(propOf(d).gamma, (d.exitD / throatD) ** 2, p, outside, divergence(d.coneDeg)).cf) * p * ((Math.PI * throatD * throatD) / 4);

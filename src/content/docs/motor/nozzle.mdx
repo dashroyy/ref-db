@@ -120,7 +120,8 @@ $$
 
 For the 300 mm motor's nozzle ($\varepsilon = 8$, 15°) at sea level, the jet starts to leave the wall when the chamber
 pressure falls below 2.17 MPa. The exit pressure is then 0.36 times the ambient pressure. The 0.4 line warns a little
-sooner, at 2.40 MPa. Thus it is a good screen.
+sooner, at 2.40 MPa. Below an area ratio of about 5 it is the other way round: at $\varepsilon = 3$ the jet leaves below
+0.70 MPa, and the 0.4 line is at 0.62 MPa. The two are close enough for 0.4 to be a good first screen.
 
 **The thrust after separation.** The thrust formula above is for a cone that flows full. Below the separation pressure
 it gives **too little** thrust, because its pressure term keeps growing: it lets the outside air pull back the whole
@@ -135,8 +136,8 @@ almost nothing and takes almost nothing. The monograph adds up the thrust in the
 | 1.0 MPa | 4.1 | 0.876 | 1.136 | 2.23 kN |
 | 0.5 MPa | 2.3 | 0.065 | 0.963 | 0.95 kN |
 
-This matters for a grain with a long tail-off, and for a nozzle that is too wide for its pressure. The data behind the
-criterion start at a chamber pressure of 10 times the ambient pressure (1.0 MPa at sea level). The last row is thus an extrapolation.
+This matters for a grain with a long tail-off, and for a nozzle that is too wide for its pressure. The chart in the
+monograph starts at a chamber pressure of 10 times the ambient pressure (1.0 MPa at sea level). The last row is thus an extrapolation.
 
 Separated flow is unsteady and not symmetrical, so it puts **side loads** on the exit cone and on any steering
 actuators. This happens:
@@ -206,7 +207,9 @@ The results are not obvious:
   can make the grain slightly progressive to hold the pressure up.
 - **The scatter matters.** A small erosion has a large effect on the pressure. The scatter of the erosion from motor to
   motor belongs in the tolerance on pressure and thrust, with those of the burn rate and the throat diameter. It counts
-  only when the pressure peaks late in the burn: a peak at ignition comes before the erosion.
+  for the maximum pressure only when the pressure peaks late in the burn, because a peak at ignition comes before the
+  erosion. The thrust at the end and the burn time feel it always: in the [worked example](#worked-example-the-300-mm-motors-nozzle),
+  0.07 or 0.13 mm/s in place of 0.10 gives 9.30 or 8.76 MPa at the end, not 9.02 MPa, and 30.6 or 29.8 kN, not 30.2 kN.
 
 MEOP is usually set near ignition, before the throat erodes, so erosion does not increase it. But a throat that
 erodes less than predicted gives a pressure higher than predicted at the end of the burn. Measure the throat before

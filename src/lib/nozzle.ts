@@ -70,10 +70,12 @@ export type JetState = 'off' | 'subsonic' | 'separated' | 'full';
  * - full: the exit pressure is not below the pressure at which the jet leaves, pSep = (2/3)·pa·(pa/pc)^0.2. As thrustCoefficient.
  * - separated: the cone counts up to the area ratio epsI where the wall pressure is pSep. Behind it the wall sees nearly the outside
  *   pressure: it climbs to 0.95 pa over a short way, and stays near it. Kalt and Badal, in NASA SP-8039 (NTRS 19720011135),
- *   eqs. 32, 66, 66a, 66b and 67. For conical cones. Their data have pc/pa of 10 and more; below that it is an extrapolation.
+ *   eqs. 32, 66, 66a, 66b and 67. For conical cones. The chart there starts at pc/pa = 10; below that it is an extrapolation.
  * - subsonic: below pa ÷ throatPressureRatio the throat no longer chokes. A subsonic jet of the throat's size pushes with γ·pa·M²·At
  *   (derived), scaled to meet the separated value where the throat chokes, so that the thrust is continuous.
  * - off: no pressure to drive a jet.
+ * The thrust, cf·pc·At, rises steadily with the pressure up to an area ratio of 40. From about 45 the terms of the long empty wall take
+ * it below zero near the pressure at which the throat chokes: hold it at zero there (thrustOf of the game does), and it never falls.
  */
 export function separatedThrust(g: number, eps: number, pc: number, pa: number, lambda = 1): { cf: number; state: JetState; epsI: number; pSep: number } {
   const crit = throatPressureRatio(g); if (!(pc > pa)) return { cf: 0, state: 'off', epsI: 1, pSep: pa };
@@ -113,19 +115,20 @@ export interface NozzleInputs {
 
 /**
  * The nozzle at one operating point: exit conditions, C_F, thrust and specific impulse at pa and in vacuum. `Me` and `pe` are those of a
- * cone that flows full. `cf`, `thrust` and `isp` hold also when the jet has left the wall (`jet`), below the chamber pressure `pcLeaves`.
+ * cone that flows full. `cf`, `thrust`, `massFlow` and `isp` hold also when the jet has left the wall (`jet`), below the chamber pressure `pcLeaves`,
+ * and when the throat no longer chokes.
  */
 export function nozzlePoint(i: NozzleInputs) {
   const lambda = divergence(i.thetaDeg ?? 0);
   const c = thrustCoefficient(i.g, i.eps, i.pc, i.pa, lambda), jet = separatedThrust(i.g, i.eps, i.pc, i.pa, lambda);
   const at = (Math.PI * i.dt * i.dt) / 4; // mm²
   const de = i.dt * Math.sqrt(i.eps);
-  const exp = expansionState(c.pe, i.pa);
+  const exp = expansionState(c.pe, i.pa), share = throatShare(i.g, i.pc, i.pa); // 1 while the throat chokes
   return {
     ...c, cf: jet.cf, jet, lambda, at, de, exp,
     thrust: jet.cf * i.pc * at, thrustVac: c.cfVac * i.pc * at, // N
-    isp: i.cStar ? (jet.cf * i.cStar) / G0 : NaN, ispVac: i.cStar ? (c.cfVac * i.cStar) / G0 : NaN, // s
-    massFlow: i.cStar ? (i.pc * at) / i.cStar : NaN, // kg/s (MPa·mm² = N; N / (m/s) = kg/s)
+    isp: i.cStar ? (jet.cf * i.cStar) / (G0 * (share || 1)) : NaN, ispVac: i.cStar ? (c.cfVac * i.cStar) / G0 : NaN, // s
+    massFlow: i.cStar ? (share * i.pc * at) / i.cStar : NaN, // kg/s (MPa·mm² = N; N / (m/s) = kg/s)
     epsOpt: i.pa > 0 ? optimumAreaRatio(i.g, i.pc, i.pa) : Infinity,
     // the chamber pressure below which the exit flow separates at this ambient (Summerfield), for this area ratio
     pcSeparation: i.pa > 0 ? (SEPARATION_RATIO * i.pa) / pressureRatio(c.Me, i.g) : 0,

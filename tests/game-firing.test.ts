@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { equilibriumPressure } from '../src/lib/ballistics.ts';
-import { MUKUNDA_PAUL, burn1D, section } from '../src/lib/erosive.ts';
+import { MUKUNDA_PAUL, burn1D, constantPort, section } from '../src/lib/erosive.ts';
 import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, leavesWall, nozzleLoss, propOf, strengths, thrustOf, wearRate, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
 import { MU, burnPort, stayTime } from '../src/lib/game/portburn.ts';
 import { airAt } from '../src/lib/game/exhaust.ts';
@@ -40,7 +40,7 @@ test('more erosion, a higher start and an aft end that is gone sooner', () => {
 });
 
 test('the front of the charge decides the burst, the hoop stress and the peak', () => {
-  assert.ok(good.frames.slice(0, -1).every((g) => g.pHead > g.p || (g.pHead === g.p && g.p < 1.0001 * P_AMB))); // the last of the gas hardly moves near(good.peak, Math.max(...good.frames.map((g) => g.pHead)), 1e-12);
+  assert.ok(good.frames.slice(0, -1).every((g) => g.pHead > g.p || (g.pHead === g.p && g.p < 1.0001 * P_AMB))); near(good.peak, Math.max(...good.frames.map((g) => g.pHead)), 1e-12); // the last of the gas hardly moves
   const f = fire(TIGHT[0], { tempC: 60 }, burnBackOf(TIGHT[0])), free = fire(TIGHT[0], { tempC: 60, holds: true }, burnBackOf(TIGHT[0])), lim = Math.min(...Object.values(strengths(TIGHT[0]))), weak = fire({ ...TIGHT[0], uts: (1520 * free.peak * 0.99) / lim }, { tempC: 60 }, burnBackOf(TIGHT[0]));
   assert.equal(f.burst, null); assert.ok(weak.burst && weak.burst.t === 0 && weak.frames[0].p < weak.burstPressure, 'the nozzle end alone would have held'); near(weak.frames[0].pHead, weak.burstPressure, 1e-12);
 });
@@ -171,6 +171,9 @@ test('the jet that leaves the wall: more thrust in the tail, and nothing else ch
   THREE.forEach(({ d, bb }, i) => [-40, 20, 60].forEach((tempC, j) => { const f = fire(d, { tempC, ...only('separation') }, bb), old = fire(d, { tempC, ...only() }, bb); within(f.impulse / 1000, want[i][j], 0.02, `motor ${i} at ${tempC} °C`); assert.equal(f.peak, old.peak); assert.equal(f.burnTime, old.burnTime);
     f.frames.forEach((g, k) => { const o = old.frames[k]; assert.equal(g.p, o.p); if (g.p >= leavesWall(d, g.throat)) near(g.F, o.F, 1e-12); else assert.ok(g.F >= o.F); near(g.F, thrustOf(d, g.p, g.throat), 1e-12); }); }));
   near(thrustOf(SANDBOX, 5, 50, 0) - thrustOf(SANDBOX, 5, 50, 0.05), (1 - nozzleLoss(SANDBOX).particles - 0.01) * 0.05 * (Math.PI / 4) * SANDBOX.exitD ** 2, 1e-9, 'a full cone: the outside pressure acts on the exit'); assert.equal(thrustOf({ ...SANDBOX, exitD: 400 }, 0.2, 28), 0, 'and never below zero');
+  // held at zero, the thrust never falls while the pressure rises, for every cone of the sandbox and wider. The widest ones give nothing in the last of the tail
+  for (const exitD of [60, 90, 97, 121.4, 190, 230]) { const d = { ...SANDBOX, throatD: 14, exitD }, top = 1.5 * leavesWall(d); let was = 0; for (let i = 0; i <= 1500; i++) { const p = P_AMB * (top / P_AMB) ** (i / 1500), F = thrustOf(d, p); assert.ok(F >= was - 1e-9, `area ratio ${(exitD / 14) ** 2}: ${was} N then ${F} N at ${p} MPa`); was = F; } }
+  for (const [exitD, p0] of [[121.4, 0.244], [190, 0.472]]) { const d = { ...SANDBOX, throatD: 14, exitD }; assert.equal(thrustOf(d, p0 - 0.003), 0); assert.ok(thrustOf(d, p0 + 0.003) > 0); }
 });
 
 test('combustion that is not finished: the gas that stays longer burns better, and the pressure and the impulse fall', () => {
@@ -181,6 +184,11 @@ test('combustion that is not finished: the gas that stays longer burns better, a
   near(good.frames[0].free, freeSpace(SANDBOX, bb), 1e-9); within(good.frames[0].free / 1e6, 7.2, 0.03); near(good.frames[good.frames.length - 1].free, freeSpace(SANDBOX, bb) + bb.propVolume, 3e-4);
   // a c* that is 3% low all the time, as in the worked example of the static-firing page. With hardly any particles nothing is lost
   const flat = fire({ ...SANDBOX, mix: { cStar: 0.97 * propOf(SANDBOX).cStar } }, { tempC: 20, ...only() }, bb); near(flat.peak, 8.148, 1e-3); near(flat.action, 6.585, 1e-3); near(flat.impulse / 1000, 76.54, 1e-3); assert.ok(fire(choose(SANDBOX, 'propellant', 'c'), { tempC: 20 }, bb).frames[0].cEff > 0.99);
+});
+
+test('the drop of pressure along the port hangs on port ÷ throat alone, also when c* is not all delivered', () => {
+  // a round port of one size at the first instant, against the closed form that the notes of the chamber use as well (gasAt)
+  for (const v of ['a', 'b']) for (const J of [1.05, 1.2, 1.5, 2, 4]) for (const off of [[], ['combustion']] as Term[][]) { const d = { ...choose(SANDBOX, 'propellant', v), port: { kind: 'circular', d: 40 }, throatD: 40 / Math.sqrt(J) } as MotorDesign, g = fire(d, { tempC: 20, erosion: 0, wear: 0, holds: true, off }, burnBackOf(d)).frames[0]; near(g.pHead / g.p, constantPort(J, propOf(d).gamma).totalDrop, 2e-4, `${v}, port ÷ throat ${J}, c* ${g.cEff}`); assert.ok(off.length ? g.cEff === 1 : g.cEff < 0.99); }
 });
 
 test('the throat wears with the gas and with its size', () => {
@@ -197,7 +205,7 @@ test('all together: the numbers of the three motors, the gas is the charge, and 
   const want = [[[7.44, 7.374, 77.58], [8.403, 6.539, 78.47], [9.114, 6.036, 79.01]], [[6.528, 7.932, 76.89], [7.374, 7.035, 78.08], [7.997, 6.494, 78.81]], [[8.05, 3.95, 34.7], [9.1, 3.507, 35.01], [9.876, 3.24, 35.2]]], isp = [222.1, 224.6, 226.2];
   THREE.forEach(({ d, bb }, i) => [-40, 20, 60].forEach((tempC, j) => { const f = fire(d, { tempC, holds: true }, bb), [peak, act, imp] = want[i][j], m = `motor ${i} at ${tempC} °C`; near(f.peak, peak, 0.003, m); near(f.action, act, 0.003, m); near(f.impulse / 1000, imp, 0.003, m); if (!i) near(f.impulse / f.propMass / G0, isp[j], 0.003, m);
     const all = balance(d, f), last = f.frames[f.frames.length - 1]; assert.ok(all > 0.999 && all < 1.002, `${m}: gas ÷ charge ${all}`); assert.ok(f.frames.slice(0, -1).every((g) => g.p >= P_AMB && g.pHead >= g.p && g.mdot > 0)); assert.equal(last.p, 0); assert.equal(last.mdot, 0); }));
-  within(good.frames[0].pHead, 5.67, 0.01, 'first level');
+  within(good.frames[0].pHead, 5.66, 0.005, 'first level');
 });
 
 test('higher up the same motor pushes harder, because less air pushes back', () => {
