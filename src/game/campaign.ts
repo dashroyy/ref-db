@@ -1,0 +1,39 @@
+// The campaign on the page: its list in the contracts window, and what the report of a batch says about the decision on which its order turned. What it says is worked out in src/lib/game/campaign.ts.
+//
+//   campaignPage(body, hooks)         the page of the board: nine rows, in the order in which they are best played, and none is locked. A row opens to the paper of its order
+//   letterOf(mission, site, done)     the text on that paper: what the customer writes, the first draft, and what to read
+//   reads(word, pages, site)          links to sections of the site, also for the card in the panel (panel.ts)
+//   debriefNodes(debrief, mission)    for the report of a batch (rack.ts)
+import { stagesOf, type Debrief, type Stage } from '../lib/game/campaign.ts';
+import type { Career } from '../lib/game/career.ts';
+import { MISSIONS, anchorOf, type Mission, type Page } from '../lib/game/missions.ts';
+import { CUSTOMERS } from '../lib/game/orders.ts';
+import { medal, nameOf } from './board.ts';
+import { firm } from './company.ts';
+import { h } from './dom.ts';
+
+/** "Read first: Trade study, “Musts and wants”; …", each page a link to that section of the site. */
+export const reads = (word: string, pages: Page[], site: string) => h('p', { className: 'pages' }, h('b', {}, `${word}: `), ...pages.flatMap((p, i) => [i ? '; ' : '', h('a', { href: `${site}${p.slug}/#${anchorOf(p.part)}`, target: '_blank', rel: 'noopener' }, `${p.title}, “${p.part}”`)]), '.');
+export const letterOf = (m: Mission, site: string, done: boolean): Node[] => [h('p', { className: 'letter' }, m.order.text.join(' ')), h('p', {}, m.bench), reads('Read first', m.before, site), ...(done ? [reads('Read on', m.after, site)] : [])];
+
+/** `paper`: the card of an order as on the other page of the board. `now`: the code of the order on the bench. `open`: the rows that are open, so that they stay so when the page is drawn again. */
+export interface CampaignHooks { career: Career; now: string; open: Set<string>; has(code: string): boolean; paper(m: Mission): HTMLElement }
+export function campaignPage(body: HTMLElement, q: CampaignHooks) {
+  const all = stagesOf(q.career), won = all.filter((s) => s.done).length; if (!q.open.size) { const s = all.find((x) => x.next); if (s) q.open.add(s.m.code); }
+  const state = (s: Stage): (Node | string)[] => (s.done ? [medal(s.done.medal, 22), h('span', {}, h('b', { className: 'n' }, String(s.done.total)), ` ${nameOf(s.done.medal).toLowerCase()}`)] : [h('span', { className: s.next ? 'next' : s.back ? 'bad' : '' }, [s.next ? 'Next' : '', s.back ? 'Sent back' : q.now === s.m.code ? 'On the bench' : q.has(s.m.code) ? 'Begun' : ''].filter(Boolean).join(', ') || 'Not started')]);
+  const row = (s: Stage) => {
+    const { m } = s, box = h('details', { className: `stage${s.next ? ' at' : ''}`, 'data-k': m.code, open: q.open.has(m.code) }, h('summary', {}, h('span', { className: 'n' }, String(m.n)), h('b', {}, m.name), h('span', {}, m.order.title), h('small', {}, CUSTOMERS[m.order.customer].name), h('span', { className: 'state' }, ...state(s))));
+    const fill = () => { if (box.open && box.childElementCount === 1) box.append(q.paper(m)); }; fill(); box.ontoggle = () => { fill(); q.open[box.open ? 'add' : 'delete'](m.code); }; return box; // the paper is made when somebody looks at it
+  };
+  body.replaceChildren(h('p', {}, 'Nine contracts, written by hand. Eight of them follow the phases of the reference site, from Select to Release, and each turns on one decision. The last one needs all of them. You can take them in any order: the list only suggests one.'),
+    h('div', { className: 'lead' }, h('h3', {}, 'The campaign'), h('p', { className: 'hint' }, won === all.length ? 'All nine are delivered. Each keeps your best score, and can be flown again.' : `${won} of ${all.length} delivered.`), h('ol', { className: 'steps', 'aria-hidden': 'true' }, ...all.map((s) => h('li', { className: s.done ? 'done' : s.next ? 'at' : '' })))),
+    h('div', { className: 'stages' }, ...all.map(row)), h('p', { className: 'hint' }, 'The results count in your career and in the books of your company, like those of every other order. Customers, rivals and their bids are invented. Costs, days and points are game values.'));
+}
+
+/** What decided it, the numbers that show it, how a chief engineer would have done it, and the pages to read. */
+export function debriefNodes(d: Debrief, m: Mission, site: string): Node[] {
+  const asked = d.facts.some((f) => f.need), row = (f: Debrief['facts'][number]) => h('tr', { className: f.key ? 'turn' : '' }, h('th', { scope: 'row' }, ...(f.ok === undefined ? [] : [h('span', { className: `ck ${f.ok ? 'ok' : 'bad'}`, role: 'img', 'aria-label': f.ok ? 'stands' : 'not yet' }, f.ok ? '✓' : '·'), ' ']), f.name, ...(f.about ? [h('small', {}, f.about)] : [])), h('td', {}, f.yours), h('td', {}, f.chief), ...(asked ? [h('td', {}, f.need)] : []));
+  return [h('section', { className: 'lesson', 'aria-labelledby': 'mission-t' }, h('div', { className: 'num' }, h('span', {}, `Campaign, ${m.n} of ${MISSIONS.length}: ${m.name}`), h('span', { className: d.answered ? 'ok' : 'bad' }, d.answered ? '✓ Answered' : 'Still open')), h('h3', { id: 'mission-t' }, `What decided it: ${d.what}`), ...d.said.map((t) => h('p', {}, t)),
+    h('table', { className: `facts${asked ? ' asked' : ''}` }, h('thead', {}, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Number')), h('th', { scope: 'col' }, ...firm().tag()), h('th', { scope: 'col' }, 'Chief engineer'), ...(asked ? [h('th', { scope: 'col' }, 'Asked')] : []))), h('tbody', {}, ...d.facts.map(row))),
+    h('h4', {}, 'How a chief engineer would have done it'), ...d.chief.map((t) => h('p', {}, t)), reads('Read on', d.pages, site))];
+}
