@@ -4,7 +4,7 @@
 // the cells: a clean propellant shows them, a smoky one shows a dense body. The ragged edge and the burning with the air are drawn.
 import * as THREE from 'three';
 import { rng } from './materials.ts';
-import { JET, NOZ, type Level } from '../lib/game/exhaust.ts';
+import { HEIGHT, JET, LENGTH, NOZ, type Level } from '../lib/game/exhaust.ts';
 
 /** Tileable 3D noise, two channels: soft and fine. */
 export function noise3(size = 48) {
@@ -70,7 +70,7 @@ void main(){
     float n3 = texture(uN, vec3(x * (uView < 0.5 ? 1.7 : 3.4) - uT * 26.0, p.yz * 5.6 + 0.6)).g, ridge = 1.0 - abs(2.0 * n2 - 1.0), c2 = smoothstep(0.03, 0.12, ds), c3 = smoothstep(0.01, 0.05, ds); // folds in the shear layer. Detail finer than a step would turn into dots, so it fades out where the steps are long
     float turb = (n1 - 0.5) * mix(1.5, 3.4, smoothstep(25.0, 80.0, X)) * smoothstep(6.0, 40.0, X) + (ridge - 0.62) * 0.75 * (1.0 - 0.8 * c2) * smoothstep(1.0, 14.0, X) + (n3 - 0.5) * 0.6 * (1.0 - c3) * smoothstep(0.0, 7.0, X);
     if (uView < 0.5) { // as the eye sees it
-      turb = ((n1 - 0.5) * mix(0.55, 1.5, smoothstep(12.0, 44.0, X)) + (n2 - 0.5) * 0.62 * (1.0 - 0.6 * c2) + (n3 - 0.5) * 0.34 * (1.0 - c3)) * smoothstep(0.0, 12.0, X); vec4 f = field(X / uGrow, max(0.0, r * (1.0 + turb * uRag * smoothstep(0.1, 1.1, r)))); float Y = clamp(f.a, 0.0, 1.0) * smoothstep(1.0, 0.8, r / (1.7 + SLOPE * X)); if (Y < 0.004) continue;
+      turb = ((n1 - 0.5) * mix(0.55, 1.5, smoothstep(12.0, 44.0, X)) + (n2 - 0.5) * 0.62 * (1.0 - 0.6 * c2) + (n3 - 0.5) * 0.34 * (1.0 - c3)) * smoothstep(0.0, 12.0, X); if (turb < 0.0) turb *= 1.0 - 0.7 * smoothstep(0.42, 0.85, q); /* outwards the folds get weaker towards the tail, or the flame would open like a trumpet */ vec4 f = field(X / uGrow, max(0.0, r * (1.0 + turb * uRag * smoothstep(0.1, 1.1, r)))); float Y = clamp(f.a, 0.0, 1.0) * smoothstep(1.0, 0.8, r / (1.7 + SLOPE * X)); if (Y < 0.004) continue;
       // the exhaust burns with the air where enough of it is left. That share rises along the jet, so the outline of the flame closes, and its end is torn
       float rho = 0.352 / f.z * exp(f.y), load = Y * rho, tear = (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.8 * (1.0 - 0.6 * c2), th = max(0.03, (0.050 + 0.20 * q * q * q) * (1.0 + tear * uRag * smoothstep(0.3, 1.0, q) * 1.2));
       float hot = smoothstep(th, th * 2.6, Y) * smoothstep(1.22, 0.98, q), core = smoothstep(0.80, 0.98, Y) * exp(-X / 24.0);
@@ -151,11 +151,15 @@ export function makePlume(exitR: number) {
     const port = room.filter(([, r]) => r < 0); if (port.length) cutU.uPort.value.set(port[0][0], port[port.length - 1][0]);
     strip(gas, outline(Infinity)); if (!walls) return; const l = walls, r0 = shared.uR0.value, from = l.x[0] * r0, pts: [number, number, number, number][] = [...outline(from - 1e-4), [from, l.r[0] * r0, l.r[0] * r0, -1]], n = l.x.length - 1; for (let i = 0; i <= n; i++) pts.push([l.x[i] * r0, l.r[i] * r0, l.r[i] * r0, i / n]); strip(inner, pts);
   };
+  // The stand-in of the solver keeps a core of 22 exit radii, where a solved jet has mixed after about 10, and it has no long shoulders: the flame would open like a cone until the first case is solved. So its mixing is drawn again here, after the solved ones
+  const drafts = new WeakMap<Float32Array, Float32Array>(), mixed = (l: Level) => {
+    if (l.solved) return l.jet; let d = drafts.get(l.jet); if (d) return d; drafts.set(l.jet, (d = l.jet.slice()));
+    for (let a = 0; a < JET.w; a++) for (let b = 0; b < JET.h; b++) { const q = 4 * (b * JET.w + a), x = (LENGTH * (a + 0.5)) / JET.w, r = Math.max(0, HEIGHT * ((b + 0.5) / JET.h) ** JET.bend - Math.max(0, 1.1 - 0.065 * x)) / (0.05 + 0.053 * x), y = 1 / (1 + r * r) / (1 + (x / 27) ** 2.6), old = l.jet[q + 3], own = old > 0.05 ? (l.jet[q + 2] - (1 - old) * 0.293) / old : 0.55 * (l.tc / 1000); d[q] = l.jet[0] * y; d[q + 2] = y * own + (1 - y) * 0.293; d[q + 3] = y; } return d; };
   const maps = new Map<Float32Array, THREE.Texture>(), tex = (l: Float32Array, w = JET.w, hh = JET.h) => { let t = maps.get(l); if (!t) { t = upload(l, w, hh); maps.set(l, t); if (maps.size > 28) { const [k, old] = maps.entries().next().value!; if (![shared.tA.value, shared.tB.value, cutU.nA.value, cutU.nB.value].includes(old)) { old.dispose(); maps.delete(k); } } } return t; };
   return {
     mesh, cut, u, cutU,
     /** The flow to draw: two solved cases and the place between them. */
-    flow(a: Level, b: Level, k: number, shift: number) { cutU.nA.value = tex(a.noz, NOZ.w, NOZ.h); cutU.nB.value = tex(b.noz, NOZ.w, NOZ.h); cutU.uShift.value = shift; ready = a.solved; if (!walls || walls.key !== a.key || walls.solved !== a.solved) { walls = a; line(); } const L = a.first + (b.first - a.first) * k; shared.tA.value = tex(a.jet); shared.tB.value = tex(b.jet); shared.uK.value = k; shared.uFa.value = a.first / L; shared.uFb.value = b.first / L; },
+    flow(a: Level, b: Level, k: number, shift: number) { cutU.nA.value = tex(a.noz, NOZ.w, NOZ.h); cutU.nB.value = tex(b.noz, NOZ.w, NOZ.h); cutU.uShift.value = shift; ready = a.solved; if (!walls || walls.key !== a.key || walls.solved !== a.solved) { walls = a; line(); } const L = a.first + (b.first - a.first) * k; shared.tA.value = tex(mixed(a)); shared.tB.value = tex(mixed(b)); shared.uK.value = k; shared.uFa.value = a.first / L; shared.uFb.value = b.first / L; },
     /** The radius of the exit, and the outline of the chamber from the head to the nozzle (x from the exit, radius); a radius below 0 stands for the bore of the charge. */
     size(r0: number, chamber: [number, number][]) { shared.uR0.value = r0; room = chamber; walls = null; gasU.uHead.value = cutU.uHead.value = chamber[0][0]; line(); jetCut.geometry.dispose(); jetCut.geometry = new THREE.PlaneGeometry(40 * r0, 14 * r0).translate(20 * r0, 0, 0); },
     /** The outline of the chamber again, when the ends of the charge have burned back. */
