@@ -11,7 +11,8 @@
 import { portOutline, type Port } from '../grain.ts';
 import { heatRatio } from '../nozzle.ts';
 import { CLOSURES, CASE_METALS, INSERTS, INSULATION, CONES, type Propellant, type Solid } from './stock.ts';
-import { caseRi, endInsulOf, grainOd, insulOf, propOf, segmentsOf, GAME_PROPELLANT, P_AMB, THROAT_WEAR, type Firing, type MotorDesign } from './motor.ts';
+import { odAt, webAt } from '../grain3d.ts';
+import { chargeOf, insulationZones, isPlain, each, caseRi, endInsulOf, grainOd, insulOf, propOf, segmentsOf, GAME_PROPELLANT, P_AMB, THROAT_WEAR, type Firing, type MotorDesign } from './motor.ts';
 
 // The materials of the sample motor
 export type { Solid };
@@ -141,13 +142,28 @@ function solver(d: MotorDesign, f: Firing, metal: Solid, fine = 1) {
   };
 }
 /** The first contact of the flame with the insulation behind the charge, s: at once where a part of it is bare, or else over the outermost points of the port, at the aft end. */
-const first = (d: MotorDesign, f: Firing) => (bareCase(d) ? 0 : reach(f, grainOd(d) / 2 - Math.max(...portOutline(d.port, 1).map(([x, y]) => Math.hypot(x, y))), true));
+const first = (d: MotorDesign, f: Firing) => (!isPlain(d) ? (bareCase(d) ? 0 : Math.min(...firsts(d, f))) : bareCase(d) ? 0 : reach(f, grainOd(d) / 2 - Math.max(...portOutline(d.port, 1).map(([x, y]) => Math.hypot(x, y))), true));
+
+/** For a charge that changes along the way: the first contact in each length of the march, s. */
+export function firsts(d: MotorDesign, f: Firing): number[] {
+  const c = chargeOf(d), late = (f.burst ? 1 : 1 - LATE) * f.burnTime, a = f.frames;
+  return f.bb.cells!.map((q, j) => {
+    const p = c.pieces[q.piece], R = odAt(c, p, (q.from + q.to) / 2) / 2; let w = Infinity; for (const x of [q.from, (q.from + q.to) / 2, q.to]) for (let k = 0; k <= 48; k++) { const t = (Math.PI * k) / 48; w = Math.min(w, webAt(c, p, x, R * Math.cos(t), R * Math.sin(t))); }
+    if (w <= 1e-6) return 0; const i = a.findIndex((s) => s.webs![j] >= w); if (i < 0) return late; if (!i) return 0; const u = a[i - 1].webs![j], v = a[i].webs![j]; return Math.min(late, a[i - 1].t + ((w - u) / (v - u || 1)) * (a[i].t - a[i - 1].t));
+  });
+}
+/** The first contact under the usual thickness, and under the thicker insulation where the flame comes early, if there is any. */
+export function contacts(d: MotorDesign, f: Firing): { usual: number; early?: number } {
+  if (isPlain(d)) return { usual: first(d, f) }; const t = firsts(d, f); if (!d.hotInsulation) return { usual: bareCase(d) ? 0 : Math.min(...t) }; let usual = Infinity, early = segmentsOf(d).n > 1 ? 0 : Infinity;
+  const z = insulationZones(d); f.bb.cells!.forEach((q, j) => { const m = (q.from + q.to) / 2; if ((z.find((k) => m < k.to) ?? z[z.length - 1]).t === d.hotInsulation) early = Math.min(early, t[j]); else usual = Math.min(usual, t[j]); }); return { usual, early };
+}
 
 /** Where the case gets hottest: behind the charge, or at the ends of the motor, where the insulation is bare from ignition. */
-export interface Bond { tube: Spot; ends: Spot; peak: number; at: 'tube' | 'ends' }
+/** `early`: under the thicker insulation where the flame comes early, if there is any. */
+export interface Bond { tube: Spot; early?: Spot; ends: Spot; peak: number; at: 'tube' | 'ends' }
 /** `keep`: takes the temperatures of the metal at both places, for what a hot wall still holds (hotwall.ts). `known`: the ends of the motor, where they are solved already. A crack in the charge changes nothing there. */
-export function bondOf(d: MotorDesign, f: Firing, metal: Solid = STEEL, fine = 1, keep?: { tube: Trace; ends: Trace }, known?: Spot): Bond {
-  const solve = solver(d, f, metal, fine), tube = solve({ t: d.insulation, from: first(d, f), flow: FLOW.tube }, undefined, keep?.tube), ends = known ?? solve({ t: endInsulOf(d), from: 0, flow: FLOW.ends }, undefined, keep?.ends); return { tube, ends, peak: Math.max(tube.peak, ends.peak), at: ends.peak > tube.peak ? 'ends' : 'tube' };
+export function bondOf(d: MotorDesign, f: Firing, metal: Solid = STEEL, fine = 1, keep?: { tube: Trace; early?: Trace; ends: Trace }, known?: Spot): Bond {
+  const solve = solver(d, f, metal, fine), at = contacts(d, f), tube = solve({ t: d.insulation, from: at.usual, flow: FLOW.tube }, undefined, keep?.tube), early = at.early === undefined ? undefined : solve({ t: d.hotInsulation!, from: at.early, flow: FLOW.tube }, undefined, keep?.early), top = Math.max(tube.peak, early?.peak ?? 0), ends = known ?? solve({ t: endInsulOf(d), from: 0, flow: FLOW.ends }, undefined, keep?.ends); return { tube, ...(early ? { early } : {}), ends, peak: Math.max(top, ends.peak), at: ends.peak > top ? 'ends' : 'tube' };
 }
 /** The hottest the case gets behind its insulation, °C, for a firing that starts at the temperature of the motor. */
 export const bondPeakOf = (d: MotorDesign, f: Firing, metal: Solid = STEEL) => bondOf(d, f, metal).peak;
@@ -178,7 +194,7 @@ export interface ThroatMetal { end: number; peak: number; when: number; rising: 
 const when = (times: number[], t: number) => { const x = Math.max(0, Math.min(times[times.length - 1] - 1e-9, t)); let a = 0, b = times.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (times[m] <= x) a = m; else b = m; } return [a, (x - times[a]) / (times[b] - times[a])] as const; };
 /** Solves places of the nozzle of one motor. The metal behind the throat gets hottest late, so that place is followed for longer than the pictures need. */
 function nozzleSolver(d: MotorDesign, f: Firing) {
-  const P = propOf(d), gas = gasIn(d, f), film = bartz(1, d.throatD, P), shown = steps(NOZZLE_GRID, 0, gas, gas.end + COOL), later = Array.from({ length: LATER }, (_, i) => gas.end + COOL + 1500 * (d.caseOd / 200) ** 2 * ((i + 1) / LATER) ** 1.5); // the time that heat takes grows as the square of the size
+  const P = propOf(d), gas = gasIn(d, f), film = bartz(1, each(d, d.throatD), P), shown = steps(NOZZLE_GRID, 0, gas, gas.end + COOL), later = Array.from({ length: LATER }, (_, i) => gas.end + COOL + 1500 * (d.caseOd / 200) ** 2 * ((i + 1) / LATER) ** 1.5); // the time that heat takes grows as the square of the size
   return (q: Station): Run & { behind: ThroatMetal | null } => {
     const layers = q.layers, cells = cellsOf(layers, 48), X = [0]; layers.forEach((l, j) => { const a = X[X.length - 1]; for (let i = 1; i <= cells[j]; i++) X.push(a + (l.t * i) / cells[j]); });
     const at = Array.from({ length: DEPTHS }, (_, i) => Math.max(1, X.findIndex((v) => v >= Math.min(X[X.length - 1], (60 * i) / (DEPTHS - 1)) - 1e-9))), share = at.map((j, i) => Math.min(1, ((60 * i) / (DEPTHS - 1) - X[j - 1]) / (X[j] - X[j - 1])));

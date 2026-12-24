@@ -26,8 +26,8 @@ import { hoopLame, pLame, tLame } from '../pv.ts';
 import { gauss, rng } from '../stack.ts';
 import { bondPeakOf } from './heat.ts';
 import { LOST_AFTER, NO_JET, bothWalls, burnsOut, counts, getsWarm, hotWall, sayLost, type HotWall, type Kept, type Where } from './hotwall.ts';
-import { burningAreas, caseRi, closureStrength, endInsulOf, fire, grainOd, metalOf, strengths, wallStrengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
-import { CASE_METALS, FIBRE_E, TOUGH } from './stock.ts';
+import { aheadOf, burningAreas, cracksIn, caseRi, closureStrength, endInsulOf, fire, grainOd, metalOf, strengths, wallStrengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { CASE_METALS, FIBRE_E, TOUGH, familyOf } from './stock.ts';
 
 export type RouteKey = 'weld' | 'flow' | 'bar' | 'wound';
 export type Look = 'none' | 'pt' | 'rt' | 'ut' | 'both';
@@ -81,7 +81,7 @@ export const REPAIR = { cost: 600, days: 1.5, again: 0.1 };
 const matOf = (d: MotorDesign) => (Object.hasOwn(CASE_METALS, d.caseMat ?? 'd6ac') ? d.caseMat ?? 'd6ac' : 'd6ac'), USUAL_LOOK: Record<RouteKey, Look> = { weld: 'rt', flow: 'pt', bar: 'pt', wound: 'ut' };
 export const isWound = (d: MotorDesign) => metalOf(d).look === 'wound';
 /** The routes for a material: a weld needs a metal that can be welded (SITE), and titanium is not flow formed here (GAME). */
-export const routesFor = (mat: string): RouteKey[] => (!Object.hasOwn(TOUGH, mat) ? ['wound'] : [...(TOUGH[mat].weld ? ['weld' as const] : []), ...(mat === 'titanium' ? [] : ['flow' as const]), 'bar']);
+export const routesFor = (mat: string): RouteKey[] => (!Object.hasOwn(TOUGH, mat) ? ['wound'] : [...(TOUGH[mat].weld ? ['weld' as const] : []), ...(familyOf(mat) === 'ti' ? [] : ['flow' as const]), 'bar']);
 /** Penetrant needs a metal surface. */
 export const looksFor = (route: RouteKey): Look[] => (route === 'wound' ? ['none', 'rt', 'ut', 'both'] : ['none', 'pt', 'rt', 'ut', 'both']);
 /** What a material gets when the player has not chosen: welded and X-rayed, or without a seam if it cannot be welded. */
@@ -98,7 +98,7 @@ const ETA: Record<Look, number> = { none: 0.65, pt: 0.65, rt: 0.9, ut: 0.9, both
  * The strength that the metal really has after the route ÷ that of the library. The weld of 2219 loses 28% to the heat: the 0.65 of its stock
  * entry, read as this loss × the 0.90 of an X-rayed joint (GAME reading). Thick aluminium bar cools slowly in the quench: 0.88 (GAME).
  */
-export const realShare = (mat: string, route: RouteKey) => (route === 'weld' ? CASE_METALS[mat].eff / 0.9 : route === 'bar' && (mat === 'aluminium' || mat === 'al2219') ? 0.88 : 1);
+export const realShare = (mat: string, route: RouteKey) => (route === 'weld' ? CASE_METALS[mat].eff / 0.9 : route === 'bar' && familyOf(mat) === 'al' ? 0.88 : 1);
 export const jointEffOf = (mat: string, m: Make) => +(realShare(mat, m.route) * (m.route === 'weld' ? ETA[m.look] : 1)).toFixed(4);
 /** Change how the motor is made. The result is always legal for the material, and carries the joint efficiency of the route and its inspection. */
 export function setMake(d: MotorDesign, change: Partial<Make>): MotorDesign { const mat = matOf(d), make = legalMake(mat, { ...makeOf(d), ...change }); return { ...d, make, jointEff: jointEffOf(mat, make) }; }
@@ -122,7 +122,7 @@ export interface Basis {
 }
 const load = (f: Firing) => f.frames.reduce((m, q) => Math.max(m, q.pHead), 0);
 /** The hottest the case gets, °C, behind a crack whose tip runs `depth` mm ahead of the burning surface. */
-export const wallHeat = (d: MotorDesign, f: Firing, depth: number) => bondPeakOf(d, depth > 0 ? { ...f, frames: f.frames.map((q) => ({ ...q, y: q.y + depth, yAft: q.yAft + depth })) } : f, metalOf(d).heat);
+export const wallHeat = (d: MotorDesign, f: Firing, depth: number) => bondPeakOf(d, aheadOf(f, depth), metalOf(d).heat);
 const headsOf = (bb: BurnBack, f: Firing) => { const q = f.frames; let i = 0; return bb.steps.map((s) => { while (i < q.length - 2 && q[i + 1].y <= s.y) i++; const a = q[i], c = q[i + 1] ?? a; return a.pHead + (c.pHead - a.pHead) * Math.min(1, Math.max(0, (s.y - a.y) / (c.y - a.y || 1))); }); };
 /** Does the heat get to the case of a sound motor before the burn ends, on any day? In most designs it does not. */
 const warms = (walls: Basis['walls']) => walls.some((q) => getsWarm(q.sound));
@@ -139,7 +139,7 @@ const curved = (b: Basis, v: number[], T: number) => { const w = b.temps[2] - b.
 export const peakAt = (b: Basis, T: number) => Math.exp(between(b, b.peak.map((p) => Math.log(Math.max(1e-6, p))), T));
 /** The peak with these cracks ÷ the peak without them. */
 export function crackRise(d: MotorDesign, b: Basis, c: Cracks | undefined) {
-  if (!c) return 1; let most = 0; const all = burningAreas(b.bb, d.grainLength, c); b.bb.steps.forEach((s, i) => { if (s.burnArea > 0) most = Math.max(most, b.level[i] * (all[i] / s.burnArea) ** b.power[i]); }); return most || 1;
+  if (!c) return 1; let most = 0; const all = burningAreas(b.bb, d.grainLength, cracksIn(d, c)); b.bb.steps.forEach((s, i) => { if (s.burnArea > 0) most = Math.max(most, b.level[i] * (all[i] / s.burnArea) ** b.power[i]); }); return most || 1;
 }
 
 // ---- what can hide in a case ----
@@ -219,7 +219,7 @@ export function coldStrain(d: MotorDesign, b: Basis) {
   const dT = Math.min(0, b.cold - 60), strain = thermalBoreStrain({ boreD: equalBore(b), od: grainOd(d), alphaP: 1e-4, alphaC: expand(d), dT } as GrainStructInputs) * (d.port.kind === 'circular' ? 1 : KT); return { strain, capability: strainCapability(b.cold, PROPELLANT_CLASSES[0]) / 100 };
 }
 /** The chance that a charge comes out with a crack: 4% from handling, and more when a thick web shrinks far from its case. GAME, on the strain above. */
-export const crackChance = (d: MotorDesign, b: Basis) => { const s = coldStrain(d, b); return 0.04 + 0.4 * normCdf(Math.log(Math.max(1e-9, (1.5 * s.strain) / s.capability)) / 0.4); };
+export const crackChance = (d: MotorDesign, b: Basis) => { if (d.port.kind === 'end') return 0.04; const s = coldStrain(d, b); return 0.04 + 0.4 * normCdf(Math.log(Math.max(1e-9, (1.5 * s.strain) / s.capability)) / 0.4); };
 export function newCharge(d: MotorDesign, b: Basis, seed: number, unit: number, go: number, chance = crackChance(d, b)): ChargeFlaw | null {
   const r = stream(seed, SUBJECT.charge, unit, go), k = r(), u = { bore: r(), xray: r() }, n = 1 + Math.floor(3 * r()), s = r(), g = g3(r), arc = 40 + 100 * r();
   if (k < chance) return { kind: 'crack', count: n, share: 0.2 + 0.8 * s, depth: Math.min(b.bb.web, 0.012 * d.caseOd * Math.exp(0.8 * g)), arc: 0, u };
@@ -239,9 +239,10 @@ export function crackLimit(d: MotorDesign, b: Basis, T: number, p = peakAt(b, T)
   return criticalCrack(openingStress(3.6, mechanicalBoreStrain(cool, alphaC * dT, boreD, od), E, mechanicalBoreStrain(boreStrainFromCase(m2, hoop, axial, p, 3500), hoop, boreD, od)), E, 1000);
 }
 /** Does the gas reach the case at ignition? A bad bond always lets it through, a crack when it runs. */
-export const opens = (d: MotorDesign, b: Basis, f: ChargeFlaw, T: number) => f.kind === 'unbond' || f.depth >= Math.min(b.bb.web, crackLimit(d, b, T));
+export const opens = (d: MotorDesign, b: Basis, f: ChargeFlaw, T: number) => f.kind === 'unbond' || (d.port.kind !== 'end' && f.depth >= Math.min(b.bb.web, crackLimit(d, b, T))); // a crack in the face of an end burner stays as deep as it is
 /** The burning surface that a flaw adds, as the cracks of fire(). A bad bond counts as the crack with the same surface at ignition. */
 export function asCracks(d: MotorDesign, b: Basis, f: ChargeFlaw, T: number): Cracks {
+  if (d.port.kind === 'end') { const L = d.grainLength, od = grainOd(d); return f.kind === 'unbond' ? { count: 0.5, across: (f.arc / 360) * Math.PI * od, depth: f.share * L, to: f.share * L } : { count: f.count * f.share, depth: f.depth }; } // the wall that came away, from the burning face forwards; or a crack in the face
   const w = b.bb.web; return f.kind === 'unbond' ? { count: ((f.arc / 360) * Math.PI * (grainOd(d) / 2) * f.share) / w, depth: w } : { count: f.count * f.share, depth: opens(d, b, f, T) ? w : f.depth };
 }
 

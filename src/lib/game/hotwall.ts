@@ -9,15 +9,15 @@
 
 import { RETENTION, retention } from '../allowables.ts';
 import { LATE, T_AIR, bareCase, bondOf, gasIn, throatMetal, type Spot, type ThroatMetal, type Trace } from './heat.ts';
-import { T_REF, closureOf, endInsulOf, metalOf, wallStrengths, type Firing, type MotorDesign, type Weak } from './motor.ts';
+import { T_REF, aheadOf, closureOf, endInsulOf, metalOf, wallStrengths, type Firing, type MotorDesign, type Weak } from './motor.ts';
 import { nozzleStations } from './outline.ts';
+import { familyOf as family } from './stock.ts';
 import type { Row } from './results.ts';
 
 /** The curve of each case metal: its family in the site's material library (a test compares them). */
-const FAMILY: Record<string, string> = { d6ac: 'steel', maraging: 'steel', s4130: 'steel', titanium: 'ti', aluminium: 'al', al2219: 'al', inconel: 'ni' };
 /** GAME. The site's curves end where a metal still has some strength. From there it falls in a straight line, to nothing at these temperatures (°C). */
 export const NOTHING_LEFT: Record<string, number> = { steel: 900, ti: 1000, al: 450, ni: 1200 };
-const isWound = (d: MotorDesign) => metalOf(d).look === 'wound', familyOf = (d: MotorDesign) => FAMILY[d.caseMat ?? 'd6ac'] ?? 'steel';
+const isWound = (d: MotorDesign) => metalOf(d).look === 'wound', familyOf = (d: MotorDesign) => { const f = family(d.caseMat ?? 'd6ac'); return f === 'wound' ? 'steel' : f; };
 /**
  * The share of its strength that the case keeps at a temperature. The site has no curve for a wound case: it counts as whole up to the fixed limit
  * of its resin, and as gone above it (GAME).
@@ -72,27 +72,30 @@ export const givesWay = (margin: number, start: number, left: number) => Math.ma
 export function burnsOut(d: MotorDesign, kept: Record<Where, Kept>, tempC: number, s: Record<'case' | 'dome', number>, p: number): boolean {
   const start = strengthLeft(d, tempC), wound = isWound(d), out = (q: Kept, cold: number) => (wound ? q.most > metalOf(d).maxT : givesWay(cold / p, start, q.left)); return out(kept.tube, s.case) || out(kept.ends, Math.min(s.case, s.dome));
 }
-/** A firing in which a crack or a bad bond lets the flame in `depth` mm ahead of the burning surface. With the whole web the insulation is bare from ignition. */
-const flawed = (f: Firing, depth: number): Firing => (depth > 0 ? { ...f, frames: f.frames.map((q) => ({ ...q, y: q.y + depth, yAft: q.yAft + depth })) } : f);
 
+/** Two places behind the charge as one: the hotter, with the least that either of them holds and the first moment at which either of them fails. */
+function worse(a: Hot, b: Hot): Hot {
+  const hot = b.peak > a.peak ? b : a, weak = b.least < a.least ? b : a, first = <V>(x: V | null, y: V | null, time: (v: V) => number) => (x === null ? y : y === null ? x : time(y) < time(x) ? y : x);
+  return { ...hot, end: Math.max(a.end, b.end), least: weak.least, at: weak.at, left: Math.min(a.left, b.left), most: Math.max(a.most, b.most), through: first(a.through, b.through, (m) => m.t), over: first(a.over, b.over, (t) => t) };
+}
 /**
  * The case through the burn and the soak after it. `depth`: how far a crack runs ahead of the burning surface, mm: 0 in a sound motor, the whole web
  * where the insulation is bare from ignition. `limit`: that of the material, or a lower one of the customer. `holds`: what the cold case and its domes
  * hold at 20 °C, MPa: as drawn, or as this one was built. Its `peak` is the wallHeat() of make.ts. Behind the charge the tube carries the pressure; beyond the charge the weaker of the domes and the tube.
  */
 export function hotWall(d: MotorDesign, f: Firing, depth = 0, limit = metalOf(d).maxT, holds: Record<Exclude<Weak, 'closure'>, number> = wallStrengths(d), fine = 1, ends: { spot?: Spot; trace: Trace } = { trace: {} as Trace }): HotWall {
-  const keep = { tube: {} as Trace, ends: ends.trace }, g = flawed(f, depth), bond = bondOf(d, g, metalOf(d).heat, fine, keep, ends.spot), gas = gasIn(d, f), most = LOADED * f.peak;
+  const keep = { tube: {} as Trace, early: {} as Trace, ends: ends.trace }, g = aheadOf(f, depth), bond = bondOf(d, g, metalOf(d).heat, fine, keep, ends.spot), gas = gasIn(d, f), most = LOADED * f.peak;
   const load = [...f.frames.map((q) => [q.t, q.pHead]), ...Array.from({ length: 20 }, (_, i) => gas.end + ((gas.off - gas.end) * (i + 1)) / 20).map((t) => [t, gas.p(t)])].filter(([, p]) => p > most), top = load.reduce((m, [, p]) => Math.max(m, p), 0), start = strengthLeft(d, f.tempC); // the frames of the burn, and the moment in which the chamber empties
-  const judge = (where: Where): Hot => {
-    const { t, T } = keep[where], cold = where === 'tube' ? holds.case : Math.min(holds.case, holds.dome); let j = 0, least = Infinity, left = 1, most = f.tempC, at: Moment = { t: 0, temp: f.tempC, p: 0 }, through: Moment | null = null, was: Moment | null = null, burst = false; const share = (q: Moment) => (cold * strengthLeft(d, q.temp)) / q.p, enough = Math.min(1, (cold * start) / top), gives = (q: Moment) => q.temp > f.tempC + WARM && share(q) < enough; // the rule of givesWay(), moment by moment
+  const judge = (where: Where | 'early'): Hot => {
+    const { t, T } = keep[where], cold = where !== 'ends' ? holds.case : Math.min(holds.case, holds.dome); let j = 0, least = Infinity, left = 1, most = f.tempC, at: Moment = { t: 0, temp: f.tempC, p: 0 }, through: Moment | null = null, was: Moment | null = null, burst = false; const share = (q: Moment) => (cold * strengthLeft(d, q.temp)) / q.p, enough = Math.min(1, (cold * start) / top), gives = (q: Moment) => q.temp > f.tempC + WARM && share(q) < enough; // the rule of givesWay(), moment by moment
     for (const [s, p] of load) {
       while (j < t.length - 2 && t[j + 1] <= s) j++; const now: Moment = { t: s, temp: T[j] + Math.min(1, (s - t[j]) / (t[j + 1] - t[j])) * (T[j + 1] - T[j]), p }, x = share(now); if (x < least) { least = x; at = now; } most = Math.max(most, now.temp); if (now.temp > f.tempC + WARM) left = Math.min(left, (strengthLeft(d, now.temp) / start) * (top / p));
       if (p > cold) burst = true; // too much for the cold wall: this motor is gone before any heat can count
       if (!through && !burst && gives(now)) { let a = was ?? now, b = now; for (let i = 0; i < 20; i++) { const m = { t: (a.t + b.t) / 2, temp: (a.temp + b.temp) / 2, p: (a.p + b.p) / 2 }; if (gives(m)) b = m; else a = m; } through = b; } was = now;
     }
-    const i = T.findIndex((v) => v > limit); return { ...bond[where], least, at, left, most, through, over: i < 0 ? null : i ? t[i - 1] + ((limit - T[i - 1]) / (T[i] - T[i - 1])) * (t[i] - t[i - 1]) : 0 };
+    const i = T.findIndex((v) => v > limit); return { ...bond[where]!, least, at, left, most, through, over: i < 0 ? null : i ? t[i - 1] + ((limit - T[i - 1]) / (T[i] - T[i - 1])) * (t[i] - t[i - 1]) : 0 };
   };
-  ends.spot = bond.ends; const tube = judge('tube'), tip = judge('ends'), of = { tube, ends: tip }, weak: Where = tip.least < tube.least ? 'ends' : 'tube', hot = bond.at, first = (time: (h: Hot) => number | null | undefined) => (['tube', 'ends'] as const).filter((w) => time(of[w]) != null).sort((a, b) => time(of[a])! - time(of[b])!)[0];
+  ends.spot = bond.ends; const tube = bond.early ? worse(judge('tube'), judge('early')) : judge('tube'), tip = judge('ends'), of = { tube, ends: tip }, weak: Where = tip.least < tube.least ? 'ends' : 'tube', hot = bond.at, first = (time: (h: Hot) => number | null | undefined) => (['tube', 'ends'] as const).filter((w) => time(of[w]) != null).sort((a, b) => time(of[a])! - time(of[b])!)[0];
   const gone = first((h) => h.through?.t), past = first((h) => h.over), lost: Lost | null = gone ? { how: 'through', where: gone, after: of[gone].through!.t - gas.end, ...of[gone].through! } : past ? { how: 'over', where: past, t: of[past].over!, after: of[past].over! - gas.end, temp: limit, p: gas.p(of[past].over!) } : null;
   return { tube, ends: tip, start: f.tempC, burnEnd: gas.end, limit, least: of[weak].least, at: of[weak].at, weak, end: of[hot].end, peak: of[hot].peak, when: of[hot].when, hot, lost };
 }

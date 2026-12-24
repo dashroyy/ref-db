@@ -20,11 +20,17 @@ export const CASE_METALS: Record<string, CaseStock> = {
   titanium: { name: 'Titanium 6Al-4V', lib: 'Ti-6Al-4V (Gr 5)', uts: 950, rho: 4430, eff: 0.9, maxT: 400, heat: { k: 6.7, rho: 4430, cp: 526 }, look: 'metal', color: 0xa89f97 },
   aluminium: { name: 'Aluminium 7075-T6, no weld', lib: 'Al 7075-T6', uts: 570, rho: 2810, eff: 1, maxT: 120, heat: { k: 130, rho: 2800, cp: 900 }, look: 'metal', color: 0xdfe5ea },
   al2219: { name: 'Aluminium 2219-T87', lib: 'Al 2219-T87', uts: 476, rho: 2840, eff: 0.65, maxT: 200, heat: { k: 120, rho: 2840, cp: 864 }, look: 'metal', color: 0xd2d8dc },
+  cdv: { name: '15CDV6 steel', lib: '15CDV6 (1.7734)', uts: 980, rho: 7800, eff: 0.9, maxT: 400, heat: { k: 46, rho: 7800, cp: 460 }, look: 'metal', color: 0xb1b9bf },
+  tista: { name: 'Titanium 6Al-4V, aged', lib: 'Ti-6Al-4V (STA)', uts: 1170, rho: 4430, eff: 0.9, maxT: 350, heat: { k: 6.7, rho: 4430, cp: 526 }, look: 'metal', color: 0xa39a92 },
+  al6061: { name: 'Aluminium 6061-T6', lib: 'Al 6061-T6', uts: 310, rho: 2700, eff: 0.65, maxT: 150, heat: { k: 167, rho: 2700, cp: 900 }, look: 'metal', color: 0xd8dee3 },
   inconel: { name: 'Inconel 718', lib: 'Inconel 718', uts: 1375, rho: 8190, eff: 0.9, maxT: 700, heat: { k: 11.4, rho: 8190, cp: 435 }, look: 'metal', color: 0xb5aa9b },
   carbon: { name: 'Wound carbon/epoxy (T700)', uts: wound(4900), rho: 1560, eff: 1, maxT: 120, heat: { k: 0.8, rho: 1560, cp: 1000 }, look: 'wound', color: 0x3b3f44 },
   aramid: { name: 'Wound aramid/epoxy', uts: wound(3600), rho: 1344, eff: 1, maxT: 150, heat: { k: 0.5, rho: 1344, cp: 1200 }, look: 'wound', color: 0xc9a548 },
   glass: { name: 'Wound S-2 glass/epoxy', uts: wound(4000), rho: 1956, eff: 1, maxT: 130, heat: { k: 0.6, rho: 1956, cp: 977 }, look: 'wound', color: 0xb9c7ae },
 };
+
+/** The family of a case metal: the rules of the shop and the strength when hot go by it, not by the key, so a new metal needs no new rule. */
+export const familyOf = (mat: string): 'steel' | 'ti' | 'al' | 'ni' | 'wound' => { const m = CASE_METALS[mat] ?? CASE_METALS.d6ac; return m.look === 'wound' ? 'wound' : m.rho < 3000 ? 'al' : m.rho < 5000 ? 'ti' : m.maxT > 500 ? 'ni' : 'steel'; };
 
 export interface InsulStock extends Stock { heat: Solid; char: number; erosion: number } // °C, onset of charring; mm/s worn away in moderate flow
 export const INSULATION: Record<string, InsulStock> = {
@@ -37,6 +43,7 @@ export const INSULATION: Record<string, InsulStock> = {
 export interface HotStock extends Stock { heat: Solid; wear: number; look: 'graphite' | 'weave' | 'metal'; color: number }
 export const INSERTS: Record<string, HotStock> = {
   graphite: { name: 'Bulk graphite', lib: 'Bulk graphite (ATJ / POCO)', heat: { k: 95, rho: 1750, cp: 710 }, wear: 1, look: 'graphite', color: 0x3a3d42 },
+  fine: { name: 'Fine-grained graphite', lib: 'Graphite SIGRAFINE R4550 (isostatic)', heat: { k: 105, rho: 1830, cp: 710 }, wear: 0.75, look: 'graphite', color: 0x34373c }, // wear: a game value, the library has none
   cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200 }, wear: 0.4, look: 'weave', color: 0x3c3a3a },
   tungsten: { name: 'Tungsten', lib: 'Tungsten (pure, wrought)', heat: { k: 170, rho: 19300, cp: 134 }, wear: 0.1, look: 'metal', color: 0x8f949a },
   cphen: { name: 'Carbon phenolic', lib: 'Carbon phenolic (ablative)', heat: { k: 0.8, rho: 1450, cp: 1600 }, wear: 1.8, look: 'weave', color: 0x33302e },
@@ -57,6 +64,7 @@ export const TOUGH: Record<string, Toughness> = {
   d6ac: { fty: 1310, kic: 70, E: 205e3, nu: 0.29, alpha: 13.2e-6, weld: true, cut: 3, cold: 0.8 }, maraging: { fty: 1690, kic: 100, E: 186e3, nu: 0.29, alpha: 9.7e-6, weld: true, cut: 3, cold: 0.8 },
   s4130: { fty: 517, kic: 110, E: 205e3, nu: 0.29, alpha: 12.2e-6, weld: true, cut: 4, cold: 0.8 }, titanium: { fty: 880, kic: 75, E: 114e3, nu: 0.34, alpha: 8.6e-6, weld: true, cut: 2, cold: 1 },
   aluminium: { fty: 500, kic: 26, E: 72e3, nu: 0.33, alpha: 23.4e-6, weld: false, cut: 4, cold: 1 }, al2219: { fty: 393, kic: 29.7, E: 73e3, nu: 0.33, alpha: 22.3e-6, weld: true, cut: 4, cold: 1 },
+  cdv: { fty: 790, kic: 90, E: 205e3, nu: 0.29, alpha: 12.5e-6, weld: true, cut: 4, cold: 0.85 }, tista: { fty: 1100, kic: 43, E: 114e3, nu: 0.33, alpha: 8.6e-6, weld: true, cut: 2, cold: 0.9 }, al6061: { fty: 275, kic: 29, E: 69e3, nu: 0.33, alpha: 23.6e-6, weld: true, cut: 5, cold: 1 },
   inconel: { fty: 1100, kic: 110, E: 200e3, nu: 0.29, alpha: 13e-6, weld: true, cut: 1, cold: 1 },
 };
 /** Stiffness of the fibres of a wound case, MPa: the values of the composite-cases page. */
@@ -79,6 +87,7 @@ export const BOLT_CLASS: Record<string, number> = { '8.8': 800, '10.9': 1040, '1
 export interface Springy { E: number; nu: number; fy: number }
 export const ELASTIC: Record<string, Springy> = {
   d6ac: { E: 205000, nu: 0.29, fy: 1310 }, maraging: { E: 186000, nu: 0.29, fy: 1690 }, s4130: { E: 205000, nu: 0.29, fy: 517 }, titanium: { E: 114000, nu: 0.34, fy: 880 }, aluminium: { E: 72000, nu: 0.33, fy: 500 }, al2219: { E: 73000, nu: 0.33, fy: 393 }, inconel: { E: 200000, nu: 0.29, fy: 1100 },
+  cdv: { E: 205000, nu: 0.29, fy: 790 }, tista: { E: 114000, nu: 0.33, fy: 1100 }, al6061: { E: 69000, nu: 0.33, fy: 275 },
   al: { E: 72000, nu: 0.33, fy: 500 }, ti: { E: 114000, nu: 0.34, fy: 880 }, steel: { E: 205000, nu: 0.29, fy: 517 },
 };
 /**

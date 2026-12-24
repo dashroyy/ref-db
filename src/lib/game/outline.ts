@@ -9,6 +9,7 @@ import { heatRatio } from '../nozzle.ts';
 import type { Space } from './chamber.ts';
 import { STATIONS, type Station } from './heat.ts';
 import { caseRi, closureOf, coneOf, domeWallOf, endInsulOf, grainOd, insertOf, metalOf, ringOf, segmentsOf, strengths, type MotorDesign } from './motor.ts';
+import { at200, sizeOf } from './size.ts';
 import { INSERTS } from './stock.ts';
 
 export type Pt = [x: number, r: number]; // mm
@@ -20,13 +21,7 @@ export const wallAt = (path: Pt[], x: number) => { for (let i = 1; i < path.leng
 /** Volume of a closed outline turned about the axis, mm³. */
 export const volumeOf = (o: Pt[]) => { let v = 0; for (let i = 0; i < o.length; i++) { const [x, r] = o[i], [X, R] = o[(i + 1) % o.length]; v += (x * R - X * r) * (r + R); } return Math.abs((v * Math.PI) / 3); };
 
-export const sizeOf = (d: MotorDesign) => d.caseOd / 200;
-/** The same motor with a case of 200 mm. The bolts keep their own size. */
-export const at200 = (d: MotorDesign): MotorDesign => {
-  const k = 1 / sizeOf(d); if (k === 1) return d;
-  const port = Object.fromEntries(Object.entries(d.port).map(([a, v]) => [a, typeof v === 'number' && a !== 'points' && a !== 'slots' ? v * k : v])) as unknown as MotorDesign['port'];
-  return { ...d, caseOd: 200, wall: d.wall * k, insulation: d.insulation * k, ...(d.endInsulation === undefined ? {} : { endInsulation: d.endInsulation * k }), grainLength: d.grainLength * k, throatD: d.throatD * k, exitD: d.exitD * k, port };
-};
+export { at200, sizeOf };
 const domeDepth = (d: MotorDesign) => 100 * (d.dome ?? 0.5); // of a 200 mm case
 /** Depth of the outside of the dome, and the far end of the tube at the head (mm). */
 export const domeOf = (d: MotorDesign) => ({ depth: domeDepth(d) * sizeOf(d) + d.wall, x: -d.grainLength / 2 - 10 * sizeOf(d) });
