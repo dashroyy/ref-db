@@ -1,0 +1,36 @@
+// The window that gives the motor as a printable model: a drawing of it, its parts in the order in which they go together, a few choices, and one button. The way in is easy to miss, on purpose.
+import type { MotorDesign } from '../lib/game/motor.ts';
+import type { Pt } from '../lib/game/outline.ts';
+import { h } from './dom.ts';
+import { ABOUT, PRINT, printFile, printSet, type Part, type PrintSet } from './print.ts';
+import { makeWindow } from './report.ts';
+
+const LENGTHS = [100, 150, 200, 250, 300], GAPS: [number, string][] = [[0.1, '0.1 mm, tight'], [0.2, '0.2 mm, usual'], [0.3, '0.3 mm, loose'], [0.4, '0.4 mm, very loose']];
+/** The model cut along its axis, to scale, or drawn apart: every part in its colour. */
+function drawing(s: PrintSet): string {
+  const f = (v: number) => v.toFixed(2), all = s.parts.flatMap((p) => p.o.map(([x, r]): Pt => [x, r + p.ring])), x0 = Math.min(...all.map((q) => q[0])), x1 = Math.max(...all.map((q) => q[0])), R = Math.max(...all.map((q) => q[1])), pad = R * 0.12;
+  const line = (p: Part, up: 1 | -1, mid: number, side: 1 | -1) => `<path d="M${p.o.map(([x, r]) => `${f(x)} ${f(-up * (mid + side * r))}`).join('L')}Z" fill="${p.color}"/>`;
+  const shapes = s.parts.map((p) => (p.n > 1 ? ([1, -1] as const).flatMap((side) => (p.n % 2 ? [line(p, 1, p.ring, side)] : [line(p, 1, p.ring, side), line(p, -1, p.ring, side)])).join('') : line(p, 1, 0, 1) + line(p, -1, 0, 1))).join('');
+  return `<svg viewBox="${f(x0 - pad)} ${f(-R - pad)} ${f(x1 - x0 + 2 * pad)} ${f(2 * (R + pad))}" role="img" aria-label="The model cut along its axis, every part in its own colour"><g stroke="#17191b" stroke-width="0.7" vector-effect="non-scaling-stroke" stroke-linejoin="round">${shapes}</g></svg>`;
+}
+const HOW: Record<string, string> = { case: 'Start with it', closure: 'Into the case from the rear, with all that is in it' };
+
+/** `design`: the motor on the bench, asked for when the window opens. */
+export function makePrintBox(design: () => MotorDesign) {
+  const win = makeWindow('print', 'Print this motor'), o = { ...PRINT }; let job = 0, set: PrintSet | null = null;
+  const pick = (label: string, list: [string, string][], now: string, to: (v: string) => void) => h('label', { className: 'field' }, h('span', {}, label), h('select', { onchange: (e: Event) => { to((e.currentTarget as HTMLSelectElement).value); paint(); } }, ...list.map(([v, t]) => h('option', { value: v, selected: v === now }, t))));
+  const pic = h('div', { className: 'print-pic' }), facts = h('p', { 'aria-live': 'polite' }), rows = h('tbody'), said = h('div'), save = h('button', { type: 'button', className: 'main', onclick: () => void give() }, 'Download 3MF');
+  const name = () => design().name || 'Motor';
+  const paint = () => { const mine = ++job; save.disabled = true; facts.textContent = 'Working it out …'; setTimeout(() => {
+    if (mine !== job || !win.box.open) return; try { set = printSet(design(), o); } catch { set = null; } if (!set) { facts.textContent = 'This motor cannot be made into a model.'; pic.replaceChildren(); rows.replaceChildren(); return; } const s = set, n = s.parts.reduce((q, p) => q + (p.n > 1 ? p.meshes.length : 1), 0);
+    pic.innerHTML = drawing(s); facts.textContent = `Scale 1:${(1 / s.scale).toFixed(1)}. ${n} parts, a case of ${s.size.toFixed(0)} mm across. The thinnest wall is ${s.thinnest.mm.toFixed(1)} mm (${s.thinnest.name.toLowerCase()})${s.thinnest.mm < 0.8 ? ': print it larger, or with a fine nozzle or in resin' : ''}.`;
+    rows.replaceChildren(...s.parts.map((p, i) => h('tr', {}, h('td', {}, String(i + 1)), h('td', {}, h('i', { className: 'chip', 'aria-hidden': 'true', style: `background:${p.color}` } as never), p.name), h('td', { className: 'n' }, p.n > 1 ? String(p.meshes.length) : '1'), h('td', {}, HOW[p.key] ?? (p.from ? `Into the ${p.inside} from the ${p.from}` : 'Print it in place')))));
+    said.replaceChildren(...s.notes.map((t) => h('p', {}, t))); said.hidden = !s.notes.length; save.disabled = false;
+  }, 20); };
+  const give = async () => { if (!set) return; save.disabled = true; const b = await printFile(set, o, name()), a = h('a', { href: URL.createObjectURL(new Blob([b as BlobPart], { type: 'model/3mf' })), download: `${name().replace(/[^\w-]+/g, '-')}.3mf` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); save.disabled = false; };
+  const build = () => win.body.replaceChildren(
+    h('p', {}, 'One file with every part as a separate solid, in its own colour and in millimetres. Open it in the program of your printer.'), pic, facts,
+    h('div', { className: 'print-set' }, pick('Longest part', LENGTHS.map((v) => [String(v), `${v} mm`]), String(o.longest), (v) => { o.longest = +v; }), pick('Shape', [['cut', 'Cut open, a sector out'], ['whole', 'Whole']], o.cut ? 'cut' : 'whole', (v) => { o.cut = v === 'cut'; }), pick('Lying', [['plate', 'Side by side, to print'], ['together', 'Put together, to look at']], o.together ? 'together' : 'plate', (v) => { o.together = v === 'together'; }), pick('Gap between parts', GAPS.map(([v, t]) => [String(v), t]), String(o.gap), (v) => { o.gap = +v; }), save),
+    h('table', { className: 'print-parts' }, h('caption', {}, 'In the order in which they go together'), h('thead', {}, h('tr', {}, ...['No.', 'Part', 'Pieces', 'How it goes in'].map((t) => h('th', { scope: 'col' } as never, t)))), rows), said, h('p', { className: 'note' }, ABOUT));
+  return { open() { build(); win.open(); paint(); save.focus({ preventScroll: true }); } };
+}
