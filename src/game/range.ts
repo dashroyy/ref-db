@@ -155,7 +155,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   const HOURS = [
     { sun: 0.14, c: 0xa9c0ea, p: [-13, 17, -14], cl: [0.030, 0.036, 0.048], cs: [0.007, 0.0085, 0.012], cc: 0.515, wc: [0.040, 0.052, 0.074], ws: [0.012, 0.017, 0.026], fog: 0x0a0e15, dens: 0.012, env: 1, lamp: 1, beam: 1, l1: [-0.55, 0.6, -0.55], c1: [0.24, 0.28, 0.35], c2: [0.10, 0.12, 0.15], s: [0.024, 0.029, 0.041], hill: [0x05080c, 0x090d14], damp: 1 },
     { sun: 1.9, c: 0xffa468, p: [17, 5.4, -22], cl: [1.30, 0.56, 0.24], cs: [0.115, 0.105, 0.165], cc: 0.500, wc: [0.95, 0.44, 0.18], ws: [0.085, 0.095, 0.145], fog: 0x4a3a3c, dens: 0.0045, env: 1, lamp: 0.55, beam: 0.35, l1: [0.62, 0.2, -0.75], c1: [0.92, 0.46, 0.22], c2: [0.12, 0.15, 0.25], s: [0.075, 0.085, 0.145], hill: [0x17151d, 0x2f2730], damp: 0.75 },
-    { sun: 3.5, c: 0xfff0da, p: [13.5, 20, 15.5], cl: [1.06, 1.01, 0.93], cs: [0.135, 0.172, 0.235], cc: 0.512, wc: [0.88, 0.82, 0.66], ws: [0.31, 0.36, 0.38], fog: 0x86a3bd, dens: 0.0032, env: 1, lamp: 0, beam: 0, l1: [0.47, 0.7, 0.54], c1: [0.66, 0.69, 0.68], c2: [0.14, 0.17, 0.23], s: [0.22, 0.285, 0.39], hill: [0x2c4a4a, 0x47687a], damp: 0 },
+    { sun: 3.5, c: 0xfff0da, p: [13.5, 20, 15.5], cl: [1.06, 1.01, 0.93], cs: [0.135, 0.172, 0.235], cc: 0.512, wc: [0.92, 0.81, 0.50], ws: [0.40, 0.43, 0.31], fog: 0x7f9db6, dens: 0.0022, env: 1, lamp: 0, beam: 0, l1: [0.47, 0.7, 0.54], c1: [0.66, 0.69, 0.68], c2: [0.14, 0.17, 0.23], s: [0.22, 0.285, 0.39], hill: [0x2c4a4a, 0x47687a], damp: 0 },
   ] as const;
   /** What stands round the stand, as it shows in paint and steel: land, wood, the roof and the lamps. */
   const round = (q: (typeof HOURS)[number]) => (s: THREE.Scene) => {
