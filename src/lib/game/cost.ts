@@ -12,7 +12,11 @@ import { TOUGH } from './stock.ts';
 type Rate = [price: number, buy: number, work: number];
 /** £ per kg bought, and the work on the case ÷ that on a D6AC case by the same route. The work, and the days in plan.ts, are set so that no case is the best for most orders: a search over 30 orders checked it. */
 export const CASE: Record<string, [price: number, work: number]> = { d6ac: [12, 1], maraging: [40, 1.1], s4130: [4, 1], titanium: [48, 1.4], aluminium: [9, 0.8], cdv: [14, 1], tista: [55, 1.55], al6061: [5, 0.85], al2219: [14, 0.9], inconel: [55, 1.6], carbon: [80, 1.45], aramid: [60, 1.55], glass: [25, 1.35] };
-export const INSUL: Record<string, Rate> = { epdm: [25, 1.3, 500], epdmc: [30, 1.3, 520], nbr: [20, 1.3, 480], silicone: [40, 1.3, 460] };
+/** `lining`: the days to insulate a batch, for the set-up and for each case. Carbon-filled EPDM and silicone have to be thicker than the other two for the same case temperature, so what they save is work and days: a game value, set so that they win a few orders and not most. */
+export const INSUL: Record<string, Rate> = { epdm: [25, 1.3, 500], epdmc: [30, 1.3, 300], nbr: [20, 1.3, 480], silicone: [40, 1.3, 200] };
+export const LINING: Record<string, [number, number]> = { epdm: [3, 0.4], epdmc: [2, 0.25], nbr: [3, 0.4], silicone: [2, 0.15] };
+/** £ for the O-rings of a motor of 200 mm, against those of FKM, which are in the work of the assembly. GAME. A rubber with a wider range of temperature costs more: that range is all that sets them apart here. */
+export const SEAL: Record<string, number> = { fkm: 0, epdm: -20, nbr: -35, vmq: 60 };
 export const HOT: Record<string, Rate> = { graphite: [40, 2.5, 220], fine: [90, 2.5, 240], cc: [500, 1.6, 900], tungsten: [80, 2, 1100], cphen: [120, 1.5, 420], sphen: [60, 1.5, 380], gphen: [90, 1.5, 320] };
 export const CLOSURE: Record<string, Rate> = { al: [9, 2.8, 320], ti: [48, 2.8, 760], steel: [4, 2.4, 380] };
 const CHARGE: Record<string, Rate> = { a: [24, 1.06, 900], b: [30, 1.06, 950], c: [38, 1.06, 1000], d: [22, 1.06, 900], e: [40, 1.06, 1050], f: [27, 1.06, 900] };
@@ -61,7 +65,7 @@ export function billOf(d: MotorDesign, mass: Masses, charge: number, qty: number
   const rows: Row[] = [
     { key: 'case', name: 'Case', once: q.tool * k * (0.5 + 0.5 * hard), each: newCase }, { key: 'look', name: 'Inspection of the case', once: 0, each: look.cost * size }, { key: 'proof', name: 'Proof test', once: m.proof ? PROOF.rig * k : 0, each: m.proof ? PROOF.cost * size : 0 },
     { key: 'insulation', name: 'Insulation', once: steps ? SHAPE.hot * k : 0, each: buy(own(INSUL, d.insul, 'epdm'), mass.insulation) + SHAPE.step * k * steps }, { key: 'charge', name: 'Charge', once: coreOf(d).cost * k, each: newCharge }, { key: 'chargeLook', name: 'Inspection of the charge', once: 0, each: seen.cost * size },
-    { key: 'nozzle', name: 'Nozzle', once: 0, each: buy(own(HOT, d.insert, 'graphite'), mass.throat, wn * (d.submerged ? NOZZLE.submerged : 1)) + buy(own(HOT, d.coneMat, 'cphen'), mass.cone, wn * (d.contour ? NOZZLE.contour : 1)) + (d.tubeL ? (NOZZLE.tube + NOZZLE.tubeEach * d.tubeL) * k : 0) }, { key: 'closures', name: 'Closures', once: 0, each: buy(shut, mass.closure + mass.plug, k) + joint + (N > 1 ? NOZZLE.hole * N : 0) }, { key: 'assembly', name: 'Assembly', once: 0, each: avg(ASSEMBLY * size, 0.85) },
+    { key: 'nozzle', name: 'Nozzle', once: 0, each: buy(own(HOT, d.insert, 'graphite'), mass.throat, wn * (d.submerged ? NOZZLE.submerged : 1)) + buy(own(HOT, d.coneMat, 'cphen'), mass.cone, wn * (d.contour ? NOZZLE.contour : 1)) + (d.tubeL ? (NOZZLE.tube + NOZZLE.tubeEach * d.tubeL) * k : 0) }, { key: 'closures', name: 'Closures', once: 0, each: buy(shut, mass.closure + mass.plug, k) + joint + (N > 1 ? NOZZLE.hole * N : 0) + own(SEAL, d.sealMat, 'fkm') * k }, { key: 'assembly', name: 'Assembly', once: 0, each: avg(ASSEMBLY * size, 0.85) },
   ];
   const once = rows.reduce((s, r) => s + r.once, 0), each = rows.reduce((s, r) => s + r.each, 0), rework = shop.repairs * REPAIR.cost * k + shop.scrapped * (newCase + look.cost * size) + (shop.burst + shop.stretched) * (newCase + (look.cost + PROOF.cost) * size) + shop.recast * (newCharge + seen.cost * size), total = once + each * n + rework;
   return { rows, once, each, rework, total, one: total / n, newCase, newCharge };
