@@ -552,7 +552,7 @@ function start() {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed; t += h;
       const heard = breathe(), dist = heard.dist, hit = range.step(h, t, firing, Fref(), calm, heat);
-      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; sound.boom(dist); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 2.5); }
+      if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; sound.boom(dist); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 3.4); }
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const now = firing && t >= 0 ? frameAt(firing, t) : null, live = !!now && !range.burst; readout(live ? now!.pHead : 0, live ? now!.F : 0, live ? now!.hoop : 0);
       num('count', firing && t < 0 && t > -4 ? `T − ${Math.ceil(-t)}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s` : '');

@@ -70,7 +70,7 @@ export function makeGround(scene: THREE.Scene) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(tilt.x, 1.0, tilt.y, 0.0)).xyz);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= mix(0.30, 1.0, max(sheen * sheen, 0.5 * uDamp));')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse *= shade; reflectedLight.directSpecular *= shade * (1.0 - 0.72 * sheen); /* a puddle shows the lamp as a small glint, which the mirror draws, and not as a white sheet */ reflectedLight.indirectDiffuse *= open_; reflectedLight.indirectSpecular *= open_;');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse *= shade; reflectedLight.directSpecular *= shade * (1.0 - 0.94 * sheen); /* a puddle shows the lamp as a small glint, which the mirror draws, and not as a white sheet */ reflectedLight.indirectDiffuse *= open_; reflectedLight.indirectSpecular *= open_;');
   };
   const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 72), groundM); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 1; scene.add(ground); // ground, hills and sky are drawn last, near to far, so that nothing hidden is worked out
 
