@@ -38,6 +38,7 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 /** The colour of a paint by its key. Null for bare metal, and for a key that is none. */
 export const paintAt = (key: string | undefined) => (key && key !== 'bare' && Object.hasOwn(PAINTS, key) ? hex(PAINTS[key].color) : null);
 export function roomOn(real: MotorDesign): Room {
-  const { L, Ro } = caseWall(real), size = sizeOf(real), n = clampsOn((L * size) / 1000), step = n > 1 ? (1.4 * L) / (n - 1) : 0, wide = n > 1 ? step - (60 + (Ro * size) / 10) / size : 1.7 * L, m = metalOf(real);
+  const { L, Ro } = caseWall(real), size = sizeOf(real), R = Ro * size, n = clampsOn((L * size) / 1000), step = n > 1 ? (1.4 * L) / (n - 1) : 0, free = step - (60 + R / 10) / size, m = metalOf(real);
+  const wide = n > 1 ? free - Math.max(0, Math.min(0.24 * free, (44 + R / 5) / size, free - 90)) : 1.7 * L; // a clamp stands well proud of the case, and seen from down the range it hides what is close beside it
   return { x: n > 2 && n % 2 ? -step / 2 : 0, wide, tall: wide < 240 ? 96 : 62, r: Ro, bare: hex(m.color), metal: m.look !== 'wound', paint: paintAt(real.paint) }; // three clamps have one in the middle, so the name stands beside it
 }
