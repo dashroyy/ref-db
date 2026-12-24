@@ -89,7 +89,10 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   const smoke = makeSmoke(2400), sparks = makeSparks(1200); scene.add(smoke.mesh, sparks.mesh); smoke.u.uFrom.value.copy(exit);
   smoke.u.uFlashAt.value.copy(flash.position);
 
-  const wind = new THREE.Vector3(0.9, 0, -0.35); let density = 1, lit = false, emitS = 0, emitK = 0, flashK = 0, power = 0, burstDone = false, fieldT = -1, chunks: { p: Piece; m: THREE.MeshStandardMaterial }[] = [], pieces: Piece[] = [];
+  // where a case burned through with the pressure still on: a glow at that place, with sparks and smoke. The jet, and what it would tear open, are not computed and not drawn
+  const spotC = document.createElement('canvas'); { spotC.width = spotC.height = 64; const c = spotC.getContext('2d')!, r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.16, 'rgba(255,220,170,.85)'); r.addColorStop(0.42, 'rgba(255,130,50,.24)'); r.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }
+  const leak = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(spotC), color: new THREE.Color(7, 3.2, 1.2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); leak.visible = false; scene.add(leak); let leakAt: { t: number; at: THREE.Vector3 } | null = null;
+  const wind = new THREE.Vector3(0.9, 0, -0.35); let density = 1, lit = false, emitS = 0, emitK = 0, emitL = 0, flashK = 0, power = 0, burstDone = false, fieldT = -1, chunks: { p: Piece; m: THREE.MeshStandardMaterial }[] = [], pieces: Piece[] = [];
   let cover = 0; // how much one layer of smoke hides, 0 to 1
   let fragMat = M.case.clone(), loose = false; // loose: only the aft end left
   const g = (s: number) => (rand() + rand() + rand() - 1.5) * s; // near-normal scatter
@@ -123,7 +126,7 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
   const reset = () => {
     land.uJet.value.z = 0; scorch.visible = false;
     smoke.clear(); sparks.clear(); for (const p of pieces) { dropView(p.mesh); scene.remove(p.mesh); p.mesh.traverse((o) => { if (p.mesh.type !== 'Group') (o as THREE.Mesh).geometry?.dispose(); }); } for (const c of chunks) c.m.dispose();
-    pieces = []; chunks = []; burstDone = false; flashK = power = emitS = emitK = 0; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
+    pieces = []; chunks = []; burstDone = false; leakAt = null; leak.visible = false; flashK = power = emitS = emitK = emitL = 0; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
   };
 
   /** Make the drawn motor again: whole, or only its far half so that the inside shows. */
@@ -152,13 +155,13 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
     smoke.u.uL1.value.set(...(q.l1 as unknown as [number, number, number])); smoke.u.uC1.value.set(...(q.c1 as unknown as [number, number, number])); smoke.u.uC2.value.set(...(q.c2 as unknown as [number, number, number])); smoke.u.uSky.value.set(...(q.s as unknown as [number, number, number])); plume.u.uAmb.value.set(...(q.c1.map((c, i) => 0.55 * c + 0.3 * q.c2[i] + q.s[i]) as [number, number, number]));
   };
   /** What comes out now: the flow, and the smoke worked out from the motor and the air. */
-  const setExhaust = (f: { a: Level; b: Level; k: number; shift: number } | null, s: Smoke | null, p: number) => {
-    plume.chamber(Math.log(p / P_AMB), prop.tFlame / 1000, motor.bore(open ? 1 : 0) / K, motor.bore(open ? 0 : 0.5) / K); if (f) plume.flow(f.a, f.b, f.k, f.shift); if (!s || !(s.total > 0)) { cover = 0; return; }
+  const setExhaust = (f: { a: Level; b: Level; k: number; shift: number } | null, s: Smoke | null, p: number, outside = P_AMB) => {
+    plume.chamber(Math.log(p / outside), prop.tFlame / 1000, motor.bore(open ? 1 : 0) / K, motor.bore(open ? 0 : 0.5) / K); if (f) plume.flow(f.a, f.b, f.k, f.shift); if (!s || !(s.total > 0)) { cover = 0; return; }
     const m = Math.max(1e-6, s.solids / Math.max(1e-6, prop.ash)), tone = 0.8 - 0.62 * Math.min(1, s.dark * 1.4); // m: the flow of gas, kg/s
     cover = 1 - Math.exp(-s.depth / 3.8); plume.u.uHaze.value = (3000 * K * s.haze) / m; plume.u.uSoot.value = (5000 * K * s.soot) / m; plume.u.uTone.value.set(tone, tone * 0.985, tone * 0.97); smoke.u.uTint.value.copy(plume.u.uTone.value);
   };
   return {
-    scene, field, setDesign, setWorld, setExhaust, cut: plume.section, cutU: plume.cutU, gasU: plume.gasU, see: plume.see, profile: plume.profile, setOpen, bore: (up: boolean) => motor.bore(open ? (up ? 1 : 0) : up ? 0 : 0.5), get size() { return K; }, get exposure() { return [1.35, 1.05, 0.78][hour]; }, get adapt() { return [1, 0.55, 0.15][hour]; }, exit, smoke, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
+    scene, field, setDesign, setWorld, setExhaust, /** A case that burns through at time t, at a place on the motor, m. */ leak(v: { t: number; at: THREE.Vector3 } | null) { leakAt = v; }, cut: plume.section, cutU: plume.cutU, gasU: plume.gasU, see: plume.see, profile: plume.profile, setOpen, bore: (up: boolean) => motor.bore(open ? (up ? 1 : 0) : up ? 0 : 0.5), get size() { return K; }, get exposure() { return [1.35, 1.05, 0.78][hour]; }, get adapt() { return [1, 0.55, 0.15][hour]; }, exit, smoke, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
     quality(q: { mirror: boolean; mirrorSize: number; steps: number; density: number; fireShadow: boolean; shadow: boolean }) {
       mirror.visible = q.mirror; mirror.getRenderTarget().setSize(q.mirrorSize, Math.round((q.mirrorSize * 9) / 16)); plume.u.uSteps.value = Math.round(q.steps * 0.85); /* the steps are closer together where the flame is, so fewer do */ density = q.density; fires[1].castShadow = q.fireShadow; lamps[0].castShadow = q.shadow;
     },
@@ -186,6 +189,11 @@ export function makeRange(first: MotorDesign, shared: Materials, env: THREE.Text
       }
       const h = Math.min(dt, 1 / 50), k = Math.max(1, Math.ceil(dt / h)); for (let i = 0; i < k; i++) stepPieces(pieces, dt / k);
       for (const c of chunks) { c.p.hot -= dt; c.m.emissiveIntensity = Math.max(0, Math.min(9, c.p.hot * 5)); if (c.p.hot > 0 && rand() < dt * 9 * density) { const q = c.p.mesh.position; smoke.add({ x: q.x, y: q.y, z: q.z, vx: g(0.5), vy: 0.8, vz: g(0.5), size: 0.05, grow: 0.75, life: 1.4 + rand() * 1.6, heat: 0.34, alpha: 0.18 }); } }
+      const thru = !!leakAt && !!f && t >= leakAt.t && !burstDone, left = thru ? (t < f!.burnTime ? 1 : Math.exp(-(t - f!.burnTime) / 2.5)) : 0; leak.visible = left > 0.02;
+      if (leak.visible) {
+        const s = design.caseOd / 200, warm = Math.min(1, (t - leakAt!.t) / 0.4); motor.group.updateMatrixWorld(); leak.position.copy(leakAt!.at); motor.group.localToWorld(leak.position); leak.scale.setScalar(0.34 * s * left * warm * (calm ? 1 : 1 + 0.12 * Math.sin(t * 47)));
+        if (left === 1) { emitL += dt * 60 * density; while (emitL > 1) { emitL--; sparks.add(leak.position.x + g(0.02), leak.position.y, leak.position.z + g(0.02), g(1.4), 2 + rand() * 4, 1 + g(2), 0.2 + rand() * 0.6, 0.002 + rand() * 0.003); if (rand() < 0.4) smoke.add({ x: leak.position.x, y: leak.position.y + 0.03, z: leak.position.z, vx: g(0.5), vy: 1.6 + rand(), vz: g(0.5), size: 0.04 * s, grow: 0.7, life: 1.6 + rand() * 1.6, heat: 0.25 * rand(), alpha: 0.3 }); } }
+      }
       smoke.step(dt, wind); sparks.step(dt);
       const armed = !!f && t < f.burnTime + 3, blink = armed && Math.sin(t * 7) > 0; beacon.intensity = blink ? 5 : 0; beaconM.color.setRGB(blink ? 9 : 0.12, blink ? 0.7 : 0.01, blink ? 0.3 : 0.01);
       return hit;

@@ -1,6 +1,6 @@
 // Keeps the solved flows of the motor on the stand and asks the background worker for the missing ones.
 import { between, jetOf, jobsFor, makeRunner, sketch, type FlowJob, type Level } from '../lib/game/exhaust.ts';
-import type { MotorDesign } from '../lib/game/motor.ts';
+import { P_AMB, type MotorDesign } from '../lib/game/motor.ts';
 import { nozzlePath, sizeOf } from './geometry.ts';
 
 export function makeFlow() {
@@ -17,11 +17,11 @@ export function makeFlow() {
   };
   const missing = () => { const s = store.get(key) ?? []; return jobs.filter((j) => !s.some((l) => l.p === j.p)); };
   return {
-    /** Solve for this motor, from its lowest useful pressure to `peak` MPa, the one nearest to `start` first. */
-    want(d: MotorDesign, peak: number, start: number, early = false) {
+    /** Solve for this motor, from its lowest useful pressure to `peak` MPa, the one nearest to `start` first. `outside`: MPa. */
+    want(d: MotorDesign, peak: number, start: number, early = false, outside = P_AMB) {
       if (!run) begin(); highest = peak; if (early && !beside) return; // on the page itself, only when it is needed
-      const { throatX, exitX } = nozzlePath(d), list = jobsFor(d, peak, start, { x: exitX - throatX, blend: 24 * sizeOf(d) }); jobs = list; if (!list.length) { key = ''; guess = null; run!([]); return; }
-      if (list[0].key !== key || !guess) { key = list[0].key; guess = sketch(list[0], jetOf(d, list[0].p)); } run!(missing());
+      const { throatX, exitX } = nozzlePath(d), list = jobsFor(d, peak, start, { x: exitX - throatX, blend: 24 * sizeOf(d) }, outside); jobs = list; if (!list.length) { key = ''; guess = null; run!([]); return; }
+      if (list[0].key !== key || !guess) { key = list[0].key; guess = sketch(list[0], jetOf(d, list[0].p, d.throatD, outside)); } run!(missing());
     },
     /** The flow at a chamber pressure. `shift` corrects ln(p) inside the nozzle where no solved case is that low or high. `solved` is false while only the stand-in is there. */
     at(p: number) { const s = store.get(key), f = s?.length ? { ...between(s, p)!, solved: true } : guess ? { a: guess, b: guess, k: 0, solved: false } : null; return f && { ...f, shift: Math.log(p / f.a.p) - f.k * Math.log(f.b.p / f.a.p) }; },
