@@ -16,8 +16,8 @@ const MORE = whole(['hitler', 'himmler', 'goebbels', 'goering', 'mengele', 'eich
   'putain', 'merde', 'connards?', 'salopes?', 'encules?', 'scheiss\\p{L}*', 'arschloch', 'fotzen?', 'hurens(ohn|ohne)', 'wichser', 'putas?', 'mierda', 'cabron(es)?', 'gilipollas', 'pendejos?', 'cazzo', 'stronz[oi]', 'vaffanculo', 'kurwa', 'chuj', 'jeba[cn]\\p{L}*', 'pierdol\\p{L}*', '(cyka )?bly[au][dt]', 'бля(д\\p{L}*)?', 'ху[ийяе]\\p{L}*', 'пизд\\p{L}*', 'еба[тнл]\\p{L}*', 'сук[аи]', 'мудак'].join('|'));
 /** Places, people and things that only look like one of these words. They are taken out before the name is looked at. */
 const FINE = /(?<!\p{L})(peniston[ei]?|shiitake|pornic|ficks?|focke?r?|fackel\p{L}*|facklers?|babich|moby dick|dick (rutan|smith|tracy|turpin)|pussy ?(willow|cat)s?|octopussy|(blue|great|coal|marsh|willow|crested|bearded) tits?|tit for tat|rape seeds?|(magna )?cum laude|\p{L}+-cum-\p{L}+|(rio|cerro|monte|pico) negro|\p{L}+['’]s dykes?|(black|van) dykes?|dyke (road|street)|maine coons?|coon rapids|åbo)(?!\p{L})/giu;
-/** Letters that look like a Latin one, each before its twin: small capitals, and those of the Cyrillic and the Greek alphabet, as they look in capitals. */
-const TWINS = new Map('ᴀaʙbᴄcᴅdᴇeꜰfɢgʜhɪiᴊjᴋkʟlᴍmɴnᴏoᴘpʀrꜱsᴛtᴜuᴠvᴡwʏyᴢzɑaɡgıiаaвbеeкkмmнhоoрpсcтtуyхxіiјjѕsαaβbεeζzηhιiκkμmνnοoρpτtυyχx'.match(/../gu)!.map((p) => [p[0], p[1]] as const));
+/** Letters that look like a Latin one, each before its twin: small capitals, and those of the Cyrillic and the Greek alphabet, as they look in capitals. So VΛLE is the same name as Vale. */
+const TWINS = new Map('ᴀaʙbᴄcᴅdᴇeꜰfɢgʜhɪiᴊjᴋkʟlᴍmɴnᴏoᴘpʀrꜱsᴛtᴜuᴠvᴡwʏyᴢzɑaɡgıiаaвbеeкkмmнhоoрpсcтtуyхxіiјjѕsαaβbεeζzηhιiκkμmνnοoρpτtυyχxλaδaσeςeξeθoφoωoπn'.match(/../gu)!.map((p) => [p[0], p[1]] as const));
 const untwinned = (s: string) => [...s].map((c) => TWINS.get(c) ?? c).join('');
 /** The name as names are compared. Those that look alike are the same: without accents, gaps and signs, with one form for I, l and 1, and one for O and 0. */
 export const folded = (name: string) => untwinned(name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()).replace(/[^\p{L}\p{N}]/gu, '').replace(/[i1ǀ]/g, 'l').replace(/0/g, 'o');
@@ -29,8 +29,8 @@ const bare = (s: string) => s.replace(/[\p{L}\p{N}@$!|(]+/gu, (w) => (/^\p{L}?\d
 const bad = (s: string) => ALONE.test(s) || MORE.test(s) || MORE.test(s.replace(/(\p{L})\1+/giu, '$1'));
 /** Looks at the name as it is written, and once more without the gaps beside single letters. A star inside a word mostly stands for a u. */
 export const rude = (name: string) => { const s = name.replace(FINE, ' ').replace(/(?<=\p{L})\*+(?=\p{L})/gu, 'u'); return [s, s.replace(/(?<=\p{L})[\s._-]+(?=\p{L}(?!\p{L}))/gu, '')].some((t) => matcher.hasMatch(untwinned(t)) || bad(plain(t)) || bad(plain(untwinned(bare(t))))) || /[卍卐\u0fd5-\u0fd8]|ᛋᛋ/u.test(name); };
-/** Letters of two alphabets in one word: “а” of the Cyrillic one looks like “a”, so a copy of another company could stand beside it. Greek letters that look like no Latin one are symbols, as in ΔV or μThrust, and do not count. */
+/** Letters of two alphabets in one word: “а” of the Cyrillic one looks like “a”, so a copy of another company could stand beside it. Greek letters that are used as symbols, as in ΔV or μThrust, do not count. */
 const ALPHABETS = ['Latin', 'Cyrillic', 'Greek', 'Armenian', 'Cherokee', 'Coptic', 'Lisu', 'Canadian_Aboriginal', 'Deseret'].map((s) => new RegExp(`\\p{Script=${s}}`, 'u'));
-export const mixed = (name: string) => name.replace(/[ΓΔΘΛΞΠΣΦΨΩδθλμξπσςφψω]/gu, '').split(/[^\p{L}\p{M}]+/u).some((w) => ALPHABETS.filter((a) => a.test(w)).length > 1);
+export const mixed = (name: string) => name.replace(/[ΓΔΘΛΞΠΣΦΨΩδθλμξπφψ]/gu, '').split(/[^\p{L}\p{M}]+/u).some((w) => ALPHABETS.filter((a) => a.test(w)).length > 1);
 /** A mark has letters or digits only. */
 export const badMark = (text: string) => !/^[\p{L}\p{N}\p{M}]*$/u.test(text) || /[卍卐ᛋ]/u.test(text);

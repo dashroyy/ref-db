@@ -7,7 +7,8 @@ import type { MotorDesign } from './motor.ts';
 import { codeFor, dailyOf, readCode, type Level } from './orders.ts';
 import { scoreOf, weighed, type ScoreLine } from './score.ts';
 
-export const COUNTED = 5, MOST = 100 * COUNTED, SHOWN = 50, KEPT_WEEKS = 5;
+/** `SHOWN`: so many rows the service sends, and so many stand on the page. A company further down sees its own row below them. */
+export const COUNTED = 5, MOST = 100 * COUNTED, SHOWN = { sent: 200, seen: 50 }, KEPT_WEEKS = 5;
 const dayAt = (t: number) => new Date(t).toISOString().slice(0, 10), DAY = 864e5;
 /** The seven dates of a week, from its Monday. */
 export const daysOf = (week: string): string[] => Array.from({ length: 7 }, (_, i) => dayAt(Date.parse(week) + i * DAY));

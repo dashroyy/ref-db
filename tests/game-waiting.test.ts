@@ -9,6 +9,7 @@ import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { GENERATOR, type Order } from '../src/lib/game/orders.ts';
 import { scoreOf } from '../src/lib/game/score.ts';
 import { ROOM, drop, put, readWaiting, type Waiting } from '../src/lib/game/waiting.ts';
+import type { LeagueHooks } from '../src/game/league.ts';
 
 // What becomes of a motor that a player has delivered? The page's own table (src/game/league.ts) runs against the real service, in a browser of cardboard, over a network that can be cut, with a clock for the player and one for the service.
 const at = (s: string) => Date.parse(s), clock = { player: 0, service: 0 }, set = (t: string, ahead = 0) => { clock.service = at(t); clock.player = at(t) + ahead; };
@@ -44,8 +45,8 @@ async function serve() {
 }
 type Served = Awaited<ReturnType<typeof serve>>;
 /** The page of a player. A second one with the same company is the page after a reload. */
-function visit(net: Served, co: { name: string }) {
-  const box = new Element_('section'), league = makeLeague({ service: 'https://table.example', company: () => ({ name: co.name, mark: { text: 'AB' } }), mark: () => new Element_('i') as unknown as Node, take() {}, found: (then) => then(), best: () => null, now: () => clock.player }), find = (is: (e: Element_) => boolean) => box.all(is), kept = () => JSON.parse(store.get('refdb-motor-league') ?? '{}') as { wait?: Waiting[]; lost?: string[]; joined?: boolean };
+function visit(net: Served, co: { name: string }, more: Partial<LeagueHooks> = {}) {
+  const box = new Element_('section'), league = makeLeague({ service: 'https://table.example', company: () => ({ name: co.name, mark: { text: 'AB' } }), mark: () => new Element_('i') as unknown as Node, take() {}, found: (then) => then(), best: () => null, now: () => clock.player, ...more }), find = (is: (e: Element_) => boolean) => box.all(is), kept = () => JSON.parse(store.get('refdb-motor-league') ?? '{}') as { wait?: Waiting[]; lost?: string[]; joined?: boolean };
   return { box, league, kept, find, async open() { league.show(box as unknown as HTMLElement); await net.rest(); }, async press(id: string) { find((e) => e.id === id)[0].onclick!({}); await net.rest(); }, deliver: (i: number, d: MotorDesign) => league.deliver(week[i].code, { ...d, name: 'The player’s own words' }, scoreOf(order(i), d, null).lines), said: () => find((e) => e.getAttribute('role') === 'status').map((e) => e.childNodes.map((n) => n.textContent).join('\n')).join('\n'), get waits() { return (kept().wait ?? []).length; } };
 }
 const start = async (t: string, name = 'Alpha Motors', ahead = 0) => { store.clear(); browser.activeElement = null; set(t, ahead); const net = await serve(), co = { name }, p = visit(net, co); await p.open(); return { net, co, p }; }, joined = async (t: string, ahead = 0) => { const s = await start(t, 'Alpha Motors', ahead); await s.p.press('lg-join'); assert.equal(s.p.kept().joined, true); s.net.asked.length = 0; return s; };
@@ -70,8 +71,23 @@ test('a motor that was delivered before the player joined goes to the table with
 test('a new name that the table refuses stops no motor, and the page says so until the names agree', { skip }, async () => {
   const { net, co, p } = await joined('2027-01-01T12:00Z'), [{ d, points }] = two(FRI); await net.L.company({ token: 'e'.repeat(32), name: 'Beta Works', mark: {} }, clock.service);
   co.name = 'Beta Works'; await p.league.renamed(); await p.open(); const q = visit(net, co); await q.league.renamed(); await q.open(); /* after a reload */ for (const v of [p, q]) { assert.match(v.said(), /Another company on the table has this name.*“Name and logo”.*the old name/); assert.match(v.box.textContent, /Alpha Motors is on the table\./); assert.ok(!/Beta Works is on the table/.test(v.box.textContent)); }
-  assert.match((await q.deliver(FRI, d))!, new RegExp(`${one(points)} points for this motor, without your call\\. You are in place 1 of 1`)); assert.deepEqual(net.table(), [['Alpha Motors', points]]); assert.equal(q.waits, 0);
+  assert.match((await q.deliver(FRI, d))!, new RegExp(`^Weekly table, without your call: ${one(points)} points for this motor\\. You are in place 1 of 1`)); assert.deepEqual(net.table(), [['Alpha Motors', points]]); assert.equal(q.waits, 0);
   co.name = 'Gamma Works'; net.asked.length = 0; await Promise.all([q.open(), q.league.renamed()]); assert.deepEqual(net.asked.filter((a) => a === 'company'), ['company'], 'the tab is painted and the name is new, but it goes once'); assert.deepEqual(net.table(), [['Gamma Works', points]]); assert.equal(q.said(), ''); assert.match(q.box.textContent, /Gamma Works is on the table\./);
+});
+test('a name that is taken: the words about it go with the next name', { skip }, async () => {
+  const { net, co, p } = await start('2027-01-01T12:00Z'); await net.L.company({ token: 'e'.repeat(32), name: 'ALPHA motors', mark: {} }, clock.service); await p.press('lg-join'); assert.match(p.said(), /^Another company on the table has this name\. Please choose another one\. The button “Name and logo” is at the top of this window\.$/); assert.equal(p.kept().joined, false);
+  co.name = 'Gamma Works'; await p.league.renamed(); assert.equal(p.said(), ''); assert.match(p.box.textContent, /Join as Gamma Works/); await p.press('lg-join'); assert.match(p.box.textContent, /Gamma Works is on the table\./);
+});
+test('a company far down the table finds its own row', { skip }, async () => {
+  const { net, co, p } = await joined('2027-01-01T12:00Z'), fill = (key: string, points: number) => { net.L.sql('INSERT OR IGNORE INTO company (key, tag, name, folded, mark, seen) VALUES (?, ?, ?, ?, ?, ?)', key, key.slice(0, 12), `Company ${key}`, key, '{}', clock.service); net.L.sql('INSERT INTO result VALUES (?, ?, 4, ?, ?, ?)', week[0].date, key, points, 'x', clock.service); };
+  for (let i = 0; i < 60; i++) fill(`${100 + i}`.padEnd(64, '0'), 90 - i / 10); fill(String(net.L.sql('SELECT key FROM company WHERE name = ?', co.name)[0].key), 5); net.L.held.clear(); clock.player += 12e4; await p.open();
+  const rows = (v: typeof p) => v.find((e) => e.tagName === 'TR').slice(1).map((e) => e.childNodes[0].textContent); assert.equal(rows(p).length, 51); assert.deepEqual(rows(p).slice(-2), ['50', '61']); assert.match(p.find((e) => e.className === 'own')[0].textContent, /Alpha Motors/); assert.match(p.box.textContent, /The first 50 of 61 companies, and yours\./);
+  store.clear(); const q = visit(net, co); await q.open(); assert.equal(rows(q).length, 50); assert.match(q.box.textContent, /The first 50 of 61 companies\./);
+});
+test('a contract that is being drawn up says so until it is there, also when the table is painted meanwhile', { skip }, async () => {
+  const { net, co } = await start('2027-01-01T12:00Z'), drawing: (() => void)[] = [], p = visit(net, co, { take: (_s, done) => void drawing.push(done) }); await p.open(); const b = p.find((e) => e.tagName === 'BUTTON')[0]; b.focus();
+  b.onclick!({}); await p.league.renamed(); assert.equal(b.textContent, 'Wait …'); assert.equal(b.getAttribute('aria-disabled'), 'true'); b.onclick!({}); assert.equal(drawing.length, 1, 'it is asked for once'); drawing[0](); assert.equal(b.textContent, 'Open'); assert.equal(b.getAttribute('aria-disabled'), null); assert.equal(browser.activeElement, b);
+  b.onclick!({}); await p.open(); assert.equal(b.textContent, 'Open', 'the board forgets it when it is closed');
 });
 test('a company that the table has forgotten, and whose name has gone to another one: the motor waits for a good name', { skip }, async () => {
   const { net, co, p } = await joined('2027-01-01T12:00Z'), [{ d, points }] = two(FRI); net.L.sql('DELETE FROM company'); await net.L.company({ token: 'e'.repeat(32), name: 'ALPHA motors', mark: {} }, clock.service);
@@ -83,7 +99,7 @@ test('no network: motors wait, the better one of two counts, and they go by them
       const n = net.asked.length; mock.timers.tick(14 * 6e4); await net.rest(); assert.equal(net.asked.length, n, 'it does not ask all the time'); net.cut = false; mock.timers.tick(2 * 6e4); await net.rest(); assert.deepEqual(net.table(), [['Alpha Motors', good.points]]); assert.equal(p.waits, 0); assert.equal(p.said(), ''); const m = net.asked.length; mock.timers.tick(36e5); await net.rest(); assert.equal(net.asked.length, m, 'and then it is quiet');
     }
     // the better one waits still when the worse one is delivered
-    const { net, p } = await joined('2027-01-01T12:00Z'); net.cut = true; await p.deliver(FRI, good.d); net.cut = false; assert.match((await p.deliver(FRI, less.d))!, new RegExp(`: ${one(less.points)} points for this motor, without your call, and ${one(good.points)} from an earlier one count\\.`)); assert.equal(p.waits, 0); assert.deepEqual(net.table(), [['Alpha Motors', good.points]]);
+    const { net, p } = await joined('2027-01-01T12:00Z'); net.cut = true; await p.deliver(FRI, good.d); net.cut = false; assert.match((await p.deliver(FRI, less.d))!, new RegExp(`: ${one(less.points)} points for this motor, and ${one(good.points)} from an earlier one count\\.`)); assert.equal(p.waits, 0); assert.deepEqual(net.table(), [['Alpha Motors', good.points]]);
     // a limit of the host is a page of its own, not an answer of the service: neither the end of the motor nor a reason to ask fourteen times
     net.says = (what) => (what === 'result' ? { status: 429 } : null); net.asked.length = 0; assert.match((await p.deliver(FRI, setField(good.d, 'wall', good.d.wall + 0.7)))!, /not available now\. Your motor is kept/); for (const status of [400, 404, 413, 500, 522]) { net.says = (what) => (what === 'result' ? { status } : null); await p.open(); assert.equal(p.waits, 1, `a page with the status ${status} that is not from the table`); }
 });

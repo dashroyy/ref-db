@@ -49,7 +49,7 @@ export class League {
   }
   table(now: number): Table {
     const week = weekOf(dateOf(now)), before = dateOf(Date.parse(week) - 7 * DAY), all = placed(this.rows(week)), old = placed(this.rows(before)).filter((r) => r.place <= 3).slice(0, 5);
-    return { week, ends: endOf(week), count: all.length, rows: all.slice(0, SHOWN).map(({ at: _, ...r }) => r), last: old.length ? { week: before, rows: old.map(({ place, name, mark, points, tag }) => ({ place, name, mark, points, tag })) } : null };
+    return { week, ends: endOf(week), count: all.length, rows: all.slice(0, SHOWN.sent).map(({ at: _, ...r }) => r), last: old.length ? { week: before, rows: old.map(({ place, name, mark, points, tag }) => ({ place, name, mark, points, tag })) } : null };
   }
 
   /** The company behind a secret, put on the books or with its new name. */

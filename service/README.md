@@ -72,7 +72,7 @@ in small letters without gaps, so that it cannot come back. The logo, the key an
 
 Rude and hateful names are refused (`src/names.ts`), but no list finds them all. To take a company off by hand, first add a secret called
 `ADMIN` to the Worker in the dashboard, with a long password of letters and digits as its value. The two commands are for PowerShell on
-Windows. This one lists the first 50 companies, each with its tag:
+Windows. This one lists the first 200 companies, each with its tag:
 
     (Invoke-RestMethod https://ADDRESS/week).rows | Format-Table place, name, tag
 
