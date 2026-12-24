@@ -15,6 +15,7 @@ import { explain } from '../src/lib/game/make.ts';
 import { MISSIONS, anchorOf, missionAt, missionOf, type Mission } from '../src/lib/game/missions.ts';
 import { BRIEFS, CUSTOMERS, GENERATOR, briefOf, codeFor, dailyOf, makeOrder, readCode, startFor } from '../src/lib/game/orders.ts';
 import { compare, medalFor, scoreOf } from '../src/lib/game/score.ts';
+import { CASE_METALS } from '../src/lib/game/stock.ts';
 
 const at = (n: number) => MISSIONS[n - 1], shotsOf = (m: Mission, d = m.draft) => batch(d, m.order.seed, undefined, m.order), gone = (shots: Shot[]) => shots.filter((s) => !s.ok), missed = (m: Mission) => draftOf(m).r.checks.filter((c) => !c.pass).map((c) => c.key);
 const points = (m: Mission, d = draftOf(m)) => Object.fromEntries(compare(m.order, d).map((l) => [l.key, Math.round(l.points)]));
@@ -72,7 +73,8 @@ test('a debrief tells what this design did, with its own numbers', () => {
   }
   const size = at(3), thick = setField(setField(size.draft, 'wall', 3.4), 'proof', 0), t = told(size, thick), was = told(size, size.draft); assert.match(was.said[1], /^A flaw of 0\.65\u00a0mm bursts your wall of 1\.85\u00a0mm, and X-ray finds only those of 1\.29\u00a0mm/); assert.match(was.said[1], /6 of 40 motors burst from one\.$/); assert.match(t.said[1], /3\.40\u00a0mm/); assert.ok(!/0\.65/.test(textOf(t)));
   const join = told(at(4), { ...at(4).chief, joint: 'thread' }); assert.match(join.said[1], /^You took a thread\..*cube of the diameter/); assert.ok(!join.answered); assert.match(told(at(4), at(4).chief).said[1], /pins/);
-  const metal = told(at(1), { ...at(1).draft, caseMat: 'titanium' }); assert.match(metal.said[1], /^You took .*[Tt]i/); assert.ok(!metal.answered);
+  const metal = told(at(1), { ...at(1).draft, caseMat: 'titanium' }); assert.match(metal.said[1], /^You took titanium/); assert.equal(metal.facts[0].yours, 'Titanium 6Al-4V'); assert.ok(!metal.answered);
+  for (const k of Object.keys(CASE_METALS)) { const t = told(at(1), { ...at(1).draft, caseMat: k }); assert.doesNotMatch(t.said[1], /(took|the|and) (Wound|Titanium|Aluminium|Magnesium|Maraging|.*\/)/, `${k}: ${t.said[1]}`); assert.equal(t.said.some((s) => /^Its weak side is heat: the resin takes \d/.test(s)), t.answered, `${k}: the weak side of a wound case, and only of that`); }
   const fin = told(at(9), at(9).order.rival.design); assert.deepEqual(fin.facts.map((f) => f.name), MISSIONS.slice(0, 8).map((m) => m.name)); assert.match(fin.said[1], /^Five of your eight answers stand: Select, Design, Verify, Detail and Make\. Size, Join and Release do not yet\./); assert.deepEqual(fin.facts.map((f) => f.ok), [true, true, false, false, true, true, true, false]);
 });
 test('a design that answers its question and still comes back is told so', () => {
