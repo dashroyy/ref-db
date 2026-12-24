@@ -3,12 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gauss, rng } from '../src/lib/stack.ts';
-import { rss } from '../src/lib/spread.ts';
+import { powers, rss, type Cause, type Result } from '../src/lib/spread.ts';
 import { CONTRACT, OPENING, SANDBOX, SCATTER, burnBackOf, setField, sizeThroat, tidy } from '../src/lib/game/contract.ts';
 import { bondOf } from '../src/lib/game/heat.ts';
 import { basisOf, makeUnit } from '../src/lib/game/make.ts';
 import { massOf } from '../src/lib/game/mass.ts';
-import { fire, metalOf, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
+import { fire, metalOf, propOf, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
 import { action, resultsOf, type Of } from '../src/lib/game/results.ts';
 import { READINGS, inputsOf, largest, modelOf, sureOf, withSure, type Key, type Off, type Reading } from '../src/lib/game/sure.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
@@ -51,15 +51,23 @@ test('the shares add up, both kinds of them, and every input does something', ()
   assert.deepEqual([...seen].sort(), inputsOf(at(SANDBOX)).map((i) => i.key).sort());
 });
 
+test('the table of the static firing page holds for the motors of the game, and a higher pressure gives a little more impulse', () => {
+  const twelve = [SANDBOX, OPENING, ...TEMPLATES.map((t) => made(t.key))], up: number[] = [], of: [Reading, keyof Result][] = [['peak', 'p'], ['time', 't'], ['thrust', 'F'], ['impulse', 'I']]; assert.equal(new Set(twelve).size, 12);
+  for (const d of twelve) { const s = sureOf(at(d)), table = powers(propOf(d).n), per = (r: Reading, key: Key) => { const x = s[r].shares.find((q) => q.input.key === key); return x ? x.by / s[r].value / x.input.sd : 0; }; for (const [key, cause] of [['scale', 'rate'], ['throat', 'throat'], ['push', 'cF']] as [Key, Cause][]) for (const [r, k] of of) assert.ok(Math.abs(per(r, key) - table[cause][k]) < 0.2, `${key}, ${r}: ${per(r, key)} against ${table[cause][k]}`); up.push(per('impulse', 'scale')); }
+  assert.equal(Math.min(...up).toFixed(2), '0.11'); assert.equal(Math.max(...up).toFixed(2), '0.16');
+});
+
 test('a higher burn rate gives more pressure and a shorter burn, thinner insulation a hotter case', () => {
-  const s = sureOf(at(SANDBOX)), by = (k: Reading, key: Key) => s[k].shares.find((x) => x.input.key === key)?.by ?? 0; assert.ok(by('peak', 'scale') > 0 && by('time', 'scale') < 0 && by('burst', 'scale') < 0); assert.ok(by('bond', 'rubber') > 0 && by('ends', 'rubber') > 0 && by('bond', 'early') > 0); assert.equal(by('ends', 'early'), 0); // bare from ignition
+  const s = sureOf(at(SANDBOX)), by = (k: Reading, key: Key) => s[k].shares.find((x) => x.input.key === key)?.by ?? 0; assert.ok(by('peak', 'scale') > 0 && by('time', 'scale') < 0 && by('burst', 'scale') < 0); assert.ok(by('bond', 'rubber') > 0 && by('ends', 'rubber') > 0 && by('bond', 'early') > 0 && by('bond', 'film') > 0 && by('ends', 'film') > 0); assert.equal(by('ends', 'early'), 0); // bare from ignition
   within(by('peak', 'scale') / s.peak.value, 0.03 / (1 - 0.35), 0.05, 'the power 1/(1−n)'); within(by('impulse', 'push') / s.impulse.value, 0.015, 1e-9, 'the efficiency of the nozzle'); assert.ok(by('peak', 'finish') < 0 && by('impulse', 'finish') < 0);
+  // the heat that the gas gives to the wall is the least sure input of all, by a factor of two either way: it makes most of the ± of the case behind the charge
+  const film = inputsOf(at(SANDBOX)).find((i) => i.key === 'film')!; within(Math.exp(2 * film.sd), 2, 1e-12, 'two standard deviations'); assert.equal(s.bond.shares[0].input.key, 'film'); assert.match(film.says, /twice as much or half as much.*p\. 32.*Radiation is left out.*p\. 35/);
   // outside of the ports that the law was checked with, the erosive burning is only half as sure
   const wide = at(of({ caseOd: 400, wall: 4, insulation: 8, grainLength: 2000, port: { kind: 'circular', d: 150 } } as Partial<MotorDesign>)), flow = (n: Of) => inputsOf(n).find((i) => i.key === 'flow')!; assert.equal(flow(wide).sd, 2 * flow(at(SANDBOX)).sd); assert.match(flow(wide).says, /20 to 90 mm.*150 mm/); assert.doesNotMatch(flow(at(SANDBOX)).says, /20 to 90/);
 });
 
 test('the wall solver with nothing off is the one of the game, and it takes thickness and time the right way', () => {
-  for (const d of [SANDBOX, made('stack'), made('light')]) { const n = at(d), m = metalOf(d).heat, b = bondOf(d, n.f, m), same = bondOf(d, n.f, m, 1, undefined, undefined, {}); assert.deepEqual(same, b); const thick = bondOf(d, n.f, m, 1, undefined, undefined, { thick: 1.2 }), soon = bondOf(d, n.f, m, 1, undefined, undefined, { sooner: 0.2 }); assert.ok(thick.ends.peak < b.ends.peak && thick.tube.peak <= b.tube.peak); assert.ok(soon.tube.peak >= b.tube.peak); assert.equal(soon.ends.peak, b.ends.peak); }
+  for (const d of [SANDBOX, made('stack'), made('light')]) { const n = at(d), m = metalOf(d).heat, b = bondOf(d, n.f, m), same = bondOf(d, n.f, m, 1, undefined, undefined, {}); assert.deepEqual(same, b); const thick = bondOf(d, n.f, m, 1, undefined, undefined, { thick: 1.2 }), soon = bondOf(d, n.f, m, 1, undefined, undefined, { sooner: 0.2 }), hot = bondOf(d, n.f, m, 1, undefined, undefined, { heat: 2 }); assert.ok(thick.ends.peak < b.ends.peak && thick.tube.peak <= b.tube.peak); assert.ok(soon.tube.peak >= b.tube.peak); assert.equal(soon.ends.peak, b.ends.peak); assert.ok(hot.ends.peak > b.ends.peak && hot.tube.peak > b.tube.peak); }
 });
 
 const WEAK = setField(setField(SANDBOX, 'throatD', 68, true), 'r7', 2, true);
