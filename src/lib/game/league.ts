@@ -1,7 +1,7 @@
 // The weekly table of the companies: the rules, without a page and without a server. The page and the service (service/) both run this file, so both count alike.
 // A week runs from Monday to Sunday, UTC. Its seven contracts are the contracts of the day, the same for everyone. The best five results count, so two days may be missed. A new week starts empty.
 import { weekOf } from './company.ts';
-import { idOf, readDesign, toContract, type Order } from './contract.ts';
+import { CHOICES, idOf, readDesign, toContract, type Order } from './contract.ts';
 import { PROOFS } from './make.ts';
 import type { MotorDesign } from './motor.ts';
 import { codeFor, dailyOf, readCode, type Level } from './orders.ts';
@@ -22,8 +22,10 @@ export function slotNear(code: unknown, now: number): Slot | null { const c = ty
 /** The same, if it is open now. */
 export const slotFor = (code: unknown, now: number): Slot | null => { const s = slotNear(code, now); return s?.open ? s : null; };
 
+/** Is every material and the propellant on the lists here? readDesign takes the usual one for a name that it does not know, and the table would count another motor. A page that is newer than the service can send such a name. */
+export const listed = (v: unknown): boolean => { const d = readDesign(v); return !!d && ['caseMat', ...Object.keys(CHOICES)].every((k) => { const is = (v as Record<string, unknown>)[k]; return is === undefined || is === d[k as keyof MotorDesign]; }); };
 /** The motor as the order allows it, or null if it is none or has something that a contract does not allow, such as a propellant with other values. */
-export function motorFor(o: Order, v: unknown): MotorDesign | null { const d = readDesign(v); return d && PROOFS.some((p) => p.factor === (d.make?.proof ?? 0)) && idOf(toContract(d, o).design) === idOf(d) ? d : null; }
+export function motorFor(o: Order, v: unknown): MotorDesign | null { const d = readDesign(v); return d && listed(v) && PROOFS.some((p) => p.factor === (d.make?.proof ?? 0)) && idOf(toContract(d, o).design) === idOf(d) ? d : null; }
 /** Points on the table: the four lines against the rival, 0 to 100 with one decimal. The call is left out, because nobody but the player's own browser saw it. */
 export const worth = (lines: ScoreLine[]) => Math.round(10 * weighed(lines)) / 10;
 /** The points of a design, worked out from nothing. 0 if it misses a line or the batch is sent back. */

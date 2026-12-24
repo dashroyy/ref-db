@@ -37,6 +37,7 @@ test('a listed propellant takes the numbers and the name off, and a contract and
   const c = toContract(d); assert.deepEqual([c.design.propellant, c.design.burn, c.design.mix, c.design.mixName], ['b', undefined, undefined, undefined]); assert.equal(c.kept.length, 1); assert.match(c.kept[0], /Training propellant B with its stock values\. A contract allows only the listed ones, so “Slow grey” stays in the sandbox\./);
   assert.match(toContract(change(SANDBOX, { cStar: 1400 })).kept[0], /so your changed values stay in the sandbox/); assert.match(RULES[0], /from the lists, with the numbers that they have there/);
   const fits = toContract(choose(SANDBOX, 'propellant', 'b')).design; assert.ok(motorFor(CONTRACT, fits)); assert.equal(motorFor(CONTRACT, useMix(fits, GREY)), null); assert.equal(motorFor(CONTRACT, { ...useMix(fits, GREY), mixName: undefined }), null); // the service works each motor out again
+  for (const k of ['caseMat', 'insul', 'insert', 'coneMat', 'closureMat', 'sealMat', 'propellant']) assert.equal(motorFor(CONTRACT, { ...fits, [k]: 'new' }), null, k); for (const [k, v] of [['caseMat', 'mg'], ['insul', 'cork'], ['insert', 'moly'], ['propellant', 'l']]) assert.equal(motorFor(CONTRACT, { ...fits, [k]: v })?.[k as 'insul'], v); // a name that is on no list is refused, and not read as the usual one
   assert.ok(review(d).checks.length > 5); for (const c of CHOICES) assert.ok(c.options.every((o) => !o.v.startsWith('own')), c.key);
 });
 

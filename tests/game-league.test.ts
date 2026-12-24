@@ -34,6 +34,7 @@ test('the service: honest points, one row for each company, and what it refuses'
   // a copy with a letter of another alphabet, a sign that is no letter in the mark, and a proof test that the page does not offer
   await no({ name: 'Tin Shed R\u043eckets' }, 422); for (const text of ['\u5350', '++']) assert.ok(names.badMark(text)); for (const name of ['KKK Motors', 'Fuc k Works', 'Kurwa Ltd']) assert.ok(names.rude(name), name); for (const name of ['Wankel Motors', 'Cockpit Works', 'Smith & Sons', 'Push It Ltd', 'Heilbronn Motoren']) assert.ok(!names.rude(name) && !names.mixed(name), name);
   await no({ design: { ...good, make: { ...good.make!, proof: 1 } } }, NEVER);
+  for (const k of ['caseMat', 'insul', 'insert', 'propellant']) await no({ design: { ...good, [k]: 'new' } }, LATER); await no({ design: { ...good, port: { kind: 'new' } } }, NEVER); // a material that only a newer page has: the motor waits, and the table does not count another one in its place
   for (const d of [setField(good, 'caseOd', good.caseOd + 10, true), setField(good, 'r7', 25, true), { ...good, burn: { r7: 20, n: 0.2 } }]) await no({ design: d }, NEVER); // another diameter, another propellant
   assert.equal(L.table(now).count, 0, 'nothing of all that is on the table');
   // the points are those of the game, without the call; whatever else is sent does not count

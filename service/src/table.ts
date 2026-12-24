@@ -1,10 +1,10 @@
 // The table itself: who is on it and with what. It knows nothing of Cloudflare: `sql` runs one statement, so that the tests can use the database of Node.
 import { cleanName, readMark, weekOf } from '../../src/lib/game/company.ts';
 import { drawOrder } from '../../src/lib/game/desk.ts';
-import { idOf } from '../../src/lib/game/contract.ts';
+import { idOf, readDesign } from '../../src/lib/game/contract.ts';
 import type { Order } from '../../src/lib/game/contract.ts';
 import { GENERATOR, codeFor, dailyOf } from '../../src/lib/game/orders.ts';
-import { KEPT_WEEKS, LATER, NEVER, SHOWN, daysOf, endOf, judge, motorFor, placed, slotNear, sumOf, type Place, type Row, type Slot, type Table, type Told } from '../../src/lib/game/league.ts';
+import { KEPT_WEEKS, LATER, NEVER, SHOWN, daysOf, endOf, judge, listed, motorFor, placed, slotNear, sumOf, type Place, type Row, type Slot, type Table, type Told } from '../../src/lib/game/league.ts';
 import { badMark, folded, mixed, rude } from './names.ts';
 
 export type Sql = (query: string, ...values: (string | number | null)[]) => Record<string, unknown>[];
@@ -64,6 +64,7 @@ export class League {
   async result(q: Record<string, unknown>, now: number): Promise<Told> {
     if (q.v !== GENERATOR) throw Number(q.v) > GENERATOR ? new No(LATER, 'The table is being updated now.') /* the page was published first */ : new No(NEVER, 'The game has been updated since this motor was made. Load the page again, and deliver the batch once more.');
     const slot = slotNear(q.code, now); if (!slot) throw new No(NEVER, 'This contract is not one of this week.'); if (!slot.open) throw Date.parse(slot.date) > now ? new No(LATER, 'This contract is not open yet.') /* a clock that is ahead */ : new No(NEVER, 'The week of this contract is over.');
+    if (readDesign(q.design) && !listed(q.design)) throw new No(LATER, 'The table is being updated now.'); // a material that is on no list here: the page was published first, too
     const o = this.order(slot), d = motorFor(o, q.design); if (!d) throw new No(NEVER, 'This motor does not fit the contract.');
     // a company on the books keeps the name that it has there. A new one comes on its own, and if the table refuses it, no motor is refused with it
     const key = await keyOf(q.token), tag = key.slice(0, 12), known = this.sql('SELECT seen FROM company WHERE key = ?', key)[0]; if (!known) await this.company(q, now); else if (Number(known.seen) < now - DAY) this.sql('UPDATE company SET seen = ? WHERE key = ?', now, key);
