@@ -18,7 +18,8 @@ const L = 46, R = 12, say = (v: number, k: number) => (Number.isFinite(v) ? v.to
 /** A round step that gives `n` lines or fewer. */
 const even = (span: number, n: number) => { const e = 10 ** Math.floor(Math.log10(span / n)); return ([1, 2, 2.5, 5].find((k) => span / (k * e) <= n) ?? 10) * e; };
 
-export function makeOverTemp(alive: () => boolean) {
+/** `alive`: is the page still open? `save`: puts the values into a file. */
+export function makeOverTemp(alive: () => boolean, save: (steps: Step[]) => void) {
   let known: Known | null = null, job = 0, at = T_REF;
 
   const show = (box: HTMLElement, n: Known) => {
@@ -57,7 +58,7 @@ export function makeOverTemp(alive: () => boolean) {
       h('div', { className: 'tp' }, charts, h('div', { className: 'tp-t' }, h('table', {}, h('thead', {}, h('tr', {}, head('Motor at'), ...QUANTITIES.map((q) => head(q.name, q.unit)))), h('tbody', {}, ...rows)),
         h('table', { className: 'tp-f' }, h('tbody', {}, fact('Change of the burn rate, σ_p', pc(spread.sigma)), fact('Change of the pressure, σ_p ÷ (1 − n)', pc(spread.pi)), ...(Number.isFinite(spread.seen) ? [fact('Change of the peak in these firings', pc(spread.seen))] : []))),
         h('p', { className: 'hint' }, ...rich('A propellant with a lower σ_p or a lower exponent narrows the spread. The shape of the charge and the throat move the whole line up or down, and leave its slope as it is, in percent.')),
-        ...limits.map((l) => h('p', { className: 'hint' }, l.say)))));
+        ...limits.map((l) => h('p', { className: 'hint' }, l.say)), h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Save these values', title: 'A CSV file with the design at its top and a line for each temperature', onclick: () => save(steps) })))));
     move(nearest(at));
   };
 

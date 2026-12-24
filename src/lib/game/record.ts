@@ -153,8 +153,10 @@ export function record(d: MotorDesign, f: Firing, o: Recorded = {}): Recording {
     stand: { hz: [full, standFrequency(K, dry + left(n - 1))], ring: rampOvershoot(full, q.spread) }, burst: w.burst >= 0 ? { t: w.burst / hz, p: w.head[w.burst] } : null,
   };
 }
-/** The record as three columns that the firing calculator of /verify/static-firing/ reads as they are. The first lines hold what it asks for beside the trace. */
-export const csvOf = (r: Recording) => [`# propellant burned ${r.taken.mp.toFixed(3)} kg; throat before ${r.taken.dPre.toFixed(2)} mm and after ${r.taken.dPost.toFixed(2)} mm`, 'time (s),pressure (MPa),thrust (kN)', ...r.t.map((t, i) => `${t.toFixed(4)},${r.p[i].toFixed(4)},${r.F[i].toFixed(4)}`)].join('\n');
+/** The record as three columns that the firing calculator of /verify/static-firing/ reads as they are. `above`: the lines of text before them, each with a # at its start (files.ts); without them there is the one with what the calculator asks for beside the trace. The last digit is a tenth of the noise of the gauge or less, or the steps of the file would show in the trace of a small motor. */
+export function csvOf(r: Recording, above = [`# propellant burned ${r.taken.mp.toFixed(3)} kg; throat before ${r.taken.dPre.toFixed(2)} mm and after ${r.taken.dPost.toFixed(2)} mm`]): string {
+  const digits = (range: number) => Math.max(4, Math.ceil(-Math.log10((RIG.noise * range) / 10))), kp = digits(r.range.p), kF = digits(r.range.F), put = (v: number, k: number) => { const s = v.toFixed(k); return +s ? s : s.replace('-', ''); }; return [...above, 'time (s),pressure (MPa),thrust (kN)', ...r.t.map((t, i) => `${t.toFixed(4)},${put(r.p[i], kp)},${put(r.F[i], kF)}`)].join('\n');
+}
 
 // ---------- The report ----------
 
