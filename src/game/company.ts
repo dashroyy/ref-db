@@ -3,28 +3,28 @@
 //
 //   firm()              the one company of the page. The rest are its members:
 //   name, on(f)         the name, '' if it has none; f gets the company now and after each change
-//   first(), edit()     the window for the name and the mark: once, before the first contract, and at any time
+//   first(), edit()     the window for the name and the logo (maker.ts): once, before the first contract, and at any time
 //   head(box), tag()    the title bar of the contract board; the player's side in a table of bids
 //   letterhead()        for a sheet of paper, or null without a name
 //   page(tab, body)     the pages of the board: 'accounts' and 'week'
 //   line(order, money)  what a delivery came to, for the debrief, with a button for its statement
 import { dayOf, holds, type Career } from '../lib/game/career.ts';
-import { COMPANY_KEY, HUES, LONGEST, ROWS, SHAPES, SIZES, bankSays, bestOf, booksOf, cleanLetters, cleanName, growthOf, ideaFor, incomeOf, ledgerOf, lettersOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Mark, type Money, type ShapeKey } from '../lib/game/company.ts';
+import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
 import type { Order } from '../lib/game/contract.ts';
+import type { Room } from '../lib/game/livery.ts';
 import { oneIn } from '../lib/game/making.ts';
+import { PANEL, PAPER } from '../lib/game/mark.ts';
 import { CUSTOMERS, readCode, type CustomerKey } from '../lib/game/orders.ts';
-import { badge, medal, nameOf, svg, type makeOrders } from './board.ts';
+import { badge, medal, nameOf, type makeOrders } from './board.ts';
 import { h } from './dom.ts';
+import { logo, named } from './logo.ts';
+import { makeMaker } from './maker.ts';
 import { makeWindow } from './report.ts';
 
 /** What the board lends to the pages of the company. `codes`: the orders on the player's desk, the one on the bench first. */
-export interface FirmHooks { career(): Career; orders: ReturnType<typeof makeOrders>; codes(): string[]; kept(): boolean }
+export interface FirmHooks { career(): Career; orders: ReturnType<typeof makeOrders>; codes(): string[]; kept(): boolean; /** The motor on the bench: its own name, and the room for a name on its case. */ bench(): { own: string; room: Room } }
 export type FirmTab = 'accounts' | 'week';
 
-/** The mark of the company, in the style of the customers' marks: an outline and two letters in one colour. `size`: px at 100%. */
-export function mark(m: Mark, size = 36) {
-  const s = SHAPES[m.shape]; return svg('svg', { viewBox: '0 0 36 36', class: 'co-mark', style: `--h: ${m.hue}; width: ${size / 10}rem; height: ${size / 10}rem`, 'aria-hidden': 'true' }, svg('path', { d: s.d }), svg('text', { x: 18, y: s.y, 'text-anchor': 'middle', 'dominant-baseline': 'central', style: `font-size: ${(16 * s.k).toFixed(1)}px` }, m.text));
-}
 const bdi = (name: string) => h('bdi', {}, name), many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`, minus = (v: number) => pounds(-v), nameFor = (key: string) => CUSTOMERS[key as CustomerKey]?.name ?? 'Customer', short = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** A small line of a few facts. It breaks between them, and not inside an order number. */
 const small = (...facts: string[]) => h('small', {}, ...facts.flatMap((f, i) => [...(i ? [', '] : []), h('span', { className: 'whole' }, f)]));
@@ -37,31 +37,18 @@ function makeFirm() {
   const put = (c: Company) => { co = c; try { localStorage.setItem(COMPANY_KEY, JSON.stringify(c)); } catch { /* private window */ } tell(); }; read(); addEventListener('storage', (e) => { if (e.key === COMPANY_KEY) { read(); tell(); } });
   const career = (): Career => hooks?.career() ?? { done: [], streak: { n: 0, best: 0, last: '' } }, window_ = (id: string, title: string) => { document.body.append(h('dialog', { id, className: 'win' })); return makeWindow(id, title); };
 
-  // ---- the name and the mark ----
-  let naming: ReturnType<typeof makeWindow> | null = null, settle: () => void = () => {};
+  // ---- the name and the logo ----
+  let naming: ReturnType<typeof makeWindow> | null = null, settle: () => void = () => {}; const since = () => [dayOf(), ...career().done.map((r) => r.when.slice(0, 10)).filter((d) => d > '2000')].sort()[0]; // a player from before the companies has had one all along
   const ask = (first: boolean, then?: () => void) => {
-    if (!naming) { naming = window_('firm', ''); naming.box.addEventListener('close', () => settle()); } const win = naming, was = read(), idea = ideaFor(Math.random), start = was?.name ? { name: was.name, mark: was.mark } : idea; let shape = start.mark.shape, hue = start.mark.hue, saved = false;
-    win.box.querySelector('h2')!.textContent = was?.name ? 'Name and mark of the company' : 'Your company';
-    const name = h('input', { type: 'text', id: 'co-name', autocomplete: 'off', spellcheck: false, value: start.name, 'aria-describedby': 'co-said' }), text = h('input', { type: 'text', id: 'co-text', autocomplete: 'off', spellcheck: false, value: was?.name && was.mark.text !== lettersOf(was.name) ? was.mark.text : '' }), said = h('p', { id: 'co-said', className: 'hint', role: 'status' }), view = h('div', { className: 'sheet co-view' });
-    const now = () => { const n = cleanName(name.value); return { name: n, mark: readMark({ text: cleanLetters(text.value) || lettersOf(n || titleOf(null)), shape, hue }) }; };
-    const draw = () => { const n = now(), all = Array.from(name.value.trim()).length; view.replaceChildren(paper({ ...n, founded: was?.founded || since() })); text.placeholder = lettersOf(n.name || titleOf(null)); said.className = 'hint'; said.textContent = all > LONGEST && n.name.length < name.value.trim().length ? `The first ${LONGEST} characters count.` : ''; name.removeAttribute('aria-invalid'); for (const m of win.body.querySelectorAll<SVGElement>('.co-shapes .co-mark')) m.style.setProperty('--h', String(n.mark.hue)); };
-    const since = () => [dayOf(), ...career().done.map((r) => r.when.slice(0, 10)).filter((d) => d > '2000')].sort()[0]; // a player from before the companies has had one all along
-    const radios = <T,>(group: string, title: string, all: [string, T][], is: (v: T) => boolean, face: (v: T) => Node, pick: (v: T) => void) => h('fieldset', { className: `co-${group}` }, h('legend', {}, title), h('div', {}, ...all.map(([label, v]) => h('label', { title: label }, h('input', { type: 'radio', name: `co-${group}`, checked: is(v), 'aria-label': label, onchange: () => { pick(v); draw(); } }), face(v)))));
-    const save = (n: string) => { saved = true; put({ ...now(), name: n, founded: was?.founded || since() }); win.close(); };
-    const form = h('form', { className: 'found', noValidate: true, onsubmit: (e: Event) => { e.preventDefault(); const n = now().name; if (n) return save(n); name.setAttribute('aria-invalid', 'true'); said.className = 'hint bad'; said.textContent = 'A name needs at least one letter or number.'; name.focus(); } }, view,
-      h('div', { className: 'co-row' }, h('label', { htmlFor: 'co-name' }, 'Name'), name, h('button', { type: 'button', textContent: 'Another', 'aria-label': 'Suggest another name and mark', onclick: () => { const i = ideaFor(Math.random); name.value = i.name; text.value = ''; shape = i.mark.shape; hue = i.mark.hue; for (const [g, k] of [['shapes', Object.keys(SHAPES).indexOf(shape)], ['hues', HUES.findIndex((q) => q[1] === hue)]] as const) form.querySelectorAll<HTMLInputElement>(`.co-${g} input`)[k].checked = true; draw(); } })), said,
-      h('div', { className: 'co-row' }, h('label', { htmlFor: 'co-text' }, 'Letters'), text, h('span', { className: 'hint' }, 'One or two, for the mark')),
-      radios('shapes', 'Shape', (Object.keys(SHAPES) as ShapeKey[]).map((k) => [SHAPES[k].name, k]), (k) => k === shape, (k) => mark({ text: '', shape: k, hue }, 26), (k) => { shape = k; }), radios('hues', 'Colour', HUES, (v) => v === hue, (v) => { const i = h('i', {}); i.style.setProperty('--h', String(v)); return i; }, (v) => { hue = v; }),
-      h('p', { className: 'hint' }, 'It stands on your bids, your test reports and the range, and on the side of each motor that has no name of its own. It is kept in this browser, and you can change it at any time.'),
-      h('div', { className: 'row' }, h('button', { type: 'button', textContent: first ? 'Skip' : 'Cancel', onclick: () => win.close() }), h('button', { type: 'submit', className: 'main', textContent: was?.name ? 'Save' : 'Found the company' })));
-    settle = () => { settle = () => {}; if (!saved && !read()) put({ name: '', mark: readMark({ text: 'YC' }), founded: since() }); then?.(); }; // skipped, or closed: it is not asked again
-    name.oninput = text.oninput = draw; win.body.replaceChildren(form); draw(); win.open(); name.focus(); name.select();
+    if (!naming) { naming = window_('firm', ''); naming.box.addEventListener('close', () => settle()); } const win = naming, was = read(), founded = was?.founded || since(); let saved = false; win.box.querySelector('h2')!.textContent = was?.name ? 'Name and logo' : 'Your company';
+    const made = makeMaker({ start: was?.name ? was : ideaFor(Math.random), known: !!was?.name, first, blank: titleOf(null), paper: (name, m) => paper({ name, mark: m, founded }), bench: () => hooks?.bench() ?? null, save: (name, m) => { saved = true; put({ name, mark: m, founded }); win.close(); }, cancel: () => win.close() });
+    settle = () => { settle = () => {}; if (!saved && !read()) put(blank(since())); then?.(); }; win.body.replaceChildren(made.form); win.open(); made.shown(); // skipped, or closed: it is not asked again
   };
 
   // ---- the paper ----
   /** The letterhead. It grows with the company: a rule from Works on, the customers from Supplier on, and a second rule for a group. */
-  const paper = (c: Pick<Company, 'name' | 'mark' | 'founded'>) => { const g = growthOf(career()); return h('div', { className: `letterhead s${g.index}` }, mark(c.mark, 44), h('div', {}, h('b', {}, bdi(c.name || titleOf(null))), h('small', {}, g.trade)), h('small', { className: 'at' }, h('span', {}, g.place), ...(g.supplies.length ? [h('span', {}, `Suppliers to ${g.supplies.join(', ').replace(/, ([^,]*)$/, ' and $1')}`)] : []), ...(c.founded ? [h('span', {}, `Founded ${sayDay(c.founded)}`)] : []))); };
-  const blank = (): Company => ({ name: '', mark: readMark({ text: 'YC' }), founded: '' });
+  const paper = (c: Pick<Company, 'name' | 'mark' | 'founded'>) => { const g = growthOf(career()); return h('div', { className: `letterhead s${g.index}` }, logo(c.mark, 44, PAPER), h('div', {}, h('b', {}, named(c.name || titleOf(null), c.mark)), h('small', {}, g.trade)), h('small', { className: 'at' }, h('span', {}, g.place), ...(g.supplies.length ? [h('span', {}, `Suppliers to ${g.supplies.join(', ').replace(/, ([^,]*)$/, ' and $1')}`)] : []), ...(c.founded ? [h('span', {}, `Founded ${sayDay(c.founded)}`)] : []))); };
+  const blank = (founded = ''): Company => ({ name: '', mark: readMark({ text: 'YC' }), founded });
 
   // ---- the statement of a contract ----
   let sheet: ReturnType<typeof makeWindow> | null = null;
@@ -108,9 +95,9 @@ function makeFirm() {
     /** Before the first contract, once: the player founds the company, or leaves it without a name. */
     first(then?: () => void) { if (read()) then?.(); else ask(true, then); }, edit(then?: () => void) { ask(false, then); },
     /** The title bar of a window becomes that of the company. */
-    head(box: HTMLElement, title: string) { const c = read(), h2 = box.querySelector('.win-t h2')!; h2.classList.add('co-head'); h2.replaceChildren(...(c?.name ? [mark(c.mark, 24), bdi(c.name), h('small', {}, growthOf(career()).trade), h('span', { className: 'sr' }, `: ${title}`)] : [title])); let b = box.querySelector<HTMLElement>('.co-edit'); if (!b) { b = h('button', { type: 'button', className: 'co-edit', onclick: () => ask(false) }); h2.after(b); } b.textContent = c?.name ? 'Name and mark' : 'Name your company'; },
+    head(box: HTMLElement, title: string) { const c = read(), h2 = box.querySelector('.win-t h2')!; h2.classList.add('co-head'); h2.replaceChildren(...(c?.name ? [logo(c.mark, 24, PANEL), bdi(c.name), h('small', {}, growthOf(career()).trade), h('span', { className: 'sr' }, `: ${title}`)] : [title])); let b = box.querySelector<HTMLElement>('.co-edit'); if (!b) { b = h('button', { type: 'button', className: 'co-edit', onclick: () => ask(false) }); h2.after(b); } b.textContent = c?.name ? 'Name and logo' : 'Name your company'; },
     /** The player's side in a narrow table: the mark, or "Yours". With `wide` the name stands beside it. */
-    tag(wide = false): (Node | string)[] { const c = read(); return c?.name ? [h('span', { className: 'co-tag', title: c.name }, mark(c.mark, 20), wide ? bdi(c.name) : h('span', { className: 'sr' }, `Yours, ${c.name}`))] : ['Yours']; },
+    tag(wide = false): (Node | string)[] { const c = read(); return c?.name ? [h('span', { className: 'co-tag', title: c.name }, logo(c.mark, 20), wide ? bdi(c.name) : h('span', { className: 'sr' }, `Yours, ${c.name}`))] : ['Yours']; },
     letterhead: () => { const c = read(); return c?.name ? paper(c) : null; }, line, page: (tab: FirmTab, body: HTMLElement) => (tab === 'week' ? week : accounts)(body),
   };
 }

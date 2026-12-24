@@ -4,6 +4,9 @@ export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, o: Partial<Omit
   const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) if (k.includes('-') || k === 'role') e.setAttribute(k, String(v)); else (e as unknown as Record<string, unknown>)[k] = v; e.append(...kids); return e;
 };
 
+/** The same for a drawing. */
+export const svg = (tag: string, a: Record<string, string | number> = {}, ...kids: (Node | string)[]) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag) as SVGElement; for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v)); e.append(...kids); return e; };
+
 type Loose = Element & Record<string, unknown>;
 const ON = ['onclick', 'onchange', 'oninput', 'onkeydown', 'onkeyup', 'onblur', 'ontoggle', 'onpointerdown'];
 /** Sliders that are being dragged: they keep the place where the hand has put them. */

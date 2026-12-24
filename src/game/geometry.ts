@@ -1,15 +1,18 @@
 // The 3D motor, built in code from the design, so that a change of dimension changes the shape. Scene units are metres;
 // the design is in mm. The axis is x, with the head end at −x. The angle θ is measured from +y (up) toward +z.
 import * as THREE from 'three';
-import { grainOd, isPlain, metalOf, nozzlesOf, portRadii, segmentsOf, type MotorDesign } from '../lib/game/motor.ts';
+import { grainOd, isPlain, nozzlesOf, portRadii, segmentsOf, type MotorDesign } from '../lib/game/motor.ts';
 import { massOf } from '../lib/game/mass.ts';
 import { at200, boltsOf, caseWall, hotParts, nozzlePath, oringOf, pinsAt, sizeOf, solidsOf, type PartKey, type Piece, type Pt, type Stuff } from '../lib/game/outline.ts';
 import { oneOf, wallAt } from '../lib/game/nozzlepath.ts';
-import { burnable, lettering, type Materials } from './materials.ts';
+import { roomOn } from '../lib/game/livery.ts';
+import { lettering } from './livery.ts';
+import { burnable, type Materials } from './materials.ts';
 import { chargeMesh, webGrid } from './chargemesh.ts';
 import { joints, type Face } from './joints.ts';
 
 // the outlines themselves are pure: they live in outline.ts, and are handed on here
+export { clampsOn } from '../lib/game/livery.ts';
 export { domeOf, nozzlePath, nozzleStations, outlineOf, overall, piecesOf, sizeOf, spaceOf, wallAt, wearAt, type PartKey, type Pt } from '../lib/game/outline.ts';
 
 const MM = 0.001, TAU = 2 * Math.PI;
@@ -121,20 +124,15 @@ export interface Motor {
   setWear(atThroat: number): void; // mm, radial, as drawn
   explode(k: number): void;
   spans(k: number): Partial<Record<PartKey, Span>>;
-  /** The name on the case. Without one of its own (undefined) the motor carries that of its maker, and with '' none at all. */
+  /** What stands on the case besides its maker: the motor's own name, if it has one (undefined: none), and the paint that it stands on. With '' the case shows nothing at all. */
   letter(name: string | undefined, paint: string | undefined): void;
   dispose(): void;
 }
 export interface Span { x0: number; x1: number; r: number } // m
 const rows = new Map<string, number[][]>(), rowsFor = (key: string) => { const t = rows.get(key) ?? []; rows.delete(key); rows.set(key, t); if (rows.size > 6) rows.delete(rows.keys().next().value!); return t; };
 
-/** Whose name stands on a motor that has none: the player's company. It holds for each motor that is built or lettered after this. */
-/** How many clamps of the stand hold a motor whose charge is 2·`L` long, in metres. They stand from −0.7 L to 0.7 L, evenly. */
-export const clampsOn = (L: number) => (0.7 * L < 0.105 ? 1 : Math.max(2, Math.ceil((1.4 * L) / 1.25) + 1));
-let maker = ''; export const setMaker = (name: string) => { maker = name; };
-
 export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160): Motor {
-  const size = sizeOf(real), U = MM * size, d = at200(real), isWound = metalOf(d).look === 'wound', { L, Ro, bx, thread } = caseWall(real), Rg = grainOd(d) / 2;
+  const size = sizeOf(real), U = MM * size, d = at200(real), { L, bx, thread } = caseWall(real), Rg = grainOd(d) / 2;
   const { exitX } = nozzlePath(d), group = new THREE.Group();
   const parts = {} as Motor['parts'];
   const put = (key: PartKey, mesh: THREE.Object3D) => {
@@ -146,17 +144,10 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   const made: Record<Stuff, THREE.Material> = { case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
   for (const s of solidsOf(real)) for (const { g, own, y, z, faces } of standing(s, arc, seg, small, U)) { const m = new THREE.Mesh(g, made[s.stuff]); m.position.set(0, y, z); if (faces) m.userData.faces = faces; if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m); }
 
-  // the name, on the side that faces the camera. It can be changed without building the motor again
-  let sign: THREE.Mesh | null = null;
-  const letter = (own: string | undefined, on: string | undefined) => {
-    if (sign) { parts.case.remove(sign); sign.geometry.dispose(); sign = null; }
-    const at_ = arc === FULL ? 1.3 : Math.max(2.24, arc.from + 0.45), name = own ?? maker, words = name && arc.from < at_ - 0.4 && arc.to > at_ + 0.4 ? lettering(name, on ? on : isWound ? 'black' : 'bare') : null; if (!words) return;
-    const n = clampsOn((L * size) / 1000), step = (1.4 * L) / (n - 1), aside = n > 2 && n % 2 ? -step / 2 : 0; // three clamps have one in the middle, so the name stands beside it
-    const tall = 50, wide = Math.min(aside ? 0.8 * step : 1.7 * L, tall * words.ratio), r = Ro + 0.3, g = new THREE.PlaneGeometry(wide, wide / words.ratio, 1, 16), p = g.attributes.position as THREE.BufferAttribute, q = g.attributes.normal as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) { const th = at_ - p.getY(i) / r, c = Math.cos(th), z = Math.sin(th); p.setXYZ(i, (p.getX(i) + aside) * U, r * c * U, r * z * U); q.setXYZ(i, 0, c, z); }
-    const m = new THREE.Mesh(g, words.material); put('case', m); m.castShadow = false; sign = m;
-  };
-  letter(real.name, real.paint);
+  // the company and the motor's own name, on both sides and clear of the clamps of the stand. They can be changed without building the motor again
+  const room = roomOn(real), under = arc.from + 0.32, signs = lettering({ ...room, U, arc, put: (m) => put('case', m), drop: (m) => { parts.case.remove(m); }, // in a cutaway the near side is what is left of the wall below the cut
+    fields: [...(arc === FULL ? [{ ...room, at: 1.2 }] : under < 2.7 ? [{ ...room, tall: 46, at: under }] : []), { ...room, at: TAU - 1.2, back: true }] });
+  signs.letter(real.name, real.paint);
 
   const bolt = (key: PartKey, x: number, pcd: number, n: number, dia: number, dir: 1 | -1) => {
     const head = revolve([[0, 0], [0, dia * 0.72], [0.6, dia * 0.78], [dia - 0.8, dia * 0.78], [dia, dia * 0.7], [dia, dia * 0.42], [dia * 0.45, dia * 0.42], [dia * 0.45, 0]], FULL, 24, U);
@@ -280,8 +271,8 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
     const s = (pins && p === 'bolts' ? 0 : (shift[p] ?? 0)) * k * far; return b.isEmpty() ? [] : [[p, { x0: b.min.x + s, x1: b.max.x + s, r: Math.max(b.max.y, -b.min.y, b.max.z, -b.min.z) }]]; // a threaded closure has no bolts
   })) as Partial<Record<PartKey, Span>>;
   return {
-    letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore,
+    letter: signs.letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore,
     explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = (pins && p === 'bolts' ? 0 : v!) * k * far; pull(k); },
-    dispose: () => { clearTimeout(early); solid_.dispose(); group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); },
+    dispose: () => { clearTimeout(early); signs.stop(); solid_.dispose(); group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); },
   };
 }

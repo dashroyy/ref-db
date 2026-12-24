@@ -164,16 +164,6 @@ export const CHARGE: Record<string, number> = { a: 0xa8704a, b: 0x93897f, c: 0xc
 export function ownMaterials(M: Materials): Materials {
   return { ...M, case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone(), rubber: M.rubber.clone(), backing: M.backing.clone(), pin: M.pin.clone() };
 }
-const LIGHT = ['bare', 'white', 'grey', 'sand', 'orange', 'yellow'], words = new Map<string, { material: THREE.MeshStandardMaterial; ratio: number }>();
-/** The name of the motor as a stencil on the case: dark on light paint, and light on dark. */
-export function lettering(text: string, on: string) {
-  const key = `${LIGHT.includes(on)}${text}`, known = words.get(key); if (known) return known;
-  const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '96px "Saira Stencil One", sans-serif'; g.font = font; const long = g.measureText(text).width; c.height = 128; c.width = Math.ceil(long) + 60; // a new size clears the font
-  const map = new THREE.CanvasTexture(c), draw = () => { g.clearRect(0, 0, c.width, 128); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = LIGHT.includes(on) ? '#15181b' : '#e9ebe8'; g.fillText(text, c.width / 2, 68, c.width - 16); map.needsUpdate = true; };
-  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; draw(); document.fonts?.load(font, text).then(draw, () => {});
-  const it = { material: new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ratio: c.width / 128 };
-  if (words.size > 40) { const [k, old] = words.entries().next().value!; old.material.map?.dispose(); old.material.dispose(); words.delete(k); } words.set(key, it); return it;
-}
 /** Surface roughness of the metals, as a tool leaves them. */
 const FINE: Record<string, number> = { d6ac: 0.5, maraging: 0.46, s4130: 0.56, cdv: 0.52, titanium: 0.54, tista: 0.5, aluminium: 0.42, al6061: 0.44, al2219: 0.46, inconel: 0.48 };
 /** Give the materials the look of the chosen ones. */

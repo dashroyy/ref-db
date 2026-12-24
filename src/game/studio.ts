@@ -252,7 +252,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     /** Draw the edges of the parts in the infrared view. */
     setTrace(v: boolean) { tracing = v; if (v) trace(active()); },
     /** Where the parts are now, in the axes of the motor (m), and the shadows: true once after something has moved. */
-    spans: () => active().spans(explode), get explosion() { return explode; }, takeFresh() { const v = fresh; fresh = false; return v; },
+    spans: () => active().spans(explode), get explosion() { return explode; }, takeFresh() { const v = fresh; fresh = false; return v; }, /** Something on the motor looks different now, such as letters whose font has come late. */ touch() { fresh = true; },
     /** A point on the axis (mm) in the scene, after the zoom to the new size has ended. */
     axisAt: (x: number) => { const o = overall(design); return -0.0155 + fitTo * (x / 1000 - (o.head + o.exitX) / 2000); }, get fitTo() { return fitTo; }, settle() { fit = fitTo; mid = middle(); place(); }, hold(v: boolean) { held = v; }, toWorld: (p: THREE.Vector3) => root.localToWorld(p),
     setBurnMap(v: boolean) { const was = mapMesh.visible; mapMesh.visible = v; if (v) { section = true; drawMap(); } if (v || was) show(); }, setNow(t: number) { mapU.uNow.value = t; },

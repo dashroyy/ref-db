@@ -2,11 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { record, readCareer, newCareer, rankOf, resultOf, sentOf, shareText, type Career, type Done } from '../src/lib/game/career.ts';
-import { HUES, LONGEST, MARGIN, SHAPES, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, cleanLetters, cleanName, entryOf, growthOf, ideaFor, incomeOf, ledgerOf, lettersOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
+import { MARGIN, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, cleanName, entryOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
 import { PRICE } from '../src/lib/game/cost.ts';
 import { CONTRACT, deliver, fireOne } from '../src/lib/game/contract.ts';
 import { readLink } from '../src/lib/game/link.ts';
 import { stream } from '../src/lib/game/make.ts';
+import { SHAPES } from '../src/lib/game/mark.ts';
+import { LONGEST, cleanLetters, lettersOf } from '../src/lib/game/naming.ts';
 import { CUSTOMERS, GENERATOR, codeFor, makeOrder } from '../src/lib/game/orders.ts';
 import { medalFor, scoreOf, tally, type Score } from '../src/lib/game/score.ts';
 
@@ -26,16 +28,16 @@ test('a name is cut by characters', () => {
   const dice = stream(5, 1); for (let i = 0; i < 3000; i++) { const s = Array.from({ length: Math.floor(60 * dice()) }, () => String.fromCodePoint(Math.floor(dice() * (dice() < 0.5 ? 0x300 : 0x1ffff)))).join(''), n = cleanName(s); assert.ok(count(n) <= LONGEST); assert.equal(cleanName(n), n, `twice is the same as once: ${JSON.stringify(s)}`); assert.ok(!/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069\u200e\u200f]/u.test(n)); const m = cleanLetters(s); assert.ok(count(m) <= 2 && cleanLetters(m) === m, JSON.stringify([s, m])); }
 });
 
-test('the mark', () => {
+test('the logo of a company', () => {
   assert.deepEqual(['Tarnwick Motors', 'Skerrow', 'corrow & vale', '7 Hills', 'X', '&&&', '', '🚀', 'Ångström works', 'ßen'].map(lettersOf), ['TM', 'SK', 'CV', '7H', 'X', 'RM', 'RM', 'RM', 'ÅW', 'SS']); assert.equal(cleanLetters(' a b c'), 'AB'); assert.equal(cleanLetters(3), '');
   assert.deepEqual(readMark({ text: 'tm', shape: 'nose', hue: 725 }), { text: 'TM', shape: 'nose', hue: 5 }); for (const v of [null, 1, 'x', [], {}, { shape: 'constructor', hue: NaN, text: {} }, { shape: '__proto__', hue: Infinity }]) assert.deepEqual(readMark(v), { text: 'RM', shape: 'plate', hue: 205 });
-  assert.equal(Object.keys(SHAPES).length, 6); assert.equal(readMark({ hue: -10 }).hue, 350);
+  for (const k of ['plate', 'disc', 'shield', 'hex', 'nose', 'flag']) assert.ok(Object.hasOwn(SHAPES, k), `the old frame ${k}`); assert.equal(readMark({ hue: -10 }).hue, 350);
 });
 
 test('the company out of a store: anything goes in, nothing is thrown', () => {
   for (const s of JUNK) assert.equal(readCompany(s as string), null, String(s)); const c = { name: 'Tarnwick Motors', mark: { text: 'TM', shape: 'hex' as const, hue: 140 }, founded: '2026-12-24' }; assert.deepEqual(readCompany(JSON.stringify(c)), c);
   assert.deepEqual(readCompany('{"name":"  Skerrow\\u202e ","mark":7,"founded":"2026-02-31","x":1}'), { name: 'Skerrow', mark: { text: 'SK', shape: 'plate', hue: 205 }, founded: '' }); const none = readCompany('{"name":""}')!; assert.equal(none.name, ''); assert.equal(titleOf(none), 'Your company'); assert.equal(titleOf(null), 'Your company'); assert.equal(none.mark.text, 'YC');
-  const seen = new Set<string>(); for (let i = 0; i < 400; i++) { const q = ideaFor(stream(i, 3)); seen.add(q.name); assert.equal(cleanName(q.name), q.name); assert.deepEqual(readMark(q.mark), q.mark); } assert.ok(seen.size > 80); assert.ok(ideaFor(() => 1).name && ideaFor(() => 0).name); assert.ok(HUES.length >= 6);
+  const seen = new Set<string>(); for (let i = 0; i < 400; i++) { const q = ideaFor(stream(i, 3)); seen.add(q.name); assert.equal(cleanName(q.name), q.name); assert.deepEqual(readMark(q.mark), q.mark); } assert.ok(seen.size > 80); assert.ok(ideaFor(() => 1).name && ideaFor(() => 0).name);
 });
 
 test('weeks: Monday to Sunday in UTC, also over New Year and a leap day', () => {

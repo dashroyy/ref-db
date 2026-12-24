@@ -46,7 +46,7 @@ One visit costs one request, and each twenty dots another one. The room sleeps i
 
 ## What it keeps
 
-- The name and the mark of the company, its points with the time of each, and a short code that tells one motor from another.
+- The name and the logo of the company, its points with the time of each, and a short code that tells one motor from another.
 - A hash of a random key that stands in the player's browser. No account, no email address, no internet address. Cloudflare's log of every
   visit would keep the address for some days, so it is off (`invocation_logs` in `wrangler.jsonc`), and only errors are written down.
 - Results are deleted after five weeks, and a company with none left goes too. A player who leaves the table is deleted at once.

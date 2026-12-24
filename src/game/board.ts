@@ -10,17 +10,16 @@ import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, offersOf, orderSteps, rea
 import { MEDALS, RULES, sayLine, type Medal } from '../lib/game/score.ts';
 import { CAREER_KEY, RANKS, dayOf, holds, linkTo, rankOf, readCareer, record, sayBest, streakOn, type Career, type Done, type Sent } from '../lib/game/career.ts';
 import { aboutOf, tidyCode } from '../lib/game/desk.ts';
-import { h } from './dom.ts';
+import { h, svg } from './dom.ts';
 import { makeWindow } from './report.ts';
-import { firm, mark, type FirmTab } from './company.ts';
+import { firm, type FirmHooks, type FirmTab } from './company.ts';
+import { logo } from './logo.ts';
 import { makeLeague } from './league.ts';
 import { SERVICE } from '../data/league.ts';
 import { readMark } from '../lib/game/company.ts';
 import { payOf, pounds } from '../lib/game/company.ts';
 
 // ---- small drawings ----
-const NS = 'http://www.w3.org/2000/svg';
-export const svg = (tag: string, a: Record<string, string | number> = {}, ...kids: (Node | string)[]) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v)); e.append(...kids); return e; };
 /** The mark of a customer: two letters on its colour. */
 export const badge = (key: string) => { const c = CUSTOMERS[key as CustomerKey], b = h('span', { className: 'badge', 'aria-hidden': 'true' }, c.mark); b.style.setProperty('--h', String(c.hue)); return b; };
 const DISC: Record<Medal, [string, string, string]> = { bronze: ['#c4824f', '#8d5630', '#f3cdaa'], silver: ['#b9c6cd', '#7f8f99', '#f5fafc'], gold: ['#e3b341', '#a3761a', '#fff0be'], platinum: ['#a9dfe6', '#5f9fae', '#f2feff'] };
@@ -69,7 +68,7 @@ function startOrders() {
 // ---- the board ----
 export type BoardTab = 'contracts' | 'career' | FirmTab;
 /** `take` puts an order on the bench. `has`: is there a design of the player for this code? */
-export interface BoardHooks { orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[] }
+export interface BoardHooks { orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[]; bench: FirmHooks['bench'] }
 const OFFERS = 'refdb-motor-offers', TABS: [BoardTab, string][] = [['contracts', 'Contracts'], ['career', 'Career'], ['accounts', 'Accounts'], ['week', 'This week']], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w / 10}rem`; return s; };
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -81,9 +80,9 @@ export function makeBoard(hooks: BoardHooks) {
   let offers = (() => { try { const n = Number(localStorage.getItem(OFFERS)); return Number.isInteger(n) && n > 0 && n < 2 ** 31 ? n : 0; } catch { return 0; } })(); const newOffers = () => { offers = 1 + Math.floor(Math.random() * (2 ** 31 - 2)); try { localStorage.setItem(OFFERS, String(offers)); } catch { /* private window */ } }; if (!offers) newOffers();
 
   const take = (o: Order) => { win.close(); hooks.take(o); };
-  firm().wire({ career, orders: hooks.orders, codes: hooks.codes, kept: () => kept });
+  firm().wire({ career, orders: hooks.orders, codes: hooks.codes, kept: () => kept, bench: hooks.bench });
   /** The table that all companies share. It stands on the page "This week", if there is a service for it. */
-  const league = makeLeague({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark }), found: (then) => firm().edit(then), mark: (v, size) => mark(readMark(v), size), take: (s, done) => hooks.orders.ask(s.level, s.seed, (o) => { done(); if (win.box.open) take(o); }, true), best: (code) => career().done.find((d) => d.code === code && holds(d))?.total ?? null });
+  const league = makeLeague({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark }), found: (then) => firm().edit(then), mark: (v, size) => logo(readMark(v), size), take: (s, done) => hooks.orders.ask(s.level, s.seed, (o) => { done(); if (win.box.open) take(o); }, true), best: (code) => career().done.find((d) => d.code === code && holds(d))?.total ?? null });
   /** The card of an order. What the code tells stands there at once; the rest follows. */
   const deal = (q: { level: Level; seed: number }, kind: 'wide' | 'offer', over = '', first = false) => {
     const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal sheet ${kind}`, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code && holds(r)) ?? career().done.find((r) => r.code === code), cell = (name: string, value: Node | string) => h('div', {}, h('dt', {}, name), h('dd', {}, value));
