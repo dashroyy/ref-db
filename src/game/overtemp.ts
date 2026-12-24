@@ -32,6 +32,7 @@ export function makeOverTemp(alive: () => boolean, save: (steps: Step[]) => void
         for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9 * step; v += step) if (Y(v) < H - 5) kids.push(svg('path', { d: `M${L} ${Y(v).toFixed(1)}H${W - R}`, class: 'grid' }), text(L - 6, Y(v) + 4, v.toFixed(digits)));
       }
       for (let t = Math.ceil(T0 / 20) * 20; t <= T1; t += 20) { kids.push(svg('path', { d: `M${X(t).toFixed(1)} 6V${H}`, class: 'grid' })); if (last) kids.push(text(X(t), H + 15, minus(`${t > 0 ? '+' : ''}${t}${t + 20 > T1 ? ' °C' : ''}`), '', t + 20 > T1 ? (X(t) > W - R - 16 ? 'end' : 'middle') : 'middle')); }
+      if (!Number.isFinite(base)) kids.push(text((L + W - R) / 2, H / 2 + 4, 'No firing burns to its end', '', 'middle'));
       for (const l of mine) {
         const y = Y(l.v), words = l.name.replace('#', say(l.v, k)); if (!Number.isFinite(y)) continue;
         if (y < 6 || y > H - 2) { kids.push(text(W - R - 4, y < 6 ? 16 : H - 6, `${words}, ${y < 6 ? 'above' : 'below'} this chart`)); continue; }

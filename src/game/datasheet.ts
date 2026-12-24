@@ -37,18 +37,23 @@ function plot(runs: Run[], key: 'p' | 'F', name: string, unit: string, tall: num
   const L = 80, R = w - 24, T = 44, B = tall - 66, [, t1] = axisOf(0, 1.02 * Math.max(...runs.map(over))), [, v1] = axisOf(0, 1.04 * Math.max(...runs.map((r) => most(lineOf(r.f)[key])))), X = (t: number) => L + ((R - L) * t) / t1, Y = (v: number) => B - ((B - T) * v) / v1;
   const text = (x: number, y: number, s: string, cls = '', anchor = 'middle') => svg('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor, class: cls }, s), tick = (v: number) => String(+v.toFixed(3)), at = (r: Run, t: number) => { const l = lineOf(r.f); return Y(valueAt(l.t, l[key], t)); };
   const lines = runs.map((r) => { const l = lineOf(r.f); return svg('path', { d: `M${L} ${B}L${pathOf(l.t, l[key], X, Y, 0, over(r), 1, 2.5).slice(1)}`, class: 'ds-l', ...dash(r) }); }), names: SVGElement[] = [], took: [number, number, number][] = [];
-  for (const r of runs) {
-    const stop = r.f.burst; if (stop) { const x = X(stop.t), y = at(r, stop.t); names.push(svg('path', { d: `M${(x - 9).toFixed(1)} ${(y - 9).toFixed(1)}l18 18m0 -18l-18 18`, class: 'ds-l' })); if (!took.some(([a, b]) => Math.abs(a - x) < 60 && Math.abs(b - y) < 30)) names.push(text(x - 14, y - 14, 'burst', '', 'end')); took.push([x, y, 30]); }
+  // a cross where a case bursts. If that comes before there is a line to write on, the cross carries the temperature as well, and those that burst at one place share a name. It stands where no other line runs, with a leader to its cross
+  const lost = runs.filter((r) => r.f.burst).map((r) => ({ r, x: X(r.f.burst!.t), y: at(r, r.f.burst!.t) })), early = lost.filter((q) => q.x < L + 160), near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) < 60 && Math.abs(a.y - b.y) < 30, patch = (x: number, y: number, half: number) => svg('rect', { x: (x - half).toFixed(1), y: (y - 13).toFixed(1), width: (2 * half).toFixed(1), height: 26, fill: '#fff' });
+  for (const q of lost) { names.push(svg('path', { d: `M${(q.x - 9).toFixed(1)} ${(q.y - 9).toFixed(1)}l18 18m0 -18l-18 18`, class: 'ds-l' })); if (!early.includes(q) && !took.some(([x, y]) => near(q, { x, y }))) names.push(text(q.x - 14, q.y - 14, 'burst', '', 'end')); took.push([q.x, q.y, 30]); }
+  const free = (x: number, y: number, half: number) => !took.some(([a, b, c]) => Math.abs(a - x) < half + c - 20 && Math.abs(b - y) < 30) && runs.every((o) => [-1, -0.6, -0.2, 0.2, 0.6, 1].every((k) => { const t = ((x + k * half - L) * t1) / (R - L); return t > (o.f.burst?.t ?? over(o)) || Math.abs(at(o, t) - y) > 28; }));
+  for (let left = [...early]; left.length; ) {
+    const q = left[0], here = left.filter((o) => near(o, q)), s = `burst at ${here.map((o) => degrees(o.r.tempC)).join(', ').replace(/, (?=[^,]*$)/, ' and ')}`, half = 5.4 * s.length, x0 = Math.max(...here.map((o) => o.x)) + 22, x = x0 + half; left = left.filter((o) => !here.includes(o)); let y = q.y; while (!free(x, y, half) && y < B - 40) y += 6;
+    if (y > q.y) { names.push(svg('path', { d: `M${q.x.toFixed(1)} ${q.y.toFixed(1)}L${x0.toFixed(1)} ${(y - 6).toFixed(1)}`, class: 'ds-a' })); for (const k of [0.3, 0.5, 0.7]) took.push([q.x + k * (x0 - q.x), q.y + k * (y - q.y), 0]); } names.push(patch(x, y, half), text(x, y + 8, s)); took.push([x, y, half]);
   }
   // each line carries its name where it is flat and far from the others, and no name stands on another one
   if (runs.length > 1) for (const r of runs) {
-    const s = degrees(r.tempC), half = 5.4 * s.length + 4, until = r.f.burst?.t ?? r.act.to, wide = (half * t1) / (R - L); let best = 0, top = -Infinity;
+    if (early.some((q) => q.r === r)) continue; const s = degrees(r.tempC), half = 5.4 * s.length + 4, until = r.f.burst?.t ?? r.act.to, wide = (half * t1) / (R - L); let best = 0, top = -Infinity;
     for (let q = 0.08; q < 0.93; q += 0.02) {
       const t = until * q, x = X(t), y = at(r, t); if (x - half < L + 4) continue; let room = 40;
       for (const k of [-1, -0.5, 0, 0.5, 1]) { room = Math.min(room, 50 - Math.abs(at(r, t + k * wide) - y)); for (const o of runs) if (o !== r) room = Math.min(room, Math.abs(at(o, t + k * wide) - y)); }
       const score = room - 12 * Math.abs(q - 0.4) - (took.some(([a, b, c]) => Math.abs(a - x) < half + c + 40 && Math.abs(b - y) < 34) ? 200 : 0); if (score > top) { top = score; best = t; }
     }
-    const x = X(best), y = at(r, best); took.push([x, y, half]); names.push(svg('rect', { x: (x - half).toFixed(1), y: (y - 13).toFixed(1), width: (2 * half).toFixed(1), height: 26, fill: '#fff' }), text(x, y + 8, s));
+    const x = X(best), y = at(r, best); took.push([x, y, half]); names.push(patch(x, y, half), text(x, y + 8, s));
   }
   const grid = Array.from({ length: 6 }, (_, i) => i).flatMap((i) => [...(i ? [svg('path', { d: `M${L} ${Y((v1 * i) / 5).toFixed(1)}H${R}`, class: 'ds-g' })] : []), text(L - 10, Y((v1 * i) / 5) + 8, tick((v1 * i) / 5), '', 'end'), text(X((t1 * i) / 5), B + 28, tick((t1 * i) / 5))]);
   const say = runs.map((r) => `at ${degrees(r.tempC)} up to ${+most(lineOf(r.f)[key]).toPrecision(3)} ${unit}`).join(', ');

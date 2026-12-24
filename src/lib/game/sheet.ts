@@ -10,7 +10,7 @@ import { massOf, type Mass } from './mass.ts';
 import { T_REF, closureOf, coneOf, domeWallOf, endInsulOf, fire, insertOf, insulOf, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, sealOf, type Firing, type MotorDesign } from './motor.ts';
 import { oringOf, overall, type PartKey } from './outline.ts';
 import { ITEMS } from './drawing.ts';
-import { mainWeb, onTheStand } from './record.ts';
+import { RIG, mainWeb, onTheStand } from './record.ts';
 import { G0, action } from './results.ts';
 import { sizeOf } from './size.ts';
 
@@ -81,7 +81,8 @@ function madeOf(d: MotorDesign): Fact[] {
 const ROWS: [label: string, unit: string, of: (q: Run) => number, k: number][] = [['Peak pressure', 'MPa', (q) => q.f.peak, 2], ['Mean pressure', 'MPa', (q) => q.act.p, 2], ['Peak thrust', 'kN', (q) => Math.max(...q.f.frames.map((g) => g.F)) / 1e3, 2], ['Mean thrust', 'kN', (q) => q.act.F / 1e3, 2], ['Action time', 's', (q) => q.act.time, 2], ['Burn time', 's', (q) => q.burn, 2], ['Total impulse', 'kN·s', (q) => q.f.impulse / 1e3, 1], ['Specific impulse', 's', (q) => q.isp, 1], ['Specific impulse in a vacuum', 's', (q) => q.vac, 1]];
 /** After a burst there is a peak and an impulse up to that moment, and no mean and no time. */
 const WHOLE = new Set(['Mean pressure', 'Mean thrust', 'Action time', 'Burn time', 'Specific impulse', 'Specific impulse in a vacuum']);
-function runOf(d: MotorDesign, tempC: number, f: Firing, bb: BurnBack): Run { const { report } = onTheStand(d, f, bb), act = action(f), isp = f.impulse / f.propMass / G0; return { tempC, f, act, burn: Math.min(report.burn.v, act.time), isp, vac: (isp * report.ispVac.v) / report.isp.v }; }
+/** 20,000 readings are enough for a knee: at the full rate of the stand a burn of five minutes would hold the page up for two seconds, and the burn time would be the same to 1 in 5,000. */
+function runOf(d: MotorDesign, tempC: number, f: Firing, bb: BurnBack): Run { const { report } = onTheStand(d, f, bb, { rig: { ...RIG, hz: Math.min(RIG.hz, Math.ceil(20_000 / Math.max(1, f.burnTime))) } }), act = action(f), isp = f.impulse / f.propMass / G0; return { tempC, f, act, burn: Math.min(report.burn.v, act.time), isp, vac: (isp * report.ispVac.v) / report.isp.v }; }
 /** The digits after the point for a row: three figures or more for a small motor, and no idle ones for a large one. */
 const digits = (v: number[], k: number) => { const top = Math.max(...v.filter(Number.isFinite), 0); return top < 1 ? 3 : top < 10 ? Math.max(2, k) : top < 100 ? k : 1; };
 
