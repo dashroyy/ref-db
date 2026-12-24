@@ -66,7 +66,7 @@ export function makeSound(volumes: Volumes) {
       if (m.hit) { burst(m, at); return; }
       if (m.gone) return;
       // the jet. The pressure of the curve starts at once, so its rise is laid over it here
-      const { p, share } = pushAt(f, t), since = t - f.burnTime, over = t - end.gone, up = 1 - Math.exp((-2.2 * t) / rise), q = flutter(p), falls = t > 0.4 && p < HOLDS * 2 && (since > 0 || p < 0.6 * f.peak);
+      const { p, share } = pushAt(f, t), since = t - f.burnTime, over = t - end.gone, up = 1 - Math.exp((-2.2 * t) / rise), q = flutter(p), falls = t > 0.4 && p < HOLDS * 2 && (since > 0 || p < end.drop);
       const mix = jetMix({ dB: over < 0 ? m.dB : loud - far, hz: over < 0 ? m.hz : pitch, dist: m.dist, share: over < 0 ? share * up : 0, slow: m.speed, humidity: m.wet, inside: m.inside }), last = t > end.fades || p < HOLDS ? jetLoud({ ...m, dB: loud - far, hz: pitch }) : 0, breath = 1 + 0.07 * Math.sin(now * 5.3) * Math.sin(now * 3.1 + 1), wobble = breath * (falls ? 1 - q.depth * (0.5 + 0.5 * Math.sin(now * 6.28 * q.rate * slow + 2.2 * Math.sin(now * 7.7))) * (0.6 + 0.4 * Math.random()) : 1);
       const two = loudest(m.modes), on = share > 0.02 && since < 0; waves = [0, 1].map((i) => (on && two[i] ? swell(waves[i], two[i].rate, dt) : waves[i] * Math.exp(-dt * 9)));
       // what is heard after the thrust is as loud as this motor was, not as the noise of a jet that is no longer there

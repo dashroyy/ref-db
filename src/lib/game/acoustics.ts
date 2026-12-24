@@ -29,6 +29,19 @@ export function brightTo(dist: number, humidity = 50) { let a = Math.log(700), b
 /** Time is slowed for the picture. The sound goes down with it, but not all the way: at an eighth of the speed nothing would be left to hear. */
 export const slowed = (speed: number) => (speed >= 1 ? 1 : Math.max(0.36, speed ** 0.45));
 
+// ---- a long burn ----
+/** Past `LONG` s a burn may be run through: the clock of the motor then goes `RUSH` times as fast, and what is written down stays the same. */
+export const LONG = 20, RUSH = 8;
+/** What is worth seeing at its own pace, [from, to] in s, in order: the ignition, each change of thrust by more than a seventh of the highest within two seconds, what the caller adds (a case that burns through), a burst, and the end. */
+export function sights(f: Firing, more: number[] = []): [from: number, to: number][] {
+  const { top, fades } = endOf(f), F = (t: number) => frameAt(f, Math.max(0, Math.min(f.burnTime, t))).F, all: [number, number][] = [[-Infinity, 2], [Math.min(fades, f.burst?.t ?? Infinity) - 1.5, Infinity], ...more.map((t): [number, number] => [t - 1.5, t + 2.5])];
+  for (let t = 1.5; t < fades; t += 0.25) if (Math.abs(F(t + 1) - F(t - 1)) > top / 7) all.push([t - 1, t + 1]); all.sort((a, b) => a[0] - b[0]);
+  return all.reduce<[number, number][]>((l, [a, b]) => { const q = l[l.length - 1]; if (q && a <= q[1] + 1) q[1] = Math.max(q[1], b); else l.push([a, b]); return l; }, []);
+}
+const seen = new WeakMap<Firing, { key: string; all: [number, number][] }>();
+/** How fast the clock should go at a time t of a firing that is being run through: `RUSH`, and 1 from 1.5 s before each sight, for the clock needs a moment to slow down. */
+export function paceAt(f: Firing, t: number, more: number[] = []): number { const key = more.join(); let s = seen.get(f); if (s?.key !== key) seen.set(f, (s = { key, all: sights(f, more) })); return s!.all.some(([a, b]) => t > a - 1.5 && t < b) ? 1 : RUSH; }
+
 // ---- the jet ----
 /** What the camera hears at one moment. `share`: thrust now ÷ the highest of the firing. `slow`: speed of the time, 1 or less. `inside`: the motor is cut open. */
 export interface Heard { dB: number; hz: number; dist: number; share: number; slow: number; humidity: number; inside: boolean }
@@ -52,12 +65,17 @@ export function jetMix(h: Heard): JetMix {
 export const HOLDS = 0.9;
 /** How unsteady the jet is as the pressure falls away: depth 0–1, and beats per second. */
 export const flutter = (p: number) => ({ depth: 0.75 * (1 - ease(0.35, HOLDS * 2, p)), rate: 7 + 11 * clamp(p / HOLDS) });
-/** The end of a burn: the highest thrust, N, when the thrust falls below a seventh of it for the last time, and when there is none left to speak of, s. */
-export interface End { top: number; fades: number; gone: number }
+/**
+ * The end of a burn: the highest thrust, N, when the thrust falls below `low` of it for the last time, and when there is none left to speak of, s. `low` is a seventh, and less for a motor that pushes on softly after a boost:
+ * its thrust has not faded while it holds its lower level. `drop`: the pressure below which the jet is falling away and may flutter, MPa.
+ */
+export interface End { top: number; fades: number; gone: number; low: number; drop: number }
 const ends = new WeakMap<Firing, End>();
 export function endOf(f: Firing): End {
-  let e = ends.get(f); if (e) return e; const top = f.frames.reduce((m, g) => Math.max(m, g.F), 1), last = (share: number) => { let i = f.frames.length - 1; while (i > 0 && f.frames[i].F < share * top) i--; return Math.min(f.frames[i].t, f.burnTime); };
-  ends.set(f, (e = { top, fades: last(0.15), gone: last(0.01) })); return e;
+  let e = ends.get(f); if (e) return e; const top = f.frames.reduce((m, g) => Math.max(m, g.F), 1), a = f.frames; let half = 0; for (let i = 1; i < a.length; i++) half += ((a[i].F + a[i - 1].F) * (a[i].t - a[i - 1].t)) / 4;
+  let j = a.length - 1; for (let left = half; j > 0 && left > 0; j--) left -= ((a[j].F + a[j - 1].F) * (a[j].t - a[j - 1].t)) / 2; const level = a.slice(j).reduce((m, g) => (g.F > m.F ? g : m), a[a.length - 1]), soft = level.F < 0.375 * top, low = soft ? (0.4 * level.F) / top : 0.15; // `level`: the highest thrust in the second half of the impulse
+  const last = (share: number) => { let i = f.frames.length - 1; while (i > 0 && f.frames[i].F < share * top) i--; return Math.min(f.frames[i].t, f.burnTime); };
+  ends.set(f, (e = { top, fades: last(low), gone: last(0.01), low, drop: 0.6 * (soft ? level.p : f.peak) })); return e;
 }
 /** The pressure, and the share of the highest thrust, at a time of a firing. */
 export function pushAt(f: Firing, t: number) { const g = frameAt(f, t); return { p: g.p, share: g.F / endOf(f).top }; }
@@ -66,8 +84,8 @@ export function pushAt(f: Firing, t: number) { const g = frameAt(f, t); return {
  * from there, however long the chamber still takes to empty: many a motor has no thrust for two seconds before its curve is at zero.
  */
 export function lastGas(f: Firing, t: number) {
-  const { fades, gone } = endOf(f); if (f.burst || t < fades) return 0;
-  return 0.5 * (t < gone ? 1 - ease(0.01, 0.15, pushAt(f, t).share) : Math.exp(-(t - gone) / clamp(0.7 * (f.burnTime - gone), 0.5, 1.6)));
+  const { fades, gone, low } = endOf(f); if (f.burst || t < fades) return 0;
+  return 0.5 * (t < gone ? 1 - ease(0.01, low, pushAt(f, t).share) : Math.exp(-(t - gone) / clamp(0.7 * (f.burnTime - gone), 0.5, 1.6)));
 }
 /** The puffs of a charge that goes out and lights again, `over` s after the last thrust: how strong, 0–1, and the shortest and the longest wait for the next one, s. They grow weaker and rarer. */
 export const puffs = (over: number) => (over < 0 ? { g: 1, wait: [0.10, 0.34] } : { g: over < 2.2 ? Math.exp(-over / 0.6) : 0, wait: [0.18 + 0.25 * over, 0.45 + 0.35 * over] });

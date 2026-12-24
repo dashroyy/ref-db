@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildMotor, domeOf, nozzlePath, outlineOf, revolve, sizeOf, wallAt, FULL, HALF, type Motor } from './geometry.ts';
 import { dropView, glowing, makeField } from './views.ts';
-import { makePlume } from './plume.ts';
+import { crowdOf, makePlume } from './plume.ts';
 import type { Level, Smoke } from '../lib/game/exhaust.ts';
 import { makeGrit, makeSparks, makeTrails, stepPieces, type Piece } from './particles.ts';
 import { makeSmoke } from './smoke.ts';
@@ -15,6 +15,7 @@ import { metres, tinted } from './kit.ts';
 import { standParts, standSize, torn } from './stand.ts';
 import { clock, dress, faces, ownMaterials, rng, type Materials } from './materials.ts';
 import type { Heat } from '../lib/game/heat.ts';
+import { oneOf, type Pt } from '../lib/game/nozzlepath.ts';
 import { caseRi, endInsulOf, frameAt, grainOd, propOf, P_AMB, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 export const AXIS = 1.25; // height of the motor above the ground, m
@@ -145,12 +146,12 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   /** Make the drawn motor again: whole, or only its far half so that the inside shows. */
   const mount = () => { dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(design, M, open ? HALF : FULL, 128); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); };
   const setOpen = (v: boolean) => { if (v === open) return; open = v; mount(); standFor(design, motor.group.position.x); for (const k of hidden) motor.parts[k as 'case'].visible = false; if (web >= 0) motor.setWeb(web, burstDone ? 0 : glow); };
-  let web = -1, glow = 0, roomAt = 0; const roomOf = (y: number): [number, number][] => outlineOf(design, y).map(([x, r]) => [(x - nozzlePath(design).exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K]);
+  let web = -1, glow = 0, roomAt = 0; let lips = Infinity; const fromExit = (p: Pt[]) => { const { exitX } = nozzlePath(design); return p.map(([x, r]): [number, number] => [(x - exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K]); }, roomOf = (y: number) => fromExit(outlineOf(design, y).filter(([x]) => x < lips)); // lips: where the chamber ends and several nozzles begin, mm
   /** Put another motor on the stand. Its head stays on the load cell. */
   const setDesign = (d: MotorDesign) => {
     reset(); if (d !== design) { design = d; dress(M, d); mount(); } web = -1;
     const { path, exitX } = nozzlePath(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
-    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; plume.size(d.exitD / 2000 / K, roomOf(0)); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); plume.u.uHot.value = 2500 + 0.45 * (prop.tFlame - 3100); plume.u.uReach.value = 51 * prop.glow ** 0.3; const clean = plume.u.uClean.value; plume.u.uThin.value = 6 + 9 * clean; plume.u.uTint.value.set(...((prop as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean])); /* a propellant may name the colour of its flame; without one, bare gas burns a little yellower than bright oxide */ flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
+    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; { const c = crowdOf(d), o = c.n > 1 ? oneOf(d) : null, k = d.caseOd / 200, leg = o ? o.path.slice(o.lip).map(([x, r]): Pt => [x * k, r * k]) : []; lips = o ? leg[0][0] - 0.1 : Infinity; plume.size(d.exitD / 2000 / K, roomOf(0), c, fromExit(leg)); } plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); plume.u.uHot.value = 2500 + 0.45 * (prop.tFlame - 3100); plume.u.uReach.value = 51 * prop.glow ** 0.3; const clean = plume.u.uClean.value; plume.u.uThin.value = 6 + 9 * clean; plume.u.uTint.value.set(...((prop as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean])); /* a propellant may name the colour of its flame; without one, bare gas burns a little yellower than bright oxide */ flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
     fires.forEach((l, i) => l.position.copy(exit).add(new THREE.Vector3([0.35, 1.7, 3.7][i] * K, 0.05, 0)));
   };
   dress(M, first); setDesign(first);
