@@ -18,7 +18,7 @@ import { h, svg } from './dom.ts';
 import { logo, named } from './logo.ts';
 import { makeWindow } from './report.ts';
 import { phone } from './size.ts';
-import { axisOf, pathOf } from './trace.ts';
+import { axisOf, lineOf, pathOf } from './trace.ts';
 
 export interface SheetHooks { /** The motor on the bench with its order and its batch, and what the player may see of it. */ now(): Asked; growth(): Growth }
 type Zoom = 'page' | 'width' | 'true';
@@ -28,19 +28,21 @@ const ZOOMS: [Zoom, string][] = [['page', 'Whole page'], ['width', 'Page width']
 /** The coldest in short dashes, +20 °C in one line, the hottest in long dashes. */
 const dash = (r: Run): Record<string, string> => (r.tempC < T_REF ? { 'stroke-dasharray': '16 9' } : r.tempC > T_REF ? { 'stroke-dasharray': '60 14' } : {});
 /** When a diagram has seen enough of a firing, s: when the pressure is down to a fiftieth of its peak, or when the motor bursts. */
-const over = (r: Run) => { if (r.report.burst) return r.report.burst.t; const v = r.record.p, top = v.reduce((a, b) => Math.max(a, b)); let i = v.length - 1; while (i > 0 && v[i] < 0.02 * top) i--; return r.record.t[i]; };
+const over = (r: Run) => { const l = lineOf(r.f), low = 0.02 * most(l.p); let i = l.t.length - 1; if (!r.f.burst) while (i > 0 && l.p[i] < low) i--; return l.t[i]; };
 const most = (v: ArrayLike<number>) => { let top = 0; for (let i = 0; i < v.length; i++) if (v[i] > top) top = v[i]; return top; };
+/** The value of a line at a time. */
+const valueAt = (t: ArrayLike<number>, v: ArrayLike<number>, x: number) => { let a = 0, b = t.length - 1; if (x <= t[0]) return v[0]; if (x >= t[b]) return v[b]; while (b - a > 1) { const m = (a + b) >> 1; if (t[m] > x) b = m; else a = m; } return v[a] + ((v[b] - v[a]) * (x - t[a])) / (t[b] - t[a] || 1); };
 /** One diagram, in tenths of a millimetre, so that the paths keep their hundredths. `tall`: its height in them. */
 function plot(runs: Run[], key: 'p' | 'F', name: string, unit: string, tall: number, w = 870): SVGElement {
-  const L = 80, R = w - 24, T = 44, B = tall - 66, [, t1] = axisOf(0, 1.02 * Math.max(...runs.map(over))), [, v1] = axisOf(0, 1.04 * Math.max(...runs.map((r) => most(r.record[key])))), X = (t: number) => L + ((R - L) * t) / t1, Y = (v: number) => B - ((B - T) * v) / v1;
-  const text = (x: number, y: number, s: string, cls = '', anchor = 'middle') => svg('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor, class: cls }, s), tick = (v: number) => String(+v.toFixed(3)), at = (r: Run, t: number) => { const v = r.record[key]; return Y(v[Math.max(0, Math.min(v.length - 1, Math.round(t * r.record.hz)))]); };
-  const lines = runs.map((r) => { const n = r.report.burst ? Math.round(r.report.burst.t * r.record.hz) + 1 : r.record.t.length; return svg('path', { d: pathOf(r.record.t.slice(0, n), r.record[key].slice(0, n), X, Y, 0, over(r), 1, 2.5), class: 'ds-l', ...dash(r) }); }), names: SVGElement[] = [], took: [number, number, number][] = [];
+  const L = 80, R = w - 24, T = 44, B = tall - 66, [, t1] = axisOf(0, 1.02 * Math.max(...runs.map(over))), [, v1] = axisOf(0, 1.04 * Math.max(...runs.map((r) => most(lineOf(r.f)[key])))), X = (t: number) => L + ((R - L) * t) / t1, Y = (v: number) => B - ((B - T) * v) / v1;
+  const text = (x: number, y: number, s: string, cls = '', anchor = 'middle') => svg('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor, class: cls }, s), tick = (v: number) => String(+v.toFixed(3)), at = (r: Run, t: number) => { const l = lineOf(r.f); return Y(valueAt(l.t, l[key], t)); };
+  const lines = runs.map((r) => { const l = lineOf(r.f); return svg('path', { d: `M${L} ${B}L${pathOf(l.t, l[key], X, Y, 0, over(r), 1, 2.5).slice(1)}`, class: 'ds-l', ...dash(r) }); }), names: SVGElement[] = [], took: [number, number, number][] = [];
   for (const r of runs) {
-    const stop = r.report.burst; if (stop) { const x = X(stop.t), y = at(r, stop.t); names.push(svg('path', { d: `M${(x - 9).toFixed(1)} ${(y - 9).toFixed(1)}l18 18m0 -18l-18 18`, class: 'ds-l' })); if (!took.some(([a, b]) => Math.abs(a - x) < 60 && Math.abs(b - y) < 30)) names.push(text(x - 14, y - 14, 'burst', '', 'end')); took.push([x, y, 30]); }
+    const stop = r.f.burst; if (stop) { const x = X(stop.t), y = at(r, stop.t); names.push(svg('path', { d: `M${(x - 9).toFixed(1)} ${(y - 9).toFixed(1)}l18 18m0 -18l-18 18`, class: 'ds-l' })); if (!took.some(([a, b]) => Math.abs(a - x) < 60 && Math.abs(b - y) < 30)) names.push(text(x - 14, y - 14, 'burst', '', 'end')); took.push([x, y, 30]); }
   }
   // each line carries its name where it is flat and far from the others, and no name stands on another one
   if (runs.length > 1) for (const r of runs) {
-    const s = degrees(r.tempC), half = 5.4 * s.length + 4, until = r.report.burst?.t ?? r.report.read.t1, wide = (half * t1) / (R - L); let best = 0, top = -Infinity;
+    const s = degrees(r.tempC), half = 5.4 * s.length + 4, until = r.f.burst?.t ?? r.act.to, wide = (half * t1) / (R - L); let best = 0, top = -Infinity;
     for (let q = 0.08; q < 0.93; q += 0.02) {
       const t = until * q, x = X(t), y = at(r, t); if (x - half < L + 4) continue; let room = 40;
       for (const k of [-1, -0.5, 0, 0.5, 1]) { room = Math.min(room, 50 - Math.abs(at(r, t + k * wide) - y)); for (const o of runs) if (o !== r) room = Math.min(room, Math.abs(at(o, t + k * wide) - y)); }
@@ -49,7 +51,7 @@ function plot(runs: Run[], key: 'p' | 'F', name: string, unit: string, tall: num
     const x = X(best), y = at(r, best); took.push([x, y, half]); names.push(svg('rect', { x: (x - half).toFixed(1), y: (y - 13).toFixed(1), width: (2 * half).toFixed(1), height: 26, fill: '#fff' }), text(x, y + 8, s));
   }
   const grid = Array.from({ length: 6 }, (_, i) => i).flatMap((i) => [...(i ? [svg('path', { d: `M${L} ${Y((v1 * i) / 5).toFixed(1)}H${R}`, class: 'ds-g' })] : []), text(L - 10, Y((v1 * i) / 5) + 8, tick((v1 * i) / 5), '', 'end'), text(X((t1 * i) / 5), B + 28, tick((t1 * i) / 5))]);
-  const say = runs.map((r) => `at ${degrees(r.tempC)} up to ${+most(r.record[key]).toPrecision(3)} ${unit}`).join(', ');
+  const say = runs.map((r) => `at ${degrees(r.tempC)} up to ${+most(lineOf(r.f)[key]).toPrecision(3)} ${unit}`).join(', ');
   return svg('svg', { viewBox: `0 0 ${w} ${tall}`, role: 'img', class: 'ds-plot', 'aria-label': `${name} against time: ${say}. The table has the values.` }, ...grid, svg('path', { d: `M${L} ${T}V${B}H${R}`, class: 'ds-a' }), ...lines, ...names, text(0, 20, `${name}, ${unit}`, 'ds-n', 'start'), text(R, tall - 6, 'Time, s', '', 'end'));
 }
 
@@ -82,7 +84,7 @@ export function pagesOf(d: MotorDesign, s: Sheet, head: Head, tall = 440): HTMLE
     page(1, top(false), h('p', { className: 'ds-about' }, s.about),
       h('figure', { className: 'ds-draw' }, section(q, `Section of the motor along its axis, 1:${q.scale}. ${s.sizes.slice(0, 4).map((v) => `${v.label} ${v.v} ${v.unit}`).join(', ')}.`), h('figcaption', {}, `Section along the axis, 1:${q.scale}. The numbers in circles are those of the list of parts on sheet 2, where ${cutsAt} ${q.cuts.length > 1 ? 'are' : 'is'} drawn as well.${q.gone ? ` The break leaves out ${Math.round(q.gone)} mm of the charge.` : ''}`)),
       h('div', { className: 'ds-two' }, part('Dimensions and mass', table(s.sizes)), part('Performance at sea level', h('table', { className: 'ds-t run' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Motor fired at'), h('th', { scope: 'col' }, h('span', { className: 'sr' }, 'Unit')), ...temps.map((t) => h('th', { scope: 'col', className: 'n' }, t)))), h('tbody', {}, ...s.table.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', {}, r.unit), ...r.v.map((v) => h('td', { className: 'n' }, v)))))),
-        h('p', {}, 'Action time: from the first to the last tenth of the peak pressure. Burn time: until the knee of the trace. Mean values are over the action time.'), ...s.said.map((t) => h('p', {}, minus(t))))),
+        h('p', {}, 'Action time: while the pressure is above a tenth of its peak. Burn time: until the knee of the trace. Mean values are over the action time.'), ...s.said.map((t) => h('p', {}, minus(t))))),
       h('div', { className: 'ds-plots' }, h('div', {}, h('h4', {}, `Pressure and thrust against time${s.runs.length < 2 ? ` at ${temps[0]}` : ''}`), ...key), plot(s.runs, 'p', 'Pressure', 'MPa', tall), plot(s.runs, 'F', 'Thrust', 'kN', tall))),
     page(2, top(true),
       h('div', { className: 'ds-parts' }, part('Parts, materials and mass', h('table', { className: 'ds-t items' }, h('thead', {}, h('tr', {}, ...[['No.', 'n'], ['Part', ''], ['Material', ''], ['Size and making', ''], ['kg', 'n'], ['Share', 'n']].map(([t, k]) => h('th', { scope: 'col', className: k }, t)))), h('tbody', {}, ...s.items.map((r) => h('tr', {}, h('td', { className: 'n' }, String(r.no)), h('th', { scope: 'row' }, r.name), h('td', {}, r.stuff), h('td', {}, r.how), h('td', { className: 'n' }, mass(r.kg)), h('td', { className: 'n' }, r.share < 0.0005 ? '< 0.1%' : `${(100 * r.share).toFixed(1)}%`)))), h('tfoot', {}, h('tr', {}, h('td', {}), h('th', { scope: 'row' }, 'Motor, loaded'), h('td', {}), h('td', {}), h('td', { className: 'n' }, mass(s.mass.total)), h('td', { className: 'n' }, '100%'))))), cuts(d, q)),

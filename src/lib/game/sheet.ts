@@ -1,6 +1,7 @@
 // The data sheet of a motor as plain data: every number and sentence of its two printed pages. src/game/datasheet.ts puts them on paper. No DOM.
+// The values are those of the Results page and of the lines of an order, which come from the model itself. A test stand reads them with its own small differences, and the test report says why.
 // A contract keeps two secrets, and its sheet keeps them too: the margins until the design has been checked, and the firings at the two ends of the temperature range until
-// the first firing has locked the call of the player. The sheet then says what is missing, and why.
+// the design has been checked and the first firing has locked the call of the player. The sheet then says what is missing, and why.
 import type { BurnBack } from '../grain.ts';
 import { degrees, linesOf, maxExpected, type Line, type Order, type Review, type Shot } from './contract.ts';
 import { lotReport, type Fit } from './lot.ts';
@@ -9,12 +10,14 @@ import { massOf, type Mass } from './mass.ts';
 import { T_REF, closureOf, coneOf, domeWallOf, endInsulOf, fire, insertOf, insulOf, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, sealOf, type Firing, type MotorDesign } from './motor.ts';
 import { oringOf, overall, type PartKey } from './outline.ts';
 import { ITEMS } from './drawing.ts';
-import { mainWeb, onTheStand, say, type Num, type Recording, type Report } from './record.ts';
+import { mainWeb, onTheStand } from './record.ts';
+import { G0, action } from './results.ts';
 import { sizeOf } from './size.ts';
 
 /** One value of a table. `v` is the text of the number, and `unit` stands in a column of its own. */
 export interface Fact { label: string; v: string; unit: string }
-export interface Run { tempC: number; f: Firing; record: Recording; report: Report }
+/** One firing for the sheet. `act`: means over the action time. `burn`: up to the knee of the trace on the stand, s, or NaN. `vac`: the specific impulse with no air outside, s. */
+export interface Run { tempC: number; f: Firing; act: ReturnType<typeof action>; burn: number; isp: number; vac: number }
 export interface Item { key: PartKey; no: number; name: string; stuff: string; how: string; kg: number; share: number }
 /** A line of the order. `pass`: null as long as nobody has checked it. */
 export interface Tested extends Pick<Line, 'key' | 'label' | 'limit' | 'when'> { value: string; pass: boolean | null }
@@ -23,7 +26,7 @@ export interface Sheet {
   about: string; sizes: Fact[]; mass: Mass; runs: Run[]; table: { label: string; unit: string; v: string[] }[]; items: Item[]; /** The shape of the burn and the propellant. */ charge: Fact[]; made: Fact[];
   lines: Tested[]; status: string; strength: Fact[]; batch: Batch | null; /** What has to be said beside the firings, and beside the lines of the order. */ said: string[]; notes: string[]; left: string[];
 }
-/** What the sheet is made from. `review`: the lines of the order with their values, or null if the design has not been checked. `called`: may the coldest and the hottest firing be shown? `shots`: the batch, if this design was fired as one. */
+/** What the sheet is made from. `review`: the lines of the order with their values, or null if the design has not been checked. `called`: has the first firing locked the call, so that the coldest and the hottest firing may be shown once the design is checked? `shots`: the batch, if this design was fired as one. */
 export interface Asked { d: MotorDesign; bb: BurnBack; order: Order; sandbox: boolean; review: Review | null; called: boolean; shots?: Shot[] | null }
 
 const fix = (v: number, k = 1) => (Number.isFinite(v) ? v.toFixed(k).replace(/^-/, '−') : '–'), mm = (v: number) => String(+v.toFixed(1)), some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, low = (s: string) => (/^[A-Z][a-z]/.test(s) ? `${s[0].toLowerCase()}${s.slice(1)}` : s), COUNT = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
@@ -75,8 +78,10 @@ function madeOf(d: MotorDesign): Fact[] {
   const m = makeOf(d); return [{ label: 'Case made by', v: ROUTES[m.route].name, unit: '' }, { label: 'Case inspected by', v: m.look === 'none' ? 'Not inspected' : LOOKS[m.look].name, unit: '' }, { label: 'Proof test of each case', v: m.proof ? `${m.proof.toFixed(2)} × the hottest peak` : 'None', unit: '' }, { label: 'Charge inspected by', v: m.charge === 'none' ? 'Not inspected' : CHARGE_LOOKS[m.charge].name, unit: '' }];
 }
 
-const ROWS: [label: string, unit: string, of: (r: Report) => Num, k: number][] = [['Peak pressure', 'MPa', (r) => r.peak, 2], ['Mean pressure', 'MPa', (r) => r.pAction, 2], ['Peak thrust', 'kN', (r) => r.thrustPeak, 2], ['Mean thrust', 'kN', (r) => r.thrust, 2], ['Action time', 's', (r) => r.action, 2], ['Burn time', 's', (r) => r.burn, 2], ['Total impulse', 'kN·s', (r) => r.impulse, 1], ['Specific impulse', 's', (r) => r.isp, 1], ['Specific impulse in a vacuum', 's', (r) => r.ispVac, 1]];
-
+const ROWS: [label: string, unit: string, of: (q: Run) => number, k: number][] = [['Peak pressure', 'MPa', (q) => q.f.peak, 2], ['Mean pressure', 'MPa', (q) => q.act.p, 2], ['Peak thrust', 'kN', (q) => Math.max(...q.f.frames.map((g) => g.F)) / 1e3, 2], ['Mean thrust', 'kN', (q) => q.act.F / 1e3, 2], ['Action time', 's', (q) => q.act.time, 2], ['Burn time', 's', (q) => q.burn, 2], ['Total impulse', 'kN·s', (q) => q.f.impulse / 1e3, 1], ['Specific impulse', 's', (q) => q.isp, 1], ['Specific impulse in a vacuum', 's', (q) => q.vac, 1]];
+/** After a burst there is a peak and an impulse up to that moment, and no mean and no time. */
+const WHOLE = new Set(['Mean pressure', 'Mean thrust', 'Action time', 'Burn time', 'Specific impulse', 'Specific impulse in a vacuum']);
+function runOf(d: MotorDesign, tempC: number, f: Firing, bb: BurnBack): Run { const { report } = onTheStand(d, f, bb), act = action(f), isp = f.impulse / f.propMass / G0; return { tempC, f, act, burn: Math.min(report.burn.v, act.time), isp, vac: (isp * report.ispVac.v) / report.isp.v }; }
 /** The digits after the point for a row: three figures or more for a small motor, and no idle ones for a large one. */
 const digits = (v: number[], k: number) => { const top = Math.max(...v.filter(Number.isFinite), 0); return top < 1 ? 3 : top < 10 ? Math.max(2, k) : top < 100 ? k : 1; };
 
@@ -99,21 +104,22 @@ function batchOf(shots: Shot[], order: Order): Batch {
 export const LEFT = [
   'Every value is worked out by the model of a game, for the motor as it is drawn. Nothing on this sheet was measured on a real motor, and nothing on it is a design to build from.',
   'The model follows the burning charge, the gas in the chamber and along the port, the wear of the throat, and the heat in the walls. It leaves out the igniter, heat that flows along the case, radiation from the gas, and the heat that charring takes up.',
+  'The traces start at full pressure. A test stand also sees the chamber fill, so it reads a lower peak where the peak comes first. The burn time is the one that it would read.',
   'The masses are those of the parts as drawn. The igniter, wires, paint, washers and adhesive are not in them.',
   'The propellant is invented, and stands for no real one. Its smoke, wear and cost are game values, like the prices, days and flaw rates of the shop.',
 ];
 
 /** All of the sheet. It fires the motor at +20 °C and, if it may, at both ends of the range: about 60 ms. */
 export function sheetOf(a: Asked): Sheet {
-  const { d, bb, order: o, sandbox, review: r } = a, temps = a.called || sandbox ? [...new Set([o.tCold, T_REF, o.tHot])].sort((p, q) => p - q) : [T_REF];
-  const runs = temps.map((tempC): Run => { const f = tempC === T_REF && r ? r.nominal : tempC === o.tHot && r ? r.hot : tempC === o.tCold && r ? r.cold : fire(d, { tempC }, bb); return { tempC, f, ...onTheStand(d, f, bb) }; }), at20 = runs.find((q) => q.tempC === T_REF)!, mass = massOf(d, at20.f.propMass), lost = runs.filter((q) => q.report.burst);
-  const table = ROWS.map(([label, unit, of, k]) => { const n = digits(runs.map((q) => of(q.report).v), k); return { label, unit, v: runs.map((q) => (q.report.burst && !Number.isFinite(of(q.report).v) ? 'burst' : say(of(q.report), '', n))) }; }), checks = sandbox ? [] : linesOf(o, d).map((l): Tested => { const c = r?.checks.find((q) => q.key === l.key); return { key: l.key, label: l.label, limit: l.limit, when: l.when, value: c?.value ?? '–', pass: c ? c.pass : null }; }), miss = checks.filter((c) => c.pass === false).length;
+  const { d, bb, order: o, sandbox, review: r } = a, temps = sandbox || (a.called && r) ? [...new Set([o.tCold, T_REF, o.tHot])].sort((p, q) => p - q) : [T_REF];
+  const runs = temps.map((tempC) => runOf(d, tempC, (r && (tempC === T_REF ? r.nominal : tempC === o.tHot ? r.hot : r.cold)) || fire(d, { tempC }, bb), bb)), at20 = runs.find((q) => q.tempC === T_REF)!, mass = massOf(d, at20.f.propMass), lost = runs.filter((q) => q.f.burst);
+  const table = ROWS.map(([label, unit, of, k]) => { const n = digits(runs.map(of), k); return { label, unit, v: runs.map((q) => (q.f.burst && WHOLE.has(label) ? 'burst' : fix(of(q), n))) }; }), checks = sandbox ? [] : linesOf(o, d).map((l): Tested => { const c = r?.checks.find((q) => q.key === l.key); return { key: l.key, label: l.label, limit: l.limit, when: l.when, value: c?.value ?? '–', pass: c ? c.pass : null }; }), miss = checks.filter((c) => c.pass === false).length;
   return {
     about: aboutOf(d), sizes: sizesOf(d, mass), mass, runs, table, items: itemsOf(d, mass), charge: burnOf(d, bb, at20.f, sandbox || !!r), made: madeOf(d), lines: checks, strength: sandbox && r ? strengthOf(d, r) : [], batch: a.shots?.some((s) => s.result) ? batchOf(a.shots, o) : null, left: LEFT,
     status: sandbox ? 'Sandbox design' : !r ? 'Not checked' : miss ? `${miss} of ${checks.length} lines not met` : 'Meets every line',
     said: [
-      ...(temps.length < 2 ? [`The firings at ${degrees(o.tCold)} and ${degrees(o.tHot)} are held back until the first motor of this order has been fired. Until then they would answer your call.`] : []),
-      ...(lost.length ? [`The motor bursts ${lost.map((q) => `at ${degrees(q.tempC)} (after ${fix(q.report.burst!.t, 2)} s, at ${fix(q.report.burst!.p, 1)} MPa)`).join(', ').replace(/, (?=at [^,]*, [^,]*$)/, ' and ')}. Its values there are those up to the burst, and not those of a whole firing.`] : []),
+      ...(temps.length > 1 ? [] : [`The firings at ${degrees(o.tCold)} and ${degrees(o.tHot)} are held back ${a.called ? 'until the design has been checked: they show how near to its limits it is.' : 'until the first motor of this order has been fired. Until then they would answer your call.'}`]),
+      ...(lost.length ? [`The motor bursts ${lost.map((q) => `at ${degrees(q.tempC)} (after ${fix(q.f.burst!.t, 2)} s, at ${fix(q.f.burst!.p, 1)} MPa)`).join(', ').replace(/, (?=at [^,]*, [^,]*$)/, ' and ')}. Its values there are those up to the burst, and not those of a whole firing.`] : []),
     ],
     notes: !sandbox && !r ? ['The design has not been checked against the order, so its values against the limits are left open. Check the design, and open the sheet again.'] : [],
   };
