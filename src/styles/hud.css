@@ -313,6 +313,7 @@ mobile-starlight-toc .display-current { color: var(--sl-color-gray-3); }
 .rf-chip:hover { background: var(--hud-raise2); color: var(--sl-color-white); }
 .rf-more { background: transparent; border-color: var(--hud-edge-strong); cursor: pointer; }
 .rf-disclaimer { font-size: 0.82rem; line-height: 1.55; color: var(--sl-color-gray-3); border-top: 1px solid var(--hud-edge); padding-top: 1rem; margin: 0 !important; max-width: var(--rd-text-width); }
+.rf-visits { font-size: 0.82rem; color: var(--sl-color-gray-3); margin: 0.6rem 0 0 !important; } .rf-visits[hidden] { display: none; }
 
 /* =====================================================================
    Key boxes in the text
