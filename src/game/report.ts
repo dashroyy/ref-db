@@ -1,11 +1,10 @@
 // The window with the full results: every number with its meaning and its working, where the specific impulse goes, what a
 // small change of each size would do, and saved designs side by side.
 import { CONTRACT, burnBackOf, caseLimit, review, type Order } from '../lib/game/contract.ts';
-import { costOf, roughly, type Masses } from '../lib/game/cost.ts';
 import { fire, metalOf, propOf, segmentsOf, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 import { action, heldOf, losses, resultsOf, whatIfSteps, type Change, type Effect, type Of, type Row } from '../lib/game/results.ts';
 import { MOST_SAVED as MOST, freeName, readSaved, sameDesign, type Saved } from '../lib/game/link.ts';
-import { madeBy } from '../lib/game/making.ts';
+import { madeBy, planOf, termsOf, type Terms } from '../lib/game/making.ts';
 import { minus } from '../lib/game/words.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { h, morph } from './dom.ts';
@@ -72,17 +71,17 @@ export function makeReport(hooks: ReportHooks) {
   // ---- saved designs ----
   interface Facts { f: Firing; rows: (number | string)[] }
   const idOf = (s: Saved) => JSON.stringify([s.d, s.mass]), facts = new Map<string, Facts>(), BURST = 'Burst ÷ maximum expected';
-  const LINES: [string, string, number][] = [['Total mass', 'kg', 1], ['Propellant', 'kg', 1], ['Cost of one, about', '£', 0], ['Impulse', 'kN·s', 1], ['Impulse ÷ mass', 'kN·s/kg', 2], ['Specific impulse', 's', 0], ['Mean thrust', 'kN', 1], ['Peak pressure', 'MPa', 1], ['Burn time', 's', 1], [BURST, '', 2], ['Case', '', 0], ['Port', '', 0], ['Propellant type', '', 0], ['Made by', '', 0]];
+  const LINES: [string, string, number][] = [['Total mass', 'kg', 1], ['Propellant', 'kg', 1], ['Cost of one', '£', 0], ['Impulse', 'kN·s', 1], ['Impulse ÷ mass', 'kN·s/kg', 2], ['Specific impulse', 's', 0], ['Mean thrust', 'kN', 1], ['Peak pressure', 'MPa', 1], ['Burn time', 's', 1], [BURST, '', 2], ['Case', '', 0], ['Port', '', 0], ['Propellant type', '', 0], ['Made by', '', 0]];
   const PORT: Record<string, string> = { star: 'Star', circular: 'Round bore', slots: 'Slotted' };
   const bare = ({ name: _n, paint: _p, ...d }: MotorDesign) => d; // the look changes no number
-  let many = 12; // the batch that the costs are for
+  let batch: Terms = termsOf(12); // what the costs are for: the order, or the batch of the sandbox
   const factsOf = (s: Saved, bb?: BurnBack): Facts => {
     const id = idOf(s); let k = facts.get(id); if (k) return k; bb ??= burnBackOf(s.d); const f = fire(s.d, { tempC: 20, holds: true }, bb), all = sum(s.mass) + f.propMass, g = segmentsOf(s.d), burst = review(s.d, bb, terms).checks.find((c) => c.key === 'burst');
-    k = { f, rows: [all, f.propMass, roughly(costOf(s.d, s.mass as unknown as Masses, f.propMass, many).total), f.impulse / 1e3, f.impulse / 1e3 / all, f.impulse / f.propMass / 9.80665, action(f).F / 1e3, f.peak, f.action, burst ? parseFloat(burst.value) : NaN, metalOf(s.d).name.split(/,|\/epoxy/)[0], `${PORT[s.d.port.kind] ?? s.d.port.kind}${g.n > 1 ? ` × ${g.n}` : ''}`, propOf(s.d).name.split(' ').pop()!, madeBy(s.d)] }; if (facts.size > 60) facts.clear(); facts.set(id, k); return k;
+    k = { f, rows: [all, f.propMass, Math.round(planOf(s.d, bb, batch).cost / 10) * 10, f.impulse / 1e3, f.impulse / 1e3 / all, f.impulse / f.propMass / 9.80665, action(f).F / 1e3, f.peak, f.action, burst ? parseFloat(burst.value) : NaN, metalOf(s.d).name.split(/,|\/epoxy/)[0], `${PORT[s.d.port.kind] ?? s.d.port.kind}${g.n > 1 ? ` × ${g.n}` : ''}`, propOf(s.d).name.split(' ').pop()!, madeBy(s.d)] }; if (facts.size > 60) facts.clear(); facts.set(id, k); return k;
   };
   /** The saved designs beside the one on the bench. Each takes a while to work out, so the columns fill one after the other. */
   const compare = (n: Now) => {
-    if (n.made && n.made.t.qty !== many) { many = n.made.t.qty; facts.clear(); }
+    if (n.made && JSON.stringify(n.made.t) !== JSON.stringify(batch)) { batch = n.made.t; facts.clear(); }
     const now: Saved = { name: 'Now', d: n.d, mass: n.mass }, mine = job, full = saved.length >= MOST, name = freeName(n.d.name ?? 'Design 1', saved), hide = !n.sandbox && !n.checked, box = () => win.body.querySelector<HTMLInputElement>('#save-name');
     const num = (v: number, i: number) => +v.toFixed(LINES[i][2]); // a difference is that of the two numbers as they stand in the table
     const keep = () => { if (full) return; const as = box()!.value.trim() || name; change((all) => [...all, { name: as, d: n.d, mass: { ...n.mass } }]); box()!.defaultValue = ''; paint(); };
