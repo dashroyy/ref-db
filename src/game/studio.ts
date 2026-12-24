@@ -202,7 +202,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const made = (): Motor[] => [cut, whole].filter((m) => !!m);
   /** The motor that is on the screen. It is built here if it is not there yet. */
   const active = () => {
-    const was = section ? cut : whole; if (was) return was; const m = buildMotor(design, M, section ? sectionOf(design) : FULL); if (section) cut = m; else whole = m; root.add(m.group);
+    const was = section ? cut : whole; if (was) { was.setWeb(web, section ? burning * dim() : burning, webs); return was; } const m = buildMotor(design, M, section ? sectionOf(design) : FULL); if (section) cut = m; else whole = m; root.add(m.group);
     if (explode > 1e-3) m.explode(explode); m.setWeb(web, section ? burning * dim() : burning, webs); if (section && wearOn) m.setWear(wearNow * WEAR_X); if (tracing) trace(m); fresh = true; return m;
   };
   // For the infrared camera, where a motor that is still cold is as dark as the room: the edges of the parts, a little warmer than what is behind them
@@ -264,7 +264,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     setSection(v: boolean) { section = v; mark3(); if (!v) { flow.visible = mapMesh.visible = false; wearOn = false; setWear(); } show(); }, get section() { return section; }, setExplode(v: boolean, jump = false) { explodeTo = v ? 1 : 0; if (jump) { explode = explodeTo; for (const m of made()) m.explode(explode); show(); } },
     setFlow(v: boolean) { flow.visible = v; if (v) { section = true; show(); } }, get machMax() { return machMax; }, get mach() { return { X, mach }; },
     /** Burned web (mm), whether it burns, and the web of each length (`webs` of the frame). The glow is dimmed under the coloured layers, so that they can be read. */
-    setWeb(y: number, b: number, of?: ArrayLike<number>) { web = y; webs = of; burning = b; field.u.uGlowK.value = dim() === 1 ? 0.10 : 0; cut?.setWeb(y, b * dim(), of); whole?.setWeb(y, b, of); fresh = true; if (flow.visible) updateFlow(y); },
+    setWeb(y: number, b: number, of?: ArrayLike<number>) { web = y; webs = of; burning = b; field.u.uGlowK.value = dim() === 1 ? 0.10 : 0; active(); fresh = true; if (flow.visible) updateFlow(y); },
     refreshFlow() { updateFlow(web); },
     /** One step of what moves by itself: the zoom, the explosion, the highlight and the flow. Returns true while something does. */
     step(dt: number): boolean {
