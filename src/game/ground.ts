@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { noise, normalMap, rng, texture } from './materials.ts';
+import { TRACE_GLSL } from './leftover.ts';
 import { EDGE_GLSL } from './wood.ts';
 
 const X0 = -10.05, X1 = 23.95, Z0 = -4.4, Z1 = 8.6, SX = 4.25, SZ = 4.3333; // the apron and its slabs, m
@@ -15,7 +16,7 @@ export function makeGround(scene: THREE.Scene) {
   const S = 512, fine = noise(S, 40, 3, 32), broad = noise(S, 5, 5, 31);
   const nor = normalMap(fine, S, 1.3), n8 = nor.image.data as Uint8Array, tile = texture(S, (i) => [broad[i], fine[i], n8[4 * i] / 255, n8[4 * i + 1] / 255]); nor.dispose(); tile.anisotropy = 6; // wide patches, fine grain, and the slope of the grain, in one read
   const v4 = (n: number) => ({ value: Array.from({ length: n }, () => new THREE.Vector4(0, 0, -1, 0)) });
-  const u = { uTile: { value: tile }, uJet: { value: new THREE.Vector4(0.71, 0, 0, 1) }, uDamp: { value: 1 }, uSunS: { value: new THREE.Vector3(0, 0, 0) }, uBox: v4(N), uTall: { value: new Array(N).fill(0) }, uFoot: v4(2), uRoof: { value: new THREE.Vector4(0, 0, 1, 1) } }; // uJet: x of the exit, x of the middle of the motor, burn mark of a burst, size of the jet. uSunS: way along the ground of a shadow for each metre of height, and how dark it is
+  const u = { uTile: { value: tile }, uJet: { value: new THREE.Vector4(0.71, 0, 0, 1) }, uTrace: { value: new THREE.Vector4(0, 0, 0, 0.71) }, uDamp: { value: 1 }, uSunS: { value: new THREE.Vector3(0, 0, 0) }, uBox: v4(N), uTall: { value: new Array(N).fill(0) }, uFoot: v4(2), uRoof: { value: new THREE.Vector4(0, 0, 1, 1) } }; // uJet: x of the exit, x of the middle of the motor, burn mark of a burst, size of the jet. uSunS: way along the ground of a shadow for each metre of height, and how dark it is
   const LAND = /* glsl */ `uniform sampler2D uTile; uniform float uDamp;
     float onApron(vec2 p){ vec2 a = min(p - vec2(${X0}, ${Z0}), vec2(${X1}, ${Z1}) - p); return min(a.x, a.y); } // m inside the edge of the concrete
     float isle(vec2 p){ float o = 99.0; ${ISLES.map((i) => `{ vec2 q = abs(p - vec2(${i.x}, ${i.z})) - vec2(${i.w}, ${i.d.toFixed(2)}); o = min(o, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ${i.r}); }`).join(' ')} return o; } // m outside the strips of grass
@@ -25,7 +26,7 @@ export function makeGround(scene: THREE.Scene) {
     Object.assign(q.uniforms, u);
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = vec2(position.x, -position.y);');
     q.fragmentShader = q.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
-      varying vec2 vLand; uniform vec4 uJet, uBox[${N}], uFoot[2], uRoof; uniform float uTall[${N}]; uniform vec3 uSunS; ${LAND} ${EDGE_GLSL}
+      varying vec2 vLand; uniform vec4 uJet, uTrace, uBox[${N}], uFoot[2], uRoof; uniform float uTall[${N}]; uniform vec3 uSunS; ${LAND} ${EDGE_GLSL}
       float any2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float line(float d, float w, float px){ return (1.0 - smoothstep(w - 0.5 * px, w + 0.8 * px, d)) * min(1.0, 2.0 * w / px); }
       #define LEAF(many) { vec2 g = P / 0.105, c = floor(g), h = vec2(any2(c), any2(c + 5.0)), f = fract(g) - 0.5 - 0.5 * (h - 0.5); float a = h.y * 6.28, on = step(1.0 - 0.13 * many * smoothstep(0.35, 0.75, patch_ + 0.5 * exp(-abs(green - 0.3) * 0.7)), fract(h.x * 91.7)) * smoothstep(0.035, 0.012, px); f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f; on *= smoothstep(0.36, 0.28, length(f * vec2(1.0, 1.9 + 0.8 * sin(f.x * 9.0)))); col = mix(col, mix(vec3(0.24, 0.12, 0.022), vec3(0.13, 0.055, 0.016), h.x), on); }
@@ -48,7 +49,8 @@ export function makeGround(scene: THREE.Scene) {
         vec2 j = P - vec2(uJet.x, 0.0); float jr = length(j) / uJet.w; if (j.x > 0.0 && jr < 15.0 && abs(j.y) < j.x) { float ja = atan(j.y, max(j.x, 0.01)), ray = texture2D(uTile, vec2(ja * 2.3, jr * 0.030)).r, ray2 = texture2D(uTile, vec2(ja * 7.0, jr * 0.05)).g, fan = smoothstep(0.50, 0.12, abs(ja) + 0.35 * (ray - 0.5)) * smoothstep(1.0, 3.2, jr) * smoothstep(15.0, 4.5, jr); // the fan that many jets have burnt
         col = mix(col, col * vec3(0.80, 0.62, 0.45), 0.70 * fan * (0.5 + 0.8 * ray)); col *= 1.0 - 0.40 * fan * smoothstep(0.42, 0.68, ray2 * 0.6 + ray * 0.45) * smoothstep(9.0, 3.0, jr); }
         vec2 b = (P - vec2(uJet.y, 0.0)) / vec2(2.3, 1.8); col *= 1.0 - 0.80 * uJet.z * smoothstep(1.15, 0.25, length(b) * (0.72 + 0.56 * near_.r)); // the mark of a burst
-        LEAF(0.09)
+        float clean = 0.0; ${TRACE_GLSL}
+        LEAF(0.09 * (1.0 - clean))
         sheen = smoothstep(0.55, 0.9, wet); col *= 1.0 - (0.06 + 0.40 * uDamp) * smoothstep(0.0, 0.45, wet) - 0.30 * uDamp; rough = mix(0.90 - 0.25 * (near_.g - 0.5), 0.30, sheen); tilt *= 1.0 - sheen; // the rim of a puddle is damp and dark before it shines
       } else if (green > 0.0 && hard * 30.0 + 1.6 * (wide - 0.5) + 0.7 * (near_.r - 0.5) > 0.0) { // asphalt
         vec4 stone = texture2D(uTile, P / 0.61); vec2 cell = floor(P / vec2(6.3, 4.1) + 0.3 * wide); float mend = step(0.80, any2(cell + 7.0)), crack = texture2D(uTile, P / 8.7 + 0.13).r, cw = 0.0012 + 0.05 * px; float grit = mix(1.0, 0.55 + 0.90 * stone.g, smoothstep(0.05, 0.008, px));

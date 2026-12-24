@@ -156,7 +156,7 @@ function start() {
   let view: View = 'normal', sensors = false, wide = true, skip = false, heat: Heat | null = null, layer: 'none' | 'flow' | 'map' | 'wear' | 'stress' = 'none', flowOf: FlowOf = 'mach', fan: Firing[] = [];
 
   // ---- the picture ----
-  let composer!: EffectComposer, renderPass!: RenderPass,  finish!: ShaderPass, shade: Shade | null = null, sensor: ShaderPass | null = null, bloom: UnrealBloomPass | null = null;
+  let composer!: EffectComposer, renderPass!: RenderPass, finish!: ShaderPass, shade: Shade | null = null, sensor: ShaderPass | null = null, bloom: UnrealBloomPass | null = null;
   // The quality of the picture: chosen by the player and remembered, or automatic. Then it starts high and steps down while the frames are slow
   const Q_KEY = 'refdb-motor-picture', kept_ = (() => { try { return localStorage.getItem(Q_KEY); } catch { return null; } })(), names = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
   let pace: ReturnType<typeof makePace> | null = null;

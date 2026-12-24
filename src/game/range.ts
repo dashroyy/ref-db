@@ -8,6 +8,7 @@ import { makeGrit, makeSparks, makeTrails, stepPieces, type Piece } from './part
 import { makeSmoke } from './smoke.ts';
 import { makeVeil } from './veil.ts';
 import { makeGround } from './ground.ts';
+import { makeTrace, sooty } from './leftover.ts';
 import { makeSky } from './sky.ts';
 import { makeWood } from './wood.ts';
 import { FAR, makePlace, ROOF } from './place.ts';
@@ -35,6 +36,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
 
   // Land, sky and wood
   const { mirror, u: land, world: landLook, far, foot, quality: fineGround } = makeGround(scene), sky = makeSky(renderer, land.uTile, weak), wood = makeWood(land.uTile), place = makePlace(scene, M); add(sky.mesh, undefined, false); wood.tufts(place.grass, place.shrubs); scene.add(wood.group); far(FAR); land.uRoof.value.set((ROOF.x0 + ROOF.x1) / 2, 0, (ROOF.x1 - ROOF.x0) / 2 - 0.7, ROOF.z - 0.7);
+  const trace = makeTrace(scene, land, AXIS); for (const m of [M.cone, M.closure]) sooty(m, trace.smut); // what the firings leave behind
   { const seen = mirror.onBeforeRender, at = new THREE.Matrix4(), film = new THREE.Matrix4(); let kept = 0;
     mirror.onBeforeRender = (...a) => { // the wet ground does without the wood, which is dark at that hour. While nothing burns or flies and the camera stands still, one picture in six is enough
       const c = a[2]; if (stir < 1 && power + flashK < 0.01 && !veil.count() && ++kept < 6 && at.equals(c.matrixWorld) && film.equals(c.projectionMatrix) && pieces.every((p) => p.rest)) return; kept = 0; at.copy(c.matrixWorld); film.copy(c.projectionMatrix); wood.group.visible = false; seen.apply(mirror, a); wood.group.visible = true; }; }
@@ -149,7 +151,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   };
 
   const reset = () => {
-    land.uJet.value.z = 0; scorch.visible = false;
+    land.uJet.value.z = 0; scorch.visible = false; trace.clean();
     smoke.clear(); sparks.clear(); veil.clear(); grit.clear(); trails.clear(); blaze.visible = false; veil.stand(exit, K, wind); for (const p of pieces) { dropView(p.mesh); scene.remove(p.mesh); p.mesh.traverse((o) => { if (p.mesh.type !== 'Group') (o as THREE.Mesh).geometry?.dispose(); }); } for (const c of chunks) c.m.dispose();
     pieces = []; chunks = []; burstDone = false; leakAt = null; leak.visible = false; flashK = power = steady = high = ahead = emitS = emitK = emitL = emitV = emitD = 0; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
   };
@@ -162,7 +164,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   const setDesign = (d: MotorDesign) => {
     reset(); if (d !== design) { design = d; dress(M, d); mount(); } web = -1;
     const { path, exitX } = nozzlePath(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, (x) => wallAt(path, x));
-    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; { const c = crowdOf(d), o = c.n > 1 ? oneOf(d) : null, k = d.caseOd / 200, leg = o ? o.path.slice(o.lip).map(([x, r]): Pt => [x * k, r * k]) : []; lips = o ? leg[0][0] - 0.1 : Infinity; plume.size(d.exitD / 2000 / K, roomOf(0), c, fromExit(leg)); } plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); plume.u.uHot.value = 2500 + 0.45 * (prop.tFlame - 3100); plume.u.uReach.value = 51 * prop.glow ** 0.3; const clean = plume.u.uClean.value; plume.u.uThin.value = 6 + 9 * clean; plume.u.uTint.value.set(...((prop as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean])); /* a propellant may name the colour of its flame; without one, bare gas burns a little yellower than bright oxide */ flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
+    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(3.2, Math.max(0.4, d.exitD / 121.4)); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); trace.motor(exit.x, motor.exitX, K); roomAt = 0; { const c = crowdOf(d), o = c.n > 1 ? oneOf(d) : null, k = d.caseOd / 200, leg = o ? o.path.slice(o.lip).map(([x, r]): Pt => [x * k, r * k]) : []; lips = o ? leg[0][0] - 0.1 : Infinity; plume.size(d.exitD / 2000 / K, roomOf(0), c, fromExit(leg)); } plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); plume.u.uHot.value = 2500 + 0.45 * (prop.tFlame - 3100); plume.u.uReach.value = 51 * prop.glow ** 0.3; const clean = plume.u.uClean.value; plume.u.uThin.value = 6 + 9 * clean; plume.u.uTint.value.set(...((prop as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean])); /* a propellant may name the colour of its flame; without one, bare gas burns a little yellower than bright oxide */ flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
     fires.forEach((l, i) => l.position.copy(exit).add(new THREE.Vector3([0.35, 1.7, 3.7][i] * K, 0.05, 0)));
   };
   dress(M, first); setDesign(first);
@@ -212,6 +214,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
       if (f?.burst && !burstDone && t >= f.burst.t) { loose = f.weakest === 'closure'; burst(); hit = true; }
       // the thrust rises over about a tenth of a second and dies away over a few tenths: eased for the eye, not computed
       const want = on && !hit ? Math.min(1.5, now!.F / Fref) * Math.min(1, t / 0.12) : 0; power += (want - power) * (1 - Math.exp(-dt * (burstDone ? 60 : want > power ? 30 : 7))); if (power < 0.001) power = 0;
+      trace.step(dt, calm ? 0 : own, power, thick);
       const flick = calm ? 1 : 1 + 0.1 * Math.sin(at * 61) * Math.sin(at * 37.3) + 0.06 * Math.sin(at * 143);
       if (f && t >= 0) { const over = t >= f.burnTime && !f.burst; web = now!.y + (over ? 1 : 0); webs = now!.webs; glow = burstDone || over ? 0 : Math.min(1, power * 1.5) * 0.6; motor.setWeb(web, glow, webs); if (design.ends && Math.abs(web - roomAt) > 1) { roomAt = web; plume.room(roomOf(web)); } } else web = -1;
       // a weak chamber gives a short, cooler flame that flutters: the end of the burn, or a motor that hardly burns
