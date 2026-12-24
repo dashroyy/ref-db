@@ -1,6 +1,6 @@
 // The weekly table on the page: joining and leaving it, the table, and sending a delivered motor. Without an address of the service there is none. No company, name or motor is sent before the player has joined.
 // A delivered motor goes on a list in this browser first (src/lib/game/waiting.ts), and only an answer of the service takes it off again. What the service will never take is told on the page, until the player has seen it.
-import { COUNTED, MOST, NEVER, slotNear, slotsOf, worth, type Shown, type Slot, type Table, type Told } from '../lib/game/league.ts';
+import { COUNTED, MOST, NEVER, SHOWN, slotNear, slotsOf, worth, type Shown, type Slot, type Table, type Told } from '../lib/game/league.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { ScoreLine } from '../lib/game/score.ts';
@@ -42,6 +42,8 @@ export function makeLeague(hooks: LeagueHooks) {
     } paint();
   };
 
+  /** The contracts that are being drawn up because the player wants to open them. */
+  const taking = new Set<string>();
   /** The days of the contracts of these motors, in words. */
   const days = (list: Waiting[]) => [...new Set(list.map((w) => { const s = slotNear(w.code, now()); return s ? DAYS[(new Date(s.date).getUTCDay() + 6) % 7] : 'an earlier week'; }))].join(', ').replace(/, ([^,]*)$/, ' and $1'), motors = (list: Waiting[]) => `${list.length === 1 ? 'motor' : 'motors'} for ${days(list)}`;
   /** The motors whose debrief waits for an answer (null), and the answers to them. */
@@ -72,7 +74,7 @@ export function makeLeague(hooks: LeagueHooks) {
     const { name: _n, ...plain } = design, m: Waiting = { code: s.code, v: GENERATOR, points: worth(lines), design: plain as MotorDesign }; // the name of a motor is the player's own words, and the table has no use for it
     const list = put(mine().wait, m), goes = list.includes(m) ? m : list.find((w) => w.code === m.code && w.v === m.v && w.points! >= m.points!)!, text = JSON.stringify(goes); keep({ wait: list }); /* `goes`: a better one can be waiting already */ if (!mine().joined) return s.open ? 'This is a contract of the weekly table. Join the table on the page “This week” before the week is over, and this motor goes there too.' : null;
     asked.set(text, null); await flush(); const a = asked.get(text); if (!a) return null; if (a instanceof Error) return `Weekly table: ${a.message}${a.never ? '' : ' Your motor is kept. The game sends it again by itself, until the week is over.'}`;
-    void load(true); const own = goes === m ? a.points : m.points!; return `Weekly table: ${pts(own)} points for this motor, without your call${a.best > own ? `, and ${pts(a.best)} from an earlier one count` : ''}. ${a.place ? `You are in place ${a.place} of ${a.count} with ${pts(a.total)}.` : ''}`.trim();
+    void load(true); const own = goes === m ? a.points : m.points!; return `Weekly table, without your call: ${pts(own)} points for this motor${a.best > own ? `, and ${pts(a.best)} from an earlier one count` : ''}. ${a.place ? `You are in place ${a.place} of ${a.count} with ${pts(a.total)}.` : ''}`.trim();
   };
 
   const join = async () => {
@@ -84,14 +86,14 @@ export function makeLeague(hooks: LeagueHooks) {
     try { await inTurn(async () => { await ask('leave', { token: mine().token }); keep({ token: '', tag: '', as: '', joined: false, wait: [], lost: [] }); }); refused = later = ''; told = []; clearTimeout(timer); await load(true); } catch (e) { refused = (e as Error).message; } busy = false; paint();
   };
 
-  const row = (r: Shown) => h('tr', { className: r.tag === mine().tag ? 'own' : '' }, h('td', { className: 'n' }, String(r.place)), h('th', { scope: 'row' } as never, h('span', {}, hooks.mark(r.mark, 22), h('b', { title: r.name }, r.name), ...(r.tag === mine().tag ? [h('small', {}, 'you')] : []))), ...r.days.map((p) => h('td', { className: 'n day' }, p === null ? '–' : pts(p))), h('td', { className: 'n sum' }, pts(r.points)));
+  const row = (r: Shown) => h('tr', { className: r.tag === mine().tag ? 'own' : '' }, h('td', { className: 'n' }, String(r.place)), h('th', { scope: 'row' } as never, h('span', {}, hooks.mark(r.mark, 22), h('b', {}, r.name), ...(r.tag === mine().tag ? [h('small', {}, 'you')] : []))), ...r.days.map((p) => h('td', { className: 'n day' }, p === null ? '–' : pts(p))), h('td', { className: 'n sum' }, pts(r.points)));
   const paint = () => {
-    if (!box?.isConnected) return; const t = now(), me = mine(), mineNow = me.wait.filter((w) => slotNear(w.code, t)?.open), rows = table?.rows ?? [], week = slotsOf(table?.week ?? weekNow(), t), here = box.contains(document.activeElement), idle = busy ? { 'aria-disabled': 'true' } : {};
+    if (!box?.isConnected) return; const t = now(), me = mine(), mineNow = me.wait.filter((w) => slotNear(w.code, t)?.open), rows = (table?.rows ?? []).filter((r, i) => i < SHOWN.seen || r.tag === me.tag), week = slotsOf(table?.week ?? weekNow(), t), here = box.contains(document.activeElement), idle = busy ? { 'aria-disabled': 'true' } : {};
     box.hidden = false; morph(box, [
       h('div', { className: 'lead' }, h('h3', {}, 'Weekly table'), h('p', { className: 'hint' }, `Starts again from nothing in ${left(week0(week) + 7 * DAY - t)}`)), h('p', { id: 'lg-online', className: 'hint' }, sayOnline()),
       h('p', {}, `Seven contracts, one opens each day, the same for every company. Your best ${COUNTED} count, up to ${MOST} points. The points are those of your bid against the rival’s; your call is left out, because the table cannot check it.`),
-      h('ol', { className: 'slots' }, ...week.map((s, i) => { const b = hooks.best(s.code); return h('li', { className: s.open ? '' : 'shut' }, h('b', {}, NAMES[i]), h('small', {}, `Level ${s.level}`), s.open ? h('button', { type: 'button', textContent: b === null ? 'Open' : 'Again', 'aria-label': `${b === null ? 'Open' : 'Again'}: contract of ${NAMES[i]}, level ${s.level}`, onclick: (e: Event) => { const b_ = e.currentTarget as HTMLButtonElement, was = b_.textContent; b_.textContent = 'Wait …'; b_.disabled = true; hooks.take(s, () => { b_.textContent = was; b_.disabled = false; }); } }) : h('small', {}, 'Not open yet')); })),
-      ...(rows.length ? [h('div', { className: 'league-t' }, h('table', {}, h('caption', { className: 'sr' }, 'The companies of this week, with their points for each day'), h('thead', {}, h('tr', {}, ...['Place', 'Company', ...NAMES, 'Points'].map((n, i) => h('th', { scope: 'col', className: i > 1 && i < 9 ? 'day' : '' } as never, n)))), h('tbody', {}, ...rows.map(row)))), ...(table!.count > rows.length ? [h('p', { className: 'hint' }, `The first ${rows.length} of ${table!.count} companies.`)] : [])] : [h('p', { className: 'hint' }, wrong ? '' : table ? 'No company has points yet this week.' : 'Asking for the table …')]),
+      h('ol', { className: 'slots' }, ...week.map((s, i) => { const wait = taking.has(s.code), act = wait ? 'Wait …' : hooks.best(s.code) === null ? 'Open' : 'Again'; return h('li', { className: s.open ? '' : 'shut' }, h('b', {}, NAMES[i]), h('small', {}, `Level ${s.level}`), s.open ? h('button', { type: 'button', textContent: act, 'aria-label': `${act}: contract of ${NAMES[i]}, level ${s.level}`, ...(wait ? { 'aria-disabled': 'true' } : {}), onclick: () => { if (taking.has(s.code)) return; taking.add(s.code); paint(); hooks.take(s, () => { taking.delete(s.code); paint(); }); } }) : h('small', {}, 'Not open yet')); })),
+      ...(rows.length ? [h('div', { className: 'league-t' }, h('table', {}, h('caption', { className: 'sr' }, 'The companies of this week, with their points for each day'), h('thead', {}, h('tr', {}, ...['Place', 'Company', ...NAMES, 'Points'].map((n, i) => h('th', { scope: 'col', className: i > 1 && i < 9 ? 'day' : '' } as never, n)))), h('tbody', {}, ...rows.map(row)))), ...(table!.count > rows.length ? [h('p', { className: 'hint' }, `The first ${SHOWN.seen} of ${table!.count} companies${rows.length > SHOWN.seen ? ', and yours' : ''}.`)] : [])] : [h('p', { className: 'hint' }, wrong ? '' : table ? 'No company has points yet this week.' : 'Asking for the table …')]),
       ...(table?.last ? [h('p', { className: 'won' }, h('b', {}, 'Last week: '), ...table.last.rows.flatMap((r, i) => [`${i ? '   ' : ''}${r.place}.\u00a0`, h('bdi', {}, r.name), `, ${pts(r.points)}`]))] : []),
       h('div', { role: 'status', className: 'said' }, ...[...new Set([refused, wrong, ...told, ...me.lost, me.joined && me.wait.length ? `Your ${motors(me.wait)} ${me.wait.length === 1 ? 'waits' : 'wait'} to be sent. ${later && later !== wrong ? `${later} ` : ''}The game tries again by itself, until the week is over.` : ''])].filter(Boolean).map((q) => h('p', {}, q))),
       me.joined ? h('div', { className: 'row' }, h('span', { className: 'hint' }, h('bdi', {}, asOf(me.as) || hooks.company().name), ' is on the table. Motors that you deliver for these contracts go there by themselves.'), h('button', { type: 'button', id: 'lg-leave', className: 'quiet', textContent: 'Leave the table', ...idle, onclick: () => void leave() }))
@@ -99,5 +101,5 @@ export function makeLeague(hooks: LeagueHooks) {
     if (here && !box.contains(document.activeElement)) box.querySelector<HTMLElement>('#lg-leave, #lg-join')?.focus({ preventScroll: true }); // the other one of the two has come
   };
   const week0 = (w: Slot[]) => Date.parse(w[0].date), weekNow = () => { const t = now(), d = (Math.floor(t / DAY) + 3) % 7; return new Date((Math.floor(t / DAY) - d) * DAY).toISOString().slice(0, 10); };
-  return { on, deliver, renamed: update, /** Show it in this section, which stays hidden if there is no service. */ show(into: HTMLElement) { box = into; if (!on) return; const { lost } = mine(); if (lost.length) { told = [...told, ...lost].slice(-ROOM); keep({ lost: [] }); } if (table && table.ends <= now()) table = null; paint(); void load(); void update(); } };
+  return { on, deliver, renamed: update, /** Show it in this section, which stays hidden if there is no service. */ show(into: HTMLElement) { box = into; taking.clear(); /* the board forgets them when it is closed */ if (!on) return; const { lost } = mine(); if (lost.length) { told = [...told, ...lost].slice(-ROOM); keep({ lost: [] }); } if (table && table.ends <= now()) table = null; paint(); void load(); void update(); } };
 }
