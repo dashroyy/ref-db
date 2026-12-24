@@ -103,7 +103,7 @@ function start() {
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
   // the range is built when something first asks for it, or while the player rests at the bench
   let yard: ReturnType<typeof makeRange> | null = null;
-  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, renderer, weak); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); yard.quality(QUALITY[q]); world(); seeing(); } return yard; };
+  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, renderer, weak); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); yard.quality(QUALITY[q]); signIt(); world(); seeing(); } return yard; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ?? '', c?.mark); };
   const range = new Proxy({} as ReturnType<typeof makeRange>, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(34, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
@@ -838,10 +838,11 @@ function start() {
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); firm().on((c) => { setMaker(c?.name ?? ''); range.sign(c?.name ?? '', c?.mark); studio.restyle(worn()); wake(); });
+  startWords(); firm().on((c) => { setMaker(c?.name ?? ''); if (yard) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
-  addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); document.body.dataset.ready = 'yes';
-  if (!manual) { renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); } // the first answer of the stress view is slow, because its code is not compiled yet
+  addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
+  // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
+  if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
   Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
