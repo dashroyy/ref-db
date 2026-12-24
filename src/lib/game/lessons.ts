@@ -35,13 +35,13 @@ export const LESSONS: Lesson[] = [
   {
     key: 'throat', title: 'The throat sets the pressure', part: 'throat', page: 'motor/nozzle', start: with_(SANDBOX, { throatD: 39 }),
     task: 'This motor runs at too high a pressure. Bring the peak down to about 7 MPa by changing the throat diameter only.',
-    goals: [between('Peak pressure', (s) => s.f.peak, 6.8, 7.2, ' MPa')], hint: 'Gas is made at the burning surface and leaves through the throat. Give it a wider way out: try 45 to 47 mm.',
+    goals: [between('Peak pressure', (s) => s.f.peak, 6.8, 7.2, ' MPa')], hint: 'Gas is made at the burning surface and leaves through the throat. Give it a wider way out: try 46 mm.',
     why: 'The pressure settles where the gas made equals the gas that leaves. The burning rate rises with pressure too, so the pressure moves by more than the throat area: here, to the power 1.54. That is why throats are measured to hundredths of a millimetre.', answer: with_(SANDBOX, { throatD: 46 }),
   },
   {
     key: 'port', title: 'Shape the port, shape the trace', part: 'charge', page: 'motor/propellant-grain', start: round,
     task: 'A round bore gets bigger as it burns, so the pressure climbs all the way. Choose another port, so that the burning area changes by less than 40%.',
-    goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.4, '', 2), between('Total impulse', impulse, 75, Infinity, ' kN·s')], hint: 'Pick the charge and change the port to a star. Look at the coloured bands of the cross-section: each one is half a second of burning.',
+    goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.4, '', 2), between('Total impulse', impulse, 75, Infinity, ' kN·s')], hint: 'Pick the charge and change the port to a star. Look at the coloured bands of the cross-section: each one is the same time of burning, so wide bands burn fast.',
     why: 'The flame moves straight into the surface. In a round bore the circle grows. In a star the points burn away while the bore grows, and the two nearly cancel. A flat trace uses the case well through the whole burn.', answer: SANDBOX,
   },
   {
@@ -58,7 +58,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'metal', title: 'Strength for its weight', part: 'case', page: 'motor/composite-cases', start: heavy,
-    task: 'The case of this motor is a mild steel, and heavy. Keep the burst factor at 1.5 or more, and bring the tube below 2.5 kg.',
+    task: 'The case of this motor is a common low-alloy steel, and heavy. Keep the burst factor at 1.5 or more, and bring the tube below 2.5 kg.',
     goals: [between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), between('Case tube', (s) => tubeMass(s.d, 0).shell, -Infinity, 2.5, ' kg')], hint: 'What counts is strength ÷ density. Try titanium and the wound cases, then make the wall as thin as the factor allows.',
     why: 'A wound carbon case is about as strong as a very good steel at a fifth of the density. The catch is heat: its resin softens near 120 °C, and with this insulation it would reach about 160 °C after a firing on the hottest day. It needs more insulation than steel does.', answer: with_(choose(SANDBOX, 'caseMat', 'carbon'), { wall: 1 }),
   },
@@ -82,7 +82,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'loading', title: 'Full, but not too full', part: 'charge', page: 'motor/erosive-burning', start: with_(SANDBOX, { valleyD: 34, tipD: 92, throatD: 50 }),
-    task: 'The port is so tight that the gas rushes through it, and the charge near the nozzle burns twice as fast. Look at the chart: the pressure starts 1.7 times as high as it would without that (the dotted line). Bring this jump down to 1.2 times, and keep 80 kN·s.',
+    task: 'The port is so tight that the gas rushes through it, and the charge near the nozzle burns twice as fast. Look at the chart: the pressure starts 1.6 times as high as it would without that (the dotted line). Bring this jump down to 1.2 times, and keep 80 kN·s.',
     goals: [between('Erosive jump at the start', jump, -Infinity, 1.2, ' times', 2), between('Total impulse', impulse, 80, Infinity, ' kN·s')], hint: 'Drag the white points of the cross-section outwards, until the port has about 2.5 times the area of the throat. Open it too far and you lose propellant.',
     why: 'Propellant is only useful if the gas can get out. Fast gas along the port strips heat into the charge, and the end near the nozzle burns faster (erosive burning). The pressure jumps at the start, and that end burns through first. A smaller throat hardly helps, although it makes the ratio look better: the higher pressure makes more gas, which rushes just as much.', answer: with_(SANDBOX, { valleyD: 50, tipD: 110, throatD: 45 }),
   },

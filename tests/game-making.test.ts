@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { CONTRACT, SANDBOX, burnBackOf, choose, maxExpected, randomDesign, setField, type ChoiceKey } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, burnBackOf, choose, maxExpected, randomDesign, review, setBolts, setField, setMetal, setPort, type ChoiceKey, type Order } from '../src/lib/game/contract.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
-import { makeOf, setMake, type Make } from '../src/lib/game/make.ts';
+import { looksFor, makeOf, routesFor, setMake, wallFor, type Make } from '../src/lib/game/make.ts';
 import { QTY, atLeastOne, causesOf, changeOf, choicesOf, fitSteps, knownFit, knownPlan, knownSound, madeBy, more, oneIn, percent, planOf, pounds, readQty, sayFit, sayLeak, sayStep, sayWall, shareLost, soundOf, termsOf, throughCrack, work, type Fit, type Terms } from '../src/lib/game/making.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
+import { startFor } from '../src/lib/game/orders.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + 1e-9, `${m} ${a} vs ${b}`), wall = (d: MotorDesign, v: number) => setField(d, 'wall', v, true), made = (d: MotorDesign, m: Partial<Make>) => setMake(d, m), metal = (k: string) => choose(SANDBOX, 'caseMat' as ChoiceKey, k);
@@ -14,9 +15,9 @@ const box = termsOf(12), look = (d: MotorDesign, t: Terms = box) => { const bb =
 const dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 test('the terms come from the order, or from the sandbox with its own batch', () => {
-  assert.deepEqual(termsOf(null), { qty: CONTRACT.qty, factor: CONTRACT.burstFactor, cold: CONTRACT.tCold, hot: CONTRACT.tHot, impulse: CONTRACT.impulse });
+  assert.deepEqual(termsOf(null), { qty: CONTRACT.qty, factor: CONTRACT.burstFactor, cold: CONTRACT.tCold, hot: CONTRACT.tHot, impulse: CONTRACT.impulse, order: CONTRACT });
   assert.deepEqual(termsOf(40), { qty: 40, factor: CONTRACT.burstFactor, cold: CONTRACT.tCold, hot: CONTRACT.tHot });
-  assert.deepEqual(termsOf(null, { ...CONTRACT, qty: 5, tHot: 45, burstFactor: 1.4 }), { ...termsOf(null), qty: 5, hot: 45, factor: 1.4 }); // another order goes through this one door
+  const other = { ...CONTRACT, qty: 5, tHot: 45, burstFactor: 1.4 }; assert.deepEqual(termsOf(null, other), { ...termsOf(null), qty: 5, hot: 45, factor: 1.4, order: other }); // another order goes through this one door
   for (const [v, to] of [[0, QTY.min], [-3, QTY.min], [7.4, 7], [1e9, QTY.max], ['9', QTY.start], [NaN, QTY.start], [undefined, QTY.start]] as const) assert.equal(readQty(v), to, String(v));
 });
 
@@ -56,6 +57,25 @@ test('the wall that is offered meets the burst factor, and the next thinner one 
   assert.ok(fitted(made(SANDBOX, { look: 'none' })).to > fitted(SANDBOX).to);
 });
 
+/** An order whose lines stand just beside what a design does: whatever gets worse by more than a hair is missed. */
+const tight = (d: MotorDesign, o: Order, k: number): Order => { const keys = ['thrust', 'skin', 'burnMax', 'wear', 'length'] as const, q = Object.fromEntries(review(d, burnBackOf(d), { ...o, extra: keys.map((key) => ({ key, limit: 1e9 })) }).checks.map((c) => [c.key, c.is])); return { ...o, impulse: q.impulse * 1e3 * (1 - k), areaRatio: q.area * (1 + k), tCase: q.heat * (1 + k), extra: keys.map((key) => ({ key, limit: q[key] * (1 + k) })) }; };
+test('after "Fit the wall" no line of the order that was met is missed', () => {
+  // the designs of the report: the closure holds 1.51 now, and would hold 1.49 behind the thinner wall that the tube alone allows
+  const star = setField(setField(setPort(startFor(CONTRACT), 'star'), 'wall', 1.3), 'insulation', 5), burst = (e: MotorDesign) => review(e).checks.find((c) => c.key === 'burst')!;
+  for (const e of [star, made(wall(star, 1.5), { route: 'flow' })]) for (const t of [termsOf(null), box]) { const f = fitted(e, t), s = sayFit(e, f, t); assert.ok(burst(e).pass && f.to < f.from && burst(f.design).pass, `${burst(e).value} ${f.from} ${f.to} ${burst(f.design).value}`); assert.deepEqual(f.stop?.lines, ['Burst ÷ maximum expected']); assert.match(s, /holds 1\.5[12] × .*A thinner wall would do.*Thinner than 1\.\d\d mm it would spoil “Burst/); assert.doesNotMatch(s, /weakest part/); }
+  const roll = dice(11), seen = new Set<string>(); let stops = 0, moved = 0;
+  for (let i = 0; i < 24; i++) {
+    const mat = ['d6ac', 'al2219', 'aluminium', 'carbon', 'maraging', 'titanium'][i % 6], routes = routesFor(mat), route = routes[Math.floor(i / 6) % routes.length], looks = looksFor(route); let d = setMake(setMetal(i % 2 ? CONTRACT.rival.design : SANDBOX, mat), { route, look: looks[Math.floor(roll() * looks.length)] });
+    d = setField(setBolts(d, { n: 14 + 12 * roll() }), 'insulation', 3 + 3 * roll(), true); d = setField(d, 'wall', wallFor(d, CONTRACT.burstFactor, 10) * (0.8 + 0.8 * roll()), true); const o = tight(d, CONTRACT, [0, 0.002, 0.01, 0.05][i % 4]), t = termsOf(null, o), f = fitted(d, t), met = (e: MotorDesign) => review(e, burnBackOf(e), o).checks.filter((c) => c.pass).map((c) => c.key), was = met(d), now = met(f.design);
+    for (const k of was) assert.ok(now.includes(k), `${mat} ${route}: ${k} was met with ${f.from} mm and is missed with ${f.to} mm`); assert.doesNotMatch(sayFit(d, f, t), /NaN|undefined/); if (f.stop) { stops++; if (f.factor >= t.factor) assert.match(sayFit(d, f, t), /spoil “/); } if (f.to !== f.from) moved++; seen.add(route);
+  }
+  assert.ok(stops > 7 && moved > 7 && seen.size === 4, `${stops} ${moved} ${[...seen]}`);
+});
+
+test('a factor that falls short is not rounded up to the one that is asked for', () => {
+  let d = made(metal('al2219'), { look: 'none' }), short = 0; for (let w = 5.6; w < 6.4; w += 0.05) { const e = wall(d, w), f = fitted(e), s = sayFit(e, f, box); if (f.factor < box.factor) { assert.doesNotMatch(s, /(holds|at) 1\.50 ×/, s); if (f.factor > 1.495) short++; } else assert.doesNotMatch(s, /1\.4\d ×/, s); } assert.ok(short, 'one of them is just short');
+});
+
 test('leak or burst: a crack through the wall is stable up to the length where its stress intensity meets the toughness', () => {
   const { d, b, p } = look(SANDBOX), c = throughCrack(d, b, p.critical!)!; assert.ok(!c.holds && c.half > c.stable); near(2 * c.stable, 2.9, 0.03); near(2 * c.half, 7.2, 0.03); assert.match(sayLeak(d, b, p.critical), /7\.2 mm long.*only 2\.9 mm.*bursts, with no leak/);
   assert.equal(throughCrack(metal('carbon'), b, 0.5), null);
@@ -66,8 +86,9 @@ test('the words fit the numbers for every kind of motor', () => {
   for (const d of many) for (const m of [{}, { look: 'none' }, { look: 'pt', proof: 1.1 }, { look: 'both', proof: 1.25, charge: 'both' }] as Partial<Make>[]) {
     const { d: e, p, b } = look(made(d, m)), text = [sayWall(e, p, b), sayLeak(e, b, p.critical), madeBy(e), ...p.slots.map(sayStep), ...p.warnings, ...causesOf(e, p).map((c) => `${c.name} ${percent(c.share)}`), pounds(p.cost), oneIn(shareLost(p), p.risk.n), atLeastOne(p)];
     for (const s of text) assert.doesNotMatch(s, /NaN|undefined|Infinity|null|\b0\.00 mm|(^|\s)-\d/, s); assert.ok(p.cost > 0 && p.days > 0);
-    const stops = p.leaves !== null && p.critical !== null && p.critical > 0.05 && p.critical < e.wall && p.leaves < p.critical; if (stops) { assert.match(sayWall(e, p, b), /proof test leaves none deeper/); assert.ok(!p.warnings.some((w) => /mm would burst the case/.test(w)), p.warnings.join()); }
+    const stops = p.leaves !== null && p.critical !== null && p.critical > 0.05 && p.critical < e.wall && p.leaves < p.critical; if (stops) { assert.match(sayWall(e, p, b), /one of more than \d+\.\d\d mm would already fail the proof test \(both of the usual shape\)/); assert.ok(!p.warnings.some((w) => /mm would burst the case/.test(w)), p.warnings.join()); }
   }
+  const deep = look(made(wall(SANDBOX, 1.2), { look: 'none', proof: 1.25 })); assert.match(sayWall(deep.d, deep.p, deep.b), new RegExp(`^A flaw of ${deep.p.critical!.toFixed(2)} mm bursts.*more than ${deep.p.leaves!.toFixed(2)} mm would already fail`));
   const weak = look(wall(metal('al2219'), 1.2)); assert.ok(weak.p.warnings.some((w) => /too weak/.test(w))); assert.match(sayWall(weak.d, weak.p, weak.b), /too weak/); assert.equal(oneIn(shareLost(weak.p)), 'all of them');
 });
 
