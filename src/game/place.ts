@@ -9,7 +9,7 @@ import { rng, type Materials } from './materials.ts';
 
 export const ROOF = { x0: -7.9, x1: 0.32, z: 3.55, low: 2.72, high: 3.2 } as const; // the shelter: ends along the axis, half width, height of the roof at the back and at the mouth
 /** Buildings that stand outside the shadow map: [x, z, half width, half depth, height]. */
-export const FAR = [[-2.5, -31.5, 6.4, 2.8, 2.5], [9.6, -34.5, 3.6, 2.6, 3.1], [15.6, -31.6, 1.8, 1.6, 2.1], [17.4, -7.0, 1.15, 0.55, 1.45], [-12.2, -9.6, 1.9, 1.5, 2.5]] as const;
+export const FAR = [[-2.5, -31.5, 6.4, 2.8, 2.5], [-13.6, -33.4, 3.6, 2.6, 3.1], [-20.4, -30.4, 1.8, 1.6, 2.1], [17.4, -7.0, 1.15, 0.55, 1.45], [-12.2, -9.6, 1.9, 1.5, 2.5]] as const;
 
 export function makePlace(scene: THREE.Scene, M: Materials) {
   const kit = makeKit(), { put, box, rod, beam } = kit, r = rng(41), WHITE = 0xe9e8e2, OFF = 0xd9d6cc, STEEL = 0xcfd2cf, SHEET = 0xb9bfc2, DARK = 0x23282b;
