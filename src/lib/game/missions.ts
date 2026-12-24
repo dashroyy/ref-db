@@ -66,7 +66,7 @@ const WRITTEN: Written[] = [
 
   { phase: 'feature', name: 'Join', seed: 1002, customer: 'corrow', brief: 'production', title: 'Gas source for the tunnel, wide case',
     text: ['We count every penny, so we look at the price first.', 'The motor stands in a pit under our blow-down tunnel and fills its tank, and the pit takes a case of 400 mm.', 'Your 200 mm motor has worked for us for years, and we would like the same, only larger.', 'The control room is next door, so the burst factor stays at 1.5, and the lining of the pit takes 180 °C.', 'We need 24, and the pit has no heating: −20 to +50 °C.'],
-    od: 400, qty: 24, from: [-20, 50], impulse: 280e3, burstFactor: 1.5, tCase: 180, weights: w(20, 45, 15, 20),
+    od: 400, qty: 24, from: [-20, 50], impulse: 280e3, burstFactor: 1.5, tCase: 180, weights: w(15, 55, 10, 20),
     bid: [213.81, 37756, 188.2, 0.0088], rival: { caseOd: 400, make: { look: 'ut', charge: 'xray' }, wall: 1.8, insul: 'nbr', insulation: 2.9, endInsulation: 7.1, grainLength: 870, port: star(8, 280, 152), throatD: 70.6, exitD: 235, coneMat: 'sphen', joint: 'pins', pins: { n: 8, size: 19 } },
     bench: 'On the bench is the motor of 200 mm, drawn for 400 mm.',
     draft: { caseOd: 400, make: { look: 'ut', charge: 'xray' }, wall: 1.9, insulation: 3.4, endInsulation: 7.2, grainLength: 810, port: star(6, 260, 136), throatD: 62.5, exitD: 200, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' } },
@@ -106,8 +106,8 @@ const WRITTEN: Written[] = [
 
   { phase: 'spec', name: 'Release', seed: 1018, customer: 'sollen', brief: 'endurance', title: 'Motors for the far stations',
     text: ['Take your time, because that is what we pay for.', 'These sixty go to weather stations that a ship reaches once a year, and a motor that fails there leaves a gap of a year in the record.', 'Nobody out there can look inside a motor, so what leaves your shop is what flies.', 'The launch tube takes 200 mm and 1,400 mm, and its lining takes 170 °C.', 'It stands far from the huts, so a burst factor of 1.4 is enough, but it stands in every weather: frost of −40 °C, and a sun that heats it to +60 °C.'],
-    od: 200, qty: 60, from: [-40, 60], impulse: 75e3, burstFactor: 1.4, tCase: 170, extra: { length: 1400 }, weights: w(20, 15, 15, 50),
-    bid: [53.93, 14867, 228.1, 0.0084], rival: { make: { look: 'ut', charge: 'both' }, wall: 1.1, insul: 'nbr', insulation: 5.4, endInsulation: 8.1, grainLength: 990, port: star(6, 130, 68), throatD: 48.1, exitD: 156.4, joint: 'pins', pins: { n: 8, size: 10 } },
+    od: 200, qty: 60, from: [-40, 60], impulse: 75e3, burstFactor: 1.4, tCase: 170, extra: { length: 1400 }, weights: w(10, 20, 5, 65),
+    bid: [54.19, 14898, 229.6, 0.006], rival: { make: { look: 'ut', charge: 'both' }, wall: 1.15, insul: 'nbr', insulation: 5.4, endInsulation: 8.1, grainLength: 990, port: star(6, 130, 68), throatD: 48.1, exitD: 156.4, joint: 'pins', pins: { n: 8, size: 10 } },
     bench: 'On the bench is a first draft. It meets every line of the order, and its seams are X-rayed.',
     draft: { wall: 0.85, insulation: 5.4, endInsulation: 8.1, grainLength: 980, port: star(6, 130, 68), throatD: 48, exitD: 155.4 },
     chief: { make: { look: 'both', charge: 'xray' }, wall: 1, insulation: 5.2, endInsulation: 8.1, grainLength: 980, port: star(6, 130, 68), throatD: 48, exitD: 155.4 },
