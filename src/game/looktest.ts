@@ -65,9 +65,7 @@ import { roomOn } from '../lib/game/livery.ts';
 import { firm } from './company.ts';
 import { readCall } from '../lib/game/desk.ts';
 import { makeBoard, makeOrders } from './board.ts';
-import { debriefNodes } from './campaign.ts';
-import { debriefOf } from '../lib/game/campaign.ts';
-import { missionOf } from '../lib/game/missions.ts';
+import { lessonOf } from './campaign.ts';
 import { SERVICE } from '../data/league.ts';
 import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
@@ -707,10 +705,10 @@ function start() {
       cue('fail');
       const miss = r.checks.filter((c) => !c.pass); return verdict('Not ready to deliver', `${who} takes only a design that meets every line of the order. This one misses ${miss.length === 1 ? 'one' : miss.length} of ${r.checks.length}, so the batch is not made and there is no score yet.`, h('div', { className: 'checks' }, ...miss.map((c) => h('div', { className: 'todo bad' }, h('span', { className: 'ck', textContent: '✕', role: 'img', 'aria-label': 'not met' }), h('span', {}, c.label), h('span', { className: 'n' }, c.value, h('small', {}, c.limit))))), h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: 'Back to the design', onclick: () => go('studio') })));
     }
-    const bid = panel.bid(), points = panel.call?.points ?? 0, told = missionOf(o.code); pending = '';
+    const bid = panel.bid(), points = panel.call?.points ?? 0, side = { ...bid, d: D, r, plan: planOf(D, bb, batchOf()), basis: lot().basis }; pending = ''; // the design as it was delivered: the player can change it while the motors are still being fired
     rack.run(lot(), (all) => {
       const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, D), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, lot().made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money); board.keep(done ?? sentOf(o, money));
-      fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); tellCall(); const risk = planOf(D, bb, batchOf()).risk, shows = lotRows(lotReport(all, o, maxExpected(D, fire(D, { tempC: o.tHot, holds: true }, bb)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, D) : null, mission: told ? debriefNodes(debriefOf(told, { ...bid, d: D, r, plan: planOf(D, bb, batchOf()), basis: lot().basis }, all), told, site) : null };
+      fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); tellCall(); const risk = planOf(D, bb, batchOf()).risk, shows = lotRows(lotReport(all, o, maxExpected(D, fire(D, { tempC: o.tHot, holds: true }, bb)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, D) : null, mission: lessonOf(o.code, side, all, site) };
     });
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
