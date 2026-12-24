@@ -24,7 +24,8 @@ export const gasWall = (d: MotorDesign) => { const { path } = nozzlePath(d), o =
 
 /**
  * Revolve a closed outline (x, r) about the axis. The two cut faces of a partial arc are closed, so a cutaway shows
- * solid metal. Corners sharper than about 35° keep a hard edge.
+ * solid metal. Corners sharper than about 35° keep a hard edge. `aEdge` tells the shader how near a sharp outer corner is on each side: 1 at the corner, and 1 less for each metre
+ * from it. It draws the broken edge there, as light only (materials.ts): the size and the shape stay as they are.
  */
 export function revolve(outline: Pt[], arc: Arc = FULL, seg = 160, unit = MM): THREE.BufferGeometry {
   const pts = outline.map(([x, r]) => new THREE.Vector2(x * unit, Math.max(0, r) * unit));
@@ -35,13 +36,13 @@ export function revolve(outline: Pt[], arc: Arc = FULL, seg = 160, unit = MM): T
   const en = pts.map((p, i) => { const q = pts[(i + 1) % n], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1; return new THREE.Vector2(dy / l, -dx / l); });
   const smooth = (a: THREE.Vector2, b: THREE.Vector2) => (a.dot(b) > 0.82 ? a.clone().add(b).normalize() : a);
   const round = Math.max(1, Math.round(8 * TAU * Math.max(...pts.map((p) => p.y)))) / TAU, turn = Array.from({ length: k + 1 }, (_, j) => { const th = arc.from + ((arc.to - arc.from) * j) / k; return [th, Math.cos(th), Math.sin(th)]; }); // whole tiles round the part, so that there is no seam
-  const size = 2 * n * (k + 1) + (open ? 2 * n : 0), pos = new Float64Array(3 * size), nor = new Float64Array(3 * size), uv = new Float32Array(2 * size), idx: number[] = [];
+  const size = 2 * n * (k + 1) + (open ? 2 * n : 0), pos = new Float64Array(3 * size), nor = new Float64Array(3 * size), uv = new Float32Array(2 * size), near = new Float32Array(2 * size), idx: number[] = [], hard = pts.map((_, i) => { const a = en[(i + n - 1) % n], b = en[i]; return a.dot(b) <= 0.82 && a.x * b.y - a.y * b.x > 0; });
   let s = 0, o = 0; const put = (x: number, y: number, z: number, a: number, b: number, c: number, u: number, v: number) => { pos[3 * o] = x; pos[3 * o + 1] = y; pos[3 * o + 2] = z; nor[3 * o] = a; nor[3 * o + 1] = b; nor[3 * o + 2] = c; uv[2 * o] = u; uv[2 * o + 1] = v; o++; };
   for (let i = 0; i < n; i++) {
     const a = pts[i], b = pts[(i + 1) % n], len = a.distanceTo(b);
     if (len < 1e-9 || (a.y < 1e-9 && b.y < 1e-9)) continue;
-    const na = smooth(en[i], en[(i + n - 1) % n]), nb = smooth(en[i], en[(i + 1) % n]), base = o;
-    for (const [th, c, z] of turn) { put(a.x, a.y * c, a.y * z, na.x, na.y * c, na.y * z, th * round, s * 8); put(b.x, b.y * c, b.y * z, nb.x, nb.y * c, nb.y * z, th * round, (s + len) * 8); }
+    const ea = hard[i] ? 1 : 0, eb = hard[(i + 1) % n] ? 1 : 0, na = smooth(en[i], en[(i + n - 1) % n]), nb = smooth(en[i], en[(i + 1) % n]), base = o;
+    for (const [th, c, z] of turn) { near.set([ea, eb && 1 - len, ea && 1 - len, eb], 2 * o); put(a.x, a.y * c, a.y * z, na.x, na.y * c, na.y * z, th * round, s * 8); put(b.x, b.y * c, b.y * z, nb.x, nb.y * c, nb.y * z, th * round, (s + len) * 8); }
     for (let j = 0; j < k; j++) { const q = base + 2 * j; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
     s += len;
   }
@@ -53,7 +54,7 @@ export function revolve(outline: Pt[], arc: Arc = FULL, seg = 160, unit = MM): T
       for (const t of tri) dir < 0 ? idx.push(base + t[0], base + t[1], base + t[2]) : idx.push(base + t[2], base + t[1], base + t[0]);
     }
   }
-  return solid(pos.subarray(0, 3 * o), nor.subarray(0, 3 * o), uv.slice(0, 2 * o), idx);
+  const g = solid(pos.subarray(0, 3 * o), nor.subarray(0, 3 * o), uv.slice(0, 2 * o), idx); g.setAttribute('aEdge', new THREE.BufferAttribute(near.slice(0, 2 * o), 2)); return g;
 }
 const solid = (pos: ArrayLike<number>, nor: ArrayLike<number>, uv: ArrayLike<number>, idx: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(uv), 2)); g.setIndex(orient(idx, pos, nor)); return g; };
 

@@ -7,6 +7,7 @@ import { bandOf, sizeLines, type Body, type V3 } from '../lib/game/view.ts';
 import type { BurnMap } from '../lib/grain.ts';
 import { BENCH, dropView, makeField, radiating } from './views.ts';
 import { gasTemp } from '../lib/game/heat.ts';
+import { TONE_GLSL, untone as lightOf } from '../lib/game/tone.ts';
 import { sectorOf } from '../lib/grain3d.ts';
 import { pressureRatio } from '../lib/nozzle.ts';
 import { clock, dress, faces, ownMaterials, type Materials } from './materials.ts';
@@ -36,12 +37,8 @@ export const turbo = (x: number): [number, number, number] => {
   return [p(0.1357, 4.6154, -42.6603, 132.1311, -152.9424, 59.2864), p(0.0914, 2.1942, 4.843, -14.185, 4.2773, 2.8296), p(0.1067, 12.6419, -60.582, 110.3628, -89.9031, 27.3482)];
 };
 
-/** The light that comes out as this sRGB colour after the tone mapping of the picture (ACES, as three.js has it): a model gets the colours of its legend, and the background those of the page. */
-export const untone = (() => {
-  const A = new THREE.Matrix3(0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777).invert(), B = new THREE.Matrix3(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602).invert();
-  const back = (y: number) => { const a = 1 - 0.983729 * y, b = 0.0245786 - 0.432951 * y, c = -0.000090537 - 0.238081 * y; return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a); };
-  return (rgb: readonly number[]) => { const c = new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace), v = new THREE.Vector3(c.r, c.g, c.b).applyMatrix3(B); v.set(back(v.x), back(v.y), back(v.z)).applyMatrix3(A).multiplyScalar(0.6 / 1.05); return v.max(new THREE.Vector3()); };
-})();
+/** The light at the bench that comes out as this sRGB colour: a model gets the colours of its legend, and the background those of the page. The bench is shown at an exposure of 1.05. */
+export const untone = (rgb: readonly number[]) => new THREE.Vector3(...lightOf(rgb)).divideScalar(1.05);
 
 export type FlowOf = 'mach' | 'temp' | 'press';
 const BACK = [[0.145, 0.153, 0.161], [0.235, 0.247, 0.259]]; // the background, at the top and at the foot of the picture, sRGB
@@ -86,7 +83,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const flowGeo = new THREE.BufferGeometry(), cols = 2, n = CAP;
   flowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * cols * 2 * 3), 3)); flowGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * cols * 2 * 3), 3));
   const fi: number[] = []; for (let s = 0; s < 2; s++) for (let i = 0; i < n - 1; i++) { const q = (s * n + i) * 2; if (s) fi.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); else fi.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } flowGeo.setIndex(fi); // both halves turn their back to the eye: the corner shading of the higher qualities then passes them over, and does not blacken their colours
-  const flow = new THREE.Group(), sheet = new THREE.Mesh(flowGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })); sheet.renderOrder = 1;
+  const flow = new THREE.Group(), sheet = new THREE.Mesh(flowGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true })); sheet.renderOrder = 1;
   const S = 220, lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(S * 6), 3));
   const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })); lines.frustumCulled = false; lines.renderOrder = 2;
   flow.add(sheet, lines); flow.visible = false; root.add(flow);
@@ -108,10 +105,10 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     }
     // behind the lip of a set of nozzles the gas is in the nozzle that the cut goes through, about its own axis
     low = rad.map((r, e) => [...r.map(() => 0), ...aft.map((x) => (x > lipX && off ? (through[e] ? off - bell(x) + 0.4 : 0) : 0))]); rad = rad.map((r, e) => [...r, ...aft.map((x) => (x > lipX && off ? (through[e] ? off + bell(x) - 0.4 : 0) : wall(x) - 0.4))]); machMax = Math.max(...mach);
-    const p = flowGeo.attributes.position.array as Float32Array, c = flowGeo.attributes.color.array as Float32Array, col = new THREE.Color(), last = X.length - 1;
+    const p = flowGeo.attributes.position.array as Float32Array, c = flowGeo.attributes.color.array as Float32Array, last = X.length - 1;
     TH.forEach((th, e) => { for (let j = 0; j < n; j++) { const i = Math.min(j, last);
-      const rgb = turbo(tint(mach[i])); col.setRGB(...rgb, THREE.SRGBColorSpace);
-      [low[e][i], rad[e][i]].forEach((r, v) => { const q = ((e * n + j) * 2 + v) * 3; p.set([X[i] / 1000, (r / 1000) * Math.cos(th), (r / 1000) * Math.sin(th)], q); c.set([col.r * 0.9, col.g * 0.9, col.b * 0.9], q); });
+      const c1 = untone(turbo(tint(mach[i])));
+      [low[e][i], rad[e][i]].forEach((r, v) => { const q = ((e * n + j) * 2 + v) * 3; p.set([X[i] / 1000, (r / 1000) * Math.cos(th), (r / 1000) * Math.sin(th)], q); c.set([c1.x, c1.y, c1.z], q); });
     } });
     flowGeo.attributes.position.needsUpdate = flowGeo.attributes.color.needsUpdate = true; flowGeo.computeBoundingSphere();
   };
@@ -120,7 +117,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const times = new THREE.DataTexture(new Float32Array(768), 256, 3, THREE.RedFormat, THREE.FloatType); times.minFilter = times.magFilter = THREE.NearestFilter;
   const mapU = { uTimes: { value: times }, uNow: { value: 0 }, uEnd: { value: 8 }, uBand: { value: 0.5 }, uFace: { value: 0 }, uR: { value: 90 }, uCell: { value: 1 }, uDist: { value: null as THREE.DataTexture | null }, uWhen: { value: null as THREE.DataTexture | null }, uZone: { value: 0 } }, mapGeo = new THREE.BufferGeometry(), mapM = new THREE.ShaderMaterial({ uniforms: mapU, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: 'attribute vec2 aR, aE; varying vec2 vR, vE; void main(){ vR = aR; vE = aE; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `uniform sampler2D uTimes, uDist, uWhen; uniform float uNow, uEnd, uBand, uFace, uR, uCell, uZone; varying vec2 vR, vE;
+    fragmentShader: /* glsl */ `${TONE_GLSL} uniform sampler2D uTimes, uDist, uWhen; uniform float uNow, uEnd, uBand, uFace, uR, uCell, uZone; varying vec2 vR, vE;
       float when(vec2 p, float e){ ivec2 n = textureSize(uWhen, 0); int h = n.y / 2; vec2 q = clamp(p, 0.0, 1.0) * vec2(float(n.x - 1), float(h - 1)); ivec2 i = min(ivec2(q), ivec2(n.x - 2, h - 2)); vec2 f = q - vec2(i); i.y += e > 0.5 ? h : 0; return mix(mix(texelFetch(uWhen, i, 0).r, texelFetch(uWhen, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(uWhen, i + ivec2(0, 1), 0).r, texelFetch(uWhen, i + ivec2(1, 1), 0).r, f.x), f.y); }
       float web(vec2 p){ ivec2 n = textureSize(uDist, 0) - 1; vec2 q = clamp((p + uR) / uCell - 0.5, vec2(0.0), vec2(n)); ivec2 i = ivec2(floor(q)), j = min(i + 1, n); vec2 f = fract(q); return mix(mix(texelFetch(uDist, i, 0).r, texelFetch(uDist, ivec2(j.x, i.y), 0).r, f.x), mix(texelFetch(uDist, ivec2(i.x, j.y), 0).r, texelFetch(uDist, j, 0).r, f.x), f.y); }
       float at(float u, int row){ float x = clamp(u, 0.0, 1.0) * 255.0; int i = int(floor(x)); return mix(texelFetch(uTimes, ivec2(i, row), 0).r, texelFetch(uTimes, ivec2(min(i + 1, 255), row), 0).r, fract(x)); }
@@ -128,8 +125,8 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
       void main(){ float t = at(vR.x, vR.y > 0.5 ? 1 : 0), e = min(vE.x, vE.y); if (t > 0.0 && e < 1.0) t = min(t, max(1e-3, at(e, 2))); // the flame comes from the port, or from a burning end
         if (uZone > 0.5 && uFace < 0.5) t = max(1e-3, when(vR, vE.x)); // a charge that changes along its length: a table of times over each cut face
         if (uFace > 0.5) { float y = web(vR); t = y <= 0.02 ? 0.0 : max(1e-3, at(y / uR, 2)); }
-        if (t < uNow || t <= 0.0) discard; float s = t / uBand, w = max(fwidth(s), 1e-4), n = floor(s + 0.5), d = abs(s - n) / w, thick = mod(n, 5.0) < 0.5 ? 0.55 : 0.0; vec3 c = pow(turbo(0.06 + 0.88 * (floor(s) + 0.5) / max(1.0, uEnd / uBand)), vec3(2.2)); // every fifth line is thicker, and it has its time beside it
-        gl_FragColor = vec4(mix(c * 0.12, c * 0.85, max(smoothstep(0.15 + thick, 0.85 + thick, d), smoothstep(0.25, 0.6, w))), 1.0); }` });
+        if (t < uNow || t <= 0.0) discard; float s = t / uBand, w = max(fwidth(s), 1e-4), n = floor(s + 0.5), d = abs(s - n) / w, thick = mod(n, 5.0) < 0.5 ? 0.55 : 0.0; vec3 c = untoned(turbo(0.06 + 0.88 * (floor(s) + 0.5) / max(1.0, uEnd / uBand))) / 1.05; // every fifth line is thicker, and it has its time beside it
+        gl_FragColor = vec4(mix(c * 0.12, c, max(smoothstep(0.15 + thick, 0.85 + thick, d), smoothstep(0.25, 0.6, w))), 1.0); }` });
   const mapMesh = new THREE.Mesh(mapGeo, mapM); mapMesh.visible = false; mapMesh.renderOrder = 1; root.add(mapMesh);
   // the same on the end of the charge. For it the map takes the nozzle off, so that the end can be seen
   const faceGeo = new THREE.BufferGeometry(), faceM = mapM.clone(); Object.assign(faceM.uniforms, mapU, { uFace: { value: 1 } }); const face = new THREE.Mesh(faceGeo, faceM); face.renderOrder = 1; mapMesh.add(face); faceM.polygonOffset = true;

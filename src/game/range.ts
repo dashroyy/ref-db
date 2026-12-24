@@ -11,6 +11,7 @@ import { lampsIn } from './air.ts';
 import { makeFire } from './firelight.ts';
 import { hazeOf } from '../lib/game/scatter.ts';
 import { makeGround } from './ground.ts';
+import { makeTrace, sooty } from './leftover.ts';
 import { makeSky } from './sky.ts';
 import { makeWood } from './wood.ts';
 import { FAR, makePlace, ROOF } from './place.ts';
@@ -38,6 +39,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
 
   // Land, sky and wood
   const { mirror, u: land, world: landLook, far, foot, quality: fineGround } = makeGround(scene), sky = makeSky(renderer, land.uTile, weak), wood = makeWood(land.uTile), place = makePlace(scene, M); add(sky.mesh, undefined, false); wood.tufts(place.grass, place.shrubs); scene.add(wood.group); far(FAR); land.uRoof.value.set((ROOF.x0 + ROOF.x1) / 2, 0, (ROOF.x1 - ROOF.x0) / 2 - 0.7, ROOF.z - 0.7);
+  const trace = makeTrace(scene, land, AXIS); for (const m of [M.cone, M.closure]) sooty(m, trace.smut); // what the firings leave behind
   { const seen = mirror.onBeforeRender, at = new THREE.Matrix4(), film = new THREE.Matrix4(); let kept = 0;
     mirror.onBeforeRender = (...a) => { // the wet ground does without the wood, which is dark at that hour. While nothing burns or flies and the camera stands still, one picture in six is enough
       const c = a[2]; if (stir < 1 && power + flashK < 0.01 && !veil.count() && ++kept < 6 && at.equals(c.matrixWorld) && film.equals(c.projectionMatrix) && pieces.every((p) => p.rest)) return; kept = 0; at.copy(c.matrixWorld); film.copy(c.projectionMatrix); wood.group.visible = false; seen.apply(mirror, a); wood.group.visible = true; }; }
@@ -153,7 +155,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   };
 
   const reset = () => {
-    land.uJet.value.z = 0; scorch.visible = false;
+    land.uJet.value.z = 0; scorch.visible = false; trace.clean();
     smoke.clear(); sparks.clear(); veil.clear(); grit.clear(); trails.clear(); blaze.visible = false; veil.stand(exit, K, wind); for (const p of pieces) { dropView(p.mesh); scene.remove(p.mesh); p.mesh.traverse((o) => { if (p.mesh.type !== 'Group') (o as THREE.Mesh).geometry?.dispose(); }); } for (const c of chunks) c.m.dispose();
     pieces = []; chunks = []; burstDone = false; leakAt = null; leak.visible = false; flashK = power = steady = high = ahead = emitS = emitK = emitL = emitV = emitD = 0; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
   };
@@ -200,6 +202,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   };
   return {
     scene, field, setDesign, setWorld, /** The board on the thrust block: whose stand it is. '' takes it away. */ sign, setExhaust, /** A case that burns through at time t, at a place on the motor, m. */ leak(v: { t: number; at: THREE.Vector3 } | null) { leakAt = v; }, /** After the burn: the moment of the firing that the section goes on showing, or null. */ hold(v: Frame | null) { held = v; }, cut: plume.section, cutU: plume.cutU, gasU: plume.gasU, see: plume.see, profile: plume.profile, setOpen, bore: (up: boolean) => motor.bore(open ? (up ? 1 : 0) : up ? 0 : 0.5), get size() { return K; }, get exposure() { return SEEN[hour].expo; }, get adapt() { return SEEN[hour].adapt; }, get lens() { const l = SEEN[hour]; return { vignette: l.vignette, bloom: { ...l.bloom, threshold: l.bloom.threshold * air() } }; }, /** Length of the flame, m. */ get reach() { return flameL; }, exit, smoke: { ...smoke, bake(r: THREE.WebGLRenderer, px: number) { smoke.bake(r, px); veil.warm(r); } }, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
+    sun, lamp: lamps[0], // shade.ts makes the shadows of these two on high and ultra
     quality(q: { mirror: boolean; mirrorSize: number; steps: number; density: number; fireShadow: boolean; shadow: boolean }) {
       const level = q.density >= 1.3 ? 3 : q.fireShadow ? 2 : q.mirror ? 1 : 0; wood.quality(level); fineGround(level); sky.size([2048, 3072, 4096, 6144][level]); sky.u.uFine.value = level ? 1 : 0; const map = level > 2 ? 4096 : 2048; if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; } stir = 4;
       mirrors = q.mirror; mirror.visible = mirrors && land.uDamp.value > 0.2; mirror.getRenderTarget().setSize(...((n: number): [number, number] => [n, Math.round((n * 9) / 16)])(level === 1 ? 448 : q.mirrorSize)); plume.u.uSteps.value = Math.round(q.steps * 0.85); /* the steps are closer together where the flame is, so fewer do */ density = q.density; veil.quality(q.steps > 60 ? 3 : q.steps > 36 ? 2 : q.steps > 20 ? 1 : 0); fire.light.castShadow = q.fireShadow; beaming(); lamps[0].castShadow = q.shadow;
@@ -217,6 +220,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
       if (f?.burst && !burstDone && t >= f.burst.t) { loose = f.weakest === 'closure'; burst(); hit = true; }
       // the thrust rises over about a tenth of a second and dies away over a few tenths: eased for the eye, not computed
       const want = on && !hit ? Math.min(1.5, now!.F / Fref) * Math.min(1, t / 0.12) : 0; power += (want - power) * (1 - Math.exp(-dt * (burstDone ? 60 : want > power ? 30 : 7))); if (power < 0.001) power = 0;
+      trace.step(dt, calm ? 0 : own, power, thick, exit.x, motor.exitX, K);
       const flick = calm ? 1 : 1 + 0.1 * Math.sin(at * 61) * Math.sin(at * 37.3) + 0.06 * Math.sin(at * 143);
       if (f && t >= 0) { const over = t >= f.burnTime && !f.burst, kept = over ? held : null; web = kept ? kept.y : now!.y + (over ? 1 : 0); webs = (kept ?? now!).webs; glow = burstDone || over ? 0 : Math.min(1, power * 1.5) * 0.6; motor.setWeb(web, glow, webs); if (design.ends && Math.abs(web - roomAt) > 1) { roomAt = web; plume.room(roomOf(web)); } } else web = -1;
       // a weak chamber gives a short, cooler flame that flutters: the end of the burn, or a motor that hardly burns

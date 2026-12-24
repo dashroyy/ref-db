@@ -24,10 +24,10 @@ export function noise(size: number, cells: number, octaves: number, seed: number
 
 /** A texture from a function of the pixel that returns 0–1 values. */
 export function texture(size: number, px: (i: number, x: number, y: number) => [number, number, number, number?], srgb = false) {
-  const data = new Uint8Array(size * size * 4);
+  const data = new Uint8Array(size * size * 4), byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const i = y * size + x, [r, g, b, a = 1] = px(i, x, y);
-    data.set([r, g, b, a].map((v) => Math.max(0, Math.min(255, Math.round(v * 255)))), i * 4);
+    const o = i * 4; data[o] = byte(r); data[o + 1] = byte(g); data[o + 2] = byte(b); data[o + 3] = byte(a);
   }
   const t = new THREE.DataTexture(data, size, size);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -37,11 +37,10 @@ export function texture(size: number, px: (i: number, x: number, y: number) => [
 }
 
 /** A normal map from a height field. */
-export const normalMap = (h: Float32Array, size: number, k: number) => texture(size, (_, x, y) => {
-  const at = (i: number, j: number) => h[((j + size) % size) * size + ((i + size) % size)];
-  const v = new THREE.Vector3((at(x - 1, y) - at(x + 1, y)) * k, (at(x, y - 1) - at(x, y + 1)) * k, 1).normalize();
-  return [v.x / 2 + 0.5, v.y / 2 + 0.5, v.z / 2 + 0.5];
-});
+export const normalMap = (h: Float32Array, size: number, k: number) => { const e = size - 1; return texture(size, (_, x, y) => { // size: a power of two
+  const a = (h[y * size + ((x - 1) & e)] - h[y * size + ((x + 1) & e)]) * k, b = (h[((y - 1) & e) * size + x] - h[((y + 1) & e) * size + x]) * k, l = 0.5 / Math.sqrt(a * a + b * b + 1);
+  return [a * l + 0.5, b * l + 0.5, l + 0.5];
+}); };
 
 export type Materials = ReturnType<typeof makeMaterials>;
 
@@ -49,18 +48,27 @@ export function makeMaterials() {
   // turned metal: the lines run round the part, so they change along v only. Fine lines, wider bands, and a trace of handling
   const strip = (cells: number, seed: number) => { const r = rng(seed), g = Float32Array.from({ length: cells }, r), s = (t: number) => t * t * (3 - 2 * t); return Float32Array.from({ length: 256 }, (_, y) => { const u = (y / 256) * cells, i = Math.floor(u); return g[i] + (g[(i + 1) % cells] - g[i]) * s(u - i); }); };
   const s1 = strip(128, 1), s2 = strip(44, 4), s3 = strip(9, 6), cut = s1.map((v, i) => 0.5 * v + 0.32 * s2[i] + 0.18 * s3[i]), smudge = noise(256, 4, 4, 2), grit = noise(256, 48, 3, 3);
-  const turned = texture(256, (i, _, y) => { const v = 0.8 + 0.2 * (cut[y] - 0.5) + 0.12 * (smudge[i] - 0.5); return [v, v, v]; });
-  const turnedN = normalMap(Float32Array.from({ length: 65536 }, (_, i) => cut[i >> 8]), 256, 0.8), gritN = normalMap(grit, 256, 1.6);
+  const lined = (at: (x: number, y: number) => number) => [texture(256, (i, x, y) => { const v = 0.8 + 0.2 * (cut[at(x, y)] - 0.5) + 0.12 * (smudge[i] - 0.5); return [v, v, v]; }), normalMap(Float32Array.from({ length: 65536 }, (_, i) => cut[at(i % 256, i >> 8)]), 256, 0.8)];
+  const [turned, turnedN] = lined((_, y) => y), [drawn, drawnN] = lined((x) => x), // the lines of a die run along the part
+     gritN = normalMap(grit, 256, 1.6);
   // the charge: fine, even grains (red), and a soft pattern for the flame on its surface (green)
   const grain = noise(256, 90, 2, 7), soft = noise(256, 6, 4, 8), speck = texture(256, (i) => [0.5 + 1.5 * (grain[i] - 0.5) + 0.25 * (smudge[i] - 0.5), soft[i], 0]);
   // cast concrete, 2.4 m to a tile: pores, stains that ran down, and the faint lines of the boards
   const run = noise(256, 5, 4, 12, 0.3), pore = noise(256, 60, 2, 13), concrete = texture(256, (i, _, y) => { const v = 0.8 + 0.2 * (smudge[i] - 0.5) + 0.26 * (run[i] - 0.5) + 0.1 * (grit[i] - 0.5) - 0.16 * Math.max(0, pore[i] - 0.66) - (y % 32 === 0 ? 0.07 : 0); return [v, v * 0.985, v * 0.955]; }, true); concrete.repeat.set(1 / 2.4, 1 / 2.4);
   // old paint, 1 m to a tile: dull patches, dirt in runs, and chips down to grey primer
   const chip = noise(256, 40, 3, 14), worn = texture(256, (i) => { const c = Math.min(1, Math.max(0, (chip[i] + 0.25 * (smudge[i] - 0.5) - 0.725) * 20)), v = 0.93 + 0.22 * (smudge[i] - 0.5) + 0.22 * (run[i] - 0.5) + 0.08 * (grit[i] - 0.5); return [v * (1 - 0.5 * c), v * (1 - 0.42 * c), v * (1 - 0.1 * c)]; }, true);
-  const weave = texture(128, (_, x, y) => { const a = ((x >> 3) + (y >> 3)) % 2, s = Math.abs(((a ? x : y) % 8) - 3.5) / 3.5, v = (a ? 0.82 : 0.6) - 0.22 * s * s; return [v, v, v]; }, true);
   // a wound case: flat bands of tow that cross in a diamond pattern, each with its strands along it
   const band = (x: number, y: number) => { const u = (x + y) / 64, v = (x - y + 256) / 64, over = (Math.floor(u) + Math.floor(v)) % 2, f = over ? u % 1 : v % 1, e = Math.min(f, 1 - f), tow = Math.sin(f * Math.PI * 2 * 6); return { v: (over ? 0.92 : 0.84) * (0.94 + 0.05 * tow) * (0.78 + 0.22 * Math.min(1, e * 14)) + 0.08 * (grit[y * 256 + x] - 0.5), h: 0.6 * Math.min(1, e * 9) + 0.12 * tow }; };
   const winding = texture(256, (_, x, y) => { const { v } = band(x, y); return [v, v, v]; }, true), windingN = normalMap(Float32Array.from({ length: 65536 }, (_, i) => band(i % 256, i >> 8).h), 256, 0.55); for (const t of [winding, windingN]) t.repeat.set(2, 1.1); // the bands lie about 30° from the axis
+  // which way the strands of each band run, for the light on them, which is drawn out across a strand: they cross 30° to each side of the axis (u runs round the part and v along it)
+  const windingA = texture(256, (_, x, y) => { const u = (x + y) / 64, v = (x - y + 256) / 64, over = (Math.floor(u) + Math.floor(v)) % 2, e = over ? u % 1 : v % 1; return [0.933, over ? 0.75 : 0.25, Math.min(1, Math.min(e, 1 - e) * 12)]; }); windingA.repeat.set(2, 1.1);
+  // tape-wrapped phenolic: the plies end at the surface as fine rings round the part, a little uneven, with the threads of the cloth across them
+  const plies = strip(96, 21), ply = texture(256, (i, x, y) => { const v = 0.72 + 0.32 * (plies[y] - 0.5) + 0.10 * Math.sin((x / 256) * 6.2832 * 48 + (y >> 2)) * plies[y] + 0.16 * (smudge[i] - 0.5); return [v, v, v]; }, true);
+  // carbon-carbon: a coarse woven cloth, one thread over the next, open at the corners, grey where the threads turn to the light
+  const cross = (x: number, y: number) => { const a = ((x >> 4) + (y >> 4)) % 2, p = ((a ? x : y) % 16) / 16, q = ((a ? y : x) % 16) / 16, w = Math.sin(Math.PI * p) ** 0.6, long = Math.sin(Math.PI * q); return { v: (a ? 1 : 0.72) * (0.35 + 0.65 * w) * (0.72 + 0.28 * long) * (0.93 + 0.07 * Math.sin(p * 6.2832 * 4)), h: w * (0.55 + 0.45 * long) }; };
+  const cloth = texture(128, (_, x, y) => { const { v } = cross(x, y); return [v, v, v]; }, true), clothN = normalMap(Float32Array.from({ length: 16384 }, (_, i) => cross(i % 128, i >> 7).h), 128, 1.1); for (const t of [cloth, clothN]) t.repeat.set(1.5, 1.5);
+  // sprayed paint: low, wide waves in the coat, which only the light on it shows; and the skin of a steel that was heated in a furnace: soft clouds
+  const peel = noise(256, 34, 2, 19), peelN = normalMap(peel, 256, 1.1), cloud = noise(256, 7, 5, 23), skin = texture(256, (i) => { const v = 0.86 + 0.34 * (cloud[i] - 0.5) + 0.10 * (grit[i] - 0.5); return [v, v, v]; }, true);
   const metal = (color: number, roughness: number, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({
     color, metalness: 1, roughness, roughnessMap: turned, normalMap: turnedN, normalScale: new THREE.Vector2(0.07, 0.07), anisotropy: 0.5, anisotropyRotation: Math.PI / 2, ...o, // the light spreads across the lines, so along the part
   });
@@ -69,33 +77,32 @@ export function makeMaterials() {
     case: metal(0xb9c2ca, 0.5), // its colour follows the case metal
     alloy: metal(0xd8dde0, 0.42),
     closure: metal(0xd8dde0, 0.42), // closures and plug, in the chosen metal
-    wrap: new THREE.MeshStandardMaterial({ color: 0x6b4327, map: weave, metalness: 0, roughness: 0.6 }), // the ablative round the insert
+    wrap: new THREE.MeshStandardMaterial({ color: 0x6b4327, map: ply, metalness: 0, roughness: 0.6 }), // the ablative round the insert
     black: new THREE.MeshPhysicalMaterial({ color: 0x17191c, metalness: 0.85, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
-    rubber: new THREE.MeshStandardMaterial({ color: 0x15171a, metalness: 0, roughness: 0.82, normalMap: gritN, normalScale: new THREE.Vector2(0.3, 0.3) }),
+    rubber: new THREE.MeshPhysicalMaterial({ color: 0x15171a, metalness: 0, roughness: 0.86, sheen: 0.5, sheenRoughness: 0.42, sheenColor: new THREE.Color(0.30, 0.31, 0.33), /* soft: it is paler where one looks along it */ normalMap: gritN, normalScale: new THREE.Vector2(0.3, 0.3) }),
     charge: new THREE.MeshStandardMaterial({ color: 0xa8704a, metalness: 0, roughness: 0.82, side: THREE.DoubleSide }), // its grain and its flame: see `burnable`
     burning: new THREE.MeshStandardMaterial({ color: 0x8f5a3a, metalness: 0, roughness: 0.8, emissive: new THREE.Color(1, 0.32, 0.07), emissiveIntensity: 0, side: THREE.DoubleSide }),
     graphite: new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.55, roughness: 0.5, normalMap: gritN, normalScale: new THREE.Vector2(0.15, 0.15) }),
     backing: new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.55, roughness: 0.5 }), // the graphite behind a tungsten sleeve
-    phenolic: new THREE.MeshStandardMaterial({ color: 0x6b4327, map: weave, metalness: 0, roughness: 0.6 }),
-    cone: new THREE.MeshStandardMaterial({ color: 0x33302e, map: weave, metalness: 0.15, roughness: 0.55 }),
+    cone: new THREE.MeshStandardMaterial({ color: 0x33302e, map: ply, metalness: 0.15, roughness: 0.55 }),
     pin: new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 1, roughness: 0.52, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // ground pins of a pinned joint. Their cut faces lie on those of the case, so they are drawn a little in front
     seal: new THREE.MeshStandardMaterial({ color: 0xd8432a, metalness: 0, roughness: 0.45 }),
     paint: new THREE.MeshStandardMaterial({ color: 0xb98a34, map: worn, metalness: 0, roughness: 0.58, normalMap: gritN, normalScale: new THREE.Vector2(0.04, 0.04) }), // the frame of the stand
     concrete: new THREE.MeshStandardMaterial({ color: 0x8b8c8a, map: concrete, roughness: 0.92, normalMap: gritN, normalScale: new THREE.Vector2(0.14, 0.14) }),
   };
-  return Object.assign(m, { maps: { weave, winding, windingN, turned, turnedN, gritN, speck } });
+  return Object.assign(m, { maps: { winding, windingN, windingA, turned, turnedN, gritN, peelN, ply, cloth, clothN, skin, drawn, drawnN, speck } });
 }
 
 /** Time for the surfaces that move on their own, s. The scenes advance it. */
 export const clock = { value: 0 };
 
 /** Add to the shader of a lit material. Every patch gets the place and the normal in the axes of the part. */
-function patch(m: THREE.MeshStandardMaterial, key: string, uniforms: Record<string, THREE.IUniform>, head: string, body: string, after = '', vertex = ['', '']) {
+function patch(m: THREE.MeshStandardMaterial, key: string, uniforms: Record<string, THREE.IUniform>, head: string, body: string, after = '', vertex = ['', ''], first = '') {
   const was = m.onBeforeCompile, old = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : '';
   m.onBeforeCompile = (s, r) => {
     was.call(m, s, r); Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj, vObjN; ${vertex[0]}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvObj = position; vObjN = normal; ${vertex[1]}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj, vObjN; ${head}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${body}`).replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${after}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj, vObjN; ${head}`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${first}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${body}`).replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${after}`);
   };
   m.customProgramCacheKey = () => `${old}|${key}`; m.needsUpdate = true;
 }
@@ -126,14 +133,28 @@ const SEAM = /* glsl */ `{ float k = uSeam.z * 10.0, s = (atan(vObj.z, vObj.y) -
       float tube = step(uSeam.z - 0.0004 * k, rO) * smoothstep(uSeam.x, uSeam.x + 0.01 * k, vObj.x) * smoothstep(uSeam.y, uSeam.y - 0.01 * k, vObj.x), roll = step(uSeam.w, -1.5) < 0.5 ? 1.0 : 0.0, q = vObj.x / k * mix(520.0, 125.0, roll) + roll * atan(vObj.z, vObj.y) / 6.2832, w = fwidth(vObj.x / k * mix(520.0, 125.0, roll)), near = tube * smoothstep(0.55, 0.15, w), u = fract(q);
       normal = normalize(normal + normalize(vAlong) * near * mix(0.10, 0.16, roll) * (roll > 0.5 ? sin(6.2832 * u) + 0.35 * sin(12.566 * u) : sin(6.2832 * u))); diffuseColor.rgb *= 1.0 - near * mix(0.05, 0.13, roll) * smoothstep(0.80, 0.97, u); roughnessFactor *= 1.0 - 0.15 * near * roll; } }`;
 
+// The way round a turned part, for its lines and for the light that they stretch. three.js takes it from the change of the texture over a triangle, and then each triangle shines on its own
+const ROUND = /* glsl */ `#if defined( USE_NORMALMAP_TANGENTSPACE ) || defined( USE_CLEARCOAT_NORMALMAP ) || defined( USE_ANISOTROPY )
+    { vec3 way = vRound - normal * dot(vRound, normal); float l = length(way); if (l > 1e-4) { tbn[0] = way / l; tbn[1] = cross(tbn[0], normal); }
+    #ifdef USE_CLEARCOAT_NORMALMAP
+      tbn2 = tbn;
+    #endif
+    }
+  #endif`;
+// The broken edge of a turned part: some 0.8 mm where the surface turns halfway to its neighbour, so that it catches light from elsewhere. From afar it is wider than a pixel, so that it does not break into dots, and weaker.
+const BREAK = /* glsl */ `{ vec3 px = -dFdx(vViewPosition), py = -dFdy(vViewPosition); bool one = vEdge.x > vEdge.y; float e = max(vEdge.x, vEdge.y); vec4 g = vec4(dFdx(vEdge), dFdy(vEdge)); vec2 to = one ? g.xz : g.yw;
+    if (e > 0.99) { vec3 r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1), foot = length(to), w = clamp(1.8 * foot, 0.0008, 0.005); vec3 out_ = (to.x * r1 + to.y * r2) / (abs(det) > 1e-14 ? det : 1e-14); // foot: metres from pixel to pixel. out_: towards the corner
+      normal = normalize(normal + out_ / max(length(out_), 1.0) * smoothstep(1.0, 0.3, (1.0 - e) / w) * mix(1.0, 0.3, smoothstep(0.0004, 0.0028, foot))); } }`;
+
 type Face = { uCut: { value: THREE.Color }; uHatch: { value: THREE.Vector4 }; uLit: { value: number }; uSeam?: { value: THREE.Vector4 } };
 const FACES = new WeakMap<THREE.Material, Face>();
 /** Section colours for the cut faces of a set of materials. `lit` is the share of its colour that a face shows without light, so that a section can always be read. */
 export function faces(M: Materials, lit: number) {
-  const metal = [1, 0.0032, 0, 0.72], back = [-1, 0.0032, 0, 0.72], rubber = [1, 0.0026, 1, 1.75], ply = [0, 0.0022, 0, 0.72];
+  const WAY = 'vRound = normalMatrix * vec3(0.0, -position.z, position.y);', metal = [1, 0.0032, 0, 0.72], back = [-1, 0.0032, 0, 0.72], rubber = [1, 0.0026, 1, 1.75], ply = [0, 0.0022, 0, 0.72];
   for (const [m, h] of [[M.case, metal], [M.closure, back], [M.rubber, rubber], [M.wrap, ply], [M.graphite, back], [M.backing, metal], [M.cone, ply], [M.seal, metal], [M.pin, back]] as const) {
     const u: Face = { uCut: { value: new THREE.Color(1, 1, 1) }, uHatch: { value: new THREE.Vector4(...(h as [number, number, number, number])) }, uLit: { value: lit } }; FACES.set(m, u);
-    if (m === M.case) { u.uSeam = { value: new THREE.Vector4() }; patch(m, 'seam', u, `${SECTION} uniform vec4 uSeam; varying vec3 vRound, vAlong;`, `${FACE}\n${SEAM}`, PLAIN, ['varying vec3 vRound, vAlong;', 'vRound = normalMatrix * vec3(0.0, -position.z, position.y); vAlong = normalMatrix * vec3(1.0, 0.0, 0.0);']); }
+    if (m === M.case) { u.uSeam = { value: new THREE.Vector4() }; patch(m, 'seam', u, `${SECTION} uniform vec4 uSeam; varying vec3 vRound, vAlong; varying vec2 vEdge;`, `${BREAK}\n${FACE}\n${SEAM}`, PLAIN, ['attribute vec2 aEdge; varying vec2 vEdge; varying vec3 vRound, vAlong;', `vEdge = aEdge; ${WAY} vAlong = normalMatrix * vec3(1.0, 0.0, 0.0);`], ROUND); }
+    else if (m === M.closure) patch(m, 'edge', u, `${SECTION} varying vec3 vRound; varying vec2 vEdge;`, `${BREAK}\n${FACE}`, PLAIN, ['attribute vec2 aEdge; varying vec2 vEdge; varying vec3 vRound;', `vEdge = aEdge; ${WAY}`], ROUND);
     else patch(m, 'face', u, SECTION, FACE, PLAIN);
   }
 }
@@ -173,16 +194,23 @@ export function lettering(text: string, on: string) {
   const it = { material: new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ratio: c.width / 128 };
   if (words.size > 40) { const [k, old] = words.entries().next().value!; old.material.map?.dispose(); old.material.dispose(); words.delete(k); } words.set(key, it); return it;
 }
-/** Surface roughness of the metals, as a tool leaves them. */
-const FINE: Record<string, number> = { d6ac: 0.5, maraging: 0.46, s4130: 0.56, cdv: 0.52, titanium: 0.54, tista: 0.5, aluminium: 0.42, al6061: 0.44, al2219: 0.46, inconel: 0.48 };
+/** How each metal looks as it comes from the shop, so that it can be told at a glance: `rough`; `tint` on its own colour; `pull`: how far the lines of the tool stretch the light; `along`: lines of a die along
+ * the part instead of the rings of a lathe; `skin`: the clouded skin of the furnace. Drawn from how such parts usually look: maraging steel is brown and purple from its ageing, 4130 dark from the furnace,
+ * 2219 has the pale gold of a conversion coat, 6061 comes drawn through a die, and aged titanium is etched dull. */
+const FINISH: Record<string, { rough: number; tint?: readonly [number, number, number]; pull?: number; along?: boolean; skin?: boolean }> = {
+  d6ac: { rough: 0.44, tint: [0.90, 0.97, 1.08] }, maraging: { rough: 0.50, tint: [1.06, 0.80, 0.70], skin: true }, s4130: { rough: 0.64, tint: [0.56, 0.60, 0.68], pull: 0.25, skin: true }, cdv: { rough: 0.30, tint: [0.76, 0.77, 0.78], pull: 0.7 },
+  titanium: { rough: 0.50, tint: [1.02, 0.95, 0.86] }, tista: { rough: 0.72, tint: [0.98, 0.90, 0.84], pull: 0.15 }, aluminium: { rough: 0.36, pull: 0.65 }, al6061: { rough: 0.50, tint: [0.88, 0.88, 0.90], along: true, pull: 0.42 }, al2219: { rough: 0.46, tint: [1.12, 0.96, 0.58] }, inconel: { rough: 0.40, tint: [0.84, 0.90, 0.82] },
+};
 /** Give the materials the look of the chosen ones. */
 export function dress(M: Materials, d: MotorDesign) {
-  const { weave, winding, windingN, turned, turnedN, gritN } = M.maps, set = (m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialParameters) => { m.setValues(o); m.needsUpdate = true; }, bump = (k: number) => new THREE.Vector2(k, k);
-  const c = metalOf(d), isWound = c.look === 'wound'; set(M.case, isWound ? { color: c.color, metalness: 0, roughness: 0.4, map: winding, roughnessMap: null, normalMap: windingN, normalScale: bump(0.5), clearcoat: 0.6, clearcoatRoughness: 0.22, anisotropy: 0 } : { color: new THREE.Color(c.color).multiplyScalar(0.72), metalness: 1, roughness: FINE[d.caseMat ?? 'd6ac'] ?? 0.5, map: null, roughnessMap: turned, normalMap: turnedN, normalScale: bump(0.07), clearcoat: 0, anisotropy: 0.5 });
-  if (d.paint && PAINTS[d.paint]) set(M.case, { color: PAINTS[d.paint].color, metalness: 0, roughness: 0.46, map: null, roughnessMap: null, normalMap: isWound ? windingN : gritN, normalScale: bump(isWound ? 0.3 : 0.05), clearcoat: 0.4, clearcoatRoughness: 0.3, anisotropy: 0 });
-  M.closure.color.set(closureOf(d).color).multiplyScalar(0.72); M.closure.roughness = FINE[{ al: 'aluminium', ti: 'titanium', steel: 's4130' }[d.closureMat ?? 'al'] ?? 'aluminium']; M.seal.color.set(sealOf(d).color);
-  const i = insertOf(d), n = coneOf(d); set(M.graphite, { color: i.color, map: i.look === 'weave' ? weave : null, metalness: i.look === 'metal' ? 0.95 : i.look === 'weave' ? 0.1 : 0.55, roughness: i.look === 'metal' ? 0.38 : 0.5, normalMap: gritN });
-  M.cone.color.set(n.color); M.wrap.color.set((d.coneMat ?? 'cphen') === 'cphen' ? 0x6b4327 : n.color);
+  const { winding, windingN, windingA, turned, turnedN, gritN, peelN, ply, cloth, clothN, skin, drawn, drawnN } = M.maps, set = (m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialParameters) => { m.setValues(o); m.needsUpdate = true; }, bump = (k: number) => new THREE.Vector2(k, k);
+  const none = { map: null, roughnessMap: null, clearcoatNormalMap: null, anisotropyMap: null }, metal = (id: string, color: number, own: boolean): THREE.MeshPhysicalMaterialParameters => { const f = FINISH[id] ?? FINISH.d6ac, c = new THREE.Color(color).multiplyScalar(0.72); if (f.tint) c.multiply(new THREE.Color(...f.tint)); return { ...none, color: c, metalness: 1, roughness: f.rough, map: own && f.skin ? skin : null, roughnessMap: f.along ? drawn : turned, normalMap: f.along ? drawnN : turnedN, normalScale: bump(0.07), clearcoat: 0, anisotropy: f.pull ?? 0.5, anisotropyRotation: f.along ? 0 : Math.PI / 2 }; };
+  const c = metalOf(d), isWound = c.look === 'wound'; set(M.case, isWound ? { ...none, color: c.color, metalness: d.caseMat === 'carbon' ? 0.3 : 0, roughness: d.caseMat === 'carbon' ? 0.46 : 0.5, map: winding, normalMap: windingN, normalScale: bump(0.4), clearcoat: 0.85, clearcoatRoughness: 0.12, clearcoatNormalMap: peelN, clearcoatNormalScale: bump(0.05), anisotropy: 0.6, anisotropyRotation: 0, anisotropyMap: windingA } : metal(d.caseMat ?? 'd6ac', c.color, true));
+  if (d.paint && PAINTS[d.paint]) set(M.case, { ...none, color: PAINTS[d.paint].color, metalness: 0, roughness: 0.5, normalMap: isWound ? windingN : null, normalScale: bump(0.3), clearcoat: 0.75, clearcoatRoughness: 0.16, clearcoatNormalMap: peelN, clearcoatNormalScale: bump(0.09), anisotropy: 0 });
+  set(M.closure, metal({ al: 'aluminium', ti: 'titanium', steel: 'cdv' }[d.closureMat ?? 'al'] ?? 'aluminium', closureOf(d).color, false)); M.seal.color.set(sealOf(d).color);
+  const i = insertOf(d), n = coneOf(d), wrapped = (m: THREE.MeshStandardMaterial, k: { look?: string; color: number }, cc: boolean, metalness = 0) => set(m, cc ? { color: new THREE.Color(k.color).multiplyScalar(1.5), map: cloth, normalMap: clothN, normalScale: bump(0.7), metalness: 0.45, roughness: 0.5 } : { color: k.color, map: ply, normalMap: null, metalness, roughness: 0.62 });
+  if (i.look === 'weave') wrapped(M.graphite, i, d.insert === 'cc'); else set(M.graphite, i.look === 'metal' ? { color: i.color, map: null, metalness: 0.95, roughness: 0.34, normalMap: gritN, normalScale: bump(0.08) } : d.insert === 'fine' ? { color: 0x2c2f35, map: null, metalness: 0.35, roughness: 0.52, normalMap: gritN, normalScale: bump(0.06) } : { color: i.color, map: null, metalness: 0.2, roughness: 0.78, normalMap: gritN, normalScale: bump(0.3) }); // graphite is dull, and the fine-grained one takes a soft shine
+  wrapped(M.cone, n, d.coneMat === 'cc', 0.05); M.wrap.color.set((d.coneMat ?? 'cphen') === 'cphen' ? 0x6b4327 : n.color);
   const p = CHARGE[d.propellant ?? 'a'] ?? CHARGE.a; M.charge.color.set(p); M.burning.color.set(p).multiplyScalar(0.8);
   // section colours: near the colour of the material, but never so dark that two neighbours run together
   const face = (m: THREE.Material, color: number) => { const u = FACES.get(m); if (u) u.uCut.value.set(color); return u; }, k = d.caseOd / 200, L = d.grainLength / 2, seam = face(M.case, isWound ? { aramid: 0xa88a3f, glass: 0x8b9a80 }[d.caseMat!] ?? 0x5d6a72 : SHELL[d.caseMat ?? 'd6ac'] ?? 0x7f98ab)?.uSeam;

@@ -2,6 +2,7 @@
 // exhaust at each point come from the flow solver (cfd.ts), so the bright cells and the length of the flame are results.
 // The glow follows temperature and density, on an eased scale so that the screen does not run into white. Hot particles hide
 // the cells: a clean propellant shows them, a smoky one shows a dense body. The ragged edge and the burning with the air are drawn.
+import { TONE_GLSL } from '../lib/game/tone.ts';
 import * as THREE from 'three';
 import { rng } from './materials.ts';
 import { HEIGHT, JET, LENGTH, NOZ, type Level } from '../lib/game/exhaust.ts';
@@ -121,7 +122,7 @@ void main(){
 
 /** The section: a flat cut through the chamber, the nozzle and the jet, in the false colours of the flow panel. In the chamber the state of the gas changes along the axis only.
  * `uSee` 1 draws the pressure in the chamber on its own scale, 2 a sound wave, and 3 the hot gas as the eye might see it. */
-const CUT = /* glsl */ `uniform float uOf, uLow, uTop, uOn, uIn, uShift, uGain; uniform float uSee, uHead, uPhase, uSide, uClock; uniform vec3 uRoom; uniform vec2 uPort; uniform float uHeat; uniform sampler2D nA, nB, tRoom; varying vec3 vP; varying vec2 vS; ${FIELD}
+const CUT = /* glsl */ `${TONE_GLSL} uniform float uOf, uLow, uTop, uOn, uIn, uShift, uGain; uniform float uSee, uHead, uPhase, uSide, uClock; uniform vec3 uRoom; uniform vec2 uPort; uniform float uHeat; uniform sampler2D nA, nB, tRoom; varying vec3 vP; varying vec2 vS; ${FIELD}
 ${JOINED}
 vec3 turbo(float t){ t = clamp(t, 0.0, 1.0); vec4 a = vec4(1.0, t, t * t, t * t * t); vec2 b = a.zw * a.z; return clamp(vec3(dot(a, vec4(0.1357, 4.6154, -42.6603, 132.1311)) + dot(b, vec2(-152.9424, 59.2864)), dot(a, vec4(0.0914, 2.1942, 4.843, -14.185)) + dot(b, vec2(4.2773, 2.8296)), dot(a, vec4(0.1067, 12.6419, -60.5820, 110.3628)) + dot(b, vec2(-89.9031, 27.3482))), 0.0, 1.0); }
 float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -136,12 +137,12 @@ void main(){ vec4 f, room = texture2D(tRoom, vec2(1.0 - vP.x / uHead, 0.25)); fl
     gl_FragColor = vec4(c * al * uGain * uHeat, al * (0.07 + 0.13 * st + 0.40 * choke)); return; }
   if (uSee > 0.5) { vec3 c; if (uSee < 1.5) { c = turbo(clamp((exp(room.y) - uLow) / (uTop - uLow), 0.015, 0.985)); al *= smoothstep(-1.5, -0.4, (exp(room.y) - uLow) / (uTop - uLow)) * 0.96 + 0.04; }
     else c = swing(room.w * uPhase * (uSide != 0.0 ? texture2D(tRoom, vec2(rho, 0.75)).x * (uSide < 0.0 ? sign(vS.y) : 1.0) : 1.0));
-    gl_FragColor = vec4(pow(c, vec3(2.2)) * al * uGain, al); return; }
+    gl_FragColor = vec4(untoned(c) * al * uGain, al); return; }
   if (uIn < 0.5) { vec2 j = uJets > 1.5 ? joined(vP / uR0) : vec2(vP.x, length(vP.yz)) / uR0; f = field(j.x, j.y); al *= max(smoothstep(0.05, 0.3, f.a), smoothstep(0.05, 0.25, abs(f.y))) * smoothstep(1.0, 0.85, vP.x / (40.0 * uR0)); }
   else if (vS.x < 0.0) f = vec4(room.x, uRoom.x + room.y, uRoom.y * room.z, 1.0);
   else { vec2 q = vec2(vS.x, abs(vS.y)); f = mix(texture2D(nA, q), texture2D(nB, q), uK); f.y += uShift; }
   if (al < 0.01) discard; float v = uOf < 0.5 ? f.x : uOf < 1.5 || uOf > 3.5 ? f.y : uOf < 2.5 ? f.z : f.a; v = clamp((v - uLow) / (uTop - uLow), 0.015, 0.985);
-  gl_FragColor = vec4(pow(turbo(v), vec3(2.2)) * al * uGain, al); }`;
+  gl_FragColor = vec4(untoned(turbo(v)) * al * al * uGain, al); }`; // a thin rim is weaker than its share: light adds up, and it would shine over a pale ground
 
 const upload = (d: Float32Array, w: number, h: number) => { const t = new THREE.DataTexture(Uint16Array.from(d, (v) => THREE.DataUtils.toHalfFloat(v)), w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 
