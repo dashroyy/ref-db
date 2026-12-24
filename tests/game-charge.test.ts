@@ -1,6 +1,7 @@
 // A charge that changes along the way: how it burns, heats the case, takes its flaws and feeds the waves. And: a motor of before fires as before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { radialPins } from '../src/lib/closures.ts';
 import { burnBack, frontAt, type Port } from '../src/lib/grain.ts';
 import { burnBack3, cellsOf, type Charge, type Length } from '../src/lib/grain3d.ts';
@@ -175,6 +176,22 @@ test('pins: the formulas of the closures page, and a joint that outlasts the cas
     const d: MotorDesign = { ...setField(setMetal(S, mat), 'caseOd', od, true), joint: 'pins' }, w = wallStrengths(d), q = pinsOf(d); assert.ok(closureStrength(d) >= 1.05 * Math.min(w.case, w.dome) * (1 - 1e-6), `${mat} ${od}: ${closureStrength(d) / Math.min(w.case, w.dome)}`);
     assert.equal(q.n, 12); assert.ok(q.n <= pinRoom(q.Ri, q.size)); assert.equal(q.skirt, 0.04 * od); within(ringOf(d), 0.01 * od - 1e-9, 0.09 * od + 1e-9, `${mat} ${od}, ring`); near(q.closure.yield, ELASTIC[d.closureMat ?? 'al'].fy, 1e-9); near(closureOf(d).uts, q.closure.uts, 1e-9);
   }
+});
+
+test('the propellant-grain page: the table and the two curves of the shapes that change along the charge', () => {
+  const page = readFileSync(new URL('../src/content/docs/motor/propellant-grain.mdx', import.meta.url), 'utf8'), says = (...t: string[]) => { for (const q of t) assert.ok(page.includes(q), `the page says ${q}`); }, num = (v: number, k = 0) => v.toFixed(k).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  // the propellant, the case and the pressure equation of its worked example
+  const a = 4.05, n = 0.35, rho = 1770, cStar = 1540, CF = 1.5, L = 600, Kn = 7 ** (1 - n) * 1e9 / (rho * a * cStar), charge = (lengths: Length[], aft = false) => burnBack3({ od: 150, length: L, pieces: [{ from: 0, to: L, fore: false, aft, lengths }] });
+  const burn = (bb: ReturnType<typeof burnBack3>) => { const st = bb.steps.filter((q) => q.burnArea > 0), At = Math.max(...st.map((q) => q.burnArea)) / Kn, p = (A: number) => (A / At / 1e9 * rho * a * cStar) ** (1 / (1 - n)); let t = 0; const at = st.map((q, i) => { if (i) t += ((q.y - st[i - 1].y) / 2) * (1 / (a * p(q.burnArea) ** n) + 1 / (a * p(st[i - 1].burnArea) ** n)); return { t, y: q.y, A: q.burnArea, p: p(q.burnArea), F: (CF * p(q.burnArea) * At) / 1000 }; }); return { at, Dt: Math.sqrt((4 * At) / Math.PI), m: bb.propVolume * rho * 1e-9 }; };
+  const bb = charge([{ from: 0, to: 420, port: round(50) }, { from: 420, to: L, port: { kind: 'slots', slots: 10, coreD: 50, slotW: 6, slotD: 140 } }]), b = burn(bb), top = b.at.reduce((x, y) => (y.p > x.p ? y : x)), low = b.at.filter((q) => q.y > 5 && q.y < 44).reduce((x, y) => (y.p < x.p ? y : x)), last = b.at.at(-1)!;
+  says(`| ${num(Math.round(top.A / 100) * 100)} mm² at the peak, ${num(Math.round(low.A / 100) * 100)} mm² when`, `| ${num(b.Dt, 1)} mm |`, `${num(top.p, 1)} MPa, then ${num(low.p, 1)} MPa, and ${num(last.p, 1)} MPa at the end`, `${num(top.F, 1)} kN, then ${num(low.F, 1)} kN, and ${num(last.F, 1)} kN at the end`, `| ${num(last.t, 1)} s |`, `| ${num(b.m, 1)} kg |`, `| ${num((CF * cStar * b.m) / 1000, 1)} kN·s |`);
+  near(top.A / low.A, 2.19, 0.005, 'step in the area'); near(top.p / low.p, 3.3, 0.02, 'step in the pressure'); near(low.y, 20, 0.03, 'web of the slotted part'); near(b.at.find((q) => q.y >= bb.cells!.at(-1)!.web)!.t, 0.6, 0.15, 'first contact behind the slots'); near(bb.cells![0].web, 50, 1e-6, 'first contact in front');
+  const e = burn(charge([{ from: 0, to: L, port: null }], true)), end = e.at.at(-1)!; says(`| ${num(Math.round(e.at[0].A / 10) * 10)} mm² |`, `| ${num(e.Dt, 1)} mm |`, `| ${num(e.at[0].F, 2)} kN |`, `| ${num(end.t)} s |`, `| ${num(e.m, 1)} kg |`, `| ${num((CF * cStar * e.m) / 1000, 1)} kN·s |`);
+  const wide1 = ((e.Dt + 2) / e.Dt) ** 2; near(wide1, 1.5, 0.03, 'throat worn by 1 mm'); near(wide1 ** (-1 / (1 - n)), 0.5, 0.05, 'and its pressure'); const gap = 0.25 * Math.PI * 150 * 100; near(gap, 11800, 0.005, 'gap'); near(gap / e.at[0].A, 0.67, 0.01, 'gap ÷ face'); near((1 + gap / e.at[0].A) ** (1 / (1 - n)), 2.2, 0.01, 'its pressure');
+  // the curves of the figure: 36 and 4 px to the second, 22 px to the MPa
+  const points = (id: string) => [...page.match(new RegExp(`id="${id}" d="M([^"]+)"`))![1].split('V')[0].matchAll(/([\d.]+) ([\d.]+)/g)].map((m) => [+m[1], +m[2]]), c = points('trace-boost').slice(0, -1); assert.ok(c.length > 30);
+  for (const [x, y] of c) { const t = (x - 52) / 36, i = Math.max(1, b.at.findIndex((q) => q.t >= t - 2e-3)), u = b.at[i - 1], v = b.at[i], p = u.p + ((t - u.t) / (v.t - u.t)) * (v.p - u.p); assert.ok(Math.abs((290 - y) / 22 - p) < 0.03, `${t} s: ${(290 - y) / 22} and ${p} MPa`); } near((c.at(-1)![0] - 52) / 36, last.t, 0.002, 'end of the curve');
+  const flat = points('trace-end'); near((290 - flat[0][1]) / 22, 7, 1e-6, 'level'); near((flat[1][0] - flat[0][0]) / 4, end.t, 0.003, 'end of the level');
 });
 
 test('fast enough to follow the hand; the limits are for a busy machine, at about four times the usual', () => {
