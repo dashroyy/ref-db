@@ -27,7 +27,7 @@ export function mark(m: Mark, size = 36) {
 }
 const bdi = (name: string) => h('bdi', {}, name), many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`, minus = (v: number) => pounds(-v), nameFor = (key: string) => CUSTOMERS[key as CustomerKey]?.name ?? 'Customer', short = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** A small line of a few facts. It breaks between them, and not inside an order number. */
-const small = (...facts: string[]) => h('small', {}, ...facts.map((f, i) => h('span', { className: 'whole' }, `${f}${i < facts.length - 1 ? ', ' : ''}`)));
+const small = (...facts: string[]) => h('small', {}, ...facts.flatMap((f, i) => [...(i ? [', '] : []), h('span', { className: 'whole' }, f)]));
 const copyKey = (text: () => string, name: string) => h('button', { type: 'button', textContent: name, onclick: async (e: Event) => { const b = e.currentTarget as HTMLElement; try { await navigator.clipboard.writeText(text()); b.textContent = 'Copied'; } catch { prompt('Copy this', text()); } setTimeout(() => { b.textContent = name; }, 2500); } });
 
 let one: ReturnType<typeof makeFirm> | null = null; export const firm = () => (one ??= makeFirm());
