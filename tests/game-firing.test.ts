@@ -246,3 +246,8 @@ test('higher up the same motor pushes harder, because less air pushes back', () 
   // the full model: the burn itself hardly notices, the tail goes down to the new outside pressure, and the default is sea level
   const high = fire(SANDBOX, { tempC: 20, holds: true, outside: airAt(10).p }, bb), low = fire(SANDBOX, { tempC: 20, holds: true, outside: P_AMB }, bb); near(high.peak, low.peak, 1e-6); near(Math.min(...high.frames.slice(0, -1).map((g) => g.p)), airAt(10).p, 1e-3); assert.equal(low.impulse, fire(SANDBOX, { tempC: 20, holds: true }, bb).impulse); near(balance(SANDBOX, high), 1, 0.002);
 });
+
+test('high up, the nozzle rows are judged by the pressure there', () => {
+  const d = SANDBOX, bb = burnBackOf(d), of = (outside: number) => { const cond = { tempC: 20, outside }; return resultsOf({ d, f: fire(d, cond, bb), bb, tempC: 20, dry: 20, cond }).find((r) => r.key === 'exit')!.how[1]; }, ratio = (s: string) => +/it is ([\d.]+)/.exec(s)![1];
+  const sea = ratio(of(P_AMB)), high = ratio(of(P_AMB / 80)); assert.ok(Math.abs(high / sea / 80 - 1) < 0.1, `${sea} ${high}: the same jet against 80 times less`); assert.ok(+/best area ratio is (\d+(?:\.\d+)?)/.exec(of(P_AMB / 80))![1] > 60);
+});
