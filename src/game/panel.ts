@@ -15,6 +15,7 @@ import { lessonDone } from './learn.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { PartKey } from './geometry.ts';
 import { badge, bidTable, makeOrders, rulesList } from './board.ts';
+import { payOf, pounds } from '../lib/game/company.ts';
 import { labelOf, makePicker, type Tried } from './picker.ts';
 import { makeCross } from './cross.ts';
 import { icon, label } from './icons.ts';
@@ -157,7 +158,7 @@ export function makePanel(hooks: PanelHooks) {
     press('Check the design', 'check', now ? null : () => { checked = { d: design, r: review(design, bb ?? undefined, order) }; if (fresh) { fresh = false; save(); } card(); cue(checked.r.pass ? 'pass' : 'fail'); if (phone() && !document.body.dataset.make) toCard('card'); });
     const link = (key: string, text: string, d = false) => h('button', { type: 'button', className: 'textual', 'data-k': `t-${key}`, textContent: text, 'aria-expanded': String(flag(key, d)), onclick: () => turnFlag(key, d) }), about = flag('about', fresh), rules = flag('rules'), shown = !low() && !miss.length, all = flag('met', shown), few = fresh && low(), due = !few || flag('due'), brief = fresh && short() && !folds.has('about') && !flag('letter'); // few: the text of the order takes the room of its lines, until the first check
     return [[...noteBox(), h('div', { className: 'order' }, badge(order.customer), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name))),
-      h('dl', { className: 'block' }, ...([['Order no.', order.code], ['Quantity', `${order.qty} motors`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      h('dl', { className: 'block' }, ...([['Order no.', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       h('div', { className: 'order-links' }, link('about', 'The order', fresh), link('rules', 'How it is scored'), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
       ...(about ? [h('div', { className: 'told', 'data-k': 'about' }, h('p', { className: brief ? 'clip' : '' }, order.text.join(' ')), ...(brief ? [link('letter', 'More')] : []), ...(brief ? [] : fresh && !on.contract.past.length ? [h('p', {}, 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => set(startFor(order)) })]))] : []), ...(rules ? [h('div', { className: 'told', 'data-k': 'rules' }, rulesList())] : []),
       h('div', { className: 'checks lines' }, ...(now || due ? [h('div', { className: 'lines-h', 'aria-hidden': 'true' }, h('span', {}, 'Requirement'), h('span', {}, 'Design'), h('span', {}, 'Order'))] : []), ...(now || !few ? [] : [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'due', 'aria-expanded': String(due), onclick: () => turnFlag('due', false) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '·'), `${lines.length} lines to meet`)]), ...(now ? miss : due ? lines : []).map((l) => lineRow(l, of(l))), ...(met.length ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), miss.length ? `${met.length} of ${lines.length} lines met` : `All ${lines.length} lines met`), ...(all ? met.map((l) => lineRow(l, of(l))) : [])] : [])),
@@ -239,7 +240,7 @@ export function makePanel(hooks: PanelHooks) {
     get misses() { return checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; },
     review() { if (checked?.d !== design) { checked = { d: design, r: review(design, bb ?? undefined, order) }; card(); } return checked!.r; },
     /** The order that is worked on, and whether the player has a design for another one. */
-    get order() { return order; }, take, has: (code: string) => desk.code === code || desk.jobs.some((j) => j.code === code), bid: bidNow,
+    get order() { return order; }, take, has: (code: string) => desk.code === code || desk.jobs.some((j) => j.code === code), codes: () => [desk.code, ...desk.jobs.map((j) => j.code)], bid: bidNow,
     /** The call of the first firing of this order. It is kept for good: a second one changes nothing. */
     get full() { return full; }, get call() { return callOf(desk, order.code); }, lockCall(f: First) { join(); desk = lockCall(desk, order.code, f); fresh = false; save(); card(); },
     start() { begun = true; hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); },

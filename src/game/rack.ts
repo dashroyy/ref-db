@@ -14,6 +14,8 @@ import { rich, term } from './words.ts';
 import type { Row } from '../lib/game/results.ts';
 import { minus } from '../lib/game/words.ts';
 import { medal, nameOf, svg } from './board.ts';
+import { firm } from './company.ts';
+import type { Money } from '../lib/game/company.ts';
 import { phone } from './size.ts';
 
 type End = Shot['end'];
@@ -40,7 +42,7 @@ const tube = (end: End | null) => svg('svg', { viewBox: '0 0 40 70', 'aria-hidde
 export interface RackHooks { site: string; calm(): boolean; watch(i: number): void; design(): void; next(): void; shown(on: boolean): void; left(): void }
 /** What came of a batch. `best`: the total that the player had before, if this order was finished before. `quip`: a last line for a batch that was sent back. */
 /** What the player gets to see of the batch as a whole. `shows`: what its firings prove. */
-export interface Outcome { score: Score; shows: Row[]; share: string | null; best: number | null; quip: string }
+export interface Outcome { score: Score; money: Money; shows: Row[]; share: string | null; /** What the weekly table says to it, once it has answered. */ league?: Promise<string | null> | null; best: number | null; quip: string }
 
 export function makeRack(box: HTMLElement, hooks: RackHooks) {
   let lot: Lot | null = null, shots: (Shot | null)[] = [], stories: (Story | null)[] = [], out: Outcome | null = null, job = 0; const cells: HTMLButtonElement[] = [];
@@ -82,12 +84,13 @@ export function makeRack(box: HTMLElement, hooks: RackHooks) {
     // what the firings of this batch prove, and what they do not: the first look is a number and a sentence, the working is folded
     const shows = [h('h3', {}, 'What this batch shows'), h('div', { className: 'checks shows' }, ...out.shows.map((r) => h('details', { className: r.mark === 'ok' ? 'ok' : '' }, h('summary', {}, h('span', {}, r.label), h('span', { className: 'n' }, minus(r.value)), h('small', {}, ...rich(minus(r.say)))), ...r.how.map((w) => h('p', {}, ...rich(minus(w)))), h('p', {}, h('a', { href: `${hooks.site}${r.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page'))))), h('p', { className: 'hint' }, 'Worked out from the firings themselves, without the errors of the gauges. All the motors are fired once, so none of them is left to fly. In a real lot a few are fired, and the rest are judged by them.')];
     const acts = h('div', { className: 'row acts' }, button('Improve this design', hooks.design, 'b-improve', !took), button('Next contract', hooks.next, 'b-next', took), ...(out.share ? [copy] : []));
+    const table = h('p', { id: 'b-table', role: 'status', hidden: true }); void out.league?.then((text) => { table.textContent = text ?? ''; table.hidden = !text; }); // the weekly table answers when it has worked the motor out
     debrief.className = `sheet ${took ? 'won' : 'returned'}`; debrief.replaceChildren(h('div', { className: 'num' }, h('span', {}, 'Acceptance report'), h('span', {}, `Order ${lot.order.code}`)),
       took ? h('div', { className: 'prize' }, medal(s.medal, 64), h('div', {}, h('p', { className: 'over' }, `Accepted by ${who}`), h('p', { className: 'total' }, h('b', {}, String(s.total)), ' of 100'), h('p', {}, h('b', {}, nameOf(s.medal!)), best === null ? '' : best < s.total ? `. Your best was ${best}.` : `. Your best stays ${best}.`)), h('p', { className: 'stamp yes', 'aria-hidden': 'true' }, 'Accepted')) : h('div', { className: 'prize' }, h('div', {}, h('p', { className: 'stamp' }, 'Sent back'), h('p', {}, h('i', {}, out.quip)))),
       h('p', {}, took ? s.verdict : `${who} did not take this batch. ${s.verdict} A batch that is sent back scores nothing.`),
-      ...(took ? [h('table', { className: 'scores' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Line')), h('th', {}, 'Yours'), h('th', {}, ...term('Rival')), h('th', {}, ...term('Points'))), ...s.lines.flatMap((l) => [h('tr', {}, h('th', { scope: 'row' }, ...term(l.name), h('small', {}, ` ${l.weight}%`)), h('td', { className: l.better ? 'ok' : '' }, l.said.yours.replace(' lost', '').replace('fewer than ', '< ')), h('td', {}, l.said.rivals.replace(' lost', '').replace('fewer than ', '< ')), h('td', { className: 'n' }, l.points.toFixed(0))), h('tr', { className: 'bar-row' }, h('td', { colSpan: 4 }, bar(l.points, l.weight * (1 - CALL_SHARE), most, true), ...(l.note ? [h('small', {}, l.note)] : [])))]), h('tr', {}, h('th', { scope: 'row' }, ...term('Your call'), h('small', {}, ` ${call}% of all`)), h('td', {}), h('td', {}), h('td', { className: 'n' }, s.call.toFixed(0))), h('tr', { className: 'bar-row' }, h('td', { colSpan: 4 }, bar(s.call, call, most, false)))),
+      ...(took ? [h('table', { className: 'scores' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Line')), h('th', {}, ...firm().tag()), h('th', {}, ...term('Rival')), h('th', {}, ...term('Points'))), ...s.lines.flatMap((l) => [h('tr', {}, h('th', { scope: 'row' }, ...term(l.name), h('small', {}, ` ${l.weight}%`)), h('td', { className: l.better ? 'ok' : '' }, l.said.yours.replace(' lost', '').replace('fewer than ', '< ')), h('td', {}, l.said.rivals.replace(' lost', '').replace('fewer than ', '< ')), h('td', { className: 'n' }, l.points.toFixed(0))), h('tr', { className: 'bar-row' }, h('td', { colSpan: 4 }, bar(l.points, l.weight * (1 - CALL_SHARE), most, true), ...(l.note ? [h('small', {}, l.note)] : [])))]), h('tr', {}, h('th', { scope: 'row' }, ...term('Your call'), h('small', {}, ` ${call}% of all`)), h('td', {}), h('td', {}), h('td', { className: 'n' }, s.call.toFixed(0))), h('tr', { className: 'bar-row' }, h('td', { colSpan: 4 }, bar(s.call, call, most, false)))),
         h('p', { className: 'hint' }, 'A bar is as long as its line counts, and as full as its points. The mark is the rival, at 50 points. The four lines share ', `${100 - call}%.`)] : []),
-      ...(took ? [h('p', { className: 'why' }, advice), acts, ...losses] : [...losses, h('p', { className: 'why' }, advice), acts]), ...shows);
+      firm().line(lot.order, out.money), ...(out.league ? [table] : []), ...(took ? [h('p', { className: 'why' }, advice), acts, ...losses] : [...losses, h('p', { className: 'why' }, advice), acts]), ...shows);
   };
 
   const leave = () => { hide(); hooks.left(); }; box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.q')) leave(); });

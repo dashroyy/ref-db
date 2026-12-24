@@ -14,6 +14,7 @@ import { svg } from './board.ts';
 import { makeCompare } from './compare.ts';
 import type { Shelf } from './saved.ts';
 import { phone } from './size.ts';
+import { firm } from './company.ts';
 
 export type Tab = 'test' | 'results' | 'losses' | 'what' | 'compare';
 /** `plan` and `taken`: the record of the drawn motor, and that of the firing on the stand if there is one. `outside`: MPa. `motor`: which one it was. `burn`: what the heat did to its case. */
@@ -58,9 +59,9 @@ export function makeReport(hooks: ReportHooks) {
   const deg = (v: number) => minus(`${v} °C`), air = (p: number) => (p < 0.01 ? `${(1000 * p).toFixed(p < 0.001 ? 2 : 1)} kPa` : `${p.toFixed(3)} MPa`);
   const test = (n: Now) => {
     const m = n.taken, r = m?.record ?? n.plan.record, q = m?.report ?? n.plan.report, rows = reportRows(n.plan.report, m?.report), groups = [...new Set(rows.map((v) => v.group))], fact = (a: string, b: string, ...more: Node[]) => h('div', {}, h('dt', {}, a), h('dd', {}, b, ...more)), off = rows.filter((v) => v.mark === 'note');
-    const text = () => [`Test report, ${n.d.name ?? 'motor'}: ${n.when}`, ...rows.map((v) => `${v.label}: ${m ? `measured ${v.measured}, ` : ''}predicted ${v.predicted}`)].join('\n'), copy = h('button', { type: 'button', textContent: 'Copy as text', onclick: async () => { try { await navigator.clipboard.writeText(text()); copy.textContent = 'Copied'; } catch { prompt('Copy this report', text()); } setTimeout(() => (copy.textContent = 'Copy as text'), 2500); } });
+    const text = () => [`${firm().name ? `${firm().name}. ` : ''}Test report, ${n.d.name ?? 'motor'}: ${n.when}`, ...rows.map((v) => `${v.label}: ${m ? `measured ${v.measured}, ` : ''}predicted ${v.predicted}`)].join('\n'), copy = h('button', { type: 'button', textContent: 'Copy as text', onclick: async () => { try { await navigator.clipboard.writeText(text()); copy.textContent = 'Copied'; } catch { prompt('Copy this report', text()); } setTimeout(() => (copy.textContent = 'Copy as text'), 2500); } });
     const near = (['rise', 'main', 'tail'] as Look[]).map((k) => [k, trace(n, k, 300, 150)] as const).filter((v): v is [Look, SVGSVGElement] => !!v[1]), pc = (v: number) => `${(100 * v).toFixed(1)}%`;
-    win.body.append(h('article', { className: 'sheet test' }, h('div', { className: 'num' }, h('span', {}, m ? 'Test report: static firing' : 'Test report: predicted, not yet fired'), h('span', {}, n.sandbox ? 'Sandbox' : `Order ${n.order?.code ?? ''}`)),
+    win.body.append(h('article', { className: 'sheet test' }, ...[firm().letterhead()].filter((e) => e !== null), h('div', { className: 'num' }, h('span', {}, m ? 'Test report: static firing' : 'Test report: predicted, not yet fired'), h('span', {}, n.sandbox ? 'Sandbox' : `Order ${n.order?.code ?? ''}`)),
       h('dl', { className: 'facts' }, fact('Motor', n.d.name ?? 'No name', h('small', {}, n.motor)), fact('Conditioned to', deg(m ? n.f.tempC : 20)), fact('Outside pressure', air(n.outside)), fact('Propellant', `${q.mp.v.toFixed(q.mp.v < 10 ? 3 : 2)} kg`), fact('Throat', `${q.dPre.v.toFixed(2)} mm`)),
       ...(q.burst ? [h('p', { className: 'lost' }, `The case burst at ${q.burst.t.toFixed(2)} s, at ${q.burst.p.toFixed(1)} MPa. The record ends there, so most lines have no answer.`)] : n.burn?.lost?.how === 'through' ? [h('p', { className: 'lost' }, `The case burned through at ${n.burn.lost.t.toFixed(1)} s. From there on the numbers are those of a case that had held.`)] : []),
       h('figure', {}, h('figcaption', {}, h('b', {}, 'Pressure at the front of the charge, MPa'), ...(m ? [h('span', { className: 'k live' }, 'Measured')] : []), h('span', { className: 'k cond' }, 'Predicted')), trace(n, 'whole', phone() ? 340 : 900, phone() ? 220 : 260)!, h('ol', { className: 'marks' }, ...explained(q).map(([c, name, says]) => h('li', {}, h('b', { className: 'n' }, c), h('span', {}, h('b', {}, name), ` ${says}`))))),
