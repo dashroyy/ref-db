@@ -47,12 +47,13 @@ export interface MotorDesign {
   draft?: number; // the core is this much thicker at the nozzle end, mm on the radius, so that it comes out
   name?: string; paint?: string; // for the look only: words on the case, and a key of PAINTS
   burn?: { r7: number; n: number }; // burn rate at 7 MPa (mm/s) and pressure exponent, in place of the propellant's own
+  mixName?: string; // the player's name for the changed numbers in `mix` and `burn` (ownmix.ts). Only with one of them, and it changes no result
 }
 
 /** The burn law of a design: rate coefficient (mm/s at 1 MPa) and exponent. */
 export const burnLaw = (d: MotorDesign) => { const p = PROPELLANTS[d.propellant ?? 'a'] ?? GAME_PROPELLANT; return d.burn ? { a: d.burn.r7 / 7 ** d.burn.n, n: d.burn.n } : { a: p.a, n: p.n }; };
 /** The propellant of a design, with the player's own changes. */
-export const propOf = (d: MotorDesign): Propellant => ({ ...(PROPELLANTS[d.propellant ?? 'a'] ?? GAME_PROPELLANT), ...d.mix, ...burnLaw(d) });
+export const propOf = (d: MotorDesign): Propellant => ({ ...(PROPELLANTS[d.propellant ?? 'a'] ?? GAME_PROPELLANT), ...d.mix, ...burnLaw(d), ...(d.mixName ? { name: d.mixName } : {}) });
 /** How the charge is divided. The segments share the length of the charge, with a gap of 8 mm (in a 200 mm motor) between them. */
 export function segmentsOf(d: MotorDesign) {
   const n = d.segments ?? 1, gap = n > 1 ? 0.04 * d.caseOd : 0; return { n, ends: d.ends ?? 0, gap, each: (d.grainLength - (n - 1) * gap) / n };

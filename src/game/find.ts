@@ -1,7 +1,8 @@
 // The search in the command bar: every part, choice, option and size by its name. A hit opens the place where it is changed, and changes nothing itself.
 import type { Order } from '../lib/game/contract.ts';
-import { CHOICES, PART_NAMES, offered, optionOf, sizesOf, type Part } from '../lib/game/options.ts';
+import { CHOICES, PART_NAMES, nameOf, offered, optionOf, sizesOf, type Part } from '../lib/game/options.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
+import { withMixes, type OwnMix } from '../lib/game/ownmix.ts';
 import { h } from './dom.ts';
 import { labelOf } from './picker.ts';
 
@@ -12,12 +13,12 @@ interface Entry extends Hit { name: string; at: string; words: string }
 const ALSO: Record<string, string> = { port: 'grain core bore hole', insul: 'liner rubber', hotInsulation: 'liner', insulation: 'liner', contour: 'bell', caseMat: 'metal steel alloy', closureMat: 'metal alloy', throatD: 'nozzle', exitD: 'nozzle', coneDeg: 'nozzle angle', insert: 'nozzle', segments: 'grain pieces', grainLength: 'grain', nozzles: 'cluster', joint: 'thread flange pins bolts', wall: 'thickness', charge: 'grain', seal: 'gasket' };
 const MOST = 12;
 
-/** All that can be found for this motor. */
-export function entriesOf(d: MotorDesign, order: Order | null): Entry[] {
+/** All that can be found for this motor. `mixes`: the player's own propellants, which an order does not allow. */
+export function entriesOf(d: MotorDesign, order: Order | null, mixes: OwnMix[] = []): Entry[] {
   const e = (hit: Hit, name: string, at: string, key: string): Entry => ({ ...hit, name, at, words: `${name} ${at} ${ALSO[key] ?? ''}`.toLowerCase() }), parts = Object.entries(PART_NAMES) as [Part, string][];
   return [...parts.map(([part, name]) => e({ part }, name, 'Part', part)), { ...e({ part: 'motor', print: true }, 'Print this motor', 'every part as a 3MF file', ''), words: 'print this motor 3d 3mf stl model download' }, { ...e({ part: 'motor', firm: true }, 'Company name and logo', 'on every motor, bid and report', ''), words: 'company name and logo mark brand firm lettering colour paint sticker' },
-    ...CHOICES.filter((c) => !c.shown || c.shown(d)).map((c) => e({ part: c.part, choice: c.key }, labelOf(c), `now: ${optionOf(c, d).name}`, c.key)),
-    ...CHOICES.flatMap((c) => offered(c, d, order ?? undefined).map(({ option: o, no }) => e({ part: c.part, choice: c.key, v: o.v }, o.name, c.shown && !c.shown(d) ? 'not for this port' : no ? `${labelOf(c)}, not now` : optionOf(c, d) === o ? `${labelOf(c)}, in use` : labelOf(c), c.key))),
+    ...CHOICES.filter((c) => !c.shown || c.shown(d)).map((c) => e({ part: c.part, choice: c.key }, labelOf(c), `now: ${nameOf(c, d)}`, c.key)),
+    ...CHOICES.map((c) => (order ? c : withMixes(c, mixes, d))).flatMap((c) => offered(c, d, order ?? undefined).map(({ option: o, no }) => e({ part: c.part, choice: c.key, v: o.v }, o.name, c.shown && !c.shown(d) ? 'not for this port' : no ? `${labelOf(c)}, not now` : optionOf(c, d) === o ? `${labelOf(c)}, in use` : labelOf(c), c.key))),
     ...parts.flatMap(([part, name]) => sizesOf(part, d, !order).map((s) => e({ part, size: s.key }, s.label, `${name}, ${s.shut ? 'locked' : 'size'}`, s.key)))];
 }
 /** The hits for a text, the best first: all of its words have to be there. A name that begins with the text stands before one that holds it. */
@@ -27,12 +28,12 @@ export function search(all: Entry[], text: string): Entry[] {
   return all.filter((e) => want.every((w) => e.words.includes(w))).map((e, i) => ({ e, i, r: rank(e) })).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, MOST).map((v) => v.e);
 }
 
-export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null }; go(hit: Hit): void }) {
+export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null; mixes?: OwnMix[] }; go(hit: Hit): void }) {
   const box = document.getElementById('find') as HTMLInputElement, list = document.getElementById('found')!; let hits: Entry[] = [], at = 0, all: Entry[] | null = null, back: HTMLElement | null = null;
   const shut = () => { list.hidden = true; box.setAttribute('aria-expanded', 'false'); box.removeAttribute('aria-activedescendant'); };
   const mark = () => { [...list.children].forEach((li, i) => { li.setAttribute('aria-selected', String(i === at)); if (i === at) { li.scrollIntoView({ block: 'nearest' }); box.setAttribute('aria-activedescendant', li.id); } }); };
   const show = () => {
-    const now = hooks.now(); all ??= entriesOf(now.d, now.order); hits = search(all, box.value); at = 0; if (!box.value.trim()) return shut(); list.hidden = false; box.setAttribute('aria-expanded', 'true');
+    const now = hooks.now(); all ??= entriesOf(now.d, now.order, now.mixes); hits = search(all, box.value); at = 0; if (!box.value.trim()) return shut(); list.hidden = false; box.setAttribute('aria-expanded', 'true');
     list.replaceChildren(...(hits.length ? hits.map((e, i) => h('li', { id: `hit-${i}`, role: 'option' }, h('b', {}, e.name), h('small', {}, e.at))) : [h('li', { className: 'none' }, 'Nothing has this name.')])); mark();
     const r = box.getBoundingClientRect(); list.style.left = `${Math.max(0, Math.min(r.left, innerWidth - list.offsetWidth - 4))}px`; list.style.top = `${r.bottom + 2}px`;
   };

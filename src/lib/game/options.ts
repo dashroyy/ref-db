@@ -7,7 +7,7 @@ import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { exitMax } from './nozzlepath.ts';
 import { pinRoom } from './pins.ts';
-import { CASE_METALS, familyOf, type Family } from './stock.ts';
+import { CASE_METALS, familyOf, type Family, type Propellant } from './stock.ts';
 
 export type Part = 'motor' | 'plug' | 'case' | 'insulation' | 'charge' | 'propellant' | 'closure' | 'bolts' | 'seal' | 'throat' | 'cone';
 export const PART_NAMES: Record<Part, string> = { motor: 'Whole motor', plug: 'Front plug', case: 'Case', insulation: 'Insulation', charge: 'Charge', propellant: 'Propellant', closure: 'Aft closure', bolts: 'Closure bolts', seal: 'O-ring', throat: 'Nozzle throat', cone: 'Exit cone' };
@@ -20,6 +20,7 @@ export interface Option {
   can?(d: MotorDesign): string | null; // null: it can be had. Else why not, and what would make room for it
   only?(d: MotorDesign, o?: Order): boolean; // absent: always in the list
   group?: string; // the heading that it stands under, in a long list
+  made?: Propellant; // the numbers of a propellant of the player's own, which is in no list of stock.ts
 }
 export interface Choice {
   key: string; part: Part; label: string; ask: string; page: string;
@@ -125,6 +126,8 @@ export const CHOICES: Choice[] = TABLE.map((c) => ({ ...c, set: (d, v) => (c.opt
 export const choiceOf = (key: string) => CHOICES.find((c) => c.key === key)!;
 /** The option that a motor has now. */
 export const optionOf = (c: Choice, d: MotorDesign) => c.options.find((o) => o.v === c.now(d)) ?? c.options[0];
+/** What a motor has, in words: the name of its option, or the player's own name for a propellant with other numbers. */
+export const nameOf = (c: Choice, d: MotorDesign) => { const o = optionOf(c, d).name; return c.key !== 'propellant' || !(d.burn || d.mix) ? o : (d.mixName ?? `${o}, changed`); };
 /** The choices of a part of this motor. */
 export const choicesOf = (part: Part, d: MotorDesign) => CHOICES.filter((c) => c.part === part && (!c.shown || c.shown(d)));
 /** The options to show for a choice, each with the reason if it cannot be had now. `o`: the order that the motor is for; the sandbox has none. */
@@ -146,7 +149,7 @@ export const writeSize = (d: MotorDesign, key: string, v: number, sandbox = true
 const said = (v: number, unit: string) => `${String(v).replace('-', '−')}${unit && unit !== '°' ? ` ${unit}` : unit}`;
 /** What differs between two motors, in words: for Undo, for Compare, and for a shared link. */
 export function wordsOf(a: MotorDesign, b: MotorDesign): string[] {
-  const out: string[] = []; for (const c of CHOICES) { const p = optionOf(c, a), q = optionOf(c, b); if (p !== q) out.push(`${c.look === 'stock' && c.label === 'Material' ? `${PART_NAMES[c.part]}, material` : c.label}: ${p.name} to ${q.name}`); }
+  const out: string[] = []; for (const c of CHOICES) { const own = c.key === 'propellant' && a.mixName !== b.mixName, p = own ? nameOf(c, a) : optionOf(c, a).name, q = own ? nameOf(c, b) : optionOf(c, b).name; if (p !== q) out.push(`${c.look === 'stock' && c.label === 'Material' ? `${PART_NAMES[c.part]}, material` : c.label}: ${p} to ${q}`); }
   const fresh = a.propellant !== b.propellant; for (const part of Object.keys(PART_NAMES) as Part[]) { if (part === 'propellant' && fresh) continue; const mine = new Set(sizesOf(part, a, true).map((r) => r.key)); for (const r of sizesOf(part, b, true)) { if (!mine.has(r.key)) continue; const x = getField(a, r.key), y = getField(b, r.key); if (x !== y) out.push(`${part === 'insulation' ? `Insulation, ${r.label[0].toLowerCase()}${r.label.slice(1)}` : r.label}: ${said(x, '')} to ${said(y, r.unit)}`); } }
   const p = a.bolts, q = b.bolts, m = makeOf(a), n = makeOf(b); if (p && q && (b.joint ?? 'flange') === 'flange' && (p.n !== q.n || p.size !== q.size || p.cls !== q.cls)) out.push(`Bolts: ${p.n} × M${p.size}, ${p.cls} to ${q.n} × M${q.size}, ${q.cls}`);
   if (m.route !== n.route) out.push(`Route of the case: ${ROUTES[m.route].name} to ${ROUTES[n.route].name}`); if (m.look !== n.look) out.push(`Inspection of the case: ${LOOKS[m.look].name} to ${LOOKS[n.look].name}`); if (m.proof !== n.proof) out.push(`Proof test: ${m.proof ? `${m.proof.toFixed(2)} ×` : 'none'} to ${n.proof ? `${n.proof.toFixed(2)} ×` : 'none'}`); if (m.charge !== n.charge) out.push(`Inspection of the charge: ${CHARGE_LOOKS[m.charge].name} to ${CHARGE_LOOKS[n.charge].name}`);

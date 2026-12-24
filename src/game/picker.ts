@@ -6,6 +6,7 @@ import { planOf, type Terms } from '../lib/game/making.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
 import { PART_NAMES, choiceOf, offered, type Choice, type Option } from '../lib/game/options.ts';
 import { STAR, numbers, sketch, trace } from '../lib/game/sketch.ts';
+import { withMixes, type OwnMix } from '../lib/game/ownmix.ts';
 import { factsOf, linesFor, swap, type Facts } from '../lib/game/swap.ts';
 import { h } from './dom.ts';
 import { phone } from './size.ts';
@@ -13,8 +14,8 @@ import { term } from './words.ts';
 
 /** A motor that is tried. */
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
-/** The motor on the bench. `order`: in a contract, the order whose lines count. `terms`: the batch that the price is for. */
-export interface Bench { d: MotorDesign; order: Order | null; terms: Terms }
+/** The motor on the bench. `order`: in a contract, the order whose lines count. `terms`: the batch that the price is for. `mixes`: the player's own propellants, for the sandbox. */
+export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[] }
 export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void }
 interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesign; said?: string | null; facts?: Facts; plan?: { cost: number; days: number }; lines?: Review }
 
@@ -122,8 +123,8 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   for (const k of ['pointerdown', 'focusin']) document.addEventListener(k, (ev) => { if (c && !box.contains(ev.target as Node)) rest(); }, true);
 
   const open = (key: string, v = '') => {
-    const q = choiceOf(key); if (c) leave(); c = q; at = hooks.now(); T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
-    head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label))), h('p', { className: 'ask' }, q.ask, ...(q.options.some((o) => numbers(q, o.v).includes('*')) ? [h('small', {}, STAR)] : [])), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
+    if (c) leave(); at = hooks.now(); const q = at.order ? choiceOf(key) : withMixes(choiceOf(key), at.mixes, at.d); c = q; T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
+    head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label))), h('p', { className: 'ask' }, q.ask, ...(q.options.some((o) => numbers(q, o.v).includes('*')) ? [h('small', {}, STAR)] : []), ...(key === 'propellant' ? [h('small', {}, at.order ? 'Contracts and the weekly table allow only these, with these numbers.' : 'Change the numbers of one, and you can keep it as your own.')] : [])), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
     list.setAttribute('aria-label', q.ask); if (phone() || document.documentElement.classList.contains('touch')) foot.replaceChildren(...(phone() ? [h('div', { className: 'big' }), h('dl', { className: 'four' })] : []), h('button', { type: 'button', textContent: 'Back', onclick: () => leave(true) }), h('button', { type: 'button', className: 'main', onclick: () => { if (near) use(near); } }));
     fill(); const e = all.find((o) => o.o.v === v) ?? now(); stop(e); e.row.focus({ preventScroll: true }); e.row.scrollIntoView({ block: 'nearest' }); if (v && e !== now()) attempt(e);
   };

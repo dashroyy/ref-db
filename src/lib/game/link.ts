@@ -3,8 +3,8 @@
 import { idOf, readDesign } from './contract.ts';
 import type { MotorDesign } from './motor.ts';
 
-/** The same motor, down to the name and the paint. The order in which its choices were made does not count. */
-export const sameDesign = (a: MotorDesign, b: MotorDesign) => a === b || (a.name === b.name && a.paint === b.paint && idOf(a) === idOf(b));
+/** The same motor, down to the name, the paint and the name of its propellant. The order in which its choices were made does not count. */
+export const sameDesign = (a: MotorDesign, b: MotorDesign) => a === b || (a.name === b.name && a.paint === b.paint && a.mixName === b.mixName && idOf(a) === idOf(b));
 /** The same motor to build and fire, whatever its name and paint. */
 export const sameMotor = (a: MotorDesign, b: MotorDesign) => a === b || idOf(a) === idOf(b);
 
@@ -34,6 +34,6 @@ export function readSaved(text: string | null): Saved[] {
   }).slice(0, MOST_SAVED);
 }
 /** A name that no saved design has yet: this one, or the next free number behind it. "Mule" is followed by "Mule 2", and "Kestrel 7" by "Kestrel 8". */
-export function freeName(name: string, all: Saved[]): string {
+export function freeName(name: string, all: { name: string }[]): string {
   const taken = new Set(all.map((s) => s.name)), [, stem, k] = /^(.*?)(?: (\d{1,6}))?$/.exec(name)!; let n = name, i = +(k ?? 1); while (taken.has(n)) n = `${stem} ${++i}`; return n;
 }

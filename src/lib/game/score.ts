@@ -164,7 +164,7 @@ export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.
 const pct = (v: number) => `${Math.round(100 * v)}%`;
 /** The rules in words, for the page. */
 export const RULES = [
-  'A design has to meet every line of the order before it can be delivered.',
+  'A design has to meet every line of the order before it can be delivered. It takes its materials and its propellant from the lists, with the numbers that they have there.',
   'Then your bid stands against that of a rival, on mass, cost, days and reliability. As good as the rival is 50 points, and the customer says how much each of them counts.',
   `100 points take ${pct(SPAN.mass)} less mass, ${pct(SPAN.cost)} less cost, ${pct(SPAN.days)} fewer days, or a plan that loses no more than ${oneIn(LOST.best)}, or half as many as the rival if that is fewer.`,
   `The whole batch is fired. The customer takes one lost motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one takes its share of the points for reliability, and one more than that sends the batch back.`,
