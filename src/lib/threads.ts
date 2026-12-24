@@ -1,7 +1,7 @@
 // Screw threads: the ISO basic profile, thread-stripping shear areas (FED-STD-H28 / VDI 2230 form), the strength of
 // bolt, bolt threads and internal threads, the engagement length at which the bolt breaks before the threads strip,
 // helical-coil inserts, and the effect of plating on pitch diameter. Units: mm, N, MPa.
-import { type Thread } from './bolts.ts';
+import type { Thread } from './bolts.ts';
 
 const TAN30 = Math.tan(Math.PI / 6);
 
