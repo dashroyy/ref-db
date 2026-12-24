@@ -125,6 +125,8 @@ export function rearPort(d: MotorDesign, kind: 'star' | 'circular' | 'slots'): P
 }
 /** Where the sandbox starts: the sample motor, with the choices that the contract leaves out written down. */
 export const SANDBOX: MotorDesign = { ...LOOK_MOTOR, dome: 0.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' } };
+/** What a new player finds on the bench of the sandbox: a slotted charge, and a closure that is screwed in. SANDBOX stays the motor that recipes, lessons, links and orders are made from, so none of those change with it. */
+export const OPENING: MotorDesign = { ...SANDBOX, joint: 'thread', port: { kind: 'slots', slots: 6, coreD: 60, slotW: 10, slotD: 130 }, throatD: 46.6, exitD: 131.8 };
 
 const num = (o: object) => o as unknown as Record<string, number>, r1 = (v: number, step: number) => +(Math.round(v / step) * step).toFixed(4);
 /** A port of another size, in whole steps. What scales is said in size.ts. */
@@ -473,5 +475,5 @@ export const CONTRACT: Order = {
   code: '0-demo', seed: 7, level: 0, customer: 'halden', brief: 'demonstration', title: 'Boost motor, demonstration batch',
   text: ['We have a stand booked and nothing to put on it. Soon would be good.', 'They push a test vehicle off its rail.', 'We need 8 motors of 200 mm. They have to work from −40 to +60 °C.'],
   od: 200, qty: 8, tCold: -40, tHot: 60, impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, extra: [], weights: { mass: 20, cost: 25, days: 35, reliability: 20 },
-  rival: { design: { ...SANDBOX, wall: 1, insulation: 3.9, endInsulation: 7.6, grainLength: 875, port: { kind: 'star', points: 6, tipD: 118, valleyD: 58 }, segments: 1, ends: 0, throatD: 44.3, exitD: 140, coneDeg: 15, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', bolts: { n: 20, size: 6, cls: '10.9' }, make: { route: 'weld', look: 'rt', proof: 0, charge: 'xray' } }, mass: 53.52, cost: 8530, days: 83.0, lost: 0.0144 },
+  rival: { design: { ...SANDBOX, wall: 1, insulation: 3.9, endInsulation: 7.6, grainLength: 875, port: { kind: 'star', points: 6, tipD: 118, valleyD: 58 }, segments: 1, ends: 0, throatD: 44.3, exitD: 140, coneDeg: 15, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', bolts: { n: 20, size: 6, cls: '10.9' }, make: { route: 'weld', look: 'rt', proof: 0, charge: 'xray' } }, mass: 53.52, cost: 17060, days: 83.0, lost: 0.0144 },
 };

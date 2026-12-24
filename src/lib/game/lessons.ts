@@ -90,8 +90,8 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'seam', title: 'The seam nobody X-rayed', part: 'case', page: 'make/ndt', make: true, start: setMake(SANDBOX, { look: 'none' }),
-    task: 'This case is rolled and welded, and nobody has looked into the seam. One motor in ten is lost, although each of them looks sound. Bring that below 1 in 200 and the burst factor to 1.5, for no more than £8,100 a motor in a batch of 12. The choices are in the Make tab.',
-    goals: [few, between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), { label: 'Cost of one motor ≤ £8,100', now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= 8100 }],
+    task: 'This case is rolled and welded, and nobody has looked into the seam. One motor in ten is lost, although each of them looks sound. Bring that below 1 in 200 and the burst factor to 1.5, for no more than £16,200 a motor in a batch of 12. The choices are in the Make tab.',
+    goals: [few, between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), { label: 'Cost of one motor ≤ £16,200', now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= 16200 }],
     hint: 'Compare two numbers on the drawing of the wall: the flaw that the inspection finds, and the smaller one that bursts the case. The first has to come below the second. Two inspections do it. So does ultrasonic, which finds 0.76 mm in any wall, if you make the wall a little thicker in Design.',
     why: 'A burst factor covers what is not known, but a deep flaw in a seam takes more than the whole factor. What counts is whether the inspection finds a flaw before it is large enough to burst the case. A thicker wall helps twice: the stress falls, and the critical flaw gets deeper. A proof test does the same job another way, because a case that has held more than the hottest peak has no flaw that would burst it at that temperature. A cold case is less tough, and the proof factor has to cover that too.',
     answer: setMake(with_(SANDBOX, { wall: 1.4 }), { look: 'ut' }),

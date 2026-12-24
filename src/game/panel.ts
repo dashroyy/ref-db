@@ -1,6 +1,6 @@
 // The design panel: the contract or the sandbox, the dimensions of the selected part, and the cross-section of the charge
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
-import { CONTRACT, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, readDesign, review, setBolts, setField, sizeThroat, toContract, bidOf, linesOf, type Bid, type Line, type Order, type Review } from '../lib/game/contract.ts';
+import { CONTRACT, OPENING, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, readDesign, review, setBolts, setField, sizeThroat, toContract, bidOf, linesOf, type Bid, type Line, type Order, type Review } from '../lib/game/contract.ts';
 import { CHOICES, choiceOf, choicesOf, optionOf, randomMotor, sizesOf, wordsOf, type Choice, type SizeRow } from '../lib/game/options.ts';
 import { CUSTOMERS, GENERATOR, codeFor, readCode, startFor } from '../lib/game/orders.ts';
 import { AGAIN, isOld, callOf, drawOrder, joined, lockCall, readDesk, readDraw, turnTo, type First } from '../lib/game/desk.ts';
@@ -43,7 +43,7 @@ export function makePanel(hooks: PanelHooks) {
   interface Slot { d: MotorDesign; past: MotorDesign[]; future: MotorDesign[] }
   // the order that is worked on, and what the player has for the others. An order is made again from its code, so it is the same for everyone
   const orders = makeOrders(); let desk = readDesk(saved.s); const c0 = readCode(desk.code), made = c0 ? drawOrder(c0.level, c0.seed, saved.draw) : { o: CONTRACT, n: 1 }; let order: Order = made.o, fresh = !saved.contract; orders.keep(order, made.n); // fresh: the player sees this order for the first time
-  const slot = (d: MotorDesign): Slot => ({ d, past: [], future: [] }), on = { contract: slot(toContract(saved.contract ?? startFor(order), order).design), sandbox: slot(saved.sandbox ?? SANDBOX), lesson: slot(saved.trial ?? saved.lesson?.start ?? SANDBOX) };
+  const slot = (d: MotorDesign): Slot => ({ d, past: [], future: [] }), on = { contract: slot(toContract(saved.contract ?? startFor(order), order).design), sandbox: slot(saved.sandbox ?? OPENING), lesson: slot(saved.trial ?? saved.lesson?.start ?? SANDBOX) };
   let sandbox = saved.mode === 'sandbox', lesson: Lesson | null = saved.lesson, hint = 0, qty = saved.qty; // how much help the lesson shows
   const which = () => (!sandbox ? 'contract' : lesson ? 'lesson' : 'sandbox'), here = () => on[which()];
   let design = here().d, base: MotorDesign | null = null, checked: { d: MotorDesign; r: Review } | null = null, part: Item = 'motor', steady = true, bb: BurnBack | null = null, facts: [string, string][] = [], page = '', title = '';
@@ -173,7 +173,7 @@ export function makePanel(hooks: PanelHooks) {
 
   // ---- the selected part ----
   /** The design that this one began as. A value that differs from it is marked. */
-  const from = { key: '', d: SANDBOX }, start = () => { const key = !sandbox ? order.code : (lesson?.key ?? ''); if (from.key !== key || from.d === SANDBOX) { from.key = key; from.d = !sandbox ? startFor(order) : (lesson?.start ?? SANDBOX); } return from.d; };
+  const from = { key: '', d: SANDBOX }, start = () => { const key = !sandbox ? order.code : (lesson?.key ?? ''); if (from.key !== key || from.d === SANDBOX) { from.key = key; from.d = !sandbox ? startFor(order) : (lesson?.start ?? OPENING); } return from.d; };
   /** What a box says when it could not take the number that was typed. It goes with the next change. */
   let stop: { key: string; text: string; d: MotorDesign } | null = null;
   const field = (e: Event) => e.currentTarget as HTMLInputElement, ARROW: Record<string, number> = { ArrowUp: 1, ArrowDown: -1 };
