@@ -29,7 +29,7 @@ test('a name is cut by characters', () => {
 });
 
 test('the logo of a company', () => {
-  assert.deepEqual(['Tarnwick Motors', 'Skerrow', 'corrow & vale', '7 Hills', 'X', '&&&', '', '🚀', 'Ångström works', 'ßen'].map(lettersOf), ['TM', 'SK', 'CV', '7H', 'X', 'RM', 'RM', 'RM', 'ÅW', 'SS']); assert.equal(cleanLetters(' a b c'), 'AB'); assert.equal(cleanLetters(3), '');
+  assert.deepEqual(['Tarnwick Motors', 'Skerrow', 'corrow & vale', '7 Hills', 'X', '&&&', '', '🚀', 'Ångström works', 'ßen'].map(lettersOf), ['TM', 'SK', 'CV', '7H', 'X', 'RM', 'RM', 'RM', 'ÅW', 'SS']); assert.deepEqual(['Skerrow Systems', 'Brackendale & Sons', 'Wexmoor Castings', 'Smith'].map(lettersOf), ['SK', 'BR', 'WE', 'SM'], 'no pair that nobody would choose'); assert.equal(cleanLetters(' a b c'), 'AB'); assert.equal(cleanLetters(3), '');
   assert.deepEqual(readMark({ text: 'tm', shape: 'nose', hue: 725 }), { text: 'TM', shape: 'nose', hue: 5 }); for (const v of [null, 1, 'x', [], {}, { shape: 'constructor', hue: NaN, text: {} }, { shape: '__proto__', hue: Infinity }]) assert.deepEqual(readMark(v), { text: 'RM', shape: 'plate', hue: 205 });
   for (const k of ['plate', 'disc', 'shield', 'hex', 'nose', 'flag']) assert.ok(Object.hasOwn(SHAPES, k), `the old frame ${k}`); assert.equal(readMark({ hue: -10 }).hue, 350);
 });

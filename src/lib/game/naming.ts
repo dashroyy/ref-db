@@ -17,5 +17,7 @@ export function cleanName(text: unknown, most = LONGEST): string {
 }
 /** One or two letters for the logo, in capitals. */
 export const cleanLetters = (text: unknown) => (typeof text === 'string' ? cleanName(cleanName(text.replace(/\s/gu, ''), 2).toLocaleUpperCase('en'), 2) : '');
+/** Pairs that nobody would choose for a logo. Whoever wants one can still type it. */
+const UNLUCKY = /^(SS|KZ|KK|BS|WC|VD|FU|BO|PU)$/;
 /** The letters that a name suggests: the first of its first two words, or the first two of its only one. */
-export function lettersOf(name: string): string { const words = cleanName(name).split(/[^\p{L}\p{N}\p{M}\u200c\u200d]+/u).filter(Boolean); return cleanLetters(words.length > 1 ? letters(words[0])[0] + letters(words[1])[0] : words[0] ?? '') || 'RM'; }
+export function lettersOf(name: string): string { const words = cleanName(name).split(/[^\p{L}\p{N}\p{M}\u200c\u200d]+/u).filter(Boolean), two = words.length > 1 ? cleanLetters(letters(words[0])[0] + letters(words[1])[0]) : ''; return (two && !UNLUCKY.test(two) ? two : cleanLetters(words[0] ?? '')) || 'RM'; }
