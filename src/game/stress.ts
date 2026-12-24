@@ -2,7 +2,7 @@
 // the axis and coloured in bands, as analysis software shows it. The wall is about one pixel thick from a distance, so the
 // outside skin has the highest value through the wall, and the two cut faces show every element with its own values.
 import * as THREE from 'three';
-import { SECTION } from './geometry.ts';
+import { closureMetal, sectionOf, type Arc } from './geometry.ts';
 import { h } from './panel.ts';
 import { px } from './size.ts';
 import { turbo, untone } from './studio.ts';
@@ -11,7 +11,8 @@ import { BOLT_AREA, BOLT_CLASS, ELASTIC } from '../lib/game/stock.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 
 const MM = 0.001, STEP = 2.5, LINES = 5, BANDS = 11; // degrees between two sections of the skin and between two mesh lines on it; bands of the scale at the most
-const TURN = Math.round(((SECTION.to - SECTION.from) * 180) / Math.PI / STEP), RAD = Array.from({ length: TURN + 1 }, (_, j) => SECTION.from + ((SECTION.to - SECTION.from) * j) / TURN), COS = RAD.map(Math.cos), SIN = RAD.map(Math.sin);
+let ARC: Arc = { from: 0, to: 1 }, TURN = 1, RAD: number[] = [], COS: number[] = [], SIN: number[] = []; // where the cuts go: with several nozzles, through their axes
+const turnTo = (a: Arc) => { ARC = a; TURN = Math.round(((a.to - a.from) * 180) / Math.PI / STEP); RAD = Array.from({ length: TURN + 1 }, (_, j) => a.from + ((a.to - a.from) * j) / TURN); COS = RAD.map(Math.cos); SIN = RAD.map(Math.sin); };
 const EDGES = [[0, 4, 1], [1, 5, 2], [2, 6, 3], [3, 7, 0]], FAN = [0, 4, 7, 1, 5, 4, 2, 6, 5, 3, 7, 6, 4, 5, 6, 4, 6, 7], XI = [0, 1, 1, 0, 0.5, 1, 0.5, 0], ET = [0, 0, 1, 1, 0, 0.5, 1, 0.5]; // of an 8-node element
 const GROW = [1, 3, 10, 30, 100]; // how much the movement can be drawn larger
 const OVER: [number, number, number] = [0.86, 0.2, 0.72]; // past the limit: a colour that the scale does not have
@@ -40,6 +41,9 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
   const uC = Array.from({ length: BANDS + 1 }, () => new THREE.Vector3()), u = { uC: { value: uC }, uN: { value: 10 }, uMesh: { value: 1 }, uSteel: { value: untone([0.62, 0.65, 0.68]) } };
   const geo = new THREE.BufferGeometry(), solid = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, vertexShader: MESH_V, fragmentShader: MESH_F })), rest = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xc9d6de, transparent: true, opacity: 0.4 }));
   solid.castShadow = true; const group = new THREE.Group(); group.name = 'stress'; group.add(solid, rest); group.visible = false; root.add(group);
+  // A closure that the model leaves out stands there in plain grey, as a part without a mesh does in analysis software
+  const grey = new THREE.Group(); group.add(grey); const greyM = new THREE.ShaderMaterial({ uniforms: u, vertexShader: MESH_V, fragmentShader: MESH_F });
+  const stand = (m: CaseModel) => { for (const q of [...grey.children] as THREE.Mesh[]) { q.geometry.dispose(); grey.remove(q); } if (!m.left) return; for (const { g, y, z } of closureMetal(m.d, ARC)) { const n = g.attributes.position.count, a = new Float32Array(2 * n); for (let i = 0; i < n; i++) a[2 * i + 1] = 2; g.setAttribute('aV', new THREE.BufferAttribute(a, 2)); g.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(2 * n), 2)); const q = new THREE.Mesh(g, greyM); q.position.set(0, y, z); q.castShadow = true; grey.add(q); } };
 
   let c: CaseModel | null = null, first: First | null = null, state: CaseState | null = null, loads: Loads | null = null, line: Line | null = null, built: CaseModel | null = null;
   let q: Quantity = 'vm', grow = 10, own = false, load: Load = 'peak', lo = 0, hi = 1, step = 0.1, bands = 10, worst = { at: 0, value: 0 }, slid = { v: 0, p: 0, when: '' }, vals = new Float64Array(0);
@@ -49,13 +53,14 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
 
   /** Everything that does not change with the pressure: which nodes the drawing has, and its triangles. */
   const build = (m: CaseModel) => {
+    turnTo(sectionOf(m.d)); stand(m);
     const { el, mat } = m.mesh, ne = mat.length, used = new Map<number, number>(); for (let e = 0; e < ne; e++) for (let k = 4; k < 8; k++) used.set(el[8 * e + k], (used.get(el[8 * e + k]) ?? 0) + 1);
     station = new Map(); const steps = 2 * m.strip.nu, wall = 2 * m.strip.nv; for (let i = 0; i <= steps; i++) for (let j = 0; j <= wall; j++) if (m.strip.id(i, j) >= 0) station.set(m.strip.id(i, j), i);
     through = Array.from({ length: steps + 1 }, () => []); el.forEach((v, i) => { const s = i < 8 * m.strip.nu * m.strip.nv ? station.get(v) : undefined; if (s !== undefined) through[s].push(i); }); const out = new Set(Array.from({ length: steps + 1 }, (_, i) => m.strip.id(i, wall)));
     // the free edges of the elements, each with the metal on its left, are the skin of the model
     edges = []; for (let e = 0; e < ne; e++) for (const t of EDGES) { if (used.get(el[8 * e + t[1]]) !== 1) continue; const n = t.map((k) => el[8 * e + k]), high = n.every((v) => out.has(v)); edges.push({ n, v: t.map((k, i) => (high ? -1 - station.get(n[i])! : 8 * e + k)), prev: -1, next: -1 }); }
     const start = new Map(edges.map((e, i) => [e.n[0], i])); edges.forEach((e, i) => { const k = start.get(e.n[2]); if (k !== undefined) { e.next = k; edges[k].prev = i; } });
-    const row = TURN + 1, B = m.d.bolts ?? { n: 24, size: 8 }, bolts = m.preload ? Array.from({ length: B.n }, (_, i) => ((i + 0.5) / B.n) * 2 * Math.PI).filter((t) => t > SECTION.from + 0.06 && t < SECTION.to - 0.02) : [];
+    const row = TURN + 1, B = m.d.bolts ?? { n: 24, size: 8 }, bolts = m.preload ? Array.from({ length: B.n }, (_, i) => ((i + 0.5) / B.n) * 2 * Math.PI).filter((t) => t > ARC.from + 0.06 && t < ARC.to - 0.02) : [];
     skin = edges.length * 3 * row; cut = 2 * 8 * ne; const total = skin + cut + bolts.length * HEX.count, g = new Float32Array(2 * total), ix: number[] = [];
     pos = new Float32Array(3 * total); nor = new Float32Array(3 * total); val = new Float32Array(2 * total); of = new Int32Array(total).fill(-1e9);
     edges.forEach((e, i) => { for (let k = 0; k < 3; k++) for (let j = 0; j < row; j++) { const o = (3 * i + k) * row + j; of[o] = e.v[k]; g[2 * o] = k / 2; g[2 * o + 1] = ((RAD[j] * 180) / Math.PI) / LINES; if (k < 2 && j < TURN) ix.push(o, o + row, o + 1, o + 1, o + row, o + row + 1); } });
@@ -86,10 +91,10 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
 
   // ---- the panel: the scale, the choices, and the stress along the wall ----
   const NAMES: Record<Quantity, string> = { vm: 'von Mises', hoop: 'Hoop, round the case', along: 'Axial, along the wall', use: 'Share of yield' }, pick = <T extends string>(label: string, on: (v: T) => void) => { const s = h('select', { 'aria-label': label }); s.onchange = () => on(s.value as T); return s; };
-  const sq = pick<Quantity>('What the colours show', (v) => { q = v; scale(); }), sg = pick<string>('Movement', (v) => { grow = +v; own = true; paint(); }), sl = pick<Load>('Load case', (v) => { load = v; scale(); }), lines = h('input', { type: 'checkbox', checked: true }), key = h('div', { className: 'key' }), title = h('b'), note = h('small', { id: 'l-note' }), facts = h('small', { className: 'facts' });
+  const sq = pick<Quantity>('What the colours show', (v) => { q = v; scale(); }), sg = pick<string>('Movement', (v) => { grow = +v; own = true; paint(); }), sl = pick<Load>('Load case', (v) => { load = v; scale(); }), lines = h('input', { type: 'checkbox', checked: true }), key = h('div', { className: 'key' }), title = h('b'), note = h('small', { id: 'l-note' }), facts = h('small', { className: 'facts' }), hand = h('small', { id: 'l-plate', hidden: true });
   sg.append(...GROW.map((v) => h('option', { value: String(v) }, v === 1 ? 'Movement as it is' : `Movement ×${v}`))); lines.onchange = () => { u.uMesh.value = lines.checked ? 1 : 0; };
   const NS = 'http://www.w3.org/2000/svg', plot = document.createElementNS(NS, 'svg'), wallBox = h('details', { open: innerHeight > px(640) && innerWidth > px(1140) }, h('summary', {}, 'From the front to the back'), plot); plot.setAttribute('role', 'img');
-  const panel = h('div', { className: 'fea' }, h('div', { className: 'scale' }, title, key, note, facts), h('div', { className: 'picks' }, sq, sl, sg, h('label', { className: 'check' }, lines, 'Mesh lines')), wallBox);
+  const panel = h('div', { className: 'fea' }, h('div', { className: 'scale' }, title, key, note, hand, facts), h('div', { className: 'picks' }, sq, sl, sg, h('label', { className: 'check' }, lines, 'Mesh lines')), wallBox);
   const tag = h('div', { className: 'tag worst', hidden: true }, h('i'), h('span')); marks.append(tag);
   const show = (v: number) => (q === 'use' ? `${minus(100 * v)}%` : `${minus(v)} MPa`);
 
@@ -140,7 +145,9 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
   plot.addEventListener('pointermove', over); plot.addEventListener('pointerdown', over); plot.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') over(null); });
 
   /** What is under a ray: the part, and the values there in words. */
+  const byHand = () => (c?.plate ? `Plate value by formula: ${c.plate.say[0].toLowerCase()}${c.plate.say.slice(1)}` : '');
   const under = (ray: THREE.Raycaster) => {
+    if (c?.left && state) { const g = ray.intersectObjects(grey.children, false)[0], s = g && ray.intersectObject(solid, false)[0]; if (g && (!s || g.distance < s.distance)) return { part: 'closure' as const, station: -1, text: `Closure, not in the model. ${byHand()}` }; }
     const hit = c && state ? ray.intersectObject(solid, false)[0] : undefined; if (!hit?.face || !c || !state) return null; const f = [hit.face.a, hit.face.b, hit.face.c], B = c.d.bolts ?? { size: 8, cls: '10.9' };
     if (f[0] >= skin + cut) return { part: 'bolts' as const, station: -1, text: `Bolt: ${(state.bolt / 1e3).toFixed(1)} kN of ${((BOLT_AREA[B.size] * BOLT_CLASS[B.cls]) / 1e3).toFixed(1)} kN. The model has the bolts as a ring, and does not colour them.` };
     const p = f.map((i) => new THREE.Vector3().fromArray(pos, 3 * i)), w = new THREE.Vector3(); THREE.Triangle.getBarycoord(group.worldToLocal(hit.point.clone()), p[0], p[1], p[2], w); const v = lo + (hi - lo) * (val[2 * f[0]] * w.x + val[2 * f[1]] * w.y + val[2 * f[2]] * w.z), near = of[f[w.x >= w.y && w.x >= w.z ? 0 : w.y >= w.z ? 1 : 2]], i = near < 0 ? through[-1 - near].at(-1)! : near, node = c.mesh.el[i], s = station.get(node) ?? -1, part = REGIONS[c.mesh.group[i >> 3]] === 'aft closure' ? ('closure' as const) : ('case' as const), place = placeOf(c, i);
@@ -157,7 +164,7 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
       loads = l; if (!l || !group.visible) return true; const next = caseOf(l.d); if (!next) return false;
       if (next !== c) { c = next; first = firstLimit(c); const of_: Quantity[] = c.wound ? ['use', 'hoop', 'along'] : ['vm', 'hoop', 'along', 'use']; if (!of_.includes(q)) q = 'use'; sq.replaceChildren(...of_.map((k) => h('option', { value: k, selected: k === q }, k === 'use' && c!.wound ? 'Share of strength' : NAMES[k]))); }
       sl.replaceChildren(...([['peak', `Peak at +${l.hotC} °C`], ['time', 'Time slider, 20 °C'], ['yield', c.wound ? 'First fibres break' : 'First yield']] as const).map(([k, t]) => h('option', { value: k, selected: k === load }, t)));
-      facts.textContent = `${c.mesh.mat.length} elements with 8 nodes, ${c.fem.n.toLocaleString('en-GB')} nodes. Linear, no heat.`; facts.title = 'The bolts are a ring of springs with their preload, and the faces of the joint can part. Left out: yielding, large movements, bolt holes, friction, the seal groove and the strength of the nozzle parts.'; scale(); return true;
+      facts.textContent = `${c.mesh.mat.length} elements with 8 nodes, ${c.fem.n.toLocaleString('en-GB')} nodes. Linear, no heat.`; facts.title = 'The bolts are a ring of springs with their preload, and the faces of the joint can part. Left out: yielding, large movements, bolt holes, friction, the seal groove and the strength of the nozzle parts.'; hand.hidden = !c.left; if (c.left) { hand.textContent = `Grey: the closure, which is not in this model. ${byHand()}`; hand.title = c.left; } scale(); return true;
     },
     /** The time slider: at v s the 20 °C firing has the pressure p. When it moves, the view follows it. */
     slide(v: number, p: number, when: string) { const moved = v !== slid.v; slid = { v, p, when }; if (!group.visible) return; if (moved && load !== 'time') { load = 'time'; sl.value = 'time'; scale(); } else if (load === 'time' && (!state || Math.abs(state.p - p) > 0.002 * (loads?.hot() ?? 1) || p === 0)) solve(); else if (load === 'time') title.textContent = `${when}, ${p.toFixed(1)} MPa`; },

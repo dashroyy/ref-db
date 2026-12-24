@@ -79,7 +79,7 @@ export function makeMaterials() {
     phenolic: new THREE.MeshStandardMaterial({ color: 0x6b4327, map: weave, metalness: 0, roughness: 0.6 }),
     // the exit cone heats up in the firing: `emissiveIntensity` is driven by the scene
     cone: new THREE.MeshStandardMaterial({ color: 0x33302e, map: weave, metalness: 0.15, roughness: 0.55, emissive: new THREE.Color(1, 0.22, 0.04), emissiveIntensity: 0 }),
-    pin: metal(0xc3cad0, 0.36, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // ground pins of a pinned joint. Their cut faces lie on those of the case, so they are drawn a little in front
+    pin: new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 1, roughness: 0.52, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // ground pins of a pinned joint. Their cut faces lie on those of the case, so they are drawn a little in front
     seal: new THREE.MeshStandardMaterial({ color: 0xd8432a, metalness: 0, roughness: 0.45 }),
     paint: new THREE.MeshStandardMaterial({ color: 0xb98a34, map: worn, metalness: 0, roughness: 0.58, normalMap: gritN, normalScale: new THREE.Vector2(0.04, 0.04) }), // the frame of the stand
     concrete: new THREE.MeshStandardMaterial({ color: 0x8b8c8a, map: concrete, roughness: 0.92, normalMap: gritN, normalScale: new THREE.Vector2(0.14, 0.14) }),
@@ -189,7 +189,7 @@ export function dress(M: Materials, d: MotorDesign) {
   const face = (m: THREE.Material, color: number) => { const u = FACES.get(m); if (u) u.uCut.value.set(color); return u; }, k = d.caseOd / 200, L = d.grainLength / 2, seam = face(M.case, isWound ? { aramid: 0xa88a3f, glass: 0x8b9a80 }[d.caseMat!] ?? 0x5d6a72 : SHELL[d.caseMat ?? 'd6ac'] ?? 0x7f98ab)?.uSeam;
   if (seam) seam.value.set((-L - 10 * k) / 1000, (L + 2 * k) / 1000, d.caseOd / 2000, isWound || d.paint && d.paint !== 'bare' ? 0 : d.make?.route === 'flow' ? -1 : d.make?.route === 'bar' ? -2 : !d.make && d.jointEff >= 1 ? 0 : c.heat.rho < 3500 ? 0.4 : 1); // -1 and -2: no seam, but the marks of the rollers or of the tool
   if (isWound) FACES.get(M.case)?.uHatch.value.set(0, 0.0016, 0, 0.7); else FACES.get(M.case)?.uHatch.value.set(1, 0.0032, 0, 0.72);
-  face(M.closure, { ti: 0xa39482, steel: 0x8c9aa3 }[d.closureMat ?? 'al'] ?? 0xa9b8ae); face(M.rubber, RUBBER[d.insul ?? 'epdm'] ?? 0x2f3b45); face(M.wrap, (d.coneMat ?? 'cphen') === 'cphen' ? 0x9a6236 : n.color); face(M.seal, sealOf(d).color); face(M.pin, 0xc2ccd4);
+  face(M.closure, { ti: 0xa39482, steel: 0x8c9aa3 }[d.closureMat ?? 'al'] ?? 0xa9b8ae); face(M.rubber, RUBBER[d.insul ?? 'epdm'] ?? 0x2f3b45); face(M.wrap, (d.coneMat ?? 'cphen') === 'cphen' ? 0x9a6236 : n.color); face(M.seal, sealOf(d).color); face(M.pin, 0x7d8c99);
   face(M.backing, 0x59626e); face(M.graphite, { cc: 0x5a5560, fine: 0x4b545f, tungsten: 0x8f97a6, cphen: 0x6b5140 }[d.insert ?? 'graphite'] ?? 0x59626e); face(M.cone, { sphen: 0xb89a6a, gphen: 0x978a55, cc: 0x5a5560 }[d.coneMat ?? 'cphen'] ?? 0x6b5140);
 }
 const SHELL: Record<string, number> = { d6ac: 0x7f98ab, maraging: 0x7d8fa8, s4130: 0x8496a0, cdv: 0x78909c, titanium: 0xa5937f, tista: 0xaa9088, aluminium: 0xabb9bd, al6061: 0xb0bbb6, al2219: 0xa3b0b2, inconel: 0xa8977c }, RUBBER: Record<string, number> = { epdm: 0x2f3b45, epdmc: 0x2b3036, nbr: 0x3c3f3a, silicone: 0x6b4a42 };

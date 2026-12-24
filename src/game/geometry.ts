@@ -89,14 +89,26 @@ function pierced(p: Piece, arc: Arc, seg: number, U: number): { g: THREE.BufferG
   for (const [x, n] of [[xa, -1], [xb, 1]] as const) { const o = pos.length / 3; for (const q of all) add(x, q.x, q.y, [n, 0, 0], q.x, q.y); for (const t of tri) idx.push(o + t[0], o + t[1], o + t[2]); }
   return { g: solid(pos, nor, uv, idx), faces };
 }
+const PROUD = 0.6; // mm that a pin is drawn to stand out of the ring, so that it can be seen there
 /** A pin that a cut goes through, in the axes of the motor: what is left of it, and the flat face on the cut. `th`: the angle of the pin, `cut` that of the plane, `dir` the side that was taken off. */
 function cutPin(p: { x: number; dia: number; from: number; to: number }, th: number, cut: number, dir: 1 | -1, U: number): THREE.BufferGeometry {
-  const a = p.dia / 2, d = Math.sin(th - cut) / Math.cos(th - cut), g = revolve([[p.from, 0], [p.from, a], [p.to - 0.6, a], [p.to, a - 0.6], [p.to, 0]], FULL, 32, U), P = g.attributes.position, N = g.attributes.normal, pos: number[] = [], nor: number[] = [], flat: boolean[] = [], c = Math.cos(th), z = Math.sin(th), nc = [0, -Math.sin(cut) * dir, Math.cos(cut) * dir];
+  const a = p.dia / 2, d = Math.sin(th - cut) / Math.cos(th - cut), g = revolve([[p.from, 0], [p.from, a], [p.to, a], [p.to + PROUD, a - PROUD], [p.to + PROUD, 0]], FULL, 32, U), P = g.attributes.position, N = g.attributes.normal, pos: number[] = [], nor: number[] = [], flat: boolean[] = [], c = Math.cos(th), z = Math.sin(th), nc = [0, -Math.sin(cut) * dir, Math.cos(cut) * dir];
   for (let i = 0; i < P.count; i++) { const u = P.getX(i), v = P.getY(i); let t = P.getZ(i); const edge = -u * d; flat.push((t - edge) * dir >= -1e-9); if (flat[i]) t = edge; pos.push(p.x * U + v, u * c - t * z, u * z + t * c); nor.push(N.getY(i), N.getX(i) * c - N.getZ(i) * z, N.getX(i) * z + N.getZ(i) * c); }
   // what was pressed flat is the cut face, so the pin stays closed
   const from = g.index!.array, idx: number[] = []; for (let i = 0; i < from.length; i += 3) { const t = [from[i], from[i + 1], from[i + 2]]; if (t.every((q) => flat[q])) for (const q of t) { idx.push(pos.length / 3); pos.push(pos[3 * q], pos[3 * q + 1], pos[3 * q + 2]); nor.push(...nc); } else idx.push(...t); }
-  g.dispose(); return solid(pos, nor, new Float32Array((pos.length / 3) * 2), idx);
+  g.dispose(); return solid(pos, nor, Array.from({ length: pos.length / 3 }, (_, i) => [pos[3 * i] * 8, Math.hypot(pos[3 * i + 1], pos[3 * i + 2]) * 8]).flat(), idx);
 }
+
+/**
+ * A solid as it stands in the motor. One that stands several times is turned about its own axis, and all the whole ones share their shape. In a cutaway one that the cut goes through is a half, and those on the
+ * side that is taken off are left out. `small`: the sides of a full turn of such a one.
+ */
+function standing(s: Piece, arc: Arc, seg: number, small: number, U: number) {
+  if (s.holes) return [{ ...pierced(s, arc, seg, U), own: arc, y: 0, z: 0 }]; const shapes = new Map<number, THREE.BufferGeometry>(), out: { g: THREE.BufferGeometry; own: Arc; y: number; z: number; faces?: Face[] }[] = [];
+  for (let i = 0; i < (s.n ?? 1); i++) { const th = s.n ? (i * TAU) / s.n : 0, own = s.n ? arcAt(th, arc) : arc; if (!own) continue; let g = shapes.get(own.from); if (!g) shapes.set(own.from, (g = revolve(s.outline, own, s.n ? small : seg, U))); out.push({ g, own, y: s.n ? s.at! * U * Math.cos(th) : 0, z: s.n ? s.at! * U * Math.sin(th) : 0 }); } return out;
+}
+/** The metal of the aft closure alone, for the stress view, which draws it in grey where its model leaves it out. */
+export const closureMetal = (real: MotorDesign, arc: Arc) => solidsOf(real).filter((s) => s.stuff === 'closure' && s.part === 'closure').flatMap((s) => standing(s, arc, 160, 72, MM * sizeOf(real)));
 
 export interface Motor {
   group: THREE.Group;
@@ -126,14 +138,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   };
   // Every solid that is a body of revolution. A wound case has a metal end ring and a metal boss
   const made: Record<Stuff, THREE.Material> = { case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
-  // One that stands several times is turned about its own axis, and all the whole ones share their shape. In a cutaway the first is cut in half, and those on the side that is taken off are left out
-  for (const s of solidsOf(real)) {
-    const mat = made[s.stuff]; if (s.holes) { const { g, faces } = pierced(s, arc, seg, U), m = new THREE.Mesh(g, mat); m.userData.faces = faces; put(s.part, m); continue; }
-    const shapes = new Map<Arc, THREE.BufferGeometry>(); for (let i = 0; i < (s.n ?? 1); i++) {
-      const th = s.n ? (i * TAU) / s.n : 0, own = s.n ? arcAt(th, arc) : arc; if (!own) continue; let g = shapes.get(own); if (!g) shapes.set(own, (g = revolve(s.outline, own, s.n ? small : seg, U)));
-      const m = new THREE.Mesh(g, mat); if (s.n) m.position.set(0, s.at! * U * Math.cos(th), s.at! * U * Math.sin(th)); if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m);
-    }
-  }
+  for (const s of solidsOf(real)) for (const { g, own, y, z, faces } of standing(s, arc, seg, small, U)) { const m = new THREE.Mesh(g, made[s.stuff]); m.position.set(0, y, z); if (faces) m.userData.faces = faces; if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m); }
 
   // the name, on the side that faces the camera. It can be changed without building the motor again
   let sign: THREE.Mesh | null = null;
@@ -167,7 +172,8 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160)
   const pins = pinsAt(real), rows_: { m: THREE.Object3D; at: number[] }[] = []; if (pins) {
     const whole: number[] = [], ends: [number, 1 | -1][] = arc.to - arc.from < TAU - 1e-6 ? [[arc.from, -1], [arc.to, 1]] : [], wide = pins.dia / 2 / pins.to; put('bolts', new THREE.Group());
     for (let i = 0; i < pins.n; i++) { const th = (i * TAU) / pins.n, hit = ends.find(([a]) => Math.abs(Math.sin((th - a) / 2)) < Math.sin(wide / 2)); if (hit) { const m = new THREE.Mesh(cutPin(pins, th, hit[0], hit[1], U), M.pin); put('bolts', m); rows_.push({ m, at: [th] }); } else { const t = arc.from + ((((th - arc.from) % TAU) + TAU) % TAU); if (t < arc.to) whole.push(th); } }
-    if (whole.length) { const a = pins.dia / 2, m = new THREE.InstancedMesh(revolve([[pins.from, 0], [pins.from, a], [pins.to - 0.6, a], [pins.to + 0.1, a - 0.7], [pins.to + 0.1, 0]], FULL, 28, U), M.pin, whole.length); put('bolts', m); rows_.push({ m, at: whole }); }
+    if (whole.length) { const a = pins.dia / 2, m = new THREE.InstancedMesh(revolve([[pins.from, 0], [pins.from, a], [pins.to, a], [pins.to + PROUD, a - PROUD], [pins.to + PROUD, 0]], FULL, 28, U), M.pin, whole.length); put('bolts', m); rows_.push({ m, at: whole });
+      const rim = new THREE.InstancedMesh(revolve([[pins.to - 0.3, a], [pins.to - 0.3, a + 0.7], [pins.to + 0.15, a + 0.7], [pins.to + 0.15, a]], FULL, 28, U), M.black, whole.length); put('bolts', rim); rows_.push({ m: rim, at: whole }); } // the edge of each hole, dark
   }
   const pull = (k: number) => { const out = 0.62 * k * 200 * U * 0.45; for (const q of rows_) { const im = q.m as THREE.InstancedMesh; if (!im.isInstancedMesh) { im.position.set(0, out * Math.cos(q.at[0]), out * Math.sin(q.at[0])); continue; } q.at.forEach((th, i) => { const c = Math.cos(th), z = Math.sin(th); im.setMatrixAt(i, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, c, z), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, z, -c)).setPosition(pins!.x * U, out * c, out * z)); }); im.instanceMatrix.needsUpdate = true; im.boundingBox = im.boundingSphere = null; } }; pull(0);
   let worn = 0;
