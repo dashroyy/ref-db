@@ -60,9 +60,9 @@ test('an order for a boost and a sustain, for a very long burn, or for a slim ta
   for (const o of some('tail', 4)) { const d = o.rival.design, c = review(d, burnBackOf(d, 40), o).checks.find((q) => q.key === 'tail')!; assert.ok(d.tubeL && c.is >= 1.03 * c.need && c.need >= 80, `${o.code} ${c.value} ${c.limit}`); }
 });
 
-test('the first draft of the player misses two or three lines by a clear step, and is not the motor of the rival', () => {
+test('the first draft of the player is slotted with a screwed closure, misses two or three lines by a clear step, and is not the motor of the rival', () => {
   for (const o of [CONTRACT, ...ORDERS.slice(0, 24)]) {
-    const d = startFor(o), miss = review(d, undefined, o).checks.filter((c) => !c.pass); assert.ok(miss.length >= 2 && miss.length <= 3, `${o.code} ${miss.map((c) => `${c.key} ${c.value}`)}`); assert.equal(d.caseOd, o.od); assert.notEqual(d.port.kind, o.rival.design.port.kind);
+    const d = startFor(o), miss = review(d, undefined, o).checks.filter((c) => !c.pass); assert.ok(miss.length >= 2 && miss.length <= 3, `${o.code} ${miss.map((c) => `${c.key} ${c.value}`)}`); assert.equal(d.caseOd, o.od); assert.deepEqual([d.port.kind, d.joint], ['slots', 'thread']); assert.notDeepEqual(d.port, o.rival.design.port);
     for (const c of miss) assert.ok(Math.abs(c.is / c.need - 1) > 0.02, `${o.code} ${c.key} ${c.value} ${c.limit}`); assert.deepEqual(toContract(d, o).kept, []); assert.deepEqual(startFor(o), d); const risk = bidOf(d, o).plan.risk; assert.ok(risk.by.heat < 0.6, `${o.code} the heat after the burn takes ${risk.by.heat} of the batch`);
   }
 });

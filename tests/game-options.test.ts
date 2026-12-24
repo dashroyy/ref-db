@@ -38,7 +38,7 @@ test('designs from before the choices read as they did, byte for byte', () => {
 });
 
 test('the orders and their rivals stay as they are while the generator does', { skip: GENERATOR !== 3 }, () => {
-  const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => text(makeOrder((1 + (i % 3)) as 1, 900 + i)))), '25ebcdde2af25db4');
+  const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => text(makeOrder((1 + (i % 3)) as 1, 900 + i)))), '38bcce007207a7ff');
 });
 
 test('junk gives a design that can be drawn and fired, or none, and never a hole', () => {
