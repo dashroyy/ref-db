@@ -1,6 +1,6 @@
 ---
-// Nozzle screen: ideal performance and the separation check, throat erosion over a neutral burn, and the axial loads
-// on the nozzle parts. Calculations live in src/lib/nozzle.ts (unit-tested); this file is UI only.
+// Nozzle screen: ideal performance and the separation check, throat erosion over a neutral burn, the axial loads
+// on the nozzle parts, and the heat to the wall. Calculations live in src/lib/nozzle.ts (unit-tested); this file is UI only.
 const AMBIENTS = [
   { v: '0.101325', t: 'Sea level (101.3 kPa)' },
   { v: '0.05405', t: '5 km (54.0 kPa)' },
@@ -12,7 +12,7 @@ const AMBIENTS = [
 
 <div class="calc nzcalc" data-nzcalc>
   <div class="calc-head">
-    <span>Nozzle: performance, throat erosion and loads</span>
+    <span>Nozzle: performance, throat erosion, loads and heat</span>
     <span class="head-btns">
       <span>ideal 1-D flow · conical exit</span>
       <button type="button" class="chip" data-load-example>Load worked example</button>
@@ -23,6 +23,7 @@ const AMBIENTS = [
     <button type="button" role="tab" class="chip" data-tab="perf" aria-selected="true">Performance</button>
     <button type="button" role="tab" class="chip" data-tab="erosion" aria-selected="false">Throat erosion</button>
     <button type="button" role="tab" class="chip" data-tab="loads" aria-selected="false">Loads</button>
+    <button type="button" role="tab" class="chip" data-tab="heat" aria-selected="false">Heat to the wall</button>
   </div>
   <div class="calc-body">
     <form data-form onsubmit="return false">
@@ -34,15 +35,15 @@ const AMBIENTS = [
           <label>Area ratio A<sub>e</sub>/A<sub>t</sub><input name="eps" type="number" min="1" step="any" value="8" /></label>
           <label>Ratio of specific heats γ<input name="g" type="number" min="1.05" max="1.67" step="0.01" value="1.2" /></label>
         </div>
-        <label>Ambient
+        <label data-panel="perf erosion loads">Ambient
           <select name="pa">{AMBIENTS.map((a) => <option value={a.v}>{a.t}</option>)}</select>
         </label>
         <p class="hint">γ is the effective value for the exhaust, with its particles; 1.2 is illustrative for a metallised composite propellant. Get it from your propellant's thermochemistry.</p>
       </fieldset>
-      <fieldset data-panel="perf">
-        <legend>Exit cone and propellant</legend>
+      <fieldset data-panel="perf heat">
+        <legend><span data-panel="perf">Exit cone and propellant</span><span data-panel="heat" hidden>Propellant</span></legend>
         <div class="row2">
-          <label>Cone half-angle (°)<input name="th" type="number" min="0" max="30" step="any" value="15" /></label>
+          <label data-panel="perf">Cone half-angle (°)<input name="th" type="number" min="0" max="30" step="any" value="15" /></label>
           <label>c* (m/s)<input name="cs" type="number" min="1" step="any" value="1540" /></label>
         </div>
       </fieldset>
@@ -66,6 +67,18 @@ const AMBIENTS = [
         <p class="hint">The pressure acts over the area inside the seal that closes the nozzle joint. Loads are at the chamber pressure above, without factors: enter MEOP for the design load.</p>
         <p class="hint">The proof test pressure is your programme's proof factor times MEOP. It comes from your governing requirement, not from this site. Without it, the plugged-throat load is at the chamber pressure above.</p>
         <p class="hint example-note" data-example-note hidden></p>
+      </fieldset>
+      <fieldset data-panel="heat" hidden>
+        <legend>Gas and wall</legend>
+        <div class="row2">
+          <label>Flame temperature (K)<input name="tc" type="number" min="300" step="any" value="3100" /></label>
+          <label>Surface of the wall (K)<input name="tw" type="number" min="200" step="any" value="2300" /></label>
+          <label>Chamber diameter (mm)<input name="dc" type="number" min="1" step="any" value="300" /></label>
+          <label>Radius of the throat contour (mm)<input name="rr" type="number" min="1" step="any" value="50" /></label>
+          <label>Effective emissivity<input name="ee" type="number" min="0" max="1" step="0.05" value="0.8" /></label>
+        </div>
+        <p class="hint">The temperatures are illustrative. The surface of a liner gets hot in the first moments of the burn: use the surface temperature of your material. The chamber diameter is that of the gas space at the wall that you look at. The radius of the throat contour is measured along the nozzle.</p>
+        <p class="hint">An emissivity of 0.8 covers all the heat in the entrance that the flow does not bring (NASA SP-8115). Use 1 for the back of a submerged nozzle. A small motor at a low pressure can have much less.</p>
       </fieldset>
     </form>
 
@@ -106,6 +119,18 @@ const AMBIENTS = [
           <div class="readout"><dt>Thrust</dt><dd data-r="lF">—</dd></div>
         </dl>
       </div>
+      <div data-out="heat" hidden>
+        <dl class="readouts">
+          <div class="readout primary"><dt>Heat flux at the throat</dt><dd data-r="hT">—</dd></div>
+          <div class="readout"><dt>Entrance, at 3 times the throat area</dt><dd data-r="hE">—</dd></div>
+          <div class="readout"><dt>Wall of the chamber</dt><dd data-r="hC">—</dd></div>
+          <div class="readout"><dt>End of the exit cone</dt><dd data-r="hX">—</dd></div>
+        </dl>
+        <figure class="nz-fig">
+          <svg data-heatchart role="img" aria-label="Heat flux to the wall from the chamber through the throat to the exit: the part of the flow with the range of measurements, and radiation"></svg>
+          <figcaption>Heat flux to the wall, from the chamber on the left to the exit on the right. Line: what the flow brings, by the Bartz correlation. Band: what measurements gave. Dashed: radiation, where the flow is slower than Mach 0.8. The two add up.</figcaption>
+        </figure>
+      </div>
       <ul class="pv-notes" data-notes></ul>
     </div>
   </div>
@@ -113,7 +138,8 @@ const AMBIENTS = [
     Ideal one-dimensional isentropic flow with one effective γ, frozen composition and a conical divergence loss.
     Delivered thrust coefficients are lower: two-phase flow, the boundary layer, erosion and nozzle shape cost a few per
     cent. Separation uses the Summerfield screen (exit pressure below 0.4 of ambient). The thrust coefficient follows the jet, which leaves the wall by the criterion of Kalt and Badal. Erosion assumes a neutral grain
-    and one rate law. Loads come from the momentum balance of the gas, without dynamic, thermal or TVC loads.
+    and one rate law. Loads come from the momentum balance of the gas, without dynamic, thermal or TVC loads. Heat is that of
+    the Bartz correlation and of radiation, for a surface that does not char.
   </div>
 </div>
 
@@ -124,12 +150,12 @@ const AMBIENTS = [
 </style>
 
 <script>
-  import { nozzlePoint, separatedThrust, thrustCoefficient, divergence, erodingThroat, nozzleLoads, SEPARATION_RATIO, pressureRatio, machFromArea } from '../lib/nozzle';
+  import { nozzlePoint, separatedThrust, thrustCoefficient, divergence, erodingThroat, nozzleLoads, wallHeat, SEPARATION_RATIO, pressureRatio, machFromArea } from '../lib/nozzle';
   import { wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
   // pp (proof test pressure) is a programme value: blank by default, 11.0 MPa = 1.10 × MEOP for this example only.
-  const EXAMPLE: Record<string, string> = { pc: '10', dt: '50', eps: '8', g: '1.2', pa: '0.101325', th: '15', cs: '1540', n: '0.35', tb: '8.7', er: '0.10', em: '0.8', ds: '110', nb: '12', pp: '11' };
+  const EXAMPLE: Record<string, string> = { pc: '10', dt: '50', eps: '8', g: '1.2', pa: '0.101325', th: '15', cs: '1540', n: '0.35', tb: '8.7', er: '0.10', em: '0.8', ds: '110', nb: '12', pp: '11', tc: '3100', tw: '2300', dc: '300', rr: '50', ee: '0.8' };
 
   document.querySelectorAll<HTMLElement>('[data-nzcalc]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
@@ -159,13 +185,14 @@ const AMBIENTS = [
     function run() {
       const notes: [string, string][] = [];
       if (!valid()) {
-        for (const tab of ['perf', 'erosion', 'loads']) clearTab(tab);
+        for (const tab of ['perf', 'erosion', 'loads', 'heat']) clearTab(tab);
         $('[data-notes]').innerHTML = '<li class="bad">Check the inputs: the area ratio must be at least 1, γ between 1.01 and 1.7, the cone half-angle below 45°, and the ambient pressure below the chamber pressure.</li>';
         return;
       }
       if (mode === 'perf') runPerf(notes);
       else if (mode === 'erosion') runErosion(notes);
-      else runLoads(notes);
+      else if (mode === 'loads') runLoads(notes);
+      else runHeat(notes);
       $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
     }
 
@@ -230,6 +257,23 @@ const AMBIENTS = [
       notes.push(['warn', `Size the nozzle joint for the ${pp !== null ? 'proof' : 'pressure'} test as well as for the firing: with the throat plugged, it carries ${kN(L.test)}, not ${kN(L.joint)}. These loads have no factors: apply your programme's factors in the <a href="../../joints/bolted-joints/#calculator">bolted-joint calculator</a>.`]);
       notes.push(['', `The joint load is ${f(L.joint / L.point.thrust, 1)} times the thrust. Most of the pressure load on the nozzle closes back into the case; only the thrust goes to the vehicle (see <a href="../../joints/load-paths/#follow-the-pressure">Load paths</a>).`]);
       notes.push(['', 'The exit cone attachment carries the forward load above, plus the side loads of separation at ignition and tail-off, and the TVC loads on a movable nozzle. The model does not include them.']);
+    }
+
+    function runHeat(notes: [string, string][]) {
+      const b = base(), tc = val('tc'), tw = val('tw'), dc = val('dc'), rc = val('rr'), ee = val('ee'), a0 = (dc / b.dt) ** 2;
+      const bad = !(b.cStar > 0 && tc > 0 && rc > 0 && ee >= 0 && ee <= 1) ? 'Check the inputs: c*, the flame temperature and the radius must be above zero, and the emissivity from 0 to 1.' : !(tw > 0 && tw < tc) ? 'The surface of the wall must be colder than the flame.' : !(a0 > 1) ? 'The chamber must be wider than the throat.' : '';
+      if (bad) { clearTab('heat'); notes.push(['bad', bad]); return; }
+      const i = { pc: b.pc, dt: b.dt, gas: { gamma: b.g, cStar: b.cStar, tFlame: tc }, tw, rc, emissivity: ee }, at = (ratio: number, sup: boolean) => wallHeat(i, ratio, sup), MW = (v: number, d = 1) => f(Math.max(0, v) / 1e6, d);
+      const q = { hT: at(1, true), hE: at(3, false), hC: at(a0, false), hX: at(b.eps, true) }, range = (x: ReturnType<typeof at>) => `${MW(x.low)} to ${MW(x.high)} with the flow as measured`;
+      r('hT').innerHTML = `${MW(q.hT.total)} MW/m² <small>film coefficient ${f(q.hT.h / 1000, 1)} kW/m²K · ${range(q.hT)}</small>`;
+      for (const k of ['hE', 'hC'] as const) r(k).innerHTML = k === 'hE' && a0 < 3 ? '— <small>this chamber is not that wide</small>' : `${MW(q[k].total)} MW/m² <small>flow ${MW(q[k].flow, 2)}, radiation ${MW(q[k].glow, 2)} (${f(100 * q[k].share, 0)}%) · ${range(q[k])}</small>`;
+      r('hX').innerHTML = `${MW(q.hX.total)} MW/m² <small>film coefficient ${f(q.hX.h / 1000, 1)} kW/m²K · ${range(q.hX)}</small>`;
+      drawHeat(at, a0, b.eps);
+      notes.push(['warn', `Do not scale the heat at the throat with (A<sub>t</sub>/A)<sup>0.9</sup> to size the insulation of the case. That gives ${MW(q.hT.flow * a0 ** -0.9, 2)} MW/m² at the wall of the chamber. With radiation it is ${MW(q.hC.total, 2)} MW/m², and up to ${MW(q.hC.high, 2)} MW/m² with the most that the flow was measured to bring.`]);
+      notes.push(['', `For a thermal model of the wall, use a film coefficient of ${f(q.hC.film / 1000, 1)} kW/m²K in the chamber and ${f(q.hT.film / 1000, 1)} kW/m²K at the throat, with the gas at ${tc} K. Both include radiation. The <a href="../transient-thermal/#calculator">transient thermal calculator</a> takes them.`]);
+      notes.push(['', 'The values are for a surface that does not char. Gas that leaves a charring liner keeps some of the heat away, and charring itself takes up heat. Size a liner from measured erosion and char depths.']);
+      if (a0 < 4) notes.push(['warn', 'This chamber is narrow. In a chamber with 1.6 times the area of the throat, the heat in front of the throat was measured well above the formula, and above the band of the chart.']);
+      if (q.hX.flow < 0) notes.push(['', 'At the end of the cone, the wall is hotter than the temperature that the gas gives to it, so no heat goes in there.']);
     }
 
     // C_F against the area ratio, log scale, with the separation band and the design point
@@ -338,11 +382,29 @@ const AMBIENTS = [
       svg.innerHTML = out.join('');
     }
 
+    // heat flux along the nozzle: the logarithm of the area ratio, falling to the throat and climbing behind it
+    function drawHeat(at: (ratio: number, sup: boolean) => ReturnType<typeof wallHeat>, a0: number, eps: number) {
+      const svg = root.querySelector<SVGSVGElement>('[data-heatchart]')!, slim = (svg.clientWidth || 560) < 470;
+      const W = Math.round(Math.min(640, Math.max(280, svg.clientWidth || 560))), H = slim ? 306 : 284, L = 36, R = 12, T = slim ? 74 : 54, B = 46, u0 = -Math.log(a0), u1 = Math.log(Math.max(1.05, eps));
+      const X = (u: number) => L + ((u - u0) / (u1 - u0)) * (W - L - R), pts = [...Array.from({ length: 81 }, (_, k) => u0 * (1 - k / 80)), ...Array.from({ length: 40 }, (_, k) => (u1 * (k + 1)) / 40)].map((u) => ({ u, q: at(Math.exp(Math.abs(u)), u > 0) }));
+      const top = Math.max(...pts.map(({ q }) => Math.max(q.seen[1] * q.flow, q.flow, q.glow))) / 1e6, step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].find((s) => top / s <= 6) ?? 100, yMax = Math.ceil((top * 1.04) / step) * step, Y = (v: number) => T + (H - T - B) * (1 - Math.max(0, v) / 1e6 / yMax);
+      const out: string[] = [], txt = (x: number, y: number, s: string, fill = 'var(--rd-muted)', a = 'middle') => out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" font-size="12" fill="${fill}">${s}</text>`), way = (v: (q: ReturnType<typeof wallHeat>) => number, p = pts) => p.map(({ u, q }, k) => `${k ? 'L' : 'M'}${X(u).toFixed(1)},${Y(v(q)).toFixed(1)}`).join('');
+      for (let k = 0; k <= Math.round(yMax / step); k++) { const v = k * step; out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v * 1e6).toFixed(1)}" y2="${Y(v * 1e6).toFixed(1)}" stroke="var(--rd-line)"/>`); txt(L - 6, Y(v * 1e6) + 4, step < 1 ? v.toFixed(1) : String(v), 'var(--rd-muted)', 'end'); }
+      let last = -99; for (const e of [100, 30, 10, 3, 1]) { const u = -Math.log(e); if (u < u0 - 1e-9) continue; const x = X(u); if (x - last < 24) continue; last = x; if (e > 1) out.push(`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-line)"/>`); txt(x, H - B + 16, String(e)); }
+      for (const e of [3, 10, 30, 100]) { const x = X(Math.log(e)); if (Math.log(e) > u1 + 1e-9 || x - last < 24) continue; last = x; out.push(`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-line)"/>`); txt(x, H - B + 16, String(e)); }
+      out.push(`<path d="${way((q) => q.seen[1] * q.flow)}${way((q) => q.seen[0] * q.flow, [...pts].reverse()).replace('M', 'L')}Z" fill="var(--rd-blue)" fill-opacity="0.22"/>`, `<line x1="${X(0).toFixed(1)}" x2="${X(0).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--rd-muted)" stroke-dasharray="3 4"/>`);
+      out.push(`<path d="${way((q) => q.flow)}" fill="none" stroke="var(--rd-blue)" stroke-width="2.4"/>`, `<path d="${way((q) => q.glow, pts.filter(({ q }) => q.glow > 0))}" fill="none" stroke="var(--rd-hot)" stroke-width="2.2" stroke-dasharray="6 4"/>`);
+      const key: [string, string][] = [['<line x1="0" x2="20" y1="-4" y2="-4" stroke="var(--rd-blue)" stroke-width="2.4"/>', 'flow, by the formula'], ['<rect x="0" y="-9" width="20" height="10" fill="var(--rd-blue)" fill-opacity="0.22"/>', 'flow, as measured'], ['<line x1="0" x2="20" y1="-4" y2="-4" stroke="var(--rd-hot)" stroke-width="2.2" stroke-dasharray="6 4"/>', 'radiation']];
+      let kx = L, ky = 12; for (const [mark, s] of key) { const w = 26 + 7.3 * s.length + 16; if (kx + w > W + 10 && kx > L) { kx = L; ky += 18; } out.push(`<g transform="translate(${kx.toFixed(1)},${ky})">${mark}</g>`); txt(kx + 26, ky, s, 'var(--rd-ink)', 'start'); kx += w; }
+      txt(4, T - 12, 'MW/m²', 'var(--rd-ink)', 'start'); txt(X(0), T - 6, 'throat', 'var(--rd-ink)'); txt((L + W - R) / 2, H - 8, 'area ratio A/A<tspan dy="4" font-size="11.5">t</tspan><tspan dy="-4">, chamber → exit</tspan>', 'var(--rd-ink)');
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = out.join('');
+    }
+
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
     tabs.forEach((b) => b.addEventListener('click', () => {
       mode = b.dataset.tab!;
       tabs.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-      root.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => (el.hidden = el.dataset.panel !== mode));
+      root.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => (el.hidden = !el.dataset.panel!.split(' ').includes(mode)));
       root.querySelectorAll<HTMLElement>('[data-out]').forEach((el) => (el.hidden = el.dataset.out !== mode));
       run();
     }));

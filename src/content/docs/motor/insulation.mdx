@@ -257,7 +257,9 @@ $$
 
 There is also a **minimum gauge** for manufacture and handling. The safety factor on the affected depth comes from the
 requirements of your programme. It is often different for each region. It is larger where the uncertainty is larger,
-for example at the aft dome. Check an as-designed thickness against each requirement: SF × MAD, the bondline limit for each after-burnout assumption, and the minimum gauge. The calculator (ADVANCED) does this check and gives the margin in millimetres. Its safety factor field starts empty.
+for example at the aft dome. As a public guide, a new motor usually gets 25 to 50% more thickness than was calculated for
+the worst case (NASA SP-8093, p. 39). The heat to the wall is the least sure part of the calculation: see
+[Nozzle design](../nozzle/#where-the-heat-goes). Check an as-designed thickness against each requirement: SF × MAD, the bondline limit for each after-burnout assumption, and the minimum gauge. The calculator (ADVANCED) does this check and gives the margin in millimetres. Its safety factor field starts empty.
 
 <Adv label="Calculator and worked example: EPDM on steel">
 
@@ -332,8 +334,8 @@ Select in this sequence:
 - **Erosion is an input, not a prediction.** It depends on the local velocity, particle impact, pressure, aluminium
   content of the propellant and char strength of the material. Use measured rates.
 - **2-D effects** at joints, flaps, grain terminations and the nozzle entrance can be the largest effects locally.
-- **Nozzle throats** erode much faster than case insulation, and this changes the chamber pressure. The planned nozzle
-  page will cover this.
+- **Nozzle throats** erode much faster than case insulation, and this changes the chamber pressure: see
+  [Throat erosion](../nozzle/#throat-erosion).
 
 ## On the drawing
 
@@ -348,7 +350,7 @@ Select in this sequence:
 
 ## References and further reading
 
-- NASA SP-8093, *Solid Rocket Motor Internal Insulation* (1976).
+- NASA SP-8093, *Solid Rocket Motor Internal Insulation* (1976) (free on NTRS, 19770023227) (the margin of a new motor: p. 39).
 - NASA SP-8115, *Solid Rocket Motor Nozzles* (1975).
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017) (chapters on solid motor components
   and nozzles).

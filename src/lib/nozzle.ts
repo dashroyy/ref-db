@@ -1,6 +1,6 @@
 // Solid rocket motor nozzle: ideal (isentropic, one-dimensional) performance with a conical divergence loss, the
 // flow-separation screen, the thrust once the jet has left the wall, throat erosion and what it does to the pressure, thrust and burn of a neutral grain, the
-// convective heat-transfer profile (Bartz area scaling) and the axial loads on the nozzle parts.
+// heat to the wall (the Bartz correlation, how far measurements lie from it, and radiation) and the axial loads on the nozzle parts.
 // Units: MPa, mm, s, N. Shown and derived on /motor/nozzle/. Screening only.
 
 const G0 = 9.80665;
@@ -205,3 +205,49 @@ export function nozzleLoads(i: NozzleInputs & { ds: number; pTest?: number }) {
  */
 export const heatRatio = (areaRatioHere: number) => areaRatioHere ** -0.9;
 export const throatHeatScaling = (pc: number, dt: number, pcRef: number, dtRef: number) => (pc / pcRef) ** 0.8 * (dt / dtRef) ** -0.2;
+
+/** What the heat transfer needs of the gas: the ratio of specific heats, c* (m/s) and the flame temperature (K). */
+export interface HotGas { gamma: number; cStar: number; tFlame: number }
+/** Gas constant, J/kg·K, that makes c* and the flame temperature agree. */
+export const gasConstant = (P: HotGas) => (P.cStar ** 2 * P.gamma * (2 / (P.gamma + 1)) ** ((P.gamma + 1) / (P.gamma - 1))) / P.tFlame;
+/**
+ * The gas in the chamber as Bartz took it for a first estimate: specific heat (J/kg·K), Prandtl number, molar mass (g/mol) and
+ * viscosity (Pa·s). The viscosity is his 46.6·10⁻¹⁰·√M·T^0.6 lb/in·s with T in °R (report of 1963, p. 33), in SI units.
+ */
+export function gasProperties(P: HotGas) {
+  const g = P.gamma, R = gasConstant(P), MW = 8314.5 / R;
+  return { R, cp: (g * R) / (g - 1), Pr: (4 * g) / (9 * g - 5), MW, mu: 1.184e-7 * Math.sqrt(MW) * P.tFlame ** 0.6 };
+}
+/** Heat transfer coefficient at the throat, W/m²K (p in MPa, throat in mm), by the Bartz correlation without its two small factors: the curvature of the throat and σ. The motor of the game uses this form. */
+export function throatFilm(p: number, throatD: number, P: HotGas) {
+  const q = gasProperties(P);
+  return ((0.026 / (throatD / 1000) ** 0.2) * (q.mu ** 0.2 * q.cp) / q.Pr ** 0.6) * ((p * 1e6) / P.cStar) ** 0.8;
+}
+/** σ of the Bartz correlation: the change of the properties from the gas (total temperature t0) to a wall at tw, both in K (1963, eq. 49, with a viscosity that goes as T^0.6). */
+export const propertyFactor = (tw: number, t0: number, M: number, g: number) => { const k = 1 + ((g - 1) / 2) * M * M; return 1 / (((tw / t0) * k + 1) / 2) ** 0.68 / k ** 0.12; };
+
+/**
+ * Measured heat transfer ÷ the correlation, lowest and highest, from D. R. Bartz, "Turbulent boundary-layer heat transfer from rapidly
+ * accelerating flow of rocket combustion gases and of heated air", Jet Propulsion Laboratory, December 1963 (NTRS 19650013685): at the throat and in
+ * the cone 0.7 to 1 (pp. 57 and 66), at the wall of a chamber with 8 times the area of the throat nearly 2 (p. 64, fig. 32), and close to 1 with 4 times
+ * the area (p. 63, fig. 31). Between the throat and an area ratio of 8 the range changes in even steps on a log scale, which is our assumption.
+ */
+export function measuredFilm(ratio: number, supersonic: boolean): [number, number] {
+  const k = supersonic ? 0 : Math.min(1, Math.log(Math.max(1, ratio)) / Math.log(8)); return [0.7 ** (1 - k), 2 ** k];
+}
+/** Radiation counts below this Mach number (NASA SP-8115, p. 82). In the entrance an effective emissivity of 0.8 covers all the heat that the flow does not bring (p. 106). */
+export const GLOW_MACH = 0.8, GLOW = 0.8;
+const STEFAN = 5.670374e-8; // W/m²K⁴
+
+export interface WallHeatInputs { pc: number; dt: number; gas: HotGas; tw: number; rc?: number; emissivity?: number } // MPa, mm, gas, surface temperature (K), radius of the throat contour (mm)
+/**
+ * Heat to the wall at an area ratio A/At, before or behind the throat, W/m². The flow brings h·(T_aw − T_w), with h from the whole Bartz correlation
+ * and the temperature T_aw that a wall without cooling would take (recovery factor ∛Pr). Where the flow is slow, radiation adds
+ * ε·σ·(T_c⁴ − T_w⁴) (NASA SP-8093, eq. 6). For a surface that does not char: gas that leaves a charring liner takes heat away from the wall.
+ */
+export function wallHeat(i: WallHeatInputs, ratio: number, supersonic: boolean) {
+  const { gamma: g, tFlame: t0 } = i.gas, M = machFromArea(ratio, g, supersonic), k = 1 + ((g - 1) / 2) * M * M, taw = (t0 * (1 + Math.cbrt(gasProperties(i.gas).Pr) * (k - 1))) / k;
+  const h = throatFilm(i.pc, i.dt, i.gas) * (i.dt / (i.rc ?? i.dt)) ** 0.1 * heatRatio(ratio) * propertyFactor(i.tw, t0, M, g);
+  const flow = h * (taw - i.tw), glow = M < GLOW_MACH ? (i.emissivity ?? GLOW) * STEFAN * (t0 ** 4 - i.tw ** 4) : 0, seen = measuredFilm(ratio, supersonic);
+  return { M, taw, h, flow, glow, total: flow + glow, share: glow / (flow + glow), low: seen[0] * flow + glow, high: seen[1] * flow + glow, seen, film: (flow + glow) / (t0 - i.tw) }; // film: the coefficient that gives the same heat in a thermal model, W/m²K
+}
