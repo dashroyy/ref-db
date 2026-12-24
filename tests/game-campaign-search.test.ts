@@ -1,5 +1,5 @@
 // Nobody gets round the decision of a mission. Around the strongest motors that a long search has found without it, the main choices are varied one after the other, and a better one is kept. Each variant is
-// sized for the lines of its order by the function that sizes the rivals. None that leaves the question open earns silver. The lists hold what the shop has had from the start; all metals are tried where the metal is the question.
+// sized for the lines of its order by the function that sizes the rivals. None that leaves the question open earns silver. The lists hold what the shop has had from the start; every metal is tried where the metal is the question, and every propellant where it could be an answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { answered, pointsFor, sideOf, type Side } from '../src/lib/game/campaign.ts';
@@ -9,7 +9,7 @@ import { MISSIONS, type Mission } from '../src/lib/game/missions.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { sizeMotor, type Idea } from '../src/lib/game/orders.ts';
 import { compare, weighed } from '../src/lib/game/score.ts';
-import { CASE_METALS } from '../src/lib/game/stock.ts';
+import { CASE_METALS, PROPELLANTS } from '../src/lib/game/stock.ts';
 
 /** A motor before it has sizes: what it is made of, and how close it is cut to the lines. `bf`, `heat`, `imp`: burst factor, temperature and impulse as shares of what the order asks. */
 interface Way extends Omit<Idea, 'make'> { make: Partial<Make>; bf: number; heat: number; imp: number; exit: number }
@@ -54,11 +54,12 @@ test('Select: no metal earns silver, however it is made', () => {
   assert.ok(best.p > 40 && best.p < SILVER, `${best.name}: ${best.p} of ${n}`);
 });
 test('Design: no charge of one shape gives both levels of thrust', () => {
-  const m = at(2); let n = 0; for (const { port, segments, ends } of [...PORTS, { port: star(5, 120, 60) }, { port: star(6, 104, 52) }, { port: star(6, 130, 68) }, { port: star(8, 150, 90) }, { port: slots(6, 56, 8, 130) }, { port: slots(8, 70, 10, 115) }, { port: bore(60) }]) for (const p20 of [6, 9]) {
-    const d = motorOf(way({ port, segments, ends, p20, bf: 1.05 }), m); if (!d) continue; n++; const r = review(d, undefined, m.order), miss = r.checks.filter((c) => !c.pass).map((c) => c.key); assert.ok(miss.includes('boost') || miss.includes('sustain'), JSON.stringify(port)); } assert.ok(n >= 20, String(n));
+  const m = at(2), three: Partial<Way>[] = [{ port: slots(8, 70, 10, 115) }, { port: star(6, 118, 58) }, { port: bore(80) }], [first, ...rest] = Object.keys(PROPELLANTS); let n = 0; const look = (propellant: string, { port, segments, ends }: Partial<Way>, p20: number) => {
+    const d = motorOf(way({ propellant, port, segments, ends, p20, bf: 1.05 }), m); if (!d) return; n++; const r = review(d, undefined, m.order), miss = r.checks.filter((c) => !c.pass).map((c) => c.key); assert.ok(miss.includes('boost') || miss.includes('sustain'), `${propellant} ${JSON.stringify(port)}`); };
+  for (const v of [...PORTS, { port: star(5, 120, 60) }, { port: star(6, 104, 52) }, { port: star(6, 130, 68) }, { port: star(8, 150, 90) }, { port: slots(6, 56, 8, 130) }, { port: slots(8, 70, 10, 115) }, { port: bore(60) }]) for (const p20 of [6, 9]) look(first, v, p20); assert.ok(n >= 20, String(n)); for (const propellant of rest) for (const v of three) look(propellant, v, 9);
 });
 test('Verify: a motor that is sized at +20 °C misses a line at the ends of the range', () => {
-  const m = at(5), o = m.order; let n = 0; for (const propellant of ['a', 'b', 'd']) for (const caseMat of ['d6ac', 's4130', 'aluminium']) {
+  const m = at(5), o = m.order; let n = 0; for (const propellant of Object.keys(PROPELLANTS)) for (const caseMat of ['d6ac', 's4130', 'aluminium']) {
     const d = motorOf(way({ propellant, caseMat, make: { route: routesFor(caseMat)[0], look: 'ut', proof: 0, charge: 'xray' }, imp: 1.02 }), m, [20, 20]); if (!d) continue; const bb = burnBackOf(d); if (!review(d, bb, { ...o, tCold: 20, tHot: 20 }).pass) continue; n++; assert.ok(!review(d, bb, o).pass, `${propellant} ${caseMat}`); }
   assert.ok(n >= 6, String(n));
 });
