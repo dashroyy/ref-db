@@ -1,60 +1,103 @@
 // The weekly table on the page: joining and leaving it, the table, and sending a delivered motor. Without an address of the service there is none. No company, name or motor is sent before the player has joined.
-import { COUNTED, MOST, slotFor, slotsOf, type Place, type Slot, type Table, type Told } from '../lib/game/league.ts';
+// A delivered motor goes on a list in this browser first (src/lib/game/waiting.ts), and only an answer of the service takes it off again. What the service will never take is told on the page, until the player has seen it.
+import { COUNTED, MOST, NEVER, slotNear, slotsOf, worth, type Shown, type Slot, type Table, type Told } from '../lib/game/league.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
-import { h } from './dom.ts';
+import type { ScoreLine } from '../lib/game/score.ts';
+import { ROOM, drop, put, readWaiting, type Waiting } from '../lib/game/waiting.ts';
+import { h, morph } from './dom.ts';
 import { sayOnline } from './online.ts';
 
-const KEY = 'refdb-motor-league', NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], DAY = 864e5;
-/** What this browser keeps: the secret that makes the row the player's own, the name and mark that the table has (`as`), and the motors that could not be sent yet, one for each contract. */
-interface Kept { token: string; tag: string; as: string; joined: boolean; wait: { code: string; v: number; design: MotorDesign }[] }
+const KEY = 'refdb-motor-league', DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], NAMES = DAYS.map((d) => d.slice(0, 3)), DAY = 864e5, AGAIN = 9e5;
+/** What this browser keeps: the secret that makes the row the player's own, the name and logo that the table has (`as`), the motors that wait to be sent, and what is still to be said of motors that will never be taken. */
+interface Kept { token: string; tag: string; as: string; joined: boolean; wait: Waiting[]; lost: string[] }
+/** Why something was not done, in words that can be shown. `never`: this motor will not be taken later either. `stop`: there is no use in asking for the next one now. `looks`: the table does not take the name or the logo. */
+type Refusal = Error & { never?: boolean; stop?: boolean; looks?: boolean };
 function read(text: string | null): Kept {
   let q: Partial<Kept> = {}; try { q = JSON.parse(text ?? '{}') ?? {}; } catch { /* as if there were nothing */ }
-  return { token: typeof q.token === 'string' && /^[0-9a-f]{32}$/.test(q.token) ? q.token : '', tag: typeof q.tag === 'string' ? q.tag.slice(0, 12) : '', as: typeof q.as === 'string' ? q.as : '', joined: q.joined === true && !!q.token, wait: Array.isArray(q.wait) ? q.wait.filter((w) => w && typeof w.code === 'string' && w.design).slice(-7) : [] };
+  return { token: typeof q.token === 'string' && /^[0-9a-f]{32}$/.test(q.token) ? q.token : '', tag: typeof q.tag === 'string' ? q.tag.slice(0, 12) : '', as: typeof q.as === 'string' ? q.as : '', joined: q.joined === true && !!q.token, wait: readWaiting(q.wait), lost: Array.isArray(q.lost) ? q.lost.filter((t) => typeof t === 'string').slice(-ROOM) : [] };
 }
 export interface LeagueHooks { service: string; company(): { name: string; mark: unknown }; mark(v: unknown, size: number): Node; take(s: Slot, done: () => void): void; /** Asks for the name of the company, and goes on when it has one. */ found(then: () => void): void; best(code: string): number | null; now?(): number }
 const pts = (v: number) => v.toFixed(1), left = (ms: number) => { const m = Math.max(0, Math.ceil(ms / 6e4)), d = Math.floor(m / 1440), hrs = Math.floor((m % 1440) / 60); return d ? `${d} ${d === 1 ? 'day' : 'days'} ${hrs} h` : hrs ? `${hrs} h ${m % 60} min` : `${m} min`; };
 
+/** The name in `as`. */
+const asOf = (as: string) => { try { const v = JSON.parse(as); return Array.isArray(v) && typeof v[0] === 'string' ? v[0] : ''; } catch { return ''; } };
+
 export function makeLeague(hooks: LeagueHooks) {
-  const now = hooks.now ?? Date.now, on = !!hooks.service; let mem = read(null), kept = true, table: Table | null = null, at = 0, wrong = '', box: HTMLElement | null = null, busy = false;
+  const now = hooks.now ?? Date.now, on = !!hooks.service; let mem = read(null), kept = true, table: Table | null = null, at = 0, nth = 0, wrong = '', refused = '', later = '', told: string[] = [], box: HTMLElement | null = null, busy = false, timer: ReturnType<typeof setTimeout> | undefined;
   const mine = () => { if (kept) try { mem = read(localStorage.getItem(KEY)); } catch { kept = false; } return mem; }, keep = (k: Partial<Kept>) => { mem = { ...mine(), ...k }; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { kept = false; } };
-  /** One question to the service. It throws words that can be shown. */
+  /** One question to the service. It throws a refusal. */
   const ask = async <T>(what: string, body?: object, fresh = false): Promise<T> => {
-    let r: Response; try { r = await fetch(`${hooks.service}/${what}`, { method: body ? 'POST' : 'GET', cache: fresh ? 'reload' : 'default', ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20_000) }); } catch { throw Object.assign(new Error('The table cannot be reached now.'), { again: true }); }
-    const a = await r.json().catch(() => null) as (T & { error?: string }) | null; if (!r.ok || !a) throw Object.assign(new Error(a?.error ?? 'The table is not available now.'), { again: r.status >= 500 || r.status === 429 || !a }); return a;
+    const no = (text: string, how: Partial<Refusal> = {}): Refusal => Object.assign(new Error(text), how);
+    let r: Response; try { r = await fetch(`${hooks.service}/${what}`, { method: body ? 'POST' : 'GET', cache: fresh ? 'reload' : 'default', ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20_000) }); } catch { throw no('The table cannot be reached now.', { stop: true }); }
+    const a = await r.json().catch(() => null) as (T & { error?: string }) | null; if (!r.ok || !a) throw a?.error ? no(a.error, { never: r.status === NEVER, stop: r.status === 429, looks: r.status === 409 || r.status === 422 }) : no('The table is not available now.', { stop: true }); return a;
   };
-  const who = () => { const c = hooks.company(); return { token: mine().token, name: c.name, mark: c.mark }; }, looks = () => { const c = hooks.company(); return JSON.stringify([c.name, c.mark]); };
-  const load = async (fresh = false) => { if (!on || (!fresh && table && now() - at < 6e4)) return; try { table = await ask<Table>('week', undefined, fresh); at = now(); wrong = ''; } catch (e) { wrong = (e as Error).message; } paint(); };
-
-  /** A batch has been accepted. If its contract is one of this week and the player has joined, the motor goes to the table. Null: nothing to say. */
-  const deliver = async (code: string, design: MotorDesign): Promise<string | null> => {
-    const s = on ? slotFor(code, now()) : null; if (!s) return null; if (!mine().joined) return 'This is a contract of the weekly table. Join the table on the page “This week” to be on it.';
-    const { name: _n, ...plain } = design, item = { code: s.code, v: GENERATOR, design: plain as MotorDesign }; // the name of a motor is the player's own words, and the table has no use for it
-    try { const t = await ask<Told>('result', { ...who(), ...item }); keep({ wait: mine().wait.filter((w) => w.code !== s.code) }); table = null; void load(true); return `Weekly table: ${pts(t.points)} points for this motor${t.best > t.points ? `, and ${pts(t.best)} from an earlier one count` : ''}. ${t.place ? `You are in place ${t.place} of ${t.count} with ${pts(t.total)}.` : ''}`.trim(); }
-    catch (e) { if (!(e as { again?: boolean }).again) return `Weekly table: ${(e as Error).message}`; keep({ wait: [...mine().wait.filter((w) => w.code !== s.code), item].slice(-7) }); return `Weekly table: ${(e as Error).message} Your motor is kept, and goes there the next time that you open the table.`; }
+  /** What changes the table goes one after the other, so that no motor arrives after its company has left. */
+  let last: Promise<unknown> = Promise.resolve(); const inTurn = <T>(f: () => Promise<T>): Promise<T> => { const p = last.then(f); last = p.catch(() => {}); return p; };
+  const who = () => { const c = hooks.company(); return { token: mine().token, name: c.name, mark: c.mark }; }, looks = () => { const c = hooks.company(); return JSON.stringify([c.name, c.mark]); }, words = (no: Refusal) => `${no.message}${no.looks ? ' The button “Name and logo” is at the top of this window.' : ''}`;
+  const load = async (fresh = false) => {
+    if (on && (fresh || !table || now() - at >= 6e4)) {
+      const n = ++nth; let got: Table | null = null, no = ''; try { got = await ask<Table>('week', undefined, fresh); if (!fresh && got.ends <= now()) got = await ask<Table>('week', undefined, true); /* that was a copy from before Monday */ } catch (e) { no = (e as Error).message; }
+      if (n !== nth) return; /* a later question has the newer answer */ wrong = no; if (got) { table = got; at = now(); }
+    } paint();
   };
-  /** What could not be sent before. */
-  const flush = async () => { let sent = false; for (const w of mine().joined ? mine().wait : []) { if (!slotFor(w.code, now()) || w.v !== GENERATOR) { keep({ wait: mine().wait.filter((q) => q.code !== w.code) }); continue; } try { await ask('result', { ...who(), ...w }); sent = true; } catch (e) { if ((e as { again?: boolean }).again) break; } keep({ wait: mine().wait.filter((q) => q.code !== w.code) }); } return sent; };
-  /** The company has a new name or mark. */
-  const renamed = async () => { if (!on || !mine().joined || !hooks.company().name || mine().as === looks()) return; try { const as = looks(); await ask('company', who()); keep({ as }); await load(true); } catch (e) { wrong = `${(e as Error).message} Until then the table shows the old name.`; paint(); } };
 
-  const join = async () => { if (busy) return; if (!hooks.company().name) return hooks.found(() => { if (hooks.company().name) void join(); }); busy = true; wrong = ''; paint(); if (!mine().token) keep({ token: [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('') }); try { const as = looks(), { tag } = await ask<{ tag: string }>('company', who()); keep({ joined: true, tag, as }); await load(true); } catch (e) { wrong = (e as Error).message; } busy = false; paint(); };
-  const leave = async () => { if (busy || !confirm('Leave the weekly table? Your company and all of its points are deleted there. Your career here stays.')) return; busy = true; try { await ask('leave', { token: mine().token }); keep({ token: '', tag: '', as: '', joined: false, wait: [] }); await load(true); } catch (e) { wrong = (e as Error).message; } busy = false; paint(); };
+  /** The days of the contracts of these motors, in words. */
+  const days = (list: Waiting[]) => [...new Set(list.map((w) => { const s = slotNear(w.code, now()); return s ? DAYS[(new Date(s.date).getUTCDay() + 6) % 7] : 'an earlier week'; }))].join(', ').replace(/, ([^,]*)$/, ' and $1'), motors = (list: Waiting[]) => `${list.length === 1 ? 'motor' : 'motors'} for ${days(list)}`;
+  /** The motors whose debrief waits for an answer (null), and the answers to them. */
+  const asked = new Map<string, Told | Refusal | null>();
+  /** Sends the motors that wait, the oldest first. True if the table has changed. `joining`: motors of a week that was over before the player joined go without a word, because the page has promised nothing for them. */
+  const flush = (joining = false) => inTurn(async () => {
+    let halt: Refusal | null = null, news = false; later = ''; clearTimeout(timer);
+    for (const w of mine().joined ? mine().wait : []) {
+      const a: Told | Refusal = halt ?? await ask<Told>('result', { ...who(), code: w.code, v: w.v, design: w.design }).catch((e: Refusal) => e), no: Refusal | null = a instanceof Error ? a : null, text = JSON.stringify(w), here = asked.get(text) === null;
+      if (here) asked.set(text, a); if (no?.stop) halt = no; if (no && !no.never) { later = words(no); continue; } news ||= !no;
+      keep({ wait: drop(mine().wait, w), lost: [...mine().lost, ...(no && !here && (!joining || slotNear(w.code, now())?.open) ? [`Your ${motors([w])} is not on the table. ${no.message}`] : [])] });
+    }
+    if (mine().joined && mine().wait.length) timer = setTimeout(() => void update(), AGAIN); return news;
+  });
+  /** Brings the table up to date with this browser: when the page is opened, when the company has a new name or logo, and from time to time while a motor waits. The name goes first, because it can be the reason why a motor waits. */
+  let soon: Promise<void> | null = null; const update = () => (soon ??= Promise.resolve().then(async () => { /* asked for twice at once, by the tab and by the new name, it runs once */
+    soon = null; if (!on) return; if (!mine().joined) { refused = ''; return paint(); }
+    const news = await inTurn(async () => {
+      const as = looks(); refused = ''; if (!mine().joined || !hooks.company().name || mine().as === as) return false;
+      try { await ask('company', who()); keep({ as }); return true; } catch (e) { refused = `${words(e as Refusal)} For now the table shows the old name and logo.`; return false; }
+    });
+    if ((await flush()) || news) await load(true); else paint();
+  }));
 
-  const row = (r: Place) => h('tr', { className: r.tag === mine().tag ? 'own' : '' }, h('td', { className: 'n' }, String(r.place)), h('th', { scope: 'row' } as never, h('span', {}, hooks.mark(r.mark, 22), h('b', {}, r.name), ...(r.tag === mine().tag ? [h('small', {}, 'you')] : []))), ...r.days.map((p) => h('td', { className: 'n day' }, p === null ? '–' : pts(p))), h('td', { className: 'n sum' }, pts(r.points)));
+  /** A batch has been accepted. If its contract is one of the table, the motor goes there. `lines`: its score against the rival. The words for the debrief, or null if there is nothing to say. */
+  const deliver = async (code: string, design: MotorDesign, lines: ScoreLine[]): Promise<string | null> => {
+    const s = on ? slotNear(code, now()) : null; if (!s) return null;
+    const { name: _n, ...plain } = design, m: Waiting = { code: s.code, v: GENERATOR, points: worth(lines), design: plain as MotorDesign }; // the name of a motor is the player's own words, and the table has no use for it
+    const list = put(mine().wait, m), goes = list.includes(m) ? m : list.find((w) => w.code === m.code && w.v === m.v && w.points! >= m.points!)!, text = JSON.stringify(goes); keep({ wait: list }); /* `goes`: a better one can be waiting already */ if (!mine().joined) return s.open ? 'This is a contract of the weekly table. Join the table on the page “This week” before the week is over, and this motor goes there too.' : null;
+    asked.set(text, null); await flush(); const a = asked.get(text); if (!a) return null; if (a instanceof Error) return `Weekly table: ${a.message}${a.never ? '' : ' Your motor is kept. The game sends it again by itself, until the week is over.'}`;
+    void load(true); const own = goes === m ? a.points : m.points!; return `Weekly table: ${pts(own)} points for this motor, without your call${a.best > own ? `, and ${pts(a.best)} from an earlier one count` : ''}. ${a.place ? `You are in place ${a.place} of ${a.count} with ${pts(a.total)}.` : ''}`.trim();
+  };
+
+  const join = async () => {
+    if (busy) return; if (!hooks.company().name) return hooks.found(() => { if (hooks.company().name) void join(); }); busy = true; refused = ''; paint(); if (!mine().token) keep({ token: [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('') });
+    try { await inTurn(async () => { const as = looks(), { tag } = await ask<{ tag: string }>('company', who()); keep({ joined: true, tag, as }); }); await flush(true); await load(true); } catch (e) { refused = words(e as Refusal); } busy = false; paint();
+  };
+  const leave = async () => {
+    if (busy || !confirm(`Leave the weekly table? Your company and all of its points are deleted there${mine().wait.length ? ', and the motors that wait are not sent' : ''}. Your career here stays.`)) return; busy = true; paint();
+    try { await inTurn(async () => { await ask('leave', { token: mine().token }); keep({ token: '', tag: '', as: '', joined: false, wait: [], lost: [] }); }); refused = later = ''; told = []; clearTimeout(timer); await load(true); } catch (e) { refused = (e as Error).message; } busy = false; paint();
+  };
+
+  const row = (r: Shown) => h('tr', { className: r.tag === mine().tag ? 'own' : '' }, h('td', { className: 'n' }, String(r.place)), h('th', { scope: 'row' } as never, h('span', {}, hooks.mark(r.mark, 22), h('b', { title: r.name }, r.name), ...(r.tag === mine().tag ? [h('small', {}, 'you')] : []))), ...r.days.map((p) => h('td', { className: 'n day' }, p === null ? '–' : pts(p))), h('td', { className: 'n sum' }, pts(r.points)));
   const paint = () => {
-    if (!box?.isConnected) return; const t = now(), me = mine(), rows = table?.rows ?? [], week = slotsOf(table?.week ?? weekNow(), t), focus = (document.activeElement as HTMLElement | null)?.id;
-    box.hidden = false; box.replaceChildren(
+    if (!box?.isConnected) return; const t = now(), me = mine(), mineNow = me.wait.filter((w) => slotNear(w.code, t)?.open), rows = table?.rows ?? [], week = slotsOf(table?.week ?? weekNow(), t), here = box.contains(document.activeElement), idle = busy ? { 'aria-disabled': 'true' } : {};
+    box.hidden = false; morph(box, [
       h('div', { className: 'lead' }, h('h3', {}, 'Weekly table'), h('p', { className: 'hint' }, `Starts again from nothing in ${left(week0(week) + 7 * DAY - t)}`)), h('p', { id: 'lg-online', className: 'hint' }, sayOnline()),
       h('p', {}, `Seven contracts, one opens each day, the same for every company. Your best ${COUNTED} count, up to ${MOST} points. The points are those of your bid against the rival’s; your call is left out, because the table cannot check it.`),
       h('ol', { className: 'slots' }, ...week.map((s, i) => { const b = hooks.best(s.code); return h('li', { className: s.open ? '' : 'shut' }, h('b', {}, NAMES[i]), h('small', {}, `Level ${s.level}`), s.open ? h('button', { type: 'button', textContent: b === null ? 'Open' : 'Again', 'aria-label': `${b === null ? 'Open' : 'Again'}: contract of ${NAMES[i]}, level ${s.level}`, onclick: (e: Event) => { const b_ = e.currentTarget as HTMLButtonElement, was = b_.textContent; b_.textContent = 'Wait …'; b_.disabled = true; hooks.take(s, () => { b_.textContent = was; b_.disabled = false; }); } }) : h('small', {}, 'Not open yet')); })),
       ...(rows.length ? [h('div', { className: 'league-t' }, h('table', {}, h('caption', { className: 'sr' }, 'The companies of this week, with their points for each day'), h('thead', {}, h('tr', {}, ...['Place', 'Company', ...NAMES, 'Points'].map((n, i) => h('th', { scope: 'col', className: i > 1 && i < 9 ? 'day' : '' } as never, n)))), h('tbody', {}, ...rows.map(row)))), ...(table!.count > rows.length ? [h('p', { className: 'hint' }, `The first ${rows.length} of ${table!.count} companies.`)] : [])] : [h('p', { className: 'hint' }, wrong ? '' : table ? 'No company has points yet this week.' : 'Asking for the table …')]),
-      ...(table?.last ? [h('p', { className: 'won' }, h('b', {}, 'Last week: '), table.last.rows.map((r) => `${r.place}. ${r.name}, ${pts(r.points)}`).join('   '))] : []),
-      h('p', { role: 'status', className: 'bad' }, wrong),
-      me.joined ? h('div', { className: 'row' }, h('span', { className: 'hint' }, `On the table as ${hooks.company().name}. Motors that you deliver for these contracts go there by themselves.`), h('button', { type: 'button', id: 'lg-leave', className: 'quiet', textContent: 'Leave the table', disabled: busy, onclick: () => void leave() }))
-        : h('div', { className: 'join' }, h('p', {}, 'If you join, the name and the logo of your company and the motors that you deliver for these contracts are sent to the server of the table, and everyone can see the name, the logo and the points. Use an invented name, not your own and not that of a real company. You can leave at any time, and then all of it is deleted.'), h('button', { type: 'button', id: 'lg-join', className: 'main', textContent: busy ? 'Wait …' : hooks.company().name ? `Join as ${hooks.company().name}` : 'Name the company and join', disabled: busy, onclick: () => void join() })));
-    if (focus?.startsWith('lg-')) (document.getElementById(focus) ?? box.querySelector<HTMLElement>('#lg-leave, #lg-join'))?.focus({ preventScroll: true });
+      ...(table?.last ? [h('p', { className: 'won' }, h('b', {}, 'Last week: '), ...table.last.rows.flatMap((r, i) => [`${i ? '   ' : ''}${r.place}.\u00a0`, h('bdi', {}, r.name), `, ${pts(r.points)}`]))] : []),
+      h('div', { role: 'status', className: 'said' }, ...[...new Set([refused, wrong, ...told, ...me.lost, me.joined && me.wait.length ? `Your ${motors(me.wait)} ${me.wait.length === 1 ? 'waits' : 'wait'} to be sent. ${later && later !== wrong ? `${later} ` : ''}The game tries again by itself, until the week is over.` : ''])].filter(Boolean).map((q) => h('p', {}, q))),
+      me.joined ? h('div', { className: 'row' }, h('span', { className: 'hint' }, h('bdi', {}, asOf(me.as) || hooks.company().name), ' is on the table. Motors that you deliver for these contracts go there by themselves.'), h('button', { type: 'button', id: 'lg-leave', className: 'quiet', textContent: 'Leave the table', ...idle, onclick: () => void leave() }))
+        : h('div', { className: 'join' }, h('p', {}, `If you join, the name and the logo of your company and the motors that you deliver for these contracts are sent to the server of the table, and everyone can see the name, the logo and the points.${mineNow.length ? ` Your ${motors(mineNow)}, delivered already, ${mineNow.length === 1 ? 'goes' : 'go'} there too.` : ''} Use an invented name, not your own and not that of a real company. You can leave at any time, from this browser. Then all of it is deleted, and after 30 days it is gone from the backups of the server too. Only the name of a company that had to be taken off the table is kept, so that it does not come back.`), h('button', { type: 'button', id: 'lg-join', className: 'main', textContent: busy ? 'Wait …' : hooks.company().name ? `Join as ${hooks.company().name}` : 'Name the company and join', ...idle, onclick: () => void join() }))]);
+    if (here && !box.contains(document.activeElement)) box.querySelector<HTMLElement>('#lg-leave, #lg-join')?.focus({ preventScroll: true }); // the other one of the two has come
   };
   const week0 = (w: Slot[]) => Date.parse(w[0].date), weekNow = () => { const t = now(), d = (Math.floor(t / DAY) + 3) % 7; return new Date((Math.floor(t / DAY) - d) * DAY).toISOString().slice(0, 10); };
-  return { on, deliver, renamed, /** Show it in this section, which stays hidden if there is no service. */ show(into: HTMLElement) { box = into; if (!on) return; if (table && table.ends <= now()) table = null; paint(); void flush().then((sent) => load(sent)); } };
+  return { on, deliver, renamed: update, /** Show it in this section, which stays hidden if there is no service. */ show(into: HTMLElement) { box = into; if (!on) return; const { lost } = mine(); if (lost.length) { told = [...told, ...lost].slice(-ROOM); keep({ lost: [] }); } if (table && table.ends <= now()) table = null; paint(); void load(); void update(); } };
 }

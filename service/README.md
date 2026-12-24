@@ -24,8 +24,14 @@ The names of the menus are from December 2026 and may have changed.
    **Change**.
 5. Put the address in `src/data/league.ts`, without a slash at the end, and publish the site.
 
-After that, each push to `main` deploys the service too, so the game and the table always score by the same rules. Each new version draws
-the contracts of the week again. The points that are already on the table stay.
+After that, each push to `main` builds the service too. Each new version draws the contracts of the week again. The points that are
+already on the table stay.
+
+The website and the service are built apart, so for some minutes one of them can be older than the other, and for longer if the tests of
+the website or the build of the service fail. Then their rules can differ. Each motor says which rules it was made by (`GENERATOR` in
+`src/lib/game/orders.ts`), and no motor is lost without a word: if the service is the older one, the game keeps the motor and sends it
+again later. If the page is the older one, it tells the player to load it again and to deliver the batch once more. So if players write
+that the table “is being updated” for more than an hour, look at the last build of `motor-table` in the dashboard.
 
 ## How it counts
 
@@ -33,6 +39,8 @@ the contracts of the week again. The points that are already on the table stay.
   and fires the batch with the code of the game, and works the points out itself.
 - The points are those of the bid against the rival's, from 0 to 100 for each contract. The best five of seven count.
 - The player's call before the first firing is left out, because only the player's own browser saw it.
+- A motor that cannot be sent now waits in the player's browser (`src/lib/game/waiting.ts`), and the game sends it again by itself. The
+  status of an answer says whether that makes sense: 400 means never, and everything else means later.
 
 ## How many are online
 
@@ -46,28 +54,57 @@ One visit costs one request, and each twenty dots another one. The room sleeps i
 
 ## What it keeps
 
-- The name and the logo of the company, its points with the time of each, and a short code that tells one motor from another.
+- The name and the logo of the company, its points for each day, and a short code that tells one motor from another. The time of the
+  points is kept too, because of two companies with the same points the first one stands first, but nobody can see it.
 - A hash of a random key that stands in the player's browser. No account, no email address, no internet address. Cloudflare's log of every
   visit would keep the address for some days, so it is off (`invocation_logs` in `wrangler.jsonc`), and only errors are written down.
-- Results are deleted after five weeks, and a company with none left goes too. A player who leaves the table is deleted at once.
+- To stop a flood, the service counts the calls of each internet address in the last ten minutes. This count is only in the memory of the
+  server and is never written down.
 
-Rude names are refused (`src/names.ts`). To take a company off the table by hand, add a secret called `ADMIN` to the Worker in the
-dashboard, with a long password as its value. The `tag` of a company is in the answer of `/week`:
+Results are deleted after five weeks. A company without results goes a week after it was last there. A player who leaves the table is
+deleted from it at once. Only the browser with the key can do that, so without it a company stays until its results are five weeks old.
+Cloudflare can bring a store back to any moment of the last 30 days, so whatever is deleted is gone for good only after 30 days.
 
-    curl -X POST https://ADDRESS/hide -d '{"admin":"PASSWORD","tag":"TAG"}'
+Of a company that you have taken off by hand (see below), two things stay when it leaves or has no results any more: its tag, and its name
+in small letters without gaps, so that it cannot come back. The logo, the key and the points go.
 
-With `"hidden":false` in it, the company comes back.
+## Taking a company off the table
+
+Rude and hateful names are refused (`src/names.ts`), but no list finds them all. To take a company off by hand, first add a secret called
+`ADMIN` to the Worker in the dashboard, with a long password of letters and digits as its value. The two commands are for PowerShell on
+Windows. This one lists the first 50 companies, each with its tag:
+
+    (Invoke-RestMethod https://ADDRESS/week).rows | Format-Table place, name, tag
+
+And this one takes the company with this tag off:
+
+    Invoke-RestMethod -Method Post -Uri https://ADDRESS/hide -Body '{"admin":"PASSWORD","tag":"TAG"}'
+
+It answers with the name of the company and `hidden` 1. “Not found” means that the password is wrong. Keep the tag, because the first
+command does not list the company any more: with `"hidden":false` after it, as in `"tag":"TAG","hidden":false`, the company comes back.
 
 ## Limits of the free plan
 
-By Cloudflare's documentation in December 2026: 100,000 requests a day, 5 million rows read from the store a day, and 30 seconds of
-computing for each request to the part that works out the scores (a Durable Object); it names no smaller figure for the free plan. One
-batch takes 0.1 to 0.6 seconds, and to draw a contract up to about 2. The table stays in memory, so the store is read only after something
-has changed. If a limit is passed, nothing is charged: the game says that the table is not available, keeps the motor, and sends it later.
+By Cloudflare's documentation in December 2026: 100,000 requests, 5 million rows read from the store and 100,000 rows written a day, and 30
+seconds of computing for each request to the part that works out the scores (a Durable Object). It names no smaller figure for the free
+plan. One batch takes 0.1 to 0.6 seconds, one of 144 motors up to 1.2, and to draw a contract up to about 4.
+
+That object forgets the table when nobody has asked for ten seconds, so most visits read the results of this week and of the last one
+again, two rows for each. Rows read are therefore the first limit: by calculation it comes at about 240 active players a day. After it
+the table is off for everyone until 00:00 UTC. Nothing is charged. The game says that the table is not available, keeps the motors, and
+sends them again until the week is over. Only on a Sunday that is too late, because the week ends when the limits start again. The player
+is told so.
+
+Each internet address has 60 calls in ten minutes, so colleagues behind one address share them. To remember them the object stays awake
+for ten minutes when an address calls twice. Even awake all day it uses 11,000 of the 13,000 GB-s that a day has free. This brake stops
+one script on one computer. It does not stop a stranger with many addresses, and 100,000 plain requests use up the day whatever the code
+does.
 
 ## Trying it here
 
-    cd service && npm install
+    cd service
+    npm install
     npx wrangler dev --var "ORIGINS:http://localhost:4321"
 
-`npm test` in the main folder also tests the service, if its packages are installed.
+If PowerShell says that running scripts is disabled, write `npm.cmd` and `npx.cmd` instead of `npm` and `npx`. `npm test` in the main folder
+also tests the service, if its packages are installed.
