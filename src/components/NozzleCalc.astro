@@ -112,7 +112,7 @@ const AMBIENTS = [
   <div class="calc-foot">
     Ideal one-dimensional isentropic flow with one effective γ, frozen composition and a conical divergence loss.
     Delivered thrust coefficients are lower: two-phase flow, the boundary layer, erosion and nozzle shape cost a few per
-    cent. Separation uses the Summerfield screen (exit pressure below 0.4 of ambient). Erosion assumes a neutral grain
+    cent. Separation uses the Summerfield screen (exit pressure below 0.4 of ambient). The thrust coefficient follows the jet, which leaves the wall by the criterion of Kalt and Badal. Erosion assumes a neutral grain
     and one rate law. Loads come from the momentum balance of the gas, without dynamic, thermal or TVC loads.
   </div>
 </div>
@@ -124,7 +124,7 @@ const AMBIENTS = [
 </style>
 
 <script>
-  import { nozzlePoint, thrustCoefficient, divergence, erodingThroat, nozzleLoads, SEPARATION_RATIO, pressureRatio, machFromArea } from '../lib/nozzle';
+  import { nozzlePoint, separatedThrust, thrustCoefficient, divergence, erodingThroat, nozzleLoads, SEPARATION_RATIO, pressureRatio, machFromArea } from '../lib/nozzle';
   import { wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -176,14 +176,15 @@ const AMBIENTS = [
       r('F').innerHTML = `${kN(p.thrust, 2)} <small>${vac ? '' : `vacuum ${kN(p.thrustVac, 2)} · `}mass flow ${f(p.massFlow, 2)} kg/s</small>`;
       r('isp').innerHTML = `${f(p.isp, 1)} s <small>${vac ? '' : `vacuum ${f(p.ispVac, 1)} s · `}C<sub>F</sub>·c*/g₀, ideal</small>`;
       r('exit').innerHTML = `M ${f(p.Me, 2)} <small>p<sub>e</sub> = ${f(p.pe * 1000, 1)} kPa · exit ⌀ ${f(p.de, 1)} mm</small>`;
-      r('state').innerHTML = `${stateText[p.exp.state]} <small>${vac ? '' : `p<sub>e</sub>/p<sub>a</sub> = ${f(p.exp.ratio, 2)} · optimum ε = ${f(p.epsOpt, 1)}`}</small>`;
+      const off = p.jet.state !== 'full', leaves = `by the criterion of Kalt and Badal the jet leaves the wall below ${f(p.pcLeaves, 2)} MPa`; // the 0.4 screen and the jet itself do not change at the same pressure
+    r('state').innerHTML = `${off && p.exp.state === 'over' ? 'Overexpanded, off the wall at the end' : stateText[p.exp.state]} <small>${vac ? '' : `p<sub>e</sub>/p<sub>a</sub> = ${f(p.exp.ratio, 2)} · optimum ε = ${f(p.epsOpt, 1)}`}</small>`;
       $('[data-state]').className = `readout ${p.exp.state === 'separated' ? 'bad' : p.exp.state === 'over' ? 'warn' : 'ok'}`;
-      r('sep').innerHTML = vac ? '— <small>no ambient pressure</small>' : `${f(p.pcSeparation, 2)} MPa <small>chamber pressure, during ignition and tail-off</small>`;
+      r('sep').innerHTML = vac ? '— <small>no ambient pressure</small>' : `${f(p.pcSeparation, 2)} MPa <small>chamber pressure by the 0.4 screen, during ignition and tail-off</small>`;
       drawCf(b, p);
-      if (p.exp.state === 'separated') notes.push(['bad', `The exit pressure is ${f(p.exp.ratio, 2)} of ambient: the flow is likely to separate inside the exit cone. Expect side loads and unsteady flow. The C<sub>F</sub> above assumes attached flow, so it is not valid. Test an altitude nozzle with a shorter test cone, or in a vacuum chamber.`]);
-      else if (p.exp.state === 'over') notes.push(['warn', `Overexpanded but attached: the exit pressure is below ambient, so the end of the cone pulls back. The optimum for this ambient is ε = ${f(p.epsOpt, 1)}.`]);
+      if (p.exp.state === 'separated') notes.push(['bad', `The exit pressure is ${f(p.exp.ratio, 2)} of ambient: the flow is likely to separate inside the exit cone. Expect side loads and unsteady flow. ${off ? 'The C<sub>F</sub> above is that of the separated jet, on a shorter cone.' : `The C<sub>F</sub> above is still that of a cone that flows full: ${leaves}.`} Test an altitude nozzle with a shorter test cone, or in a vacuum chamber.`]);
+      else if (p.exp.state === 'over') notes.push(['warn', `${off ? `Overexpanded: ${leaves}, a little before the 0.4 screen warns. The C<sub>F</sub> above is that of the separated jet, on a shorter cone.` : 'Overexpanded but attached: the exit pressure is below ambient, so the end of the cone pulls back.'} The optimum for this ambient is ε = ${f(p.epsOpt, 1)}.`]);
       else if (p.exp.state === 'under' && !vac) notes.push(['', `Underexpanded: a longer cone would give more thrust at this ambient, up to ε = ${f(p.epsOpt, 1)} (C<sub>F</sub> ${f(thrustCoefficient(b.g, p.epsOpt, b.pc, b.pa, p.lambda).cf, 3)}), for more mass and length at the aft end.`]);
-      if (!vac && p.exp.state !== 'separated') notes.push([p.pcSeparation > 0.3 * b.pc ? 'warn' : '', `Below a chamber pressure of ${f(p.pcSeparation, 2)} MPa the flow separates at this ambient. Every firing passes through this during ignition and tail-off: the exit cone and the TVC must take the side loads.`]);
+      if (!vac && p.exp.state !== 'separated' && !off) notes.push([p.pcSeparation > 0.3 * b.pc ? 'warn' : '', `Below a chamber pressure of ${f(p.pcSeparation, 2)} MPa the flow separates at this ambient. Every firing passes through this during ignition and tail-off: the exit cone and the TVC must take the side loads.`]);
       notes.push(['', `Ideal values. Delivered C<sub>F</sub> is usually a few per cent lower: two-phase flow (the particles lag the gas), the boundary layer, erosion and the nozzle shape. The other pages of this site use a delivered C<sub>F</sub> of 1.5 for the 300 mm motor.`]);
     }
 
@@ -240,7 +241,7 @@ const AMBIENTS = [
       const X = (e: number) => L + (Math.log(e / e0) / Math.log(e1 / e0)) * (W - L - R);
       const es = Array.from({ length: 121 }, (_, k) => e0 * (e1 / e0) ** (k / 120));
       const vac = es.map((e) => thrustCoefficient(b.g, e, b.pc, 0, lam).cfVac);
-      const amb = es.map((e) => thrustCoefficient(b.g, e, b.pc, b.pa, lam).cf);
+      const amb = es.map((e) => separatedThrust(b.g, e, b.pc, b.pa, lam).cf);
       const yMin = Math.max(0, Math.floor((Math.min(...amb.filter((v) => v > 0), ...vac) - 0.1) * 5) / 5), yMax = Math.ceil((Math.max(...vac) + 0.05) * 5) / 5;
       const Y = (v: number) => T + (H - T - B) * (1 - (v - yMin) / (yMax - yMin));
       const out: string[] = [];

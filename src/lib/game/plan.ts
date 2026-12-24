@@ -8,8 +8,9 @@
 // Every number of days is a game value: the site has no lead times. DAYS_NOTE says so for the page.
 
 import { JOINT, billOf, barStock, sizeOf, type Bill, type Masses } from './cost.ts';
-import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWound, jointEffOf, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
-import type { MotorDesign } from './motor.ts';
+import { burnsOut } from './hotwall.ts';
+import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWound, jointEffOf, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
+import { wallStrengths, type MotorDesign } from './motor.ts';
 
 export const DAYS_NOTE = 'Every number of days is a game value, to compare choices. Real lead times depend on the supplier and the year.';
 
@@ -61,6 +62,7 @@ export function warningsOf(d: MotorDesign, b: Basis): string[] {
   if (m.route === 'weld' && jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }) > d.jointEff) out.push(`Without X-ray or ultrasonic a seam counts for ${f2(d.jointEff)} of the metal instead of ${f2(jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }))}, so the burst factor on paper is lower.`);
   if (crit !== null && crit < 0.05) out.push('This case is too weak for its hottest peak even without a flaw. The wall has to come first.');
   else if (crit !== null && miss !== null && miss >= crit && (proofLeaves(d, b) ?? Infinity) > crit) out.push(m.look === 'none' ? `Nobody looks for flaws. One of ${f2(crit)} mm would burst the case.` : m.look === 'pt' ? `Penetrant shows only what reaches a surface. A hidden flaw of ${f2(crit)} mm would burst the case.` : `This inspection finds 9 in 10 flaws of ${f2(miss)} mm, and fewer of the smaller ones. One of ${f2(crit)} mm would burst the case.`);
+  const last = b.walls.length - 1, hot = b.walls[last].sound; if (burnsOut(d, hot, b.hot, wallStrengths(d, { wall: 1, strength: realShare(d.caseMat ?? 'd6ac', m.route) / d.jointEff }), b.peak[last])) out.push('Even a sound motor burns through on the hottest day: the insulation is too thin.');
   const hottest = Math.max(...b.bare), limit = b.limit; if (hottest > limit && m.charge !== 'both') out.push(`Behind a crack through the charge or a bad bond the case would reach ${hottest.toFixed(0)} °C. Its limit is ${limit} °C. ${m.charge === 'none' ? 'The charge is not inspected.' : m.charge === 'bore' ? 'A borescope does not show the bonds.' : 'X-ray misses fine cracks.'}`);
   return out;
 }

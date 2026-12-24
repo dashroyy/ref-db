@@ -17,9 +17,10 @@ import { billOf, type Masses } from './cost.ts';
 import { bondOf } from './heat.ts';
 import { isWound, routesFor, setMake, wallHeat, type Basis } from './make.ts';
 import { oneIn } from './making.ts';
-import { P_AMB, T_REF, fire, metalOf, nozzleLoss, propOf, type MotorDesign } from './motor.ts';
+import { P_AMB, T_REF, burnedShare, fire, metalOf, nozzleLoss, propOf, type MotorDesign } from './motor.ts';
 import { overall } from './outline.ts';
 import { schedule, stepsOf, type Plan } from './plan.ts';
+import { stayTime } from './portburn.ts';
 import { CASE_METALS, CLOSURES, CONES, INSERTS, PROPELLANTS, TOUGH } from './stock.ts';
 
 export type LineKey = keyof Weights;
@@ -97,9 +98,9 @@ function shields(d: MotorDesign, o: Order | undefined, basis: Basis) {
 function spare(d: MotorDesign, o: Order) {
   const b = bondOf(d, fire(d, { tempC: o.tHot, holds: true }, burnBackOf(d)), metalOf(d).heat), most = caseLimit(d, o) - 5, skin = (limitOf(o, 'skin') ?? Infinity) - 5; return [b.tube, b.ends].some((s) => s.peak < most && s.skin < skin);
 }
-/** Is there a propellant with more impulse for each kg in this nozzle, by 1% or more, that the lines on the exhaust and the burn time allow? */
+/** Is there a propellant with more impulse for each kg in this nozzle, by 1% or more, that the lines on the exhaust and the action time allow? Each with the part of its c* that burns in the time that its gas stays inside. */
 function richer(d: MotorDesign, o: Order | undefined, p: number) {
-  const isp = (key?: string) => { const e = { ...d, propellant: key ?? d.propellant }, q = propOf(e); return q.cStar * thrustCoefficient(q.gamma, (d.exitD / d.throatD) ** 2, p, P_AMB).cf * (1 - nozzleLoss(e).particles); }, rate = (q: { a: number; n: number }) => q.a * 7 ** q.n, now = rate(propOf(d)), ash = limitOf(o, 'ash') ?? 1;
+  const isp = (key?: string) => { const e = { ...d, propellant: key ?? d.propellant }, q = propOf(e); return q.cStar * burnedShare(q, stay) * thrustCoefficient(q.gamma, (d.exitD / d.throatD) ** 2, p, P_AMB).cf * (1 - nozzleLoss(e).particles); }, rate = (q: { a: number; n: number }) => q.a * 7 ** q.n, now = rate(propOf(d)), bb = burnBackOf(d), half = bb.steps[Math.floor(bb.steps.length / 2)], own = propOf(d), stay = 1000 * stayTime(half.portArea * d.grainLength, (Math.PI / 4) * d.throatD ** 2, own.cStar, own.gamma), ash = limitOf(o, 'ash') ?? 1;
   return Object.entries(PROPELLANTS).some(([key, q]) => q.ash <= ash && !(limitOf(o, 'burnMin') && rate(q) > 1.5 * now) && !(limitOf(o, 'burnMax') && rate(q) < now / 1.5) && isp(key) > 1.01 * isp());
 }
 /** The way out of the largest loss. */
@@ -111,6 +112,7 @@ function lossHint({ plan, basis, d, o }: Known): string {
     case null: return `On paper this plan loses ${oneIn(0, plan.risk.n)}, so what was lost was bad luck.`;
     case 'flaw': { const kic = TOUGH[d.caseMat ?? 'd6ac']?.kic; return `Here most losses start at ${wound ? 'damage' : 'flaws'} in the case. ${usually} ${either(m.look === 'none' ? 'an inspection of the case' : m.look !== 'both' && 'a better inspection', !m.proof && 'a proof test', !wound && Object.values(TOUGH).some((q) => q.kic > kic) && 'a tougher metal', thicker)}.`; }
     case 'charge': { const burns = !basis || Math.max(...basis.bare) > basis.limit; return `Here most losses start in the charge. ${usually} ${either(m.charge === 'xray' ? 'a borescope besides the X-ray' : m.charge !== 'both' && 'an X-ray of the charge', !burns ? thicker : !basis || shields(d, o, basis) ? 'insulation that holds even behind a crack' : metalOf(d).maxT < 400 && 'a case that stands more heat') || 'more insulation and a thicker wall'}.`; }
+    case 'heat': { const ends = basis?.walls[basis.walls.length - 1].sound.hot === 'ends', wound = isWound(d); return `Here sound motors burn through on hot days: the heat comes through the insulation${basis ? (ends ? ' at the ends' : ' behind the charge') : ''} while the pressure is on${wound ? `, and the resin of a wound case stands only ${metalOf(d).maxT} °C` : ''}. ${usually} ${either('thicker insulation there', metalOf(d).maxT < 200 && 'a case that stands more heat')}. No check of the case finds this.`; }
     case 'design': return `Here sound motors fail too. ${usually} more margin in the wall and in the closure.`;
     case 'short': return `Here most losses are motors with too little impulse. ${usually} ${longer ? 'a slightly longer charge' : 'a little more propellant in the same length, with a smaller port or thinner insulation'}.`;
     case 'undelivered': return `Here most losses are motors that the shop cannot deliver, because no case passes its tests. ${usually} ${either(thicker, m.proof > 1.1 ? 'a milder proof test' : m.proof > 0 && 'no proof test')}.`;
@@ -142,7 +144,7 @@ function hint(key: LineKey, k: Known): string {
 export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): string {
   const left = (q: ScoreLine) => ((1 - CALL_SHARE) * q.weight * (100 - q.points)) / 100, l = [...lines].sort((a, b) => left(b) - left(a))[0], more = left(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this order.';
   const rest = more < 0.5 ? '' : `most to win is in the ${l.key === 'days' ? 'time' : l.key}${l.key === 'reliability' ? '' : ` (${l.said.yours}, the rival ${l.said.rivals})`}. ${hint(l.key, k)}`;
-  return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the peak and to the burn time.${rest && ` After that, the ${rest}`}`;
+  return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the peak and to the action time.${rest && ` After that, the ${rest}`}`;
 }
 /** Review, plan, make and fire a design for an order. The first motor that left the shop is the acceptance firing that `call` was made for. About 3 ms for each motor, and 50 ms besides. */
 export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.seed): Score {

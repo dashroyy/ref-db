@@ -16,7 +16,8 @@ import type { BurnBack, Port } from '../grain.ts';
 import { areaRatio, machFromPressure } from '../nozzle.ts';
 import { CONTRACT, FIELDS, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, choose, degrees, maxExpected, rangeOf, review, setBolts, setField, type Bid, type Extra, type Order, type Weights } from './contract.ts';
 import { bondOf } from './heat.ts';
-import { basisOf, setMake, stream, looksFor, thinnest, wallFor, wallHeat, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
+import { bothWalls } from './hotwall.ts';
+import { basisOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
 import { fire, metalOf, propOf, P_AMB, type Firing, type MotorDesign } from './motor.ts';
 import { LOST, compare, weighed } from './score.ts';
 import { BOLT_AREA, BOLT_CLASS } from './stock.ts';
@@ -115,7 +116,7 @@ export function sizeMotor(i: Idea, q: Task, rounds = 4): MotorDesign | null {
     const most = maxExpected(d, hot).p; d = put(d, 'wall', wallFor(d, q.burstFactor, most)); if (d.joint !== 'thread') d = boltsFor(d, 1.01 * q.burstFactor * most);
     // the insulation behind the charge and at the ends, both from the same firing: the thinnest that keeps the case under its limit
     if (r) {
-      const [tube, ends] = linersFor(d, hot, held), set = (was: number, now: number) => up(Math.max(q.liner ?? 0, r > 1 ? (was + now) / 2 : now), 0.1); d = put(put(d, 'insulation', set(d.insulation, tube)), 'endInsulation', set(d.endInsulation ?? d.insulation, ends)); // half a step: thicker rubber makes a thinner charge, and that burns out sooner
+      const [tube, ends] = linersFor(d, hot, held), set = (was: number, now: number) => up(Math.max(q.liner ?? 0, r > 3 ? 0.75 * was + 0.25 * now : r > 1 ? (was + now) / 2 : now), 0.1); d = put(put(d, 'insulation', set(d.insulation, tube)), 'endInsulation', set(d.endInsulation ?? d.insulation, ends)); // half a step: thicker rubber makes a thinner charge, and that burns out sooner. Where the outside has to stay cool, half steps can go to and fro for ever, so the later ones are smaller
     }
     const g = q.impulse / Math.min(cold.impulse, hot.impulse), L = d.grainLength * g; if (!(g > 0) || L > long || L < short) return null; const was = d.grainLength; d = put(d, 'grainLength', Math.ceil(L / 5) * 5); d = put(d, 'throatD', d.throatD * Math.sqrt(d.grainLength / was)); bb = burnBackOf(d, FINE);
     if (r === 1 && (4 * bb.portArea0) / (Math.PI * d.throatD ** 2) < 1.8) return null; // far too tight, and more rounds will not open it
@@ -150,7 +151,7 @@ function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] 
   const hot = fire(d0, { tempC: o.tHot, holds: true }, bb), most = maxExpected(d0, hot).p, less = (1.01 * o.impulse) / Math.min(...basis.impulse), skin = o.extra.find((e) => e.key === 'skin')?.limit ?? 999; // `less`: the rival gives more than the order asks for
   return OTHERS.flatMap(([mat, route, looks]) => {
     let d = setMake(choose(choose(choose(choose(d0, 'caseMat', mat), 'joint', 'thread'), 'closureMat', 'al'), 'coneMat', 'gphen'), { route, look: looks[0], proof: 0, charge: 'none' }); const limit = metalOf(d).maxT; d = put(d, 'wall', wallFor(d, 1.005 * o.burstFactor, most)); const [tube, ends] = linersFor(d, hot, Math.min(0.985 * o.tCase, 0.97 * limit, 0.985 * skin), 5); d = put(put(d, 'insulation', tube), 'endInsulation', ends);
-    d = put(put(d, 'grainLength', (d.grainLength * less * bb.propVolume) / burnBackOf(d, 30).propVolume), 'throatD', d.throatD * Math.sqrt(less)); const bare = wallHeat(d, hot, bb.web), b: Basis = { ...basis, impulse: basis.impulse.map((v) => v * less), charge: basis.charge * less, limit, bare: [bare, bare, bare] };
+    d = put(put(d, 'grainLength', (d.grainLength * less * bb.propVolume) / burnBackOf(d, 30).propVolume), 'throatD', d.throatD * Math.sqrt(less)); const walls = bothWalls(d, hot, bb.web, limit), bare = walls.bare.peak, b: Basis = { ...basis, impulse: basis.impulse.map((v) => v * less), charge: basis.charge * less, limit, bare: [bare, bare, bare], walls: [walls, walls, walls], fast: null };
     return [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].flatMap((e) => looks.flatMap((look) => (bare > limit ? (['none', 'both'] as ChargeLook[]) : (['none'] as ChargeLook[])).map((charge) => bidOf(setMake(e, { look, charge }), o, bb, b, 300)))).filter((v) => v.lost < 0.03);
   });
 }
@@ -175,8 +176,9 @@ function draft(level: Level, seed: number, go: number): Order | null {
   for (const { e } of plans) { if (!fits(bid(e, 500))) continue; const b = bid(e); if (!fits(b) || !beaten(b) || !review(e, bb, o).pass) continue; return { ...o, rival: { design: e, mass: b.mass, cost: b.cost, days: b.days, lost: b.lost } }; }
   return null;
 }
-/** The version of the generator. A page keeps the number of the draw that worked together with it, so raise it by one with every change, here or in the model, after which any order comes from another draw. A test counts the draws of sixty orders. */
-export const GENERATOR = 1;
+/** The version of the generator. A page keeps the number of the draw that worked together with it, so raise it by one with every change, here or in the model, after which any order comes from another draw. A test counts the draws of sixty orders. With a new version the same code gives another
+ * order: designs that were kept for the old one still load (desk.ts), its medal stays in the career (career.ts), and its bid and its call count no more. Version 2: thrust, c*, throat wear and the heat of the case as they are since December 2026. */
+export const GENERATOR = 2;
 /** Makes an order one draw at a time. It yields the number of draws so far, and returns the order. `from`: the first draw to make, for a page that knows which one worked. */
 export function* orderSteps(level: Level, seed: number, from = 1): Generator<number, Order> { for (let go = from; level; go++) { const o = draft(level, seed, go); if (o) return o; yield go; } return CONTRACT; }
 /** The order of a level and a seed, always the same. Level 0 is the demonstration. */

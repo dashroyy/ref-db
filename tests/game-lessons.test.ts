@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
+import { setMake } from '../src/lib/game/make.ts';
 import { fire, propOf, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
 
 const at = (d: MotorDesign) => { const bb = burnBackOf(d); return { d, bb, f: fire(d, { tempC: 20, holds: true }, bb) }; }, near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
@@ -35,11 +36,16 @@ test('the heat goals judge the case on the hottest day, against the limit of its
 test('the numbers in the texts of the lessons are those of the model, and what a hint names meets the goal', () => {
   const of = (key: string) => LESSONS.find((q) => q.key === key)!, num = (s: string, r: RegExp) => { const m = s.match(r); assert.ok(m, `${r} in ${s}`); return +m[1]; }, met = (key: string, d: MotorDesign) => { const { f, bb } = at(d), s = seen(d, f, bb); return of(key).goals.map((g) => g.ok(s)); };
   // the throat: every throat that the hint names brings the peak into the band, and the power is 1 / (1 − n)
-  const t = of('throat'), named = [...t.hint.matchAll(/(\d+) (?:to (\d+) )?mm/g)].flatMap((m) => m.slice(1).filter(Boolean).map(Number)); assert.ok(named.length); for (const mm of named) assert.deepEqual(met('throat', setField(t.start, 'throatD', mm, true)), [true], `${mm} mm`);
+  const t = of('throat'), named = [...t.hint.matchAll(/(\d+(?:\.\d+)?) (?:to (\d+(?:\.\d+)?) )?mm/g)].flatMap((m) => m.slice(1).filter(Boolean).map(Number)); assert.ok(named.length); for (const mm of named) assert.deepEqual(met('throat', setField(t.start, 'throatD', mm, true)), [true], `${mm} mm`);
   assert.equal(num(t.why, /to the power (\d\.\d+)/), +(1 / (1 - propOf(t.start).n)).toFixed(2));
   // the port that is too tight: the pressure at the start, against the same charge without erosive burning
   const l = of('loading'), { f, bb } = at(l.start), a = startOf(l.start, f, bb); assert.equal(num(l.task, /starts (\d\.\d) times as high/), +(a.p / a.even).toFixed(1)); assert.ok(num(l.task, /down to (\d\.\d) times/) === 1.2 && met('loading', l.answer).every(Boolean));
   { const e = at(l.answer); near(e.bb.portArea0 / ((Math.PI * l.answer.throatD ** 2) / 4), num(l.hint, /about (\d\.\d) times the area/), 0.12); }
+  // the cone: a wider exit alone does not do, and the smaller angle of the hint does. The impulse that the task asks for is the one of the goal, for every lesson
+  const c = of('cone'), wider = setField(c.start, 'exitD', c.answer.exitD, true); assert.deepEqual(met('cone', wider), [true, false]); assert.deepEqual(met('cone', setField(wider, 'coneDeg', num(c.hint, /about (\d+)°/), true)), [true, true]); for (const [key, r] of [['cone', /impulse to ([\d.]+) kN·s/], ['loading', /keep (\d+) kN·s/]] as [string, RegExp][]) assert.equal(num(of(key).task, r), num(of(key).goals.find((g) => /impulse/.test(g.label))!.label, /≥ ([\d.]+) kN·s/));
+  // the gas in the tight port, the hot day, the exponents, and the batch of the seam
+  const eta = f.frames[0].eta; assert.ok(eta > 1.9 && eta < 2.15, `twice as fast: ${eta}`); assert.match(of('exponent').why, new RegExp(`At n = 0\\.35 that is ${(1 / 0.65).toFixed(1)}, and at 0\\.6 it is ${(1 / 0.4).toFixed(1)}`)); assert.equal(num(of('exponent').task, /no more than (\d+)%/), 25);
+  const seam = of('seam'), q = at(seam.start), lost = seen(seam.start, q.f, q.bb).plan.risk.lost; near(lost, 0.1, 0.15, 'one motor in ten'); assert.match(seam.task, /One motor in ten.*below 1 in 200.*£8,100 a motor in a batch of 12/); assert.deepEqual(met('seam', setMake(seam.start, { look: 'both' })).slice(0, 1), [true], 'two inspections do it');
   // the bands stand for the same time of burning, whatever it is, and the steel of the metal lesson is the low-alloy one
   assert.match(of('port').hint, /each one is the same time of burning/); assert.equal(of('metal').start.caseMat, 's4130'); assert.match(of('metal').task, /low-alloy steel/);
 });
@@ -54,7 +60,7 @@ test('the losses add up to the specific impulse of the firing', () => {
   for (const d of [SANDBOX, round, cut(3, 2), setField(SANDBOX, 'exitD', 90, true), choose(SANDBOX, 'propellant' as ChoiceKey, 'b')]) {
     const { f } = at(d), l = losses(d, f), isp = f.impulse / f.propMass / 9.80665; near(l.real, isp, 0.004); near(l.ideal - l.steps.reduce((a, s) => a + s.isp, 0), l.real, 1e-9); assert.ok(l.steps.every((s) => s.isp > -0.02), JSON.stringify(l.steps));
   }
-  const wide = losses(setField(SANDBOX, 'coneDeg', 25, true), at(setField(SANDBOX, 'coneDeg', 25, true)).f), slim = losses(setField(SANDBOX, 'coneDeg', 10, true), at(setField(SANDBOX, 'coneDeg', 10, true)).f); assert.ok(wide.steps[3].isp > 3 * slim.steps[3].isp);
+  const wide = losses(setField(SANDBOX, 'coneDeg', 25, true), at(setField(SANDBOX, 'coneDeg', 25, true)).f), slim = losses(setField(SANDBOX, 'coneDeg', 10, true), at(setField(SANDBOX, 'coneDeg', 10, true)).f); const angle = (l: typeof wide) => l.steps.find((s) => s.label === 'Gas leaving at an angle')!.isp; assert.ok(angle(wide) > 3 * angle(slim));
 });
 
 test('the results are finite, linked and true for good and bad motors', () => {

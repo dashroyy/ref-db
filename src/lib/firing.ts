@@ -2,7 +2,7 @@
 // tangent-bisector method), reducing them to delivered c*, C_F, specific impulse and burn rate, the dynamics of the
 // thrust stand, and the uncertainty of the results. A synthetic firing of the 300 mm motor (clearly synthetic) is the
 // example. Units: s, MPa, kN, mm, kg. Shown and derived on /verify/static-firing/.
-import { erodingThroat, thrustCoefficient, divergence } from './nozzle.ts';
+import { erodingThroat, separatedThrust, thrustCoefficient, divergence } from './nozzle.ts';
 
 const G0 = 9.80665;
 export interface Trace { t: number[]; p: number[]; F: number[] }
@@ -58,7 +58,7 @@ export function syntheticFiring(s: SyntheticInputs) {
       p = e.pEnd * Math.exp(-(x ** 1.8)); d = e.dEnd;
     }
     const at = (Math.PI * d * d) / 4; // mm²
-    const cf = p > 0.02 ? s.etaCf * thrustCoefficient(s.g, (s.eps * s.d0 * s.d0) / (d * d), p, s.pa, lambda).cf : 0;
+    const cf = p > 0.02 ? s.etaCf * separatedThrust(s.g, (s.eps * s.d0 * s.d0) / (d * d), p, s.pa, lambda).cf : 0;
     const mdot = (p * at) / s.cStar; // kg/s
     if (prev) mass += ((mdot + prev.m) / 2) * (t - prev.t);
     prev = { t, m: mdot };
@@ -108,14 +108,46 @@ function fitLine(t: number[], y: number[], i: number, j: number) {
   return { m, c: (sy - m * st) / n };
 }
 
+/** The first and the last sample within ±half (s) of each sample. The time stamps may be rounded, so 1% more still counts. */
+function within(t: number[], half: number) {
+  const N = t.length, from = new Int32Array(N), to = new Int32Array(N), e = 1.01 * half;
+  for (let k = 0, a = 0, b = 0; k < N; k++) { while (t[k] - t[a] > e) a++; while (b < N - 1 && t[b + 1] - t[k] <= e) b++; from[k] = a; to[k] = b; }
+  return { from, to };
+}
+
+/** Half the width of the running mean that the peak and the marks are read on, s. */
+export const READ_WINDOW = 0.005;
+/**
+ * A running mean over ±5 ms, for reading a peak or a mark in a record that carries noise. It takes as many samples before
+ * as after, so near an end the window shrinks and nothing moves in time. It goes by the time stamps: where a record is slower
+ * than 200 samples a second, a sample stands for itself, also if the record is faster elsewhere.
+ */
+export function runningMean(t: number[], y: number[], half = READ_WINDOW) {
+  const N = y.length, { from, to } = within(t, half), h = (k: number) => Math.min(k - from[k], to[k] - k);
+  let any = false; for (let k = 0; k < N && !any; k++) any = h(k) > 0;
+  if (!any) return y;
+  const c = new Float64Array(N + 1);
+  for (let k = 0; k < N; k++) c[k + 1] = c[k] + y[k];
+  return y.map((v, k) => { const w = h(k); return w ? (c[k + w + 1] - c[k - w]) / (2 * w + 1) : v; });
+}
+
+/** A trace has a knee if its steepest fall is at least this many times as steep as its main burn. */
+const KNEE = 2;
+
 /**
  * The 10% points and the web burnout of a pressure trace. Web burnout is found by the aft tangent-bisector method: one
  * tangent to the end of the main burn and one to the steepest part of the tail-off; the bisector of the angle between
  * them meets the curve at web burnout. The construction is made with time scaled by the action time and pressure by
  * its maximum, so that it does not depend on the units.
+ * The tail-off is looked for after half of the pressure integral, so that a steep fall at ignition is not taken for it.
+ * The knee starts where the slope leaves that of the main burn, not where it leaves zero: a charge in segments with burning
+ * ends falls all the way. If the steepest fall is not at least twice as steep as the main burn, there is no knee, and the
+ * trace has no burn time: tWb, burnTime and knee are NaN.
+ * The bisector is a line in both directions, and the crossing nearest to the corner of the tangents counts: at a sharp
+ * knee the corner lies on the curve, or just inside it, and is itself the web burnout.
  */
 export function readTrace(tr: { t: number[]; y: number[] }) {
-  const { t, y } = tr, N = t.length;
+  const { t } = tr, N = t.length, y = runningMean(t, tr.y);
   let iMax = 0;
   for (let k = 1; k < N; k++) if (y[k] > y[iMax]) iMax = k;
   const yMax = y[iMax], lvl = 0.1 * yMax;
@@ -125,41 +157,43 @@ export function readTrace(tr: { t: number[]; y: number[] }) {
   const t0 = i0 > 0 ? cross(i0) : t[0];
   const t1 = i1 < N - 1 ? cross(i1 + 1) : t[N - 1];
   const T = t1 - t0 || 1, X = (v: number) => (v - t0) / T, Yn = (v: number) => v / yMax;
-  // steepest descent after the maximum, on a smoothed slope (±w samples)
-  const w = Math.max(2, Math.round(N / 400));
-  let iS = iMax, sMin = 0;
-  for (let k = Math.max(iMax, w); k < Math.min(N - w, i1 + w); k++) {
-    const s = (y[k + w] - y[k - w]) / (t[k + w] - t[k - w]);
-    if (s < sMin) { sMin = s; iS = k; }
-  }
-  // the knee starts where the slope is still small (a tenth of the steepest), walking back from iS
+  // steepest descent after half of the area under the trace, on a slope over ±1/400 of the record (two samples at least), up to the last sample
+  const near = within(t, (Math.max(2, Math.round(N / 400)) * (t[N - 1] - t[0])) / (N - 1)), from = (k: number) => Math.max(0, Math.min(near.from[k], k - 2)), to = (k: number) => Math.min(N - 1, Math.max(near.to[k], k + 2)), half = integ(t, y) / 2;
+  let iH = 1; for (let s = 0; iH < N - 1; iH++) { s += ((y[iH] + y[iH - 1]) / 2) * (t[iH] - t[iH - 1]); if (s >= half) break; }
+  const lo = Math.max(iH, to(0)), hi = Math.min(from(N - 1), to(i1)), slope = (k: number) => (y[to(k)] - y[from(k)]) / (t[to(k)] - t[from(k)]);
+  let iS = Math.min(lo, from(N - 1)), sMin = 0;
+  for (let k = lo; k <= hi; k++) { const s = slope(k); if (s < sMin) { sMin = s; iS = k; } }
+  // the slope of the main burn: a line through the middle half of the trace up to the steepest point. A trace that climbs counts as level
+  const on = (x: number) => { let k = i0; while (k < iS && t[k] < t0 + x * (t[iS] - t0)) k++; return k; }, sMain = Math.min(0, fitLine(t, y, on(0.25), on(0.75)).m);
+  // the knee starts where the slope is still near that of the main burn (a tenth of the way to the steepest), walking back from iS, but no further than half of the area
   let iK = iS;
-  while (iK > iMax + w && Math.abs((y[iK + w] - y[iK - w]) / (t[iK + w] - t[iK - w])) > 0.1 * Math.abs(sMin)) iK--;
+  while (iK > lo && slope(iK) - sMain < 0.1 * (sMin - sMain)) iK--;
   // tangent 1: the main burn over the half before the knee; tangent 2: the steepest part of the tail-off
   const tA = t0 + 0.5 * (t[iK] - t0);
   let iA = i0; while (iA < iK && t[iA] < tA) iA++;
-  const L1 = fitLine(t, y, Math.min(iA, iK - 2), iK), L2 = fitLine(t, y, Math.max(iS - w, 0), Math.min(iS + w, N - 1));
+  const L1 = fitLine(t, y, Math.max(0, Math.min(iA, iK - 2)), iK), L2 = fitLine(t, y, from(iS), to(iS));
   // in scaled coordinates: y = m·x + c
   const s1 = (L1.m * T) / yMax, c1 = Yn(L1.m * t0 + L1.c), s2 = (L2.m * T) / yMax, c2 = Yn(L2.m * t0 + L2.c);
   const xi = (c2 - c1) / (s1 - s2 || 1e-30), yi = s1 * xi + c1;
   const u1 = [1 / Math.hypot(1, s1), s1 / Math.hypot(1, s1)], u2 = [1 / Math.hypot(1, s2), s2 / Math.hypot(1, s2)];
   let bx = -u1[0] + u2[0], by = -u1[1] + u2[1];
   const bl = Math.hypot(bx, by) || 1; bx /= bl; by /= bl;
-  // where the bisector ray (xi, yi) + λ·b meets the curve, between the start of tangent 1 and the steepest point
-  let tWb = NaN;
-  for (let k = Math.max(iA, 1); k <= Math.min(iS + w, N - 1); k++) {
+  // where the line (xi, yi) + λ·b meets the curve nearest to the corner, between the start of tangent 1 and the steepest point
+  let tWb = NaN, yWb = NaN, gap = Infinity, side = 1;
+  if (sMin < KNEE * sMain) for (let k = Math.max(iA, 1); k <= to(iS); k++) {
     const ax = X(t[k - 1]), ay = Yn(y[k - 1]), cx = X(t[k]), cy = Yn(y[k]);
     // solve (xi, yi) + λ b = (ax, ay) + μ (c − a)
     const dx = cx - ax, dy = cy - ay, det = bx * -dy + by * dx;
     if (Math.abs(det) < 1e-15) continue;
     const rx = ax - xi, ry = ay - yi;
     const lam = (rx * -dy + ry * dx) / det, mu = (bx * ry - by * rx) / det;
-    if (lam >= 0 && mu >= 0 && mu <= 1) { tWb = t0 + (ax + mu * dx) * T; break; }
+    if (mu >= 0 && mu <= 1 && Math.abs(lam) < gap) { gap = Math.abs(lam); side = lam < 0 ? -1 : 1; tWb = t0 + (ax + mu * dx) * T; yWb = (ay + mu * dy) * yMax; }
   }
   return {
     iMax, yMax, t0, t1, actionTime: t1 - t0, tWb, burnTime: tWb - t0,
+    level: lvl, knee: { t: tWb, y: yWb }, // the 10% level, and the point of web burnout on the trace (NaN: no knee)
     tangent1: { m: L1.m, c: L1.c }, tangent2: { m: L2.m, c: L2.c },
-    corner: { t: t0 + xi * T, y: yi * yMax }, bisector: { dt: bx * T, dy: by * yMax },
+    corner: { t: t0 + xi * T, y: yi * yMax }, bisector: { dt: side * bx * T, dy: side * by * yMax }, // from the corner towards the knee
   };
 }
 
@@ -200,7 +234,7 @@ export function reduceFiring(tr: Trace, r: ReduceInputs) {
   const pAction = integ(tr.t, tr.p, i0, i1) / (tr.t[i1] - tr.t[i0] || 1);
   const pBurn = Number.isFinite(read.tWb) ? integ(tr.t, tr.p, i0, iW) / (tr.t[iW] - tr.t[i0] || 1) : NaN;
   const fAction = integ(tr.t, tr.F, i0, i1) / (tr.t[i1] - tr.t[i0] || 1);
-  let fMax = 0; for (const v of tr.F) fMax = Math.max(fMax, v);
+  let fMax = 0; for (const v of runningMean(tr.t, tr.F)) fMax = Math.max(fMax, v); // on the same running mean as the pressure
   // ideal C_F at the action-time average pressure, with the mean throat
   const epsAvg = r.de ? (r.de * r.de) / ((r.dPre ** 2 + r.dPost ** 2) / 2) : NaN;
   const cfIdeal = r.de && r.g ? thrustCoefficient(r.g, epsAvg, pAction, r.pa ?? 0.101325, divergence(r.thetaDeg ?? 0)).cf : NaN;

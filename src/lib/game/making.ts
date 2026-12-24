@@ -135,10 +135,10 @@ export const madeBy = (d: MotorDesign) => { const m = makeOf(d); return `${ROUTE
 /** A step of the schedule in words. */
 export const sayStep = (s: Slot) => `${s.name}: day ${Math.round(s.start)} to day ${Math.round(s.end)}, ${days(s.end - s.start)}. ${s.critical ? 'It sets the date: a day more here is a day more for the batch.' : `It can slip ${days(s.slack)} without moving the date.`}`;
 export interface CauseRow { key: string; name: string; share: number }
-/** What the motors are lost to. The last two rows come only when there is something to say. */
+/** What the motors are lost to. The last three rows come only when there is something to say. */
 export function causesOf(d: MotorDesign, p: Plan): CauseRow[] {
   const { by, short, undelivered } = p.risk; return [{ key: 'flaw', name: isWound(d) ? 'Damage in the case' : 'A flaw in the case', share: by.flaw }, { key: 'charge', name: 'A fault in the charge', share: by.charge }, { key: 'design', name: 'No fault, but too weak', share: by.design },
-    ...(short ? [{ key: 'short', name: 'Too little impulse', share: short }] : []), ...(undelivered ? [{ key: 'undelivered', name: 'No case passed its tests', share: undelivered }] : [])];
+    ...(by.heat ? [{ key: 'heat', name: 'No fault, but too little insulation', share: by.heat }] : []), ...(short ? [{ key: 'short', name: 'Too little impulse', share: short }] : []), ...(undelivered ? [{ key: 'undelivered', name: 'No case passed its tests', share: undelivered }] : [])];
 }
 /** What the drawing of the wall says about the inspection, in a few sentences. */
 export function sayWall(d: MotorDesign, p: Plan, b: Basis): string {

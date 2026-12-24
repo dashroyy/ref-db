@@ -107,10 +107,13 @@
   </div>
   <div class="calc-foot">
     Data reduction as in NASA SP-8039 and Sutton: action time between the 10% points of the maximum pressure, web
-    burnout by the aft tangent-bisector method (built in scaled axes), impulse over the whole thrust trace. c* and
-    C<sub>F</sub> use a throat area that goes from the value before the firing to the value after it in proportion to
-    ∫p<sup>0.8</sup> dt; the result with the mean of the two areas is a check. The synthetic firing is made by this
-    tool from the models of this site: it is not test data. Stand dynamics: one undamped spring and mass. Uncertainties
+    burnout by the aft tangent-bisector method (built in scaled axes, with the tail-off looked for after half of the
+    pressure integral), impulse over the whole thrust trace. A trace whose tail-off is less than twice as steep as its
+    main burn gets no burn time. The maximum and the marks are read on a running mean over 10 ms where the record has
+    200 samples per second or more. c* and C<sub>F</sub> use a throat area that goes from the value before the firing
+    to the value after it in proportion to ∫p<sup>0.8</sup> dt; the result with the mean of the two areas is a check.
+    The synthetic firing is made by this tool from the models of this site: it is not test data. Stand dynamics: one
+    undamped spring and mass. Uncertainties
     are combined as a root-sum-square of independent terms.
   </div>
 </div>
@@ -192,7 +195,7 @@
       r('levels').innerHTML = `${f(x.pMax, 2)} MPa · ${f(x.fMax, 2)} kN <small>maxima; action-time means ${f(x.pAction, 2)} MPa and ${f(x.fAction, 2)} kN</small>`;
       drawTrace(lastTrace, x);
       if (linkMotor) notes.push(['warn', 'The link does not carry the trace: the synthetic firing is loaded, with the motor values of the link. Paste your trace again.']);
-      if (!Number.isFinite(rd.tWb)) notes.push(['warn', 'The tangent-bisector construction did not meet the trace: check that the trace includes the tail-off.']);
+      if (!Number.isFinite(rd.tWb)) notes.push(['warn', 'This trace has no knee, so it gives no burn time: the steepest fall is less than twice as steep as the main burn. Check that the trace includes the tail-off.']);
       notes.push(['', `Check: C<sub>F</sub>·c*/g₀ = ${f((x.cf * x.cStar) / G0, 2)} s and I<sub>sp</sub> = ${f(x.isp, 2)} s. They must agree, because the three results come from the same two integrals.`]);
       if (num('d1') > num('d0')) notes.push(['', `The throat grew from ${f(num('d0'), 2)} to ${f(num('d1'), 2)} mm (${f(((num('d1') / num('d0')) ** 2 - 1) * 100, 1)}% in area). c* and C<sub>F</sub> take the area between the two in proportion to ∫p<sup>0.8</sup> dt. If the throat lost material in a step (a crack, a piece of insert), this history is wrong and so are c* and C<sub>F</sub>; the specific impulse does not use the throat.`]);
       if (Number.isFinite(x.burnRate) && num('web') > 0) notes.push(['', 'One firing gives one point of the burn-rate law at its mean pressure. Fire at two or more pressures (different throats), and at the hot and cold conditioning temperatures, to get a, n and the temperature sensitivity.']);

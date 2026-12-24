@@ -155,6 +155,58 @@ wall (polar bosses, nozzle housings, seal grooves), see
 
 <InsulSoak />
 
+### Heat during the burn against strength, heat after it against limits
+
+The case has two temperatures that count, and each one answers a different question:
+
+- **While the pressure is on,** the wall must carry its load at the temperature that it has at that moment. A hot metal
+  is weaker. Thus compare the **strength at temperature** with the pressure at each moment of the burn. If the wall
+  cannot hold the pressure, it **burns through**: this is a burst, and heat is its cause.
+- **After the burn,** nothing loads the wall, but this is when it gets hottest. Compare the peak with a **limit**: that
+  of the bond, the resin or a seal, that of the parts attached to the case, or that of the heat treatment of the metal
+  if the case will be used again.
+
+For a metal, the first question needs a retention curve: the share of the ultimate strength that is left at a
+temperature. The calculator on [Design allowables](../../materials/allowables/) uses these screening curves:
+
+| Metal | 100 °C | 200 °C | 300 °C | 400 °C | 500 °C | 600 °C |
+| --- | --- | --- | --- | --- | --- | --- |
+| Steels | 0.96 | 0.92 | 0.88 | 0.80 | 0.62 | 0.38 |
+| Titanium alloys | 0.90 | 0.80 | 0.72 | 0.65 | 0.58 | – |
+| Aluminium alloys | 0.90 | 0.42 | 0.13 | – | – | – |
+
+One curve for a family is a rough guide: alloys and tempers differ, and the time at temperature counts. Use data for
+your alloy in a design. A composite case has no curve here. Its resin sets a limit for both moments.
+
+<Adv label="Worked example: one steel case, five insulations">
+
+A D6AC case has an outside diameter of 200 mm and a wall of 1.2 mm. Cold, it holds 16.5 MPa (Lamé, with 1520 MPa and a
+joint efficiency of 0.9). The motor is invented: it starts at 60 °C and burns for 8 s at a steady 9 MPa, with gas at
+2800 °C and a film coefficient of 1000 W/m²K. The insulation is aramid-filled EPDM, which erodes at 0.025 mm/s. In the
+first row, the propellant covers it until the last 0.5 s. In the other rows, it is bare from ignition, as behind an
+unbond.
+
+| Insulation | Metal at the end of the burn | Metal at its hottest | Least strength ÷ pressure in the burn |
+| --- | --- | --- | --- |
+| 4.8 mm, covered | 59 °C | 91 °C, after 110 s | 1.80 |
+| 4.8 mm, bare | 59 °C | 289 °C, after 104 s | 1.80 |
+| 2.5 mm, bare | 113 °C | 459 °C, after 39 s | 1.75 |
+| 1.5 mm, bare | 357 °C | 624 °C, after 19 s | 1.53 |
+| 1.0 mm, bare | burns through after 6.6 s, at 533 °C | – | below 1 |
+
+1. **The case is cold while it works.** With 4.8 mm of insulation, the metal has not become warmer when the burn ends,
+   and it keeps 98% of its strength. The peak comes more than a minute and a half later.
+2. **A hot case is not always a lost motor.** With 1.5 mm, the wall gets to 624 °C, where less than 0.38 of its strength
+   is left. But the pressure is gone by then. During the burn, it always holds 1.53 times the pressure or more.
+3. **Thin insulation changes the failure.** With 1.0 mm, the metal is at 533 °C after 6.6 s, and it keeps 54% of its
+   strength. That is not sufficient for 9 MPa.
+
+The model is one-dimensional conduction with erosion. It leaves out the heat that charring absorbs, which would make the
+wall cooler. It also leaves out the jet of gas in a flaw, which erodes the insulation much faster. Thus a real wall
+behind a flaw can burn through earlier.
+
+</Adv>
+
 ## Sizing rule
 
 There are two requirements, and the thicker result applies:

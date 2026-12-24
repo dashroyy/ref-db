@@ -33,8 +33,8 @@ export const LESSONS: Lesson[] = [
   {
     key: 'throat', title: 'The throat sets the pressure', part: 'throat', page: 'motor/nozzle', start: with_(SANDBOX, { throatD: 39 }),
     task: 'This motor runs at too high a pressure. Bring the peak down to about 7 MPa by changing the throat diameter only.',
-    goals: [between('Peak pressure', (s) => s.f.peak, 6.8, 7.2, ' MPa')], hint: 'Gas is made at the burning surface and leaves through the throat. Give it a wider way out: try 46 mm.',
-    why: 'The pressure settles where the gas made equals the gas that leaves. The burning rate rises with pressure too, so the pressure moves by more than the throat area: here, to the power 1.54. That is why throats are measured to hundredths of a millimetre.', answer: with_(SANDBOX, { throatD: 46 }),
+    goals: [between('Peak pressure', (s) => s.f.peak, 6.8, 7.2, ' MPa')], hint: 'Gas is made at the burning surface and leaves through the throat. Give it a wider way out: try 45.5 mm.',
+    why: 'The pressure settles where the gas made equals the gas that leaves. The burning rate rises with pressure too, so the pressure moves by more than the throat area: here, to the power 1.54. That is why throats are measured to hundredths of a millimetre.', answer: with_(SANDBOX, { throatD: 45.5 }),
   },
   {
     key: 'port', title: 'Shape the port, shape the trace', part: 'charge', page: 'motor/propellant-grain', start: round,
@@ -68,9 +68,9 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'cone', title: 'Match the exit cone', part: 'cone', page: 'motor/nozzle', start: with_(SANDBOX, { exitD: 88, coneDeg: 20 }),
-    task: 'The jet leaves with pressure to spare. Change the cone until the jet at its weakest, in a cold firing, leaves at 0.9 to 1.1 times the outside pressure, and raise the impulse to 79.3 kN·s.',
-    goals: [between('Exit ÷ outside pressure', exit, 0.9, 1.1, '', 2), between('Total impulse', impulse, 79.3, Infinity, ' kN·s')], hint: 'A wider exit lets the gas expand further. Then make the half-angle smaller, about 12°, so that less gas leaves sideways.',
-    why: 'The nozzle turns pressure into speed. Too small a cone wastes pressure; too large a one drops below the outside air and is pulled back. The best size depends on the pressure outside, so nozzles for high altitude are much larger.', answer: with_(SANDBOX, { exitD: 116, coneDeg: 12 }),
+    task: 'The jet leaves with pressure to spare. Change the cone until the jet at its weakest, in a cold firing, leaves at 0.9 to 1.1 times the outside pressure, and raise the impulse to 78.7 kN·s.',
+    goals: [between('Exit ÷ outside pressure', exit, 0.9, 1.1, '', 2), between('Total impulse', impulse, 78.7, Infinity, ' kN·s')], hint: 'A wider exit lets the gas expand further. Then make the half-angle smaller, about 12°, so that less gas leaves sideways.',
+    why: 'The nozzle turns pressure into speed. Too small a cone wastes pressure; too large a one drops below the outside air and is pulled back. The best size depends on the pressure outside, so nozzles for high altitude are much larger.', answer: with_(SANDBOX, { exitD: 114, coneDeg: 12 }),
   },
   {
     key: 'exponent', title: 'A touchy propellant', part: 'propellant', page: 'motor/propellant', start: quick,
@@ -89,7 +89,7 @@ export const LESSONS: Lesson[] = [
     task: 'This case is rolled and welded, and nobody has looked into the seam. One motor in ten is lost, although each of them looks sound. Bring that below 1 in 200 and the burst factor to 1.5, for no more than £8,100 a motor in a batch of 12. The choices are in the Make tab.',
     goals: [{ label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLost(s.plan), s.plan.risk.n), ok: (s) => shareLost(s.plan) <= 1 / 200 }, between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), { label: 'Cost of one motor ≤ £8,100', now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= 8100 }],
     hint: 'Compare two numbers on the drawing of the wall: the flaw that the inspection finds, and the smaller one that bursts the case. The first has to come below the second. Two inspections do it. So does ultrasonic, which finds 0.76 mm in any wall, if you make the wall a little thicker in Design.',
-    why: 'A burst factor covers what is not known, but a deep flaw in a seam takes more than the whole factor. What counts is whether the inspection finds a flaw before it is large enough to burst the case. A thicker wall helps twice: the stress falls, and the critical flaw gets deeper. A proof test does the same job another way, because a case that has held more than the hottest peak has no flaw that would burst it there.',
+    why: 'A burst factor covers what is not known, but a deep flaw in a seam takes more than the whole factor. What counts is whether the inspection finds a flaw before it is large enough to burst the case. A thicker wall helps twice: the stress falls, and the critical flaw gets deeper. A proof test does the same job another way, because a case that has held more than the hottest peak has no flaw that would burst it at that temperature. A cold case is less tough, and the proof factor has to cover that too.',
     answer: setMake(with_(SANDBOX, { wall: 1.4 }), { look: 'ut' }),
   },
   {
@@ -97,6 +97,6 @@ export const LESSONS: Lesson[] = [
     task: 'Now the whole motor. Meet every goal at once. Each change moves more than one of them.',
     goals: [between('Impulse at −40 °C', (s) => s.cold.impulse / 1e3, 75, Infinity, ' kN·s'), between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.5, '', 2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), cool, between('Port ÷ throat area', J, 2, Infinity, '', 2), between('Tube, liner, charge', (s) => tubeMass(s.d, s.f.propMass).total, -Infinity, 42, ' kg')],
     hint: 'Go in this order: port, throat, wall, insulation. Then take off mass where a goal has room to spare. "What if" in the full results shows which size does what.',
-    why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the contract.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 850, throatD: 42 }),
+    why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the contract.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 855, throatD: 42 }),
   },
 ];

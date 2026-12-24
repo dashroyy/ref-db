@@ -88,11 +88,56 @@ These are ideal values. A real nozzle delivers a few per cent less: the particle
 that is largest in small nozzles), the boundary layer is slow, the throat erodes, and the shape is not ideal. The other
 pages of this site use a delivered $C_F$ of 1.5 for the 300 mm motor. That is 0.93 of the ideal sea-level value of 1.605 for this nozzle.
 
+**The same nozzle at different heights.** Only the ambient pressure changes: $C_F$ gains what the outside air no longer
+takes, $p_a\varepsilon/p_c$. This is the nozzle of the [worked example](#worked-example-the-300-mm-motors-nozzle), with
+a 50 mm throat and $\varepsilon = 8$ at 10 MPa. The ambient pressure is that of the U.S. Standard Atmosphere, 1976.
+
+| Height | Ambient pressure | Thrust, $\varepsilon = 8$ | Best area ratio there | Thrust with it |
+| --- | --- | --- | --- | --- |
+| Sea level | 101.3 kPa | 31.5 kN | 11.8 | 31.7 kN |
+| 1.5 km | 84.6 kPa | 31.8 kN | 13.5 | 32.1 kN |
+| 3 km | 70.1 kPa | 32.0 kN | 15.6 | 32.5 kN |
+| 10 km | 26.4 kPa | 32.7 kN | 33.2 | 34.4 kN |
+| Vacuum | 0 | 33.1 kN | No best: the longer, the more | |
+
+Two results matter to the designer. The thrust of one nozzle changes by only 5% from sea level to vacuum. And the best
+area ratio grows quickly with height, but the last part of the cone brings little: at 3 km, twice the area ratio gives
+1.6% more thrust, with an exit of 197 mm in place of 141 mm. Thus mass and length decide where the cone ends,
+not the optimum.
+
 ### Flow separation
 
 If the exit pressure is much lower than the ambient pressure, the flow cannot stay on the wall. It separates inside
 the cone. The **Summerfield criterion** is a simple screen: separation is likely when the wall pressure falls below
 approximately 0.4 times the ambient pressure. Other criteria give values between approximately 0.25 and 0.4.
+
+The value is not constant. NASA SP-8039 gives the criterion of Kalt and Badal for conical nozzles. The wall pressure at
+which the jet leaves falls slowly as the chamber pressure rises:
+
+$$
+p_i = \frac{2}{3}\,p_a\left(\frac{p_a}{p_c}\right)^{0.2}
+$$
+
+For the 300 mm motor's nozzle ($\varepsilon = 8$, 15°) at sea level, the jet starts to leave the wall when the chamber
+pressure falls below 2.17 MPa. The exit pressure is then 0.36 times the ambient pressure. The 0.4 line warns a little
+sooner, at 2.40 MPa. Below an area ratio of about 5 it is the other way round: at $\varepsilon = 3$ the jet leaves below
+0.70 MPa, and the 0.4 line is at 0.62 MPa. The two are close enough for 0.4 to be a good first screen.
+
+**The thrust after separation.** The thrust formula above is for a cone that flows full. Below the separation pressure
+it gives **too little** thrust, because its pressure term keeps growing: it lets the outside air pull back the whole
+cone. In a separated nozzle the jet makes a shorter cone. From the point where it leaves, the pressure on the wall
+climbs back to 0.95 times the ambient pressure over a short distance and stays near it, so the rest of the cone adds
+almost nothing and takes almost nothing. The monograph adds up the thrust in these parts (its equations 66 to 67). For the same nozzle:
+
+| Chamber pressure | Jet leaves at the area ratio | $C_F$, full flow | $C_F$, separated | Thrust |
+| --- | --- | --- | --- | --- |
+| 2.0 MPa | 7.4 | 1.281 | 1.294 | 5.08 kN |
+| 1.5 MPa | 5.8 | 1.146 | 1.223 | 3.60 kN |
+| 1.0 MPa | 4.1 | 0.876 | 1.136 | 2.23 kN |
+| 0.5 MPa | 2.3 | 0.065 | 0.963 | 0.95 kN |
+
+This matters for a grain with a long tail-off, and for a nozzle that is too wide for its pressure. The chart in the
+monograph starts at a chamber pressure of 10 times the ambient pressure (1.0 MPa at sea level). The last row is thus an extrapolation.
 
 Separated flow is unsteady and not symmetrical, so it puts **side loads** on the exit cone and on any steering
 actuators. This happens:
@@ -101,7 +146,8 @@ actuators. This happens:
 - for the whole burn when an **altitude nozzle is tested at sea level**. Such nozzles are tested with a shorter test
   cone, or in a vacuum facility.
 
-The calculator (ADVANCED) gives the chamber pressure below which the flow separates.
+The calculator (ADVANCED) gives the chamber pressure below which the flow separates by the 0.4 screen. Its $C_F$, thrust
+and specific impulse are those of the separated jet when the jet has left the wall.
 
 <NozzlePlume />
 
@@ -144,15 +190,26 @@ d^{\,k+1} = d_0^{\,k+1} + (k+1)\,2\,\dot e_0\,t_{b0}\,d_0^{\,k}\,w
 k = \frac{2(0.8 - n)}{1 - n}
 $$
 
-where $t_{b0}$ is the burn time without erosion. The results are not obvious:
+where $t_{b0}$ is the burn time without erosion.
+
+A measured rate belongs to one pressure, one throat size and one propellant. To use it for another motor, scale it as
+the heat transfer: $\dot e \propto p_c^{0.8} D_t^{-0.2}$. A throat of 25 mm erodes 15% faster than one of 50 mm at the
+same pressure, and a throat of 100 mm 13% slower. There is no such scaling from one propellant to another. The gas that
+reacts with carbon decides the rate, and that depends on the composition of the exhaust: a hotter gas is not always the
+more aggressive one. Get a rate from firings with your propellant and your insert material.
+
+The results are not obvious:
 
 - **The impulse hardly changes.** A neutral grain discharges the same propellant mass for each part of the web,
   whatever the pressure. The impulse is $c^*m_p$ times the mean $C_F$, and $C_F$ falls only a little as the area ratio
   and the pressure fall.
 - **The burn changes shape.** The pressure and thrust fall toward the end, and the burn gets longer. The grain designer
   can make the grain slightly progressive to hold the pressure up.
-- **The scatter matters.** A small erosion has a large effect on the pressure. The scatter of the erosion is part of the
-  tolerance on pressure and thrust.
+- **The scatter matters.** A small erosion has a large effect on the pressure. The scatter of the erosion from motor to
+  motor belongs in the tolerance on pressure and thrust, with those of the burn rate and the throat diameter. It counts
+  for the maximum pressure only when the pressure peaks late in the burn, because a peak at ignition comes before the
+  erosion. The thrust at the end and the burn time feel it always: in the [worked example](#worked-example-the-300-mm-motors-nozzle),
+  0.07 or 0.13 mm/s in place of 0.10 gives 9.30 or 8.76 MPa at the end, not 9.02 MPa, and 30.6 or 29.8 kN, not 30.2 kN.
 
 MEOP is usually set near ignition, before the throat erodes, so erosion does not increase it. But a throat that
 erodes less than predicted gives a pressure higher than predicted at the end of the burn. Measure the throat before
@@ -235,8 +292,8 @@ at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP)
    (ideal). The mass flow is 12.75 kg/s. The delivered $C_F$ of 1.5 on the other pages is 0.93 of this ideal value.
 4. **A longer cone?** The optimum for sea level is $\varepsilon = 11.8$, which gives only 0.6% more thrust. The exit
    diameter increases from 141 to 171 mm. On a small motor, the extra mass and length at the aft end are not worth it.
-5. **Separation.** At $p_e = 0.4\,p_a$ the flow separates. That happens when $p_c$ is below 2.40 MPa: in every firing,
-   during ignition and tail-off.
+5. **Separation.** The screen is $p_e = 0.4\,p_a$, which is at $p_c = 2.40$ MPa. The jet leaves the wall below 2.17 MPa.
+   Both happen in every firing, during ignition and tail-off.
 6. **Throat erosion.** At 0.10 mm/s, the throat grows from 50.0 to 51.7 mm. At the end of the burn, the pressure is
    9.02 MPa (9.8% lower) and the thrust is 30.2 kN (4.3% lower). The burn takes 8.86 s instead of 8.70 s. The impulse
    is only 0.37% lower.
@@ -264,7 +321,8 @@ at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP)
 
 - **Delivered performance.** Two-phase flow, the boundary layer, chemical kinetics and the real contour cost a few per
   cent of $C_F$. Use your own firing data, or a two-phase method-of-characteristics analysis.
-- **Separation.** The Summerfield criterion is a screen. The side loads need test data or a detailed analysis.
+- **Separation.** The Summerfield criterion is a screen. The thrust after separation is for conical cones, and an
+  extrapolation at the lowest pressures. The side loads need test data or a detailed analysis.
 - **Erosion.** One rate law, a neutral grain, and the same rate around the throat. Real throats erode unevenly, and
   the rate changes with the temperature, the propellant and the throat material.
 - **Thermal and structural analysis.** The heat flux, the char depth and the thermal stresses in the insert need a
@@ -291,6 +349,9 @@ at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP)
 
 - NASA SP-8115, *Solid Rocket Motor Nozzles* (1975) (free on NTRS).
 - NASA SP-8114, *Solid Rocket Thrust Vector Control* (1974) (free on NTRS).
+- NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (free on NTRS, 19720011135) (separation:
+  eq. 32; the thrust of a separated nozzle: eqs. 66 to 67).
+- *U.S. Standard Atmosphere, 1976*, NOAA, NASA and USAF (free on NTRS, 19770009539) (the pressure at each height).
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017) (nozzle theory, separation and heat
   transfer).
 - A. Davenas (ed.), *Solid Rocket Propulsion Technology*, Pergamon (1993) (nozzle design and materials).

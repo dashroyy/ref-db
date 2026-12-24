@@ -1,5 +1,5 @@
 // Solid rocket motor nozzle: ideal (isentropic, one-dimensional) performance with a conical divergence loss, the
-// flow-separation screen, throat erosion and what it does to the pressure, thrust and burn of a neutral grain, the
+// flow-separation screen, the thrust once the jet has left the wall, throat erosion and what it does to the pressure, thrust and burn of a neutral grain, the
 // convective heat-transfer profile (Bartz area scaling) and the axial loads on the nozzle parts.
 // Units: MPa, mm, s, N. Shown and derived on /motor/nozzle/. Screening only.
 
@@ -58,6 +58,51 @@ export function expansionState(pe: number, pa: number) {
   };
 }
 
+/**
+ * The chamber pressure below which the jet starts to leave the wall of a conical cone, by Kalt and Badal: the wall pressure
+ * there is p_i = (2/3)·pa·(pa/pc)^0.2, and the exit pressure of the full cone falls as pc. (NASA SP-8039, eq. 32.)
+ */
+export const separationStart = (g: number, eps: number, pa: number) => pa * (2 / (3 * pressureRatio(machFromArea(eps, g), g))) ** (1 / 1.2);
+
+export type JetState = 'off' | 'subsonic' | 'separated' | 'full';
+/**
+ * Thrust coefficient at any chamber pressure, also when the jet has left the wall of the cone. pc and pa in the same unit.
+ * - full: the exit pressure is not below the pressure at which the jet leaves, pSep = (2/3)·pa·(pa/pc)^0.2. As thrustCoefficient.
+ * - separated: the cone counts up to the area ratio epsI where the wall pressure is pSep. Behind it the wall sees nearly the outside
+ *   pressure: it climbs to 0.95 pa over a short way, and stays near it. Kalt and Badal, in NASA SP-8039 (NTRS 19720011135),
+ *   eqs. 32, 66, 66a, 66b and 67. For conical cones. The chart there starts at pc/pa = 10; below that it is an extrapolation.
+ * - subsonic: below pa ÷ throatPressureRatio the throat no longer chokes. A subsonic jet of the throat's size pushes with γ·pa·M²·At
+ *   (derived), scaled to meet the separated value where the throat chokes, so that the thrust is continuous.
+ * - off: no pressure to drive a jet.
+ * The thrust, cf·pc·At, rises steadily with the pressure up to an area ratio of 40. From about 45 the terms of the long empty wall take
+ * it below zero near the pressure at which the throat chokes: hold it at zero there (thrustOf of the game does), and it never falls.
+ */
+export function separatedThrust(g: number, eps: number, pc: number, pa: number, lambda = 1): { cf: number; state: JetState; epsI: number; pSep: number } {
+  const crit = throatPressureRatio(g); if (!(pc > pa)) return { cf: 0, state: 'off', epsI: 1, pSep: pa };
+  const choked = (p: number): { cf: number; state: JetState; epsI: number; pSep: number } => {
+    const pSep = (2 / 3) * pa * (pa / p) ** 0.2, full = thrustCoefficient(g, eps, p, pa, lambda); if (full.pe >= pSep) return { cf: full.cf, state: 'full', epsI: eps, pSep };
+    const r = Math.min(pSep / p, crit), epsI = areaRatio(machFromPressure(r, g), g), up = epsI <= eps / 1.604 + 0.377 ? (epsI - 1) / 2.4 : (eps - epsI) / 1.45; // up: the area ratio over which the wall pressure climbs back
+    const mom = Math.sqrt(((2 * g * g) / (g - 1)) * (2 / (g + 1)) ** ((g + 1) / (g - 1)) * (1 - r ** ((g - 1) / g))), out = pa / p;
+    return { cf: lambda * mom + r * epsI + 0.55 * (r + 0.95 * out) * up + 0.975 * out * (eps - epsI - up) - out * eps, state: 'separated', epsI, pSep };
+  };
+  if (pc * crit >= pa) return choked(pc);
+  const M2 = machFromPressure(pa / pc, g) ** 2, k = (choked(pa / crit).cf / crit) / g; return { cf: (k * g * pa * M2) / pc, state: 'subsonic', epsI: 1, pSep: pa };
+}
+
+/**
+ * Gas through a throat ÷ p·At/c*: 1 while the throat chokes. Below that the gas leaves as a subsonic jet at the outside pressure, and
+ * less of it gets through: M·√(1 + (γ−1)M²/2)·pa/pc ÷ (2/(γ+1))^((γ+1)/(2(γ−1))), with M from pa/pc. 0 at the outside pressure.
+ */
+export function throatShare(g: number, pc: number, pa: number) {
+  if (!(pc > pa)) return 0; if (pc * throatPressureRatio(g) >= pa) return 1;
+  const M = machFromPressure(pa / pc, g); return ((M * Math.sqrt(1 + ((g - 1) / 2) * M * M)) / (2 / (g + 1)) ** ((g + 1) / (2 * (g - 1)))) * (pa / pc);
+}
+/** The chamber pressure that pushes a flow of gas through a throat: `p` = ṁ·c*÷At where the throat chokes, and the inverse of throatShare below that. Never less than pa. */
+export function chamberFor(g: number, p: number, pa: number) {
+  if (p * throatPressureRatio(g) >= pa) return p;
+  const q = (p / pa) * (2 / (g + 1)) ** ((g + 1) / (2 * (g - 1))), M2 = (Math.sqrt(1 + 2 * (g - 1) * q * q) - 1) / (g - 1); return pa * (1 + ((g - 1) / 2) * M2) ** (g / (g - 1));
+}
+
 export interface NozzleInputs {
   pc: number; // chamber pressure, MPa
   dt: number; // throat diameter, mm
@@ -68,21 +113,26 @@ export interface NozzleInputs {
   cStar?: number; // m/s, for the specific impulse
 }
 
-/** The nozzle at one operating point: exit conditions, C_F, thrust and specific impulse at pa and in vacuum. */
+/**
+ * The nozzle at one operating point: exit conditions, C_F, thrust and specific impulse at pa and in vacuum. `Me` and `pe` are those of a
+ * cone that flows full. `cf`, `thrust`, `massFlow` and `isp` hold also when the jet has left the wall (`jet`), below the chamber pressure `pcLeaves`,
+ * and when the throat no longer chokes.
+ */
 export function nozzlePoint(i: NozzleInputs) {
   const lambda = divergence(i.thetaDeg ?? 0);
-  const c = thrustCoefficient(i.g, i.eps, i.pc, i.pa, lambda);
+  const c = thrustCoefficient(i.g, i.eps, i.pc, i.pa, lambda), jet = separatedThrust(i.g, i.eps, i.pc, i.pa, lambda);
   const at = (Math.PI * i.dt * i.dt) / 4; // mm²
   const de = i.dt * Math.sqrt(i.eps);
-  const exp = expansionState(c.pe, i.pa);
+  const exp = expansionState(c.pe, i.pa), share = throatShare(i.g, i.pc, i.pa); // 1 while the throat chokes
   return {
-    ...c, lambda, at, de, exp,
-    thrust: c.cf * i.pc * at, thrustVac: c.cfVac * i.pc * at, // N
-    isp: i.cStar ? (c.cf * i.cStar) / G0 : NaN, ispVac: i.cStar ? (c.cfVac * i.cStar) / G0 : NaN, // s
-    massFlow: i.cStar ? (i.pc * at) / i.cStar : NaN, // kg/s (MPa·mm² = N; N / (m/s) = kg/s)
+    ...c, cf: jet.cf, jet, lambda, at, de, exp,
+    thrust: jet.cf * i.pc * at, thrustVac: c.cfVac * i.pc * at, // N
+    isp: i.cStar ? (jet.cf * i.cStar) / (G0 * (share || 1)) : NaN, ispVac: i.cStar ? (c.cfVac * i.cStar) / G0 : NaN, // s
+    massFlow: i.cStar ? (share * i.pc * at) / i.cStar : NaN, // kg/s (MPa·mm² = N; N / (m/s) = kg/s)
     epsOpt: i.pa > 0 ? optimumAreaRatio(i.g, i.pc, i.pa) : Infinity,
     // the chamber pressure below which the exit flow separates at this ambient (Summerfield), for this area ratio
     pcSeparation: i.pa > 0 ? (SEPARATION_RATIO * i.pa) / pressureRatio(c.Me, i.g) : 0,
+    pcLeaves: i.pa > 0 ? separationStart(i.g, i.eps, i.pa) : 0, // the same by Kalt and Badal, which the thrust follows
   };
 }
 
@@ -104,13 +154,13 @@ export function erodingThroat(i: NozzleInputs & { n: number; tb0: number; e0: nu
     return { ok: false as const, why: 'The throat runs away: the erosion grows faster than the pressure falls, so the closed form has no end of burn. Check the erosion rate and the two exponents.' };
   const dOf = (w: number) => (Math.abs(k1) < 1e-9 ? i.dt * Math.exp(X1 * w) : i.dt * Math.exp(Math.log1p(k1 * X1 * w) / k1));
   const at0 = (Math.PI * i.dt * i.dt) / 4, ae = at0 * i.eps;
-  const cf0 = thrustCoefficient(i.g, i.eps, i.pc, i.pa, lambda).cf;
+  const cf0 = separatedThrust(i.g, i.eps, i.pc, i.pa, lambda).cf;
   const trace: { w: number; t: number; d: number; p: number; F: number; F0: number; cf: number; eps: number }[] = [];
   let t = 0, cfSum = 0, prev: { rate: number; cf: number } | null = null;
   for (let s = 0; s <= N; s++) {
     const w = s / N, d = dOf(w), p = i.pc * (i.dt / d) ** (2 / (1 - i.n));
     const at = (Math.PI * d * d) / 4, eps = ae / at;
-    const cf = thrustCoefficient(i.g, eps, p, i.pa, lambda).cf;
+    const cf = separatedThrust(i.g, eps, p, i.pa, lambda).cf;
     const rate = (i.pc / p) ** i.n; // dt/dw ÷ tb0
     if (prev) { t += (i.tb0 * (rate + prev.rate)) / 2 / N; cfSum += (cf + prev.cf) / 2 / N; }
     prev = { rate, cf };
@@ -130,20 +180,20 @@ export function erodingThroat(i: NozzleInputs & { n: number; tb0: number; e0: nu
  * Axial loads at a chamber pressure pc, from the momentum balance of the gas (aft = positive).
  * - joint: on the nozzle-to-case attachment sealed at ds: (pc − pa)·A_s − F, where F is the thrust at pa.
  * - convergent: on the entrance and throat region up to the throat: pc·A_s − I_t − pa·(A_s − A_t), aft.
- * - exitCone: on the divergent cone, forward: F_vac − I_t − pa·(A_e − A_t). I_t = p_t·A_t·(1 + γ) is the
- *   momentum flux and pressure force at the throat.
+ * - exitCone: on the divergent cone, forward: F_vac − I_t − pa·(A_e − A_t), which is F − I_t + pa·A_t also when the jet
+ *   has left the wall. I_t = p_t·A_t·(1 + γ) is the momentum flux and pressure force at the throat.
  * - test: on the attachment in a static pressure test with the throat plugged: (p_test − pa)·A_s. p_test is the proof
  *   pressure when it is given (pTest), else the chamber pressure pc.
  */
 export function nozzleLoads(i: NozzleInputs & { ds: number; pTest?: number }) {
   const pt = nozzlePoint(i);
-  const as = (Math.PI * i.ds * i.ds) / 4, at = pt.at, ae = at * i.eps;
+  const as = (Math.PI * i.ds * i.ds) / 4, at = pt.at;
   const It = i.pc * throatPressureRatio(i.g) * at * (1 + i.g);
   return {
     point: pt, as, It,
     joint: (i.pc - i.pa) * as - pt.thrust,
     convergent: i.pc * as - It - i.pa * (as - at),
-    exitCone: pt.thrustVac - It - i.pa * (ae - at),
+    exitCone: pt.thrust - It + i.pa * at,
     test: ((i.pTest ?? i.pc) - i.pa) * as,
   };
 }
