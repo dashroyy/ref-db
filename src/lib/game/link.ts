@@ -24,7 +24,7 @@ export function readLink(hash: string): MotorDesign | null | undefined {
 }
 
 export interface Saved { name: string; d: MotorDesign; mass: Record<string, number> }
-export const MOST_SAVED = 8;
+export const MOST_SAVED = 24;
 /** The saved designs, from the storage of the browser. An entry that is broken is left out, and does not spoil the others. */
 export function readSaved(text: string | null): Saved[] {
   let all: unknown; try { all = JSON.parse(text ?? '[]'); } catch { return []; } if (!Array.isArray(all)) return [];

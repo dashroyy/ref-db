@@ -31,7 +31,7 @@ test('a step that changes nothing is the same design', () => {
 test('the saved list survives broken entries, and is held to its length', () => {
   const s = { name: 'One', d: SANDBOX, mass: { case: 7, throat: 1 } }, j = (v: unknown) => readSaved(JSON.stringify(v)).map((q) => q.name);
   assert.deepEqual(j([null, 3, 'x', s, { ...s, d: null }, { ...s, mass: null }, { ...s, mass: {} }, { ...s, mass: { case: 'x' } }, { ...s, name: undefined }, { ...s, name: 'Two' }]), ['One', 'Design', 'Two']);
-  assert.equal(j(Array(20).fill(s)).length, MOST_SAVED); for (const t of [null, '', '{', '{}', 'null', '7']) assert.deepEqual(readSaved(t), []);
+  assert.equal(j(Array(30).fill(s)).length, MOST_SAVED); for (const t of [null, '', '{', '{}', 'null', '7']) assert.deepEqual(readSaved(t), []);
   assert.equal(freeName('One', []), 'One'); assert.equal(freeName('One', [s, { ...s, name: 'One 2' }]), 'One 3'); assert.equal(freeName('Kestrel 7', [{ ...s, name: 'Kestrel 7' }]), 'Kestrel 8');
 });
 
