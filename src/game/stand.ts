@@ -39,7 +39,8 @@ export function standParts(axis: number, from: number, x0: number, L: number, R:
     const w = R * 0.80 + 0.03, yb = top - axis, cheek = Array.from({ length: 19 }, (_, i) => { const a = Math.PI / 2 + 0.42 + ((Math.PI - 0.84) * i) / 18; return [(R + rim - 0.004) * Math.sin(a), (R + rim - 0.004) * Math.cos(a)]; }).filter(([z]) => !open || z < 0); if (open) cheek.push([0, -(R + rim)]); // the bracket: one plate cut to the round of the ring
     const lo = open ? [[0, yb + 0.02], [-w, yb + 0.02]] : [[w, yb + 0.02], [-w, yb + 0.02]], plate = open ? [...cheek.map(([z, y]) => [z, y]).sort((a, b) => a[0] - b[0]), ...lo] : [...[...cheek].reverse(), ...lo]; put('dark', poly(plate.map(([z, y]) => [-z, y]), 0.022), DARK, [x, axis, 0], [0, Math.PI / 2, 0]);
     box('dark', DARK, 2 * foot, 0.02, 2 * half - 0.05, [x, top + 0.01, 0]); for (const e of [0.03 - foot, foot - 0.03]) for (const z of [-1, 1]) bolt(x + e, top + 0.026, z * (half - 0.06), 0.012);
-    for (const z of open ? [-0.7] : [-0.7, 0.7]) for (const e of [-1, 1]) put('dark', poly([[0, 0], [Math.min(0.105, foot - 0.02), 0], [0.02, Math.max(0.05, 0.26 * R + 0.075)], [0, Math.max(0.05, 0.26 * R + 0.075)]], 0.012), DARK, [x + e * 0.011, top + 0.02, z * w], [0, e > 0 ? 0 : Math.PI, 0]);
+    const near = 0.7 * w - 0.006, high = Math.min(Math.max(0.05, 0.26 * R + 0.075), axis - top - 0.026 - Math.sqrt(Math.max(0, R * R - near * near))); // the gussets end under the round of the case: one sees them in the open motor if they reach into it
+    for (const z of open ? [-0.7] : [-0.7, 0.7]) for (const e of [-1, 1]) put('dark', poly([[0, 0], [Math.min(0.105, foot - 0.02), 0], [0.02, high], [0, high]], 0.012), DARK, [x + e * 0.011, top + 0.02, z * w], [0, e > 0 ? 0 : Math.PI, 0]);
   }
 
   // cables: thin, loose, and they hang. From the motor over the edge of the bed to a box on it, and on to the cabinet behind the block
