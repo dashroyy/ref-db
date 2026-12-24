@@ -30,8 +30,8 @@ export const SPAN: Record<Exclude<LineKey, 'reliability'>, number> = { mass: 0.1
 export const LOST = { best: 0.004, rival: [0.002, 0.025] as [number, number] };
 export const CALL_SHARE = 0.1, ONE_IN = 20; // of the total; and a customer takes one lost motor for every 20, or part of 20
 export type Medal = 'bronze' | 'silver' | 'gold' | 'platinum';
-/** Bronze is any batch that the customer takes. The others need a total. */
-export const MEDALS: { key: Medal; name: string; from: number }[] = [{ key: 'platinum', name: 'Platinum', from: 85 }, { key: 'gold', name: 'Gold', from: 70 }, { key: 'silver', name: 'Silver', from: 55 }, { key: 'bronze', name: 'Bronze', from: 0 }];
+/** Bronze is any batch that the customer takes. The others need a total. Set so that the best designs of 120 orders reach gold and platinum about as often as they did before there were so many choices, when the limits were 55, 70 and 85. */
+export const MEDALS: { key: Medal; name: string; from: number }[] = [{ key: 'platinum', name: 'Platinum', from: 94 }, { key: 'gold', name: 'Gold', from: 80 }, { key: 'silver', name: 'Silver', from: 60 }, { key: 'bronze', name: 'Bronze', from: 0 }];
 const NAMES: Record<LineKey, string> = { mass: 'Mass', cost: 'Cost', days: 'Days', reliability: 'Motors lost' }, KEYS = Object.keys(NAMES) as LineKey[];
 
 /** Points of a line for a value, 0 to 100. For the reliability the values are shares of motors lost. */
