@@ -1,0 +1,91 @@
+---
+// Two aft ends of the same 200 mm motor, cut along the axis: a closure on radial pins in a thicker joint ring, and a
+// closure plate that carries four nozzles, with the plate alone from behind. The outlines are those that the design game
+// draws, weighs and heats (motorSection() of src/lib/game/sketch.ts, pinsAt() and plateByHand() beside it).
+import DrawDefs from './DrawDefs.astro';
+import { motorSection } from '../lib/game/sketch';
+import { SANDBOX } from '../lib/game/contract';
+import { caseRi, ringOf } from '../lib/game/motor';
+import { oneOf } from '../lib/game/nozzlepath';
+import { plateByHand } from '../lib/game/nozzleset';
+import { pinsAt, solidsOf } from '../lib/game/outline';
+
+const S = { ...SANDBOX, throatD: 41, exitD: 116 }, P = { ...S, joint: 'pins' as const }, N = { ...S, nozzles: 4 };
+const pin = pinsAt(P)!, ring = P.wall + ringOf(P), o = oneOf(N), plate = plateByHand(N), Ri = caseRi(N);
+// the pins, close by: k px for each mm, the corner of the window at x0 and r1
+const k1 = 6, x0 = 457, r1 = 107, W1 = 376, H1 = 196, T1 = 62, X = (x: number) => 14 + (x - x0) * k1, Y = (r: number) => T1 + (r1 - r) * k1;
+const k2 = 1.1, cx = 466, cy = 186, X2 = (x: number) => cx + (x - 480) * k2, Y2 = (r: number) => cy - r * k2, bx = 727;
+const holes = Array.from({ length: 4 }, (_, i) => { const a = Math.PI / 4 + (i * Math.PI) / 2; return [bx + o.pitch * k2 * Math.cos(a), cy - o.pitch * k2 * Math.sin(a)]; });
+// the metal that is left on the circle through the holes
+const half = 2 * Math.asin(o.hole / 2 / o.pitch), arcs = Array.from({ length: 4 }, (_, i) => { const a = (i * Math.PI) / 2 - Math.PI / 4 + half, b = a + Math.PI / 2 - 2 * half, r = o.pitch * k2; return `M${bx + r * Math.cos(a)} ${cy - r * Math.sin(a)}A${r} ${r} 0 0 0 ${bx + r * Math.cos(b)} ${cy - r * Math.sin(b)}`; });
+const back = Math.max(...solidsOf(N).filter((q) => q.part === 'closure' && 'holes' in q && q.holes).flatMap((q) => q.outline.map((v) => v[0])));
+type L = [text: string, x: number, y: number, x2: number, y2: number, a?: 'start' | 'middle' | 'end'];
+const labels: L[] = [
+  ['case', 60, 54, X(466), Y(99.6), 'middle'], ['joint ring', 172, 54, X(485), Y(100.8), 'middle'], ['pin', X(pin.x), 54, X(pin.x), Y(101), 'middle'],
+  ['insulation', 60, 278, X(468), Y(91), 'middle'], ['seal', 172, 278, X(487), Y(96.4), 'middle'], ['closure skirt', X(502), 278, X(505.5), Y(94.5), 'middle'],
+  ['propellant', 422, 332, X2(446), Y2(-72), 'middle'], ['closure plate', 524, 332, X2(503), Y2(-6), 'middle'],
+];
+---
+
+<figure class="viz closure-sections">
+  <p class="viz-title">Two aft ends of the same 200 mm motor, in section</p>
+  <div class="viz-scroll" tabindex="0" role="group" aria-label="Two aft ends in section">
+  <svg viewBox="0 0 860 344" role="img" aria-labelledby="cs-desc">
+    <desc id="cs-desc">
+      Left: a closure on radial pins, cut through one of {pin.n} pins of {pin.dia} millimetres. The pin goes through the end
+      of the case, which is {ring.toFixed(1)} millimetres thick there, and into a skirt of the closure. Middle: the aft
+      end of a motor with four nozzles, each with its own hole in one closure plate {plate.t.toFixed(1)} millimetres thick.
+      Right: the plate alone from behind. The four holes leave {(100 * plate.left).toFixed(0)} percent of the metal on the
+      circle through their centres.
+    </desc>
+    <DrawDefs id="cs" />
+    <clipPath id="cs-a"><rect x="14" y={T1} width={W1} height={H1}></rect></clipPath>
+    <clipPath id="cs-b"><rect x={X2(436)} y="40" width="180" height="290"></rect></clipPath>
+    <g font-size="13" font-weight="600" fill="var(--rd-ink)"><text x="14" y="22">{pin.n} radial pins of ⌀{pin.dia} mm</text><text x="416" y="22">Four nozzles in one plate</text><text x={bx} y="22" text-anchor="middle">The plate from behind</text></g>
+
+    <!-- the pins -->
+    <g clip-path="url(#cs-a)">
+      <rect x="14" y={T1} width={W1} height={H1} fill="var(--rd-panel2)"></rect>
+      <g transform={`translate(${14 - x0 * k1} ${T1 + r1 * k1}) scale(${k1})`}>
+        <g class="cut" set:html={motorSection(P).svg}></g>
+        <ellipse cx="487" cy="-96.8" rx="2.6" ry="2" class="ring"></ellipse>
+        <rect x={pin.x - pin.dia / 2} y={-pin.to} width={pin.dia} height={pin.to - pin.from} class="pin"></rect>
+      </g>
+    </g>
+    <rect x="14" y={T1} width={W1} height={H1} fill="none" stroke="var(--rd-line)"></rect>
+    <g stroke="var(--rd-ink)" stroke-width="0.9"><line x1={X(514)} x2={X(514)} y1={Y(106)} y2={Y(98.8 + ring)} marker-end="url(#cs-ink)"></line><line x1={X(514)} x2={X(514)} y1={Y(91.4)} y2={Y(98.8)} marker-end="url(#cs-ink)"></line></g>
+
+    <!-- the aft end with four nozzles -->
+    <g clip-path="url(#cs-b)"><g transform={`translate(${cx - 480 * k2} ${cy}) scale(${k2})`} class="cut" set:html={motorSection(N).svg}></g></g>
+    <line x1={X2(434)} x2={X2(580)} y1={cy} y2={cy} stroke="var(--rd-muted)" stroke-dasharray="12 4 2 4"></line>
+    <g stroke="var(--rd-ink)" stroke-width="0.9">{[back - plate.t, back].map((x) => <line x1={X2(x)} x2={X2(x)} y1="42" y2={Y2(92)} stroke-opacity="0.6"></line>)}<line x1={X2(back - plate.t)} x2={X2(back)} y1="46" y2="46" marker-start="url(#cs-ink)" marker-end="url(#cs-ink)"></line></g>
+
+    <!-- the plate alone -->
+    <circle cx={bx} cy={cy} r={Ri * k2} class="plate"></circle><circle cx={bx} cy={cy} r={Ri * k2} fill="url(#cs-cut)"></circle>
+    {holes.map(([x, y]) => <circle cx={x} cy={y} r={o.hole * k2} fill="var(--rd-panel)" stroke="var(--rd-ink)" stroke-opacity="0.55"></circle>)}
+    <circle cx={bx} cy={cy} r={o.pitch * k2} fill="none" stroke="var(--rd-muted)" stroke-dasharray="4 4"></circle>
+    {arcs.map((d) => <path d={d} fill="none" stroke="var(--rd-accent)" stroke-width="4"></path>)}
+
+    <g font-size="12" fill="var(--rd-ink)">
+      {labels.map(([t, x, y, x2, y2, a]) => <g><line x1={x} y1={y < y2 ? y + 4 : y - 12} x2={x2} y2={y2} stroke="var(--rd-ink)" stroke-width="0.9"></line><circle cx={x2} cy={y2} r="1.8"></circle><text class="halo" x={x} y={y} text-anchor={a}>{t}</text></g>)}
+      <text class="halo" x={X(514) - 7} y={Y(103.8)} text-anchor="end">{ring.toFixed(1)} mm</text>
+      <text class="halo" x={X2(back) + 8} y="50">{plate.t.toFixed(1)} mm</text>
+      <line x1={bx} x2={bx} y1={cy - 74} y2={cy - o.pitch * k2} stroke="var(--rd-ink)" stroke-width="0.9"></line><text x={bx} y={cy - 80} text-anchor="middle" font-weight="600">{(100 * plate.left).toFixed(0)}% left</text>
+      <text x={bx} y="316" text-anchor="middle">4 holes of ⌀{(2 * o.hole).toFixed(1)} mm</text><text x={bx} y="332" text-anchor="middle">on a circle of ⌀{(2 * o.pitch).toFixed(0)} mm</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption>The outlines are those of the motors that the <a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/game/`}>design game</a> draws.</figcaption>
+</figure>
+
+<style>
+  .cut :global(path) { stroke: var(--rd-ink); stroke-opacity: 0.55; stroke-width: 0.9px; vector-effect: non-scaling-stroke; }
+  .cut :global([data-part='case']) { fill: var(--rd-steel); }
+  .cut :global([data-part='closure']) { fill: color-mix(in srgb, var(--rd-steel) 55%, var(--rd-panel)); }
+  .cut :global([data-part='insulation']) { fill: var(--rd-insul); }
+  .cut :global([data-part='throat']), .cut :global([data-part='cone']) { fill: color-mix(in srgb, var(--rd-insul) 60%, var(--rd-panel)); }
+  .cut :global(.k-prop), .cut :global(.k-prop2) { fill: var(--rd-propellant); }
+  .plate { fill: color-mix(in srgb, var(--rd-steel) 55%, var(--rd-panel)); stroke: var(--rd-ink); stroke-opacity: 0.55; }
+  .ring { fill: var(--rd-ink); }
+  .pin { fill: var(--rd-accent); stroke: var(--rd-ink); stroke-width: 0.9px; vector-effect: non-scaling-stroke; }
+</style>

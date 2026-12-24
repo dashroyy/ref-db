@@ -9,6 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 import Analogy from '../../../components/Analogy.astro';
 import ClosureTypes from '../../../components/ClosureTypes.astro';
 import SealSeat from '../../../components/SealSeat.astro';
+import ClosureSections from '../../../components/ClosureSections.astro';
 import PinShare from '../../../components/PinShare.astro';
 import ClosureCalc from '../../../components/ClosureCalc.astro';
 import Adv from '../../../components/Adv.astro';
@@ -140,6 +141,50 @@ thick at its end: a **joint ring**, forged and welded to the cylinder, or machin
 - **Stiffness for the seal:** keep the closure stiff, so that it does not dish and pull the seal away from the case.
 
 <SealSeat />
+
+## Pins with their ring, and a plate with several holes
+
+<ClosureSections />
+
+Both ends below are for the same motor: a 200 mm D6AC case with a 1.2 mm wall and a bore of 197.6 mm, and a 7075
+aluminium closure. The case itself reaches its strength of 1520 MPa at 16.5 MPa, with a joint efficiency of 0.9. Thus the
+closure must hold more than that. The numbers are the ultimate checks of this page without a fitting factor, **for this
+example only**.
+
+**The pins need the ring, not the closure.** Twelve pins of ⌀10 mm (1220 MPa) go through the case into an 8 mm skirt, two
+diameters from each edge. At 16.5 MPa the end load is 506 kN, or 42.2 kN for each pin.
+
+| Check at 16.5 MPa | Case end 1.2 mm thick | With a ring: 3.2 mm | Allowable |
+| --- | --- | --- | --- |
+| Pin shear | 537 MPa | 537 MPa | 732 MPa |
+| Bearing in the case | **3517 MPa** | 1319 MPa | 2888 MPa |
+| Shear-out to the end of the case | **1172 MPa** | 440 MPa | 912 MPa |
+| Net section of the case between the holes | 1458 MPa | 545 MPa | 1520 MPa |
+| Bearing in the skirt | 528 MPa | 528 MPa | 1083 MPa |
+
+In the bare wall, the pins tear out of the end of the case at 12.8 MPa, before the case is at its limit. A ring only 2 mm
+thicker moves the weakest point to the pins, at 22.5 MPa. More pins help only until the holes crowd: with 24 pins in the
+same ring, the net section of the case governs, at 35.2 MPa. The ring weighs little, because it is short. The holes must
+stay outside the seal, or each one is a leak path.
+
+**The plate loses its metal where it needs it.** For a first check, the closure is a flat plate, clamped at its edge, with
+the stress $\sigma = 3pa^2/(4t^2)$ of Roark. At 16.5 MPa and 570 MPa, the plate must be 14.6 mm thick. $N$ holes of
+diameter $d_h$ on a circle of radius $r_h$ leave this share of the metal on that circle:
+
+$$
+s = 1 - \frac{N d_h}{2\pi r_h}
+\qquad
+t = \frac{t_0}{\sqrt{s}}
+$$
+
+Four nozzles with the same total throat area as one need holes of 55.8 mm on a circle of 49.5 mm radius. They leave
+28% of the metal, so the plate must be 27.4 mm thick, 1.9 times as much. Two nozzles leave 46%, and need 21.4 mm.
+The thinnest metal, between two holes, is only 14.2 mm wide.
+
+This rule spreads the bending of the full plate over the metal that is left. It does not include the stress concentration at the edges of
+the holes, and it gives no credit for the nozzle bodies that stiffen them. Use it to choose a thickness, and FEA to
+check it. The other effects of several nozzles are on the
+[Nozzle page](../nozzle/#other-shapes-of-nozzle).
 
 ## Assembly after casting
 

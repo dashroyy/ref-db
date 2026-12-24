@@ -1,26 +1,34 @@
 // Handles on the motor itself: drag one and the motor takes the new shape. Each handle moves one size of the design.
 import * as THREE from 'three';
-import { FIELDS, getField } from '../lib/game/contract.ts';
-import type { MotorDesign } from '../lib/game/motor.ts';
+import { fieldsOf, getField } from '../lib/game/contract.ts';
+import { chargeOf, grainOd, nozzlesOf, type MotorDesign } from '../lib/game/motor.ts';
+import { oneOf } from '../lib/game/nozzlepath.ts';
 import { domeOf, nozzlePath, sizeOf } from './geometry.ts';
 import { h } from './panel.ts';
 
-interface Grip { key: string; at: [number, number]; along: boolean; value(from: MotorDesign, moved: number): number } // at: x and radius, mm. moved: mm along the axis, or away from it
+interface Grip { key: string; at: [number, number]; along: boolean; inner?: boolean; value(from: MotorDesign, moved: number): number } // at: x and radius, mm. moved: mm along the axis, or away from it. inner: it is seen only in the open motor
 const sine = Math.SQRT1_2;
 /** Where the handles sit, and what a movement of each of them means. */
 export function gripsOf(d: MotorDesign): Grip[] {
-  const L = d.grainLength / 2, k = sizeOf(d), { exitX, throatX } = nozzlePath(d), dome = domeOf(d), twice = (key: 'caseOd' | 'throatD' | 'exitD' | 'grainLength') => (f: MotorDesign, m: number) => f[key] + 2 * m;
+  const L = d.grainLength / 2, k = sizeOf(d), { exitX, throatX } = nozzlePath(d), dome = domeOf(d), n = nozzlesOf(d), w = 1 / Math.sqrt(n), one = oneOf(d), off = n > 1 ? one.pitch * k : 0, rt = (d.throatD / 2) * w, re = (d.exitD / 2) * w, more: Grip[] = [], twice = (key: 'caseOd' | 'grainLength') => (f: MotorDesign, m: number) => f[key] + 2 * m;
+  // the sizes that only some motors have. Those inside the motor can be reached when it is open
+  if (d.rear) more.push({ key: 'rear.share', at: [L - 2 * L * d.rear.share, 0.36 * grainOd(d)], along: true, inner: true, value: (f, m) => (f.rear?.share ?? 0.25) - m / f.grainLength });
+  if (d.grooves) { const g = chargeOf(d).pieces.flatMap((p) => p.lengths).filter((l) => l.groove).at(-1); if (g) more.push({ key: 'grooves.d', at: [(g.from + g.to) / 2 - L, d.grooves.d / 2], along: false, inner: true, value: (f, m) => (f.grooves?.d ?? 0) + 2 * m }); }
+  if (d.contour) more.push({ key: 'contour', at: [exitX, off - re - 4 * k], along: true, value: (f, m) => { const v = (f.exitD - f.throatD) / 2 / Math.sqrt(nozzlesOf(f)); return (f.contour ?? 0.8) + m / Math.max(1, v / Math.tan((15 * Math.PI) / 180)); } });
+  if (d.tubeL && one.tube) more.push({ key: 'tubeL', at: [((one.tube[0] + one.tube[1]) / 2) * k, -(one.bore + one.liner + 5) * k], along: true, value: (f, m) => (f.tubeL ?? 1) + m / f.caseOd });
   return [
     { key: 'caseOd', at: [-0.3 * L, d.caseOd / 2], along: false, value: twice('caseOd') },
     { key: 'grainLength', at: [L, d.caseOd / 2], along: true, value: twice('grainLength') },
     { key: 'dome', at: [dome.x - dome.depth * sine, (d.caseOd / 2) * sine], along: true, value: (f, m) => (f.dome ?? 0.5) - m / sine / (100 * sizeOf(f)) },
-    { key: 'throatD', at: [throatX, d.throatD / 2], along: false, value: twice('throatD') },
-    { key: 'exitD', at: [exitX, d.exitD / 2 + 4 * k], along: false, value: twice('exitD') },
+    { key: 'throatD', at: [throatX, off + rt], along: false, inner: true, value: (f, m) => f.throatD + (2 * m) / w },
+    { key: 'exitD', at: [exitX, off + re + 4 * k], along: false, value: (f, m) => f.exitD + (2 * m) / w },
     // the cone runs from a fixed place to the exit: a longer one is a narrower one. This handle is on the lower rim, clear of the one above
-    { key: 'coneDeg', at: [exitX, -d.exitD / 2 - 4 * k], along: true, value: (f, m) => { const n = nozzlePath(f), [x1, r1] = n.path[n.path.length - 2]; return (Math.atan((f.exitD / 2 - r1) / Math.max(1, n.exitX - x1 + m)) * 180) / Math.PI; } },
+    { key: 'coneDeg', at: [exitX, off - re - 4 * k], along: true, value: (f, m) => { const n = nozzlePath(f), [x1, r1] = n.path[n.path.length - 2]; return (Math.atan((w * (f.exitD / 2 - r1)) / Math.max(1, n.exitX - x1 + m)) * 180) / Math.PI; } },
+    ...more,
   ];
 }
-const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle' };
+const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle', 'rear.share': 'Share of the second port', 'grooves.d': 'Groove', contour: 'Length ÷ 15° cone', tubeL: 'Blast tube ÷ case' };
+const fieldOf = (d: MotorDesign, key: string) => fieldsOf(d, true).find((q) => q.key === key);
 
 export function makeShape(box: HTMLElement, on: {
   design(): MotorDesign; can(key: string): boolean; inside(): boolean; hold(v: boolean): void;
@@ -29,9 +37,9 @@ export function makeShape(box: HTMLElement, on: {
   seen(x: number, along: boolean): boolean; // false when the eye looks almost along the way of a handle, so that a drag would mean nothing, or when the other end of the motor hides it
 }) {
   let busy: string | null = null; const els = new Map<string, HTMLButtonElement>();
-  const text = (key: string) => { const f = FIELDS.find((q) => q.key === key)!, v = getField(on.design(), key); return `${NAME[key]} ${v}${f.unit === '°' ? '°' : f.unit ? ` ${f.unit}` : ''}`; };
-  for (const { key } of gripsOf(on.design())) {
-    const b = h('button', { type: 'button', className: 'grip' }, h('i'), h('span')), f = FIELDS.find((q) => q.key === key)!; b.dataset.key = key; els.set(key, b); box.append(b);
+  const text = (key: string) => { const f = fieldOf(on.design(), key), v = getField(on.design(), key); return `${NAME[key]} ${+v.toFixed(2)}${f?.unit === '°' ? '°' : f?.unit ? ` ${f.unit}` : ''}`; };
+  const make = (key: string) => {
+    const b = h('button', { type: 'button', className: 'grip' }, h('i'), h('span')); b.dataset.key = key; els.set(key, b); box.append(b);
     let from: [number, number] = [0, 0], unit = new THREE.Vector2(), first = true;
     b.onpointerdown = (e) => {
       const g = gripsOf(on.design()).find((q) => q.key === key)!, [x, r] = g.at, a = on.screen(x, r), c = on.screen(x + (g.along ? 50 : 0), r + (g.along ? 0 : 50)); unit.set((c[0] - a[0]) / 50, (c[1] - a[1]) / 50); // px for one mm
@@ -39,14 +47,15 @@ export function makeShape(box: HTMLElement, on: {
     };
     b.onpointermove = (e) => { if (busy !== key) return; const moved = ((e.clientX - from[0]) * unit.x + (e.clientY - from[1]) * unit.y) / unit.lengthSq(), g = gripsOf(on.design()).find((q) => q.key === key)!; if (first && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 2) return; on.move(key, (d) => g.value(d, moved), first); first = false; };
     b.onpointerup = b.onpointercancel = () => { if (busy !== key) return; busy = null; b.classList.remove('on'); on.hold(false); if (!first) on.drop(); };
-    b.onkeydown = (e) => { const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!s) return; e.preventDefault(); e.stopPropagation(); on.move(key, (d) => getField(d, key) + s * f.step * (e.shiftKey ? 10 : 1), true); on.drop(); };
-  }
+    b.onkeydown = (e) => { const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!s) return; e.preventDefault(); e.stopPropagation(); on.move(key, (d) => getField(d, key) + s * (fieldOf(d, key)?.step ?? 1) * (e.shiftKey ? 10 : 1), true); on.drop(); };
+    return b;
+  };
   return {
     get busy() { return busy; },
-    /** Put the handles where the motor is now. The one for the throat needs the motor to be open. */
+    /** Put the handles where the motor is now. One that is inside needs the motor to be open. A handle is made when a design first has its size. */
     place(W: number, H: number) {
-      const d = on.design(); for (const g of gripsOf(d)) {
-        const b = els.get(g.key)!, show = on.can(g.key) && (g.key !== 'throatD' || on.inside()) && on.seen(g.at[0], g.along), [x, y] = on.screen(...g.at); b.style.display = show && x > 0 && y > 0 && x < W && y < H ? '' : 'none'; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('left', x > W * 0.5);
+      const d = on.design(), all = gripsOf(d); for (const [k, b] of els) if (!all.some((g) => g.key === k)) b.style.display = 'none'; for (const g of all) {
+        const b = els.get(g.key) ?? make(g.key), show = on.can(g.key) && (!g.inner || on.inside()) && on.seen(g.at[0], g.along), [x, y] = on.screen(...g.at); b.style.display = show && x > 0 && y > 0 && x < W && y < H ? '' : 'none'; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('left', x > W * 0.5);
         const t = text(g.key); if (b.lastChild!.textContent !== t) { b.lastChild!.textContent = t; b.setAttribute('aria-label', `${t}. Drag, or use the arrow keys.`); } const a = on.screen(g.at[0] + (g.along ? 40 : 0), g.at[1] + (g.along ? 0 : 40)), turn = `rotate(${Math.atan2(a[1] - y, a[0] - x).toFixed(3)}rad)`; (b.firstChild as HTMLElement).style.transform = turn;
       }
     },

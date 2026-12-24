@@ -1,14 +1,19 @@
 // The design studio: the motor in a dark room under large soft lights, with a cutaway, an exploded view, the burn-back
 // a one-dimensional flow view, a map of when each part of the charge burns, and the wear of the throat.
 import * as THREE from 'three';
-import { buildMotor, domeOf, nozzlePath, overall, piecesOf, sizeOf, wallAt, wearAt, SECTION, FULL, type Motor, type PartKey, type Pt } from './geometry.ts';
+import { buildMotor, domeOf, gasWall, nozzlePath, overall, piecesOf, sectionOf, sizeOf, spaceOf, wallAt, wearAt, FULL, type Motor, type PartKey, type Pt } from './geometry.ts';
+import { chargeMesh, webField, webGrid, type ChargeMesh, type Cut } from './chargemesh.ts';
 import { bandOf, sizeLines, type Body, type V3 } from '../lib/game/view.ts';
 import type { BurnMap } from '../lib/grain.ts';
 import { dropView, glowing, makeField } from './views.ts';
 import { gasTemp } from '../lib/game/heat.ts';
+import { sectorOf } from '../lib/grain3d.ts';
 import { pressureRatio } from '../lib/nozzle.ts';
 import { clock, dress, faces, ownMaterials, type Materials } from './materials.ts';
-import { endInsulOf, grainOd, machAt, portRadii, propOf, caseRi, type MotorDesign } from '../lib/game/motor.ts';
+import { boresAt, gasAt } from '../lib/game/chamber.ts';
+import { caseWall } from '../lib/game/outline.ts';
+import { oneOf } from '../lib/game/nozzlepath.ts';
+import { endInsulOf, frameAt, grainOd, isPlain, machAt, nozzlesOf, portRadii, propOf, caseRi, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 /** Light for the reflections: soft boxes in a dark room, made into an environment map. */
 export function studioEnvironment(renderer: THREE.WebGLRenderer) {
@@ -69,44 +74,59 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   let design = first, cut: Motor | null = null, whole: Motor | null = null, fresh = true; const root = new THREE.Group(); root.position.x = -0.1; scene.add(root);
 
   // Flow: Mach number on the two cut faces, and streaks that move with it
-  let path: Pt[] = [], throatX = 0, exitX = 0, L = 0; const X: number[] = Array(162).fill(0);
-  const axes = () => { ({ path, throatX, exitX } = nozzlePath(design)); L = design.grainLength / 2; for (let i = 0; i <= 70; i++) X[i] = -L + (2 * L * i) / 70; for (let i = 0; i <= 90; i++) X[71 + i] = path[0][0] + 0.01 + ((exitX - path[0][0] - 0.01) * i) / 90; };
+  let path: Pt[] = [], throatX = 0, exitX = 0, L = 0, X: number[] = [], aft: number[] = [];
+  // Where the cuts go, and what they go through: the axis of a nozzle may lie `off` the axis of the motor. A charge that changes along its length has a mesh of its own here, for its cut faces
+  let TH = [0, 0], bell = wallAt.bind(null, path), lipX = -Infinity, off = 0, through = [true, true], skin: ChargeMesh | null = null, firing: Firing | null = null; const CAP = 520;
+  const axes = () => {
+    ({ path, throatX, exitX } = nozzlePath(design)); L = design.grainLength / 2; const arc = sectionOf(design), o = oneOf(design), k = sizeOf(design); TH = [arc.from, arc.to]; bell = gasWall(design); off = o.n > 1 ? o.pitch * k : 0; lipX = off ? o.path[o.lip][0] * k : -Infinity;
+    through = TH.map((th) => !off || Array.from({ length: o.n }, (_, i) => (i * 2 * Math.PI) / o.n).some((a) => Math.abs(Math.sin((a - th) / 2)) < 1e-6)); skin = isPlain(design) ? null : chargeMesh(design, arc); aft = Array.from({ length: 91 }, (_, i) => path[0][0] + 0.01 + ((exitX - path[0][0] - 0.01) * i) / 90); if (off) aft = [...aft, lipX - 0.01, lipX + 0.01].sort((a, b) => a - b); X = [...Array.from({ length: 71 }, (_, i) => -L + (2 * L * i) / 70), ...aft];
+  };
   axes();
   const wall = (x: number) => wallAt(path, x);
-  const TH = [SECTION.from, SECTION.to], flowGeo = new THREE.BufferGeometry(), cols = 2, n = X.length;
+  const flowGeo = new THREE.BufferGeometry(), cols = 2, n = CAP;
   flowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * cols * 2 * 3), 3)); flowGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * cols * 2 * 3), 3));
   const fi: number[] = []; for (let s = 0; s < 2; s++) for (let i = 0; i < n - 1; i++) { const q = (s * n + i) * 2; if (s) fi.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); else fi.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } flowGeo.setIndex(fi); // both halves turn their back to the eye: the corner shading of the higher qualities then passes them over, and does not blacken their colours
   const flow = new THREE.Group(), sheet = new THREE.Mesh(flowGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })); sheet.renderOrder = 1;
   const S = 220, lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(S * 6), 3));
   const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })); lines.frustumCulled = false; lines.renderOrder = 2;
   flow.add(sheet, lines); flow.visible = false; root.add(flow);
-  const streak = Array.from({ length: S }, (_, i) => ({ x: X[0] + ((exitX - X[0]) * ((i * 0.618) % 1)), s: 0.06 + 0.88 * ((i * 0.377) % 1), e: i % 2 }));
-  let mach: number[] = [], rad: number[][] = [], machMax = 3, of: FlowOf = 'mach';
+  const streak = Array.from({ length: S }, (_, i) => ({ x: X[0] + ((exitX - X[0]) * ((i * 0.618) % 1)), s: 0.06 + 0.88 * ((i * 0.377) % 1), e: i % 2 as 0 | 1 }));
+  let mach: number[] = [], rad: number[][] = [], low: number[][] = [], machMax = 3, of: FlowOf = 'mach';
   /** How far along the colour scale a Mach number is: Mach itself on a square-root scale, or the temperature or pressure it goes with. */
   const tint = (m: number) => (of === 'mach' ? Math.sqrt(m / machMax) : of === 'temp' ? (gasT(m) - gasT(machMax)) / (gasT(0) - gasT(machMax)) : pressureRatio(m, propOf(design).gamma)), gasT = (m: number) => gasTemp(m, propOf(design));
   const lookup = (a: number[], x: number) => { let i = X.findIndex((v) => v >= x); if (i <= 0) i = 1; const k = Math.min(1, Math.max(0, (x - X[i - 1]) / (X[i] - X[i - 1]))); return a[i - 1] + k * (a[i] - a[i - 1]); };
+  /** The port on the two cut faces, from the front of the charge to its end: x, and the two radii, mm. In a gap, and behind a face that burns, it is as wide as the insulation. */
+  const portOf = (cuts: Cut[]) => { const k = sizeOf(design), R = grainOd(design) / 2, out: [number, number, number][] = [], gap = (a: number, b: number) => { if (b > a + 0.02) out.push([a + 0.01, R, R], [b - 0.01, R, R]); }; let at = -L; for (const c of cuts) { gap(at, c.x[0] * k - L); c.x.forEach((x, i) => out.push([x * k - L, c.r[0][i] * k, c.r[1][i] * k])); at = c.x[c.x.length - 1] * k - L; } gap(at, L); return out; };
   const updateFlow = (y: number) => {
+    if (skin) { const port = portOf(skin.cuts(y, webs)), q = firing?.bb?.cells ? boresAt(design, firing.bb, { ...firing.frames[0], y, webs: webs && Float32Array.from(webs) }) : null, s = spaceOf(design), a = port.length ? port.reduce((t, v) => t + Math.PI * v[1] * v[2], 0) / port.length : 1; if (port.length > CAP - aft.length) port.length = CAP - aft.length;
+      X = [...port.map((v) => v[0]), ...aft]; mach = X.map((x) => (x <= L ? (q ? gasAt(design, s, q, design.throatD, x).M : machAt(design, { portArea: a, f: (x + L) / (2 * L) })) : machAt(design, { area: Math.PI * wall(x) ** 2, downstream: x > throatX }))); rad = [1, 2].map((e) => port.map((v) => Math.max(0, v[e] - 0.4)));
+    } else {
     const R = grainOd(design) / 2, A = Array.from({ length: 360 }, (_, i) => (i * Math.PI) / 180), rs = portRadii(design.port, y, A, R, 1), portArea = rs.reduce((s, r) => s + (r * r * Math.PI) / 360, 0);
     const ends = portRadii(design.port, y, TH, R, 1);
     mach = X.map((x) => (x <= L ? machAt(design, { portArea, f: (x + L) / (2 * L) }) : machAt(design, { area: Math.PI * wall(x) ** 2, downstream: x > throatX })));
-    rad = TH.map((_, e) => X.map((x) => (x <= L ? ends[e] : wall(x)) - 0.4)); machMax = Math.max(...mach);
-    const p = flowGeo.attributes.position.array as Float32Array, c = flowGeo.attributes.color.array as Float32Array, col = new THREE.Color();
-    TH.forEach((th, e) => X.forEach((x, i) => {
+    rad = TH.map((_, e) => X.slice(0, X.length - aft.length).map(() => ends[e] - 0.4));
+    }
+    // behind the lip of a set of nozzles the gas is in the nozzle that the cut goes through, about its own axis
+    low = rad.map((r, e) => [...r.map(() => 0), ...aft.map((x) => (x > lipX && off ? (through[e] ? off - bell(x) + 0.4 : 0) : 0))]); rad = rad.map((r, e) => [...r, ...aft.map((x) => (x > lipX && off ? (through[e] ? off + bell(x) - 0.4 : 0) : wall(x) - 0.4))]); machMax = Math.max(...mach);
+    const p = flowGeo.attributes.position.array as Float32Array, c = flowGeo.attributes.color.array as Float32Array, col = new THREE.Color(), last = X.length - 1;
+    TH.forEach((th, e) => { for (let j = 0; j < n; j++) { const i = Math.min(j, last);
       const rgb = turbo(tint(mach[i])); col.setRGB(...rgb, THREE.SRGBColorSpace);
-      [0, rad[e][i]].forEach((r, j) => { const q = ((e * n + i) * 2 + j) * 3; p.set([x / 1000, (r / 1000) * Math.cos(th), (r / 1000) * Math.sin(th)], q); c.set([col.r * 0.9, col.g * 0.9, col.b * 0.9], q); });
-    }));
+      [low[e][i], rad[e][i]].forEach((r, v) => { const q = ((e * n + j) * 2 + v) * 3; p.set([X[i] / 1000, (r / 1000) * Math.cos(th), (r / 1000) * Math.sin(th)], q); c.set([col.r * 0.9, col.g * 0.9, col.b * 0.9], q); });
+    } });
     flowGeo.attributes.position.needsUpdate = flowGeo.attributes.color.needsUpdate = true; flowGeo.computeBoundingSphere();
   };
 
   // Burn map: the two cut faces of the charge, coloured by the time at which the flame arrives
   const times = new THREE.DataTexture(new Float32Array(768), 256, 3, THREE.RedFormat, THREE.FloatType); times.minFilter = times.magFilter = THREE.NearestFilter;
-  const mapU = { uTimes: { value: times }, uNow: { value: 0 }, uEnd: { value: 8 }, uBand: { value: 0.5 }, uFace: { value: 0 }, uR: { value: 90 }, uCell: { value: 1 }, uDist: { value: null as THREE.DataTexture | null } }, mapGeo = new THREE.BufferGeometry(), mapM = new THREE.ShaderMaterial({ uniforms: mapU, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  const mapU = { uTimes: { value: times }, uNow: { value: 0 }, uEnd: { value: 8 }, uBand: { value: 0.5 }, uFace: { value: 0 }, uR: { value: 90 }, uCell: { value: 1 }, uDist: { value: null as THREE.DataTexture | null }, uWhen: { value: null as THREE.DataTexture | null }, uZone: { value: 0 } }, mapGeo = new THREE.BufferGeometry(), mapM = new THREE.ShaderMaterial({ uniforms: mapU, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: 'attribute vec2 aR, aE; varying vec2 vR, vE; void main(){ vR = aR; vE = aE; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `uniform sampler2D uTimes, uDist; uniform float uNow, uEnd, uBand, uFace, uR, uCell; varying vec2 vR, vE;
+    fragmentShader: /* glsl */ `uniform sampler2D uTimes, uDist, uWhen; uniform float uNow, uEnd, uBand, uFace, uR, uCell, uZone; varying vec2 vR, vE;
+      float when(vec2 p, float e){ ivec2 n = textureSize(uWhen, 0); int h = n.y / 2; vec2 q = clamp(p, 0.0, 1.0) * vec2(float(n.x - 1), float(h - 1)); ivec2 i = min(ivec2(q), ivec2(n.x - 2, h - 2)); vec2 f = q - vec2(i); i.y += e > 0.5 ? h : 0; return mix(mix(texelFetch(uWhen, i, 0).r, texelFetch(uWhen, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(uWhen, i + ivec2(0, 1), 0).r, texelFetch(uWhen, i + ivec2(1, 1), 0).r, f.x), f.y); }
       float web(vec2 p){ ivec2 n = textureSize(uDist, 0) - 1; vec2 q = clamp((p + uR) / uCell - 0.5, vec2(0.0), vec2(n)); ivec2 i = ivec2(floor(q)), j = min(i + 1, n); vec2 f = fract(q); return mix(mix(texelFetch(uDist, i, 0).r, texelFetch(uDist, ivec2(j.x, i.y), 0).r, f.x), mix(texelFetch(uDist, ivec2(i.x, j.y), 0).r, texelFetch(uDist, j, 0).r, f.x), f.y); }
       float at(float u, int row){ float x = clamp(u, 0.0, 1.0) * 255.0; int i = int(floor(x)); return mix(texelFetch(uTimes, ivec2(i, row), 0).r, texelFetch(uTimes, ivec2(min(i + 1, 255), row), 0).r, fract(x)); }
       vec3 turbo(float t){ vec4 a = vec4(1.0, t, t * t, t * t * t); vec2 b = a.zw * a.z; return clamp(vec3(dot(a, vec4(0.1357, 4.6154, -42.6603, 132.1311)) + dot(b, vec2(-152.9424, 59.2864)), dot(a, vec4(0.0914, 2.1942, 4.843, -14.185)) + dot(b, vec2(4.2773, 2.8296)), dot(a, vec4(0.1067, 12.6419, -60.582, 110.3628)) + dot(b, vec2(-89.9031, 27.3482))), 0.0, 1.0); }
       void main(){ float t = at(vR.x, vR.y > 0.5 ? 1 : 0), e = min(vE.x, vE.y); if (t > 0.0 && e < 1.0) t = min(t, max(1e-3, at(e, 2))); // the flame comes from the port, or from a burning end
+        if (uZone > 0.5 && uFace < 0.5) t = max(1e-3, when(vR, vE.x)); // a charge that changes along its length: a table of times over each cut face
         if (uFace > 0.5) { float y = web(vR); t = y <= 0.02 ? 0.0 : max(1e-3, at(y / uR, 2)); }
         if (t < uNow || t <= 0.0) discard; float s = t / uBand, w = max(fwidth(s), 1e-4), n = floor(s + 0.5), d = abs(s - n) / w, thick = mod(n, 5.0) < 0.5 ? 0.55 : 0.0; vec3 c = pow(turbo(0.06 + 0.88 * (floor(s) + 0.5) / max(1.0, uEnd / uBand)), vec3(2.2)); // every fifth line is thicker, and it has its time beside it
         gl_FragColor = vec4(mix(c * 0.12, c * 0.85, max(smoothstep(0.15 + thick, 0.85 + thick, d), smoothstep(0.25, 0.6, w))), 1.0); }` });
@@ -115,23 +135,45 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const faceGeo = new THREE.BufferGeometry(), faceM = mapM.clone(); Object.assign(faceM.uniforms, mapU, { uFace: { value: 1 } }); const face = new THREE.Mesh(faceGeo, faceM); face.renderOrder = 1; mapMesh.add(face); faceM.polygonOffset = true;
   let mapOf: Parameters<typeof setMap> | null = null, marks: { t: number; at: THREE.Vector3 }[] = [];
   /** The map is worked out when it is on the screen. */
-  const askMap = (...a: Parameters<typeof setMap>) => { mapOf = a; if (mapMesh.visible) drawMap(); }, drawMap = () => { if (mapOf) setMap(...mapOf); mapOf = null; };
+  const askMap = (...a: Parameters<typeof setMap>) => { mapOf = a; if (a[3] !== undefined && firing !== a[3]) { firing = a[3]; if (flow.visible) updateFlow(web); } if (mapMesh.visible) drawMap(); }, drawMap = () => { if (mapOf) setMap(...mapOf); mapOf = null; };
   /** `timeOf` turns a burned web (mm) into the time of the flame (s). `map` holds the web that has to burn before the flame reaches each place of the cross-section. */
-  const setMap = (timeOf: (y: number) => number, end: number, map: BurnMap | null = null) => {
+  const setMap = (timeOf: (y: number) => number, end: number, map: BurnMap | null = null, _of?: Firing) => {
+    mapU.uZone.value = skin ? 1 : 0; if (skin) { zoned(timeOf, end); return; }
     mapU.uBand.value = bandOf(end); const R = grainOd(design) / 2, ys = Array.from({ length: 81 }, (_, i) => (R * i) / 80), a = times.image.data as unknown as Float32Array, rows = ys.map((y) => portRadii(design.port, y, TH, R, 1));
     TH.forEach((_, e) => { for (let i = 0; i < 256; i++) { const r = (R * i) / 255, k = rows.findIndex((q) => q[e] >= r - 1e-6); const y = k <= 0 ? 0 : ys[k - 1] + ((ys[k] - ys[k - 1]) * (r - rows[k - 1][e])) / Math.max(1e-9, rows[k][e] - rows[k - 1][e]); a[e * 256 + i] = k === 0 ? 0 : k < 0 ? end : Math.max(1e-3, timeOf(y)); } });
     for (let i = 0; i < 256; i++) a[512 + i] = timeOf((R * i) / 255);
     times.needsUpdate = true; mapU.uEnd.value = end; const p: number[] = [], q: number[] = [], w: number[] = [], ix: number[] = [], cuts = piecesOf(design), ends = design.ends ?? 0;
     TH.forEach((th, e) => cuts.forEach(([x0, x1]) => { const o = p.length / 3; [x0, x1].forEach((x) => [0, R - 0.2].forEach((r) => { p.push(x / 1000, (r / 1000) * Math.cos(th), (r / 1000) * Math.sin(th)); q.push(r / R, e); w.push(ends === 2 ? (x - x0) / R : 1e3, ends ? (x1 - x) / R : 1e3); })); ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }));
     mapGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); mapGeo.setAttribute('aR', new THREE.Float32BufferAttribute(q, 2)); mapGeo.setAttribute('aE', new THREE.Float32BufferAttribute(w, 2)); mapGeo.setIndex(ix); mapGeo.computeBoundingSphere();
-    marks = []; face.visible = !!map && !ends; if (!map || ends) return; const { n, h, dist } = map, clean = new Float32Array(n * n), near = (y: number, z: number) => dist[Math.min(n - 1, Math.max(0, Math.floor((z + R) / h))) * n + Math.min(n - 1, Math.max(0, Math.floor((y + R) / h)))];
+    marks = []; face.visible = !!map && !ends; if (!map || ends) return; endFace(map, timeOf, cuts[cuts.length - 1][1] + 0.3);
+  };
+  /** The end of the charge: the web that burns before the flame comes to each place of it, over the whole circle, and the times that stand beside its lines. */
+  const endFace = ({ n, h, dist }: BurnMap, timeOf: (y: number) => number, x: number) => {
+    const R = grainOd(design) / 2, clean = new Float32Array(n * n), near = (y: number, z: number) => dist[Math.min(n - 1, Math.max(0, Math.floor((z + R) / h))) * n + Math.min(n - 1, Math.max(0, Math.floor((y + R) / h)))];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = dist[j * n + i]; if (Number.isNaN(v)) { const y = (i + 0.5) * h - R, z = (j + 0.5) * h - R, k = (R - 1.5 * h) / Math.hypot(y, z); v = near(y * k, z * k); } clean[j * n + i] = Number.isNaN(v) ? 0 : v; } // outside the case: the value just inside it
     if (mapU.uDist.value?.image.width !== n) { mapU.uDist.value?.dispose(); mapU.uDist.value = new THREE.DataTexture(clean, n, n, THREE.RedFormat, THREE.FloatType); mapU.uDist.value.minFilter = mapU.uDist.value.magFilter = THREE.NearestFilter; } else mapU.uDist.value.image.data = clean as unknown as Uint8ClampedArray; mapU.uDist.value.needsUpdate = true; mapU.uR.value = R; mapU.uCell.value = h;
-    const x = cuts[cuts.length - 1][1] + 0.3, N = 96, fp: number[] = [], fr: number[] = [], fx: number[] = []; for (let i = 0; i <= N; i++) { const th = TH[0] + ((TH[1] - TH[0]) * i) / N; for (const r of [0, R - 0.2]) { const y = r * Math.cos(th), z = r * Math.sin(th); fp.push(x / 1000, y / 1000, z / 1000); fr.push(y, z); } if (i) fx.push(2 * i - 2, 2 * i - 1, 2 * i + 1); }
+    const N = 96, fp: number[] = [], fr: number[] = [], fx: number[] = []; for (let i = 0; i <= N; i++) { const th = TH[0] + ((TH[1] - TH[0]) * i) / N; for (const r of [0, R - 0.2]) { const y = r * Math.cos(th), z = r * Math.sin(th); fp.push(x / 1000, y / 1000, z / 1000); fr.push(y, z); } if (i) fx.push(2 * i - 2, 2 * i - 1, 2 * i + 1); }
     faceGeo.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); faceGeo.setAttribute('aR', new THREE.Float32BufferAttribute(fr, 2)); faceGeo.setAttribute('aE', new THREE.Float32BufferAttribute(new Float32Array((fp.length / 3) * 2), 2)); faceGeo.setIndex(fx); faceGeo.computeBoundingSphere();
     // times go along the longest way that the flame has on this face, in the far part, which the case does not hide
     let best = Math.PI, most = -1; for (let q = 205; q <= 330; q += 5) { const th = (q * Math.PI) / 180, v = near(Math.cos(th) * (R - 2 * h), Math.sin(th) * (R - 2 * h)); if (v > most) { most = v; best = th; } }
     const five = 5 * mapU.uBand.value; for (let r = 1, was = 0; r < R - 2 * h; r += h / 2) { const v = near(r * Math.cos(best), r * Math.sin(best)), t = v > 0 ? timeOf(v) : 0; if (t > 0 && Math.floor(t / five) > Math.floor(was / five)) marks.push({ t: Math.floor(t / five) * five, at: new THREE.Vector3(x / 1000, (r * Math.cos(best)) / 1000, (r * Math.sin(best)) / 1000) }); was = t; }
+  };
+
+  /** The same for a charge that changes along its length. The time of a place is when the web of its own length has come to what burns before it, so each length needs the webs of the firing. */
+  const zoned = (timeOf: (y: number) => number, end: number) => {
+    const q = skin!, c = q.charge, k = sizeOf(design), R = grainOd(design) / 2, nx = 512, nr = 64, grid = webGrid(c, TH, nx, nr, R / k), at = webField(design), f = firing?.frames[0]?.webs ? firing : null, frames = f ? Array.from({ length: 161 }, (_, i) => frameAt(f, (f.burnTime * i) / 160.001)) : [];
+    /** The time at which a web, mm of a 200 mm case, has burned at a place along the charge. */
+    const clockAt = (x: number) => { if (!f) return (w: number) => (w <= 0 ? 0 : timeOf(w * k)); let best = 0, gap = Infinity; c.pieces.forEach((p, i) => { const g = Math.max(p.from - x, x - p.to, 0); if (g < gap) { gap = g; best = i; } }); const p = c.pieces[best], u = Math.min(p.to, Math.max(p.from, x)), web = frames.map((g) => at.at(g.webs, g.y, best, u)); return (w: number) => { if (w <= 0) return 0; let a = 0, b = web.length - 1; if (w >= web[b]) return end; while (b - a > 1) { const m = (a + b) >> 1; if (web[m] <= w) a = m; else b = m; } return frames[a].t + ((frames[b].t - frames[a].t) * (w - web[a])) / Math.max(1e-9, web[b] - web[a]); }; };
+    const out = new Float32Array(nx * nr * 2); for (let i = 0; i < nx; i++) { const t = clockAt((c.length * i) / (nx - 1)); for (let j = 0; j < 2 * nr; j++) out[j * nx + i] = t(grid[j * nx + i]); }
+    mapU.uWhen.value?.dispose(); mapU.uWhen.value = new THREE.DataTexture(out, nx, 2 * nr, THREE.RedFormat, THREE.FloatType); mapU.uWhen.value.minFilter = mapU.uWhen.value.magFilter = THREE.NearestFilter; mapU.uWhen.value.needsUpdate = true;
+    mapU.uBand.value = bandOf(end); mapU.uEnd.value = end; const p: number[] = [], r: number[] = [], w: number[] = [], ix: number[] = []; for (const cut of q.cuts(0)) TH.forEach((th, e) => { const o = p.length / 3; cut.x.forEach((x, i) => { for (const v of [cut.r[e][i], cut.R[i]]) { p.push((x * k - L) / 1000, ((v * k) / 1000) * Math.cos(th), ((v * k) / 1000) * Math.sin(th)); r.push(x / c.length, (v * k) / R); w.push(e, 0); } if (i) ix.push(o + 2 * i - 2, o + 2 * i - 1, o + 2 * i, o + 2 * i - 1, o + 2 * i + 1, o + 2 * i); }); });
+    mapGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); mapGeo.setAttribute('aR', new THREE.Float32BufferAttribute(r, 2)); mapGeo.setAttribute('aE', new THREE.Float32BufferAttribute(w, 2)); mapGeo.setIndex(ix); mapGeo.computeBoundingSphere(); marks = [];
+    const last = c.pieces[c.pieces.length - 1], five = 5 * mapU.uBand.value, tail = clockAt(last.to); face.visible = !last.aft;
+    if (last.aft) { if (design.port.kind === 'end') { const j = Math.round(0.6 * (nr - 1)), th = TH[1]; for (let i = nx - 1, was = 0; i >= 0; i--) { const t = out[(nr + j) * nx + i]; if (t > 0 && Math.floor(t / five) > Math.floor(was / five)) marks.push({ t: Math.floor(t / five) * five, at: new THREE.Vector3(((c.length * k * i) / (nx - 1) - L) / 1000, (0.6 * R * Math.cos(th)) / 1000, (0.6 * R * Math.sin(th)) / 1000) }); was = t; } } return; }
+    // the end face, from a table over the angle and the radius of the smallest part of the circle that repeats
+    const times_ = times.image.data as unknown as Float32Array; for (let i = 0; i < 256; i++) times_[512 + i] = tail((R * i) / 255 / k); times.needsUpdate = true; const S = sectorOf(last), na = 72, polar = webGrid(c, Array.from({ length: na + 1 }, (_, i) => (S * i) / na), 2, nr, R / k), m = 200, h = (2 * R) / m, dist = new Float64Array(m * m);
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const y = (i + 0.5) * h - R, z = (j + 0.5) * h - R, a = ((Math.atan2(z, y) % (2 * S)) + 2 * S) % (2 * S), u = ((a > S ? 2 * S - a : a) / S) * na, v = (Math.min(R, Math.hypot(y, z)) / R) * (nr - 1), a0 = Math.min(na - 1, Math.floor(u)), v0 = Math.min(nr - 2, Math.floor(v)), g = (b: number, d: number) => polar[(b * nr + d) * 2 + 1]; dist[j * m + i] = k * ((1 - (u - a0)) * ((1 - (v - v0)) * g(a0, v0) + (v - v0) * g(a0, v0 + 1)) + (u - a0) * ((1 - (v - v0)) * g(a0 + 1, v0) + (v - v0) * g(a0 + 1, v0 + 1))); }
+    endFace({ n: m, h, dist }, (w) => tail(w / k), L + 0.3);
   };
 
   // Wear: the material that has gone, in red on the cut faces, and the nozzle as it was drawn, as a line
@@ -139,8 +181,8 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   wear.add(new THREE.Mesh(wearGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.16, 0.08), side: THREE.DoubleSide, transparent: true, opacity: 0.8 })), wearLine); wear.visible = false; root.add(wear);
   const setWear = () => {
     const k = wearOn ? wearNow * WEAR_X : 0; cut?.setWear(k); wear.visible = wearOn; if (!wearOn) return;
-    const at = wearAt(design, path, throatX, k), p: number[] = [], ix: number[] = [], l: number[] = [], m = 60, x0 = throatX - 36 * sizeOf(design);
-    TH.forEach((th, e) => { for (let i = 0; i <= m; i++) { const x = x0 + ((exitX - x0) * i) / m, r = wall(x), o = (e * (m + 1) + i) * 2; for (const v of [r, r + at(x)]) p.push(x / 1000, (v / 1000) * Math.cos(th), (v / 1000) * Math.sin(th)); if (i < m) { ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } if (i) { const q = p.length - 6, u = q - 6; l.push(p[u], p[u + 1], p[u + 2], p[q], p[q + 1], p[q + 2]); } } });
+    const at = wearAt(design, path, throatX, k), p: number[] = [], ix: number[] = [], l: number[] = [], m = 60, w = 1 / Math.sqrt(nozzlesOf(design)), x0 = throatX - 36 * w * sizeOf(design); let o0 = 0;
+    TH.forEach((th, e) => { for (const side of !off ? [1] : through[e] ? [1, -1] : []) { for (let i = 0; i <= m; i++) { const x = x0 + ((exitX - x0) * i) / m, r = bell(x), o = o0 + 2 * i; for (const v of [off + side * r, off + side * (r + w * at(x))]) p.push(x / 1000, (v / 1000) * Math.cos(th), (v / 1000) * Math.sin(th)); if (i < m) { ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } if (i) { const q = p.length - 6, u = q - 6; l.push(p[u], p[u + 1], p[u + 2], p[q], p[q + 1], p[q + 2]); } } o0 += 2 * m + 2; } });
     wearGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); wearGeo.setIndex(ix); wearGeo.computeBoundingSphere(); wearLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); wearLine.geometry.computeBoundingSphere();
   };
 
@@ -148,16 +190,20 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const outline = new THREE.Group(); root.add(outline);
   const hi = new THREE.MeshBasicMaterial({ color: 0x5a9be0, transparent: true, opacity: 0.22, depthWrite: false, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
   /** What the size lines measure. They are drawn over the picture (dims.ts). The widest place is the lip of the cone, or else the flange. */
-  const body = (): Body => { const o = overall(design), k = sizeOf(design), L = design.grainLength / 2; return { x0: o.head / 1000, x1: o.exitX / 1000, tail: design.exitD / 2000 + 0.006 * k, wide: { x: Math.abs(o.dia - design.exitD - 11 * k) < 1e-6 ? o.exitX / 1000 : (L + 50 * k) / 1000, r: o.dia / 2000 }, case: { x: domeOf(design).x / 1000, r: design.caseOd / 2000 }, k }; };
+  const body = (): Body => {
+    const o = overall(design), k = sizeOf(design), L = design.grainLength / 2, j = caseWall(design).joint, one = oneOf(design), pinned = j.kind === 'pins', re = design.exitD / 2 / Math.sqrt(one.n), end = o.head + o.length, more: NonNullable<Body['more']> = [], mm = (v: number) => `${Math.round(v)} mm`;
+    if (design.rear) more.push({ key: 'rear', x0: (L - 2 * L * design.rear.share) / 1000, x1: L / 1000, text: `second port ${mm(2 * L * design.rear.share)}` }); if (one.tube) more.push({ key: 'tube', x0: (one.tube[0] * k) / 1000, x1: (one.tube[1] * k) / 1000, text: `tube ${mm((one.tube[1] - one.tube[0]) * k)}` });
+    return { x0: o.head / 1000, x1: end / 1000, tail: end > o.exitX + 1e-6 ? o.dia / 2000 : (off + re) / 1000 + 0.006 * k, wide: { x: Math.abs(o.dia - design.exitD - 11 * k) < 1e-6 ? o.exitX / 1000 : pinned ? (j.fx * k) / 1000 : (L + 50 * k) / 1000, r: o.dia / 2000 }, case: { x: domeOf(design).x / 1000, r: design.caseOd / 2000 }, k, ...(more.length ? { more } : {}), ...(off ? { circle: { x: o.exitX / 1000, r: off / 1000, text: `circle ⌀ ${mm(2 * off)}` } } : {}), ...(pinned && end > 0 ? { ring: `ring ⌀ ${mm(o.dia)}` } : {}) };
+  };
   // any size of motor fills the same part of the picture, and the squares of the grid stay 100 mm
   let fit = 1, fitTo = 1, mid = 0, held = false; const middle = () => { const o = overall(design); return (o.head + o.exitX) / 2000; }, place = () => { root.scale.setScalar(fit); gridU.value = fit; root.position.x = -0.0155 - fit * mid; };
 
-  let selected: PartKey | null = null, explode = 0, explodeTo = 0, section = true, web = 0, bare = false; // bare: the stress view takes the place of the motor
+  let selected: PartKey | null = null, explode = 0, explodeTo = 0, section = true, web = 0, webs: ArrayLike<number> | undefined, bare = false; // bare: the stress view takes the place of the motor
   const made = (): Motor[] => [cut, whole].filter((m) => !!m);
   /** The motor that is on the screen. It is built here if it is not there yet. */
   const active = () => {
-    const was = section ? cut : whole; if (was) return was; const m = buildMotor(design, M, section ? SECTION : FULL); if (section) cut = m; else whole = m; root.add(m.group);
-    if (explode > 1e-3) m.explode(explode); m.setWeb(web, section ? burning * dim() : burning); if (section && wearOn) m.setWear(wearNow * WEAR_X); if (tracing) trace(m); fresh = true; return m;
+    const was = section ? cut : whole; if (was) { was.setWeb(web, section ? burning * dim() : burning, webs); return was; } const m = buildMotor(design, M, section ? sectionOf(design) : FULL); if (section) cut = m; else whole = m; root.add(m.group);
+    if (explode > 1e-3) m.explode(explode); m.setWeb(web, section ? burning * dim() : burning, webs); if (section && wearOn) m.setWear(wearNow * WEAR_X); if (tracing) trace(m); fresh = true; return m;
   };
   // For the infrared camera, where a motor that is still cold is as dark as the room: the edges of the parts, a little warmer than what is behind them
   const edgeM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uView: { value: 0 } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z -= 4e-4 * gl_Position.w; }', fragmentShader: 'uniform float uView; void main(){ if (abs(uView - 1.0) > 0.5) discard; gl_FragColor = vec4(60.0, 0.0, 0.0, 1.0); }' }); // the picture of that camera holds °C
@@ -177,17 +223,27 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const load = (d: MotorDesign) => {
     const start = !cut && !whole; design = d; for (const m of made()) { dropView(m.group); root.remove(m.group); m.dispose(); } cut = whole = null;
     const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (start) { fit = fitTo; mid = middle(); } place(); dress(M, d);
-    axes(); web = burning = 0; active();
-    field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, wall); updateFlow(0); setWear(); show();
+    firing = null; axes(); web = burning = 0; webs = undefined; active();
+    field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, bell); updateFlow(0); setWear(); mark3(); show();
+  };
+  // One station of the charge, for a panel that shows its cross-section: a line on both cut faces and round the case, and the edge of the port there
+  let station: number | null = null; const ruler = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: new THREE.Color(0.5, 1.5, 3) })); ruler.visible = false; ruler.frustumCulled = false; ruler.raycast = () => {}; root.add(ruler);
+  const mark3 = () => {
+    ruler.visible = station !== null && !bare; if (station === null) return; const x = station / 1000 - L / 1000, R = (design.caseOd / 2 + 5 * sizeOf(design)) / 1000, p: number[] = [], to = (r: number, th: number) => [x, r * Math.cos(th), r * Math.sin(th)], arc = section ? TH : [0, 2 * Math.PI]; if (section) TH.forEach((th, e) => { const d = (e ? 1 : -1) * 0.0006, a = to(0, th), b = to(R, th); for (const q of [a, b]) p.push(q[0], q[1] - Math.sin(th) * d, q[2] + Math.cos(th) * d); });
+    for (let i = 0; i < 96; i++) p.push(...to(R, arc[0] + ((arc[1] - arc[0]) * i) / 96), ...to(R, arc[0] + ((arc[1] - arc[0]) * (i + 1)) / 96)); ruler.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); fresh = true;
   };
   return {
     scene, root, field, load, setMap: askMap, get body() { return body(); }, get mass() { return active().mass; }, get fit() { return fit; },
     /** Hide the motor: the stress view (stress.ts) draws its own model. */
-    setBare(v: boolean) { bare = v; if (v) section = true; show(); },
+    setBare(v: boolean) { bare = v; if (v) section = true; mark3(); show(); },
+    /** Mark one station of the charge, mm from its front, or null for none. It stays while the design changes. */
+    setStation(x: number | null) { station = x === null ? null : Math.min(design.grainLength, Math.max(0, x)); mark3(); fresh = true; }, get station() { return station; },
+    /** The angles of the two cuts, rad. */
+    get cuts() { return TH; },
     /** Another name or paint. The shape stays, so nothing is built again. */
     restyle(d: MotorDesign) { design = d; dress(M, d); for (const m of made()) m.letter(d.name, d.paint); fresh = true; mark(); },
     /** Times on the end of the charge, for the labels of the burn map: every fifth line. */
-    get marks() { return mapMesh.visible && face.visible ? marks : []; },
+    get marks() { return mapMesh.visible ? marks : []; },
     /** Points round the motor in the scene, as it will stand after the zoom to its size: all of it, or some of its parts; whole or exploded; with its size lines, as they stand for a camera that looks from `toward`, or without. */
     around(k: number, only: PartKey[] | null, toward: V3 | null): V3[] {
       const s = active().spans(k), m = middle(), to = (x: number, y: number, z: number): V3 => [-0.0155 + fitTo * (x - m), fitTo * y, fitTo * z];
@@ -205,10 +261,10 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     pickable: () => active().group,
     /** The highlight is bright at first and then almost goes, so that the material of the part can be seen. */
     select(p: PartKey | null) { if (p !== selected) hi.opacity = 0.32; selected = p; mark(); }, get selected() { return selected; },
-    setSection(v: boolean) { section = v; if (!v) { flow.visible = mapMesh.visible = false; wearOn = false; setWear(); } show(); }, get section() { return section; }, setExplode(v: boolean, jump = false) { explodeTo = v ? 1 : 0; if (jump) { explode = explodeTo; for (const m of made()) m.explode(explode); show(); } },
+    setSection(v: boolean) { section = v; mark3(); if (!v) { flow.visible = mapMesh.visible = false; wearOn = false; setWear(); } show(); }, get section() { return section; }, setExplode(v: boolean, jump = false) { explodeTo = v ? 1 : 0; if (jump) { explode = explodeTo; for (const m of made()) m.explode(explode); show(); } },
     setFlow(v: boolean) { flow.visible = v; if (v) { section = true; show(); } }, get machMax() { return machMax; }, get mach() { return { X, mach }; },
-    /** Burned web (mm) and whether it burns. The glow is dimmed under the coloured layers, so that they can be read. */
-    setWeb(y: number, b: number) { web = y; burning = b; field.u.uGlowK.value = dim() === 1 ? 0.10 : 0; cut?.setWeb(y, b * dim()); whole?.setWeb(y, b); fresh = true; if (flow.visible) updateFlow(y); },
+    /** Burned web (mm), whether it burns, and the web of each length (`webs` of the frame). The glow is dimmed under the coloured layers, so that they can be read. */
+    setWeb(y: number, b: number, of?: ArrayLike<number>) { web = y; webs = of; burning = b; field.u.uGlowK.value = dim() === 1 ? 0.10 : 0; active(); fresh = true; if (flow.visible) updateFlow(y); },
     refreshFlow() { updateFlow(web); },
     /** One step of what moves by itself: the zoom, the explosion, the highlight and the flow. Returns true while something does. */
     step(dt: number): boolean {
@@ -221,7 +277,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
         streak.forEach((k, i) => {
           const v = 130 + 900 * lookup(mach, k.x); k.x += v * dt * 0.55; if (k.x > exitX) k.x = X[0];
           const x2 = Math.min(exitX, k.x + v * 0.016), th = TH[k.e], off = 0.0008;
-          [k.x, x2].forEach((x, j) => { const r = (k.s * lookup(rad[k.e], x)) / 1000, s = k.e ? 1 : -1; p.set([x / 1000, r * Math.cos(th) + s * -Math.sin(th) * off, r * Math.sin(th) + s * Math.cos(th) * off], i * 6 + j * 3); });
+          [k.x, x2].forEach((x, j) => { const a = lookup(low[k.e], x), r = (a + k.s * (lookup(rad[k.e], x) - a)) / 1000, s = k.e ? 1 : -1; p.set([x / 1000, r * Math.cos(th) + s * -Math.sin(th) * off, r * Math.sin(th) + s * Math.cos(th) * off], i * 6 + j * 3); });
         });
         lineGeo.attributes.position.needsUpdate = true;
       }
