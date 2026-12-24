@@ -17,6 +17,7 @@ import { billOf, type Masses } from './cost.ts';
 import { bondOf } from './heat.ts';
 import { isWound, routesFor, setMake, wallHeat, type Basis } from './make.ts';
 import { oneIn } from './making.ts';
+import { massOf } from './mass.ts';
 import { P_AMB, T_REF, burnedShare, exitLoss, fire, insulationZones, metalOf, nozzleLoss, propOf, type MotorDesign } from './motor.ts';
 import { overall } from './outline.ts';
 import { schedule, stepsOf, type Plan } from './plan.ts';
@@ -137,8 +138,9 @@ const NOTHING = { case: 0, insulation: 0, throat: 0, cone: 0, closure: 0, plug: 
 function hint(key: LineKey, k: Known): string {
   const { plan, basis, d, o } = k; if (key === 'reliability') return lossHint(k);
   if (key === 'mass') {
-    const light = (q: { uts: number; eff: number; rho: number }) => (q.uts * q.eff) / q.rho, now = d && light(metalOf(d)); // strength for its weight
-    return `What usually moves it: ${either(!now || Object.values(CASE_METALS).some((q) => light(q) > 1.05 * now) ? 'a case with more strength for its weight' : false, (!d || !o || spare(d, o)) && 'insulation that is only as thick as it must be', !!d && early(d) && 'insulation that is thick only where the flame comes early', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more impulse for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
+    const light = (q: { uts: number; eff: number; rho: number }) => (q.uts * q.eff) / q.rho, now = d && light(metalOf(d)), m = d && massOf(d, basis?.charge ?? 0); // strength for its weight
+    const lighter = !now || !m || Object.values(CASE_METALS).some((q) => m.parts.case * (1 - now / light(q)) > 0.01 * m.total); // a thin wound case is so light already that a stronger fibre takes nothing off the motor
+    return `What usually moves it: ${either(lighter && 'a case with more strength for its weight', (!d || !o || spare(d, o)) && 'insulation that is only as thick as it must be', !!d && early(d) && 'insulation that is thick only where the flame comes early', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more impulse for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
   }
   if (key === 'cost') {
     const rows = plan ? [...plan.bill.rows.filter((r) => r.key !== 'assembly').map((r) => ({ name: r.name.toLowerCase(), one: r.each + r.once / plan.qty })), { name: 'work done again', one: plan.bill.rework / plan.qty }].sort((a, b) => b.one - a.one) : []; // the assembly goes with the size of the motor alone

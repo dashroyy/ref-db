@@ -291,12 +291,14 @@ export function readDesign(v: unknown): MotorDesign | null {
 /** One text for one motor: the keys in alphabetical order, without name and paint. The order in which the choices were made does not count. For comparing, and for whatever keeps results. */
 export const idOf = (d: MotorDesign): string => { const { name: _n, paint: _p, ...r } = d; return JSON.stringify(r, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)); };
 
-/** A random design for the sandbox, with a charge of one plain shape (randomMotor of options.ts takes the other choices too), from the whole stock. `r` gives numbers from 0 to 1. */
-export function randomDesign(r: () => number): MotorDesign {
-  const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]; let d = setField(SANDBOX, 'caseOd', 100 + 220 * r(), true, true);
+/** The stock of the first games. A random design picks from it, so that the same numbers go on giving the same motors: a test compares 3000 of them with those of that time. */
+const FIRST: Record<ChoiceKey | 'caseMat', string> = { caseMat: 'd6ac maraging s4130 titanium aluminium al2219 cdv tista al6061 inconel carbon aramid glass', insul: 'epdm epdmc nbr silicone', insert: 'graphite fine cc tungsten cphen', coneMat: 'cphen sphen gphen cc', closureMat: 'al ti steel', sealMat: 'fkm epdm nbr vmq', propellant: 'a b c d e f' };
+/** A random design for the sandbox, with a charge of one plain shape. randomMotor of options.ts takes the other choices too, and `all` of the stock. `r` gives numbers from 0 to 1. */
+export function randomDesign(r: () => number, all = false): MotorDesign {
+  const of = (key: ChoiceKey | 'caseMat') => (all ? Object.keys(key === 'caseMat' ? CASE_METALS : CHOICES[key]) : FIRST[key].split(' ')), pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]; let d = setField(SANDBOX, 'caseOd', 100 + 220 * r(), true, true);
   d = setField(d, 'grainLength', d.caseOd * (2 + 5 * r()), true, true); d = setPort(d, pick(['star', 'circular', 'slots'] as const));
-  for (const k of Object.keys(CHOICES) as ChoiceKey[]) d = choose(d, k, pick(Object.keys(CHOICES[k])));
-  d = choose(choose(d, 'caseMat', pick(Object.keys(CASE_METALS))), 'joint', r() < 0.7 ? 'flange' : 'thread'); d = setField(d, 'dome', 0.4 + 0.6 * r(), true);
+  for (const k of Object.keys(CHOICES) as ChoiceKey[]) d = choose(d, k, pick(of(k)));
+  d = choose(choose(d, 'caseMat', pick(of('caseMat'))), 'joint', r() < 0.7 ? 'flange' : 'thread'); d = setField(d, 'dome', 0.4 + 0.6 * r(), true);
   const k = d.caseOd / 200; for (const f of fieldsOf(d, true)) if (f.part === 'charge' && f.port) d = setField(d, f.key, (f.min + (f.max - f.min) * (0.15 + 0.7 * r())) * (f.scales ? k : 1), true);
   if (r() < 0.5) d = setField(d, 'endInsulation', d.insulation * (1.5 + r()), true);
   // a nozzle for about 5 to 10 MPa, and a wall for 1.2 to 2.6 times that

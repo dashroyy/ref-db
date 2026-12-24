@@ -5,7 +5,7 @@ import { type Order, type Review } from '../lib/game/contract.ts';
 import { planOf, type Terms } from '../lib/game/making.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
 import { PART_NAMES, choiceOf, offered, type Choice, type Option } from '../lib/game/options.ts';
-import { numbers, sketch, trace } from '../lib/game/sketch.ts';
+import { STAR, numbers, sketch, trace } from '../lib/game/sketch.ts';
 import { factsOf, linesFor, swap, type Facts } from '../lib/game/swap.ts';
 import { h } from './dom.ts';
 import { phone } from './size.ts';
@@ -59,6 +59,8 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
     const is = c!.now(at!.d) === o.v, num = numbers(c!, o.v);
     return { o, no, row: h('div', { className: `opt ${c!.look}`, role: 'option', id: `o-${o.v}`, 'data-v': o.v, tabIndex: -1, 'aria-selected': String(is), ...(no ? { 'aria-disabled': 'true' } : {}) }, h('span', { className: 'pic', 'aria-hidden': 'true' }), h('div', { className: 'name' }, h('b', {}, o.name), ...(is ? [h('span', { className: 'now' }, 'now')] : [])), ...(curves() ? [h('span', { className: 'curve', 'aria-hidden': 'true' })] : []), h('p', {}, no ?? o.why), h('p', { className: 'num' }, num), h('span', { className: 'lead' })) };
   };
+  /** The rows, each under the heading of its group if the options have one. */
+  const grouped = (rows: Entry[]) => { const out: HTMLElement[] = []; for (const e of rows) { const g = e.o.group, last = out[out.length - 1]; if (!g) out.push(e.row); else if (last?.dataset.g === g) last.append(e.row); else out.push(h('div', { role: 'group', 'aria-label': g, 'data-g': g }, h('div', { className: 'opt-g', 'aria-hidden': 'true' }, g), e.row)); } return out; };
   const stop = (e: Entry) => { for (const q of all) q.row.tabIndex = q === e ? 0 : -1; };
 
   // ---- what the option at hand costs, and what it does to the order ----
@@ -121,11 +123,11 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
 
   const open = (key: string, v = '') => {
     const q = choiceOf(key); if (c) leave(); c = q; at = hooks.now(); T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
-    head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label))), h('p', { className: 'ask' }, q.ask), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
+    head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label))), h('p', { className: 'ask' }, q.ask, ...(q.options.some((o) => numbers(q, o.v).includes('*')) ? [h('small', {}, STAR)] : [])), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
     list.setAttribute('aria-label', q.ask); if (phone() || document.documentElement.classList.contains('touch')) foot.replaceChildren(...(phone() ? [h('div', { className: 'big' }), h('dl', { className: 'four' })] : []), h('button', { type: 'button', textContent: 'Back', onclick: () => leave(true) }), h('button', { type: 'button', className: 'main', onclick: () => { if (near) use(near); } }));
     fill(); const e = all.find((o) => o.o.v === v) ?? now(); stop(e); e.row.focus({ preventScroll: true }); e.row.scrollIntoView({ block: 'nearest' }); if (v && e !== now()) attempt(e);
   };
   /** The rows, for the motor on the bench. */
-  const fill = () => { if (tried) { tried = null; hooks.trial(null); } near = want = null; T = F = 0; all = offered(c!, at!.d, at!.order ?? undefined).map(row); list.replaceChildren(...all.map((e) => e.row)); const e = all.find((q) => q.o.v === c!.now(at!.d))!; e.d = at!.d; facts(e); for (const q of all) if (q.no) put(q, 'pic', sketch(c!, q.o.v, c!.set(at!.d, q.o.v), at!.d)); stop(e); say(); work(); };
+  const fill = () => { if (tried) { tried = null; hooks.trial(null); } near = want = null; T = F = 0; all = offered(c!, at!.d, at!.order ?? undefined).map(row); list.replaceChildren(...grouped(all)); const e = all.find((q) => q.o.v === c!.now(at!.d))!; e.d = at!.d; facts(e); for (const q of all) if (q.no) put(q, 'pic', sketch(c!, q.o.v, c!.set(at!.d, q.o.v), at!.d)); stop(e); say(); work(); };
   return { open, leave, rest, get key() { return c?.key ?? ''; }, get trying() { return tried?.o.name ?? ''; }, get busy() { return all.some((e) => !e.no && (!e.plan || (!!at?.order && !e.lines))); } };
 }
