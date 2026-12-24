@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIELDS, SANDBOX, nameIt, randomDesign, readDesign, review, setField } from '../src/lib/game/contract.ts';
+import { CALL_SPAN, FIELDS, SANDBOX, nameIt, randomDesign, readDesign, review, setField } from '../src/lib/game/contract.ts';
 import { linkOf, readLink, readSaved, freeName, sameDesign, MOST_SAVED } from '../src/lib/game/link.ts';
 import { LOOK_MOTOR, type MotorDesign } from '../src/lib/game/motor.ts';
 import { WORDS, PARTS, minus, pieces, wordFor } from '../src/lib/game/words.ts';
@@ -37,7 +37,8 @@ test('the saved list survives broken entries, and is held to its length', () => 
 test('every size and every line of the contract is explained, in few words', () => {
   for (const f of FIELDS) assert.ok(wordFor(f.label), f.label);
   for (const c of review(LOOK_MOTOR).checks) assert.ok(wordFor(c.label), c.label);
-  for (const w of ['Your call', 'Rival', 'Points', 'Cost', 'Days', 'Reliability', 'Acceptance firing']) assert.ok(wordFor(w), w); // the terms of an order, its call and its score
+  for (const w of ['Your call', 'Rival', 'Points', 'Cost', 'Days', 'Reliability', 'Motors lost', 'Cost of one', 'Acceptance firing']) assert.ok(wordFor(w), w); // the terms of an order, its call and its score
+  assert.match(WORDS['Your call'], new RegExp(`100 points when it is exact, and none when it is ${100 * CALL_SPAN}% off`));
   // a label brings its limits along
   assert.equal(wordFor('Peak pressure 6.8 to 7.2 MPa'), WORDS['Peak pressure']); assert.equal(wordFor('Port ÷ throat area ≥ 2.5'), WORDS['Port ÷ throat area']); assert.equal(wordFor('constructor'), undefined); assert.equal(wordFor('Status'), undefined);
   for (const [k, s] of [...Object.entries(WORDS), ...Object.entries(PARTS)]) { assert.ok(s.length > 20 && s.length < 260, `${k}: ${s.length}`); assert.match(s, /\.$/, k); assert.ok(!/ -\d|--/.test(s), k); }

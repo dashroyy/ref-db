@@ -1,15 +1,15 @@
 // The contract board: the order of the day, three offers, the demonstration and a box for a code, and the career of the player.
 // Each order is a card. An order takes a moment to make, so the card shows at once what is known, and the rest when it is ready.
 //
-//   makeOrders()            makes orders beside the page, and keeps them: ask(level, seed, then)
+//   makeOrders()            makes orders beside the page, and keeps them: ask(level, seed, then). There is one for the whole page
 //   makeBoard(hooks)        the window: open(tab), and the career: career(), keep(done)
 //   badge, medal, bidTable  the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
 import { CONTRACT, degrees, linesOf, type Bid, type Order } from '../lib/game/contract.ts';
-import { BRIEFS, CUSTOMERS, LEVELS, briefOf, codeFor, dailyOf, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
+import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
 import { MEDALS, RULES, sayLine, type Medal } from '../lib/game/score.ts';
 import { CAREER_KEY, RANKS, dayOf, linkTo, rankOf, readCareer, record, streakOn, type Career, type Done } from '../lib/game/career.ts';
-import { tidyCode } from '../lib/game/desk.ts';
+import { aboutOf, tidyCode } from '../lib/game/desk.ts';
 import { h } from './dom.ts';
 import { makeWindow } from './report.ts';
 
@@ -38,24 +38,26 @@ export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 
 export const rulesList = () => h('ol', { className: 'rules' }, ...RULES.map((r) => h('li', {}, r)));
 
 // ---- making orders ----
-/** Orders by their code. Each is made once, one after the other: beside the page, or in small steps on it where that cannot be. */
-export function makeOrders() {
-  const known = new Map<string, Order>([[CONTRACT.code, CONTRACT]]), waits = new Map<string, ((o: Order) => void)[]>(), queue: { level: Level; seed: number }[] = []; let busy = false, worker: Worker | null | undefined;
-  const done = (o: Order) => { known.set(o.code, o); busy = false; const all = waits.get(o.code) ?? []; waits.delete(o.code); for (const f of all) f(o); next(); };
-  const here = (q: { level: Level; seed: number }) => { const steps = orderSteps(q.level, q.seed), step = () => { const s = steps.next(); if (s.done) done(s.value); else setTimeout(step, 20); }; setTimeout(step, 20); };
+type Then = (o: Order) => void;
+/** Orders by their code. Each is made once, one after the other: beside the page, or in small steps on it where that cannot be. `draws`: the number of the draw that made each. */
+let maker: ReturnType<typeof startOrders> | null = null; export const makeOrders = () => (maker ??= startOrders());
+function startOrders() {
+  const known = new Map<string, Order>([[CONTRACT.code, CONTRACT]]), draws = new Map<string, number>(), waits = new Map<string, { then: Then; stay: boolean }[]>(), queue: { level: Level; seed: number }[] = []; let busy = false, worker: Worker | null | undefined;
+  const done = (o: Order, n: number) => { known.set(o.code, o); draws.set(o.code, n); busy = false; const all = waits.get(o.code) ?? []; waits.delete(o.code); for (const w of all) w.then(o); next(); };
+  const here = (q: { level: Level; seed: number }) => { const steps = orderSteps(q.level, q.seed); let n = 1; const step = () => { const s = steps.next(); if (s.done) done(s.value, n); else { n = s.value + 1; setTimeout(step, 20); } }; setTimeout(step, 20); };
   const next = () => {
     if (busy) return; const q = queue.shift(); if (!q) return; if (known.has(codeFor(q.level, q.seed))) return next(); busy = true;
-    if (worker === undefined) try { worker = new Worker(new URL('./orders.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e: MessageEvent<Order>) => done(e.data); } catch { worker = null; }
+    if (worker === undefined) try { worker = new Worker(new URL('./orders.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e: MessageEvent<{ o: Order; n: number }>) => done(e.data.o, e.data.n); } catch { worker = null; }
     if (!worker) return here(q); worker.onerror = () => { worker!.terminate(); worker = null; here(q); }; worker.postMessage(q);
   };
   return {
-    known, keep: (o: Order) => { known.set(o.code, o); },
-    /** `first`: before all others that still wait. */
-    ask(level: Level, seed: number, then: (o: Order) => void, first = false) {
-      const code = codeFor(level, seed), o = known.get(code); if (o) return then(o); const w = waits.get(code); if (w) w.push(then); else { waits.set(code, [then]); queue[first ? 'unshift' : 'push']({ level, seed }); } next();
+    known, draws, keep: (o: Order, n = 0) => { known.set(o.code, o); if (n) draws.set(o.code, n); },
+    /** `first`: before all others that still wait. `stay`: whoever asks still waits when the board is closed. */
+    ask(level: Level, seed: number, then: Then, first = false, stay = false) {
+      const code = codeFor(level, seed), o = known.get(code); if (o) return then(o); const w = waits.get(code); if (w) w.push({ then, stay }); else { waits.set(code, [{ then, stay }]); queue[first ? 'unshift' : 'push']({ level, seed }); } next();
     },
-    /** Nobody waits for these any more. One that is being made is still kept. */
-    drop() { for (const q of queue) waits.delete(codeFor(q.level, q.seed)); queue.length = 0; for (const k of [...waits.keys()]) waits.set(k, []); },
+    /** The board waits for these no more. One that is being made is still kept. */
+    drop() { for (const [code, w] of waits) waits.set(code, w.filter((q) => q.stay)); for (const q of queue.splice(0)) { const code = codeFor(q.level, q.seed); if (waits.get(code)?.length) queue.push(q); else waits.delete(code); } },
   };
 }
 
@@ -81,7 +83,7 @@ export function makeBoard(hooks: BoardHooks) {
       const now = hooks.now().code === code, has = hooks.has(code), more = o ? linesOf(o).filter((l) => o.extra.some((e) => e.key === l.key)) : [];
       const go = h('button', { type: 'button', className: kind === 'wide' ? 'main' : '', textContent: !o ? 'Being drawn up…' : now ? 'Go on with it' : has ? 'Go back to it' : 'Take it', disabled: !o, 'aria-label': o ? `${now ? 'Go on with' : has ? 'Go back to' : 'Take'} the contract: ${o.title}` : 'Being drawn up', onclick: () => o && take(o) });
       box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Order ${code}`), h('span', {}, h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' }))), q.level ? `Level ${q.level}` : 'Demonstration')),
-        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, badge(B.customer), h('div', {}, h('h3', {}, o ? o.title : blank(170)), h('small', {}, CUSTOMERS[B.customer].name))), h('p', { className: 'use' }, o ? o.text[1] : blank(210)), h('p', { className: 'level' }, LEVELS[q.level].about)),
+        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, badge(B.customer), h('div', {}, h('h3', {}, o ? o.title : blank(170)), h('small', {}, CUSTOMERS[B.customer].name))), h('p', { className: 'use' }, o ? o.text[1] : blank(210)), h('p', { className: 'level' }, aboutOf(q.level, q.seed))),
         h('dl', { className: 'figures' }, cell('Diameter', o ? `${o.od} mm` : blank(50)), cell('Impulse, at least', o ? `${(o.impulse / 1e3).toFixed(o.impulse % 1e3 ? 1 : 0)} kN·s` : blank(60)), cell('Motors', o ? String(o.qty) : blank(26)), cell('Fired from', o ? `${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}` : blank(90)), ...more.map((l) => cell(l.label, l.limit))),
         h('div', { className: 'end' }, o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('div', { className: 'row' }, ...(done ? [h('p', { className: 'best' }, medal(done.medal, 20), `Your best: ${done.total}, ${nameOf(done.medal).toLowerCase()}`)] : []), go)));
       box.setAttribute('aria-busy', String(!o));

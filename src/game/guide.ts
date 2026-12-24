@@ -10,7 +10,7 @@ const STEPS: { at: string; title: string; text: string }[] = [
   { at: '#b-board', title: 'Pick your order', text: 'You start with the demonstration. The board has a new contract every day, others at three levels, and your career.' },
   { at: '#model', title: 'Pick a part', text: 'Click a part here, or on the motor itself.' },
   { at: '.right-pane', title: 'Change it', text: 'Its sizes and materials are here. You can also drag the white handles on the motor to change its shape. The pressure curve and the weight follow at once. A word with dots under it is explained when you rest the mouse on it.' },
-  { at: '#stats', title: 'Watch the numbers', text: 'Mass, rough cost, impulse and pressure are here, with the change from your last design in blue. The curves are under the picture. Full results shows every number, how it is worked out, and what each size does. Compare keeps designs side by side.' },
+  { at: '#stats', title: 'Watch the numbers', text: 'Mass, cost, impulse and pressure are here, with the change from your last design in blue. The curves are under the picture. Full results shows every number, how it is worked out, and what each size does. Compare keeps designs side by side.' },
   { at: '#b-learn', title: 'New to this?', text: 'Eleven short lessons show what each part does. Each one is a motor to put right, with goals that are measured as you work.' },
   { at: '.tools.studio', title: 'Look inside', text: 'Show the burn map, gas flow, stress, wear or heat. Drag the motor to turn it, and scroll to zoom.' },
   { at: '[data-go=make]', title: 'Say how it is made', text: 'Choose here how the case is made and what is inspected. The page shows what that costs, how many days it takes and how many motors would be lost to a hidden flaw.' },

@@ -13,7 +13,7 @@ import { barStock, billOf, costOf, type Masses } from '../src/lib/game/cost.ts';
 import * as K from '../src/lib/game/make.ts';
 import * as P from '../src/lib/game/plan.ts';
 import { bondPeakOf } from '../src/lib/game/heat.ts';
-import { LOOK_MOTOR, caseRi, fire, metalOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR, caseRi, fire, metalOf, type Cracks, type MotorDesign } from '../src/lib/game/motor.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`), page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url));
 const COLD = CONTRACT.tCold, HOT = CONTRACT.tHot, basis = (d: MotorDesign) => K.basisOf(d, burnBackOf(d, 160), COLD, HOT), B0 = basis(SANDBOX);
@@ -90,6 +90,10 @@ test('the quick sample agrees with fire(), motor by motor', () => {
   }
 });
 
+test('the quick sample raises the pressure of a cracked charge as fire() does', () => {
+  for (const d of [SANDBOX, WOUND, made('aluminium', { route: 'bar' })]) { const b = basis(d), top = (cracks?: Cracks) => fire(d, { tempC: b.temps[1], holds: true, cracks }, b.bb).peak; for (const [count, depth] of [[1, 8], [2, 15], [4, 20], [6, 26]]) { const c = { count, depth }; near(K.crackRise(d, b, c), top(c) / top(), 0.07, `${d.caseMat} ${count} × ${depth} mm`); } assert.equal(K.crackRise(d, b), 1); near(Math.max(...b.level), 1, 0.005); }
+});
+
 test('more inspection never loses more, and each method has its own wall', () => {
   const lost = (d: MotorDesign, c: Partial<K.Make>) => K.robustness(K.setMake(d, c), B0).by.flaw;
   for (const mat of ['d6ac', 'titanium', 'al2219', 'aluminium']) { const d = made(mat, {}), [none, pt, rt, ut, both] = K.looksFor('weld').map((look) => lost(d, { look })); assert.ok(none > pt && none > rt && none > ut && both <= rt && both <= ut, `${mat} ${[none, pt, rt, ut, both]}`); assert.ok(lost(d, { look: 'none', proof: 1.1 }) < 0.002); }
@@ -139,7 +143,7 @@ test('the plan: tools pay back in a big batch, bar is quick in a small one, and 
   const at = (mat: string, c: Partial<K.Make>, n: number) => { const d = made(mat, c); return P.plan(d, B0, massOf(d), n, { n: 400 }); };
   assert.ok(at('d6ac', { route: 'flow' }, 4).cost > at('d6ac', {}, 4).cost && at('d6ac', { route: 'flow', look: 'pt' }, 50).cost < at('d6ac', {}, 50).cost); assert.ok(at('aluminium', { route: 'bar' }, 4).days < at('aluminium', {}, 4).days - 10); assert.ok(at('titanium', { route: 'bar' }, 12).cost > 1.4 * at('titanium', {}, 12).cost);
   const d = made('d6ac', {}), m = massOf(d); for (const [what, n] of [['route', 3], ['look', 5], ['proof', 3], ['charge', 4]] as [P.Choice, number][]) { const o = P.optionsOf(d, B0, m, 12, what, { n: 400 }); assert.equal(o.length, n); assert.equal(o.filter((q) => q.chosen).length, 1); const now = o.find((q) => q.chosen)!; assert.deepEqual([now.cost, now.days, now.lost], [0, 0, 0]); assert.ok(o.every((q) => q.name && page(q.page) && [q.cost, q.days, q.lost].every(Number.isFinite))); }
-  assert.equal(P.optionsOf(K.setMake(d, { proof: 1.4 }), B0, m, 12, 'proof', { n: 50 }).length, 4); const p = P.plan(d, B0, m, 12); near(p.any, 1 - (1 - p.lost / 12) ** 12, 1e-9); assert.ok(p.critical! < p.missed!); assert.ok(p.warnings.some((w) => /sure only/.test(w)));
+  assert.equal(P.optionsOf(K.setMake(d, { proof: 1.4 }), B0, m, 12, 'proof', { n: 50 }).length, 4); const p = P.plan(d, B0, m, 12); near(p.any, 1 - (1 - p.lost / 12) ** 12, 1e-9); assert.ok(p.critical! < p.missed!); assert.ok(p.warnings.some((w) => /finds 9 in 10 flaws of .* mm, and fewer of the smaller ones/.test(w)));
 });
 
 test('no way of making the motor is the cheapest, the quickest and the safest at once', () => {

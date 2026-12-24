@@ -7,7 +7,7 @@
 //
 // Every number of days is a game value: the site has no lead times. DAYS_NOTE says so for the page.
 
-import { billOf, barStock, sizeOf, type Bill, type Masses } from './cost.ts';
+import { JOINT, billOf, barStock, sizeOf, type Bill, type Masses } from './cost.ts';
 import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWound, jointEffOf, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
 import type { MotorDesign } from './motor.ts';
 
@@ -28,10 +28,10 @@ export function schedule(steps: Step[]): { slots: Slot[]; days: number } {
 /** The steps of a batch. `shop` is what had to be done again, and may be an expected (broken) number. */
 export function stepsOf(d: MotorDesign, qty: number, shop: Shop = noShop()): Step[] {
   const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), size = sizeOf(d), run = ([a, b]: [number, number]) => a + b * n * size, lead = (t: Record<string, number>, key: string | undefined, first: string) => t[key ?? first] ?? t[first];
-  const each = m.route === 'bar' ? q.days[2] * size + barStock(d).hours / 8 : q.days[2] * size * tooThin(d, m.route), again = shop.repairs * REPAIR.days + shop.scrapped * (each + 1) + (shop.burst + shop.stretched) * (each + 3), made = m.proof ? 'proof' : m.look !== 'none' ? 'look' : 'case'; // after a burst on the rig someone has to find out why
+  const each = m.route === 'bar' ? q.days[2] * size + barStock(d).hours / 8 : q.days[2] * size * tooThin(d, m.route), again = shop.repairs * REPAIR.days + shop.scrapped * (each + 1) + (shop.burst + shop.stretched) * (each + 3), made = m.proof ? 'proof' : m.look !== 'none' ? 'look' : 'case', cut = d.joint === 'thread' ? JOINT.days[0] + JOINT.days[1] * n * (d.caseOd / 200) ** 2 : 0; // after a burst on the rig someone has to find out why; `cut`: the thread in the case
   return [
     { key: 'draw', name: 'Drawings and orders', days: 5, after: [] }, { key: 'stock', name: 'Case material', days: lead(LEAD.case, d.caseMat, 'd6ac'), after: ['draw'] }, { key: 'tool', name: 'Case tooling', days: q.days[0], after: ['draw'] },
-    { key: 'case', name: `Cases: ${q.name.toLowerCase()}`, days: q.days[1] + each * n ** (1 + Math.log2(q.lr)) + again, after: ['stock', 'tool'] },
+    { key: 'case', name: `Cases: ${q.name.toLowerCase()}`, days: q.days[1] + each * n ** (1 + Math.log2(q.lr)) + again + cut, after: ['stock', 'tool'] },
     ...(m.look === 'none' ? [] : [{ key: 'look', name: 'Inspection of the cases', days: run(LOOKS[m.look].days), after: ['case'] }]), ...(m.proof ? [{ key: 'proof', name: 'Proof tests', days: run(PROOF.days), after: [m.look === 'none' ? 'case' : 'look'] }] : []),
     { key: 'rubber', name: 'Insulation material', days: 12, after: ['draw'] }, { key: 'core', name: 'Core for the port', days: d.port.kind === 'circular' ? 15 : 35, after: ['draw'] }, { key: 'line', name: 'Insulate the cases', days: 3 + 0.4 * n * size, after: [made, 'rubber'] },
     { key: 'cast', name: 'Cast the charges', days: 12 + 0.5 * n * size * Math.sqrt(d.segments ?? 1) + 10 * Math.min(1, shop.recast) + 0.5 * shop.recast, after: ['line', 'core'] }, ...(m.charge === 'none' ? [] : [{ key: 'chargeLook', name: 'Inspection of the charges', days: run(CHARGE_LOOKS[m.charge].days), after: ['cast'] }]),
@@ -42,7 +42,7 @@ export function stepsOf(d: MotorDesign, qty: number, shop: Shop = noShop()): Ste
 
 /**
  * `cost`: £ for each motor with all that is expected to be done again. `lost`: motors of the batch that are expected to be lost, and `any`: the chance of at least one.
- * `missed`: the depth of the largest flaw that the inspection does not promise to find, mm; `critical`: of the smallest that bursts the case; `leaves`: of the largest that passes the proof test.
+ * `missed`: the depth of flaw that the inspection finds 9 times out of 10, mm; `critical`: of the smallest that bursts the case; `leaves`: of the largest that passes the proof test.
  */
 export interface Plan { make: Make; qty: number; cost: number; bill: Bill; days: number; slots: Slot[]; risk: Risk; lost: number; any: number; missed: number | null; critical: number | null; leaves: number | null; warnings: string[] }
 export interface PlanOptions { n?: number; impulse?: number }
@@ -58,9 +58,9 @@ export function warningsOf(d: MotorDesign, b: Basis): string[] {
   else if (m.proof && lim.yields <= m.proof) out.push(`The proof test at ${f2(m.proof)} would stretch every case for good: this one yields at ${f2(lim.yields)} × the hottest peak.`);
   else if (m.proof && lim.yields <= m.proof * 1.08) out.push(`The proof test at ${f2(m.proof)} is close to the yield of the case, at ${f2(lim.yields)}. Some cases will stretch and be scrapped.`);
   if (d.wall < thin) out.push(`A wall of ${f2(d.wall)} mm is thin for this route: below ${f2(thin)} mm it scatters more and takes ${tooThin(d, m.route).toFixed(1)} times the work.`);
-  if (m.route === 'weld' && jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }) > d.jointEff) out.push('Without X-ray or ultrasonic a seam counts for 0.65 instead of 0.90, so the burst factor on paper is lower.');
+  if (m.route === 'weld' && jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }) > d.jointEff) out.push(`Without X-ray or ultrasonic a seam counts for ${f2(d.jointEff)} of the metal instead of ${f2(jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }))}, so the burst factor on paper is lower.`);
   if (crit !== null && crit < 0.05) out.push('This case is too weak for its hottest peak even without a flaw. The wall has to come first.');
-  else if (crit !== null && miss !== null && miss >= crit && (proofLeaves(d, b) ?? Infinity) > crit) out.push(m.look === 'none' ? `Nobody looks for flaws. One of ${f2(crit)} mm would burst the case.` : m.look === 'pt' ? `Penetrant shows only what reaches a surface. A hidden flaw of ${f2(crit)} mm would burst the case.` : `This inspection is sure only of flaws deeper than ${f2(miss)} mm, and one of ${f2(crit)} mm would burst the case.`);
+  else if (crit !== null && miss !== null && miss >= crit && (proofLeaves(d, b) ?? Infinity) > crit) out.push(m.look === 'none' ? `Nobody looks for flaws. One of ${f2(crit)} mm would burst the case.` : m.look === 'pt' ? `Penetrant shows only what reaches a surface. A hidden flaw of ${f2(crit)} mm would burst the case.` : `This inspection finds 9 in 10 flaws of ${f2(miss)} mm, and fewer of the smaller ones. One of ${f2(crit)} mm would burst the case.`);
   const hottest = Math.max(...b.bare), limit = b.limit; if (hottest > limit && m.charge !== 'both') out.push(`Behind a crack through the charge or a bad bond the case would reach ${hottest.toFixed(0)} °C. Its limit is ${limit} °C. ${m.charge === 'none' ? 'The charge is not inspected.' : m.charge === 'bore' ? 'A borescope does not show the bonds.' : 'X-ray misses fine cracks.'}`);
   return out;
 }

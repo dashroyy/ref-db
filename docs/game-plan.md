@@ -133,7 +133,9 @@ site already teaches. Proof testing screens large flaws but uses some life.
 5. **Medals.** Bronze for an accepted batch, silver from 55 points, gold from 70, platinum from 85.
 
 The seed belongs to the order, so everyone has the same luck: a flaw waits in the same motor until an inspection looks for it.
-Balance was searched with 420 designs for each of 30 orders: no material and no route won more than 9 of the 30.
+Balance was searched with 170 designs for each of 150 orders: no case material won more than 32 and no route more than 49, and the
+best design had a thread on 62. Three choices still have one right answer: an aluminium closure, a graphite insert and, on nearly
+every order, no proof test.
 
 Reading the website never costs points.
 
@@ -304,9 +306,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound.
 - **Drawn only:** the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
   the debris, and the O-ring, which only has its usual temperature range as a remark.
-- **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension and threads
-  in shear, without bending, prying or preload; a wound case as one strength from netting analysis. The stress view adds
-  bending and prying, and takes no points.
+- **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension, and a thread by
+  its shear and by the ring round it (net section), without bending, prying or preload; a wound case as one strength from netting
+  analysis. The stress view adds bending and prying, and takes no points.
 - **Heat:** the motor starts at the temperature of its conditioning, and the contract judges the case at +60 °C, at the
   hotter of two places: behind the charge, and at the ends, where the insulation is bare from ignition. The insulation wears
   at the rate of the material library, a quarter of it along the tube (illustrative). Insulation behind the charge meets the
@@ -314,8 +316,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), radiation from the
   gas, and the heat that charring absorbs. The outside of the case is always in air at 20 °C.
 - **Drawn in proportion:** what has no dimension of its own, such as the nozzle housing, grows with the diameter.
-- **Cost** uses library prices per kg, with game values for tools, waste, work, inspection and propellant. The bill of the batch is
-  scored; the summary on the bench shows a rough cost of one motor.
+- **Cost** uses library prices per kg, with game values for tools, waste, work, bolts and threads, inspection and propellant. The bill
+  of the batch is scored, and the bench, the Make tab, the results and Compare all show the same cost of one motor.
 - "Copy speed report" in Settings gives the frame rate and the graphics card.
 
 ## Next

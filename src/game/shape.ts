@@ -16,8 +16,8 @@ export function gripsOf(d: MotorDesign): Grip[] {
     { key: 'dome', at: [dome.x - dome.depth * sine, (d.caseOd / 2) * sine], along: true, value: (f, m) => (f.dome ?? 0.5) - m / sine / (100 * sizeOf(f)) },
     { key: 'throatD', at: [throatX, d.throatD / 2], along: false, value: twice('throatD') },
     { key: 'exitD', at: [exitX, d.exitD / 2 + 4 * k], along: false, value: twice('exitD') },
-    // the cone runs from a fixed place to the exit: a longer one is a narrower one
-    { key: 'coneDeg', at: [exitX, 0], along: true, value: (f, m) => { const n = nozzlePath(f), [x1, r1] = n.path[n.path.length - 2]; return (Math.atan((f.exitD / 2 - r1) / Math.max(1, n.exitX - x1 + m)) * 180) / Math.PI; } },
+    // the cone runs from a fixed place to the exit: a longer one is a narrower one. This handle is on the lower rim, clear of the one above
+    { key: 'coneDeg', at: [exitX, -d.exitD / 2 - 4 * k], along: true, value: (f, m) => { const n = nozzlePath(f), [x1, r1] = n.path[n.path.length - 2]; return (Math.atan((f.exitD / 2 - r1) / Math.max(1, n.exitX - x1 + m)) * 180) / Math.PI; } },
   ];
 }
 const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle' };

@@ -55,7 +55,7 @@ export function makeMaking(hooks: MakeHooks) {
     });
     const size = !own ? h('p', { className: 'hint', 'data-k': 'size' }, `${t.impulse ? 'The contract asks for' : 'This lesson plans'} ${t.qty} motors that work from −${Math.abs(t.cold)} to +${t.hot} °C.`) : h('div', { className: 'field', 'data-k': 'size' }, h('div', { className: 'lab' }, h('label', { htmlFor: 'm-qty' }, 'Motors in the batch')),
       h('input', { type: 'text', id: 'm-qty', inputMode: 'numeric', autocomplete: 'off', defaultValue: String(qty), onchange: (e: Event) => { const q = e.currentTarget as HTMLInputElement, n = Number(q.value.trim() || NaN); if (!Number.isFinite(n)) { q.setAttribute('aria-invalid', 'true'); return; } q.removeAttribute('aria-invalid'); batch(readQty(n)); q.value = q.defaultValue = String(readQty(n)); } }), h('span', {}, ''), range(qty));
-    const wallBox = h('div', { className: 'fit', 'data-k': 'fit' }, h('h2', {}, 'The wall'), h('p', {}, fit ? sayFit(d, fit, t) : 'Working out the wall.'), h('button', { type: 'button', className: 'wide', id: 'm-fit', onclick: () => { const q = hooks.now().d, f = knownFit(q, terms()); if (f && f.to !== f.from) hooks.set(f.design); } }, fit ? (fit.to === fit.from ? `The wall fits: ${mm(fit.from)}` : `Fit the wall: ${fit.from.toFixed(2)} → ${mm(fit.to)}`) : 'Fit the wall'));
+    const wallBox = h('div', { className: 'fit', 'data-k': 'fit' }, h('h2', {}, 'The wall'), h('p', {}, fit ? sayFit(d, fit, t) : 'Working out the wall.'), h('button', { type: 'button', className: 'wide', id: 'm-fit', onclick: () => { const q = hooks.now().d, f = knownFit(q, terms()); if (f && f.to !== f.from) hooks.set(f.design); } }, fit ? (fit.to === fit.from ? (fit.factor < t.factor ? 'No other wall helps' : `The wall fits: ${mm(fit.from)}`) : `Fit the wall: ${fit.from.toFixed(2)} → ${mm(fit.to)}`) : 'Fit the wall'));
     off(wallBox.querySelector('button')!, !fit || fit.to === fit.from);
     morph(left, [size, ...groups.slice(0, 2), wallBox, ...groups.slice(2)]);
   };
@@ -77,7 +77,7 @@ export function makeMaking(hooks: MakeHooks) {
       h('p', { className: 'hint' }, p.risk.undelivered > 0.995 ? 'No case passes its tests, so no motor is delivered.' : `Of ${p.risk.n.toLocaleString('en-GB')} motors made and fired on paper, from −${Math.abs(t.cold)} to +${t.hot} °C. In a batch of ${t.qty} the chance to lose ${t.qty > 1 ? 'at least one' : 'it'} is ${atLeastOne(p)}.`),
       h('h2', {}, 'What one motor costs'), h('table', { className: 'bill' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Part')), h('th', { className: 'k-once' }, 'Paid once'), h('th', { className: 'k-each' }, 'Each motor')), ...rows.map((r) => cells(r.key, r.name.replace(/^Inspection of the c(.*)$/, 'C$1 inspection'), r.once, r.each)), ...(again >= 0.5 ? [cells('again', 'Done again', 0, again)] : []),
         h('tr', { className: 'sum' }, h('td', {}, t.qty > 1 ? `One of ${t.qty}` : 'This motor'), h('td', { className: 'n' }, tens(p.bill.once)), h('td', { className: 'n' }, tens(p.bill.each + again)))),
-      h('p', { className: 'hint' }, `${tens(p.bill.once)} ÷ ${t.qty} + ${tens(p.bill.each + again)} = ${tens(p.cost)}. Two figures are all that the estimate is worth.`), h('p', { className: 'hint' }, GAME_NOTE), h('p', { className: 'hint' }, DAYS_NOTE)]);
+      h('p', { className: 'hint' }, `${tens(p.bill.once)} ÷ ${t.qty} + ${tens(p.bill.each + again)} = ${tens(p.cost)}.`), h('p', { className: 'hint' }, GAME_NOTE), h('p', { className: 'hint' }, DAYS_NOTE)]);
   };
 
   // ---- middle: the wall, drawn to scale ----
