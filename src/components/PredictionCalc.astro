@@ -1,0 +1,140 @@
+---
+// A firing against its prediction: how large a difference may be, what it points to, and how well the next motor is known. Calculations live in src/lib/spread.ts (unit-tested), the
+// drawing in src/lib/bands.ts; this file is UI only.
+---
+
+<div class="calc prcalc" data-prcalc>
+  <div class="calc-head">
+    <span>A firing against its prediction</span>
+    <span class="head-btns"><button type="button" class="chip" data-load-example>Load the 300 mm motor</button></span>
+  </div>
+  <div class="calc-body">
+    <form data-form onsubmit="return false">
+      <fieldset>
+        <legend>Predicted and measured</legend>
+        <div class="row2">
+          <label>Pressure, predicted (MPa)<input name="p0" type="number" min="0.01" step="any" value="8.15" /></label>
+          <label>Pressure, measured (MPa)<input name="p1" type="number" min="0.01" step="any" value="8.73" /></label>
+          <label>Burn time, predicted (s)<input name="t0" type="number" min="0.001" step="any" value="11.96" /></label>
+          <label>Burn time, measured (s)<input name="t1" type="number" min="0.001" step="any" value="11.14" /></label>
+          <label>Thrust, predicted (kN)<input name="F0" type="number" min="0.001" step="any" value="20.22" /></label>
+          <label>Thrust, measured (kN)<input name="F1" type="number" min="0.001" step="any" value="21.15" /></label>
+          <label>Impulse, predicted (kN·s)<input name="I0" type="number" min="0.001" step="any" value="254.5" /></label>
+          <label>Impulse, measured (kN·s)<input name="I1" type="number" min="0.001" step="any" value="248.5" /></label>
+        </div>
+        <p class="hint">Use the same definitions for both columns: here the means over the burn time for the pressure, over the action time for the thrust. Predict with the propellant mass, the throat and the temperature that you measured on this motor.</p>
+      </fieldset>
+      <fieldset>
+        <legend>What the model does not know (1<span class="nc">σ</span>)</legend>
+        <div class="row2">
+          <label>Burn rate at full size (%)<input name="ma" type="number" min="0" max="40" step="any" value="3" /></label>
+          <label><span class="nc">c*</span> (%)<input name="mc" type="number" min="0" max="40" step="any" value="1" /></label>
+          <label>C<sub>F</sub> (%)<input name="mf" type="number" min="0" max="40" step="any" value="1.5" /></label>
+          <label>Pressure exponent n<input name="n" type="number" min="0" max="0.9" step="0.01" value="0.35" /></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>From motor to motor (1<span class="nc">σ</span>)</legend>
+        <div class="row2">
+          <label>Burn rate (%)<input name="ua" type="number" min="0" max="40" step="any" value="2" /></label>
+          <label>Propellant mass (%)<input name="um" type="number" min="0" max="40" step="any" value="0.15" /></label>
+          <label>Throat area (%)<input name="ut" type="number" min="0" max="40" step="any" value="0.3" /></label>
+          <label>C<sub>F</sub> (%)<input name="uf" type="number" min="0" max="40" step="any" value="0.2" /></label>
+        </div>
+        <p class="hint">Burn rate, propellant mass and C<sub>F</sub> are those of real motors in NASA SP-8039, table III. The throat is illustrative.</p>
+      </fieldset>
+      <fieldset>
+        <legend>The gauges (1<span class="nc">σ</span>)</legend>
+        <div class="row2">
+          <label>Pressure (%)<input name="gp" type="number" min="0" max="40" step="any" value="0.5" /></label>
+          <label>Burn time (%)<input name="gt" type="number" min="0" max="40" step="any" value="0.4" /></label>
+          <label>Thrust (%)<input name="gf" type="number" min="0" max="40" step="any" value="0.5" /></label>
+          <label>Motors fired so far<input name="N" type="number" min="1" max="1000" step="1" value="1" /></label>
+        </div>
+      </fieldset>
+    </form>
+    <div>
+      <dl class="readouts">
+        <div class="readout primary" data-verdict><dt>Does the firing agree?</dt><dd data-r="ok">—</dd></div>
+        <div class="readout"><dt>Burn rate, against the prediction</dt><dd data-r="rate">—</dd></div>
+        <div class="readout"><dt><span class="nc">c*·m<sub>p</sub>/A<sub>t</sub></span>, against the prediction</dt><dd data-r="cStar">—</dd></div>
+        <div class="readout"><dt><span class="nc">C<sub>F</sub>·A<sub>t</sub></span>, against the prediction</dt><dd data-r="cF">—</dd></div>
+        <div class="readout"><dt>Pressure of the next motor</dt><dd data-r="next">—</dd></div>
+        <div class="readout"><dt>Impulse of the next motor</dt><dd data-r="nextI">—</dd></div>
+      </dl>
+      <figure class="pr-fig">
+        <svg data-bands role="img" aria-label="Each measured result against the spread of its prediction"></svg>
+        <figcaption>The bars are ± two standard deviations of the prediction and the gauge together. A point outside its bar is a finding.</figcaption>
+      </figure>
+      <div class="pr-scroll" data-table></div>
+      <ul class="pv-notes" data-notes></ul>
+    </div>
+  </div>
+  <div class="calc-foot">
+    A grain that burns at a steady level through a fixed web: pressure, burn time and thrust follow the inputs with the
+    powers in the table above. Independent spreads, added as the root of the sum of their squares (NASA SP-8039, eq. 77),
+    and two standard deviations allowed. A trace of another shape than the predicted one needs the full model.
+  </div>
+</div>
+
+<style is:global>
+  .prcalc .readout dd small { display: block; }
+  .pr-fig svg { width: 100%; height: auto; display: block; font-family: var(--sl-font-mono); }
+  .pr-scroll { overflow-x: auto; margin-top: 0.9rem !important; }
+  .prcalc table { width: 100%; display: table; margin: 0 !important; font-size: var(--sl-text-xs); }
+  .prcalc th, .prcalc td { padding: 0.25rem 0.35rem; border-bottom: 1px solid var(--rd-line); text-align: right; white-space: nowrap; }
+  .prcalc th:first-child, .prcalc td:first-child { text-align: left; }
+  .prcalc td.out { color: var(--rd-accent); font-weight: 700; }
+</style>
+
+<script>
+  import { checkFiring, findingsOf, type Finding } from '../lib/spread';
+  import { bandsSvg } from '../lib/bands';
+
+  const f = (v: number, d = 1) => (Number.isFinite(v) ? Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+  const diff = (ratio: number, d = 1) => { const v = 100 * (ratio - 1), s = f(v, d); return Number.isFinite(v) ? `${+s === 0 ? '' : v < 0 ? '−' : '+'}${s}%` : '—'; };
+  const pm = (sd: number, d = 1) => `± ${f(200 * sd, d)}%`;
+  /** What each finding means and what to do about it. */
+  const SAY: Record<Finding, string> = {
+    rate: 'The burn rate is not the predicted one. It moves the pressure, the burn time and the thrust, but not the pressure integral and not the impulse. Check the temperature of the grain first. Then correct the rate at full size, and take the new pressure into <a href="../../motor/propellant/#building-meop">MEOP</a>: an error of the model is in every motor of the design.',
+    throat: 'The pressure integral is off, and the impulse is not. A throat area that is not the predicted one does this. Compare its diameter before and after the firing, and look at the pressure gauge.',
+    gas: 'The pressure integral and the impulse are off in the same direction. c* or the propellant mass does this. Weigh the motor before and after the firing, and look for propellant that did not burn.',
+    nozzle: 'The thrust is off for its pressure. The nozzle gives another C<sub>F</sub>, or the load cell reads wrong: calibrate it in place again before you blame the nozzle.',
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-prcalc]').forEach((root) => {
+    const form = root.querySelector<HTMLFormElement>('[data-form]')!, field = (n: string) => form.elements.namedItem(n) as HTMLInputElement, num = (n: string) => (field(n).value.trim() === '' ? NaN : +field(n).value), share = (n: string) => num(n) / 100;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!, r = (k: string) => $(`[data-r="${k}"]`), svg = root.querySelector<SVGSVGElement>('[data-bands]')!;
+
+    function run() {
+      const pair = (i: 0 | 1) => ({ p: num(`p${i}`), t: num(`t${i}`), F: num(`F${i}`), I: num(`I${i}`) }), notes: [string, string][] = [];
+      const c = { n: num('n'), predicted: pair(0), measured: pair(1), model: { rate: share('ma'), cStar: share('mc'), cF: share('mf') }, motors: { rate: share('ua'), mass: share('um'), throat: share('ut'), cF: share('uf') }, gauges: { p: share('gp'), t: share('gt'), F: share('gf') }, fired: Math.round(num('N')) };
+      const bad = [...Object.values(c.predicted), ...Object.values(c.measured)].some((v) => !(v > 0)) ? 'Enter a value above zero for each predicted and measured result.' : !(c.n >= 0 && c.n <= 0.9) ? 'The pressure exponent must be between 0 and 0.9. Near 1 there is no steady pressure.' : [...Object.values(c.model), ...Object.values(c.motors), ...Object.values(c.gauges)].some((v) => !(v >= 0 && v <= 0.4)) ? 'Each spread must be between 0 and 40%.' : !(c.fired >= 1) ? 'At least one motor has fired.' : '';
+      if (bad) {
+        root.querySelectorAll('[data-r]').forEach((el) => (el.textContent = '—')); $('[data-verdict]').className = 'readout primary'; svg.replaceChildren(); $('[data-table]').innerHTML = ''; $('[data-notes]').innerHTML = `<li class="bad">${bad}</li>`; return;
+      }
+      const q = checkFiring(c), out = q.rows.filter((x) => !x.ok), found = findingsOf(q);
+      r('ok').innerHTML = q.ok ? 'Yes <small>every difference is inside its ±</small>' : `No <small>${out.map((x) => `${x.name.toLowerCase()} ${diff(x.ratio)}, and ${pm(x.all)} is allowed`).join('; ')}</small>`;
+      $('[data-verdict]').className = `readout primary ${q.ok ? 'ok' : 'bad'}`;
+      for (const k of ['rate', 'cStar', 'cF'] as const) r(k).innerHTML = `${diff(q.were[k].ratio)} <small>${pm(q.were[k].gauge)} by the gauges${Math.abs(q.were[k].ratio - 1) <= 2 * q.were[k].gauge ? ': no difference that they can show' : ''}</small>`;
+      r('next').innerHTML = `${pm(q.next.p)} <small>with the corrected inputs, after ${c.fired} firing${c.fired === 1 ? '' : 's'}; ${pm(q.rows[0].all)} before the first</small>`;
+      r('nextI').innerHTML = `${pm(q.next.I)} <small>${pm(q.rows[4].all)} before the first</small>`;
+      const W = Math.round(Math.min(760, Math.max(300, svg.clientWidth || 480))), b = bandsSvg(q.rows.map((x) => ({ name: x.name, motors: 200 * x.motors, all: 200 * x.all, seen: 100 * (x.ratio - 1), gauge: 200 * x.gauge, ok: x.ok })), W); svg.setAttribute('viewBox', `0 0 ${W} ${b.H}`); svg.innerHTML = b.body;
+      $('[data-table]').innerHTML = `<table><thead><tr><th scope="col">Result</th><th scope="col">Difference</th><th scope="col">Allowed ±</th><th scope="col">Model</th><th scope="col">Motors</th><th scope="col">Gauges</th></tr></thead><tbody>${q.rows.map((x) => `<tr><td>${x.name}</td><td class="${x.ok ? '' : 'out'}">${diff(x.ratio)}</td>${[x.all, x.model, x.motors, x.gauge].map((v) => `<td>${f(200 * v)}%</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      if (q.ok) notes.push(['', `The firing agrees with the prediction. That does not show that the model is exact: any pressure up to ${f(200 * q.rows[0].all, 0)}% off would have passed too.`]);
+      for (const k of found) notes.push([q.ok ? '' : 'warn', SAY[k]]);
+      if (!found.length) notes.push(['', 'The gauges show no difference in the inputs, so there is nothing to correct.']);
+      if (Math.abs(q.even - 1) > 0.03) notes.push(['warn', `The thrust times the burn time is ${diff(q.even)} from the impulse. Use the same definitions in both columns, or look for a trace of another shape.`]);
+      if (c.n > 0.6) notes.push(['warn', `With n = ${c.n}, each 1% in the burn rate is ${f(1 / (1 - c.n), 1)}% in the pressure. The prediction of the pressure is weak for this propellant.`]);
+      $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
+    }
+
+    root.querySelector('[data-load-example]')!.addEventListener('click', () => { form.reset(); run(); });
+    form.addEventListener('input', run); form.addEventListener('change', run);
+    run();
+    if ('ResizeObserver' in window) {
+      let w = Math.round(svg.clientWidth);
+      new ResizeObserver(([en]) => { const nw = Math.round(en.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; run(); } }).observe(root.querySelector('.pr-fig')!);
+    }
+  });
+</script>

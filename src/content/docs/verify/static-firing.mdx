@@ -1,6 +1,6 @@
 ---
 title: Static firing
-description: What a static firing of a solid motor measures and how to read it. The test stand and its calibration, the definitions of action time and burn time, the reduction of the pressure and thrust traces to burn rate, c*, C_F and specific impulse, the dynamics of the stand and the uncertainty budget, with a calculator that reduces pasted data and a worked example.
+description: What a static firing of a solid motor measures and how to read it. The test stand and its calibration, the definitions of action time and burn time, the reduction of the pressure and thrust traces to burn rate, c*, C_F and specific impulse, the dynamics of the stand and the uncertainty budget, with a calculator that reduces pasted data and a worked example. Then how far a firing can be from its prediction, and what a difference says about the motor.
 sidebar:
   order: 6
 ---
@@ -10,10 +10,12 @@ import Analogy from '../../../components/Analogy.astro';
 import TestStandFigure from '../../../components/TestStandFigure.astro';
 import FiringCalc from '../../../components/FiringCalc.astro';
 import StandReading from '../../../components/StandReading.astro';
+import PredictionBands from '../../../components/PredictionBands.astro';
+import PredictionCalc from '../../../components/PredictionCalc.astro';
 import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A static firing records pressure and thrust against time; the data reduction turns the two traces into the burn rate, c*, C<sub>F</sub> and specific impulse that the predictions must match.</div>
+  <div><b>In one line</b>A static firing records pressure and thrust against time; the data reduction turns the two traces into the burn rate, c*, C<sub>F</sub> and specific impulse. They must match the prediction within its ±.</div>
   <div><b>Before this</b><a href="../../motor/nozzle/">Nozzle design</a> and <a href="../proof-testing/">Proof testing</a></div>
   <div><b>Leads to</b><a href="../test-correlation/">Test correlation</a></div>
 </div>
@@ -329,6 +331,166 @@ $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples
 
 </Adv>
 
+## Does the firing agree with the prediction?
+
+The prediction says 8.15 MPa, and the gauge says 8.73 MPa. Is the prediction wrong? The difference alone does not tell.
+Three spreads lie between the two numbers, and each has its own cause and its own cure:
+
+| Spread | It comes from | What makes it smaller |
+| --- | --- | --- |
+| **The model:** how far the calculation can be from the mean of all motors of the design. It is the same for every motor | The burn rate at full size, the efficiencies of the combustion and the nozzle, erosive burning | The first firing |
+| **The motors:** how far one motor can be from that mean | The batch of propellant, the dimensions of the grain and the throat | Process control. More firings only show it |
+| **The gauges:** how far the reading can be from what the motor did | Calibration, drift, the definition of the burn time | Calibration in place, and a second gauge |
+
+<Analogy title="The first loaf in a new oven">
+  A recipe from another kitchen says 40 minutes. Your first loaf can need 35 or 45, because you do not know how hot your
+  oven really gets. After that loaf you know, because the oven is the same for every loaf. What stays is the small
+  difference from one loaf to the next. And if the kitchen clock is wrong, you blame the oven for it.
+</Analogy>
+
+NASA SP-8039 gives numbers for real motors:
+
+- **From motor to motor,** full-scale motors of one design scatter by 2.0% in pressure and in action time, and by 2.1% in
+  mean thrust, but only by 0.3% in total impulse. These are typical values of one standard deviation, for $n = 0.2$
+  (table III, p. 53).
+- **From a small test motor to full size,** the burn rate can change. In some programmes it had to be scaled by 5 to 7% to
+  fit motors with about ten times the diameter (p. 45).
+- **The nozzle** usually gives 0.92 to 0.98 of its ideal thrust coefficient (p. 32).
+
+<PredictionBands />
+
+**The total impulse and the pressure integral are easy to predict. The pressure, the burn time and the thrust are not.**
+A higher burn rate makes the burn stronger and shorter, but the same propellant goes through the same nozzle. Thus a
+pressure that is 7% high can agree with its prediction, and an impulse that is 5% low does not.
+
+**Write the prediction down with its ± before you fire.** After the firing, it is too easy to find a reason for any
+difference.
+
+<Adv label="How sure a prediction is: the sums, a calculator and an example">
+
+### What each input does to the results
+
+Take a grain that burns at a steady level through a web of fixed thickness. The gas that it makes is equal to the gas
+that goes through the throat. This gives the pressure, and the other results follow from it:
+
+$$
+p \propto \left(\frac{a\,m_p\,c^*}{A_t}\right)^{\!\frac{1}{1-n}}
+\qquad
+t \propto \frac{1}{a\,p^{\,n}}
+\qquad
+F = C_F\,p\,A_t
+\qquad
+\int p\,dt = \frac{c^* m_p}{A_t}
+\qquad
+I_t = C_F\,c^* m_p
+$$
+
+Here $a$ and $n$ belong to the burn-rate law $r = a\,p^n$, $t$ is the burn time, and $m_p$ is the propellant mass. With a
+fixed web, the mass stands for the burning area and the density. The change of each result for 1% more of one input,
+with $n = 0.35$:
+
+| 1% more of | Pressure | Burn time | Mean thrust | Pressure integral | Total impulse |
+| --- | --- | --- | --- | --- | --- |
+| Burn-rate coefficient $a$ | +1.54% | −1.54% | +1.54% | 0 | 0 |
+| Propellant mass $m_p$, or $c^*$ | +1.54% | −0.54% | +1.54% | +1% | +1% |
+| Throat area $A_t$ | −1.54% | +0.54% | −0.54% | −1% | 0 |
+| Thrust coefficient $C_F$ | 0 | 0 | +1% | 0 | +1% |
+
+The 1.54 is $1/(1-n)$, and the 0.54 is $n/(1-n)$. A propellant with a high exponent is hard to predict: with $n = 0.6$, 1%
+in the burn rate is 2.5% in the pressure.
+
+### How the spreads add up
+
+It is rare that all inputs are off in the same direction. Thus independent spreads add as the root of the sum of their
+squares. For a result $f$ of inputs $x_i$ with the standard deviations $u_i$ (NASA SP-8039, eq. 77):
+
+$$
+u_f^2 = \sum_i \left(\frac{\partial f}{\partial x_i}\right)^2 u_i^2
+$$
+
+In percent, the derivatives are the numbers in the table. If a limit must hold in the worst case, the monograph adds the
+tolerances directly instead (p. 82). The firing agrees with the prediction if, for each result $x$,
+
+$$
+\left|\frac{x_\text{measured}}{x_\text{predicted}} - 1\right| \;\le\; 2\sqrt{u_\text{model}^2 + u_\text{motors}^2 + u_\text{gauges}^2}
+$$
+
+- **Outside is a finding.** About one right prediction in 20 falls outside by chance, but look for the cause before the next
+  firing.
+- **Inside is not a proof.** If the ± is wide, a wrong model agrees too.
+
+### What a difference tells about the inputs
+
+Write $\hat p$, $\hat t$ and $\hat F$ for the measured pressure, burn time and thrust, each divided by its prediction. The
+same relations, turned round, give the inputs of the real motor, also divided by the predicted ones:
+
+$$
+\hat a = \frac{1}{\hat t\,\hat p^{\,n}}
+\qquad
+\frac{\hat c^*\,\hat m_p}{\hat A_t} = \hat p\,\hat t
+\qquad
+\hat C_F\,\hat A_t = \frac{\hat F}{\hat p}
+$$
+
+Weigh the propellant, and measure the throat and the temperature of the grain before the firing. Make the prediction with these
+values. Then the second result is $c^*$, and the third is $C_F$. The burn rate moves neither the pressure
+integral nor the impulse, so these two tell the other causes apart:
+
+| Pressure integral | Total impulse | Look at |
+| --- | --- | --- |
+| as predicted | as predicted | The burn rate, if the pressure and the burn time are off. Check the temperature of the grain first |
+| off | as predicted | The throat: its diameter before and after the firing. Or the pressure gauge |
+| as predicted | off | The thrust coefficient. Or the load cell |
+| off | off by the same share | $c^*$ or the propellant mass: weigh the motor before and after the firing |
+
+### The next motor
+
+Correct the inputs, and the error of the model is gone. What stays is that one motor is not the mean of its design. After
+$N$ firings, the spread of the next prediction is
+
+$$
+u_\text{next}^2 = u_\text{motors}^2\left(1 + \frac{1}{N}\right) + u_\text{gauges}^2
+$$
+
+The error of the gauges does not average out, because the same gauges read every firing. **An error of the model is in
+every motor of the design.** So it moves the nominal pressure of the [MEOP build-up](../../motor/propellant/#building-meop).
+It is not a part of the scatter.
+
+### Calculator for a prediction
+
+<PredictionCalc />
+
+### Worked example: the 300 mm motor is fired once
+
+The prediction is the synthetic firing of the first example. The "firing" is calculated too, with a burn rate that is 5%
+higher, a c\* that is 0.5% lower and a $C_F$ that is 2.5% lower, and it is reduced in the same way. **It is not test data.**
+Because we know what was changed, we can see how much of it a firing shows. The numbers are the starting values of the
+calculator.
+
+1. **The differences.** Pressure $8.73 / 8.15 = 1.0712$, burn time $11.14 / 11.96 = 0.9314$, thrust
+   $21.15 / 20.22 = 1.0460$ and impulse $248.5 / 254.5 = 0.9764$. The pressure integral is
+   $1.0712 \times 0.9314 = 0.9977$.
+2. **The spread of the pressure.** The model: 3% on the burn rate at full size and 1% on c\* give
+   $1.54 \times \sqrt{3^2 + 1^2} = 4.87\%$. The motors: 2% on the burn rate, 0.15% on the mass and 0.3% on the throat give
+   $1.54 \times \sqrt{2^2 + 0.15^2 + 0.3^2} = 3.12\%$. The gauge has 0.5%. Together
+   $\sqrt{4.87^2 + 3.12^2 + 0.5^2} = 5.8\%$, so the pressure may differ by **±11.6%**. It is 7.1% high.
+3. **The spread of the impulse.** The burn rate does not count. The model: $\sqrt{1^2 + 1.5^2} = 1.8\%$. The motors:
+   $\sqrt{0.15^2 + 0.2^2} = 0.25\%$. With 0.5% on the load cell this is 1.9%, so **±3.8%**. It is 2.4% low.
+4. **The answer.** All five results are inside. The firing agrees with the prediction.
+5. **What it still teaches.** The burn rate is $1 / (0.9314 \times 1.0712^{0.35}) = 1.048$ of the prediction: 4.8% higher, and
+   the gauges know it to ±0.9%. $C_F$ is $1.0460 / 1.0712 = 0.977$: 2.3% lower, to ±1.4%. c\* is 0.2% lower, to ±1.3%, so its
+   real change of 0.5% does not show.
+6. **The next motor.** With the corrected inputs, its pressure is known to $2\sqrt{3.12^2 \times 2 + 0.5^2} = $ ±8.9%, and its
+   impulse to ±1.2%. After five firings it is ±6.9% for the pressure. The scatter from motor to motor stays.
+
+<Aside type="tip" title="What the example shows">
+  A firing can agree with its prediction and still change the design. The best estimate for every motor of this design is
+  now 7% more pressure than the first calculation gave. So the nominal pressure and the MEOP go up by 7% too: the MEOP
+  build-up allows only for the scatter around the nominal pressure.
+</Aside>
+
+</Adv>
+
 ## Where this stops
 
 <Aside type="caution" title="Quasi-steady reduction">
@@ -344,6 +506,11 @@ $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples
   gas. Use the propellant mass for $I_{sp}$, and record the inert loss separately.
 - **The burn rate.** Burn time by tangent-bisector is a definition. Ballistic test motors and other methods (for
   example, measuring the time for the flame to pass sensors in the web) give the burn rate more directly.
+- **A prediction against a firing.** The powers hold for a steady level and a fixed $C_F$. At sea level a higher pressure
+  also gives a higher $C_F$: in twelve motors of the [design game](../../game/), 1% more burn rate gives 0.11 to 0.16% more
+  impulse, not zero. For a trace that climbs, falls or has a peak at ignition, run the full model again with one input
+  changed at a time. The ± beside the results of the design game is made in this way, and there erosive burning and the
+  erosion of the throat are inputs too.
 - **How many firings.** What a set of firings demonstrates about reliability, and what it cannot, is on
   [Reliability](../reliability/#what-firings-can-show).
 - **The test site.** Safety, the firing circuit and the igniter are outside the scope of this site.
@@ -352,6 +519,7 @@ $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples
 
 - **The test plan:** the objectives, the conditioning temperature and time, the instrumentation list with the range,
   the calibration and the sample rate of each channel, and the success criteria.
+- **The prediction,** with the ± of each result, dated before the firing.
 - **The data-reduction method,** written before the firing: the definitions (10% points of pressure or thrust,
   tangent-bisector), the throat area history, and how the propellant mass is found.
 - **Pre-test and post-test measurements:** the mass, the throat and nozzle dimensions, and the insulation thickness at
@@ -361,8 +529,8 @@ $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples
 
 ## References and further reading
 
-- NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (definitions, data reduction and the
-  scatter of real motors; free on NTRS).
+- NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (definitions and data reduction; the scatter
+  of real motors, table III; the burn rate at full size, p. 45; how spreads add, p. 82; free on NTRS, 19720011135).
 - NASA SP-8072, *Acoustic Loads Generated by the Propulsion System* (1971) (sections 2.1.1 to 2.1.4: the sound power, its
   pitch, its direction and where it comes from; free on NTRS, 19710023719).
 - G. P. Sutton & O. Biblarz, *Rocket Propulsion Elements*, 9th ed., Wiley (2017) (performance parameters, burn time
