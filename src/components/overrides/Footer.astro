@@ -8,6 +8,7 @@ import Ico from '../hud/Ico.astro';
 import Count from '../Count.astro';
 import Visits from '../Visits.astro';
 import { PHASES, route, around, hrefOf, toSlug, word } from '../../data/zones.mjs';
+import { day, lastChecked } from '../../data/changes';
 
 const base = import.meta.env.BASE_URL;
 const slug = toSlug(Astro.url.pathname, base);
@@ -22,11 +23,15 @@ const navs = here
 const ph = here ? PHASES.find((p) => p.k === here.phase)! : null;
 const phaseRest = here ? items.filter((z) => z.phase === here.phase && z.key !== here.key) : [];
 const hidden = phaseRest.filter((z) => !z.core).length;
+const checked = lastChecked(slug); // a page with a correction: when it was last checked, and what was wrong
 const phaseOfItem = (k: string) => PHASES.find((p) => p.k === k)!;
 ---
 
 <footer class="route-foot">
-  <div class="rf-meta"><LastUpdated /></div>
+  <div class="rf-meta">
+    <LastUpdated />
+    {checked && <p class="rf-checked">Last checked: <time datetime={checked.date}>{day(checked.date)}</time>. <a href={`${base.replace(/\/?$/, '/')}start/changes/?page=${slug}`}>{checked.n === 1 ? 'One correction' : `${checked.n} corrections`}</a></p>}
+  </div>
   {navs.filter((n) => n.prev || n.next).map(({ cls, what, prev, next }) => (
     <nav class={`rf-pager ${cls}`} aria-label={`Previous and next ${what ? 'key topic' : 'on the route'}`}>
       {prev ? (

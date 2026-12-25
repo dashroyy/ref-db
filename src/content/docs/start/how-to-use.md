@@ -66,6 +66,8 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 - **Material data** are typical or minimum published data for early design, the same as in REF·DB v1. Fracture
   toughness ($K_{IC}$) changes much with heat treatment, orientation, thickness and temperature. The site always shows
   it as indicative.
+- **Corrections.** [What changed](../changes/) lists each number, formula or statement that was corrected, with the old
+  value. A page with corrections has a link to them at its foot.
 
 :::caution[Screening values, not design allowables]
 All the content is for learning and early sizing. Before you build anything, verify against the current issue of the

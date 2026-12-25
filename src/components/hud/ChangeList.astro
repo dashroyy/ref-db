@@ -1,0 +1,119 @@
+---
+// The page "What changed": every correction of a number, a formula or a statement (src/data/changes.ts), the newest first, with a
+// filter for a word or a page. The table of the material library takes its new values from the library itself.
+import Ico from './Ico.astro';
+import { CHANGES, day } from '../../data/changes';
+import old from '../../data/changes-materials.json';
+import library from '../../data/materials.json';
+import { BRIEFING, route } from '../../data/zones.mjs';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'), label = new Map([...route().map((z) => [z.slug, z.label] as const), ...BRIEFING.map((b) => [b.slug, b.label] as const)]);
+const days = [...new Set(CHANGES.map((c) => c.date))].sort().reverse().map((d) => ({ d, list: CHANGES.filter((c) => c.date === d) }));
+const SIDE = { unsafe: 'The old value was on the unsafe side', safe: 'The old value was on the safe side' };
+
+const PROP: Record<string, [string, string]> = {
+  uts: ['Ultimate strength', 'MPa'], yield: ['Yield strength', 'MPa'], kic: ['Fracture toughness', 'MPa√m'], E: ['Modulus', 'GPa'], density: ['Density', 'g/cm³'], cte: ['Expansion', '× 10⁻⁶/K'],
+  k: ['Conductivity', 'W/m·K'], cp: ['Specific heat', 'J/kg·K'], maxServiceTemp: ['Highest service temperature', '°C'],
+};
+const now = new Map((library.materials as Record<string, any>[]).map((m) => [m.name, m]));
+const rows = old.materials.flatMap((m) => Object.entries(m.was as Record<string, number>).map(([k, was]) => ({ name: m.name, k, was, is: now.get(m.name)?.[k] as number | undefined }))).filter((r) => r.is !== undefined && r.is !== r.was);
+const strong = (k: string) => k === 'uts' || k === 'yield' || k === 'kic' || k === 'maxServiceTemp';
+const n = (x: number) => String(x).replace('-', '−');
+---
+
+<div class="ch not-content" data-changes>
+  <div class="ch-top">
+    <Ico name="search" />
+    <input type="search" aria-label="Filter the corrections" placeholder="Filter: bend radius, O-ring, D6AC …" autocomplete="off" spellcheck="false" />
+    <button type="button" data-page hidden title="Show the corrections of all pages"></button>
+    <p role="status" data-count>{CHANGES.length} corrections</p>
+  </div>
+  {days.map(({ d, list }) => (
+    <section aria-labelledby={`ch-${d}`}>
+      <h2 id={`ch-${d}`}>{day(d)}</h2>
+      {list.map((c) => (
+        <article data-pages={c.pages.join(' ')}>
+          <h3>{c.title}{c.side && <span class={`side ${c.side}`}>{SIDE[c.side]}</span>}</h3>
+          <dl><div><dt>Before</dt><dd>{c.before}</dd></div><div><dt>Now</dt><dd>{c.now}</dd></div></dl>
+          <p class="on">{c.pages.map((p) => <a href={`${base}${p}/`}>{label.get(p)}</a>)}{!c.pages.length && 'All pages with a calculator'}</p>
+        </article>
+      ))}
+    </section>
+  ))}
+  <p class="ch-none" data-none hidden>No correction has all these words. The page that you look for may have none.</p>
+
+  <section aria-labelledby="ch-materials" data-table>
+    <h2 id="ch-materials">Material library: each value that changed on {day(old.date)}</h2>
+    <p class="intro">{rows.length} values of {new Set(rows.map((r) => r.name)).size} materials. A mark shows where the old strength, toughness or service temperature was higher than the value of today. If you used one of these, check your margin again.</p>
+    <details>
+      <summary>Show the table</summary>
+      <div class="wrap" tabindex="0" role="region" aria-label="Values of materials before and now">
+        <table>
+          <thead><tr><th scope="col">Material</th><th scope="col">Property</th><th scope="col">Before</th><th scope="col">Now</th></tr></thead>
+          <tbody>{rows.map((r) => <tr data-row><th scope="row">{r.name}</th><td>{PROP[r.k][0]}</td><td>{n(r.was)} {PROP[r.k][1]}{strong(r.k) && r.was > r.is! && <span class="high">too high</span>}</td><td>{n(r.is!)} {PROP[r.k][1]}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+</div>
+
+<script>
+  import { sortable } from '../../scripts/tables';
+  const root = document.querySelector<HTMLElement>('[data-changes]');
+  if (root) {
+    const input = root.querySelector('input')!, chip = root.querySelector<HTMLButtonElement>('[data-page]')!, count = root.querySelector<HTMLElement>('[data-count]')!, none = root.querySelector<HTMLElement>('[data-none]')!;
+    const all = [...root.querySelectorAll<HTMLElement>('article')], rows = [...root.querySelectorAll<HTMLElement>('[data-row]')], fold = root.querySelector('details')!;
+    const words = (el: Element) => ` ${(el.textContent ?? '').toLowerCase()}`, text = new Map([...all, ...rows].map((el) => [el, words(el)]));
+    let page = new URLSearchParams(location.search).get('page') ?? '';
+    if (!all.some((a) => a.dataset.pages!.split(' ').includes(page))) page = ''; // an address that names no page of the list
+    const run = () => {
+      const q = input.value.toLowerCase().split(/\s+/).filter(Boolean), has = (el: Element) => q.every((w) => text.get(el)!.includes(w)); let n = 0, m = 0;
+      for (const a of all) { const on = has(a) && (!page || a.dataset.pages!.split(' ').includes(page)); a.hidden = !on; n += +on; }
+      for (const r of rows) { const on = has(r); r.hidden = !on; m += +on; }
+      root.querySelectorAll<HTMLElement>('section:not([data-table])').forEach((s) => { s.hidden = !s.querySelector('article:not([hidden])'); });
+      const some = q.length > 0 && m > 0 && m < rows.length; if (some) fold.open = true; // a material by its name
+      count.textContent = q.length || page ? `${n} of ${all.length} corrections${some ? `, ${m} in the table` : ''}` : `${all.length} corrections`;
+      none.hidden = n > 0 || some; chip.hidden = !page;
+    };
+    if (page) chip.textContent = `${[...root.querySelectorAll<HTMLAnchorElement>('.on a')].find((a) => a.pathname.endsWith(`/${page}/`))?.textContent} ×`;
+    chip.addEventListener('click', () => { page = ''; try { history.replaceState(null, '', location.pathname); } catch { /* the list works without it */ } run(); input.focus(); });
+    input.addEventListener('input', run); run(); sortable(root.querySelector('table')!);
+  }
+</script>
+
+<style>
+  .ch { margin-top: 1.75rem; }
+  .ch [hidden] { display: none !important; }
+  .ch p { margin: 0; }
+  .ch-top { position: sticky; top: calc(var(--sl-nav-height) + 0.75rem); z-index: 2; display: flex; align-items: center; gap: 0.75rem; padding: 0 1rem; background: var(--hud-solid); border: 1px solid var(--hud-edge-strong); border-radius: var(--r2); }
+  .ch-top:focus-within { border-color: var(--rd-blue); }
+  .ch-top :global(.ico) { flex: none; width: 1.15rem; height: 1.15rem; color: var(--sl-color-gray-3); }
+  .ch-top input { flex: 1; min-width: 0; height: 3rem; padding: 0; font: 400 1rem/1.2 var(--sl-font); color: var(--sl-color-white); background: none; border: 0; outline: 0; appearance: none; }
+  .ch-top input::placeholder { color: var(--sl-color-gray-3); opacity: 1; }
+  .ch-top p { font-size: 0.85rem; white-space: nowrap; color: var(--sl-color-gray-3); }
+  .ch-top button { flex: none; max-width: 45%; height: 2rem; padding: 0 0.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 0.85rem/1 var(--sl-font); color: var(--sl-color-white); background: var(--hud-raise2); border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); cursor: pointer; }
+  h2 { margin: 2.25rem 0 0; font-size: 1.2rem; font-weight: 600; line-height: 1.35; color: var(--sl-color-white); }
+  article { padding: 1.1rem 0; border-bottom: 1px solid var(--hud-edge); }
+  h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.8rem; margin: 0 0 0.55rem; font-size: 1rem; font-weight: 600; line-height: 1.4; color: var(--sl-color-white); }
+  .side { font-size: 0.82rem; font-weight: 500; }
+  .side.unsafe, .high { color: var(--rd-warn); }
+  .side.safe { color: var(--sl-color-gray-3); }
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 2rem; margin: 0; font-size: 0.94rem; line-height: 1.55; color: var(--sl-color-gray-2); }
+  dl div { margin: 0; }
+  dt { font-size: 0.82rem; font-weight: 400; color: var(--sl-color-gray-3); }
+  dd { margin: 0; }
+  dl div:last-child dd { color: var(--sl-color-white); }
+  .on { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; margin-top: 0.6rem !important; font-size: 0.88rem; }
+  .on a { color: var(--sl-color-text-accent); }
+  .ch-none, .intro { padding: 0.8rem 0; color: var(--sl-color-gray-2); font-size: 0.94rem; line-height: 1.55; }
+  summary { padding: 0.6rem 0; font-weight: 500; color: var(--sl-color-white); cursor: pointer; }
+  .wrap { overflow-x: auto; }
+  table { display: table; width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 0.45rem 0.9rem 0.45rem 0; text-align: left; vertical-align: top; font-weight: 400; border-bottom: 1px solid var(--hud-edge); color: var(--sl-color-gray-2); }
+  .wrap tbody th { font-weight: 400; color: var(--sl-color-white); border-bottom: 1px solid var(--hud-edge); }
+  thead th { font-weight: 600; color: var(--sl-color-white); }
+  td:last-child { color: var(--sl-color-white); }
+  .high { margin-left: 0.6rem; font-size: 0.8rem; white-space: nowrap; }
+  @media (max-width: 50rem) { dl { grid-template-columns: 1fr; } .ch-top { flex-wrap: wrap; gap: 0 0.75rem; padding: 0 0.8rem; } .ch-top input { flex-basis: 60%; } .ch-top p { padding-bottom: 0.6rem; flex: 1 0 100%; } }
+  @media print { .ch-top { display: none; } article { break-inside: avoid; } }
+</style>

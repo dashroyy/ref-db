@@ -21,6 +21,9 @@ structure of [`src/content/docs/motor/case-sizing.mdx`](src/content/docs/motor/c
 - Every published worked example has a matching test in `tests/`. Run `npm test` before committing.
 - Material data comes from `src/data/materials.json`. Regenerate it from v1 with `npm run extract:legacy`; once v1 is
   retired, edit the JSON directly and cite the source of each change in the commit message.
+- A corrected number, formula or statement gets an entry in `src/data/changes.ts` in the same commit: what the page
+  showed before, what is right, and on which side the old value was. The page *What changed* and the foot of the page
+  come from it.
 - Label screening values as screening values. Fracture toughness is always "indicative".
 - Prefer SI units (MPa, mm, kg, °C). Show bar/psi as secondary where engineers expect them.
 

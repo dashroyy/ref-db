@@ -235,6 +235,7 @@ export const BRIEFING = [
   { slug: 'start/calculators', label: 'Calculators' },
   { slug: 'start/problems', label: 'Problems' },
   { slug: 'start/site-map', label: 'Site map' },
+  { slug: 'start/changes', label: 'What changed' },
 ];
 
 /**

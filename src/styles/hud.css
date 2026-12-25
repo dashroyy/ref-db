@@ -290,7 +290,9 @@ th[aria-sort='descending'] .th-dir { border-top-color: currentColor; transform: 
 
 /* ---------- the end of the page: next topic and the rest of the phase ---------- */
 .route-foot { display: grid; gap: 1.5rem; margin-top: 3.5rem; }
-.rf-meta { font-size: 0.85rem; color: var(--sl-color-gray-3); }
+.rf-meta { display: flex; flex-wrap: wrap; gap: 0.3rem 1.5rem; font-size: 0.85rem; color: var(--sl-color-gray-3); }
+.rf-meta > * { margin: 0; }
+.rf-meta a { color: var(--sl-color-text-accent); }
 .rf-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 @media (max-width: 40rem) { .rf-pager { grid-template-columns: 1fr; } .rf-pager > span:empty { display: none; } }
 .rf-card {
