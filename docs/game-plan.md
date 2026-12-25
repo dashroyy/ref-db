@@ -92,7 +92,7 @@ that the 3D view never stutters. `burn1D` still has to be timed with valid input
 | Burn-back | Exact front of a tube, star or slot at any depth, in place of a grid | Closed forms; burned volume against area |
 | Erosive burning | Pressure and speed along the port at each moment | The model of the erosive burning page |
 | Case stress | Finite elements over the length of the case, domes and closure (`fem.ts`, `shell.ts`) | Thick-cylinder and thin-shell theory |
-| Heat | Conduction through insulation and wall, at the tube and at the ends, up to 300 s after the burn | One-dimensional conduction |
+| Heat | Conduction through insulation and wall, at the tube and at the ends, for 300 s after the burn, and longer behind thick insulation | One-dimensional conduction |
 | As-built motor | Real sizes, properties and hidden flaws from the route and the inspections (`make.ts`) | The same seed gives the same motor |
 | Batch, cost and days | Every motor of a batch, with work done again; a network of steps, whose longest path sets the date (`plan.ts`, `cost.ts`) | Worked examples by hand |
 | Contracts | Made backwards from a rival whose design meets every line (`orders.ts`) | A test makes orders of every level and checks the rival |
@@ -264,7 +264,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `motor.ts`, `chamber.ts`, `portburn.ts` | Motor design, firing with erosive burning, throat wear, defects, resonance |
 | `stock.ts` | 21 case materials, 6 insulations, 9 throat inserts, 6 exit cones, 7 closures, 7 O-ring rubbers and twelve invented propellants. A test compares the values with the site's library, and a number that the library does not give is marked as a game value |
 | `outline.ts`, `mass.ts` | The outline of every part. The picture, the mass and the mesh all use it |
-| `heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s after it |
+| `heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s or more after it |
 | `fem.ts`, `shell.ts` | The finite-element model of the case, domes and closure |
 | `cfd.ts`, `exhaust.ts` | The flow solver for the nozzle and the jet; smoke and noise |
 | `make.ts`, `plan.ts`, `cost.ts`, `making.ts` | Routes, inspections, hidden flaws, proof test; the batch, its bill and its days; what the Make tab shows |
@@ -376,7 +376,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension, and a thread by
   its shear and by the ring round it (net section), without bending, prying or preload; a wound case as one strength from netting
   analysis. The stress view adds bending and prying, and takes no points.
-- **Heat:** the motor starts at the temperature of its conditioning, and the contract judges the case at +60 °C, at the
+- **Heat:** the motor starts at the temperature of its conditioning, and an order judges the case on its hottest day, at the
   hotter of two places: behind the charge, and at the ends, where the insulation is bare from ignition. The insulation wears
   at the rate of the material library, a quarter of it along the tube (illustrative). Insulation behind the charge meets the
   flame in the last 2% of the burn at the latest (a game value), and then the chamber empties.
