@@ -71,5 +71,5 @@ const groups = PHASES.map((p) => ({ p, list: TOOLS.filter((t) => zone.get(t.page
   .p a { color: inherit; }
   .tl-none { margin: 2rem 0; color: var(--sl-color-gray-2); }
   .tl-none button { padding: 0; font: inherit; color: var(--sl-color-text-accent); background: none; border: 0; text-decoration: underline; cursor: pointer; }
-  @media (max-width: 50rem) { li { grid-template-columns: minmax(0, 1fr); padding-bottom: 0.7rem; } li > a { padding-bottom: 0.15rem; } .tl-top { top: calc(var(--sl-nav-height) + 0.4rem); } }
+  @media (max-width: 50rem) { li { grid-template-columns: minmax(0, 1fr); padding-bottom: 0.7rem; } li > a { padding-bottom: 0.15rem; } .tl-top { top: calc(var(--sl-nav-height) + 0.4rem); flex-wrap: wrap; gap: 0 0.75rem; } .tl-top p { flex-basis: 100%; padding: 0 0 0.6rem 1.9rem; } }
 </style>
