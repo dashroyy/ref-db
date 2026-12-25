@@ -174,7 +174,8 @@ Reading the website never costs points.
   and full sharpness when working.
 - **Range:** a clear day in a wooded valley: blue sky, white clouds, a dense wood behind a concrete apron, an open shelter. By day the
   jet is short, white and very bright, with little smoke unless the propellant makes it. At night the plume is the main light.
-- **Firing effects:** layered plume with shock diamonds, rolling smoke lit from inside, sparks, heat shimmer, nozzle glow,
+- **Firing effects:** the flame runs from a white core to an orange rim and ends in its own smoke, which it lights; smoke is never brighter than the flame; puddles show the flame, and the noise of a large motor makes them glitter.
+  Also: layered plume with shock diamonds, rolling smoke lit from inside, sparks, heat shimmer, nozzle glow,
   dust, camera shake and sound that arrives late from distance.
 - **Light:** the flame lights the place as a glowing line. Its light diffuses in the smoke (computed). Shafts and halos follow the humidity,
   with a strength set by eye. Hot parts glow by their computed temperature and the emissivity of their surface.
@@ -400,7 +401,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound. Beside the motor the loudest pitch is up to 1.6 times higher than down the range (game value).
   The noise of the jet is made at 75, 300 and 1,200 Hz and the nearest is played, so that a big motor keeps its shocks. A larger motor is played louder: about 8 LU from 40 mm to a metre.
   The siren stands 1 LU under a firing of 200 mm and 3 LU under one of a metre.
-- **Drawn only:** soot, baked concrete, blown leaves and the bending of the trees, the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
+- **Drawn only:** the streaks and tongues of the flame, the lumps of the smoke, the rooms behind the windows, soot, baked concrete, blown leaves and the bending of the trees, the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
   the debris, and the O-ring, which only has its usual temperature range as a remark.
 - **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension, and a thread by
   its shear and by the ring round it (net section), without bending, prying or preload; a wound case as one strength from netting
