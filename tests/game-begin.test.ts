@@ -19,7 +19,7 @@ test('the tour has at most five cards, in both modes, each short and beside some
     const all = tourOf(sandbox), words = all.map((c) => c.text).join(' ').split(/\s+/).length; assert.ok(all.length <= 5 && words <= 180, `${all.length} cards, ${words} words`); assert.ok(all[0].text.includes(`${['', 'One', 'Two', 'Three', 'Four'][all.length - 1]} short cards`));
     for (const c of all) { if (c.at) onPage(c.at); assert.ok(c.text.length < 210 && /[.]$/.test(c.text) && !/half a minute|small arrow|undefined/.test(c.text), c.text); assert.ok(!/\bclick\b|the left|the right/i.test(forTouch(c.text, true)), 'a finger does not click, and a phone has one column'); }
   }
-  assert.ok(HOWTO.find((q) => q.way === 'tour')!.how.startsWith('Five')); assert.match(panel, /h\('i', \{ 'aria-hidden': 'true' \}, '…'\)/); // the sign that the third card speaks of
+  assert.ok(!/\b(two|three|four|five|six|\d+)\b/i.test(HOWTO.find((q) => q.way === 'tour')!.how), 'Guide gives no number of cards that could be wrong'); assert.match(panel, /h\('i', \{ 'aria-hidden': 'true' \}, '…'\)/); // the sign that the third card speaks of
 });
 
 test('Skip is on every card but the last, which ends the tour itself, and no window opens after it', () => {
