@@ -76,6 +76,7 @@ import { makeShade, type Shade } from './shade.ts';
 import { TONE_GLSL } from '../lib/game/tone.ts';
 import { CALL_SHARE, compare, sayLine, scoreOf, tally, weighed as pointsOf } from '../lib/game/score.ts';
 import { dayOf, holds, resultOf, sentOf, shareText } from '../lib/game/career.ts';
+import { curveIn } from '../lib/game/daycurve.ts';
 import { shop } from './workshop.ts';
 import { missionOf } from '../lib/game/missions.ts';
 import type { Plan } from '../lib/game/plan.ts';
@@ -840,7 +841,11 @@ function start() {
     });
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
-  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => { if (mode !== 'studio') go('studio'); setTimeout(() => panel.sketcher.open(date)); } }); $('b-board').onclick = () => board.open();
+  const toCurve = (date: string) => { if (mode !== 'studio') go('studio'); setTimeout(() => panel.sketcher.open(date)); };
+  /** A result that a friend sent: the address has the day of its curve. It opens the drawing board, and leaves the address. */
+  const byLink = () => { const date = curveIn(location.hash, dayOf()); if (!date) return false; try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the address stays */ } for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); toCurve(date); return true; };
+  addEventListener('hashchange', byLink);
+  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => toCurve(date) }); $('b-board').onclick = () => board.open();
   watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }, () => member().token); // in the bar along the foot, and in words above the weekly table
   /** Go where the next step leads: to the design, a lesson, the campaign, or the board with today's order. */
   const follow = (s: Step) => { if (s.go === 'improve') { go('studio'); $('order-t').focus({ preventScroll: true }); } else if (s.go === 'lesson') { go('studio'); panel.learn(s.key!); } else board.open(s.go === 'campaign' ? 'campaign' : 'contracts', s.go === 'daily' ? s.key : ''); };
@@ -1011,7 +1016,7 @@ function start() {
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   greet.look();
-  if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
+  if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
   Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }

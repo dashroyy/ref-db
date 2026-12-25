@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { burnBackOf, readDesign } from '../src/lib/game/contract.ts';
-import { bestOf, dayPort, dayStart, offBy, putDay, readDays, sayDays, sayOff } from '../src/lib/game/daycurve.ts';
+import { bestOf, curveIn, dayPort, dayStart, dayText, offBy, putDay, readDays, sayDays, sayOff } from '../src/lib/game/daycurve.ts';
 import { STARTS, addCorner, degOf, handOf, liveOf, moveCorner, radiiOf, setArms, setCurve, setRound, shareOf, startFrom, type Hand } from '../src/lib/game/handport.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 
@@ -43,4 +43,10 @@ test('the browser keeps the best port of a day, and nothing broken comes back', 
   const date = dateAt(0), p = handOf(dayPort(date)); let v = putDay({}, date, 0.2, p); assert.equal(putDay(v, date, 0.3, null), v, 'a worse one changes nothing'); v = putDay(v, date, 0.05, p); assert.equal(v[date].off, 0.05); assert.deepEqual(readDays(JSON.stringify(v)), JSON.parse(JSON.stringify(v)));
   const back = bestOf(v, date)!; assert.ok(offBy(firing(back), firing(dayPort(date))) < 1e-6); assert.equal(liveOf(back).d.throatD, dayPort(date).throatD); assert.match(sayDays(v, date), /^Best today 5\.0% off\.$/); assert.match(sayDays(v, dateAt(1)), /^Not drawn yet today\. 1 day drawn before\.$/); assert.equal(sayDays({}, date), '');
   for (const bad of [null, '', '7', '[]', '{"x":1}', '{"2026-12-25":{"off":"a"}}', '{"2026-12-25":null}']) assert.deepEqual(readDays(bad), {}); for (const port of [null, 5, { kind: 'end' }, { kind: 'drawn' }]) { const d = bestOf({ [date]: { off: 0.1, port } }, date); assert.ok(!d || readDesign(d), JSON.stringify(port)); }
+});
+
+test('a result that is sent to a friend opens the curve of its day, and nothing else does', () => {
+  const s = dayText('25 December', '2026-12-25', 0.0132, 'https://example.org/game/'); assert.equal(s, 'Thrust curve of 25 December: my port is 1.3% off.\nRocket Design Simulator, https://example.org/game/#curve=2026-12-25');
+  const at = (h: string, today = '2027-01-10') => curveIn(h, today); assert.equal(at(s.slice(s.indexOf('#'))), '2026-12-25'); assert.equal(at('#curve=2027-01-10'), '2027-01-10');
+  for (const h of ['', '#still', '#curve', '#curve=', '#curve=2027-01-11', '#curve=2026-12-24', '#curve=2027-02-30', '#curve=2027-01-05x', '#c=3-abc', '#d=2027-01-05']) assert.equal(at(h), null, h);
 });

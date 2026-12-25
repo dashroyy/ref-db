@@ -35,6 +35,10 @@ export function offBy(a: Pick<Firing, 'frames'>, b: Pick<Firing, 'frames'>, n = 
 }
 export const pcOff = (off: number) => `${(100 * off).toFixed(1)}%`;
 export const sayOff = (off: number) => (off < 0.01 ? 'You could lay one over the other.' : off < 0.03 ? 'Very close.' : off < 0.08 ? 'Close. The rest is in the corners.' : off < 0.2 ? 'The family is right, or nearly.' : 'A long way off. Try another shape to start from.');
+/** What a player sends to a friend. The link opens the drawing board on the curve of that day. */
+export const dayText = (name: string, date: string, off: number, page: string) => `Thrust curve of ${name}: my port is ${pcOff(off)} off.\nRocket Design Simulator, ${page}#curve=${date}`;
+/** The date in an address, or null. No day before the first one and none that is still to come. */
+export const curveIn = (hash: string, today: string): string | null => { const m = /^#curve=(\d{4}-\d\d-\d\d)$/.exec(hash), d = m && new Date(`${m[1]}T12:00:00Z`); return m && d && !Number.isNaN(+d) && d.toISOString().startsWith(m[1]) && m[1] >= '2026-12-25' && m[1] <= today ? m[1] : null; };
 
 // ---- what the browser keeps: for each date the nearest port so far ----
 export const DAYS_KEY = 'refdb-motor-daycurve';

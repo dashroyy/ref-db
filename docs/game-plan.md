@@ -98,7 +98,7 @@ Rules for the results:
 - A lost motor shows its evidence first: trace, pieces or hot case, numbers and inspection record. The player names one of four causes, or presses "Show me", and then the story opens (`src/lib/game/cause.ts`, `src/game/causecard.ts`). A motor whose evidence is unclear is not asked about. The career page counts the causes that were named; it gives no points.
 - After a check that meets every line, one sentence says where most points are left (`src/lib/game/most.ts`), from the same functions as the advice of the report.
 - With a line missed, the first press on Fire names the lines and the second fires (`src/lib/game/beforefire.ts`), because a locked call cannot be taken back.
-- The thrust curve of the day stands on the drawing board (`src/lib/game/daycurve.ts`, `src/game/daycard.ts`). The day is that of UTC. Throat, length and propellant are fixed. A change of the shapes in `STARTS`, of the sandbox motor or of the burn model changes the curves.
+- The thrust curve of the day stands on the drawing board (`src/lib/game/daycurve.ts`, `src/game/daycard.ts`). The day is that of UTC. Throat, length and propellant are fixed. A change of the shapes in `STARTS`, of the sandbox motor or of the burn model changes the curves. A result can be copied; its link (`#curve=date`) opens the curve of that day.
 - Random gives a motor that does not burst at 20 °C and stays below 15 MPa (`goodMotor` in `options.ts`). The curves of a batch are drawn only at the range. The foot shows what is in hand after the machines.
 - Contour plots always show a legend, units and the load case.
 - The flow view states that it is a 1D solution drawn in 3D. It is not CFD, and engineers will notice if we claim it is.
