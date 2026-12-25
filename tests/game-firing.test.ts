@@ -31,6 +31,13 @@ test('erosive burning: the firing agrees with the finer march of the erosive-bur
   }
 });
 
+test('how much faster the end of the charge burns is read at its end, not in the middle of the last twelfth', () => {
+  for (const [name, d] of [['sample', D], ['round bore', { ...D, port: { kind: 'circular', d: 60 } }], ['tight star', TIGHT[0]]] as [string, MotorDesign][]) {
+    const P = propOf(d), fine = burn1D({ od: grainOd(d), length: d.grainLength, port: d.port, prop: { ...P }, gas: { gamma: P.gamma, cStar: P.cStar, mu: MU }, law: MUKUNDA_PAUL, throatD: d.throatD, sec: section(grainOd(d), d.grainLength, d.port, 240) }); assert.ok(fine.ok);
+    near(fire(d, { tempC: T_REF, wear: 0, holds: true, off: ['combustion'] }, burnBackOf(d)).frames[0].eta - 1, fine.trace[0].etaMax - 1, 0.04, name); // it was 9% to 12% short
+  }
+});
+
 test('with no erosive law, and a wide port, the firing is the uniform-pressure model', () => {
   const d = set(SANDBOX, { throatD: 16 }), f = fire(d, { tempC: 20, wear: 0, erosion: 0, holds: true }, bb), P = propOf(d), eq = (kn: number, cEff: number) => equilibriumPressure({ ...P, cStar: cEff * P.cStar, kn }), At = (Math.PI * 16 ** 2) / 4;
   for (const g of f.frames.filter((q) => q.y > 1 && q.y < 0.9 * bb.web)) { const i = bb.steps.findIndex((s) => s.y > g.y), [a, b] = [bb.steps[i - 1], bb.steps[i]], kn = (a.burnArea + ((g.y - a.y) / (b.y - a.y)) * (b.burnArea - a.burnArea)) / At; near(g.p, eq(kn, g.cEff), 0.004, `web ${g.y}`); near(g.pHead, g.p, 1e-3); assert.equal(g.eta, 1); }

@@ -370,14 +370,16 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Section on the range:** the motor comes to the stand whole, with the name of its maker on it, and the page remembers who likes it open. It is cut on the upright plane, and stays cut through the firing and the replay. The
   charge burns back in it. The space inside shows the hot gas (drawn), the pressure, or a resonance.
 - **Traces:** pressure and thrust against time, with the prediction at 20 °C dashed and the prediction at the chosen
-  temperature dotted. Pointing reads a value, and a finished trace can be saved as CSV. The thrust is one-dimensional,
-  and is set to 0 below four times the outside pressure.
+  temperature dotted. Pointing reads a value, and a finished trace can be saved as CSV. The thrust is one-dimensional.
+  At a low pressure the jet leaves the wall of the cone (Kalt and Badal, in NASA SP-8039), and it pushes until the pressure is that outside.
 - **Conditioning:** every motor can be fired from −60 to 80 °C. The burn rate changes by the temperature coefficient of
   the propellant; the strength of the charge and of the case does not change. A contract starts at the temperature that
   the customer asks for, and its prediction at that temperature is not drawn, because calling it is the game.
 - **Pressure in the chamber:** gas added evenly along a port of constant area, no friction, then isentropic to the throat
   (the model of the erosive burning page). The front of a tight port sees more than the nozzle. The case is checked at the
   front pressure, and the charge burns faster where the gas is fast (erosive burning).
+  The flat ends of segments burn as fast as the bore beside them, although hardly any gas streams over them: 3 to 6% too
+  much pressure at ignition in the usual motors with burning ends, more in a short one with a very tight port.
 - **Resonance:** the three first waves along the chamber, with the real lengths and port area, and 1T, 2T and 1R for a round
   port of the same area. Linear growth: fed by the burning surface with a two-parameter response function (A = 14,
   B = 0.8, the same for every propellant), lost at a short nozzle, in flow turning and to particles of one size. The
@@ -385,7 +387,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   change the firing. The wave is drawn at full size and slowed down.
 - **Smoke:** particles from the propellant, droplets in air above 50% humidity, and soot from the charred insulation. The
   shares of each propellant are game values. The optical depth across the jet sets how much the drawn smoke hides.
-- **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 55° from the jet and the
+- **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 50° from the jet and the
   loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound.
 - **Drawn only:** soot, baked concrete, blown leaves and the bending of the trees, the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
   the debris, and the O-ring, which only has its usual temperature range as a remark.
