@@ -6,6 +6,7 @@ import { TOOLS, linkOf } from '../../data/tools';
 import { PHASES, route, word } from '../../data/zones.mjs';
 
 const base = import.meta.env.BASE_URL, zone = new Map(route().map((z) => [z.slug, z]));
+const plain = TOOLS.filter((t) => !t.kind).length, total = `${plain} calculators, ${TOOLS.length - plain} tables and viewers`; // the home page names the first number too
 const groups = PHASES.map((p) => ({ p, list: TOOLS.filter((t) => zone.get(t.page)!.phase === p.k) })).filter((g) => g.list.length);
 ---
 
@@ -13,7 +14,7 @@ const groups = PHASES.map((p) => ({ p, list: TOOLS.filter((t) => zone.get(t.page
   <div class="tl-top">
     <Ico name="search" />
     <input type="search" aria-label="Filter the list of calculators" placeholder="Filter: torque, buckling, o-ring …" autocomplete="off" spellcheck="false" />
-    <p role="status" data-count>{TOOLS.length} tools</p>
+    <p role="status" data-count data-total={total}>{total}</p>
   </div>
   {groups.map(({ p, list }) => (
     <section style={`--pc: var(--ph-${p.k})`} aria-labelledby={`tl-${p.k}`}>
@@ -33,14 +34,14 @@ const groups = PHASES.map((p) => ({ p, list: TOOLS.filter((t) => zone.get(t.page
 
 <script>
   document.querySelectorAll<HTMLElement>('[data-tool-list]').forEach((root) => {
-    const input = root.querySelector('input')!, count = root.querySelector('[data-count]')!, none = root.querySelector<HTMLElement>('.tl-none')!, all = [...root.querySelectorAll('li')];
+    const input = root.querySelector('input')!, count = root.querySelector<HTMLElement>('[data-count]')!, none = root.querySelector<HTMLElement>('.tl-none')!, all = [...root.querySelectorAll('li')];
     const text = new Map(all.map((li) => [li, ` ${`${li.textContent} ${li.dataset.words ?? ''}`.toLowerCase().replace(/[^\p{L}\p{N}./&*-]+/gu, ' ')} `]));
     const run = () => {
       // each word starts a word of the entry; "bolts" also finds bolt
       const words = input.value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
       for (const li of all) { const t = text.get(li)!, on = words.every((w) => t.includes(` ${w}`) || (w.length > 3 && w.endsWith('s') && t.includes(` ${w.slice(0, -1)}`))); li.hidden = !on; n += +on; }
       root.querySelectorAll<HTMLElement>('section').forEach((s) => { s.hidden = !s.querySelector('li:not([hidden])'); });
-      count.textContent = words.length ? `${n} of ${all.length}` : `${all.length} tools`; none.hidden = n > 0;
+      count.textContent = words.length ? `${n} of ${all.length}` : count.dataset.total!; none.hidden = n > 0;
       none.querySelector<HTMLElement>('button')!.dataset.q = input.value;
     };
     input.addEventListener('input', () => { run(); try { history.replaceState(null, '', input.value ? `?q=${encodeURIComponent(input.value)}` : location.pathname); } catch { /* the list works without it */ } });

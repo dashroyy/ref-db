@@ -4,8 +4,8 @@ import { pagefindUserConfig } from 'virtual:starlight/pagefind-config';
 import { answers, type Answer, type Lookup } from '../lib/lookup';
 import { visits } from './recent';
 
-const ICON: Record<Answer['k'], string> = { tool: 'calculator', topic: 'file-text', symbol: 'math-function', standard: 'list-details', alloy: 'atom', material: 'atom', row: 'table', table: 'table', fit: 'ruler-measure', unit: 'ruler-measure' };
-const KIND: Record<Answer['k'], string> = { tool: 'Calculator', topic: 'Topic', symbol: 'Symbol', standard: 'Standard', alloy: 'Other names', material: 'Material', row: 'Table', table: 'Table', fit: 'Fit', unit: 'Copy' };
+const ICON: Record<Answer['k'], string> = { game: 'flame', tool: 'calculator', topic: 'file-text', symbol: 'math-function', standard: 'list-details', alloy: 'atom', material: 'atom', row: 'table', table: 'table', fit: 'ruler-measure', unit: 'ruler-measure' };
+const KIND: Record<Answer['k'], string> = { game: 'Game', tool: 'Calculator', topic: 'Topic', symbol: 'Symbol', standard: 'Standard', alloy: 'Other names', material: 'Material', row: 'Table', table: 'Table', fit: 'Fit', unit: 'Copy' };
 interface Hit { url: string; excerpt: string; meta: { title?: string }; sub_results: { title: string; url: string; excerpt: string; weighted_locations?: { balanced_score: number }[] }[] }
 interface Pagefind { options(o: object): Promise<void>; init(): Promise<void>; search(q: string): Promise<{ results: { data(): Promise<Hit> }[] }> }
 
@@ -67,6 +67,7 @@ export async function startSearch(el: HTMLElement) {
   };
   input.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); dialog.close(); return; } // the browser would only empty the field, and the box would take the next click
     const n = options().length;
     if (e.key === 'ArrowDown') { e.preventDefault(); mark(at + 1 >= n ? 0 : at + 1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); mark(at ? at - 1 : n - 1); }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { answers, cells, fit, unit, wordsOf, type Lookup } from '../src/lib/lookup.ts';
 import { anchor, lookupData } from '../src/lib/lookupdata.ts';
 import { SYMBOLS } from '../src/data/symbols.ts';
@@ -83,7 +83,7 @@ test('a table is found by its name before its rows are loaded', () => {
 });
 
 test('every answer has a page, and the file stays small', () => {
-  for (const e of data.entries) if (e.u) assert.ok(pages.has(e.u.split(/\/(?:[?#]|$)/)[0]), e.u);
+  for (const e of data.entries) if (e.u) assert.ok(e.k === 'game' ? existsSync(new URL(`../src/pages/${e.u}index.astro`, import.meta.url)) : pages.has(e.u.split(/\/(?:[?#]|$)/)[0]), e.u); // the game is a page of its own
   assert.ok(JSON.stringify(data).length < 200_000);
   assert.ok(data.materials.length > 400 && data.entries.length > 500);
 });
@@ -93,4 +93,9 @@ test('the words of a query, the topics, and the cells of a row', () => {
   assert.deepEqual(wordsOf('What is the tap drill size for M10 × 1.5?'), ['tap', 'drill', 'm10x1.5']);
   const t = THREAD_TABLES.find((x) => x.key === 'stim')!, c = cells(t, t.rows[0]);
   assert.ok(c.every((x) => !/ (min|max) .* to /.test(x.text))); // a minimum with its maximum is one value
+});
+
+test('the design game is found by the word game, and stays out of the way of the topics', () => {
+  for (const q of ['game', 'the game', 'design game', 'simulator', 'play']) assert.equal(first(q)?.u, 'game/', q);
+  for (const q of ['rocket', 'design', 'motor', 'rocket motor', 'gamma', 'plate', 'fire']) assert.ok(ask(q).every((a) => a.k !== 'game'), q);
 });
