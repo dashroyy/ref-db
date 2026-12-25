@@ -42,8 +42,10 @@ export function makeFloor(S: Surface) {
         gl_FragColor = vec4(c / s * k, 1.0); }` } });
   const mm = mirror.material as THREE.ShaderMaterial; mm.transparent = true; mm.blending = THREE.AdditiveBlending; mm.depthWrite = false; mm.uniforms.uTile = S.u.uTile; mirror.rotation.x = -Math.PI / 2; mirror.position.y = 0.0012; mirror.renderOrder = 1; const rt = mirror.getRenderTarget(); rt.texture.generateMipmaps = true; rt.texture.minFilter = THREE.LinearMipmapLinearFilter;
   mirror.camera.layers.enable(3); // and not 2: see scene.ts
+  // what the floor mirrors is blurred by it: small things need not be drawn twice
+  const draw = mirror.onBeforeRender; let first = () => {}, after = () => {}; mirror.onBeforeRender = (...a) => { first(); draw.apply(mirror, a); after(); };
   return {
-    floor, mirror,
+    floor, mirror, around(before: () => void, then: () => void) { first = before; after = then; },
     lay(q: HallPlan, areas: readonly { x: number; z: number; w: number; d: number; free?: boolean }[]) { for (const o of [floor, mirror]) { o.scale.set(q.x1 - q.x0, q.z1 - q.z0, 1); o.position.x = (q.x0 + q.x1) / 2; o.position.z = (q.z0 + q.z1) / 2; o.updateMatrixWorld(); } u.uAreas.value.forEach((v, i) => { const a = areas[i]; if (a) v.set(a.x, a.z, a.w / 2, a.d / 2); else v.set(0, 0, -1, 0); u.uKinds.value[i] = a?.free ? 1 : 0; }); },
     quality(on: boolean, size: number) { mirror.visible = on; u.uGlass.value = on ? 1 : 0; rt.setSize(size, Math.round((size * 9) / 16)); },
   };

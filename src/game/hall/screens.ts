@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 export type Paint = (c: CanvasRenderingContext2D, w: number, h: number, t: number) => void;
-const FONT = "'Barlow', 'Barlow Condensed', Arial, sans-serif";
+export const FONT = "'Barlow', 'Barlow Condensed', Arial, sans-serif";
 export function makeScreen(w: number, h: number, W = 384) {
   const H = Math.round((W * h) / w), canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const c = canvas.getContext('2d')!, map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
   const m = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.15, 1.15, 1.15) }), mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); let last = -1;

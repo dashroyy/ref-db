@@ -4,7 +4,7 @@ import { HALL, type HallPlan } from '../../lib/game/hallplan.ts';
 import { makeBag, type Bag, type V3 } from './kit.ts';
 import { ROOF } from './surface.ts';
 
-export const TONE = { wall: 0xb3b8b7, plinth: 0x4e5961, frame: 0x47545e, roof: 0x9aa1a3, dark: 0x2a2e32, black: 0x141618, grey: 0xaeb4b4, mid: 0x7d878d, blue: 0x1f455f, yellow: 0xc98f16, red: 0x8e1f17, steel: 0xb9bfc4, zinc: 0x9da3a6, cable: 0x17191b, wood: 0xa88356, green: 0x3c6a55, orange: 0xc65a1c, white: 0xcfd0ca, copper: 0xb87850, brass: 0xc2a25a, card: 0xa98a63 };
+export const TONE = { wall: 0xbfc3c1, plinth: 0x6b777e, frame: 0x47545e, roof: 0x9aa1a3, dark: 0x2a2e32, black: 0x141618, grey: 0xaeb4b4, mid: 0x7d878d, blue: 0x1f455f, yellow: 0xc98f16, red: 0x8e1f17, steel: 0xb9bfc4, zinc: 0x9da3a6, cable: 0x17191b, wood: 0xa88356, green: 0x3c6a55, orange: 0xc65a1c, white: 0xcfd0ca, copper: 0xb87850, brass: 0xc2a25a, card: 0xa98a63 };
 
 /** Yellow and black stripes round a square post, from the floor up. */
 export function warned(b: Bag, w: number, d: number, at: V3, h: number) { const n = Math.round(h / 0.15); for (let i = 0; i < n; i++) b.box('body', i % 2 ? TONE.black : TONE.yellow, [w, 0.15, d], [at[0], at[1] + 0.075 + 0.15 * i, at[2]], { c: 0, r: 0.62 }); }

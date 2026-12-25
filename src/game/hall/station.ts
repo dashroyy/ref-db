@@ -7,7 +7,7 @@ import type { Surface } from './surface.ts';
 import type { Work } from './work.ts';
 
 /** `world`: for what flies about, in the axes of the hall. `lamp`: the one small light that whoever runs may use. `room`: m along the wall. `screen`: puts a live picture on a panel. */
-export interface Shop { surface: Surface; work: Work; world: THREE.Group; room: number; lamp: { at: THREE.Vector3; color: THREE.Color; /** cd */ power: number }; screen(name: string, at: V3, lean: number, base: V3, turn: number, into: THREE.Group): void }
+export interface Shop { surface: Surface; work: Work; world: THREE.Group; room: number; /** Set by a station for as long as it runs: how bright the hall is, 1 = as always. */ dim: number; /** A finished motor is looked at, and not an empty case. */ closed: boolean; lamp: { at: THREE.Vector3; color: THREE.Color; /** cd */ power: number }; screen(name: string, at: V3, lean: number, base: V3, turn: number, into: THREE.Group, size?: readonly [number, number]): void }
 export interface Span3 { x: readonly [number, number]; y: readonly [number, number]; z: readonly [number, number] }
 export interface Station {
   key: StationKey; group: THREE.Group; /** s for one round of its work, and the moment that makes the best still. */ time: number; best: number;

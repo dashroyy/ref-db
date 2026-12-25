@@ -23,7 +23,7 @@ export function makeSurface() {
   const HEAD = /* glsl */ `uniform sampler2D uTile, uUnder; uniform vec3 uSunTo; uniform vec4 uUnderAt; uniform float uDim;
     float sunThrough(vec3 P){ vec3 q = P + uSunTo * ((${ROOF.glass.toFixed(2)} - P.y) / max(uSunTo.y, 0.05)); float soft = 0.03 + 0.012 * (${ROOF.glass.toFixed(2)} - P.y), x = abs(fract(q.x / ${ROOF.bay}.0) - 0.5) * ${ROOF.bay}.0 - ${(ROOF.long / 2).toFixed(2)}, s = 0.0; ${ROOF.rows.map((z) => `s = max(s, smoothstep(soft, -soft, abs(q.z - (${z.toFixed(2)})) - ${(ROOF.wide / 2).toFixed(2)}));`).join(' ')} /* the bars of the glass */ float b = abs(fract((q.x + 0.4) / 0.85) - 0.5) * 0.85, c = abs(q.z - (q.z > 1.0 ? ${ROOF.rows[1].toFixed(2)} : ${ROOF.rows[0].toFixed(2)})); return s * smoothstep(soft, -soft, x) * smoothstep(0.02 - soft, 0.02 + soft, b) * smoothstep(0.02 - soft, 0.02 + soft, c); }
     float underAt(vec2 p){ vec2 q = (p - uUnderAt.xy) / uUnderAt.zw; return all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0))) ? texture2D(uUnder, q).r : 1.0; }
-    float roomAt(vec3 P){ float d = min(P.z - (${HALL.z0.toFixed(1)}), ${HALL.z1.toFixed(1)} - P.z); return mix(0.52, 1.0, smoothstep(-0.4, 4.6, d)) * mix(0.62, 1.0, smoothstep(-0.2, 2.4, P.y + 1.2 * smoothstep(1.0, 5.0, d))) * mix(1.0, 0.72, smoothstep(5.2, 7.6, P.y)); } // less light comes to the foot of the walls, and none from above the lamps
+    float roomAt(vec3 P){ float d = min(P.z - (${HALL.z0.toFixed(1)}), ${HALL.z1.toFixed(1)} - P.z); return mix(0.70, 1.0, smoothstep(-0.4, 4.6, d)) * mix(0.62, 1.0, smoothstep(-0.2, 2.4, P.y + 1.2 * smoothstep(1.0, 5.0, d))) * mix(1.0, 0.72, smoothstep(5.2, 7.6, P.y)); } // less light comes to the foot of the walls, and none from above the lamps
     #define SUN_THROUGH sunThrough(vHall)\n`;
   /** Give a lit material the light of the hall. `kit`: its colour and its roughness lie in its vertices. */
   const take = <T extends THREE.MeshStandardMaterial>(m: T, kit = false, more = { head: '', map: '', after: '', vertex: ['', ''] }): T => {
@@ -51,7 +51,7 @@ export function makeSurface() {
   } as unknown as Record<Stuff, THREE.Material>;
   M.mark = take(new THREE.MeshStandardMaterial({ map: labels, metalness: 0, roughness: 0.5, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   // the slope of the grain lies in blue and alpha of the tile, where a normal map has red and green
-  for (const m of [M.body, M.metal, M.glass] as THREE.MeshStandardMaterial[]) { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vNormalMapUv \)\.xyz/g, 'vec3(wear_.ba, 1.0)')); }; }
+  const slope = <T extends THREE.Material>(m: T): T => { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vNormalMapUv \)\.xyz/g, 'vec3(wear_.ba, 1.0)')); }; return m; }; for (const m of [M.body, M.metal, M.glass]) slope(m);
 
   // ---- how much of the roof each place of the floor sees ----
   const size = [1, 1], tall = () => new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), low = tall(), high = tall(), raw = new THREE.WebGLRenderTarget(8, 8, { depthBuffer: false }), done = new THREE.WebGLRenderTarget(8, 8, { depthBuffer: false });
@@ -64,8 +64,10 @@ export function makeSurface() {
         for (int j = 0; j < 11; j++) { float y = ${DEEP.toFixed(1)} * pow((float(j) + 0.6) / 11.0, 1.7); vec2 p = vUv + d * y / uSize; if (any(lessThan(p, vec2(0.0))) || any(greaterThan(p, vec2(1.0)))) break; float l = texture2D(tLow, p).r, h = texture2D(tHigh, vec2(p.x, 1.0 - p.y)).r; if (h > 0.0 && y > l - 0.02 && y < h + 0.02) { open_ = 0.0; break; } } sum += open_; }
       gl_FragColor = vec4(vec3(sum / 14.0), 1.0); }`, seenU), meanU = { t: { value: raw.texture } }, mean = pass('uniform sampler2D t; varying vec2 vUv; void main(){ vec2 px = 1.0 / vec2(textureSize(t, 0)); float s = 0.0, w = 0.0; for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { float k = exp(-0.22 * float(x * x + y * y)); s += k * texture2D(t, vUv + vec2(float(x), float(y)) * px).r; w += k; } gl_FragColor = vec4(vec3(s / w), 1.0); }', meanU);
   u.uUnder.value = done.texture;
+  /** Kit metal of which only one side of a place along x is there: what a tool has cut away is gone. `side` 1: what lies below that x stays. */
+  const cut = (uCut: { value: number }, side: 1 | -1, metalness = 1) => { const m = new THREE.MeshStandardMaterial({ normalMap: tile, normalScale: new THREE.Vector2(0, 0), metalness }); m.userData.more = { uCut }; m.userData.key = `cut${side}`; return slope(take(m, true, { head: 'uniform float uCut; varying float vAlong;', map: `if (vAlong ${side > 0 ? '>' : '<'} uCut) discard;`, after: '', vertex: ['varying float vAlong;', 'vAlong = transformed.x;'] })); };
   return {
-    u, M, take, tile,
+    u, M, take, tile, cut,
     /** Look at what stands on the floor between x0 … x1 and z0 … z1, and work out what the floor sees. `root`: all that counts, without floor, walls and roof. */
     under(r: THREE.WebGLRenderer, root: THREE.Object3D, x0: number, x1: number, z0: number, z1: number) {
       const w = Math.round((x1 - x0) * 18), h = Math.round((z1 - z0) * 18); if (size[0] !== w || size[1] !== h) { size[0] = w; size[1] = h; for (const t of [low, high, raw, done]) t.setSize(w, h); } u.uUnderAt.value.set(x0, z0, x1 - x0, z1 - z0); seenU.uSize.value.set(x1 - x0, z1 - z0);
