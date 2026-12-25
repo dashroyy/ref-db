@@ -168,7 +168,7 @@ mobile-starlight-toc .display-current { color: var(--sl-color-gray-3); }
   display: block; padding: 0.35rem 0.6rem; border-radius: var(--r1); text-decoration: none; font-weight: 500; color: var(--sl-color-gray-2);
 }
 .rail-brief a:hover { background: var(--hud-raise); color: var(--sl-color-white); }
-.rail-brief a[aria-current='page'] { background: var(--hud-raise2); color: var(--sl-color-white); }
+.rail-brief a[aria-current] { background: var(--hud-raise2); color: var(--sl-color-white); }
 
 /* the ADVANCED switch */
 .rail-adv {
@@ -303,6 +303,8 @@ th[aria-sort='descending'] .th-dir { border-top-color: currentColor; transform: 
 }
 .rf-card.next { text-align: right; justify-items: end; }
 .rf-card:hover { background: var(--hud-raise); border-color: var(--sl-color-gray-3); }
+.rf-quiz { margin: 0; color: var(--sl-color-gray-3); }
+.rf-quiz a { color: var(--sl-color-gray-1); text-decoration-color: var(--pc); text-underline-offset: 0.25em; }
 .rf-k { font-size: 0.82rem; color: var(--sl-color-gray-3); margin: 0 !important; }
 .rf-t { font-size: 1.1rem; font-weight: 600; color: var(--sl-color-white); }
 .rf-t .ico { margin-right: 0.45em; color: var(--pc); }
