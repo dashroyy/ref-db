@@ -87,6 +87,7 @@ import { firm } from './company.ts';
 import { readCall } from '../lib/game/desk.ts';
 import { makeBoard, makeOrders } from './board.ts';
 import { lessonOf } from './campaign.ts';
+import { burstIn } from '../lib/game/burstfirst.ts';
 import { chiefsOf } from '../lib/game/chiefs.ts';
 import { makeChiefSide } from './chiefside.ts';
 import { SERVICE } from '../data/league.ts';
@@ -762,7 +763,7 @@ function start() {
   /** Over the Fire button, until the call is locked: which lines the design misses, each with its way there. */
   const warnCall = () => { const box = $('call-warn'), r = panel.checked ? panel.review() : null, miss = r && panel.missed(), w = warnOf(miss, r?.checks.length ?? 0, warned === D), key = JSON.stringify([w, miss?.map((c) => [c.key, c.value])]); box.hidden = !w; label($('b-fire'), counting() ? 'Fire now' : (w?.fire ?? 'Fire the first motor')); $('b-fire').classList.toggle('wary', !!miss?.length); if (box.dataset.state === key) return; box.dataset.state = key; box.replaceChildren(...(w ? [h('h3', {}, w.title), ...(miss ? [missedList(miss)] : []), h('p', {}, w.text), ...(miss ? [] : [h('button', { type: 'button', textContent: 'Check it now', onclick: () => { cue(panel.review().pass ? 'pass' : 'fail'); tellCall(); $(panel.misses ? 'call-warn' : 'b-fire').focus({ preventScroll: true }); } })])] : [])); };
   /** The lines that a check found missing. Each name leads to its line on the card of the order. */
-  const missedList = (miss: Review['checks']) => h('ul', { className: 'missed' }, ...miss.map((c) => h('li', {}, h('button', { type: 'button', className: 'textual', textContent: c.label, title: 'Goes to this line of the order', onclick: () => toLine(c.key) }), h('span', { className: 'n' }, c.value, h('small', {}, c.limit))))), toLine = (key: string) => { go('studio'); panel.toLine(key); };
+  const missedList = (miss: Review['checks']) => h('div', {}, missedRows(miss), ...[burstIn(panel.review())].flatMap((b) => (b ? [h('p', {}, b.says)] : []))), missedRows = (miss: Review['checks']) => h('ul', { className: 'missed' }, ...miss.map((c) => h('li', {}, h('button', { type: 'button', className: 'textual', textContent: c.label, title: 'Goes to this line of the order', onclick: () => toLine(c.key) }), h('span', { className: 'n' }, c.value, h('small', {}, c.limit))))), toLine = (key: string) => { go('studio'); panel.toLine(key); };
   /** Where Enter goes from a box: to the next empty one, and from a box that is filled also back to one before it. After that to the Fire button, which it never presses. */
   const nextBox = (id: string) => { const all = boxes.map(([k]) => k), i = all.indexOf(id), empty = (k: string) => !readCall($<HTMLInputElement>(k).value); return all.slice(i + 1).find(empty) ?? (empty(id) ? null : all.slice(0, i).find(empty)) ?? 'b-fire'; };
   /** What the gauges read of the first motor of the design on the desk, once it was fired. */

@@ -21,7 +21,7 @@ export interface Lead { won: boolean; see(): void; compare(): void }
 export function leadTo(you: MotorDesign, chief: MotorDesign, to: Lead): Node[] {
   if (!to.won) return [h('p', { className: 'hint' }, 'When the customer has taken your batch, you can open this motor beside yours, in 3D and in Compare.')];
   const button = (textContent: string, id: string, onclick: () => void) => h('button', { type: 'button', id, textContent, onclick });
-  return [h('div', { className: 'checks shows' }, h('details', {}, h('summary', {}, h('span', {}, 'What was decided otherwise'), h('span', { className: 'n' }, sayOtherwise(otherwise(you, chief)))), ...tables(you, chief))), h('div', { className: 'row acts' }, button('See both in 3D', 'b-both', to.see), button('Compare the numbers', 'b-both-n', to.compare))];
+  return [h('div', { className: 'checks shows' }, h('details', { open: true }, h('summary', {}, h('span', {}, 'What was decided otherwise'), h('span', { className: 'n' }, sayOtherwise(otherwise(you, chief)))), ...tables(you, chief))), h('div', { className: 'row acts' }, button('See both in 3D', 'b-both', to.see), button('Compare the numbers', 'b-both-n', to.compare))];
 }
 
 /** `now`: the motor on the bench. `here`: which job is open, so that the motor goes when another one comes. `set`: the motor for the picture, or null. `pin`: its firing for the plots. */
