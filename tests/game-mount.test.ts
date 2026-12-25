@@ -5,14 +5,19 @@ import { OPENING, SANDBOX, burnBackOf, getField, idOf, rangeOf, readDesign, setF
 import { spaces } from '../src/lib/game/chamber.ts';
 import { bondOf } from '../src/lib/game/heat.ts';
 import { chargeChance, crackChance, basisOf, newCharge, opens, setMake } from '../src/lib/game/make.ts';
+import { drawingOf, acrossOf } from '../src/lib/game/drawing.ts';
 import { planOf, termsOf } from '../src/lib/game/making.ts';
 import { massOf } from '../src/lib/game/mass.ts';
+import { mountPart, mountSays, roomLost } from '../src/lib/game/mountwords.ts';
 import { HOLD, MOUNTS, badOf, easedOf, stuffVolume } from '../src/lib/game/mount.ts';
 import { fire, freeSpace, grainOd, liningOd, metalOf, type MotorDesign } from '../src/lib/game/motor.ts';
 import { choiceOf, offered, sizesOf } from '../src/lib/game/options.ts';
 import { solidsOf, spaceOf, volumeOfPiece } from '../src/lib/game/outline.ts';
 import { stepsOf } from '../src/lib/game/plan.ts';
+import { sheetOf } from '../src/lib/game/sheet.ts';
 import { at200 } from '../src/lib/game/size.ts';
+import { printSet } from '../src/game/print.ts';
+import { CONTRACT, review } from '../src/lib/game/contract.ts';
 
 const C = choiceOf('mount'), WAYS = ['loose', 'potted'] as const, has = (d: MotorDesign, v: string) => C.set(d, v), near = (a: number, b: number, rel = 1e-9) => assert.ok(Math.abs(a - b) <= rel * Math.max(1, Math.abs(a), Math.abs(b)), `${a} and ${b}`);
 const big = setField(OPENING, 'caseOd', 320, true, true);
@@ -71,4 +76,21 @@ test('such a charge cracks less in the cold and is easier to look at, but a thin
   assert.ok(crackChance(loose, b(loose)) === 0.04 && crackChance(potted, b(potted)) < crackChance(SANDBOX, b0)); const f = { kind: 'crack' as const, count: 1, share: 0.5, depth: 5, arc: 0, u: { bore: 0, xray: 0 } }; assert.ok(chargeChance('xray', loose, f).xray > chargeChance('xray', SANDBOX, f).xray); assert.equal(chargeChance('bore', loose, f).bore, chargeChance('bore', SANDBOX, f).bore);
   const deep = { ...f, depth: 0.9 * b0.bb.web }; assert.ok(opens(SANDBOX, b0, deep, -40) && !opens(loose, b(loose), deep, -40) && opens(loose, b(loose), { ...f, kind: 'unbond' }, -40));
   const bad = (d: MotorDesign) => { const q = b(d); let n = 0; for (let i = 0; i < 4000; i++) if (newCharge(d, q, 7, i, 0)?.kind === 'unbond') n++; return n / 4000; }, thin = setField(loose, 'mount.sleeve', 1, true), thick = setField(potted, 'mount.fill', 8, true); near(bad(SANDBOX), 0.03, 0.02); assert.ok(bad(thin) > 1.3 * bad(loose) && bad(thick) < 0.6 * bad(potted) && badOf(thin) > 1); assert.ok(HOLD.still < 0.1 && HOLD.cover < 1);
+});
+
+test('what the game says of it follows from its sizes', () => {
+  for (const d0 of [SANDBOX, OPENING, big, setField(SANDBOX, 'caseOd', 110, true, true)]) for (const v of WAYS) {
+    const d = has(d0, v), k = d.caseOd / 200; near(roomLost(d), 1 - (grainOd(d) / liningOd(d)) ** 2); const { rows } = mountPart(d, 1.5), say = mountSays(d, -40, 60), said = [say.value, say.say, ...say.how, ...rows.flat()].join(' '); assert.doesNotMatch(said, /NaN|undefined|Infinity/); assert.ok(said.includes(`${(100 * roomLost(d)).toFixed(1)}%`) && said.includes('1.50 kg'));
+    if (v === 'potted') { assert.ok(!say.close); continue; }
+    // propellant grows by 100 millionths for each degree, and the case takes its own share of that back: the gap is widest in the cold and gone when it was too narrow for the heat
+    for (const gap of [0.2, 0.5, 1, 4]) { const e = setField(d, 'mount.gap', gap * k, true), q = mountSays(e, -40, 60), at = [...q.how[0].matchAll(/([\d.]+) mm/g)].map((x) => +x[1]); assert.equal(at.length, 3); assert.ok(at[0] > at[1] && at[1] > at[2] && at[0] - at[1] < 0.5 * k, q.how[0]); assert.equal(/closes/.test(q.say), at[2] === 0, q.say); if (at[2] === 0) assert.ok(q.close); if (gap === 4) assert.ok(!q.close); }
+  }
+});
+
+test('the drawing, the data sheet and the model to print know the sleeve and the filler', () => {
+  for (const d0 of [SANDBOX, big]) for (const v of WAYS) {
+    const d = has(d0, v), bb = burnBackOf(d), q = drawingOf(d); assert.ok(q.items.includes(10) && !drawingOf(d0).items.includes(10)); assert.notEqual(acrossOf(d, q.cuts[0].x, q.scale).svg, acrossOf(d0, q.cuts[0].x, q.scale).svg);
+    const s = sheetOf({ d, bb, order: CONTRACT, sandbox: true, review: review(d, bb, CONTRACT), called: false }), item = s.items.find((i) => i.key === 'grid')!, all = s.items.reduce((n, i) => n + i.kg, 0); assert.ok(item.kg > 0 && item.no === 10 && (v === 'loose' ? /[Ss]leeve/ : /[Ff]iller/).test(item.name), item.name); near(all, massOf(d, fire(d, { tempC: 20, holds: true }, bb).propMass).total, 1e-3); assert.ok(!JSON.stringify(sheetOf({ d: d0, bb: burnBackOf(d0), order: CONTRACT, sandbox: true, review: null, called: false })).includes('leeve'));
+    const m = printSet(d); assert.ok(m.parts.length && !m.parts.some((x) => x.key === 'grid') && m.notes.some((n) => (v === 'loose' ? /sleeve/ : /filler/).test(n)), m.notes.join(' '));
+  }
 });

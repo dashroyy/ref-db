@@ -273,6 +273,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `options.ts`, `nozzleset.ts`, `nozzlepath.ts`, `pins.ts`, `templates.ts` | The choices of the motor with their prices, several nozzles, the bell and the tube, the pinned joint, the motors to start from |
 | `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
 | `naming.ts`, `mark.ts`, `signs.ts`, `livery.ts` | Names that people type; the logo as data and the layers to draw; its symbols; where name and logo stand on a motor |
+| `mount.ts`, `mountwords.ts` | How the charge is held in the case, and the words for it |
 | `threemf.ts` | The file for a 3D printer |
 | `missions.ts`, `campaign.ts` | The nine orders of the campaign; what the debrief says about the decision on which each one turned |
 | `sure.ts`, `apart.ts`, `sweep.ts` | How sure each result is; where a firing and its prediction part; the motor from its coldest to its hottest day |
@@ -316,7 +317,10 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   bolts, a thread or a row of pins, one to six nozzles, a nozzle inside the case, a bell, a slim tail tube, and the materials
   of every part. Each choice opens a list that tries an option live on the motor and says what it costs. The
   materials and the propellants also stand on a chart with two axes that the player picks, among them the mass and the cost of this motor with
-  each. A search over many orders holds that none always wins. Left out: a charge that is potted or loose, and a ring joint.
+  each. A search over many orders holds that none always wins. Left out: a ring joint.
+- **How the charge is held:** cast in the case; loose in a sleeve of its own, with a gap round it, between two rings; or potted, with a soft filler round it. The
+  last two are made beside the case, so they save days and lose propellant. What they do to heat, cracks, inspection, cost and days are game values (`HOLD` in
+  `mount.ts`), and the page says so. What the rings, the filler or the bond have to carry is not worked out.
 - **Look:** nine paints, and a name for the motor. The name and the logo of the company stand on the case, straight on the paint, on a
   plate where the metal is bare, or on a band in the company's colour. The motor's own name stands under them in small.
 - **Contract:** the lines of the order, checked with their working on demand. The customer sets the diameter; the shape, the
