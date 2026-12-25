@@ -96,3 +96,8 @@ test('the first draft of the demonstration that is written down is the one that 
   assert.deepEqual(startFor(CONTRACT), draftFor(CONTRACT), `write this one down in orders.ts: ${JSON.stringify(draftFor(CONTRACT))}`);
   for (const [level, seed] of [[1, 5], [3, 99]] as const) { const o = makeOrder(level, seed); assert.deepEqual(JSON.parse(JSON.stringify(o)), o); const d = startFor(o); assert.equal(startFor(o), d); assert.deepEqual(JSON.parse(JSON.stringify(d)), d); assert.deepEqual(draftFor(JSON.parse(JSON.stringify(o))), d); }
 });
+
+test('a call that counted against the drawing keeps the numbers of the drawing, and rubbish in their place is dropped', () => {
+  const call = { peak: 8, time: 3, impulse: 16 }, drawn = { peak: 8.2, time: 3.1, impulse: 16.4 }, with_ = lockCall(readDesk({}), '1-00001', { ...first(80), drawn }), back = readDesk(JSON.parse(JSON.stringify(with_))); assert.deepEqual(callOf(back, '1-00001')!.drawn, drawn);
+  for (const bad of [true, null, 7, 'x', { peak: 'x' }]) { const calls = { '1-00001': { call, was: call, points: 50, v: GENERATOR, drawn: bad } }; assert.equal(callOf(readDesk({ calls }), '1-00001')!.drawn, undefined, JSON.stringify(bad)); }
+});
