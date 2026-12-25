@@ -93,6 +93,7 @@ Rules for the results:
 - The hint about a loss before the range (`src/lib/game/risk.ts`) comes from a chance of 50%, or from 25% when one new motor costs more than the contract leaves.
 - Before the call the page Temperature shows only the coldest and the hottest day. Sandbox, lessons and the time after the call are open.
 - The report of a batch says first what happened, then what it proves. "Read then" marks the reading of an earlier design. Lessons that weigh the tube say "tube".
+- "Is one change enough?" under a missed line tries the rows on this motor (`src/lib/game/advice.ts`, `src/game/advise.ts`, in a worker). It names the rows that are enough and the other lines that they cost or meet, never the direction or the amount. Without such a row it names the nearest or the lesson. A new line of the check needs its way in `measure()` of `advice.ts`; a test holds the two together.
 - A new phrase in the advice of `score.ts` needs its place in `src/lib/game/places.ts`; a test fails if an advice leads nowhere.
 - Contour plots always show a legend, units and the load case.
 - The flow view states that it is a 1D solution drawn in 3D. It is not CFD, and engineers will notice if we claim it is.
