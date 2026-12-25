@@ -171,3 +171,10 @@ test('the insulation page: one thickness or two, and the price', () => {
 test('the button Random gives a motor that can be fired', () => {
   let s = 7; const r = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648); for (let i = 0; i < 40; i++) { const f = fire(goodMotor(r), { tempC: 20 }); assert.equal(f.burst, null); assert.ok(f.peak <= 15, String(f.peak)); }
 });
+
+test('"What if" has no line for a size that cannot take the step', () => {
+  // the core of these slots cannot grow: 38 of this draw, where the page said "32 mm to 33.6 mm" and nothing changed
+  let s = 5; const r = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648); let d = randomMotor(r); for (let i = 0; i < 37; i++) d = randomMotor(r); assert.equal(d.rear?.port.kind, 'slots');
+  const up = whatIf(d, true), down = whatIf(d, true, 20, -0.05); assert.ok(!up.some((c) => c.key === 'rear.coreD')); assert.ok(down.some((c) => c.key === 'rear.coreD'));
+  for (const c of [...up, ...down]) assert.ok(c.from !== c.to && [c.peak, c.impulse, c.mass, c.time, c.burst, c.port, c.bond].some((v) => Math.abs(v) > 0), `${c.label}: ${c.from} to ${c.to}`);
+});

@@ -95,6 +95,11 @@ Rules for the results:
 - The report of a batch says first what happened, then what it proves. "Read then" marks the reading of an earlier design. Lessons that weigh the tube say "tube".
 - "Is one change enough?" under a missed line tries the rows on this motor (`src/lib/game/advice.ts`, `src/game/advise.ts`, in a worker). It names the rows that are enough and the other lines that they cost or meet, never the direction or the amount. Without such a row it names the nearest or the lesson. A new line of the check needs its way in `measure()` of `advice.ts`; a test holds the two together.
 - A new phrase in the advice of `score.ts` needs its place in `src/lib/game/places.ts`; a test fails if an advice leads nowhere.
+- A lost motor shows its evidence first: trace, pieces or hot case, numbers and inspection record. The player names one of four causes, or presses "Show me", and then the story opens (`src/lib/game/cause.ts`, `src/game/causecard.ts`). A motor whose evidence is unclear is not asked about. The career page counts the causes that were named; it gives no points.
+- After a check that meets every line, one sentence says where most points are left (`src/lib/game/most.ts`), from the same functions as the advice of the report.
+- With a line missed, the first press on Fire names the lines and the second fires (`src/lib/game/beforefire.ts`), because a locked call cannot be taken back.
+- The thrust curve of the day stands on the drawing board (`src/lib/game/daycurve.ts`, `src/game/daycard.ts`). The day is that of UTC. Throat, length and propellant are fixed. A change of the shapes in `STARTS`, of the sandbox motor or of the burn model changes the curves.
+- Random gives a motor that does not burst at 20 °C and stays below 15 MPa (`goodMotor` in `options.ts`). The curves of a batch are drawn only at the range. The foot shows what is in hand after the machines.
 - Contour plots always show a legend, units and the load case.
 - The flow view states that it is a 1D solution drawn in 3D. It is not CFD, and engineers will notice if we claim it is.
 - Stress at a sharp corner depends on the mesh. The game shows this, because it is a real lesson
@@ -441,6 +446,10 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), radiation from the
   gas, and the heat that charring absorbs. The outside of the case is always in air at 20 °C.
 - **Drawn in proportion:** what has no dimension of its own, such as the nozzle housing, grows with the diameter.
+- **A drawn nozzle:** the way in, two radii at the throat and points on the wall, smooth or straight, kept as shares of length and radius (`src/lib/game/profile.ts`). It takes the place of the cone angle and the contour. The board solves the flow
+  (`nozzleflow.ts`: a settled throat, then a march down the supersonic part), good to 0.3% of the push. It refuses walls over 45°, walls too flat at the throat, and a pressure that climbs to twice its lowest value (game value). A refused shape that comes by a link loses 15% of its push (game value).
+  The bench still counts a straight cone by the formula, so a steep cone differs a little (20°: 3.0% against 3.4%), and the board says so. Throat wear follows the radius before the throat, (D/r)^0.1. Price (`DRAWN_CONE`, game values): the work of the cone × (1.6 + 0.1 a point + 0.4 if smooth), a gauge once a batch,
+  and 6 days + 0.5 a point + 1 if smooth. The design helper and the advice never propose one.
 - **Cost** uses library prices per kg, with game values for tools, waste, work, bolts and threads, inspection and propellant. The bill
   of the batch is scored, and the bench, the Make tab, the results and Compare all show the same cost of one motor.
 - "Copy speed report" in Settings gives the frame rate and the graphics card.
