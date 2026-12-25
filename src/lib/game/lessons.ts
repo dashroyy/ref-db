@@ -61,7 +61,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'hot', title: 'Size the case for the hot day', part: 'case', page: 'motor/case-sizing', start: thin,
-    task: 'A warm charge burns faster and at a higher pressure. Take the peak at +60 °C and add 5%, because no two motors are the same: that is the maximum expected pressure. Make this case at least 1.5 times as strong as that needs, and no heavier than 5 kg.',
+    task: 'A warm charge burns faster and at a higher pressure. Take the peak at +60 °C and add 5%, because no two motors are the same: that is the maximum expected pressure. Make this case at least 1.5 times as strong as that needs, with a tube no heavier than 5 kg.',
     goals: [between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), between('Case tube', (s) => tubeMass(s.d, 0).shell, -Infinity, 5, ' kg')], hint: 'Pick the case and add wall, a little at a time. The burst pressure grows in step with the wall.',
     why: 'Hoop stress is pressure × radius ÷ wall. The case is sized for the maximum expected pressure: the hottest firing, and three standard deviations of the scatter between motors. The factor then covers what is not known, such as flaws and loads that nobody thought of.', answer: with_(SANDBOX, { wall: 1.1 }),
   },

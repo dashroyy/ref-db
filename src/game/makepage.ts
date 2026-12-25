@@ -30,8 +30,8 @@ export function makeMaking(hooks: MakeHooks) {
 
   // ---- the jobs ----
   const stop = () => { clearTimeout(timer); clearTimeout(late); job = null; };
-  /** The motor, the batch or the order has changed. What is known shows at once; the rest follows in jobs of some 10 to 40 ms. `other`: another motor is on the bench, with no change to show. */
-  const update = (other = false) => { stop(); if (other) shown = before = null; if (!on) return; const { d, bb } = hooks.now(); job = work(d, bb, terms()); refresh(); late = window.setTimeout(() => grey(true), 140); timer = window.setTimeout(step, 0); };
+  /** The motor, the batch or the order has changed. What is known shows at once; the rest follows in jobs of some 10 to 40 ms. `other`: another motor comes to the bench. It is not there yet, and the call without `other` follows with it: to work out the one that leaves would put it up as “Before”. */
+  const update = (other = false) => { stop(); if (other) { shown = before = null; return; } if (!on) return; const { d, bb } = hooks.now(); job = work(d, bb, terms()); refresh(); late = window.setTimeout(() => grey(true), 140); timer = window.setTimeout(step, 0); };
   const step = () => { if (!job) return; const from = performance.now(); let done = false, news = false; while (!done && performance.now() - from < 10) { const s = job.next(); done = !!s.done; if (!s.done && s.value !== 'rest') news = true; } if (done) stop(); if (news || done) refresh(); if (!done) timer = window.setTimeout(step, 0); };
   const grey = (v: boolean) => { for (const e of [right, foot, card]) e.classList.toggle('old', v); };
   const refresh = () => {
