@@ -37,11 +37,22 @@ const name1 = t.charAt(0).toUpperCase() + t.slice(1);
 </figure>
 
 <script>
-  import { mountExplainer } from '../lib/explainer';
-  import { STATES } from '../lib/explainers';
-
-  document.querySelectorAll<HTMLElement>('figure[data-ex]').forEach((root) => {
-    const fn = STATES[root.dataset.ex as keyof typeof STATES];
-    if (fn) mountExplainer(root, fn);
-  });
+  // The code of the animations is large, and a figure shows its end state without it. So it loads when the first figure comes near.
+  // A click that comes before the code is ready is kept, and made again when the figure is connected.
+  const load = () => Promise.all([import('../lib/explainer'), import('../lib/explainers')]);
+  let code: ReturnType<typeof load> | undefined;
+  const connect = async (root: HTMLElement) => {
+    let early: HTMLElement | null = null;
+    const keep = (e: Event) => { early = (e.target as Element).closest('button'); };
+    root.addEventListener('click', keep, true);
+    try {
+      const [{ mountExplainer }, { STATES }] = await (code ??= load()), fn = STATES[root.dataset.ex as keyof typeof STATES];
+      if (fn) mountExplainer(root, fn);
+      root.dataset.ready = '';
+    } catch { code = undefined; near.observe(root); } // the network failed: try again when the figure comes near again
+    root.removeEventListener('click', keep, true);
+    if (code) (early as HTMLElement | null)?.click();
+  };
+  const near = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { near.unobserve(e.target); connect(e.target as HTMLElement); } }), { rootMargin: '400px 0px' });
+  document.querySelectorAll<HTMLElement>('figure[data-ex]').forEach((root) => near.observe(root));
 </script>
