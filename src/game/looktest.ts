@@ -838,7 +838,7 @@ function start() {
     });
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
-  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest }); $('b-board').onclick = () => board.open();
+  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => { if (mode !== 'studio') go('studio'); setTimeout(() => panel.sketcher.open(date)); } }); $('b-board').onclick = () => board.open();
   watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }, () => member().token); // in the bar along the foot, and in words above the weekly table
   /** Go where the next step leads: to the design, a lesson, the campaign, or the board with today's order. */
   const follow = (s: Step) => { if (s.go === 'improve') { go('studio'); $('order-t').focus({ preventScroll: true }); } else if (s.go === 'lesson') { go('studio'); panel.learn(s.key!); } else board.open(s.go === 'campaign' ? 'campaign' : 'contracts', s.go === 'daily' ? s.key : ''); };
