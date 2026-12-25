@@ -116,6 +116,12 @@ test('the shapes to start from burn as their words say, and the board says why',
   for (const s of STARTS) for (const od of [80, 400]) { const q = at(s.key, setField(HAND0, 'caseOd', od, true, true)); close(q.why.ratio, all[s.key].why.ratio, 0.05, `${s.key} at ${od}`); } assert.equal(startFrom(HAND0, 'nothing'), HAND0);
 });
 
+test('a port that reaches the case at once does not burn level, however level its edge is until then', () => {
+  const of = (r: number) => { const d = tidy({ ...HAND0, port: { kind: 'drawn', arms: 8, pts: [[0, r], [1, 26]] } }), l = liveOf(d); return { l, w: whyOf(splitOf(handOf(d), grainOd(d) / 2), l.left) }; }, far = of(92), good = of(62);
+  assert.ok(far.l.web < 2.5 && far.l.left > 0.8 && far.l.ratio < 1.05); assert.notEqual(far.w.way, 'level'); assert.equal(far.w.head, 'Level only at first'); assert.match(far.w.say, /only 2\.0 mm .* 89% of the propellant/); assert.equal(good.w.head, 'It burns level');
+  for (const s of STARTS) { const d = startFrom(HAND0, s.key), q = splitOf(handOf(d), grainOd(d) / 2); assert.deepEqual(whyOf(q, liveOf(d).left), whyOf(q), s.key); }
+});
+
 test('the advice levels the burn: each step that is offered does, and so does what the words say', () => {
   let n = 0; for (const s of STARTS.filter((q) => ['cross', 'wheel'].includes(q.key))) { let d = startFrom(HAND0, s.key), was = whyOf(splitOf(handOf(d), R)).ratio; const first = was; for (let i = 0; i < 8; i++) { const q = levelStep(d); if (!q) break; const now = whyOf(splitOf(handOf(q.d), R)).ratio; assert.ok(now < was && q.to < q.from && /^(point \d+ (in|out) to [\d.]+ mm|\d+ arms instead of \d+)$/.test(q.words), q.words); d = q.d; was = now; n++; } assert.ok(was < 1.12 && was < 0.85 * first, `${s.key}: ${first} to ${was}`); }
   assert.ok(n > 3); assert.equal(levelStep(startFrom(HAND0, 'star')), null); // more arms, or a ridge that reaches further in, make the start longer
@@ -157,6 +163,7 @@ test('the rest of the game has words, sizes and drawings for a drawn port', () =
   assert.deepEqual(one([[0, 64], [0.4, 62], [1, 30]]), ['Points of the port: 2 moved']); assert.deepEqual(one([[0, 66], [1, 32]]), ['Points of the port: 3 to 2']); assert.deepEqual(one(p.pts, { curve: false }), ['Line of the port: smooth to straight']); assert.deepEqual(one(p.pts, { arms: 7 }), ['Arms: 6 to 7']);
   // the what-if table: an arm more is a whole arm, a wider port is one with every point further out, and each of them does something
   const rows = Object.fromEntries(whatIf(setRound(startFrom(HAND0, 'star'), 4), true).map((q) => [q.key, q])), less = whatIf(startFrom(HAND0, 'star'), true, 20, -0.05).find((q) => q.key === 'arms')!; assert.deepEqual([rows.arms.from, rows.arms.to, less.to], ['8', '9', '7']); assert.ok(less.peak < -5 && [rows.arms, rows.round].every((q) => Math.abs(q.time) > 0.3 && Math.abs(q.peak) > 0.05), 'the row changes the port, and not a size that this motor does not have'); assert.equal(rows.pts.to, '105%'); assert.ok(rows.pts.port > 5 && rows.pts.port < 12 && rows.pts.mass < -0.5);
+  for (const e of [startFrom(HAND0, 'star'), startFrom(HAND0, 'flower'), setArms(HAND0, 12)]) for (const by of [0.05, -0.05]) for (const c of whatIf(e, true, 20, by)) assert.ok(c.from !== c.to && c.to !== '13', `${c.label}: ${c.from} to ${c.to} is no change, or none that can be had`); // no radius at the corners, and no more arms to be had
   // the data sheet and the files
   assert.equal(chargeWords(d), 'Drawn port, 6 arms'); assert.match(aboutOf(d), /A charge with a drawn port of 6 arms in a/); assert.match(drawnWords(p), /6 arms alike.*A smooth line through the points/); assert.match(drawnWords(handOf(setRound(HAND0, 4))), /Straight lines through the points of half an arm, and R 4 at the corners/);
   const file = designOf(d), of = (label: string) => file.find((q) => q.part === 'Charge' && q.label === label)?.v; assert.deepEqual([of('point 2 of half an arm, radius'), of('point 2 of half an arm, angle from its axis'), of('line between the points'), of('arms')], [62, 12, 'smooth', 6]); assert.equal(file.filter((q) => /^point \d of half/.test(q.label)).length, 6);
