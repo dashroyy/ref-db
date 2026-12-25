@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   erfc, thetaMoving, isothermDepth, steadyCharDepth, simulateWall, sizeInsulation, exposureAroundCase,
   LINER_MATERIALS, BACKUP_MATERIALS, type WallInputs,
@@ -84,4 +85,10 @@ test('worked example on the insulation page (calculator defaults)', () => {
   assert.equal(ad.governs, 'bondline temperature');
   close(ad.required, 8.9, 0.03);
   close(ra.required, 6.7, 0.03);
+});
+
+test('a blank input of the insulation tool is named, and not taken as zero', () => {
+  const src = readFileSync(new URL('../src/components/InsulationCalc.astro', import.meta.url), 'utf8');
+  assert.match(src, /const num = \(n: string\) => \(field\(n\)\.value\.trim\(\) === '' \? NaN : \+field\(n\)\.value\)/);
+  for (const name of ['erosion rate', 'initial temperature', 'surface temperature', 'bondline limit']) assert.ok(src.includes(`'${name}'`), name);
 });
