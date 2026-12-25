@@ -78,7 +78,7 @@ export interface Spot { i: number; j: number }
 /** A line of the check on one motor. `m`: how far it is met, as a share of the limit. Below 0 it is missed. */
 export interface Mark { key: string; is: number; need: number; m: number; pass: boolean; value: string; limit: string }
 /** One motor of a study, worked out. `d` null: there is no such motor, and `no` says why. `v`: its results by their key. `said`: what was sized with it. */
-export interface Step extends Spot { d: MotorDesign | null; no?: string; v: Record<string, number>; lines: Mark[]; pass: boolean; burst: boolean; said?: string; trace?: Trace }
+export interface Step extends Spot { d: MotorDesign | null; no?: string; v: Record<string, number>; lines: Mark[]; pass: boolean; burst: boolean; broke?: true; said?: string; trace?: Trace }
 export interface Trace { t: number[]; p: number[]; F: number[] } // s, MPa, kN
 export const BASE: Spot = { i: -1, j: 0 };
 
@@ -108,14 +108,14 @@ export const holdsFor = (keys: string[]): Hold[] => (['none', 'peak', 'strength'
 /** A result that a study can draw. `lines`: the lines of the check that limit it. `plan`: it needs the plan of the batch. */
 export interface Result { key: string; label: string; unit: string; group: string; k: number; lines: string[]; plan?: true; better?: 'more' | 'less'; about?: string }
 /** The lines whose value is a result already, and the unit of the others. */
-const SAME: Record<string, string> = { length: 'length', burnMin: 'time', burnMax: 'time', range: 'peak', area: 'even' }, UNIT: Record<string, string> = { impulse: 'kN·s', heat: '°C', skin: '°C', tail: 'mm', ash: '%', wear: '%', thrust: 'kN' }, LABEL: Record<string, string> = { heat: 'Case temperature', impulse: 'Impulse, least of cold and hot', thrust: 'Peak thrust, hottest day' };
+const SAME: Record<string, string> = { length: 'length', burnMin: 'time', burnMax: 'time', range: 'peak', area: 'even' }, UNIT: Record<string, string> = { impulse: 'kN·s', heat: '°C', skin: '°C', tail: 'mm', ash: '%', wear: '%', thrust: 'kN' }, NOTE: Record<string, string> = { impulse: 'least of cold and hot', thrust: 'hottest day', heat: 'hottest day', skin: 'hottest day', burst: 'hottest day' };
 const PLACES: Record<string, number> = { impulse: 1, heat: 0, skin: 0, tail: 0, ash: 1, wear: 1, thrust: 1, steady: 1 };
 /** The results of a study of this motor. `checks`: its lines, as the bench checks them now. */
 export function resultsFor(a: Pick<Ask, 'sandbox' | 'terms'>, checks: Pick<Check, 'key' | 'label' | 'better'>[]): Result[] {
   const has = new Set(checks.map((c) => c.key)), of = (key: string) => Object.entries(SAME).filter(([l, k]) => k === key && has.has(l)).map(([l]) => l), r = (group: string, key: string, label: string, unit: string, k: number, better?: Result['better'], plan?: true): Result => ({ key, label, unit, group, k, lines: of(key), ...(better ? { better } : {}), ...(plan ? { plan } : {}) });
   return [
     r('Firing at 20 °C', 'peak', 'Peak pressure', 'MPa', 2), r('Firing at 20 °C', 'thrust', 'Peak thrust', 'kN', 2), r('Firing at 20 °C', 'mean', 'Mean thrust', 'kN', 2), r('Firing at 20 °C', 'total', 'Impulse', 'kN·s', 1, 'more'), r('Firing at 20 °C', 'time', 'Action time', 's', 2), r('Firing at 20 °C', 'isp', 'Specific impulse', 's', 1, 'more'), r('Firing at 20 °C', 'even', 'Burning area, max ÷ min', '', 2, 'less'),
-    ...checks.filter((c) => !(c.key in SAME)).map((c): Result => ({ key: `c.${c.key}`, label: LABEL[c.key] ?? c.label, unit: UNIT[c.key] ?? '', group: 'Lines of the check', k: PLACES[c.key] ?? 2, lines: [c.key], better: c.better })),
+    ...checks.filter((c) => !(c.key in SAME)).map((c): Result => ({ key: `c.${c.key}`, label: c.label, ...(NOTE[c.key] ? { about: NOTE[c.key] } : {}), unit: UNIT[c.key] ?? '', group: 'Lines of the check', k: PLACES[c.key] ?? 2, lines: [c.key], better: c.better })),
     r('Motor', 'mass', 'Mass', 'kg', 2, 'less'), r('Motor', 'prop', 'Propellant', 'kg', 2), r('Motor', 'share', 'Propellant ÷ mass', '%', 1, 'more'), r('Motor', 'length', 'Length', 'mm', 0),
     r(`Batch of ${a.terms.qty}`, 'cost', 'Cost of one', '£', 0, 'less', true), r(`Batch of ${a.terms.qty}`, 'days', 'Days', 'days', 0, 'less', true), r(`Batch of ${a.terms.qty}`, 'lost', 'Motors lost', '%', 1, 'less', true), ...(a.sandbox ? [] : [r(`Batch of ${a.terms.qty}`, 'points', 'Points on paper', '', 1, 'more', true)]),
   ];
@@ -130,13 +130,18 @@ export function say(r: Pick<Result, 'key' | 'unit' | 'k'>, v: number | undefined
 
 const marked = (c: Check, d: MotorDesign): Mark => { const n = Math.abs(c.need) || 1, low = c.key === 'range' ? propOf(d).range[0] : null, m = !Number.isFinite(c.is) ? (c.pass ? 9 : -9) : Math.max(-9, Math.min(9, low !== null ? Math.min(c.need - c.is, c.is - low) / n : (c.better === 'more' ? c.is - c.need : c.need - c.is) / n)); return { key: c.key, is: c.is, need: c.need, m: c.pass ? Math.max(0, m) : Math.min(-1e-9, m), pass: c.pass, value: c.value, limit: c.limit }; };
 /** The lines of the check as the bench has them: those of the order, or in the sandbox the usual ones, or what the design helper was asked for. */
-export const checksOf = (a: Pick<Ask, 'sandbox' | 'order' | 'asked'>, d: MotorDesign): { checks: Check[]; pass: boolean; burst: boolean } => { if (!a.sandbox) { const r = linesFor(d, a.order); return { checks: r.checks, pass: r.pass, burst: !!r.nominal.burst }; } const u = usualCheck(d, burnBackOf(d), a.asked); return { checks: u.checks, pass: u.pass, burst: !!u.review.nominal.burst }; };
+export const checksOf = (a: Pick<Ask, 'sandbox' | 'order' | 'asked'>, d: MotorDesign): { checks: Check[]; pass: boolean; burst: boolean; broke: boolean } => { const broke = (r: { hot: { burst?: unknown }; cold: { burst?: unknown }; nominal: { burst?: unknown } }) => !!(r.hot.burst || r.cold.burst || r.nominal.burst); if (!a.sandbox) { const r = linesFor(d, a.order); return { checks: r.checks, pass: r.pass, burst: !!r.nominal.burst, broke: broke(r) }; } const u = usualCheck(d, burnBackOf(d), a.asked); return { checks: u.checks, pass: u.pass, burst: !!u.review.nominal.burst, broke: broke(u.review) }; };
+
+const WHOLE: Record<string, string> = { impulse: 'total', thrust: 'thrust', burnMin: 'time', burnMax: 'time' };
+/** The margin of a line as a map draws it. A firing that ends in a burst has little impulse, and between that motor and its neighbour a map would draw a limit that is none. So a motor that bursts in one
+    of the firings of the check counts there with the numbers of a case that holds. It misses the line of the burst in any case, so the window of motors that pass stays what it is. */
+export function drawnMargin(s: Step, key: string): number | undefined { const l = s.lines.find((q) => q.key === key); if (!l) return undefined; const v = s.broke && WHOLE[key] ? s.v[WHOLE[key]] : NaN; return Number.isFinite(v) ? ((l.limit.startsWith('≥') ? 1 : -1) * (v - l.need)) / (Math.abs(l.need) || 1) : l.m; }
 
 /** One motor of a study: fired at 20 °C, or at the temperature that is varied, and checked. */
 export function checkAt(a: Ask, s: Spot, trace = a.kind !== 'two'): Step {
   const { d, no, said, tempC } = motorAt(a, s); if (!d) return { ...s, d: null, ...(no ? { no } : {}), v: {}, lines: [], pass: false, burst: false };
-  const f = factsOf(d, 96, tempC), { checks, pass, burst } = checksOf(a, d), lines = checks.map((c) => marked(c, d)), v: Record<string, number> = { peak: f.peak, thrust: f.thrust, mean: f.mean, total: f.impulse, time: f.time, isp: (1e3 * f.impulse) / f.prop / G0, even: f.f.areaRatio, mass: f.mass, prop: f.prop, share: (100 * f.prop) / f.mass, length: f.length };
-  for (const l of lines) if (!(l.key in SAME)) v[`c.${l.key}`] = l.is; return { ...s, d, v, lines, pass, burst, ...(said ? { said } : {}), ...(trace ? { trace: traceOf(f.f.frames) } : {}) };
+  const f = factsOf(d, 96, tempC), { checks, pass, burst, broke } = checksOf(a, d), lines = checks.map((c) => marked(c, d)), v: Record<string, number> = { peak: f.peak, thrust: f.thrust, mean: f.mean, total: f.impulse, time: f.time, isp: (1e3 * f.impulse) / f.prop / G0, even: f.f.areaRatio, mass: f.mass, prop: f.prop, share: (100 * f.prop) / f.mass, length: f.length };
+  for (const l of lines) if (!(l.key in SAME)) v[`c.${l.key}`] = l.is; return { ...s, d, v, lines, pass, burst, ...(broke ? { broke: true as const } : {}), ...(said ? { said } : {}), ...(trace ? { trace: traceOf(f.f.frames) } : {}) };
 }
 const traceOf = (a: { t: number; pHead: number; F: number }[]): Trace => ({ t: a.map((q) => q.t), p: a.map((q) => q.pHead), F: a.map((q) => q.F / 1e3) });
 /** What the batch of a motor comes to. Points only for a motor that meets every line: before that there is no bid. */
@@ -235,3 +240,14 @@ export interface Job { n: number; ask?: Ask; check: Spot[]; plan: { s: Spot; d: 
 export interface Answer { n: number; steps: Step[]; plans: { s: Spot; v: Record<string, number> }[] }
 let known: { n: number; ask: Ask } | null = null;
 export function answer(q: Job): Answer { if (q.ask) known = { n: q.n, ask: q.ask }; const a = known!.ask; return { n: q.n, steps: q.check.map((s) => checkAt(a, s, q.trace)), plans: q.plan.map(({ s, d, pass }) => ({ s, v: planAt(a, s, { d, pass }) })) }; }
+
+// ---- the table that a player can save ----
+
+const units = (label: string, unit: string) => (unit ? `${label} (${unit})` : label);
+/** Every motor of a study on a line, with the unit of each column in its head: what was varied, the results, whether each line is met, and what else changed. The present motor comes first. `names`: the options of a list. */
+export function tableOf(a: Ask, knobs: Knob[], results: Result[], labels: Record<string, string>, base: Step | null, steps: Step[], names: string[] = []): { head: string[]; rows: (string | number)[][] } {
+  const k = (key: string) => knobs.find((q) => q.key === key)!, varied = a.kind === 'list' ? ['option'] : a.kind === 'move' ? ['size', 'changed to', 'unit'] : [a.x!, ...(a.y ? [a.y] : [])].map((s) => units(k(s.key).label, k(s.key).unit)), n = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? '' : +v.toPrecision(8)), keys = Object.keys(labels);
+  const first = (s: Step): (string | number)[] => (s.i < 0 ? (a.kind === 'list' ? ['present motor'] : a.kind === 'move' ? ['present motor', '', ''] : [a.x!, ...(a.y ? [a.y] : [])].map((q) => k(q.key).now)) : a.kind === 'list' ? [names[s.i] ?? a.options![s.i]] : a.kind === 'move' ? [k(a.knobs![s.i].key).label, (s.j ? a.knobs![s.i].more : a.knobs![s.i].less) ?? '', k(a.knobs![s.i].key).unit] : [a.x!.values[s.i], ...(a.y ? [a.y.values[s.j]] : [])]);
+  const row = (s: Step) => [...first(s), ...results.map((r) => n(s.v[r.key])), ...keys.map((key) => { const l = s.lines.find((q) => q.key === key); return l ? (l.pass ? 1 : 0) : ''; }), s.d ? (s.pass ? 1 : 0) : '', s.d ? (s.i < 0 ? '' : [...(s.said ? [s.said] : []), ...alsoOf(a, s, knobs)].join('. ')) : (s.no ?? 'no such motor')];
+  return { head: [...varied, ...results.map((r) => units(r.label.toLowerCase().replace(/^o-/, 'O-'), r.unit === '£' ? 'GBP' : r.unit)), ...keys.map((key) => `met: ${labels[key].toLowerCase()} (1 is yes)`), 'every line met (1 is yes)', 'what else changed'], rows: [...(base ? [base] : []), ...[...steps].sort((p, q) => p.j - q.j || p.i - q.i)].map(row) };
+}

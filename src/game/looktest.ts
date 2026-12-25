@@ -30,6 +30,7 @@ import { makeFind } from './find.ts';
 import type { Tried } from './picker.ts';
 import { makeShelf } from './saved.ts';
 import { makeStart } from './start.ts';
+import { makeStudy } from './study.ts';
 import { makeGuide } from './guide.ts';
 import { makeHowto, point as showAt } from './howto.ts';
 import { mayFire, warnOf } from '../lib/game/beforefire.ts';
@@ -997,6 +998,8 @@ function start() {
   // saved designs, the motors to start from, and the search
   const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty, undefined, shop().floorFor('sandbox')), now: () => panel.design, order: () => panel.order, sandbox: () => panel.sandbox, site, load: (d, head, asked) => { panel.toSandbox(d, head, asked); if (mode !== 'studio' || making) go('studio'); select(null); } });
   $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); tell(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
+  // the design studies (study.ts). They ask the same day of the shop, the same batch and the same lines as Make and the check
+  const study = makeStudy({ now: () => ({ d: panel.design, sandbox: panel.sandbox, order: terms(), asked: panel.asked?.q ?? null, terms: batchOf(), mixes: panel.mixes.all, called: panel.sandbox || !!panel.call }), use: (d, said) => { if (mode !== 'studio' || making) go('studio'); panel.set(d); tell(`On the bench: ${said}. Undo brings the last one back.`); }, source: () => sourceOf(null) }); $('b-study').onclick = () => study.open();
   const print = makePrintBox(() => D); $('b-print').onclick = () => print.open();
   // the data sheet shows no more than the page does: in a contract the margins come with the check, and the cold and the hot firing with the call
   const sheet = makeSheet({ growth: () => growthOf(board.career()), now: () => ({ d: D, bb, order: terms(), sandbox: panel.sandbox, review: panel.sandbox ? review(D, bb, terms()) : panel.checked ? panel.review() : null, called: panel.sandbox || !!panel.call, shots: !panel.sandbox && rack.holds(lot()) ? rack.shots : null }) });
@@ -1005,7 +1008,7 @@ function start() {
     if (to.call) return void (mode !== 'range' && go('range')); if (to.make) { if (mode !== 'studio' || !making) go('make'); const page = to.make === 'plan' || to.make === 'dates', e = document.querySelector<HTMLDetailsElement>(page ? `#${to.make}` : `.choice[data-k=${to.make}]`); if (!e) return; if (page) { if (to.make === 'plan') e.tabIndex = -1; (e.querySelector<SVGElement>('.gantt') ?? e).focus({ preventScroll: true }); } else { e.open = true; e.querySelector('summary')?.focus({ preventScroll: true }); } e.scrollIntoView({ block: phone() ? 'start' : 'nearest' }); return; }
     if (mode !== 'studio' || making) go('studio'); if (to.part) pick(to.part); if (to.choice) panel.picker.open(to.choice); else if (to.size) panel.toSize(to.size);
   };
-  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order, mixes: panel.mixes.all }), go: (hit) => { if (hit.helper) return start_.open('helper'); if (hit.print) return print.open(); if (hit.sheet) return sheet.open(); if (hit.firm) return firm().edit(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.draw) return (hit.draw === 'nozzle' ? panel.bender : panel.sketcher).open(); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
+  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order, mixes: panel.mixes.all }), go: (hit) => { if (hit.helper) return start_.open('helper'); if (hit.study) return study.open(); if (hit.print) return print.open(); if (hit.sheet) return sheet.open(); if (hit.firm) return firm().edit(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.draw) return (hit.draw === 'nozzle' ? panel.bender : panel.sketcher).open(); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
   // the full results: of the firing that has just ended, or else of the prediction
   const report = makeReport({
     site, delivered: () => allDelivered(readTaken(), board.career().done, panel.jobs()).map((q) => { const order = missionOf(q.code)?.order ?? orders.known.get(q.code); return order ? { ...q, order } : q; }), chiefs: () => chiefsOf(board.career().done), beside: (code) => chief_.open(code), load: (d, head) => { panel.toSandbox(d, head); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); }, sheet: () => sheet.open(),
@@ -1031,7 +1034,7 @@ function start() {
   greet.look();
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts
