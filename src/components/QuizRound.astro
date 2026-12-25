@@ -30,7 +30,7 @@ const size = Math.min(SIZE, questions.length);
 const json = JSON.stringify(data).replace(/(\d) (?=(?:K|°C|kg|g|t|mm|µm|m|km|MPa|GPa|bar|N|kN|Nm|N·m|kHz|Hz|s|ms|h|MJ|kJ|W)(?![\w²³/·]))/g, '$1\u00a0');
 ---
 
-<section class="quiz not-content" data-quiz={s.k} style={`--pc: var(--ph-${s.k})`} aria-label={`Quiz: ${s.name}`}>
+<section class="quiz not-content" data-quiz={s.k} style={`--pc: var(${s.k === 'motor' ? '--rd-ink' : `--ph-${s.k}`})`} aria-label={`Quiz: ${s.name}`}>
   <div class="qz-top"><p data-at>Question 1 of {size}</p><ol class="qz-bar" data-bar aria-hidden="true">{Array.from({ length: size }, () => <li></li>)}</ol><p class="lv" data-level></p></div>
   <div class="qz-card" data-card><noscript><p>The quiz needs JavaScript. The pages below have all the answers without it.</p></noscript></div>
   <p class="qz-live" role="status" data-live></p>

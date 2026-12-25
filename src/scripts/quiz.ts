@@ -5,7 +5,7 @@ import { EMPTY, answered, finished, load, save, type Section } from '../lib/quiz
 import type { Question, Quiz } from '../lib/quiz/types';
 
 interface Data { quiz: Quiz; name: string; url: string; pages: Record<string, { t: string; u: string; h: Record<string, string> }>; places: Record<string, Record<string, [number, number]>>; next?: { t: string; u: string } }
-const LEVEL = ['', 'Know it', 'Use it', 'Judge it'], ABC = 'ABCDEFGH';
+const LEVEL = ['', 'Level 1 of 3: know it', 'Level 2 of 3: use it', 'Level 3 of 3: judge it'], ABC = 'ABCDEFGH';
 const HOW: Record<Question['kind'], string> = { one: '', many: 'More than one can be right.', order: 'Drag the lines, or use the buttons.', match: 'Give each line its letter.', guess: 'Guess before you reckon.', spot: 'Choose a number on the drawing.' };
 const plain = (t: string) => { const d = document.createElement('div'); d.innerHTML = t; return d.textContent ?? ''; };
 const quot = (t: string) => plain(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
