@@ -45,7 +45,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesFor(e.d!, at!.order, NODES))));
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
   const work = () => {
-    const mine = ++run, left = all.filter((e) => !e.no), jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...left.map((e) => () => { plan(e); if (e === near) told(e); if (charted) plot.fresh(); }), tags, ...(at!.order ? left.map((e) => () => { lines(e); if (e === near) say(); }) : [])];
+    const mine = ++run, left = all.filter((e) => !e.no), jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...left.map((e) => () => { plan(e); if (e === near) told(e); else if (!near && e === now()) say(); /* the foot shows the motor in use until one is tried */ if (charted) plot.fresh(); }), tags, ...(at!.order ? left.map((e) => () => { lines(e); if (e === near) say(); }) : [])];
     const next = () => { if (mine !== run) return; if (want && want !== near) { if (!want.no) facts(want); idle(next); return; } /* the pointer is on its way to be answered: only that option counts now */ const job = jobs.shift(); if (!job) return; job(); idle(next); }; idle(next);
   };
 
