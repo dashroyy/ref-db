@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { leastShown } from '../src/lib/factors.ts';
 import { surfaceK } from '../src/lib/lbb.ts';
 import {
-  stressIntensity, criticalDepth, parisCycles, proofScreen, minProofFactor, leastShown, parisClassFor, martensiticStainless, PARIS_CLASSES,
+  stressIntensity, criticalDepth, parisCycles, proofScreen, minProofFactor, parisClassFor, martensiticStainless, PARIS_CLASSES,
   vesselCompliance, membraneStrains, storedEnergy, liquidEnergy, gasEnergy, holdDrift, expansion, MEDIA,
 } from '../src/lib/proof.ts';
 

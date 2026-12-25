@@ -98,9 +98,6 @@ export function minProofFactor(i: ScreenInputs, required: number) {
   return Math.max(1, i.kProof / (i.Y * i.sigmaOp * Math.sqrt(Math.PI * a0)));
 }
 
-/** A least value for the screen, with d decimals: rounded up, because the value below it does not do the job. */
-export const leastShown = (v: number, d = 2) => Math.ceil(v * 10 ** d - 1e-6) / 10 ** d;
-
 /** The Paris-law key of PARIS_CLASSES. */
 export type ParisKey = (typeof PARIS_CLASSES)[number]['key'];
 
