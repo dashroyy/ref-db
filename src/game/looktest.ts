@@ -33,7 +33,8 @@ import { makeGuide } from './guide.ts';
 import { makeReport } from './report.ts';
 import { makeLearn } from './learn.ts';
 import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
-import { makeRange } from './range.ts';
+import { rangeSteps } from './range.ts';
+import type { Steps } from './steps.ts';
 import { following, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
 import { makePrintBox } from './printbox.ts';
@@ -96,6 +97,7 @@ const QUALITY = {
   ultra: { px: 2, samples: 8, bloom: true, ao: true, mirror: true, mirrorSize: 1600, steps: 80, density: 1.3, fireShadow: true, shadow: true },
 };
 type Q = keyof typeof QUALITY;
+type Yard = ReturnType<typeof rangeSteps> extends Steps<infer T> ? T : never; // the range
 
 // The end of the picture: the air shakes behind and above the jet (uA to uB is the jet on the screen), a soft vignette, the tone curve (tone.ts) and a little grain
 const FINISH = {
@@ -116,10 +118,16 @@ function start() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping; /* the last pass does it */ renderer.outputColorSpace = THREE.SRGBColorSpace;
   const M = makeMaterials(), env = studioEnvironment(renderer), studio = makeStudio(LOOK_MOTOR, M, env), sound = makeSound(readVolumes((() => { try { return localStorage.getItem(VOLUME_KEY); } catch { return null; } })())), stress = makeStress(studio.root, $('marks'));
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
-  // the range is built when something first asks for it, or while the player rests at the bench
-  let yard: ReturnType<typeof makeRange> | null = null;
-  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, renderer, weak); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); yard.quality(QUALITY[q]); signIt(); world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready(); } return yard; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
-  const range = new Proxy({} as ReturnType<typeof makeRange>, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
+  // the range is built when something first asks for it, or bit by bit while the player rests at the bench: all of it at once holds the page for half a second on a good computer, and for some seconds on a phone
+  let yard: Yard | null = null, ready = false, working = false, rising: Steps<void> | null = null; // ready: all of it stands. working: one of its steps is running, and may ask for the range itself
+  const raise = function* (): Steps<void> {
+    const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
+  };
+  const raiseMore = () => { working = true; try { ready = (rising ??= raise()).next().done!; } catch (e) { rising = yard = null; throw e; } finally { working = false; } };
+  const theRange = () => { while (!ready && !working) raiseMore(); return yard!; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
+  /** Its shaders, one object after the other, for the graphics card to compile beside the page. Objects with a lamp in them are left for the first picture, or the lamp would count twice. */
+  const compiling = function* (): Steps<void> { const { scene } = theRange(); for (const o of [...scene.children]) { let lamp = false; o.traverse((q) => { lamp ||= (q as THREE.Light).isLight; }); if (lamp) continue; renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, cam, scene); renderer.setRenderTarget(null); yield; } }; let compiled: Steps<void> | null = null, done = false;
+  const range = new Proxy({} as Yard, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(34, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
   // frame a second is drawn in any case. What the player does, and what moves by itself, asks without help.
@@ -491,7 +499,7 @@ function start() {
   const setExplode = press('b-explode', (v) => { studio.setExplode(v, reduce || manual); exploded = v; if (v && layer !== 'none') setLayer('none'); showSizes(); const keep = seat === 'studio.iso' || seat === 'studio.side' ? seat : 'studio.here'; if (mode === 'studio') aimAt(keep, 0.9); });
   const setView = (v: View, rebuild = true) => {
     if (v !== 'normal' && cfd) setCfd(null); if (v !== 'normal' && inside.see !== 'gas') setSee('gas');
-    if (v !== view) { applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 }); if (yard) applyView(range.scene, 'normal', range.field, { ground: 14, lamp: 20 }); view = v; studio.setTrace(v === 'ir'); dev = 0; if (v !== 'normal' && layer !== 'none') setLayer('none'); if (v === 'lamp') setSection(false); if (rebuild) build(); }
+    if (v !== view) { applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 }); if (ready) applyView(range.scene, 'normal', range.field, { ground: 14, lamp: 20 }); view = v; studio.setTrace(v === 'ir'); dev = 0; if (v !== 'normal' && layer !== 'none') setLayer('none'); if (v === 'lamp') setSection(false); if (rebuild) build(); }
     menus(); legend(); showSizes(); refit();
   };
   press('b-sizes', (v) => { sizes = v; if (v) { setExplode(false); if (layer !== 'none') setLayer('none'); if (view !== 'normal') setView('normal'); } showSizes(); refit(); }, true);
@@ -499,7 +507,7 @@ function start() {
   let person: boolean | null = null, personWas = '', sizedFor: MotorDesign | null = null, large = false; const personOn = () => { const d = mode === 'range' ? shotDesign() : D; if (d !== sizedFor) { sizedFor = d; large = wantsFigure(d.caseOd, overall(d).length / 1000); } return person ?? large; };
   const tellPerson = () => {
     const on = personOn(), seen = on && view === 'normal' && !making && !stress.on && !(mode === 'range' && firing) && !/^studio\.(nozzle|dome|joint)$/.test(seat), s = `${mode} ${on} ${seen} ${!!yard}`; if (s === personWas) return; personWas = s;
-    for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(on)); studio.setFigure(mode === 'studio' && seen, reduce || manual); if (yard) range.setFigure(mode === 'range' && seen); showSizes(); tellBar(); refit();
+    for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(on)); studio.setFigure(mode === 'studio' && seen, reduce || manual); if (ready) range.setFigure(mode === 'range' && seen); showSizes(); tellBar(); refit();
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
@@ -854,9 +862,9 @@ function start() {
     drew = frame(dt, null); num('fps-now', drew ? '' : ', resting now');
     // only pictures that follow each other tell how fast this computer draws them
     if (drew && run) { acc += dt; n++; if (acc >= 1) { fps = n / acc; acc = n = 0; num('fps', `${fps.toFixed(0)} fps`); tellBar(); } if (pace) { const held = pace.heldAt, to = pace.frame(ms); if (to) { q = to; noteLow(q === pace.first ? null : q); build(); } if (to || pace.heldAt !== held) tellQuality(); } } else pace?.rest(2, true);
-    if (!yard && !soon && now - touched > 2500) { soon = true; rest_(() => { soon = false; if (yard || performance.now() - touched < 1500 || document.hidden) return; renderer.setRenderTarget(composer.renderTarget1); void renderer.compileAsync(theRange().scene, cam); renderer.setRenderTarget(null); pace?.rest(); was = performance.now(); }); }
+    if (!done && !soon && mode === 'studio' && now - touched > (rising ? 700 : 2500)) { soon = true; rest_((d) => { soon = false; do { if (performance.now() - touched < 400 || document.hidden) return; if (!ready) raiseMore(); else done = (compiled ??= compiling()).next().done!; pace?.rest(10, true); } while (!done && d && d.timeRemaining() > 10); was = performance.now(); }); }
   };
-  let drew = false, soon = false; const rest_ = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f) : setTimeout(f, 200));
+  let drew = false, soon = false; const rest_ = (f: (d?: IdleDeadline) => void) => ('requestIdleCallback' in window ? requestIdleCallback(f) : setTimeout(f, 30)); // Safari has no idle time to ask for
   let sized = ''; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; if (s === sized || !stage.clientWidth || !stage.clientHeight) return; const first = !sized; sized = s; if (!first) { build(); showSizes(); chart(); } }).observe(stage);
   const resized = () => { named.fresh(); lines_.fresh(); showSizes(); panel.resized(); making_.update(); chart(); legend(); refit(); wake(20); }; startSize(resized); void document.fonts?.ready.then(resized); // what is drawn by code follows the size, and the letters when they have come
   $('b-copy').onclick = async () => { const text = `Rocket Design Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
@@ -910,13 +918,13 @@ function start() {
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { setMaker(c?.name ? c : null); if (yard) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
+  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { setMaker(c?.name ? c : null); if (ready) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts
