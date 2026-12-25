@@ -22,7 +22,7 @@ export const QUIZ: Quiz = {
       why: 'The mass ratio has to stay at 2.5, so each kilogram of hardware asks for 2.5 − 1 = 1.5 kg of propellant. That propellant needs a longer case and more insulation, which weigh something too.',
     },
     {
-      kind: 'one', id: 'motor-hot-and-cold', page: 'propellant', at: 'temperature-why-the-hot-day-sets-meop', level: 2,
+      kind: 'one', id: 'motor-hot-and-cold', page: 'propellant', at: 'temperature-why-the-hot-day-sets-meop', level: 1,
       ask: 'You fire two equal motors, one at the cold limit and one at the hot limit. How does the hot trace differ from the cold one?',
       options: [
         { t: 'Higher pressure for the same time, so more total impulse', no: 'A warm grain burns faster, so it is also finished sooner. The same propellant gives nearly the same impulse.' },
@@ -60,8 +60,8 @@ export const QUIZ: Quiz = {
       kind: 'one', id: 'motor-cold-bore', page: 'grain', at: 'cool-down-why-the-bore-cracks', level: 1,
       ask: 'A grain is bonded to its steel case, and the motor goes into a cold store. What does the bore do?',
       options: [
-        { t: 'It gets narrower, as the propellant shrinks on all sides', no: 'A loose ring would do that. This one is held at its outside, so it cannot move inward.' },
         { t: 'It gets wider, and its surface is stretched', right: true },
+        { t: 'It gets narrower, as the propellant shrinks on all sides', no: 'A loose ring would do that. This one is held at its outside, so it cannot move inward.' },
         { t: 'It stays the same, as the case holds the grain in shape', no: 'The case holds the outside only. The bore is free, so the whole shrinkage has to show there.' },
         { t: 'It gets shorter, but its diameter does not change', no: 'Along the axis, the bond holds a long grain as well. What the volume loses has to come from the bore.' },
       ],

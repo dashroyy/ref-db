@@ -47,14 +47,14 @@ export const QUIZ: Quiz = {
         { t: 'It falls: the case grows about three times as much', right: true },
         { t: 'It rises: a carbon case hardly shrinks in the cold', no: 'It hardly does, and that makes it worse. The grain shrinks against a case that stays where it is.' },
       ],
-      why: 'The bore strains several times as much as the case. In the example of the page, the strain at the bore from pressure goes from 5.7% to 18.9%, and the grain that passed now fails.',
+      why: 'The bore strains several times as much as the case. In the example of the page, the strain at the bore from pressure goes from 5.7% to 18.9%, and a grain that passed in steel fails in carbon.',
     },
     {
       kind: 'one', id: 'size-two-knocks', page: 'primer-composite', at: 'impact-damage', level: 3,
       ask: 'Two tools fall on a wound case with the same energy. The one with the narrow tip leaves a mark. The blunt one leaves nothing. Which knock worries you more?',
       options: [
-        { t: 'The narrow one: its damage goes deeper', no: 'In the tests on the page, the damage of both had nearly the same depth. The mark only tells you where to look.' },
         { t: 'The blunt one: its damage does not show', right: true },
+        { t: 'The narrow one: its damage goes deeper', no: 'In the tests on the page, the damage of both had nearly the same depth. The mark only tells you where to look.' },
         { t: 'Neither: the outer fibres are still whole', no: 'Under a blunt object, the largest shear is below the surface. The damage starts inside the wall.' },
         { t: 'Both equally: the energy was the same', no: 'The damage is similar. But one knock gets an inspection, and the other one gets a shrug.' },
       ],
@@ -104,10 +104,10 @@ export const QUIZ: Quiz = {
       kind: 'one', id: 'size-skirt-load', page: 'loadpath', at: 'through-the-skirts-to-the-vehicle', level: 2,
       ask: 'The thrust of a motor is the same for the whole burn. When does its front skirt push hardest on the payload?',
       options: [
+        { t: 'Near burnout, when the motor is lightest', right: true },
         { t: 'At ignition, when the motor is heaviest', no: 'Then most of the thrust is busy with the motor itself, which has all of its propellant to move.' },
         { t: 'All the time: equal thrust, equal push', no: 'The thrust is equal, but the mass is not. The acceleration goes up, and the payload feels that.' },
         { t: 'Never much, as the end loads cancel out', no: 'The pressure loads do cancel inside the case. The thrust does not, and it leaves through the skirt.' },
-        { t: 'Near burnout, when the motor is lightest', right: true },
       ],
       why: 'The skirt passes on what the payload needs, its mass times the acceleration. In the example of the page, that goes from 16 g at ignition to 39 g at burnout.',
     },
@@ -163,8 +163,8 @@ export const QUIZ: Quiz = {
       kind: 'one', id: 'size-ring-in-the-sun', page: 'diffexp', at: 'fits-that-change-with-temperature', level: 1,
       ask: 'An aluminium ring sits tight around a steel ring at 20 °C, with 0.10 mm of interference on a diameter of 310 mm. What does the fit do at +60 °C?',
       options: [
-        { t: 'It gets tighter, as aluminium grows into the steel', no: 'A ring that is heated grows as a whole, and its hole grows with it. It moves away from the steel, not into it.' },
         { t: 'It comes loose, as the outer ring grows more', right: true },
+        { t: 'It gets tighter, as aluminium grows into the steel', no: 'A ring that is heated grows as a whole, and its hole grows with it. It moves away from the steel, not into it.' },
         { t: 'It stays as it is, as both rings are equally warm', no: 'Equally warm, but aluminium grows almost twice as much as steel for each degree.' },
         { t: 'It gets a little looser, but 40 °C is too little to matter', no: 'On 310 mm, 40 °C makes a difference of 0.14 mm. There was only 0.10 mm to lose.' },
       ],
