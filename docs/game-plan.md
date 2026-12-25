@@ -275,7 +275,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
 | `naming.ts`, `mark.ts`, `signs.ts`, `livery.ts` | Names that people type; the logo as data and the layers to draw; its symbols; where name and logo stand on a motor |
 | `mount.ts`, `mountwords.ts` | How the charge is held in the case, and the words for it |
-| `span.ts` | The two ends of the sandbox: the rules for motors under 80 mm and over 400 mm, the steps and the smallest sizes |
+| `span.ts`, `site.ts` | The two ends of the sandbox: the rules for motors under 80 mm and over 400 mm, the steps and the smallest sizes; the place on the range for a motor of each size, and when the figure of a person shows by itself |
 | `free.ts`, `grid.ts`, `freemake.ts`, `freewords.ts` | A charge in pieces, a rod in a tube or a bundle of sticks: where each piece stands and what is left of it; the grid that holds it; tools, work, days and flaws; the words for it |
 | `handport.ts` | The rules of the drawing board: points in order and in range, snapping, undo, shapes to start from, the live numbers, why a shape burns level |
 | `threemf.ts` | The file for a 3D printer |
@@ -297,7 +297,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `online.ts` | How many people have the game open now, counted by the service |
 | `sketcher.ts` | The window "Draw the port": the section with one arm picked out, its points, the burn in steps, the numbers against the motor on the bench |
 | `freemesh.ts`, `freeprint.ts` | The skins of a rod and of sticks, moved with the flame; their pieces and holders in the display model |
-| `figure.ts`, `site.ts` | The figure of a person that shows how large a motor is; the ground of the range for very small and very large motors |
+| `figure.ts`, `site.ts` | The figure of a person that shows how large a motor is; the thrust block, the bench and the lamps of the range for very small and very large motors |
 | `print.ts`, `printbox.ts` | The motor as a printable display model, never above half size, behind a small button by the summary |
 | `studio.ts`, `geometry.ts`, `chargemesh.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
 | `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts` | The range, the stand, and what comes out of the motor |
