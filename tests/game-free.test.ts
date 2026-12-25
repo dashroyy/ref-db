@@ -157,3 +157,7 @@ test('the display model holds every piece of these charges and both holders, in 
   }
   assert.ok(!printSet(SANDBOX, PRINT).parts.some((p) => ['grid', 'stick', 'tube', 'rod'].includes(p.key)));
 });
+
+test('one stick that nearly fills the bore: the grid leaves nothing of the port, and never less than nothing', () => {
+  const d = { caseOd: 280, wall: 4.2, uts: 655, jointEff: 0.9, caseRho: 7850, insulation: 5.7, grainLength: 995, port: { kind: 'sticks', sticks: 1, stickD: 254, stickBore: 9 }, throatD: 75.6, exitD: 211.7, coneDeg: 15, dome: 0.8, joint: 'flange', bolts: { n: 35, size: 12, cls: '12.9' }, insul: 'nbr', insert: 'cc', coneMat: 'cotton', closureMat: 'ti', sealMat: 'fvmq', propellant: 'f', caseMat: 's4130', domeWall: 1, submerged: 0.1 } as MotorDesign, o = openOf(d)!; assert.ok(o.port > 0 && o.open >= 0 && o.ratio >= 0, JSON.stringify(o)); assert.equal(review(d).pass, false);
+});
