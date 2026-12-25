@@ -145,3 +145,7 @@ test('the figure has a button in the studio and one on the range, both say their
 test('the grid under the motor has lines that can be counted, at every size', () => {
   for (const D of SIZES) for (const L of [1, 4.5, 10]) { const d = writeSize(like(D), 'grainLength', L * D), o = overall(d), fit = Math.min(1253 / o.length, 500 / o.dia), g = gridFor(fit), apart = (g / 1000) * fit; assert.ok(apart >= 0.03 && apart <= 0.31, `${D} × ${L * D} mm: a line each ${g} mm is ${apart.toFixed(3)} apart in a picture of 1.5`); if (D >= 100 && D <= 200) assert.equal(g, 100); }
 });
+
+test('the insulation at the ends can be as thick as it is where nobody has set it: twice that beside the charge', () => {
+  for (const D of [40, 52, 63, 79, 80, 200, 1000]) { const thick = writeSize(writeSize(SANDBOX, 'caseOd', D), 'insulation', 1e3), { endInsulation: _, ...d } = thick, [, most] = rangeOf(field('endInsulation', d), d); assert.ok(getField(d, 'endInsulation') <= most + 1e-9, `${D} mm: ${getField(d, 'endInsulation')} of at most ${most}`); }
+});
