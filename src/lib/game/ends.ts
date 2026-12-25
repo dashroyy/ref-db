@@ -17,7 +17,7 @@ export function endOf(way: Way, s: Stand): End | null {
     if (done) return { at: ['#b-board'], say: 'This batch is delivered. The next contract waits here.' };
     if (red) return { at: BAD, say: 'This line is missed. Open it, and it names the rows that move it.' };
     if (met) return { at: ['#b-range'], say: 'Every line is met. Take the motor to the range and fire it.' };
-    return { at: ['#b-check'], say: f ? 'The motor has changed since its check. Check it again.' : 'This is a first draft for your contract. Check it, and see what it misses.' };
+    return { at: ['#b-check'], say: f ? 'The motor has changed since its check. Check it again.' : 'This motor is not checked yet. Check it, and see what it misses.' };
   }
   if (way === 'check' && order) return red ? { at: BAD, say: 'The design is checked. This line is missed: open it, and it names the rows that move it.' } : met ? MET : { at: ['#b-check'], say: f ? 'The motor has changed since its check. Press here to check it again.' : 'Press here, and each line of the order is set against your motor.' };
   if (way === 'order' && order) return met ? { ...MET, say: 'Every line of the order is met. Open one to see how it was worked out.' } : done ? { at: ['#card .lines'], say: 'You have delivered this order. The next one waits under Contracts.' } : null;
