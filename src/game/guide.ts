@@ -24,7 +24,7 @@ export function makeGuide(before: () => void, sandbox: () => boolean, first: () 
     const [x, y] = right ? [x1 + 14, mid] : left ? [x0 - 14 - w, mid] : more ? [W - w - 12, Math.min(mid, r.bottom - t - 12)] /* over the column beside it, and clear of the curves */ : [Math.max(12, Math.min(W - w - 12, (x0 + x1 - w) / 2)), y1 + 14 + t < H ? y1 + 14 : y0 - 14 - t > 0 ? y0 - 14 - t : H - t - 12];
     card.style.left = `${x}px`; card.style.top = `${y}px`;
   };
-  const seen = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } }, keep = () => { try { localStorage.setItem(KEY, '1'); } catch { /* private window */ } };
+  let been = false; /* where the browser keeps nothing, it holds for this page */ const seen = () => { try { return been || !!localStorage.getItem(KEY); } catch { return true; } }, keep = () => { been = true; try { localStorage.setItem(KEY, '1'); } catch { /* private window */ } };
   const close = () => { if (veil.hidden) return; veil.hidden = true; live(null); removeEventListener('resize', place); if (was) { roll.scrollTop = was.roll; scrollTo(0, was.page); was = null; } (back && back !== document.body ? back : document.getElementById('b-check'))?.focus({ preventScroll: true }); }; // the page is as it was before
   const show = (n: number) => {
     i = n; const s = STEPS[n], last = n === STEPS.length - 1, next = h('button', { type: 'button', className: 'main', textContent: last ? 'Start' : 'Next', onclick: () => (last ? close() : show(n + 1)) });

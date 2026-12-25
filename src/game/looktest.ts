@@ -72,17 +72,18 @@ import { makeInsidePanel, portAt, swing, PROFILE, type See } from './insidepanel
 import { makeMaking } from './makepage.ts';
 import { makeHallView } from './hall/view.ts';
 import { makeOf } from '../lib/game/make.ts';
-import { QTY, planOf, termsOf } from '../lib/game/making.ts';
+import { QTY, knownPlan, planOf, termsOf } from '../lib/game/making.ts';
+import { lostOf } from '../lib/game/path.ts';
 import { termsFor } from '../lib/game/helper.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
-import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, evaluate, fireOne, firstOf, maxExpected, review, tempOf, tubeMass, type Lot, type Order, type Review, type Shot as Fired } from '../lib/game/contract.ts';
+import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, evaluate, fireOne, firstOf, idOf, maxExpected, review, tempOf, tubeMass, type Lot, type Order, type Review, type Shot as Fired } from '../lib/game/contract.ts';
 import { explain as explainLoss } from '../lib/game/make.ts';
 import { GENERATOR, CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
 import { makeShade, type Shade } from './shade.ts';
 import { TONE_GLSL } from '../lib/game/tone.ts';
 import { CALL_SHARE, compare, faulty, sayLine, scoreOf, tally, weighed as pointsOf } from '../lib/game/score.ts';
-import { dayOf, holds, resultOf, sentOf, shareText } from '../lib/game/career.ts';
+import { dayOf, holds, resultOf, sameOrder, sentOf, shareText } from '../lib/game/career.ts';
 import { curveIn } from '../lib/game/daycurve.ts';
 import { shop } from './workshop.ts';
 import { missionOf } from '../lib/game/missions.ts';
@@ -1050,10 +1051,13 @@ function start() {
     works: () => toBench(), shop: () => board.open('workshop'), duel: () => duel.open(),
   }, howto = makeHowto((way) => ways[way](), { site, lesson: toLesson }); $('b-guide').onclick = () => howto.open();
   // the strip that says what to do now. It reads how the game stands, and never presses anything
-  const path = makePath($('path'), { found: () => (panel.sandbox ? null : panel.found), code: () => panel.order.code, delivered: () => board.career().done.length, moved: () => { refit(); wake(4); }, say, now: () => {
-    const o = panel.order, on = mode === 'range' && !!firing, f = firing, over = on && (range.burst || t >= (f!.burst?.t ?? Math.max(f!.burnTime, taken ? lastOf(taken.record) : 0)));
+  /** The points of the order on the bench, if this very motor has been delivered for it. The books are read again only when the motor or the delivery is another one. */
+  let gave: { d: MotorDesign; when: string; same: boolean } | null = null, took: MotorDesign | null = null;
+  const wonBy = () => { if (panel.sandbox) return null; const code = panel.order.code, q = board.career().done.find((r) => sameOrder(r, { code, v: GENERATOR })); if (!q) return null; if (took === D) return q.total; if (gave?.d !== D || gave.when !== q.when) { const m = readTaken().find((r) => r.code === code); gave = { d: D, when: q.when, same: !m || idOf(m.d) === idOf(D) }; } return gave.same ? q.total : null; };
+  const path = makePath($('path'), { found: () => (panel.sandbox ? null : panel.found), code: () => panel.order.code, delivered: () => board.career().done.length, moved: () => { refit(); wake(4); }, say, go: (to) => { if (to === (mode === 'range' ? mode : making ? 'make' : 'studio')) return false; go(to); return true; }, now: () => {
+    const o = panel.order, plan = making && !panel.sandbox ? knownPlan(D, batchOf()) : undefined, taken_ = !!rack.on && rack.done && $('debrief').classList.contains('won'); if (taken_) took = D; const on = mode === 'range' && !!firing, f = firing, over = on && (range.burst || t >= (f!.burst?.t ?? Math.max(f!.burnTime, taken ? lastOf(taken.record) : 0)));
     return { tab: mode === 'range' ? 'fire' : making ? 'make' : 'design', bench: !panel.sandbox ? 'contract' : panel.lesson ? 'lesson' : 'sandbox', goals: !!panel.lesson && $('b-check').classList.contains('main'), who: CUSTOMERS[o.customer as CustomerKey].name, qty: o.qty, lines: $('card').querySelectorAll('.lines details').length, row: panel.row && { ...panel.row, told: !!document.getElementById(`d-${panel.row.key}`) }, list: !!document.body.dataset.pick, own: shot === 'own',
-      call: panel.call ? 'locked' : boxes.map(([id]) => id).filter((id) => !readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '')), gone: !on ? 'no' : counting() ? 'count' : !over ? 'burning' : f!.burst || (unit && unit.end !== 'good' && unit.end !== 'short') || gone() ? 'lost' : 'held', batch: !rack.on ? null : !rack.done ? 'firing' : $('debrief').classList.contains('won') ? 'taken' : 'back' };
+      call: panel.call ? 'locked' : boxes.map(([id]) => id).filter((id) => !readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '')), gone: !on ? 'no' : counting() ? 'count' : !over ? 'burning' : f!.burst || (unit && unit.end !== 'good' && unit.end !== 'short') || gone() ? 'lost' : 'held', batch: !rack.on ? null : !rack.done ? 'firing' : taken_ ? 'taken' : 'back', won: wonBy(), draft: panel.draft, lost: plan ? lostOf(D, plan) : null, bid: panel.worth };
   } }); tips.hush = () => path.on;
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });

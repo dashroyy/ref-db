@@ -14,9 +14,9 @@ import { sayLine } from '../../lib/game/score.ts';
 
 export const PARTS = [
   { at: 0, still: 3.6, title: 'Win the order', say: 'A customer needs eight rocket motors. A rival wants the order too.' },
-  { at: 4.8, still: 9.25, title: 'Design the motor', say: 'You choose every part: the case, the fuel and its hole, the nozzle.' },
+  { at: 4.8, still: 9.25, title: 'Design the motor', say: 'You choose the case, the charge (the fuel), its port (the hole) and the nozzle.' },
   { at: 10.6, still: 13.25, title: 'Check it', say: 'Each line of the order is worked out. Red means: change the motor.' },
-  { at: 16.4, still: 19.6, title: 'Fire it', say: 'The fuel burns from the hole outwards. The gauges draw the push.' },
+  { at: 16.4, still: 19.6, title: 'Fire it', say: 'The charge burns from the port outwards. The gauges draw the push.' },
   { at: 22, still: 27.2, title: 'Deliver the batch', say: 'All eight are fired for the customer. A better bid brings a better medal.' },
 ], SECONDS = 27.6;
 
@@ -27,7 +27,7 @@ const motorAt = (p: Pens, d: MotorDesign, hx: number, y: number, k: number, o: {
 /** The short motor with its middle drawn out by `u` of what it lacks. The tube is the same all along, so only a slice of it is stretched. */
 function grown(p: Pens, hx: number, y: number, k: number, u: number) {
   const g = p.g, cut = hx - overall(SHORT).head * k, dx = GROW * k * u, part = (x: number, w: number, f: () => void) => { g.save(); g.beginPath(); g.rect(x, 0, w, 360); g.clip(); f(); motorAt(p, SHORT, hx, y, k); g.restore(); };
-  if (u <= 0) return void motorAt(p, SHORT, hx, y, k); part(-W, W + cut, () => {}); part(cut, dx + 0.5, () => { g.translate(cut, 0); g.scale(dx + 2, 1); g.translate(-cut, 0); }); part(cut + dx, W, () => g.translate(dx, 0));
+  if (u <= 0) return void motorAt(p, SHORT, hx, y, k); part(-W, W + cut + 0.8, () => {}); /* the pieces overlap a little, or a hairline shows between them */ part(cut, dx + 0.5, () => { g.translate(cut, 0); g.scale(dx + 2, 1); g.translate(-cut, 0); }); part(cut + dx - 0.8, W, () => g.translate(dx, 0));
 }
 /** The lines of a drawing, as somebody has drawn them on paper: every part as an outline. */
 let lines: Pt[][] | null = null; const outlines = () => (lines ??= [...solidsOf(SHORT).flatMap((s) => ((s.n ?? 1) > 1 ? [] : [s.outline, s.outline.map(([x, r]): Pt => [x, -r])])), ...chargeAt(SHORT, 0).map((c) => c.line)]);
@@ -61,7 +61,7 @@ function design(p: Pens, t: number, near: boolean) {
   if (fill < 1) { wire(p, HX, HY, HK, INK.acc, 1.1, edge); g.save(); g.beginPath(); g.rect(0, 0, edge, 360); g.clip(); motorAt(p, SHORT, HX, HY, HK); g.restore(); p.at(1 - ease(fill, 0.9, 1), () => { g.fillStyle = INK.acc; g.fillRect(edge - 0.7, HY - 62, 1.4, 124); }); return; }
   const m = motorAt(p, SHORT, hx, y, k, { apart: FAR * a }), R = 0.5 * SHORT.caseOd * k, size = near ? 22 : 16, end = 5.1, far = FAR * 70 * a, note = (at: number, s: string, sub: string, x: number, yy: number, tx: number, ty: number) => p.note(s, x, yy, tx, ty, { size, show: during(t, at, end, 0.45), ...(near ? {} : { sub }) });
   p.at(0.45 * a, () => { g.strokeStyle = INK.muted; g.lineWidth = 0.8; g.setLineDash([14, 4, 2, 4]); g.beginPath(); g.moveTo(14, y); g.lineTo(W - 14, y); g.stroke(); g.setLineDash([]); });
-  note(2.2, near ? 'Case' : 'Case', 'holds the pressure', m.X(-0.36 * SHORT.grainLength), y - R + 1, near ? 150 : 128, near ? 70 : 84); note(2.75, near ? 'Fuel' : 'Charge', 'the fuel, with a hole through it', m.X(0.08 * SHORT.grainLength), y - 0.62 * R, near ? 330 : 322, near ? 60 : 62); if (!near) note(3.3, 'Insulation', 'keeps the heat off the case', m.X(-0.2 * SHORT.grainLength), y + 0.955 * R, 196, 282);
+  note(2.2, near ? 'Case' : 'Case', 'holds the pressure', m.X(-0.36 * SHORT.grainLength), y - R + 1, near ? 150 : 128, near ? 70 : 84); note(2.75, near ? 'Charge, the fuel' : 'Charge', 'the fuel. The hole is its port', m.X(0.08 * SHORT.grainLength), y - 0.62 * R, near ? 330 : 322, near ? 60 : 62); if (!near) note(3.3, 'Insulation', 'keeps the heat off the case', m.X(-0.2 * SHORT.grainLength), y + 0.955 * R, 196, 282);
   note(3.85, 'Nozzle', 'turns pressure into speed', m.exit + 2.5 * far - 22, y + 0.5 * R, near ? 500 : 470, near ? 290 : 282);
 }
 const CK = 0.42, CX = 56, CY = 78;
@@ -70,7 +70,7 @@ function check(p: Pens, t: number, near: boolean) {
   p.at(1 - off, () => { all.forEach((l, i) => p.at(ease(t, 0.05 + 0.05 * i, 0.4 + 0.05 * i), () => {
     const at = 0.55 + 0.17 * i, seen = t > at, bad = !l.ok && !done, yy = top + step * i, u = ease(t, at, at + 0.25), glow = !l.ok ? (done ? 1 - ease(t, 4.7, 5.5) : ease(t, at, at + 0.3)) : 1 - ease(t, at + 0.05, at + 0.6); if (seen) p.at(0.16 * glow, () => { g.fillStyle = bad ? INK.bad : INK.good; g.fillRect(x0 - 10, yy, x1 - x0 + 20, step); });
     rule(p, x0 - 10, yy + step, x1 - x0 + 20, '#3b3e40'); if (seen) p.at(u, () => p.tick(x0 + 4, yy + step * 0.5, !bad, near ? 7 : 5.5)); else { g.strokeStyle = INK.muted; g.lineWidth = 1.2; g.strokeRect(x0, yy + step * 0.5 - 4, 8, 8); }
-    p.text(l.label, x0 + 24, yy + step * 0.66, { size, tone: seen && bad ? INK.bad : INK.ink, bold: seen && bad }); p.text(l.limit, x1, yy + step * 0.66, { size, tone: INK.muted, align: 'right' }); const drag = !l.ok && pull > 0 && !done; if (seen && !drag) p.at(u, () => p.text(!l.ok && done ? l.now : l.was, x1 - (near ? 124 : 104), yy + step * 0.66, { size, tone: bad ? INK.bad : INK.good, align: 'right', bold: true }));
+    p.text(l.label, x0 + 24, yy + step * 0.66, { size, tone: seen && bad ? INK.bad : INK.ink, bold: seen && bad }); p.text(l.limit, x1, yy + step * 0.66, { size, tone: INK.muted, align: 'right' }); const drag = !l.ok && pull > 0 && !done; if (seen && !drag) p.at(u, () => p.text(done ? l.now : l.was, x1 - (near ? 124 : 104), yy + step * 0.66, { size, tone: bad ? INK.bad : INK.good, align: 'right', bold: true }));
     if (drag) { const X = x1 - (near ? 230 : 190), L = near ? 104 : 86, v = Math.min(1, mix(l.share, 1.025, pull) * 0.82); g.fillStyle = '#2b2e30'; g.fillRect(X, yy + step * 0.42, L, 6); g.fillStyle = v >= 0.82 ? INK.good : INK.bad; g.fillRect(X, yy + step * 0.42, L * v, 6); g.fillStyle = '#fff'; g.fillRect(X + 0.82 * L - 0.8, yy + step * 0.42 - 3, 1.6, 12); }
   })); });
   grown(p, CX, y, CK, pull); const R = 0.5 * SHORT.caseOd * CK, tail = CX + (wide(SHORT) - 250) * CK + GROW * CK * pull, a = CX + 40; // the size that is changed: the length of the tube
@@ -89,7 +89,7 @@ function fires(p: Pens, t: number, near: boolean) {
   p.at(gone, () => { if (lit) smoke(p, x1 + 26, y, t - t0, power); const shake = power * 0.5; g.save(); g.translate(shake * Math.sin(t * 61), shake * Math.sin(t * 83)); const m = motorAt(p, GOOD, hx, y, k, { burn: lit ? u : null }); p.jet(m.exit - 2, y, m.exitR * 0.92, power, 250); g.restore();
     p.at(ease(t, t0, t0 + 0.05) * (1 - ease(t, t0 + 0.06, t0 + 0.5)) * 0.3, () => { g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ffd9a8'; g.fillRect(0, 0, W, 360); }); });
   sides(p, inn, 60); p.at(ease(t, 0.7, 1.2) * gone, () => { const box = near ? { x: 40, y: 268, w: 560, h: 76 } : { x: 78, y: 262, w: 484, h: 74 }; p.plot(box, f.frames.map((q) => [q.t, q.F / 1000]), { x: T, y: (1.12 * top) / 1000, to: lit ? u : 0, tone: INK.c2, dot: lit }); p.text('Thrust', box.x, box.y - 8, { size: near ? 19 : 14, tone: INK.muted }); });
-  p.at(during(t, 2.3, 5.1), () => p.note('It burns from the hole outwards', hx + wide(GOOD) * k * 0.36, y - 0.42 * R, near ? 216 : 210, near ? 36 : 52, { size: near ? 20 : 15, tone: INK.hot }));
+  p.at(during(t, 2.3, 5.1), () => p.note('It burns from the port outwards', hx + wide(GOOD) * k * 0.36, y - 0.42 * R, near ? 216 : 210, near ? 36 : 52, { size: near ? 20 : 15, tone: INK.hot }));
 }
 function delivers(p: Pens, t: number, near: boolean) {
   const g = p.g, inn = ease(t, 0, 0.5), floor = 286, D0 = 404, D1 = 566, D2 = 92, up = ease(t, 0.35, 1.5), roll = 600 * ease(t, 1, 3.7), k = 0.118, L = wide(GOOD) * k, rest = 1 - 0.55 * ease(t, 3.4, 4.1);

@@ -1,6 +1,6 @@
 // The design panel: the contract or the sandbox, the dimensions of the selected part, and the cross-section of the charge
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
-import { points as sayPoints } from '../lib/game/worth.ts';
+import { points as sayPoints, worthOf } from '../lib/game/worth.ts';
 import { shop } from './workshop.ts';
 import { CONTRACT, OPENING, burnBackOf, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, readDesign, review, setBolts, setField, sizeThroat, toContract, bidOf, linesOf, type Bid, type Line, type Order, type Review } from '../lib/game/contract.ts';
 import { CHOICES, choiceOf, choicesOf, nameOf, optionOf, goodMotor, sizesOf, wordsOf, type Choice, type SizeRow } from '../lib/game/options.ts';
@@ -240,6 +240,7 @@ export function makePanel(hooks: PanelHooks) {
   const scored = makeScored(() => ({ order, bid: bidNow(), misses: checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null, call: callOf(desk, order.code)?.points ?? null }));
   /** For the strip that says what to do now (path.ts): the row that a missed line has led to, and what the last check found, the first line to read first. */
   let atRow: { d: MotorDesign; part: Item; key: string; label: string } | null = null; const missing = new WeakMap<Review, { key: string; label: string }[]>();
+  let first_: { d: MotorDesign; o: Order; is: boolean } | null = null;
   const found = () => { if (!checked) return null; const { d, r } = checked; let m = missing.get(r); if (!m) missing.set(r, (m = (d === design ? missedOf(design, bb ?? burnBackOf(design), order, r) : r.checks.filter((c) => !c.pass)).map((c) => ({ key: c.key, label: c.label })))); return { id: r, missed: m, stale: d !== design }; };
   /** What the losses would cost in this batch, worked out between two pictures after a check that is met. The words of the hint lead to what they name. */
   let risk: { d: MotorDesign; t: string; r: Risky | null | undefined } | null = null;
@@ -400,6 +401,10 @@ export function makePanel(hooks: PanelHooks) {
     /** The review of the current design, made now if it has not been. */
     /** How many lines of the order the design misses, or null before the check. */
     get misses() { return checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; },
+    /** What the bid is worth on paper, once a check has met every line, and where most is left to win. */
+    get worth() { if (sandbox || checked?.d !== design || !checked.r.pass) return null; const b = bidNow(); return { points: worthOf(order, b), rival: worthOf(order, order.rival), most: mosts.get(b)?.key ?? null }; },
+    /** Is the motor still the first draft of the order, as it came? */
+    get draft() { if (first_?.d !== design || first_.o !== order) first_ = { d: design, o: order, is: !sandbox && sameDesign(design, startFor(order)) }; return first_.is; },
     get found() { return found(); }, get row() { return atRow && atRow.d === design && atRow.part === part ? { key: atRow.key, label: atRow.label } : null; },
     /** The missed lines in the order in which to read them: a burst first. */
     missed() { const r = this.review(); return missedOf(design, bb ?? burnBackOf(design), order, r); },

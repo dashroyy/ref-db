@@ -33,3 +33,9 @@ test('it can be skipped and paused, runs once, stands still for reduced motion, 
   const src = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8'), page = src('opening.ts'), guide = src('guide.ts'), look = src('looktest.ts');
   assert.match(page, /loop: false/); assert.match(page, /'Skip'/); assert.match(page, /'Pause'/); assert.match(page, /prefers-reduced-motion/); assert.match(guide, /!seen\(\) && !known\(\)/); assert.match(look, /live, \(\) => board\.career\(\)\.done\.length > 0\)/); assert.match(look, /!manual && !location\.hash\) guide\.first\(\)/);
 });
+
+test('after the change every line of the film shows the value of the new motor, so a longer charge is seen to cost something elsewhere', () => {
+  const values = (d: MotorDesign) => review(d, undefined, CONTRACT).checks.map((c) => c.value), was = values(SHORT), now = values(GOOD); assert.ok(was.filter((v, i) => v !== now[i]).length >= 3, 'more than the one line moves');
+  const drawn = (t: number) => { const words = new Set<string>(), s = openScene(false); s.draw(pens(sheet(words) as unknown as CanvasRenderingContext2D, t, s.seconds)); return words; }, before = drawn(PARTS[2].at + 2.4), after = drawn(PARTS[2].at + 5);
+  for (const [i, v] of was.entries()) assert.ok(before.has(v), v); for (const [i, v] of now.entries()) { assert.ok(after.has(v), v); if (was[i] !== v) assert.ok(!after.has(was[i]), was[i]); }
+});

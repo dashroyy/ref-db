@@ -2,16 +2,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CONTRACT, SANDBOX, linesOf, type Extra, type Order } from '../src/lib/game/contract.ts';
-import { MEANS, STEPS, followed, pathOf, type Here } from '../src/lib/game/path.ts';
+import { TIPS } from '../src/lib/game/begin.ts';
+import { CONTRACT, SANDBOX, burnBackOf, linesOf, setField, type Extra, type Order } from '../src/lib/game/contract.ts';
+import { setMake } from '../src/lib/game/make.ts';
+import { planOf, termsOf } from '../src/lib/game/making.ts';
+import { MISSIONS } from '../src/lib/game/missions.ts';
+import type { MotorDesign } from '../src/lib/game/motor.ts';
+import { startFor } from '../src/lib/game/orders.ts';
+import { worthOf } from '../src/lib/game/worth.ts';
+import { MEANS, STEPS, followed, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), page = src('pages/game/index.astro'), strip = src('game/path.ts'), code = ['looktest', 'panel', 'advise', 'rack', 'picker', 'callhelp', 'makepage', 'path'].map((f) => src(`game/${f}.ts`)).join('\n');
 const BURST = { key: 'burst', label: 'Burst ÷ maximum expected' }, HEAT = { key: 'heat', label: 'Case behind insulation' };
-const at = (o: Partial<Here> = {}): Here => ({ tab: 'design', bench: 'contract', who: 'Halden Dynamics', qty: 8, lines: 6, read: false, missed: null, stale: false, row: null, list: false, tries: 0, made: false, call: ['c-peak', 'c-time', 'c-imp'], own: true, gone: 'no', batch: null, ...o });
+const at = (o: Partial<Here> = {}): Here => ({ tab: 'design', bench: 'contract', who: 'Halden Dynamics', qty: 8, lines: 6, read: false, missed: null, stale: false, row: null, list: false, tries: 0, made: false, call: ['c-peak', 'c-time', 'c-imp'], own: true, gone: 'no', batch: null, nth: 0, won: null, lost: null, bid: null, seen: [], draft: true, asked: false, touch: false, ...o });
+const lost = (key: Lost['key'], o: Partial<Lost> = {}): Lost => ({ key, wound: false, share: '3.0%', any: '29%', few: false, ...o }), CAUSES: Lost['key'][] = ['flaw', 'charge', 'design', 'heat', 'short', 'undelivered'];
 /** Every state that the page can report, the ones that make no sense too. */
 function* all(): Generator<Here> {
   for (const tab of ['design', 'make', 'fire'] as const) for (const bench of ['contract', 'sandbox', 'lesson'] as const) for (const missed of [null, [], [BURST], [HEAT, BURST]]) for (const stale of [false, true]) for (const read of [false, true]) for (const made of [false, true]) for (const call of [['c-peak', 'c-time', 'c-imp'], ['c-imp'], [], 'locked'] as Here['call'][]) for (const gone of ['no', 'count', 'burning', 'held', 'lost'] as const) for (const batch of [null, 'firing', 'taken', 'back'] as const) for (const own of [true, false])
-    for (const row of [null, { key: 'rear.share', label: 'Length of that port', told: true }]) for (const list of [false, true]) for (const tries of [0, 3]) yield at({ tab, bench, missed, stale, read, made, call, gone, batch, own, row, list, tries });
+    for (const row of [null, { key: 'rear.share', label: 'Length of that port', told: true }]) for (const list of [false, true]) for (const tries of [0, 3]) yield at({ tab, bench, missed, stale, read, made, call, gone, batch, own, row, list, tries, draft: read && own, asked: made, touch: stale });
+  for (const tab of ['design', 'make', 'fire'] as const) for (const missed of [null, [], [BURST]]) for (const stale of [false, true]) for (const call of [[], 'locked'] as Here['call'][]) for (const gone of ['no', 'burning', 'held'] as const) for (const batch of [null, 'taken'] as const) for (const nth of [0, 1, 2, 7]) for (const won of [null, 50]) for (const made of [false, true])
+    for (const l of [null, lost('charge', { any: 'below 1.4%', few: true }), ...CAUSES.map((k) => lost(k)), lost('flaw', { wound: true })]) for (const points of [22.7, 65.3]) for (const seen of [[], ['bid 22.7', ...CAUSES.map((k) => `lost ${k}`)]]) yield at({ tab, missed, stale, read: true, made, call, gone, batch, nth, won, lost: l, bid: missed?.length === 0 && !stale ? { points, rival: 45, most: 'reliability' } : null, seen });
 }
 
 test('in every state there is one short sentence, and a deed that names a place, or something to wait for', () => {
@@ -27,13 +37,46 @@ test('the way of a first contract, one deed after the other', () => {
   assert.equal(step({}), 'order #card .lines'); assert.equal(step({ read: true }), 'check #b-check');
   assert.equal(step({ read: true, missed: [BURST, HEAT] }), "change #card [data-k='cure-burst'] button:not(.ask)"); assert.equal(step({ read: true, missed: [BURST], row: { key: 'wall', label: 'Wall' } }), 'change #f-wall');
   assert.equal(step({ read: true, missed: [BURST], stale: true }), 'check #b-check'); assert.equal(step({ read: true, missed: [BURST], tries: 3 }), "change #card [data-k='ask-burst']");
-  assert.equal(step(met), 'make [data-go=make]'); assert.equal(step({ ...met, tab: 'make', made: true }), 'make #b-range'); assert.equal(step({ ...met, made: true }), 'call #b-range');
+  assert.equal(step(met), 'make [data-go=make]'); assert.equal(step({ ...met, tab: 'make', made: true, lost: lost('charge') }), "make #making .choice[data-k='charge'] fieldset"); assert.equal(step({ ...met, tab: 'make', made: true, lost: lost('charge'), seen: ['lost charge'] }), 'make #b-range'); assert.equal(step({ ...met, made: true }), 'call #b-range');
   assert.equal(step({ ...met, tab: 'fire' }), 'call #c-peak'); assert.equal(step({ ...met, tab: 'fire', call: ['c-imp'] }), 'call #c-imp'); assert.equal(step({ ...met, tab: 'fire', call: [] }), 'fire #b-fire');
   assert.equal(step({ ...met, tab: 'fire', call: 'locked', gone: 'held' }), 'deliver #b-batch'); assert.equal(step({ ...met, tab: 'fire', batch: 'taken' }), 'null #b-next'); assert.equal(pathOf(at({ ...met, batch: 'taken' })).done.length, STEPS.length);
 });
 
+test('on Make the strip first shows what most motors are lost to and the rows that deal with it, then the range, and names no row to take', () => {
+  const on = (o: Partial<Here>) => pathOf(at({ tab: 'make', made: true, read: true, missed: [], ...o })), groups = { flaw: 'look', charge: 'charge', undelivered: 'proof' } as Record<string, string>;
+  for (const k of CAUSES) { const q = on({ lost: lost(k) }), g = groups[k]; assert.equal(q.next, 'Next'); assert.equal(q.mark, `lost ${k}`); assert.match(q.say, /^Most losses come from .*: 3\.0% of all motors\./); assert.ok(!/X-ray|borescope|ultrasonic|penetrant|cheap|better|£|take\b/i.test(q.say), q.say); assert.ok(g ? q.at[0].includes(`[data-k='${g}']`) : !q.at.some((s) => s.includes('.choice')), q.at[0]); assert.deepEqual(on({ lost: lost(k), seen: [`lost ${k}`] }).at, ['#b-range']); assert.ok(on({ lost: lost(k), seen: ['lost none'] }).next, 'another cause is told again'); }
+  const few = on({ lost: lost('charge', { any: '9.8%', few: true }) }); assert.match(few.say, /^The chance to lose a motor of this batch is low: 9\.8%\./); assert.deepEqual(few.at, ['#b-range']); assert.ok(!few.next); assert.ok(!on({}).at.includes('#b-range'), 'not on to the range before the plan is there');
+  const d = startFor(CONTRACT), of = (e: MotorDesign) => lostOf(e, planOf(e, burnBackOf(e), termsOf(null, CONTRACT))), now = of(setField(setField(d, 'wall', 0.9), 'insulation', 2.2)); assert.equal(now.key, 'charge'); assert.ok(!now.few && /^\d/.test(now.share)); assert.ok(of(setMake(setField(setField(d, 'wall', 0.9), 'insulation', 2.2), { charge: 'xray' })).few, 'with an X-ray the strip goes on');
+});
+
+test('from the second contract on the strip says what the bid is worth against the rival, and where the points are, until it beats him', () => {
+  const on = (points: number, o: Partial<Here> = {}) => pathOf(at({ nth: 1, read: true, missed: [], bid: { points, rival: 45, most: 'mass' }, ...o }));
+  const low = on(22.7); assert.equal(low.say, 'Every line is met, for 22.7 points. The rival has 45.0. Most is left to win in the mass.'); assert.equal(low.at[0], '#state .most', 'the sentence with all its rows, not one of them'); assert.equal(low.next, 'Next'); assert.equal(on(22.7, { seen: [low.mark!] }).step, 'make'); assert.equal(on(30, { seen: [low.mark!] }).step, 'change', 'a new bid is told again'); assert.equal(on(65.3).step, 'make'); assert.match(on(65.3).say, /65\.3 points\. The rival has 45\.0\. Next:/);
+  assert.equal(pathOf(at({ read: true, missed: [], bid: { points: 22.7, rival: 45, most: 'mass' } })).say, 'Every line is met. Next: how the motors are made and inspected.', 'the first contract has enough to tell'); for (const m of MISSIONS.slice(0, 3)) assert.equal(worthOf(m.order, m.order.rival).toFixed(1), '45.0');
+});
+
+test('a contract that is delivered is over, for this very motor: every step is ticked and the pointer goes to the next one', () => {
+  for (const tab of ['design', 'make', 'fire'] as const) for (const missed of [null, []]) { const q = pathOf(at({ tab, won: 50, nth: 1, call: 'locked', read: true, missed, gone: tab === 'fire' ? 'held' : 'no' })); assert.equal(q.say, 'This contract is delivered, for 50 points. The next one waits under Contracts, in the campaign.'); assert.deepEqual(q.at, ['#b-board']); assert.equal(q.done.length, STEPS.length); assert.equal(q.step, null); }
+  assert.equal(pathOf(at({ won: null, nth: 1, call: 'locked', read: true, missed: [] })).step, 'deliver', 'a motor that was changed since can be delivered again'); assert.match(src('game/looktest.ts'), /idOf\(m\.d\) === idOf\(D\)/);
+  assert.match(pathOf(at({ batch: 'taken', nth: 1 })).say, /The next contract waits\.$/); assert.match(pathOf(at({ batch: 'taken', nth: 2 })).say, /Guide brings this strip back\.$/);
+});
+
+test('the strip says nothing that is not so: after a reload, on Make, in a lesson, for a finger, and once the question has been asked', () => {
+  const say = (o: Partial<Here>) => pathOf(at({ read: true, ...o })).say, first = (o: Partial<Here>) => pathOf(at({ read: true, ...o })).at[0];
+  assert.match(say({ draft: true }), /this first draft/); assert.ok(!/draft|changed/.test(say({ draft: false }))); assert.match(say({ draft: false }), /not checked since the page was opened/);
+  for (const o of [{ call: 'locked' }, { gone: 'held' }] as Partial<Here>[]) { assert.match(say({ tab: 'fire', ...o }), /not checked since the page was opened/); assert.ok(!/changed/.test(say({ tab: 'fire', ...o }))); assert.match(say({ tab: 'fire', missed: [], stale: true, ...o }), /has changed since its check/); }
+  for (const missed of [[BURST], [HEAT, BURST]]) for (const row of [null, { key: 'wall', label: 'Wall' }]) for (const tries of [0, 3]) { assert.equal(first({ tab: 'make', missed, row, tries }), '[data-go=studio]'); assert.match(say({ tab: 'make', missed, row, tries }), /Design/); } assert.equal(first({ tab: 'make', read: false }), '[data-go=studio]'); assert.ok(!/These \d lines/.test(say({ tab: 'make', read: false })));
+  assert.equal(first({ missed: [BURST], tries: 3 }), "#card [data-k='ask-burst']"); assert.equal(first({ missed: [BURST], tries: 3, asked: true }), "#card [data-k='cure-burst'] button:not(.ask)"); for (const h of all()) assert.ok(!/“Change”/.test(pathOf(h).say));
+  for (const gone of ['no', 'count', 'burning', 'held'] as const) for (const goals of [false, true]) assert.ok(!/goal|lesson/i.test(say({ tab: 'fire', bench: 'lesson', gone, goals })), 'the goals stand on Design');
+  assert.equal(say({ missed: [], list: true, touch: true }), TIPS.list.touch); assert.match(say({ missed: [], list: true }), /^Point at/);
+});
+
+test('a press on a step goes to its tab and shows its place there', () => {
+  for (const s of STEPS) assert.ok(page.includes(`data-go="${s.tab}"`) && s.at.at(-1) === `[data-go=${s.tab}]`, s.key); assert.match(strip, /if \(hooks\.go\(s\.tab\)\)/); assert.match(strip, /`\$\{no \+ 1\} of \$\{STEPS\.length\} · \$\{STEPS\[no\]\.name\}`/);
+});
+
 test('who goes another way is led back: a motor that misses a line is not sent on, wherever the player stands', () => {
-  for (const h of all()) if (h.bench === 'contract' && h.own && !h.batch && !h.list && (h.missed === null || h.missed.length || h.stale) && h.gone !== 'count' && h.gone !== 'burning') { const q = pathOf(h); assert.ok(['order', 'check', 'change'].includes(q.step!), `${q.step}: ${q.say}`); assert.ok(!q.at.some((s) => /b-fire|b-batch|b-range/.test(s)), q.say); }
+  for (const h of all()) if (h.bench === 'contract' && h.own && !h.batch && !h.list && (h.missed === null || h.missed.length || h.stale) && (h.won === null || h.missed?.length || h.stale) && h.gone !== 'count' && h.gone !== 'burning') { const q = pathOf(h); assert.ok(['order', 'check', 'change'].includes(q.step!), `${q.step}: ${q.say}`); assert.ok(!q.at.some((s) => /b-fire|b-batch|b-range/.test(s)), q.say); }
   assert.equal(pathOf(at({ tab: 'fire', missed: [BURST] })).at[0], '#call-warn .missed button'); assert.equal(pathOf(at({ tab: 'fire' })).at[0], '#call-warn button');
   assert.equal(pathOf(at({ bench: 'sandbox' })).at[0], '#m-contract'); assert.equal(pathOf(at({ tab: 'fire', own: false, gone: 'held' })).at[0], '#s-own');
 });
@@ -60,8 +103,8 @@ test('every place of the pointer is on the page', () => {
   assert.ok(seen.size > 25);
 });
 
-test('the strip is there until the first batch is accepted, unless it was closed, and never presses a button', () => {
-  assert.equal(followed(0, null), true); assert.equal(followed(1, null), false); assert.equal(followed(0, 'off'), false); assert.equal(followed(3, 'on'), true);
+test('the strip is there until the second batch is accepted, unless it was closed, and never presses a button', () => {
+  assert.equal(followed(0, null), true); assert.equal(followed(1, null), true); assert.equal(followed(2, null), false); assert.equal(followed(1, 'off'), false); assert.equal(followed(0, 'off'), false); assert.equal(followed(3, 'on'), true);
   assert.ok(!/\.click\(\)|dispatchEvent/.test(strip)); assert.match(strip, /prefers-reduced-motion/);
 });
 
