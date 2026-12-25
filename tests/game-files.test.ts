@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTrace, reduceFiring } from '../src/lib/firing.ts';
 import { apart } from '../src/lib/game/apart.ts';
-import { CONTRACT, SANDBOX, burnBackOf, nameIt, setField, setPort } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, burnBackOf, nameIt, review, setField, setPort } from '../src/lib/game/contract.ts';
 import { COLUMNS, calculatorFor, designOf, fileName, linesFor, numbersIn, resultFile, safe, traceFile, warmFile, type Shown, type Source } from '../src/lib/game/files.ts';
 import { readLink } from '../src/lib/game/link.ts';
 import { planOf, termsOf } from '../src/lib/game/making.ts';
@@ -12,7 +12,7 @@ import { P_AMB, fire, type FiringConditions, type MotorDesign } from '../src/lib
 import { choiceOf, randomMotor } from '../src/lib/game/options.ts';
 import { GENERATOR } from '../src/lib/game/orders.ts';
 import { RIG, onTheStand, reportRows } from '../src/lib/game/record.ts';
-import { resultsOf } from '../src/lib/game/results.ts';
+import { resultsOf, shownRows } from '../src/lib/game/results.ts';
 import { stepAt } from '../src/lib/game/sweep.ts';
 import { withSure } from '../src/lib/game/sure.ts';
 
@@ -83,4 +83,14 @@ test('the names of the files', () => {
 test('the motor over temperature as a file: a line for each firing, and after a burst only the pressure', () => {
   const weak = { ...SANDBOX, wall: 0.65 }, bb = burnBackOf(weak), steps = [-40, 20, 60].map((T) => stepAt(weak, bb, T)); assert.deepEqual(steps.map((s) => s.burst), [false, false, true], 'it bursts when it is hot'); const lines = warmFile(src(weak), steps).trimEnd().split('\n').filter((l) => !l.startsWith('#'));
   assert.equal(lines[0], 'temperature (deg C),peak pressure (MPa),mean thrust (kN),action time (s),total impulse (kN s),burst (1 is yes)'); assert.equal(lines.length, 4); for (const [i, s] of steps.entries()) { const c = lines[i + 1].split(','); assert.equal(c.length, 6); assert.equal(+c[0], s.tempC); near(+c[1], s.peak, 1e-3); assert.equal(c[5], s.burst ? '1' : '0'); if (s.burst) assert.deepEqual(c.slice(2, 5), ['', '', '']); else near(+c[2], s.thrust, 1e-3); }
+});
+
+test('a file gives the propellant the name that the page gives it', () => {
+  const file = (more: object) => { const m = fired({ ...SANDBOX, propellant: 'c', ...more }); return resultFile(m.s, [], null, 'x'); }, burn = { r7: 9, n: 0.3 };
+  assert.match(file({ burn, mixName: 'Brisk 9' }), /"?Propellant, kind"?,Brisk 9/); assert.match(file({ burn }), /"?Propellant, kind"?,"Propellant C, changed"/); assert.match(file({}), /"?Propellant, kind"?,Propellant C\b(?!, changed)/); assert.match(file({ burn, mixName: '=1+1' }), /"?Propellant, kind"?,'=1\+1/);
+});
+
+test('before the check neither the page nor the file gives the burning area, a line of the order', () => {
+  const d = SANDBOX, bb = burnBackOf(d), r = review(d, bb), rows = resultsOf({ d, f: r.nominal, bb, tempC: 20, dry: r.mass.dry }), area = `reaches the case: ${r.nominal.areaRatio.toFixed(2)}.`;
+  assert.ok(JSON.stringify(shownRows(rows, false)).includes(area), 'after the check it is there'); const shut = shownRows(rows, true); assert.ok(!JSON.stringify(shut).includes('Burning area, largest')); assert.ok(shut.some((q) => q.hidden) && shut.length === rows.length); assert.ok(!resultFile(fired(d).s, shut, null, 'x').includes('Burning area, largest'));
 });

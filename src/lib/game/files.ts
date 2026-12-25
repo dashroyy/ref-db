@@ -14,7 +14,7 @@ import type { Apart } from './apart.ts';
 import { linkOf } from './link.ts';
 import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { THROAT_WEAR, T_REF, exitLoss, nozzlesOf, propOf, type FiringConditions, type MotorDesign } from './motor.ts';
-import { PART_NAMES, choicesOf, optionOf, readSize, sizesOf, type Part } from './options.ts';
+import { PART_NAMES, choicesOf, nameOf, readSize, sizesOf, type Part } from './options.ts';
 import { GENERATOR } from './orders.ts';
 import { csvOf, type Recording, type Report } from './record.ts';
 import type { Row } from './results.ts';
@@ -35,7 +35,7 @@ export function designOf(d: MotorDesign): (Fact & { part: string })[] {
   const m = makeOf(d), b = d.bolts, out: (Fact & { part: string })[] = [];
   for (const key of Object.keys(PART_NAMES) as Part[]) {
     const part = PART_NAMES[key], had = new Set<string>(), add = (label: string, v: string | number, unit = '') => { const s = label === part ? 'kind' : had.has(label) ? `number of ${low(label)}` : low(label); had.add(label); out.push({ part, label: s, v, unit }); };
-    for (const c of choicesOf(key, d)) add(c.label, optionOf(c, d).name); for (const z of sizesOf(key, d, true)) add(z.label, readSize(d, z.key), z.unit);
+    for (const c of choicesOf(key, d)) add(c.label, nameOf(c, d)); for (const z of sizesOf(key, d, true)) add(z.label, readSize(d, z.key), z.unit);
     if (key === 'case') { add('Made by', ROUTES[m.route].name); add('Inspected by', LOOKS[m.look].name); add('Proof test ÷ hottest peak', m.proof ? +m.proof.toFixed(2) : 'none'); }
     if (key === 'charge') add('Inspected by', CHARGE_LOOKS[m.charge].name);
     if (key === 'bolts' && b && (d.joint ?? 'flange') === 'flange') { add('Number', b.n); add('Size', `M${b.size}`); add('Class', b.cls); }

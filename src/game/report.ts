@@ -2,7 +2,7 @@
 // small change of each size would do, and saved designs side by side.
 import { CONTRACT, caseLimit, type Order } from '../lib/game/contract.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
-import { heldOf, losses, resultsOf, whatIfSteps, type Change, type Effect, type Of, type Row } from '../lib/game/results.ts';
+import { heldOf, losses, resultsOf, shownRows, whatIfSteps, type Change, type Effect, type Of } from '../lib/game/results.ts';
 import { withSure } from '../lib/game/sure.ts';
 import { termsOf } from '../lib/game/making.ts';
 import { minus } from '../lib/game/words.ts';
@@ -40,9 +40,8 @@ export function makeWindow(id: string, title: string) {
 export function makeReport(hooks: ReportHooks) {
   const win = makeWindow('report', 'Full results'); let tab: Tab = 'results', job = 0, page: Tab | null = null, known: { d: MotorDesign; sandbox: boolean; by: number; o: Order; rows: Change[] } | null = null, by = 0.05, terms: Order = CONTRACT; // terms: whose temperatures and limits count
   const link = (p: string) => h('a', { href: `${hooks.site}${p}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page');
-  const flip = (rows: Row[], hide: boolean) => rows.map((r) => (r.margin && hide ? { ...r, value: '–', mark: undefined, hidden: true } : { ...r, hidden: false }));
 
-  const rowsOf = (n: Now) => { const hide = !n.sandbox && !n.checked; return withSure(flip(resultsOf({ ...n, report: n.plan.report, read: undefined } as Of).filter((r) => !['Test report', 'The stand and the chamber'].includes(r.group)), hide), n, hide); }; // the readings of the stand have a sheet of their own
+  const rowsOf = (n: Now) => { const hide = !n.sandbox && !n.checked; return withSure(shownRows(resultsOf({ ...n, report: n.plan.report, read: undefined } as Of).filter((r) => !['Test report', 'The stand and the chamber'].includes(r.group)), hide), n, hide); }; // the readings of the stand have a sheet of their own
   /** Everything on these pages in one file for a spreadsheet, as they show it now. The steps from the prediction to the reading take a moment. */
   const table = (n: Now) => { const name = 'Save the table', b = h('button', { type: 'button', textContent: name, title: 'A CSV file for a spreadsheet: the design, the conditions and every result with its meaning', onclick: () => { if (b.textContent !== name) return; b.textContent = 'Working it out…'; partOf(n, () => true, (a) => { saveFile(fileName(n.src, `${n.no ? `No${n.no}_` : ''}results`, n.src.tempC), resultFile(n.src, [...rowsOf(n), ...reportRows(n.plan.report, n.taken?.report)], a, n.when)); b.textContent = 'Saved'; setTimeout(() => (b.textContent = name), 2500); }); } }); return b; };
   const results = (n: Now) => {
