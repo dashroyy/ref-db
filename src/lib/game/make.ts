@@ -60,8 +60,8 @@ export interface Method { name: string; about: string; page: string; cost: numbe
 export const LOOKS: Record<Look, Method> = {
   none: { name: 'None', about: 'Nothing is looked for. A weld then counts for less of the metal.', page: 'make/ndt', cost: 0, days: [0, 0] },
   pt: { name: 'Penetrant', about: 'A dye shows flaws that are open to a surface, and no others. A weld still counts for less of the metal.', page: 'make/ndt', cost: 50, days: [1, 0.04] },
-  rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: 90% of those deeper than 0.7 of the wall. Good for a thin wall.', page: 'make/ndt', cost: 180, days: [2, 0.1] },
-  ut: { name: 'Ultrasonic', about: 'Finds 90% of the flaws deeper than 0.76 mm, whatever the wall. Good for a thick wall.', page: 'make/ndt', cost: 160, days: [2, 0.08] },
+  rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: at least 90% of those deeper than 0.7 of the wall. Good for a thin wall.', page: 'make/ndt', cost: 180, days: [2, 0.1] },
+  ut: { name: 'Ultrasonic', about: 'Finds at least 90% of the flaws deeper than 0.76 mm, whatever the wall. Good for a thick wall.', page: 'make/ndt', cost: 160, days: [2, 0.08] },
   both: { name: 'X-ray and ultrasonic', about: 'What one misses, the other may find.', page: 'make/ndt', cost: 340, days: [4, 0.18] },
 };
 /** The proof factors to choose from. The site recommends none: a contract says which one it wants. */
@@ -196,17 +196,21 @@ const either = (p: number[]) => 1 - p.reduce((q, v) => q * (1 - v), 1);
 export const chanceOf = (l: Look, f: Pick<CaseFlaw, 'a' | 'open'>, wall: number) => either(eyes(l).map((e) => eyeChance(e, f, wall)));
 const sees = (l: Look, f: CaseFlaw, wall: number) => eyes(l).some((e) => f.u[e] < eyeChance(e, f, wall)), seesLoss = (l: Look, c: CaseTruth) => c.loss > 0 && eyes(l).some((e) => c.u[e] < lossChance(e, c.loss));
 /** The depth of flaw that the inspection finds 9 times out of 10, mm, or the whole wall if nobody looks inside it. One in ten of that size is missed, and more of the smaller ones. Null for a wound case. */
-export function missedBy(d: MotorDesign, l: Look = makeOf(d).look) { if (isWound(d)) return null; const e = eyes(l).filter((q) => q !== 'pt'); return Math.min(d.wall, ...e.map((q) => a90(q, d.wall))); }
+export function missedBy(d: MotorDesign, l: Look = makeOf(d).look) { if (isWound(d)) return null; const e = eyes(l).filter((q) => q !== 'pt'); return Math.min(d.wall, ...(e.length > 1 ? [together(l, d.wall)] : e.map((q) => a90(q, d.wall)))); }
+/** The same for two inspections of one wall. What one misses the other may still find, so together they reach 9 in 10 at a smaller depth than the better of the two alone. */
+const together = (l: Look, wall: number) => { let lo = 0, hi = Math.min(...eyes(l).map((q) => a90(q, wall))); for (let i = 0; i < 40; i++) { const a = (lo + hi) / 2; if (chanceOf(l, { a, open: false }, wall) < 0.9) lo = a; else hi = a; } return hi; };
 export const usualShape = (m: Make) => (ROUTES[m.route].flat[0] + ROUTES[m.route].flat[1]) / 2;
-/** The depth, mm, at which a flaw of the usual shape fails this case at a pressure and temperature. The whole wall if none of up to 0.9 of the wall does. */
-function deepest(d: MotorDesign, m: Make, p: number, T: number) {
-  const ri = caseRi(d), s = d.uts * realShare(matOf(d), m.route), sf = hoopLame(p, ri, ri + d.wall), k = kicAt(d, m, T), ac = usualShape(m), fails = (a: number) => flawStress(a, ac, d.wall, ri, s, k) <= sf;
+/** The longest flaw that a route leaves, depth ÷ half-length. It bursts a wall sooner than one of the usual shape, and also a wall that no flaw of the usual shape bursts. */
+export const longShape = (m: Make) => ROUTES[m.route].flat[0];
+/** The depth, mm, at which a flaw of the shape `ac` fails this case at a pressure and temperature. The whole wall if none of up to 0.9 of the wall does. */
+function deepest(d: MotorDesign, m: Make, p: number, T: number, ac = usualShape(m)) {
+  const ri = caseRi(d), s = d.uts * realShare(matOf(d), m.route), sf = hoopLame(p, ri, ri + d.wall), k = kicAt(d, m, T), fails = (a: number) => flawStress(a, ac, d.wall, ri, s, k) <= sf;
   if (!fails(0.9 * d.wall)) return d.wall; let lo = 0, hi = 0.9 * d.wall; for (let i = 0; i < 30; i++) { const a = (lo + hi) / 2; if (fails(a)) hi = a; else lo = a; } return hi;
 }
 /** The smallest flaw that would burst this case in a firing, cold or hot, mm. Null for a wound case, which has no single crack. */
-export const criticalFlaw = (d: MotorDesign, b: Basis) => (isWound(d) ? null : Math.min(...b.temps.map((T, i) => deepest(d, makeOf(d), b.peak[i], T))));
+export const criticalFlaw = (d: MotorDesign, b: Basis, ac?: number) => (isWound(d) ? null : Math.min(...b.temps.map((T, i) => deepest(d, makeOf(d), b.peak[i], T, ac))));
 /** The largest flaw that can pass the proof test, mm. Null without a test, and for a wound case. */
-export const proofLeaves = (d: MotorDesign, b: Basis) => { const m = makeOf(d); return m.proof && !isWound(d) ? deepest(d, m, m.proof * b.hotPeak, T_REF) : null; };
+export const proofLeaves = (d: MotorDesign, b: Basis, ac?: number) => { const m = makeOf(d); return m.proof && !isWound(d) ? deepest(d, m, m.proof * b.hotPeak, T_REF, ac) : null; };
 /** The proof factor at which a nominal case would be stretched for good (SITE: Fty of the library against the Lamé stress at the bore), and at which it, or its domes, would burst. */
 export function proofLimits(d: MotorDesign, b: Basis) {
   const m = makeOf(d), q = TOUGH[matOf(d)], ri = caseRi(d), s = { wall: 1, strength: realShare(matOf(d), m.route) / d.jointEff }, w = wallStrengths(d, s); return { yields: q ? pLame(q.fty * realShare(matOf(d), m.route), ri, ri + d.wall) / b.hotPeak : Infinity, bursts: Math.min(w.case, w.dome) / b.hotPeak };
