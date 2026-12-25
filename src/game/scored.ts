@@ -1,0 +1,26 @@
+// How an order is scored: a table with the player's own bid beside that of the rival, a sentence for each line, and the rules in full behind it.
+import { CALL_SAYS, scoreRows } from '../lib/game/begin.ts';
+import { MEDALS, mayLose } from '../lib/game/score.ts';
+import type { Bid, Order } from '../lib/game/contract.ts';
+import { rulesList } from './board.ts';
+import { h } from './dom.ts';
+import { makeWindow } from './report.ts';
+
+/** `misses`: how many lines of the order the design misses, or null before the check. `call`: the points of the first firing, or null before it. */
+export interface Scored { order: Order; bid: Bid; misses: number | null; call: number | null }
+
+export function makeScored(now: () => Scored) {
+  document.body.append(h('dialog', { id: 'scored', className: 'win' })); const win = makeWindow('scored', 'How it is scored');
+  const paint = () => {
+    const { order: o, bid, misses, call } = now(), { rows, bid: four, share, total } = scoreRows(o, bid, call), HEAD = ['Counts', 'Yours', 'Rival', 'Points'];
+    const row = (name: string, say: string, cells: (string | [string, string])[], c = '') => h('tr', { className: c }, h('th', { scope: 'row' }, name, h('small', {}, say)), ...cells.map((v, i) => h('td', { className: `n ${typeof v === 'string' ? '' : v[1]}`, 'data-t': HEAD[i] }, typeof v === 'string' ? v : v[0])));
+    win.body.replaceChildren(
+      h('p', {}, `Your bid stands against that of a rival. A line as good as the rival’s brings 50 points, a better one more, a worse one less. The points count only when the design meets every line of the order${misses === null ? ', and this one is not checked yet' : misses ? `, and this one misses ${misses}` : '. This one does'}.`),
+      h('table', { className: 'scored' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'What the customer weighs'), ...HEAD.map((t) => h('th', { scope: 'col', className: 'n' }, t)))),
+        h('tbody', {}, ...rows.map((r) => row(r.name, r.say, [`${r.counts}%`, r.better ? [r.yours, 'ok'] : r.yours, r.rivals, r.points.toFixed(0)]))),
+        h('tfoot', {}, row('Your bid', 'The four lines together, each by what it counts.', [`${share}%`, '', '50', String(four)]), row('Your call', CALL_SAYS, [`${100 - share}%`, call === null ? 'not yet' : 'made', '–', call === null ? '–' : call.toFixed(0)]), row('Score', call === null ? 'On paper, without your call.' : 'With your call.', ['', '', '', `${total} of 100`], 'total'))),
+      h('p', {}, `${MEDALS.filter((m) => m.from).map((m) => `${m.name} from ${m.from}`).reverse().join(', ').replace('Gold', 'gold').replace('Platinum', 'platinum')} points. Bronze is any batch that the customer takes: at most ${mayLose(o.qty)} of these ${o.qty} motors may be lost.`),
+      h('details', { className: 'about' }, h('summary', {}, 'The rules in full'), rulesList(), h('p', { className: 'hint' }, 'Rivals and their bids are invented. Costs, days and points are game values.')));
+  };
+  return { open() { paint(); win.open(); } };
+}
