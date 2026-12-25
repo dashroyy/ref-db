@@ -152,8 +152,8 @@ test('the proof limit of the page is for a long crack: a short crack that is dee
   assert.ok(worst < base.kProof, `K ${worst} does not reach the toughness`);
   assert.equal(Math.round(worst), K);
   // the drawings and the calculator make the same statement: a pass limits the long cracks, not every crack
-  for (const f of ['ProofSieve', 'ProofCeiling', 'ProofScreenCalc']) {
+  for (const f of ['ProofSieve', 'ProofCeiling', 'ProofScreenCalc', 'ChainCalc']) {
     const src = readFileSync(new URL(`../src/components/${f}.astro`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
-    assert.doesNotMatch(src, /every crack deeper than 0|has no crack deeper than/, f);
+    assert.doesNotMatch(src, /every crack deeper than 0|has no crack deeper than|no crack is deeper than/, f);
   }
 });

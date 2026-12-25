@@ -438,7 +438,7 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
             ],
             say: p.proofToYield > 1
               ? 'The proof stress is above yield: the proof test would deform the case.'
-              : `After the proof test, no crack is deeper than ${fx(p.aScreen, 2)} mm, even a crack that no inspection can find. ${p.deepCrack > 0.5 ? 'The critical flaw is deep in the wall, where a constant Y makes these sizes optimistic: see Proof testing.' : ''}`,
+              : `After the proof test, no long crack is deeper than ${fx(p.aScreen, 2)} mm, even one that no inspection can find. ${p.deepCrack > 0.5 ? 'The critical flaw is deep in the wall, where a constant Y makes these sizes optimistic: see Proof testing.' : ''}`,
           };
         }
         case 'ageing': {
