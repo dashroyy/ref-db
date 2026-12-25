@@ -236,7 +236,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   button, select, #settings summary { font: 500 var(--text)/1.2 var(--ui); color: var(--ink); background: var(--btn); border: 1px solid #797c7f; border-radius: 2px; padding: 0 1rem; min-height: var(--h); cursor: pointer; }
   button, #settings summary { display: inline-flex; align-items: center; justify-content: center; gap: 0.7rem; }
   button:hover:where(:not(:disabled, [aria-disabled='true'])), select:hover { background-color: #494b4e; border-color: #9da0a3; } button:active:where(:not(:disabled, [aria-disabled='true'])), select:active { background-color: #292b2c; }
-  button[aria-pressed='true'] { background: var(--on); border-color: #6b93b8; } button:disabled, button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+  button[aria-pressed='true'] { background: var(--on); border-color: #6b93b8; } button:disabled, button[aria-disabled='true'] { opacity: 0.45; cursor: default; } .field input:disabled { opacity: 0.45; cursor: default; }
   :focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
   .main { background: var(--sel); border-color: #5b8fbf; color: #fff; font-weight: 600; } .main:hover:where(:not(:disabled, [aria-disabled='true'])) { background: #3473ad; border-color: #7fadd6; } .main:active:where(:not(:disabled, [aria-disabled='true'])) { background: #1f4c74; }
   #b-fire.main { background: var(--fire); border-color: #e8765f; } #b-fire.main:hover { background: #dc4a2e; } #b-fire.main:active { background: #9c2b14; }

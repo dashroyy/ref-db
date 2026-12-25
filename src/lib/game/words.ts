@@ -198,6 +198,7 @@ export const WORDS: Record<string, string> = {
   'Flaw in the case': 'Depth of a long flaw in the weld seam. The wall that is left under it carries the whole load.',
   'Graphite wear, 7 MPa': 'How fast the radius of a graphite throat grows at 7 MPa. The other inserts follow from it.',
   'Erosive burning': 'Fast gas along the port strips more heat into the charge, which then burns faster near the nozzle. 1 is the usual strength, and 0 leaves it out.',
+  Sky: 'Rain wets the range and sets the humidity to 95 %, so the smoke gets thicker. What the motor does stays the same.',
   'Humidity of the air': 'Part of the exhaust can take up water, and makes a thicker white trail in humid air.',
 };
 /** The explanation of a label, if there is one. A goal such as "Web ≥ 30 mm" is explained by its first words, and a size of the port at the nozzle end as the same size of any port. */
