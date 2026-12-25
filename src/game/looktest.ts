@@ -50,7 +50,7 @@ import { makeFall } from './sound/fall.ts';
 import { LAST, LEAD, LONG, paceAt, VOLUME_KEY, jetMix, loudOf, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
 import { makeFlow } from './flow.ts';
 import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
-import { airAt, jetOf, loudness, noiseOf, smokeOf } from '../lib/game/exhaust.ts';
+import { airAt, jetOf, loudness, noiseOf, pitchTo, smokeOf } from '../lib/game/exhaust.ts';
 import { domeOf, nozzlePath, nozzleStations, overall, piecesOf, wallAt, type PartKey } from './geometry.ts';
 import { madeBy, setMaker, whenLettered } from './livery.ts';
 import { sayGuest, type Guest } from './past.ts';
@@ -636,8 +636,9 @@ function start() {
   let locking: Firing | null = null, pending = ''; // the firing that the call was made for, and its order until that firing has come to its end: who leaves during the count has measured nothing yet
   /** The motor of the order that goes on the stand: the one that is watched, or else the first one that was delivered. Null if the shop delivered none. */
   const onStand = (): Fired | null => { const l = lot(), i = watched ?? firstOf(l); return i < 0 ? null : fireOne(l, i); };
-  /** How loud a firing is at its highest thrust, from where the wide view stands, LUFS. The siren goes by it. */
-  const loudAhead = (d: MotorDesign, f: Firing) => { const g = f.frames.reduce((a, b) => (b.F > a.F ? b : a)), n = noiseOf(d, jetOf(d, Math.max(0.3, g.p), g.throat)), v = new THREE.Vector3(...viewOf('range.wide')[0]).sub(range.exit), dist = Math.max(0.3, v.length()); return loudOf(jetMix({ dB: loudness(n, dist, (Math.acos(v.x / dist) * 180) / Math.PI), hz: n.peakHz, dist, share: 1, slow: 1, humidity: val('w-wet'), inside: false })); };
+  /** How loud a firing is at its highest thrust, from where the wide view stands, LUFS, which the siren goes by, and how long the core of its jet is, m. */
+  const loudAhead = (d: MotorDesign, f: Firing) => { const g = f.frames.reduce((a, b) => (b.F > a.F ? b : a)), n = noiseOf(d, jetOf(d, Math.max(0.3, g.p), g.throat)), v = new THREE.Vector3(...viewOf('range.wide')[0]).sub(range.exit), dist = Math.max(0.3, v.length()), angle = (Math.acos(v.x / dist) * 180) / Math.PI;
+    return { core: n.core, loud: loudOf(jetMix({ dB: loudness(n, dist, angle), hz: n.peakHz * pitchTo(angle), core: n.core, dist, share: 1, slow: 1, humidity: val('w-wet'), inside: false })) }; };
   /** A long burn is run through at the pace that `paceAt` gives. The button is there while it burns. */
   const setRush = (v: boolean) => { rush = v; if (!v && !skip && !range.burst) speedTo = 1; $('b-hurry').setAttribute('aria-pressed', String(v)); label($('b-hurry'), v ? 'Back to normal speed' : 'Run through the burn'); };
   const rushable = () => !!firing && firing.burnTime > LONG && t > 0 && t < firing.burnTime - 2 && !range.burst;
@@ -654,7 +655,7 @@ function start() {
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
     { const q = gone(), p = q && probes[q.where === 'ends' ? 4 : bareCase(D) ? 1 : 0]; range.leak(q && p ? { t: q.t, at: new THREE.Vector3(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)) } : null); }
     if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt('range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -lead; speed = speedTo = again && firing.burnTime <= LONG ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
-    { const d = shotDesign(), b = bbOf(); sound.launch({ f: firing, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, firing.burst?.y ?? 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma, loud: loudAhead(d, firing) }, t); }
+    { const d = shotDesign(), b = bbOf(); sound.launch({ f: firing, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, firing.burst?.y ?? 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma, ...loudAhead(d, firing) }, t); }
     chart(); $<HTMLButtonElement>('b-replay').disabled = true; tellStats(); tellCall(); toStage(); if (firing.burst && shot === 'own') setTimeout(reason, 400); // worked out during the countdown, where nothing moves
   };
   /** Why the player's motor burst, and what would hold. Worked out once for each firing. */
@@ -800,7 +801,7 @@ function start() {
     held = top && (cfd || inside.see !== 'gas') ? top : null; range.hold(held); TO.copy(cam.position).sub(range.exit); const dist = Math.max(0.3, TO.length()), angle = (Math.acos(Math.max(-1, Math.min(1, TO.x / dist))) * 180) / Math.PI;
     if (Math.abs(clock - shownAt) > 0.12 || shownAt < 0) { shownAt = clock; exhaust.show(g.p, live && range.power > 0.05, jet, sm, noise, { dist, angle }, !!firing && t > 0 && !live, top ? `The burn is over. The picture holds the flow at the highest pressure, ${sayTop(top)}.` : ''); if (live) lastLive = g; const after = !live && t > 0 ? firing : null, last = after?.burst ? after.frames[after.frames.length - 1] : top ?? (after && lastLive); range.profile(inside.show(last || g, live, live ? '' : after?.burst ? `Just before the burst at ${when(after)}` : top ? `The burn is over. This is the highest pressure, ${sayTop(top)}` : last ? 'The motor has burned out' : `Just after ignition${firing ? '' : `, as predicted at ${deg(f.tempC)}`}`, !!last && !after?.burst && !top), PROFILE); range.gasU.uLow.value = inside.low; range.gasU.uTop.value = inside.top; range.gasU.uSide.value = inside.mode.alpha ? (inside.mode.m % 2 ? -1 : 1) : 0; }
     range.gasU.uPhase.value = Math.cos(2 * Math.PI * beat() * clock); if (cfd) readFlow(g.p, !firing || live || !!held); else if (inside.see !== 'gas') readInside(!firing);
-    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p, out, val('w-wet')); range.cutU.uGain.value = 1 / Math.max(0.3, expo); range.gasU.uGain.value = range.cutU.uGain.value; return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz, pan: panOf(range.exit), wet: val('w-wet'), modes: inside.modes };
+    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p, out, val('w-wet')); range.cutU.uGain.value = 1 / Math.max(0.3, expo); range.gasU.uGain.value = range.cutU.uGain.value; return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz * pitchTo(angle), pan: panOf(range.exit), wet: val('w-wet'), modes: inside.modes };
   };
   /** Another order: its temperature, and a call of its own. */
   let orderIs = ''; const newOrder = () => { const o = panel.order; temps.contract = tempOf(o, 0); watched = null; if (o.code === orderIs) return; orderIs = o.code; $('call').dataset.state = ''; rack.clear(); if (whose() === 'contract') setTemp(temps.contract); };

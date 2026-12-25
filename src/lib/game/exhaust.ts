@@ -60,6 +60,11 @@ export const LOUDEST = 50;
 const LOBE: [deg: number, share: number][] = [[8, 0.29], [19, 0.42], [30, 0.6], [38, 0.78], [45, 0.93], [50, 1], [58, 0.9], [62, 0.81], [73, 0.61], [88, 0.41], [92, 0.38], [119, 0.22], [148, 0.15], [180, 0.11]];
 /** The lobe in dB against sound that goes the same way in all directions: 5 dB on the loudest side, where the sum over all directions gives 5.5, and 19 dB less than there behind the motor. */
 export function lobe(deg: number) { let i = 1; while (i < LOBE.length - 1 && LOBE[i][0] < deg) i++; const [a, p] = LOBE[i - 1], [b, q] = LOBE[i], k = Math.min(1, Math.max(0, (deg - a) / (b - a))), dB = (v: number) => 20 * Math.log10(v); return 5 + dB(p) + k * (dB(q) - dB(p)); }
+/**
+ * How much higher the loudest pitch is at an angle from the jet than down the range, where the deep part of the noise goes. Measurements far from large static firings show
+ * the peak at a higher pitch beside the motor than down the range. How much higher is a game value: up to 1.6 times.
+ */
+export const pitchTo = (deg: number) => 1 + 0.6 * Math.min(1, Math.max(0, (deg - 60) / 30));
 /** Nearer to the nozzle than two core lengths the sound comes from all round, and one source says nothing: print TOO_CLOSE and not a number. */
 export const tooClose = (n: Noise, dist: number) => dist < 2 * n.core;
 export const TOO_CLOSE = 'too close to say';
