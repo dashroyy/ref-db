@@ -1,0 +1,228 @@
+---
+// A round of the quiz of one section: the frame, the questions as data, the drawings that they use, and how it all looks. The script draws the
+// questions (src/scripts/quiz.ts); the rules are in src/lib/quiz/core.ts.
+import { getEntry, render } from 'astro:content';
+import Motor from './quizart/Motor.astro';
+import Joint from './quizart/Joint.astro';
+import Gland from './quizart/Gland.astro';
+import Frame from './quizart/Frame.astro';
+import { PLACES } from './quizart/places';
+import { QUIZZES, quizAt } from '../lib/quiz/index';
+import { SIZE } from '../lib/quiz/core';
+import { route } from '../data/zones.mjs';
+
+interface Props { phase: string }
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'), at = QUIZZES.findIndex((q) => q.k === Astro.props.phase), s = QUIZZES[at], next = QUIZZES[at + 1];
+const questions = s.quiz.questions, arts = [...new Set(questions.flatMap((q) => (q.kind === 'spot' ? [q.art] : [])))];
+const pages: Record<string, { t: string; u: string; h: Record<string, string> }> = {};
+for (const z of route()) {
+  const wanted = questions.filter((q) => q.page === z.key); if (!wanted.length || z.slug === null) continue;
+  // the names of the headings that the links go to
+  const entry = await getEntry('docs', z.slug || 'index'), heads = entry ? (await render(entry)).headings : [];
+  pages[z.key] = { t: z.label, u: `${base}${z.slug}${z.slug ? '/' : ''}`, h: Object.fromEntries(heads.filter((h) => wanted.some((q) => q.at === h.slug)).map((h) => [h.slug, h.text])) };
+}
+const data = {
+  quiz: s.quiz, name: s.name, url: quizAt(s.k), pages, next: next && { t: next.name, u: base + quizAt(next.k) },
+  places: Object.fromEntries(arts.map((a) => [a, Object.fromEntries((PLACES[a] ?? []).map((p) => [`${p.x},${p.y}`, [p.nx, p.ny]]))])),
+};
+const size = Math.min(SIZE, questions.length);
+---
+
+<section class="quiz not-content" data-quiz={s.k} style={`--pc: var(--ph-${s.k})`} aria-label={`Quiz: ${s.name}`}>
+  <div class="qz-top"><p data-at>Question 1 of {size}</p><ol class="qz-bar" data-bar aria-hidden="true">{Array.from({ length: size }, () => <li></li>)}</ol><p class="lv" data-level></p></div>
+  <div class="qz-card" data-card><noscript><p>The quiz needs JavaScript. The pages below have all the answers without it.</p></noscript></div>
+  <p class="qz-live" role="status" data-live></p>
+  <script type="application/json" data-questions set:html={JSON.stringify(data).replace(/</g, '\\u003c')}></script>
+  {arts.includes('motor') && <template data-art="motor"><Motor /></template>}
+  {arts.includes('joint') && <template data-art="joint"><Joint /></template>}
+  {arts.includes('gland') && <template data-art="gland"><Gland /></template>}
+  {arts.includes('frame') && <template data-art="frame"><Frame /></template>}
+</section>
+<p class="qz-keys not-content">Keys: <kbd>1</kbd> to <kbd>5</kbd> take an answer, the arrows go through them, <kbd>Enter</kbd> goes on. Your results stay in this browser.</p>
+
+<script>
+  import { start } from '../scripts/quiz';
+  document.querySelectorAll<HTMLElement>('[data-quiz]').forEach(start);
+</script>
+
+<style is:global>
+  .quiz { margin: 1.25rem 0 0; border: 1px solid var(--rd-line); border-radius: var(--r3); background: var(--rd-panel); color: var(--rd-ink); font-size: 1rem; line-height: 1.5; scroll-margin-top: calc(var(--sl-nav-height) + 0.75rem); }
+  .quiz :is(p, ol, ul, h2, h3, li) { margin: 0; padding: 0; }
+  .quiz :is(ol, ul) { list-style: none; }
+  .quiz [hidden] { display: none !important; }
+  .quiz :is(sub, sup) { font-size: 0.75em; line-height: 0; }
+  .quiz a { color: var(--sl-color-text-accent); }
+  .qz-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .qz-top { display: flex; align-items: center; gap: 1rem; padding: 0.8rem 1.25rem; border-bottom: 1px solid var(--rd-line); font-size: 0.88rem; color: var(--rd-muted); font-variant-numeric: tabular-nums; }
+  .qz-top p { flex: none; }
+  .qz-bar { flex: 1; display: flex; gap: 4px; }
+  .qz-bar li { flex: 1; height: 5px; border-radius: 3px; background: var(--rd-line); }
+  .qz-bar li[data-here] { background: var(--pc); }
+  .qz-bar li[data-s='ok'] { background: var(--rd-ok); }
+  .qz-bar li[data-s='no'] { background: none; box-shadow: inset 0 0 0 1.5px var(--rd-warn); }
+  .qz-card { display: grid; gap: 1rem; align-content: start; min-height: 25rem; padding: 1.35rem 1.25rem 1.25rem; }
+  .qz-card h2 { max-width: 40rem; font-size: 1.3rem; font-weight: 600; line-height: 1.35; color: var(--sl-color-white); text-wrap: pretty; }
+  .qz-card h2:focus { outline: none; }
+  .qz-how { margin-top: -0.6rem !important; font-size: 0.9rem; color: var(--rd-muted); }
+  .qz-card i { font-style: normal; }
+  .quiz button { font: 400 1rem/1.4 var(--sl-font); color: var(--rd-ink); }
+  .quiz :is(button, a, li, input, summary):focus-visible { outline: 2px solid var(--rd-blue); outline-offset: 2px; }
+
+  /* the number of an answer is the key that takes it */
+  .qz-k { flex: none; display: inline-grid; place-items: center; min-width: 1.55rem; height: 1.55rem; padding: 0 0.3rem; font: 500 0.85rem/1 var(--sl-font-mono); color: var(--rd-muted); border: 1px solid var(--rd-line); border-radius: var(--r1); }
+  .qz-opts { display: grid; gap: 0.5rem; }
+  .qz-o { display: flex; align-items: center; gap: 0.8rem; width: 100%; min-height: 3rem; margin: 0; padding: 0.6rem 0.85rem; text-align: left; background: transparent; border: 1px solid var(--rd-line); border-radius: var(--r2); cursor: pointer; transition: border-color 0.12s, background-color 0.12s; }
+  .qz-o > span:not(.qz-k) { flex: 1; min-width: 0; overflow-wrap: break-word; }
+  .qz-o > i { flex: none; font-size: 0.85rem; font-weight: 500; }
+  .qz-o > i:empty { display: none; }
+  .qz-o:hover:not(:disabled) { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 5%, transparent); }
+  .qz-o.many .qz-k { border-radius: 3px; }
+  .qz-o[aria-checked='true'] { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 10%, transparent); }
+  .qz-o[aria-checked='true'] .qz-k { color: var(--rd-panel); background: var(--pc); border-color: var(--pc); }
+  .quiz button:disabled { cursor: default; color: var(--rd-ink); }
+  [data-done] .qz-o:not([data-s]) { color: var(--rd-muted); border-color: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rd-line) 55%, transparent); }
+  .qz-o[data-s='ok'] { border-color: var(--rd-ok); background: color-mix(in srgb, var(--rd-ok) 10%, transparent); }
+  .qz-o[data-s='no'] { border-color: var(--rd-warn); background: color-mix(in srgb, var(--rd-warn) 9%, transparent); }
+  .qz-o[data-s='miss'] { border: 1px dashed var(--rd-ok); background: none; }
+  .quiz :is([data-s='ok'], [data-s='miss']) > i { color: var(--rd-ok); }
+  .quiz [data-s='ok'] > i::before { content: '✓ '; }
+  .quiz [data-s='no'] > i { color: var(--rd-warn); }
+  .quiz .qz-o[data-s='no'] > i::before { content: '✗ '; }
+
+  /* order */
+  .qz-end { font-size: 0.88rem; color: var(--rd-muted); }
+  .qz-row { display: grid; gap: 0.4rem; margin: 0.45rem 0 !important; counter-reset: r; }
+  .qz-row > li { display: flex; align-items: center; gap: 0.7rem; min-height: 3rem; padding: 0.35rem 0.5rem 0.35rem 0.35rem; background: var(--rd-panel); border: 1px solid var(--rd-line); border-radius: var(--r2); }
+  .qz-row:not(.done) > li { cursor: grab; user-select: none; }
+  .qz-row > li .t { flex: 1; min-width: 0; }
+  .qz-row > li.drag { position: relative; z-index: 2; cursor: grabbing; border-color: var(--pc); box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.5); }
+  .qz-row > li:focus-visible { outline-offset: 0; }
+  .qz-grip { flex: none; display: grid; place-items: center; width: 1.6rem; height: 2.4rem; touch-action: none; }
+  .qz-grip svg { width: 10px; height: 16px; stroke: var(--rd-muted); stroke-width: 2.4; stroke-linecap: round; }
+  .qz-ud { flex: none; display: flex; gap: 0.25rem; }
+  .qz-ud button { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin: 0; padding: 0; background: none; border: 1px solid var(--rd-line); border-radius: var(--r1); cursor: pointer; }
+  .qz-ud button:hover { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 6%, transparent); }
+  .qz-ud svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .qz-ud button + button svg { transform: rotate(180deg); }
+  .qz-row > li:first-child [data-go='-1'], .qz-row > li:last-child [data-go='1'] { visibility: hidden; }
+  .qz-row.done .qz-grip { display: none; }
+  .qz-row.done > li { padding-left: 0.7rem; }
+  .qz-row.done > li[data-s='ok'] { border-color: color-mix(in srgb, var(--rd-ok) 60%, var(--rd-line)); }
+  .qz-row.done > li[data-s='no'] { border-color: color-mix(in srgb, var(--rd-warn) 60%, var(--rd-line)); }
+  .qz-row.done > li > i { flex: none; padding-right: 0.4rem; font-size: 0.85rem; }
+
+  /* match */
+  .qz-match { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+  .qz-match .l { display: grid; }
+  .qz-line { display: grid; gap: 0.4rem; padding: 0.7rem 0; border-top: 1px solid var(--rd-line); }
+  .qz-line:first-child { border-top: 0; padding-top: 0.1rem; }
+  .qz-line .abc { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .qz-line .abc button { width: 2.35rem; height: 2.35rem; margin: 0; padding: 0; font: 500 0.95rem/1 var(--sl-font-mono); background: none; border: 1px solid var(--rd-line); border-radius: var(--r1); cursor: pointer; }
+  .qz-line .abc button:hover:not(:disabled, [aria-checked='true']) { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 6%, transparent); }
+  .qz-line .abc button[data-used] { color: var(--rd-muted); border-style: dashed; }
+  .qz-line .abc button[aria-checked='true'] { color: var(--rd-panel); background: var(--pc); border-color: var(--pc); font-weight: 600; }
+  .qz-line .was { display: none; }
+  .qz-match .r { display: grid; gap: 0.55rem; padding: 0.75rem 0.9rem !important; background: var(--rd-panel2); border-radius: var(--r2); }
+  .qz-match .r li { display: flex; gap: 0.75rem; }
+  .qz-match b { font: 600 0.95rem/1.55 var(--sl-font-mono); }
+  [data-done] .qz-match { grid-template-columns: 1fr; }
+  [data-done] .qz-match :is(.r, .abc) { display: none; }
+  [data-done] .qz-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 1rem; }
+  [data-done] .qz-line .was { display: block; }
+  .qz-line .was i { display: block; font-size: 0.85rem; color: var(--rd-warn); }
+  .qz-line .was i::before { content: '✗ '; }
+  .qz-line[data-s='ok'] .was::after { content: ' ✓'; color: var(--rd-ok); }
+
+  /* guess */
+  .qz-guess { display: grid; gap: 0.35rem; padding: 0.25rem 0 0.5rem; }
+  .qz-guess output { font: 500 1.35rem/1.3 var(--sl-font-mono); font-variant-numeric: tabular-nums; }
+  .qz-guess .track { --thumb: 1.75rem; position: relative; height: 4.2rem; }
+  .qz-guess .track::before { content: ''; position: absolute; inset: 2.4rem 0 auto; height: 6px; border-radius: 3px; background: var(--rd-line); }
+  /* the thumb stops half its width before the end of the track: the band and the value stand in the same frame */
+  .qz-guess :is(.hit, .true) { position: absolute; top: 0; }
+  .qz-guess .hit { top: 2.05rem; height: calc(0.7rem + 6px); border-radius: 3px; background: color-mix(in srgb, var(--rd-ok) 35%, transparent); border-inline: 2px solid var(--rd-ok); }
+  .qz-guess .true { z-index: 1; width: 2px; height: 3.5rem; margin-left: -1px; background: var(--rd-ink); }
+  .qz-guess .true span { position: absolute; top: -0.3rem; left: 50%; padding: 0.05rem 0.45rem; transform: translateX(-50%); white-space: nowrap; font: 600 0.95rem/1.4 var(--sl-font-mono); background: var(--rd-panel); }
+  .qz-guess .true[data-side='l'] span { left: auto; right: 0; transform: none; padding-right: 0.5rem; }
+  .qz-guess .true[data-side='r'] span { left: 0; transform: none; padding-left: 0.5rem; }
+  .qz-guess input { position: absolute; left: calc(var(--thumb) / -2); top: 1.4rem; width: calc(100% + var(--thumb)); height: 2.2rem; margin: 0; padding: 0; background: none; border: 0; appearance: none; cursor: pointer; }
+  .qz-guess input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); border-radius: 50%; background: var(--pc); border: 4px solid var(--rd-panel); box-shadow: 0 0 0 1.5px var(--pc); }
+  .qz-guess input::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: var(--thumb); border-radius: 50%; background: var(--pc); border: 4px solid var(--rd-panel); box-shadow: 0 0 0 1.5px var(--pc); }
+  .qz-guess input:disabled { opacity: 1; cursor: default; }
+  .qz-guess .ends { display: flex; justify-content: space-between; font-size: 0.88rem; color: var(--rd-muted); font-variant-numeric: tabular-nums; }
+  .qz-guess .track { margin-inline: calc(var(--thumb) / 2); }
+
+  /* a place on a drawing */
+  .qz-art { position: relative; max-width: 42rem; background: var(--rd-panel); }
+  .qz-art svg { display: block; width: 100%; height: auto; }
+  .qz-art .lead { position: absolute; inset: 0; pointer-events: none; }
+  .qz-art .lead line { stroke: var(--rd-ink); stroke-width: 1.8; }
+  .qz-art .lead circle { fill: var(--rd-ink); stroke: var(--rd-panel); stroke-width: 2.5; }
+  .qz-pin { position: absolute; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0; padding: 0; transform: translate(-50%, -50%); background: none; border: 0; border-radius: 50%; cursor: pointer; }
+  .qz-pin span { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; font: 600 0.95rem/1 var(--sl-font-mono); color: var(--rd-panel); background: var(--rd-ink); border-radius: 50%; box-shadow: 0 0 0 3px var(--rd-panel); }
+  .qz-pin:hover:not(:disabled) span { background: var(--pc); }
+  [data-done] .qz-pin:not([data-s]) span { color: var(--rd-muted); background: var(--rd-panel); box-shadow: inset 0 0 0 1.5px var(--rd-muted), 0 0 0 3px var(--rd-panel); }
+  .qz-pin[data-s='ok'] span { background: var(--rd-ok); }
+  .qz-pin[data-s='no'] span { color: var(--rd-warn); background: var(--rd-panel); box-shadow: inset 0 0 0 2px var(--rd-warn), 0 0 0 3px var(--rd-panel); }
+  .qz-pin[data-s]::after { content: '✓'; position: absolute; left: 82%; top: 50%; transform: translateY(-50%); padding: 0 0.2rem; font-weight: 600; color: var(--rd-ok); background: var(--rd-panel); }
+  .qz-pin[data-s='no']::after { content: '✗'; color: var(--rd-warn); }
+  .qa-t text { font-family: var(--sl-font); font-size: 32px; }
+  .qa-t text.qa-in { font-size: 30px; }
+  .qa-c text { text-anchor: middle; }
+  .qa-c text.qa-l { text-anchor: start; }
+  .qa-t text.qa-f { font-size: 40px; font-weight: 600; }
+  .qa-t text.qa-m { font-size: 34px; font-weight: 600; }
+
+  /* what is said to an answer */
+  .qz-say { display: grid; gap: 0.6rem; padding: 0.95rem 1.1rem; border: 1px solid var(--rd-line); border-radius: var(--r2); }
+  .qz-say[data-kind='ok'] { border-color: color-mix(in srgb, var(--rd-ok) 45%, var(--rd-line)); background: color-mix(in srgb, var(--rd-ok) 8%, transparent); }
+  .qz-say[data-kind='no'] { border-color: color-mix(in srgb, var(--rd-warn) 45%, var(--rd-line)); background: color-mix(in srgb, var(--rd-warn) 8%, transparent); }
+  .qz-say p { max-width: 44rem; }
+  .qz-say .v b { font-weight: 600; }
+  [data-done] .qz-how { display: none; }
+  .qz-say .no > i { font-weight: 600; }
+  .qz-say .no > i::after { content: ':'; }
+  .quiz .to { font-size: 0.92rem; color: var(--rd-muted); }
+  .qz-act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; scroll-margin-bottom: 1.25rem; }
+  .qz-act :is(button, .qz-b) { display: inline-flex; align-items: center; min-height: 2.6rem; margin: 0; padding: 0.3rem 1rem; font: 500 0.95rem/1.25 var(--sl-font); color: var(--rd-ink); text-decoration: none; background: transparent; border: 1px solid var(--rd-line); border-radius: var(--r1); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+  .qz-act :is(button, .qz-b):hover { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 7%, transparent); }
+  .qz-act button.qz-go { padding-inline: 1.3rem; font-weight: 600; color: var(--rd-panel); background: var(--rd-ink); border-color: var(--rd-ink); }
+  .qz-act button.qz-go:hover { background: color-mix(in srgb, var(--rd-ink) 86%, var(--rd-panel)); }
+  .qz-act button.qz-quiet { margin-left: auto; padding-inline: 0.5rem; font-size: 0.85rem; color: var(--rd-muted); border-color: transparent; }
+  .qz-need { font-size: 0.92rem; color: var(--rd-muted); overflow-wrap: anywhere; }
+  .qz-need:empty { display: none; }
+
+  /* the result */
+  .qz-card[data-kind='result'] h2 { font-size: 1.7rem; }
+  .qz-card h3 { font-size: 1rem; font-weight: 600; color: var(--sl-color-white); }
+  .qz-again { display: grid; gap: 0.35rem; }
+  .qz-again ul { display: grid; gap: 0.3rem; }
+  .qz-list { border-top: 1px solid var(--rd-line); }
+  .qz-list > li { border-bottom: 1px solid var(--rd-line); }
+  .qz-list summary { display: flex; align-items: baseline; gap: 0.9rem; padding: 0.65rem 0.25rem; cursor: pointer; list-style: none; }
+  .qz-list summary::-webkit-details-marker { display: none; }
+  .qz-list summary:hover { background: color-mix(in srgb, var(--rd-ink) 4%, transparent); }
+  .qz-list .s { flex: none; width: 5.4rem; font-size: 0.85rem; font-weight: 500; color: var(--rd-warn); }
+  .qz-list [data-s='ok'] .s { color: var(--rd-ok); }
+  .qz-list .s::before { content: '✗ '; }
+  .qz-list [data-s='ok'] .s::before { content: '✓ '; }
+  .qz-list .t { flex: 1; min-width: 0; }
+  .qz-list summary::after { content: ''; flex: none; width: 0.45rem; height: 0.45rem; border: solid var(--rd-muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-0.2rem) rotate(45deg); }
+  .qz-list details[open] > summary::after { transform: translateY(0.05rem) rotate(-135deg); }
+  .qz-list details > div { display: grid; gap: 0.4rem; max-width: 44rem; padding: 0.1rem 0.25rem 0.9rem 6.55rem; }
+  .qz-list b { font-weight: 600; }
+  .qz-in { font-size: 0.95rem; }
+  .qz-keys { margin: 0.6rem 0 2.5rem; font-size: 0.85rem; color: var(--sl-color-gray-3); }
+
+  @media (max-width: 50rem) {
+    .qz-top { padding-inline: 1rem; } .qz-card { padding: 1.1rem 1rem 1rem; }
+    .qz-card h2 { font-size: 1.18rem; } .qz-ud button, .qz-line .abc button { width: 2.6rem; height: 2.6rem; }
+    .qz-match, [data-done] .qz-line { grid-template-columns: 1fr; } .qz-match { gap: 1rem; } [data-done] .qz-line { gap: 0.3rem; }
+    .qz-match .r { order: -1; }
+    .qz-act button { min-height: 2.75rem; } .qz-act button.qz-go { flex: 1 1 auto; justify-content: center; }
+    .qz-list details > div { padding-left: 0.25rem; } .qz-pin span { width: 1.65rem; height: 1.65rem; }
+    .qa-t text { font-size: 36px; } .qa-t text.qa-in { font-size: 36px; }
+  }
+  @media (hover: none) { .qz-keys kbd { display: none; } .qz-keys { font-size: 0; } .qz-keys::after { content: 'Your results stay in this browser.'; font-size: 0.85rem; } }
+  @media print { .qz-act, .qz-keys, .qz-top { display: none !important; } }
+</style>

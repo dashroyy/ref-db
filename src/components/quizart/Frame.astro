@@ -33,7 +33,7 @@ const tri = 'M0,0 l-11,-19 h22 z';
     <path d={`M235,${CY - 154} V120`}></path>
   </g>
   <g class="qa-t qa-c" fill={ink}>
-    <rect x="42" y={CY - 30} width="92" height="60" fill="var(--rd-panel)" stroke={ink} stroke-width="2"></rect><text x="88" y={CY + 12}>⌀228</text>
+    <rect x="34" y={CY - 30} width="108" height="60" fill="var(--rd-panel)" stroke={ink} stroke-width="2"></rect><text x="88" y={CY + 12}>⌀228</text>
     <text x="446" y={CY + 12} class="qa-l">⌀156 h7</text>
     <!-- datum A on the face, datum B on the size of the spigot -->
     <path d="M235,162 l19,-11 v22 z" fill={ink}></path><path d="M254,162 H282" stroke={ink} stroke-width="2"></path>
@@ -41,7 +41,7 @@ const tri = 'M0,0 l-11,-19 h22 z';
     <path d={`M435,${CY + 78} l-11,19 h22 z`} fill={ink}></path><path d={`M435,${CY + 97} V${CY + 120}`} stroke={ink} stroke-width="2"></path>
     <rect x="410" y={CY + 120} width="50" height="50" fill="var(--rd-panel)" stroke={ink} stroke-width="2"></rect><text x="435" y={CY + 157}>B</text>
     <!-- the texture of the spigot -->
-    <path d={`M297,${CY - 98} l13,20 l27,-46 h62`} transform="translate(0 0)" fill="none" stroke={ink} stroke-width="2.4"></path><text x="370" y={CY - 134} class="qa-s">Ra 0.8</text>
+    <path d={`M297,${CY - 98} l13,20 l27,-46 h62`} fill="none" stroke={ink} stroke-width="2.4"></path><text x="370" y={CY - 134}>Ra 0.8</text>
     <!-- the frame -->
     <rect x={F.x} y={F.y} width="490" height={F.h} fill="var(--rd-panel)" stroke={ink} stroke-width="2.6"></rect>
     {cells.slice(1, 4).map((x) => <line x1={x} x2={x} y1={F.y} y2={F.y + F.h} stroke={ink} stroke-width="2.6"></line>)}
@@ -51,6 +51,6 @@ const tri = 'M0,0 l-11,-19 h22 z';
     <text x={F.x} y={F.y - 24} class="qa-l">6× ⌀26 +0.2/0</text>
     <!-- the title block -->
     <path d="M560,460 H984 V584 H560 Z M560,522 H984 M790,522 V584" fill="none" stroke={ink} stroke-width="2"></path>
-    <text x="578" y="503" class="qa-l qa-s">General tolerances ISO 2768-mK</text><text x="578" y="565" class="qa-l qa-s">Scale 1:2</text><text x="808" y="565" class="qa-l qa-s">Sheet 1/1</text>
+    <text x="578" y="503" class="qa-l">Tolerances ISO 2768-mK</text><text x="578" y="565" class="qa-l">Scale 1:2</text><text x="808" y="565" class="qa-l">Sheet 1/1</text>
   </g>
 </svg>
