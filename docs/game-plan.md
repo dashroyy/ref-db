@@ -92,7 +92,7 @@ that the 3D view never stutters. `burn1D` still has to be timed with valid input
 | Burn-back | Exact front of a tube, star or slot at any depth, in place of a grid | Closed forms; burned volume against area |
 | Erosive burning | Pressure and speed along the port at each moment | The model of the erosive burning page |
 | Case stress | Finite elements over the length of the case, domes and closure (`fem.ts`, `shell.ts`) | Thick-cylinder and thin-shell theory |
-| Heat | Conduction through insulation and wall, at the tube and at the ends, up to 300 s after the burn | One-dimensional conduction |
+| Heat | Conduction through insulation and wall, at the tube and at the ends, for 300 s after the burn, and longer behind thick insulation | One-dimensional conduction |
 | As-built motor | Real sizes, properties and hidden flaws from the route and the inspections (`make.ts`) | The same seed gives the same motor |
 | Batch, cost and days | Every motor of a batch, with work done again; a network of steps, whose longest path sets the date (`plan.ts`, `cost.ts`) | Worked examples by hand |
 | Contracts | Made backwards from a rival whose design meets every line (`orders.ts`) | A test makes orders of every level and checks the rival |
@@ -264,7 +264,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `motor.ts`, `chamber.ts`, `portburn.ts` | Motor design, firing with erosive burning, throat wear, defects, resonance |
 | `stock.ts` | 21 case materials, 6 insulations, 9 throat inserts, 6 exit cones, 7 closures, 7 O-ring rubbers and twelve invented propellants. A test compares the values with the site's library, and a number that the library does not give is marked as a game value |
 | `outline.ts`, `mass.ts` | The outline of every part. The picture, the mass and the mesh all use it |
-| `heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s after it |
+| `heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s or more after it |
 | `fem.ts`, `shell.ts` | The finite-element model of the case, domes and closure |
 | `cfd.ts`, `exhaust.ts` | The flow solver for the nozzle and the jet; smoke and noise |
 | `make.ts`, `plan.ts`, `cost.ts`, `making.ts` | Routes, inspections, hidden flaws, proof test; the batch, its bill and its days; what the Make tab shows |
@@ -376,14 +376,16 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Section on the range:** the motor comes to the stand whole, with the name of its maker on it, and the page remembers who likes it open. It is cut on the upright plane, and stays cut through the firing and the replay. The
   charge burns back in it. The space inside shows the hot gas (drawn), the pressure, or a resonance.
 - **Traces:** pressure and thrust against time, with the prediction at 20 °C dashed and the prediction at the chosen
-  temperature dotted. Pointing reads a value, and a finished trace can be saved as CSV. The thrust is one-dimensional,
-  and is set to 0 below four times the outside pressure.
+  temperature dotted. Pointing reads a value, and a finished trace can be saved as CSV. The thrust is one-dimensional.
+  At a low pressure the jet leaves the wall of the cone (Kalt and Badal, in NASA SP-8039), and it pushes until the pressure is that outside.
 - **Conditioning:** every motor can be fired from −60 to 80 °C. The burn rate changes by the temperature coefficient of
   the propellant; the strength of the charge and of the case does not change. A contract starts at the temperature that
   the customer asks for, and its prediction at that temperature is not drawn, because calling it is the game.
 - **Pressure in the chamber:** gas added evenly along a port of constant area, no friction, then isentropic to the throat
   (the model of the erosive burning page). The front of a tight port sees more than the nozzle. The case is checked at the
   front pressure, and the charge burns faster where the gas is fast (erosive burning).
+  The flat ends of segments burn as fast as the bore beside them, although hardly any gas streams over them: 3 to 6% too
+  much pressure at ignition in the usual motors with burning ends, more in a short one with a very tight port.
 - **Resonance:** the three first waves along the chamber, with the real lengths and port area, and 1T, 2T and 1R for a round
   port of the same area. Linear growth: fed by the burning surface with a two-parameter response function (A = 14,
   B = 0.8, the same for every propellant), lost at a short nozzle, in flow turning and to particles of one size. The
@@ -391,14 +393,14 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   change the firing. The wave is drawn at full size and slowed down.
 - **Smoke:** particles from the propellant, droplets in air above 50% humidity, and soot from the charred insulation. The
   shares of each propellant are game values. The optical depth across the jet sets how much the drawn smoke hides.
-- **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 55° from the jet and the
+- **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 50° from the jet and the
   loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound.
 - **Drawn only:** soot, baked concrete, blown leaves and the bending of the trees, the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
   the debris, and the O-ring, which only has its usual temperature range as a remark.
 - **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension, and a thread by
   its shear and by the ring round it (net section), without bending, prying or preload; a wound case as one strength from netting
   analysis. The stress view adds bending and prying, and takes no points.
-- **Heat:** the motor starts at the temperature of its conditioning, and the contract judges the case at +60 °C, at the
+- **Heat:** the motor starts at the temperature of its conditioning, and an order judges the case on its hottest day, at the
   hotter of two places: behind the charge, and at the ends, where the insulation is bare from ignition. The insulation wears
   at the rate of the material library, a quarter of it along the tube (illustrative). Insulation behind the charge meets the
   flame in the last 2% of the burn at the latest (a game value), and then the chamber empties.

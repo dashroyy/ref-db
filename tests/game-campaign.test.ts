@@ -87,6 +87,11 @@ test('a wall that only a long flaw bursts is not called safe while the plan stil
   const t = debriefOf(m, s, shotsOf(m, d)); assert.match(t.said[2], /Only a long one bursts the wall, and the plan loses 1 in \d+ that way\.$/); assert.equal(t.facts.find((f) => f.name === 'Flaw that bursts it')!.yours, 'Only a long one'); assert.match(debriefOf(at(3), s, []).said[1], /^Inside your wall of 1\.20\u00a0mm only a long flaw bursts it\. In this batch none burst from one, and in a large one 1 in \d+ would\.$/);
   const thin = { ...m.chief, make: { ...m.chief.make!, look: 'pt' as const } }, u = told(m, thin); assert.match(u.said[3], /^In this batch \w+ went at a flaw in the case\.$/);
 });
+test('the debrief says of each inspection what it can find', () => {
+  const said = (m: Mission, look: 'pt' | 'ut' | 'both', wall?: number) => { const d = m.phase === 'size' ? m.draft : m.chief, e = { ...d, make: { ...d.make!, look } }; return told(m, wall ? setField(e, 'wall', wall) : e); }, cell = (t: Debrief) => t.facts.find((f) => f.name === 'Flaw found 9 times in 10')!.yours;
+  const a = said(at(3), 'pt'), b = said(at(8), 'pt'); assert.match(a.said[1], /and penetrant shows only those that reach a surface\. The ones inside the metal go through\./); assert.match(b.said[2], /^Your cases were checked: penetrant shows only a flaw that reaches a surface\./); for (const t of [a, b]) assert.equal(cell(t), 'At the surface only');
+  const c = said(at(8), 'ut', 0.7); assert.match(c.said[2], /in a wall this thin ultrasonic can miss a flaw of any depth\./); assert.equal(cell(c), 'None reliably'); const e = said(at(3), 'both'); assert.match(e.said[1], /X-ray and ultrasonic find only those of 0\.68\u00a0mm nine times out of ten\. The ones between go through\./);
+});
 test('what the chief engineer says about the things that he left out is true', () => {
   const [a, , , d, , , , , f] = MISSIONS.map(chiefOf), fit = (c: MotorDesign, v: Record<string, number>) => Object.entries(v).reduce((q, [k, x]) => setField(q, k, x, true), c);
   // Select: carbon is stronger for its mass, its resin takes less heat, and a good motor can be made with it too

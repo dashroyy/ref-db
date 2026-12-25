@@ -9,6 +9,7 @@ import { bondOf } from '../src/lib/game/heat.ts';
 import { linkOf, readLink, sameDesign, sameMotor } from '../src/lib/game/link.ts';
 import { basisOf, robustness, type ChargeLook } from '../src/lib/game/make.ts';
 import { caseRi, exitLoss, fire, grainOd, isPlain, metalOf, portToThroat, propOf, type Firing, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
+import { burnBackFor } from '../src/lib/game/motor.ts';
 import { exitMax } from '../src/lib/game/nozzlepath.ts';
 import { CHOICES, PART_NAMES, choiceOf, choicesOf, offered, optionOf, randomMotor, sizesOf, wordless, wordsOf, writeSize, type Part } from '../src/lib/game/options.ts';
 import { GENERATOR, makeOrder } from '../src/lib/game/orders.ts';
@@ -79,6 +80,11 @@ test('another size and back again', () => {
   // in the game the sizes go in whole steps, so there a motor comes back to within a step
   for (const [k, d] of Object.entries(NEW)) { const e = setField(setField(d, 'caseOd', 400, true, true), 'caseOd', 200, true, true); assert.equal(idOf(again(e)!), idOf(e), k); for (const f of fieldsOf(d, true)) if (!['grainLength', 'throatD', 'exitD', 'pins.size'].includes(f.key)) assert.ok(Math.abs(getField(e, f.key) - getField(d, f.key)) <= f.step + 1e-9, `${k} ${f.key} ${getField(d, f.key)} ${getField(e, f.key)}`); }
   const c = toContract({ ...setField(NEW.two, 'caseOd', 260, true, true) }, CONTRACT).design; assert.equal(c.caseOd, CONTRACT.od); assert.ok(c.rear && c.hotInsulation); assert.equal(idOf(again(c)!), idOf(c));
+});
+
+test('a charge whose shape changes fires the same, whoever has looked at it before', () => {
+  // the orders look at a rival with the quick march. A player who then sends in the same motor must not be given that one: its peak is lower, and it loses fewer motors
+  for (const [i, k] of (['two', 'slots', 'grooves', 'draft'] as const).entries()) { const d = { ...NEW[k], grainLength: NEW[k].grainLength - 3 - i }, quick = burnBackOf(d, 40), full = burnBackOf(d); assert.notEqual(full, quick, k); assert.ok(full.steps.length > 1.5 * quick.steps.length, k); assert.deepEqual(full, burnBackFor(d, 160, 240), k); assert.equal(burnBackOf(d, 40), quick, k); assert.equal(burnBackOf(d), full, k); }
 });
 
 test('motors that differ in their charge do not share a burn-back, and those that do not share it', () => {

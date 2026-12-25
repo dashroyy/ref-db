@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   gammaFn, rt0, areaRatio, subsonicMach, constantPort, aftFlux, phi, machOfPhi, mukundaPaul, thresholdFlux,
-  lenoirRobillard, lrAlpha, portFlow, section, gradientLoad, burn1D, taperedBurnBack, MUKUNDA_PAUL, type Cell,
+  lenoirRobillard, lrAlpha, portFlow, section, gradientLoad, burn1D, taperedBurnBack, MUKUNDA_PAUL, marchPort, portSpeed, type Cell, type FlowPoint,
 } from '../src/lib/erosive.ts';
 import { equilibriumPressure } from '../src/lib/ballistics.ts';
 import { burnBack, throatForPeak } from '../src/lib/grain.ts';
@@ -163,4 +163,12 @@ test('a port that opens toward the nozzle end (taper)', () => {
   assert.ok(t.touch.aft < flat.touch.aft, 'and the nozzle end reaches the case sooner, with less web there');
   // a starting web at or past the web is refused
   assert.equal(burn1D({ ...base, y0: new Array(N).fill(35) }).ok, false);
+});
+
+test('gas that runs from a wide port into a narrow one keeps its total pressure, however much it narrows', () => {
+  const g = GAS.gamma, total = (q: FlowPoint) => q.p * (1 + ((g - 1) / 2) * q.M * q.M) ** (g / (g - 1)), at = (k: number, a: number) => { const out: FlowPoint[] = []; const r = marchPort(7, { N: 2, A: [1000 * k, 1000], S: [1e5, 1e-9], dh: [50, 30], rhoP: 1700, a, n: 0, gamma: g, cg: portSpeed(GAS.cStar, g), mu: GAS.mu, law: null }, [0, 0], undefined, out, 1); return r && out; };
+  for (const k of [1.3, 1.6, 1.7, 2, 3, 4, 8, 20]) for (const M of [0.2, 0.5, 0.8]) {
+    let lo = 0.01, hi = 100, q: FlowPoint[] | null = null; for (let i = 0; i < 60; i++) { const a = Math.sqrt(lo * hi), r = at(k, a); if (r && r[1].M < M) { lo = a; q = r; } else hi = a; }
+    close(q![1].M, M, 1e-3, `narrows ${k} times: M`); assert.ok(Math.abs(total(q![1]) / total(q![0]) - 1) < (k > 1.6 ? 0.006 : 0.026), `narrows ${k} times to M ${M}: ${total(q![0])} MPa before, ${total(q![1])} after`);
+  }
 });

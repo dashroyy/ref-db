@@ -102,6 +102,13 @@ test('more inspection never loses more, and each method has its own wall', () =>
   const d = made('d6ac', {}), crit = K.criticalFlaw(d, B0)!; assert.ok(crit > 0.2 && crit < K.missedBy(d)!, String(crit)); const wound = made('carbon', { look: 'none' }, 1.25); assert.ok(lost(wound, { look: 'none' }) > 5 * lost(wound, { look: 'ut' })); // a low burst factor has to be bought with inspection
 });
 
+test('two inspections together find 9 in 10 at a smaller depth than the better of the two alone', () => {
+  const at = (w: number, l: K.Look) => { const d = setField(SANDBOX, 'wall', w, true); return { d, a: K.missedBy(d, l)! }; };
+  // solved outside the game, from the two curves of the site: 0.7 of the wall and 0.76 mm at 90%, a spread of 0.4, and each inspection with a chance of its own
+  for (const [w, both] of [[0.8, 0.464], [1, 0.528], [1.2, 0.578], [1.6, 0.649], [2, 0.693], [3, 0.743], [6, 0.760]]) near(at(w, 'both').a, both, 0.002, `${w} mm`);
+  for (const w of [0.5, 0.8, 1.2, 2.4, 5]) { const { d, a } = at(w, 'both'); near(K.chanceOf('both', { a, open: false }, d.wall), 0.9, 1e-6, `${w} mm`); assert.ok(a < at(w, 'rt').a && a <= at(w, 'ut').a); for (const l of ['rt', 'ut'] as const) if (at(w, l).a < d.wall) near(K.chanceOf(l, { a: at(w, l).a, open: false }, d.wall), 0.9, 1e-6, `${l} ${w} mm`); }
+});
+
 test('no motor that passed its proof test is weaker than the test, and a test above the yield stretches every case', () => {
   const d = made('s4130', { look: 'none', proof: 1.1 }), b = basis(d); let burst = 0; for (let i = 0; i < 200; i++) { const u = K.makeUnit(d, b, 4, i); burst += u.shop.burst; assert.ok(u.delivered); assert.ok(K.casePressure(d, K.makeOf(d), u.truth, 20) > 1.1 * b.hotPeak); const ri = caseRi(d); assert.ok(hoopLame(1.1 * b.hotPeak, ri, ri + d.wall * u.truth.wall) <= 517 * u.truth.strength * d.jointEff); } assert.ok(burst > 0);
   // the rule of thumb: burst factor × Fty ÷ (Ftu × joint efficiency)

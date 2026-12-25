@@ -68,5 +68,5 @@ export function openOf(real: MotorDesign): Open | null {
     const a = (S * (j + 0.5)) / NA, x = r * Math.cos(a), y = r * Math.sin(a); if (web(x, y) > 0) continue;
     if (r > h.hoop[0] || (y < h.wide / 2 && h.bars.some((b) => b.th === 0 && x > b.from && x < b.to)) || seats.some((s) => (s.n ? at.some(([u, v]) => Math.hypot(u, v) > 1e-6 && Math.hypot(x - u, y - v) > s.r0 && Math.hypot(x - u, y - v) < s.r1) : r > s.r0 && r < s.r1))) shut += r;
   } }
-  const cell = 2 * m * (R / NR) * (S / NA) * sizeOf(real) ** 2, throat = (Math.PI / 4) * real.throatD ** 2, port = frontAt(p, 0, R).area * sizeOf(real) ** 2, open = port - shut * cell, out: Open = { port, open, throat, ratio: open / throat }; if (seen.size > 60) seen.clear(); seen.set(key, out); return out;
+  const cell = 2 * m * (R / NR) * (S / NA) * sizeOf(real) ** 2, throat = (Math.PI / 4) * real.throatD ** 2, port = frontAt(p, 0, R).area * sizeOf(real) ** 2, open = Math.max(0, port - shut * cell), out: Open = { port, open, throat, ratio: open / throat }; if (seen.size > 60) seen.clear(); seen.set(key, out); return out;
 }

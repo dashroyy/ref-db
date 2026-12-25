@@ -10,9 +10,9 @@ export const amp = (dB: number) => 10 ** (dB / 20);
 export const AIR = 343; // speed of sound, m/s
 
 // ---- how loud ----
-/** The sample motor at the usual place, dB. */
-export const REF = 147;
-/** What is played for a real loudness. No speaker gives 147 dB: 2 dB of the real difference become 1, and above the sample motor even less, so that the largest motor is never more than 6 dB louder. */
+/** The loudness that is played as it is, dB. The sample motor at the usual place, to the side of its nozzle, has about 136. */
+export const REF = 142;
+/** What is played for a real loudness. No speaker gives 142 dB: 2 dB of the real difference become 1, and above the sample motor even less, so that the largest motor is never more than 6 dB louder. */
 export const played = (dB: number) => { const x = dB - REF; return x <= 0 ? Math.max(-34, x / 2) : 6 * (1 - Math.exp(-x / 16)); };
 
 // ---- on the way through the air ----
@@ -48,7 +48,7 @@ export interface Heard { dB: number; hz: number; dist: number; share: number; sl
 /** Gains (1 is the sample motor at the usual place), pitches in Hz, how wide the jet stands between the speakers, 0–1, and how strong the valley answers against the jet itself: it hears the same firing wherever the camera is. */
 export interface JetMix { soft: number; torn: number; tear: number; low: number; hiss: number; peak: number; lowTo: number; bright: number; wide: number; echo: number }
 /** How far the waves of a jet have steepened into shocks, 0–1. It follows the loudness at one metre: a small motor roars, a big one tears. */
-export const crackle = (dB: number, dist: number) => ease(146, 163, dB + 20 * Math.log10(Math.max(1, dist)));
+export const crackle = (dB: number, dist: number) => ease(141, 158, dB + 20 * Math.log10(Math.max(1, dist)));
 export function jetMix(h: Heard): JetMix {
   const slow = slowed(h.slow), d = Math.max(0.5, h.dist), near = 1 - ease(2, 14, d), share = clamp(h.share, 0, 1.2), full = h.inside ? 1 : near; // full: close to the nozzle, or inside the motor
   // the ear is keener on a high pitch than on a low one, so a small motor would sound as loud as a big one: `even` takes that back. And half
