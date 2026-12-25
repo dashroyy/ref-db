@@ -30,6 +30,9 @@ import type { Tried } from './picker.ts';
 import { makeShelf } from './saved.ts';
 import { makeStart } from './start.ts';
 import { makeGuide } from './guide.ts';
+import { makeHowto, point as showAt } from './howto.ts';
+import { makeTips } from './tips.ts';
+import type { Way } from '../lib/game/begin.ts';
 import { makeReport } from './report.ts';
 import { makeLearn } from './learn.ts';
 import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
@@ -253,6 +256,7 @@ function start() {
     if (seat === 'range.auto') { const n = autoOf(); if (n !== autoWas) { const first = !autoWas; autoWas = n; eye.go(viewOf(n), first ? 0 : n === 'range.wide' ? 0.9 : calm ? 3 : 2); fitSoon = false; } } else autoWas = '';
     if (fitSoon && !eye.held && !shape?.busy) { fitSoon = false; if (seat) { const p = viewOf(seat); if (eye.off(p) > 0.012) eye.go(p, 0.45); } }
   };
+  const tips = makeTips();
   // Make is the bench with other panes round it: the motor is closed there and without paint, so that the seam or the marks of the route can be seen
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name || firm().name) studio.restyle(worn()); select(v ? null : item); };
@@ -262,7 +266,7 @@ function start() {
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
-    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; making_.show(making); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
+    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
 
   // ---- panels ----
@@ -305,6 +309,7 @@ function start() {
     stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
     stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = num(text) - num(was), places = /\.(\d+)/.exec(text)?.[1].length ?? 0, by = text[0] === '£' ? f(Math.abs(up)) : Math.abs(up).toLocaleString('en-GB', { minimumFractionDigits: places, maximumFractionDigits: places }); return [h('div', {}, h('dt', {}, a), h('dd', {}, text), h('dd', { className: 'ch' }, was === text ? '' : `${up > 0 ? '+' : '−'}${by}`))]; }));
     if (settled && !own) { last = now; base = null; } for (const e of stats.querySelectorAll('dt')) explain(e); told_ = false; tellStats();
+    if (settled && !own && stats.querySelector('dd.ch:not(:empty)')) { tips.done('missed'); if (tips.on === 'changed') tips.done('changed'); /* read, or not wanted */ else setTimeout(() => tips.tell('changed'), 500); }
   };
   // Over the range the same box tells how the firing went, once it has ended. At the bench it warns of a peak that the motor cannot hold
   let told_ = false;
@@ -333,9 +338,12 @@ function start() {
   /** The player picks a part. One that lies inside the case opens the motor. */
   const pick = (k: Item | null) => { if (k && ['charge', 'propellant', 'insulation', 'grid'].includes(k) && !studio.section) setSection(true); select(k); };
   const select = (k: Item | null) => {
-    panel.picker.leave(); item = k ?? 'motor'; studio.select(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); const p = parts()[item]; listParts(); showSizes(); panel.show(item, p.name, p.rows, p.page);
+    panel.picker.leave(); item = k ?? 'motor'; studio.select(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); const p = parts()[item]; listParts(); showSizes(); panel.show(item, p.name, p.rows, p.page); $('to-rows').replaceChildren(h('small', {}, p.name), h('span', {}, 'Choices and sizes'));
   };
-  $('tree').append(...ITEMS.map(([k, deep], i) => { const b = h('button', { type: 'button', onclick: () => pick(item === k ? null : k) }, icon(`p-${k}`), h('span'), h('small'), h('em')), li = h('li', {}, b), rest = ITEMS.slice(i + 1), next = rest.findIndex((q) => q[1] <= deep), more = next >= 0 && rest[next][1] === deep; b.style.setProperty('--d', String(deep)); b.dataset.part = k; b.dataset.say = PARTS[k]; if (deep && !more) li.className = 'last'; if (deep > 1 && rest.some((q) => q[1] === 1)) li.dataset.run = ''; return li; }));
+  /** On a phone the rows of a part lie a screen under the list of parts, so a tap on a part goes there. `quiet`: without the focus, for what opens next. */
+  const toRows = (quiet = false) => { if (!phone()) return; document.querySelector('.right-pane.studio')!.scrollIntoView({ block: 'start' }); if (!quiet) $('part-t').focus({ preventScroll: true }); };
+  $('part-t').tabIndex = -1; $('to-parts').onclick = () => { $('model').scrollIntoView({ block: 'start' }); ($('model') as HTMLDetailsElement).open = true; document.querySelector<HTMLElement>('#tree [aria-pressed=true]')?.focus({ preventScroll: true }); };
+  $('tree').append(...ITEMS.map(([k, deep], i) => { const b = h('button', { type: 'button', onclick: () => { pick(item === k && !phone() ? null : k); toRows(); } }, icon(`p-${k}`), h('span'), h('small'), h('em')), li = h('li', {}, b), rest = ITEMS.slice(i + 1), next = rest.findIndex((q) => q[1] <= deep), more = next >= 0 && rest[next][1] === deep; b.style.setProperty('--d', String(deep)); b.dataset.part = k; b.dataset.say = PARTS[k]; if (deep && !more) li.className = 'last'; if (deep > 1 && rest.some((q) => q[1] === 1)) li.dataset.run = ''; return li; }));
   // the list is one stop of the Tab key, and the arrow keys go from part to part
   const partKeys = () => [...document.querySelectorAll<HTMLButtonElement>('#tree button')].filter((b) => !b.parentElement!.hidden), stopAt = (at: HTMLElement) => { for (const b of partKeys()) b.tabIndex = b === at ? 0 : -1; }; $('tree').setAttribute('aria-label', 'Parts of the motor. The arrow keys move from one to the next.'); $('tree').addEventListener('focusin', (e) => stopAt(e.target as HTMLElement));
   $('tree').addEventListener('keydown', (e) => { const all = partKeys(), i = all.indexOf(e.target as HTMLButtonElement), to = all[{ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key] ?? -1]; if (!to) return; e.preventDefault(); e.stopPropagation(); to.focus(); });
@@ -881,6 +889,7 @@ function start() {
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: () => learn.open(), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
     mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
     trial, batch: () => batchOf(), say, start: (t) => start_.open(t),
+    look: (quiet) => toRows(quiet), tell: (k, done) => (done ? tips.done(k) : tips.tell(k)),
     change: (d, dragging) => {
       const was = turned; if (own) { untry(); $('trying').hidden = true; turned = false; } // was: the model still shows the motor that was tried
       // another name or paint leaves the motor, the firing and every number as they are. So does another way to make it, if its joint efficiency (a number of its own in the design) is the same
@@ -904,7 +913,14 @@ function start() {
   }), learn = makeLearn((key) => { if (mode !== 'studio') go('studio'); panel.learn(key); });
   shop().on(() => { known = null; panel.priced(); summary(true); making_.update(); if (mode === 'range') tellCall(); }); // a machine more or less, or the switch in the sandbox: another price, other days, the same motor
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
-  const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio' || making) go('studio'); }, () => start_.open()); $('b-guide').onclick = () => guide.open();
+  // the first visit: the tour, then the bench with its order and one blue key. The hints come later, one at a time, each at its place
+  const toBench = () => { $('settings').removeAttribute('open'); panel.picker.leave(); if (mode !== 'studio' || making) go('studio'); };
+  const guide = makeGuide(toBench, () => panel.sandbox, () => tips.begin()), at = (sel: string, block: ScrollLogicalPosition = 'nearest') => { const e = document.querySelector<HTMLElement>(sel); e?.scrollIntoView({ block: phone() ? 'center' : block }); e?.focus({ preventScroll: true }); showAt(e); };
+  const ways: Record<Way, () => void> = {
+    order: () => { toBench(); if (panel.sandbox) $('m-contract').click(); $('card').scrollIntoView({ block: 'start' }); $('order-t').focus({ preventScroll: true }); showAt($('card')); }, check: () => { toBench(); if (panel.sandbox) $('m-contract').click(); at('#b-check'); },
+    part: () => { toBench(); pick('case'); toRows(); if (!phone()) $('props').querySelector<HTMLElement>('input, .open')?.focus({ preventScroll: true }); showAt($('props')); }, port: () => { toBench(); pick('charge'); toRows(true); panel.picker.open('port'); }, inside: () => { toBench(); at('#v-studio'); }, make: () => go('make'), range: () => go('range'),
+    numbers: () => report.open('results'), start: () => start_.open(), board: () => board.open(), learn: () => learn.open(), find: () => { toBench(); at('#find'); }, tour: () => guide.open(),
+  }, howto = makeHowto((way) => ways[way]()); $('b-guide').onclick = () => howto.open();
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
@@ -914,7 +930,7 @@ function start() {
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

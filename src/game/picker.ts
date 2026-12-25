@@ -20,7 +20,7 @@ import { amount } from '../lib/game/span.ts';
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
 /** The motor on the bench. `order`: in a contract, the order whose lines count. `terms`: the batch that the price is for. `mixes`: the player's own propellants, for the sandbox. */
 export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[] }
-export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string): void; /** Opens the board on which a port is drawn: nothing changes until something is drawn there. */ draw(): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void }
+export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string): void; /** Opens the board on which a port is drawn: nothing changes until something is drawn there. */ draw(): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void; /** The list is open. */ opened?(): void }
 interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesign; said?: string | null; facts?: Facts; plan?: { cost: number; days: number }; lines?: Review }
 
 /** Fewer lengths of a charge that changes along the way than in the finished design: every number on the screen comes out the same, in half the time. */
@@ -143,6 +143,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   for (const k of ['pointerdown', 'focusin']) document.addEventListener(k, (ev) => { if (c && !box.contains(ev.target as Node)) rest(); }, true);
 
   const open = (key: string, v = '') => {
+    if (hooks.opened) setTimeout(hooks.opened, 300);
     if (c) leave(); at = hooks.now(); const q = at.order ? choiceOf(key) : withMixes(choiceOf(key), at.mixes, at.d); c = q; charted = plot.on(q); T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
     head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label)), ...(axesOf(q).length > 1 ? [how()] : [])), h('p', { className: 'ask' }, q.ask, h('small', { className: 'star', hidden: true }, STAR), ...(key === 'propellant' ? [h('small', {}, at.order ? 'Contracts and the weekly table allow only these, with these numbers.' : 'Change the numbers of one, and you can keep it as your own.')] : [])), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
     for (const l of [list, plot.plot]) l.setAttribute('aria-label', q.ask); if (phone() || document.documentElement.classList.contains('touch')) foot.replaceChildren(...(phone() ? [h('div', { className: 'big' }), h('dl', { className: 'four' })] : []), h('button', { type: 'button', textContent: 'Back', onclick: () => leave(true) }), h('button', { type: 'button', className: 'main', onclick: () => { if (near) use(near); } }));
