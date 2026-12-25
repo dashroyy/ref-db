@@ -50,6 +50,7 @@ export default defineConfig({
         './src/styles/print.css',
       ],
       lastUpdated: true,
+      disable404Route: true, // src/pages/404.astro is the site's own
       pagination: false,
       tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
       components: {
