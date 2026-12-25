@@ -61,8 +61,9 @@ export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null
   const P: Live[] = [], rand = rng(5), key = new THREE.Vector3(), targets: THREE.WebGLRenderTarget[] = []; let clock = 0;
   return {
     mesh, u, tint: new THREE.Vector3(0.8, 0.79, 0.78), count: () => P.length,
-    /** Make the clouds. `px` is the size of one, in pixels. */
+    /** Make the clouds. `px` is the size of one, in pixels. A second call makes them again, for a graphics card that has lost them. */
     bake(renderer: THREE.WebGLRenderer, px: number) {
+      targets.length = 0;
       const n = noise3(), m = new THREE.ShaderMaterial({ uniforms: { uN: { value: n }, uSide: { value: 1 } }, fragmentShader: BAKE, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', depthTest: false, toneMapped: false });
       const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), cam = new THREE.Camera(); quad.frustumCulled = false; s.add(quad);
       [1, -1].forEach((side) => { const t = new THREE.WebGLRenderTarget(px * NX, px * NY, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false }); m.uniforms.uSide.value = side; renderer.setRenderTarget(t); renderer.render(s, cam); targets.push(t); });

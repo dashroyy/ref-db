@@ -6,7 +6,7 @@ import { holds, rankOf, readCareer, record, sayBest, type Done } from '../src/li
 import { CONTRACT, SANDBOX, bidOf, burnBackOf, deliver, fireOne, firstOf, readDesign, review, setField, tempOf, toContract } from '../src/lib/game/contract.ts';
 import { AGAIN, MOST_JOBS, aboutOf, callOf, demandsOf, drawOrder, isOld, joined, lockCall, readCall, readDesk, readDraw, tidyCode, turnTo, versionOf, type Desk, type First, type Job } from '../src/lib/game/desk.ts';
 import { fire } from '../src/lib/game/motor.ts';
-import { GENERATOR, LEVELS, codeFor, makeOrder, type Level } from '../src/lib/game/orders.ts';
+import { GENERATOR, LEVELS, codeFor, makeOrder, type Level, draftFor, startFor } from '../src/lib/game/orders.ts';
 import { shortStory } from '../src/game/rack.ts';
 
 const wall = (v: number) => setField(SANDBOX, 'wall', v), first = (points: number): First => ({ call: { peak: 8, time: 3, impulse: 80 }, was: { peak: 8.1, time: 3.1, impulse: 79 }, points, v: GENERATOR });
@@ -87,4 +87,9 @@ test('the acceptance firing takes the first motor that left the shop, at the tem
   const lot = deliver(CONTRACT.rival.design), T = tempOf(CONTRACT, 0); assert.equal(firstOf(lot), 0); assert.equal(fireOne(lot, 0).tempC, T);
   const units = lot.made.units.map((u, i) => (i < 2 ? { ...u, delivered: false } : u)), late = { ...lot, made: { ...lot.made, units } }; assert.equal(firstOf(late), 2); assert.equal(fireOne(late, 0).end, 'undelivered'); assert.equal(fireOne(late, 2).tempC, T); assert.equal(fireOne(late, 3).tempC, tempOf(CONTRACT, 3));
   assert.equal(firstOf({ ...lot, made: { ...lot.made, units: units.map((u) => ({ ...u, delivered: false })) } }), -1);
+});
+
+test('the first draft of the demonstration that is written down is the one that would be worked out, and an order and its draft survive the store', () => {
+  assert.deepEqual(startFor(CONTRACT), draftFor(CONTRACT), `write this one down in orders.ts: ${JSON.stringify(draftFor(CONTRACT))}`);
+  for (const [level, seed] of [[1, 5], [3, 99]] as const) { const o = makeOrder(level, seed); assert.deepEqual(JSON.parse(JSON.stringify(o)), o); const d = startFor(o); assert.equal(startFor(o), d); assert.deepEqual(JSON.parse(JSON.stringify(d)), d); assert.deepEqual(draftFor(JSON.parse(JSON.stringify(o))), d); }
 });

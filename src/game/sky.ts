@@ -72,6 +72,8 @@ export function makeSky(renderer: THREE.WebGLRenderer, tile: THREE.IUniform, wea
     mesh, u,
     /** Take the sky of an hour. The first time it is worked out. */
     set(l: SkyLook) { look = l; u.uHour.value = l.hour; u.uSun.value.copy(l.sun); u.uClouds.value = clouds(l).texture; },
+    /** The graphics card has lost all that was worked out here. What is needed is made again. */
+    forget() { bakes.clear(); envs.clear(); },
     /** The width of the picture of the clouds, px. A new one is made only when the picture quality asks for a finer sky. */
     size(w: number) { w = weak ? Math.min(w, 1536) : Math.min(w, renderer.capabilities.maxTextureSize); if (w <= width) return; width = w; if (look) this.set(look); },
     /** What paint and steel at the stand reflect: this sky, and what `round` adds to it (land, wood, roof and lamps). */

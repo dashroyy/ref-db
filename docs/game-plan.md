@@ -73,6 +73,8 @@ Rules for the first ten minutes:
 - The rest is told once at its place (`tips.ts`). Guide is a list of things to do, each with a way there (`howto.ts`). The words are in `src/lib/game/begin.ts`, and tests hold them to the page.
 - A missed line names the rows that move it, never the direction or the amount. How it is scored is a table (`scored.ts`), with the rules behind it.
 
+Rules for a phone on its side (`<html class="low">`): one row of head, call and keys beside the picture. No solid box over the full width of the picture there: Chromium left the rest of the picture empty.
+
 Rules for the results:
 
 - The sandbox has a check without an order (`src/lib/game/usual.ts`): the limits of the demonstration order and of the results, never an impulse and never a score.
@@ -313,6 +315,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `helper.ts`, `helper.worker.ts` | The design helper in that window: its form, its drafts, and the search beside the page |
 | `company.ts`, `league.ts`, `past.ts` | The company's windows and papers, the weekly table, its weeks that are over and their motors |
 | `maker.ts`, `logo.ts`, `livery.ts` | The window that makes a logo; the logo as SVG and on a canvas; name and logo on the motors and the boards |
+| `steps.ts`, `kept.ts` | Long building work in steps: the range is made while the player rests at the bench, and long loops stand in functions of their own, or they are slow. The order on the desk as worked out, kept for the same build only |
 | `online.ts` | How many people have the game open now, counted by the service |
 | `sketcher.ts` | The window "Draw the port": the section with one arm picked out, its points, the burn in steps, the numbers against the motor on the bench |
 | `freemesh.ts`, `freeprint.ts` | The skins of a rod and of sticks, moved with the flame; their pieces and holders in the display model |

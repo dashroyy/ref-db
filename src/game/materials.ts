@@ -9,13 +9,14 @@ export const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let
 /** Tileable value noise in several octaves, 0–1. */
 export function noise(size: number, cells: number, octaves: number, seed: number, stretch = 1) {
   const out = new Float32Array(size * size), rand = rng(seed);
+  const s = (t: number) => t * t * (3 - 2 * t), X0 = new Int32Array(size), X1 = new Int32Array(size), F = new Float64Array(size); // what is the same in every row
   let amp = 1, sum = 0;
   for (let o = 0; o < octaves; o++) {
     const nx = Math.max(1, Math.round((cells << o) / stretch)), ny = cells << o, g = Float32Array.from({ length: nx * ny }, rand);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const u = (x / size) * nx, v = (y / size) * ny, i = Math.floor(u), j = Math.floor(v), s = (t: number) => t * t * (3 - 2 * t), fu = s(u - i), fv = s(v - j);
-      const a = g[(j % ny) * nx + (i % nx)], b = g[(j % ny) * nx + ((i + 1) % nx)], c = g[((j + 1) % ny) * nx + (i % nx)], d = g[((j + 1) % ny) * nx + ((i + 1) % nx)];
-      out[y * size + x] += amp * (a + (b - a) * fu + (c - a) * fv + (a - b - c + d) * fu * fv);
+    for (let x = 0; x < size; x++) { const u = (x / size) * nx, i = Math.floor(u); X0[x] = i % nx; X1[x] = (i + 1) % nx; F[x] = s(u - i); }
+    for (let y = 0, k = 0; y < size; y++) {
+      const v = (y / size) * ny, j = Math.floor(v), fv = s(v - j), r0 = (j % ny) * nx, r1 = ((j + 1) % ny) * nx;
+      for (let x = 0; x < size; x++, k++) { const fu = F[x], a = g[r0 + X0[x]], b = g[r0 + X1[x]], c = g[r1 + X0[x]], d = g[r1 + X1[x]]; out[k] += amp * (a + (b - a) * fu + (c - a) * fv + (a - b - c + d) * fu * fv); }
     }
     sum += amp; amp *= 0.5;
   }

@@ -101,20 +101,24 @@ export const SLOW = 22; // ms for a frame. Above it the picture is not smooth
  * Watches the time between frames that follow each other. When the middle one of 60 is slow, the quality goes down by one step, or by two when it is very slow.
  * If that does not help although the frames are not very slow, the browser or the screen holds the speed (30 a second on some
  * batteries), so the step is taken back and the watch ends. It never goes up by itself, because that would make it swing.
+ * Sixty frames of half a second would be half a minute of a picture that stands still. So where every frame since the last rest was very slow, 12 of them or some four seconds are enough, and so are four seconds of the frames that are left out at first.
+ * `first`: the quality that it began with on an earlier visit, if this one begins lower because of what was found then.
  */
-export function makePace(at: Step, n = 60) {
-  let step = at, before: { step: Step; ms: number } | null = null, times: number[] = [], skip = 10, over = false, held = 0;
+export function makePace(at: Step, n = 60, first: Step = at) {
+  let step = at, before: { step: Step; ms: number } | null = null, times: number[] = [], skip = 10, over = false, held = 0, waited = 0, bad = 0, lag = 0; // bad, lag: the very slow frames since the last rest and their time, ms. −1: there was a better one
+  const fresh = () => { times = []; bad = lag = 0; };
   return {
-    first: at, get step() { return step; }, get done() { return over; }, get heldAt() { return held; }, // ms per frame of a screen that is slow by itself
-    /** Start to count again: after a new picture size, a new motor, or a pause. */
-    rest(frames = 10) { times = []; skip = Math.max(skip, frames); },
+    first, get step() { return step; }, get done() { return over; }, get heldAt() { return held; }, // ms per frame of a screen that is slow by itself
+    /** Start to count again: after a new picture size, a new motor, or a pause. `keep`: a pause at the bench, where nothing has moved. The frames before it still count, or a slow computer would never come to sixty. */
+    rest(frames = 10, keep = false) { if (!keep) fresh(); skip = Math.max(skip, frames); waited = 0; },
     /** One frame, ms. Returns the new step when the quality should change. */
     frame(ms: number): Step | null {
-      if (over || skip-- > 0 || !(ms > 0)) return null; skip = 0; times.push(ms); if (times.length < n) return null;
-      const mid = times.sort((a, b) => a - b)[n >> 1], i = STEPS.indexOf(step); times = [];
+      if (over || !(ms > 0)) return null; if (skip > 0) { skip--; waited += ms; if (waited >= 4000) skip = 0; return null; }
+      times.push(ms); if (ms <= 3 * SLOW) bad = -1; else if (bad >= 0) { bad++; lag += ms; } const soon = bad >= 12 || (bad > 3 && lag > 4200); if (times.length < n && !soon) return null;
+      const mid = times.sort((a, b) => a - b)[times.length >> 1], i = STEPS.indexOf(step); times = []; if (soon) fresh();
       if (before) { const was = before; before = null; if (mid > SLOW && mid > 0.88 * was.ms && mid < 45) { over = true; held = mid; step = was.step; skip = 10; return step; } }
       if (mid <= SLOW) return null; if (!i) { over = true; return null; }
-      before = { step, ms: mid }; step = STEPS[Math.max(0, i - (mid > 3 * SLOW ? 2 : 1))]; skip = 20; return step;
+      before = { step, ms: mid }; step = STEPS[Math.max(0, i - (mid > 3 * SLOW ? 2 : 1))]; skip = 20; waited = 0; fresh(); return step;
     },
   };
 }

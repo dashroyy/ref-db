@@ -39,21 +39,25 @@ const LIGHT = /* glsl */ `uniform vec3 uSun, uSunC, uSkyC, uFog; uniform vec4 uF
   vec3 fire(vec3 p, vec3 N){ vec3 l = uFire.xyz - p; float d2 = dot(l, l); return vec3(1.0, 0.46, 0.17) * uFire.w * (0.3 + 0.7 * max(dot(N, l) / sqrt(d2), 0.0)) / (30.0 + d2); }
   bool sensed(float T){ if (uView > 1.5) gl_FragColor = vec4(0.003, 0.002, 0.007, 1.0); else if (uView > 0.5) gl_FragColor = vec4(T, 0.0, 0.0, 1.0); return uView > 0.5; }`;
 
+const NONE = new Float64Array(0);
 type Blob = [x: number, y: number, z: number, r: number];
-interface Card { x: number; y: number; z: number; s: number; n: [number, number, number]; cell: number; tint: number[]; sun: number; sky: number; up: number; near: Blob[]; more: boolean; key: number }
+interface Card { x: number; y: number; z: number; s: number; n: [number, number, number]; cell: number; tint: number[]; sun: number; sky: number; up: number; near: Float64Array; more: boolean; key: number }
 
-export function makeWood(tile: THREE.IUniform) {
+/** Builds the wood in steps (steps.ts). */
+export function* woodSteps(tile: THREE.IUniform) {
   const r = rng(2024), g = () => r() + r() + r() - 1.5, U = { uLeaf: { value: sprays() }, uTile: tile, uT: { value: 0 }, uSway: { value: 1 }, uGrow: { value: 1 }, uLamp: { value: 0 }, uHard: { value: 0 }, uView: { value: 0 }, uSun: { value: new THREE.Vector3(0.45, 0.7, 0.55) }, uSunC: { value: new THREE.Vector3(1, 1, 1) }, uSkyC: { value: new THREE.Vector3(0.2, 0.25, 0.3) }, uFog: { value: new THREE.Color(0) }, uDens: { value: 0 }, uFire: { value: new THREE.Vector4() }, uBlow: { value: 0 } };
   const cards: Card[][] = Array.from({ length: 10 }, () => []), near: Card[] = [], group = new THREE.Group();
 
+  yield;
   // ---- the trees: four rows, closer together and lower at the front, with bushes at their feet ----
   const GREEN = [[0.064, 0.098, 0.014], [0.082, 0.112, 0.016], [0.047, 0.080, 0.014], [0.100, 0.120, 0.017], [0.058, 0.092, 0.024]], TURN = [[0.158, 0.106, 0.015], [0.145, 0.076, 0.014], [0.140, 0.118, 0.016], [0.120, 0.062, 0.015]], DARK = [0.028, 0.048, 0.018];
   const trees: { x: number; z: number; y: number; h: number; a: number; row: number; blobs: Blob[]; crown: Blob }[] = [], mix = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k);
   const ROWS = [[1.5, 5.4], [7.2, 5.8], [14, 6.4], [21.5, 7.4]];
   ROWS.forEach(([depth, gap], row) => { for (let a = row * 0.03; a < 2 * Math.PI; ) { const R = edgeAt(a) + depth + g() * 2.6, x = 4 + R * Math.cos(a), z = R * Math.sin(a), low = 0.5 + 0.30 * Math.sin(a * 5 + 2 * Math.sin(a * 3 + 1)) + 0.20 * Math.sin(a * 17 + row), h = (6.4 + 1.5 * row ** 0.7 + 5.2 * low + 2.0 * g()) * (row ? 1 : 0.86); trees.push({ x, z, y: bank(R - edgeAt(a)) - 0.2, h, a, row, blobs: [], crown: [0, 0, 0, 1] }); a += (gap * (0.72 + 0.56 * r())) / R; } });
+  const packed = new WeakMap<Blob[], Float64Array>(), pack = (all: Blob[]) => { let f = packed.get(all); if (!f) packed.set(all, (f = Float64Array.from(all.flat()))); return f; }; // the round masses round a tree, one after the other: they are gone through for each of its cards
   const put = (into: Card[], b: Blob, crown: Blob, n: number, size: number, tint: (up: number) => number[], cell: () => number, hood: Blob[], more = 0.4) => { for (let i = 0; i < n; i++) { // cards on the upper and outer shell of a clump
     let nx = g(), ny = g() + 0.25, nz = g(); const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const f = r(), dim = (0.50 + 0.62 * f) * (0.72 + 0.56 * r()), stray = r() < 0.16 ? 1.32 : 1, q = b[3] * (0.45 + 0.60 * f) * stray * (1 + 0.42 * Math.sin(3.9 * nx + 5 * b[0]) * Math.sin(3.4 * nz + 5 * b[2]) + 0.16 * Math.sin(7.3 * ny + 9 * b[1])), x = b[0] + nx * q, y = b[1] + ny * q * 0.78, z = b[2] + nz * q; // no clump is a ball, and single twigs stand out of it. A leaf faces out of its clump and out of the crown
-    let mx = 0.42 * nx + 0.95 * (x - crown[0]) / crown[3], my = 0.42 * ny + 0.95 * (y - crown[1]) / crown[3], mz = 0.42 * nz + 0.95 * (z - crown[2]) / crown[3]; const m = Math.hypot(mx, my, mz) || 1; mx /= m; my /= m; mz /= m; into.push({ x, y, z, s: size * (0.70 + 0.60 * r()) * (stray > 1 ? 0.72 : 1), n: [mx, my, mz], cell: cell(), tint: tint(my).map((c) => c * dim), sun: 1, sky: 1, up: 0, near: hood, more: r() < more, key: 0 }); } };
+    let mx = 0.42 * nx + 0.95 * (x - crown[0]) / crown[3], my = 0.42 * ny + 0.95 * (y - crown[1]) / crown[3], mz = 0.42 * nz + 0.95 * (z - crown[2]) / crown[3]; const m = Math.hypot(mx, my, mz) || 1; mx /= m; my /= m; mz /= m; into.push({ x, y, z, s: size * (0.70 + 0.60 * r()) * (stray > 1 ? 0.72 : 1), n: [mx, my, mz], cell: cell(), tint: tint(my).map((c) => c * dim), sun: 1, sky: 1, up: 0, near: pack(hood), more: r() < more, key: 0 }); } };
   for (const t of trees) { // an uneven crown, filled with clumps: most of them on its outside, some that stick out
     const kind = r(), oval = kind > 0.62 && kind < 0.88, w = (0.5 + t.h * (oval ? 0.23 : 0.34)) * (0.88 + 0.32 * r()), n = Math.round((oval ? 20 : 28) * [1, 0.9, 0.7, 0.62][t.row]), foot = t.row ? 0.30 : 0.05 + 0.10 * r(), lean = [g() * 0.5, g() * 0.5], lop = r() * 6.28;
     t.crown = [t.x, t.y + (0.52 + 0.4 * foot) * t.h, t.z, 0.5 * w + 0.27 * t.h];
@@ -62,19 +66,24 @@ export function makeWood(tile: THREE.IUniform) {
   const grid = new Map<string, typeof trees>(), cellOf = (x: number, z: number) => `${Math.floor(x / 9)} ${Math.floor(z / 9)}`; for (const t of trees) { const k = cellOf(t.x, t.z); if (!grid.has(k)) grid.set(k, []); grid.get(k)!.push(t); }
   const about = (x: number, z: number): Blob[] => { const o: Blob[] = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of grid.get(cellOf(x + 9 * i, z + 9 * j)) ?? []) if (Math.hypot(t.x - x, t.z - z) < 8.5) o.push(...t.blobs); return o; };
   const sector = (a: number) => cards[Math.floor((((a / (2 * Math.PI)) % 1) + 1) % 1 * cards.length)];
-  for (const t of trees) {
+  yield;
+  // (the long loops stand in functions of their own: in a generator the browser does not make a loop fast while it runs)
+  const dress = (from: number, to: number) => { for (const t of trees.slice(from, to)) {
     const k = r(), turned = k > 0.91 ? 0.65 + 0.3 * r() : k > 0.70 ? 0.12 + 0.30 * r() : 0.06 * r(), base = k < 0.07 ? DARK : GREEN[Math.floor(r() * GREEN.length)], gold = TURN[Math.floor(r() * TURN.length)], small = r() < 0.4, hood = about(t.x, t.z), bright = 0.82 + 0.36 * r();
     const own = t.blobs.map(() => g() * 0.14), tint = (q: number) => (up: number) => { const v = Math.min(1, Math.max(0, turned + (up * 0.20 + g() * 0.18 + own[q]) * (turned > 0.1 ? 1 : 0.3))); return mix(base, gold, v).map((c) => c * bright * (0.84 + 0.32 * r())); }, per = [13, 12, 9, 9][t.row];
     t.blobs.forEach((b, i) => put(sector(t.a), b, t.crown, t.row > 1 && b[1] - t.y < 0.5 * t.h ? 3 : per, (0.42 * b[3] + 0.36) * (t.row > 1 ? 1.3 : 1), tint(i), () => (small ? 3 + Math.floor(r() * 2) : Math.floor(r() * 4)), hood));
-  }
+  } };
+  for (let i = 0; i < trees.length; i += 60) { dress(i, i + 60); yield; }
   for (let a = 0; a < 2 * Math.PI; ) { // bushes, bracken and brambles
     const R = edgeAt(a) - 0.6 + g() * 2.4, x = 4 + R * Math.cos(a), z = R * Math.sin(a), s = 0.6 + 1.9 * r() ** 1.7, y = bank(R - edgeAt(a)), rust = r() < 0.16, base = rust ? TURN[Math.floor(r() * 4)] : GREEN[Math.floor(r() * 5)], hood = [...about(x, z)], me: Blob = [x, y + s * 0.55, z, s]; hood.push(me);
     put(sector(a), me, me, Math.round(9 + 11 * s), 0.34 + 0.27 * s, () => base.map((c) => c * (0.7 + 0.5 * r())), () => 3 + Math.floor(r() * 2), hood, 0.3); a += (0.8 + 1.0 * r()) / R;
   }
 
+  yield;
   // ---- how much light a card gets ----
-  const through = (c: Card, x: number, y: number, z: number, k: number) => { let o = 0; for (const b of c.near) { const X = b[0] - c.x, Y = b[1] - c.y, Z = b[2] - c.z, m = X * x + Y * y + Z * z, q = b[3] * b[3] - (X * X + Y * Y + Z * Z - m * m); if (q <= 0) continue; const h = Math.sqrt(q), far = m + h; if (far > 0) o += far - Math.max(0, m - h); } return Math.exp(-o * k); };
-  const all = cards.flat(); for (const c of all) { const a = Math.atan2(c.z, c.x - 4), X = -Math.cos(a) * 0.75, Z = -Math.sin(a) * 0.75; c.sky = 0.5 * through(c, 0, 1, 0, 0.42) + 0.5 * through(c, X, 0.66, Z, 0.42); }
+  const through = (c: Card, x: number, y: number, z: number, k: number) => { let o = 0; const B = c.near, cx = c.x, cy = c.y, cz = c.z; for (let i = 0; i < B.length; i += 4) { const X = B[i] - cx, Y = B[i + 1] - cy, Z = B[i + 2] - cz, m = X * x + Y * y + Z * z, q = B[i + 3] * B[i + 3] - (X * X + Y * Y + Z * Z - m * m); if (q <= 0) continue; const h = Math.sqrt(q), far = m + h; if (far > 0) o += far - Math.max(0, m - h); } return Math.exp(-o * k); };
+  const all = cards.flat(), shine = (from: number, to: number) => { for (const c of all.slice(from, to)) { const a = Math.atan2(c.z, c.x - 4), X = -Math.cos(a) * 0.75, Z = -Math.sin(a) * 0.75; c.sky = 0.5 * through(c, 0, 1, 0, 0.42) + 0.5 * through(c, X, 0.66, Z, 0.42); } };
+  for (let i = 0; i < all.length; i += 4000) { shine(i, i + 4000); yield; }
 
   const mat = new THREE.ShaderMaterial({
     uniforms: U, alphaToCoverage: true,
@@ -102,7 +111,7 @@ export function makeWood(tile: THREE.IUniform) {
     const aL = new THREE.InstancedBufferAttribute(L, 4, true); q.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 4)); q.setAttribute('aN', new THREE.InstancedBufferAttribute(N, 4, true)); q.setAttribute('aL', aL); q.setAttribute('aT', new THREE.InstancedBufferAttribute(T, 4, true));
     const b = new THREE.Box3(); for (const c of list) b.expandByPoint(new THREE.Vector3(c.x, c.y, c.z)); q.boundingSphere = b.expandByScalar(2).getBoundingSphere(new THREE.Sphere()); q.instanceCount = n; const m = new THREE.Mesh(q, mat); m.renderOrder = 0.5; m.matrixAutoUpdate = false; group.add(m); meshes.push({ m, list, main: list.findIndex((c) => c.more), L: aL }); if (meshes[meshes.length - 1].main < 0) meshes[meshes.length - 1].main = n; return m;
   };
-  for (const s of cards) mesh(s, [4, 0]);
+  yield; for (const s of cards) { mesh(s, [4, 0]); yield; }
 
   // ---- trunks and limbs, the bank, and the dark between the trees, all in one piece ----
   const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [], vert = (p: number[], n: number[], c: number[], s: number) => { pos.push(...p); nor.push(...n); col.push(...c, s); return pos.length / 3 - 1; };
@@ -120,7 +129,7 @@ export function makeWood(tile: THREE.IUniform) {
     group, u: U, trees: trees.length, cards: all.length, sectors: cards.length,
     /** Tufts of grass at [x, z, height in m, how dry 0–1], and shrubs at [x, z, radius in m]. */
     tufts(list: readonly (readonly number[])[], shrubs: readonly (readonly number[])[]) { for (const [x, z, s] of shrubs) { const me: Blob = [x, 0.5 * s, z, s], base = GREEN[Math.floor(r() * 5)], hood = [me]; for (let i = 0; i < 5; i++) hood.push([x + g() * s * 1.1, (0.5 + 0.5 * r()) * s, z + g() * s * 1.1, s * (0.35 + 0.3 * r())]); for (const b of hood) put(near, b, me, 26, 0.17 + 0.06 * s, () => base.map((c) => c * (0.8 + 0.5 * r())), () => 3 + Math.floor(r() * 2), hood, 0.4); }
-      for (const [x, z, h, dry] of list) { const c = mix([0.050, 0.080, 0.011], [0.112, 0.100, 0.032], dry).map((v) => v * (0.8 + 0.4 * r())); near.push({ x, y: -0.012, z, s: h * 0.5, n: [0, 1, 0], cell: 6 + Math.floor(r() * 2), tint: c, sun: 1, sky: 0.9, up: 1, near: [], more: r() < 0.5, key: 0 }); } tufts = mesh(near, [4, 6]); },
+      for (const [x, z, h, dry] of list) { const c = mix([0.050, 0.080, 0.011], [0.112, 0.100, 0.032], dry).map((v) => v * (0.8 + 0.4 * r())); near.push({ x, y: -0.012, z, s: h * 0.5, n: [0, 1, 0], cell: 6 + Math.floor(r() * 2), tint: c, sun: 1, sky: 0.9, up: 1, near: NONE, more: r() < 0.5, key: 0 }); } tufts = mesh(near, [4, 6]); },
     /** The light of an hour: which way the sun stands, its colour and that of the sky, the colour and density of the air, and how far the floodlights are on: the tufts near the slabs stand in their light. */
     light(sun: THREE.Vector3, c: readonly number[], sky: readonly number[], fog: THREE.Color, dens: number, lamp = 0) {
       U.uLamp.value = lamp;

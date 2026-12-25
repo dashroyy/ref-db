@@ -6,7 +6,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
-import { makeBloom } from './bloom.ts';
+import { GLOW, makeBloom } from './bloom.ts';
 import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { makeStress } from './stress.ts';
@@ -36,7 +36,8 @@ import type { Way } from '../lib/game/begin.ts';
 import { makeReport } from './report.ts';
 import { makeLearn } from './learn.ts';
 import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
-import { makeRange } from './range.ts';
+import { rangeSteps } from './range.ts';
+import type { Steps } from './steps.ts';
 import { following, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
 import { makePrintBox } from './printbox.ts';
@@ -105,6 +106,7 @@ const QUALITY = {
   ultra: { px: 2, samples: 8, bloom: true, ao: true, mirror: true, mirrorSize: 1600, steps: 80, density: 1.3, fireShadow: true, shadow: true },
 };
 type Q = keyof typeof QUALITY;
+type Yard = ReturnType<typeof rangeSteps> extends Steps<infer T> ? T : never; // the range
 
 // The end of the picture: the air shakes behind and above the jet (uA to uB is the jet on the screen), a soft vignette, the tone curve (tone.ts) and a little grain
 const FINISH = {
@@ -123,12 +125,19 @@ function start() {
   THREE.ColorManagement.enabled = true;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping; /* the last pass does it */ renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.debug.checkShaderErrors = manual; // to ask each of some hundred programs for its errors makes the page wait for the graphics card, at the first picture of the bench and of the range. The tests with `#still` ask
   const M = makeMaterials(), env = studioEnvironment(renderer), studio = makeStudio(LOOK_MOTOR, M, env), sound = makeSound(readVolumes((() => { try { return localStorage.getItem(VOLUME_KEY); } catch { return null; } })())), stress = makeStress(studio.root, $('marks'));
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
-  // the range is built when something first asks for it, or while the player rests at the bench
-  let yard: ReturnType<typeof makeRange> | null = null;
-  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, renderer, weak); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); yard.quality(QUALITY[q]); signIt(); world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready(); } return yard; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
-  const range = new Proxy({} as ReturnType<typeof makeRange>, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
+  // the range is built when something first asks for it, or bit by bit while the player rests at the bench: all of it at once holds the page for half a second on a good computer, and for some seconds on a phone
+  let yard: Yard | null = null, ready = false, working = false, rising: Steps<void> | null = null; // ready: all of it stands. working: one of its steps is running, and may ask for the range itself
+  const raise = function* (): Steps<void> {
+    const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
+  };
+  const raiseMore = () => { working = true; try { ready = (rising ??= raise()).next().done!; } catch (e) { rising = yard = null; throw e; } finally { working = false; } };
+  const theRange = () => { while (!ready && !working) raiseMore(); return yard!; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
+  /** Its shaders, one object after the other, for the graphics card to compile beside the page. Objects with a lamp in them are left for the first picture, or the lamp would count twice. */
+  const compiling = function* (): Steps<void> { const { scene } = theRange(); for (const o of [...scene.children]) { let lamp = false; o.traverse((q) => { lamp ||= (q as THREE.Light).isLight; }); if (lamp) continue; renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, cam, scene); renderer.setRenderTarget(null); yield; } }; let compiled: Steps<void> | null = null, done = false;
+  const range = new Proxy({} as Yard, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(34, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
   // frame a second is drawn in any case. What the player does, and what moves by itself, asks without help.
@@ -192,21 +201,35 @@ function start() {
   // The quality of the picture: chosen by the player and remembered, or automatic. Then it starts high and steps down while the frames are slow
   const Q_KEY = 'refdb-motor-picture', kept_ = (() => { try { return localStorage.getItem(Q_KEY); } catch { return null; } })(), names = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
   let pace: ReturnType<typeof makePace> | null = null;
+  // What Automatic has come down to on this graphics card is where the next visit begins, or each one would start with some slow seconds. After two weeks it tries again from the top, and so it does when the player chooses Automatic, or with a much larger or smaller window
+  const LOW_KEY = 'refdb-motor-pace', span_ = () => Math.round(Math.log2(Math.max(1, innerWidth * innerHeight * devicePixelRatio ** 2))), noteLow = (v: Q | null) => { try { if (v) localStorage.setItem(LOW_KEY, JSON.stringify({ q: v, rough, gpu, wide: span_(), at: Date.now() })); else localStorage.removeItem(LOW_KEY); } catch { /* private window */ } };
+  const lowered = (): Q | null => { try { const s = JSON.parse(localStorage.getItem(LOW_KEY) ?? 'null'); if (!s || !(s.q in QUALITY) || s.gpu !== gpu || s.wide !== span_() || Math.abs(Date.now() - s.at) > 14 * 864e5) return null; rough = !!s.rough; return s.q as Q; } catch { return null; } };
+  // The picture of a phone is small, and at one pixel to a point it is blurred three times over. So Automatic gives a small picture more pixels, up to what the lowest quality draws in a laptop's window. rough: that was too much for this one
+  let rough = false; const SMALL = 5e5, sharp = (w: number, h: number, most: number) => Math.min(devicePixelRatio || 1, pace && !rough ? Math.max(most, Math.min(2, Math.sqrt(SMALL / Math.max(1, w * h)))) : most);
   const tellQuality = () => { $<HTMLSelectElement>('quality').value = pace ? 'auto' : q; num('q-auto', pace ? `Automatic (${names[q]})` : 'Automatic'); num('q-note', !pace ? 'Your choice is kept for the next visit.' : pace.heldAt ? `Your screen draws about ${Math.round(1000 / pace.heldAt)} pictures a second, whatever the quality.` : q !== pace.first ? `Lowered from ${names[pace.first]}, because the picture was not smooth. Choose another quality to keep it.` : 'Automatic lowers the quality when the picture is not smooth.'); };
-  const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; pace = own_ || manual ? null : makePace(weak ? 'low' : 'ultra'); q = own_ ? (v as Q) : weak ? 'low' : 'ultra'; if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
+  const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; const top: Q = weak ? 'low' : 'ultra', low = own_ || remember ? null : lowered(); if (remember) { noteLow(null); rough = false; } pace = own_ || manual ? null : makePace(low ?? top, 60, top); q = own_ ? (v as Q) : manual ? top : (low ?? top); if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
   /** Shade close to things (shade.ts), for the two higher qualities: at the bench the contact only, at the range the soft shadows too. */
   const shades: { studio?: Shade; range?: Shade } = {}, shadeOf = (m: typeof mode): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange()); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
+  // The buffers and the effects of the picture are made once and stay. At Ultra on a wide screen one set takes several hundred MB on the graphics card, so nothing of it may be left behind when the tab, the size or the quality changes.
+  // Only the scene is drawn with several samples for each pixel and with depth. What comes after it covers the whole picture, so its buffer (the first of the two) has neither
+  const effects = { finish: new ShaderPass(FINISH), sensor: new ShaderPass(SENSOR), bloom: makeBloom(8, 8), smaa: new SMAAPass(8, 8) }; let madeFor = '';
+  const buffers = (w: number, h: number, px: number, samples: number) => {
+    const key = [w, h, px, samples].join(); if (key === madeFor) return; madeFor = key; renderer.setPixelRatio(px); renderer.setSize(w, h, false);
+    composer ??= new EffectComposer(renderer, new THREE.WebGLRenderTarget(8, 8)); for (const p of Object.values(effects)) p.setSize(8, 8); /* frees their buffers. One that is used gets its size when it is added */ composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); const kind = { type: THREE.HalfFloatType };
+    composer.renderTarget1 = new THREE.WebGLRenderTarget(w * px, h * px, { ...kind, depthBuffer: false }); composer.renderTarget2 = new THREE.WebGLRenderTarget(w * px, h * px, { ...kind, samples, resolveDepthBuffer: false }); composer.passes = []; composer.setPixelRatio(px); composer.setSize(w, h);
+  };
+  /** Draws all passes. The composer changes its two buffers over after each effect, and an uneven number of them would leave the scene the wrong one next time. */
+  const compose = () => { composer.writeBuffer = composer.renderTarget1; composer.readBuffer = composer.renderTarget2; composer.render(); };
   const build = () => {
-    const c = QUALITY[q], w = stage.clientWidth, h = stage.clientHeight, px = Math.min(devicePixelRatio || 1, c.px);
-    composer?.dispose();
-    renderer.setPixelRatio(px); renderer.setSize(w, h, false); eye.size(w, h); stale = true; pace?.rest(); refit();
-    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * px, h * px, { type: THREE.HalfFloatType, samples: c.samples })); composer.setPixelRatio(px); composer.setSize(w, h);
-    const scene = mode === 'studio' ? studio.scene : range.scene; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
+    const c = QUALITY[q], w = stage.clientWidth, h = stage.clientHeight, px = sharp(w, h, c.px);
+    buffers(w, h, px, c.samples); eye.size(w, h); stale = true; pace?.rest(); refit();
+    const scene = mode === 'studio' ? studio.scene : range.scene; composer.passes = []; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
     shade = shadeOf(mode); shade?.size(w * px, h * px, q === 'ultra', mode === 'studio' ? 0.14 : 0.5); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); shade?.ready();
-    finish = new ShaderPass(FINISH); finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
-    if (view !== 'normal') { sensor = new ShaderPass(SENSOR); sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
-    if (c.bloom) composer.addPass((bloom = makeBloom(w, h))); // the range sets its own, by the time of day
-    composer.addPass(finish); if (c.samples) composer.addPass(new SMAAPass(w * px, h * px));
+    finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
+    if (view !== 'normal') { sensor = effects.sensor; sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
+    if (c.bloom) composer.addPass((bloom = Object.assign(effects.bloom, GLOW))); // the range sets its own, by the time of day
+    composer.addPass(finish); if (c.samples) composer.addPass(effects.smaa);
+    if (gl.isContextLost()) return; // it is built again when the card is back
     // compile every effect now, the hidden ones too, so that nothing stutters at ignition
     renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, cam); renderer.setRenderTarget(null);
   };
@@ -264,6 +287,7 @@ function start() {
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name || firm().name) studio.restyle(worn()); select(v ? null : item); };
   const go = (tab: typeof mode | 'make') => {
+    if (tab === 'range' && !ready && gl.isContextLost()) return; // the range cannot be built without the graphics card. The message over the picture says what is wrong
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
@@ -499,7 +523,7 @@ function start() {
   const setExplode = press('b-explode', (v) => { studio.setExplode(v, reduce || manual); exploded = v; if (v && layer !== 'none') setLayer('none'); showSizes(); const keep = seat === 'studio.iso' || seat === 'studio.side' ? seat : 'studio.here'; if (mode === 'studio') aimAt(keep, 0.9); });
   const setView = (v: View, rebuild = true) => {
     if (v !== 'normal' && cfd) setCfd(null); if (v !== 'normal' && inside.see !== 'gas') setSee('gas');
-    if (v !== view) { applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 }); if (yard) applyView(range.scene, 'normal', range.field, { ground: 14, lamp: 20 }); view = v; studio.setTrace(v === 'ir'); dev = 0; if (v !== 'normal' && layer !== 'none') setLayer('none'); if (v === 'lamp') setSection(false); if (rebuild) build(); }
+    if (v !== view) { applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 }); if (ready) applyView(range.scene, 'normal', range.field, { ground: 14, lamp: 20 }); view = v; studio.setTrace(v === 'ir'); dev = 0; if (v !== 'normal' && layer !== 'none') setLayer('none'); if (v === 'lamp') setSection(false); if (rebuild) build(); }
     menus(); legend(); showSizes(); refit();
   };
   press('b-sizes', (v) => { sizes = v; if (v) { setExplode(false); if (layer !== 'none') setLayer('none'); if (view !== 'normal') setView('normal'); } showSizes(); refit(); }, true);
@@ -507,7 +531,7 @@ function start() {
   let person: boolean | null = null, personWas = '', sizedFor: MotorDesign | null = null, large = false; const personOn = () => { const d = mode === 'range' ? shotDesign() : D; if (d !== sizedFor) { sizedFor = d; large = wantsFigure(d.caseOd, overall(d).length / 1000); } return person ?? large; };
   const tellPerson = () => {
     const on = personOn(), seen = on && view === 'normal' && !making && !stress.on && !(mode === 'range' && firing) && !/^studio\.(nozzle|dome|joint)$/.test(seat), s = `${mode} ${on} ${seen} ${!!yard}`; if (s === personWas) return; personWas = s;
-    for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(on)); studio.setFigure(mode === 'studio' && seen, reduce || manual); if (yard) range.setFigure(mode === 'range' && seen); showSizes(); tellBar(); refit();
+    for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(on)); studio.setFigure(mode === 'studio' && seen, reduce || manual); if (ready) range.setFigure(mode === 'range' && seen); showSizes(); tellBar(); refit();
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
@@ -642,7 +666,7 @@ function start() {
   const redesign = (text: string, part: Item | null = null) => h('button', { type: 'button', className: `wide${part ? ' main' : ''}`, textContent: text, onclick: () => { go('studio'); if (part) pick(part); } });
   const verdict = (title: string, text: string | Node, ...more: Node[]) => { endLost(); $('b-batch').classList.toggle('main', !title); /* the next step stands in the report while it is open */ const v = $('verdict'), had = document.activeElement; v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); if (title) toStage(); if (had !== document.body && !had?.getClientRects().length) $('b-fire').focus({ preventScroll: true }); /* the button that had the focus has gone */ refit(); };
   /** On a phone the page goes to the picture. */
-  const toStage = () => { if (!phone() || manual) return; const r = stage.getBoundingClientRect(); if (r.top < -4 || r.top > innerHeight * 0.25) scrollTo({ top: scrollY + r.top, behavior: reduce ? 'auto' : 'smooth' }); };
+  const toStage = () => { if (!phone() || manual) return; const r = stage.getBoundingClientRect(), head = document.querySelector('header')!, over = getComputedStyle(head).position === 'fixed' ? head.offsetHeight : 0; if (r.top < over - 4 || r.top > innerHeight * 0.25) scrollTo({ top: scrollY + r.top - over, behavior: reduce ? 'auto' : 'smooth' }); };
   const pageLink = (p: string, text: string) => h('a', { href: `${site}${p}/`, target: '_blank', rel: 'noopener' }, text);
   let again_ = false, rush = false, borrowed = false, cond: FiringConditions = { tempC: 20 }; // borrowed: the slow replay of a burst has taken the camera from its automatic place
   let locking: Firing | null = null, pending = ''; // the firing that the call was made for, and its order until that firing has come to its end: who leaves during the count has measured nothing yet
@@ -855,7 +879,7 @@ function start() {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, sky: mode === 'studio' ? 20 : -5, lamp: 70, read: asRead ? camE : 0 });
       const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
     }
-    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } composer.render(); drawTags(); tellBar(); if (mode === 'studio') { cube.turn(cam); drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
+    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); drawTags(); tellBar(); if (mode === 'studio') { cube.turn(cam); drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
@@ -863,10 +887,22 @@ function start() {
     const now = performance.now(), ms = now - was, dt = Math.min(0.1, ms / 1000), run = drew; was = now; drew = false; if (document.hidden) { pace?.rest(); return; }
     drew = frame(dt, null); num('fps-now', drew ? '' : ', resting now');
     // only pictures that follow each other tell how fast this computer draws them
-    if (drew && run) { acc += dt; n++; if (acc >= 1) { fps = n / acc; acc = n = 0; num('fps', `${fps.toFixed(0)} fps`); tellBar(); } if (pace) { const held = pace.heldAt, to = pace.frame(ms); if (to) { q = to; build(); } if (to || pace.heldAt !== held) tellQuality(); } } else pace?.rest(2);
-    if (!yard && !soon && now - touched > 2500) { soon = true; rest_(() => { soon = false; if (yard || performance.now() - touched < 1500 || document.hidden) return; renderer.setRenderTarget(composer.renderTarget1); void renderer.compileAsync(theRange().scene, cam); renderer.setRenderTarget(null); pace?.rest(); was = performance.now(); }); }
+    if (drew && run) { acc += dt; n++; if (acc >= 1) { fps = n / acc; acc = n = 0; num('fps', `${fps.toFixed(0)} fps`); tellBar(); } if (pace) { const held = pace.heldAt, to = pace.frame(ms); if (to) { q = to; noteLow(q === pace.first ? null : q); build(); } else if (q === 'low' && pace.done && !pace.heldAt && !rough) { rough = true; noteLow(q); build(); } if (to || pace.heldAt !== held) tellQuality(); } } else pace?.rest(2, true);
+    if (!done && !soon && mode === 'studio' && !gl.isContextLost() && now - touched > (rising ? 700 : 2500)) { soon = true; rest_((d) => { soon = false; do { if (performance.now() - touched < 400 || document.hidden) return; if (!ready) raiseMore(); else done = (compiled ??= compiling()).next().done!; pace?.rest(10, true); } while (!done && d && d.timeRemaining() > 10); was = performance.now(); }); }
   };
-  let drew = false, soon = false; const rest_ = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f) : setTimeout(f, 200));
+  // The graphics card can take the picture away: when its driver has hung, when a laptop wakes, or when a phone needs the memory. The browser gives it back, mostly within a second, but empty. three.js loads what it knows again. What was worked out on the card itself is made here
+  let losses = 0, waits = 0; const sorry = h('div', { id: 'gone', role: 'status', hidden: true }); stage.append(sorry);
+  canvas.addEventListener('webglcontextlost', () => {
+    losses++; clearTimeout(waits); sorry.hidden = false; sorry.replaceChildren(h('p', {}, 'The graphics card has stopped the picture. It should be back in a moment. Your design is kept.'));
+    waits = window.setTimeout(() => sorry.append(h('button', { type: 'button', textContent: 'Load the page again', onclick: () => location.reload() })), 5000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(waits); sorry.hidden = true; for (const s of Object.values(shades)) s.setOn(false); studio.scene.environment = studioEnvironment(renderer);
+    if (ready) { range.forget(); range.smoke.bake(renderer, weak ? 96 : 256); world(); } else rising = yard = null; compiled = null;
+    if (losses > 1 && pace && q !== 'low') { const steps = Object.keys(QUALITY) as Q[]; q = steps[steps.indexOf(q) - 1]; pace = makePace(q, 60, pace.first as Q); tellQuality(); } // twice in one visit: this quality is too much for it
+    build(); was = performance.now(); wake(20);
+  });
+  let drew = false, soon = false; const rest_ = (f: (d?: IdleDeadline) => void) => ('requestIdleCallback' in window ? requestIdleCallback(f) : setTimeout(f, 30)); // Safari has no idle time to ask for
   let sized = ''; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; if (s === sized || !stage.clientWidth || !stage.clientHeight) return; const first = !sized; sized = s; if (!first) { build(); showSizes(); chart(); } }).observe(stage);
   const resized = () => { named.fresh(); lines_.fresh(); showSizes(); panel.resized(); making_.update(); chart(); legend(); refit(); wake(20); }; startSize(resized); void document.fonts?.ready.then(resized); // what is drawn by code follows the size, and the letters when they have come
   $('b-copy').onclick = async () => { const text = `Rocket Design Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
@@ -934,13 +970,13 @@ function start() {
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { setMaker(c?.name ? c : null); if (yard) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
+  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { setMaker(c?.name ? c : null); if (ready) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts
