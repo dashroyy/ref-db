@@ -865,7 +865,7 @@ function start() {
   /** Go where the next step leads: to the design, a lesson, the campaign, or the board with today's order. */
   const follow = (s: Step) => { if (s.go === 'improve') { go('studio'); $('order-t').focus({ preventScroll: true }); } else if (s.go === 'lesson') { go('studio'); panel.learn(s.key!); } else board.open(s.go === 'campaign' ? 'campaign' : 'contracts', s.go === 'daily' ? s.key : ''); };
   /** The duels by link (duel.ts). To see the other motor in 3D the player's own one has to be on the bench: if another one is there, it goes to the sandbox, where Undo brings back what was there. */
-  const duel = makeDuel({ orders, career: board.career, now: () => panel.order, codes: () => panel.codes(), take: (o, head, text) => panel.take(o, head, text), watch: invite, copy: copyGuest, free: () => guide.first(),
+  const duel = makeDuel({ orders, career: board.career, now: () => panel.order, codes: () => panel.codes(), take: (o, head, text) => panel.take(o, head, text), watch: invite, copy: (g) => { chief_.close(); copyGuest(g); }, free: () => guide.first(),
     motor: (code) => { const r = board.career().done.find((q) => q.code === code && holds(q)), m = r && readTaken().find((q) => q.code === code); return m ? { d: m.d, total: m.total } : null; },
     beside: (other, you) => { toBench(); if (!sameMotor(D, you)) panel.toSandbox({ ...you }, 'This is your motor of the duel.'); chief_.stand(other); } });
   const greet = makeSince($('since'), { career: board.career, code: () => panel.order.code, follow, moved: () => { refit(); wake(4); } });

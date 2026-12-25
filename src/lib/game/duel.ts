@@ -109,7 +109,7 @@ const LINE: Record<LineKey, string> = { mass: 'mass', cost: 'cost', days: 'date'
 /** Where the duel was won, and what went the other way. */
 export function sayWhy(v: Versus): string {
   const for_ = (s: Side) => v.rows.filter((r) => (s === 'a' ? r.gain > 0 : r.gain < 0)).sort((p, q) => Math.abs(q.gain) - Math.abs(p.gain)), say = (r: Row) => `${r.by}, worth ${tenth(r.gain)} points`;
-  if (!v.won) return v.rows.some((r) => r.gain) ? 'What one side gains on a line it gives back on the others.' : 'No line makes a difference.'; const [top] = for_(v.won), [back] = for_(v.won === 'a' ? 'b' : 'a'); if (!top) return '';
+  if (!v.won) return v.rows.some((r) => r.gain) ? 'What one side gains on a line it gives back on the others.' : 'No line makes a difference.'; const [top] = for_(v.won), back = for_(v.won === 'a' ? 'b' : 'a').find((r) => Math.abs(r.gain) >= 0.5); /* less is not worth a sentence */ if (!top) return '';
   return `The ${LINE[top.key]} decides it: ${say(top)}.${back ? ` The ${LINE[back.key]} goes the other way: ${say(back)}.` : ''}`;
 }
 /** What chance had to do with it. `names`: of `a` and `b`, as the subject of a sentence; `you`: which of them is the reader. */

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTRACT, SANDBOX, idOf, setPort, toContract } from '../src/lib/game/contract.ts';
-import { arrived, asked, duelsText, fits, judged, letterText, message, newId, opened, readDuels, readLetter, replyOf, sayLuck, sayOut, sayState, sayTrouble, sayWhy, scored, sentOn, shared, stands, versus, waitingFor, wrapped, type Duel, type Judged, type Letter, type Party } from '../src/lib/game/duel.ts';
+import { arrived, asked, duelsText, fits, judged, letterText, message, newId, opened, readDuels, readLetter, replyOf, sayLuck, sayOut, sayState, sayTrouble, sayWhy, scored, sentBefore, sentOn, shared, stands, titled, versus, waitingFor, without, wrapped, type Duel, type Judged, type Letter, type Party, type Versus } from '../src/lib/game/duel.ts';
 import { randomWall } from '../src/lib/game/handnozzle.ts';
 import { DRAWN_MOST } from '../src/lib/grain.ts';
 import { addCorner, randomHand } from '../src/lib/game/handport.ts';
@@ -99,6 +99,16 @@ test('the list of duels comes back from the store, without what is broken', () =
   const b = arrived([], read(letter()), 'p2m8vd1', party('Quernby', null), WHEN), all = scored(opened(b.all, b.at, first.chief), b.at, [71.2, 67.8]); assert.deepEqual(readDuels(duelsText(all)), all.map((q) => ({ ...q, me: { ...q.me, d: q.me.d }, them: q.them }))); assert.equal(sayState(all[0]), 'Won, 71.2 to 67.8'); assert.equal(sayState({ ...all[0], points: [1, 1] }), 'Level, 1.0 each');
   for (const t of [null, '', '{', '{}', '[1,null,{}]', '[{"id":"k39x7q","j":"","code":"c-1","role":"b","me":{},"them":null,"when":"x"}]']) assert.deepEqual(readDuels(t), []); assert.equal(readDuels(duelsText([{ ...b.at, open: true }]))[0].open, false, 'nothing opens without a motor of the player');
   assert.equal(readDuels(duelsText(Array.from({ length: 90 }, (_, i) => ({ ...b.at, j: `x${String(i).padStart(4, '0')}` })))).length, 40); assert.match(newId(), /^[0-9a-z]{7}$/); assert.match(message(letter(), 'Boost stage', 'L'), /^Skerrow Thrust Co\. asks you to a duel: Boost stage \(c-1\)/); assert.match(message(letter(party('', null)), 'Boost stage', 'L'), /^I ask you/);
+});
+
+test('the same motor for the same contract has the same link, so one challenge can go to a whole office', () => {
+  const l = letter(), all = asked([], l, WHEN, 'Boost stage'), D = { ...first.chief, wall: first.chief.wall + 0.3 }; assert.equal(sentBefore(all, first.code, first.chief)?.id, l.id); assert.equal(sentBefore(all, first.code, D), undefined, 'a better motor is a new challenge'); assert.equal(sentBefore(all, first.code, null), undefined); assert.equal(sentBefore(all, second.code, first.chief), undefined); assert.equal(sentBefore([{ ...all[0], code: '2-abc12', v: 1 }], '2-abc12', first.chief), undefined, 'not one for earlier orders');
+  assert.equal(all[0].title, 'Boost stage'); assert.equal(titled([{ ...all[0], title: '' }], first.code, 'Boost stage')[0].title, 'Boost stage'); const b = arrived([], read(l), 'p2m8vd1', party('Quernby', null), WHEN); assert.equal(b.at.title, '', 'the title is never taken from a link'); assert.equal(readDuels(duelsText(titled(b.all, first.code, 'Boost stage')))[0].title, 'Boost stage'); assert.deepEqual(without(b.all, b.at), []);
+});
+
+test('why it was won: the line that decides it, and what goes the other way if it is worth a sentence', () => {
+  const row = (key: 'mass' | 'cost', gain: number, by: string) => ({ key, name: key, weight: 50, said: { a: '', b: '' }, won: gain > 0 ? 'a' : 'b', by, points: { a: 0, b: 0 }, gain }) as Versus['rows'][number], v = (g: number): Versus => ({ rows: [row('cost', -g, '£50 cheaper'), row('mass', 13, '9 kg lighter')], points: { a: 60, b: 47 + g }, lead: 13 - g, won: 'a' });
+  assert.equal(sayWhy(v(0.1)), 'The mass decides it: 9 kg lighter, worth 13.0 points.'); assert.equal(sayWhy(v(4)), 'The mass decides it: 9 kg lighter, worth 13.0 points. The cost goes the other way: £50 cheaper, worth 4.0 points.');
 });
 
 test('the sandbox motor of today goes through a link as well', () => assert.equal(idOf(read(letter(party('X', SANDBOX))).a.d!), idOf(SANDBOX)));
