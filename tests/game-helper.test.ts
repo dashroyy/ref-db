@@ -2,14 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELDS, LATER, SANDBOX, bidOf, burnBackOf, getField, rangeOf, review } from '../src/lib/game/contract.ts';
-import { answersOf, askOf, askOfOrder, besideOf, draftOf, headOf, LIMITS, obstacle, orderOf, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Want } from '../src/lib/game/helper.ts';
+import { answersOf, askOf, askOfOrder, besideOf, draftOf, FAMILY, headOf, LIMITS, nameOfDraft, obstacle, orderOf, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Want } from '../src/lib/game/helper.ts';
 import { PROPELLANTS } from '../src/lib/game/stock.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
 import { factsOf } from '../src/lib/game/swap.ts';
 import { drawOrder } from '../src/lib/game/desk.ts';
 import { startFor } from '../src/lib/game/orders.ts';
 import { compare, weighed } from '../src/lib/game/score.ts';
-import { linkOf, readLink, sameMotor } from '../src/lib/game/link.ts';
+import { linkOf, readLink, sameDesign, sameMotor } from '../src/lib/game/link.ts';
 
 const base: Ask = { od: 200, impulse: 80, time: 5, longest: null, cold: -40, hot: 60, factor: 1.5, want: 'cheap' }, run = (q: Ask, tries = 5) => { let last: { done: number; of: number; answers: Answer[] } = { done: 0, of: 0, answers: [] }; for (const s of search(q, tries)) { assert.ok(s.done > last.done && s.done <= s.of); last = s; } return last.answers; };
 /** Over the whole range: small, usual, slim, wide, short, long, a metre. */
@@ -51,3 +51,9 @@ test('nonsense in the form is caught, and what is in range is not', () => {
 });
 
 test('the motor on the bench can be the question, and it answers itself', () => { const q = askOf(SANDBOX), d = draftOf(SANDBOX, q, 'star'); assert.equal(wrong(q), null); assert.deepEqual(d.misses.map((m) => m.label).filter((l) => /time|impulse/i.test(l)), []); const a = answersOf([d], q); assert.equal(a.length, 1); assert.deepEqual(new Set(a[0].best), new Set(Object.keys(WANTS) as Want[])); });
+
+test('a draft comes back from the browser as it went in, with its name', () => {
+  // with a sign that no name may have, the page took its own draft for a change in another tab
+  for (const f of Object.keys(FAMILY) as (keyof typeof FAMILY)[]) assert.equal(readLink(linkOf({ ...SANDBOX, name: nameOfDraft(f) }))!.name, nameOfDraft(f));
+  for (const q of [base, { ...base, od: 60, impulse: 1.5, time: 2 }]) { const all = run(q); assert.ok(all.length); for (const a of all) { const d = { ...a.draft.d, name: nameOfDraft(a.draft.family) }; assert.ok(sameDesign(readLink(linkOf(d))!, d), a.draft.family); } }
+});

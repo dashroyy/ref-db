@@ -134,6 +134,8 @@ export function* search(q: Ask, tries = 5): Generator<{ done: number; of: number
 // ---- words ----
 const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}`;
 export const FAMILY: Record<Family, string> = { star: 'star', slots: 'slotted port', bore: 'round bore', rod: 'rod in a tube', sticks: 'bundle of sticks', end: 'end burner' };
+/** What is painted on the case of a draft, in signs that a name may have (nameIt): else the design would come back from the browser with another name than it went in with. */
+export const nameOfDraft = (f: Family): string => ({ star: 'Star draft', slots: 'Slotted draft', bore: 'Round bore draft', rod: 'Rod draft', sticks: 'Sticks draft', end: 'End burner draft' })[f];
 /** One line on what a draft is, beside the others. */
 export function headOf(a: Answer): string { const w = a.best.map((b) => WANTS[b].best); return w.length ? `The ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]}` : 'Another way'; }
 export function besideOf(a: Answer, all: Answer[], q: Ask): string {
