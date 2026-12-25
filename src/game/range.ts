@@ -284,7 +284,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
         if (left === 1) { emitL += own * 60 * density; while (emitL > 1) { emitL--; sparks.add(leak.position.x + g(0.02), leak.position.y, leak.position.z + g(0.02), g(1.4), 2 + rand() * 4, 1 + g(2), 0.2 + rand() * 0.6, 0.002 + rand() * 0.003); if (rand() < 0.4) smoke.add({ x: leak.position.x, y: leak.position.y + 0.03, z: leak.position.z, vx: g(0.5), vy: 1.6 + rand(), vz: g(0.5), size: 0.04 * s, grow: 0.7, life: 1.6 + rand() * 1.6, heat: 0.25 * rand(), alpha: 0.3 }); } }
       }
       smoke.step(own, wind); veil.step(own, wind); sparks.step(own); grit.step(own); trails.step(own, wind);
-      if (rains) rain.group.visible = !plume.cut.visible; /* the colours of the flow are to be read */ if (rain.on) { rain.step(own, air()); land.uTime.value = (land.uTime.value + own) % 600; }
+      if (rains) rain.group.visible = !plume.cut.visible; /* the colours of the flow are to be read */ if (rain.on) { const fall = calm ? 0 : own; /* who asked for less movement sees the rain as in a photograph */ rain.step(fall, air()); land.uTime.value = (land.uTime.value + fall) % 600; }
       const armed = !!f && t < f.burnTime + 3, blink = armed && Math.sin(at * 7) > 0; beacon.intensity = blink ? [5, 2.4, 0.25][hour] : 0; /* in the sun a lamp colours nothing round it */ beaconM.color.setRGB(blink ? 9 : 0.12, blink ? 0.7 : 0.01, blink ? 0.3 : 0.01);
       return hit;
     },
