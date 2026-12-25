@@ -265,7 +265,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     select(p: PartKey | null) { if (p !== selected) hi.opacity = 0.32; selected = p; mark(); }, get selected() { return selected; },
     setSection(v: boolean) { section = v; mark3(); if (!v) { flow.visible = mapMesh.visible = false; wearOn = false; setWear(); } show(); }, get section() { return section; }, setExplode(v: boolean, jump = false) { explodeTo = v ? 1 : 0; if (jump) { explode = explodeTo; for (const m of made()) m.explode(explode); if (person.visible) standBy(); show(); } },
     /** The figure of a person beside the head end (figure.ts). `jump`: the motor takes its new size in the picture at once. */
-    setFigure(v: boolean, jump = false) { if (v === person.visible) return; person.visible = v; fitTo = fitOf(design); if (jump) { fit = fitTo; mid = middle(); } place(); fresh = true; }, /** The squares of the grid, mm. */ get grid() { return gridFor(fitTo); },
+    setFigure(v: boolean, jump = false) { if (v === person.visible) return; person.visible = v; fitTo = fitOf(design); if (jump) { fit = fitTo; mid = middle(); } place(); fresh = true; }, get person() { return person.visible; }, /** The squares of the grid, mm. */ get grid() { return gridFor(fitTo); },
     setFlow(v: boolean) { flow.visible = v; if (v) { section = true; show(); } }, get machMax() { return machMax; }, get mach() { return { X, mach }; },
     /** Burned web (mm), whether it burns, and the web of each length (`webs` of the frame). The glow is dimmed under the coloured layers, so that they can be read. */
     setWeb(y: number, b: number, of?: ArrayLike<number>) { web = y; webs = of; burning = b; active(); fresh = true; if (flow.visible) updateFlow(y); },
