@@ -11,6 +11,7 @@ import { atLeastOne, choicesOf, percent, planOf, pounds, shareLost, type Terms }
 import type { MotorDesign } from './motor.ts';
 import type { Choice, Plan } from './plan.ts';
 import { mayLose, worstOf } from './score.ts';
+import { apart, tens, wholes } from './shown.ts';
 
 /** GAME: the chance to lose at least one motor of the batch from which on it is said: EVEN in any case, DEAR when one lost motor costs more than the contract leaves. A choice helps when it leaves no more than HELPS of the losses. */
 export const EVEN = 0.5, DEAR = 0.25, HELPS = 0.6;
@@ -27,7 +28,7 @@ export function* riskSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<vo
   const at: Choice[] = cause === 'charge' ? ['charge'] : cause === 'flaw' ? ['look', 'proof'] : [], to: { key: Choice; value: unknown; p: Plan }[] = [];
   for (const c of choicesOf(d)) if (at.includes(c.key)) for (const q of c.options) if (!q.chosen) { yield; to.push({ key: c.key, value: q.value, p: planOf(q.design, bb, t) }); }
   // of those that take a good part of the losses away, the one that is cheapest with the motors that are still lost
-  const sum = (q: Plan) => q.cost * t.qty + q.lost * each, best = to.filter((q) => shareLost(q.p) <= HELPS * lost).sort((a, b) => sum(a.p) - sum(b.p))[0], fix = best ? { key: best.key, value: best.value, one: best.p.cost - p.cost, days: Math.round(best.p.days) - Math.round(p.days), p: best.p } : null;
+  const sum = (q: Plan) => q.cost * t.qty + q.lost * each, best = to.filter((q) => shareLost(q.p) <= HELPS * lost).sort((a, b) => sum(a.p) - sum(b.p))[0], fix = best ? { key: best.key, value: best.value, one: apart(best.p.cost, p.cost, tens), days: apart(best.p.days, p.days, wholes), p: best.p } : null;
   return { any: p.any, cause, each, leaves, fix, text: say(d, t.qty, p, { any: p.any, cause, each, leaves, fix }) };
 }
 function say(d: MotorDesign, qty: number, p: Plan, r: Omit<Risky, 'text'>): string {
