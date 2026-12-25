@@ -8,8 +8,9 @@ import { SANDBOX, FIELDS, LATER, burnBackOf, getField, idOf, rangeOf, readDesign
 import { DRAWN_CONE, coneDays, costOf } from '../src/lib/game/cost.ts';
 import { drawingOf } from '../src/lib/game/drawing.ts';
 import { designOf } from '../src/lib/game/files.ts';
-import { BEGINNINGS, CLIMB, addPoint, beginAs, bentWords, betterStep, drawnOn, dropPoint, flowIn, movePoint, nozzleLive, pointsOf, randomWall, refusal, setLine, setSize, shapeFault, sizesNow, snapPoint, stepsAt, verdictOf, wallIn, wallNow, wallWords } from '../src/lib/game/handnozzle.ts';
+import { BEGINNINGS, CLIMB, addPoint, beginAs, bentWords, betterStep, drawnOn, dropPoint, flowIn, movePoint, nozzleLive, pointsOf, randomWall, refusal, setLine, setSize, shapeFault, sizesNow, snapPoint, stepsAt, unanswered, verdictOf, wallIn, wallNow, wallWords } from '../src/lib/game/handnozzle.ts';
 import { makeSteps } from '../src/lib/game/handport.ts';
+import { usualCheck } from '../src/lib/game/usual.ts';
 import { judge, motorFor, slotsOf } from '../src/lib/game/league.ts';
 import { makeOrder } from '../src/lib/game/orders.ts';
 import { linkOf, readLink } from '../src/lib/game/link.ts';
@@ -181,5 +182,10 @@ test('the parts round a drawn wall are bodies with their sides in order, and hol
 });
 
 test('the board keeps its words short of a promise, and the page has it', () => {
-  const board = readFileSync(new URL('../src/game/nozzleboard.ts', import.meta.url), 'utf8'), page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'); assert.match(board, /good to 0\.3% of the push/); assert.match(board, /game values/); assert.match(page, /#draw, #bend/); assert.ok(existsSync(new URL('../src/lib/game/nozzleflow.ts', import.meta.url))); assert.equal(lambdaOf(P(), 1.18, 8, 0.8), lambdaOf(P(), 1.18, 8, 0.8));
+  const board = readFileSync(new URL('../src/game/nozzleboard.ts', import.meta.url), 'utf8'), page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'); assert.match(board, /good to about 0\.5% of the push, and to about 1% where/); assert.match(board, /game values/); assert.match(page, /#draw, #bend/); assert.ok(existsSync(new URL('../src/lib/game/nozzleflow.ts', import.meta.url))); assert.equal(lambdaOf(P(), 1.18, 8, 0.8), lambdaOf(P(), 1.18, 8, 0.8));
+});
+test('a drawn nozzle without an answer says so wherever the motor is judged, and shows the loss that the firing counts', () => {
+  const good = beginAs(SANDBOX, 'bell'), bad = setField(good, 'throatD', 68); assert.equal(unanswered(good), null); assert.equal(unanswered(SANDBOX), null); assert.equal(nozzleLive(good, 6).fault, null);
+  const text = unanswered(bad)!; assert.match(text, /^The calculation has no answer for the drawn nozzle .* so 15% of the push counts as lost\. .+\.$/); near(nozzleLive(bad, 6).lost, 0.15, 1e-9, 'the board'); near(1 - exitLoss(bad, (bad.exitD / bad.throatD) ** 2), 0.15, 1e-9, 'the firing');
+  assert.ok(!usualCheck(bad).notes.some((n) => /specific impulse is low/.test(n.text)), 'one reason, and the right one');
 });

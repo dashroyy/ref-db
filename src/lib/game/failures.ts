@@ -63,7 +63,7 @@ export const FAILURES: Failure[] = [
       { key: 'throat', name: 'Throat', was: { insert: 'graphite' }, now: { insert: 'fine' }, say: throat, why: 'It keeps its size better.', after: '' },
     ],
     asked: { od: 180, long: 1150, impulse: 49.5, mass: 38, oneIn: 200 }, task: 'This is their motor as it was fired. Mend it, so that the case stays within 180 °C on the hottest day and the motor does all that it did before.', hint: 'The case is hottest at its ends. Pick the insulation, and look at the size for the ends alone: it was 8.6 mm before.',
-    why: 'The end of a case sees the flame for the whole burn, so its insulation is worked out by itself. All that was saved here is a tenth of a kilogram.',
+    why: 'The end of a case sees the flame for the whole burn, so its insulation is worked out by itself. All that was saved here is 0.13 kg.',
   }),
   failure({
     key: 'bolts', title: 'The nozzle left first', part: 'bolts', page: 'motor/closures', client: 'Oxcombe Winches', from: 'Hester Quill, test stand', seed: 3, no: 0, blame: 'strength', wrong: 'bolts',

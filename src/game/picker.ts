@@ -20,7 +20,7 @@ import { term } from './words.ts';
 import { amount } from '../lib/game/span.ts';
 import { apart, tenths, wholes } from '../lib/game/shown.ts';
 import { bidFrom, breaks, points, sayWorth, worthOf } from '../lib/game/worth.ts';
-import { changeOf, more } from '../lib/game/making.ts';
+import { changeOf, more, oneIn, shareLost } from '../lib/game/making.ts';
 
 /** A motor that is tried. */
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
@@ -52,7 +52,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   /** Under an option, in the bid of a design that meets its order: mass, cost and days against now, and the points that come of it. The points wait for the lines, because an option that breaks one has none. */
   const bids = (e: Entry) => {
     const q = e.row.querySelector('.bids'), n = now(); if (!q || !e.plan || !n.plan) return; const o = at!.order!, a = bidFrom(n.facts!.mass, n.plan), b = bidFrom(e.facts!.mass, e.plan), own = e === n, by = changeOf(n.plan, e.plan), kg = more(apart(b.mass, a.mass, tenths), (v) => `${v.toFixed(1)} kg`), bad = e.lines && breaks(e.lines);
-    q.replaceChildren(h('span', {}, own ? `${a.mass.toFixed(1)} kg, ${pounds(a.cost)}, ${Math.round(a.days)} days` : [[kg, 'mass'], [by.cost, 'cost'], [by.days, 'days']].map(([v, w]) => (v === 'same' ? `same ${w}` : v)).join(', ')), h('b', { className: bad ? 'bad' : '' }, own ? points(worthOf(o, a)) : !e.lines ? '…' : (bad ?? sayWorth(o, a, b).short)));
+    q.replaceChildren(h('span', {}, own ? `${a.mass.toFixed(1)} kg, ${pounds(a.cost)}, ${Math.round(a.days)} days, ${oneIn(shareLost(n.plan), n.plan.risk.n)} lost` : [...[[kg, 'mass'], [by.cost, 'cost'], [by.days, 'days']].map(([v, w]) => (v === 'same' ? `same ${w}` : v)), ...(sayWorth(o, a, b).lost ? [`${by.lost} lost`] : []) /* only where it moves the points */].join(', ')), h('b', { className: bad ? 'bad' : '' }, own ? points(worthOf(o, a)) : !e.lines ? '…' : (bad ?? sayWorth(o, a, b).short)));
   };
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
   const work = () => {

@@ -10,6 +10,7 @@ import { orderOf, type Ask } from './helper.ts';
 import { endInsulOf, T_REF, fire, liningOd, propOf, sealOf, strengths, type MotorDesign } from './motor.ts';
 import { action, puffing, rangeNote } from './results.ts';
 import { BANDS, SPANS } from './usualbands.ts';
+import { unanswered } from './handnozzle.ts';
 
 /** How the joint at the back is called. */
 const JOINT: Record<string, string> = { flange: 'Closure bolts', thread: 'Closure thread', pins: 'Closure pins' };
@@ -54,7 +55,7 @@ export function usualCheck(d: MotorDesign, bb: BurnBack = burnBackOf(d), asked: 
   // while a line on the heat is missed, no word on insulation that could be thinner somewhere else: only where it is too hot, and how the other place does
   if (!hot.pass) notes.push({ word: spot ? 'insulation at the ends' : 'insulation behind the charge', to: { part: 'insulation', size: spot ? 'endInsulation' : d.hotInsulation ? 'hotInsulation' : 'insulation' }, text: spot ? `The case is hottest at the ends, where the gas reaches it from ignition: ${n(hot.is, 0)} °C, and ${n(hot.need, 0)} °C is allowed. Thicker insulation at the ends would cool it there. Behind the charge it gets to ${n(other, 0)} °C.` : `The case is hottest behind the charge: ${n(hot.is, 0)} °C, and ${n(hot.need, 0)} °C is allowed. Thicker insulation behind the charge would cool it there. At the ends it gets to ${n(other, 0)} °C.` });
   if (cool.length && hot.pass && checks.every((c) => c.key !== 'hotwall' || c.pass)) notes.push({ word: 'Thinner insulation', to: { part: 'insulation', size: cool.length === 1 && cool[0] === 'ends' ? 'endInsulation' : 'insulation' }, text: `The case gets only to ${n(Math.max(...cool.map((k) => wall[k].peak)), 0)} °C ${cool.length > 1 ? '' : cool[0] === 'ends' ? 'at the ends ' : 'behind the charge '}on the hottest day, and ${limit} °C is allowed. Thinner insulation ${cool.length === 1 && cool[0] === 'ends' ? 'there would make it lighter' : 'would leave more room for propellant'}.` });
-  for (const f of figures) if (f.state !== 'usual') { const t = SPANS[f.key][f.state]; if (t) notes.push({ text: t, ...(f.key === 'share' ? {} : f.key === 'isp' ? { word: 'exit cone', to: { part: 'cone', size: 'exitD' } } : { word: 'port shape', to: { part: 'charge', choice: 'port' } }) }); }
+  for (const f of figures) if (f.state !== 'usual' && !(f.key === 'isp' && f.state === 'below' && unanswered(d))) { /* its reason stands above it */ const t = SPANS[f.key][f.state]; if (t) notes.push({ text: t, ...(f.key === 'share' ? {} : f.key === 'isp' ? { word: 'exit cone', to: { part: 'cone', size: 'exitD' } } : { word: 'port shape', to: { part: 'charge', choice: 'port' } }) }); }
   return { checks, pass: checks.every((c) => c.pass), review: r, figures, notes, at, asked };
 }
 

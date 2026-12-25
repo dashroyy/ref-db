@@ -16,9 +16,9 @@ export const worthOf = (o: Order, b: Offer) => (1 - CALL_SHARE) * weighed(compar
 export const bidFrom = (mass: number, p: Plan): Offer => ({ mass, cost: p.cost, days: p.days, lost: shareLost(p) });
 export const points = (v: number) => `${v.toFixed(1)} points`;
 const NAME: Record<LineKey, string> = { mass: 'the mass', cost: 'the cost', days: 'the days', reliability: 'the motors lost' }, and = (all: string[]) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`);
-export function sayWorth(o: Order, now: Offer, to: Offer): { by: number; short: string; text: string } {
+export function sayWorth(o: Order, now: Offer, to: Offer): { by: number; short: string; text: string; /** Do the motors lost move the points? */ lost: boolean } {
   const by = apart(worthOf(o, to), worthOf(o, now), tenths), was = compare(o, now), is = compare(o, to), turned = is.map((l, i) => ({ key: l.key, by: ((1 - CALL_SHARE) * l.weight * (l.points - was[i].points)) / 100 })).filter((l) => Math.abs(l.by) >= 0.05), up = turned.filter((l) => l.by > 0).map((l) => NAME[l.key]), down = turned.filter((l) => l.by < 0).map((l) => NAME[l.key]);
   const why = [up.length ? `more for ${and(up)}` : '', down.length ? `less for ${and(down)}` : ''].filter(Boolean).join(', ');
-  return { by, short: by ? `${by > 0 ? '+' : '−'}${points(Math.abs(by))}` : 'same points', text: `On paper this bid is worth ${points(worthOf(o, to))}, ${by ? `${Math.abs(by).toFixed(1)} ${by > 0 ? 'more' : 'fewer'} than now` : 'as now'}${why ? `: ${why}` : ''}.` };
+  return { by, lost: turned.some((l) => l.key === 'reliability'), short: by ? `${by > 0 ? '+' : '−'}${points(Math.abs(by))}` : 'same points', text: `On paper this bid is worth ${points(worthOf(o, to))}, ${by ? `${Math.abs(by).toFixed(1)} ${by > 0 ? 'more' : 'fewer'} than now` : 'as now'}${why ? `: ${why}` : ''}.` };
 }
 export const breaks = (r: Pick<Review, 'checks'>): string | null => { const n = r.checks.filter((c) => !c.pass).length; return n ? `breaks ${n === 1 ? 'a line' : `${n} lines`}` : null; };
