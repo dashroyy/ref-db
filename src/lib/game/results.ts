@@ -6,6 +6,7 @@ import { CONTRACT, LATER, FIELDS, burnBackOf, caseLimit, degrees, fieldsOf, getF
 import { bulkMode, stayTime, type Bulk } from './chamber.ts';
 import { LOUDEST, at100, likened, quietFrom } from './exhaust.ts';
 import { bondOf, bondPeakOf, firsts } from './heat.ts';
+import { looseRows } from './freewords.ts';
 import { heatRows } from './hotwall.ts';
 import { makingRows, type Terms } from './making.ts';
 import { massOf } from './mass.ts';
@@ -101,7 +102,7 @@ export function resultsOf(n: Of): Row[] {
   const webs = bb.cells?.filter((q) => !q.groove && q.web > 1e-6).map((q) => q.web) ?? [], thin = Math.min(...webs), many = !face && webs.length > 0 && W - thin > 0.05 * W, came = many ? Math.min(...firsts(d, f).filter((_, i) => !bb.cells![i].groove && bb.cells![i].web > 1e-6)) : web.first;
   const over = face ? 'the flame has reached the front end of the charge' : eaten ? 'the segments have burned out from their ends' : many ? 'the thickest web has burned' : 'the flame first reaches the case', two = !isPlain(d) && !face || o.extra.some((e) => e.key === 'boost' || e.key === 'sustain') ? twoLevels(f) : null;
   const weak = hot.weakest === 'case' ? 'the tube' : hot.weakest === 'dome' ? 'the domes' : 'the closure', row = (group: string, key: string, label: string, value: string, page: string, say: string, how: string[], mark?: Row['mark'], margin = false): Row => ({ key, group, label, value, page, say, how, mark, margin });
-  return [
+  return looseRows(d, bb.portArea0, [
     row('Thrust', 'impulse', was.burst ? 'Total impulse, up to the burst' : 'Total impulse', `${fix(was.impulse / 1e3)} kN·s`, 'motor/charge-design', 'The whole push of the motor: thrust multiplied by the time it lasts. It is the first number that a customer asks for.', ['I = ∫ F dt, the area under the thrust trace.', was.burst ? `The case burst at ${fix(was.burst.t)} s. If it had held, the motor would have made ${fix(f.impulse / 1e3)} kN·s.` : thrusts ? `Mean thrust ${fix(act.F / 1e3)} kN × ${fix(act.time)} s ≈ ${fix((act.F * act.time) / 1e3)} kN·s, and the rest comes from the tail.` : 'The pressure stays so close to that outside that the jet pushes with nothing.']),
     row('Thrust', 'thrust', `Mean and peak thrust${if_}`, `${fix(act.F / 1e3)} and ${fix(Math.max(...f.frames.map((q) => q.F)) / 1e3)} kN`, 'verify/static-firing', 'The mean is taken over the action time, while the pressure is above a tenth of its peak.', ['F = C_F · p · A_t: a pressure, on the area of the throat, times a coefficient for the nozzle.', `The action time is ${fix(act.time)} s. The mean pressure and the mean mass flow are taken over the same time.`]),
     row('Thrust', 'time', `Burn, action and total time${if_}`, `${fix(seen.burn.v)}, ${fix(act.time)} and ${fix(f.burnTime)} s`, 'verify/static-firing', 'Three times, as in a test report. The burn time ends at the knee of the trace, where the main burn is over. The action time runs while the pressure is above a tenth of its peak, and the orders of this game ask for that one. The total time ends when the last sliver is gone.', [Number.isFinite(seen.burn.v) ? `Burn time: from the first tenth of the peak to the knee, which the bisector of two tangents finds on the record of the stand. Inside the model, ${over} at ${fix(web.first)} s.` : `Burn time: none, because this trace has no knee. Inside the model, ${over} at ${fix(web.first)} s.`, `Action time: from ${fix(act.from)} s to ${fix(act.to)} s. The stand should read ${fix(seen.action.v, 2)} s, because the chamber takes a moment to fill and to empty.`, `Total time: the last propellant is gone at ${fix(f.burnTime)} s. That end is a thin tail, so it is the least certain of the three.`]),
@@ -128,7 +129,7 @@ export function resultsOf(n: Of): Row[] {
     ...heatRows({ d, f, hot, web: bb.web, limit: caseLimit(d, o), tHot: HOT }, row), ...earlyRow(d, hot, caseLimit(d, o), HOT, row),
     ...(n.made ? makingRows(d, n.made, row) : []),
     ...(n.report || n.read ? reportRows(seen, n.read) : []),
-  ];
+  ]);
 }
 
 /** How loud the motor is at its mean pressure. */

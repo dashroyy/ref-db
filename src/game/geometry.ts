@@ -2,7 +2,7 @@
 // the design is in mm. The axis is x, with the head end at −x. The angle θ is measured from +y (up) toward +z.
 import * as THREE from 'three';
 import { grainOd, isPlain, nozzlesOf, portRadii, segmentsOf, type MotorDesign } from '../lib/game/motor.ts';
-import { massOf } from '../lib/game/mass.ts';
+import { massOf, type Mass } from '../lib/game/mass.ts';
 import { at200, boltsOf, caseWall, hotParts, nozzlePath, oringOf, pinsAt, sizeOf, solidsOf, type PartKey, type Piece, type Pt, type Stuff } from '../lib/game/outline.ts';
 import { oneOf, wallAt } from '../lib/game/nozzlepath.ts';
 import { roomOn } from '../lib/game/livery.ts';
@@ -136,7 +136,7 @@ export interface Motor {
   group: THREE.Group;
   parts: Record<PartKey, THREE.Group>;
   exitX: number; headX: number; // m
-  mass: Record<PartKey, number>; // kg, of the parts as drawn; the charge is left out
+  mass: Mass['parts']; // kg, of the parts as drawn; the charge is left out
   /** mm burned, glow 0–1, and the web of each length of the charge (`webs` of a Frame), if it has several. `y` may be more than the first of them, so that nothing is left after the burn. */
   setWeb(y: number, burning: number, webs?: ArrayLike<number>): void;
   bore(share: number): number; // m, radius of the port at a share of the arc

@@ -2,6 +2,7 @@
 import type { Order } from '../lib/game/contract.ts';
 import { CHOICES, PART_NAMES, nameOf, offered, optionOf, sizesOf, type Part } from '../lib/game/options.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
+import { isLoose } from '../lib/game/free.ts';
 import { withMixes, type OwnMix } from '../lib/game/ownmix.ts';
 import { h } from './dom.ts';
 import { labelOf } from './picker.ts';
@@ -15,7 +16,7 @@ const MOST = 12;
 
 /** All that can be found for this motor. `mixes`: the player's own propellants, which an order does not allow. */
 export function entriesOf(d: MotorDesign, order: Order | null, mixes: OwnMix[] = []): Entry[] {
-  const e = (hit: Hit, name: string, at: string, key: string): Entry => ({ ...hit, name, at, words: `${name} ${at} ${ALSO[key] ?? ''}`.toLowerCase() }), parts = Object.entries(PART_NAMES) as [Part, string][];
+  const e = (hit: Hit, name: string, at: string, key: string): Entry => ({ ...hit, name, at, words: `${name} ${at} ${ALSO[key] ?? ''}`.toLowerCase() }), parts = (Object.entries(PART_NAMES) as [Part, string][]).filter(([p]) => p !== 'grid' || isLoose(d));
   return [...parts.map(([part, name]) => e({ part }, name, 'Part', part)), { ...e({ part: 'motor', print: true }, 'Print this motor', 'every part as a 3MF file', ''), words: 'print this motor 3d 3mf stl model download' }, { ...e({ part: 'motor', sheet: true }, 'Data sheet', 'two pages to print or to keep as a PDF', ''), words: 'data sheet datasheet pdf print drawing section specification report' }, { ...e({ part: 'motor', firm: true }, 'Company name and logo', 'on every motor, bid and report', ''), words: 'company name and logo mark brand firm lettering colour paint sticker' },
     ...CHOICES.filter((c) => !c.shown || c.shown(d)).map((c) => e({ part: c.part, choice: c.key }, labelOf(c), `now: ${nameOf(c, d)}`, c.key)),
     ...CHOICES.map((c) => (order ? c : withMixes(c, mixes, d))).flatMap((c) => offered(c, d, order ?? undefined).map(({ option: o, no }) => e({ part: c.part, choice: c.key, v: o.v }, o.name, c.shown && !c.shown(d) ? 'not for this port' : no ? `${labelOf(c)}, not now` : optionOf(c, d) === o ? `${labelOf(c)}, in use` : labelOf(c), c.key))),

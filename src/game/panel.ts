@@ -10,6 +10,8 @@ import { missionOf } from '../lib/game/missions.ts';
 import { reads } from './campaign.ts';
 import { CALL_SHARE, compare, weighed } from '../lib/game/score.ts';
 import { metalOf, type MotorDesign } from '../lib/game/motor.ts';
+import { isLoose } from '../lib/game/free.ts';
+import { heatHint } from '../lib/game/freewords.ts';
 import { BOLT_CLASS, PAINTS } from '../lib/game/stock.ts';
 import { LESSONS, type Lesson, type Seen } from '../lib/game/lessons.ts';
 import { linkOf, readLink, sameDesign } from '../lib/game/link.ts';
@@ -236,7 +238,8 @@ export function makePanel(hooks: PanelHooks) {
       const b = design.bolts ?? SANDBOX.bolts!; kids.push(choice(choiceOf('joint'))); if ((design.joint ?? 'flange') === 'flange') kids.push(pick('p-bs', 'Size', boltSizes(design).map((v) => [String(v), `M${v}`]), String(b.size), (v) => set(setBolts(design, { size: +v })), String((began.bolts ?? b).size)), pick('p-bc', 'Class', Object.keys(BOLT_CLASS).map((v) => [v, v]), b.cls, (v) => set(setBolts(design, { cls: v })), (began.bolts ?? b).cls),
         numbers({ key: 'bolts', slide: 'p-bn', label: 'Number', unit: '', step: 1, range: [4, boltRoom(design, b.size)], get: (d) => (d.bolts ?? SANDBOX.bolts!).n, to: (n) => (from) => setBolts(from, { n }) })); else kids.push(...of('pins.n', 'pins.size'));
     } else kids.push(...grid(part));
-    if (part === 'charge' && ((design.segments ?? 1) > 1 || design.ends)) kids.push(h('p', { className: 'hint' }, 'Hot gas reaches the insulation from the start at the gaps and the burning ends, so it has to be thicker.'));
+    if (part === 'charge' && isLoose(design)) kids.push(h('p', { className: 'hint' }, heatHint(design)));
+    else if (part === 'charge' && ((design.segments ?? 1) > 1 || design.ends)) kids.push(h('p', { className: 'hint' }, 'Hot gas reaches the insulation from the start at the gaps and the burning ends, so it has to be thicker.'));
     if (part === 'propellant') kids.push(...(sandbox ? [] : [h('p', { className: 'hint' }, 'Contracts and the weekly table allow only the listed propellants, with their own numbers. The sandbox lets you change them, and keep one of your own.')]), ...(design.burn || design.mix ? [wide(`Back to the values of ${(design.propellant ?? 'a').toUpperCase()}`, () => set(choose(design, 'propellant', design.propellant ?? 'a')))] : []), ...(sandbox ? ownMix() : []));
     if (part === 'propellant' || part === 'throat') kids.push(wide('Size the nozzle for 8 MPa', () => set(sizeThroat(design, 8, bb ?? undefined))));
     if (!sandbox) kids.push(wide('Copy it to the sandbox', () => toSandbox(design, 'This is a copy of your contract design.')));

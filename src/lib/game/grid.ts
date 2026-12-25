@@ -2,7 +2,7 @@
 // last propellant burns, so the stick is held to the end and its bore stays open. Short bars join the rings and a hoop at the insulation. Under a rod lies a small disc on four arms.
 // The sizes are game values, chosen so that the parts are simple and the gas gets through; how strong the grid is and how hot it gets is not calculated. openOf() says how much of the port it leaves open.
 // Units: mm of a 200 mm case, x along the axis from the middle of the charge with the nozzle at +x. No DOM and no three.js.
-import { sticksAt, webTo } from '../grain.ts';
+import { frontAt, sticksAt, webTo } from '../grain.ts';
 import { endsOf, entranceOf, grainOd, type MotorDesign } from './motor.ts';
 import { bodiesOf, chord, gapsIn, gasOf, isLoose } from './free.ts';
 import { at200, sizeOf } from './size.ts';
@@ -62,11 +62,11 @@ const seen = new Map<string, Open>();
 export function openOf(real: MotorDesign): Open | null {
   if (!isLoose(real)) return null; const d = at200(real), key = JSON.stringify([d.port, d.insulation, d.wall, d.endInsulation, d.dome, d.domeWall, d.submerged, d.nozzles, d.throatD, d.exitD, d.tubeL, d.tubeA, real.caseOd]), was = seen.get(key); if (was) return was;
   // the holder repeats itself after every bar, and each part is its own mirror image: so half of one is enough. Points in the middle of equal cells
-  const h = holdersOf(d)[1], p = d.port, R = grainOd(d) / 2, web = webTo(p, R), m = p.kind === 'sticks' && p.sticks > 1 ? (p.sticks === 7 ? 6 : p.sticks) : 4, S = Math.PI / m, NR = 160, NA = Math.max(24, Math.round(240 / m)); let gas = 0, free = 0;
+  const h = holdersOf(d)[1], p = d.port, R = grainOd(d) / 2, web = webTo(p, R), m = p.kind === 'sticks' && p.sticks > 1 ? (p.sticks === 7 ? 6 : p.sticks) : 4, S = Math.PI / m, NR = 160, NA = Math.max(24, Math.round(240 / m)); let shut = 0; // the part of the port that lies behind metal
   const at = p.kind === 'sticks' ? sticksAt(p, R) : [], seats = h.rings.slice(1).map((r) => ({ n: r.n, r0: r.outline[0][1], r1: r.outline[3][1] }));
   for (let i = 0; i < NR; i++) { const r = (R * (i + 0.5)) / NR; for (let j = 0; j < NA; j++) {
-    const a = (S * (j + 0.5)) / NA, x = r * Math.cos(a), y = r * Math.sin(a); if (web(x, y) > 0) continue; gas += r; if (r > h.hoop[0] || (y < h.wide / 2 && h.bars.some((b) => b.th === 0 && x > b.from && x < b.to))) continue;
-    if (seats.some((s) => (s.n ? at.some(([u, v]) => Math.hypot(u, v) > 1e-6 && Math.hypot(x - u, y - v) > s.r0 && Math.hypot(x - u, y - v) < s.r1) : r > s.r0 && r < s.r1))) continue; free += r;
+    const a = (S * (j + 0.5)) / NA, x = r * Math.cos(a), y = r * Math.sin(a); if (web(x, y) > 0) continue;
+    if (r > h.hoop[0] || (y < h.wide / 2 && h.bars.some((b) => b.th === 0 && x > b.from && x < b.to)) || seats.some((s) => (s.n ? at.some(([u, v]) => Math.hypot(u, v) > 1e-6 && Math.hypot(x - u, y - v) > s.r0 && Math.hypot(x - u, y - v) < s.r1) : r > s.r0 && r < s.r1))) shut += r;
   } }
-  const cell = 2 * m * (R / NR) * (S / NA) * sizeOf(real) ** 2, throat = (Math.PI / 4) * real.throatD ** 2, out: Open = { port: gas * cell, open: free * cell, throat, ratio: (free * cell) / throat }; if (seen.size > 60) seen.clear(); seen.set(key, out); return out;
+  const cell = 2 * m * (R / NR) * (S / NA) * sizeOf(real) ** 2, throat = (Math.PI / 4) * real.throatD ** 2, port = frontAt(p, 0, R).area * sizeOf(real) ** 2, open = port - shut * cell, out: Open = { port, open, throat, ratio: open / throat }; if (seen.size > 60) seen.clear(); seen.set(key, out); return out;
 }
