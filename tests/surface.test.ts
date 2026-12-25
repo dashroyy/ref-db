@@ -102,3 +102,10 @@ test('worked example: press-fit smoothing and process selection', () => {
   const p = processesFor(0.4), fit = (k: string) => p.find((x) => x.key === k)!.fit;
   assert.equal(fit('hone'), 'usual'); assert.equal(fit('turn'), 'possible'); assert.equal(fit('grind'), 'possible'); assert.equal(fit('sand'), 'no');
 });
+
+test('the page gives the default acceptance rule of both standards: 16% in ISO 1302, max in ISO 21920-1', async () => {
+  const { readFileSync } = await import('node:fs');
+  const t = readFileSync(new URL('../src/content/docs/drawing/surface-finish.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.match(t, /On a drawing to ISO 21920-1 the \*\*max rule is the default\*\*/); assert.match(t, /16% in ISO 1302, max in ISO 21920-1/);
+  assert.match(readFileSync(new URL('../src/components/SurfaceCalc.astro', import.meta.url), 'utf8'), /16% rule on a drawing to ISO 1302, and the max rule on a drawing to ISO 21920-1/);
+});
