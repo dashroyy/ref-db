@@ -2,13 +2,14 @@
 //
 //   traceFile(s, record, report)   the trace of a firing: time, pressure and thrust, with lines of text above them
 //   warmFile(s, steps)             the motor over temperature, in the same form
+//   studyFile(s, what, table)      the motors of a design study, in the same form
 //   resultFile(s, rows, apart)     everything that the results pages show, one number on a line, for a spreadsheet
 //   fileName(s, what, tempC)       a name that every system takes
 //
-// All three have a decimal point, and commas between the columns.
-// The first two are for programs as well: the firing calculator of the site, or a script that skips the lines with "#" at their start. So nothing unseen stands before the first "#", a line of
+// All of them have a decimal point, and commas between the columns.
+// The first three are for programs as well: the firing calculator of the site, or a script that skips the lines with "#" at their start. So nothing unseen stands before the first "#", a line of
 // text has nothing in it that cuts it into cells, and its words are plain ASCII, but for a name that a player has typed.
-// The third one starts with the mark by which Excel knows UTF-8. A cell with a comma in it stands in quotes, and there is no semicolon: where the comma is the decimal sign a spreadsheet cuts at those.
+// The last one starts with the mark by which Excel knows UTF-8. A cell with a comma in it stands in quotes, and there is no semicolon: where the comma is the decimal sign a spreadsheet cuts at those.
 // A name may begin with "+", "-", "=" or "@". A spreadsheet would run that as a formula, so in the table it gets an apostrophe before it. Numbers stay numbers, with the digits of the page.
 import type { Apart } from './apart.ts';
 import { linkOf } from './link.ts';
@@ -78,6 +79,12 @@ export function warmFile(s: Source, steps: Step[]): string {
   const at = steps.find((q) => q.tempC === T_REF && !q.burst) ?? steps.find((q) => !q.burst) ?? steps[0], k = QUANTITIES.map((q) => digitsFor(at ? at[q.key] : NaN) + 1); // one digit more than on the page, so that a line drawn through them is smooth
   return `${[...above(s, 'the motor at one temperature after the other', false), '# COLUMNS', note('Each line is one firing of the motor as drawn at sea level as the model has it. After a burst there is only the pressure that the case came to'), note(COMMAS),
     `temperature (deg C),${QUANTITIES.map((q) => `${q.name.toLowerCase()} (${q.unit.replace('·', ' ')})`).join(',')},burst (1 is yes)`, ...steps.map((q) => [q.tempC, ...QUANTITIES.map((v, i) => (Number.isFinite(q[v.key]) ? q[v.key].toFixed(k[i]) : '')), q.burst ? 1 : 0].join(','))].join('\n')}\n`;
+}
+
+/** A design study (study.ts): the present motor and every step on a line of its own, under lines of text with the motor that it began from. */
+export function studyFile(s: Source, what: string, t: { head: string[]; rows: (string | number)[][] }): string {
+  const put = (v: string | number) => { const q = ASCII.reduce((w, [a, b]) => w.replace(a, b), safe(String(v))).replace(/[\r\n\t]+/g, ' ').replace(/;/g, ' -'); return /[",]/.test(q) ? `"${q.replace(/"/g, '""')}"` : q; };
+  return `${[...above(s, `a design study - ${what}`, false), '# COLUMNS', note('Each line is one motor as drawn, fired at 20 °C unless its temperature is varied, and checked on the coldest and the hottest day. The first line is the present motor'), note(COMMAS), ...[t.head, ...t.rows].map((r) => r.map(put).join(','))].join('\n')}\n`;
 }
 
 // ---------- The table of all results ----------

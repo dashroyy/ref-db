@@ -27,7 +27,7 @@ export const tourOf = (sandbox: boolean): Card[] => [
 /** The same words for a finger. `column`: the page stands in one column, as on a phone, so there is no left and no right. */
 export const forTouch = (s: string, column = false) => { const t = s.replace('Click', 'Tap').replace(' The key / goes there.', ''); return !column ? t : t.replace('in the list on the left', 'in the list of parts').replace('in the left column, over the parts of the motor', 'under the picture, over the list of parts').replace('in the right column', 'under the list of parts'); };
 
-export type Way = 'order' | 'check' | 'part' | 'port' | 'inside' | 'make' | 'range' | 'numbers' | 'start' | 'board' | 'learn' | 'find' | 'tour';
+export type Way = 'order' | 'check' | 'part' | 'port' | 'inside' | 'make' | 'range' | 'numbers' | 'study' | 'start' | 'board' | 'learn' | 'find' | 'tour';
 export const HOWTO: { way: Way; want: string; how: string }[] = [
   { way: 'order', want: 'See what the customer wants', how: 'The lines to meet stand in the left column, over the parts of the motor.' },
   { way: 'check', want: 'Find out what a design misses', how: 'Check the design turns each missed line red and says what to change. Open the line to see how it was worked out.' },
@@ -37,6 +37,7 @@ export const HOWTO: { way: Way; want: string; how: string }[] = [
   { way: 'make', want: 'Say how it is made and inspected', how: 'Make shows what each choice costs, how many days it takes, and how many motors would be lost.' },
   { way: 'range', want: 'Fire it and deliver the batch', how: 'The first motor is fired with your call. Then the whole batch is fired, and the customer gives the points.' },
   { way: 'numbers', want: 'See every number and its working', how: 'Full results has them all, what a small change of each size would do, and saved designs side by side.' },
+  { way: 'study', want: 'Find out what to change first', how: 'Study runs through one size, two sizes or a list of options, and shows which size moves a result most.' },
   { way: 'start', want: 'Start from another motor', how: 'Ready-made motors, drafts from the design helper, and the designs that you saved. They open in the sandbox.' },
   { way: 'board', want: 'Take another order', how: 'Contracts has the campaign, a new order each day, offers at three levels, and your company.' },
   { way: 'learn', want: 'Learn what each part does', how: 'Short lessons, each with a motor to put right and goals that are measured as you work.' },
