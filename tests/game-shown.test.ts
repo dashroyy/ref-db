@@ -14,7 +14,7 @@ test('Make: days and money beside each option fit the plan before and after it, 
     const bb = burnBackOf(d), t = termsOf(null, m.order), now = planOf(d, bb, t);
     for (const c of choicesOf(d)) for (const o of c.options) { if (o.chosen) continue; const to = planOf(o.design, bb, t), by = changeOf(now, to), at = `${m.code} ${o.name}`; n++; if (Math.round(to.days - now.days) !== Math.round(to.days) - Math.round(now.days)) near++; assert.equal(num(by.days), Math.round(to.days) - Math.round(now.days), at); assert.equal(num(by.cost), num(pounds(to.cost)) - num(pounds(now.cost)), at); }
     for (const s of now.slots) { const q = /day (\d+) to day (\d+), (\d+) day/.exec(sayStep(s))!; assert.equal(+q[3], +q[2] - +q[1], s.name); }
-    const r = riskOf(d, bb, t); if (r?.fix) { assert.equal(r.fix.one, num(pounds(r.fix.p.cost)) - num(pounds(now.cost))); assert.equal(r.fix.days, Math.round(r.fix.p.days) - Math.round(now.days)); }
+    const r = riskOf(d, bb, t); if (r?.fix) { const one = num(pounds(r.fix.p.cost)) - num(pounds(now.cost)); if (one > 0) assert.ok(r.text.includes(`(${pounds(one)} a motor)`), r.text); assert.equal(r.fix.days, Math.round(r.fix.p.days) - Math.round(now.days)); }
   }
   assert.ok(n > 150 && near > 20, `${near} of ${n} would have been off by one`);
 });
