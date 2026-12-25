@@ -1,0 +1,65 @@
+// The design helper in the window "Start from": what the motor has to do, and drafts that do it in different ways. Each draft is a row like those of the ready-made motors, with what
+// it misses and why it looks like it does. It opens in the sandbox, and from there it can be sent to the contract.
+import type { Order } from '../lib/game/contract.ts';
+import { askOf, besideOf, FAMILY, headOf, LIMITS, obstacle, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Want } from '../lib/game/helper.ts';
+import { oneIn, pounds } from '../lib/game/making.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
+import { toScale, trace } from '../lib/game/sketch.ts';
+import { amount } from '../lib/game/span.ts';
+import { factsOf } from '../lib/game/swap.ts';
+import { h, morph } from './dom.ts';
+
+export interface HelperHooks { now(): MotorDesign; order(): Order; sandbox(): boolean; load(d: MotorDesign, head: string): void; site: string }
+const whole = (v: number) => Math.round(v).toLocaleString('en-GB');
+const COLS = ['Draft', 'Cut open, all to one scale', 'Thrust, wanted dashed', 'Size', 'Mass', 'Cost each', 'Batch of 12', 'Lost', 'Impulse', 'Burn', 'Peak'];
+const FIELDS: [keyof typeof LIMITS, string, string, string][] = [
+  ['od', 'Case diameter', 'mm', 'Outside of the case, from 40 to 1,000 mm.'], ['impulse', 'Total impulse', 'kN·s', 'Thrust × time: how much push the motor gives in all.'], ['time', 'Burn time', 's', 'How long it pushes. The drafts keep to it within 8%.'], ['longest', 'Longest', 'mm', 'The whole motor. Leave it empty if it may have any length.'],
+  ['cold', 'Coldest day', '°C', 'In the cold it burns slower.'], ['hot', 'Hottest day', '°C', 'In the heat the pressure is highest.'], ['factor', 'Burst factor', '×', 'What the case must hold ÷ the highest pressure it will see.'],
+];
+/** What a contract asks for. An order says nothing about the time unless it has a line for it: then it is that of the motor on the bench. */
+export function askOfOrder(o: Order, d: MotorDesign): Ask {
+  const x = (k: string) => o.extra?.find((e) => e.key === k)?.limit, lo = x('burnMin'), hi = x('burnMax'), was = askOf(d), time = lo && hi ? (lo + hi) / 2 : lo ? 1.1 * lo : hi ? 0.9 * hi : was.time;
+  return { od: o.od, impulse: +(o.impulse / 1e3).toPrecision(4), time: +time.toPrecision(3), longest: x('length') ?? null, cold: o.tCold, hot: o.tHot, factor: o.burstFactor, want: x('ash') ? 'smoke' : 'cheap' };
+}
+
+export function makeHelper(hooks: HelperHooks) {
+  let ask: Ask | null = null, answers: Answer[] = [], asked: Ask | null = null, state: 'new' | 'busy' | 'done' | 'stopped' = 'new', done = 0, of = 1, bad: { key: string; text: string } | null = null, worker: Worker | null = null, run = 0;
+  const box = h('div', { className: 'help' }), typed = new Map<string, string>();
+  const stop = (to: typeof state = 'stopped') => { run++; worker?.terminate(); worker = null; if (state === 'busy') state = to; };
+  const got = (m: { done: number; of: number; answers: Answer[] } | null) => { if (!m) { state = 'done'; worker = null; } else ({ done, of, answers } = m); paint(); };
+  /** On the page, in small steps, where there is no worker. */
+  const here = (q: Ask, mine: number) => { const s = search(q), step = () => { if (mine !== run) return; const n = s.next(); got(n.done ? null : n.value); if (!n.done) setTimeout(step, 20); }; setTimeout(step, 20); };
+  const find = () => {
+    const q = { ...ask! }; for (const [k, t] of typed) (q as Record<string, unknown>)[k] = !t.trim() && k === 'longest' ? null : t.trim() ? Number(t.replace(/[\s,](?=\d{3}(\D|$))/g, '').replace(',', '.').replace('−', '-')) : NaN;
+    bad = wrong(q) ?? (q.longest !== null && q.longest < 1.5 * q.od ? { key: 'longest', text: 'A motor is at least one and a half times as long as it is wide.' } : null); if (bad) { paint(); box.querySelector<HTMLElement>(`#hp-${bad.key}`)?.focus(); return; }
+    typed.clear(); ask = q; stop(); asked = q; answers = []; done = 0; state = 'busy'; const mine = ++run; paint();
+    try { worker = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { if (mine === run) got(e.data); }; worker.onerror = () => { if (mine !== run) return; worker?.terminate(); worker = null; here(q, mine); }; worker.postMessage(q); } catch { worker = null; here(q, mine); }
+  };
+  const fill = (q: Ask) => { typed.clear(); bad = null; ask = q; paint(); };
+  const form = () => {
+    const q = ask!, text = (v: number | null) => (v === null ? '' : String(v).replace('-', '−'));
+    return h('form', { className: 'ask', noValidate: true, 'data-k': 'ask', onsubmit: (e: Event) => { e.preventDefault(); find(); } },
+      ...FIELDS.map(([k, name, unit, tip]) => h('label', { 'data-k': `l-${k}`, title: tip }, h('span', {}, name), h('span', { className: 'in' }, h('input', { type: 'text', id: `hp-${k}`, inputMode: 'decimal', autocomplete: 'off', defaultValue: typed.get(k) ?? text(q[k]), ...(k === 'longest' ? { placeholder: 'any' } : {}), ...(bad?.key === k ? { 'aria-invalid': 'true', 'aria-describedby': 'hp-bad' } : {}), oninput: (e: Event) => typed.set(k, (e.currentTarget as HTMLInputElement).value) }), h('small', {}, unit)))),
+      h('label', { 'data-k': 'l-want', title: 'The helper looks hardest for the best motor in this. It shows the best in the others too.' }, h('span', {}, 'What matters most'), h('select', { id: 'hp-want', onchange: (e: Event) => { ask = { ...ask!, want: (e.currentTarget as HTMLSelectElement).value as Want }; } }, ...(Object.keys(WANTS) as Want[]).map((w) => h('option', { value: w, selected: w === q.want }, WANTS[w].name)))),
+      h('div', { className: 'ask-b', 'data-k': 'ask-b' }, h('button', { type: 'submit', className: 'main', id: 'hp-go' }, state === 'new' ? 'Find motors' : 'Find again'), ...(state === 'busy' ? [h('button', { type: 'button', id: 'hp-stop', onclick: () => { stop(); paint(); box.querySelector<HTMLElement>('#hp-go')?.focus(); } }, 'Stop')] : []),
+        h('button', { type: 'button', id: 'hp-bench', className: 'quiet', title: 'Its diameter, impulse and burn time', onclick: () => fill(askOf(hooks.now(), ask!.want)) }, 'Numbers of the motor on the bench'), h('button', { type: 'button', id: 'hp-order', className: 'quiet', title: `${hooks.order().code}: its diameter, impulse, temperatures and limits`, onclick: () => fill(askOfOrder(hooks.order(), hooks.now())) }, 'Numbers of the contract')));
+  };
+  const rows = () => {
+    const q = asked!, T = 1.12 * Math.max(q.time, ...answers.map((a) => a.draft.time)), want = q.impulse / q.time, F = 1.15 * Math.max(want, ...answers.map((a) => factsOf(a.draft.d).thrust)), span = Math.max(...answers.map((a) => a.draft.length)) * 1.04;
+    return h('ul', { className: 'motors drafts', 'data-k': 'drafts' }, ...answers.map((a) => {
+      const x = a.draft, name = headOf(a), f = factsOf(x.d), dash = `<path class="k-want" d="M0.5 34V${(34 - (32 * want) / F).toFixed(1)}H${((80 * q.time) / T).toFixed(1)}V34"/></svg>`, pic = h('span', { className: 'pic', innerHTML: toScale(x.d, span, 1.05 * q.od) }), line = h('span', { className: 'curve', innerHTML: trace(f.f, T, F, 80, 34).replace('</svg>', dash) }), id = JSON.stringify(x.d).length + x.mass.toFixed(4) + x.cost.toFixed(0);
+      const nums = [`⌀ ${whole(x.d.caseOd)} × ${whole(x.length)} mm`, `${amount(x.mass, x.mass < 10 ? 1 : 0)} kg`, pounds(x.cost), `${whole(x.days)} days`, oneIn(x.lost), `${amount(x.impulse, x.impulse < 20 ? 1 : 0)} kN·s`, `${x.time.toFixed(1)} s`, `${x.peak.toFixed(1)} MPa`], beside = besideOf(a, answers, q);
+      return h('li', { 'data-k': id }, h('button', { type: 'button', className: 'mot', title: 'Put it on the bench, in the sandbox', onclick: () => hooks.load({ ...x.d, name: `Draft: ${FAMILY[x.family]}`.slice(0, 18) }, `${name}: this draft is on the bench.`) }, h('span', { className: 'what' }, h('b', {}, name), h('span', {}, `${FAMILY[x.family][0].toUpperCase()}${FAMILY[x.family].slice(1)}, ${whyOf(x.d).slice(1).map((w) => w.name).join(', ')}`), ...(beside ? [h('small', {}, beside)] : []), ...x.misses.map((m) => h('small', { className: 'miss' }, `Misses: ${m.label.toLowerCase()} ${m.is}, asked ${m.limit}`))), pic, line, ...nums.map((t, i) => h('span', { className: 'n', 'data-t': COLS[i + 3] }, t))),
+        h('details', { className: 'why' }, h('summary', {}, 'Why it looks like this'), h('dl', {}, ...[...sizesFor(x.d, x.family), ...whyOf(x.d)].flatMap((w) => [h('dt', {}, w.name), h('dd', {}, `${w.why} `, h('a', { href: `${hooks.site}${w.page}/`, target: '_blank', rel: 'noopener' }, 'Read more'))]))));
+    }));
+  };
+  const say = () => {
+    if (bad) return [h('p', { id: 'hp-bad', className: 'bad', role: 'alert', 'data-k': 'bad' }, bad.text)]; if (state === 'new') return [h('p', { className: 'hint', 'data-k': 'say' }, 'Say what the motor has to do. The helper sizes about forty motors with the rules of the game, and shows up to five that differ. They are drafts with some room in them: there is work left for you. They open in the sandbox, and Send to the contract takes one from there.')];
+    const fit = answers.filter((a) => !a.draft.misses.length).length, n = answers.length;
+    if (state === 'busy') return [h('p', { className: 'hint busy', 'data-k': 'say' }, h('progress', { max: of, value: done, 'aria-label': 'Motors tried' }), ` Motor ${Math.min(done + 1, of)} of ${of}. ${n ? 'You can take one now, or wait for better ones.' : ''}`)];
+    const on = `${state === 'stopped' ? `Stopped after ${done} motors. ` : ''}`; if (fit) return [h('p', { className: 'hint', role: 'status', 'data-k': 'say' }, `${on}${fit === 1 ? 'One draft does' : `${fit} drafts do`} what you asked. Click one to put it on the bench.`)]; if (state === 'stopped') return [h('p', { className: 'hint', role: 'status', 'data-k': 'say' }, `${on}None of them does what you asked yet.`)];
+    const ob = obstacle(asked!); return [h('p', { className: 'lead', role: 'status', 'data-k': 'say' }, `${n ? 'No motor does all of this. The nearest are below. ' : 'No motor does this. '}${ob.text}`), ...(ob.od ? [h('button', { type: 'button', id: 'hp-try', 'data-k': 'try', onclick: () => { typed.clear(); ask = { ...asked!, od: ob.od! }; find(); } }, `Try ${whole(ob.od)} mm`)] : [])];
+  };
+  const paint = () => { ask ??= askOf(hooks.now()); morph(box, [form(), h('div', { className: 'ask-s', 'data-k': 'ask-s' }, ...say()), ...(answers.length ? [h('div', { className: 'mot-h drafts-h', 'aria-hidden': 'true', 'data-k': 'cols' }, ...COLS.map((c) => h('span', {}, c))), rows()] : [])]); };
+  return { box, open() { if (state === 'new' && !typed.size) ask = hooks.sandbox() ? askOf(hooks.now(), ask?.want) : askOfOrder(hooks.order(), hooks.now()); paint(); }, close: () => stop() };
+}
