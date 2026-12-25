@@ -108,21 +108,28 @@ export const holdsFor = (keys: string[]): Hold[] => (['none', 'peak', 'strength'
 
 // ---- the results ----
 
-/** A result that a study can draw. `lines`: the lines of the check that limit it. `plan`: it needs the plan of the batch. */
-export interface Result { key: string; label: string; unit: string; group: string; k: number; lines: string[]; plan?: true; better?: 'more' | 'less'; about?: string }
+/** A result that a study can draw. `lines`: the lines of the check that limit it. `plan`: it needs the plan of the batch. `about`: the day on which it is read, for its full name. `twin`: another result is called nearly the same, so it is never shown without. */
+export interface Result { key: string; label: string; unit: string; group: string; k: number; lines: string[]; plan?: true; better?: 'more' | 'less'; about?: string; twin?: true }
+/** "Peak thrust at 20 °C" is one number and "Peak thrust on the hottest day" another: the name with its day, for every place that has no heading over it. */
+export const fullName = (r: Pick<Result, 'label' | 'about'>) => (r.about ? `${r.label} ${r.about}` : r.label);
+/** The name under a heading that says the day. */
+export const shortName = (r: Pick<Result, 'label' | 'about' | 'twin'>) => (r.twin ? fullName(r) : r.label);
+/** What stands over the results of the firing and of the batch. A temperature or a batch that is varied is not named by one value. */
+export const headsOf = (varied: string[], qty: number) => ({ fire: varied.includes('tempC') ? 'Firing at each temperature' : 'Firing at 20 °C', batch: varied.includes('qty') ? 'Batch of each size' : `Batch of ${qty}` });
 /** The lines whose value is a result already, and the unit of the others. */
-const SAME: Record<string, string> = { length: 'length', burnMin: 'time', burnMax: 'time', range: 'peak', area: 'even' }, UNIT: Record<string, string> = { impulse: 'kN·s', heat: '°C', skin: '°C', tail: 'mm', ash: '%', wear: '%', thrust: 'kN' }, NOTE: Record<string, string> = { impulse: 'least of cold and hot', thrust: 'hottest day', heat: 'hottest day', skin: 'hottest day', burst: 'hottest day' };
+const SAME: Record<string, string> = { length: 'length', burnMin: 'time', burnMax: 'time', range: 'peak', area: 'even' }, UNIT: Record<string, string> = { impulse: 'kN·s', heat: '°C', skin: '°C', tail: 'mm', ash: '%', wear: '%', thrust: 'kN' }, NOTE: Record<string, string> = { impulse: 'on its worst day', nozzle: 'on the coldest day', port: 'at ignition', ...Object.fromEntries(['thrust', 'heat', 'skin', 'burst', 'closure', 'hotwall'].map((k) => [k, 'on the hottest day'])), ...Object.fromEntries(['boost', 'sustain', 'wear', 'steady'].map((k) => [k, 'at 20 °C'])) }, TWINS = ['impulse', 'thrust'];
 const PLACES: Record<string, number> = { impulse: 1, heat: 0, skin: 0, tail: 0, ash: 1, wear: 1, thrust: 1, steady: 1 };
 /** Places after the point for results that go from a motor for a bench to one of ten tonnes: three or four digits that count. `d`: the present motor. */
 export function placesFor(d: MotorDesign): Record<string, number> { const f = factsOf(d), at = (v: number, digits: number) => (v > 0 ? Math.max(0, Math.min(3, digits - 1 - Math.floor(Math.log10(v)))) : 2); return { thrust: at(f.thrust, 4), mean: at(f.mean, 4), total: at(f.impulse, 3), mass: at(f.mass, 4), prop: at(f.prop, 4) }; }
-/** The results of a study of this motor. `checks`: its lines, as the bench checks them now. `places`: those of placesFor. */
-export function resultsFor(a: Pick<Ask, 'sandbox' | 'terms'>, checks: Pick<Check, 'key' | 'label' | 'better'>[], places: Record<string, number> = {}): Result[] {
-  const has = new Set(checks.map((c) => c.key)), of = (key: string) => Object.entries(SAME).filter(([l, k]) => k === key && has.has(l)).map(([l]) => l), r = (group: string, key: string, label: string, unit: string, k: number, better?: Result['better'], plan?: true): Result => ({ key, label, unit, group, k: places[key] ?? k, lines: of(key), ...(better ? { better } : {}), ...(plan ? { plan } : {}) });
+/** The results of a study of this motor. `checks`: its lines, as the bench checks them now. `places`: those of placesFor. `varied`: the keys of what the study varies. */
+export function resultsFor(a: Pick<Ask, 'sandbox' | 'terms'>, checks: Pick<Check, 'key' | 'label' | 'better'>[], places: Record<string, number> = {}, varied: string[] = []): Result[] {
+  const has = new Set(checks.map((c) => c.key)), of = (key: string) => Object.entries(SAME).filter(([l, k]) => k === key && has.has(l)).map(([l]) => l), { fire: F, batch: B } = headsOf(varied, a.terms.qty), day = varied.includes('tempC') ? 'at each temperature' : 'at 20 °C';
+  const r = (group: string, key: string, label: string, unit: string, k: number, better?: Result['better'], plan?: true): Result => ({ key, label, ...(group === F && key !== 'even' ? { about: day } : {}), unit, group, k: places[key] ?? k, lines: of(key), ...(better ? { better } : {}), ...(plan ? { plan } : {}) });
   return [
-    r('Firing at 20 °C', 'peak', 'Peak pressure', 'MPa', 2), r('Firing at 20 °C', 'thrust', 'Peak thrust', 'kN', 2), r('Firing at 20 °C', 'mean', 'Mean thrust', 'kN', 2), r('Firing at 20 °C', 'total', 'Impulse', 'kN·s', 1, 'more'), r('Firing at 20 °C', 'time', 'Action time', 's', 2), r('Firing at 20 °C', 'isp', 'Specific impulse', 's', 1, 'more'), r('Firing at 20 °C', 'even', 'Burning area, max ÷ min', '', 2, 'less'),
-    ...checks.filter((c) => !(c.key in SAME)).map((c): Result => ({ key: `c.${c.key}`, label: c.label, ...(NOTE[c.key] ? { about: NOTE[c.key] } : {}), unit: UNIT[c.key] ?? '', group: 'Lines of the check', k: PLACES[c.key] ?? 2, lines: [c.key], better: c.better })),
+    r(F, 'peak', 'Peak pressure', 'MPa', 2), r(F, 'thrust', 'Peak thrust', 'kN', 2), r(F, 'mean', 'Mean thrust', 'kN', 2), r(F, 'total', 'Impulse', 'kN·s', 1, 'more'), r(F, 'time', 'Action time', 's', 2), r(F, 'isp', 'Specific impulse', 's', 1, 'more'), r(F, 'even', 'Burning area, max ÷ min', '', 2, 'less'),
+    ...checks.filter((c) => !(c.key in SAME)).map((c): Result => ({ key: `c.${c.key}`, label: c.label, ...(NOTE[c.key] ? { about: NOTE[c.key] } : {}), ...(TWINS.includes(c.key) ? { twin: true as const } : {}), unit: UNIT[c.key] ?? '', group: 'Lines of the check', k: PLACES[c.key] ?? 2, lines: [c.key], better: c.better })),
     r('Motor', 'mass', 'Mass', 'kg', 2, 'less'), r('Motor', 'prop', 'Propellant', 'kg', 2), r('Motor', 'share', 'Propellant ÷ mass', '%', 1, 'more'), r('Motor', 'length', 'Length', 'mm', 0),
-    r(`Batch of ${a.terms.qty}`, 'cost', 'Cost of one', '£', 0, 'less', true), r(`Batch of ${a.terms.qty}`, 'days', 'Days', '', 0, 'less', true), r(`Batch of ${a.terms.qty}`, 'lost', 'Motors lost', '%', 1, 'less', true), ...(a.sandbox ? [] : [r(`Batch of ${a.terms.qty}`, 'points', 'Points on paper', '', 1, 'more', true)]),
+    r(B, 'cost', 'Cost of one', '£', 0, 'less', true), r(B, 'days', 'Days', '', 0, 'less', true), r(B, 'lost', 'Motors lost', '%', 1, 'less', true), ...(a.sandbox ? [] : [r(B, 'points', 'Points on paper', '', 1, 'more', true)]),
   ];
 }
 /** The first ticks of a study: what an engineer looks at first. */
@@ -170,10 +177,21 @@ export function spotsOf(a: Ask): Spot[] {
 // ---- along one size ----
 
 /** The stretches of an axis on which a line is missed. Between a step that meets it and one that misses it the edge is where a straight line between the two crosses the limit. */
-export function failsOf(xs: number[], m: (number | undefined)[]): [number, number][] {
-  const at = xs.map((x, i) => ({ x, m: m[i] })).filter((q): q is { x: number; m: number } => q.m !== undefined), out: [number, number][] = [];
-  at.forEach((q, i) => { const p = at[i - 1]; if (q.m < 0) { const from = !p || p.m < 0 ? (p ? p.x : q.x) : edgeOf(p, q); if (p && p.m < 0) out[out.length - 1][1] = q.x; else out.push([from, q.x]); } else if (p && p.m < 0) out[out.length - 1][1] = edgeOf(p, q); }); return out;
+export function failsOf(xs: number[], m: Margin[]): [number, number][] {
+  const at = xs.map((x, i) => ({ x, m: m[i] })).filter((q): q is { x: number; m: number | null } => q.m !== undefined), out: [number, number][] = [];
+  at.forEach((q, i) => { if (q.m === null) return; const p = i && at[i - 1].m !== null ? (at[i - 1] as { x: number; m: number }) : null, here = { x: q.x, m: q.m }; if (q.m < 0) { if (p && p.m < 0) out[out.length - 1][1] = q.x; else out.push([p ? edgeOf(p, here) : q.x, q.x]); } else if (p && p.m < 0) out[out.length - 1][1] = edgeOf(p, here); }); return out;
 }
+/** What a line says of a step: how far it is met, below 0 if it is missed. null: there is no such motor, so no line is met or missed there. undefined: it is not worked out yet. */
+export type Margin = number | null | undefined;
+/** Where no motor can be built: from the last step that can be built to the next one, because nothing is known between the two. A number of things has nothing between two steps, so there it is half a step to both sides. */
+export function gapsOf(xs: number[], m: Margin[], whole = false): [number, number][] {
+  const out: [number, number][] = [], to = (i: number, by: number) => (xs[i + by] === undefined ? xs[i] : whole ? (xs[i] + xs[i + by]) / 2 : m[i + by] === undefined ? xs[i] : xs[i + by]);
+  xs.forEach((_, i) => { if (m[i] !== null) return; if (i && m[i - 1] === null) out[out.length - 1][1] = to(i, 1); else out.push([to(i, -1), to(i, 1)]); }); return out;
+}
+/** The margins of all lines or of one over the steps. */
+export const marginsOf = (steps: (Step | undefined)[], key?: string): Margin[] => steps.map((s) => (!s ? undefined : !s.d ? null : key === undefined ? Math.min(...s.lines.map((l) => l.m)) : s.lines.find((l) => l.key === key)?.m));
+/** The steps that cannot be built, in words: "60 to 64 mm". Empty if there are none. */
+export const goneOf = (k: Pick<Knob, 'unit'>, xs: number[], steps: (Step | undefined)[]) => and(runsOf(xs, steps.map((s) => (s ? !s.d : undefined))).map(([a, b]) => (a === b ? withUnit(a, k.unit) : `${num(a)} to ${withUnit(b, k.unit)}`)));
 export const edgeOf = (p: { x: number; m: number }, q: { x: number; m: number }) => p.x + ((q.x - p.x) * Math.min(9, Math.abs(p.m))) / (Math.min(9, Math.abs(p.m)) + Math.min(9, Math.abs(q.m)) || 1);
 /** The runs of steps that meet every line: from the first to the last of each. */
 export function runsOf(xs: number[], ok: (boolean | undefined)[]): [number, number][] { const out: [number, number][] = []; let on = false; xs.forEach((x, i) => { if (ok[i] === undefined) return; if (ok[i]) { if (on) out[out.length - 1][1] = x; else out.push([x, x]); } on = !!ok[i]; }); return out; }
@@ -181,8 +199,8 @@ const num = (v: number) => String(+v.toFixed(4)).replace('-', '−'), and = (all
 export const withUnit = (v: number, unit: string) => `${num(v)}${unit && unit !== '°' ? ` ${unit}` : unit}`;
 /** What a study of one size has found, in a sentence. Only steps that were fired are named, never a place between two. */
 export function sayOne(k: Pick<Knob, 'label' | 'unit'>, xs: number[], steps: (Step | undefined)[]): string {
-  const made = steps.filter((s): s is Step => !!s?.d), runs = runsOf(xs, steps.map((s) => (s ? s.pass : undefined))); if (!made.length) return 'There is no such motor.'; if (!runs.length) { const n = Math.max(...made.map((s) => s.lines.filter((l) => l.pass).length)); return `No step meets every line. The best of them meets ${n} of ${made[0].lines.length}.`; }
-  if (runs.length === 1 && made.every((s) => s.pass)) return 'Every step meets every line.'; return `Every line is met ${and(runs.map(([a, b]) => (a === b ? `at ${withUnit(a, k.unit)}` : `from ${num(a)} to ${withUnit(b, k.unit)}`)))}.`;
+  const made = steps.filter((s): s is Step => !!s?.d), runs = runsOf(xs, steps.map((s) => (s ? s.pass : undefined))), gone = goneOf(k, xs, steps), also = gone && ` ${gone} cannot be built.`; if (!made.length) return 'There is no such motor.'; if (!runs.length) { const n = Math.max(...made.map((s) => s.lines.filter((l) => l.pass).length)); return `No step meets every line. The best of them meets ${n} of ${made[0].lines.length}.${also}`; }
+  if (runs.length === 1 && made.every((s) => s.pass)) return `Every step ${gone ? 'that can be built ' : ''}meets every line.${also}`; return `Every line is met ${and(runs.map(([a, b]) => (a === b ? `at ${withUnit(a, k.unit)}` : `from ${num(a)} to ${withUnit(b, k.unit)}`)))}.${also}`;
 }
 /** What changed in the motor beside what was varied, in words. */
 export function alsoOf(a: Ask, s: Step, knobs: Knob[]): string[] {
@@ -219,9 +237,11 @@ export function contourOf(xs: ArrayLike<number>, ys: ArrayLike<number>, f: Array
 export function blocky(xs: number[], whole: boolean): { at: number[]; of: number[] } { if (!whole || xs.length < 2) return { at: xs, of: xs.map((_, i) => i) }; const at: number[] = [], of: number[] = []; xs.forEach((x, i) => { const a = i ? (xs[i - 1] + x) / 2 : x - (xs[1] - x) / 2, b = i < xs.length - 1 ? (x + xs[i + 1]) / 2 : x + (x - xs[i - 1]) / 2; at.push(a, b); of.push(i, i); }); return { at, of }; }
 /** What a map has found, in a sentence. */
 export function sayTwo(steps: Step[]): string {
-  const made = steps.filter((s) => s.i >= 0 && s.d), ok = made.filter((s) => s.pass).length; if (!made.length) return 'There is no such motor.'; if (ok) return `${ok} of ${made.length} motors meet every line.`;
-  const n = Math.max(...made.map((s) => s.lines.filter((l) => l.pass).length)); return `None of ${made.length} motors meets every line. The best of them meets ${n} of ${made[0].lines.length}.`;
+  const all = steps.filter((s) => s.i >= 0), made = all.filter((s) => s.d), ok = made.filter((s) => s.pass).length, gone = all.length - made.length, also = gone ? ` ${gone} more cannot be built.` : ''; if (!made.length) return 'There is no such motor.'; if (ok) return `${ok} of ${made.length} motors meet every line.${also}`;
+  const n = Math.max(...made.map((s) => s.lines.filter((l) => l.pass).length)); return `None of ${made.length} motors meets every line. The best of them meets ${n} of ${made[0].lines.length}.${also}`;
 }
+/** Why no motor of a study has this result, in a sentence. Points are given only to a motor that meets every line. */
+export const noneHas = (r: Pick<Result, 'key' | 'label' | 'about'>, what: string) => (r.key === 'points' ? `No ${what} meets every line, so none has points on paper.` : `No ${what} has a number for ${lower(fullName(r))}.`);
 /** The step that is best in one result among those that meet every line. */
 export function bestOf(steps: Step[], r: Result): Step | null { if (!r.better) return null; let out: Step | null = null; for (const s of steps) { const v = s.v[r.key]; if (!s.pass || !Number.isFinite(v)) continue; if (!out || (r.better === 'more' ? v > out.v[r.key] : v < out.v[r.key])) out = s; } return out; }
 
@@ -249,11 +269,11 @@ export function answer(q: Job): Answer { if (q.ask) known = { n: q.n, ask: q.ask
 
 // ---- the table that a player can save ----
 
-const units = (label: string, unit: string) => (unit ? `${label} (${unit})` : label);
+const units = (label: string, unit: string) => (unit ? `${label} (${unit})` : label), lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 /** Every motor of a study on a line, with the unit of each column in its head: what was varied, the results, whether each line is met, and what else changed. The present motor comes first. `names`: the options of a list. */
 export function tableOf(a: Ask, knobs: Knob[], results: Result[], labels: Record<string, string>, base: Step | null, steps: Step[], names: string[] = []): { head: string[]; rows: (string | number)[][] } {
   const k = (key: string) => knobs.find((q) => q.key === key)!, varied = a.kind === 'list' ? ['option'] : a.kind === 'move' ? ['size', 'changed to', 'unit'] : [a.x!, ...(a.y ? [a.y] : [])].map((s) => units(k(s.key).label, k(s.key).unit)), n = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? '' : +v.toPrecision(8)), keys = Object.keys(labels);
   const first = (s: Step): (string | number)[] => (s.i < 0 ? (a.kind === 'list' ? ['present motor'] : a.kind === 'move' ? ['present motor', '', ''] : [a.x!, ...(a.y ? [a.y] : [])].map((q) => k(q.key).now)) : a.kind === 'list' ? [names[s.i] ?? a.options![s.i]] : a.kind === 'move' ? [k(a.knobs![s.i].key).label, (s.j ? a.knobs![s.i].more : a.knobs![s.i].less) ?? '', k(a.knobs![s.i].key).unit] : [a.x!.values[s.i], ...(a.y ? [a.y.values[s.j]] : [])]);
   const row = (s: Step) => [...first(s), ...results.map((r) => n(s.v[r.key])), ...keys.map((key) => { const l = s.lines.find((q) => q.key === key); return l ? (l.pass ? 1 : 0) : ''; }), s.d ? (s.pass ? 1 : 0) : '', s.d ? (s.i < 0 ? '' : [...(s.said ? [s.said] : []), ...alsoOf(a, s, knobs)].join('. ')) : (s.no ?? 'no such motor')];
-  return { head: [...varied, ...results.map((r) => units(r.label.toLowerCase().replace(/^o-/, 'O-'), r.unit === '£' ? 'GBP' : r.unit)), ...keys.map((key) => `met: ${labels[key].toLowerCase()} (1 is yes)`), 'every line met (1 is yes)', 'what else changed'], rows: [...(base ? [base] : []), ...[...steps].sort((p, q) => p.j - q.j || p.i - q.i)].map(row) };
+  return { head: [...varied, ...results.map((r) => units(lower(fullName(r)), r.unit === '£' ? 'GBP' : r.unit)), ...keys.map((key) => `met: ${lower(labels[key])} (1 is yes)`), 'every line met (1 is yes)', 'what else changed'], rows: [...(base ? [base] : []), ...[...steps].sort((p, q) => p.j - q.j || p.i - q.i)].map(row) };
 }
