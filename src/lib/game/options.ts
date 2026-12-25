@@ -7,7 +7,7 @@ import { isFree } from '../grain.ts';
 import { movedWords, randomHand } from './handport.ts';
 import { rodRoom } from './free.ts';
 import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
-import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
+import { caseRi, fire, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { MOUNTS, scaledMount } from './mount.ts';
 import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
 import { pinRoom } from './pins.ts';
@@ -195,3 +195,8 @@ export function randomMotor(r: () => number): MotorDesign {
   for (const f of LATER) if (f.has!(d) && f.port !== 'drawn') { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); }
   return d.port.kind === 'drawn' ? randomHand(d, r) : d.port.kind === 'rod' && d.port.rodD > rodRoom(d) ? setField(d, 'rodD', rodRoom(d), true) : d; // the gas has to get past the rod
 }
+/** For the button in the sandbox: a random motor that can be fired. One in nine of the others bursts at once at 20 °C, and a few make a pressure at which the burn law is a guess. It takes the first good one of ten. */
+export function goodMotor(r: () => number): MotorDesign {
+  let d = randomMotor(r); for (let i = 1; i < 10; i++) { const f = fire(d, { tempC: 20 }); if (!f.burst && f.peak <= HIGHEST) break; d = randomMotor(r); } return d;
+}
+const HIGHEST = 15; // MPa, as the note at the pressure chart
