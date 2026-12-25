@@ -55,9 +55,10 @@ const json = JSON.stringify(data).replace(/(\d) (?=(?:K|°C|kg|g|t|mm|µm|m|km|M
   .quiz :is(sub, sup) { font-size: 0.75em; line-height: 0; }
   .quiz a { color: var(--sl-color-text-accent); }
   .qz-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .qz-top { display: flex; align-items: center; gap: 1rem; padding: 0.8rem 1.25rem; border-bottom: 1px solid var(--rd-line); font-size: 0.88rem; color: var(--rd-muted); font-variant-numeric: tabular-nums; }
+  /* with large text, the lines below break: the mark, the buttons or the level go under the text */
+  .qz-top { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 0.8rem 1.25rem; border-bottom: 1px solid var(--rd-line); font-size: 0.88rem; color: var(--rd-muted); font-variant-numeric: tabular-nums; }
   .qz-top p { flex: none; }
-  .qz-bar { flex: 1; display: flex; gap: 4px; }
+  .qz-bar { flex: 1 1 4rem; display: flex; gap: 4px; }
   .qz-bar li { flex: 1; height: 5px; border-radius: 3px; background: var(--rd-line); }
   .qz-bar li[data-here] { background: var(--pc); }
   .qz-bar li[data-s='ok'] { background: var(--rd-ok); }
@@ -73,9 +74,9 @@ const json = JSON.stringify(data).replace(/(\d) (?=(?:K|°C|kg|g|t|mm|µm|m|km|M
   /* the number of an answer is the key that takes it */
   .qz-k { flex: none; display: inline-grid; place-items: center; min-width: 1.55rem; height: 1.55rem; padding: 0 0.3rem; font: 500 0.85rem/1 var(--sl-font-mono); color: var(--rd-muted); border: 1px solid var(--rd-line); border-radius: var(--r1); }
   .qz-opts { display: grid; gap: 0.5rem; }
-  .qz-o { display: flex; align-items: center; gap: 0.8rem; width: 100%; min-height: 3rem; margin: 0; padding: 0.6rem 0.85rem; text-align: left; background: transparent; border: 1px solid var(--rd-line); border-radius: var(--r2); cursor: pointer; transition: border-color 0.12s, background-color 0.12s; }
-  .qz-o > span:not(.qz-k) { flex: 1; min-width: 0; overflow-wrap: break-word; }
-  .qz-o > i { flex: none; font-size: 0.85rem; font-weight: 500; }
+  .qz-o { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; width: 100%; min-height: 3rem; margin: 0; padding: 0.6rem 0.85rem; text-align: left; background: transparent; border: 1px solid var(--rd-line); border-radius: var(--r2); cursor: pointer; transition: border-color 0.12s, background-color 0.12s; }
+  .qz-o > span:not(.qz-k) { flex: 1 1 5rem; min-width: 0; overflow-wrap: break-word; }
+  .qz-o > i { flex: none; margin-left: auto; font-size: 0.85rem; font-weight: 500; }
   .qz-o > i:empty { display: none; }
   @media (hover: hover) { .qz-o:hover:not(:disabled) { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 5%, transparent); } }
   .qz-o.many .qz-k { border-radius: 3px; }
@@ -94,14 +95,14 @@ const json = JSON.stringify(data).replace(/(\d) (?=(?:K|°C|kg|g|t|mm|µm|m|km|M
   /* order */
   .qz-end { font-size: 0.88rem; color: var(--rd-muted); }
   .qz-row { display: grid; gap: 0.4rem; margin: 0.45rem 0 !important; counter-reset: r; }
-  .qz-row > li { display: flex; align-items: center; gap: 0.7rem; min-height: 3rem; padding: 0.35rem 0.5rem 0.35rem 0.35rem; background: var(--rd-panel); border: 1px solid var(--rd-line); border-radius: var(--r2); }
+  .qz-row > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; min-height: 3rem; padding: 0.35rem 0.5rem 0.35rem 0.35rem; background: var(--rd-panel); border: 1px solid var(--rd-line); border-radius: var(--r2); }
   .qz-row:not(.done) > li { cursor: grab; user-select: none; }
-  .qz-row > li .t { flex: 1; min-width: 0; }
+  .qz-row > li .t { flex: 1 1 4rem; min-width: 0; overflow-wrap: break-word; }
   .qz-row > li.drag { position: relative; z-index: 2; cursor: grabbing; border-color: var(--pc); box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.5); }
   .qz-row > li:focus-visible { outline-offset: 0; }
   .qz-grip { flex: none; display: grid; place-items: center; width: 1.6rem; height: 2.4rem; touch-action: none; }
   .qz-grip svg { width: 10px; height: 16px; stroke: var(--rd-muted); stroke-width: 2.4; stroke-linecap: round; }
-  .qz-ud { flex: none; display: flex; gap: 0.25rem; }
+  .qz-ud { flex: none; margin-left: auto; display: flex; gap: 0.25rem; }
   .qz-ud button { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin: 0; padding: 0; background: none; border: 1px solid var(--rd-line); border-radius: var(--r1); cursor: pointer; }
   @media (hover: hover) { .qz-ud button:hover { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 6%, transparent); } }
   .qz-ud svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -111,7 +112,7 @@ const json = JSON.stringify(data).replace(/(\d) (?=(?:K|°C|kg|g|t|mm|µm|m|km|M
   .qz-row.done > li { padding-left: 0.7rem; }
   .qz-row.done > li[data-s='ok'] { border-color: color-mix(in srgb, var(--rd-ok) 60%, var(--rd-line)); }
   .qz-row.done > li[data-s='no'] { border-color: color-mix(in srgb, var(--rd-warn) 60%, var(--rd-line)); }
-  .qz-row.done > li > i { flex: none; padding-right: 0.4rem; font-size: 0.85rem; }
+  .qz-row.done > li > i { flex: none; margin-left: auto; padding-right: 0.4rem; font-size: 0.85rem; }
 
   /* match */
   .qz-match { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
@@ -188,9 +189,9 @@ const json = JSON.stringify(data).replace(/(\d) (?=(?:K|°C|kg|g|t|mm|µm|m|km|M
   .quiz .to { font-size: 0.92rem; color: var(--rd-muted); }
   .qz-act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; scroll-margin-bottom: 1.25rem; }
   .qz-act :is(button, .qz-b) { display: inline-flex; align-items: center; min-height: 2.6rem; margin: 0; padding: 0.3rem 1rem; font: 500 0.95rem/1.25 var(--sl-font); color: var(--rd-ink); text-decoration: none; background: transparent; border: 1px solid var(--rd-line); border-radius: var(--r1); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
-  .qz-act :is(button, .qz-b):hover { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 7%, transparent); }
+  @media (hover: hover) { .qz-act :is(button, .qz-b):hover { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 7%, transparent); } }
   .qz-act button.qz-go { padding-inline: 1.3rem; font-weight: 600; color: var(--rd-panel); background: var(--rd-ink); border-color: var(--rd-ink); }
-  .qz-act button.qz-go:hover { background: color-mix(in srgb, var(--rd-ink) 86%, var(--rd-panel)); }
+  @media (hover: hover) { .qz-act button.qz-go:hover { background: color-mix(in srgb, var(--rd-ink) 86%, var(--rd-panel)); } }
   .qz-act button.qz-quiet { margin-left: auto; padding-inline: 0.5rem; font-size: 0.85rem; color: var(--rd-muted); border-color: transparent; }
   .qz-need { font-size: 0.92rem; color: var(--rd-muted); overflow-wrap: anywhere; }
   .qz-need:empty { display: none; }
@@ -202,14 +203,14 @@ const json = JSON.stringify(data).replace(/(\d) (?=(?:K|°C|kg|g|t|mm|µm|m|km|M
   .qz-again ul { display: grid; gap: 0.3rem; }
   .qz-list { border-top: 1px solid var(--rd-line); }
   .qz-list > li { border-bottom: 1px solid var(--rd-line); }
-  .qz-list summary { display: flex; align-items: baseline; gap: 0.9rem; padding: 0.65rem 0.25rem; cursor: pointer; list-style: none; }
+  .qz-list summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; padding: 0.65rem 0.25rem; cursor: pointer; list-style: none; }
   .qz-list summary::-webkit-details-marker { display: none; }
-  .qz-list summary:hover { background: color-mix(in srgb, var(--rd-ink) 4%, transparent); }
+  @media (hover: hover) { .qz-list summary:hover { background: color-mix(in srgb, var(--rd-ink) 4%, transparent); } }
   .qz-list .s { flex: none; width: 5.4rem; font-size: 0.85rem; font-weight: 500; color: var(--rd-warn); }
   .qz-list [data-s='ok'] .s { color: var(--rd-ok); }
   .qz-list .s::before { content: '✗ '; }
   .qz-list [data-s='ok'] .s::before { content: '✓ '; }
-  .qz-list .t { flex: 1; min-width: 0; }
+  .qz-list .t { flex: 1 1 8rem; min-width: 0; }
   .qz-list summary::after { content: ''; flex: none; width: 0.45rem; height: 0.45rem; border: solid var(--rd-muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-0.2rem) rotate(45deg); }
   .qz-list details[open] > summary::after { transform: translateY(0.05rem) rotate(-135deg); }
   .qz-list details > div { display: grid; gap: 0.4rem; max-width: 44rem; padding: 0.1rem 0.25rem 0.9rem 6.55rem; }
