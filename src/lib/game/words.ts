@@ -14,6 +14,7 @@ export const PARTS: Record<string, string> = {
   closure: 'The end that carries the nozzle and closes the case. The gas tries to push it off with the pressure on its whole area.',
   bolts: 'What holds the aft closure on the case. If it fails, the closure and the nozzle leave the motor.',
   seal: 'A rubber ring in a groove, squeezed between the closure and the case. It keeps the hot gas in.',
+  grid: 'Steel that holds propellant which stands free in the gas: a grid behind it, against which the gas presses it, and a lighter one in front. It burns nothing and only costs a little mass, money and room for the gas.',
   plug: 'It closes the front end. On the stand, the motor pushes through it on the load cell.',
 };
 

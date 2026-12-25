@@ -6,9 +6,12 @@ import { massOf } from '../lib/game/mass.ts';
 import { at200, boltsOf, caseWall, hotParts, nozzlePath, oringOf, pinsAt, sizeOf, solidsOf, type PartKey, type Piece, type Pt, type Stuff } from '../lib/game/outline.ts';
 import { oneOf, wallAt } from '../lib/game/nozzlepath.ts';
 import { roomOn } from '../lib/game/livery.ts';
+import { bodiesOf } from '../lib/game/free.ts';
+import { holdersOf, lapped, type Holder } from '../lib/game/grid.ts';
 import { lettering } from './livery.ts';
 import { burnable, type Materials } from './materials.ts';
 import { chargeMesh, webGrid } from './chargemesh.ts';
+import { freeMesh } from './freemesh.ts';
 import { joints, type Face } from './joints.ts';
 
 // the outlines themselves are pure: they live in outline.ts, and are handed on here
@@ -21,7 +24,9 @@ export const FULL: Arc = { from: 0, to: TAU };
 export const HALF: Arc = { from: Math.PI, to: TAU }; // the far half, for the section on the range: it is cut on the upright plane
 export const SECTION: Arc = { from: (100 * Math.PI) / 180, to: TAU }; // the part that is left when the cutaway is open
 /** The same for a design. With several nozzles both planes go through the axis of a nozzle, or past all of them, so that each one is whole or cut in half, as on a drawing. */
-export const sectionOf = (d: MotorDesign): Arc => ({ from: ({ 2: 90, 3: 120, 4: 90, 5: 108, 6: 120 }[nozzlesOf(d)] ?? 100) * (Math.PI / 180), to: TAU });
+export const sectionOf = (d: MotorDesign): Arc => ({ from: cutFor(nozzlesOf(d), d.port.kind === 'sticks' ? Math.min(6, d.port.sticks) : 1) * (Math.PI / 180), to: TAU });
+/** The same goes for the sticks of a bundle. For a number of nozzles and one of sticks on a ring: the best angle of the two that does for both, or half a turn, which always does. */
+const NICE: Record<number, number> = { 2: 90, 3: 120, 4: 90, 5: 108, 6: 120 }, cutFor = (a: number, b: number) => (a < 2 && b < 2 ? 100 : [NICE[b], NICE[a], 120, 90, 180].find((v) => v && [a, b].every((n) => n < 2 || v % (180 / n) < 1e-9))!);
 /** The radius of the gas at a place along the axis, mm, about the axis of one real nozzle: the temperatures of the nozzle are drawn from there. */
 export const gasWall = (d: MotorDesign) => { const { path } = nozzlePath(d), o = oneOf(d), x0 = o.path[o.lip][0] * sizeOf(d), k = 1 / Math.sqrt(o.n); return (x: number) => wallAt(path, x) * (x >= x0 - 1e-6 ? k : 1); };
 
@@ -93,6 +98,19 @@ function pierced(p: Piece, arc: Arc, seg: number, U: number): { g: THREE.BufferG
   for (const [x, n] of [[xa, -1], [xb, 1]] as const) { const o = pos.length / 3; for (const q of all) add(x, q.x, q.y, [n, 0, 0], q.x, q.y); for (const t of tri) idx.push(o + t[0], o + t[1], o + t[2]); }
   return { g: solid(pos, nor, uv, idx), faces };
 }
+/**
+ * The bars of a holder (grid.ts) as one shape. A cut goes along the middle of a bar, or past all of them. The sides of a bar look round the axis of the motor, as a cut face does, and the shader would rule its
+ * lines on them: a shorter normal says that they are none, and the light does not mind.
+ */
+function barred(h: Holder, arc: Arc, U: number): { g: THREE.BufferGeometry; faces: Face[] } {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], faces: Face[] = [], w = (h.wide / 2) * U, X = [h.b0 * U, h.b1 * U];
+  for (const b of h.bars) {
+    const own = arcAt(b.th, arc); if (!own) continue; const R = lapped(b).map((r) => r * U), c = Math.cos(b.th), z = Math.sin(b.th), on = (a: number) => own !== FULL && Math.abs(Math.sin((b.th - a) / 2)) < 1e-6, T = [on(arc.from) ? 0 : -w, on(arc.to) ? 0 : w], P = (i: number, j: number, k: number) => { const r = R[j], t = T[k]; return [X[i], r * c - t * z, r * z + t * c]; };
+    const face = (corners: [number, number, number][], n: number[]) => { const o = pos.length / 3; for (const q of corners) { const p = P(...q); pos.push(...p); nor.push(...n); uv.push(8 * (n[0] ? p[1] : p[0]), 8 * (n[0] ? p[2] : R[q[1]])); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    for (const k of [0, 1]) { const cut = !T[k], s = (k ? 1 : -1) * (cut ? 1 : 0.6); face([[0, 0, k], [1, 0, k], [1, 1, k], [0, 1, k]], [0, -z * s, c * s]); if (cut) faces.push({ th: b.th, dir: k ? 1 : -1, x0: X[0], x1: X[1], r0: R[0], r1: R[1] }); }
+    for (const i of [0, 1]) face([[i, 0, 0], [i, 1, 0], [i, 1, 1], [i, 0, 1]], [i ? 1 : -1, 0, 0]); for (const j of [0, 1]) face([[0, j, 0], [1, j, 0], [1, j, 1], [0, j, 1]], [0, (j ? 1 : -1) * c, (j ? 1 : -1) * z]);
+  } return { g: solid(pos, nor, uv, idx), faces };
+}
 const PROUD = 0.6; // mm that a pin is drawn to stand out of the ring, so that it can be seen there
 /** A pin that a cut goes through, in the axes of the motor: what is left of it, and the flat face on the cut. `th`: the angle of the pin, `cut` that of the plane, `dir` the side that was taken off. */
 function cutPin(p: { x: number; dia: number; from: number; to: number }, th: number, cut: number, dir: 1 | -1, U: number): THREE.BufferGeometry {
@@ -142,8 +160,10 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
     parts[key].add(mesh);
   };
   // Every solid that is a body of revolution. A wound case has a metal end ring and a metal boss
-  const made: Record<Stuff, THREE.Material> = { case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
+  const made: Record<Stuff, THREE.Material> = { grid: M.grid, case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
   for (const s of solidsOf(real)) for (const { g, own, y, z, faces } of standing(s, arc, seg, small, U)) { const m = new THREE.Mesh(g, made[s.stuff]); m.position.set(0, y, z); if (faces) m.userData.faces = faces; if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m); }
+
+  for (const h of holdersOf(d)) { const { g, faces } = barred(h, arc, U), m = new THREE.Mesh(g, M.grid); m.userData.faces = faces; put('grid', m); } parts.grid ??= Object.assign(new THREE.Group(), { name: 'grid' }); // empty round a charge that is bonded to its case
 
   // the company and the motor's own name, on both sides and clear of the clamps of the stand. They can be changed without building the motor again
   const room = roomOn(real, stand), under = arc.from + 0.32, signs = lettering({ ...room, M, U, arc, put: (m) => put('case', m), drop: (m) => { parts.case.remove(m); }, // in a cutaway the near side is what is left of the wall below the cut. With six nozzles that is the underside, where nobody could read it
@@ -185,7 +205,13 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
   put('seal', new THREE.Mesh(oring, M.seal));
 
   const flame = burnable(M.burning.clone(), M, true); let solid_: ReturnType<typeof burnable>, setWeb: Motor['setWeb'], bore: Motor['bore'], early: ReturnType<typeof setTimeout> | undefined;
-  if (!isPlain(d)) {
+  /** Propellant that stands free in the gas, from freemesh.ts: two meshes for each body, what burns and what does not. */
+  const loose = () => {
+    const q = freeMesh(real, arc, arcAt, Math.max(40, Math.round(seg * Math.sqrt(bodiesOf(d)[0].r / Rg)))), sets = q.shapes.map((s) => ([[s.skin, solid_.m], [s.fire, flame.m]] as const).filter(([k]) => k.index.length).map(([k, mat]) => { const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', k.pos], ['normal', k.nor], ['aFront', k.front]] as const) g.setAttribute(n, new THREE.BufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(k.index, 1)); g.boundingSphere = new THREE.Sphere(); return { g, on: s.at.map(([y, z]) => { const m = new THREE.Mesh(g, mat); m.position.set(0, y, z); put('charge', m); return m; }) }; }));
+    let last = NaN; const go = (mm: number) => { if (Math.abs(mm - last) < 1e-4 * size) return; last = mm; q.move(mm); q.shapes.forEach((s, i) => { for (const { g, on } of sets[i]) { for (const m of on) m.visible = s.there; if (!s.there) continue; g.attributes.position.needsUpdate = g.attributes.aFront.needsUpdate = true; g.boundingBox = null; g.boundingSphere!.set(new THREE.Vector3((s.x0 + s.x1) / 2, 0, 0), Math.hypot((s.x1 - s.x0) / 2, s.r)); } }); }; go(0); return go;
+  };
+  if (d.port.kind === 'sticks') { solid_ = burnable(M.charge.clone(), M, false); const go = loose(); bore = () => Rg * U; setWeb = (mm, burning) => { flame.fire.value = solid_.fire.value = burning; go(mm); }; }
+  else if (!isPlain(d)) {
     // A charge that changes along its length, from chargemesh.ts. The bright line of the flame on the cut faces reads the web that burns before it comes there: a small table, made a moment after the motor, or at ignition
     const q = chargeMesh(real, arc), nx = 512, nr = 64, grid = new THREE.DataTexture(new Float32Array(nx * nr * 2).fill(9), nx, nr * 2, THREE.RedFormat, THREE.FloatType); grid.minFilter = grid.magFilter = THREE.NearestFilter;
     let ready = false; const table = () => { if (ready) return; ready = true; clearTimeout(early); (grid.image.data as unknown as Float32Array).set(webGrid(q.charge, [arc.from, arc.to], nx, nr, Rg).map((v) => Math.min(9, v * U))); grid.needsUpdate = true; }; if (typeof window !== 'undefined') early = setTimeout(table, 150);
@@ -261,19 +287,22 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
   };
   setWeb(0, 0);
   }
+  if (d.port.kind === 'rod') { const tube = setWeb, go = loose(); setWeb = (mm, burning, webs) => { tube(mm, burning, webs); go(mm); }; } // the tube round the rod is a charge as any other
 
   if (arc.to - arc.from < TAU - 1e-6) joints(parts, U);
 
   // in the order in which the parts are put together: seal, insert, closure, bolts, cone
   const shift: Partial<Record<PartKey, number>> = { plug: -0.14, insulation: 0, charge: 0, seal: 0.045, throat: 0.1, closure: 0.25, bolts: 0.4, cone: 0.37 }, far = Math.max(size, d.grainLength * size / 1500);
+  // The grid behind the charge comes out at the rear, between the end of the case and the seal. The spider in front has come in from the rear too, and stays where it is behind the dome
+  const behind = (parts.grid.children as THREE.Mesh[]).filter((m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.max.x > 0; }), clear = (caseWall(real).fx - L + 5) * U, draw = (k: number) => { for (const m of behind) m.position.x = k * clear; };
   /** Two rings round each part, for the camera and the names: ends along the axis and the largest radius, m, when the motor is exploded by k. */
   const spans = (k: number) => Object.fromEntries((Object.keys(parts) as PartKey[]).flatMap((p) => {
-    const b = new THREE.Box3(), one = new THREE.Box3(); for (const o of parts[p].children as THREE.Mesh[]) { if (!o.geometry) continue; const im = o as THREE.InstancedMesh; if (im.isInstancedMesh) { if (!im.count) continue; im.computeBoundingBox(); one.copy(im.boundingBox!); } else { if (!o.visible) continue; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox!); } b.union(one.translate(o.position)); }
+    const b = new THREE.Box3(), one = new THREE.Box3(); for (const o of parts[p].children as THREE.Mesh[]) { if (!o.geometry || (p === 'grid' && !behind.includes(o))) continue; const im = o as THREE.InstancedMesh; if (im.isInstancedMesh) { if (!im.count) continue; im.computeBoundingBox(); one.copy(im.boundingBox!); } else { if (!o.visible) continue; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox!); } b.union(one.translate(o.position)); }
     const s = (pins && p === 'bolts' ? 0 : (shift[p] ?? 0)) * k * far; return b.isEmpty() ? [] : [[p, { x0: b.min.x + s, x1: b.max.x + s, r: Math.max(b.max.y, -b.min.y, b.max.z, -b.min.z) }]]; // a threaded closure has no bolts
   })) as Partial<Record<PartKey, Span>>;
   return {
     letter: signs.letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore,
-    explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = (pins && p === 'bolts' ? 0 : v!) * k * far; pull(k); },
+    explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = (pins && p === 'bolts' ? 0 : v!) * k * far; pull(k); draw(k); },
     dispose: () => { clearTimeout(early); signs.stop(); solid_.dispose(); group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); },
   };
 }

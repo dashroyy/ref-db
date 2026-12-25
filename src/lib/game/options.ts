@@ -10,8 +10,8 @@ import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
 import { pinRoom } from './pins.ts';
 import { CASE_METALS, familyOf, type Family, type Propellant } from './stock.ts';
 
-export type Part = 'motor' | 'plug' | 'case' | 'insulation' | 'charge' | 'propellant' | 'closure' | 'bolts' | 'seal' | 'throat' | 'cone';
-export const PART_NAMES: Record<Part, string> = { motor: 'Whole motor', plug: 'Front plug', case: 'Case', insulation: 'Insulation', charge: 'Charge', propellant: 'Propellant', closure: 'Aft closure', bolts: 'Closure bolts', seal: 'O-ring', throat: 'Nozzle throat', cone: 'Exit cone' };
+export type Part = 'motor' | 'plug' | 'case' | 'insulation' | 'charge' | 'propellant' | 'closure' | 'bolts' | 'seal' | 'throat' | 'cone' | 'grid';
+export const PART_NAMES: Record<Part, string> = { motor: 'Whole motor', plug: 'Front plug', case: 'Case', insulation: 'Insulation', charge: 'Charge', propellant: 'Propellant', closure: 'Aft closure', bolts: 'Closure bolts', seal: 'O-ring', throat: 'Nozzle throat', cone: 'Exit cone', grid: 'Support grid' };
 export interface Option {
   v: string; name: string;
   short?: string; // for the tree. Empty: the tree says nothing, because this is the plain way

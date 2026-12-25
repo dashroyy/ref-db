@@ -3,16 +3,18 @@
 import { boltsOf, oringOf, pinsAt, sizeOf, solidsOf, volumeOfPiece, type PartKey, type Stuff } from './outline.ts';
 import { closureOf, coneOf, insertOf, insulOf, type MotorDesign } from './motor.ts';
 import { INSERTS } from './stock.ts';
+import { barsVolume, holdersOf } from './grid.ts';
 
 const RUBBER = 1850, STEEL = 7850; // kg/m³: an O-ring of about any rubber (it weighs grams), and bolts and pins
 /** Density of a solid, kg/m³. */
-export const densityOf = (d: MotorDesign, s: Stuff) => ({ case: d.caseRho, closure: closureOf(d).heat.rho, insulation: insulOf(d).heat.rho, wrap: coneOf(d).heat.rho, insert: insertOf(d).heat.rho, backing: INSERTS.graphite.heat.rho, cone: coneOf(d).heat.rho })[s];
+export const densityOf = (d: MotorDesign, s: Stuff) => ({ case: d.caseRho, closure: closureOf(d).heat.rho, insulation: insulOf(d).heat.rho, wrap: coneOf(d).heat.rho, insert: insertOf(d).heat.rho, backing: INSERTS.graphite.heat.rho, cone: coneOf(d).heat.rho, grid: STEEL })[s];
 
 export interface Mass { parts: Record<PartKey, number>; dry: number; total: number } // kg
 /** The mass of every part, of the motor without its charge, and of the loaded motor. The charge comes from its burn-back, as `propMass` of the firing. */
 export function massOf(d: MotorDesign, chargeKg: number): Mass {
-  const parts: Record<PartKey, number> = { case: 0, insulation: 0, charge: 0, plug: 0, closure: 0, throat: 0, cone: 0, seal: 0, bolts: 0 }, k = sizeOf(d) ** 3 * 1e-9;
+  const parts: Record<PartKey, number> = { case: 0, insulation: 0, charge: 0, plug: 0, closure: 0, throat: 0, cone: 0, seal: 0, bolts: 0, grid: 0 }, k = sizeOf(d) ** 3 * 1e-9;
   for (const s of solidsOf(d)) parts[s.part] += volumeOfPiece(s) * k * densityOf(d, s.stuff);
+  for (const h of holdersOf(d)) parts.grid += barsVolume(h) * k * STEEL; // its rings are among the solids
   for (const b of boltsOf(d)) parts[b.part] += b.n * STEEL * (Math.PI / 4) * b.dia ** 2 * (b.length + 2.4 * b.dia) * k; // shank and head, about
   const p = pinsAt(d); if (p) parts.bolts += p.n * STEEL * (Math.PI / 4) * p.dia ** 2 * (p.to - p.from) * k;
   const o = oringOf(d); parts.seal = 2 * Math.PI ** 2 * o.r * o.section ** 2 * k * RUBBER;

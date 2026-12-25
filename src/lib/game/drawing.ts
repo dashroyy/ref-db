@@ -19,7 +19,7 @@ import { runs } from './sketch.ts';
 /** The scales that a drawing may have, 1:s. */
 export const SCALES = [1, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50];
 /** The numbers of the parts, on the section and in the list of parts. */
-export const ITEMS: Record<PartKey, number> = { case: 1, insulation: 2, charge: 3, plug: 4, closure: 5, throat: 6, cone: 7, seal: 8, bolts: 9 };
+export const ITEMS: Record<PartKey, number> = { case: 1, insulation: 2, charge: 3, plug: 4, closure: 5, throat: 6, cone: 7, seal: 8, bolts: 9, grid: 10 };
 
 const f2 = (v: number) => String(+v.toFixed(2)), dim = (v: number) => String(+v.toFixed(v < 999.95 ? 1 : 0)), esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const move = (p: Pt[], close = false) => (p.length ? `M${p.map(([x, y]) => `${f2(x)} ${f2(y)}`).join('L')}${close ? 'Z' : ''}` : '');

@@ -11,10 +11,11 @@ import { caseRi, domeWallOf, endInsulOf, grainOd, insulationZones, metalOf, segm
 import { setOf, special, volumeOf, wallAt, type Pt } from './nozzlepath.ts';
 import { closurePlateOf, closureShape, jointOf, solidsAft, stationsAft, wearing, type Joint } from './nozzleset.ts';
 import { at200, nozzlesOf, sizeOf } from './size.ts';
+import { holdersOf } from './grid.ts';
 
 export type { Pt };
 export { closurePlateOf, closureShape, volumeOf, wallAt };
-export type PartKey = 'case' | 'insulation' | 'charge' | 'plug' | 'closure' | 'throat' | 'cone' | 'seal' | 'bolts';
+export type PartKey = 'case' | 'insulation' | 'charge' | 'plug' | 'closure' | 'throat' | 'cone' | 'seal' | 'bolts' | 'grid';
 
 const held = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), ease = (u: number) => { const v = held(u, 0, 1); return v * v * (3 - 2 * v); }, even = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 export { at200, sizeOf };
@@ -109,7 +110,7 @@ export function overall(d: MotorDesign) {
 }
 
 /** What a solid is made of, for its colour and its density. */
-export type Stuff = 'case' | 'closure' | 'insulation' | 'wrap' | 'insert' | 'backing' | 'cone';
+export type Stuff = 'case' | 'closure' | 'insulation' | 'wrap' | 'insert' | 'backing' | 'cone' | 'grid';
 /** A piece with `n` stands n times, with its axis on a circle of radius `at`: the first one at the angle 0 of the picture. One with `holes`, a flat plate, has n of them of radius r on such a circle. */
 export interface Piece { part: PartKey; stuff: Stuff; outline: Pt[]; n?: number; at?: number; holes?: { n: number; r: number; at: number } }
 /** The volume of a piece, all of its copies, less its holes, mm³ of a 200 mm case. */
@@ -131,6 +132,7 @@ export function solidsOf(real: MotorDesign): Piece[] {
 
   add('plug', 'closure', [[bx - PLUG, 0], [bx - PLUG, 44], [bx - 32, 46], [bx - 20.2, 46], [bx - 20.2, BORE - 0.2], [bx + 8, BORE - 0.2], [bx + 8, 0]]);
 
+  for (const h of holdersOf(d)) for (const r of h.rings) out.push({ part: 'grid', stuff: 'grid', ...r }); // the rings of what holds propellant that stands free. Its bars are no bodies of revolution: grid.ts has them
   out.push(...solidsAft(real)); return out;
 }
 /** The O-ring of a 200 mm case: the middle of its section and its radius. */
