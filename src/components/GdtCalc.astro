@@ -202,6 +202,7 @@ const TABS = [{ key: 'bonus', name: 'Bonus tolerance' }, { key: 'fast', name: 'F
     function runFast(rows: Row[], notes: [string, string][]) {
       const type = field('f_type').value, F = num('f_F'), H = num('f_H'), t1 = num('f_t1'), P = num('f_P'), D = num('f_D');
       if (!(H > F && F > 0)) { notes.push(['bad', 'The clearance hole at MMC must be larger than the fastener.']); rows.push({ dt: type === 'floating' ? 'Each part' : 'Shared between the parts', dd: '—' }); return null; }
+      if (t1 < 0) { notes.push(['bad', 'The tolerance of the clearance holes must not be negative.']); return null; }
       if (type !== 'floating' && !(P > 0 && D > 0)) {
         const miss = [!(P > 0) && 'Projection: clamped part', !(D > 0) && 'Thread engagement, least'].filter(Boolean).join(' and ');
         notes.push(['bad', `Enter a value above zero in ${miss}.`]);
@@ -251,7 +252,7 @@ const TABS = [{ key: 'bonus', name: 'Bonus tolerance' }, { key: 'fast', name: 'F
     function runGland(rows: Row[], notes: [string, string][]) {
       const g = { boreMin: num('g_bmin'), boreMax: num('g_bmax'), plugMin: num('g_pmin'), plugMax: num('g_pmax'), rootMin: num('g_rmin'), rootMax: num('g_rmax'), runout: num('g_run'), csMin: num('g_cmin'), csMax: num('g_cmax') };
       if (!(g.runout >= 0)) { notes.push(['bad', 'Enter the groove runout to the pilot. With no runout on the drawing, use the general tolerance.']); return null; }
-      if (!(g.boreMax >= g.boreMin && g.plugMax >= g.plugMin && g.rootMax >= g.rootMin && g.csMax >= g.csMin && g.boreMin > g.plugMax && g.plugMin > g.rootMax && g.csMin > 0)) { notes.push(['bad', 'Check the limits: bore larger than pilot, pilot larger than groove root, smallest below largest.']); return null; }
+      if (!(g.boreMax >= g.boreMin && g.plugMax >= g.plugMin && g.rootMax >= g.rootMin && g.csMax >= g.csMin && g.boreMin > g.plugMax && g.plugMin > g.rootMax && g.csMin > 0 && g.rootMin > 0)) { notes.push(['bad', 'Check the limits: bore larger than pilot, pilot larger than groove root, smallest below largest.']); return null; }
       const r = glandRange(g), r0 = glandRange({ ...g, runout: 0 });
       rows.push(
         { dt: 'Minimum squeeze', dd: `${pc(r.squeezeMin)} <small>smallest ring in the deepest local gland · ${pc(r0.squeezeMin)} with the groove coaxial</small>`, primary: true, cls: r.squeezeMin < r0.squeezeMin - 1e-9 ? 'warn' : '' },
