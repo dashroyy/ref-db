@@ -165,6 +165,9 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
     let mode = 'unc';
     let draw: (() => void) | null = null;
 
+    // an acceptance limit rounds into the tolerance: up at the lower limit, down at the upper one
+    const inward = (v: number, dir: 1 | -1) => { const p = 10 ** (2 - Math.floor(Math.log10(Math.abs(v) || 1))); return g3((dir > 0 ? Math.ceil(v * p - 1e-9) : Math.floor(v * p + 1e-9)) / p); };
+
     // ---- uncertainty and decision ----
     function runUnc(rows: Row[], notes: [string, string][]) {
       const lsl = num('u_lsl'), usl = num('u_usl'), k = num('u_k') || 2, rule = field('u_rule').value as Rule, mean = num('u_mean'), sd = Math.max(0, num('u_sd') || 0);
@@ -178,11 +181,13 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
       const b = budget(list, k);
       if (!(b.uc > 0)) { notes.push(['bad', 'Enter at least one contribution.']); return null; }
       const t = tur(lsl, usl, b.U), a = acceptanceLimits(lsl, usl, b.U, rule);
+      const lost = list.filter((c, i) => field(`b_n${i}`).value.trim() !== '' && !(c.value >= 0)).map((c) => esc(c.name));
+      if (lost.length) notes.push(['bad', `Not in the budget, because the value is blank or negative: ${lost.join(', ')}. The uncertainty shown is too small.`]);
       const big = b.parts.slice().sort((x, y) => y.share - x.share)[0];
       rows.push(
         { dt: 'Expanded uncertainty U', dd: `±${g3(b.U)} µm <small>u<sub>c</sub> ${g3(b.uc)} µm × k ${f(k, 1)} · largest: ${esc(big.name)}, ${f(100 * big.share, 0)}% of the variance</small>`, primary: true },
         { dt: 'TUR', dd: `${f(t, 1)} <small>tolerance ÷ 2U${req ? ` · required ${f(req, 1)}` : ''}</small>`, cls: req ? (t >= req ? 'ok' : 'bad') : '' },
-        { dt: 'Acceptance limits', dd: a.ok ? `${g3(a.lo)} to ${g3(a.hi)} µm <small>${rule === 'guard' ? `${f((100 * (a.hi - a.lo)) / (usl - lsl), 0)}% of the tolerance is left to manufacture` : 'the tolerance limits: the customer carries the risk at the limits'}</small>` : 'none <small>the guard bands are wider than the tolerance</small>', cls: a.ok ? '' : 'bad' },
+        { dt: 'Acceptance limits', dd: a.ok ? `${inward(a.lo, 1)} to ${inward(a.hi, -1)} µm <small>${rule === 'guard' ? `${f((100 * (a.hi - a.lo)) / (usl - lsl), 0)}% of the tolerance is left to manufacture` : 'the tolerance limits: the customer carries the risk at the limits'}</small>` : 'none <small>the guard bands are wider than the tolerance</small>', cls: a.ok ? '' : 'bad' },
       );
       if (!req) rows.push({ dt: 'TUR check', dd: '<small>Enter the TUR that your programme or quality system requires, or push “Load worked example”.</small>' });
       let r: ReturnType<typeof decisionRisk> | null = null;
