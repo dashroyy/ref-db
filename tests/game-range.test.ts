@@ -36,8 +36,8 @@ test('the shader joins the jets by the same rule', () => {
   const s = readFileSync(new URL('../src/game/plume.ts', import.meta.url), 'utf8'), g = s.slice(s.indexOf('vec2 joined(vec3 p)')); for (const q of ['g = 1.0 / (1.0 + 0.25 * q * q)', 'h = 1.0 / (1.0 + q * q)', 'p.yz - g * uAxes[k]', 'pow(near, -0.0625), h * h)']) assert.ok(g.includes(q), q);
 });
 
-test('several nozzles sound higher by the root of their number, and one as before', () => {
-  const g = run(SANDBOX).frames[40], of = (n: number) => { const d = many(n); return noiseOf(d, jetOf(d, g.p, g.throat)); }, one = of(1); assert.ok(one.peakHz > 100 && one.peakHz < 1600, `${one.peakHz} Hz`); for (const n of [2, 4]) near(of(n).peakHz, one.peakHz * Math.sqrt(n), 0.03, `${n} nozzles`);
+test('several nozzles close together have the pitch and the core of one with the exit area of all of them', () => {
+  const g = run(SANDBOX).frames[40], of = (n: number) => { const d = many(n); return noiseOf(d, jetOf(d, g.p, g.throat)); }, one = of(1); assert.ok(one.peakHz > 100 && one.peakHz < 1600, `${one.peakHz} Hz`); for (const n of [2, 4]) { near(of(n).peakHz, one.peakHz, 0.03, `${n} nozzles`); near(of(n).core, one.core, 1e-9, `core of ${n}`); }
 });
 
 const through = (f: Firing, dt = 1 / 60) => { let t = 0, v = 1, real = 0, fast = 0; const at: [number, number][] = []; while (t < f.burnTime) { v += (paceAt(f, t) - v) * (1 - Math.exp(-dt * 6)); t += v * dt; real += dt; fast = Math.max(fast, v); at.push([t, v]); } return { real, fast, at }; };

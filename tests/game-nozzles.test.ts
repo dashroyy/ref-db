@@ -27,7 +27,7 @@ test('each of N nozzles has 1/N of the area, and together they push like one les
   const four: MotorDesign = { ...S, nozzles: 4 }, a = nozzleLoss(S), b = nozzleLoss(four); assert.ok(b.particles + b.wall > a.particles + a.wall, 'small nozzles lose more');
   for (const p of [3, 7, 12]) near(thrustOf(four, p) / thrustOf(S, p), (1 - b.particles - b.wall) / (1 - a.particles - a.wall), 1e-9, `${p} MPa`);
   const one = fire(S, { tempC: 20, holds: true }), all = fire(four, { tempC: 20, holds: true }); assert.ok(all.impulse < one.impulse && all.impulse > 0.93 * one.impulse, `${all.impulse / one.impulse}`);
-  const jet = jetOf(S, 8); near(noiseOf(four, jet).peakHz / noiseOf(S, jet).peakHz, 2, 1e-9, 'four jets of half the size sound an octave higher'); near(jobsFor(four, 8, 10, { x: 50, blend: 12 })[0].c.x, 100, 1e-9, 'one flow, as long as that of one nozzle');
+  const jet = jetOf(S, 8); near(noiseOf(four, jet).peakHz / noiseOf(S, jet).peakHz, 1, 1e-9, 'four jets close together sound like one with the exit area of all (NASA SP-8072, fig. 7)'); near(jobsFor(four, 8, 10, { x: 50, blend: 12 })[0].c.x, 100, 1e-9, 'one flow, as long as that of one nozzle');
 });
 
 test('a contoured cone: the wall is smooth, and the solver has the loss of the formula', () => {

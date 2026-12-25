@@ -38,7 +38,7 @@ export const WORDS: Record<string, string> = {
   'Peak pressure': 'The highest pressure in the chamber during the burn. A warm motor goes higher than a cold one, and the case has to hold that.',
   'Action time': 'How long the pressure stays above a tenth of its peak. A warm charge burns faster, so a hot motor is done sooner and pushes harder.',
   'Burn time': 'From a tenth of the peak on the way up to the point where the flame reaches the case. On a test record that point is found with two tangents where the pressure begins to fall. What burns after that are slivers.',
-  'Burn, action and total time': 'Three times of one firing: until the flame reaches the case, until the pressure is down to a tenth of its peak, and until all of the gas has left.',
+  'Burn, action and total time': 'Three times of one firing: until the flame reaches the case, until the pressure is down to a tenth of its peak, and until the last of the propellant is gone.',
   // the whole motor
   'Largest diameter': 'Over the widest part. With a bolted closure that is the flange, which is wider than the case.',
   'Overall length': 'From the front plug to the exit of the nozzle.',
