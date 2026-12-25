@@ -11,6 +11,7 @@ import { EDGE_GLSL } from './wood.ts';
 const X0 = -10.05, X1 = 23.95, Z0 = -4.4, Z1 = 8.6, SX = 4.25, SZ = 4.3333; // the apron and its slabs, m
 export const ISLES = [{ x: 16.5, z: -12.4, w: 10.4, d: 1.0, r: 1.5 }, { x: 15.8, z: 9.1, w: 8.4, d: 1.8, r: 1.9 }] as const; // two strips of grass: middle, half sizes of the core, and the round of the ends
 const N = 6; // buildings with a shadow of their own
+const MX0 = -14, MX1 = 32, MZ0 = -8.6, MZ1 = 18; // where the wet ground mirrors, m: as far as the cameras of the largest motor see it
 
 export function makeGround(scene: THREE.Scene) {
   const S = 512, fine = noise(S, 40, 3, 32), broad = noise(S, 5, 5, 31);
@@ -72,11 +73,10 @@ export function makeGround(scene: THREE.Scene) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(tilt.x, 1.0, tilt.y, 0.0)).xyz);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= mix(0.30, 1.0, max(sheen * sheen, 0.5 * uDamp));')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse *= shade; if (lawn > 0.0) { vec2 l = P - vec2(8.0, 4.0); reflectedLight.directDiffuse += lawn * diffuseColor.rgb * vec3(0.30, 0.34, 0.38) * exp(-dot(l, l) / 120.0); } reflectedLight.directSpecular *= shade * gloss * (1.0 - mix(0.94, 1.0, uGlass) * smoothstep(0.0, 0.30, sheen)); /* cut before the ground gets smooth, or the lamp draws a white line round every wet patch */ /* a puddle shows the lamp as a small glint, which the mirror draws, and not as a white sheet: any rest of that sheet left a dark line along the edge of the water */ reflectedLight.indirectDiffuse *= open_; reflectedLight.indirectSpecular *= open_ * mix(gloss, 1.0, 0.3);');
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.directDiffuse *= shade; if (lawn > 0.0) { vec2 l = P - vec2(8.0, 4.0); reflectedLight.directDiffuse += lawn * diffuseColor.rgb * vec3(0.30, 0.34, 0.38) * exp(-dot(l, l) / 120.0); } reflectedLight.directSpecular *= shade * gloss * (1.0 - mix(0.94, 1.0, uGlass * smoothstep(0.0, 2.5, min(min(P.x - (${MX0}.0), ${MX1}.0 - P.x), min(P.y - (${MZ0}), ${MZ1}.0 - P.y)))) * smoothstep(0.0, 0.30, sheen)); /* cut before the ground gets smooth, or the lamp draws a white line round every wet patch */ /* a puddle shows the lamp as a small glint, which the mirror draws, and not as a white sheet: any rest of that sheet left a dark line along the edge of the water */ reflectedLight.indirectDiffuse *= open_; reflectedLight.indirectSpecular *= open_ * mix(gloss, 1.0, 0.3);`);
   };
   const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 72), groundM); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 1; scene.add(ground); // ground, hills and sky are drawn last, near to far, so that nothing hidden is worked out
 
-  const MX0 = -14, MX1 = 30, MZ0 = -8.6, MZ1 = 13; // where the wet ground mirrors, m
   const mirror = new Reflector(new THREE.PlaneGeometry(MX1 - MX0, MZ1 - MZ0), {
     textureWidth: 960, textureHeight: 540, clipBias: 0.002, multisample: 0,
     shader: {

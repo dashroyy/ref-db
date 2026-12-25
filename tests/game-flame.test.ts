@@ -17,3 +17,6 @@ test('a step through the flame as the eye sees it reads the noise three times an
   const src = readFileSync(new URL('../src/game/plume.ts', import.meta.url), 'utf8'), eye = src.slice(src.indexOf('if (uView < 0.5) { n1 ='), src.indexOf('else { n1 =')), field = src.slice(src.indexOf('vec4 field('), src.indexOf('return f;'));
   assert.equal(eye.match(/texture\(uN/g)?.length, 3); assert.equal(field.match(/texture2D\(t[AB]/g)?.length, 2);
 });
+test('no shader text is left with a gap that was never filled in', () => { // a '${' in a plain string goes to the graphics card as it is, and the ground turns black
+  for (const f of ['ground', 'place', 'sky', 'veil', 'plume', 'smoke', 'wood']) { const src = readFileSync(new URL(`../src/game/${f}.ts`, import.meta.url), 'utf8'); for (const line of src.split('\n')) { const plain = line.replace(/\/\/ .*$/, '').match(/'#include <[a-z_]+>\\n[^'`]*'/g) ?? []; for (const t of plain) assert.ok(!t.includes('${'), `${f}.ts: ${t.slice(0, 80)}`); } }
+});
