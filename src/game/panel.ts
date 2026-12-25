@@ -12,6 +12,7 @@ import { CALL_SHARE, compare, weighed } from '../lib/game/score.ts';
 import { metalOf, type MotorDesign } from '../lib/game/motor.ts';
 import { BOLT_CLASS, PAINTS } from '../lib/game/stock.ts';
 import { LESSONS, type Lesson, type Seen } from '../lib/game/lessons.ts';
+import { seen } from '../lib/game/lessons.ts';
 import { linkOf, readLink, sameDesign } from '../lib/game/link.ts';
 import { PARTS } from '../lib/game/words.ts';
 import { QTY, readQty, type Terms } from '../lib/game/making.ts';
@@ -248,7 +249,7 @@ export function makePanel(hooks: PanelHooks) {
   const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all }), use: set, draw: () => sketcher.open(), trial: hooks.trial, closed: (key, focus) => { cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
 
   /** The board on which the port is drawn. What it gives back is one step, like the choice of a shape. */
-  const sketcher = makeSketcher({ now: () => design, use: set });
+  const sketcher = makeSketcher({ now: () => design, use: set, goals: (l) => { if (!lesson) return []; const s = seen(l.d, l.f, l.bb); return lesson.goals.map((g) => ({ label: g.label, now: g.now(s), ok: g.ok(s) })); } });
   /** A corner that is dragged in the cross-section goes by the same rules as on the board: on a grid, and in line with its neighbours. */
   const corner = (i: number, share: number, r: number) => { drag((from) => { const [fine, step] = gridsOf(from), q = snapCorner(from, i, share, r, step, 1, 2 * fine); return moveCorner(from, i, q.share, q.r).d; }); const [lo, hi] = radiiOf(design); if (design.port.kind === 'drawn') feel(`h-pt${i}`, design.port.pts[i][1], lo, hi, gridsOf(design)[1]); };
   /** The hand feels the steps and the ends of a size that it drags by a handle. */

@@ -104,8 +104,8 @@ export function movedWords(a: Hand, b: Hand): string[] {
   if (P.length !== Q.length) out.push(`Points of the port: ${P.length} to ${Q.length}`); else if (moved.length === 1) { const i = moved[0], [u, r] = P[i], [v, q] = Q[i]; out.push(`Point ${i + 1} of the port${u === v ? `, radius: ${r.toFixed(1)} to ${q.toFixed(1)} mm` : r === q ? `, angle: ${degOf(a, u).toFixed(1)}° to ${degOf(b, v).toFixed(1)}°` : `: ${at(a, i)} to ${at(b, i)}`}`); } else if (moved.length) out.push(`Points of the port: ${moved.length} moved`);
   if (!!a.curve !== !!b.curve) out.push(`Line of the port: ${a.curve ? 'smooth to straight' : 'straight to smooth'}`); return out;
 }
-/** Everything that it takes to draw this port again, for the data sheet. */
-export const drawnWords = (p: Hand) => `Port: ${p.arms} arms alike, each its own mirror image. Points of half an arm, from its axis: ${p.pts.map((q, i) => `${i + 1}, R ${q[1].toFixed(1)} at ${degOf(p, q[0]).toFixed(1)}°`).join('; ')}. ${p.curve ? 'A smooth line joins them.' : `Straight lines join them${p.round ? `, and corners that reach into the charge have a radius of ${p.round} mm` : ''}.`}`;
+/** With the table of the points, all that it takes to draw this port again: for the data sheet. */
+export const drawnWords = (p: Hand) => `The port has ${p.arms} arms alike, each its own mirror image. ${p.curve ? 'A smooth line' : 'Straight lines'} through the points of half an arm${!p.curve && p.round ? `, and R ${p.round} at the corners that reach into the charge` : ''}:`;
 
 // ---- the numbers beside the drawing ----
 /** `web` mm until the flame first reaches the case, `left` the share of the propellant that is there then, `ratio` the largest ÷ the smallest burning area until then, `port` port ÷ throat area, `prop` kg, `core` £ and working days, once for a batch (game values). */

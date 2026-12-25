@@ -2,6 +2,7 @@
 // `answer` is one way to meet them; a test checks that the start misses a goal and the answer meets them all.
 import type { BurnBack } from '../grain.ts';
 import { CONTRACT, SANDBOX, caseLimit, choose, maxExpected, setField, setPort, startOf, tidy, tubeMass, twoLevels, weakJet } from './contract.ts';
+import { startFrom } from './handport.ts';
 import { bondOf, type Bond } from './heat.ts';
 import { fire, metalOf, type Firing, type MotorDesign } from './motor.ts';
 import { setMake } from './make.ts';
@@ -45,6 +46,13 @@ export const LESSONS: Lesson[] = [
     task: 'A round bore gets bigger as it burns, so the pressure climbs all the way. Choose another port, so that the burning area changes by less than 40%.',
     goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.4, '', 2), between('Total impulse', impulse, 75, Infinity, ' kN·s')], hint: 'Pick the charge and change the port to a star. Look at the coloured bands of the cross-section: each one is the same time of burning, so wide bands burn fast.',
     why: 'The flame moves straight into the surface. In a round bore the circle grows. In a star the points burn away while the bore grows, and the two nearly cancel. A flat trace uses the case well through the whole burn.', answer: SANDBOX,
+  },
+  {
+    key: 'draw', title: 'Draw a port that burns level', part: 'charge', page: 'motor/propellant-grain', start: startFrom(SANDBOX, 'round'),
+    task: 'The edge of this round port is 239 mm long at the start. At the end the flame runs once round the case, and that is 591 mm, so the thrust climbs. Draw a port with an edge about that long from the start. Press Draw beside the cross-section, and pull in ridges between the arms.',
+    goals: [{ label: 'Port: drawn by hand', now: (s) => (s.d.port.kind === 'drawn' ? 'yes' : 'no'), ok: (s) => s.d.port.kind === 'drawn' }, between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Slivers left at the end', (s) => 100 * s.bb.sliverFraction, -Infinity, 10, '%', 0), between('Total impulse', impulse, 75, Infinity, ' kN·s')],
+    hint: 'Start from the star on the board. It burns level, but 12% of it is left as slivers. Pull its points in from 62 to 58 mm: the web gets thicker, and less is left. More arms leave less, too.',
+    why: 'The flame moves at the same speed everywhere, so only the shape decides. Where the port reaches into the charge its edge is round, and grows as the circle did. The ridges between the arms burn from both sides and get shorter. In a level port the one makes up for the other. And since every port ends once round the case, a level one has to start with an edge of that length.', answer: tidy({ ...SANDBOX, port: { kind: 'drawn', arms: 8, pts: [[0, 58], [1, 26]] } }),
   },
   {
     key: 'segments', title: 'Level a round bore', part: 'charge', page: 'motor/charge-design', start: round,

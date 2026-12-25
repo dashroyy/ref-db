@@ -128,11 +128,11 @@ function middle(r: Pt[], enough: number, top: number): [Pt, number] {
   for (let i = 1; i < 32; i++) for (let j = 1; j < 24; j++) { const x = x0 + ((x1 - x0) * i) / 32, y = y0 + ((y1 - y0) * j) / 24, m = y > top ? -1 : far(x, y), v = m < 0 ? -1 : Math.min(m, enough) / enough + (0.3 * y) / top; if (v > best[1]) best = [[x, y], v]; } return best;
 }
 
-/** The points of half an arm of a drawn port, with their numbers. The list of their radii and angles stands beside the cut (drawnWords in handport.ts). Two that would lie on each other share a place. */
+/** The points of half an arm of a drawn port, with their numbers. The table of their radii and angles stands below the cut. Where both sides are taken a number is left out. */
 function pointsOn(p: Extract<Port, { kind: 'drawn' }>, m: number, scale: number): string[] {
-  const out: string[] = [], last: number[][] = []; p.pts.forEach(([u, r], i) => {
-    const a = (Math.PI * u) / p.arms, q = (v: number): Pt => [m + v * Math.sin(a), m - v * Math.cos(a)], [x, y] = q(r / scale), [nx, ny] = q(r / scale + 1.5); out.push(`<circle cx="${f2(x)}" cy="${f2(y)}" r=".38" fill="#000"/>`);
-    if (last.every(([v, w]) => Math.hypot(v - nx, w - ny) > 1.5)) { last.push([nx, ny]); out.push(text(nx, ny + 0.7, String(i + 1), 2, ' stroke="#fff" stroke-width=".7" paint-order="stroke" stroke-linejoin="round"')); }
+  const out: string[] = [], last: number[][] = [], P = p.pts, S = Math.PI / p.arms; P.forEach(([u, r], i) => { // a number stands in the propellant, square to the line, or on the other side of it
+    const a = S * u, on = i > 0 && i < P.length - 1, up = on ? r * S * (P[i + 1][0] - P[i - 1][0]) : 1, by = on ? P[i - 1][1] - P[i + 1][1] : 0, k = 1.6 / Math.hypot(up, by), x = m + (r / scale) * Math.sin(a), y = m - (r / scale) * Math.cos(a), free = [k, -k].map((q) => [x + q * (up * Math.sin(a) + by * Math.cos(a)), y - q * (up * Math.cos(a) - by * Math.sin(a))]).find(([v, w]) => last.every(([g, h]) => Math.hypot(g - v, h - w) > 1.3)); out.push(`<circle cx="${f2(x)}" cy="${f2(y)}" r=".38" fill="#000"/>`);
+    if (free) { last.push(free); out.push(text(free[0], free[1] + 0.7, String(i + 1), 2, ' stroke="#fff" stroke-width=".7" paint-order="stroke" stroke-linejoin="round"')); }
   }); return out;
 }
 /** The charge and the case cut across, 1:scale, with the burning surface after a third and two thirds of the web. */

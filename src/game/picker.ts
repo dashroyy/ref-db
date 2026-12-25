@@ -84,9 +84,12 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
       ...(e !== now() && e.plan && Math.round(days) ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(Math.round(days))} ${days > 0 ? 'more' : 'fewer'} than now.`)] : []));
     if (foot.childElementCount) keys(e);
   };
+  /** This option opens the board on which the port is drawn. */
+  const board = (e: Entry) => c!.key === 'port' && e.o.v === 'drawn';
   /** On a phone the sheet covers the page, so it has the trace, four numbers and the two keys. A tablet has the keys only. */
   const keys = (e: Entry) => {
     const a = now().facts, b = e.facts, use = foot.querySelector<HTMLButtonElement>('.main')!; use.textContent = e === now() ? 'In use now' : `Use ${e.o.made || !/^[A-Z][a-z]/.test(e.o.name) ? e.o.name : e.o.name[0].toLowerCase() + e.o.name.slice(1)}`; if (e.no || e === now()) use.setAttribute('aria-disabled', 'true'); else use.removeAttribute('aria-disabled');
+    if (board(e) && !e.no) { use.textContent = e === now() ? 'Change the drawing' : 'Draw it'; use.removeAttribute('aria-disabled'); }
     if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${v.toFixed(1)} kg`], ['Cost of one', e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${v.toFixed(1)} kN`]];
     foot.querySelector('.four')!.replaceChildren(...four.map(([t, v, w, f]) => h('div', {}, h('dt', {}, t), h('dd', {}, f(v)), h('dd', { className: 'ch' }, e === now() ? '' : signed(v - w, f))))); foot.querySelector('.big')!.innerHTML = both(a.f, b.f, e === now());
   };
@@ -111,8 +114,8 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   };
   const soon = (e: Entry) => { want = e; clearTimeout(timer); timer = window.setTimeout(() => attempt(e), REST); };
   const use = (e: Entry | null) => {
-    if (!c || !e || e.no) return; facts(e); const d = e.d!, key = c.key, words = `${labelOf(c)}: ${e.o.name}`, same = e === now(); tried = null; shut(); // the design that was tried is the one that is taken, to the last figure
-    if (key === 'port' && e.o.v === 'drawn') { hooks.trial(null); hooks.closed(key, true); hooks.draw(); return; }
+    if (!c || !e || e.no) return; facts(e); const d = e.d!, key = c.key, words = `${labelOf(c)}: ${e.o.name}`, same = e === now(), drawn = board(e); tried = null; shut(); // the design that was tried is the one that is taken, to the last figure
+    if (drawn) { hooks.trial(null); hooks.closed(key, true); hooks.draw(); return; }
     if (same) hooks.trial(null); else hooks.use(d, words); hooks.closed(key, true);
   };
   const shut = () => { clearTimeout(timer); clearTimeout(late); run++; want = null; c = null; at = null; all = []; near = null; box.hidden = true; delete document.body.dataset.pick; list.replaceChildren(); plot.shut(); strip.replaceChildren(); foot.replaceChildren(); };
