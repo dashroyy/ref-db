@@ -65,7 +65,7 @@ vec4 field(float x, float r){
 
 const FRAG = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uN; uniform float uT, uPower, uSteps, uLen, uFlame, uAsh, uHaze, uSoot, uClean, uReach, uGrow, uCool, uHot, uThin, uVeil, uGain, uWarm, uRag, uAir, uKeep, uOut, uFlare, uBody; uniform vec3 uCam, uAmb, uTone, uTint; uniform float uView;
+uniform sampler3D uN; uniform float uT, uPower, uSteps, uLen, uFlame, uAsh, uHaze, uSoot, uClean, uReach, uWet, uGrow, uCool, uHot, uThin, uVeil, uGain, uWarm, uRag, uAir, uKeep, uOut, uFlare, uBody; uniform vec3 uCam, uAmb, uTone, uTint; uniform float uView;
 varying vec3 vP; ${FIELD}
 ${JOINED}
 const float SLOPE = 0.24;
@@ -92,18 +92,19 @@ void main(){
     vec3 p = o + d * (tc + 0.5 * w * (e - 1.0 / e)); float ds = 0.5 * w * (e + 1.0 / e) * du; e *= eu;
     float x = p.x, X = x / uR0, q = X / reach; if (uView < 0.5) p.yz += uR0 * min(0.016 * X, 0.7) * uRag * vec2(sin(x * 3.1 - uT * 41.0) + 0.6 * sin(x * 7.7 - uT * 83.0), 0.8 * cos(x * 3.7 - uT * 47.0)); // the jet snakes a little
     float r = length(p.yz) / uR0; if (uJets > 1.5) { vec2 j = joined(p / uR0); X = j.x; r = j.y; q = X / reach; }
-    float n1 = texture(uN, vec3(x * (uView < 0.5 ? 0.34 : 0.42) - uT * 5.2, p.yz * 0.75)).r, n2 = texture(uN, vec3(x * (uView < 0.5 ? 0.95 : 1.5) - uT * 15.0, p.yz * 2.6 + 0.3)).g;
-    float n3 = texture(uN, vec3(x * (uView < 0.5 ? 1.7 : 3.4) - uT * 26.0, p.yz * 5.6 + 0.6)).g, ridge = 1.0 - abs(2.0 * n2 - 1.0), c2 = smoothstep(0.03, 0.12, ds), c3 = smoothstep(0.01, 0.05, ds); // folds in the shear layer. Detail finer than a step would turn into dots, so it fades out where the steps are long
+    float n1, n2, n3; if (uView < 0.5) { n1 = texture(uN, vec3(x * 0.25 - uT * 3.9, p.yz * 0.80)).r; n2 = texture(uN, vec3(x * 0.52 - uT * 8.2, p.yz * 2.7 + 0.3)).g; n3 = texture(uN, vec3(x * 0.85 - uT * 13.0, p.yz * 6.0 + 0.6)).g; } // the gas runs many metres while the shutter is open, so the eddies show as streaks along the jet
+    else { n1 = texture(uN, vec3(x * 0.42 - uT * 5.2, p.yz * 0.75)).r; n2 = texture(uN, vec3(x * 1.5 - uT * 15.0, p.yz * 2.6 + 0.3)).g; n3 = texture(uN, vec3(x * 3.4 - uT * 26.0, p.yz * 5.6 + 0.6)).g; }
+    float ridge = 1.0 - abs(2.0 * n2 - 1.0), c2 = smoothstep(0.03, 0.12, ds), c3 = smoothstep(0.01, 0.05, ds); // folds in the shear layer. Detail finer than a step would turn into dots, so it fades out where the steps are long
     float turb = (n1 - 0.5) * mix(1.5, 3.4, smoothstep(25.0, 80.0, X)) * smoothstep(6.0, 40.0, X) + (ridge - 0.62) * 0.75 * (1.0 - 0.8 * c2) * smoothstep(1.0, 14.0, X) + (n3 - 0.5) * 0.6 * (1.0 - c3) * smoothstep(0.0, 7.0, X);
     if (uView < 0.5) { // as the eye sees it
-      turb = ((n1 - 0.5) * mix(0.55, 1.5, smoothstep(12.0, 44.0, X)) + (n2 - 0.5) * 0.62 * (1.0 - 0.6 * c2) + (n3 - 0.5) * 0.34 * (1.0 - c3)) * smoothstep(0.0, 12.0, X); if (turb < 0.0) turb *= 1.0 - 0.7 * smoothstep(0.42, 0.85, q); /* outwards the folds get weaker towards the tail, or the flame would open like a trumpet */ vec4 f = field(X / uGrow, max(0.0, r * (1.0 + turb * uRag * smoothstep(0.1, 1.1, r)))); float Y = clamp(f.a, 0.0, 1.0) * smoothstep(1.0, 0.8, r / (1.7 + SLOPE * X)); if (Y < 0.004) continue;
+      turb = ((n1 - 0.5) * mix(0.55, 1.5, smoothstep(12.0, 44.0, X)) + (n2 - 0.5) * 0.62 * (1.0 - 0.6 * c2) + (n3 - 0.5) * 0.34 * (1.0 - c3)) * smoothstep(0.0, 12.0, X); if (turb < 0.0) turb *= 1.0 - 0.7 * smoothstep(0.42, 0.85, q); /* outwards the folds get weaker towards the tail, or the flame would open like a trumpet */ vec4 f = field(X / uGrow, max(0.0, r * (1.0 + turb * uRag * smoothstep(0.1, 1.1, r)))); float soft = 0.05 + 0.35 * min(ds / uR0, 1.0), Y = clamp(f.a, 0.0, 1.0) * smoothstep(1.0, 0.8, r / (1.7 + SLOPE * X)) * smoothstep(soft, -soft, r - 0.97 - 0.55 * X); if (Y < 0.004) continue; // it leaves the nozzle inside the lip, however coarse the grid of the solver is there
       // the exhaust burns with the air where enough of it is left. That share rises along the jet, so the outline of the flame closes, and its end is torn
       float lean = uOut > 0.99 ? 1.0 : min(1.0, uOut * exp(f.y)), rho = 0.352 / f.z * exp(f.y) * uOut, load = Y * rho, tear = (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.8 * (1.0 - 0.6 * c2), th = max(0.03, (0.050 + 0.20 * q * q * q) * (1.0 + tear * uRag * smoothstep(0.3, 1.0, q) * 1.2));
-      float hot = smoothstep(th, th * 2.6, Y) * smoothstep(1.22, 0.98, q), core = smoothstep(0.80, 0.98, Y) * exp(-X / 24.0);
-      float cell = clamp(f.y, -2.0, 1.4), K = mix(1500.0, uHot - 150.0 * (1.0 - uClean), sqrt(hot)) + mix(1.0, 0.45, uClean) * smoothstep(0.5, mix(6.0, 12.0, uClean), X) * (620.0 * (n1 - 0.5) + 560.0 * (n2 - 0.5) + 420.0 * (n3 - 0.5) * (1.0 - c3)) + 70.0 * cell * exp(-X / 16.0) - 420.0 * smoothstep(0.6, 1.1, q) - 1150.0 * uCool; /* the eddies that burn are not all equally hot, and the cells press on them too */ K = mix(K, clamp(mix(uHot - 140.0 + 520.0 * (f.z - 1.6), uHot - 640.0 + 1150.0 * (f.z - 1.25), uClean), 1300.0, 2900.0) - 1150.0 * uCool, mix(0.7, 0.92, uClean) * core); // in the core, before it burns, the cells of the solver: hot where a shock has pressed the gas together
+      float hot = smoothstep(th, th * 2.6, Y) * smoothstep(1.30, 0.94, q + 0.9 * (n1 - 0.5) + 0.35 * (n2 - 0.5)), core = smoothstep(0.80, 0.98, Y) * exp(-X / 24.0);
+      float cell = clamp(f.y, -2.0, 1.4), K = mix(1500.0, uHot - 100.0 * (1.0 - uClean), sqrt(hot) * (0.73 + 0.27 * smoothstep(th * 1.4, th * 1.4 + 0.42, Y))) + mix(1.0, 0.45, uClean) * smoothstep(0.5, mix(6.0, 12.0, uClean), X) * (800.0 * (n1 - 0.5) + 820.0 * (n2 - 0.5) + 560.0 * (n3 - 0.5) * (1.0 - c3)) + 70.0 * cell * exp(-X / 16.0) - 420.0 * smoothstep(0.6, 1.1, q) - 1150.0 * uCool; /* the eddies that burn are not all equally hot, and the cells press on them too */ K = mix(K, clamp(mix(uHot - 140.0 + 520.0 * (f.z - 1.6), uHot - 640.0 + 1150.0 * (f.z - 1.25), uClean), 1300.0, 2900.0) - 1150.0 * uCool, mix(0.7, 0.92, uClean) * core); // in the core, before it burns, the cells of the solver: hot where a shock has pressed the gas together
       float kh = hot * mix(mix(0.34 + 0.76 * smoothstep(2.0, 18.0, X), 0.004 + 1.2 * pow(smoothstep(3.0, 30.0, X), 1.7), uClean), mix(1.0, 0.4, uClean), core) * (uThin + uAsh * load * (1.0 - 0.75 * smoothstep(0.6, 1.0, q))) * mix(1.0, clamp(exp(0.8 * f.y), 0.2, 3.0), core) * (0.55 + 0.9 * n2) * lean, ks = lean * uVeil * Y * (1.0 - hot) * smoothstep(0.35, 1.0, q) * smoothstep(0.02, 0.10 + 0.2 * n1, Y); // ks: what the flame leaves is smoke. lean: high up the jet spreads out until it is as thin as the air there, so it glows less and hides less
-      float k = (kh + ks) * smoothstep(uLen, uLen * 0.45, x) * on, near = exp(-max(0.0, q - 0.75) * 2.6);
-      vec3 hue = glow(max(K, 900.0)); hue = mix(hue, hue.r * vec3(1.0, 0.64, 0.36), 0.6 * uClean * core); /* gas with little ash in it glows paler than ash does */ vec3 em = kh * hue * uTint * uGain + ks * uTone * (uAmb * (0.75 + 0.5 * n1) + vec3(1.0, 0.46, 0.17) * uWarm * near * near);
+      float k = (kh + ks) * smoothstep(uLen, uLen * 0.45, x) * on, past = max(0.0, q - 0.80) * 2.6, near = 1.0 / (1.0 + past * past);
+      vec3 hue = glow(max(K, 900.0)); hue = mix(hue, hue.r * vec3(1.0, 0.64, 0.36), 0.6 * uClean * core); /* gas with little ash in it glows paler than ash does */ vec3 em = kh * hue * uTint * uGain + ks * uTone * (uAmb * (0.75 + 0.5 * n1) + vec3(1.0, 0.46, 0.17) * uWarm * near * (0.55 + 0.9 * n2));
       L += T * em * on * smoothstep(uLen, uLen * 0.45, x) * (1.0 - exp(-k * ds)) / max(k, 1e-4); T *= exp(-k * ds); continue;
     }
     vec4 f = field(X, max(0.0, r * (1.0 + turb * smoothstep(0.1, 1.1, r)) ));
@@ -118,7 +119,7 @@ void main(){
   float al = 1.0 - T, lum = dot(L, vec3(0.3, 0.5, 0.2));
   if (uView > 1.5) { gl_FragColor = vec4(vec3(0.5, 0.3, 1.0) * min(lum * 0.09, 3.0) + vec3(1.0) * pow(min(lum * 0.055, 1.6), 3.0), 0.0); return; } // UV: flame only, smoke is clear
   if (uView > 0.5) { float a2 = clamp(1.0 - exp(-lum * 0.55 - al), 0.0, 1.0); gl_FragColor = vec4((90.0 + 2100.0 * (1.0 - exp(-lum * 0.11))) * a2, 0.0, 0.0, a2); return; } // IR: drawn, not measured
-  gl_FragColor = caught(L, T, uKeep); gl_FragColor.rgb *= uAir;
+  gl_FragColor = caught(L, T, uKeep); gl_FragColor.rgb *= uAir; gl_FragColor.rgb *= uWet; // the sensor fills up only after the water has thrown back its small share, so the flame loses less light in a puddle than dimmer things do
 }`;
 
 /** The section: a flat cut through the chamber, the nozzle and the jet, in the false colours of the flow panel. In the chamber the state of the gas changes along the axis only.
@@ -153,17 +154,18 @@ export function makePlume(exitR: number) {
   const geo = new THREE.BoxGeometry(LEN, 2 * W, 2 * W); geo.translate(LEN / 2, 0, 0);
   const none = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); none.needsUpdate = true;
   const shared = { tA: { value: none as THREE.Texture }, tB: { value: none as THREE.Texture }, uK: { value: 0 }, uFa: { value: 1 }, uFb: { value: 1 }, uR0: { value: exitR }, uPower: { value: 0 }, uJets: { value: 1 }, uOwn: { value: 1 }, uJoin: { value: 1 }, uAxes: { value: Array.from({ length: 6 }, () => new THREE.Vector2()) } };
-  const u = { ...shared, uN: { value: noise3() }, uT: { value: 0 }, uSteps: { value: 40 }, uFlame: { value: 1 }, uAsh: { value: 30 }, uHaze: { value: 0 }, uSoot: { value: 0 }, uClean: { value: 0 }, uAir: { value: 1 }, uKeep: { value: 1 }, uOut: { value: 1 }, uFlare: { value: 1.7 }, uBody: { value: 1.3 }, uReach: { value: 44 }, uGrow: { value: 1 }, uCool: { value: 0 }, uHot: { value: 2500 }, uThin: { value: 6 }, uVeil: { value: 0 }, uGain: { value: 40 }, uWarm: { value: 1 }, uRag: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector3(0.8, 0.79, 0.78) }, uAmb: { value: new THREE.Vector3(0.1, 0.11, 0.14) }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() }, uView: { value: 0 } };
+  const u = { ...shared, uN: { value: noise3() }, uT: { value: 0 }, uSteps: { value: 40 }, uFlame: { value: 1 }, uAsh: { value: 30 }, uHaze: { value: 0 }, uSoot: { value: 0 }, uClean: { value: 0 }, uAir: { value: 1 }, uKeep: { value: 1 }, uOut: { value: 1 }, uFlare: { value: 1.7 }, uBody: { value: 1.3 }, uReach: { value: 44 }, uWet: { value: 1 }, uGrow: { value: 1 }, uCool: { value: 0 }, uHot: { value: 2500 }, uThin: { value: 6 }, uVeil: { value: 0 }, uGain: { value: 40 }, uWarm: { value: 1 }, uRag: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector3(0.8, 0.79, 0.78) }, uAmb: { value: new THREE.Vector3(0.1, 0.11, 0.14) }, uLen: { value: LEN }, uCam: { value: new THREE.Vector3() }, uView: { value: 0 } };
   const vertexShader = 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   const mat = new THREE.ShaderMaterial({ uniforms: u, fragmentShader: FRAG, vertexShader, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.FrontSide });
   const mesh = new THREE.Mesh(geo, mat), box = new THREE.Box3(new THREE.Vector3(0, -W, -W), new THREE.Vector3(LEN, W, W));
   mesh.renderOrder = 5; mesh.frustumCulled = false;
   mesh.onBeforeRender = (_r, _s, cam) => { // also called for the mirrored camera of the wet ground
     u.uCam.value.setFromMatrixPosition(cam.matrixWorld); mesh.worldToLocal(u.uCam.value);
-    const inside = box.containsPoint(u.uCam.value);
-    mat.side = inside ? THREE.BackSide : THREE.FrontSide; mat.depthTest = !inside;
+    const inside = box.containsPoint(u.uCam.value), under = cam.matrixWorld.elements[13] < 0; // seen from under the ground, as the puddles see it, the near side of the box is under the ground too and cut away with it: there its far side is drawn, or no puddle would show the flame. Half the steps do for that
+    u.uWet.value = under ? 2.6 : 1; u.uSteps.value = Math.round(under ? 0.5 * steps : steps); mat.side = inside || under ? THREE.BackSide : THREE.FrontSide; mat.depthTest = !inside;
     mat.uniformsNeedUpdate = true;
   };
+  let steps = 40;
   const cutU = { ...shared, uOf: { value: 0 }, uLow: { value: 0 }, uTop: { value: 4 }, uOn: { value: 1 }, uIn: { value: 0 }, uShift: { value: 0 }, uGain: { value: 1 }, uRoom: { value: new THREE.Vector3() }, uSee: { value: 0 }, uHead: { value: -1 }, uPhase: { value: 0 }, uSide: { value: 0 }, uClock: { value: 0 }, uPort: { value: new THREE.Vector2(-1, 0) }, uHeat: { value: 1 }, uWide: { value: 0 }, tRoom: { value: none as THREE.Texture }, nA: { value: none as THREE.Texture }, nB: { value: none as THREE.Texture } };
   const cutM = new THREE.ShaderMaterial({ uniforms: cutU, vertexShader: 'attribute vec2 side; varying vec3 vP; varying vec2 vS; void main(){ vP = position; vS = side; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: CUT, transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
   const insideM = cutM.clone(); insideM.uniforms = { ...cutU, uIn: { value: 1 } }; const gasM = cutM.clone(), gasU = { ...cutU, uIn: { value: 1 }, uSee: { value: 0 }, uLow: { value: 0 }, uTop: { value: 1 }, uOn: { value: 1 }, uGain: { value: 1 } }; gasM.uniforms = gasU;
@@ -197,6 +199,8 @@ export function makePlume(exitR: number) {
   const maps = new Map<Float32Array, THREE.Texture>(), tex = (l: Float32Array, w = JET.w, hh = JET.h) => { let t = maps.get(l); if (!t) { t = upload(l, w, hh); maps.set(l, t); if (maps.size > 28) { const [k, old] = maps.entries().next().value!; if (![shared.tA.value, shared.tB.value, cutU.nA.value, cutU.nB.value].includes(old)) { old.dispose(); maps.delete(k); } } } return t; };
   return {
     mesh, cut, u, cutU,
+    /** How many steps each line of sight takes through the flame. */
+    quality(n: number) { steps = n; },
     /** The flow to draw: two solved cases and the place between them. */
     flow(a: Level, b: Level, k: number, shift: number) { cutU.nA.value = tex(a.noz, NOZ.w, NOZ.h); cutU.nB.value = tex(b.noz, NOZ.w, NOZ.h); cutU.uShift.value = shift; ready = a.solved; if (!walls || walls.key !== a.key || walls.solved !== a.solved) { walls = a; line(); } const L = a.first + (b.first - a.first) * k; shared.tA.value = tex(mixed(a)); shared.tB.value = tex(mixed(b)); shared.uK.value = k; shared.uFa.value = a.first / L; shared.uFb.value = b.first / L; },
     /** The radius of the exit, and the outline of the chamber from the head to the nozzle (x from the exit, radius); a radius below 0 stands for the bore of the charge. With several nozzles `one` is the path of one of them about its own axis, and the chamber ends where they begin. */
