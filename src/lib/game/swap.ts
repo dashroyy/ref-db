@@ -16,9 +16,9 @@ import type { Choice } from './options.ts';
 export interface Facts { bb: BurnBack; f: Firing; mass: number; prop: number; cost: number; impulse: number; time: number; peak: number; thrust: number; mean: number; length: number; hold: number; port: number; boost: number; sustain: number }
 const kept = <T>(most: number) => { const m = new Map<string, T>(); return (k: string, of: () => T): T => { const v = m.get(k) ?? of(); m.delete(k); m.set(k, v); if (m.size > most) m.delete(m.keys().next().value!); return v; }; };
 const facts = kept<Facts>(60), checks = kept<Review>(60), days = kept<number>(60), holds = (d: MotorDesign) => { const s = strengths(d); return Math.min(s.case, s.dome); };
-/** What a motor is worth: one firing at 20 °C of a case that holds, its mass, and its price in a batch of 12. `nodes`: as in burnBackOf, 32 while the pointer moves. */
-export const factsOf = (d: MotorDesign, nodes = 96): Facts => facts(nodes + idOf(d), () => {
-  const bb = burnBackOf(d, 240, nodes), f = fire(d, { tempC: 20, holds: true }, bb), m = massOf(d, f.propMass), two = twoLevels(f);
+/** What a motor is worth: one firing at 20 °C of a case that holds, its mass, and its price in a batch of 12. `nodes`: as in burnBackOf, 32 while the pointer moves. `tempC`: another temperature of the motor, for a study. */
+export const factsOf = (d: MotorDesign, nodes = 96, tempC = 20): Facts => facts(`${nodes}${tempC === 20 ? '' : ` at ${tempC} `}${idOf(d)}`, () => {
+  const bb = burnBackOf(d, 240, nodes), f = fire(d, { tempC, holds: true }, bb), m = massOf(d, f.propMass), two = twoLevels(f);
   return { bb, f, mass: m.total, prop: f.propMass, cost: costOf(d, m.parts, f.propMass, 12).total, impulse: f.impulse / 1e3, time: f.action, peak: f.peak, thrust: Math.max(...f.frames.map((q) => q.F)) / 1e3, mean: f.impulse / 1e3 / f.action, length: overall(d).length, hold: holds(d), port: portToThroat(d, bb), boost: two.boost, sustain: two.sustain };
 });
 /** Working days of a batch. About 30 ms, so only for the option that is looked at. */
