@@ -64,3 +64,8 @@ test('the strip is there until the first batch is accepted, unless it was closed
   assert.equal(followed(0, null), true); assert.equal(followed(1, null), false); assert.equal(followed(0, 'off'), false); assert.equal(followed(3, 'on'), true);
   assert.ok(!/\.click\(\)|dispatchEvent/.test(strip)); assert.match(strip, /prefers-reduced-motion/);
 });
+
+test('what steps back for a beginner is only dimmer: it can be used, and comes forward under the pointer and the keys', () => {
+  const page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), rule = /@media \(hover: hover\) \{ html:not\(\.phone\) body\[data-path=yes\](.*)\n/.exec(page)![1];
+  assert.equal(rule.match(/:not\(:hover, :focus-within\)/g)!.length, rule.match(/:is\((?:\.tools\.studio, footer|\.right-pane\.studio, #model, #stats)\):not/g)!.length); assert.ok(!/pointer-events|visibility|display|disabled/.test(rule)); assert.ok(+/opacity: ([\d.]+); \} \}/.exec(rule)![1] >= 0.5);
+});

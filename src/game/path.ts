@@ -83,7 +83,8 @@ export function makePath(box: HTMLElement, hooks: PathHooks) {
     now = pathOf(here); const id = `${now.step} ${now.say} ${now.at.join()} ${now.done.join()}`;
     if (id !== was) {
       const first = !was; was = id; told = performance.now(); if (!hand.busy || hand.on !== target()) hand.off(); for (const [k, b] of chips) { const s = now.done.includes(k) ? 'done' : now.step === k ? 'now' : 'todo', q = STEPS.find((v) => v.key === k)!; if (b.dataset.s !== s) { b.dataset.s = s; b.setAttribute('aria-label', `${q.name}: ${q.what}${s === 'done' ? ', done' : s === 'now' ? ', now' : ''}`); if (s === 'now') b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); } }
-      box.dataset.step = now.step ?? (now.done.length ? 'all' : ''); if (say.textContent !== now.say) { say.textContent = now.say; if (!first && !still()) say.animate([{ opacity: 0, translate: '0 0.4rem' }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'ease-out' }); } next.hidden = !now.next; next.textContent = now.next ?? '';
+      box.dataset.step = now.step ?? (now.done.length ? 'all' : ''); box.dataset.first = here.missed || now.step === null ? '' : 'yes'; // before the first check of an order the rows step back (CSS)
+      if (say.textContent !== now.say) { say.textContent = now.say; if (!first && !still()) say.animate([{ opacity: 0, translate: '0 0.4rem' }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'ease-out' }); } next.hidden = !now.next; next.textContent = now.next ?? '';
     }
     const e = target(); if (show.hidden === !!e) show.hidden = !e;
     // somebody who does nothing for a while gets a soft ring round what comes next, or round "Show me" if that is out of sight
