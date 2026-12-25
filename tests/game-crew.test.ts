@@ -1,7 +1,7 @@
 // The people at the test range: nobody goes through a wall, nobody is outside while a motor burns, nobody jumps, and nobody stands before the motor.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOOR, DOORS, MOST, PANES, PEOPLE, ROUND, SIREN, TOP_PACE, inside, makeRange, type Fired, type Ground, type Troop } from '../src/lib/game/crew.ts';
+import { DOOR, DOORS, MOST, PANES, PEOPLE, ROUND, SIREN, TOP_PACE, inside, makeRange, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
 import { JOINT, PARTS, along, joints, soleOf, still, wayOf } from '../src/lib/game/gait.ts';
 import { nearer, siteFor } from '../src/lib/game/site.ts';
 import { rangePlace } from '../src/game/camera.ts';
@@ -19,7 +19,9 @@ const walk = (what: string, t: Troop, rects: ReturnType<typeof makeRange>['rects
     was[i] = { x, z }; if (!indoor(x, z)) { for (const r of rects) assert.ok(!inside([x, z], r, 0.2), `${say()} stands in ${r}`); seen.forEach((o, k) => { if (k < i && o.seen && !indoor(o.m.x, o.m.z)) least = Math.min(least, Math.hypot(o.m.x - x, o.m.z - z)); }); }
   }); } return least;
 };
-const outside = (t: Troop, at: number) => PEOPLE.filter((_, i) => { const q = t.now(i, at); return q.seen && !indoor(q.m.x, q.m.z); }).length;
+/** Behind the leaf of a door, in the passage. */
+const behind = (x: number, z: number) => DOORS.some((d) => x > d.x - 0.5 && x < d.x + 1.8 && z < d.z - 0.1 && z > d.z - DOOR.deep);
+const outside = (t: Troop, at: number) => PEOPLE.filter((_, i) => { const q = t.now(i, at); return q.seen && !behind(q.m.x, q.m.z); }).length;
 
 test('the round: nobody in a wall, a post or the stand, nobody jumps, and they keep apart, for motors of every size', () => {
   for (const { name, r } of made) { const least = walk(name, r.round(), r.rects, 0, 2 * ROUND + 3, 0.1); assert.ok(least > 0.8, `${name}: two of them come within ${least.toFixed(2)} m`); for (const l of r.lines) l.pieces.forEach((p, k) => assert.ok(p.b > p.a && (!k || p.a === l.pieces[k - 1].b), `${name}: the pieces of a round follow each other`)); }
@@ -27,7 +29,7 @@ test('the round: nobody in a wall, a post or the stand, nobody jumps, and they k
 
 test('the siren: whenever it sounds, all are inside and the doors are shut 0.4 s before ignition, and nobody comes out while it burns', () => {
   for (const { name, r } of made) for (let c = 0; c < ROUND; c += 6.1) { const t0 = c % 2 > 1 ? SIREN : -6.4;
-    const f = r.fire(r.round(), c, t0, 5, false), what = `${name}, siren at ${c.toFixed(1)}`; for (const at of [-0.4, 0, 2.5, 5, f.opens - 0.1]) { assert.equal(outside(f, at), 0, `${what}: somebody is outside at ${at} s`); DOORS.forEach((_, d) => assert.equal(f.door(d, at), 0, `${what}: door ${d} stands open at ${at} s`)); }
+    const f = r.fire(r.round(), c, t0, 5, false, { seed: Math.round(10 * c) }), what = `${name}, siren at ${c.toFixed(1)}`; for (const at of [-0.4, 0, 2.5, 5, f.opens - 0.1]) { assert.equal(outside(f, at), 0, `${what}: somebody is outside at ${at} s`); DOORS.forEach((_, d) => assert.equal(f.door(d, at), 0, `${what}: door ${d} stands open at ${at} s`)); }
     const least = walk(what, f, r.rects, t0, 0); assert.ok(least > 0.45, `${what}: two of them come within ${least.toFixed(2)} m`);
   }
 });
@@ -85,4 +87,23 @@ test('the feet do not slide: a sole that is flat on the ground is where it was',
 test('no joint is out of its range, and none jerks, whatever they do', () => {
   const { r } = made[3], a = new Float32Array(PARTS.many), b = new Float32Array(PARTS.many), f = r.fire(r.round(), 46, SIREN, 4, false); for (let i = 0; i < MOST; i++) { let on = false; for (let t = SIREN; t < f.joins; t += 0.02) { const seen = f.draw(a, 0, i, t, t); if (seen) for (let k = 0; k < PARTS.many; k++) assert.ok(Number.isFinite(a[k])); if (seen && on) for (const k of [PARTS.lean, PARTS.bend, PARTS.legL, PARTS.legL + 2, PARTS.legR, PARTS.legR + 2, PARTS.armL, PARTS.armL + 3, PARTS.armR, PARTS.armR + 3]) assert.ok(Math.abs(a[k] - b[k]) < 0.62, `person ${i} at ${t.toFixed(2)} s: part ${k} moves ${(a[k] - b[k]).toFixed(2)} rad in 0.02 s`); if (seen) { assert.ok(a[PARTS.legL + 2] >= -1e-6 && a[PARTS.legR + 2] >= -1e-6, 'a knee bends one way'); b.set(a); } on = seen; } }
   const m = still(3, 4, 0.5); assert.deepEqual([m.v, m.x, m.z], [0, 3, 4]);
+});
+
+test('a panic: every part is played now and then, each firing draws anew, and the same draw plays the same', () => {
+  const { r } = made[3], count = new Map<Part, number>(), casts = new Set<string>(); let people = 0; for (let c = 1; c < ROUND; c += 3) { const f = r.fire(r.round(), c, SIREN, 4, false, { seed: c }); f.cast.forEach((p, i) => { if (f.in[i] > -Infinity) { people++; count.set(p, (count.get(p) ?? 0) + 1); } }); assert.ok([0, 2].includes(f.cast.filter((p) => p === 'jam').length), 'two are stuck in a door, not one or three'); for (const p of ['wrong', 'board', 'spin', 'trip', 'mug', 'hammer'] as const) assert.ok(f.cast.filter((q) => q === p).length < 2, `${p} once in a firing`); }
+  for (const p of ['wrong', 'board', 'spin', 'trip', 'mug', 'hammer', 'jam', 'plain'] as const) assert.ok((count.get(p) ?? 0) >= 3, `${p} is played ${count.get(p) ?? 0} times`); assert.ok(count.get('plain')! < people / 2, 'most of them do something');
+  for (let s = 0; s < 12; s++) { const a = r.fire(r.round(), 46, SIREN, 4, false, { seed: s }), b = r.fire(r.round(), 46, SIREN, 4, false, { seed: s }); casts.add(a.cast.join()); assert.deepEqual([a.cast, a.in, a.now(2, -3)], [b.cast, b.in, b.now(2, -3)]); } assert.ok(casts.size > 4, 'the draws differ');
+});
+
+test('a panic: nobody comes between the camera and the nozzle, the clipboard is on the ground while no hand holds it, and whoever hammers finds the door shut', () => {
+  let boards = 0, knocks = 0; for (const { name, r, g } of made) for (let c = 2; c < ROUND; c += 8.3) { const f = r.fire(r.round(), c, SIREN, 4, false, { seed: Math.round(c) }), o = new Float32Array(PARTS.many), who = f.cast.indexOf('board'), last = f.cast.indexOf('hammer');
+    for (let t = SIREN; t < 0; t += 0.05) for (let i = 0; i < MOST; i++) { const { seen, m } = f.now(i, t); assert.ok(!seen || m.z < -0.1 || m.x > g.exit + 0.3, `${name}: person ${i} is before the motor at ${t.toFixed(2)} s`); }
+    for (let t = SIREN; t < 0; t += 0.05) { const q = f.board(t); if (q) { boards++; assert.ok(who >= 0 && f.draw(o, 0, who, t, t) && o[PARTS.board] === 0 && q.y >= 0 && Math.hypot(q.x - o[PARTS.x], q.z - o[PARTS.z]) < 3); } }
+    if (last >= 0) for (let t = SIREN; t < 0; t += 0.05) if (f.now(last, t).act === 'hammer' && f.now(last, t).left > 0.4) { knocks++; const { m } = f.now(last, t), d = DOORS.findIndex((q) => Math.hypot(q.x - m.x, q.z - m.z) < 0.8); assert.ok(d >= 0 && f.door(d, t) < 0.75, `${name}: the door before which somebody hammers is open`); }
+  } assert.ok(boards > 20 && knocks > 20);
+});
+
+test('a panic is as smooth as a run, and there is none for somebody who asked for less movement', () => {
+  const { r } = made[3], a = new Float32Array(PARTS.many), b = new Float32Array(PARTS.many); for (let c = 4; c < ROUND; c += 9) { const f = r.fire(r.round(), c, SIREN, 4, c % 2 > 0, { seed: c }); for (let i = 0; i < MOST; i++) { let on = false; for (let t = SIREN; t < f.joins; t += 0.02) { if (t > 0 && t < f.opens - 1) t = f.opens - 1; const seen = f.draw(a, 0, i, t, t); if (seen && on) for (const k of [PARTS.lean, PARTS.bend, PARTS.legL, PARTS.legL + 2, PARTS.legR, PARTS.legR + 2, PARTS.armL, PARTS.armL + 3, PARTS.armR, PARTS.armR + 3]) assert.ok(Math.abs(a[k] - b[k]) < 0.85, `siren at ${c}, person ${i}, ${f.cast[i]}, at ${t.toFixed(2)} s: part ${k} moves ${(a[k] - b[k]).toFixed(2)} rad in 0.02 s`); if (seen) b.set(a); on = seen; } } }
+  for (let c = 4; c < ROUND; c += 9) { const f = r.fire(r.round(), c, SIREN, 4, false, { seed: c, calm: true }); assert.ok(f.cast.every((p) => p === 'plain') && f.board(-3) === null); for (let i = 0; i < MOST; i++) for (let t = SIREN; t < f.joins; t += 0.1) { const q = f.now(i, t); assert.ok(q.m.manner === undefined && !['fright', 'spin', 'stuck', 'hammer', 'pick', 'jump', 'five', 'oh', 'shake'].includes(q.act ?? '')); } assert.equal(outside(f, -0.4), 0); }
 });

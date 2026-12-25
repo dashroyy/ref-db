@@ -150,7 +150,7 @@ function start() {
   // the range is built when something first asks for it, or bit by bit while the player rests at the bench: all of it at once holds the page for half a second on a good computer, and for some seconds on a phone
   let yard: Yard | null = null, ready = false, working = false, rising: Steps<void> | null = null; // ready: all of it stands. working: one of its steps is running, and may ask for the range itself
   const raise = function* (): Steps<void> {
-    const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
+    const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; if (!manual) y.people.luck = Math.floor(1e6 * Math.random()); /* who runs how when the siren sounds */ yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
   };
   const raiseMore = () => { working = true; try { ready = (rising ??= raise()).next().done!; } catch (e) { rising = yard = null; throw e; } finally { working = false; } };
   const theRange = () => { while (!ready && !working) raiseMore(); return yard!; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
