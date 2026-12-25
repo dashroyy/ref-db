@@ -103,7 +103,7 @@ const GROUPS: { name: string; datum: string; items: { key: string; name: string;
   <div class="gsy-groups">
   {GROUPS.map((g) => (
     <section class="gsy-group" style={`--n:${g.items.length}`}>
-      <h4>{g.name} <span>{g.datum}</span></h4>
+      <h4 aria-level="3">{g.name} <span>{g.datum}</span></h4>
       <div class="gsy-grid">
         {g.items.map((it) => (
           <div class:list={['gsy-card', { gone: it.gone }]}>

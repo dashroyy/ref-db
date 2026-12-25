@@ -21,7 +21,7 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
     <form data-form onsubmit="return false">
       <fieldset data-panel="lint">
         <legend>Requirements, one for each line</legend>
-        <textarea name="rq" rows="8" spellcheck="false">{REQS}</textarea>
+        <textarea name="rq" aria-label="Requirements, one on each line" rows="8" spellcheck="false">{REQS}</textarea>
         <p class="hint">The check looks for words that make a requirement unverifiable. It cannot tell if the number is the right one: that is the review.</p>
         <button type="button" class="chip" data-copy-cm>Copy as compliance matrix</button>
       </fieldset>
