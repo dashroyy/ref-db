@@ -13,6 +13,7 @@ import { ITEMS } from './drawing.ts';
 import { RIG, mainWeb, onTheStand } from './record.ts';
 import { G0, action } from './results.ts';
 import { sizeOf } from './size.ts';
+import { amount } from './span.ts';
 
 /** One value of a table. `v` is the text of the number, and `unit` stands in a column of its own. */
 export interface Fact { label: string; v: string; unit: string }
@@ -50,7 +51,7 @@ function sizesOf(d: MotorDesign, m: Mass): Fact[] {
   return [f('Case diameter, outside', mm(d.caseOd)), ...(all.dia > d.caseOd + 0.8 ? [f('Largest diameter', mm(all.dia))] : []), f('Overall length', fix(all.length, 0)), f('Charge length', mm(d.grainLength)), f('Wall of the case', String(+d.wall.toFixed(2))), ...(n > 1 ? [f('Nozzles', String(n), '')] : []), f(`Throat diameter${each}`, mm(d.throatD * q)), f(`Exit diameter${each}`, mm(d.exitD * q)), f('Exit area ÷ throat area', fix((d.exitD / d.throatD) ** 2), ''),
     f('Mass, loaded', kg(m.total), 'kg'), f('Mass of propellant', kg(m.parts.charge), 'kg'), f('Mass without propellant', kg(m.dry), 'kg'), f('Propellant ÷ loaded mass', fix(100 * m.parts.charge / m.total), '%')];
 }
-const kg = (v: number) => fix(v, v < 1 ? 3 : v < 100 ? 2 : 1);
+export const kg = (v: number) => (v > 0 && v < 0.0005 ? '< 0.001' : v >= 999.95 ? amount(v) : fix(v, v < 1 ? 3 : v < 100 ? 2 : 1));
 
 /** The parts with their numbers on the drawing. */
 function itemsOf(d: MotorDesign, m: Mass): Item[] {
@@ -84,7 +85,7 @@ const WHOLE = new Set(['Mean pressure', 'Mean thrust', 'Action time', 'Burn time
 /** 20,000 readings are enough for a knee: at the full rate of the stand a burn of five minutes would hold the page up for two seconds, and the burn time would be the same to 1 in 5,000. */
 function runOf(d: MotorDesign, tempC: number, f: Firing, bb: BurnBack): Run { const { report } = onTheStand(d, f, bb, { rig: { ...RIG, hz: Math.min(RIG.hz, Math.ceil(20_000 / Math.max(1, f.burnTime))) } }), act = action(f), isp = f.impulse / f.propMass / G0; return { tempC, f, act, burn: Math.min(report.burn.v, act.time), isp, vac: (isp * report.ispVac.v) / report.isp.v }; }
 /** The digits after the point for a row: three figures or more for a small motor, and no idle ones for a large one. */
-const digits = (v: number[], k: number) => { const top = Math.max(...v.filter(Number.isFinite), 0); return top < 1 ? 3 : top < 10 ? Math.max(2, k) : top < 100 ? k : 1; };
+const digits = (v: number[], k: number) => { const top = Math.max(...v.filter(Number.isFinite), 0); return top < 1 ? 3 : top < 10 ? Math.max(2, k) : top < 100 ? k : top < 1000 ? 1 : 0; };
 
 const WEAK: Record<string, string> = { case: 'Tube of the case', dome: 'Domes', closure: 'Closure joint' };
 /** For the sandbox, which has no order: how strong the motor is, and how hot it gets, in the hottest firing. */
@@ -114,7 +115,7 @@ export const LEFT = [
 export function sheetOf(a: Asked): Sheet {
   const { d, bb, order: o, sandbox, review: r } = a, temps = sandbox || (a.called && r) ? [...new Set([o.tCold, T_REF, o.tHot])].sort((p, q) => p - q) : [T_REF];
   const runs = temps.map((tempC) => runOf(d, tempC, (r && (tempC === T_REF ? r.nominal : tempC === o.tHot ? r.hot : r.cold)) || fire(d, { tempC }, bb), bb)), at20 = runs.find((q) => q.tempC === T_REF)!, mass = massOf(d, at20.f.propMass), lost = runs.filter((q) => q.f.burst);
-  const table = ROWS.map(([label, unit, of, k]) => { const n = digits(runs.map(of), k); return { label, unit, v: runs.map((q) => (q.f.burst && WHOLE.has(label) ? 'burst' : fix(of(q), n))) }; }), checks = sandbox ? [] : linesOf(o, d).map((l): Tested => { const c = r?.checks.find((q) => q.key === l.key); return { key: l.key, label: l.label, limit: l.limit, when: l.when, value: c?.value ?? '–', pass: c ? c.pass : null }; }), miss = checks.filter((c) => c.pass === false).length;
+  const table = ROWS.map(([label, unit, of, k]) => { const n = digits(runs.map(of), k); return { label, unit, v: runs.map((q) => (q.f.burst && WHOLE.has(label) ? 'burst' : n ? fix(of(q), n) : amount(of(q)))) }; }), checks = sandbox ? [] : linesOf(o, d).map((l): Tested => { const c = r?.checks.find((q) => q.key === l.key); return { key: l.key, label: l.label, limit: l.limit, when: l.when, value: c?.value ?? '–', pass: c ? c.pass : null }; }), miss = checks.filter((c) => c.pass === false).length;
   return {
     about: aboutOf(d), sizes: sizesOf(d, mass), mass, runs, table, items: itemsOf(d, mass), charge: burnOf(d, bb, at20.f, sandbox || !!r), made: madeOf(d), lines: checks, strength: sandbox && r ? strengthOf(d, r) : [], batch: a.shots?.some((s) => s.result) ? batchOf(a.shots, o) : null, left: LEFT,
     status: sandbox ? 'Sandbox design' : !r ? 'Not checked' : miss ? `${miss} of ${checks.length} lines not met` : 'Meets every line',

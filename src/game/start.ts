@@ -1,4 +1,4 @@
-// The window to start from: ten motors that show what can be built, and the designs that the player has saved. Each is a row with its section, its
+// The window to start from: twelve motors that show what can be built, and the designs that the player has saved. Each is a row with its section, its
 // thrust and its numbers. It opens in the sandbox, where Undo brings back the motor that was there.
 import { planOf, type Terms } from '../lib/game/making.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';

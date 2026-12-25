@@ -1,4 +1,4 @@
-// Ten motors to start from. Each is a short recipe on the table of choices and not a stored design, so it follows the rules of the game when they change.
+// Twelve motors to start from. Each is a short recipe on the table of choices and not a stored design, so it follows the rules of the game when they change.
 import { CONTRACT, caseLimit, burnBackOf, rangeOf, FIELDS, LATER, SANDBOX, setField, sizeThroat, type Order } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { setMake, type Make } from './make.ts';
@@ -19,6 +19,8 @@ export const TEMPLATES: Template[] = [
   { key: 'shop', name: 'Shop-floor special', say: 'A small aluminium tube turned from bar: nothing welded, nothing exotic.', learn: 'What is cheap to make when only a few are ordered.', set: { port: 'circular', caseMat: 'aluminium', joint: 'thread', coneMat: 'gphen', insul: 'nbr' }, size: { caseOd: 100, d: 38, grainLength: 500, insulation: 4, endInsulation: 10.7 }, peak: 6, hold: 2.1, ratio: 5.5, make: { route: 'bar', look: 'none' } },
   { key: 'four', name: 'Four nozzles', say: 'Short and wide, with four small nozzles, for a space that is not deep.', learn: 'Four nozzles make the cones half as long, and wear faster.', set: { port: 'slots', nozzles: '4', propellant: 'd', insert: 'cc' }, size: { caseOd: 320, grainLength: 520, dome: 0.75, slots: 6, slotD: 200, coreD: 90, slotW: 12, insulation: 6 }, peak: 7, hold: 1.95, ratio: 8 },
   { key: 'pencil', name: 'Pencil', say: 'Long and thin, with gas that races through a narrow port.', learn: 'Watch the pressure at the start: that is erosive burning.', set: {}, size: { caseOd: 110, grainLength: 950, points: 6, tipD: 70, valleyD: 36, insulation: 4.6 }, peak: 9, hold: 2, ratio: 7 },
+  { key: 'bench', name: 'Bench size', say: 'Forty millimetres across and lighter than half a kilogram: it is fired on a table.', learn: 'Heat goes in with the root of time, so a small motor needs thick insulation for its size.', set: { caseMat: 's4130', joint: 'thread', port: 'circular' }, size: { caseOd: 40, d: 12, grainLength: 160, segments: 2, ends: 2, insulation: 2.2 }, peak: 7, hold: 2.2, ratio: 6 },
+  { key: 'giant', name: 'Giant', say: 'A metre across and ten long: ten tonnes that push for 25 seconds.', learn: 'Make a motor twice as large: four times the thrust, twice the time, and eight times the mass.', set: { port: 'slots', joint: 'pins', insert: 'cc' }, size: { caseOd: 1000, grainLength: 8000, slots: 8, coreD: 420, slotD: 640, slotW: 60, insulation: 16 }, peak: 7, hold: 1.95, ratio: 7.9 },
 ];
 const made = new Map<string, MotorDesign>(), top = (d: MotorDesign, key: string) => rangeOf([...FIELDS, ...LATER].find((f) => f.key === key)!, d)[1];
 /** Builds a motor to start from: its choices, its sizes, the throat for its pressure, the wall for its strength, and as much insulation as keeps the case cool. The recipe says what that comes to, so mostly one round is enough. */

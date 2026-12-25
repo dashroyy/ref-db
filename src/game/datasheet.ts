@@ -11,7 +11,7 @@ import { degrees } from '../lib/game/contract.ts';
 import { UNNAMED, type Company, type Growth } from '../lib/game/company.ts';
 import { SCALES, acrossOf, drawingOf, type Drawing } from '../lib/game/drawing.ts';
 import { T_REF, type MotorDesign } from '../lib/game/motor.ts';
-import { sheetOf, type Asked, type Fact, type Run, type Sheet } from '../lib/game/sheet.ts';
+import { kg, sheetOf, type Asked, type Fact, type Run, type Sheet } from '../lib/game/sheet.ts';
 import { minus } from '../lib/game/words.ts';
 import { firm } from './company.ts';
 import { h, svg } from './dom.ts';
@@ -73,7 +73,7 @@ function cuts(d: MotorDesign, q: Drawing): HTMLElement {
 const table = (rows: Fact[], cls = '') => h('table', { className: `ds-t ${cls}` }, h('tbody', {}, ...rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', { className: 'n' }, r.v), h('td', {}, r.unit)))));
 /** A table in two halves, side by side. */
 const pair = (rows: Fact[]) => { const n = Math.ceil(rows.length / 2); return h('div', { className: 'ds-half' }, table(rows.slice(0, n)), table(rows.slice(n))); };
-const mass = (v: number) => (v < 1 ? v.toFixed(3) : v < 100 ? v.toFixed(2) : v.toFixed(1)), part = (title: string, ...kids: (Node | string)[]) => h('section', {}, h('h4', {}, title), ...kids);
+const mass = kg, part = (title: string, ...kids: (Node | string)[]) => h('section', {}, h('h4', {}, title), ...kids);
 /** What the head and the title block say. */
 export interface Head { company: Company | null; trade: string; name: string; order: string; title: string; day: string }
 
