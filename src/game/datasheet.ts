@@ -119,7 +119,7 @@ export function makeSheet(hooks: SheetHooks) {
     // the copy for the printer. The size of the paper is only set while there is one
     document.body.append(h('div', { id: 'paper', 'aria-hidden': 'true' }, ...pagesOf(a.d, s, head, tall))); document.head.append(h('style', { id: 'ds-page', textContent: '@page { size: A4 portrait; margin: 0; }' })); document.documentElement.classList.add('has-sheet'); document.title = ['Data sheet', c?.name, a.d.name || (a.sandbox ? 'motor' : `order ${o.code}`)].filter(Boolean).join(' '); // the name of the file that the browser offers
   };
-  win.box.addEventListener('close', () => { drop(); view.replaceChildren(); if (was?.isConnected) was.focus({ preventScroll: true }); }); addEventListener('resize', () => { if (win.box.open) scale(); });
+  win.box.addEventListener('close', () => { if (win.box.open) return; drop(); view.replaceChildren(); if (was?.isConnected) was.focus({ preventScroll: true }); }); addEventListener('resize', () => { if (win.box.open) scale(); });
   return {
     open() { was = document.activeElement as HTMLElement; told = document.title; if (phone() && zoom === 'width') zoom = 'true'; win.open(); fill(); scale(); print.focus({ preventScroll: true }); },
     get isOpen() { return win.box.open; },
