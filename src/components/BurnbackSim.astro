@@ -215,7 +215,8 @@ const presets = [
     function compute() {
       syncVisibility();
       const g = geometry();
-      const err = validate(g);
+      const none = ([['rho', 'density'], ['a', 'burn rate coefficient'], ['n', 'pressure exponent'], ['cstar', 'c*'], ['cf', 'thrust coefficient']] as const).filter(([k]) => field(k).value.trim() === '').map(([, t]) => t);
+      const err = validate(g) ?? (none.length ? `No value: ${none.join(', ')}. The results above are for the last complete input.` : null);
       const notes = root.querySelector('[data-notes]')!;
       if (err) {
         notes.innerHTML = `<li class="bad">${err}</li>`;

@@ -160,9 +160,9 @@ const AMBIENTS = [
   document.querySelectorAll<HTMLElement>('[data-nzcalc]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
-    const num = (n: string) => +field(n).value;
     // A blank field reads NaN (not 0), so the input check catches it.
     const val = (n: string) => { const v = field(n).value.trim(); return v === '' ? NaN : +v; };
+    const num = val;
     const r = (k: string) => root.querySelector<HTMLElement>(`[data-r="${k}"]`)!;
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
     let mode = 'perf';

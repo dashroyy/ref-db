@@ -186,6 +186,8 @@
         notes.push(['bad', ok ? 'Enter the propellant mass and the throat diameters.' : 'The trace could not be read.']);
         return;
       }
+      const blank = ([['pa', 'ambient pressure'], ['th', 'half-angle']] as const).filter(([k]) => num('de') > 0 && field(k).value.trim() === '').map(([, t]) => t);
+      if (blank.length) notes.push(['warn', `No value: ${blank.join(', ')}. The ideal C<sub>F</sub> and the efficiency take zero for it.`]);
       const x = last, rd = x.read;
       r('isp').innerHTML = `${f(x.isp, 1)} s <small>total impulse ${f(x.impulse / 1000, 1)} kN·s from ${f(num('mp'), 1)} kg; C<sub>F</sub>·c*/g₀ = ${f((x.cf * x.cStar) / G0, 1)} s</small>`;
       r('cs').innerHTML = `${f(x.cStar, 0)} m/s <small>∫p·A<sub>t</sub> dt / m<sub>p</sub>, with the throat area following ∫p<sup>0.8</sup> dt; ${f(x.cStarMean, 0)} m/s with the mean of the two areas</small>`;
@@ -236,6 +238,8 @@
 
     function runUnc(notes: [string, string][]) {
       if (!last) { $('[data-utable]').innerHTML = ''; notes.push(['bad', 'Reduce a firing on the first tab first.']); return; }
+      const none = ([['uF', 'thrust'], ['up', 'pressure'], ['um', 'mass'], ['ud', 'throat diameter'], ['ue', 'throat area history'], ['uw', 'web'], ['ut', 'burn time']] as const).filter(([k]) => field(k).value.trim() === '').map(([, t]) => t);
+      if (none.length) notes.push(['warn', `No uncertainty for: ${none.join(', ')}. The table takes zero, so its results are too good.`]);
       const uF = num('uF') / 100, up = num('up') / 100, um = num('um') / num('mp'), uD = num('ud');
       const d0 = num('d0'), d1 = num('d1'), aBar = (d0 * d0 + d1 * d1) / 2;
       const uA = (2 * uD) / Math.sqrt(aBar); // both diameters with the same gauge: taken as fully correlated

@@ -182,10 +182,10 @@ const TPS = ([['cork-phenolic-norcoat-type', 1700, 200], ['sla-561v-cork-silicon
       const cm = caseMat(), tm = tpsMat(), lam = field('bl').value === 'l';
       const phases = [1, 2, 3].map((k) => ({ duration: num(`d${k}`), mach: num(`m${k}`), hKm: num(`a${k}`) })).filter((p) => p.duration > 0);
       $('[data-matinfo]').innerHTML = `Case: k ${f(cm.k, 2)} W/m·K through the wall, ρ ${f(cm.rho, 0)} kg/m³, c<sub>p</sub> ${f(cm.cp, 0)} J/kg·K, library service limit ${f(cm.maxT, 0)} °C.${tm ? ` Insulation: k ${f(tm.k, 2)}, ρ ${f(tm.rho, 0)}, c<sub>p</sub> ${f(tm.cp, 0)}${tm.cpIll ? ' (illustrative)' : ''}, service limit ${f(tm.maxT, 0)} °C${tm.tPyro !== null ? `; its cork starts to decompose at about ${f(tm.tPyro, 0)} °C` : ''}.` : ''}`;
-      if (!phases.length || !(num('cw') > 0)) {
+      if (!phases.length || !(num('cw') > 0) || [field('t0'), field('lim')].some((x) => x.value.trim() === '')) {
         root.querySelectorAll<HTMLElement>('[data-out="case"] [data-r]').forEach((el) => (el.textContent = '—'));
         root.querySelector<SVGSVGElement>('[data-tchart]')!.innerHTML = '';
-        notes.push(['bad', 'Enter at least one phase with a time, and the case wall.']);
+        notes.push(['bad', 'Enter at least one phase with a time, the case wall, the start temperature and the limit.']);
         return;
       }
       const wall = { mat: { k: cm.k, rho: cm.rho, cp: cm.cp }, thickness: num('cw') / 1000 };
