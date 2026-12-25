@@ -72,8 +72,12 @@ Rules for the first ten minutes:
 - The film, then the bench with the order, the draft, the path and one blue key. No other window opens by itself. Blue is always the next step: check, then repair, then range.
 - The first visit: the opening film (`opening.ts`, `scenes/open.ts`), then the path, a strip that says what to do now, with "Show me" (`path.ts`; its rules in `lib/game/path.ts`). The tour is only behind Guide.
 - The path names what a missed line means and which rows move it, never the direction or the amount. The film may only show a line that the first draft does not miss.
+- The strip stays until the second accepted batch. On Make it names the largest cause of loss and its rows, never the row to take. From the second contract on it gives the bid's points on paper against the rival's.
+- The call may name a direction and a rule of thumb in whole per cent (`lib/game/callrule.ts`), never the answer.
 - The rest is told once at its place (`tips.ts`). Guide is a book of moving pictures (`howto.ts`): chapters in three groups, each with a film of the thing done and a way there. The first, "How a motor works", has six pictures in which the player moves one thing. The words are in `src/lib/game/begin.ts`, and tests hold them to the page.
+- Guide finds words and units as well as chapters. A new label in `words.ts` is found by itself; its other names, picture and place go in `glossary.ts`. Every way of Guide ends at something that can be done or seen now (`ends.ts`). A missed line gets no direction and no amount there either.
 - Every line of an order, every size of Simple, the score, the call and the batch have a small moving picture where the word stands (`figures.ts`, `lib/game/figureof.ts`, `scenes/line*.ts`, `scenes/size*.ts`). A film sign marks such a word. It never lies on a number. A new line or size gets its picture in `figureof.ts` and `SCENES`.
+- The box of a word stands beside its list, and never on a label. A picture is made only when its frame can be seen.
 - A missed line names the rows that move it, never the direction or the amount. How it is scored is a table (`scored.ts`), with the rules behind it.
 
 After a delivery the report ends with one line and one button for the next step (`src/lib/game/next.ts`): the campaign, the contract of the day, the lesson about what most motors were lost to, or the design again. On a later day a quiet
@@ -467,6 +471,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   flame in the last 2% of the burn at the latest (a game value), and then the chamber empties.
 - **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), radiation from the
   gas, and the heat that charring absorbs. The outside of the case is always in air at 20 °C.
+- **Infrared on the range:** the full scale is for the flame. A second after burnout the camera goes to the scale of the case by itself, unless the player has set the scale. The table of the graphics card holds two
+  numbers for each place (now, and the hottest so far), so anything else reads `field.nozzle` or `field.at()` (`tests/game-soak.test.ts`).
 - **The machine hall** (`src/game/hall/`): Make opens on it. One station for each route, each inspection and the proof test, with a case of the player's diameter, length, wall and metal on it. It is built in steps when Make is
   first opened, and each machine shows fewer small parts with distance (`detail` in `kit.ts`). A new station goes into `MAKERS` in `scene.ts`. `src/lib/game/hallplan.ts` holds the places, the scenes of “Play the plan” and how the
   bill is spread over the steps (game value). The motor with its wall and flaws is one switch away (`refdb-motor-hall`). The charge is not made in the hall, and the page says that this is done in another building.
