@@ -20,8 +20,10 @@ The names of the menus are from December 2026 and may have changed.
      would try to publish that.
    - Builds for other branches, also called preview builds: off. Each would put a copy of the service with its own address on the internet.
 4. Choose **Save and Deploy**. After a minute or two the page of the project shows an address such as
-   `https://motor-table.yourname.workers.dev`. Everyone can see that name in the middle. To change it: **Workers & Pages**, **Your subdomain**,
-   **Change**.
+   `https://motor-table.yourname.workers.dev`. If the build fails, look at its settings first: with `/` as the root directory it takes the
+   whole website. Change it under **Settings**, **Build**, and press **Retry build**.
+   Everyone can see the name in the middle of the address, and it can be the first part of your email address. Change it before you use the
+   address: **Workers & Pages**, **Your subdomain**, **Change**.
 5. Put the address in `src/data/league.ts`, without a slash at the end, and publish the site.
 
 After that, each push to `main` builds the service too. Each new version draws the contracts of the week again. The points that are
