@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { curesOf } from '../src/lib/game/begin.ts';
-import { CONTRACT, SANDBOX, nameIt, review, setField } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, getField, nameIt, review, setField } from '../src/lib/game/contract.ts';
 import { backWords, makeMemory, routeWords, widerFrom } from '../src/lib/game/goback.ts';
 import { sameDesign } from '../src/lib/game/link.ts';
 import { makeOf, routesFor, setMake } from '../src/lib/game/make.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
-import { atSize, choiceOf, lengthOf, wordsOf } from '../src/lib/game/options.ts';
+import { atSize, choiceOf, lengthOf, sizesOf, typedWords, wordsOf } from '../src/lib/game/options.ts';
 import { moversOf } from '../src/lib/game/places.ts';
+import { hotAtEnds, usualCheck } from '../src/lib/game/usual.ts';
 import { swap } from '../src/lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
@@ -61,4 +62,15 @@ test('a tail that is too short leads to the length of the tube, once the tube is
   const o = { ...CONTRACT, extra: [{ key: 'tail' as const, limit: 260 }] }, plain = SANDBOX, d = choiceOf('seat').set(SANDBOX, 'tube'); assert.ok(!review(d, undefined, o).checks.find((c) => c.key === 'tail')!.pass);
   assert.deepEqual(curesOf('tail', plain).map((c) => c.key), ['seat']); assert.equal(moversOf('tail', plain)[0].to.choice, 'seat'); assert.deepEqual(curesOf('tail', d).map((c) => [c.key, c.choice, c.label, c.now]), [['tubeL', false, 'Tube length', '200 mm']]); assert.equal(moversOf('tail', d)[0].to.size, 'tubeL');
   assert.ok(review(setField(d, 'tubeL', 1.3, true), undefined, o).checks.find((c) => c.key === 'tail')!.pass); assert.equal(lengthOf(d, 'tubeL'), '200 mm'); assert.equal(lengthOf(d, 'wall'), null); assert.equal(lengthOf(plain, 'dome'), '50 mm');
+});
+test('a number that is not kept is never changed without a word', () => {
+  const f = sizesOf('charge', SANDBOX, true).find((q) => q.key === 'grainLength')!, put = (v: number) => typedWords(v, setField(SANDBOX, 'grainLength', v, true).grainLength, f.grid!, f.unit); assert.equal(put(322), 'Rounded to 320 mm: this size goes in steps of 5 mm'); assert.equal(put(325), null); assert.equal(put(9000), 'Not more than 2000 mm for this motor'); assert.equal(put(-3), 'Not less than 160 mm for this motor');
+  for (const part of ['case', 'insulation', 'charge', 'throat', 'cone', 'closure'] as const) for (const D of [40, 200, 1000]) { const d = setField(SANDBOX, 'caseOd', D, true, true); for (const q of sizesOf(part, d, true)) { const e = setField(d, q.key, (q.min + q.max) / 2 + 0.37 * q.step, true), got = getField(e, q.key), k = got / q.grid!; assert.ok(Math.abs(k - Math.round(k)) < 1e-3, `${q.key} at ${D}: ${got} in steps of ${q.grid}`); } }
+});
+test('a line on the heat names the place, and no advice there wants thinner insulation', () => {
+  // the ends too hot, and the tube cold: the red line and the advice looked opposed
+  const cold = setField(setField(SANDBOX, 'insulation', 6, true), 'endInsulation', 4, true), u = usualCheck(cold), heat = u.checks.find((c) => c.key === 'heat')!; assert.ok(!heat.pass); assert.ok(hotAtEnds(heat)); const words = u.notes.map((n) => n.text).join(' '); assert.ok(!/hinner insulation/.test(words), words);
+  const note = u.notes.find((n) => n.to?.size === 'endInsulation')!; assert.match(note.text, /hottest at the ends/); assert.match(note.text, /Behind the charge it gets to \d+ °C/); assert.ok(note.text.includes(note.word!)); assert.deepEqual(curesOf('heat', cold, 'case', true).map((c) => c.key), ['endInsulation']);
+  const other = setField(setField(SANDBOX, 'insulation', 1.5, true), 'endInsulation', 14, true), v = usualCheck(other), h2 = v.checks.find((c) => c.key === 'heat')!; assert.ok(!h2.pass); assert.ok(!hotAtEnds(h2)); assert.match(v.notes.map((n) => n.text).join(' '), /hottest behind the charge/); assert.ok(!v.notes.some((n) => /hinner insulation/.test(n.text))); assert.ok(!curesOf('heat', other, 'case', false).some((c) => c.key === 'endInsulation'));
+  const { endInsulation: _, ...plain } = cold; assert.deepEqual(curesOf('heat', plain as MotorDesign, 'case', true).map((c) => c.key), ['insulation', 'endInsulation'], 'where the ends follow the rest, both move the line');
 });

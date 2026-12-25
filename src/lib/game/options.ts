@@ -11,7 +11,7 @@ import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { MOUNTS, scaledMount } from './mount.ts';
 import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
 import { pinRoom } from './pins.ts';
-import { DIAMETERS, stepOf } from './span.ts';
+import { DIAMETERS, gridOf, stepOf } from './span.ts';
 import { CASE_METALS, familyOf, type Family, type Propellant } from './stock.ts';
 
 export type Part = 'motor' | 'plug' | 'case' | 'insulation' | 'charge' | 'propellant' | 'closure' | 'bolts' | 'seal' | 'throat' | 'cone' | 'grid';
@@ -153,17 +153,22 @@ export const offered = (c: Choice, d: MotorDesign, o?: Order): { option: Option;
 /** Options without words, as 'choice.option'. */
 export const wordless = () => CHOICES.flatMap((c) => c.options.filter((o) => !o.why || !o.price).map((o) => `${c.key}.${o.v}`));
 
-export interface SizeRow { key: string; label: string; unit: string; min: number; max: number; step: number; rare: boolean; shut?: string } // rare: folded away at first. shut: why it cannot be changed here
+export interface SizeRow { key: string; label: string; unit: string; min: number; max: number; step: number; grid?: number; rare: boolean; shut?: string } // grid: a typed number is kept to this, where the slider goes in larger steps. rare: folded away at first. shut: why it cannot be changed here
 const RARE = ['dome', 'domeWall', 'endInsulation', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma', 'fillet', 'rear.fillet', 'tubeA'], AFTER: Record<string, string> = { open: 'valleyD', fillet: 'open' };
 /** The sizes of a part, in the order of the grid. Read one with readSize, and set it with writeSize. */
 export function sizesOf(part: Part, d: MotorDesign, sandbox: boolean): SizeRow[] {
   const all = fieldsOf(d, true).filter((f) => f.part === part); for (const [key, after] of Object.entries(AFTER)) { const i = all.findIndex((f) => f.key === key); if (i < 0) continue; const [f] = all.splice(i, 1); all.splice(all.findIndex((q) => q.key === after) + 1, 0, f); }
-  return all.map((f) => { const [min, max] = rangeOf(f, d); return { key: f.key, label: f.label, unit: f.unit, min, max, step: stepOf(f, d), rare: RARE.includes(f.key), ...(f.sandbox && !sandbox ? { shut: f.key === 'caseOd' ? 'The customer fixed it' : 'Stock values in a contract' } : {}) }; });
+  return all.map((f) => { const [min, max] = rangeOf(f, d); return { key: f.key, label: f.label, unit: f.unit, min, max, step: stepOf(f, d), grid: gridOf(f, d), rare: RARE.includes(f.key), ...(f.sandbox && !sandbox ? { shut: f.key === 'caseOd' ? 'The customer fixed it' : 'Stock values in a contract' } : {}) }; });
 }
 export { getField as readSize, idOf };
 /** Sets a size, held to its range and step. A new diameter or length takes the nozzle with it. */
 export const writeSize = (d: MotorDesign, key: string, v: number, sandbox = true) => setField(d, key, v, sandbox, true);
 
+/** What a box says when it did not keep the number that was typed, or null when it did. `grid`: the steps in which the size is kept. */
+export function typedWords(typed: number, got: number, grid: number, unit: string): string | null {
+  const u = unit && ` ${unit}`, is = `${got}`.replace('-', '−'), by = Math.abs(got - typed); if (by < 1e-6) return null;
+  return by <= 0.51 * grid ? `Rounded to ${is}${u}: this size goes in steps of ${grid}${u}` : `${got < typed ? 'Not more' : 'Not less'} than ${is}${u} for this motor`;
+}
 /** What a size is in mm where the pane has it as a ratio: '169 mm'. Null for a size that is in mm already, or that is no length. */
 export function lengthOf(d: MotorDesign, key: string): string | null {
   const v = getField(d, key), of = ({ tubeL: d.caseOd, submerged: d.caseOd, 'rear.share': d.grainLength, dome: d.caseOd / 2 } as Record<string, number>)[key]; return of && Number.isFinite(v) ? `${+(v * of).toFixed(v * of < 20 ? 1 : 0)} mm` : null;
