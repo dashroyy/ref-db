@@ -7,7 +7,7 @@ import { hotWall } from './hotwall.ts';
 import { massOf } from './mass.ts';
 import type { Place } from './places.ts';
 import { orderOf, type Ask } from './helper.ts';
-import { endInsulOf, T_REF, fire, liningOd, propOf, strengths, type MotorDesign } from './motor.ts';
+import { endInsulOf, T_REF, fire, liningOd, propOf, sealOf, strengths, type MotorDesign } from './motor.ts';
 import { action, puffing, rangeNote } from './results.ts';
 import { BANDS, SPANS } from './usualbands.ts';
 
@@ -21,6 +21,13 @@ export const whereOf = (f: Figure): string => { const v = (x: number) => +x.toFi
 /** A sentence on why the motor is as good as it is. `word`: the words in it that lead to a choice or a size, `to`. */
 export interface Note { text: string; word?: string; to?: Place }
 
+/** Is a firing at this temperature outside the usual range of the O-ring? The firing does not depend on it, and no line of an order asks for it. */
+export const sealOutside = (d: MotorDesign, tempC: number) => { const s = sealOf(d); return tempC < s.min || tempC > s.max; };
+/** The same said at the check, for the days that the motor has to work on, so that it does not come as news after the firing. Null if the ring covers them. */
+export function sealNote(d: MotorDesign, o: { tCold: number; tHot: number }): Note | null {
+  if (!sealOutside(d, o.tCold) && !sealOutside(d, o.tHot)) return null; const s = sealOf(d), t = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`;
+  return { word: 'O-ring', to: { part: 'seal', choice: 'sealMat' }, text: `This check is for ${t(o.tCold)} to ${t(o.tHot)} °C. The usual range of the ${s.name.split(' ')[0]} O-ring is ${t(s.min)} to ${t(s.max)} °C. A leak is not simulated and no line asks for it, but a real one could leak in the ${sealOutside(d, o.tCold) ? 'cold' : 'heat'}.` };
+}
 /** Is the case hottest at the ends, and not behind the charge? Read from the working of a line on the heat of the case or of its outside. */
 export const hotAtEnds = (c?: Check) => /counts.*at the ends\./.test(c?.working[0] ?? '');
 /** The lines that both checks have, each at its place below. */

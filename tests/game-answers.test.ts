@@ -13,7 +13,8 @@ import { onTheStand } from '../src/lib/game/record.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
 import { tally, type LineKey } from '../src/lib/game/score.ts';
 import { moversOf, placesIn, valuesOf, type Place } from '../src/lib/game/places.ts';
-import { bandFor, usualCheck, whereOf, type Figure } from '../src/lib/game/usual.ts';
+import { SEALS } from '../src/lib/game/stock.ts';
+import { bandFor, sealNote, sealOutside, usualCheck, whereOf, type Figure } from '../src/lib/game/usual.ts';
 import { BANDS, PER_CELL, SPANS } from '../src/lib/game/usualbands.ts';
 import { wordFor } from '../src/lib/game/words.ts';
 import { besideGauges, gaugeLine, heatPairs, lowerSay } from '../src/game/twonumbers.ts';
@@ -95,4 +96,11 @@ test('a small motor that a contract scales up is not told that its charge is 160
   const by = (key: string) => toContract(buildTemplate(TEMPLATES.find((t) => t.key === key)!), CONTRACT).kept[0]; assert.match(by('bench'), /its charge stays 160 mm long, the shortest that is allowed/); assert.match(by('giant'), /its charge is now 2000 mm long instead of 8000 mm, the longest that is allowed/);
   // and its peak goes up at once although the charge gets no longer, so the reason beside the peak must not say that it does
   const d = buildTemplate(TEMPLATES.find((t) => t.key === 'bench')!), e = toContract(d, CONTRACT).design; assert.ok(e.grainLength / e.caseOd < d.grainLength / d.caseOd && review(e, undefined, CONTRACT).hot.peak > 1.15 * review(d, undefined, CONTRACT).hot.peak);
+});
+
+test('the check says it when the O-ring is outside its usual range on the days of the order, and it is a remark, not a line', () => {
+  const days = { tCold: -54, tHot: 71 }, fkm = OPENING, vmq: MotorDesign = { ...OPENING, sealMat: 'vmq' }; const n = sealNote(fkm, days)!; assert.ok(n.text.includes('−54 to +71 °C') && n.text.includes('FKM O-ring is −20 to +200 °C') && n.text.includes('not simulated')); assert.ok(n.text.includes(n.word!)); assert.deepEqual(n.to, { part: 'seal', choice: 'sealMat' });
+  assert.equal(sealNote(vmq, days), null); assert.equal(sealNote(fkm, { tCold: -20, tHot: 60 }), null, 'the end of the range is inside'); assert.ok(sealNote(fkm, { tCold: -21, tHot: 60 }));
+  for (const [k, s] of Object.entries(SEALS)) for (const T of [-60, -44, -20, 20, 71, 120]) assert.equal(sealOutside({ ...OPENING, sealMat: k }, T), T < s.min || T > s.max, `${k} at ${T}`); // the same rule as after a firing
+  const key = (d: MotorDesign) => usualCheck(d).checks.map((c) => [c.key, c.pass]); assert.deepEqual(key(fkm), key(vmq), 'the rubber moves no line of the check');
 });

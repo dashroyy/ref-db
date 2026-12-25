@@ -94,6 +94,7 @@ import { callHelp, callIs } from './callhelp.ts';
 import { besideGauges, heatPairs, lowerSay } from './twonumbers.ts';
 import { LOOKS, axisOf, explained, foreseen, gapOf, lastOf, lineOf, marksOf, meterAt, pathOf, readFor, runs, spanOf, standOf, whyApart, windowOf, type Line, type Look, type Stand as Taken } from './trace.ts';
 import { fileName, traceFile, type Source } from '../lib/game/files.ts';
+import { sealOutside } from '../lib/game/usual.ts';
 import { DELIVERED_KEY, allDelivered, putDelivered, readDelivered, type Delivered } from '../lib/game/delivered.ts';
 import { saveFile } from './savefile.ts';
 import { lotReport, lotRows } from '../lib/game/lot.ts';
@@ -785,7 +786,7 @@ function start() {
   };
   const table = (head: string[], rows: string[][]) => h('table', {}, h('tr', {}, ...head.map((c) => h('th', {}, c))), ...rows.map((r) => h('tr', {}, ...r.map((c, i) => h('td', { className: i ? 'n' : '' }, c)))));
   /** A remark when the motor was fired outside the usual range of its O-ring. The firing itself does not depend on it. */
-  const cold = () => { const s = sealOf(D), T = val('x-temp'); return T < s.min || T > s.max ? ` At ${T} °C the ${s.name.split(' ')[0]} O-ring was outside its usual range. That is not simulated, but a real one could have leaked.`.replace('-', '−') : ''; };
+  const cold = () => { const s = sealOf(D), T = val('x-temp'); return sealOutside(D, T) ? ` At ${T} °C the ${s.name.split(' ')[0]} O-ring was outside its usual range. That is not simulated, but a real one could have leaked.`.replace('-', '−') : ''; };
   const PAGES: Record<string, string> = { 'motor/case-sizing': 'Case sizing', 'motor/composite-cases': 'Composite cases', 'motor/closures': 'Closures', 'make/grain-flaws': 'Grain flaws', 'make/ndt': 'NDT' };
   const ownText = (f: Firing) => {
     const was = f.burst ? `${went(f)} at ${when(f)}, at ${f.burst.p.toFixed(1)} MPa.` : `${gone() ? 'As if the case had held' : 'Measured'}: a peak of ${taken!.report.peak.v.toFixed(1)} MPa and ${amount(taken!.report.impulse.v)} kN·s in ${taken!.report.action.v.toFixed(1)} s.`;
