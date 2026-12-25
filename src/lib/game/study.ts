@@ -2,7 +2,7 @@
 // functions of the bench (factsOf, review, usualCheck, planOf), so a step says what the bench would say of that motor. No sum is made here a second time, and no page is in here.
 //
 //   knobsOf(d, …), listsOf(d, …)      what can be varied on this motor
-//   valuesOf(knob, from, to, n)       the values of a size, on its own steps
+//   valuesOf(knob, from, to, n)       the values of a size, on its own steps; throughNow makes the present motor one of them
 //   spotsOf(ask)                      the motors of a study, the coarse picture first and then finer
 //   checkAt(ask, spot), planAt(…)     one motor of it: fired and checked, and then its batch planned, which takes twice as long
 //   failsOf, runsOf, edgeOf, sayOne   where a line is missed along a size, and in words
@@ -44,6 +44,8 @@ const onGrid = (v: number, grid: number) => +(Math.round(v / grid) * grid).toFix
 export function valuesOf(k: Knob, from: number, to: number, n: number): number[] {
   const a = held(Math.min(from, to), k), b = held(Math.max(from, to), k), out = new Set<number>(), m = Math.max(2, Math.round(n)); for (let i = 0; i < m; i++) out.add(onGrid(a + ((b - a) * i) / (m - 1), k.grid)); return [...out].sort((p, q) => p - q);
 }
+/** The same steps, with the present motor as one of them: the step nearest to it takes its place. So the marker of the bench stands on a motor that was fired. */
+export function throughNow(xs: number[], now: number): number[] { if (xs.length < 3 || now <= xs[0] || now >= xs[xs.length - 1] || xs.includes(now)) return xs; let n = 1; for (let i = 1; i < xs.length - 1; i++) if (Math.abs(xs[i] - now) < Math.abs(xs[n] - now)) n = i; return xs.map((x, i) => (i === n ? now : x)); }
 /** Where a study starts: a fifth to both sides of the present value, and for a number of things all that there can be, up to 24. */
 export function spanFor(k: Knob, share = 0.2): [number, number] {
   if (k.key === 'tempC') return [-40, 60]; if (k.key === 'qty') return [1, Math.max(24, 2 * k.now)]; if (k.whole) { const w = 12 * k.grid; return [held(k.now - w, k), held(k.now + w, k)]; }
@@ -117,7 +119,7 @@ export function resultsFor(a: Pick<Ask, 'sandbox' | 'terms'>, checks: Pick<Check
     r('Firing at 20 °C', 'peak', 'Peak pressure', 'MPa', 2), r('Firing at 20 °C', 'thrust', 'Peak thrust', 'kN', 2), r('Firing at 20 °C', 'mean', 'Mean thrust', 'kN', 2), r('Firing at 20 °C', 'total', 'Impulse', 'kN·s', 1, 'more'), r('Firing at 20 °C', 'time', 'Action time', 's', 2), r('Firing at 20 °C', 'isp', 'Specific impulse', 's', 1, 'more'), r('Firing at 20 °C', 'even', 'Burning area, max ÷ min', '', 2, 'less'),
     ...checks.filter((c) => !(c.key in SAME)).map((c): Result => ({ key: `c.${c.key}`, label: c.label, ...(NOTE[c.key] ? { about: NOTE[c.key] } : {}), unit: UNIT[c.key] ?? '', group: 'Lines of the check', k: PLACES[c.key] ?? 2, lines: [c.key], better: c.better })),
     r('Motor', 'mass', 'Mass', 'kg', 2, 'less'), r('Motor', 'prop', 'Propellant', 'kg', 2), r('Motor', 'share', 'Propellant ÷ mass', '%', 1, 'more'), r('Motor', 'length', 'Length', 'mm', 0),
-    r(`Batch of ${a.terms.qty}`, 'cost', 'Cost of one', '£', 0, 'less', true), r(`Batch of ${a.terms.qty}`, 'days', 'Days', 'days', 0, 'less', true), r(`Batch of ${a.terms.qty}`, 'lost', 'Motors lost', '%', 1, 'less', true), ...(a.sandbox ? [] : [r(`Batch of ${a.terms.qty}`, 'points', 'Points on paper', '', 1, 'more', true)]),
+    r(`Batch of ${a.terms.qty}`, 'cost', 'Cost of one', '£', 0, 'less', true), r(`Batch of ${a.terms.qty}`, 'days', 'Days', '', 0, 'less', true), r(`Batch of ${a.terms.qty}`, 'lost', 'Motors lost', '%', 1, 'less', true), ...(a.sandbox ? [] : [r(`Batch of ${a.terms.qty}`, 'points', 'Points on paper', '', 1, 'more', true)]),
   ];
 }
 /** The first ticks of a study: what an engineer looks at first. */

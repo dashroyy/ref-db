@@ -1022,7 +1022,7 @@ function start() {
   const ways: Record<Way, () => void> = {
     order: () => { toBench(); if (panel.sandbox) $('m-contract').click(); $('card').scrollIntoView({ block: 'start' }); $('order-t').focus({ preventScroll: true }); showAt($('card')); }, check: () => { toBench(); if (panel.sandbox) $('m-contract').click(); at('#b-check'); },
     part: () => { toBench(); pick('case'); toRows(); if (!phone()) $('props').querySelector<HTMLElement>('input, .open')?.focus({ preventScroll: true }); showAt($('props')); }, port: () => { toBench(); pick('charge'); toRows(true); panel.picker.open('port'); }, inside: () => { toBench(); at('#v-studio'); }, make: () => go('make'), range: () => go('range'),
-    numbers: () => report.open('results'), start: () => start_.open(), board: () => board.open(), learn: () => learn.open(), find: () => { toBench(); at('#find'); }, tour: () => guide.open(),
+    study: () => study.open('move'), numbers: () => report.open('results'), start: () => start_.open(), board: () => board.open(), learn: () => learn.open(), find: () => { toBench(); at('#find'); }, tour: () => guide.open(),
   }, howto = makeHowto((way) => ways[way]()); $('b-guide').onclick = () => howto.open();
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });

@@ -10,7 +10,11 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { CALL_SHARE, compare, weighed } from '../src/lib/game/score.ts';
 import { factsOf, swap } from '../src/lib/game/swap.ts';
 import { usualCheck } from '../src/lib/game/usual.ts';
-import { BASE, alsoOf, barsOf, bestOf, blocky, checkAt, contourOf, failsOf, filled, holdsFor, knobsOf, listsOf, motorAt, planAt, resultsFor, runsOf, say, sayOne, sayTwo, spanFor, spotsOf, stepsBy, turnedOf, valuesOf, type Ask, type Step } from '../src/lib/game/study.ts';
+import { failsAt, ticksOf, bandsOf } from '../src/game/studydraw.ts';
+import { studyFile, type Source } from '../src/lib/game/files.ts';
+import { entriesOf } from '../src/game/find.ts';
+import { readFileSync } from 'node:fs';
+import { BASE, alsoOf, barsOf, bestOf, blocky, checkAt, contourOf, drawnMargin, failsOf, filled, holdsFor, knobsOf, listsOf, motorAt, planAt, resultsFor, runsOf, say, sayOne, sayTwo, spanFor, spotsOf, stepsBy, tableOf, throughNow, turnedOf, valuesOf, type Ask, type Step } from '../src/lib/game/study.ts';
 
 const ask = (d: MotorDesign, sandbox: boolean, q: Partial<Ask>, order: Order = CONTRACT): Ask => ({ kind: 'one', d, sandbox, order, asked: null, terms: termsOf(sandbox ? 12 : null, order), mixes: [], hold: 'none', ...q });
 const knob = (d: MotorDesign, key: string, sandbox = true) => knobsOf(d, sandbox, { temp: true, qty: 12 }).find((k) => k.key === key)!;
@@ -103,4 +107,31 @@ test('the best of the motors that pass is one that passes', () => {
 
 test('what went along with a size is told, and the size itself is not', () => {
   const k = knobsOf(SANDBOX, true), a = ask(SANDBOX, true, { x: { key: 'valleyD', values: [118] } }), s = checkAt(a, { i: 0, j: 0 }), also = alsoOf(a, s, k); assert.ok(also.some((w) => /^Tip diameter 120 to 124/.test(w)), also.join('; ')); assert.ok(!also.some((w) => /^Valley/.test(w))); const b = ask(SANDBOX, true, { x: { key: 'bolts.n', values: [20] } }); assert.deepEqual(checkAt(b, { i: 0, j: 0 }).d, setBolts(SANDBOX, { n: 20 })); assert.deepEqual(alsoOf(b, checkAt(b, { i: 0, j: 0 }), k), []);
+});
+
+test('the present motor is one of the steps, and the ends stay', () => {
+  assert.deepEqual(throughNow([-40, -36, 18, 22, 60], 20), [-40, -36, 20, 22, 60]); assert.deepEqual(throughNow([1, 2, 3], 2), [1, 2, 3]); assert.deepEqual(throughNow([1, 3, 5], 1.2), [1, 1.2, 5]); assert.deepEqual(throughNow([1, 3, 5], 9), [1, 3, 5]); assert.deepEqual(throughNow([1, 5], 2), [1, 5]);
+  for (const k of knobsOf(SANDBOX, true, { temp: true, qty: 12 })) { const xs = throughNow(valuesOf(k, ...spanFor(k), 25), k.now); assert.ok(xs.includes(k.now), k.key); assert.deepEqual(xs, [...new Set(xs)].sort((a, b) => a - b), k.key); }
+});
+
+test('a motor that bursts on the hottest day draws no limit of its impulse, but its line stays missed', () => {
+  const o = ask(DRAFT, false, { x: { key: 'wall', values: [0.4] } }), s = checkAt(o, { i: 0, j: 0 }); assert.ok(s.broke, 'it bursts'); assert.equal(s.lines.find((l) => l.key === 'burst')!.pass, false); const l = s.lines.find((q) => q.key === 'impulse')!; assert.equal(l.pass, false);
+  close(drawnMargin(s, 'impulse')!, (s.v.total - l.need) / l.need, 1e-12, 'as of a case that holds'); assert.equal(drawnMargin(s, 'burst'), s.lines.find((q) => q.key === 'burst')!.m); assert.equal(drawnMargin(s, 'none'), undefined); const whole = checkAt(ask(DRAFT, false, { x: { key: 'wall', values: [3] } }), { i: 0, j: 0 }); assert.ok(!whole.broke); for (const q of whole.lines) assert.equal(drawnMargin(whole, q.key), q.m);
+});
+
+test('the table of a study has every motor on a line, with a unit in every head that has one', () => {
+  const k = knobsOf(DRAFT, false), a = ask(DRAFT, false, { kind: 'two', x: { key: 'throatD', values: [44, 48] }, y: { key: 'wall', values: [0.8, 1] } }), base = { ...checkAt(a, BASE) }, steps = [[1, 1], [0, 0], [1, 0], [0, 1]].map(([i, j]) => { const s = checkAt(a, { i, j }); return { ...s, v: { ...s.v, ...planAt(a, { i, j }, s) } }; }), lines = linesOf(CONTRACT, DRAFT), rs = resultsFor(a, lines), t = tableOf(a, k, rs, Object.fromEntries(lines.map((l) => [l.key, l.label])), base, steps);
+  assert.equal(t.rows.length, 5); for (const r of t.rows) assert.equal(r.length, t.head.length); assert.deepEqual(t.rows.slice(1).map((r) => r.slice(0, 2)), [[44, 0.8], [48, 0.8], [44, 1], [48, 1]]); assert.deepEqual(t.head.slice(0, 3), ['Throat diameter (mm)', 'Wall (mm)', 'peak pressure (MPa)']); assert.equal(t.rows[2][2], +steps[2].v.peak.toPrecision(8)); assert.ok(t.head.includes('cost of one (GBP)'));
+  const src: Source = { d: DRAFT, motor: '=cmd(1), "x"', company: 'A; B', whose: '0-demo, Boost', which: 'As drawn', day: '2026-12-01', site: 'https://example.org/', tempC: 20, outside: 0.101325 } as Source, text = studyFile(src, 'Throat × wall', { ...t, rows: [...t.rows, ['=1+1, "a"\nb', ...t.rows[1].slice(1)]] }), body = text.trimEnd().split('\n').filter((l) => !l.startsWith('#')); assert.equal(body.length, 7); for (const l of text.split('\n').filter((q) => q.startsWith('#'))) assert.doesNotMatch(l, /[,;"]/, l);
+  for (const l of body) { assert.equal(l.replace(/"(?:[^"]|"")*"/g, 'q').split(',').length, t.head.length, l); assert.doesNotMatch(l, /^"?[=@+]/, 'no spreadsheet runs it'); }
+});
+
+test('the axes have round numbers, a map at most twelve bands, and a number of things has nothing between two steps', () => {
+  for (const [a, b] of [[0, 1], [42.3, 61.7], [-40, 60], [16950, 17230], [0.0012, 0.0019], [1.0000, 1.0001]]) { const B = bandsOf(a, b, 2); assert.ok(B.n >= 5 && B.n <= 12, `${a} to ${b}: ${B.n}`); assert.ok(B.from <= a + 1e-9 && B.from + B.n * B.step >= b - 1e-9); const T = ticksOf(a, b, 6); assert.ok(T.v.length >= 2 && T.v.length <= 7); for (const v of T.v) assert.ok(v >= a - 1e-9 && v <= b + 1e-9 && Math.abs(Number(v.toFixed(T.k)) - v) < 1e-9 * Math.max(1, Math.abs(v)), `${v} with ${T.k} places`); }
+  assert.ok(bandsOf(5, 5, 1).n >= 1); assert.deepEqual(failsAt([1, 2, 3, 4], [-1, -0.1, 0.2, -1], true), [[1, 2.5], [3.5, 4]]); assert.deepEqual(failsAt([1, 2, 3], [undefined, 1, 0], true), []); assert.deepEqual(failsAt([0, 1], [-1, 1], false), [[0, 0.5]]);
+});
+
+test('the search and the page lead to it, and the window never says which way a missed line is met', () => {
+  const page = readFileSync('src/pages/game/index.astro', 'utf8'), look = readFileSync('src/game/looktest.ts', 'utf8'), win = readFileSync('src/game/study.ts', 'utf8'); assert.equal(entriesOf(SANDBOX, null).filter((e) => e.study).length, 1); for (const w of ['sensitivity', 'carpet', 'sweep', 'design study']) assert.ok(entriesOf(DRAFT, CONTRACT).find((e) => e.study)!.words.includes(w), w); assert.match(page, /id="b-study"/); assert.match(look, /\$\('b-study'\)\.onclick/);
+  assert.doesNotMatch(win, /would meet|rival/i); const ids = [...win.matchAll(/id: '([\w-]+)'/g)].map((m) => m[1]); for (const id of ids) assert.ok(!page.includes(`id="${id}"`), `${id} is on the page already`); // two elements with one id: the wrong one answers
 });
