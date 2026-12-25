@@ -18,6 +18,27 @@ export interface Change {
 const D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: D25, pages: ['materials/datasheet'], title: 'Reference numbers that belong to another alloy',
+    before: 'Ten numbers in the equivalence table were wrong or named another alloy: UNS K11562 for 15CDV6, K12043 for S355, A03560 for A356, M16611 for ZK61A, only R56401 for Ti-6Al-4V ELI, 3.4144 for 7010, 3.7194 for Ti-3Al-2.5V, 1.6354 with the name X3NiCoMoTi18-9-5 for maraging 300, MAG-S-1101 for AZ31B and BS HR 55 for alloy 901.',
+    now: 'No UNS number for 15CDV6 and S355, A13560 for A356, M16610 for ZK61A, R56407 for Ti-6Al-4V ELI (R56401 is the number of the surgical grade), 3.4394 for 7010, 3.7195 for Ti-3Al-2.5V, 1.6358 or 1.6354 with the name X2NiCoMo18-9-5 for maraging 300, MAG-S-1110 for AZ31B and BS HR 53 for alloy 901.' },
+  { date: D25, side: 'unsafe', pages: ['materials/datasheet'], title: 'Ultimate strength of S355',
+    before: 'The library gave 510 MPa, which is inside the range of the standard and not its lower end.', now: '470 MPa, the least value of the range 470 to 630 MPa.' },
+  { date: D25, pages: ['materials/datasheet'], title: 'Density of some stainless steels, HR-1, GRX-810 and C17200',
+    before: 'The library had 8.0 g/cm³ for 304L, 321, 347, 301 and 303, beside 7.9 for 304. The density register had 7.98 for HR-1, 8.2 for GRX-810 and 8.25 for C17200.',
+    now: '7.9 g/cm³ for the whole 304 family, 8.07 for HR-1, 8.44 for GRX-810 and 8.36 for aged C17200, the same in the library and in the register.' },
+  { date: D25, pages: ['materials/datasheet'], title: 'What the strength on the datasheet is',
+    before: 'The page called every strength typical. The caption of the hot curves promised a short time at heat, also for eight aluminium alloys whose source does not give the time.',
+    now: 'The page says that some strengths are the minimum of a specification, and fourteen much-used alloys name which it is. The caption says where the source gives no time.' },
+  { date: D25, side: 'unsafe', pages: ['joints/thread-data'], title: 'Small tap drills, and what the bolt loads are based on',
+    before: 'Nothing said that 23 of the Unified tap drills are smaller than the least minor diameter of the nut thread. The note at the 220 ksi bolts said that the 180 ksi table uses another area. The heads of socket screws were for plain heads only.',
+    now: 'A note says for which use those drills are too small. Both bolt tables use the area at the pitch diameter, so the load is up to 13% above the strength times the stress area. Knurled heads are named: 16.27 mm for M10 in place of 16 mm.' },
+  { date: D25, pages: ['drawing/fits-and-limits', 'drawing/standards', 'drawing/drawing-frame'], title: 'ISO 2768-1 and other standards that were replaced',
+    before: 'ISO 2768-1:1989 and ISO 9001:2015 were shown as current, and some documents had a wrong designation, such as “BS EN ISO 261”.',
+    now: 'ISO 2768:2026 replaced part 1 in November 2026 and ISO 9001:2026 came in September 2026. The page has the list of what replaced what, and says to write the year in the note of a drawing.' },
+  { date: D25, side: 'unsafe', pages: ['drawing/surface-finish'], title: 'Which rule a roughness without a sign means',
+    before: 'The page said only that some defaults changed with ISO 21920.', now: 'On a drawing to ISO 1302, “Ra 0.4” means the 16% rule. On a drawing to ISO 21920-1 it means the max rule.' },
+  { date: D25, pages: ['drawing/fits-and-limits'], title: 'K holes above grade 8, and limits that were rounded',
+    before: 'The tool gave K9 to K12 holes at all sizes. The clearance of 25 H6/js5 was shown as 5 to 18 µm.', now: 'ISO 286 has K9 and above only up to 3 mm, and the tool says so. The clearance is 4.5 to 17.5 µm.' },
   { date: D25, side: 'unsafe', pages: ['drawing/design-guides'], title: 'Bend radius of 2024-T3 and 7075-T6 sheet',
     before: 'The guide and the tool gave 2 to 4 times the thickness, the same as for 6082-T6. A bend at 4t in 7075-T6 was called safe, but it can crack.',
     now: '4 to 5 times the thickness for 2024-T3, and 4.5 to 7 times for 7075-T6.' },
@@ -149,7 +170,7 @@ export const CHANGES: Change[] = [
 ];
 
 /** The newest correction of a page and how many there are, or undefined. */
-export function lastChecked(page: string): { date: string; n: number } | undefined {
+export function lastCorrected(page: string): { date: string; n: number } | undefined {
   const own = CHANGES.filter((c) => c.pages.includes(page));
   return own.length ? { date: own.map((c) => c.date).sort().at(-1)!, n: own.length } : undefined;
 }

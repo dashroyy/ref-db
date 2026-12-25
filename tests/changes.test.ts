@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CHANGES, day, lastChecked } from '../src/data/changes.ts';
+import { CHANGES, day, lastCorrected } from '../src/data/changes.ts';
 import { route } from '../src/data/zones.mjs';
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8'));
@@ -20,8 +20,8 @@ test('each correction says what the page showed and what is right, on pages that
 });
 
 test('the foot of a page has the day of its newest correction, and nothing without one', () => {
-  assert.deepEqual(lastChecked('drawing/design-guides'), { date: '2026-12-25', n: CHANGES.filter((c) => c.pages.includes('drawing/design-guides')).length });
-  assert.equal(lastChecked('start/calculators'), undefined); assert.equal(day('2026-12-05'), '5 December 2026');
+  assert.deepEqual(lastCorrected('drawing/design-guides'), { date: '2026-12-25', n: CHANGES.filter((c) => c.pages.includes('drawing/design-guides')).length });
+  assert.equal(lastCorrected('start/calculators'), undefined); assert.equal(day('2026-12-05'), '5 December 2026');
 });
 
 test('the numbers that the entries name as right are the numbers of the pages', () => {
