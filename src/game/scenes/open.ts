@@ -111,7 +111,9 @@ const sides = (p: Pens, show: number, w = 70) => p.at(show, () => { for (const [
 function medalAt(p: Pens, x: number, y: number, s: number) { const g = p.g, poly = (q: number[], c: string) => { g.beginPath(); for (let i = 0; i < q.length; i += 2) if (i) g.lineTo(q[i], q[i + 1]); else g.moveTo(q[i], q[i + 1]); g.closePath(); g.fillStyle = c; g.fill(); }; g.save(); g.translate(x, y); g.scale(s, s); g.translate(-24, -32); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 18; g.shadowOffsetY = 6; poly([12, 2, 22, 2, 27, 19, 19, 24], '#a2392a'); poly([36, 2, 26, 2, 21, 19, 29, 24], '#a2392a'); g.shadowColor = 'transparent'; poly([15.5, 2, 18.5, 2, 24.1, 21, 21.6, 22.5], '#e9e4da'); poly([32.5, 2, 29.5, 2, 23.9, 21, 26.4, 22.5], '#e9e4da');
   g.beginPath(); g.arc(24, 39, 18, 0, 7); g.fillStyle = '#e3b341'; g.fill(); g.strokeStyle = '#a3761a'; g.lineWidth = 2; g.stroke(); g.beginPath(); g.arc(24, 39, 14, 0, 7); g.strokeStyle = 'rgba(255,240,190,0.8)'; g.lineWidth = 1; g.stroke(); poly(Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 4.6 : 10.6, a = (i * Math.PI) / 5; return [24 + r * Math.sin(a), 39 - r * Math.cos(a)]; }).flat(), '#fff0be'); g.restore(); }
 
-export const openScene = (near = false): Scene => ({
+/** What takes time is worked out before the first picture, so that no part begins with a hitch. */
+const ready = () => { checked(); firingOf(SHORT); firingOf(GOOD); outlines(); skinOf(); };
+export const openScene = (near = false): Scene => (ready(), {
   key: 'open', seconds: SECONDS, still: PARTS[1].still, alt: 'The game in half a minute. A customer orders eight motors. The motor is drawn and comes apart into case, charge, insulation and nozzle. A check turns one line of the order red, the motor is made longer, and the line turns green. It burns on the test range and draws its thrust. Eight motors leave through the door, and a gold medal lands.',
   draw(p) { const { t } = p; let i = PARTS.length - 1; while (i && t < PARTS[i].at) i--; p.sheet(false); [order, design, check, fires, delivers][i](p, t - PARTS[i].at, near); },
 });
