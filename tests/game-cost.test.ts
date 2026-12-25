@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { LOOK_MOTOR, fire } from '../src/lib/game/motor.ts';
 import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION } from '../src/lib/game/stock.ts';
 import { CHOICES, SANDBOX, burnBackOf, choose, fieldsOf, getField, randomDesign, rangeOf, setField, setPort, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
-import { CASE, CLOSURE, HOT, INSUL, costOf, roughly } from '../src/lib/game/cost.ts';
+import { JOINT, threadCost, CASE, CLOSURE, HOT, INSUL, costOf, roughly } from '../src/lib/game/cost.ts';
 import { GAME_NOTE } from '../src/lib/game/make.ts';
 import { stepsOf } from '../src/lib/game/plan.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
@@ -37,4 +37,9 @@ test('a sandbox design goes to the contract with its materials, and only the dia
   const hot = toContract(setField(SANDBOX, 'r7', 11, true)); assert.equal(hot.design.burn, undefined); assert.equal(hot.kept.length, 1);
   let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 60; i++) { const from = randomDesign(r), { design: q } = toContract(from); assert.equal(q.caseOd, 200); assert.equal(q.caseMat, from.caseMat); assert.equal(q.propellant, from.propellant); assert.equal(q.port.kind, from.port.kind); for (const f of fieldsOf(q, false)) { const [a, b] = rangeOf(f, q), v = getField(q, f.key); assert.ok(v >= a - 0.06 && v <= b, `${f.key} ${v}`); } const g = fire(q, { tempC: 20, holds: true }, burnBackOf(q, 120)); assert.ok(Number.isFinite(g.impulse) && g.impulse > 0); assert.deepEqual(toContract(q), { design: q, kept: [] }); }
+});
+
+test('a thread on a very wide or a very narrow case has a price in proportion, and that of every contract stays as it was', () => {
+  for (const od of [110, 150, 200, 310, 400]) assert.equal(threadCost(od / 200), JOINT.thread * (od / 200) ** 3, `${od} mm`); assert.equal(threadCost(2 + 1e-9) > threadCost(2), true); assert.ok(threadCost(2.001) / threadCost(2) < 1.002, 'no step at 400 mm');
+  assert.equal(threadCost(5), 25000); assert.equal(threadCost(0.2), 80); let last = 0; for (let od = 40; od <= 1000; od += 10) { const c = threadCost(od / 200); assert.ok(c >= last); last = c; }
 });
