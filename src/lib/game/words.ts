@@ -69,7 +69,7 @@ export const WORDS: Record<string, string> = {
   Case: 'The hottest that the case gets behind the insulation, against the limit for its material.',
   'Case good to': 'The limit used here for this case. Above it the metal, or the resin of a wound case, loses too much strength.',
   // the charge
-  'How it is held': 'What joins the charge to the case. Most charges are cast straight into the case and bonded to its wall. One that is made beside the case is put in later: loose in a sleeve, or potted. It decides how much propellant fits, what the wall feels in the burn, and which jobs in the shop can go on side by side.',
+  'How it is held': 'What joins the charge to the case. Most are cast straight in and bonded to the wall. One that is made beside the case goes in later: loose in a sleeve, or potted. It decides how much propellant fits, how warm the wall gets and how many days it takes.',
   Sleeve: 'The thin shell that a loose charge comes in. It keeps the outside of the charge from burning, and it takes room from the propellant.',
   'Gap round the sleeve': 'Room to slide the charge in, on the radius. Warm gas stands in it from ignition, so the insulation begins to heat before the flame gets there.',
   Filler: 'The soft layer that closes the ring round a potted charge. In the heat it counts for half its thickness of insulation: a game value.',
