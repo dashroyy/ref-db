@@ -56,7 +56,8 @@ One visit costs one request, and each twenty dots another one. The room sleeps i
 
 ## What it keeps
 
-- The name and the logo of the company, its points for each day, and a short code that tells one motor from another. The time of the
+- The name and the logo of the company, its points for each day, the motor behind them, and a short code that tells one motor from
+  another. Nobody else is given the motor before its week is over, and it is kept without the name that the player gave it. The time of the
   points is kept too, because of two companies with the same points the first one stands first, but nobody can see it.
 - A hash of a random key that stands in the player's browser. No account, no email address, no internet address. Cloudflare's log of every
   visit would keep the address for some days, so it is off (`invocation_logs` in `wrangler.jsonc`), and only errors are written down.

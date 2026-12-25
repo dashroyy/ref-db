@@ -23,6 +23,7 @@ export class League {
     this.sql = sql; this.build = build; // `key` is the hash of a secret that only the player's browser has. No address, no mail, nothing else about a person
     sql('CREATE TABLE IF NOT EXISTS company (key TEXT PRIMARY KEY, tag TEXT NOT NULL, name TEXT NOT NULL, folded TEXT NOT NULL UNIQUE, mark TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL)');
     sql('CREATE TABLE IF NOT EXISTS result (week TEXT, key TEXT, day INTEGER, points REAL NOT NULL, motor TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (week, key, day)) WITHOUT ROWID');
+    sql('CREATE TABLE IF NOT EXISTS motor (week TEXT, key TEXT, day INTEGER, design TEXT NOT NULL, PRIMARY KEY (week, key, day)) WITHOUT ROWID'); // the motor behind each result. Nobody else sees it before its week is over
     sql('CREATE TABLE IF NOT EXISTS drawn (code TEXT, build TEXT, text TEXT NOT NULL, PRIMARY KEY (code, build)) WITHOUT ROWID');
   }
 
@@ -36,7 +37,7 @@ export class League {
   /** Once a day, and when a new version starts: the order of today and of tomorrow are drawn before anyone asks, and what is old goes. */
   daily(now: number) {
     for (const t of [now, now + DAY]) { const { level, seed } = dailyOf(dateOf(t)); this.order({ level, seed, code: codeFor(level, seed) }); }
-    const from = dateOf(Date.parse(weekOf(dateOf(now))) - (KEPT_WEEKS - 1) * 7 * DAY); this.sql('DELETE FROM result WHERE week < ?', from); this.sql('DELETE FROM drawn WHERE build <> ?', this.build);
+    const from = dateOf(Date.parse(weekOf(dateOf(now))) - (KEPT_WEEKS - 1) * 7 * DAY); for (const kept of ['result', 'motor']) this.sql(`DELETE FROM ${kept} WHERE week < ?`, from); this.sql('DELETE FROM drawn WHERE build <> ?', this.build);
     for (const c of this.sql("SELECT key, name, folded FROM company WHERE name <> ''")) { const like = folded(String(c.name)); if (like !== c.folded) this.sql('UPDATE OR IGNORE company SET folded = ? WHERE key = ?', like, String(c.key)); } // this version may compare names in another way
     const idle = 'seen < ? AND key NOT IN (SELECT key FROM result)', then = now - 7 * DAY; this.sql(`DELETE FROM company WHERE hidden = 0 AND ${idle}`, then); this.sql(`${BARE} AND ${idle}`, then); this.held.clear(); // a company without a result keeps its name from the others for a week
   }
@@ -71,14 +72,14 @@ export class League {
     const week = weekOf(dateOf(now)), day = daysOf(week).indexOf(slot.date), was = this.sql('SELECT points, motor FROM result WHERE week = ? AND key = ? AND day = ?', week, key, day)[0], id = (await hash(this.build + idOf(d))).slice(0, 24); /* another version can give the same motor other points */ let points = Number(was?.points ?? 0);
     if (was?.motor !== id) {
       const lately = (this.judged.get(key) ?? []).filter((t) => t > now - 36e5); if (lately.length >= 60) throw new No(429, 'That is a lot of motors in one hour. Please try again later.'); this.judged.set(key, [...lately, now]); if (this.judged.size > 5000) this.judged.clear();
-      points = judge(o, d); if (points > Number(was?.points ?? 0)) { this.sql('INSERT INTO result VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET points = excluded.points, motor = excluded.motor, at = excluded.at WHERE excluded.points > points', week, key, day, points, id, now); /* only ever upwards */ this.held.delete(week); }
+      points = judge(o, d); if (points > Number(was?.points ?? 0)) { this.sql('INSERT INTO result VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET points = excluded.points, motor = excluded.motor, at = excluded.at WHERE excluded.points > points', week, key, day, points, id, now); /* only ever upwards */ const { name: _, mixName: _m, ...bare } = d; this.sql('INSERT OR REPLACE INTO motor VALUES (?, ?, ?, ?)', week, key, day, JSON.stringify(bare)); /* without the player's own words */ this.held.delete(week); }
     }
     const all = placed(this.rows(week)), mine: Place | undefined = all.find((r) => r.tag === tag); return { points, best: Math.max(points, Number(was?.points ?? 0)), total: mine?.points ?? sumOf([]), place: mine?.place ?? 0, count: all.length };
   }
   /** The company leaves the table, and all that was kept of it is deleted. */
   async leave(q: Record<string, unknown>) {
     const key = await keyOf(q.token), known = this.sql('SELECT hidden FROM company WHERE key = ?', key)[0]; if (!known) return; // nobody: the results of the others need not be read again
-    this.sql('DELETE FROM result WHERE key = ?', key); this.sql(known.hidden ? `${BARE} AND key = ?` : 'DELETE FROM company WHERE key = ?', key); this.judged.delete(key); this.held.clear();
+    for (const kept of ['result', 'motor']) this.sql(`DELETE FROM ${kept} WHERE key = ?`, key); this.sql(known.hidden ? `${BARE} AND key = ?` : 'DELETE FROM company WHERE key = ?', key); this.judged.delete(key); this.held.clear();
   }
   /** For the owner of the site: take a company off the table, or put it back. */
   hide(tag: string, hidden: boolean) { this.sql('UPDATE company SET hidden = ? WHERE tag = ?', hidden ? 1 : 0, tag); this.held.clear(); return this.sql('SELECT tag, name, hidden FROM company WHERE tag = ?', tag)[0] ?? null; }

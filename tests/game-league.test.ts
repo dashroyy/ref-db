@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { weekOf } from '../src/lib/game/company.ts';
 import { COUNTED, LATER, NEVER, daysOf, endOf, judge, motorFor, placed, slotFor, slotsOf, sumOf, type Row } from '../src/lib/game/league.ts';
 import { GENERATOR } from '../src/lib/game/orders.ts';
-import { choose, setField } from '../src/lib/game/contract.ts';
+import { choose, setField, readDesign } from '../src/lib/game/contract.ts';
 import { drawOrder } from '../src/lib/game/desk.ts';
 import { scoreOf } from '../src/lib/game/score.ts';
 
@@ -43,6 +43,8 @@ test('the service: honest points, one row for each company, and what it refuses'
   const bad = setField(good, 'wall', good.wall / 2), worse = await L.result({ ...q, design: bad }, now + 1); assert.equal(worse.points, 0); assert.equal(worse.total, honest); assert.equal(worse.best, honest);
   // the same motor again is not worked out again
   const n = L.judged.get([...L.judged.keys()][0])!.length; await L.result(q, now + 2); assert.equal(L.judged.get([...L.judged.keys()][0])!.length, n);
+  // the motor behind the points is kept, without the player's own words, and the one that brought nothing is not
+  const kept = () => sql('SELECT week, day, design FROM motor ORDER BY day').map((m) => ({ ...m, design: JSON.parse(String(m.design)) })), { name: _own, ...plain } = readDesign(good)!; assert.deepEqual(kept(), [{ week: '2026-12-21', day: 3, design: JSON.parse(JSON.stringify(plain)) }]);
   // another company: the same name in other letters is taken, and the days add up
   await no({ token: you, name: 'TIN-SHED  röckets' }, 409); const o2 = drawOrder(mon.level, mon.seed).o, two = await L.result({ ...q, token: you, name: 'Vale & Sons', code: mon.code, design: o2.rival.design }, now + 3); assert.equal(two.count, 2); const three = await L.result({ ...q, token: you, name: 'Vale & Sons' }, now + 4); assert.equal(three.place, 1); assert.equal(three.total, sumOf([judge(o2, o2.rival.design), honest]));
   const t = L.table(now); assert.deepEqual(t.rows.map((r) => r.name), ['Vale & Sons', 'Tin Shed Rockets']); assert.deepEqual(Object.keys(t.rows[0]).sort(), ['days', 'mark', 'name', 'place', 'points', 'tag'], 'nothing else about a company, not even when it was last there'); assert.ok(!JSON.stringify(t).includes(me)); assert.equal(t.last, null);
@@ -54,7 +56,7 @@ test('the service: honest points, one row for each company, and what it refuses'
   sql('UPDATE drawn SET text = ? WHERE code = ?', '{"old":true}', thu.code); const N = new League(sql, 'next'); assert.ok(N.blank && !L.blank); assert.deepEqual(N.order(thu), JSON.parse(JSON.stringify(o))); assert.ok(!N.blank); assert.equal((await N.result({ ...q, name: 'Tin Shed Motors' }, now)).total, honest); N.daily(now); assert.equal(sql("SELECT * FROM drawn WHERE build = ''").length, 0); assert.ok(L.blank);
   // on Monday the table is empty, and shows who won
   const next = L.table(at('2026-12-28T00:00:01Z')); assert.equal(next.count, 0); assert.deepEqual(next.last?.rows.map((r) => [r.place, r.name]), [[1, 'Vale & Sons'], [2, 'Tin Shed Motors']]);
-  await L.leave({ token: me }); assert.equal(L.table(now).count, 1); assert.equal(sql('SELECT * FROM company').length, 1); L.daily(at('2027-03-01T00:00Z')); assert.equal(sql('SELECT * FROM result').length + sql('SELECT * FROM company').length, 0, 'old weeks and their companies are deleted');
+  assert.equal(kept().length, 3); await L.leave({ token: me }); assert.equal(L.table(now).count, 1); assert.equal(sql('SELECT * FROM company').length, 1); assert.deepEqual(kept().map((m) => m.day), [0, 3], 'the motors go with their company'); L.daily(at('2027-03-01T00:00Z')); assert.equal(['result', 'motor', 'company'].reduce((n, t) => n + sql(`SELECT * FROM ${t}`).length, 0), 0, 'old weeks, their motors and their companies are deleted');
 });
 
 test('the service keeps no more than it has to, and reads no more than it has to', { skip: !here && 'the packages of service/ are not installed' }, async () => {
