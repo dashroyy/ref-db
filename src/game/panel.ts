@@ -385,6 +385,8 @@ export function makePanel(hooks: PanelHooks) {
     sketcher,
     /** Bring one size of the part that is shown to the hand. */
     toSize(key: string) { if (depth.simple && !document.getElementById(`f-${key}`)) { asked.add(key); props(); } const e = document.getElementById(`f-${key}`); const fold = e?.closest('details'); if (fold) fold.open = true; (e ?? byId('props').querySelector<HTMLElement>('.open'))?.focus(); (e as HTMLInputElement | null)?.select?.(); (e?.closest('.field') ?? e)?.scrollIntoView({ block: phone() ? 'center' : 'nearest' }); /* on a phone the keys lie over the foot of the page */ },
+    /** To one line of the order on its card: open, with its numbers and what moves it. */
+    toLine(key: string) { open.add(key); card(); const e = byId('card').querySelector<HTMLDetailsElement>(`details[data-k=${key}]`); if (!e) return toCard(); e.open = true; e.querySelector('summary')!.focus({ preventScroll: true }); e.scrollIntoView({ block: phone() ? 'start' : 'nearest' }); point(e); },
     /** The advice of a batch comes to the bench with its design. */
     advise(text: string, see = false) { keepTip({ code: order.code, text, was: valuesOf(design, text) }); card(); if (see) toCard(); },
     resized() { cross.resized(); card(); }, /** The workshop has changed, and with it the bid. */ priced() { if (begun) card(); }, at: cross.at, set,
