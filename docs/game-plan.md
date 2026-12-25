@@ -81,7 +81,7 @@ Rules for a phone on its side (`<html class="low">`): one row of head, call and 
 Rules for the results:
 
 - The sandbox has a check without an order (`src/lib/game/usual.ts`): the limits of the demonstration order and of the results, never an impulse and never a score.
-- Usual figures are game values from the design helper (`src/lib/game/usualbands.ts`): the middle four fifths of its sound drafts, for 16 pairs of diameter and burn time. `scripts/usual-bands.ts` works them out again
+- Usual figures are game values from the design helper (`src/lib/game/usualbands.ts`): the middle four fifths of its sound drafts, for 18 pairs of diameter and burn time (a pair whose motors are all alike is left out). `scripts/usual-bands.ts` works them out again
   when the helper, prices or materials change.
 - One quantity with two honest numbers is named at both places (`src/game/twonumbers.ts`): the heat of the case at 20 °C and on the hottest day, and the design and the gauges.
 - An option that is taken again brings back the motor of before (`src/lib/game/goback.ts`). A metal that cannot be welded moves the route only while it is there. The offer to scale belongs to a diameter that was changed by hand.
