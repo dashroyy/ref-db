@@ -161,6 +161,7 @@ export interface PortMarch {
   A: ArrayLike<number>; // flow area of each length, mm²
   S: ArrayLike<number>; // burning area of each length, mm²
   dh: ArrayLike<number>; // hydraulic diameter, mm
+  along?: ArrayLike<number>; // share of the burning area that the gas sweeps, 1 if not given: a flat end face that burns lies across the port
   rhoP: number; a: number; n: number; // kg/m³, mm/s at 1 MPa
   gamma: number; cg: number; // √(R·T0/γ) of the gas, m/s (portSpeed)
   mu: number; // Pa·s
@@ -202,7 +203,8 @@ export function marchPort(pH: number, c: PortMarch, rates: number[] | Float64Arr
     for (let k = 0; k < 2; k++) { // from the inlet state, then from the mean of inlet and outlet
       const at = k ? (p + po) / 2 : p, m = k ? (mdot + mo) / 2 : mdot, r0 = a * Math.pow(Math.max(at, floor), n);
       eta = law && m > 0 ? mukundaPaul(m / (A * 1e-6), rhoP, r0 / 1000, dh[i] / 1000, mu, law).eta : 1;
-      r = r0 * eta; mo = mdot + make * r;
+      r = r0 * (c.along ? 1 + (eta - 1) * c.along[i] : eta); // the mean over the burning area
+      mo = mdot + make * r;
       M = mo > 0 ? machOfPhi((mo * cg) / F, g) : 0;
       if (Number.isNaN(M)) return null;
       po = F / (A * (1 + g * M * M));
