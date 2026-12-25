@@ -67,6 +67,12 @@ One screen, laid out like the software these engineers use every day.
 | Thermal | FEA | Temperature through the insulation and wall, with a time slider |
 | Flow | CFD | Streamlines, Mach and pressure colour, burn-back animation |
 
+Rules for the first ten minutes:
+
+- Five short cards, then the bench with the order, the draft and one blue key. No window opens by itself. Blue is always the next step: check, then repair, then range.
+- The rest is told once at its place (`tips.ts`). Guide is a list of things to do, each with a way there (`howto.ts`). The words are in `src/lib/game/begin.ts`, and tests hold them to the page.
+- A missed line names the rows that move it, never the direction or the amount. How it is scored is a table (`scored.ts`), with the rules behind it.
+
 Rules for the results:
 
 - Contour plots always show a legend, units and the load case.
@@ -296,7 +302,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 |---|---|
 | `looktest.ts` | The page: tabs, quality levels, chart, sensors, the firing |
 | `panel.ts`, `makepage.ts`, `board.ts`, `rack.ts` | The Design pane, the Make tab, the contract board, the batch with its debrief |
-| `report.ts`, `learn.ts`, `guide.ts`, `words.ts` | Results and Compare, the lessons, the guide for a first visit, the small ? |
+| `report.ts`, `learn.ts`, `words.ts` | Results and Compare, the lessons, the small ? |
+| `guide.ts`, `howto.ts`, `tips.ts`, `scored.ts` | The tour of a first visit, the list behind Guide, the hints that come once, how it is scored |
 | `picker.ts`, `cross.ts`, `find.ts`, `start.ts`, `saved.ts`, `compare.ts` | The list of options tried live, the section, the search, the window to start from, saved designs, the comparison |
 | `helper.ts`, `helper.worker.ts` | The design helper in that window: its form, its drafts, and the search beside the page |
 | `company.ts`, `league.ts`, `past.ts` | The company's windows and papers, the weekly table, its weeks that are over and their motors |
