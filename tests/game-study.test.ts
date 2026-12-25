@@ -13,6 +13,7 @@ import { factsOf, swap } from '../src/lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { usualCheck } from '../src/lib/game/usual.ts';
 import { failsAt, ticksOf, ticksUp, bandsOf } from '../src/game/studydraw.ts';
+import { makeRunner, type Run } from '../src/game/studyrun.ts';
 import { studyFile, type Source } from '../src/lib/game/files.ts';
 import { entriesOf } from '../src/game/find.ts';
 import { readFileSync } from 'node:fs';
@@ -148,4 +149,11 @@ test('a small motor and a giant read with three or four digits that count', () =
 test('in a study of the throat or the exit a drawn nozzle goes along, as it does on the bench, so no step loses its answer', () => {
   const d = beginAs(SANDBOX, 'bell'); let went = 0; for (const [key, lo, hi] of [['throatD', 40, 75], ['exitD', 70, 140]] as const) { const a = ask(d, true, { x: { key, values: Array.from({ length: 8 }, (_, i) => Math.round(lo + ((hi - lo) * i) / 7)) } });
     a.x!.values.forEach((x, i) => { const s = checkAt(a, { i, j: 0 }), e = setField(d, key, x, true), q = followed(d, e); if (!s.d) { assert.ok(s.no, `${key} ${x}: a step without a motor says why`); return; } assert.deepEqual(s.d, q, `${key} ${x}`); if (q !== e) went++; if (unanswered(e) !== null) assert.equal(unanswered(s.d!), null, `${key} ${x}`); }); } assert.ok(went > 0);
+});
+
+test('one study runs at a time: a second one stops the first, which is heard and can be run again', async () => {
+  const k = knob(OPENING, 'throatD'), of = (values: number[]) => ask(OPENING, true, { x: { key: k.key, values } }), told: Run[] = [], ends = new Map<Run, () => void>(), runner = makeRunner((r) => { told.push(r); if (r.state !== 'going') ends.get(r)?.(); }), over = (r: Run) => new Promise<void>((ok) => { if (r.state !== 'going') ok(); else ends.set(r, ok); });
+  const first = runner.go(of([40, 42, 44, 46, 48, 50])); await new Promise((ok) => setTimeout(ok, 60)); const second = runner.go(of([45, 47])); assert.equal(first.state, 'stopped'); assert.equal(first.ousted, true); assert.ok(told.includes(first), 'the page hears of it'); const had = first.steps.size; assert.ok(had < 6);
+  await over(second); assert.equal(second.state, 'done'); assert.equal(second.done, second.todo); assert.equal(second.steps.size, 2); assert.ok(second.base); assert.equal(first.steps.size, had, 'nothing of the second goes into the first'); assert.equal(second.ousted, undefined);
+  const again = runner.go(first.ask); assert.equal(second.state, 'done', 'one that has ended stays as it is'); await over(again); assert.equal(again.steps.size, 6); assert.ok([...again.steps.values()].every((s) => Number.isFinite(s.v.cost))); const last = runner.go(of([41, 43])); runner.stop(); assert.equal(last.state, 'stopped'); assert.equal(last.ousted, undefined);
 });
