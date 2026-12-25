@@ -130,7 +130,7 @@ const TABLE: Choice[] = [
   stock('sealMat', 'seal', 'Material', 'Which rubber for the O-ring?', 'motor/o-rings'),
   stock('insert', 'throat', 'Insert', 'What is the throat made of?', 'motor/nozzle'),
   {
-    key: 'contour', part: 'cone', label: 'Shape', ask: 'A straight cone, or a contoured one?', page: 'motor/nozzle', look: 'contour', now: (d) => (d.profile ? 'drawn' : d.contour ? 'bell' : 'cone'), set: (d, v) => (v === 'bell' ? tidy({ ...without(d, 'profile'), contour: 0.8 }) : v === 'drawn' ? drawnOn(d) : without(d, 'contour', 'profile')),
+    key: 'contour', part: 'cone', label: 'Shape', ask: 'A straight cone, a contoured one, or one that you draw?', page: 'motor/nozzle', look: 'contour', now: (d) => (d.profile ? 'drawn' : d.contour ? 'bell' : 'cone'), set: (d, v) => (v === 'bell' ? tidy({ ...without(d, 'profile'), contour: 0.8 }) : v === 'drawn' ? drawnOn(d) : without(d, 'contour', 'profile')),
     options: [{ v: 'cone', name: 'Straight cone', short: '', why: 'Quick to turn and easy to check.', price: 'Long, or it wastes push at the sides.' }, { v: 'bell', name: 'Contoured cone', short: 'contoured', why: 'The same push from a cone that is a fifth shorter.', price: 'Costlier to cut, and it wears a little more.', sizes: ['contour'] },
       { v: 'drawn', name: 'Drawn by hand', short: 'drawn', why: 'Opens a drawing board, and starts from the nozzle you have now.', price: 'Dearer to turn and to check, and it takes longer.', sizes: ['profile.len', 'profile.out', 'profile.in', 'profile.deg'] }],
   },

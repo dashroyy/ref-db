@@ -45,7 +45,7 @@ interface Lever { kind: string; least: number; most: number; at(j: number): Moto
 /** What an engineer reaches for first, line by line; the other sizes come after it. At the `|` the best of what has been found can be shown, before the search is over. */
 const FIRST: Record<string, string> = {
   impulse: 'length grainLength | exitD throatD nozzle insulation', area: 'slotD slotW coreD tipD valleyD d ends segments | length', burst: 'wall | throatD nozzle domeWall dome bolts pins.n pins.size', heat: 'insulation endInsulation cover | hotInsulation wall',
-  nozzle: 'exitD | throatD', port: 'coreD valleyD d | slotD tipD throatD nozzle', length: 'coneDeg exitD | length contour dome submerged', burnMin: 'nozzle throatD | coreD slotD valleyD tipD d', burnMax: 'nozzle throatD | coreD slotD valleyD tipD d',
+  nozzle: 'exitD | throatD', port: 'coreD valleyD d | slotD tipD throatD nozzle', length: 'coneDeg exitD | length contour profile.len dome submerged', burnMin: 'nozzle throatD | coreD slotD valleyD tipD d', burnMax: 'nozzle throatD | coreD slotD valleyD tipD d',
   wear: 'nozzle throatD |', skin: 'insulation cover endInsulation | wall', thrust: 'nozzle throatD | length coreD slotD valleyD tipD d', boost: 'rear.share slotD rear.slotD rear.slotW rear.tipD rear.valleyD d |', sustain: 'rear.share d rear.slotD coreD slotD |', tail: 'tubeL |', ash: '',
 };
 /** The choices that can move a line. Those that never do are not fired. `!`: some do it only with a size of their own, and that is looked for too. */
@@ -57,8 +57,11 @@ const STOCK: Record<string, string> = {
 /** Lines whose natural answer is another thing and not another size: there the stock is tried before the sizes. */
 const THING = ['wear', 'ash', 'tail', 'burnMin', 'burnMax'];
 
+/** The way in to a drawn throat and its two radii: each step of them is another flow through the throat, a quarter of a second, and none moves a line by much. */
+const THROAT = ['profile.deg', 'profile.in', 'profile.out'];
+
 function levers(d: MotorDesign, key: string): Lever[] {
-  const all: Lever[] = [], fields = fieldsOf(d, false).filter((f) => f.key !== 'caseOd');
+  const all: Lever[] = [], fields = fieldsOf(d, false).filter((f) => f.key !== 'caseOd' && !THROAT.includes(f.key));
   const size = (kind: string, name: string, to: (v: number) => MotorDesign) => { const f = fields.find((q) => q.key === name); if (!f) return; const now = getField(d, name), [lo, hi] = rangeOf(f, d), step = stepOf(f, d), n = (v: number) => Math.ceil(v / step - 1e-6); if (Number.isFinite(now)) all.push({ kind, least: -Math.max(0, n(now - lo)), most: Math.max(0, n(hi - now)), at: (j) => (j ? to(Math.min(hi, Math.max(lo, now + j * step))) : d) }); };
   for (const f of fields) size(f.key, f.key, (v) => setField(d, f.key, v));
   size('length', 'grainLength', (v) => setField(d, 'grainLength', v, false, true)); // with the nozzle, so that the pressure stays
@@ -117,7 +120,7 @@ export function* adviceSteps(d: MotorDesign, o: Order, key: string, late: () => 
   function* stock(): Generator<Found> { for (const name of (STOCK[key] ?? '').split(' ').filter(Boolean)) {
     const c = choiceOf(name.replace('!', '')); if (c.shown && !c.shown(d)) continue;
     for (const { option: q, no } of offered(c, d, o)) {
-      if (no || c.now(d) === q.v || late()) continue; const e = c.fit === 'pressure' || (c.fit === 'strength' && key !== 'burst') ? swap(d, c, q.v).design : c.set(d, q.v), ok = tried(c.key, e); yield tell();
+      if (no || c.now(d) === q.v || late() || (c.key === 'contour' && q.v === 'drawn')) continue; /* a drawn nozzle starts as the one that is there: drawing it is for the player */ const e = c.fit === 'pressure' || (c.fit === 'strength' && key !== 'burst') ? swap(d, c, q.v).design : c.set(d, q.v), ok = tried(c.key, e); yield tell();
       if (!ok && name.endsWith('!')) for (const own of q.sizes ?? []) { // the size that comes with it, from end to end
         const f = fieldsOf(e, false).find((v) => v.key === own); if (!f || late()) continue; const [lo, hi] = rangeOf(f, e), step = stepOf(f, e), n = Math.round((hi - lo) / step), at = (i: number) => setField(e, own, lo + i * step), jump = Math.max(1, Math.ceil(n / 10)); let from = 0, least = Infinity;
         for (let i = 0; i <= n; i += jump) { const g = gap(at(i)); if (g < least) { least = g; from = i; } yield tell(); } if (least < Infinity) tried(c.key, at(from)); yield tell();

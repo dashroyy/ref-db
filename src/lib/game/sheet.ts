@@ -44,7 +44,7 @@ export function chargeWords(d: MotorDesign, long = true): string {
 export function aboutOf(d: MotorDesign): string {
   const m = metalOf(d), p = d.port, n = nozzlesOf(d), charge = p.kind === 'star' ? `${p.points}-point star charge` : p.kind === 'slots' ? `charge with ${p.slots} slots` : p.kind === 'drawn' ? `charge with a drawn port of ${p.arms} arms` : p.kind === 'end' ? 'charge that burns from its end' : p.kind === 'rod' ? 'rod-and-tube charge' : p.kind === 'sticks' ? `charge of ${some(p.sticks, 'tubular stick')}` : 'charge with a round bore', make = ROUTES[makeOf(d).route].name.toLowerCase(), name = m.name.replace(/, no weld| \(T700\)/g, '');
   const more = [...(d.rear ? [`${d.rear.port.kind === 'circular' ? 'wide bore' : low(chargeWords({ ...d, port: d.rear.port, segments: 1 }, false))} at the nozzle end`] : []), ...(d.grooves?.n ? [some(d.grooves.n, 'groove')] : []), ...((d.segments ?? 1) > 1 ? [`${d.segments} segments`] : []), ...(d.mount ? [mountShort(d)] : [])];
-  const shape = d.contour ? 'contoured nozzle' : 'nozzle', where = d.submerged ? ' that reaches into the case' : d.tubeL ? ' behind a blast tube' : '';
+  const shape = d.profile ? 'drawn nozzle' : d.contour ? 'contoured nozzle' : 'nozzle', where = d.submerged ? ' that reaches into the case' : d.tubeL ? ' behind a blast tube' : '';
   return `Solid rocket motor of ${mm(d.caseOd)} mm. A${/^(8|11)-/.test(charge) ? 'n' : ''} ${charge}${more.length ? ` (${more.join(', ')})` : ''} in a ${m.look === 'wound' ? `case of ${low(name)}` : makeOf(d).route === 'bar' ? `case of ${low(name).replace(/^inconel/, 'Inconel')}, machined from bar` : `${make} case of ${low(name).replace(/^inconel/, 'Inconel')}`}, with a ${d.joint === 'thread' ? 'threaded' : d.joint === 'pins' ? 'pinned' : 'bolted'} closure and ${n > 1 ? `${COUNT[n] ?? n} ${shape}s` : `one ${shape}`}${where}.`;
 }
 
@@ -69,7 +69,7 @@ function itemsOf(d: MotorDesign, m: Mass): Item[] {
     item('plug', 'Front plug', clean(closureOf(d).name), 'With 8 bolts'),
     item('closure', 'Aft closure', clean(closureOf(d).name), d.joint === 'thread' ? 'Threaded ring' : d.joint === 'pins' ? 'Held by a row of pins' : 'Bolted flange'),
     item('throat', n > 1 ? 'Throat inserts' : 'Throat insert', clean(insertOf(d).name), `${d.insert === 'tungsten' ? 'Sleeve in graphite, seated' : 'Seated'} in ${cone.name.toLowerCase()}`),
-    item('cone', n > 1 ? 'Exit cones' : 'Exit cone', cone.name, d.contour ? `Contoured, ${fix(100 * d.contour, 0)}% of a 15° cone` : `Straight, half-angle ${mm(d.coneDeg)}°`),
+    item('cone', n > 1 ? 'Exit cones' : 'Exit cone', cone.name, d.profile ? `Drawn, ${d.profile.pts.length} points and the lip, ${fix(100 * d.profile.len, 0)}% of a 15° cone` : d.contour ? `Contoured, ${fix(100 * d.contour, 0)}% of a 15° cone` : `Straight, half-angle ${mm(d.coneDeg)}°`),
     item('seal', 'O-ring', sealOf(d).name, `Section ${mm(2 * oringOf(d).section * k)} mm`),
     ...(pins ? [item('bolts', 'Closure pins', 'Steel', `${pins.n} pins of ${mm(pins.size)} mm`)] : d.joint === 'thread' ? [] : [item('bolts', 'Closure bolts', `Steel, class ${d.bolts?.cls ?? '10.9'}`, `${d.bolts?.n ?? 24} × M${d.bolts?.size ?? 8}`)]),
   ];

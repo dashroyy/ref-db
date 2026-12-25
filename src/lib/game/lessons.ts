@@ -3,9 +3,10 @@
 import type { BurnBack } from '../grain.ts';
 import { CONTRACT, SANDBOX, caseLimit, choose, maxExpected, setField, setPort, startOf, tidy, tubeMass, twoLevels, weakJet } from './contract.ts';
 import { startFrom } from './handport.ts';
+import { drawnOn, movePoint, sizesNow } from './handnozzle.ts';
 import { bondOf, type Bond } from './heat.ts';
 import { atSize, choiceOf } from './options.ts';
-import { fire, metalOf, type Firing, type MotorDesign } from './motor.ts';
+import { exitLoss, fire, metalOf, type Firing, type MotorDesign } from './motor.ts';
 import { setMake } from './make.ts';
 import { oneIn, planOf, shareLost, termsOf } from './making.ts';
 import { overall } from './outline.ts';
@@ -24,6 +25,7 @@ const with_ = (d: MotorDesign, o: Record<string, number>) => Object.entries(o).r
 const between = (label: string, of: (s: Seen) => number, lo: number, hi: number, unit = '', k = 1): Goal => ({
   label: `${label} ${lo === -Infinity ? `≤ ${hi}` : hi === Infinity ? `≥ ${lo}` : `${lo} to ${hi}`}${unit}`, now: (s) => of(s).toFixed(k), ok: (s) => { const v = +of(s).toFixed(k); return v >= lo && v <= hi; },
 });
+const steep = with_(SANDBOX, { coneDeg: 20 }); // a short cone that opens wide
 const J = (s: Seen) => s.bb.portArea0 / ((Math.PI * s.d.throatD ** 2) / 4), burst = (s: Seen) => s.f.burstPressure / maxExpected(s.d, s.hot).p, jump = (s: Seen) => { const a = startOf(s.d, s.f, s.bb); return a.p / a.even; }, impulse = (s: Seen) => s.f.impulse / 1e3;
 /** The limit belongs to the material of the case, so it stands beside the value. */
 const cool: Goal = { label: 'Case within its limit, at +60 °C', now: (s) => `${s.bond.peak.toFixed(0)} of ${caseLimit(s.d)} °C`, ok: (s) => s.bond.peak <= caseLimit(s.d) };
@@ -115,6 +117,13 @@ export const LESSONS: Lesson[] = [
     goals: [{ label: 'Port: drawn by hand', now: (s) => (s.d.port.kind === 'drawn' ? 'yes' : 'no'), ok: (s) => s.d.port.kind === 'drawn' }, between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Slivers at the case', (s) => 100 * s.bb.sliverFraction, -Infinity, 10, '%', 0), between('Total impulse', impulse, 75, Infinity, ' kN·s')],
     hint: 'Start from the star on the board. It burns level, but 12% of it is left as slivers. Pull its points in from 62 to 58 mm: the web gets thicker, and less is left. More arms leave less, too.',
     why: 'The flame moves at the same speed everywhere, so only the shape decides. Where the port reaches into the charge its edge is round, and grows as the circle did. The ridges between the arms burn from both sides and get shorter. In a level port the one makes up for the other. And since every port ends once round the case, a level one has to start with an edge of that length.', answer: tidy({ ...SANDBOX, port: { kind: 'drawn', arms: 8, pts: [[0, 58], [1, 26]] } }),
+  },
+  {
+    key: 'sides', title: 'A nozzle that wastes less at the sides', part: 'cone', page: 'motor/nozzle', start: steep,
+    task: 'This cone opens at 20°, so that the motor is short. But the gas at its wall leaves at 20° too, and 3.0% of the push goes to the sides. Draw a wall that loses 2.0% at most and is no longer than this one, 121 mm from the throat to the lip. Press Draw the nozzle beside its shape.',
+    goals: [{ label: 'Nozzle: drawn by hand', now: (s) => (s.d.profile ? 'yes' : 'no'), ok: (s) => !!s.d.profile }, between('Lost to the sides', (s) => 100 * (1 - exitLoss(s.d, (s.d.exitD / s.d.throatD) ** 2)), -Infinity, 2, '%', 1), between('Throat to lip', (s) => sizesNow(s.d).len, -Infinity, 121, ' mm', 0), between('Total impulse', impulse, 78, Infinity, ' kN·s')],
+    hint: 'Leave the lip where it is, and pull points 1 and 2 outwards, about 3 mm each. The wall then opens faster behind the throat, and turns back before the lip. Watch the direction of the gas at the wall fall. The board also names the best small step.',
+    why: 'Only the last piece of the wall decides at which angle the gas leaves. So a wall may open steeply at first, while the gas is still dense, and then turn it back to the axis. That is why most nozzles have a contour: this one loses as little as a straight cone that is a fifth longer. Turn it back too hard, and the pressure climbs along the wall, where a real flow can come off.', answer: movePoint(movePoint(drawnOn(steep), 0, 24, 28.6).d, 1, 72.1, 46.7).d,
   },
   {
     key: 'seam', title: 'The seam nobody X-rayed', part: 'case', page: 'make/ndt', make: true, start: setMake(SANDBOX, { look: 'none' }),
