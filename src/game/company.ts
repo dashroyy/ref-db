@@ -105,7 +105,7 @@ function makeFirm() {
     /** What a customer thinks of the company, for the card of an order, or ''. The card is drawn with every step of a drag, so the career is read once a second at most. */
     known(key: string) { if (performance.now() - seenAt > 1000) { seenAt = performance.now(); seenIn = career(); } return knownTo(seenIn!, key); },
     /** The company in the bar along the foot: its size, its contracts and what they have earned. */
-    foot(): (Node | string)[] { const c = read(), q = career(), n = q.done.length; if (!c?.name) return []; return [bdi(c.name), `: ${growthOf(q).name.toLowerCase()}, ${n ? `${n} ${n === 1 ? 'contract' : 'contracts'}, ${pounds(booksOf(q).result)}` : 'no contract yet'}`]; },
+    foot(): (Node | string)[] { const c = read(), q = career(), n = q.done.length; if (!c?.name) return []; return [bdi(c.name), `: ${growthOf(q).name.toLowerCase()}, ${n ? `${n} ${n === 1 ? 'contract' : 'contracts'}, ${pounds(cashOf(booksOf(q).result, shop().all))}${shop().all.deals.length ? ' in hand' : ''}` : 'no contract yet'}`]; }, // as the accounts: what was spent on machines is gone
     /** The logo alone, for a line about the company. */
     logo: (size: number) => logo(read()?.mark ?? readMark(null), size),
     letterhead: () => { const c = read(); return c?.name ? paper(c) : null; }, line, page: (tab: FirmTab, body: HTMLElement) => (tab === 'week' ? week : accounts)(body),
