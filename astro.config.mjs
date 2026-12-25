@@ -5,6 +5,7 @@ import sitemap from '@astrojs/sitemap';
 import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import formulas from './src/lib/rehype-formulas.mjs';
 import { PHASES, BRIEFING, route } from './src/data/zones.mjs';
 
 // The visible rail is rendered by src/components/overrides/Sidebar.astro from the
@@ -25,7 +26,7 @@ export default defineConfig({
   site: process.env.SITE_URL || 'http://localhost:4321',
   base: process.env.BASE_PATH || '/',
   markdown: {
-    processor: unified({ remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex] }),
+    processor: unified({ remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex, formulas] }),
   },
   // the migration roadmap became the site map
   redirects: { '/start/roadmap/': '/start/site-map/' },
@@ -46,8 +47,11 @@ export default defineConfig({
         'katex/dist/katex.min.css',
         './src/styles/custom.css',
         './src/styles/hud.css',
+        './src/styles/print.css',
       ],
       lastUpdated: true,
+      routeMiddleware: './src/routeData.ts',
+      disable404Route: true, // src/pages/404.astro is the site's own
       pagination: false,
       tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
       components: {
@@ -57,8 +61,11 @@ export default defineConfig({
         SiteTitle: './src/components/overrides/SiteTitle.astro',
         PageFrame: './src/components/overrides/PageFrame.astro',
         Sidebar: './src/components/overrides/Sidebar.astro',
+        Search: './src/components/overrides/Search.astro',
         PageTitle: './src/components/overrides/PageTitle.astro',
         Footer: './src/components/overrides/Footer.astro',
+        MobileTableOfContents: './src/components/overrides/MobileTableOfContents.astro',
+        TableOfContents: './src/components/overrides/TableOfContents.astro',
       },
       sidebar,
     }),

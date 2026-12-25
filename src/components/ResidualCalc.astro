@@ -152,7 +152,8 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
     function runFatigue(rows: Row[], notes: [string, string][]) {
       const [fam, load] = field('f_f3').value.split('|');
       const f3 = fatigueFraction(fam === 'steel' ? 'steel' : 'al', num('f_uts'), load);
-      const i = { sa: num('f_sa'), sm: num('f_sm'), sr: num('f_sr') || 0, Fty: num('f_fty'), uts: num('f_uts'), se: num('f_se'), nE: num('f_ne'), limit: field('f_lim').checked, f3 };
+      if (Number.isNaN(num('f_sr'))) { notes.push(['bad', 'Enter the residual stress: tension is positive, compression is negative, and 0 is none.']); return null; }
+      const i = { sa: num('f_sa'), sm: num('f_sm'), sr: num('f_sr'), Fty: num('f_fty'), uts: num('f_uts'), se: num('f_se'), nE: num('f_ne'), limit: field('f_lim').checked, f3 };
       if (!(i.sa >= 0 && Number.isFinite(i.sm) && i.Fty > 0 && i.uts >= i.Fty * 0.5 && i.se > 0 && i.se < f3 * i.uts && i.nE > 1e3)) { notes.push(['bad', `Check the stresses and the S-N data: S<sub>e</sub> below ${f(f3, 2)} F<sub>tu</sub> (the S-N line at 10³ cycles), at more than 1000 cycles.`]); return null; }
       const r = fatigueWithResidual(i);
       const ratio = r.N / r.N0;
@@ -211,7 +212,8 @@ const TABS = [{ key: 'fatigue', name: 'Fatigue' }, { key: 'fracture', name: 'Fra
     // ---- fracture ----
     function runFracture(rows: Row[], notes: [string, string][]) {
       const kscc = num('k_kscc'), proof = num('k_pf');
-      const i = { sigma: num('k_s'), sr: num('k_sr') || 0, Fty: num('k_fty'), proof: proof > 0 ? proof : undefined, KIC: num('k_kic'), a: num('k_a'), Y: num('k_y'), KISCC: kscc > 0 ? kscc : undefined };
+      if (Number.isNaN(num('k_sr'))) { notes.push(['bad', 'Enter the residual stress: tension is positive, compression is negative, and 0 is none.']); return null; }
+      const i = { sigma: num('k_s'), sr: num('k_sr'), Fty: num('k_fty'), proof: proof > 0 ? proof : undefined, KIC: num('k_kic'), a: num('k_a'), Y: num('k_y'), KISCC: kscc > 0 ? kscc : undefined };
       if (!(i.sigma >= 0 && i.Fty > 0 && i.KIC > 0 && i.a > 0 && i.Y > 0)) { notes.push(['bad', 'Check the stresses, toughness, flaw depth and geometry factor.']); return null; }
       const r = fractureWithResidual(i);
       // a total at or below zero holds the flaw closed: no critical depth, and K is zero, not negative

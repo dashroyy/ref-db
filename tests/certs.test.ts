@@ -32,6 +32,10 @@ test('worked example: the closure forging certificate', () => {
   assert.equal(reviewCert({ ...closure, heatCert: 'H41873' }).verdict, 'reject');
   assert.equal(reviewCert({ ...closure, supplied: '2.2' }).verdict, 'reject');
   assert.equal(reviewCert({ ...closure, required: null, hrc: 47, testDir: 'ST' }).verdict, 'incomplete');
+  // a blank minimum is a check that was not made: it must not end in "accept". 0 states that the drawing gives none
+  const noMin = reviewCert({ ...closure, hrc: 47, testDir: 'ST', minYs: NaN });
+  assert.equal(noMin.verdict, 'incomplete'); assert.equal(noMin.findings.find((x) => x.item === 'Yield')!.status, 'need');
+  assert.equal(reviewCert({ ...closure, hrc: 47, testDir: 'ST', minYs: 0 }).verdict, 'accept');
   assert.equal(reviewCert({ ...closure, uts: 1500 }).findings.find((x) => x.item === 'UTS')!.status, 'bad');
   assert.equal(reviewCert({ ...closure, specDrawing: '' }).findings.find((x) => x.item === 'Specification')!.status, 'bad');
   // two blank condition fields are equal, but they are not evidence: the drawing must give the condition

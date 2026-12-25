@@ -153,11 +153,13 @@ const SECTIONS = [
 
 <script>
   import { BEAM_CASES, section, weakAxisSection, shearStress, beam, circularPlate, rectPlate, rectCoefficients, shell, lugChecks, column, secantStress, secantLoadAt, type SectionKind, type BeamCase } from '../lib/handcalc';
-  import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
+  import { readFactor, awaitingMessage, wireWorkedExample, leastShown } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
   const g3 = (v: number) => (Math.abs(v) >= 100 ? f(v, 0) : Math.abs(v) >= 10 ? f(v, 1) : Math.abs(v) >= 1 ? f(v, 2) : f(v, 3));
+  // a least thickness is rounded up, with the digits of g3
+  const least3 = (v: number) => g3(leastShown(v, v >= 100 ? 0 : v >= 10 ? 1 : v >= 1 ? 2 : 3));
   const sci = (v: number) => { const e = Math.floor(Math.log10(Math.abs(v))); return e >= -2 && e < 5 ? g3(v) : `${f(v / 10 ** e, 2)}×10<sup>${e}</sup>`; };
   const sgn = (v: number) => `${v >= 0 ? '+' : ''}${f(v, 2)}`;
   const DIMS: Record<SectionKind, (string | null)[]> = {
@@ -301,7 +303,7 @@ const SECTIONS = [
       if (fy !== null && fu !== null && num('p_fty') > 0 && num('p_ftu') > 0) {
         const need = t * Math.sqrt(Math.max((fy * res.sigma) / num('p_fty'), (fu * res.sigma) / num('p_ftu')));
         const dome = circ ? Math.max((fy * q * a) / (2 * num('p_fty')), (fu * q * a) / (2 * num('p_ftu'))) : NaN;
-        rows.push({ dt: 'Thickness needed', dd: `${g3(need)} mm <small>stress goes as 1/t²${circ ? ` · a hemispherical head of the same radius needs ${g3(dome)} mm` : ''}</small>` });
+        rows.push({ dt: 'Thickness needed', dd: `${least3(need)} mm <small>stress goes as 1/t²${circ ? ` · a hemispherical head of the same radius needs ${least3(dome)} mm` : ''}</small>` });
       } else rows.push({ dt: 'Thickness needed', dd: `<small>${awaitingMessage(['yield and ultimate factors'], 'the thickness needed')}</small>` });
       if (res.w > 0.5 * t) notes.push(['warn', `The deflection is ${f(res.w / t, 2)} of the thickness. Beyond about half, the plate also stretches like a membrane and these small-deflection formulas over-predict the stress: use a large-deflection solution or a finite-element model.`]);
       notes.push(['', edge === 'ss' ? 'Simply supported gives the largest centre stress and deflection; clamped gives the largest edge stress. A bolted or welded edge lies between: check both.' : 'Clamped assumes the edge cannot rotate at all. A flange or bolt pattern that can rotate moves the stress toward the centre: check simply supported too.']);
@@ -333,7 +335,7 @@ const SECTIONS = [
         { dt: 'Hoop stress', dd: `${g3(s.hoop)} MPa <small>pr/t · axial ${g3(s.axial)} · von Mises ${g3(s.vm)}</small>`, primary: true },
         { dt: 'Radial growth', dd: `${g3(s.growth)} mm <small>${f((100 * s.growth) / r, 2)}% of the radius</small>` },
         { dt: 'Edge zone', dd: `${g3(s.decayLength)} mm <small>π/β, where edge bending dies away · √(rt) = ${g3(s.sqrtRT)} mm</small>` },
-        { dt: 'At a clamped edge', dd: `${g3(s.peakAxial)} MPa <small>axial, inner surface: ${f(s.edgeBend / s.hoop, 2)} × hoop in bending · a land of ${g3((t * s.peakAxial) / s.hoop)} mm holds it to the hoop stress</small>`, cls: 'warn' },
+        { dt: 'At a clamped edge', dd: `${g3(s.peakAxial)} MPa <small>axial, inner surface: ${f(s.edgeBend / s.hoop, 2)} × hoop in bending · a land of ${least3((t * s.peakAxial) / s.hoop)} mm holds it to the hoop stress</small>`, cls: 'warn' },
         { dt: 'Sphere or hemisphere', dd: `${g3(s.sphere)} MPa <small>pr/2t: half the cylinder's hoop stress</small>` },
         msRow('Yield margin', fy, 'yield factor', num('s_fty'), s.hoop),
         msRow('Ultimate margin', fu, 'ultimate factor', num('s_ftu'), s.hoop),

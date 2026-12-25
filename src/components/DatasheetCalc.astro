@@ -105,6 +105,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
   .ds-tw table { width: 100%; display: table; margin: 0 !important; }
   .ds-tw td, .ds-tw th { padding: 0.32rem 0.5rem; border-bottom: 1px solid var(--rd-line); text-align: right; white-space: nowrap; }
   .ds-tw td:first-child, .ds-tw th:first-child { text-align: left; white-space: normal; }
+  .calc .ds-tw tbody th { font-size: inherit; font-weight: 400; color: inherit; border-bottom-color: var(--rd-line); }
   .ds-tw td.u { color: var(--rd-muted); text-align: left; font-size: 0.72rem; }
   .ds-tw td.b { color: var(--rd-blue); }
   .ds-tw .tag { font: 600 0.78rem var(--sl-font); color: var(--rd-warn); border: 1px solid color-mix(in srgb, var(--rd-warn) 60%, transparent); border-radius: 3px; padding: 0 0.25rem; margin-left: 0.3rem; vertical-align: 0.1em; }
@@ -178,7 +179,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
         const va = f(da), vb = db ? f(db) : undefined;
         if (!va && !vb) return '';
         T.push(`  ${label}: ${va ?? '—'}${db ? ` | ${vb ?? '—'}` : ''}`);
-        return `<tr><td>${label}</td><td class="txt">${esc(va ?? '—')}</td>${db ? `<td class="txt b">${esc(vb ?? '—')}</td>` : ''}</tr>`;
+        return `<tr><th scope="row">${label}</th><td class="txt">${esc(va ?? '—')}</td>${db ? `<td class="txt b">${esc(vb ?? '—')}</td>` : ''}</tr>`;
       };
       T.push('CONDITION AND BASIS');
       const rows = [
@@ -194,7 +195,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
       if (da.comp) T.push(`COMPOSITION (wt%): ${da.comp.map((c) => `${c[0]} ${compText(c)}`).join(', ')}`);
       const src = [...new Map([...da.src, ...(db?.src ?? [])].filter(Boolean).map((s) => [s.t, s])).values()];
       T.push(`SOURCES: ${src.map((s) => s.t).join('; ')}`);
-      box.innerHTML = `<section class="ds-sec"><h5>Condition and basis</h5><div class="ds-tw"><table><tbody>${rows}</tbody></table></div></section>${comp(da, a.name)}${db ? comp(db, b!.name) : ''}
+      box.innerHTML = `<section class="ds-sec"><h5>Condition and basis</h5><div class="ds-tw"><table aria-label="Condition and basis"><tbody>${rows}</tbody></table></div></section>${comp(da, a.name)}${db ? comp(db, b!.name) : ''}
         ${src.length ? `<section class="ds-sec"><h5>Sources</h5><ul class="ds-src">${src.map((s) => `<li><a href="${esc(s.u)}" rel="noopener">${esc(s.t)}</a></li>`).join('')}</ul></section>` : ''}`;
       hotChart(a, da, b, db);
     }
@@ -276,9 +277,9 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
       html += `<section class="ds-sec"><h5>Designations</h5>${x ? `<div class="ds-tw"><table><thead><tr><th>Register entry</th><th>EN</th><th>UNS</th><th>Aerospace</th></tr></thead><tbody>${x}</tbody></table></div>` : '<p class="hint">No entry in the designation register for this material. See <a href="../designations/">Designations</a>.</p>'}</section>`;
       a.xref.forEach((r) => T.push(`DESIGNATION: ${r.name} | ${r.en} | UNS ${r.uns} | ${r.aero}`));
       const g = (m: M | null) => (m?.galv ? `${m.galv.index.toFixed(2)} V` : '—');
-      html += `<section class="ds-sec"><h5>Galvanic and specification</h5><div class="ds-tw"><table><tbody>
-        <tr><td>Anodic index</td><td>${g(a)}</td>${b ? `<td class="b">${g(b)}</td><td>${a.galv && b.galv ? `${Math.abs(a.galv.index - b.galv.index).toFixed(2)} V apart` : '—'}</td>` : ''}<td class="u">${a.galv ? esc(a.galv.name) : 'not in the galvanic table'}</td></tr>
-        <tr><td>Spec builder</td><td>${a.sheet ? 'full sheet' : a.kind === 'metal' ? 'skeleton' : 'no'}</td>${b ? `<td class="b">${b.sheet ? 'full sheet' : b.kind === 'metal' ? 'skeleton' : 'no'}</td><td></td>` : ''}<td class="u">${a.sheet ? `${esc(a.sheet.designation)}: ${a.sheet.forms} product form${a.sheet.forms === 1 ? '' : 's'}, ${a.sheet.tempers} condition${a.sheet.tempers === 1 ? '' : 's'}` : (a.kind === 'metal' ? 'no sheet yet: the builder gives a skeleton callout' : 'metals only')}</td></tr>
+      html += `<section class="ds-sec"><h5>Galvanic and specification</h5><div class="ds-tw"><table aria-label="Galvanic and specification"><tbody>
+        <tr><th scope="row">Anodic index</th><td>${g(a)}</td>${b ? `<td class="b">${g(b)}</td><td>${a.galv && b.galv ? `${Math.abs(a.galv.index - b.galv.index).toFixed(2)} V apart` : '—'}</td>` : ''}<td class="u">${a.galv ? esc(a.galv.name) : 'not in the galvanic table'}</td></tr>
+        <tr><th scope="row">Spec builder</th><td>${a.sheet ? 'full sheet' : a.kind === 'metal' ? 'skeleton' : 'no'}</td>${b ? `<td class="b">${b.sheet ? 'full sheet' : b.kind === 'metal' ? 'skeleton' : 'no'}</td><td></td>` : ''}<td class="u">${a.sheet ? `${esc(a.sheet.designation)}: ${a.sheet.forms} product form${a.sheet.forms === 1 ? '' : 's'}, ${a.sheet.tempers} condition${a.sheet.tempers === 1 ? '' : 's'}` : (a.kind === 'metal' ? 'no sheet yet: the builder gives a skeleton callout' : 'metals only')}</td></tr>
       </tbody></table></div></section>`;
       if (a.galv) T.push(`ANODIC INDEX: ${a.galv.index.toFixed(2)} V (${a.galv.name})`);
       root.querySelector('[data-tables]')!.innerHTML = html;

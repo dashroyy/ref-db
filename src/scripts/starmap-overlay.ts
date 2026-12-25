@@ -3,7 +3,7 @@
 // descriptions (/star-map.json). The page behind is hidden while the map is open; its sky and black hole stay as the
 // backdrop. The map opens on the planet of the page you are on, with that zone marked. It shows the same topics as
 // the rail: the key topics with ADVANCED off, every zone with it on. A change of ADVANCED builds the map again.
-import '../styles/starmap.css';
+import styles from '../styles/starmap.css?inline'; // not a plain import: the build would link it on every page
 import { buildMap, EMBLEMS, TASKS, icoSvg, type MapData } from '../lib/starmap';
 import { route, hrefOf, BRIEFING, word } from '../data/zones.mjs';
 import { initStarMap } from './starmap-scene';
@@ -116,6 +116,7 @@ async function build() {
   el.className = 'sm'; el.tabIndex = -1; el.dataset.mode = 'system';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Star map: the route through REF·DB');
   el.innerHTML = hud(map);
+  if (!document.getElementById('sm-styles')) { const st = document.createElement('style'); st.id = 'sm-styles'; st.textContent = styles; document.head.append(st); }
   // shown before the scene starts, so its camera fits the real size of the screen from the first frame
   document.documentElement.classList.add('sm-open');
   document.body.appendChild(el);

@@ -12,7 +12,8 @@ let SET: Record<string, IconNode[]> | null = null;
 const set = () => (SET ??= JSON.parse(readFileSync(join(process.cwd(), 'node_modules/@tabler/icons/tabler-nodes-outline.json'), 'utf8')));
 
 /** The icons of the controls: the header, and the arrows between topics. */
-const CONTROLS = ['player-pause', 'player-play', 'sun', 'moon', 'planet', 'chevron-left', 'chevron-right', 'arrow-right', 'search'];
+const CONTROLS = ['player-pause', 'player-play', 'sun', 'moon', 'planet', 'chevron-left', 'chevron-right', 'arrow-right', 'search',
+  'calculator', 'table', 'printer', 'list-details', 'ruler-measure', 'atom', 'file-text', 'math-function'];
 /** Every icon that the navigation and the controls use, once each. */
 export const ICONS: string[] = [...new Set([...PHASES.map((p) => p.ico), ...ZONE_PLAN.map((z) => z[3]), ...CONTROLS])];
 

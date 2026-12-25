@@ -215,6 +215,9 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
       if (!Number.isFinite(tc)) bad.push('Coldest');
       if (!Number.isFinite(th)) bad.push('Hottest');
       if (Number.isFinite(rzA) !== Number.isFinite(rzI)) bad.push(Number.isFinite(rzA) ? 'Inner part Rz' : 'Hub bore Rz');
+      // a hollow part taken as solid gives a pressure and a holding force that are too high
+      if (!(num('p_di') >= 0)) bad.push('Inner part\'s bore (0 for a solid part)');
+      if (ac < 0) bad.push('Assembly clearance');
       if (rzA < 0) bad.push('Hub bore Rz');
       if (rzI < 0) bad.push('Inner part Rz');
       if (bad.length) {
@@ -240,7 +243,7 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
         holdOk
           ? { dt: 'Holding, least', dd: `${f(hold.force / 1000, 2)} kN <small>axial, at ${f(loosest, 0)} °C with the least interference · torque ${f(hold.torque / 1e6, 2)} kN·m</small>`, cls: hold.force <= 0 ? 'bad' : '' }
           : { dt: 'Holding, least', dd: '—' },
-        { dt: 'Shrink-fit temperature', dd: `+${f(shrink, 0)} K <small>heat the hub this much above the inner part to open ${f(ac, 2)} mm of assembly clearance</small>` },
+        { dt: 'Shrink-fit temperature', dd: `+${f(Math.ceil(shrink - 1e-9), 0)} K <small>heat the hub this much above the inner part to open ${f(ac, 2)} mm of assembly clearance</small>` },
       );
       if (!holdOk) notes.push(['bad', `Enter a value above zero in ${[!(L > 0) && 'Fit length', !(mu > 0) && 'Friction μ'].filter(Boolean).join(' and ')} to get the holding force.`]);
       if (dLoose <= 0) notes.push(['bad', `At ${f(loosest, 0)} °C the least interference is ${f(dLoose, dc)} mm: the fit can go loose. Pin, key or bolt the parts, or choose materials and a fit that grip across the whole range.`]);

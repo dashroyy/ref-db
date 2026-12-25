@@ -227,6 +227,8 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
       if (!field('c_price').value) field('c_price').value = String(PRICE[field('c_m').value] ?? '');
       const o = { mass: num('c_mass'), pricePerKg: num('c_price'), rate: num('c_rate') }, q = Math.max(1, Math.round(num('c_q')) || 1);
       if (!(o.mass > 0 && o.pricePerKg >= 0 && o.rate >= 0)) { notes.push(['bad', 'Enter the mass, the material price and the machining rate.']); return null; }
+      const odd = ROUTES.filter((_, i) => !(num(`r_b${i}`) >= 1) || ['t', 'p', 'h'].some((k) => !(num(`r_${k}${i}`) >= 0))).map((r) => r.name.split(',')[0]);
+      if (odd.length) { notes.push(['bad', `Enter every value of these routes, with a buy-to-fly ratio of 1 or more and no negative value: ${odd.join(', ')}.`]); return null; }
       const rs = routes(), costs = rs.map((r) => ({ r, c: routeCost(r, { ...o, qty: q }) })).sort((a, b) => a.c.total - b.c.total);
       const best = costs[0];
       rows.push({ dt: `Lowest cost at ${q}`, dd: `${best.r.name} <small>${money(best.c.total)} each: tooling ${money(best.c.tooling)}, material ${money(best.c.material)}, process ${money(best.c.process)}, machining ${money(best.c.machining)}</small>`, primary: true });

@@ -1568,6 +1568,8 @@ test('insert: the graphite of the materials library, 27.4 MPa on the cold outsid
   assert.equal(INSERT.k, g.k);
   assert.equal(INSERT.rho, 1000 * g.density);
   assert.ok(INSERT.cp > g.cp, 'a warm mean value: the library holds the room-temperature value'); assert.equal(INSERT.cp, 1000);
+  // the one value that is not that of the library is named in the caption
+  assert.match(readFileSync(new URL('../src/components/ThroatShock.astro', import.meta.url), 'utf8'), /Only the specific heat is a warm mean value, \{INSERT\.cp\} J\/kg·K/);
   assert.equal(INSERT.E, 1000 * g.E);
   assert.ok(Math.abs(INSERT.alpha - g.cte * 1e-6) < 1e-15);
   assert.equal(INSERT.ft, g.uts);

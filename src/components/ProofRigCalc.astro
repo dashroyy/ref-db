@@ -112,7 +112,7 @@ const VESSELS = withProps(['E', 'nu', 'alpha'], ['metal', 'composite']).filter((
       const ri = num('d') / 2, L = num('L'), t = num('t'), p = num('p');
       const setCls = (k: string, c: string) => (root.querySelector(`[data-cls="${k}"]`)!.className = `readout ${c}`);
       const bad = !(ri > 0 && t > 0 && p > 0) ? 'Enter the diameter, the wall and the proof pressure.'
-        : !(L >= 0) ? 'The cylinder length must be zero or more.'
+        : !(L >= 0) || field('L').value.trim() === '' ? 'Enter the cylinder length: zero or more. The stored energy depends on it.'
         : !(num('air') >= 0 && num('air') < 100) ? 'The trapped air must be from 0 to below 100% of the volume.'
         : null;
       if (bad) {

@@ -123,6 +123,7 @@
     const bar = document.createElement('div'); bar.className = 'cc-bar';
     const own = (k: string) => !!calc.querySelector(`.calc-head [${k}]`);
     bar.innerHTML = `<button type="button" class="chip" data-cc="save">Save this case</button><button type="button" class="chip" data-cc="study" aria-expanded="false">Find what matters</button><button type="button" class="chip" data-cc="copy">Copy inputs and results</button>${own('data-share') ? '' : '<button type="button" class="chip" data-cc="link">Copy link</button>'}<button type="button" class="chip" data-cc="reset">Start again</button><p class="cc-say" role="status"></p>`;
+    bar.querySelector('[data-cc="copy"]')!.insertAdjacentHTML('afterend', '<button type="button" class="chip" data-cc="print" title="Inputs, results, formulas and link on a sheet to print or to save as a PDF">Print sheet</button>');
     const panel = document.createElement('div'); panel.className = 'cc-panel'; panel.hidden = true;
     const foot = calc.querySelector(':scope > .calc-foot, :scope > details:last-child');
     const study = document.createElement('div'); study.className = 'cc-panel'; study.dataset.ccStudy = ''; study.hidden = true;
@@ -189,10 +190,12 @@
         await ready(); const l = link(), warn = l.left.length ? [`The link does not carry: ${nameOf(l.left)}. It is too long.`] : [];
         copy(asText(title, { inputs: inputs(), results: results() }, [...calc.querySelectorAll('[data-notes] li')].filter(shown).map(flat).concat(warn), l.url), 'Copied as text.');
       }
+      if (k === 'print') { await ready(); const sheet = { title, url: link().url, inputs: inputs(), results: results(), cases }; (await import('../scripts/calcsheet')).printSheet(calc, sheet); }
       if (k === 'link') { const l = link(); copy(l.url, l.left.length ? `Link copied. It does not carry: ${nameOf(l.left)}. It is too long.` : 'Link copied. It opens this tool with these inputs.'); }
       if (k === 'reset') { const l = write(start); touched = performance.now(); say(l.length ? `Not set again: ${nameOf(l)}. Load the page again to clear them.` : 'The tool is as it was when the page opened. Saved cases stay.', l.length ? 0 : 5000); }
     });
     draw();
+    if (matchMedia('(max-width: 50rem)').matches) import('../scripts/calcstrip').then((m) => m.resultStrip(calc)).catch(() => { /* the tool is complete without it */ });
 
     // ---- which inputs drive a result, and which input value gives a target. Both put values in the inputs of the tool and read its results.
     const q = <T extends HTMLElement>(k: string) => study.querySelector<T>(`[data-${k}]`)!;
@@ -248,7 +251,7 @@
     };
     calc.addEventListener('input', cutIn, true); calc.addEventListener('click', cutIn, true);
     // the other functions wait: during a run the inputs are not those of the reader
-    const others = (off: boolean) => calc.querySelectorAll<HTMLButtonElement>('[data-cc="save"], [data-cc="copy"], [data-cc="link"], [data-cc="reset"], [data-open], [data-share], [data-copy]').forEach((b) => (b.disabled = off));
+    const others = (off: boolean) => calc.querySelectorAll<HTMLButtonElement>('[data-cc="save"], [data-cc="copy"], [data-cc="print"], [data-cc="link"], [data-cc="reset"], [data-open], [data-share], [data-copy]').forEach((b) => (b.disabled = off));
     const during = async (b: HTMLButtonElement, work: (base: State) => Promise<void>) => {
       if (busy) { if (b.hasAttribute('aria-busy')) halt = true; return; } // a second click stops the run and keeps what it found
       busy = true; stop = false; halt = false; const t = b.textContent, base = state(); b.setAttribute('aria-busy', 'true'); running = base; others(true);

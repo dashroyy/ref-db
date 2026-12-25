@@ -136,8 +136,8 @@ export function cutoffForRSm(rsm: number) {
 /**
  * Acceptance against a limit: an upper limit (Ra, Rz) or, with lower = true, a lower limit (Rmr). Max rule: no value
  * may be outside the limit. 16% rule, upper limit, by the ISO 4288 sequence: accept on a first value at or below 70% of
- * the limit (when no other value entered is outside it); else accept on three values all inside the limit; else take twelve
- * values, of which not more than two may be outside. Above twelve values, not more than 16% (and not fewer than two).
+ * the limit (when no other value entered is outside it); else on three values all inside the limit; else on six values, of
+ * which not more than one is outside; else take twelve values, of which not more than two may be outside. Above twelve values, not more than 16% (and not fewer than two).
  * A lower limit uses the same count, without the 70% shortcut. 'pending' means that more readings are necessary.
  * 'over' counts the values outside the limit.
  */
@@ -153,6 +153,8 @@ export function acceptance(values: number[], limit: number, rule: '16%' | 'max',
   if (over === 0) return r(true, `no value of ${n} ${side} the limit`);
   const allowed = n >= 12 ? Math.max(2, Math.floor(0.16 * n + 1e-9)) : 2;
   if (over > allowed) return r(false, `${over} of ${n} ${side} the limit: not more than ${allowed} of ${Math.max(n, 12)} can be`);
+  if (over === 1 && n < 6) return r(false, `1 of ${n} ${side} the limit: take ${6 - n} more reading${6 - n > 1 ? 's' : ''} (six in all, ISO 4288), of which not more than one can be ${side} it`, true);
+  if (over === 1 && n < 12) return r(true, `1 of ${n} ${side} the limit: not more than one of the first six can be`);
   if (n < 12) return r(false, `${over} of ${n} ${side} the limit: take ${12 - n} more readings (twelve in all, ISO 4288), of which not more than two can be ${side} it`, true);
   return r(true, `${over} of ${n} ${side} the limit (${Math.round(frac * 100)}%): not more than ${allowed} can be`);
 }

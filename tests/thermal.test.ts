@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { solve, biot, timeConstant, lumpedTimeTo, characteristicLength } from '../src/lib/thermal.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -48,6 +49,13 @@ test('helpers: characteristic length, Biot, time constant, lumped time to a limi
   const tau = timeConstant('slab', [{ mat: { k: 45, rho: 7850, cp: 480 }, thickness: 0.001377 }], 8);
   close(lumpedTimeTo(tau, 20, 40, 39)!, tau * Math.log(20), 1e-9);
   assert.equal(lumpedTimeTo(tau, 20, 40, 45), null);
+});
+
+test('worked example 1: the time constant of the thin case, and three of them, as the page says', () => {
+  const page = readFileSync(new URL('../src/content/docs/motor/transient-thermal.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const tau = timeConstant('slab', [{ mat: { k: 43, rho: 7850, cp: 480 }, thickness: 0.001377 }], 8);
+  assert.ok(page.includes(`= ${tau.toFixed(0)}$ s, approximately **${(tau / 60).toFixed(0)} minutes**`), `${tau} s`);
+  assert.ok(page.includes(`$3\\tau \\approx$ **${((3 * tau) / 60).toFixed(0)} minutes**`), `${(3 * tau) / 60} min`);
 });
 
 test('worked example 2: conditioning a 300 mm grain takes far longer than the lumped model says', () => {

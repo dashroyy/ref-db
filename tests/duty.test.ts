@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { leastShown } from '../src/lib/factors.ts';
 import { lifeCycle, reversals, rainflow, rainflowTable, rainflowTsv, histogram, equivalent, parseSeries, drop, tauFor } from '../src/lib/duty.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -48,4 +50,10 @@ test('worked example: the handling drop', () => {
   close(tauFor(30, 0.3, 0.5) * 1000, 19.4, 0.05);
   const c = drop({ h: 0.3, tau: tauFor(30, 0.3, 0.5), e: 0.5, mass: 137.81 });
   close(c.g, 30, 1e-9); close(c.stroke * 1000, 15.0, 0.05);
+  // the least pulse is rounded up: 19.4 ms gives 30.04 g, more than the limit
+  const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  const shown = +read('content/docs/fundamentals/duty-cycle.mdx').match(/pulse must be at least \*\*([\d.]+) ms/)![1];
+  assert.equal(shown, leastShown(tauFor(30, 0.3, 0.5) * 1000, 1));
+  assert.ok(drop({ h: 0.3, tau: shown / 1000, e: 0.5, mass: 137.81 }).g <= 30);
+  assert.match(read('components/DutyCalc.astro'), /leastShown\(t2 \* 1000, 1\)/);
 });

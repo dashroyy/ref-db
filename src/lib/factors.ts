@@ -10,6 +10,11 @@ export function readFactor(raw: string, min = 1): number | null {
   return Number.isFinite(v) && v >= min ? v : null;
 }
 
+/** A least value for the screen (a factor that is needed), rounded up to d decimals: the value below it does not do the job. */
+export const leastShown = (v: number, d = 2) => Math.ceil(v * 10 ** d - 1e-6) / 10 ** d;
+/** A value that must not look better than it is (a demonstrated reliability), rounded down to d decimals. */
+export const mostShown = (v: number, d = 2) => Math.floor(v * 10 ** d + 1e-6) / 10 ** d;
+
 const list = (names: string[]) =>
   names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 

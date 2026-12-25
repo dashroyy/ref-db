@@ -75,7 +75,9 @@ export function boltPattern(F: V3, M: V3, n: number, D: number) {
 /** A budget: items with a current value and a growth allowance (fraction); the system holds a reserve. */
 export interface BudgetItem { name: string; value: number; growth: number }
 export function budget(items: BudgetItem[], allowable: number, reserve: number) {
-  const rows = items.filter((i) => i.name && i.value > 0).map((i) => ({ ...i, predicted: i.value * (1 + i.growth) }));
+  // an item with a value counts, with or without a name
+  const rows = items.map((i, k) => ({ ...i, name: i.name || `Item ${k + 1}` })).filter((i) => i.value > 0)
+    .map((i) => ({ ...i, predicted: i.value * (1 + i.growth) }));
   const current = rows.reduce((a, r) => a + r.value, 0), predicted = rows.reduce((a, r) => a + r.predicted, 0);
   const available = allowable - reserve;
   return { rows, current, predicted, available, margin: available - predicted, marginNow: available - current, growth: predicted - current };

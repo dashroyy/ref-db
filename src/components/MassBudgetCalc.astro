@@ -124,6 +124,8 @@ const ITEMS = [
 
       const big = [...gains].sort((a, b) => b.gain - a.gain)[0];
       const out: string[] = [];
+      const none = [...ITEMS.map((it) => [it.key, it.short] as const), ['ml', 'payload'] as const].filter(([k]) => { const v = (form.elements.namedItem(k) as HTMLInputElement).value.trim(); return v === '' || !(+v >= 0); });
+      if (none.length) out.push(`<strong>Counted as 0 kg: ${none.map(([, t]) => t.toLowerCase()).join(', ')}.</strong> Enter a mass of zero or more.`);
       // The inert mass that still gives the required Δv: the budget the case, insulation and nozzle share.
       const dvRaw = (form.elements.namedItem('dvT') as HTMLInputElement).value.trim(), dvT = +dvRaw;
       if (dvRaw === '') { r('ia').innerHTML = '<small>enter the required Δv</small>'; iaCls(''); }

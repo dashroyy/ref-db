@@ -345,7 +345,7 @@ const BADGES: Record<string, [number, number, number, number]> = {
 
   {PARTS.map((p, i) => (
     <section class="ha-card" id={`ha-card-${p.key}`} data-card={p.key} role="tabpanel" hidden={i !== 0}>
-      <h4><span>{p.n}</span>{p.name}</h4>
+      <h4 aria-level="3"><span>{p.n}</span>{p.name}</h4>
       <p class="ha-job">{p.job}</p>
       <dl>
         <div><dt>Carries</dt><dd>{p.loads}</dd></div>

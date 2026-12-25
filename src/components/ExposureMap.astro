@@ -80,6 +80,13 @@
 
     function run() {
       const key = field('grain').value;
+      if (field('er').value.trim() === '' || !(num('er') >= 0 && num('tp') > 20 && num('ts') > num('tp'))) {
+        root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => { if (e.dataset.r !== 'thLabel') e.textContent = '—'; });
+        root.querySelector<SVGSVGElement>('[data-polar]')!.replaceChildren();
+        root.querySelector<HTMLElement>('[data-await]')!.hidden = true;
+        r('note').textContent = 'Check the inputs: an erosion rate of zero or more, and a char front above 20 °C and below the effective surface temperature.';
+        return;
+      }
       const port = PORTS[key];
       if (key !== cacheKey) {
         cache = exposureAroundCase({ od: 150, length: 600, segments: 1, burningEnds: 0, port }, prop, 7);

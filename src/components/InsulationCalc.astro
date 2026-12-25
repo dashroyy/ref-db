@@ -131,7 +131,7 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
     const { LINER_MATERIALS, BACKUP_MATERIALS, REGIMES, CASE_WALL } = JSON.parse(root.querySelector('[data-data]')!.textContent!);
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
     const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
-    const num = (n: string) => +field(n).value;
+    const num = (n: string) => (field(n).value.trim() === '' ? NaN : +field(n).value); // blank is NaN, not 0
     const r = (k: string) => root.querySelector<HTMLElement>(`[data-r="${k}"]`)!;
     const el = (tag: string, a: Record<string, string | number>, text?: string) => {
       const e = document.createElementNS(NS, tag);
@@ -170,7 +170,7 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
         t0: num('t0'), tSurface: num('ts'), tPyro: field('tp').value === '' ? null : num('tp'),
         erosion: num('er'), exposure: num('te'), soak: 300, hOut: 10,
         // affected depth and the bondline thickness don't depend on the factor; run() hides what does
-        safetyFactor: readFactor(field('sf').value) ?? 1, bondLimit: num('lim'), minGauge: num('min'),
+        safetyFactor: readFactor(field('sf').value) ?? 1, bondLimit: num('lim'), minGauge: num('min') || 0,
       };
     }
 
@@ -187,12 +187,15 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
       const notes: [string, string][] = [];
       const badF = ([['k', s.ins.k], ['density', s.ins.rho], ['cp', s.ins.cp], ['exposure time', s.exposure], ['wall', s.caseT]] as [string, number][])
         .filter(([, v]) => !(v > 0)).map(([n]) => n);
+      // a blank here was taken as zero: a cold gas gave the minimum gauge, and a fast erosion was left out
+      if (!(s.erosion >= 0)) badF.push('erosion rate');
+      for (const [n, v] of [['initial temperature', s.t0], ['surface temperature', s.tSurface], ['bondline limit', s.bondLimit]] as [string, number][]) if (!Number.isFinite(v)) badF.push(n);
       if (badF.length) {
         // invalid input: no stale results
         root.querySelectorAll<HTMLElement>('[data-r]').forEach((e) => { if (e.dataset.r !== 'reqLabel') e.textContent = '—'; });
         root.querySelector('[data-peak]')!.className = 'readout';
         root.querySelectorAll<SVGSVGElement>('[data-wall], [data-chart]').forEach((svg) => svg.replaceChildren());
-        root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">Check the inputs: ${badF.join(', ')}. Properties, exposure and wall must be positive.</li>`;
+        root.querySelector('[data-notes]')!.innerHTML = `<li class="bad">Check the inputs: ${badF.join(', ')}. Enter each value. Properties, exposure and wall must be positive.</li>`;
         return;
       }
       const ad = sizeInsulation({ ...s, afterBurnout: 'adiabatic' });

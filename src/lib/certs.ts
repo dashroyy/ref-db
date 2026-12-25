@@ -68,7 +68,8 @@ export function reviewCert(i: CertInputs) {
   add('Heat or lot', norm(i.heatPart) && norm(i.heatPart) === norm(i.heatCert) ? 'ok' : 'bad', norm(i.heatPart) && norm(i.heatPart) === norm(i.heatCert) ? 'The marking on the material agrees with the certificate.' : 'The marking on the material does not agree with the certificate. Quarantine the material: the certificate is not evidence for it.');
   const res: [string, number, number, string][] = [['UTS', i.uts, i.minUts, 'MPa'], ['Yield', i.ys, i.minYs, 'MPa'], ['Elongation', i.el, i.minEl, '%']];
   for (const [n, v, min, u] of res) {
-    if (!Number.isFinite(min) || min <= 0) continue;
+    if (min === 0) continue; // 0 states that the drawing gives no minimum; a blank must not pass as a check
+    if (!(min > 0)) { add(n, 'need', 'Not checked: enter the minimum on the drawing, or 0 if the drawing gives none.'); continue; }
     if (!Number.isFinite(v)) add(n, 'bad', `No result on the certificate, but the drawing gives a minimum of ${min} ${u}.`);
     else add(n, v >= min ? 'ok' : 'bad', `${v} ${u} against a minimum of ${min} ${u}${v >= min ? '' : ': below the minimum'}.`);
   }

@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { leastShown } from '../src/lib/factors.ts';
 import { classify, fluidEnergy, fmea, sealPair, coverageForPair, PV_ENERGY } from '../src/lib/risk.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -61,4 +63,18 @@ test('test coverage that the seal pair needs for the allowed probability', () =>
   assert.equal(coverageForPair(pair, 3e-6), Infinity); // common cause alone is above 3e-6: no test is enough
   assert.equal(coverageForPair(pair, 0.5), 0); // a loose allowance needs no test
   assert.ok(Number.isNaN(coverageForPair(pair, 0)));
+});
+
+test('the share of defects that the test must find is rounded up, and the pair with it meets the allowed probability', () => {
+  for (const allowed of [1e-4, 5e-5, 2.5e-5, 1.2e-5]) {
+    const at = { q: 1e-4, d: 1e-2, beta: 0.05 }, share = leastShown(coverageForPair(at, allowed) * 100, 1) / 100;
+    assert.ok(sealPair({ ...at, c: share, port: true }).pair <= allowed, `${share} for ${allowed}`);
+  }
+  assert.match(readFileSync(new URL('../src/components/RiskCalc.astro', import.meta.url), 'utf8'), /leastShown\(cn \* 100, 1\)/);
+});
+
+test('a row that is only half filled in is named, and not left out in silence', () => {
+  for (const [file, message] of [['RiskCalc', 'Not counted: '], ['DutyCalc', 'Not counted: '], ['FatigueCalc', 'Not in the damage: '], ['ReqCalc', 'No value: ']]) {
+    assert.ok(readFileSync(new URL(`../src/components/${file}.astro`, import.meta.url), 'utf8').includes(message), file);
+  }
 });

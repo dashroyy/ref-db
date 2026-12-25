@@ -102,6 +102,16 @@ Below approximately $t/r = 0.1$, the two formulas agree within a few per cent. M
 than that, but closures, bosses and high-pressure gas generators are not. The calculator below always uses Lamé, and
 it also shows the thin-wall value, so that you can see the difference.
 
+In a thick wall, the hoop stress alone also hides the start of yield, because the gas squeezes the bore radially with
+the full pressure. The von Mises stress at the bore of a closed cylinder is
+
+$$
+\sigma_{\text{vM,bore}} = \frac{\sqrt{3}\,p\,r_o^2}{r_o^2 - r_i^2}
+$$
+
+Above $t/r \approx 0.17$ it is larger than the hoop stress. The calculator then uses it for the yield check at proof.
+If the proof pressure is more than $\sigma_y/\sqrt{3}$, the bore yields in any wall.
+
 </Adv>
 
 ## Leak before break
@@ -154,7 +164,7 @@ example only. Push **Load worked example** in the calculator to load these input
    $t = 11.0 \times 150 / 1305 = 1.264$ mm. **Burst governs.**
 4. **Lamé check.** $t = 150\left(\sqrt{1380.5/1355.5} - 1\right) = 1.377$ mm. This is within 0.5% of the thin-wall
    value, as expected for $t/r \approx 0.009$.
-5. **Stress at MEOP.** $\sigma_h \approx 1094$ MPa hoop, and approximately 547 MPa axial.
+5. **Stress at MEOP.** $\sigma_h \approx 1094$ MPa hoop at the bore, and approximately 542 MPa axial.
 6. **Leak before break.** $c_{\text{crit}} = \frac{1}{\pi}(70/1094)^2 = 1.30$ mm, which is **less than** the 1.38 mm
    wall. A through crack would not be stable. Thus this case would probably **burst without a leak first**.
 7. **Mass.** The cylinder is approximately 10.2 kg of steel. The case holds approximately 85 litres (with hemispherical

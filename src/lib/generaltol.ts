@@ -58,6 +58,12 @@ export const SYMMETRY: Table<GeoClass> = {
 /** ISO 2768-2 table 4: circular runout (mm). */
 export const RUNOUT: Record<GeoClass, number> = { H: 0.1, K: 0.2, L: 0.5 };
 
+/**
+ * ISO 2768-2: the general roundness of a circular feature equals the tolerance of its diameter (the full width, mm), but
+ * is never more than the circular runout of the class. Part 2 gives no general cylindricity.
+ */
+export const roundness = (diameterTol: number, c: GeoClass) => Math.min(diameterTol, RUNOUT[c]);
+
 export const linear = (size: number, c: LinClass) => pick(LINEAR, size, c);
 export const edge = (size: number, c: LinClass) => pick(EDGES, size, c);
 export const angular = (shorterSide: number, c: LinClass) => pick(ANGULAR, shorterSide, c);

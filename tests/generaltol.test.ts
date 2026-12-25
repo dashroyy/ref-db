@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linear, edge, angular, flatness, perpendicularity, symmetry, RUNOUT, dms, note, lookup, equivalentIT } from '../src/lib/generaltol.ts';
+import { linear, edge, angular, flatness, perpendicularity, symmetry, RUNOUT, roundness, dms, note, lookup, equivalentIT } from '../src/lib/generaltol.ts';
 import { checkFrame, frameText, CHARS, type Frame } from '../src/lib/fcf.ts';
 
 test('ISO 2768-1: linear, broken edges and angles', () => {
@@ -16,6 +16,8 @@ test('ISO 2768-1: linear, broken edges and angles', () => {
 test('ISO 2768-2: geometry', () => {
   assert.equal(flatness(50, 'K').value, 0.2); assert.equal(flatness(300, 'H').value, 0.2); assert.equal(flatness(301, 'H').value, 0.3);
   assert.equal(perpendicularity(150, 'L').value, 1); assert.equal(symmetry(50, 'H').value, 0.5); assert.equal(RUNOUT.K, 0.2);
+  // roundness is the diameter tolerance, up to the runout of the class: ⌀25 h9 (0.052) keeps 0.052, ⌀25 ±0.2 gets 0.2 in K
+  assert.equal(roundness(0.052, 'K'), 0.052); assert.equal(roundness(0.4, 'K'), 0.2); assert.equal(roundness(0.4, 'H'), 0.1); assert.equal(roundness(0.4, 'L'), 0.4);
   assert.equal(note('m', 'K'), 'ISO 2768-mK'); assert.equal(note('f', 'H', true), 'ISO 2768-fH-E'); assert.equal(note('m', ''), 'ISO 2768-m');
   const l = lookup(150, 'm', 'K');
   assert.equal(l.linear.value, 0.5); assert.equal(l.linear.range, 'over 120 to 400'); assert.equal(l.runout, 0.2);

@@ -93,6 +93,8 @@ import { EXP_MATERIALS } from '../lib/expansion';
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
   const M = (k: string) => EXP_MATERIALS.find((m) => m.key === k)!;
+  // limits of the interference: the lower one rounds up and the upper one rounds down, and there is no "−0.000"
+  const lower = (v: number) => f(Math.ceil(v * 1000 - 1e-6) / 1000 || 0, 3), upper = (v: number) => f(Math.floor(v * 1000 + 1e-6) / 1000 || 0, 3);
 
   document.querySelectorAll<HTMLElement>('[data-excalc]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!;
@@ -127,18 +129,20 @@ import { EXP_MATERIALS } from '../lib/expansion';
       // fit
       const mi = M(field('mi').value), mo = M(field('mo').value);
       const fp = { d: num('d'), D: num('D'), di: num('di') || 0, Eo: mo.E, nuo: mo.nu, Ei: mi.E, nui: mi.nu };
-      const del0 = num('del'), L = num('L') || 0, mu = num('mu') || 0, fy = num('fy');
+      const del0 = num('del'), L = num('L'), mu = num('mu'), fy = num('fy') > 0 ? num('fy') : NaN, holdOk = L > 0 && mu >= 0;
       let fitAt: ((T: number) => number) | null = null;
-      if (fp.d > 0 && fp.D > fp.d && fp.di < fp.d && Number.isFinite(del0)) {
+      if (fp.d > 0 && fp.D > fp.d && fp.di >= 0 && fp.di < fp.d && Number.isFinite(del0)) {
         fitAt = (T: number) => del0 + fitChange(fp.d, mi.alpha, mo.alpha, T - ta);
         const show = (k: string, T: number) => {
           const del = fitAt!(T), p = fitPressure(del, fp), s = fitStresses(p, fp), hold = fitHolding(p, fp.d, L, mu);
           r(k).innerHTML = del > 0
-            ? `${f(del, 3)} mm <small>interference · p ${f(p, 2)} MPa · holds ${f(hold.force / 1000, 1)} kN</small>`
+            ? `${f(del, 3)} mm <small>interference · p ${f(p, 2)} MPa${holdOk ? ` · holds ${f(hold.force / 1000, 1)} kN` : ''}</small>`
             : `${f(-del, 3)} mm <small>clearance: loose at ${f(T, 0)} °C</small>`;
           cls(k, del > 0 ? 'ok' : 'bad');
           return { del, p, s };
         };
+        if (!holdOk) notes.push(['warn', 'Enter a fit length above zero and a friction for the axial force that the fit holds.']);
+        if (field('fy').value.trim() !== '' && !(fy > 0)) notes.push(['bad', 'The yield strength must be above zero.']);
         const c = show('cold', tc), h = show('hot', th), a = { del: del0, p: fitPressure(del0, fp) };
         const worst = [c, h, { ...a, s: fitStresses(a.p, fp) }].reduce((x, y) => (y.s.vmOuter > x.s.vmOuter ? y : x));
         const ratio = worst.s.vmOuter / fy;
@@ -146,10 +150,10 @@ import { EXP_MATERIALS } from '../lib/expansion';
         cls('vm', !Number.isFinite(ratio) ? '' : ratio > 1 ? 'bad' : ratio > 0.67 ? 'warn' : 'ok');
         // assembly window: tight at the loose extreme, below yield at the tight extreme
         const w = fitWindow(fp, mi.alpha, mo.alpha, dTc, dTh, fy), wh = (x: 'cold' | 'hot' | 'assembly') => (x === 'cold' ? 'when coldest' : x === 'hot' ? 'when hottest' : 'at assembly');
-        if (!Number.isFinite(w.max)) { r('win').innerHTML = `from ${f(w.min, 3)} mm <small>tight ${wh(w.looseAt)} · enter the outer part yield for the upper limit</small>`; cls('win', ''); }
-        else if (w.max < w.min) { r('win').innerHTML = `none <small>${f(w.min, 3)} mm to stay tight is more than the ${f(Math.max(0, w.max), 3)} mm that keeps the outer part below yield</small>`; cls('win', 'bad'); }
+        if (!Number.isFinite(w.max)) { r('win').innerHTML = `from ${lower(w.min)} mm <small>tight ${wh(w.looseAt)} · enter the outer part yield for the upper limit</small>`; cls('win', ''); }
+        else if (w.max < w.min) { r('win').innerHTML = `none <small>${lower(w.min)} mm to stay tight is more than the ${upper(Math.max(0, w.max))} mm that keeps the outer part below yield</small>`; cls('win', 'bad'); }
         else {
-          r('win').innerHTML = `${f(w.min, 3)} to ${f(w.max, 3)} mm <small>tight ${wh(w.looseAt)} · outer part at yield ${wh(w.tightAt)} · ${f(del0, 3)} mm chosen</small>`;
+          r('win').innerHTML = `${lower(w.min)} to ${upper(w.max)} mm <small>tight ${wh(w.looseAt)} · outer part at yield ${wh(w.tightAt)} · ${f(del0, 3)} mm chosen</small>`;
           cls('win', del0 >= w.min && del0 <= w.max ? 'ok' : 'warn');
         }
         if (Number.isFinite(w.max) && w.max < w.min) notes.push(['bad', 'No interference at assembly stays tight at one extreme and below yield at the other. Use materials with closer expansion, a thicker outer part, or a positive feature (pin, key or bolt) that carries the load.']);
@@ -164,7 +168,7 @@ import { EXP_MATERIALS } from '../lib/expansion';
       // bond — the larger temperature excursion governs
       const m1 = M(field('m1').value), m2 = M(field('m2').value), dT = Math.abs(dTc) >= Math.abs(dTh) ? dTc : dTh;
       const b = bondedOverlap(m1.E, num('t1'), m2.E, num('t2'), num('G'), num('ta2'), num('Lb'), m1.alpha - m2.alpha, dT);
-      if (Number.isFinite(b.tauMax)) {
+      if (['t1', 't2', 'G', 'ta2', 'Lb'].every((n) => num(n) > 0) && Number.isFinite(b.tauMax)) {
         const tau = Math.abs(b.tauMax), str = num('tau');
         r('bond').innerHTML = `${f(tau, 1)} MPa <small>at the ends, at ${f(ta + dT, 0)} °C${str > 0 ? ` · ${f((100 * tau) / str, 0)}% of strength` : ''}</small>`;
         cls('bond', str > 0 ? (tau >= str ? 'bad' : tau > 0.5 * str ? 'warn' : 'ok') : '');
@@ -173,7 +177,7 @@ import { EXP_MATERIALS } from '../lib/expansion';
         if (str > 0 && tau >= str) notes.push(['bad', `The bond's edge shear (${f(tau, 1)} MPa) reaches its strength: the ends will start to debond on the first ${dT < 0 ? 'cold soak' : 'hot soak'}.`]);
       } else {
         r('bond').textContent = '—'; r('parts').textContent = '—'; cls('bond', '');
-        notes.push(['bad', 'Fill in the thicknesses, adhesive modulus, bondline and overlap.']);
+        notes.push(['bad', 'Fill in the thicknesses, adhesive modulus, bondline and overlap, each above zero.']);
       }
 
       // bolt pattern

@@ -1,6 +1,6 @@
 ---
 // Animation: what a pass of the proof test says about cracks. The proof test is the acceptance test of each case. As
-// the pressure rises, the depth at which a crack would run falls, so a pass rules out every crack deeper than that
+// the pressure rises, the depth at which a crack would run falls, so a pass rules out every long crack deeper than that
 // depth at proof. The life analysis of a motor case starts from the crack that NDE can miss (SMC-S-006); a cold day
 // lowers the toughness. State: proof() in src/lib/explainers.ts.
 import Explainer from './Explainer.astro';
@@ -19,7 +19,7 @@ const steps = [
   },
   {
     ms: PROOF.ms[1],
-    html: `<b>A pass also limits the cracks.</b> At the proof pressure, a crack deeper than ${aS.toFixed(2)} mm would run. The case held, so it has no crack deeper than this, also where NDE sees nothing. Nobody puts a crack into the case: this is only what the pass proves. A real defect can fail the test. The 260-inch SL-1 case broke in its hydrotest at a weld defect that the inspection had missed.`,
+    html: `<b>A pass also limits the cracks.</b> At the proof pressure, a long crack deeper than ${aS.toFixed(2)} mm would run. The case held, so it has no long crack deeper than this, also where NDE sees nothing. Nobody puts a crack into the case: this is only what the pass proves. A real defect can fail the test. The 260-inch SL-1 case broke in its hydrotest at a weld defect that the inspection had missed.`,
   },
   {
     ms: PROOF.ms[2],
@@ -38,7 +38,7 @@ const steps = [
       A plot of crack depth against time, with the pressure above it. The proof test raises the pressure
       to {PROOF.R.toFixed(2)} times MEOP and the case holds. A red region shows the depths at which a crack would run at the
       pressure of the moment. It comes down to {aS.toFixed(2)} millimetres at proof, so a pass rules out any deeper
-      crack. In service at MEOP, the critical depth is {aM.toFixed(2)} millimetres. The crack that the NDE method can
+      long crack. In service at MEOP, the critical depth is {aM.toFixed(2)} millimetres. The crack that the NDE method can
       miss, {ndt.toFixed(2)} millimetres, is deeper than that, so a life analysis from NDE shows no safe life. On a cold
       day, the critical depth at MEOP falls to {aC.toFixed(2)} millimetres, below the proof limit.
     </desc>

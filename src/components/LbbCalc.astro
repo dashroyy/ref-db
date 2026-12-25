@@ -112,6 +112,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
 <script>
   import { growToBreakthrough, throughFailStress, minToughnessForLeak } from '../lib/lbb';
   import { PARIS_CLASSES, parisClassFor } from '../lib/proof';
+  import { leastShown } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -181,9 +182,9 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
       r('s').innerHTML = `${f(i.sigma, 0)} <small>MPa</small>`;
       r('lig').innerHTML = g.outcome === 'runs' ? 'runs along the wall' : `${g.ligament === 'growth' ? 'grows through' : g.ligament === 'fracture' ? 'fractures' : 'collapses'} <small>at a/t ${f(g.a / t, 2)}</small>`;
       r('n').textContent = cyc(g.N);
-      // The toughness to specify on the drawing for a leak first, with everything else held.
+      // The toughness to specify on the drawing for a leak first, with everything else held: rounded up, so that it does leak.
       const kMin = minToughnessForLeak(i);
-      r('kmin').innerHTML = Number.isFinite(kMin) ? `${f(kMin, 0)} <small>MPa√m · this alloy ${f(kic, 0)}</small>` : '<small>none up to 1000 MPa√m: plastic collapse limits the through crack</small>';
+      r('kmin').innerHTML = Number.isFinite(kMin) ? `${f(leastShown(kMin, 0), 0)} <small>MPa√m · this alloy ${f(kic, 0)}</small>` : '<small>none up to 1000 MPa√m: plastic collapse limits the through crack</small>';
 
       const out: [string, string][] = [];
       if (g.outcome === 'runs')

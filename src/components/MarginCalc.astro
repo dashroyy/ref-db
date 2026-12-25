@@ -4,7 +4,7 @@
 const ROWS = [
   { item: 'Case cylinder', lc: 'MEOP', fail: 'Hoop yield at proof', mode: 'yield', app: 1094, all: 1305, basis: 'Example minimum yield × weld 0.9, 20 °C', extra: '', ref: 'Case sizing' },
   { item: 'Case cylinder', lc: 'MEOP', fail: 'Hoop burst', mode: 'ultimate', app: 1094, all: 1368, basis: 'Example minimum ultimate × weld 0.9, 20 °C', extra: '', ref: 'Case sizing' },
-  { item: 'Case cylinder (empty)', lc: 'Vacuum check', fail: 'Buckling, external pressure', mode: 'other', app: 0.101, all: 0.1147, basis: 'SP-8007 knocked-down buckling pressure, UG-28 length 1100 mm', extra: '', ref: 'Shell buckling' },
+  { item: 'Case cylinder (empty)', lc: 'Vacuum check', fail: 'Buckling, external pressure', mode: 'other', app: 0.101, all: 0.1536, basis: 'SP-8007 knocked-down buckling pressure, UG-28 length 1100 mm', extra: '', ref: 'Shell buckling' },
   { item: '', lc: '', fail: '', mode: 'ultimate', app: '', all: '', basis: '', extra: '', ref: '' },
 ];
 ---
@@ -203,6 +203,9 @@ const ROWS = [
         extra: readFactor(field(`ex${k}`).value), ref: txt(`rf${k}`),
       } as MarginRow })).filter(({ row: x }) => x.applied > 0 && x.allowable > 0);
       const rows = rowsK.map((x) => x.row);
+      // a row with only one of its two values is not in the report: say so
+      const half = idx.filter((k) => (num(`ap${k}`) > 0) !== (num(`al${k}`) > 0));
+      if (half.length) out.push(['warn', `Not in the report: row ${half.map((k) => k + 1).join(', ')}. Enter both the applied and the allowable value, more than 0.`]);
       for (const { k } of rowsK) if (badExtra(k)) out.push(['warn', `Row ${k + 1}: the special factor must be 1 or more. Put an efficiency or a knockdown on the allowable. This row has no margin until you correct it.`]);
 
       // the combined-loading check becomes a report row of its own

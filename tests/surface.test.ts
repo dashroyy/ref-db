@@ -62,11 +62,11 @@ test('worked example: acceptance by the 16% rule and the max rule', () => {
   assert.equal(v.length, 12);
   assert.equal(acceptance(v, 0.4, '16%').pass, true); assert.equal(acceptance(v, 0.4, 'max').pass, false);
   const six = acceptance(v.slice(0, 6), 0.4, '16%');
-  assert.equal(six.pass, false); assert.equal(six.pending, true, '1 of 6 above: take readings to twelve');
+  assert.equal(six.pass, true); assert.equal(six.pending, false, '1 of the first 6 above the limit is accepted');
   assert.equal(acceptance([0.25], 0.4, '16%').pass, true, 'a first value at or below 70% accepts');
 });
 
-test('ISO 4288 16% rule sequence: 70% shortcut, three values, two of twelve', () => {
+test('ISO 4288 16% rule sequence: 70% shortcut, three values, one of six, two of twelve', () => {
   // ISO 4288 simplified procedure (as in the Mitutoyo quick guide to surface roughness): not more than 2 of 12 above
   const twelve = [0.35, 0.45, 0.42, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3];
   const a = acceptance(twelve, 0.4, '16%');
@@ -79,7 +79,9 @@ test('ISO 4288 16% rule sequence: 70% shortcut, three values, two of twelve', ()
   assert.equal(acceptance([0.25, 0.3], 0.4, '16%').pass, true, 'a low first value accepts when no later value is above the limit');
   assert.equal(acceptance([0.3, 0.35, 0.38], 0.4, '16%').pass, true, 'three values inside the limit accept');
   const one = acceptance([0.3, 0.45, 0.38], 0.4, '16%');
-  assert.equal(one.pass, false); assert.equal(one.pending, true, 'one of three above: take nine more');
+  assert.equal(one.pass, false); assert.equal(one.pending, true, 'one of three above: take three more');
+  // the ISO 4288 step at six values: one above the limit accepts, two need twelve values
+  assert.equal(acceptance([0.3, 0.45, 0.38, 0.35, 0.33, 0.37], 0.4, '16%').pass, true); assert.equal(acceptance([0.3, 0.45, 0.45, 0.35, 0.33, 0.37], 0.4, '16%').pending, true);
   assert.equal(acceptance([0.5, 0.45, 0.48], 0.4, '16%').pending, false, '3 of 3 above cannot pass at twelve');
   // a lower limit (Rmr): values below it count, no 70% shortcut
   const rmr = acceptance([62, 55, 48, 66, 70, 58, 61, 64, 47, 59, 60, 63], 50, '16%', true);

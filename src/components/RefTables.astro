@@ -56,11 +56,10 @@ const rows = list.reduce((a, t) => a + t.rows.length, 0);
 </style>
 
 <script>
-  import type { RefTable, RefCol, Cell } from '../lib/reftables';
+  import { sortable } from '../scripts/tables';
+  import { isMinMax, norm, search, type RefTable, type RefCol, type Cell } from '../lib/reftables';
 
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  // "1/2-13 unc" finds "1/2-13 UNC", "m10x1.5" and "m10 × 1.5" find "M10x1.5"
-  const norm = (s: string) => s.toLowerCase().replace(/×/g, 'x').replace(/\s*x\s*/g, 'x').replace(/½/g, '1/2').replace(/¼/g, '1/4').replace(/¾/g, '3/4').trim();
 
   document.querySelectorAll<HTMLElement>('[data-reft]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-form]')!, $ = (s: string) => root.querySelector<HTMLElement>(s)!;
@@ -75,21 +74,13 @@ const rows = list.reduce((a, t) => a + t.rows.length, 0);
       const n = u === c.u ? c.n : (c.n ?? 3) + (u === 'mm' ? -1 : 1);
       return c.u === undefined && c.n === undefined ? String(x) : x.toFixed(Math.max(0, n ?? 0));
     };
-    // every word of the search must start a word of the row, or be inside its first cell
-    const hit = (r: Cell[], words: string[], whole: boolean) => {
-      const first = norm(String(r[0])), text = ` ${norm(r.filter((v) => v !== null).join(' '))}`;
-      const has = (t: string, w: string) => { for (let k = t.indexOf(w); k >= 0; k = t.indexOf(w, k + 1)) if (!whole || !/\d$/.test(w) || !/^[.]?\d/.test(t.slice(k + w.length))) return true; return false; };
-      return words.every((w) => has(first, w) || has(text, ` ${w}`));
-    };
-    // "M10" finds M10 and not M100; "05" finds 0545-30, because no row has the whole number 05
-    const search = (t: RefTable, words: string[]) => { const x = t.rows.filter((r) => hit(r, words, true)); return x.length ? x : t.rows.filter((r) => hit(r, words, false)); };
 
     function run() {
       const t = all.find((x) => x.key === field('t').value);
       if (!t) return;
       const words = norm(field('q').value).split(/\s+/).filter(Boolean), rows = words.length ? search(t, words) : t.rows;
       // a minimum and its maximum show as one column, low value first: "Gland depth min" + "max" is "Gland depth, 1.27 – 1.32"
-      const isPair = (j: number) => /^(min|max)$/.test(t.cols[j + 1]?.l ?? '') && / (min|max)$/.test(t.cols[j].l) && !/ max$/.test(t.cols[j].l) !== (t.cols[j + 1].l === 'min');
+      const isPair = (j: number) => isMinMax(t, j);
       const cols = t.cols.map((c, j) => ({ c, j, pair: isPair(j) })).filter(({ j }) => !(j && isPair(j - 1)));
       const cell = (r: Cell[], { c, j, pair }: (typeof cols)[number]) => {
         if (!pair || (r[j] === null && r[j + 1] === null)) return show(r[j], c);
@@ -102,6 +93,7 @@ const rows = list.reduce((a, t) => a + t.rows.length, 0);
       $('[data-table]').innerHTML = rows.length
         ? `<table><thead><tr>${cols.map((x, k) => `<th scope="col" class="${left[k] ? 'l' : ''}">${esc(head(x))}${unitOf(x.c) ? `<small>${unitOf(x.c)}</small>` : ''}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((x, k) => `<td class="${left[k] ? 'l' : ''}${long[k]}">${esc(cell(r, x))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
         : '<p class="hint" style="padding:0.6rem">No row of this table matches the search.</p>';
+      root.querySelectorAll<HTMLTableElement>('.reft-wrap table').forEach(sortable);
       $('[data-count]').textContent = words.length ? `${rows.length} of ${t.rows.length} rows` : `${t.rows.length} rows`;
       // the same search in the other tables
       const others = words.length ? all.filter((x) => x !== t).map((x) => ({ x, n: search(x, words).length })).filter((o) => o.n) : [];
@@ -123,7 +115,8 @@ const rows = list.reduce((a, t) => a + t.rows.length, 0);
     });
     fetch(root.dataset.src!).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((d: RefTable[]) => {
       all = d;
-      const want = new URLSearchParams(location.search).get('table'); // a link can open one table: ?table=iso6149
+      const link = new URLSearchParams(location.search), want = link.get('table'); // a link can open one table, at one size: ?table=iso6149&q=M12
+      if (link.get('q')) field('q').value = link.get('q')!;
       field('t').value = all.some((t) => t.key === want) ? want! : root.dataset.first!;
       run();
     }).catch(() => { $('[data-table]').innerHTML = '<p class="hint" style="padding:0.6rem">The tables did not load. Check the connection and load the page again.</p>'; });

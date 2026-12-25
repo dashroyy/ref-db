@@ -110,7 +110,7 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
     accept: ['Accept', 'ok', 'Every check that this tool makes is satisfied.'],
     query: ['Query the supplier', 'warn', 'Nothing fails, but some items need an answer before acceptance.'],
     reject: ['Reject or quarantine', 'bad', 'At least one check fails: the certificate is not evidence for this material as it is.'],
-    incomplete: ['Incomplete', '', 'Enter the required type to complete the review.'],
+    incomplete: ['Incomplete', '', 'Enter the items that are marked below to complete the review.'],
   };
 
   document.querySelectorAll<HTMLElement>('[data-certcalc]').forEach((root) => {
@@ -145,7 +145,7 @@ const DIRS = [['L', 'L (longitudinal)'], ['LT', 'LT (long transverse)'], ['ST', 
       rows.push({ dt: 'Verdict', dd: `${vt} <small>${r.bad} failed · ${r.warn} to query · ${r.findings.filter((x) => x.status === 'ok').length} correct</small>`, primary: true, cls: vc });
       for (const x of r.findings) rows.push({ dt: x.item, dd: `<small>${x.text}</small>`, cls: x.status === 'ok' ? 'ok' : x.status === 'bad' ? 'bad' : x.status === 'warn' ? 'warn' : '' });
       notes.push([vc === 'ok' ? '' : vc, vn]);
-      if (r.need) notes.push(['warn', 'The required certificate type is a requirement of your purchase order or programme. Enter it, or press “Load worked example”.']);
+      if (i.required === null) notes.push(['warn', 'The required certificate type is a requirement of your purchase order or programme. Enter it, or press “Load worked example”.']);
       notes.push(['', 'A certificate is evidence only for the material that carries its heat or lot number. Keep the marking on every piece when stock is cut.']);
       const bars: [string, number, number, string][] = [['UTS', i.uts, i.minUts, 'MPa'], ['Yield strength', i.ys, i.minYs, 'MPa'], ['Elongation', i.el, i.minEl, '%']];
       const hard = i.steel && Number.isFinite(i.hrc) && Number.isFinite(i.minUts) && i.minUts > 0 ? utsFromHrc(i.hrc) : NaN;

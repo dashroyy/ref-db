@@ -58,7 +58,7 @@ import { LIN_CLASSES, GEO_CLASSES } from '../lib/generaltol';
 </style>
 
 <script>
-  import { LINEAR, EDGES, ANGULAR, FLATNESS, PERPENDICULARITY, SYMMETRY, RUNOUT, lookup, dms, note, equivalentIT, type LinClass, type GeoClass } from '../lib/generaltol';
+  import { LINEAR, EDGES, ANGULAR, FLATNESS, PERPENDICULARITY, SYMMETRY, RUNOUT, roundness, lookup, dms, note, equivalentIT, type LinClass, type GeoClass } from '../lib/generaltol';
 
   type Row = { dt: string; dd: string; cls?: string; primary?: boolean };
   const pm = (v: number | null) => (v === null ? '—' : `± ${v}`);
@@ -103,7 +103,8 @@ import { LIN_CLASSES, GEO_CLASSES } from '../lib/generaltol';
         rows.push({ dt: 'Perpendicularity', dd: `${mm(l.perpendicularity!.value)} mm <small>shorter side ${l.perpendicularity!.range} mm</small>`, cls: l.perpendicularity!.value === null ? 'warn' : '' });
         rows.push({ dt: 'Symmetry', dd: `${mm(l.symmetry!.value)} mm <small>shorter feature ${l.symmetry!.range} mm</small>`, cls: l.symmetry!.value === null ? 'warn' : '' });
         rows.push({ dt: 'Circular runout', dd: `${l.runout} mm <small>all sizes</small>` });
-        notes.push(['', 'Part 2 does not give roundness or cylindricity: the size tolerance limits them. Parallelism is the larger of the size tolerance and the straightness or flatness value.']);
+        rows.push({ dt: 'Roundness', dd: `${l.linear.value === null ? l.runout : +roundness(2 * l.linear.value, geo).toFixed(3)} mm <small>the tolerance of the diameter, but not more than the circular runout</small>` });
+        notes.push(['', 'Part 2 gives no cylindricity. A diameter with its own tolerance has that tolerance as its general roundness, up to the circular runout value. Parallelism is the larger of the size tolerance and the straightness or flatness value.']);
         notes.push(['warn', 'ISO 22081 replaced ISO 2768-2. Many drawings and organisations still use ISO 2768. Check which standard your programme uses before you put the note in the title block.']);
       } else notes.push(['', 'With no geometric class, part 2 does not apply. Form and orientation are then limited only by the size tolerances and the envelope, if it applies.']);
       if (env && geo) notes.push(['', 'The -E suffix applies the envelope requirement (Ⓔ) to all single features of size: perfect form at maximum material. ISO 8015 does not apply it by default.']);

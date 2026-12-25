@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveProfile, segmentArea, grms, meanSquare, asdAt, dbPerOct, dbToRatio, miles, trans2, sdofResponse, fractionWithin, peaksAbove, steinbergDamage, STEINBERG, G0, type RawRow } from '../src/lib/vibration.ts';
 import { snCurve } from '../src/lib/fatigue.ts';
+import { readFileSync } from 'node:fs';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -87,4 +88,13 @@ test('a breakpoint at zero or a negative frequency is an error, not a silently d
   const r = resolveProfile([{ f: -1, value: 0.04, kind: 'asd' }, { f: 20, value: 0.04, kind: 'asd' }, { f: 2000, value: 0.04, kind: 'asd' }]);
   assert.equal(r.points.length, 0);
   assert.match(r.error ?? '', /above zero/);
+});
+
+test('+3 dB on the input: the damage factors that the page gives', () => {
+  const page = readFileSync(new URL('../src/content/docs/verify/random-vibration.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const [, m6, m12] = page.match(/This is (\d+) times for \$m = 6\$, and (\d+) times for \$m = 12\$/)!;
+  assert.equal(+m6, Math.round(Math.SQRT2 ** 6));
+  assert.equal(+m12, Math.round(Math.SQRT2 ** 12)); // it said "approximately 70", which is the bracket of the example (m = 12.3)
+  const curve = snCurve(310, 96, 5e8, false), D = (g: number) => steinbergDamage(4 * g, 18000, curve.N).D;
+  close(D(9.658 * Math.SQRT2) / D(9.658), 71, 0.5); // the example: "approximately 70 times"
 });

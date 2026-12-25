@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sizeCase, tLame, tThin, hoopLame, pLame, criticalCrackMm } from '../src/lib/pv.ts';
+import { sizeCase, tLame, tThin, tMises, misesLame, hoopLame, pLame, criticalCrackMm } from '../src/lib/pv.ts';
 import { equilibriumPressure, massIn, massOut, pressureSensitivity } from '../src/lib/ballistics.ts';
 
 const close = (a: number, b: number, rel = 1e-3) =>
@@ -43,6 +43,36 @@ test('worked example on the case-sizing page (D6AC, 300 mm, 10 MPa)', () => {
   assert.ok(r.msBurst > -1e-9 && r.msBurst < 1e-6);
   assert.equal(r.leakBeforeBreak, false);
   close(r.cylMass, 10.23, 5e-3);
+});
+
+test('axial stress: the force on the closed end over the area of the wall, in thin and thick walls', () => {
+  const m = { uts: 1520, yield: 1450, density: 7.85 };
+  for (const tMm of [1.3769, 15, 150]) {
+    const r = sizeCase({ idMm: 300, meop: 10, proofFactor: 1.1, burstFactor: 1.25, weldEff: 0.9, lengthMm: 1000, dome: 'hemi', material: m, tMm });
+    close(r.axialMeop * Math.PI * ((150 + tMm) ** 2 - 150 ** 2), 10 * Math.PI * 150 ** 2, 1e-9);
+  }
+  close(sizeCase({ idMm: 300, meop: 10, proofFactor: 1.1, burstFactor: 1.25, weldEff: 0.9, lengthMm: 1000, dome: 'hemi', material: m }).axialMeop, 542.2, 1e-3);
+});
+
+test('yield of a thick wall: von Mises at the bore, not only the hoop stress', () => {
+  // the three Lamé stresses at the bore, put together by hand
+  const vm = (p: number, ri: number, ro: number) => {
+    const k = (ro / ri) ** 2, h = (p * (k + 1)) / (k - 1), z = p / (k - 1), r = -p;
+    return Math.sqrt(((h - z) ** 2 + (z - r) ** 2 + (r - h) ** 2) / 2);
+  };
+  for (const ro of [101, 110, 150, 300]) close(misesLame(40, 100, ro), vm(40, 100, ro), 1e-12);
+  close(tMises(40, 100, vm(40, 100, 125)), 25, 1e-9);
+  assert.equal(tMises(100, 100, 173.2), Infinity);
+  const size = (meop: number) => sizeCase({ idMm: 100, meop, proofFactor: 1.5, burstFactor: 1.5, weldEff: 1, lengthMm: 300, dome: 'hemi', material: { uts: 570, yield: 500, density: 2.8 } });
+  // 100 MPa in aluminium of 500 MPa yield: with the hoop stress alone the wall would be 18.1 mm, and the bore would yield at proof
+  const thick = size(100);
+  assert.equal(thick.governs, 'proof');
+  close(thick.t, 50 * (Math.sqrt(500 / (500 - 150 * Math.sqrt(3))) - 1), 1e-9);
+  assert.ok(thick.t > 22.1 && thick.t < 22.2 && tLame(150, 50, 500) < 18.2);
+  close(vm(150, 50, 50 + thick.t), 500, 1e-9);
+  // a thin wall: nothing changes
+  close(size(10).t, tLame(15, 50, 500), 1e-12);
+  assert.equal(size(200).t, Infinity);
 });
 
 test('ballistics: equilibrium pressure balances mass in and out', () => {
