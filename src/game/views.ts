@@ -39,6 +39,8 @@ export function makeField() {
   const read = (a: Float32Array, w: number, x: number, y: number) => { const n = a.length / w, p = Math.min(1, Math.max(0, x)) * (w - 1), q = Math.min(n - 1, Math.max(0, y)), i = Math.min(w - 2, Math.floor(p)), j = Math.min(Math.max(0, n - 2), Math.floor(q)), f = p - i, g = q - j, k = Math.min(n - 1, j + 1); return (a[j * w + i] * (1 - f) + a[j * w + i + 1] * f) * (1 - g) + (a[k * w + i] * (1 - f) + a[k * w + i + 1] * f) * g; };
   return {
     u, skins, stuff, /** The parts of the motor in a sensor view, for the pointer. */ parts, skin,
+    /** The temperatures of the nozzle now, °C: rows of DEPTHS values, as nozzleAt() gives them. The table of the graphics card holds the hottest so far beside each, so nothing else may read from it. */
+    nozzle: now[1] as Readonly<Float32Array>,
     shape(rg: number, ro: number, re: number, head: number, x0: number, x1: number, dome: number, d: MotorDesign) { // mm; rg and re: bore of the insulation, in the tube and at the ends
       u.uRad.value.set(rg / 1000, ro / 1000, re / 1000); u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, dome / 1000);
       nozzleWay(d, data(path) as Float32Array<ArrayBuffer>); path.needsUpdate = true;
