@@ -44,15 +44,20 @@ that the table “is being updated” for more than an hour, look at the last bu
 - A motor that cannot be sent now waits in the player's browser (`src/lib/game/waiting.ts`), and the game sends it again by itself. The
   status of an answer says whether that makes sense: 400 means never, and everything else means later.
 
-## How many are online
+## Who is online
 
 The bar along the foot of the game says, for example, “3 online”. Each page that somebody looks at holds a line to the service (a WebSocket to
 `/here`), and the object `Room` counts the lines. A page lets go when it is closed, or has been in the background for a minute. A line that
-is silent for two and a half minutes is cut, because that computer sleeps or has lost its network. Nothing goes over it but a dot every 50
-seconds, and the count. Nothing is stored. The address of a caller marks its lines while they are open, so that one computer cannot
+is silent for two and a half minutes is cut, because that computer sleeps or has lost its network. A dot goes over it every 50
+seconds, and the count comes back. Nothing is stored. The address of a caller marks its lines while they are open, so that one computer cannot
 pretend to be a crowd: 40 lines for each address, 5000 in all.
 
 One visit costs one request, and each twenty dots another one. The room sleeps in between.
+
+The page “Online now”, beside the weekly table, shows which companies have the game open. Only companies that have joined the table are named,
+because only they have agreed to it; everyone else is a number. The page of such a company gives its key over the line. The room asks the table
+for the company behind it and keeps only its public tag, for as long as the line is open. `GET /online` puts name, logo, place and points to
+the tags, so a company that has left the table, or was taken off, is not shown even while its page is still open.
 
 ## What it keeps
 
@@ -92,11 +97,11 @@ By Cloudflare's documentation in December 2026: 100,000 requests, 5 million rows
 seconds of computing for each request to the part that works out the scores (a Durable Object). It names no smaller figure for the free
 plan. One batch takes 0.1 to 0.6 seconds, one of 144 motors up to 1.2, and to draw a contract up to about 4.
 
-That object forgets the table when nobody has asked for ten seconds, so most visits read the results of this week and of the last one
-again, two rows for each. Rows read are therefore the first limit: by calculation it comes at about 240 active players a day. After it
-the table is off for everyone until 00:00 UTC. Nothing is charged. The game says that the table is not available, keeps the motors, and
-sends them again until the week is over. Only on a Sunday that is too late, because the week ends when the limits start again. The player
-is told so.
+That object keeps the table in memory for a minute after somebody has looked at it, and then forgets it, so many visits read the results of
+this week and of the last one again, two rows for each, and all the names. Rows read are therefore the first limit: by calculation it comes
+at about 240 active players a day. After it the table is off for everyone until 00:00 UTC. Nothing is charged. The game says that the table
+is not available, keeps the motors, and sends them again until the week is over. Only on a Sunday that is too late, because the week ends
+when the limits start again. The player is told so.
 
 Each internet address has 60 calls in ten minutes, so colleagues behind one address share them. To remember them the object stays awake
 for ten minutes when an address calls twice. Even awake all day it uses 11,000 of the 13,000 GB-s that a day has free. This brake stops

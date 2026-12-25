@@ -4,7 +4,7 @@ import { drawOrder } from '../../src/lib/game/desk.ts';
 import { idOf, readDesign } from '../../src/lib/game/contract.ts';
 import type { Order } from '../../src/lib/game/contract.ts';
 import { GENERATOR, codeFor, dailyOf } from '../../src/lib/game/orders.ts';
-import { KEPT_WEEKS, LATER, NEVER, SHOWN, daysOf, endOf, judge, listed, motorFor, placed, slotNear, sumOf, type Place, type Row, type Slot, type Table, type Told } from '../../src/lib/game/league.ts';
+import { KEPT_WEEKS, LATER, NEVER, SHOWN, daysOf, endOf, judge, listed, motorFor, placed, slotNear, sumOf, type Here, type Place, type Present, type Row, type Slot, type Table, type Told } from '../../src/lib/game/league.ts';
 import { badMark, folded, mixed, rude } from './names.ts';
 
 export type Sql = (query: string, ...values: (string | number | null)[]) => Record<string, unknown>[];
@@ -17,7 +17,7 @@ const keyOf = (token: unknown) => { if (typeof token !== 'string' || !/^[0-9a-f]
 const BARE = "UPDATE company SET key = 'gone ' || tag, name = '', mark = '{}', seen = 0 WHERE hidden = 1 AND name <> ''";
 
 export class League {
-  sql: Sql; build: string; judged = new Map<string, number[]>(); held = new Map<string, Row[]>();
+  sql: Sql; build: string; judged = new Map<string, number[]>(); held = new Map<string, Row[]>(); books: Map<string, { name: string; mark: unknown }> | null = null;
   /** `build`: the version of the service that runs. An order belongs to the code that drew it, so each version draws its own: the game that is published with it has the same. */
   constructor(sql: Sql, build = '') {
     this.sql = sql; this.build = build; // `key` is the hash of a secret that only the player's browser has. No address, no mail, nothing else about a person
@@ -39,7 +39,7 @@ export class League {
     for (const t of [now, now + DAY]) { const { level, seed } = dailyOf(dateOf(t)); this.order({ level, seed, code: codeFor(level, seed) }); }
     const from = dateOf(Date.parse(weekOf(dateOf(now))) - (KEPT_WEEKS - 1) * 7 * DAY); for (const kept of ['result', 'motor']) this.sql(`DELETE FROM ${kept} WHERE week < ?`, from); this.sql('DELETE FROM drawn WHERE build <> ?', this.build);
     for (const c of this.sql("SELECT key, name, folded FROM company WHERE name <> ''")) { const like = folded(String(c.name)); if (like !== c.folded) this.sql('UPDATE OR IGNORE company SET folded = ? WHERE key = ?', like, String(c.key)); } // this version may compare names in another way
-    const idle = 'seen < ? AND key NOT IN (SELECT key FROM result)', then = now - 7 * DAY; this.sql(`DELETE FROM company WHERE hidden = 0 AND ${idle}`, then); this.sql(`${BARE} AND ${idle}`, then); this.held.clear(); // a company without a result keeps its name from the others for a week
+    const idle = 'seen < ? AND key NOT IN (SELECT key FROM result)', then = now - 7 * DAY; this.sql(`DELETE FROM company WHERE hidden = 0 AND ${idle}`, then); this.sql(`${BARE} AND ${idle}`, then); this.forget(); // a company without a result keeps its name from the others for a week
   }
 
   /** The companies of a week. They stay in memory until something changes, because the free plan counts every row that is read. */
@@ -53,13 +53,23 @@ export class League {
     return { week, ends: endOf(week), count: all.length, rows: all.slice(0, SHOWN.sent).map(({ at: _, ...r }) => r), last: old.length ? { week: before, rows: old.map(({ place, name, mark, points, tag }) => ({ place, name, mark, points, tag })) } : null };
   }
 
+  /** What is held in memory is read again. */
+  forget() { this.held.clear(); this.books = null; }
+  /** The tag of the company behind a secret, if everyone may see it on the table. */
+  async tagOf(token: unknown, now = Date.now()): Promise<string | null> { /* it is here, so its name is not given away */ const key = await keyOf(token), c = this.sql('SELECT tag, seen FROM company WHERE key = ? AND hidden = 0', key)[0]; if (c && Number(c.seen) < now - DAY) this.sql('UPDATE company SET seen = ? WHERE key = ?', now, key); return c ? String(c.tag) : null; }
+  /** The companies behind some tags, as everyone may see them: first those with a place this week, then the others by name. One that has left or was taken off is not among them. */
+  here(tags: readonly string[], now: number): Omit<Present, 'count'> {
+    const books = (this.books ??= new Map(this.sql("SELECT tag, name, mark FROM company WHERE hidden = 0 AND name <> ''").map((c) => [String(c.tag), { name: String(c.name), mark: JSON.parse(String(c.mark)) as unknown }]))), places = new Map(placed(this.rows(weekOf(dateOf(now)))).map((r) => [r.tag, r]));
+    const all = [...new Set(tags)].flatMap((tag): Here[] => { const c = books.get(tag), r = places.get(tag); return c ? [{ tag, ...c, place: r?.place ?? 0, points: r?.points ?? 0 }] : []; }).sort((a, b) => (a.place || Infinity) - (b.place || Infinity) || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1)); return { companies: all.length, rows: all.slice(0, SHOWN.sent) };
+  }
+
   /** The company behind a secret, put on the books or with its new name. */
   async company(q: Record<string, unknown>, now: number) {
     const key = await keyOf(q.token), tag = key.slice(0, 12), name = cleanName(q.name), like = folded(name), logo = readMark(q.mark), mark = JSON.stringify(logo.art ? { ...logo, text: 'RM' } : logo), known = this.sql('SELECT name, mark FROM company WHERE key = ?', key)[0];
     if (!like) throw new No(422, 'The company needs a name with a letter or a number in it.'); if (mixed(name)) throw new No(422, 'A word of this name mixes the letters of two alphabets. Please write it in one.'); const letters = logo.art ? '' : logo.text; if (badMark(letters)) throw new No(422, 'The table takes letters and digits in a logo, and nothing else.'); if (rude(name) || rude(letters)) throw new No(422, 'The table does not take this name. Please choose another one.');
     if (this.sql('SELECT 1 FROM company WHERE folded = ? AND key <> ?', like, key).length) throw new No(409, 'Another company on the table has this name. Please choose another one.');
     if (known) this.sql('UPDATE company SET name = ?, folded = ?, mark = ?, seen = ? WHERE key = ?', name, like, mark, now, key); else this.sql('INSERT INTO company (key, tag, name, folded, mark, seen) VALUES (?, ?, ?, ?, ?, ?)', key, tag, name, like, mark, now);
-    if (known && (known.name !== name || known.mark !== mark)) this.held.clear(); /* a new company has no row yet */ return { key, tag };
+    if (!known) this.books = null; else if (known.name !== name || known.mark !== mark) this.forget(); /* a new company has no row yet */ return { key, tag };
   }
   /** A motor for one of the contracts of this week. The service works its points out itself and believes no number that is sent. */
   async result(q: Record<string, unknown>, now: number): Promise<Told> {
@@ -72,15 +82,15 @@ export class League {
     const week = weekOf(dateOf(now)), day = daysOf(week).indexOf(slot.date), was = this.sql('SELECT points, motor FROM result WHERE week = ? AND key = ? AND day = ?', week, key, day)[0], id = (await hash(this.build + idOf(d))).slice(0, 24); /* another version can give the same motor other points */ let points = Number(was?.points ?? 0);
     if (was?.motor !== id) {
       const lately = (this.judged.get(key) ?? []).filter((t) => t > now - 36e5); if (lately.length >= 60) throw new No(429, 'That is a lot of motors in one hour. Please try again later.'); this.judged.set(key, [...lately, now]); if (this.judged.size > 5000) this.judged.clear();
-      points = judge(o, d); if (points > Number(was?.points ?? 0)) { this.sql('INSERT INTO result VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET points = excluded.points, motor = excluded.motor, at = excluded.at WHERE excluded.points > points', week, key, day, points, id, now); /* only ever upwards */ const { name: _, mixName: _m, ...bare } = d; this.sql('INSERT OR REPLACE INTO motor VALUES (?, ?, ?, ?)', week, key, day, JSON.stringify(bare)); /* without the player's own words */ this.held.delete(week); }
+      points = judge(o, d); if (points > Number(was?.points ?? 0)) { this.sql('INSERT INTO result VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET points = excluded.points, motor = excluded.motor, at = excluded.at WHERE excluded.points > points', week, key, day, points, id, now); /* only ever upwards */ const { name: _, mixName: _m, ...bare } = d; if (this.sql('SELECT motor FROM result WHERE week = ? AND key = ? AND day = ?', week, key, day)[0]?.motor === id) this.sql('INSERT OR REPLACE INTO motor VALUES (?, ?, ?, ?)', week, key, day, JSON.stringify(bare)); /* the one that the points are for, without the player's own words */ this.held.delete(week); }
     }
     const all = placed(this.rows(week)), mine: Place | undefined = all.find((r) => r.tag === tag); return { points, best: Math.max(points, Number(was?.points ?? 0)), total: mine?.points ?? sumOf([]), place: mine?.place ?? 0, count: all.length };
   }
   /** The company leaves the table, and all that was kept of it is deleted. */
   async leave(q: Record<string, unknown>) {
     const key = await keyOf(q.token), known = this.sql('SELECT hidden FROM company WHERE key = ?', key)[0]; if (!known) return; // nobody: the results of the others need not be read again
-    for (const kept of ['result', 'motor']) this.sql(`DELETE FROM ${kept} WHERE key = ?`, key); this.sql(known.hidden ? `${BARE} AND key = ?` : 'DELETE FROM company WHERE key = ?', key); this.judged.delete(key); this.held.clear();
+    for (const kept of ['result', 'motor']) this.sql(`DELETE FROM ${kept} WHERE key = ?`, key); this.sql(known.hidden ? `${BARE} AND key = ?` : 'DELETE FROM company WHERE key = ?', key); this.judged.delete(key); this.forget();
   }
   /** For the owner of the site: take a company off the table, or put it back. */
-  hide(tag: string, hidden: boolean) { this.sql('UPDATE company SET hidden = ? WHERE tag = ?', hidden ? 1 : 0, tag); this.held.clear(); return this.sql('SELECT tag, name, hidden FROM company WHERE tag = ?', tag)[0] ?? null; }
+  hide(tag: string, hidden: boolean) { this.sql('UPDATE company SET hidden = ? WHERE tag = ?', hidden ? 1 : 0, tag); this.forget(); return this.sql('SELECT tag, name, hidden FROM company WHERE tag = ?', tag)[0] ?? null; }
 }

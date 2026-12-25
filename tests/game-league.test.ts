@@ -77,3 +77,11 @@ test('the service keeps no more than it has to, and reads no more than it has to
   // names are compared by the rules of the version that runs, also those that came before it
   await N.company(q(8, 'Eight Works'), now + 35 * 864e5); sql("UPDATE company SET folded = 'as before' WHERE name = 'Eight Works'"); N.daily(now + 35 * 864e5); await assert.rejects(N.company(q(9, 'EIGHT-WORKS'), now + 35 * 864e5), { status: 409 });
 });
+
+test('a company that is here every day keeps its name, and of two motors at once the better one is kept', { skip: !here && 'the packages of service/ are not installed' }, async () => {
+  const { League } = await import('../service/src/table.ts'), db = new DatabaseSync(':memory:'), sql = (q: string, ...v: (string | number | null)[]) => (/^\s*SELECT/.test(q) ? db.prepare(q).all(...v) : (db.prepare(q).run(...v), [])) as Record<string, unknown>[], L = new League(sql), DAY = 864e5, start = at('2026-12-21T09:00Z'), token = 'c'.repeat(32), who = { token, name: 'Daily Visitor Works', mark: { text: 'DV' } };
+  const { tag } = await L.company(who, start); for (let d = 1; d <= 12; d++) { assert.equal(await L.tagOf(token, start + d * DAY), tag, `day ${d}`); assert.equal(L.here([tag], start + d * DAY).companies, 1); L.daily(start + d * DAY); } // it has delivered nothing, but it is here
+  const read = sql('SELECT seen FROM company')[0].seen; await L.tagOf(token, start + 12 * DAY + 1e6); assert.equal(sql('SELECT seen FROM company')[0].seen, read, 'once a day is enough'); L.daily(start + 30 * DAY); assert.equal(await L.tagOf(token, start + 30 * DAY), null, 'a week away, and it is gone');
+  const slot = slotsOf('2026-12-21', start)[0], good = drawOrder(slot.level, slot.seed).o.rival.design, less = setField(good, 'wall', good.wall + 1.2), send = (design: object) => L.result({ ...who, v: GENERATOR, code: slot.code, design }, start), kept = () => JSON.parse(String(sql('SELECT design FROM motor')[0].design)).wall;
+  await Promise.all([send(good), send(less)]); assert.equal(kept(), good.wall); sql('DELETE FROM result'); sql('DELETE FROM motor'); L.forget(); await Promise.all([send(less), send(good)]); assert.equal(kept(), good.wall); await send(less); assert.equal(kept(), good.wall);
+});

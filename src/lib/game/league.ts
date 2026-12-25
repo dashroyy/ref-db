@@ -45,6 +45,9 @@ export function placed(rows: readonly Row[]): Place[] {
 export type Shown = Omit<Place, 'at'>;
 /** What the service answers when it is asked for the table. `last`: the first three of the week before. */
 export interface Table { week: string; ends: number; count: number; rows: Shown[]; last: { week: string; rows: Pick<Place, 'place' | 'name' | 'mark' | 'points' | 'tag'>[] } | null }
+/** A company of the table that has the game open now, with its place of this week; 0 without points yet. `count`: everyone who has the game open, by name or not. */
+export interface Here { tag: string; name: string; mark: unknown; place: number; points: number }
+export interface Present { count: number; companies: number; rows: Here[] }
 /** What it answers to a result. `points`: of this motor. `best`: of this contract so far. */
 export interface Told { points: number; best: number; total: number; place: number; count: number }
 /** The status of a refusal says what becomes of a motor. 400: it will never be taken. Any other, or no answer at all: not now, so the page keeps the motor and sends it again. The first pages of the table keep it only for 429 and from 500 on, so the service says "not now" with one of these. */

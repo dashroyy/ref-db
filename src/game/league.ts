@@ -6,7 +6,7 @@ import type { MotorDesign } from '../lib/game/motor.ts';
 import type { ScoreLine } from '../lib/game/score.ts';
 import { ROOM, drop, put, readWaiting, type Waiting } from '../lib/game/waiting.ts';
 import { h, morph } from './dom.ts';
-import { sayOnline } from './online.ts';
+import { sayOnline, sayWho } from './online.ts';
 
 const KEY = 'refdb-motor-league', DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], NAMES = DAYS.map((d) => d.slice(0, 3)), DAY = 864e5, AGAIN = 9e5;
 /** What this browser keeps: the secret that makes the row the player's own, the name and logo that the table has (`as`), the motors that wait to be sent, and what is still to be said of motors that will never be taken. */
@@ -23,9 +23,14 @@ const pts = (v: number) => v.toFixed(1), left = (ms: number) => { const m = Math
 /** The name in `as`. */
 const asOf = (as: string) => { try { const v = JSON.parse(as); return Array.isArray(v) && typeof v[0] === 'string' ? v[0] : ''; } catch { return ''; } };
 
+/** The secret and the public tag of the company here, if it is on the table. */
+export let member = () => ({ token: '', tag: '' });
+
 export function makeLeague(hooks: LeagueHooks) {
   const now = hooks.now ?? Date.now, on = !!hooks.service; let mem = read(null), kept = true, table: Table | null = null, at = 0, nth = 0, wrong = '', refused = '', later = '', told: string[] = [], box: HTMLElement | null = null, busy = false, timer: ReturnType<typeof setTimeout> | undefined;
   const mine = () => { if (kept) try { mem = read(localStorage.getItem(KEY)); } catch { kept = false; } return mem; }, keep = (k: Partial<Kept>) => { mem = { ...mine(), ...k }; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { kept = false; } };
+  member = () => { const { joined, token, tag } = mine(); return joined ? { token, tag } : { token: '', tag: '' }; };
+  if (on && typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === KEY) sayWho(); }); // another tab has joined or left
   /** One question to the service. It throws a refusal. */
   const ask = async <T>(what: string, body?: object, fresh = false): Promise<T> => {
     const no = (text: string, how: Partial<Refusal> = {}): Refusal => Object.assign(new Error(text), how);
@@ -63,7 +68,7 @@ export function makeLeague(hooks: LeagueHooks) {
   });
   /** Brings the table up to date with this browser: when the page is opened, when the company has a new name or logo, and from time to time while a motor waits. The name goes first, because it can be the reason why a motor waits. */
   let soon: Promise<void> | null = null; const update = () => (soon ??= Promise.resolve().then(async () => { /* asked for twice at once, by the tab and by the new name, it runs once */
-    soon = null; if (!on) return; if (!mine().joined) { refused = ''; return paint(); }
+    soon = null; if (!on) return; sayWho(); /* another tab may have joined or left */ if (!mine().joined) { refused = ''; return paint(); }
     const news = await inTurn(async () => {
       const as = looks(); refused = ''; if (!mine().joined || !hooks.company().name || mine().as === as) return false;
       try { await ask('company', who()); keep({ as }); return true; } catch (e) { refused = `${words(e as Refusal)} For now the table shows the old name and logo.`; return false; }
@@ -82,11 +87,11 @@ export function makeLeague(hooks: LeagueHooks) {
 
   const join = async () => {
     if (busy) return; if (!hooks.company().name) return hooks.found(() => { if (hooks.company().name) void join(); }); busy = true; refused = ''; paint(); if (!mine().token) keep({ token: [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('') });
-    try { await inTurn(async () => { const as = looks(), { tag } = await ask<{ tag: string }>('company', who()); keep({ joined: true, tag, as }); }); await flush(true); await load(true); } catch (e) { refused = words(e as Refusal); } busy = false; paint();
+    try { await inTurn(async () => { const as = looks(), { tag } = await ask<{ tag: string }>('company', who()); keep({ joined: true, tag, as }); sayWho(); }); await flush(true); await load(true); } catch (e) { refused = words(e as Refusal); } busy = false; paint();
   };
   const leave = async () => {
     if (!busy && !mine().joined) { refused = later = ''; told = []; clearTimeout(timer); return void load(true); } /* another tab has left already */ if (busy || !confirm(`Leave the weekly table? Your company and all of its points are deleted there${mine().wait.length ? ', and the motors that wait are not sent' : ''}. Your career here stays.`)) return; busy = true; paint();
-    try { await inTurn(async () => { await ask('leave', { token: mine().token }); keep({ token: '', tag: '', as: '', joined: false, wait: [], lost: [] }); }); refused = later = ''; told = []; clearTimeout(timer); await load(true); } catch (e) { refused = (e as Error).message; } busy = false; paint();
+    try { await inTurn(async () => { await ask('leave', { token: mine().token }); keep({ token: '', tag: '', as: '', joined: false, wait: [], lost: [] }); sayWho(); }); refused = later = ''; told = []; clearTimeout(timer); await load(true); } catch (e) { refused = (e as Error).message; } busy = false; paint();
   };
 
   const row = (r: Shown) => h('tr', { className: r.tag === mine().tag ? 'own' : '' }, h('td', { className: 'n' }, String(r.place)), h('th', { scope: 'row' } as never, h('span', {}, hooks.mark(r.mark, 22), h('b', {}, r.name), ...(r.tag === mine().tag ? [h('small', {}, 'you')] : []))), ...r.days.map((p) => h('td', { className: 'n day' }, p === null ? '–' : pts(p))), h('td', { className: 'n sum' }, pts(r.points)));

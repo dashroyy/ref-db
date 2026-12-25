@@ -22,7 +22,7 @@ FEA and CFD software, choose how it is made and inspected, and then watch it fir
 | Warnings | The game shows only the margins the player chose to check |
 | Big moment | A static firing, with a slow-motion replay |
 | Length | 20 to 30 minutes for one contract |
-| Look | Dark studio for design. A test range in a wooded valley for the firing, by day at first; dusk and night can be chosen |
+| Look | Dark studio for design. A test range in a wooded valley for the firing, at night at first; dusk and day can be chosen |
 | Score | Hard requirements are pass or fail; then the design stands against a rival's bid, with the weights of the customer |
 | Money | Pounds, to match the cost page. Everything costs twice its material, hours and tools (`PRICE` in `cost.ts`), for the rival too |
 | Customers | Fictional missile manufacturers |
@@ -152,7 +152,8 @@ Reading the website never costs points.
   `#c=`, gives the same order to everyone.
 - **Contract of the day:** the same for everyone, changed at 00:00 UTC, with a streak.
 - **Weekly table:** the seven contracts of the day of a week, the best five count, empty again every Monday. It needs the small service in
-  `service/`, whose address stands in `src/data/league.ts`. Without an address the game shows neither the table nor the count.
+  `service/`, whose address stands in `src/data/league.ts`. Without an address the game shows neither the table nor the count. The page “Online now” beside it shows
+  which companies of the table have the game open.
 - **People online:** the bar along the foot and the page “This week” say how many people have the game open now. The same service counts them.
 - **Company:** a name and a logo, a fixed price for each order, accounts, a standing with each customer, five sizes.
 - **Logo:** one of 72 symbols or two letters, 19 frames, 11 finishes, two colours of 20, ten letterings, and suggestions that fit the
