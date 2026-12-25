@@ -10,11 +10,11 @@
 //   barsOf                            the bars of what moves a result
 import { CHOICES, PART_NAMES, atSize, changesOf, choiceOf, offered, sizesOf, type Part } from './options.ts';
 import { followed } from './handnozzle.ts';
-import { SANDBOX, boltRoom, burnBackOf, getField, setBolts, setField, sizeThroat, type Check, type Order } from './contract.ts';
+import { SANDBOX, boltRoom, burnBackOf, getField, setBolts, setField, sizeThroat, CONTRACT, weakJet, type Check, type Order } from './contract.ts';
 import { withMixes, type OwnMix } from './ownmix.ts';
-import type { Ask as Asked } from './helper.ts';
+import { orderOf, type Ask as Asked } from './helper.ts';
 import { choicesOf as makesOf, oneIn, planOf, pounds, shareLost, type Terms } from './making.ts';
-import { T_REF, propOf, type MotorDesign } from './motor.ts';
+import { T_REF, fire, propOf, type MotorDesign } from './motor.ts';
 import { G0 } from './results.ts';
 import { factsOf, linesFor, sizeWall, swap } from './swap.ts';
 import { usualCheck } from './usual.ts';
@@ -80,8 +80,8 @@ export interface Nudge { key: string; less: number | null; more: number | null }
 export interface Spot { i: number; j: number }
 /** A line of the check on one motor. `m`: how far it is met, as a share of the limit. Below 0 it is missed. */
 export interface Mark { key: string; is: number; need: number; m: number; pass: boolean; value: string; limit: string }
-/** One motor of a study, worked out. `d` null: there is no such motor, and `no` says why. `v`: its results by their key. `said`: what was sized with it. */
-export interface Step extends Spot { d: MotorDesign | null; no?: string; v: Record<string, number>; lines: Mark[]; pass: boolean; burst: boolean; broke?: true; said?: string; trace?: Trace }
+/** One motor of a study, worked out. `d` null: there is no such motor, and `no` says why. `v`: its results by their key. `said`: what was sized with it. `held`: of a motor that bursts in a firing of the check, the lines whose numbers that cuts short, as of a case that holds. */
+export interface Step extends Spot { d: MotorDesign | null; no?: string; v: Record<string, number>; lines: Mark[]; pass: boolean; burst: boolean; broke?: true; held?: Record<string, number>; said?: string; trace?: Trace }
 export interface Trace { t: number[]; p: number[]; F: number[] } // s, MPa, kN
 export const BASE: Spot = { i: -1, j: 0 };
 
@@ -96,7 +96,7 @@ export function motorAt(a: Ask, s: Spot): Made {
   const base: Made = { d: a.d, tempC: T_REF, qty: a.terms.qty }; if (s.i < 0) return base;
   if (a.kind === 'list') {
     const v = a.options![s.i]; if (a.list!.startsWith('make.')) { const o = makesOf(a.d).find((c) => `make.${c.key}` === a.list)!.options.find((q) => String(q.value) === v); return { ...base, d: o?.design ?? null }; }
-    const raw = choiceOf(a.list!), c = a.sandbox ? withMixes(raw, a.mixes, a.d) : raw, r = swap(a.d, c, v, a.hold !== 'none'); return { ...base, d: r.design, said: [r.said, r.way].filter(Boolean).join(' ') };
+    const raw = choiceOf(a.list!), c = a.sandbox ? withMixes(raw, a.mixes, a.d) : raw, r = swap(a.d, c, v, a.hold !== 'none'); return { ...base, d: followed(a.d, r.design), /* as the bench would take it */ said: [r.said, r.way].filter(Boolean).join(' ') };
   }
   const set: [string, number][] = a.kind === 'move' ? (() => { const k = a.knobs![s.i], v = s.j ? k.more : k.less; return v === null ? [] : [[k.key, v] as [string, number]]; })() : [[a.x!.key, a.x!.values[s.i]], ...(a.kind === 'two' ? [[a.y!.key, a.y!.values[s.j]] as [string, number]] : [])]; if (!set.length) return { ...base, d: null, no: 'This size is at the end of its range.' };
   const put = (order: [string, number][]) => order.reduce((e, [k, v]) => (k === 'tempC' || k === 'qty' ? e : setKnob(e, k, v, a.sandbox)), a.d), sits = (e: MotorDesign) => set.every(([k, v]) => k === 'tempC' || k === 'qty' || Math.abs(readKnob(e, k) - v) < 1e-6), of = (k: string) => set.find((q) => q[0] === k)?.[1];
@@ -137,16 +137,17 @@ const marked = (c: Check, d: MotorDesign): Mark => { const n = Math.abs(c.need) 
 /** The lines of the check as the bench has them: those of the order, or in the sandbox the usual ones, or what the design helper was asked for. */
 export const checksOf = (a: Pick<Ask, 'sandbox' | 'order' | 'asked'>, d: MotorDesign): { checks: Check[]; pass: boolean; burst: boolean; broke: boolean } => { const broke = (r: { hot: { burst?: unknown }; cold: { burst?: unknown }; nominal: { burst?: unknown } }) => !!(r.hot.burst || r.cold.burst || r.nominal.burst); if (!a.sandbox) { const r = linesFor(d, a.order); return { checks: r.checks, pass: r.pass, burst: !!r.nominal.burst, broke: broke(r) }; } const u = usualCheck(d, burnBackOf(d), a.asked); return { checks: u.checks, pass: u.pass, burst: !!u.review.nominal.burst, broke: broke(u.review) }; };
 
-const WHOLE: Record<string, string> = { impulse: 'total', thrust: 'thrust', burnMin: 'time', burnMax: 'time' };
+/** Two lines are read from the hot and the cold firing up to a burst: the impulse, and the exit pressure at its lowest. All the others look at a case that holds. These two as if it had held. */
+function heldOf(a: Pick<Ask, 'sandbox' | 'order' | 'asked'>, d: MotorDesign): Record<string, number> { const o = !a.sandbox ? a.order : a.asked ? orderOf(a.asked) : CONTRACT, bb = burnBackOf(d), [hot, cold] = [o.tHot, o.tCold].map((tempC) => fire(d, { tempC, holds: true }, bb)); return { impulse: Math.min(hot.impulse, cold.impulse) / 1e3, nozzle: weakJet(d, cold, bb).ratio }; }
 /** The margin of a line as a map draws it. A firing that ends in a burst has little impulse, and between that motor and its neighbour a map would draw a limit that is none. So a motor that bursts in one
     of the firings of the check counts there with the numbers of a case that holds. It misses the line of the burst in any case, so the window of motors that pass stays what it is. */
-export function drawnMargin(s: Step, key: string): number | undefined { const l = s.lines.find((q) => q.key === key); if (!l) return undefined; const v = s.broke && WHOLE[key] ? s.v[WHOLE[key]] : NaN; return Number.isFinite(v) ? ((l.limit.startsWith('≥') ? 1 : -1) * (v - l.need)) / (Math.abs(l.need) || 1) : l.m; }
+export function drawnMargin(s: Step, key: string): number | undefined { const l = s.lines.find((q) => q.key === key); if (!l) return undefined; const v = s.held?.[key]; return v !== undefined && Number.isFinite(v) ? ((l.limit.startsWith('≥') ? 1 : -1) * (v - l.need)) / (Math.abs(l.need) || 1) : l.m; }
 
 /** One motor of a study: fired at 20 °C, or at the temperature that is varied, and checked. */
 export function checkAt(a: Ask, s: Spot, trace = a.kind !== 'two'): Step {
   const { d, no, said, tempC } = motorAt(a, s); if (!d) return { ...s, d: null, ...(no ? { no } : {}), v: {}, lines: [], pass: false, burst: false };
   const f = factsOf(d, 96, tempC), { checks, pass, burst, broke } = checksOf(a, d), lines = checks.map((c) => marked(c, d)), v: Record<string, number> = { peak: f.peak, thrust: f.thrust, mean: f.mean, total: f.impulse, time: f.time, isp: (1e3 * f.impulse) / f.prop / G0, even: f.f.areaRatio, mass: f.mass, prop: f.prop, share: (100 * f.prop) / f.mass, length: f.length };
-  for (const l of lines) if (!(l.key in SAME)) v[`c.${l.key}`] = l.is; return { ...s, d, v, lines, pass, burst, ...(broke ? { broke: true as const } : {}), ...(said ? { said } : {}), ...(trace ? { trace: traceOf(f.f.frames) } : {}) };
+  for (const l of lines) if (!(l.key in SAME)) v[`c.${l.key}`] = l.is; return { ...s, d, v, lines, pass, burst, ...(broke ? { broke: true as const, held: heldOf(a, d) } : {}), ...(said ? { said } : {}), ...(trace ? { trace: traceOf(f.f.frames) } : {}) };
 }
 const traceOf = (a: { t: number; pHead: number; F: number }[]): Trace => ({ t: a.map((q) => q.t), p: a.map((q) => q.pHead), F: a.map((q) => q.F / 1e3) });
 /** What the batch of a motor comes to. Points only for a motor that meets every line: before that there is no bid. */

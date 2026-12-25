@@ -119,7 +119,7 @@ test('the present motor is one of the steps, and the ends stay', () => {
 
 test('a motor that bursts on the hottest day draws no limit of its impulse, but its line stays missed', () => {
   const o = ask(DRAFT, false, { x: { key: 'wall', values: [0.4] } }), s = checkAt(o, { i: 0, j: 0 }); assert.ok(s.broke, 'it bursts'); assert.equal(s.lines.find((l) => l.key === 'burst')!.pass, false); const l = s.lines.find((q) => q.key === 'impulse')!; assert.equal(l.pass, false);
-  close(drawnMargin(s, 'impulse')!, (s.v.total - l.need) / l.need, 1e-12, 'as of a case that holds'); assert.equal(drawnMargin(s, 'burst'), s.lines.find((q) => q.key === 'burst')!.m); assert.equal(drawnMargin(s, 'none'), undefined); const whole = checkAt(ask(DRAFT, false, { x: { key: 'wall', values: [3] } }), { i: 0, j: 0 }); assert.ok(!whole.broke); for (const q of whole.lines) assert.equal(drawnMargin(whole, q.key), q.m);
+  const least = Math.min(...[CONTRACT.tHot, CONTRACT.tCold].map((tempC) => fire(s.d!, { tempC, holds: true }, burnBackOf(s.d!)).impulse)) / 1e3; close(drawnMargin(s, 'impulse')!, (least - l.need) / l.need, 1e-12, 'as of a case that holds, on the worse of the two days'); assert.equal(drawnMargin(s, 'burst'), s.lines.find((q) => q.key === 'burst')!.m); assert.equal(drawnMargin(s, 'none'), undefined); const whole = checkAt(ask(DRAFT, false, { x: { key: 'wall', values: [3] } }), { i: 0, j: 0 }); assert.ok(!whole.broke); for (const q of whole.lines) assert.equal(drawnMargin(whole, q.key), q.m);
 });
 
 test('the table of a study has every motor on a line, with a unit in every head that has one', () => {
@@ -156,4 +156,21 @@ test('one study runs at a time: a second one stops the first, which is heard and
   const first = runner.go(of([40, 42, 44, 46, 48, 50])); await new Promise((ok) => setTimeout(ok, 60)); const second = runner.go(of([45, 47])); assert.equal(first.state, 'stopped'); assert.equal(first.ousted, true); assert.ok(told.includes(first), 'the page hears of it'); const had = first.steps.size; assert.ok(had < 6);
   await over(second); assert.equal(second.state, 'done'); assert.equal(second.done, second.todo); assert.equal(second.steps.size, 2); assert.ok(second.base); assert.equal(first.steps.size, had, 'nothing of the second goes into the first'); assert.equal(second.ousted, undefined);
   const again = runner.go(first.ask); assert.equal(second.state, 'done', 'one that has ended stays as it is'); await over(again); assert.equal(again.steps.size, 6); assert.ok([...again.steps.values()].every((s) => Number.isFinite(s.v.cost))); const last = runner.go(of([41, 43])); runner.stop(); assert.equal(last.state, 'stopped'); assert.equal(last.ousted, undefined);
+});
+
+test('a map draws the limits of a case that bursts where they are for one that holds: no line reads a firing that the burst cut short', () => {
+  // a motor and the same with a wall that is far too thick to burst differ in nothing that the jet, the push and the impulse are read from. So their margins on the map are the same
+  const o: Order = { ...CONTRACT, extra: [{ key: 'thrust', limit: 25 }, { key: 'burnMin', limit: 3 }, { key: 'burnMax', limit: 6 }] }, bell = beginAs(SANDBOX, 'bell'), strong = (d: MotorDesign): MotorDesign => ({ ...d, uts: 1e5, joint: 'flange', bolts: { n: 60, size: 30, cls: '12.9' } }); let cut = 0;
+  for (const [d, sandbox, x, y] of [[bell, true, [20, 26], [100, 150]], [{ ...DRAFT, wall: 0.6 }, false, [30, 38], [90, 120]]] as const) {
+    const a = ask(d, sandbox, { kind: 'two', x: { key: 'throatD', values: [...x] }, y: { key: 'exitD', values: [...y] } }, sandbox ? CONTRACT : o); for (const s of spotsOf(a).slice(1).map((q) => checkAt(a, q))) {
+      if (!s.d) continue; assert.ok(s.broke, `${s.i} ${s.j} bursts`); const whole = sandbox ? usualCheck(strong(s.d)).checks : review(strong(s.d), burnBackOf(s.d), o).checks; assert.equal(whole.find((c) => c.key === 'burst')!.pass, true);
+      for (const key of ['impulse', 'nozzle', 'thrust', 'burnMin', 'burnMax', 'area', 'port', 'range']) { const w = whole.find((c) => c.key === key), l = s.lines.find((c) => c.key === key); if (!w || !l || !Number.isFinite(w.is) || key === 'range') continue; const m = ((w.better === 'more' ? 1 : -1) * (w.is - w.need)) / w.need; close(drawnMargin(s, key)!, Math.max(-9, Math.min(9, m)), 1e-9, key); if (Math.abs(l.m - m) > 0.05) cut++; }
+    }
+  } assert.ok(cut > 0, 'the burst cuts some of them short');
+});
+
+test('an option of a list is the motor that the bench would make of it: a drawn nozzle goes along there too', () => {
+  const d = { ...beginAs(SANDBOX, 'bell') }, wide = setField(setField(d, 'throatD', 50, true), 'exitD', 160, true), was = followed(d, wide); let went = 0;
+  for (const l of listsOf(was, null)) { const a = ask(was, true, { kind: 'list', list: l.key, options: l.options.filter((o) => !o.no).map((o) => o.v), hold: 'peak' }); if (!l.fair) continue; a.options!.forEach((v, i) => { const m = motorAt(a, { i, j: 0 }).d!, raw = swap(was, choiceOf(l.key), v).design; assert.deepEqual(m, followed(was, raw), `${l.key} ${v}`); assert.deepEqual(followed(was, m), m, 'and the bench changes nothing more'); if (unanswered(was) === null && unanswered(raw) !== null) { went++; assert.equal(unanswered(m), null, `${l.key} ${v}`); } }); }
+  assert.ok(went > 0, 'there are such options');
 });
