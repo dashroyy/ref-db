@@ -1,0 +1,23 @@
+---
+// Drawing "gland" for the quizzes: an O-ring in the groove of a piston, under pressure from the left. The ring lies against the low-pressure wall.
+// Its places for questions: `gland` in places.ts.
+import DrawDefs from '../DrawDefs.astro';
+import { oRing } from '../../lib/draw';
+const yb = 230, land = 248, floor = 420, x0 = 320, x1 = 650, c = 12;
+const W = 237, H = floor - yb, ringW = H + (Math.PI * (W * W - H * H)) / 4 / H, cx = x1 - ringW / 2;
+const piston = `M0,${land} H${x0 - 6} Q${x0},${land} ${x0},${land + 6} V${floor - c} Q${x0},${floor} ${x0 + c},${floor} H${x1 - c} Q${x1},${floor} ${x1},${floor - c} V${land + 6} Q${x1},${land} ${x1 + 6},${land} H1000 V512 H0 Z`;
+const house = `M0,92 H930 V188 L842,${yb} H0 Z`;
+const gas = `M0,${yb} H${cx} V${floor} H${x0} V${land} H0 Z`;
+---
+
+<svg viewBox="0 0 1000 600" aria-hidden="true" focusable="false">
+  <DrawDefs id="qg" />
+  <path d={gas} fill="var(--rd-blue)" fill-opacity="0.5"></path>
+  <g stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="1.2">
+    <path d={piston} fill="var(--rd-steel)" fill-opacity="0.75"></path><path d={piston} fill="url(#qg-cut)" stroke="none"></path>
+    <path d={house} fill="var(--rd-steel)" fill-opacity="0.55"></path><path d={house} fill="url(#qg-cut2)" stroke="none"></path>
+    <path d={oRing(cx, (yb + floor) / 2, W, H)} fill="var(--rd-insul)" stroke-opacity="0.9" stroke-width="1.8"></path>
+  </g>
+  <g class="qa-t" fill="var(--rd-ink)"><text x="16" y="205" class="qa-in">pressure</text></g>
+  <path d="M20,239 H150" stroke="var(--rd-ink)" stroke-width="3" marker-end="url(#qg-ink)"></path>
+</svg>

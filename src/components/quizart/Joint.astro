@@ -1,0 +1,29 @@
+---
+// Drawing "joint" for the quizzes: two flanges, a bolt with its nut and two washers, and a load P that pulls at the wall on the left. Its places for
+// questions: `joint` in places.ts.
+import DrawDefs from '../DrawDefs.astro';
+import { hexBolt, path } from '../../lib/draw';
+const cx = 520, D = 90, h = D / 2 + 6, w = 0.16 * D, y0 = 200, y1 = 400, wall = [120, 210], toe = 820, r = 28;
+const B = hexBolt(cx, y0 - w, D, y1 - y0 + 2 * w + 0.8 * D + 22, 152, y1 + w);
+const left = (s: 1 | -1) => { const Y = (y: number) => (s > 0 ? y : 600 - y); return `M${wall[0]},${Y(92)} H${wall[1]} V${Y(y0 - r)} Q${wall[1]},${Y(y0)} ${wall[1] + r},${Y(y0)} H${cx - h} V300 H${wall[0]} Z`; };
+const right = (s: 1 | -1) => path([[cx + h, 300 - s * 100], [toe, 300 - s * 100], [toe, 300], [cx + h, 300]]);
+const edge = { stroke: 'var(--rd-ink)', 'stroke-opacity': 0.55, 'stroke-width': 1.2 };
+---
+
+<svg viewBox="0 0 1000 600" aria-hidden="true" focusable="false">
+  <DrawDefs id="qj" />
+  {([1, -1] as const).map((s) => [left(s), right(s)].map((d) => <g><path d={d} fill="var(--rd-steel)" fill-opacity="0.5"></path><path d={d} fill={`url(#qj-${s > 0 ? 'cut' : 'cut2'})`} {...edge}></path></g>))}
+  <line x1={wall[0]} x2={toe} y1="300" y2="300" stroke="var(--rd-ink)" stroke-width="2.4"></line>
+  <g fill="var(--rd-steel)" {...edge}>
+    <path d={B.washer(y0 - w)} fill="var(--rd-muted)"></path><path d={B.washer(y1)} fill="var(--rd-muted)"></path>
+    <path d={B.nut}></path><path d={B.nut} fill="url(#qj-cut)"></path>
+    <path d={B.head}></path><path d={B.headEdges} fill="none"></path>
+    <path d={B.shank}></path><path d={B.thread}></path>
+  </g>
+  <line x1={cx} x2={cx} y1="112" y2="528" stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-dasharray="22 5 4 5"></line>
+  <g stroke="var(--rd-accent)" stroke-width="5" class="qa-t">
+    <line x1="165" x2="165" y1="80" y2="34"></line><path d="M165,14 l-13,26 h26 z" stroke="none" fill="var(--rd-accent)"></path>
+    <line x1="165" x2="165" y1="520" y2="566"></line><path d="M165,586 l-13,-26 h26 z" stroke="none" fill="var(--rd-accent)"></path>
+    <text x="192" y="52" stroke="none" fill="var(--rd-ink)">P</text><text x="192" y="572" stroke="none" fill="var(--rd-ink)">P</text>
+  </g>
+</svg>

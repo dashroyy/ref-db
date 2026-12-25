@@ -1,0 +1,56 @@
+---
+// Drawing "frame" for the quizzes: a flange with a spigot, the frame of a position tolerance, datums, sizes, a texture symbol and a title block.
+// Its places for questions: `frame` in places.ts.
+import DrawDefs from '../DrawDefs.astro';
+import { path } from '../../lib/draw';
+import { GLYPHS } from '../../lib/gdtglyphs';
+const CY = 390, ink = 'var(--rd-ink)', F = { x: 460, y: 120, h: 80 }, cells = [0, 90, 290, 390, 490].map((v) => F.x + v);
+// the flange: x 170 to 235, radius 150; the spigot to x 380, radius 78; the bore, radius 44; the holes at radius 114, 26 wide
+const half = (s: 1 | -1) => { const R = (r: number) => CY - s * r; return [
+  path([[170, R(150)], [235, R(150)], [235, R(127)], [170, R(127)]]),
+  path([[170, R(101)], [235, R(101)], [235, R(78)], [380, R(78)], [380, R(44)], [170, R(44)]]),
+]; };
+const tri = 'M0,0 l-11,-19 h22 z';
+---
+
+<svg viewBox="0 0 1000 600" aria-hidden="true" focusable="false">
+  <DrawDefs id="qf" />
+  <g stroke={ink} stroke-width="2">
+    {([1, -1] as const).flatMap(half).map((d) => <g><path d={d} fill="var(--rd-steel)" fill-opacity="0.45" stroke="none"></path><path d={d} fill="url(#qf-cut)"></path></g>)}
+    <path d={`M170,${CY - 44} V${CY + 44} M380,${CY - 44} V${CY + 44} M170,${CY - 127} v26 M235,${CY - 127} v26 M170,${CY + 101} v26 M235,${CY + 101} v26`} fill="none"></path>
+  </g>
+  <g stroke={ink} stroke-opacity="0.6" stroke-width="1.2" fill="none">
+    <path d={`M140,${CY} H410 M150,${CY - 114} H255 M150,${CY + 114} H255`} stroke-dasharray="22 5 4 5"></path>
+    <!-- the bolt circle, in a box -->
+    <path d={`M150,${CY - 114} H78 M150,${CY + 114} H78`}></path>
+    <path d={`M88,${CY - 32} V${CY - 112}`} marker-end="url(#qf-ink)"></path><path d={`M88,${CY + 32} V${CY + 112}`} marker-end="url(#qf-ink)"></path>
+    <!-- the diameter of the spigot -->
+    <path d={`M384,${CY - 78} H446 M384,${CY + 78} H446`}></path>
+    <path d={`M435,${CY - 22} V${CY - 76}`} marker-end="url(#qf-ink)"></path><path d={`M435,${CY + 22} V${CY + 76}`} marker-end="url(#qf-ink)"></path>
+    <!-- from the frame to a hole -->
+    <path d={`M${F.x},${F.y + 40} H400 L238,${CY - 116}`} marker-end="url(#qf-ink)"></path>
+    <!-- the line on which the triangle of datum A stands -->
+    <path d={`M235,${CY - 154} V120`}></path>
+  </g>
+  <g class="qa-t qa-c" fill={ink}>
+    <rect x="42" y={CY - 30} width="92" height="60" fill="var(--rd-panel)" stroke={ink} stroke-width="2"></rect><text x="88" y={CY + 12}>⌀228</text>
+    <text x="446" y={CY + 12} class="qa-l">⌀156 h7</text>
+    <!-- datum A on the face, datum B on the size of the spigot -->
+    <path d="M235,162 l19,-11 v22 z" fill={ink}></path><path d="M254,162 H282" stroke={ink} stroke-width="2"></path>
+    <rect x="282" y="137" width="50" height="50" fill="var(--rd-panel)" stroke={ink} stroke-width="2"></rect><text x="307" y="174">A</text>
+    <path d={`M435,${CY + 78} l-11,19 h22 z`} fill={ink}></path><path d={`M435,${CY + 97} V${CY + 120}`} stroke={ink} stroke-width="2"></path>
+    <rect x="410" y={CY + 120} width="50" height="50" fill="var(--rd-panel)" stroke={ink} stroke-width="2"></rect><text x="435" y={CY + 157}>B</text>
+    <!-- the texture of the spigot -->
+    <path d={`M297,${CY - 98} l13,20 l27,-46 h62`} transform="translate(0 0)" fill="none" stroke={ink} stroke-width="2.4"></path><text x="370" y={CY - 134} class="qa-s">Ra 0.8</text>
+    <!-- the frame -->
+    <rect x={F.x} y={F.y} width="490" height={F.h} fill="var(--rd-panel)" stroke={ink} stroke-width="2.6"></rect>
+    {cells.slice(1, 4).map((x) => <line x1={x} x2={x} y1={F.y} y2={F.y + F.h} stroke={ink} stroke-width="2.6"></line>)}
+    <path d={GLYPHS.position.d} transform={`translate(${F.x + 16} ${F.y + 11}) scale(2.9)`} fill="none" stroke={ink} stroke-width="0.95"></path>
+    <text x="602" y={F.y + 54} class="qa-f">⌀0.2</text><circle cx="708" cy={F.y + 40} r="24" fill="none" stroke={ink} stroke-width="2.4"></circle><text x="708" y={F.y + 52} class="qa-m">M</text>
+    <text x={(cells[2] + cells[3]) / 2} y={F.y + 54} class="qa-f">A</text><text x={(cells[3] + cells[4]) / 2} y={F.y + 54} class="qa-f">B</text>
+    <text x={F.x} y={F.y - 24} class="qa-l">6× ⌀26 +0.2/0</text>
+    <!-- the title block -->
+    <path d="M560,460 H984 V584 H560 Z M560,522 H984 M790,522 V584" fill="none" stroke={ink} stroke-width="2"></path>
+    <text x="578" y="503" class="qa-l qa-s">General tolerances ISO 2768-mK</text><text x="578" y="565" class="qa-l qa-s">Scale 1:2</text><text x="808" y="565" class="qa-l qa-s">Sheet 1/1</text>
+  </g>
+</svg>
