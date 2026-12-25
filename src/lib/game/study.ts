@@ -96,7 +96,7 @@ export function motorAt(a: Ask, s: Spot): Made {
   const base: Made = { d: a.d, tempC: T_REF, qty: a.terms.qty }; if (s.i < 0) return base;
   if (a.kind === 'list') {
     const v = a.options![s.i]; if (a.list!.startsWith('make.')) { const o = makesOf(a.d).find((c) => `make.${c.key}` === a.list)!.options.find((q) => String(q.value) === v); return { ...base, d: o?.design ?? null }; }
-    const raw = choiceOf(a.list!), c = a.sandbox ? withMixes(raw, a.mixes, a.d) : raw, r = swap(a.d, c, v, a.hold !== 'none'); return { ...base, d: followed(a.d, r.design), /* as the bench would take it */ said: [r.said, r.way].filter(Boolean).join(' ') };
+    const raw = choiceOf(a.list!), c = a.sandbox ? withMixes(raw, a.mixes, a.d) : raw, r = swap(a.d, c, v, a.hold !== 'none'), d = followed(a.d, r.design); /* as the bench takes it */ return { ...base, d, said: [r.said, r.way, d !== r.design ? 'The drawn nozzle goes along.' : ''].filter(Boolean).join(' ') };
   }
   const set: [string, number][] = a.kind === 'move' ? (() => { const k = a.knobs![s.i], v = s.j ? k.more : k.less; return v === null ? [] : [[k.key, v] as [string, number]]; })() : [[a.x!.key, a.x!.values[s.i]], ...(a.kind === 'two' ? [[a.y!.key, a.y!.values[s.j]] as [string, number]] : [])]; if (!set.length) return { ...base, d: null, no: 'This size is at the end of its range.' };
   const put = (order: [string, number][]) => order.reduce((e, [k, v]) => (k === 'tempC' || k === 'qty' ? e : setKnob(e, k, v, a.sandbox)), a.d), sits = (e: MotorDesign) => set.every(([k, v]) => k === 'tempC' || k === 'qty' || Math.abs(readKnob(e, k) - v) < 1e-6), of = (k: string) => set.find((q) => q[0] === k)?.[1];

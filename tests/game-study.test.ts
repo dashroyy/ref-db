@@ -171,7 +171,7 @@ test('a map draws the limits of a case that bursts where they are for one that h
 
 test('an option of a list is the motor that the bench would make of it: a drawn nozzle goes along there too', () => {
   const d = { ...beginAs(SANDBOX, 'bell') }, wide = setField(setField(d, 'throatD', 50, true), 'exitD', 160, true), was = followed(d, wide); let went = 0;
-  for (const l of listsOf(was, null)) { const a = ask(was, true, { kind: 'list', list: l.key, options: l.options.filter((o) => !o.no).map((o) => o.v), hold: 'peak' }); if (!l.fair) continue; a.options!.forEach((v, i) => { const m = motorAt(a, { i, j: 0 }).d!, raw = swap(was, choiceOf(l.key), v).design; assert.deepEqual(m, followed(was, raw), `${l.key} ${v}`); assert.deepEqual(followed(was, m), m, 'and the bench changes nothing more'); if (unanswered(was) === null && unanswered(raw) !== null) { went++; assert.equal(unanswered(m), null, `${l.key} ${v}`); } }); }
+  for (const l of listsOf(was, null)) { const a = ask(was, true, { kind: 'list', list: l.key, options: l.options.filter((o) => !o.no).map((o) => o.v), hold: 'peak' }); if (!l.fair) continue; a.options!.forEach((v, i) => { const m = motorAt(a, { i, j: 0 }).d!, raw = swap(was, choiceOf(l.key), v).design; assert.deepEqual(m, followed(was, raw), `${l.key} ${v}`); assert.deepEqual(followed(was, m), m, 'and the bench changes nothing more'); if (unanswered(was) === null && unanswered(raw) !== null) { went++; assert.equal(unanswered(m), null, `${l.key} ${v}`); assert.match(motorAt(a, { i, j: 0 }).said!, /The drawn nozzle goes along\.$/); } }); }
   assert.ok(went > 0, 'there are such options');
 });
 
