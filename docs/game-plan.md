@@ -397,7 +397,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Smoke:** particles from the propellant, droplets in air above 50% humidity, and soot from the charred insulation. The
   shares of each propellant are game values. The optical depth across the jet sets how much the drawn smoke hides.
 - **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 50° from the jet and the
-  loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound.
+  loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound. Beside the motor the loudest pitch is up to 1.6 times higher than down the range (game value).
+  The noise of the jet is made at 75, 300 and 1,200 Hz and the nearest is played, so that a big motor keeps its shocks. A larger motor is played louder: about 8 LU from 40 mm to a metre.
+  The siren stands 1 LU under a firing of 200 mm and 3 LU under one of a metre.
 - **Drawn only:** soot, baked concrete, blown leaves and the bending of the trees, the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
   the debris, and the O-ring, which only has its usual temperature range as a remark.
 - **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension, and a thread by
