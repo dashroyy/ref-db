@@ -297,7 +297,7 @@ export function toContract(d: MotorDesign, o: Order = CONTRACT): { design: Motor
   if (d.caseOd !== D) {
     const want = d.grainLength * (d.caseOd / D) ** 2; c = setField(d, 'caseOd', D, true, true); c = setField(c, 'grainLength', want, true, true);
     const held = Math.abs(c.grainLength / want - 1) < 0.05 ? 'for about the same propellant' : c.grainLength < want ? 'the longest that is allowed, and holds less propellant' : 'the shortest that is allowed, and holds more propellant';
-    kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge is now ${c.grainLength} mm long instead of ${d.grainLength} mm, ${held}.`);
+    kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge ${c.grainLength === d.grainLength ? `stays ${c.grainLength} mm long` : `is now ${c.grainLength} mm long instead of ${d.grainLength} mm`}, ${held}.`);
   }
   if (d.burn || d.mix) { c = { ...c }; delete c.burn; delete c.mix; delete c.mixName; kept.push(`Propellant: ${propOf(c).name} with its stock values. A contract allows only the listed ones, so ${d.mixName ? `“${d.mixName}” stays` : 'your changed values stay'} in the sandbox.`); }
   return { design: c.make ? setMake(c, {}) : c, kept };

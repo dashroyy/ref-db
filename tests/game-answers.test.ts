@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONTRACT, FIELDS, LATER, OPENING, SANDBOX, bidOf, burnBackOf, deliver, fireOne, firstOf, linesOf, review, setField, setMetal, setPort, toContract, type Extra } from '../src/lib/game/contract.ts';
+import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { startFor } from '../src/lib/game/orders.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { CHOICES, atSize, choiceOf, randomMotor } from '../src/lib/game/options.ts';
@@ -88,4 +89,10 @@ test('the help for the call leads to a section that is there', () => {
 test('the gauges stand beside the design in the same digits, for a motor of 40 mm and for one of a metre', () => {
   const rows = ['Impulse', 'Peak pressure', 'Action time'].map((textContent) => ({ querySelector: () => ({ textContent }), firstElementChild: null, lastElementChild: { textContent: '', dataset: {} as Record<string, string> } })), dl = { children: rows } as unknown as Element, say = (impulse: number) => { besideGauges(dl, { impulse: { v: impulse }, peak: { v: 7 }, action: { v: 1.3 } } as unknown as Parameters<typeof besideGauges>[1]); return rows[0].lastElementChild.textContent; };
   assert.equal(say(17087.6), 'gauge 17,088'); assert.equal(say(0.372), 'gauge 0.37'); assert.equal(say(88.31), 'gauge 88.3'); assert.equal(rows[1].lastElementChild.textContent, 'gauge 7.0'); besideGauges(dl, null); assert.equal(rows[0].lastElementChild.textContent, '');
+});
+
+test('a small motor that a contract scales up is not told that its charge is 160 mm long instead of 160 mm', () => {
+  const by = (key: string) => toContract(buildTemplate(TEMPLATES.find((t) => t.key === key)!), CONTRACT).kept[0]; assert.match(by('bench'), /its charge stays 160 mm long, the shortest that is allowed/); assert.match(by('giant'), /its charge is now 2000 mm long instead of 8000 mm, the longest that is allowed/);
+  // and its peak goes up at once although the charge gets no longer, so the reason beside the peak must not say that it does
+  const d = buildTemplate(TEMPLATES.find((t) => t.key === 'bench')!), e = toContract(d, CONTRACT).design; assert.ok(e.grainLength / e.caseOd < d.grainLength / d.caseOd && review(e, undefined, CONTRACT).hot.peak > 1.15 * review(d, undefined, CONTRACT).hot.peak);
 });
