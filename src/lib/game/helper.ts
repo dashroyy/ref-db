@@ -166,12 +166,12 @@ export interface Step { done: number; of: number; answers: Answer[]; why?: { tex
 /** How far it looks for a wider case: these times the diameter that looks right on paper, and so many motors at each. */
 const WIDER = { by: [1, 1.1, 1.25, 1.45, 1.8], most: 16 };
 /**
- * The whole search, one motor at each step. Where none of them does what is asked, it looks for a diameter at which one does, so that the page never names one that has not been tried. With the numbers of a contract the customer has set the diameter.
+ * The whole search, one motor at each step. Where none of them does what is asked, it looks for a diameter at which one does, so that the page never names one that has not been tried.
  * `tries`: how many plain drafts it sizes for each wish, and one and a half times that for the one that matters most. The same question always gives the same motors.
  */
 export function* search(q: Ask, tries = 5): Generator<Step> {
   let last: Step | null = null; for (const s of tried(q, tries)) yield (last = s); if (!last || last.answers.some((a) => !a.draft.misses.length)) return;
-  const ob = obstacle(q, last.answers[0]?.draft), { done, answers } = last; let n = done; if (!ob.od || q.rest) { yield { done, of: done, answers, why: { text: q.rest ? ob.reason : ob.text, od: null } }; return; }
+  const ob = obstacle(q, last.answers[0]?.draft), { done, answers } = last; let n = done; if (!ob.od) { yield { done, of: done, answers, why: { text: ob.text, od: null } }; return; }
   const ladder = [...new Set(WIDER.by.map((k) => Math.min(1000, Math.max(40, 10 * Math.round((ob.od! > q.od ? k * ob.od! : ob.od! / k) / 10)))))].filter((od) => od !== q.od), of = done + ladder.length * WIDER.most;
   for (const od of ladder) for (const s of tried({ ...q, od }, tries)) { yield { done, of, answers, wider: od }; n++; if (s.answers.some((a) => doesAll(a.draft))) { yield { done, of: done, answers, why: { text: `${ob.reason} ${ob.end(od) || `At ${amount(od, 0)} mm of diameter one does it.`}`, od } }; return; } if (s.done >= WIDER.most) break; }
   yield { done, of: done, answers, why: { text: `${ob.reason} ${amount(n - done, 0)} more motors between ${amount(Math.min(...ladder), 0)} and ${amount(Math.max(...ladder), 0)} mm of diameter did not do it either.`, od: null } };
