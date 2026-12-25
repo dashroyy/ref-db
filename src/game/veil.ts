@@ -144,6 +144,8 @@ export function makeVeil() {
   let seen: THREE.Camera | null = null, misty = false; const inside = { uO: box.uO, uS: box.uS, tI };
   return {
     mesh, shade, u, shadeU, air, /** The light of the flame in the box, for other smoke that stands in it. */ inside, /** Whether the light in the air is drawn. */ get misty() { return misty; }, count: () => P.length, deep,
+    /** The graphics card has lost the copy of the depth: the next picture makes another one. */
+    forget() { copy = null; },
     /** What the quality costs: size of the box, steps along each line of sight, and the share of the picture's size at which it is worked out. */
     quality(level: number) { const q = ([[52, 16, 24, 16, 4], [64, 18, 28, 20, 3], [92, 24, 40, 28, 2], [112, 28, 48, 44, 2]] as const)[level]; steps = q[3]; part = q[4]; every = level > 1 ? 1 / 40 : 1 / 24; misty = level > 1; u.uFine.value = level > 1 ? 1 : 0; cells(q[0], q[1], q[2]); },
     /** Where the box stands: the exit of the nozzle, the size of the jet, the wind that will carry the smoke, and how far it reaches behind the exit, m. */

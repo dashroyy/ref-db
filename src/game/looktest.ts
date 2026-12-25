@@ -213,6 +213,7 @@ function start() {
     if (view !== 'normal') { sensor = effects.sensor; sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
     if (c.bloom) composer.addPass((bloom = Object.assign(effects.bloom, GLOW))); // the range sets its own, by the time of day
     composer.addPass(finish); if (c.samples) composer.addPass(effects.smaa);
+    if (gl.isContextLost()) return; // it is built again when the card is back
     // compile every effect now, the hidden ones too, so that nothing stutters at ignition
     renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, cam); renderer.setRenderTarget(null);
   };
@@ -269,6 +270,7 @@ function start() {
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name || firm().name) studio.restyle(worn()); select(v ? null : item); };
   const go = (tab: typeof mode | 'make') => {
+    if (tab === 'range' && !ready && gl.isContextLost()) return; // the range cannot be built without the graphics card. The message over the picture says what is wrong
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
@@ -862,8 +864,20 @@ function start() {
     drew = frame(dt, null); num('fps-now', drew ? '' : ', resting now');
     // only pictures that follow each other tell how fast this computer draws them
     if (drew && run) { acc += dt; n++; if (acc >= 1) { fps = n / acc; acc = n = 0; num('fps', `${fps.toFixed(0)} fps`); tellBar(); } if (pace) { const held = pace.heldAt, to = pace.frame(ms); if (to) { q = to; noteLow(q === pace.first ? null : q); build(); } if (to || pace.heldAt !== held) tellQuality(); } } else pace?.rest(2, true);
-    if (!done && !soon && mode === 'studio' && now - touched > (rising ? 700 : 2500)) { soon = true; rest_((d) => { soon = false; do { if (performance.now() - touched < 400 || document.hidden) return; if (!ready) raiseMore(); else done = (compiled ??= compiling()).next().done!; pace?.rest(10, true); } while (!done && d && d.timeRemaining() > 10); was = performance.now(); }); }
+    if (!done && !soon && mode === 'studio' && !gl.isContextLost() && now - touched > (rising ? 700 : 2500)) { soon = true; rest_((d) => { soon = false; do { if (performance.now() - touched < 400 || document.hidden) return; if (!ready) raiseMore(); else done = (compiled ??= compiling()).next().done!; pace?.rest(10, true); } while (!done && d && d.timeRemaining() > 10); was = performance.now(); }); }
   };
+  // The graphics card can take the picture away: when its driver has hung, when a laptop wakes, or when a phone needs the memory. The browser gives it back, mostly within a second, but empty. three.js loads what it knows again. What was worked out on the card itself is made here
+  let losses = 0, waits = 0; const sorry = h('div', { id: 'gone', role: 'status', hidden: true }); stage.append(sorry);
+  canvas.addEventListener('webglcontextlost', () => {
+    losses++; clearTimeout(waits); sorry.hidden = false; sorry.replaceChildren(h('p', {}, 'The graphics card has stopped the picture. It should be back in a moment. Your design is kept.'));
+    waits = window.setTimeout(() => sorry.append(h('button', { type: 'button', textContent: 'Load the page again', onclick: () => location.reload() })), 5000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(waits); sorry.hidden = true; for (const s of Object.values(shades)) s.setOn(false); studio.scene.environment = studioEnvironment(renderer);
+    if (ready) { range.forget(); range.smoke.bake(renderer, weak ? 96 : 256); world(); } else rising = yard = null; compiled = null;
+    if (losses > 1 && pace && q !== 'low') { const steps = Object.keys(QUALITY) as Q[]; q = steps[steps.indexOf(q) - 1]; pace = makePace(q, 60, pace.first as Q); tellQuality(); } // twice in one visit: this quality is too much for it
+    build(); was = performance.now(); wake(20);
+  });
   let drew = false, soon = false; const rest_ = (f: (d?: IdleDeadline) => void) => ('requestIdleCallback' in window ? requestIdleCallback(f) : setTimeout(f, 30)); // Safari has no idle time to ask for
   let sized = ''; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; if (s === sized || !stage.clientWidth || !stage.clientHeight) return; const first = !sized; sized = s; if (!first) { build(); showSizes(); chart(); } }).observe(stage);
   const resized = () => { named.fresh(); lines_.fresh(); showSizes(); panel.resized(); making_.update(); chart(); legend(); refit(); wake(20); }; startSize(resized); void document.fonts?.ready.then(resized); // what is drawn by code follows the size, and the letters when they have come
