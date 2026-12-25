@@ -460,6 +460,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   flame in the last 2% of the burn at the latest (a game value), and then the chamber empties.
 - **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), radiation from the
   gas, and the heat that charring absorbs. The outside of the case is always in air at 20 °C.
+- **The machine hall** (`src/game/hall/`): Make opens on it. One station for each route, each inspection and the proof test, with a case of the player's diameter, length, wall and metal on it. It is built in steps when Make is
+  first opened, and each machine shows fewer small parts with distance (`detail` in `kit.ts`). A new station goes into `MAKERS` in `scene.ts`. `src/lib/game/hallplan.ts` holds the places, the scenes of “Play the plan” and how the
+  bill is spread over the steps (game value). The motor with its wall and flaws is one switch away (`refdb-motor-hall`). The charge is not made in the hall, and the page says that this is done in another building.
 - **Drawn in proportion:** what has no dimension of its own, such as the nozzle housing, grows with the diameter.
 - **A drawn nozzle:** the way in, two radii at the throat and points on the wall, smooth or straight, kept as shares of length and radius (`src/lib/game/profile.ts`). It takes the place of the cone angle and the contour. The board solves the flow
   (`nozzleflow.ts`: a settled throat, then a march down the supersonic part), good to 0.3% of the push. It refuses walls over 45°, walls too flat at the throat, and a pressure that climbs to twice its lowest value (game value). A refused shape that comes by a link loses 15% of its push (game value).
