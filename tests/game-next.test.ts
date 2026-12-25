@@ -1,7 +1,7 @@
 // What next? The one step after a batch, the line for a player who comes back, and the good moments of the company.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayOf, newCareer, record, type Career, type Done } from '../src/lib/game/career.ts';
+import { dayOf, newCareer, rankOf, record, type Career, type Done } from '../src/lib/game/career.ts';
 import { STANDINGS, growthOf, netOf, standingOf, type Money } from '../src/lib/game/company.ts';
 import { CONTRACT, linesOf } from '../src/lib/game/contract.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
@@ -63,4 +63,11 @@ test('a moment tells no more than the career does', () => {
     for (const q of m) { assert.doesNotMatch(q.head + q.text, /undefined|NaN|!|  /); if (q.key === 'size') assert.ok(growthOf(next).index > growthOf(c).index); if (q.key === 'standing') { const s = standingOf(next, r.customer as 'halden'); assert.ok(s.level > standingOf(c, r.customer as 'halden').level); assert.ok(q.head.toLowerCase().includes(STANDINGS[s.level].say.toLowerCase())); } if (q.key === 'medal') assert.ok(!c.done.some((d) => d.medal === r.medal)); }
     c = next; }
   assert.ok(told > 8 && told < 60, `${told} in 40 contracts`); assert.equal(knownTo(newCareer(), 'halden'), ''); assert.equal(knownTo(c, 'halden').length > 5, true); assert.equal(dayOf(at(DAY)), DAY);
+});
+
+test('a promotion and a new size stand in the report of the delivery that brought them, also when an old order is delivered better', () => {
+  const three = [done('0-demo', 51, { customer: 'halden', money: money(1, 12, 15000) }), done('c-1', 81, { customer: 'tessaly' }), done('c-2', 67, { customer: 'varrick' })], four = done('2-00001', 74, { customer: 'penrose' }), c = of(...three), m = momentsOf(c, record(c, four), four, four.money!);
+  assert.equal(m[0].key, 'rank'); assert.equal(m[0].head, 'Your rank is engineer now.'); assert.match(m[0].text, /^3 contracts at silver or better/); assert.equal(rankOf(record(c, four)).name, 'Engineer');
+  const third = momentsOf(of(...three.slice(0, 2)), c, three[2], three[2].money!); assert.equal(third[0].key, 'size'); assert.match(third[0].head, /works now/);
+  const again = done('0-demo', 71, { customer: 'halden' }); assert.equal(momentsOf(c, record(c, again), again, again.money!)[0].key, 'rank', 'from bronze to silver counts as well');
 });

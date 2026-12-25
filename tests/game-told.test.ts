@@ -5,11 +5,14 @@ import { apart } from '../src/lib/game/apart.ts';
 import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, setMetal, tempOf, type Order } from '../src/lib/game/contract.ts';
 import { KNOCK_MOST, explain, setMake, type Make } from '../src/lib/game/make.ts';
 import { fire, propOf, strengths, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
+import { LESSONS } from '../src/lib/game/lessons.ts';
 import { lotReport, lotRows } from '../src/lib/game/lot.ts';
 import { choicesOf, percent, planOf, pounds, sayKnock, shareLost, soundOf, termsOf } from '../src/lib/game/making.ts';
 import { onTheStand } from '../src/lib/game/record.ts';
 import { placesIn } from '../src/lib/game/places.ts';
 import { DEAR, EVEN, riskOf } from '../src/lib/game/risk.ts';
+import { SIZES } from '../src/lib/game/company.ts';
+import { MACHINES, refuse } from '../src/lib/game/workshop.ts';
 import { FAR, sayBand, sayFar, sayKinds, strayOf } from '../src/lib/game/stray.ts';
 import { beforeCall } from '../src/lib/game/sweep.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
@@ -81,4 +84,13 @@ test('the report of a batch says first what happened, and then what so few firin
   assert.ok(shots.every((s) => s.ok)); const least = Math.min(...shots.map((s) => s.result!.firing.impulse)), tight = rows({ ...CONTRACT, impulse: least - 1 }, 1.0001 * Math.max(...shots.map((s) => s.result!.firing.peak))), wide = rows({ ...CONTRACT, impulse: 0.8 * least }, 99);
   assert.match(of(tight, 'l-push').say, /^No motor of this batch fell short\. .* and not yet the .* of the order: with more firings/); assert.match(of(tight, 'l-load').say, /^No case of this batch burst\. /); assert.match(of(tight, 'l-push').value, /^at least \d/); assert.match(of(tight, 'l-load').value, /^at most \d/);
   assert.match(of(wide, 'l-push').say, /on the coldest day, and the order asks for/); assert.doesNotMatch(of(wide, 'l-push').say + of(wide, 'l-load').say, /not yet/);
+});
+
+test('a lesson that weighs the tube says tube, not case, in its task', () => {
+  let n = 0; for (const l of LESSONS) for (const g of l.goals) if (g.label.startsWith('Case tube')) { n++; assert.match(l.task, /\btube\b/, l.title); assert.doesNotMatch(l.task, /case[^.]*no heavier/, l.title); } assert.equal(n, 2);
+});
+
+test('a machine that a company in debt cannot buy: the sum that is missing counts the debt', () => {
+  const m = MACHINES.find((q) => q.key === 'rig')!, none = { deals: [], trial: false }; assert.equal(m.price, 22000); assert.equal(refuse(none, 'rig', 'buy', -7635), '£29,635 more is needed: £22,000 for the machine, and £7,635 to get the company out of the red.'); assert.equal(refuse(none, 'rig', 'buy', 2000), '£20,000 more is needed.'); assert.equal(refuse(none, 'rig', 'buy', 22000), '');
+  const names = SIZES.map((s) => s.name); assert.equal(new Set(names).size, 5); assert.ok(!names.includes('Workshop'), 'that is the page with the machines');
 });
