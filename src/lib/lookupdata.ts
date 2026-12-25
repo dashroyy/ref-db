@@ -24,6 +24,7 @@ const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Numbe
 export function lookupData(pages: Map<string, { title: string; description?: string }>): Lookup {
   const phase = (k: string) => word(PHASES.find((p) => p.k === k)!.n), zones = route().filter((z) => z.slug), label = new Map(zones.map((z) => [z.slug, z.label]));
   const entries: Entry[] = [
+    { k: 'game', t: 'Rocket Design Simulator', s: 'Design a motor, make it and fire it on a test stand, in 3D', u: 'game/', w: 'game play simulator simulation' },
     ...TOOLS.map((t): Entry => ({ k: 'tool', t: t.title, s: t.does, u: linkOf(t, '/').slice(1), w: [t.words, label.get(t.page), t.kind ? '' : 'calculator'].filter(Boolean).join(' ') })),
     ...zones.map((z): Entry => ({ k: 'topic', t: z.label, s: brief(pages.get(z.slug!)?.description ?? '') || phase(z.phase), u: `${z.slug}/`, w: z.key })),
     ...BRIEFING.map((b): Entry => ({ k: 'topic', t: b.label, s: 'Guide', u: `${b.slug}/` })),

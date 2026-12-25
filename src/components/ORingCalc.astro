@@ -25,7 +25,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
   </div>
   <div class="calc-body or-body">
     <div class="or-top">
-      <div class="or-head" data-head></div>
+      <div class="or-head" data-head data-verdict="O-ring gland"></div>
 
       <div class="or-live">
         <div class="or-ctl">
@@ -268,6 +268,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       return e;
     };
     let corner: Corner = 'nom', view = 'range', chipSel = -1, sweeping = 0;
+    let touched = false; // until then the checks are those of the example, not of the reader's gland
     let last: { i: ORingInputs; g: ReturnType<typeof analyseGland>; checks: [string, Status, string][]; cmp: any; med: string } | null = null;
 
     const GRADES: any[] = JSON.parse(root.querySelector('[data-grades]')!.textContent!);
@@ -403,7 +404,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       const worst: Status = checks.some((c) => c[1] === 'bad') ? 'bad' : checks.some((c) => c[1] === 'warn') ? 'warn' : 'ok';
       const head = root.querySelector<HTMLElement>('[data-head]')!;
       head.className = `or-head ${worst}`;
-      head.innerHTML = `<p class="v">${worst === 'ok' ? 'The gland passes all the checks' : worst === 'warn' ? 'The gland passes; check the amber items' : `${checks.filter((c) => c[1] === 'bad').length} check${checks.filter((c) => c[1] === 'bad').length > 1 ? 's fail' : ' fails'}`}</p>
+      head.innerHTML = `<p class="v">${touched ? '' : 'Example values. '}${worst === 'ok' ? 'The gland passes all the checks' : worst === 'warn' ? 'The gland passes; check the amber items' : `${checks.filter((c) => c[1] === 'bad').length} check${checks.filter((c) => c[1] === 'bad').length > 1 ? 's fail' : ' fails'}`}</p>
         <div><b>${pct(g.sqNom)}</b><span>nominal squeeze</span></div>
         <div><b>${pct(sqWorstMin, 0)}–${pct(g.sqMax, 0)}</b><span>worst-case range</span></div>
         <div><b>${pct(g.fillMax, 0)}</b><span>worst fill</span></div>`;
@@ -614,6 +615,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
     });
 
     root.querySelector('[data-design]')!.addEventListener('click', () => {
+      touched = true;
       const i = inputs(), a = i.arrangement;
       const mating = a === 'piston' ? (i.bore.min + i.bore.max) / 2 : a === 'rod' ? (i.shaft.min + i.shaft.max) / 2 : num('dFaceD');
       const clr = a === 'face' ? 2 * i.faceGap.max : i.bore.max - i.shaft.min;
@@ -656,8 +658,8 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
     field('grade').addEventListener('change', followGrade);
     fillGrades();
     let deb = 0;
-    form.addEventListener('input', () => { window.clearTimeout(deb); deb = window.setTimeout(run, 120); });
-    form.addEventListener('change', run);
+    form.addEventListener('input', () => { touched = true; window.clearTimeout(deb); deb = window.setTimeout(run, 120); });
+    form.addEventListener('change', () => { touched = true; run(); });
     if ('ResizeObserver' in window) {
       let w = 0;
       new ResizeObserver(([e]) => { const nw = Math.round(e.contentRect.width); if (Math.abs(nw - w) > 8) { w = nw; drawGland(); drawView(); } }).observe(root.querySelector('[data-gland]')!);
