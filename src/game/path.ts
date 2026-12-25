@@ -74,7 +74,7 @@ export function makePath(box: HTMLElement, hooks: PathHooks) {
   list.append(...[...chips.values()].map((b) => h('li', {}, b))); box.append(list, h('div', { className: 'do' }, h('div', { className: 'path-w' }, nth, say), next, show), shut);
 
   // the strip is as high as its sentence needs in a narrow column, and the picture begins under it. It never gets lower again at the same width, so the picture does not jump with every sentence
-  let column = '', tall = 0; const fit = () => { if (box.hidden) return; const q = phone() ? 'phone' : `${box.offsetWidth} ${px(1)}`; if (q !== column) { column = q; tall = 0; box.style.minHeight = ''; } const v = box.offsetHeight; if (q === 'phone' || v <= tall) return; tall = v; box.style.minHeight = `${v}px`; document.body.style.setProperty('--strip', `${v}px`); hooks.moved(); };
+  let column = '', tall = 0; const fit = () => { if (box.hidden) return; const q = phone() ? 'phone' : `${box.offsetWidth} ${px(1)}`; if (q !== column) { column = q; tall = 0; box.style.minHeight = ''; } const v = box.offsetHeight; if (q === 'phone' || v <= tall) return; tall = v; box.style.minHeight = `${v}px`; document.body.style.setProperty('--path', `${v}px`); hooks.moved(); };
   new ResizeObserver(fit).observe(box);
 
   let now: Now | null = null, was = '', here: Here | null = null, count = 0, tick = 0, deed = performance.now(), found: object | null = null, tries = 0, line = '', on = false, told = 0;

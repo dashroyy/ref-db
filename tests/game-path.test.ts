@@ -112,3 +112,6 @@ test('what steps back for a beginner is only dimmer: it can be used, and comes f
   const page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), rule = /@media \(hover: hover\) \{ html:not\(\.phone\) body\[data-path=yes\](.*)\n/.exec(page)![1];
   assert.equal(rule.match(/:not\(:hover, :focus-within\)/g)!.length, rule.match(/:is\((?:\.tools\.studio, footer|\.right-pane\.studio, #model, #stats)\):not/g)!.length); assert.ok(!/pointer-events|visibility|display|disabled/.test(rule)); assert.ok(+/opacity: ([\d.]+); \} \}/.exec(rule)![1] >= 0.5);
 });
+test('the height of the strip has a name of its own: --strip is the height of every heading of the page', () => {
+  const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), page = read('pages/game/index.astro'); for (const m of read('game/path.ts').matchAll(/setProperty\('(--[\w-]+)'/g)) { assert.ok(!new RegExp(`${m[1]}:`).test(page), `${m[1]} is set by the page too`); assert.ok(page.includes(`var(${m[1]},`), `${m[1]} is used by nobody`); }
+});
