@@ -6,7 +6,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
-import { makeBloom } from './bloom.ts';
+import { GLOW, makeBloom } from './bloom.ts';
 import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { makeStress } from './stress.ts';
@@ -183,17 +183,25 @@ function start() {
   const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; pace = own_ || manual ? null : makePace(weak ? 'low' : 'ultra'); q = own_ ? (v as Q) : weak ? 'low' : 'ultra'; if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
   /** Shade close to things (shade.ts), for the two higher qualities: at the bench the contact only, at the range the soft shadows too. */
   const shades: { studio?: Shade; range?: Shade } = {}, shadeOf = (m: typeof mode): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange()); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
+  // The buffers and the effects of the picture are made once and stay. At Ultra on a wide screen one set takes several hundred MB on the graphics card, so nothing of it may be left behind when the tab, the size or the quality changes.
+  // Only the scene is drawn with several samples for each pixel and with depth. What comes after it covers the whole picture, so its buffer (the first of the two) has neither
+  const effects = { finish: new ShaderPass(FINISH), sensor: new ShaderPass(SENSOR), bloom: makeBloom(8, 8), smaa: new SMAAPass(8, 8) }; let madeFor = '';
+  const buffers = (w: number, h: number, px: number, samples: number) => {
+    const key = [w, h, px, samples].join(); if (key === madeFor) return; madeFor = key; renderer.setPixelRatio(px); renderer.setSize(w, h, false);
+    composer ??= new EffectComposer(renderer, new THREE.WebGLRenderTarget(8, 8)); for (const p of Object.values(effects)) p.setSize(8, 8); /* frees their buffers. One that is used gets its size when it is added */ composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); const kind = { type: THREE.HalfFloatType };
+    composer.renderTarget1 = new THREE.WebGLRenderTarget(w * px, h * px, { ...kind, depthBuffer: false }); composer.renderTarget2 = new THREE.WebGLRenderTarget(w * px, h * px, { ...kind, samples, resolveDepthBuffer: false }); composer.passes = []; composer.setPixelRatio(px); composer.setSize(w, h);
+  };
+  /** Draws all passes. The composer changes its two buffers over after each effect, and an uneven number of them would leave the scene the wrong one next time. */
+  const compose = () => { composer.writeBuffer = composer.renderTarget1; composer.readBuffer = composer.renderTarget2; composer.render(); };
   const build = () => {
     const c = QUALITY[q], w = stage.clientWidth, h = stage.clientHeight, px = Math.min(devicePixelRatio || 1, c.px);
-    composer?.dispose();
-    renderer.setPixelRatio(px); renderer.setSize(w, h, false); eye.size(w, h); stale = true; pace?.rest(); refit();
-    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * px, h * px, { type: THREE.HalfFloatType, samples: c.samples })); composer.setPixelRatio(px); composer.setSize(w, h);
-    const scene = mode === 'studio' ? studio.scene : range.scene; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
+    buffers(w, h, px, c.samples); eye.size(w, h); stale = true; pace?.rest(); refit();
+    const scene = mode === 'studio' ? studio.scene : range.scene; composer.passes = []; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
     shade = shadeOf(mode); shade?.size(w * px, h * px, q === 'ultra', mode === 'studio' ? 0.14 : 0.5); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); shade?.ready();
-    finish = new ShaderPass(FINISH); finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
-    if (view !== 'normal') { sensor = new ShaderPass(SENSOR); sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
-    if (c.bloom) composer.addPass((bloom = makeBloom(w, h))); // the range sets its own, by the time of day
-    composer.addPass(finish); if (c.samples) composer.addPass(new SMAAPass(w * px, h * px));
+    finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
+    if (view !== 'normal') { sensor = effects.sensor; sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
+    if (c.bloom) composer.addPass((bloom = Object.assign(effects.bloom, GLOW))); // the range sets its own, by the time of day
+    composer.addPass(finish); if (c.samples) composer.addPass(effects.smaa);
     // compile every effect now, the hidden ones too, so that nothing stutters at ignition
     renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, cam); renderer.setRenderTarget(null);
   };
@@ -834,7 +842,7 @@ function start() {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, sky: mode === 'studio' ? 20 : -5, lamp: 70, read: asRead ? camE : 0 });
       const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
     }
-    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } composer.render(); drawTags(); tellBar(); if (mode === 'studio') { cube.turn(cam); drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
+    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); drawTags(); tellBar(); if (mode === 'studio') { cube.turn(cam); drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
