@@ -4,7 +4,7 @@
 // Units: mm of a 200 mm case, x along the axis from the middle of the charge with the nozzle at +x. No DOM and no three.js.
 import { sticksAt, webTo } from '../grain.ts';
 import { endsOf, entranceOf, grainOd, type MotorDesign } from './motor.ts';
-import { bodiesOf, isLoose } from './free.ts';
+import { bodiesOf, chord, isLoose } from './free.ts';
 import { at200, sizeOf } from './size.ts';
 import type { Pt } from './nozzlepath.ts';
 
@@ -40,6 +40,13 @@ export function holdersOf(real: MotorDesign, least = 0): Holder[] {
 }
 /** A bar as it is drawn: it reaches a little into the rings at its two ends, so that no gap shows. */
 export const lapped = (b: Bar): [number, number] => [Math.max(0, b.from - LAP), b.to + LAP];
+/** The bars that a cut upward through the axis goes through lengthwise, as rectangles: from and to along the axis, and from and to away from it. Flat pictures turn them into the plane below the axis too. */
+export const barsUp = (h: Holder): [x0: number, x1: number, r0: number, r1: number][] => h.bars.filter((b) => Math.abs(Math.sin(b.th / 2)) < 1e-6).map((b) => [h.b0, h.b1, b.from, b.to]);
+/** The metal of a holder on the half plane from the axis at the angle `th`: from which radius to which. The plane goes through the middle of a bar, or past it. */
+export function metalAt(h: Holder, th: number): [number, number][] {
+  const all = [...h.rings.flatMap((r) => { const [r0, r1] = [r.outline[0][1], Math.max(r.outline[2][1], r.outline[3][1])]; return Array.from({ length: r.n ?? 1 }, (_, i) => { const a = r.n ? (2 * Math.PI * i) / r.n : 0; return chord({ y: (r.at ?? 0) * Math.cos(a), z: (r.at ?? 0) * Math.sin(a) }, r0, r1, th); }).flat(); }), ...h.bars.filter((b) => Math.abs(Math.sin((b.th - th) / 2)) < 1e-6).map((b): [number, number] => [b.from, b.to])].sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = []; for (const [a, b] of all) { const l = out[out.length - 1]; if (l && a <= l[1] + 1e-6) l[1] = Math.max(l[1], b); else out.push([a, b]); } return out;
+}
 /** The volume of the bars of a holder, mm³. The rings are bodies of revolution, and are weighed with the others. */
 export const barsVolume = (h: Holder) => h.bars.reduce((s, b) => s + (b.to - b.from) * h.wide * (h.b1 - h.b0), 0);
 

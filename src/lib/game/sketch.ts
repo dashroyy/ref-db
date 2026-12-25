@@ -11,6 +11,8 @@ import { frontRadii, portOutline, type Port } from '../grain.ts';
 import { radiiAt, type Charge, type Piece as Block } from '../grain3d.ts';
 import type { Choice } from './options.ts';
 import { caseRi, chargeOf, grainOd, insulationZones, liningOd, nozzlesOf, type Firing, type MotorDesign } from './motor.ts';
+import { circlesOf, cutOf, isLoose, lastWebOf } from './free.ts';
+import { barsUp, holdersOf } from './grid.ts';
 import { oneOf, setOf } from './nozzlepath.ts';
 import { sizeOf } from './size.ts';
 import { overall, solidsOf, type Piece } from './outline.ts';
@@ -32,6 +34,7 @@ function slotted(p: Extract<Port, { kind: 'slots' }>): Pt[] {
 }
 /** The charge cut along its axis, one outline for each run of lengths of one colour: mm from its front, and mm from the axis. `s`: 1 above it, through a point of the port, −1 below it, between two. */
 export function runs(d: MotorDesign, c: Charge, s: 1 | -1): { cls: string; line: Pt[] }[] {
+  if (isLoose(d)) return cutOf(d, 0, 0).map((q) => ({ cls: 'k-prop', line: ([[q.x0, q.r0], [q.x1, q.r0], [q.x1, q.r1], [q.x0, q.r1]] as Pt[]).map(([x, r]): Pt => [x + d.grainLength / 2, s * r]) })); // the sticks above the axis, turned into the plane below it too
   const out: { cls: string; line: Pt[] }[] = [], split = d.rear ? d.grainLength * (1 - d.rear.share) - 1e-6 : Infinity;
   for (const p of c.pieces) { let run: { cls: string; inner: Pt[]; outer: Pt[] } | null = null; const done = () => { if (run) out.push({ cls: run.cls, line: [...run.inner, ...run.outer.reverse()].map(([x, r]): Pt => [x, s * r]) }); run = null; };
     for (const l of p.lengths) { const S = l.port?.kind === 'star' ? Math.PI / l.port.points : l.port?.kind === 'slots' ? Math.PI / l.port.slots : 0, R = (l.od ?? c.od) / 2, e = Math.min(0.01, (l.to - l.from) / 4), r = (x: number) => Math.min(R, radii(c, p, x, 0, [s > 0 ? 0 : S])[0]), cls = l.from >= split ? 'k-prop2' : 'k-prop'; if (run && (run as { cls: string }).cls !== cls) done(); run ??= { cls, inner: [], outer: [] }; run.inner.push([l.from, r(l.from + e)], [l.to, r(l.to - e)]); run.outer.push([l.from, R], [l.to, R]); }
@@ -46,6 +49,10 @@ function gas(c: Charge, x: number, y: number): string {
 const around = (d: MotorDesign): [cls: string, inside: number, outside: number][] => { const m = d.mount, R = grainOd(d) / 2, to = liningOd(d) / 2; return !m ? [] : m.kind === 'potted' ? [['k-fill', R, to]] : [['k-gas', to - m.gap, to], ['k-sleeve', R, R + m.sleeve]]; };
 /** One cut across the motor: case, insulation, propellant, port, and where the flame is later. `x`: mm from the front of the charge, by default the middle. `dx`: moves the drawing. */
 export function section(d: MotorDesign, x = 0.4 * d.grainLength, dx = 0): string {
+  if (isLoose(d)) { // round bodies: the first circle is the outside of the gas. In a thin wall only the line where its two flames meet has room
+    const R = grainOd(d) / 2, Ri = caseRi(d), web = lastWebOf(d), of = (y: number) => circlesOf(d, y).filter((q, i) => !y || (i ? true : q[2] < R)).map(([u, v, r]) => disc(r, u, v)).join('');
+    return `<g transform="translate(${f1(dx)} 0)">${path('k-case', disc(d.caseOd / 2) + disc(Ri))}${path('k-ins', disc(Ri) + disc(R))}${path('k-prop', disc(R))}${path('k-gas', of(0))}${(web < 0.1 * d.caseOd ? [0.97] : [0.33, 0.66, 0.97]).map((k) => path('k-front', of(web * k))).join('')}</g>`;
+  }
   const c = chargeOf(d), q = placeAt(c, x), Ri = caseRi(d), R = (q.p.lengths.find((l) => q.x <= l.to)?.od ?? c.od) / 2, web = q.port ? R - Math.max(...radii(c, q.p, q.x, 0, Array.from({ length: 360 }, (_, i) => (i * Math.PI) / 180))) : 0;
   return `<g transform="translate(${f1(dx)} 0)">${path('k-case', disc(d.caseOd / 2) + disc(Ri))}${path('k-ins', disc(Ri) + disc(d.mount ? liningOd(d) / 2 : R))}${around(d).map(([cls, a, b]) => path(cls, disc(b) + disc(a))).join('')}${path('k-prop', disc(R))}${path('k-gas', gas(c, x, 0))}${web > 0 ? [0.33, 0.66, 0.97].map((k) => path('k-front', gas(c, x, web * k))).join('') : ''}</g>`;
 }
@@ -66,7 +73,7 @@ const across = (d: MotorDesign, x?: number) => { if (d.port.kind === 'end') retu
 
 /** The cut along the axis of the whole motor, front at the left. `on`: the part that is chosen. The charge is cut through a point of the port above the axis, and between two below it. */
 export function motorSection(d: MotorDesign, on = ''): { svg: string; box: [number, number, number, number] } {
-  const k = sizeOf(d), o = overall(d), L = d.grainLength / 2, c = chargeOf(d), out: string[] = [], colour: Record<string, number> = { case: (CASE_METALS[d.caseMat ?? 'd6ac'] ?? CASE_METALS.d6ac).color, closure: (CLOSURES[d.closureMat ?? 'al'] ?? CLOSURES.al).color, insulation: 0x4a4d50, wrap: 0x7d6a4d, insert: (INSERTS[d.insert ?? 'graphite'] ?? INSERTS.graphite).color, backing: 0x3a3d42, cone: (CONES[d.coneMat ?? 'cphen'] ?? CONES.cphen).color, sleeve: 0xc9b27a, filler: 0x8fb3c4 };
+  const k = sizeOf(d), o = overall(d), L = d.grainLength / 2, c = chargeOf(d), out: string[] = [], colour: Record<string, number> = { case: (CASE_METALS[d.caseMat ?? 'd6ac'] ?? CASE_METALS.d6ac).color, closure: (CLOSURES[d.closureMat ?? 'al'] ?? CLOSURES.al).color, insulation: 0x4a4d50, wrap: 0x7d6a4d, insert: (INSERTS[d.insert ?? 'graphite'] ?? INSERTS.graphite).color, backing: 0x3a3d42, cone: (CONES[d.coneMat ?? 'cphen'] ?? CONES.cphen).color, grid: 0x7f8a94, sleeve: 0xc9b27a, filler: 0x8fb3c4 };
   const add = (part: string, how: string, p: string) => out.push(`<path data-part="${part}"${how} fill-rule="evenodd" d="${p}"${part === on ? ' data-on=""' : ''}/>`); let y = o.dia / 2;
   for (const q of [...runs(d, c, 1), ...runs(d, c, -1)]) add('charge', ` class="${q.cls}"`, poly(q.line.map(([x, r]): Pt => [x - L, r])));
   // a solid stands once on the axis, or several times on a circle; with three of them, two lie behind each other below the axis
@@ -74,6 +81,7 @@ export function motorSection(d: MotorDesign, on = ''): { svg: string; box: [numb
     const n = s.n ?? 1, r = (s.at ?? 0) * k, mid = n === 1 ? [0] : n % 2 ? [r, -r * Math.cos(Math.PI / n)] : [r, -r], p = s.outline.map(([x, v]): Pt => [x * k, v * k]), xs = p.map((q) => q[0]), h = s.holes, holes = h ? (h.n % 2 ? [h.at, -h.at * Math.cos(Math.PI / h.n)] : [h.at, -h.at]).map((m) => box(Math.min(...xs), (m - h.r) * k, Math.max(...xs), (m + h.r) * k)).join('') : '';
     add(s.part, ` fill="${hex(colour[s.stuff] ?? 0x888888)}"`, mid.map((m) => poly(p.map(([x, v]): Pt => [x, m + v])) + poly(p.map(([x, v]): Pt => [x, m - v]))).join('') + holes); y = Math.max(y, ...mid.map((m) => Math.abs(m) + Math.max(...p.map((q) => q[1]))));
   }
+  for (const h of holdersOf(d)) for (const [x0, x1, r0, r1] of barsUp(h)) add('grid', ` fill="${hex(colour.grid)}"`, [1, -1].map((s) => box(x0 * k, s * r0 * k, x1 * k, s * r1 * k)).join(''));
   y += 4 * k; return { svg: out.join(''), box: [o.head - 6 * k, -y, o.length + 12 * k, 2 * y] };
 }
 export const motorSvg = (d: MotorDesign, cls = 'side') => { const m = motorSection(d); return svg(m.box, m.svg, cls); };

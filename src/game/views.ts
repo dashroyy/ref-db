@@ -27,6 +27,7 @@ export function makeField() {
     uAx: { value: new THREE.Vector4(-0.46, 0.474, 0.7, 0.0512) }, // head end of the tube, start and end of the nozzle path, depth of the dome, m
     uBurn: { value: 0 }, uFire: { value: new THREE.Vector4(0, 0, 0, 0) }, uJet: { value: new THREE.Vector2(2.8, 0.12) }, // flame position and power, for the UV view; its length and half width, m, for what mirrors it
     uDev: { value: 0 }, uGlow: { value: new THREE.Vector2(0, 1) }, uTinted: { value: 0 }, // uGlow: how bright the light of the hot parts is in this picture, 0 while none is hot enough to be seen, and the slope of its shoulder. uTinted: the hottest that the metal of the case has been, °C
+    uBars: { value: T_AIR }, // °C, what the steel of a support grid may have reached by now. Drawn, not calculated: see `warming`
     uRead: { value: 0 }, uRound: { value: new THREE.Vector2(20, 20) }, // the emissivity that is set in the infrared camera, or 0 for the temperature itself; what bare metal mirrors from below and from above, °C
   };
   const skins = {} as Record<Has, { skin: Skin; eye: { value: THREE.Vector4 }; camera: { value: THREE.Vector4 }; metal: { value: number }; temper: { value: THREE.Vector2 } }>, stuff = new WeakMap<THREE.Material, Has>(), parts: THREE.Mesh[] = [];
@@ -44,6 +45,7 @@ export function makeField() {
     },
     set(h: Heat | null, t: number) {
       const again = h !== of; if (h && again) { data(u.uAngle.value).set(h.angle); data(u.uAlong.value).set(h.along); u.uAngle.value.needsUpdate = u.uAlong.value.needsUpdate = true; u.uReach.value.set(h.x0 / 1000, h.x1 / 1000); u.uSoak.value = h.tempC; } of = h;
+      u.uBars.value = h && t > 0 ? u.uSoak.value + 1150 * (1 - Math.exp((-0.11 * t) / u.uRad.value.y)) : u.uSoak.value;
       if (h) { climb(h, t, again); u.uBurn.value = t > 0 && t < h.end ? 1 : 0; } else { for (const a of [...now, ...top]) a.fill(u.uSoak.value); u.uBurn.value = 0; seen = 0; }
       let m = 0; for (let r = 0; r < ROWS; r++) m = Math.max(m, top[0][r * DEPTHS + DEPTHS - 1], top[0][r * DEPTHS + DEPTHS - 5]); u.uTinted.value = m; send();
     },
@@ -93,7 +95,7 @@ const SOLID_V = /* glsl */ `varying vec3 vP, vN, vV, vW; void main(){ vP = posit
     w = instanceMatrix * w; vP = w.xyz; vN = normalize(normalMatrix * mat3(instanceMatrix) * normal);
   #endif
   vW = (modelMatrix * w).xyz; }`;
-const SOLID_F = /* glsl */ `varying vec3 vP, vN, vV, vW; uniform float uView, uKind, uT, uDev, uBurn, uRead, uBare; uniform vec2 uJet, uRound; uniform vec4 uFire, uSkin; ${LERP_GLSL} ${NOZZLE_GLSL} ${CASE_GLSL} ${RADIATE_GLSL}
+const SOLID_F = /* glsl */ `varying vec3 vP, vN, vV, vW; uniform float uView, uKind, uT, uDev, uBurn, uRead, uBare, uBars; uniform vec2 uJet, uRound; uniform vec4 uFire, uSkin; ${LERP_GLSL} ${NOZZLE_GLSL} ${CASE_GLSL} ${RADIATE_GLSL}
 float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 // what a surface mirrors, as the camera gets it: the ground below, the roof and a cold sky above, and the flame, blurred by the marks of the tool. Drawn
@@ -102,7 +104,7 @@ float mirrored(vec3 n, vec3 v){ vec3 r = reflect(-v, n), a = vec3(uFire.x - 0.6,
   s = mix(s, inBand(1500.0), min(1.0, uFire.w) * uJet.y / wide * exp(-d * d)); } return s; }
 void main(){ vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float e = abs(dot(N, normalize(vV)));
   if (uView < 1.5) { // infrared: temperature, with a little shape so that a cold part can still be read
-    vec2 F = uKind < 0.5 || uKind > 2.5 ? vec2(uT) : uKind < 1.5 ? caseF(vP) : nozF(vP); float T = F.x; if (uKind > 2.5 && uKind < 3.5) T = uSoak; if (uKind > 3.5) T = uBurn > 0.5 ? 620.0 : uT;
+    vec2 F = uKind < 0.5 || uKind > 2.5 ? vec2(uT) : uKind < 1.5 ? caseF(vP) : nozF(vP); float T = F.x; if (uKind > 2.5 && uKind < 3.5) T = uSoak; if (uKind > 3.5) T = uKind > 4.5 ? min(uBars, caseF(vP).x) : uBurn > 0.5 ? 620.0 : uT;
     vec3 nw = normalize((vec4(N, 0.0) * viewMatrix).xyz); T += (nw.y * 3.0 + e * 4.0 - 4.0);
     if (uRead > 0.0) { float k = aslant(mix(uSkin.x, uSkin.y, smoothstep(uSkin.z, uSkin.w, F.y)), e, uBare); T = fromBand((k * inBand(T) + (1.0 - k) * mirrored(nw, normalize(cameraPosition - vW)) - (1.0 - uRead) * inBand(20.0)) / uRead); } // what the camera reads, by the emissivity that is set in it
     gl_FragColor = vec4(T, 0.0, 0.0, 1.0); return; }
@@ -131,7 +133,7 @@ export function applyView(scene: THREE.Object3D, view: View, F: Field, warm: { g
     if ((mat as unknown as THREE.ShaderMaterial).isShaderMaterial || !m.isMesh || (coat ? coat === 'paint' || id !== 1 || !(warm.read! > 0) : mat.transparent)) { if (!U.off) { U.off = true; o.layers.disable(0); } return; }
     if (U.off) { delete U.off; o.layers.enable(0); }
     if (!U.plain) {
-      const part = U.part as string | undefined, kind = part === 'case' || part === 'insulation' ? 1 : part && NOZZLE.includes(part) ? 2 : part === 'charge' ? (mat.emissive ? (mat.emissive.r > 0.5 ? 4 : 3) : 4) : 0;
+      const part = U.part as string | undefined, kind = part === 'case' || part === 'insulation' ? 1 : part && NOZZLE.includes(part) ? 2 : part === 'grid' ? 5 : part === 'charge' ? (mat.emissive ? (mat.emissive.r > 0.5 ? 4 : 3) : 4) : 0;
       const has = part === 'charge' ? 'charge' : F.stuff.get(mat), own = has && F.skins[has]; // what stands on the range is painted, wood, stone or bare metal
       U.plain = all; /* a board has a material for each side, and a sensor sees one thing */ m.material = new THREE.ShaderMaterial({ vertexShader: SOLID_V, fragmentShader: SOLID_F, side: mat.side, polygonOffset: mat.polygonOffset, polygonOffsetFactor: mat.polygonOffsetFactor, polygonOffsetUnits: mat.polygonOffsetUnits, uniforms: { ...F.u, uView: { value: id }, uKind: { value: kind }, uT: { value: 20 }, uSkin: own ? own.camera : { value: new THREE.Vector4(0.92 - 0.72 * (mat.metalness ?? 0), 0.92, 1e4, 2e4) }, uBare: own ? own.metal : { value: mat.metalness > 0.6 ? 1 : 0 } } });
       U.lit = (mat as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial;
@@ -149,6 +151,7 @@ export const dropView = (root: THREE.Object3D) => root.traverse((o) => { const m
  * the temperature along the flow, and the weaker glow of a cut face, which is not there on a real motor.
  */
 export function radiating(M: Materials, F: Field) {
+  warming(M.grid, F);
   cases.set(M, F); for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts']] as [THREE.MeshStandardMaterial, Has][]) {
     F.stuff.set(m, k); if (k === 'seal' || k === 'bolts') continue; const s_ = F.skins[k], tube = k === 'case' || k === 'insulation', at = tube ? 'caseF' : 'nozF', tints = k === 'case';
     m.onBeforeCompile = (s) => {
@@ -166,6 +169,17 @@ export function radiating(M: Materials, F: Field) {
     };
     m.customProgramCacheKey = () => `glow ${at} ${tints}`; m.needsUpdate = true;
   }
+}
+/**
+ * The steel that holds propellant which stands free (grid.ts) glows as well. How hot it gets is not calculated, only drawn: it follows the burn with the delay of a bar of some millimetres, never above what steel
+ * bears, and after the burn it is no hotter than the insulation beside it.
+ */
+function warming(m: THREE.MeshStandardMaterial, F: Field) {
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, F.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMot = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMot; uniform float uBars; uniform vec2 uGlow; ${LERP_GLSL} ${CASE_GLSL} ${RADIATE_GLSL}`)
+      .replace('#include <opaque_fragment>', `if (uGlow.x > 0.0 && uBars > 480.0) { float K = min(uBars, caseF(vMot).x) + 273.0; if (K > 753.0) outgoingLight += 0.6 * shoulderOf(uGlow.x * glowOf(K), uGlow.y); }\n#include <opaque_fragment>`);
+  }; m.customProgramCacheKey = () => 'warm bars'; m.needsUpdate = true;
 }
 const cases = new WeakMap<Materials, Field>(); // whose heat the case of a set of materials shows
 /** What stands on a case, such as the name of its maker: it takes the heat of the case below it. It turns brown and black, and then flakes and burns off, so that the hot metal shows. It gives no light of its own, for it is gone before one could see that. */

@@ -7,7 +7,7 @@ import { FULL, HALF, arcAt, buildMotor, sectionOf, type Arc } from '../src/game/
 import { freeMesh } from '../src/game/freemesh.ts';
 import { makeMaterials } from '../src/game/materials.ts';
 import { freeAt, frontAt, isFree, stickRoom, sticksAt } from '../src/lib/grain.ts';
-import { bodiesOf, gapsAt, slicesAt } from '../src/lib/game/free.ts';
+import { bodiesOf, cutOf, gapsIn, gasOf } from '../src/lib/game/free.ts';
 import { barsVolume, holdersOf, openOf } from '../src/lib/game/grid.ts';
 import { massOf } from '../src/lib/game/mass.ts';
 import { grainOd, nozzlesOf, type MotorDesign } from '../src/lib/game/motor.ts';

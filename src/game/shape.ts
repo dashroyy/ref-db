@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { fieldsOf, getField } from '../lib/game/contract.ts';
 import { chargeOf, grainOd, nozzlesOf, type MotorDesign } from '../lib/game/motor.ts';
+import { bodiesOf } from '../lib/game/free.ts';
 import { oneOf } from '../lib/game/nozzlepath.ts';
 import { domeOf, nozzlePath, sizeOf } from './geometry.ts';
 import { h } from './panel.ts';
@@ -16,6 +17,9 @@ export function gripsOf(d: MotorDesign): Grip[] {
   if (d.grooves) { const g = chargeOf(d).pieces.flatMap((p) => p.lengths).filter((l) => l.groove).at(-1); if (g) more.push({ key: 'grooves.d', at: [(g.from + g.to) / 2 - L, d.grooves.d / 2], along: false, inner: true, value: (f, m) => (f.grooves?.d ?? 0) + 2 * m }); }
   if (d.contour) more.push({ key: 'contour', at: [exitX, off - re - 4 * k], along: true, value: (f, m) => { const v = (f.exitD - f.throatD) / 2 / Math.sqrt(nozzlesOf(f)); return (f.contour ?? 0.8) + m / Math.max(1, v / Math.tan((15 * Math.PI) / 180)); } });
   if (d.tubeL && one.tube) more.push({ key: 'tubeL', at: [((one.tube[0] + one.tube[1]) / 2) * k, -(one.bore + one.liner + 5) * k], along: true, value: (f, m) => (f.tubeL ?? 1) + m / f.caseOd });
+  const p = d.port; if (p.kind === 'rod') more.push({ key: 'boreD', at: [0.14 * L, p.boreD / 2], along: false, inner: true, value: (f, m) => getField(f, 'boreD') + 2 * m }, { key: 'rodD', at: [-0.14 * L, p.rodD / 2], along: false, inner: true, value: (f, m) => getField(f, 'rodD') + 2 * m });
+  // on the uppermost stick. The ring of sticks moves inward when they grow, so its outer side moves less than its radius
+  if (p.kind === 'sticks') { const y = Math.max(...bodiesOf(d).map((q) => q.y)), n = p.sticks === 7 ? 6 : p.sticks, s = n > 1 ? Math.max(1 / Math.sin(Math.PI / n), p.sticks === 7 ? 2 : 0) : 1; more.push({ key: 'stickD', at: [0.14 * L, y + p.stickD / 2], along: false, inner: true, value: (f, m) => getField(f, 'stickD') + (4 * m) / (s + 1) }, { key: 'stickBore', at: [-0.14 * L, y + p.stickBore / 2], along: false, inner: true, value: (f, m) => getField(f, 'stickBore') + 2 * m }); }
   return [
     { key: 'caseOd', at: [-0.3 * L, d.caseOd / 2], along: false, value: twice('caseOd') },
     { key: 'grainLength', at: [L, d.caseOd / 2], along: true, value: twice('grainLength') },
@@ -27,7 +31,8 @@ export function gripsOf(d: MotorDesign): Grip[] {
     ...more,
   ];
 }
-const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle', 'rear.share': 'Share of the second port', 'grooves.d': 'Groove', contour: 'Length ÷ 15° cone', tubeL: 'Blast tube ÷ case' };
+const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle', 'rear.share': 'Share of the second port', 'grooves.d': 'Groove', contour: 'Length ÷ 15° cone', tubeL: 'Blast tube ÷ case',
+  boreD: 'Bore around the rod', rodD: 'Rod', stickD: 'Stick', stickBore: 'Bore of a stick' };
 const fieldOf = (d: MotorDesign, key: string) => fieldsOf(d, true).find((q) => q.key === key);
 
 export function makeShape(box: HTMLElement, on: {
