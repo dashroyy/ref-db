@@ -4,7 +4,7 @@
   margin: 14mm 14mm 16mm;
   @bottom-right { content: counter(page) ' / ' counter(pages); font: 8pt 'IBM Plex Sans', sans-serif; color: #5a6b75; }
 }
-:is(.print-head, .print-calc) { display: none; }
+:is(.print-head, .print-calc, .calc-sheet) { display: none; }
 
 @media print {
   :root { font-size: 12.5px; } /* all sizes are in rem: this sets the text to 9.4 pt */
@@ -55,4 +55,31 @@
 
   /* the address of a source is worth more on paper than its underline */
   .sl-markdown-content :is(li, .reft) a[href^='http']::after { content: ' (' attr(href) ')'; font-size: 0.88em; color: var(--rd-muted); overflow-wrap: anywhere; }
+}
+
+/* ---- one calculation (src/scripts/calcsheet.ts): the sheet prints alone ---- */
+@media print {
+  html[data-sheet] body > :not(.calc-sheet) { display: none !important; }
+  .calc-sheet { display: block; padding: 0; color: var(--rd-ink); font-size: 0.95rem; line-height: 1.45; }
+  .calc-sheet > * + * { margin-top: 1.1rem !important; }
+  .calc-sheet header { display: flex; justify-content: space-between; padding-bottom: 0.45rem; border-bottom: 1px solid var(--rd-ink); }
+  .calc-sheet :is(header, .cs-end, .cs-from) p, .calc-sheet .cs-from { margin: 0 !important; color: var(--rd-muted); } .calc-sheet header b { color: var(--rd-ink); margin-right: 0.5rem; }
+  .calc-sheet h1 { font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+  .calc-sheet h2 { margin: 0 0 0.4rem !important; font-size: 1.1rem; font-weight: 600; break-after: avoid; }
+  .calc-sheet h3 { margin: 0.5rem 0 0 !important; font-size: 0.9rem; font-weight: 600; color: var(--rd-muted); break-after: avoid; }
+  .cs-by { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; }
+  .calc-sheet :is(.cs-by, .cs-math) > div { margin: 0 !important; }
+  .cs-by dt { font-size: 0.82rem; font-weight: 400; color: var(--rd-muted); } .cs-by dd { height: 1.7rem; margin: 0 !important; border-bottom: 1px solid var(--rd-line); }
+  .cs-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; align-items: start; }
+  .calc-sheet .cs-two > section { margin: 0 !important; }
+  .calc-sheet .cs-from a { overflow-wrap: anywhere; }
+  .calc-sheet .cs-end { break-inside: avoid; }
+  .calc-sheet table { display: table; width: 100%; margin: 0 !important; font-size: 0.9rem; border-collapse: collapse; border-top: 1px solid var(--rd-line); }
+  .calc-sheet :is(th, td) { padding: 0.28rem 0.5rem 0.28rem 0 !important; text-align: left; vertical-align: top; border: 0; border-bottom: 1px solid var(--rd-line); }
+  .calc-sheet tbody th { font-weight: 400; color: var(--rd-muted); } .calc-sheet td { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .calc-sheet .cs-two td { width: 46%; overflow-wrap: anywhere; } .calc-sheet td small { display: block; font-weight: 400; color: var(--rd-muted); } .cs-no { font-weight: 400; color: var(--rd-muted); }
+  .calc-sheet ul { margin: 0; padding-left: 1.1rem; } .calc-sheet li.bad { color: var(--rd-accent); }
+  .cs-fig { display: flex; flex-wrap: wrap; gap: 1rem 2rem; print-color-adjust: exact; } .cs-fig svg { flex: 0 1 auto; width: auto; max-width: 100%; height: auto; max-height: 48mm; margin: 0 !important; break-inside: avoid; }
+  .cs-math { columns: 2; column-gap: 2rem; font-size: 0.86rem; } .cs-math h2 { column-span: all; } .cs-math div { break-inside: avoid; padding-bottom: 0.5rem; } .calc-sheet .cs-math h3 { margin: 0 !important; } .cs-math .katex-display { margin: 0.35rem 0 !important; text-align: left; } .cs-math .katex-display > .katex { text-align: left; white-space: normal; }
+  .cs-end { padding-top: 0.7rem; border-top: 1px solid var(--rd-line); font-size: 0.85rem; } .cs-end p + p { margin-top: 0.35rem !important; } .cs-end a { overflow-wrap: anywhere; }
 }

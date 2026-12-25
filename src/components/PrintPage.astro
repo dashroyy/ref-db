@@ -14,6 +14,9 @@
   addEventListener('beforeprint', () => {
     if (back) return;
     const theme = root.dataset.theme, undo: (() => void)[] = [];
+    root.dataset.theme = 'light'; undo.push(() => { if (theme) root.dataset.theme = theme; });
+    back = () => { undo.forEach((f) => f()); back = undefined; };
+    if (root.dataset.sheet !== undefined) return; // one calculation prints alone (src/scripts/calcsheet.ts)
     const head = line('print-head', '<span><b>REF·DB</b> <span></span></span><span></span>');
     head.querySelector('span > span')!.textContent = here;
     head.lastElementChild!.textContent = `Printed ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
@@ -30,8 +33,6 @@
     });
     // text that is folded away is part of the page
     document.querySelectorAll<HTMLDetailsElement>('.sl-markdown-content details:not([open])').forEach((d) => { d.open = true; undo.push(() => (d.open = false)); });
-    root.dataset.theme = 'light'; undo.push(() => { if (theme) root.dataset.theme = theme; });
-    back = () => { undo.forEach((f) => f()); back = undefined; };
   });
   addEventListener('afterprint', () => back?.());
 </script>
