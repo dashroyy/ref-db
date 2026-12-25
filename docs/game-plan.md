@@ -26,7 +26,7 @@ FEA and CFD software, choose how it is made and inspected, and then watch it fir
 | Score | Hard requirements are pass or fail; then the design stands against a rival's bid, with the weights of the customer |
 | Money | Pounds, to match the cost page. Everything costs twice its material, hours and tools (`PRICE` in `cost.ts`), for the rival too |
 | Customers | Fictional missile manufacturers |
-| Motor size | About 100 to 500 mm diameter |
+| Motor size | 40 to 1,000 mm diameter in the sandbox; the customer sets it in a contract |
 | Devices | Desktop first, with quality settings for ordinary laptops |
 | Leaderboard | A shared weekly table of companies that starts again every Monday, invented names only, no account |
 | Company | The player names and runs a rocket motor company. It grows with its record, and nothing is ever locked |
@@ -160,7 +160,7 @@ Reading the website never costs points.
 - **Logo:** one of 72 symbols or two letters, 19 frames, 11 finishes, two colours of 20, ten letterings, and suggestions that fit the
   name. Name and logo stand on every motor by themselves, on both sides, and on the boards of the range.
 - **Career:** medals and five ranks, kept in the browser.
-- **Sandbox** and fifteen **lessons**.
+- **Sandbox** and sixteen **lessons**.
 - **Campaign:** nine contracts written by hand. Eight follow the phases of the site: Select, Design, Size, Join, Verify, Detail, Make and
   Release. Each turns on one decision of its phase, and the finale needs all of them. They can be played in any order. The debrief says what
   decided the order, what a chief engineer would have done, and where to read on.
@@ -275,6 +275,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
 | `naming.ts`, `mark.ts`, `signs.ts`, `livery.ts` | Names that people type; the logo as data and the layers to draw; its symbols; where name and logo stand on a motor |
 | `mount.ts`, `mountwords.ts` | How the charge is held in the case, and the words for it |
+| `span.ts`, `site.ts` | The two ends of the sandbox: the rules for motors under 80 mm and over 400 mm, the steps and the smallest sizes; the place on the range for a motor of each size, and when the figure of a person shows by itself |
+| `free.ts`, `grid.ts`, `freemake.ts`, `freewords.ts` | A charge in pieces, a rod in a tube or a bundle of sticks: where each piece stands and what is left of it; the grid that holds it; tools, work, days and flaws; the words for it |
+| `handport.ts` | The rules of the drawing board: points in order and in range, snapping, undo, shapes to start from, the live numbers, why a shape burns level |
 | `threemf.ts` | The file for a 3D printer |
 | `missions.ts`, `campaign.ts` | The nine orders of the campaign; what the debrief says about the decision on which each one turned |
 | `sure.ts`, `apart.ts`, `sweep.ts` | How sure each result is; where a firing and its prediction part; the motor from its coldest to its hottest day |
@@ -292,6 +295,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `company.ts`, `league.ts`, `past.ts` | The company's windows and papers, the weekly table, its weeks that are over and their motors |
 | `maker.ts`, `logo.ts`, `livery.ts` | The window that makes a logo; the logo as SVG and on a canvas; name and logo on the motors and the boards |
 | `online.ts` | How many people have the game open now, counted by the service |
+| `sketcher.ts` | The window "Draw the port": the section with one arm picked out, its points, the burn in steps, the numbers against the motor on the bench |
+| `freemesh.ts`, `freeprint.ts` | The skins of a rod and of sticks, moved with the flame; their pieces and holders in the display model |
+| `figure.ts`, `site.ts` | The figure of a person that shows how large a motor is; the thrust block, the bench and the lamps of the range for very small and very large motors |
 | `print.ts`, `printbox.ts` | The motor as a printable display model, never above half size, behind a small button by the summary |
 | `studio.ts`, `geometry.ts`, `chargemesh.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
 | `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts` | The range, the stand, and what comes out of the motor |
@@ -302,7 +308,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `flow.worker.ts`, `orders.worker.ts` | Solving the flow and making the orders beside the page |
 | `camera.ts`, `icons.ts`, `dom.ts`, `flow.ts`, `flowpanel.ts`, `insidepanel.ts` | Camera, icons, small helpers, the panels beside the range |
 
-- **Learn:** fifteen lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
+- **Learn:** sixteen lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
   works. The player's own design is kept and comes back.
 - **Full results:** each number opens to its meaning, its working and the page of the site. Then the losses, from a perfect
   nozzle at the peak pressure down to this motor; what 5% more on each size does; and up to four of 24 saved designs side by
@@ -319,6 +325,12 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   of every part. Each choice opens a list that tries an option live on the motor and says what it costs. The
   materials and the propellants also stand on a chart with two axes that the player picks, among them the mass and the cost of this motor with
   each. A search over many orders holds that none always wins. Left out: a ring joint.
+- **A charge in pieces:** a rod in a tube, or a bundle of up to seven sticks, between a grid at the nozzle and a spider in front. The gas passes the bare wall through the
+  room that the sticks leave, so it wears the insulation there as it does at the ends. Sticks are made beside the cases. A stick can crack but has no bond to fail, and only
+  the cracked one is made again. The sizes and the price of the grid are game values; its strength, its heating and its loss of pressure are not worked out, and the page says so.
+- **Drawing board:** the player draws one half of an arm of the port, and the rest is its mirror image. The window opens from the choice "Port shape", the section, the pencil
+  on the charge and the search. It shows the flame fronts, the burning edge and the thrust while a point moves, and says why the shape burns level or not: the round parts gain
+  edge, the ridges between the arms lose it, and at the end the flame runs once round the case. The price and the days of a drawn core are game values (`HAND` in `cost.ts`).
 - **How the charge is held:** cast in the case; loose in a sleeve of its own, with a gap round it, between two rings; or potted, with a soft filler round it. The
   last two are made beside the case, so they save days and lose propellant. What they do to heat, cracks, inspection, cost and days are game values (`HOLD` in
   `mount.ts`), and the page says so. What the rings, the filler or the bond have to carry is not worked out.
@@ -333,8 +345,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   story: what broke, which decision let it through, what would have found it, and the page about it. Any motor can be watched in 3D.
 - **Failure:** a burst plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure. The card
   that follows says why.
-- **Sandbox:** everything can be changed. Size: case diameter 80 to 400 mm and charge length; the nozzle can follow, to
-  keep the pressure. Handles on the motor change its shape by dragging: diameter, length, dome, throat, exit and cone.
+- **Sandbox:** everything can be changed. Size: case diameter 40 to 1,000 mm and charge length; the nozzle can follow, to
+  keep the pressure. A figure of a person beside the motor says how large it is. Fifteen ready-made motors show what can be built. Handles on the motor change its shape by dragging: diameter, length, dome, throat, exit and cone.
   The contract has every handle but the diameter. A design sent there from another diameter is scaled, and its charge gets
   the length that holds the same propellant. Case: sixteen metals and five wound composites, wall, dome depth,
   a bolted or threaded closure, number, size and class of the bolts. Materials of the insulation (6), throat (9), cone (6), closures (7)
