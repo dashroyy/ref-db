@@ -39,7 +39,7 @@ export function makeChiefSide(box: HTMLDetailsElement, names: HTMLElement, hooks
   return {
     /** Stand it beside the motor on the bench. */ stand,
     /** That of the chief engineer. Without a delivery for that contract nothing happens. */
-    open(code: string) { const c = chiefFor(code, hooks.done()); if (c) stand({ name: NAME, d: c.d, code: c.code, head: 'Decided otherwise by the chief engineer', about: `contract ${c.no}, ${c.name}`, button: 'Compare the numbers', compare: () => hooks.compare(c.code) }); },
+    open(code: string) { const c = chiefFor(code, hooks.done()); if (!c) return; stand({ name: NAME, d: c.d, code: c.code, head: 'Decided otherwise by the chief engineer', about: `contract ${c.no}, ${c.name}`, button: 'Compare the numbers', compare: () => hooks.compare(c.code) }); },
     /** The picture shows both motors now, or it does not: the strip goes with them, and comes back with them. */
     show(v: boolean) { box.hidden = !v || !chief; }, close, get on() { return !!chief; }, get code() { return chief?.code ?? ''; },
     /** The motor on the bench has changed, or another job has come: then the second motor goes. */

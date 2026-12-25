@@ -1,6 +1,7 @@
 // A duel by link: does a motor come through a link as it was, does a broken link say so, are the numbers worked out here and not believed, and does nobody see the other motor too early?
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CONTRACT, SANDBOX, idOf, setPort, toContract } from '../src/lib/game/contract.ts';
 import { arrived, asked, duelsText, fits, judged, letterText, message, newId, opened, readDuels, readLetter, replyOf, sayLuck, sayOut, sayState, sayTrouble, sayWhy, scored, sentBefore, sentOn, shared, stands, titled, versus, waitingFor, without, wrapped, type Duel, type Judged, type Letter, type Party, type Versus } from '../src/lib/game/duel.ts';
 import { randomWall } from '../src/lib/game/handnozzle.ts';
@@ -92,7 +93,7 @@ test('a challenge without a motor: the answer stays closed until the one who ask
   const a1 = arrived(A0, read(replyOf(b1[0])), '', party('Skerrow', null), WHEN); assert.equal(a1.at.open, false); assert.equal(a1.at.me.d, null); assert.equal(a1.at.owe, true); assert.equal(waitingFor(a1.all, first.code).length, 1); const two = arrived(a1.all, read({ ...replyOf(b1[0]), j: 'other12' }), '', party('Skerrow', null), WHEN), D = { ...first.chief, wall: first.chief.wall + 0.3 };
   const a2 = opened(two.all, a1.at, D); assert.equal(idOf(a2.find((q) => q.j === 'other12')!.me.d!), idOf(D), 'one motor for all answers, or the second one would be built with the first one in sight'); assert.equal(a2.find((q) => q.j === 'other12')!.open, false);
   const b2 = arrived(b1, read(replyOf(a2.find((q) => q.j === 'p2m8vd1')!)), '', party('Quernby', null), WHEN); assert.equal(b2.own, false); assert.equal(idOf(b2.at.them!.d!), idOf(D)); assert.equal(idOf(b2.at.me.d!), idOf(first.chief));
-  const stranger = arrived([], read(replyOf(a2.find((q) => q.j === 'p2m8vd1')!)), '', party('Nobody', null), WHEN); assert.equal(stranger.at.role, 'r'); assert.equal(waitingFor(stranger.all, first.code).length, 0);
+  const stranger = arrived([], read(replyOf(a2.find((q) => q.j === 'p2m8vd1')!)), '', party('Nobody', null), WHEN); assert.equal(stranger.at.role, 'r'); assert.equal(sayState(stranger.at), 'A duel of two others'); assert.equal(sayState({ ...stranger.at, open: true, points: [77.4, 74.4] }), '77.4 to 74.4', 'nobody here has won or lost it'); assert.equal(waitingFor(stranger.all, first.code).length, 0);
 });
 
 test('the list of duels comes back from the store, without what is broken', () => {
@@ -109,6 +110,12 @@ test('the same motor for the same contract has the same link, so one challenge c
 test('why it was won: the line that decides it, and what goes the other way if it is worth a sentence', () => {
   const row = (key: 'mass' | 'cost', gain: number, by: string) => ({ key, name: key, weight: 50, said: { a: '', b: '' }, won: gain > 0 ? 'a' : 'b', by, points: { a: 0, b: 0 }, gain }) as Versus['rows'][number], v = (g: number): Versus => ({ rows: [row('cost', -g, '£50 cheaper'), row('mass', 13, '9 kg lighter')], points: { a: 60, b: 47 + g }, lead: 13 - g, won: 'a' });
   assert.equal(sayWhy(v(0.1)), 'The mass decides it: 9 kg lighter, worth 13.0 points.'); assert.equal(sayWhy(v(4)), 'The mass decides it: 9 kg lighter, worth 13.0 points. The cost goes the other way: £50 cheaper, worth 4.0 points.');
+});
+
+test('the page: a motor is shown only when the duel is open, names go in as text, and nothing leaves the browser by itself', () => {
+  const page = readFileSync(new URL('../src/game/duel.ts', import.meta.url), 'utf8'), looks = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8');
+  assert.match(page, /const turnTo = \(q: Duel\) => \(q\.open \? report\(q\) : closed\(q\)\)/); assert.match(page, /keep\(opened\(/); assert.doesNotMatch(page, /fetch\(|WebSocket|sendBeacon|insertAdjacentHTML|outerHTML/); assert.deepEqual(page.match(/\w+\.innerHTML = \w+/g), ['e.innerHTML = inside'], 'only the drawings of motorSection and section');
+  assert.match(looks, /holds\(q\)\), m = r && readTaken\(\)/, 'only a motor that a customer has taken'); assert.doesNotMatch(looks.slice(looks.indexOf('const duel = makeDuel('), looks.indexOf('const greet = ')), /board\.keep|league\./, 'a duel brings nothing to the career or the weekly table');
 });
 
 test('the sandbox motor of today goes through a link as well', () => assert.equal(idOf(read(letter(party('X', SANDBOX))).a.d!), idOf(SANDBOX)));
