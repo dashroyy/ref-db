@@ -66,8 +66,8 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'insulation', title: 'Keep the case cool', part: 'insulation', page: 'motor/insulation', start: bare,
-    task: 'The insulation is too thin, and the case gets too hot after a firing on the hottest day. Protect it, behind the charge and at the ends, but use no more than 3 kg of insulation.',
-    goals: [cool, between('Insulation', (s) => tubeMass(s.d, 0).liner, -Infinity, 3, ' kg')], hint: 'Two things help: thickness, and the material. The panel of the insulation shows the hottest case at +60 °C. The ends are bare from ignition, so they need about twice as much.',
+    task: 'The insulation is too thin, and the case gets too hot after a firing on the hottest day. Protect it, behind the charge and at the ends, but use no more than 3 kg of insulation on the tube.',
+    goals: [cool, between('Insulation on the tube', (s) => tubeMass(s.d, 0).liner, -Infinity, 3, ' kg')], hint: 'Two things help: thickness, and the material. The panel of the insulation shows the hottest case at +60 °C. The ends are bare from ignition, so they need about twice as much.',
     why: 'Heat soaks through rubber slowly. The case is often hottest long after the burn, while the charred layer cools through it. Twice the thickness takes about four times as long to cross. The charge covers the insulation until the flame gets there, but nothing covers it at the ends.', answer: with_(SANDBOX, { insulation: 4 }),
   },
   {
@@ -114,7 +114,7 @@ export const LESSONS: Lesson[] = [
   {
     key: 'endburner', title: 'Half a minute of thrust', part: 'charge', page: 'motor/charge-design', start: SANDBOX,
     task: 'This motor is done in seven seconds. Make one of the same diameter that pushes gently for half a minute or more, with a jet that never leaves far below the outside pressure and a case within its limit.',
-    goals: [between('Action time', (s) => s.f.action, 30, Infinity, ' s'), between('Exit ÷ outside pressure', exit, 0.4, Infinity, '', 2), cool], hint: 'Pick the charge and choose the end burner: it burns like a cigarette, from the nozzle end to the front. Now a small throat has to last ten times as long, so choose tungsten for it. Then make the insulation about 11 mm, and the charge 250 mm.',
+    goals: [between('Action time', (s) => s.f.action, 30, Infinity, ' s'), between('Exit ÷ outside pressure', exit, 0.4, Infinity, '', 2), cool], hint: 'Pick the charge and choose the end burner: it burns like a cigarette, from the nozzle end to the front. Now a small throat has to last five times as long, so choose tungsten for it. Then make the insulation about 11 mm, and the charge 250 mm.',
     why: 'Without a port the flame has the whole length of the charge to cross, not only the web, so the time follows the length. The burning area is only the end face, so the thrust is low and the throat is small. In half a minute graphite would wear so far that the pressure falls away. And the case wall behind the flame is bare for longer and longer, so the insulation is thick.', answer: with_(full, { insulation: 11, endInsulation: 11, grainLength: 250 }),
   },
   {

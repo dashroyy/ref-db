@@ -193,6 +193,11 @@ function vacuumGain(q: Drive, thrust: Thrust) {
 
 /** The web whose end is the end of the main burn, mm. Where the port changes along the charge that is the thickest one, and in an end burner the whole length. */
 export const mainWeb = (bb: BurnBack) => (!bb.cells ? bb.web : bb.portArea0 > 0 ? Math.max(...bb.cells.map((q) => q.web)) : bb.burnout);
+/** When the flame first reaches the case (or the segments have burned out from their ends), at the front and at the aft end, s. NaN if the firing ends before. */
+export function webTimes(f: Firing, web: number) {
+  const when = (of: (g: Frame) => number) => { const i = f.frames.findIndex((g) => of(g) >= web * (1 - 1e-6)); if (i < 1) return NaN; const [a, b] = [f.frames[i - 1], f.frames[i]]; return a.t + ((web - of(a)) / (of(b) - of(a) || 1)) * (b.t - a.t); };
+  const front = when((g) => g.y), aft = when((g) => g.yAft); return { front, aft, first: Math.min(front, aft) };
+}
 
 /** The report, from the record and what a test engineer knows of the motor: its drawing, its propellant and the outside pressure. */
 export function reportOf(d: MotorDesign, f: Firing, bb: BurnBack, r: Recording, o: Recorded = {}): Report {

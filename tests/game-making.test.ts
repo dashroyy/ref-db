@@ -4,10 +4,13 @@ import { existsSync } from 'node:fs';
 import { CONTRACT, SANDBOX, burnBackOf, choose, maxExpected, randomDesign, review, setBolts, setField, setMetal, setPort, type ChoiceKey, type Order, readDesign } from '../src/lib/game/contract.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
 import { looksFor, makeOf, routesFor, setMake, wallFor, type Make } from '../src/lib/game/make.ts';
-import { chanceOf } from '../src/lib/game/make.ts';
+import { chanceOf, LOOKS } from '../src/lib/game/make.ts';
 import { QTY, atLeastOne, causesOf, changeOf, choicesOf, fitSteps, knownFit, knownPlan, knownSound, madeBy, more, oneIn, percent, planOf, pounds, readQty, sayFit, sayLeak, sayStep, sayWall, shareLost, soundOf, termsOf, throughCrack, work, type Fit, type Terms } from '../src/lib/game/making.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
+import { MISSIONS } from '../src/lib/game/missions.ts';
+import { choiceOf } from '../src/lib/game/options.ts';
+import { WORDS } from '../src/lib/game/words.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + 1e-9, `${m} ${a} vs ${b}`), wall = (d: MotorDesign, v: number) => setField(d, 'wall', v, true), made = (d: MotorDesign, m: Partial<Make>) => setMake(d, m), metal = (k: string) => choose(SANDBOX, 'caseMat' as ChoiceKey, k);
 const box = termsOf(12), look = (d: MotorDesign, t: Terms = box) => { const bb = burnBackOf(d); return { d, t, bb, p: planOf(d, bb, t), b: soundOf(d, bb, t).b }; }, fitted = (d: MotorDesign, t: Terms = box): Fit => { const s = fitSteps(d, burnBackOf(d), t); let r = s.next(); while (!r.done) r = s.next(); return r.value; };
@@ -110,6 +113,19 @@ test('what is said about flaws holds for thick walls, thin walls and every inspe
   const thin = made(wall(SANDBOX, 0.7), { look: 'ut' }), u = look(thin); assert.ok(chanceOf('ut', { a: thin.wall, open: false }, thin.wall) < 0.87); assert.equal(row(thin, 'found').value, 'None reliably'); assert.ok(u.p.warnings.some((w) => /^In a wall this thin the inspection can miss a flaw of any depth\. One of 0\.\d\d mm/.test(w)), u.p.warnings.join());
   // wherever a depth is said to be found 9 times out of 10, it is
   let said = 0; for (const w of [0.6, 0.8, 1.2, 2, 3]) for (const l of ['rt', 'ut', 'both'] as const) { const d = made(wall(SANDBOX, w), { look: l }), q = look(d); for (const v of [row(d, 'found').value, ...q.p.warnings.map((x) => /9 in 10 flaws of ([\d.]+ mm)/.exec(x)?.[1] ?? '')]) { const at = /^([\d.]+) mm$/.exec(v); if (at) { said++; near(chanceOf(l, { a: +at[1], open: false }, d.wall), 0.9, 0.01, `${w} ${l} ${v}`); } } } assert.ok(said > 16, String(said));
+});
+
+test('the words for days, losses, walls and insulation fit what the game works out', () => {
+  // the chain of steps that sets the date goes from the drawings to the papers, and its rounded days need not add up to the days of the batch: the row says so
+  const { d, bb, p, t } = look(SANDBOX), chain = p.slots.filter((s) => s.critical); assert.equal(chain[0].key, 'draw'); assert.equal(chain.at(-1)!.key, 'papers'); assert.match(WORDS.Days, /from the drawings to the papers\./);
+  const ready = resultsOf({ d, f: fire(d, { tempC: 20, holds: true }, bb), bb, tempC: 20, dry: 18, made: { p, t } }).find((r) => r.key === 'ready')!.how[0], days = [...ready.matchAll(/ (\d+)(?=[,.])/g)].map((m) => +m[1]); assert.equal(days.length, chain.length); assert.ok(Math.abs(days.reduce((a, v) => a + v, 0) - p.days) <= 0.5 * days.length); assert.match(ready, /Each is rounded to a whole day\.$/);
+  // most of what an uninspected charge costs is lost after the burn, with all of its impulse given: the word for the losses has to name that
+  const bad = look(made(SANDBOX, { charge: 'none' }), termsOf(null)); assert.ok(bad.p.risk.by.charge > 0.02, String(bad.p.risk.by.charge)); assert.match(WORDS['Motors lost'], /too hot even after the burn/); assert.match(WORDS['Motors lost'], /cannot be delivered/);
+  // the tube needs as much insulation as the ends where gaps or burning ends lay it bare
+  assert.ok(MISSIONS.filter((m) => m.chief.ends === 2 && m.chief.insulation > m.chief.endInsulation!).length >= 2); assert.doesNotMatch(WORDS['Thickness at the ends'], /thicker than on the tube/);
+  const as = (k: string) => wallFor(choose(SANDBOX, 'caseMat', k), 1.5, 9.57) / wallFor(SANDBOX, 1.5, 9.57); assert.ok(as('s4130') > 2.2, String(as('s4130'))); assert.equal(choiceOf('caseMat').options.find((o) => o.v === 's4130')!.price, 'More than twice the wall of D6AC.');
+  // "90% of those deeper than this" is the share at that depth: of all that are deeper it is more
+  for (const w of [1.2, 2, 3]) { near(chanceOf('rt', { a: 0.7 * w, open: false }, w), 0.9, 1e-3); assert.ok(chanceOf('rt', { a: 0.85 * w, open: false }, w) > 0.95); } assert.match(LOOKS.rt.about, /at least 90% of those deeper than 0\.7 of the wall/); assert.match(LOOKS.ut.about, /at least 90% of the flaws deeper than 0\.76 mm/);
 });
 
 test('numbers in words', () => {

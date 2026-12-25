@@ -57,8 +57,8 @@ export interface Method { name: string; about: string; page: string; cost: numbe
 export const LOOKS: Record<Look, Method> = {
   none: { name: 'None', about: 'Nothing is looked for. A weld then counts for less of the metal.', page: 'make/ndt', cost: 0, days: [0, 0] },
   pt: { name: 'Penetrant', about: 'A dye shows flaws that are open to a surface, and no others. A weld still counts for less of the metal.', page: 'make/ndt', cost: 50, days: [1, 0.04] },
-  rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: 90% of those deeper than 0.7 of the wall. Good for a thin wall.', page: 'make/ndt', cost: 180, days: [2, 0.1] },
-  ut: { name: 'Ultrasonic', about: 'Finds 90% of the flaws deeper than 0.76 mm, whatever the wall. Good for a thick wall.', page: 'make/ndt', cost: 160, days: [2, 0.08] },
+  rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: at least 90% of those deeper than 0.7 of the wall. Good for a thin wall.', page: 'make/ndt', cost: 180, days: [2, 0.1] },
+  ut: { name: 'Ultrasonic', about: 'Finds at least 90% of the flaws deeper than 0.76 mm, whatever the wall. Good for a thick wall.', page: 'make/ndt', cost: 160, days: [2, 0.08] },
   both: { name: 'X-ray and ultrasonic', about: 'What one misses, the other may find.', page: 'make/ndt', cost: 340, days: [4, 0.18] },
 };
 /** The proof factors to choose from. The site recommends none: a contract says which one it wants. */
