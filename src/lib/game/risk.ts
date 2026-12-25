@@ -3,7 +3,7 @@
 //   for (const _ of riskSteps(design, bb, terms))   one plan at a time (10 to 40 ms), so that a page can rest between them. Returns the hint, or null when there is nothing worth saying
 //
 // A hint for every small loss would be noise, and to go without an inspection is often the right bid. So it is said when a loss is more likely than not, and from a chance of one in four when a single lost
-// motor costs more than the contract leaves, so that it turns the contract into a loss. Of 90 rivals, which are good designs, 13 get it; from a chance of one in four alone it would be 40.
+// motor costs more than the contract leaves, so that it turns the contract into a loss. Of 90 rivals, which are good designs, 13 get it; a chance of one in four alone would have told 39 of 87.
 import type { BurnBack } from '../grain.ts';
 import { moneyOf, netOf } from './company.ts';
 import { isWound } from './make.ts';
