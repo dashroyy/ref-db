@@ -113,7 +113,7 @@ const ROWS = [
 <script>
   import { classify, fluidEnergy, fmea, sealPair, coverageForPair, PV_ENERGY, CLASSES } from '../lib/risk';
   import { MEDIA } from '../lib/proof';
-  import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
+  import { readFactor, awaitingMessage, wireWorkedExample, leastShown } from '../lib/factors';
   // text that the reader types, or that comes from a link, never goes into the page as HTML
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -233,6 +233,8 @@ const ROWS = [
       const input = Array.from({ length: 5 }, (_, k) => ({ mode: field(`m${k}`).value.replace(/\s+/g, ' ').trim(), s: num(`s${k}`), o: num(`o${k}`), d: num(`d${k}`) }));
       const thr = readFactor(field('thr').value, 1);
       const r = fmea(input, thr ?? undefined);
+      const half = input.filter((x) => x.mode && !(x.s >= 1 && x.o >= 1 && x.d >= 1)).map((x) => `"${esc(x.mode)}"`);
+      if (half.length) notes.push(['warn', `Not counted: ${half.join(', ')}. Enter S, O and D from 1 to 10.`]);
       if (!r.rows.length) { notes.push(['bad', 'Enter at least one failure mode with S, O and D from 1 to 10.']); return null; }
       rows.push({ dt: 'Modes that need a named control', dd: `${r.actions} of ${r.rows.length} <small>severity 9 or 10${thr !== null ? `, or RPN ${f(thr)} and above` : ''}</small>`, primary: true, cls: r.actions ? 'warn' : 'ok' });
       rows.push({ dt: 'Act on first', dd: `${esc(r.act[0].mode)} <small>S ${r.act[0].s} · RPN ${r.act[0].rpn}</small>` });
@@ -294,8 +296,8 @@ const ROWS = [
         } else if (cn === 0) rows.push({ dt: 'Test must find, with a port', dd: '<small>any share: the pair meets the allowed probability with no test</small>' });
         else {
           const okC = port && c >= cn;
-          rows.push({ dt: 'Test must find, with a port', dd: `${f(cn * 100, 1)}% of defects <small>${port ? `this test finds ${f(c * 100, 1)}%` : 'needs the port: without it, no test finds a defect in one seal'}</small>`, cls: okC ? 'ok' : port ? 'bad' : '' });
-          notes.push(['', `Write this into the test-port procedure: the leak test of each seal must find at least ${f(cn * 100, 1)}% of assembly defects. Show it with seeded defects, as for any NDE method.`]);
+          rows.push({ dt: 'Test must find, with a port', dd: `${f(leastShown(cn * 100, 1), 1)}% of defects <small>${port ? `this test finds ${f(c * 100, 1)}%` : 'needs the port: without it, no test finds a defect in one seal'}</small>`, cls: okC ? 'ok' : port ? 'bad' : '' });
+          notes.push(['', `Write this into the test-port procedure: the leak test of each seal must find at least ${f(leastShown(cn * 100, 1), 1)}% of assembly defects. Show it with seeded defects, as for any NDE method.`]);
         }
       }
       if (!have) notes.push(['warn', awaitingMessage(['allowed failure probability'], 'whether the pair meets it', true)]);

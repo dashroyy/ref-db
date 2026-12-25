@@ -139,7 +139,9 @@ const EVENTS = [
     function runLife(rows: Row[], notes: [string, string][]) {
       const ref = num('ref'), m = num('m');
       if (!(ref > 0 && m >= 1)) { notes.push(['bad', 'Enter the reference level (MEOP) and an S–N slope of 1 or more.']); return null; }
-      const ev = EVENTS.map(([k, name]) => ({ name, level: num(`${k}L`), n: num(`${k}N`) })).filter((e) => e.level > 0 && e.n > 0);
+      const all = EVENTS.map(([k, name]) => ({ name, level: num(`${k}L`), n: num(`${k}N`) })), ev = all.filter((e) => e.level > 0 && e.n > 0);
+      const half = all.filter((e) => (e.level > 0 && Number.isNaN(e.n)) || (e.n > 0 && Number.isNaN(e.level))).map((e) => e.name);
+      if (half.length) notes.push(['warn', `Not counted: ${half.join(', ')}. Enter both the peak and the count.`]);
       if (!ev.length) { notes.push(['bad', 'Enter at least one event with a peak and a count.']); return null; }
       const r = lifeCycle(ev, ref, m), sf = readFactor(field('sf').value, 1), yr = num('yr');
       rows.push({ dt: 'Equivalent MEOP cycles', dd: `${sig(r.total)} <small>from ${f(r.count)} pressure cycles, slope ${f(m, 1)}</small>`, primary: true });
