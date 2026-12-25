@@ -358,7 +358,7 @@ export function makePanel(hooks: PanelHooks) {
     get misses() { return checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; },
     review() { if (checked?.d !== design) { checked = { d: design, r: review(design, bb ?? undefined, order) }; card(); } return checked!.r; },
     /** The order that is worked on, and whether the player has a design for another one. */
-    get order() { return order; }, take, has: (code: string) => desk.code === code || desk.jobs.some((j) => j.code === code), codes: () => [desk.code, ...desk.jobs.map((j) => j.code)], bid: bidNow,
+    get order() { return order; }, take, has: (code: string) => desk.code === code || desk.jobs.some((j) => j.code === code), codes: () => [desk.code, ...desk.jobs.map((j) => j.code)], /** The designs that lie on the desk, by the code of their order. */ jobs: () => [{ code: desk.code, d: on.contract.d }, ...desk.jobs], bid: bidNow,
     /** The call of the first firing of this order. It is kept for good: a second one changes nothing. */
     get full() { return full; }, get call() { return callOf(desk, order.code); }, lockCall(f: First) { join(); desk = lockCall(desk, order.code, f); fresh = false; save(); card(); },
     start() { begun = true; keepOrder(order, made.n); if (isOld(saved.s) && !note) { note = { d: design, ...AGAIN }; save(); } hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); },

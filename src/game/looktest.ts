@@ -94,6 +94,7 @@ import { callHelp, callIs } from './callhelp.ts';
 import { besideGauges, heatPairs, lowerSay } from './twonumbers.ts';
 import { LOOKS, axisOf, explained, foreseen, gapOf, lastOf, lineOf, marksOf, meterAt, pathOf, readFor, runs, spanOf, standOf, whyApart, windowOf, type Line, type Look, type Stand as Taken } from './trace.ts';
 import { fileName, traceFile, type Source } from '../lib/game/files.ts';
+import { DELIVERED_KEY, allDelivered, putDelivered, readDelivered, type Delivered } from '../lib/game/delivered.ts';
 import { saveFile } from './savefile.ts';
 import { lotReport, lotRows } from '../lib/game/lot.ts';
 import { hotWall, sayLost, type HotWall } from '../lib/game/hotwall.ts';
@@ -800,6 +801,8 @@ function start() {
   /** Nothing of the batch left the shop, so nothing can be fired. */
   const noneToFire = () => { const o = lot(); verdict('No motor to fire', 'None of the cases that were made for this batch passed, so the shop has nothing to deliver.', ...o.made.reports.map((r) => h('p', {}, r)), redesign('Change the design', 'case')); };
   // ---- the batch: every motor is fired, and then the customer decides ----
+  /** The motors that customers have taken, for Compare. */
+  const readTaken = () => { try { return readDelivered(localStorage.getItem(DELIVERED_KEY)); } catch { return []; } }, keepTaken = (m: Delivered) => { try { localStorage.setItem(DELIVERED_KEY, JSON.stringify(putDelivered(readTaken(), m))); } catch { /* private window */ } };
   const deliver = () => {
     sound.still(); if (rack.holds(lot())) { if (counting()) clear(); /* or it would go on without its siren when the player comes back */ return rack.show(); } const r = panel.review(), o = panel.order, who = CUSTOMERS[o.customer as CustomerKey].name; clear();
     if (!r.pass) { // a gate: nothing is made, and nothing is scored
@@ -808,7 +811,7 @@ function start() {
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0, batch = lot(), own = D, back = bb, side = { ...bid, d: own, r, plan: planOf(own, back, batchOf()), basis: batch.basis }; pending = ''; // the design as it was delivered: the player can change it while the motors are still being fired
     rack.run(batch, (all) => {
-      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); greet.shut(); tellFirm();
+      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own }); greet.shut(); tellFirm();
       if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */ tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name, side.basis.floor?.key.split(',').length) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, side.basis.floor ? () => { const s = scoreOf(o, own, null); return s.state === 'accepted' ? s.lines : null; } : score.lines) : null, mission: lessonOf(o.code, side, all, site),
         moments: momentsOf(past, career, done, money), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
     });
@@ -964,7 +967,7 @@ function start() {
   makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order, mixes: panel.mixes.all }), go: (hit) => { if (hit.helper) return start_.open('helper'); if (hit.print) return print.open(); if (hit.sheet) return sheet.open(); if (hit.firm) return firm().edit(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.draw) return panel.sketcher.open(); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
   // the full results: of the firing that has just ended, or else of the prediction
   const report = makeReport({
-    site, load: (d) => { panel.toSandbox(d, 'This is one of your saved designs.'); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); }, sheet: () => sheet.open(),
+    site, delivered: () => allDelivered(readTaken(), board.career().done, panel.jobs()), load: (d, head) => { panel.toSandbox(d, head); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); }, sheet: () => sheet.open(),
     now: () => { const own_ = mode === 'range' && shot === 'own' && ended() ? firing : null, mass = { ...studio.mass }, as_ = own_ ? plan! : standOf(D, ref, bb); return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, cond: own_ ? cond : undefined, order: terms(), dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${firedSo()}` : 'Predicted at 20 °C', plan: as_, report: as_.report, taken: own_ ? taken : null, outside: own_ ? airOf(own_) : P_AMB, motor: unit && own_ ? `No. ${unit.i + 1} of the batch, as built` : own_ ? 'As built in the sandbox' : 'As drawn', save: saveTrace, src: sourceOf(own_), no: unit && own_ ? unit.i + 1 : 0, burn: own_ ? burn : null, sandbox: panel.sandbox, checked: panel.checked, called: panel.sandbox || !!panel.call, made: { p: planOf(D, bb, batchOf()), t: batchOf() } }; },
   }), learn = makeLearn((key) => { if (mode !== 'studio') go('studio'); panel.learn(key); });
   shop().on(() => { known = null; panel.priced(); summary(true); making_.update(); if (mode === 'range') tellCall(); }); // a machine more or less, or the switch in the sandbox: another price, other days, the same motor
