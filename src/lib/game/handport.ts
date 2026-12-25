@@ -122,6 +122,9 @@ export function roughOf(d: MotorDesign, keep = 0, was?: Live): Live {
   for (let i = 0; i < 2; i++) { const now = burnt(e, bb), next = setField(e, 'throatD', e.throatD * (now.peak / keep) ** ((1 - propOf(e).n) / 2), true); if (next.throatD === e.throatD) return now; e = setField(next, 'exitD', (e.exitD * next.throatD) / e.throatD, true); } return burnt(e, bb);
 }
 
+/** What makes the burning area of this charge go another way than the edge of one section, in words. Empty where every section burns alike. */
+export const besides = (d: MotorDesign): string => { const s = segmentsOf(d), all = [d.rear && 'the port at the nozzle end', d.grooves?.n && 'the grooves', d.draft && 'the tapered core', d.hotInsulation && 'the thick insulation', s.ends > 0 && 'the burning ends'].filter((v): v is string => !!v); return all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`; };
+
 // ---- why it burns level, or not ----
 /**
  * The burning edge in one section against the web y, mm: how much of it is round, and how much is straight. `gain`: what the round parts have grown by since the start, and `loss`: what the ridges

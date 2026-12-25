@@ -12,7 +12,7 @@ import { penAt } from '../src/game/shape.ts';
 import { DRAWN_MOST, frontAt, frontOf, frontRadii, halfSector, lastWeb, partsAt, piecesAt, soundPort, type Port } from '../src/lib/grain.ts';
 import { FIELDS, PORTS, SANDBOX, burnBackOf, cornerRange, idOf, rangeOf, readDesign, setCorners, setField, setPort, sizeThroat, tidy } from '../src/lib/game/contract.ts';
 import { HAND, coreOf } from '../src/lib/game/cost.ts';
-import { LEAST, STARTS, addCorner, degOf, drawnWords, dropCorner, gridsOf, guideWords, handOf, keepsPort, levelStep, liveOf, makeSteps, moveCorner, radiiOf, randomHand, roughOf, setArms, setCurve, setRound, shareOf, sharpOf, snapCorner, splitOf, startFrom, whyOf } from '../src/lib/game/handport.ts';
+import { LEAST, STARTS, addCorner, besides, degOf, drawnWords, dropCorner, gridsOf, guideWords, handOf, keepsPort, levelStep, liveOf, makeSteps, moveCorner, radiiOf, randomHand, roughOf, setArms, setCurve, setRound, shareOf, sharpOf, snapCorner, splitOf, startFrom, whyOf } from '../src/lib/game/handport.ts';
 import { chargeOf, fire, grainOd, type MotorDesign } from '../src/lib/game/motor.ts';
 import { factsOf, swap } from '../src/lib/game/swap.ts';
 import { choiceOf, randomMotor, wordsOf } from '../src/lib/game/options.ts';
@@ -129,6 +129,12 @@ test('a core of your own is dearer than any other, and more so with many arms, m
   const more: [string, Partial<Drawn>, Partial<Drawn>][] = [['arms', { arms: 6 }, { arms: 9 }], ['corners', { pts: [[0, 60], [1, 30]] }, { pts: [[0, 60], [0.3, 58], [0.6, 32], [1, 30]] }], ['a smaller radius', { round: 3 }, { round: 1 }], ['a sharp line against a smooth one', { curve: true }, { curve: false }]]; for (const [what, a, b] of more) { const p = of(a), q = of(b); assert.ok(q.cost > p.cost && q.days >= p.days, what); }
   assert.equal(of({ round: 3 }).cost, of({ round: 8 }).cost); close(star.cost, (HAND.base + 6 * HAND.arm + 12 * HAND.corner) * (1 + HAND.fine), 1e-9); assert.equal(star.days, Math.round(HAND.days + 3 + 0.6 + 4)); const most = of({ arms: 12, pts: Array.from({ length: 12 }, (_, i): [number, number] => [i / 11, i % 2 ? 40 : 60]) }); assert.ok(most.cost < 5 * plain.cost && most.days < 65 && Number.isInteger(most.days));
   close(factsOf(HAND0).cost - factsOf(SANDBOX).cost, (2 * (star.cost - plain.cost)) / 12, 1e-6); close(liveOf(HAND0).core.cost, 2 * star.cost, 1e-9); // paid once, and shared by a batch of twelve
+});
+
+test('the board says when one section does not speak for the whole charge', () => {
+  const set = (d: MotorDesign, k: string, v: string) => choiceOf(k).set(d, v), flower = startFrom(HAND0, 'flower'), way = (d: MotorDesign) => [besides(d), liveOf(d).ratio, whyOf(splitOf(handOf(d), grainOd(d) / 2)).ratio] as const;
+  const plain = way(flower), rear = way(set(flower, 'rear', 'slots')), ends = way(setField(flower, 'ends', 2, true)), both = way(set(set(flower, 'draft', 'taper'), 'rear', 'slots')); assert.equal(plain[0], ''); close(plain[1], plain[2], 0.02);
+  assert.equal(rear[0], 'the port at the nozzle end'); assert.equal(ends[0], 'the burning ends'); assert.equal(both[0], 'the port at the nozzle end and the tapered core'); for (const q of [rear, ends, both]) assert.ok(Math.abs(q[1] / q[2] - 1) > 0.03, `${q}`); for (const q of [rear, ends, both]) assert.equal(q[2], plain[2]);
 });
 
 test('a round bore, a star and slots start on the board as they are, and what has no such port starts from another shape', () => {
