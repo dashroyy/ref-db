@@ -16,7 +16,7 @@ import { clock, dress, faces, ownMaterials, type Materials } from './materials.t
 import { boresAt, gasAt } from '../lib/game/chamber.ts';
 import { caseWall } from '../lib/game/outline.ts';
 import { oneOf } from '../lib/game/nozzlepath.ts';
-import { endInsulOf, frameAt, grainOd, isPlain, machAt, nozzlesOf, portRadii, propOf, caseRi, type Firing, type MotorDesign } from '../lib/game/motor.ts';
+import { endInsulOf, frameAt, grainOd, isPlain, liningOd, machAt, nozzlesOf, portRadii, propOf, caseRi, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 /** Light for the reflections: soft boxes in a dark room, made into an environment map. */
 export function studioEnvironment(renderer: THREE.WebGLRenderer) {
@@ -105,7 +105,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const tint = (m: number) => (of === 'mach' ? Math.sqrt(m / machMax) : of === 'temp' ? (gasT(m) - gasT(machMax)) / (gasT(0) - gasT(machMax)) : pressureRatio(m, propOf(design).gamma)), gasT = (m: number) => gasTemp(m, propOf(design));
   const lookup = (a: number[], x: number) => { let i = X.findIndex((v) => v >= x); if (i <= 0) i = 1; const k = Math.min(1, Math.max(0, (x - X[i - 1]) / (X[i] - X[i - 1]))); return a[i - 1] + k * (a[i] - a[i - 1]); };
   /** The port on the two cut faces, from the front of the charge to its end: x, and the two radii, mm. In a gap, and behind a face that burns, it is as wide as the insulation. */
-  const portOf = (cuts: Cut[]) => { const k = sizeOf(design), R = grainOd(design) / 2, out: [number, number, number][] = [], gap = (a: number, b: number) => { if (b > a + 0.02) out.push([a + 0.01, R, R], [b - 0.01, R, R]); }; let at = -L; for (const c of cuts) { gap(at, c.x[0] * k - L); c.x.forEach((x, i) => out.push([x * k - L, c.r[0][i] * k, c.r[1][i] * k])); at = c.x[c.x.length - 1] * k - L; } gap(at, L); return out; };
+  const portOf = (cuts: Cut[]) => { const k = sizeOf(design), R = liningOd(design) / 2, out: [number, number, number][] = [], gap = (a: number, b: number) => { if (b > a + 0.02) out.push([a + 0.01, R, R], [b - 0.01, R, R]); }; let at = -L; for (const c of cuts) { gap(at, c.x[0] * k - L); c.x.forEach((x, i) => out.push([x * k - L, c.r[0][i] * k, c.r[1][i] * k])); at = c.x[c.x.length - 1] * k - L; } gap(at, L); return out; };
   const updateFlow = (y: number) => {
     if (skin) { const port = portOf(skin.cuts(y, webs)), q = firing?.bb?.cells ? boresAt(design, firing.bb, { ...firing.frames[0], y, webs: webs && Float32Array.from(webs) }) : null, s = spaceOf(design), a = port.length ? port.reduce((t, v) => t + Math.PI * v[1] * v[2], 0) / port.length : 1; if (port.length > CAP - aft.length) port.length = CAP - aft.length;
       X = [...port.map((v) => v[0]), ...aft]; mach = X.map((x) => (x <= L ? (q ? gasAt(design, s, q, design.throatD, x).M : machAt(design, { portArea: a, f: (x + L) / (2 * L) })) : machAt(design, { area: Math.PI * wall(x) ** 2, downstream: x > throatX }))); rad = [1, 2].map((e) => port.map((v) => Math.max(0, v[e] - 0.4)));
@@ -237,7 +237,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     const start = !cut && !whole; design = d; for (const m of made()) { dropView(m.group); root.remove(m.group); m.dispose(); } cut = whole = null;
     const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (start) { fit = fitTo; mid = middle(); } place(); dress(M, d);
     firing = null; axes(); web = burning = 0; webs = undefined; active();
-    field.skin(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, d); updateFlow(0); setWear(); mark3(); show();
+    field.skin(d); field.shape(liningOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, d); updateFlow(0); setWear(); mark3(); show();
   };
   // One station of the charge, for a panel that shows its cross-section: a line on both cut faces and round the case, and the edge of the port there
   let station: number | null = null; const ruler = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: new THREE.Color(0.5, 1.5, 3) })); ruler.visible = false; ruler.frustumCulled = false; ruler.raycast = () => {}; root.add(ruler);

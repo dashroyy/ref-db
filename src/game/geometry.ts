@@ -160,7 +160,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
     parts[key].add(mesh);
   };
   // Every solid that is a body of revolution. A wound case has a metal end ring and a metal boss
-  const made: Record<Stuff, THREE.Material> = { grid: M.grid, case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone, sleeve: M.wrap, filler: M.rubber }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
+  const made: Record<Stuff, THREE.Material> = { grid: M.grid, case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone, sleeve: M.sleeve, filler: M.filler }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
   for (const s of solidsOf(real)) for (const { g, own, y, z, faces } of standing(s, arc, seg, small, U)) { const m = new THREE.Mesh(g, made[s.stuff]); m.position.set(0, y, z); if (faces) m.userData.faces = faces; if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m); }
 
   for (const h of holdersOf(d)) { const { g, faces } = barred(h, arc, U), m = new THREE.Mesh(g, M.grid); m.userData.faces = faces; put('grid', m); } parts.grid ??= Object.assign(new THREE.Group(), { name: 'grid' }); // empty round a charge that is bonded to its case
@@ -299,8 +299,9 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
 
   // in the order in which the parts are put together: seal, insert, closure, bolts, cone
   const shift: Partial<Record<PartKey, number>> = { plug: -0.14, insulation: 0, charge: 0, seal: 0.045, throat: 0.1, closure: 0.25, bolts: 0.4, cone: 0.37 }, far = Math.max(size, d.grainLength * size / 1500);
-  // The grid behind the charge comes out at the rear, between the end of the case and the seal. The spider in front has come in from the rear too, and stays where it is behind the dome
-  const behind = (parts.grid.children as THREE.Mesh[]).filter((m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.max.x > 0; }), clear = (caseWall(real).fx - L + 5) * U, draw = (k: number) => { for (const m of behind) m.position.x = k * clear; };
+  // The grid behind the charge comes out at the rear, between the end of the case and the seal. The spider in front has come in from the rear too, and stays where it is behind the dome.
+  // Of a loose charge only the ring behind it comes out: the sleeve stays round the charge, and the filler of a potted one stays where it is
+  const behind = (parts.grid.children as THREE.Mesh[]).filter((m) => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; return d.mount ? b.min.x > (L - 1) * U : b.max.x > 0; }), clear = (caseWall(real).fx - L + 5) * U, draw = (k: number) => { for (const m of behind) m.position.x = k * clear; };
   /** Two rings round each part, for the camera and the names: ends along the axis and the largest radius, m, when the motor is exploded by k. */
   const spans = (k: number) => Object.fromEntries((Object.keys(parts) as PartKey[]).flatMap((p) => {
     const b = new THREE.Box3(), one = new THREE.Box3(); for (const o of parts[p].children as THREE.Mesh[]) { if (!o.geometry || (p === 'grid' && !behind.includes(o))) continue; const im = o as THREE.InstancedMesh; if (im.isInstancedMesh) { if (!im.count) continue; im.computeBoundingBox(); one.copy(im.boundingBox!); } else { if (!o.visible) continue; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox!); } b.union(one.translate(o.position)); }

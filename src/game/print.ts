@@ -137,6 +137,7 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
 /** Every part of the model, in the order in which they go together. */
 export function printSet(real: MotorDesign, o: Printing = PRINT): PrintSet {
+  if (real.mount) { const { mount: m, ...bare } = real, set = printSet(bare, o); set.notes.push(`The ${m.kind === 'loose' ? 'sleeve round the loose charge' : 'filler round the potted charge'} is too thin to print, so the charge is drawn up to the insulation.`); return set; }
   // the longest part as long as asked: thicker walls make the ends a little longer, so go round until it fits
   const longest = (d: MotorDesign) => { const w = caseWall(d), k = sizeOf(d); return k * Math.max(w.fx - w.bx, ...solidsOf(d).map((p) => { const x = p.outline.map((q) => q[0]); return Math.max(...x) - Math.min(...x); })); }, fit = (k: number) => thicker(real, k, o.gap, nozzlesOf(real) > 1 ? 1e-6 : 0); let scale = Math.min(MOST, o.longest / longest(real)), got = fit(scale); for (let i = 0; i < 4 && longest(got.d) * scale > o.longest * 1.001; i++) { scale *= (o.longest / (longest(got.d) * scale)) * 0.9995; got = fit(scale); }
   const { d, notes } = got, u = scale * sizeOf(d), by = o.gap / 2, arc = o.cut ? sectionOf(d) : FULL, q = at200(d), w = caseWall(d), L = q.grainLength / 2, Ri = w.Ri;

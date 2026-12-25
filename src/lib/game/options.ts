@@ -102,7 +102,7 @@ const TABLE: Choice[] = [
   },
   {
     key: 'mount', part: 'charge', label: 'How it is held', ask: 'How is the charge held in the case?', page: 'motor/charge-design', look: 'port', shown: (d) => !isFree(d.port), now: (d) => d.mount?.kind ?? 'bonded', set: (d, v) => tidy(v === 'bonded' ? without(d, 'mount') : { ...d, mount: heldMount(d, scaledMount(MOUNTS[v as keyof typeof MOUNTS], k200(d))) }),
-    options: [{ v: 'bonded', name: 'Bonded into the case', short: '', why: 'The most propellant, and it covers the wall until late.', price: 'The charge has to wait until the case is ready for it.' },
+    options: [{ v: 'bonded', name: 'Cast in the case', short: '', why: 'Cast straight in, and bonded to the wall. The most propellant.', price: 'The charge has to wait until the case is ready for it.' },
       { v: 'loose', name: 'Loose cartridge', short: 'loose cartridge', why: 'Made beside the case, seen from all sides, then slid in.', price: 'A sleeve and a gap take room. Warm gas stands in the gap.', sizes: ['mount.sleeve', 'mount.gap'], can: putIn },
       { v: 'potted', name: 'Potted', short: 'potted', why: 'Made beside the case. A soft filler then closes the ring round it.', price: 'The filler takes room, and days to set.', sizes: ['mount.fill'], can: putIn }],
   },

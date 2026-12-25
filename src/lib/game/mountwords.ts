@@ -12,8 +12,8 @@ export const mountShort = (d: MotorDesign) => (!d.mount ? '' : d.mount.kind === 
 export const roomLost = (d: MotorDesign) => { const od = liningOd(d); return (stuffVolume(d, od) + gapVolume(d, od)) / ((Math.PI / 4) * od ** 2 * d.grainLength); };
 /** The part in its panel: its name, the topic page, and its results. */
 export function mountPart(d: MotorDesign, mass: number): { name: string; page: string; rows: [string, string][] } {
-  const m = d.mount!, all: [string, string][] = m.kind === 'loose' ? [['Sleeve', mm(m.sleeve)], ['Gap round it', mm(m.gap)], ['Gap at +60 °C', mm(gapAt(d, 60), 2)]] : [['Thickness', mm(m.fill)], ['Counts as insulation', mm(coverOf(d))]];
-  return { name: mountName(d), page: 'motor/charge-design', rows: [['Holds', 'the charge'], ...all, ['Room taken from the charge', `${(100 * roomLost(d)).toFixed(1)}%`], ['Mass', `${mass.toFixed(2)} kg`], ['Status', 'Game values, not checked']] };
+  const m = d.mount!, all: [string, string][] = m.kind === 'loose' ? [['Gap left at +60 °C', mm(Math.max(0, gapAt(d, 60)), 2)]] : [['Counts as insulation', mm(coverOf(d))]]; // its sizes stand above them, to be changed
+  return { name: mountName(d), page: 'motor/charge-design', rows: [['Holds', 'the charge'], ...all, ['Room that it takes', `${(100 * roomLost(d)).toFixed(1)}%`], ['Mass', `${mass.toFixed(2)} kg`], ['Status', 'Game values, not checked']] };
 }
 /** The row of the results: what it is, in one line and in several. */
 export function mountSays(d: MotorDesign, cold: number, hot: number): { value: string; say: string; how: string[]; close: boolean } {

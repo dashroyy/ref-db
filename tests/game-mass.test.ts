@@ -29,7 +29,7 @@ test('the motor weighs what the picture shows', () => {
 });
 
 test('every part counts, and pressure costs mass', () => {
-  const m = massOf(WOUND, 0), t = tubeMass(WOUND, 0).total; assert.ok(m.dry > 3 * t && Object.entries(m.parts).every(([k, v]) => v > 0 || k === 'charge')); assert.ok(closurePlateOf(WOUND) > closurePlateOf(SANDBOX) + 4); assert.ok(massOf(setField(SANDBOX, 'wall', 2.4, true), 0).parts.closure > massOf(SANDBOX, 0).parts.closure);
+  const m = massOf(WOUND, 0), t = tubeMass(WOUND, 0).total; assert.ok(m.dry > 3 * t && Object.entries(m.parts).every(([k, v]) => v > 0 || k === 'charge' || k === 'grid')); /* nothing holds a charge that is cast in */ assert.ok(closurePlateOf(WOUND) > closurePlateOf(SANDBOX) + 4); assert.ok(massOf(setField(SANDBOX, 'wall', 2.4, true), 0).parts.closure > massOf(SANDBOX, 0).parts.closure);
   const more = (key: string, v: number) => massOf(setField(SANDBOX, key, v, true), 0).dry / massOf(SANDBOX, 0).dry - 1; for (const [key, v] of [['domeWall', 1.5], ['dome', 0.8], ['insulation', 6], ['exitD', LOOK_MOTOR.exitD + 10]] as const) assert.ok(more(key, v) > 0.002, key);
   const rows = whatIf(LOOK_MOTOR, false); assert.ok(Math.abs(rows.find((q) => q.key === 'exitD')!.mass) > 0.05 && rows.find((q) => q.key === 'coneDeg')!.mass < -0.05); // the nozzle used to be free
 });

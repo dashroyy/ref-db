@@ -3,7 +3,7 @@
 import { radiiAt, sectorOf, webAt, type Charge, type Piece } from '../lib/grain3d.ts';
 import { frontRadii, webTo, type BurnBack, type Port } from '../lib/grain.ts';
 import { bodiesOf, circlesOf, isLoose, lastWebOf } from '../lib/game/free.ts';
-import { isPlain, chargeOf, grainOd, type MotorDesign } from '../lib/game/motor.ts';
+import { isPlain, chargeOf, grainOd, liningOd, type MotorDesign } from '../lib/game/motor.ts';
 import { getField } from '../lib/game/contract.ts';
 import { motorSvg, motorSection } from '../lib/game/sketch.ts';
 import { bandOf, secs } from '../lib/game/view.ts';
@@ -78,7 +78,7 @@ export function makeCross(hooks: CrossHooks) {
     if (port.length) { ctx.beginPath(); for (const [r, a] of port) { const [x, y] = xy(r, a); ctx.lineTo(x, y); } ctx.closePath(); ctx.fillStyle = time > 0 ? '#1f1a18' : '#121212'; ctx.fill(); }
     if (round.length) { ctx.beginPath(); for (const [y, z, r] of round) { const [u, v] = xy(z, Math.PI / 2, y), q = r * scale(); ctx.moveTo(u + q, v); ctx.arc(u, v, q, 0, 7); } ctx.fillStyle = time > 0 ? '#1f1a18' : '#121212'; ctx.fill('evenodd'); }
     const k = scale(), ring = (r: number, w: number, c: string) => { ctx.beginPath(); ctx.arc(S / 2, S / 2, r * k, 0, 7); ctx.lineWidth = Math.max(px, w * k); ctx.strokeStyle = c; ctx.stroke(); }, at = place(d), R = (at.p.lengths.find((l) => at.x <= l.to)?.od ?? grainOd(d)) / 2, Ri = d.caseOd / 2 - d.wall;
-    ring((R + Ri) / 2, Ri - R, '#4a4d50'); ring(d.caseOd / 2 - d.wall / 2, d.wall, '#c9cbcc');
+    const m = d.mount, Rl = m ? liningOd(d) / 2 : R; ring((Rl + Ri) / 2, Ri - Rl, '#4a4d50'); if (m?.kind === 'loose') { ring(Rl - m.gap / 2, m.gap, '#17181a'); ring(R + m.sleeve / 2, m.sleeve, '#c9b27a'); } else if (m) ring((R + Rl) / 2, m.fill, '#8fb3c4'); ring(d.caseOd / 2 - d.wall / 2, d.wall, '#c9cbcc');
     // the time beside every fifth line, along the longest way that the flame has. Of ways as long, the one nearest to straight down, where the numbers stand clear of each other
     const read = (r: number, a: number) => { const [x, y] = xy(r, a); return when[Math.min(S - 1, Math.round(y)) * S + Math.min(S - 1, Math.round(x))]; }, ways = Array.from({ length: 72 }, (_, q) => { const a = (q * Math.PI) / 36; return { a, v: read(R - 2, a) }; }), best = 0.97 * Math.max(...ways.map((w) => w.v)), way = ways.filter((w) => w.v >= best).reduce((p, w) => (Math.cos(w.a) < Math.cos(p.a) - 1e-6 ? w : p), ways[36]).a; let was = [-99, -99];
     const beside = (from: number, to: number, a: number, down = 0) => { const s = Math.sign(to - from); for (let i = 0, last = 0; i * 0.5 / k < Math.abs(to - from); i++) { const r = from + (s * i * 0.5) / k, [x, y] = xy(r, a, -down), v = when[Math.min(S - 1, Math.round(y)) * S + Math.min(S - 1, Math.round(x))], n = Math.floor(v / (5 * band)); if (v > 0 && n > last && n * 5 * band > time && (Math.abs(x - was[0]) > 32 * px || Math.abs(y - was[1]) > 13 * px)) { was = [x, y]; say(secs(n * 5 * band), x, y); } last = Math.max(last, n); } };

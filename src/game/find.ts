@@ -10,7 +10,7 @@ import { labelOf } from './picker.ts';
 export interface Hit { part: Part; choice?: string; v?: string; size?: string; print?: true; sheet?: true; firm?: true }
 interface Entry extends Hit { name: string; at: string; words: string }
 /** Other words for the same thing. */
-const ALSO: Record<string, string> = { port: 'grain core bore hole', insul: 'liner rubber', hotInsulation: 'liner', insulation: 'liner', contour: 'bell', caseMat: 'metal steel alloy', closureMat: 'metal alloy', throatD: 'nozzle', exitD: 'nozzle', coneDeg: 'nozzle angle', insert: 'nozzle', segments: 'grain pieces', grainLength: 'grain', nozzles: 'cluster', joint: 'thread flange pins bolts', wall: 'thickness', charge: 'grain', seal: 'gasket' };
+const ALSO: Record<string, string> = { port: 'grain core bore hole', insul: 'liner rubber', hotInsulation: 'liner', insulation: 'liner', contour: 'bell', caseMat: 'metal steel alloy', closureMat: 'metal alloy', throatD: 'nozzle', exitD: 'nozzle', coneDeg: 'nozzle angle', insert: 'nozzle', segments: 'grain pieces', grainLength: 'grain', nozzles: 'cluster', joint: 'thread flange pins bolts', wall: 'thickness', charge: 'grain', seal: 'gasket', mount: 'retained hold held cast casting cartridge potting case bonded free sleeve filler liner' };
 const MOST = 12;
 
 /** All that can be found for this motor. `mixes`: the player's own propellants, which an order does not allow. */

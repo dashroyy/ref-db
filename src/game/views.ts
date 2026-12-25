@@ -133,7 +133,7 @@ export function applyView(scene: THREE.Object3D, view: View, F: Field, warm: { g
     if ((mat as unknown as THREE.ShaderMaterial).isShaderMaterial || !m.isMesh || (coat ? coat === 'paint' || id !== 1 || !(warm.read! > 0) : mat.transparent)) { if (!U.off) { U.off = true; o.layers.disable(0); } return; }
     if (U.off) { delete U.off; o.layers.enable(0); }
     if (!U.plain) {
-      const part = U.part as string | undefined, kind = part === 'case' || part === 'insulation' ? 1 : part && NOZZLE.includes(part) ? 2 : part === 'grid' ? 5 : part === 'charge' ? (mat.emissive ? (mat.emissive.r > 0.5 ? 4 : 3) : 4) : 0;
+      const part = U.part as string | undefined, kind = part === 'case' || part === 'insulation' ? 1 : part && NOZZLE.includes(part) ? 2 : part === 'grid' ? (F.stuff.get(mat) === 'insulation' ? 1 : 5) : part === 'charge' ? (mat.emissive ? (mat.emissive.r > 0.5 ? 4 : 3) : 4) : 0;
       const has = part === 'charge' ? 'charge' : F.stuff.get(mat), own = has && F.skins[has]; // what stands on the range is painted, wood, stone or bare metal
       U.plain = all; /* a board has a material for each side, and a sensor sees one thing */ m.material = new THREE.ShaderMaterial({ vertexShader: SOLID_V, fragmentShader: SOLID_F, side: mat.side, polygonOffset: mat.polygonOffset, polygonOffsetFactor: mat.polygonOffsetFactor, polygonOffsetUnits: mat.polygonOffsetUnits, uniforms: { ...F.u, uView: { value: id }, uKind: { value: kind }, uT: { value: 20 }, uSkin: own ? own.camera : { value: new THREE.Vector4(0.92 - 0.72 * (mat.metalness ?? 0), 0.92, 1e4, 2e4) }, uBare: own ? own.metal : { value: mat.metalness > 0.6 ? 1 : 0 } } });
       U.lit = (mat as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial;
@@ -152,7 +152,7 @@ export const dropView = (root: THREE.Object3D) => root.traverse((o) => { const m
  */
 export function radiating(M: Materials, F: Field) {
   warming(M.grid, F);
-  cases.set(M, F); for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts']] as [THREE.MeshStandardMaterial, Has][]) {
+  cases.set(M, F); for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts'], [M.sleeve, 'insulation'], [M.filler, 'insulation']] as [THREE.MeshStandardMaterial, Has][]) { // a sleeve or a filler takes the heat of the insulation behind it: its own is not calculated
     F.stuff.set(m, k); if (k === 'seal' || k === 'bolts') continue; const s_ = F.skins[k], tube = k === 'case' || k === 'insulation', at = tube ? 'caseF' : 'nozF', tints = k === 'case';
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, F.u, { uSkin: s_.eye, uBare: s_.metal, uTemper: s_.temper });

@@ -66,7 +66,7 @@ function along(d: MotorDesign, half = false): string {
   return svg(half ? [0, -54, W, 54] : [0, -28, W, 56], out.join(''));
 }
 /** The same cut from close by: the wall of the case and what is between it and the charge, over a small part of the way round. */
-const wedge = (d: MotorDesign) => { const r = d.caseOd / 2, w = 0.17 * d.caseOd; return svg([-w, -r - 0.02 * d.caseOd, 2 * w, 2 * w], section(d)); };
+const wedge = (d: MotorDesign) => { const r = d.caseOd / 2, w = 0.075 * d.caseOd; return svg([-w, -r - 0.02 * d.caseOd, 2 * w, 2 * w], section(d)); };
 /** An end burner says nothing from the front, so it is drawn from the side, with its flame on the way to the front. */
 const endOn = (d: MotorDesign) => { const Ro = 26, k = Ro / (d.caseOd / 2), Ri = caseRi(d) * k, R = (grainOd(d) / 2) * k; return svg([0, -28, 56, 56], path('k-gas', box(0, -Ri, 56, Ri)) + path('k-case', box(0, Ri, 56, Ro) + box(0, -Ro, 56, -Ri)) + path('k-ins', box(0, (liningOd(d) / 2) * k, 56, Ri) + box(0, -Ri, 56, (-liningOd(d) / 2) * k)) + around(d).map(([cls, a, b]) => path(cls, box(0, a * k, 56, b * k) + box(0, -b * k, 56, -a * k))).join('') + path('k-prop', box(0, -R, 44, R)) + [11, 22, 33].map((x) => path('k-front', poly([[x, -R], [x, R]], false))).join('') + path('k-hot', poly([[44, -R], [44, R]], false))); };
 const across = (d: MotorDesign, x?: number) => { if (d.port.kind === 'end') return endOn(d); const r = d.caseOd / 2 + 2; return svg([-r, -r, 2 * r, 2 * r], section(d, x)); };

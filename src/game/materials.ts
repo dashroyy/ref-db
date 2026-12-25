@@ -86,6 +86,8 @@ export function makeMaterials() {
     backing: new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.55, roughness: 0.5 }), // the graphite behind a tungsten sleeve
     cone: new THREE.MeshStandardMaterial({ color: 0x33302e, map: ply, metalness: 0.15, roughness: 0.55 }),
     grid: new THREE.MeshStandardMaterial({ color: 0x6f7880, metalness: 0.9, roughness: 0.48, normalMap: gritN, normalScale: new THREE.Vector2(0.12, 0.12) }), // the steel that holds propellant that stands free
+    sleeve: new THREE.MeshStandardMaterial({ color: 0xa98d5a, map: ply, metalness: 0, roughness: 0.66 }), // the wound sleeve of a charge that lies loose in its case
+    filler: new THREE.MeshPhysicalMaterial({ color: 0x5d8092, metalness: 0, roughness: 0.7, sheen: 0.4, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.32, 0.38, 0.42), normalMap: gritN, normalScale: new THREE.Vector2(0.18, 0.18) }), // the soft filler round a potted one
     pin: new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 1, roughness: 0.52, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // ground pins of a pinned joint. Their cut faces lie on those of the case, so they are drawn a little in front
     seal: new THREE.MeshStandardMaterial({ color: 0xd8432a, metalness: 0, roughness: 0.45 }),
     paint: new THREE.MeshStandardMaterial({ color: 0xb98a34, map: worn, metalness: 0, roughness: 0.58, normalMap: gritN, normalScale: new THREE.Vector2(0.04, 0.04) }), // the frame of the stand
@@ -152,7 +154,7 @@ const FACES = new WeakMap<THREE.Material, Face>();
 /** Section colours for the cut faces of a set of materials. `lit` is the share of its colour that a face shows without light, so that a section can always be read. */
 export function faces(M: Materials, lit: number) {
   const WAY = 'vRound = normalMatrix * vec3(0.0, -position.z, position.y);', metal = [1, 0.0032, 0, 0.72], back = [-1, 0.0032, 0, 0.72], rubber = [1, 0.0026, 1, 1.75], ply = [0, 0.0022, 0, 0.72];
-  for (const [m, h] of [[M.case, metal], [M.closure, back], [M.rubber, rubber], [M.wrap, ply], [M.graphite, back], [M.backing, metal], [M.cone, ply], [M.seal, metal], [M.pin, back], [M.grid, metal]] as const) {
+  for (const [m, h] of [[M.case, metal], [M.closure, back], [M.rubber, rubber], [M.wrap, ply], [M.graphite, back], [M.backing, metal], [M.cone, ply], [M.seal, metal], [M.pin, back], [M.grid, metal], [M.sleeve, ply], [M.filler, back]] as const) {
     const u: Face = { uCut: { value: new THREE.Color(1, 1, 1) }, uHatch: { value: new THREE.Vector4(...(h as [number, number, number, number])) }, uLit: { value: lit } }; FACES.set(m, u);
     if (m === M.case) { u.uSeam = { value: new THREE.Vector4() }; patch(m, 'seam', u, `${SECTION} uniform vec4 uSeam; varying vec3 vRound, vAlong; varying vec2 vEdge;`, `${BREAK}\n${FACE}\n${SEAM}`, PLAIN, ['attribute vec2 aEdge; varying vec2 vEdge; varying vec3 vRound, vAlong;', `vEdge = aEdge; ${WAY} vAlong = normalMatrix * vec3(1.0, 0.0, 0.0);`], ROUND); }
     else if (m === M.closure) patch(m, 'edge', u, `${SECTION} varying vec3 vRound; varying vec2 vEdge;`, `${BREAK}\n${FACE}`, PLAIN, ['attribute vec2 aEdge; varying vec2 vEdge; varying vec3 vRound;', `vEdge = aEdge; ${WAY}`], ROUND);
@@ -189,7 +191,7 @@ export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boo
 export const CHARGE: Record<string, number> = { a: 0xa8704a, b: 0x93897f, c: 0xcbb083, d: 0x8a573d, e: 0x6d4a40, f: 0xd6c39a, g: 0x7d7672, h: 0xddd2b4, i: 0xb98d5e, j: 0x9c6350, k: 0xc7a56a, l: 0x98795f };
 /** The materials of a motor, as copies: the studio and the range can show different ones, and each takes the shadows of its own scene (shade.ts). */
 export function ownMaterials(M: Materials): Materials {
-  M = { ...M, grid: M.grid.clone() };
+  M = { ...M, grid: M.grid.clone(), sleeve: M.sleeve.clone(), filler: M.filler.clone() };
   return { ...M, steel: M.steel.clone(), black: M.black.clone(), case: M.case.clone(), closure: M.closure.clone(), wrap: M.wrap.clone(), graphite: M.graphite.clone(), cone: M.cone.clone(), charge: M.charge.clone(), burning: M.burning.clone(), seal: M.seal.clone(), rubber: M.rubber.clone(), backing: M.backing.clone(), pin: M.pin.clone() };
 }
 /** How each metal looks as it comes from the shop, so that it can be told at a glance: `rough`; `tint` on its own colour; `pull`: how far the lines of the tool stretch the light; `along`: lines of a die along
@@ -215,7 +217,7 @@ export function dress(M: Materials, d: MotorDesign) {
   if (n.look === 'graphite') set(M.cone, solid(n)); else wrapped(M.cone, n, d.coneMat === 'cc', 0.05); M.wrap.color.set((d.coneMat ?? 'cphen') === 'cphen' ? 0x6b4327 : n.color);
   const p = CHARGE[d.propellant ?? 'a'] ?? CHARGE.a; M.charge.color.set(p); M.burning.color.set(p).multiplyScalar(0.8);
   M.rubber.color.set({ cork: 0x6e4f33, cotton: 0x5a3a22 }[d.insul!] ?? 0x15171a); // the others are filled rubber, and black
-  FACES.get(M.grid)?.uCut.value.set(0x7f8a94);
+  FACES.get(M.grid)?.uCut.value.set(0x7f8a94); FACES.get(M.sleeve)?.uCut.value.set(0xc9b27a); FACES.get(M.filler)?.uCut.value.set(0x8fb3c4);
   // section colours: near the colour of the material, but never so dark that two neighbours run together
   const face = (m: THREE.Material, color: number) => { const u = FACES.get(m); if (u) u.uCut.value.set(color); return u; }, k = d.caseOd / 200, L = d.grainLength / 2, seam = face(M.case, isWound ? { aramid: 0xa88a3f, glass: 0x8b9a80 }[d.caseMat!] ?? 0x5d6a72 : SHELL[d.caseMat ?? 'd6ac'] ?? 0x7f98ab)?.uSeam;
   if (seam) seam.value.set((-L - 10 * k) / 1000, (L + 2 * k) / 1000, d.caseOd / 2000, isWound || d.paint && d.paint !== 'bare' ? 0 : d.make?.route === 'flow' ? -1 : d.make?.route === 'bar' ? -2 : !d.make && d.jointEff >= 1 ? 0 : c.heat.rho < 3500 ? 0.4 : 1); // -1 and -2: no seam, but the marks of the rollers or of the tool
