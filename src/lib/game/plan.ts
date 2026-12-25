@@ -77,7 +77,7 @@ export function warningsOf(d: MotorDesign, b: Basis): string[] {
   else if (bad !== null && bad < d.wall && miss !== null && miss >= bad && (proofLeaves(d, b, shape) ?? Infinity) > bad) out.push(m.look === 'none' ? `Nobody looks for flaws. ${one} ${deep}` : m.look === 'pt' ? `Penetrant shows only what reaches a surface. ${shape ? 'A long hidden flaw,' : 'A hidden flaw of'} ${deep}`
     : `${miss >= d.wall ? 'In a wall this thin the inspection can miss a flaw of any depth.' : `This inspection finds 9 in 10 flaws of ${f2(miss)} mm, and fewer of the smaller ones.`} ${one} ${deep}`);
   const last = b.walls.length - 1, hot = b.walls[last].sound; if (burnsOut(d, hot, b.hot, wallStrengths(d, { wall: 1, strength: realShare(d.caseMat ?? 'd6ac', m.route) / d.jointEff }), b.peak[last])) out.push('Even a sound motor burns through on the hottest day: the insulation is too thin.');
-  const hottest = Math.max(...b.bare), limit = b.limit; if (hottest > limit && m.charge !== 'both' && d.port.kind !== 'sticks') out.push(`Behind a crack through the charge or a bad bond the case would reach ${hottest.toFixed(0)} °C. Its limit is ${limit} °C. ${m.charge === 'none' ? 'The charge is not inspected.' : m.charge === 'bore' ? 'A borescope does not show the bonds.' : 'X-ray misses fine cracks.'}`);
+  const hottest = Math.max(...b.bare), limit = b.limit; if (hottest > limit && m.charge !== 'both' && d.port.kind !== 'sticks') out.push(`Behind a crack through the charge or a bad bond the case would reach ${hottest.toFixed(0)} °C. Its limit is ${limit} °C. ${m.charge === 'none' ? 'The charge itself is not inspected.' : m.charge === 'bore' ? 'A borescope does not show the bonds.' : 'X-ray misses fine cracks.'}`);
   return out;
 }
 

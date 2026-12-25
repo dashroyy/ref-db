@@ -35,6 +35,7 @@ import { makeGuide } from './guide.ts';
 import { makeHowto, point as showAt } from './howto.ts';
 import { mayFire, warnOf } from '../lib/game/beforefire.ts';
 import { makeTips } from './tips.ts';
+import { makeMini } from './mini.ts';
 import { makePath } from './path.ts';
 import type { Way } from '../lib/game/begin.ts';
 import { makeReport } from './report.ts';
@@ -358,14 +359,16 @@ function start() {
   const stats = $<HTMLDetailsElement>('stats'); if (phone()) stats.open = false; let last: number[] | null = null, base: number[] | null = null, sandboxWas: boolean | null = null;
   /** The cost of one motor of the batch, as in its plan. A plan takes some 40 ms, so while a size is dragged the quick sum stands in for it, times what the plan came to against it the last time. */
   let again = 1; const costNow = (settled: boolean) => { const quick = costOf(D, masses(), ref.propMass, batchOf().qty).total; if (settled) again = planOf(D, bb, batchOf()).cost / quick; return quick * again; };
+  /** On a phone the sizes stand far under the picture: a small motor stays with them. */
+  const mini = makeMini(stage, document.querySelector<HTMLElement>('.right-pane.studio')!, { wanted: () => mode === 'studio' && !making && !document.body.dataset.pick, up: () => stage.scrollIntoView({ block: 'end', behavior: calm ? 'auto' : 'smooth' }) }), KEEN = ['Peak pressure', 'Impulse', 'Total mass'];
   const summary = (settled: boolean) => {
     const sb = panel.sandbox, total = Object.values(masses()).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => sayLine('cost', v), num = (t: string) => +t.replace(/[^\d.]/g, ''); // a change is the difference of the two numbers as they stand on the screen
     const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${v < 1000 ? two(v) : amount(v)} kg`], ...(panel.lesson === 'whole' ? [['Tube, liner, charge', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]] : []), ['Cost of one', Math.round((tried ? (tried.cost ?? costNow(false)) : costNow(settled)) / 10) * 10, money], ['Impulse', ref.impulse / 1e3, (v) => `${amount(v)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Action time', ref.action, (v) => `${v.toFixed(1)} s`]];
-    const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; }
+    const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; mini.fresh(); }
     if (!own && last && now.some((v, i) => Math.abs(v - last![i]) > 1e-9 * Math.abs(v))) base ??= last; const from = own ? last : base; // a motor that is tried stands against the one on the bench
     stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
     stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = num(text) - num(was), places = /\.(\d+)/.exec(text)?.[1].length ?? 0, by = text[0] === '£' ? f(Math.abs(up)) : Math.abs(up).toLocaleString('en-GB', { minimumFractionDigits: places, maximumFractionDigits: places }); return [h('div', {}, h('dt', {}, a), h('dd', {}, text), h('dd', { className: 'ch' }, was === text ? '' : `${up > 0 ? '+' : '−'}${by}`))]; }));
-    if (settled && !own) { last = now; base = null; } for (const e of stats.querySelectorAll('dt')) explain(e); told_ = false; tellStats();
+    const told = [...stats.querySelectorAll('dl > div')].map((e) => [...e.children].map((q) => q.textContent ?? '')); if (!own) mini.set(D, settled, KEEN.map((name) => told.find((q) => q[0] === name)).flatMap((q) => (q ? [{ name: q[0].replace('Total mass', 'Mass'), value: q[1], by: q[2] }] : []))); if (settled && !own) { last = now; base = null; } for (const e of stats.querySelectorAll('dt')) explain(e); told_ = false; tellStats();
     if (settled && !own && stats.querySelector('dd.ch:not(:empty)')) { tips.done('missed'); if (tips.on === 'changed') tips.done('changed'); /* read, or not wanted */ else setTimeout(() => tips.tell('changed'), 500); }
   };
   // Over the range the same box tells how the firing went, once it has ended. At the bench it warns of a peak that the motor cannot hold
@@ -396,7 +399,7 @@ function start() {
   /** The player picks a part. One that lies inside the case opens the motor. */
   const pick = (k: Item | null) => { if (k && ['charge', 'propellant', 'insulation', 'grid'].includes(k) && !studio.section) setSection(true); select(k); };
   const select = (k: Item | null) => {
-    panel.picker.leave(); item = k ?? 'motor'; studio.select(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); const p = parts()[item]; listParts(); showSizes(); panel.show(item, p.name, p.rows, p.page); $('to-rows').replaceChildren(h('small', {}, p.name), h('span', {}, 'Choices and sizes'));
+    panel.picker.leave(); item = k ?? 'motor'; studio.select(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); mini.part(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); const p = parts()[item]; listParts(); showSizes(); panel.show(item, p.name, p.rows, p.page); $('to-rows').replaceChildren(h('small', {}, p.name), h('span', {}, 'Choices and sizes'));
   };
   /** On a phone the rows of a part lie a screen under the list of parts, so a tap on a part goes there. `quiet`: without the focus, for what opens next. */
   const toRows = (quiet = false) => { if (!phone()) return; document.querySelector('.right-pane.studio')!.scrollIntoView({ block: 'start' }); if (!quiet) $('part-t').focus({ preventScroll: true }); };
@@ -927,7 +930,7 @@ function start() {
       if (studio.step(dt)) busy = true; if (Math.abs(1.05 - expo) > 2e-3) { expo += (1.05 - expo) * 0.2; busy = true; }
     } else {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
-      const canRush = rushable(); if ($('b-hurry').hidden === canRush) { $('b-hurry').hidden = !canRush; if (!canRush && rush) setRush(false); } if (rush && !skip) speedTo = paceAt(firing!, t, gone() ? [gone()!.t] : []);
+      const hot = firing && t > -20 && !ended() ? 'yes' : ''; if ((document.body.dataset.hot ?? '') !== hot) document.body.dataset.hot = hot; const canRush = rushable(); if ($('b-hurry').hidden === canRush) { $('b-hurry').hidden = !canRush; if (!canRush && rush) setRush(false); } if (rush && !skip) speedTo = paceAt(firing!, t, gone() ? [gone()!.t] : []);
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed, fast = !skip && speed > 1.05; t += h;
       const heard = breathe(), dist = heard.dist, before = range.scene.children.length, hit = range.step(h, t, firing, Fref(), calm, heat, fast ? dt : h);
       if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 3.4); }
