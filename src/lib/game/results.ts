@@ -192,7 +192,7 @@ export function whatIfSteps(d: MotorDesign, sandbox: boolean, tempC = T_REF, by 
   };
   const skip = ['caseOd', 'dome', 'domeWall', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma', 'open', 'rear.open', 'pins.n', 'pins.size'], whole = (f: { key: string }) => /^(rear\.)?(points|slots)$|^grooves\.n$|^(sticks|arms)$/.test(f.key), less = by < 0 ? -1 : 1, next = (f: { key: string }) => { const v = getField(d, f.key); return whole(f) ? v + less : v * (1 + by); };
   const free = isFree(d.port), room = (f: Field) => !free || !f.port || ((!whole(f) || next(f) <= rangeOf(f, d)[1]) && !!steppedSay(d, put(d, f.key, next(f)), f.key)); // pieces side by side have only so much room
-  const out = fieldsOf(d, sandbox).filter((f) => !skip.includes(f.key) && !(whole(f) && getField(d, f.key) + less < rangeOf(f, d)[0]) && room(f)).map((f) => () => {
+  const out = fieldsOf(d, sandbox).filter((f) => !skip.includes(f.key) && !(whole(f) && getField(d, f.key) + less < rangeOf(f, d)[0]) && !(f.key === 'arms' && next(f) > rangeOf(f, d)[1]) && next(f) !== getField(d, f.key) && room(f)).map((f) => () => {
     const v = getField(d, f.key), to = next(f), show = (x: number) => `${+x.toFixed(whole(f) ? 0 : 2)}${f.unit ? (f.unit === '°' ? '°' : ` ${f.unit}`) : ''}`;
     return row(f.key, f.key === 'endInsulation' ? 'Insulation at the ends' : f.key === 'hotInsulation' ? 'Insulation where the flame is early' : f.part === 'insulation' ? 'Insulation' : f.label, show(v), (free && f.port && steppedSay(d, put(d, f.key, to), f.key)) || show(to), put(d, f.key, to));
   });
