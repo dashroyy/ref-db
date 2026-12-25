@@ -9,7 +9,7 @@
 
 import { JOINT, LINING, NOZZLE, SHAPE, billOf, barStock, coreOf, sizeOf, stepsIn, type Bill, type Masses } from './cost.ts';
 import { burnsOut } from './hotwall.ts';
-import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWound, jointEffOf, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
+import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWound, jointEffOf, longShape, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
 import { wallStrengths, type MotorDesign } from './motor.ts';
 
 export const DAYS_NOTE = 'Every number of days is a game value, to compare choices. Real lead times depend on the supplier and the year.';
@@ -44,24 +44,27 @@ export function stepsOf(d: MotorDesign, qty: number, shop: Shop = noShop()): Ste
 /**
  * `cost`: £ for each motor with all that is expected to be done again. `lost`: motors of the batch that are expected to be lost, and `any`: the chance of at least one.
  * `missed`: the depth of flaw that the inspection finds 9 times out of 10, mm; `critical`: of the smallest that bursts the case; `leaves`: of the largest that passes the proof test.
+ * `long`: as `critical`, for the longest flaw that the route leaves and not for one of the usual shape. All of them are the whole wall if there is none inside it.
  */
-export interface Plan { make: Make; qty: number; cost: number; bill: Bill; days: number; slots: Slot[]; risk: Risk; lost: number; any: number; missed: number | null; critical: number | null; leaves: number | null; warnings: string[] }
+export interface Plan { make: Make; qty: number; cost: number; bill: Bill; days: number; slots: Slot[]; risk: Risk; lost: number; any: number; missed: number | null; critical: number | null; long: number | null; leaves: number | null; warnings: string[] }
 export interface PlanOptions { n?: number; impulse?: number }
 const times = (s: Shop, k: number): Shop => ({ repairs: s.repairs * k, scrapped: s.scrapped * k, burst: s.burst * k, stretched: s.stretched * k, recast: s.recast * k });
 export function plan(d: MotorDesign, b: Basis, mass: Masses, qty: number, o: PlanOptions = {}): Plan {
   const make = makeOf(d), risk = robustness(d, b, o), shop = times(risk.shop, qty), bill = billOf(d, mass, b.charge, qty, shop), { slots, days } = schedule(stepsOf(d, qty, shop)), all = risk.lost + risk.short + risk.undelivered;
-  return { make, qty, cost: bill.one, bill, days, slots, risk, lost: all * qty, any: 1 - (1 - Math.min(1, all)) ** qty, missed: missedBy(d), critical: criticalFlaw(d, b), leaves: proofLeaves(d, b), warnings: warningsOf(d, b) };
+  return { make, qty, cost: bill.one, bill, days, slots, risk, lost: all * qty, any: 1 - (1 - Math.min(1, all)) ** qty, missed: missedBy(d), critical: criticalFlaw(d, b), long: criticalFlaw(d, b, longShape(make)), leaves: proofLeaves(d, b), warnings: warningsOf(d, b) };
 }
 /** What an engineer would say about this choice, in plain words. Nothing here depends on luck. */
 export function warningsOf(d: MotorDesign, b: Basis): string[] {
   const m = makeOf(d), out: string[] = [], lim = proofLimits(d, b), thin = thinnest(d, m.route), miss = missedBy(d), crit = criticalFlaw(d, b), f2 = (v: number) => v.toFixed(2);
+  const shape = crit !== null && crit >= d.wall ? longShape(m) : undefined, bad = shape ? criticalFlaw(d, b, shape) : crit, one = shape ? 'A long one,' : 'One of', deep = `${bad === null ? '' : f2(bad)} mm${shape ? ' deep,' : ''} would burst the case.`; // where no flaw of the usual shape bursts the wall, a long one still can
   if (m.proof && lim.bursts <= m.proof) out.push(`The proof test at ${f2(m.proof)} would burst a sound case: it holds ${f2(lim.bursts)} × the hottest peak.`);
   else if (m.proof && lim.yields <= m.proof) out.push(`The proof test at ${f2(m.proof)} would stretch every case for good: this one yields at ${f2(lim.yields)} × the hottest peak.`);
   else if (m.proof && lim.yields <= m.proof * 1.08) out.push(`The proof test at ${f2(m.proof)} is close to the yield of the case, at ${f2(lim.yields)}. Some cases will stretch and be scrapped.`);
   if (d.wall < thin) out.push(`A wall of ${f2(d.wall)} mm is thin for this route: below ${f2(thin)} mm it scatters more and takes ${tooThin(d, m.route).toFixed(1)} times the work.`);
   if (m.route === 'weld' && jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }) > d.jointEff) out.push(`Without X-ray or ultrasonic a seam counts for ${f2(d.jointEff)} of the metal instead of ${f2(jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }))}, so the burst factor on paper is lower.`);
   if (crit !== null && crit < 0.05) out.push('This case is too weak for its hottest peak even without a flaw. The wall has to come first.');
-  else if (crit !== null && miss !== null && miss >= crit && (proofLeaves(d, b) ?? Infinity) > crit) out.push(m.look === 'none' ? `Nobody looks for flaws. One of ${f2(crit)} mm would burst the case.` : m.look === 'pt' ? `Penetrant shows only what reaches a surface. A hidden flaw of ${f2(crit)} mm would burst the case.` : `This inspection finds 9 in 10 flaws of ${f2(miss)} mm, and fewer of the smaller ones. One of ${f2(crit)} mm would burst the case.`);
+  else if (bad !== null && bad < d.wall && miss !== null && miss >= bad && (proofLeaves(d, b, shape) ?? Infinity) > bad) out.push(m.look === 'none' ? `Nobody looks for flaws. ${one} ${deep}` : m.look === 'pt' ? `Penetrant shows only what reaches a surface. ${shape ? 'A long hidden flaw,' : 'A hidden flaw of'} ${deep}`
+    : `${miss >= d.wall ? 'In a wall this thin the inspection can miss a flaw of any depth.' : `This inspection finds 9 in 10 flaws of ${f2(miss)} mm, and fewer of the smaller ones.`} ${one} ${deep}`);
   const last = b.walls.length - 1, hot = b.walls[last].sound; if (burnsOut(d, hot, b.hot, wallStrengths(d, { wall: 1, strength: realShare(d.caseMat ?? 'd6ac', m.route) / d.jointEff }), b.peak[last])) out.push('Even a sound motor burns through on the hottest day: the insulation is too thin.');
   const hottest = Math.max(...b.bare), limit = b.limit; if (hottest > limit && m.charge !== 'both') out.push(`Behind a crack through the charge or a bad bond the case would reach ${hottest.toFixed(0)} °C. Its limit is ${limit} °C. ${m.charge === 'none' ? 'The charge is not inspected.' : m.charge === 'bore' ? 'A borescope does not show the bonds.' : 'X-ray misses fine cracks.'}`);
   return out;
