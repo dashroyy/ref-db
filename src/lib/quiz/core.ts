@@ -29,8 +29,10 @@ export function round(quiz: Quiz, n: number): Question[] {
   // the rules are given up one after the other, the least important first
   const rules = [
     (q: Question) => have((x) => x.level === q.level) < quota[q.level], (q: Question) => q.kind !== 'one' || have((x) => x.kind === 'one') < size / 2, (q: Question) => have((x) => x.page === q.page) < each,
-  ];
-  for (let skip = 0; skip <= rules.length; skip++) for (const q of all) if (out.length < size && !out.includes(q) && rules.slice(skip).every((ok) => ok(q))) out.push(q);
+  ], take = (list: Question[], skip: number, most = size) => { for (const q of list) if (most > 0 && out.length < size && !out.includes(q) && rules.slice(skip).every((ok) => ok(q))) { out.push(q); most--; } };
+  // one place after the other, each for a level: a hard question first, because there are the fewest, then in a mixed order. Otherwise the pages of the first level were always taken when the next one chose.
+  for (const l of [3, ...mixed(n, [1, 1, 1, 2, 2, 2, 3], (l, i) => `place ${l} ${i}`)]) take(all.filter((q) => q.level === l), 0, 1);
+  for (let skip = 0; skip <= rules.length; skip++) take(all, skip);
   // from easy to hard, without two of one kind or one page in a row where that is possible
   const row: Question[] = [], rest = out.slice();
   while (rest.length) {

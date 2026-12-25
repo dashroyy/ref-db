@@ -148,7 +148,7 @@ export const QUIZ: Quiz = {
     {
       kind: 'guess', id: 'motor-best-cone', page: 'primer-nozzle', at: 'the-exit-cone-from-pressure-to-speed', level: 2,
       ask: 'A nozzle has an area ratio of 8. At a height of 3 km, the best ratio for this motor would be almost twice as large. How much more thrust would that longer cone give?',
-      from: 0, to: 30, unit: '%', answer: 1.6, within: 2,
+      from: 0, to: 30, unit: '%', answer: 1.6, within: 1.5,
       why: 'Only 1.6%, for an exit of 197 mm in place of 141 mm. Near the optimum, the last part of the cone brings almost nothing. So mass and length decide where the cone ends.',
     },
     {
