@@ -52,7 +52,7 @@ test('the shares add up, both kinds of them, and every input does something', ()
 });
 
 test('the table of the static firing page holds for the motors of the game, and a higher pressure gives a little more impulse', () => {
-  const all = [SANDBOX, OPENING, ...TEMPLATES.map((t) => made(t.key))], up: number[] = [], of: [Reading, keyof Result][] = [['peak', 'p'], ['time', 't'], ['thrust', 'F'], ['impulse', 'I']]; assert.equal(new Set(all).size, 14);
+  const all = [SANDBOX, OPENING, ...TEMPLATES.map((t) => made(t.key))], up: number[] = [], of: [Reading, keyof Result][] = [['peak', 'p'], ['time', 't'], ['thrust', 'F'], ['impulse', 'I']]; assert.equal(new Set(all).size, 2 + TEMPLATES.length);
   for (const d of all) { const s = sureOf(at(d)), table = powers(propOf(d).n), per = (r: Reading, key: Key) => { const x = s[r].shares.find((q) => q.input.key === key); return x ? x.by / s[r].value / x.input.sd : 0; }; for (const [key, cause] of [['scale', 'rate'], ['throat', 'throat'], ['push', 'cF']] as [Key, Cause][]) for (const [r, k] of of) assert.ok(Math.abs(per(r, key) - table[cause][k]) < 0.2, `${key}, ${r}: ${per(r, key)} against ${table[cause][k]}`); up.push(per('impulse', 'scale')); }
   assert.equal(Math.min(...up).toFixed(2), '0.09'); assert.equal(Math.max(...up).toFixed(2), '0.16');
 });

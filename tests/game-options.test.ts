@@ -142,7 +142,7 @@ test('what changed, in words', () => {
 });
 
 test('twelve motors to start from, a very small and a very large one among them', () => {
-  assert.equal(TEMPLATES.length, 12); assert.equal(new Set(TEMPLATES.map((t) => t.name)).size, 12); for (const t of TEMPLATES) {
+  assert.equal(TEMPLATES.length, 15); assert.equal(new Set(TEMPLATES.map((t) => t.name)).size, 15); for (const t of TEMPLATES) {
     const d = buildTemplate(t), r = linesFor(d, CONTRACT), get = (k: string) => r.checks.find((c) => c.key === k)!; assert.equal(d.name, t.name); assert.ok(sameDesign(readLink(linkOf(d))!, d), t.key); near(factsOf(d).peak, t.peak, 0.03, t.key); assert.ok(get('burst').pass && get('heat').pass && get('port').pass && get('nozzle').pass, `${t.key} ${r.checks.map((c) => `${c.key} ${c.value}`)}`); for (const [k, v] of Object.entries(t.set)) assert.equal(choiceOf(k).now(d), v, `${t.key} ${k}`);
     const b = bondOf(d, r.hot, metalOf(d).heat); assert.ok(b.peak < metalOf(d).maxT); for (const s of [t.say, t.learn]) assert.ok(s.endsWith('.') && s.length < 110, s);
   }
