@@ -44,7 +44,7 @@ import { cue, feel } from './sound/cue.ts';
 import { rich, term, tied } from './words.ts';
 import { phone, tight } from './size.ts';
 import { stepOf } from '../lib/game/span.ts';
-import { atSize } from '../lib/game/options.ts';
+import { atSize, lengthOf } from '../lib/game/options.ts';
 import { makeMemory, widerFrom } from '../lib/game/goback.ts';
 import { FIRST, beyond, isFirst, lessonNeeds, orderNeeds, partsOf, setWords } from '../lib/game/depth.ts';
 import { makeDepth } from './depth.ts';
@@ -268,8 +268,10 @@ export function makePanel(hooks: PanelHooks) {
       const [min, max] = f.range, id = `f-${f.key}`, value = f.get(design), to = f.to, back = (q: HTMLInputElement) => { q.value = q.defaultValue = String(f.get(design)); q.removeAttribute('aria-invalid'); };
       const typed = (e: Event) => { const q = field(e), n = evaluate(q.value); if (Number.isNaN(n)) { stop = { key: f.key, text: 'Type a number', d: design }; props(); q.setAttribute('aria-invalid', 'true'); return; } set(to(n)(design)); cross.see(f.key); const got = f.get(design); stop = Math.abs(got - n) > 0.51 * f.step ? { key: f.key, text: `${got < n ? 'Not more' : 'Not less'} than ${`${got}`.replace('-', '−')}${f.unit && ` ${f.unit}`} for this motor`, d: design } : null; back(q); if (stop) props(); };
       const first = f.get(began), changed = Number.isFinite(first) && Math.abs(first - value) > 1e-6, text = h('input', { type: 'text', id, defaultValue: String(value), inputMode: 'text', autocomplete: 'off', title: `${changed ? `It was ${first} ${f.unit}. ` : ''}You can type a sum, such as 120 + 2*1.5`, onchange: typed, onkeydown: (e: KeyboardEvent) => { const q = field(e), s = ARROW[e.key], n = evaluate(q.value); if (e.key === 'Escape') back(q); if (s) { e.preventDefault(); drag(to((Number.isNaN(n) ? f.get(design) : n) + s * f.step * (e.shiftKey ? 10 : 1))); } }, onkeyup: (e: KeyboardEvent) => { if (ARROW[e.key]) drop(); }, onblur: drop });
-      return h('div', { className: `field${changed ? ' changed' : ''}${f.sub ? ' sub' : ''}`, 'data-k': `k-${id}` }, name(id, f.label, f.sub ? f.label.replace(', nozzle end', '') : f.key === 'insulation' && part === 'motor' ? 'Insulation' : f.label), text, h('span', {}, f.unit === '°' ? 'deg' : f.unit), slide({ id: f.slide ?? `r-${f.key}`, key: f.key, min, max, step: f.step, value, name: f.label }, to), ...(stop?.key === f.key && stop.d === design ? [h('p', { className: 'held', role: 'status' }, stop.text)] : []));
+      return h('div', { className: `field${changed ? ' changed' : ''}${f.sub ? ' sub' : ''}`, 'data-k': `k-${id}` }, name(id, f.label, f.sub ? f.label.replace(', nozzle end', '') : f.key === 'insulation' && part === 'motor' ? 'Insulation' : f.label), text, h('span', {}, f.unit === '°' ? 'deg' : f.unit), slide({ id: f.slide ?? `r-${f.key}`, key: f.key, min, max, step: f.step, value, name: f.label }, to), ...inMm(f.key), ...(stop?.key === f.key && stop.d === design ? [h('p', { className: 'held', role: 'status' }, stop.text)] : []));
     };
+    /** Under a size that is a ratio: how long it is, and what the order asks of it. */
+    const inMm = (key: string): Node[] => { const mm = lengthOf(design, key), tail = !sandbox && key === 'tubeL' && order.extra.find((e) => e.key === 'tail'); return mm ? [h('p', { className: 'does', 'data-k': `mm-${key}` }, `That is ${mm}.${tail ? ` The order asks for ${tail.limit} mm or more.` : ''}`)] : []; };
     /** A value that the customer has set, or that belongs to the propellant as it is made. */
     const fixed = (f: SizeRow) => h('div', { className: 'field fixed', 'data-k': `x-${f.key}`, title: `${f.shut}${f.key === 'caseOd' ? '' : ': it can be changed in the sandbox only'}` }, h('div', { className: 'lab' }, ...term(f.label)), h('output', {}, icon('lock'), String(getField(design, f.key))), h('span', {}, f.unit === '°' ? 'deg' : f.unit));
     const row = (f: SizeRow, sub = false) => (f.shut ? fixed(f) : slider(f, sub)), of = (...keys: string[]) => keys.flatMap((k) => (['motor', 'charge', 'throat', 'cone', 'closure'] as const).flatMap((p) => sizesOf(p, design, sandbox).filter((f) => f.key === k))).map((f) => row(f));

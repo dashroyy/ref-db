@@ -164,6 +164,10 @@ export { getField as readSize, idOf };
 /** Sets a size, held to its range and step. A new diameter or length takes the nozzle with it. */
 export const writeSize = (d: MotorDesign, key: string, v: number, sandbox = true) => setField(d, key, v, sandbox, true);
 
+/** What a size is in mm where the pane has it as a ratio: '169 mm'. Null for a size that is in mm already, or that is no length. */
+export function lengthOf(d: MotorDesign, key: string): string | null {
+  const v = getField(d, key), of = ({ tubeL: d.caseOd, submerged: d.caseOd, 'rear.share': d.grainLength, dome: d.caseOd / 2 } as Record<string, number>)[key]; return of && Number.isFinite(v) ? `${+(v * of).toFixed(v * of < 20 ? 1 : 0)} mm` : null;
+}
 const said = (v: number, unit: string) => `${String(v).replace('-', '−')}${unit && unit !== '°' ? ` ${unit}` : unit}`;
 /** What differs between two motors, in words: for Undo, for Compare, and for a shared link. */
 export function wordsOf(a: MotorDesign, b: MotorDesign): string[] {

@@ -1,12 +1,14 @@
 // Going back brings back what the player had: the route of the case, the wall, the sizes of a port. And the offer to scale the whole motor belongs to a diameter that the hand has changed.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SANDBOX, nameIt, setField } from '../src/lib/game/contract.ts';
+import { curesOf } from '../src/lib/game/begin.ts';
+import { CONTRACT, SANDBOX, nameIt, review, setField } from '../src/lib/game/contract.ts';
 import { backWords, makeMemory, routeWords, widerFrom } from '../src/lib/game/goback.ts';
 import { sameDesign } from '../src/lib/game/link.ts';
 import { makeOf, routesFor, setMake } from '../src/lib/game/make.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
-import { atSize, choiceOf, wordsOf } from '../src/lib/game/options.ts';
+import { atSize, choiceOf, lengthOf, wordsOf } from '../src/lib/game/options.ts';
+import { moversOf } from '../src/lib/game/places.ts';
 import { swap } from '../src/lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
@@ -54,4 +56,9 @@ test('the words say which route a metal forces, and what comes back', () => {
 test('the question of a draft goes on with the motor, and not to another one', () => {
   const q = { qty: 24, od: 200, impulse: 80, time: 5, longest: null, cold: -30, hot: 50, factor: 1.4, want: 'light' as const }, m = makeMemory(), d = nameIt(SANDBOX, 'Draft'); assert.equal(m.ask(d), null); m.askFor(d, q);
   const e = setField(d, 'wall', 1.6, true); m.changed(d, e); assert.equal(m.ask(e), q); const al = pick(m, e, 'caseMat', 'aluminium'); assert.equal(m.ask(al), q); const other = buildTemplate(TEMPLATES[2]); m.start(other); m.changed(al, other); assert.equal(m.ask(other), null); m.askFor(al, null); assert.equal(m.ask(al), null); assert.equal(m.ask(e), q);
+});
+test('a tail that is too short leads to the length of the tube, once the tube is there', () => {
+  const o = { ...CONTRACT, extra: [{ key: 'tail' as const, limit: 260 }] }, plain = SANDBOX, d = choiceOf('seat').set(SANDBOX, 'tube'); assert.ok(!review(d, undefined, o).checks.find((c) => c.key === 'tail')!.pass);
+  assert.deepEqual(curesOf('tail', plain).map((c) => c.key), ['seat']); assert.equal(moversOf('tail', plain)[0].to.choice, 'seat'); assert.deepEqual(curesOf('tail', d).map((c) => [c.key, c.choice, c.label, c.now]), [['tubeL', false, 'Tube length', '200 mm']]); assert.equal(moversOf('tail', d)[0].to.size, 'tubeL');
+  assert.ok(review(setField(d, 'tubeL', 1.3, true), undefined, o).checks.find((c) => c.key === 'tail')!.pass); assert.equal(lengthOf(d, 'tubeL'), '200 mm'); assert.equal(lengthOf(d, 'wall'), null); assert.equal(lengthOf(plain, 'dome'), '50 mm');
 });

@@ -9,7 +9,7 @@
 
 import { CALL_SPAN, type Bid, type Order } from './contract.ts';
 import type { MotorDesign, Weak } from './motor.ts';
-import { choiceOf, choicesOf, nameOf, readSize, sizesOf, type Part } from './options.ts';
+import { choiceOf, choicesOf, nameOf, readSize, sizesOf, lengthOf, type Part } from './options.ts';
 import { CALL_SHARE, compare, weighed, type LineKey, type ScoreLine } from './score.ts';
 
 /** `at`: what the card stands beside, as the page finds it. '' is the middle of the window. */
@@ -58,14 +58,15 @@ export interface Cure { key: string; part: Part; choice: boolean; label: string;
 const TURN: Record<string, [Part, string][]> = {
   impulse: [['charge', 'grainLength'], ['propellant', 'propellant']], area: [['charge', 'port']], heat: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], nozzle: [['cone', 'exitD']], port: [['charge', 'port'], ['throat', 'throatD']],
   length: [['charge', 'grainLength'], ['charge', 'port']], ash: [['propellant', 'propellant']], burnMin: [['charge', 'port'], ['propellant', 'propellant'], ['throat', 'throatD']], burnMax: [['charge', 'port'], ['propellant', 'propellant'], ['throat', 'throatD']],
-  wear: [['throat', 'insert'], ['throat', 'throatD']], skin: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], boost: [['charge', 'rear']], sustain: [['charge', 'rear'], ['charge', 'port']], tail: [['closure', 'seat']], thrust: [['throat', 'throatD'], ['charge', 'port']],
+  wear: [['throat', 'insert'], ['throat', 'throatD']], skin: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], boost: [['charge', 'rear'], ['charge', 'rear.share']], sustain: [['charge', 'rear'], ['charge', 'rear.share'], ['charge', 'port']], tail: [['closure', 'seat'], ['closure', 'tubeL']], thrust: [['throat', 'throatD'], ['charge', 'port']],
 };
 /** `weak`: the part that would go first, for the line on the burst pressure. A row that this motor does not have is left out, and so is one that the customer has fixed. */
 export function curesOf(key: string, d: MotorDesign, weak: Weak = 'case'): Cure[] {
-  const ways: [Part, string][] = key !== 'burst' ? (TURN[key] ?? []) : weak === 'closure' ? [['closure', 'joint'], ['throat', 'throatD']] : [['case', 'wall'], ['throat', 'throatD']], out: Cure[] = [];
+  const ways: [Part, string][] = key !== 'burst' ? (TURN[key] ?? []) : weak === 'closure' ? [['closure', 'joint'], ['throat', 'throatD']] : [['case', 'wall'], ['throat', 'throatD']], out: Cure[] = [], tube = key === 'tail' && !!d.tubeL; // the tube is there already, so only its length is left to change
   for (const [part, k] of ways) {
+    if (tube && k === 'seat') continue;
     const c = choicesOf(part, d).find((q) => q.key === k), f = c ? null : sizesOf(part, d, false).find((q) => q.key === k && !q.shut); if (!c && !f) continue;
-    out.push(c ? { key: k, part, choice: true, label: k === 'insert' ? 'Throat insert' : k === 'joint' ? 'Closure joint' : k === 'rear' ? 'Port at the nozzle end' : choiceOf(k).label, now: nameOf(c, d) } : { key: k, part, choice: false, label: k === 'insulation' ? 'Insulation' : k === 'endInsulation' ? 'Insulation at the ends' : k === 'hotInsulation' ? 'Insulation where the flame is early' : k === 'throatD' ? 'Throat' : f!.label, now: `${readSize(d, k)} ${f!.unit}`.trim() });
+    out.push(c ? { key: k, part, choice: true, label: k === 'insert' ? 'Throat insert' : k === 'joint' ? 'Closure joint' : k === 'rear' ? 'Port at the nozzle end' : choiceOf(k).label, now: nameOf(c, d) } : { key: k, part, choice: false, label: k === 'insulation' ? 'Insulation' : k === 'endInsulation' ? 'Insulation at the ends' : k === 'hotInsulation' ? 'Insulation where the flame is early' : k === 'throatD' ? 'Throat' : k === 'tubeL' ? 'Tube length' : k === 'rear.share' ? 'Length of that port' : f!.label, now: k === 'tubeL' || k === 'rear.share' ? lengthOf(d, k)! : `${readSize(d, k)} ${f!.unit}`.trim() });
   }
   if (key === 'boost' && !out.length) return curesOf('area', d); // a rod, sticks or a charge without a port have no second shape at the nozzle end, so the port itself has to change
   return out;
