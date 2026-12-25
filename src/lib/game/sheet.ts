@@ -21,7 +21,7 @@ export interface Run { tempC: number; f: Firing; act: ReturnType<typeof action>;
 export interface Item { key: PartKey; no: number; name: string; stuff: string; how: string; kg: number; share: number }
 /** A line of the order. `pass`: null as long as nobody has checked it. */
 export interface Tested extends Pick<Line, 'key' | 'label' | 'limit' | 'when'> { value: string; pass: boolean | null }
-export interface Batch { said: string; shown: string; from: number; to: number; rows: { label: string; unit: string; at: string; perK: string; scatter: string }[] }
+export interface Batch { said: string; shown: string; from: number; to: number; at: number; rows: { label: string; unit: string; at: string; perK: string; scatter: string }[] }
 export interface Sheet {
   about: string; sizes: Fact[]; mass: Mass; runs: Run[]; table: { label: string; unit: string; v: string[] }[]; items: Item[]; /** The shape of the burn and the propellant. */ charge: Fact[]; made: Fact[];
   lines: Tested[]; status: string; strength: Fact[]; batch: Batch | null; /** What has to be said beside the firings, and beside the lines of the order. */ said: string[]; notes: string[]; left: string[];
@@ -34,14 +34,14 @@ const fix = (v: number, k = 1) => (Number.isFinite(v) ? v.toFixed(k).replace(/^-
 /** The shape of the charge in a few words: "Star, 6 points". `long`: with what changes along the way. */
 export function chargeWords(d: MotorDesign, long = true): string {
   const of = (p: MotorDesign['port']) => (p.kind === 'star' ? `Star, ${p.points} ${p.open ? 'wide ' : ''}points` : p.kind === 'slots' ? `${p.slots} slots` : p.kind === 'end' ? 'End burner' : 'Round bore'), n = d.segments ?? 1;
-  return [of(d.port), ...(long && d.rear ? [`${low(of(d.rear.port))} at the nozzle end`] : []), ...(long && d.grooves?.n ? [some(d.grooves.n, 'groove')] : []), ...(n > 1 ? [`${n} segments`] : [])].join(', ');
+  return [of(d.port), ...(long && d.rear ? [`${d.rear.port.kind === 'circular' ? 'wide bore' : low(of(d.rear.port))} at the nozzle end`] : []), ...(long && d.grooves?.n ? [some(d.grooves.n, 'groove')] : []), ...(n > 1 ? [`${n} segments`] : [])].join(', ');
 }
 /** The whole motor in one sentence. */
 export function aboutOf(d: MotorDesign): string {
   const m = metalOf(d), p = d.port, n = nozzlesOf(d), charge = p.kind === 'star' ? `${p.points}-point star charge` : p.kind === 'slots' ? `charge with ${p.slots} slots` : p.kind === 'end' ? 'charge that burns from its end' : 'charge with a round bore', make = ROUTES[makeOf(d).route].name.toLowerCase(), name = m.name.replace(/, no weld| \(T700\)/g, '');
-  const more = [...(d.rear ? [`${low(chargeWords({ ...d, port: d.rear.port, segments: 1 }, false))} at the nozzle end`] : []), ...(d.grooves?.n ? [some(d.grooves.n, 'groove')] : []), ...((d.segments ?? 1) > 1 ? [`${d.segments} segments`] : [])];
+  const more = [...(d.rear ? [`${d.rear.port.kind === 'circular' ? 'wide bore' : low(chargeWords({ ...d, port: d.rear.port, segments: 1 }, false))} at the nozzle end`] : []), ...(d.grooves?.n ? [some(d.grooves.n, 'groove')] : []), ...((d.segments ?? 1) > 1 ? [`${d.segments} segments`] : [])];
   const shape = d.contour ? 'contoured nozzle' : 'nozzle', where = d.submerged ? ' that reaches into the case' : d.tubeL ? ' behind a blast tube' : '';
-  return `Solid rocket motor of ${mm(d.caseOd)} mm. A ${charge}${more.length ? ` (${more.join(', ')})` : ''} in a ${m.look === 'wound' ? `case of ${low(name)}` : `${make} case of ${low(name).replace(/^inconel/, 'Inconel')}`}, with a ${d.joint === 'thread' ? 'threaded' : d.joint === 'pins' ? 'pinned' : 'bolted'} closure and ${n > 1 ? `${COUNT[n] ?? n} ${shape}s` : `one ${shape}`}${where}.`;
+  return `Solid rocket motor of ${mm(d.caseOd)} mm. A${/^(8|11)-/.test(charge) ? 'n' : ''} ${charge}${more.length ? ` (${more.join(', ')})` : ''} in a ${m.look === 'wound' ? `case of ${low(name)}` : makeOf(d).route === 'bar' ? `case of ${low(name).replace(/^inconel/, 'Inconel')}, machined from bar` : `${make} case of ${low(name).replace(/^inconel/, 'Inconel')}`}, with a ${d.joint === 'thread' ? 'threaded' : d.joint === 'pins' ? 'pinned' : 'bolted'} closure and ${n > 1 ? `${COUNT[n] ?? n} ${shape}s` : `one ${shape}`}${where}.`;
 }
 
 /** The main sizes, masses and shares. */
@@ -96,8 +96,8 @@ function strengthOf(d: MotorDesign, r: Review): Fact[] {
 /** What a fired batch came to, and how the motor follows its temperature. */
 function batchOf(shots: Shot[], order: Order): Batch {
   const r = lotReport(shots, order), T = shots.filter((s) => s.result).map((s) => s.tempC), good = r.fired - r.lost, why = [r.by.burst && some(r.by.burst, 'burst', 'burst'), r.by.burned && some(r.by.burned, 'lost to heat', 'lost to heat'), r.by.short && some(r.by.short, 'short of impulse', 'short of impulse')].filter(Boolean).join(', ');
-  const row = (label: string, unit: string, f: Fit | null, k: number) => (f ? [{ label, unit, at: fix(f.at(T_REF), k), perK: `${f.perK > 0 ? '+' : ''}${fix(100 * f.perK, 2)}`, scatter: fix(100 * f.scatter, 1) }] : []);
-  return { from: Math.min(...T), to: Math.max(...T), said: `${some(shots.length, 'motor')} made, ${r.undelivered ? `${r.undelivered} scrapped in the shop, ` : ''}${r.fired} fired once each, from ${degrees(Math.min(...T))} to ${degrees(Math.max(...T))}. ${r.lost ? `${good} good, ${why}.` : 'All of those that were fired are good.'}`,
+  const row = (label: string, unit: string, f: Fit | null, k: number) => (f ? [{ label, unit, at: fix(f.at(r.at), k), perK: `${f.perK > 0 ? '+' : ''}${fix(100 * f.perK, 2)}`, scatter: fix(100 * f.scatter, 1) }] : []);
+  return { from: Math.min(...T), to: Math.max(...T), at: r.at, said: `${some(shots.length, 'motor')} made, ${r.undelivered ? `${r.undelivered} scrapped in the shop, ` : ''}${r.fired} fired once each, from ${degrees(Math.min(...T))} to ${degrees(Math.max(...T))}. ${r.lost ? `${good} good, ${why}.` : 'All of those that were fired are good.'}`,
     shown: `With 90% confidence these firings alone show a reliability of at least ${Math.floor(100 * r.shown + 0.02)}%.`, rows: [...row('Peak pressure', 'MPa', r.peak, 2), ...row('Action time', 's', r.time, 2), ...row('Total impulse', 'kN·s', r.impulse, 1)] };
 }
 

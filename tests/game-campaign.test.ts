@@ -1,21 +1,25 @@
 // The campaign of the motor game: nine orders written by hand, what their batches show, and how far the player is. That nobody gets round a decision is in game-campaign-search.test.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import GithubSlugger from 'github-slugger';
 import { PHASES, route, word } from '../src/data/zones.mjs';
 import { answered, campaignOf, chiefOf, debriefOf, draftOf, guardOf, holdsOf, lightness, pointsFor, pushOn, sideOf, stagesOf, withCampaign, type Debrief } from '../src/lib/game/campaign.ts';
 import { linkTo, newCareer, rankOf, readCareer, record, resultOf, sentOf, type Career, type Done } from '../src/lib/game/career.ts';
 import { booksOf, moneyOf, standingOf } from '../src/lib/game/company.ts';
-import { CONTRACT, SANDBOX, batch, choose, readDesign, review, setField, toContract, type Shot } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, batch, burnBackOf, choose, readDesign, review, setField, toContract, type Shot } from '../src/lib/game/contract.ts';
 import { aboutOf, callOf, joined, lockCall, readDesk, stowed, tidyCode, turnTo, unstowed, type Desk } from '../src/lib/game/desk.ts';
 import { slotFor } from '../src/lib/game/league.ts';
+import { lotReport, lotRows } from '../src/lib/game/lot.ts';
 import { explain, isWound } from '../src/lib/game/make.ts';
+import { planOf, termsOf } from '../src/lib/game/making.ts';
 import { MISSIONS, anchorOf, missionAt, missionOf, type Mission } from '../src/lib/game/missions.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { BRIEFS, CUSTOMERS, GENERATOR, briefOf, codeFor, dailyOf, makeOrder, readCode, startFor } from '../src/lib/game/orders.ts';
+import { resultsOf } from '../src/lib/game/results.ts';
 import { compare, medalFor, scoreOf } from '../src/lib/game/score.ts';
+import { sheetOf } from '../src/lib/game/sheet.ts';
 import { CASE_METALS } from '../src/lib/game/stock.ts';
 
 const at = (n: number) => MISSIONS[n - 1], shotsOf = (m: Mission, d = m.draft) => batch(d, m.order.seed, undefined, m.order), gone = (shots: Shot[]) => shots.filter((s) => !s.ok), missed = (m: Mission) => draftOf(m).r.checks.filter((c) => !c.pass).map((c) => c.key);
@@ -123,4 +127,11 @@ test('the design of a mission is kept like any other, and an older page never ta
   const plain = round(turnTo(desk, '1-00001', at(3).draft).desk, wall(5)); assert.ok(!('on' in plain)); assert.equal(unstowed(plain), plain); assert.deepEqual(readDesk(plain).jobs.map((j) => j.code), ['c-3', '2-0k3f9', '0-demo'], 'another order on the desk: as before');
   const { on: _, ...older } = s; assert.equal(unstowed(older), older, 'an older page wrote last, and dropped the note'); for (const v of [null, 3, 'x', [], {}, { on: 'c-3' }, { on: 'c-3', jobs: 7 }, { on: 'c-3', jobs: [null, {}] }, { on: '2-0k3f9', jobs: [{ code: '2-0k3f9', d: SANDBOX }] }]) assert.equal(unstowed(v), v);
   const two = joined(turnTo(readDesk(null), 'c-2', wall(1)).desk, unstowed(s)); assert.equal(two.back, null); assert.equal(two.desk.code, 'c-2', 'a second tab, on another mission'); assert.deepEqual(two.desk.jobs.map((j) => j.code), ['c-3', '2-0k3f9', '0-demo']); assert.deepEqual(two.desk.jobs[0].d, at(3).draft); assert.equal(callOf(two.desk, 'c-3')!.points, 40); assert.deepEqual(joined(turnTo(readDesk(null), 'c-3', wall(1)).desk, unstowed(s)).back, at(3).draft, 'and one on the same');
+});
+test('a range that lies below zero is written as one, and the batch is read at a temperature that was fired', () => {
+  const m = at(6), o = m.order, d = m.draft, bb = burnBackOf(d), r = review(d, bb, o), t = termsOf(null, o), shots = shotsOf(m), rows = resultsOf({ d, f: r.nominal, bb, tempC: 20, dry: r.mass.dry, order: o, made: { p: planOf(d, bb, t), t } }), sheet = sheetOf({ d, bb, order: o, sandbox: false, review: r, called: true, shots });
+  assert.ok(o.tHot < 0, 'the order that this is about'); const said = JSON.stringify([rows, sheet, lotRows(lotReport(shots, o))]); assert.doesNotMatch(said, /\+[−-]/); assert.ok(said.includes('from −30 to −20 °C')); assert.equal(sheet.batch!.at, o.tHot);
+  const i = sheet.runs.findIndex((q) => q.tempC === o.tHot), near = (label: string) => Math.abs(+sheet.batch!.rows.find((q) => q.label === label)!.at / +sheet.table.find((q) => q.label === label)!.v[i] - 1); assert.ok(near('Total impulse') < 0.01 && near('Action time') < 0.01, 'the batch and the table give the same motor');
+  // the windows write a temperature with degrees() too
+  for (const dir of ['src/game', 'src/lib/game']) for (const f of readdirSync(dir).filter((q) => q.endsWith('.ts'))) assert.doesNotMatch(readFileSync(join(dir, f), 'utf8'), /\+\$\{[\w.]*[hH]ot[\w.]*\}/, f);
 });

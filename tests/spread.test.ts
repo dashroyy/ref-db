@@ -67,3 +67,9 @@ test('the picture holds its rows, marks what is outside, and stays inside its fr
   for (const W of [300, 480, 860]) { const { H, body } = bandsSvg(rows, W); assert.doesNotMatch(body, /NaN|undefined|Infinity/); assert.equal((body.match(/<circle/g) ?? []).length, rows.length + 1); assert.ok(body.includes('var(--rd-accent)'), 'the impulse is outside'); for (const [, x, y] of body.matchAll(/ x="(-?[\d.]+)" y="(-?[\d.]+)"/g)) assert.ok(+x >= 0 && +x <= W && +y >= 0 && +y <= H, `${x}, ${y} in ${W} × ${H}`); }
   assert.doesNotMatch(bandsSvg(rows.map((r) => ({ ...r, seen: 0, ok: true })), 860).body, /rd-accent/); assert.doesNotMatch(bandsSvg(rows.map((r) => ({ ...r, motors: 0, all: 0, seen: 0, gauge: 0 })), 860).body, /NaN|Infinity/, 'no spread at all');
 });
+
+test('c* and the charge are named only when integral and impulse are off to the same side', () => {
+  const firing = (p: number, F: number) => { const c = checkFiring({ ...E, measured: { ...E.measured, p, F, I: (E.measured.I * F) / E.measured.F } }); return { found: findingsOf(c), J: c.rows[3].ratio, I: c.rows[4].ratio }; };
+  const across = firing(8.9, 21.15); assert.ok(across.J > 1.01 && across.I < 0.99); assert.deepEqual(across.found, ['rate', 'throat', 'nozzle']); // more pressure, less impulse: one cause cannot do both
+  assert.ok(firing(8.9, 22.2).found.includes('gas') && firing(8.5, 20.2).found.includes('gas')); assert.match(calc, /throat: 'The pressure integral is off, and the impulse does not follow it\./);
+});

@@ -29,7 +29,7 @@ export function campaignPage(body: HTMLElement, q: CampaignHooks) {
     const fill = () => { if (box.open && box.childElementCount === 1) box.append(q.paper(m)); }; fill(); box.ontoggle = () => { fill(); q.open[box.open ? 'add' : 'delete'](m.code); }; return box; // the paper is made when somebody looks at it
   };
   body.replaceChildren(h('p', {}, 'Nine contracts, written by hand. Eight of them follow the phases of the reference site, from Select to Release, and each turns on one decision. The last one needs all of them. You can take them in any order: the list only suggests one.'),
-    h('div', { className: 'lead' }, h('h3', {}, 'The campaign'), h('p', { className: 'hint' }, won === all.length ? 'All nine are delivered. Each keeps your best score, and can be flown again.' : `${won} of ${all.length} delivered.`), h('ol', { className: 'steps', 'aria-hidden': 'true' }, ...all.map((s) => h('li', { className: s.done ? 'done' : s.next ? 'at' : '' })))),
+    h('div', { className: 'lead' }, h('h3', {}, 'The campaign'), h('p', { className: 'hint' }, won === all.length ? 'All nine are delivered. Each keeps your best score, and can be taken again.' : `${won} of ${all.length} delivered.`), h('ol', { className: 'steps', 'aria-hidden': 'true' }, ...all.map((s) => h('li', { className: s.done ? 'done' : s.next ? 'at' : '' })))),
     h('div', { className: 'stages' }, ...all.map(row)), h('p', { className: 'hint' }, 'The results count in your career and in the books of your company, like those of every other order. Customers, rivals and their bids are invented. Costs, days and points are game values.'));
 }
 

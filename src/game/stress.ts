@@ -6,6 +6,7 @@ import { closureMetal, sectionOf, type Arc } from './geometry.ts';
 import { h } from './panel.ts';
 import { px } from './size.ts';
 import { turbo, untone } from './studio.ts';
+import { degrees } from '../lib/game/contract.ts';
 import { REGIONS, caseOf, firstLimit, highest, placeOf, sideOf, wallLine, type CaseModel, type CaseState, type First, type Line, type Quantity } from '../lib/game/shell.ts';
 import { BOLT_AREA, BOLT_CLASS, ELASTIC } from '../lib/game/stock.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
@@ -117,7 +118,7 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
   const solve = () => {
     if (!c || !loads || !group.visible) return; const p = pressure(); state = c.at(p); vals = c.values(state, q) as Float64Array<ArrayBuffer>; worst = highest(vals, load === 'yield' && q === 'use' && c.wound ? (i) => c!.mesh.mat[i >> 3] === 0 : undefined); line = wallLine(c, state, q); yields = q !== 'use' && !c.wound && highest(c.values(state, 'use')).value > 1; paint(); said = ''; words(); draw();
     point();
-    title.textContent = load === 'time' ? `${slid.when}, ${p.toFixed(1)} MPa` : load === 'yield' ? `${c.wound ? 'First fibres break' : 'First yield'}, ${p.toFixed(1)} MPa` : `+${loads.hotC} °C firing, ${p.toFixed(1)} MPa`;
+    title.textContent = load === 'time' ? `${slid.when}, ${p.toFixed(1)} MPa` : load === 'yield' ? `${c.wound ? 'First fibres break' : 'First yield'}, ${p.toFixed(1)} MPa` : `${degrees(loads.hotC)} firing, ${p.toFixed(1)} MPa`;
     const side = sideOf(c, worst.at), t = tag.lastChild as HTMLElement; t.replaceChildren(h('b', { className: 'n' }, show(worst.value)), ` ${placeOf(c, worst.at)}${side ? `, ${side}` : ''}`);
   };
   const words = () => { if (!c || !state) return; const past = q === 'use' && worst.value > 1, text = said || (past ? (fibre() ? 'Past the strength of the fibres at the marked place. A real dome gets more layers there.' : 'Past yield at the marked place. A tough metal shares the load there, so this is not the burst.') : yields ? 'Past yield in places. The metal gives way there, so the real stress is lower than this linear model shows.' : q === 'use' && c.wound ? 'Winding: share of the strength of the fibres. Metal parts: share of yield. Point at the model to read it.' : 'Outside: the highest value through the wall. Cut faces: every element. Point at the model to read it.'); if (note.textContent !== text) note.textContent = text; note.classList.toggle('plain', !said && !past && !yields); };
@@ -163,7 +164,7 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
     load(l: Loads | null): boolean {
       loads = l; if (!l || !group.visible) return true; const next = caseOf(l.d); if (!next) return false;
       if (next !== c) { c = next; first = firstLimit(c); const of_: Quantity[] = c.wound ? ['use', 'hoop', 'along'] : ['vm', 'hoop', 'along', 'use']; if (!of_.includes(q)) q = 'use'; sq.replaceChildren(...of_.map((k) => h('option', { value: k, selected: k === q }, k === 'use' && c!.wound ? 'Share of strength' : NAMES[k]))); }
-      sl.replaceChildren(...([['peak', `Peak at +${l.hotC} °C`], ['time', 'Time slider, 20 °C'], ['yield', c.wound ? 'First fibres break' : 'First yield']] as const).map(([k, t]) => h('option', { value: k, selected: k === load }, t)));
+      sl.replaceChildren(...([['peak', `Peak at ${degrees(l.hotC)}`], ['time', 'Time slider, 20 °C'], ['yield', c.wound ? 'First fibres break' : 'First yield']] as const).map(([k, t]) => h('option', { value: k, selected: k === load }, t)));
       facts.textContent = `${c.mesh.mat.length} elements with 8 nodes, ${c.fem.n.toLocaleString('en-GB')} nodes. Linear, no heat.`; facts.title = 'The bolts are a ring of springs with their preload, and the faces of the joint can part. Left out: yielding, large movements, bolt holes, friction, the seal groove and the strength of the nozzle parts.'; hand.hidden = !c.left; if (c.left) { hand.textContent = `Grey: the closure, which is not in this model. ${byHand()}`; hand.title = c.left; } scale(); return true;
     },
     /** The time slider: at v s the 20 °C firing has the pressure p. When it moves, the view follows it. */

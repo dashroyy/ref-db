@@ -51,7 +51,7 @@ export function checkFiring(c: Check) {
 export type Finding = 'rate' | 'throat' | 'gas' | 'nozzle';
 export function findingsOf({ rows, were }: ReturnType<typeof checkFiring>): Finding[] {
   const seen = (q: { ratio: number; gauge: number }) => Math.abs(q.ratio - 1) > 2 * q.gauge, integral = seen(rows[3]), impulse = seen(rows[4]), out: Finding[] = seen(were.rate) ? ['rate'] : [];
-  if (integral) out.push(impulse ? 'gas' : 'throat'); if (seen(were.cF) && !(integral && !impulse)) out.push('nozzle'); return out;
+  if (integral) out.push(impulse && (rows[3].ratio > 1) === (rows[4].ratio > 1) ? 'gas' : 'throat'); if (seen(were.cF) && !(integral && !impulse)) out.push('nozzle'); return out;
 }
 /** The example of the page: EXAMPLE_FIRING (firing.ts) as the prediction and EXAMPLE_FIRED as the firing. Its spreads: the burn rate from SP-8039, p. 45 and table III, C_F from p. 32, the scatter of the charge and of C_F from table III; the rest is illustrative. */
 export const EXAMPLE_CHECK: Check = {

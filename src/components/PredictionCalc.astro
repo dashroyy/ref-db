@@ -98,7 +98,7 @@
   /** What each finding means and what to do about it. */
   const SAY: Record<Finding, string> = {
     rate: 'The burn rate is not the predicted one. It moves the pressure, the burn time and the thrust, but not the pressure integral and not the impulse. Check the temperature of the grain first. Then correct the rate at full size, and take the new pressure into <a href="../../motor/propellant/#building-meop">MEOP</a>: an error of the model is in every motor of the design.',
-    throat: 'The pressure integral is off, and the impulse is not. A throat area that is not the predicted one does this. Compare its diameter before and after the firing, and look at the pressure gauge.',
+    throat: 'The pressure integral is off, and the impulse does not follow it. A throat area that is not the predicted one does this. Compare its diameter before and after the firing, and look at the pressure gauge.',
     gas: 'The pressure integral and the impulse are off in the same direction. c* or the propellant mass does this. Weigh the motor before and after the firing, and look for propellant that did not burn.',
     nozzle: 'The thrust is off for its pressure. The nozzle gives another C<sub>F</sub>, or the load cell reads wrong: calibrate it in place again before you blame the nozzle.',
   };
