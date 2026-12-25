@@ -175,7 +175,8 @@ Balance is searched each time the stock grows. The last count was over 60 orders
 choices from the best design of an older search, so it is no proven optimum. A case of aluminium 6061 is in 43% of the best designs, EPDM
 insulation in 47%, a graphite throat in 53%, propellant A in 33% and a closure of 7075 in 63%. No material that came later is in more than 27%
 (the cotton phenolic tube). A few win nothing, such as 300M, aluminium-lithium 2195 and carbon/bismaleimide. They stay as tempting choices, and
-their words say what they cost. A test holds 27 best designs with the options that win and lose in them.
+their words say what they cost. That count is from before version 5 of the orders, in which a wound case
+that nobody inspects counts for 0.85 of its strength. A test holds 29 best designs with the options that win and lose in them.
 
 Reading the website never costs points.
 
@@ -189,6 +190,10 @@ Reading the website never costs points.
   which companies of the table have the game open. Once a week is over, a click on a company shows its motors: each can be watched at the range,
   with the name and the logo of its maker on it, or opened in the sandbox.
 - **People online:** the bar along the foot and the page “This week” say how many people have the game open now. The same service counts them.
+- **Duel by link** (`#duel=`): two people, the same contract, no server. The whole duel is in the link, and every number is worked out again from the design in it. The other motor opens only
+  after an accepted batch of one's own, and opening it fixes one's own motor. No points, money or place on the weekly table. It is packed and not locked, and the page says so. The form of the link
+  (`pack.ts` with its primer) is frozen: a change needs a new sign for the form, and a link kept in the tests guards that. At most 40 duels stay in the browser (`refdb-motor-duels`). A higher `GENERATOR`
+  puts open duels to rest, except those on the campaign and the demonstration contract.
 - **Company:** a name and a logo, a fixed price for each order, accounts, a standing with each customer, five sizes.
 - **Logo:** one of 72 symbols or two letters, 19 frames, 11 finishes, two colours of 20, ten letterings, and suggestions that fit the
   name. Name and logo stand on every motor by themselves, on both sides, and on the boards of the range.
@@ -327,6 +332,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `sheet.ts`, `drawing.ts`, `files.ts` | The data sheet, its drawing to scale, the tables that can be saved |
 | `ownmix.ts`, `ashby.ts` | A propellant with the player's own numbers; the options of a list as points on a chart |
 | `radiate.ts`, `nozzleread.ts`, `scatter.ts`, `tone.ts`, `seen.ts`, `leftover.ts` | Glow and emissivity, reading the nozzle's temperatures, light in smoke and haze, the tone curve, the camera of the range, what a firing leaves behind |
+| `study.ts` | A design study: the sizes and results that can be run through, each step, the best that passes, contour lines and bars |
+| `duel.ts`, `pack.ts` | What a duel holds and who may see what; a short link that holds two motors |
 | `waiting.ts` | Motors on their way to the weekly table, until the service has taken them or says that it never will |
 
 | File in `src/game/` | Holds |
@@ -341,6 +348,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `maker.ts`, `logo.ts`, `livery.ts` | The window that makes a logo; the logo as SVG and on a canvas; name and logo on the motors and the boards |
 | `steps.ts`, `kept.ts` | Long building work in steps: the range is made while the player rests at the bench, and long loops stand in functions of their own, or they are slow. The order on the desk as worked out, kept for the same build only |
 | `online.ts` | How many people have the game open now, counted by the service |
+| `study.ts`, `studyrun.ts`, `studydraw.ts`, `study.worker.ts` | The window of the design study, its workers, its plots |
+| `duel.ts` | The pages of a duel: the challenge, the invitation, the report of both motors |
 | `sketcher.ts` | The window "Draw the port": the section with one arm picked out, its points, the burn in steps, the numbers against the motor on the bench |
 | `freemesh.ts`, `freeprint.ts` | The skins of a rod and of sticks, moved with the flame; their pieces and holders in the display model |
 | `figure.ts`, `site.ts` | The figure of a person that shows how large a motor is; the thrust block, the bench and the lamps of the range for very small and very large motors |
@@ -455,7 +464,11 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **A drawn nozzle:** the way in, two radii at the throat and points on the wall, smooth or straight, kept as shares of length and radius (`src/lib/game/profile.ts`). It takes the place of the cone angle and the contour. The board solves the flow
   (`nozzleflow.ts`: a settled throat, then a march down the supersonic part), good to 0.3% of the push. It refuses walls over 45°, walls too flat at the throat, and a pressure that climbs to twice its lowest value (game value). A refused shape that comes by a link loses 15% of its push (game value).
   The bench still counts a straight cone by the formula, so a steep cone differs a little (20°: 3.0% against 3.4%), and the board says so. Throat wear follows the radius before the throat, (D/r)^0.1. Price (`DRAWN_CONE`, game values): the work of the cone × (1.6 + 0.1 a point + 0.4 if smooth), a gauge once a batch,
-  and 6 days + 0.5 a point + 1 if smooth. The design helper and the advice never propose one.
+  and 6 days + 0.5 a point + 1 if smooth. The design helper and the advice never propose one. The points are shares of length and radius, so another throat or exit can put the first of them
+  into the round behind the throat. Then the points go along with the end of that round (`followed`), on the bench and in a study; old designs, links and stores are never changed by it.
+- **Design study** (`study.ts` in both folders, `studyrun.ts`, `studydraw.ts`): one size, two sizes as a map, the options of a list, and what moves a result. Every step is a real firing, check and plan with the
+  functions of the bench. It runs only on its button, because it is the player's own check. The side that fails is always hatched or ticked, never told by colour alone. A line that a motor misses is never
+  told with the step that would meet it. The rival's numbers are not shown. Open idea: a true carpet plot, with results as axes and lines of constant size.
 - **Cost** uses library prices per kg, with game values for tools, waste, work, bolts and threads, inspection and propellant. The bill
   of the batch is scored, and the bench, the Make tab, the results and Compare all show the same cost of one motor.
 - "Copy speed report" in Settings gives the frame rate and the graphics card.
