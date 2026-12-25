@@ -1,0 +1,97 @@
+---
+// The calculators of this page, always at hand: in the bar at the top of the page, and above "On this page" on a wide screen.
+// A page is long and its calculator is far down, and with ADVANCED off it is behind a button. This goes straight to it. The list
+// is src/data/tools.ts. The links work in a new tab too: ?calc=<id> opens a page at its calculator.
+import Ico from './Ico.astro';
+import { linkOf, toolsOf } from '../../data/tools';
+import { toSlug } from '../../data/zones.mjs';
+
+interface Props { place: 'bar' | 'side' }
+const { place } = Astro.props;
+const base = import.meta.env.BASE_URL, list = toolsOf(toSlug(Astro.url.pathname, base) ?? '');
+const only = (k: string | undefined) => list.every((t) => t.kind === k);
+const name = only(undefined) ? 'Calculator' : only('table') ? 'Table' : 'Tool', ico = only('table') ? 'table' : 'calculator';
+---
+
+<div class:list={['page-tools', place]} data-page-tools>
+  {place === 'side' && list.length > 0 && <p class="pt-h">{name}{list.length > 1 && 's'} on this page</p>}
+  {place === 'side' ? (
+    <ul>{list.map((t) => <li><a href={linkOf(t, base)} data-tool={t.id} title={t.does}>{t.title}</a></li>)}</ul>
+  ) : list.length === 1 ? (
+    <a class="pt-b" href={linkOf(list[0], base)} data-tool={list[0].id} title={list[0].title}><Ico name={ico} />{name}</a>
+  ) : list.length > 1 && (
+    <details class="pt-menu">
+      <summary class="pt-b"><Ico name={ico} />{name}s<span class="n">{list.length}</span></summary>
+      <ul>{list.map((t) => <li><a href={linkOf(t, base)} data-tool={t.id}><b>{t.title}</b><span>{t.does}</span></a></li>)}</ul>
+    </details>
+  )}
+  <button type="button" class="pt-b print" data-print title="Print this page, or save it as a PDF"><Ico name="printer" /><span>Print</span></button>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-page-tools]').forEach((bar) => {
+    const menu = bar.querySelector('details');
+    bar.addEventListener('click', (e) => {
+      const el = e.target as Element, a = el.closest<HTMLAnchorElement>('[data-tool]');
+      if (el.closest('[data-print]')) { print(); return; }
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      const calc = document.querySelector<HTMLElement>(`.sl-markdown-content .calc.${CSS.escape(a.dataset.tool!)}`); if (!calc) return;
+      e.preventDefault(); if (menu) menu.open = false;
+      // the address names the tool, so a reload or a copy of it comes back here, and Back returns to the text
+      history.pushState(null, '', a.href);
+      go(calc);
+    });
+    if (!menu) return;
+    addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary')!.focus(); } });
+  });
+  const go = (calc: HTMLElement) => {
+    // refdb:show (Adv.astro) turns ADVANCED on and goes to the tool; without a hidden block the tool is in the page already
+    if (calc.closest('[data-adv-block]') && !document.documentElement.classList.contains('adv')) document.dispatchEvent(new CustomEvent('refdb:show', { detail: calc }));
+    else calc.scrollIntoView({ block: 'start' });
+    calc.tabIndex = -1; calc.focus({ preventScroll: true }); // the keyboard and a screen reader go on from the tool
+  };
+  // a link from another page to a tool that has no case to restore (a table, a viewer): CalcCases.astro does the others
+  const id = new URLSearchParams(location.search).get('calc'), calc = id && document.querySelector<HTMLElement>(`.sl-markdown-content .calc.${CSS.escape(id)}`);
+  if (calc && !calc.querySelector('.cc-bar')) [60, 250, 600].forEach((ms) => setTimeout(() => go(calc), ms));
+</script>
+
+<style is:global>
+  .page-tools .pt-b {
+    display: inline-flex; align-items: center; gap: 0.45rem; height: 2rem; padding: 0 0.7rem; margin: 0; white-space: nowrap; cursor: pointer; list-style: none;
+    font: 500 0.85rem/1 var(--sl-font); color: var(--sl-color-white); text-decoration: none; background: transparent; border: 1px solid var(--hud-edge-strong); border-radius: var(--r1);
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  .page-tools .pt-b::-webkit-details-marker { display: none; }
+  .page-tools .pt-b:hover, .page-tools details[open] .pt-b { background: var(--hud-raise2); border-color: var(--sl-color-gray-3); }
+  .page-tools .pt-b .ico { width: 1.05rem; height: 1.05rem; color: var(--pc); }
+  .page-tools .pt-b .n { color: var(--sl-color-gray-3); font-weight: 400; }
+  .page-tools .print .ico { color: var(--sl-color-gray-2); }
+  .page-tools ul { list-style: none; margin: 0; padding: 0; }
+  .calc:focus { outline: none; }
+  .sl-markdown-content .calc { scroll-margin-top: -0.6rem; } /* nothing of the text above it shows under the bar */
+
+  /* in the bar under the header, at its right end */
+  .page-tools.bar {
+    position: fixed; z-index: calc(var(--sl-z-index-toc) + 1); top: calc(var(--sl-nav-height) - 1px); right: 0; height: var(--sl-mobile-toc-height);
+    display: flex; align-items: center; gap: 0.5rem; padding: 0 1rem 0 2.5rem; pointer-events: none; background: linear-gradient(90deg, transparent, var(--hud-bar) 2rem);
+  }
+  .page-tools.bar > * { pointer-events: auto; }
+  .pt-menu { position: relative; }
+  .pt-menu ul {
+    position: absolute; top: calc(100% + 0.5rem); right: 0; width: min(27rem, calc(100vw - 2rem)); max-height: calc(100vh - var(--sl-nav-height) - 5rem); overflow-y: auto; padding: 0.4rem;
+    background: var(--hud-solid); border: 1px solid var(--hud-edge-strong); border-radius: var(--r2); box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.7);
+  }
+  .pt-menu li a { display: grid; gap: 0.15rem; padding: 0.6rem 0.75rem; border-radius: var(--r1); text-decoration: none; line-height: 1.4; }
+  .pt-menu li a:hover { background: var(--hud-raise2); }
+  .pt-menu li b { font-size: 0.92rem; font-weight: 600; color: var(--sl-color-white); }
+  .pt-menu li span { font-size: 0.82rem; color: var(--sl-color-gray-3); }
+  @media (max-width: 50rem) { .page-tools.bar { padding-right: 0.75rem; } .page-tools .print { display: none; } }
+
+  /* above "On this page", on a wide screen */
+  .page-tools.side { margin-bottom: 1.4rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--hud-edge); }
+  .page-tools.side .pt-h { margin: 0 0 0.4rem; font-size: 0.85rem; font-weight: 600; color: var(--sl-color-white); }
+  .page-tools.side li a { padding: 0.25rem 0; }
+  .page-tools.side .print { margin-top: 0.8rem; }
+  @media print { .page-tools { display: none !important; } }
+</style>
