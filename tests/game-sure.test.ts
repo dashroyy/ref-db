@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gauss, rng } from '../src/lib/stack.ts';
 import { powers, rss, type Cause, type Result } from '../src/lib/spread.ts';
-import { CONTRACT, OPENING, SANDBOX, SCATTER, burnBackOf, setField, sizeThroat, tidy } from '../src/lib/game/contract.ts';
+import { CONTRACT, OPENING, SANDBOX, SCATTER, burnBackOf, maxExpected, setField, sizeThroat, tidy } from '../src/lib/game/contract.ts';
 import { bondOf } from '../src/lib/game/heat.ts';
 import { basisOf, makeUnit } from '../src/lib/game/make.ts';
 import { massOf } from '../src/lib/game/mass.ts';
@@ -39,7 +39,7 @@ test('with the spreads of a NASA table for real motors the model gives the rest 
   const parts = [z({ rate: 0.02 / sd('rate') }), z({ area: 0.0015 / sd('area') }), z({ push: 0.002 / sd('push') })], out = (k: Reading) => 100 * rss(...parts.map((p) => p(k)));
   assert.ok(out('peak') > 2 && out('peak') < 2.9, `pressure ${out('peak')}`); assert.ok(out('thrust') > 1.9 && out('thrust') < 2.9, `thrust ${out('thrust')}`); assert.ok(out('time') > 1.7 && out('time') < 2.7, `action time ${out('time')}`); assert.ok(out('impulse') > 0.2 && out('impulse') < 0.4, `impulse ${out('impulse')}`);
   assert.equal(SCATTER.rate, 0.01); // half of the table, and the list of spreads says so
-  assert.match(inputsOf(n).find((i) => i.key === 'rate')!.says, /±\s2%.*twice as much: ±\s4%/s);
+  const says = inputsOf(at(SANDBOX)).find((i) => i.key === 'rate')!.says, own = 2 * maxExpected(SANDBOX, at(SANDBOX).f).sigma * 100; assert.ok(says.includes(`± 2% (a game value). With the two below it makes ± ${own.toFixed(1)}% in the pressure.`), says); assert.ok(own > 3 && own < 4, `${own}`); // the same scatter as in the maximum expected pressure, a little under the 4% of the table
 });
 
 test('the shares add up, both kinds of them, and every input does something', () => {

@@ -116,16 +116,28 @@ MEOP is the nominal pressure taken to the worst firing condition of the motor, p
    - **burn rate:** the scatter in $a$ from batch to batch;
    - **burning area:** grain dimensions and bore tolerances;
    - **throat area:** a smaller throat gives a higher pressure.
+
+   As a public guide, NASA SP-8039 gives typical values of one standard deviation: 2.0% for the burn rate of small test
+   motors, and 2.0% for the pressure of full-scale motors of one design (table III, p. 53, for $n = 0.2$).
 3. **Combining them.** Independent variations are usually combined by root-sum-square (RSS). A worst-case stack puts
-   each variation at its limit at the same time, and it is more conservative. Your programme sets the method and the
-   probability level. This page does not.
+   each variation at its limit at the same time, and it is more conservative. NASA SP-8039 recommends RSS, and the
+   worst-case stack if the limit itself must be predicted with high confidence (p. 82). Your programme sets the method
+   and the probability level. This page does not.
 4. **Transients from firings.** These are the ignition spike, [erosive burning](../erosive-burning/) early in the burn in long, narrow bores,
    and grain deformation under pressure. They come from test data, and you add them to the result.
 
+**The variations do not cover an error of the prediction.** Before the first firing at full size, the nominal pressure is a
+calculation, and it can be wrong by the same amount for every motor. In some programmes the burn rate had to be scaled by
+5 to 7% to fit motors about ten times as large as the test motors (NASA SP-8039, p. 45). With $n = 0.35$ this is 8 to 11%
+in the pressure: more than all the variations of the example below together. So correct the nominal pressure with the first
+firings, and build the MEOP again: [Does the firing agree with the
+prediction?](../../verify/static-firing/#does-the-firing-agree-with-the-prediction)
+
 <Aside type="caution" title="Ask for the build-up, not only the number">
   A MEOP without its temperature range has little meaning. Ask your ballistics team for the build-up: the hottest
-  firing temperature, the variations included, the combination method, and if the transients are included. If the
-  operating temperature range increases later in the programme, MEOP also increases, and so does the case wall.
+  firing temperature, the variations included, the combination method, and if the transients are included. Ask also if
+  firings at full size have confirmed the nominal pressure. If the operating temperature range increases later in the
+  programme, MEOP also increases, and so does the case wall.
 </Aside>
 
 <Adv label="Calculator and worked example: building MEOP">
@@ -153,6 +165,9 @@ throat area ±1%. These are the starting values of the calculator.
    side. The cold motor burns 12.7% longer and the hot motor 7.7% shorter. The minimum pressure is also important. It
    sets the lowest thrust, and it must stay above the pressure that the propellant needs to burn steadily. Get this
    number from your ballistics team.
+7. **Against real motors.** If the 5.14% stands for three standard deviations, one is 1.7%. The typical value of
+   NASA SP-8039 for full-scale motors is 2.0%. With that, MEOP would be $9.53 \times (1 + 3 \times 0.020) = 10.10$ MPa,
+   0.8% higher.
 
 The difference between nominal and MEOP is 1.22 MPa. Of this, the hot day gives 0.73 MPa (60%). Usually, temperature
 is the largest single term, not manufacturing.
@@ -425,7 +440,8 @@ the approved list of your programme applies.
 - NASA SP-8064, *Solid Propellant Selection and Characterization* (1971).
 - NASA SP-8073, *Solid Propellant Grain Structural Integrity Analysis* (1973).
 - NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (free on NTRS, 19720011135) (the stay time
-  of the gas and the combustion efficiency: section 2.3.1.1, eq. 39).
+  of the gas and the combustion efficiency: section 2.3.1.1, eq. 39; the burn rate at full size: p. 45; the scatter of
+  motors: table III, p. 53; how variations are combined: p. 82).
 - *ICRPG/JANNAF Solid Propellant Mechanical Behavior Manual*, CPIA Publication 21.
 - M. L. Williams, R. F. Landel & J. D. Ferry, "The temperature dependence of relaxation mechanisms in amorphous
   polymers and other glass-forming liquids", *J. Am. Chem. Soc.* 77 (1955) 3701–3707.
