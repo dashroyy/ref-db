@@ -133,6 +133,8 @@ const orbits = [
   /* stays in view: the rail scrolls itself to the current zone */
   .rail-map { display: flex; gap: 0.4rem; position: sticky; top: 0; z-index: 2; margin: 0 0 0.8rem; padding: 0.4rem 0; background: var(--sl-color-bg-sidebar, var(--sl-color-black)); }
   .rail-map :global(.map-switch) { flex: 1; justify-content: center; }
+  /* the phone menu only. The framework's own class for that is weaker than the rules above, so the bar floated over the desktop rail. */
+  @media (min-width: 50rem) { .rail-map { display: none; } }
 </style>
 
 <script>
@@ -140,6 +142,8 @@ const orbits = [
   const pane = document.querySelector<HTMLElement>('.sidebar-pane');
   const centre = (el: Element | null, smooth = false) => {
     if (!pane || !el) return;
+    // at the top of the rail the whole list is in view already: do not push the switch and the orbit map out of sight
+    if (!smooth && !pane.scrollTop && el.getBoundingClientRect().bottom < pane.getBoundingClientRect().top + pane.clientHeight * 0.8) return;
     const top = el.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - pane.clientHeight / 3;
     pane.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
   };

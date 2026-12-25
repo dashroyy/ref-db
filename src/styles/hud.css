@@ -116,6 +116,7 @@ site-search button[data-open-modal]:hover { background: var(--hud-raise2); borde
    unlayered rules win. */
 @media (min-width: 72rem) and (max-width: 109.99rem) {
   :root { --sl-mobile-toc-height: 3rem; }
+  html:root { scroll-padding-top: calc(1.5rem + var(--sl-nav-height) + var(--sl-mobile-toc-height)); } /* a heading that a link goes to stops below the bar, not behind it */
   div:has(> .right-sidebar-container) { display: block; }
   .right-sidebar-container, .right-sidebar { position: static; width: auto; height: auto; padding-top: 0; border: 0; overflow: visible; }
   .right-sidebar .lg\:sl-hidden { display: block; }
@@ -152,6 +153,7 @@ mobile-starlight-toc .display-current { color: var(--sl-color-gray-3); }
   margin-bottom: 3rem; padding-bottom: 2.25rem; border-bottom: 1px solid var(--hud-edge); border-radius: 0 0 var(--r3) var(--r3);
 }
 @media (max-width: 50rem) {
+  .main-pane .content-panel { padding-inline: 0 !important; } /* the sheet uses the whole width of a phone */
   .main-pane .content-panel > .sl-container { border-inline: 0; border-radius: 0 !important; }
   .main-pane .content-panel:first-of-type > .sl-container { margin-top: 0; border-top: 0; }
 }
