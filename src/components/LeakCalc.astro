@@ -213,8 +213,10 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
 
     // ---- helium hood ----
     function runHood(rows: Row[], notes: [string, string][]) {
-      const V = num('hv') * 1e-3, t = num('ht'), dC = (num('dc') || 0) * 1e-6, resC = num('rc') * 1e-6, frac = num('fr') / 100;
+      const V = num('hv') * 1e-3, t = num('ht'), dC = num('dc') * 1e-6, resC = num('rc') * 1e-6, frac = num('fr') / 100;
       if (!(V > 0 && t > 0 && resC > 0 && frac > 0 && frac <= 1)) { notes.push(['bad', 'Enter the hood volume, the time, the detector resolution and the helium fraction.']); return null; }
+      // a blank reading is not a reading below the resolution
+      if (!(dC >= 0)) { notes.push(['bad', 'Enter the helium rise that you measured. If the detector shows no rise, enter 0.']); return null; }
       const r = accumulation({ V, t, dC, resC, frac }), a = allowSI();
       const seen = dC >= resC;
       rows.push({ dt: seen ? 'Total leak rate' : 'Total leak rate, below resolution', dd: seen ? show(r.total) : `< ${show(r.minTotal)}`, primary: true, cls: a === null ? '' : (seen ? r.total : r.minTotal) <= a ? 'ok' : 'bad' });
