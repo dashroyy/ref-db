@@ -219,7 +219,7 @@ export function tidy(d: MotorDesign): MotorDesign {
  * of an end burner does not grow with its length, so then its nozzle stays as it is.
  */
 export function setField(d: MotorDesign, key: string, v: number, sandbox = false, steady = false): MotorDesign {
-  if (Number.isFinite(v) && (key === 'caseOd' ? sandbox && isFine(d, hold(d, key, v)) : isFine(d))) return setFine(d, key, v, sandbox, steady);
+  if (Number.isFinite(v) && (key === 'caseOd' ? sandbox && isFine(d, hold(d, key, v)) : isFine(d) && (fieldOf(key)?.port || key.startsWith('rear.')))) return setFine(d, key, v, sandbox, steady);
   const f = fieldsOf(d, sandbox).find((q) => q.key === key);
   if (!f || !Number.isFinite(v)) return d;
   const x = hold(d, key, v);
@@ -247,9 +247,9 @@ export function setField(d: MotorDesign, key: string, v: number, sandbox = false
 }
 /** A star whose corners stay in their range: rounded up with the rest, they could come out a tenth over it, and a link would then give another motor. */
 const cornered = (d: MotorDesign, p: Port): Port => (p.kind === 'star' && p.fillet ? { ...p, fillet: hold(d, 'fillet', p.fillet) } : p);
-/** The same for a motor that is thinner than 80 mm, or that becomes one: on ten times its size (span.ts). Its bolts and pins are chosen at its own. */
+/** A size of a port, or a diameter, of a motor that is thinner than 80 mm or becomes one: on ten times its size (span.ts). Its bolts and pins are chosen at its own. */
 function setFine(d: MotorDesign, key: string, v: number, sandbox: boolean, steady: boolean): MotorDesign {
-  const f = fieldsOf(d, sandbox).find((q) => q.key === key); if (!f) return d; const x = hold(d, key, v), p = pinsOf(d); if (key.startsWith('pins.')) return fitPins(d, { ...p, [key.slice(5)]: x });
+  const f = fieldsOf(d, sandbox).find((q) => q.key === key); if (!f) return d; const x = hold(d, key, v), p = pinsOf(d);
   const k = key === 'caseOd' ? x / d.caseOd : 1, e = fitPins(finely(d, (q) => setField(q, key, f.scales || key === 'caseOd' ? x * LARGER : x, sandbox, steady)), { n: p.n, size: p.size * k }); if (k === 1) return e; if (!d.bolts) return refine(e);
   const sizes = boltSizes(e); return setBolts(refine(e), { size: sizes.find((q) => q >= d.bolts!.size * k - 0.6) ?? sizes[sizes.length - 1] });
 }

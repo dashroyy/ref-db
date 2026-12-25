@@ -22,8 +22,9 @@ export function sooty(m: THREE.MeshStandardMaterial, u: { uSmut: { value: THREE.
   m.customProgramCacheKey = () => `${old.call(m)}|smut`; m.needsUpdate = true;
 }
 
-/** `ground`: the uniforms of the ground (ground.ts). `high`: height of the axis of the motor, m. */
-export function makeTrace(scene: THREE.Scene, ground: { uTrace: { value: THREE.Vector4 }; uJet: { value: THREE.Vector4 } }, high: number) {
+/** `ground`: the uniforms of the ground (ground.ts). */
+export function makeTrace(scene: THREE.Scene, ground: { uTrace: { value: THREE.Vector4 }; uJet: { value: THREE.Vector4 } }) {
+  let high = 1.25; // height of the axis of the motor, m
   const r = rng(41), smut = { uSmut: { value: new THREE.Vector3(0.7, 0.4, 0) } }, T = ground.uTrace.value;
   // a dry leaf: an oval with a point, folded along its rib and curled. Six corners
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0.10, 0, -0.35, 0.16, 0.46, 0.45, 0.10, 0.36, 1.1, 0.22, 0, 0.45, 0.06, -0.36, -0.35, 0.18, -0.46, 0, 0, 0], 3)); g.setIndex([0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 5, 6, 5, 0, 6]); g.computeVertexNormals();
@@ -34,6 +35,7 @@ export function makeTrace(scene: THREE.Scene, ground: { uTrace: { value: THREE.V
   let front = 0, busy = false; const D = { x: 0.7, size: 1 };
   return {
     smut, mesh, get soot() { return T.x; },
+    raise(h: number) { high = h; },
     /** Another motor, or a new one: its nozzle is clean. The marks on the ground stay. */
     clean() { smut.uSmut.value.z = 0; },
     /** `dt`: seconds of the firing, `own`: seconds for the player. `power`: thrust over the greatest. `thick`: how dense the smoke is (exhaust.ts). `x`: the exit on the range, `tip`: the same in the axes of the motor, m. `size`: of the jet. */

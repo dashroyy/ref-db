@@ -8,7 +8,7 @@ import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
 import { pinRoom } from './pins.ts';
-import { stepOf } from './span.ts';
+import { DIAMETERS, stepOf } from './span.ts';
 import { CASE_METALS, familyOf, type Family, type Propellant } from './stock.ts';
 
 export type Part = 'motor' | 'plug' | 'case' | 'insulation' | 'charge' | 'propellant' | 'closure' | 'bolts' | 'seal' | 'throat' | 'cone';
@@ -161,8 +161,13 @@ export function wordsOf(a: MotorDesign, b: MotorDesign): string[] {
   return out;
 }
 
-/** A random motor for the sandbox, with any of the choices. For the tests, and for a page that asks for more than randomDesign gives. */
+/** The same motor with another case, as long for its diameter as it was. Heat goes into a wall with the square root of the time, and the time goes with the diameter: so a small motor needs more insulation for its size, and a large one less. */
+export function atSize(d: MotorDesign, D: number): MotorDesign {
+  const k = D / d.caseOd, e = writeSize(writeSize(d, 'caseOd', D), 'grainLength', d.grainLength * k), t = k ** -0.4; return (['insulation', 'endInsulation', 'hotInsulation'] as const).reduce((q, key) => (d[key] === undefined ? q : setField(q, key, d[key]! * k * t, true)), e);
+}
+/** A random motor for the sandbox, with any of the choices and of any diameter that it takes: as many between 40 and 80 mm as between 400 and 800. For the tests, and for a page that asks for more than randomDesign gives. */
 export function randomMotor(r: () => number): MotorDesign {
   let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d)), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
+  d = atSize(d, Math.round(DIAMETERS[0] * (DIAMETERS[1] / DIAMETERS[0]) ** r()));
   for (const f of LATER) if (f.has!(d)) { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); } return d;
 }

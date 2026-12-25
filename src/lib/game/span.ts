@@ -27,7 +27,8 @@ export const gridOf = (f: Field, d: MotorDesign) => (!isSmall(d) ? (f.grid ?? f.
 export const stepOf = (f: Field, d: MotorDesign) => (!f.scales && f.key !== 'pins.size' ? f.step : +(f.step * (isSmall(d) ? (f.scales ? 0.2 : 0.5) : d.caseOd <= LARGE ? 1 : d.caseOd < 700 ? 2 : 5)).toFixed(4));
 /** The thinnest and narrowest that is made here, mm (game values). They count only under 80 mm, where a size that follows the diameter would come out below them. */
 const LEAST: Record<string, number> = { wall: 0.2, insulation: 0.2, endInsulation: 0.2, hotInsulation: 0.2, slotW: 1, stickBore: 1.5, draft: 0.1, 'grooves.width': 1.5 };
-export const fineRange = (f: Field, [lo, hi]: [number, number], d: MotorDesign): [number, number] => { const g = gridOf(f, d), a = +(Math.ceil(Math.max(LEAST[f.key] ?? 0, lo / UP) / g - 1e-6) * g).toFixed(4); return [a, Math.max(a, +(Math.floor(hi / UP / g + 1e-6) * g).toFixed(4))]; };
+const MOST: Record<string, number> = { insulation: 5.6, hotInsulation: 5.6 }; // as thick as in a case of 80 mm: a small motor needs more for its size, because heat goes in with the square root of the time
+export const fineRange = (f: Field, [lo, hi]: [number, number], d: MotorDesign): [number, number] => { const g = gridOf(f, d), a = +(Math.ceil(Math.max(LEAST[f.key] ?? 0, lo / UP) / g - 1e-6) * g).toFixed(4); return [a, Math.max(a, +(Math.floor(Math.max(MOST[f.key] ?? 0, hi / UP) / g + 1e-6) * g).toFixed(4))]; };
 
 /** The threads that suit a flange of this case, out of all: the head has to fit on it. On a large one the smallest would be lost, and there would be hundreds. */
 export const threadsFor = (D: number, all: number[]) => (D < SMALL ? all.filter((s) => s <= Math.max(3, 0.075 * D)) : all.filter((s) => s >= Math.max(5, D > LARGE ? 0.012 * D : 0) && s <= Math.max(6, 0.062 * D)));
