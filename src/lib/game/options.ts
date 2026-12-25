@@ -5,6 +5,7 @@
 import { CHOICES as STOCK, FIELDS, LATER, choose, fieldsOf, getField, heldMount, idOf, isWide, randomDesign, rangeOf, rearPort, setField, setPort, tidy, type ChoiceKey, type Order } from './contract.ts';
 import { isFree } from '../grain.ts';
 import { movedWords, randomHand } from './handport.ts';
+import { rodRoom } from './free.ts';
 import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { MOUNTS, scaledMount } from './mount.ts';
@@ -180,5 +181,6 @@ export function atSize(d: MotorDesign, D: number): MotorDesign {
 export function randomMotor(r: () => number): MotorDesign {
   let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour', 'mount']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d)), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
   d = atSize(d, Math.round(DIAMETERS[0] * (DIAMETERS[1] / DIAMETERS[0]) ** r()));
-  for (const f of LATER) if (f.has!(d) && f.port !== 'drawn') { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); } return d.port.kind === 'drawn' ? randomHand(d, r) : d;
+  for (const f of LATER) if (f.has!(d) && f.port !== 'drawn') { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); }
+  return d.port.kind === 'drawn' ? randomHand(d, r) : d.port.kind === 'rod' && d.port.rodD > rodRoom(d) ? setField(d, 'rodD', rodRoom(d), true) : d; // the gas has to get past the rod
 }

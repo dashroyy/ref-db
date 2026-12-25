@@ -116,13 +116,17 @@ export const LEFT = [
   'The propellant is invented, and stands for no real one. Its smoke, wear and cost are game values, like the prices, days and flaw rates of the shop.',
 ];
 
+/** The same for a charge that stands free in the gas. */
+const GRID_LEFT = 'The support grid is drawn, weighed and priced, and its sizes are game values. How strong it is and how hot it gets is not calculated.';
+
 /** All of the sheet. It fires the motor at +20 °C and, if it may, at both ends of the range: about 60 ms. */
 export function sheetOf(a: Asked): Sheet {
   const { d, bb, order: o, sandbox, review: r } = a, temps = sandbox || (a.called && r) ? [...new Set([o.tCold, T_REF, o.tHot])].sort((p, q) => p - q) : [T_REF];
   const runs = temps.map((tempC) => runOf(d, tempC, (r && (tempC === T_REF ? r.nominal : tempC === o.tHot ? r.hot : r.cold)) || fire(d, { tempC }, bb), bb)), at20 = runs.find((q) => q.tempC === T_REF)!, mass = massOf(d, at20.f.propMass), lost = runs.filter((q) => q.f.burst);
   const table = ROWS.map(([label, unit, of, k]) => { const n = digits(runs.map(of), k); return { label, unit, v: runs.map((q) => (q.f.burst && WHOLE.has(label) ? 'burst' : n ? fix(of(q), n) : amount(of(q)))) }; }), checks = sandbox ? [] : linesOf(o, d).map((l): Tested => { const c = r?.checks.find((q) => q.key === l.key); return { key: l.key, label: l.label, limit: l.limit, when: l.when, value: c?.value ?? '–', pass: c ? c.pass : null }; }), miss = checks.filter((c) => c.pass === false).length;
   return {
-    about: aboutOf(d), sizes: sizesOf(d, mass), mass, runs, table, items: itemsOf(d, mass), charge: burnOf(d, bb, at20.f, sandbox || !!r), made: madeOf(d), lines: checks, strength: sandbox && r ? strengthOf(d, r) : [], batch: a.shots?.some((s) => s.result) ? batchOf(a.shots, o) : null, left: LEFT,
+    about: aboutOf(d), sizes: sizesOf(d, mass), mass, runs, table, items: itemsOf(d, mass), charge: burnOf(d, bb, at20.f, sandbox || !!r), made: madeOf(d), lines: checks, strength: sandbox && r ? strengthOf(d, r) : [], batch: a.shots?.some((s) => s.result) ? batchOf(a.shots, o) : null,
+    left: isLoose(d) ? [...LEFT, GRID_LEFT] : LEFT,
     status: sandbox ? 'Sandbox design' : !r ? 'Not checked' : miss ? `${miss} of ${checks.length} lines not met` : 'Meets every line',
     said: [
       ...(temps.length > 1 ? [] : [`The firings at ${degrees(o.tCold)} and ${degrees(o.tHot)} are held back ${a.called ? 'until the design has been checked: they show how near to its limits it is.' : 'until the first motor of this order has been fired. Until then they would answer your call.'}`]),

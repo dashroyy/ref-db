@@ -63,3 +63,9 @@ export function looseRows<R extends Said>(d: MotorDesign, port: number, rows: R[
   };
   return rows.map((r) => { const q = { ...r, ...own[r.key]?.(r) }; return { ...q, say: told(d, q.say), how: q.how.map((t) => told(d, t)) }; });
 }
+
+/** A size of a loose charge after a change, for the list of changes. The pieces keep room for each other and for the gas, so the step may be smaller than asked for, or another size gives way to it. null when there was no room at all. */
+export function steppedSay(d: MotorDesign, e: MotorDesign, key: string): string | null {
+  const a = d.port as unknown as Record<string, number>, b = e.port as unknown as Record<string, number>, mm = (v: number) => `${+v.toFixed(2)} mm`; if (Math.abs(b[key] - a[key]) < 1e-9) return null;
+  const other = ([['boreD', 'bore'], ['rodD', 'rod'], ['stickD', 'each'], ['stickBore', 'bore']] as const).filter(([k]) => k !== key && a[k] !== undefined && Math.abs(b[k] - a[k]) > 1e-9).map(([k, name]) => `, ${name} ${mm(b[k])}`); return `${key === 'sticks' ? b[key] : mm(b[key])}${other.join('')}`;
+}

@@ -13,13 +13,13 @@ import { massOf } from '../src/lib/game/mass.ts';
 import { aheadOf, fire, grainOd, metalOf, nozzlesOf, type MotorDesign } from '../src/lib/game/motor.ts';
 import { at200, sizeOf, solidsOf, volumeOf, type Pt } from '../src/lib/game/outline.ts';
 import { scaled } from '../src/lib/game/size.ts';
-import { SANDBOX, burnBackOf, review, setPort } from '../src/lib/game/contract.ts';
+import { LATER, SANDBOX, burnBackOf, rangeOf, review, setPort } from '../src/lib/game/contract.ts';
 import { CHOICES, choicesOf, randomMotor } from '../src/lib/game/options.ts';
 import { bareCase, bondOf, contacts, heatOf } from '../src/lib/game/heat.ts';
 import { hotWall } from '../src/lib/game/hotwall.ts';
 import { coolSay, coverSay, freeWeb, gridSay, heatHint, passageOf, webSay } from '../src/lib/game/freewords.ts';
 import { FREE } from '../src/lib/game/freemake.ts';
-import { resultsOf } from '../src/lib/game/results.ts';
+import { resultsOf, whatIf, type Change } from '../src/lib/game/results.ts';
 import { basisOf, conditions, explain, fireUnit, makeUnit, noShop, robustness, setMake } from '../src/lib/game/make.ts';
 import { manufacture, plan, stepsOf } from '../src/lib/game/plan.ts';
 import { billOf, coreOf } from '../src/lib/game/cost.ts';
@@ -131,4 +131,17 @@ test('a loose stick can crack, but it has no bond that could go bad and no case 
 
 test('a rod and seven sticks stand among the ready-made motors, and pass their own review', () => {
   for (const kind of ['rod', 'sticks'] as const) { const t = TEMPLATES.find((q) => q.set.port === kind)!, d = buildTemplate(t), r = review(d); assert.ok(isLoose(d) && d.port.kind === kind); for (const key of ['area', 'burst', 'heat', 'nozzle', 'port']) assert.ok(r.checks.find((c) => c.key === key)!.pass, `${t.name}: ${key}`); assert.ok(openOf(d)!.ratio > 2 && nozzlesOf(d) === 1); }
+});
+
+test('the list of changes moves the sizes of these charges, says what gave way, and leaves out what has no room', () => {
+  const list = (d: MotorDesign, by: number) => Object.fromEntries(whatIf(d, true, 20, by).map((c) => [c.key, c])) as Record<string, Change>;
+  const S7 = sticks(7, 59, 20), up = list(S7, 0.05), down = list(S7, -0.05); assert.equal(up.sticks, undefined, 'seven is the most'); assert.equal(down.sticks.to, '6'); assert.ok(Math.abs(down.sticks.impulse + 100 / 7) < 4, String(down.sticks.impulse));
+  assert.ok(up.stickD.impulse > 6 && up.stickD.time > 2 && up.stickD.port < -10); assert.equal(up.stickD.to, '61 mm', 'as much as finds room'); assert.ok(up.stickBore.time < -2 && up.stickBore.impulse < 0); assert.ok(down.stickD.impulse < -8);
+  assert.equal(list(sticks(7, 61, 20), 0.05).stickD, undefined, 'no room at all'); const four = list(sticks(3, 80, 30), 0.05).sticks; assert.equal(four.to, '4, each 76 mm'); assert.ok(four.impulse > 15);
+  const R1 = list(rod(120, 68), 0.05); assert.ok(R1.rodD.impulse > 1 && R1.rodD.peak > 2 && R1.boreD.impulse < -2 && R1.boreD.time < -5, JSON.stringify([R1.rodD, R1.boreD])); assert.match(list(rod(120, 112), -0.05).boreD.to, /^114 mm, rod 106 mm$/);
+  for (const [name, d] of SHAPES) for (const by of [0.05, -0.05]) for (const c of whatIf(d, true, 20, by)) { assert.ok(!/undefined|NaN/.test(c.from + c.to) && [c.peak, c.impulse, c.mass, c.time, c.burst, c.bond, c.port].every(Number.isFinite), `${name} ${c.key}`); if (['stickD', 'stickBore', 'rodD', 'boreD', 'sticks'].includes(c.key)) assert.ok(Math.abs(c.mass) + Math.abs(c.time) > 0.2, `${name}: ${c.label} does nothing`); }
+});
+
+test('"Random" draws rods that leave the gas room', () => {
+  const r = random(9); let rods = 0; for (let i = 0; i < 700; i++) { const d = randomMotor(r); if (d.port.kind !== 'rod') continue; rods++; const { boreD, rodD } = d.port, thin = rangeOf(LATER.find((f) => f.key === 'rodD')!, d)[0]; assert.ok(rodD <= thin + 1 || (boreD ** 2 - rodD ** 2) / d.throatD ** 2 > 1.9, `${i}: bore ${boreD}, rod ${rodD}, throat ${d.throatD}`); } assert.ok(rods > 25, String(rods));
 });
