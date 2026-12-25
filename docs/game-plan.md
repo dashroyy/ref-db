@@ -89,6 +89,10 @@ Rules for the results:
 - A line on heat names its place. No advice for thinner insulation while a heat line is missed. A ratio shows its length in mm, and a rounded number says its steps.
 - Motors that customers took are kept for Compare (`src/lib/game/delivered.ts`, `refdb-motor-delivered`: the best for each order, 24 at most). Compare draws all to one scale, or each as large as it fits with the factor written under it.
 - The check remarks when the O-ring is outside its usual range on the days of the order. It is no line: the game has no leak.
+- A first motor more than 3 standard deviations (motors and gauge) from its prediction is called unlike its drawing (`src/lib/game/stray.ts`). The cause stays sealed until the batch is fired.
+- The hint about a loss before the range (`src/lib/game/risk.ts`) comes from a chance of 50%, or from 25% when one new motor costs more than the contract leaves.
+- Before the call the page Temperature shows only the coldest and the hottest day. Sandbox, lessons and the time after the call are open.
+- The report of a batch says first what happened, then what it proves. "Read then" marks the reading of an earlier design. Lessons that weigh the tube say "tube".
 - A new phrase in the advice of `score.ts` needs its place in `src/lib/game/places.ts`; a test fails if an advice leads nowhere.
 - Contour plots always show a legend, units and the load case.
 - The flow view states that it is a 1D solution drawn in 3D. It is not CFD, and engineers will notice if we claim it is.
