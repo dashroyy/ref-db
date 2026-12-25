@@ -309,6 +309,10 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `results.ts`, `repair.ts`, `words.ts` | Every result with its meaning and working; why a case burst and what would mend it; the explained words |
 | `lessons.ts`, `view.ts`, `link.ts` | The lessons, camera places, the link that holds a design |
 | `helper.ts` | The design helper: from what a motor should do to at most five drafts that differ. It sizes them with `sizeMotor`, as the orders are, and checks them with `review` |
+| `helpdeep.ts` | The helper's search on paper, used when none of the first plain drafts meets every line. Paper only chooses: `sizeMotor` and `review` decide. Another diameter is named only after a motor of it has passed |
+| `borescope.ts` | What a look into the port finds in this motor, and whether it pays (4 of 1,000 motors, a game value) |
+| `failures.ts`, `src/game/failcard.ts` | Six lost motors to investigate: each a good motor with four changes, one of them wrong. The closed files stand in `refdb-motor-failures` |
+| `flamelamp.ts`, `fireball.ts`, `around.ts`, `src/game/rain.ts` | The flame as a lamp for the wood, the fire of a burst, smoke round things, rain |
 | `options.ts`, `nozzleset.ts`, `nozzlepath.ts`, `pins.ts`, `templates.ts` | The choices of the motor with their prices, several nozzles, the bell and the tube, the pinned joint, the motors to start from |
 | `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
 | `naming.ts`, `mark.ts`, `signs.ts`, `livery.ts` | Names that people type; the logo as data and the layers to draw; its symbols; where name and logo stand on a motor |

@@ -16,14 +16,16 @@ export const SPANS = {
 export const PER_CELL = 4;
 export interface Band { od: number; step: number; share: [number, number]; isp: [number, number]; load: [number, number]; level: [number, number] }
 export const BANDS: Band[] = [
-  { od: 40, step: 5, share: [52.4, 65.3], isp: [206, 231], load: [73, 82], level: [1.31, 1.48] },
-  { od: 40, step: 12, share: [50.9, 69.7], isp: [195, 201], load: [89, 94], level: [1.38, 1.83] },
-  { od: 80, step: 5, share: [56.3, 68.9], isp: [210, 218], load: [74, 86], level: [1.24, 1.71] },
-  { od: 80, step: 12, share: [59.2, 70.9], isp: [200, 212], load: [89, 93], level: [1.36, 1.77] },
+  { od: 40, step: 2, share: [34.9, 58.2], isp: [216, 221], load: [40, 69], level: [1.01, 1.22] },
+  { od: 40, step: 5, share: [51.2, 66.3], isp: [207, 230], load: [73, 82], level: [1.31, 1.6] },
+  { od: 40, step: 12, share: [52.9, 71.8], isp: [196, 208], load: [87, 93], level: [1.25, 1.99] },
+  { od: 80, step: 2, share: [43.2, 60.6], isp: [223, 238], load: [33, 77], level: [1.05, 2.11] },
+  { od: 80, step: 5, share: [54.6, 70.6], isp: [213, 224], load: [76, 85], level: [1.18, 1.49] },
+  { od: 80, step: 12, share: [59.7, 70.5], isp: [200, 216], load: [89, 93], level: [1.41, 1.75] },
   { od: 160, step: 2, share: [52.3, 67.9], isp: [214, 244], load: [54, 71], level: [1.06, 1.66] },
   { od: 160, step: 5, share: [56.2, 74.5], isp: [215, 231], load: [62, 89], level: [1.04, 1.72] },
   { od: 160, step: 12, share: [57.3, 69.7], isp: [202, 224], load: [81, 91], level: [1.06, 1.56] },
-  { od: 320, step: 2, share: [58, 69.1], isp: [220, 238], load: [58, 76], level: [1.15, 1.45] },
+  { od: 320, step: 2, share: [57.9, 70.3], isp: [220, 244], load: [58, 75], level: [1.24, 1.7] },
   { od: 320, step: 5, share: [60.2, 74.6], isp: [212, 241], load: [69, 82], level: [1.09, 1.93] },
   { od: 320, step: 12, share: [62.1, 75.9], isp: [202, 229], load: [81, 93], level: [1.07, 1.5] },
   { od: 640, step: 2, share: [61.4, 71.3], isp: [226, 246], load: [58, 76], level: [1.05, 1.34] },

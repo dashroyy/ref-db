@@ -10,6 +10,7 @@
 import { CALL_SPAN, type Bid, type Order } from './contract.ts';
 import type { MotorDesign, Weak } from './motor.ts';
 import { choiceOf, choicesOf, nameOf, readSize, sizesOf, lengthOf, type Part } from './options.ts';
+import { levelRows, pieceRows } from './places.ts';
 import { CALL_SHARE, compare, weighed, type LineKey, type ScoreLine } from './score.ts';
 
 /** `at`: what the card stands beside, as the page finds it. '' is the middle of the window. */
@@ -56,9 +57,9 @@ export const TIPS: Record<Tip, { at: string; text: string; touch?: string }> = {
 /** A row of the design pane: a choice or a size of a part. */
 export interface Cure { key: string; part: Part; choice: boolean; label: string; now: string }
 const TURN: Record<string, [Part, string][]> = {
-  impulse: [['charge', 'grainLength'], ['propellant', 'propellant']], area: [['charge', 'port']], heat: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], nozzle: [['cone', 'exitD']], port: [['charge', 'port'], ['throat', 'throatD']],
+  impulse: [['charge', 'grainLength'], ['charge', 'port'], ['propellant', 'propellant']], area: [['charge', 'port'], ['charge', 'rear']], heat: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], nozzle: [['cone', 'exitD']], port: [['charge', 'port'], ['propellant', 'propellant'], ['throat', 'throatD']],
   length: [['charge', 'grainLength'], ['charge', 'port']], ash: [['propellant', 'propellant']], burnMin: [['charge', 'port'], ['propellant', 'propellant'], ['throat', 'throatD']], burnMax: [['charge', 'port'], ['propellant', 'propellant'], ['throat', 'throatD']],
-  wear: [['throat', 'insert'], ['throat', 'throatD']], skin: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], boost: [['charge', 'rear'], ['charge', 'rear.share']], sustain: [['charge', 'rear'], ['charge', 'rear.share'], ['charge', 'port']], tail: [['closure', 'seat'], ['closure', 'tubeL']], thrust: [['throat', 'throatD'], ['charge', 'port']],
+  wear: [['throat', 'insert'], ['throat', 'throatD']], skin: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], tail: [['closure', 'seat'], ['closure', 'tubeL']], thrust: [['throat', 'throatD'], ['charge', 'port'], ['propellant', 'propellant']],
 };
 /** One row of the pane, as a line of the check names it. Null if this motor does not have it, or if the customer has fixed it. */
 export function rowAt(part: Part, k: string, d: MotorDesign): Cure | null {
@@ -67,12 +68,11 @@ export function rowAt(part: Part, k: string, d: MotorDesign): Cure | null {
 }
 /** `ends`: where the case is hottest, if that is known: true is at the ends, false behind the charge. The insulation of the other place does not move the line. `weak`: the part that would go first, for the line on the burst pressure. A row that this motor does not have is left out, and so is one that the customer has fixed. */
 export function curesOf(key: string, d: MotorDesign, weak: Weak = 'case', ends?: boolean): Cure[] {
-  const ways: [Part, string][] = key !== 'burst' ? (TURN[key] ?? []) : weak === 'closure' ? [['closure', 'joint'], ['throat', 'throatD']] : [['case', 'wall'], ['throat', 'throatD']], out: Cure[] = [], tube = key === 'tail' && !!d.tubeL; // the tube is there already, so only its length is left to change
+  const ways: [Part, string][] = key === 'boost' || key === 'sustain' ? levelRows(d) : key === 'area' ? [...TURN.area, ...pieceRows(d)] : key !== 'burst' ? (TURN[key] ?? []) : weak === 'closure' ? [['closure', 'joint'], ['throat', 'throatD']] : [['case', 'wall'], ['throat', 'throatD']], out: Cure[] = [], tube = key === 'tail' && !!d.tubeL; // the tube is there already, so only its length is left to change
   for (const [part, k] of ways) {
-    if (tube && k === 'seat') continue; if (ends !== undefined && (key === 'heat' || key === 'skin') && (ends ? k === 'hotInsulation' || (k === 'insulation' && d.endInsulation !== undefined) : k === 'endInsulation')) continue;
+    if ((tube && k === 'seat') || (key === 'area' && k === 'rear' && !d.rear)) continue; if (ends !== undefined && (key === 'heat' || key === 'skin') && (ends ? k === 'hotInsulation' || (k === 'insulation' && d.endInsulation !== undefined) : k === 'endInsulation')) continue;
     const row = rowAt(part, k, d); if (row) out.push(row);
   }
-  if (key === 'boost' && !out.length) return curesOf('area', d); // a rod, sticks or a charge without a port have no second shape at the nozzle end, so the port itself has to change
   return out;
 }
 
