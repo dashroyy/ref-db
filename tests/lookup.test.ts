@@ -60,12 +60,16 @@ test('an ISO fit has the same limits as the calculator of the page', () => {
   assert.equal(a.s, `hole +${f.hole.ES} / 0 µm · shaft −${-f.shaft.es} / −${-f.shaft.ei} µm`);
   assert.equal(a.v, `clearance ${Math.round(f.cMin * 1000)} to ${Math.round(f.cMax * 1000)} µm`);
   assert.match(fit('⌀310 H7/s6')!.v!, /^interference \d+ to \d+ µm$/); assert.match(fit('50 H7/k6')!.v!, /interference to/);
+  assert.equal(fit('25 H6/js5')!.v, '4.5 µm interference to 17.5 µm clearance', 'half micrometres of a js zone are kept');
+  assert.equal(fit('25 K9/h6'), null, 'ISO 286 has no K hole above IT8 over 3 mm');
   assert.match(fit('H7/g6')!.u, /set=f_hl~H\.f_hg~7\.f_sl~g\.f_sg~6$/);
   for (const q of ['H7', '25 Z7/g6', 'M10', '6061 T6', '900 H7/g6']) assert.equal(fit(q), null, q);
 });
 
 test('a value with a unit is converted, and a designation is not taken for one', () => {
   for (const [q, v] of [['60 ksi', '413.69 MPa'], ['1500 psi in bar', '103.42 bar'], ['3/8 in', '9.525 mm'], ['1 1/2 in to mm', '38.1 mm'], ['25 lbf-ft', '33.895 N·m'], ['68 °F', '20 °C'], ['-40 f in c', '-40 °C'], ['1 ksi√in', '1.0988 MPa√m'], ['1,000 lbf', '4448.2 N']]) assert.equal(unit(q)?.v, v, q);
+  // a number with more figures keeps them, in the question and in the answer
+  for (const [q, t, v] of [['12.345 in', '12.345 in', '313.563 mm'], ['123456 psi', '123456 psi', '851.1992 MPa'], ['1 13/16 in', '1 13/16 in', '46.0375 mm'], ['29.125 in', '29.125 in', '739.775 mm'], ['0.0625 in', '0.0625 in', '1.5875 mm']]) assert.deepEqual([unit(q)?.t, unit(q)?.v], [t, v], q);
   for (const q of ['300M', '316L', '4340', '6 bananas', 'M10', '10 MPa in mm', '8.8']) assert.equal(unit(q), null, q);
 });
 

@@ -145,7 +145,7 @@ export function fit(q: string): Answer | null {
   const u = `drawing/fits-and-limits/?calc=ftcalc&set=${d ? `f_d~${d}.` : ''}f_hl~${H}.f_hg~${hg}.f_sl~${s}.f_sg~${sg}`, name = `${H}${hg}/${s}${sg}`;
   if (!d) return { k: 'fit', t: `Fit ${name}`, s: 'Opens Fits & limits with this fit. Type a size as well, for example 25 ' + name, u, score: 30 };
   try {
-    const f = isoFit(d, H, hg, s, sg), um = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}`, c = (x: number) => String(Math.round(Math.abs(x) * 1000));
+    const f = isoFit(d, H, hg, s, sg), um = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}`, c = (x: number) => String(+(Math.abs(x) * 1000).toFixed(1)); // a js or JS zone can end on a half micrometre
     const v = f.kind === 'clearance' ? `clearance ${c(f.cMin)} to ${c(f.cMax)} µm` : f.kind === 'interference' ? `interference ${c(f.cMax)} to ${c(f.cMin)} µm` : `${c(f.cMin)} µm interference to ${c(f.cMax)} µm clearance`;
     return { k: 'fit', t: `⌀${d} ${name}`, s: `hole ${um(f.hole.ES)} / ${um(f.hole.EI)} µm · shaft ${um(f.shaft.es)} / ${um(f.shaft.ei)} µm`, v, u, score: 30 };
   } catch { return null; }
@@ -167,7 +167,9 @@ export function unit(q: string): Answer | null {
   m.splice(2, 1);
   const f = /^(?:(\d+)[ -])?(\d+)\/(\d+)$/.exec(m[1]), x = f ? Number(f[1] ?? 0) + Number(f[2]) / Number(f[3]) : Number(m[1].replace(/,/g, '')), key = (s: string) => s.toLowerCase().replace(/\s+/g, ''), a = key(m[2]);
   const temp = /^°?([cfk])$/.exec(a);
-  const say = (v: number) => { const s = Number(v.toPrecision(5)); return Math.abs(s) >= 1e7 || (s !== 0 && Math.abs(s) < 1e-4) ? s.toExponential(3) : String(s); };
+  // the answer has one figure more than the number that was typed, and five at least; a fraction of an inch is exact
+  const typed = f ? 6 : (m[1].replace(/e.*$/i, '').replace(/[^\d.]/g, '').replace(/^[0.]+/, '').replace('.', '').length), figures = Math.min(10, Math.max(5, typed + 1));
+  const say = (v: number) => { const s = Number(v.toPrecision(figures)); return Math.abs(s) >= 1e7 || (s !== 0 && Math.abs(s) < 1e-4) ? s.toExponential(3) : String(s); };
   if (temp && (m[2].startsWith('°') || m[3])) {
     const c = temp[1] === 'c' ? x : temp[1] === 'f' ? (x - 32) / 1.8 : x - 273.15, all = { c: `${Number(c.toFixed(2))} °C`, f: `${Number((c * 1.8 + 32).toFixed(2))} °F`, k: `${Number((c + 273.15).toFixed(2))} K` };
     const l = (Object.keys(all) as (keyof typeof all)[]).filter((k) => k !== temp[1]); return { k: 'unit', t: all[temp[1] as keyof typeof all], v: all[l[0]], s: all[l[1]], u: '', score: 40 };

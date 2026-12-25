@@ -147,7 +147,7 @@ const sel = (name: string, opts: readonly (string | number)[], v: string | numbe
       try {
         return { d, fit: isoFit(d, field(`${p}_hl`).value, +field(`${p}_hg`).value, field(`${p}_sl`).value, +field(`${p}_sg`).value) };
       } catch (e) {
-        notes.push(['bad', (e as Error).message.includes('500') ? 'Sizes here run to 500 mm.' : 'That letter and grade are not tabulated here.']);
+        notes.push(['bad', (e as Error).message.includes('500') ? 'Sizes here run to 500 mm.' : (e as Error).message.startsWith('ISO 286 has no') ? `${(e as Error).message}.` : 'That letter and grade are not tabulated here.']);
         return null;
       }
     }
