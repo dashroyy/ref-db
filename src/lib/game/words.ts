@@ -19,6 +19,7 @@ export const PARTS: Record<string, string> = {
 };
 
 const IMPULSE = 'Thrust multiplied by the time that it lasts: the whole push of the motor. Without drag and weight, 1 kN·s makes 100 kg faster by 10 m/s.';
+const AT_20 = 'The hottest that the case gets here when the motor starts at 20 °C, like every number of the summary. An order asks about the hottest day. The motor starts warmer then, so the case gets hotter than this.';
 const BEHIND = 'The hottest that the case wall gets under the insulation. It often comes long after the burn, while the heat soaks through.';
 const MASS = 'The whole loaded motor as it is drawn: case, insulation, charge, nozzle and closures.';
 export const WORDS: Record<string, string> = {
@@ -35,7 +36,7 @@ export const WORDS: Record<string, string> = {
   'Critical flaw': 'The smallest flaw that bursts the case. An inspection is only worth its money if it finds flaws smaller than this.',
   Impulse: IMPULSE, 'Total impulse': IMPULSE,
   'Specific impulse': 'Impulse for each unit of propellant weight, in seconds. It says how good the propellant and the nozzle are, whatever the size of the motor.',
-  'Peak pressure': 'The highest pressure in the chamber during the burn. A warm motor goes higher than a cold one, and the case has to hold that.',
+  'Peak pressure': 'The highest pressure in the chamber during the burn. A warm motor goes higher than a cold one, and the case has to hold that. The gauge on the stand reads a little less, because the chamber takes a moment to fill and evens out a sharp start.',
   'Action time': 'How long the pressure stays above a tenth of its peak. A warm charge burns faster, so a hot motor is done sooner and pushes harder.',
   'Burn time': 'From a tenth of the peak on the way up to the point where the flame reaches the case. On a test record that point is found with two tangents where the pressure begins to fall. What burns after that are slivers.',
   'Burn, action and total time': 'Three times of one firing: until the flame reaches the case, until the pressure is down to a tenth of its peak, and until the last of the propellant is gone.',
@@ -63,6 +64,9 @@ export const WORDS: Record<string, string> = {
   'Where it is thick': 'The case needs the thickest insulation where the flame reaches it first: beside gaps, burning ends and grooves, and behind the shape with the thinner web. Elsewhere it can be thin.',
   'Thickness where the flame is early': 'Insulation beside gaps, burning ends and grooves, and behind the shape with the thinner web. The other thickness is for the rest of the case.',
   'Case where the flame is early': 'The hottest that the case gets under the thicker insulation, where the flame comes long before the end. The best split makes it as hot as the case behind the thin part.',
+  'Behind the charge, fired at': AT_20, 'At the ends, fired at': AT_20,
+  'Hottest, on the hottest day': 'The hotter of the two places in a motor that starts at the top of its temperature range. It is the number of the line “Case behind insulation”, and it stands against the limit.',
+  'Limit, on the hottest day': 'What the customer or the material of the case allows, whichever is lower. Only the firing on the hottest day is held against it.',
   'Hot case: strength ÷ pressure': 'What the case still holds at its temperature ÷ the pressure on it, at the worst moment of the burn. Below 1 it burns through. How a metal ends above the site’s curves is a game value.',
   'Charred, 20 °C firing': 'How deep the rubber got hot enough to turn into char. What is left has to keep the case cool.',
   'Peak behind it': BEHIND, 'Case behind insulation': BEHIND,
@@ -177,6 +181,9 @@ export const WORDS: Record<string, string> = {
   'Slim tail behind the case': 'Something has to fit round the back of the motor. A blast tube sets the nozzle that far behind the case, and is much thinner than the case.',
   // the range
   // the order, the call and the score
+  'Usual limits, no order': 'What this game asks of any motor. There is no customer and no score. The burst factor, the 180 °C and the range from −40 to +60 °C are those of the demonstration order, and the rest are first screens of the topic pages. How much it should push is up to you.',
+  'Peak ÷ mean pressure': 'How far the highest pressure lies above the mean over the action time. The case is built for the peak, so a level burn uses it best: 1 would be perfectly level.',
+  'Space filled': 'Propellant ÷ the room inside the insulation, over the length of the charge. The rest is the port.',
   'Your call': `What you expect from the first motor: peak pressure, action time and impulse. Each of the three numbers has 100 points when it is exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score, and only the first firing of an order counts.`,
   Rival: 'Another maker with a sound design for the same order. A line that is as good as the rival has 50 points, and a better one has up to 100.',
   Points: 'From 0 to 100 for each line. The customer has said how much each line counts, and the weighted points make the total.',
@@ -184,6 +191,7 @@ export const WORDS: Record<string, string> = {
   Days: 'Working days until the whole batch is delivered. The longest chain of steps sets it, from the drawings to the papers. All of them are game values.',
   Reliability: 'How many motors this plan is likely to lose, worked out from the flaws that its checks and tests let through. 1 in 100 means one motor in a hundred.',
   'Acceptance firing': 'The first motor of the batch, fired at a temperature that the customer has set. It shows what the design does, and it takes your call.',
+  'Holds, as built': 'What this one motor holds, with the wall, the strength and the flaws that it really has. The drawing counts a welded seam for less than a good one holds, as an allowance for flaws that nobody knows. So a sound motor holds more than the drawing says.',
   Conditioning: 'The motor is kept at one temperature until it is the same right through, and is then fired. A warm charge burns faster.',
   'Cracks in the charge': 'Both faces of a crack burn too. More burning surface means a higher pressure.',
   'Flaw in the case': 'Depth of a long flaw in the weld seam. The wall that is left under it carries the whole load.',
